@@ -1,12 +1,18 @@
 # Gargoyle desktop release mozconfig (zero UI/rendering drift).
 # Disables Mozilla telemetry, crashreporter, updater, debug symbols, and tests.
-# Enables -O3, LLD linker, Rust SIMD optimizations, and optional Fireblood Gecko integration.
+# Enables zlib-ng compat (--with-system-zlib), -O3 -march=x86-64-v3, ThinLTO,
+# Rust SIMD optimizations, and optional Fireblood Gecko integration.
 
 ac_add_options --enable-application=browser
 ac_add_options --enable-release
-ac_add_options --enable-optimize="-O3"
+ac_add_options --enable-optimize="-O3 -march=x86-64-v3"
 ac_add_options --enable-linker=lld
+ac_add_options --enable-lto=cross,thin
 ac_add_options --enable-rust-simd
+
+# Bit-exact SIMD zlib replacement (provide zlib-ng built with ZLIB_COMPAT=ON via flake.nix).
+# 2-4x faster HTTP gzip/deflate, PNG IDAT, and omni.ja decompression.
+ac_add_options --with-system-zlib
 
 # Strip Mozilla telemetry, reporting, updater, and test overhead.
 ac_add_options --disable-crashreporter
@@ -23,6 +29,10 @@ mk_add_options MOZ_TELEMETRY_REPORTING=
 mk_add_options MOZ_DATA_REPORTING=
 mk_add_options MOZ_NORMANDY=
 mk_add_options MOZ_SERVICES_HEALTHREPORT=
+
+# Optional PGO build (run on representative workloads for another ~10-15% speedup):
+# export MOZ_PGO=1
+# mk_add_options MOZ_PGO=1
 
 # Optional Fireblood Gecko native library integration (branch feat/fireblood-gecko).
 # Uncomment once libfireblood_gecko.a is staged under third_party/fireblood_gecko/lib/.

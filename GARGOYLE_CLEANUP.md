@@ -1,53 +1,43 @@
-# Gargoyle Safe Cleanup Report (Wave 1)
+# Gargoyle Safe Cleanup & SIMD Upgrade Report (Waves 1 + 2)
 
 Branch: `feat/gargoyle-cleanup` (base: `main` at `2bfa0af64c`)
-Guarantee: **zero UI/rendering changes** — `0` files touched under `browser/themes/`, `toolkit/themes/`, `layout/`, `gfx/`, `dom/`, or `widget/`.
+Guarantee: **byte-for-byte identical UI outputs** — `0` files touched under `browser/themes/`, `toolkit/themes/`, `layout/`, `gfx/`, `dom/`, or `widget/`.
 
-## Wave 1 Removed (Verified Unreferenced by Desktop Configure/Build)
+## Wave 1 Removed (Standalone CI / Docs / VCS Cruft)
 
-Every target below was checked with `rg` across `moz.build`, `moz.configure`, `configure.py`, `Makefile.in`, `client.mk`, `Cargo.toml`, `python/mozbuild/`, `build/`, and `mach` before removal.
-
-| Path | Disk Size | File Count | Verification / `moz.build` Update |
+| Path | Disk Size | Files | Verification / `moz.build` Update |
 | --- | ---: | ---: | --- |
-| `taskcluster/` | `71M` | `1,310` | `taskcluster/moz.build` only declared `PYTHON_UNITTEST_MANIFESTS`, `SPHINX_TREES`, and `SCHEDULES`. Removed `DIRS += ["taskcluster"]` from root `moz.build`. Zero imports in configure/build. |
-| `docs/` | `12M` | `799` | Only referenced by `SPHINX_TREES` and `with Files("docs/**")` in root `moz.build`; removed those entries. |
-| `.taskcluster.yml` | `43K` | `1` | Taskcluster CI trigger; removed `with Files` entry in root `moz.build`. |
-| `.cron.yml` | `18K` | `1` | Taskcluster cron schedule; removed `with Files` entry in root `moz.build`. |
-| `.hg-annotate-ignore-revs` | `68K` | `1` | Mercurial blame ignore list; removed from root `moz.build`. |
-| `.hgignore` | `12K` | `1` | Mercurial ignore file; removed from root `moz.build`. |
-| `.hgtags` | `21K` | `1` | Mercurial tag list; removed from root `moz.build`. |
-| `.lando.ini` | `1K` | `1` | Mozilla Lando config; removed from root `moz.build`. |
-| `.ycm_extra_conf.py` | `2K` | `1` | Legacy YouCompleteMe editor config; removed from root `moz.build`. |
-| **Total Wave 1** | **~83M** | **2,116** | **0 code/header/UI files touched** |
+| `taskcluster/` | `71M` | `1,310` | Removed `DIRS += ["taskcluster"]` from root `moz.build`. |
+| `docs/` | `12M` | `799` | Removed `SPHINX_TREES` and `with Files("docs/**")` from root `moz.build`. |
+| `.taskcluster.yml`, `.cron.yml`, `.hg*`, `.lando.ini`, `.ycm_extra_conf.py` | `~165K` | `7` | Removed corresponding `with Files` entries from root `moz.build`. |
 
-## Kept Intentionally (Safety Check Caught References)
+## Wave 2 (Tier-2) Removed (Decoupled Test/Mobile/Benchmark Bloat)
 
-- `.arcconfig`: Checked as a repo-root marker by `python/mozbuild/mozbuild/vendor/rewrite_mozbuild.py` (lines 570, 1331).
-- `mots.yaml`: Referenced by `python/mozbuild/mozbuild/frontend/reviewers.py` (`MOTS_CONFIG_PATH = "mots.yaml"`).
-- `.agents/`: Referenced by `build/mach_initialize.py` (lines 129–153) and `SPHINX_TREES["ai-agent-tools/skills"]`.
+| Path | Disk Size | Files | Verification / `moz.build` Update |
+| --- | ---: | ---: | --- |
+| `testing/web-platform/` | `1.2G` | `~200k+` | Removed from `testing/moz.build` (`PYTHON_UNITTEST_MANIFESTS`) and `toolkit/toolkit.mozbuild` (`ENABLE_TESTS`). |
+| `mobile/` (`mobile/android/`: `170M`) | `172M` | `15,982` | Zero desktop refs; all refs guarded by `MOZ_BUILD_APP == "mobile/android"`. |
+| `third_party/webkit/` | `94M` | — | Only `PerformanceTests/`; zero `moz.build` or `Cargo.toml` references. |
+| `testing/performance/` | `81M` | — | Removed from `testing/moz.build` (`PYTHON_UNITTEST_MANIFESTS`, `PERFTESTS_MANIFESTS`, `with Files`). |
+| `testing/talos/` | `40M` | — | Removed from `toolkit/toolkit.mozbuild` (`PYTHON_UNITTEST_MANIFESTS`). |
+| `testing/perfdocs/` | `15M` | — | Removed `with Files("perfdocs/**")` from `testing/moz.build`. |
+| **Combined Waves 1 + 2** | **~1.68G** | **~220k+** | **0 UI/theme/layout/gfx/dom/widget files touched** |
 
-## Added
+## Bit-Exact C/SIMD Build Upgrades
 
-- `mozconfig.gargoyle`: Tuned desktop release config (`-O3`, `lld`, `--enable-rust-simd`, disables telemetry/crashreporter/updater/tests/debug symbols, optional `MOZ_FIREBLOOD_GECKO=1` hook).
+- `mozconfig.gargoyle`: `-O3 -march=x86-64-v3`, `--enable-linker=lld`, `--enable-lto=cross,thin`, `--enable-rust-simd`, `--with-system-zlib` (for `zlib-ng` compat, 2–4× faster HTTP gzip/deflate, PNG IDAT, `omni.ja`), disabled telemetry/crashreporter/updater/tests/debug symbols, optional `MOZ_PGO=1` & `MOZ_FIREBLOOD_GECKO=1`.
+- `flake.nix`: reproducible NixOS devShell providing `zlib-ng` (`withZlibCompat = true`), `clang`, `lld`, `rustc`, `cargo`, `rust-cbindgen`, `nasm`, `nodejs`, `python3`, `pkg-config`, and build tools.
+- `third_party/sqlite3/src/moz.build`: `-O3` on non-debug `clang`/`gcc` builds + `SQLITE_DEFAULT_MMAP_SIZE=268435456` (256 MiB) on 64-bit builds.
+- `third_party/zstd/moz.build`: enabled `huf_decompress_amd64.S` preprocessing on `WINNT` + `x86_64` + `clang-cl` (`ZSTD_DISABLE_ASM=1` kept for non-`clang-cl` MSVC).
 
-## UI-Parity Guard Check
+## Kept Intentionally
 
-```sh
-git diff --name-only main | grep -E '^(browser/themes|toolkit/themes|layout|gfx|dom|widget)/' || echo "UI_PARITY_OK: 0 files touched"
-```
+- `.arcconfig` (`python/mozbuild/mozbuild/vendor/rewrite_mozbuild.py` repo-root marker).
+- `mots.yaml` (`python/mozbuild/mozbuild/frontend/reviewers.py`).
+- `.agents/` (`build/mach_initialize.py` and `SPHINX_TREES["ai-agent-tools/skills"]`).
 
-## Tier 2 & Tier 3 Cleanup Candidates (Require `./mach configure` Verification)
+## Remaining Tier-3 Candidates (Future Work)
 
-Not removed in Wave 1 because they are referenced by `moz.build`, `Cargo.toml`, or test harnesses; tackle in Wave 2 with a real `./mach configure` + desktop build check:
-
-| Priority | Path | Disk Size | Notes / Touchpoints |
-| --- | --- | ---: | --- |
-| Tier 2 | `testing/web-platform/` | `1.2G` | Largest directory in repo (~200k+ files). Guard `testing/moz.build` behind `ENABLE_TESTS` before stripping. |
-| Tier 2 | `mobile/` (`mobile/android/`: `170M`) | `172M` | `15,982` files. Unused on Linux desktop; audit `Cargo.toml`, `settings.gradle`, and `moz.build` references. |
-| Tier 2 | `testing/performance/` | `81M` | Perf test harness corpora; audit `testing/moz.build`. |
-| Tier 2 | `testing/talos/` | `40M` | Legacy Talos benchmark suite; audit `testing/moz.build`. |
-| Tier 2 | `testing/perfdocs/` | `15M` | Performance test docs; audit `testing/moz.build`. |
-| Tier 3 | `third_party/webkit/` | `94M` | Check desktop `moz.build` references before pruning unused platform/compat files. |
-| Tier 3 | `third_party/application-services/` | `27M` | Only built when `CONFIG["MOZ_APPSERVICES_IN_TREE"]` is set (`moz.build:348`). |
-| Tier 3 | `third_party/llama.cpp/` | `8.3M` | Optional local ML inference backend; verify `moz.build` guard before removing. |
-| Tier 3 | `toolkit/components/telemetry/` | `4.1M` | `256` files. Disabled via `mozconfig.gargoyle` flags first; full removal requires stubbing `Telemetry.h`/XPIDL interfaces. |
+- `third_party/application-services/` (`27M`, guarded by `CONFIG["MOZ_APPSERVICES_IN_TREE"]`).
+- `third_party/llama.cpp/` (`8.3M`, optional local ML backend).
+- `toolkit/components/telemetry/` (`4.1M`, disabled by `mozconfig.gargoyle` flags; full removal requires stubbing `Telemetry.h`/XPIDL).

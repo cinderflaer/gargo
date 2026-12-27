@@ -14,7 +14,6 @@ PYTHON_UNITTEST_MANIFESTS += [
     "/testing/marionette/harness/marionette_harness/tests/harness_unit/python.toml",
     "/testing/mochitest/tests/python/python.toml",
     "/testing/raptor/test/python.toml",
-    "/testing/talos/talos/unittests/python.toml",
 ]
 
 DIRS += [
@@ -184,7 +183,6 @@ if CONFIG["ENABLE_TESTS"]:
         "/testing/profiles",
         "/testing/modules",
         "/testing/runtimes",
-        "/testing/web-platform",
         "/testing/extensions",
     ]
 

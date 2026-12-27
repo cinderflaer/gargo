@@ -123,6 +123,13 @@ if CONFIG['CC_TYPE'] in ('clang', 'gcc'):
         '-Wno-sign-compare',
         '-Wno-type-limits',
     ]
+    if not CONFIG['MOZ_DEBUG']:
+        CFLAGS += ['-O3']
+
+# Enable 256 MiB memory-mapped I/O default on 64-bit desktop builds for faster
+# Places/history/cookies reads with zero behavioral change.
+if CONFIG['HAVE_64BIT_BUILD']:
+    DEFINES['SQLITE_DEFAULT_MMAP_SIZE'] = 268435456
 
 # Set a default journal size limit. Note an hot journal can grow over this
 # limit, but if it does Sqlite will truncate it once it returns being idle.

@@ -73,26 +73,22 @@ CXXFLAGS += [
 
 LOCAL_INCLUDES += [ 'lib/decompress' ]
 
-# .S assembler format is incompatible with Microsoft MASM, disable for now
-if CONFIG["OS_ARCH"] == "WINNT":
+# .S assembler format is incompatible with MSVC MASM, but clang-cl on x86_64
+# supports preprocessing and assembling huf_decompress_amd64.S directly.
+if CONFIG["OS_ARCH"] == "WINNT" and not (
+    CONFIG["TARGET_CPU"] == "x86_64" and CONFIG["CC_TYPE"] == "clang-cl"
+):
     DEFINES["ZSTD_DISABLE_ASM"] = 1
 else:
-    # If the assembler format is made compatible, we still need to preprocess it
     if CONFIG["TARGET_CPU"] == "x86_64" and CONFIG["OS_ARCH"] == "WINNT":
-        if CONFIG["CC_TYPE"] == "clang-cl":
-            # libffi asm needs to be preprocessed for MSVC's assembler
-            GeneratedFile("win64_intel.asm",
-                          inputs=[
-                              "lib/decompress/huf_decompress_amd64.S",
-                          ],
-                          script="preprocess_asm.py",
-                          flags=["$(DEFINES)", "$(LOCAL_INCLUDES)"],
-                          )
-            SOURCES += ["!win64_intel.asm"]
-        else:
-            SOURCES += [
-                'lib/decompress/huf_decompress_amd64.S',
-            ]
+        GeneratedFile("win64_intel.asm",
+                      inputs=[
+                          "lib/decompress/huf_decompress_amd64.S",
+                      ],
+                      script="preprocess_asm.py",
+                      flags=["$(DEFINES)", "$(LOCAL_INCLUDES)"],
+                      )
+        SOURCES += ["!win64_intel.asm"]
     else:
         SOURCES += [
             'lib/decompress/huf_decompress_amd64.S',

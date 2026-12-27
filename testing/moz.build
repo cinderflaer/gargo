@@ -12,19 +12,11 @@ with Files("*cppunittest*"):
 with Files("remote*"):
     BUG_COMPONENT = ("GeckoView", "General")
 
-with Files("performance/mozperfcommon/**"):
-    BUG_COMPONENT = ("Testing", "Performance")
-
-with Files("perfdocs/**"):
-    SCHEDULES.exclusive = ["docs"]
-
 with Files("webcompat/**"):
     SCHEDULES.exclusive = []
 
 PYTHON_UNITTEST_MANIFESTS += [
-    "performance/mozperfcommon/tests/manifest.toml",
     "test/python.toml",
-    "web-platform/python.toml",
 ]
 
 if not CONFIG["JS_STANDALONE"]:
@@ -35,7 +27,3 @@ if not CONFIG["JS_STANDALONE"]:
 SPHINX_TREES["/testing"] = "docs"
 
 DIRS += ["manifest", "mozbase", "mozharness"]
-
-PERFTESTS_MANIFESTS += [
-    "performance/perftest.toml",
-]
