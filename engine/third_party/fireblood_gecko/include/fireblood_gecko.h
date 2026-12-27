@@ -19,6 +19,7 @@ extern "C" {
 #define FB_ERR_BUSY     (-4)
 #define FB_ERR_CORRUPT  (-5)
 #define FB_ERR_OVERFLOW (-6)
+#define FB_ERR_FULL     (-7)
 
 /* Surface pixel formats */
 #define FB_FMT_RGBA8 0u
@@ -79,6 +80,17 @@ uint64_t fb_surf_create_in(
     uint32_t format,
     const uint8_t *rgba_ptr,
     size_t rgba_len);
+
+uint64_t fb_surf_create_no_evict(
+    uint64_t pool_id,
+    uint32_t width,
+    uint32_t height,
+    uint32_t stride,
+    uint32_t format,
+    const uint8_t *rgba_ptr,
+    size_t rgba_len);
+
+int32_t fb_surf_compress(uint64_t handle, uint64_t *out_compressed_bytes);
 
 const uint8_t *fb_surf_lock_pixels(uint64_t handle, uint64_t *out_len);
 

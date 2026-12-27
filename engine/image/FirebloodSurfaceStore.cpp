@@ -25,6 +25,23 @@ uint64_t FirebloodSurfaceStore::Create(uint32_t aWidth, uint32_t aHeight,
 }
 
 /* static */
+uint64_t FirebloodSurfaceStore::CreateNoEvict(uint64_t aPoolId, uint32_t aWidth,
+                                              uint32_t aHeight,
+                                              uint32_t aStride,
+                                              uint32_t aFormat,
+                                              const uint8_t* aPixels,
+                                              size_t aLen) {
+  return fb_surf_create_no_evict(aPoolId, aWidth, aHeight, aStride, aFormat,
+                                 aPixels, aLen);
+}
+
+/* static */
+int32_t FirebloodSurfaceStore::Compress(uint64_t aHandle,
+                                        uint64_t* aOutCompressedBytes) {
+  return fb_surf_compress(aHandle, aOutCompressedBytes);
+}
+
+/* static */
 FirebloodSurfaceStore::PinnedView FirebloodSurfaceStore::Lock(
     uint64_t aHandle) {
   if (aHandle == 0) {

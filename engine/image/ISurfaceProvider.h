@@ -333,7 +333,7 @@ class SimpleSurfaceProvider final : public ISurfaceProvider {
     mLockRef = aLocked ? mSurface->DrawableRef() : DrawableFrameRef();
 #ifdef MOZ_FIREBLOOD_GECKO
     if (!aLocked) {
-      mSurface->TryCompressIdle();
+      mSurface->ScheduleCompressIdle();
     }
 #endif
   }

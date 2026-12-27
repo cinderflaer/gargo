@@ -90,11 +90,11 @@ class imgFrame {
 
 #ifdef MOZ_FIREBLOOD_GECKO
   /**
-   * Attempt to zstd-compress an idle, unreferenced, static RGBA8/BGRA8 raw
-   * surface (>= 64 KiB) into Pure-Blood FirebloodSurfaceStore, releasing the
-   * uncompressed backing pages only when compression strictly saves RAM.
+   * Schedule off-main-thread zstd compression for an idle, unreferenced,
+   * static RGBA8/BGRA8 raw surface (>= 64 KiB) via FirebloodSurfaceStore.
+   * Never blocks the calling thread and never evicts other live surfaces.
    */
-  bool TryCompressIdle();
+  void ScheduleCompressIdle();
 #endif
 
   /**
@@ -248,8 +248,10 @@ class imgFrame {
 
 #ifdef MOZ_FIREBLOOD_GECKO
   bool EnsureRawSurfaceThawedLocked();
+  void TryCompressOffThread();
   uint64_t mFbSurfHandle MOZ_GUARDED_BY(mMonitor) = 0;
   uint32_t mFbSurfCompressedBytes MOZ_GUARDED_BY(mMonitor) = 0;
+  bool mFbCompressPending MOZ_GUARDED_BY(mMonitor) = false;
 #endif
 
   nsIntRect mDecoded MOZ_GUARDED_BY(mMonitor);

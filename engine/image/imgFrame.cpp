@@ -25,7 +25,6 @@
 #ifdef MOZ_FIREBLOOD_GECKO
 #  include "FirebloodSurfaceStore.h"
 #  include "mozilla/Preferences.h"
-#  include "mozilla/StaticMutex.h"
 #endif
 
 namespace mozilla {
@@ -677,11 +676,24 @@ void imgFrame::Abort() {
 
 #ifdef MOZ_FIREBLOOD_GECKO
 namespace {
-StaticMutex sFbSurfCompressMutex;
 Atomic<bool, Relaxed> sFbSurfZstdEnabled{true};
 Atomic<bool, Relaxed> sFbSurfPrefRead{false};
 
 constexpr size_t kFbSurfMinBytes = 64 * 1024;
+
+bool SurfaceFormatToFb(gfx::SurfaceFormat aFormat, uint32_t* aOutFbFmt) {
+  if (aFormat == gfx::SurfaceFormat::B8G8R8A8 ||
+      aFormat == gfx::SurfaceFormat::B8G8R8X8) {
+    *aOutFbFmt = FB_FMT_BGRA8;
+    return true;
+  }
+  if (aFormat == gfx::SurfaceFormat::R8G8B8A8 ||
+      aFormat == gfx::SurfaceFormat::R8G8B8X8) {
+    *aOutFbFmt = FB_FMT_RGBA8;
+    return true;
+  }
+  return false;
+}
 }  // namespace
 
 bool imgFrame::EnsureRawSurfaceThawedLocked() {
@@ -701,8 +713,8 @@ bool imgFrame::EnsureRawSurfaceThawedLocked() {
     return false;
   }
 
-  const size_t expectedLen =
-      static_cast<size_t>(newSurf->Stride()) * static_cast<size_t>(mImageSize.height);
+  const size_t expectedLen = static_cast<size_t>(newSurf->Stride()) *
+                             static_cast<size_t>(mImageSize.height);
   if (view.Length() != expectedLen || !newSurf->GetData()) {
     return false;
   }
@@ -718,96 +730,122 @@ bool imgFrame::EnsureRawSurfaceThawedLocked() {
   return true;
 }
 
-bool imgFrame::TryCompressIdle() {
+void imgFrame::ScheduleCompressIdle() {
   if (!sFbSurfPrefRead && NS_IsMainThread()) {
     sFbSurfZstdEnabled =
         Preferences::GetBool("fireblood.surface_zstd.enabled", true);
     sFbSurfPrefRead = true;
   }
   if (!sFbSurfZstdEnabled) {
-    return false;
-  }
-
-  MonitorAutoLock lock(mMonitor);
-  if (!mFinished || mAborted || mShouldRecycle || mBlankRawSurface ||
-      mOptSurface || !mRawSurface || mFbSurfHandle != 0) {
-    return false;
-  }
-
-  // Only compress when we are the sole owner so dropping mRawSurface
-  // genuinely releases all backing pages to the OS.
-  if (mRawSurface->refCount() != 1) {
-    return false;
+    return;
   }
 
   uint32_t fbFmt = 0;
-  if (mFormat == SurfaceFormat::B8G8R8A8 ||
-      mFormat == SurfaceFormat::B8G8R8X8) {
-    fbFmt = FB_FMT_BGRA8;
-  } else if (mFormat == SurfaceFormat::R8G8B8A8 ||
-             mFormat == SurfaceFormat::R8G8B8X8) {
-    fbFmt = FB_FMT_RGBA8;
-  } else {
-    return false;
+  if (!SurfaceFormatToFb(mFormat, &fbFmt) || mImageSize.width <= 0 ||
+      mImageSize.height <= 0) {
+    return;
   }
 
-  if (mImageSize.width <= 0 || mImageSize.height <= 0) {
-    return false;
-  }
-
-  const int32_t stride = mRawSurface->Stride();
-  if (stride <= 0) {
-    return false;
-  }
-  const size_t dataLen =
-      static_cast<size_t>(stride) * static_cast<size_t>(mImageSize.height);
-  if (dataLen < kFbSurfMinBytes) {
-    return false;
-  }
-
-  uint64_t handle = 0;
-  uint64_t savedCompressedBytes = 0;
+  bool shouldDispatch = false;
   {
-    DataSourceSurface::ScopedMap map(mRawSurface, DataSourceSurface::READ);
-    if (!map.IsMapped() || !map.GetData()) {
-      return false;
+    MonitorAutoLock lock(mMonitor);
+    if (!mFbCompressPending && mFinished && !mAborted && !mShouldRecycle &&
+        !mBlankRawSurface && !mOptSurface && mRawSurface &&
+        mFbSurfHandle == 0 && mRawSurface->refCount() == 1) {
+      const int32_t stride = mRawSurface->Stride();
+      if (stride > 0 &&
+          static_cast<size_t>(stride) * static_cast<size_t>(mImageSize.height) >=
+              kFbSurfMinBytes) {
+        mFbCompressPending = true;
+        shouldDispatch = true;
+      }
     }
-
-    StaticMutexAutoLock cLock(sFbSurfCompressMutex);
-    FbSurfaceStats before{};
-    if (!FirebloodSurfaceStore::GetStats(&before)) {
-      return false;
-    }
-
-    handle = FirebloodSurfaceStore::Create(
-        static_cast<uint32_t>(mImageSize.width),
-        static_cast<uint32_t>(mImageSize.height), static_cast<uint32_t>(stride),
-        fbFmt, map.GetData(), dataLen);
-    if (handle == 0) {
-      return false;
-    }
-
-    (void)FirebloodSurfaceStore::EvictIdle(UINT64_MAX, 0);
-
-    FbSurfaceStats after{};
-    if (!FirebloodSurfaceStore::GetStats(&after) ||
-        after.cold_surfaces <= before.cold_surfaces ||
-        after.compressed_bytes <= before.compressed_bytes ||
-        (after.compressed_bytes - before.compressed_bytes) >= dataLen) {
-      (void)FirebloodSurfaceStore::Destroy(handle);
-      return false;
-    }
-
-    savedCompressedBytes = after.compressed_bytes - before.compressed_bytes;
   }
 
-  mFbSurfHandle = handle;
-  mFbSurfCompressedBytes =
-      savedCompressedBytes <= UINT32_MAX
-          ? static_cast<uint32_t>(savedCompressedBytes)
-          : UINT32_MAX;
-  mRawSurface = nullptr;
-  return true;
+  if (shouldDispatch) {
+    nsresult rv = NS_DispatchBackgroundTask(
+        NS_NewRunnableFunction(
+            "imgFrame::TryCompressOffThread",
+            [self = RefPtr<imgFrame>(this)]() { self->TryCompressOffThread(); }),
+        NS_DISPATCH_EVENT_MAY_BLOCK);
+    if (NS_FAILED(rv)) {
+      MonitorAutoLock lock(mMonitor);
+      mFbCompressPending = false;
+    }
+  }
+}
+
+void imgFrame::TryCompressOffThread() {
+  RefPtr<SourceSurfaceSharedData> raw;
+  uint32_t fbFmt = 0;
+  int32_t stride = 0;
+  size_t dataLen = 0;
+
+  // Phase 1: snapshot candidate under mMonitor.
+  {
+    MonitorAutoLock lock(mMonitor);
+    if (!sFbSurfZstdEnabled || mAborted || !mFinished || mShouldRecycle ||
+        mBlankRawSurface || mOptSurface || !mRawSurface ||
+        mFbSurfHandle != 0 || mRawSurface->refCount() != 1 ||
+        !SurfaceFormatToFb(mFormat, &fbFmt) || mImageSize.width <= 0 ||
+        mImageSize.height <= 0) {
+      mFbCompressPending = false;
+      return;
+    }
+    stride = mRawSurface->Stride();
+    if (stride <= 0) {
+      mFbCompressPending = false;
+      return;
+    }
+    dataLen =
+        static_cast<size_t>(stride) * static_cast<size_t>(mImageSize.height);
+    if (dataLen < kFbSurfMinBytes) {
+      mFbCompressPending = false;
+      return;
+    }
+    raw = mRawSurface;
+  }
+
+  // Phase 2: copy + zstd-compress completely OUTSIDE mMonitor (zero lock
+  // contention and zero eviction of any other live surface handle).
+  uint64_t tmpHandle = 0;
+  uint64_t compBytes = 0;
+  bool compressed = false;
+  {
+    DataSourceSurface::ScopedMap map(raw, DataSourceSurface::READ);
+    if (map.IsMapped() && map.GetData()) {
+      tmpHandle = FirebloodSurfaceStore::CreateNoEvict(
+          0, static_cast<uint32_t>(mImageSize.width),
+          static_cast<uint32_t>(mImageSize.height),
+          static_cast<uint32_t>(stride), fbFmt, map.GetData(), dataLen);
+      if (tmpHandle != 0 &&
+          FirebloodSurfaceStore::Compress(tmpHandle, &compBytes) == FB_OK &&
+          compBytes < dataLen) {
+        compressed = true;
+      }
+    }
+  }
+
+  // Phase 3: commit swap under mMonitor ONLY if surface remained unshared.
+  {
+    MonitorAutoLock lock(mMonitor);
+    mFbCompressPending = false;
+    if (compressed && !mAborted && !mShouldRecycle && !mBlankRawSurface &&
+        !mOptSurface && mFbSurfHandle == 0 && mRawSurface.get() == raw.get() &&
+        mRawSurface->refCount() == 2) {
+      mFbSurfHandle = tmpHandle;
+      mFbSurfCompressedBytes = compBytes <= UINT32_MAX
+                                   ? static_cast<uint32_t>(compBytes)
+                                   : UINT32_MAX;
+      mRawSurface = nullptr;
+      tmpHandle = 0;
+    }
+  }
+
+  // Cleanup outside mMonitor.
+  if (tmpHandle != 0) {
+    (void)FirebloodSurfaceStore::Destroy(tmpHandle);
+  }
 }
 #endif
 

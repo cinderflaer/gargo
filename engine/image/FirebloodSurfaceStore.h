@@ -66,6 +66,11 @@ class FirebloodSurfaceStore final {
   static uint64_t Create(uint32_t aWidth, uint32_t aHeight, uint32_t aStride,
                          uint32_t aFormat, const uint8_t* aPixels,
                          size_t aLen);
+  static uint64_t CreateNoEvict(uint64_t aPoolId, uint32_t aWidth,
+                                uint32_t aHeight, uint32_t aStride,
+                                uint32_t aFormat, const uint8_t* aPixels,
+                                size_t aLen);
+  static int32_t Compress(uint64_t aHandle, uint64_t* aOutCompressedBytes);
   static PinnedView Lock(uint64_t aHandle);
   static bool Destroy(uint64_t aHandle);
   static uint64_t EvictIdle(uint64_t aNowMs, uint64_t aIdleThresholdMs);
