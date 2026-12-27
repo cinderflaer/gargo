@@ -1375,6 +1375,32 @@ class SurfaceCacheImpl final : public nsIMemoryReporter {
       KIND_OTHER, UNITS_COUNT, mTableFailureCount,
 "Count of how many times the surface cache has failed to insert a surface "
 "because a hash table could not accept an entry.");
+#ifdef MOZ_FIREBLOOD_GECKO
+    {
+      FbSurfaceStats fbStats{};
+      if (FirebloodSurfaceStore::GetStats(&fbStats)) {
+        const uint64_t fbSaved = fbStats.raw_bytes > fbStats.compressed_bytes
+                                     ? fbStats.raw_bytes - fbStats.compressed_bytes
+                                     : 0;
+        MOZ_COLLECT_REPORT(
+          "explicit/images/fireblood-zstd/compressed",
+          KIND_HEAP, UNITS_BYTES, fbStats.compressed_bytes,
+"Compressed RGBA8/BGRA8 surface bytes held in Pure-Blood FirebloodSurfaceStore.");
+        MOZ_COLLECT_REPORT(
+          "fireblood-zstd/raw-bytes",
+          KIND_OTHER, UNITS_BYTES, fbStats.raw_bytes,
+"Original uncompressed bytes of surfaces in FirebloodSurfaceStore.");
+        MOZ_COLLECT_REPORT(
+          "fireblood-zstd/saved-bytes",
+          KIND_OTHER, UNITS_BYTES, fbSaved,
+"Bytes saved by in-RAM zstd compression in FirebloodSurfaceStore.");
+        MOZ_COLLECT_REPORT(
+          "fireblood-zstd/surfaces-cold",
+          KIND_OTHER, UNITS_COUNT, fbStats.cold_surfaces,
+"Count of zstd-compressed cold surfaces in FirebloodSurfaceStore.");
+      }
+    }
+#endif
     // clang-format on
 
     return NS_OK;

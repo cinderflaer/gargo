@@ -103,6 +103,11 @@ void DecodedSurfaceProvider::SetLocked(bool aLocked) {
   // If we're locked, hold a DrawableFrameRef to |mSurface|, which will keep any
   // volatile buffer it owns in memory.
   mLockRef = aLocked ? mSurface->DrawableRef() : DrawableFrameRef();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!aLocked) {
+    mSurface->ScheduleCompressIdle();
+  }
+#endif
 }
 
 size_t DecodedSurfaceProvider::LogicalSizeInBytes() const {

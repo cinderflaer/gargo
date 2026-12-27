@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Gargoyle Offline PGO Training Corpus</title>
+  <style>
+    :root { --bg: #161618; --fg: #ececec; --accent: #c96442; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+    .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; padding: 12px; }
+    .card { padding: 10px; border: 1px solid #333; border-radius: 6px; background: linear-gradient(135deg, #1f1f23, #292524); }
+    .card:nth-child(odd) { border-color: var(--accent); }
+    .flex { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px; }
+    .pill { padding: 4px 10px; border-radius: 999px; background: #2c2c30; font-size: 12px; }
+    svg { width: 100%; height: 120px; }
+    canvas { display: block; width: 512px; height: 256px; margin: 12px; }
+    img { max-width: 256px; height: auto; margin: 4px; }
+  </style>
+</head>
+<body>
+  <div class="flex" id="pills"></div>
+  <div class="grid" id="grid"></div>
+  <svg viewBox="0 0 600 120" id="svg"></svg>
+  <canvas id="c" width="512" height="256"></canvas>
+  <div id="imgs"></div>
+  <div id="status">training...</div>
+  <script>
+    "use strict";
+    // 1. SpiderMonkey JS + TypedArray + JSON + Regex hot paths
+    const buf = new Float64Array(16384);
+    for (let i = 0; i < buf.length; i++) buf[i] = Math.sin(i * 0.01) * Math.cos(i * 0.007);
+    let acc = 0;
+    for (let r = 0; r < 6; r++) {
+      for (let i = 1; i < buf.length; i++) {
+        buf[i] = buf[i] * 0.99 + buf[i - 1] * 0.01;
+        acc += buf[i];
+      }
+    }
+    const items = [];
+    for (let i = 0; i < 600; i++) items.push({ id: i, name: "item-" + i, vals: [i, i * 2, acc / (i + 1)] });
+    const roundtrip = JSON.parse(JSON.stringify(items));
+
+    // 2. Stylo CSS Grid/Flex + DOM mutation churn
+    const pills = document.getElementById("pills");
+    const grid = document.getElementById("grid");
+    for (let i = 0; i < 120; i++) {
+      const p = document.createElement("span");
+      p.className = "pill";
+      p.textContent = roundtrip[i].name;
+      pills.appendChild(p);
+    }
+    for (let i = 0; i < 180; i++) {
+      const c = document.createElement("div");
+      c.className = "card";
+      c.textContent = "Card " + i + " (" + roundtrip[i].vals[2].toFixed(3) + ")";
+      grid.appendChild(c);
+    }
+
+    // 3. SVG layout & path rasterization
+    const svg = document.getElementById("svg");
+    const ns = "http://www.w3.org/2000/svg";
+    for (let i = 0; i < 40; i++) {
+      const rect = document.createElementNS(ns, "rect");
+      rect.setAttribute("x", String(i * 15));
+      rect.setAttribute("y", String(10 + (i % 5) * 14));
+      rect.setAttribute("width", "12");
+      rect.setAttribute("height", String(30 + (i % 7) * 8));
+      rect.setAttribute("fill", i % 2 ? "#c96442" : "#64748b");
+      svg.appendChild(rect);
+    }
+
+    // 4. Canvas2D + large PNG data decode (exercises ImgDecoder + WebRender)
+    const canvas = document.getElementById("c");
+    const ctx = canvas.getContext("2d");
+    for (let y = 0; y < 256; y += 8) {
+      for (let x = 0; x < 512; x += 8) {
+        ctx.fillStyle = `rgb(${(x / 2) | 0}, ${y}, ${(x + y) & 255})`;
+        ctx.fillRect(x, y, 8, 8);
+      }
+    }
+    ctx.fillStyle = "#fff";
+    ctx.font = "20px sans-serif";
+    ctx.fillText("PGO Raster " + acc.toFixed(1), 16, 40);
+    const pngUrl = canvas.toDataURL("image/png");
+    const imgs = document.getElementById("imgs");
+    for (let i = 0; i < 4; i++) {
+      const im = document.createElement("img");
+      im.src = pngUrl;
+      imgs.appendChild(im);
+    }
+
+    // 5. Fetch/Cache2/Socket local loopback round-trips + style recalc
+    let phase = 0;
+    const step = () => {
+      phase++;
+      const cards = grid.children;
+      for (let i = 0; i < cards.length; i += 3) {
+        cards[i].style.opacity = String(0.6 + 0.4 * Math.sin(phase + i));
+      }
+      if (phase < 10) {
+        requestAnimationFrame(step);
+      } else {
+        fetch("/data.json?p=" + phase).then(r => r.json()).then(() => {
+          document.getElementById("status").textContent = "DONE";
+        });
+      }
+    };
+    requestAnimationFrame(step);
+  </script>
+</body>
+</html>

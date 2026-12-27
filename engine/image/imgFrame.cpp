@@ -679,7 +679,7 @@ namespace {
 Atomic<bool, Relaxed> sFbSurfZstdEnabled{true};
 Atomic<bool, Relaxed> sFbSurfPrefRead{false};
 
-constexpr size_t kFbSurfMinBytes = 64 * 1024;
+constexpr size_t kFbSurfMinBytes = 32 * 1024;
 
 bool SurfaceFormatToFb(gfx::SurfaceFormat aFormat, uint32_t* aOutFbFmt) {
   if (aFormat == gfx::SurfaceFormat::B8G8R8A8 ||
@@ -820,7 +820,7 @@ void imgFrame::TryCompressOffThread() {
           static_cast<uint32_t>(stride), fbFmt, map.GetData(), dataLen);
       if (tmpHandle != 0 &&
           FirebloodSurfaceStore::Compress(tmpHandle, &compBytes) == FB_OK &&
-          compBytes < dataLen) {
+          compBytes <= (dataLen * 3) / 4) {
         compressed = true;
       }
     }
