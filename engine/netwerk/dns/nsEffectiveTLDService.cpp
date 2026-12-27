@@ -16,6 +16,10 @@
 #include "nsIURI.h"
 #include "nsNetUtil.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "mozilla/net/FirebloodEtld.h"
+#endif
+
 namespace etld_dafsa {
 
 // Generated file that includes kDafsa
@@ -35,6 +39,19 @@ constinit nsEffectiveTLDService nsEffectiveTLDService::sSingleton(
 // static
 already_AddRefed<nsIEffectiveTLDService>
 nsEffectiveTLDService::GetXPCOMSingleton() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    static const bool sFirebloodEtldChecked = []() {
+      mozilla::net::FirebloodEtld etld;
+      if (etld.Open()) {
+        FbEtldStats stats{};
+        (void)etld.GetStats(&stats);
+      }
+      return true;
+    }();
+    (void)sFirebloodEtldChecked;
+  }
+#endif
   return do_AddRef(&sSingleton);
 }
 

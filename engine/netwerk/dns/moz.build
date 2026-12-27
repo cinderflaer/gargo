@@ -88,8 +88,14 @@ UNIFIED_SOURCES += [
 ]
 
 if CONFIG["MOZ_FIREBLOOD_GECKO"]:
-    EXPORTS.mozilla.net += ["FirebloodDnsCache.h"]
-    UNIFIED_SOURCES += ["FirebloodDnsCache.cpp"]
+    EXPORTS.mozilla.net += [
+        "FirebloodDnsCache.h",
+        "FirebloodEtld.h",
+    ]
+    UNIFIED_SOURCES += [
+        "FirebloodDnsCache.cpp",
+        "FirebloodEtld.cpp",
+    ]
     LOCAL_INCLUDES += ["/third_party/fireblood_gecko/include"]
 
 IPDL_SOURCES = [

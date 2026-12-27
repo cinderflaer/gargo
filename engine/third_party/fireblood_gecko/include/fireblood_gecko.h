@@ -448,7 +448,56 @@ int32_t fb_hpack_stats(uint64_t handle, FbHpackStats *out);
 
 int32_t fb_hpack_close(uint64_t handle);
 
-/* ---------- 8. Blood Runtime Trap & Thread Hooks (--rt-prefix fb_gecko) ---------- */
+/* ---------- 8. Public Suffix List (PSL) / eTLD+1 & SameSite Engine ---------- */
+
+#define FB_ETLD_RULE_EXACT     0u
+#define FB_ETLD_RULE_WILDCARD  1u
+#define FB_ETLD_RULE_EXCEPTION 2u
+
+typedef struct FbEtldStats {
+    uint64_t exact_rules;
+    uint64_t wildcard_rules;
+    uint64_t exception_rules;
+    uint64_t lookups;
+    uint64_t hits;
+    uint64_t ip_rejected;
+    uint64_t same_site_checks;
+    uint64_t cap_rules;
+} FbEtldStats;
+
+uint64_t fb_etld_open(uint64_t max_rules);
+
+int32_t fb_etld_add_rule(
+    uint64_t handle,
+    const uint8_t *rule_ptr,
+    size_t rule_len,
+    uint32_t kind);
+
+int32_t fb_etld_base_domain(
+    uint64_t handle,
+    const uint8_t *host_ptr,
+    size_t host_len,
+    uint32_t additional_parts,
+    FbSpan *out_span);
+
+int32_t fb_etld_public_suffix(
+    uint64_t handle,
+    const uint8_t *host_ptr,
+    size_t host_len,
+    FbSpan *out_span);
+
+int32_t fb_etld_same_site(
+    uint64_t handle,
+    const uint8_t *host_a_ptr,
+    size_t host_a_len,
+    const uint8_t *host_b_ptr,
+    size_t host_b_len);
+
+int32_t fb_etld_stats(uint64_t handle, FbEtldStats *out);
+
+int32_t fb_etld_close(uint64_t handle);
+
+/* ---------- 9. Blood Runtime Trap & Thread Hooks (--rt-prefix fb_gecko) ---------- */
 
 int32_t fb_gecko_last_trap_code(void);
 const char *fb_gecko_last_trap_msg(void);
@@ -470,6 +519,7 @@ static_assert(sizeof(FbCookieStats) == 64 && alignof(FbCookieStats) == 8, "FbCoo
 static_assert(sizeof(FbFilterStats) == 64 && alignof(FbFilterStats) == 8, "FbFilterStats ABI mismatch");
 static_assert(sizeof(FbHpackHeader) == 16 && alignof(FbHpackHeader) == 4, "FbHpackHeader ABI mismatch");
 static_assert(sizeof(FbHpackStats) == 64 && alignof(FbHpackStats) == 8, "FbHpackStats ABI mismatch");
+static_assert(sizeof(FbEtldStats) == 64 && alignof(FbEtldStats) == 8, "FbEtldStats ABI mismatch");
 #elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
 _Static_assert(sizeof(FbSurfaceStats) == 80 && _Alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 _Static_assert(sizeof(FbCacheStats) == 64 && _Alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
@@ -484,6 +534,7 @@ _Static_assert(sizeof(FbCookieStats) == 64 && _Alignof(FbCookieStats) == 8, "FbC
 _Static_assert(sizeof(FbFilterStats) == 64 && _Alignof(FbFilterStats) == 8, "FbFilterStats ABI mismatch");
 _Static_assert(sizeof(FbHpackHeader) == 16 && _Alignof(FbHpackHeader) == 4, "FbHpackHeader ABI mismatch");
 _Static_assert(sizeof(FbHpackStats) == 64 && _Alignof(FbHpackStats) == 8, "FbHpackStats ABI mismatch");
+_Static_assert(sizeof(FbEtldStats) == 64 && _Alignof(FbEtldStats) == 8, "FbEtldStats ABI mismatch");
 #endif
 
 #ifdef __cplusplus

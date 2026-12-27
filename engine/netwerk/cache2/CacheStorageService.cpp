@@ -687,9 +687,8 @@ NS_IMETHODIMP CacheStorageService::Clear() {
   nsresult rv;
 #ifdef MOZ_FIREBLOOD_GECKO
   {
-    FirebloodSlabStore fbSlabProbe;
     FbCacheStats fbCacheStats{};
-    (void)fbSlabProbe.GetStats(&fbCacheStats);
+    (void)fb_cache_stats(0, &fbCacheStats);
   }
 #endif
 
