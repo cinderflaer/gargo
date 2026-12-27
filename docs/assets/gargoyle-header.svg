@@ -1,49 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="Gargoyle: Stripped, SIMD-tuned Gecko 164 browser engine for Fireblood">
-  <defs>
-    <radialGradient id="g-bg-glow" cx="28%" cy="46%" r="55%">
-      <stop offset="0%" stop-color="#e51e3b" stop-opacity="0.18"/>
-      <stop offset="55%" stop-color="#3c0617" stop-opacity="0.06"/>
-      <stop offset="100%" stop-color="#090909" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="g-wing" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#ff546b"/>
-      <stop offset="35%" stop-color="#e51e3b"/>
-      <stop offset="100%" stop-color="#58020e"/>
-    </linearGradient>
-    <linearGradient id="g-crest" x1="50%" y1="0%" x2="50%" y2="100%">
-      <stop offset="0%" stop-color="#ff9955"/>
-      <stop offset="40%" stop-color="#e51e3b"/>
-      <stop offset="100%" stop-color="#4d010c"/>
-    </linearGradient>
-    <linearGradient id="g-shield" x1="15%" y1="0%" x2="85%" y2="100%">
-      <stop offset="0%" stop-color="#1b1216"/>
-      <stop offset="100%" stop-color="#0c080a"/>
-    </linearGradient>
-  </defs>
-
   <rect width="1200" height="320" rx="12" fill="#090909"/>
-  <rect width="1200" height="320" rx="12" fill="url(#g-bg-glow)"/>
-  <rect x="1" y="1" width="1198" height="318" rx="11" fill="none" stroke="#1f1f1f" stroke-width="1"/>
 
-  <!-- Geometric Gargoyle Vector Emblem -->
-  <g transform="translate(215 62)">
-    <!-- Outer wings -->
-    <path d="M 88 18 L 12 42 L 26 88 L 4 114 L 58 106 L 78 148 L 88 94 Z" fill="url(#g-wing)" opacity="0.92"/>
-    <path d="M 108 18 L 184 42 L 170 88 L 192 114 L 138 106 L 118 148 L 108 94 Z" fill="url(#g-wing)" opacity="0.92"/>
-    <!-- Inner shield -->
-    <path d="M 98 10 L 146 38 L 136 116 L 98 164 L 60 116 L 50 38 Z" fill="url(#g-shield)" stroke="#e51e3b" stroke-width="2.5"/>
-    <!-- Horned crest -->
-    <path d="M 98 28 L 76 16 L 74 62 L 98 86 L 122 62 L 120 16 Z" fill="url(#g-crest)"/>
-    <!-- Angular visor / eyes -->
-    <polygon points="71,78 93,88 86,98 67,90" fill="#ffece0"/>
-    <polygon points="125,78 103,88 110,98 129,90" fill="#ffece0"/>
-    <!-- Spine / fangs -->
-    <path d="M 98 94 L 84 120 L 98 148 L 112 120 Z" fill="#e51e3b"/>
-    <path d="M 98 104 L 91 120 L 98 136 L 105 120 Z" fill="#090909"/>
+  <!-- Minimal Geometric Gargoyle Horned-Wing Crest (3 shapes, flat #e51e3b / #8a0c20) -->
+  <g transform="translate(267 77)">
+    <!-- Lower keel / inner shield depth -->
+    <path d="M 58 114 L 22 68 L 58 84 L 94 68 Z" fill="#8a0c20"/>
+    <!-- Swept horned-wing crest silhouette -->
+    <path d="M 58 0 L 72 22 L 116 14 L 98 62 L 58 86 L 18 62 L 0 14 L 44 22 Z" fill="#e51e3b"/>
+    <!-- Clean inner gothic negative-space notch -->
+    <path d="M 58 26 L 78 46 L 58 66 L 38 46 Z" fill="#090909"/>
   </g>
 
   <!-- Bold Condensed Vector Wordmark: GARGOYLE -->
-  <g transform="translate(446 78)" fill="#e51e3b">
+  <g transform="translate(417 79)" fill="#e51e3b">
     <!-- G -->
     <path fill-rule="evenodd" d="M 16 0 H 54 V 16 H 18 A 4 4 0 0 0 14 20 V 90 A 4 4 0 0 0 18 94 H 38 V 63 H 26 V 47 H 54 V 110 H 16 A 16 16 0 0 1 0 94 V 16 A 16 16 0 0 1 16 0 Z"/>
     <!-- A -->
@@ -62,5 +31,5 @@
     <path d="M 466 0 H 516 V 16 H 482 V 47 H 510 V 63 H 482 V 94 H 516 V 110 H 466 Z"/>
   </g>
 
-  <text x="600" y="254" text-anchor="middle" fill="#a3a3a3" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="18">Stripped, SIMD-tuned Gecko 164 engine for Fireblood (zlib-ng, ThinLTO, Pure-Blood libfireblood_gecko)</text>
+  <text x="600" y="256" text-anchor="middle" fill="#a3a3a3" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="18">Stripped, SIMD-tuned Gecko 164 engine for Fireblood (zlib-ng, ThinLTO, Pure-Blood libfireblood_gecko)</text>
 </svg>
