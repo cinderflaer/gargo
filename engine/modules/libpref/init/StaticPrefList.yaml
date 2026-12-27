@@ -7050,6 +7050,20 @@
 # Callers which cannot use `useRemoteSubframes` must use
 # `Services.appinfo.fissionAutostart` or `mozilla::FissionAutostart()` to check
 # whether fission is enabled by default.
+#---------------------------------------------------------------------------
+# Prefs starting with "fireblood."
+#---------------------------------------------------------------------------
+
+- name: fireblood.cache.smart_reload
+  type: RelaxedAtomicBool
+  value: true
+  mirror: always
+
+- name: fireblood.cache.slab_enabled
+  type: RelaxedAtomicBool
+  value: true
+  mirror: always
+
 - name: fission.autostart
   type: bool
   value: true

@@ -22,6 +22,11 @@
 #include "mozilla/Services.h"
 #include "mozilla/SpinEventLoopUntil.h"
 #include "mozilla/StaticPrefs_network.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "FirebloodSlabStore.h"
+#  include "mozilla/StaticPrefs_fireblood.h"
+#  include "mozilla/UniquePtr.h"
+#endif
 #include "mozilla/StoragePrincipalHelper.h"
 #include "mozilla/UniquePtrExtensions.h"
 #include "mozilla/glean/NetwerkCache2Metrics.h"
@@ -1274,6 +1279,12 @@ nsresult CacheFileIOManager::Shutdown() {
   return NS_OK;
 }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+namespace {
+void CloseFirebloodSlab();
+}  // namespace
+#endif
+
 void CacheFileIOManager::ShutdownInternal() {
   LOG(("CacheFileIOManager::ShutdownInternal() [this=%p]", this));
 
@@ -1281,6 +1292,10 @@ void CacheFileIOManager::ShutdownInternal() {
 
   // No new handles can be created after this flag is set
   mShuttingDown = true;
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  CloseFirebloodSlab();
+#endif
 
   if (mTrashTimer) {
     mTrashTimer->Cancel();
@@ -2071,6 +2086,59 @@ nsresult CacheFileIOManager::Read(CacheFileHandle* aHandle, int64_t aOffset,
   return NS_OK;
 }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+namespace {
+constexpr size_t kFbSlabMaxEntryBytes = 256 * 1024;
+constexpr uint64_t kFbSlabCapacityBytes = 256ull * 1024ull * 1024ull;
+constexpr uint64_t kFbSlabMaxIndexBytes = 4ull * 1024ull * 1024ull;
+
+StaticMutex sFbSlabMutex;
+FirebloodSlabStore* sFbSlabStore = nullptr;
+
+FirebloodSlabStore* GetFbSlabLocked(nsIFile* aCacheDir) {
+  if (!StaticPrefs::fireblood_cache_slab_enabled() ||
+      CacheObserver::ClearCacheOnShutdown()) {
+    return nullptr;
+  }
+  if (!sFbSlabStore && aCacheDir) {
+    nsCOMPtr<nsIFile> slabFile;
+    if (NS_SUCCEEDED(aCacheDir->Clone(getter_AddRefs(slabFile))) &&
+        NS_SUCCEEDED(slabFile->AppendNative("fireblood.slab"_ns))) {
+      nsAutoCString nativePath;
+      if (NS_SUCCEEDED(slabFile->GetNativePath(nativePath)) &&
+          !nativePath.IsEmpty()) {
+        auto* store = new FirebloodSlabStore();
+        if (store->Open(nativePath.get(), kFbSlabCapacityBytes,
+                        kFbSlabMaxEntryBytes, kFbSlabMaxIndexBytes)) {
+          sFbSlabStore = store;
+        } else {
+          delete store;
+        }
+      }
+    }
+  }
+  return sFbSlabStore;
+}
+
+void CloseFirebloodSlab() {
+  StaticMutexAutoLock lock(sFbSlabMutex);
+  if (sFbSlabStore) {
+    delete sFbSlabStore;
+    sFbSlabStore = nullptr;
+  }
+}
+}  // namespace
+
+/* static */
+bool CacheFileIOManager::GetFirebloodSlabStats(FbCacheStats* aOut) {
+  StaticMutexAutoLock lock(sFbSlabMutex);
+  if (!sFbSlabStore || !aOut) {
+    return false;
+  }
+  return sFbSlabStore->GetStats(aOut);
+}
+#endif
+
 nsresult CacheFileIOManager::ReadInternal(CacheFileHandle* aHandle,
                                           int64_t aOffset, char* aBuf,
                                           int32_t aCount,
@@ -2090,6 +2158,44 @@ nsresult CacheFileIOManager::ReadInternal(CacheFileHandle* aHandle,
     NS_WARNING("Trying to read from non-existent file");
     return NS_ERROR_NOT_AVAILABLE;
   }
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!aHandle->IsSpecialFile() && !aHandle->mInvalid &&
+      !aHandle->IsDoomed() && aOffset >= 0 && aCount > 0 &&
+      static_cast<uint64_t>(aOffset) + static_cast<uint64_t>(aCount) <=
+          kFbSlabMaxEntryBytes &&
+      StaticPrefs::fireblood_cache_slab_enabled() &&
+      !CacheObserver::ClearCacheOnShutdown()) {
+    bool slabHit = false;
+    {
+      StaticMutexAutoLock slabLock(sFbSlabMutex);
+      if (auto* slab = GetFbSlabLocked(mCacheDirectory)) {
+        auto tmp = std::make_unique<uint8_t[]>(kFbSlabMaxEntryBytes);
+        size_t outLen = 0;
+        size_t outMetaLen = 0;
+        if (slab->Get(reinterpret_cast<const uint8_t*>(aHandle->Hash()),
+                      sizeof(SHA1Sum::Hash), tmp.get(), kFbSlabMaxEntryBytes,
+                      &outLen, &outMetaLen) == FB_OK &&
+            outLen >= static_cast<size_t>(aOffset + aCount)) {
+          memcpy(aBuf, tmp.get() + aOffset, aCount);
+          slabHit = true;
+        }
+      }
+    }
+    if (slabHit) {
+#  if defined(MOZ_CACHE_ASYNC_IO)
+      DebugOnly<nsresult> rv_dispatch = mIOThread->Dispatch(
+          NewRunnableMethod<nsresult>(
+              "CacheFileIOManager::ReadEvent::OnComplete", aReadEvent,
+              &ReadEvent::OnComplete, NS_OK),
+          aHandle->IsPriority() ? CacheIOThread::READ_PRIORITY
+                                : CacheIOThread::READ);
+      MOZ_ASSERT(NS_SUCCEEDED(rv_dispatch));
+#  endif
+      return NS_OK;
+    }
+  }
+#endif
 
   CacheIOThread::Cancelable cancelable(!aHandle->IsSpecialFile());
 
@@ -2460,6 +2566,25 @@ nsresult CacheFileIOManager::WriteInternal(CacheFileHandle* aHandle,
   // Write was successful and this write validates the entry (i.e. metadata)
   if (aValidate) {
     aHandle->mInvalid = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!aHandle->IsSpecialFile() && !aHandle->IsDoomed() && aHandle->mFD &&
+        !aHandle->IsAsyncOperationRunning() && aHandle->mFileSize > 0 &&
+        static_cast<uint64_t>(aHandle->mFileSize) <= kFbSlabMaxEntryBytes &&
+        StaticPrefs::fireblood_cache_slab_enabled() &&
+        !CacheObserver::ClearCacheOnShutdown()) {
+      const int32_t fullLen = static_cast<int32_t>(aHandle->mFileSize);
+      auto fullBuf = std::make_unique<uint8_t[]>(fullLen);
+      if (PR_Seek64(aHandle->mFD, 0, PR_SEEK_SET) == 0 &&
+          PR_Read(aHandle->mFD, fullBuf.get(), fullLen) == fullLen) {
+        StaticMutexAutoLock slabLock(sFbSlabMutex);
+        if (auto* slab = GetFbSlabLocked(mCacheDirectory)) {
+          (void)slab->Put(reinterpret_cast<const uint8_t*>(aHandle->Hash()),
+                          sizeof(SHA1Sum::Hash), nullptr, 0, fullBuf.get(),
+                          static_cast<size_t>(fullLen));
+        }
+      }
+    }
+#endif
   }
 
   return NS_OK;
@@ -2568,6 +2693,16 @@ nsresult CacheFileIOManager::DoomFileInternal(
   }
 
   if (!aHandle->IsSpecialFile()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    {
+      StaticMutexAutoLock slabLock(sFbSlabMutex);
+      if (sFbSlabStore) {
+        (void)sFbSlabStore->Delete(
+            reinterpret_cast<const uint8_t*>(aHandle->Hash()),
+            sizeof(SHA1Sum::Hash));
+      }
+    }
+#endif
     // Ensure the string doesn't disappear with the handle
     RefPtr<CacheFileHandle> handle(aHandle);
     CacheIndex::RemoveEntry(aHandle->Hash(), aHandle->Key(), aClearDictionary);

@@ -38,6 +38,9 @@
 #include "mozilla/StaticPrefs_network.h"
 #include "mozilla/StaticPrefs_privacy.h"
 #include "mozilla/StaticPrefs_security.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "mozilla/StaticPrefs_fireblood.h"
+#endif
 #include "mozilla/StoragePrincipalHelper.h"
 #include "mozilla/Telemetry.h"
 #include "mozilla/TimeStamp.h"
@@ -5533,6 +5536,30 @@ nsHttpChannel::OnCacheEntryCheck(nsICacheEntry* entry, uint32_t* aResult) {
            "validation"));
       doValidation = false;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    // Chrome-style smart normal reload: on F5 reload (VALIDATE_ALWAYS without
+    // LOAD_BYPASS_CACHE / LOAD_FRESH_CONNECTION), still revalidate HTML
+    // documents, while serving fresh non-no-cache/must-revalidate static
+    // subresources directly from cache (avoids 40-80 serial 304 round-trips).
+    if (doValidation && StaticPrefs::fireblood_cache_smart_reload() &&
+        (mLoadFlags & VALIDATE_ALWAYS) && !(mLoadFlags & LOAD_BYPASS_CACHE) &&
+        !(mLoadFlags & LOAD_FRESH_CONNECTION) &&
+        !LoadForceValidateCacheContent() && !LoadCustomConditionalRequest() &&
+        !mCachedResponseHead->ExpiresInPast() &&
+        !mCachedResponseHead->MustValidate() &&
+        !mCachedResponseHead->NoCache() && !mCachedResponseHead->NoStore() &&
+        !mCachedResponseHead->MustValidateIfExpired()) {
+      const ExtContentPolicyType ct = mLoadInfo->GetExternalContentPolicyType();
+      if (ct == ExtContentPolicy::TYPE_SCRIPT ||
+          ct == ExtContentPolicy::TYPE_STYLESHEET ||
+          ct == ExtContentPolicy::TYPE_FONT ||
+          ct == ExtContentPolicy::TYPE_IMAGE ||
+          ct == ExtContentPolicy::TYPE_IMAGESET) {
+        LOG(("  smart_reload: serving fresh static subresource from cache"));
+        doValidation = false;
+      }
+    }
+#endif
   }
 
   nsAutoCString requestedETag;

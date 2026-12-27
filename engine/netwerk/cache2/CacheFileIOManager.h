@@ -14,6 +14,9 @@
 #include "mozilla/StaticMutex.h"
 #include "mozilla/StaticPtr.h"
 #include "mozilla/TimeStamp.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsCOMPtr.h"
 #include "nsIEventTarget.h"
 #include "nsINamed.h"
@@ -363,6 +366,9 @@ class CacheFileIOManager final : public nsITimerCallback, public nsINamed {
                                    const uint8_t* aContentType);
 
   static nsresult UpdateIndexEntry();
+#ifdef MOZ_FIREBLOOD_GECKO
+  static bool GetFirebloodSlabStats(FbCacheStats* aOut);
+#endif
 
   enum EEnumerateMode { ENTRIES, DOOMED };
 

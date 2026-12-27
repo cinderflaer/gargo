@@ -2492,6 +2492,25 @@ CacheStorageService::CollectReports(nsIHandleReportCallback* aHandleReport,
   MOZ_COLLECT_REPORT("explicit/network/cache2/service", KIND_HEAP, UNITS_BYTES,
                      SizeOfIncludingThis(MallocSizeOf),
                      "Memory used by the cache storage service.");
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    FbCacheStats fbStats{};
+    if (CacheFileIOManager::GetFirebloodSlabStats(&fbStats)) {
+      MOZ_COLLECT_REPORT("fireblood-slab/used-bytes", KIND_OTHER, UNITS_BYTES,
+                         fbStats.used_bytes,
+                         "Bytes stored in Pure-Blood cache2 mmap slab.");
+      MOZ_COLLECT_REPORT("fireblood-slab/entries", KIND_OTHER, UNITS_COUNT,
+                         fbStats.live_entries,
+                         "Live entries in Pure-Blood cache2 mmap slab.");
+      MOZ_COLLECT_REPORT("fireblood-slab/hits", KIND_OTHER, UNITS_COUNT,
+                         fbStats.hits,
+                         "Cache read hits served from Pure-Blood mmap slab.");
+      MOZ_COLLECT_REPORT("fireblood-slab/misses", KIND_OTHER, UNITS_COUNT,
+                         fbStats.misses,
+                         "Cache read misses falling back to cache2 files.");
+    }
+  }
+#endif
 
   // Report all entries, each storage separately (by the context key)
   //
