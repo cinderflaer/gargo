@@ -65,3 +65,39 @@ Guarantee: **byte-for-byte identical UI outputs** — `0` files touched under `b
 - `third_party/llama.cpp/` (`8.3M`, referenced by `toolkit/components/ml/textgeneration/moz.build`).
 - `toolkit/crashreporter/` (`16M`) & `toolkit/mozapps/update/` (`4.3M`, disabled in `mozconfig.gargoyle` flags).
 - `toolkit/components/telemetry/` (`4.1M`, disabled in `mozconfig.gargoyle` flags).
+
+## Wave 8 (Step 1 + Step 2 Language Sweep)
+
+Branch: `feat/lang-sweep-step1-2` (base: `main` at `4641a55ac7`)
+Guarantee: `UI_PARITY_OK: 0 files touched` under `engine/browser/themes/`, `engine/toolkit/themes/`, `engine/layout/`, `engine/gfx/`, `engine/dom/`, `engine/widget/`.
+Also kept: all vendored crates under `engine/third_party/rust/` (`.cargo-checksum.json`), `engine/mach.cmd`, `engine/mach.ps1`, active build-time Jinja2/Mako/Perl/NSIS/manpage files, and `engine/widget/android/` (`106` files, `0` `.kt`/`.kts`/`.java`).
+
+| Step | Language | Files Removed | Size Removed |
+| --- | --- | ---: | ---: |
+| S1 | Batchfile | `24` | `39.5 KiB` |
+| S1 | CoffeeScript | `2` | `0.6 KiB` |
+| S1 | DTrace | `1` | `1.3 KiB` |
+| S1 | Dockerfile | `16` | `17.8 KiB` |
+| S1 | Go | `2` | `13.8 KiB` |
+| S1 | Go Template | `6` | `5.8 KiB` |
+| S1 | IL Assembly | `5` | `51.2 KiB` |
+| S1 | Jinja | `8` | `7.5 KiB` |
+| S1 | Meson | `10` | `54.7 KiB` |
+| S1 | MetaPost | `1` | `0.0 KiB` |
+| S1 | Pascal | `1` | `3.1 KiB` |
+| S1 | PowerShell | `1` | `13.5 KiB` |
+| S1 | R | `1` | `1.0 KiB` |
+| S1 | SWIG | `2` | `37.3 KiB` |
+| S1 | Starlark | `42` | `348.7 KiB` |
+| S1 | Stylus | `1` | `0.1 KiB` |
+| S2 | C# | `20` | `123.2 KiB` |
+| S2 | CMake | `125` | `971.7 KiB` |
+| S2 | Java | `270` | `2,182.3 KiB` |
+| S2 | Kotlin | `107` | `2,915.5 KiB` |
+| S2 | NSIS | `2` | `2.1 KiB` |
+| S2 | Perl | `26` | `176.9 KiB` |
+| S2 | Roff | `18` | `246.7 KiB` |
+| **Total** | **23 languages** | **`691`** | **`7.05 MiB` (`7,387,612` B)** |
+
+Empty directories pruned: `465`.
+`engine/Cargo.toml` workspace members verified: `73/73` valid.
