@@ -81,6 +81,9 @@ DIRS += [
     "/storage",
 ]
 
+if CONFIG["MOZ_FIREBLOOD_GECKO"]:
+    DIRS += ["/third_party/fireblood_gecko"]
+
 if CONFIG["COMPILE_ENVIRONMENT"]:
     DIRS += [
         "/media/libyuv",

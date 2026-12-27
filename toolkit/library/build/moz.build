@@ -12,6 +12,13 @@ USE_LIBS += ["gkrust"]
 
 Libxul("xul-real")
 
+if CONFIG["MOZ_FIREBLOOD_GECKO"] and CONFIG["FIREBLOOD_GECKO_LIB"]:
+    LDFLAGS += [
+        "-Wl,--whole-archive",
+        CONFIG["FIREBLOOD_GECKO_LIB"],
+        "-Wl,--no-whole-archive",
+    ]
+
 if CONFIG["COMPILE_ENVIRONMENT"]:
     if CONFIG["MOZ_WIDGET_TOOLKIT"] in ("cocoa", "uikit"):
         full_libname = SHARED_LIBRARY_NAME

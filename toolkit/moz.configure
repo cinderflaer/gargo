@@ -4801,3 +4801,38 @@ def libmegazord_artifacts(value):
 
 
 set_config("MOZ_LIBMEGAZORD_ARTIFACTS", libmegazord_artifacts)
+
+
+option(
+    "--enable-fireblood-gecko",
+    env="MOZ_FIREBLOOD_GECKO",
+    help="Enable Fireblood Gecko native Pure-Blood acceleration adapters",
+)
+
+
+@depends("--enable-fireblood-gecko")
+def enable_fireblood_gecko(value):
+    if value:
+        return True
+
+
+set_config("MOZ_FIREBLOOD_GECKO", enable_fireblood_gecko)
+set_define("MOZ_FIREBLOOD_GECKO", enable_fireblood_gecko)
+
+
+option(
+    "--with-fireblood-gecko-lib",
+    env="FIREBLOOD_GECKO_LIB",
+    nargs=1,
+    help="Path to libfireblood_gecko.a static library",
+)
+
+
+@depends("--with-fireblood-gecko-lib", when=enable_fireblood_gecko)
+def fireblood_gecko_lib(value):
+    if value:
+        return value[0]
+    return ""
+
+
+set_config("FIREBLOOD_GECKO_LIB", fireblood_gecko_lib)

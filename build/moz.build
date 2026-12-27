@@ -132,10 +132,6 @@ DEFINES["topobjdir"] = TOPOBJDIR
 FINAL_TARGET_PP_FILES += [".lldbinit.in"]
 OBJDIR_FILES += ["!/dist/bin/.lldbinit"]
 
-# Put the .ycm_extra_conf.py file at the root of the objdir. It is used by
-# the vim plugin YouCompleteMe.
-OBJDIR_FILES += ["/.ycm_extra_conf.py"]
-
 if CONFIG["MOZ_VALGRIND"]:
     OBJDIR_FILES._valgrind += [
         "valgrind/cross-architecture.sup",

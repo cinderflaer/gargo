@@ -446,6 +446,12 @@ static bool IsSignalIgnored(int aSig) {
 
 static void ResetSignalHandlers() {
   for (int signum = 1; signum <= SIGRTMAX; ++signum) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (signum == 62) {
+      // Preserve Fireblood smart-pageout SIGRT62 handler across fork.
+      continue;
+    }
+#endif
     if (IsSignalIgnored(signum)) {
       continue;
     }
