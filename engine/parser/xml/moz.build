@@ -4,5 +4,3 @@
 
 with Files("**"):
     BUG_COMPONENT = ("Core", "DOM: HTML Parser")
-
-TEST_DIRS += ["test"]

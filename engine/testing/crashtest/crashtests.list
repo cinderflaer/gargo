@@ -53,7 +53,6 @@ include ../../extensions/spellcheck/hunspell/tests/crashtests/crashtests.list
 
 include ../../gfx/tests/crashtests/crashtests.list
 
-include ../../image/test/crashtests/crashtests.list
 
 include ../../intl/lwbrk/crashtests/crashtests.list
 include ../../intl/uconv/crashtests/crashtests.list
@@ -73,9 +72,7 @@ skip-if(Android) include ../../layout/xul/tree/crashtests/crashtests.list
 
 include ../../media/libpng/crashtests/crashtests.list
 
-include ../../netwerk/test/crashtests/crashtests.list
 
-include ../../parser/htmlparser/tests/crashtests/crashtests.list
 
 include ../../security/manager/ssl/crashtests/crashtests.list
 

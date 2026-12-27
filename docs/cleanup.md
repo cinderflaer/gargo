@@ -101,3 +101,35 @@ Also kept: all vendored crates under `engine/third_party/rust/` (`.cargo-checksu
 
 Empty directories pruned: `465`.
 `engine/Cargo.toml` workspace members verified: `73/73` valid.
+
+## Wave 9 (Step 3A Dead In-Tree Test Corpora)
+
+Branch: `feat/step3-dead-tests` (base: `main` at `25ba228707`)
+Guarantee: `UI_PARITY_OK: 0 files touched` under `engine/{browser/themes,toolkit/themes,layout,gfx,dom,widget}/`, `0` files touched under `engine/third_party/rust/`, and `engine/testing/marionette/` kept intact.
+Kept for build/workspace integrity: `engine/security/nss/gtests/pk11_gtest/hpke-vectors.json` (`toolkit/components/dap/ffi-gtest/moz.build`), `engine/netwerk/test/http3server/` (`engine/Cargo.toml` workspace member `73/73`).
+
+| Directory | Disk Size | Files Removed | `moz.build` Update |
+| --- | ---: | ---: | --- |
+| `engine/js/src/tests/` | `252M` | `59,964` | Removed from `js/app.mozbuild` and `toolkit/toolkit.mozbuild` |
+| `engine/security/nss/tests/` | `115M` | `862` | None required |
+| `engine/js/src/jit-test/` | `68M` | `9,959` | None required |
+| `engine/security/nss/gtests/` | `55M` | `537` | Kept `pk11_gtest/hpke-vectors.json` |
+| `engine/intl/icu/source/test/` | `33M` | `279` | None required |
+| `engine/image/test/` | `21M` | `1,613` | Removed `TEST_DIRS` / manifests from `image/moz.build` |
+| `engine/netwerk/test/` | `11M` | `~1,280` | Removed `TEST_DIRS` from `netwerk/moz.build`; kept `http3server/` |
+| `engine/xpcom/tests/` | `2.8M` | `257` | Removed from `xpcom/moz.build` |
+| `engine/parser/htmlparser/tests/` | `2.0M` | `404` | Removed manifests from `parser/htmlparser/moz.build` |
+| `engine/services/sync/tests/` | `1.5M` | `155` | Removed manifests from `services/sync/moz.build` |
+| `engine/storage/test/` | `528K` | `79` | Removed `TEST_DIRS` from `storage/moz.build` |
+| `engine/services/fxaccounts/tests/` | `436K` | `32` | Removed manifests from `services/fxaccounts/moz.build` |
+| `engine/services/common/tests/` | `328K` | `31` | Removed `TEST_DIRS` from `services/common/moz.build` |
+| `engine/modules/libpref/test/` | `312K` | `48` | Removed `TEST_DIRS` / manifests from `modules/libpref/moz.build` |
+| `engine/modules/libmar/tests/` | `272K` | `40` | Removed `TEST_DIRS` from `modules/libmar/moz.build` |
+| `engine/modules/libjar/test/` | `232K` | `55` | Removed `TEST_DIRS` / manifests from `modules/libjar/moz.build` |
+| `engine/parser/xml/test/` | `88K` | `6` | Removed `TEST_DIRS` from `parser/xml/moz.build` |
+| `engine/services/crypto/tests/` | `44K` | `7` | Removed manifest from `services/crypto/moz.build` |
+| `engine/startupcache/test/` | `20K` | `4` | Removed `TEST_DIRS` / manifest from `startupcache/moz.build` |
+
+### Step 3B Inventory (Protected Dirs — Not Touched in Step 3A)
+- Total: **`322M`** across `layout/reftests/` (`104M`), `dom/media/test/` (`62M`), `dom/webgpu/tests/` (`59M`), `dom/canvas/test/` (`54M`), `dom/base/test/` (`8.7M`), `dom/security/test/` (`5.2M`), `dom/html/test/` (`3.7M`), `gfx/tests/` (`3.1M`), and smaller `dom/*/test*` directories.
+- Also noted: `devtools/*/*/test` (`51M` total, largest: `debugger/test` `19M`).

@@ -5,8 +5,6 @@
 with Files("**"):
     BUG_COMPONENT = ("Cloud Services", "Firefox: Common")
 
-TEST_DIRS += ["tests"]
-
 EXTRA_COMPONENTS += [
     "servicesComponents.manifest",
 ]

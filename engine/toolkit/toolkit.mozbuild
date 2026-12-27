@@ -7,7 +7,6 @@ include("/js/app.mozbuild")
 PYTHON_UNITTEST_MANIFESTS += [
     "/browser/components/asrouter/content-src/schemas/test/python.toml",
     "/browser/components/newtab/test/python/python.toml",
-    "/js/src/tests/test/python.toml",
     "/layout/tools/reftest/selftest/python.toml",
     "/testing/marionette/harness/marionette_harness/tests/harness_unit/python.toml",
     "/testing/mochitest/tests/python/python.toml",

@@ -5,15 +5,6 @@
 with Files("**"):
     BUG_COMPONENT = ("Core", "Preferences: Backend")
 
-TEST_DIRS += ["test/gtest"]
-
-XPCSHELL_TESTS_MANIFESTS += [
-    "test/unit/xpcshell.toml",
-    "test/unit_ipc/xpcshell.toml",
-]
-
-BROWSER_CHROME_MANIFESTS += ["test/browser/browser.toml"]
-
 XPIDL_SOURCES += [
     "nsIPrefBranch.idl",
     "nsIPrefLocalizedString.idl",
@@ -142,9 +133,6 @@ GeneratedFile(
     inputs=gen_inputs,
 )
 
-PYTHON_UNITTEST_MANIFESTS += [
-    "test/python.toml",
-]
 
 XPCOM_MANIFESTS += [
     "components.conf",

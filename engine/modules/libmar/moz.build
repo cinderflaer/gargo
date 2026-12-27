@@ -11,5 +11,3 @@ DIRS += [
     "tool",
     "verify",
 ]
-
-TEST_DIRS += ["tests"]
