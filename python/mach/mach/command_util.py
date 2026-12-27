@@ -50,13 +50,10 @@ class MachCommandReference:
 
 
 MACH_COMMANDS = {
-    "adb": MachCommandReference("mobile/android/mach_commands.py"),
     "addstory": MachCommandReference("toolkit/content/widgets/mach_commands.py"),
     "addtest": MachCommandReference("testing/mach_commands.py"),
     "addwidget": MachCommandReference("toolkit/content/widgets/mach_commands.py"),
     "ai": MachCommandReference("browser/components/ai/driver/mach_commands.py"),
-    "android": MachCommandReference("mobile/android/mach_commands.py"),
-    "android-emulator": MachCommandReference("mobile/android/mach_commands.py"),
     "android-test": MachCommandReference("testing/android-test/mach_commands.py"),
     "artifact": MachCommandReference(
         "python/mozbuild/mozbuild/artifact_commands.py",
@@ -148,8 +145,6 @@ MACH_COMMANDS = {
     "glean": MachCommandReference(
         "toolkit/components/glean/build_scripts/mach_commands.py"
     ),
-    "gradle": MachCommandReference("mobile/android/mach_commands.py"),
-    "gradle-install": MachCommandReference("mobile/android/mach_commands.py"),
     "gtest": MachCommandReference(
         "python/mozbuild/mozbuild/mach_commands.py", ["test"]
     ),
@@ -218,7 +213,6 @@ MACH_COMMANDS = {
     "raptor-test": MachCommandReference("testing/raptor/mach_commands.py"),
     "reftest": MachCommandReference("layout/tools/reftest/mach_commands.py"),
     "release": MachCommandReference("python/mozrelease/mozrelease/mach_commands.py"),
-    "release-history": MachCommandReference("taskcluster/mach_commands.py"),
     "remote": MachCommandReference("remote/mach_commands.py"),
     "repackage": MachCommandReference("python/mozbuild/mozbuild/mach_commands.py"),
     "repackage-single-locales": MachCommandReference(
@@ -243,8 +237,6 @@ MACH_COMMANDS = {
     "storybook": MachCommandReference(
         "browser/components/storybook/mach_commands.py", ["run"]
     ),
-    "talos-test": MachCommandReference("testing/talos/mach_commands.py"),
-    "taskgraph": MachCommandReference("taskcluster/mach_commands.py"),
     "telemetry-tests-client": MachCommandReference(
         "toolkit/components/telemetry/tests/marionette/mach_commands.py"
     ),
@@ -261,7 +253,6 @@ MACH_COMMANDS = {
     "uniffi": MachCommandReference(
         "toolkit/components/uniffi-bindgen-gecko-js/mach_commands.py"
     ),
-    "update": MachCommandReference("tools/update-programs/mach_commands.py"),
     "update-glean": MachCommandReference(
         "toolkit/components/glean/build_scripts/mach_commands.py"
     ),
@@ -284,28 +275,8 @@ MACH_COMMANDS = {
     "watch": MachCommandReference(
         "python/mozbuild/mozbuild/mach_commands.py",
     ),
-    "web-platform-tests": MachCommandReference(
-        "testing/web-platform/mach_commands.py",
-    ),
-    "web-platform-tests-update": MachCommandReference(
-        "testing/web-platform/mach_commands.py",
-    ),
     "webidl-example": MachCommandReference("dom/bindings/mach_commands.py"),
     "webidl-parser-test": MachCommandReference("dom/bindings/mach_commands.py"),
-    "wpt": MachCommandReference("testing/web-platform/mach_commands.py"),
-    "wpt-fetch-logs": MachCommandReference("testing/web-platform/mach_commands.py"),
-    "wpt-interop-score": MachCommandReference("testing/web-platform/mach_commands.py"),
-    "wpt-manifest-update": MachCommandReference(
-        "testing/web-platform/mach_commands.py"
-    ),
-    "wpt-metadata-merge": MachCommandReference("testing/web-platform/mach_commands.py"),
-    "wpt-metadata-summary": MachCommandReference(
-        "testing/web-platform/mach_commands.py"
-    ),
-    "wpt-serve": MachCommandReference("testing/web-platform/mach_commands.py"),
-    "wpt-test-paths": MachCommandReference("testing/web-platform/mach_commands.py"),
-    "wpt-unittest": MachCommandReference("testing/web-platform/mach_commands.py"),
-    "wpt-update": MachCommandReference("testing/web-platform/mach_commands.py"),
     "wrshell": MachCommandReference("gfx/wr/mach_commands.py"),
     "xpcshell": MachCommandReference("js/xpconnect/mach_commands.py"),
     "xpcshell-test": MachCommandReference(
