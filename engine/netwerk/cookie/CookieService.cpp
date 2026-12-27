@@ -40,6 +40,10 @@
 #include "nsNetUtil.h"
 #include "xpcpublic.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "mozilla/net/FirebloodCookieStore.h"
+#endif
+
 using namespace mozilla::dom;
 
 namespace {
@@ -249,6 +253,20 @@ nsresult CookieService::Init() {
 
   // Init our default, and possibly private CookieStorages.
   InitCookieStorages();
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    static const bool sFirebloodCookieChecked = []() {
+      FirebloodCookieStore store;
+      if (store.Open(0)) {
+        FbCookieStats stats{};
+        (void)store.GetStats(&stats);
+      }
+      return true;
+    }();
+    (void)sFirebloodCookieChecked;
+  }
+#endif
 
   // Migrate network.cookie.lifetimePolicy pref to sanitizeOnShutdown prefs
   MigrateCookieLifetimePrefs();

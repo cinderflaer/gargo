@@ -7,16 +7,6 @@ with Files("**"):
 
 SPHINX_TREES["docs"] = "docs"
 
-BROWSER_CHROME_MANIFESTS += [
-    "test/browser/browser.toml",
-]
-
-PYTHON_UNITTEST_MANIFESTS += ["test/pytest/python.toml"]
-
-XPCSHELL_TESTS_MANIFESTS += [
-    "test/xpcshell/xpcshell.toml",
-]
-
 JAR_MANIFESTS += ["addon-jar.mn"]
 
 if CONFIG["NODEJS"]:

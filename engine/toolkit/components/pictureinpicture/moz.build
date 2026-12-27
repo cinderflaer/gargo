@@ -13,7 +13,3 @@ MOZ_SRC_FILES += [
     "PictureInPicture.sys.mjs",
     "PictureInPictureControls.sys.mjs",
 ]
-
-BROWSER_CHROME_MANIFESTS += [
-    "tests/browser.toml",
-]

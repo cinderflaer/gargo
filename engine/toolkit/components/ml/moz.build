@@ -15,7 +15,6 @@ with Files("**"):
 DIRS += [
     "actors",
     "driver",
-    "tests",
 ]
 
 # ggml has no armv7-android CPU backend variant upstream, so there is no
@@ -27,17 +26,6 @@ if CONFIG["MOZ_WIDGET_TOOLKIT"] != "android":
         "ipc",
         "textgeneration",
     ]
-    if CONFIG["ENABLE_TESTS"]:
-        TEST_DIRS += ["tests/gtest"]
-
-XPCSHELL_TESTS_MANIFESTS += ["tests/xpcshell/xpcshell.toml"]
-
-BROWSER_CHROME_MANIFESTS += [
-    "tests/browser/browser.toml",
-    "tests/browser/perftest.toml",
-    "tests/browser_eval/eval.toml",
-    "tests/browser_models/browser_models.toml",
-]
 
 XPIDL_SOURCES += [
     "nsIMLModelHub.idl",

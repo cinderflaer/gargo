@@ -81,6 +81,11 @@ LOCAL_INCLUDES += [
     "/netwerk/protocol/http",
 ]
 
+if CONFIG["MOZ_FIREBLOOD_GECKO"]:
+    EXPORTS.mozilla.net += ["FirebloodCookieStore.h"]
+    UNIFIED_SOURCES += ["FirebloodCookieStore.cpp"]
+    LOCAL_INCLUDES += ["/third_party/fireblood_gecko/include"]
+
 MOZ_SRC_FILES += [
     "ThirdPartyCookieBlockingExceptionListService.sys.mjs",
 ]

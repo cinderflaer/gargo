@@ -163,3 +163,35 @@ Kept for build/manifest integrity: `engine/layout/reftests/css-visited/` (`layou
 | `engine/dom/serviceworkers/test/` | `1.8M` | `389` | Removed manifests / `TEST_DIRS` from `dom/serviceworkers/moz.build` |
 | `engine/dom/workers/test/` | `1.6M` | `358` | Removed manifests from `dom/workers/moz.build` |
 | `engine/dom/encoding/test/` | `1.3M` | `48` | Removed manifests from `dom/encoding/moz.build` |
+
+## Wave 11B (Step 3C `browser/` + `toolkit/` Tests & `FirebloodCookieStore` Wiring)
+
+Branch: `feat/step3c-tests-cookie` (base: `main` at `ca7bd43d5a`)
+Guarantee: `ZERO_RUNTIME_FILES_DELETED`, `PROTECTED_TOUCHED=0` (`engine/browser/themes/`, `engine/toolkit/themes/`, `engine/third_party/rust/`, `engine/testing/marionette/`).
+Kept for manifest integrity: `5` cross-referenced `.toml` `support-files` (`head-common.js`, `cookies.sjs`, `head.js`, `shared-head.js`).
+
+| Directory | Disk Size | Files Removed | `moz.build` Update |
+| --- | ---: | ---: | --- |
+| `engine/toolkit/components/places/tests/` | `30M` | `463` | Removed `TEST_DIRS` from `places/moz.build` |
+| `engine/toolkit/components/ml/tests/` | `8.7M` | `117` | Removed `DIRS`, `TEST_DIRS`, manifests from `ml/moz.build` |
+| `engine/browser/extensions/newtab/test/` | `4.4M` | `262` | Removed manifests from `newtab/moz.build` |
+| `engine/browser/extensions/formautofill/test/` | `4.3M` | `411` | Removed manifests from `formautofill/moz.build` |
+| `engine/toolkit/components/url-classifier/tests/` | `2.9M` | `167` | Removed `TEST_DIRS` from `url-classifier/moz.build` |
+| `engine/browser/components/preferences/tests/` | `2.3M` | `318` | Removed manifests from `preferences/moz.build` |
+| `engine/browser/components/migration/tests/` | `1.8M` | `103` | Removed manifests from `migration/moz.build` |
+| `engine/toolkit/components/antitracking/test/` | `1.7M` | `242` | Removed manifests / `TEST_DIRS` from `antitracking/moz.build` |
+| `engine/toolkit/components/pictureinpicture/tests/` | `1.6M` | `119` | Removed manifest from `pictureinpicture/moz.build` |
+
+### 5th Pure-Blood Subsystem Wired (`FirebloodCookieStore`)
+- Synced `engine/third_party/fireblood_gecko/include/fireblood_gecko.h` from `fireblood` `main` (`82e1eea`).
+- Added `engine/netwerk/cookie/FirebloodCookieStore.{h,cpp}` guarded by `if CONFIG["MOZ_FIREBLOOD_GECKO"]:` in `engine/netwerk/cookie/moz.build`.
+- Added one-time `#ifdef MOZ_FIREBLOOD_GECKO` open/stats/close check in `engine/netwerk/cookie/CookieService.cpp` (`CookieService::Init()`, zero static-destructor hazard, retains `fb_cookie_*` symbols under `lld --gc-sections`).
+
+### Cumulative Test/Bloat Cleanup Summary (Waves 1 through 11B)
+- Waves 1+2: `~1.68 GiB` (`~220k+` files)
+- Wave 3: `~11.8 MiB` (`1,238` files)
+- Wave 8 (Step 1+2 language sweep): `7.05 MiB` (`691` files across `23` languages)
+- Wave 9 (Step 3A dead test corpora): `~560 MiB` (`76,136` files)
+- Wave 10A (Step 3B `layout`/`dom`/`gfx`/`devtools` tests): `~345 MiB` (`40,830` files)
+- Wave 11B (Step 3C `browser`/`toolkit` tests): `~57.7 MiB` (`2,202` files)
+- **Grand total removed: `~2.66 GiB` (`~341k+` files)**

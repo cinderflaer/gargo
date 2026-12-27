@@ -84,16 +84,6 @@ include("/ipc/chromium/chromium-config.mozbuild")
 
 FINAL_LIBRARY = "xul"
 
-if CONFIG["MOZ_BUILD_APP"] != "mobile/android":
-    BROWSER_CHROME_MANIFESTS += [
-        "test/browser/browser-blocking.toml",
-        "test/browser/browser.toml",
-    ]
-
-XPCSHELL_TESTS_MANIFESTS += ["test/xpcshell/xpcshell.toml"]
-
-TEST_DIRS += ["test/gtest"]
-
 SPHINX_TREES["anti-tracking"] = "docs"
 
 SOURCE_HEADERS += [
