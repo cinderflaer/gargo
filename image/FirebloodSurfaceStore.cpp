@@ -30,12 +30,12 @@ FirebloodSurfaceStore::PinnedView FirebloodSurfaceStore::Lock(
   if (aHandle == 0) {
     return PinnedView();
   }
-  size_t len = 0;
+  uint64_t len = 0;
   const uint8_t* data = fb_surf_lock_pixels(aHandle, &len);
   if (!data) {
     return PinnedView();
   }
-  return PinnedView(aHandle, data, len);
+  return PinnedView(aHandle, data, static_cast<size_t>(len));
 }
 
 /* static */

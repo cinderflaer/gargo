@@ -44,8 +44,19 @@ int32_t FirebloodSlabStore::Get(const uint8_t* aKey, size_t aKeyLen,
   if (mHandle == 0) {
     return FB_ERR_INVALID;
   }
-  return fb_cache_get(mHandle, aKey, aKeyLen, aOutBuf, aOutCap, aOutLen,
-                      aOutMetaLen);
+  uint64_t bodyLen = 0;
+  uint64_t metaLen = 0;
+  int32_t rc =
+      fb_cache_get(mHandle, aKey, aKeyLen, aOutBuf, aOutCap,
+                   aOutLen ? &bodyLen : nullptr,
+                   aOutMetaLen ? &metaLen : nullptr);
+  if (aOutLen) {
+    *aOutLen = static_cast<size_t>(bodyLen);
+  }
+  if (aOutMetaLen) {
+    *aOutMetaLen = static_cast<size_t>(metaLen);
+  }
+  return rc;
 }
 
 int32_t FirebloodSlabStore::Delete(const uint8_t* aKey, size_t aKeyLen) {
