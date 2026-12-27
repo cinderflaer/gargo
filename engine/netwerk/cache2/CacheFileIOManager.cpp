@@ -1282,6 +1282,8 @@ nsresult CacheFileIOManager::Shutdown() {
 #ifdef MOZ_FIREBLOOD_GECKO
 namespace {
 void CloseFirebloodSlab();
+void DeleteFbSlabEntry(const SHA1Sum::Hash* aHash);
+void PruneFbSlabAll();
 }  // namespace
 #endif
 
@@ -2094,6 +2096,7 @@ constexpr uint64_t kFbSlabMaxIndexBytes = 4ull * 1024ull * 1024ull;
 
 StaticMutex sFbSlabMutex;
 FirebloodSlabStore* sFbSlabStore = nullptr;
+uint8_t* sFbSlabScratch = nullptr;
 
 FirebloodSlabStore* GetFbSlabLocked(nsIFile* aCacheDir) {
   if (!StaticPrefs::fireblood_cache_slab_enabled() ||
@@ -2120,11 +2123,30 @@ FirebloodSlabStore* GetFbSlabLocked(nsIFile* aCacheDir) {
   return sFbSlabStore;
 }
 
+void DeleteFbSlabEntry(const SHA1Sum::Hash* aHash) {
+  StaticMutexAutoLock lock(sFbSlabMutex);
+  if (sFbSlabStore && aHash) {
+    (void)sFbSlabStore->Delete(reinterpret_cast<const uint8_t*>(aHash),
+                               sizeof(SHA1Sum::Hash));
+  }
+}
+
+void PruneFbSlabAll() {
+  StaticMutexAutoLock lock(sFbSlabMutex);
+  if (sFbSlabStore) {
+    (void)sFbSlabStore->Prune(0);
+  }
+}
+
 void CloseFirebloodSlab() {
   StaticMutexAutoLock lock(sFbSlabMutex);
   if (sFbSlabStore) {
     delete sFbSlabStore;
     sFbSlabStore = nullptr;
+  }
+  if (sFbSlabScratch) {
+    delete[] sFbSlabScratch;
+    sFbSlabScratch = nullptr;
   }
 }
 }  // namespace
@@ -2170,14 +2192,17 @@ nsresult CacheFileIOManager::ReadInternal(CacheFileHandle* aHandle,
     {
       StaticMutexAutoLock slabLock(sFbSlabMutex);
       if (auto* slab = GetFbSlabLocked(mCacheDirectory)) {
-        auto tmp = std::make_unique<uint8_t[]>(kFbSlabMaxEntryBytes);
+        if (!sFbSlabScratch) {
+          sFbSlabScratch = new (std::nothrow) uint8_t[kFbSlabMaxEntryBytes];
+        }
         size_t outLen = 0;
         size_t outMetaLen = 0;
-        if (slab->Get(reinterpret_cast<const uint8_t*>(aHandle->Hash()),
-                      sizeof(SHA1Sum::Hash), tmp.get(), kFbSlabMaxEntryBytes,
-                      &outLen, &outMetaLen) == FB_OK &&
+        if (sFbSlabScratch &&
+            slab->Get(reinterpret_cast<const uint8_t*>(aHandle->Hash()),
+                      sizeof(SHA1Sum::Hash), sFbSlabScratch,
+                      kFbSlabMaxEntryBytes, &outLen, &outMetaLen) == FB_OK &&
             outLen >= static_cast<size_t>(aOffset + aCount)) {
-          memcpy(aBuf, tmp.get() + aOffset, aCount);
+          memcpy(aBuf, sFbSlabScratch + aOffset, aCount);
           slabHit = true;
         }
       }
@@ -2562,6 +2587,15 @@ nsresult CacheFileIOManager::WriteInternal(CacheFileHandle* aHandle,
   if (written != count) {
     return NS_ERROR_FAILURE;
   }
+
+  // Always invalidate any stale slab entry on overwrite/truncate/write BEFORE
+  // re-inserting on aValidate. Prevents serving stale bytes if the entry grows
+  // past 256 KiB, skips Put due to async I/O, or fails mid-write.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!aHandle->IsSpecialFile()) {
+    DeleteFbSlabEntry(aHandle->Hash());
+  }
+#endif
 
   // Write was successful and this write validates the entry (i.e. metadata)
   if (aValidate) {
@@ -3524,6 +3558,10 @@ nsresult CacheFileIOManager::EvictAllInternal() {
 
   MOZ_ASSERT(mIOThread->IsCurrentThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  PruneFbSlabAll();
+#endif
+
   RefPtr<EvictionNotifierRunnable> r = new EvictionNotifierRunnable();
 
   if (!mCacheDirectory) {
@@ -3635,6 +3673,10 @@ nsresult CacheFileIOManager::EvictByContextInternal(
       ("CacheFileIOManager::EvictByContextInternal() [loadContextInfo=%p, "
        "pinned=%d]",
        aLoadContextInfo, aPinned));
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  PruneFbSlabAll();
+#endif
 
   nsresult rv;
 
@@ -4654,6 +4696,10 @@ nsresult CacheFileIOManager::DispatchPurgeTask(
 void CacheFileIOManager::SyncRemoveAllCacheFiles() {
   LOG(("CacheFileIOManager::SyncRemoveAllCacheFiles()"));
   nsresult rv;
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  PruneFbSlabAll();
+#endif
 
   // If we are already running in a background task, we
   // don't want to spawn yet another one at shutdown.
