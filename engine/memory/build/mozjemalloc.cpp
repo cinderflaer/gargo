@@ -1510,6 +1510,9 @@ ArenaPurgeResult arena_t::PurgeDirtyPages(arena_chunk_t* aChunk,
 #else
 #  ifdef XP_SOLARIS
     posix_madvise(purge_info.DirtyPtr(), purge_info.DirtyLenBytes(), MADV_FREE);
+#  elif defined(XP_LINUX)
+    madvise(purge_info.DirtyPtr(), purge_info.DirtyLenBytes(),
+            kLinuxPurgeMadvise);
 #  else
     madvise(purge_info.DirtyPtr(), purge_info.DirtyLenBytes(), MADV_FREE);
 #  endif

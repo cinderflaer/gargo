@@ -42,6 +42,7 @@
 #endif
 
 #ifndef XP_WIN
+#  include <sys/mman.h>
 // Newer Linux systems support MADV_FREE, but we're not supporting
 // that properly. bug #1406304.
 #  if defined(XP_LINUX) && defined(MADV_FREE)
@@ -49,6 +50,11 @@
 #  endif
 #  ifndef MADV_FREE
 #    define MADV_FREE MADV_DONTNEED
+#  endif
+#  ifdef XP_LINUX
+static constexpr int kLinuxPurgeMadvise = MADV_DONTNEED;
+static_assert(kLinuxPurgeMadvise == 4,
+              "Linux mozjemalloc purge must use MADV_DONTNEED");
 #  endif
 #endif
 
@@ -126,6 +132,6 @@ static constexpr size_t gRecycleLimit = 128_MiB;
 // The maximum number of spare chunks per arena.  This value was chosen at a
 // point where increasing it started to give diminishing returns on sp3:
 // https://bugzilla.mozilla.org/show_bug.cgi?id=2093249#c7
-constexpr size_t kMaxSpareChunksPerArena = 32;
+constexpr size_t kMaxSpareChunksPerArena = 1;
 
 #endif /* ! CONSTANTS_H */
