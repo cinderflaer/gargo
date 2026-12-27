@@ -23,9 +23,3 @@ FINAL_LIBRARY = "xul"
 LOCAL_INCLUDES += [
     "/intl/locale",
 ]
-
-MOCHITEST_MANIFESTS += [
-    "test/mochitest.toml",
-]
-MOCHITEST_CHROME_MANIFESTS += ["test/chrome.toml"]
-XPCSHELL_TESTS_MANIFESTS += ["test/unit/xpcshell.toml"]

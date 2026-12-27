@@ -17,13 +17,11 @@ include ../../dom/fetch/tests/crashtests/crashtests.list
 include ../../dom/file/tests/crashtests/crashtests.list
 include ../../dom/fs/test/crashtests/crashtests.list
 include ../../dom/html/crashtests/crashtests.list
-include ../../dom/indexedDB/test/crashtests/crashtests.list
 include ../../dom/jsurl/crashtests/crashtests.list
 include ../../dom/l10n/tests/crashtests/crashtests.list
 include ../../dom/locks/test/crashtests/crashtests.list
 include ../../dom/media/mediasession/test/crashtests/crashtests.list
 include ../../dom/media/mediasource/test/crashtests/crashtests.list
-include ../../dom/media/test/crashtests/crashtests.list
 include ../../dom/media/webcodecs/crashtests/crashtests.list
 include ../../dom/media/webvtt/test/crashtests/crashtests.list
 skip-if(!webrtc) include ../../dom/media/tests/crashtests/crashtests.list
@@ -31,7 +29,6 @@ skip-if(!webrtc) include ../../dom/media/webrtc/tests/crashtests/crashtests.list
 include ../../dom/media/webspeech/synth/crashtests/crashtests.list
 include ../../dom/midi/crashtests/crashtests.list
 include ../../dom/plugins/test/crashtests/crashtests.list
-include ../../dom/security/test/crashtests/crashtests.list
 include ../../dom/serializers/crashtests/crashtests.list
 include ../../dom/smil/crashtests/crashtests.list
 include ../../dom/streams/crashtests/crashtests.list
@@ -39,7 +36,6 @@ include ../../dom/svg/crashtests/crashtests.list
 include ../../dom/vr/test/crashtests/crashtests.list
 include ../../dom/webgpu/crashtests/crashtests.list
 include ../../dom/webscheduling/tests/crashtests/crashtests.list
-include ../../dom/workers/test/crashtests/crashtests.list
 include ../../dom/xhr/tests/crashtests/crashtests.list
 include ../../dom/xml/crashtests/crashtests.list
 include ../../dom/xslt/crashtests/crashtests.list
@@ -51,7 +47,6 @@ include ../../editor/txmgr/tests/crashtests/crashtests.list
 
 include ../../extensions/spellcheck/hunspell/tests/crashtests/crashtests.list
 
-include ../../gfx/tests/crashtests/crashtests.list
 
 
 include ../../intl/lwbrk/crashtests/crashtests.list

@@ -13,10 +13,5 @@ DevToolsModules(
     "rules.js",
 )
 
-BROWSER_CHROME_MANIFESTS += [
-    "test/browser_part1.toml",
-    "test/browser_part2.toml",
-]
-
 with Files("**"):
     BUG_COMPONENT = ("DevTools", "Inspector: Rules")

@@ -17,7 +17,6 @@ DIRS += [
     "ipc",
     "mathml",
     "inspector",
-    "reftests",
     "painting",
     "printing",
 ]

@@ -133,3 +133,33 @@ Kept for build/workspace integrity: `engine/security/nss/gtests/pk11_gtest/hpke-
 ### Step 3B Inventory (Protected Dirs — Not Touched in Step 3A)
 - Total: **`322M`** across `layout/reftests/` (`104M`), `dom/media/test/` (`62M`), `dom/webgpu/tests/` (`59M`), `dom/canvas/test/` (`54M`), `dom/base/test/` (`8.7M`), `dom/security/test/` (`5.2M`), `dom/html/test/` (`3.7M`), `gfx/tests/` (`3.1M`), and smaller `dom/*/test*` directories.
 - Also noted: `devtools/*/*/test` (`51M` total, largest: `debugger/test` `19M`).
+
+## Wave 10A (Step 3B Test-Subdir Sweep)
+
+Branch: `feat/step3b-dead-tests` (base: `main` at `9499f38933`)
+Guarantee: `ZERO_RUNTIME_FILES_TOUCHED` (every deleted path is inside a dedicated test directory), `0` touches in `engine/browser/themes/`, `engine/toolkit/themes/`, `engine/third_party/rust/`, `engine/testing/marionette/`.
+Kept for build/manifest integrity: `engine/layout/reftests/css-visited/` (`layout/style/test/moz.build`) and `31` tiny cross-referenced `.toml` `support-files` (`shared-head.js`, `head.js`, `Ahem.ttf`, etc.).
+
+| Directory | Disk Size | Files Removed | `moz.build` Update |
+| --- | ---: | ---: | --- |
+| `engine/layout/reftests/` | `104M` | `~19,370` | Removed `"reftests"` from `layout/moz.build`; kept `css-visited/` |
+| `engine/dom/media/test/` | `62M` | `1,597` | Removed manifests / `TEST_DIRS` from `dom/media/moz.build` |
+| `engine/dom/webgpu/tests/` | `59M` | `1,371` | Removed manifests from `dom/webgpu/moz.build` |
+| `engine/dom/canvas/test/` | `54M` | `9,552` | Removed manifests / `DIRS` from `dom/canvas/moz.build` |
+| `engine/devtools/client/debugger/test/` | `19M` | `1,221` | Removed manifests / license entry from `debugger/moz.build` |
+| `engine/dom/base/test/` | `8.7M` | `1,519` | Removed `TEST_DIRS` from `dom/base/moz.build` |
+| `engine/dom/security/test/` | `5.2M` | `899` | Removed `TEST_DIRS` from `dom/security/moz.build` |
+| `engine/devtools/client/aboutdebugging/test/` | `4.0M` | `176` | Removed manifests / `TEST_DIRS` from `aboutdebugging/moz.build` |
+| `engine/devtools/client/webconsole/test/` | `3.8M` | `638` | Removed manifests from `webconsole/moz.build` |
+| `engine/dom/html/test/` | `3.7M` | `704` | Removed manifests from `dom/html/moz.build` |
+| `engine/devtools/server/tests/` | `3.7M` | `471` | Removed manifests from `devtools/server/moz.build` |
+| `engine/devtools/client/inspector/markup/test/` | `3.6M` | `250` | Removed manifests / license entry from `markup/moz.build` |
+| `engine/gfx/tests/` | `3.1M` | `451` | Removed `TEST_DIRS` from `gfx/moz.build` |
+| `engine/dom/events/test/` | `2.9M` | `419` | Removed manifests / `TEST_DIRS` from `dom/events/moz.build` |
+| `engine/devtools/client/netmonitor/test/` | `2.3M` | `385` | Removed manifests from `netmonitor/moz.build` |
+| `engine/devtools/client/inspector/rules/test/` | `2.1M` | `378` | Removed manifests from `rules/moz.build` |
+| `engine/dom/quota/test/` | `2.1M` | `292` | Removed `DIRS` from `dom/quota/moz.build` |
+| `engine/dom/indexedDB/test/` | `2.1M` | `347` | Removed manifests / `TEST_DIRS` from `dom/indexedDB/moz.build` |
+| `engine/dom/serviceworkers/test/` | `1.8M` | `389` | Removed manifests / `TEST_DIRS` from `dom/serviceworkers/moz.build` |
+| `engine/dom/workers/test/` | `1.6M` | `358` | Removed manifests from `dom/workers/moz.build` |
+| `engine/dom/encoding/test/` | `1.3M` | `48` | Removed manifests from `dom/encoding/moz.build` |

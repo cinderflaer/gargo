@@ -8,24 +8,6 @@ with Files("**"):
 with Files("Event*"):
     BUG_COMPONENT = ("Core", "DOM: Events")
 
-BROWSER_CHROME_MANIFESTS += [
-    "test/browser.toml",
-    "test/clipboard/browser.toml",
-]
-
-MOCHITEST_MANIFESTS += [
-    "test/clipboard/mochitest.toml",
-    "test/mochitest.toml",
-    "test/pointerevents/mochitest.toml",
-]
-
-MOCHITEST_CHROME_MANIFESTS += [
-    "test/chrome.toml",
-    "test/clipboard/chrome.toml",
-]
-
-TEST_DIRS += ["test/gtest"]
-
 XPIDL_SOURCES += [
     "nsIEventListenerService.idl",
 ]

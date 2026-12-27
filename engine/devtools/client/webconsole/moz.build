@@ -25,22 +25,5 @@ DevToolsModules(
     "webconsole.js",
 )
 
-BROWSER_CHROME_MANIFESTS += [
-    "test/browser/_browser_console.toml",
-    "test/browser/_jsterm.toml",
-    "test/browser/_webconsole_ak.toml",
-    "test/browser/_webconsole_lz.toml",
-    "test/browser/_webconsole_network.toml",
-    "test/browser/_webconsole_object_inspector.toml",
-    "test/browser/_webconsole_warning_group.toml",
-    "test/node/fixtures/stubs/stubs.toml",
-]
-
-MOCHITEST_CHROME_MANIFESTS += [
-    "test/chrome/chrome.toml",
-]
-
-XPCSHELL_TESTS_MANIFESTS += ["test/xpcshell/xpcshell.toml"]
-
 with Files("**"):
     BUG_COMPONENT = ("DevTools", "Console")

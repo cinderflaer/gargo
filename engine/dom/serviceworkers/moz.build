@@ -109,26 +109,6 @@ include("/ipc/chromium/chromium-config.mozbuild")
 
 FINAL_LIBRARY = "xul"
 
-MOCHITEST_MANIFESTS += [
-    "test/mochitest-dFPI.toml",
-    "test/mochitest-private.toml",
-    "test/mochitest.toml",
-    "test/performance/perftest.toml",
-]
-
-MOCHITEST_CHROME_MANIFESTS += [
-    "test/chrome-dFPI.toml",
-    "test/chrome.toml",
-]
-
-BROWSER_CHROME_MANIFESTS += [
-    "test/browser-dFPI.toml",
-    "test/browser.toml",
-    "test/isolated/multi-e10s-update/browser.toml",
-]
-
-TEST_DIRS += ["test/gtest"]
-
 SOURCE_HEADERS += [
     "ServiceWorkerContainerProxy.h",
     "ServiceWorkerJob.h",

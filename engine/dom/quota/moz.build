@@ -5,7 +5,6 @@
 with Files("**"):
     BUG_COMPONENT = ("Core", "Storage: Quota Manager")
 
-DIRS += ["test"]
 
 XPIDL_SOURCES += [
     "nsIQuotaArtificialFailure.idl",

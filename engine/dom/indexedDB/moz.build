@@ -5,24 +5,6 @@
 with Files("**"):
     BUG_COMPONENT = ("Core", "Storage: IndexedDB")
 
-MOCHITEST_MANIFESTS += [
-    "test/mochitest-private.toml",
-    "test/mochitest-regular.toml",
-]
-
-BROWSER_CHROME_MANIFESTS += ["test/browser.toml"]
-
-MOCHITEST_CHROME_MANIFESTS += ["test/chrome.toml"]
-
-MARIONETTE_MANIFESTS += ["test/marionette/manifest.toml"]
-
-XPCSHELL_TESTS_MANIFESTS += [
-    "test/unit/xpcshell-child-process.toml",
-    "test/unit/xpcshell-parent-process.toml",
-]
-
-TEST_DIRS += ["test"]
-
 XPIDL_SOURCES += [
     "nsIIndexedDatabaseManager.idl",
 ]

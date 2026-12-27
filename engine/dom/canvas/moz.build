@@ -29,20 +29,6 @@ with Files("test/crossorigin/*webgl*"):
 # Change the following line(s) to avoid bug 1081323 (clobber after changing a manifest):
 # * Adjust failure errata for webgl-conf.
 
-MOCHITEST_MANIFESTS += [
-    "test/crash/mochitest.toml",
-    "test/crossorigin/mochitest.toml",
-    "test/mochitest.toml",
-    "test/webgl-mochitest/mochitest-no-angle.toml",
-    "test/webgl-mochitest/mochitest.toml",
-]
-
-DIRS += [
-    "test/webgl-conf/generated",
-]
-
-MOCHITEST_CHROME_MANIFESTS += ["test/chrome/chrome.toml"]
-
 EXPORTS += [
     "nsICanvasRenderingContextInternal.h",
 ]
