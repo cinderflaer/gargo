@@ -500,6 +500,15 @@ struct SurfaceCache {
    */
   static void ClearReleasingImages();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  /**
+   * Compress and release backing pages for unpinned surfaces idle for at least
+   * aIdleThresholdMs via libfireblood_gecko.
+   */
+  static uint64_t EvictIdleCompressed(uint64_t aNowMs,
+                                      uint64_t aIdleThresholdMs);
+#endif
+
  private:
   virtual ~SurfaceCache() = 0;  // Forbid instantiation.
 };
