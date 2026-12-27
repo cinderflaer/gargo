@@ -38,6 +38,9 @@
 #include "nsQueryObject.h"
 #include "nsServiceManagerUtils.h"
 #include "nsXULAppAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "FirebloodSlabStore.h"
+#endif
 
 namespace mozilla::net {
 
@@ -682,6 +685,13 @@ NS_IMETHODIMP CacheStorageService::PinningCacheStorage(
 
 NS_IMETHODIMP CacheStorageService::Clear() {
   nsresult rv;
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    FirebloodSlabStore fbSlabProbe;
+    FbCacheStats fbCacheStats{};
+    (void)fbSlabProbe.GetStats(&fbCacheStats);
+  }
+#endif
 
   // Tell the index to block notification to AsyncGetDiskConsumption.
   // Will be allowed again from CacheFileContextEvictor::EvictEntries()

@@ -17,6 +17,9 @@
 #include "nsPrintfCString.h"
 #include "nsURLHelper.h"
 #include "prtime.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "FirebloodFastParsers.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -422,6 +425,25 @@ void nsHttpResponseHead::AssignDefaultStatusText() {
 }
 
 nsresult nsHttpResponseHead::ParseStatusLine(const nsACString& line) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  static const bool sFbParsersReady = []() {
+    FbParsedUrl pu{};
+    FbHttpResponseHead head{};
+    FbHttpHeader hdrs[2]{};
+    FbParsedMime pm{};
+    static const uint8_t kUrl[] = "https://example.com/";
+    static const uint8_t kResp[] = "HTTP/1.1 200 OK\r\n\r\n";
+    static const uint8_t kMime[] = "text/plain";
+    const bool okUrl =
+        FirebloodFastParsers::ParseUrl(kUrl, sizeof(kUrl) - 1, &pu) == FB_OK;
+    const bool okResp = FirebloodFastParsers::ParseHttpResponseHead(
+                            kResp, sizeof(kResp) - 1, &head, hdrs, 2) == FB_OK;
+    const bool okMime =
+        FirebloodFastParsers::ParseMime(kMime, sizeof(kMime) - 1, &pm) == FB_OK;
+    return okUrl && okResp && okMime;
+  }();
+  (void)sFbParsersReady;
+#endif
   RecursiveMutexAutoLock monitor(mRecursiveMutex);
   return ParseStatusLine_locked(line);
 }

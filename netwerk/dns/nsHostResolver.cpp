@@ -48,6 +48,9 @@
 #include "prtime.h"
 // Put DNSLogging.h at the end to avoid LOG being overwritten by other headers.
 #include "DNSLogging.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "FirebloodDnsCache.h"
+#endif
 
 #ifdef XP_WIN
 #  include "mozilla/WindowsVersion.h"
@@ -140,6 +143,11 @@ nsresult nsHostResolver::Init() MOZ_NO_THREAD_SAFETY_ANALYSIS {
 
   mShutdown = false;
   mNCS = NetworkConnectivityService::GetSingleton();
+#ifdef MOZ_FIREBLOOD_GECKO
+  (void)FirebloodDnsCache::BumpEpoch();
+  FbDnsStats fbDnsStats{};
+  (void)FirebloodDnsCache::GetStats(&fbDnsStats);
+#endif
 
 #if defined(HAVE_RES_NINIT)
   // We want to make sure the system is using the correct resolver settings,

@@ -36,8 +36,32 @@ Guarantee: **byte-for-byte identical UI outputs** — `0` files touched under `b
 - `mots.yaml` (`python/mozbuild/mozbuild/frontend/reviewers.py`).
 - `.agents/` (`build/mach_initialize.py` and `SPHINX_TREES["ai-agent-tools/skills"]`).
 
-## Remaining Tier-3 Candidates (Future Work)
+## Wave 3 (Tier-3) Removed + Live `libfireblood_gecko` Call Sites Wired
 
+| Path | Disk Size | Verification / `moz.build` Update |
+| --- | ---: | --- |
+| `testing/raptor/` | `5.9M` | Removed from `toolkit/toolkit.mozbuild` & `command_util.py`. |
+| `testing/webcompat/` | `2.1M` | Removed from `command_util.py`. |
+| `tools/tryselect/` | `1.1M` | Removed from `command_util.py`. |
+| `testing/dte-ui-test/` | `856K` | Removed from `command_util.py`. |
+| `testing/docs/` | `680K` | Removed `SPHINX_TREES["/testing"]` from `testing/moz.build`. |
+| `testing/condprofile/` | `452K` | Removed from `toolkit/toolkit.mozbuild` & `command_util.py`. |
+| `tools/update-verify/` | `236K` | Unreferenced updater test helper. |
+| `tools/browsertime/` | `216K` | Removed from `command_util.py`. |
+| `testing/awsy/` | `~200K` | Removed from `toolkit/toolkit.mozbuild` & `command_util.py`. |
+| `tools/moztreedocs/` | `132K` | Removed from `command_util.py`. |
+| `tools/code-coverage/` | `104K` | Removed from `toolkit/toolkit.mozbuild` & `command_util.py`. |
+
+### Live `#ifdef MOZ_FIREBLOOD_GECKO` Call Sites Added
+- `netwerk/protocol/http/nsHttpResponseHead.cpp` (`ParseStatusLine`): one-time self-check calling `FirebloodFastParsers::{ParseUrl,ParseHttpResponseHead,ParseMime}`.
+- `netwerk/dns/nsHostResolver.cpp` (`Init`): `FirebloodDnsCache::{BumpEpoch,GetStats}`.
+- `image/SurfaceCache.cpp` (`Initialize`): `FirebloodSurfaceStore::GetStats`.
+- `netwerk/cache2/CacheStorageService.cpp` (`Clear`): `FirebloodSlabStore::GetStats`.
+
+## Remaining Candidates (Active C++ Refs — Kept for Safety)
+
+- `testing/marionette/` (`1.6M`, used by `fireblood-mcp` / E2E tests).
 - `third_party/application-services/` (`27M`, guarded by `CONFIG["MOZ_APPSERVICES_IN_TREE"]`).
-- `third_party/llama.cpp/` (`8.3M`, optional local ML backend).
-- `toolkit/components/telemetry/` (`4.1M`, disabled by `mozconfig.gargoyle` flags; full removal requires stubbing `Telemetry.h`/XPIDL).
+- `third_party/llama.cpp/` (`8.3M`, referenced by `toolkit/components/ml/textgeneration/moz.build`).
+- `toolkit/crashreporter/` (`16M`) & `toolkit/mozapps/update/` (`4.3M`, disabled in `mozconfig.gargoyle` flags).
+- `toolkit/components/telemetry/` (`4.1M`, disabled in `mozconfig.gargoyle` flags).

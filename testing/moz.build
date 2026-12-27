@@ -24,6 +24,4 @@ if not CONFIG["JS_STANDALONE"]:
         "android-test/tests/python.toml",
     ]
 
-SPHINX_TREES["/testing"] = "docs"
-
 DIRS += ["manifest", "mozbase", "mozharness"]

@@ -58,7 +58,6 @@ MACH_COMMANDS = {
     "artifact": MachCommandReference(
         "python/mozbuild/mozbuild/artifact_commands.py",
     ),
-    "awsy-test": MachCommandReference("testing/awsy/mach_commands.py"),
     "bhr-aggregate": MachCommandReference(
         "toolkit/components/backgroundhangmonitor/mach_commands.py"
     ),
@@ -68,7 +67,6 @@ MACH_COMMANDS = {
     "bootstrap": MachCommandReference(
         "python/mozboot/mozboot/mach_commands.py",
     ),
-    "browsertime": MachCommandReference("tools/browsertime/mach_commands.py"),
     "build": MachCommandReference(
         "python/mozbuild/mozbuild/build_commands.py",
     ),
@@ -91,7 +89,6 @@ MACH_COMMANDS = {
         "python/mozbuild/mozbuild/compilation/codecomplete.py"
     ),
     "configure": MachCommandReference("python/mozbuild/mozbuild/build_commands.py"),
-    "coverage-report": MachCommandReference("tools/code-coverage/mach_commands.py"),
     "cppunittest": MachCommandReference("testing/mach_commands.py"),
     "crash-ping-metrics": MachCommandReference(
         "toolkit/crashreporter/crashping/glean_metrics.py"
@@ -103,9 +100,7 @@ MACH_COMMANDS = {
     "devtools-compat-test": MachCommandReference("devtools/mach_commands.py"),
     "devtools-node-test": MachCommandReference("devtools/mach_commands.py"),
     "devtools-update-compat-data": MachCommandReference("devtools/mach_commands.py"),
-    "doc": MachCommandReference("tools/moztreedocs/mach_commands.py"),
     "doctor": MachCommandReference("python/mozbuild/mozbuild/mach_commands.py"),
-    "dte-ui-test": MachCommandReference("testing/dte-ui-test/mach_commands.py"),
     "environment": MachCommandReference("python/mozbuild/mozbuild/mach_commands.py"),
     "eslint": MachCommandReference("tools/lint/mach_commands.py"),
     "event-into-legacy": MachCommandReference(
@@ -113,7 +108,6 @@ MACH_COMMANDS = {
     ),
     "eval": MachCommandReference("toolkit/components/ml/eval/mach_commands.py"),
     "eval-tools": MachCommandReference("toolkit/components/ml/eval/mach_commands.py"),
-    "fetch-condprofile": MachCommandReference("testing/condprofile/mach_commands.py"),
     "file-info": MachCommandReference(
         "python/mozbuild/mozbuild/frontend/mach_commands.py"
     ),
@@ -209,8 +203,6 @@ MACH_COMMANDS = {
     "puppeteer-test": MachCommandReference("remote/mach_commands.py"),
     "python": MachCommandReference("python/mach_commands.py"),
     "python-test": MachCommandReference("python/mach_commands.py"),
-    "raptor": MachCommandReference("testing/raptor/mach_commands.py"),
-    "raptor-test": MachCommandReference("testing/raptor/mach_commands.py"),
     "reftest": MachCommandReference("layout/tools/reftest/mach_commands.py"),
     "release": MachCommandReference("python/mozrelease/mozrelease/mach_commands.py"),
     "remote": MachCommandReference("remote/mach_commands.py"),
@@ -222,7 +214,6 @@ MACH_COMMANDS = {
         "python/mozbuild/mozbuild/build_commands.py",
     ),
     "run": MachCommandReference("python/mozbuild/mozbuild/mach_commands.py"),
-    "run-condprofile": MachCommandReference("testing/condprofile/mach_commands.py"),
     "rusttests": MachCommandReference("testing/mach_commands.py"),
     "sbom": MachCommandReference(
         "python/mozbuild/mozbuild/licensing_commands.py",
@@ -242,13 +233,9 @@ MACH_COMMANDS = {
     ),
     "test": MachCommandReference("testing/mach_commands.py"),
     "test-info": MachCommandReference("testing/mach_commands.py"),
-    "test-interventions": MachCommandReference(
-        "testing/webcompat/mach_commands.py",
-    ),
     "theme": MachCommandReference("toolkit/themes/tools/mach_commands.py"),
     "tps-build": MachCommandReference("testing/tps/mach_commands.py"),
     "tps-test": MachCommandReference("testing/tps/mach_commands.py"),
-    "try": MachCommandReference("tools/tryselect/mach_commands.py"),
     "ts": MachCommandReference("tools/ts/mach_commands.py"),
     "uniffi": MachCommandReference(
         "toolkit/components/uniffi-bindgen-gecko-js/mach_commands.py"

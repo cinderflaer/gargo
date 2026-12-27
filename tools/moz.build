@@ -112,18 +112,10 @@ with Files(
 ):
     SCHEDULES.exclusive = []
 
-with Files("tryselect/**"):
-    SCHEDULES.exclusive = []
-
-with Files("tryselect/docs/**"):
-    SCHEDULES.exclusive = ["docs"]
-
 PYTHON_UNITTEST_MANIFESTS += [
-    "code-coverage/tests/python/python.toml",
     "fuzzing/smoke/python.toml",
     "lint/test/python.toml",
     "rb/test/python.toml",
-    "tryselect/test/python.toml",
     "ts/test/python/python.toml",
     "update-packaging/test/python.toml",
 ]
