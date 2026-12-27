@@ -1,18 +1,123 @@
-![Firefox Browser](./docs/readme/readme-banner.svg)
+<p align="center">
+  <img src="docs/assets/gargoyle-header.svg" alt="Gargoyle" width="100%">
+</p>
 
-[Firefox](https://firefox.com/) is a fast, reliable and private web browser from the non-profit [Mozilla organization](https://mozilla.org/).
+<p align="center">
+  <a href="#build-from-source"><img src="https://img.shields.io/badge/Gecko-164.0a1-e51e3b?style=flat-square" alt="Gecko 164.0a1"></a>
+  <a href="/flake.nix"><img src="https://img.shields.io/badge/zlib--ng-2.3.3-e51e3b?style=flat-square" alt="zlib-ng 2.3.3"></a>
+  <a href="/mozconfig.gargoyle"><img src="https://img.shields.io/badge/x86--64--v3-ThinLTO-b8142c?style=flat-square" alt="x86-64-v3 ThinLTO"></a>
+  <a href="https://github.com/cinderflaer/fireblood"><img src="https://img.shields.io/badge/libfireblood__gecko-Blood%20v0.0.25-e51e3b?style=flat-square" alt="libfireblood_gecko Blood v0.0.25"></a>
+  <a href="/docs/cleanup.md"><img src="https://img.shields.io/badge/UI%20Parity-0%20Files%20Touched-2f855a?style=flat-square" alt="UI Parity 0 Files Touched"></a>
+  <a href="/LICENSE"><img src="https://img.shields.io/badge/License-MPL--2.0%20%2F%20MIT-3a7ca5?style=flat-square" alt="MPL-2.0 / MIT"></a>
+</p>
 
-### Contributing
+<p align="center">
+  <a href="#benchmarks">Benchmarks</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#simd-upgrades--cleanup">SIMD &amp; Cleanup</a> ·
+  <a href="#build-from-source">Build</a> ·
+  <a href="docs/cleanup.md">Cleanup Report</a> ·
+  <a href="https://github.com/cinderflaer/fireblood">Fireblood</a>
+</p>
 
-To learn how to contribute to Firefox read the [Firefox Contributors' Quick Reference document](https://source.firefox.dev/docs/contributing/contribution_quickref.html).
+<br>
 
-We use [bugzilla.mozilla.org](https://bugzilla.mozilla.org/) as our issue tracker, please file bugs there.
+Gargoyle strips Mozilla CI, docs, mobile, and test bloat from Gecko `164.0a1` and builds it with `zlib-ng 2.3.3`, `-O3 -march=x86-64-v3`, ThinLTO, SQLite mmap, a `SIGRT62` forkserver guard, and four Pure-Blood subsystems from [`libfireblood_gecko`](https://github.com/cinderflaer/fireblood). Every commit keeps `0` touched files under `browser/themes/`, `toolkit/themes/`, `layout/`, `gfx/`, `dom/`, and `widget/`.
 
-### Resources
+<table width="100%">
+  <tr>
+    <td width="25%" valign="top">
+      <strong>2.45× Faster Warm Start</strong><br>
+      Cuts warm startup from <code>1,496 ms</code> to <code>611 ms</code> (<code>-59.1%</code>) and cold startup from <code>1,637 ms</code> to <code>1,017 ms</code> (<code>-37.8%</code>).
+    </td>
+    <td width="25%" valign="top">
+      <strong>-36.8% Lower 8-Tab PSS</strong><br>
+      Drops 8-tab PSS from <code>1,022.5 MiB</code> to <code>646.0 MiB</code>. A single <code>fireblood-d --once</code> pass trims another <code>-28.6%</code> (<code>604.7 -&gt; 431.8 MiB</code>).
+    </td>
+    <td width="25%" valign="top">
+      <strong>Bit-Exact SIMD Pipeline</strong><br>
+      Replaces scalar zlib with bundled <code>zlib-ng 2.3.3</code>, builds SQLite at <code>-O3</code> with <code>256 MiB</code> mmap, and compiles with <code>-O3 -march=x86-64-v3 -flto=thin</code>.
+    </td>
+    <td width="25%" valign="top">
+      <strong>228,952+ Dead Files Cut</strong><br>
+      Removes <code>~1.69 GiB</code> of Taskcluster, WPT, mobile, docs, and dead root configs while keeping desktop UI and rendering byte-for-byte intact.
+    </td>
+  </tr>
+</table>
 
-* [Firefox Source Docs](https://source.firefox.dev/docs/) is our primary documentation repository
-* Nightly development builds can be downloaded from [Firefox Nightly page](https://www.mozilla.org/firefox/channel/desktop/#nightly)
+---
 
-If you have a question about developing Firefox, and can't find the solution
-on [Firefox Source Docs](https://source.firefox.dev/docs/), you can try asking your question on Matrix at
-chat.mozilla.org in the [Introduction channel](https://chat.mozilla.org/#/room/#introduction:mozilla.org).
+## Benchmarks
+
+Quiet 3-run headless comparison using isolated temp profiles on Linux `x86_64` (Stock Waterfox `6.7.5` vs Fireblood `0.1.10` running compiled Gargoyle `164.0a1`):
+
+| Metric | Stock Waterfox `6.7.5` | Fireblood `0.1.10` / Gargoyle `164.0a1` | Delta |
+| --- | ---: | ---: | ---: |
+| Cold startup (Marionette ready) | `1,637 ms` | `1,017 ms` | **`-37.8%`** |
+| Warm startup (Marionette ready) | `1,496 ms` | `611 ms` | **`-59.1%` (2.45×)** |
+| 8-tab burst PSS | `1,022.5 MiB` | `646.0 MiB` | **`-36.8%`** |
+| Live `fireblood-d --once` PSS drop | n/a | `604.7 -> 431.8 MiB` | **`-28.6%` (`-172.9 MiB`)** |
+| `example.com` warm load | `30.7 ms` | `12.4 ms` | **`-59.5%`** |
+| Hacker News cold load | `1,073 ms` | `849 ms` | **`-20.9%`** |
+| GitHub cold load | `849 ms` | `494 ms` | **`-41.8%`** |
+| GitHub cold `DOMContentLoaded` | baseline | **`-50.6%`** | **`-50.6%`** |
+
+`10/10` forkserver content children map `libbloodalloc.so` and keep `SigCgt` bit `61` (`SIGRTMAX-2`, signal `62`) alive thanks to the `#ifdef MOZ_FIREBLOOD_GECKO` guard in `security/sandbox/linux/launch/SandboxLaunch.cpp`.
+
+---
+
+## Architecture
+
+<p align="center">
+  <img src="docs/assets/gargoyle-architecture.svg" alt="Gargoyle Architecture" width="100%">
+</p>
+
+### Pure-Blood `libfireblood_gecko` Subsystems
+
+`toolkit/library/build/moz.build` links `libfireblood_gecko.a` into `libxul.so` via `-Wl,--whole-archive` behind `MOZ_FIREBLOOD_GECKO=1`. Four guarded C++ seams call directly into the Pure-Blood `v0.0.25` library:
+
+| Subsystem | Gecko Seam | Design & Measured Result |
+| --- | --- | --- |
+| `surface_cache` | `image/SurfaceCache.cpp` | 16-shard RGBA8/BGRA8 cache with zstd hot/cold tiering and `munmap`/`MADV_DONTNEED` page return. Mixed 64×1080p PSS: `566.8 -> 180.4 MiB` (`-68.2%`, `3.06×`). |
+| `cache2_slab` | `netwerk/cache2/CacheStorageService.cpp` | Single `1 GiB` mmap LRU ringbuffer HTTP disk cache, `<= 3 MiB` fixed index, CRC64-verified 64 B slot headers, 3-phase crash recovery. `10k` unsynced writes in `389 ms` vs `8,229 ms` per-file FS. |
+| `http_url` | `netwerk/protocol/http/nsHttpResponseHead.cpp` | Zero-allocation (`@budget(max_heap_allocs: 0)`) RFC 3986 URL, RFC 9110 HTTP/1.1 response-head, and MIME parsers. `417 / 657 / 1,290 MB/s`, `10k/10k` fuzz inputs rejected. |
+| `dns_cache` | `netwerk/dns/nsHostResolver.cpp` | 16-shard fixed-cap TTL+grace DNS cache with O(1) wake/network-change epoch invalidation and stall detection. `25-27 ns/op` lookup. |
+
+---
+
+## SIMD Upgrades & Cleanup
+
+- **`zlib-ng 2.3.3` compat:** `flake.nix` overrides `zlib-ng` with `withZlibCompat = true` and `mozconfig.gargoyle` passes `--with-system-zlib`. The portable tarball bundles the dereferenced `libz.so.1` with `RUNPATH: [$ORIGIN]` and zero `/nix/store/` leaks.
+- **Compiler & linker tuning:** Clang 23, LLD, `-O3 -march=x86-64-v3`, `--enable-lto=cross,thin` bounded with `-Wl,--thinlto-jobs=4` to fit inside `30 GiB` host RAM, and `--enable-rust-simd`.
+- **SQLite & zstd:** `third_party/sqlite3/src/moz.build` enables `-O3` on non-debug builds plus `SQLITE_DEFAULT_MMAP_SIZE=268435456` (`256 MiB`). `third_party/zstd/moz.build` turns on `huf_decompress_amd64.S` preprocessing for `clang-cl` on Windows `x86_64`.
+- **Forkserver signal preservation:** `security/sandbox/linux/launch/SandboxLaunch.cpp` skips resetting signal `62` (`SIGRTMAX-2`) when `MOZ_FIREBLOOD_GECKO` is defined so `fireblood-d` keeps `smart-pageout` working on forkserver children.
+- **Tree cleanup:** Waves 1 through 3 plus root cleanup removed `228,952+` dead files (`~1.69 GiB`) across `taskcluster/`, `docs/`, `testing/web-platform/`, `mobile/`, `third_party/webkit/`, dead perf/CI harnesses, Gradle/Android files, and upstream editor configs. See [`docs/cleanup.md`](docs/cleanup.md) for the full inventory.
+
+---
+
+## Build from Source
+
+Requires Nix with flakes enabled on Linux `x86_64` (`flake.nix` supplies Clang 23, LLD, LLVM, libclang, Rust, cbindgen, NASM, Node.js, Python 3, GTK3, and `zlib-ng 2.3.3`):
+
+```sh
+git clone https://github.com/cinderflaer/gargoyle.git
+cd gargoyle
+
+# Enter the reproducible devShell (sets CC, CXX, AS, LIBCLANG_PATH, MOZCONFIG, PKG_CONFIG_PATH)
+nix develop
+
+# Configure (detects zlib-ng 2.3.3 compat and MOZ_FIREBLOOD_GECKO=1)
+MOZCONFIG="$PWD/mozconfig.gargoyle" ./mach configure
+
+# Build with 8 jobs (ThinLTO jobs capped at 4 for 30 GiB hosts) and package
+./mach build -j 8
+./mach package
+```
+
+`./mach package` writes `obj-gargoyle/dist/firefox-164.0a1.en-US.linux-x86_64.tar.xz` (`93 MiB`). Prebuilt portable releases are distributed with [Fireblood `v0.1.10`](https://github.com/cinderflaer/fireblood/releases/tag/v0.1.10).
+
+---
+
+## License
+
+Gecko source files carry their upstream [MPL-2.0](LICENSE) license. Gargoyle build configs, cleanup scripts, and documentation are MIT-licensed alongside [Fireblood](https://github.com/cinderflaer/fireblood).

@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" width="1200" height="420" role="img" aria-label="Gargoyle Gecko 164 architecture with zlib-ng, SQLite mmap, SIGRT62 guard, and four Pure-Blood libfireblood_gecko subsystems">
+  <defs>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#e51e3b"/>
+    </marker>
+    <marker id="arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#525252"/>
+    </marker>
+  </defs>
+
+  <rect width="1200" height="420" rx="12" fill="#090909"/>
+  <rect x="1" y="1" width="1198" height="418" rx="11" fill="none" stroke="#1f1f1f" stroke-width="1"/>
+
+  <text x="40" y="42" fill="#f5f5f5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="14" font-weight="700" letter-spacing="1.2">GARGOYLE ARCHITECTURE</text>
+  <text x="248" y="42" fill="#737373" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13">·  GECKO 164.0a1  ·  UI PARITY: 0 UI FILES TOUCHED</text>
+  <line x1="40" y1="60" x2="1160" y2="60" stroke="#1f1f1f" stroke-width="1"/>
+
+  <!-- Column 1: Build & C/SIMD Pipeline -->
+  <text x="40" y="88" fill="#a3a3a3" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" font-weight="700" letter-spacing="1">01 · BUILD &amp; C/SIMD PIPELINE</text>
+
+  <rect x="40" y="102" width="320" height="136" rx="8" fill="#111111" stroke="#e51e3b" stroke-width="1.2"/>
+  <text x="58" y="128" fill="#f5f5f5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="14" font-weight="700">flake.nix + mozconfig</text>
+  <text x="58" y="152" fill="#a3a3a3" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12">Clang 23 + LLD + Rust SIMD + ThinLTO</text>
+  <text x="58" y="172" fill="#a3a3a3" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12">-O3 -march=x86-64-v3 (--thinlto-jobs=4)</text>
+  <text x="58" y="192" fill="#a3a3a3" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12">Telemetry, updater, tests stripped</text>
+  <text x="58" y="218" fill="#737373" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11">93 MiB portable .tar.xz ($ORIGIN)</text>
+
+  <rect x="40" y="256" width="320" height="130" rx="8" fill="#111111" stroke="#262626" stroke-width="1"/>
+  <text x="58" y="282" fill="#f5f5f5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="14" font-weight="700">Bit-Exact C/SIMD Upgrades</text>
+  <text x="58" y="306" fill="#a3a3a3" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12">zlib-ng 2.3.3 compat (bundled libz.so.1)</text>
+  <text x="58" y="326" fill="#a3a3a3" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12">SQLite -O3 + 256 MiB DEFAULT_MMAP_SIZE</text>
+  <text x="58" y="346" fill="#a3a3a3" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12">zstd AMD64 ASM on clang-cl Windows</text>
+  <text x="58" y="370" fill="#737373" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11">228,952+ dead files (~1.69 GiB) dropped</text>
+
+  <!-- Column 2: Gecko C++ Adapter Seams -->
+  <text x="440" y="88" fill="#a3a3a3" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" font-weight="700" letter-spacing="1">02 · LIBXUL ADAPTER SEAMS</text>
+
+  <rect x="440" y="102" width="320" height="136" rx="8" fill="#111111" stroke="#e51e3b" stroke-width="1.2"/>
+  <text x="458" y="128" fill="#f5f5f5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="14" font-weight="700">libxul.so (MOZ_FIREBLOOD_GECKO)</text>
+  <text x="458" y="152" fill="#a3a3a3" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12">image/SurfaceCache.cpp</text>
+  <text x="458" y="172" fill="#a3a3a3" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12">netwerk/cache2/CacheStorageService.cpp</text>
+  <text x="458" y="192" fill="#a3a3a3" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12">netwerk/protocol/http/nsHttpResponseHead.cpp</text>
+  <text x="458" y="212" fill="#a3a3a3" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12">netwerk/dns/nsHostResolver.cpp</text>
+
+  <rect x="440" y="256" width="320" height="130" rx="8" fill="#111111" stroke="#262626" stroke-width="1"/>
+  <text x="458" y="282" fill="#f5f5f5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="14" font-weight="700">Forkserver Signal Guard</text>
+  <text x="458" y="306" fill="#a3a3a3" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12">SandboxLaunch.cpp skips ResetSignalHandlers</text>
+  <text x="458" y="326" fill="#a3a3a3" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12">for signal 62 (SIGRTMAX-2)</text>
+  <text x="458" y="348" fill="#737373" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11">10/10 children keep SigCgt bit 61</text>
+  <text x="458" y="370" fill="#737373" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11">smart-pageout: -28.6% PSS on live tabs</text>
+
+  <!-- Column 3: Pure-Blood libfireblood_gecko.a -->
+  <text x="840" y="88" fill="#a3a3a3" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" font-weight="700" letter-spacing="1">03 · LIBFIREBLOOD_GECKO.A (BLOOD)</text>
+
+  <rect x="840" y="102" width="320" height="62" rx="8" fill="#111111" stroke="#e51e3b" stroke-width="1.2"/>
+  <text x="858" y="128" fill="#f5f5f5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700">surface_cache</text>
+  <text x="1142" y="128" text-anchor="end" fill="#ff546b" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11">16 shards</text>
+  <text x="858" y="149" fill="#a3a3a3" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">zstd hot/cold RGBA8/BGRA8 · -68.2% PSS</text>
+
+  <rect x="840" y="176" width="320" height="62" rx="8" fill="#111111" stroke="#262626" stroke-width="1"/>
+  <text x="858" y="202" fill="#f5f5f5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700">cache2_slab</text>
+  <text x="1142" y="202" text-anchor="end" fill="#737373" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11">1 GiB mmap</text>
+  <text x="858" y="223" fill="#a3a3a3" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">LRU ringbuffer · 3 MiB index · CRC64 slots</text>
+
+  <rect x="840" y="250" width="320" height="62" rx="8" fill="#111111" stroke="#262626" stroke-width="1"/>
+  <text x="858" y="276" fill="#f5f5f5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700">http_url</text>
+  <text x="1142" y="276" text-anchor="end" fill="#737373" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11">0 heap alloc</text>
+  <text x="858" y="297" fill="#a3a3a3" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">RFC 3986/9110 URL, HTTP/1.1 &amp; MIME spans</text>
+
+  <rect x="840" y="324" width="320" height="62" rx="8" fill="#111111" stroke="#262626" stroke-width="1"/>
+  <text x="858" y="350" fill="#f5f5f5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700">dns_cache</text>
+  <text x="1142" y="350" text-anchor="end" fill="#737373" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11">25 ns/op</text>
+  <text x="858" y="371" fill="#a3a3a3" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">16 shards · O(1) wake epoch · stall probe</text>
+
+  <!-- Connector arrows -->
+  <line x1="360" y1="170" x2="432" y2="170" stroke="#e51e3b" stroke-width="1.6" marker-end="url(#arrow-red)"/>
+  <text x="396" y="160" text-anchor="middle" fill="#ff546b" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">links</text>
+
+  <line x1="360" y1="320" x2="432" y2="320" stroke="#525252" stroke-width="1.4" marker-end="url(#arrow-muted)"/>
+  <text x="396" y="310" text-anchor="middle" fill="#737373" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">tuned</text>
+
+  <line x1="760" y1="133" x2="832" y2="133" stroke="#e51e3b" stroke-width="1.5" marker-end="url(#arrow-red)"/>
+  <line x1="760" y1="168" x2="832" y2="207" stroke="#525252" stroke-width="1.4" marker-end="url(#arrow-muted)"/>
+  <line x1="760" y1="190" x2="832" y2="281" stroke="#525252" stroke-width="1.4" marker-end="url(#arrow-muted)"/>
+  <line x1="760" y1="210" x2="832" y2="355" stroke="#525252" stroke-width="1.4" marker-end="url(#arrow-muted)"/>
+</svg>
