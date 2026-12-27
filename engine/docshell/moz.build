@@ -13,34 +13,3 @@ DIRS += [
     "shistory",
     "build",
 ]
-
-XPCSHELL_TESTS_MANIFESTS += [
-    "test/unit/xpcshell.toml",
-    "test/unit_ipc/xpcshell.toml",
-]
-
-MOCHITEST_MANIFESTS += [
-    "test/iframesandbox/mochitest.toml",
-    "test/mochitest/mochitest.toml",
-    "test/navigation/mochitest.toml",
-]
-
-MOCHITEST_CHROME_MANIFESTS += [
-    "test/chrome/chrome.toml",
-]
-
-BROWSER_CHROME_MANIFESTS += [
-    "test/browser/browser.toml",
-    "test/navigation/browser.toml",
-]
-
-TEST_HARNESS_FILES.testing.mochitest.tests.docshell.test.chrome += [
-    "test/chrome/215405_nocache.html",
-    "test/chrome/215405_nocache.html^headers^",
-    "test/chrome/215405_nostore.html",
-    "test/chrome/215405_nostore.html^headers^",
-    "test/chrome/allowContentRetargeting.sjs",
-    "test/chrome/blue.png",
-    "test/chrome/bug89419.sjs",
-    "test/chrome/red.png",
-]

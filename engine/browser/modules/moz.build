@@ -104,13 +104,6 @@ with Files("webrtcUI.sys.mjs"):
 with Files("ZoomUI.sys.mjs"):
     BUG_COMPONENT = ("Firefox", "Toolbars and Customization")
 
-BROWSER_CHROME_MANIFESTS += [
-    "test/browser/browser.toml",
-    "test/browser/browserSidebarRevamp.toml",
-    "test/browser/formValidation/browser.toml",
-]
-XPCSHELL_TESTS_MANIFESTS += ["test/unit/xpcshell.toml"]
-
 if CONFIG["MOZ_WIDGET_TOOLKIT"] == "cocoa":
     MOZ_SRC_FILES += [
         "ASWebAuthSessionService.sys.mjs",

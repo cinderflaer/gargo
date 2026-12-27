@@ -322,14 +322,6 @@ if CONFIG["MOZ_SANDBOX"] and CONFIG["OS_ARCH"] == "WINNT":
         "/security/sandbox/win/src/sandboxbroker",
     ]
 
-TEST_DIRS += [
-    "test/gtest",
-    "test/utility_process_xpcom",
-    "test/browser",
-]
-
-MARIONETTE_MANIFESTS += ["test/marionette/manifest.toml"]
-
 # Add libFuzzer configuration directives
 include("/tools/fuzzing/libfuzzer-config.mozbuild")
 

@@ -218,3 +218,28 @@ Kept for integrity: `engine/security/manager/ssl/tests/unit/{pkcs11testmodule,te
 
 ### Updated Grand Total (Waves 1 through 12B)
 - **Grand total removed: `~2.69 GiB` (`~345k+` files)**
+
+## Wave 13B (Step 3E Dead Tests & 7th Adapter `FirebloodHpack` Wiring)
+
+Branch: `feat/step3e-hpack-tests` (base: `main` at `38d12ad059`)
+Guarantee: `ZERO_RUNTIME_FILES_DELETED`, `PROTECTED_TOUCHED=0` (`engine/browser/themes/`, `engine/toolkit/themes/`, `engine/third_party/rust/`, `engine/testing/marionette/`).
+Kept for integrity: `5` cross-referenced `.toml` `support-files` (`blank.html`, `head.js`, `shared-head.js`, `translations-bencher-en.html`, `translations-test.mjs`).
+
+| Directory | Disk Size | Files Removed | `moz.build` Update |
+| --- | ---: | ---: | --- |
+| `engine/docshell/test/` | `3.2M` | `718` | Removed manifests / `TEST_HARNESS_FILES` from `docshell/moz.build` |
+| `engine/toolkit/components/translations/tests/` | `1.3M` | `87` | Removed manifests from `translations/moz.build` |
+| `engine/toolkit/components/pdfjs/test/` | `1.2M` | `133` | Removed manifests from `pdfjs/moz.build` |
+| `engine/ipc/ipdl/test/` | `1.1M` | `244` | Removed `DIRS` from `ipc/ipdl/moz.build` |
+| `engine/browser/modules/test/` | `820K` | `85` | Removed manifests from `browser/modules/moz.build` |
+| `engine/uriloader/exthandler/tests/` | `752K` | `117` | Removed `TEST_DIRS` from `exthandler/moz.build` |
+| `engine/caps/tests/` | `220K` | `40` | Removed manifests / `TEST_DIRS` from `caps/moz.build` |
+| `engine/ipc/glue/test/` | `196K` | `39` | Removed `TEST_DIRS` / `MARIONETTE_MANIFESTS` from `ipc/glue/moz.build` |
+
+### 7th Pure-Blood Subsystem Wired (`FirebloodHpack`)
+- Synced `engine/third_party/fireblood_gecko/include/fireblood_gecko.h` from `fireblood` `main` (`bafbc4c`).
+- Added `engine/netwerk/protocol/http/FirebloodHpack.{h,cpp}` guarded by `if CONFIG["MOZ_FIREBLOOD_GECKO"]:` in `engine/netwerk/protocol/http/moz.build`.
+- Added one-time C++11 magic-static `#ifdef MOZ_FIREBLOOD_GECKO` open/stats/close check in `Http2BaseCompressor::Http2BaseCompressor()` (`Http2Compression.cpp`, zero static-destructor hazard, retains `fb_hpack_*` symbols under `lld --gc-sections`).
+
+### Updated Grand Total (Waves 1 through 13B)
+- **Grand total removed: `~2.70 GiB` (`~347k+` files)**

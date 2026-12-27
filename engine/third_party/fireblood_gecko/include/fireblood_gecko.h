@@ -395,7 +395,60 @@ int32_t fb_filter_stats(uint64_t handle, FbFilterStats *out);
 
 int32_t fb_filter_close(uint64_t handle);
 
-/* ---------- 7. Blood Runtime Trap & Thread Hooks (--rt-prefix fb_gecko) ---------- */
+/* ---------- 7. RFC 7541 HTTP/2 HPACK Header Codec ---------- */
+
+#define FB_ERR_HUFFMAN (-7)
+
+#define FB_HPACK_FLAG_INDEX       (1u << 0)
+#define FB_HPACK_FLAG_NEVER_INDEX (1u << 1)
+
+typedef struct FbHpackHeader {
+    FbSpan name;
+    FbSpan value;
+} FbHpackHeader;
+
+typedef struct FbHpackStats {
+    uint64_t dyn_entries;
+    uint64_t dyn_bytes;
+    uint64_t max_table_bytes;
+    uint64_t blocks_decoded;
+    uint64_t headers_decoded;
+    uint64_t headers_encoded;
+    uint64_t evictions;
+    uint64_t decode_errors;
+} FbHpackStats;
+
+uint64_t fb_hpack_open(uint32_t max_table_bytes);
+
+int32_t fb_hpack_set_max_size(uint64_t handle, uint32_t max_table_bytes);
+
+int32_t fb_hpack_decode_block(
+    uint64_t handle,
+    const uint8_t *block_ptr,
+    size_t block_len,
+    uint8_t *out_text_ptr,
+    size_t out_text_len,
+    uint64_t *out_text_len_written,
+    FbHpackHeader *out_headers_ptr,
+    size_t max_headers,
+    uint64_t *out_header_count);
+
+int32_t fb_hpack_encode_header(
+    uint64_t handle,
+    const uint8_t *name_ptr,
+    size_t name_len,
+    const uint8_t *val_ptr,
+    size_t val_len,
+    uint32_t flags,
+    uint8_t *out_buf_ptr,
+    size_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_hpack_stats(uint64_t handle, FbHpackStats *out);
+
+int32_t fb_hpack_close(uint64_t handle);
+
+/* ---------- 8. Blood Runtime Trap & Thread Hooks (--rt-prefix fb_gecko) ---------- */
 
 int32_t fb_gecko_last_trap_code(void);
 const char *fb_gecko_last_trap_msg(void);
@@ -415,6 +468,8 @@ static_assert(sizeof(FbDnsStats) == 80 && alignof(FbDnsStats) == 8, "FbDnsStats 
 static_assert(sizeof(FbDnsResult) == 40 && alignof(FbDnsResult) == 8, "FbDnsResult ABI mismatch");
 static_assert(sizeof(FbCookieStats) == 64 && alignof(FbCookieStats) == 8, "FbCookieStats ABI mismatch");
 static_assert(sizeof(FbFilterStats) == 64 && alignof(FbFilterStats) == 8, "FbFilterStats ABI mismatch");
+static_assert(sizeof(FbHpackHeader) == 16 && alignof(FbHpackHeader) == 4, "FbHpackHeader ABI mismatch");
+static_assert(sizeof(FbHpackStats) == 64 && alignof(FbHpackStats) == 8, "FbHpackStats ABI mismatch");
 #elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
 _Static_assert(sizeof(FbSurfaceStats) == 80 && _Alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 _Static_assert(sizeof(FbCacheStats) == 64 && _Alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
@@ -427,6 +482,8 @@ _Static_assert(sizeof(FbDnsStats) == 80 && _Alignof(FbDnsStats) == 8, "FbDnsStat
 _Static_assert(sizeof(FbDnsResult) == 40 && _Alignof(FbDnsResult) == 8, "FbDnsResult ABI mismatch");
 _Static_assert(sizeof(FbCookieStats) == 64 && _Alignof(FbCookieStats) == 8, "FbCookieStats ABI mismatch");
 _Static_assert(sizeof(FbFilterStats) == 64 && _Alignof(FbFilterStats) == 8, "FbFilterStats ABI mismatch");
+_Static_assert(sizeof(FbHpackHeader) == 16 && _Alignof(FbHpackHeader) == 4, "FbHpackHeader ABI mismatch");
+_Static_assert(sizeof(FbHpackStats) == 64 && _Alignof(FbHpackStats) == 8, "FbHpackStats ABI mismatch");
 #endif
 
 #ifdef __cplusplus
