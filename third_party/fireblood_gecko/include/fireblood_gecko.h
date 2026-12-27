@@ -199,7 +199,65 @@ int32_t fb_parse_http_response_head(
 
 int32_t fb_parse_mime(const uint8_t *ptr, size_t len, FbParsedMime *out);
 
-/* ---------- 4. Blood Runtime Trap & Thread Hooks (--rt-prefix fb_gecko) ---------- */
+/* ---------- 4. 16-Shard Wake-Epoch DNS Cache ---------- */
+
+#define FB_DNS_MISS        0
+#define FB_DNS_FRESH       1
+#define FB_DNS_STALE_GRACE 2
+#define FB_DNS_EXPIRED     3
+#define FB_DNS_NEGATIVE    4
+
+typedef struct FbDnsStats {
+    uint64_t live_entries;
+    uint64_t hits_fresh;
+    uint64_t hits_grace;
+    uint64_t hits_negative;
+    uint64_t misses;
+    uint64_t expired;
+    uint64_t evictions;
+    uint64_t epoch;
+    uint64_t consecutive_stalls;
+    uint64_t stall_alerts;
+} FbDnsStats;
+
+typedef struct FbDnsResult {
+    int32_t status;
+    uint8_t is_ipv6;
+    uint8_t is_negative;
+    uint8_t addr_len;
+    uint8_t reserved;
+    uint64_t addr_lo;
+    uint64_t addr_hi;
+    uint64_t ttl_remaining_ms;
+    uint64_t epoch;
+} FbDnsResult;
+
+int32_t fb_dns_put(
+    const uint8_t *host_ptr,
+    size_t host_len,
+    uint8_t is_ipv6,
+    const uint8_t *addr_ptr,
+    size_t addr_len,
+    uint8_t is_negative,
+    uint64_t now_ms,
+    uint64_t ttl_ms,
+    uint64_t grace_ms);
+
+int32_t fb_dns_lookup(
+    const uint8_t *host_ptr,
+    size_t host_len,
+    uint64_t now_ms,
+    FbDnsResult *out);
+
+uint64_t fb_dns_bump_epoch(void);
+
+int32_t fb_dns_record_probe(uint64_t latency_ms, uint64_t threshold_ms);
+
+int32_t fb_dns_stats(FbDnsStats *out);
+
+void fb_dns_clear(void);
+
+/* ---------- 5. Blood Runtime Trap & Thread Hooks (--rt-prefix fb_gecko) ---------- */
 
 int32_t fb_gecko_last_trap_code(void);
 const char *fb_gecko_last_trap_msg(void);
@@ -215,6 +273,8 @@ static_assert(sizeof(FbParsedUrl) == 52 && alignof(FbParsedUrl) == 4, "FbParsedU
 static_assert(sizeof(FbHttpHeader) == 16 && alignof(FbHttpHeader) == 4, "FbHttpHeader ABI mismatch");
 static_assert(sizeof(FbHttpResponseHead) == 40 && alignof(FbHttpResponseHead) == 8, "FbHttpResponseHead ABI mismatch");
 static_assert(sizeof(FbParsedMime) == 36 && alignof(FbParsedMime) == 4, "FbParsedMime ABI mismatch");
+static_assert(sizeof(FbDnsStats) == 80 && alignof(FbDnsStats) == 8, "FbDnsStats ABI mismatch");
+static_assert(sizeof(FbDnsResult) == 40 && alignof(FbDnsResult) == 8, "FbDnsResult ABI mismatch");
 #elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
 _Static_assert(sizeof(FbSurfaceStats) == 80 && _Alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 _Static_assert(sizeof(FbCacheStats) == 64 && _Alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
@@ -223,6 +283,8 @@ _Static_assert(sizeof(FbParsedUrl) == 52 && _Alignof(FbParsedUrl) == 4, "FbParse
 _Static_assert(sizeof(FbHttpHeader) == 16 && _Alignof(FbHttpHeader) == 4, "FbHttpHeader ABI mismatch");
 _Static_assert(sizeof(FbHttpResponseHead) == 40 && _Alignof(FbHttpResponseHead) == 8, "FbHttpResponseHead ABI mismatch");
 _Static_assert(sizeof(FbParsedMime) == 36 && _Alignof(FbParsedMime) == 4, "FbParsedMime ABI mismatch");
+_Static_assert(sizeof(FbDnsStats) == 80 && _Alignof(FbDnsStats) == 8, "FbDnsStats ABI mismatch");
+_Static_assert(sizeof(FbDnsResult) == 40 && _Alignof(FbDnsResult) == 8, "FbDnsResult ABI mismatch");
 #endif
 
 #ifdef __cplusplus

@@ -87,6 +87,11 @@ UNIFIED_SOURCES += [
     "TRRServiceBase.cpp",
 ]
 
+if CONFIG["MOZ_FIREBLOOD_GECKO"]:
+    EXPORTS.mozilla.net += ["FirebloodDnsCache.h"]
+    UNIFIED_SOURCES += ["FirebloodDnsCache.cpp"]
+    LOCAL_INCLUDES += ["/third_party/fireblood_gecko/include"]
+
 IPDL_SOURCES = [
     "PDNSRequest.ipdl",
     "PDNSRequestParams.ipdlh",
