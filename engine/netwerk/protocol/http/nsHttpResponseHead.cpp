@@ -425,25 +425,6 @@ void nsHttpResponseHead::AssignDefaultStatusText() {
 }
 
 nsresult nsHttpResponseHead::ParseStatusLine(const nsACString& line) {
-#ifdef MOZ_FIREBLOOD_GECKO
-  static const bool sFbParsersReady = []() {
-    FbParsedUrl pu{};
-    FbHttpResponseHead head{};
-    FbHttpHeader hdrs[2]{};
-    FbParsedMime pm{};
-    static const uint8_t kUrl[] = "https://example.com/";
-    static const uint8_t kResp[] = "HTTP/1.1 200 OK\r\n\r\n";
-    static const uint8_t kMime[] = "text/plain";
-    const bool okUrl =
-        FirebloodFastParsers::ParseUrl(kUrl, sizeof(kUrl) - 1, &pu) == FB_OK;
-    const bool okResp = FirebloodFastParsers::ParseHttpResponseHead(
-                            kResp, sizeof(kResp) - 1, &head, hdrs, 2) == FB_OK;
-    const bool okMime =
-        FirebloodFastParsers::ParseMime(kMime, sizeof(kMime) - 1, &pm) == FB_OK;
-    return okUrl && okResp && okMime;
-  }();
-  (void)sFbParsersReady;
-#endif
   RecursiveMutexAutoLock monitor(mRecursiveMutex);
   return ParseStatusLine_locked(line);
 }
@@ -458,6 +439,35 @@ nsresult nsHttpResponseHead::ParseStatusLine_locked(const nsACString& line) {
 
   // HTTP-Version
   ParseVersion(start);
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  // Fast zero-alloc RFC 9110 status-line parse via Pure-Blood parser.
+  if (mVersion != HttpVersion::v0_9 && line.Length() >= 12 &&
+      line.Length() <= 252) {
+    char stackBuf[256];
+    memcpy(stackBuf, start, line.Length());
+    stackBuf[line.Length()] = '\r';
+    stackBuf[line.Length() + 1] = '\n';
+    stackBuf[line.Length() + 2] = '\r';
+    stackBuf[line.Length() + 3] = '\n';
+    FbHttpResponseHead fbHead{};
+    FbHttpHeader fbHdrs[1]{};
+    if (FirebloodFastParsers::ParseHttpResponseHead(
+            reinterpret_cast<const uint8_t*>(stackBuf), line.Length() + 4,
+            &fbHead, fbHdrs, 1) == FB_OK &&
+        fbHead.status_code >= 100 && fbHead.status_code <= 999) {
+      mStatus = fbHead.status_code;
+      if (fbHead.reason.len > 0 &&
+          static_cast<size_t>(fbHead.reason.off) + fbHead.reason.len <=
+              line.Length()) {
+        mStatusText.Assign(start + fbHead.reason.off, fbHead.reason.len);
+      }
+      LOG1(("Have status line (fb) [version=%u status=%u statusText=%s]\n",
+            unsigned(mVersion), unsigned(mStatus), mStatusText.get()));
+      return NS_OK;
+    }
+  }
+#endif
 
   int32_t index = line.FindChar(' ');
 
@@ -515,10 +525,45 @@ void nsHttpResponseHead::ParseContentTypeValue(const nsHttpAtom& aAtom,
   mContentTypeBuffer.Append(aValue);
   mContentType.Truncate();
   mContentCharset.Truncate();
-  if (CMimeType::Parse(mContentTypeBuffer, mContentType, mContentCharset)) {
-  } else if (StaticPrefs::network_http_fallback_to_net_parse_ct()) {
-    bool dummy;
-    net_ParseContentType(aValue, mContentType, mContentCharset, &dummy);
+  bool parsed = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!mContentTypeBuffer.IsEmpty() &&
+      mContentTypeBuffer.FindChar(',') == kNotFound &&
+      mContentTypeBuffer.FindChar('"') == kNotFound &&
+      mContentTypeBuffer.Find("*=") == kNotFound) {
+    FbParsedMime pm{};
+    const auto* raw =
+        reinterpret_cast<const uint8_t*>(mContentTypeBuffer.BeginReading());
+    const size_t rawLen = mContentTypeBuffer.Length();
+    if (FirebloodFastParsers::ParseMime(raw, rawLen, &pm) == FB_OK &&
+        pm.type_part.len > 0 && pm.subtype.len > 0 && pm.param_count <= 1 &&
+        static_cast<size_t>(pm.type_part.off) + pm.type_part.len <= rawLen &&
+        static_cast<size_t>(pm.subtype.off) + pm.subtype.len <= rawLen &&
+        (pm.param_count == 0 ||
+         (pm.charset.len > 0 &&
+          static_cast<size_t>(pm.charset.off) + pm.charset.len <= rawLen))) {
+      mContentType.Assign(mContentTypeBuffer.BeginReading() + pm.type_part.off,
+                          pm.type_part.len);
+      mContentType.Append('/');
+      mContentType.Append(mContentTypeBuffer.BeginReading() + pm.subtype.off,
+                          pm.subtype.len);
+      ToLowerCase(mContentType);
+      if (pm.charset.len > 0) {
+        mContentCharset.Assign(
+            mContentTypeBuffer.BeginReading() + pm.charset.off,
+            pm.charset.len);
+        ToLowerCase(mContentCharset);
+      }
+      parsed = true;
+    }
+  }
+#endif
+  if (!parsed) {
+    if (CMimeType::Parse(mContentTypeBuffer, mContentType, mContentCharset)) {
+    } else if (StaticPrefs::network_http_fallback_to_net_parse_ct()) {
+      bool dummy;
+      net_ParseContentType(aValue, mContentType, mContentCharset, &dummy);
+    }
   }
   LOG(("ParseContentType [input=%s, type=%s, charset=%s]\n",
        nsPromiseFlatCString(aValue).get(), mContentType.get(),

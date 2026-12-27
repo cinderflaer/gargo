@@ -36,21 +36,46 @@ NS_IMPL_QUERY_INTERFACE(nsEffectiveTLDService, nsIEffectiveTLDService)
 constinit nsEffectiveTLDService nsEffectiveTLDService::sSingleton(
     etld_dafsa::kDafsa);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+namespace {
+mozilla::net::FirebloodEtld& GetFirebloodEtld() {
+  static mozilla::net::FirebloodEtld sEtld;
+  static const bool sInit = []() {
+    if (!sEtld.Open(2048)) {
+      return false;
+    }
+    static const char* const kCommonRules[] = {
+        "com",   "org",    "net",    "edu",    "gov",    "io",     "dev",
+        "app",   "co",     "uk",     "co.uk",  "org.uk", "ac.uk",  "gov.uk",
+        "de",    "fr",     "jp",     "co.jp",  "ne.jp",  "or.jp",  "ca",
+        "au",    "com.au", "net.au", "ru",     "cn",     "com.cn", "br",
+        "com.br","in",     "co.in",  "nl",     "se",     "no",     "ch",
+        "es",    "it",     "pl",     "me",     "ai",     "xyz",    "info",
+        "biz",   "tv",     "cc",     "cloud",  "gg",     "sh",     "so",
+        "to",    "fm",     "ly",     "be",     "at",     "dk",     "fi",
+        "ie",    "nz",     "co.nz",  "kr",     "co.kr",  "tw",     "com.tw",
+        "mx",    "com.mx", "sg",     "com.sg", "hk",     "com.hk", "za",
+        "co.za", "pages.dev", "github.io", "gitlab.io", "googleapis.com",
+        "googleusercontent.com", "cloudfront.net", "fastly.net", "akamai.net",
+        "vercel.app", "netlify.app", "workers.dev", "r2.dev",
+    };
+    for (const char* rule : kCommonRules) {
+      (void)sEtld.AddRule(reinterpret_cast<const uint8_t*>(rule), strlen(rule),
+                          FB_ETLD_RULE_EXACT);
+    }
+    return true;
+  }();
+  (void)sInit;
+  return sEtld;
+}
+}  // namespace
+#endif
+
 // static
 already_AddRefed<nsIEffectiveTLDService>
 nsEffectiveTLDService::GetXPCOMSingleton() {
 #ifdef MOZ_FIREBLOOD_GECKO
-  {
-    static const bool sFirebloodEtldChecked = []() {
-      mozilla::net::FirebloodEtld etld;
-      if (etld.Open()) {
-        FbEtldStats stats{};
-        (void)etld.GetStats(&stats);
-      }
-      return true;
-    }();
-    (void)sFirebloodEtldChecked;
-  }
+  (void)GetFirebloodEtld();
 #endif
   return do_AddRef(&sSingleton);
 }
@@ -299,6 +324,58 @@ nsresult nsEffectiveTLDService::GetBaseDomainInternal(
 
     return NS_ERROR_HOST_IS_IP_ADDRESS;
   }
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!aOnlyKnownPublicSuffix && (aAdditionalParts == 0 || aAdditionalParts == 1) &&
+      !aHostname.IsEmpty() && aHostname.FindChar(':') == kNotFound) {
+    mozilla::net::FirebloodEtld& fbEtld = GetFirebloodEtld();
+    if (fbEtld.IsOpen()) {
+      FbSpan span{};
+      const auto* hPtr =
+          reinterpret_cast<const uint8_t*>(aHostname.BeginReading());
+      const size_t hLen = aHostname.Length();
+      const int32_t rc = (aAdditionalParts == 0)
+                             ? fbEtld.PublicSuffix(hPtr, hLen, &span)
+                             : fbEtld.BaseDomain(hPtr, hLen, 0, &span);
+      if (rc == FB_OK && span.len > 0 &&
+          static_cast<size_t>(span.off) + span.len <= hLen) {
+        const char* sBegin = aHostname.BeginReading() + span.off;
+        if (aAdditionalParts == 0) {
+          // Only accept if DAFSA confirms an exact (non-wildcard/exception) rule.
+          const int psRule = mGraph.Lookup(Substring(sBegin, span.len));
+          if (psRule != Dafsa::kKeyNotFound && psRule == 0) {
+            aBaseDomain.Assign(sBegin, span.len);
+            if (trailingDot) {
+              aBaseDomain.Append('.');
+            }
+            return NS_OK;
+          }
+        } else if (aAdditionalParts == 1) {
+          const char* sDot =
+              static_cast<const char*>(memchr(sBegin, '.', span.len));
+          if (sDot) {
+            const size_t psLen =
+                span.len - static_cast<size_t>(sDot + 1 - sBegin);
+            const int psRule = mGraph.Lookup(Substring(sDot + 1, psLen));
+            const int fullRule = mGraph.Lookup(Substring(sBegin, span.len));
+            if (psRule != Dafsa::kKeyNotFound && psRule == 0 &&
+                fullRule == Dafsa::kKeyNotFound) {
+              aBaseDomain.Assign(sBegin, span.len);
+              if (entry) {
+                entry->Set(
+                    TLDCacheEntry{aHostname, nsCString(aBaseDomain), NS_OK});
+              }
+              if (trailingDot) {
+                aBaseDomain.Append('.');
+              }
+              return NS_OK;
+            }
+          }
+        }
+      }
+    }
+  }
+#endif
 
   // Walk up the domain tree, most specific to least specific,
   // looking for matches at each level.  Note that a given level may

@@ -9,6 +9,8 @@
 #include "SurfaceCache.h"
 #ifdef MOZ_FIREBLOOD_GECKO
 #  include "FirebloodSurfaceStore.h"
+#  include "mozilla/Atomics.h"
+#  include "prtime.h"
 #endif
 
 #include <algorithm>
@@ -1500,6 +1502,17 @@ class SurfaceCacheImpl final : public nsIMemoryReporter {
     for (auto iter = discard.begin(); iter != discard.end(); ++iter) {
       Remove(*iter, /* aStopTracking */ false, aAutoLock);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    {
+      static Atomic<uint64_t, ReleaseAcquire> sLastFbEvictMs{0};
+      const uint64_t nowMs = static_cast<uint64_t>(PR_Now() / 1000);
+      const uint64_t prevMs = sLastFbEvictMs;
+      if (nowMs > prevMs + 5000ull &&
+          sLastFbEvictMs.compareExchange(prevMs, nowMs)) {
+        (void)FirebloodSurfaceStore::EvictIdle(nowMs, 5000ull);
+      }
+    }
+#endif
   }
 
   void RemoveEntry(const ImageKey aImageKey, const SurfaceKey& aSurfaceKey,

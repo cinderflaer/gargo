@@ -4143,3 +4143,9 @@ pref("browser.urlbar.pocket.featureGate", false);
 pref("browser.partnerlink.useAttributionURL", false);
 pref("browser.newtabpage.activity-stream.telemetry", false);
 pref("browser.newtabpage.activity-stream.feeds.telemetry", false);
+
+// Disable Nightly Probabilistic Heap Checker (reclaims ~15 MiB metadata + malloc overhead)
+pref("memory.phc.enabled", false);
+
+// Pure-Blood URL tracker/classifier filter (toggleable for benchmarking)
+pref("fireblood.url_filter.enabled", false);

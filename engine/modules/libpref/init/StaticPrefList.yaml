@@ -14974,7 +14974,7 @@
 
 - name: memory.phc.enabled
   type: bool
-  value: true
+  value: false
   mirror: always
 
 - name: memory.phc.min_ram_mb

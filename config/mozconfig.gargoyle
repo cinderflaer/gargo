@@ -8,7 +8,7 @@ mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-gargoyle
 ac_add_options --enable-application=browser
 ac_add_options --disable-bootstrap
 ac_add_options --enable-release
-ac_add_options --enable-optimize="-O3 -march=x86-64-v3"
+ac_add_options --enable-optimize="-O3 -march=x86-64-v3 -fomit-frame-pointer"
 ac_add_options --enable-linker=lld
 ac_add_options --enable-lto=cross,thin
 ac_add_options --enable-rust-simd

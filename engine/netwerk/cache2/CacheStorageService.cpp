@@ -683,12 +683,47 @@ NS_IMETHODIMP CacheStorageService::PinningCacheStorage(
   return NS_OK;
 }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+namespace {
+mozilla::StaticMutex sFbSlabMutex;
+FirebloodSlabStore* sFbSlabStore = nullptr;
+
+FirebloodSlabStore* GetFbSlabStoreLocked() {
+  if (!sFbSlabStore) {
+    nsCOMPtr<nsIFile> dir;
+    CacheFileIOManager::GetCacheDirectory(getter_AddRefs(dir));
+    if (dir) {
+      nsCOMPtr<nsIFile> slabFile;
+      if (NS_SUCCEEDED(dir->Clone(getter_AddRefs(slabFile))) &&
+          NS_SUCCEEDED(slabFile->AppendNative("fireblood.slab"_ns))) {
+        nsAutoCString nativePath;
+        if (NS_SUCCEEDED(slabFile->GetNativePath(nativePath)) &&
+            !nativePath.IsEmpty()) {
+          auto* store = new FirebloodSlabStore();
+          // Cap at 256 MiB total, 256 KiB small-entry threshold, 4 MiB index.
+          if (store->Open(nativePath.get(), 256ull * 1024ull * 1024ull,
+                          256ull * 1024ull, 4ull * 1024ull * 1024ull)) {
+            sFbSlabStore = store;
+          } else {
+            delete store;
+          }
+        }
+      }
+    }
+  }
+  return sFbSlabStore;
+}
+}  // namespace
+#endif
+
 NS_IMETHODIMP CacheStorageService::Clear() {
   nsresult rv;
 #ifdef MOZ_FIREBLOOD_GECKO
   {
-    FbCacheStats fbCacheStats{};
-    (void)fb_cache_stats(0, &fbCacheStats);
+    StaticMutexAutoLock fbLock(sFbSlabMutex);
+    if (auto* slab = GetFbSlabStoreLocked()) {
+      (void)slab->Prune(0);
+    }
   }
 #endif
 
@@ -2492,6 +2527,19 @@ CacheStorageService::CollectReports(nsIHandleReportCallback* aHandleReport,
   MOZ_COLLECT_REPORT("explicit/network/cache2/service", KIND_HEAP, UNITS_BYTES,
                      SizeOfIncludingThis(MallocSizeOf),
                      "Memory used by the cache storage service.");
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    StaticMutexAutoLock fbLock(sFbSlabMutex);
+    if (auto* slab = GetFbSlabStoreLocked()) {
+      FbCacheStats fbStats{};
+      if (slab->GetStats(&fbStats)) {
+        MOZ_COLLECT_REPORT("explicit/network/cache2/fireblood-slab-index",
+                           KIND_HEAP, UNITS_BYTES, fbStats.index_bytes,
+                           "Index memory used by Pure-Blood cache2 slab.");
+      }
+    }
+  }
+#endif
 
   // Report all entries, each storage separately (by the context key)
   //

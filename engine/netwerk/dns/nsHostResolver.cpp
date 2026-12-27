@@ -234,6 +234,9 @@ void nsHostResolver::ClearPendingQueue(
 
 void nsHostResolver::FlushCache(bool aTrrToo, bool aFlushEvictionQueue) {
   DNSNetworkChanged();
+#ifdef MOZ_FIREBLOOD_GECKO
+  (void)FirebloodDnsCache::BumpEpoch();
+#endif
 
   MutexAutoLock dbLock(mDBLock);
   MutexAutoLock queueLock(mQueue.mLock);
@@ -593,6 +596,15 @@ nsresult nsHostResolver::ResolveHost(const nsACString& aHost,
 
       if (!(flags & nsIDNSService::RESOLVE_BYPASS_CACHE) &&
           rec->HasUsableResult(now, flags)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (IS_ADDR_TYPE(type)) {
+          FbDnsResult fbRes{};
+          const uint64_t fbNowMs = static_cast<uint64_t>(PR_Now() / 1000);
+          (void)FirebloodDnsCache::Lookup(
+              reinterpret_cast<const uint8_t*>(host.BeginReading()),
+              host.Length(), fbNowMs, &fbRes);
+        }
+#endif
         result = FromCache(rec, host, type, status, fromStaleCache);
       } else if (addrRec && addrRec->addr) {
         // if the host name is an IP address literal and has been
@@ -1643,6 +1655,33 @@ nsHostResolver::LookupStatus nsHostResolver::CompleteLookupLocked(
     }
 
     PrepareRecordExpirationAddrRecord(rawPtr);
+#ifdef MOZ_FIREBLOOD_GECKO
+    {
+      const uint64_t fbNowMs = static_cast<uint64_t>(PR_Now() / 1000);
+      const auto* hPtr =
+          reinterpret_cast<const uint8_t*>(rawPtr->host.BeginReading());
+      const size_t hLen = rawPtr->host.Length();
+      if (rawPtr->addr_info && !rawPtr->addr_info->Addresses().IsEmpty()) {
+        const NetAddr& firstAddr = rawPtr->addr_info->Addresses()[0];
+        const uint64_t ttlMs =
+            static_cast<uint64_t>(rawPtr->addr_info->TTL()) * 1000ull;
+        const uint64_t graceMs = 60000ull;
+        if (firstAddr.IsIPAddrV4()) {
+          (void)FirebloodDnsCache::Put(
+              hPtr, hLen, false,
+              reinterpret_cast<const uint8_t*>(&firstAddr.inet.ip), 4, false,
+              fbNowMs, ttlMs, graceMs);
+        } else if (firstAddr.raw.family == AF_INET6) {
+          (void)FirebloodDnsCache::Put(
+              hPtr, hLen, true, firstAddr.inet6.ip.u8, 16, false, fbNowMs,
+              ttlMs, graceMs);
+        }
+      } else if (rawPtr->negative) {
+        (void)FirebloodDnsCache::Put(hPtr, hLen, false, nullptr, 0, true,
+                                     fbNowMs, 30000ull, 0ull);
+      }
+    }
+#endif
   }
 
   if (LOG_ENABLED()) {

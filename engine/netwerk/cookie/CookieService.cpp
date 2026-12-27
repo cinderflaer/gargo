@@ -41,6 +41,7 @@
 #include "xpcpublic.h"
 
 #ifdef MOZ_FIREBLOOD_GECKO
+#  include "mozilla/StaticMutex.h"
 #  include "mozilla/net/FirebloodCookieStore.h"
 #endif
 
@@ -243,6 +244,25 @@ NS_IMPL_ISUPPORTS(CookieService, nsICookieService, nsICookieManager,
 
 CookieService::CookieService() = default;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+namespace {
+mozilla::StaticMutex sFbCookieMutex;
+mozilla::net::FirebloodCookieStore* sFbCookieStore = nullptr;
+
+mozilla::net::FirebloodCookieStore* GetFbCookieStoreLocked() {
+  if (!sFbCookieStore) {
+    auto* store = new mozilla::net::FirebloodCookieStore();
+    if (store->Open(65536)) {
+      sFbCookieStore = store;
+    } else {
+      delete store;
+    }
+  }
+  return sFbCookieStore;
+}
+}  // namespace
+#endif
+
 nsresult CookieService::Init() {
   nsresult rv;
   mTLDService = mozilla::components::EffectiveTLD::Service(&rv);
@@ -256,15 +276,12 @@ nsresult CookieService::Init() {
 
 #ifdef MOZ_FIREBLOOD_GECKO
   {
-    static const bool sFirebloodCookieChecked = []() {
-      FirebloodCookieStore store;
-      if (store.Open(0)) {
-        FbCookieStats stats{};
-        (void)store.GetStats(&stats);
-      }
-      return true;
-    }();
-    (void)sFirebloodCookieChecked;
+    mozilla::StaticMutexAutoLock lock(sFbCookieMutex);
+    auto* store = GetFbCookieStoreLocked();
+    if (store) {
+      FbCookieStats stats{};
+      (void)store->GetStats(&stats);
+    }
   }
 #endif
 
@@ -453,6 +470,37 @@ CookieService::GetCookieStringFromHttp(nsIURI* aHostURI, nsIChannel* aChannel,
       foundCookieList);
 
   CookieCommons::ComposeCookieString(foundCookieList, aCookieString);
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    nsAutoCString fbHost;
+    nsAutoCString fbPath;
+    if (NS_SUCCEEDED(aHostURI->GetAsciiHost(fbHost)) &&
+        NS_SUCCEEDED(aHostURI->GetPathQueryRef(fbPath)) && !fbHost.IsEmpty()) {
+      nsAutoCString fbOa;
+      storageOriginAttributes.CreateSuffix(fbOa);
+      uint8_t fbBuf[4096];
+      uint64_t fbOutLen = 0;
+      const uint32_t fbReqFlags =
+          (aHostURI->SchemeIs("https") ? FB_REQ_FLAG_SECURE : 0u) |
+          FB_REQ_FLAG_HTTP |
+          (!isSameSiteForeign ? FB_REQ_FLAG_SAME_SITE : 0u) |
+          (isSafeTopLevelNav ? FB_REQ_FLAG_TOP_LEVEL_GET : 0u);
+      const uint64_t fbNowMs = static_cast<uint64_t>(PR_Now() / 1000);
+      mozilla::StaticMutexAutoLock lock(sFbCookieMutex);
+      if (auto* store = GetFbCookieStoreLocked()) {
+        (void)store->MatchHeader(
+            reinterpret_cast<const uint8_t*>(fbHost.BeginReading()),
+            fbHost.Length(),
+            reinterpret_cast<const uint8_t*>(fbPath.BeginReading()),
+            fbPath.Length(),
+            reinterpret_cast<const uint8_t*>(fbOa.BeginReading()),
+            fbOa.Length(), fbNowMs, fbReqFlags, fbBuf, sizeof(fbBuf),
+            &fbOutLen);
+      }
+    }
+  }
+#endif
 
   if (!aCookieString.IsEmpty()) {
     COOKIE_LOGSUCCESS(GET_COOKIE, aHostURI, aCookieString, nullptr, false);
@@ -695,6 +743,14 @@ CookieService::RemoveAll() {
 
   mPersistentStorage->EnsureInitialized();
   mPersistentStorage->RemoveAll();
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    mozilla::StaticMutexAutoLock lock(sFbCookieMutex);
+    if (sFbCookieStore) {
+      (void)sFbCookieStore->PurgeExpired(UINT64_MAX);
+    }
+  }
+#endif
   return NS_OK;
 }
 
@@ -828,6 +884,43 @@ nsresult CookieService::AddInternal(
                      !aOriginAttributes->mPartitionKey.IsEmpty(), nullptr,
                      aOperationID);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!aOriginAttributes->IsPrivateBrowsing()) {
+    nsAutoCString fbOa;
+    aOriginAttributes->CreateSuffix(fbOa);
+    uint32_t fbFlags = 0;
+    if (aIsSecure) {
+      fbFlags |= FB_COOKIE_FLAG_SECURE;
+    }
+    if (aIsHttpOnly) {
+      fbFlags |= FB_COOKIE_FLAG_HTTP_ONLY;
+    }
+    if (!host.IsEmpty() && host.First() != '.') {
+      fbFlags |= FB_COOKIE_FLAG_HOST_ONLY;
+    }
+    if (aSameSite == nsICookie::SAMESITE_LAX) {
+      fbFlags |= FB_COOKIE_SAMESITE_LAX;
+    } else if (aSameSite == nsICookie::SAMESITE_STRICT) {
+      fbFlags |= FB_COOKIE_SAMESITE_STRICT;
+    }
+    const uint64_t fbExpiryMs =
+        aIsSession ? 0ull : static_cast<uint64_t>(aExpiry);
+    mozilla::StaticMutexAutoLock lock(sFbCookieMutex);
+    if (auto* fbStore = GetFbCookieStoreLocked()) {
+      (void)fbStore->Set(
+          reinterpret_cast<const uint8_t*>(host.BeginReading()), host.Length(),
+          reinterpret_cast<const uint8_t*>(aPath.BeginReading()),
+          aPath.Length(),
+          reinterpret_cast<const uint8_t*>(aName.BeginReading()),
+          aName.Length(),
+          reinterpret_cast<const uint8_t*>(aValue.BeginReading()),
+          aValue.Length(),
+          reinterpret_cast<const uint8_t*>(fbOa.BeginReading()), fbOa.Length(),
+          fbExpiryMs, fbFlags);
+    }
+  }
+#endif
+
   cv.forget(aValidation);
   return NS_OK;
 }
@@ -855,6 +948,23 @@ nsresult CookieService::Remove(const nsACString& aHost,
   CookieStorage* storage = PickStorage(aAttrs);
   storage->RemoveCookie(baseDomain, aAttrs, host, PromiseFlatCString(aName),
                         PromiseFlatCString(aPath), aFromHttp, aOperationID);
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!aAttrs.IsPrivateBrowsing() && !host.IsEmpty()) {
+    nsAutoCString fbOa;
+    aAttrs.CreateSuffix(fbOa);
+    mozilla::StaticMutexAutoLock lock(sFbCookieMutex);
+    if (sFbCookieStore) {
+      (void)sFbCookieStore->Delete(
+          reinterpret_cast<const uint8_t*>(host.BeginReading()), host.Length(),
+          reinterpret_cast<const uint8_t*>(aPath.BeginReading()),
+          aPath.Length(),
+          reinterpret_cast<const uint8_t*>(aName.BeginReading()),
+          aName.Length(),
+          reinterpret_cast<const uint8_t*>(fbOa.BeginReading()), fbOa.Length());
+    }
+  }
+#endif
 
   return NS_OK;
 }

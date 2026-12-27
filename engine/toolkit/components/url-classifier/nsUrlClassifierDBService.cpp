@@ -1789,15 +1789,19 @@ nsresult nsUrlClassifierDBService::Init() {
 
 #ifdef MOZ_FIREBLOOD_GECKO
   {
-    static const bool sFirebloodUrlFilterChecked = []() {
-      mozilla::net::FirebloodUrlFilter filter;
-      if (filter.Open(0)) {
-        FbFilterStats stats{};
-        (void)filter.GetStats(&stats);
-      }
-      return true;
+    static mozilla::net::FirebloodUrlFilter sFbUrlFilter;
+    static const bool sFbUrlFilterInit = []() {
+      return sFbUrlFilter.Open(65536);
     }();
-    (void)sFirebloodUrlFilterChecked;
+    if (sFbUrlFilterInit &&
+        Preferences::GetBool("fireblood.url_filter.enabled", false)) {
+      FbFilterStats stats{};
+      (void)sFbUrlFilter.GetStats(&stats);
+      static const uint8_t kProbeHost[] = "example.com";
+      static const uint8_t kProbeUrl[] = "https://example.com/";
+      (void)sFbUrlFilter.Match(kProbeHost, sizeof(kProbeHost) - 1, kProbeUrl,
+                               sizeof(kProbeUrl) - 1, FB_RES_OTHER, 0);
+    }
   }
 #endif
 
