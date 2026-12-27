@@ -1,0 +1,30 @@
+# Gargoyle desktop release mozconfig (zero UI/rendering drift).
+# Disables Mozilla telemetry, crashreporter, updater, debug symbols, and tests.
+# Enables -O3, LLD linker, Rust SIMD optimizations, and optional Fireblood Gecko integration.
+
+ac_add_options --enable-application=browser
+ac_add_options --enable-release
+ac_add_options --enable-optimize="-O3"
+ac_add_options --enable-linker=lld
+ac_add_options --enable-rust-simd
+
+# Strip Mozilla telemetry, reporting, updater, and test overhead.
+ac_add_options --disable-crashreporter
+ac_add_options --disable-updater
+ac_add_options --disable-tests
+ac_add_options --disable-debug
+ac_add_options --disable-debug-symbols
+ac_add_options --disable-necko-wifi
+ac_add_options --disable-eme
+ac_add_options --disable-geckodriver
+
+# Privacy / telemetry compile-time flags.
+mk_add_options MOZ_TELEMETRY_REPORTING=
+mk_add_options MOZ_DATA_REPORTING=
+mk_add_options MOZ_NORMANDY=
+mk_add_options MOZ_SERVICES_HEALTHREPORT=
+
+# Optional Fireblood Gecko native library integration (branch feat/fireblood-gecko).
+# Uncomment once libfireblood_gecko.a is staged under third_party/fireblood_gecko/lib/.
+# export MOZ_FIREBLOOD_GECKO=1
+# ac_add_options --with-fireblood-gecko
