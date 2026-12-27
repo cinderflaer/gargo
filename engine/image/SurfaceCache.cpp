@@ -1379,21 +1379,18 @@ class SurfaceCacheImpl final : public nsIMemoryReporter {
     {
       FbSurfaceStats fbStats{};
       if (FirebloodSurfaceStore::GetStats(&fbStats)) {
-        const uint64_t fbSaved = fbStats.raw_bytes > fbStats.compressed_bytes
-                                     ? fbStats.raw_bytes - fbStats.compressed_bytes
-                                     : 0;
         MOZ_COLLECT_REPORT(
-          "explicit/images/fireblood-zstd/compressed",
-          KIND_HEAP, UNITS_BYTES, fbStats.compressed_bytes,
-"Compressed RGBA8/BGRA8 surface bytes held in Pure-Blood FirebloodSurfaceStore.");
+          "fireblood-zstd/compressed-bytes",
+          KIND_OTHER, UNITS_BYTES, fbStats.compressed_bytes,
+"Compressed RGBA8/BGRA8 surface bytes held in Pure-Blood FirebloodSurfaceStore (reported under per-frame heap bytes).");
         MOZ_COLLECT_REPORT(
-          "fireblood-zstd/raw-bytes",
-          KIND_OTHER, UNITS_BYTES, fbStats.raw_bytes,
-"Original uncompressed bytes of surfaces in FirebloodSurfaceStore.");
+          "fireblood-zstd/compressions",
+          KIND_OTHER, UNITS_COUNT, fbStats.compressions,
+"Total number of surfaces compressed in FirebloodSurfaceStore.");
         MOZ_COLLECT_REPORT(
-          "fireblood-zstd/saved-bytes",
-          KIND_OTHER, UNITS_BYTES, fbSaved,
-"Bytes saved by in-RAM zstd compression in FirebloodSurfaceStore.");
+          "fireblood-zstd/thaws",
+          KIND_OTHER, UNITS_COUNT, fbStats.thaws,
+"Total number of surface thaws in FirebloodSurfaceStore.");
         MOZ_COLLECT_REPORT(
           "fireblood-zstd/surfaces-cold",
           KIND_OTHER, UNITS_COUNT, fbStats.cold_surfaces,
