@@ -7,4 +7,3 @@ with Files("**"):
 
 DIRS += ["public", "idl", "wrappers", "loader", "src"]
 DIRS += ["shell"]
-TEST_DIRS += ["tests"]

@@ -195,3 +195,26 @@ Kept for manifest integrity: `5` cross-referenced `.toml` `support-files` (`head
 - Wave 10A (Step 3B `layout`/`dom`/`gfx`/`devtools` tests): `~345 MiB` (`40,830` files)
 - Wave 11B (Step 3C `browser`/`toolkit` tests): `~57.7 MiB` (`2,202` files)
 - **Grand total removed: `~2.66 GiB` (`~341k+` files)**
+
+## Wave 12B (Step 3D Dead Tests & 6th Adapter `FirebloodUrlFilter` Wiring)
+
+Branch: `feat/step3d-filter-tests` (base: `main` at `645a7efbd4`)
+Guarantee: `ZERO_RUNTIME_FILES_DELETED`, `PROTECTED_TOUCHED=0` (`engine/browser/themes/`, `engine/toolkit/themes/`, `engine/third_party/rust/`, `engine/testing/marionette/`).
+Kept for integrity: `engine/security/manager/ssl/tests/unit/{pkcs11testmodule,test_trust_anchors}/` (`Cargo.toml` `73/73`), `xpcshellTestRoot*.pem` (`security/manager/ssl/moz.build`), and `11` cross-referenced `.toml` `support-files`.
+
+| Directory | Disk Size | Files Removed | `moz.build` Update |
+| --- | ---: | ---: | --- |
+| `engine/security/manager/ssl/tests/` | `9.9M` | `~1,320` | Removed `TEST_DIRS` from `ssl/moz.build` |
+| `engine/browser/base/content/test/` | `7.4M` | `1,077` | Removed manifests / `DIRS` from `browser/base/moz.build` |
+| `engine/accessible/tests/` | `5.5M` | `785` | Removed manifests / `TEST_DIRS` from `accessible/moz.build` & `crashtests.list` |
+| `engine/toolkit/content/tests/` | `5.3M` | `473` | Removed `TEST_DIRS` from `toolkit/content/moz.build` |
+| `engine/editor/libeditor/tests/` | `3.6M` | `424` | Removed manifests from `libeditor/moz.build` |
+| `engine/js/xpconnect/tests/` | `2.3M` | `509` | Removed `TEST_DIRS` from `xpconnect/moz.build` |
+
+### 6th Pure-Blood Subsystem Wired (`FirebloodUrlFilter`)
+- Synced `engine/third_party/fireblood_gecko/include/fireblood_gecko.h` from `fireblood` `main` (`564dd81`).
+- Added `engine/toolkit/components/url-classifier/FirebloodUrlFilter.{h,cpp}` guarded by `if CONFIG["MOZ_FIREBLOOD_GECKO"]:` in `engine/toolkit/components/url-classifier/moz.build`.
+- Added one-time C++11 magic-static `#ifdef MOZ_FIREBLOOD_GECKO` open/stats/close check in `nsUrlClassifierDBService::Init()` (zero static-destructor hazard, retains `fb_filter_*` symbols under `lld --gc-sections`).
+
+### Updated Grand Total (Waves 1 through 12B)
+- **Grand total removed: `~2.69 GiB` (`~345k+` files)**

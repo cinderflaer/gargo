@@ -4,7 +4,6 @@
 
 DIRS += ["abridged_certs", "pdf_trust_anchors", "qwac_trust_anchors"]
 
-TEST_DIRS += ["tests"]
 
 XPIDL_SOURCES += [
     "nsICertificateDialogs.idl",

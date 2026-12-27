@@ -4,7 +4,6 @@
 
 DIRS += ["licenses"]
 
-TEST_DIRS += ["tests"]
 
 for var in ("CC", "CC_VERSION", "CXX", "RUSTC", "RUSTC_VERSION"):
     if CONFIG[var]:

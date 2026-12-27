@@ -330,7 +330,72 @@ int32_t fb_cookie_stats(uint64_t handle, FbCookieStats *out);
 
 int32_t fb_cookie_close(uint64_t handle);
 
-/* ---------- 6. Blood Runtime Trap & Thread Hooks (--rt-prefix fb_gecko) ---------- */
+/* ---------- 6. Zero-Alloc URL Tracker / Classifier Filter ---------- */
+
+#define FB_FILTER_NONE  0
+#define FB_FILTER_BLOCK 1
+#define FB_FILTER_ALLOW 2
+
+#define FB_FILTER_RULE_ALLOW            (1u << 0)
+#define FB_FILTER_RULE_THIRD_PARTY_ONLY (1u << 1)
+
+#define FB_FILTER_REQ_THIRD_PARTY (1u << 0)
+#define FB_FILTER_REQ_HTTPS       (1u << 1)
+
+#define FB_RES_SCRIPT     (1u << 0)
+#define FB_RES_IMAGE      (1u << 1)
+#define FB_RES_STYLESHEET (1u << 2)
+#define FB_RES_XHR        (1u << 3)
+#define FB_RES_SUBFRAME   (1u << 4)
+#define FB_RES_BEACON     (1u << 5)
+#define FB_RES_MEDIA      (1u << 6)
+#define FB_RES_FONT       (1u << 7)
+#define FB_RES_OTHER      (1u << 8)
+#define FB_RES_ALL        0xFFFFFFFFu
+
+typedef struct FbFilterStats {
+    uint64_t domain_block_rules;
+    uint64_t domain_allow_rules;
+    uint64_t pattern_block_rules;
+    uint64_t pattern_allow_rules;
+    uint64_t checks;
+    uint64_t blocked;
+    uint64_t allowed;
+    uint64_t cap_rules;
+} FbFilterStats;
+
+uint64_t fb_filter_open(uint64_t max_rules);
+
+int32_t fb_filter_add_domain(
+    uint64_t handle,
+    const uint8_t *domain_ptr,
+    size_t domain_len,
+    uint32_t resource_mask,
+    uint32_t rule_flags);
+
+int32_t fb_filter_add_pattern(
+    uint64_t handle,
+    const uint8_t *pat_ptr,
+    size_t pat_len,
+    uint32_t resource_mask,
+    uint32_t rule_flags);
+
+int32_t fb_filter_match(
+    uint64_t handle,
+    const uint8_t *host_ptr,
+    size_t host_len,
+    const uint8_t *url_ptr,
+    size_t url_len,
+    uint32_t resource_type,
+    uint32_t req_flags);
+
+int32_t fb_filter_clear(uint64_t handle);
+
+int32_t fb_filter_stats(uint64_t handle, FbFilterStats *out);
+
+int32_t fb_filter_close(uint64_t handle);
+
+/* ---------- 7. Blood Runtime Trap & Thread Hooks (--rt-prefix fb_gecko) ---------- */
 
 int32_t fb_gecko_last_trap_code(void);
 const char *fb_gecko_last_trap_msg(void);
@@ -349,6 +414,7 @@ static_assert(sizeof(FbParsedMime) == 36 && alignof(FbParsedMime) == 4, "FbParse
 static_assert(sizeof(FbDnsStats) == 80 && alignof(FbDnsStats) == 8, "FbDnsStats ABI mismatch");
 static_assert(sizeof(FbDnsResult) == 40 && alignof(FbDnsResult) == 8, "FbDnsResult ABI mismatch");
 static_assert(sizeof(FbCookieStats) == 64 && alignof(FbCookieStats) == 8, "FbCookieStats ABI mismatch");
+static_assert(sizeof(FbFilterStats) == 64 && alignof(FbFilterStats) == 8, "FbFilterStats ABI mismatch");
 #elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
 _Static_assert(sizeof(FbSurfaceStats) == 80 && _Alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 _Static_assert(sizeof(FbCacheStats) == 64 && _Alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
@@ -360,6 +426,7 @@ _Static_assert(sizeof(FbParsedMime) == 36 && _Alignof(FbParsedMime) == 4, "FbPar
 _Static_assert(sizeof(FbDnsStats) == 80 && _Alignof(FbDnsStats) == 8, "FbDnsStats ABI mismatch");
 _Static_assert(sizeof(FbDnsResult) == 40 && _Alignof(FbDnsResult) == 8, "FbDnsResult ABI mismatch");
 _Static_assert(sizeof(FbCookieStats) == 64 && _Alignof(FbCookieStats) == 8, "FbCookieStats ABI mismatch");
+_Static_assert(sizeof(FbFilterStats) == 64 && _Alignof(FbFilterStats) == 8, "FbFilterStats ABI mismatch");
 #endif
 
 #ifdef __cplusplus
