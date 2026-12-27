@@ -88,6 +88,15 @@ class imgFrame {
 
   DrawableFrameRef DrawableRef();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  /**
+   * Attempt to zstd-compress an idle, unreferenced, static RGBA8/BGRA8 raw
+   * surface (>= 64 KiB) into Pure-Blood FirebloodSurfaceStore, releasing the
+   * uncompressed backing pages only when compression strictly saves RAM.
+   */
+  bool TryCompressIdle();
+#endif
+
   /**
    * Create a RawAccessFrameRef for the frame.
    */
@@ -237,6 +246,12 @@ class imgFrame {
    */
   RefPtr<SourceSurface> mOptSurface MOZ_GUARDED_BY(mMonitor);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool EnsureRawSurfaceThawedLocked();
+  uint64_t mFbSurfHandle MOZ_GUARDED_BY(mMonitor) = 0;
+  uint32_t mFbSurfCompressedBytes MOZ_GUARDED_BY(mMonitor) = 0;
+#endif
+
   nsIntRect mDecoded MOZ_GUARDED_BY(mMonitor);
 
   bool mAborted MOZ_GUARDED_BY(mMonitor);
@@ -286,6 +301,12 @@ class DrawableFrameRef final {
   explicit DrawableFrameRef(imgFrame* aFrame) : mFrame(aFrame) {
     MOZ_ASSERT(aFrame);
     MonitorAutoLock lock(aFrame->mMonitor);
+
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!aFrame->mRawSurface && aFrame->mFbSurfHandle != 0) {
+      aFrame->EnsureRawSurfaceThawedLocked();
+    }
+#endif
 
     if (aFrame->mRawSurface) {
       mRef.emplace(aFrame->mRawSurface, DataSourceSurface::READ);
@@ -368,6 +389,11 @@ class RawAccessFrameRef final {
     // recycling in imgFrame::InitForDecoderRecycle.
     {
       MonitorAutoLock lock(mFrame->mMonitor);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (!mFrame->mRawSurface && mFrame->mFbSurfHandle != 0) {
+        mFrame->EnsureRawSurfaceThawedLocked();
+      }
+#endif
       gfx::DataSourceSurface::MappedSurface map;
       if (mFrame->mRawSurface && mFrame->mRawSurface->Map(aMapType, &map)) {
         MOZ_ASSERT(map.mData);

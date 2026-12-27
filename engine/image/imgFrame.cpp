@@ -22,6 +22,11 @@
 #include "nsRefreshDriver.h"
 #include "nsThreadUtils.h"
 #include "prenv.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "FirebloodSurfaceStore.h"
+#  include "mozilla/Preferences.h"
+#  include "mozilla/StaticMutex.h"
+#endif
 
 namespace mozilla {
 
@@ -129,6 +134,13 @@ imgFrame::imgFrame()
       mNonPremult(false) {}
 
 imgFrame::~imgFrame() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (mFbSurfHandle != 0) {
+    (void)FirebloodSurfaceStore::Destroy(mFbSurfHandle);
+    mFbSurfHandle = 0;
+    mFbSurfCompressedBytes = 0;
+  }
+#endif
 #ifdef DEBUG
   MonitorAutoLock lock(mMonitor);
   MOZ_ASSERT(mAborted || AreAllPixelsWritten());
@@ -636,6 +648,12 @@ already_AddRefed<SourceSurface> imgFrame::GetSourceSurfaceInternal() {
     return surf.forget();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!mRawSurface && mFbSurfHandle != 0) {
+    const_cast<imgFrame*>(this)->EnsureRawSurfaceThawedLocked();
+  }
+#endif
+
   RefPtr<SourceSurface> surf(mRawSurface);
   return surf.forget();
 }
@@ -643,11 +661,155 @@ already_AddRefed<SourceSurface> imgFrame::GetSourceSurfaceInternal() {
 void imgFrame::Abort() {
   MonitorAutoLock lock(mMonitor);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (mFbSurfHandle != 0) {
+    (void)FirebloodSurfaceStore::Destroy(mFbSurfHandle);
+    mFbSurfHandle = 0;
+    mFbSurfCompressedBytes = 0;
+  }
+#endif
+
   mAborted = true;
 
   // Wake up anyone who's waiting.
   mMonitor.NotifyAll();
 }
+
+#ifdef MOZ_FIREBLOOD_GECKO
+namespace {
+StaticMutex sFbSurfCompressMutex;
+Atomic<bool, Relaxed> sFbSurfZstdEnabled{true};
+Atomic<bool, Relaxed> sFbSurfPrefRead{false};
+
+constexpr size_t kFbSurfMinBytes = 64 * 1024;
+}  // namespace
+
+bool imgFrame::EnsureRawSurfaceThawedLocked() {
+  mMonitor.AssertCurrentThreadOwns();
+  if (mRawSurface || mFbSurfHandle == 0) {
+    return bool(mRawSurface);
+  }
+
+  auto view = FirebloodSurfaceStore::Lock(mFbSurfHandle);
+  if (!view) {
+    return false;
+  }
+
+  RefPtr<SourceSurfaceSharedData> newSurf =
+      AllocateBufferForImage(mImageSize, mFormat, /*aShouldRecycle=*/false);
+  if (!newSurf) {
+    return false;
+  }
+
+  const size_t expectedLen =
+      static_cast<size_t>(newSurf->Stride()) * static_cast<size_t>(mImageSize.height);
+  if (view.Length() != expectedLen || !newSurf->GetData()) {
+    return false;
+  }
+
+  memcpy(newSurf->GetData(), view.Data(), expectedLen);
+  newSurf->Finalize();
+  view.Reset();
+
+  (void)FirebloodSurfaceStore::Destroy(mFbSurfHandle);
+  mFbSurfHandle = 0;
+  mFbSurfCompressedBytes = 0;
+  mRawSurface = std::move(newSurf);
+  return true;
+}
+
+bool imgFrame::TryCompressIdle() {
+  if (!sFbSurfPrefRead && NS_IsMainThread()) {
+    sFbSurfZstdEnabled =
+        Preferences::GetBool("fireblood.surface_zstd.enabled", true);
+    sFbSurfPrefRead = true;
+  }
+  if (!sFbSurfZstdEnabled) {
+    return false;
+  }
+
+  MonitorAutoLock lock(mMonitor);
+  if (!mFinished || mAborted || mShouldRecycle || mBlankRawSurface ||
+      mOptSurface || !mRawSurface || mFbSurfHandle != 0) {
+    return false;
+  }
+
+  // Only compress when we are the sole owner so dropping mRawSurface
+  // genuinely releases all backing pages to the OS.
+  if (mRawSurface->refCount() != 1) {
+    return false;
+  }
+
+  uint32_t fbFmt = 0;
+  if (mFormat == SurfaceFormat::B8G8R8A8 ||
+      mFormat == SurfaceFormat::B8G8R8X8) {
+    fbFmt = FB_FMT_BGRA8;
+  } else if (mFormat == SurfaceFormat::R8G8B8A8 ||
+             mFormat == SurfaceFormat::R8G8B8X8) {
+    fbFmt = FB_FMT_RGBA8;
+  } else {
+    return false;
+  }
+
+  if (mImageSize.width <= 0 || mImageSize.height <= 0) {
+    return false;
+  }
+
+  const int32_t stride = mRawSurface->Stride();
+  if (stride <= 0) {
+    return false;
+  }
+  const size_t dataLen =
+      static_cast<size_t>(stride) * static_cast<size_t>(mImageSize.height);
+  if (dataLen < kFbSurfMinBytes) {
+    return false;
+  }
+
+  uint64_t handle = 0;
+  uint64_t savedCompressedBytes = 0;
+  {
+    DataSourceSurface::ScopedMap map(mRawSurface, DataSourceSurface::READ);
+    if (!map.IsMapped() || !map.GetData()) {
+      return false;
+    }
+
+    StaticMutexAutoLock cLock(sFbSurfCompressMutex);
+    FbSurfaceStats before{};
+    if (!FirebloodSurfaceStore::GetStats(&before)) {
+      return false;
+    }
+
+    handle = FirebloodSurfaceStore::Create(
+        static_cast<uint32_t>(mImageSize.width),
+        static_cast<uint32_t>(mImageSize.height), static_cast<uint32_t>(stride),
+        fbFmt, map.GetData(), dataLen);
+    if (handle == 0) {
+      return false;
+    }
+
+    (void)FirebloodSurfaceStore::EvictIdle(UINT64_MAX, 0);
+
+    FbSurfaceStats after{};
+    if (!FirebloodSurfaceStore::GetStats(&after) ||
+        after.cold_surfaces <= before.cold_surfaces ||
+        after.compressed_bytes <= before.compressed_bytes ||
+        (after.compressed_bytes - before.compressed_bytes) >= dataLen) {
+      (void)FirebloodSurfaceStore::Destroy(handle);
+      return false;
+    }
+
+    savedCompressedBytes = after.compressed_bytes - before.compressed_bytes;
+  }
+
+  mFbSurfHandle = handle;
+  mFbSurfCompressedBytes =
+      savedCompressedBytes <= UINT32_MAX
+          ? static_cast<uint32_t>(savedCompressedBytes)
+          : UINT32_MAX;
+  mRawSurface = nullptr;
+  return true;
+}
+#endif
 
 bool imgFrame::IsAborted() const {
   MonitorAutoLock lock(mMonitor);
@@ -699,6 +861,11 @@ void imgFrame::AddSizeOfExcludingThis(MallocSizeOf aMallocSizeOf,
     mRawSurface->SizeOfExcludingThis(aMallocSizeOf, info);
     metadata.Accumulate(info);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (mFbSurfHandle != 0) {
+    metadata.mHeapBytes += mFbSurfCompressedBytes;
+  }
+#endif
 
   aCallback(metadata);
 }

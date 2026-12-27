@@ -4149,3 +4149,6 @@ pref("memory.phc.enabled", false);
 
 // Pure-Blood URL tracker/classifier filter (toggleable for benchmarking)
 pref("fireblood.url_filter.enabled", false);
+
+// Pure-Blood in-RAM zstd compression for idle static imgFrame surfaces (>= 64 KiB)
+pref("fireblood.surface_zstd.enabled", true);

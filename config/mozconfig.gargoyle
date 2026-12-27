@@ -29,6 +29,7 @@ ac_add_options --disable-debug-symbols
 ac_add_options --disable-necko-wifi
 ac_add_options --disable-eme
 ac_add_options --disable-geckodriver
+ac_add_options --disable-phc
 
 # Privacy / telemetry compile-time flags.
 mk_add_options MOZ_TELEMETRY_REPORTING=
