@@ -127,7 +127,7 @@
                 pkgs.libevent
                 pkgs.libffi
               ]}:''${LD_LIBRARY_PATH:-}"
-              export MOZCONFIG="$PWD/mozconfig.gargoyle"
+              export MOZCONFIG="$PWD/config/mozconfig.gargoyle"
               export PKG_CONFIG_PATH="${zlibNgCompat.dev}/lib/pkgconfig:''${PKG_CONFIG_PATH:-}"
               export ZLIB_CFLAGS="-I${zlibNgCompat.dev}/include"
               export ZLIB_LIBS="-L${zlibNgCompat}/lib -lz"

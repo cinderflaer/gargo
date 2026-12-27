@@ -5,10 +5,10 @@
 <p align="center">
   <a href="#build-from-source"><img src="https://img.shields.io/badge/Gecko-164.0a1-e51e3b?style=flat-square" alt="Gecko 164.0a1"></a>
   <a href="/flake.nix"><img src="https://img.shields.io/badge/zlib--ng-2.3.3-e51e3b?style=flat-square" alt="zlib-ng 2.3.3"></a>
-  <a href="/mozconfig.gargoyle"><img src="https://img.shields.io/badge/x86--64--v3-ThinLTO-b8142c?style=flat-square" alt="x86-64-v3 ThinLTO"></a>
+  <a href="/config/mozconfig.gargoyle"><img src="https://img.shields.io/badge/x86--64--v3-ThinLTO-b8142c?style=flat-square" alt="x86-64-v3 ThinLTO"></a>
   <a href="https://github.com/cinderflaer/fireblood"><img src="https://img.shields.io/badge/libfireblood__gecko-Blood%20v0.0.25-e51e3b?style=flat-square" alt="libfireblood_gecko Blood v0.0.25"></a>
   <a href="/docs/cleanup.md"><img src="https://img.shields.io/badge/UI%20Parity-0%20Files%20Touched-2f855a?style=flat-square" alt="UI Parity 0 Files Touched"></a>
-  <a href="/LICENSE"><img src="https://img.shields.io/badge/License-MPL--2.0%20%2F%20MIT-3a7ca5?style=flat-square" alt="MPL-2.0 / MIT"></a>
+  <a href="/LICENSE"><img src="https://img.shields.io/badge/License-MIT%20%2F%20MPL--2.0-3a7ca5?style=flat-square" alt="MIT / MPL-2.0"></a>
 </p>
 
 <p align="center">
@@ -95,6 +95,16 @@ Quiet 3-run headless comparison using isolated temp profiles on Linux `x86_64` (
 
 ---
 
+## Repository Layout
+
+```text
+config/    mozconfig.gargoyle (zlib-ng, x86-64-v3, ThinLTO, MOZ_FIREBLOOD_GECKO=1)
+docs/      cleanup inventory and README SVG assets
+engine/    stripped Gecko 164.0a1 source tree (mach, Cargo, moz.build, C++/Rust)
+flake.nix  reproducible NixOS devShell
+Makefile   thin wrapper delegating configure/build/package into engine/
+```
+
 ## Build from Source
 
 Requires Nix with flakes enabled on Linux `x86_64` (`flake.nix` supplies Clang 23, LLD, LLVM, libclang, Rust, cbindgen, NASM, Node.js, Python 3, GTK3, and `zlib-ng 2.3.3`):
@@ -107,17 +117,17 @@ cd gargoyle
 nix develop
 
 # Configure (detects zlib-ng 2.3.3 compat and MOZ_FIREBLOOD_GECKO=1)
-MOZCONFIG="$PWD/mozconfig.gargoyle" ./mach configure
+make configure
 
 # Build with 8 jobs (ThinLTO jobs capped at 4 for 30 GiB hosts) and package
-./mach build -j 8
-./mach package
+make build
+make package
 ```
 
-`./mach package` writes `obj-gargoyle/dist/firefox-164.0a1.en-US.linux-x86_64.tar.xz` (`93 MiB`). Prebuilt portable releases are distributed with [Fireblood `v0.1.10`](https://github.com/cinderflaer/fireblood/releases/tag/v0.1.10).
+`make package` writes `engine/obj-gargoyle/dist/firefox-164.0a1.en-US.linux-x86_64.tar.xz` (`93 MiB`). Prebuilt portable releases are distributed with [Fireblood `v0.1.10`](https://github.com/cinderflaer/fireblood/releases/tag/v0.1.10).
 
 ---
 
 ## License
 
-Gecko source files carry their upstream [MPL-2.0](LICENSE) license. Gargoyle build configs, cleanup scripts, and documentation are MIT-licensed alongside [Fireblood](https://github.com/cinderflaer/fireblood).
+Gargoyle tooling, build configs, C++ adapter seams, and documentation are licensed under the [MIT License](LICENSE). Upstream Gecko source code under `engine/` retains its original MPL-2.0 license.

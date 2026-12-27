@@ -1,22 +1,33 @@
-# Firefox Security FAQ
+# Security Policy
 
-General information about security at Mozilla is available at [https://www.mozilla.org/en-US/security/](https://www.mozilla.org/en-US/security/).
+## Reporting a Vulnerability
 
-## I want to report a security bug\!
+Report security vulnerabilities privately through [GitHub Security Advisories](https://github.com/cinderflaer/gargoyle/security/advisories/new). Do not open public issues for unpatched security bugs.
 
-Please report Firefox bugs in our Bugzilla instance by using [our bug bounty form](https://bugzilla.mozilla.org/form.client.bounty). Be aware that your e-mail address will be made public. See our [Bugzilla etiquette](https://bugzilla.mozilla.org/page.cgi?id=etiquette.html) for more.
+Include:
 
-## Do you have a bounty program?
+- Affected component and commit SHA
+- Minimal reproduction steps or proof of concept
+- Expected versus actual behavior
+- Build configuration (`config/mozconfig.gargoyle` overrides, NixOS vs Linux distro)
 
-We have two:
+You will receive an acknowledgment as soon as the report is reviewed, followed by a fix timeline once triaged.
 
-* Firefox browsers fall under the [Firefox bug bounty program](https://www.mozilla.org/en-US/security/client-bug-bounty/) which is handled on Bugzilla.
-* The general [Mozilla Security Bug Bounty Program](https://www.mozilla.org/en-US/security/bug-bounty/) also covers other products and services and is on HackerOne.
+## Supported Versions
 
-## I have a question\! Who can help?
+| Version | Supported |
+| --- | --- |
+| `main` (Gecko `164.0a1` + Fireblood `0.1.10`) | Yes |
+| Older commits and unmerged branches | No |
 
-Questions regarding security bugs or our bounty programs can be directed to [security@mozilla.com](mailto:security@mozilla.com). An encryption key for sending [GPG encrypted mails](https://www.mozilla.org/en-US/security/#pgpkey) is also available.
+## Security Scope
 
-## Where can I find security advisories?
+In scope for `cinderflaer/gargoyle`:
 
-We publish [Firefox security advisories](https://www.mozilla.org/en-US/security/known-vulnerabilities/firefox/) for all released versions of Firefox Desktop. For other products including Firefox for iOS and Android please refer to the [overview](https://www.mozilla.org/en-US/security/advisories/).
+- Gargoyle build configuration and packaging (`flake.nix`, `config/mozconfig.gargoyle`, portable `$ORIGIN` tarball)
+- `libfireblood_gecko` C-ABI boundary (`engine/third_party/fireblood_gecko/include/fireblood_gecko.h` and C++ adapters under `engine/image/`, `engine/netwerk/`)
+- `engine/security/sandbox/linux/launch/SandboxLaunch.cpp` (`SIGRT62` preservation guard)
+- Bundled `zlib-ng` compatibility linkage and SQLite mmap build flags
+- Parser, cache, and allocator hardening in conjunction with [`cinderflaer/fireblood`](https://github.com/cinderflaer/fireblood)
+
+For upstream Gecko engine vulnerabilities unrelated to Gargoyle changes, report directly to [Mozilla Security](https://www.mozilla.org/en-US/security/advisories/).
