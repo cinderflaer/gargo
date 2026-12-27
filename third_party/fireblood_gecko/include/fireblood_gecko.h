@@ -1,0 +1,294 @@
+#ifndef FIREBLOOD_GECKO_H
+#define FIREBLOOD_GECKO_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* API version */
+#define FB_GECKO_ABI_VERSION 1u
+
+/* Status / error codes (int32_t) */
+#define FB_OK           0
+#define FB_ERR_INVALID  (-1)
+#define FB_ERR_NOT_FOUND (-2)
+#define FB_ERR_NOMEM    (-3)
+#define FB_ERR_BUSY     (-4)
+#define FB_ERR_CORRUPT  (-5)
+#define FB_ERR_OVERFLOW (-6)
+
+/* Surface pixel formats */
+#define FB_FMT_RGBA8 0u
+#define FB_FMT_BGRA8 1u
+
+/* Surface cache defaults */
+#define FB_SURF_DEFAULT_BUDGET_BYTES     (256ull * 1024ull * 1024ull)
+#define FB_SURF_DEFAULT_HOT_BUDGET_BYTES (64ull * 1024ull * 1024ull)
+#define FB_SURF_DEFAULT_IDLE_MS          5000ull
+
+/* Cache2 slab defaults */
+#define FB_CACHE_DEFAULT_CAPACITY_BYTES  (1024ull * 1024ull * 1024ull)
+#define FB_CACHE_DEFAULT_MAX_ENTRY_BYTES (50ull * 1024ull * 1024ull)
+#define FB_CACHE_DEFAULT_MAX_INDEX_BYTES (4ull * 1024ull * 1024ull)
+
+/* HTTP response head flags */
+#define FB_HTTP_FLAG_HAS_CL      (1u << 0)
+#define FB_HTTP_FLAG_CHUNKED     (1u << 1)
+#define FB_HTTP_FLAG_KEEP_ALIVE  (1u << 2)
+#define FB_HTTP_FLAG_CLOSE       (1u << 3)
+#define FB_HTTP_FLAG_CL_CONFLICT (1u << 4)
+
+/* ---------- 1. Compressed RGBA8/BGRA8 Surface Cache ---------- */
+
+typedef struct FbSurfaceStats {
+    uint64_t total_surfaces;
+    uint64_t hot_surfaces;
+    uint64_t cold_surfaces;
+    uint64_t pinned_surfaces;
+    uint64_t raw_bytes;
+    uint64_t compressed_bytes;
+    uint64_t evictions;
+    uint64_t compressions;
+    uint64_t thaws;
+    uint64_t budget_bytes;
+} FbSurfaceStats;
+
+uint64_t fb_surf_pool_new(
+    uint64_t budget_bytes,
+    uint64_t hot_budget_bytes,
+    uint64_t idle_ms);
+
+void fb_surf_pool_destroy(uint64_t pool_id);
+
+uint64_t fb_surf_create(
+    uint32_t width,
+    uint32_t height,
+    uint32_t stride,
+    uint32_t format,
+    const uint8_t *rgba_ptr,
+    size_t rgba_len);
+
+uint64_t fb_surf_create_in(
+    uint64_t pool_id,
+    uint32_t width,
+    uint32_t height,
+    uint32_t stride,
+    uint32_t format,
+    const uint8_t *rgba_ptr,
+    size_t rgba_len);
+
+const uint8_t *fb_surf_lock_pixels(uint64_t handle, uint64_t *out_len);
+
+int32_t fb_surf_unlock(uint64_t handle);
+
+uint64_t fb_surf_evict_idle(uint64_t now_ms, uint64_t idle_threshold_ms);
+
+uint64_t fb_surf_evict_idle_in(
+    uint64_t pool_id,
+    uint64_t now_ms,
+    uint64_t idle_threshold_ms);
+
+int32_t fb_surf_destroy(uint64_t handle);
+
+int32_t fb_surf_stats(FbSurfaceStats *out);
+
+int32_t fb_surf_stats_in(uint64_t pool_id, FbSurfaceStats *out);
+
+/* ---------- 2. Single-Mmap Ringbuffer HTTP Disk Cache ---------- */
+
+typedef struct FbCacheStats {
+    uint64_t capacity_bytes;
+    uint64_t used_bytes;
+    uint64_t live_entries;
+    uint64_t index_bytes;
+    uint64_t hits;
+    uint64_t misses;
+    uint64_t evictions;
+    uint64_t corrupt_skipped;
+} FbCacheStats;
+
+uint64_t fb_cache_open(
+    const char *path,
+    uint64_t capacity_bytes,
+    uint64_t max_entry_bytes,
+    uint64_t max_index_bytes);
+
+int32_t fb_cache_put(
+    uint64_t handle,
+    const uint8_t *key_ptr,
+    size_t key_len,
+    const uint8_t *meta_ptr,
+    size_t meta_len,
+    const uint8_t *body_ptr,
+    size_t body_len);
+
+int32_t fb_cache_get(
+    uint64_t handle,
+    const uint8_t *key_ptr,
+    size_t key_len,
+    uint8_t *out_buf,
+    size_t out_cap,
+    uint64_t *out_len,
+    uint64_t *out_meta_len);
+
+int32_t fb_cache_delete(
+    uint64_t handle,
+    const uint8_t *key_ptr,
+    size_t key_len);
+
+uint64_t fb_cache_prune(uint64_t handle, uint64_t target_used_bytes);
+
+int32_t fb_cache_stats(uint64_t handle, FbCacheStats *out);
+
+int32_t fb_cache_close(uint64_t handle);
+
+/* ---------- 3. Zero-Allocation URL, HTTP & MIME Parsers ---------- */
+
+typedef struct FbSpan {
+    uint32_t off;
+    uint32_t len;
+} FbSpan;
+
+typedef struct FbParsedUrl {
+    FbSpan scheme;
+    FbSpan userinfo;
+    FbSpan host;
+    FbSpan path;
+    FbSpan query;
+    FbSpan fragment;
+    uint16_t port;
+    uint8_t has_port;
+    uint8_t is_ipv6;
+} FbParsedUrl;
+
+typedef struct FbHttpHeader {
+    FbSpan name;
+    FbSpan value;
+} FbHttpHeader;
+
+typedef struct FbHttpResponseHead {
+    uint8_t version_major;
+    uint8_t version_minor;
+    uint16_t status_code;
+    FbSpan reason;
+    uint32_t header_count;
+    uint32_t head_len;
+    uint64_t content_length;
+    uint32_t flags;
+} FbHttpResponseHead;
+
+typedef struct FbParsedMime {
+    FbSpan type_part;
+    FbSpan subtype;
+    FbSpan charset;
+    FbSpan boundary;
+    uint32_t param_count;
+} FbParsedMime;
+
+int32_t fb_parse_url(const uint8_t *ptr, size_t len, FbParsedUrl *out);
+
+int32_t fb_parse_http_response_head(
+    const uint8_t *ptr,
+    size_t len,
+    FbHttpResponseHead *out_head,
+    FbHttpHeader *out_headers,
+    size_t max_headers);
+
+int32_t fb_parse_mime(const uint8_t *ptr, size_t len, FbParsedMime *out);
+
+/* ---------- 4. 16-Shard Wake-Epoch DNS Cache ---------- */
+
+#define FB_DNS_MISS        0
+#define FB_DNS_FRESH       1
+#define FB_DNS_STALE_GRACE 2
+#define FB_DNS_EXPIRED     3
+#define FB_DNS_NEGATIVE    4
+
+typedef struct FbDnsStats {
+    uint64_t live_entries;
+    uint64_t hits_fresh;
+    uint64_t hits_grace;
+    uint64_t hits_negative;
+    uint64_t misses;
+    uint64_t expired;
+    uint64_t evictions;
+    uint64_t epoch;
+    uint64_t consecutive_stalls;
+    uint64_t stall_alerts;
+} FbDnsStats;
+
+typedef struct FbDnsResult {
+    int32_t status;
+    uint8_t is_ipv6;
+    uint8_t is_negative;
+    uint8_t addr_len;
+    uint8_t reserved;
+    uint64_t addr_lo;
+    uint64_t addr_hi;
+    uint64_t ttl_remaining_ms;
+    uint64_t epoch;
+} FbDnsResult;
+
+int32_t fb_dns_put(
+    const uint8_t *host_ptr,
+    size_t host_len,
+    uint8_t is_ipv6,
+    const uint8_t *addr_ptr,
+    size_t addr_len,
+    uint8_t is_negative,
+    uint64_t now_ms,
+    uint64_t ttl_ms,
+    uint64_t grace_ms);
+
+int32_t fb_dns_lookup(
+    const uint8_t *host_ptr,
+    size_t host_len,
+    uint64_t now_ms,
+    FbDnsResult *out);
+
+uint64_t fb_dns_bump_epoch(void);
+
+int32_t fb_dns_record_probe(uint64_t latency_ms, uint64_t threshold_ms);
+
+int32_t fb_dns_stats(FbDnsStats *out);
+
+void fb_dns_clear(void);
+
+/* ---------- 5. Blood Runtime Trap & Thread Hooks (--rt-prefix fb_gecko) ---------- */
+
+int32_t fb_gecko_last_trap_code(void);
+const char *fb_gecko_last_trap_msg(void);
+int32_t fb_gecko_cdylib_last_trap(void);
+int32_t fb_gecko_thread_enter(void);
+void fb_gecko_thread_leave(void);
+
+#if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
+static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
+static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
+static_assert(sizeof(FbSpan) == 8 && alignof(FbSpan) == 4, "FbSpan ABI mismatch");
+static_assert(sizeof(FbParsedUrl) == 52 && alignof(FbParsedUrl) == 4, "FbParsedUrl ABI mismatch");
+static_assert(sizeof(FbHttpHeader) == 16 && alignof(FbHttpHeader) == 4, "FbHttpHeader ABI mismatch");
+static_assert(sizeof(FbHttpResponseHead) == 40 && alignof(FbHttpResponseHead) == 8, "FbHttpResponseHead ABI mismatch");
+static_assert(sizeof(FbParsedMime) == 36 && alignof(FbParsedMime) == 4, "FbParsedMime ABI mismatch");
+static_assert(sizeof(FbDnsStats) == 80 && alignof(FbDnsStats) == 8, "FbDnsStats ABI mismatch");
+static_assert(sizeof(FbDnsResult) == 40 && alignof(FbDnsResult) == 8, "FbDnsResult ABI mismatch");
+#elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
+_Static_assert(sizeof(FbSurfaceStats) == 80 && _Alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
+_Static_assert(sizeof(FbCacheStats) == 64 && _Alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
+_Static_assert(sizeof(FbSpan) == 8 && _Alignof(FbSpan) == 4, "FbSpan ABI mismatch");
+_Static_assert(sizeof(FbParsedUrl) == 52 && _Alignof(FbParsedUrl) == 4, "FbParsedUrl ABI mismatch");
+_Static_assert(sizeof(FbHttpHeader) == 16 && _Alignof(FbHttpHeader) == 4, "FbHttpHeader ABI mismatch");
+_Static_assert(sizeof(FbHttpResponseHead) == 40 && _Alignof(FbHttpResponseHead) == 8, "FbHttpResponseHead ABI mismatch");
+_Static_assert(sizeof(FbParsedMime) == 36 && _Alignof(FbParsedMime) == 4, "FbParsedMime ABI mismatch");
+_Static_assert(sizeof(FbDnsStats) == 80 && _Alignof(FbDnsStats) == 8, "FbDnsStats ABI mismatch");
+_Static_assert(sizeof(FbDnsResult) == 40 && _Alignof(FbDnsResult) == 8, "FbDnsResult ABI mismatch");
+#endif
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* FIREBLOOD_GECKO_H */

@@ -81,6 +81,11 @@ SOURCES += [
     "nsHttpChannelAuthProvider.cpp",  # redefines GetAuthType
 ]
 
+if CONFIG["MOZ_FIREBLOOD_GECKO"]:
+    EXPORTS.mozilla.net += ["FirebloodFastParsers.h"]
+    UNIFIED_SOURCES += ["FirebloodFastParsers.cpp"]
+    LOCAL_INCLUDES += ["/third_party/fireblood_gecko/include"]
+
 UNIFIED_SOURCES += [
     "AltDataOutputStreamChild.cpp",
     "AltDataOutputStreamParent.cpp",

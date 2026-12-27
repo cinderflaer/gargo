@@ -7,6 +7,9 @@
  */
 
 #include "SurfaceCache.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "FirebloodSurfaceStore.h"
+#endif
 
 #include <algorithm>
 #include <utility>
@@ -1998,6 +2001,14 @@ void SurfaceCache::ClearReleasingImages() {
     }
   }
 }
+
+#ifdef MOZ_FIREBLOOD_GECKO
+/* static */
+uint64_t SurfaceCache::EvictIdleCompressed(uint64_t aNowMs,
+                                           uint64_t aIdleThresholdMs) {
+  return FirebloodSurfaceStore::EvictIdle(aNowMs, aIdleThresholdMs);
+}
+#endif
 
 }  // namespace image
 }  // namespace mozilla
