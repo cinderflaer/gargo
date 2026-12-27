@@ -166,6 +166,10 @@ class nsHostResolver : public nsISupports, public AHostResolver {
                           nsIDNSListener* aListener, nsresult status);
 
   size_t SizeOfIncludingThis(mozilla::MallocSizeOf mallocSizeOf) const;
+#ifdef MOZ_FIREBLOOD_GECKO
+  static bool GetFirebloodDnsStats(uint64_t* aHits, uint64_t* aMisses,
+                                   uint64_t* aEntries, uint64_t* aEpoch);
+#endif
 
   /**
    * Flush the DNS cache.

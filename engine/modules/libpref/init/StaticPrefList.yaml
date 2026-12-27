@@ -7064,6 +7064,11 @@
   value: true
   mirror: always
 
+- name: fireblood.dns.l1_enabled
+  type: RelaxedAtomicBool
+  value: true
+  mirror: always
+
 - name: fission.autostart
   type: bool
   value: true

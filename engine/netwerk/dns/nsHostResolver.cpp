@@ -50,6 +50,7 @@
 #include "DNSLogging.h"
 #ifdef MOZ_FIREBLOOD_GECKO
 #  include "FirebloodDnsCache.h"
+#  include "mozilla/StaticPrefs_fireblood.h"
 #endif
 
 #ifdef XP_WIN
@@ -232,8 +233,41 @@ void nsHostResolver::ClearPendingQueue(
 // cache that have 'Resolve' set true but not 'OnQueue' are being resolved
 // right now, so we need to mark them to get re-resolved on completion!
 
+#ifdef MOZ_FIREBLOOD_GECKO
+namespace {
+Atomic<uint64_t, Relaxed> gFbDnsL1Hits{0};
+Atomic<uint64_t, Relaxed> gFbDnsL1Misses{0};
+}  // namespace
+
+/* static */
+bool nsHostResolver::GetFirebloodDnsStats(uint64_t* aHits, uint64_t* aMisses,
+                                          uint64_t* aEntries,
+                                          uint64_t* aEpoch) {
+  FbDnsStats stats{};
+  if (!FirebloodDnsCache::GetStats(&stats)) {
+    return false;
+  }
+  if (aHits) {
+    *aHits = gFbDnsL1Hits;
+  }
+  if (aMisses) {
+    *aMisses = gFbDnsL1Misses;
+  }
+  if (aEntries) {
+    *aEntries = stats.live_entries;
+  }
+  if (aEpoch) {
+    *aEpoch = stats.epoch;
+  }
+  return true;
+}
+#endif
+
 void nsHostResolver::FlushCache(bool aTrrToo, bool aFlushEvictionQueue) {
   DNSNetworkChanged();
+#ifdef MOZ_FIREBLOOD_GECKO
+  (void)FirebloodDnsCache::BumpEpoch();
+#endif
 
   MutexAutoLock dbLock(mDBLock);
   MutexAutoLock queueLock(mQueue.mLock);
@@ -495,6 +529,66 @@ nsresult nsHostResolver::ResolveHost(const nsACString& aHost,
   }
 
   RefPtr<nsResolveHostCallback> callback(aCallback);
+#ifdef MOZ_FIREBLOOD_GECKO
+  // Zero-contention L1 DNS short-circuit BEFORE acquiring mDBLock/mQueue.mLock.
+  if (StaticPrefs::fireblood_dns_l1_enabled() &&
+      type == nsIDNSService::RESOLVE_TYPE_DEFAULT &&
+      originSuffix.IsEmpty() && !aOriginAttributes.IsPrivateBrowsing() &&
+      aTrrServer.IsEmpty() && host.Length() <= 253 &&
+      !IsLoopbackHostname(host) &&
+      !(flags & (nsIDNSService::RESOLVE_CANONICAL_NAME |
+                 nsIDNSService::RESOLVE_BYPASS_CACHE |
+                 nsIDNSService::RESOLVE_REFRESH_CACHE |
+                 nsIDNSService::RESOLVE_OFFLINE |
+                 nsIDNSService::RESOLVE_DISABLE_IPV4 |
+                 nsIDNSService::RESOLVE_DISABLE_IPV6 |
+                 nsIDNSService::RESOLVE_CREATE_MOCK_HTTPS_RR))) {
+    FbDnsResult fbRes{};
+    const uint64_t nowMs = static_cast<uint64_t>(PR_Now() / 1000);
+    if (FirebloodDnsCache::Lookup(
+            reinterpret_cast<const uint8_t*>(host.BeginReading()),
+            host.Length(), nowMs, &fbRes) == FB_OK &&
+        fbRes.status == FB_DNS_FRESH && !fbRes.is_negative &&
+        (fbRes.addr_len == 4 || fbRes.addr_len == 16)) {
+      const bool familyOk =
+          (af == PR_AF_UNSPEC) ||
+          (af == PR_AF_INET && !fbRes.is_ipv6 && fbRes.addr_len == 4) ||
+          (af == PR_AF_INET6 && fbRes.is_ipv6 && fbRes.addr_len == 16);
+      if (familyOk) {
+        NetAddr netAddr;
+        if (!fbRes.is_ipv6 && fbRes.addr_len == 4) {
+          netAddr.inet.family = AF_INET;
+          memcpy(&netAddr.inet.ip, &fbRes.addr_lo, 4);
+        } else {
+          netAddr.inet6.family = AF_INET6;
+          memcpy(netAddr.inet6.ip.u8, &fbRes.addr_lo, 8);
+          memcpy(netAddr.inet6.ip.u8 + 8, &fbRes.addr_hi, 8);
+        }
+        nsTArray<NetAddr> addrs;
+        addrs.AppendElement(netAddr);
+        nsHostKey l1Key(host, aTrrServer, type, flags, af, false, originSuffix);
+        RefPtr<nsHostRecord> l1Rec = InitRecord(l1Key);
+        if (l1Rec && l1Rec->IsAddrRecord()) {
+          RefPtr<AddrHostRecord> addrRec = do_QueryObject(l1Rec);
+          RefPtr<AddrInfo> ai = new AddrInfo(host, DNSResolverType::Native, 0,
+                                             std::move(addrs));
+          {
+            MutexAutoLock lock(addrRec->addr_info_lock);
+            addrRec->addr_info = ai;
+            const uint32_t ttlSec = static_cast<uint32_t>(
+                std::clamp<uint64_t>(fbRes.ttl_remaining_ms / 1000, 1, 3600));
+            addrRec->SetExpiration(TimeStamp::NowLoRes(), ttlSec, 60);
+            addrRec->negative = false;
+          }
+          gFbDnsL1Hits++;
+          callback->OnResolveHostComplete(this, l1Rec, NS_OK, false);
+          return NS_OK;
+        }
+      }
+    }
+    gFbDnsL1Misses++;
+  }
+#endif
   // if result is set inside the lock, then we need to issue the
   // callback before returning.
   RefPtr<nsHostRecord> result;
@@ -1643,6 +1737,30 @@ nsHostResolver::LookupStatus nsHostResolver::CompleteLookupLocked(
     }
 
     PrepareRecordExpirationAddrRecord(rawPtr);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (StaticPrefs::fireblood_dns_l1_enabled() && !rawPtr->pb &&
+        rawPtr->originSuffix.IsEmpty() && rawPtr->addr_info &&
+        !rawPtr->addr_info->Addresses().IsEmpty() &&
+        rawPtr->host.Length() <= 253 &&
+        !(rawPtr->flags & nsIDNSService::RESOLVE_CANONICAL_NAME)) {
+      const NetAddr& first = rawPtr->addr_info->Addresses()[0];
+      const uint64_t nowMs = static_cast<uint64_t>(PR_Now() / 1000);
+      const uint64_t ttlMs =
+          std::clamp<uint64_t>(rawPtr->addr_info->TTL(), 1, 3600) * 1000ull;
+      const auto* hPtr =
+          reinterpret_cast<const uint8_t*>(rawPtr->host.BeginReading());
+      if (first.IsIPAddrV4()) {
+        (void)FirebloodDnsCache::Put(
+            hPtr, rawPtr->host.Length(), false,
+            reinterpret_cast<const uint8_t*>(&first.inet.ip), 4, false, nowMs,
+            ttlMs, 60000ull);
+      } else if (first.raw.family == AF_INET6) {
+        (void)FirebloodDnsCache::Put(hPtr, rawPtr->host.Length(), true,
+                                     first.inet6.ip.u8, 16, false, nowMs, ttlMs,
+                                     60000ull);
+      }
+    }
+#endif
   }
 
   if (LOG_ENABLED()) {

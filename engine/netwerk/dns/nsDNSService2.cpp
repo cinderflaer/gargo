@@ -1575,6 +1575,25 @@ nsDNSService::CollectReports(nsIHandleReportCallback* aHandleReport,
   MOZ_COLLECT_REPORT("explicit/network/dns-service", KIND_HEAP, UNITS_BYTES,
                      SizeOfIncludingThis(DNSServiceMallocSizeOf),
                      "Memory used for the DNS service.");
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint64_t fbHits = 0;
+    uint64_t fbMisses = 0;
+    uint64_t fbEntries = 0;
+    uint64_t fbEpoch = 0;
+    if (nsHostResolver::GetFirebloodDnsStats(&fbHits, &fbMisses, &fbEntries,
+                                             &fbEpoch)) {
+      MOZ_COLLECT_REPORT("fireblood-dns/hits", KIND_OTHER, UNITS_COUNT, fbHits,
+                         "DNS L1 short-circuit hits served from Fireblood.");
+      MOZ_COLLECT_REPORT("fireblood-dns/misses", KIND_OTHER, UNITS_COUNT,
+                         fbMisses, "DNS L1 misses falling back to Gecko DB.");
+      MOZ_COLLECT_REPORT("fireblood-dns/entries", KIND_OTHER, UNITS_COUNT,
+                         fbEntries, "Live entries in Fireblood DNS L1 cache.");
+      MOZ_COLLECT_REPORT("fireblood-dns/epoch", KIND_OTHER, UNITS_COUNT,
+                         fbEpoch, "Current Fireblood DNS wake/flush epoch.");
+    }
+  }
+#endif
 
   return NS_OK;
 }
