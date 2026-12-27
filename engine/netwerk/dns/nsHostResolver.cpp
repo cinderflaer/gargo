@@ -265,11 +265,11 @@ bool nsHostResolver::GetFirebloodDnsStats(uint64_t* aHits, uint64_t* aMisses,
 
 void nsHostResolver::FlushCache(bool aTrrToo, bool aFlushEvictionQueue) {
   DNSNetworkChanged();
+
+  MutexAutoLock dbLock(mDBLock);
 #ifdef MOZ_FIREBLOOD_GECKO
   (void)FirebloodDnsCache::BumpEpoch();
 #endif
-
-  MutexAutoLock dbLock(mDBLock);
   MutexAutoLock queueLock(mQueue.mLock);
 
   if (aFlushEvictionQueue) {
@@ -555,7 +555,7 @@ nsresult nsHostResolver::ResolveHost(const nsACString& aHost,
           (af == PR_AF_INET && !fbRes.is_ipv6 && fbRes.addr_len == 4) ||
           (af == PR_AF_INET6 && fbRes.is_ipv6 && fbRes.addr_len == 16);
       if (familyOk) {
-        NetAddr netAddr;
+        NetAddr netAddr{};
         if (!fbRes.is_ipv6 && fbRes.addr_len == 4) {
           netAddr.inet.family = AF_INET;
           memcpy(&netAddr.inet.ip, &fbRes.addr_lo, 4);
@@ -1738,9 +1738,10 @@ nsHostResolver::LookupStatus nsHostResolver::CompleteLookupLocked(
 
     PrepareRecordExpirationAddrRecord(rawPtr);
 #ifdef MOZ_FIREBLOOD_GECKO
-    if (StaticPrefs::fireblood_dns_l1_enabled() && !rawPtr->pb &&
+    if (StaticPrefs::fireblood_dns_l1_enabled() && !mShutdown &&
+        NS_SUCCEEDED(status) && !rawPtr->LoadResolveAgain() && !rawPtr->pb &&
         rawPtr->originSuffix.IsEmpty() && rawPtr->addr_info &&
-        !rawPtr->addr_info->Addresses().IsEmpty() &&
+        rawPtr->addr_info->Addresses().Length() == 1 &&
         rawPtr->host.Length() <= 253 &&
         !(rawPtr->flags & nsIDNSService::RESOLVE_CANONICAL_NAME)) {
       const NetAddr& first = rawPtr->addr_info->Addresses()[0];
