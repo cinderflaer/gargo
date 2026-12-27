@@ -8,6 +8,9 @@
 #include "nsIInputStream.h"
 #include "nsString.h"
 #include "nsTArray.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace {
 
@@ -364,6 +367,18 @@ nsresult Base64Encode(const char* aBinary, uint32_t aBinaryLen,
     return NS_ERROR_OUT_OF_MEMORY;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint64_t outLen = 0;
+    if (fb_base64_encode(reinterpret_cast<const uint8_t*>(aBinary), aBinaryLen,
+                         reinterpret_cast<uint8_t*>(aBase64.data()), base64Len,
+                         0, &outLen) == FB_OK &&
+        outLen == base64Len) {
+      aBase64[base64Len] = '\0';
+      return NS_OK;
+    }
+  }
+#endif
   Encode(aBinary, aBinaryLen, aBase64.data());
   aBase64[base64Len] = '\0';
   return NS_OK;
@@ -391,6 +406,19 @@ nsresult Base64Encode(const char* aBinary, uint32_t aBinaryLen,
     return NS_ERROR_OUT_OF_MEMORY;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint64_t outLen = 0;
+    if (fb_base64_encode(reinterpret_cast<const uint8_t*>(aBinary), aBinaryLen,
+                         reinterpret_cast<uint8_t*>(base64.get()), base64Len,
+                         0, &outLen) == FB_OK &&
+        outLen == base64Len) {
+      base64[base64Len] = '\0';
+      *aBase64 = base64.release();
+      return NS_OK;
+    }
+  }
+#endif
   Encode(aBinary, aBinaryLen, base64.get());
   base64[base64Len] = '\0';
 
@@ -703,6 +731,32 @@ nsresult Base64URLDecode(const nsACString& aBase64,
     return NS_ERROR_OUT_OF_MEMORY;
   }
   aBinary.SetLengthAndRetainStorage(binaryLen);
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint32_t fbFlags = FB_B64_URL_SAFE;
+    switch (aPaddingPolicy) {
+      case Base64URLDecodePaddingPolicy::Require:
+        fbFlags |= FB_B64_PAD_REQUIRE;
+        break;
+      case Base64URLDecodePaddingPolicy::Ignore:
+        fbFlags |= FB_B64_PAD_IGNORE;
+        break;
+      default:
+      case Base64URLDecodePaddingPolicy::Reject:
+        fbFlags |= FB_B64_PAD_REJECT;
+        break;
+    }
+    uint64_t outLen = 0;
+    const int32_t rc = fb_base64_decode(
+        reinterpret_cast<const uint8_t*>(aBase64.BeginReading()),
+        aBase64.Length(), aBinary.Elements(), binaryLen, fbFlags, &outLen);
+    if (rc != FB_OK) {
+      return NS_ERROR_INVALID_ARG;
+    }
+    aBinary.TruncateLength(static_cast<size_t>(outLen));
+    return NS_OK;
+  }
+#endif
   uint8_t* binary = aBinary.Elements();
 
   for (; base64Len >= 4; base64Len -= 4) {
@@ -755,6 +809,21 @@ nsresult Base64URLEncode(uint32_t aBinaryLen, const uint8_t* aBinary,
 
   auto handle = handleOrErr.unwrap();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint32_t fbFlags = FB_B64_URL_SAFE;
+    if (aPaddingPolicy == Base64URLEncodePaddingPolicy::Omit) {
+      fbFlags |= FB_B64_OMIT_PAD;
+    }
+    uint64_t outLen = 0;
+    if (fb_base64_encode(aBinary, aBinaryLen,
+                         reinterpret_cast<uint8_t*>(handle.Elements()),
+                         base64Len, fbFlags, &outLen) == FB_OK) {
+      handle.Finish(static_cast<size_t>(outLen), true);
+      return NS_OK;
+    }
+  }
+#endif
   char* base64 = handle.Elements();
 
   uint32_t index = 0;

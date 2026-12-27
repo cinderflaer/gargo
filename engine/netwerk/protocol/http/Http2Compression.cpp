@@ -14,6 +14,9 @@
 #include "Http2Compression.h"
 #include "Http2HuffmanIncoming.h"
 #include "Http2HuffmanOutgoing.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/StaticPrefs_network.h"
 #include "mozilla/StaticPtr.h"
 #include "mozilla/glean/NetwerkProtocolHttpMetrics.h"
@@ -819,6 +822,31 @@ nsresult Http2Decompressor::CopyHuffmanStringFromInput(uint32_t bytes,
     return NS_ERROR_FAILURE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (bytes == 0) {
+    val.Truncate();
+    return NS_OK;
+  }
+  const size_t maxOut = (static_cast<size_t>(bytes) * 8u) / 5u + 1u;
+  nsAutoCString fbBuf;
+  auto handleOrErr = fbBuf.BulkWrite(maxOut, 0, false);
+  if (handleOrErr.isOk()) {
+    auto handle = handleOrErr.unwrap();
+    uint64_t outLen = 0;
+    const int32_t rc = fb_hpack_huffman_decode(
+        mData + mOffset, bytes,
+        reinterpret_cast<uint8_t*>(handle.Elements()), maxOut, &outLen);
+    if (rc == FB_OK) {
+      handle.Finish(static_cast<size_t>(outLen), true);
+      mOffset += bytes;
+      val = std::move(fbBuf);
+      return NS_OK;
+    }
+    handle.Finish(0, true);
+    return NS_ERROR_FAILURE;
+  }
+#endif
+
   uint32_t bytesRead = 0;
   uint8_t bitsLeft = 0;
   nsAutoCString buf;
@@ -1367,6 +1395,34 @@ void Http2Compressor::EncodeInteger(uint32_t prefixLen, uint32_t val) {
 }
 
 void Http2Compressor::HuffmanAppend(const nsCString& value) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!value.IsEmpty()) {
+    const uint64_t encLen = fb_hpack_huffman_encoded_len(
+        reinterpret_cast<const uint8_t*>(value.BeginReading()), value.Length());
+    nsAutoCString fbBuf;
+    auto handleOrErr = fbBuf.BulkWrite(static_cast<size_t>(encLen), 0, false);
+    if (handleOrErr.isOk()) {
+      auto handle = handleOrErr.unwrap();
+      uint64_t outLen = 0;
+      if (fb_hpack_huffman_encode(
+              reinterpret_cast<const uint8_t*>(value.BeginReading()),
+              value.Length(), reinterpret_cast<uint8_t*>(handle.Elements()),
+              encLen, &outLen) == FB_OK &&
+          outLen == encLen) {
+        handle.Finish(static_cast<size_t>(outLen), true);
+        const uint32_t bufLength = fbBuf.Length();
+        const uint32_t offset = mOutput->Length();
+        EncodeInteger(7, bufLength);
+        uint8_t* startByte =
+            reinterpret_cast<unsigned char*>(mOutput->BeginWriting()) + offset;
+        *startByte = *startByte | 0x80;
+        mOutput->Append(fbBuf);
+        return;
+      }
+      handle.Finish(0, true);
+    }
+  }
+#endif
   nsAutoCString buf;
   uint8_t bitsLeft = 8;
   uint32_t length = value.Length();

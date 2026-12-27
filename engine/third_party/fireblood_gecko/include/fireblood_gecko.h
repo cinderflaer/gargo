@@ -517,6 +517,49 @@ int32_t fb_gecko_cdylib_last_trap(void);
 int32_t fb_gecko_thread_enter(void);
 void fb_gecko_thread_leave(void);
 
+/* ---------- 9. Stateless RFC 4648 Base64 / Base64URL ---------- */
+
+#define FB_B64_URL_SAFE    (1u << 0)
+#define FB_B64_OMIT_PAD    (1u << 1)
+#define FB_B64_PAD_REQUIRE (0u << 1)
+#define FB_B64_PAD_IGNORE  (1u << 1)
+#define FB_B64_PAD_REJECT  (2u << 1)
+#define FB_B64_IGNORE_WS   (1u << 3)
+
+int32_t fb_base64_encode(
+    const uint8_t *src,
+    uint64_t src_len,
+    uint8_t *dst,
+    uint64_t dst_cap,
+    uint32_t flags,
+    uint64_t *out_len);
+
+int32_t fb_base64_decode(
+    const uint8_t *src,
+    uint64_t src_len,
+    uint8_t *dst,
+    uint64_t dst_cap,
+    uint32_t flags,
+    uint64_t *out_len);
+
+/* ---------- 10. Stateless HTTP/2 RFC 7541 Huffman ---------- */
+
+uint64_t fb_hpack_huffman_encoded_len(const uint8_t *src, uint64_t src_len);
+
+int32_t fb_hpack_huffman_decode(
+    const uint8_t *src,
+    uint64_t src_len,
+    uint8_t *dst,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
+int32_t fb_hpack_huffman_encode(
+    const uint8_t *src,
+    uint64_t src_len,
+    uint8_t *dst,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
