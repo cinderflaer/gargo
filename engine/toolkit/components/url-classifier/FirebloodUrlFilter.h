@@ -27,7 +27,6 @@ class FirebloodUrlFilter final {
   FirebloodUrlFilter(const FirebloodUrlFilter&) = delete;
   FirebloodUrlFilter& operator=(const FirebloodUrlFilter&) = delete;
 
-  static FirebloodUrlFilter* Global();
   static int32_t CheckRequest(const nsACString& aHost, const nsACString& aSpec,
                               uint32_t aResMask, bool aThirdParty,
                               bool aIsHttps);

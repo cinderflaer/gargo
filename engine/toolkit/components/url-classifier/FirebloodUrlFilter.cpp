@@ -27,6 +27,25 @@ constexpr size_t kShieldMaxRuleLen = 2048;
 StaticMutex sGlobalLock;
 StaticAutoPtr<FirebloodUrlFilter> sGlobal;
 bool sGlobalInitialized = false;
+bool sGlobalShutDown = false;
+bool sShutdownRegistered = false;
+
+void ShutdownGlobal() {
+  StaticMutexAutoLock lock(sGlobalLock);
+  sGlobalShutDown = true;
+  sGlobalInitialized = true;
+  sGlobal = nullptr;
+}
+
+void RegisterShutdownOnMainThread() {
+  if (NS_IsMainThread()) {
+    RunOnShutdown(&ShutdownGlobal);
+    return;
+  }
+  NS_DispatchToMainThread(
+      NS_NewRunnableFunction("FirebloodUrlFilterShutdown",
+                             []() { RunOnShutdown(&ShutdownGlobal); }));
+}
 
 bool ResolveRulesPath(char* aBuf, size_t aBufLen) {
   if (!aBuf || aBufLen == 0) {
@@ -46,6 +65,45 @@ bool ResolveRulesPath(char* aBuf, size_t aBufLen) {
   return false;
 }
 
+bool ParseRuleLine(FILE* aFp, char* aLine, size_t aLineCap, char* aOutOp,
+                   const char** aOutPayload, size_t* aOutLen) {
+  size_t len = std::strlen(aLine);
+  // Discard remainder of overlong lines so a pattern is never split.
+  if (len == aLineCap - 1 && aLine[len - 1] != '\n') {
+    int ch = 0;
+    while ((ch = std::fgetc(aFp)) != EOF && ch != '\n') {
+    }
+    return false;
+  }
+
+  while (len > 0 && (aLine[len - 1] == '\n' || aLine[len - 1] == '\r' ||
+                     aLine[len - 1] == ' ' || aLine[len - 1] == '\t')) {
+    aLine[--len] = '\0';
+  }
+  if (len < 3 || aLine[0] == '#') {
+    return false;
+  }
+  if (aLine[1] != ' ' && aLine[1] != '\t') {
+    return false;
+  }
+  const char* payload = aLine + 2;
+  while (*payload == ' ' || *payload == '\t') {
+    ++payload;
+  }
+  const size_t payloadLen = std::strlen(payload);
+  if (payloadLen == 0 || payloadLen > kShieldMaxRuleLen) {
+    return false;
+  }
+  *aOutOp = aLine[0];
+  *aOutPayload = payload;
+  *aOutLen = payloadLen;
+  return true;
+}
+
+bool IsCapacityError(int32_t aRc) {
+  return aRc == FB_ERR_FULL || aRc == FB_ERR_NOMEM;
+}
+
 bool LoadRulesFile(FirebloodUrlFilter* aFilter, const char* aPath) {
   if (!aFilter || !aPath) {
     return false;
@@ -60,57 +118,62 @@ bool LoadRulesFile(FirebloodUrlFilter* aFilter, const char* aPath) {
   }
 
   char line[kShieldLineBufSize];
-  while (std::fgets(line, static_cast<int>(sizeof(line)), fp)) {
-    size_t len = std::strlen(line);
-    // Discard remainder of overlong lines so a pattern is never split.
-    if (len == sizeof(line) - 1 && line[len - 1] != '\n') {
-      int ch = 0;
-      while ((ch = std::fgetc(fp)) != EOF && ch != '\n') {
-      }
-      continue;
-    }
+  bool allowDomainsFull = false;
+  bool allowPatternsFull = false;
 
-    while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r' ||
-                       line[len - 1] == ' ' || line[len - 1] == '\t')) {
-      line[--len] = '\0';
-    }
-    if (len < 3 || line[0] == '#') {
-      continue;
-    }
-    const char op = line[0];
-    if (line[1] != ' ' && line[1] != '\t') {
-      continue;
-    }
-    const char* payload = line + 2;
-    while (*payload == ' ' || *payload == '\t') {
-      ++payload;
-    }
-    const size_t payloadLen = std::strlen(payload);
-    if (payloadLen == 0 || payloadLen > kShieldMaxRuleLen) {
+  // Pass 1: load allow/unbreak rules first so they are never dropped on cap.
+  while (std::fgets(line, static_cast<int>(sizeof(line)), fp)) {
+    char op = 0;
+    const char* payload = nullptr;
+    size_t payloadLen = 0;
+    if (!ParseRuleLine(fp, line, sizeof(line), &op, &payload, &payloadLen)) {
       continue;
     }
     const auto* bytes = reinterpret_cast<const uint8_t*>(payload);
-    switch (op) {
-      case 'B':
-        (void)aFilter->AddDomain(bytes, payloadLen, FB_RES_ALL, 0);
+    if (op == 'A' && !allowDomainsFull) {
+      if (IsCapacityError(aFilter->AddDomain(bytes, payloadLen, FB_RES_ALL,
+                                             FB_FILTER_RULE_ALLOW))) {
+        allowDomainsFull = true;
+      }
+    } else if (op == 'Q' && !allowPatternsFull) {
+      if (IsCapacityError(aFilter->AddPattern(bytes, payloadLen, FB_RES_ALL,
+                                              FB_FILTER_RULE_ALLOW))) {
+        allowPatternsFull = true;
+      }
+    }
+    if (allowDomainsFull && allowPatternsFull) {
+      break;
+    }
+  }
+
+  // Pass 2: load block rules; stop adding a rule class once capacity is hit.
+  if (std::fseek(fp, 0, SEEK_SET) == 0) {
+    bool blockDomainsFull = false;
+    bool blockPatternsFull = false;
+    while (std::fgets(line, static_cast<int>(sizeof(line)), fp)) {
+      char op = 0;
+      const char* payload = nullptr;
+      size_t payloadLen = 0;
+      if (!ParseRuleLine(fp, line, sizeof(line), &op, &payload, &payloadLen)) {
+        continue;
+      }
+      const auto* bytes = reinterpret_cast<const uint8_t*>(payload);
+      if ((op == 'B' || op == 'T') && !blockDomainsFull) {
+        const uint32_t flags =
+            op == 'T' ? FB_FILTER_RULE_THIRD_PARTY_ONLY : 0u;
+        if (IsCapacityError(
+                aFilter->AddDomain(bytes, payloadLen, FB_RES_ALL, flags))) {
+          blockDomainsFull = true;
+        }
+      } else if (op == 'P' && !blockPatternsFull) {
+        if (IsCapacityError(
+                aFilter->AddPattern(bytes, payloadLen, FB_RES_ALL, 0u))) {
+          blockPatternsFull = true;
+        }
+      }
+      if (blockDomainsFull && blockPatternsFull) {
         break;
-      case 'T':
-        (void)aFilter->AddDomain(bytes, payloadLen, FB_RES_ALL,
-                                 FB_FILTER_RULE_THIRD_PARTY_ONLY);
-        break;
-      case 'A':
-        (void)aFilter->AddDomain(bytes, payloadLen, FB_RES_ALL,
-                                 FB_FILTER_RULE_ALLOW);
-        break;
-      case 'P':
-        (void)aFilter->AddPattern(bytes, payloadLen, FB_RES_ALL, 0);
-        break;
-      case 'Q':
-        (void)aFilter->AddPattern(bytes, payloadLen, FB_RES_ALL,
-                                  FB_FILTER_RULE_ALLOW);
-        break;
-      default:
-        break;
+      }
     }
   }
 
@@ -118,54 +181,60 @@ bool LoadRulesFile(FirebloodUrlFilter* aFilter, const char* aPath) {
   return true;
 }
 
-FirebloodUrlFilter* EnsureGlobalLocked() {
-  if (!sGlobalInitialized) {
-    sGlobalInitialized = true;
-    char pathBuf[1024];
-    if (ResolveRulesPath(pathBuf, sizeof(pathBuf))) {
-      auto filter = new FirebloodUrlFilter();
-      if (LoadRulesFile(filter, pathBuf)) {
-        sGlobal = filter;
-        if (NS_IsMainThread()) {
-          ClearOnShutdown(&sGlobal);
-        }
-      } else {
-        delete filter;
-      }
-    }
-  }
-  return sGlobal.get();
-}
-
 }  // namespace
-
-/* static */
-FirebloodUrlFilter* FirebloodUrlFilter::Global() {
-  StaticMutexAutoLock lock(sGlobalLock);
-  return EnsureGlobalLocked();
-}
 
 /* static */
 int32_t FirebloodUrlFilter::CheckRequest(const nsACString& aHost,
                                          const nsACString& aSpec,
                                          uint32_t aResMask, bool aThirdParty,
                                          bool aIsHttps) {
-  StaticMutexAutoLock lock(sGlobalLock);
-  FirebloodUrlFilter* filter = EnsureGlobalLocked();
-  if (!filter || !filter->IsOpen()) {
-    return FB_FILTER_NONE;
+  int32_t result = FB_FILTER_NONE;
+  bool needRegisterShutdown = false;
+
+  {
+    StaticMutexAutoLock lock(sGlobalLock);
+    if (sGlobalShutDown) {
+      return FB_FILTER_NONE;
+    }
+    if (!sGlobalInitialized) {
+      sGlobalInitialized = true;
+      char pathBuf[1024];
+      if (ResolveRulesPath(pathBuf, sizeof(pathBuf))) {
+        auto filter = new FirebloodUrlFilter();
+        if (LoadRulesFile(filter, pathBuf)) {
+          sGlobal = filter;
+          if (!sShutdownRegistered) {
+            sShutdownRegistered = true;
+            needRegisterShutdown = true;
+          }
+        } else {
+          delete filter;
+        }
+      }
+    }
+    FirebloodUrlFilter* filter = sGlobal.get();
+    if (filter && filter->IsOpen()) {
+      uint32_t reqFlags = 0;
+      if (aThirdParty) {
+        reqFlags |= FB_FILTER_REQ_THIRD_PARTY;
+      }
+      if (aIsHttps) {
+        reqFlags |= FB_FILTER_REQ_HTTPS;
+      }
+      result =
+          filter->Match(reinterpret_cast<const uint8_t*>(aHost.BeginReading()),
+                        aHost.Length(),
+                        reinterpret_cast<const uint8_t*>(aSpec.BeginReading()),
+                        aSpec.Length(), aResMask, reqFlags);
+    }
   }
-  uint32_t reqFlags = 0;
-  if (aThirdParty) {
-    reqFlags |= FB_FILTER_REQ_THIRD_PARTY;
+
+  // Register outside sGlobalLock: RunOnShutdown invokes synchronously if the
+  // shutdown phase has already started.
+  if (needRegisterShutdown) {
+    RegisterShutdownOnMainThread();
   }
-  if (aIsHttps) {
-    reqFlags |= FB_FILTER_REQ_HTTPS;
-  }
-  return filter->Match(reinterpret_cast<const uint8_t*>(aHost.BeginReading()),
-                       aHost.Length(),
-                       reinterpret_cast<const uint8_t*>(aSpec.BeginReading()),
-                       aSpec.Length(), aResMask, reqFlags);
+  return result;
 }
 
 FirebloodUrlFilter::~FirebloodUrlFilter() { (void)Close(); }
