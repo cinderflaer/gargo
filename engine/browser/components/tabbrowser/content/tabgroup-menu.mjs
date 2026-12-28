@@ -1288,7 +1288,7 @@ export class MozTabbrowserTabGroupMenu extends MozXULElement {
       return;
     }
     const triggeringPrincipal =
-      Services.scriptSecurityManager.getSystemPrincipal();
+      Services.scriptSecurityManager.createNullPrincipal({});
     let firstTab = null;
     for (const item of items) {
       const tab = gBrowser.addTab(item.url, {
@@ -1334,7 +1334,7 @@ export class MozTabbrowserTabGroupMenu extends MozXULElement {
 
     const group = this.activeGroup;
     const triggeringPrincipal =
-      Services.scriptSecurityManager.getSystemPrincipal();
+      Services.scriptSecurityManager.createNullPrincipal({});
     const defaultIcon = "chrome://global/skin/icons/defaultFavicon.svg";
 
     for (const item of items) {
@@ -1391,6 +1391,9 @@ export class MozTabbrowserTabGroupMenu extends MozXULElement {
 
       row.addEventListener("click", openStored);
       row.addEventListener("keydown", event => {
+        if (event.target !== row) {
+          return;
+        }
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
           openStored();
