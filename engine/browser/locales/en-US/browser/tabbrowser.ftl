@@ -368,6 +368,15 @@ tab-group-editor-action-copy-links =
             [1] Copy link in group
            *[other] Copy { $linkCount } links in group
         }
+tab-group-editor-action-store-page =
+    .label = Store current page
+tab-group-editor-store-title = Stored pages ({ $count })
+tab-group-editor-store-all = Store all
+tab-group-editor-store-open-all = Open all
+tab-group-editor-store-empty = No stored pages yet.
+tab-group-editor-store-remove =
+    .aria-label = Remove stored page
+    .title = Remove from store
 tab-group-editor-action-save =
     .label = Save and close group
 tab-group-editor-action-ungroup =

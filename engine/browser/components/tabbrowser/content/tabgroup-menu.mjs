@@ -11,6 +11,9 @@ const { TabMetrics } = ChromeUtils.importESModule(
 const { TabStateFlusher } = ChromeUtils.importESModule(
   "moz-src:///browser/components/sessionstore/TabStateFlusher.sys.mjs"
 );
+const { FirebloodTabStore } = ChromeUtils.importESModule(
+  "moz-src:///browser/components/tabbrowser/FirebloodTabStore.sys.mjs"
+);
 const { XPCOMUtils } = ChromeUtils.importESModule(
   "resource://gre/modules/XPCOMUtils.sys.mjs"
 );
@@ -113,6 +116,12 @@ export class MozTabbrowserTabGroupMenu extends MozXULElement {
       </toolbarbutton>
       <toolbarbutton
         tabindex="0"
+        id="tabGroupEditor_storeCurrentPage"
+        class="subviewbutton"
+        data-l10n-id="tab-group-editor-action-store-page">
+      </toolbarbutton>
+      <toolbarbutton
+        tabindex="0"
         id="tabGroupEditor_createAITab"
         class="subviewbutton"
         data-l10n-id="tab-group-editor-action-create-aitab"
@@ -136,6 +145,44 @@ export class MozTabbrowserTabGroupMenu extends MozXULElement {
         class="subviewbutton"
         data-l10n-id="tab-group-editor-action-delete">
       </toolbarbutton>
+    </html:div>
+  `;
+
+  static storeSection = /*html*/ `
+    <html:div
+      id="tab-group-store-section"
+      class="tab-group-store-section tab-group-edit-mode-only">
+      <html:div class="tab-group-store-header">
+        <html:span
+          id="tab-group-store-title"
+          class="tab-group-store-title">
+        </html:span>
+        <html:div class="tab-group-store-header-actions">
+          <html:button
+            type="button"
+            id="tabGroupEditor_storeAllTabs"
+            class="tab-group-store-action-btn"
+            data-l10n-id="tab-group-editor-store-all">
+          </html:button>
+          <html:button
+            type="button"
+            id="tabGroupEditor_openAllStored"
+            class="tab-group-store-action-btn"
+            data-l10n-id="tab-group-editor-store-open-all"
+            hidden="">
+          </html:button>
+        </html:div>
+      </html:div>
+      <html:div
+        id="tab-group-store-list"
+        class="tab-group-store-list"
+        role="list">
+      </html:div>
+      <html:div
+        id="tab-group-store-empty"
+        class="tab-group-store-empty"
+        data-l10n-id="tab-group-editor-store-empty">
+      </html:div>
     </html:div>
   `;
 
@@ -259,6 +306,8 @@ export class MozTabbrowserTabGroupMenu extends MozXULElement {
         <html:div id="tab-group-properties-and-actions">
           ${this.editActions}
 
+          ${this.storeSection}
+
           <toolbarseparator id="tab-group-suggestions-separator" hidden="true"/>
 
           ${this.suggestionsButton}
@@ -353,6 +402,13 @@ export class MozTabbrowserTabGroupMenu extends MozXULElement {
   #suggestionsOptinContainer;
   #suggestionsOptin;
   #suggestionsRunToken;
+  #storeTitle;
+  #storeList;
+  #storeEmpty;
+  #storeAllButton;
+  #openAllStoredButton;
+  #storeObserver;
+  #storeObserverRegistered = false;
 
   constructor() {
     super();
@@ -428,6 +484,22 @@ export class MozTabbrowserTabGroupMenu extends MozXULElement {
     this.#tabGroupPropertiesActions = this.querySelector(
       "#tab-group-properties-and-actions"
     );
+    this.#storeTitle = this.querySelector("#tab-group-store-title");
+    this.#storeList = this.querySelector("#tab-group-store-list");
+    this.#storeEmpty = this.querySelector("#tab-group-store-empty");
+    this.#storeAllButton = this.querySelector("#tabGroupEditor_storeAllTabs");
+    this.#openAllStoredButton = this.querySelector(
+      "#tabGroupEditor_openAllStored"
+    );
+    this.#storeObserver = (_subject, topic, data) => {
+      if (
+        topic === FirebloodTabStore.TOPIC &&
+        this.activeGroup &&
+        (!data || data === this.activeGroup.id)
+      ) {
+        this.#refreshStoreSection();
+      }
+    };
     this.#initSuggestions();
 
     this.#cancelButton.addEventListener("click", () => {
@@ -470,6 +542,9 @@ export class MozTabbrowserTabGroupMenu extends MozXULElement {
         "tabGroupEditor_moveGroupToNewWindow"
       ),
       copyAllLinks: document.getElementById("tabGroupEditor_copyAllLinks"),
+      storeCurrentPage: document.getElementById(
+        "tabGroupEditor_storeCurrentPage"
+      ),
       createAITab: document.getElementById("tabGroupEditor_createAITab"),
       ungroupTabs: document.getElementById("tabGroupEditor_ungroupTabs"),
       saveAndCloseGroup: document.getElementById(
@@ -503,6 +578,18 @@ export class MozTabbrowserTabGroupMenu extends MozXULElement {
       this.close();
     });
 
+    this.#commandButtons.storeCurrentPage.addEventListener("command", () => {
+      this.#handleStoreCurrentPage();
+    });
+
+    this.#storeAllButton.addEventListener("click", () => {
+      this.#handleStoreAllTabsInGroup();
+    });
+
+    this.#openAllStoredButton.addEventListener("click", () => {
+      this.#handleOpenAllStored();
+    });
+
     this.#commandButtons.ungroupTabs.addEventListener("command", () => {
       this.activeGroup.ungroupTabs(
         TabMetrics.userTriggeredContext(TabMetrics.METRIC_SOURCE.TAB_GROUP_MENU)
@@ -516,6 +603,10 @@ export class MozTabbrowserTabGroupMenu extends MozXULElement {
     });
 
     this.#commandButtons.deleteGroup.addEventListener("command", () => {
+      const deletedId = this.activeGroup?.id;
+      if (deletedId) {
+        FirebloodTabStore.deleteGroup(deletedId);
+      }
       gBrowser.removeTabGroup(this.activeGroup, {
         metricsContext: TabMetrics.userTriggeredContext(
           TabMetrics.METRIC_SOURCE.TAB_GROUP_MENU
@@ -809,6 +900,7 @@ export class MozTabbrowserTabGroupMenu extends MozXULElement {
         : "tab-group-editor-title-edit"
     );
     this.#commandButtons.copyAllLinks.hidden = enableCreateMode;
+    this.#commandButtons.storeCurrentPage.hidden = enableCreateMode;
     this.#createMode = enableCreateMode;
   }
 
@@ -962,6 +1054,9 @@ export class MozTabbrowserTabGroupMenu extends MozXULElement {
       { linkCount }
     );
     this.#commandButtons.copyAllLinks.disabled = !linkCount;
+    const activeTabEntry = this.#extractTabStoreEntry(gBrowser.selectedTab);
+    this.#commandButtons.storeCurrentPage.disabled = !activeTabEntry;
+    this.#refreshStoreSection();
     this.#maybeDisableOrHideSaveButton();
   }
 
@@ -1002,6 +1097,10 @@ export class MozTabbrowserTabGroupMenu extends MozXULElement {
     }
     this.#initialTabGroupName = this.activeGroup?.label;
     this.#nameField.focus();
+    if (!this.#storeObserverRegistered) {
+      Services.obs.addObserver(this.#storeObserver, FirebloodTabStore.TOPIC);
+      this.#storeObserverRegistered = true;
+    }
 
     for (const button of Object.values(this.#commandButtons)) {
       button.tooltipText = button.label;
@@ -1042,6 +1141,16 @@ export class MozTabbrowserTabGroupMenu extends MozXULElement {
     }
     if (this.activeGroup?.label != this.#initialTabGroupName) {
       Glean.tabgroup.groupInteractions.rename.add(1);
+    }
+    if (this.activeGroup?.id) {
+      FirebloodTabStore.updateGroupMeta(this.activeGroup.id, {
+        name: this.activeGroup.label,
+        color: this.activeGroup.color,
+      });
+    }
+    if (this.#storeObserverRegistered) {
+      Services.obs.removeObserver(this.#storeObserver, FirebloodTabStore.TOPIC);
+      this.#storeObserverRegistered = false;
     }
     this.activeGroup = null;
     this.#smartTabGroupingManager?.terminateProcess();
@@ -1117,6 +1226,180 @@ export class MozTabbrowserTabGroupMenu extends MozXULElement {
       }
     }
     return links;
+  }
+
+  #extractTabStoreEntry(tab) {
+    const browser = tab?.linkedBrowser;
+    const rawUrl = browser?.currentURI?.spec;
+    if (!rawUrl || !FirebloodTabStore.isStorableUrl(rawUrl)) {
+      return null;
+    }
+    const title = browser.contentTitle || tab.label || rawUrl;
+    const favicon = tab.image || "";
+    return { url: rawUrl, title, favicon };
+  }
+
+  async #handleStoreCurrentPage() {
+    const group = this.activeGroup;
+    const entry = this.#extractTabStoreEntry(gBrowser.selectedTab);
+    if (!group?.id || !entry) {
+      return;
+    }
+    const res = await FirebloodTabStore.addItem(group.id, entry, {
+      name: group.label,
+      color: group.color,
+    });
+    if (this.activeGroup?.id === group.id) {
+      this.#renderStoreItems(res.items);
+    }
+  }
+
+  async #handleStoreAllTabsInGroup() {
+    const group = this.activeGroup;
+    if (!group?.id) {
+      return;
+    }
+    const entries = [];
+    for (const tab of group.tabs) {
+      const entry = this.#extractTabStoreEntry(tab);
+      if (entry) {
+        entries.push(entry);
+      }
+    }
+    if (!entries.length) {
+      return;
+    }
+    const res = await FirebloodTabStore.addItems(group.id, entries, {
+      name: group.label,
+      color: group.color,
+    });
+    if (this.activeGroup?.id === group.id) {
+      this.#renderStoreItems(res.items);
+    }
+  }
+
+  async #handleOpenAllStored() {
+    const group = this.activeGroup;
+    if (!group?.id) {
+      return;
+    }
+    const items = await FirebloodTabStore.getItems(group.id);
+    if (!items.length) {
+      return;
+    }
+    const triggeringPrincipal =
+      Services.scriptSecurityManager.getSystemPrincipal();
+    let firstTab = null;
+    for (const item of items) {
+      const tab = gBrowser.addTab(item.url, {
+        tabGroup: group,
+        triggeringPrincipal,
+      });
+      if (!firstTab) {
+        firstTab = tab;
+      }
+    }
+    if (firstTab) {
+      gBrowser.selectedTab = firstTab;
+    }
+    this.close();
+  }
+
+  async #refreshStoreSection() {
+    const groupId = this.activeGroup?.id;
+    if (!groupId || !this.#storeList) {
+      return;
+    }
+    const syncItems = FirebloodTabStore.getItemsSync(groupId);
+    this.#renderStoreItems(syncItems);
+    const items = await FirebloodTabStore.getItems(groupId);
+    if (this.activeGroup?.id === groupId) {
+      this.#renderStoreItems(items);
+    }
+  }
+
+  #renderStoreItems(items) {
+    if (!this.#storeList || !this.#storeTitle || !this.#storeEmpty) {
+      return;
+    }
+    const count = items.length;
+    document.l10n.setAttributes(
+      this.#storeTitle,
+      "tab-group-editor-store-title",
+      { count }
+    );
+    this.#storeEmpty.hidden = count > 0;
+    this.#openAllStoredButton.hidden = count < 2;
+    this.#storeList.replaceChildren();
+
+    const group = this.activeGroup;
+    const triggeringPrincipal =
+      Services.scriptSecurityManager.getSystemPrincipal();
+    const defaultIcon = "chrome://global/skin/icons/defaultFavicon.svg";
+
+    for (const item of items) {
+      const row = document.createElement("div");
+      row.className = "tab-group-store-item";
+      row.setAttribute("role", "listitem");
+      row.setAttribute("tabindex", "0");
+      row.title = item.url;
+
+      const icon = document.createElement("img");
+      icon.className = "tab-group-store-favicon";
+      icon.setAttribute("alt", "");
+      icon.src = item.favicon || defaultIcon;
+      icon.addEventListener("error", () => {
+        if (icon.src !== defaultIcon) {
+          icon.src = defaultIcon;
+        }
+      });
+
+      const title = document.createElement("span");
+      title.className = "tab-group-store-item-title";
+      title.textContent = item.title || item.url;
+
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className = "tab-group-store-remove";
+      removeBtn.textContent = "\u00d7";
+      document.l10n.setAttributes(removeBtn, "tab-group-editor-store-remove");
+      removeBtn.addEventListener("click", async event => {
+        event.stopPropagation();
+        if (!group?.id) {
+          return;
+        }
+        const remaining = await FirebloodTabStore.removeItem(
+          group.id,
+          item.url
+        );
+        if (this.activeGroup?.id === group.id) {
+          this.#renderStoreItems(remaining);
+        }
+      });
+
+      const openStored = () => {
+        if (!group) {
+          return;
+        }
+        const tab = gBrowser.addTab(item.url, {
+          tabGroup: group,
+          triggeringPrincipal,
+        });
+        gBrowser.selectedTab = tab;
+        this.close();
+      };
+
+      row.addEventListener("click", openStored);
+      row.addEventListener("keydown", event => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          openStored();
+        }
+      });
+
+      row.append(icon, title, removeBtn);
+      this.#storeList.appendChild(row);
+    }
   }
 
   /**
