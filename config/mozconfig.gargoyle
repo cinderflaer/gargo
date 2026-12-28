@@ -27,7 +27,7 @@ ac_add_options --disable-tests
 ac_add_options --disable-debug
 ac_add_options --disable-debug-symbols
 ac_add_options --disable-necko-wifi
-ac_add_options --disable-eme
+ac_add_options --enable-eme=widevine
 ac_add_options --disable-geckodriver
 ac_add_options --disable-phc
 
@@ -47,7 +47,7 @@ ac_add_options --without-wasm-sandboxed-libraries
 
 # Octopus Gecko native Pure-Blood static library integration.
 ac_add_options --enable-fireblood-gecko
-ac_add_options --with-fireblood-gecko-lib=/home/cinder/.gemini/antigravity/scratch/octopus/target/libfireblood_gecko.a
+ac_add_options --with-fireblood-gecko-lib=${FIREBLOOD_GECKO_LIB:-/home/cinder/.gemini/antigravity/scratch/octopus/target/libfireblood_gecko.a}
 
 # Optional PGO build (run on representative workloads for another ~10-15% speedup):
 # export MOZ_PGO=1

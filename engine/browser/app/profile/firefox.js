@@ -4239,3 +4239,11 @@ pref("signon.management.page.breach-alerts.enabled", false);
 pref("signon.showAutoCompleteFooter", false);
 pref("signon.showAutoCompleteOrigins", false);
 pref("signon.firefoxRelay.feature", "disabled");
+// Widevine EME DRM, dark-mode defaults, and popup-as-tab behavior
+pref("media.eme.enabled", true);
+pref("media.gmp-provider.enabled", true);
+pref("media.gmp-widevinecdm.enabled", true);
+pref("media.gmp-widevinecdm.visible", true);
+pref("layout.css.prefers-color-scheme.content-override", 0);
+pref("ui.systemUsesDarkTheme", 1);
+pref("browser.link.open_newwindow.restriction", 0);
