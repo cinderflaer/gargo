@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="Gargoyle: Stripped, SIMD-tuned Gecko 164 browser engine for Fireblood">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="Gargoyle: Stripped, SIMD-tuned Gecko 164 browser engine for Octopus">
   <rect width="1200" height="320" rx="12" fill="#090909"/>
 
   <!-- Minimal Geometric Gargoyle Horned-Wing Crest (3 shapes, flat #e51e3b / #8a0c20) -->
@@ -31,5 +31,5 @@
     <path d="M 466 0 H 516 V 16 H 482 V 47 H 510 V 63 H 482 V 94 H 516 V 110 H 466 Z"/>
   </g>
 
-  <text x="600" y="256" text-anchor="middle" fill="#a3a3a3" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="18">Stripped, SIMD-tuned Gecko 164 engine for Fireblood (zlib-ng, ThinLTO, Pure-Blood libfireblood_gecko)</text>
+  <text x="600" y="256" text-anchor="middle" fill="#a3a3a3" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="18">Stripped, SIMD-tuned Gecko 164 engine for Octopus (zlib-ng, ThinLTO, Pure-Blood libfireblood_gecko)</text>
 </svg>

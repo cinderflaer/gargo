@@ -17,7 +17,7 @@ You will receive an acknowledgment as soon as the report is reviewed, followed b
 
 | Version | Supported |
 | --- | --- |
-| `main` (Gecko `164.0a1` + Fireblood `0.1.10`) | Yes |
+| `main` (Gecko `164.0a1` + Octopus `0.2.0`) | Yes |
 | Older commits and unmerged branches | No |
 
 ## Security Scope
@@ -28,6 +28,6 @@ In scope for `cinderflaer/gargoyle`:
 - `libfireblood_gecko` C-ABI boundary (`engine/third_party/fireblood_gecko/include/fireblood_gecko.h` and C++ adapters under `engine/image/`, `engine/netwerk/`)
 - `engine/security/sandbox/linux/launch/SandboxLaunch.cpp` (`SIGRT62` preservation guard)
 - Bundled `zlib-ng` compatibility linkage and SQLite mmap build flags
-- Parser, cache, and allocator hardening in conjunction with [`cinderflaer/fireblood`](https://github.com/cinderflaer/fireblood)
+- Parser, cache, and allocator hardening in conjunction with [`cinderflaer/octopus`](https://github.com/cinderflaer/octopus)
 
 For upstream Gecko engine vulnerabilities unrelated to Gargoyle changes, report directly to [Mozilla Security](https://www.mozilla.org/en-US/security/advisories/).

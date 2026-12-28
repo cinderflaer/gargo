@@ -16,12 +16,12 @@
 ## For further details, consult:
 ## https://mozilla-l10n.github.io/styleguides/mozilla_general/#brands-copyright-and-trademark
 
--brand-shorter-name = Fireblood
--brand-short-name = Fireblood
--brand-shortcut-name = Fireblood
--brand-full-name = Fireblood
+-brand-shorter-name = Octopus
+-brand-short-name = Octopus
+-brand-shortcut-name = Octopus
+-brand-full-name = Octopus
 # This brand name can be used in messages where the product name needs to
 # remain unchanged across different versions (Nightly, Beta, etc.).
--brand-product-name = Fireblood
+-brand-product-name = Octopus
 -vendor-short-name = Mozilla
 trademarkInfo = { " " }

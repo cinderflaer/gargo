@@ -54,6 +54,80 @@ function sanitizeTitle(rawTitle, fallbackUrl) {
   return fallbackUrl;
 }
 
+const SITE_NAMES = {
+  "music.youtube.com": "YouTube Music",
+  "youtube.com": "YouTube",
+  "youtu.be": "YouTube",
+  "github.com": "GitHub",
+  "x.com": "X",
+  "twitter.com": "X",
+  "open.spotify.com": "Spotify",
+  "spotify.com": "Spotify",
+  "mail.proton.me": "Proton Mail",
+  "drive.proton.me": "Proton Drive",
+  "proton.me": "Proton",
+  "reddit.com": "Reddit",
+  "discord.com": "Discord",
+  "twitch.tv": "Twitch",
+  "gemini.google.com": "Gemini",
+  "docs.google.com": "Google Docs",
+  "mail.google.com": "Gmail",
+  "wikipedia.org": "Wikipedia",
+  "stackoverflow.com": "Stack Overflow",
+};
+
+function siteNameForUrl(rawUrl) {
+  let host = "";
+  try {
+    host = new URL(rawUrl).hostname.toLowerCase().replace(/^(www|m)\./, "");
+  } catch {
+    return "";
+  }
+  if (!host) {
+    return "";
+  }
+  if (SITE_NAMES[host]) {
+    return SITE_NAMES[host];
+  }
+  for (const [domain, label] of Object.entries(SITE_NAMES)) {
+    if (host.endsWith("." + domain)) {
+      return label;
+    }
+  }
+  const parts = host.split(".").filter(Boolean);
+  const base = parts.length >= 2 ? parts[parts.length - 2] : parts[0];
+  if (!base) {
+    return "";
+  }
+  return base.charAt(0).toUpperCase() + base.slice(1);
+}
+
+function autoNameFromEntries(entries) {
+  if (!Array.isArray(entries) || entries.length === 0) {
+    return "Saved group";
+  }
+  const names = [];
+  const seen = new Set();
+  for (const e of entries) {
+    const sn = siteNameForUrl(e?.url || "");
+    if (sn && !seen.has(sn)) {
+      seen.add(sn);
+      names.push(sn);
+    }
+  }
+  if (names.length === 1) {
+    return names[0];
+  }
+  if (names.length === 2) {
+    return names[0] + " & " + names[1];
+  }
+  if (names.length > 2) {
+    return names[0] + ", " + names[1] + " +" + (names.length - 2);
+  }
+  const firstTitle = (entries[0]?.title || "").trim();
+  return firstTitle ? firstTitle.slice(0, 28) : "Saved group";
+}
+
 function sanitizeStoreData(raw) {
   const clean = createEmptyStore();
   if (!raw || typeof raw !== "object" || !raw.groups || typeof raw.groups !== "object") {
@@ -89,8 +163,9 @@ function sanitizeStoreData(raw) {
     if (items.length === 0) {
       continue;
     }
+    const rawName = typeof record.name === "string" ? record.name.trim().slice(0, 200) : "";
     clean.groups[groupId] = {
-      name: typeof record.name === "string" ? record.name.slice(0, 200) : "",
+      name: rawName || autoNameFromEntries(items),
       color: typeof record.color === "string" ? record.color.slice(0, 32) : "",
       updatedAt: Number.isFinite(record.updatedAt) ? record.updatedAt : Date.now(),
       items,
@@ -111,6 +186,10 @@ export const FirebloodTabStore = {
 
   isStorableUrl(rawUrl) {
     return normalizeUrl(rawUrl) !== null;
+  },
+
+  autoNameEntries(entries) {
+    return autoNameFromEntries(entries);
   },
 
   async ensureLoaded() {
@@ -169,6 +248,26 @@ export const FirebloodTabStore = {
     try {
       Services.obs.notifyObservers(null, STORE_TOPIC, groupId || "");
     } catch {}
+  },
+
+  getAllGroupsSync() {
+    if (!this._data) {
+      return [];
+    }
+    return Object.entries(this._data.groups)
+      .map(([id, record]) => ({
+        id,
+        name: record.name || "",
+        color: record.color || "",
+        updatedAt: record.updatedAt || 0,
+        items: record.items.map(item => ({ ...item })),
+      }))
+      .sort((a, b) => b.updatedAt - a.updatedAt);
+  },
+
+  async getAllGroups() {
+    await this.ensureLoaded();
+    return this.getAllGroupsSync();
   },
 
   getItemsSync(groupId) {
@@ -237,19 +336,23 @@ export const FirebloodTabStore = {
       }
     }
 
-    if (typeof meta.name === "string") {
-      record.name = meta.name.slice(0, 200);
+    if (typeof meta.name === "string" && meta.name.trim()) {
+      record.name = meta.name.trim().slice(0, 200);
+    } else if (!record.name || !record.name.trim()) {
+      record.name = autoNameFromEntries(record.items);
     }
     if (typeof meta.color === "string") {
       record.color = meta.color.slice(0, 32);
     }
 
-    if (added > 0 || updated > 0) {
-      record.updatedAt = now;
-      this._data.groups[groupId] = record;
-      this._pruneGroups();
-      await this._save();
-      this._notify(groupId);
+    if (added > 0 || updated > 0 || !(groupId in this._data.groups)) {
+      if (record.items.length > 0) {
+        record.updatedAt = now;
+        this._data.groups[groupId] = record;
+        this._pruneGroups();
+        await this._save();
+        this._notify(groupId);
+      }
     }
 
     return { added, updated, items: this.getItemsSync(groupId) };

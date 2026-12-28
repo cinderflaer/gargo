@@ -597,16 +597,15 @@ export class MozTabbrowserTabGroupMenu extends MozXULElement {
     });
 
     this.#commandButtons.saveAndCloseGroup.addEventListener("command", () => {
-      this.activeGroup.saveAndClose(
+      const group = this.activeGroup;
+      this.#autoNameGroupIfBlank(group);
+      this.#handleStoreAllTabsInGroup();
+      group.saveAndClose(
         TabMetrics.userTriggeredContext(TabMetrics.METRIC_SOURCE.TAB_GROUP_MENU)
       );
     });
 
     this.#commandButtons.deleteGroup.addEventListener("command", () => {
-      const deletedId = this.activeGroup?.id;
-      if (deletedId) {
-        FirebloodTabStore.deleteGroup(deletedId);
-      }
       gBrowser.removeTabGroup(this.activeGroup, {
         metricsContext: TabMetrics.userTriggeredContext(
           TabMetrics.METRIC_SOURCE.TAB_GROUP_MENU
@@ -1142,6 +1141,9 @@ export class MozTabbrowserTabGroupMenu extends MozXULElement {
     if (this.activeGroup?.label != this.#initialTabGroupName) {
       Glean.tabgroup.groupInteractions.rename.add(1);
     }
+    if (this.createMode && this.#keepNewlyCreatedGroup && this.activeGroup) {
+      this.#autoNameGroupIfBlank(this.activeGroup);
+    }
     if (this.activeGroup?.id) {
       FirebloodTabStore.updateGroupMeta(this.activeGroup.id, {
         name: this.activeGroup.label,
@@ -1226,6 +1228,23 @@ export class MozTabbrowserTabGroupMenu extends MozXULElement {
       }
     }
     return links;
+  }
+
+  #autoNameGroupIfBlank(group) {
+    if (!group || (group.label && group.label.trim())) {
+      return;
+    }
+    const entries = [];
+    for (const tab of group.tabs || []) {
+      const entry = this.#extractTabStoreEntry(tab);
+      if (entry) {
+        entries.push(entry);
+      }
+    }
+    const generated = FirebloodTabStore.autoNameEntries(entries);
+    if (generated) {
+      group.label = generated;
+    }
   }
 
   #extractTabStoreEntry(tab) {

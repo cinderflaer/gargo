@@ -4206,3 +4206,36 @@ pref("browser.cache.disk.preload_chunk_count", 8);
 pref("image.mem.decode_bytes_at_a_time", 262144);
 pref("javascript.options.wasm_baselinejit", true);
 pref("javascript.options.wasm_optimizingjit", true);
+// Octopus Fluid Feel: MSD spring smooth scrolling, elastic overscroll & kinetic physics
+pref("general.smoothScroll", true);
+pref("general.smoothScroll.msdPhysics.enabled", true);
+pref("general.smoothScroll.msdPhysics.continuousMotionMaxDeltaMS", 12);
+pref("general.smoothScroll.msdPhysics.motionBeginSpringConstant", 600);
+pref("general.smoothScroll.msdPhysics.regularSpringConstant", 650);
+pref("general.smoothScroll.msdPhysics.slowdownMinDeltaMS", 25);
+pref("general.smoothScroll.msdPhysics.slowdownMinDeltaRatio", "2");
+pref("general.smoothScroll.msdPhysics.slowdownSpringConstant", 250);
+pref("general.smoothScroll.currentVelocityWeighting", "1");
+pref("general.smoothScroll.stopDecelerationWeighting", "1");
+pref("mousewheel.default.delta_multiplier_y", 120);
+pref("apz.overscroll.enabled", true);
+pref("apz.gtk.kinetic_scroll.enabled", true);
+pref("apz.overscroll.damping", "1.1");
+pref("apz.overscroll.spring_stiffness", "220");
+pref("apz.overscroll.stretch_factor", "0.35");
+pref("apz.overscroll.stop_velocity_threshold", "0.01");
+// Perceived speed & sidebar expand-on-hover timings
+pref("dom.viewTransitions.cross-document.enabled", true);
+pref("sidebar.animation.expand-on-hover.duration-ms", 160);
+pref("sidebar.animation.expand-on-hover.delay-duration-ms", 120);
+// Default to vertical tabs and disable AI chatbot & built-in password manager
+pref("sidebar.verticalTabs", true);
+pref("browser.ml.chat.enabled", false);
+pref("browser.contextual-password-manager.enabled", false);
+pref("signon.rememberSignons", false);
+pref("signon.autofillForms", false);
+pref("signon.generation.enabled", false);
+pref("signon.management.page.breach-alerts.enabled", false);
+pref("signon.showAutoCompleteFooter", false);
+pref("signon.showAutoCompleteOrigins", false);
+pref("signon.firefoxRelay.feature", "disabled");

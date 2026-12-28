@@ -6,7 +6,7 @@
   <a href="#build-from-source"><img src="https://img.shields.io/badge/Gecko-164.0a1-e51e3b?style=flat-square" alt="Gecko 164.0a1"></a>
   <a href="/flake.nix"><img src="https://img.shields.io/badge/zlib--ng-2.3.3-e51e3b?style=flat-square" alt="zlib-ng 2.3.3"></a>
   <a href="/config/mozconfig.gargoyle"><img src="https://img.shields.io/badge/x86--64--v3-ThinLTO-b8142c?style=flat-square" alt="x86-64-v3 ThinLTO"></a>
-  <a href="https://github.com/cinderflaer/fireblood"><img src="https://img.shields.io/badge/libfireblood__gecko-Blood%20v0.0.25-e51e3b?style=flat-square" alt="libfireblood_gecko Blood v0.0.25"></a>
+  <a href="https://github.com/cinderflaer/octopus"><img src="https://img.shields.io/badge/libfireblood__gecko-Blood%20v0.0.26-e51e3b?style=flat-square" alt="libfireblood_gecko Blood v0.0.26"></a>
   <a href="/docs/cleanup.md"><img src="https://img.shields.io/badge/UI%20Parity-0%20Files%20Touched-2f855a?style=flat-square" alt="UI Parity 0 Files Touched"></a>
   <a href="/LICENSE"><img src="https://img.shields.io/badge/License-MIT%20%2F%20MPL--2.0-3a7ca5?style=flat-square" alt="MIT / MPL-2.0"></a>
 </p>
@@ -17,12 +17,12 @@
   <a href="#simd-upgrades--cleanup">SIMD &amp; Cleanup</a> ·
   <a href="#build-from-source">Build</a> ·
   <a href="docs/cleanup.md">Cleanup Report</a> ·
-  <a href="https://github.com/cinderflaer/fireblood">Fireblood</a>
+  <a href="https://github.com/cinderflaer/octopus">Octopus</a>
 </p>
 
 <br>
 
-Gargoyle strips Mozilla CI, docs, mobile, and test bloat from Gecko `164.0a1` and builds it with `zlib-ng 2.3.3`, `-O3 -march=x86-64-v3`, ThinLTO, SQLite mmap, a `SIGRT62` forkserver guard, and four Pure-Blood subsystems from [`libfireblood_gecko`](https://github.com/cinderflaer/fireblood). Every commit keeps `0` touched files under `browser/themes/`, `toolkit/themes/`, `layout/`, `gfx/`, `dom/`, and `widget/`.
+Gargoyle strips Mozilla CI, docs, mobile, and test bloat from Gecko `164.0a1` and builds it with `zlib-ng 2.3.3`, `-O3 -march=x86-64-v3`, ThinLTO, SQLite mmap, a `SIGRT62` forkserver guard, and Pure-Blood subsystems from [`libfireblood_gecko`](https://github.com/cinderflaer/octopus). Every commit keeps `0` touched files under `browser/themes/`, `toolkit/themes/`, `layout/`, `gfx/`, `dom/`, and `widget/`.
 
 <table width="100%">
   <tr>
@@ -49,7 +49,7 @@ Gargoyle strips Mozilla CI, docs, mobile, and test bloat from Gecko `164.0a1` an
 
 ## Benchmarks
 
-Quiet 3-run headless comparison using isolated temp profiles on Linux `x86_64` (Stock Waterfox `6.7.5` vs Fireblood `0.1.10` running compiled Gargoyle `164.0a1`):
+Quiet 3-run headless comparison using isolated temp profiles on Linux `x86_64` (historical baseline: Stock Waterfox `6.7.5` vs Fireblood `0.1.10` / Octopus running compiled Gargoyle `164.0a1`):
 
 | Metric | Stock Waterfox `6.7.5` | Fireblood `0.1.10` / Gargoyle `164.0a1` | Delta |
 | --- | ---: | ---: | ---: |
@@ -74,7 +74,7 @@ Quiet 3-run headless comparison using isolated temp profiles on Linux `x86_64` (
 
 ### Pure-Blood `libfireblood_gecko` Subsystems
 
-`toolkit/library/build/moz.build` links `libfireblood_gecko.a` into `libxul.so` via `-Wl,--whole-archive` behind `MOZ_FIREBLOOD_GECKO=1`. Four guarded C++ seams call directly into the Pure-Blood `v0.0.25` library:
+`toolkit/library/build/moz.build` links `libfireblood_gecko.a` into `libxul.so` via `-Wl,--whole-archive` behind `MOZ_FIREBLOOD_GECKO=1`. Guarded C++ seams call directly into the Pure-Blood `v0.0.26` library:
 
 | Subsystem | Gecko Seam | Design & Measured Result |
 | --- | --- | --- |
@@ -124,7 +124,7 @@ make build
 make package
 ```
 
-`make package` writes `engine/obj-gargoyle/dist/firefox-164.0a1.en-US.linux-x86_64.tar.xz` (`93 MiB`). Prebuilt portable releases are distributed with [Fireblood `v0.1.10`](https://github.com/cinderflaer/fireblood/releases/tag/v0.1.10).
+`make package` writes `engine/obj-gargoyle/dist/firefox-164.0a1.en-US.linux-x86_64.tar.xz` (`93 MiB`). Prebuilt portable releases are distributed with [Octopus `v0.2.0`](https://github.com/cinderflaer/octopus/releases/tag/v0.2.0).
 
 ---
 

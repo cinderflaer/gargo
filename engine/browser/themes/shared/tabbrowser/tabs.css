@@ -3751,3 +3751,133 @@ toolbar:not(#TabsToolbar) #firefox-view-button {
   white-space: nowrap;
   width: 100%;
 }
+
+/* Tab Group Close Button */
+.tab-group-label-pill {
+  display: contents;
+}
+
+.tab-group-close-button {
+  display: none;
+}
+
+#tabbrowser-tabs[orient="vertical"][expanded] .tab-group-label-hover-highlight {
+  align-items: flex-start;
+  margin-inline-end: var(--space-medium);
+}
+
+#tabbrowser-tabs[orient="vertical"][expanded] tab-group:not([collapsed]) > .tab-group-label-container .tab-group-label-hover-highlight {
+  padding-inline-start: 0;
+}
+
+#tabbrowser-tabs[orient="vertical"][expanded] tab-group:not([collapsed]) > .tab-group-label-container .tab-group-label-pill {
+  border-end-start-radius: 0;
+}
+
+#tabbrowser-tabs[orient="vertical"][expanded] tab-group:not([collapsed]) > .tab-group-label-container::after {
+  content: "";
+  position: absolute;
+  background-color: var(--tab-group-line-color);
+  inset-inline-start: 0;
+  inset-block-start: calc(50% + var(--tab-group-label-size) / 2 - 1px);
+  inset-block-end: 0;
+  width: var(--tab-group-line-thickness);
+  pointer-events: none;
+}
+
+#tabbrowser-tabs[orient="vertical"][expanded] .tab-group-label-pill {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  align-self: flex-start;
+  width: fit-content;
+  max-width: 100%;
+  height: var(--tab-group-label-size);
+  margin: auto 0;
+  border-radius: calc(var(--tab-group-label-size) / 2);
+  border-end-start-radius: calc(var(--tab-group-label-size) / 8);
+  background-color: var(--tab-group-background-color);
+  color: var(--tab-group-text-color);
+  padding-inline-end: 4px;
+  overflow: hidden;
+  transition: background-color 140ms ease, transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#tabbrowser-tabs[orient="vertical"][expanded] .tab-group-label-pill:hover,
+#tabbrowser-tabs[orient="vertical"][expanded] tab-group[collapsed]:not([movingtabgroup]) .tab-group-label-hover-highlight:hover .tab-group-label-pill,
+#tabbrowser-tabs[orient="vertical"][expanded] tab-group[previewpanelactive] .tab-group-label-pill {
+  background-color: var(--tab-group-background-color-hover);
+}
+
+#tabbrowser-tabs[orient="vertical"][expanded] .tab-group-label-pill:active {
+  transform: scale(0.97);
+}
+
+#tabbrowser-tabs[orient="vertical"][expanded] tab-group[collapsed] > .tab-group-label-container .tab-group-label-pill:has(.tab-group-label[dragover-groupTarget]) {
+  color: var(--tab-group-text-color-invert);
+  background-color: var(--tab-group-background-color-invert);
+  outline: 2px solid var(--tab-group-background-color);
+  outline-offset: -1px;
+}
+
+#tabbrowser-tabs[orient="vertical"][expanded] tab-group[collapsed] > .tab-group-label-container .tab-group-label-pill:has(.tab-group-label[dragover-groupTarget]) .tab-group-close-button {
+  color: var(--tab-group-text-color-invert);
+}
+
+#tabbrowser-tabs[orient="vertical"][expanded] .tab-group-label {
+  background-color: transparent !important;
+  border-radius: 0;
+  min-width: 0;
+  max-width: 100%;
+  flex: 0 1 auto;
+  align-self: center;
+  padding-inline-start: var(--tab-group-label-padding);
+  padding-inline-end: 4px;
+  margin: 0;
+  height: 100%;
+  line-height: var(--tab-group-label-size);
+}
+
+#tabbrowser-tabs[orient="vertical"][expanded] .tab-group-label:active {
+  transform: none;
+}
+
+#tabbrowser-tabs[orient="vertical"][expanded] tab-group[collapsed] > .tab-group-label-container .tab-group-label[dragover-groupTarget] {
+  outline: none;
+}
+
+#tabbrowser-tabs[orient="vertical"][expanded] .tab-group-close-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  -moz-window-dragging: no-drag;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  padding: 4px;
+  margin-inline: 0 2px;
+  border-radius: 999px;
+  color: var(--tab-group-text-color);
+  fill: currentColor;
+  -moz-context-properties: fill, fill-opacity;
+  opacity: 0.72;
+  cursor: pointer;
+  transition: opacity 120ms ease, background-color 120ms ease;
+}
+
+#tabbrowser-tabs[orient="vertical"][expanded] .tab-group-close-button:hover {
+  opacity: 1;
+  background-color: color-mix(in srgb, currentColor 18%, transparent);
+}
+
+#tabbrowser-tabs[orient="vertical"][expanded] .tab-group-close-button:hover:active {
+  background-color: color-mix(in srgb, currentColor 28%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #tabbrowser-tabs[orient="vertical"][expanded] .tab-group-label-pill,
+  #tabbrowser-tabs[orient="vertical"][expanded] .tab-group-close-button {
+    transition: none;
+  }
+}
+/* End Tab Group Close Button */
