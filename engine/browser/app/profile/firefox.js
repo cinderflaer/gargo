@@ -4197,3 +4197,12 @@ pref("privacy.query_stripping.enabled", true);
 pref("privacy.query_stripping.enabled.pbmode", true);
 // First-party Fireblood add-ons (@fireblood.local) verified without AMO warning bar
 pref("extensions.ui.disableUnsignedWarnings", true);
+// Generic heavy-SPA / WASM / HTTP/2 / decode defaults
+pref("network.http.pacing.requests.enabled", false);
+pref("network.early-hints.enabled", true);
+pref("network.early-hints.preconnect.enabled", true);
+pref("network.http.http2.chunk-size", 16384);
+pref("browser.cache.disk.preload_chunk_count", 8);
+pref("image.mem.decode_bytes_at_a_time", 262144);
+pref("javascript.options.wasm_baselinejit", true);
+pref("javascript.options.wasm_optimizingjit", true);
