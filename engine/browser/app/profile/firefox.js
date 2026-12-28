@@ -4192,3 +4192,6 @@ pref("content.notify.ontimer", true);
 pref("gfx.downloadable_fonts.fallback_delay", 0);
 // Hot RAM cache (256 MiB)
 pref("browser.cache.memory.capacity", 262144);
+// Built-in tracking query parameter stripping (browser.send_pings is already false at line 1609)
+pref("privacy.query_stripping.enabled", true);
+pref("privacy.query_stripping.enabled.pbmode", true);
