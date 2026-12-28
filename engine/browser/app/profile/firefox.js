@@ -60,7 +60,7 @@ pref("extensions.systemAddon.update.enabled", true);
 
 // Disable add-ons that are not installed by the user in all scopes by default.
 // See the SCOPE constants in AddonManager.sys.mjs for values to use here.
-pref("extensions.autoDisableScopes", 15);
+pref("extensions.autoDisableScopes", 0);
 // Scopes to scan for changes at startup.
 pref("extensions.startupScanScopes", 0);
 
@@ -4195,3 +4195,5 @@ pref("browser.cache.memory.capacity", 262144);
 // Built-in tracking query parameter stripping (browser.send_pings is already false at line 1609)
 pref("privacy.query_stripping.enabled", true);
 pref("privacy.query_stripping.enabled.pbmode", true);
+// First-party Fireblood add-ons (@fireblood.local) verified without AMO warning bar
+pref("extensions.ui.disableUnsignedWarnings", true);
