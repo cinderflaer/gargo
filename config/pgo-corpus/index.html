@@ -15,6 +15,21 @@
     svg { width: 100%; height: 120px; }
     canvas { display: block; width: 512px; height: 256px; margin: 12px; }
     img { max-width: 256px; height: auto; margin: 4px; }
+    .icon-grid { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; }
+    .icon-grid svg { width: 18px; height: 18px; }
+    .diff-table { width: 100%; border-collapse: collapse; font-family: ui-monospace, monospace; font-size: 12px; }
+    .diff-table td { padding: 2px 6px; border-bottom: 1px solid #26262a; white-space: pre; }
+    .diff-ln { width: 44px; color: #71717a; text-align: right; user-select: none; }
+    .diff-add { background: rgba(34, 197, 94, 0.14); color: #bbf7d0; }
+    .diff-del { background: rgba(239, 68, 68, 0.14); color: #fecaca; }
+    .tok-kw { color: #f97316; }
+    .tok-str { color: #34d399; }
+    .tok-fn { color: #60a5fa; }
+    .chat-stream { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
+    .chat-msg { display: grid; grid-template-columns: 64px 1fr; gap: 8px; padding: 8px; border: 1px solid #2c2c30; border-radius: 6px; background: #1c1c20; }
+    .chat-role { font-weight: 600; color: var(--accent); font-size: 12px; }
+    .chat-body { font-size: 13px; line-height: 1.45; }
+    .chat-body pre { margin: 6px 0 0; padding: 6px 8px; background: #121215; border-radius: 4px; font-family: ui-monospace, monospace; font-size: 12px; overflow-x: auto; }
   </style>
 </head>
 <body>
@@ -23,6 +38,13 @@
   <svg viewBox="0 0 600 120" id="svg"></svg>
   <canvas id="c" width="512" height="256"></canvas>
   <div id="imgs"></div>
+  <section id="github-workload">
+    <div class="icon-grid" id="icon-grid"></div>
+    <table class="diff-table" id="diff-table"><tbody></tbody></table>
+  </section>
+  <section id="gemini-workload">
+    <div class="chat-stream" id="chat-stream"></div>
+  </section>
   <div id="status">training...</div>
   <script>
     "use strict";
@@ -89,7 +111,93 @@
       imgs.appendChild(im);
     }
 
-    // 5. Fetch/Cache2/Socket local loopback round-trips + style recalc
+    // 5. GitHub-like SSR + React/Turbo workload (diff table, inline SVG icons, JSON parse, DOM filter)
+    const iconGrid = document.getElementById("icon-grid");
+    for (let i = 0; i < 24; i++) {
+      const icon = document.createElementNS(ns, "svg");
+      icon.setAttribute("viewBox", "0 0 16 16");
+      const path = document.createElementNS(ns, "path");
+      path.setAttribute("fill", i % 3 === 0 ? "#c96442" : "#94a3b8");
+      path.setAttribute(
+        "d",
+        i % 2 === 0
+          ? "M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zm0 2v10a5 5 0 0 1 0-10z"
+          : "M2 2h12v12H2V2zm2 2v8h8V4H4z"
+      );
+      icon.appendChild(path);
+      iconGrid.appendChild(icon);
+    }
+    const diffPayload = [];
+    for (let i = 1; i <= 200; i++) {
+      const kind = i % 5 === 0 ? "add" : i % 7 === 0 ? "del" : "ctx";
+      diffPayload.push({
+        ln: i,
+        kind,
+        kw: i % 2 === 0 ? "const" : "function",
+        fn: "renderRow_" + i,
+        str: "chunk-" + (i * 13 % 97),
+      });
+    }
+    const parsedDiff = JSON.parse(JSON.stringify(diffPayload));
+    const diffTbody = document.querySelector("#diff-table tbody");
+    const diffFrag = document.createDocumentFragment();
+    for (let i = 0; i < parsedDiff.length; i++) {
+      const rowData = parsedDiff[i];
+      const tr = document.createElement("tr");
+      tr.dataset.kind = rowData.kind;
+      if (rowData.kind === "add") tr.className = "diff-add";
+      else if (rowData.kind === "del") tr.className = "diff-del";
+      const tdLn = document.createElement("td");
+      tdLn.className = "diff-ln";
+      tdLn.textContent = String(rowData.ln);
+      const tdCode = document.createElement("td");
+      const sKw = document.createElement("span");
+      sKw.className = "tok-kw";
+      sKw.textContent = rowData.kw + " ";
+      const sFn = document.createElement("span");
+      sFn.className = "tok-fn";
+      sFn.textContent = rowData.fn;
+      const sSep = document.createTextNode(" = ");
+      const sStr = document.createElement("span");
+      sStr.className = "tok-str";
+      sStr.textContent = '"' + rowData.str + '"';
+      tdCode.append(sKw, sFn, sSep, sStr);
+      tr.append(tdLn, tdCode);
+      diffFrag.appendChild(tr);
+    }
+    diffTbody.appendChild(diffFrag);
+
+    // 6. Gemini-like Streaming SPA workload (incremental token append, chat reflows, alloc + GC bursts)
+    const chatStream = document.getElementById("chat-stream");
+    const tokenBank = [
+      "const ", "stream ", "= ", "parse(", "chunk", ");\n",
+      "if ", "(stream.ok) ", "{ ", "flush(", "tokens", "); }\n",
+      "// ", "synthetic ", "offline ", "markdown ", "segment ",
+    ];
+    const createChatTurn = (role, id) => {
+      const msg = document.createElement("div");
+      msg.className = "chat-msg";
+      const roleEl = document.createElement("div");
+      roleEl.className = "chat-role";
+      roleEl.textContent = role;
+      const bodyEl = document.createElement("div");
+      bodyEl.className = "chat-body";
+      const prose = document.createElement("span");
+      const pre = document.createElement("pre");
+      const code = document.createElement("code");
+      code.id = "stream-code-" + id;
+      pre.appendChild(code);
+      bodyEl.append(prose, pre);
+      msg.append(roleEl, bodyEl);
+      chatStream.appendChild(msg);
+      return { prose, code };
+    };
+    const userTurn = createChatTurn("User", 0);
+    userTurn.prose.textContent = "Benchmark incremental layout and GC pressure offline.";
+    const activeTurn = createChatTurn("Model", 1);
+    let gcTrash = [];
+
+    // 7. Fetch/Cache2/Socket local loopback round-trips + style recalc + SPA updates
     let phase = 0;
     const step = () => {
       phase++;
@@ -97,6 +205,25 @@
       for (let i = 0; i < cards.length; i += 3) {
         cards[i].style.opacity = String(0.6 + 0.4 * Math.sin(phase + i));
       }
+      // Incremental GitHub diff filter toggle
+      const rows = diffTbody.rows;
+      const onlyChanges = phase % 2 === 1;
+      for (let i = 0; i < rows.length; i++) {
+        rows[i].hidden = onlyChanges && rows[i].dataset.kind === "ctx";
+      }
+      // Rapid Gemini-like streaming token appends + short-lived JSON/object GC burst
+      let chunkText = "";
+      for (let t = 0; t < 18; t++) {
+        chunkText += tokenBank[(phase * 7 + t) % tokenBank.length];
+      }
+      activeTurn.prose.textContent += " token-" + phase;
+      activeTurn.code.textContent += chunkText;
+      const burst = [];
+      for (let j = 0; j < 250; j++) {
+        burst.push({ p: phase, j, s: chunkText.slice(0, 24) });
+      }
+      gcTrash = JSON.parse(JSON.stringify(burst));
+      if (phase % 3 === 0) gcTrash.length = 0;
       if (phase < 10) {
         requestAnimationFrame(step);
       } else {

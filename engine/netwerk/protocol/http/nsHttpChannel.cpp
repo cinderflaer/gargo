@@ -5550,11 +5550,19 @@ nsHttpChannel::OnCacheEntryCheck(nsICacheEntry* entry, uint32_t* aResult) {
         !mCachedResponseHead->NoCache() && !mCachedResponseHead->NoStore() &&
         !mCachedResponseHead->MustValidateIfExpired()) {
       const ExtContentPolicyType ct = mLoadInfo->GetExternalContentPolicyType();
-      if (ct == ExtContentPolicy::TYPE_SCRIPT ||
+      // TYPE_SCRIPT covers classic, module, worker, and service-worker scripts.
+      const bool isStaticSubresource =
+          ct == ExtContentPolicy::TYPE_SCRIPT ||
           ct == ExtContentPolicy::TYPE_STYLESHEET ||
           ct == ExtContentPolicy::TYPE_FONT ||
           ct == ExtContentPolicy::TYPE_IMAGE ||
-          ct == ExtContentPolicy::TYPE_IMAGESET) {
+          ct == ExtContentPolicy::TYPE_IMAGESET;
+      const bool isImmutableAsset =
+          mCachedResponseHead->Immutable() &&
+          (ct == ExtContentPolicy::TYPE_WEB_MANIFEST ||
+           ct == ExtContentPolicy::TYPE_FETCH ||
+           ct == ExtContentPolicy::TYPE_OTHER);
+      if (isStaticSubresource || isImmutableAsset) {
         LOG(("  smart_reload: serving fresh static subresource from cache"));
         doValidation = false;
       }

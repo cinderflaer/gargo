@@ -2090,7 +2090,7 @@ nsresult CacheFileIOManager::Read(CacheFileHandle* aHandle, int64_t aOffset,
 
 #ifdef MOZ_FIREBLOOD_GECKO
 namespace {
-constexpr size_t kFbSlabMaxEntryBytes = 256 * 1024;
+constexpr size_t kFbSlabMaxEntryBytes = 2048 * 1024;
 constexpr uint64_t kFbSlabCapacityBytes = 256ull * 1024ull * 1024ull;
 constexpr uint64_t kFbSlabMaxIndexBytes = 4ull * 1024ull * 1024ull;
 
@@ -2590,7 +2590,7 @@ nsresult CacheFileIOManager::WriteInternal(CacheFileHandle* aHandle,
 
   // Always invalidate any stale slab entry on overwrite/truncate/write BEFORE
   // re-inserting on aValidate. Prevents serving stale bytes if the entry grows
-  // past 256 KiB, skips Put due to async I/O, or fails mid-write.
+  // past kFbSlabMaxEntryBytes, skips Put due to async I/O, or fails mid-write.
 #ifdef MOZ_FIREBLOOD_GECKO
   if (!aHandle->IsSpecialFile()) {
     DeleteFbSlabEntry(aHandle->Hash());
@@ -2607,8 +2607,9 @@ nsresult CacheFileIOManager::WriteInternal(CacheFileHandle* aHandle,
         StaticPrefs::fireblood_cache_slab_enabled() &&
         !CacheObserver::ClearCacheOnShutdown()) {
       const int32_t fullLen = static_cast<int32_t>(aHandle->mFileSize);
-      auto fullBuf = std::make_unique<uint8_t[]>(fullLen);
-      if (PR_Seek64(aHandle->mFD, 0, PR_SEEK_SET) == 0 &&
+      std::unique_ptr<uint8_t[]> fullBuf(
+          new (std::nothrow) uint8_t[fullLen]);
+      if (fullBuf && PR_Seek64(aHandle->mFD, 0, PR_SEEK_SET) == 0 &&
           PR_Read(aHandle->mFD, fullBuf.get(), fullLen) == fullLen) {
         StaticMutexAutoLock slabLock(sFbSlabMutex);
         if (auto* slab = GetFbSlabLocked(mCacheDirectory)) {

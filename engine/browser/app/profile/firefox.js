@@ -4161,3 +4161,34 @@ pref("toolkit.telemetry.enabled", false);
 pref("toolkit.telemetry.unified", false);
 pref("toolkit.telemetry.server", "data:,");
 pref("browser.ping-centre.telemetry", false);
+
+// Fireblood / Gargoyle fast SPA (GitHub & Gemini) defaults
+// Note: browser.tabs.remote.warmup.maxTabs is already 3 above.
+// Note: never set network.dns.disablePrefetch = false (known Gecko crash).
+// RCWN (Race Cache With Network)
+pref("network.http.rcwn.enabled", true);
+pref("network.http.rcwn.small_resource_size_kb", 256);
+pref("network.http.rcwn.max_wait_before_racing_ms", 20);
+// Network Predictor
+pref("network.predictor.enabled", true);
+pref("network.predictor.enable-prefetch", true);
+pref("network.predictor.enable-hover-on-ssl", true);
+pref("network.predictor.max-resources-per-entry", 200);
+// HTTP/3, TLS 0-RTT, and per-origin concurrency
+pref("network.http.http3.enable", true);
+pref("network.http.http3.enable_0rtt", true);
+pref("security.tls.enable_0rtt_data", true);
+pref("network.http.max-persistent-connections-per-server", 12);
+pref("network.http.speculative-parallel-limit", 24);
+// Eager uncompressed JS Bytecode Cache (JSBC)
+pref("dom.script_loader.bytecode_cache.enabled", true);
+pref("dom.script_loader.bytecode_cache.strategy", -1);
+pref("browser.cache.jsbc_compression_level", 0);
+// Progressive paint and instant font fallback
+pref("nglayout.initialpaint.delay", 5);
+pref("nglayout.initialpaint.delay_in_oopif", 5);
+pref("content.notify.interval", 25000);
+pref("content.notify.ontimer", true);
+pref("gfx.downloadable_fonts.fallback_delay", 0);
+// Hot RAM cache (256 MiB)
+pref("browser.cache.memory.capacity", 262144);
