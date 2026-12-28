@@ -7069,6 +7069,11 @@
   value: true
   mirror: always
 
+- name: fireblood.url_filter.enabled
+  type: RelaxedAtomicBool
+  value: true
+  mirror: always
+
 - name: fission.autostart
   type: bool
   value: true

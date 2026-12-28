@@ -11,6 +11,7 @@
 #include <cstdint>
 
 #include "fireblood_gecko/fireblood_gecko.h"
+#include "nsStringFwd.h"
 
 namespace mozilla::net {
 
@@ -25,6 +26,11 @@ class FirebloodUrlFilter final {
 
   FirebloodUrlFilter(const FirebloodUrlFilter&) = delete;
   FirebloodUrlFilter& operator=(const FirebloodUrlFilter&) = delete;
+
+  static FirebloodUrlFilter* Global();
+  static int32_t CheckRequest(const nsACString& aHost, const nsACString& aSpec,
+                              uint32_t aResMask, bool aThirdParty,
+                              bool aIsHttps);
 
   bool Open(uint64_t aMaxRules = 0);
   int32_t Close();

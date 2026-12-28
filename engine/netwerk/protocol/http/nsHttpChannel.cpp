@@ -39,6 +39,7 @@
 #include "mozilla/StaticPrefs_privacy.h"
 #include "mozilla/StaticPrefs_security.h"
 #ifdef MOZ_FIREBLOOD_GECKO
+#  include "mozilla/FirebloodUrlFilter.h"
 #  include "mozilla/StaticPrefs_fireblood.h"
 #endif
 #include "mozilla/StoragePrincipalHelper.h"
@@ -8003,6 +8004,67 @@ nsHttpChannel::AsyncOpen(nsIStreamListener* aListener) {
   UpdatePrivateBrowsing();
 
   AntiTrackingUtils::UpdateAntiTrackingInfoForChannel(this);
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (StaticPrefs::fireblood_url_filter_enabled() && mURI && mLoadInfo) {
+    const ExtContentPolicyType ct = mLoadInfo->GetExternalContentPolicyType();
+    if (ct != ExtContentPolicy::TYPE_DOCUMENT) {
+      nsAutoCString scheme;
+      if (NS_SUCCEEDED(mURI->GetScheme(scheme)) &&
+          (scheme.EqualsLiteral("http") || scheme.EqualsLiteral("https"))) {
+        nsAutoCString host;
+        nsAutoCString spec;
+        if (NS_SUCCEEDED(mURI->GetAsciiHost(host)) && !host.IsEmpty() &&
+            !host.EqualsLiteral("localhost") &&
+            !host.EqualsLiteral("127.0.0.1") &&
+            !host.EqualsLiteral("::1") && !host.EqualsLiteral("[::1]") &&
+            NS_SUCCEEDED(mURI->GetAsciiSpec(spec))) {
+          uint32_t resType = FB_RES_OTHER;
+          switch (ct) {
+            case ExtContentPolicy::TYPE_SCRIPT:
+              resType = FB_RES_SCRIPT;
+              break;
+            case ExtContentPolicy::TYPE_IMAGE:
+            case ExtContentPolicy::TYPE_IMAGESET:
+              resType = FB_RES_IMAGE;
+              break;
+            case ExtContentPolicy::TYPE_STYLESHEET:
+              resType = FB_RES_STYLESHEET;
+              break;
+            case ExtContentPolicy::TYPE_XMLHTTPREQUEST:
+              resType = FB_RES_XHR;
+              break;
+            case ExtContentPolicy::TYPE_SUBDOCUMENT:
+              resType = FB_RES_SUBFRAME;
+              break;
+            case ExtContentPolicy::TYPE_PING:
+            case ExtContentPolicy::TYPE_BEACON:
+              resType = FB_RES_BEACON;
+              break;
+            case ExtContentPolicy::TYPE_MEDIA:
+              resType = FB_RES_MEDIA;
+              break;
+            case ExtContentPolicy::TYPE_FONT:
+              resType = FB_RES_FONT;
+              break;
+            default:
+              resType = FB_RES_OTHER;
+              break;
+          }
+          const bool isThirdParty = AntiTrackingUtils::IsThirdPartyChannel(this);
+          const bool isHttps = scheme.EqualsLiteral("https");
+          if (FirebloodUrlFilter::CheckRequest(host, spec, resType,
+                                               isThirdParty, isHttps) ==
+              FB_FILTER_BLOCK) {
+            LOG(("  blocked by FirebloodUrlFilter [host=%s]\n", host.get()));
+            ReleaseListeners();
+            return NS_ERROR_CONTENT_BLOCKED;
+          }
+        }
+      }
+    }
+  }
+#endif
 
   // Recalculate the default userAgent header after the AntiTrackingInfo gets
   // updated because we can only know whether the site is exempted from

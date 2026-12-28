@@ -4148,7 +4148,7 @@ pref("browser.newtabpage.activity-stream.feeds.telemetry", false);
 pref("memory.phc.enabled", false);
 
 // Pure-Blood URL tracker/classifier filter (toggleable for benchmarking)
-pref("fireblood.url_filter.enabled", false);
+pref("fireblood.url_filter.enabled", true);
 
 // Pure-Blood in-RAM zstd compression for idle static imgFrame surfaces (>= 32 KiB)
 pref("fireblood.surface_zstd.enabled", true);
