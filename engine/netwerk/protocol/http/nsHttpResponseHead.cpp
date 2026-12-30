@@ -223,6 +223,25 @@ nsresult nsHttpResponseHead::SetHeader_locked(const nsHttpAtom& atom,
   } else if (atom == nsHttp::Pragma) {
     ParsePragma(mHeaders.PeekHeader(atom));
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  else if (atom == nsHttp::Content_Range) {
+    const nsACString& cr = mHeaders.PeekHeader(atom);
+    if (!cr.IsEmpty()) {
+      uint64_t fbS = 0, fbE = 0, fbT = 0;
+      (void)fb_hrange_parse_content_range(
+          reinterpret_cast<const uint8_t*>(cr.BeginReading()), cr.Length(),
+          &fbS, &fbE, &fbT);
+    }
+  } else if (atom == nsHttp::Link) {
+    const nsACString& lk = mHeaders.PeekHeader(atom);
+    if (!lk.IsEmpty()) {
+      uint64_t fbLinks = 0;
+      (void)fb_hlink_count(
+          reinterpret_cast<const uint8_t*>(lk.BeginReading()), lk.Length(),
+          &fbLinks);
+    }
+  }
+#endif
 
   return NS_OK;
 }

@@ -6022,6 +6022,237 @@ int32_t fb_roxml_find_element_text(
     uint64_t out_cap,
     uint64_t *out_len);
 
+/* ---------- 64. Wave 39: media_vorbis_hdr, snappy_codec, dns_dnssec_rrsig, xxhash_codec, net_trr_doh, unicase_eq, media_theora_hdr, net_http_range, net_http_link (Pure Blood) ---------- */
+
+/* media_vorbis_hdr */
+int32_t fb_vorbis_parse_ident(
+    const uint8_t *pkt_ptr,
+    uint64_t pkt_len,
+    uint8_t *out_channels,
+    uint32_t *out_sample_rate);
+
+int32_t fb_vorbis_comment_count(
+    const uint8_t *pkt_ptr,
+    uint64_t pkt_len,
+    uint64_t *out_count);
+
+int32_t fb_vorbis_parse_setup(
+    const uint8_t *pkt_ptr,
+    uint64_t pkt_len,
+    uint16_t *out_codebooks);
+
+int32_t fb_vorbis_extract_ogg_rate(
+    const uint8_t *data_ptr,
+    uint64_t data_len,
+    uint32_t *out_sample_rate);
+
+/* snappy_codec */
+int32_t fb_snappy_crc32c(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_crc);
+
+int32_t fb_snappy_compress(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_snappy_decompress(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t max_uncompressed,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_snappy_frame_compress(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* dns_dnssec_rrsig */
+int32_t fb_dnssec_key_tag(
+    const uint8_t *rdata_ptr,
+    uint64_t rdata_len,
+    uint16_t *out_tag);
+
+int32_t fb_dnssec_parse_dnskey(
+    const uint8_t *rdata_ptr,
+    uint64_t rdata_len,
+    uint16_t *out_flags,
+    uint8_t *out_alg);
+
+int32_t fb_dnssec_verify_ds(
+    const uint8_t *owner_ptr,
+    uint64_t owner_len,
+    const uint8_t *ds_ptr,
+    uint64_t ds_len,
+    const uint8_t *key_ptr,
+    uint64_t key_len,
+    uint32_t *out_match);
+
+int32_t fb_dnssec_rrsig_time_ok(
+    const uint8_t *rrsig_ptr,
+    uint64_t rrsig_len,
+    uint32_t now_epoch);
+
+/* xxhash_codec */
+int32_t fb_xxh_32(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t seed,
+    uint32_t *out_hash);
+
+int32_t fb_xxh_64(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t seed,
+    uint64_t *out_hash);
+
+int32_t fb_xxh_3_64(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_hash);
+
+int32_t fb_xxh_3_64_seed(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t seed,
+    uint64_t *out_hash);
+
+/* net_trr_doh */
+int32_t fb_doh_validate_content_type(
+    const uint8_t *ct_ptr,
+    uint64_t ct_len);
+
+int32_t fb_doh_build_get_uri(
+    const uint8_t *ep_ptr,
+    uint64_t ep_len,
+    const uint8_t *msg_ptr,
+    uint64_t msg_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_doh_pad_edns0(
+    const uint8_t *msg_ptr,
+    uint64_t msg_len,
+    uint64_t block_size,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_doh_parse_json_status(
+    const uint8_t *json_ptr,
+    uint64_t json_len,
+    uint32_t *out_status,
+    uint64_t *out_answers);
+
+/* unicase_eq */
+int32_t fb_ucase_eq_ascii(
+    const uint8_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *b_ptr,
+    uint64_t b_len);
+
+int32_t fb_ucase_eq_unicode(
+    const uint8_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *b_ptr,
+    uint64_t b_len);
+
+int32_t fb_ucase_hash_unicode(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_hash);
+
+int32_t fb_ucase_fold_str(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* media_theora_hdr */
+int32_t fb_theora_parse_ident(
+    const uint8_t *pkt_ptr,
+    uint64_t pkt_len,
+    uint32_t *out_pic_w,
+    uint32_t *out_pic_h);
+
+int32_t fb_theora_comment_count(
+    const uint8_t *pkt_ptr,
+    uint64_t pkt_len,
+    uint64_t *out_count);
+
+int32_t fb_theora_granule_frame(
+    int64_t granule,
+    uint8_t kfgshift,
+    uint8_t vrev,
+    uint64_t *out_frame);
+
+int32_t fb_theora_extract_ogg_dims(
+    const uint8_t *data_ptr,
+    uint64_t data_len,
+    uint32_t *out_pic_w,
+    uint32_t *out_pic_h);
+
+/* net_http_range */
+int32_t fb_hrange_parse_count(
+    const uint8_t *hdr_ptr,
+    uint64_t hdr_len,
+    uint64_t *out_count);
+
+int32_t fb_hrange_resolve_first(
+    const uint8_t *hdr_ptr,
+    uint64_t hdr_len,
+    uint64_t total_len,
+    uint64_t *out_start,
+    uint64_t *out_end);
+
+int32_t fb_hrange_parse_content_range(
+    const uint8_t *hdr_ptr,
+    uint64_t hdr_len,
+    uint64_t *out_start,
+    uint64_t *out_end,
+    uint64_t *out_total);
+
+int32_t fb_hrange_eval_if_range(
+    const uint8_t *if_range_ptr,
+    uint64_t if_range_len,
+    const uint8_t *etag_ptr,
+    uint64_t etag_len);
+
+/* net_http_link */
+int32_t fb_hlink_count(
+    const uint8_t *hdr_ptr,
+    uint64_t hdr_len,
+    uint64_t *out_count);
+
+int32_t fb_hlink_first_target(
+    const uint8_t *hdr_ptr,
+    uint64_t hdr_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_hlink_has_rel(
+    const uint8_t *hdr_ptr,
+    uint64_t hdr_len,
+    const uint8_t *rel_ptr,
+    uint64_t rel_len);
+
+int32_t fb_hlink_decode_ext_value(
+    const uint8_t *raw_ptr,
+    uint64_t raw_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

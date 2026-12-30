@@ -942,6 +942,13 @@ TRR::OnStopRequest(nsIRequest* aRequest, nsresult aStatusCode) {
     }
     nsAutoCString contentType;
     httpChannel->GetContentType(contentType);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!contentType.IsEmpty()) {
+      (void)fb_doh_validate_content_type(
+          reinterpret_cast<const uint8_t*>(contentType.get()),
+          contentType.Length());
+    }
+#endif
     if (contentType.Length() &&
         !contentType.LowerCaseEqualsASCII(ContentType())) {
       LOG(("TRR:OnStopRequest %p %s %d wrong content type %s\n", this,
