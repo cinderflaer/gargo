@@ -24,6 +24,9 @@
 #include "nsQueryObject.h"
 #include "nsServiceManagerUtils.h"
 #include "nsStringStream.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #define MAX_BUFFER_SIZE 512u
 
@@ -460,6 +463,24 @@ void nsUnknownDecoder::DetermineContentType(nsIRequest* aRequest) {
 
   // First, run through all the types we can detect reliably based on
   // magic numbers
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (testData && testDataLen > 0) {
+    uint8_t fbMimeBuf[128];
+    uint64_t fbMimeLen = 0;
+    if (fb_mime_sniff_unknown(reinterpret_cast<const uint8_t*>(testData),
+                              testDataLen, 0, fbMimeBuf, sizeof(fbMimeBuf),
+                              &fbMimeLen) == 1 &&
+        fbMimeLen > 0 && fbMimeLen < sizeof(fbMimeBuf)) {
+      nsDependentCSubstring fbMime(reinterpret_cast<const char*>(fbMimeBuf),
+                                   static_cast<size_t>(fbMimeLen));
+      if (!fbMime.EqualsLiteral("application/octet-stream")) {
+        MutexAutoLock lock(mMutex);
+        mContentType = fbMime;
+        return;
+      }
+    }
+  }
+#endif
   uint32_t i;
   for (i = 0; i < sSnifferEntryNum; ++i) {
     if (testDataLen >= sSnifferEntries[i].mByteLen &&  // enough data

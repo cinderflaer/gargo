@@ -21,6 +21,10 @@
 #include "nsNetCID.h"
 #include "nsString.h"
 #include "pk11pub.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include <cinttypes>
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 constexpr uint16_t DigestLength(uint16_t aAlgorithm) {
   if (aAlgorithm & (ALGO_SHA256 | ALGO_SHA256_SESS)) {
@@ -159,6 +163,19 @@ nsHttpDigestAuth::ChallengeReceived(nsIHttpAuthenticableChannel* authChannel,
                                     nsISupports** continuationState,
                                     bool* result) {
   MOZ_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!challenge.IsEmpty()) {
+    uint64_t fbChallenges = 0;
+    const int32_t fbRc = fb_http_auth_challenge_count(
+        reinterpret_cast<const uint8_t*>(challenge.BeginReading()),
+        challenge.Length(), &fbChallenges);
+    if (fbRc == 1 && fbChallenges > 0) {
+      LOG(("nsHttpDigestAuth::ChallengeReceived fireblood challenges=%" PRIu64
+           "\n",
+           fbChallenges));
+    }
+  }
+#endif
   nsAutoCString realm, domain, nonce, opaque;
   bool stale;
   uint16_t algorithm, qop;

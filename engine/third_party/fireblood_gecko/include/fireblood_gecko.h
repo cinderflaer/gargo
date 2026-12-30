@@ -2148,6 +2148,270 @@ int32_t fb_flac_crc8(
     uint64_t src_len,
     uint8_t *out_crc);
 
+/* ============================================================================
+ * Section 46: Wave 21 — URLPattern, Multipart MIME, HPACK H2, SVG Path,
+ * MIME Sniff, RSS/Atom, JWT/JWS, Web Crypto KDF, DOM Sanitizer, CSS Color 4,
+ * HTTP Auth, Accept Negotiation, CSS Media Queries (39 exports, 348 total)
+ * ============================================================================ */
+
+/* url_pattern (WHATWG URLPattern API) */
+int32_t fb_urlpat_validate(
+    const uint8_t *pat_ptr,
+    uint64_t pat_len);
+
+int32_t fb_urlpat_test(
+    const uint8_t *pat_ptr,
+    uint64_t pat_len,
+    const uint8_t *url_ptr,
+    uint64_t url_len,
+    uint8_t ignore_case);
+
+int32_t fb_urlpat_component_match(
+    const uint8_t *pat_ptr,
+    uint64_t pat_len,
+    const uint8_t *val_ptr,
+    uint64_t val_len);
+
+/* multipart_mime (RFC 2046 / RFC 6266 / RFC 7578) */
+int32_t fb_mime_part_count(
+    const uint8_t *body_ptr,
+    uint64_t body_len,
+    const uint8_t *bnd_ptr,
+    uint64_t bnd_len,
+    uint64_t *out_count);
+
+int32_t fb_mime_sanitize_filename(
+    const uint8_t *raw_ptr,
+    uint64_t raw_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_mime_parse_disposition(
+    const uint8_t *hdr_ptr,
+    uint64_t hdr_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* hpack_h2 (RFC 7541 HPACK / Huffman) */
+int32_t fb_hpack_h2_huffman_encode(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_hpack_h2_huffman_decode(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+uint64_t fb_hpack_h2_static_count(void);
+
+/* svg_path (SVG 2 Path Grammar & Arc-Length) */
+int32_t fb_svg_path_validate(
+    const uint8_t *d_ptr,
+    uint64_t d_len);
+
+int32_t fb_svg_path_seg_count(
+    const uint8_t *d_ptr,
+    uint64_t d_len,
+    uint64_t *out_segs);
+
+int32_t fb_svg_path_total_length(
+    const uint8_t *d_ptr,
+    uint64_t d_len,
+    double tol,
+    double *out_len);
+
+/* mime_sniff (WHATWG MIME Sniffing Standard) */
+int32_t fb_mime_sniff_unknown(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t apache_bug,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_mime_sniff_image(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_mime_sniff_is_binary(uint8_t b);
+
+/* rss_atom (RSS 2.0 / Atom 1.0 Feed Parser) */
+int32_t fb_feed_validate(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_feed_parse_item_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_items);
+
+int32_t fb_feed_sanitize_url(
+    const uint8_t *url_ptr,
+    uint64_t url_len);
+
+/* jwt_jws (RFC 7515/7517/7519/7638) */
+int32_t fb_jwt_parse_alg_ok(
+    const uint8_t *alg_ptr,
+    uint64_t alg_len);
+
+int32_t fb_jwt_verify_hs256(
+    const uint8_t *tok_ptr,
+    uint64_t tok_len,
+    const uint8_t *key_ptr,
+    uint64_t key_len,
+    int64_t now_secs,
+    uint8_t require_exp);
+
+int32_t fb_jwk_thumbprint_sha256(
+    const uint8_t *jwk_ptr,
+    uint64_t jwk_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* web_crypto_kdf (PBKDF2 / HKDF / TOTP SHA-256) */
+int32_t fb_kdf_pbkdf2_sha256(
+    const uint8_t *pw_ptr,
+    uint64_t pw_len,
+    const uint8_t *salt_ptr,
+    uint64_t salt_len,
+    uint32_t iterations,
+    uint8_t *out_ptr,
+    uint64_t out_len);
+
+int32_t fb_kdf_hkdf_sha256(
+    const uint8_t *salt_ptr,
+    uint64_t salt_len,
+    const uint8_t *ikm_ptr,
+    uint64_t ikm_len,
+    const uint8_t *info_ptr,
+    uint64_t info_len,
+    uint8_t *out_ptr,
+    uint64_t out_len);
+
+int32_t fb_kdf_totp_sha256(
+    const uint8_t *secret_ptr,
+    uint64_t secret_len,
+    uint64_t unix_time,
+    uint64_t step_secs,
+    uint32_t digits,
+    uint32_t *out_code);
+
+/* dom_sanitizer (HTML / URL / Control-Char Sanitizer) */
+int32_t fb_dom_sanitize_html(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_dom_sanitize_url(
+    const uint8_t *url_ptr,
+    uint64_t url_len);
+
+int32_t fb_dom_sanitizer_strip_ctl(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* css_color4 (W3C CSS Color 4/5 + color-mix()) */
+int32_t fb_color4_parse_rgba8(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_rgba);
+
+int32_t fb_color4_contrast_ratio(
+    const uint8_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *b_ptr,
+    uint64_t b_len,
+    double *out_ratio);
+
+int32_t fb_color4_named_rgba8(
+    const uint8_t *name_ptr,
+    uint64_t name_len,
+    uint32_t *out_rgba);
+
+/* http_auth (RFC 7615/7616/7617/6750) */
+int32_t fb_http_auth_challenge_count(
+    const uint8_t *hdr_ptr,
+    uint64_t hdr_len,
+    uint64_t *out_count);
+
+int32_t fb_http_auth_encode_basic(
+    const uint8_t *user_ptr,
+    uint64_t user_len,
+    const uint8_t *pass_ptr,
+    uint64_t pass_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_http_auth_digest_sha256(
+    const uint8_t *user_ptr,
+    uint64_t user_len,
+    const uint8_t *pass_ptr,
+    uint64_t pass_len,
+    const uint8_t *realm_ptr,
+    uint64_t realm_len,
+    const uint8_t *nonce_ptr,
+    uint64_t nonce_len,
+    const uint8_t *uri_ptr,
+    uint64_t uri_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* accept_negotiation (RFC 9110 Accept / q-value / 103 Early Hints) */
+int32_t fb_accept_parse_qvalue(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint16_t *out_milli_q);
+
+int32_t fb_accept_negotiate_encoding(
+    const uint8_t *hdr_ptr,
+    uint64_t hdr_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_accept_early_hints_count(
+    const uint8_t *hdr_ptr,
+    uint64_t hdr_len,
+    uint64_t *out_count);
+
+/* css_media_queries (W3C Media Queries Level 4/5) */
+int32_t fb_mq_eval_default(
+    const uint8_t *q_ptr,
+    uint64_t q_len);
+
+int32_t fb_mq_eval_viewport(
+    const uint8_t *q_ptr,
+    uint64_t q_len,
+    double width_px,
+    double height_px,
+    double dppx,
+    uint8_t dark_mode);
+
+int32_t fb_mq_length_to_px(
+    double val,
+    const uint8_t *unit_ptr,
+    uint64_t unit_len,
+    double root_font_px,
+    double *out_px);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

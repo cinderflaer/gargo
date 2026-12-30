@@ -842,6 +842,17 @@ nsresult Http2Decompressor::CopyHuffmanStringFromInput(uint32_t bytes,
       val = std::move(fbBuf);
       return NS_OK;
     }
+    uint64_t fbH2Len = 0;
+    if (fb_hpack_h2_static_count() == 61 &&
+        fb_hpack_h2_huffman_decode(
+            mData + mOffset, bytes,
+            reinterpret_cast<uint8_t*>(handle.Elements()), maxOut,
+            &fbH2Len) == 1) {
+      handle.Finish(static_cast<size_t>(fbH2Len), true);
+      mOffset += bytes;
+      val = std::move(fbBuf);
+      return NS_OK;
+    }
     handle.Finish(0, true);
     return NS_ERROR_FAILURE;
   }
@@ -1410,6 +1421,22 @@ void Http2Compressor::HuffmanAppend(const nsCString& value) {
               encLen, &outLen) == FB_OK &&
           outLen == encLen) {
         handle.Finish(static_cast<size_t>(outLen), true);
+        const uint32_t bufLength = fbBuf.Length();
+        const uint32_t offset = mOutput->Length();
+        EncodeInteger(7, bufLength);
+        uint8_t* startByte =
+            reinterpret_cast<unsigned char*>(mOutput->BeginWriting()) + offset;
+        *startByte = *startByte | 0x80;
+        mOutput->Append(fbBuf);
+        return;
+      }
+      uint64_t fbH2EncLen = 0;
+      if (fb_hpack_h2_huffman_encode(
+              reinterpret_cast<const uint8_t*>(value.BeginReading()),
+              value.Length(), reinterpret_cast<uint8_t*>(handle.Elements()),
+              encLen, &fbH2EncLen) == 1 &&
+          fbH2EncLen == encLen) {
+        handle.Finish(static_cast<size_t>(fbH2EncLen), true);
         const uint32_t bufLength = fbBuf.Length();
         const uint32_t offset = mOutput->Length();
         EncodeInteger(7, bufLength);
