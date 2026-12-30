@@ -5325,6 +5325,228 @@ uint32_t fb_f16_to_f32_bits(uint16_t h);
 uint16_t fb_f16_from_f64_bits(uint64_t x);
 uint16_t fb_f16_to_bf16_from_f32_bits(uint32_t x);
 
+/* =========================================================================
+ * Section 61: Wave 36 (9 modules, 36 exports -> 245 modules / 811 fb_* T)
+ *   cose_sign1, codespan_diag, icu4x_calendrical, ct_sct_verify, ocsp_der,
+ *   mime_guess, ansi_vt_parser, icu4x_litemap, icu4x_tinystr
+ * ========================================================================= */
+
+/* cose_sign1 */
+int32_t fb_cose1_parse_alg(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    int64_t *out_alg);
+
+int32_t fb_cose1_is_tagged(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_cose1_es256_raw_to_der(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_cose1_es256_der_to_raw(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* codespan_diag */
+int32_t fb_cspan_byte_to_line_col(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t byte_idx,
+    uint64_t *out_line,
+    uint64_t *out_col);
+
+int32_t fb_cspan_line_index(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t byte_idx,
+    uint64_t *out_line);
+
+int32_t fb_cspan_render_error(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    const uint8_t *msg_ptr,
+    uint64_t msg_len,
+    uint64_t start,
+    uint64_t end,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_cspan_render_warning(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    const uint8_t *msg_ptr,
+    uint64_t msg_len,
+    uint64_t start,
+    uint64_t end,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* icu4x_calendrical */
+int64_t fb_cal_gregorian_to_fixed(int32_t year, uint8_t month, uint8_t day);
+
+int32_t fb_cal_fixed_to_gregorian(
+    int64_t rd,
+    int32_t *out_year,
+    uint8_t *out_month,
+    uint8_t *out_day);
+
+int32_t fb_cal_iso_week(
+    int32_t year,
+    uint8_t month,
+    uint8_t day,
+    int32_t *out_iso_year,
+    uint8_t *out_week,
+    uint8_t *out_weekday);
+
+int64_t fb_cal_julian_to_fixed(int32_t year, uint8_t month, uint8_t day);
+
+/* ct_sct_verify */
+int32_t fb_ct_decode_sct(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_version,
+    uint64_t *out_timestamp_ms);
+
+int32_t fb_ct_decode_sct_list_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count);
+
+uint64_t fb_ct_required_sct_count(uint64_t cert_lifetime_days);
+
+int32_t fb_ct_log_id_from_spki(
+    const uint8_t *spki_ptr,
+    uint64_t spki_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* ocsp_der */
+int32_t fb_ocsp_decode_response_status(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_status);
+
+int32_t fb_ocsp_decode_response_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count);
+
+int32_t fb_ocsp_decode_request_has_nonce(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_ocsp_parse_generalized_time(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    int64_t *out_unix);
+
+/* mime_guess */
+int32_t fb_mguess_from_ext(
+    const uint8_t *ext_ptr,
+    uint64_t ext_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_mguess_from_path(
+    const uint8_t *path_ptr,
+    uint64_t path_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_mguess_path_extension(
+    const uint8_t *path_ptr,
+    uint64_t path_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_mguess_ext_count_for_mime(
+    const uint8_t *mime_ptr,
+    uint64_t mime_len,
+    uint64_t *out_count);
+
+/* ansi_vt_parser */
+int32_t fb_ansi_strip(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_ansi_strip_len(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_len);
+
+int32_t fb_ansi_span_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count);
+
+int32_t fb_ansi_is_plain_sgr(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+/* icu4x_litemap */
+int32_t fb_lmap_bsearch_u64(
+    const uint64_t *keys_ptr,
+    uint64_t count,
+    uint64_t target,
+    uint64_t *out_idx);
+
+int32_t fb_lmap_validate_sorted_u64(
+    const uint64_t *keys_ptr,
+    uint64_t count);
+
+int32_t fb_lmap_lookup_u64(
+    const uint64_t *keys_ptr,
+    const uint64_t *vals_ptr,
+    uint64_t count,
+    uint64_t target,
+    uint64_t *out_val);
+
+int32_t fb_lmap_from_sorted_count(
+    const uint64_t *keys_ptr,
+    uint64_t count,
+    uint64_t *out_len);
+
+/* icu4x_tinystr */
+int32_t fb_tstr8_validate(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_tstr8_to_lower(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_tstr8_to_upper(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_tstr8_parse_u64(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_val);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

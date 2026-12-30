@@ -28,6 +28,9 @@
 #include "ExternalHelperAppParent.h"
 #include "nsExternalHelperAppService.h"
 #include "nsCExternalHandlerService.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsIURI.h"
 #include "nsIURL.h"
 #include "nsIFile.h"
@@ -2882,6 +2885,21 @@ NS_IMETHODIMP nsExternalHelperAppService::GetFromTypeAndExtension(
   nsAutoCString typeToUse(aMIMEType);
   if (typeToUse.IsEmpty()) {
     nsresult rv = GetTypeFromExtension(aFileExt, typeToUse);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_FAILED(rv) && !aFileExt.IsEmpty()) {
+      uint8_t fbMimeBuf[256];
+      uint64_t fbMimeLen = 0;
+      if (fb_mguess_from_ext(
+              reinterpret_cast<const uint8_t*>(aFileExt.BeginReading()),
+              aFileExt.Length(), fbMimeBuf, sizeof(fbMimeBuf),
+              &fbMimeLen) == 1 &&
+          fbMimeLen > 0) {
+        typeToUse.Assign(reinterpret_cast<const char*>(fbMimeBuf),
+                         static_cast<size_t>(fbMimeLen));
+        rv = NS_OK;
+      }
+    }
+#endif
     if (NS_FAILED(rv)) return NS_ERROR_NOT_AVAILABLE;
   }
 
