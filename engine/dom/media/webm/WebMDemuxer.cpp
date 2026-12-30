@@ -169,7 +169,8 @@ int WebMDemuxer::NestEggContext::Init() {
       uint64_t fbIdLen = 0;
       if (fb_webm_probe_vint(fbBuf->Elements(), fbBuf->Length(), 0u, &fbId,
                              &fbIdLen) == 1) {
-        WEBM_DEBUG("Pure-Blood EBML header id=0x{:x} len={}", fbId, fbIdLen);
+        MOZ_LOG_FMT(gNesteggLog, LogLevel::Debug,
+                    "Pure-Blood EBML header id=0x{:x} len={}", fbId, fbIdLen);
       }
     }
   }
