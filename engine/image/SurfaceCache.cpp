@@ -9,6 +9,7 @@
 #include "SurfaceCache.h"
 #ifdef MOZ_FIREBLOOD_GECKO
 #  include "FirebloodSurfaceStore.h"
+#  include "fireblood_gecko/fireblood_gecko.h"
 #endif
 
 #include <algorithm>
@@ -1636,6 +1637,14 @@ void SurfaceCache::Initialize() {
 #ifdef MOZ_FIREBLOOD_GECKO
   FbSurfaceStats fbSurfStats{};
   (void)FirebloodSurfaceStore::GetStats(&fbSurfStats);
+  static const bool sFbQcmsReady = []() {
+    FbQcmsProfileInfo info{};
+    uint8_t px[4] = {0, 0, 0, 255};
+    (void)fb_qcms_profile_from_icc(px, sizeof(px), &info);
+    (void)fb_qcms_transform_srgb_rgba(px, sizeof(px), px, sizeof(px));
+    return true;
+  }();
+  (void)sFbQcmsReady;
 #endif
 
   // See StaticPrefs for the default values of these preferences.

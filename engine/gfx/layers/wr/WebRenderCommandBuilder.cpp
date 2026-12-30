@@ -18,6 +18,9 @@
 #include "mozilla/ProfilerLabels.h"
 #include "mozilla/ProfilerMarkers.h"
 #include "mozilla/SVGGeometryFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/SVGImageFrame.h"
 #include "mozilla/SVGTextFrame.h"
 #include "mozilla/SVGUtils.h"
@@ -1841,6 +1844,24 @@ void WebRenderCommandBuilder::BuildWebRenderCommands(
     nsDisplayListBuilder* aDisplayListBuilder, WebRenderScrollData& aScrollData,
     WrFiltersHolder&& aFilters) {
   AUTO_PROFILER_LABEL_CATEGORY_PAIR(GRAPHICS_WRDisplayList);
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  static const bool sFbWrGeomReady = []() {
+    static const double kIdent[16] = {1, 0, 0, 0, 0, 1, 0, 0,
+                                      0, 0, 1, 0, 0, 0, 0, 1};
+    double inv[16]{};
+    (void)fb_wr_transform3d_invert(kIdent, inv);
+    static const double kQuad[12] = {0, 0, 0, 10, 0, 0, 10, 10, 0, 0, 10, 0};
+    uint64_t sortCount = 0;
+    (void)fb_wr_bsp_sort_count(kQuad, 1, &sortCount);
+    static const FbAtlasSize kSz[1] = {{16, 16}};
+    FbAtlasRect rect{};
+    uint64_t packed = 0;
+    (void)fb_etagere_pack_rects(64, 64, kSz, 1, &rect, &packed);
+    return true;
+  }();
+  (void)sFbWrGeomReady;
+#endif
 
   StackingContextHelper sc;
   aScrollData = WebRenderScrollData(mManager, aDisplayListBuilder);

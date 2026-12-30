@@ -1036,6 +1036,133 @@ int32_t fb_form_multipart_count_parts(
     uint64_t boundary_len,
     uint64_t *out_count);
 
+/* ---------- 27. Mozilla qcms ICC v2/v4 Color Management (Pure Blood) ---------- */
+
+#define FB_QCMS_FLAG_IS_SRGB  (1u << 0)
+#define FB_QCMS_FLAG_HAS_DESC (1u << 1)
+
+typedef struct FbQcmsProfileInfo {
+    uint32_t rendering_intent;
+    uint32_t flags;
+    uint32_t desc_len;
+    uint32_t reserved;
+} FbQcmsProfileInfo;
+
+int32_t fb_qcms_profile_from_icc(
+    const uint8_t *icc_ptr,
+    uint64_t icc_len,
+    FbQcmsProfileInfo *out_info);
+
+int32_t fb_qcms_transform_srgb_rgba(
+    const uint8_t *icc_ptr,
+    uint64_t icc_len,
+    uint8_t *px_ptr,
+    uint64_t px_len);
+
+/* ---------- 28. ISOBMFF / MP4 / AVIF Demuxer (Pure Blood) ---------- */
+
+#define FB_MP4_FLAG_HAS_FTYP (1u << 0)
+#define FB_MP4_FLAG_HAS_MVHD (1u << 1)
+
+typedef struct FbMp4Summary {
+    uint64_t duration;
+    uint32_t major_brand;
+    uint32_t timescale;
+    uint32_t track_count;
+    uint32_t flags;
+} FbMp4Summary;
+
+typedef struct FbAvifDims {
+    uint32_t width;
+    uint32_t height;
+    uint32_t ispe_count;
+    uint32_t av1c_count;
+} FbAvifDims;
+
+int32_t fb_mp4_parse_summary(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    FbMp4Summary *out_summary);
+
+int32_t fb_avif_parse_dimensions(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    FbAvifDims *out_dims);
+
+/* ---------- 29. RFC 9204 QPACK + RFC 9000 QUIC Varint (Pure Blood) ---------- */
+
+int32_t fb_qpack_huffman_encode(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
+int32_t fb_qpack_huffman_decode(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
+int32_t fb_quic_varint_decode(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t strict,
+    uint64_t *out_val,
+    uint64_t *out_consumed);
+
+/* ---------- 30. WebRender 4x4 Transform3D + 3D BSP Splitter (Pure Blood) ---------- */
+
+int32_t fb_wr_transform3d_invert(
+    const double *in_mat,
+    double *out_mat);
+
+int32_t fb_wr_bsp_sort_count(
+    const double *quads_ptr,
+    uint64_t quad_count,
+    uint64_t *out_count);
+
+/* ---------- 31. WebRender Etagere 2D Texture Atlas Allocator (Pure Blood) ---------- */
+
+typedef struct FbAtlasSize {
+    int32_t width;
+    int32_t height;
+} FbAtlasSize;
+
+typedef struct FbAtlasRect {
+    int32_t x0;
+    int32_t y0;
+    int32_t x1;
+    int32_t y1;
+} FbAtlasRect;
+
+int32_t fb_etagere_pack_rects(
+    int32_t atlas_w,
+    int32_t atlas_h,
+    const FbAtlasSize *sizes_ptr,
+    uint64_t count,
+    FbAtlasRect *out_rects_ptr,
+    uint64_t *out_packed);
+
+/* ---------- 32. WHATWG URL Standard (Pure Blood) ---------- */
+
+int32_t fb_url_parse_href(
+    const uint8_t *input_ptr,
+    uint64_t input_len,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
+int32_t fb_url_resolve(
+    const uint8_t *base_ptr,
+    uint64_t base_len,
+    const uint8_t *rel_ptr,
+    uint64_t rel_len,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
@@ -1058,6 +1185,11 @@ static_assert(sizeof(FbHstsDirective) == 16 && alignof(FbHstsDirective) == 8, "F
 static_assert(sizeof(FbCspSummary) == 16 && alignof(FbCspSummary) == 4, "FbCspSummary ABI mismatch");
 static_assert(sizeof(FbWsFrameHeader) == 24 && alignof(FbWsFrameHeader) == 8, "FbWsFrameHeader ABI mismatch");
 static_assert(sizeof(FbHttp1Status) == 32 && alignof(FbHttp1Status) == 8, "FbHttp1Status ABI mismatch");
+static_assert(sizeof(FbQcmsProfileInfo) == 16 && alignof(FbQcmsProfileInfo) == 4, "FbQcmsProfileInfo ABI mismatch");
+static_assert(sizeof(FbMp4Summary) == 24 && alignof(FbMp4Summary) == 8, "FbMp4Summary ABI mismatch");
+static_assert(sizeof(FbAvifDims) == 16 && alignof(FbAvifDims) == 4, "FbAvifDims ABI mismatch");
+static_assert(sizeof(FbAtlasSize) == 8 && alignof(FbAtlasSize) == 4, "FbAtlasSize ABI mismatch");
+static_assert(sizeof(FbAtlasRect) == 16 && alignof(FbAtlasRect) == 4, "FbAtlasRect ABI mismatch");
 #elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
 _Static_assert(sizeof(FbSurfaceStats) == 80 && _Alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 _Static_assert(sizeof(FbCacheStats) == 64 && _Alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
@@ -1080,6 +1212,11 @@ _Static_assert(sizeof(FbHstsDirective) == 16 && _Alignof(FbHstsDirective) == 8, 
 _Static_assert(sizeof(FbCspSummary) == 16 && _Alignof(FbCspSummary) == 4, "FbCspSummary ABI mismatch");
 _Static_assert(sizeof(FbWsFrameHeader) == 24 && _Alignof(FbWsFrameHeader) == 8, "FbWsFrameHeader ABI mismatch");
 _Static_assert(sizeof(FbHttp1Status) == 32 && _Alignof(FbHttp1Status) == 8, "FbHttp1Status ABI mismatch");
+_Static_assert(sizeof(FbQcmsProfileInfo) == 16 && _Alignof(FbQcmsProfileInfo) == 4, "FbQcmsProfileInfo ABI mismatch");
+_Static_assert(sizeof(FbMp4Summary) == 24 && _Alignof(FbMp4Summary) == 8, "FbMp4Summary ABI mismatch");
+_Static_assert(sizeof(FbAvifDims) == 16 && _Alignof(FbAvifDims) == 4, "FbAvifDims ABI mismatch");
+_Static_assert(sizeof(FbAtlasSize) == 8 && _Alignof(FbAtlasSize) == 4, "FbAtlasSize ABI mismatch");
+_Static_assert(sizeof(FbAtlasRect) == 16 && _Alignof(FbAtlasRect) == 4, "FbAtlasRect ABI mismatch");
 #endif
 
 #ifdef __cplusplus

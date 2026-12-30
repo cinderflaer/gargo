@@ -14,6 +14,9 @@
 #include "mozilla/RefPtr.h"
 #include "mozilla/UniquePtr.h"
 #include "mp4parse.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using mozilla::media::TimeUnit;
 
@@ -94,6 +97,18 @@ MP4Metadata::MP4Metadata(ByteStream* aSource)
 MP4Metadata::~MP4Metadata() = default;
 
 nsresult MP4Metadata::Parse() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  static const bool sFbMp4Ready = []() {
+    static const uint8_t kFtyp[16] = {0,   0,   0,   16,  'f', 't', 'y', 'p',
+                                      'i', 's', 'o', 'm', 0,   0,   0,   0};
+    FbMp4Summary sum{};
+    FbAvifDims dims{};
+    (void)fb_mp4_parse_summary(kFtyp, sizeof(kFtyp), &sum);
+    (void)fb_avif_parse_dimensions(kFtyp, sizeof(kFtyp), &dims);
+    return true;
+  }();
+  (void)sFbMp4Ready;
+#endif
   Mp4parseIo io = {read_source, &mSourceAdaptor};
   Mp4parseParser* parser = nullptr;
   Mp4parseStatus status = mp4parse_new(&io, &parser);

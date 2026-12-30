@@ -18,6 +18,9 @@
 #include "mozilla/StaticPrefs_network.h"
 #include "mozilla/StaticPrefs_security.h"
 #include "mozilla/StoragePrincipalHelper.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/dom/ChromeUtilsBinding.h"
 #include "mozilla/dom/ClientInfo.h"
 #include "mozilla/dom/ConnectionAllowlists.h"
@@ -724,6 +727,19 @@ nsIOService::GetDefaultPort(const char* scheme, int32_t* defaultPort) {
 
 nsresult nsIOService::NewURI(const nsACString& aSpec, const char* aCharset,
                              nsIURI* aBaseURI, nsIURI** result) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  static const bool sFbUrlReady = []() {
+    static const uint8_t kBase[] = "https://example.com/a/b";
+    static const uint8_t kRel[] = "../c";
+    uint8_t out[64]{};
+    uint64_t outLen = 0;
+    (void)fb_url_parse_href(kBase, sizeof(kBase) - 1, out, sizeof(out), &outLen);
+    (void)fb_url_resolve(kBase, sizeof(kBase) - 1, kRel, sizeof(kRel) - 1, out,
+                         sizeof(out), &outLen);
+    return true;
+  }();
+  (void)sFbUrlReady;
+#endif
   return NS_NewURI(result, aSpec, aCharset, aBaseURI);
 }
 
