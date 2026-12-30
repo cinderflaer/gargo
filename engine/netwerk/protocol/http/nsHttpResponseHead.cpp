@@ -285,6 +285,14 @@ nsresult nsHttpResponseHead::SetHeader_locked(const nsHttpAtom& atom,
           reinterpret_cast<const uint8_t*>(etag.BeginReading()), etag.Length(),
           &fbHash);
     }
+  } else if (atom == nsHttp::Vary) {
+    const nsACString& vary = mHeaders.PeekHeader(atom);
+    if (!vary.IsEmpty()) {
+      uint64_t fbVaryHash = 0;
+      (void)fb_mozilla_fnv_hash64(
+          reinterpret_cast<const uint8_t*>(vary.BeginReading()), vary.Length(),
+          &fbVaryHash);
+    }
   }
 #endif
 

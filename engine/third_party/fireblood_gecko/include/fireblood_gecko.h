@@ -7081,6 +7081,161 @@ int32_t fb_fpseudo_transform_ftl(
     uint64_t out_cap,
     uint64_t *out_len);
 
+/* ============================================================================
+ * Section 69 — Wave 44 Pure-Blood Exports (8 modules / 32 symbols)
+ * mozilla_arraydeque, mozilla_foldhash, mozilla_bumpalo, mozilla_subtle,
+ * mozilla_dtoa_short, mozilla_enumset, mozilla_gpu_allocator, mozilla_fnv.
+ * Reaches 310 Pure-Blood C-ABI modules / 1,071 fb_* T symbols!
+ * ============================================================================ */
+
+/* mozilla_arraydeque */
+int32_t fb_mozilla_adeq_fifo_roundtrip_sum(
+    const int64_t *vals_ptr,
+    uint64_t vals_len,
+    int64_t *out_sum);
+
+int32_t fb_mozilla_adeq_wrapping_tail(
+    uint64_t cap,
+    const int64_t *vals_ptr,
+    uint64_t vals_len,
+    int64_t *out_front,
+    int64_t *out_back);
+
+int32_t fb_mozilla_adeq_full_reject_check(uint64_t cap);
+int32_t fb_mozilla_adeq_lifo_order_check(uint64_t count);
+
+/* mozilla_foldhash */
+int32_t fb_mozilla_fold_fast_bytes(
+    uint64_t seed,
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_hash);
+
+int32_t fb_mozilla_fold_quality_bytes(
+    uint64_t seed,
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_hash);
+
+int32_t fb_mozilla_fold_multiply(
+    uint64_t x,
+    uint64_t y,
+    uint64_t *out_hash);
+
+int32_t fb_mozilla_fold_fast_u64(
+    uint64_t seed,
+    uint64_t x,
+    uint64_t *out_hash);
+
+/* mozilla_bumpalo */
+int32_t fb_mozilla_bump_alloc_roundtrip(
+    uint64_t chunk_size,
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_alloc_bytes);
+
+int32_t fb_mozilla_bump_align_check(
+    uint64_t align,
+    uint64_t req_len,
+    uint64_t *out_offset);
+
+int32_t fb_mozilla_bump_rewind_check(
+    uint64_t chunk_size,
+    uint64_t first_len,
+    uint64_t second_len,
+    uint64_t *out_after_rewind);
+
+int32_t fb_mozilla_bump_limit_reject_check(uint64_t limit, uint64_t req_len);
+
+/* mozilla_subtle */
+int32_t fb_mozilla_subtle_ct_eq_u64(uint64_t a, uint64_t b);
+uint64_t fb_mozilla_subtle_ct_select_u64(uint64_t a, uint64_t b, uint8_t pick_b);
+
+int32_t fb_mozilla_subtle_ct_eq_slices(
+    const uint8_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *b_ptr,
+    uint64_t b_len);
+
+int32_t fb_mozilla_subtle_ct_lookup_u8(
+    const uint8_t *tbl_ptr,
+    uint64_t tbl_len,
+    uint64_t idx,
+    uint8_t *out_val);
+
+/* mozilla_dtoa_short */
+int32_t fb_mozilla_dtoa_format_f32(
+    float v,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_mozilla_dtoa_format_f64(
+    double v,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_mozilla_dtoa_calc_f64(
+    double v,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_mozilla_dtoa_svg_coord(
+    double v,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* mozilla_enumset */
+uint64_t fb_mozilla_eset_len64(uint64_t bits);
+uint64_t fb_mozilla_eset_union64(uint64_t a, uint64_t b);
+uint64_t fb_mozilla_eset_complement64(uint64_t bits, uint64_t variant_count);
+
+int32_t fb_mozilla_eset_first_bit64(
+    uint64_t bits,
+    uint64_t *out_bit);
+
+/* mozilla_gpu_allocator */
+int32_t fb_mozilla_gpualloc_same_page(
+    uint64_t off_a,
+    uint64_t size_a,
+    uint64_t off_b,
+    uint64_t page_size);
+
+int32_t fb_mozilla_gpualloc_conflict(uint8_t t0, uint8_t t1);
+
+int32_t fb_mozilla_gpualloc_granularity_offset(
+    uint64_t cap,
+    uint64_t gran,
+    uint64_t lin_sz,
+    uint64_t nonlin_sz,
+    uint64_t *out_offset);
+
+int32_t fb_mozilla_gpualloc_coalesce_check(uint64_t cap, uint64_t gran);
+
+/* mozilla_fnv */
+int32_t fb_mozilla_fnv_hash64(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_hash);
+
+int32_t fb_mozilla_fnv_hash32(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_hash);
+
+int32_t fb_mozilla_fnv_hash64_seeded(
+    uint64_t seed,
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_hash);
+
+int32_t fb_mozilla_fnv_map_roundtrip(
+    uint64_t count,
+    int64_t *out_sum);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

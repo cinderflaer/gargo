@@ -119,6 +119,9 @@ nsresult MP4Metadata::Parse() {
       }
       uint64_t fbHdrOnes = 0;
       (void)fb_sbv_from_bytes_popcount(hdrBuf, hdrRead, &fbHdrOnes);
+      uint64_t fbHdrFold = 0;
+      (void)fb_mozilla_fold_fast_bytes(0x517cc1b727220a95ULL, hdrBuf, hdrRead,
+                                       &fbHdrFold);
     }
   }
 #endif

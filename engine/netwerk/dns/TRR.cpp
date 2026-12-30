@@ -259,6 +259,11 @@ nsresult TRR::SendHTTPRequest() {
         0x0706050403020100ULL, 0x0f0e0d0c0b0a0908ULL,
         reinterpret_cast<const uint8_t*>(mHost.get()), mHost.Length(),
         &fbHostHash);
+    uint64_t fbFoldHost = 0;
+    (void)fb_mozilla_fold_fast_bytes(
+        0x517cc1b727220a95ULL,
+        reinterpret_cast<const uint8_t*>(mHost.get()), mHost.Length(),
+        &fbFoldHost);
   }
 #endif
 
