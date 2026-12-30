@@ -30,9 +30,15 @@ nsUUIDGenerator::GenerateUUIDInPlace(nsID* aId) {
   if (NS_SUCCEEDED(rv) && aId) {
     uint8_t fbUuidBuf[40];
     uint64_t fbUuidLen = 0;
-    (void)fb_uuid_v4_from_bytes(reinterpret_cast<const uint8_t*>(aId),
-                                sizeof(nsID), fbUuidBuf, sizeof(fbUuidBuf),
-                                &fbUuidLen);
+    if (fb_uuid_v4_from_bytes(reinterpret_cast<const uint8_t*>(aId),
+                              sizeof(nsID), fbUuidBuf, sizeof(fbUuidBuf),
+                              &fbUuidLen) == 1 &&
+        fbUuidLen > 0) {
+      uint8_t fbDbgIdBuf[48];
+      uint64_t fbDbgIdLen = 0;
+      (void)fb_dbgid_from_uuid_to_breakpad(fbUuidBuf, fbUuidLen, fbDbgIdBuf,
+                                           sizeof(fbDbgIdBuf), &fbDbgIdLen);
+    }
   }
 #endif
   return rv;

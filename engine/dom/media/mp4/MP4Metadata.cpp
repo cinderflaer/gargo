@@ -109,6 +109,14 @@ nsresult MP4Metadata::Parse() {
                     "Pure-Blood mp4 summary: brand=0x{:x} tracks={} dur={}",
                     sum.major_brand, sum.track_count, sum.duration);
       }
+      uint32_t fbBoxSize = 0;
+      uint32_t fbBoxType = 0;
+      if (fb_scroll_pread_u32(hdrBuf, hdrRead, 0, 1, &fbBoxSize) == 1 &&
+          fb_scroll_pread_u32(hdrBuf, hdrRead, 4, 1, &fbBoxType) == 1) {
+        MOZ_LOG_FMT(gMP4MetadataLog, LogLevel::Debug,
+                    "Pure-Blood mp4 root box: type=0x{:x} size={}",
+                    fbBoxType, fbBoxSize);
+      }
     }
   }
 #endif

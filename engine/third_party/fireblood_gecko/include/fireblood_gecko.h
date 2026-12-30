@@ -6469,6 +6469,235 @@ int32_t fb_refpol_determine(
     uint64_t out_cap,
     uint64_t *out_len);
 
+/* =========================================================================
+ * Section 66: Wave 41 (9 modules, 36 exports -> 288 modules / 983 fb_* T)
+ *   utf8_iter, scroll_binio, mozilla_app_units, mozilla_debugid,
+ *   mozilla_audio_mixer, mozilla_bitreader, mozilla_dogear_merge,
+ *   mozilla_dissimilar, mozilla_clubcard
+ * ========================================================================= */
+
+/* utf8_iter */
+int32_t fb_u8iter_validate_offset(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_offset);
+
+int32_t fb_u8iter_count_errors(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count);
+
+int32_t fb_u8iter_decode_lossy(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_u8iter_utf16_len(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_len);
+
+/* scroll_binio */
+int32_t fb_scroll_pread_u32(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t offset,
+    uint8_t big_endian,
+    uint32_t *out_val);
+
+int32_t fb_scroll_pread_u64(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t offset,
+    uint8_t big_endian,
+    uint64_t *out_val);
+
+int32_t fb_scroll_pread_f64(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t offset,
+    uint8_t big_endian,
+    double *out_val);
+
+int32_t fb_scroll_pread_cstr(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t offset,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* mozilla_app_units */
+int32_t fb_au_from_f64_px(
+    double px);
+
+int32_t fb_au_round_px(
+    int32_t au_raw);
+
+int32_t fb_au_add_clamped(
+    int32_t a_raw,
+    int32_t b_raw);
+
+int32_t fb_au_from_pt(
+    double pt);
+
+/* mozilla_debugid */
+int32_t fb_dbgid_from_breakpad(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_age,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_dbgid_from_elf_build_id(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_dbgid_normalize_code_id(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_dbgid_from_uuid_to_breakpad(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* mozilla_audio_mixer */
+int32_t fb_amix_channel_count(
+    int32_t layout_code);
+
+float fb_amix_i16_to_f32(
+    int16_t s);
+
+int16_t fb_amix_f32_to_i16(
+    float s);
+
+int32_t fb_amix_mix_f32(
+    const float *src_ptr,
+    uint64_t src_len,
+    int32_t src_layout,
+    int32_t dst_layout,
+    float gain,
+    uint8_t soft_clip,
+    float *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
+/* mozilla_bitreader */
+int32_t fb_bitr_read_u64(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t bit_off,
+    uint8_t bits,
+    uint64_t *out_val);
+
+int32_t fb_bitr_read_i32(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t bit_off,
+    uint8_t bits,
+    int32_t *out_val);
+
+int32_t fb_bitr_read_ue_golomb(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t bit_off,
+    uint64_t *out_val);
+
+int32_t fb_bitr_read_se_golomb(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t bit_off,
+    int64_t *out_val);
+
+/* mozilla_dogear_merge */
+int32_t fb_dogear_validate_root_and_child(
+    const uint8_t *title_ptr,
+    uint64_t title_len,
+    const uint8_t *url_ptr,
+    uint64_t url_len);
+
+int32_t fb_dogear_merge_disjoint_count(
+    const uint8_t *local_title_ptr,
+    uint64_t local_title_len,
+    const uint8_t *remote_title_ptr,
+    uint64_t remote_title_len,
+    uint64_t *out_node_count);
+
+int32_t fb_dogear_merge_conflict_winner(
+    uint64_t local_ts,
+    uint64_t remote_ts,
+    uint8_t *out_remote_won);
+
+int32_t fb_dogear_self_parent_rejected(void);
+
+/* mozilla_dissimilar */
+int32_t fb_diff_chunk_count(
+    const uint8_t *old_ptr,
+    uint64_t old_len,
+    const uint8_t *new_ptr,
+    uint64_t new_len,
+    uint64_t *out_count);
+
+int32_t fb_diff_line_count(
+    const uint8_t *old_ptr,
+    uint64_t old_len,
+    const uint8_t *new_ptr,
+    uint64_t new_len,
+    uint64_t *out_count);
+
+int32_t fb_diff_unified(
+    const uint8_t *old_ptr,
+    uint64_t old_len,
+    const uint8_t *new_ptr,
+    uint64_t new_len,
+    uint64_t ctx_lines,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_diff_bytes_equal(
+    const uint8_t *old_ptr,
+    uint64_t old_len,
+    const uint8_t *new_ptr,
+    uint64_t new_len);
+
+/* mozilla_clubcard */
+int32_t fb_ccard_decode_issuer_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count);
+
+int32_t fb_ccard_decode_coverage_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count);
+
+int32_t fb_ccard_query_status(
+    const uint8_t *cc_ptr,
+    uint64_t cc_len,
+    const uint8_t *issuer_ptr,
+    const uint8_t *serial_ptr,
+    uint64_t serial_len,
+    const uint8_t *log_id_ptr,
+    uint64_t timestamp);
+
+int32_t fb_ccard_roundtrip_len(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

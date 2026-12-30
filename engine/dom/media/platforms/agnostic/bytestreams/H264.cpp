@@ -546,6 +546,16 @@ bool H264::DecodeSPS(const mozilla::MediaByteBuffer* aSPS, SPSData& aDest) {
     uint32_t fbH = 0;
     (void)fb_h264_parse_sps(aSPS->Elements(), aSPS->Length(), &fbProf, &fbLevel,
                             &fbW, &fbH);
+    // H.264 §7.3.2.1.1: seq_parameter_set_id is ue(v) at bit offset 24
+    // (after 8b profile_idc, 8b constraint flags, and 8b level_idc).
+    if (aSPS->Length() >= 4) {
+      uint64_t fbSpsId = 0;
+      if (fb_bitr_read_ue_golomb(aSPS->Elements(), aSPS->Length(), 24,
+                                 &fbSpsId) == 1 &&
+          fbSpsId > MAX_SPS_COUNT - 1) {
+        return false;
+      }
+    }
   }
 #endif
   BitReader br(aSPS, BitReader::GetBitLength(aSPS));
