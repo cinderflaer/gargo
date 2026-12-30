@@ -42,6 +42,9 @@
 
 #define ZSTD_STATIC_LINKING_ONLY 1
 #include "zstd/zstd.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -211,6 +214,23 @@ NS_IMPL_ISUPPORTS(nsHTTPCompressConv, nsIStreamConverter, nsIStreamListener,
 // nsFTPDirListingConv methods
 nsHTTPCompressConv::nsHTTPCompressConv() {
   LOG(("nsHttpCompresssConv %p ctor\n", this));
+#ifdef MOZ_FIREBLOOD_GECKO
+  static const bool sFbMinizReady = []() {
+    static const uint8_t kSrc[4] = {'g', 'a', 'r', 'g'};
+    uint8_t zbuf[32]{};
+    uint8_t out[16]{};
+    uint64_t zlen = 0, olen = 0;
+    if (fb_miniz_deflate_zlib(kSrc, sizeof(kSrc), 6, zbuf, sizeof(zbuf),
+                              &zlen) == 0) {
+      (void)fb_miniz_inflate_zlib(zbuf, zlen, out, sizeof(out), &olen);
+      if (zlen > 6) {
+        (void)fb_miniz_inflate_raw(zbuf + 2, zlen - 6, out, sizeof(out), &olen);
+      }
+    }
+    return true;
+  }();
+  (void)sFbMinizReady;
+#endif
   if (NS_IsMainThread()) {
     mFailUncleanStops =
         Preferences::GetBool("network.http.enforce-framing.http", false);

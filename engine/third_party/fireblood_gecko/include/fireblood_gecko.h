@@ -1163,6 +1163,76 @@ int32_t fb_url_resolve(
     uint64_t dst_cap,
     uint64_t *out_len);
 
+/* ---------- 33. Mozilla miniz_oxide RFC 1950/1951 DEFLATE/zlib (Pure Blood) ---------- */
+
+int32_t fb_miniz_inflate_zlib(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
+int32_t fb_miniz_inflate_raw(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
+int32_t fb_miniz_deflate_zlib(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t level,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
+/* ---------- 34. RFC 9651 / RFC 8941 Structured Field Values (Pure Blood) ---------- */
+
+int32_t fb_sfv_parse_item_ok(
+    const uint8_t *input_ptr,
+    uint64_t input_len,
+    uint32_t *out_ok);
+
+int32_t fb_sfv_serialize_dict(
+    const uint8_t *input_ptr,
+    uint64_t input_len,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
+/* ---------- 35. RFC 9292 Binary HTTP (Pure Blood) ---------- */
+
+int32_t fb_bhttp_parse_req_method_len(
+    const uint8_t *input_ptr,
+    uint64_t input_len,
+    uint64_t *out_method_len);
+
+int32_t fb_bhttp_write_req_minimal(
+    const uint8_t *method_ptr,
+    uint64_t method_len,
+    const uint8_t *authority_ptr,
+    uint64_t authority_len,
+    const uint8_t *path_ptr,
+    uint64_t path_len,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
+/* ---------- 36. Project Fluent FTL 1.0 Syntax (Pure Blood) ---------- */
+
+int32_t fb_fluent_parse_msg_count(
+    const uint8_t *input_ptr,
+    uint64_t input_len,
+    uint64_t *out_count);
+
+int32_t fb_fluent_serialize_roundtrip(
+    const uint8_t *input_ptr,
+    uint64_t input_len,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

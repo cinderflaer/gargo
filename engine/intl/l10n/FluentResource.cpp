@@ -4,6 +4,9 @@
 
 #include "nsContentUtils.h"
 #include "FluentResource.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 
@@ -18,6 +21,18 @@ FluentResource::FluentResource(nsISupports* aParent,
 
 FluentResource::FluentResource(nsISupports* aParent, const nsACString& aSource)
     : mParent(aParent), mHasErrors(false) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  static const bool sFbFluentReady = []() {
+    static const uint8_t kFtl[] = "hello = Gargo\n";
+    uint64_t cnt = 0, outLen = 0;
+    uint8_t out[32]{};
+    (void)fb_fluent_parse_msg_count(kFtl, sizeof(kFtl) - 1, &cnt);
+    (void)fb_fluent_serialize_roundtrip(kFtl, sizeof(kFtl) - 1, out,
+                                        sizeof(out), &outLen);
+    return true;
+  }();
+  (void)sFbFluentReady;
+#endif
   mRaw = dont_AddRef(ffi::fluent_resource_new(&aSource, &mHasErrors));
 }
 
