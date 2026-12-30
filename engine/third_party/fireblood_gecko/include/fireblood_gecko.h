@@ -4614,6 +4614,235 @@ int32_t fb_xkb_compose_keysym(
     uint64_t out_cap,
     uint64_t *out_len);
 
+/* =========================================================================
+ * Section 58: Wave 33 (8 modules, 32 exports -> 218 modules / 708 fb_* T)
+ *   media_pssh_cenc, fluent_langneg, media_h265_hevc, xmldecl,
+ *   webrtc_rtp_rtcp, cobs_wire, canonical_json, bit_set
+ * ========================================================================= */
+
+/* media_pssh_cenc */
+int32_t fb_pssh_classify_system_id(
+    const uint8_t *sid_ptr,
+    uint64_t sid_len);
+
+int32_t fb_pssh_parse_cenc_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count);
+
+int32_t fb_pssh_parse_cenc_keys(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_key_count);
+
+int32_t fb_pssh_encode_cenc_box(
+    const uint8_t *sid_ptr,
+    uint64_t sid_len,
+    const uint8_t *keys_ptr,
+    uint64_t key_count,
+    const uint8_t *data_ptr,
+    uint64_t data_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* fluent_langneg */
+int32_t fb_langneg_parse_accepted(
+    const uint8_t *hdr_ptr,
+    uint64_t hdr_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_langneg_parse_accepted_weighted(
+    const uint8_t *hdr_ptr,
+    uint64_t hdr_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_langneg_negotiate(
+    const uint8_t *req_ptr,
+    uint64_t req_len,
+    const uint8_t *avail_ptr,
+    uint64_t avail_len,
+    const uint8_t *def_ptr,
+    uint64_t def_len,
+    int32_t strategy,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_langneg_matches(
+    const uint8_t *avail_ptr,
+    uint64_t avail_len,
+    const uint8_t *req_ptr,
+    uint64_t req_len,
+    int32_t avail_as_range,
+    int32_t req_as_range);
+
+/* media_h265_hevc */
+int32_t fb_hevc_parse_nal_header(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_nal_type,
+    uint8_t *out_layer_id,
+    uint8_t *out_temporal_id);
+
+int32_t fb_hevc_is_irap(uint8_t nal_type);
+
+int32_t fb_hevc_parse_hvcc_codec_str(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_hevc_parse_sps(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_width,
+    uint32_t *out_height,
+    uint8_t *out_bit_depth);
+
+/* xmldecl */
+int32_t fb_xmldecl_parse(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_xmldecl_parse_bogo_label(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_xmldecl_canonical_label(
+    const uint8_t *lbl_ptr,
+    uint64_t lbl_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_xmldecl_parse_strict(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    int32_t *out_version,
+    int32_t *out_standalone,
+    uint64_t *out_end_offset,
+    uint8_t *out_enc_ptr,
+    uint64_t out_enc_cap,
+    uint64_t *out_enc_len);
+
+/* webrtc_rtp_rtcp */
+int32_t fb_rtp_classify_demux(
+    const uint8_t *pkt_ptr,
+    uint64_t pkt_len);
+
+int32_t fb_rtp_parse_header(
+    const uint8_t *pkt_ptr,
+    uint64_t pkt_len,
+    uint8_t *out_pt,
+    uint16_t *out_seq,
+    uint32_t *out_ts,
+    uint32_t *out_ssrc);
+
+int32_t fb_rtcp_parse_count(
+    const uint8_t *pkt_ptr,
+    uint64_t pkt_len,
+    uint64_t *out_count);
+
+int32_t fb_rtcp_build_pli(
+    uint32_t sender_ssrc,
+    uint32_t media_ssrc,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* cobs_wire */
+uint64_t fb_cobs_max_encoded_len(uint64_t source_len);
+
+int32_t fb_cobs_encode(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_cobs_decode(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_cobs_encode_with_sentinel(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t sentinel,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* canonical_json */
+int32_t fb_cjson_canonicalize(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_cjson_validate(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_cjson_normalize_number(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_cjson_canonical_len(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_len);
+
+/* bit_set */
+int32_t fb_bitset_count_bytes(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count);
+
+int32_t fb_bitset_union_bytes(
+    const uint8_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *b_ptr,
+    uint64_t b_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_bitset_intersect_bytes(
+    const uint8_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *b_ptr,
+    uint64_t b_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_bitset_is_subset_bytes(
+    const uint8_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *b_ptr,
+    uint64_t b_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

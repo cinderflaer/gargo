@@ -15,6 +15,9 @@
  */
 
 #include "PsshParser.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include <assert.h>
 #include <memory.h>
@@ -101,6 +104,35 @@ const uint8_t kSystemID[] = {0x10, 0x77, 0xef, 0xec, 0xc0, 0xb2, 0x4d, 0x02,
 bool ParseCENCInitData(const uint8_t* aInitData, uint32_t aInitDataSize,
                        std::vector<std::vector<uint8_t>>& aOutKeyIds) {
   aOutKeyIds.clear();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aInitData && aInitDataSize > 0) {
+    uint64_t fbCount = 0;
+    int32_t fbRc = fb_pssh_parse_cenc_count(
+        aInitData, static_cast<uint64_t>(aInitDataSize), &fbCount);
+    if (fbRc == 0) {
+      return false;
+    }
+    if (fbRc == 1) {
+      if (fbCount == 0) {
+        return true;
+      }
+      if (fbCount <= 4096) {
+        std::vector<uint8_t> flat(fbCount * CENC_KEY_LEN);
+        uint64_t outCount = 0;
+        if (fb_pssh_parse_cenc_keys(aInitData,
+                                    static_cast<uint64_t>(aInitDataSize),
+                                    flat.data(), flat.size(), &outCount) == 1) {
+          aOutKeyIds.reserve(outCount);
+          for (uint64_t i = 0; i < outCount; i++) {
+            const uint8_t* base = flat.data() + i * CENC_KEY_LEN;
+            aOutKeyIds.emplace_back(base, base + CENC_KEY_LEN);
+          }
+          return true;
+        }
+      }
+    }
+  }
+#endif
   std::vector<std::vector<uint8_t>> keyIds;
   ByteReader reader(aInitData, aInitDataSize);
   while (reader.CanRead32()) {

@@ -578,6 +578,44 @@ LocaleService::NegotiateLanguages(const nsTArray<nsCString>& aRequested,
       break;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aRequested.Length() <= 64 && aAvailable.Length() <= 256) {
+    nsAutoCString fbReq, fbAvail;
+    for (size_t i = 0; i < aRequested.Length(); i++) {
+      if (i > 0) {
+        fbReq.Append(',');
+      }
+      fbReq.Append(aRequested[i]);
+    }
+    for (size_t i = 0; i < aAvailable.Length(); i++) {
+      if (i > 0) {
+        fbAvail.Append(',');
+      }
+      fbAvail.Append(aAvailable[i]);
+    }
+    uint8_t fbOut[4096];
+    uint64_t fbOutLen = 0;
+    if (fb_langneg_negotiate(
+            reinterpret_cast<const uint8_t*>(fbReq.BeginReading()),
+            static_cast<uint64_t>(fbReq.Length()),
+            reinterpret_cast<const uint8_t*>(fbAvail.BeginReading()),
+            static_cast<uint64_t>(fbAvail.Length()),
+            reinterpret_cast<const uint8_t*>(aDefaultLocale.BeginReading()),
+            static_cast<uint64_t>(aDefaultLocale.Length()), aStrategy, fbOut,
+            sizeof(fbOut), &fbOutLen) == 1) {
+      aRetVal.Clear();
+      nsDependentCSubstring outSub(reinterpret_cast<const char*>(fbOut),
+                                   static_cast<size_t>(fbOutLen));
+      for (const nsACString& tok :
+           nsCCharSeparatedTokenizer(outSub, ',').ToRange()) {
+        if (!tok.IsEmpty()) {
+          aRetVal.AppendElement(nsCString(tok));
+        }
+      }
+      return NS_OK;
+    }
+  }
+#endif
   fluent_langneg_negotiate_languages(&aRequested, &aAvailable, &aDefaultLocale,
                                      strategy, &aRetVal);
 
