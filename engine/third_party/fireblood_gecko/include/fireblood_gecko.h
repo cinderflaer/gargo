@@ -2412,6 +2412,213 @@ int32_t fb_mq_length_to_px(
     double root_font_px,
     double *out_px);
 
+/* ============================================================================
+ * Section 47: Wave 22 — CSS Calc, Grid Track, Flexbox, HTML5 Entities,
+ * Transform3D, Easing, Gradient, SourceMap VLQ, HLS/DASH, URL Classifier,
+ * Web Manifest (33 exports, 381 total)
+ * ============================================================================ */
+
+/* css_calc_expr (W3C CSS Values & Units 4) */
+int32_t fb_calc_eval_length_px(
+    const uint8_t *expr_ptr,
+    uint64_t expr_len,
+    double *out_px);
+
+int32_t fb_calc_eval_number(
+    const uint8_t *expr_ptr,
+    uint64_t expr_len,
+    double *out_val);
+
+int32_t fb_calc_eval_angle_deg(
+    const uint8_t *expr_ptr,
+    uint64_t expr_len,
+    double *out_deg);
+
+/* css_grid_track (W3C CSS Grid Level 1/2) */
+int32_t fb_grid_validate_tracks(
+    const uint8_t *expr_ptr,
+    uint64_t expr_len);
+
+int32_t fb_grid_resolve_count(
+    const uint8_t *expr_ptr,
+    uint64_t expr_len,
+    double container_size,
+    double gap,
+    uint64_t *out_count);
+
+int32_t fb_grid_validate_area_row(
+    const uint8_t *row_ptr,
+    uint64_t row_len);
+
+/* css_flexbox (W3C CSS Flexbox Level 1) */
+int32_t fb_flex_layout_single_grow(
+    double container_w,
+    double item_w,
+    double grow1,
+    double grow2,
+    double *out_w1,
+    double *out_w2);
+
+int32_t fb_flex_layout_gap_last_x(
+    double container_w,
+    double item_w,
+    double gap,
+    uint64_t count,
+    double *out_last_x);
+
+int32_t fb_flex_layout_wrap_height(
+    double container_w,
+    double item_w,
+    double item_h,
+    uint64_t count,
+    double *out_bottom);
+
+/* html5_entities (WHATWG HTML5 named character references) */
+int32_t fb_ent_decode(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t in_attr,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_ent_lookup_cp1(
+    const uint8_t *name_ptr,
+    uint64_t name_len,
+    uint32_t *out_cp1);
+
+int32_t fb_ent_has_entity(
+    const uint8_t *name_ptr,
+    uint64_t name_len);
+
+/* css_transform3d (W3C CSS Transforms 1/2) */
+int32_t fb_xform_validate(
+    const uint8_t *expr_ptr,
+    uint64_t expr_len);
+
+int32_t fb_xform_parse_det(
+    const uint8_t *expr_ptr,
+    uint64_t expr_len,
+    double *out_det);
+
+int32_t fb_xform_parse_point(
+    const uint8_t *expr_ptr,
+    uint64_t expr_len,
+    double x,
+    double y,
+    double z,
+    double *out_x,
+    double *out_y,
+    double *out_z);
+
+/* css_easing (W3C CSS Easing 1/2 & Web Animations) */
+int32_t fb_css_easing_validate(
+    const uint8_t *spec_ptr,
+    uint64_t spec_len);
+
+int32_t fb_css_easing_eval(
+    const uint8_t *spec_ptr,
+    uint64_t spec_len,
+    double progress,
+    uint8_t before_flag,
+    double *out_val);
+
+int32_t fb_css_easing_cubic_bezier(
+    double x1,
+    double y1,
+    double x2,
+    double y2,
+    double progress,
+    double *out_val);
+
+/* css_gradient (W3C CSS Images 3/4) */
+int32_t fb_grad_validate(
+    const uint8_t *spec_ptr,
+    uint64_t spec_len);
+
+int32_t fb_grad_stop_count(
+    const uint8_t *spec_ptr,
+    uint64_t spec_len,
+    uint64_t *out_count);
+
+int32_t fb_grad_sample_rgba8(
+    const uint8_t *spec_ptr,
+    uint64_t spec_len,
+    double box_w,
+    double box_h,
+    double x,
+    double y,
+    uint32_t *out_rgba);
+
+/* sourcemap_vlq (ECMA-426 Source Map v3) */
+int32_t fb_smap_validate(
+    const uint8_t *json_ptr,
+    uint64_t json_len);
+
+int32_t fb_smap_mapping_count(
+    const uint8_t *json_ptr,
+    uint64_t json_len,
+    uint64_t *out_count);
+
+int32_t fb_smap_vlq_decode_one(
+    const uint8_t *s_ptr,
+    uint64_t s_len,
+    int64_t *out_val,
+    uint64_t *out_next);
+
+/* hls_dash_manifest (RFC 8216 HLS & MPEG-DASH MPD) */
+int32_t fb_manifest_hls_validate(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_manifest_dash_validate(
+    const uint8_t *xml_ptr,
+    uint64_t xml_len);
+
+int32_t fb_manifest_iso8601_duration(
+    const uint8_t *raw_ptr,
+    uint64_t raw_len,
+    double *out_secs);
+
+/* url_classifier (Safe Browsing v4 & Tracking Protection) */
+int32_t fb_url_classifier_canonicalize(
+    const uint8_t *url_ptr,
+    uint64_t url_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_url_classifier_expr_count(
+    const uint8_t *url_ptr,
+    uint64_t url_len,
+    uint64_t *out_count);
+
+int32_t fb_url_classifier_tracker_rule_valid(
+    const uint8_t *rule_ptr,
+    uint64_t rule_len);
+
+/* web_manifest (W3C Web App Manifest) */
+int32_t fb_wman_validate(
+    const uint8_t *json_ptr,
+    uint64_t json_len,
+    const uint8_t *doc_ptr,
+    uint64_t doc_len);
+
+int32_t fb_wman_icon_count(
+    const uint8_t *json_ptr,
+    uint64_t json_len,
+    const uint8_t *doc_ptr,
+    uint64_t doc_len,
+    uint64_t *out_count);
+
+int32_t fb_wman_in_scope(
+    const uint8_t *json_ptr,
+    uint64_t json_len,
+    const uint8_t *doc_ptr,
+    uint64_t doc_len,
+    const uint8_t *target_ptr,
+    uint64_t target_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

@@ -25,6 +25,9 @@
 #include "nsUrlClassifierUtils.h"
 #include "nsCharSeparatedTokenizer.h"
 #include <bit>
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 // MOZ_LOG=UrlClassifierDbService:5
 extern mozilla::LazyLogModule gUrlClassifierDbServiceLog;
@@ -547,6 +550,18 @@ nsresult Classifier::CheckURIFragments(
         urlIdx = i;
       }
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint8_t fbCanonBuf[512];
+    uint64_t fbCanonLen = 0;
+    if (fb_url_classifier_canonicalize(
+            reinterpret_cast<const uint8_t*>(aSpecFragments[urlIdx].get()),
+            aSpecFragments[urlIdx].Length(), fbCanonBuf, sizeof(fbCanonBuf) - 1,
+            &fbCanonLen) == 1) {
+      fbCanonBuf[fbCanonLen] = '\0';
+      LOG(("Fireblood canonicalized URL (%" PRIu64 "B): %s", fbCanonLen,
+           reinterpret_cast<const char*>(fbCanonBuf)));
+    }
+#endif
     LOG(("Checking table %s, URL is %s", PromiseFlatCString(aTable).get(),
          aSpecFragments[urlIdx].get()));
   }
