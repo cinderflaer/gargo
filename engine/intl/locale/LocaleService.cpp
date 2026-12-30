@@ -25,6 +25,9 @@
 #include "nsXULAppAPI.h"
 #include "nsZipArchive.h"
 #include "nsCharSeparatedTokenizer.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #ifdef XP_WIN
 #  include "WinUtils.h"
 #endif
@@ -615,10 +618,28 @@ LocaleService::SetRequestedLocales(const nsTArray<nsCString>& aRequested) {
 
   for (auto& req : aRequested) {
     nsAutoCString locale(req);
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint8_t fbCanonBuf[128];
+    uint64_t fbCanonLen = 0;
+    bool fbOk = !locale.IsEmpty() && locale.Length() <= sizeof(fbCanonBuf) &&
+                fb_langid_canonicalize(
+                    reinterpret_cast<const uint8_t*>(locale.BeginReading()),
+                    locale.Length(), fbCanonBuf, sizeof(fbCanonBuf),
+                    &fbCanonLen) == 0 &&
+                fbCanonLen > 0 && fbCanonLen <= sizeof(fbCanonBuf);
+    if (fbOk) {
+      locale.Assign(reinterpret_cast<const char*>(fbCanonBuf),
+                    static_cast<uint32_t>(fbCanonLen));
+    } else if (!CanonicalizeLanguageId(locale)) {
+      NS_ERROR("Invalid language tag provided to SetRequestedLocales!");
+      return NS_ERROR_INVALID_ARG;
+    }
+#else
     if (!CanonicalizeLanguageId(locale)) {
       NS_ERROR("Invalid language tag provided to SetRequestedLocales!");
       return NS_ERROR_INVALID_ARG;
     }
+#endif
 
     if (!str.IsEmpty()) {
       str.AppendLiteral(",");

@@ -8,9 +8,6 @@ with Files("AUTHORS"):
 with Files("LICENSE"):
     BUG_COMPONENT = ("mozilla.org", "Licensing")
 
-with Files("mots.yaml"):
-    BUG_COMPONENT = ("Conduit", "mots")
-
 with Files("CODEOWNERS"):
     BUG_COMPONENT = ("Conduit", "mots")
 
@@ -56,12 +53,6 @@ with Files(".babel-eslint.rc.js", "srcdir-resolver.js"):
 with Files(".cargo/audit.toml"):
     BUG_COMPONENT = ("Developer Infrastructure", "Linting and Formatting: C/C++")
 
-with Files(".clang-format"):
-    BUG_COMPONENT = ("Developer Infrastructure", "Linting and Formatting: C/C++")
-
-with Files(".clang-format-ignore"):
-    BUG_COMPONENT = ("Developer Infrastructure", "Linting and Formatting: C/C++")
-
 with Files(".prettierignore*"):
     BUG_COMPONENT = ("Developer Infrastructure", "Linting and Formatting: JavaScript")
 
@@ -94,9 +85,6 @@ with Files("*gradle*"):
     SCHEDULES.exclusive = ["android"]
 
 with Files(".mcp.json"):
-    BUG_COMPONENT = ("Developer Infrastructure", "AI for Development")
-
-with Files(".agents/**"):
     BUG_COMPONENT = ("Developer Infrastructure", "AI for Development")
 
 with Files(".claude/**"):
@@ -263,7 +251,6 @@ with Files("**/gtest/**"):
     SCHEDULES.exclusive = ["gtest"]
 
 with Files(
-    ".agents/**",
     ".arcconfig",
     ".claude/**",
     ".codex/**",
@@ -281,7 +268,6 @@ with Files(
     ".zed/**",
     "**/AGENTS.md",
     "**/CLAUDE.md",
-    "mots.yaml",
     "review-context.toml",
 ):
     SCHEDULES.exclusive = []
@@ -357,8 +343,6 @@ DEFINES["top_srcdir"] = TOPSRCDIR
 # Wired up here rather than in security/rlbox/moz.build, which is only
 # traversed when MOZ_USING_WASM_SANDBOXING and COMPILE_ENVIRONMENT are set.
 SPHINX_TREES["rlbox"] = "security/rlbox/docs"
-
-SPHINX_TREES["ai-agent-tools/skills"] = ".agents/skills"
 
 include("build/templates.mozbuild")
 

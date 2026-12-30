@@ -137,7 +137,8 @@ nsresult WebVTTListener::ParseChunk(nsIInputStream* aInStream, void* aClosure,
   if (aToOffset == 0 && aCount > 0) {
     const int32_t fbVttOk = fb_vtt_validate(
         reinterpret_cast<const uint8_t*>(aFromSegment), aCount);
-    LOG("Pure-Blood fb_vtt_validate=%d", fbVttOk);
+    LOG_WIHTOUT_ADDRESS("WebVTTListener={}, Pure-Blood fb_vtt_validate={}",
+                        fmt::ptr(listener), fbVttOk);
   }
 #endif
 

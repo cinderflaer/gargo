@@ -1233,6 +1233,83 @@ int32_t fb_fluent_serialize_roundtrip(
     uint64_t dst_cap,
     uint64_t *out_len);
 
+/* ---------- 37. Wave 10: XML, CSS Parser, Language ID, SemVer (Pure Blood) ---------- */
+
+int32_t fb_xml_validate(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_xml_count_elements(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count);
+
+int32_t fb_cssparser_tokenize_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count);
+
+int32_t fb_cssparser_serialize_ident(
+    const uint8_t *ident_ptr,
+    uint64_t ident_len,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
+int32_t fb_langid_canonicalize(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
+int32_t fb_semver_parse_ok(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_semver_matches(
+    const uint8_t *req_ptr,
+    uint64_t req_len,
+    const uint8_t *ver_ptr,
+    uint64_t ver_len);
+
+/* ---------- 38. Wave 11: CSS Selectors, Font Types, CRC32 (Pure Blood) ---------- */
+
+int32_t fb_selectors_parse_specificity(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_spec);
+
+int32_t fb_selectors_bloom_hash(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_hash);
+
+int32_t fb_font_fixed_mul(
+    int32_t a_bits,
+    int32_t b_bits);
+
+int32_t fb_font_tag_from_bytes(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_tag_u32);
+
+int32_t fb_crc32_hash(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_crc);
+
+int32_t fb_crc32_update(
+    uint32_t init_crc,
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_crc);
+
+uint32_t fb_crc32_combine(
+    uint32_t crc1,
+    uint32_t crc2,
+    uint64_t len2);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

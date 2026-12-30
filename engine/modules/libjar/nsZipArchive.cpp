@@ -25,6 +25,9 @@
 #include "nsZipArchive.h"
 #include "nsString.h"
 #include "prenv.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #if defined(XP_WIN)
 #  include <windows.h>
 #endif
@@ -1229,7 +1232,18 @@ uint8_t* nsZipCursor::ReadOrCopy(uint32_t* aBytesRead, bool aCopy) {
   }
 
   if (mDoCRC) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t fbCRC = 0;
+    if (buf && *aBytesRead > 0 && *aBytesRead <= (64u * 1024u * 1024u) &&
+        fb_crc32_update(static_cast<uint32_t>(mCRC), buf, *aBytesRead,
+                        &fbCRC) == 0) {
+      mCRC = fbCRC;
+    } else if (*aBytesRead > 0) {
+      mCRC = crc32(mCRC, (const unsigned char*)buf, *aBytesRead);
+    }
+#else
     mCRC = crc32(mCRC, (const unsigned char*)buf, *aBytesRead);
+#endif
     if (verifyCRC && mCRC != mItem->CRC32()) return nullptr;
   }
   MMAP_FAULT_HANDLER_CATCH(nullptr)
