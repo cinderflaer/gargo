@@ -9,6 +9,9 @@
 #include "HttpLog.h"
 #include "nsIHttpHeaderVisitor.h"
 #include "nsStringStream.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -580,6 +583,14 @@ ObliviousHttpChannel::AsyncOpen(nsIStreamListener* aListener) {
   if (!obliviousHttp) {
     return NS_ERROR_FAILURE;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!mEncodedConfig.IsEmpty()) {
+    uint8_t fbKeyId = 0;
+    (void)fb_ohttp_validate_key_config(
+        mEncodedConfig.Elements(),
+        static_cast<uint64_t>(mEncodedConfig.Length()), &fbKeyId);
+  }
+#endif
   rv = obliviousHttp->EncapsulateRequest(mEncodedConfig, encodedRequest,
                                          getter_AddRefs(mEncapsulatedRequest));
   if (NS_FAILED(rv)) {

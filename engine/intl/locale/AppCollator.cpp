@@ -5,6 +5,9 @@
 #include "mozilla/intl/AppCollator.h"
 #include "mozilla/intl/LocaleService.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 extern "C" {
 void mozilla_app_collator_glue_initialize(const nsACString* locale);
@@ -42,6 +45,16 @@ int AppCollator::InstallCallbacks(sqlite3* aDB) {
 // static
 int32_t AppCollator::Compare(mozilla::Span<const char> aLeft,
                              mozilla::Span<const char> aRight) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fbOrd = 0;
+  if (fb_intl_collator_compare_default(
+          reinterpret_cast<const uint8_t*>(aLeft.Elements()),
+          static_cast<uint64_t>(aLeft.Length()),
+          reinterpret_cast<const uint8_t*>(aRight.Elements()),
+          static_cast<uint64_t>(aRight.Length()), &fbOrd) == 1) {
+    return fbOrd;
+  }
+#endif
   return mozilla_app_collator_compare_utf8(aLeft.Elements(), aLeft.Length(),
                                            aRight.Elements(), aRight.Length());
 }

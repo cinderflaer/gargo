@@ -4042,6 +4042,374 @@ int32_t fb_he_rfc6724_label(
     uint64_t ip_len,
     uint32_t *out_label);
 
+/* =========================================================================
+ * Section 56: Wave 31 (11 modules, 44 exports -> 202 modules / 644 fb_* T)
+ *   noise_protocol, argon2_scrypt, hpke_rfc9180, ech_config, robots_txt,
+ *   intl_collator, ohttp_e2e, xchacha_gcm_siv, http_fetch_pipeline,
+ *   webidl_parser, xpidl_parser
+ * ========================================================================= */
+
+/* noise_protocol */
+int32_t fb_noise_protocol_name_len(
+    uint32_t pattern_id,
+    uint32_t cipher_id,
+    uint64_t *out_len);
+
+int32_t fb_noise_keypair_pubkey(
+    const uint8_t *secret_ptr,
+    uint64_t secret_len,
+    uint8_t *out_pk_ptr,
+    uint64_t out_pk_cap);
+
+int32_t fb_noise_cipher_encrypt(
+    uint32_t cipher_id,
+    const uint8_t *key_ptr,
+    uint64_t key_len,
+    const uint8_t *ad_ptr,
+    uint64_t ad_len,
+    const uint8_t *pt_ptr,
+    uint64_t pt_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_noise_cipher_decrypt(
+    uint32_t cipher_id,
+    const uint8_t *key_ptr,
+    uint64_t key_len,
+    const uint8_t *ad_ptr,
+    uint64_t ad_len,
+    const uint8_t *ct_ptr,
+    uint64_t ct_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* argon2_scrypt */
+int32_t fb_kdf_argon2_hash(
+    uint32_t alg,
+    const uint8_t *pw_ptr,
+    uint64_t pw_len,
+    const uint8_t *salt_ptr,
+    uint64_t salt_len,
+    uint32_t m_kib,
+    uint32_t t_cost,
+    uint32_t lanes,
+    uint8_t *out_ptr,
+    uint64_t out_len);
+
+int32_t fb_kdf_argon2_verify_phc(
+    const uint8_t *pw_ptr,
+    uint64_t pw_len,
+    const uint8_t *phc_ptr,
+    uint64_t phc_len);
+
+int32_t fb_kdf_scrypt_derive(
+    const uint8_t *pw_ptr,
+    uint64_t pw_len,
+    const uint8_t *salt_ptr,
+    uint64_t salt_len,
+    uint32_t n,
+    uint32_t r,
+    uint32_t p,
+    uint8_t *out_ptr,
+    uint64_t out_len);
+
+int32_t fb_kdf_argon2_h_prime(
+    const uint8_t *in_ptr,
+    uint64_t in_len,
+    uint8_t *out_ptr,
+    uint64_t out_len);
+
+/* hpke_rfc9180 */
+int32_t fb_hpke_aead_key_len(
+    uint16_t aead_id,
+    uint64_t *out_len);
+
+int32_t fb_hpke_derive_x25519_pub(
+    const uint8_t *ikm_ptr,
+    uint64_t ikm_len,
+    uint8_t *out_pk_ptr,
+    uint64_t out_pk_cap);
+
+int32_t fb_hpke_seal_base(
+    uint16_t aead_id,
+    const uint8_t *pkr_ptr,
+    uint64_t pkr_len,
+    const uint8_t *info_ptr,
+    uint64_t info_len,
+    const uint8_t *aad_ptr,
+    uint64_t aad_len,
+    const uint8_t *pt_ptr,
+    uint64_t pt_len,
+    const uint8_t *ikme_ptr,
+    uint64_t ikme_len,
+    uint8_t *out_enc_ptr,
+    uint64_t out_enc_cap,
+    uint8_t *out_ct_ptr,
+    uint64_t out_ct_cap,
+    uint64_t *out_ct_len);
+
+int32_t fb_hpke_open_base(
+    uint16_t aead_id,
+    const uint8_t *enc_ptr,
+    uint64_t enc_len,
+    const uint8_t *skr_ptr,
+    uint64_t skr_len,
+    const uint8_t *info_ptr,
+    uint64_t info_len,
+    const uint8_t *aad_ptr,
+    uint64_t aad_len,
+    const uint8_t *ct_ptr,
+    uint64_t ct_len,
+    uint8_t *out_pt_ptr,
+    uint64_t out_pt_cap,
+    uint64_t *out_pt_len);
+
+/* ech_config */
+int32_t fb_ech_validate_config_list(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count);
+
+int32_t fb_ech_is_valid_public_name(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+uint64_t fb_ech_compute_inner_padding(
+    uint64_t encoded_len,
+    uint64_t sni_len,
+    uint64_t max_name_len);
+
+int32_t fb_ech_validate_outer_exts(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count);
+
+/* robots_txt */
+int32_t fb_robots_is_allowed(
+    const uint8_t *doc_ptr,
+    uint64_t doc_len,
+    const uint8_t *ua_ptr,
+    uint64_t ua_len,
+    const uint8_t *path_ptr,
+    uint64_t path_len);
+
+int32_t fb_robots_group_count(
+    const uint8_t *doc_ptr,
+    uint64_t doc_len,
+    uint64_t *out_groups,
+    uint64_t *out_sitemaps);
+
+int32_t fb_robots_check_priority(
+    const uint8_t *doc_ptr,
+    uint64_t doc_len,
+    const uint8_t *ua_ptr,
+    uint64_t ua_len,
+    const uint8_t *path_ptr,
+    uint64_t path_len,
+    int32_t *out_allowed,
+    uint64_t *out_prio);
+
+int32_t fb_robots_is_truncated(
+    const uint8_t *doc_ptr,
+    uint64_t doc_len);
+
+/* intl_collator */
+int32_t fb_intl_collator_compare(
+    const uint8_t *locale_ptr,
+    uint64_t locale_len,
+    const uint8_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *b_ptr,
+    uint64_t b_len,
+    uint32_t sensitivity,
+    int32_t numeric,
+    int32_t ignore_punct,
+    int32_t *out_ord);
+
+int32_t fb_intl_collator_compare_default(
+    const uint8_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *b_ptr,
+    uint64_t b_len,
+    int32_t *out_ord);
+
+int32_t fb_intl_collator_compare_numeric(
+    const uint8_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *b_ptr,
+    uint64_t b_len,
+    int32_t *out_ord);
+
+int32_t fb_intl_collator_is_ignorable_punct(uint32_t cp);
+
+/* ohttp_e2e */
+int32_t fb_ohttp_validate_key_config(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_key_id);
+
+int32_t fb_ohttp_validate_key_config_list(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count);
+
+int32_t fb_ohttp_encap_req_len(
+    const uint8_t *cfg_ptr,
+    uint64_t cfg_len,
+    const uint8_t *bhttp_ptr,
+    uint64_t bhttp_len,
+    const uint8_t *ikm_ptr,
+    uint64_t ikm_len,
+    uint64_t *out_len);
+
+int32_t fb_ohttp_roundtrip_check(
+    const uint8_t *cfg_ptr,
+    uint64_t cfg_len,
+    const uint8_t *skr_ptr,
+    uint64_t skr_len,
+    const uint8_t *bhttp_ptr,
+    uint64_t bhttp_len,
+    const uint8_t *ikm_ptr,
+    uint64_t ikm_len);
+
+/* xchacha_gcm_siv */
+int32_t fb_xchacha_poly1305_seal(
+    const uint8_t *key_ptr,
+    uint64_t key_len,
+    const uint8_t *nonce_ptr,
+    uint64_t nonce_len,
+    const uint8_t *aad_ptr,
+    uint64_t aad_len,
+    const uint8_t *pt_ptr,
+    uint64_t pt_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_xchacha_poly1305_open(
+    const uint8_t *key_ptr,
+    uint64_t key_len,
+    const uint8_t *nonce_ptr,
+    uint64_t nonce_len,
+    const uint8_t *aad_ptr,
+    uint64_t aad_len,
+    const uint8_t *ct_ptr,
+    uint64_t ct_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_gcmsiv_seal(
+    const uint8_t *key_ptr,
+    uint64_t key_len,
+    const uint8_t *nonce_ptr,
+    uint64_t nonce_len,
+    const uint8_t *aad_ptr,
+    uint64_t aad_len,
+    const uint8_t *pt_ptr,
+    uint64_t pt_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_gcmsiv_open(
+    const uint8_t *key_ptr,
+    uint64_t key_len,
+    const uint8_t *nonce_ptr,
+    uint64_t nonce_len,
+    const uint8_t *aad_ptr,
+    uint64_t aad_len,
+    const uint8_t *ct_ptr,
+    uint64_t ct_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* http_fetch_pipeline */
+int32_t fb_fetch_prepare_get_wire_len(
+    const uint8_t *url_ptr,
+    uint64_t url_len,
+    const uint8_t *doc_ptr,
+    uint64_t doc_len,
+    uint64_t *out_len);
+
+int32_t fb_fetch_process_resp_status(
+    const uint8_t *url_ptr,
+    uint64_t url_len,
+    const uint8_t *doc_ptr,
+    uint64_t doc_len,
+    const uint8_t *raw_ptr,
+    uint64_t raw_len,
+    int64_t now_unix,
+    uint16_t *out_status);
+
+int32_t fb_fetch_roundtrip_cache_hit(
+    const uint8_t *url_ptr,
+    uint64_t url_len,
+    const uint8_t *doc_ptr,
+    uint64_t doc_len,
+    const uint8_t *raw_ptr,
+    uint64_t raw_len,
+    int64_t now_unix);
+
+int32_t fb_fetch_corp_allows(
+    const uint8_t *url_ptr,
+    uint64_t url_len,
+    const uint8_t *doc_ptr,
+    uint64_t doc_len,
+    const uint8_t *raw_ptr,
+    uint64_t raw_len,
+    int64_t now_unix);
+
+/* webidl_parser */
+int32_t fb_webidl_validate(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_webidl_parse_counts(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_ifaces,
+    uint64_t *out_dicts,
+    uint64_t *out_enums,
+    uint64_t *out_members);
+
+int32_t fb_webidl_token_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_tokens);
+
+int32_t fb_webidl_typedef_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_typedefs);
+
+/* xpidl_parser */
+int32_t fb_xpidl_validate(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_xpidl_parse_counts(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_ifaces,
+    uint64_t *out_typedefs,
+    uint64_t *out_cenums);
+
+int32_t fb_xpidl_token_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_tokens);
+
+int32_t fb_xpidl_first_iface_members(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_attrs,
+    uint64_t *out_methods,
+    uint64_t *out_consts);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

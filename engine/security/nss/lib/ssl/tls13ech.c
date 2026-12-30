@@ -13,6 +13,9 @@
 #include "selfencrypt.h"
 #include "ssl3exthandle.h"
 #include "tls13ech.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "tls13exthandle.h"
 #include "tls13hashstate.h"
 #include "tls13hkdf.h"
@@ -365,6 +368,14 @@ tls13_DecodeEchConfigs(const SECItem *data, PRCList *configs)
     PRUint64 version;
     PRUint64 length;
     PORT_Assert(PR_CLIST_IS_EMPTY(configs));
+
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (data && data->data && data->len > 0) {
+        uint64_t fbEchCount = 0;
+        (void)fb_ech_validate_config_list(data->data, (uint64_t)data->len,
+                                          &fbEchCount);
+    }
+#endif
 
     rv = sslRead_ReadVariable(&rdr, 2, &tmp);
     if (rv != SECSuccess) {
