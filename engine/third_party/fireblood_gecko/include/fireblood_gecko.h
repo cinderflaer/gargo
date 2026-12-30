@@ -1402,6 +1402,171 @@ int32_t fb_chrono_parse_rfc3339_epoch(
     uint64_t src_len,
     int64_t *out_epoch);
 
+/* ---------- 42. Wave 17: ogg, wast, gimli, prio, time, brotli, hyper, object, expat (Pure Blood) ---------- */
+
+int32_t fb_ogg_crc_update(
+    uint32_t init_crc,
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_crc);
+
+int32_t fb_ogg_count_pages(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count);
+
+int32_t fb_ogg_probe_first_page(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_serial,
+    uint32_t *out_pageno,
+    int64_t *out_granule,
+    uint64_t *out_body_len);
+
+int32_t fb_ogg_detect_codec(
+    const uint8_t *bos_ptr,
+    uint64_t bos_len,
+    uint8_t *out_codec);
+
+int32_t fb_wast_validate(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_wast_compile(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_gimli_parse_unit_header(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t offset,
+    uint8_t is_big_endian,
+    uint16_t *out_version,
+    uint8_t *out_addr_size,
+    uint8_t *out_is_64);
+
+int32_t fb_gimli_eh_frame_count_fdes(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t section_vaddr,
+    uint8_t addr_size,
+    uint8_t is_big_endian,
+    uint64_t *out_count);
+
+int32_t fb_prio_shard_and_verify_sum(
+    uint64_t value,
+    uint64_t bits,
+    uint64_t seed);
+
+int32_t fb_prio_aggregate_u64_pair(
+    uint64_t v0,
+    uint64_t s0,
+    uint64_t v1,
+    uint64_t s1,
+    uint64_t bits,
+    uint64_t *out_sum);
+
+int32_t fb_time_parse_rfc3339(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    int64_t *out_epoch);
+
+int32_t fb_time_parse_rfc2822(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    int64_t *out_epoch);
+
+int32_t fb_time_format_http_date(
+    int64_t epoch_secs,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_brotli_decompress_with_limit(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t max_output,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_brotli_decompress(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_hyper_parse_request_head(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_head_end,
+    uint32_t *out_header_count,
+    uint8_t *out_minor_ver);
+
+int32_t fb_hyper_parse_response_head(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_head_end,
+    uint16_t *out_status,
+    uint32_t *out_header_count,
+    uint8_t *out_minor_ver);
+
+int32_t fb_hyper_decode_chunked(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_object_sniff_format(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_fmt);
+
+int32_t fb_object_probe_counts(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_fmt,
+    uint64_t *out_sections,
+    uint64_t *out_symbols);
+
+int32_t fb_object_has_section(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    const uint8_t *name_ptr,
+    uint64_t name_len);
+
+int32_t fb_expat_validate_xml(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t namespaces);
+
+int32_t fb_expat_validate_with_limits(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t namespaces,
+    uint64_t max_depth,
+    uint64_t max_amp,
+    uint64_t threshold);
+
+int32_t fb_expat_parse_counts(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t namespaces,
+    uint64_t *out_elems,
+    uint64_t *out_events);
+
+int32_t fb_expat_root_local_name(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

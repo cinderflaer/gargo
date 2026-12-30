@@ -562,6 +562,32 @@ nsresult nsHTTPCompressConv::BrotliHandler(nsIInputStream* stream,
     self->mBrotli->mStatus = NS_ERROR_OUT_OF_MEMORY;
     return self->mBrotli->mStatus;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  // Single-shot Pure-Blood RFC 7932 Brotli decode for complete payloads;
+  // falls back transparently to streaming libbrotli when partial or larger.
+  if (self->mMode == HTTP_COMPRESS_BROTLI && self->mBrotli->mTotalOut == 0 &&
+      avail > 0 && avail <= 65536) {
+    uint64_t fbOutLen = 0;
+    if (fb_brotli_decompress(reinterpret_cast<const uint8_t*>(dataIn), avail,
+                             outBuffer.get(), kOutSize, &fbOutLen) == 1) {
+      if (fbOutLen > 0) {
+        nsresult rv = self->do_OnDataAvailable(
+            self->mBrotli->mRequest, self->mBrotli->mSourceOffset,
+            reinterpret_cast<const char*>(outBuffer.get()),
+            static_cast<uint32_t>(fbOutLen));
+        if (NS_FAILED(rv)) {
+          self->mBrotli->mStatus = rv;
+          return rv;
+        }
+        self->mBrotli->mSourceOffset += fbOutLen;
+      }
+      self->mBrotli->mTotalOut = fbOutLen;
+      self->mBrotli->mBrotliStateIsStreamEnd = true;
+      *countRead = aAvail;
+      return NS_OK;
+    }
+  }
+#endif
   do {
     outSize = kOutSize;
     outPtr = outBuffer.get();
