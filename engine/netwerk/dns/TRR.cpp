@@ -268,6 +268,14 @@ nsresult TRR::SendHTTPRequest() {
     (void)fb_mozilla_fx_hash_bytes(
         reinterpret_cast<const uint8_t*>(mHost.get()), mHost.Length(),
         &fbFxHost);
+    size_t fbLabelLen = 0;
+    while (fbLabelLen < mHost.Length() && mHost[fbLabelLen] != '.') {
+      ++fbLabelLen;
+    }
+    if (fbLabelLen > 0) {
+      (void)fb_mozilla_strck_is_dns_label(
+          reinterpret_cast<const uint8_t*>(mHost.get()), fbLabelLen);
+    }
   }
 #endif
 

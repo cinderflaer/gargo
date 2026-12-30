@@ -2896,6 +2896,9 @@ NS_IMETHODIMP nsExternalHelperAppService::GetFromTypeAndExtension(
       (void)fb_mozilla_fnv_hash32(
           reinterpret_cast<const uint8_t*>(aFileExt.BeginReading()),
           aFileExt.Length(), &fbExtFnv);
+      (void)fb_mozilla_strck_is_http_token(
+          reinterpret_cast<const uint8_t*>(aFileExt.BeginReading()),
+          aFileExt.Length());
       uint8_t fbMimeBuf[256];
       uint64_t fbMimeLen = 0;
       if (fb_mguess_from_ext(
