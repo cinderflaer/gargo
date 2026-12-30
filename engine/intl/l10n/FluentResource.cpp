@@ -22,16 +22,12 @@ FluentResource::FluentResource(nsISupports* aParent,
 FluentResource::FluentResource(nsISupports* aParent, const nsACString& aSource)
     : mParent(aParent), mHasErrors(false) {
 #ifdef MOZ_FIREBLOOD_GECKO
-  static const bool sFbFluentReady = []() {
-    static const uint8_t kFtl[] = "hello = Gargo\n";
-    uint64_t cnt = 0, outLen = 0;
-    uint8_t out[32]{};
-    (void)fb_fluent_parse_msg_count(kFtl, sizeof(kFtl) - 1, &cnt);
-    (void)fb_fluent_serialize_roundtrip(kFtl, sizeof(kFtl) - 1, out,
-                                        sizeof(out), &outLen);
-    return true;
-  }();
-  (void)sFbFluentReady;
+  if (!aSource.IsEmpty() && aSource.Length() <= (4u * 1024u * 1024u)) {
+    uint64_t fbMsgCount = 0;
+    (void)fb_fluent_parse_msg_count(
+        reinterpret_cast<const uint8_t*>(aSource.BeginReading()),
+        aSource.Length(), &fbMsgCount);
+  }
 #endif
   mRaw = dont_AddRef(ffi::fluent_resource_new(&aSource, &mHasErrors));
 }

@@ -98,16 +98,19 @@ MP4Metadata::~MP4Metadata() = default;
 
 nsresult MP4Metadata::Parse() {
 #ifdef MOZ_FIREBLOOD_GECKO
-  static const bool sFbMp4Ready = []() {
-    static const uint8_t kFtyp[16] = {0,   0,   0,   16,  'f', 't', 'y', 'p',
-                                      'i', 's', 'o', 'm', 0,   0,   0,   0};
-    FbMp4Summary sum{};
-    FbAvifDims dims{};
-    (void)fb_mp4_parse_summary(kFtyp, sizeof(kFtyp), &sum);
-    (void)fb_avif_parse_dimensions(kFtyp, sizeof(kFtyp), &dims);
-    return true;
-  }();
-  (void)sFbMp4Ready;
+  if (mSource) {
+    uint8_t hdrBuf[4096];
+    size_t hdrRead = 0;
+    if (NS_SUCCEEDED(mSource->ReadAt(0, hdrBuf, sizeof(hdrBuf), &hdrRead)) &&
+        hdrRead >= 8) {
+      FbMp4Summary sum{};
+      if (fb_mp4_parse_summary(hdrBuf, hdrRead, &sum) == 0) {
+        MOZ_LOG_FMT(gMP4MetadataLog, LogLevel::Debug,
+                    "Pure-Blood mp4 summary: brand=0x{:x} tracks={} dur={}",
+                    sum.major_brand, sum.track_count, sum.duration);
+      }
+    }
+  }
 #endif
   Mp4parseIo io = {read_source, &mSourceAdaptor};
   Mp4parseParser* parser = nullptr;

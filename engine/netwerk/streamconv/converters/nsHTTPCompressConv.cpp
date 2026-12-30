@@ -214,23 +214,6 @@ NS_IMPL_ISUPPORTS(nsHTTPCompressConv, nsIStreamConverter, nsIStreamListener,
 // nsFTPDirListingConv methods
 nsHTTPCompressConv::nsHTTPCompressConv() {
   LOG(("nsHttpCompresssConv %p ctor\n", this));
-#ifdef MOZ_FIREBLOOD_GECKO
-  static const bool sFbMinizReady = []() {
-    static const uint8_t kSrc[4] = {'g', 'a', 'r', 'g'};
-    uint8_t zbuf[32]{};
-    uint8_t out[16]{};
-    uint64_t zlen = 0, olen = 0;
-    if (fb_miniz_deflate_zlib(kSrc, sizeof(kSrc), 6, zbuf, sizeof(zbuf),
-                              &zlen) == 0) {
-      (void)fb_miniz_inflate_zlib(zbuf, zlen, out, sizeof(out), &olen);
-      if (zlen > 6) {
-        (void)fb_miniz_inflate_raw(zbuf + 2, zlen - 6, out, sizeof(out), &olen);
-      }
-    }
-    return true;
-  }();
-  (void)sFbMinizReady;
-#endif
   if (NS_IsMainThread()) {
     mFailUncleanStops =
         Preferences::GetBool("network.http.enforce-framing.http", false);
@@ -824,6 +807,26 @@ nsHTTPCompressConv::OnDataAvailable(nsIRequest* request, nsIInputStream* iStr,
       iStr->Read((char*)mInpBuffer, streamLen, &unused);
 
       if (mMode == HTTP_COMPRESS_DEFLATE) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        // Single-shot Pure-Blood RFC 1950 inflate for complete small payloads;
+        // falls back transparently to streaming zlib-ng if partial or larger.
+        if (!mStreamInitialized && streamLen > 0 && streamLen <= 65536 &&
+            mOutBufferLen > 0) {
+          uint64_t fbOutLen = 0;
+          if (fb_miniz_inflate_zlib(mInpBuffer, streamLen, mOutBuffer,
+                                    mOutBufferLen, &fbOutLen) == 0) {
+            if (fbOutLen > 0) {
+              rv = do_OnDataAvailable(request, aSourceOffset, (char*)mOutBuffer,
+                                      static_cast<uint32_t>(fbOutLen));
+              if (NS_FAILED(rv)) {
+                return rv;
+              }
+            }
+            mStreamEnded = true;
+            return NS_OK;
+          }
+        }
+#endif
         if (!mStreamInitialized) {
           memset(&d_stream, 0, sizeof(d_stream));
 

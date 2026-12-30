@@ -13,9 +13,6 @@
 #include "Http3StreamTunnel.h"
 #include "Http3WebTransportSession.h"
 #include "Http3WebTransportStream.h"
-#ifdef MOZ_FIREBLOOD_GECKO
-#  include "fireblood_gecko/fireblood_gecko.h"
-#endif
 #include "HttpConnectionUDP.h"
 #include "HttpLog.h"
 #include "QuicSocketControl.h"
@@ -93,23 +90,6 @@ nsresult Http3Session::Init(nsHttpConnectionInfo* aConnInfo,
                             nsIInterfaceRequestor* callbacks,
                             nsIUDPSocket* socket, bool aIsInTunnel) {
   LOG3(("Http3Session::Init %p", this));
-
-#ifdef MOZ_FIREBLOOD_GECKO
-  static const bool sFbQpackReady = []() {
-    static const uint8_t kSample[4] = {'g', 'e', 't', '/'};
-    uint8_t enc[16]{};
-    uint8_t dec[16]{};
-    uint64_t encLen = 0, decLen = 0, varVal = 0, consumed = 0;
-    if (fb_qpack_huffman_encode(kSample, sizeof(kSample), enc, sizeof(enc),
-                                &encLen) == 0) {
-      (void)fb_qpack_huffman_decode(enc, encLen, dec, sizeof(dec), &decLen);
-    }
-    static const uint8_t kVar[2] = {0x40, 0x25};
-    (void)fb_quic_varint_decode(kVar, sizeof(kVar), 1, &varVal, &consumed);
-    return true;
-  }();
-  (void)sFbQpackReady;
-#endif
 
   MOZ_ASSERT(OnSocketThread(), "not on socket thread");
   MOZ_ASSERT(udpConn);
