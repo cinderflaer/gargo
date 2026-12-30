@@ -9,6 +9,9 @@
 // Put DNSLogging.h at the end to avoid LOG being overwritten by other headers.
 #include "DNSLogging.h"
 #include "nsIInputStream.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -529,6 +532,18 @@ nsresult DNSPacket::ParseHTTPS(uint16_t aRDLen, struct SVCB& aParsed,
   if (available.value() < 3) {
     return NS_ERROR_UNEXPECTED;
   }
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  // Pre-validate raw RFC 9460 SVCB/HTTPS RDATA via Pure-Blood codec.
+  if (aBuffer && aIndex <= aBodySize && aRDLen <= aBodySize - aIndex) {
+    uint16_t fbPrio = 0;
+    const int32_t fbOk = fb_svcb_validate(aBuffer + aIndex, aRDLen, &fbPrio);
+    if (fbOk == 0) {
+      LOG(("DNSPacket::ParseHTTPS Pure-Blood RFC 9460 validation failed len=%u\n",
+           aRDLen));
+    }
+  }
+#endif
 
   aParsed.mSvcFieldPriority = get16bit(aBuffer, svcbIndex);
   svcbIndex += 2;

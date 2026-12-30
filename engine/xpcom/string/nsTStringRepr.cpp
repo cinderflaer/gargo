@@ -8,6 +8,10 @@
 #include "mozilla/FloatingPoint.h"
 #include "nsError.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include <type_traits>
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::detail {
 
@@ -224,6 +228,21 @@ static FloatT ParseFloatingPoint(const nsTStringRepr<CharT>& aString,
   //
   // This behaviour allows for leading spaces, and will not generate infinity or
   // NaN values except in error conditions.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!aAllowTrailingChars) {
+    if constexpr (std::is_same_v<FloatT, double> &&
+                  std::is_same_v<CharT, char>) {
+      if (aString.Data() && aString.Length() > 0 && aString.Length() <= 1024) {
+        double fbVal = 0.0;
+        if (fb_atof_parse_f64(reinterpret_cast<const uint8_t*>(aString.Data()),
+                              aString.Length(), &fbVal) == 1) {
+          *aErrorCode = std::isfinite(fbVal) ? NS_OK : NS_ERROR_ILLEGAL_VALUE;
+          return fbVal;
+        }
+      }
+    }
+  }
+#endif
   int flags = double_conversion::StringToDoubleConverter::ALLOW_LEADING_SPACES;
   if (aAllowTrailingChars) {
     flags |= double_conversion::StringToDoubleConverter::ALLOW_TRAILING_JUNK;

@@ -5797,6 +5797,231 @@ int32_t fb_ttml_to_webvtt(
     uint64_t out_cap,
     uint64_t *out_len);
 
+/* ---------- 63. Wave 38: heck_case, petgraph_algo, strsim_metrics, eisel_lemire_atof, textwrap_knuth, dns_svcb_https, leb128_fmt, roxmltree_dom (Pure Blood) ---------- */
+
+/* heck_case */
+int32_t fb_heck_to_snake_case(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_heck_to_kebab_case(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_heck_to_upper_camel_case(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_heck_to_shouty_snake_case(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* petgraph_algo */
+int32_t fb_pgraph_is_cyclic(
+    uint64_t node_count,
+    const uint32_t *from_ptr,
+    const uint32_t *to_ptr,
+    uint64_t edge_count,
+    uint32_t *out_cyclic);
+
+int32_t fb_pgraph_toposort(
+    uint64_t node_count,
+    const uint32_t *from_ptr,
+    const uint32_t *to_ptr,
+    uint64_t edge_count,
+    uint32_t *out_order,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_pgraph_scc_count(
+    uint64_t node_count,
+    const uint32_t *from_ptr,
+    const uint32_t *to_ptr,
+    uint64_t edge_count,
+    uint64_t *out_count);
+
+int32_t fb_pgraph_dijkstra_dist(
+    uint64_t node_count,
+    const uint32_t *from_ptr,
+    const uint32_t *to_ptr,
+    const uint64_t *weight_ptr,
+    uint64_t edge_count,
+    uint32_t src,
+    uint32_t dst,
+    uint64_t *out_dist);
+
+/* strsim_metrics */
+int32_t fb_strsim_levenshtein(
+    const uint8_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *b_ptr,
+    uint64_t b_len,
+    uint64_t *out_dist);
+
+int32_t fb_strsim_damerau_levenshtein(
+    const uint8_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *b_ptr,
+    uint64_t b_len,
+    uint64_t *out_dist);
+
+int32_t fb_strsim_jaro_winkler(
+    const uint8_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *b_ptr,
+    uint64_t b_len,
+    double *out_score);
+
+int32_t fb_strsim_sorensen_dice(
+    const uint8_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *b_ptr,
+    uint64_t b_len,
+    double *out_score);
+
+/* eisel_lemire_atof */
+int32_t fb_atof_parse_f64(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    double *out_val);
+
+int32_t fb_atof_parse_f64_bits(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_bits);
+
+int32_t fb_atof_parse_f32(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    float *out_val);
+
+int32_t fb_atof_parse_f32_bits(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_bits);
+
+/* textwrap_knuth */
+int32_t fb_twrapk_fill_optimal(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t width,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_twrapk_fill_first_fit(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t width,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_twrapk_dedent(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_twrapk_display_width(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_width);
+
+/* dns_svcb_https */
+int32_t fb_svcb_validate(
+    const uint8_t *rdata_ptr,
+    uint64_t rdata_len,
+    uint16_t *out_priority);
+
+int32_t fb_svcb_is_alias_mode(
+    const uint8_t *rdata_ptr,
+    uint64_t rdata_len,
+    uint32_t *out_alias);
+
+int32_t fb_svcb_has_alpn(
+    const uint8_t *rdata_ptr,
+    uint64_t rdata_len,
+    const uint8_t *proto_ptr,
+    uint64_t proto_len,
+    uint32_t *out_has);
+
+int32_t fb_svcb_roundtrip(
+    const uint8_t *rdata_ptr,
+    uint64_t rdata_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* leb128_fmt */
+int32_t fb_leb_decode_u64(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t canonical,
+    uint64_t *out_val,
+    uint64_t *out_consumed);
+
+int32_t fb_leb_encode_u64(
+    uint64_t val,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_leb_decode_s64(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t canonical,
+    int64_t *out_val,
+    uint64_t *out_consumed);
+
+int32_t fb_leb_encode_s64(
+    int64_t val,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* roxmltree_dom */
+int32_t fb_roxml_validate(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_node_count);
+
+int32_t fb_roxml_root_local_name(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_roxml_root_namespace(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_roxml_find_element_text(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    const uint8_t *local_ptr,
+    uint64_t local_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

@@ -1252,6 +1252,20 @@ void nsExpatDriver::ParseChunk(const char16_t* aBuffer, uint32_t aLength,
       uint64_t fbEvents = 0;
       (void)fb_expat_parse_counts(fbBuf, payloadBytes + 2, 1u, &fbElems,
                                   &fbEvents);
+      // Also run strict W3C XML 1.0 + Namespaces + Billion-Laughs pre-check.
+      bool fbAllAscii = true;
+      uint8_t fbAscii[2048];
+      for (uint32_t fi = 0; fi < aLength; ++fi) {
+        if (aBuffer[fi] >= 0x80) {
+          fbAllAscii = false;
+          break;
+        }
+        fbAscii[fi] = static_cast<uint8_t>(aBuffer[fi]);
+      }
+      if (fbAllAscii) {
+        uint64_t fbDomNodes = 0;
+        (void)fb_roxml_validate(fbAscii, aLength, &fbDomNodes);
+      }
     }
 #endif
     buffer.emplace(Sandbox(), aBuffer, aLength);
