@@ -710,6 +710,141 @@ int32_t fb_http_parse_cache_control(
     uint64_t hdr_len,
     FbCacheControl *out_cc);
 
+/* ---------- 13. RFC 6797 HSTS Header Parser (Pure Blood) ---------- */
+
+#define FB_HSTS_INCLUDE_SUBDOMAINS (1u << 0)
+#define FB_HSTS_PRELOAD            (1u << 1)
+
+typedef struct FbHstsDirective {
+    uint64_t max_age;
+    uint32_t flags;
+    uint32_t reserved;
+} FbHstsDirective;
+
+int32_t fb_hsts_parse_header(
+    const uint8_t *hdr_ptr,
+    uint64_t hdr_len,
+    FbHstsDirective *out_dir);
+
+/* ---------- 14. WHATWG Encoding Standard (Pure Blood) ---------- */
+
+#define FB_ENC_UTF8        0u
+#define FB_ENC_WINDOWS1252 1u
+#define FB_ENC_UTF16LE     2u
+#define FB_ENC_UTF16BE     3u
+#define FB_ENC_UNKNOWN     4u
+
+int32_t fb_encoding_canonical_name(
+    const uint8_t *label_ptr,
+    uint64_t label_len,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
+int32_t fb_encoding_is_valid_utf8(
+    const uint8_t *bytes_ptr,
+    uint64_t bytes_len);
+
+int32_t fb_encoding_sniff_bom(
+    const uint8_t *bytes_ptr,
+    uint64_t bytes_len,
+    uint32_t *out_id,
+    uint64_t *out_skip);
+
+int32_t fb_encoding_decode_bytes(
+    const uint8_t *label_ptr,
+    uint64_t label_len,
+    const uint8_t *bytes_ptr,
+    uint64_t bytes_len,
+    uint8_t honor_bom,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len,
+    uint32_t *out_id);
+
+/* ---------- 15. WHATWG Fetch CORS + Referrer-Policy + CORP (Pure Blood) ---------- */
+
+#define FB_RP_EMPTY                          0
+#define FB_RP_NO_REFERRER                    1
+#define FB_RP_NO_REFERRER_WHEN_DOWNGRADE     2
+#define FB_RP_SAME_ORIGIN                    3
+#define FB_RP_ORIGIN                         4
+#define FB_RP_STRICT_ORIGIN                  5
+#define FB_RP_ORIGIN_WHEN_CROSS_ORIGIN       6
+#define FB_RP_STRICT_ORIGIN_WHEN_CROSS_ORIGIN 7
+#define FB_RP_UNSAFE_URL                     8
+
+#define FB_CORP_UNSET        0
+#define FB_CORP_SAME_ORIGIN  1
+#define FB_CORP_SAME_SITE    2
+#define FB_CORP_CROSS_ORIGIN 3
+
+int32_t fb_cors_parse_referrer_policy(
+    const uint8_t *hdr_ptr,
+    uint64_t hdr_len);
+
+int32_t fb_cors_apply_referrer_policy(
+    int32_t policy_code,
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    const uint8_t *tgt_ptr,
+    uint64_t tgt_len,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
+int32_t fb_cors_check_response(
+    const uint8_t *req_origin_ptr,
+    uint64_t req_origin_len,
+    const uint8_t *allow_origin_ptr,
+    uint64_t allow_origin_len,
+    uint8_t credentials_include,
+    uint8_t allow_credentials);
+
+int32_t fb_cors_parse_corp(
+    const uint8_t *hdr_ptr,
+    uint64_t hdr_len);
+
+int32_t fb_cors_corp_allows(
+    int32_t policy_code,
+    const uint8_t *init_ptr,
+    uint64_t init_len,
+    const uint8_t *res_ptr,
+    uint64_t res_len);
+
+/* ---------- 16. W3C Content Security Policy L3 (Pure Blood) ---------- */
+
+#define FB_CSP_FLAG_UPGRADE_INSECURE (1u << 0)
+#define FB_CSP_FLAG_BLOCK_MIXED      (1u << 1)
+
+typedef struct FbCspSummary {
+    uint32_t policy_count;
+    uint32_t directive_count;
+    uint32_t flags;
+    uint32_t reserved;
+} FbCspSummary;
+
+int32_t fb_csp_parse_summary(
+    const uint8_t *hdr_ptr,
+    uint64_t hdr_len,
+    FbCspSummary *out_summary);
+
+int32_t fb_csp_allows_url(
+    const uint8_t *hdr_ptr,
+    uint64_t hdr_len,
+    const uint8_t *dir_ptr,
+    uint64_t dir_len,
+    const uint8_t *target_ptr,
+    uint64_t target_len,
+    const uint8_t *origin_ptr,
+    uint64_t origin_len);
+
+int32_t fb_csp_allows_eval(
+    const uint8_t *hdr_ptr,
+    uint64_t hdr_len,
+    const uint8_t *dir_ptr,
+    uint64_t dir_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
@@ -728,6 +863,8 @@ static_assert(sizeof(FbEtldStats) == 64 && alignof(FbEtldStats) == 8, "FbEtldSta
 static_assert(sizeof(FbBidiRun) == 24 && alignof(FbBidiRun) == 8, "FbBidiRun ABI mismatch");
 static_assert(sizeof(FbLineBreak) == 16 && alignof(FbLineBreak) == 8, "FbLineBreak ABI mismatch");
 static_assert(sizeof(FbCacheControl) == 64 && alignof(FbCacheControl) == 8, "FbCacheControl ABI mismatch");
+static_assert(sizeof(FbHstsDirective) == 16 && alignof(FbHstsDirective) == 8, "FbHstsDirective ABI mismatch");
+static_assert(sizeof(FbCspSummary) == 16 && alignof(FbCspSummary) == 4, "FbCspSummary ABI mismatch");
 #elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
 _Static_assert(sizeof(FbSurfaceStats) == 80 && _Alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 _Static_assert(sizeof(FbCacheStats) == 64 && _Alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
@@ -746,6 +883,8 @@ _Static_assert(sizeof(FbEtldStats) == 64 && _Alignof(FbEtldStats) == 8, "FbEtldS
 _Static_assert(sizeof(FbBidiRun) == 24 && _Alignof(FbBidiRun) == 8, "FbBidiRun ABI mismatch");
 _Static_assert(sizeof(FbLineBreak) == 16 && _Alignof(FbLineBreak) == 8, "FbLineBreak ABI mismatch");
 _Static_assert(sizeof(FbCacheControl) == 64 && _Alignof(FbCacheControl) == 8, "FbCacheControl ABI mismatch");
+_Static_assert(sizeof(FbHstsDirective) == 16 && _Alignof(FbHstsDirective) == 8, "FbHstsDirective ABI mismatch");
+_Static_assert(sizeof(FbCspSummary) == 16 && _Alignof(FbCspSummary) == 4, "FbCspSummary ABI mismatch");
 #endif
 
 #ifdef __cplusplus

@@ -28,6 +28,10 @@
 #include "nsIOService.h"
 #include "nsIObjectInputStream.h"
 #include "nsIObjectOutputStream.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsIPipe.h"
 #include "nsIURL.h"
 #include "nsNetUtil.h"
@@ -151,6 +155,36 @@ ReferrerPolicy ReferrerInfo::ReferrerPolicyAttributeFromString(
 // static
 ReferrerPolicy ReferrerInfo::ReferrerPolicyFromHeaderString(
     const nsAString& aContent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!aContent.IsEmpty() && aContent.Length() <= 512) {
+    NS_ConvertUTF16toUTF8 utf8(aContent);
+    const int32_t fbPolicy = fb_cors_parse_referrer_policy(
+        reinterpret_cast<const uint8_t*>(utf8.BeginReading()),
+        static_cast<uint64_t>(utf8.Length()));
+    switch (fbPolicy) {
+      case FB_RP_EMPTY:
+        return ReferrerPolicy::_empty;
+      case FB_RP_NO_REFERRER:
+        return ReferrerPolicy::No_referrer;
+      case FB_RP_NO_REFERRER_WHEN_DOWNGRADE:
+        return ReferrerPolicy::No_referrer_when_downgrade;
+      case FB_RP_SAME_ORIGIN:
+        return ReferrerPolicy::Same_origin;
+      case FB_RP_ORIGIN:
+        return ReferrerPolicy::Origin;
+      case FB_RP_STRICT_ORIGIN:
+        return ReferrerPolicy::Strict_origin;
+      case FB_RP_ORIGIN_WHEN_CROSS_ORIGIN:
+        return ReferrerPolicy::Origin_when_cross_origin;
+      case FB_RP_STRICT_ORIGIN_WHEN_CROSS_ORIGIN:
+        return ReferrerPolicy::Strict_origin_when_cross_origin;
+      case FB_RP_UNSAFE_URL:
+        return ReferrerPolicy::Unsafe_url;
+      default:
+        break;
+    }
+  }
+#endif
   // Multiple headers could be concatenated into one comma-separated
   // list of policies. Need to tokenize the multiple headers.
   ReferrerPolicyEnum referrerPolicy = ReferrerPolicy::_empty;

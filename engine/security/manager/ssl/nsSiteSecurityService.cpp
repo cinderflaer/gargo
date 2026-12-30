@@ -28,6 +28,10 @@
 #include "nsXULAppAPI.h"
 #include "prnetdb.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 // A note about the preload list:
 // When a site specifically disables HSTS by sending a header with
 // 'max-age: 0', we keep a "knockout" value that means "we have no information
@@ -579,6 +583,21 @@ static uint32_t ParseSSSHeaders(const nsCString& aHeader,
 
   constexpr auto max_age_var = "max-age"_ns;
   constexpr auto include_subd_var = "includesubdomains"_ns;
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!aHeader.IsEmpty()) {
+    FbHstsDirective fbDir{};
+    if (fb_hsts_parse_header(
+            reinterpret_cast<const uint8_t*>(aHeader.BeginReading()),
+            static_cast<uint64_t>(aHeader.Length()), &fbDir) == FB_OK) {
+      foundMaxAge = true;
+      maxAge = fbDir.max_age;
+      foundIncludeSubdomains =
+          (fbDir.flags & FB_HSTS_INCLUDE_SUBDOMAINS) != 0;
+      return nsISiteSecurityService::Success;
+    }
+  }
+#endif
 
   nsSecurityHeaderParser parser(aHeader);
   nsresult rv = parser.Parse();
