@@ -746,6 +746,19 @@ nsresult Base64URLDecode(const nsACString& aBase64,
   aBinary.SetLengthAndRetainStorage(binaryLen);
 #ifdef MOZ_FIREBLOOD_GECKO
   {
+    uint64_t outLen = 0;
+    if (aPaddingPolicy == Base64URLDecodePaddingPolicy::Reject) {
+      const int32_t drc = fb_denc_base64url_nopad_decode(
+          reinterpret_cast<const uint8_t*>(aBase64.BeginReading()),
+          aBase64.Length(), aBinary.Elements(), binaryLen, &outLen);
+      if (drc == 1) {
+        aBinary.TruncateLength(static_cast<size_t>(outLen));
+        return NS_OK;
+      }
+      if (drc == 0) {
+        return NS_ERROR_INVALID_ARG;
+      }
+    }
     uint32_t fbFlags = FB_B64_URL_SAFE;
     switch (aPaddingPolicy) {
       case Base64URLDecodePaddingPolicy::Require:
@@ -759,7 +772,6 @@ nsresult Base64URLDecode(const nsACString& aBase64,
         fbFlags |= FB_B64_PAD_REJECT;
         break;
     }
-    uint64_t outLen = 0;
     const int32_t rc = fb_base64_decode(
         reinterpret_cast<const uint8_t*>(aBase64.BeginReading()),
         aBase64.Length(), aBinary.Elements(), binaryLen, fbFlags, &outLen);
@@ -824,11 +836,19 @@ nsresult Base64URLEncode(uint32_t aBinaryLen, const uint8_t* aBinary,
 
 #ifdef MOZ_FIREBLOOD_GECKO
   {
+    uint64_t outLen = 0;
+    if (aPaddingPolicy == Base64URLEncodePaddingPolicy::Omit &&
+        fb_denc_base64url_nopad_encode(
+            aBinary, aBinaryLen,
+            reinterpret_cast<uint8_t*>(handle.Elements()), base64Len,
+            &outLen) == 1) {
+      handle.Finish(static_cast<size_t>(outLen), true);
+      return NS_OK;
+    }
     uint32_t fbFlags = FB_B64_URL_SAFE;
     if (aPaddingPolicy == Base64URLEncodePaddingPolicy::Omit) {
       fbFlags |= FB_B64_OMIT_PAD;
     }
-    uint64_t outLen = 0;
     if (fb_base64_encode(aBinary, aBinaryLen,
                          reinterpret_cast<uint8_t*>(handle.Elements()),
                          base64Len, fbFlags, &outLen) == FB_OK) {

@@ -660,11 +660,19 @@ LocaleService::SetRequestedLocales(const nsTArray<nsCString>& aRequested) {
     uint8_t fbCanonBuf[128];
     uint64_t fbCanonLen = 0;
     bool fbOk = !locale.IsEmpty() && locale.Length() <= sizeof(fbCanonBuf) &&
-                fb_langid_canonicalize(
+                fb_oxilang_normalize(
                     reinterpret_cast<const uint8_t*>(locale.BeginReading()),
                     locale.Length(), fbCanonBuf, sizeof(fbCanonBuf),
-                    &fbCanonLen) == 0 &&
+                    &fbCanonLen) == 1 &&
                 fbCanonLen > 0 && fbCanonLen <= sizeof(fbCanonBuf);
+    if (!fbOk) {
+      fbOk = !locale.IsEmpty() && locale.Length() <= sizeof(fbCanonBuf) &&
+             fb_langid_canonicalize(
+                 reinterpret_cast<const uint8_t*>(locale.BeginReading()),
+                 locale.Length(), fbCanonBuf, sizeof(fbCanonBuf),
+                 &fbCanonLen) == 0 &&
+             fbCanonLen > 0 && fbCanonLen <= sizeof(fbCanonBuf);
+    }
     if (fbOk) {
       locale.Assign(reinterpret_cast<const char*>(fbCanonBuf),
                     static_cast<uint32_t>(fbCanonLen));

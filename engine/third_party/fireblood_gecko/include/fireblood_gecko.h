@@ -4843,6 +4843,237 @@ int32_t fb_bitset_is_subset_bytes(
     const uint8_t *b_ptr,
     uint64_t b_len);
 
+/* ============================================================================
+ * Section 59: Wave 34 — fluent_bundle, minidump_hdr, data_encoding,
+ * elf_parser, rustc_demangle, glob_match, oxilangtag, macho_pe_hdr
+ * (32 exports -> 226 modules / 740 fb_* T symbols)
+ * ============================================================================ */
+
+/* fluent_bundle */
+int32_t fb_ftl_bundle_msg_count(
+    const uint8_t *locale_ptr,
+    uint64_t locale_len,
+    const uint8_t *ftl_ptr,
+    uint64_t ftl_len,
+    uint64_t *out_count);
+
+int32_t fb_ftl_bundle_term_count(
+    const uint8_t *locale_ptr,
+    uint64_t locale_len,
+    const uint8_t *ftl_ptr,
+    uint64_t ftl_len,
+    uint64_t *out_count);
+
+int32_t fb_ftl_bundle_has_message(
+    const uint8_t *locale_ptr,
+    uint64_t locale_len,
+    const uint8_t *ftl_ptr,
+    uint64_t ftl_len,
+    const uint8_t *id_ptr,
+    uint64_t id_len);
+
+int32_t fb_ftl_bundle_format_message(
+    const uint8_t *locale_ptr,
+    uint64_t locale_len,
+    const uint8_t *ftl_ptr,
+    uint64_t ftl_len,
+    const uint8_t *id_ptr,
+    uint64_t id_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* minidump_hdr */
+int32_t fb_mdmp_parse_counts(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_streams,
+    uint32_t *out_modules,
+    uint32_t *out_threads);
+
+int32_t fb_mdmp_parse_sysinfo(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint16_t *out_arch,
+    uint8_t *out_cpus);
+
+int32_t fb_mdmp_parse_exception(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_tid,
+    uint32_t *out_code,
+    uint64_t *out_addr);
+
+int32_t fb_mdmp_first_module_name(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* data_encoding */
+int32_t fb_denc_base32_nopad_encode(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_denc_base32_nopad_decode(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_denc_base64url_nopad_encode(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_denc_base64url_nopad_decode(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* elf_parser */
+int32_t fb_elf_parse_header(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint16_t *out_machine,
+    uint8_t *out_is64,
+    uint64_t *out_entry);
+
+int32_t fb_elf_find_section_range(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    const uint8_t *name_ptr,
+    uint64_t name_len,
+    uint64_t *out_offset,
+    uint64_t *out_size);
+
+int32_t fb_elf_extract_build_id(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_elf_dt_needed_joined(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* rustc_demangle */
+int32_t fb_rdem_classify(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_rdem_demangle(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_rdem_demangle_with_hash(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t show_hash,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_rdem_try_demangle(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* glob_match */
+int32_t fb_glob_is_valid(
+    const uint8_t *pat_ptr,
+    uint64_t pat_len);
+
+int32_t fb_glob_matches(
+    const uint8_t *pat_ptr,
+    uint64_t pat_len,
+    const uint8_t *text_ptr,
+    uint64_t text_len);
+
+int32_t fb_glob_matches_ci(
+    const uint8_t *pat_ptr,
+    uint64_t pat_len,
+    const uint8_t *text_ptr,
+    uint64_t text_len);
+
+int32_t fb_glob_escape(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* oxilangtag */
+int32_t fb_oxilang_validate(
+    const uint8_t *tag_ptr,
+    uint64_t tag_len);
+
+int32_t fb_oxilang_normalize(
+    const uint8_t *tag_ptr,
+    uint64_t tag_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_oxilang_primary(
+    const uint8_t *tag_ptr,
+    uint64_t tag_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_oxilang_region(
+    const uint8_t *tag_ptr,
+    uint64_t tag_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* macho_pe_hdr */
+int32_t fb_macho_parse_uuid(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_macho_fat_arch_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_count);
+
+int32_t fb_pe_parse_header(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint16_t *out_machine,
+    uint8_t *out_is64,
+    uint16_t *out_sections);
+
+int32_t fb_pe_extract_rsds_debug_id(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
