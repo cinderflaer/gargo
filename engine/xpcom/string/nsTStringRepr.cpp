@@ -239,6 +239,14 @@ static FloatT ParseFloatingPoint(const nsTStringRepr<CharT>& aString,
           *aErrorCode = std::isfinite(fbVal) ? NS_OK : NS_ERROR_ILLEGAL_VALUE;
           return fbVal;
         }
+        double fbLexVal = 0.0;
+        if (fb_mozilla_ml_parse_f64(
+                reinterpret_cast<const uint8_t*>(aString.Data()),
+                aString.Length(), &fbLexVal) == 1) {
+          *aErrorCode =
+              std::isfinite(fbLexVal) ? NS_OK : NS_ERROR_ILLEGAL_VALUE;
+          return fbLexVal;
+        }
       }
     }
   }

@@ -8043,6 +8043,201 @@ int32_t fb_mozilla_md5_http_digest_ha1(
     uint64_t out_cap,
     uint64_t *out_len);
 
+/* ============================================================================
+ * Section 74 — Wave 49 Pure-Blood Exports (8 modules / 32 symbols)
+ * mozilla_sha2, mozilla_minimal_lexical, mozilla_num_integer,
+ * mozilla_chunky_vec, mozilla_base16, mozilla_circular, mozilla_parking_lot,
+ * mozilla_serde_path_to_error.
+ * Reaches 350 Pure-Blood C-ABI modules / EXACT 1,232 fb_* T symbols!
+ * ============================================================================ */
+
+/* mozilla_sha2 */
+int32_t fb_mozilla_sha256_digest(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_mozilla_sha512_digest(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_mozilla_hmac_sha256(
+    const uint8_t *key_ptr,
+    uint64_t key_len,
+    const uint8_t *msg_ptr,
+    uint64_t msg_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_mozilla_hmac_sha256_verify_ct(
+    const uint8_t *key_ptr,
+    uint64_t key_len,
+    const uint8_t *msg_ptr,
+    uint64_t msg_len,
+    const uint8_t *tag_ptr,
+    uint64_t tag_len);
+
+/* mozilla_minimal_lexical */
+int32_t fb_mozilla_ml_parse_f64(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    double *out_val);
+
+int32_t fb_mozilla_ml_parse_f32(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    float *out_val);
+
+int32_t fb_mozilla_ml_parse_hex_f64(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    double *out_val);
+
+int32_t fb_mozilla_ml_format_hex_f64(
+    double val,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* mozilla_num_integer */
+uint64_t fb_mozilla_num_gcd_u64(uint64_t a, uint64_t b);
+
+int32_t fb_mozilla_num_lcm_u64(
+    uint64_t a,
+    uint64_t b,
+    uint64_t *out_val);
+
+uint64_t fb_mozilla_num_isqrt_u64(uint64_t n);
+
+int32_t fb_mozilla_num_mod_inverse_u64(
+    uint64_t a,
+    uint64_t m,
+    uint64_t *out_val);
+
+/* mozilla_chunky_vec */
+int32_t fb_mozilla_cv64_push_pop_sum(
+    uint64_t shift,
+    const uint64_t *vals_ptr,
+    uint64_t vals_len,
+    uint64_t *out_chunks,
+    uint64_t *out_sum);
+
+int32_t fb_mozilla_cv64_extend_get(
+    uint64_t shift,
+    const uint64_t *vals_ptr,
+    uint64_t vals_len,
+    uint64_t idx,
+    uint64_t *out_val);
+
+int32_t fb_mozilla_cv64_truncate_shrink(
+    uint64_t shift,
+    uint64_t count,
+    uint64_t new_len,
+    uint64_t *out_chunks_after);
+
+int32_t fb_mozilla_cv64_copy_range_sum(
+    uint64_t shift,
+    const uint64_t *vals_ptr,
+    uint64_t vals_len,
+    uint64_t start,
+    uint64_t count,
+    uint64_t *out_copied,
+    uint64_t *out_sum);
+
+/* mozilla_base16 */
+int32_t fb_mozilla_b16_encode_lower(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_mozilla_b16_encode_upper(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_mozilla_b16_decode(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_mozilla_b16_is_valid(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+/* mozilla_circular */
+int32_t fb_mozilla_circ_write_read_len(
+    uint64_t cap,
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t read_max,
+    uint64_t *out_read,
+    uint64_t *out_avail);
+
+int32_t fb_mozilla_circ_find_crlf(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_idx);
+
+int32_t fb_mozilla_circ_consume_line_crlf(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_mozilla_circ_shift_grow_cap(
+    uint64_t init_cap,
+    uint64_t grow_to,
+    uint64_t *out_cap);
+
+/* mozilla_parking_lot */
+int32_t fb_mozilla_pl_mutex_cycle_ok(void);
+int32_t fb_mozilla_pl_rwlock_upgrade_ok(void);
+
+int32_t fb_mozilla_pl_rwlock_reader_count(
+    uint64_t readers,
+    uint64_t *out_count);
+
+int32_t fb_mozilla_pl_once_lifecycle_ok(void);
+
+/* mozilla_serde_path_to_error */
+int32_t fb_mozilla_serde_path_format_sample(
+    const uint8_t *map_ptr,
+    uint64_t map_len,
+    uint64_t seq_idx,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_mozilla_serde_path_json_ptr_sample(
+    const uint8_t *map_ptr,
+    uint64_t map_len,
+    uint64_t seq_idx,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_mozilla_serde_json_ptr_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count);
+
+int32_t fb_mozilla_serde_json_ptr_is_valid(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

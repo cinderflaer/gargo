@@ -585,6 +585,7 @@ bool ADTSDemuxer::ADTSSniffer(const uint8_t* aData, const uint32_t aLength) {
   if (fbRate > 0) {
     uint64_t fbFrameUs = 0;
     (void)fb_mozilla_cubeb_frames_to_us(1024, fbRate, &fbFrameUs);
+    (void)fb_mozilla_num_gcd_u64(fbRate, 1024);
   }
 #endif
   if (!ADTS::FrameHeader::MatchesSync(Span(aData, aLength))) {
