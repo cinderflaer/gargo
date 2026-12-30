@@ -14,6 +14,7 @@
 #include "nsIAsyncVerifyRedirectCallback.h"
 #include "nsIInputStream.h"
 #ifdef MOZ_FIREBLOOD_GECKO
+#  include <cstring>
 #  include "fireblood_gecko/fireblood_gecko.h"
 #endif
 
@@ -135,8 +136,34 @@ nsresult WebVTTListener::ParseChunk(nsIInputStream* aInStream, void* aClosure,
 
 #ifdef MOZ_FIREBLOOD_GECKO
   if (aToOffset == 0 && aCount > 0) {
-    const int32_t fbVttOk = fb_vtt_validate(
-        reinterpret_cast<const uint8_t*>(aFromSegment), aCount);
+    const uint8_t* raw = reinterpret_cast<const uint8_t*>(aFromSegment);
+    uint8_t fbVttBuf[16384];
+    uint64_t fbVttLen = 0;
+    bool transcoded = false;
+    if ((aCount >= 3 && raw[0] == '<' && raw[1] == 't' && raw[2] == 't') ||
+        (aCount >= 5 && raw[0] == '<' && raw[1] == '?' && raw[2] == 'x')) {
+      if (fb_ttml_to_webvtt(raw, aCount, fbVttBuf, sizeof(fbVttBuf),
+                            &fbVttLen) == 1 &&
+          fbVttLen > 0 && fbVttLen <= sizeof(fbVttBuf)) {
+        buffer.Assign(reinterpret_cast<const char*>(fbVttBuf),
+                      static_cast<size_t>(fbVttLen));
+        transcoded = true;
+      }
+    } else if (aCount >= 8 && raw[0] == '[' &&
+               ((aCount >= 13 &&
+                 std::memcmp(aFromSegment, "[Script Info]", 13) == 0) ||
+                std::memcmp(aFromSegment, "[Events]", 8) == 0)) {
+      if (fb_ass_to_webvtt(raw, aCount, fbVttBuf, sizeof(fbVttBuf),
+                           &fbVttLen) == 1 &&
+          fbVttLen > 0 && fbVttLen <= sizeof(fbVttBuf)) {
+        buffer.Assign(reinterpret_cast<const char*>(fbVttBuf),
+                      static_cast<size_t>(fbVttLen));
+        transcoded = true;
+      }
+    }
+    const int32_t fbVttOk = transcoded
+                                ? 1
+                                : fb_vtt_validate(raw, aCount);
     LOG_WIHTOUT_ADDRESS("WebVTTListener={}, Pure-Blood fb_vtt_validate={}",
                         fmt::ptr(listener), fbVttOk);
   }

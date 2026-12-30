@@ -479,6 +479,17 @@ void nsUnknownDecoder::DetermineContentType(nsIRequest* aRequest) {
         return;
       }
     }
+    if (testDataLen >= 189) {
+      uint64_t fbSyncOff = 0;
+      if (fb_mpts_find_sync(reinterpret_cast<const uint8_t*>(testData),
+                            testDataLen, &fbSyncOff) == 1 &&
+          fbSyncOff < testDataLen && testDataLen - fbSyncOff > 188 &&
+          static_cast<uint8_t>(testData[fbSyncOff + 188]) == 0x47u) {
+        MutexAutoLock lock(mMutex);
+        mContentType.AssignLiteral("video/mp2t");
+        return;
+      }
+    }
   }
 #endif
   uint32_t i;

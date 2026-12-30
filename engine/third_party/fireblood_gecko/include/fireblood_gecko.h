@@ -5547,6 +5547,256 @@ int32_t fb_tstr8_parse_u64(
     uint64_t src_len,
     uint64_t *out_val);
 
+/* =========================================================================
+ * Section 62: Wave 37 (9 modules, 36 exports -> 254 modules / 842 fb_* API + 5 shims = 847 T)
+ *   crlite_cascade, chardetng, breakpad_symbols, ryu_dtoa, media_mpeg_ts,
+ *   utf8_path, media_ass_ssa, humantime_dur, media_ttml_imsc
+ * ========================================================================= */
+
+/* crlite_cascade */
+int32_t fb_crlite_murmurhash3_x86_32(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t seed,
+    uint32_t *out_hash);
+
+int32_t fb_crlite_cascade_has(
+    const uint8_t *cascade_ptr,
+    uint64_t cascade_len,
+    const uint8_t *entry_ptr,
+    uint64_t entry_len);
+
+int32_t fb_crlite_crl_revoked_count(
+    const uint8_t *der_ptr,
+    uint64_t der_len,
+    uint64_t *out_count);
+
+int32_t fb_crlite_crl_is_revoked(
+    const uint8_t *der_ptr,
+    uint64_t der_len,
+    const uint8_t *serial_ptr,
+    uint64_t serial_len);
+
+/* chardetng */
+int32_t fb_chdet_detect(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    const uint8_t *tld_ptr,
+    uint64_t tld_len,
+    uint8_t allow_utf8,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_chdet_classify_tld(
+    const uint8_t *tld_ptr,
+    uint64_t tld_len);
+
+int32_t fb_chdet_is_utf8(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    const uint8_t *tld_ptr,
+    uint64_t tld_len);
+
+int32_t fb_chdet_feed_guess(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    const uint8_t *tld_ptr,
+    uint64_t tld_len,
+    uint8_t allow_utf8,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* breakpad_symbols */
+int32_t fb_bpsym_func_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count);
+
+int32_t fb_bpsym_module_id(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_bpsym_lookup_name(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t rel_addr,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_bpsym_lookup_line(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t rel_addr,
+    uint32_t *out_line,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* ryu_dtoa */
+int32_t fb_ryu_format_f64(
+    double val,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_ryu_format_f64_ecma(
+    double val,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_ryu_format_f32(
+    float val,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_ryu_format_f64_raw(
+    double val,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* media_mpeg_ts */
+int32_t fb_mpts_crc32(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_crc);
+
+int32_t fb_mpts_find_sync(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_offset);
+
+int32_t fb_mpts_demux_pes_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    int32_t target_pid,
+    uint64_t *out_count);
+
+int32_t fb_mpts_demux_pmt_stream_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count);
+
+/* utf8_path */
+int32_t fb_upath_normalize(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_upath_join(
+    const uint8_t *base_ptr,
+    uint64_t base_len,
+    const uint8_t *other_ptr,
+    uint64_t other_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_upath_extension(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_upath_relative_from(
+    const uint8_t *target_ptr,
+    uint64_t target_len,
+    const uint8_t *base_ptr,
+    uint64_t base_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* media_ass_ssa */
+int32_t fb_ass_strip_tags(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_ass_parse_color(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_rgba);
+
+int32_t fb_ass_cue_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count);
+
+int32_t fb_ass_to_webvtt(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* humantime_dur */
+int32_t fb_htime_parse_duration(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_secs,
+    uint32_t *out_nanos);
+
+int32_t fb_htime_format_duration(
+    uint64_t secs,
+    uint32_t nanos,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_htime_parse_rfc3339(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_secs,
+    uint32_t *out_nanos);
+
+int32_t fb_htime_format_rfc3339_nanos(
+    uint64_t secs,
+    uint32_t nanos,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* media_ttml_imsc */
+int32_t fb_ttml_cue_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count);
+
+int32_t fb_ttml_parse_time_ms(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t frame_rate,
+    uint32_t tick_rate,
+    uint64_t *out_ms);
+
+int32_t fb_ttml_decode_entities(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_ttml_to_webvtt(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
