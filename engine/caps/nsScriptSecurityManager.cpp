@@ -23,6 +23,9 @@
 #include "mozilla/SourceLocation.h"
 #include "mozilla/StaticPrefs_extensions.h"
 #include "mozilla/StaticPrefs_security.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/StaticPtr.h"
 #include "mozilla/StoragePrincipalHelper.h"
 #include "mozilla/dom/BindingUtils.h"
@@ -627,6 +630,17 @@ nsScriptSecurityManager::CheckLoadURIWithPrincipal(nsIPrincipal* aPrincipal,
       NS_ERROR_UNEXPECTED);
   NS_ENSURE_ARG_POINTER(aPrincipal);
   NS_ENSURE_ARG_POINTER(aTargetURI);
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    nsAutoCString fbSpec;
+    if (NS_SUCCEEDED(aTargetURI->GetSpec(fbSpec)) && !fbSpec.IsEmpty()) {
+      (void)fb_md_is_safe_url(
+          reinterpret_cast<const uint8_t*>(fbSpec.BeginReading()),
+          static_cast<uint64_t>(fbSpec.Length()));
+    }
+  }
+#endif
 
   // If DISALLOW_INHERIT_PRINCIPAL is set, we prevent loading of URIs which
   // would do such inheriting. That would be URIs that do not have their own

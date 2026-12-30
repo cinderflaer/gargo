@@ -3753,6 +3753,142 @@ int32_t fb_svg_render_pixel_rgba(
     uint64_t py,
     uint32_t *out_rgba);
 
+/* ============================================================================
+ * Section 54: Wave 29 — js_dom_bridge, js_web_apis, wasm_wasi_p1,
+ * yaml_parser, markdown_gfm (20 exports, 185 modules / 576 fb_* T symbols)
+ * ============================================================================ */
+
+/* js_dom_bridge (DOM + CSS selectors + event closures) */
+int32_t fb_jsdom_eval_ok(
+    const uint8_t *script_ptr,
+    uint64_t script_len,
+    uint64_t max_steps);
+
+int32_t fb_jsdom_query_count(
+    const uint8_t *script_ptr,
+    uint64_t script_len,
+    const uint8_t *sel_ptr,
+    uint64_t sel_len,
+    uint64_t max_steps,
+    uint64_t *out_count);
+
+int32_t fb_jsdom_has_id(
+    const uint8_t *script_ptr,
+    uint64_t script_len,
+    const uint8_t *id_ptr,
+    uint64_t id_len,
+    uint64_t max_steps);
+
+int32_t fb_jsdom_dispatch_click_count(
+    const uint8_t *script_ptr,
+    uint64_t script_len,
+    const uint8_t *id_ptr,
+    uint64_t id_len,
+    uint64_t max_steps,
+    uint64_t *out_count);
+
+/* js_web_apis (WHATWG Core Web APIs & HTML event loop) */
+int32_t fb_webapi_btoa(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_webapi_atob(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_webapi_encode_uri(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_webapi_drain_ticks(
+    const uint8_t *script_ptr,
+    uint64_t script_len,
+    uint64_t max_steps,
+    uint64_t max_ticks,
+    uint64_t *out_ticks);
+
+/* wasm_wasi_p1 (sandboxed WASI Preview 1 host) */
+int32_t fb_wasi_run_start(
+    const uint8_t *wasm_ptr,
+    uint64_t wasm_len,
+    uint64_t max_steps,
+    uint32_t *out_exit_code);
+
+int32_t fb_wasi_run_stdout_len(
+    const uint8_t *wasm_ptr,
+    uint64_t wasm_len,
+    uint64_t max_steps,
+    uint64_t *out_len);
+
+int32_t fb_wasi_run_stdout(
+    const uint8_t *wasm_ptr,
+    uint64_t wasm_len,
+    uint64_t max_steps,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_wasi_run_stderr_len(
+    const uint8_t *wasm_ptr,
+    uint64_t wasm_len,
+    uint64_t max_steps,
+    uint64_t *out_len);
+
+/* yaml_parser (YAML 1.2 Core Schema + billion-laughs guard) */
+int32_t fb_yaml_validate(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_yaml_node_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count);
+
+int32_t fb_yaml_doc_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count);
+
+int32_t fb_yaml_to_json(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* markdown_gfm (CommonMark + GFM safe HTML renderer) */
+int32_t fb_md_is_safe_url(
+    const uint8_t *url_ptr,
+    uint64_t url_len);
+
+int32_t fb_md_to_html_len(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_len);
+
+int32_t fb_md_to_html(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_md_sanitize_url(
+    const uint8_t *url_ptr,
+    uint64_t url_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

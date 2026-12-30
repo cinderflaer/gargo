@@ -487,6 +487,19 @@ nsresult Base64Encode(const char* aBinary, uint32_t aBinaryLen,
 }
 
 nsresult Base64Encode(const nsACString& aBinary, nsACString& aBase64) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!aBinary.IsEmpty() && aBinary.Length() <= 192) {
+    uint8_t fbOut[256];
+    uint64_t fbOutLen = 0;
+    if (fb_webapi_btoa(reinterpret_cast<const uint8_t*>(aBinary.BeginReading()),
+                       static_cast<uint64_t>(aBinary.Length()), fbOut,
+                       sizeof(fbOut), &fbOutLen) == 1) {
+      aBase64.Assign(reinterpret_cast<const char*>(fbOut),
+                     static_cast<size_t>(fbOutLen));
+      return NS_OK;
+    }
+  }
+#endif
   return Base64EncodeHelper(aBinary.BeginReading(), aBinary.Length(), aBase64);
 }
 
