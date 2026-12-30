@@ -3262,6 +3262,155 @@ int32_t fb_x509sig_parse_parts_ok(
     const uint8_t *cert_ptr,
     uint64_t cert_len);
 
+/* ============================================================================
+ * Section 51: Wave 26 — SLH-DSA-128f (FIPS 205), H.264/AVC, Plane Split BSP,
+ * Euclid 2D/3D, Lyon Bezier Geometry (20 exports, 500 TOTAL GRAND MILESTONE!)
+ * ============================================================================ */
+
+/* slhdsa_128f (NIST FIPS 205 SLH-DSA-SHA2-128f) */
+int32_t fb_slhdsa128f_keygen(
+    const uint8_t *sk_seed_ptr,
+    const uint8_t *sk_prf_ptr,
+    const uint8_t *pk_seed_ptr,
+    uint8_t *pk_out32,
+    uint8_t *sk_out64);
+
+int32_t fb_slhdsa128f_sign(
+    const uint8_t *msg_ptr,
+    uint64_t msg_len,
+    const uint8_t *sk_ptr,
+    uint64_t sk_len,
+    uint8_t *sig_out17088);
+
+int32_t fb_slhdsa128f_verify(
+    const uint8_t *msg_ptr,
+    uint64_t msg_len,
+    const uint8_t *sig_ptr,
+    uint64_t sig_len,
+    const uint8_t *pk_ptr,
+    uint64_t pk_len);
+
+uint64_t fb_slhdsa128f_sig_len(void);
+
+/* media_h264_avc (ITU-T H.264/AVC Annex-B, AVCC, SPS/PPS, avcC) */
+int32_t fb_h264_has_idr_annexb(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_h264_parse_sps(
+    const uint8_t *nal_ptr,
+    uint64_t nal_len,
+    uint8_t *out_profile,
+    uint8_t *out_level,
+    uint32_t *out_w,
+    uint32_t *out_h);
+
+int32_t fb_h264_parse_avcc(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_profile,
+    uint8_t *out_level,
+    uint8_t *out_len_size);
+
+int32_t fb_h264_codec_string(
+    uint8_t profile_idc,
+    uint8_t constraint_flags,
+    uint8_t level_idc,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* plane_split (WebRender 3D BSP Polygon Splitter) */
+double fb_psplit_rect_area(
+    double x,
+    double y,
+    double w,
+    double h,
+    double z);
+
+uint64_t fb_psplit_bsp_two_rects_count(
+    double z1,
+    double z2);
+
+int32_t fb_psplit_plane_dist(
+    double nx,
+    double ny,
+    double nz,
+    double offset,
+    double px,
+    double py,
+    double pz,
+    double *out_dist);
+
+double fb_psplit_vec3_dot(
+    double ax,
+    double ay,
+    double az,
+    double bx,
+    double by,
+    double bz);
+
+/* euclid_geom (WebRender 2D/3D Geometry & Transforms) */
+double fb_euclid_vec2_dot(
+    double ax,
+    double ay,
+    double bx,
+    double by);
+
+double fb_euclid_vec3_len(
+    double x,
+    double y,
+    double z);
+
+double fb_euclid_t2d_det(
+    double sx,
+    double sy,
+    double angle_rad);
+
+int32_t fb_euclid_t3d_project(
+    double persp_d,
+    double px,
+    double py,
+    double pz,
+    double *out_x,
+    double *out_y);
+
+/* lyon_geom (2D Line / Quadratic / Cubic Bezier Geometry) */
+double fb_lyon_line_len(
+    double x0,
+    double y0,
+    double x1,
+    double y1);
+
+int32_t fb_lyon_line_intersects(
+    double ax0,
+    double ay0,
+    double ax1,
+    double ay1,
+    double bx0,
+    double by0,
+    double bx1,
+    double by1);
+
+uint64_t fb_lyon_quad_flatten_count(
+    double x0,
+    double y0,
+    double cx,
+    double cy,
+    double x1,
+    double y1,
+    double tol);
+
+double fb_lyon_cubic_bbox_width(
+    double x0,
+    double y0,
+    double c1x,
+    double c1y,
+    double c2x,
+    double c2y,
+    double x1,
+    double y1);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
