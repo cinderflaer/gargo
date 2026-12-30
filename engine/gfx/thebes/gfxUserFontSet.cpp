@@ -131,6 +131,7 @@ bool gfxUserFontEntry::Matches(const nsTArray<gfxFontFaceSrc>& aFontFaceSrcList,
         kDefaultRange, sizeof(kDefaultRange) - 1,
         static_cast<uint32_t>(mFamilyName.First()));
     (void)fb_mozilla_half_f32_to_f16(mSizeAdjust);
+    (void)fb_mozilla_wn_mat3x2_det(mSizeAdjust, 0.0f, 0.0f, mSizeAdjust);
     (void)fb_mozilla_wgpu_max_mips_2d(256u, 256u);
     (void)fb_mozilla_cd_select_simd_tier(0u);
     if (fbCovers == 1 && LOG_ENABLED()) {

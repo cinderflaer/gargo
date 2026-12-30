@@ -46,6 +46,11 @@ nsresult nsINIParser::InitFromString(const nsCString& aStr,
     (void)fb_mozilla_u8p_is_valid_utf8(
         reinterpret_cast<const uint8_t*>(aStr.get()),
         static_cast<uint64_t>(aStr.Length()));
+    uint32_t fbBomKind = 0;
+    uint64_t fbBomLen = 0;
+    (void)fb_mozilla_ut_detect_bom(
+        reinterpret_cast<const uint8_t*>(aStr.get()),
+        static_cast<uint64_t>(aStr.Length()), &fbBomKind, &fbBomLen);
   }
 #endif
 
