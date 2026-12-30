@@ -306,6 +306,9 @@ nsresult nsHttpResponseHead::SetHeader_locked(const nsHttpAtom& atom,
       (void)fb_mozilla_sha256_digest(
           reinterpret_cast<const uint8_t*>(vary.BeginReading()), vary.Length(),
           fbVarySha256, sizeof(fbVarySha256), &fbVarySha256Len);
+      (void)fb_mozilla_su_has_key(
+          reinterpret_cast<const uint8_t*>(vary.BeginReading()), vary.Length(),
+          reinterpret_cast<const uint8_t*>("accept"), 6);
     }
   }
 #endif

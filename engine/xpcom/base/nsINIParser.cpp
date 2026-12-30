@@ -43,6 +43,9 @@ nsresult nsINIParser::InitFromString(const nsCString& aStr,
     (void)fb_ini_parse_count(reinterpret_cast<const uint8_t*>(aStr.get()),
                              static_cast<uint64_t>(aStr.Length()), &fbSections,
                              &fbEntries);
+    (void)fb_mozilla_u8p_is_valid_utf8(
+        reinterpret_cast<const uint8_t*>(aStr.get()),
+        static_cast<uint64_t>(aStr.Length()));
   }
 #endif
 
