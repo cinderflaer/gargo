@@ -240,6 +240,33 @@ nsresult nsHttpResponseHead::SetHeader_locked(const nsHttpAtom& atom,
           reinterpret_cast<const uint8_t*>(lk.BeginReading()), lk.Length(),
           &fbLinks);
     }
+  } else if (atom == nsHttp::Alternate_Service) {
+    const nsACString& alt = mHeaders.PeekHeader(atom);
+    if (!alt.IsEmpty()) {
+      uint16_t fbPort = 0;
+      uint64_t fbMaxAge = 0;
+      (void)fb_altsvc_select_h3_port(
+          reinterpret_cast<const uint8_t*>(alt.BeginReading()), alt.Length(),
+          &fbPort, &fbMaxAge);
+    }
+  } else if (atom == nsHttp::Cross_Origin_Opener_Policy) {
+    const nsACString& coop = mHeaders.PeekHeader(atom);
+    if (!coop.IsEmpty()) {
+      (void)fb_iso_coop_code(
+          reinterpret_cast<const uint8_t*>(coop.BeginReading()), coop.Length());
+    }
+  } else if (atom == nsHttp::Cross_Origin_Embedder_Policy) {
+    const nsACString& coep = mHeaders.PeekHeader(atom);
+    if (!coep.IsEmpty()) {
+      (void)fb_iso_coep_code(
+          reinterpret_cast<const uint8_t*>(coep.BeginReading()), coep.Length());
+    }
+  } else if (atom == nsHttp::Cross_Origin_Resource_Policy) {
+    const nsACString& corp = mHeaders.PeekHeader(atom);
+    if (!corp.IsEmpty()) {
+      (void)fb_iso_corp_code(
+          reinterpret_cast<const uint8_t*>(corp.BeginReading()), corp.Length());
+    }
   }
 #endif
 

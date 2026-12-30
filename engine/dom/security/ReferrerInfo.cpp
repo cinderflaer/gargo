@@ -162,6 +162,31 @@ ReferrerPolicy ReferrerInfo::ReferrerPolicyFromHeaderString(
         reinterpret_cast<const uint8_t*>(utf8.BeginReading()),
         static_cast<uint64_t>(utf8.Length()));
     if (fbPolicy < 0) {
+      const int32_t fbRp = fb_refpol_parse_code(
+          reinterpret_cast<const uint8_t*>(utf8.BeginReading()),
+          static_cast<uint64_t>(utf8.Length()));
+      switch (fbRp) {
+        case 0:
+          return ReferrerPolicy::No_referrer;
+        case 1:
+          return ReferrerPolicy::No_referrer_when_downgrade;
+        case 2:
+          return ReferrerPolicy::Origin;
+        case 3:
+          return ReferrerPolicy::Origin_when_cross_origin;
+        case 4:
+          return ReferrerPolicy::Same_origin;
+        case 5:
+          return ReferrerPolicy::Strict_origin;
+        case 6:
+          return ReferrerPolicy::Strict_origin_when_cross_origin;
+        case 7:
+          return ReferrerPolicy::Unsafe_url;
+        default:
+          break;
+      }
+    }
+    if (fbPolicy < 0) {
       fbPolicy = fb_fetch_referrer_policy_parse(
           reinterpret_cast<const uint8_t*>(utf8.BeginReading()),
           static_cast<uint64_t>(utf8.Length()));

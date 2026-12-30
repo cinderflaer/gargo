@@ -6253,6 +6253,222 @@ int32_t fb_hlink_decode_ext_value(
     uint64_t out_cap,
     uint64_t *out_len);
 
+/* =========================================================================
+ * Section 65: Wave 40 (8 modules, 32 exports -> 279 modules / 947 fb_* T)
+ *   net_http_alt_svc, wgpu_range_alloc, sec_coop_coep_corp, range_map,
+ *   seahash64, toml_writer, stylo_uluru, sec_referrer_policy
+ * ========================================================================= */
+
+/* net_http_alt_svc */
+int32_t fb_altsvc_is_clear(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_altsvc_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count);
+
+int32_t fb_altsvc_select_h3_port(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint16_t *out_port,
+    uint64_t *out_max_age);
+
+int32_t fb_altsvc_roundtrip(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* wgpu_range_alloc */
+int32_t fb_ralloc_alloc_once(
+    uint64_t pool_len,
+    uint64_t req_len,
+    uint64_t align,
+    uint64_t *out_start,
+    uint64_t *out_end);
+
+int32_t fb_ralloc_two_step_largest(
+    uint64_t pool_len,
+    uint64_t a_len,
+    uint64_t b_len,
+    uint8_t free_first,
+    uint64_t *out_largest);
+
+int32_t fb_ralloc_validate_pair(
+    uint64_t pool_len,
+    uint64_t a_len,
+    uint64_t b_len);
+
+int32_t fb_ralloc_grow_check(
+    uint64_t initial_end,
+    uint64_t used_len,
+    uint64_t new_end);
+
+/* sec_coop_coep_corp */
+int32_t fb_iso_coop_code(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_iso_coep_code(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_iso_corp_code(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_iso_is_cross_origin_isolated(
+    const uint8_t *coop_ptr,
+    uint64_t coop_len,
+    const uint8_t *coep_ptr,
+    uint64_t coep_len);
+
+/* range_map */
+int32_t fb_rmap_insert_count(
+    const uint64_t *starts_ptr,
+    const uint64_t *ends_ptr,
+    const int64_t *vals_ptr,
+    uint64_t count,
+    uint64_t *out_merged_len);
+
+int32_t fb_rmap_covered_len(
+    const uint64_t *starts_ptr,
+    const uint64_t *ends_ptr,
+    uint64_t count,
+    uint64_t *out_total);
+
+int32_t fb_rmap_gap_count(
+    const uint64_t *starts_ptr,
+    const uint64_t *ends_ptr,
+    uint64_t count,
+    uint64_t outer_start,
+    uint64_t outer_end,
+    uint64_t *out_gaps);
+
+int32_t fb_rmap_lookup_key(
+    const uint64_t *starts_ptr,
+    const uint64_t *ends_ptr,
+    const int64_t *vals_ptr,
+    uint64_t count,
+    uint64_t key,
+    int64_t *out_val);
+
+/* seahash64 */
+int32_t fb_seahash_hash(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_hash);
+
+int32_t fb_seahash_hash_seeded(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t k1,
+    uint64_t k2,
+    uint64_t k3,
+    uint64_t k4,
+    uint64_t *out_hash);
+
+uint64_t fb_seahash_diffuse(uint64_t x);
+
+int32_t fb_seahash_stream_hash(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t chunk_len,
+    uint64_t *out_hash);
+
+/* toml_writer */
+int32_t fb_tomlw_kv_str(
+    const uint8_t *key_ptr,
+    uint64_t key_len,
+    const uint8_t *val_ptr,
+    uint64_t val_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_tomlw_kv_i64(
+    const uint8_t *key_ptr,
+    uint64_t key_len,
+    int64_t val,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_tomlw_kv_bool(
+    const uint8_t *key_ptr,
+    uint64_t key_len,
+    uint8_t val,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_tomlw_table_header(
+    const uint8_t *name_ptr,
+    uint64_t name_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* stylo_uluru */
+int32_t fb_uluru_kv_simulate(
+    uint64_t cap,
+    const uint64_t *keys_ptr,
+    const int64_t *vals_ptr,
+    uint64_t count,
+    uint64_t query_key,
+    int64_t *out_val);
+
+int32_t fb_uluru_kv_eviction_count(
+    uint64_t cap,
+    const uint64_t *keys_ptr,
+    uint64_t count,
+    uint64_t *out_evicted);
+
+int32_t fb_uluru_kv_front_key(
+    uint64_t cap,
+    const uint64_t *keys_ptr,
+    const int64_t *vals_ptr,
+    uint64_t count,
+    uint64_t *out_key,
+    int64_t *out_val);
+
+int32_t fb_uluru_kv_validate_seq(
+    uint64_t cap,
+    const uint64_t *keys_ptr,
+    uint64_t count);
+
+/* sec_referrer_policy */
+int32_t fb_refpol_parse_code(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_refpol_name(
+    int32_t code,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_refpol_strip_url(
+    const uint8_t *url_ptr,
+    uint64_t url_len,
+    uint8_t origin_only,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_refpol_determine(
+    int32_t code,
+    const uint8_t *req_ptr,
+    uint64_t req_len,
+    const uint8_t *doc_ptr,
+    uint64_t doc_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
