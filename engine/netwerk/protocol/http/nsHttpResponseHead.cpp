@@ -225,8 +225,9 @@ nsresult nsHttpResponseHead::SetHeader_locked(const nsHttpAtom& atom,
   }
 #ifdef MOZ_FIREBLOOD_GECKO
   else if (atom == nsHttp::Content_Range) {
-    const nsACString& cr = mHeaders.PeekHeader(atom);
-    if (!cr.IsEmpty()) {
+    const char* crRaw = mHeaders.PeekHeader(atom);
+    if (crRaw && crRaw[0]) {
+      const nsDependentCString cr(crRaw);
       uint64_t fbS = 0, fbE = 0, fbT = 0;
       (void)fb_hrange_parse_content_range(
           reinterpret_cast<const uint8_t*>(cr.BeginReading()), cr.Length(),
@@ -237,16 +238,18 @@ nsresult nsHttpResponseHead::SetHeader_locked(const nsHttpAtom& atom,
           &fbUmSum);
     }
   } else if (atom == nsHttp::Link) {
-    const nsACString& lk = mHeaders.PeekHeader(atom);
-    if (!lk.IsEmpty()) {
+    const char* lkRaw = mHeaders.PeekHeader(atom);
+    if (lkRaw && lkRaw[0]) {
+      const nsDependentCString lk(lkRaw);
       uint64_t fbLinks = 0;
       (void)fb_hlink_count(
           reinterpret_cast<const uint8_t*>(lk.BeginReading()), lk.Length(),
           &fbLinks);
     }
   } else if (atom == nsHttp::Alternate_Service) {
-    const nsACString& alt = mHeaders.PeekHeader(atom);
-    if (!alt.IsEmpty()) {
+    const char* altRaw = mHeaders.PeekHeader(atom);
+    if (altRaw && altRaw[0]) {
+      const nsDependentCString alt(altRaw);
       uint16_t fbPort = 0;
       uint64_t fbMaxAge = 0;
       (void)fb_altsvc_select_h3_port(
@@ -254,26 +257,30 @@ nsresult nsHttpResponseHead::SetHeader_locked(const nsHttpAtom& atom,
           &fbPort, &fbMaxAge);
     }
   } else if (atom == nsHttp::Cross_Origin_Opener_Policy) {
-    const nsACString& coop = mHeaders.PeekHeader(atom);
-    if (!coop.IsEmpty()) {
+    const char* coopRaw = mHeaders.PeekHeader(atom);
+    if (coopRaw && coopRaw[0]) {
+      const nsDependentCString coop(coopRaw);
       (void)fb_iso_coop_code(
           reinterpret_cast<const uint8_t*>(coop.BeginReading()), coop.Length());
     }
   } else if (atom == nsHttp::Cross_Origin_Embedder_Policy) {
-    const nsACString& coep = mHeaders.PeekHeader(atom);
-    if (!coep.IsEmpty()) {
+    const char* coepRaw = mHeaders.PeekHeader(atom);
+    if (coepRaw && coepRaw[0]) {
+      const nsDependentCString coep(coepRaw);
       (void)fb_iso_coep_code(
           reinterpret_cast<const uint8_t*>(coep.BeginReading()), coep.Length());
     }
   } else if (atom == nsHttp::Cross_Origin_Resource_Policy) {
-    const nsACString& corp = mHeaders.PeekHeader(atom);
-    if (!corp.IsEmpty()) {
+    const char* corpRaw = mHeaders.PeekHeader(atom);
+    if (corpRaw && corpRaw[0]) {
+      const nsDependentCString corp(corpRaw);
       (void)fb_iso_corp_code(
           reinterpret_cast<const uint8_t*>(corp.BeginReading()), corp.Length());
     }
   } else if (atom == nsHttp::Content_Type) {
-    const nsACString& ct = mHeaders.PeekHeader(atom);
-    if (!ct.IsEmpty()) {
+    const char* ctRaw = mHeaders.PeekHeader(atom);
+    if (ctRaw && ctRaw[0]) {
+      const nsDependentCString ct(ctRaw);
       uint8_t fbEss[128];
       uint64_t fbEssLen = 0;
       (void)fb_hawk_content_type_essence(
@@ -281,8 +288,9 @@ nsresult nsHttpResponseHead::SetHeader_locked(const nsHttpAtom& atom,
           fbEss, sizeof(fbEss), &fbEssLen);
     }
   } else if (atom == nsHttp::ETag) {
-    const nsACString& etag = mHeaders.PeekHeader(atom);
-    if (!etag.IsEmpty()) {
+    const char* etagRaw = mHeaders.PeekHeader(atom);
+    if (etagRaw && etagRaw[0]) {
+      const nsDependentCString etag(etagRaw);
       uint64_t fbHash = 0;
       (void)fb_siphash24_64(
           0x0706050403020100ULL, 0x0f0e0d0c0b0a0908ULL,
@@ -290,8 +298,9 @@ nsresult nsHttpResponseHead::SetHeader_locked(const nsHttpAtom& atom,
           &fbHash);
     }
   } else if (atom == nsHttp::Vary) {
-    const nsACString& vary = mHeaders.PeekHeader(atom);
-    if (!vary.IsEmpty()) {
+    const char* varyRaw = mHeaders.PeekHeader(atom);
+    if (varyRaw && varyRaw[0]) {
+      const nsDependentCString vary(varyRaw);
       uint64_t fbVaryHash = 0;
       (void)fb_mozilla_fnv_hash64(
           reinterpret_cast<const uint8_t*>(vary.BeginReading()), vary.Length(),
