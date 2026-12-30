@@ -261,3 +261,22 @@ Guarantee: Widevine EME, WebGL, media codecs, WebExtensions, DevTools, Tab Group
 - **VPN / Relay / IP Protection / Onboarding / Default Browser / CFR / New Tab Promos:** `browser.vpn_promo.enabled = false`, `browser.promo.{pin,relay}.enabled = false`, `browser.ipProtection.{enabled,features.siteExceptions,features.siteInclusions,bandwidth.enabled} = false`, `browser.ipProtection.guardian.endpoint = ""`, `signon.firefoxRelay.base_url = ""`, `browser.shell.checkDefaultBrowser = false`, `browser.aboutwelcome.{enabled,experimentsGate.enabled,experimentsGate.skipSplashIfLoaded} = false`, `browser.preonboarding.enabled = false`, `browser.discovery.enabled = false`, `browser.translations.automaticallyPopup = false`, `asrouter.userprefs.cfr.{addons,features} = false`, `discoverystream.{promoCard.visible,reportAds.enabled,sections.cards.enabled,sections.personalization.inferred.user.enabled,imageProxy.enabled} = false`, `discoverystream.ohttp.{relayURL,configURL} = ""`, `images.smart = false`, `weather.locationSearchEnabled = false`.
 - **Urlbar Trending / QuickSuggest / Feature Gates:** `browser.urlbar.{trending.featureGate,quicksuggest.rustEnabled,quicksuggest.enabled,suggest.quicksuggest.all,suggest.quicksuggest.sponsored,suggest.quicksuggest.nonsponsored,addons.featureGate,mdn.featureGate,weather.featureGate,yelp.featureGate} = false`.
 - **Telemetry / DAP / Crash Reports / Updater Remnants:** `toolkit.telemetry.{unified,archive.enabled,newProfilePing.enabled,shutdownPingSender.enabled,bhrPing.enabled,firstShutdownPing.enabled} = false`, `toolkit.telemetry.server = "data:,"`, `toolkit.telemetry.user_characteristics_ping.opt-out = true`, `toolkit.telemetry.dap.{leader,helper}.{url,hpke} = ""`, `datareporting.{policy.dataSubmissionEnabled,healthreport.uploadEnabled,usage.uploadEnabled} = false`, `datareporting.{policy.firstRunURL,healthreport.infoURL} = ""`, `browser.crashReports.{unsubmittedCheck,cleanupCheck}.enabled = false`, `app.update.{auto,checkInstallTime} = false`.
+
+## Wave 15 (BrowserGlue Startup & Category Manager Debloat)
+
+Branch: `feat/debloat-browserglue` (base: `main` at `005ffefb8e`)
+Guarantee: Widevine EME (`GMPInstallManager`), `RemoteSettings`, SafeBrowsing, WebExtensions, DevTools, Tab Groups, `SessionStore`, and `browser-startup-idle-tasks-finished` remain 100% intact.
+
+### `engine/browser/components/BrowserComponents.manifest` (11 startup/idle hooks + 4 paired teardown hooks removed)
+- `browser-window-delayed-startup`: `LinkPreview.init` (AI ML), `ReportBrokenSite.init` (+ `unload-begin` `uninit`).
+- `browser-first-window-ready`: `CaptchaDetectionPingUtils.init`, `IPProtectionActivator.init` (+ `quit` `uninit`).
+- `browser-idle-startup`: `GenAI.init`, `QuickSuggest.init`, `QuickActionsLoaderMessaging.init`, `SERPCategorization.init` (+ `quit` `uninit`), `ContentRelevancyManager.init`, `WebPushTargeting.init`, `StartupTelemetry.browserIdleStartup`.
+- `browser-best-effort-idle-startup`: `LoginManagerStorage.recordDecryptability`, `StartupTelemetry.bestEffortIdleStartup`.
+- `browser-quit-application-granted`: `BrowserUsageTelemetry.uninit`, `ASRouterNewTabHook.destroy`, `SearchSERPTelemetry.uninit` (paired with `BrowserGlue.sys.mjs`).
+
+### `engine/browser/components/BrowserGlue.sys.mjs` (10 startup/idle/telemetry paths skipped)
+- `_onWindowsRestored`: skipped `PreonboardingSplash.maybeShowStartupSplash()`, `BrowserUsageTelemetry.init()`, `SearchSERPTelemetry.init()`.
+- `_firstWindowTelemetry`: no-op (no per-window Glean sample).
+- `_scheduleStartupIdleTasks` (`lateTasks`): set `condition: false` on `_maybeShowDefaultBrowserPrompt`, `doh-rollout.trrRacer.run`, `AWToolbarButton.SetupButton`, `ASRouterNewTabHook.createInstance`, `BackgroundUpdate`, `DAPTelemetrySender.startup` (`BackupService` already gated on `browser.backup.enabled = false`).
+- `_maybeShowDefaultBrowserPrompt`: early no-op (avoids loading `TelemetryReportingPolicy`, `NimbusFeatures`, `DefaultBrowserCheck`, `ASRouter`).
+- Estimated parent impact (not live-measured until next Gargoyle build): ~15–25 fewer ESM modules parsed & kept resident on startup/idle, removing periodic idle wakeups and background telemetry/messaging I/O.

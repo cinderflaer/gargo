@@ -722,9 +722,8 @@ BrowserGlue.prototype = {
     }
   },
 
-  _firstWindowTelemetry(aWindow) {
-    let scaling = aWindow.devicePixelRatio * 100;
-    Glean.gfxDisplay.scaling.accumulateSingleSample(scaling);
+  _firstWindowTelemetry(_aWindow) {
+    // Gargoyle debloat: skip per-window Glean scaling sample.
   },
 
   // the first browser window has finished initializing
@@ -826,10 +825,7 @@ BrowserGlue.prototype = {
     }
     this._windowsWereRestored = true;
 
-    lazy.PreonboardingSplash.maybeShowStartupSplash();
-    lazy.BrowserUsageTelemetry.init();
-    lazy.SearchSERPTelemetry.init();
-
+    // Gargoyle debloat: skip PreonboardingSplash, BrowserUsageTelemetry, and SearchSERPTelemetry.
     lazy.Interactions.init();
     lazy.PageDataService.init();
     lazy.ExtensionsUI.init();
@@ -1016,6 +1012,7 @@ BrowserGlue.prototype = {
 
       {
         name: "BrowserGlue._maybeShowDefaultBrowserPrompt",
+        condition: false,
         task: () => {
           this._maybeShowDefaultBrowserPrompt();
         },
@@ -1056,9 +1053,10 @@ BrowserGlue.prototype = {
         },
       },
 
-      // Run TRR performance measurements for DoH.
+      // Run TRR performance measurements for DoH (disabled in Gargoyle).
       {
         name: "doh-rollout.trrRacer.run",
+        condition: false,
         task: () => {
           let enabledPref = "doh-rollout.trrRace.enabled";
           let completePref = "doh-rollout.trrRace.complete";
@@ -1085,9 +1083,10 @@ BrowserGlue.prototype = {
         },
       },
 
-      // Add the setup button if this is the first startup
+      // Add the setup button if this is the first startup (disabled in Gargoyle).
       {
         name: "AWToolbarButton.SetupButton",
+        condition: false,
         task: async () => {
           if (
             // Not in automation: the button changes CUI state,
@@ -1103,6 +1102,7 @@ BrowserGlue.prototype = {
 
       {
         name: "ASRouterNewTabHook.createInstance",
+        condition: false,
         task: () => {
           lazy.ASRouterNewTabHook.createInstance(lazy.ASRouterDefaultConfig());
         },
@@ -1110,7 +1110,7 @@ BrowserGlue.prototype = {
 
       {
         name: "BackgroundUpdate",
-        condition: AppConstants.MOZ_UPDATE_AGENT && AppConstants.MOZ_UPDATER,
+        condition: false,
         task: async () => {
           let updateServiceStub = Cc[
             "@mozilla.org/updates/update-service-stub;1"
@@ -1168,7 +1168,7 @@ BrowserGlue.prototype = {
 
       {
         name: "DAPTelemetrySender.startup",
-        condition: AppConstants.MOZ_TELEMETRY_REPORTING,
+        condition: false,
         task: async () => {
           await lazy.DAPTelemetrySender.startup();
           await lazy.DAPVisitCounter.startup();
@@ -1593,109 +1593,7 @@ BrowserGlue.prototype = {
   },
 
   async _maybeShowDefaultBrowserPrompt() {
-    // Ensuring the user is notified arranges the following ordering.  Highest
-    // priority is datareporting policy modal, if present.  Second highest
-    // priority is the upgrade dialog, which can include a "primary browser"
-    // request and is limited in various ways, e.g., major upgrades.
-    await lazy.TelemetryReportingPolicy.ensureUserIsNotified();
-
-    const dialogVersion = 106;
-    const dialogVersionPref = "browser.startup.upgradeDialog.version";
-    const dialogReason = await (async () => {
-      if (!lazy.BrowserHandler.majorUpgrade) {
-        return "not-major";
-      }
-      const lastVersion = Services.prefs.getIntPref(dialogVersionPref, 0);
-      if (lastVersion > dialogVersion) {
-        return "newer-shown";
-      }
-      if (lastVersion === dialogVersion) {
-        return "already-shown";
-      }
-
-      // Check the default branch as enterprise policies can set prefs there.
-      const defaultPrefs = Services.prefs.getDefaultBranch("");
-      if (!defaultPrefs.getBoolPref("browser.aboutwelcome.enabled", true)) {
-        return "no-welcome";
-      }
-      if (!Services.policies.isAllowed("postUpdateCustomPage")) {
-        return "disallow-postUpdate";
-      }
-
-      const showUpgradeDialog =
-        lazy.NimbusFeatures.upgradeDialog.getVariable("enabled");
-
-      return showUpgradeDialog ? "" : "disabled";
-    })();
-
-    // Record why the dialog is showing or not.
-    Glean.upgradeDialog.triggerReason.record({
-      value: dialogReason || "satisfied",
-    });
-
-    // Show the upgrade dialog if allowed and remember the version.
-    if (!dialogReason) {
-      Services.prefs.setIntPref(dialogVersionPref, dialogVersion);
-      this._showUpgradeDialog();
-      return;
-    }
-
-    let willPrompt = await lazy.DefaultBrowserCheck.willCheckDefaultBrowser(
-      /* isStartupCheck */ true
-    );
-    let defaultPromptSuppressed = false;
-    if (willPrompt) {
-      let win = lazy.BrowserWindowTracker.getTopWindow({
-        allowFromInactiveWorkspace: true,
-      });
-      let setToDefaultFeature = lazy.NimbusFeatures.setToDefaultPrompt;
-
-      // Send exposure telemetry if user will see default prompt or experimental
-      // message
-      await setToDefaultFeature.ready();
-      await setToDefaultFeature.recordExposureEvent();
-
-      const { showSpotlightPrompt, message, disablePrompt } =
-        setToDefaultFeature.getAllVariables();
-
-      if (disablePrompt) {
-        defaultPromptSuppressed = true;
-        willPrompt = false;
-      } else if (showSpotlightPrompt && message) {
-        // Show experimental spotlight in place of the default browser prompt.
-        //
-        // Note: Spotlight.showSpotlightDialog guards on gDialogBox.isOpen and
-        // returns false without showing if another dialog is already open.
-        // This is safe here because DefaultBrowserCheck.prompt() (the control
-        // branch below) routes through gDialogBox via MODAL_TYPE_INTERNAL_WINDOW,
-        // so gDialogBox.isOpen prevents a spotlight from stacking on top of an
-        // already-showing prompt. In the treatment arm we never call the old
-        // prompt, so gDialogBox.isOpen will be false at this point and the
-        // spotlight will always show.
-        await this._showSetToDefaultSpotlight(
-          message,
-          win.gBrowser.selectedBrowser
-        );
-        return;
-      } else {
-        // Intentionally don't await the returned user's response promise.
-        lazy.DefaultBrowserCheck.prompt(win);
-      }
-    }
-
-    await lazy.ASRouter.waitForInitialized;
-    await lazy.ASRouter.sendTriggerMessage({
-      browser: lazy.BrowserWindowTracker.getTopWindow({
-        allowFromInactiveWorkspace: true,
-      })?.gBrowser.selectedBrowser,
-      // triggerId and triggerContext
-      id: "defaultBrowserCheck",
-      context: {
-        willShowDefaultPrompt: willPrompt,
-        defaultPromptSuppressed,
-        source: "startup",
-      },
-    });
+    // Gargoyle debloat: never run TelemetryReportingPolicy, Nimbus upgrade/default-browser spotlights, or ASRouter startup triggers.
   },
 
   /**
