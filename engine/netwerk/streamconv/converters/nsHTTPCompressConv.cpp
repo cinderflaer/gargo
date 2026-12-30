@@ -702,6 +702,31 @@ nsresult nsHTTPCompressConv::ZstdHandler(nsIInputStream* stream, void* closure,
       return self->mZstd->mStatus;
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  // Single-shot Pure-Blood RFC 8878 Zstd decode for complete payloads;
+  // falls back transparently to streaming libzstd if partial or larger.
+  if (self->mMode == HTTP_COMPRESS_ZSTD && self->mZstd->mSourceOffset == 0 &&
+      aAvail > 0 && aAvail <= 65536) {
+    uint64_t fbOutLen = 0;
+    if (fb_zstd_decompress(reinterpret_cast<const uint8_t*>(dataIn), aAvail,
+                           self->mZstd->mOutBuffer.get(), kOutSize,
+                           &fbOutLen) == 1) {
+      if (fbOutLen > 0) {
+        nsresult rv = self->do_OnDataAvailable(
+            self->mZstd->mRequest, self->mZstd->mSourceOffset,
+            reinterpret_cast<const char*>(self->mZstd->mOutBuffer.get()),
+            static_cast<uint32_t>(fbOutLen));
+        if (NS_FAILED(rv)) {
+          self->mZstd->mStatus = rv;
+          return rv;
+        }
+      }
+      self->mZstd->mSourceOffset += aAvail;
+      *countRead = aAvail;
+      return NS_OK;
+    }
+  }
+#endif
   ZSTD_inBuffer inBuffer = {.src = dataIn, .size = aAvail, .pos = 0};
   uint32_t last_pos = 0;
   while (inBuffer.pos < inBuffer.size) {

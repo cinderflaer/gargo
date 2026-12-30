@@ -1769,6 +1769,212 @@ int32_t fb_webm_probe_vint(
     uint64_t *out_val,
     uint64_t *out_len);
 
+/* ---------- 44. Wave 19: tls13_record, cookie_jar, zstd, public_suffix, bidi_uax9, ico_bmp, pdf_core, unicode_segmenter, http_cache, srtp_rtp (Pure Blood) ---------- */
+
+int32_t fb_tls13_parse_record_header(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_content_type,
+    uint64_t *out_payload_len,
+    uint64_t *out_next_off);
+
+int32_t fb_tls13_hash_transcript_sha256(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap);
+
+int32_t fb_tls13_hkdf_expand_label_sha256(
+    const uint8_t *secret_ptr,
+    uint64_t secret_len,
+    const uint8_t *label_ptr,
+    uint64_t label_len,
+    const uint8_t *ctx_ptr,
+    uint64_t ctx_len,
+    uint64_t out_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap);
+
+int32_t fb_cookie_jar_parse_date(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    int64_t *out_epoch);
+
+int32_t fb_cookie_jar_validate_set_cookie(
+    const uint8_t *hdr_ptr,
+    uint64_t hdr_len,
+    const uint8_t *host_ptr,
+    uint64_t host_len,
+    uint8_t is_secure,
+    int64_t now_secs);
+
+int32_t fb_cookie_jar_has_ctl(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_zstd_decompress_with_limit(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t max_output,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_zstd_decompress(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_psl_public_suffix(
+    const uint8_t *host_ptr,
+    uint64_t host_len,
+    uint8_t include_private,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_psl_registrable_domain(
+    const uint8_t *host_ptr,
+    uint64_t host_len,
+    uint8_t include_private,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_psl_is_public_suffix(
+    const uint8_t *host_ptr,
+    uint64_t host_len,
+    uint8_t include_private);
+
+int32_t fb_psl_same_site(
+    const uint8_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *b_ptr,
+    uint64_t b_len,
+    uint8_t include_private);
+
+uint8_t fb_bidi_uax9_class_of(
+    uint32_t codepoint);
+
+uint32_t fb_bidi_uax9_mirror_of(
+    uint32_t codepoint);
+
+int32_t fb_bidi_uax9_base_level(
+    const uint8_t *utf8_ptr,
+    uint64_t utf8_len,
+    uint8_t *out_level);
+
+int32_t fb_ico_entry_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count);
+
+int32_t fb_ico_probe_dir(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_is_cursor,
+    uint64_t *out_count);
+
+int32_t fb_ico_decode_best_rgba(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t preferred_size,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint32_t *out_w,
+    uint32_t *out_h,
+    uint64_t *out_len);
+
+int32_t fb_bmp_decode_rgba(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint32_t *out_w,
+    uint32_t *out_h,
+    uint64_t *out_len);
+
+int32_t fb_pdf_validate(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_pdf_page_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_pages);
+
+int32_t fb_pdf_probe_summary(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_major,
+    uint8_t *out_minor,
+    uint64_t *out_pages,
+    uint8_t *out_xref_stream);
+
+int32_t fb_seg_grapheme_count(
+    const uint8_t *utf8_ptr,
+    uint64_t utf8_len,
+    uint64_t *out_count);
+
+int32_t fb_seg_word_count(
+    const uint8_t *utf8_ptr,
+    uint64_t utf8_len,
+    uint64_t *out_count);
+
+int32_t fb_seg_line_break_count(
+    const uint8_t *utf8_ptr,
+    uint64_t utf8_len,
+    uint64_t *out_count);
+
+int32_t fb_http_cache_parse_cc_flags(
+    const uint8_t *hdr_ptr,
+    uint64_t hdr_len,
+    uint32_t *out_flags,
+    int64_t *out_max_age);
+
+int32_t fb_http_cache_etag_match(
+    const uint8_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *b_ptr,
+    uint64_t b_len,
+    uint8_t weak);
+
+int32_t fb_http_cache_if_none_match(
+    const uint8_t *inm_ptr,
+    uint64_t inm_len,
+    const uint8_t *etag_ptr,
+    uint64_t etag_len);
+
+int32_t fb_http_cache_freshness_lifetime(
+    const uint8_t *cc_ptr,
+    uint64_t cc_len,
+    int64_t date_secs,
+    uint16_t status,
+    uint8_t is_shared,
+    int64_t *out_lifetime);
+
+int32_t fb_srtp_parse_rtp_header(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_pt,
+    uint16_t *out_seq,
+    uint32_t *out_ts,
+    uint32_t *out_ssrc);
+
+int32_t fb_srtp_rtcp_packet_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count);
+
+int32_t fb_srtp_estimate_index(
+    uint16_t s_l,
+    uint32_t roc,
+    uint16_t seq,
+    uint32_t *out_roc,
+    uint64_t *out_idx);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
