@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="Gargoyle: Stripped, SIMD-tuned Gecko 164 browser engine for Octopus">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="GARGO: Stripped, SIMD-tuned Gecko 164 browser engine for Octopus">
   <rect width="1200" height="320" rx="12" fill="#090909"/>
 
-  <!-- Minimal Geometric Gargoyle Horned-Wing Crest (3 shapes, flat #e51e3b / #8a0c20) -->
-  <g transform="translate(267 77)">
+  <!-- Minimal Geometric GARGO Horned-Wing Crest (3 shapes, flat #e51e3b / #8a0c20) -->
+  <g transform="translate(366 77)">
     <!-- Lower keel / inner shield depth -->
     <path d="M 58 114 L 22 68 L 58 84 L 94 68 Z" fill="#8a0c20"/>
     <!-- Swept horned-wing crest silhouette -->
@@ -11,8 +11,8 @@
     <path d="M 58 26 L 78 46 L 58 66 L 38 46 Z" fill="#090909"/>
   </g>
 
-  <!-- Bold Condensed Vector Wordmark: GARGOYLE -->
-  <g transform="translate(417 79)" fill="#e51e3b">
+  <!-- Bold Condensed Vector Wordmark: GARGO -->
+  <g transform="translate(516 79)" fill="#e51e3b">
     <!-- G -->
     <path fill-rule="evenodd" d="M 16 0 H 54 V 16 H 18 A 4 4 0 0 0 14 20 V 90 A 4 4 0 0 0 18 94 H 38 V 63 H 26 V 47 H 54 V 110 H 16 A 16 16 0 0 1 0 94 V 16 A 16 16 0 0 1 16 0 Z"/>
     <!-- A -->
@@ -23,12 +23,6 @@
     <path fill-rule="evenodd" d="M 214 0 H 252 V 16 H 216 A 4 4 0 0 0 212 20 V 90 A 4 4 0 0 0 216 94 H 236 V 63 H 224 V 47 H 252 V 110 H 214 A 16 16 0 0 1 198 94 V 16 A 16 16 0 0 1 214 0 Z"/>
     <!-- O -->
     <path fill-rule="evenodd" d="M 280 0 H 302 A 16 16 0 0 1 318 16 V 94 A 16 16 0 0 1 302 110 H 280 A 16 16 0 0 1 264 94 V 16 A 16 16 0 0 1 280 0 Z M 284 16 A 4 4 0 0 0 280 20 V 90 A 4 4 0 0 0 284 94 H 298 A 4 4 0 0 0 302 90 V 20 A 4 4 0 0 0 298 16 Z"/>
-    <!-- Y -->
-    <path d="M 328 0 H 346 L 360 44 L 374 0 H 392 L 368 68 V 110 H 352 V 68 Z"/>
-    <!-- L -->
-    <path d="M 404 0 H 420 V 94 H 454 V 110 H 404 Z"/>
-    <!-- E -->
-    <path d="M 466 0 H 516 V 16 H 482 V 47 H 510 V 63 H 482 V 94 H 516 V 110 H 466 Z"/>
   </g>
 
   <text x="600" y="256" text-anchor="middle" fill="#a3a3a3" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="18">Stripped, SIMD-tuned Gecko 164 engine for Octopus (zlib-ng, ThinLTO, Pure-Blood libfireblood_gecko)</text>

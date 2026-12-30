@@ -1,5 +1,5 @@
 {
-  description = "Gargoyle (cleaned Gecko desktop browser) reproducible NixOS devShell";
+  description = "GARGO (cleaned Gecko desktop browser engine) reproducible NixOS devShell";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -16,7 +16,7 @@
           zlibNgCompat = pkgs.zlib-ng.override { withZlibCompat = true; };
         in {
           default = pkgs.mkShell {
-            name = "gargoyle-dev";
+            name = "gargo-dev";
             nativeBuildInputs = with pkgs; [
               clang
               lld
@@ -127,7 +127,7 @@
                 pkgs.libevent
                 pkgs.libffi
               ]}:''${LD_LIBRARY_PATH:-}"
-              export MOZCONFIG="$PWD/config/mozconfig.gargoyle"
+              export MOZCONFIG="$PWD/config/mozconfig.gargo"
               export PKG_CONFIG_PATH="${zlibNgCompat.dev}/lib/pkgconfig:''${PKG_CONFIG_PATH:-}"
               export ZLIB_CFLAGS="-I${zlibNgCompat.dev}/include"
               export ZLIB_LIBS="-L${zlibNgCompat}/lib -lz"

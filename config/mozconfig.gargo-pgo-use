@@ -1,7 +1,7 @@
-# Gargoyle 2-pass LLVM PGO — Pass 2 (profile-guided optimized release build)
+# GARGO 2-pass LLVM PGO — Pass 2 (profile-guided optimized release build)
 # Requires PGO_PROFILE_PATH pointing to merged.profdata produced by llvm-profdata.
 
-. "$(dirname "${MOZCONFIG:-$PWD/../config/mozconfig.gargoyle-pgo-use}")/mozconfig.gargoyle"
+. "$(dirname "${MOZCONFIG:-$PWD/../config/mozconfig.gargo-pgo-use}")/mozconfig.gargo"
 
 if [ -z "${PGO_PROFILE_PATH:-}" ] || [ ! -f "$PGO_PROFILE_PATH" ]; then
   echo "error: PGO_PROFILE_PATH must point to a valid merged.profdata" >&2

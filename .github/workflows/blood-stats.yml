@@ -70,7 +70,7 @@ jobs:
           pct = (blood_lines / total_lines * 100.0) if total_lines else 0.0
           pct_str = f"{pct:.2f}"
           loc_fmt = f"{blood_lines:,}"
-          print(f"gargoyle: {g_files:,} files / {g_lines:,} lines | octopus/gecko: {ob_files} files / {ob_lines:,} lines | Blood: {pct_str}% ({loc_fmt})")
+          print(f"gargo: {g_files:,} files / {g_lines:,} lines | octopus/gecko: {ob_files} files / {ob_lines:,} lines | Blood: {pct_str}% ({loc_fmt})")
 
           block = (
               "<!-- BLOOD-STATS:START -->\n"

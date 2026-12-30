@@ -1,8 +1,9 @@
-# Gargoyle desktop release mozconfig (zero UI/rendering drift).
+# GARGO desktop release mozconfig (zero UI/rendering drift).
 # Disables Mozilla telemetry, crashreporter, updater, debug symbols, and tests.
 # Enables zlib-ng compat (--with-system-zlib), -O3 -march=x86-64-v3, LLD,
 # bounded ThinLTO (jobs=4 for 30 GiB RAM safety), Rust SIMD, and Octopus Gecko.
 
+# Keep obj-gargoyle path for warm build-cache compatibility (engine/obj-gargo -> obj-gargoyle).
 mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-gargoyle
 
 ac_add_options --enable-application=browser

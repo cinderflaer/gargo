@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="docs/assets/gargoyle-header.svg" alt="Gargoyle" width="100%">
+  <img src="docs/assets/gargo-header.svg" alt="GARGO" width="100%">
 </p>
 
 <p align="center">
   <a href="#build-from-source"><img src="https://img.shields.io/badge/Gecko-164.0a1-e51e3b?style=flat-square" alt="Gecko 164.0a1"></a>
   <a href="/flake.nix"><img src="https://img.shields.io/badge/zlib--ng-2.3.3-e51e3b?style=flat-square" alt="zlib-ng 2.3.3"></a>
-  <a href="/config/mozconfig.gargoyle"><img src="https://img.shields.io/badge/x86--64--v3-ThinLTO-b8142c?style=flat-square" alt="x86-64-v3 ThinLTO"></a>
+  <a href="/config/mozconfig.gargo"><img src="https://img.shields.io/badge/x86--64--v3-ThinLTO-b8142c?style=flat-square" alt="x86-64-v3 ThinLTO"></a>
   <!-- BLOOD-STATS:START -->
   <a href="https://github.com/cinderflaer/octopus"><img src="https://img.shields.io/badge/Blood-0.43%25-e51e3b?style=flat-square" alt="Pure Blood 0.43%"></a>
   <a href="https://github.com/cinderflaer/octopus"><img src="https://img.shields.io/badge/Blood%20LOC-143,273-b8142c?style=flat-square" alt="143,273 lines of Pure Blood"></a>
@@ -25,7 +25,7 @@
 
 <br>
 
-Gargoyle strips Mozilla CI, docs, mobile, and test bloat from Gecko `164.0a1` and builds it with `zlib-ng 2.3.3`, `-O3 -march=x86-64-v3`, ThinLTO, SQLite mmap, a `SIGRT62` forkserver guard, and Pure-Blood subsystems from [`libfireblood_gecko`](https://github.com/cinderflaer/octopus). Every commit keeps `0` touched files under `browser/themes/`, `toolkit/themes/`, `layout/`, `gfx/`, `dom/`, and `widget/`.
+GARGO strips Mozilla CI, docs, mobile, and test bloat from Gecko `164.0a1` and builds it with `zlib-ng 2.3.3`, `-O3 -march=x86-64-v3`, ThinLTO, SQLite mmap, a `SIGRT62` forkserver guard, and Pure-Blood subsystems from [`libfireblood_gecko`](https://github.com/cinderflaer/octopus). Every commit keeps `0` touched files under `browser/themes/`, `toolkit/themes/`, `layout/`, `gfx/`, `dom/`, and `widget/`.
 
 <table width="100%">
   <tr>
@@ -52,9 +52,9 @@ Gargoyle strips Mozilla CI, docs, mobile, and test bloat from Gecko `164.0a1` an
 
 ## Benchmarks
 
-Quiet 3-run headless comparison using isolated temp profiles on Linux `x86_64` (historical baseline: Stock Waterfox `6.7.5` vs Fireblood `0.1.10` / Octopus running compiled Gargoyle `164.0a1`):
+Quiet 3-run headless comparison using isolated temp profiles on Linux `x86_64` (historical baseline: Stock Waterfox `6.7.5` vs Fireblood `0.1.10` / Octopus running compiled GARGO `164.0a1`):
 
-| Metric | Stock Waterfox `6.7.5` | Fireblood `0.1.10` / Gargoyle `164.0a1` | Delta |
+| Metric | Stock Waterfox `6.7.5` | Fireblood `0.1.10` / GARGO `164.0a1` | Delta |
 | --- | ---: | ---: | ---: |
 | Cold startup (Marionette ready) | `1,637 ms` | `1,017 ms` | **`-37.8%`** |
 | Warm startup (Marionette ready) | `1,496 ms` | `611 ms` | **`-59.1%` (2.45×)** |
@@ -72,7 +72,7 @@ Quiet 3-run headless comparison using isolated temp profiles on Linux `x86_64` (
 ## Architecture
 
 <p align="center">
-  <img src="docs/assets/gargoyle-architecture.svg" alt="Gargoyle Architecture" width="100%">
+  <img src="docs/assets/gargo-architecture.svg" alt="GARGO Architecture" width="100%">
 </p>
 
 ### Pure-Blood `libfireblood_gecko` Subsystems
@@ -90,7 +90,7 @@ Quiet 3-run headless comparison using isolated temp profiles on Linux `x86_64` (
 
 ## SIMD Upgrades & Cleanup
 
-- **`zlib-ng 2.3.3` compat:** `flake.nix` overrides `zlib-ng` with `withZlibCompat = true` and `mozconfig.gargoyle` passes `--with-system-zlib`. The portable tarball bundles the dereferenced `libz.so.1` with `RUNPATH: [$ORIGIN]` and zero `/nix/store/` leaks.
+- **`zlib-ng 2.3.3` compat:** `flake.nix` overrides `zlib-ng` with `withZlibCompat = true` and `mozconfig.gargo` passes `--with-system-zlib`. The portable tarball bundles the dereferenced `libz.so.1` with `RUNPATH: [$ORIGIN]` and zero `/nix/store/` leaks.
 - **Compiler & linker tuning:** Clang 23, LLD, `-O3 -march=x86-64-v3`, `--enable-lto=cross,thin` bounded with `-Wl,--thinlto-jobs=4` to fit inside `30 GiB` host RAM, and `--enable-rust-simd`.
 - **SQLite & zstd:** `third_party/sqlite3/src/moz.build` enables `-O3` on non-debug builds plus `SQLITE_DEFAULT_MMAP_SIZE=268435456` (`256 MiB`). `third_party/zstd/moz.build` turns on `huf_decompress_amd64.S` preprocessing for `clang-cl` on Windows `x86_64`.
 - **Forkserver signal preservation:** `security/sandbox/linux/launch/SandboxLaunch.cpp` skips resetting signal `62` (`SIGRTMAX-2`) when `MOZ_FIREBLOOD_GECKO` is defined so `fireblood-d` keeps `smart-pageout` working on forkserver children.
@@ -101,7 +101,7 @@ Quiet 3-run headless comparison using isolated temp profiles on Linux `x86_64` (
 ## Repository Layout
 
 ```text
-config/    mozconfig.gargoyle (zlib-ng, x86-64-v3, ThinLTO, MOZ_FIREBLOOD_GECKO=1)
+config/    mozconfig.gargo (zlib-ng, x86-64-v3, ThinLTO, MOZ_FIREBLOOD_GECKO=1)
 docs/      cleanup inventory and README SVG assets
 engine/    stripped Gecko 164.0a1 source tree (mach, Cargo, moz.build, C++/Rust)
 flake.nix  reproducible NixOS devShell
@@ -113,8 +113,8 @@ Makefile   thin wrapper delegating configure/build/package into engine/
 Requires Nix with flakes enabled on Linux `x86_64` (`flake.nix` supplies Clang 23, LLD, LLVM, libclang, Rust, cbindgen, NASM, Node.js, Python 3, GTK3, and `zlib-ng 2.3.3`):
 
 ```sh
-git clone https://github.com/cinderflaer/gargoyle.git
-cd gargoyle
+git clone https://github.com/cinderflaer/gargo.git
+cd gargo
 
 # Enter the reproducible devShell (sets CC, CXX, AS, LIBCLANG_PATH, MOZCONFIG, PKG_CONFIG_PATH)
 nix develop
@@ -127,10 +127,10 @@ make build
 make package
 ```
 
-`make package` writes `engine/obj-gargoyle/dist/firefox-164.0a1.en-US.linux-x86_64.tar.xz` (`93 MiB`). Prebuilt portable releases are distributed with [Octopus `v0.2.0`](https://github.com/cinderflaer/octopus/releases/tag/v0.2.0).
+`make package` writes `engine/obj-gargo/dist/gargo-<ver>-linux-x86_64.tar.xz` (`93 MiB`, keeping `obj-gargoyle` underneath for warm build-cache compatibility). Prebuilt portable releases are distributed with [Octopus `v0.2.0`](https://github.com/cinderflaer/octopus/releases/tag/v0.2.0).
 
 ---
 
 ## License
 
-Gargoyle tooling, build configs, C++ adapter seams, and documentation are licensed under the [MIT License](LICENSE). Upstream Gecko source code under `engine/` retains its original MPL-2.0 license.
+GARGO tooling, build configs, C++ adapter seams, and documentation are licensed under the [MIT License](LICENSE). Upstream Gecko source code under `engine/` retains its original MPL-2.0 license.

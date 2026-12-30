@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" width="1200" height="420" role="img" aria-label="Gargoyle Gecko 164 architecture with zlib-ng, SQLite mmap, SIGRT62 guard, and four Pure-Blood libfireblood_gecko subsystems">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" width="1200" height="420" role="img" aria-label="GARGO Gecko 164 architecture with zlib-ng, SQLite mmap, SIGRT62 guard, and Pure-Blood libfireblood_gecko subsystems">
   <defs>
     <marker id="arrow-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M 0 1 L 10 5 L 0 9 z" fill="#e51e3b"/>
@@ -11,7 +11,7 @@
   <rect width="1200" height="420" rx="12" fill="#090909"/>
   <rect x="1" y="1" width="1198" height="418" rx="11" fill="none" stroke="#1f1f1f" stroke-width="1"/>
 
-  <text x="40" y="42" fill="#f5f5f5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="14" font-weight="700" letter-spacing="1.2">GARGOYLE ARCHITECTURE</text>
+  <text x="40" y="42" fill="#f5f5f5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="14" font-weight="700" letter-spacing="1.2">GARGO ARCHITECTURE</text>
   <text x="248" y="42" fill="#737373" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13">·  GECKO 164.0a1  ·  UI PARITY: 0 UI FILES TOUCHED</text>
   <line x1="40" y1="60" x2="1160" y2="60" stroke="#1f1f1f" stroke-width="1"/>
 

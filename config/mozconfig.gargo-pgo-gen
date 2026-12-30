@@ -1,0 +1,6 @@
+# GARGO 2-pass LLVM PGO — Pass 1 (instrumented training build)
+# Inherits all flags from config/mozconfig.gargo.
+
+. "$(dirname "${MOZCONFIG:-$PWD/../config/mozconfig.gargo-pgo-gen}")/mozconfig.gargo"
+
+ac_add_options --enable-profile-generate=cross

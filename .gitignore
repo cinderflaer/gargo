@@ -439,6 +439,6 @@ CLAUDE.local.md
 # MFBT test result logs
 mfbt/zmij/test/output
 
-# Gargoyle engine objdirs
+# GARGO engine objdirs
 obj-*
 engine/obj-*
