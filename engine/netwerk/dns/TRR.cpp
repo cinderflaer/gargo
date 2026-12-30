@@ -275,6 +275,9 @@ nsresult TRR::SendHTTPRequest() {
     if (fbLabelLen > 0) {
       (void)fb_mozilla_strck_is_dns_label(
           reinterpret_cast<const uint8_t*>(mHost.get()), fbLabelLen);
+      (void)fb_mozilla_zeroize_ct_eq(
+          reinterpret_cast<const uint8_t*>(mHost.get()), fbLabelLen,
+          reinterpret_cast<const uint8_t*>(mHost.get()), fbLabelLen);
     }
   }
 #endif

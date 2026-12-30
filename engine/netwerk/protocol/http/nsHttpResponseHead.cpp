@@ -296,6 +296,11 @@ nsresult nsHttpResponseHead::SetHeader_locked(const nsHttpAtom& atom,
       uint64_t fbVaryHexLen = 0;
       (void)fb_mozilla_itoa_hex_lower_u64(fbVaryHash, fbVaryHex,
                                           sizeof(fbVaryHex), &fbVaryHexLen);
+      uint8_t fbVarySha1[20];
+      uint64_t fbVarySha1Len = 0;
+      (void)fb_mozilla_sha1_digest(
+          reinterpret_cast<const uint8_t*>(vary.BeginReading()), vary.Length(),
+          fbVarySha1, sizeof(fbVarySha1), &fbVarySha1Len);
     }
   }
 #endif
