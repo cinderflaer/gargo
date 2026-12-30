@@ -5,6 +5,10 @@
 #include "jit/VMFunctions.h"
 
 #include "mozilla/FloatingPoint.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#  include <cstring>
+#endif
 
 #include "builtin/Date.h"
 #include "builtin/MapObject.h"
@@ -3323,12 +3327,25 @@ float RoundFloat16ToFloat32(double d) {
 
 float Float16ToFloat32(int32_t value) {
   AutoUnsafeCallWithABI unsafe;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t f32Bits = fb_f16_to_f32_bits(static_cast<uint16_t>(value));
+  float out = 0.0f;
+  std::memcpy(&out, &f32Bits, sizeof(out));
+  return out;
+#else
   return static_cast<float>(js::float16::fromRawBits(value));
+#endif
 }
 
 int32_t Float32ToFloat16(float value) {
   AutoUnsafeCallWithABI unsafe;
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t f32Bits = 0;
+  std::memcpy(&f32Bits, &value, sizeof(f32Bits));
+  return static_cast<int32_t>(fb_f16_from_f32_bits(f32Bits));
+#else
   return static_cast<int32_t>(js::float16{value}.toRawBits());
+#endif
 }
 
 void DateFillLocalTimeSlots(DateObject* dateObj) {

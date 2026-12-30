@@ -5074,6 +5074,257 @@ int32_t fb_pe_extract_rsds_debug_id(
     uint64_t out_cap,
     uint64_t *out_len);
 
+/* =========================================================================
+ * Section 60: Wave 35 (10 modules, 40 exports -> 236 modules / 780 fb_* T)
+ *   ron_parser, ixdtf_temporal, uri_template, jexl_parser, shlex_posix,
+ *   origin_trial_token, jexl_eval, webauthn_fido2, apple_plist, ieee754_f16
+ * ========================================================================= */
+
+/* ron_parser */
+int32_t fb_ron_validate(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_ron_top_kind(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_kind);
+
+int32_t fb_ron_field_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count);
+
+int32_t fb_ron_parse_int(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    int64_t *out_val);
+
+/* ixdtf_temporal */
+int32_t fb_ixdtf_validate(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_ixdtf_parse_date(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    int32_t *out_year,
+    uint8_t *out_month,
+    uint8_t *out_day);
+
+int32_t fb_ixdtf_parse_time(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_hour,
+    uint8_t *out_min,
+    uint8_t *out_sec,
+    uint32_t *out_ns);
+
+int32_t fb_ixdtf_parse_duration(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_years,
+    uint64_t *out_days,
+    uint64_t *out_secs,
+    uint32_t *out_ns);
+
+/* uri_template */
+int32_t fb_uritpl_validate(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_uritpl_expand_1(
+    const uint8_t *tpl_ptr,
+    uint64_t tpl_len,
+    const uint8_t *k_ptr,
+    uint64_t k_len,
+    const uint8_t *v_ptr,
+    uint64_t v_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_uritpl_expand_2(
+    const uint8_t *tpl_ptr,
+    uint64_t tpl_len,
+    const uint8_t *k1_ptr,
+    uint64_t k1_len,
+    const uint8_t *v1_ptr,
+    uint64_t v1_len,
+    const uint8_t *k2_ptr,
+    uint64_t k2_len,
+    const uint8_t *v2_ptr,
+    uint64_t v2_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_uritpl_expand_empty(
+    const uint8_t *tpl_ptr,
+    uint64_t tpl_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* jexl_parser */
+int32_t fb_jexl_validate(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_jexl_top_kind(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_kind);
+
+int32_t fb_jexl_is_binary(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_jexl_is_transform(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+/* shlex_posix */
+int32_t fb_shlex_split_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count);
+
+int32_t fb_shlex_split_get(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t idx,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_shlex_quote(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_shlex_join_2(
+    const uint8_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *b_ptr,
+    uint64_t b_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* origin_trial_token */
+int32_t fb_ott_parse_header(
+    const uint8_t *buf_ptr,
+    uint64_t buf_len,
+    uint8_t *out_ver,
+    uint32_t *out_payload_len);
+
+int32_t fb_ott_verify_b64(
+    const uint8_t *b64_ptr,
+    uint64_t b64_len,
+    const uint8_t *pk_ptr,
+    uint64_t pk_len,
+    uint64_t *out_expiry);
+
+int32_t fb_ott_origin_matches_b64(
+    const uint8_t *b64_ptr,
+    uint64_t b64_len,
+    const uint8_t *cand_ptr,
+    uint64_t cand_len);
+
+int32_t fb_ott_is_expired_b64(
+    const uint8_t *b64_ptr,
+    uint64_t b64_len,
+    uint64_t now_secs);
+
+/* jexl_eval */
+int32_t fb_jexl_eval_bool(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_val);
+
+int32_t fb_jexl_eval_number(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    double *out_val);
+
+int32_t fb_jexl_eval_str(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_jexl_eval_kv_bool(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    const uint8_t *key_ptr,
+    uint64_t key_len,
+    const uint8_t *val_ptr,
+    uint64_t val_len,
+    uint8_t *out_bool);
+
+/* webauthn_fido2 */
+int32_t fb_webauthn_parse_client_data(
+    const uint8_t *raw_ptr,
+    uint64_t raw_len,
+    uint8_t *out_is_create,
+    uint8_t *out_cross_origin);
+
+int32_t fb_webauthn_client_data_origin(
+    const uint8_t *raw_ptr,
+    uint64_t raw_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_webauthn_client_data_challenge(
+    const uint8_t *raw_ptr,
+    uint64_t raw_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_webauthn_build_signed_data(
+    const uint8_t *auth_ptr,
+    uint64_t auth_len,
+    const uint8_t *cdj_ptr,
+    uint64_t cdj_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* apple_plist */
+int32_t fb_plist_validate_auto(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_plist_is_bplist(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_plist_get_str(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    const uint8_t *key_ptr,
+    uint64_t key_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_plist_dict_len(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_len);
+
+/* ieee754_f16 */
+uint16_t fb_f16_from_f32_bits(uint32_t x);
+uint32_t fb_f16_to_f32_bits(uint16_t h);
+uint16_t fb_f16_from_f64_bits(uint64_t x);
+uint16_t fb_f16_to_bf16_from_f32_bits(uint32_t x);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

@@ -24,6 +24,9 @@
 #include "nsNetUtil.h"
 #include "nsString.h"
 #include "xpcpublic.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -179,6 +182,18 @@ void OriginTrials::UpdateFromToken(const nsAString& aBase64EncodedToken,
   }
 
   const Span<const uint8_t> decodedTokenSpan(decodedToken);
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint8_t fbVersion = 0;
+    uint32_t fbPayloadLen = 0;
+    if (fb_ott_parse_header(decodedTokenSpan.data(), decodedTokenSpan.size(),
+                            &fbVersion, &fbPayloadLen) != 1 ||
+        (fbVersion != 2 && fbVersion != 3)) {
+      LOG("  fireblood_gecko rejected malformed Origin Trial header\n");
+      return;
+    }
+  }
+#endif
   const origin_trials_ffi::OriginTrialValidationParams params{
       VerifySignature,
       MatchesOrigin,
