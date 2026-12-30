@@ -624,6 +624,92 @@ int32_t fb_linebreak_compute_latin1(
     uint8_t *out_break_before,
     uint64_t out_cap);
 
+/* ---------- 11. RFC 3492 Punycode + UTS #46 IDNA (Pure Blood) ---------- */
+
+int32_t fb_idna_to_ascii(
+    const uint8_t *utf8_ptr,
+    uint64_t utf8_len,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
+int32_t fb_idna_to_unicode(
+    const uint8_t *utf8_ptr,
+    uint64_t utf8_len,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
+int32_t fb_punycode_encode(
+    const uint8_t *utf8_ptr,
+    uint64_t utf8_len,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
+int32_t fb_punycode_decode(
+    const uint8_t *utf8_ptr,
+    uint64_t utf8_len,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
+/* ---------- 12. WHATWG MIME Sniffing + RFC 9110/9111 (Pure Blood) ---------- */
+
+#define FB_CC_PUBLIC              (1u << 0)
+#define FB_CC_PRIVATE             (1u << 1)
+#define FB_CC_NO_CACHE            (1u << 2)
+#define FB_CC_NO_STORE            (1u << 3)
+#define FB_CC_NO_TRANSFORM        (1u << 4)
+#define FB_CC_MUST_REVALIDATE     (1u << 5)
+#define FB_CC_PROXY_REVALIDATE    (1u << 6)
+#define FB_CC_IMMUTABLE           (1u << 7)
+#define FB_CC_ONLY_IF_CACHED      (1u << 8)
+#define FB_CC_HAS_MAX_AGE         (1u << 9)
+#define FB_CC_HAS_S_MAXAGE        (1u << 10)
+#define FB_CC_HAS_SWR             (1u << 11)
+#define FB_CC_HAS_SIE             (1u << 12)
+#define FB_CC_HAS_MIN_FRESH       (1u << 13)
+#define FB_CC_HAS_MAX_STALE       (1u << 14)
+#define FB_CC_HAS_MAX_STALE_LIMIT (1u << 15)
+
+typedef struct FbCacheControl {
+    uint32_t flags;
+    uint32_t reserved;
+    uint64_t max_age;
+    uint64_t s_maxage;
+    uint64_t stale_while_revalidate;
+    uint64_t stale_if_error;
+    uint64_t min_fresh;
+    uint64_t max_stale;
+    uint64_t pad;
+} FbCacheControl;
+
+int32_t fb_mime_parse_content_type(
+    const uint8_t *hdr_ptr,
+    uint64_t hdr_len,
+    uint8_t *essence_dst,
+    uint64_t essence_cap,
+    uint64_t *out_essence_len,
+    uint8_t *charset_dst,
+    uint64_t charset_cap,
+    uint64_t *out_charset_len);
+
+int32_t fb_mime_sniff_bytes(
+    const uint8_t *decl_ptr,
+    uint64_t decl_len,
+    const uint8_t *data_ptr,
+    uint64_t data_len,
+    uint8_t no_sniff,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
+int32_t fb_http_parse_cache_control(
+    const uint8_t *hdr_ptr,
+    uint64_t hdr_len,
+    FbCacheControl *out_cc);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
@@ -641,6 +727,7 @@ static_assert(sizeof(FbHpackStats) == 64 && alignof(FbHpackStats) == 8, "FbHpack
 static_assert(sizeof(FbEtldStats) == 64 && alignof(FbEtldStats) == 8, "FbEtldStats ABI mismatch");
 static_assert(sizeof(FbBidiRun) == 24 && alignof(FbBidiRun) == 8, "FbBidiRun ABI mismatch");
 static_assert(sizeof(FbLineBreak) == 16 && alignof(FbLineBreak) == 8, "FbLineBreak ABI mismatch");
+static_assert(sizeof(FbCacheControl) == 64 && alignof(FbCacheControl) == 8, "FbCacheControl ABI mismatch");
 #elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
 _Static_assert(sizeof(FbSurfaceStats) == 80 && _Alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 _Static_assert(sizeof(FbCacheStats) == 64 && _Alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
@@ -658,6 +745,7 @@ _Static_assert(sizeof(FbHpackStats) == 64 && _Alignof(FbHpackStats) == 8, "FbHpa
 _Static_assert(sizeof(FbEtldStats) == 64 && _Alignof(FbEtldStats) == 8, "FbEtldStats ABI mismatch");
 _Static_assert(sizeof(FbBidiRun) == 24 && _Alignof(FbBidiRun) == 8, "FbBidiRun ABI mismatch");
 _Static_assert(sizeof(FbLineBreak) == 16 && _Alignof(FbLineBreak) == 8, "FbLineBreak ABI mismatch");
+_Static_assert(sizeof(FbCacheControl) == 64 && _Alignof(FbCacheControl) == 8, "FbCacheControl ABI mismatch");
 #endif
 
 #ifdef __cplusplus

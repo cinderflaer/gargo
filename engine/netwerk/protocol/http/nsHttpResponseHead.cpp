@@ -529,29 +529,24 @@ void nsHttpResponseHead::ParseContentTypeValue(const nsHttpAtom& aAtom,
 #ifdef MOZ_FIREBLOOD_GECKO
   if (!mContentTypeBuffer.IsEmpty() &&
       mContentTypeBuffer.FindChar(',') == kNotFound &&
-      mContentTypeBuffer.FindChar('"') == kNotFound &&
       mContentTypeBuffer.Find("*=") == kNotFound) {
-    FbParsedMime pm{};
+    uint8_t essenceBuf[256];
+    uint8_t charsetBuf[128];
+    uint64_t essenceLen = 0;
+    uint64_t charsetLen = 0;
     const auto* raw =
         reinterpret_cast<const uint8_t*>(mContentTypeBuffer.BeginReading());
     const size_t rawLen = mContentTypeBuffer.Length();
-    if (FirebloodFastParsers::ParseMime(raw, rawLen, &pm) == FB_OK &&
-        pm.type_part.len > 0 && pm.subtype.len > 0 && pm.param_count <= 1 &&
-        static_cast<size_t>(pm.type_part.off) + pm.type_part.len <= rawLen &&
-        static_cast<size_t>(pm.subtype.off) + pm.subtype.len <= rawLen &&
-        (pm.param_count == 0 ||
-         (pm.charset.len > 0 &&
-          static_cast<size_t>(pm.charset.off) + pm.charset.len <= rawLen))) {
-      mContentType.Assign(mContentTypeBuffer.BeginReading() + pm.type_part.off,
-                          pm.type_part.len);
-      mContentType.Append('/');
-      mContentType.Append(mContentTypeBuffer.BeginReading() + pm.subtype.off,
-                          pm.subtype.len);
-      ToLowerCase(mContentType);
-      if (pm.charset.len > 0) {
-        mContentCharset.Assign(
-            mContentTypeBuffer.BeginReading() + pm.charset.off,
-            pm.charset.len);
+    if (fb_mime_parse_content_type(raw, static_cast<uint64_t>(rawLen),
+                                   essenceBuf, sizeof(essenceBuf), &essenceLen,
+                                   charsetBuf, sizeof(charsetBuf),
+                                   &charsetLen) == FB_OK &&
+        essenceLen > 0) {
+      mContentType.Assign(reinterpret_cast<const char*>(essenceBuf),
+                          static_cast<uint32_t>(essenceLen));
+      if (charsetLen > 0) {
+        mContentCharset.Assign(reinterpret_cast<const char*>(charsetBuf),
+                               static_cast<uint32_t>(charsetLen));
         ToLowerCase(mContentCharset);
       }
       parsed = true;

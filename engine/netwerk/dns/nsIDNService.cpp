@@ -23,6 +23,10 @@
 #include "nsUnicharUtils.h"
 #include "nsUnicodeProperties.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 using namespace mozilla::intl;
 using namespace mozilla::unicode;
@@ -263,11 +267,37 @@ NS_IMETHODIMP nsIDNService::DomainToASCII(const nsACString& input,
 
 NS_IMETHODIMP nsIDNService::ConvertUTF8toACE(const nsACString& input,
                                              nsACString& ace) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!input.IsEmpty() && input.Length() <= 253) {
+    uint8_t buf[256];
+    uint64_t outLen = 0;
+    const auto* raw = reinterpret_cast<const uint8_t*>(input.BeginReading());
+    if (fb_idna_to_ascii(raw, static_cast<uint64_t>(input.Length()), buf,
+                         sizeof(buf), &outLen) == FB_OK) {
+      ace.Assign(reinterpret_cast<const char*>(buf),
+                 static_cast<uint32_t>(outLen));
+      return NS_OK;
+    }
+  }
+#endif
   return NS_DomainToASCIIAllowAnyGlyphfulASCII(input, ace);
 }
 
 NS_IMETHODIMP nsIDNService::ConvertACEtoUTF8(const nsACString& input,
                                              nsACString& _retval) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!input.IsEmpty() && input.Length() <= 253) {
+    uint8_t buf[1024];
+    uint64_t outLen = 0;
+    const auto* raw = reinterpret_cast<const uint8_t*>(input.BeginReading());
+    if (fb_idna_to_unicode(raw, static_cast<uint64_t>(input.Length()), buf,
+                           sizeof(buf), &outLen) == FB_OK) {
+      _retval.Assign(reinterpret_cast<const char*>(buf),
+                     static_cast<uint32_t>(outLen));
+      return NS_OK;
+    }
+  }
+#endif
   return NS_DomainToUnicodeAllowAnyGlyphfulASCII(input, _retval);
 }
 
