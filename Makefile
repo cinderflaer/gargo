@@ -2,7 +2,7 @@ SHELL := /usr/bin/env bash
 ENGINE := $(CURDIR)/engine
 MOZCONFIG := $(CURDIR)/config/mozconfig.gargo
 JOBS ?= 8
-VER ?= 0.2.2
+VER ?= 0.2.3
 
 .PHONY: help configure build package pgo-build mach-help
 

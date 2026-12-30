@@ -97,11 +97,13 @@ using namespace dom;
       uint64_t fbPfsSize = 0, fbPfsRss = 0;
       if (fb_mozilla_pfs_parse_status_kb(reinterpret_cast<const uint8_t*>(sbuf),
                                          sread, &fbPfsPid, &fbPfsSize,
-                                         &fbPfsRss) == 1 &&
-          fbPfsSize > 0) {
-        (void)fb_mozilla_wr_ntstatus_to_hresult(0u);
-        *aN = static_cast<int64_t>((aField == 0 ? fbPfsSize : fbPfsRss) * 1024);
-        return NS_OK;
+                                         &fbPfsRss) == 1) {
+        const uint64_t fbVal = (aField == 0 ? fbPfsSize : fbPfsRss);
+        if (fbVal > 0) {
+          (void)fb_mozilla_wr_ntstatus_to_hresult(0u);
+          *aN = static_cast<int64_t>(fbVal * 1024);
+          return NS_OK;
+        }
       }
       if (fb_procfs_parse_status_rss(reinterpret_cast<const uint8_t*>(sbuf),
                                      sread, &fbPid, &fbThreads, &fbRssKib,
