@@ -20,6 +20,8 @@ browser.jar:
   builtin-addons/newtab/data/content/vendor.bundle.js (./data/content/vendor.bundle.js)
   builtin-addons/newtab/data/content/activity-stream.bundle.js (./data/content/activity-stream.bundle.js)
   builtin-addons/newtab/data/content/newtab-render.js (./data/content/newtab-render.js)
+  builtin-addons/newtab/data/content/octopus-newtab.js (./data/content/octopus-newtab.js)
+  builtin-addons/newtab/data/content/octopus-newtab.css (./data/content/octopus-newtab.css)
   builtin-addons/newtab/data/content/remote-renderer-host.html (./data/content/remote-renderer-host.html)
   builtin-addons/newtab/data/content/bundled-renderer-index.js (./data/content/bundled-renderer-index.js)
   builtin-addons/newtab/data/content/bundled-renderer.css (./data/content/bundled-renderer.css)

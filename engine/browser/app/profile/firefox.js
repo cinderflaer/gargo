@@ -1881,6 +1881,9 @@ pref("services.sync.prefs.sync.browser.newtabpage.activity-stream.showSearch", t
 pref("services.sync.prefs.sync.browser.newtabpage.activity-stream.showSponsored", true);
 pref("services.sync.prefs.sync.browser.newtabpage.activity-stream.showSponsoredTopSites", true);
 pref("services.sync.prefs.sync.browser.newtabpage.activity-stream.feeds.topsites", true);
+pref("browser.newtabpage.activity-stream.octopus.dockShortcutsRight", false);
+pref("browser.newtabpage.activity-stream.octopus.feedEnabled", false);
+pref("browser.newtabpage.activity-stream.octopus.feedSources", "[]");
 pref("services.sync.prefs.sync.browser.newtabpage.activity-stream.topSitesRows", true);
 pref("services.sync.prefs.sync.browser.newtabpage.activity-stream.feeds.section.topstories", true);
 pref("services.sync.prefs.sync.browser.newtabpage.activity-stream.section.topstories.rows", true);

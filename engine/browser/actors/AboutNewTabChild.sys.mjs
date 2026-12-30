@@ -57,6 +57,35 @@ export class AboutNewTabChild extends RemotePageChild {
         return; // about:newtab is a blank page
       }
 
+      // Bridge privileged Octopus newtab prefs & disk feed plugins safely.
+      this.contentWindow.addEventListener("OctopusNewTab:Query", async ev => {
+        const detail = ev.detail || {};
+        const reqId = detail.id;
+        const name = detail.name;
+        const payload = detail.data || {};
+        let result = null;
+        try {
+          if (
+            name === "Octopus:GetPrefs" ||
+            name === "Octopus:SetPref" ||
+            name === "OctopusFeed:ListDisk"
+          ) {
+            result = await this.sendQuery(name, payload);
+          }
+        } catch (err) {
+          result = { error: String(err) };
+        }
+        const reply = Cu.cloneInto(
+          { id: reqId, result },
+          this.contentWindow
+        );
+        this.contentWindow.dispatchEvent(
+          new this.contentWindow.CustomEvent("OctopusNewTab:Reply", {
+            detail: reply,
+          })
+        );
+      });
+
       if (lazy.NEWTAB_REMOTE_RENDERER_ENABLED) {
         // We asynchronously request the parent to assign the right renderer
         // version to us, so that we can guarantee that the parent has locked
@@ -115,6 +144,7 @@ export class AboutNewTabChild extends RemotePageChild {
           "chrome://global/content/vendor/react-redux.js",
           "resource://newtab/data/content/activity-stream.bundle.js",
           "resource://newtab/data/content/newtab-render.js",
+          "resource://newtab/data/content/octopus-newtab.js",
         ];
 
         for (let script of scripts) {

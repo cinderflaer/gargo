@@ -68,6 +68,8 @@ FINAL_TARGET_FILES.data.content += [
     "../data/content/bundled-renderer-index.js",
     "../data/content/bundled-renderer.css",
     "../data/content/newtab-render.js",
+    "../data/content/octopus-newtab.js",
+    "../data/content/octopus-newtab.css",
     "../data/content/remote-renderer-host.html",
 ]
 

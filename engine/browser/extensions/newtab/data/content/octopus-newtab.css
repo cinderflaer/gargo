@@ -1,0 +1,435 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+/* Native GARGO about:newtab integration:
+ * - Preserves exact native search bar & centered shortcut sizes.
+ * - 96px squishy Octopus mascot + angry Foxopus easter egg.
+ * - Crisp 48x48 right-side vertical shortcut rail (max 10 per column).
+ * - Clean blank-by-default modular RSS/Atom/JSON/Omarchy feed + 2-tab directory.
+ */
+
+/* Centered shortcuts: native tile sizing, up to 10 per horizontal row. */
+.top-sites-list {
+  --top-sites-max-per-row: 10;
+}
+
+/* Native 96x96 squishy Octopus mascot (replaces stock brand logo inside GARGO). */
+.logo-and-wordmark .logo.octopus-mascot-ready {
+  width: 96px;
+  height: 96px;
+  background-image: url("chrome://newtab/content/data/content/assets/octopus-mascot.svg");
+  background-size: 96px 96px;
+  background-repeat: no-repeat;
+  background-position: center;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-drag: none;
+  transform-origin: center 82%;
+  will-change: transform, filter;
+  transition: filter 180ms ease;
+}
+
+.logo-and-wordmark .logo.octopus-mascot-ready:focus-visible {
+  outline: 2px solid var(--focus-outline-color, #e51e3b);
+  outline-offset: 6px;
+  border-radius: 16px;
+}
+
+.logo-and-wordmark .logo.octopus-mascot-ready.octopus-angry {
+  background-image: url("chrome://newtab/content/data/content/assets/foxopus.png");
+  background-size: cover;
+  border-radius: 22px;
+  filter: drop-shadow(0 0 18px rgba(229, 30, 59, 0.78));
+}
+
+/* Forced real favicon image (never upscaled past 32px; zero blur). */
+.octopus-forced-icon {
+  display: block;
+  width: 28px;
+  height: 28px;
+  max-width: 32px;
+  max-height: 32px;
+  object-fit: contain;
+  image-rendering: auto;
+  pointer-events: none;
+}
+
+.top-site-outer.octopus-has-forced-icon .letter-fallback {
+  display: none !important;
+}
+
+/* Never upscale native tiny favicons past 32px. */
+.top-site-outer .top-site-icon {
+  background-size: min(32px, 100%) !important;
+  image-rendering: auto;
+}
+
+/* Right-side vertical shortcut rail (decoupled from Feed toggle). */
+body.octopus-dock-right main {
+  padding-inline-end: 96px;
+}
+
+body.octopus-dock-right .top-sites {
+  position: fixed;
+  top: 76px;
+  right: 18px;
+  width: auto !important;
+  max-width: calc(100vw - 36px);
+  margin: 0 !important;
+  padding: 0 !important;
+  z-index: 20;
+  pointer-events: auto;
+}
+
+body.octopus-dock-right .top-sites .section-top-bar,
+body.octopus-dock-right .top-sites .section-title-container {
+  display: none !important;
+}
+
+body.octopus-dock-right .top-sites-list {
+  display: grid !important;
+  grid-auto-flow: column !important;
+  grid-template-rows: repeat(10, 48px) !important;
+  grid-template-columns: none !important;
+  grid-auto-columns: 48px !important;
+  gap: 10px !important;
+  direction: rtl;
+  justify-content: start !important;
+  padding: 6px !important;
+}
+
+body.octopus-dock-right .top-site-outer {
+  direction: ltr;
+  width: 48px !important;
+  min-width: 48px !important;
+  height: 48px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+body.octopus-dock-right .top-site-outer .top-site-inner {
+  width: 48px !important;
+  height: 48px !important;
+}
+
+body.octopus-dock-right .top-site-outer .top-site-button {
+  width: 48px !important;
+  height: 48px !important;
+  padding: 0 !important;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+}
+
+body.octopus-dock-right .top-site-outer .tile {
+  width: 48px !important;
+  height: 48px !important;
+  border-radius: 12px !important;
+  margin: 0 !important;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+}
+
+body.octopus-dock-right .top-site-outer .icon-wrapper,
+body.octopus-dock-right .top-site-outer .top-site-icon {
+  width: 26px !important;
+  height: 26px !important;
+  max-width: 28px !important;
+  max-height: 28px !important;
+  background-size: 26px 26px !important;
+}
+
+body.octopus-dock-right .top-site-outer .octopus-forced-icon {
+  width: 24px !important;
+  height: 24px !important;
+}
+
+body.octopus-dock-right .top-site-outer .title,
+body.octopus-dock-right .top-site-outer .pin-icon,
+body.octopus-dock-right .top-site-outer .context-menu-button,
+body.octopus-dock-right .top-site-outer .icon-pin-small {
+  display: none !important;
+}
+
+body.octopus-dock-right .top-site-outer:hover .tile {
+  transform: scale(1.06);
+}
+
+/* Native Customize Drawer injected controls. */
+.octopus-custom-row {
+  margin-top: 8px;
+}
+
+.octopus-drawer-agent-link {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--newtab-text-secondary-color, #b3b3c2);
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.octopus-drawer-agent-link:hover {
+  color: var(--newtab-text-primary-color, #f4f4f8);
+}
+
+/* Native Modular Feed container (blank by default when enabled). */
+#octopus-feed-root {
+  display: none;
+  width: min(760px, calc(100% - 48px));
+  margin: 24px auto 48px;
+  padding: 0;
+  color: var(--newtab-text-primary-color, #f4f4f8);
+  font-family: inherit;
+}
+
+body.octopus-feed-enabled #octopus-feed-root {
+  display: block;
+}
+
+.octopus-feed-empty {
+  display: flex;
+  justify-content: center;
+  padding: 20px 0;
+}
+
+.octopus-feed-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  gap: 8px;
+}
+
+.octopus-feed-toolbar-title {
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.octopus-feed-toolbar-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.octopus-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: var(--newtab-background-color-secondary, #2b2a33);
+  color: var(--newtab-text-primary-color, #f4f4f8);
+  border-radius: 8px;
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.octopus-btn:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+  filter: brightness(1.08);
+}
+
+.octopus-btn-primary {
+  background: #e51e3b;
+  border-color: #e51e3b;
+  color: #fff;
+}
+
+.octopus-btn-installed {
+  background: rgba(229, 30, 59, 0.16);
+  border-color: rgba(229, 30, 59, 0.55);
+  color: #ff6b81;
+}
+
+.octopus-feed-list {
+  display: grid;
+  gap: 10px;
+}
+
+.octopus-feed-card {
+  display: block;
+  text-decoration: none;
+  background: var(--newtab-background-color-secondary, #2b2a33);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 12px 14px;
+  color: inherit;
+  transition: border-color 140ms ease, transform 140ms ease;
+}
+
+.octopus-feed-card:hover {
+  border-color: rgba(229, 30, 59, 0.55);
+  transform: translateY(-1px);
+}
+
+.octopus-feed-card-title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  margin-bottom: 4px;
+}
+
+.octopus-feed-card-meta {
+  font-size: 12px;
+  opacity: 0.72;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* 2-Tab Feed Plugin Directory Modal */
+.octopus-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.58);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  padding: 20px;
+}
+
+.octopus-modal {
+  width: min(640px, 100%);
+  max-height: min(82vh, 720px);
+  display: flex;
+  flex-direction: column;
+  background: var(--newtab-background-color-secondary, #222129);
+  color: var(--newtab-text-primary-color, #f4f4f8);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+
+.octopus-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.octopus-modal-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.octopus-modal-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 10px 18px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.octopus-tab-btn {
+  appearance: none;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: inherit;
+  opacity: 0.68;
+  padding: 8px 12px 10px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.octopus-tab-btn.active {
+  opacity: 1;
+  border-bottom-color: #e51e3b;
+}
+
+.octopus-modal-body {
+  padding: 16px 18px;
+  overflow-y: auto;
+  display: grid;
+  gap: 12px;
+}
+
+.octopus-plugin-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.octopus-plugin-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.octopus-plugin-name {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.octopus-plugin-desc {
+  font-size: 12px;
+  opacity: 0.7;
+  margin-top: 2px;
+}
+
+.octopus-input,
+.octopus-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(0, 0, 0, 0.25);
+  color: inherit;
+  font-size: 13px;
+  padding: 7px 10px;
+}
+
+.octopus-textarea {
+  min-height: 150px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  resize: vertical;
+}
+
+.octopus-inline-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.octopus-schema-box {
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 170px;
+  overflow-y: auto;
+}
+
+.octopus-status-msg {
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo-and-wordmark .logo.octopus-mascot-ready,
+  .octopus-feed-card,
+  body.octopus-dock-right .top-site-outer .tile {
+    transition: none !important;
+    transform: none !important;
+  }
+}

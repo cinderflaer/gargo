@@ -140,6 +140,49 @@ export class AboutNewTabParent extends JSWindowActorParent {
         break;
       }
 
+      case "Octopus:GetPrefs": {
+        return {
+          dockShortcutsRight: Services.prefs.getBoolPref(
+            "browser.newtabpage.activity-stream.octopus.dockShortcutsRight",
+            false
+          ),
+          feedEnabled: Services.prefs.getBoolPref(
+            "browser.newtabpage.activity-stream.octopus.feedEnabled",
+            false
+          ),
+          feedSources: Services.prefs.getStringPref(
+            "browser.newtabpage.activity-stream.octopus.feedSources",
+            "[]"
+          ),
+        };
+      }
+
+      case "Octopus:SetPref": {
+        const { key, value } = message.data || {};
+        if (
+          key === "dockShortcutsRight" ||
+          key === "feedEnabled"
+        ) {
+          Services.prefs.setBoolPref(
+            `browser.newtabpage.activity-stream.octopus.${key}`,
+            Boolean(value)
+          );
+          return true;
+        }
+        if (key === "feedSources" && typeof value === "string" && value.length <= 262144) {
+          Services.prefs.setStringPref(
+            "browser.newtabpage.activity-stream.octopus.feedSources",
+            value
+          );
+          return true;
+        }
+        return false;
+      }
+
+      case "OctopusFeed:ListDisk": {
+        return this.loadOctopusDiskFeeds();
+      }
+
       case "AssignRenderer": {
         // This could have been called by the remote renderer host document
         // early during startup, before we've had a chance to have
@@ -200,6 +243,82 @@ export class AboutNewTabParent extends JSWindowActorParent {
 
   getChannel() {
     return lazy.AboutNewTab.activityStream?.store?.getMessageChannel();
+  }
+
+  async loadOctopusDiskFeeds() {
+    const MAX_FILES = 64;
+    const MAX_BYTES = 262144;
+    const plugins = [];
+    const errors = [];
+    const configRoot = PathUtils.join(
+      Services.dirsvc.get("Home", Ci.nsIFile).path,
+      ".config",
+      "octopus"
+    );
+    const feedJson = PathUtils.join(configRoot, "feed.json");
+    const feedDir = PathUtils.join(configRoot, "feed.d");
+
+    const readJsonFile = async path => {
+      try {
+        const stat = await IOUtils.stat(path);
+        if (stat.type !== "regular" || stat.size > MAX_BYTES) {
+          errors.push({ file: path, error: "File too large or not regular" });
+          return;
+        }
+        const raw = await IOUtils.readUTF8(path);
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          for (const item of parsed) {
+            if (item && typeof item === "object") {
+              plugins.push(item);
+            }
+          }
+        } else if (parsed && Array.isArray(parsed.sources)) {
+          for (const item of parsed.sources) {
+            if (item && typeof item === "object") {
+              plugins.push(item);
+            }
+          }
+        } else if (parsed && typeof parsed === "object" && parsed.id) {
+          plugins.push(parsed);
+        } else {
+          errors.push({ file: path, error: "Unrecognized feed JSON schema" });
+        }
+      } catch (err) {
+        errors.push({ file: path, error: String(err) });
+      }
+    };
+
+    try {
+      if (await IOUtils.exists(feedJson)) {
+        await readJsonFile(feedJson);
+      }
+    } catch (err) {
+      errors.push({ file: feedJson, error: String(err) });
+    }
+
+    try {
+      if (await IOUtils.exists(feedDir)) {
+        const children = await IOUtils.getChildren(feedDir);
+        children.sort();
+        let count = 0;
+        for (const child of children) {
+          if (!child.endsWith(".json")) {
+            continue;
+          }
+          if (count >= MAX_FILES) {
+            errors.push({ file: feedDir, error: "Exceeded 64 feed plugin files" });
+            break;
+          }
+          await readJsonFile(child);
+          count += 1;
+        }
+      }
+    } catch (err) {
+      errors.push({ file: feedDir, error: String(err) });
+    }
+
+    return { configDir: feedDir, plugins, errors };
   }
 
   // Queued messages sent from the content process. These are only queued
