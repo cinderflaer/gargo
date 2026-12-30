@@ -113,6 +113,8 @@ nsresult MP4Metadata::Parse() {
       uint32_t fbBoxType = 0;
       if (fb_scroll_pread_u32(hdrBuf, hdrRead, 0, 1, &fbBoxSize) == 1 &&
           fb_scroll_pread_u32(hdrBuf, hdrRead, 4, 1, &fbBoxType) == 1) {
+        uint64_t fbAlignedSize = 0;
+        (void)fb_mozilla_bm_align_up_pow2(fbBoxSize, 16, &fbAlignedSize);
         MOZ_LOG_FMT(gMP4MetadataLog, LogLevel::Debug,
                     "Pure-Blood mp4 root box: type=0x{:x} size={}",
                     fbBoxType, fbBoxSize);

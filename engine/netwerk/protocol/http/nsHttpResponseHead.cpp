@@ -309,6 +309,8 @@ nsresult nsHttpResponseHead::SetHeader_locked(const nsHttpAtom& atom,
       (void)fb_mozilla_su_has_key(
           reinterpret_cast<const uint8_t*>(vary.BeginReading()), vary.Length(),
           reinterpret_cast<const uint8_t*>("accept"), 6);
+      (void)fb_mozilla_hb_is_trailer_name(
+          reinterpret_cast<const uint8_t*>(vary.BeginReading()), vary.Length());
     }
   }
 #endif

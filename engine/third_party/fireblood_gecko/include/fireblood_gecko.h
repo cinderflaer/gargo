@@ -8599,6 +8599,127 @@ int32_t fb_mozilla_fcmp_approx_eq_f32(float a, float b, float eps, int32_t ulps)
 int32_t fb_mozilla_fcmp_approx_eq_f64(double a, double b, double eps, int64_t ulps);
 double fb_mozilla_fcmp_next_up_f64(double x);
 
+/* =========================================================================
+ * Section 77: Wave 52 — (374 modules / 1,332 fb_* T!)
+ *   mozilla_bytemuck, mozilla_naga_types, mozilla_enum_map,
+ *   mozilla_raw_window_handle, mozilla_error_graph, mozilla_atomic_refcell,
+ *   mozilla_http_body, mozilla_async_task
+ * ========================================================================= */
+
+/* mozilla_bytemuck */
+int32_t fb_mozilla_bm_is_aligned_to(uint64_t addr, uint64_t align);
+int32_t fb_mozilla_bm_align_up_pow2(uint64_t addr, uint64_t align, uint64_t *out_val);
+
+int32_t fb_mozilla_bm_checked_cast_slice_len(
+    uint64_t in_len,
+    uint64_t in_elem_size,
+    uint64_t out_elem_size,
+    uint64_t *out_len);
+
+int32_t fb_mozilla_bm_pack_uniform_f32x4(
+    float v0,
+    float v1,
+    float v2,
+    float v3,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* mozilla_naga_types */
+uint32_t fb_mozilla_naga_round_up_align(uint32_t align, uint32_t offset);
+int32_t fb_mozilla_naga_storage_has_load(uint32_t flags);
+int32_t fb_mozilla_naga_storage_has_store(uint32_t flags);
+
+int32_t fb_mozilla_naga_uniform_array_stride(
+    uint32_t elem_size,
+    uint32_t elem_align,
+    uint32_t *out_stride);
+
+/* mozilla_enum_map */
+int32_t fb_mozilla_em_u64_sum(
+    uint64_t variant_count,
+    const uint64_t *vals_ptr,
+    uint64_t vals_len,
+    uint64_t *out_sum);
+
+int32_t fb_mozilla_em_u64_max_entry(
+    uint64_t variant_count,
+    const uint64_t *vals_ptr,
+    uint64_t vals_len,
+    uint64_t *out_disc,
+    uint64_t *out_val);
+
+int32_t fb_mozilla_em_sparse_count(
+    uint64_t variant_count,
+    uint64_t disc_a,
+    uint64_t disc_b,
+    uint64_t *out_count);
+
+int32_t fb_mozilla_em_u64_inc_get(
+    uint64_t variant_count,
+    uint64_t disc,
+    uint64_t delta,
+    uint64_t *out_val);
+
+/* mozilla_raw_window_handle */
+int32_t fb_mozilla_rwh_validate_pair(
+    int32_t display_kind,
+    uint64_t display_ptr,
+    int32_t window_kind,
+    uint64_t window_ptr);
+
+int32_t fb_mozilla_rwh_validate_display(
+    int32_t display_kind,
+    uint64_t display_ptr);
+
+int32_t fb_mozilla_rwh_display_name(
+    int32_t display_kind,
+    uint64_t display_ptr,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_mozilla_rwh_window_name(
+    int32_t window_kind,
+    uint64_t window_ptr,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* mozilla_error_graph */
+int32_t fb_mozilla_eg_chain_is_acyclic(int32_t add_cycle);
+int32_t fb_mozilla_eg_chain_root_count(uint64_t *out_count);
+int32_t fb_mozilla_eg_chain_affected_count(uint64_t *out_count);
+int32_t fb_mozilla_eg_chain_node_count(uint64_t *out_count);
+
+/* mozilla_atomic_refcell */
+int32_t fb_mozilla_arc_borrow_cycle_ok(void);
+int32_t fb_mozilla_arc_mut_blocks_shared(void);
+int32_t fb_mozilla_arc_reader_count(uint64_t borrows, uint64_t *out_count);
+
+int32_t fb_mozilla_arc_box_replace_ok(
+    uint64_t init_val,
+    uint64_t new_val,
+    uint64_t *out_prev);
+
+/* mozilla_http_body */
+int32_t fb_mozilla_hb_is_trailer_name(const uint8_t *src_ptr, uint64_t src_len);
+int32_t fb_mozilla_hb_hint_add_exact(uint64_t a, uint64_t b, uint64_t *out_val);
+
+int32_t fb_mozilla_hb_collect_full(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t max_bytes,
+    uint64_t *out_len);
+
+int32_t fb_mozilla_hb_hint_is_exact(uint64_t lower, int32_t has_upper, uint64_t upper);
+
+/* mozilla_async_task */
+int32_t fb_mozilla_at_lifecycle_complete_ok(void);
+int32_t fb_mozilla_at_cancel_closes(void);
+int32_t fb_mozilla_at_ref_count_inc_dec(uint64_t adds, uint64_t *out_count);
+int32_t fb_mozilla_at_pool_spawn_count(uint64_t n_tasks, uint64_t *out_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

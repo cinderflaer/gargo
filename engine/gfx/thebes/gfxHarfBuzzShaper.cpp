@@ -1503,6 +1503,7 @@ bool gfxHarfBuzzShaper::ShapeText(const void* aText, TextEncoding aEncoding,
         uint16_t fbGlyphs = 0;
         (void)fb_ot_validate_sfnt(reinterpret_cast<const uint8_t*>(fbData),
                                   static_cast<uint64_t>(fbLen), &fbGlyphs);
+        (void)fb_mozilla_naga_round_up_align(4u, static_cast<uint32_t>(fbLen));
       }
       hb_blob_destroy(fbFaceBlob);
     }
