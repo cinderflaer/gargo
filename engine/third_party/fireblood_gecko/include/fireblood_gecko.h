@@ -4410,6 +4410,210 @@ int32_t fb_xpidl_first_iface_members(
     uint64_t *out_methods,
     uint64_t *out_consts);
 
+/* =========================================================================
+ * Section 57: Wave 32 (8 modules, 32 exports -> 210 modules / 676 fb_* T)
+ *   media_vp9_ivf, media_opus_hdr, media_aac_adts, icc_profile,
+ *   exif_meta, wayland_wire, dbus_wire, xkb_keymap
+ * ========================================================================= */
+
+/* media_vp9_ivf */
+int32_t fb_vp9_parse_ivf(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint16_t *out_w,
+    uint16_t *out_h,
+    uint32_t *out_frames);
+
+int32_t fb_vp9_parse_frame_hdr(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_w,
+    uint32_t *out_h,
+    uint8_t *out_profile,
+    uint8_t *out_bit_depth);
+
+int32_t fb_vp9_split_superframe(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count);
+
+int32_t fb_vp9_parse_vpcc(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* media_opus_hdr */
+int32_t fb_opus_parse_head(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_channels,
+    uint16_t *out_pre_skip,
+    uint32_t *out_sample_rate);
+
+int32_t fb_opus_parse_tags(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_comment_count);
+
+int32_t fb_opus_parse_packet(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_frames,
+    uint32_t *out_samples_48k);
+
+uint32_t fb_opus_toc_samples_48k(uint8_t cfg);
+
+/* media_aac_adts */
+int32_t fb_aac_parse_adts_header(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_sample_rate,
+    uint8_t *out_channels,
+    uint16_t *out_frame_len);
+
+int32_t fb_aac_scan_adts_stream(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_frames,
+    uint64_t *out_duration_ms);
+
+int32_t fb_aac_parse_asc(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_aac_extract_esds_asc(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* icc_profile */
+int32_t fb_icc_parse_header(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ver_major,
+    uint8_t *out_ver_minor,
+    uint64_t *out_tag_count);
+
+int32_t fb_icc_has_matrix_trc(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_icc_transform_rgb_to_srgb(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t r,
+    uint8_t g,
+    uint8_t b,
+    uint8_t *out_r,
+    uint8_t *out_g,
+    uint8_t *out_b);
+
+double fb_icc_srgb_oetf(double linear);
+
+/* exif_meta */
+int32_t fb_exif_parse_jpeg(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_orient);
+
+int32_t fb_exif_parse_tiff(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_orient);
+
+int32_t fb_exif_strip_jpeg(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_exif_apply_orientation_rgba8(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t w,
+    uint64_t h,
+    uint8_t orient,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_w,
+    uint64_t *out_h);
+
+/* wayland_wire */
+int32_t fb_wl_fixed_from_double(double val);
+
+double fb_wl_fixed_to_double(int32_t val);
+
+int32_t fb_wl_decode_msg_hdr(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_obj_id,
+    uint16_t *out_opcode,
+    uint64_t *out_size);
+
+int32_t fb_wl_split_messages(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count,
+    uint64_t *out_consumed);
+
+/* dbus_wire */
+int32_t fb_dbus_validate_signature(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dbus_validate_object_path(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dbus_decode_header(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_msg_type,
+    uint32_t *out_serial);
+
+int32_t fb_dbus_build_hello(
+    uint32_t serial,
+    uint8_t big_endian,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* xkb_keymap */
+int32_t fb_xkb_evdev_to_dom_code(
+    uint32_t evdev,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_xkb_keysym_to_dom_key(
+    uint32_t keysym,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_xkb_translate_evdev(
+    uint32_t evdev,
+    uint32_t layout_id,
+    uint32_t mods_bits,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_xkb_compose_keysym(
+    uint32_t dead_id,
+    uint32_t sym,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

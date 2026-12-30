@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "ADTSDemuxer.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include "Adts.h"
 #include "TimeUnits.h"
@@ -571,6 +574,15 @@ bool ADTSDemuxer::ADTSSniffer(const uint8_t* aData, const uint32_t aLength) {
   if (aLength < 7) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t fbRate = 0;
+  uint8_t fbCh = 0;
+  uint16_t fbLen = 0;
+  if (fb_aac_parse_adts_header(aData, static_cast<uint64_t>(aLength), &fbRate,
+                               &fbCh, &fbLen) == 0) {
+    return false;
+  }
+#endif
   if (!ADTS::FrameHeader::MatchesSync(Span(aData, aLength))) {
     return false;
   }

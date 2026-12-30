@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "EXIF.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include "mozilla/EndianUtils.h"
 #include "mozilla/StaticPrefs_image.h"
@@ -95,6 +98,15 @@ static Resolution ResolutionFromParsedData(const ParsedEXIFData& aData,
 /////////////////////////////////////////////////////////////
 EXIFData EXIFParser::ParseEXIF(const uint8_t* aData, const uint32_t aLength,
                                const gfx::IntSize& aRealImageSize) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aData && aLength > 0 && !mExpectExifIdCode) {
+    uint8_t fbOrient = 1;
+    if (fb_exif_parse_tiff(aData, static_cast<uint64_t>(aLength), &fbOrient) ==
+        0) {
+      return EXIFData();
+    }
+  }
+#endif
   if (!Initialize(aData, aLength)) {
     return EXIFData();
   }
