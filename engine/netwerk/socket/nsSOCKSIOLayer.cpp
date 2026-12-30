@@ -22,6 +22,9 @@
 #include "nsThreadUtils.h"
 #include "nspr.h"
 #include "private/pprio.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using mozilla::LogLevel;
 using namespace mozilla::net;
@@ -848,6 +851,21 @@ PRStatus nsSOCKSSocketInfo::WriteV5ConnectRequest() {
 
   mDataLength = 0;
   mState = SOCKS5_WRITE_CONNECT_REQUEST;
+#ifdef MOZ_FIREBLOOD_GECKO
+  // Live Pure-Blood SOCKS5h remote-DNS CONNECT builder (safe for Tor .onion!).
+  if (proxy_resolve && !mDestinationHost.IsEmpty() &&
+      mDestinationHost.Length() <= MAX_HOSTNAME_LEN) {
+    uint64_t fbLen = 0;
+    const uint16_t fbPort = PR_ntohs(addr->inet.port);
+    if (fb_socks5_build_connect(
+            reinterpret_cast<const uint8_t*>(mDestinationHost.get()),
+            mDestinationHost.Length(), fbPort, mData, BUFFER_SIZE,
+            &fbLen) == 1) {
+      mDataLength = static_cast<uint32_t>(fbLen);
+      return PR_SUCCESS;
+    }
+  }
+#endif
 
   auto buf = Buffer<BUFFER_SIZE>(mData)
                  .WriteUint8(0x05)   // version -- 5

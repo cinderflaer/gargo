@@ -26,6 +26,7 @@
 #include "nsString.h"
 #include "prenv.h"
 #ifdef MOZ_FIREBLOOD_GECKO
+#  include <cinttypes>
 #  include "fireblood_gecko/fireblood_gecko.h"
 #endif
 #if defined(XP_WIN)
@@ -406,6 +407,19 @@ nsZipHandle::~nsZipHandle() {
 already_AddRefed<nsZipArchive> nsZipArchive::OpenArchive(
     nsZipHandle* aZipHandle, PRFileDesc* aFd, bool aAllowOptimizedLayout) {
   nsresult rv;
+#ifdef MOZ_FIREBLOOD_GECKO
+  // Live Pure-Blood ZIP/ZIP64/omni.ja EOCD pre-check on opened archive bytes.
+  if (aZipHandle && aZipHandle->mFileStart && aZipHandle->mLen >= 22) {
+    uint64_t fbEntries = 0;
+    uint8_t fbIsOmni = 0;
+    uint8_t fbIsZip64 = 0;
+    if (fb_zip_probe_eocd(aZipHandle->mFileStart, aZipHandle->mLen, &fbEntries,
+                          &fbIsOmni, &fbIsZip64) == 1) {
+      LOG(("Pure-Blood ZIP probe ok entries=%" PRIu64 " omni=%u z64=%u",
+           fbEntries, fbIsOmni, fbIsZip64));
+    }
+  }
+#endif
   RefPtr<nsZipArchive> self(
       new nsZipArchive(aZipHandle, aFd, aAllowOptimizedLayout, rv));
   LOG(("ZipHandle::OpenArchive[%p]", self.get()));

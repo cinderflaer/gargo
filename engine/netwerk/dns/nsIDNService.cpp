@@ -272,6 +272,12 @@ NS_IMETHODIMP nsIDNService::ConvertUTF8toACE(const nsACString& input,
     uint8_t buf[256];
     uint64_t outLen = 0;
     const auto* raw = reinterpret_cast<const uint8_t*>(input.BeginReading());
+    if (fb_idna_uts46_to_ascii(raw, static_cast<uint64_t>(input.Length()), buf,
+                               sizeof(buf), &outLen) == 1) {
+      ace.Assign(reinterpret_cast<const char*>(buf),
+                 static_cast<uint32_t>(outLen));
+      return NS_OK;
+    }
     if (fb_idna_to_ascii(raw, static_cast<uint64_t>(input.Length()), buf,
                          sizeof(buf), &outLen) == FB_OK) {
       ace.Assign(reinterpret_cast<const char*>(buf),
@@ -290,6 +296,12 @@ NS_IMETHODIMP nsIDNService::ConvertACEtoUTF8(const nsACString& input,
     uint8_t buf[1024];
     uint64_t outLen = 0;
     const auto* raw = reinterpret_cast<const uint8_t*>(input.BeginReading());
+    if (fb_idna_uts46_to_unicode(raw, static_cast<uint64_t>(input.Length()),
+                                 buf, sizeof(buf), &outLen) == 1) {
+      _retval.Assign(reinterpret_cast<const char*>(buf),
+                     static_cast<uint32_t>(outLen));
+      return NS_OK;
+    }
     if (fb_idna_to_unicode(raw, static_cast<uint64_t>(input.Length()), buf,
                            sizeof(buf), &outLen) == FB_OK) {
       _retval.Assign(reinterpret_cast<const char*>(buf),

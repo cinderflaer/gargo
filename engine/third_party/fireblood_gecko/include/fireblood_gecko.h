@@ -1975,6 +1975,179 @@ int32_t fb_srtp_estimate_index(
     uint32_t *out_roc,
     uint64_t *out_idx);
 
+/* ---------- 45. Wave 20 (104 modules / 309 symbols): idna_uts46, cbor_webauthn, sctp_wire, stun_turn, zip_jar, dtls_record, socks_proxy, indexeddb_key, flac_wav_audio (Pure Blood) ---------- */
+
+int32_t fb_idna_uts46_to_ascii(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_idna_uts46_to_unicode(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_idna_uts46_is_ascii_ldh(
+    uint8_t b);
+
+int32_t fb_cbor_validate_strict(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_webauthn_parse_auth_data(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_flags,
+    uint32_t *out_sign_count);
+
+int32_t fb_webauthn_verify_rp_id(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    const uint8_t *rp_ptr,
+    uint64_t rp_len);
+
+int32_t fb_sctp_crc32c(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_crc);
+
+int32_t fb_sctp_validate_packet(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_sctp_parse_chunk_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_chunks);
+
+int32_t fb_stun_parse_header(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint16_t *out_method,
+    uint8_t *out_class,
+    uint64_t *out_attrs);
+
+int32_t fb_stun_fingerprint(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_fp);
+
+int32_t fb_stun_verify_fingerprint(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_zip_probe_eocd(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_entries,
+    uint8_t *out_is_omni,
+    uint8_t *out_is_zip64);
+
+int32_t fb_zip_entry_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_entries);
+
+int32_t fb_zip_validate_entry_name(
+    const uint8_t *name_ptr,
+    uint64_t name_len);
+
+int32_t fb_zip_extract_entry(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    const uint8_t *name_ptr,
+    uint64_t name_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_dtls12_parse_record_header(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_content_type,
+    uint16_t *out_epoch,
+    uint64_t *out_seq,
+    uint64_t *out_frag_len);
+
+uint64_t fb_dtls13_reconstruct_seq(
+    uint64_t expected,
+    uint64_t truncated,
+    uint8_t is_16bit);
+
+int32_t fb_dtls_hvr_verify_cookie(
+    const uint8_t *secret_ptr,
+    uint64_t secret_len,
+    const uint8_t *addr_ptr,
+    uint64_t addr_len,
+    const uint8_t *rand_ptr,
+    uint64_t rand_len,
+    const uint8_t *cookie_ptr,
+    uint64_t cookie_len);
+
+int32_t fb_socks5_build_greeting(
+    uint8_t allow_user_pass,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_socks5_build_connect(
+    const uint8_t *host_ptr,
+    uint64_t host_len,
+    uint16_t port,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_socks_should_bypass_proxy(
+    const uint8_t *np_ptr,
+    uint64_t np_len,
+    const uint8_t *host_ptr,
+    uint64_t host_len,
+    uint16_t port);
+
+int32_t fb_socks_is_onion(
+    const uint8_t *host_ptr,
+    uint64_t host_len);
+
+int32_t fb_idb_encode_number_key(
+    double val,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_idb_validate_encoded_key(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_idb_compare_encoded_bytes(
+    const uint8_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *b_ptr,
+    uint64_t b_len);
+
+int32_t fb_flac_probe_and_validate(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_sample_rate,
+    uint8_t *out_channels,
+    uint8_t *out_bps);
+
+int32_t fb_wav_probe_header(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_sample_rate,
+    uint16_t *out_channels,
+    uint16_t *out_bps);
+
+int32_t fb_flac_crc8(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_crc);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
