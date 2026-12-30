@@ -8890,6 +8890,146 @@ int32_t fb_mozilla_sslab_unpack_key(
 uint64_t fb_mozilla_sslab_page_capacity(uint64_t page_idx);
 int32_t fb_mozilla_sslab_aba_reject_ok(uint64_t val_a, uint64_t val_b);
 
+/* =========================================================================
+ * Section 79: Wave 54 — 1,400 Milestone (390 modules / 1,400 fb_* T!)
+ *   mozilla_oneshot, mozilla_presser, mozilla_uniffi_meta, mozilla_core_maths,
+ *   mozilla_comedy, mozilla_core_detect, mozilla_flagset, mozilla_fragile
+ * ========================================================================= */
+
+/* mozilla_oneshot */
+int32_t fb_mozilla_os_send_recv_ok(uint64_t val, uint64_t *out_val);
+int32_t fb_mozilla_os_send_drop_sender_ok(uint64_t val, uint64_t *out_val);
+int32_t fb_mozilla_os_drop_recv_blocks_send(uint64_t val);
+int32_t fb_mozilla_os_pool_roundtrip_ok(uint64_t val, uint64_t *out_val);
+
+/* mozilla_presser */
+int32_t fb_mozilla_presser_copy_aligned_offset(
+    uint64_t slab_size,
+    uint64_t base_align,
+    uint64_t copy_len,
+    uint64_t align,
+    uint64_t *out_offset,
+    uint64_t *out_padding);
+
+int32_t fb_mozilla_presser_two_copy_padding(
+    uint64_t slab_size,
+    uint64_t first_len,
+    uint64_t second_len,
+    uint64_t align,
+    uint64_t *out_offset2,
+    uint64_t *out_padding);
+
+int32_t fb_mozilla_presser_slab_remaining(
+    uint64_t slab_size,
+    uint64_t copy_len,
+    uint64_t align,
+    uint64_t *out_rem);
+
+int32_t fb_mozilla_presser_validate_new(uint64_t slab_size, uint64_t base_align);
+
+/* mozilla_uniffi_meta */
+int32_t fb_mozilla_um_fnv1a_checksum16(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint16_t *out_sum);
+
+int32_t fb_mozilla_um_encode_namespace(
+    const uint8_t *crate_ptr,
+    uint64_t crate_len,
+    const uint8_t *name_ptr,
+    uint64_t name_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_mozilla_um_decode_is_valid(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_mozilla_um_decode_kind(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    int32_t *out_kind);
+
+int32_t fb_mozilla_um_fn_checksum_empty(
+    const uint8_t *ns_ptr,
+    uint64_t ns_len,
+    const uint8_t *name_ptr,
+    uint64_t name_len,
+    uint16_t *out_sum);
+
+/* mozilla_core_maths */
+double fb_mozilla_cm_sin(double x);
+double fb_mozilla_cm_cos(double x);
+double fb_mozilla_cm_hypot(double x, double y);
+double fb_mozilla_cm_atan2(double y, double x);
+double fb_mozilla_cm_cbrt(double x);
+
+/* mozilla_comedy */
+int32_t fb_mozilla_comedy_hresult_failed(uint32_t hr);
+uint16_t fb_mozilla_comedy_hresult_facility(uint32_t hr);
+uint32_t fb_mozilla_comedy_hresult_from_win32(uint32_t win32_err);
+
+int32_t fb_mozilla_comedy_hresult_name(
+    uint32_t hr,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_mozilla_comedy_guid_is_valid(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+/* mozilla_core_detect */
+uint64_t fb_mozilla_cd_decode_x86_cpuid(
+    uint32_t leaf1_ecx,
+    uint32_t leaf1_edx,
+    uint32_t leaf7_ebx,
+    uint32_t leaf7_ecx,
+    uint64_t xcr0);
+
+uint64_t fb_mozilla_cd_decode_arm64_hwcap(uint64_t hwcap, uint64_t hwcap2);
+int32_t fb_mozilla_cd_select_simd_tier(uint64_t x86_bits);
+
+int32_t fb_mozilla_cd_parse_cpuinfo_flags(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_bits);
+
+int32_t fb_mozilla_cd_format_x86_features(
+    uint64_t x86_bits,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* mozilla_flagset */
+int32_t fb_mozilla_fs32_validate_bits(uint32_t bits, uint32_t valid_mask);
+uint32_t fb_mozilla_fs32_complement(uint32_t bits, uint32_t valid_mask);
+uint32_t fb_mozilla_fs64_bit_count(uint64_t bits, uint64_t valid_mask);
+
+int32_t fb_mozilla_fs64_lowest_highest(
+    uint64_t bits,
+    uint64_t valid_mask,
+    uint32_t *out_lo,
+    uint32_t *out_hi);
+
+/* mozilla_fragile */
+int32_t fb_mozilla_fragile_same_thread_ok(
+    uint64_t val,
+    uint64_t owner_tid,
+    uint64_t *out_val);
+
+int32_t fb_mozilla_fragile_wrong_thread_rejected(
+    uint64_t owner_tid,
+    uint64_t caller_tid);
+
+int32_t fb_mozilla_fragile_take_once_ok(uint64_t val, uint64_t owner_tid);
+
+int32_t fb_mozilla_fragile_sticky_drop_thread(
+    uint64_t tid_a,
+    uint64_t tid_b,
+    uint64_t *out_dropped);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

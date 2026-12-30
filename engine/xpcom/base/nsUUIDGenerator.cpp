@@ -42,6 +42,7 @@ nsUUIDGenerator::GenerateUUIDInPlace(nsID* aId) {
                                    sizeof(nsID));
       (void)fb_mozilla_b16_is_valid(fbDbgIdBuf, fbDbgIdLen);
       (void)fb_mozilla_sslab_pack_key(0u, 0u, aId->m2, aId->m1);
+      (void)fb_mozilla_comedy_hresult_failed(static_cast<uint32_t>(rv));
     }
   }
 #endif

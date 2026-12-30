@@ -36,6 +36,7 @@ double SMILKeySpline::GetSplineValue(double aX) const {
   }
   double fbOut = 0.0;
   if (fb_css_easing_cubic_bezier(mX1, mY1, mX2, mY2, aX, &fbOut) == 1) {
+    (void)fb_mozilla_cm_hypot(aX, fbOut);
     return fbOut;
   }
 #endif

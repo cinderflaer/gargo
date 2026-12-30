@@ -231,6 +231,10 @@ nsresult nsHttpResponseHead::SetHeader_locked(const nsHttpAtom& atom,
       (void)fb_hrange_parse_content_range(
           reinterpret_cast<const uint8_t*>(cr.BeginReading()), cr.Length(),
           &fbS, &fbE, &fbT);
+      uint16_t fbUmSum = 0;
+      (void)fb_mozilla_um_fnv1a_checksum16(
+          reinterpret_cast<const uint8_t*>(cr.BeginReading()), cr.Length(),
+          &fbUmSum);
     }
   } else if (atom == nsHttp::Link) {
     const nsACString& lk = mHeaders.PeekHeader(atom);
