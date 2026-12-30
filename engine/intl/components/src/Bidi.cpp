@@ -6,6 +6,10 @@
 #include "mozilla/Casting.h"
 #include "mozilla/intl/ICU4CGlue.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #if !USE_RUST_UNICODE_BIDI
 #  include "unicode/ubidi.h"
 #endif
@@ -84,6 +88,14 @@ Bidi::ParagraphDirection Bidi::GetParagraphDirection() const {
 /* static */
 void Bidi::ReorderVisual(const BidiEmbeddingLevel* aLevels, int32_t aLength,
                          int32_t* aIndexMap) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aLength >= 0 &&
+      fb_bidi_reorder_visual(reinterpret_cast<const uint8_t*>(aLevels),
+                             static_cast<uint64_t>(aLength),
+                             aIndexMap) == FB_OK) {
+    return;
+  }
+#endif
 #if USE_RUST_UNICODE_BIDI
   bidi_reorder_visual(reinterpret_cast<const uint8_t*>(aLevels), aLength,
                       aIndexMap);
@@ -95,6 +107,20 @@ void Bidi::ReorderVisual(const BidiEmbeddingLevel* aLevels, int32_t aLength,
 
 /* static */
 Bidi::BaseDirection Bidi::GetBaseDirection(Span<const char16_t> aText) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fbDir = fb_bidi_base_direction_utf16(
+      reinterpret_cast<const uint16_t*>(aText.Elements()),
+      static_cast<uint64_t>(aText.Length()));
+  if (fbDir == FB_BIDI_DIR_RTL) {
+    return Bidi::BaseDirection::RTL;
+  }
+  if (fbDir == FB_BIDI_DIR_LTR) {
+    return Bidi::BaseDirection::LTR;
+  }
+  if (fbDir == FB_BIDI_DIR_NEUTRAL) {
+    return Bidi::BaseDirection::Neutral;
+  }
+#endif
 #if USE_RUST_UNICODE_BIDI
   const auto* text = reinterpret_cast<const uint16_t*>(aText.Elements());
   switch (bidi_get_base_direction(text, aText.Length(), false)) {

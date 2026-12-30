@@ -17,6 +17,10 @@
 #include "mozilla/intl/Segmenter.h"
 #include "mozilla/intl/UnicodeProperties.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <mutex>
 
 using namespace icu4x;
@@ -219,6 +223,15 @@ void LineBreaker::ComputeBreakPositions(Span<const uint8_t> aText,
 
   const bool useDefault =
       UseDefaultLineSegmenter(aWordBreak, aLevel, aIsChineseOrJapanese);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (useDefault &&
+      fb_linebreak_compute_latin1(
+          aText.Elements(), static_cast<uint64_t>(length),
+          aBreakBefore.Elements(),
+          static_cast<uint64_t>(aBreakBefore.Length())) == FB_OK) {
+    return;
+  }
+#endif
   auto lineSegmenter =
       GetLineSegmenter(useDefault, aWordBreak, aLevel, aIsChineseOrJapanese);
   auto segmenter = icu4x::LineSegmenter::FromFFI(lineSegmenter);

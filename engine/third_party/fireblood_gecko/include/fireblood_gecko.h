@@ -560,6 +560,70 @@ int32_t fb_hpack_huffman_encode(
     uint64_t dst_cap,
     uint64_t *out_len);
 
+/* ---------- 9. UAX #9 Unicode Bidirectional Algorithm (Pure Blood) ---------- */
+
+#define FB_BIDI_DIR_RTL      (-1)
+#define FB_BIDI_DIR_NEUTRAL  0
+#define FB_BIDI_DIR_LTR      1
+#define FB_BIDI_ERR_INVALID  (-2)
+#define FB_BIDI_AUTO_LEVEL   0xFFu
+
+typedef struct FbBidiRun {
+    uint64_t start;
+    uint64_t end;
+    uint8_t level;
+    uint8_t is_rtl;
+    uint16_t pad0;
+    uint32_t pad1;
+} FbBidiRun;
+
+int32_t fb_bidi_text_needs_bidi(const uint8_t *utf8_ptr, uint64_t utf8_len);
+
+int32_t fb_bidi_base_direction_utf8(const uint8_t *utf8_ptr, uint64_t utf8_len);
+
+int32_t fb_bidi_base_direction_utf16(const uint16_t *utf16_ptr, uint64_t len_u16);
+
+int32_t fb_bidi_resolve_utf8(
+    const uint8_t *utf8_ptr,
+    uint64_t utf8_len,
+    uint8_t default_level,
+    uint8_t *out_para_level,
+    FbBidiRun *out_runs,
+    uint64_t max_runs,
+    uint64_t *out_run_count);
+
+int32_t fb_bidi_reorder_visual(
+    const uint8_t *levels_ptr,
+    uint64_t len,
+    int32_t *out_index_map);
+
+/* ---------- 10. UAX #14 Unicode Line Breaking Algorithm (Pure Blood) ---------- */
+
+typedef struct FbLineBreak {
+    uint64_t byte_pos;
+    uint8_t is_mandatory;
+    uint8_t pad0;
+    uint16_t pad1;
+    uint32_t pad2;
+} FbLineBreak;
+
+uint8_t fb_linebreak_property(uint32_t codepoint);
+
+int32_t fb_linebreak_text_has_non_ascii(const uint8_t *utf8_ptr, uint64_t utf8_len);
+
+int32_t fb_linebreak_compute_utf8(
+    const uint8_t *utf8_ptr,
+    uint64_t utf8_len,
+    FbLineBreak *out_breaks,
+    uint64_t max_breaks,
+    uint64_t *out_count);
+
+int32_t fb_linebreak_compute_latin1(
+    const uint8_t *src_ptr,
+    uint64_t len,
+    uint8_t *out_break_before,
+    uint64_t out_cap);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
@@ -575,6 +639,8 @@ static_assert(sizeof(FbFilterStats) == 64 && alignof(FbFilterStats) == 8, "FbFil
 static_assert(sizeof(FbHpackHeader) == 16 && alignof(FbHpackHeader) == 4, "FbHpackHeader ABI mismatch");
 static_assert(sizeof(FbHpackStats) == 64 && alignof(FbHpackStats) == 8, "FbHpackStats ABI mismatch");
 static_assert(sizeof(FbEtldStats) == 64 && alignof(FbEtldStats) == 8, "FbEtldStats ABI mismatch");
+static_assert(sizeof(FbBidiRun) == 24 && alignof(FbBidiRun) == 8, "FbBidiRun ABI mismatch");
+static_assert(sizeof(FbLineBreak) == 16 && alignof(FbLineBreak) == 8, "FbLineBreak ABI mismatch");
 #elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
 _Static_assert(sizeof(FbSurfaceStats) == 80 && _Alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 _Static_assert(sizeof(FbCacheStats) == 64 && _Alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
@@ -590,6 +656,8 @@ _Static_assert(sizeof(FbFilterStats) == 64 && _Alignof(FbFilterStats) == 8, "FbF
 _Static_assert(sizeof(FbHpackHeader) == 16 && _Alignof(FbHpackHeader) == 4, "FbHpackHeader ABI mismatch");
 _Static_assert(sizeof(FbHpackStats) == 64 && _Alignof(FbHpackStats) == 8, "FbHpackStats ABI mismatch");
 _Static_assert(sizeof(FbEtldStats) == 64 && _Alignof(FbEtldStats) == 8, "FbEtldStats ABI mismatch");
+_Static_assert(sizeof(FbBidiRun) == 24 && _Alignof(FbBidiRun) == 8, "FbBidiRun ABI mismatch");
+_Static_assert(sizeof(FbLineBreak) == 16 && _Alignof(FbLineBreak) == 8, "FbLineBreak ABI mismatch");
 #endif
 
 #ifdef __cplusplus
