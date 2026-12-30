@@ -30,6 +30,10 @@ void SMILKeySpline::Init(double aX1, double aY1, double aX2, double aY2) {
 double SMILKeySpline::GetSplineValue(double aX) const {
   if (mX1 == mY1 && mX2 == mY2) return aX;
 #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mozilla_fcmp_approx_eq_f64(mX1, mY1, 1e-12, 4) == 1 &&
+      fb_mozilla_fcmp_approx_eq_f64(mX2, mY2, 1e-12, 4) == 1) {
+    return aX;
+  }
   double fbOut = 0.0;
   if (fb_css_easing_cubic_bezier(mX1, mY1, mX2, mY2, aX, &fbOut) == 1) {
     return fbOut;

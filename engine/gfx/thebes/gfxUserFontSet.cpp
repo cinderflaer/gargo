@@ -130,6 +130,7 @@ bool gfxUserFontEntry::Matches(const nsTArray<gfxFontFaceSrc>& aFontFaceSrcList,
     const int32_t fbCovers = fb_css_font_face_unicode_range_covers(
         kDefaultRange, sizeof(kDefaultRange) - 1,
         static_cast<uint32_t>(mFamilyName.First()));
+    (void)fb_mozilla_half_f32_to_f16(mSizeAdjust);
     if (fbCovers == 1 && LOG_ENABLED()) {
       LOG(("userfonts: fireblood confirmed full unicode-range for %s",
            mFamilyName.get()));

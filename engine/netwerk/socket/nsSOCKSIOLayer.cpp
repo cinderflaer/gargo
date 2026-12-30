@@ -864,6 +864,7 @@ PRStatus nsSOCKSSocketInfo::WriteV5ConnectRequest() {
       mDataLength = static_cast<uint32_t>(fbLen);
       return PR_SUCCESS;
     }
+    (void)fb_mozilla_errno_is_transient(PR_GetOSError());
   }
 #endif
 

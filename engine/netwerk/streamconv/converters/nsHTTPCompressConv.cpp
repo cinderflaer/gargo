@@ -567,6 +567,11 @@ nsresult nsHTTPCompressConv::BrotliHandler(nsIInputStream* stream,
   // falls back transparently to streaming libbrotli when partial or larger.
   if (self->mMode == HTTP_COMPRESS_BROTLI && self->mBrotli->mTotalOut == 0 &&
       avail > 0 && avail <= 65536) {
+    uint64_t fbChunkSz = 0;
+    uint64_t fbChunkConsumed = 0;
+    (void)fb_mozilla_hp_parse_chunk_size(
+        reinterpret_cast<const uint8_t*>(dataIn), avail, &fbChunkSz,
+        &fbChunkConsumed);
     uint64_t fbOutLen = 0;
     if (fb_brotli_decompress(reinterpret_cast<const uint8_t*>(dataIn), avail,
                              outBuffer.get(), kOutSize, &fbOutLen) == 1) {
