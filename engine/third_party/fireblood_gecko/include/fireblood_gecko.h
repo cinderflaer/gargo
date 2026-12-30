@@ -3613,6 +3613,146 @@ uint64_t fb_c2d_arc_flatten_count(
     double radius,
     double tol);
 
+/* ============================================================================
+ * Section 53: Wave 28 — protobuf_wire, tar_archive, js_ast_parser,
+ * js_eval_vm, wasm_interp, svg_dom_raster
+ * (24 exports, 180 modules / 556 fb_* T symbols)
+ * ============================================================================ */
+
+/* protobuf_wire (Protobuf v2/v3 & SafeBrowsing v4) */
+int32_t fb_pb_validate_threat_entry_set(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+uint64_t fb_pb_zigzag_encode_i64(
+    int64_t x);
+
+int64_t fb_pb_zigzag_decode_i64(
+    uint64_t u);
+
+int32_t fb_pb_validate_raw_hashes(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+/* tar_archive (USTAR/PAX/GNU TAR + gzip/zstd) */
+int32_t fb_tar_detect_format(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_tar_is_gzip(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+uint32_t fb_tar_crc32_ieee(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_tar_validate_safe_path(
+    const uint8_t *path_ptr,
+    uint64_t path_len);
+
+/* js_ast_parser (ES2025 recursive-descent + Pratt AST parser) */
+int32_t fb_jsast_validate(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_jsast_node_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count);
+
+int32_t fb_jsast_count_returns(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count);
+
+int32_t fb_jsast_count_functions(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count);
+
+/* js_eval_vm (fuel-metered ES2025 interpreter) */
+int32_t fb_jsvm_eval_ok(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_jsvm_eval_num(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    double *out_num);
+
+int32_t fb_jsvm_eval_bool(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_bool);
+
+int32_t fb_jsvm_eval_typeof(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* wasm_interp (fuel-metered WebAssembly 1.0 MVP stack VM) */
+int32_t fb_wasm_interp_validate_decode(
+    const uint8_t *wasm_ptr,
+    uint64_t wasm_len);
+
+int32_t fb_wasm_interp_eval_i32_0(
+    const uint8_t *wasm_ptr,
+    uint64_t wasm_len,
+    const uint8_t *fn_ptr,
+    uint64_t fn_len,
+    uint64_t max_steps,
+    int32_t *out_val);
+
+int32_t fb_wasm_interp_eval_i32_1(
+    const uint8_t *wasm_ptr,
+    uint64_t wasm_len,
+    const uint8_t *fn_ptr,
+    uint64_t fn_len,
+    int32_t arg0,
+    uint64_t max_steps,
+    int32_t *out_val);
+
+int32_t fb_wasm_interp_eval_i32_2(
+    const uint8_t *wasm_ptr,
+    uint64_t wasm_len,
+    const uint8_t *fn_ptr,
+    uint64_t fn_len,
+    int32_t arg0,
+    int32_t arg1,
+    uint64_t max_steps,
+    int32_t *out_val);
+
+/* svg_dom_raster (anti-aliased SVG 1.1/2.0 DOM rasterizer) */
+int32_t fb_svg_valid_dims(
+    uint64_t width,
+    uint64_t height);
+
+int32_t fb_svg_render_covered_count(
+    const uint8_t *svg_ptr,
+    uint64_t svg_len,
+    uint64_t target_w,
+    uint64_t target_h,
+    uint64_t *out_count);
+
+int32_t fb_svg_render_aa_count(
+    const uint8_t *svg_ptr,
+    uint64_t svg_len,
+    uint64_t target_w,
+    uint64_t target_h,
+    uint64_t *out_count);
+
+int32_t fb_svg_render_pixel_rgba(
+    const uint8_t *svg_ptr,
+    uint64_t svg_len,
+    uint64_t target_w,
+    uint64_t target_h,
+    uint64_t px,
+    uint64_t py,
+    uint32_t *out_rgba);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
