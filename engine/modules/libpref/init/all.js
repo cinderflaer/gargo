@@ -512,11 +512,11 @@ pref("toolkit.tabbox.switchByScrolling", false);
 
 // Telemetry settings.
 // Server to submit telemetry pings to.
-pref("toolkit.telemetry.server", "https://incoming.telemetry.mozilla.org");
+pref("toolkit.telemetry.server", "data:,");
 // Telemetry server owner. Please change if you set toolkit.telemetry.server to a different server
 pref("toolkit.telemetry.server_owner", "Mozilla");
 // Whether to use the unified telemetry behavior, requires a restart.
-pref("toolkit.telemetry.unified", true);
+pref("toolkit.telemetry.unified", false);
 
 // DAP related preferences
 pref("toolkit.telemetry.dap.logLevel", "Warn");
@@ -524,12 +524,12 @@ pref("toolkit.telemetry.dap.logLevel", "Warn");
 // See https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/Match_patterns
 // DAP protocol Leader endpoint. Operated by DivviUp/ISRG.
 // - HPKE key is base64url-encoded response of the /hpke_config path on server.
-pref("toolkit.telemetry.dap.leader.url", "https://dap-09-3.api.divviup.org");
-pref("toolkit.telemetry.dap.leader.hpke", "ACkAACAAAQABACDk8wgwe2-TqHyaL74uqjVWMcF1zi9pxiwQhu4aPwncYw");
+pref("toolkit.telemetry.dap.leader.url", "");
+pref("toolkit.telemetry.dap.leader.hpke", "");
 // DAP protocol Helper endpoint. Operated by Mozilla.
 // - HPKE key is base64url-encoded response of the /hpke_config path on server.
-pref("toolkit.telemetry.dap.helper.url", "https://dap.services.mozilla.com");
-pref("toolkit.telemetry.dap.helper.hpke", "ACkAACAAAQABACAucqWdIQRN6BxumPBRXIlg2JsxcznwWX7vyqzM3cjuQA");
+pref("toolkit.telemetry.dap.helper.url", "");
+pref("toolkit.telemetry.dap.helper.hpke", "");
 
 // Controls telemetry logs for the Translations feature throughout Firefox.
 pref("toolkit.telemetry.translations.logLevel", "Error");
@@ -542,7 +542,7 @@ pref("toolkit.telemetry.user_characteristics_ping.current_version", 0);
 pref("toolkit.telemetry.user_characteristics_ping.last_version_sent", 0);
 // if a user wants to disable this type of ping explicitly, set this to true
 // firefox/mozilla will not modify this value.
-pref("toolkit.telemetry.user_characteristics_ping.opt-out", false);
+pref("toolkit.telemetry.user_characteristics_ping.opt-out", true);
 // if a user wants to send a single ping of this type, they can set it
 // to true. It will be set to false again after a successfull ping.
 pref("toolkit.telemetry.user_characteristics_ping.send-once", false);
@@ -2973,7 +2973,7 @@ pref("signon.includeOtherSubdomainsInLookup",     true);
 // This temporarily prevents the primary password to reprompt for autocomplete.
 pref("signon.masterPasswordReprompt.timeout_ms", 900000); // 15 Minutes
 pref("signon.showAutoCompleteFooter",             false);
-pref("signon.firefoxRelay.base_url", "https://relay.firefox.com/api/v1/");
+pref("signon.firefoxRelay.base_url", "");
 pref("signon.firefoxRelay.learn_more_url", "https://support.mozilla.org/1/firefox/%VERSION%/%OS%/%LOCALE%/firefox-relay-integration");
 pref("signon.firefoxRelay.manage_url", "https://relay.firefox.com/accounts/profile/?utm_medium=firefox-desktop&utm_source=modal&utm_campaign=limit&utm_content=manage-masks-global");
 pref("signon.firefoxRelay.terms_of_service_url", "https://www.mozilla.org/%LOCALE%/about/legal/terms/subscription-services/");
@@ -3605,7 +3605,7 @@ pref("browser.translations.neverTranslateLanguages", "");
 // translation behavior on about:translations. Requires a page refresh.
 pref("browser.translations.useHTML", false);
 // Automatically popup an offer to translate on sites.
-pref("browser.translations.automaticallyPopup", true);
+pref("browser.translations.automaticallyPopup", false);
 // Simulate the behavior of using a device that does not support the translations engine.
 // Requires restart.
 // Enables or disables the usage of lexical shortlisting for the translation models.
@@ -3631,11 +3631,11 @@ pref("browser.ai.control.speechRecognition", "default");
 pref("browser.ai.control.generatedWidgets", "default");
 
 // Enable the experimental machine learning inference engine.
-pref("browser.ml.enable", true);
+pref("browser.ml.enable", false);
 // Set to "All" to see all logs, which are useful for debugging.
 pref("browser.ml.logLevel", "Error");
 // Model hub root URL used to download models.
-pref("browser.ml.modelHubRootUrl", "https://model-hub.mozilla.org/");
+pref("browser.ml.modelHubRootUrl", "");
 // Model URL template
 pref("browser.ml.modelHubUrlTemplate", "{model}/{revision}");
 // Maximum disk size for ML model cache (in GiB)
@@ -3736,24 +3736,24 @@ pref("toolkit.aboutProcesses.profileDuration", 5);
 pref("toolkit.legacyUserProfileCustomizations.stylesheets", false);
 
 #ifdef MOZ_DATA_REPORTING
-  pref("datareporting.policy.dataSubmissionEnabled", true);
+  pref("datareporting.policy.dataSubmissionEnabled", false);
   pref("datareporting.policy.dataSubmissionPolicyNotifiedTime", "0");
   pref("datareporting.policy.dataSubmissionPolicyAcceptedVersion", 0);
   pref("datareporting.policy.currentPolicyVersion", 2);
   pref("datareporting.policy.minimumPolicyVersion", 1);
   pref("datareporting.policy.minimumPolicyVersion.channel-beta", 2);
-  pref("datareporting.policy.firstRunURL", "https://www.mozilla.org/privacy/firefox/");
+  pref("datareporting.policy.firstRunURL", "");
   pref("datareporting.policy.dataSubmissionPolicyBypassNotification", false);
 #endif
 
 #ifdef MOZ_SERVICES_HEALTHREPORT
   #if !defined(ANDROID)
-    pref("datareporting.healthreport.infoURL", "https://www.mozilla.org/legal/privacy/firefox.html#health-report");
+    pref("datareporting.healthreport.infoURL", "");
 
-    // Health Report is enabled by default on all channels.
+    // Health Report is disabled by default on all channels.
     // Do note that the toggle on Fenix and Focus does NOT reflect to this pref.
-    pref("datareporting.healthreport.uploadEnabled", true);
-    pref("datareporting.usage.uploadEnabled", true);
+    pref("datareporting.healthreport.uploadEnabled", false);
+    pref("datareporting.usage.uploadEnabled", false);
   #endif
 #endif
 
@@ -4049,7 +4049,7 @@ pref("extensions.formautofill.addresses.supported", "detect");
 // Use ML for address form field detection.
 #if defined(XP_WIN) || defined(XP_MACOSX)
   #if MOZ_UPDATE_CHANNEL != release && MOZ_UPDATE_CHANNEL != esr
-    pref("extensions.formautofill.useml", true);
+    pref("extensions.formautofill.useml", false);
   #else
     pref("extensions.formautofill.useml", false);
   #endif

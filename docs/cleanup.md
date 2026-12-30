@@ -243,3 +243,21 @@ Kept for integrity: `5` cross-referenced `.toml` `support-files` (`blank.html`, 
 
 ### Updated Grand Total (Waves 1 through 13B)
 - **Grand total removed: `~2.70 GiB` (`~347k+` files)**
+
+## Wave 14 (Gecko 164 Compile-Time & Default-Pref Debloat)
+
+Branch: `feat/debloat-gecko164` (base: `main` at `c81daaa258`)
+Guarantee: Widevine EME, WebGL, media codecs, WebExtensions, DevTools, Tab Groups, and first-party `@fireblood.local` / Octopus signing remain 100% intact.
+
+### Compile-Time (`config/mozconfig.gargoyle` & `engine/browser/moz.configure`)
+- Added `--disable-backgroundtasks`, `--disable-parental-controls`, and `--disable-default-browser-agent` (all verified in Gecko 164 `moz.configure`).
+- Flipped `engine/browser/moz.configure:6` `imply_option("MOZ_SERVICES_HEALTHREPORT", True)` -> `False`, which actually disables `MOZ_DATA_REPORTING` and compiles out `DataNotificationInfoBar.sys.mjs` (previously forced ON despite `MOZ_SERVICES_HEALTHREPORT=`).
+- Removed dead `mk_add_options MOZ_NORMANDY=` (no configure option in Gecko 164; Normandy/Nimbus/Studies disabled in prefs).
+
+### Default Prefs (`engine/browser/app/profile/firefox.js` & `engine/modules/libpref/init/all.js`)
+- **BackupService:** `browser.backup.{enabled,archive.enabled,restore.enabled,scheduled.enabled} = false` (prevents `BrowserGlue.sys.mjs:1189` from initializing `BackupService` or attempting to create `.../Restore Firefox`).
+- **AI / ML / Chatbot / Link Preview / Smart Tab Groups:** `browser.ml.enable = false`, `browser.ml.modelHubRootUrl = ""`, `browser.ml.chat.{menu,page,page.footerBadge,page.menuBadge,shortcuts,shortcuts.custom,shortcuts.smartwindow,sidebar} = false`, `browser.ml.linkPreview.{enabled,longPress,blockListEnabled} = false`, `browser.tabs.groups.smart.{enabled,searchTopicEnabled,userEnabled} = false`, `extensions.formautofill.useml = false`.
+- **Nimbus / Normandy / Studies / Experiment Rollouts:** `app.normandy.enabled = false`, `app.normandy.api_url = ""`, `app.shield.optoutstudies.enabled = false`, `services.sync.prefs.sync.app.shield.optoutstudies.enabled = false`, `nimbus.rollouts.enabled = false`, `nimbus.telemetry.targetingContextEnabled = false`, `messaging-system.rsexperimentloader.enabled = false`.
+- **VPN / Relay / IP Protection / Onboarding / Default Browser / CFR / New Tab Promos:** `browser.vpn_promo.enabled = false`, `browser.promo.{pin,relay}.enabled = false`, `browser.ipProtection.{enabled,features.siteExceptions,features.siteInclusions,bandwidth.enabled} = false`, `browser.ipProtection.guardian.endpoint = ""`, `signon.firefoxRelay.base_url = ""`, `browser.shell.checkDefaultBrowser = false`, `browser.aboutwelcome.{enabled,experimentsGate.enabled,experimentsGate.skipSplashIfLoaded} = false`, `browser.preonboarding.enabled = false`, `browser.discovery.enabled = false`, `browser.translations.automaticallyPopup = false`, `asrouter.userprefs.cfr.{addons,features} = false`, `discoverystream.{promoCard.visible,reportAds.enabled,sections.cards.enabled,sections.personalization.inferred.user.enabled,imageProxy.enabled} = false`, `discoverystream.ohttp.{relayURL,configURL} = ""`, `images.smart = false`, `weather.locationSearchEnabled = false`.
+- **Urlbar Trending / QuickSuggest / Feature Gates:** `browser.urlbar.{trending.featureGate,quicksuggest.rustEnabled,quicksuggest.enabled,suggest.quicksuggest.all,suggest.quicksuggest.sponsored,suggest.quicksuggest.nonsponsored,addons.featureGate,mdn.featureGate,weather.featureGate,yelp.featureGate} = false`.
+- **Telemetry / DAP / Crash Reports / Updater Remnants:** `toolkit.telemetry.{unified,archive.enabled,newProfilePing.enabled,shutdownPingSender.enabled,bhrPing.enabled,firstShutdownPing.enabled} = false`, `toolkit.telemetry.server = "data:,"`, `toolkit.telemetry.user_characteristics_ping.opt-out = true`, `toolkit.telemetry.dap.{leader,helper}.{url,hpke} = ""`, `datareporting.{policy.dataSubmissionEnabled,healthreport.uploadEnabled,usage.uploadEnabled} = false`, `datareporting.{policy.firstRunURL,healthreport.infoURL} = ""`, `browser.crashReports.{unsubmittedCheck,cleanupCheck}.enabled = false`, `app.update.{auto,checkInstallTime} = false`.

@@ -4247,3 +4247,86 @@ pref("media.gmp-widevinecdm.visible", true);
 pref("layout.css.prefers-color-scheme.content-override", 0);
 pref("ui.systemUsesDarkTheme", 1);
 pref("browser.link.open_newwindow.restriction", 0);
+
+// Gargoyle Gecko 164 debloat: BackupService, AI/ML, Nimbus/Studies, promos, urlbar nagware, telemetry & updater.
+// BackupService (prevents BrowserGlue from initializing it or creating ".../Restore Firefox").
+pref("browser.backup.enabled", false);
+pref("browser.backup.archive.enabled", false);
+pref("browser.backup.restore.enabled", false);
+pref("browser.backup.scheduled.enabled", false);
+// AI / ML / Smart Tab Groups / Link Preview ML / Chatbot
+pref("browser.ml.enable", false);
+pref("browser.ml.chat.menu", false);
+pref("browser.ml.chat.page", false);
+pref("browser.ml.chat.page.footerBadge", false);
+pref("browser.ml.chat.page.menuBadge", false);
+pref("browser.ml.chat.shortcuts", false);
+pref("browser.ml.chat.shortcuts.custom", false);
+pref("browser.ml.chat.shortcuts.smartwindow", false);
+pref("browser.ml.chat.sidebar", false);
+pref("browser.ml.linkPreview.enabled", false);
+pref("browser.ml.linkPreview.longPress", false);
+pref("browser.ml.linkPreview.blockListEnabled", false);
+pref("browser.tabs.groups.smart.enabled", false);
+pref("browser.tabs.groups.smart.searchTopicEnabled", false);
+pref("browser.tabs.groups.smart.userEnabled", false);
+pref("extensions.formautofill.useml", false);
+// Nimbus / Normandy / Studies / Experiment Rollouts
+pref("app.normandy.enabled", false);
+pref("app.normandy.api_url", "");
+pref("app.shield.optoutstudies.enabled", false);
+pref("services.sync.prefs.sync.app.shield.optoutstudies.enabled", false);
+pref("nimbus.rollouts.enabled", false);
+pref("nimbus.telemetry.targetingContextEnabled", false);
+pref("messaging-system.rsexperimentloader.enabled", false);
+// VPN / Relay / IP Protection / Onboarding / Default-Browser / Promos / CFR
+pref("browser.vpn_promo.enabled", false);
+pref("browser.promo.pin.enabled", false);
+pref("browser.promo.relay.enabled", false);
+pref("browser.ipProtection.enabled", false);
+pref("browser.ipProtection.features.siteExceptions", false);
+pref("browser.ipProtection.features.siteInclusions", false);
+pref("browser.ipProtection.bandwidth.enabled", false);
+pref("browser.ipProtection.guardian.endpoint", "");
+pref("browser.shell.checkDefaultBrowser", false);
+pref("browser.aboutwelcome.enabled", false);
+pref("browser.aboutwelcome.experimentsGate.enabled", false);
+pref("browser.aboutwelcome.experimentsGate.skipSplashIfLoaded", false);
+pref("browser.preonboarding.enabled", false);
+pref("browser.discovery.enabled", false);
+pref("browser.translations.automaticallyPopup", false);
+pref("browser.newtabpage.activity-stream.asrouter.userprefs.cfr.addons", false);
+pref("browser.newtabpage.activity-stream.asrouter.userprefs.cfr.features", false);
+pref("browser.newtabpage.activity-stream.discoverystream.promoCard.visible", false);
+pref("browser.newtabpage.activity-stream.discoverystream.reportAds.enabled", false);
+pref("browser.newtabpage.activity-stream.discoverystream.sections.cards.enabled", false);
+pref("browser.newtabpage.activity-stream.discoverystream.sections.personalization.inferred.user.enabled", false);
+pref("browser.newtabpage.activity-stream.discoverystream.imageProxy.enabled", false);
+pref("browser.newtabpage.activity-stream.discoverystream.ohttp.relayURL", "");
+pref("browser.newtabpage.activity-stream.discoverystream.ohttp.configURL", "");
+pref("browser.newtabpage.activity-stream.images.smart", false);
+pref("browser.newtabpage.activity-stream.weather.locationSearchEnabled", false);
+// Urlbar Trending / QuickSuggest / FeatureGate promos
+pref("browser.urlbar.trending.featureGate", false);
+pref("browser.urlbar.quicksuggest.rustEnabled", false);
+pref("browser.urlbar.suggest.quicksuggest.all", false);
+pref("browser.urlbar.suggest.quicksuggest.sponsored", false);
+pref("browser.urlbar.suggest.quicksuggest.nonsponsored", false);
+pref("browser.urlbar.quicksuggest.enabled", false);
+pref("browser.urlbar.addons.featureGate", false);
+pref("browser.urlbar.mdn.featureGate", false);
+pref("browser.urlbar.weather.featureGate", false);
+pref("browser.urlbar.yelp.featureGate", false);
+// Crash Reports / Telemetry / DAP / Updater remnants
+pref("browser.crashReports.unsubmittedCheck.enabled", false);
+pref("browser.crashReports.cleanupCheck.enabled", false);
+pref("toolkit.telemetry.archive.enabled", false);
+pref("toolkit.telemetry.newProfilePing.enabled", false);
+pref("toolkit.telemetry.shutdownPingSender.enabled", false);
+pref("toolkit.telemetry.bhrPing.enabled", false);
+pref("toolkit.telemetry.firstShutdownPing.enabled", false);
+pref("toolkit.telemetry.user_characteristics_ping.opt-out", true);
+pref("toolkit.telemetry.dap.leader.url", "");
+pref("toolkit.telemetry.dap.helper.url", "");
+pref("app.update.auto", false);
+pref("app.update.checkInstallTime", false);

@@ -30,11 +30,14 @@ ac_add_options --disable-necko-wifi
 ac_add_options --enable-eme=widevine
 ac_add_options --disable-geckodriver
 ac_add_options --disable-phc
+ac_add_options --disable-backgroundtasks
+ac_add_options --disable-parental-controls
+ac_add_options --disable-default-browser-agent
 
-# Privacy / telemetry compile-time flags.
+# Privacy / telemetry compile-time flags (MOZ_SERVICES_HEALTHREPORT is now false in browser/moz.configure).
+# Note: Normandy/Nimbus/Studies have no configure flag in Gecko 164; disabled in firefox.js & all.js.
 mk_add_options MOZ_TELEMETRY_REPORTING=
 mk_add_options MOZ_DATA_REPORTING=
-mk_add_options MOZ_NORMANDY=
 mk_add_options MOZ_SERVICES_HEALTHREPORT=
 
 # Use libclang exported by flake.nix devShell for bindgen.
