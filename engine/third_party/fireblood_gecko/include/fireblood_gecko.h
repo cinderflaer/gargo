@@ -3889,6 +3889,159 @@ int32_t fb_md_sanitize_url(
     uint64_t out_cap,
     uint64_t *out_len);
 
+/* ============================================================================
+ * Section 55: Wave 30 — csv_tsv, diff_myers, libpref_parser, ini_parser,
+ * pac_proxy_match, happy_eyeballs
+ * (24 exports, 191 modules / 600 fb_* T symbols GRAND MILESTONE!)
+ * ============================================================================ */
+
+/* csv_tsv (RFC 4180 CSV/TSV & formula-injection sanitizer) */
+int32_t fb_csv_validate_strict(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_csv_row_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_rows);
+
+int32_t fb_tsv_row_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_rows);
+
+int32_t fb_csv_sanitize_formula(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* diff_myers (Myers O(ND), unified patch & 3-way merge) */
+int32_t fb_diff_edit_distance(
+    const uint8_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *b_ptr,
+    uint64_t b_len,
+    uint64_t max_d,
+    uint64_t *out_d);
+
+int32_t fb_diff_token_distance(
+    const uint8_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *b_ptr,
+    uint64_t b_len,
+    uint64_t max_d,
+    uint64_t *out_d);
+
+int32_t fb_diff_unified_len(
+    const uint8_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *b_ptr,
+    uint64_t b_len,
+    uint64_t context,
+    uint64_t max_d,
+    uint64_t *out_len);
+
+int32_t fb_diff_merge3_clean(
+    const uint8_t *base_ptr,
+    uint64_t base_len,
+    const uint8_t *ours_ptr,
+    uint64_t ours_len,
+    const uint8_t *theirs_ptr,
+    uint64_t theirs_len,
+    uint64_t max_d);
+
+/* libpref_parser (Mozilla prefs.js / user.js / all.js parser) */
+int32_t fb_libpref_parse_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    int32_t is_user,
+    uint64_t *out_entries,
+    uint64_t *out_errors);
+
+int32_t fb_libpref_validate_default(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_libpref_validate_user(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_libpref_error_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    int32_t is_user,
+    uint64_t *out_errors);
+
+/* ini_parser (Mozilla nsINIParser & profiles.ini) */
+int32_t fb_ini_parse_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_sections,
+    uint64_t *out_entries);
+
+int32_t fb_ini_validate_strict(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_ini_section_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_sections);
+
+int32_t fb_ini_profile_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_profiles);
+
+/* pac_proxy_match (Mozilla PAC built-ins & directive parser) */
+int32_t fb_pac_sh_exp_match(
+    const uint8_t *text_ptr,
+    uint64_t text_len,
+    const uint8_t *pat_ptr,
+    uint64_t pat_len);
+
+int32_t fb_pac_is_in_net(
+    const uint8_t *ip_ptr,
+    uint64_t ip_len,
+    const uint8_t *pat_ptr,
+    uint64_t pat_len,
+    const uint8_t *mask_ptr,
+    uint64_t mask_len);
+
+int32_t fb_pac_parse_count(
+    const uint8_t *raw_ptr,
+    uint64_t raw_len,
+    uint64_t *out_count);
+
+uint64_t fb_pac_dns_domain_levels(
+    const uint8_t *host_ptr,
+    uint64_t host_len);
+
+/* happy_eyeballs (/etc/hosts, resolv.conf, RFC 6724 & RFC 8305) */
+int32_t fb_he_hosts_lookup_count(
+    const uint8_t *hosts_ptr,
+    uint64_t hosts_len,
+    const uint8_t *name_ptr,
+    uint64_t name_len,
+    uint64_t *out_count);
+
+int32_t fb_he_resolv_nameserver_count(
+    const uint8_t *conf_ptr,
+    uint64_t conf_len,
+    uint64_t *out_count);
+
+int32_t fb_he_rfc6724_precedence(
+    const uint8_t *ip_ptr,
+    uint64_t ip_len,
+    uint32_t *out_prec);
+
+int32_t fb_he_rfc6724_label(
+    const uint8_t *ip_ptr,
+    uint64_t ip_len,
+    uint32_t *out_label);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

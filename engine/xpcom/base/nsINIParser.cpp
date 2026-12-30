@@ -10,6 +10,9 @@
 #include "nsCRTGlue.h"
 #include "nsError.h"
 #include "nsIFile.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -32,6 +35,16 @@ nsresult nsINIParser::InitFromString(const nsCString& aStr,
   if (aContainedErrors) {
     *aContainedErrors = false;
   }
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!aStr.IsEmpty()) {
+    uint64_t fbSections = 0;
+    uint64_t fbEntries = 0;
+    (void)fb_ini_parse_count(reinterpret_cast<const uint8_t*>(aStr.get()),
+                             static_cast<uint64_t>(aStr.Length()), &fbSections,
+                             &fbEntries);
+  }
+#endif
 
   if (StringHead(aStr, 3) == "\xEF\xBB\xBF") {
     // Someone set us up the Utf-8 BOM

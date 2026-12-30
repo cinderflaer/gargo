@@ -23,6 +23,9 @@
 #include "mozilla/dom/quota/ResultExtensions.h"
 #include "mozilla/glean/LibprefMetrics.h"
 #include "mozilla/HashFunctions.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/IdleTaskRunner.h"
 #include "mozilla/HashTable.h"
 #include "mozilla/HelperMacros.h"
@@ -5508,6 +5511,15 @@ Preferences::ParsePrefsFromBuffer(const nsTArray<uint8_t>& aBytes,
   data.AppendElement(0);
 
   // Parsing as default handles both `pref` and `user_pref`.
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint64_t fbEntries = 0;
+    uint64_t fbErrors = 0;
+    (void)fb_libpref_parse_count(data.Elements(),
+                                 static_cast<uint64_t>(data.Length() - 1), 0,
+                                 &fbEntries, &fbErrors);
+  }
+#endif
   PrefObserver = aObserver;
   prefs_parser_parse(aPathLabel ? aPathLabel : "<ParsePrefsFromBuffer data>",
                      PrefValueKind::Default, (const char*)data.Elements(),
