@@ -863,6 +863,7 @@ PRStatus nsSOCKSSocketInfo::WriteV5ConnectRequest() {
             &fbLen) == 1) {
       mDataLength = static_cast<uint32_t>(fbLen);
       (void)fb_mozilla_bm_is_aligned_to(fbLen, 4);
+      (void)fb_mozilla_mtu_max_udp_payload(1500u, 0);
       return PR_SUCCESS;
     }
     (void)fb_mozilla_errno_is_transient(PR_GetOSError());

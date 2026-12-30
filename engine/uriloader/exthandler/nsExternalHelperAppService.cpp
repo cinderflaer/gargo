@@ -2902,6 +2902,9 @@ NS_IMETHODIMP nsExternalHelperAppService::GetFromTypeAndExtension(
       (void)fb_mozilla_tempfile_is_safe_name(
           reinterpret_cast<const uint8_t*>(aFileExt.BeginReading()),
           aFileExt.Length());
+      (void)fb_mozilla_upath_is_abs(
+          reinterpret_cast<const uint8_t*>(aFileExt.BeginReading()),
+          aFileExt.Length());
       uint8_t fbMimeBuf[256];
       uint64_t fbMimeLen = 0;
       if (fb_mguess_from_ext(

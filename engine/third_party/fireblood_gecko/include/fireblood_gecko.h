@@ -8720,6 +8720,176 @@ int32_t fb_mozilla_at_cancel_closes(void);
 int32_t fb_mozilla_at_ref_count_inc_dec(uint64_t adds, uint64_t *out_count);
 int32_t fb_mozilla_at_pool_spawn_count(uint64_t n_tasks, uint64_t *out_len);
 
+/* =========================================================================
+ * Section 78: Wave 53 — (382 modules / 1,364 fb_* T!)
+ *   mozilla_mtu, mozilla_litrs, mozilla_rustversion, mozilla_triple_buffer,
+ *   mozilla_smawk, mozilla_unix_path, mozilla_wgpu_types, mozilla_sharded_slab
+ * ========================================================================= */
+
+/* mozilla_mtu */
+uint16_t fb_mozilla_mtu_max_udp_payload(uint16_t mtu, int32_t is_ipv6);
+
+int32_t fb_mozilla_mtu_pmtud_probe_step(
+    uint16_t base_mtu,
+    uint16_t max_mtu,
+    int32_t is_ipv6,
+    uint16_t *out_probe);
+
+int32_t fb_mozilla_mtu_pmtud_ptb_clamp(
+    uint16_t base_mtu,
+    uint16_t max_mtu,
+    uint16_t reported_mtu,
+    uint16_t *out_mtu);
+
+int32_t fb_mozilla_mtu_table_lookup_v4(
+    uint32_t prefix_v4,
+    uint8_t prefix_len,
+    uint16_t route_mtu,
+    uint32_t ip,
+    uint16_t *out_mtu);
+
+/* mozilla_litrs */
+int32_t fb_mozilla_litrs_classify(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    int32_t *out_kind);
+
+int32_t fb_mozilla_litrs_parse_bool(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    int32_t *out_val);
+
+int32_t fb_mozilla_litrs_parse_int_lo(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_lo);
+
+int32_t fb_mozilla_litrs_parse_str(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* mozilla_rustversion */
+int32_t fb_mozilla_rv_is_valid_date(uint16_t year, uint8_t month, uint8_t day);
+
+int32_t fb_mozilla_rv_parse_minor_patch(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint16_t *out_minor,
+    uint16_t *out_patch);
+
+int32_t fb_mozilla_rv_is_valid_pred(
+    const uint8_t *pred_ptr,
+    uint64_t pred_len);
+
+int32_t fb_mozilla_rv_eval_pred(
+    const uint8_t *ver_ptr,
+    uint64_t ver_len,
+    const uint8_t *pred_ptr,
+    uint64_t pred_len);
+
+/* mozilla_triple_buffer */
+int32_t fb_mozilla_tb_u64_overwrite_ok(
+    uint64_t init_val,
+    uint64_t first_pub,
+    uint64_t second_pub,
+    uint64_t *out_read);
+
+int32_t fb_mozilla_tb_u64_perm_ok(uint64_t steps);
+int32_t fb_mozilla_tb_u64_single_update_ok(uint64_t val);
+int32_t fb_mozilla_tb_generic_perm_ok(void);
+
+/* mozilla_smawk */
+int32_t fb_mozilla_smawk_is_monge(
+    uint64_t rows,
+    uint64_t cols,
+    const int64_t *mat_ptr,
+    uint64_t mat_len);
+
+int32_t fb_mozilla_smawk_row_minima(
+    uint64_t rows,
+    uint64_t cols,
+    const int64_t *mat_ptr,
+    uint64_t mat_len,
+    uint64_t *out_ptr,
+    uint64_t out_cap);
+
+int32_t fb_mozilla_smawk_col_minima(
+    uint64_t rows,
+    uint64_t cols,
+    const int64_t *mat_ptr,
+    uint64_t mat_len,
+    uint64_t *out_ptr,
+    uint64_t out_cap);
+
+int32_t fb_mozilla_smawk_dp_breaks(
+    uint64_t n,
+    const int64_t *weights_ptr,
+    int64_t target_width,
+    uint64_t *out_ptr,
+    uint64_t out_cap);
+
+/* mozilla_unix_path */
+int32_t fb_mozilla_upath_is_abs(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_mozilla_upath_normalize(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_mozilla_upath_join(
+    const uint8_t *base_ptr,
+    uint64_t base_len,
+    const uint8_t *rhs_ptr,
+    uint64_t rhs_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_mozilla_upath_extension(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* mozilla_wgpu_types */
+int32_t fb_mozilla_wgpu_validate_buffer_usages(uint32_t usages);
+uint32_t fb_mozilla_wgpu_max_mips_2d(uint32_t width, uint32_t height);
+
+int32_t fb_mozilla_wgpu_texture_copy_size_rgba8(
+    uint32_t width,
+    uint32_t height,
+    uint32_t depth,
+    uint32_t bytes_per_row,
+    uint32_t rows_per_image,
+    uint64_t *out_size);
+
+uint32_t fb_mozilla_wgpu_default_max_texture_2d(void);
+
+/* mozilla_sharded_slab */
+uint64_t fb_mozilla_sslab_pack_key(
+    uint32_t shard_idx,
+    uint32_t page_idx,
+    uint32_t slot_idx,
+    uint32_t generation);
+
+int32_t fb_mozilla_sslab_unpack_key(
+    uint64_t key,
+    uint32_t *out_shard,
+    uint32_t *out_page,
+    uint32_t *out_slot,
+    uint32_t *out_gen);
+
+uint64_t fb_mozilla_sslab_page_capacity(uint64_t page_idx);
+int32_t fb_mozilla_sslab_aba_reject_ok(uint64_t val_a, uint64_t val_b);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
