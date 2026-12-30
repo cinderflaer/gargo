@@ -139,7 +139,9 @@
 #include "nsDebug.h"
 #include "nsDirectoryServiceUtils.h"
 #include "nsError.h"
-#include "nsIBackgroundTasksRunner.h"
+#ifdef MOZ_BACKGROUNDTASKS
+#  include "nsIBackgroundTasksRunner.h"
+#endif
 #include "nsIBinaryInputStream.h"
 #include "nsIBinaryOutputStream.h"
 #include "nsIClearDataService.h"
