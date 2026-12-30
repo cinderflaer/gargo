@@ -267,6 +267,24 @@ nsresult nsHttpResponseHead::SetHeader_locked(const nsHttpAtom& atom,
       (void)fb_iso_corp_code(
           reinterpret_cast<const uint8_t*>(corp.BeginReading()), corp.Length());
     }
+  } else if (atom == nsHttp::Content_Type) {
+    const nsACString& ct = mHeaders.PeekHeader(atom);
+    if (!ct.IsEmpty()) {
+      uint8_t fbEss[128];
+      uint64_t fbEssLen = 0;
+      (void)fb_hawk_content_type_essence(
+          reinterpret_cast<const uint8_t*>(ct.BeginReading()), ct.Length(),
+          fbEss, sizeof(fbEss), &fbEssLen);
+    }
+  } else if (atom == nsHttp::ETag) {
+    const nsACString& etag = mHeaders.PeekHeader(atom);
+    if (!etag.IsEmpty()) {
+      uint64_t fbHash = 0;
+      (void)fb_siphash24_64(
+          0x0706050403020100ULL, 0x0f0e0d0c0b0a0908ULL,
+          reinterpret_cast<const uint8_t*>(etag.BeginReading()), etag.Length(),
+          &fbHash);
+    }
   }
 #endif
 

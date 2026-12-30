@@ -6698,6 +6698,211 @@ int32_t fb_ccard_roundtrip_len(
     uint64_t src_len,
     uint64_t *out_len);
 
+/* ============================================================================
+ * Section 67 — Wave 42 Pure-Blood Exports (7 modules / 28 symbols)
+ * mozilla_hawk_auth, mozilla_procfs, mozilla_flatbuffers, mozilla_siphash,
+ * mozilla_postcard, mozilla_qlog, mozilla_pe_unwind.
+ * Reaches 295 Pure-Blood C-ABI modules / 1,011 fb_* T symbols!
+ * ============================================================================ */
+
+/* mozilla_hawk_auth */
+int32_t fb_hawk_parse_has_id(
+    const uint8_t *hdr_ptr,
+    uint64_t hdr_len,
+    uint64_t *out_ts);
+
+int32_t fb_hawk_content_type_essence(
+    const uint8_t *ct_ptr,
+    uint64_t ct_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_hawk_compute_payload_hash(
+    const uint8_t *ct_ptr,
+    uint64_t ct_len,
+    const uint8_t *body_ptr,
+    uint64_t body_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_hawk_verify_basic(
+    const uint8_t *hdr_ptr,
+    uint64_t hdr_len,
+    const uint8_t *method_ptr,
+    uint64_t method_len,
+    const uint8_t *host_ptr,
+    uint64_t host_len,
+    uint16_t port,
+    const uint8_t *res_ptr,
+    uint64_t res_len,
+    const uint8_t *key_ptr,
+    uint64_t key_len,
+    uint64_t now_ts,
+    uint64_t skew_secs);
+
+/* mozilla_procfs */
+int32_t fb_procfs_parse_maps_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count);
+
+int32_t fb_procfs_parse_status_rss(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_pid,
+    uint64_t *out_threads,
+    uint64_t *out_vm_rss_kib,
+    uint64_t *out_vm_size_kib);
+
+int32_t fb_procfs_parse_meminfo(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_total_kib,
+    uint64_t *out_avail_kib,
+    uint64_t *out_free_kib);
+
+int32_t fb_procfs_parse_stat_pid(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_pid,
+    int64_t *out_threads,
+    uint64_t *out_vsize);
+
+/* mozilla_flatbuffers */
+int32_t fb_flatbuf_verify_root(
+    const uint8_t *buf_ptr,
+    uint64_t buf_len,
+    const uint8_t *fid_ptr,
+    uint64_t fid_len,
+    uint64_t *out_root_pos);
+
+int32_t fb_flatbuf_get_u32(
+    const uint8_t *buf_ptr,
+    uint64_t buf_len,
+    uint64_t table_pos,
+    uint16_t slot,
+    uint32_t def,
+    uint32_t *out_val);
+
+int32_t fb_flatbuf_get_i32(
+    const uint8_t *buf_ptr,
+    uint64_t buf_len,
+    uint64_t table_pos,
+    uint16_t slot,
+    int32_t def,
+    int32_t *out_val);
+
+int32_t fb_flatbuf_get_string(
+    const uint8_t *buf_ptr,
+    uint64_t buf_len,
+    uint64_t table_pos,
+    uint16_t slot,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* mozilla_siphash */
+int32_t fb_siphash13_64(
+    uint64_t k0,
+    uint64_t k1,
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_hash);
+
+int32_t fb_siphash24_64(
+    uint64_t k0,
+    uint64_t k1,
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_hash);
+
+int32_t fb_siphash13_128(
+    uint64_t k0,
+    uint64_t k1,
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_h1,
+    uint64_t *out_h2);
+
+int32_t fb_siphash24_128(
+    uint64_t k0,
+    uint64_t k1,
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_h1,
+    uint64_t *out_h2);
+
+/* mozilla_postcard */
+uint64_t fb_pcard_zigzag_i64(int64_t n);
+int64_t fb_pcard_unzigzag_i64(uint64_t v);
+
+int32_t fb_pcard_decode_u64(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_val,
+    uint64_t *out_consumed);
+
+int32_t fb_pcard_decode_i64(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    int64_t *out_val,
+    uint64_t *out_consumed);
+
+/* mozilla_qlog */
+int32_t fb_qlog_validate_json_object(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_qlog_parse_seq_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count);
+
+int32_t fb_qlog_escape_json_str(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_qlog_emit_header(
+    const uint8_t *title_ptr,
+    uint64_t title_len,
+    uint8_t is_server,
+    double ref_time,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* mozilla_pe_unwind */
+int32_t fb_peunw_table_count(
+    const uint8_t *pdata_ptr,
+    uint64_t pdata_len,
+    uint64_t *out_count);
+
+int32_t fb_peunw_lookup_rva(
+    const uint8_t *pdata_ptr,
+    uint64_t pdata_len,
+    uint32_t rva,
+    uint32_t *out_begin,
+    uint32_t *out_end,
+    uint32_t *out_unwind_rva);
+
+int32_t fb_peunw_parse_info(
+    const uint8_t *xdata_ptr,
+    uint64_t xdata_len,
+    uint8_t *out_version,
+    uint8_t *out_flags,
+    uint64_t *out_ops_count);
+
+int32_t fb_peunw_prolog_delta(
+    const uint8_t *xdata_ptr,
+    uint64_t xdata_len,
+    uint8_t prolog_off,
+    uint64_t *out_delta);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

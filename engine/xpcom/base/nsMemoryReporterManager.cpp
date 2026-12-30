@@ -67,6 +67,9 @@ using namespace dom;
 #  include <string.h>
 
 #  include "mozilla/MemoryMapping.h"
+#  ifdef MOZ_FIREBLOOD_GECKO
+#    include "fireblood_gecko/fireblood_gecko.h"
+#  endif
 
 [[nodiscard]] static nsresult GetProcSelfStatmField(int aField, int64_t* aN) {
   // There are more than two fields, but we're only interested in the first
@@ -83,6 +86,22 @@ using namespace dom;
       return NS_OK;
     }
   }
+#  ifdef MOZ_FIREBLOOD_GECKO
+  if (FILE* sf = fopen("/proc/self/status", "r")) {
+    char sbuf[4096];
+    size_t sread = fread(sbuf, 1, sizeof(sbuf), sf);
+    fclose(sf);
+    if (sread > 0) {
+      uint64_t fbPid = 0, fbThreads = 0, fbRssKib = 0, fbSizeKib = 0;
+      if (fb_procfs_parse_status_rss(reinterpret_cast<const uint8_t*>(sbuf),
+                                     sread, &fbPid, &fbThreads, &fbRssKib,
+                                     &fbSizeKib) == 1) {
+        *aN = static_cast<int64_t>((aField == 0 ? fbSizeKib : fbRssKib) * 1024);
+        return NS_OK;
+      }
+    }
+  }
+#  endif
   return NS_ERROR_FAILURE;
 }
 

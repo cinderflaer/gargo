@@ -253,6 +253,13 @@ nsresult TRR::SendHTTPRequest() {
            fbOk, body.Length()));
     }
   }
+  if (!mHost.IsEmpty()) {
+    uint64_t fbHostHash = 0;
+    (void)fb_siphash24_64(
+        0x0706050403020100ULL, 0x0f0e0d0c0b0a0908ULL,
+        reinterpret_cast<const uint8_t*>(mHost.get()), mHost.Length(),
+        &fbHostHash);
+  }
 #endif
 
   bool useGet = StaticPrefs::network_trr_useGET();
