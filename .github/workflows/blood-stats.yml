@@ -1,0 +1,109 @@
+name: Update Blood Stats Pills
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-blood-stats:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Shallow-clone octopus/gecko for linked Pure-Blood LOC
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/octopus-stats
+          git clone --depth 1 https://github.com/cinderflaer/octopus.git /tmp/octopus-stats
+
+      - name: Recompute Blood % and Blood LOC pills
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, re
+
+          CODE_EXTS = {
+              ".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".hxx", ".m", ".mm",
+              ".s", ".S", ".rs", ".js", ".mjs", ".jsm", ".ts", ".tsx", ".jsx",
+              ".py", ".sh", ".css", ".scss", ".html", ".xhtml", ".xul", ".xml",
+              ".idl", ".webidl", ".ipdl", ".blood", ".go", ".java", ".kt", ".swift",
+              ".pl", ".rb", ".lua", ".sql", ".wasm", ".wat",
+          }
+          SKIP_DIRS = {".git", "target", "node_modules", "__pycache__", ".hg"}
+
+          def count_repo(root, exts=CODE_EXTS, only_ext=None):
+              files = 0
+              lines = 0
+              for dirpath, dirnames, filenames in os.walk(root):
+                  dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS and not d.startswith("obj-")]
+                  for fn in filenames:
+                      ext = os.path.splitext(fn)[1]
+                      if only_ext is not None:
+                          if ext != only_ext:
+                              continue
+                      elif ext not in exts:
+                          continue
+                      p = os.path.join(dirpath, fn)
+                      try:
+                          with open(p, "rb") as f:
+                              data = f.read()
+                          lines += data.count(b"\n") + (1 if data and not data.endswith(b"\n") else 0)
+                          files += 1
+                      except OSError:
+                          pass
+              return files, lines
+
+          g_files, g_lines = count_repo(".")
+          _, gb_lines = count_repo(".", only_ext=".blood")
+          ob_files, ob_lines = count_repo("/tmp/octopus-stats/gecko", only_ext=".blood")
+          blood_lines = gb_lines + ob_lines
+          total_lines = g_lines + ob_lines
+          pct = (blood_lines / total_lines * 100.0) if total_lines else 0.0
+          pct_str = f"{pct:.2f}"
+          loc_fmt = f"{blood_lines:,}"
+          print(f"gargoyle: {g_files:,} files / {g_lines:,} lines | octopus/gecko: {ob_files} files / {ob_lines:,} lines | Blood: {pct_str}% ({loc_fmt})")
+
+          block = (
+              "<!-- BLOOD-STATS:START -->\n"
+              f'  <a href="https://github.com/cinderflaer/octopus"><img src="https://img.shields.io/badge/Blood-{pct_str}%25-e51e3b?style=flat-square" alt="Pure Blood {pct_str}%"></a>\n'
+              f'  <a href="https://github.com/cinderflaer/octopus"><img src="https://img.shields.io/badge/Blood%20LOC-{loc_fmt}-b8142c?style=flat-square" alt="{loc_fmt} lines of Pure Blood"></a>\n'
+              "  <!-- BLOOD-STATS:END -->"
+          )
+          with open("README.md", "r", encoding="utf-8") as f:
+              readme = f.read()
+          updated, n = re.subn(
+              r"<!-- BLOOD-STATS:START -->.*?<!-- BLOOD-STATS:END -->",
+              block,
+              readme,
+              count=1,
+              flags=re.S,
+          )
+          if n != 1:
+              raise SystemExit("ERROR: BLOOD-STATS markers not found in README.md")
+          if updated != readme:
+              with open("README.md", "w", encoding="utf-8") as f:
+                  f.write(updated)
+          PY
+
+      - name: Commit updated README pills if changed
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git diff --quiet README.md; then
+            echo "README Blood pills already current."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md
+          git commit -m "chore(readme): auto-update Blood % and LOC pills [skip ci]"
+          git push origin HEAD:main
