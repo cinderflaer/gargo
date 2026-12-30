@@ -19,6 +19,9 @@
 #include "mozilla/intl/UnicodeScriptCodes.h"
 #include "nsString.h"
 #include "nsUnicodeProperties.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 extern "C" {
 hb_unicode_funcs_t* mozilla_harfbuzz_glue_set_up_unicode_funcs();
@@ -1490,6 +1493,21 @@ bool gfxHarfBuzzShaper::ShapeText(const void* aText, TextEncoding aEncoding,
                         length);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (hb_face_t* fbFace = hb_font_get_face(mHBFont)) {
+    hb_blob_t* fbFaceBlob = hb_face_reference_blob(fbFace);
+    if (fbFaceBlob) {
+      unsigned int fbLen = 0;
+      const char* fbData = hb_blob_get_data(fbFaceBlob, &fbLen);
+      if (fbData && fbLen >= 12) {
+        uint16_t fbGlyphs = 0;
+        (void)fb_ot_validate_sfnt(reinterpret_cast<const uint8_t*>(fbData),
+                                  static_cast<uint64_t>(fbLen), &fbGlyphs);
+      }
+      hb_blob_destroy(fbFaceBlob);
+    }
+  }
+#endif
   hb_shape(mHBFont, mBuffer, features.Elements(), features.Length());
 
   if (isRightToLeft) {

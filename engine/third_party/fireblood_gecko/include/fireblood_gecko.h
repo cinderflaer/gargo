@@ -3411,6 +3411,208 @@ double fb_lyon_cubic_bbox_width(
     double x1,
     double y1);
 
+/* ============================================================================
+ * Section 52: Wave 27 — clap_builder, indexmap, sql_parser, memchr_two_way,
+ * opentype_shaper, uuid_rfc9562, bincode_wire, canvas2d_raster
+ * (32 exports, 174 modules / 532 fb_* T symbols)
+ * ============================================================================ */
+
+/* clap_builder (CLI parser & formatter) */
+uint64_t fb_clap_help_len(
+    const uint8_t *name_ptr,
+    uint64_t name_len,
+    const uint8_t *about_ptr,
+    uint64_t about_len,
+    const uint8_t *ver_ptr,
+    uint64_t ver_len);
+
+int32_t fb_clap_format_version(
+    const uint8_t *name_ptr,
+    uint64_t name_len,
+    const uint8_t *ver_ptr,
+    uint64_t ver_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_clap_validate_flag(
+    const uint8_t *flag_ptr,
+    uint64_t flag_len);
+
+uint64_t fb_clap_parse_kv_len(
+    const uint8_t *key_ptr,
+    uint64_t key_len,
+    const uint8_t *val_ptr,
+    uint64_t val_len);
+
+/* indexmap (Robin-Hood insertion-order IndexMap) */
+uint64_t fb_idxmap_hash_str(
+    const uint8_t *ptr,
+    uint64_t len);
+
+uint64_t fb_idxmap_mix_u64(
+    uint64_t x);
+
+uint64_t fb_idxmap_table_cap_for(
+    uint64_t want);
+
+uint64_t fb_idxmap_probe_dist(
+    uint64_t slot,
+    uint64_t hash,
+    uint64_t mask);
+
+/* sql_parser (SQLite/ANSI SQL lexer, AST & bind-param extractor) */
+int32_t fb_sql_validate(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_sql_stmt_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count);
+
+int32_t fb_sql_token_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count);
+
+int32_t fb_sql_bind_param_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count);
+
+/* memchr_two_way (SWAR memchr + Crochemore-Perrin Two-Way memmem) */
+int32_t fb_memchr_find(
+    const uint8_t *hay_ptr,
+    uint64_t hay_len,
+    uint8_t needle,
+    uint64_t *out_idx);
+
+int32_t fb_memchr_rfind(
+    const uint8_t *hay_ptr,
+    uint64_t hay_len,
+    uint8_t needle,
+    uint64_t *out_idx);
+
+int32_t fb_memchr_count(
+    const uint8_t *hay_ptr,
+    uint64_t hay_len,
+    uint8_t needle,
+    uint64_t *out_count);
+
+int32_t fb_memmem_find(
+    const uint8_t *hay_ptr,
+    uint64_t hay_len,
+    const uint8_t *nee_ptr,
+    uint64_t nee_len,
+    uint64_t *out_idx);
+
+/* opentype_shaper (cmap/GSUB/GPOS/kern/hmtx text shaper) */
+int32_t fb_ot_validate_sfnt(
+    const uint8_t *sfnt_ptr,
+    uint64_t sfnt_len,
+    uint16_t *out_num_glyphs);
+
+int32_t fb_ot_cmap_lookup(
+    const uint8_t *sfnt_ptr,
+    uint64_t sfnt_len,
+    uint32_t codepoint,
+    uint16_t *out_gid);
+
+int32_t fb_ot_kern_pair(
+    const uint8_t *sfnt_ptr,
+    uint64_t sfnt_len,
+    uint16_t left_gid,
+    uint16_t right_gid,
+    int32_t *out_adj);
+
+int32_t fb_ot_shape_glyph_count(
+    const uint8_t *sfnt_ptr,
+    uint64_t sfnt_len,
+    const uint8_t *text_ptr,
+    uint64_t text_len,
+    uint64_t *out_count);
+
+/* uuid_rfc9562 (RFC 9562 UUID v1-v8 & Crockford Base32 ULID) */
+int32_t fb_uuid_validate(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_version);
+
+int32_t fb_uuid_v4_from_bytes(
+    const uint8_t *rand_ptr,
+    uint64_t rand_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_uuid_v7_from_ms(
+    uint64_t unix_ms,
+    uint16_t rand_a,
+    const uint8_t *rand_b_ptr,
+    uint64_t rand_b_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_uuid_ulid_encode(
+    const uint8_t *bytes_ptr,
+    uint64_t bytes_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* bincode_wire (bincode v1 LE & v2 varint IPC codec) */
+int32_t fb_bincode_v2_encode_u64(
+    uint64_t val,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_bincode_v2_decode_u64(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_val);
+
+int32_t fb_bincode_v1_encode_u64(
+    uint64_t val,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_bincode_v1_decode_u64(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_val);
+
+/* canvas2d_raster (AA Canvas2D rasterizer, stroker & blend compositor) */
+int32_t fb_c2d_valid_dims(
+    uint64_t width,
+    uint64_t height);
+
+int32_t fb_c2d_fill_rect_pixel_alpha(
+    uint64_t w,
+    uint64_t h,
+    double rx,
+    double ry,
+    double rw,
+    double rh,
+    uint64_t px,
+    uint64_t py,
+    uint8_t *out_alpha);
+
+int32_t fb_c2d_evenodd_hole_alpha(
+    uint64_t size,
+    double outer_pad,
+    double inner_pad,
+    uint8_t *out_alpha);
+
+uint64_t fb_c2d_arc_flatten_count(
+    double cx,
+    double cy,
+    double radius,
+    double tol);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
