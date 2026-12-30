@@ -21,6 +21,9 @@
 #include "nsRect.h"
 #include "nspr.h"
 #include "png.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::gfx;
 
@@ -431,6 +434,23 @@ LexerTransition<nsPNGDecoder::State> nsPNGDecoder::ReadPNGData(
   }
 
   // Pass the data off to libpng.
+#ifdef MOZ_FIREBLOOD_GECKO
+  // Fast-path Pure-Blood PNG signature + IHDR + CRC check on initial header bytes.
+  if (GetFrameCount() == 0 && aLength >= 33 &&
+      static_cast<uint8_t>(aData[0]) == 0x89u && aData[1] == 'P' &&
+      aData[2] == 'N' && aData[3] == 'G') {
+    uint32_t fbW = 0;
+    uint32_t fbH = 0;
+    uint8_t fbDepth = 0;
+    uint8_t fbColor = 0;
+    if (fb_png_probe(reinterpret_cast<const uint8_t*>(aData), aLength, &fbW,
+                     &fbH, &fbDepth, &fbColor) == 1) {
+      MOZ_LOG(sPNGLog, LogLevel::Debug,
+              ("Pure-Blood PNG probe ok %ux%u depth=%u color=%u", fbW, fbH,
+               fbDepth, fbColor));
+    }
+  }
+#endif
   mLastChunkLength = aLength;
   mNextTransition = Transition::ContinueUnbuffered(State::PNG_DATA);
   png_process_data(mPNG, mInfo,

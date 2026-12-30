@@ -1567,6 +1567,208 @@ int32_t fb_expat_root_local_name(
     uint64_t out_cap,
     uint64_t *out_len);
 
+/* ---------- 43. Wave 18: wgpu_core, woff2, libpng, libwebp, libjpeg, sqlite_format, x509_der, libgif, dns_wire, nestegg_webm (Pure Blood) ---------- */
+
+int32_t fb_wgpu_validate_wgsl_module(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_wgpu_validate_buffer_desc(
+    uint64_t size,
+    uint32_t usage,
+    uint8_t mapped_at_creation);
+
+uint32_t fb_wgpu_max_mip_levels(
+    uint32_t width,
+    uint32_t height);
+
+int32_t fb_woff2_probe_header(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_flavor,
+    uint16_t *out_num_tables,
+    uint32_t *out_sfnt_size);
+
+int32_t fb_woff2_decompress(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_woff2_verify_sfnt_checksum(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_png_probe(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_w,
+    uint32_t *out_h,
+    uint8_t *out_bit_depth,
+    uint8_t *out_color_type);
+
+int32_t fb_png_decode_rgba(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint32_t *out_w,
+    uint32_t *out_h,
+    uint64_t *out_len);
+
+int32_t fb_png_validate(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_webp_probe_info(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_w,
+    uint32_t *out_h,
+    uint8_t *out_flags);
+
+int32_t fb_webp_decode_rgba(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint32_t *out_w,
+    uint32_t *out_h,
+    uint64_t *out_len);
+
+int32_t fb_jpeg_probe_header(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_w,
+    uint32_t *out_h,
+    uint8_t *out_components,
+    uint8_t *out_progressive);
+
+int32_t fb_jpeg_decode_rgb(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint32_t *out_w,
+    uint32_t *out_h,
+    uint64_t *out_len);
+
+int32_t fb_sqlite_parse_header(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_page_size,
+    uint32_t *out_db_pages,
+    uint32_t *out_schema_ver);
+
+int32_t fb_sqlite_wal_frame_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_frames);
+
+int32_t fb_sqlite_read_varint(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_val,
+    uint64_t *out_consumed);
+
+int32_t fb_x509_parse_der_summary(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_version,
+    uint8_t *out_spki_alg,
+    uint8_t *out_is_ca,
+    uint64_t *out_ext_count);
+
+int32_t fb_x509_parse_pem_summary(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_version,
+    uint8_t *out_spki_alg,
+    uint8_t *out_is_ca,
+    uint64_t *out_ext_count);
+
+int32_t fb_x509_matches_hostname(
+    const uint8_t *der_ptr,
+    uint64_t der_len,
+    const uint8_t *host_ptr,
+    uint64_t host_len);
+
+int32_t fb_x509_match_dns_wildcard(
+    const uint8_t *pat_ptr,
+    uint64_t pat_len,
+    const uint8_t *host_ptr,
+    uint64_t host_len);
+
+int32_t fb_gif_probe_header(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_w,
+    uint32_t *out_h,
+    uint64_t *out_frames,
+    uint8_t *out_is_89a);
+
+int32_t fb_gif_decode_first_frame_rgba(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint32_t *out_w,
+    uint32_t *out_h,
+    uint64_t *out_len);
+
+int32_t fb_gif_frame_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_frames);
+
+int32_t fb_dns_wire_validate_message(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dns_wire_parse_summary(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_rcode,
+    uint16_t *out_questions,
+    uint16_t *out_answers,
+    uint16_t *out_additionals);
+
+int32_t fb_dns_wire_build_doh_query(
+    const uint8_t *name_ptr,
+    uint64_t name_len,
+    uint16_t qtype,
+    uint8_t edns_do,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_dns_wire_parse_first_a(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_ipv4);
+
+int32_t fb_webm_demux_summary(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t max_packets,
+    uint64_t *out_tracks,
+    uint64_t *out_cues,
+    uint64_t *out_packets);
+
+int32_t fb_webm_packet_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t max_packets,
+    uint64_t *out_packets);
+
+int32_t fb_webm_probe_vint(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t strip_marker,
+    uint64_t *out_val,
+    uint64_t *out_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

@@ -28,6 +28,9 @@
 #include "nsAutoRef.h"
 #include "nsError.h"
 #include "prprf.h"  // leaving it for PR_vsnprintf()
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #define WEBM_DEBUG(arg, ...)                                              \
   DDMOZ_LOG_FMT(gMediaDemuxerLog, mozilla::LogLevel::Debug, "::{}: " arg, \
@@ -154,6 +157,23 @@ WebMDemuxer::NestEggContext::~NestEggContext() {
 }
 
 int WebMDemuxer::NestEggContext::Init() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  // Non-destructive Pure-Blood EBML VINT pre-check on live WebM stream start.
+  const int64_t fbCached = mResource.GetResource()->GetCachedDataEnd(0);
+  if (fbCached >= 4) {
+    const uint32_t fbPeekLen =
+        static_cast<uint32_t>(std::min<int64_t>(fbCached, 64));
+    RefPtr<MediaByteBuffer> fbBuf = mResource.MediaReadAt(0, fbPeekLen);
+    if (fbBuf && fbBuf->Length() >= 4) {
+      uint64_t fbId = 0;
+      uint64_t fbIdLen = 0;
+      if (fb_webm_probe_vint(fbBuf->Elements(), fbBuf->Length(), 0u, &fbId,
+                             &fbIdLen) == 1) {
+        WEBM_DEBUG("Pure-Blood EBML header id=0x{:x} len={}", fbId, fbIdLen);
+      }
+    }
+  }
+#endif
   nestegg_io io;
   io.read = webmdemux_read;
   io.seek = webmdemux_seek;
