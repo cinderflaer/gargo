@@ -1310,6 +1310,98 @@ uint32_t fb_crc32_combine(
     uint32_t crc2,
     uint64_t len2);
 
+/* ---------- 39. Wave 12: encoding_rs, regex_syntax, wasmparser, aho_corasick, toml_parser, unicode_width (Pure Blood) ---------- */
+
+int32_t fb_enc_rs_label_exists(
+    const uint8_t *label_ptr,
+    uint64_t label_len);
+
+int32_t fb_enc_rs_decode_to_utf8(
+    const uint8_t *label_ptr,
+    uint64_t label_len,
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
+int32_t fb_regex_syntax_validate(
+    const uint8_t *pat_ptr,
+    uint64_t pat_len);
+
+int32_t fb_wasm_validate_module(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_ac_contains_any(
+    const uint8_t *pats_ptr,
+    uint64_t pats_len,
+    const uint8_t *hay_ptr,
+    uint64_t hay_len);
+
+int32_t fb_toml_validate(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_unicode_str_width(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_width);
+
+/* ---------- 40. Wave 13: skrifa, neqo_http3, h2, icu_calendar (Pure Blood) ---------- */
+
+int32_t fb_skrifa_glyph_advance(
+    const uint8_t *font_ptr,
+    uint64_t font_len,
+    float ppem,
+    uint32_t codepoint,
+    float *out_advance);
+
+int32_t fb_h3_parse_priority(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_urgency,
+    uint8_t *out_incremental);
+
+int32_t fb_h2_parse_frame_head(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_length,
+    uint8_t *out_kind,
+    uint8_t *out_flags,
+    uint32_t *out_stream_id);
+
+int32_t fb_cal_iso_to_gregorian_ymd(
+    int64_t rd_day,
+    int32_t *out_year,
+    uint8_t *out_month,
+    uint8_t *out_day);
+
+/* ---------- 41. Wave 14: quick_xml, jxl, neqo_transport, chrono (Pure Blood) ---------- */
+
+int32_t fb_qxml_count_events(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count);
+
+int32_t fb_jxl_probe_dims(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_width,
+    uint32_t *out_height);
+
+int32_t fb_quic_parse_header_type(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t short_dcid_len,
+    uint8_t *out_type,
+    uint32_t *out_version);
+
+int32_t fb_chrono_parse_rfc3339_epoch(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    int64_t *out_epoch);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

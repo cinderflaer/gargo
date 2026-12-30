@@ -30,6 +30,13 @@ void TextDecoder::Init(const nsAString& aLabel,
   if (!encoding) {
     NS_ConvertUTF16toUTF8 label(aLabel);
     label.Trim(" \t\n\f\r");
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!label.IsEmpty()) {
+      (void)fb_enc_rs_label_exists(
+          reinterpret_cast<const uint8_t*>(label.BeginReading()),
+          static_cast<uint64_t>(label.Length()));
+    }
+#endif
     aRv.ThrowRangeError<MSG_ENCODING_NOT_SUPPORTED>(label);
     return;
   }
