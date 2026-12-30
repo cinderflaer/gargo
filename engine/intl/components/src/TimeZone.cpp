@@ -62,6 +62,9 @@ Span<const char> TimeZone::ResolveLegacyPOSIXTimeZone(
     (void)fb_mozilla_tz_canonicalize(
         reinterpret_cast<const uint8_t*>(aTimeZone.Elements()),
         aTimeZone.Length(), fbCanonBuf, sizeof(fbCanonBuf), &fbCanonLen);
+    (void)fb_mozilla_wr_parts_is_utf8_boundary(
+        reinterpret_cast<const uint8_t*>(aTimeZone.Elements()),
+        aTimeZone.Length(), aTimeZone.Length());
   }
 #endif
   if (auto index = LegacyPOSIXTimeZoneIndex(aTimeZone)) {

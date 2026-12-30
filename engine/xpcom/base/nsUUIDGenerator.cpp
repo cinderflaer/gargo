@@ -38,6 +38,8 @@ nsUUIDGenerator::GenerateUUIDInPlace(nsID* aId) {
       uint64_t fbDbgIdLen = 0;
       (void)fb_dbgid_from_uuid_to_breakpad(fbUuidBuf, fbUuidLen, fbDbgIdBuf,
                                            sizeof(fbDbgIdBuf), &fbDbgIdLen);
+      (void)fb_mozilla_adler32_raw(reinterpret_cast<const uint8_t*>(aId),
+                                   sizeof(nsID));
     }
   }
 #endif
