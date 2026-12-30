@@ -4187,12 +4187,21 @@ pref("network.http.speculative-parallel-limit", 24);
 pref("dom.script_loader.bytecode_cache.enabled", true);
 pref("dom.script_loader.bytecode_cache.strategy", -1);
 pref("browser.cache.jsbc_compression_level", 0);
-// Progressive paint and instant font fallback
-pref("nglayout.initialpaint.delay", 5);
-pref("nglayout.initialpaint.delay_in_oopif", 5);
-pref("content.notify.interval", 25000);
+// Smooth first paint & reflow pacing (prevents FOUC/progressive flicker & 40 Hz parse thrash)
+pref("nglayout.initialpaint.delay", 100);
+pref("nglayout.initialpaint.delay_in_oopif", 100);
+pref("content.notify.interval", 120000);
 pref("content.notify.ontimer", true);
-pref("gfx.downloadable_fonts.fallback_delay", 0);
+pref("gfx.downloadable_fonts.fallback_delay", 250);
+// Avoid Wayland/wlroots subsurface & opaque-region flicker while keeping full GPU WebRender
+#if defined(MOZ_WIDGET_GTK)
+pref("gfx.webrender.compositor", false);
+pref("gfx.webrender.compositor.force-enabled", false);
+pref("gfx.webrender.layer-compositor", false);
+pref("widget.wayland.opaque-region.enabled", false);
+#endif
+pref("gfx.canvas.accelerated.cache-size", 512);
+pref("gfx.content.skia-font-cache-size", 120);
 // Hot RAM cache (256 MiB)
 pref("browser.cache.memory.capacity", 262144);
 // Built-in tracking query parameter stripping (browser.send_pings is already false at line 1609)
