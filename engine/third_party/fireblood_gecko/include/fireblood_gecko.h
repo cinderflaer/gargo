@@ -2619,6 +2619,161 @@ int32_t fb_wman_in_scope(
     const uint8_t *target_ptr,
     uint64_t target_len);
 
+/* ============================================================================
+ * Section 48: Wave 23 — CSS Font Face, Container Queries, moz::pkix Chain,
+ * Web Push ECE, Counter Styles, PEM/PKCS#8, Intl PluralRules, CSS Box Model
+ * (24 exports, 405 total — 400+ Symbol Milestone!)
+ * ============================================================================ */
+
+/* css_font_face (W3C CSS Fonts Level 4) */
+int32_t fb_css_font_face_unicode_range_covers(
+    const uint8_t *range_ptr,
+    uint64_t range_len,
+    uint32_t cp);
+
+int32_t fb_css_font_face_validate_rule(
+    const uint8_t *css_ptr,
+    uint64_t css_len);
+
+int32_t fb_css_font_face_parse_count(
+    const uint8_t *css_ptr,
+    uint64_t css_len,
+    uint64_t *out_count);
+
+/* css_container_queries (W3C @container & CSS Cascade 5 @layer) */
+int32_t fb_cq_validate(
+    const uint8_t *prelude_ptr,
+    uint64_t prelude_len);
+
+int32_t fb_cq_eval_inline(
+    const uint8_t *prelude_ptr,
+    uint64_t prelude_len,
+    double inline_px,
+    double block_px);
+
+int32_t fb_cq_layer_compare(
+    uint64_t rank_a,
+    uint64_t rank_b,
+    uint8_t important);
+
+/* mozpkix_chain (RFC 5280 / moz::pkix / RFC 6960 OCSP) */
+int32_t fb_pkix_ocsp_status(
+    const uint8_t *der_ptr,
+    uint64_t der_len,
+    uint8_t *out_resp_status,
+    uint8_t *out_cert_status);
+
+int32_t fb_pkix_dns_in_subtree(
+    const uint8_t *host_ptr,
+    uint64_t host_len,
+    const uint8_t *pat_ptr,
+    uint64_t pat_len);
+
+int32_t fb_pkix_pem_anchor_count(
+    const uint8_t *pem_ptr,
+    uint64_t pem_len,
+    uint64_t *out_count);
+
+/* web_push_ece (RFC 8188 aes128gcm / RFC 8291 Web Push) */
+int32_t fb_ece_header_valid(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_ece_encrypt(
+    const uint8_t *salt_ptr,
+    uint64_t salt_len,
+    const uint8_t *ikm_ptr,
+    uint64_t ikm_len,
+    uint32_t rs,
+    const uint8_t *keyid_ptr,
+    uint64_t keyid_len,
+    const uint8_t *pt_ptr,
+    uint64_t pt_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_ece_decrypt(
+    const uint8_t *ikm_ptr,
+    uint64_t ikm_len,
+    const uint8_t *body_ptr,
+    uint64_t body_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* css_counter_styles (W3C CSS Counter Styles Level 3) */
+int32_t fb_cstyle_format(
+    const uint8_t *name_ptr,
+    uint64_t name_len,
+    int64_t value,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_cstyle_format_marker(
+    const uint8_t *name_ptr,
+    uint64_t name_len,
+    int64_t value,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_cstyle_validate(
+    const uint8_t *name_ptr,
+    uint64_t name_len,
+    const uint8_t *body_ptr,
+    uint64_t body_len);
+
+/* pem_pkcs8 (RFC 7468 / 5958 / 5915 / 8017 / 5280) */
+int32_t fb_pem_block_count(
+    const uint8_t *text_ptr,
+    uint64_t text_len,
+    uint64_t *out_count);
+
+int32_t fb_pem_pkcs8_validate(
+    const uint8_t *der_ptr,
+    uint64_t der_len);
+
+int32_t fb_pem_spki_validate(
+    const uint8_t *der_ptr,
+    uint64_t der_len);
+
+/* intl_plural_rules (CLDR 46 / ECMA-402 PluralRules & NumberFormat) */
+int32_t fb_intl_plural_select_i64(
+    const uint8_t *loc_ptr,
+    uint64_t loc_len,
+    uint8_t ordinal,
+    int64_t n);
+
+int32_t fb_intl_plural_select_str(
+    const uint8_t *loc_ptr,
+    uint64_t loc_len,
+    uint8_t ordinal,
+    const uint8_t *num_ptr,
+    uint64_t num_len);
+
+int32_t fb_intl_plural_format_number(
+    const uint8_t *loc_ptr,
+    uint64_t loc_len,
+    double value,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* css_box_model (CSS Box 3 / Backgrounds 3 / Images 3) */
+double fb_box_collapse_margins(
+    double m1,
+    double m2);
+
+int32_t fb_box_validate_shadow(
+    const uint8_t *val_ptr,
+    uint64_t val_len);
+
+int32_t fb_box_validate_radius(
+    const uint8_t *val_ptr,
+    uint64_t val_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

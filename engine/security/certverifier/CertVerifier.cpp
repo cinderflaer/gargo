@@ -31,6 +31,9 @@
 #include "nsServiceManagerUtils.h"
 #include "pk11pub.h"
 #include "secmod.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::ct;
 using namespace mozilla::pkix;
@@ -510,6 +513,19 @@ Result CertVerifier::VerifyCert(
       return Result::FATAL_ERROR_INVALID_ARGS;
     }
     *ocspStaplingStatus = OCSP_STAPLING_NEVER_CHECKED;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (stapledOCSPResponseArg && !stapledOCSPResponseArg->IsEmpty()) {
+      uint8_t fbRespStatus = 0;
+      uint8_t fbCertStatus = 0;
+      if (fb_pkix_ocsp_status(stapledOCSPResponseArg->Elements(),
+                              stapledOCSPResponseArg->Length(), &fbRespStatus,
+                              &fbCertStatus) == 1) {
+        MOZ_LOG(gCertVerifierLog, LogLevel::Debug,
+                ("VerifyCert: fireblood OCSP resp=%u cert=%u\n", fbRespStatus,
+                 fbCertStatus));
+      }
+    }
+#endif
   }
 
   if (keySizeStatus) {
