@@ -13,6 +13,9 @@
 #if MOZ_INTL_USE_ICU_CPP_TIMEZONE
 #  include "unicode/basictz.h"
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::intl {
 
@@ -52,6 +55,15 @@ static Maybe<size_t> LegacyPOSIXTimeZoneIndex(Span<const C> aTimeZone) {
 /* static */
 Span<const char> TimeZone::ResolveLegacyPOSIXTimeZone(
     Span<const char> aTimeZone) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!aTimeZone.IsEmpty()) {
+    uint8_t fbCanonBuf[128];
+    uint64_t fbCanonLen = 0;
+    (void)fb_mozilla_tz_canonicalize(
+        reinterpret_cast<const uint8_t*>(aTimeZone.Elements()),
+        aTimeZone.Length(), fbCanonBuf, sizeof(fbCanonBuf), &fbCanonLen);
+  }
+#endif
   if (auto index = LegacyPOSIXTimeZoneIndex(aTimeZone)) {
     return MakeStringSpan(LegacyPOSIXTimeZoneCities[*index]);
   }

@@ -264,6 +264,10 @@ nsresult TRR::SendHTTPRequest() {
         0x517cc1b727220a95ULL,
         reinterpret_cast<const uint8_t*>(mHost.get()), mHost.Length(),
         &fbFoldHost);
+    uint64_t fbFxHost = 0;
+    (void)fb_mozilla_fx_hash_bytes(
+        reinterpret_cast<const uint8_t*>(mHost.get()), mHost.Length(),
+        &fbFxHost);
   }
 #endif
 
