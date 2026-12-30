@@ -2887,6 +2887,11 @@ NS_IMETHODIMP nsExternalHelperAppService::GetFromTypeAndExtension(
     nsresult rv = GetTypeFromExtension(aFileExt, typeToUse);
 #ifdef MOZ_FIREBLOOD_GECKO
     if (NS_FAILED(rv) && !aFileExt.IsEmpty()) {
+      uint32_t fbExtG = 0, fbExtF1 = 0, fbExtF2 = 0;
+      (void)fb_phf_hash_bytes(
+          reinterpret_cast<const uint8_t*>(aFileExt.BeginReading()),
+          aFileExt.Length(), 0x517cc1b727220a95ULL, &fbExtG, &fbExtF1,
+          &fbExtF2);
       uint8_t fbMimeBuf[256];
       uint64_t fbMimeLen = 0;
       if (fb_mguess_from_ext(

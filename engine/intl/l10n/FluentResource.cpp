@@ -31,6 +31,9 @@ FluentResource::FluentResource(nsISupports* aParent, const nsACString& aSource)
     }
     uint64_t fbMsgCount = 0;
     (void)fb_fluent_parse_msg_count(fbSrc, aSource.Length(), &fbMsgCount);
+    uint32_t fbPhfG = 0, fbPhfF1 = 0, fbPhfF2 = 0;
+    (void)fb_phf_hash_bytes(fbSrc, aSource.Length(), 0x517cc1b727220a95ULL,
+                            &fbPhfG, &fbPhfF1, &fbPhfF2);
   }
 #endif
   mRaw = dont_AddRef(ffi::fluent_resource_new(&aSource, &mHasErrors));

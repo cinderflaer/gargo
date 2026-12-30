@@ -6903,6 +6903,184 @@ int32_t fb_peunw_prolog_delta(
     uint8_t prolog_off,
     uint64_t *out_delta);
 
+/* ============================================================================
+ * Section 68 — Wave 43 Pure-Blood Exports (7 modules / 28 symbols)
+ * mozilla_phf, mozilla_svg_fmt, mozilla_slab, mozilla_smallbitvec,
+ * mozilla_hashlink, mozilla_framehop_unwind, mozilla_fluent_pseudo.
+ * SMASHES 300+ Pure-Blood C-ABI modules -> 302 modules / 1,039 fb_* T symbols!
+ * ============================================================================ */
+
+/* mozilla_phf */
+uint32_t fb_phf_displace(uint32_t f1, uint32_t f2, uint32_t d1, uint32_t d2);
+
+int32_t fb_phf_hash_bytes(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t phf_key,
+    uint32_t *out_g,
+    uint32_t *out_f1,
+    uint32_t *out_f2);
+
+int32_t fb_phf_get_index(
+    uint32_t g,
+    uint32_t f1,
+    uint32_t f2,
+    uint32_t d1,
+    uint32_t d2,
+    uint64_t table_len,
+    uint32_t *out_idx);
+
+int32_t fb_phf_build_verify_count(
+    const uint8_t *csv_ptr,
+    uint64_t csv_len,
+    uint64_t *out_hits);
+
+/* mozilla_svg_fmt */
+int32_t fb_svgfmt_color_hex(
+    uint8_t r,
+    uint8_t g,
+    uint8_t b,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_svgfmt_color_rgba(
+    uint8_t r,
+    uint8_t g,
+    uint8_t b,
+    uint8_t a,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_svgfmt_rect_doc(
+    float w,
+    float h,
+    float x,
+    float y,
+    float rw,
+    float rh,
+    float radius,
+    uint8_t r,
+    uint8_t g,
+    uint8_t b,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_svgfmt_text_doc(
+    const uint8_t *text_ptr,
+    uint64_t text_len,
+    float x,
+    float y,
+    float font_size,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* mozilla_slab */
+int32_t fb_slab_smoke_roundtrip(int64_t val, int64_t *out_got);
+int32_t fb_slab_reuse_lifo_check(uint64_t *out_reused_key);
+int32_t fb_slab_genslab_aba_check(void);
+int32_t fb_slab_batch_sum(uint64_t count, int64_t *out_sum);
+
+/* mozilla_smallbitvec */
+int32_t fb_sbv_from_bytes_popcount(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_ones);
+
+int32_t fb_sbv_next_set_bit(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t from_bit,
+    uint64_t *out_idx);
+
+int32_t fb_sbv_is_inline_for_len(uint64_t bit_len);
+
+int32_t fb_sbv_and_popcount(
+    const uint8_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *b_ptr,
+    uint64_t b_len,
+    uint64_t *out_ones);
+
+/* mozilla_hashlink */
+int32_t fb_hashlink_lru_evict_check(uint64_t *out_evicted_key);
+int32_t fb_hashlink_order_check(uint64_t *out_front_key);
+int32_t fb_hashlink_invariants_ok(uint64_t ops);
+
+int32_t fb_hashlink_batch_hit_count(
+    uint64_t cap,
+    const uint64_t *keys_ptr,
+    uint64_t keys_len,
+    uint64_t *out_hits);
+
+/* mozilla_framehop_unwind */
+int32_t fb_fhop_parse_cie_version(
+    const uint8_t *eh_ptr,
+    uint64_t eh_len,
+    uint64_t offset,
+    uint8_t *out_version);
+
+int32_t fb_fhop_parse_cie_align(
+    const uint8_t *eh_ptr,
+    uint64_t eh_len,
+    uint64_t offset,
+    uint64_t *out_code_align,
+    int64_t *out_data_align);
+
+int32_t fb_fhop_parse_fde_range(
+    const uint8_t *eh_ptr,
+    uint64_t eh_len,
+    uint64_t offset,
+    uint64_t section_base,
+    uint64_t *out_start,
+    uint64_t *out_range);
+
+int32_t fb_fhop_parse_cie_ra_reg(
+    const uint8_t *eh_ptr,
+    uint64_t eh_len,
+    uint64_t offset,
+    uint64_t *out_ra_reg);
+
+/* mozilla_fluent_pseudo */
+int32_t fb_fpseudo_transform(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t flipped,
+    uint8_t elongate,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_fpseudo_transform_bidi(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t elongate,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_fpseudo_transform_dom(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t flipped,
+    uint8_t elongate,
+    uint8_t with_markers,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_fpseudo_transform_ftl(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t flipped,
+    uint8_t elongate,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

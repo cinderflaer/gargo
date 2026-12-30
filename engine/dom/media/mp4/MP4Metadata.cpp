@@ -117,6 +117,8 @@ nsresult MP4Metadata::Parse() {
                     "Pure-Blood mp4 root box: type=0x{:x} size={}",
                     fbBoxType, fbBoxSize);
       }
+      uint64_t fbHdrOnes = 0;
+      (void)fb_sbv_from_bytes_popcount(hdrBuf, hdrRead, &fbHdrOnes);
     }
   }
 #endif
