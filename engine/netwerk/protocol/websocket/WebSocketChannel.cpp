@@ -19,6 +19,9 @@
 #include "mozilla/StaticPrefs_privacy.h"
 #include "mozilla/TimeStamp.h"
 #include "mozilla/Utf8.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/glean/NetwerkProtocolWebsocketMetrics.h"
 #include "mozilla/net/WebSocketEventService.h"
 #include "nsCRT.h"
@@ -1955,6 +1958,19 @@ nsresult WebSocketChannel::ProcessInput(uint8_t* buffer, uint32_t count) {
 /* static */
 void WebSocketChannel::ApplyMask(uint32_t mask, uint8_t* data, uint64_t len) {
   if (!data || len == 0) return;
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  // Convert Gecko host-order big-endian mask (byte 0 = mask >> 24) to
+  // little-endian byte array order expected by fb_ws_mask_inplace.
+  if (len <= (64ULL * 1024ULL * 1024ULL)) {
+    const uint32_t maskLe =
+        ((mask >> 24) & 0xFFu) | ((mask >> 8) & 0xFF00u) |
+        ((mask << 8) & 0xFF0000u) | ((mask << 24) & 0xFF000000u);
+    if (fb_ws_mask_inplace(data, len, maskLe, 0) == 0) {
+      return;
+    }
+  }
+#endif
 
   // Optimally we want to apply the mask 32 bits at a time,
   // but the buffer might not be alligned. So we first deal with

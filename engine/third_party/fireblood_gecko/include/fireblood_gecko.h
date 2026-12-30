@@ -845,6 +845,197 @@ int32_t fb_csp_allows_eval(
     const uint8_t *dir_ptr,
     uint64_t dir_len);
 
+/* ---------- 17. RFC 2397 Data URI (Pure Blood) ---------- */
+
+#define FB_DATA_URI_FLAG_BASE64        (1u << 0)
+#define FB_DATA_URI_FLAG_HAS_MEDIATYPE (1u << 1)
+
+int32_t fb_data_uri_is_data(
+    const uint8_t *uri_ptr,
+    uint64_t uri_len);
+
+int32_t fb_data_uri_parse(
+    const uint8_t *uri_ptr,
+    uint64_t uri_len,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len,
+    uint32_t *out_flags);
+
+/* ---------- 18. RFC 8259 Fast JSON Validator/Tokenizer (Pure Blood) ---------- */
+
+int32_t fb_json_validate(
+    const uint8_t *data_ptr,
+    uint64_t data_len);
+
+int32_t fb_json_tokenize_count(
+    const uint8_t *data_ptr,
+    uint64_t data_len,
+    uint64_t *out_count);
+
+/* ---------- 19. W3C Subresource Integrity (Pure Blood) ---------- */
+
+int32_t fb_sri_verify(
+    const uint8_t *attr_ptr,
+    uint64_t attr_len,
+    const uint8_t *payload_ptr,
+    uint64_t payload_len);
+
+int32_t fb_sri_sha256(
+    const uint8_t *data_ptr,
+    uint64_t data_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap);
+
+int32_t fb_sri_sha512(
+    const uint8_t *data_ptr,
+    uint64_t data_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap);
+
+/* ---------- 20. W3C Permissions Policy + RFC 8941 SFV (Pure Blood) ---------- */
+
+int32_t fb_sfv_parse_dict_count(
+    const uint8_t *hdr_ptr,
+    uint64_t hdr_len,
+    uint64_t *out_count);
+
+int32_t fb_permissions_policy_allows(
+    const uint8_t *hdr_ptr,
+    uint64_t hdr_len,
+    const uint8_t *feat_ptr,
+    uint64_t feat_len,
+    const uint8_t *target_ptr,
+    uint64_t target_len,
+    const uint8_t *doc_ptr,
+    uint64_t doc_len);
+
+/* ---------- 21. RFC 9110 HTTP-Date (Pure Blood) ---------- */
+
+int32_t fb_http_date_parse(
+    const uint8_t *str_ptr,
+    uint64_t str_len,
+    int64_t *out_epoch);
+
+int32_t fb_http_date_format(
+    int64_t epoch_secs,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
+/* ---------- 22. RFC 6455 WebSocket Frame Codec (Pure Blood) ---------- */
+
+#define FB_WS_ERR_NEED_MORE (-10)
+
+typedef struct FbWsFrameHeader {
+    uint64_t payload_len;
+    uint64_t header_len;
+    uint32_t mask_key;
+    uint8_t opcode;
+    uint8_t fin;
+    uint8_t masked;
+    uint8_t rsv;
+} FbWsFrameHeader;
+
+int32_t fb_ws_parse_header(
+    const uint8_t *buf_ptr,
+    uint64_t buf_len,
+    FbWsFrameHeader *out_hdr);
+
+int32_t fb_ws_mask_inplace(
+    uint8_t *buf_ptr,
+    uint64_t buf_len,
+    uint32_t mask_key_u32,
+    uint64_t offset);
+
+int32_t fb_ws_accept_key(
+    const uint8_t *key_ptr,
+    uint64_t key_len,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
+/* ---------- 23. WHATWG Server-Sent Events (Pure Blood) ---------- */
+
+int32_t fb_sse_count_events(
+    const uint8_t *data_ptr,
+    uint64_t data_len,
+    uint64_t *out_count);
+
+int32_t fb_sse_first_data(
+    const uint8_t *data_ptr,
+    uint64_t data_len,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
+/* ---------- 24. W3C WebVTT Cue Validator (Pure Blood) ---------- */
+
+int32_t fb_vtt_validate(
+    const uint8_t *data_ptr,
+    uint64_t data_len);
+
+int32_t fb_vtt_count_cues(
+    const uint8_t *data_ptr,
+    uint64_t data_len,
+    uint64_t *out_count);
+
+int32_t fb_vtt_parse_timestamp_ms(
+    const uint8_t *str_ptr,
+    uint64_t str_len,
+    int64_t *out_ms);
+
+/* ---------- 25. RFC 9112 Smuggling-Safe HTTP/1.1 (Pure Blood) ---------- */
+
+#define FB_HTTP1_FLAG_HAS_CL  (1u << 0)
+#define FB_HTTP1_FLAG_CHUNKED (1u << 1)
+
+typedef struct FbHttp1Status {
+    uint64_t head_end;
+    uint64_t content_length;
+    uint32_t header_count;
+    uint32_t flags;
+    uint16_t status_code;
+    uint8_t minor_version;
+    uint8_t reserved;
+    uint32_t pad;
+} FbHttp1Status;
+
+int32_t fb_http1_parse_status(
+    const uint8_t *raw_ptr,
+    uint64_t raw_len,
+    FbHttp1Status *out_status);
+
+int32_t fb_http1_decode_chunked(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
+int32_t fb_http1_etag_matches(
+    const uint8_t *left_ptr,
+    uint64_t left_len,
+    const uint8_t *right_ptr,
+    uint64_t right_len,
+    uint32_t weak);
+
+/* ---------- 26. WHATWG Form-Data / URL-Encoded (Pure Blood) ---------- */
+
+int32_t fb_form_urlencoded_decode(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
+int32_t fb_form_multipart_count_parts(
+    const uint8_t *body_ptr,
+    uint64_t body_len,
+    const uint8_t *boundary_ptr,
+    uint64_t boundary_len,
+    uint64_t *out_count);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
@@ -865,6 +1056,8 @@ static_assert(sizeof(FbLineBreak) == 16 && alignof(FbLineBreak) == 8, "FbLineBre
 static_assert(sizeof(FbCacheControl) == 64 && alignof(FbCacheControl) == 8, "FbCacheControl ABI mismatch");
 static_assert(sizeof(FbHstsDirective) == 16 && alignof(FbHstsDirective) == 8, "FbHstsDirective ABI mismatch");
 static_assert(sizeof(FbCspSummary) == 16 && alignof(FbCspSummary) == 4, "FbCspSummary ABI mismatch");
+static_assert(sizeof(FbWsFrameHeader) == 24 && alignof(FbWsFrameHeader) == 8, "FbWsFrameHeader ABI mismatch");
+static_assert(sizeof(FbHttp1Status) == 32 && alignof(FbHttp1Status) == 8, "FbHttp1Status ABI mismatch");
 #elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
 _Static_assert(sizeof(FbSurfaceStats) == 80 && _Alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 _Static_assert(sizeof(FbCacheStats) == 64 && _Alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
@@ -885,6 +1078,8 @@ _Static_assert(sizeof(FbLineBreak) == 16 && _Alignof(FbLineBreak) == 8, "FbLineB
 _Static_assert(sizeof(FbCacheControl) == 64 && _Alignof(FbCacheControl) == 8, "FbCacheControl ABI mismatch");
 _Static_assert(sizeof(FbHstsDirective) == 16 && _Alignof(FbHstsDirective) == 8, "FbHstsDirective ABI mismatch");
 _Static_assert(sizeof(FbCspSummary) == 16 && _Alignof(FbCspSummary) == 4, "FbCspSummary ABI mismatch");
+_Static_assert(sizeof(FbWsFrameHeader) == 24 && _Alignof(FbWsFrameHeader) == 8, "FbWsFrameHeader ABI mismatch");
+_Static_assert(sizeof(FbHttp1Status) == 32 && _Alignof(FbHttp1Status) == 8, "FbHttp1Status ABI mismatch");
 #endif
 
 #ifdef __cplusplus

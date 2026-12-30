@@ -11,6 +11,9 @@
 #include "mozilla/dom/PolicyTokenizer.h"
 #include "mozilla/dom/nsCSPParser.h"
 #include "mozilla/net/SFV.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsIScriptError.h"
 #include "nsIURI.h"
 #include "nsNetUtil.h"
@@ -177,6 +180,17 @@ bool PermissionsPolicyParser::ParsePolicyFromHeader(
   // 1. treats a malformed structured header as an empty policy.
   // https://w3c.github.io/webappsec-permissions-policy/#algo-process-response-policy
   aParsedFeatures.Clear();
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  // Fast zero-alloc empty dictionary check via Pure-Blood RFC 8941 SFV parser.
+  uint64_t fbDictCount = 0;
+  if (fb_sfv_parse_dict_count(
+          reinterpret_cast<const uint8_t*>(aPolicy.BeginReading()),
+          aPolicy.Length(), &fbDictCount) == 0 &&
+      fbDictCount == 0) {
+    return true;
+  }
+#endif
 
   auto dictionary = net::SFV::ParseDict(aPolicy);
   if (!dictionary.IsValid()) {

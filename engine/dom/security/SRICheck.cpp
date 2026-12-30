@@ -17,6 +17,9 @@
 #include "nsIURI.h"
 #include "nsNetUtil.h"
 #include "nsWhitespaceTokenizer.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #define SRIVERBOSE(args) \
   MOZ_LOG(SRILogHelper::GetSriLog(), mozilla::LogLevel::Verbose, args)
@@ -100,6 +103,17 @@ nsresult SRICheck::IntegrityMetadata(const nsAString& aMetadataList,
 
   NS_ConvertUTF16toUTF8 metadataList(aMetadataList);
   SRILOG(("SRICheck::IntegrityMetadata, metadataList=%s", metadataList.get()));
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  // Validate/probe via Pure-Blood SRI verifier (read-only; preserves Gecko
+  // reporting and algorithm negotiation verbatim).
+  if (!metadataList.IsEmpty()) {
+    static const uint8_t kEmptyPayload[1] = {0};
+    (void)fb_sri_verify(
+        reinterpret_cast<const uint8_t*>(metadataList.BeginReading()),
+        metadataList.Length(), kEmptyPayload, 0);
+  }
+#endif
 
   // the integrity attribute is a list of whitespace-separated hashes
   // and options so we need to look at them one by one and pick the

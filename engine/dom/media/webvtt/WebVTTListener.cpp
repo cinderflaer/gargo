@@ -13,6 +13,9 @@
 #include "nsComponentManagerUtils.h"
 #include "nsIAsyncVerifyRedirectCallback.h"
 #include "nsIInputStream.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 extern mozilla::LazyLogModule gTextTrackLog;
 #define LOG(msg, ...)                                                    \
@@ -129,6 +132,14 @@ nsresult WebVTTListener::ParseChunk(nsIInputStream* aInStream, void* aClosure,
   nsCString buffer(aFromSegment, aCount);
   WebVTTListener* listener = static_cast<WebVTTListener*>(aClosure);
   MOZ_ASSERT(!listener->IsCanceled());
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aToOffset == 0 && aCount > 0) {
+    const int32_t fbVttOk = fb_vtt_validate(
+        reinterpret_cast<const uint8_t*>(aFromSegment), aCount);
+    LOG("Pure-Blood fb_vtt_validate=%d", fbVttOk);
+  }
+#endif
 
   if (NS_FAILED(listener->mParserWrapper->Parse(buffer))) {
     LOG_WIHTOUT_ADDRESS(

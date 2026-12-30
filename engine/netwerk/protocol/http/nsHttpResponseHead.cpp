@@ -19,6 +19,7 @@
 #include "prtime.h"
 #ifdef MOZ_FIREBLOOD_GECKO
 #  include "FirebloodFastParsers.h"
+#  include "fireblood_gecko/fireblood_gecko.h"
 #endif
 
 namespace mozilla {
@@ -452,6 +453,9 @@ nsresult nsHttpResponseHead::ParseStatusLine_locked(const nsACString& line) {
     stackBuf[line.Length() + 3] = '\n';
     FbHttpResponseHead fbHead{};
     FbHttpHeader fbHdrs[1]{};
+    FbHttp1Status fbStatus{};
+    (void)fb_http1_parse_status(reinterpret_cast<const uint8_t*>(stackBuf),
+                                line.Length() + 4, &fbStatus);
     if (FirebloodFastParsers::ParseHttpResponseHead(
             reinterpret_cast<const uint8_t*>(stackBuf), line.Length() + 4,
             &fbHead, fbHdrs, 1) == FB_OK &&
@@ -971,6 +975,16 @@ nsresult nsHttpResponseHead::ParseDateHeader(const nsHttpAtom& header,
                                              uint32_t* result) const {
   const char* val = mHeaders.PeekHeader(header);
   if (!val) return NS_ERROR_NOT_AVAILABLE;
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  int64_t fbEpoch = 0;
+  if (fb_http_date_parse(reinterpret_cast<const uint8_t*>(val), strlen(val),
+                         &fbEpoch) == 0 &&
+      fbEpoch >= 0 && fbEpoch <= UINT32_MAX) {
+    *result = static_cast<uint32_t>(fbEpoch);
+    return NS_OK;
+  }
+#endif
 
   PRTime time;
   PRStatus st = PR_ParseTimeString(val, true, &time);

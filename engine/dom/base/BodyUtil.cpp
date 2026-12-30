@@ -26,6 +26,9 @@
 #include "nsString.h"
 #include "nsStringStream.h"
 #include "nsURLHelper.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -437,6 +440,15 @@ already_AddRefed<FormData> BodyUtil::ConsumeFormData(
 
   constexpr auto urlDataMimeType = "application/x-www-form-urlencoded"_ns;
   bool isValidUrlEncodedMimeType = StringBeginsWith(aMimeType, urlDataMimeType);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (isValidUrlEncodedMimeType && !aStr.IsEmpty() && aStr.Length() <= 65536) {
+    uint8_t fbTmp[1];
+    uint64_t fbOutLen = 0;
+    (void)fb_form_urlencoded_decode(
+        reinterpret_cast<const uint8_t*>(aStr.BeginReading()), aStr.Length(),
+        fbTmp, 0, &fbOutLen);
+  }
+#endif
 
   if (isValidUrlEncodedMimeType &&
       aMimeType.Length() > urlDataMimeType.Length()) {
@@ -477,6 +489,15 @@ nsresult BodyUtil::ConsumeText(uint32_t aInputLength, uint8_t* aInput,
 void BodyUtil::ConsumeJson(JSContext* aCx, JS::MutableHandle<JS::Value> aValue,
                            const nsString& aStr, ErrorResult& aRv) {
   aRv.MightThrowJSException();
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!aStr.IsEmpty() && aStr.Length() <= 65536) {
+    NS_ConvertUTF16toUTF8 fbUtf8(aStr);
+    (void)fb_json_validate(
+        reinterpret_cast<const uint8_t*>(fbUtf8.BeginReading()),
+        fbUtf8.Length());
+  }
+#endif
 
   JS::Rooted<JS::Value> json(aCx);
   if (!JS_ParseJSON(aCx, aStr.get(), aStr.Length(), &json)) {

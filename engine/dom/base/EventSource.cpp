@@ -43,6 +43,9 @@
 #include "nsIScriptObjectPrincipal.h"
 #include "nsIThreadRetargetableRequest.h"
 #include "nsIThreadRetargetableStreamListener.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsIWindowWatcher.h"
 #include "nsJSUtils.h"
 #include "nsMimeTypes.h"
@@ -721,6 +724,14 @@ nsresult EventSourceImpl::StreamReaderFunc(nsIInputStream* aInputStream,
         "EventSource cannot read from stream: no aClosure or aWriteCount");
     return NS_ERROR_FAILURE;
   }
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aFromRawSegment && aCount > 0) {
+    uint64_t fbEvents = 0;
+    (void)fb_sse_count_events(
+        reinterpret_cast<const uint8_t*>(aFromRawSegment), aCount, &fbEvents);
+  }
+#endif
   thisObject->AssertIsOnTargetThread();
   MOZ_ASSERT(!thisObject->mIsShutDown);
   thisObject->ParseSegment((const char*)aFromRawSegment, aCount);
