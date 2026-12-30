@@ -2774,6 +2774,229 @@ int32_t fb_box_validate_radius(
     const uint8_t *val_ptr,
     uint64_t val_len);
 
+/* ============================================================================
+ * Section 49: Wave 24 — CSS Filter Ops, Blend/Compositing, Intl DateTimeFmt,
+ * HTML5 Tree Rules, Structured Clone, JS Lexer, Fetch Security, ARIA A11y,
+ * WOFF 1.0, Net IP/CIDR, JS RegExp, CSS Keyframes, CSS Custom Props
+ * (39 exports, 444 total)
+ * ============================================================================ */
+
+/* css_filter_ops (W3C Filter Effects 1) */
+int32_t fb_cfilter_validate(
+    const uint8_t *raw_ptr,
+    uint64_t raw_len);
+
+int32_t fb_cfilter_op_count(
+    const uint8_t *raw_ptr,
+    uint64_t raw_len,
+    uint64_t *out_count);
+
+int32_t fb_cfilter_apply_rgba8(
+    const uint8_t *raw_ptr,
+    uint64_t raw_len,
+    uint8_t *buf_ptr,
+    uint64_t buf_len,
+    uint64_t w,
+    uint64_t h);
+
+/* css_blend_compositing (W3C Compositing & Blending 1) */
+int32_t fb_blend_mode_valid(
+    const uint8_t *raw_ptr,
+    uint64_t raw_len);
+
+int32_t fb_blend_op_valid(
+    const uint8_t *raw_ptr,
+    uint64_t raw_len);
+
+int32_t fb_blend_pixel_rgba8(
+    uint32_t dst_rgba,
+    uint32_t src_rgba,
+    const uint8_t *mode_ptr,
+    uint64_t mode_len,
+    double alpha,
+    uint32_t *out_rgba);
+
+/* intl_datetime_fmt (POSIX TZ DST & ECMA-402 DateTimeFormat / RelativeTime) */
+int32_t fb_dtfmt_tz_valid(
+    const uint8_t *spec_ptr,
+    uint64_t spec_len);
+
+int32_t fb_dtfmt_tz_offset_secs(
+    const uint8_t *spec_ptr,
+    uint64_t spec_len,
+    int64_t unix_secs,
+    int32_t *out_offset);
+
+int32_t fb_dtfmt_relative(
+    int64_t value,
+    uint8_t unit_code,
+    const uint8_t *loc_ptr,
+    uint64_t loc_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* html5_tree_rules (WHATWG §13.2.4/13.2.6) */
+int32_t fb_h5tree_is_void(
+    const uint8_t *tag_ptr,
+    uint64_t tag_len);
+
+int32_t fb_h5tree_adjust_svg_tag(
+    const uint8_t *tag_ptr,
+    uint64_t tag_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_h5tree_repair_html(
+    const uint8_t *html_ptr,
+    uint64_t html_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* structured_clone (HTML Structured Clone binary codec) */
+int32_t fb_sclone_roundtrip_i32(
+    int32_t val,
+    int32_t *out_val);
+
+int32_t fb_sclone_roundtrip_f64(
+    double val,
+    double *out_val);
+
+int32_t fb_sclone_validate(
+    const uint8_t *buf_ptr,
+    uint64_t buf_len);
+
+/* js_lexer (ECMAScript 2025 Lexical Scanner) */
+int32_t fb_jslex_validate(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_jslex_token_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_count);
+
+int32_t fb_jslex_is_keyword(
+    const uint8_t *s_ptr,
+    uint64_t s_len);
+
+/* fetch_security (Fetch Guard, Referrer-Policy, COOP/COEP/CORP) */
+int32_t fb_fetch_referrer_policy_parse(
+    const uint8_t *hdr_ptr,
+    uint64_t hdr_len);
+
+int32_t fb_fetch_is_forbidden_req_header(
+    const uint8_t *name_ptr,
+    uint64_t name_len,
+    const uint8_t *val_ptr,
+    uint64_t val_len);
+
+int32_t fb_fetch_cross_origin_isolated(
+    const uint8_t *coop_ptr,
+    uint64_t coop_len,
+    const uint8_t *coep_ptr,
+    uint64_t coep_len);
+
+/* aria_a11y (WAI-ARIA 1.2 / HTML-AAM 1.0 / AccName 1.2) */
+int32_t fb_aria_resolve_role(
+    const uint8_t *role_attr_ptr,
+    uint64_t role_attr_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_aria_is_abstract_role(
+    const uint8_t *role_ptr,
+    uint64_t role_len);
+
+int32_t fb_aria_name_from_content(
+    const uint8_t *role_ptr,
+    uint64_t role_len);
+
+/* woff1 (W3C WOFF 1.0 -> SFNT) */
+int32_t fb_woff1_validate_header(
+    const uint8_t *buf_ptr,
+    uint64_t buf_len);
+
+int32_t fb_woff1_decompress_sfnt(
+    const uint8_t *buf_ptr,
+    uint64_t buf_len,
+    uint8_t verify,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_woff1_extract_meta(
+    const uint8_t *buf_ptr,
+    uint64_t buf_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* net_ip_cidr (RFC 5952, PNA, SSRF, Secure Contexts) */
+int32_t fb_net_ip_is_trustworthy(
+    const uint8_t *scheme_ptr,
+    uint64_t scheme_len,
+    const uint8_t *host_ptr,
+    uint64_t host_len);
+
+int32_t fb_net_ip_is_ssrf_blocked(
+    const uint8_t *ip_ptr,
+    uint64_t ip_len);
+
+int32_t fb_net_ip_canonical_ipv6(
+    const uint8_t *ip_ptr,
+    uint64_t ip_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* js_regexp_parser (ES2025 RegExp & Static ReDoS Analyzer) */
+int32_t fb_jsre_validate(
+    const uint8_t *pat_ptr,
+    uint64_t pat_len,
+    const uint8_t *flags_ptr,
+    uint64_t flags_len);
+
+int32_t fb_jsre_is_redos_exp(
+    const uint8_t *pat_ptr,
+    uint64_t pat_len,
+    const uint8_t *flags_ptr,
+    uint64_t flags_len);
+
+int32_t fb_jsre_flags_valid(
+    const uint8_t *flags_ptr,
+    uint64_t flags_len);
+
+/* css_keyframes_anim (CSS Animations 1/2) */
+int32_t fb_kf_validate(
+    const uint8_t *css_ptr,
+    uint64_t css_len);
+
+int32_t fb_kf_validate_shorthand(
+    const uint8_t *raw_ptr,
+    uint64_t raw_len);
+
+int32_t fb_kf_parse_time_ms(
+    const uint8_t *raw_ptr,
+    uint64_t raw_len,
+    double *out_ms);
+
+/* css_custom_props (CSS Custom Properties var() & @property) */
+int32_t fb_cprop_validate_property_rule(
+    const uint8_t *css_ptr,
+    uint64_t css_len);
+
+int32_t fb_cprop_is_valid_length(
+    const uint8_t *raw_ptr,
+    uint64_t raw_len);
+
+int32_t fb_cprop_is_valid_color(
+    const uint8_t *raw_ptr,
+    uint64_t raw_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

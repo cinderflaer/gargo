@@ -16,6 +16,9 @@
 #include "nsGenericHTMLElement.h"
 #include "nsUnicharUtils.h"
 #include "nsWhitespaceTokenizer.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::a11y;
@@ -1540,6 +1543,29 @@ uint8_t aria::GetFirstValidRoleMapIndexExcluding(
     // We treat role="" as if the role attribute is absent (per aria spec:8.1.1)
     return NO_ROLE_MAP_ENTRY_INDEX;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aRolesToSkip.size() == 0) {
+    NS_ConvertUTF16toUTF8 utf8(aRoleAttrValue);
+    uint8_t fbRoleBuf[64];
+    uint64_t fbRoleLen = 0;
+    if (fb_aria_resolve_role(
+            reinterpret_cast<const uint8_t*>(utf8.BeginReading()),
+            utf8.Length(), fbRoleBuf, sizeof(fbRoleBuf), &fbRoleLen) == 1 &&
+        fbRoleLen > 0) {
+      nsDependentCSubstring fbRole(reinterpret_cast<const char*>(fbRoleBuf),
+                                   static_cast<size_t>(fbRoleLen));
+      size_t fbIdx;
+      auto fbCmp = [&fbRole](const nsRoleMapEntry& aEntry) {
+        return Compare(NS_ConvertUTF8toUTF16(fbRole), aEntry.ARIARoleString(),
+                       nsCaseInsensitiveStringComparator);
+      };
+      if (BinarySearchIf(sWAIRoleMaps, 0, std::size(sWAIRoleMaps), fbCmp,
+                         &fbIdx)) {
+        return fbIdx;
+      }
+    }
+  }
+#endif
 
   nsWhitespaceTokenizer tokenizer(aRoleAttrValue);
   while (tokenizer.hasMoreTokens()) {

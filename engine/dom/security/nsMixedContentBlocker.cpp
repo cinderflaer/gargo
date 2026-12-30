@@ -45,6 +45,9 @@
 #include "nsQueryObject.h"
 #include "nsThreadUtils.h"
 #include "prnetdb.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -347,6 +350,15 @@ bool nsMixedContentBlocker::IsPotentiallyTrustworthyOrigin(nsIURI* aURI) {
   if (IsPotentiallyTrustworthyLoopbackURL(aURI)) {
     return true;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ip_is_trustworthy(
+          reinterpret_cast<const uint8_t*>(scheme.BeginReading()),
+          scheme.Length(),
+          reinterpret_cast<const uint8_t*>(host.BeginReading()),
+          host.Length()) == 1) {
+    return true;
+  }
+#endif
 
   // If a host is not considered secure according to the default algorithm, then
   // check to see if it has been allowlisted by the user.  We only apply this

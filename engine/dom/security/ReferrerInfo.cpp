@@ -158,9 +158,14 @@ ReferrerPolicy ReferrerInfo::ReferrerPolicyFromHeaderString(
 #ifdef MOZ_FIREBLOOD_GECKO
   if (!aContent.IsEmpty() && aContent.Length() <= 512) {
     NS_ConvertUTF16toUTF8 utf8(aContent);
-    const int32_t fbPolicy = fb_cors_parse_referrer_policy(
+    int32_t fbPolicy = fb_cors_parse_referrer_policy(
         reinterpret_cast<const uint8_t*>(utf8.BeginReading()),
         static_cast<uint64_t>(utf8.Length()));
+    if (fbPolicy < 0) {
+      fbPolicy = fb_fetch_referrer_policy_parse(
+          reinterpret_cast<const uint8_t*>(utf8.BeginReading()),
+          static_cast<uint64_t>(utf8.Length()));
+    }
     switch (fbPolicy) {
       case FB_RP_EMPTY:
         return ReferrerPolicy::_empty;
