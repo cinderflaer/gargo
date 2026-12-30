@@ -4330,3 +4330,6 @@ pref("toolkit.telemetry.dap.leader.url", "");
 pref("toolkit.telemetry.dap.helper.url", "");
 pref("app.update.auto", false);
 pref("app.update.checkInstallTime", false);
+// Hardware WebGPU across Linux (RADV/Vulkan), Windows (DX12), and macOS (Metal)
+pref("dom.webgpu.enabled", true);
+pref("dom.webgpu.service-workers.enabled", true);
