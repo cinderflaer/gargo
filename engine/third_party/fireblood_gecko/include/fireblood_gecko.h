@@ -9030,6 +9030,183 @@ int32_t fb_mozilla_fragile_sticky_drop_thread(
     uint64_t tid_b,
     uint64_t *out_dropped);
 
+/* =========================================================================
+ * Section 80: Wave 55 (398 modules / 1,432 fb_* T!)
+ *   mozilla_type_map, mozilla_jxl_transforms, mozilla_murmurhash3,
+ *   mozilla_macho_unwind_info, mozilla_keccak, mozilla_id_arena,
+ *   mozilla_sys_locale, mozilla_potential_utf
+ * ========================================================================= */
+
+/* mozilla_type_map */
+int32_t fb_mozilla_tm_type_id_from_name(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_tid);
+int32_t fb_mozilla_tm_insert_get_u64(
+    uint64_t tid,
+    uint64_t val,
+    uint64_t *out_val);
+int32_t fb_mozilla_tm_replace_remove_ok(
+    uint64_t tid,
+    int64_t v1,
+    int64_t v2,
+    int64_t *out_prev,
+    int64_t *out_removed);
+int32_t fb_mozilla_tm_named_roundtrip(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t val,
+    uint64_t *out_val);
+
+/* mozilla_jxl_transforms */
+int32_t fb_mozilla_jxl_tendency(
+    int32_t prev_avg,
+    int32_t avg,
+    int32_t next_avg);
+int32_t fb_mozilla_jxl_select_afv_corner(uint32_t corner);
+int32_t fb_mozilla_jxl_dct4_roundtrip(const float *in_ptr, float *out_ptr);
+int32_t fb_mozilla_jxl_squeeze_1d_roundtrip(
+    const int32_t *in_ptr,
+    uint64_t len,
+    int32_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* mozilla_murmurhash3 */
+int32_t fb_mozilla_mmh3_x86_32(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t seed,
+    uint32_t *out_hash);
+int32_t fb_mozilla_mmh3_x64_128(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t seed,
+    uint64_t *out_h1,
+    uint64_t *out_h2);
+int32_t fb_mozilla_mmh3_x86_128(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t seed,
+    uint64_t *out_h1,
+    uint64_t *out_h2);
+int32_t fb_mozilla_mmh3_smhasher_verify(uint32_t variant, uint32_t *out_hash);
+
+/* mozilla_macho_unwind_info */
+int32_t fb_mozilla_mui_parse_header_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_index_count);
+int32_t fb_mozilla_mui_lookup_encoding(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t pc_rva,
+    uint32_t *out_encoding,
+    uint32_t *out_lsda,
+    uint32_t *out_has_lsda);
+int32_t fb_mozilla_mui_decode_arm64(
+    uint32_t enc,
+    uint32_t *out_mode,
+    uint32_t *out_stack_size,
+    uint32_t *out_has_lsda);
+int32_t fb_mozilla_mui_decode_x86_64(
+    uint32_t enc,
+    uint32_t *out_mode,
+    uint32_t *out_stack_size,
+    uint32_t *out_has_lsda);
+
+/* mozilla_keccak */
+int32_t fb_mozilla_keccak_sha3_256(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+int32_t fb_mozilla_keccak_sha3_512(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+int32_t fb_mozilla_keccak_256(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+int32_t fb_mozilla_keccak_shake256(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t req_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* mozilla_id_arena */
+int32_t fb_mozilla_ida_alloc_get_u64(
+    uint32_t arena_id,
+    uint64_t val,
+    uint32_t *out_index,
+    uint64_t *out_val);
+int32_t fb_mozilla_ida_set_roundtrip_u64(
+    uint32_t arena_id,
+    uint64_t initial,
+    uint64_t updated,
+    uint64_t *out_val);
+int32_t fb_mozilla_ida_cross_arena_rejected(uint32_t arena_a, uint32_t arena_b);
+int32_t fb_mozilla_ida_range_contains(
+    uint32_t start,
+    uint32_t end,
+    uint32_t arena_id,
+    uint32_t idx,
+    uint32_t id_arena);
+
+/* mozilla_sys_locale */
+int32_t fb_mozilla_sloc_is_posix_c(const uint8_t *src_ptr, uint64_t src_len);
+int32_t fb_mozilla_sloc_parse_posix(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+int32_t fb_mozilla_sloc_canonicalize_bcp47(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+int32_t fb_mozilla_sloc_resolve_env(
+    const uint8_t *lc_all_ptr,
+    uint64_t lc_all_len,
+    const uint8_t *lc_msg_ptr,
+    uint64_t lc_msg_len,
+    const uint8_t *lang_ptr,
+    uint64_t lang_len,
+    const uint8_t *language_ptr,
+    uint64_t language_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* mozilla_potential_utf */
+int32_t fb_mozilla_pu8_is_valid_utf8(const uint8_t *src_ptr, uint64_t src_len);
+int32_t fb_mozilla_pu8_valid_prefix_len(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_len);
+int32_t fb_mozilla_pu8_to_utf8_lossy(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+int32_t fb_mozilla_wtf8_to_utf8_lossy(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

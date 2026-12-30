@@ -658,6 +658,9 @@ LocaleService::SetRequestedLocales(const nsTArray<nsCString>& aRequested) {
     nsAutoCString locale(req);
 #ifdef MOZ_FIREBLOOD_GECKO
     if (!locale.IsEmpty()) {
+      (void)fb_mozilla_sloc_is_posix_c(
+          reinterpret_cast<const uint8_t*>(locale.BeginReading()),
+          locale.Length());
       (void)fb_mozilla_simdutf8_is_valid(
           reinterpret_cast<const uint8_t*>(locale.BeginReading()),
           locale.Length());
