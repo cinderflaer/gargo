@@ -2997,6 +2997,271 @@ int32_t fb_cprop_is_valid_color(
     const uint8_t *raw_ptr,
     uint64_t raw_len);
 
+/* ============================================================================
+ * Section 50: Wave 25 — Post-Quantum Trifecta (ML-KEM-768, ML-DSA-65,
+ * X25519MLKEM768), ECC (X25519/Ed25519/P-256/P-384), RSA-2048/4096, SHA3/BLAKE2,
+ * Live X.509 Sig Verify, CSS Text Wrap, MP3/ID3, AV1 OBU (36 exports, 480 total)
+ * ============================================================================ */
+
+/* ed25519_x25519 (RFC 7748 & RFC 8032) */
+int32_t fb_x25519_base(
+    const uint8_t *sk_ptr,
+    uint64_t sk_len,
+    uint8_t *out32_ptr);
+
+int32_t fb_x25519_dh(
+    const uint8_t *sk_ptr,
+    uint64_t sk_len,
+    const uint8_t *peer_ptr,
+    uint64_t peer_len,
+    uint8_t *out32_ptr);
+
+int32_t fb_ed25519_verify(
+    const uint8_t *pk_ptr,
+    uint64_t pk_len,
+    const uint8_t *msg_ptr,
+    uint64_t msg_len,
+    const uint8_t *sig_ptr,
+    uint64_t sig_len);
+
+/* css_text_wrap (CSS Text 3/4) */
+int32_t fb_twrap_collapse_ws(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t mode_code,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_twrap_line_count(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t max_w,
+    uint8_t balance,
+    uint64_t *out_count);
+
+int32_t fb_twrap_truncate_ellipsis(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t max_w,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+/* ecdsa_p256 (NIST P-256 / RFC 6979) */
+int32_t fb_p256_ecdh(
+    const uint8_t *priv_ptr,
+    uint64_t priv_len,
+    const uint8_t *peer_ptr,
+    uint64_t peer_len,
+    uint8_t *out32_ptr);
+
+int32_t fb_p256_verify_der(
+    const uint8_t *pub_ptr,
+    uint64_t pub_len,
+    const uint8_t *msg_ptr,
+    uint64_t msg_len,
+    const uint8_t *der_ptr,
+    uint64_t der_len);
+
+int32_t fb_p256_is_valid_point(
+    const uint8_t *sec1_ptr,
+    uint64_t sec1_len);
+
+/* sha3_blake2 (FIPS 202 SHA3/SHAKE & RFC 7693 BLAKE2b) */
+int32_t fb_sha3_256(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out32_ptr);
+
+int32_t fb_sha3_shake256(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_len);
+
+int32_t fb_blake2b(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    const uint8_t *key_ptr,
+    uint64_t key_len,
+    uint8_t *out_ptr,
+    uint64_t out_len);
+
+/* media_mp3_id3 (MPEG-1/2/2.5 & ID3v1/v2) */
+int32_t fb_mp3_parse_header(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_bitrate_kbps,
+    uint32_t *out_sample_rate,
+    uint64_t *out_frame_len);
+
+int32_t fb_mp3_has_id3v2(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_mp3_has_id3v1(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+/* mlkem_768 (NIST FIPS 203 ML-KEM-768) */
+int32_t fb_mlkem768_keygen(
+    const uint8_t *d_ptr,
+    uint64_t d_len,
+    const uint8_t *z_ptr,
+    uint64_t z_len,
+    uint8_t *ek_out,
+    uint8_t *dk_out);
+
+int32_t fb_mlkem768_encaps(
+    const uint8_t *ek_ptr,
+    uint64_t ek_len,
+    const uint8_t *m_ptr,
+    uint64_t m_len,
+    uint8_t *ct_out,
+    uint8_t *ss_out);
+
+int32_t fb_mlkem768_decaps(
+    const uint8_t *dk_ptr,
+    uint64_t dk_len,
+    const uint8_t *ct_ptr,
+    uint64_t ct_len,
+    uint8_t *ss_out);
+
+/* rsa_verify (RFC 8017 PKCS1-v1_5 & RSASSA-PSS) */
+int32_t fb_rsa_verify_pkcs1_sha256(
+    const uint8_t *n_ptr,
+    uint64_t n_len,
+    const uint8_t *e_ptr,
+    uint64_t e_len,
+    const uint8_t *msg_ptr,
+    uint64_t msg_len,
+    const uint8_t *sig_ptr,
+    uint64_t sig_len);
+
+int32_t fb_rsa_verify_pkcs1_sha384(
+    const uint8_t *n_ptr,
+    uint64_t n_len,
+    const uint8_t *e_ptr,
+    uint64_t e_len,
+    const uint8_t *msg_ptr,
+    uint64_t msg_len,
+    const uint8_t *sig_ptr,
+    uint64_t sig_len);
+
+int32_t fb_rsa_verify_pss_sha256(
+    const uint8_t *n_ptr,
+    uint64_t n_len,
+    const uint8_t *e_ptr,
+    uint64_t e_len,
+    const uint8_t *msg_ptr,
+    uint64_t msg_len,
+    const uint8_t *sig_ptr,
+    uint64_t sig_len,
+    uint64_t salt_len);
+
+/* ecdsa_p384 (NIST P-384 / RFC 6979) */
+int32_t fb_p384_ecdh(
+    const uint8_t *priv_ptr,
+    uint64_t priv_len,
+    const uint8_t *peer_ptr,
+    uint64_t peer_len,
+    uint8_t *out48_ptr);
+
+int32_t fb_p384_verify_sha384(
+    const uint8_t *pub_ptr,
+    uint64_t pub_len,
+    const uint8_t *msg_ptr,
+    uint64_t msg_len,
+    const uint8_t *sig96_ptr,
+    uint64_t sig96_len);
+
+int32_t fb_p384_is_valid_point(
+    const uint8_t *sec1_ptr,
+    uint64_t sec1_len);
+
+/* mldsa_65 (NIST FIPS 204 ML-DSA-65) */
+int32_t fb_mldsa65_keygen(
+    const uint8_t *xi_ptr,
+    uint64_t xi_len,
+    uint8_t *pk_out,
+    uint8_t *sk_out);
+
+int32_t fb_mldsa65_sign(
+    const uint8_t *sk_ptr,
+    uint64_t sk_len,
+    const uint8_t *msg_ptr,
+    uint64_t msg_len,
+    const uint8_t *rnd_ptr,
+    uint64_t rnd_len,
+    uint8_t *sig_out);
+
+int32_t fb_mldsa65_verify(
+    const uint8_t *pk_ptr,
+    uint64_t pk_len,
+    const uint8_t *msg_ptr,
+    uint64_t msg_len,
+    const uint8_t *sig_ptr,
+    uint64_t sig_len);
+
+/* pq_hybrid_tls (IETF X25519MLKEM768 0x11EC) */
+int32_t fb_pq_tls_client_keygen(
+    const uint8_t *d_ptr,
+    const uint8_t *z_ptr,
+    const uint8_t *xsk_ptr,
+    uint8_t *share_out,
+    uint8_t *dk_out);
+
+int32_t fb_pq_tls_server_encaps(
+    const uint8_t *cshare_ptr,
+    uint64_t cshare_len,
+    const uint8_t *m_ptr,
+    const uint8_t *xsk_ptr,
+    uint8_t *sshare_out,
+    uint8_t *ss64_out);
+
+int32_t fb_pq_tls_client_decaps(
+    const uint8_t *dk_ptr,
+    const uint8_t *xsk_ptr,
+    const uint8_t *sshare_ptr,
+    uint64_t sshare_len,
+    uint8_t *ss64_out);
+
+/* media_av1_obu (AOMedia AV1 OBU / SeqHdr / av1C) */
+int32_t fb_av1_parse_seq_header(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_profile,
+    uint32_t *out_w,
+    uint32_t *out_h,
+    uint8_t *out_bitdepth);
+
+int32_t fb_av1_parse_av1c(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_profile,
+    uint8_t *out_level,
+    uint8_t *out_bitdepth);
+
+int32_t fb_av1_obu_header_valid(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+/* x509_sig_verify (Live X.509 RSA/ECDSA-P256/Ed25519 Signature Verifier) */
+int32_t fb_x509sig_verify_cert(
+    const uint8_t *cert_ptr,
+    uint64_t cert_len,
+    const uint8_t *issuer_ptr,
+    uint64_t issuer_len);
+
+int32_t fb_x509sig_verify_self_signed(
+    const uint8_t *cert_ptr,
+    uint64_t cert_len);
+
+int32_t fb_x509sig_parse_parts_ok(
+    const uint8_t *cert_ptr,
+    uint64_t cert_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

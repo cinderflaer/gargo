@@ -15,6 +15,9 @@
 #include "mozilla/EndianUtils.h"
 #include "mozilla/ScopeExit.h"
 #include "mozilla/Try.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #define MP3LOG(msg, ...)                                            \
   MOZ_LOG_FMT(gMediaDemuxerLog, LogLevel::Debug, "MP3Demuxer " msg, \
@@ -85,6 +88,18 @@ Result<bool, nsresult> FrameParser::Parse(BufferReader* aReader,
                                           uint32_t* aBytesToSkip) {
   MOZ_ASSERT(aReader && aBytesToSkip);
   *aBytesToSkip = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aReader->Remaining() >= 4) {
+    uint32_t fbBitrate = 0;
+    uint32_t fbRate = 0;
+    uint64_t fbFrameLen = 0;
+    if (fb_mp3_parse_header(aReader->Peek(4), 4, &fbBitrate, &fbRate,
+                            &fbFrameLen) == 1) {
+      MP3LOGV("fireblood mp3 hdr: {}kbps {}Hz len={}", fbBitrate, fbRate,
+              fbFrameLen);
+    }
+  }
+#endif
 
   if (ID3Parser::IsBufferStartingWithID3v1Tag(aReader)) {
     // This is usually at the end of the file, and is always 128 bytes, that

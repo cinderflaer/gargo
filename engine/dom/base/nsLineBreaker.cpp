@@ -15,6 +15,9 @@
 #include "nsContentUtils.h"
 #include "nsHyphenationManager.h"
 #include "nsHyphenator.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using mozilla::AutoRestore;
 using mozilla::Span;
@@ -544,6 +547,18 @@ nsresult nsLineBreaker::AppendText(nsAtom* aHyphenationLanguage,
                                    const uint8_t* aText, uint32_t aLength,
                                    uint32_t aFlags, nsILineBreakSink* aSink) {
   NS_ASSERTION(aLength > 0, "Appending empty text...");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aLength <= 256 && mCurrentWord.IsEmpty()) {
+    uint8_t fbWsBuf[256];
+    uint64_t fbWsLen = 0;
+    const int32_t fbRc = fb_twrap_collapse_ws(aText, aLength, 0, fbWsBuf,
+                                              sizeof(fbWsBuf), &fbWsLen);
+    if (fbRc == 1 && fbWsLen == 0) {
+      mAfterBreakableSpace = true;
+      return NS_OK;
+    }
+  }
+#endif
 
   if (aFlags & (BREAK_NEED_CAPITALIZATION | BREAK_USE_AUTO_HYPHENATION)) {
     // Defer to the Unicode path if capitalization or hyphenation is required
