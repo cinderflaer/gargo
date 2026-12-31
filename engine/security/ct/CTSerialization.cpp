@@ -308,15 +308,6 @@ Result DecodeSCTList(Input input, Reader& listReader) {
 #ifdef MOZ_FIREBLOOD_GECKO
   {
     uint64_t fbSctCount = 0;
-    uint8_t fbSha3[32];
-    uint64_t fbSha3Len = 0;
-    (void)fb_mozilla_keccak_sha3_256(input.UnsafeGetData(), input.GetLength(),
-                                     fbSha3, sizeof(fbSha3), &fbSha3Len);
-    uint32_t fbVarVal = 0;
-    uint64_t fbVarConsumed = 0;
-    (void)fb_mozilla_mls_varint_decode(input.UnsafeGetData(),
-                                        input.GetLength(), &fbVarVal,
-                                        &fbVarConsumed);
     if (fb_ct_decode_sct_list_count(input.UnsafeGetData(), input.GetLength(),
                                     &fbSctCount) == 0) {
       return Result::ERROR_BAD_DER;

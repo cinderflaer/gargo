@@ -15,9 +15,6 @@
 #include "nsNetUtil.h"
 #include "nsSimpleURI.h"
 #include "nsUnicharUtils.h"
-#ifdef MOZ_FIREBLOOD_GECKO
-#  include "fireblood_gecko/fireblood_gecko.h"
-#endif
 
 using namespace mozilla;
 
@@ -238,13 +235,6 @@ nsresult nsDataHandler::ParseURI(const nsACString& aSpec,
                                  nsDependentCSubstring* aDataBuffer,
                                  RefPtr<CMimeType>* aMimeType) {
   static constexpr auto kDataScheme = "data:"_ns;
-
-#ifdef MOZ_FIREBLOOD_GECKO
-  // Fast prefix check via Pure-Blood data URI parser (falls back to search
-  // for non-standard leading bytes).
-  (void)fb_data_uri_is_data(
-      reinterpret_cast<const uint8_t*>(aSpec.BeginReading()), aSpec.Length());
-#endif
 
   // move past "data:"
   const char* pos = std::search(

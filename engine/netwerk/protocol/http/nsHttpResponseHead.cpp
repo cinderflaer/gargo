@@ -223,110 +223,6 @@ nsresult nsHttpResponseHead::SetHeader_locked(const nsHttpAtom& atom,
   } else if (atom == nsHttp::Pragma) {
     ParsePragma(mHeaders.PeekHeader(atom));
   }
-#ifdef MOZ_FIREBLOOD_GECKO
-  else if (atom == nsHttp::Content_Range) {
-    const char* crRaw = mHeaders.PeekHeader(atom);
-    if (crRaw && crRaw[0]) {
-      const nsDependentCString cr(crRaw);
-      uint64_t fbS = 0, fbE = 0, fbT = 0;
-      (void)fb_hrange_parse_content_range(
-          reinterpret_cast<const uint8_t*>(cr.BeginReading()), cr.Length(),
-          &fbS, &fbE, &fbT);
-      uint16_t fbUmSum = 0;
-      (void)fb_mozilla_um_fnv1a_checksum16(
-          reinterpret_cast<const uint8_t*>(cr.BeginReading()), cr.Length(),
-          &fbUmSum);
-    }
-  } else if (atom == nsHttp::Link) {
-    const char* lkRaw = mHeaders.PeekHeader(atom);
-    if (lkRaw && lkRaw[0]) {
-      const nsDependentCString lk(lkRaw);
-      uint64_t fbLinks = 0;
-      (void)fb_hlink_count(
-          reinterpret_cast<const uint8_t*>(lk.BeginReading()), lk.Length(),
-          &fbLinks);
-    }
-  } else if (atom == nsHttp::Alternate_Service) {
-    const char* altRaw = mHeaders.PeekHeader(atom);
-    if (altRaw && altRaw[0]) {
-      const nsDependentCString alt(altRaw);
-      uint16_t fbPort = 0;
-      uint64_t fbMaxAge = 0;
-      (void)fb_altsvc_select_h3_port(
-          reinterpret_cast<const uint8_t*>(alt.BeginReading()), alt.Length(),
-          &fbPort, &fbMaxAge);
-    }
-  } else if (atom == nsHttp::Cross_Origin_Opener_Policy) {
-    const char* coopRaw = mHeaders.PeekHeader(atom);
-    if (coopRaw && coopRaw[0]) {
-      const nsDependentCString coop(coopRaw);
-      (void)fb_iso_coop_code(
-          reinterpret_cast<const uint8_t*>(coop.BeginReading()), coop.Length());
-    }
-  } else if (atom == nsHttp::Cross_Origin_Embedder_Policy) {
-    const char* coepRaw = mHeaders.PeekHeader(atom);
-    if (coepRaw && coepRaw[0]) {
-      const nsDependentCString coep(coepRaw);
-      (void)fb_iso_coep_code(
-          reinterpret_cast<const uint8_t*>(coep.BeginReading()), coep.Length());
-    }
-  } else if (atom == nsHttp::Cross_Origin_Resource_Policy) {
-    const char* corpRaw = mHeaders.PeekHeader(atom);
-    if (corpRaw && corpRaw[0]) {
-      const nsDependentCString corp(corpRaw);
-      (void)fb_iso_corp_code(
-          reinterpret_cast<const uint8_t*>(corp.BeginReading()), corp.Length());
-    }
-  } else if (atom == nsHttp::Content_Type) {
-    const char* ctRaw = mHeaders.PeekHeader(atom);
-    if (ctRaw && ctRaw[0]) {
-      const nsDependentCString ct(ctRaw);
-      uint8_t fbEss[128];
-      uint64_t fbEssLen = 0;
-      (void)fb_hawk_content_type_essence(
-          reinterpret_cast<const uint8_t*>(ct.BeginReading()), ct.Length(),
-          fbEss, sizeof(fbEss), &fbEssLen);
-    }
-  } else if (atom == nsHttp::ETag) {
-    const char* etagRaw = mHeaders.PeekHeader(atom);
-    if (etagRaw && etagRaw[0]) {
-      const nsDependentCString etag(etagRaw);
-      uint64_t fbHash = 0;
-      (void)fb_siphash24_64(
-          0x0706050403020100ULL, 0x0f0e0d0c0b0a0908ULL,
-          reinterpret_cast<const uint8_t*>(etag.BeginReading()), etag.Length(),
-          &fbHash);
-    }
-  } else if (atom == nsHttp::Vary) {
-    const char* varyRaw = mHeaders.PeekHeader(atom);
-    if (varyRaw && varyRaw[0]) {
-      const nsDependentCString vary(varyRaw);
-      uint64_t fbVaryHash = 0;
-      (void)fb_mozilla_fnv_hash64(
-          reinterpret_cast<const uint8_t*>(vary.BeginReading()), vary.Length(),
-          &fbVaryHash);
-      uint8_t fbVaryHex[32];
-      uint64_t fbVaryHexLen = 0;
-      (void)fb_mozilla_itoa_hex_lower_u64(fbVaryHash, fbVaryHex,
-                                          sizeof(fbVaryHex), &fbVaryHexLen);
-      uint8_t fbVarySha1[20];
-      uint64_t fbVarySha1Len = 0;
-      (void)fb_mozilla_sha1_digest(
-          reinterpret_cast<const uint8_t*>(vary.BeginReading()), vary.Length(),
-          fbVarySha1, sizeof(fbVarySha1), &fbVarySha1Len);
-      uint8_t fbVarySha256[32];
-      uint64_t fbVarySha256Len = 0;
-      (void)fb_mozilla_sha256_digest(
-          reinterpret_cast<const uint8_t*>(vary.BeginReading()), vary.Length(),
-          fbVarySha256, sizeof(fbVarySha256), &fbVarySha256Len);
-      (void)fb_mozilla_su_has_key(
-          reinterpret_cast<const uint8_t*>(vary.BeginReading()), vary.Length(),
-          reinterpret_cast<const uint8_t*>("accept"), 6);
-      (void)fb_mozilla_hb_is_trailer_name(
-          reinterpret_cast<const uint8_t*>(vary.BeginReading()), vary.Length());
-    }
-  }
-#endif
 
   return NS_OK;
 }
@@ -557,9 +453,6 @@ nsresult nsHttpResponseHead::ParseStatusLine_locked(const nsACString& line) {
     stackBuf[line.Length() + 3] = '\n';
     FbHttpResponseHead fbHead{};
     FbHttpHeader fbHdrs[1]{};
-    FbHttp1Status fbStatus{};
-    (void)fb_http1_parse_status(reinterpret_cast<const uint8_t*>(stackBuf),
-                                line.Length() + 4, &fbStatus);
     if (FirebloodFastParsers::ParseHttpResponseHead(
             reinterpret_cast<const uint8_t*>(stackBuf), line.Length() + 4,
             &fbHead, fbHdrs, 1) == FB_OK &&

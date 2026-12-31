@@ -685,12 +685,6 @@ NS_IMETHODIMP CacheStorageService::PinningCacheStorage(
 
 NS_IMETHODIMP CacheStorageService::Clear() {
   nsresult rv;
-#ifdef MOZ_FIREBLOOD_GECKO
-  {
-    FbCacheStats fbCacheStats{};
-    (void)fb_cache_stats(0, &fbCacheStats);
-  }
-#endif
 
   // Tell the index to block notification to AsyncGetDiskConsumption.
   // Will be allowed again from CacheFileContextEvictor::EvictEntries()

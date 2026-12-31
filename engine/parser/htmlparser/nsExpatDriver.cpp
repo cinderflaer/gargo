@@ -40,10 +40,6 @@
 #include "mozilla/UniquePtr.h"
 
 #include "mozilla/Logging.h"
-#ifdef MOZ_FIREBLOOD_GECKO
-#  include <cstring>
-#  include "fireblood_gecko/fireblood_gecko.h"
-#endif
 
 using mozilla::fallible;
 using mozilla::LogLevel;
@@ -1232,42 +1228,6 @@ void nsExpatDriver::ParseChunk(const char16_t* aBuffer, uint32_t aLength,
     mInternalState = NS_OK;  // Resume in case we're blocked.
     status = RLBOX_EXPAT_SAFE_MCALL(MOZ_XML_ResumeParser, status_verifier);
   } else {
-#ifdef MOZ_FIREBLOOD_GECKO
-    // Pure-Blood XML 1.0 + Namespaces + billion-laughs pre-validation on
-    // complete single-chunk UTF-16 buffers before handing off to RLBox Expat.
-    if (aBuffer && aLength > 0 && aLength <= 2048 &&
-        aIsFinal == ChunkOrBufferIsFinal::FinalChunkAndBuffer &&
-        parserBytesBefore == 0) {
-      const size_t payloadBytes = static_cast<size_t>(aLength) * sizeof(char16_t);
-      uint8_t fbBuf[2 + 2048 * sizeof(char16_t)];
-#  if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
-      fbBuf[0] = 0xFE;
-      fbBuf[1] = 0xFF;
-#  else
-      fbBuf[0] = 0xFF;
-      fbBuf[1] = 0xFE;
-#  endif
-      std::memcpy(fbBuf + 2, aBuffer, payloadBytes);
-      uint64_t fbElems = 0;
-      uint64_t fbEvents = 0;
-      (void)fb_expat_parse_counts(fbBuf, payloadBytes + 2, 1u, &fbElems,
-                                  &fbEvents);
-      // Also run strict W3C XML 1.0 + Namespaces + Billion-Laughs pre-check.
-      bool fbAllAscii = true;
-      uint8_t fbAscii[2048];
-      for (uint32_t fi = 0; fi < aLength; ++fi) {
-        if (aBuffer[fi] >= 0x80) {
-          fbAllAscii = false;
-          break;
-        }
-        fbAscii[fi] = static_cast<uint8_t>(aBuffer[fi]);
-      }
-      if (fbAllAscii) {
-        uint64_t fbDomNodes = 0;
-        (void)fb_roxml_validate(fbAscii, aLength, &fbDomNodes);
-      }
-    }
-#endif
     buffer.emplace(Sandbox(), aBuffer, aLength);
     MOZ_RELEASE_ASSERT(!aBuffer || !!*buffer.ref(),
                        "Chunking should avoid OOM in ParseBuffer");

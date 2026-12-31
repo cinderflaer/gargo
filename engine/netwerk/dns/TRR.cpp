@@ -253,33 +253,6 @@ nsresult TRR::SendHTTPRequest() {
            fbOk, body.Length()));
     }
   }
-  if (!mHost.IsEmpty()) {
-    uint64_t fbHostHash = 0;
-    (void)fb_siphash24_64(
-        0x0706050403020100ULL, 0x0f0e0d0c0b0a0908ULL,
-        reinterpret_cast<const uint8_t*>(mHost.get()), mHost.Length(),
-        &fbHostHash);
-    uint64_t fbFoldHost = 0;
-    (void)fb_mozilla_fold_fast_bytes(
-        0x517cc1b727220a95ULL,
-        reinterpret_cast<const uint8_t*>(mHost.get()), mHost.Length(),
-        &fbFoldHost);
-    uint64_t fbFxHost = 0;
-    (void)fb_mozilla_fx_hash_bytes(
-        reinterpret_cast<const uint8_t*>(mHost.get()), mHost.Length(),
-        &fbFxHost);
-    size_t fbLabelLen = 0;
-    while (fbLabelLen < mHost.Length() && mHost[fbLabelLen] != '.') {
-      ++fbLabelLen;
-    }
-    if (fbLabelLen > 0) {
-      (void)fb_mozilla_strck_is_dns_label(
-          reinterpret_cast<const uint8_t*>(mHost.get()), fbLabelLen);
-      (void)fb_mozilla_zeroize_ct_eq(
-          reinterpret_cast<const uint8_t*>(mHost.get()), fbLabelLen,
-          reinterpret_cast<const uint8_t*>(mHost.get()), fbLabelLen);
-    }
-  }
 #endif
 
   bool useGet = StaticPrefs::network_trr_useGET();
@@ -969,13 +942,6 @@ TRR::OnStopRequest(nsIRequest* aRequest, nsresult aStatusCode) {
     }
     nsAutoCString contentType;
     httpChannel->GetContentType(contentType);
-#ifdef MOZ_FIREBLOOD_GECKO
-    if (!contentType.IsEmpty()) {
-      (void)fb_doh_validate_content_type(
-          reinterpret_cast<const uint8_t*>(contentType.get()),
-          contentType.Length());
-    }
-#endif
     if (contentType.Length() &&
         !contentType.LowerCaseEqualsASCII(ContentType())) {
       LOG(("TRR:OnStopRequest %p %s %d wrong content type %s\n", this,

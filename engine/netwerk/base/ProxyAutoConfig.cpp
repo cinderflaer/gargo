@@ -23,9 +23,6 @@
 #include "nsIDNSListener.h"
 #include "nsIDNSRecord.h"
 #include "nsIDNSService.h"
-#ifdef MOZ_FIREBLOOD_GECKO
-#  include "fireblood_gecko/fireblood_gecko.h"
-#endif
 #include "nsINamed.h"
 #include "nsITimer.h"
 #include "nsIURLParser.h"
@@ -627,16 +624,6 @@ nsresult ProxyAutoConfig::GetProxyForURI(const nsACString& aTestURI,
   // while the event loop is spinning on a DNS function. Don't early return.
   SetRunning(this);
   mRunningHost = aTestHost;
-
-#ifdef MOZ_FIREBLOOD_GECKO
-  if (!aTestURI.IsEmpty() && !aTestHost.IsEmpty()) {
-    (void)fb_pac_sh_exp_match(
-        reinterpret_cast<const uint8_t*>(aTestURI.BeginReading()),
-        static_cast<uint64_t>(aTestURI.Length()),
-        reinterpret_cast<const uint8_t*>(aTestHost.BeginReading()),
-        static_cast<uint64_t>(aTestHost.Length()));
-  }
-#endif
 
   nsresult rv = NS_ERROR_FAILURE;
   nsCString clensedURI(aTestURI);

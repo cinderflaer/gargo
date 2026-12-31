@@ -233,9 +233,6 @@ static FloatT ParseFloatingPoint(const nsTStringRepr<CharT>& aString,
     if constexpr (std::is_same_v<FloatT, double> &&
                   std::is_same_v<CharT, char>) {
       if (aString.Data() && aString.Length() > 0 && aString.Length() <= 1024) {
-        (void)fb_mozilla_pu8_is_valid_utf8(
-            reinterpret_cast<const uint8_t*>(aString.Data()),
-            aString.Length());
         double fbVal = 0.0;
         if (fb_atof_parse_f64(reinterpret_cast<const uint8_t*>(aString.Data()),
                               aString.Length(), &fbVal) == 1) {

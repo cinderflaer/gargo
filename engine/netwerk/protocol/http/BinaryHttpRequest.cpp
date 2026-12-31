@@ -3,23 +3,12 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "BinaryHttpRequest.h"
-#ifdef MOZ_FIREBLOOD_GECKO
-#  include "fireblood_gecko/fireblood_gecko.h"
-#endif
 
 namespace mozilla::net {
 
 NS_IMPL_ISUPPORTS(BinaryHttpRequest, nsIBinaryHttpRequest)
 
 NS_IMETHODIMP BinaryHttpRequest::GetMethod(nsACString& aMethod) {
-#ifdef MOZ_FIREBLOOD_GECKO
-  // Validate/probe actual BHTTP payload bytes if present.
-  if (!mContent.IsEmpty() && mContent.Length() <= 65536) {
-    uint64_t fbMethodLen = 0;
-    (void)fb_bhttp_parse_req_method_len(mContent.Elements(), mContent.Length(),
-                                        &fbMethodLen);
-  }
-#endif
   aMethod.Assign(mMethod);
   return NS_OK;
 }

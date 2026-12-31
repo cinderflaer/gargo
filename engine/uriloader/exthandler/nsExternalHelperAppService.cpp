@@ -2887,24 +2887,6 @@ NS_IMETHODIMP nsExternalHelperAppService::GetFromTypeAndExtension(
     nsresult rv = GetTypeFromExtension(aFileExt, typeToUse);
 #ifdef MOZ_FIREBLOOD_GECKO
     if (NS_FAILED(rv) && !aFileExt.IsEmpty()) {
-      uint32_t fbExtG = 0, fbExtF1 = 0, fbExtF2 = 0;
-      (void)fb_phf_hash_bytes(
-          reinterpret_cast<const uint8_t*>(aFileExt.BeginReading()),
-          aFileExt.Length(), 0x517cc1b727220a95ULL, &fbExtG, &fbExtF1,
-          &fbExtF2);
-      uint32_t fbExtFnv = 0;
-      (void)fb_mozilla_fnv_hash32(
-          reinterpret_cast<const uint8_t*>(aFileExt.BeginReading()),
-          aFileExt.Length(), &fbExtFnv);
-      (void)fb_mozilla_strck_is_http_token(
-          reinterpret_cast<const uint8_t*>(aFileExt.BeginReading()),
-          aFileExt.Length());
-      (void)fb_mozilla_tempfile_is_safe_name(
-          reinterpret_cast<const uint8_t*>(aFileExt.BeginReading()),
-          aFileExt.Length());
-      (void)fb_mozilla_upath_is_abs(
-          reinterpret_cast<const uint8_t*>(aFileExt.BeginReading()),
-          aFileExt.Length());
       uint8_t fbMimeBuf[256];
       uint64_t fbMimeLen = 0;
       if (fb_mguess_from_ext(

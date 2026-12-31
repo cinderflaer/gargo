@@ -166,10 +166,6 @@ nsHttpDigestAuth::ChallengeReceived(nsIHttpAuthenticableChannel* authChannel,
 #ifdef MOZ_FIREBLOOD_GECKO
   if (!challenge.IsEmpty()) {
     uint64_t fbChallenges = 0;
-    uint32_t fbMmh3 = 0;
-    (void)fb_mozilla_mmh3_x86_32(
-        reinterpret_cast<const uint8_t*>(challenge.BeginReading()),
-        challenge.Length(), 0u, &fbMmh3);
     const int32_t fbRc = fb_http_auth_challenge_count(
         reinterpret_cast<const uint8_t*>(challenge.BeginReading()),
         challenge.Length(), &fbChallenges);

@@ -44,9 +44,6 @@
 #include "wasm/WasmProcess.h"
 #include "wasm/WasmSignalHandlers.h"
 #include "wasm/WasmValidate.h"
-#ifdef MOZ_FIREBLOOD_GECKO
-#  include "fireblood_gecko/fireblood_gecko.h"
-#endif
 
 using namespace js;
 using namespace js::jit;
@@ -1036,15 +1033,6 @@ SharedModule wasm::CompileModule(const CompileArgs& args,
   }
 
   const BytecodeSource& bytecodeSource = bytecode.source();
-#ifdef MOZ_FIREBLOOD_GECKO
-  {
-    auto fbEnvSpan = bytecodeSource.envSpan();
-    if (!fbEnvSpan.empty()) {
-      (void)fb_wasm_interp_validate_decode(
-          fbEnvSpan.data(), static_cast<uint64_t>(fbEnvSpan.size()));
-    }
-  }
-#endif
   Decoder envDecoder(bytecodeSource.envSpan(), bytecodeSource.envRange().start,
                      error, warnings);
   if (!DecodeModuleEnvironment(envDecoder, moduleMeta->codeMeta.get(),

@@ -100,7 +100,6 @@ using namespace dom;
                                          &fbPfsRss) == 1) {
         const uint64_t fbVal = (aField == 0 ? fbPfsSize : fbPfsRss);
         if (fbVal > 0) {
-          (void)fb_mozilla_wr_ntstatus_to_hresult(0u);
           *aN = static_cast<int64_t>(fbVal * 1024);
           return NS_OK;
         }

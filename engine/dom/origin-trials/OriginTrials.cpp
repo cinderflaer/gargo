@@ -192,9 +192,6 @@ void OriginTrials::UpdateFromToken(const nsAString& aBase64EncodedToken,
       LOG("  fireblood_gecko rejected malformed Origin Trial header\n");
       return;
     }
-    if (!decodedTokenSpan.IsEmpty()) {
-      (void)fb_mozilla_uid_is_xid_start(decodedTokenSpan[0]);
-    }
   }
 #endif
   const origin_trials_ffi::OriginTrialValidationParams params{

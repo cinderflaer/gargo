@@ -13,10 +13,6 @@
 #include "unicode/unum.h"
 #include "unicode/upluralrules.h"
 #include "unicode/ustring.h"
-#ifdef MOZ_FIREBLOOD_GECKO
-#  include <cmath>
-#  include "fireblood_gecko/fireblood_gecko.h"
-#endif
 
 namespace mozilla::intl {
 
@@ -63,15 +59,6 @@ Result<UniquePtr<PluralRules>, ICUError> PluralRules::TryCreate(
 
 Result<PluralRules::Keyword, ICUError> PluralRules::Select(
     double aNumber) const {
-#ifdef MOZ_FIREBLOOD_GECKO
-  if (std::isfinite(aNumber) && std::trunc(aNumber) == aNumber &&
-      aNumber >= -1e15 && aNumber <= 1e15) {
-    const int32_t fbCat = fb_intl_plural_select_i64(
-        reinterpret_cast<const uint8_t*>("en"), 2, 0,
-        static_cast<int64_t>(aNumber));
-    (void)fbCat;
-  }
-#endif
   char16_t keyword[MAX_KEYWORD_LENGTH];
 
   auto lengthResult = mNumberFormat->selectFormatted(

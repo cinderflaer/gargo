@@ -113,22 +113,9 @@ nsresult MP4Metadata::Parse() {
       uint32_t fbBoxType = 0;
       if (fb_scroll_pread_u32(hdrBuf, hdrRead, 0, 1, &fbBoxSize) == 1 &&
           fb_scroll_pread_u32(hdrBuf, hdrRead, 4, 1, &fbBoxType) == 1) {
-        uint64_t fbAlignedSize = 0;
-        (void)fb_mozilla_bm_align_up_pow2(fbBoxSize, 16, &fbAlignedSize);
         MOZ_LOG_FMT(gMP4MetadataLog, LogLevel::Debug,
                     "Pure-Blood mp4 root box: type=0x{:x} size={}",
                     fbBoxType, fbBoxSize);
-      }
-      uint32_t fbBoSize = 0;
-      (void)fb_mozilla_bo_read_u32_be(hdrBuf, hdrRead, &fbBoSize);
-      uint64_t fbHdrOnes = 0;
-      (void)fb_sbv_from_bytes_popcount(hdrBuf, hdrRead, &fbHdrOnes);
-      uint64_t fbHdrFold = 0;
-      (void)fb_mozilla_fold_fast_bytes(0x517cc1b727220a95ULL, hdrBuf, hdrRead,
-                                       &fbHdrFold);
-      if (hdrRead >= 8) {
-        uint64_t fbRootWord = 0;
-        (void)fb_mozilla_bytes_read_u64_be(hdrBuf, hdrRead, &fbRootWord);
       }
     }
   }

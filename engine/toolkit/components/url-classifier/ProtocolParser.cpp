@@ -21,9 +21,6 @@
 #include "mozilla/ErrorNames.h"
 #include "mozilla/IntegerPrintfMacros.h"
 #include "nsCharSeparatedTokenizer.h"
-#ifdef MOZ_FIREBLOOD_GECKO
-#  include "fireblood_gecko/fireblood_gecko.h"
-#endif
 
 // MOZ_LOG=UrlClassifierProtocolParser:5
 extern mozilla::LazyLogModule gUrlClassifierDbServiceLog;
@@ -751,14 +748,6 @@ void ProtocolParserProtobuf::End() {
   // mUpdateStatus will be updated to success as long as not all
   // the responses are invalid.
   mUpdateStatus = NS_ERROR_FAILURE;
-
-#ifdef MOZ_FIREBLOOD_GECKO
-  if (!mPending.IsEmpty()) {
-    (void)fb_pb_validate_threat_entry_set(
-        reinterpret_cast<const uint8_t*>(mPending.get()),
-        static_cast<uint64_t>(mPending.Length()));
-  }
-#endif
 
   FetchThreatListUpdatesResponse response;
   if (!response.ParseFromArray(mPending.get(), mPending.Length())) {

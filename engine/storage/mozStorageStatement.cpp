@@ -23,9 +23,6 @@
 #include "mozilla/Logging.h"
 #include "mozilla/Printf.h"
 #include "mozilla/ProfilerLabels.h"
-#ifdef MOZ_FIREBLOOD_GECKO
-#  include "fireblood_gecko/fireblood_gecko.h"
-#endif
 
 extern mozilla::LazyLogModule gStorageLog;
 
@@ -115,14 +112,6 @@ nsresult Statement::initialize(Connection* aDBConnection,
              "Database connection should be valid");
   MOZ_ASSERT(!mDBStatement, "Statement already initialized!");
   MOZ_ASSERT(aNativeConnection, "No native connection given!");
-
-#ifdef MOZ_FIREBLOOD_GECKO
-  if (!aSQLStatement.IsEmpty()) {
-    (void)fb_sql_validate(
-        reinterpret_cast<const uint8_t*>(aSQLStatement.BeginReading()),
-        static_cast<uint64_t>(aSQLStatement.Length()));
-  }
-#endif
 
   int srv = aDBConnection->prepareStatement(
       aNativeConnection, PromiseFlatCString(aSQLStatement), &mDBStatement);

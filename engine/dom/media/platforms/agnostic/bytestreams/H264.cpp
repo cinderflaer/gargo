@@ -540,12 +540,6 @@ bool H264::DecodeSPS(const mozilla::MediaByteBuffer* aSPS, SPSData& aDest) {
   }
 #ifdef MOZ_FIREBLOOD_GECKO
   {
-    uint8_t fbProf = 0;
-    uint8_t fbLevel = 0;
-    uint32_t fbW = 0;
-    uint32_t fbH = 0;
-    (void)fb_h264_parse_sps(aSPS->Elements(), aSPS->Length(), &fbProf, &fbLevel,
-                            &fbW, &fbH);
     // H.264 §7.3.2.1.1: seq_parameter_set_id is ue(v) at bit offset 24
     // (after 8b profile_idc, 8b constraint flags, and 8b level_idc).
     if (aSPS->Length() >= 4) {
