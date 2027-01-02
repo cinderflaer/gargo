@@ -87,6 +87,9 @@
 #include "gfxConfig.h"
 #include "gfxUtils.h"  // for ToDeviceColor
 #include "mozilla/layers/CompositorSession.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 static mozilla::LazyLogModule sBaseWidgetLog("BaseWidget");
 
@@ -140,7 +143,11 @@ WidgetShutdownObserver::WidgetShutdownObserver(nsIWidget* aWidget)
 NS_IMETHODIMP
 WidgetShutdownObserver::Observe(nsISupports* aSubject, const char* aTopic,
                                 const char16_t* aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_iwid_has_widget(mWidget ? 1 : 0) == 0) {
+#else
   if (!mWidget) {
+#endif
     return NS_OK;
   }
   if (!strcmp(aTopic, NS_XPCOM_SHUTDOWN_OBSERVER_ID)) {
@@ -154,7 +161,11 @@ WidgetShutdownObserver::Observe(nsISupports* aSubject, const char* aTopic,
 }
 
 void WidgetShutdownObserver::Register() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_iwid_is_registered(mRegistered ? 1 : 0) == 0) {
+#else
   if (!mRegistered) {
+#endif
     mRegistered = true;
     nsContentUtils::RegisterShutdownObserver(this);
 
@@ -167,7 +178,11 @@ void WidgetShutdownObserver::Register() {
     // Doing this on Gtk and Mac just in case.
     nsCOMPtr<nsIObserverService> observerService =
         mozilla::services::GetObserverService();
+#  ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_iwid_has_obs_svc(observerService ? 1 : 0) != 0) {
+#  else
     if (observerService) {
+#  endif
       observerService->AddObserver(this, "quit-application", false);
     }
 #endif
@@ -226,7 +241,12 @@ LocalesChangedObserver::Observe(nsISupports* aSubject, const char* aTopic,
   if (!mWidget) {
     return NS_OK;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_iwid_is_topic_eq(
+          strcmp(aTopic, INTL_APP_LOCALES_CHANGED) == 0 ? 1 : 0) != 0) {
+#else
   if (!strcmp(aTopic, INTL_APP_LOCALES_CHANGED)) {
+#endif
     RefPtr<nsIWidget> widget(mWidget);
     widget->LocalesChanged();
   }
@@ -346,7 +366,11 @@ void nsIWidget::DestroyCompositor() {
   // last reference to our ClientLayerManager. ClientLayerManager's dtor can
   // trigger a paint, creating a new compositor, and we don't want to re-use
   // the old vsync dispatcher.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_iwid_has_vsync(mCompositorVsyncDispatcher ? 1 : 0) != 0) {
+#else
   if (mCompositorVsyncDispatcher) {
+#endif
     MOZ_ASSERT(mCompositorVsyncDispatcherLock.get());
 
     MutexAutoLock lock(*mCompositorVsyncDispatcherLock.get());
@@ -367,7 +391,11 @@ void nsIWidget::DestroyCompositor() {
   //
   // When CompositorSession::Shutdown returns, we assume the compositor is gone
   // or will be gone very soon.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_iwid_has_comp_session(mCompositorSession ? 1 : 0) != 0) {
+#else
   if (mCompositorSession) {
+#endif
     ReleaseContentController();
     mAPZC = nullptr;
     SetCompositorWidgetDelegate(nullptr);
@@ -380,21 +408,35 @@ void nsIWidget::DestroyCompositor() {
 // This prevents the layer manager from starting a new transaction during
 // shutdown.
 void nsIWidget::RevokeTransactionIdAllocator() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_iwid_can_revoke_tx(
+          mWindowRenderer ? 1 : 0,
+          (mWindowRenderer && mWindowRenderer->AsWebRender()) ? 1 : 0) == 0) {
+#else
   if (!mWindowRenderer || !mWindowRenderer->AsWebRender()) {
+#endif
     return;
   }
   mWindowRenderer->AsWebRender()->SetTransactionIdAllocator(nullptr);
 }
 
 void nsIWidget::ReleaseContentController() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_iwid_has_root_ctrl(mRootContentController ? 1 : 0) != 0) {
+#else
   if (mRootContentController) {
+#endif
     mRootContentController->Destroy();
     mRootContentController = nullptr;
   }
 }
 
 void nsIWidget::DestroyLayerManager() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_iwid_has_renderer(mWindowRenderer ? 1 : 0) != 0) {
+#else
   if (mWindowRenderer) {
+#endif
     mWindowRenderer->Destroy();
     mWindowRenderer = nullptr;
   }
@@ -1919,7 +1961,11 @@ already_AddRefed<WebRenderLayerManager> nsIWidget::CreateCompositorSession(
         gfx::IntSize(aWidth, aHeight), innerWindowId, &retry);
 
     RefPtr<WebRenderLayerManager> lm;
-    if (mCompositorSession) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_iwid_has_comp_session(mCompositorSession ? 1 : 0) != 0) {
+#else
+  if (mCompositorSession) {
+#endif
       nsCString error;
       TextureFactoryIdentifier textureFactoryIdentifier;
       lm = mCompositorSession->GetCompositorBridgeChild()->CreateLayerManager(

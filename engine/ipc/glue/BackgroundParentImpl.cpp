@@ -72,6 +72,9 @@
 #include "nsProxyRelease.h"
 #include "nsThreadUtils.h"
 #include "nsXULAppAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using mozilla::AssertIsOnMainThread;
 using mozilla::dom::FileSystemRequestParent;
@@ -129,6 +132,13 @@ BackgroundParentImpl::~BackgroundParentImpl() {
 }
 
 void BackgroundParentImpl::ProcessingError(Result aCode, const char* aReason) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_bgpimpl_ignore_err(static_cast<int32_t>(aCode),
+                                   static_cast<int32_t>(MsgDropped),
+                                   static_cast<int32_t>(MsgValueError)) != 0) {
+    return;
+  }
+#else
   if (MsgDropped == aCode) {
     return;
   }
@@ -139,14 +149,24 @@ void BackgroundParentImpl::ProcessingError(Result aCode, const char* aReason) {
   if (MsgValueError == aCode) {
     return;
   }
+#endif
 
   // Other errors are big deals.
   nsDependentCString reason(aReason);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_bgpimpl_is_other_proc(
+          BackgroundParent::IsOtherProcessActor(this) ? 1 : 0) != 0) {
+#else
   if (BackgroundParent::IsOtherProcessActor(this)) {
+#endif
 #ifndef FUZZING
     BackgroundParent::KillHardAsync(this, reason);
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_bgpimpl_can_send(CanSend() ? 1 : 0) != 0) {
+#else
     if (CanSend()) {
+#endif
       GetIPCChannel()->InduceConnectionError();
     }
   } else {
@@ -177,7 +197,13 @@ mozilla::ipc::IPCResult BackgroundParentImpl::RecvPBackgroundTestConstructor(
   AssertIsOnBackgroundThread();
   MOZ_ASSERT(aActor);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_bgpimpl_send_ok(
+          PBackgroundTestParent::Send__delete__(aActor, aTestArg) ? 1 : 0) ==
+      0) {
+#else
   if (!PBackgroundTestParent::Send__delete__(aActor, aTestArg)) {
+#endif
     return IPC_FAIL_NO_REASON(this);
   }
   return IPC_OK();
@@ -258,7 +284,11 @@ BackgroundParentImpl::AllocPBackgroundSDBConnectionParent(
 
   Maybe<PrincipalInfo&> principalInfo =
       BackgroundParent::ValidatePrincipalInfo(this, aPrincipalInfo);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_bgpimpl_has_info(principalInfo ? 1 : 0) == 0) {
+#else
   if (!principalInfo) {
+#endif
     return nullptr;
   }
 
@@ -389,7 +419,11 @@ BackgroundParentImpl::AllocPBackgroundLocalStorageCacheParent(
   AssertIsOnBackgroundThread();
 
   auto principal = BackgroundParent::ValidatePrincipal(this, aPrincipal);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_bgpimpl_has_principal(principal ? 1 : 0) == 0) {
+#else
   if (!principal) {
+#endif
     return nullptr;
   }
 
@@ -522,7 +556,11 @@ mozilla::ipc::IPCResult BackgroundParentImpl::RecvCreateWebTransportParent(
   AssertIsOnBackgroundThread();
 
   auto principal = BackgroundParent::ValidatePrincipal(this, aPrincipal);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_bgpimpl_has_principal(principal ? 1 : 0) == 0) {
+#else
   if (!principal) {
+#endif
     return IPC_FAIL(this, "CreateWebTransport aPrincipal is invalid");
   }
 
@@ -556,7 +594,11 @@ mozilla::ipc::IPCResult BackgroundParentImpl::RecvCreateNotificationParent(
   AssertIsOnBackgroundThread();
 
   auto principal = BackgroundParent::ValidatePrincipal(this, aPrincipal);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_bgpimpl_has_principal(principal ? 1 : 0) == 0) {
+#else
   if (!principal) {
+#endif
     return ContentParent::PrincipalValidationIpcFail(
         aPrincipal, this, "CreateNotificationParent aPrincipal");
   }
@@ -841,7 +883,11 @@ mozilla::ipc::IPCResult BackgroundParentImpl::RecvPBroadcastChannelConstructor(
   AssertIsOnBackgroundThread();
 
   auto principal = BackgroundParent::ValidatePrincipal(this, aPrincipal);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_bgpimpl_has_principal(principal ? 1 : 0) == 0) {
+#else
   if (!principal) {
+#endif
     return ContentParent::PrincipalValidationIpcFail(aPrincipal, this,
                                                      "PBroadcastChannel");
   }
@@ -933,7 +979,11 @@ BackgroundParentImpl::AllocPCacheStorageParent(
     const Namespace& aNamespace, Tainted<PrincipalInfo>& aPrincipalInfo) {
   Maybe<PrincipalInfo&> principalInfo =
       BackgroundParent::ValidatePrincipalInfo(this, aPrincipalInfo);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_bgpimpl_has_info(principalInfo ? 1 : 0) == 0) {
+#else
   if (!principalInfo) {
+#endif
     return nullptr;
   }
 
@@ -1257,7 +1307,11 @@ mozilla::ipc::IPCResult BackgroundParentImpl::RecvCreateMLSTransaction(
   }
 
   auto principal = BackgroundParent::ValidatePrincipal(this, aPrincipal);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_bgpimpl_has_principal(principal ? 1 : 0) == 0) {
+#else
   if (!principal) {
+#endif
     return dom::ContentParent::PrincipalValidationIpcFail(aPrincipal, this,
                                                           __func__);
   }
@@ -1326,7 +1380,11 @@ mozilla::ipc::IPCResult BackgroundParentImpl::RecvPClientManagerConstructor(
 IPCResult BackgroundParentImpl::RecvStorageActivity(
     Tainted<NotNull<RefPtr<nsIPrincipal>>>&& aPrincipal) {
   auto principal = BackgroundParent::ValidatePrincipal(this, aPrincipal);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_bgpimpl_has_principal(principal ? 1 : 0) == 0) {
+#else
   if (!principal) {
+#endif
     return ContentParent::PrincipalValidationIpcFail(aPrincipal, this,
                                                      "StorageActivity");
   }
@@ -1520,7 +1578,11 @@ BackgroundParentImpl::AllocPLockManagerParent(
   AssertIsOnBackgroundThread();
 
   auto principal = BackgroundParent::ValidatePrincipal(this, aPrincipal);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_bgpimpl_has_principal(principal ? 1 : 0) == 0) {
+#else
   if (!principal) {
+#endif
     return nullptr;
   }
   return MakeAndAddRef<dom::locks::LockManagerParent>(*principal, aClientId);

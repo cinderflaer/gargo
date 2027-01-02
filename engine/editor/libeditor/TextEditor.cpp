@@ -65,6 +65,9 @@
 #include "nsTextNode.h"
 #include "nsUnicharUtils.h"
 #include "nsXPCOM.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 class nsIOutputStream;
 class nsISupports;
@@ -151,7 +154,11 @@ nsresult TextEditor::CollapseSelectionToEndOfTextNode() {
   MOZ_ASSERT(IsEditActionDataAvailable());
 
   Element* anonymousDivElement = GetRoot();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_txted_has_root(anonymousDivElement ? 1 : 0) == 0)) {
+#else
   if (NS_WARN_IF(!anonymousDivElement)) {
+#endif
     return NS_ERROR_NULL_POINTER;
   }
 
@@ -228,7 +235,11 @@ nsresult TextEditor::InitEditorContentAndSelection() {
 
   // If the selection hasn't been set up yet, set it up collapsed to the end of
   // our editable content.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_txted_has_sel_ranges(SelectionRef().RangeCount()) == 0) {
+#else
   if (!SelectionRef().RangeCount()) {
+#endif
     nsresult rv = CollapseSelectionToEndOfTextNode();
     if (NS_FAILED(rv)) {
       LogOrWarn(this, gTextEditorLog, LogLevel::Error,
@@ -237,7 +248,11 @@ nsresult TextEditor::InitEditorContentAndSelection() {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_txted_need_padding_br(IsSingleLineEditor() ? 1 : 0) != 0) {
+#else
   if (!IsSingleLineEditor()) {
+#endif
     nsresult rv = EnsurePaddingBRElementInMultilineEditor();
     if (NS_FAILED(rv)) {
       LogOrWarn(this, gTextEditorLog, LogLevel::Error,
@@ -264,7 +279,13 @@ nsresult TextEditor::PostCreate() {
   nsresult rv = PostCreateInternal();
 
   // Restore unmasked range if there is.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_txted_restore_unmask(
+          IsPasswordEditor() ? 1 : 0,
+          (IsPasswordEditor() && IsAllMasked()) ? 1 : 0) != 0) {
+#else
   if (IsPasswordEditor() && !IsAllMasked()) {
+#endif
     DebugOnly<nsresult> rvIgnored =
         SetUnmaskRangeAndNotify(UnmaskedStart(), UnmaskedLength());
     NS_WARNING_ASSERTION(NS_SUCCEEDED(rvIgnored),
@@ -286,12 +307,20 @@ UniquePtr<PasswordMaskData> TextEditor::PreDestroy() {
           ("%p: PreDestroy() mDidPreDestroy=%s", this,
            TrueOrFalse(mDidPreDestroy)));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_txted_did_predestroy(mDidPreDestroy ? 1 : 0) != 0) {
+#else
   if (mDidPreDestroy) {
+#endif
     return nullptr;
   }
 
   UniquePtr<PasswordMaskData> passwordMaskData = std::move(mPasswordMaskData);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_txted_has_pw_data(passwordMaskData ? 1 : 0) != 0) {
+#else
   if (passwordMaskData) {
+#endif
     // Disable auto-masking timer since nobody can catch the notification
     // from the timer and canceling the unmasking.
     passwordMaskData->CancelTimer(PasswordMaskData::ReleaseTimer::Yes);
@@ -309,7 +338,11 @@ Result<widget::IMEState, nsresult> TextEditor::GetPreferredIMEState() const {
   using IMEState = widget::IMEState;
   using IMEEnabled = widget::IMEEnabled;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_txted_is_readonly(IsReadonly() ? 1 : 0) != 0) {
+#else
   if (IsReadonly()) {
+#endif
     return IMEState{IMEEnabled::Disabled, IMEState::DONT_CHANGE_OPEN_STATE};
   }
 
@@ -350,7 +383,11 @@ nsresult TextEditor::HandleKeyPressEvent(WidgetKeyboardEvent* aKeyboardEvent) {
   // And also when you add new key handling, you need to change the subclass's
   // HandleKeyPressEvent()'s switch statement.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_txted_has_kbd_event(aKeyboardEvent ? 1 : 0) == 0)) {
+#else
   if (NS_WARN_IF(!aKeyboardEvent)) {
+#endif
     return NS_ERROR_UNEXPECTED;
   }
 
@@ -397,7 +434,12 @@ nsresult TextEditor::HandleKeyPressEvent(WidgetKeyboardEvent* aKeyboardEvent) {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_txted_is_inputting_text(
+          aKeyboardEvent->IsInputtingText() ? 1 : 0) == 0) {
+#else
   if (!aKeyboardEvent->IsInputtingText()) {
+#endif
     // we don't PreventDefault() here or keybindings like control-x won't work
     return NS_OK;
   }

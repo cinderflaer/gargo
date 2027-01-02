@@ -41,6 +41,9 @@
 #include "nsINode.h"
 #include "nsTArray.h"
 #include "nsTextNode.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -52,7 +55,11 @@ using LeafNodeOptions = HTMLEditUtils::LeafNodeOptions;
 
 Result<EditActionResult, nsresult>
 HTMLEditor::InsertParagraphSeparatorAsSubAction(const Element& aEditingHost) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_iphr_init_ok(mInitSucceeded ? 1 : 0) == 0)) {
+#else
   if (NS_WARN_IF(!mInitSucceeded)) {
+#endif
     return Err(NS_ERROR_NOT_INITIALIZED);
   }
 
@@ -68,7 +75,11 @@ HTMLEditor::InsertParagraphSeparatorAsSubAction(const Element& aEditingHost) {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_iphr_has_edit_ctx(GetEditActionEditContext() ? 1 : 0) != 0) {
+#else
   if (GetEditActionEditContext()) {
+#endif
     // Don't insert paragraph if there is an EditContext
     return EditActionResult::HandledResult();
   }
@@ -93,7 +104,12 @@ HTMLEditor::InsertParagraphSeparatorAsSubAction(const Element& aEditingHost) {
   UndefineCaretBidiLevel();
 
   // If the selection isn't collapsed, delete it.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_iphr_need_delete_sel(SelectionRef().IsCollapsed() ? 1 : 0) !=
+      0) {
+#else
   if (!SelectionRef().IsCollapsed()) {
+#endif
     nsresult rv =
         DeleteSelectionAsSubAction(nsIEditor::eNone, nsIEditor::eStrip);
     if (NS_FAILED(rv)) {
@@ -226,7 +242,13 @@ HTMLEditor::AutoInsertParagraphHandler::Run() {
       // Cannot insert a line break there.
       return EditActionResult::IgnoredResult();
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_iphr_is_linefeed(
+            static_cast<int32_t>(lineBreakType.value()),
+            static_cast<int32_t>(LineBreakType::Linefeed)) != 0) {
+#else
     if (lineBreakType.value() == LineBreakType::Linefeed) {
+#endif
       Result<EditActionResult, nsresult> insertLinefeedResultOrError =
           HandleInsertLinefeed(pointToInsert);
       NS_WARNING_ASSERTION(
@@ -246,8 +268,15 @@ HTMLEditor::AutoInsertParagraphHandler::Run() {
   // If the default paragraph separator is not <br> and selection is not in
   // a splittable block element, we should wrap selected contents in a new
   // paragraph, then, split it.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_iphr_need_wrap_para(
+          HTMLEditUtils::IsSplittableNode(*editableBlockElement) ? 1 : 0,
+          static_cast<int32_t>(mDefaultParagraphSeparator),
+          static_cast<int32_t>(ParagraphSeparator::br)) != 0) {
+#else
   if (!HTMLEditUtils::IsSplittableNode(*editableBlockElement) &&
       mDefaultParagraphSeparator != ParagraphSeparator::br) {
+#endif
     MOZ_ASSERT(mDefaultParagraphSeparator == ParagraphSeparator::div ||
                mDefaultParagraphSeparator == ParagraphSeparator::p);
     // FIXME: If there is no splittable block element, the other browsers wrap
@@ -266,7 +295,12 @@ HTMLEditor::AutoInsertParagraphHandler::Run() {
       NS_WARNING("HTMLEditor::FormatBlockContainerWithTransaction() failed");
       return suggestBlockElementToPutCaretOrError.propagateErr();
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_iphr_has_saved_ranges(
+            selectionRanges.HasSavedRanges() ? 1 : 0) != 0) {
+#else
     if (selectionRanges.HasSavedRanges()) {
+#endif
       selectionRanges.RestoreFromSavedRanges();
     }
     pointToInsert = selectionRanges.GetFirstRangeStartPoint<EditorDOMPoint>();
@@ -282,7 +316,13 @@ HTMLEditor::AutoInsertParagraphHandler::Run() {
     if (NS_WARN_IF(!editableBlockElement)) {
       return Err(NS_ERROR_UNEXPECTED);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_iphr_is_splittable(
+            HTMLEditUtils::IsSplittableNode(*editableBlockElement) ? 1 : 0) ==
+        0) {
+#else
     if (!HTMLEditUtils::IsSplittableNode(*editableBlockElement)) {
+#endif
       // Didn't create a new block for some reason, e.g., it's a inline-block,
       // fall back to <br>.
       Result<EditActionResult, nsresult> insertBRElementResultOrError =
@@ -366,7 +406,13 @@ HTMLEditor::AutoInsertParagraphHandler::Run() {
     return EditActionResult::HandledResult();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_iphr_is_heading(
+          HTMLEditUtils::IsHeadingElement(*editableBlockElement) ? 1 : 0) !=
+      0) {
+#else
   if (HTMLEditUtils::IsHeadingElement(*editableBlockElement)) {
+#endif
     Result<InsertParagraphResult, nsresult>
         insertParagraphInHeadingElementResult =
             HandleInHeadingElement(*editableBlockElement, pointToInsert);

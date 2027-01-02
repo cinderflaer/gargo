@@ -36,6 +36,9 @@
 #include "nsISupportsImpl.h"
 #include "nsPrintfCString.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifdef XP_WIN
 #  include "mozilla/gfx/Logging.h"
@@ -153,7 +156,11 @@ class AutoEnterTransaction {
         mNext(mChan->mTransactionStack) {
     mChan->mMonitor->AssertCurrentThreadOwns();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_mchan_is_sync(aMessage.is_sync() ? 1 : 0) == 0) {
+#else
     if (!aMessage.is_sync()) {
+#endif
       mActive = false;
       return;
     }
@@ -163,7 +170,11 @@ class AutoEnterTransaction {
 
   ~AutoEnterTransaction() {
     mChan->mMonitor->AssertCurrentThreadOwns();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_mchan_is_active(mActive ? 1 : 0) != 0) {
+#else
     if (mActive) {
+#endif
       mChan->mTransactionStack = mNext;
     }
   }
@@ -172,7 +183,13 @@ class AutoEnterTransaction {
     mChan->mMonitor->AssertCurrentThreadOwns();
     AutoEnterTransaction* cur = mChan->mTransactionStack;
     MOZ_RELEASE_ASSERT(cur == this);
+#ifdef MOZ_FIREBLOOD_GECKO
+    while (fb_widget_mchan_can_cancel(
+               cur ? 1 : 0, cur ? cur->mNestedLevel : 0,
+               IPC::Message::NOT_NESTED) != 0) {
+#else
     while (cur && cur->mNestedLevel != IPC::Message::NOT_NESTED) {
+#endif
       // Note that, in the following situation, we will cancel multiple
       // transactions:
       // 1. Parent sends NESTED_INSIDE_SYNC message P1 to child.
@@ -253,7 +270,12 @@ class AutoEnterTransaction {
     MOZ_RELEASE_ASSERT(cur == this);
     while (cur) {
       MOZ_RELEASE_ASSERT(cur->mActive);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_mchan_seqno_match(static_cast<int64_t>(aMessage->seqno()),
+                                      static_cast<int64_t>(cur->mSeqno)) != 0) {
+#else
       if (aMessage->seqno() == cur->mSeqno) {
+#endif
         cur->ReceivedReply(std::move(aMessage));
         break;
       }
@@ -262,7 +284,13 @@ class AutoEnterTransaction {
     }
   }
 
-  bool IsComplete() { return !mActive || mReply; }
+  bool IsComplete() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_mchan_is_complete(mActive ? 1 : 0, mReply ? 1 : 0) != 0;
+#else
+    return !mActive || mReply;
+#endif
+  }
 
   bool IsOutgoing() { return mOutgoing; }
 
@@ -312,9 +340,14 @@ class ChannelCountReporter final : public nsIMemoryReporter {
 
     void Inc() {
       ++mNow;
+#ifdef MOZ_FIREBLOOD_GECKO
+      mMax = static_cast<size_t>(fb_widget_mchan_update_max(
+          static_cast<uint64_t>(mMax), static_cast<uint64_t>(mNow)));
+#else
       if (mMax < mNow) {
         mMax = mNow;
       }
+#endif
     }
 
     void Dec() {
@@ -337,7 +370,11 @@ class ChannelCountReporter final : public nsIMemoryReporter {
     AutoTArray<std::pair<const char*, ChannelCounts>, 16> counts;
     {
       StaticMutexAutoLock countLock(sChannelCountMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_mchan_has_counts(sChannelCounts ? 1 : 0) == 0) {
+#else
       if (!sChannelCounts) {
+#endif
         return NS_OK;
       }
       counts.SetCapacity(sChannelCounts->Count());

@@ -34,6 +34,9 @@
 #include "nsXPCOMPrivate.h"
 #include "prenv.h"
 #include "prerror.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #if defined(MOZ_SANDBOX)
 #  include "mozilla/SandboxSettings.h"
@@ -120,7 +123,13 @@ using mozilla::StaticMutexAutoLock;
 #endif
 
 static bool ShouldHaveDirectoryService() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_gcph_is_default_proc(
+             static_cast<int32_t>(XRE_GetProcessType()),
+             static_cast<int32_t>(GeckoProcessType_Default)) != 0;
+#else
   return GeckoProcessType_Default == XRE_GetProcessType();
+#endif
 }
 
 #ifdef XP_MACOSX
