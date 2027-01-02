@@ -590,7 +590,11 @@ void SecMap::PrepareRuleSets() {
 #ifdef DEBUG
   // Do a final check on the extents: their address ranges must be
   // ascending, non overlapping, non zero sized.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_lulm4_has_extents(static_cast<uint64_t>(nExtents)) != 0) {
+#else
   if (nExtents > 0) {
+#endif
     MOZ_ASSERT(mExtents[0].len() > 0);
     for (size_t i = 1; i < nExtents; ++i) {
       const Extent* prev = &mExtents[i - 1];
@@ -1097,9 +1101,14 @@ void LUL::NotifyAfterMap(uintptr_t aRXavma, size_t aSize, const char* aFileName,
   // See the definition of SecMap for why.  Rather than crash the system, just
   // limit the SecMap's size accordingly.  This case is never actually
   // expected to happen.
+#ifdef MOZ_FIREBLOOD_GECKO
+  aSize = static_cast<uintptr_t>(
+      fb_mod_lulm4_clamp_secmap_size(static_cast<uint64_t>(aSize)));
+#else
   if (((unsigned long long int)aSize) > 0xFFFFFFFFULL) {
     aSize = (uintptr_t)0xFFFFFFFF;
   }
+#endif
   MOZ_RELEASE_ASSERT(aSize <= 0xFFFFFFFF);
 
   // Ignore obviously-stupid notifications.
@@ -1152,7 +1161,11 @@ void LUL::NotifyExecutableArea(uintptr_t aRXavma, size_t aSize) {
   mLog(buf);
 
   // Ignore obviously-stupid notifications.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_lulm4_has_nonzero_size(static_cast<uint64_t>(aSize)) != 0) {
+#else
   if (aSize > 0) {
+#endif
     // Tell the segment array about the mapping, so that the stack
     // scan and __kernel_syscall mechanisms know where valid code is.
     mSegArray->add(aRXavma, aRXavma + aSize - 1, true);
@@ -1204,7 +1217,13 @@ MOZ_ASAN_IGNORE static TaggedUWord DerefTUW(TaggedUWord aAddr,
   // Lower limit check.  |aAddr.Value()| is the lowest requested address
   // and |aStackImg->mStartAvma| is the lowest address we actually have,
   // so the comparison is straightforward.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_lulm4_addr_below_start(
+          static_cast<uint64_t>(aAddr.Value()),
+          static_cast<uint64_t>(aStackImg->mStartAvma)) != 0) {
+#else
   if (aAddr.Value() < aStackImg->mStartAvma) {
+#endif
     return TaggedUWord();
   }
 
@@ -1414,7 +1433,11 @@ TaggedUWord EvaluatePfxExpr(int32_t start, const UnwindRegs* aOldRegs,
   }  // while (true)
 
   // Evaluation finished.  The top value on the stack is the result.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_lulm4_stack_ptr_valid(static_cast<int32_t>(stackPointer)) != 0) {
+#else
   if (stackPointer >= 0) {
+#endif
     return stack[stackPointer];
   }
   // Else fall through
@@ -1688,7 +1711,11 @@ void LUL::Unwind(/*OUT*/ uintptr_t* aFramePCs,
     // have a valid SP value, check that its SP value isn't less that
     // the one we've seen so far, so as to catch potential SP value
     // cycles.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_lulm4_is_first_frame(static_cast<int32_t>(*aFramesUsed)) != 0) {
+#else
     if (*aFramesUsed == 0) {
+#endif
       last_valid_sp = sp;
     } else {
       MOZ_ASSERT(last_valid_sp.Valid());
@@ -1711,7 +1738,11 @@ void LUL::Unwind(/*OUT*/ uintptr_t* aFramePCs,
     // thread-local cache.
 
     // If this isn't the innermost frame, back up into the calling insn.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_lulm4_is_inner_frame(static_cast<int32_t>(*aFramesUsed)) != 0) {
+#else
     if (*aFramesUsed > 1) {
+#endif
       ia = ia + TaggedUWord((uintptr_t)(-1));
     }
 
@@ -2221,14 +2252,23 @@ static __attribute__((noinline)) bool GetAndCheckStackTrace(
   start &= ~(ws - 1);
   end &= ~(ws - 1);
   uintptr_t nToCopy = end - start;
+#ifdef MOZ_FIREBLOOD_GECKO
+  nToCopy = static_cast<uintptr_t>(fb_mod_lulm4_clamp_stack_copy(
+      static_cast<uint64_t>(nToCopy), static_cast<uint64_t>(lul::N_STACK_BYTES)));
+#else
   if (nToCopy > lul::N_STACK_BYTES) {
     nToCopy = lul::N_STACK_BYTES;
   }
+#endif
   MOZ_ASSERT(nToCopy <= lul::N_STACK_BYTES);
   StackImage* stackImg = new StackImage();
   stackImg->mLen = nToCopy;
   stackImg->mStartAvma = start;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_lulm4_has_stack_copy(static_cast<uint64_t>(nToCopy)) != 0) {
+#else
   if (nToCopy > 0) {
+#endif
     MOZ_MAKE_MEM_DEFINED((void*)start, nToCopy);
   }
   stackImg->mContents = reinterpret_cast<uint8_t*>(start);
@@ -2300,14 +2340,23 @@ static __attribute__((noinline)) bool GetAndCheckStackTrace(
     // If this doesn't hold, the director string is ill-formed.
     MOZ_ASSERT(c >= '1' && c <= '8');
     int n = ((int)c) - ((int)'1');
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_lulm4_binding_empty(static_cast<uint64_t>(binding[n])) != 0) {
+#else
     if (binding[n] == 0) {
+#endif
       // There's no binding for |c| yet, so install |pc| and carry on.
       binding[n] = pc;
       nConsistent++;
       continue;
     }
     // There's a pre-existing binding for |c|.  Check it's consistent.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_lulm4_binding_mismatch(static_cast<uint64_t>(binding[n]),
+                                      static_cast<uint64_t>(pc)) != 0) {
+#else
     if (binding[n] != pc) {
+#endif
       // Not consistent.  Give up now.
       break;
     }

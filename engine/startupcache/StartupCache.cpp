@@ -301,7 +301,13 @@ Result<Ok, nsresult> StartupCache::LoadArchive() {
   }
 
   uint32_t headerSize;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_scache2_header_too_small(
+          static_cast<uint64_t>(size),
+          static_cast<uint64_t>(sizeof(MAGIC) + sizeof(headerSize))) != 0) {
+#else
   if (size < sizeof(MAGIC) + sizeof(headerSize)) {
+#endif
     return Err(NS_ERROR_UNEXPECTED);
   }
 
@@ -714,7 +720,13 @@ Result<Ok, nsresult> StartupCache::WriteToDiskLocked(WriteType aWriteType) {
   MOZ_TRY(Seek(fd, headerStart));
   MOZ_TRY(Write(fd, buf.Get(), buf.cursor()));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_scache2_is_regular_write(
+          static_cast<int32_t>(aWriteType),
+          static_cast<int32_t>(WriteType::RegularWrite)) != 0) {
+#else
   if (aWriteType == WriteType::RegularWrite) {
+#endif
     mRegularWriteDone = true;
   }
 

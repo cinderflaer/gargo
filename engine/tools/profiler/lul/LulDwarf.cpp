@@ -177,7 +177,13 @@ uint64 ByteReader::ReadEncodedPointer(const char* buffer,
   // GNU tools (gcc/unwind-pe.h; readelf/dwarf.c; gdb/dwarf2-frame.c)
   // agree that aligned pointers are always absolute, machine-sized,
   // machine-signed pointers.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_luld4_is_aligned_encoding(
+          static_cast<uint32_t>(encoding),
+          static_cast<uint32_t>(DW_EH_PE_aligned)) != 0) {
+#else
   if (encoding == DW_EH_PE_aligned) {
+#endif
     MOZ_ASSERT(have_section_base_);
 
     // We don't need to align BUFFER in *our* address space. Rather, we
@@ -300,10 +306,16 @@ uint64 ByteReader::ReadEncodedPointer(const char* buffer,
   uint64 pointer = base + offset;
 
   // Remove inappropriate upper bits.
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(AddressSize() == 4 || AddressSize() == sizeof(uint64));
+  pointer = fb_mod_luld4_mask_addr_size(pointer,
+                                       static_cast<uint32_t>(AddressSize()));
+#else
   if (AddressSize() == 4)
     pointer = pointer & 0xffffffff;
   else
     MOZ_ASSERT(AddressSize() == sizeof(uint64));
+#endif
 
   return pointer;
 }
@@ -1211,7 +1223,11 @@ bool CallFrameInfo::State::DoInstruction() {
   MOZ_ASSERT(cursor_ < entry_->end);
 
   unsigned opcode = static_cast<unsigned char>(*cursor_++);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_luld4_has_high_opcode(static_cast<uint32_t>(opcode)) != 0) {
+#else
   if ((opcode & 0xc0) != 0) {
+#endif
     switch (opcode & 0xc0) {
       // Advance the address.
       case DW_CFA_advance_loc: {
@@ -1732,7 +1748,13 @@ bool CallFrameInfo::ReadCIEFields(CIE* cie) {
     }
     uint8_t address_size = reader_->ReadOneByte(cursor);
     cursor++;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_luld4_addr_size_mismatch(
+            static_cast<uint32_t>(address_size),
+            static_cast<uint32_t>(sizeof(void*))) != 0) {
+#else
     if (address_size != sizeof(void*)) {
+#endif
       // This is not per-se invalid CFI.  But we can reasonably expect to
       // be running on a target of the same word size as the CFI is for,
       // so we reject this case.
@@ -1787,8 +1809,15 @@ bool CallFrameInfo::ReadCIEFields(CIE* cie) {
   // use the augmentation string to parse it.
   if (cie->has_z_augmentation) {
     uint64_t data_size = reader_->ReadUnsignedLEB128(cursor, &len);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_luld4_cie_bounds_short(
+            static_cast<uint64_t>(size_t(cie->end - cursor)),
+            static_cast<uint64_t>(len), data_size) != 0)
+      return ReportIncomplete(cie);
+#else
     if (size_t(cie->end - cursor) < len + data_size)
       return ReportIncomplete(cie);
+#endif
     cursor += len;
     const char* data = cursor;
     cursor += data_size;
@@ -1909,8 +1938,15 @@ bool CallFrameInfo::ReadFDEFields(FDE* fde) {
   // appears here.
   if (fde->cie->has_z_augmentation) {
     uint64_t data_size = reader_->ReadUnsignedLEB128(cursor, &size);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_luld4_fde_bounds_short(
+            static_cast<uint64_t>(size_t(fde->end - cursor)),
+            static_cast<uint64_t>(size), data_size) != 0)
+      return ReportIncomplete(fde);
+#else
     if (size_t(fde->end - cursor) < size + data_size)
       return ReportIncomplete(fde);
+#endif
     cursor += size;
 
     // In the abstract, we should walk the augmentation string, and extract
@@ -2520,7 +2556,13 @@ int32_t parseDwarfExpr(Summariser* summ, const ByteReader* reader,
 
   MOZ_ASSERT(cursor >= end1);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_luld4_cursor_overrun(
+          reinterpret_cast<uintptr_t>(cursor),
+          reinterpret_cast<uintptr_t>(end1)) != 0) {
+#else
   if (cursor > end1) {
+#endif
     // We overran the Dwarf expression.  Give up.
     goto fail;
   }
@@ -2668,7 +2710,11 @@ bool DwarfCFIToModule::ExpressionRule(uint64 address, int reg,
   int32_t start_ix =
       parseDwarfExpr(summ_, reader_, expression, debug, true /*pushCfaAtStart*/,
                      true /*derefAtEnd*/);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_luld4_expr_valid(start_ix) != 0) {
+#else
   if (start_ix >= 0) {
+#endif
     summ_->Rule(address, reg, PFXEXPR, 0, start_ix);
   } else {
     // Parsing of the Dwarf expression failed.  Treat this as a

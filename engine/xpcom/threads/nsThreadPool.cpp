@@ -160,7 +160,11 @@ nsresult nsThreadPool::PutEvent(already_AddRefed<nsIRunnable> aEvent,
   // We've added the event to the queue, make sure a thread
   // will wake up to handle it.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_thp2_dispatch_at_end(aFlags, NS_DISPATCH_AT_END) != 0) {
+#else
   if (aFlags & NS_DISPATCH_AT_END) {
+#endif
     // If NS_DISPATCH_AT_END is set, this thread is about to
     // become free to process the event, so we don't need to
     // signal another thread.
@@ -187,7 +191,13 @@ nsresult nsThreadPool::PutEvent(already_AddRefed<nsIRunnable> aEvent,
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_thp2_pool_full_or_shutdown(mThreads.Count(),
+                                       static_cast<int32_t>(mThreadLimit),
+                                       mShutdown ? 1 : 0) != 0) {
+#else
   if (mThreads.Count() >= (int32_t)mThreadLimit || mShutdown) {
+#endif
     // If we have no thread available, just leave the event in the queue
     // ready for the next thread about to become idle and pick it up.
     MOZ_ASSERT(!mThreads.IsEmpty(),
@@ -217,7 +227,12 @@ nsresult nsThreadPool::PutEvent(already_AddRefed<nsIRunnable> aEvent,
   }
 
   mThreads.AppendObject(thread);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_thp2_pool_at_limit(mThreads.Count(),
+                                static_cast<int32_t>(mThreadLimit)) != 0) {
+#else
   if (mThreads.Count() >= (int32_t)mThreadLimit) {
+#endif
     MOZ_ASSERT(mMRUIdleThreads.isEmpty());
     mIsAPoolThreadFree = false;
   }

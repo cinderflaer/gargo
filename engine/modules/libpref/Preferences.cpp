@@ -2849,7 +2849,12 @@ static nsresult pref_SetPref(const nsCString& aPrefName, PrefType aType,
 
   bool valueChanged = false;
   nsresult rv;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pref6_is_default_kind(static_cast<int32_t>(aKind),
+                                     static_cast<int32_t>(PrefValueKind::Default)) != 0) {
+#else
   if (aKind == PrefValueKind::Default) {
+#endif
     rv = pref->SetDefaultValue(aType, aValue, aIsSticky, aIsLocked,
                                &valueChanged);
   } else {
@@ -3342,7 +3347,11 @@ nsPrefBranch::GetStringPref(const char* aPrefName,
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pref6_is_single_arg(static_cast<int32_t>(aArgc)) != 0) {
+#else
   if (aArgc == 1) {
+#endif
     aRetVal = aDefaultValue;
     return NS_OK;
   }
@@ -3408,7 +3417,12 @@ nsPrefBranch::GetComplexValue(const char* aPrefName, const nsIID& aType,
     const PrefName& pref = GetPrefName(aPrefName);
     bool bNeedDefault = false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pref6_need_default_kind(static_cast<int32_t>(mKind),
+                                       static_cast<int32_t>(PrefValueKind::Default)) != 0) {
+#else
     if (mKind == PrefValueKind::Default) {
+#endif
       bNeedDefault = true;
     } else {
       // if there is no user (or locked) value

@@ -729,7 +729,13 @@ mozInlineSpellChecker::Cleanup(bool aDestroyingFrames) {
 
 bool  // static
 mozInlineSpellChecker::CanEnableInlineSpellChecking() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_inlsp_is_uninit(
+          static_cast<int32_t>(gCanEnableSpellChecking),
+          static_cast<int32_t>(SpellCheck_Uninitialized)) != 0) {
+#else
   if (gCanEnableSpellChecking == SpellCheck_Uninitialized) {
+#endif
     gCanEnableSpellChecking = SpellCheck_NotAvailable;
 
     nsCOMPtr<nsIEditorSpellCheck> spellchecker = new EditorSpellCheck();
@@ -1188,7 +1194,11 @@ nsresult mozInlineSpellChecker::MakeSpellCheckRange(nsINode* aStartNode,
     aEndOffset = -1;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_inlsp_is_end_sentinel(aEndOffset) != 0) {
+#else
   if (aEndOffset == -1) {
+#endif
     // It's hard to say whether it's better to just do nsINode::GetChildCount or
     // get the ChildNodes() and then its length.  The latter is faster if we
     // keep going through this code for the same nodes (because it caches the
@@ -1611,7 +1621,11 @@ nsresult mozInlineSpellChecker::SpellCheckerSlice::Execute() {
     // see if there is a spellcheck range that already intersects the word
     // and remove it. We only need to remove old ranges, so don't bother if
     // there were no ranges when we started out.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_inlsp_has_orig_ranges(static_cast<uint64_t>(originalRangeCount)) != 0) {
+#else
     if (originalRangeCount > 0) {
+#endif
       ErrorResult erv;
       // likewise, if this word is inside new text, we won't bother testing
       if (!mStatus->GetCreatedRange() ||
@@ -1655,7 +1669,13 @@ nsresult mozInlineSpellChecker::SpellCheckerSlice::Execute() {
     normalizedWords.AppendElement(word.mText);
     checkRanges.AppendElement(word.mNodeOffsetRange);
     wordsChecked++;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_inlsp_chunk_ready(
+            static_cast<uint64_t>(normalizedWords.Length()),
+            static_cast<uint64_t>(requestChunkSize)) != 0) {
+#else
     if (normalizedWords.Length() >= requestChunkSize) {
+#endif
       CheckWordsAndUpdateRangesForMisspellings(normalizedWords,
                                                std::move(oldRangesToRemove),
                                                std::move(checkRanges));
@@ -1835,7 +1855,13 @@ nsresult mozInlineSpellChecker::ResumeCheck(
   if (!aStatus->mRange) return NS_OK;  // empty range, nothing to do
 
   bool doneChecking = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_inlsp_is_selection_op(
+          static_cast<int32_t>(aStatus->GetOperation()),
+          static_cast<int32_t>(mozInlineSpellStatus::eOpSelection)) != 0)
+#else
   if (aStatus->GetOperation() == mozInlineSpellStatus::eOpSelection)
+#endif
     rv = DoSpellCheckSelection(*wordUtil, spellCheckSelection);
   else
     rv = DoSpellCheck(*wordUtil, spellCheckSelection, aStatus, &doneChecking);

@@ -1329,7 +1329,12 @@ bool AppWindow::UpdateWindowStateFromMiscXULAttributes() {
       /* Honor request to maximize only if the window is sizable.
          An unsizable, unmaximizable, yet maximized window confuses
          Windows OS and is something of a travesty, anyway. */
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_appw5_can_resize_flag(
+              mChromeFlags, nsIWebBrowserChrome::CHROME_WINDOW_RESIZE) != 0) {
+#else
       if (mChromeFlags & nsIWebBrowserChrome::CHROME_WINDOW_RESIZE) {
+#endif
         mIntrinsicallySized = false;
 
         sizeMode = stateString.Equals(SIZEMODE_MAXIMIZED)
@@ -1933,7 +1938,12 @@ nsresult AppWindow::MaybeSaveEarlyWindowPersistentValues(
 }
 
 bool AppWindow::ShouldSavePersistentValues() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appw5_no_persistence_flag(
+          mChromeFlags, nsIWebBrowserChrome::CHROME_NO_PERSISTENCE) != 0) {
+#else
   if (mChromeFlags & nsIWebBrowserChrome::CHROME_NO_PERSISTENCE) {
+#endif
     return false;
   }
   if (!mWindow || mWindow->SizeMode() == nsSizeMode_Fullscreen) {
@@ -2265,7 +2275,12 @@ NS_IMETHODIMP AppWindow::CreateNewWindow(int32_t aChromeFlags,
     PersistentAttributesDirty(PersistentAttribute::Position, Sync);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appw5_open_as_chrome_flag(
+          aChromeFlags, nsIWebBrowserChrome::CHROME_OPENAS_CHROME) != 0) {
+#else
   if (aChromeFlags & nsIWebBrowserChrome::CHROME_OPENAS_CHROME) {
+#endif
     MOZ_RELEASE_ASSERT(
         !aOpenWindowInfo,
         "Unexpected nsOpenWindowInfo when creating a new chrome window");
@@ -2761,7 +2776,12 @@ void AppWindow::SizeModeChanged(nsSizeMode aSizeMode) {
   // typically returns to fullscreen after restoration. By not updating the
   // widget's fullscreen state while it is minimized, we can avoid unnecessary
   // fullscreen exits, such as those encountered in bug 1823284.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appw5_not_minimized(static_cast<int32_t>(aSizeMode),
+                                 static_cast<int32_t>(nsSizeMode_Minimized)) != 0) {
+#else
   if (aSizeMode != nsSizeMode_Minimized) {
+#endif
     mIsWidgetInFullscreen = aSizeMode == nsSizeMode_Fullscreen;
   }
 
@@ -2801,7 +2821,13 @@ void AppWindow::FullscreenChangeFailed(bool aInFullscreen) {
   // that here instead. When our state did move, SizeModeChanged() has already
   // started a change that calls FinishFullscreenChange() when it completes,
   // and calling it twice would send a second fullscreen event.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appw5_is_not_changing(
+          static_cast<int32_t>(mFullscreenChangeState),
+          static_cast<int32_t>(FullscreenChangeState::NotChanging)) != 0) {
+#else
   if (mFullscreenChangeState == FullscreenChangeState::NotChanging) {
+#endif
     FinishFullscreenChange(aInFullscreen);
   }
 }
@@ -2830,7 +2856,13 @@ void AppWindow::FullscreenWillChange(bool aInFullscreen) {
 }
 
 void AppWindow::FullscreenChanged(bool aInFullscreen) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appw5_is_widget_resized(
+          static_cast<int32_t>(mFullscreenChangeState),
+          static_cast<int32_t>(FullscreenChangeState::WidgetResized)) != 0) {
+#else
   if (mFullscreenChangeState == FullscreenChangeState::WidgetResized) {
+#endif
     FinishFullscreenChange(aInFullscreen);
   } else {
     NS_WARNING_ASSERTION(
@@ -2850,7 +2882,13 @@ void AppWindow::FullscreenChanged(bool aInFullscreen) {
             "AppWindow::FullscreenChanged",
             [this, kungFuDeathGrip, newState, aInFullscreen]()
                 MOZ_CAN_RUN_SCRIPT_BOUNDARY_LAMBDA {
+#ifdef MOZ_FIREBLOOD_GECKO
+                  if (fb_mod_appw5_state_matches(
+                          static_cast<int32_t>(mFullscreenChangeState),
+                          static_cast<int32_t>(newState)) != 0) {
+#else
                   if (mFullscreenChangeState == newState) {
+#endif
                     FinishFullscreenChange(aInFullscreen);
                   }
                 }),
@@ -3056,7 +3094,12 @@ void AppWindow::PersistentAttributesDirty(PersistentAttributes aAttributes,
   }
 
   mPersistentAttributesDirty += aAttributes;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appw5_is_sync_update(static_cast<int32_t>(aUpdate),
+                                  static_cast<int32_t>(Sync)) != 0) {
+#else
   if (aUpdate == Sync) {
+#endif
     // Only apply the attributes we've been requested to apply sync, not other
     // potentially dirty attributes that have been requested asynchronously.
     SavePersistentAttributes(aAttributes);
@@ -3199,7 +3242,13 @@ NS_IMETHODIMP
 AppWindow::OnLocationChange(nsIWebProgress* aProgress, nsIRequest* aRequest,
                             nsIURI* aURI, uint32_t aFlags) {
   // If our top document is navigating, reset our loading state.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appw5_same_progress(
+          reinterpret_cast<uintptr_t>(aProgress),
+          reinterpret_cast<uintptr_t>(static_cast<nsIWebProgress*>(mDocShell))) != 0) {
+#else
   if (aProgress == static_cast<nsIWebProgress*>(mDocShell)) {
+#endif
     mChromeLoaded = false;
   }
   return NS_OK;
@@ -3277,12 +3326,17 @@ void AppWindow::ConstrainToOpenerScreen(int32_t* aX, int32_t* aY) {
     nsCOMPtr<nsIScreen> screen = screenmgr->ScreenForRect(mOpenerScreenRect);
     if (screen) {
       screen->GetAvailRectDisplayPix(&left, &top, &width, &height);
+#ifdef MOZ_FIREBLOOD_GECKO
+      *aX = fb_mod_appw5_clamp_x(*aX, left, width);
+      *aY = fb_mod_appw5_clamp_y(*aY, top, height);
+#else
       if (*aX < left || *aX > left + width) {
         *aX = left;
       }
       if (*aY < top || *aY > top + height) {
         *aY = top;
       }
+#endif
     }
   }
 }

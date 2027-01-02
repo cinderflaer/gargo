@@ -1678,7 +1678,12 @@ ProfilerThreadId ProfileBuffer::DoStreamSamplesAndMarkersToJSON(
           return;
         }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_pbe5_empty_sample(static_cast<uint64_t>(numFrames),
+                                     runningTimes.IsEmpty() ? 1 : 0) != 0) {
+#else
         if (numFrames == 0 && runningTimes.IsEmpty()) {
+#endif
           // It is possible to have empty stacks if native stackwalking is
           // disabled. Skip samples with empty stacks, unless we have useful
           // running times.
@@ -1746,7 +1751,13 @@ ProfilerThreadId ProfileBuffer::DoStreamSamplesAndMarkersToJSON(
             continue;
           }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_mod_pbe5_is_compact_stack(
+                  static_cast<int32_t>(kind),
+                  static_cast<int32_t>(ProfileBufferEntry::Kind::CompactStack)) != 0) {
+#else
           if (kind == ProfileBufferEntry::Kind::CompactStack) {
+#endif
             ProfileChunkedBuffer tempBuffer(
                 ProfileChunkedBuffer::ThreadSafety::WithoutMutex,
                 WorkerChunkManager());
@@ -2395,7 +2406,11 @@ void ProfileBuffer::StreamCountersToJSON(
       }
     }
     // we have a map of counter entries; dump them to JSON
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pbe5_no_counters(static_cast<uint64_t>(counters.count())) != 0) {
+#else
     if (counters.count() == 0) {
+#endif
       return;
     }
 

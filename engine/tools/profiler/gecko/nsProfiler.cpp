@@ -1286,7 +1286,11 @@ RefPtr<nsProfiler::GatheringPromise> nsProfiler::StartGathering(
     for (auto& exitProfile : exitProfiles) {
       const nsCString& profile = exitProfile.mProfile;
       if (!profile.IsEmpty()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_nprof_is_star_prefix(static_cast<int32_t>(static_cast<unsigned char>(profile[0]))) != 0) {
+#else
         if (profile[0] == '*') {
+#endif
           LogEvent([&](Json::Value& aEvent) {
             aEvent.append(
                 Json::StaticString{"Exit non-profile with error message:"});
@@ -1342,11 +1346,16 @@ RefPtr<nsProfiler::GatheringPromise> nsProfiler::StartGathering(
     constexpr uint32_t cMaxChildTimeoutS = 60u;  // 1 minute max.
     uint32_t childTimeoutS = Preferences::GetUint(
         "devtools.performance.recording.child.timeout_s", cMinChildTimeoutS);
+#ifdef MOZ_FIREBLOOD_GECKO
+    childTimeoutS = fb_mod_nprof_clamp_child_timeout(
+        childTimeoutS, cMinChildTimeoutS, cMaxChildTimeoutS);
+#else
     if (childTimeoutS < cMinChildTimeoutS) {
       childTimeoutS = cMinChildTimeoutS;
     } else if (childTimeoutS > cMaxChildTimeoutS) {
       childTimeoutS = cMaxChildTimeoutS;
     }
+#endif
     const uint32_t childTimeoutMs = childTimeoutS * PR_MSEC_PER_SEC;
     (void)NS_NewTimerWithFuncCallback(
         getter_AddRefs(mGatheringTimer), GatheringTimerCallback, this,
@@ -1375,7 +1384,12 @@ RefPtr<nsProfiler::GatheringPromise> nsProfiler::StartGathering(
                 unsigned(childPid), unsigned(profileMapping.Size()),
                 unsigned(self->mPendingProfiles.length()),
                 pendingProfile ? "including" : "excluding", unsigned(childPid));
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_mod_nprof_has_mapping(
+                    static_cast<uint64_t>(profileMapping.Size())) != 0) {
+#else
             if (profileMapping.Size() > 0) {
+#endif
               self->LogEvent([&](Json::Value& aEvent) {
                 aEvent.append(
                     Json::StaticString{"Got profile from pid, with size:"});
@@ -1525,7 +1539,12 @@ void nsProfiler::FinishGathering() {
 
   // And try to resolve the promise with the profile JSON.
   const size_t len = mWriter->ChunkedWriteFunc().Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_nprof_json_too_big(static_cast<uint64_t>(len),
+                                static_cast<uint64_t>(scLengthMax)) != 0) {
+#else
   if (len >= scLengthMax) {
+#endif
     NS_WARNING("Profile JSON is too big to fit in a string.");
     ResetGathering(NS_ERROR_FILE_TOO_BIG);
     return;
