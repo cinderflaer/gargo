@@ -1487,13 +1487,27 @@ void PeekNextMicroTask(JSContext* aCx,
 }
 
 static bool IsSuppressed(JS::Handle<MustConsumeMicroTask> aTask) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ccj5_is_js_task(aTask.get().IsJSMicroTask() ? 1u : 0u) != 0u) {
+#else
   if (aTask.get().IsJSMicroTask()) {
+#endif
     JSObject* jsGlobal = AsJSMicroTask(aTask).executionGlobal();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ccj5_has_js_global(jsGlobal ? 1u : 0u) == 0u) {
+#else
     if (!jsGlobal) {
+#endif
       return false;
     }
     nsIGlobalObject* global = xpc::NativeGlobal(jsGlobal);
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_xpcom_ccj5_global_in_sync(
+               global ? 1u : 0u,
+               (global && global->IsInSyncOperation()) ? 1u : 0u) != 0u;
+#else
     return global && global->IsInSyncOperation();
+#endif
   }
 
   MicroTaskRunnable* runnable = MaybeUnwrapTaskToRunnable(aTask);
@@ -1507,15 +1521,27 @@ static bool IsSuppressed(JS::Handle<MustConsumeMicroTask> aTask) {
 
 bool CycleCollectedJSContext::CheckRecursionDepth(uint32_t aCurrentDepth,
                                                   bool aForce) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ccj5_skip_recursion(
+          mMicroTaskRecursionDepth ? 1u : 0u,
+          mMicroTaskRecursionDepth ? *mMicroTaskRecursionDepth : 0u,
+          aCurrentDepth, aForce ? 1u : 0u) != 0u) {
+#else
   if (mMicroTaskRecursionDepth && *mMicroTaskRecursionDepth >= aCurrentDepth &&
       !aForce) {
+#endif
     // We are already executing microtasks for the current recursion depth.
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_ccj5_depth_ok(mTargetedMicroTaskRecursionDepth,
+                                mDebuggerRecursionDepth, aCurrentDepth) != 0u;
+#else
   return !(mTargetedMicroTaskRecursionDepth != 0 &&
            mTargetedMicroTaskRecursionDepth + mDebuggerRecursionDepth !=
                aCurrentDepth);
+#endif
 }
 
 bool CycleCollectedJSContext::PerformMicroTaskCheckPoint(bool aForce) {
@@ -1525,11 +1551,19 @@ bool CycleCollectedJSContext::PerformMicroTaskCheckPoint(bool aForce) {
 
   // If we have no JSContext we are not capable of checking for
   // nor running microtasks, and so simply return false early here.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ccj5_has_cx(cx ? 1u : 0u) == 0u) {
+#else
   if (!cx) {
+#endif
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ccj5_has_microtasks(JS::HasAnyMicroTasks(cx) ? 1u : 0u) == 0u) {
+#else
   if (!JS::HasAnyMicroTasks(cx)) {
+#endif
     // Nothing to do, return early.
     AfterProcessMicrotasks();
     return false;
@@ -1540,7 +1574,13 @@ bool CycleCollectedJSContext::PerformMicroTaskCheckPoint(bool aForce) {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ccj5_need_script_runner(
+          NS_IsMainThread() ? 1u : 0u,
+          nsContentUtils::IsSafeToRunScript() ? 1u : 0u) != 0u) {
+#else
   if (NS_IsMainThread() && !nsContentUtils::IsSafeToRunScript()) {
+#endif
     // Special case for main thread where DOM mutations may happen when
     // it is not safe to run scripts.
     nsContentUtils::AddScriptRunner(MakeAndAddRef<AsyncMutationHandler>());
@@ -1567,14 +1607,27 @@ bool CycleCollectedJSContext::PerformMicroTaskCheckPoint(bool aForce) {
         mSuppressedMicroTaskList
             ? MaybeUnwrapTaskToRunnable(job) == mSuppressedMicroTaskList
             : false;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ccj5_is_supp_job(isSuppressionJob ? 1u : 0u) != 0u) {
+#else
     if (isSuppressionJob) {
+#endif
       mSuppressedMicroTaskList->mIsQueued = false;
     }
 
     // No need to check Suppressed if there aren't ongoing sync operations nor
     // pending mSuppressedMicroTasks.s
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ccj5_is_suppressed_ctx(
+            IsInSyncOperation() ? 1u : 0u, mSuppressedMicroTaskList ? 1u : 0u,
+            ((IsInSyncOperation() || mSuppressedMicroTaskList) &&
+             IsSuppressed(job))
+                ? 1u
+                : 0u) != 0u) {
+#else
     if ((IsInSyncOperation() || mSuppressedMicroTaskList) &&
         IsSuppressed(job)) {
+#endif
       // Microtasks in worker shall never be suppressed.
       // Otherwise, the micro tasks queue will be replaced later with
       // all suppressed tasks in mDebuggerMicroTaskQueue unexpectedly.
@@ -1601,7 +1654,13 @@ bool CycleCollectedJSContext::PerformMicroTaskCheckPoint(bool aForce) {
       // note entirely within the JS engine, but in order to do that we'd need
       // to move the suppressed micro task handling inside and that's more
       // divergence than I would like.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_ccj5_queue_empty_no_supp(
+              JS::HasAnyMicroTasks(cx) ? 1u : 0u,
+              mSuppressedMicroTaskList ? 1u : 0u) != 0u) {
+#else
       if (!JS::HasAnyMicroTasks(cx) && !mSuppressedMicroTaskList) {
+#endif
         JS::JobQueueIsEmpty(Context());
       }
       didProcess = true;
@@ -1614,7 +1673,11 @@ bool CycleCollectedJSContext::PerformMicroTaskCheckPoint(bool aForce) {
   // Note, it is possible that we end up keeping these suppressed tasks around
   // for some time, but no longer than spinning the event loop nestedly
   // (sync XHR, alert, etc.)
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ccj5_has_supp_list(mSuppressedMicroTaskList ? 1u : 0u) != 0u) {
+#else
   if (mSuppressedMicroTaskList) {
+#endif
     // Like everywhere else, do_AddRef when enqueing. Then the refcount in the
     // queue is 2; when ->Suppressed is called, mSuppressedMicroTaskList will
     // be nulled out, dropping the refcount to 1, then when the conversion to
@@ -1625,7 +1688,13 @@ bool CycleCollectedJSContext::PerformMicroTaskCheckPoint(bool aForce) {
     // dequeued after a newer list replaced this one. This matters for nested
     // checkpoints run by AutoDebuggerJobQueueInterruption, where the list may
     // already be sitting in the saved queue.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ccj5_not_queued(mSuppressedMicroTaskList->mIsQueued ? 1u
+                                                                     : 0u) !=
+        0u) {
+#else
     if (!mSuppressedMicroTaskList->mIsQueued) {
+#endif
       if (!EnqueueMicroTask(cx, do_AddRef(mSuppressedMicroTaskList))) {
         MOZ_CRASH("Failed to re-enqueue suppressed microtask list");
       }
@@ -1645,7 +1714,12 @@ void CycleCollectedJSContext::PerformDebuggerMicroTaskCheckpoint() {
   JSContext* cx = Context();
 
   JS::Rooted<MustConsumeMicroTask> job(cx);
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_xpcom_ccj5_is_dbg_tasks(JS::HasDebuggerMicroTasks(cx) ? 1u : 0u) !=
+         0u) {
+#else
   while (JS::HasDebuggerMicroTasks(cx)) {
+#endif
     DequeueNextDebuggerMicroTask(cx, &job);
 
     // MG:XXX: Need to add a JS::JobQueueIsEmpty call here.
@@ -1662,7 +1736,11 @@ NS_IMETHODIMP CycleCollectedJSContext::NotifyUnhandledRejections::Run() {
     NS_ENSURE_STATE(cccx);
 
     RefPtr<Promise>& promise = mUnhandledRejections[i];
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ccj5_has_promise(promise ? 1u : 0u) == 0u) {
+#else
     if (!promise) {
+#endif
       continue;
     }
 
@@ -1673,7 +1751,13 @@ NS_IMETHODIMP CycleCollectedJSContext::NotifyUnhandledRejections::Run() {
     // Only fire unhandledrejection if the promise is still not handled;
     uint64_t promiseID = JS::GetPromiseID(promiseObj);
     bool defaultPrevented = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ccj5_is_unhandled(JS::GetPromiseIsHandled(promiseObj) ? 1u
+                                                                       : 0u) !=
+        0u) {
+#else
     if (!JS::GetPromiseIsHandled(promiseObj)) {
+#endif
       if (nsCOMPtr<EventTarget> target =
               do_QueryInterface(promise->GetParentObject())) {
         RootedDictionary<PromiseRejectionEventInit> init(cx);
@@ -1712,7 +1796,12 @@ NS_IMETHODIMP CycleCollectedJSContext::NotifyUnhandledRejections::Run() {
     // Report to console regardless of handled state — this matches the
     // pre-existing behavior where FlushRejections reported before handling
     // could occur. Only preventDefault() suppresses the console report.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ccj5_should_report(defaultPrevented ? 1u : 0u,
+                                    suppressReporting ? 1u : 0u) != 0u) {
+#else
     if (!defaultPrevented && !suppressReporting) {
+#endif
       AutoJSAPI jsapi;
       jsapi.Init();
       JSAutoRealm ar(jsapi.cx(), promiseObj);

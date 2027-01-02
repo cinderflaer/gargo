@@ -1401,15 +1401,26 @@ void nsHtml5TreeOpExecutor::InitializeDocWriteParserState(
 }
 
 nsIURI* nsHtml5TreeOpExecutor::GetViewSourceBaseURI() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_toe4_has_base_uri(mViewSourceBaseURI ? 1u : 0u) == 0u) {
+#else
   if (!mViewSourceBaseURI) {
+#endif
     // We query the channel for the baseURI because in certain situations it
     // cannot otherwise be determined. If this process fails, fall back to the
     // standard method.
     nsCOMPtr<nsIViewSourceChannel> vsc =
         do_QueryInterface(mDocument->GetChannel());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_toe4_has_vsc(vsc ? 1u : 0u) != 0u) {
+      nsresult rv = vsc->GetBaseURI(getter_AddRefs(mViewSourceBaseURI));
+      if (fb_xpcom_toe4_vsc_ok(static_cast<uint32_t>(rv),
+                               mViewSourceBaseURI ? 1u : 0u) != 0u) {
+#else
     if (vsc) {
       nsresult rv = vsc->GetBaseURI(getter_AddRefs(mViewSourceBaseURI));
       if (NS_SUCCEEDED(rv) && mViewSourceBaseURI) {
+#endif
         return mViewSourceBaseURI;
       }
     }
@@ -1429,10 +1440,19 @@ nsIURI* nsHtml5TreeOpExecutor::GetViewSourceBaseURI() {
 }
 
 bool nsHtml5TreeOpExecutor::IsExternalViewSource() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_toe4_ext_vs_enabled(
+          StaticPrefs::view_source_editor_external() ? 1u : 0u) == 0u) {
+#else
   if (!StaticPrefs::view_source_editor_external()) {
+#endif
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_toe4_has_doc_uri(mDocumentURI ? 1u : 0u) != 0u) {
+#else
   if (mDocumentURI) {
+#endif
     return mDocumentURI->SchemeIs("view-source");
   }
   return false;
@@ -1449,9 +1469,15 @@ nsIURI* nsHtml5TreeOpExecutor::BaseURIForPreload() {
   // If the two above are different, use documentBaseURI. If they are the same,
   // the document object isn't aware of a <base>, so attempt to use the
   // mSpeculationBaseURI or, failing, that, documentURI.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_toe4_same_uri(documentURI == documentBaseURI ? 1u : 0u) != 0u
+             ? (mSpeculationBaseURI ? mSpeculationBaseURI.get() : documentURI)
+             : documentBaseURI;
+#else
   return (documentURI == documentBaseURI)
              ? (mSpeculationBaseURI ? mSpeculationBaseURI.get() : documentURI)
              : documentBaseURI;
+#endif
 }
 
 already_AddRefed<nsIURI>
@@ -1471,7 +1497,11 @@ nsHtml5TreeOpExecutor::ConvertIfNotPreloadedYetAndMediaApplies(
 bool nsHtml5TreeOpExecutor::MediaApplies(const nsAString& aMedia) {
   using dom::MediaList;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_toe4_is_media_empty(aMedia.IsEmpty() ? 1u : 0u) != 0u) {
+#else
   if (aMedia.IsEmpty()) {
+#endif
     return true;
   }
   RefPtr<MediaList> media = MediaList::Create(NS_ConvertUTF16toUTF8(aMedia));
@@ -1480,7 +1510,11 @@ bool nsHtml5TreeOpExecutor::MediaApplies(const nsAString& aMedia) {
 
 already_AddRefed<nsIURI> nsHtml5TreeOpExecutor::ConvertIfNotPreloadedYet(
     const nsAString& aURL) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_toe4_is_url_empty(aURL.IsEmpty() ? 1u : 0u) != 0u) {
+#else
   if (aURL.IsEmpty()) {
+#endif
     return nullptr;
   }
 
@@ -1488,7 +1522,11 @@ already_AddRefed<nsIURI> nsHtml5TreeOpExecutor::ConvertIfNotPreloadedYet(
   auto encoding = mDocument->GetDocumentCharacterSet();
   nsCOMPtr<nsIURI> uri;
   nsresult rv = NS_NewURI(getter_AddRefs(uri), aURL, encoding, base);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_toe4_rv_failed(static_cast<uint32_t>(rv)) != 0u) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     NS_WARNING("Failed to create a URI");
     return nullptr;
   }
@@ -1508,7 +1546,11 @@ bool nsHtml5TreeOpExecutor::ShouldPreloadURI(nsIURI* aURI) {
 }
 
 bool nsHtml5TreeOpExecutor::ImageTypeSupports(const nsAString& aType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_toe4_is_type_empty(aType.IsEmpty() ? 1u : 0u) != 0u) {
+#else
   if (aType.IsEmpty()) {
+#endif
     return true;
   }
   return imgLoader::SupportImageWithMimeType(
@@ -1524,7 +1566,13 @@ dom::ReferrerPolicy nsHtml5TreeOpExecutor::GetPreloadReferrerPolicy(
 
 dom::ReferrerPolicy nsHtml5TreeOpExecutor::GetPreloadReferrerPolicy(
     ReferrerPolicy aReferrerPolicy) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_toe4_policy_nonempty(
+          static_cast<uint32_t>(aReferrerPolicy),
+          static_cast<uint32_t>(dom::ReferrerPolicy::_empty)) != 0u) {
+#else
   if (aReferrerPolicy != dom::ReferrerPolicy::_empty) {
+#endif
     return aReferrerPolicy;
   }
 
@@ -1538,7 +1586,11 @@ void nsHtml5TreeOpExecutor::PreloadScript(
     const nsAString& aIntegrity, dom::ReferrerPolicy aReferrerPolicy,
     bool aScriptFromHead, bool aAsync, bool aDefer, bool aLinkPreload) {
   dom::ScriptLoader* loader = mDocument->GetScriptLoader();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_toe4_has_loader(loader ? 1u : 0u) == 0u) {
+#else
   if (!loader) {
+#endif
     return;
   }
   nsCOMPtr<nsIURI> uri = ConvertIfNotPreloadedYetAndMediaApplies(aURL, aMedia);
@@ -1654,7 +1706,11 @@ void nsHtml5TreeOpExecutor::AddBase(const nsAString& aURL) {
   }
 }
 void nsHtml5TreeOpExecutor::SetSpeculationBase(const nsAString& aURL) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_toe4_has_spec_base(mSpeculationBaseURI ? 1u : 0u) != 0u) {
+#else
   if (mSpeculationBaseURI) {
+#endif
     // the first one wins
     return;
   }
@@ -1671,7 +1727,13 @@ void nsHtml5TreeOpExecutor::SetSpeculationBase(const nsAString& aURL) {
   // See
   // https://html.spec.whatwg.org/multipage/semantics.html#set-the-frozen-base-url
   // data: and javascript: base URLs are not allowed.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_toe4_bad_base_scheme(
+          newBaseURI->SchemeIs("data") ? 1u : 0u,
+          newBaseURI->SchemeIs("javascript") ? 1u : 0u) != 0u) {
+#else
   if (newBaseURI->SchemeIs("data") || newBaseURI->SchemeIs("javascript")) {
+#endif
     return;
   }
 
@@ -1685,7 +1747,12 @@ void nsHtml5TreeOpExecutor::SetSpeculationBase(const nsAString& aURL) {
         nullptr, nullptr, newBaseURI,
         nsIContentSecurityPolicy::BASE_URI_DIRECTIVE, true /* aSpecific */,
         false /* aSendViolationReports */, &cspPermitsBaseURI);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_toe4_csp_deny(static_cast<uint32_t>(rv),
+                               cspPermitsBaseURI ? 1u : 0u) != 0u) {
+#else
     if (NS_FAILED(rv) || !cspPermitsBaseURI) {
+#endif
       return;
     }
   }
@@ -1733,7 +1800,11 @@ void nsHtml5TreeOpExecutor::AddSpeculationCSP(const nsAString& aCSP) {
   NS_ENSURE_SUCCESS_VOID(rv);
 
   nsPIDOMWindowInner* inner = mDocument->GetInnerWindow();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_toe4_has_inner_win(inner ? 1u : 0u) != 0u) {
+#else
   if (inner) {
+#endif
     inner->SetPreloadCsp(preloadCsp);
   }
   mDocument->ApplySettingsFromCSP(true);

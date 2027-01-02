@@ -37823,6 +37823,60 @@ int32_t fb_media_dsh6_is_captive_portal(int32_t flag);
 int32_t fb_media_dsh6_is_malformed_uri(uint32_t rv, uint32_t malformed_val);
 int32_t fb_media_dsh6_err_changes_rv(int32_t displayed, uint32_t flags, uint32_t mask);
 
+/* GARGO XPCOM/Parser/Intl Wave 68 (CycleCollectedJSRuntime ccjr4_*, CycleCollectedJSContext ccj5_*, nsHtml5TreeOpExecutor toe4_*): */
+uint8_t fb_xpcom_ccjr4_is_nothing_state(uint8_t flag);
+uint8_t fb_xpcom_ccjr4_is_map_iter(uint8_t flag);
+uint8_t fb_xpcom_ccjr4_is_list_iter(uint8_t flag);
+uint8_t fb_xpcom_ccjr4_trace_loop_active(uint8_t done, uint8_t over_budget);
+uint8_t fb_xpcom_ccjr4_has_tracer(uint8_t has_ptr);
+uint8_t fb_xpcom_ccjr4_is_target_gray(uint8_t is_obj, uint8_t is_gray);
+uint8_t fb_xpcom_ccjr4_has_cache(uint8_t has_ptr);
+uint8_t fb_xpcom_ccjr4_has_wrapper(uint8_t has_ptr);
+uint8_t fb_xpcom_ccjr4_in_collected_nursery(uint8_t flag);
+uint8_t fb_xpcom_ccjr4_in_nursery(uint8_t flag);
+uint8_t fb_xpcom_ccjr4_no_finalize_run(uint8_t has_ptr);
+uint8_t fb_xpcom_ccjr4_same_finalize_fn(uint8_t same);
+uint8_t fb_xpcom_ccjr4_has_entry(uint8_t has_entry);
+uint8_t fb_xpcom_ccjr4_has_env(uint8_t has_ptr);
+uint8_t fb_xpcom_ccjr4_is_releasing(uint8_t flag);
+uint8_t fb_xpcom_ccjr4_fn_idx_lt_len(uint64_t idx, uint64_t len);
+uint8_t fb_xpcom_ccjr4_is_limited(uint8_t flag);
+
+uint8_t fb_xpcom_ccj5_is_js_task(uint8_t flag);
+uint8_t fb_xpcom_ccj5_has_js_global(uint8_t has_ptr);
+uint8_t fb_xpcom_ccj5_global_in_sync(uint8_t has_global, uint8_t in_sync);
+uint8_t fb_xpcom_ccj5_skip_recursion(uint8_t has_depth, uint32_t recorded, uint32_t cur, uint8_t force);
+uint8_t fb_xpcom_ccj5_depth_ok(uint32_t targeted, uint32_t debugger, uint32_t cur);
+uint8_t fb_xpcom_ccj5_has_cx(uint8_t has_ptr);
+uint8_t fb_xpcom_ccj5_has_microtasks(uint8_t flag);
+uint8_t fb_xpcom_ccj5_need_script_runner(uint8_t is_main, uint8_t safe);
+uint8_t fb_xpcom_ccj5_is_suppressed_ctx(uint8_t in_sync, uint8_t has_list, uint8_t is_supp);
+uint8_t fb_xpcom_ccj5_queue_empty_no_supp(uint8_t has_any, uint8_t has_list);
+uint8_t fb_xpcom_ccj5_has_supp_list(uint8_t has_ptr);
+uint8_t fb_xpcom_ccj5_not_queued(uint8_t queued);
+uint8_t fb_xpcom_ccj5_has_promise(uint8_t has_ptr);
+uint8_t fb_xpcom_ccj5_is_unhandled(uint8_t handled);
+uint8_t fb_xpcom_ccj5_should_report(uint8_t prevented, uint8_t suppressed);
+uint8_t fb_xpcom_ccj5_is_dbg_tasks(uint8_t flag);
+uint8_t fb_xpcom_ccj5_is_supp_job(uint8_t flag);
+
+uint8_t fb_xpcom_toe4_has_base_uri(uint8_t has_ptr);
+uint8_t fb_xpcom_toe4_has_vsc(uint8_t has_ptr);
+uint8_t fb_xpcom_toe4_vsc_ok(uint32_t rv, uint8_t has_uri);
+uint8_t fb_xpcom_toe4_ext_vs_enabled(uint8_t pref);
+uint8_t fb_xpcom_toe4_has_doc_uri(uint8_t has_ptr);
+uint8_t fb_xpcom_toe4_same_uri(uint8_t same);
+uint8_t fb_xpcom_toe4_is_media_empty(uint8_t empty);
+uint8_t fb_xpcom_toe4_is_url_empty(uint8_t empty);
+uint8_t fb_xpcom_toe4_rv_failed(uint32_t rv);
+uint8_t fb_xpcom_toe4_is_type_empty(uint8_t empty);
+uint8_t fb_xpcom_toe4_policy_nonempty(uint32_t pol, uint32_t empty_val);
+uint8_t fb_xpcom_toe4_has_loader(uint8_t has_ptr);
+uint8_t fb_xpcom_toe4_has_spec_base(uint8_t has_ptr);
+uint8_t fb_xpcom_toe4_bad_base_scheme(uint8_t is_data, uint8_t is_js);
+uint8_t fb_xpcom_toe4_csp_deny(uint32_t rv, uint8_t permits);
+uint8_t fb_xpcom_toe4_has_inner_win(uint8_t has_ptr);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

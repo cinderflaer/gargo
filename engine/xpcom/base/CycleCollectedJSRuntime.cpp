@@ -1717,7 +1717,12 @@ bool CycleCollectedJSRuntime::TraceNativeGrayRoots(JSTracer* aTracer,
     mTraceState.as<JSHolderList::Iter>().UpdateForRemovals();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ccjr4_is_nothing_state(mTraceState.is<Nothing>() ? 1u : 0u) !=
+      0u) {
+#else
   if (mTraceState.is<Nothing>()) {
+#endif
     // NB: This is here just to preserve the existing XPConnect order. I doubt
     // it would hurt to do this after the JS holders.
     TraceAdditionalNativeGrayRoots(aTracer);
@@ -1726,7 +1731,12 @@ bool CycleCollectedJSRuntime::TraceNativeGrayRoots(JSTracer* aTracer,
     aBudget.forceCheck();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ccjr4_is_map_iter(
+          mTraceState.is<JSHolderMap::Iter>() ? 1u : 0u) != 0u) {
+#else
   if (mTraceState.is<JSHolderMap::Iter>()) {
+#endif
     auto& iter = mTraceState.as<JSHolderMap::Iter>();
     if (!TraceJSHolders(aTracer, iter, aBudget)) {
       return false;  // Yield.
@@ -1735,7 +1745,12 @@ bool CycleCollectedJSRuntime::TraceNativeGrayRoots(JSTracer* aTracer,
     mTraceState.emplace<JSHolderList::Iter>(mJSHolderList, aWhich);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ccjr4_is_list_iter(
+          mTraceState.is<JSHolderList::Iter>() ? 1u : 0u) != 0u) {
+#else
   if (mTraceState.is<JSHolderList::Iter>()) {
+#endif
     auto& iter = mTraceState.as<JSHolderList::Iter>();
     if (!TraceJSHolders(aTracer, iter, aBudget)) {
       return false;  // Yield.
@@ -1769,7 +1784,12 @@ bool CycleCollectedJSRuntime::TraceJSHolders(JSTracer* aTracer, IterT& aIter,
   GetHolderAddressFunctor functor;
   JS::AutoTracingDetails tracingDetails(aTracer, functor);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_xpcom_ccjr4_trace_loop_active(
+             aIter.Done() ? 1u : 0u, aBudget.isOverBudget() ? 1u : 0u) != 0u) {
+#else
   while (!aIter.Done() && !aBudget.isOverBudget()) {
+#endif
     void* holder = aIter->mHolder;
     nsScriptObjectTracer* tracer = aIter->mTracer;
 
@@ -1848,7 +1868,11 @@ struct ClearJSHolder : public TraceCallbacks {
 
 void CycleCollectedJSRuntime::RemoveJSHolder(void* aHolder) {
   nsScriptObjectTracer* tracer = mJSHolderMap.Extract(aHolder);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ccjr4_has_tracer(tracer ? 1u : 0u) != 0u) {
+#else
   if (tracer) {
+#endif
     // Bug 1531951: The analysis can't see through the virtual call but we know
     // that the ClearJSHolder tracer will never GC.
     JS::AutoSuppressGCAnalysis nogc;
@@ -1910,7 +1934,15 @@ nsresult CycleCollectedJSRuntime::TraverseRoots(
       mJSRuntime,
       [](JS::GCCellPtr aTarget, void* aData) {
         auto& cb = *static_cast<nsCycleCollectionNoteRootCallback*>(aData);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_xpcom_ccjr4_is_target_gray(
+                aTarget.is<JSObject>() ? 1u : 0u,
+                (aTarget.is<JSObject>() && JS::GCThingIsMarkedGrayInCC(aTarget))
+                    ? 1u
+                    : 0u) != 0u) {
+#else
         if (aTarget.is<JSObject>() && JS::GCThingIsMarkedGrayInCC(aTarget)) {
+#endif
           cb.NoteJSRoot(&aTarget.as<JSObject>());
         }
       },
@@ -1952,29 +1984,51 @@ void CycleCollectedJSRuntime::JSObjectsTenured(JS::GCContext* aGCContext) {
 
   for (auto iter = objects.Iter(); !iter.Done(); iter.Next()) {
     nsWrapperCache* cache = iter.Get();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ccjr4_has_cache(cache ? 1u : 0u) == 0u) {
+#else
     if (MOZ_UNLIKELY(!cache)) {
+#endif
       continue;
     }
     JSObject* wrapper = cache->GetWrapperMaybeDead();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ccjr4_has_wrapper(wrapper ? 1u : 0u) == 0u) {
+#else
     if (MOZ_UNLIKELY(!wrapper)) {
+#endif
       // Wrapper might have been cleared temporarily while updating reflector
       // global.
       continue;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ccjr4_in_collected_nursery(
+            js::gc::InCollectedNurseryRegion(wrapper) ? 1u : 0u) != 0u) {
+#else
     if (js::gc::InCollectedNurseryRegion(wrapper)) {
+#endif
       MOZ_ASSERT(!cache->PreservingWrapper());
       const JSClass* jsClass = JS::GetClass(wrapper);
       jsClass->doFinalize(aGCContext, wrapper);
       continue;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ccjr4_in_nursery(js::gc::IsInsideNursery(wrapper) ? 1u : 0u) !=
+        0u) {
+#else
     if (js::gc::IsInsideNursery(wrapper)) {
+#endif
       mNurseryObjects.InfallibleAppend(cache);
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ccjr4_no_finalize_run(mFinalizeRunnable ? 1u : 0u) != 0u) {
+#else
   if (!mFinalizeRunnable) {
+#endif
     FinalizeDeferredThings(FinalizeIncrementally);
   }
 }
@@ -2003,14 +2057,23 @@ void CycleCollectedJSRuntime::DeferredFinalize(
   // Tell the analysis that the function pointers will not GC.
   JS::AutoSuppressGCAnalysis suppress;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ccjr4_same_finalize_fn(
+          aFunc == mLastDeferredFinalizeFunction ? 1u : 0u) != 0u) {
+#else
   if (aFunc == mLastDeferredFinalizeFunction) {
+#endif
     // aAppendFunc returns aData unchanged when it is non-null.
     aAppendFunc(mLastDeferredFinalizeData, aThing);
     return;
   }
 
   mDeferredFinalizerTable.WithEntryHandle(aFunc, [&](auto&& entry) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ccjr4_has_entry(entry ? 1u : 0u) != 0u) {
+#else
     if (entry) {
+#endif
       aAppendFunc(entry.Data(), aThing);
       mLastDeferredFinalizeData = entry.Data();
     } else {
@@ -2030,7 +2093,13 @@ void CycleCollectedJSRuntime::DumpJSHeap(FILE* aFile) {
   JSContext* cx = CycleCollectedJSContext::Get()->Context();
 
   mozilla::MallocSizeOf mallocSizeOf =
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_xpcom_ccjr4_has_env(PR_GetEnv("MOZ_GC_LOG_SIZE") ? 1u : 0u) != 0u
+          ? moz_malloc_size_of
+          : nullptr;
+#else
       PR_GetEnv("MOZ_GC_LOG_SIZE") ? moz_malloc_size_of : nullptr;
+#endif
   js::DumpHeap(cx, aFile, js::CollectNurseryBeforeDump, mallocSizeOf);
 }
 
@@ -2060,7 +2129,11 @@ IncrementalFinalizeRunnable::~IncrementalFinalizeRunnable() {
 }
 
 void IncrementalFinalizeRunnable::ReleaseNow(bool aLimited) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ccjr4_is_releasing(mReleasing ? 1u : 0u) != 0u) {
+#else
   if (mReleasing) {
+#endif
     NS_WARNING("Re-entering ReleaseNow");
     return;
   }
@@ -2072,11 +2145,25 @@ void IncrementalFinalizeRunnable::ReleaseNow(bool aLimited) {
     mReleasing = true;
     MOZ_ASSERT(mDeferredFinalizeFunctions.Length() != 0,
                "We should have at least ReleaseSliceNow to run");
+#ifdef MOZ_FIREBLOOD_GECKO
+    MOZ_ASSERT(fb_xpcom_ccjr4_fn_idx_lt_len(
+                   static_cast<uint64_t>(mFinalizeFunctionToRun),
+                   static_cast<uint64_t>(
+                       mDeferredFinalizeFunctions.Length())) != 0u,
+               "No more finalizers to run?");
+#else
     MOZ_ASSERT(mFinalizeFunctionToRun < mDeferredFinalizeFunctions.Length(),
                "No more finalizers to run?");
+#endif
 
     TimeDuration sliceTime = TimeDuration::FromMilliseconds(SliceMillis);
+#ifdef MOZ_FIREBLOOD_GECKO
+    TimeStamp started = fb_xpcom_ccjr4_is_limited(aLimited ? 1u : 0u) != 0u
+                            ? TimeStamp::Now()
+                            : TimeStamp();
+#else
     TimeStamp started = aLimited ? TimeStamp::Now() : TimeStamp();
+#endif
     bool timeout = false;
     do {
       const DeferredFinalizeFunctionHolder& function =
