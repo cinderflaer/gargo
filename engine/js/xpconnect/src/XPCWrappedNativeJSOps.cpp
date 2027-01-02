@@ -227,7 +227,11 @@ static JSObject* GetDoubleWrappedJSObject(XPCCallContext& ccx,
       // that property, otherwise fall back to the `mainObj` object which is
       // directly being wrapped.
       RootedValue val(ccx);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_wnjo2_get_non_prim(JS_GetPropertyById(ccx, mainObj, id, &val) ? (!val.isPrimitive() ? 2 : 1) : 0) != 0) {
+#else
       if (JS_GetPropertyById(ccx, mainObj, id, &val) && !val.isPrimitive()) {
+#endif
         obj = val.toObjectOrNull();
       } else {
         obj = mainObj;
@@ -316,7 +320,11 @@ static bool DefinePropertyIfFound(
   if (!found) {
     if (reflectToStringAndToSource) {
       JSNative call;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_wnjo2_is_to_string_id((id == xpccx->GetStringID(XPCJSContext::IDX_TO_STRING)) ? 1 : 0) != 0) {
+#else
       if (id == xpccx->GetStringID(XPCJSContext::IDX_TO_STRING)) {
+#endif
         call = XPC_WN_Shared_ToString;
         name = xpccx->GetStringName(XPCJSContext::IDX_TO_STRING);
       } else if (id == xpccx->GetStringID(XPCJSContext::IDX_TO_SOURCE)) {
@@ -588,7 +596,11 @@ bool XPC_WN_Shared_Enumerate(JSContext* cx, HandleObject obj) {
       if (protoSet && protoSet->FindMember(name, nullptr, &index) && index == i)
         continue;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_wnjo2_wrap_resolve_fail_a(JS_WrapId(cx, &name) ? (xpc_ForcePropertyResolve(cx, obj, name) ? 2 : 1) : 0) != 0) {
+#else
       if (!JS_WrapId(cx, &name) || !xpc_ForcePropertyResolve(cx, obj, name)) {
+#endif
         return false;
       }
     }
@@ -933,7 +945,11 @@ bool XPC_WN_Helper_Resolve(JSContext* cx, HandleObject obj, HandleId id,
     RefPtr<XPCNativeInterface> iface;
     bool IsLocal = false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wnjo2_found_local_member(set->FindMember(id, &member, &iface, protoSet, &IsLocal) ? (IsLocal ? 2 : 1) : 0) != 0) {
+#else
     if (set->FindMember(id, &member, &iface, protoSet, &IsLocal) && IsLocal) {
+#endif
       XPCWrappedNative* wrapperForInterfaceNames =
           (scr && scr->DontReflectInterfaceNames()) ? nullptr : wrapper;
 
@@ -1140,7 +1156,11 @@ static bool XPC_WN_Proto_Enumerate(JSContext* cx, HandleObject obj) {
 
     for (uint16_t k = 0; k < member_count; k++) {
       name = iface->GetMemberAt(k)->GetName();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_wnjo2_wrap_resolve_fail_b(JS_WrapId(cx, &name) ? (xpc_ForcePropertyResolve(cx, obj, name) ? 2 : 1) : 0) != 0) {
+#else
       if (!JS_WrapId(cx, &name) || !xpc_ForcePropertyResolve(cx, obj, name)) {
+#endif
         return false;
       }
     }
@@ -1259,7 +1279,11 @@ static bool XPC_WN_TearOff_Enumerate(JSContext* cx, HandleObject obj) {
   RootedId name(cx);
   for (uint16_t k = 0; k < member_count; k++) {
     name = iface->GetMemberAt(k)->GetName();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wnjo2_wrap_resolve_fail_c(JS_WrapId(cx, &name) ? (xpc_ForcePropertyResolve(cx, obj, name) ? 2 : 1) : 0) != 0) {
+#else
     if (!JS_WrapId(cx, &name) || !xpc_ForcePropertyResolve(cx, obj, name)) {
+#endif
       return false;
     }
   }

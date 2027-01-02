@@ -1011,7 +1011,11 @@ bool XPCConvert::NativeInterface2JSObject(JSContext* cx, MutableHandleValue d,
     }
   }
   if (flat) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcc5_wrap_native_fail(allowNativeWrapper ? 1 : 0, (allowNativeWrapper && JS_WrapObject(cx, &flat)) ? 1 : 0) != 0) {
+#else
     if (allowNativeWrapper && !JS_WrapObject(cx, &flat)) {
+#endif
       return false;
     }
     d.setObjectOrNull(flat);
@@ -1129,7 +1133,11 @@ bool XPCConvert::JSObject2NativeInterface(JSContext* cx, void** dest,
 
     // Deal with slim wrappers here.
     if (GetISupportsFromJSObject(inner ? inner : src, &iface)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcc5_qi_succeeded(iface ? 1 : 0, (iface && NS_SUCCEEDED(iface->QueryInterface(*iid, dest))) ? 1 : 0) != 0) {
+#else
       if (iface && NS_SUCCEEDED(iface->QueryInterface(*iid, dest))) {
+#endif
         return true;
       }
 
@@ -1205,7 +1213,11 @@ nsresult XPCConvert::ConstructException(nsresult rv, const char* message,
     }
   }
   if (!msg) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcc5_no_exc_msg(nsXPCException::NameAndFormatForNSResult(rv, nullptr, &msg) ? (msg ? 2 : 1) : 0) != 0) {
+#else
     if (!nsXPCException::NameAndFormatForNSResult(rv, nullptr, &msg) || !msg) {
+#endif
       msg = "<error>";
     }
   }
@@ -1491,7 +1503,11 @@ bool XPCConvert::JSArray2Native(JSContext* cx, JS::HandleValue aJSVal,
 
     // Ensure the buffer has valid values for each element. We can skip this
     // for arithmetic types, as they do not require initialization.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcc5_buf_non_arith(buf ? 1 : 0, (buf && aEltType.IsArithmetic()) ? 1 : 0) != 0) {
+#else
     if (buf && !aEltType.IsArithmetic()) {
+#endif
       for (uint32_t i = 0; i < *aLength; ++i) {
         InitializeValue(aEltType, aEltType.ElementPtr(buf, i));
       }

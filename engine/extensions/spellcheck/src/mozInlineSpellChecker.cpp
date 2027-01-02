@@ -128,7 +128,11 @@ mozInlineSpellStatus::CreateForEditorChange(
     nsINode* aEndNode, uint32_t aEndOffset) {
   MOZ_LOG(sInlineSpellCheckerLog, LogLevel::Verbose, ("%s", __FUNCTION__));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_isc4_missing_anchor_prev(NS_WARN_IF(!aAnchorNode) ? 0 : 1, NS_WARN_IF(!aPreviousNode) ? 0 : 1) != 0) {
+#else
   if (NS_WARN_IF(!aAnchorNode) || NS_WARN_IF(!aPreviousNode)) {
+#endif
     return Err(NS_ERROR_FAILURE);
   }
 
@@ -1045,7 +1049,11 @@ nsresult mozInlineSpellChecker::SpellCheckNodesIgnoringWordAtCaret(
   }
   const nsresult rv = ScheduleSpellCheck(mozInlineSpellStatus::CreateForRange(
       *this, range, mozInlineSpellStatus::SetAnchorToCaret::Yes));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_isc4_fail_same_range(NS_FAILED(rv) ? 1 : 0, (mPendingDOMMutationRange == range) ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) && mPendingDOMMutationRange == range) {
+#endif
     mPendingDOMMutationRange = nullptr;
   }
   return rv;
@@ -1071,7 +1079,11 @@ mozInlineSpellChecker::GetMisspelledWord(nsINode* aNode, uint32_t aOffset,
 NS_IMETHODIMP
 mozInlineSpellChecker::ReplaceWord(nsINode* aNode, uint32_t aOffset,
                                    const nsAString& aNewWord) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_isc4_no_editor_or_empty(NS_WARN_IF(!mEditorBase) ? 0 : 1, NS_WARN_IF(aNewWord.IsEmpty()) ? 1 : 0) != 0) {
+#else
   if (NS_WARN_IF(!mEditorBase) || NS_WARN_IF(aNewWord.IsEmpty())) {
+#endif
     return NS_ERROR_FAILURE;
   }
 

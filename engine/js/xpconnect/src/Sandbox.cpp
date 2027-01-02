@@ -284,7 +284,11 @@ static bool SandboxImport(JSContext* cx, unsigned argc, Value* vp) {
     }
   }
   RootedId id(cx);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sbox4_id_or_wrap_fail(JS_StringToId(cx, funname, &id) ? (JS_WrapId(cx, &id) ? 2 : 1) : 0) != 0) {
+#else
   if (!JS_StringToId(cx, funname, &id) || !JS_WrapId(cx, &id)) {
+#endif
     return false;
   }
 
@@ -574,7 +578,11 @@ static bool SandboxCreateObjectIn(JSContext* cx, unsigned argc, Value* vp) {
   }
 
   CreateObjectInOptions options(cx, optionsObj);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sbox4_opts_parse_fail(calledWithOptions ? 1 : 0, (calledWithOptions && options.Parse()) ? 1 : 0) != 0) {
+#else
   if (calledWithOptions && !options.Parse()) {
+#endif
     return false;
   }
 
@@ -793,7 +801,11 @@ bool SandboxCallableProxyHandler::call(JSContext* cx,
     thisVal.setObject(*thisObject);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sbox4_is_global_this((thisVal == ObjectValue(*sandboxGlobal)) ? 1 : 0) != 0) {
+#else
   if (thisVal == ObjectValue(*sandboxGlobal)) {
+#endif
     thisVal = ObjectValue(*js::GetProxyTargetObject(sandboxProxy));
   }
 
@@ -876,10 +888,18 @@ bool SandboxProxyHandler::getPropertyDescriptorImpl(
   Rooted<PropertyDescriptor> desc(cx, *desc_);
 
   // Now fix up the getter/setter/value as needed.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sbox4_wrap_getter_fail(desc.hasGetter() ? 1 : 0, (desc.hasGetter() && WrapAccessorFunction(cx, desc.getter(), proxy)) ? 1 : 0) != 0) {
+#else
   if (desc.hasGetter() && !WrapAccessorFunction(cx, desc.getter(), proxy)) {
+#endif
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sbox4_wrap_setter_fail(desc.hasSetter() ? 1 : 0, (desc.hasSetter() && WrapAccessorFunction(cx, desc.setter(), proxy)) ? 1 : 0) != 0) {
+#else
   if (desc.hasSetter() && !WrapAccessorFunction(cx, desc.setter(), proxy)) {
+#endif
     return false;
   }
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -1262,7 +1282,11 @@ bool xpc::GlobalProperties::Define(JSContext* cx, JS::HandleObject obj) {
   DEFINE_WEBIDL_INTERFACE_OR_NAMESPACE(InspectorCSSParser)
   DEFINE_WEBIDL_INTERFACE_OR_NAMESPACE(InspectorUtils)
   DEFINE_WEBIDL_INTERFACE_OR_NAMESPACE(MessageChannel)
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sbox4_msg_port_fail(MessageChannel ? 1 : 0, (MessageChannel && MessagePort_Binding::CreateAndDefineOnGlobal(cx)) ? 1 : 0) != 0) {
+#else
   if (MessageChannel && !MessagePort_Binding::CreateAndDefineOnGlobal(cx)) {
+#endif
     return false;
   }
   DEFINE_WEBIDL_INTERFACE_OR_NAMESPACE(MIDIInputMap)
@@ -1293,27 +1317,51 @@ bool xpc::GlobalProperties::Define(JSContext* cx, JS::HandleObject obj) {
 
   if (btoa && !JS_DefineFunction(cx, obj, "btoa", Btoa, 1, 0)) return false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sbox4_caches_fail(caches ? 1 : 0, (caches && dom::cache::CacheStorage::DefineCachesForSandbox(cx, obj)) ? 1 : 0) != 0) {
+#else
   if (caches && !dom::cache::CacheStorage::DefineCachesForSandbox(cx, obj)) {
+#endif
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sbox4_crypto_fail(crypto ? 1 : 0, (crypto && SandboxCreateCrypto(cx, obj)) ? 1 : 0) != 0) {
+#else
   if (crypto && !SandboxCreateCrypto(cx, obj)) {
+#endif
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sbox4_fetch_fail(fetch ? 1 : 0, (fetch && SandboxCreateFetch(cx, obj)) ? 1 : 0) != 0) {
+#else
   if (fetch && !SandboxCreateFetch(cx, obj)) {
+#endif
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sbox4_storage_fail(storage ? 1 : 0, (storage && SandboxCreateStorage(cx, obj)) ? 1 : 0) != 0) {
+#else
   if (storage && !SandboxCreateStorage(cx, obj)) {
+#endif
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sbox4_clone_fail(structuredClone ? 1 : 0, (structuredClone && SandboxCreateStructuredClone(cx, obj)) ? 1 : 0) != 0) {
+#else
   if (structuredClone && !SandboxCreateStructuredClone(cx, obj)) {
+#endif
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sbox4_locks_fail(locks ? 1 : 0, (locks && SandboxCreateLocks(cx, obj)) ? 1 : 0) != 0) {
+#else
   if (locks && !SandboxCreateLocks(cx, obj)) {
+#endif
     return false;
   }
 

@@ -160,7 +160,11 @@ static bool GetLocationProperty(JSContext* cx, unsigned argc, Value* vp) {
   return false;
 #else
   JS::AutoFilename filename;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcs5_has_caller_file(JS::DescribeScriptedCaller(&filename, cx) ? (filename.get() ? 2 : 1) : 0) != 0) {
+#else
   if (JS::DescribeScriptedCaller(&filename, cx) && filename.get()) {
+#endif
     NS_ConvertUTF8toUTF16 filenameString(filename.get());
 
 #  if defined(XP_WIN)
@@ -272,7 +276,11 @@ static bool ReadLine(JSContext* cx, unsigned argc, Value* vp) {
 
   /* Get a line from the infile */
   JS::UniqueChars strBytes = JS_EncodeStringToLatin1(cx, str);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcs5_no_str_or_line(strBytes ? 1 : 0, (strBytes && GetLine(cx, buf, sizeof(buf), gInFile, strBytes.get())) ? 1 : 0) != 0) {
+#else
   if (!strBytes || !GetLine(cx, buf, sizeof(buf), gInFile, strBytes.get())) {
+#endif
     return false;
   }
 
@@ -997,7 +1005,11 @@ static bool ProcessArgs(AutoJSAPI& jsapi, char** argv, int argc,
 
   for (int j = 0, length = argc - rootPosition; j < length; j++) {
     RootedString str(cx, JS_NewStringCopyZ(cx, argv[rootPosition++]));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcs5_no_str_or_def_el(str ? 1 : 0, (str && JS_DefineElement(cx, argsObj, j, str, JSPROP_ENUMERATE)) ? 1 : 0) != 0) {
+#else
     if (!str || !JS_DefineElement(cx, argsObj, j, str, JSPROP_ENUMERATE)) {
+#endif
       return true;
     }
   }
@@ -1426,7 +1438,11 @@ int XRE_XPCShellMain(int argc, char** argv, char** envp,
     {
       nsCOMPtr<nsIScriptSecurityManager> securityManager =
           do_GetService(NS_SCRIPTSECURITYMANAGER_CONTRACTID, &rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcs5_ok_and_sec_mgr(NS_SUCCEEDED(rv) ? 1 : 0, securityManager ? 1 : 0) != 0) {
+#else
       if (NS_SUCCEEDED(rv) && securityManager) {
+#endif
         rv = securityManager->GetSystemPrincipal(
             getter_AddRefs(systemprincipal));
         if (NS_FAILED(rv)) {

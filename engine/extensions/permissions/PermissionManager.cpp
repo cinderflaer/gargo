@@ -5041,7 +5041,11 @@ PermissionManager::CommonPrepareToTestPermission(
   // the pref lookup overhead on each call.
   int32_t defaultPermission =
       aDefaultPermissionIsValid ? aDefaultPermission : UNKNOWN_ACTION;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_perm11_def_invalid_has_pref(aDefaultPermissionIsValid ? 1 : 0, (!aDefaultPermissionIsValid && HasDefaultPref(aType)) ? 1 : 0) != 0) {
+#else
   if (!aDefaultPermissionIsValid && HasDefaultPref(aType)) {
+#endif
     (void)mDefaultPrefBranch->GetIntPref(PromiseFlatCString(aType).get(),
                                          &defaultPermission);
     if (defaultPermission < 0 ||
@@ -5292,7 +5296,11 @@ nsCString PermissionManager::BrowserCompositeKey(nsIPrincipal* aPrincipal,
   nsresult rv;
   RefPtr<PermissionKey> key = PermissionKey::CreateFromPrincipal(
       aPrincipal, IsOAForceStripPermission(aType), aSiteScoped, rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_perm11_fail_or_no_key(NS_FAILED(rv) ? 1 : 0, key ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || !key) {
+#endif
     return nsCString();
   }
   nsCString composite;
@@ -5405,7 +5413,11 @@ void PermissionManager::TransmitBrowserPermissionsForPrincipal(
     nsAutoCString origin;
     nsCOMPtr<nsIPrincipal> permPrincipal;
     perm->GetPrincipal(getter_AddRefs(permPrincipal));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_perm11_no_prin_or_origin_fail(permPrincipal ? 1 : 0, (permPrincipal && NS_FAILED(permPrincipal->GetOrigin(origin))) ? 1 : 0) != 0) {
+#else
     if (!permPrincipal || NS_FAILED(permPrincipal->GetOrigin(origin))) {
+#endif
       continue;
     }
 
@@ -5582,7 +5594,11 @@ bool PermissionManager::ClearBrowserPermissionsInternal(
   bool removed = false;
   if (aActionFilter) {
     for (auto iter = map->Iter(); !iter.Done(); iter.Next()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_perm11_action_match(static_cast<uint32_t>(iter.Data().mPermission), static_cast<uint32_t>(aActionFilter)) != 0) {
+#else
       if (iter.Data().mPermission == aActionFilter) {
+#endif
         if (iter.Data().mTimer) {
           iter.Data().mTimer->Cancel();
         }
@@ -5880,7 +5896,11 @@ void PermissionManager::ExpireUnusedPermissions() {
       nsresult rv =
           GetPrincipalFromOrigin(origin, IsOAForceStripPermission(permType),
                                  getter_AddRefs(principal));
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_perm11_fail_or_no_prin(NS_FAILED(rv) ? 1 : 0, principal ? 1 : 0) != 0) {
+#else
       if (NS_FAILED(rv) || !principal) {
+#endif
         continue;
       }
 

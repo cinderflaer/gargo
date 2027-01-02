@@ -370,7 +370,11 @@ nsXPCComponents_Classes::Resolve(nsIXPConnectWrappedNative* wrapper,
   RootedObject obj(cx, objArg);
 
   RootedValue cidv(cx);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpccm2_str_contract_ok(id.isString() ? 1 : 0, (id.isString() && xpc::ContractID2JSValue(cx, id.toString(), &cidv)) ? 1 : 0) != 0) {
+#else
   if (id.isString() && xpc::ContractID2JSValue(cx, id.toString(), &cidv)) {
+#endif
     *resolvedp = true;
     *_retval = JS_DefinePropertyById(cx, obj, id, cidv,
                                      JSPROP_ENUMERATE | JSPROP_READONLY |
@@ -1261,7 +1265,11 @@ nsresult nsXPCComponents_Constructor::CallOrConstruct(
     }
 
     RootedValue val(cx);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpccm2_ifaces_get_bad(JS_GetPropertyById(cx, ifacesObj, id, &val) ? (val.isPrimitive() ? 1 : 2) : 0) != 0) {
+#else
     if (!JS_GetPropertyById(cx, ifacesObj, id, &val) || val.isPrimitive()) {
+#endif
       return ThrowAndFail(NS_ERROR_XPC_BAD_IID, cx, _retval);
     }
 
@@ -1293,12 +1301,20 @@ nsresult nsXPCComponents_Constructor::CallOrConstruct(
 
     RootedString str(cx, ToString(cx, args[0]));
     RootedId id(cx);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpccm2_str_to_id_fail(str ? 1 : 0, (str && JS_StringToId(cx, str, &id)) ? 1 : 0) != 0) {
+#else
     if (!str || !JS_StringToId(cx, str, &id)) {
+#endif
       return ThrowAndFail(NS_ERROR_XPC_BAD_CONVERT_JS, cx, _retval);
     }
 
     RootedValue val(cx);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpccm2_classes_get_bad(JS_GetPropertyById(cx, classesObj, id, &val) ? (val.isPrimitive() ? 1 : 2) : 0) != 0) {
+#else
     if (!JS_GetPropertyById(cx, classesObj, id, &val) || val.isPrimitive()) {
+#endif
       return ThrowAndFail(NS_ERROR_XPC_BAD_CID, cx, _retval);
     }
 
@@ -1441,7 +1457,11 @@ nsXPCComponents_Utils::ReportError(HandleValue error, HandleValue stack,
         lineNo = frame->GetLineNumber(cx);
         JS::Rooted<JS::Value> stack(cx);
         nsresult rv = frame->GetNativeSavedFrame(&stack);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_xpccm2_ok_stack_obj(NS_SUCCEEDED(rv) ? 1 : 0, stack.isObject() ? 1 : 0) != 0) {
+#else
         if (NS_SUCCEEDED(rv) && stack.isObject()) {
+#endif
           stackObj = &stack.toObject();
           MOZ_ASSERT(JS::IsUnwrappedSavedFrame(stackObj));
           stackGlobal = JS::GetNonCCWObjectGlobal(stackObj);
@@ -1459,7 +1479,11 @@ nsXPCComponents_Utils::ReportError(HandleValue error, HandleValue stack,
   }
 
   JS::BorrowedErrorReport err(cx);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpccm2_err_from_exc(errorObj ? 1 : 0, (errorObj && JS_ErrorFromException(cx, errorObj, err)) ? 1 : 0) != 0) {
+#else
   if (errorObj && JS_ErrorFromException(cx, errorObj, err)) {
+#endif
     // It's a proper JS Error
     uint32_t flags = err->isWarning() ? nsIScriptError::warningFlag
                                       : nsIScriptError::errorFlag;
@@ -1502,7 +1526,11 @@ nsXPCComponents_Utils::EvalInSandbox(
     bool enforceFilenameRestrictions, JSContext* cx, uint8_t optionalArgc,
     MutableHandleValue retval) {
   RootedObject sandbox(cx);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpccm2_val_to_sb_fail(JS_ValueToObject(cx, sandboxVal, &sandbox) ? (sandbox ? 2 : 1) : 0) != 0) {
+#else
   if (!JS_ValueToObject(cx, sandboxVal, &sandbox) || !sandbox) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -1959,7 +1987,11 @@ nsXPCComponents_Utils::CreateObjectIn(HandleValue vobj, HandleValue voptions,
   RootedObject optionsObject(
       cx, voptions.isObject() ? &voptions.toObject() : nullptr);
   CreateObjectInOptions options(cx, optionsObject);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpccm2_vopts_parse_fail(voptions.isObject() ? 1 : 0, (voptions.isObject() && options.Parse()) ? 1 : 0) != 0) {
+#else
   if (voptions.isObject() && !options.Parse()) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -2002,7 +2034,11 @@ nsXPCComponents_Utils::MakeObjectPropsNormal(HandleValue vobj, JSContext* cx) {
 
     RootedObject propobj(cx, &v.toObject());
     // TODO Deal with non-functions.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpccm2_not_callable_wrap(js::IsWrapper(propobj) ? 1 : 0, (js::IsWrapper(propobj) && JS::IsCallable(propobj)) ? 1 : 0) != 0) {
+#else
     if (!js::IsWrapper(propobj) || !JS::IsCallable(propobj)) {
+#endif
       continue;
     }
 
@@ -2360,7 +2396,11 @@ bool xpc::CloneInto(JSContext* aCx, HandleValue aValue, HandleValue aScope,
   RootedObject optionsObject(
       aCx, aOptions.isObject() ? &aOptions.toObject() : nullptr);
   StackScopedCloneOptions options(aCx, optionsObject);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpccm2_aopts_parse_fail(aOptions.isObject() ? 1 : 0, (aOptions.isObject() && options.Parse()) ? 1 : 0) != 0) {
+#else
   if (aOptions.isObject() && !options.Parse()) {
+#endif
     return false;
   }
 

@@ -5296,7 +5296,11 @@ void SamplerThread::Run() {
         }
 
 #if defined(HAVE_CPU_FREQ_SUPPORT)
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_prof10_parent_has_speeds(XRE_IsParentProcess() ? 1 : 0, static_cast<uint64_t>(CPUSpeeds.length())) != 0) {
+#else
         if (XRE_IsParentProcess() && CPUSpeeds.length() > 0) {
+#endif
           unsigned newSpeed[CPUSpeeds.length()];
           if (ProfilerCPUFreq* cpuFreq = ActivePS::MaybeCPUFreq(lock);
               cpuFreq) {
@@ -7752,7 +7756,11 @@ static void locked_profiler_start(PSLockRef aLock, PowerOfTwo32 aCapacity,
       lockedThreadData->GetNewCpuTimeInNs();
       if (ActivePS::FeatureJS(aLock)) {
         lockedThreadData->StartJSSampling(ActivePS::JSFlags(aLock));
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_prof10_no_rw_main_thr(lockedThreadData.GetLockedRWOnThread() ? 1 : 0, info.IsMainThread() ? 1 : 0) != 0) {
+#else
         if (!lockedThreadData.GetLockedRWOnThread() && info.IsMainThread()) {
+#endif
           // Dispatch a runnable to the main thread to call
           // PollJSSampling(), so that we don't have wait for the next JS
           // interrupt callback in order to start profiling JS.

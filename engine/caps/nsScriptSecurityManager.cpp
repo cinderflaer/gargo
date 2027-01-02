@@ -209,7 +209,11 @@ nsScriptSecurityManager::GetChannelResultStoragePrincipal(
   nsCOMPtr<nsIPrincipal> principal;
   nsresult rv = GetChannelResultPrincipal(aChannel, getter_AddRefs(principal),
                                           /*aIgnoreSandboxing*/ false);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_mod_ssm5_fail_or_no_prin(NS_FAILED(rv) ? 1 : 0, principal ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(NS_FAILED(rv) || !principal)) {
+#endif
     return rv;
   }
 
@@ -1461,7 +1465,11 @@ nsScriptSecurityManager::CreateContentPrincipal(
     nsIURI* aURI, JS::Handle<JS::Value> aOriginAttributes, JSContext* aCx,
     nsIPrincipal** aPrincipal) {
   OriginAttributes attrs;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ssm5_bad_oa_a(aOriginAttributes.isObject() ? 1 : 0, (aOriginAttributes.isObject() && attrs.Init(aCx, aOriginAttributes)) ? 1 : 0) != 0) {
+#else
   if (!aOriginAttributes.isObject() || !attrs.Init(aCx, aOriginAttributes)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
   nsCOMPtr<nsIPrincipal> prin =
@@ -1534,7 +1542,11 @@ nsScriptSecurityManager::CreateNullPrincipal(
     JS::Handle<JS::Value> aOriginAttributes, JSContext* aCx,
     nsIPrincipal** aPrincipal) {
   OriginAttributes attrs;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ssm5_bad_oa_b(aOriginAttributes.isObject() ? 1 : 0, (aOriginAttributes.isObject() && attrs.Init(aCx, aOriginAttributes)) ? 1 : 0) != 0) {
+#else
   if (!aOriginAttributes.isObject() || !attrs.Init(aCx, aOriginAttributes)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
   nsCOMPtr<nsIPrincipal> prin = NullPrincipal::Create(attrs);
@@ -1573,7 +1585,11 @@ nsScriptSecurityManager::PrincipalWithOA(
   }
   if (aPrincipal->GetIsContentPrincipal()) {
     OriginAttributes attrs;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ssm5_bad_oa_c(aOriginAttributes.isObject() ? 1 : 0, (aOriginAttributes.isObject() && attrs.Init(aCx, aOriginAttributes)) ? 1 : 0) != 0) {
+#else
     if (!aOriginAttributes.isObject() || !attrs.Init(aCx, aOriginAttributes)) {
+#endif
       return NS_ERROR_INVALID_ARG;
     }
     auto* contentPrincipal = static_cast<ContentPrincipal*>(aPrincipal);
