@@ -12,6 +12,9 @@
 #include "mozilla/dom/ContentParent.h"
 #include "mozilla/dom/RemoteType.h"
 #include "mozilla/gfx/GPUProcessManager.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef MOZ_WIDGET_ANDROID
 #  include "mozilla/java/GeckoAppShellWrappers.h"
@@ -262,12 +265,23 @@ nsAboutRedirector::NewChannel(nsIURI* aURI, nsILoadInfo* aLoadInfo,
   nsCOMPtr<nsIIOService> ioService = do_GetIOService(&rv);
   NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  ifdef MOZ_WIDGET_ANDROID
+  const int32_t fbAllowAndroid = 1;
+#  else
+  const int32_t fbAllowAndroid = 0;
+#  endif
+  if (fb_media_about_is_crash_path(
+          reinterpret_cast<const uint8_t*>(path.BeginReading()),
+          static_cast<uint64_t>(path.Length()), fbAllowAndroid)) {
+#else
   if (path.EqualsASCII("crashparent") || path.EqualsASCII("crashcontent") ||
       path.EqualsASCII("crashgpu") || path.EqualsASCII("crashextensions")
 #ifdef MOZ_WIDGET_ANDROID
       || path.EqualsASCII("crashcontentjava")
 #endif
   ) {
+#endif
     bool isExternal;
     aLoadInfo->GetLoadTriggeredFromExternal(&isExternal);
     if (isExternal || !aLoadInfo->TriggeringPrincipal() ||

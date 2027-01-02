@@ -620,6 +620,7 @@ static const nsExtraMimeTypeEntry extraMimeEntries[] = {
     {APPLICATION_WASM, "wasm", "WebAssembly Module"},
     {"application/epub+zip", "epub", "Electronic publication (EPUB)"}};
 
+#ifndef MOZ_FIREBLOOD_GECKO
 static const nsDefaultMimeTypeEntry sForbiddenPrimaryExtensions[] = {
     {IMAGE_JPEG, "jfif"}, {AUDIO_MP3, "mpga"}};
 
@@ -653,6 +654,7 @@ static const char* forcedExtensionMimetypes[] = {
 static const char* descriptionOverwriteExtensions[] = {
     "avif", "jxl", "pdf", "svg", "webp", "xml",
 };
+#endif
 
 static StaticRefPtr<nsExternalHelperAppService> sExtHelperAppSvcSingleton;
 
@@ -870,6 +872,15 @@ NS_IMETHODIMP nsExternalHelperAppService::ApplyDecodingForExtension(
           network_http_decode_content_for_known_compressed_extensions()) {
     return NS_OK;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ext_is_non_decodable_enc(
+          reinterpret_cast<const uint8_t*>(aExtension.BeginReading()),
+          static_cast<uint64_t>(aExtension.Length()),
+          reinterpret_cast<const uint8_t*>(aEncodingType.BeginReading()),
+          static_cast<uint64_t>(aEncodingType.Length()))) {
+    *aApplyDecoding = false;
+  }
+#else
   uint32_t i;
   for (i = 0; i < std::size(nonDecodableExtensions); ++i) {
     if (aExtension.LowerCaseEqualsASCII(
@@ -880,6 +891,7 @@ NS_IMETHODIMP nsExternalHelperAppService::ApplyDecodingForExtension(
       break;
     }
   }
+#endif
   return NS_OK;
 }
 
@@ -3022,6 +3034,30 @@ NS_IMETHODIMP nsExternalHelperAppService::GetFromTypeAndExtension(
   // type is in our list; these are file formats supported by Firefox and
   // we don't want other brands positioning themselves as the sole viewer
   // for a system.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!primaryExtension.IsEmpty() &&
+      fb_media_ext_is_desc_overwrite(
+          reinterpret_cast<const uint8_t*>(primaryExtension.BeginReading()),
+          static_cast<uint64_t>(primaryExtension.Length()))) {
+    nsCOMPtr<nsIStringBundleService> bundleService =
+        do_GetService(NS_STRINGBUNDLE_CONTRACTID, &rv);
+    NS_ENSURE_SUCCESS(rv, rv);
+    nsCOMPtr<nsIStringBundle> unknownContentTypeBundle;
+    rv = bundleService->CreateBundle(
+        "chrome://mozapps/locale/downloads/unknownContentType.properties",
+        getter_AddRefs(unknownContentTypeBundle));
+    if (NS_SUCCEEDED(rv)) {
+      nsAutoCString stringName(primaryExtension);
+      stringName.AppendLiteral("ExtHandlerDescription");
+      nsAutoString handlerDescription;
+      rv = unknownContentTypeBundle->GetStringFromName(stringName.get(),
+                                                       handlerDescription);
+      if (NS_SUCCEEDED(rv)) {
+        (*_retval)->SetDescription(handlerDescription);
+      }
+    }
+  }
+#else
   if (!primaryExtension.IsEmpty()) {
     for (const char* ext : descriptionOverwriteExtensions) {
       if (primaryExtension.Equals(ext)) {
@@ -3046,6 +3082,7 @@ NS_IMETHODIMP nsExternalHelperAppService::GetFromTypeAndExtension(
       }
     }
   }
+#endif
 
   if (LOG_ENABLED()) {
     nsAutoCString type;
@@ -3312,6 +3349,20 @@ nsresult nsExternalHelperAppService::FillMIMEInfoForExtensionFromExtras(
 
 bool nsExternalHelperAppService::MaybeReplacePrimaryExtension(
     const nsACString& aPrimaryExtension, nsIMIMEInfo* aMIMEInfo) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t kind = fb_media_ext_is_forbidden_primary_ext(
+      reinterpret_cast<const uint8_t*>(aPrimaryExtension.BeginReading()),
+      static_cast<uint64_t>(aPrimaryExtension.Length()));
+  if (kind == 1) {
+    aMIMEInfo->SetPrimaryExtension("jpg"_ns);
+    return true;
+  }
+  if (kind == 2) {
+    aMIMEInfo->SetPrimaryExtension("mp3"_ns);
+    return true;
+  }
+  return false;
+#else
   for (const auto& entry : sForbiddenPrimaryExtensions) {
     if (aPrimaryExtension.LowerCaseEqualsASCII(entry.mFileExtension)) {
       nsDependentCString mime(entry.mMimeType);
@@ -3328,6 +3379,7 @@ bool nsExternalHelperAppService::MaybeReplacePrimaryExtension(
     }
   }
   return false;
+#endif
 }
 
 bool nsExternalHelperAppService::GetTypeFromExtras(const nsACString& aExtension,
@@ -3459,9 +3511,16 @@ nsExternalHelperAppService::ValidateFileNameForSaving(
   nsAutoCString extension;
   nsCOMPtr<nsIMIMEInfo> mimeInfo;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool isBinaryType =
+      fb_media_ext_is_binary_mime(
+          reinterpret_cast<const uint8_t*>(aMimeType.BeginReading()),
+          static_cast<uint64_t>(aMimeType.Length())) != 0;
+#else
   bool isBinaryType = aMimeType.EqualsLiteral(APPLICATION_OCTET_STREAM) ||
                       aMimeType.EqualsLiteral(BINARY_OCTET_STREAM) ||
                       aMimeType.EqualsLiteral("application/x-msdownload");
+#endif
 
   // We don't want to save hidden files starting with a dot, so remove any
   // leading periods. This is done first, so that the remainder will be
@@ -3748,7 +3807,11 @@ void nsExternalHelperAppService::SanitizeFileName(nsAString& aFileName,
   // UTF-16 code units we will trim if they're left at the end of the name,
   // or at the end of the base name after removing an extension.
   auto trimIfTrailing = [](char16_t aCh) -> bool {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_media_ext_trim_trailing_ch_u16(static_cast<uint16_t>(aCh)) != 0;
+#else
     return aCh == u' ' || aCh == u'\u3000' || aCh == u'.' || aCh == u'\u180e';
+#endif
   };
 
   // Strip any trailing whitespace/period/vowel-separator.
@@ -3782,6 +3845,13 @@ void nsExternalHelperAppService::SanitizeFileName(nsAString& aFileName,
     // If the extension is one these types, we append .download, as these
     // types of files can have significance on Windows or Linux.
     // This happens for any file, not just those with the shortcut mime type.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_ext_needs_download_suffix_u16(
+            reinterpret_cast<const uint16_t*>(ext.BeginReading()),
+            static_cast<uint64_t>(ext.Length()))) {
+      downloadSuffix = u".download"_ns;
+    }
+#else
     if (nsContentUtils::EqualsIgnoreASCIICase(ext, u".lnk"_ns) ||
         nsContentUtils::EqualsIgnoreASCIICase(ext, u".local"_ns) ||
         nsContentUtils::EqualsIgnoreASCIICase(ext, u".url"_ns) ||
@@ -3789,6 +3859,7 @@ void nsExternalHelperAppService::SanitizeFileName(nsAString& aFileName,
         nsContentUtils::EqualsIgnoreASCIICase(ext, u".desktop"_ns)) {
       downloadSuffix = u".download"_ns;
     }
+#endif
   }
 
   // Filename finalization helper, applied once we have determined the
@@ -3825,10 +3896,16 @@ void nsExternalHelperAppService::SanitizeFileName(nsAString& aFileName,
   // Depending whether the name contained any non-ASCII chars, or any chars
   // above U+07FF, we can determine a safe UTF-16 length for which detailed
   // UTF-8 length checking is unnecessary.
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t safeUtf16Length = fb_media_ext_safe_utf16_len(
+      static_cast<uint32_t>(allBits),
+      static_cast<uint32_t>(kDefaultMaxFileNameLength));
+#else
   uint32_t safeUtf16Length = (allBits & ~0x7f) == 0 ? kDefaultMaxFileNameLength
                              : (allBits & ~0x7ff) == 0
                                  ? kDefaultMaxFileNameLength / 2
                                  : kDefaultMaxFileNameLength / 3;
+#endif
   safeUtf16Length -= downloadSuffix.Length();
 
   // Check if the name is short enough that it is guaranteed to fit (or
@@ -3850,6 +3927,11 @@ void nsExternalHelperAppService::SanitizeFileName(nsAString& aFileName,
 
   // Helper to compute the UTF-8 code unit length of a UTF-16 string.
   auto utf8Length = [](const nsAString& aString) -> size_t {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return static_cast<size_t>(fb_media_ext_utf8_len_u16(
+        reinterpret_cast<const uint16_t*>(aString.BeginReading()),
+        static_cast<uint64_t>(aString.Length())));
+#else
     size_t result = 0;
     const char16_t* end = aString.EndReading();
     for (const char16_t* cp = aString.BeginReading(); cp < end;) {
@@ -3859,6 +3941,7 @@ void nsExternalHelperAppService::SanitizeFileName(nsAString& aFileName,
       result += ch < 0x80 ? 1 : ch < 0x800 ? 2 : ch < 0x10000 ? 3 : 4;
     }
     return result;
+#endif
   };
 
   size_t fileNameBytes = utf8Length(aFileName);
@@ -3926,6 +4009,37 @@ nsExternalHelperAppService::ShouldModifyExtension(nsIMIMEInfo* aMimeInfo,
     return ModifyExtension_Append;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ext_is_ignore_mime_ext_pair(
+          reinterpret_cast<const uint8_t*>(MIMEType.BeginReading()),
+          static_cast<uint64_t>(MIMEType.Length()),
+          reinterpret_cast<const uint8_t*>(aFileExt.BeginReading()),
+          static_cast<uint64_t>(aFileExt.Length()))) {
+    return ModifyExtension_Ignore;
+  }
+
+  // Determine whether the extensions should be appended or replaced depending
+  // on the content type.
+  bool canForce = fb_media_ext_is_media_mime_prefix(
+                      reinterpret_cast<const uint8_t*>(MIMEType.BeginReading()),
+                      static_cast<uint64_t>(MIMEType.Length())) != 0 ||
+                  aFileExt.IsEmpty();
+
+  if (!canForce) {
+    if (fb_media_ext_is_forced_mime(
+            reinterpret_cast<const uint8_t*>(MIMEType.BeginReading()),
+            static_cast<uint64_t>(MIMEType.Length()))) {
+      if (!StaticPrefs::browser_download_sanitize_non_media_extensions()) {
+        return ModifyExtension_Ignore;
+      }
+      canForce = true;
+    }
+
+    if (!canForce) {
+      return aForceAppend ? ModifyExtension_Append : ModifyExtension_Ignore;
+    }
+  }
+#else
   // Special cases where we want to keep file extensions if they're common
   // for a given MIME type to avoid surprising users with a changed extension.
   static constexpr std::pair<nsLiteralCString, nsLiteralCString>
@@ -3965,6 +4079,7 @@ nsExternalHelperAppService::ShouldModifyExtension(nsIMIMEInfo* aMimeInfo,
       return aForceAppend ? ModifyExtension_Append : ModifyExtension_Ignore;
     }
   }
+#endif
 
   // If we get here, we know for sure the mimetype allows us to modify the
   // existing extension, if it's wrong. Return whether we should replace it

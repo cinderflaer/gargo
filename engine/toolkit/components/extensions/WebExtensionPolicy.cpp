@@ -23,6 +23,9 @@
 #include "nsIConsoleService.h"
 #include "nsIObserver.h"
 #include "nsISubstitutingProtocolHandler.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsLiteralString.h"
 #include "nsNetUtil.h"
 #include "nsPIDOMWindowInlines.h"
@@ -309,9 +312,16 @@ bool WebExtensionPolicyCore::SourceMayAccessPath(
 
   if (aURI.Scheme() == nsGkAtoms::about) {
     nsAutoCString aboutModule;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_SUCCEEDED(NS_GetAboutModuleName(aURI.URI(), aboutModule)) &&
+        fb_media_wep_is_newtab_or_home(
+            reinterpret_cast<const uint8_t*>(aboutModule.BeginReading()),
+            static_cast<uint64_t>(aboutModule.Length()))) {
+#else
     if (NS_SUCCEEDED(NS_GetAboutModuleName(aURI.URI(), aboutModule)) &&
         (aboutModule.EqualsLiteral("newtab") ||
          aboutModule.EqualsLiteral("home"))) {
+#endif
       // For about:newtab/about:home source URIs, allow access to extension
       // resources without requiring the moz-extension:// URL to be listed as
       // web_accessible_resources in the extension manifest.
@@ -751,10 +761,19 @@ static bool CanAccessDocumentImpl(const WebExtensionPolicy& aPolicy,
   }
   // Like content scripts, allow top-level about:blank with an opaque origin
   // (bug 2034938 comment 10), see DocInfo::IsTopLevelOpaqueAboutBlank.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return (aFlags & ACCESS_WITHOUT_HOST_PERMISSIONS) &&
+         url.Scheme() == nsGkAtoms::about &&
+         IsCommittedTopLevel(aWindowGlobal) &&
+         fb_media_wep_is_about_blank(
+             reinterpret_cast<const uint8_t*>(url.CSpec().BeginReading()),
+             static_cast<uint64_t>(url.CSpec().Length())) != 0;
+#else
   return (aFlags & ACCESS_WITHOUT_HOST_PERMISSIONS) &&
          url.Scheme() == nsGkAtoms::about &&
          IsCommittedTopLevel(aWindowGlobal) &&
          url.CSpec().EqualsLiteral("about:blank");
+#endif
 }
 
 bool WebExtensionPolicy::CanAccessDocument(WindowGlobalParent& aWindowGlobal,

@@ -15150,6 +15150,71 @@ int32_t fb_dom_canvas_validate_rect(
 
 float fb_dom_canvas_quantize_font_size(
     float size);
+/* ---------- GARGO Media Wave 10: exthandler / docshell / extensions / places ---------- */
+
+int32_t fb_media_ext_is_non_decodable_enc(
+    const uint8_t *ext_ptr,
+    uint64_t ext_len,
+    const uint8_t *enc_ptr,
+    uint64_t enc_len);
+
+int32_t fb_media_ext_is_desc_overwrite(
+    const uint8_t *ext_ptr,
+    uint64_t ext_len);
+
+int32_t fb_media_ext_is_forbidden_primary_ext(
+    const uint8_t *ext_ptr,
+    uint64_t ext_len);
+
+int32_t fb_media_ext_is_ignore_mime_ext_pair(
+    const uint8_t *mime_ptr,
+    uint64_t mime_len,
+    const uint8_t *ext_ptr,
+    uint64_t ext_len);
+
+int32_t fb_media_ext_is_forced_mime(
+    const uint8_t *mime_ptr,
+    uint64_t mime_len);
+
+int32_t fb_media_ext_is_media_mime_prefix(
+    const uint8_t *mime_ptr,
+    uint64_t mime_len);
+
+int32_t fb_media_ext_is_binary_mime(
+    const uint8_t *mime_ptr,
+    uint64_t mime_len);
+
+int32_t fb_media_ext_needs_download_suffix_u16(
+    const uint16_t *ext_ptr,
+    uint64_t ext_len);
+
+int32_t fb_media_ext_trim_trailing_ch_u16(
+    uint16_t ch);
+
+uint32_t fb_media_ext_safe_utf16_len(
+    uint32_t all_bits,
+    uint32_t max_len);
+
+uint64_t fb_media_ext_utf8_len_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_about_is_crash_path(
+    const uint8_t *path_ptr,
+    uint64_t path_len,
+    int32_t allow_android);
+
+int32_t fb_media_wep_is_newtab_or_home(
+    const uint8_t *name_ptr,
+    uint64_t name_len);
+
+int32_t fb_media_wep_is_about_blank(
+    const uint8_t *spec_ptr,
+    uint64_t spec_len);
+
+int32_t fb_media_places_is_javascript_prefix(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
 
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");

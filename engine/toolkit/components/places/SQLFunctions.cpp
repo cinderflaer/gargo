@@ -490,12 +490,26 @@ MatchAutoCompleteFunction::OnFunctionCall(mozIStorageValueArray* aArguments,
 
   // We only want to filter javascript: URLs if we are not supposed to search
   // for them, and the search does not start with "javascript:".
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (matchBehavior != mozIPlacesAutoComplete::MATCH_ANYWHERE_UNMODIFIED &&
+      fb_media_places_is_javascript_prefix(
+          reinterpret_cast<const uint8_t*>(url.BeginReading()),
+          static_cast<uint64_t>(url.Length())) &&
+      !HAS_BEHAVIOR(JAVASCRIPT) &&
+      !fb_media_places_is_javascript_prefix(
+          reinterpret_cast<const uint8_t*>(searchString.BeginReading()),
+          static_cast<uint64_t>(searchString.Length()))) {
+    *_result = do_AddRef(mCachedZero).take();
+    return NS_OK;
+  }
+#else
   if (matchBehavior != mozIPlacesAutoComplete::MATCH_ANYWHERE_UNMODIFIED &&
       StringBeginsWith(url, "javascript:"_ns) && !HAS_BEHAVIOR(JAVASCRIPT) &&
       !StringBeginsWith(searchString, "javascript:"_ns)) {
     *_result = do_AddRef(mCachedZero).take();
     return NS_OK;
   }
+#endif
 
   int32_t visitCount = aArguments->AsInt32(kArgIndexVisitCount);
   // Filtering on typed is no more used by Firefox, it is still being used by
