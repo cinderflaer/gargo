@@ -68,6 +68,9 @@
 #include "nsTArray.h"
 #include "nsTextNode.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 class nsISupports;
 
@@ -135,7 +138,11 @@ nsresult HTMLEditor::InitEditorContentAndSelection() {
 
   // We should do nothing with the result of GetRoot() if only a part of the
   // document is editable.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa_doc_editable(EntireDocumentIsEditable() ? 1 : 0) == 0) {
+#else
   if (!EntireDocumentIsEditable()) {
+#endif
     return NS_OK;
   }
 
@@ -143,8 +150,17 @@ nsresult HTMLEditor::InitEditorContentAndSelection() {
   // host. (This can be called even if no element is focused, so we can't
   // rely on the active EditContext here which would be null in those cases.)
   if (Element* body = GetBodyElement()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa_skip_body_editctx(
+            body->HasFlag(ELEMENT_HAS_EDIT_CONTEXT) ? 1 : 0,
+            (body->HasFlag(ELEMENT_HAS_EDIT_CONTEXT) &&
+             body->GetParentNode()->IsEditable())
+                ? 1
+                : 0) != 0) {
+#else
     if (body->HasFlag(ELEMENT_HAS_EDIT_CONTEXT) &&
         !body->GetParentNode()->IsEditable()) {
+#endif
       return NS_OK;
     }
   }
@@ -161,7 +177,11 @@ nsresult HTMLEditor::InitEditorContentAndSelection() {
   // XXX I think that this shouldn't do it in `HTMLEditor` because it maybe
   //     removed by the web app and if they call `Selection::AddRange()` without
   //     checking the range count, it may cause multiple selection ranges.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa_has_sel_ranges(SelectionRef().RangeCount()) == 0) {
+#else
   if (!SelectionRef().RangeCount()) {
+#endif
     nsresult rv = CollapseSelectionToEndOfLastLeafNodeOfDocument();
     if (NS_FAILED(rv)) {
       NS_WARNING(
@@ -171,7 +191,11 @@ nsresult HTMLEditor::InitEditorContentAndSelection() {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa_is_plain_mail(IsPlaintextMailComposer() ? 1 : 0) != 0) {
+#else
   if (IsPlaintextMailComposer()) {
+#endif
     // XXX Should we do this in HTMLEditor?  It's odd to guarantee that last
     //     empty line is visible only when it's in the plain text mode.
     nsresult rv = EnsurePaddingBRElementInMultilineEditor();
@@ -183,7 +207,13 @@ nsresult HTMLEditor::InitEditorContentAndSelection() {
   }
 
   Element* bodyOrDocumentElement = GetRoot();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hesa_missing_body_and_doc(
+                     bodyOrDocumentElement ? 1 : 0, GetDocument() ? 1 : 0) !=
+                 0)) {
+#else
   if (NS_WARN_IF(!bodyOrDocumentElement && !GetDocument())) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -220,12 +250,20 @@ void HTMLEditor::OnStartToHandleTopLevelEditSubAction(
   MOZ_ASSERT(GetDirectionOfTopLevelEditSubAction() ==
              aDirectionOfTopLevelEditSubAction);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hesa_is_destroyed(Destroyed() ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(Destroyed())) {
+#endif
     aRv.Throw(NS_ERROR_EDITOR_DESTROYED);
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa_init_succeeded(mInitSucceeded ? 1 : 0) == 0) {
+#else
   if (!mInitSucceeded) {
+#endif
     return;  // We should do nothing if we're being initialized.
   }
 
@@ -315,7 +353,14 @@ void HTMLEditor::OnStartToHandleTopLevelEditSubAction(
   }
 
   // Stabilize the document against contenteditable count changes
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa_is_content_editable(
+          static_cast<int32_t>(document->GetEditingState()),
+          static_cast<int32_t>(Document::EditingState::eContentEditable)) !=
+      0) {
+#else
   if (document->GetEditingState() == Document::EditingState::eContentEditable) {
+#endif
     document->ChangeContentEditableCount(nullptr, +1);
     TopLevelEditSubActionDataRef().mRestoreContentEditableCount = true;
   }
@@ -356,7 +401,12 @@ nsresult HTMLEditor::OnEndHandlingTopLevelEditSubAction() {
     // modify the DOM tree nor Selection.
 
     // Free up selectionState range item
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa_has_selected_range(
+            TopLevelEditSubActionDataRef().mSelectedRange ? 1 : 0) != 0) {
+#else
     if (TopLevelEditSubActionDataRef().mSelectedRange) {
+#endif
       RangeUpdaterRef().DropRangeItem(
           *TopLevelEditSubActionDataRef().mSelectedRange);
     }
@@ -391,8 +441,15 @@ nsresult HTMLEditor::OnEndHandlingTopLevelEditSubActionInternal() {
   // If we just maintained the DOM tree for consistent behavior even after
   // web apps modified the DOM, we should not touch the DOM in this
   // post-processor.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa_is_maintain_ws(
+          static_cast<int32_t>(GetTopLevelEditSubAction()),
+          static_cast<int32_t>(
+              EditSubAction::eMaintainWhiteSpaceVisibility)) != 0) {
+#else
   if (GetTopLevelEditSubAction() ==
       EditSubAction::eMaintainWhiteSpaceVisibility) {
+#endif
     return NS_OK;
   }
 

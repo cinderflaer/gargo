@@ -19064,6 +19064,103 @@ uint8_t fb_widget_iwid_has_renderer(
     uint8_t has_r);
 uint8_t fb_widget_iwid_is_topic_eq(
     uint8_t is_eq);
+uint8_t fb_widget_hed_copy_except_id(
+    int32_t ns_id,
+    int32_t none_id,
+    uint8_t is_id);
+uint8_t fb_widget_hed_copy_except_dir(
+    int32_t ns_id,
+    int32_t none_id,
+    uint8_t is_dir);
+uint8_t fb_widget_hed_copy_except_id_dir(
+    int32_t ns_id,
+    int32_t none_id,
+    uint8_t is_id,
+    uint8_t is_dir);
+uint8_t fb_widget_hed_is_link_tag(
+    uint8_t is_href);
+uint8_t fb_widget_hed_is_named_anchor(
+    uint8_t is_anchor);
+uint8_t fb_widget_hed_disabled_links(
+    uint8_t disabled);
+uint8_t fb_widget_hed_has_pres_shell(
+    uint8_t has_ps);
+uint8_t fb_widget_hed_has_root(
+    uint8_t has_r);
+uint8_t fb_widget_hed_is_mail_editor(
+    uint8_t is_mail);
+uint8_t fb_widget_hed_should_disable_links(
+    uint8_t is_plain,
+    uint8_t allow_int);
+uint8_t fb_widget_hesa_doc_editable(
+    uint8_t ed);
+uint8_t fb_widget_hesa_skip_body_editctx(
+    uint8_t has_ec,
+    uint8_t parent_ed);
+uint8_t fb_widget_hesa_has_sel_ranges(
+    uint32_t count);
+uint8_t fb_widget_hesa_is_plain_mail(
+    uint8_t is_pm);
+uint8_t fb_widget_hesa_missing_body_and_doc(
+    uint8_t has_body,
+    uint8_t has_doc);
+uint8_t fb_widget_hesa_is_destroyed(
+    uint8_t d);
+uint8_t fb_widget_hesa_init_succeeded(
+    uint8_t ok);
+uint8_t fb_widget_hesa_is_content_editable(
+    int32_t state,
+    int32_t ce_state);
+uint8_t fb_widget_hesa_has_selected_range(
+    uint8_t has_r);
+uint8_t fb_widget_hesa_is_maintain_ws(
+    int32_t act,
+    int32_t ws_act);
+uint8_t fb_widget_hsed_style_editable(
+    uint8_t ed);
+uint8_t fb_widget_hsed_is_color_attr(
+    uint8_t is_col,
+    uint8_t is_bg);
+uint8_t fb_widget_hsed_css_enabled(
+    uint8_t en);
+uint8_t fb_widget_hsed_has_styles_to_remove(
+    uint8_t is_empty);
+uint8_t fb_widget_hsed_has_prop(
+    uint8_t has_p);
+uint8_t fb_widget_hsed_host_changed(
+    uint8_t same);
+uint8_t fb_widget_hsed_is_collapsed(
+    uint8_t col);
+uint8_t fb_widget_hsed_is_font_style(
+    uint8_t is_font);
+uint8_t fb_widget_hsed_range_positioned(
+    uint8_t pos);
+uint8_t fb_widget_hsed_has_principal(
+    uint8_t has_p);
+uint8_t fb_widget_wsvk_is_same_node(
+    uint8_t eq);
+uint8_t fb_widget_wsvk_is_splittable(
+    uint8_t sp);
+uint8_t fb_widget_wsvk_is_empty_text(
+    uint8_t is_empty);
+uint8_t fb_widget_wsvk_can_replace_ws(
+    uint8_t is_ws,
+    uint8_t is_ed);
+uint8_t fb_widget_wsvk_has_list_tag(
+    uint8_t is_some);
+uint8_t fb_widget_wsvk_should_normalize_right(
+    uint8_t in_txt,
+    uint8_t valid,
+    uint8_t mid);
+uint8_t fb_widget_wsvk_skip_delete_br(
+    uint8_t has_br,
+    uint8_t in_doc);
+uint8_t fb_widget_wsvk_has_container_elem(
+    uint8_t has_e);
+uint8_t fb_widget_wsvk_has_nearest_anc(
+    uint8_t has_a);
+uint8_t fb_widget_wsvk_same_container(
+    uint8_t same);
 
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(

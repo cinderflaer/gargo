@@ -55,6 +55,9 @@
 #include "nsTArray.h"
 #include "nsTextNode.h"
 #include "nsUnicharUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 // from vs/Windows Kits/10/.../rpcndr.h
 #ifdef small
@@ -102,7 +105,12 @@ nsresult HTMLEditor::SetInlinePropertyAsAction(nsStaticAtom& aProperty,
   if (NS_WARN_IF(!editingHost)) {
     return NS_ERROR_FAILURE;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hsed_style_editable(IsStyleEditable(editingHost) ? 1 : 0) ==
+      0) {
+#else
   if (!IsStyleEditable(editingHost)) {
+#endif
     return NS_SUCCESS_DOM_NO_OPERATION;
   }
 
@@ -135,8 +143,15 @@ nsresult HTMLEditor::SetInlinePropertyAsAction(nsStaticAtom& aProperty,
   nsStaticAtom* property = &aProperty;
   nsStaticAtom* attribute = aAttribute;
   nsString value(aValue);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hsed_is_color_attr(attribute == nsGkAtoms::color ? 1 : 0,
+                                   attribute == nsGkAtoms::bgcolor ? 1 : 0) !=
+      0) {
+    if (fb_widget_hsed_css_enabled(IsCSSEnabled() ? 1 : 0) == 0) {
+#else
   if (attribute == nsGkAtoms::color || attribute == nsGkAtoms::bgcolor) {
     if (!IsCSSEnabled()) {
+#endif
       // We allow CSS style color value even in the HTML mode.  In the cases,
       // we will apply the style with CSS.  For considering it in the value
       // as-is if it's a known CSS keyboard, `rgb()` or `rgba()` style.
@@ -166,7 +181,11 @@ nsresult HTMLEditor::SetInlinePropertyAsAction(nsStaticAtom& aProperty,
   // is set only when the root caller is Document::ExecCommand() so that
   // we should handle `<tt>` element only when aPrincipal is nullptr that
   // must be only when XUL command is executed on composer.
+#ifdef MOZ_FIREBLOOD_GECKO
+  else if (fb_widget_hsed_has_principal(aPrincipal ? 1 : 0) == 0) {
+#else
   else if (!aPrincipal) {
+#endif
     if (&aProperty == nsGkAtoms::tt) {
       stylesToRemove.AppendElement(
           EditorInlineStyle(*nsGkAtoms::font, nsGkAtoms::face));
@@ -185,7 +204,12 @@ nsresult HTMLEditor::SetInlinePropertyAsAction(nsStaticAtom& aProperty,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hsed_has_styles_to_remove(stylesToRemove.IsEmpty() ? 1 : 0) !=
+      0) {
+#else
   if (!stylesToRemove.IsEmpty()) {
+#endif
     nsresult rv =
         RemoveInlinePropertiesAsSubAction(stylesToRemove, *editingHost);
     if (NS_FAILED(rv)) {
@@ -209,7 +233,11 @@ NS_IMETHODIMP HTMLEditor::SetInlineProperty(const nsAString& aProperty,
                                             const nsAString& aAttribute,
                                             const nsAString& aValue) {
   nsStaticAtom* property = NS_GetStaticAtom(aProperty);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hsed_has_prop(property ? 1 : 0) == 0)) {
+#else
   if (NS_WARN_IF(!property)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
   nsStaticAtom* attribute = EditorUtils::GetAttributeAtom(aAttribute);
@@ -269,8 +297,16 @@ nsresult HTMLEditor::SetInlinePropertiesAsSubAction(
   DebugOnly<nsresult> rvIgnored = CommitComposition();
   NS_WARNING_ASSERTION(NS_SUCCEEDED(rvIgnored),
                        "EditorBase::CommitComposition() failed, but ignored");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(fb_widget_hsed_host_changed(
+                       &aEditingHost ==
+                               ComputeEditingHost(LimitInBodyElement::No)
+                           ? 1
+                           : 0) != 0)) {
+#else
   if (MOZ_UNLIKELY(&aEditingHost !=
                    ComputeEditingHost(LimitInBodyElement::No))) {
+#endif
     NS_WARNING("Editing host has been changed during committing composition");
     return NS_ERROR_EDITOR_UNEXPECTED_DOM_TREE;
   }
@@ -284,7 +320,11 @@ nsresult HTMLEditor::SetInlinePropertiesAsSubAction(
   selectionRanges.EnsureOnlyEditableRanges(aEditingHost);
   selectionRanges.RemoveCollapsedRanges(
       AutoClonedRangeArray::PreservePrimaryRangeIfAllRangesCollapsed::No);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hsed_is_collapsed(selectionRanges.IsCollapsed() ? 1 : 0) != 0) {
+#else
   if (selectionRanges.IsCollapsed()) {
+#endif
     // Manipulating text attributes on a collapsed selection only sets state
     // for the next text insertion
     mPendingStylesToApplyToNewContent->PreserveStyles(aStylesToSet);
@@ -362,7 +402,13 @@ nsresult HTMLEditor::SetInlinePropertiesAroundRanges(
         // of the element, but does not affect the height of ancestor inline
         // elements.  Therefore, following the behavior may cause similar issue
         // as bug 1808906.  So at least for now, we should not do this big work.
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_hsed_is_font_style(styleToSet.IsStyleOfFontElement() ? 1
+                                                                           : 0) !=
+            0) {
+#else
         if (styleToSet.IsStyleOfFontElement()) {
+#endif
           Result<SplitRangeOffResult, nsresult> splitAncestorsResult =
               SplitAncestorStyledInlineElementsAtRangeEdges(
                   range, styleToSet, SplitAtEdges::eDoNotCreateEmptyContainer);
@@ -395,7 +441,11 @@ nsresult HTMLEditor::SetInlinePropertiesAroundRanges(
       }
 
       const EditorDOMRange range = rangeOrError.unwrap();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hsed_range_positioned(range.IsPositioned() ? 1 : 0) == 0) {
+#else
       if (!range.IsPositioned()) {
+#endif
         continue;
       }
 
@@ -3437,7 +3487,11 @@ nsresult HTMLEditor::RemoveInlinePropertiesAsSubAction(
   selectionRanges.EnsureOnlyEditableRanges(aEditingHost);
   selectionRanges.RemoveCollapsedRanges(
       AutoClonedRangeArray::PreservePrimaryRangeIfAllRangesCollapsed::No);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hsed_is_collapsed(selectionRanges.IsCollapsed() ? 1 : 0) != 0) {
+#else
   if (selectionRanges.IsCollapsed()) {
+#endif
     // Manipulating text attributes on a collapsed selection only sets state
     // for the next text insertion
     mPendingStylesToApplyToNewContent->ClearStyles(aStylesToRemove);

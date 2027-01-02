@@ -26,6 +26,9 @@
 #include "nsIContent.h"
 #include "nsIContentInlines.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -52,12 +55,23 @@ WhiteSpaceVisibilityKeeper::PrepareToSplitBlockElement(
   EditorDOMPoint pointToSplit(aPointToSplit);
   for (nsIContent* content : aPointToSplit.ContainerAs<nsIContent>()
                                  ->InclusiveAncestorsOfType<nsIContent>()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_wsvk_is_same_node(
+            content == &aSplittingBlockElement ? 1 : 0) != 0) {
+      break;
+    }
+    if (fb_widget_wsvk_is_splittable(
+            HTMLEditUtils::IsSplittableNode(*content) ? 1 : 0) != 0) {
+      break;
+    }
+#else
     if (content == &aSplittingBlockElement) {
       break;
     }
     if (HTMLEditUtils::IsSplittableNode(*content)) {
       break;
     }
+#endif
     pointToSplit.Set(content);
   }
 
@@ -127,8 +141,16 @@ Result<MoveNodeResult, nsresult> WhiteSpaceVisibilityKeeper::
       return Err(rv);
     }
     trackAfterRightBlockChild.Flush(StopTracking::Yes);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_widget_wsvk_same_container(
+                       afterRightBlockChild.GetContainer() ==
+                               &aRightBlockElement
+                           ? 1
+                           : 0) == 0)) {
+#else
     if (NS_WARN_IF(afterRightBlockChild.GetContainer() !=
                    &aRightBlockElement)) {
+#endif
       return Err(NS_ERROR_EDITOR_UNEXPECTED_DOM_TREE);
     }
   }
@@ -158,7 +180,12 @@ Result<MoveNodeResult, nsresult> WhiteSpaceVisibilityKeeper::
   // XXX And afterRightBlockChild.GetContainerAs<Element>() always returns
   //     an element pointer so that probably here should not use
   //     accessors of EditorDOMPoint, should use DOM API directly instead.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsvk_has_container_elem(
+          afterRightBlockChild.GetContainerAs<Element>() ? 1 : 0) != 0) {
+#else
   if (afterRightBlockChild.GetContainerAs<Element>()) {
+#endif
     rightBlockElement = *afterRightBlockChild.ContainerAs<Element>();
   } else if (NS_WARN_IF(
                  !afterRightBlockChild.GetContainerParentAs<Element>())) {
@@ -176,12 +203,26 @@ Result<MoveNodeResult, nsresult> WhiteSpaceVisibilityKeeper::
          atFirstChar =
              scanner.GetInclusiveNextCharPoint<EditorRawDOMPointInText>(
                  atFirstChar.AfterContainer<EditorRawDOMPoint>())) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_wsvk_is_empty_text(
+              atFirstChar.IsContainerEmpty() ? 1 : 0) != 0) {
+        continue;  // Ignore empty text node.
+      }
+      if (fb_widget_wsvk_can_replace_ws(
+              atFirstChar.IsCharASCIISpaceOrNBSP() ? 1 : 0,
+              (atFirstChar.IsCharASCIISpaceOrNBSP() &&
+               HTMLEditUtils::IsSimplyEditableNode(
+                   *atFirstChar.ContainerAs<Text>()))
+                  ? 1
+                  : 0) != 0) {
+#else
       if (atFirstChar.IsContainerEmpty()) {
         continue;  // Ignore empty text node.
       }
       if (atFirstChar.IsCharASCIISpaceOrNBSP() &&
           HTMLEditUtils::IsSimplyEditableNode(
               *atFirstChar.ContainerAs<Text>())) {
+#endif
         return atFirstChar.To<EditorDOMPoint>();
       }
       break;
@@ -205,7 +246,12 @@ Result<MoveNodeResult, nsresult> WhiteSpaceVisibilityKeeper::
       -> Result<MoveNodeResult, nsresult> {
     // NOTE: Keep syncing with CanMergeLeftAndRightBlockElements() of
     //       AutoInclusiveAncestorBlockElementsJoiner.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_widget_wsvk_has_list_tag(
+                       aListElementTagName.isSome() ? 1 : 0) != 0)) {
+#else
     if (NS_WARN_IF(aListElementTagName.isSome())) {
+#endif
       // Since 2002, here was the following comment:
       // > The idea here is to take all children in rightListElement that are
       // > past offset, and pull them into leftlistElement.
@@ -282,9 +328,23 @@ Result<MoveNodeResult, nsresult> WhiteSpaceVisibilityKeeper::
   MoveNodeResult unwrappedMoveContentResult = moveContentResult.unwrap();
 
   trackStartOfRightText.Flush(StopTracking::Yes);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsvk_should_normalize_right(
+          atStartOfRightText.IsInTextNode() ? 1 : 0,
+          (atStartOfRightText.IsInTextNode() &&
+           atStartOfRightText.IsSetAndValidInComposedDoc())
+              ? 1
+              : 0,
+          (atStartOfRightText.IsInTextNode() &&
+           atStartOfRightText.IsSetAndValidInComposedDoc() &&
+           atStartOfRightText.IsMiddleOfContainer())
+              ? 1
+              : 0) != 0) {
+#else
   if (atStartOfRightText.IsInTextNode() &&
       atStartOfRightText.IsSetAndValidInComposedDoc() &&
       atStartOfRightText.IsMiddleOfContainer()) {
+#endif
     AutoTrackDOMMoveNodeResult trackMoveContentResult(
         aHTMLEditor.RangeUpdaterRef(), &unwrappedMoveContentResult);
     Result<EditorDOMPoint, nsresult> startOfRightTextOrError =
@@ -296,8 +356,17 @@ Result<MoveNodeResult, nsresult> WhiteSpaceVisibilityKeeper::
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsvk_skip_delete_br(
+          invisibleBRElementAtEndOfLeftBlockElement ? 1 : 0,
+          (invisibleBRElementAtEndOfLeftBlockElement &&
+           invisibleBRElementAtEndOfLeftBlockElement->IsInComposedDoc())
+              ? 1
+              : 0) != 0) {
+#else
   if (!invisibleBRElementAtEndOfLeftBlockElement ||
       !invisibleBRElementAtEndOfLeftBlockElement->IsInComposedDoc()) {
+#endif
     return std::move(unwrappedMoveContentResult);
   }
 
@@ -389,7 +458,12 @@ Result<MoveNodeResult, nsresult> WhiteSpaceVisibilityKeeper::
   //     an element pointer so that probably here should not use
   //     accessors of EditorDOMPoint, should use DOM API directly instead.
   if (Element* nearestAncestor =
-          atLeftBlockChild.GetContainerOrContainerParentElement()) {
+          atLeftBlockChild.GetContainerOrContainerParentElement();
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_widget_wsvk_has_nearest_anc(nearestAncestor ? 1 : 0) != 0) {
+#else
+      nearestAncestor) {
+#endif
     leftBlockElement = *nearestAncestor;
   } else {
     return Err(NS_ERROR_UNEXPECTED);
@@ -404,12 +478,26 @@ Result<MoveNodeResult, nsresult> WhiteSpaceVisibilityKeeper::
          atFirstChar =
              scanner.GetInclusiveNextCharPoint<EditorRawDOMPointInText>(
                  atFirstChar.AfterContainer<EditorRawDOMPoint>())) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_wsvk_is_empty_text(
+              atFirstChar.IsContainerEmpty() ? 1 : 0) != 0) {
+        continue;  // Ignore empty text node.
+      }
+      if (fb_widget_wsvk_can_replace_ws(
+              atFirstChar.IsCharASCIISpaceOrNBSP() ? 1 : 0,
+              (atFirstChar.IsCharASCIISpaceOrNBSP() &&
+               HTMLEditUtils::IsSimplyEditableNode(
+                   *atFirstChar.ContainerAs<Text>()))
+                  ? 1
+                  : 0) != 0) {
+#else
       if (atFirstChar.IsContainerEmpty()) {
         continue;  // Ignore empty text node.
       }
       if (atFirstChar.IsCharASCIISpaceOrNBSP() &&
           HTMLEditUtils::IsSimplyEditableNode(
               *atFirstChar.ContainerAs<Text>())) {
+#endif
         return atFirstChar.To<EditorDOMPoint>();
       }
       break;
@@ -618,9 +706,23 @@ Result<MoveNodeResult, nsresult> WhiteSpaceVisibilityKeeper::
   MoveNodeResult unwrappedMoveContentResult = moveContentResult.unwrap();
 
   trackStartOfRightText.Flush(StopTracking::Yes);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsvk_should_normalize_right(
+          atStartOfRightText.IsInTextNode() ? 1 : 0,
+          (atStartOfRightText.IsInTextNode() &&
+           atStartOfRightText.IsSetAndValidInComposedDoc())
+              ? 1
+              : 0,
+          (atStartOfRightText.IsInTextNode() &&
+           atStartOfRightText.IsSetAndValidInComposedDoc() &&
+           atStartOfRightText.IsMiddleOfContainer())
+              ? 1
+              : 0) != 0) {
+#else
   if (atStartOfRightText.IsInTextNode() &&
       atStartOfRightText.IsSetAndValidInComposedDoc() &&
       atStartOfRightText.IsMiddleOfContainer()) {
+#endif
     AutoTrackDOMMoveNodeResult trackMoveContentResult(
         aHTMLEditor.RangeUpdaterRef(), &unwrappedMoveContentResult);
     Result<EditorDOMPoint, nsresult> startOfRightTextOrError =
@@ -710,12 +812,26 @@ Result<MoveNodeResult, nsresult> WhiteSpaceVisibilityKeeper::
          atFirstChar =
              scanner.GetInclusiveNextCharPoint<EditorRawDOMPointInText>(
                  atFirstChar.AfterContainer<EditorRawDOMPoint>())) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_wsvk_is_empty_text(
+              atFirstChar.IsContainerEmpty() ? 1 : 0) != 0) {
+        continue;  // Ignore empty text node.
+      }
+      if (fb_widget_wsvk_can_replace_ws(
+              atFirstChar.IsCharASCIISpaceOrNBSP() ? 1 : 0,
+              (atFirstChar.IsCharASCIISpaceOrNBSP() &&
+               HTMLEditUtils::IsSimplyEditableNode(
+                   *atFirstChar.ContainerAs<Text>()))
+                  ? 1
+                  : 0) != 0) {
+#else
       if (atFirstChar.IsContainerEmpty()) {
         continue;  // Ignore empty text node.
       }
       if (atFirstChar.IsCharASCIISpaceOrNBSP() &&
           HTMLEditUtils::IsSimplyEditableNode(
               *atFirstChar.ContainerAs<Text>())) {
+#endif
         return atFirstChar.To<EditorDOMPoint>();
       }
       break;
@@ -834,9 +950,23 @@ Result<MoveNodeResult, nsresult> WhiteSpaceVisibilityKeeper::
   MoveNodeResult unwrappedMoveContentResult = moveContentResult.unwrap();
 
   trackStartOfRightText.Flush(StopTracking::Yes);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsvk_should_normalize_right(
+          atStartOfRightText.IsInTextNode() ? 1 : 0,
+          (atStartOfRightText.IsInTextNode() &&
+           atStartOfRightText.IsSetAndValidInComposedDoc())
+              ? 1
+              : 0,
+          (atStartOfRightText.IsInTextNode() &&
+           atStartOfRightText.IsSetAndValidInComposedDoc() &&
+           atStartOfRightText.IsMiddleOfContainer())
+              ? 1
+              : 0) != 0) {
+#else
   if (atStartOfRightText.IsInTextNode() &&
       atStartOfRightText.IsSetAndValidInComposedDoc() &&
       atStartOfRightText.IsMiddleOfContainer()) {
+#endif
     AutoTrackDOMMoveNodeResult trackMoveContentResult(
         aHTMLEditor.RangeUpdaterRef(), &unwrappedMoveContentResult);
     Result<EditorDOMPoint, nsresult> startOfRightTextOrError =
@@ -848,8 +978,17 @@ Result<MoveNodeResult, nsresult> WhiteSpaceVisibilityKeeper::
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsvk_skip_delete_br(
+          invisibleBRElementAtEndOfLeftBlockElement ? 1 : 0,
+          (invisibleBRElementAtEndOfLeftBlockElement &&
+           invisibleBRElementAtEndOfLeftBlockElement->IsInComposedDoc())
+              ? 1
+              : 0) != 0) {
+#else
   if (!invisibleBRElementAtEndOfLeftBlockElement ||
       !invisibleBRElementAtEndOfLeftBlockElement->IsInComposedDoc()) {
+#endif
     unwrappedMoveContentResult.ForceToMarkAsHandled();
     return std::move(unwrappedMoveContentResult);
   }

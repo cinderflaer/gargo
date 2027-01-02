@@ -91,6 +91,9 @@
 #include "nsPIDOMWindow.h"
 #include "nsStyledElement.h"
 #include "nsUnicharUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -105,11 +108,20 @@ using LeafNodeOptions = HTMLEditUtils::LeafNodeOptions;
 
 // Some utilities to handle overloading of "A" tag for link and named anchor.
 static bool IsLinkTag(const nsAtom& aTagName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_hed_is_link_tag(&aTagName == nsGkAtoms::href ? 1 : 0) != 0;
+#else
   return &aTagName == nsGkAtoms::href;
+#endif
 }
 
 static bool IsNamedAnchorTag(const nsAtom& aTagName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_hed_is_named_anchor(
+             &aTagName == nsGkAtoms::anchor ? 1 : 0) != 0;
+#else
   return &aTagName == nsGkAtoms::anchor;
+#endif
 }
 
 // Helper struct for DoJoinNodes() and DoSplitNode().
@@ -198,20 +210,39 @@ MOZ_RUNINIT HTMLEditor::AttributeFilter HTMLEditor::CopyAllAttributes =
 MOZ_RUNINIT HTMLEditor::AttributeFilter HTMLEditor::CopyAllAttributesExceptId =
     [](HTMLEditor&, const Element&, const Element&, int32_t aNamespaceID,
        const nsAtom& aAttrName, nsString&) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_widget_hed_copy_except_id(
+                 aNamespaceID, kNameSpaceID_None,
+                 &aAttrName == nsGkAtoms::id ? 1 : 0) != 0;
+#else
       return aNamespaceID != kNameSpaceID_None || &aAttrName != nsGkAtoms::id;
+#endif
     };
 MOZ_RUNINIT HTMLEditor::AttributeFilter HTMLEditor::CopyAllAttributesExceptDir =
     [](HTMLEditor&, const Element&, const Element&, int32_t aNamespaceID,
        const nsAtom& aAttrName, nsString&) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_widget_hed_copy_except_dir(
+                 aNamespaceID, kNameSpaceID_None,
+                 &aAttrName == nsGkAtoms::dir ? 1 : 0) != 0;
+#else
       return aNamespaceID != kNameSpaceID_None || &aAttrName != nsGkAtoms::dir;
+#endif
     };
 MOZ_RUNINIT HTMLEditor::AttributeFilter
     HTMLEditor::CopyAllAttributesExceptIdAndDir =
         [](HTMLEditor&, const Element&, const Element&, int32_t aNamespaceID,
            const nsAtom& aAttrName, nsString&) {
+#ifdef MOZ_FIREBLOOD_GECKO
+          return fb_widget_hed_copy_except_id_dir(
+                     aNamespaceID, kNameSpaceID_None,
+                     &aAttrName == nsGkAtoms::id ? 1 : 0,
+                     &aAttrName == nsGkAtoms::dir ? 1 : 0) != 0;
+#else
           return !(
               aNamespaceID == kNameSpaceID_None &&
               (&aAttrName == nsGkAtoms::id || &aAttrName == nsGkAtoms::dir));
+#endif
         };
 
 HTMLEditor::HTMLEditor(const Document& /*aDocument*/)
@@ -261,7 +292,11 @@ HTMLEditor::HTMLEditor(const Document& /*aDocument*/)
 HTMLEditor::~HTMLEditor() {
   mPendingStylesToApplyToNewContent = nullptr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed_disabled_links(mDisabledLinkHandling ? 1 : 0) != 0) {
+#else
   if (mDisabledLinkHandling) {
+#endif
     if (Document* doc = GetDocument()) {
       doc->SetLinkHandlingEnabled(mOldLinkHandlingEnabled);
     }
@@ -342,7 +377,11 @@ nsresult HTMLEditor::Init(Document& aDocument,
   mComposerCommandsUpdater = &aComposerCommandsUpdater;
 
   RefPtr<PresShell> presShell = aDocument.GetPresShell();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hed_has_pres_shell(presShell ? 1 : 0) == 0)) {
+#else
   if (NS_WARN_IF(!presShell)) {
+#endif
     return NS_ERROR_FAILURE;
   }
   nsresult rv = InitInternal(aDocument, nullptr, *presShell, aFlags);
@@ -354,12 +393,20 @@ nsresult HTMLEditor::Init(Document& aDocument,
   // Init mutation observer
   aDocument.AddMutationObserverUnlessExists(this);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed_has_root(mRootElement ? 1 : 0) == 0) {
+#else
   if (!mRootElement) {
+#endif
     UpdateRootElement();
   }
 
   // disable Composer-only features
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed_is_mail_editor(IsMailEditor() ? 1 : 0) != 0) {
+#else
   if (IsMailEditor()) {
+#endif
     DebugOnly<nsresult> rvIgnored = SetAbsolutePositioningEnabled(false);
     NS_WARNING_ASSERTION(
         NS_SUCCEEDED(rvIgnored),
@@ -375,7 +422,13 @@ nsresult HTMLEditor::Init(Document& aDocument,
   if (NS_WARN_IF(!document)) {
     return NS_ERROR_FAILURE;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed_should_disable_links(
+          IsPlaintextMailComposer() ? 1 : 0,
+          IsInteractionAllowed() ? 1 : 0) != 0) {
+#else
   if (!IsPlaintextMailComposer() && !IsInteractionAllowed()) {
+#endif
     mDisabledLinkHandling = true;
     mOldLinkHandlingEnabled = document->LinkHandlingEnabled();
     document->SetLinkHandlingEnabled(false);
