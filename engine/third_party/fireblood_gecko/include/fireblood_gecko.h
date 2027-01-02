@@ -14011,6 +14011,59 @@ uint32_t fb_dom_dir_next_codepoint_u16(
     uint64_t src_len,
     uint64_t start_idx,
     uint64_t *out_end_idx);
+/* ---------- GARGO Wave 8: PLDHash / Snappy / nsID / Unichar / LangScript ---------- */
+
+int32_t fb_xpcom_pld_match_slot_keyhash(
+    uint32_t slot_hash,
+    uint32_t key_hash);
+
+uint32_t fb_xpcom_pld_next_probe_idx(
+    uint32_t hash1,
+    uint32_t hash2,
+    uint32_t size_mask);
+
+int32_t fb_xpcom_pld_should_shrink(
+    uint32_t removed,
+    uint32_t entry_count,
+    uint32_t capacity,
+    uint32_t min_cap,
+    uint32_t min_load);
+
+int32_t fb_xpcom_pld_grow_delta_log2(
+    uint32_t removed,
+    uint32_t capacity);
+
+int32_t fb_xpcom_pld_is_live_hash(
+    uint32_t slot_hash);
+
+uint32_t fb_xpcom_pld_next_slot_masked(
+    uint32_t idx,
+    uint32_t mask);
+
+int32_t fb_xpcom_snappy_header_ok(
+    uint64_t source_len,
+    uint64_t hdr_len);
+
+uint64_t fb_xpcom_snappy_max_frame_len(
+    uint64_t hdr_len,
+    uint64_t crc_len,
+    uint64_t max_comp_len);
+
+int32_t fb_xpcom_nsid_stamp_uuid_v4(
+    uint16_t m2,
+    uint8_t m3_0,
+    uint16_t *out_m2,
+    uint8_t *out_m3_0);
+
+int32_t fb_xpcom_nsid_is_valid_len(
+    uint64_t len);
+
+int32_t fb_xpcom_unichar_is_ascii(
+    uint32_t ch);
+
+int32_t fb_xpcom_lang_script_group_id(
+    const uint8_t *ptr,
+    uint64_t len);
 
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");

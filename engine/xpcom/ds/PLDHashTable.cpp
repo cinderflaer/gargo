@@ -226,7 +226,11 @@ void PLDHashTable::Hash2(PLDHashNumber aHash0, uint32_t& aHash2Out,
 // Match an entry's mKeyHash against an unstored one computed from a key.
 /* static */
 bool PLDHashTable::MatchSlotKeyhash(Slot& aSlot, const PLDHashNumber aKeyHash) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_pld_match_slot_keyhash(aSlot.KeyHash(), aKeyHash) != 0;
+#else
   return (aSlot.KeyHash() & ~kCollisionFlag) == aKeyHash;
+#endif
 }
 
 // Compute the address of the indexed entry in table.
@@ -347,8 +351,12 @@ MOZ_ALWAYS_INLINE auto PLDHashTable::SearchTable(const void* aKey,
       }
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    hash1 = fb_xpcom_pld_next_probe_idx(hash1, hash2, sizeMask);
+#else
     hash1 -= hash2;
     hash1 &= sizeMask;
+#endif
 
     slot = SlotForIndex(hash1);
     if (slot.IsFree()) {
@@ -400,8 +408,12 @@ MOZ_ALWAYS_INLINE auto PLDHashTable::FindFreeSlot(PLDHashNumber aKeyHash) const
     MOZ_ASSERT(!slot.IsRemoved());
     slot.MarkColliding();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    hash1 = fb_xpcom_pld_next_probe_idx(hash1, hash2, sizeMask);
+#else
     hash1 -= hash2;
     hash1 &= sizeMask;
+#endif
 
     slot = SlotForIndex(hash1);
     if (slot.IsFree()) {
@@ -582,8 +594,13 @@ void PLDHashTable::RawRemove(Slot& aSlot) {
 // already.
 void PLDHashTable::ShrinkIfAppropriate() {
   uint32_t capacity = Capacity();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_pld_should_shrink(mRemovedCount, mEntryCount, capacity,
+                                 kMinCapacity, MinLoad(capacity)) != 0) {
+#else
   if (mRemovedCount >= capacity >> 2 ||
       (capacity > kMinCapacity && mEntryCount <= MinLoad(capacity))) {
+#endif
     uint32_t log2;
     std::tie(capacity, log2) = BestCapacity(mEntryCount);
 
@@ -633,10 +650,14 @@ mozilla::Maybe<PLDHashTable::EntryHandle> PLDHashTable::MakeEntryHandle(
   uint32_t capacity = Capacity();
   if (mEntryCount + mRemovedCount >= MaxLoad(capacity)) {
     // Compress if a quarter or more of all entries are removed.
+#ifdef MOZ_FIREBLOOD_GECKO
+    int deltaLog2 = fb_xpcom_pld_grow_delta_log2(mRemovedCount, capacity);
+#else
     int deltaLog2 = 1;
     if (mRemovedCount >= capacity >> 2) {
       deltaLog2 = 0;
     }
+#endif
 
     // Grow or compress the table. If ChangeTable() fails, allow overloading up
     // to the secondary max. Once we hit the secondary max, return null.
@@ -849,8 +870,13 @@ MOZ_ALWAYS_INLINE void PLDHashTable::Iterator::MoveToNextLiveEntry() {
   uint32_t slotIndex = p - hashes;
 
   do {
+#ifdef MOZ_FIREBLOOD_GECKO
+    slotIndex = fb_xpcom_pld_next_slot_masked(slotIndex, mask);
+  } while (fb_xpcom_pld_is_live_hash(hashes[slotIndex]) == 0);
+#else
     slotIndex = (slotIndex + 1) & mask;
   } while (!Slot::IsLiveHash(hashes[slotIndex]));
+#endif
 
   // slotIndex now indicates where a live slot is. Rematerialize the entry
   // and the slot.

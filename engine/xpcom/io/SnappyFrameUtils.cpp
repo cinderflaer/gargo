@@ -107,9 +107,17 @@ using mozilla::LittleEndian;
 nsresult SnappyFrameUtils::WriteStreamIdentifier(char* aDest,
                                                  size_t aDestLength,
                                                  size_t* aBytesWrittenOut) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_snappy_header_ok(
+                     aDestLength, kHeaderLength + kStreamIdentifierDataLength) ==
+                 0)) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+#else
   if (NS_WARN_IF(aDestLength < (kHeaderLength + kStreamIdentifierDataLength))) {
     return NS_ERROR_NOT_AVAILABLE;
   }
+#endif
 
   WriteChunkType(aDest, StreamIdentifier);
   aDest[1] = 0x06;  // Data length
@@ -173,9 +181,16 @@ nsresult SnappyFrameUtils::ParseHeader(const char* aSource,
                                        size_t aSourceLength,
                                        ChunkType* aTypeOut,
                                        size_t* aDataLengthOut) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_snappy_header_ok(aSourceLength, kHeaderLength) ==
+                 0)) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+#else
   if (NS_WARN_IF(aSourceLength < kHeaderLength)) {
     return NS_ERROR_NOT_AVAILABLE;
   }
+#endif
 
   *aTypeOut = ReadChunkType(aSource[0]);
   *aDataLengthOut = ReadUInt24(aSource + kChunkTypeLength);
@@ -278,6 +293,10 @@ nsresult SnappyFrameUtils::ParseCompressedData(char* aDest, size_t aDestLength,
 
 // static
 size_t SnappyFrameUtils::MaxCompressedBufferLength(size_t aSourceLength) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<size_t>(fb_xpcom_snappy_max_frame_len(
+      kHeaderLength, kCRCLength, snappy::MaxCompressedLength(aSourceLength)));
+#else
   CheckedInt<size_t> neededLength = kHeaderLength;
   neededLength += kCRCLength;
   neededLength += snappy::MaxCompressedLength(aSourceLength);
@@ -285,6 +304,7 @@ size_t SnappyFrameUtils::MaxCompressedBufferLength(size_t aSourceLength) {
     return SIZE_MAX;
   }
   return neededLength.value();
+#endif
 }
 
 }  // namespace detail

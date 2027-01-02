@@ -171,7 +171,11 @@ void ToUpperCase(const nsAString& aSource, nsAString& aDest) {
 #ifdef MOZILLA_INTERNAL_API
 
 uint32_t ToFoldedCase(uint32_t aChar) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_unichar_is_ascii(aChar) != 0) return gASCIIToLower[aChar];
+#else
   if (IS_ASCII(aChar)) return gASCIIToLower[aChar];
+#endif
   return unicode::GetFoldedcase(aChar);
 }
 
@@ -195,9 +199,15 @@ void ToFoldedCase(const char16_t* aIn, char16_t* aOut, size_t aLen) {
 }
 
 uint32_t ToNaked(uint32_t aChar) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_unichar_is_ascii(aChar) != 0) {
+    return aChar;
+  }
+#else
   if (IS_ASCII(aChar)) {
     return aChar;
   }
+#endif
   return unicode::GetNaked(aChar);
 }
 

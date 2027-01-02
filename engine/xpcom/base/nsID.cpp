@@ -22,10 +22,17 @@
   MOZ_ASSERT(aBuffer);
 
   // Bounds check that we can safely truncate size_t `aLength` to an int.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_nsid_is_valid_len(aLength) == 0) {
+    MOZ_ASSERT_UNREACHABLE("Bad aLength");
+    return false;
+  }
+#else
   if (aLength == 0 || aLength > INT_MAX) {
     MOZ_ASSERT_UNREACHABLE("Bad aLength");
     return false;
   }
+#endif
   int len = static_cast<int>(aLength);
 
   // Only try to use NSS on the main thread.
@@ -55,6 +62,9 @@ nsresult nsID::GenerateUUIDInPlace(nsID& aId) {
     return NS_ERROR_NOT_AVAILABLE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  fb_xpcom_nsid_stamp_uuid_v4(aId.m2, aId.m3[0], &aId.m2, &aId.m3[0]);
+#else
   // Put in the version
   aId.m2 &= 0x0fff;
   aId.m2 |= 0x4000;
@@ -62,6 +72,7 @@ nsresult nsID::GenerateUUIDInPlace(nsID& aId) {
   // Put in the variant
   aId.m3[0] &= 0x3f;
   aId.m3[0] |= 0x80;
+#endif
 
   return NS_OK;
 }

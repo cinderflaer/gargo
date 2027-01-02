@@ -14,6 +14,9 @@
 #include "MainThreadUtils.h"
 
 #include <mutex>  // for call_once
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using mozilla::intl::OSPreferences;
@@ -221,8 +224,17 @@ nsStaticAtom* nsLanguageAtomService::GetUncachedLanguageGroup(
         return nsGkAtoms::Taiwanese;
       }
       // Search list of known script subtags that map to langGroup codes.
-      size_t foundIndex;
       Span<const char> scriptAsSpan = loc.Script().Span();
+#ifdef MOZ_FIREBLOOD_GECKO
+      int32_t foundIndex = fb_xpcom_lang_script_group_id(
+          reinterpret_cast<const uint8_t*>(scriptAsSpan.data()),
+          scriptAsSpan.size());
+      if (foundIndex >= 0 &&
+          static_cast<size_t>(foundIndex) < std::size(kScriptLangGroup)) {
+        return kScriptLangGroup[foundIndex].mAtom;
+      }
+#else
+      size_t foundIndex;
       nsDependentCSubstring script(scriptAsSpan.data(), scriptAsSpan.size());
       if (BinarySearchIf(
               kScriptLangGroup, 0, std::size(kScriptLangGroup),
@@ -232,6 +244,7 @@ nsStaticAtom* nsLanguageAtomService::GetUncachedLanguageGroup(
               &foundIndex)) {
         return kScriptLangGroup[foundIndex].mAtom;
       }
+#endif
       // Script subtag was not recognized (includes "Hani"); check the language
       // subtag for CJK possibilities so that we'll prefer the appropriate font
       // rather than falling back to the browser's hardcoded preference.
