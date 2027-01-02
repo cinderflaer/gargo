@@ -84,13 +84,23 @@ nsScanner::nsScanner(nsIURI* aURI) : mURI(aURI), mIncremental(true) {
 
 nsresult nsScanner::SetDocumentCharset(NotNull<const Encoding*> aEncoding,
                                        int32_t aSource) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_scan_lower_prio(aSource, mCharsetSource) != 0u)  // priority is lower
+#else
   if (aSource < mCharsetSource)  // priority is lower than the current one
+#endif
     return NS_OK;
 
   mCharsetSource = aSource;
   nsCString charsetName;
   aEncoding->Name(charsetName);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_scan_charset_same(!mCharset.IsEmpty() ? 1u : 0u,
+                                 charsetName.Equals(mCharset) ? 1u : 0u) !=
+      0u) {
+#else
   if (!mCharset.IsEmpty() && charsetName.Equals(mCharset)) {
+#endif
     return NS_OK;  // no difference, don't change it
   }
 
@@ -123,7 +133,11 @@ nsScanner::~nsScanner() { MOZ_COUNT_DTOR(nsScanner); }
  *  @return
  */
 void nsScanner::RewindToMark(void) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_scan_has_buf(mSlidingBuffer ? 1u : 0u) != 0u) {
+#else
   if (mSlidingBuffer) {
+#endif
     mCurrentPosition = mMarkPosition;
   }
 }
@@ -194,10 +208,18 @@ nsresult nsScanner::Append(const nsAString& aBuffer) {
  */
 nsresult nsScanner::Append(const char* aBuffer, uint32_t aLen) {
   nsresult res = NS_OK;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_scan_has_decoder(mUnicodeDecoder ? 1u : 0u) != 0u) {
+#else
   if (mUnicodeDecoder) {
+#endif
     mozilla::CheckedInt<size_t> needed =
         mUnicodeDecoder->MaxUTF16BufferLength(aLen);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_scan_is_valid_int(needed.isValid() ? 1u : 0u) == 0u) {
+#else
     if (!needed.isValid()) {
+#endif
       return NS_ERROR_OUT_OF_MEMORY;
     }
     mozilla::CheckedInt<uint32_t> allocLen(
@@ -223,6 +245,13 @@ nsresult nsScanner::Append(const char* aBuffer, uint32_t aLen) {
     MOZ_ASSERT(result != mozilla::kOutputFull);
     MOZ_ASSERT(read <= aLen);
     MOZ_ASSERT(written <= needed.value());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_scan_need_xml_illegal(
+            static_cast<uint32_t>(result),
+            static_cast<uint32_t>(mozilla::kInputEmpty)) != 0u) {
+      unichars[written++] = fb_xpcom_scan_xml_illegal_u16();
+    }
+#else
     if (result != mozilla::kInputEmpty) {
       // Since about:blank is empty, this line runs only for XML. Use a
       // character that's illegal in XML instead of U+FFFD in order to make
@@ -230,6 +259,7 @@ nsresult nsScanner::Append(const char* aBuffer, uint32_t aLen) {
       // expat will stop here anyway.
       unichars[written++] = 0xFFFF;
     }
+#endif
     buffer->SetDataLength(written);
     // Don't propagate return code of unicode decoder
     // since it doesn't reflect on our success or failure

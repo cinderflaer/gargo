@@ -32,7 +32,11 @@ nsHTMLTags::TagAtomHash* nsHTMLTags::gTagAtomTable;
 
 // static
 nsresult nsHTMLTags::AddRefTable(void) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_htmltags_is_first_addref(gTableRefCount++) != 0u) {
+#else
   if (gTableRefCount++ == 0) {
+#endif
     NS_ASSERTION(!gTagTable && !gTagAtomTable, "pre existing hash!");
 
     gTagTable = new TagStringHash(64);
@@ -83,7 +87,11 @@ nsresult nsHTMLTags::AddRefTable(void) {
 
 // static
 void nsHTMLTags::ReleaseTable(void) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_htmltags_is_last_release(--gTableRefCount) != 0u) {
+#else
   if (0 == --gTableRefCount) {
+#endif
     delete gTagTable;
     delete gTagAtomTable;
     gTagTable = nullptr;
@@ -95,7 +103,12 @@ void nsHTMLTags::ReleaseTable(void) {
 nsHTMLTag nsHTMLTags::StringTagToId(const nsAString& aTagName) {
   uint32_t length = aTagName.Length();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_htmltags_len_too_long(length, fb_xpcom_htmltags_max_len()) !=
+      0u) {
+#else
   if (length > NS_HTMLTAG_NAME_MAX_LENGTH) {
+#endif
     return eHTMLTag_userdefined;
   }
 

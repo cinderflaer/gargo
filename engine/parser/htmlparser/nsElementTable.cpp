@@ -211,17 +211,32 @@ bool nsHTMLElement::IsBlock(nsHTMLTag aId) {
 }
 
 bool nsHTMLElement::IsNonContainer(const nsINode& aNode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isHtml = aNode.IsHTMLElement();
+  const bool isCont =
+      isHtml &&
+      IsContainer(aNode.NodeInfo()->HTMLTag().valueOr(eHTMLTag_userdefined));
+  return fb_xpcom_elem_is_non_container(isHtml ? 1u : 0u, isCont ? 1u : 0u) !=
+         0u;
+#else
   return aNode.IsHTMLElement() &&
          !IsContainer(
              aNode.NodeInfo()->HTMLTag().valueOr(eHTMLTag_userdefined));
+#endif
 }
 
 #ifdef DEBUG
 void CheckElementTable() {
   for (nsHTMLTag t = eHTMLTag_unknown; t <= eHTMLTag_userdefined;
        t = nsHTMLTag(t + 1)) {
+#  ifdef MOZ_FIREBLOOD_GECKO
+    MOZ_ASSERT(fb_xpcom_elem_tag_eq(static_cast<uint32_t>(gHTMLElements[t].mTagID),
+                                    static_cast<uint32_t>(t)) != 0u,
+               "gHTMLElements entries does match tag list.");
+#  else
     MOZ_ASSERT(gHTMLElements[t].mTagID == t,
                "gHTMLElements entries does match tag list.");
+#  endif
   }
 }
 #endif

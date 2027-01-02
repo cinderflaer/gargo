@@ -21,7 +21,11 @@ nsScannerBufferList::Buffer* nsScannerBufferList::AllocBufferFromString(
   uint32_t len = aString.Length();
   Buffer* buf = AllocBuffer(len);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sstr_has_buf(buf ? 1u : 0u) != 0u) {
+#else
   if (buf) {
+#endif
     nsAString::const_iterator source;
     aString.BeginReading(source);
     nsCharTraits<char16_t>::copy(buf->DataStart(), source.get(), len);
@@ -87,8 +91,16 @@ void nsScannerBufferList::SplitBuffer(const Position& pos) {
 }
 
 void nsScannerBufferList::DiscardUnreferencedPrefix(Buffer* aBuf) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sstr_is_head(aBuf == Head() ? 1u : 0u) != 0u) {
+    while (fb_xpcom_sstr_can_discard(mBuffers.isEmpty() ? 1u : 0u,
+                                     (!mBuffers.isEmpty() && Head()->IsInUse())
+                                         ? 1u
+                                         : 0u) != 0u) {
+#else
   if (aBuf == Head()) {
     while (!mBuffers.isEmpty() && !Head()->IsInUse()) {
+#endif
       Buffer* buffer = Head();
       buffer->remove();
       free(buffer);
@@ -99,7 +111,11 @@ void nsScannerBufferList::DiscardUnreferencedPrefix(Buffer* aBuf) {
 size_t nsScannerBufferList::Position::Distance(const Position& aStart,
                                                const Position& aEnd) {
   size_t result = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sstr_same_buf(aStart.mBuffer == aEnd.mBuffer ? 1u : 0u) != 0u) {
+#else
   if (aStart.mBuffer == aEnd.mBuffer) {
+#endif
     result = aEnd.mPosition - aStart.mPosition;
   } else {
     result = aStart.mBuffer->DataEnd() - aStart.mPosition;
@@ -187,7 +203,12 @@ nsScannerIterator& nsScannerSubstring::EndReading(
 
 bool nsScannerSubstring::GetNextFragment(nsScannerFragment& frag) const {
   // check to see if we are at the end of the buffer list
-  if (frag.mBuffer == mEnd.mBuffer) return false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sstr_at_end(frag.mBuffer == mEnd.mBuffer ? 1u : 0u) != 0u)
+#else
+  if (frag.mBuffer == mEnd.mBuffer)
+#endif
+    return false;
 
   frag.mBuffer = frag.mBuffer->getNext();
 
@@ -206,7 +227,12 @@ bool nsScannerSubstring::GetNextFragment(nsScannerFragment& frag) const {
 
 bool nsScannerSubstring::GetPrevFragment(nsScannerFragment& frag) const {
   // check to see if we are at the beginning of the buffer list
-  if (frag.mBuffer == mStart.mBuffer) return false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sstr_at_start(frag.mBuffer == mStart.mBuffer ? 1u : 0u) != 0u)
+#else
+  if (frag.mBuffer == mStart.mBuffer)
+#endif
+    return false;
 
   frag.mBuffer = frag.mBuffer->getPrevious();
 
@@ -236,7 +262,13 @@ nsScannerString::nsScannerString(Buffer* aBuf) {
 
 void nsScannerString::AppendBuffer(Buffer* aBuf) {
   mBufferList->Append(aBuf);
+#ifdef MOZ_FIREBLOOD_GECKO
+  mLength = static_cast<size_t>(
+      fb_xpcom_sstr_add_len(static_cast<uint64_t>(mLength),
+                            static_cast<uint64_t>(aBuf->DataLength())));
+#else
   mLength += aBuf->DataLength();
+#endif
 
   mEnd.mBuffer = aBuf;
   mEnd.mPosition = aBuf->DataEnd();

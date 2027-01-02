@@ -23092,6 +23092,38 @@ uint8_t fb_xpcom_tok_can_read_char(uint8_t has_in, uint8_t at_end);
 uint8_t fb_xpcom_tok_phrase_step_eq(uint8_t type_eq, uint8_t frag_eq);
 uint8_t fb_xpcom_tok_is_at_end(uint8_t at_end);
 
+/* GARGO Wave 29 (parser/htmlparser, xpcom/io): */
+uint8_t fb_xpcom_elem_is_non_container(uint8_t is_html, uint8_t is_container);
+uint8_t fb_xpcom_elem_tag_eq(uint32_t a, uint32_t b);
+uint32_t fb_xpcom_htmltags_max_len(void);
+uint8_t fb_xpcom_htmltags_len_too_long(uint32_t len, uint32_t max_len);
+uint8_t fb_xpcom_htmltags_is_first_addref(int32_t prev_count);
+uint8_t fb_xpcom_htmltags_is_last_release(int32_t new_count);
+uint8_t fb_xpcom_scan_lower_prio(int32_t src, int32_t cur);
+uint8_t fb_xpcom_scan_charset_same(uint8_t not_empty, uint8_t equals);
+uint8_t fb_xpcom_scan_has_buf(uint8_t has_buf);
+uint8_t fb_xpcom_scan_is_valid_int(uint8_t is_valid);
+uint8_t fb_xpcom_scan_need_xml_illegal(uint32_t res, uint32_t input_empty);
+uint8_t fb_xpcom_scan_has_decoder(uint8_t has_dec);
+uint16_t fb_xpcom_scan_xml_illegal_u16(void);
+uint8_t fb_xpcom_sstr_has_buf(uint8_t has_buf);
+uint8_t fb_xpcom_sstr_same_buf(uint8_t same);
+uint8_t fb_xpcom_sstr_is_head(uint8_t is_head);
+uint8_t fb_xpcom_sstr_can_discard(uint8_t is_empty, uint8_t in_use);
+uint8_t fb_xpcom_sstr_at_end(uint8_t same_end);
+uint8_t fb_xpcom_sstr_at_start(uint8_t same_start);
+uint64_t fb_xpcom_sstr_add_len(uint64_t cur_len, uint64_t delta);
+uint8_t fb_xpcom_ppipe_valid_buf_size(uint32_t buf_size);
+uint32_t fb_xpcom_ppipe_close_status(uint8_t ok, uint32_t status, uint32_t closed_rv);
+uint8_t fb_xpcom_ppipe_has_pending(uint8_t has_p);
+uint8_t fb_xpcom_ppipe_is_failed(uint8_t failed);
+uint8_t fb_xpcom_ppipe_has_callback(uint8_t has_cb);
+uint8_t fb_xpcom_ppipe_has_target(uint8_t has_t);
+uint8_t fb_xpcom_ppipe_skip_advance(uint8_t closing, uint8_t has_handle, uint8_t failed);
+uint8_t fb_xpcom_ppipe_busy_or_avail(uint8_t has_pending, uint32_t avail);
+uint8_t fb_xpcom_ppipe_can_close(uint8_t internal, uint8_t processing);
+uint8_t fb_xpcom_ppipe_is_not_io_thread(uint8_t on_io);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

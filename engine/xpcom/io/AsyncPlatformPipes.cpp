@@ -121,7 +121,12 @@ PlatformPipeLink::PlatformPipeLink(UniqueFileHandle aHandle,
       mHandle(std::move(aHandle)),
       mBuffer(std::make_unique<char[]>(aBufferSize)),
       mBufferSize(aBufferSize) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_xpcom_ppipe_valid_buf_size(aBufferSize) != 0u,
+             "invalid buffer size");
+#else
   MOZ_ASSERT(aBufferSize > 1, "invalid buffer size");
+#endif
   MOZ_ASSERT(mHandle, "invalid handle");
 
 #if defined(DEBUG) && !defined(XP_WIN)
@@ -135,20 +140,39 @@ PlatformPipeLink::PlatformPipeLink(UniqueFileHandle aHandle,
 
 already_AddRefed<PlatformPipeLink> PlatformPipeLink::TakePending() {
   RefPtr<PlatformPipeLink> pending = mPending.forget();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ppipe_has_pending(pending ? 1u : 0u) != 0u) {
+#else
   if (pending) {
+#endif
     mPendingCV.NotifyAll();
   }
   return pending.forget();
 }
 
 void PlatformPipeLink::Close(nsresult aStatus, bool aInternal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_RELEASE_ASSERT(
+      fb_xpcom_ppipe_is_not_io_thread(mIOThread.IsOnCurrentThread() ? 1u : 0u) !=
+          0u,
+      "Close may deadlock if called on the IO thread");
+#else
   MOZ_RELEASE_ASSERT(!mIOThread.IsOnCurrentThread(),
                      "Close may deadlock if called on the IO thread");
+#endif
 
   MutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_RELEASE_ASSERT(
+      fb_xpcom_ppipe_can_close(aInternal ? 1u : 0u,
+                               mProcessingSegment ? 1u : 0u) != 0u,
+      "Cannot close pipe during ReadSegments callback");
+  if (fb_xpcom_ppipe_is_failed(NS_FAILED(mStatus) ? 1u : 0u) != 0u) {
+#else
   MOZ_RELEASE_ASSERT(aInternal || !mProcessingSegment,
                      "Cannot close pipe during ReadSegments callback");
   if (NS_FAILED(mStatus)) {
+#endif
     return;
   }
 
@@ -190,7 +214,13 @@ void PlatformPipeLink::Close(nsresult aStatus, bool aInternal) {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mStatus = static_cast<nsresult>(fb_xpcom_ppipe_close_status(
+      NS_SUCCEEDED(aStatus) ? 1u : 0u, static_cast<uint32_t>(aStatus),
+      static_cast<uint32_t>(NS_BASE_STREAM_CLOSED)));
+#else
   mStatus = NS_SUCCEEDED(aStatus) ? NS_BASE_STREAM_CLOSED : aStatus;
+#endif
   DispatchNotify();
 
   // NOTE: Make sure we've closed the handle synchronously here, as callers rely
@@ -219,10 +249,18 @@ void PlatformPipeLink::DispatchPipeError(nsresult aStatus) {
 void PlatformPipeLink::DispatchNotify() {
   nsCOMPtr<nsIRunnable> callback = mCallback.forget();
   nsCOMPtr<nsIEventTarget> target = mCallbackTarget.forget();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ppipe_has_callback(callback ? 1u : 0u) == 0u) {
+#else
   if (!callback) {
+#endif
     return;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ppipe_has_target(target ? 1u : 0u) != 0u) {
+#else
   if (target) {
+#endif
     target->Dispatch(callback.forget());
   } else {
     NS_DispatchBackgroundTask(callback.forget());
@@ -237,13 +275,22 @@ void PlatformPipeLink::AdvanceIO() {
 void PlatformPipeLink::AdvanceIOLocked() {
   // If we've closed, or are in the process of closing, our PlatformPipeLink,
   // don't start any new I/O operations.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ppipe_skip_advance(mClosing ? 1u : 0u, mHandle ? 1u : 0u,
+                                  NS_FAILED(mStatus) ? 1u : 0u) != 0u) {
+#else
   if (mClosing || !mHandle || NS_FAILED(mStatus)) {
+#endif
     return;
   }
 
   // We still have outstanding I/O, or our buffer already has data waiting to
   // be consumed. Either way, don't start new I/O.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ppipe_busy_or_avail(mPending ? 1u : 0u, mAvailable) != 0u) {
+#else
   if (mPending || mAvailable) {
+#endif
     return;
   }
 
