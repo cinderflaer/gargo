@@ -3240,9 +3240,29 @@ NS_IMETHODIMP nsExternalHelperAppService::GetTypeFromFile(
     }
   }
 
-  if (fileExt.IsEmpty()) return NS_ERROR_FAILURE;
-
-  return GetTypeFromExtension(fileExt, aContentType);
+  if (!fileExt.IsEmpty()) {
+    nsresult extRv = GetTypeFromExtension(fileExt, aContentType);
+    if (NS_SUCCEEDED(extRv)) {
+      return extRv;
+    }
+  }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fileName.IsEmpty()) {
+    NS_ConvertUTF16toUTF8 leafUtf8(fileName);
+    uint8_t fbMimeBuf[256];
+    uint64_t fbMimeLen = 0;
+    if (fb_mguess_from_path(
+            reinterpret_cast<const uint8_t*>(leafUtf8.BeginReading()),
+            static_cast<uint64_t>(leafUtf8.Length()), fbMimeBuf,
+            sizeof(fbMimeBuf), &fbMimeLen) == 1 &&
+        fbMimeLen > 0 && fbMimeLen <= sizeof(fbMimeBuf)) {
+      aContentType.Assign(reinterpret_cast<const char*>(fbMimeBuf),
+                          static_cast<size_t>(fbMimeLen));
+      return NS_OK;
+    }
+  }
+#endif
+  return NS_ERROR_FAILURE;
 }
 
 nsresult nsExternalHelperAppService::FillMIMEInfoForMimeTypeFromExtras(

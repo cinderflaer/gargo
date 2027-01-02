@@ -467,6 +467,15 @@ void nsUnknownDecoder::DetermineContentType(nsIRequest* aRequest) {
   if (testData && testDataLen > 0) {
     uint8_t fbMimeBuf[128];
     uint64_t fbMimeLen = 0;
+    if (fb_mime_sniff_image(reinterpret_cast<const uint8_t*>(testData),
+                            testDataLen, fbMimeBuf, sizeof(fbMimeBuf),
+                            &fbMimeLen) == 1 &&
+        fbMimeLen > 0 && fbMimeLen < sizeof(fbMimeBuf)) {
+      MutexAutoLock lock(mMutex);
+      mContentType.Assign(reinterpret_cast<const char*>(fbMimeBuf),
+                          static_cast<size_t>(fbMimeLen));
+      return;
+    }
     if (fb_mime_sniff_unknown(reinterpret_cast<const uint8_t*>(testData),
                               testDataLen, 0, fbMimeBuf, sizeof(fbMimeBuf),
                               &fbMimeLen) == 1 &&

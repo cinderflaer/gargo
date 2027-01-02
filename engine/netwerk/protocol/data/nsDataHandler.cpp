@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsDataHandler.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include "DefaultURI.h"
 #include "mozilla/StaticPrefs_network.h"
@@ -237,16 +240,26 @@ nsresult nsDataHandler::ParseURI(const nsACString& aSpec,
   static constexpr auto kDataScheme = "data:"_ns;
 
   // move past "data:"
-  const char* pos = std::search(
-      aSpec.BeginReading(), aSpec.EndReading(), kDataScheme.BeginReading(),
-      kDataScheme.EndReading(),
-      [](const char a, const char b) { return ToLower(a) == ToLower(b); });
-  if (pos == aSpec.EndReading()) {
-    return NS_ERROR_MALFORMED_URI;
+  uint32_t scheme = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aSpec.Length() >= kDataScheme.Length() &&
+      fb_data_uri_is_data(
+          reinterpret_cast<const uint8_t*>(aSpec.BeginReading()),
+          static_cast<uint64_t>(kDataScheme.Length())) == 1) {
+    scheme = kDataScheme.Length();
+  } else
+#endif
+  {
+    const char* pos = std::search(
+        aSpec.BeginReading(), aSpec.EndReading(), kDataScheme.BeginReading(),
+        kDataScheme.EndReading(),
+        [](const char a, const char b) { return ToLower(a) == ToLower(b); });
+    if (pos == aSpec.EndReading()) {
+      return NS_ERROR_MALFORMED_URI;
+    }
+    scheme = pos - aSpec.BeginReading();
+    scheme += kDataScheme.Length();
   }
-
-  uint32_t scheme = pos - aSpec.BeginReading();
-  scheme += kDataScheme.Length();
 
   // Find the start of the hash ref if present.
   int32_t hash = aSpec.FindChar('#', scheme);

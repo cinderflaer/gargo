@@ -2760,6 +2760,26 @@ nsresult NS_GetFilenameFromDisposition(nsAString& aFilename,
                                        const nsACString& aDisposition) {
   aFilename.Truncate();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!aDisposition.IsEmpty() &&
+      aDisposition.Find("filename*") == kNotFound &&
+      aDisposition.FindChar('%') == kNotFound) {
+    uint8_t fbNameBuf[512];
+    uint64_t fbNameLen = 0;
+    if (fb_mime_parse_disposition(
+            reinterpret_cast<const uint8_t*>(aDisposition.BeginReading()),
+            static_cast<uint64_t>(aDisposition.Length()), fbNameBuf,
+            sizeof(fbNameBuf), &fbNameLen) == 1 &&
+        fbNameLen > 0 && fbNameLen <= sizeof(fbNameBuf)) {
+      CopyUTF8toUTF16(nsDependentCSubstring(
+                          reinterpret_cast<const char*>(fbNameBuf),
+                          static_cast<size_t>(fbNameLen)),
+                      aFilename);
+      return NS_OK;
+    }
+  }
+#endif
+
   nsresult rv;
   nsCOMPtr<nsIMIMEHeaderParam> mimehdrpar;
   mimehdrpar = mozilla::components::MimeHeaderParam::Service(&rv);
