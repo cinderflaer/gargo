@@ -13,6 +13,10 @@
 #include "cubeb-internal.h"
 #include "cubeb_utils.h"
 #include <algorithm>
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include <cassert>
 #include <climits>
 #include <cmath>
@@ -330,18 +334,32 @@ MixerContext::auto_matrix()
       sum += fabs(_matrix[out_i][in_i]);
       in_i++;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    maxcoef = fb_media_cubeb_max_coef(maxcoef, sum);
+#else
     maxcoef = std::max(maxcoef, sum);
+#endif
     out_i++;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  maxval = fb_media_cubeb_max_val(static_cast<uint32_t>(_format),
+                                  static_cast<uint32_t>(CUBEB_SAMPLE_S16NE),
+                                  static_cast<double>(INT_MAX));
+#else
   if (_format == CUBEB_SAMPLE_S16NE) {
     maxval = 1.0;
   } else {
     maxval = INT_MAX;
   }
+#endif
 
   // Normalize matrix if needed.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cubeb_need_norm(maxcoef, maxval) != 0) {
+#else
   if (maxcoef > maxval) {
+#endif
     maxcoef /= maxval;
     for (uint32_t i = 0; i < CHANNELS_MAX; i++)
       for (uint32_t j = 0; j < CHANNELS_MAX; j++) {
@@ -349,7 +367,13 @@ MixerContext::auto_matrix()
       }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cubeb_is_float32(
+          static_cast<uint32_t>(_format),
+          static_cast<uint32_t>(CUBEB_SAMPLE_FLOAT32NE)) != 0) {
+#else
   if (_format == CUBEB_SAMPLE_FLOAT32NE) {
+#endif
     for (uint32_t i = 0; i < FF_ARRAY_ELEMS(_matrix); i++) {
       for (uint32_t j = 0; j < FF_ARRAY_ELEMS(_matrix[0]); j++) {
         _matrix_flt[i][j] = _matrix[i][j];

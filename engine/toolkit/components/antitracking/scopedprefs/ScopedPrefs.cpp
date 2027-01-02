@@ -16,6 +16,10 @@
 #include "mozilla/dom/WindowGlobalParent.h"
 #include "nsIChannel.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 static mozilla::LazyLogModule gScopedPrefsLog("ScopedPrefs");
 
 namespace mozilla {
@@ -206,7 +210,13 @@ nsresult ScopedPrefs::GetBoolPrefScoped(const nsIScopedPrefs::Pref pref,
                                         bool* aValue) {
   MOZ_ASSERT(XRE_IsParentProcess());
   NS_ENSURE_ARG_POINTER(aBc);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_spref_invalid_bool(
+          static_cast<uint32_t>(pref),
+          static_cast<uint32_t>(nsIScopedPrefs::NUM_SCOPED_BOOL_PREFS)) != 0) {
+#else
   if (pref >= nsIScopedPrefs::NUM_SCOPED_BOOL_PREFS) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
   if (!mBoolPrefValue[pref].IsEmpty()) {
@@ -233,7 +243,13 @@ nsresult ScopedPrefs::SetBoolPrefScoped(const nsIScopedPrefs::Pref pref,
                                         bool aValue) {
   MOZ_ASSERT(XRE_IsParentProcess());
   NS_ENSURE_ARG_POINTER(aBc);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_spref_invalid_bool(
+          static_cast<uint32_t>(pref),
+          static_cast<uint32_t>(nsIScopedPrefs::NUM_SCOPED_BOOL_PREFS)) != 0) {
+#else
   if (pref >= nsIScopedPrefs::NUM_SCOPED_BOOL_PREFS) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
   nsAutoCString site;
@@ -256,7 +272,13 @@ nsresult ScopedPrefs::ClearScoped() {
 
 nsresult ScopedPrefs::ClearScopedPref(const nsIScopedPrefs::Pref pref) {
   MOZ_LOG(gScopedPrefsLog, LogLevel::Debug, ("ClearScopedPref: pref=%i", pref));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_spref_invalid_bool(
+          static_cast<uint32_t>(pref),
+          static_cast<uint32_t>(nsIScopedPrefs::NUM_SCOPED_BOOL_PREFS)) != 0) {
+#else
   if (pref >= nsIScopedPrefs::NUM_SCOPED_BOOL_PREFS) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
   mBoolPrefValue[pref].Clear();
@@ -277,7 +299,13 @@ nsresult ScopedPrefs::ClearScopedPrefByHost(const nsIScopedPrefs::Pref pref,
   MOZ_LOG(gScopedPrefsLog, LogLevel::Debug,
           ("ClearScopedPrefByHost: pref=%d, host=%s", pref,
            PromiseFlatCString(aHost).get()));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_spref_invalid_bool(
+          static_cast<uint32_t>(pref),
+          static_cast<uint32_t>(nsIScopedPrefs::NUM_SCOPED_BOOL_PREFS)) != 0) {
+#else
   if (pref >= nsIScopedPrefs::NUM_SCOPED_BOOL_PREFS) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
   mBoolPrefValue[pref].Remove(aHost);

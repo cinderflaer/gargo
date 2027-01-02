@@ -9,6 +9,10 @@
 #endif // NOMINMAX
 
 #include "cubeb_resampler.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "cubeb-speex-resampler.h"
 #include "cubeb_resampler_internal.h"
 #include "cubeb_utils.h"
@@ -38,7 +42,11 @@ to_speex_quality(cubeb_resampler_quality q)
 uint32_t
 min_buffered_audio_frame(uint32_t sample_rate)
 {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_cubeb_min_buf_frames(sample_rate);
+#else
   return sample_rate / 20;
+#endif
 }
 
 template <typename T>
@@ -193,6 +201,17 @@ cubeb_resampler_speex<T, InputProcessor, OutputProcessor>::fill_internal_output(
     got = data_callback(stream, user_ptr, nullptr, out_unprocessed,
                         output_frames_before_processing);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_cubeb_is_draining(
+            static_cast<int64_t>(got),
+            static_cast<int64_t>(output_frames_before_processing)) != 0) {
+      draining = true;
+
+      if (fb_media_cubeb_is_neg_frames(static_cast<int64_t>(got)) != 0) {
+        return got;
+      }
+    }
+#else
     if (got < output_frames_before_processing) {
       draining = true;
 
@@ -200,6 +219,7 @@ cubeb_resampler_speex<T, InputProcessor, OutputProcessor>::fill_internal_output(
         return got;
       }
     }
+#endif
 
     output_processor->written(got);
   }
@@ -231,7 +251,11 @@ cubeb_resampler_speex<T, InputProcessor, OutputProcessor>::fill_internal_input(
 
   /* resampled_frame_count == 0 happens if the resampler
    * doesn't have enough input frames buffered to produce 1 resampled frame. */
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cubeb_no_resampled(resampled_frame_count) != 0) {
+#else
   if (resampled_frame_count == 0) {
+#endif
     *input_frames_count = original_count;
     return original_count;
   }

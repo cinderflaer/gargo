@@ -13,6 +13,10 @@
 #include "nsString.h"
 #include "nsXULAppAPI.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 // The lock code generates a path that already includes the vendor name,
 // so this only needs to name the specific lock.
 #define UPDATE_LOCK_NAME_TOKEN "UpdateLock"
@@ -65,13 +69,26 @@ NS_IMETHODIMP nsUpdateSyncManager::Observe(nsISupports* aSubject,
 
 nsresult nsUpdateSyncManager::OpenLock(nsIFile* anAppFile) {
   nsresult rv;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_updsync_has_lock(
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(mLock)),
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(
+              MULTI_INSTANCE_LOCK_HANDLE_ERROR))) != 0) {
+#else
   if (mLock != MULTI_INSTANCE_LOCK_HANDLE_ERROR) {
+#endif
     // Lock is already open.
     return NS_OK;
   }
 
   // Our component registration should already have made sure of this.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_media_updsync_is_default_proc(
+                     static_cast<uint32_t>(XRE_GetProcessType()),
+                     static_cast<uint32_t>(GeckoProcessType_Default)) == 0)) {
+#else
   if (NS_WARN_IF(XRE_GetProcessType() != GeckoProcessType_Default)) {
+#endif
     return NS_OK;
   }
 
@@ -101,7 +118,14 @@ nsresult nsUpdateSyncManager::OpenLock(nsIFile* anAppFile) {
 }
 
 void nsUpdateSyncManager::ReleaseLock() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_updsync_has_lock(
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(mLock)),
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(
+              MULTI_INSTANCE_LOCK_HANDLE_ERROR))) == 0) {
+#else
   if (mLock == MULTI_INSTANCE_LOCK_HANDLE_ERROR) {
+#endif
     // Lock is already released.
     return;
   }
@@ -111,11 +135,24 @@ void nsUpdateSyncManager::ReleaseLock() {
 }
 
 NS_IMETHODIMP nsUpdateSyncManager::IsOtherInstanceRunning(bool* aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_media_updsync_is_default_proc(
+                     static_cast<uint32_t>(XRE_GetProcessType()),
+                     static_cast<uint32_t>(GeckoProcessType_Default)) == 0)) {
+#else
   if (NS_WARN_IF(XRE_GetProcessType() != GeckoProcessType_Default)) {
+#endif
     return NS_ERROR_SERVICE_NOT_AVAILABLE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_updsync_has_lock(
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(mLock)),
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(
+              MULTI_INSTANCE_LOCK_HANDLE_ERROR))) == 0) {
+#else
   if (mLock == MULTI_INSTANCE_LOCK_HANDLE_ERROR) {
+#endif
     return NS_ERROR_NOT_INITIALIZED;
   }
 

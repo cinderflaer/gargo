@@ -24137,6 +24137,23 @@ uint8_t fb_xpcom_var2_is_failed(uint8_t failed);
 uint32_t fb_xpcom_var2_dec_count(uint32_t count);
 uint8_t fb_xpcom_var2_is_int_class(int32_t num_class);
 
+/* --- GARGO Media/Toolkit/Docshell Wave 34 (15 O(1) pure helpers) --- */
+int32_t fb_media_spref_invalid_bool(uint32_t pref, uint32_t num_bool_prefs);
+int32_t fb_media_dap_sec_failed(int32_t status, int32_t sec_ok);
+int32_t fb_media_upddrv_read_empty(int32_t n);
+int32_t fb_media_upddrv_is_running(int64_t exited);
+int32_t fb_media_upddrv_is_wait_err(int64_t exited);
+int32_t fb_media_updsync_is_default_proc(uint32_t proc_type, uint32_t default_type);
+int32_t fb_media_updsync_has_lock(uint64_t lock_val, uint64_t err_val);
+double fb_media_cubeb_max_coef(double cur, double sum);
+double fb_media_cubeb_max_val(uint32_t fmt, uint32_t s16_fmt, double int_max);
+int32_t fb_media_cubeb_need_norm(double max_coef, double max_val);
+int32_t fb_media_cubeb_is_float32(uint32_t fmt, uint32_t f32_fmt);
+uint32_t fb_media_cubeb_min_buf_frames(uint32_t sample_rate);
+int32_t fb_media_cubeb_is_draining(int64_t got, int64_t needed);
+int32_t fb_media_cubeb_is_neg_frames(int64_t got);
+int32_t fb_media_cubeb_no_resampled(uint32_t count);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

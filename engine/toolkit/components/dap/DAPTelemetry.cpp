@@ -13,6 +13,10 @@
 #include "pk11pub.h"
 #include "ScopedNSSTypes.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 static mozilla::LazyLogModule sLogger("DAPTelemetry");
 #undef LOG
 #define LOG(...) MOZ_LOG(sLogger, mozilla::LogLevel::Debug, (__VA_ARGS__))
@@ -57,7 +61,12 @@ HpkeContext* dapSetupHpkeContextInternal(
     nsTArray<uint8_t>* aOutputEncapsulatedKey) {
   SECStatus status = PK11_HPKE_ValidateParameters(
       HpkeDhKemX25519Sha256, HpkeKdfHkdfSha256, HpkeAeadAes128Gcm);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dap_sec_failed(static_cast<int32_t>(status),
+                              static_cast<int32_t>(SECSuccess)) != 0) {
+#else
   if (status != SECSuccess) {
+#endif
     MOZ_LOG(sLogger, mozilla::LogLevel::Error,
             ("Invalid HKPE parameters found."));
     return nullptr;
@@ -71,7 +80,12 @@ HpkeContext* dapSetupHpkeContextInternal(
   status = PK11_HPKE_Deserialize(context.get(), aKey, aKeyLength, &pkR_raw);
   UniqueSECKEYPublicKey pkR(pkR_raw);
   pkR_raw = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dap_sec_failed(static_cast<int32_t>(status),
+                              static_cast<int32_t>(SECSuccess)) != 0) {
+#else
   if (status != SECSuccess) {
+#endif
     MOZ_LOG(sLogger, mozilla::LogLevel::Error,
             ("Failed to deserialize HPKE encryption key."));
     return nullptr;
@@ -80,7 +94,12 @@ HpkeContext* dapSetupHpkeContextInternal(
   const SECItem hpkeInfo = {siBuffer, toUcharPtr(aInfo), aInfoLength};
 
   status = PK11_HPKE_SetupS(context.get(), aPkE, aSkE, pkR.get(), &hpkeInfo);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dap_sec_failed(static_cast<int32_t>(status),
+                              static_cast<int32_t>(SECSuccess)) != 0) {
+#else
   if (status != SECSuccess) {
+#endif
     MOZ_LOG(sLogger, mozilla::LogLevel::Error, ("HPKE setup failed."));
     return nullptr;
   }

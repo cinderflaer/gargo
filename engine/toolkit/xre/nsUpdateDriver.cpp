@@ -23,6 +23,10 @@
 #include "mozilla/Preferences.h"
 #include "nsPrintfCString.h"
 #include "mozilla/ErrorNames.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/Printf.h"
 #include "mozilla/UniquePtr.h"
 #include "nsIObserverService.h"
@@ -294,7 +298,11 @@ static bool IsOlderVersion(nsIFile* versionFile, const char* appVersion) {
   const int32_t n = PR_Read(fd, buf, sizeof(buf) - 1);
   PR_Close(fd);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_upddrv_read_empty(n) != 0) {
+#else
   if (n <= 0) {
+#endif
     return false;
   }
 
@@ -714,12 +722,20 @@ static bool ProcessHasTerminated(ProcessType pt) {
 #  elif defined(XP_UNIX)
   int exitStatus;
   pid_t exited = waitpid(pt, &exitStatus, WNOHANG);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_upddrv_is_running(static_cast<int64_t>(exited)) != 0) {
+#else
   if (exited == 0) {
+#endif
     // Process is still running.
     sleep(1);
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_upddrv_is_wait_err(static_cast<int64_t>(exited)) != 0) {
+#else
   if (exited == -1) {
+#endif
     LOG(("Error while checking if the updater process is finished"));
     // This shouldn't happen, but if it does, the updater process is lost to us,
     // so the best we can do is pretend that it's exited.
