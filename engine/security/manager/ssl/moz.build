@@ -272,6 +272,7 @@ LOCAL_INCLUDES += [
     "/dom/crypto",
     "/netwerk/base",
     "/security/certverifier",
+    "/third_party/fireblood_gecko/include",
     "/third_party/rust/cose-c/include",
     "/xpcom/base",
     "/xpcom/build",

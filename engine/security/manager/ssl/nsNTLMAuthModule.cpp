@@ -27,6 +27,9 @@
 #include "nsUnicharUtils.h"
 #include "pk11pub.h"
 #include "prsystem.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 static mozilla::LazyLogModule sNTLMLog("NTLM");
 
@@ -266,12 +269,26 @@ static void* WriteUnicodeLE(void* buf, const char16_t* str, uint32_t strLen) {
 #endif
 
 static uint16_t ReadUint16(const uint8_t*& buf) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint16_t fbVal = 0;
+  if (fb_sec_read_le16(buf, 2u, &fbVal) == 1) {
+    buf += sizeof(fbVal);
+    return fbVal;
+  }
+#endif
   uint16_t x = ((uint16_t)buf[0]) | ((uint16_t)buf[1] << 8);
   buf += sizeof(x);
   return x;
 }
 
 static uint32_t ReadUint32(const uint8_t*& buf) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t fbVal = 0;
+  if (fb_sec_read_le32(buf, 4u, &fbVal) == 1) {
+    buf += sizeof(fbVal);
+    return fbVal;
+  }
+#endif
   uint32_t x = ((uint32_t)buf[0]) | (((uint32_t)buf[1]) << 8) |
                (((uint32_t)buf[2]) << 16) | (((uint32_t)buf[3]) << 24);
   buf += sizeof(x);
@@ -969,6 +986,9 @@ nsNTLMAuthModule::Wrap(const void* inToken, uint32_t inTokenLen,
 
 // set odd parity bit (in least significant bit position)
 static uint8_t des_setkeyparity(uint8_t x) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_sec_des_set_key_parity(x);
+#else
   if ((((x >> 7) ^ (x >> 6) ^ (x >> 5) ^ (x >> 4) ^ (x >> 3) ^ (x >> 2) ^
         (x >> 1)) &
        0x01) == 0) {
@@ -977,6 +997,7 @@ static uint8_t des_setkeyparity(uint8_t x) {
     x &= 0xfe;
   }
   return x;
+#endif
 }
 
 // build 64-bit des key from 56-bit raw key

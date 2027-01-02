@@ -39,6 +39,9 @@
 #include "nsIWebProgressListener.h"
 #include "nsNetUtil.h"
 #include "xpcpublic.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 
 using namespace mozilla::dom;
@@ -47,12 +50,16 @@ namespace {
 
 uint32_t MakeCookieBehavior(uint32_t aCookieBehavior) {
   bool isFirstPartyIsolated = OriginAttributes::IsFirstPartyEnabled();
-
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_cookie_effective_behavior(aCookieBehavior,
+                                      isFirstPartyIsolated ? 1u : 0u);
+#else
   if (isFirstPartyIsolated &&
       aCookieBehavior == nsICookieService::BEHAVIOR_PARTITION_FOREIGN) {
     return nsICookieService::BEHAVIOR_REJECT_TRACKER;
   }
   return aCookieBehavior;
+#endif
 }
 
 /*

@@ -13044,6 +13044,69 @@ int32_t fb_net_idn_blocklist_split_kind(
     uint16_t first,
     uint16_t last);
 
+/* Wave 52: HTTP/3 Telemetry, HTTP/2 Priority, Auth/TE, Cookie & TLS/NTLM (Pure Blood) */
+uint64_t fb_http_h3_crypto_alert_code(
+    uint64_t error,
+    uint8_t *out_bucket);
+
+uint64_t fb_http_h3_transport_err_telemetry(
+    uint64_t error,
+    uint8_t *out_bucket);
+
+uint64_t fb_http_h3_app_err_telemetry(
+    uint64_t error);
+
+uint32_t fb_http_auth_challenge_rank(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+uint8_t fb_http_auth_disabled_schemes_mask(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+uint32_t fb_http_h2_priority_dep_from_cos(
+    uint32_t class_flags);
+
+int32_t fb_http_is_chunked_final_coding(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+uint32_t fb_cookie_sanitize_samesite(
+    uint32_t same_site);
+
+uint32_t fb_cookie_effective_behavior(
+    uint32_t cookie_behavior,
+    uint8_t first_party_isolated);
+
+uint8_t fb_sec_des_set_key_parity(
+    uint8_t x);
+
+int32_t fb_sec_read_le16(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint16_t *out_val);
+
+int32_t fb_sec_read_le32(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_val);
+
+uint32_t fb_sec_remap_pkix_probe_value(
+    uint32_t probe_value);
+
+int32_t fb_sec_cert_trust_has_any_flag(
+    uint32_t ssl_flags,
+    uint32_t email_flags,
+    uint32_t obj_flags,
+    uint32_t mask);
+
+int32_t fb_sec_cert_trust_check_pair(
+    uint32_t ssl_flags,
+    uint32_t email_flags,
+    uint8_t check_ssl,
+    uint8_t check_email,
+    uint32_t mask);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

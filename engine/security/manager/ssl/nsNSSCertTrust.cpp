@@ -5,6 +5,9 @@
 #include "nsNSSCertTrust.h"
 
 #include "certdb.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 void nsNSSCertTrust::AddCATrust(bool ssl, bool email) {
   if (ssl) {
@@ -74,30 +77,54 @@ void nsNSSCertTrust::SetValidPeer() {
 }
 
 bool nsNSSCertTrust::HasAnyCA() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_sec_cert_trust_has_any_flag(
+             mTrust.sslFlags, mTrust.emailFlags, mTrust.objectSigningFlags,
+             CERTDB_VALID_CA) == 1;
+#else
   if (hasTrust(mTrust.sslFlags, CERTDB_VALID_CA) ||
       hasTrust(mTrust.emailFlags, CERTDB_VALID_CA) ||
       hasTrust(mTrust.objectSigningFlags, CERTDB_VALID_CA))
     return true;
   return false;
+#endif
 }
 
 bool nsNSSCertTrust::HasPeer(bool checkSSL, bool checkEmail) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_sec_cert_trust_check_pair(
+             mTrust.sslFlags, mTrust.emailFlags, checkSSL ? 1u : 0u,
+             checkEmail ? 1u : 0u, CERTDB_TERMINAL_RECORD) == 1;
+#else
   if (checkSSL && !hasTrust(mTrust.sslFlags, CERTDB_TERMINAL_RECORD))
     return false;
   if (checkEmail && !hasTrust(mTrust.emailFlags, CERTDB_TERMINAL_RECORD))
     return false;
   return true;
+#endif
 }
 
 bool nsNSSCertTrust::HasAnyUser() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_sec_cert_trust_has_any_flag(
+             mTrust.sslFlags, mTrust.emailFlags, mTrust.objectSigningFlags,
+             CERTDB_USER) == 1;
+#else
   if (hasTrust(mTrust.sslFlags, CERTDB_USER) ||
       hasTrust(mTrust.emailFlags, CERTDB_USER) ||
       hasTrust(mTrust.objectSigningFlags, CERTDB_USER))
     return true;
   return false;
+#endif
 }
 
 bool nsNSSCertTrust::HasTrustedCA(bool checkSSL, bool checkEmail) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_sec_cert_trust_check_pair(
+             mTrust.sslFlags, mTrust.emailFlags, checkSSL ? 1u : 0u,
+             checkEmail ? 1u : 0u,
+             CERTDB_TRUSTED_CA | CERTDB_TRUSTED_CLIENT_CA) == 1;
+#else
   if (checkSSL && !(hasTrust(mTrust.sslFlags, CERTDB_TRUSTED_CA) ||
                     hasTrust(mTrust.sslFlags, CERTDB_TRUSTED_CLIENT_CA)))
     return false;
@@ -105,13 +132,20 @@ bool nsNSSCertTrust::HasTrustedCA(bool checkSSL, bool checkEmail) {
                       hasTrust(mTrust.emailFlags, CERTDB_TRUSTED_CLIENT_CA)))
     return false;
   return true;
+#endif
 }
 
 bool nsNSSCertTrust::HasTrustedPeer(bool checkSSL, bool checkEmail) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_sec_cert_trust_check_pair(
+             mTrust.sslFlags, mTrust.emailFlags, checkSSL ? 1u : 0u,
+             checkEmail ? 1u : 0u, CERTDB_TRUSTED) == 1;
+#else
   if (checkSSL && !(hasTrust(mTrust.sslFlags, CERTDB_TRUSTED))) return false;
   if (checkEmail && !(hasTrust(mTrust.emailFlags, CERTDB_TRUSTED)))
     return false;
   return true;
+#endif
 }
 
 void nsNSSCertTrust::addTrust(unsigned int* t, unsigned int v) { *t |= v; }

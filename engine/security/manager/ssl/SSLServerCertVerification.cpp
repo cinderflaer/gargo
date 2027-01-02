@@ -103,6 +103,9 @@
 #include "nsString.h"
 #include "nsThreadPool.h"
 #include "nsURLHelper.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsXPCOMCIDInternal.h"
 #include "secerr.h"
 #include "secport.h"
@@ -233,11 +236,15 @@ static uint32_t MapCertErrorToProbeValue(PRErrorCode errorCode) {
   static_assert(
       FATAL_ERROR_FLAG == 0x800,
       "mozilla::pkix::FATAL_ERROR_FLAG is not what we were expecting");
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_sec_remap_pkix_probe_value(probeValue);
+#else
   if (probeValue & FATAL_ERROR_FLAG) {
     probeValue ^= FATAL_ERROR_FLAG;
     probeValue += 90;
   }
   return probeValue;
+#endif
 }
 
 // If the given PRErrorCode is an overridable certificate error, return which

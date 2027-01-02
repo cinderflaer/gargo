@@ -44,6 +44,9 @@
 #include "nsIProxyInfo.h"
 #include "nsIURL.h"
 #include "nsServiceManagerUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -459,6 +462,11 @@ enum ChallengeRank {
 };
 
 ChallengeRank Rank(const nsACString& aChallenge) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<ChallengeRank>(fb_http_auth_challenge_rank(
+      reinterpret_cast<const uint8_t*>(aChallenge.BeginReading()),
+      aChallenge.Length()));
+#else
   if (StringBeginsWith(aChallenge, "Negotiate"_ns,
                        nsCaseInsensitiveCStringComparator)) {
     return ChallengeRank::Negotiate;
@@ -480,12 +488,18 @@ ChallengeRank Rank(const nsACString& aChallenge) {
   }
 
   return ChallengeRank::Unknown;
+#endif
 }
 
 // Parses the value of network.http.auth.disabled-schemes into a bitmask of
 // disabled ChallengeRank values, so filtering a whole list of challenges
 // only pays for one pass over the pref value instead of one per challenge.
 static uint8_t ParseDisabledAuthSchemes(const nsACString& aDisabledSchemes) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_auth_disabled_schemes_mask(
+      reinterpret_cast<const uint8_t*>(aDisabledSchemes.BeginReading()),
+      aDisabledSchemes.Length());
+#else
   uint8_t disabled = 0;
   for (const auto& token :
        nsCCharSeparatedTokenizer(aDisabledSchemes, ',').ToRange()) {
@@ -500,6 +514,7 @@ static uint8_t ParseDisabledAuthSchemes(const nsACString& aDisabledSchemes) {
     }
   }
   return disabled;
+#endif
 }
 
 nsresult nsHttpChannelAuthProvider::GetCredentials(

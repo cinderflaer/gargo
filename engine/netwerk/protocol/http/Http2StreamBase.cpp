@@ -28,6 +28,9 @@
 #include "nsISocketTransport.h"
 #include "nsSocketTransportService2.h"
 #include "prnetdb.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -947,7 +950,9 @@ static uint32_t GetPriorityDependencyFromTransaction(nsHttpTransaction* trans) {
   MOZ_ASSERT(trans);
 
   uint32_t classFlags = trans->GetClassOfService().Flags();
-
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_h2_priority_dep_from_cos(classFlags);
+#else
   if (classFlags & nsIClassOfService::UrgentStart) {
     return Http2Session::kUrgentStartGroupID;
   }
@@ -973,6 +978,7 @@ static uint32_t GetPriorityDependencyFromTransaction(nsHttpTransaction* trans) {
   }
 
   return Http2Session::kFollowerGroupID;  // unmarked followers
+#endif
 }
 
 void Http2StreamBase::UpdatePriorityDependency() {

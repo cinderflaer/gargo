@@ -40,6 +40,9 @@
 #include "nsSocketTransportService2.h"
 #include "nsThreadUtils.h"
 #include "sslerr.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -3115,6 +3118,18 @@ const uint32_t HTTP3_TELEMETRY_TRANSPORT_CRYPTO_UNKNOWN = 18;
 const uint32_t HTTP3_TELEMETRY_CRYPTO_ERROR = 19;
 
 uint64_t GetCryptoAlertCode(nsCString& key, uint64_t error) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint8_t bucket = 0;
+  uint64_t code = fb_http_h3_crypto_alert_code(error, &bucket);
+  if (bucket == 1) {
+    key.Append("_a"_ns);
+  } else if (bucket == 2) {
+    key.Append("_b"_ns);
+  } else if (bucket == 3) {
+    key.Append("_c"_ns);
+  }
+  return code;
+#else
   if (error < 100) {
     key.Append("_a"_ns);
     return error;
@@ -3130,9 +3145,22 @@ uint64_t GetCryptoAlertCode(nsCString& key, uint64_t error) {
     return error;
   }
   return HTTP3_TELEMETRY_TRANSPORT_CRYPTO_UNKNOWN;
+#endif
 }
 
 uint64_t GetTransportErrorCodeForTelemetry(nsCString& key, uint64_t error) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint8_t bucket = 0;
+  uint64_t code = fb_http_h3_transport_err_telemetry(error, &bucket);
+  if (bucket == 1) {
+    key.Append("_a"_ns);
+  } else if (bucket == 2) {
+    key.Append("_b"_ns);
+  } else if (bucket == 3) {
+    key.Append("_c"_ns);
+  }
+  return code;
+#else
   if (error <= HTTP3_TELEMETRY_TRANSPORT_END) {
     return error;
   }
@@ -3141,6 +3169,7 @@ uint64_t GetTransportErrorCodeForTelemetry(nsCString& key, uint64_t error) {
   }
 
   return GetCryptoAlertCode(key, error - 0x100);
+#endif
 }
 
 // Http3 error codes are 0x100-0x110.
@@ -3164,6 +3193,9 @@ const uint32_t HTTP3_TELEMETRY_APP_QPACK_START = 38;
 const uint32_t HTTP3_TELEMETRY_APP_UNKNOWN_3 = 41;
 
 uint64_t GetAppErrorCodeForTelemetry(uint64_t error) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_h3_app_err_telemetry(error);
+#else
   if (error <= 0x10) {
     return error;
   }
@@ -3180,6 +3212,7 @@ uint64_t GetAppErrorCodeForTelemetry(uint64_t error) {
     return error - 0x200 + HTTP3_TELEMETRY_APP_QPACK_START;
   }
   return HTTP3_TELEMETRY_APP_UNKNOWN_3;
+#endif
 }
 
 void Http3Session::CloseConnectionTelemetry(CloseError& aError, bool aClosing) {

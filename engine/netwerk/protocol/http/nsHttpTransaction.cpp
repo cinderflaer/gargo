@@ -43,6 +43,9 @@
 #include "nsHttpResponseHead.h"
 #include "nsICancelable.h"
 #include "nsIClassOfService.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsIDNSByTypeRecord.h"
 #include "nsIDNSRecord.h"
 #include "nsIDNSService.h"
@@ -2699,6 +2702,11 @@ static bool IsChunkedFinalCoding(const nsHttpResponseHead* aHead) {
   if (NS_FAILED(aHead->GetHeader(nsHttp::Transfer_Encoding, te))) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_is_chunked_final_coding(
+             reinterpret_cast<const uint8_t*>(te.BeginReading()),
+             te.Length()) == 1;
+#else
   nsAutoCString last;
   for (const nsACString& coding :
        nsCCharSeparatedTokenizer(te, ',').ToRange()) {
@@ -2707,6 +2715,7 @@ static bool IsChunkedFinalCoding(const nsHttpResponseHead* aHead) {
     }
   }
   return last.LowerCaseEqualsLiteral("chunked");
+#endif
 }
 
 nsresult nsHttpTransaction::HandleContentStart() {

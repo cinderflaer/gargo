@@ -16,6 +16,9 @@
 #include "mozilla/glean/NetwerkMetrics.h"
 #include "nsIURLParser.h"
 #include "nsURLHelper.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -96,12 +99,17 @@ already_AddRefed<Cookie> Cookie::FromCookieStruct(
 
   // If sameSite value is not sensible reset to Default
   // cf. 5.4.7 in draft-ietf-httpbis-rfc6265bis-09
+#ifdef MOZ_FIREBLOOD_GECKO
+  cookie->mData.sameSite() = static_cast<int32_t>(
+      fb_cookie_sanitize_samesite(static_cast<uint32_t>(cookie->mData.sameSite())));
+#else
   if (cookie->mData.sameSite() != nsICookie::SAMESITE_NONE &&
       cookie->mData.sameSite() != nsICookie::SAMESITE_LAX &&
       cookie->mData.sameSite() != nsICookie::SAMESITE_STRICT &&
       cookie->mData.sameSite() != nsICookie::SAMESITE_UNSET) {
     cookie->mData.sameSite() = nsICookie::SAMESITE_UNSET;
   }
+#endif
 
   // Enforce session cookie if the partition is session-only.
   if (CookieCommons::ShouldEnforceSessionForOriginAttributes(
