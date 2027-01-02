@@ -36,6 +36,9 @@
 #include "nsUnicharUtils.h"
 #include "nsWhitespaceTokenizer.h"
 #include "prenv.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifdef MOZ_WAYLAND
 #  include "DMABufFormats.h"
@@ -140,7 +143,11 @@ static bool MakeFdNonBlocking(int fd) {
 static bool ManageChildProcess(const char* aProcessName, int* aPID, int* aPipe,
                                int aTimeout, char** aData) {
   // Don't try anything if we failed before
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_gfxinfo_pid_valid(*aPID) == 0) {
+#else
   if (*aPID < 0) {
+#endif
     return false;
   }
 
@@ -165,7 +172,12 @@ static bool ManageChildProcess(const char* aProcessName, int* aPID, int* aPipe,
   pfd.events = POLLIN;
 
   while (poll(&pfd, 1, aTimeout) != 1) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_gfxinfo_retry_errno(errno == EAGAIN ? 1 : 0,
+                                      errno == EINTR ? 1 : 0) == 0) {
+#else
     if (errno != EAGAIN && errno != EINTR) {
+#endif
       gfxCriticalNote << "ManageChildProcess(" << aProcessName
                       << "): poll failed: " << strerror(errno) << "\n";
       return false;
@@ -188,7 +200,13 @@ static bool ManageChildProcess(const char* aProcessName, int* aPID, int* aPipe,
     ret = g_io_channel_read_to_end(channel, aData, &length,
                                    getter_Transfers(error));
   } while (ret == G_IO_STATUS_AGAIN && TimeStamp::Now() < deadline);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_gfxinfo_read_failed(error ? 1 : 0, static_cast<int32_t>(ret),
+                                    static_cast<int32_t>(G_IO_STATUS_NORMAL)) !=
+      0) {
+#else
   if (error || ret != G_IO_STATUS_NORMAL) {
+#endif
     gfxCriticalNote << "ManageChildProcess(" << aProcessName
                     << "): failed to read data from child process: ";
     if (error) {
@@ -232,7 +250,12 @@ static bool ManageChildProcess(const char* aProcessName, int* aPID, int* aPipe,
     usleep(50000);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_gfxinfo_wait_ok(0, WIFEXITED(status) ? 1 : 0,
+                                   WEXITSTATUS(status)) != 0;
+#else
   return WIFEXITED(status) && WEXITSTATUS(status) == EXIT_SUCCESS;
+#endif
 }
 
 // to understand this function, see bug 639842. We retrieve the OpenGL driver
@@ -373,7 +396,12 @@ void GfxInfo::GetData() {
              "Missing PCI vendors/devices");
 
   size_t pciLen = std::min(pciVendors.Length(), pciDevices.Length());
+#ifdef MOZ_FIREBLOOD_GECKO
+  mHasMultipleGPUs =
+      fb_widget_gfxinfo_has_multi_gpu(static_cast<uint64_t>(pciLen)) != 0;
+#else
   mHasMultipleGPUs = pciLen > 1;
+#endif
 
   if (!strcmp(textureFromPixmap.get(), "TRUE")) mHasTextureFromPixmap = true;
 
@@ -401,8 +429,14 @@ void GfxInfo::GetData() {
   while (tokenizer.hasMoreTokens()) {
     nsCString token(tokenizer.nextToken());
     unsigned int major = 0, minor = 0, revision = 0, patch = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_gfxinfo_is_gl_ver_pair(
+            sscanf(token.get(), "%u.%u.%u.%u", &major, &minor, &revision,
+                   &patch)) != 0) {
+#else
     if (sscanf(token.get(), "%u.%u.%u.%u", &major, &minor, &revision, &patch) >=
         2) {
+#endif
       // A survey of GL_VENDOR strings indicates that the first version is
       // always the GL version, the second is usually the driver version.
       if (mGLMajorVersion == 0) {

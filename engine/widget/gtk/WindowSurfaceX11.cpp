@@ -6,6 +6,9 @@
 #include "WindowSurfaceX11.h"
 
 #include "gfxPlatform.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::widget {
 
@@ -18,8 +21,13 @@ WindowSurfaceX11::WindowSurfaceX11(Display* aDisplay, Window aWindow,
       mFormat(GetVisualFormat(aVisual, aDepth)) {}
 
 static bool Is101010(const Visual* aVisual) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_wsx11_is_101010(aVisual->red_mask, aVisual->green_mask,
+                                   aVisual->blue_mask) != 0;
+#else
   return aVisual->red_mask == 0x3ff00000 && aVisual->green_mask == 0xffc00 &&
          aVisual->blue_mask == 0x3ff;
+#endif
 }
 
 /* static */
@@ -33,14 +41,28 @@ gfx::SurfaceFormat WindowSurfaceX11::GetVisualFormat(const Visual* aVisual,
       [[fallthrough]];
     case 24: {
       const bool alpha = aDepth == 32;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_wsx11_is_rgb8_green(aVisual->green_mask) == 0) {
+#else
       if (aVisual->green_mask != 0xff00) {
+#endif
         break;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_wsx11_is_bgr8_rb(aVisual->red_mask, aVisual->blue_mask) !=
+          0) {
+#else
       if (aVisual->red_mask == 0xff0000 && aVisual->blue_mask == 0xff) {
+#endif
         return alpha ? gfx::SurfaceFormat::B8G8R8A8
                      : gfx::SurfaceFormat::B8G8R8X8;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_wsx11_is_rgb8_rb(aVisual->red_mask, aVisual->blue_mask) !=
+          0) {
+#else
       if (aVisual->red_mask == 0xff && aVisual->blue_mask == 0xff0000) {
+#endif
         return alpha ? gfx::SurfaceFormat::R8G8B8A8
                      : gfx::SurfaceFormat::R8G8B8X8;
       }
@@ -52,8 +74,13 @@ gfx::SurfaceFormat WindowSurfaceX11::GetVisualFormat(const Visual* aVisual,
       }
       break;
     case 16:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_wsx11_is_rgb565(aVisual->red_mask, aVisual->green_mask,
+                                    aVisual->blue_mask) != 0) {
+#else
       if (aVisual->red_mask == 0xf800 && aVisual->green_mask == 0x07e0 &&
           aVisual->blue_mask == 0x1f) {
+#endif
         return gfx::SurfaceFormat::R5G6B5_UINT16;
       }
       break;

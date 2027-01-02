@@ -34,6 +34,9 @@
 #include "nsReadableUtils.h"
 #include "nsWindow.h"
 #include "x11/keysym2ucs.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifdef MOZ_WAYLAND
 #  include <sys/mman.h>
@@ -182,7 +185,11 @@ static const nsCString GetCharacterCodeName(char16_t aChar) {
     case 0xFEFF:
       return "ZERO WIDTH NO-BREAK SPACE (0xFEFF)"_ns;
     default: {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_gtkkey_is_ctrl_or_c1(static_cast<uint16_t>(aChar)) != 0) {
+#else
       if (aChar < ' ' || (aChar >= 0x80 && aChar < 0xA0)) {
+#endif
         return nsPrintfCString("control (0x%04X)", aChar);
       }
       if (IsHighSurrogate(aChar)) {
@@ -200,7 +207,11 @@ static const nsCString GetCharacterCodeName(char16_t aChar) {
 
 static const nsCString GetCharacterCodeNames(const char16_t* aChars,
                                              uint32_t aLength) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_gtkkey_is_empty_len(aLength) != 0) {
+#else
   if (!aLength) {
+#endif
     return "\"\""_ns;
   }
   nsCString result;
@@ -321,7 +332,12 @@ KeymapWrapper::ModifierKey* KeymapWrapper::GetModifierKey(
     guint aHardwareKeycode) {
   for (uint32_t i = 0; i < mModifierKeys.Length(); i++) {
     ModifierKey& key = mModifierKeys[i];
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_gtkkey_keycode_match(key.mHardwareKeycode,
+                                       aHardwareKeycode) != 0) {
+#else
     if (key.mHardwareKeycode == aHardwareKeycode) {
+#endif
       return &key;
     }
   }
@@ -333,7 +349,12 @@ bool KeymapWrapper::StringHasOnlyOneGraphemeCluster(const nsAString& aString) {
   if (aString.IsEmpty()) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_gtkkey_is_single_char(static_cast<uint64_t>(aString.Length())) !=
+      0) {
+#else
   if (aString.Length() == 1u) {
+#endif
     return true;
   }
   // Return true if there is no another grapheme cluster after the first one.
@@ -386,7 +407,11 @@ KeymapWrapper::KeymapWrapper()
 }
 
 void KeymapWrapper::Init() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_gtkkey_is_init(mInitialized ? 1 : 0) != 0) {
+#else
   if (mInitialized) {
+#endif
     return;
   }
   mInitialized = true;

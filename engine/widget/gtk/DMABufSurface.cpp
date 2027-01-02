@@ -50,6 +50,9 @@
 #include "mozilla/widget/va_drmcommon.h"
 #include "nsGtkUtils.h"
 #include "nsIMemoryReporter.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifndef VA_FOURCC_I420
 #  define VA_FOURCC_I420 0x30323449
@@ -224,7 +227,13 @@ RefPtr<GLContext> DMABufSurface::ClaimSnapshotGLContext() {
 }
 
 void DMABufSurface::ReturnSnapshotGLContext(RefPtr<GLContext> aGLContext) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dmabuf_can_return_ctx(
+          aGLContext ? 1 : 0,
+          (aGLContext && aGLContext->IsCurrent()) ? 1 : 0) == 0) {
+#else
   if (!aGLContext || !aGLContext->IsCurrent()) {
+#endif
     LOGDMABUFS("ReturnSnapshotGLContext() failed, is not current!");
     return;
   }
@@ -245,7 +254,11 @@ void DMABufSurface::ReleaseSnapshotGLContext() {
 }
 
 bool DMABufSurface::UseDmaBufGL(GLContext* aGLContext) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dmabuf_has_gl(aGLContext ? 1 : 0) == 0) {
+#else
   if (!aGLContext) {
+#endif
     LOGDMABUFS("DMABufSurface::UseDmaBufGL(): Missing GLContext!");
     return false;
   }
@@ -409,13 +422,22 @@ void DMABufSurface::FenceSet() {
 // Waits for the sync_file fd to become readable, which happens when the
 // fence signals.
 static void PollSyncFd(int aRawFd) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dmabuf_poll_fd_valid(aRawFd) == 0) {
+#else
   if (aRawFd < 0) {
+#endif
     return;
   }
   constexpr int kSyncPollTimeoutMs = 100;
   struct pollfd pfd = {aRawFd, POLLIN, 0};
   int ret = poll(&pfd, 1, kSyncPollTimeoutMs);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dmabuf_poll_ok(ret, static_cast<uint32_t>(pfd.revents),
+                               static_cast<uint32_t>(POLLIN)) == 0) {
+#else
   if (!(ret == 1 && (pfd.revents & POLLIN))) {
+#endif
     gfxCriticalNoteOnce << "poll failed: " << ret;
   }
 }
@@ -431,7 +453,11 @@ void DMABufSurface::FenceWaitFd(RefPtr<gl::GLContext> aGL,
                             syncFd.get(), LOCAL_EGL_NONE};
   EGLSync sync =
       egl->fCreateSyncKHR(LOCAL_EGL_SYNC_NATIVE_FENCE_ANDROID, attribs);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dmabuf_has_sync(sync ? 1 : 0) == 0) {
+#else
   if (!sync) {
+#endif
     gfxCriticalNoteOnce << "CreateSync failed";
     // CreateSync failed, so we cannot use eglClientWaitSync.
     PollSyncFd(syncFd.get());
@@ -450,7 +476,11 @@ void DMABufSurface::FenceWait(mozilla::gl::GLContext* aGLContext) {
   RefPtr<gfx::FileHandleWrapper> syncFd;
   {
     MutexAutoLock lock(mSurfaceLock);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_dmabuf_has_sync_fd(mSyncFd ? 1 : 0) == 0) {
+#else
     if (!mSyncFd) {
+#endif
       return;
     }
     gl = mGL;

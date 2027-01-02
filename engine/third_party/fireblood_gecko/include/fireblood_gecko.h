@@ -18439,6 +18439,115 @@ uint8_t fb_widget_winwlg_is_pip(
 uint8_t fb_widget_winwlg_cfg_size_zero(
     int32_t w,
     int32_t h);
+uint8_t fb_widget_wsx11_is_101010(
+    uint32_t r,
+    uint32_t g,
+    uint32_t b);
+uint8_t fb_widget_wsx11_is_rgb8_green(
+    uint32_t g);
+uint8_t fb_widget_wsx11_is_bgr8_rb(
+    uint32_t r,
+    uint32_t b);
+uint8_t fb_widget_wsx11_is_rgb8_rb(
+    uint32_t r,
+    uint32_t b);
+uint8_t fb_widget_wsx11_is_rgb565(
+    uint32_t r,
+    uint32_t g,
+    uint32_t b);
+uint8_t fb_widget_wsx11i_format_unknown(
+    uint8_t is_unk);
+uint8_t fb_widget_wsx11i_needs_alloc(
+    uint8_t has_surf,
+    int32_t req_w,
+    int32_t req_h,
+    int32_t surf_w,
+    int32_t surf_h);
+uint8_t fb_widget_wsx11i_commit_skip(
+    uint8_t has_surf,
+    uint8_t is_empty);
+uint8_t fb_widget_wsx11i_has_gc(
+    uint8_t has_gc);
+uint8_t fb_widget_wsx11i_has_image(
+    uint8_t has_img);
+uint8_t fb_widget_wsx11i_is_big_endian_order(
+    uint8_t native_order,
+    uint8_t is_be);
+uint8_t fb_widget_dmabuf_can_return_ctx(
+    uint8_t has_ctx,
+    uint8_t is_cur);
+uint8_t fb_widget_dmabuf_poll_fd_valid(
+    int32_t fd);
+uint8_t fb_widget_dmabuf_poll_ok(
+    int32_t ret,
+    uint32_t revents,
+    uint32_t pollin_mask);
+uint8_t fb_widget_dmabuf_has_gl(
+    uint8_t has_gl);
+uint8_t fb_widget_dmabuf_has_sync(
+    uint8_t has_sync);
+uint8_t fb_widget_dmabuf_has_sync_fd(
+    uint8_t has_fd);
+uint8_t fb_widget_gfxinfo_pid_valid(
+    int32_t pid);
+uint8_t fb_widget_gfxinfo_retry_errno(
+    uint8_t is_eagain,
+    uint8_t is_eintr);
+uint8_t fb_widget_gfxinfo_read_failed(
+    uint8_t has_err,
+    int32_t status,
+    int32_t normal_val);
+uint8_t fb_widget_gfxinfo_wait_ok(
+    uint8_t has_err,
+    uint8_t is_exited,
+    int32_t exit_code);
+uint8_t fb_widget_gfxinfo_has_multi_gpu(
+    uint64_t pci_len);
+uint8_t fb_widget_gfxinfo_is_gl_ver_pair(
+    int32_t scanned);
+uint8_t fb_widget_gtkkey_is_ctrl_or_c1(
+    uint16_t ch);
+uint8_t fb_widget_gtkkey_is_empty_len(
+    uint32_t len);
+uint8_t fb_widget_gtkkey_is_single_char(
+    uint64_t len);
+uint8_t fb_widget_gtkkey_is_init(
+    uint8_t inited);
+uint8_t fb_widget_gtkkey_keycode_match(
+    uint32_t a,
+    uint32_t b);
+uint8_t fb_widget_pango_has_iter(
+    uint8_t has_iter);
+uint8_t fb_widget_pango_color_len_ok(
+    uint32_t len);
+uint8_t fb_widget_pango_index_in_bounds(
+    uint32_t idx,
+    uint32_t len);
+uint8_t fb_widget_pango_is_self_assign(
+    uint8_t is_self);
+uint8_t fb_widget_puppet_is_destroyed(
+    uint8_t called);
+uint8_t fb_widget_puppet_became_visible(
+    uint8_t was_vis,
+    uint8_t now_vis);
+uint8_t fb_widget_puppet_should_invalidate(
+    uint8_t has_bc,
+    uint8_t is_empty,
+    uint8_t is_pending);
+uint8_t fb_widget_puppet_is_comp_start(
+    uint32_t msg,
+    uint32_t start_msg);
+uint8_t fb_widget_bds_can_set_endpoint(
+    uint8_t doing_drag,
+    uint8_t has_doc,
+    uint8_t synth);
+uint8_t fb_widget_bds_is_sync_synth(
+    uint8_t synth,
+    uint8_t async_synth);
+uint8_t fb_widget_bds_has_transferables(
+    uint32_t len);
+uint8_t fb_widget_bds_has_svc(
+    uint8_t has_svc);
 
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(

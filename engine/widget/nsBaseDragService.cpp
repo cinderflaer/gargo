@@ -53,6 +53,9 @@
 #include "nsXPCOM.h"
 #include "nsXULPopupManager.h"
 #include "nscore.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -73,7 +76,11 @@ mozilla::LazyLogModule sWidgetDragServiceLog("WidgetDragService");
 uint32_t GetSuppressLevel() {
   nsCOMPtr<nsIDragService> svc =
       do_GetService("@mozilla.org/widget/dragservice;1");
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ENSURE_TRUE(fb_widget_bds_has_svc(svc ? 1 : 0) != 0, 0);
+#else
   NS_ENSURE_TRUE(svc, 0);
+#endif
   return static_cast<nsBaseDragService*>(svc.get())->GetSuppressLevel();
 }
 
@@ -274,7 +281,14 @@ NS_IMETHODIMP nsBaseDragSession::SetDragEndPointForTests(float aScreenX,
   MOZ_ASSERT(mSourceDocument);
   MOZ_ASSERT(mSessionIsSynthesizedForTests);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_bds_can_set_endpoint(mDoingDrag ? 1 : 0,
+                                     mSourceDocument ? 1 : 0,
+                                     mSessionIsSynthesizedForTests ? 1 : 0) ==
+      0) {
+#else
   if (!mDoingDrag || !mSourceDocument || !mSessionIsSynthesizedForTests) {
+#endif
     return NS_ERROR_FAILURE;
   }
   nsPresContext* pc = mSourceDocument->GetPresContext();
@@ -330,7 +344,13 @@ nsresult nsBaseDragSession::InvokeDragSession(
   // parent process owns the session and can end it.  In the parent process the
   // session is backed by the mock drag service, so it is not synthesized and
   // does not reach here.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_bds_is_sync_synth(
+          mSessionIsSynthesizedForTests ? 1 : 0,
+          mSessionIsAsyncSynthesizedForTests ? 1 : 0) != 0) {
+#else
   if (mSessionIsSynthesizedForTests && !mSessionIsAsyncSynthesizedForTests) {
+#endif
     mDoingDrag = true;
     mDragAction = aActionType;
     mEffectAllowedForTests = aActionType;
@@ -357,7 +377,11 @@ nsresult nsBaseDragSession::InvokeDragSession(
 
   uint32_t length = 0;
   (void)aTransferableArray->GetLength(&length);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_bds_has_transferables(length) == 0) {
+#else
   if (!length) {
+#endif
     nsCOMPtr<nsIMutableArray> mutableArray =
         do_QueryInterface(aTransferableArray);
     if (mutableArray) {

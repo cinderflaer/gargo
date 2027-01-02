@@ -19,6 +19,9 @@
 #include "mozilla/layers/WebRenderLayerManager.h"
 #include "nsContentUtils.h"
 #include "nsRefreshDriver.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -114,7 +117,11 @@ void PuppetWidget::InitIMEState() {
 }
 
 void PuppetWidget::Destroy() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_puppet_is_destroyed(mOnDestroyCalled ? 1 : 0) != 0) {
+#else
   if (mOnDestroyCalled) {
+#endif
     return;
   }
   mOnDestroyCalled = true;
@@ -139,7 +146,12 @@ void PuppetWidget::Show(bool aState) {
   bool wasVisible = mVisible;
   mVisible = aState;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_puppet_became_visible(wasVisible ? 1 : 0, mVisible ? 1 : 0) !=
+      0) {
+#else
   if (!wasVisible && mVisible) {
+#endif
     // The previously attached widget listener is handy if
     // we're transitioning from page to page without dropping
     // layers (since we'll continue to show the old layers
@@ -189,7 +201,14 @@ void PuppetWidget::Invalidate(const LayoutDeviceIntRect& aRect) {
   debug_DumpInvalidate(stderr, this, &aRect, "PuppetWidget", 0);
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_puppet_should_invalidate(mBrowserChild ? 1 : 0,
+                                         aRect.IsEmpty() ? 1 : 0,
+                                         mWidgetPaintTask.IsPending() ? 1 : 0) !=
+      0) {
+#else
   if (mBrowserChild && !aRect.IsEmpty() && !mWidgetPaintTask.IsPending()) {
+#endif
     mWidgetPaintTask = new WidgetPaintTask(this);
     nsCOMPtr<nsIRunnable> event(mWidgetPaintTask.get());
     SchedulerGroup::Dispatch(event.forget());
@@ -232,7 +251,13 @@ nsEventStatus PuppetWidget::DispatchEvent(WidgetGUIEvent* aEvent) {
     // following events.  So, until we meet new eCompositionStart, let's
     // discard all unnecessary composition events here.
     if (mIgnoreCompositionEvents) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_puppet_is_comp_start(
+              static_cast<uint32_t>(aEvent->mMessage),
+              static_cast<uint32_t>(eCompositionStart)) == 0) {
+#else
       if (aEvent->mMessage != eCompositionStart) {
+#endif
         return nsEventStatus_eIgnore;
       }
       // Now, we receive new eCompositionStart.  Let's restart to handle

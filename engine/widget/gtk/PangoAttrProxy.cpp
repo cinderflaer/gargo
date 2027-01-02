@@ -8,6 +8,9 @@
 #include "js/PropertyAndElement.h"
 #include "mozilla/IntegerRange.h"
 #include "nsDebug.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::widget {
 
@@ -40,7 +43,12 @@ struct PangoAttrIteratorEmulator {
     }
     JS::Rooted<JSObject*> colorObject(mCx, &colorValue.toObject());
     uint32_t length = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!JS::GetArrayLength(mCx, colorObject, &length) ||
+        fb_widget_pango_color_len_ok(length) == 0) {
+#else
     if (!JS::GetArrayLength(mCx, colorObject, &length) || length != 3) {
+#endif
       NS_WARNING("Color property must be a 3-element array.");
       return {};
     }
@@ -62,7 +70,11 @@ struct PangoAttrIteratorEmulator {
     if (NS_WARN_IF(!JS::GetArrayLength(mCx, mValue, &length))) {
       return false;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_pango_index_in_bounds(mIndex, length) != 0;
+#else
     return mIndex < length;
+#endif
   }
 
   bool Next() {
@@ -83,7 +95,11 @@ PangoAttrIteratorProxy::PangoAttrIteratorProxy(PangoAttrIterator* aIter)
     : mIter(aIter) {}
 
 PangoAttrIteratorProxy::~PangoAttrIteratorProxy() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_pango_has_iter(mIter ? 1 : 0) != 0) {
+#else
   if (mIter) {
+#endif
     pango_attr_iterator_destroy(mIter);
   }
 }
@@ -186,7 +202,11 @@ PangoAttrListProxy::PangoAttrListProxy(PangoAttrList*& aAttrList)
 }
 
 PangoAttrListProxy& PangoAttrListProxy::operator=(PangoAttrListProxy&& aOther) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_pango_is_self_assign(this == &aOther ? 1 : 0) != 0) {
+#else
   if (this == &aOther) {
+#endif
     return *this;
   }
   pango_attr_list_unref(mAttrList);
