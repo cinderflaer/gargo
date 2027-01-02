@@ -125,6 +125,9 @@
 
 // input type=date
 #include "js/Date.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifdef ACCESSIBILITY
 #  include "nsAccessibilityService.h"
@@ -8088,7 +8091,11 @@ void HTMLInputElement::SetFilePickerFiltersFromAccept(
       continue;
     }
     for (uint32_t j = 0; j < filtersCopy.Length(); ++j) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w90_15_htmlinpu_1(static_cast<int64_t>(i), static_cast<int64_t>(j)) != 0u) {
+#else
       if (i == j) {
+#endif
         continue;
       }
       // Check if this filter's extension list is a substring of the other one.

@@ -20,6 +20,9 @@
 #include "nsCOMPtr.h"
 #include "nsIPrincipal.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -1189,7 +1192,11 @@ StorageDBParent::UsageParentBridge::Release(void) {
   MOZ_ASSERT(int32_t(mRefCnt) > 0, "dup release");
   nsrefcnt count = --mRefCnt;
   NS_LOG_RELEASE(this, count, "StorageUsageBridge");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w90_27_storagei_1(static_cast<int64_t>(count), static_cast<int64_t>(0)) != 0u) {
+#else
   if (count == 0) {
+#endif
     Destroy();
     return 0;
   }

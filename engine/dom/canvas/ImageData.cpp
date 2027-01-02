@@ -18,6 +18,9 @@
 #include "mozilla/dom/CanvasRenderingContext2DBinding.h"
 #include "mozilla/dom/ImageDataBinding.h"
 #include "nsCycleCollectionNoteChild.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -112,7 +115,11 @@ already_AddRefed<ImageData> ImageData::Constructor(
     return nullptr;
   }
   length /= 4;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w90_03_imagedat_1(static_cast<int64_t>(aWidth), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aWidth == 0) {
+#endif
     aRv.Throw(NS_ERROR_DOM_INDEX_SIZE_ERR);
     return nullptr;
   }

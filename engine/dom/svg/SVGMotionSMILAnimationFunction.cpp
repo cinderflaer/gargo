@@ -21,6 +21,9 @@
 #include "nsAttrValue.h"
 #include "nsAttrValueInlines.h"
 #include "nsAttrValueOrString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 using namespace mozilla::gfx;
@@ -356,7 +359,11 @@ void SVGMotionSMILAnimationFunction::CheckKeyPoints() {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w90_30_svgmotio_1(static_cast<int64_t>(mKeyPoints.Length()), static_cast<int64_t>(mKeyTimes.Length())) != 0u) {
+#else
   if (mKeyPoints.Length() != mKeyTimes.Length()) {
+#endif
     // there must be exactly as many keyPoints as keyTimes
     SetKeyPointsErrorFlag(true);
     return;

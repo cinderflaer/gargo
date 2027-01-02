@@ -17,6 +17,9 @@
 #include "mozilla/webgpu/ffi/wgpu.h"
 #include "nsContentUtils.h"
 #include "nsWrapperCache.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::webgpu {
 
@@ -98,7 +101,11 @@ already_AddRefed<Buffer> Buffer::Create(Device* aDevice, RawId aDeviceId,
         }
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w90_37_buffer_1(static_cast<int64_t>(size), static_cast<int64_t>(0)) != 0u) {
+#else
       if (size == 0) {
+#endif
         // Zero-sized buffers is a special case. We don't create a shmem since
         // allocating the memory would not make sense, however mappable null
         // buffers are allowed by the spec so we just pass the null handle which

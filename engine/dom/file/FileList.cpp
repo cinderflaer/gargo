@@ -20,6 +20,9 @@
 #include "nsISupports.h"
 #include "nsTArray.h"
 #include "nsWrapperCache.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -48,7 +51,11 @@ bool FileList::Append(File* aFile) {
 }
 
 bool FileList::Remove(uint32_t aIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w90_12_filelist_1(static_cast<int64_t>(aIndex), static_cast<int64_t>(mFiles.Length())) != 0u) {
+#else
   if (aIndex < mFiles.Length()) {
+#endif
     mFiles.RemoveElementAt(aIndex);
     return true;
   }
@@ -59,7 +66,11 @@ bool FileList::Remove(uint32_t aIndex) {
 void FileList::Clear() { return mFiles.Clear(); }
 
 File* FileList::Item(uint32_t aIndex) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w90_12_filelist_2(static_cast<int64_t>(aIndex), static_cast<int64_t>(mFiles.Length())) != 0u) {
+#else
   if (aIndex >= mFiles.Length()) {
+#endif
     return nullptr;
   }
 

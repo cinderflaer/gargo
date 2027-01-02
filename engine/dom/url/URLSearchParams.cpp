@@ -29,6 +29,9 @@
 #include "nsStringIterator.h"
 #include "nsStringStream.h"
 #include "nsURLHelper.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -73,7 +76,11 @@ already_AddRefed<URLSearchParams> URLSearchParams::Constructor(
         aInit.GetAsUTF8StringSequenceSequence();
     for (uint32_t i = 0; i < list.Length(); ++i) {
       const Sequence<nsCString>& item = list[i];
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w90_35_urlsearc_1(static_cast<int64_t>(item.Length()), static_cast<int64_t>(2)) != 0u) {
+#else
       if (item.Length() != 2) {
+#endif
         nsPrintfCString err("Expected 2 items in pair but got %zu",
                             item.Length());
         aRv.ThrowTypeError(err);

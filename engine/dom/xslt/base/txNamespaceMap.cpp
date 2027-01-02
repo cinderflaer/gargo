@@ -6,6 +6,9 @@
 
 #include "nsGkAtoms.h"
 #include "txXPathNode.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 txNamespaceMap::txNamespaceMap() = default;
 
@@ -21,7 +24,11 @@ nsresult txNamespaceMap::mapNamespace(nsAtom* aPrefix,
   if (prefix && aNamespaceURI.IsEmpty()) {
     // Remove the mapping
     int32_t index = mPrefixes.IndexOf(prefix);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w90_40_txnamesp_1(static_cast<int64_t>(index), static_cast<int64_t>(0)) != 0u) {
+#else
     if (index >= 0) {
+#endif
       mPrefixes.RemoveElementAt(index);
       mNamespaces.RemoveElementAt(index);
     }
@@ -39,7 +46,11 @@ nsresult txNamespaceMap::mapNamespace(nsAtom* aPrefix,
 
   // Check if the mapping already exists
   int32_t index = mPrefixes.IndexOf(prefix);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w90_40_txnamesp_2(static_cast<int64_t>(index), static_cast<int64_t>(0)) != 0u) {
+#else
   if (index >= 0) {
+#endif
     mNamespaces.ElementAt(index) = nsId;
 
     return NS_OK;

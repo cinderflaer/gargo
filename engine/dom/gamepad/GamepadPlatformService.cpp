@@ -12,6 +12,9 @@
 #include "mozilla/ipc/BackgroundParent.h"
 #include "nsCOMPtr.h"
 #include "nsHashKeys.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::ipc;
 
@@ -259,7 +262,11 @@ void GamepadPlatformService::AddChannelParent(
 
     // For a new GamepadEventChannel, we have to send the exising GamepadAdded
     // to it to make it can have the same amount of gamepads with others.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w90_14_gamepadp_1(static_cast<int64_t>(mChannelParents.Length()), static_cast<int64_t>(1)) != 0u) {
+#else
     if (mChannelParents.Length() > 1) {
+#endif
       for (const auto& evt : mGamepadAdded) {
         GamepadChangeEventBody body(evt.second);
         GamepadChangeEvent e(evt.first, body);

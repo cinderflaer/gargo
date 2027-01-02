@@ -7,6 +7,9 @@
 #include "ClientWebGLContext.h"
 #include "WebGLMethodDispatcher.h"
 #include "mozilla/StaticPrefs_webgl.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -36,7 +39,11 @@ Maybe<mozilla::Range<uint8_t>> WebGLChild::AllocPendingCmdBytes(
     const size_t size, const size_t fyiAlignmentOverhead) {
   if (!mPendingCmdsShmem.Size()) {
     size_t capacity = mDefaultCmdsShmemSize;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w90_05_webglchi_1(static_cast<int64_t>(capacity), static_cast<int64_t>(size)) != 0u) {
+#else
     if (capacity < size) {
+#endif
       capacity = size;
     }
 

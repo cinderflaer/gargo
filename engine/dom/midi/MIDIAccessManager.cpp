@@ -16,6 +16,9 @@
 #include "mozilla/ipc/Endpoint.h"
 #include "mozilla/ipc/PBackgroundChild.h"
 #include "nsIGlobalObject.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::ipc;
 
@@ -124,7 +127,11 @@ void MIDIAccessManager::StartActor() {
 
 void MIDIAccessManager::RemoveObserver(Observer<MIDIPortList>* aObserver) {
   mChangeObservers.RemoveObserver(aObserver);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w90_19_midiacce_1(static_cast<int64_t>(mChangeObservers.Length()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mChangeObservers.Length() == 0) {
+#endif
     // If we're out of listeners, go ahead and shut down. Make sure to cleanup
     // the IPDL protocol also.
     if (mChild) {

@@ -10,6 +10,9 @@
 #include "SVGTransformList.h"
 #include "mozilla/SMILValue.h"
 #include "nsCRT.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom::SVGTransform_Binding;
 
@@ -204,7 +207,11 @@ nsresult SVGTransformListSMILType::Interpolate(const SMILValue& aStartVal,
   bool transformed = false;
   SVGTransformSMILData::SimpleParams newParams;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w90_34_svgtrans_1(static_cast<int64_t>(startTransforms.Length()), static_cast<int64_t>(1)) != 0u) {
+#else
   if (startTransforms.Length() == 1) {
+#endif
     const SVGTransformSMILData& startTransform = startTransforms[0];
     if (startTransform.TransformType() == endTransform.TransformType()) {
       for (size_t i = 0; i < newParams.size(); ++i) {

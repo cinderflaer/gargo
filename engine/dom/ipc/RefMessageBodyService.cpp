@@ -11,6 +11,9 @@
 #include "mozilla/dom/ipc/StructuredCloneData.h"
 #include "nsBaseHashtable.h"
 #include "nsDebug.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -54,7 +57,11 @@ MozExternalRefCountType RefMessageBodyService::Release() {
   StaticMutexAutoLock lock(sRefMessageBodyServiceMutex);
   nsrefcnt cnt = --mRefCnt;
   NS_LOG_RELEASE(this, cnt, "RefMessageBodyService");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w90_18_refmessa_1(static_cast<int64_t>(cnt), static_cast<int64_t>(0)) != 0u) {
+#else
   if (cnt > 0) {
+#endif
     return cnt;
   }
   MOZ_DIAGNOSTIC_ASSERT(sService == this);

@@ -21,6 +21,9 @@
 #include "nsIScriptError.h"
 #include "nsTArray.h"
 #include "nsXMLContentSink.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 
@@ -185,7 +188,11 @@ nsresult nsXMLFragmentContentSink::CreateElement(
   // When we aren't grabbing all of the content we, never open a doc
   // element, we run into trouble on the first element, so we don't append,
   // and simply push this onto the content stack.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w90_39_nsxmlfra_1(static_cast<int64_t>(mContentStack.Length()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mContentStack.Length() == 0) {
+#endif
     *aAppendContent = false;
   }
 

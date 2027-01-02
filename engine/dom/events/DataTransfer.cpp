@@ -63,6 +63,9 @@
 #include "nsReadableUtils.h"
 #include "nsStringStream.h"
 #include "nsVariant.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -651,7 +654,11 @@ void DataTransfer::GetData(const nsAString& aFormat, nsAString& aData,
         idx = stringdata.FindChar('\n', lastidx);
         // lines beginning with # are comments
         if (stringdata[lastidx] == '#') {
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_dom_w90_10_datatran_1(static_cast<int64_t>(idx), static_cast<int64_t>(-1)) != 0u) {
+#else
           if (idx == -1) {
+#endif
             break;
           }
         } else {

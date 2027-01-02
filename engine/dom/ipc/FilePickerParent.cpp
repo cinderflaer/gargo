@@ -17,6 +17,9 @@
 #include "nsIFile.h"
 #include "nsISimpleEnumerator.h"
 #include "nsNetCID.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 
@@ -281,7 +284,11 @@ mozilla::ipc::IPCResult FilePickerParent::RecvOpen(
     return IPC_OK();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w90_17_filepick_1(static_cast<int64_t>(aFilters.Length()), static_cast<int64_t>(aFilterNames.Length())) != 0u) {
+#else
   if (aFilters.Length() != aFilterNames.Length()) {
+#endif
     return IPC_FAIL(this, "PFilePicker::Open filter arrays lengths mismatch");
   }
 

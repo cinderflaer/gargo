@@ -10,6 +10,9 @@
 #include "mozilla/dom/LSWriteOptimizer.h"
 #include "mozilla/dom/PBackgroundSessionStorageCache.h"
 #include "nsDOMString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -96,7 +99,11 @@ uint32_t SessionStorageCache::Length() { return mDataSet.mKeys.Count(); }
 void SessionStorageCache::Key(uint32_t aIndex, nsAString& aResult) {
   aResult.SetIsVoid(true);
   for (auto iter = mDataSet.mKeys.ConstIter(); !iter.Done(); iter.Next()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w90_25_sessions_1(static_cast<int64_t>(aIndex), static_cast<int64_t>(0)) != 0u) {
+#else
     if (aIndex == 0) {
+#endif
       aResult = iter.Key();
       return;
     }

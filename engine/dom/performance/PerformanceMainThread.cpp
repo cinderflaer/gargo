@@ -41,6 +41,9 @@
 #include "nsIDocShell.h"
 #include "nsIHttpChannel.h"
 #include "nsRefreshDriver.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -316,7 +319,11 @@ void PerformanceMainThread::QueuePaintTimedEntry(PerformanceEntry* aEntry) {
     if (presented) {
       ResolvePaintTimedEntries(*group, TimeStamp());
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w90_22_performa_1(static_cast<int64_t>(mPendingPaintTimedEntries.Length()), static_cast<int64_t>(1)) != 0u) {
+#else
     if (mPendingPaintTimedEntries.Length() == 1) {
+#endif
       SchedulePaintTimedEntriesFlush();
     }
     return;

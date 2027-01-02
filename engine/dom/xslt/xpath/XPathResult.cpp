@@ -13,6 +13,9 @@
 #include "txExprResult.h"
 #include "txNodeSet.h"
 #include "txXPathTreeWalker.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -178,7 +181,11 @@ void XPathResult::SetExprResult(txAExprResult* aExprResult,
       mResultNodes.AppendElement(node);
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w90_41_xpathres_1(static_cast<int64_t>(count), static_cast<int64_t>(0)) != 0u) {
+#else
     if (count > 0) {
+#endif
       mResult = nullptr;
     }
   }

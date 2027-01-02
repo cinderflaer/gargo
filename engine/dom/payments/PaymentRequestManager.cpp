@@ -15,6 +15,9 @@
 #include "nsIPrincipal.h"
 #include "nsPIDOMWindowInlines.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 namespace {
@@ -393,7 +396,11 @@ void PaymentRequestManager::NotifyRequestDone(PaymentRequest* aRequest) {
   MOZ_ASSERT(entry.Data() > 0);
 
   uint32_t count = --entry.Data();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w90_21_paymentr_1(static_cast<int64_t>(count), static_cast<int64_t>(0)) != 0u) {
+#else
   if (count == 0) {
+#endif
     entry.Remove();
   }
 }

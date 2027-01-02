@@ -7,6 +7,9 @@
 #include "SVGTransformListParser.h"
 #include "nsError.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -20,7 +23,11 @@ gfxMatrix SVGTransformList::GetConsolidationMatrix() const {
 
   result = mItems[0].GetMatrix();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w90_33_svgtrans_1(static_cast<int64_t>(mItems.Length()), static_cast<int64_t>(1)) != 0u) return result;
+#else
   if (mItems.Length() == 1) return result;
+#endif
 
   for (uint32_t i = 1; i < mItems.Length(); ++i) {
     result.PreMultiply(mItems[i].GetMatrix());

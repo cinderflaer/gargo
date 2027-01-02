@@ -17,6 +17,9 @@
 #include "mozilla/dom/quota/OriginDirectoryLock.h"
 #include "mozilla/dom/quota/QuotaManager.h"
 #include "mozilla/ipc/BackgroundParent.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom::quota {
 
@@ -52,7 +55,11 @@ NS_IMETHODIMP_(MozExternalRefCountType) CanonicalQuotaObject::Release() {
     NS_ERROR("Null quota manager, this shouldn't happen, possible leak!");
 
     nsrefcnt count = --mRefCnt;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w90_23_canonica_1(static_cast<int64_t>(count), static_cast<int64_t>(0)) != 0u) {
+#else
     if (count == 0) {
+#endif
       mRefCnt = 1;
       delete this;
       return 0;
@@ -221,7 +228,11 @@ bool CanonicalQuotaObject::LockedMaybeUpdateSize(
     return true;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w90_23_canonica_2(static_cast<int64_t>(mSize), static_cast<int64_t>(aSize)) != 0u) {
+#else
   if (mSize == aSize) {
+#endif
     return true;
   }
 

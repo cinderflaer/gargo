@@ -5,6 +5,9 @@
 #include "MIDIMessageQueue.h"
 
 #include "mozilla/dom/MIDITypes.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -36,7 +39,11 @@ void MIDIMessageQueue::GetMessagesBefore(TimeStamp aTimestamp,
     aMsgQueue.AppendElement(msg);
     i++;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w90_20_midimess_1(static_cast<int64_t>(i), static_cast<int64_t>(0)) != 0u) {
+#else
   if (i > 0) {
+#endif
     mMessageQueue.RemoveElementsAt(0, i);
   }
 }
@@ -62,7 +69,11 @@ void MIDIMessageQueue::ClearAfterNow() {
     }
     i++;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w90_20_midimess_2(static_cast<int64_t>(i), static_cast<int64_t>(0)) != 0u) {
+#else
   if (i > 0) {
+#endif
     mMessageQueue.RemoveElementsAt(0, i);
   }
 }

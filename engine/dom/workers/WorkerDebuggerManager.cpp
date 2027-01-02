@@ -12,6 +12,9 @@
 #include "mozilla/dom/JSExecutionManager.h"
 #include "nsIObserverService.h"
 #include "nsSimpleEnumerator.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -93,7 +96,11 @@ WorkerDebuggerEnumerator::HasMoreElements(bool* aResult) {
 
 NS_IMETHODIMP
 WorkerDebuggerEnumerator::GetNext(nsISupports** aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w90_38_workerde_1(static_cast<int64_t>(mIndex), static_cast<int64_t>(mDebuggers.Length())) != 0u) {
+#else
   if (mIndex == mDebuggers.Length()) {
+#endif
     return NS_ERROR_FAILURE;
   }
 

@@ -13,6 +13,9 @@
 #include "mozilla/OriginAttributes.h"
 #include "mozilla/dom/quota/Constants.h"
 #include "mozilla/dom/quota/QuotaCommon.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom::quota {
 
@@ -246,7 +249,11 @@ void OriginParser::HandleToken(const nsDependentCSubstring& aToken) {
     }
 
     case eExpectingInMozBrowser: {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w90_24_originpa_1(static_cast<int64_t>(aToken.Length()), static_cast<int64_t>(1)) != 0u) {
+#else
       if (aToken.Length() != 1) {
+#endif
         QM_WARNING("'%zu' is not a valid length for the inMozBrowser flag!",
                    aToken.Length());
 

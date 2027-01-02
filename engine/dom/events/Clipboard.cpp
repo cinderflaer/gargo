@@ -42,6 +42,9 @@
 #include "nsTArray.h"
 #include "nsThreadUtils.h"
 #include "nsVariant.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 static mozilla::LazyLogModule gClipboardLog("Clipboard");
 
@@ -936,14 +939,22 @@ already_AddRefed<Promise> Clipboard::Write(
     return p.forget();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w90_09_clipboar_1(static_cast<int64_t>(aData.Length()), static_cast<int64_t>(1)) != 0u) {
+#else
   if (aData.Length() > 1) {
+#endif
     p->MaybeRejectWithNotAllowedError(
         "Clipboard write is only supported with one ClipboardItem at the "
         "moment");
     return p.forget();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w90_09_clipboar_2(static_cast<int64_t>(aData.Length()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aData.Length() == 0) {
+#endif
     // Nothing needs to be written to the clipboard.
     p->MaybeResolveWithUndefined();
     return p.forget();

@@ -20,6 +20,9 @@
 #include "nsIUserIdleService.h"
 #include "nsSupportsPrimitives.h"
 #include "nsXPCOM.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 // This const is used to know when origin activities should be purged because
 // too old. This value should be in sync with what the UI needs.
@@ -213,7 +216,11 @@ void StorageActivityService::CleanUp() {
   }
 
   // If no activities, remove the observer.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w90_26_storagea_1(static_cast<int64_t>(mActivities.Count()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mActivities.Count() == 0) {
+#endif
     nsCOMPtr<nsIObserverService> obs = mozilla::services::GetObserverService();
     if (obs) {
       obs->RemoveObserver(this, OBSERVER_TOPIC_IDLE_DAILY);

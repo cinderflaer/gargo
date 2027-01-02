@@ -12,6 +12,9 @@
 #include "nsCharSeparatedTokenizer.h"
 #include "nsError.h"
 #include "nsMathUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 
@@ -79,7 +82,11 @@ static nsresult ParseIntegerOptionalInteger(const nsAString& aValue,
       return NS_ERROR_DOM_SYNTAX_ERR;
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w90_28_svganima_1(static_cast<int64_t>(i), static_cast<int64_t>(1)) != 0u) {
+#else
   if (i == 1) {
+#endif
     aValues[1] = aValues[0];
   }
 

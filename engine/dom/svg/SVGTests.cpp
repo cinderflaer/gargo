@@ -11,6 +11,9 @@
 #include "nsCharSeparatedTokenizer.h"
 #include "nsIContent.h"
 #include "nsIContentInlines.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -69,7 +72,11 @@ static int32_t FindBestLanguage(const nsTArray<nsCString>& aAvailLangs,
   }
   for (const auto& req : reqLangs) {
     for (const auto& avail : aAvailLangs) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w90_32_svgtests_1(static_cast<int64_t>(avail.Length()), static_cast<int64_t>(req.Length())) != 0u) {
+#else
       if (avail.Length() > req.Length()) {
+#endif
         // Ensure that en does not match en-us, i.e. you need to have en in
         // intl.accept_languages to match en in markup.
         continue;
@@ -126,7 +133,11 @@ nsIContent* SVGTests::FindActiveSwitchChild(
   }
 
   int32_t index = FindBestLanguage(availLocales, aSwitch->OwnerDoc());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w90_32_svgtests_2(static_cast<int64_t>(index), static_cast<int64_t>(0)) != 0u) {
+#else
   if (index >= 0) {
+#endif
     return children[index];
   }
 

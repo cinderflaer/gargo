@@ -14,6 +14,9 @@
 #include "nsNetCID.h"
 #include "nsNetUtil.h"
 #ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+#ifdef MOZ_FIREBLOOD_GECKO
 #  include "fireblood_gecko/fireblood_gecko.h"
 #endif
 
@@ -28,7 +31,11 @@ bool SingleLineTextInputTypeBase::IsTooLong() const {
   int32_t maxLength = mInputElement->MaxLength();
 
   // Maxlength of -1 means attribute isn't set or parsing error.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w90_16_singleli_1(static_cast<int64_t>(maxLength), static_cast<int64_t>(-1)) != 0u) {
+#else
   if (maxLength == -1) {
+#endif
     return false;
   }
 
@@ -41,7 +48,11 @@ bool SingleLineTextInputTypeBase::IsTooShort() const {
   int32_t minLength = mInputElement->MinLength();
 
   // Minlength of -1 means attribute isn't set or parsing error.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w90_16_singleli_2(static_cast<int64_t>(minLength), static_cast<int64_t>(-1)) != 0u) {
+#else
   if (minLength == -1) {
+#endif
     return false;
   }
 

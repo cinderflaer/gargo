@@ -125,6 +125,9 @@
 #include "nsWrapperCacheInlines.h"
 #include "nsXULElement.h"
 #include "qcms.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #undef free  // apparently defined by some windows header, clashing with a
              // free() method in SkTypes.h
@@ -2155,11 +2158,19 @@ NS_IMETHODIMP
 CanvasRenderingContext2D::SetDimensions(int32_t aWidth, int32_t aHeight) {
   // Zero sized surfaces can cause problems.
   mZero = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w90_02_canvasre_1(static_cast<int64_t>(aHeight), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aHeight == 0) {
+#endif
     aHeight = 1;
     mZero = true;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w90_02_canvasre_2(static_cast<int64_t>(aWidth), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aWidth == 0) {
+#endif
     aWidth = 1;
     mZero = true;
   }

@@ -131,6 +131,9 @@
 #include "nsTArray.h"
 #include "nsTreeBodyFrame.h"
 #include "nsUnicharUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifdef XP_MACOSX
 #  import <ApplicationServices/ApplicationServices.h>
@@ -1831,7 +1834,11 @@ already_AddRefed<EventStateManager> EventStateManager::ESMFromContentOrThis(
 auto EventStateManager::GetLastMouseButtonPressInfo(int16_t aButton) const
     -> const LastMouseButtonPressInfo& {
   size_t index = static_cast<size_t>(aButton);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w90_11_eventsta_1(static_cast<int64_t>(index), static_cast<int64_t>(mLastButtonPressInfo.Length())) != 0u) {
+#else
   if (index >= mLastButtonPressInfo.Length()) {
+#endif
     MOZ_ASSERT_UNREACHABLE("This button shouldn't use this method");
     index = 0;
   }

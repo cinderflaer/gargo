@@ -12,6 +12,9 @@
 
 #include "WebGLTypes.h"
 #include "nsPrintfCString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -173,7 +176,11 @@ Maybe<webgl::ErrorInfo> CheckGLSLVariableName(const bool webgl2,
   if (name.empty()) return {};
 
   const uint32_t maxSize = webgl2 ? 1024 : 256;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w90_07_webglval_1(static_cast<int64_t>(name.size()), static_cast<int64_t>(maxSize)) != 0u) {
+#else
   if (name.size() > maxSize) {
+#endif
     const auto info = nsPrintfCString(
         "Identifier is %zu characters long, exceeds the"
         " maximum allowed length of %u characters.",

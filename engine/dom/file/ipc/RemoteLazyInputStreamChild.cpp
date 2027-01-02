@@ -5,6 +5,9 @@
 #include "RemoteLazyInputStreamChild.h"
 
 #include "RemoteLazyInputStreamThread.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -27,7 +30,11 @@ void RemoteLazyInputStreamChild::StreamConsumed() {
           ("Child::StreamConsumed %s = %zu", nsIDToCString(mID).get(), count));
 
   // When the count reaches zero, close the underlying actor.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w90_13_remotela_1(static_cast<int64_t>(count), static_cast<int64_t>(0)) != 0u) {
+#else
   if (count == 0) {
+#endif
     RefPtr<RemoteLazyInputStreamThread> t = RemoteLazyInputStreamThread::Get();
     if (t) {
       t->Dispatch(

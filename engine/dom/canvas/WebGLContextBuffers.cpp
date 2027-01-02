@@ -8,6 +8,9 @@
 #include "WebGLContext.h"
 #include "WebGLTransformFeedback.h"
 #include "WebGLVertexArray.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -116,7 +119,11 @@ IndexedBufferBinding* WebGLContext::ValidateIndexedBufferSlot(GLenum target,
       return nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w90_06_webglcon_1(static_cast<int64_t>(index), static_cast<int64_t>(bindings->size())) != 0u) {
+#else
   if (index >= bindings->size()) {
+#endif
     ErrorInvalidValue("`index` >= %s.", maxIndexEnum);
     return nullptr;
   }

@@ -8,6 +8,9 @@
 #include "SVGContentUtils.h"
 #include "mozilla/dom/SVGAnimatedLength.h"
 #include "mozilla/gfx/2D.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::gfx;
 
@@ -69,7 +72,11 @@ void SVGPolyElement::GetMarkPoints(nsTArray<SVGMark>* aMarks) {
     float angle = std::atan2(pos.y - prevPos.y, pos.x - prevPos.x);
 
     // Vertex marker.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w90_31_svgpolye_1(static_cast<int64_t>(i), static_cast<int64_t>(1)) != 0u) {
+#else
     if (i == 1) {
+#endif
       aMarks->ElementAt(0).angle = angle;
     } else {
       aMarks->LastElement().angle =

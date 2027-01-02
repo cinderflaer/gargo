@@ -18,6 +18,9 @@
 #include "nsTextFormatter.h"
 #include "nsWindowsHelpers.h"
 #include "winwebauthn/webauthn.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -587,7 +590,11 @@ WinWebAuthnService::MakeCredential(uint64_t aTransactionId,
         nsTArray<uint8_t> excludeListTransports;
         (void)aArgs->GetExcludeListTransports(excludeListTransports);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_w90_36_winwebau_1(static_cast<int64_t>(excludeList.Length()), static_cast<int64_t>(excludeListTransports.Length())) != 0u) {
+#else
         if (excludeList.Length() != excludeListTransports.Length()) {
+#endif
           aPromise->Reject(NS_ERROR_DOM_UNKNOWN_ERR);
           return;
         }
@@ -680,7 +687,11 @@ WinWebAuthnService::MakeCredential(uint64_t aTransactionId,
             hints.Elements(),       // CredentialHints
         };
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_w90_36_winwebau_2(static_cast<int64_t>(rgExtension.Length()), static_cast<int64_t>(0)) != 0u) {
+#else
         if (rgExtension.Length() != 0) {
+#endif
           WebAuthNCredentialOptions.Extensions.cExtensions =
               rgExtension.Length();
           WebAuthNCredentialOptions.Extensions.pExtensions =

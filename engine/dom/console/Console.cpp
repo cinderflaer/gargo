@@ -58,6 +58,9 @@
 #include "nsProxyRelease.h"
 #include "nsReadableUtils.h"
 #include "xpcpublic.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 // The maximum allowed number of concurrent timers per page.
 #define MAX_PAGE_TIMERS 10000
@@ -2199,7 +2202,11 @@ static bool ProcessArguments(JSContext* aCx, const Sequence<JS::Value>& aData,
         break;
 
       case 'f':
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_w90_08_console_1(static_cast<int64_t>(index), static_cast<int64_t>(aData.Length())) != 0u) {
+#else
         if (index < aData.Length()) {
+#endif
           JS::Rooted<JS::Value> value(aCx, aData[index++]);
 
           double v;
@@ -2238,7 +2245,11 @@ static bool ProcessArguments(JSContext* aCx, const Sequence<JS::Value>& aData,
   }
 
   // Discard trailing style element if there is no output to apply it to.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w90_08_console_2(static_cast<int64_t>(aStyles.Length()), static_cast<int64_t>(aSequence.Length())) != 0u) {
+#else
   if (aStyles.Length() > aSequence.Length()) {
+#endif
     aStyles.TruncateLength(aSequence.Length());
   }
 

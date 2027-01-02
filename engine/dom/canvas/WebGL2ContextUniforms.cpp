@@ -11,6 +11,9 @@
 #include "WebGLVertexArray.h"
 #include "js/Array.h"  // JS::NewArrayObject
 #include "mozilla/dom/WebGL2RenderingContextBinding.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -68,7 +71,11 @@ Maybe<double> WebGL2Context::GetIndexedParameter(const GLenum pname,
       return {};
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w90_04_webgl2co_1(static_cast<int64_t>(index), static_cast<int64_t>(bindings->size())) != 0u) {
+#else
   if (index >= bindings->size()) {
+#endif
     ErrorInvalidValue("`index` must be < %s.", limitStr);
     return {};
   }

@@ -42,6 +42,9 @@
 #include "nsIUUIDGenerator.h"
 #include "nsTObserverArray.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom::cache {
 
@@ -1974,7 +1977,11 @@ void Manager::ReleaseCacheId(CacheId aCacheId) {
 #endif
     foundIt->mCount -= 1;
     MOZ_DIAGNOSTIC_ASSERT(foundIt->mCount < oldRef);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w90_01_manager_1(static_cast<int64_t>(foundIt->mCount), static_cast<int64_t>(0)) != 0u) {
+#else
     if (foundIt->mCount == 0) {
+#endif
       const bool orphaned = foundIt->mOrphaned;
       mCacheIdRefs.RemoveElementAt(foundIt);
       const auto pinnedContext =
@@ -2018,7 +2025,11 @@ void Manager::ReleaseBodyId(const nsID& aBodyId) {
 #endif
     foundIt->mCount -= 1;
     MOZ_DIAGNOSTIC_ASSERT(foundIt->mCount < oldRef);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w90_01_manager_2(static_cast<int64_t>(foundIt->mCount), static_cast<int64_t>(1)) != 0u) {
+#else
     if (foundIt->mCount < 1) {
+#endif
       const bool orphaned = foundIt->mOrphaned;
       mBodyIdRefs.RemoveElementAt(foundIt);
       const auto pinnedContext =
