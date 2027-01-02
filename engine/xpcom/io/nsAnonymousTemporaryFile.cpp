@@ -9,6 +9,9 @@
 #include "nsString.h"
 #include "nsXULAppAPI.h"
 #include "prio.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef XP_WIN
 #  include "mozilla/Services.h"
@@ -45,13 +48,21 @@ using namespace mozilla;
 //      temp files on Windows). This argument applies to all platforms, not
 //      just Windows.
 static nsresult GetTempDir(nsIFile** aTempDir) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_atf_has_temp_dir_out(aTempDir ? 1u : 0u) == 0u)) {
+#else
   if (NS_WARN_IF(!aTempDir)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
   nsCOMPtr<nsIFile> tmpFile;
   nsresult rv =
       GetSpecialSystemDirectory(OS_TemporaryDirectory, getter_AddRefs(tmpFile));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_atf_rv_failed(static_cast<uint32_t>(rv)) != 0u)) {
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
     return rv;
   }
 
@@ -77,14 +88,22 @@ static nsresult GetTempDir(nsIFile** aTempDir) {
 nsresult NS_OpenAnonymousTemporaryNsIFile(nsIFile** aFile) {
   MOZ_ASSERT(XRE_IsParentProcess());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_atf_has_file_out(aFile ? 1u : 0u) == 0u)) {
+#else
   if (NS_WARN_IF(!aFile)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
   nsresult rv;
   nsCOMPtr<nsIFile> tmpFile;
   rv = GetTempDir(getter_AddRefs(tmpFile));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_atf_open_rv_failed(static_cast<uint32_t>(rv)) != 0u)) {
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
     return rv;
   }
 
@@ -98,12 +117,20 @@ nsresult NS_OpenAnonymousTemporaryNsIFile(nsIFile** aFile) {
   name.AppendInt(rand());
 
   rv = tmpFile->AppendNative(name);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_atf_append_rv_failed(static_cast<uint32_t>(rv)) != 0u)) {
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
     return rv;
   }
 
   rv = tmpFile->CreateUnique(nsIFile::NORMAL_FILE_TYPE, 0600);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_atf_create_rv_failed(static_cast<uint32_t>(rv)) != 0u)) {
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
     return rv;
   }
 
@@ -114,12 +141,22 @@ nsresult NS_OpenAnonymousTemporaryNsIFile(nsIFile** aFile) {
 nsresult NS_OpenAnonymousTemporaryFile(PRFileDesc** aOutFileDesc) {
   nsCOMPtr<nsIFile> tmpFile;
   nsresult rv = NS_OpenAnonymousTemporaryNsIFile(getter_AddRefs(tmpFile));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_atf_desc_rv_failed(static_cast<uint32_t>(rv)) != 0u)) {
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  rv = tmpFile->OpenNSPRFileDesc(
+      fb_xpcom_atf_open_flags(PR_RDWR, nsIFile::DELETE_ON_CLOSE), PR_IRWXU,
+      aOutFileDesc);
+#else
   rv = tmpFile->OpenNSPRFileDesc(PR_RDWR | nsIFile::DELETE_ON_CLOSE, PR_IRWXU,
                                  aOutFileDesc);
+#endif
 
   return rv;
 }

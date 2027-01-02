@@ -20,6 +20,9 @@
 #include "mozilla/Preferences.h"
 #include "mozilla/Services.h"
 #include "nsIObserverService.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -42,7 +45,11 @@ JSObject* FluentBundleIterator::WrapObject(JSContext* aCx,
 void FluentBundleIterator::Next(FluentBundleIteratorResult& aResult) {
   UniquePtr<ffi::FluentBundleRc> raw(
       ffi::fluent_bundle_iterator_next(mRaw.get()));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_l10n_has_raw(raw ? 1u : 0u) == 0u) {
+#else
   if (!raw) {
+#endif
     aResult.mDone = true;
     return;
   }
@@ -70,7 +77,11 @@ JSObject* FluentBundleAsyncIterator::WrapObject(
 
 already_AddRefed<Promise> FluentBundleAsyncIterator::Next(ErrorResult& aError) {
   RefPtr<Promise> promise = Promise::Create(mGlobal, aError);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_l10n_has_error(aError.Failed() ? 1u : 0u) != 0u) {
+#else
   if (aError.Failed()) {
+#endif
     return nullptr;
   }
 
@@ -83,7 +94,11 @@ already_AddRefed<Promise> FluentBundleAsyncIterator::Next(ErrorResult& aError) {
 
         FluentBundleIteratorResult res;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_xpcom_l10n_has_bundle(aBundle ? 1u : 0u) != 0u) {
+#else
         if (aBundle) {
+#endif
           // The Rust caller will transfer the ownership to us.
           UniquePtr<ffi::FluentBundleRc> b(aBundle);
           nsIGlobalObject* global = promise->GetGlobalObject();
@@ -193,7 +208,11 @@ ffi::GeckoResourceId L10nRegistry::ResourceIdToFFI(
 /* static */
 ffi::GeckoResourceId L10nRegistry::ResourceIdToFFI(
     const dom::OwningUTF8StringOrResourceId& aResourceId) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_l10n_is_utf8_str(aResourceId.IsUTF8String() ? 1u : 0u) != 0u) {
+#else
   if (aResourceId.IsUTF8String()) {
+#endif
     return ffi::GeckoResourceId{
         aResourceId.GetAsUTF8String(),
         ffi::GeckoResourceType::Required,
@@ -201,9 +220,16 @@ ffi::GeckoResourceId L10nRegistry::ResourceIdToFFI(
   }
   return ffi::GeckoResourceId{
       aResourceId.GetAsResourceId().mPath,
+#ifdef MOZ_FIREBLOOD_GECKO
+      static_cast<ffi::GeckoResourceType>(fb_xpcom_l10n_pick_resource_type(
+          aResourceId.GetAsResourceId().mOptional ? 1u : 0u,
+          static_cast<uint32_t>(ffi::GeckoResourceType::Optional),
+          static_cast<uint32_t>(ffi::GeckoResourceType::Required))),
+#else
       aResourceId.GetAsResourceId().mOptional
           ? ffi::GeckoResourceType::Optional
           : ffi::GeckoResourceType::Required,
+#endif
   };
 }
 
@@ -236,7 +262,12 @@ already_AddRefed<FluentBundleIterator> L10nRegistry::GenerateBundlesSync(
           mRaw, aLocales.Elements(), aLocales.Length(), aResourceIds.Elements(),
           aResourceIds.Length(), &status));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_l10n_sync_abort(PopulateError(aRv, status) ? 1u : 0u,
+                               iter ? 1u : 0u) != 0u) {
+#else
   if (PopulateError(aRv, status) || !iter) {
+#endif
     return nullptr;
   }
 
@@ -259,7 +290,12 @@ already_AddRefed<FluentBundleAsyncIterator> L10nRegistry::GenerateBundles(
       ffi::l10nregistry_generate_bundles(
           mRaw, aLocales.Elements(), aLocales.Length(), aResourceIds.Elements(),
           aResourceIds.Length(), &status));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_l10n_async_abort(PopulateError(aRv, status) ? 1u : 0u,
+                                iter ? 1u : 0u) != 0u) {
+#else
   if (PopulateError(aRv, status) || !iter) {
+#endif
     return nullptr;
   }
 
@@ -359,7 +395,14 @@ nsresult L10nRegistry::LoadSync(const nsACString& aPath, void** aData,
   }
 
   auto err = result.unwrapErr();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_l10n_err_is_fatal(
+          static_cast<uint32_t>(err),
+          static_cast<uint32_t>(NS_ERROR_INVALID_ARG),
+          static_cast<uint32_t>(NS_ERROR_NOT_INITIALIZED)) != 0u) {
+#else
   if (err != NS_ERROR_INVALID_ARG && err != NS_ERROR_NOT_INITIALIZED) {
+#endif
     return err;
   }
 
@@ -378,7 +421,12 @@ nsresult L10nRegistry::LoadSync(const nsACString& aPath, void** aData,
   // necko.ftl which first tries and fails loading a resource://app/ URI before
   // succeeding with a resource://gre/ URI.
   nsCOMPtr<nsIInputStream> input;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_l10n_open_failed(
+          static_cast<uint32_t>(channel->Open(getter_AddRefs(input)))) != 0u) {
+#else
   if (NS_FAILED(channel->Open(getter_AddRefs(input)))) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -406,7 +454,11 @@ bool L10nRegistry::PopulateError(ErrorResult& aError,
 extern "C" {
 nsresult L10nRegistryLoad(const nsACString* aPath,
                           const nsIStreamLoaderObserver* aObserver) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_l10n_load_args_bad(aPath ? 1u : 0u, aObserver ? 1u : 0u) != 0u) {
+#else
   if (!aPath || !aObserver) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -416,7 +468,12 @@ nsresult L10nRegistryLoad(const nsACString* aPath,
 
 nsresult L10nRegistryLoadSync(const nsACString* aPath, void** aData,
                               uint64_t* aSize) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_l10n_load_sync_args_bad(aPath ? 1u : 0u, aData ? 1u : 0u,
+                                       aSize ? 1u : 0u) != 0u) {
+#else
   if (!aPath || !aData || !aSize) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -434,8 +491,12 @@ void L10nRegistrySendUpdateL10nFileSources() {
     (void)parent->SendUpdateL10nFileSources(sources);
   }
 
-  if (nsCOMPtr<nsIObserverService> obs =
-          mozilla::services::GetObserverService()) {
+  nsCOMPtr<nsIObserverService> obs = mozilla::services::GetObserverService();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_l10n_has_obs(obs ? 1u : 0u) != 0u) {
+#else
+  if (obs) {
+#endif
     obs->NotifyObservers(nullptr, "intl:l10n-sources-changed", nullptr);
   }
 }

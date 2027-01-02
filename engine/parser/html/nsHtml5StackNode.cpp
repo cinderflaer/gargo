@@ -37,25 +37,49 @@
 #include "nsHtml5Portability.h"
 
 #include "nsHtml5StackNode.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 int32_t nsHtml5StackNode::getGroup() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_sn5_get_group(flags, nsHtml5ElementName::GROUP_MASK);
+#else
   return flags & nsHtml5ElementName::GROUP_MASK;
+#endif
 }
 
 bool nsHtml5StackNode::isScoping() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_sn5_is_scoping(flags, nsHtml5ElementName::SCOPING) != 0u;
+#else
   return (flags & nsHtml5ElementName::SCOPING);
+#endif
 }
 
 bool nsHtml5StackNode::isSpecial() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_sn5_is_special(flags, nsHtml5ElementName::SPECIAL) != 0u;
+#else
   return (flags & nsHtml5ElementName::SPECIAL);
+#endif
 }
 
 bool nsHtml5StackNode::isFosterParenting() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_sn5_is_foster(flags, nsHtml5ElementName::FOSTER_PARENTING) != 0u;
+#else
   return (flags & nsHtml5ElementName::FOSTER_PARENTING);
+#endif
 }
 
 bool nsHtml5StackNode::isHtmlIntegrationPoint() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_sn5_is_html_integ(
+             flags, nsHtml5ElementName::HTML_INTEGRATION_POINT) != 0u;
+#else
   return (flags & nsHtml5ElementName::HTML_INTEGRATION_POINT);
+#endif
 }
 
 nsHtml5StackNode::nsHtml5StackNode(int32_t idxInTreeBuilder)
@@ -163,6 +187,15 @@ void nsHtml5StackNode::setValues(nsHtml5ElementName* elementName,
 }
 
 int32_t nsHtml5StackNode::prepareSvgFlags(int32_t flags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_sn5_prepare_svg_flags(
+      flags,
+      nsHtml5ElementName::FOSTER_PARENTING | nsHtml5ElementName::SCOPING |
+          nsHtml5ElementName::SPECIAL | nsHtml5ElementName::OPTIONAL_END_TAG,
+      nsHtml5ElementName::SCOPING_AS_SVG,
+      nsHtml5ElementName::SCOPING | nsHtml5ElementName::SPECIAL |
+          nsHtml5ElementName::HTML_INTEGRATION_POINT);
+#else
   flags &=
       ~(nsHtml5ElementName::FOSTER_PARENTING | nsHtml5ElementName::SCOPING |
         nsHtml5ElementName::SPECIAL | nsHtml5ElementName::OPTIONAL_END_TAG);
@@ -171,10 +204,21 @@ int32_t nsHtml5StackNode::prepareSvgFlags(int32_t flags) {
               nsHtml5ElementName::HTML_INTEGRATION_POINT);
   }
   return flags;
+#endif
 }
 
 int32_t nsHtml5StackNode::prepareMathFlags(int32_t flags,
                                            bool markAsIntegrationPoint) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_sn5_prepare_math_flags(
+      flags,
+      nsHtml5ElementName::FOSTER_PARENTING | nsHtml5ElementName::SCOPING |
+          nsHtml5ElementName::SPECIAL | nsHtml5ElementName::OPTIONAL_END_TAG,
+      nsHtml5ElementName::SCOPING_AS_MATHML,
+      nsHtml5ElementName::SCOPING | nsHtml5ElementName::SPECIAL,
+      markAsIntegrationPoint ? 1u : 0u,
+      nsHtml5ElementName::HTML_INTEGRATION_POINT);
+#else
   flags &=
       ~(nsHtml5ElementName::FOSTER_PARENTING | nsHtml5ElementName::SCOPING |
         nsHtml5ElementName::SPECIAL | nsHtml5ElementName::OPTIONAL_END_TAG);
@@ -185,6 +229,7 @@ int32_t nsHtml5StackNode::prepareMathFlags(int32_t flags,
     flags |= nsHtml5ElementName::HTML_INTEGRATION_POINT;
   }
   return flags;
+#endif
 }
 
 nsHtml5StackNode::~nsHtml5StackNode() { MOZ_COUNT_DTOR(nsHtml5StackNode); }
@@ -194,6 +239,19 @@ void nsHtml5StackNode::dropAttributes() { attributes = nullptr; }
 void nsHtml5StackNode::retain() { refcount++; }
 
 void nsHtml5StackNode::release(nsHtml5TreeBuilder* owningTreeBuilder) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  refcount = fb_xpcom_sn5_dec_ref(refcount);
+  MOZ_ASSERT(fb_xpcom_sn5_has_flag(refcount < 0 ? 1 : 0, 1) == 0u);
+  if (fb_xpcom_sn5_is_ref_zero(refcount) != 0u) {
+    delete attributes;
+    if (fb_xpcom_sn5_has_builder_idx(idxInTreeBuilder) != 0u) {
+      owningTreeBuilder->notifyUnusedStackNode(idxInTreeBuilder);
+    } else {
+      MOZ_ASSERT(!owningTreeBuilder);
+      delete this;
+    }
+  }
+#else
   refcount--;
   MOZ_ASSERT(refcount >= 0);
   if (!refcount) {
@@ -205,9 +263,16 @@ void nsHtml5StackNode::release(nsHtml5TreeBuilder* owningTreeBuilder) {
       delete this;
     }
   }
+#endif
 }
 
-bool nsHtml5StackNode::isUnused() { return !refcount; }
+bool nsHtml5StackNode::isUnused() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_sn5_is_unused(refcount) != 0u;
+#else
+  return !refcount;
+#endif
+}
 
 void nsHtml5StackNode::initializeStatics() {}
 
