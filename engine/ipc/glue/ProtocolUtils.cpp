@@ -701,10 +701,18 @@ void IProtocol::ActorDisconnected(ActorDestroyReason aWhy) {
   // Invoke `ActorDestroy` for all managed actors in the subtree. These are
   // handled one at a time, so that new actors which are potentially registered
   // during `ActorDestroy` callbacks are not missed.
+#ifdef MOZ_FIREBLOOD_GECKO
+  ActorDestroyReason subtreeWhy =
+      static_cast<ActorDestroyReason>(fb_widget_putl_subtree_why(
+          static_cast<uint32_t>(aWhy), static_cast<uint32_t>(Deletion),
+          static_cast<uint32_t>(FailedConstructor),
+          static_cast<uint32_t>(AncestorDeletion)));
+#else
   ActorDestroyReason subtreeWhy = aWhy;
   if (aWhy == Deletion || aWhy == FailedConstructor) {
     subtreeWhy = AncestorDeletion;
   }
+#endif
   while (IProtocol* actor = PeekManagedActor()) {
     // If the selected actor manages other actors, destroy those first.
     while (IProtocol* inner = actor->PeekManagedActor()) {
@@ -717,14 +725,26 @@ void IProtocol::ActorDisconnected(ActorDestroyReason aWhy) {
 
   // Destroy ourselves if we were not not otherwise destroyed while destroying
   // managed actors.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_putl_self_doomed(
+          static_cast<uint32_t>(mLinkStatus),
+          static_cast<uint32_t>(LinkStatus::Doomed)) != 0) {
+#else
   if (mLinkStatus == LinkStatus::Doomed) {
+#endif
     doActorDestroy(this, aWhy);
   }
 }
 
 void IProtocol::DoomSubtree() {
   // If we're already `Doomed` or `Destroyed`, there's nothing to do.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_putl_doom_skip(
+          static_cast<uint32_t>(mLinkStatus),
+          static_cast<uint32_t>(LinkStatus::Connected)) != 0) {
+#else
   if (mLinkStatus != LinkStatus::Connected) {
+#endif
     return;
   }
   for (ProtocolId id : ManagedProtocolIds()) {
@@ -738,7 +758,11 @@ void IProtocol::DoomSubtree() {
 IProtocol* IProtocol::PeekManagedActor() const {
   for (ProtocolId id : ManagedProtocolIds()) {
     const UntypedManagedContainer& container = *GetManagedActors(id);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_putl_container_nonempty(container.IsEmpty() ? 1 : 0) != 0) {
+#else
     if (!container.IsEmpty()) {
+#endif
       // Return the last element first, to reduce the copying required when
       // removing it.
       return *(container.end() - 1);
@@ -786,7 +810,11 @@ bool IToplevelProtocol::OpenOnSameThread(IToplevelProtocol* aTarget,
 }
 
 void IToplevelProtocol::NotifyImpendingShutdown() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_putl_notify_can_send(CanSend() ? 1 : 0) != 0) {
+#else
   if (CanSend()) {
+#endif
     GetIPCChannel()->NotifyImpendingShutdown();
   }
 }
@@ -806,11 +834,23 @@ int64_t IToplevelProtocol::NextId() {
   // Child sides of the protocol use different pools.
   MOZ_RELEASE_ASSERT(mozilla::Abs(mLastLocalId) < MSG_ROUTING_CONTROL - 1,
                      "actor id overflow");
+#ifdef MOZ_FIREBLOOD_GECKO
+  mLastLocalId =
+      fb_widget_putl_next_id_step(GetSide() == ChildSide ? 1 : 0, mLastLocalId);
+  return mLastLocalId;
+#else
   return (GetSide() == ChildSide) ? --mLastLocalId : ++mLastLocalId;
+#endif
 }
 
 IProtocol* IToplevelProtocol::Lookup(ActorId aId) {
-  if (auto entry = mActorMap.Lookup(aId); entry && entry.Data()) {
+  auto entry = mActorMap.Lookup(aId);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_putl_lookup_hit(entry ? 1 : 0,
+                                (entry && entry.Data()) ? 1 : 0) != 0) {
+#else
+  if (entry && entry.Data()) {
+#endif
     return entry.Data()->Get();
   }
   return nullptr;
@@ -834,7 +874,11 @@ bool IToplevelProtocol::TryReserve(ActorId aId) {
 
   // Ensure the entry isn't already in use, and then insert it into our map.
   return mActorMap.WithEntryHandle(aId, [&](auto entry) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_putl_entry_exists(entry ? 1 : 0) != 0) {
+#else
     if (entry) {
+#endif
       return false;
     }
     entry.Insert(nullptr);
@@ -845,19 +889,32 @@ bool IToplevelProtocol::TryReserve(ActorId aId) {
 void IToplevelProtocol::ClearReservation(ActorId aId) {
   auto entry = mActorMap.Lookup(aId);
   // Only remove if it's still a placeholder.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_putl_clear_res_ok(entry ? 1 : 0,
+                                  (entry && entry.Data()) ? 1 : 0) != 0) {
+#else
   if (entry && !entry.Data()) {
+#endif
     entry.Remove();
   }
 }
 
 Shmem IToplevelProtocol::CreateSharedMemory(size_t aSize, bool aUnsafe) {
   auto shmemBuilder = Shmem::Builder(aSize);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_putl_no_builder(shmemBuilder ? 1 : 0) != 0) {
+#else
   if (!shmemBuilder) {
+#endif
     return {};
   }
   auto [createdMessage, shmem] =
       shmemBuilder.Build(NextId(), aUnsafe, MSG_ROUTING_CONTROL);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_putl_no_created_msg(createdMessage ? 1 : 0) != 0) {
+#else
   if (!createdMessage) {
+#endif
     return {};
   }
   (void)GetIPCChannel()->Send(std::move(createdMessage));
@@ -870,12 +927,24 @@ Shmem IToplevelProtocol::CreateSharedMemory(size_t aSize, bool aUnsafe) {
 
 Shmem::Segment* IToplevelProtocol::LookupSharedMemory(Shmem::id_t aId) {
   auto entry = mShmemMap.Lookup(aId);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_putl_lookup_shmem_hit(entry ? 1 : 0) != 0
+             ? entry.Data().get()
+             : nullptr;
+#else
   return entry ? entry.Data().get() : nullptr;
+#endif
 }
 
 bool IToplevelProtocol::IsTrackingSharedMemory(const Shmem::Segment* segment) {
   for (const auto& shmem : mShmemMap.Values()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_putl_same_seg_ptr(reinterpret_cast<uintptr_t>(segment),
+                                    reinterpret_cast<uintptr_t>(shmem.get())) !=
+        0) {
+#else
     if (segment == shmem) {
+#endif
       return true;
     }
   }
@@ -884,7 +953,11 @@ bool IToplevelProtocol::IsTrackingSharedMemory(const Shmem::Segment* segment) {
 
 bool IToplevelProtocol::DestroySharedMemory(Shmem& shmem) {
   Shmem::id_t aId = shmem.Id();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_putl_no_shmem_found(LookupSharedMemory(aId) ? 1 : 0) != 0) {
+#else
   if (!LookupSharedMemory(aId)) {
+#endif
     return false;
   }
 
@@ -895,11 +968,20 @@ bool IToplevelProtocol::DestroySharedMemory(Shmem& shmem) {
   mShmemMap.Remove(aId);
 
   MessageChannel* channel = GetIPCChannel();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_putl_chan_cant_send(channel->CanSend() ? 1 : 0) != 0) {
+#else
   if (!channel->CanSend()) {
+#endif
     return true;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool fbSent = descriptor && channel->Send(std::move(descriptor));
+  return fb_widget_putl_destroy_ret(descriptor ? 1 : 0, fbSent ? 1 : 0) != 0;
+#else
   return descriptor && channel->Send(std::move(descriptor));
+#endif
 }
 
 void IToplevelProtocol::DeallocShmems() { mShmemMap.Clear(); }
@@ -907,7 +989,11 @@ void IToplevelProtocol::DeallocShmems() { mShmemMap.Clear(); }
 bool IToplevelProtocol::ShmemCreated(const Message& aMsg) {
   Shmem::id_t id;
   RefPtr<Shmem::Segment> segment(Shmem::OpenExisting(aMsg, &id, true));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_putl_no_seg_open(segment ? 1 : 0) != 0) {
+#else
   if (!segment) {
+#endif
     return false;
   }
   MOZ_ASSERT(!mShmemMap.Contains(id), "Don't insert with an existing ID");
@@ -918,7 +1004,12 @@ bool IToplevelProtocol::ShmemCreated(const Message& aMsg) {
 bool IToplevelProtocol::ShmemDestroyed(const Message& aMsg) {
   Shmem::id_t id;
   MessageReader reader(aMsg);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_putl_read_param_fail(IPC::ReadParam(&reader, &id) ? 1 : 0) !=
+      0) {
+#else
   if (!IPC::ReadParam(&reader, &id)) {
+#endif
     return false;
   }
   reader.EndRead();
@@ -941,7 +1032,11 @@ void IPDLResolverInner::ResolveOrReject(
   UniquePtr<IPC::Message> reply = std::move(mReply);
 
   IProtocol* actor = mWeakProxy->Get();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_putl_actor_dead(actor ? 1 : 0) != 0) {
+#else
   if (!actor) {
+#endif
     NS_WARNING(nsPrintfCString("Not resolving response '%s': actor is dead",
                                reply->name())
                    .get());
@@ -956,7 +1051,11 @@ void IPDLResolverInner::ResolveOrReject(
 }
 
 void IPDLResolverInner::Destroy() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_putl_has_reply_destroy(mReply ? 1 : 0) != 0) {
+#else
   if (mReply) {
+#endif
     NS_PROXY_DELETE_TO_EVENT_TARGET(IPDLResolverInner,
                                     mWeakProxy->ActorEventTarget());
   } else {
@@ -967,7 +1066,11 @@ void IPDLResolverInner::Destroy() {
 }
 
 IPDLResolverInner::~IPDLResolverInner() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_putl_has_reply_dtor(mReply ? 1 : 0) != 0) {
+#else
   if (mReply) {
+#endif
     NS_WARNING(
         nsPrintfCString(
             "Rejecting reply '%s': resolver dropped without being called",
@@ -986,8 +1089,14 @@ bool IPDLAsyncReturnsCallbacks::EntryKey::operator==(
 
 bool IPDLAsyncReturnsCallbacks::EntryKey::operator<(
     const EntryKey& aOther) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_putl_entry_key_lt(mSeqno, aOther.mSeqno,
+                                     static_cast<uint32_t>(mType),
+                                     static_cast<uint32_t>(aOther.mType)) != 0;
+#else
   return mSeqno < aOther.mSeqno ||
          (mSeqno == aOther.mSeqno && mType < aOther.mType);
+#endif
 }
 
 void IPDLAsyncReturnsCallbacks::AddCallback(IPC::Message::seqno_t aSeqno,

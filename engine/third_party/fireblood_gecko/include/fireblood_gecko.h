@@ -22601,6 +22601,106 @@ int32_t fb_widget_idle_ms_left(
 uint8_t fb_widget_idle_req_valid(
     uint32_t req_s,
     uint32_t max_s);
+uint32_t fb_widget_putl_subtree_why(
+    uint32_t why,
+    uint32_t del_why,
+    uint32_t fail_why,
+    uint32_t anc_why);
+uint8_t fb_widget_putl_self_doomed(
+    uint32_t status,
+    uint32_t doomed_status);
+uint8_t fb_widget_putl_doom_skip(
+    uint32_t status,
+    uint32_t conn_status);
+uint8_t fb_widget_putl_container_nonempty(
+    uint8_t is_empty);
+uint8_t fb_widget_putl_notify_can_send(
+    uint8_t can_send);
+int64_t fb_widget_putl_next_id_step(
+    uint8_t is_child,
+    int64_t last_id);
+uint8_t fb_widget_putl_lookup_hit(
+    uint8_t has_entry,
+    uint8_t has_data);
+uint8_t fb_widget_putl_entry_exists(
+    uint8_t has_entry);
+uint8_t fb_widget_putl_clear_res_ok(
+    uint8_t has_entry,
+    uint8_t has_data);
+uint8_t fb_widget_putl_no_builder(
+    uint8_t ok);
+uint8_t fb_widget_putl_no_created_msg(
+    uint8_t has_m);
+uint8_t fb_widget_putl_lookup_shmem_hit(
+    uint8_t has_e);
+uint8_t fb_widget_putl_same_seg_ptr(
+    uint64_t a,
+    uint64_t b);
+uint8_t fb_widget_putl_no_shmem_found(
+    uint8_t has_s);
+uint8_t fb_widget_putl_chan_cant_send(
+    uint8_t can_send);
+uint8_t fb_widget_putl_destroy_ret(
+    uint8_t has_desc,
+    uint8_t sent_ok);
+uint8_t fb_widget_putl_no_seg_open(
+    uint8_t has_s);
+uint8_t fb_widget_putl_read_param_fail(
+    uint8_t ok);
+uint8_t fb_widget_putl_actor_dead(
+    uint8_t has_a);
+uint8_t fb_widget_putl_has_reply_dtor(
+    uint8_t has_r);
+uint8_t fb_widget_putl_entry_key_lt(
+    int64_t s1,
+    int64_t s2,
+    uint32_t t1,
+    uint32_t t2);
+uint8_t fb_widget_putl_has_reply_destroy(
+    uint8_t has_r);
+uint32_t fb_widget_idle_min_u32(
+    uint32_t a,
+    uint32_t b);
+uint8_t fb_widget_idle_no_pending(
+    int32_t cnt);
+uint8_t fb_widget_idle_null_out(
+    uint8_t has_p);
+uint32_t fb_widget_idle_pick_time(
+    uint8_t valid,
+    uint32_t since_reset,
+    uint32_t polled);
+uint8_t fb_widget_idle_get_time_fail(
+    uint8_t failed);
+uint8_t fb_widget_idle_had_activity(
+    uint32_t last_ms,
+    uint32_t cur_ms);
+uint8_t fb_widget_idle_no_switch_yet(
+    uint32_t delta_s,
+    uint32_t cur_s);
+uint8_t fb_widget_idle_is_disabled(
+    uint8_t disabled);
+uint8_t fb_widget_idle_listener_expired(
+    uint32_t req_s,
+    uint32_t cur_s);
+uint8_t fb_widget_idle_cb_no_pending(
+    int32_t cnt);
+uint8_t fb_widget_idle_listener_is_idle(
+    uint8_t is_idle);
+uint8_t fb_widget_idle_cur_not_idle(
+    uint8_t is_idle);
+uint32_t fb_widget_idle_ms_to_sec(
+    uint32_t ms);
+uint8_t fb_widget_idle_reset_sd(
+    uint8_t sd);
+uint32_t fb_widget_idle_delta_min(
+    uint32_t cur,
+    uint32_t req);
+uint8_t fb_widget_idle_rem_sd(
+    uint8_t sd);
+uint8_t fb_widget_idle_rem_is_content(
+    uint8_t is_c);
+uint8_t fb_widget_idle_should_profile(
+    uint8_t prof);
 
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(

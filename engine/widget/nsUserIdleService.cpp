@@ -600,20 +600,33 @@ nsUserIdleService::RemoveIdleObserver(nsIObserver* aObserver,
   NS_ENSURE_ARG_POINTER(aObserver);
   NS_ENSURE_ARG(aTimeInS);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_idle_should_profile(
+          profiler_thread_is_being_profiled_for_markers() ? 1 : 0) != 0) {
+#else
   if (profiler_thread_is_being_profiled_for_markers()) {
+#endif
     nsAutoCString timeCStr;
     timeCStr.AppendInt(aTimeInS);
     PROFILER_MARKER_TEXT("UserIdle::RemoveObserver", OTHER,
                          MarkerStack::Capture(), timeCStr);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_idle_rem_is_content(XRE_IsContentProcess() ? 1 : 0) != 0) {
+#else
   if (XRE_IsContentProcess()) {
+#endif
     dom::ContentChild* cpc = dom::ContentChild::GetSingleton();
     cpc->RemoveIdleObserver(aObserver, aTimeInS);
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_idle_rem_sd(mShutdown ? 1 : 0) != 0) {
+#else
   if (mShutdown) {
+#endif
     return NS_OK;
   }
 
@@ -666,7 +679,11 @@ nsUserIdleService::ResetIdleTimeOut(uint32_t idleDeltaInMS) {
           ("idleService: Reset idle timeout (last interaction %u msec)",
            idleDeltaInMS));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_idle_reset_sd(mShutdown ? 1 : 0) != 0) {
+#else
   if (mShutdown) {
+#endif
     return NS_OK;
   }
 
@@ -694,14 +711,24 @@ nsUserIdleService::ResetIdleTimeOut(uint32_t idleDeltaInMS) {
     IdleListener& curListener = mArrayListeners.ElementAt(i);
 
     // If the listener was idle, then he shouldn't be any longer.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_idle_listener_is_idle(curListener.isIdle ? 1 : 0) != 0) {
+#else
     if (curListener.isIdle) {
+#endif
       notifyList.AppendObject(curListener.observer);
       curListener.isIdle = false;
     }
 
     // Check if the listener is the next one to timeout.
+#ifdef MOZ_FIREBLOOD_GECKO
+    mDeltaToNextIdleSwitchInS =
+        fb_widget_idle_delta_min(mDeltaToNextIdleSwitchInS,
+                                 curListener.reqIdleTime);
+#else
     mDeltaToNextIdleSwitchInS =
         std::min(mDeltaToNextIdleSwitchInS, curListener.reqIdleTime);
+#endif
   }
 
   // When we are done, then we wont have anyone idle.
@@ -713,7 +740,11 @@ nsUserIdleService::ResetIdleTimeOut(uint32_t idleDeltaInMS) {
   int32_t numberOfPendingNotifications = notifyList.Count();
 
   // Bail if nothing to do.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_idle_no_pending(numberOfPendingNotifications) != 0) {
+#else
   if (!numberOfPendingNotifications) {
+#endif
     return NS_OK;
   }
 
@@ -744,12 +775,16 @@ nsUserIdleService::ResetIdleTimeOut(uint32_t idleDeltaInMS) {
 NS_IMETHODIMP
 nsUserIdleService::GetIdleTime(uint32_t* idleTime) {
   // Check sanity of in parameter.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_idle_null_out(idleTime ? 1 : 0) != 0) {
+#else
   if (!idleTime) {
+#endif
     return NS_ERROR_NULL_POINTER;
   }
 
   // Polled idle time in ms.
-  uint32_t polledIdleTimeMS;
+  uint32_t polledIdleTimeMS = 0;
 
   bool polledIdleTimeIsValid = PollIdleTime(&polledIdleTimeMS);
 
@@ -770,6 +805,11 @@ nsUserIdleService::GetIdleTime(uint32_t* idleTime) {
                       timeSinceResetInMS);
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  *idleTime = fb_widget_idle_pick_time(polledIdleTimeIsValid ? 1 : 0,
+                                       timeSinceResetInMS, polledIdleTimeMS);
+  return NS_OK;
+#else
   // If we did't get pulled data, return the time since last idle reset.
   if (!polledIdleTimeIsValid) {
     // We need to convert to ms before returning the time.
@@ -781,6 +821,7 @@ nsUserIdleService::GetIdleTime(uint32_t* idleTime) {
   *idleTime = std::min(timeSinceResetInMS, polledIdleTimeMS);
 
   return NS_OK;
+#endif
 }
 
 bool nsUserIdleService::PollIdleTime(uint32_t* /*aIdleTime*/) {
@@ -813,7 +854,12 @@ void nsUserIdleService::IdleTimerCallback(void) {
   // Get the current idle time.
   uint32_t currentIdleTimeInMS;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_idle_get_time_fail(
+          NS_FAILED(GetIdleTime(&currentIdleTimeInMS)) ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(GetIdleTime(&currentIdleTimeInMS))) {
+#endif
     MOZ_LOG(sLog, LogLevel::Info,
             ("idleService: Idle timer callback: failed to get idle time"));
 #ifdef MOZ_WIDGET_ANDROID
@@ -835,7 +881,11 @@ void nsUserIdleService::IdleTimerCallback(void) {
   // Check if we have had some user interaction we didn't handle previously
   // we do the calculation in ms to lessen the chance for rounding errors to
   // trigger wrong results.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_idle_had_activity(lastIdleTimeInMS, currentIdleTimeInMS) != 0) {
+#else
   if (lastIdleTimeInMS > currentIdleTimeInMS) {
+#endif
     // We had user activity, so handle that part first (to ensure the listeners
     // don't risk getting an non-idle after they get a new idle indication.
     ResetIdleTimeOut(currentIdleTimeInMS);
@@ -844,16 +894,28 @@ void nsUserIdleService::IdleTimerCallback(void) {
   }
 
   // Find the idle time in S.
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t currentIdleTimeInS = fb_widget_idle_ms_to_sec(currentIdleTimeInMS);
+
+  // Restart timer and bail if no-one are expected to be in idle
+  if (fb_widget_idle_no_switch_yet(mDeltaToNextIdleSwitchInS,
+                                   currentIdleTimeInS) != 0) {
+#else
   uint32_t currentIdleTimeInS = currentIdleTimeInMS / PR_MSEC_PER_SEC;
 
   // Restart timer and bail if no-one are expected to be in idle
   if (mDeltaToNextIdleSwitchInS > currentIdleTimeInS) {
+#endif
     // If we didn't expect anyone to be idle, then just re-start the timer.
     ReconfigureTimer();
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_idle_is_disabled(mDisabled ? 1 : 0) != 0) {
+#else
   if (mDisabled) {
+#endif
     MOZ_LOG(sLog, LogLevel::Info,
             ("idleService: Skipping idle callback while disabled"));
 
@@ -874,9 +936,16 @@ void nsUserIdleService::IdleTimerCallback(void) {
     IdleListener& curListener = mArrayListeners.ElementAt(i);
 
     // We are only interested in items, that are not in the idle state.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_idle_cur_not_idle(curListener.isIdle ? 1 : 0) != 0) {
+      // If they have an idle time smaller than the actual idle time.
+      if (fb_widget_idle_listener_expired(curListener.reqIdleTime,
+                                          currentIdleTimeInS) != 0) {
+#else
     if (!curListener.isIdle) {
       // If they have an idle time smaller than the actual idle time.
       if (curListener.reqIdleTime <= currentIdleTimeInS) {
+#endif
         // Then add the listener to the list of listeners that should be
         // notified.
         notifyList.AppendObject(curListener.observer);
@@ -886,8 +955,14 @@ void nsUserIdleService::IdleTimerCallback(void) {
         mIdleObserverCount++;
       } else {
         // Listeners that are not timed out yet are candidates for timing out.
+#ifdef MOZ_FIREBLOOD_GECKO
+        mDeltaToNextIdleSwitchInS =
+            fb_widget_idle_min_u32(mDeltaToNextIdleSwitchInS,
+                                   curListener.reqIdleTime);
+#else
         mDeltaToNextIdleSwitchInS =
             std::min(mDeltaToNextIdleSwitchInS, curListener.reqIdleTime);
+#endif
       }
     }
   }
@@ -899,7 +974,11 @@ void nsUserIdleService::IdleTimerCallback(void) {
   int32_t numberOfPendingNotifications = notifyList.Count();
 
   // Bail if nothing to do.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_idle_cb_no_pending(numberOfPendingNotifications) != 0) {
+#else
   if (!numberOfPendingNotifications) {
+#endif
     MOZ_LOG(
         sLog, LogLevel::Debug,
         ("idleService: **** Idle timer callback: no observers to message."));
