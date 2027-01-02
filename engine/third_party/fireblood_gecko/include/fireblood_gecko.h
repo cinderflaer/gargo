@@ -21528,6 +21528,38 @@ int32_t fb_media_places_notify_chunk(int32_t chunk_size, int32_t remaining);
 int32_t fb_media_places_max_dim(int32_t width, int32_t height);
 uint32_t fb_media_at_min_originlog_len(uint32_t len);
 
+/* GARGO Wave 25 (xpcom/io, xpcom/ds, xpcom/base, intl/uconv): */
+uint8_t fb_xpcom_islen_is_valid_len(int64_t len);
+uint8_t fb_xpcom_islen_is_clone_ready(uint8_t has_stream, uint8_t has_weak);
+uint8_t fb_xpcom_islen_cb_conflict(uint8_t has_cur, uint8_t has_new, uint8_t same_ptr);
+uint8_t fb_xpcom_islen_type_matches(uint32_t actual, uint32_t expected);
+uint8_t fb_xpcom_nbais_is_eof_avail(uint64_t avail);
+uint8_t fb_xpcom_nbais_should_wait_closure(uint32_t flags, uint32_t wait_closure_flag, uint8_t is_closed);
+uint8_t fb_xpcom_nbais_is_closed_rv(uint32_t rv, uint32_t closed_rv);
+uint8_t fb_xpcom_nbais_cb_matches(uint8_t has_match);
+uint8_t fb_xpcom_nbais_need_close_on_wait(uint8_t is_closed, uint8_t ok, uint64_t avail);
+uint8_t fb_xpcom_arrenum_has_more(uint32_t index, uint32_t count);
+uint8_t fb_xpcom_arrenum_is_past_end(uint32_t index, uint32_t count);
+uint64_t fb_xpcom_arrenum_alloc_bytes(uint64_t base_size, uint64_t elem_size, int32_t count);
+uint32_t fb_xpcom_arrenum_next_idx(uint32_t index);
+uint8_t fb_xpcom_arr_is_not_found(int32_t idx);
+uint8_t fb_xpcom_arr_has_elem_iid(uint8_t argc);
+uint32_t fb_xpcom_arr_bool_to_rv(uint8_t ok, uint32_t err_rv);
+uint8_t fb_xpcom_arr_use_cc(uint8_t is_main_thread);
+uint8_t fb_xpcom_strenum_has_more(uint32_t index, uint32_t count);
+uint8_t fb_xpcom_strenum_is_past_end(uint32_t index, uint32_t count);
+uint32_t fb_xpcom_strenum_count(uint8_t is_unicode, uint32_t u16_len, uint32_t u8_len);
+uint8_t fb_xpcom_dump_is_valid_fd(int32_t fd);
+uint8_t fb_xpcom_dump_sig_matches(uint8_t sig, uint8_t expected);
+uint8_t fb_xpcom_dump_read_ok(int64_t num_received, int64_t expected);
+uint8_t fb_xpcom_dump_can_watch_fifo(uint8_t is_parent, uint8_t pref_enabled);
+uint8_t fb_xpcom_dirsvc_is_aggregate(uint32_t rv, uint32_t agg_rv);
+uint8_t fb_xpcom_dirsvc_should_stop(uint8_t ok, uint8_t has_data);
+uint32_t fb_xpcom_dirsvc_undef_rv(uint8_t removed, uint32_t fail_rv);
+uint8_t fb_xpcom_uconv_needed_ok(uint8_t is_valid, uint64_t needed);
+uint8_t fb_xpcom_uconv_should_replace(uint32_t result, uint32_t input_empty, uint32_t output_full);
+uint8_t fb_xpcom_uconv_is_done(uint32_t result, uint32_t input_empty);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

@@ -4,6 +4,10 @@
 
 #include "nsStringEnumerator.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/Try.h"
 #include "mozilla/dom/IteratorResultBinding.h"
 #include "mozilla/dom/RootedDictionary.h"
@@ -148,7 +152,13 @@ class nsStringEnumerator final : public nsSimpleEnumerator,
   };
 
   inline uint32_t Count() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_xpcom_strenum_count(
+        mIsUnicode ? 1u : 0u, mIsUnicode ? mArray->Length() : 0u,
+        mIsUnicode ? 0u : mCArray->Length());
+#else
     return mIsUnicode ? mArray->Length() : mCArray->Length();
+#endif
   }
 
   uint32_t mIndex;
@@ -167,7 +177,11 @@ NS_IMPL_ISUPPORTS_INHERITED(nsStringEnumerator, nsSimpleEnumerator,
 
 NS_IMETHODIMP
 nsStringEnumerator::HasMore(bool* aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aResult = (fb_xpcom_strenum_has_more(mIndex, Count()) != 0u);
+#else
   *aResult = mIndex < Count();
+#endif
   return NS_OK;
 }
 
@@ -197,7 +211,11 @@ nsStringEnumerator::GetNext(nsISupports** aResult) {
 
 NS_IMETHODIMP
 nsStringEnumerator::GetNext(nsAString& aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_strenum_is_past_end(mIndex, Count()) != 0u)) {
+#else
   if (NS_WARN_IF(mIndex >= Count())) {
+#endif
     return NS_ERROR_UNEXPECTED;
   }
 

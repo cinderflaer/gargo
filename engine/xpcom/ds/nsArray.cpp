@@ -4,6 +4,10 @@
 
 #include "nsArray.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "nsArrayEnumerator.h"
 #include "nsThreadUtils.h"
 
@@ -61,7 +65,11 @@ NS_IMETHODIMP
 nsArrayBase::IndexOf(uint32_t aStartIndex, nsISupports* aElement,
                      uint32_t* aResult) {
   int32_t idx = mArray.IndexOf(aElement, aStartIndex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_arr_is_not_found(idx) != 0u) {
+#else
   if (idx == -1) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -72,7 +80,11 @@ nsArrayBase::IndexOf(uint32_t aStartIndex, nsISupports* aElement,
 NS_IMETHODIMP
 nsArrayBase::ScriptedEnumerate(const nsIID& aElemIID, uint8_t aArgc,
                                nsISimpleEnumerator** aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_arr_has_elem_iid(aArgc) != 0u) {
+#else
   if (aArgc > 0) {
+#endif
     return NS_NewArrayEnumerator(aResult, static_cast<nsIArray*>(this),
                                  aElemIID);
   }
@@ -90,7 +102,12 @@ nsArrayBase::EnumerateImpl(const nsID& aElemIID,
 NS_IMETHODIMP
 nsArrayBase::AppendElement(nsISupports* aElement) {
   bool result = mArray.AppendObject(aElement);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<nsresult>(fb_xpcom_arr_bool_to_rv(
+      result ? 1u : 0u, static_cast<uint32_t>(NS_ERROR_FAILURE)));
+#else
   return result ? NS_OK : NS_ERROR_FAILURE;
+#endif
 }
 
 NS_IMETHODIMP
@@ -136,7 +153,11 @@ nsresult nsArrayBase::XPCOMConstructor(const nsIID& aIID, void** aResult) {
 
 already_AddRefed<nsIMutableArray> nsArrayBase::Create() {
   nsCOMPtr<nsIMutableArray> inst;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_arr_use_cc(NS_IsMainThread() ? 1u : 0u) != 0u) {
+#else
   if (NS_IsMainThread()) {
+#endif
     inst = new nsArrayCC;
   } else {
     inst = new nsArray;

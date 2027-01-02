@@ -4,6 +4,10 @@
 
 #include "InputStreamLengthWrapper.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/ipc/InputStreamUtils.h"
 #include "nsISeekableStream.h"
 #include "nsStreamUtils.h"
@@ -69,7 +73,12 @@ InputStreamLengthWrapper::InputStreamLengthWrapper(
       mWeakAsyncInputStream(nullptr),
       mLength(aLength),
       mMutex("InputStreamLengthWrapper::mMutex") {
+  mLength = aLength;
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_xpcom_islen_is_valid_len(mLength) != 0u);
+#else
   MOZ_ASSERT(mLength >= 0);
+#endif
 
   nsCOMPtr<nsIInputStream> inputStream = std::move(aInputStream);
   SetSourceStream(inputStream.forget());
@@ -177,8 +186,16 @@ InputStreamLengthWrapper::GetCloneable(bool* aCloneable) {
 
 NS_IMETHODIMP
 InputStreamLengthWrapper::Clone(nsIInputStream** aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_islen_is_clone_ready(mInputStream ? 1u : 0u,
+                                    mWeakCloneableInputStream ? 1u : 0u) == 0u) {
+    NS_ENSURE_STATE(mInputStream);
+    NS_ENSURE_STATE(mWeakCloneableInputStream);
+  }
+#else
   NS_ENSURE_STATE(mInputStream);
   NS_ENSURE_STATE(mWeakCloneableInputStream);
+#endif
 
   nsCOMPtr<nsIInputStream> clonedStream;
   nsresult rv = mWeakCloneableInputStream->Clone(getter_AddRefs(clonedStream));
@@ -214,8 +231,14 @@ InputStreamLengthWrapper::AsyncWait(nsIInputStreamCallback* aCallback,
   {
     MutexAutoLock lock(mMutex);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_islen_cb_conflict(
+                       mAsyncWaitCallback ? 1u : 0u, aCallback ? 1u : 0u,
+                       mAsyncWaitCallback == aCallback ? 1u : 0u) != 0u)) {
+#else
     if (NS_WARN_IF(mAsyncWaitCallback && aCallback &&
                    mAsyncWaitCallback != aCallback)) {
+#endif
       return NS_ERROR_FAILURE;
     }
 
@@ -278,7 +301,14 @@ bool InputStreamLengthWrapper::Deserialize(
   MOZ_ASSERT(!mInputStream);
   MOZ_ASSERT(!mWeakIPCSerializableInputStream);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_islen_type_matches(
+          static_cast<uint32_t>(aParams.type()),
+          static_cast<uint32_t>(
+              InputStreamParams::TInputStreamLengthWrapperParams)) == 0u) {
+#else
   if (aParams.type() != InputStreamParams::TInputStreamLengthWrapperParams) {
+#endif
     NS_ERROR("Received unknown parameters from the other process!");
     return false;
   }

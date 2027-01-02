@@ -7,6 +7,10 @@
 #include "nsScriptableUConv.h"
 #include "nsComponentManagerUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <tuple>
 
 using namespace mozilla;
@@ -33,7 +37,13 @@ nsScriptableUnicodeConverter::ConvertFromUnicode(const nsAString& aSrc,
   // a different state.
   CheckedInt<size_t> needed =
       mEncoder->MaxBufferLengthFromUTF16WithoutReplacement(aSrc.Length());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_uconv_needed_ok(
+          needed.isValid() ? 1u : 0u,
+          needed.isValid() ? static_cast<uint64_t>(needed.value()) : 0u) == 0u) {
+#else
   if (!needed.isValid() || needed.value() > UINT32_MAX) {
+#endif
     return NS_ERROR_OUT_OF_MEMORY;
   }
 
@@ -48,14 +58,26 @@ nsScriptableUnicodeConverter::ConvertFromUnicode(const nsAString& aSrc,
   for (;;) {
     auto [result, read, written] =
         mEncoder->EncodeFromUTF16WithoutReplacement(src, dst, false);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_uconv_should_replace(static_cast<uint32_t>(result),
+                                      static_cast<uint32_t>(kInputEmpty),
+                                      static_cast<uint32_t>(kOutputFull)) !=
+        0u) {
+#else
     if (result != kInputEmpty && result != kOutputFull) {
+#endif
       MOZ_RELEASE_ASSERT(written < dst.Length(),
                          "Unmappables with one-byte replacement should not "
                          "exceed mappable worst case.");
       dst[written++] = '?';
     }
     totalWritten += written;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_uconv_is_done(static_cast<uint32_t>(result),
+                               static_cast<uint32_t>(kInputEmpty)) != 0u) {
+#else
     if (result == kInputEmpty) {
+#endif
       MOZ_ASSERT(totalWritten <= UINT32_MAX);
       if (!_retval.SetLength(totalWritten, fallible)) {
         return NS_ERROR_OUT_OF_MEMORY;

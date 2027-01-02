@@ -4,6 +4,10 @@
 
 #include "nsDumpUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <errno.h>
 
 #include "SpecialSystemDirectory.h"
@@ -96,7 +100,13 @@ void FdWatcher::StopWatching() {
 
   mReadWatcher.StopWatchingFileDescriptor();
   if (mFd != -1) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_dump_is_valid_fd(mFd) != 0u) {
+      close(mFd);
+    }
+#else
     close(mFd);
+#endif
     mFd = -1;
   }
 }
@@ -199,7 +209,12 @@ void SignalPipeWatcher::OnFileCanReadWithoutBlocking(int aFd) {
 
   uint8_t signum;
   ssize_t numReceived = read(aFd, &signum, sizeof(signum));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dump_read_ok(static_cast<int64_t>(numReceived),
+                            static_cast<int64_t>(sizeof(signum))) == 0u) {
+#else
   if (numReceived != sizeof(signum)) {
+#endif
     LOG("Error reading from buffer in "
         "SignalPipeWatcher::OnFileCanReadWithoutBlocking.");
     return;
@@ -208,7 +223,11 @@ void SignalPipeWatcher::OnFileCanReadWithoutBlocking(int aFd) {
   {
     MutexAutoLock lock(mSignalInfoLock);
     for (SignalInfoArray::index_type i = 0; i < mSignalInfo.Length(); i++) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_dump_sig_matches(signum, mSignalInfo[i].mSignal) != 0u) {
+#else
       if (signum == mSignalInfo[i].mSignal) {
+#endif
         mSignalInfo[i].mCallback(signum);
         return;
       }
@@ -235,6 +254,14 @@ FifoWatcher* FifoWatcher::GetSingleton() {
 bool FifoWatcher::MaybeCreate() {
   MOZ_ASSERT(NS_IsMainThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dump_can_watch_fifo(
+          XRE_IsParentProcess() ? 1u : 0u,
+          Preferences::GetBool(kPrefName, false) ? 1u : 0u) == 0u) {
+    LOG("Fifo watcher disabled.");
+    return false;
+  }
+#else
   if (!XRE_IsParentProcess()) {
     // We want this to be main-process only, since two processes can't listen
     // to the same fifo.
@@ -245,6 +272,7 @@ bool FifoWatcher::MaybeCreate() {
     LOG("Fifo watcher disabled via pref.");
     return false;
   }
+#endif
 
   // The FifoWatcher is held alive by the observer service.
   if (!sSingleton) {

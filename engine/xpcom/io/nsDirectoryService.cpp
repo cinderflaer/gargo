@@ -4,6 +4,10 @@
 
 #include "nsDirectoryService.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/ProfilerMarkers.h"
 #include "mozilla/SimpleEnumerator.h"
 #include "nsArrayEnumerator.h"
@@ -115,7 +119,13 @@ nsDirectoryService::Undefine(const char* aProp) {
   }
 
   nsDependentCString key(aProp);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<nsresult>(fb_xpcom_dirsvc_undef_rv(
+      mHashtable.Remove(key) ? 1u : 0u,
+      static_cast<uint32_t>(NS_ERROR_FAILURE)));
+#else
   return mHashtable.Remove(key) ? NS_OK : NS_ERROR_FAILURE;
+#endif
 }
 
 NS_IMETHODIMP
@@ -158,13 +168,24 @@ static bool FindProviderFile(nsIDirectoryServiceProvider* aElement,
         }
 
         aData->persistent = false;  // Enumerators can never be persistent
+#ifdef MOZ_FIREBLOOD_GECKO
+        return fb_xpcom_dirsvc_is_aggregate(
+                   static_cast<uint32_t>(rv),
+                   static_cast<uint32_t>(NS_SUCCESS_AGGREGATE_RESULT)) != 0u;
+#else
         return rv == NS_SUCCESS_AGGREGATE_RESULT;
+#endif
       }
     }
   } else {
     rv = aElement->GetFile(aData->property, &aData->persistent,
                            (nsIFile**)&aData->data);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_dirsvc_should_stop(NS_SUCCEEDED(rv) ? 1u : 0u,
+                                    aData->data ? 1u : 0u) != 0u) {
+#else
     if (NS_SUCCEEDED(rv) && aData->data) {
+#endif
       return false;
     }
   }

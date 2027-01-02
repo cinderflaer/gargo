@@ -4,6 +4,10 @@
 
 #include "NonBlockingAsyncInputStream.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/ipc/InputStreamUtils.h"
 #include "nsIAsyncInputStream.h"
 #include "nsICloneableInputStream.h"
@@ -179,12 +183,23 @@ NS_IMETHODIMP
 NonBlockingAsyncInputStream::Available(uint64_t* aLength) {
   nsresult rv = mInputStream->Available(aLength);
   // Don't issue warnings for legal condition NS_BASE_STREAM_CLOSED.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_nbais_is_closed_rv(static_cast<uint32_t>(rv),
+                                  static_cast<uint32_t>(NS_BASE_STREAM_CLOSED)) !=
+          0u ||
+      NS_WARN_IF(NS_FAILED(rv))) {
+#else
   if (rv == NS_BASE_STREAM_CLOSED || NS_WARN_IF(NS_FAILED(rv))) {
+#endif
     return rv;
   }
 
   // Nothing more to read. Let's close the stream now.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_nbais_is_eof_avail(*aLength) != 0u) {
+#else
   if (*aLength == 0) {
+#endif
     MutexAutoLock lock(mLock);
     mInputStream->Close();
     mClosed = true;
@@ -296,16 +311,27 @@ NonBlockingAsyncInputStream::AsyncWait(nsIInputStreamCallback* aCallback,
 
     // Maybe the stream is already closed.
     if (!mClosed) {
-      uint64_t length;
+      uint64_t length = 0;
       nsresult rv = mInputStream->Available(&length);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_nbais_need_close_on_wait(
+              mClosed ? 1u : 0u, NS_SUCCEEDED(rv) ? 1u : 0u, length) != 0u) {
+#else
       if (NS_SUCCEEDED(rv) && length == 0) {
+#endif
         mInputStream->Close();
         mClosed = true;
       }
     }
 
     runnable = new AsyncWaitRunnable(this, aCallback);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_nbais_should_wait_closure(
+            aFlags, static_cast<uint32_t>(nsIAsyncInputStream::WAIT_CLOSURE_ONLY),
+            mClosed ? 1u : 0u) != 0u) {
+#else
     if ((aFlags & nsIAsyncInputStream::WAIT_CLOSURE_ONLY) && !mClosed) {
+#endif
       mWaitClosureOnly.emplace(runnable, aEventTarget);
       return NS_OK;
     }
@@ -374,7 +400,12 @@ void NonBlockingAsyncInputStream::RunAsyncWaitCallback(
 
   {
     MutexAutoLock lock(mLock);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_nbais_cb_matches(mAsyncWaitCallback == aRunnable ? 1u : 0u) ==
+        0u) {
+#else
     if (mAsyncWaitCallback != aRunnable) {
+#endif
       // The callback has been canceled in the meantime.
       return;
     }

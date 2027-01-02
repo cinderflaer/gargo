@@ -4,6 +4,10 @@
 
 #include "nsArrayEnumerator.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/OperatorNewExtensions.h"
 #include "mozilla/RefPtr.h"
 #include "nsCOMArray.h"
@@ -48,7 +52,11 @@ nsSimpleArrayEnumerator::HasMoreElements(bool* aResult) {
   if (NS_FAILED(rv)) {
     return rv;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aResult = (fb_xpcom_arrenum_has_more(mIndex, cnt) != 0u);
+#else
   *aResult = (mIndex < cnt);
+#endif
   return NS_OK;
 }
 
@@ -69,12 +77,22 @@ nsSimpleArrayEnumerator::GetNext(nsISupports** aResult) {
   if (NS_FAILED(rv)) {
     return rv;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_arrenum_is_past_end(mIndex, cnt) != 0u) {
+    return NS_ERROR_UNEXPECTED;
+  }
+  uint32_t cur = mIndex;
+  mIndex = fb_xpcom_arrenum_next_idx(mIndex);
+  return mValueArray->QueryElementAt(cur, NS_GET_IID(nsISupports),
+                                     (void**)aResult);
+#else
   if (mIndex >= cnt) {
     return NS_ERROR_UNEXPECTED;
   }
 
   return mValueArray->QueryElementAt(mIndex++, NS_GET_IID(nsISupports),
                                      (void**)aResult);
+#endif
 }
 
 nsresult NS_NewArrayEnumerator(nsISimpleEnumerator** aResult, nsIArray* aArray,
@@ -174,7 +192,13 @@ nsCOMArrayEnumerator* nsCOMArrayEnumerator::Allocate(
   uint32_t count;
   if (aArray.Count() > 0) {
     count = static_cast<uint32_t>(aArray.Count());
+#ifdef MOZ_FIREBLOOD_GECKO
+    size = static_cast<size_t>(fb_xpcom_arrenum_alloc_bytes(
+        static_cast<uint64_t>(size), static_cast<uint64_t>(sizeof(aArray[0])),
+        aArray.Count()));
+#else
     size += (count - 1) * sizeof(aArray[0]);
+#endif
   } else {
     count = 0;
   }
