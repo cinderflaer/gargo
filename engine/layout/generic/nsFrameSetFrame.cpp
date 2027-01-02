@@ -28,6 +28,9 @@
 #include "nsDisplayList.h"
 #include "nsGenericHTMLElement.h"
 #include "nsGkAtoms.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsHTMLParts.h"
 #include "nsIContentInlines.h"
 #include "nsLayoutUtils.h"
@@ -525,6 +528,16 @@ void nsHTMLFramesetFrame::GenerateRowCol(
 int32_t nsHTMLFramesetFrame::GetBorderWidth(nsPresContext* aPresContext,
                                             bool aTakeForcingIntoAccount) {
   nsFrameborder frameborder = GetFrameBorder();
+#ifdef MOZ_FIREBLOOD_GECKO
+  nsGenericHTMLElement* content = nsGenericHTMLElement::FromNode(mContent);
+  const nsAttrValue* attr =
+      content ? content->GetParsedAttr(nsGkAtoms::border) : nullptr;
+  bool isInt = attr && attr->Type() == nsAttrValue::eInteger;
+  return fb_gfx_frameset_border_au(
+      frameborder == eFrameborder_No ? 1 : 0, attr ? 1 : 0, isInt ? 1 : 0,
+      isInt ? attr->GetIntegerValue() : 0, mParentBorderWidth,
+      DEFAULT_BORDER_WIDTH_PX, AppUnitsPerCSSPixel());
+#endif
   if (frameborder == eFrameborder_No) {
     return 0;
   }
@@ -1080,15 +1093,20 @@ nsresult nsHTMLFramesetFrame::GetFrameName(nsAString& aResult) const {
 bool nsHTMLFramesetFrame::CanResize(bool aVertical, bool aLeft) {
   int32_t childX;
   int32_t startX;
+#ifdef MOZ_FIREBLOOD_GECKO
+  startX = fb_gfx_frameset_start_idx(aVertical ? 1 : 0, aLeft ? 1 : 0,
+                                     NumRows(), NumCols());
+#else
+  startX = aVertical ? ((aLeft) ? 0 : NumCols() - 1)
+                     : ((aLeft) ? 0 : (NumRows() - 1) * NumCols());
+#endif
   if (aVertical) {
-    startX = (aLeft) ? 0 : NumCols() - 1;
     for (childX = startX; childX < mNonBorderChildCount; childX += NumCols()) {
       if (!CanChildResize(aVertical, aLeft, childX)) {
         return false;
       }
     }
   } else {
-    startX = (aLeft) ? 0 : (NumRows() - 1) * NumCols();
     int32_t endX = startX + NumCols();
     for (childX = startX; childX < endX; childX++) {
       if (!CanChildResize(aVertical, aLeft, childX)) {

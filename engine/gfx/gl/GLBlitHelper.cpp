@@ -26,6 +26,9 @@
 #include "mozilla/layers/GpuFence.h"
 #include "mozilla/layers/ImageDataSerializer.h"
 #include "mozilla/layers/LayersSurfaces.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef MOZ_WIDGET_ANDROID
 #  include "AndroidSurfaceTexture.h"
@@ -1289,6 +1292,15 @@ bool GLBlitHelper::Blit(EGLImage image, EGLSync fence,
 
 bool GuessDivisors(const gfx::IntSize& ySize, const gfx::IntSize& uvSize,
                    gfx::IntSize* const out_divisors) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t dw = 0, dh = 0;
+  if (!fb_gfx_gl_guess_divisors(ySize.width, ySize.height, uvSize.width,
+                                uvSize.height, &dw, &dh)) {
+    return false;
+  }
+  *out_divisors = gfx::IntSize(dw, dh);
+  return true;
+#endif
   const gfx::IntSize divisors((ySize.width == uvSize.width) ? 1 : 2,
                               (ySize.height == uvSize.height) ? 1 : 2);
   if (uvSize.width * divisors.width != ySize.width ||
@@ -1862,6 +1874,10 @@ bool GLBlitHelper::BlitYCbCrTexturesToDMABuf(BufferSurface* aSource,
 
 template <size_t N>
 static void PushUnorm(uint32_t* const out, const float inVal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *out = fb_gfx_gl_push_unorm(*out, inVal, uint32_t(N));
+  return;
+#endif
   const uint32_t mask = (1 << N) - 1;
   auto fval = inVal;
   fval = std::clamp(fval, 0.0f, 1.0f);
@@ -1875,6 +1891,9 @@ static void PushUnorm(uint32_t* const out, const float inVal) {
 }
 
 static uint32_t toRgb10A2(const color::vec4& val) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gl_to_rgb10a2(val.x(), val.y(), val.z(), val.w());
+#endif
   // R in LSB
   uint32_t ret = 0;
   PushUnorm<2>(&ret, val.w());

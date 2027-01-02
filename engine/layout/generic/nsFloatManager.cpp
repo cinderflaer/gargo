@@ -19,6 +19,9 @@
 #include "nsIFrame.h"
 #include "nsIFrameInlines.h"
 #include "nsImageRenderer.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::image;
@@ -502,6 +505,21 @@ nscoord nsFloatManager::ClearFloats(nscoord aBCoord,
 }
 
 bool nsFloatManager::ClearContinues(UsedClear aClearType) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t kind = 0;
+  if (aClearType == UsedClear::Left) {
+    kind = 1;
+  } else if (aClearType == UsedClear::Right) {
+    kind = 2;
+  } else if (aClearType == UsedClear::Both) {
+    kind = 3;
+  }
+  return fb_gfx_float_clear_continues(
+             mPushedLeftFloatPastBreak ? 1 : 0,
+             mSplitLeftFloatAcrossBreak ? 1 : 0,
+             mPushedRightFloatPastBreak ? 1 : 0,
+             mSplitRightFloatAcrossBreak ? 1 : 0, kind) != 0;
+#endif
   return ((mPushedLeftFloatPastBreak || mSplitLeftFloatAcrossBreak) &&
           (aClearType == UsedClear::Both || aClearType == UsedClear::Left)) ||
          ((mPushedRightFloatPastBreak || mSplitRightFloatAcrossBreak) &&
@@ -1735,7 +1753,9 @@ nscoord nsFloatManager::PolygonShapeInfo::XInterceptAtY(const nscoord aY,
 
   MOZ_ASSERT(aP1.y != aP2.y,
              "A horizontal line segment results in dividing by zero error!");
-
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_float_poly_x_intercept(aY, aP1.x, aP1.y, aP2.x, aP2.y);
+#endif
   return aP1.x + (aY - aP1.y) * (aP2.x - aP1.x) / (aP2.y - aP1.y);
 }
 
@@ -2804,7 +2824,12 @@ nscoord nsFloatManager::ShapeInfo::ComputeEllipseLineInterceptDiff(
 
   NS_ASSERTION(aShapeBoxBStart <= aShapeBoxBEnd, "Bad shape box coordinates!");
   NS_ASSERTION(aBandBStart <= aBandBEnd, "Bad band coordinates!");
-
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_float_ellipse_line_diff(
+      aShapeBoxBStart, aShapeBoxBEnd, aBStartCornerRadiusL,
+      aBStartCornerRadiusB, aBEndCornerRadiusL, aBEndCornerRadiusB,
+      aBandBStart, aBandBEnd);
+#endif
   nscoord lineDiff = 0;
 
   // If the band intersects both the block-start and block-end corners, we
@@ -2837,6 +2862,9 @@ nscoord nsFloatManager::ShapeInfo::XInterceptAtY(const nscoord aY,
   MOZ_ASSERT(aRadiusY > 0);
   const auto ratioY = aY / static_cast<double>(aRadiusY);
   MOZ_ASSERT(ratioY <= 1, "Why is position y outside of the radius on y-axis?");
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_float_ellipse_x_intercept(aY, aRadiusX, aRadiusY);
+#endif
   return NSToCoordTrunc(aRadiusX * std::sqrt(1 - ratioY * ratioY));
 }
 

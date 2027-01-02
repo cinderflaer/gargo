@@ -32,6 +32,9 @@
 #include "nsIFrame.h"
 #include "nsLayoutUtils.h"
 #include "nsStyleStructInlines.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::gfx;
@@ -506,6 +509,17 @@ void nsImageRenderer::SetPreferredSize(const CSSSizeOrRatio& aIntrinsicSize,
 // Convert from nsImageRenderer flags to the flags we want to use for drawing in
 // the imgIContainer namespace.
 static uint32_t ConvertImageRendererToDrawFlags(uint32_t aImageRendererFlags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_imgr_to_draw_flags(
+      (aImageRendererFlags & nsImageRenderer::FLAG_SYNC_DECODE_IMAGES) ? 1 : 0,
+      (aImageRendererFlags & (nsImageRenderer::FLAG_PAINTING_TO_WINDOW |
+                              nsImageRenderer::FLAG_HIGH_QUALITY_SCALING))
+          ? 1
+          : 0,
+      imgIContainer::FLAG_ASYNC_NOTIFY, imgIContainer::FLAG_SYNC_DECODE,
+      imgIContainer::FLAG_SYNC_DECODE_IF_FAST,
+      imgIContainer::FLAG_HIGH_QUALITY_SCALING);
+#endif
   uint32_t drawFlags = imgIContainer::FLAG_ASYNC_NOTIFY;
   if (aImageRendererFlags & nsImageRenderer::FLAG_SYNC_DECODE_IMAGES) {
     drawFlags |= imgIContainer::FLAG_SYNC_DECODE;
@@ -1047,6 +1061,12 @@ static bool RequiresScaling(const nsRect& aFill,
                             StyleBorderImageRepeatKeyword aHFill,
                             StyleBorderImageRepeatKeyword aVFill,
                             const nsSize& aUnitSize) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_imgr_requires_scaling(
+             aFill.width, aFill.height, aUnitSize.width, aUnitSize.height,
+             aHFill != StyleBorderImageRepeatKeyword::Stretch ? 1 : 0,
+             aVFill != StyleBorderImageRepeatKeyword::Stretch ? 1 : 0) != 0;
+#endif
   // If we have no tiling in either direction, we can skip the intermediate
   // scaling step.
   return (aHFill != StyleBorderImageRepeatKeyword::Stretch ||

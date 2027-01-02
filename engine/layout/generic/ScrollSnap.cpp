@@ -13,6 +13,9 @@
 #include "mozilla/dom/Document.h"
 #include "nsContentUtils.h"
 #include "nsIFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsLayoutUtils.h"
 #include "nsPresContext.h"
 #include "nsString.h"
@@ -971,6 +974,11 @@ void ScrollSnapUtils::PostPendingResnapFor(nsIFrame* aFrame) {
 
 bool ScrollSnapUtils::NeedsToRespectTargetWritingMode(
     const nsSize& aSnapAreaSize, const nsSize& aSnapportSize) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_snap_needs_target_wm(aSnapAreaSize.width, aSnapAreaSize.height,
+                                     aSnapportSize.width,
+                                     aSnapportSize.height) != 0;
+#endif
   // Use the writing-mode on the target element if the snap area is larger than
   // the snapport.
   // https://drafts.csswg.org/css-scroll-snap/#snap-scope
@@ -988,6 +996,16 @@ bool ScrollSnapUtils::NeedsToRespectTargetWritingMode(
 static nsRect InflateByScrollMargin(const nsRect& aTargetRect,
                                     const nsMargin& aScrollMargin,
                                     const nsRect& aScrolledRect) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t ox = 0, oy = 0, ow = 0, oh = 0;
+  if (fb_gfx_snap_inflate_intersect(
+          aTargetRect.x, aTargetRect.y, aTargetRect.width, aTargetRect.height,
+          aScrollMargin.top, aScrollMargin.right, aScrollMargin.bottom,
+          aScrollMargin.left, aScrolledRect.x, aScrolledRect.y,
+          aScrolledRect.width, aScrolledRect.height, &ox, &oy, &ow, &oh)) {
+    return nsRect(ox, oy, ow, oh);
+  }
+#endif
   // Inflate the rect by scroll-margin.
   nsRect result = aTargetRect;
   result.Inflate(aScrollMargin);

@@ -14232,6 +14232,68 @@ int32_t fb_gfx_blur_inset_use_dest(float clip_w, float clip_h,
 
 int32_t fb_gfx_blur_inset_whitespace_wh(float inner_lr, float inner_tb,
                                         float* out_w, float* out_h);
+
+/* Wave 18 gfx/layout zero-alloc Pure-Blood replacements (237..251) */
+int32_t fb_gfx_gl_guess_divisors(int32_t yw, int32_t yh,
+                                 int32_t uvw, int32_t uvh,
+                                 int32_t* out_dw, int32_t* out_dh);
+
+uint32_t fb_gfx_gl_push_unorm(uint32_t cur, float in_val, uint32_t bits);
+
+uint32_t fb_gfx_gl_to_rgb10a2(float r, float g, float b, float a);
+
+int32_t fb_gfx_float_clear_continues(int32_t pushed_l, int32_t split_l,
+                                     int32_t pushed_r, int32_t split_r,
+                                     int32_t clear_kind);
+
+int32_t fb_gfx_float_poly_x_intercept(int32_t ay,
+                                      int32_t p1x, int32_t p1y,
+                                      int32_t p2x, int32_t p2y);
+
+int32_t fb_gfx_float_ellipse_x_intercept(int32_t ay, int32_t rx, int32_t ry);
+
+int32_t fb_gfx_float_ellipse_line_diff(int32_t box_bstart, int32_t box_bend,
+                                       int32_t start_rl, int32_t start_rb,
+                                       int32_t end_rl, int32_t end_rb,
+                                       int32_t band_bstart, int32_t band_bend);
+
+uint32_t fb_gfx_imgr_to_draw_flags(int32_t is_sync, int32_t is_hq,
+                                   uint32_t flag_async, uint32_t flag_sync,
+                                   uint32_t flag_sync_fast, uint32_t flag_hq);
+
+int32_t fb_gfx_imgr_requires_scaling(int32_t fill_w, int32_t fill_h,
+                                     int32_t unit_w, int32_t unit_h,
+                                     int32_t h_not_stretch,
+                                     int32_t v_not_stretch);
+
+float fb_gfx_insp_relative_luminance(float r, float g, float b);
+
+uint8_t fb_gfx_insp_to_servo_css_type(int32_t kind);
+
+int32_t fb_gfx_snap_needs_target_wm(int32_t area_w, int32_t area_h,
+                                    int32_t port_w, int32_t port_h);
+
+int32_t fb_gfx_snap_inflate_intersect(int32_t tx, int32_t ty,
+                                      int32_t tw, int32_t th,
+                                      int32_t mt, int32_t mr,
+                                      int32_t mb, int32_t ml,
+                                      int32_t sx, int32_t sy,
+                                      int32_t sw, int32_t sh,
+                                      int32_t* ox, int32_t* oy,
+                                      int32_t* ow, int32_t* oh);
+
+int32_t fb_gfx_frameset_border_au(int32_t no_border,
+                                  int32_t has_attr,
+                                  int32_t has_int_attr,
+                                  int32_t attr_val,
+                                  int32_t parent_border_au,
+                                  int32_t default_px,
+                                  int32_t au_per_px);
+
+int32_t fb_gfx_frameset_start_idx(int32_t is_vertical,
+                                  int32_t is_left,
+                                  int32_t num_rows,
+                                  int32_t num_cols);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,

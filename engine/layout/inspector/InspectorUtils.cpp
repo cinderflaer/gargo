@@ -28,6 +28,9 @@
 #include "mozilla/dom/CSSStylePropertiesBinding.h"
 #include "mozilla/dom/CSSStyleRule.h"
 #include "mozilla/dom/CanonicalBrowsingContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/dom/CharacterData.h"
 #include "mozilla/dom/ContentList.h"
 #include "mozilla/dom/Document.h"
@@ -688,6 +691,20 @@ bool InspectorUtils::CssPropertyIsShorthand(GlobalObject& aGlobalObject,
 // Once we can use bitflags in consts, we can also cbindgen that and use them
 // here instead.
 static uint8_t ToServoCssType(InspectorPropertyType aType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t kind = -1;
+  if (aType == InspectorPropertyType::Color) {
+    kind = 0;
+  } else if (aType == InspectorPropertyType::Gradient) {
+    kind = 1;
+  } else if (aType == InspectorPropertyType::Timing_function) {
+    kind = 2;
+  } else {
+    MOZ_ASSERT_UNREACHABLE("Unknown property type?");
+    return 0;
+  }
+  return fb_gfx_insp_to_servo_css_type(kind);
+#endif
   switch (aType) {
     case InspectorPropertyType::Color:
       return 1;
@@ -816,6 +833,9 @@ void InspectorUtils::HsvToRgb(GlobalObject&, float aH, float aS, float aV,
 /* static */
 float InspectorUtils::RelativeLuminance(GlobalObject&, float aR, float aG,
                                         float aB) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_insp_relative_luminance(aR, aG, aB);
+#endif
   return RelativeLuminanceUtils::Compute(aR, aG, aB);
 }
 
