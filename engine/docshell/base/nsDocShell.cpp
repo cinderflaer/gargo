@@ -6809,7 +6809,12 @@ nsDocShell::GetMainWidget(nsIWidget** aMainWidget) {
 void nsDocShell::SetTitle(const nsAString& aTitle) {
   // Avoid unnecessary updates of the title if the URI and the title haven't
   // changed.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh8_should_skip_title_update(mTitleValidForCurrentURI ? 1 : 0,
+                                             mTitle == aTitle ? 1 : 0)) {
+#else
   if (mTitleValidForCurrentURI && mTitle == aTitle) {
+#endif
     return;
   }
 
@@ -6817,12 +6822,22 @@ void nsDocShell::SetTitle(const nsAString& aTitle) {
   mTitle = aTitle;
   mTitleValidForCurrentURI = true;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh8_should_update_global_title(mCurrentURI ? 1 : 0, mLoadType,
+                                               LOAD_ERROR_PAGE)) {
+#else
   if (mCurrentURI && mLoadType != LOAD_ERROR_PAGE) {
+#endif
     UpdateGlobalHistoryTitle(mCurrentURI);
   }
 
   // Update SessionHistory with the document's title.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh8_should_update_history_title(mLoadType, LOAD_BYPASS_HISTORY,
+                                                LOAD_ERROR_PAGE)) {
+#else
   if (mLoadType != LOAD_BYPASS_HISTORY && mLoadType != LOAD_ERROR_PAGE) {
+#endif
     SetTitleOnHistoryEntry(true);
   }
 }
@@ -6899,7 +6914,13 @@ void nsDocShell::RestoreScrollPositionFromTargetSessionHistoryInfo(
 }
 
 void nsDocShell::SetScrollbarPreference(mozilla::ScrollbarPreference aPref) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh8_is_same_scrollbar_pref(
+          static_cast<uint32_t>(mScrollbarPref),
+          static_cast<uint32_t>(aPref))) {
+#else
   if (mScrollbarPref == aPref) {
+#endif
     return;
   }
   mScrollbarPref = aPref;
@@ -6935,7 +6956,11 @@ nsDocShell::RefreshURI(nsIURI* aURI, nsIPrincipal* aPrincipal,
    */
   bool allowRedirects = true;
   GetAllowMetaRedirects(&allowRedirects);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh8_is_allow_redirects_blocked(allowRedirects ? 1 : 0)) {
+#else
   if (!allowRedirects) {
+#endif
     return NS_OK;
   }
 
@@ -6946,7 +6971,12 @@ nsDocShell::RefreshURI(nsIURI* aURI, nsIPrincipal* aPrincipal,
   if (NS_FAILED(rv)) {
     sameURI = false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh8_should_abort_refresh_attempt(
+          RefreshAttempted(this, aURI, aDelay, sameURI) ? 1 : 0)) {
+#else
   if (!RefreshAttempted(this, aURI, aDelay, sameURI)) {
+#endif
     return NS_OK;
   }
 
@@ -6959,8 +6989,15 @@ nsDocShell::RefreshURI(nsIURI* aURI, nsIPrincipal* aPrincipal,
     mRefreshURIList = nsArray::Create();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh8_should_queue_refresh(
+          static_cast<uint32_t>(busyFlags), BUSY_FLAGS_BUSY,
+          mBrowsingContext->IsActive() ? 1 : 0,
+          mDisableMetaRefreshWhenInactive ? 1 : 0)) {
+#else
   if (busyFlags & BUSY_FLAGS_BUSY ||
       (!mBrowsingContext->IsActive() && mDisableMetaRefreshWhenInactive)) {
+#endif
     // We don't  want to create the timer right now. Instead queue up the
     // request and trigger the timer in EndPageLoad() or whenever we become
     // active.
@@ -6992,7 +7029,11 @@ nsresult nsDocShell::ForceRefreshURIFromTimer(nsIURI* aURI,
 
     for (uint32_t i = 0; i < n; ++i) {
       nsCOMPtr<nsITimer> timer = do_QueryElementAt(mRefreshURIList, i);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_dsh8_is_same_timer_ptr(timer == aTimer ? 1 : 0)) {
+#else
       if (timer == aTimer) {
+#endif
         mRefreshURIList->RemoveElementAt(i);
         break;
       }
@@ -7020,7 +7061,11 @@ nsDocShell::ForceRefreshURI(nsIURI* aURI, nsIPrincipal* aPrincipal,
   // Set the triggering pricipal to aPrincipal if available, or current
   // document's principal otherwise.
   nsCOMPtr<nsIPrincipal> principal = aPrincipal;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh8_should_use_doc_principal(principal ? 1 : 0)) {
+#else
   if (!principal) {
+#endif
     principal = doc->NodePrincipal();
   }
   loadState->SetTriggeringPrincipal(principal);
@@ -7043,7 +7088,13 @@ nsDocShell::ForceRefreshURI(nsIURI* aURI, nsIPrincipal* aPrincipal,
   bool equalUri = false;
   nsresult rv = aURI->Equals(mCurrentURI, &equalUri);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh8_should_set_redirect_refresh_type(
+          NS_SUCCEEDED(rv) ? 1 : 0, equalUri ? 1 : 0, aDelay,
+          REFRESH_REDIRECT_TIMER)) {
+#else
   if (NS_SUCCEEDED(rv) && !equalUri && aDelay <= REFRESH_REDIRECT_TIMER) {
+#endif
     /* It is a META refresh based redirection within the threshold time
      * we have in mind (15000 ms as defined by REFRESH_REDIRECT_TIMER).
      * Pass a REPLACE flag to LoadURI().
@@ -7097,13 +7148,22 @@ static std::tuple<const char16_t*, const char16_t*> ExtractURLString(
   // 2. If the code point in input pointed to by position is U+0055 (U) or
   //    U+0075 (u), then advance position to the next code point.
   //    Otherwise, jump to the step labeled skip quotes.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh8_is_ascii_u_char(static_cast<uint32_t>(*aPosition))) {
+#else
   if (*aPosition == 'U' || *aPosition == 'u') {
+#endif
     ++aPosition;
 
     // 3. If the code point in input pointed to by position is U+0052 (R) or
     //    U+0072 (r), then advance position to the next code point.
     //    Otherwise, jump to the step labeled parse.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (aPosition == aEnd ||
+        !fb_media_dsh8_is_ascii_r_char(static_cast<uint32_t>(*aPosition))) {
+#else
     if (aPosition == aEnd || (*aPosition != 'R' && *aPosition != 'r')) {
+#endif
       return std::make_tuple(urlStart, urlEnd);
     }
 
@@ -7112,7 +7172,12 @@ static std::tuple<const char16_t*, const char16_t*> ExtractURLString(
     // 4. If the code point in input pointed to by position is U+004C (L) or
     //    U+006C (l), then advance position to the next code point.
     //    Otherwise, jump to the step labeled parse.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (aPosition == aEnd ||
+        !fb_media_dsh8_is_ascii_l_char(static_cast<uint32_t>(*aPosition))) {
+#else
     if (aPosition == aEnd || (*aPosition != 'L' && *aPosition != 'l')) {
+#endif
       return std::make_tuple(urlStart, urlEnd);
     }
 
@@ -7124,7 +7189,12 @@ static std::tuple<const char16_t*, const char16_t*> ExtractURLString(
     // 6. If the code point in input pointed to by position is U+003D (=),
     //    then advance position to the next code point. Otherwise, jump to
     //    the step labeled parse.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (aPosition == aEnd ||
+        !fb_media_dsh8_is_equals_char(static_cast<uint32_t>(*aPosition))) {
+#else
     if (aPosition == aEnd || *aPosition != '=') {
+#endif
       return std::make_tuple(urlStart, urlEnd);
     }
 
@@ -7139,7 +7209,12 @@ static std::tuple<const char16_t*, const char16_t*> ExtractURLString(
   //    advance position to the next code point. Otherwise, let quote be
   //    the empty string.
   Maybe<char> quote;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aPosition != aEnd &&
+      fb_media_dsh8_is_quote_char(static_cast<uint32_t>(*aPosition))) {
+#else
   if (aPosition != aEnd && (*aPosition == '\'' || *aPosition == '"')) {
+#endif
     quote.emplace(*aPosition);
     ++aPosition;
   }
@@ -7185,6 +7260,77 @@ void nsDocShell::SetupRefreshURIFromHeader(Document* aDocument,
     ++position;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh8_is_refresh_empty_digits(position == digitsStart ? 1 : 0)) {
+    // 6. If timeString is the empty string, then:
+    //    1. If the code point in input pointed to by position is not U+002E
+    //       (.), then return.
+    if (fb_media_dsh8_is_empty_or_non_dot(
+            position == end ? 1 : 0,
+            position != end ? static_cast<uint32_t>(*position) : 0) &&
+        (position == end ||
+         !fb_media_dsh8_is_dot_char(static_cast<uint32_t>(*position)))) {
+      return;
+    }
+  } else {
+    // 7. Otherwise, set time to the result of parsing timeString using the
+    //    rules for parsing non-negative integers.
+    nsContentUtils::ParseHTMLIntegerResultFlags result;
+    uint32_t seconds =
+        nsContentUtils::ParseHTMLInteger(digitsStart, position, &result);
+    MOZ_ASSERT(!(result & nsContentUtils::eParseHTMLInteger_Negative));
+    if (fb_media_dsh8_is_html_int_err(
+            static_cast<uint32_t>(result),
+            static_cast<uint32_t>(nsContentUtils::eParseHTMLInteger_Error))) {
+      // The spec assumes no errors here (since we only pass ASCII digits in),
+      // but we can still overflow, so this block should deal with that (and
+      // only that).
+      MOZ_ASSERT(
+          !(result & ~(nsContentUtils::eParseHTMLInteger_DidNotConsumeAllInput |
+                       nsContentUtils::eParseHTMLInteger_Error |
+                       nsContentUtils::eParseHTMLInteger_ErrorOverflow)));
+      return;
+    }
+    MOZ_ASSERT(
+        !(result & nsContentUtils::eParseHTMLInteger_DidNotConsumeAllInput));
+
+    milliSeconds = seconds;
+    milliSeconds *= 1000;
+    if (fb_media_dsh8_is_ms_invalid(milliSeconds.isValid() ? 1 : 0)) {
+      return;
+    }
+  }
+
+  // 8. Collect a sequence of code points that are ASCII digits and U+002E FULL
+  //    STOP characters (.) from input given position. Ignore any collected
+  //    characters.
+  while (position != end &&
+         fb_media_dsh8_is_ascii_digit_or_dot(
+             static_cast<uint32_t>(*position))) {
+    ++position;
+  }
+
+  // 9. Let urlRecord be document's URL.
+  nsCOMPtr<nsIURI> urlRecord(aDocument->GetDocumentURI());
+
+  // 10. If position is not past the end of input
+  if (position != end) {
+    // 1. If the code point in input pointed to by position is not U+003B (;),
+    //    U+002C (,), or ASCII whitespace, then return.
+    if (!fb_media_dsh8_is_refresh_delim_or_ws(
+            static_cast<uint32_t>(*position),
+            mozilla::IsAsciiWhitespace(*position) ? 1 : 0)) {
+      return;
+    }
+
+    // 2. Skip ASCII whitespace within input given position.
+    position = SkipASCIIWhitespace(position, end);
+
+    // 3. If the code point in input pointed to by position is U+003B (;) or
+    //    U+002C (,), then advance position to the next code point.
+    if (position != end &&
+        fb_media_dsh8_is_refresh_sep_char(static_cast<uint32_t>(*position))) {
+#else
   if (position == digitsStart) {
     // 6. If timeString is the empty string, then:
     //    1. If the code point in input pointed to by position is not U+002E
@@ -7245,6 +7391,7 @@ void nsDocShell::SetupRefreshURIFromHeader(Document* aDocument,
     // 3. If the code point in input pointed to by position is U+003B (;) or
     //    U+002C (,), then advance position to the next code point.
     if (position != end && (*position == ';' || *position == ',')) {
+#endif
       ++position;
 
       // 4. Skip ASCII whitespace within input given position.
@@ -7331,7 +7478,11 @@ nsDocShell::GetRefreshPending(bool* aResult) {
   uint32_t count;
   nsresult rv = mRefreshURIList->GetLength(&count);
   if (NS_SUCCEEDED(rv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    *aResult = fb_media_dsh8_is_refresh_pending(count) != 0;
+#else
     *aResult = (count != 0);
+#endif
   }
   return rv;
 }
@@ -7437,9 +7588,19 @@ nsresult nsDocShell::RefreshURIFromQueue() {
 static bool IsFollowupPartOfMultipart(nsIRequest* aRequest) {
   nsCOMPtr<nsIMultiPartChannel> multiPartChannel = do_QueryInterface(aRequest);
   bool firstPart = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_dsh8_is_followup_multipart(
+             multiPartChannel ? 1 : 0,
+             (multiPartChannel &&
+              NS_SUCCEEDED(multiPartChannel->GetIsFirstPart(&firstPart)))
+                 ? 1
+                 : 0,
+             firstPart ? 1 : 0) != 0;
+#else
   return multiPartChannel &&
          NS_SUCCEEDED(multiPartChannel->GetIsFirstPart(&firstPart)) &&
          !firstPart;
+#endif
 }
 
 nsresult nsDocShell::Embed(nsIDocumentViewer* aDocumentViewer,
@@ -7459,7 +7620,13 @@ nsresult nsDocShell::Embed(nsIDocumentViewer* aDocumentViewer,
     SetDocCurrentStateObj(mLoadingEntry ? &mLoadingEntry->mInfo : nullptr);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh8_should_process_embed_entry(
+          aIsTransientAboutBlank ? 1 : 0,
+          IsFollowupPartOfMultipart(aRequest) ? 1 : 0)) {
+#else
   if (!aIsTransientAboutBlank && !IsFollowupPartOfMultipart(aRequest)) {
+#endif
     bool expired = false;
     uint32_t cacheKey = 0;
     nsCOMPtr<nsICacheInfoChannel> cacheChannel = do_QueryInterface(aRequest);
@@ -7468,7 +7635,11 @@ nsresult nsDocShell::Embed(nsIDocumentViewer* aDocumentViewer,
       uint32_t expTime = 0;
       cacheChannel->GetCacheTokenExpirationTime(&expTime);
       uint32_t now = PRTimeToSeconds(PR_Now());
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_dsh8_is_cache_expired(expTime, now)) {
+#else
       if (expTime <= now) {
+#endif
         expired = true;
       }
 
@@ -7477,9 +7648,17 @@ nsresult nsDocShell::Embed(nsIDocumentViewer* aDocumentViewer,
       //  - we should update session history and aren't doing a session
       //    history load.
       //  - we're doing a forced reload.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_dsh8_should_update_cache_key(
+              (mLoadingEntry && mLoadingEntry->mLoadIsFromSessionHistory) ? 1
+                                                                          : 0,
+              mBrowsingContext->ShouldUpdateSessionHistory(mLoadType) ? 1 : 0,
+              IsForceReloadType(mLoadType) ? 1 : 0)) {
+#else
       if (((!mLoadingEntry || !mLoadingEntry->mLoadIsFromSessionHistory) &&
            mBrowsingContext->ShouldUpdateSessionHistory(mLoadType)) ||
           IsForceReloadType(mLoadType)) {
+#endif
         cacheChannel->GetCacheKey(&cacheKey);
       }
     }
@@ -7488,6 +7667,14 @@ nsresult nsDocShell::Embed(nsIDocumentViewer* aDocumentViewer,
     MoveLoadingToActiveEntry(expired, cacheKey, aPreviousURI);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool updateHistory =
+      fb_media_dsh8_embed_updates_history(
+          mLoadType, LOAD_NORMAL_REPLACE, LOAD_REFRESH_REPLACE,
+          LOAD_STOP_CONTENT_AND_REPLACE, LOAD_RELOAD_BYPASS_CACHE,
+          LOAD_RELOAD_BYPASS_PROXY, LOAD_RELOAD_BYPASS_PROXY_AND_CACHE,
+          LOAD_REPLACE_BYPASS_CACHE) != 0;
+#else
   bool updateHistory = true;
 
   // Determine if this type of load should update history
@@ -7504,6 +7691,7 @@ nsresult nsDocShell::Embed(nsIDocumentViewer* aDocumentViewer,
     default:
       break;
   }
+#endif
 
   if (!updateHistory) {
     SetLayoutHistoryState(nullptr);
@@ -7558,13 +7746,22 @@ nsDocShell::OnStateChange(nsIWebProgress* aProgress, nsIRequest* aRequest,
   static constexpr uint32_t kStateChangeFlagFilter =
       STATE_IS_NETWORK | STATE_IS_DOCUMENT | STATE_IS_WINDOW |
       STATE_IS_REDIRECTED_DOCUMENT;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh8_is_same_progress_with_flags(
+          aProgress == this ? 1 : 0, aStateFlags, kStateChangeFlagFilter)) {
+#else
   if (aProgress == this && (aStateFlags & kStateChangeFlagFilter) != 0) {
+#endif
     if (nsCOMPtr<nsIWebProgressListener> listener = BCWebProgressListener()) {
       listener->OnStateChange(aProgress, aRequest, aStateFlags, aStatus);
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh8_has_all_flags(aStateFlags, STATE_START | STATE_IS_NETWORK)) {
+#else
   if ((~aStateFlags & (STATE_START | STATE_IS_NETWORK)) == 0) {
+#endif
     // Save timing statistics.
     nsCOMPtr<nsIChannel> channel(do_QueryInterface(aRequest));
     nsCOMPtr<nsIURI> uri;
@@ -7587,7 +7784,11 @@ nsDocShell::OnStateChange(nsIWebProgress* aProgress, nsIRequest* aRequest,
     // Page has begun to load
     mBusyFlags = (BusyFlags)(BUSY_FLAGS_BUSY | BUSY_FLAGS_BEFORE_PAGE_LOAD);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh8_is_not_restoring_state(aStateFlags, STATE_RESTORING)) {
+#else
     if ((aStateFlags & STATE_RESTORING) == 0) {
+#endif
       if (SessionStorePlatformCollection()) {
         if (IsForceReloadType(mLoadType)) {
           if (WindowContext* windowContext =
@@ -7602,7 +7803,12 @@ nsDocShell::OnStateChange(nsIWebProgress* aProgress, nsIRequest* aRequest,
   } else if ((~aStateFlags & (STATE_TRANSFERRING | STATE_IS_DOCUMENT)) == 0) {
     // Page is loading
     mBusyFlags = (BusyFlags)(BUSY_FLAGS_BUSY | BUSY_FLAGS_PAGE_LOADING);
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_media_dsh8_is_network_stop_state(aStateFlags, STATE_STOP,
+                                                 STATE_IS_NETWORK)) {
+#else
   } else if ((aStateFlags & STATE_STOP) && (aStateFlags & STATE_IS_NETWORK)) {
+#endif
     // Page has finished loading
     mBusyFlags = BUSY_FLAGS_NONE;
   }
@@ -7611,7 +7817,12 @@ nsDocShell::OnStateChange(nsIWebProgress* aProgress, nsIRequest* aRequest,
     nsCOMPtr<nsIWebProgress> webProgress =
         do_QueryInterface(GetAsSupports(this));
     // Is the document stop notification for this document?
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh8_is_same_progress_listener(
+            aProgress == webProgress.get() ? 1 : 0)) {
+#else
     if (aProgress == webProgress.get()) {
+#endif
       nsCOMPtr<nsIChannel> channel(do_QueryInterface(aRequest));
       EndPageLoad(channel, aStatus);
     }
@@ -7644,9 +7855,17 @@ nsDocShell::OnLocationChange(nsIWebProgress* aProgress, nsIRequest* aRequest,
   // changes the current window global, but that happens before this and we
   // have a lot of tests that depend on the specific ordering of messages.
   bool isTopLevel = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh8_is_non_same_doc_top_loc(
+          XRE_IsParentProcess() ? 1 : 0, aFlags,
+          nsIWebProgressListener::LOCATION_CHANGE_SAME_DOCUMENT,
+          NS_SUCCEEDED(aProgress->GetIsTopLevel(&isTopLevel)) ? 1 : 0,
+          isTopLevel ? 1 : 0)) {
+#else
   if (XRE_IsParentProcess() &&
       !(aFlags & nsIWebProgressListener::LOCATION_CHANGE_SAME_DOCUMENT) &&
       NS_SUCCEEDED(aProgress->GetIsTopLevel(&isTopLevel)) && isTopLevel) {
+#endif
     GetBrowsingContext()->Canonical()->UpdateSecurityState();
   }
   return NS_OK;
@@ -7659,14 +7878,22 @@ void nsDocShell::OnRedirectStateChange(nsIChannel* aOldChannel,
   NS_ASSERTION(aStateFlags & STATE_REDIRECTING,
                "Calling OnRedirectStateChange when there is no redirect");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh8_is_not_document_state(aStateFlags, STATE_IS_DOCUMENT)) {
+#else
   if (!(aStateFlags & STATE_IS_DOCUMENT)) {
+#endif
     return;  // not a toplevel document
   }
 
   nsCOMPtr<nsIURI> oldURI, newURI;
   aOldChannel->GetURI(getter_AddRefs(oldURI));
   aNewChannel->GetURI(getter_AddRefs(newURI));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_dsh8_has_both_uris(oldURI ? 1 : 0, newURI ? 1 : 0)) {
+#else
   if (!oldURI || !newURI) {
+#endif
     return;
   }
 
@@ -7687,8 +7914,14 @@ void nsDocShell::OnRedirectStateChange(nsIChannel* aOldChannel,
     uint32_t previousFlags = 0;
     ExtractLastVisit(aOldChannel, getter_AddRefs(previousURI), &previousFlags);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh8_should_propagate_prev_visit(
+            aRedirectFlags, nsIChannelEventSink::REDIRECT_INTERNAL,
+            net::ChannelIsPost(aOldChannel) ? 1 : 0)) {
+#else
     if (aRedirectFlags & nsIChannelEventSink::REDIRECT_INTERNAL ||
         net::ChannelIsPost(aOldChannel)) {
+#endif
       // 1. Internal redirects are ignored because they are specific to the
       //    channel implementation.
       // 2. POSTs are not saved by global history.
@@ -7713,8 +7946,14 @@ void nsDocShell::OnRedirectStateChange(nsIChannel* aOldChannel,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh8_should_reset_load_type_on_redirect(
+          aRedirectFlags, nsIChannelEventSink::REDIRECT_INTERNAL, mLoadType,
+          LOAD_CMD_RELOAD | LOAD_CMD_HISTORY)) {
+#else
   if (!(aRedirectFlags & nsIChannelEventSink::REDIRECT_INTERNAL) &&
       mLoadType & (LOAD_CMD_RELOAD | LOAD_CMD_HISTORY)) {
+#endif
     mLoadType = LOAD_NORMAL_REPLACE;
   }
 }
@@ -7766,14 +8005,27 @@ nsDocShell::OnContentBlockingEvent(nsIWebProgress* /*aWebProgress*/,
 already_AddRefed<nsIWebProgressListener> nsDocShell::BCWebProgressListener() {
   // If this BrowsingContext has been replaced, we should discard any
   // notifications which would otherwise be delivered in-process.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh8_is_replaced_parent_bc(
+          XRE_IsParentProcess() ? 1 : 0,
+          (XRE_IsParentProcess() && mBrowsingContext->Canonical()->IsReplaced())
+              ? 1
+              : 0)) {
+#else
   if (XRE_IsParentProcess() && mBrowsingContext->Canonical()->IsReplaced()) {
+#endif
     return nullptr;
   }
 
   // Create a nsBrowserStatusFilter to perform some throttling of
   // OnProgressChange and OnStatusChange notifications which are delivered to
   // our BCWebProgress listener. This reduces the amount of IPC traffic.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh8_should_create_status_filter(
+          mBCWebProgressStatusFilter ? 1 : 0, mIsBeingDestroyed ? 1 : 0)) {
+#else
   if (!mBCWebProgressStatusFilter && !mIsBeingDestroyed) {
+#endif
     nsCOMPtr<nsIWebProgressListener> innerListener;
     if (XRE_IsParentProcess()) {
       innerListener = mBrowsingContext->Canonical()->GetWebProgress();
@@ -7839,7 +8091,12 @@ already_AddRefed<nsIURI> nsDocShell::MaybeFixBadCertDomainErrorURI(
 
   // Skip doing the fixup if our channel was redirected, because we
   // shouldn't be guessing things about the post-redirect URI.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh8_is_redirect_chain_non_empty(
+          info->RedirectChain().IsEmpty() ? 1 : 0)) {
+#else
   if (!info->RedirectChain().IsEmpty()) {
+#endif
     return nullptr;
   }
 
@@ -7850,7 +8107,11 @@ already_AddRefed<nsIURI> nsDocShell::MaybeFixBadCertDomainErrorURI(
   }
 
   // Don't fix up hosts with ports.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_dsh8_is_port_unset(port)) {
+#else
   if (port != -1) {
+#endif
     return nullptr;
   }
 
@@ -7860,7 +8121,12 @@ already_AddRefed<nsIURI> nsDocShell::MaybeFixBadCertDomainErrorURI(
   }
 
   // Don't fix up hostnames with IP address.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh8_is_ip_addr_host(net_IsValidIPv4Addr(host) ? 1 : 0,
+                                    net_IsValidIPv6Addr(host) ? 1 : 0)) {
+#else
   if (net_IsValidIPv4Addr(host) || net_IsValidIPv6Addr(host)) {
+#endif
     return nullptr;
   }
 
@@ -7871,7 +8137,11 @@ already_AddRefed<nsIURI> nsDocShell::MaybeFixBadCertDomainErrorURI(
   }
 
   // Security - URLs with user / password info should NOT be modified.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh8_is_user_pass_non_empty(userPass.IsEmpty() ? 1 : 0)) {
+#else
   if (!userPass.IsEmpty()) {
+#endif
     return nullptr;
   }
 
@@ -7953,14 +8223,31 @@ already_AddRefed<nsIURI> nsDocShell::AttemptURIFixup(
     bool aIsTopFrame, bool aAllowKeywordFixup, bool aUsePrivateBrowsing,
     bool aNotifyKeywordSearchLoading, nsIInputStream** aNewPostData,
     nsILoadInfo::SchemelessInputType* outSchemelessInput) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_dsh8_is_bad_cert_domain_candidate(
+          aStatus == NS_ERROR_UNKNOWN_HOST ? 1 : 0,
+          aStatus == NS_ERROR_NET_RESET ? 1 : 0,
+          aStatus == NS_ERROR_CONNECTION_REFUSED ? 1 : 0,
+          aStatus ==
+                  mozilla::psm::GetXPCOMFromNSSError(SSL_ERROR_BAD_CERT_DOMAIN)
+              ? 1
+              : 0)) {
+#else
   if (aStatus != NS_ERROR_UNKNOWN_HOST && aStatus != NS_ERROR_NET_RESET &&
       aStatus != NS_ERROR_CONNECTION_REFUSED &&
       aStatus !=
           mozilla::psm::GetXPCOMFromNSSError(SSL_ERROR_BAD_CERT_DOMAIN)) {
+#endif
     return nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_dsh8_should_attempt_uri_fixup_mode(
+          aLoadType == LOAD_NORMAL ? 1 : 0, aIsTopFrame ? 1 : 0,
+          aAllowKeywordFixup ? 1 : 0)) {
+#else
   if (!(aLoadType == LOAD_NORMAL && aIsTopFrame) && !aAllowKeywordFixup) {
+#endif
     return nullptr;
   }
 
@@ -7983,7 +8270,13 @@ already_AddRefed<nsIURI> nsDocShell::AttemptURIFixup(
   // First try keyword fixup
   //
   nsCOMPtr<nsIURIFixupInfo> keywordInfo;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh8_should_try_keyword_fixup(
+          aStatus == NS_ERROR_UNKNOWN_HOST ? 1 : 0,
+          aAllowKeywordFixup ? 1 : 0)) {
+#else
   if (aStatus == NS_ERROR_UNKNOWN_HOST && aAllowKeywordFixup) {
+#endif
     // we should only perform a keyword search under the following
     // conditions:
     // (0) Pref keyword.enabled is true
@@ -7996,12 +8289,23 @@ already_AddRefed<nsIURI> nsDocShell::AttemptURIFixup(
     // Someone needs to clean up keywords in general so we can
     // determine on a per url basis if we want keywords
     // enabled...this is just a bandaid...
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh8_should_enable_keyword_search(
+            Preferences::GetBool("keyword.enabled", false) ? 1 : 0,
+            net::SchemeIsHttpOrHttps(url) ? 1 : 0)) {
+#else
     if (Preferences::GetBool("keyword.enabled", false) &&
         net::SchemeIsHttpOrHttps(url)) {
+#endif
       bool attemptFixup = false;
       nsAutoCString host;
       (void)url->GetHost(host);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_dsh8_is_host_dot_missing(
+              host.FindChar('.') == kNotFound ? 0 : 1)) {
+#else
       if (host.FindChar('.') == kNotFound) {
+#endif
         attemptFixup = true;
       } else {
         // For domains with dots, we check the public suffix validity.
@@ -8017,7 +8321,14 @@ already_AddRefed<nsIURI> nsDocShell::AttemptURIFixup(
       if (attemptFixup) {
         nsCOMPtr<nsIURIFixupInfo> info;
         // only send non-qualified hosts to the keyword server
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_media_dsh8_should_use_orig_uri_str(
+                aOriginalURIString ? 1 : 0,
+                (aOriginalURIString && aOriginalURIString->IsEmpty()) ? 1
+                                                                      : 0)) {
+#else
         if (aOriginalURIString && !aOriginalURIString->IsEmpty()) {
+#endif
           info = KeywordToURI(*aOriginalURIString, aUsePrivateBrowsing);
         } else {
           //
