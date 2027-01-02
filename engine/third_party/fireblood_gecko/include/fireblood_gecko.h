@@ -11383,6 +11383,58 @@ int32_t fb_xpcom_intl_style_to_int(
     uint8_t has_style,
     uint8_t style_code);
 
+/* GARGO Wave 4 Pure-Blood URL-Classifier / Places exports */
+int32_t fb_media_uc_is_canonical_ip(
+    const uint8_t *host_ptr,
+    uint64_t host_len);
+
+int32_t fb_media_uc_parse_wait_sec(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_sec);
+
+int32_t fb_media_uc_parse_chunk_control(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_cmd,
+    uint32_t *out_num,
+    uint32_t *out_hash_size,
+    uint32_t *out_len);
+
+int32_t fb_media_uc_parse_add_chunk_prefix(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_chunk);
+
+int32_t fb_media_uc_swap_be32_inplace(
+    uint8_t *buf_ptr,
+    uint64_t count);
+
+uint32_t fb_media_uc_duration_to_ms(
+    int64_t seconds);
+
+int32_t fb_media_uc_chunk_range_cmp(
+    uint32_t range_begin,
+    uint32_t range_end,
+    uint32_t target_begin,
+    uint32_t target_end);
+
+int32_t fb_media_places_parse_bool(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_val);
+
+int32_t fb_media_places_parse_i64(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    int64_t *out_val);
+
+int32_t fb_media_places_is_hidden(
+    uint8_t is_redirect,
+    uint32_t transition_type,
+    uint32_t framed_link_val,
+    uint32_t embed_val);
+
 int32_t fb_dom_parse_link_types_u16(
     const uint16_t* src_ptr,
     uint64_t src_len,

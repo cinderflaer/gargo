@@ -18,6 +18,9 @@
 #include "nsUrlClassifierDBService.h"
 #include "mozilla/StaticPrefs_urlclassifier.h"
 #include "mozilla/ProfilerMarkers.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 // We act as the main entry point for all the real lookups,
 // so note that those are not done to the actual HashStore.
@@ -287,6 +290,11 @@ void LookupCache::GetCacheInfo(nsIUrlClassifierCacheInfo** aCache) const {
 
 /* static */
 bool LookupCache::IsCanonicalizedIP(const nsACString& aHost) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_uc_is_canonical_ip(
+             reinterpret_cast<const uint8_t*>(aHost.BeginReading()),
+             static_cast<uint64_t>(aHost.Length())) == 1;
+#else
   // The canonicalization process will have left IP addresses in dotted
   // decimal with no surprises.
   uint32_t i1, i2, i3, i4;
@@ -297,6 +305,7 @@ bool LookupCache::IsCanonicalizedIP(const nsACString& aHost) {
   }
 
   return false;
+#endif
 }
 
 // This is used when the URL is created by CreatePairwiseEntityListURI(),

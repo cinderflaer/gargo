@@ -12,6 +12,9 @@
 #include "mozilla/Logging.h"
 #include "mozilla/StaticMutex.h"
 #include "mozilla/StaticPtr.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include <algorithm>
 #include <bit>
@@ -257,6 +260,11 @@ nsresult VariableLengthPrefixSet::SetPrefixes(PrefixStringMap& aPrefixMap) {
     // passed to nsUrlClassifierPrefixSet should also follow the same order.
     // Reverse byte order in-place in Little-Endian platform.
     if constexpr (std::endian::native == std::endian::little) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_uc_swap_be32_inplace(
+          reinterpret_cast<uint8_t*>(prefixes->BeginWriting()),
+          static_cast<uint64_t>(numPrefixes));
+#else
       char* begin = prefixes->BeginWriting();
       char* end = prefixes->EndWriting();
 
@@ -265,6 +273,7 @@ nsresult VariableLengthPrefixSet::SetPrefixes(PrefixStringMap& aPrefixMap) {
         *p = BigEndian::readUint32(begin);
         begin += sizeof(uint32_t);
       }
+#endif
     }
     const uint32_t* arrayPtr =
         reinterpret_cast<const uint32_t*>(prefixes->BeginReading());
@@ -306,9 +315,17 @@ nsresult VariableLengthPrefixSet::GetPrefixes(PrefixStringMap& aPrefixMap) {
 
     // Writing integer array to character array
     uint32_t* begin = reinterpret_cast<uint32_t*>(prefixes->BeginWriting());
+#ifdef MOZ_FIREBLOOD_GECKO
+    memcpy(begin, array.Elements(), count * sizeof(uint32_t));
+    if constexpr (std::endian::native == std::endian::little) {
+      fb_media_uc_swap_be32_inplace(reinterpret_cast<uint8_t*>(begin),
+                                    static_cast<uint64_t>(count));
+    }
+#else
     for (uint32_t i = 0; i < count; i++) {
       begin[i] = NativeEndian::swapToBigEndian(array[i]);
     }
+#endif
 
     aPrefixMap.InsertOrUpdate(PREFIX_SIZE_FIXED, std::move(prefixes));
   }

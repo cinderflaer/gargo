@@ -362,9 +362,16 @@ nsresult HashURL(const nsACString& aSpec, const nsACString& aMode,
 }
 
 bool GetHiddenState(bool aIsRedirect, uint32_t aTransitionType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_places_is_hidden(
+             aIsRedirect ? 1u : 0u, aTransitionType,
+             static_cast<uint32_t>(nsINavHistoryService::TRANSITION_FRAMED_LINK),
+             static_cast<uint32_t>(nsINavHistoryService::TRANSITION_EMBED)) == 1;
+#else
   return aTransitionType == nsINavHistoryService::TRANSITION_FRAMED_LINK ||
          aTransitionType == nsINavHistoryService::TRANSITION_EMBED ||
          aIsRedirect;
+#endif
 }
 
 nsresult TokenizeQueryString(const nsACString& aQuery,

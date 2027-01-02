@@ -19,6 +19,9 @@
 #include "nsQueryObject.h"
 #include "prprf.h"
 #include "nsVariant.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::places;
@@ -496,6 +499,16 @@ nsresult nsNavHistory::TokensToQuery(const nsTArray<QueryKeyValuePair>& aTokens,
 //    Converts a 0/1 or true/false string into a bool
 
 nsresult ParseQueryBooleanString(const nsCString& aString, bool* aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint8_t fbVal = 0;
+  if (fb_media_places_parse_bool(
+          reinterpret_cast<const uint8_t*>(aString.BeginReading()),
+          static_cast<uint64_t>(aString.Length()), &fbVal) == 1) {
+    *aValue = fbVal != 0;
+    return NS_OK;
+  }
+  return NS_ERROR_INVALID_ARG;
+#else
   if (aString.EqualsLiteral("1") || aString.EqualsLiteral("true")) {
     *aValue = true;
     return NS_OK;
@@ -505,6 +518,7 @@ nsresult ParseQueryBooleanString(const nsCString& aString, bool* aValue) {
     return NS_OK;
   }
   return NS_ERROR_INVALID_ARG;
+#endif
 }
 
 // nsINavHistoryQuery **********************************************************
@@ -1167,8 +1181,16 @@ SetOptionsKeyUint16(const nsCString& aValue,
 void SetQueryKeyInt64(const nsCString& aValue, nsINavHistoryQuery* aQuery,
                       Int64QuerySetter setter) {
   nsresult rv;
-  int64_t value;
-  if (PR_sscanf(aValue.get(), "%lld", &value) == 1) {
+  int64_t value = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool ok =
+      fb_media_places_parse_i64(
+          reinterpret_cast<const uint8_t*>(aValue.BeginReading()),
+          static_cast<uint64_t>(aValue.Length()), &value) == 1;
+#else
+  const bool ok = PR_sscanf(aValue.get(), "%lld", &value) == 1;
+#endif
+  if (ok) {
     rv = (aQuery->*setter)(value);
     if (NS_FAILED(rv)) {
       NS_WARNING("Error setting Int64 key value");

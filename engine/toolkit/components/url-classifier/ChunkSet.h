@@ -8,6 +8,9 @@
 #include "Entries.h"
 #include "nsString.h"
 #include "nsTArray.h"
+#if defined(MOZ_FIREBLOOD_GECKO) && defined(IMPL_LIBXUL)
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace safebrowsing {
@@ -64,6 +67,10 @@ class ChunkSet {
 
     struct IntersectionComparator {
       int operator()(const Range& aRange) const {
+#if defined(MOZ_FIREBLOOD_GECKO) && defined(IMPL_LIBXUL)
+        return fb_media_uc_chunk_range_cmp(aRange.mBegin, aRange.mEnd,
+                                           mTarget.mBegin, mTarget.mEnd);
+#else
         if (aRange.mBegin > mTarget.mEnd) {
           return -1;
         }
@@ -71,6 +78,7 @@ class ChunkSet {
           return 1;
         }
         return 0;
+#endif
       }
 
       explicit IntersectionComparator(const Range& aTarget)

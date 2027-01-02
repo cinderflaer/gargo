@@ -924,8 +924,12 @@ nsUrlClassifierUtils::MakeThreatHitReport(nsIChannel* aChannel,
 }
 
 static uint32_t DurationToMs(const Duration& aDuration) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_uc_duration_to_ms(static_cast<int64_t>(aDuration.seconds()));
+#else
   // Seconds precision is good enough. Ignore nanoseconds like Chrome does.
   return aDuration.seconds() * 1000;
+#endif
 }
 
 NS_IMETHODIMP

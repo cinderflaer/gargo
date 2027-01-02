@@ -187,7 +187,15 @@ nsresult ProtocolParserV2::ProcessControl(bool* aDone) {
       // Set the table name from the table header line.
       SetCurrentTable(Substring(line, 2));
     } else if (StringBeginsWith(line, "n:"_ns)) {
-      if (PR_sscanf(line.get(), "n:%d", &mUpdateWaitSec) != 1) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      const bool waitOk =
+          fb_media_uc_parse_wait_sec(
+              reinterpret_cast<const uint8_t*>(line.BeginReading()),
+              static_cast<uint64_t>(line.Length()), &mUpdateWaitSec) == 1;
+#else
+      const bool waitOk = PR_sscanf(line.get(), "n:%d", &mUpdateWaitSec) == 1;
+#endif
+      if (!waitOk) {
         PARSER_LOG(("Error parsing n: '%s' (%d)", line.get(), mUpdateWaitSec));
         return NS_ERROR_FAILURE;
       }
@@ -264,8 +272,20 @@ nsresult ProtocolParserV2::ProcessChunkControl(const nsCString& aLine) {
 
   mChunkState.Clear();
 
-  if (PR_sscanf(aLine.get(), "%c:%d:%d:%d", &command, &mChunkState.num,
-                &mChunkState.hashSize, &mChunkState.length) != 4) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint8_t cmdByte = 0;
+  const bool ctrlOk =
+      fb_media_uc_parse_chunk_control(
+          reinterpret_cast<const uint8_t*>(aLine.BeginReading()),
+          static_cast<uint64_t>(aLine.Length()), &cmdByte, &mChunkState.num,
+          &mChunkState.hashSize, &mChunkState.length) == 1;
+  command = static_cast<char>(cmdByte);
+#else
+  const bool ctrlOk =
+      PR_sscanf(aLine.get(), "%c:%d:%d:%d", &command, &mChunkState.num,
+                &mChunkState.hashSize, &mChunkState.length) == 4;
+#endif
+  if (!ctrlOk) {
     NS_WARNING(("PR_sscanf failed"));
     return NS_ERROR_FAILURE;
   }
@@ -408,9 +428,16 @@ nsresult ProtocolParserV2::ProcessPlaintextChunk(const nsACString& aChunk) {
       line.BeginReading(begin);
       line.EndReading(end);
       iter = begin;
-      uint32_t addChunk;
-      if (!FindCharInReadable(':', iter, end) ||
-          PR_sscanf(lines[i].get(), "%d:", &addChunk) != 1) {
+      uint32_t addChunk = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+      const bool addOk =
+          fb_media_uc_parse_add_chunk_prefix(
+              reinterpret_cast<const uint8_t*>(lines[i].BeginReading()),
+              static_cast<uint64_t>(lines[i].Length()), &addChunk) == 1;
+#else
+      const bool addOk = PR_sscanf(lines[i].get(), "%d:", &addChunk) == 1;
+#endif
+      if (!FindCharInReadable(':', iter, end) || !addOk) {
         NS_WARNING("Received sub chunk without associated add chunk.");
         return NS_ERROR_FAILURE;
       }
