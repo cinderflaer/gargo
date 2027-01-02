@@ -1850,7 +1850,12 @@ void EventDispatcher::GetComposedPathFor(WidgetEvent* aEvent,
 
       if (item.IsSlotInClosedTree()) {
         currentHiddenLevel--;
+#ifdef MOZ_FIREBLOOD_GECKO
+        maxHiddenLevel =
+            fb_dom_event_min_hidden_level(maxHiddenLevel, currentHiddenLevel);
+#else
         maxHiddenLevel = std::min(maxHiddenLevel, currentHiddenLevel);
+#endif
       }
     }
 
@@ -1883,7 +1888,12 @@ void EventDispatcher::GetComposedPathFor(WidgetEvent* aEvent,
 
       if (item.IsRootOfClosedTree()) {
         currentHiddenLevel--;
+#ifdef MOZ_FIREBLOOD_GECKO
+        maxHiddenLevel =
+            fb_dom_event_min_hidden_level(maxHiddenLevel, currentHiddenLevel);
+#else
         maxHiddenLevel = std::min(maxHiddenLevel, currentHiddenLevel);
+#endif
       }
     }
   }

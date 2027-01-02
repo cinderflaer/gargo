@@ -2066,7 +2066,11 @@ nsresult ContentEventHandler::OnQueryTextRectArray(
     if (mRootElement->IsHTMLElement(nsGkAtoms::canvas)) {
       nsTArray<LayoutDeviceIntRect>& rects = aEvent->mReply->mRectArray;
       LayoutDeviceIntRect fallbackBounds = editContext->FallbackBounds();
+#ifdef MOZ_FIREBLOOD_GECKO
+      const uint32_t rectCount = fb_dom_ceh_rect_count(endOffset, offset);
+#else
       const uint32_t rectCount = std::max(1u, endOffset - offset);
+#endif
       rects.SetCapacity(rectCount);
       for ([[maybe_unused]] uint32_t i : IntegerRange(rectCount)) {
         rects.AppendElement(fallbackBounds);
@@ -2164,7 +2168,11 @@ nsresult ContentEventHandler::OnQueryTextRectArray(
         }
         return 0u;
       }();
+#ifdef MOZ_FIREBLOOD_GECKO
+      offset += fb_dom_ceh_advance_step(remainingLengthInCurrentRange);
+#else
       offset += std::max(1u, remainingLengthInCurrentRange);
+#endif
       continue;
     }
 

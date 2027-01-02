@@ -5,6 +5,9 @@
 #include "mozilla/dom/HTMLProgressElement.h"
 
 #include "mozilla/dom/HTMLProgressElementBinding.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 NS_IMPL_NS_NEW_HTML_ELEMENT(Progress)
 
@@ -57,17 +60,27 @@ double HTMLProgressElement::Value() const {
     return 0.0;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_progress_clamp_val(attrValue->GetDoubleValue(), Max());
+#else
   return std::min(attrValue->GetDoubleValue(), Max());
+#endif
 }
 
 double HTMLProgressElement::Max() const {
   const nsAttrValue* attrMax = mAttrs.GetAttr(nsGkAtoms::max);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool valid = attrMax && attrMax->Type() == nsAttrValue::eDoubleValue;
+  return fb_dom_html_progress_max(valid ? attrMax->GetDoubleValue() : 0.0,
+                                  valid ? 1u : 0u);
+#else
   if (!attrMax || attrMax->Type() != nsAttrValue::eDoubleValue ||
       attrMax->GetDoubleValue() <= 0.0) {
     return 1.0;
   }
 
   return attrMax->GetDoubleValue();
+#endif
 }
 
 double HTMLProgressElement::Position() const {

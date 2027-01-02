@@ -26,6 +26,9 @@
 #include "nsITimer.h"
 #include "nsLayoutUtils.h"
 #include "nsRefreshDriver.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -998,8 +1001,13 @@ void DOMIntersectionObserver::Update(Document& aDocument,
     if (registration.mPreviousThresholdIndex !=
             IntersectionRegistration::Uninitialized &&
         aTime - registration.mLastUpdateTime < mDelay) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      nextUpdateTime = fb_dom_io_next_update(
+          nextUpdateTime, registration.mLastUpdateTime, mDelay);
+#else
       nextUpdateTime =
           std::min(nextUpdateTime, registration.mLastUpdateTime + mDelay);
+#endif
       return;
     }
     // 2.2.3. Set registration.lastUpdateTime to time.
@@ -1028,6 +1036,14 @@ void DOMIntersectionObserver::Update(Document& aDocument,
     // 2.2.12. If targetArea is non-zero, let intersectionRatio be
     // intersectionArea divided by targetArea. Otherwise, let intersectionRatio
     // be 1 if isIntersecting is true, or 0 if isIntersecting is false.
+#ifdef MOZ_FIREBLOOD_GECKO
+    double intersectionRatio = fb_dom_io_ratio(
+        (double)intersectionArea, (double)targetArea, isIntersecting ? 1u : 0u);
+    if (fb_dom_io_should_use_ratio((double)targetArea) == 0 &&
+        !isIntersecting) {
+      intersectionRatio = 0.0;
+    }
+#else
     double intersectionRatio;
     if (targetArea > 0.0) {
       intersectionRatio =
@@ -1035,6 +1051,7 @@ void DOMIntersectionObserver::Update(Document& aDocument,
     } else {
       intersectionRatio = isIntersecting ? 1.0 : 0.0;
     }
+#endif
 
     // 2.2.13. Set thresholdIndex to the index of the first entry in
     // observer.thresholds whose value is greater than intersectionRatio, or the

@@ -14,6 +14,9 @@
 #include "mozilla/dom/WorkerPrivate.h"
 #include "mozilla/dom/WorkerRunnable.h"
 #include "nsStreamUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -428,8 +431,12 @@ void InputToReadableStreamAlgorithms::PullFromInputStream(JSContext* aCx,
   //
   // (Note that nsIInputStream uses uint64_t for Available and uint32_t for
   // Read.)
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t pullSize = fb_dom_streams_capped_pull_size(aAvailable, desiredSize);
+#else
   uint64_t pullSize = std::min(static_cast<uint64_t>(256 * 1024 * 1024),
                                std::min(aAvailable, desiredSize));
+#endif
 
   // Step 6. Let pulled be the first pullSize bytes of bytes.
   // Step 7. Remove the first pullSize bytes from bytes.

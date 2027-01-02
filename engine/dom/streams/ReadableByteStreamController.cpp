@@ -35,6 +35,9 @@
 #include "nsCycleCollectionParticipant.h"
 #include "nsIGlobalObject.h"
 #include "nsISupports.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -1797,10 +1800,17 @@ bool ReadableByteStreamControllerFillPullIntoDescriptorFromQueue(
     PullIntoDescriptor* aPullIntoDescriptor, ErrorResult& aRv) {
   // Step 1. Let maxBytesToCopy be min(controller.[[queueTotalSize]],
   // pullIntoDescriptor’s byte length − pullIntoDescriptor’s bytes filled).
+#ifdef MOZ_FIREBLOOD_GECKO
+  size_t maxBytesToCopy = fb_dom_streams_max_bytes_copy(
+      static_cast<uint64_t>(aController->QueueTotalSize()),
+      static_cast<uint64_t>(aPullIntoDescriptor->ByteLength()),
+      static_cast<uint64_t>(aPullIntoDescriptor->BytesFilled()));
+#else
   size_t maxBytesToCopy =
       std::min(static_cast<size_t>(aController->QueueTotalSize()),
                static_cast<size_t>((aPullIntoDescriptor->ByteLength() -
                                     aPullIntoDescriptor->BytesFilled())));
+#endif
 
   // Step 2. Let maxBytesFilled be pullIntoDescriptor’s bytes filled +
   // maxBytesToCopy.

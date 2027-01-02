@@ -24,6 +24,9 @@
 #include "nsLayoutUtils.h"
 #include "nsStyleUtil.h"
 #include "prtime.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::gfx;
 
@@ -208,8 +211,13 @@ float SVGViewportElement::GetLength(SVGLength::Axis aAxis) const {
     size = ThebesSize(mViewportSize);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  size.width = fb_dom_svg_vp_nonneg_f64(size.width);
+  size.height = fb_dom_svg_vp_nonneg_f64(size.height);
+#else
   size.width = std::max(size.width, 0.0);
   size.height = std::max(size.height, 0.0);
+#endif
 
   return float(SVGContentUtils::AxisLength(size, aAxis));
 }

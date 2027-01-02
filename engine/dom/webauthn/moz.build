@@ -66,9 +66,9 @@ FINAL_LIBRARY = "xul"
 LOCAL_INCLUDES += [
     "/dom/base",
     "/dom/crypto",
-    "/third_party/fireblood_gecko/include",
     "/js/xpconnect/src",
     "/security/manager/ssl",
+    "/third_party/fireblood_gecko/include",
     "/third_party/rust",
 ]
 

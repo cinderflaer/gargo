@@ -4472,7 +4472,11 @@ void SharedContextWebgl::PruneTextureHandle(
 bool SharedContextWebgl::PruneTextureMemory(size_t aMargin, bool aPruneUnused) {
   // The maximum amount of texture memory that may be used by textures.
   size_t maxBytes = StaticPrefs::gfx_canvas_accelerated_cache_size() << 20;
+#ifdef MOZ_FIREBLOOD_GECKO
+  maxBytes = fb_dom_dt_webgl_sub_tex_mem(maxBytes, aMargin);
+#else
   maxBytes -= std::min(maxBytes, aMargin);
+#endif
   size_t maxItems = StaticPrefs::gfx_canvas_accelerated_cache_items();
   size_t oldItems = mNumTextureHandles;
   while (!mTextureHandles.isEmpty() &&
@@ -4505,6 +4509,13 @@ Maybe<SurfacePattern> DrawTargetWebgl::LinearGradientToSurface(
   float dist0 = (visBounds.TopLeft() - begin).DotProduct(dir);
   float distX = visBounds.width * dir.x;
   float distY = visBounds.height * dir.y;
+#ifdef MOZ_FIREBLOOD_GECKO
+  float minDist = floorf(fb_dom_dt_webgl_grad_min_dist(dist0, distX, distY));
+  float maxDist =
+      ceilf(fb_dom_dt_webgl_grad_max_dist(dist0, distX, distY, len));
+  float subLen = maxDist - minDist;
+  if (fb_dom_dt_webgl_grad_sublen_small(subLen, visBounds.Area()) != 0) {
+#else
   float minDist = floorf(
       std::max(dist0 + std::min(distX, 0.0f) + std::min(distY, 0.0f), 0.0f));
   float maxDist = ceilf(
@@ -4513,6 +4524,7 @@ Maybe<SurfacePattern> DrawTargetWebgl::LinearGradientToSurface(
   // sufficiently smaller than just rendering the primitive.
   float subLen = maxDist - minDist;
   if (subLen > 0 && subLen < 0.5f * visBounds.Area()) {
+#endif
     // Create a 1D texture to contain the gradient ramp. Reserve two extra
     // texels at the beginning and end of the ramp to account for clamping.
     RefPtr<DrawTargetSkia> dt = new DrawTargetSkia;

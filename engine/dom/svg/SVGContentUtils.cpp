@@ -961,7 +961,11 @@ float SVGContentUtils::CoordToFloat(const SVGElement* aContent,
   if (aLength.IsCalc()) {
     const auto& calc = aLength.AsCalc();
     if (calc.clamping_mode == StyleAllowedNumericType::NonNegative) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      result = fb_dom_svg_calc_nonneg_f32(result);
+#else
       result = std::max(result, 0.0f);
+#endif
     } else {
       MOZ_ASSERT(calc.clamping_mode == StyleAllowedNumericType::All);
     }

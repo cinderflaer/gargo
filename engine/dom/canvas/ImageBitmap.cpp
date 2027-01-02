@@ -38,6 +38,9 @@
 #include "nsLayoutUtils.h"
 #include "nsNetUtil.h"
 #include "nsStreamUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::gfx;
 using namespace mozilla::layers;
@@ -268,8 +271,14 @@ static already_AddRefed<DataSourceSurface> CropAndCopyDataSourceSurface(
   const IntRect surfRect(IntPoint(0, 0), aSurface->GetSize());
   if (surfRect.Intersects(positiveCropRect)) {
     const IntRect surfPortion = surfRect.Intersect(positiveCropRect);
+#ifdef MOZ_FIREBLOOD_GECKO
+    const IntPoint dest(
+        fb_dom_imgbmp_dest_offset(surfPortion.X(), positiveCropRect.X()),
+        fb_dom_imgbmp_dest_offset(surfPortion.Y(), positiveCropRect.Y()));
+#else
     const IntPoint dest(std::max(0, surfPortion.X() - positiveCropRect.X()),
                         std::max(0, surfPortion.Y() - positiveCropRect.Y()));
+#endif
 
     // Copy the raw data into the newly created DataSourceSurface.
     DataSourceSurface::ScopedMap srcMap(aSurface, DataSourceSurface::READ);
@@ -864,8 +873,14 @@ already_AddRefed<SourceSurface> ImageBitmap::PrepareForDrawTarget(
   if (!mPictureRect.IsEqualEdges(surfRect)) {
     IntRect surfPortion = surfRect.Intersect(mPictureRect);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    IntPoint dest(
+        fb_dom_imgbmp_dest_offset(surfPortion.X(), mPictureRect.X()),
+        fb_dom_imgbmp_dest_offset(surfPortion.Y(), mPictureRect.Y()));
+#else
     IntPoint dest(std::max(0, surfPortion.X() - mPictureRect.X()),
                   std::max(0, surfPortion.Y() - mPictureRect.Y()));
+#endif
 
     // We must initialize this target with mPictureRect.Size() because the
     // specification states that if the cropping area is given, then return an

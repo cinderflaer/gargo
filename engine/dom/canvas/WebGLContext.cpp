@@ -58,6 +58,9 @@
 #include "nsDisplayList.h"
 #include "nsError.h"
 #include "nsIClassInfoImpl.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "nsIWidget.h"
 #include "nsServiceManagerUtils.h"
 #include "prenv.h"
@@ -457,9 +460,16 @@ bool WebGLContext::EnsureDefaultFB() {
 
   auto attemptSize = gfx::IntSize{mRequestedSize.x, mRequestedSize.y};
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_dom_webgl_has_attempt_size(attemptSize.width, attemptSize.height) !=
+         0) {
+    attemptSize.width = fb_dom_webgl_attempt_dim(attemptSize.width);
+    attemptSize.height = fb_dom_webgl_attempt_dim(attemptSize.height);
+#else
   while (attemptSize.width || attemptSize.height) {
     attemptSize.width = std::max(attemptSize.width, 1);
     attemptSize.height = std::max(attemptSize.height, 1);
+#endif
 
     [&]() {
       if (mOptions.antialias) {

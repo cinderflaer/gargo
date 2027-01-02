@@ -47,6 +47,9 @@
 #include "nsCOMPtr.h"
 #include "nsIGlobalObject.h"
 #include "nsISupports.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 inline void ImplCycleCollectionTraverse(
     nsCycleCollectionTraversalCallback& aCallback,
@@ -1567,7 +1570,11 @@ uint64_t ReadableStream::PullFromBytes(JSContext* aCx,
   }
 
   // Step 5: Let pullSize be the smaller value of available and desiredSize.
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t pullSize = fb_dom_streams_pull_size(available, desiredSize);
+#else
   uint64_t pullSize = std::min(available, desiredSize);
+#endif
 
   // Step 6: Let pulled be the first pullSize bytes of bytes.
   // Step 7: Remove the first pullSize bytes from bytes.

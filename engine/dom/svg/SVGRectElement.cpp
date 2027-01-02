@@ -231,10 +231,14 @@ already_AddRefed<Path> SVGRectElement::BuildPath(PathBuilder* aBuilder) {
     return nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_svg_rect_both_zero_nonneg(rx, ry) != 0) {
+#else
   rx = std::max(rx, 0.0f);
   ry = std::max(ry, 0.0f);
 
   if (rx == 0 && ry == 0) {
+#endif
     // Optimization for the no rounded corners case.
     AppendRectToPath(aBuilder, Rect(x, y, width, height));
   } else {

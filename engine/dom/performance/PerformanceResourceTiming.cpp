@@ -8,6 +8,9 @@
 #include "nsArrayUtils.h"
 #include "nsGkAtoms.h"
 #include "nsNetUtil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 
@@ -63,11 +66,20 @@ DOMHighResTimeStamp PerformanceResourceTiming::StartTime() const {
     redirect = redirect ? redirect : DBL_MAX;
 
     DOMHighResTimeStamp worker = mTimingData->WorkerStartHighRes(mPerformance);
+#ifdef MOZ_FIREBLOOD_GECKO
+    worker = fb_dom_perf_worker_start_or_max(worker, DBL_MAX);
+
+    DOMHighResTimeStamp asyncOpen = mTimingData->AsyncOpenHighRes(mPerformance);
+
+    mCachedStartTime.emplace(
+        fb_dom_perf_res_start_time(asyncOpen, redirect, worker));
+#else
     worker = worker ? worker : DBL_MAX;
 
     DOMHighResTimeStamp asyncOpen = mTimingData->AsyncOpenHighRes(mPerformance);
 
     mCachedStartTime.emplace(std::min(asyncOpen, std::min(redirect, worker)));
+#endif
   }
   return mCachedStartTime.value();
 }

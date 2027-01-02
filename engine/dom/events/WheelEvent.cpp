@@ -6,6 +6,9 @@
 
 #include "mozilla/MouseEvents.h"
 #include "mozilla/dom/MouseEventBinding.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -124,7 +127,12 @@ double WheelEvent::DeltaY(CallerType aCallerType) {
 double WheelEvent::DeltaZ(CallerType aCallerType) {
   WidgetWheelEvent* ev = mEvent->AsWheelEvent();
   // XXX Unclear what scroll amount we should use for deltaZ...
+#ifdef MOZ_FIREBLOOD_GECKO
+  auto amount = fb_dom_wheel_max_scroll_amt(ev->mScrollAmount.width,
+                                            ev->mScrollAmount.height);
+#else
   auto amount = std::max(ev->mScrollAmount.width, ev->mScrollAmount.height);
+#endif
   return ToWebExposedDelta(*ev, ev->mDeltaZ, amount, aCallerType);
 }
 

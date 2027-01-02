@@ -51,6 +51,9 @@
 #include "nsStyleStructInlines.h"
 #include "nsTextFrame.h"
 #include "nscore.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifdef ACCESSIBILITY
 #  include "nsAccessibilityService.h"
@@ -3315,7 +3318,12 @@ struct InnerTextAccumulator {
     mString.Append(aString);
   }
   void AddRequiredLineBreakCount(int8_t aCount) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    mRequiredLineBreakCount =
+        fb_dom_range_max_linebreak(mRequiredLineBreakCount, aCount);
+#else
     mRequiredLineBreakCount = std::max(mRequiredLineBreakCount, aCount);
+#endif
   }
 
   nsAString& mString;

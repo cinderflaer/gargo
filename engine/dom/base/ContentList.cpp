@@ -32,6 +32,9 @@
 #include "nsIContentInlines.h"
 #include "nsTHashtable.h"
 #include "nsWrapperCacheInlines.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifdef DEBUG_CONTENT_LIST
 #  define ASSERT_IN_SYNC AssertInSync()
@@ -355,11 +358,20 @@ uint32_t ContentList::Length() {
 Element* ContentList::Item(uint32_t aIndex) {
   uint32_t count = mElements.Length();
   MOZ_ASSERT_IF(mState == State::Dirty, !count);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_clist_should_populate(aIndex, count,
+                                   mState == State::UpToDate ? 1u : 0u) != 0) {
+    // Prefetch progressively more elements if access is sequential
+    uint32_t prefetch = fb_dom_clist_prefetch(aIndex, count);
+    PopulateSelf(fb_dom_clist_populate_end(aIndex, prefetch));
+  }
+#else
   if (aIndex >= count && mState != State::UpToDate) {
     // Prefetch progressively more elements if access is sequential
     uint32_t prefetch = aIndex == count ? std::min(count, 64u) : 0;
     PopulateSelf(std::min(aIndex, UINT32_MAX - 1 - prefetch) + prefetch + 1);
   }
+#endif
 
   ASSERT_IN_SYNC;
   NS_ASSERTION(!mRootNode || mState != State::Dirty,

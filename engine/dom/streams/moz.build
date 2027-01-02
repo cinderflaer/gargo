@@ -66,6 +66,7 @@ FINAL_LIBRARY = "xul"
 LOCAL_INCLUDES += [
     "/dom/base",
     "/dom/ipc",
+    "/third_party/fireblood_gecko/include",
 ]
 
 # MOCHITEST_MANIFESTS += ["tests/mochitest.toml"]

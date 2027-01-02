@@ -19,6 +19,9 @@
 #include "nsContentUtils.h"
 #include "nsGkAtoms.h"
 #include "nsIDocShell.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -156,11 +159,21 @@ bool PerformanceEventTiming::ShouldAddEntryToObserverBuffer(
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const double minDuration = fb_dom_perf_event_min_dur(
+      aOption.mDurationThreshold.WasPassed()
+          ? aOption.mDurationThreshold.Value()
+          : 0.0,
+      PerformanceMainThread::kDefaultEventTimingMinDuration,
+      PerformanceMainThread::kDefaultEventTimingDurationThreshold,
+      aOption.mDurationThreshold.WasPassed() ? 1u : 0u);
+#else
   const double minDuration =
       aOption.mDurationThreshold.WasPassed()
           ? std::max(aOption.mDurationThreshold.Value(),
                      PerformanceMainThread::kDefaultEventTimingMinDuration)
           : PerformanceMainThread::kDefaultEventTimingDurationThreshold;
+#endif
 
   return ShouldAddEntryToBuffer(minDuration);
 }

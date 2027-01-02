@@ -27,6 +27,9 @@
 #include "nsIEffectiveTLDService.h"
 #include "nsIURIMutator.h"
 #include "nsNetUtil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -469,6 +472,11 @@ nsresult HashCString(const nsACString& aIn, /* out */ nsTArray<uint8_t>& aOut) {
 }
 
 uint32_t WebAuthnTimeout(const Optional<uint32_t>& aTimeout) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_webauthn_adjust_timeout(
+      aTimeout.WasPassed() ? aTimeout.Value() : 0u,
+      aTimeout.WasPassed() ? 1u : 0u);
+#else
   uint32_t adjustedTimeout = 30000;
   if (aTimeout.WasPassed()) {
     adjustedTimeout = aTimeout.Value();
@@ -476,6 +484,7 @@ uint32_t WebAuthnTimeout(const Optional<uint32_t>& aTimeout) {
     adjustedTimeout = std::min(120000u, adjustedTimeout);
   }
   return adjustedTimeout;
+#endif
 }
 
 static nsresult SerializeWebAuthnData(
