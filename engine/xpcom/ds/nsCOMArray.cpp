@@ -55,16 +55,26 @@ int32_t nsCOMArray_base::IndexOf(nsISupports* aObject,
 
 int32_t nsCOMArray_base::IndexOfObject(nsISupports* aObject) const {
   nsCOMPtr<nsISupports> supports = do_QueryInterface(aObject);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_carr2_has_supports(supports ? 1u : 0u) == 0u)) {
+    return fb_xpcom_carr2_not_found();
+  }
+#else
   if (NS_WARN_IF(!supports)) {
     return -1;
   }
+#endif
 
   uint32_t i, count;
   int32_t retval = -1;
   count = mArray.Length();
   for (i = 0; i < count; ++i) {
     nsCOMPtr<nsISupports> arrayItem = do_QueryInterface(mArray[i]);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_carr2_item_matches(arrayItem == supports ? 1u : 0u) != 0u) {
+#else
     if (arrayItem == supports) {
+#endif
       retval = i;
       break;
     }
@@ -74,8 +84,15 @@ int32_t nsCOMArray_base::IndexOfObject(nsISupports* aObject) const {
 
 bool nsCOMArray_base::EnumerateForwards(nsBaseArrayEnumFunc aFunc,
                                         void* aData) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  for (uint32_t index = 0; index < mArray.Length();
+       index = fb_xpcom_carr2_next_idx(index)) {
+    if (fb_xpcom_carr2_enum_stop((*aFunc)(mArray[index], aData) ? 1u : 0u) !=
+        0u) {
+#else
   for (uint32_t index = 0; index < mArray.Length(); ++index) {
     if (!(*aFunc)(mArray[index], aData)) {
+#endif
       return false;
     }
   }
@@ -96,8 +113,8 @@ bool nsCOMArray_base::EnumerateBackwards(nsBaseArrayEnumFunc aFunc,
 
 bool nsCOMArray_base::InsertObjectAt(nsISupports* aObject, int32_t aIndex) {
 #ifdef MOZ_FIREBLOOD_GECKO
-  if (!fb_xpcom_comarr_can_insert((uint32_t)aIndex,
-                                  static_cast<uint32_t>(mArray.Length()))) {
+  if (fb_xpcom_carr2_insert_ok((uint32_t)aIndex,
+                               static_cast<uint32_t>(mArray.Length())) == 0u) {
 #else
   if ((uint32_t)aIndex > mArray.Length()) {
 #endif
@@ -174,7 +191,11 @@ void nsCOMArray_base::ReplaceObjectAt(nsISupports* aObject, int32_t aIndex) {
 
 bool nsCOMArray_base::RemoveObject(nsISupports* aObject) {
   bool result = mArray.RemoveElement(aObject);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_carr2_remove_ok(result ? 1u : 0u) != 0u) {
+#else
   if (result) {
+#endif
     NS_IF_RELEASE(aObject);
   }
   return result;
@@ -229,7 +250,14 @@ void nsCOMArray_base::RemoveElementsAt(uint32_t aIndex, uint32_t aCount) {
 
 // useful for destructors
 void ReleaseObjects(nsTArray<nsISupports*>& aArray) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  for (uint32_t i = 0;
+       fb_xpcom_carr2_has_count(static_cast<uint32_t>(aArray.Length())) != 0u &&
+       i < aArray.Length();
+       ++i) {
+#else
   for (uint32_t i = 0; i < aArray.Length(); ++i) {
+#endif
     NS_IF_RELEASE(aArray[i]);
   }
 }
@@ -241,17 +269,22 @@ void nsCOMArray_base::Clear() {
 
 bool nsCOMArray_base::SetCount(int32_t aNewCount) {
   NS_ASSERTION(aNewCount >= 0, "SetCount(negative index)");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_carr2_new_count_neg(aNewCount) != 0u) {
+#else
   if (aNewCount < 0) {
+#endif
     return false;
   }
 
   int32_t count = mArray.Length();
 #ifdef MOZ_FIREBLOOD_GECKO
   if (fb_xpcom_comarr_should_shrink(count, aNewCount) != 0u) {
+    RemoveObjectsAt(aNewCount, fb_xpcom_carr2_sub_len(count, aNewCount));
 #else
   if (count > aNewCount) {
-#endif
     RemoveObjectsAt(aNewCount, mArray.Length() - aNewCount);
+#endif
   }
   mArray.SetLength(aNewCount);
   return true;

@@ -19,7 +19,11 @@
 
 [[nodiscard]] static bool GenerateRandomBytesFromNSS(void* aBuffer,
                                                      size_t aLength) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_xpcom_nsid2_is_valid_buf(aBuffer ? 1u : 0u) != 0u);
+#else
   MOZ_ASSERT(aBuffer);
+#endif
 
   // Bounds check that we can safely truncate size_t `aLength` to an int.
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -36,28 +40,52 @@
   int len = static_cast<int>(aLength);
 
   // Only try to use NSS on the main thread.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_nsid2_is_main_ready(NS_IsMainThread() ? 1u : 0u,
+                                   NSS_IsInitialized() ? 1u : 0u) == 0u) {
+#else
   if (!NS_IsMainThread() || !NSS_IsInitialized()) {
+#endif
     return false;
   }
 
   mozilla::UniquePK11SlotInfo slot(PK11_GetInternalSlot());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_nsid2_has_slot(slot ? 1u : 0u) == 0u) {
+#else
   if (!slot) {
+#endif
     MOZ_ASSERT_UNREACHABLE("Null slot");
     return false;
   }
 
   SECStatus srv = PK11_GenerateRandomOnSlot(
       slot.get(), static_cast<unsigned char*>(aBuffer), len);
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_xpcom_nsid2_is_sec_ok(static_cast<int32_t>(srv),
+                                      static_cast<int32_t>(SECSuccess)) != 0u);
+  return fb_xpcom_nsid2_is_sec_ok(static_cast<int32_t>(srv),
+                                  static_cast<int32_t>(SECSuccess)) != 0u;
+#else
   MOZ_ASSERT(srv == SECSuccess);
   return (srv == SECSuccess);
+#endif
 }
 
 nsresult nsID::GenerateUUIDInPlace(nsID& aId) {
   // Firefox needs to generate some UUIDs before NSS has been initialized. We
   // prefer NSS's RNG, but if NSS is not available yet or returns an error, fall
   // back to MFBT's GenerateRandomBytes().
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_nsid2_gen_failed(
+          GenerateRandomBytesFromNSS(&aId, fb_xpcom_nsid2_uuid_size()) ? 1u
+                                                                       : 0u,
+          mozilla::GenerateRandomBytesFromOS(&aId, sizeof(nsID)) ? 1u : 0u) !=
+      0u) {
+#else
   if (!GenerateRandomBytesFromNSS(&aId, sizeof(nsID)) &&
       !mozilla::GenerateRandomBytesFromOS(&aId, sizeof(nsID))) {
+#endif
     MOZ_ASSERT_UNREACHABLE("GenerateRandomBytesFromOS() failed");
     return NS_ERROR_NOT_AVAILABLE;
   }
@@ -85,9 +113,15 @@ nsID nsID::GenerateUUID() {
 }
 
 void nsID::Clear() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  m0 = fb_xpcom_nsid2_zero_u32();
+  m1 = fb_xpcom_nsid2_zero_u16();
+  m2 = fb_xpcom_nsid2_zero_u16();
+#else
   m0 = 0;
   m1 = 0;
   m2 = 0;
+#endif
   memset(m3, 0, sizeof(m3));
 }
 
@@ -142,9 +176,9 @@ void nsID::Clear() {
 
 bool nsID::Parse(const nsACString& aIDStr) {
 #ifdef MOZ_FIREBLOOD_GECKO
-  return fb_xpcom_nsid_parse(
+  return fb_xpcom_nsid2_is_parse_ok(fb_xpcom_nsid_parse(
              reinterpret_cast<const uint8_t*>(aIDStr.BeginReading()),
-             aIDStr.Length(), &m0, &m1, &m2, m3) != 0;
+             aIDStr.Length(), &m0, &m1, &m2, m3)) != 0u;
 #else
   const nsACString::size_type length = aIDStr.Length();
 
@@ -238,8 +272,10 @@ static void ToHex32Bit(uint32_t aValue, char* aDest) {
 
 void nsID::ToProvidedString(char (&aDest)[NSID_LENGTH]) const {
 #ifdef MOZ_FIREBLOOD_GECKO
-  if (fb_xpcom_nsid_format(m0, m1, m2, m3, reinterpret_cast<uint8_t*>(aDest),
-                           NSID_LENGTH) != 0) {
+  if (fb_xpcom_nsid2_fmt_failed(
+          fb_xpcom_nsid_format(m0, m1, m2, m3,
+                               reinterpret_cast<uint8_t*>(aDest),
+                               NSID_LENGTH)) != 0u) {
     aDest[0] = '\0';
   }
 #else

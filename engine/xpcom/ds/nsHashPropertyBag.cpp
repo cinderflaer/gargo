@@ -43,7 +43,12 @@ nsHashPropertyBagBase::HasKey(const nsAString& aName, bool* aResult) {
 
 NS_IMETHODIMP
 nsHashPropertyBagBase::Get(const nsAString& aName, nsIVariant** aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_pbag2_get_missed(mPropertyHash.Get(aName, aResult) ? 1u : 0u) !=
+      0u) {
+#else
   if (!mPropertyHash.Get(aName, aResult)) {
+#endif
     *aResult = nullptr;
   }
 
@@ -129,7 +134,11 @@ nsSimpleProperty::GetValue(nsIVariant** aValue) {
 NS_IMETHODIMP
 nsHashPropertyBagBase::GetEnumerator(nsISimpleEnumerator** aResult) {
   nsCOMPtr<nsIMutableArray> propertyArray = nsArray::Create();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_pbag2_has_array(propertyArray ? 1u : 0u) == 0u) {
+#else
   if (!propertyArray) {
+#endif
     return NS_ERROR_OUT_OF_MEMORY;
   }
 
@@ -171,7 +180,11 @@ NS_IMETHODIMP
 nsHashPropertyBagBase::GetPropertyAsAString(const nsAString& aProp,
                                             nsAString& aResult) {
   nsIVariant* v = mPropertyHash.GetWeak(aProp);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_pbag2_is_astring_miss(v ? 1u : 0u) != 0u) {
+#else
   if (!v) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   return v->GetAsAString(aResult);
@@ -191,7 +204,11 @@ NS_IMETHODIMP
 nsHashPropertyBagBase::GetPropertyAsAUTF8String(const nsAString& aProp,
                                                 nsACString& aResult) {
   nsIVariant* v = mPropertyHash.GetWeak(aProp);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_pbag2_is_utf8_miss(v ? 1u : 0u) != 0u) {
+#else
   if (!v) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   return v->GetAsAUTF8String(aResult);
@@ -202,15 +219,27 @@ nsHashPropertyBagBase::GetPropertyAsInterface(const nsAString& aProp,
                                               const nsIID& aIID,
                                               void** aResult) {
   nsIVariant* v = mPropertyHash.GetWeak(aProp);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_pbag2_has_var(v ? 1u : 0u) == 0u) {
+#else
   if (!v) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   nsCOMPtr<nsISupports> val;
   nsresult rv = v->GetAsISupports(getter_AddRefs(val));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_pbag2_failed_rv(NS_FAILED(rv) ? 1u : 0u) != 0u) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     return rv;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_pbag2_has_val(val ? 1u : 0u) == 0u) {
+#else
   if (!val) {
+#endif
     // We have a value, but it's null
     *aResult = nullptr;
     return NS_OK;
@@ -268,7 +297,14 @@ void nsHashPropertyBagBase::CopyFrom(nsIPropertyBag* aOther) {
   if (aTo && aFrom) {
 #endif
     nsCOMPtr<nsISimpleEnumerator> enumerator;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_pbag2_enum_ok(
+            NS_SUCCEEDED(aFrom->GetEnumerator(getter_AddRefs(enumerator)))
+                ? 1u
+                : 0u) != 0u) {
+#else
     if (NS_SUCCEEDED(aFrom->GetEnumerator(getter_AddRefs(enumerator)))) {
+#endif
       for (auto& property : SimpleEnumerator<nsIProperty>(enumerator)) {
         nsString name;
         nsCOMPtr<nsIVariant> value;
@@ -286,14 +322,22 @@ nsresult nsGetProperty::operator()(const nsIID& aIID,
                                    void** aInstancePtr) const {
   nsresult rv;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_pbag2_has_prop_bag(mPropBag ? 1u : 0u) != 0u) {
+#else
   if (mPropBag) {
+#endif
     rv = mPropBag->GetPropertyAsInterface(mPropName, aIID, aInstancePtr);
   } else {
     rv = NS_ERROR_NULL_POINTER;
     *aInstancePtr = nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_pbag2_has_err_ptr(mErrorPtr ? 1u : 0u) != 0u) {
+#else
   if (mErrorPtr) {
+#endif
     *mErrorPtr = rv;
   }
   return rv;

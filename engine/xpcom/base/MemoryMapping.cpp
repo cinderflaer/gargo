@@ -109,14 +109,22 @@ using PermSet = MemoryMapping::PermSet;
 
 nsresult GetMemoryMappings(nsTArray<MemoryMapping>& aMappings, pid_t aPid) {
   std::ifstream stream;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_mmap2_is_self_pid(static_cast<int32_t>(aPid)) != 0u) {
+#else
   if (aPid == 0) {
+#endif
     stream.open("/proc/self/smaps");
   } else {
     std::ostringstream path;
     path << "/proc/" << aPid << "/smaps" << std::ends;
     stream.open(path.str());
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_mmap2_stream_failed(stream.fail() ? 1u : 0u) != 0u) {
+#else
   if (stream.fail()) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -134,8 +142,14 @@ nsresult GetMemoryMappings(nsTArray<MemoryMapping>& aMappings, pid_t aPid) {
     //
     // 1487118a7000-148711a5a000 r-xp 00000000 103:03 54004561                  /usr/lib/libc-2.27.so
     // clang-format on
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_mmap2_sscanf_ok(
+            sscanf(line.c_str(), "%zx-%zx %4c %zx %*u:%*u %*u %511s\n", &start,
+                   &end, flags, &offset, name)) != 0u) {
+#else
     if (sscanf(line.c_str(), "%zx-%zx %4c %zx %*u:%*u %*u %511s\n", &start,
                &end, flags, &offset, name) >= 4) {
+#endif
       PermSet perms;
 #ifdef MOZ_FIREBLOOD_GECKO
       const uint32_t permBits = fb_xpcom_smaps_perms_bits(
@@ -176,20 +190,30 @@ nsresult GetMemoryMappings(nsTArray<MemoryMapping>& aMappings, pid_t aPid) {
           MemoryMapping{start, end, perms, offset, name});
       continue;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_mmap2_has_current(current ? 1u : 0u) == 0u) {
+#else
     if (!current) {
+#endif
       continue;
     }
 
     char* savePtr;
     char* fieldName = strtok_r(line.data(), ":", &savePtr);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_mmap2_has_field_name(fieldName ? 1u : 0u) == 0u) {
+#else
     if (!fieldName) {
+#endif
       continue;
     }
 #ifdef MOZ_FIREBLOOD_GECKO
     const int32_t fieldIdx = fb_xpcom_smaps_field_index(
         reinterpret_cast<const uint8_t*>(fieldName),
         static_cast<uint64_t>(strlen(fieldName)));
-    auto* field = (fieldIdx >= 0) ? &MemoryMapping::sFields[fieldIdx] : nullptr;
+    auto* field = (fb_xpcom_mmap2_is_field_found(fieldIdx) != 0u)
+                      ? &MemoryMapping::sFields[fieldIdx]
+                      : nullptr;
 #else
     auto* field = FindEntry(fieldName, MemoryMapping::sFields);
 #endif
@@ -197,11 +221,19 @@ nsresult GetMemoryMappings(nsTArray<MemoryMapping>& aMappings, pid_t aPid) {
       continue;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_mmap2_is_vmflags(static_cast<uint64_t>(field->mOffset),
+                                  static_cast<uint64_t>(kVMFlags)) != 0u) {
+#else
     if (field->mOffset == kVMFlags) {
+#endif
       while (char* flagName = strtok_r(nullptr, " \n", &savePtr)) {
 #ifdef MOZ_FIREBLOOD_GECKO
         const int32_t flagIdx =
-            (flagName[0] && flagName[1] && !flagName[2])
+            (fb_xpcom_mmap2_is_two_char(static_cast<uint8_t>(flagName[0]),
+                                        static_cast<uint8_t>(flagName[1]),
+                                        static_cast<uint8_t>(flagName[2])) !=
+             0u)
                 ? fb_xpcom_vmflag_index(static_cast<uint8_t>(flagName[0]),
                                         static_cast<uint8_t>(flagName[1]))
                 : -1;
@@ -223,7 +255,12 @@ nsresult GetMemoryMappings(nsTArray<MemoryMapping>& aMappings, pid_t aPid) {
 
     size_t value;
     if (sscanf(rest, "%zd kB", &value) > 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      current->ValueForField(*field) =
+          static_cast<size_t>(fb_xpcom_mmap2_kb_to_bytes(value));
+#else
       current->ValueForField(*field) = value * 1024;
+#endif
     }
   }
 
@@ -235,7 +272,13 @@ void MemoryMapping::Dump(nsACString& aOut) const {
                     mEnd - mStart, mOffset, mName.get());
 
   for (auto& field : MemoryMapping::sFields) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_mmap2_dump_in_struct(static_cast<uint64_t>(field.mOffset),
+                                      static_cast<uint64_t>(sizeof(*this))) !=
+        0u) {
+#else
     if (field.mOffset < sizeof(*this)) {
+#endif
       aOut.AppendPrintf("  %s: %zd\n", field.mName, ValueForField(field));
     }
   }
