@@ -23,6 +23,9 @@
 #include "mozilla/Preferences.h"
 #include "mozilla/StaticPrefs_webgl.h"
 #include "nsPrintfCString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 ////////////////////
 // Minimum value constants defined in GLES 2.0.25 $6.2 "State Tables":
@@ -196,8 +199,13 @@ static webgl::Limits MakeLimits(const WebGLContext& webgl) {
   // GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS value is the accurate value.
   gl.GetUIntegerv(LOCAL_GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS,
                   &limits.maxTexUnits);
+#ifdef MOZ_FIREBLOOD_GECKO
+  limits.maxTexUnits = fb_dom_webgl_clamp_tex_units(
+      limits.maxTexUnits, uint32_t{UINT8_MAX});
+#else
   limits.maxTexUnits = std::min(
       limits.maxTexUnits, uint32_t{UINT8_MAX});  // We want to use uint8_t.
+#endif
 
   gl.GetUIntegerv(LOCAL_GL_MAX_TEXTURE_SIZE, &limits.maxTex2dSize);
   gl.GetUIntegerv(LOCAL_GL_MAX_CUBE_MAP_TEXTURE_SIZE, &limits.maxTexCubeSize);
@@ -205,7 +213,11 @@ static webgl::Limits MakeLimits(const WebGLContext& webgl) {
 
   auto dims = std::array<uint32_t, 2>{};
   gl.GetUIntegerv(LOCAL_GL_MAX_VIEWPORT_DIMS, dims.data());
+#ifdef MOZ_FIREBLOOD_GECKO
+  limits.maxViewportDim = fb_dom_webgl_min_viewport_dim(dims[0], dims[1]);
+#else
   limits.maxViewportDim = std::min(dims[0], dims[1]);
+#endif
 
   if (!gl.IsCoreProfile()) {
     gl.fGetFloatv(LOCAL_GL_ALIASED_LINE_WIDTH_RANGE,
@@ -243,7 +255,12 @@ static webgl::Limits MakeLimits(const WebGLContext& webgl) {
     // `WebGLFramebuffer::mColorAttachments`). Clamp so attachment indices
     // derived from this limit can never exceed those fixed-size arrays.
     limits.maxColorDrawBuffers =
+#ifdef MOZ_FIREBLOOD_GECKO
+        fb_dom_webgl_clamp_draw_buffers(limits.maxColorDrawBuffers,
+                                        uint32_t{webgl::kMaxDrawBuffers});
+#else
         std::min(limits.maxColorDrawBuffers, uint32_t{webgl::kMaxDrawBuffers});
+#endif
   }
 
   if (limits.supportedExtensions[WebGLExtensionID::EXT_disjoint_timer_query]) {

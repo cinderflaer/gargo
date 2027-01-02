@@ -21,6 +21,9 @@
 #include "nsDebug.h"
 #include "nsGlobalWindowInner.h"
 #include "nsISupports.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifdef XP_WIN
 #  undef PostMessage
@@ -141,10 +144,20 @@ void Worker::PostMessage(JSContext* aCx, JS::Handle<JS::Value> aMessage,
       mWorkerPrivate->WorkerName().IsEmpty()
           ? Substring(
                 mWorkerPrivate->ScriptURL(), 0,
+#ifdef MOZ_FIREBLOOD_GECKO
+                fb_dom_worker_clamp_url_len(
+                    mWorkerPrivate->ScriptURL().Length()))
+#else
                 std::min(size_t(1024), mWorkerPrivate->ScriptURL().Length()))
+#endif
           : Substring(
                 mWorkerPrivate->WorkerName(), 0,
+#ifdef MOZ_FIREBLOOD_GECKO
+                fb_dom_worker_clamp_name_len(
+                    mWorkerPrivate->WorkerName().Length())));
+#else
                 std::min(size_t(1024), mWorkerPrivate->WorkerName().Length())));
+#endif
   AUTO_PROFILER_MARKER_TEXT("Worker.postMessage", DOM, {}, nameOrScriptURL);
   uint32_t flags = uint32_t(js::ProfilingStackFrame::Flags::RELEVANT_FOR_JS);
   if (mWorkerPrivate->IsChromeWorker()) {

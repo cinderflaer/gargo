@@ -10,6 +10,9 @@
 #include "mozilla/SMILValue.h"
 #include "mozilla/dom/SVGMarkerElement.h"
 #include "nsDebug.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -103,7 +106,12 @@ nsresult SVGOrientSMILType::ComputeDistance(const SMILValue& aFrom,
   }
 
   // Normalize both to degrees in case they're different angle units:
+#ifdef MOZ_FIREBLOOD_GECKO
+  aDistance = fb_dom_svg_orient_distance(ValueInDegrees(aFrom),
+                                         ValueInDegrees(aTo));
+#else
   aDistance = std::abs(ValueInDegrees(aTo) - ValueInDegrees(aFrom));
+#endif
 
   return NS_OK;
 }

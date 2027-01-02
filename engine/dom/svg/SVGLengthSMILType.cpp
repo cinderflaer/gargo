@@ -9,6 +9,9 @@
 #include "mozilla/SMILValue.h"
 #include "mozilla/dom/SVGAnimatedLength.h"
 #include "nsDebug.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -74,9 +77,16 @@ nsresult SVGLengthSMILType::ComputeDistance(const SMILValue& aFrom,
   dom::SVGElementMetrics metrics(from.Element());
 
   // Normalize both to pixels in case they're different units:
+#ifdef MOZ_FIREBLOOD_GECKO
+  aDistance = fb_dom_svg_len_smil_distance(from.ValueInPixels(metrics),
+                                           to.ValueInPixels(metrics));
+
+  return fb_dom_svg_len_smil_is_finite(aDistance) ? NS_OK : NS_ERROR_FAILURE;
+#else
   aDistance = std::abs(to.ValueInPixels(metrics) - from.ValueInPixels(metrics));
 
   return std::isfinite(aDistance) ? NS_OK : NS_ERROR_FAILURE;
+#endif
 }
 
 nsresult SVGLengthSMILType::Interpolate(const SMILValue& aStartVal,

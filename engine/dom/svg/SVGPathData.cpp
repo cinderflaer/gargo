@@ -18,6 +18,9 @@
 #include "nsError.h"
 #include "nsString.h"
 #include "nsStyleConsts.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::gfx;
 
@@ -50,7 +53,11 @@ bool SVGPathData::GetDistancesFromOriginToEndsOfVisibleSegments(
   bool firstMoveToIsChecked = false;
   for (const auto& cmd : aPath) {
     SVGPathSegUtils::TraversePathSegment(cmd, state);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_dom_svg_path_is_finite_len(state.length)) {
+#else
     if (!std::isfinite(state.length)) {
+#endif
       return false;
     }
 
@@ -427,8 +434,13 @@ ComputeSegAnglesAndCorrectRadii(const Point& aSegStart, const Point& aSegEnd,
                                 const float aAngle, const bool aLargeArcFlag,
                                 const bool aSweepFlag, const float aRx,
                                 const float aRy) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  float rx = fb_dom_svg_path_arc_rx_abs(aRx);  // F.6.6.1
+  float ry = fb_dom_svg_path_arc_ry_abs(aRy);
+#else
   float rx = std::abs(aRx);  // F.6.6.1
   float ry = std::abs(aRy);
+#endif
 
   // F.6.5.1:
   const float angle = static_cast<float>(aAngle * kRadPerDegree);

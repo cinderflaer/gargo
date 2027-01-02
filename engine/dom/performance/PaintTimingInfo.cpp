@@ -9,6 +9,9 @@
 #include <cmath>
 
 #include "Performance.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -35,7 +38,11 @@ Maybe<DOMHighResTimeStamp> PaintTimingInfo::CoarsenedPresentationTime(
   // the same values.
   if (!aPerformance->CrossOriginIsolated()) {
     constexpr double kCoarseningMs = 4.0;
+#ifdef MOZ_FIREBLOOD_GECKO
+    time = fb_dom_paint_timing_coarsen_ms(time, kCoarseningMs);
+#else
     time = std::ceil(time / kCoarseningMs) * kCoarseningMs;
+#endif
   }
   return Some(time);
 }

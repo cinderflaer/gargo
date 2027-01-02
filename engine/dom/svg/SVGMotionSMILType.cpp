@@ -15,6 +15,9 @@
 #include "nsISupportsUtils.h"
 #include "nsMathUtils.h"
 #include "nsTArray.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::gfx;
 
@@ -318,7 +321,12 @@ nsresult SVGMotionSMILType::ComputeDistance(const SMILValue& aFrom,
     const PathPointParams& toParams = to.mU.mPathPointParams;
     MOZ_ASSERT(fromParams.mPath == toParams.mPath,
                "Interpolation endpoints should be from same path");
+#ifdef MOZ_FIREBLOOD_GECKO
+    aDistance = fb_dom_svg_motion_path_dist(fromParams.mDistToPoint,
+                                            toParams.mDistToPoint);
+#else
     aDistance = std::abs(toParams.mDistToPoint - fromParams.mDistToPoint);
+#endif
   } else {
     const TranslationParams& fromParams = from.mU.mTranslationParams;
     const TranslationParams& toParams = to.mU.mTranslationParams;

@@ -24,6 +24,9 @@
 #include "nsGlobalWindowInner.h"
 #include "nsIGlobalObject.h"
 #include "nsINamed.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -508,15 +511,23 @@ nsresult TimeoutManager::SetTimeout(TimeoutHandler* aHandler, int32_t interval,
   });
 
   // Disallow negative intervals.
+#ifdef MOZ_FIREBLOOD_GECKO
+  interval = fb_dom_timeout_clamp_nonneg(interval);
+#else
   interval = std::max(0, interval);
+#endif
 
   // Make sure we don't proceed with an interval larger than our timer
   // code can handle. (Note: we already forced |interval| to be non-negative,
   // so the uint32_t cast (to avoid compiler warnings) is ok.)
   uint32_t maxTimeoutMs = PR_IntervalToMilliseconds(DOM_MAX_TIMEOUT_VALUE);
+#ifdef MOZ_FIREBLOOD_GECKO
+  interval = fb_dom_timeout_clamp_max(interval, maxTimeoutMs);
+#else
   if (static_cast<uint32_t>(interval) > maxTimeoutMs) {
     interval = maxTimeoutMs;
   }
+#endif
 
   RefPtr<Timeout> timeout = new Timeout();
 #ifdef DEBUG
@@ -701,7 +712,12 @@ void TimeoutManager::RunTimeout(const TimeStamp& aNow,
 
   // Limit the overall time spent in RunTimeout() to reduce jank.
   uint32_t totalTimeLimitMS =
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_dom_timeout_min_budget_ms(
+          StaticPrefs::dom_timeout_max_consecutive_callbacks_ms());
+#else
       std::max(1u, StaticPrefs::dom_timeout_max_consecutive_callbacks_ms());
+#endif
   const TimeDuration totalTimeLimit =
       TimeDuration::Min(TimeDuration::FromMilliseconds(totalTimeLimitMS),
                         TimeDuration::Max(TimeDuration(), mExecutionBudget));

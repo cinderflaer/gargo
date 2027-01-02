@@ -23,6 +23,9 @@
 #include "mozilla/webgpu/WebGPUChild.h"
 #include "mozilla/webgpu/WebGPUParent.h"
 #include "nsLayoutUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifdef XP_WIN
 #  include "mozilla/layers/FenceD3D11.h"
@@ -347,8 +350,13 @@ ExternalTextureSourceClient::Create(
   // texture size minus one.
   gfx::Matrix loadTransform = sampleTransform;
   loadTransform.PreScale(
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_dom_webgpu_ext_inv_w(intrinsicSize.width),
+      fb_dom_webgpu_ext_inv_h(intrinsicSize.height));
+#else
       1.0 / static_cast<float>(std::max(intrinsicSize.width - 1, 1)),
       1.0 / static_cast<float>(std::max(intrinsicSize.height - 1, 1)));
+#endif
   loadTransform.PostScale(static_cast<float>(codedSize.width - 1),
                           static_cast<float>(codedSize.height - 1));
 

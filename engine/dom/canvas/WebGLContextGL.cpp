@@ -38,6 +38,9 @@
 #include "nsLayoutUtils.h"
 #include "nsReadableUtils.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -1503,7 +1506,11 @@ RefPtr<WebGLFramebuffer> WebGLContext::CreateOpaqueFramebuffer(
   if (IsContextLost()) return nullptr;
 
   uint32_t samples = options.antialias ? StaticPrefs::webgl_msaa_samples() : 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  samples = fb_dom_webgl_clamp_msaa_samples(samples, gl->MaxSamples());
+#else
   samples = std::min(samples, gl->MaxSamples());
+#endif
   const gfx::IntSize size = {options.width, options.height};
 
   auto fbo = gl::MozFramebuffer::Create(gl, size, samples, options.depthStencil,
@@ -1532,8 +1539,13 @@ void WebGLContext::Viewport(GLint x, GLint y, GLsizei width, GLsizei height) {
   }
 
   const auto& limits = Limits();
+#ifdef MOZ_FIREBLOOD_GECKO
+  width = fb_dom_webgl_clamp_viewport_w(width, limits.maxViewportDim);
+  height = fb_dom_webgl_clamp_viewport_h(height, limits.maxViewportDim);
+#else
   width = std::min(width, static_cast<GLsizei>(limits.maxViewportDim));
   height = std::min(height, static_cast<GLsizei>(limits.maxViewportDim));
+#endif
 
   gl->fViewport(x, y, width, height);
 

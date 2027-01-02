@@ -51,6 +51,9 @@
 #include "nsStringStream.h"
 #include "secerr.h"
 #include "sslerr.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 
@@ -848,9 +851,17 @@ bool TCPSocket::Send(const ArrayBuffer& aData, uint32_t aByteOffset,
 
   uint32_t nbytes;
   auto calculateOffsetAndCount = [&](uint32_t aLength) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t offset = fb_dom_tcp_clamp_offset(aLength, aByteOffset);
+    uint32_t req = aByteLength.WasPassed() ? aByteLength.Value() : aLength;
+    nbytes = fb_dom_tcp_has_remaining(aLength, aByteOffset)
+                 ? fb_dom_tcp_clamp_count(aLength, aByteOffset, req)
+                 : 0;
+#else
     uint32_t offset = std::min(aLength, aByteOffset);
     nbytes = std::min(aLength - aByteOffset,
                       aByteLength.WasPassed() ? aByteLength.Value() : aLength);
+#endif
     return std::pair(offset, nbytes);
   };
 

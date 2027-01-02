@@ -23,6 +23,9 @@
 #include "nsIContent.h"
 #include "nsReadableUtils.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 
@@ -358,7 +361,11 @@ nsresult SMILAnimationFunction::InterpolateResult(const SMILValueArray& aValues,
               // SMILCalcMode::Spline
       double scaledSimpleProgress =
           ScaleSimpleProgress(simpleProgress, calcMode, aValues.Length() - 1);
+#ifdef MOZ_FIREBLOOD_GECKO
+      uint32_t index = fb_dom_smil_fn_linear_index(scaledSimpleProgress);
+#else
       uint32_t index = (uint32_t)std::floor(scaledSimpleProgress);
+#endif
       from = &aValues[index];
       to = &aValues[index + 1];
       intervalProgress =
@@ -385,12 +392,21 @@ nsresult SMILAnimationFunction::InterpolateResult(const SMILValueArray& aValues,
       // the to="" value), and honor keyTimes="" as well.
       double scaledSimpleProgress =
           ScaleSimpleProgress(simpleProgress, SMILCalcMode::Discrete, 2.0);
+#ifdef MOZ_FIREBLOOD_GECKO
+      uint32_t index = fb_dom_smil_fn_discrete_to_index(scaledSimpleProgress);
+      aResult = fb_dom_smil_fn_is_zero_index(index) ? aBaseValue : aValues[0];
+#else
       uint32_t index = (uint32_t)std::floor(scaledSimpleProgress);
       aResult = index == 0 ? aBaseValue : aValues[0];
+#endif
     } else {
       double scaledSimpleProgress = ScaleSimpleProgress(
           simpleProgress, SMILCalcMode::Discrete, aValues.Length());
+#ifdef MOZ_FIREBLOOD_GECKO
+      uint32_t index = fb_dom_smil_fn_discrete_index(scaledSimpleProgress);
+#else
       uint32_t index = (uint32_t)std::floor(scaledSimpleProgress);
+#endif
       aResult = aValues[index];
 
       // For animation of CSS properties, normally when interpolating we perform
@@ -488,7 +504,11 @@ nsresult SMILAnimationFunction::ComputePacedPosition(
 
     NS_ASSERTION(curIntervalDist >= 0, "distance values must be non-negative");
     // Clamp distance value at 0, just in case ComputeDistance is evil.
+#ifdef MOZ_FIREBLOOD_GECKO
+    curIntervalDist = fb_dom_smil_fn_clamp_interval_dist(curIntervalDist);
+#else
     curIntervalDist = std::max(curIntervalDist, 0.0);
+#endif
 
     if (remainingDist >= curIntervalDist) {
       remainingDist -= curIntervalDist;

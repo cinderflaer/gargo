@@ -8,6 +8,9 @@
 
 #include "mozilla/SMILValue.h"
 #include "nsDebug.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -55,7 +58,11 @@ nsresult SMILFloatType::ComputeDistance(const SMILValue& aFrom,
   const double& from = aFrom.mU.mDouble;
   const double& to = aTo.mU.mDouble;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  aDistance = fb_dom_smil_float_distance(from, to);
+#else
   aDistance = std::abs(to - from);
+#endif
 
   return NS_OK;
 }

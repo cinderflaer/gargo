@@ -8,6 +8,9 @@
 
 #include "mozilla/SMILValue.h"
 #include "nsDebug.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -52,7 +55,11 @@ nsresult SMILIntegerType::ComputeDistance(const SMILValue& aFrom,
                                           double& aDistance) const {
   MOZ_ASSERT(aFrom.mType == aTo.mType, "Trying to compare different types");
   MOZ_ASSERT(aFrom.mType == this, "Unexpected source type");
+#ifdef MOZ_FIREBLOOD_GECKO
+  aDistance = fb_dom_smil_int_distance(aFrom.mU.mInt, aTo.mU.mInt);
+#else
   aDistance = std::abs(double(aTo.mU.mInt - aFrom.mU.mInt));
+#endif
   return NS_OK;
 }
 

@@ -34,6 +34,9 @@
 #include "nsString.h"
 #include "nsStyleUtil.h"
 #include "nsSubDocumentFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -2397,12 +2400,21 @@ void ViewTransition::UpdateActiveRectForCapturedFrame(
   // it. But at the same time we want to avoid the margin pushing the snapshot
   // size over 4k pixels since that will cause WebRender to render it
   // downscaled.
+#ifdef MOZ_FIREBLOOD_GECKO
+  float scale = fb_dom_vt_max_scale(aInheritedScale.xScale,
+                                    aInheritedScale.yScale);
+  nscoord margin = NSFloatPixelsToAppUnits(512.0 / scale, auPerDevPx);
+  nscoord maxSize = NSFloatPixelsToAppUnits(4096.0 / scale, auPerDevPx);
+  nscoord maxVp = fb_dom_vt_max_viewport_dim(viewport.width, viewport.height);
+  margin = fb_dom_vt_clamp_margin(margin, maxSize, maxVp);
+#else
   float scale = std::max(aInheritedScale.xScale, aInheritedScale.yScale);
   nscoord margin = NSFloatPixelsToAppUnits(512.0 / scale, auPerDevPx);
   nscoord maxSize = NSFloatPixelsToAppUnits(4096.0 / scale, auPerDevPx);
   margin = std::min(
       margin,
       std::max(0, maxSize - std::max(viewport.width, viewport.height)) / 2);
+#endif
 
   viewport.Inflate(margin);
 

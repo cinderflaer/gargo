@@ -17,6 +17,9 @@
 #include "mozilla/dom/WebTransportDatagramsWritable.h"
 #include "mozilla/dom/WebTransportLog.h"
 #include "mozilla/dom/WebTransportSendGroup.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -156,13 +159,21 @@ void WebTransportDatagramDuplexStream::SetOutgoingMaxAge(
 void WebTransportDatagramDuplexStream::SetIncomingMaxBufferedDatagrams(
     uint32_t aValue) {
   // https://w3c.github.io/webtransport/#dom-webtransportdatagramduplexstream-incomingmaxbuffereddatagrams
+#ifdef MOZ_FIREBLOOD_GECKO
+  mIncomingMaxBufferedDatagrams = fb_dom_wt_clamp_in_dgrams(aValue);
+#else
   mIncomingMaxBufferedDatagrams = std::max(aValue, 1u);
+#endif
 }
 
 void WebTransportDatagramDuplexStream::SetOutgoingMaxBufferedDatagrams(
     uint32_t aValue) {
   // https://w3c.github.io/webtransport/#dom-webtransportdatagramduplexstream-outgoingmaxbuffereddatagrams
+#ifdef MOZ_FIREBLOOD_GECKO
+  mOutgoingMaxBufferedDatagrams = fb_dom_wt_clamp_out_dgrams(aValue);
+#else
   mOutgoingMaxBufferedDatagrams = std::max(aValue, 1u);
+#endif
 
   // outgoingMaxBufferedDatagrams sizes the outgoing datagram queue, not the
   // Streams queuing-strategy highWaterMark (which stays at the spec default of
