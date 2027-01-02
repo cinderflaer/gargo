@@ -9,6 +9,9 @@
 
 #include "DriverCrashGuard.h"
 #include "GfxDriverInfo.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "gfxConfig.h"
 #include "gfxPlatform.h"
 #include "js/Array.h"               // JS::GetArrayLength, JS::NewArrayObject
@@ -728,6 +731,11 @@ inline bool MatchingOperatingSystems(OperatingSystem aBlockedOS,
 /* static */
 bool GfxInfoBase::MatchingRefreshRateStatus(RefreshRateStatus aSystemStatus,
                                             RefreshRateStatus aBlockedStatus) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_match_refresh_status(
+             static_cast<uint32_t>(aSystemStatus),
+             static_cast<uint32_t>(aBlockedStatus)) != 0;
+#else
   switch (aBlockedStatus) {
     case RefreshRateStatus::Any:
       return true;
@@ -738,12 +746,17 @@ bool GfxInfoBase::MatchingRefreshRateStatus(RefreshRateStatus aSystemStatus,
       break;
   }
   return aSystemStatus == aBlockedStatus;
+#endif
 }
 
 /* static */ bool GfxInfoBase::MatchingRefreshRates(int32_t aSystem,
                                                     int32_t aBlocked,
                                                     int32_t aBlockedMax,
                                                     VersionComparisonOp aCmp) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_cmp_i32_op(aSystem, aBlocked, aBlockedMax,
+                              static_cast<uint32_t>(aCmp)) != 0;
+#else
   switch (aCmp) {
     case DRIVER_COMPARISON_IGNORED:
       return true;
@@ -770,9 +783,14 @@ bool GfxInfoBase::MatchingRefreshRateStatus(RefreshRateStatus aSystemStatus,
       break;
   }
   return false;
+#endif
 }
 
 inline bool MatchingBattery(BatteryStatus aBatteryStatus, bool aHasBattery) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_match_battery(static_cast<uint32_t>(aBatteryStatus),
+                                 aHasBattery ? 1 : 0) != 0;
+#else
   switch (aBatteryStatus) {
     case BatteryStatus::All:
       return true;
@@ -784,10 +802,15 @@ inline bool MatchingBattery(BatteryStatus aBatteryStatus, bool aHasBattery) {
 
   MOZ_ASSERT_UNREACHABLE("bad battery status");
   return false;
+#endif
 }
 
 inline bool MatchingScreenSize(ScreenSizeStatus aScreenStatus,
                                int64_t aScreenPixels) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_match_screen_size(static_cast<uint32_t>(aScreenStatus),
+                                     aScreenPixels) != 0;
+#else
   constexpr int64_t kMaxSmallPixels = 2304000;   // 1920x1200
   constexpr int64_t kMaxMediumPixels = 4953600;  // 3440x1440
 
@@ -809,6 +832,7 @@ inline bool MatchingScreenSize(ScreenSizeStatus aScreenStatus,
 
   MOZ_ASSERT_UNREACHABLE("bad screen status");
   return false;
+#endif
 }
 
 int32_t GfxInfoBase::FindBlocklistedDeviceInList(
@@ -824,6 +848,11 @@ int32_t GfxInfoBase::FindBlocklistedDeviceInList(
     return 0;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  RefreshRateStatus refreshRateStatus = static_cast<RefreshRateStatus>(
+      fb_widget_derive_refresh_status(mScreenCount, mMinRefreshRate,
+                                      mMaxRefreshRate));
+#else
   RefreshRateStatus refreshRateStatus;
   if (mScreenCount <= 1) {
     refreshRateStatus = RefreshRateStatus::Single;
@@ -832,6 +861,7 @@ int32_t GfxInfoBase::FindBlocklistedDeviceInList(
   } else {
     refreshRateStatus = RefreshRateStatus::Mixed;
   }
+#endif
 
   bool hasBattery = false;
   rv = GetHasBattery(&hasBattery);
@@ -988,6 +1018,12 @@ int32_t GfxInfoBase::FindBlocklistedDeviceInList(
       }
 
 #if defined(XP_WIN) || defined(ANDROID) || defined(MOZ_WIDGET_GTK)
+#  ifdef MOZ_FIREBLOOD_GECKO
+      bool match = fb_widget_cmp_driver_version(
+                       driverVersion[aAdapterIndex], info[i]->mDriverVersion,
+                       info[i]->mDriverVersionMax,
+                       static_cast<uint32_t>(info[i]->mComparisonOp)) != 0;
+#  else
       bool match = false;
       switch (info[i]->mComparisonOp) {
         case DRIVER_LESS_THAN:
@@ -1036,6 +1072,7 @@ int32_t GfxInfoBase::FindBlocklistedDeviceInList(
           NS_WARNING("Bogus op in GfxDriverInfo");
           break;
       }
+#  endif
 #else
       // We don't care what driver version it was. We only check OS version and
       // if the device matches.

@@ -11,6 +11,9 @@
 #include "NativeKeyBindingsType.h"
 #include "TextEventDispatcher.h"
 #include "TextEvents.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "TouchEvents.h"
 #include "mozilla/EventForwards.h"
 #include "mozilla/EventStateManager.h"
@@ -1419,10 +1422,14 @@ bool WidgetKeyboardEvent::ShouldCauseKeypressEvents() const {
 }
 
 static bool AcceptableCharForShortcutKey(uint32_t aCharCode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_acceptable_shortcut_char(aCharCode) != 0;
+#else
   constexpr static uint32_t kCharCodeDEL = 0x7F;
   return aCharCode >= ' ' && aCharCode != kCharCodeDEL &&
          // KeyEventHandler does not support surrogate pairs.
          IsInBMP(aCharCode);
+#endif
 }
 
 static bool HasASCIIDigit(const ShortcutKeyCandidateArray& aCandidates) {

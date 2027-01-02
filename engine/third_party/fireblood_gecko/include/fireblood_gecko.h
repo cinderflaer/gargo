@@ -11945,6 +11945,53 @@ uint8_t fb_widget_levenshtein_step(
 
 uint64_t fb_widget_shmem_backoff_chunk(uint64_t chunk_size);
 
+/* Wave 7 widget/editor zero-alloc Pure-Blood replacements */
+uint8_t fb_widget_acceptable_shortcut_char(uint32_t ch);
+
+int32_t fb_widget_frame_rate_divisor(
+    int32_t max_rate,
+    int32_t pref_divisor,
+    double frame_duration_ms);
+
+uint32_t fb_widget_derive_refresh_status(
+    uint32_t screen_count,
+    uint32_t min_rr,
+    uint32_t max_rr);
+
+uint8_t fb_widget_match_refresh_status(
+    uint32_t sys_status,
+    uint32_t blocked_status);
+
+uint8_t fb_widget_cmp_i32_op(
+    int32_t sys_val,
+    int32_t blocked,
+    int32_t blocked_max,
+    uint32_t op);
+
+uint8_t fb_widget_match_battery(uint32_t status, uint8_t has_battery);
+
+uint8_t fb_widget_match_screen_size(uint32_t status, int64_t screen_pixels);
+
+uint8_t fb_widget_cmp_driver_version(
+    uint64_t sys_ver,
+    uint64_t blocked_ver,
+    uint64_t blocked_max,
+    uint32_t op);
+
+uint8_t fb_widget_format_hex_rgb_u16(
+    uint8_t r,
+    uint8_t g,
+    uint8_t b,
+    uint16_t *out_ptr,
+    uint64_t out_cap);
+
+uint8_t fb_widget_format_hex_rgb_u8(
+    uint8_t r,
+    uint8_t g,
+    uint8_t b,
+    uint8_t *out_ptr,
+    uint64_t out_cap);
+
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(
     const uint8_t *host_ptr,

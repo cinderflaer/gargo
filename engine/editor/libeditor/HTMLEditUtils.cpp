@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "HTMLEditUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "AutoClonedRangeArray.h"  // for AutoClonedRangeArray
 #include "CSSEditUtils.h"          // for CSSEditUtils
@@ -4149,6 +4152,15 @@ bool HTMLEditUtils::ConvertToNormalizedHTMLColorValue(
     return false;
   }
   aNormalizedValue.Truncate();
+#ifdef MOZ_FIREBLOOD_GECKO
+  char16_t hexBuf[7];
+  if (fb_widget_format_hex_rgb_u16(NS_GET_R(color), NS_GET_G(color),
+                                   NS_GET_B(color),
+                                   reinterpret_cast<uint16_t*>(hexBuf), 7)) {
+    aNormalizedValue.Assign(hexBuf, 7);
+    return true;
+  }
+#endif
   aNormalizedValue.AppendPrintf("#%02x%02x%02x", NS_GET_R(color),
                                 NS_GET_G(color), NS_GET_B(color));
   return true;

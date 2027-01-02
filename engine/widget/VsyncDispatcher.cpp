@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "VsyncDispatcher.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "MainThreadUtils.h"
 #include "VsyncSource.h"
@@ -127,16 +130,25 @@ TimeDuration VsyncDispatcher::GetVsyncRate() {
 
 static int32_t ComputeFrameRateDivisor(gfx::VsyncSource* aCurrentVsyncSource) {
   int32_t maxRate = StaticPrefs::gfx_display_max_frame_rate();
+  int32_t prefDivisor = StaticPrefs::gfx_display_frame_rate_divisor();
+#ifdef MOZ_FIREBLOOD_GECKO
   if (maxRate == 0) {
-    return StaticPrefs::gfx_display_frame_rate_divisor();
+    return prefDivisor;
+  }
+  double frameDuration = aCurrentVsyncSource->GetVsyncRate().ToMilliseconds();
+  return fb_widget_frame_rate_divisor(maxRate, prefDivisor, frameDuration);
+#else
+  if (maxRate == 0) {
+    return prefDivisor;
   }
 
   // Compute the frame rate divisor based on max frame rates.
   double frameDuration = aCurrentVsyncSource->GetVsyncRate().ToMilliseconds();
 
   // Respect the pref gfx.display.frame-rate-divisor if larger.
-  return std::max(StaticPrefs::gfx_display_frame_rate_divisor(),
+  return std::max(prefDivisor,
                   int32_t(floor(1000.0 / frameDuration / maxRate)));
+#endif
 }
 
 void VsyncDispatcher::NotifyVsync(const VsyncEvent& aVsync) {
