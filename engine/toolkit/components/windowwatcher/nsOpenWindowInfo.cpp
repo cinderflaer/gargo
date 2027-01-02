@@ -7,6 +7,9 @@
 #include "mozilla/dom/BrowserParent.h"
 #include "mozilla/dom/ToJSValue.h"
 #include "nsIClassInfoImpl.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 NS_IMPL_CLASSINFO(nsOpenWindowInfo, nullptr, 0, NS_OPENWINDOWINFO_CID)
 NS_IMPL_ISUPPORTS_CI(nsOpenWindowInfo, nsIOpenWindowInfo);
@@ -80,7 +83,12 @@ NS_IMETHODIMP nsOpenWindowInfo::GetTextDirectiveUserActivation(
 
 NS_IMETHODIMP nsOpenWindowInfo::GetScriptableOriginAttributes(
     JSContext* aCx, JS::MutableHandle<JS::Value> aAttrs) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool ok = fb_media_owi_ensure_ok(
+                ToJSValue(aCx, GetOriginAttributes(), aAttrs) ? 1 : 0) != 0;
+#else
   bool ok = ToJSValue(aCx, GetOriginAttributes(), aAttrs);
+#endif
   NS_ENSURE_TRUE(ok, NS_ERROR_FAILURE);
   return NS_OK;
 }
@@ -91,7 +99,12 @@ nsIPrincipal* nsOpenWindowInfo::PrincipalToInheritForAboutBlank() {
 }
 
 nsIPrincipal* nsOpenWindowInfo::PartitionedPrincipalToInheritForAboutBlank() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_owi_has_part_principal(
+          mPartitionedPrincipalToInheritForAboutBlank ? 1 : 0) != 0) {
+#else
   if (mPartitionedPrincipalToInheritForAboutBlank) {
+#endif
     return mPartitionedPrincipalToInheritForAboutBlank;
   }
   MOZ_ASSERT(mPrincipalToInheritForAboutBlank, "Must have principal");
@@ -127,7 +140,11 @@ nsOpenWindowInfo::BrowsingContextReadyCallback() {
 }
 
 NS_IMETHODIMP nsOpenWindowInfo::Cancel() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_owi_has_cb(mBrowsingContextReadyCallback ? 1 : 0) != 0) {
+#else
   if (mBrowsingContextReadyCallback) {
+#endif
     mBrowsingContextReadyCallback->BrowsingContextReady(nullptr);
     mBrowsingContextReadyCallback = nullptr;
   }
@@ -153,10 +170,17 @@ NS_IMETHODIMP nsBrowsingContextReadyCallback::BrowsingContextReady(
     mozilla::dom::BrowsingContext* aBC) {
   MOZ_DIAGNOSTIC_ASSERT(mPromise,
                         "The 'browsing context ready' callback is null");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_owi_no_promise(mPromise ? 1 : 0) != 0) {
+    return NS_OK;
+  }
+  if (fb_media_owi_has_bc(aBC ? 1 : 0) != 0) {
+#else
   if (!mPromise) {
     return NS_OK;
   }
   if (aBC) {
+#endif
     mPromise->Resolve(aBC, __func__);
   } else {
     mPromise->Reject(NS_ERROR_FAILURE, __func__);

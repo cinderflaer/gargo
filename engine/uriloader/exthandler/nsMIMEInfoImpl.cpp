@@ -237,8 +237,9 @@ nsMIMEInfoBase::SetFileExtensions(const nsACString& aExtensions) {
 #ifdef MOZ_FIREBLOOD_GECKO
     const uint64_t rem = static_cast<uint64_t>(end - start);
     const uint64_t off = fb_media_mime_next_ext_comma(
-        reinterpret_cast<const uint8_t*>(start), rem);
-    nsACString::const_iterator cursor = start + off;
+        reinterpret_cast<const uint8_t*>(start.get()), rem);
+    nsACString::const_iterator cursor = start;
+    cursor.advance(static_cast<ptrdiff_t>(off));
 #else
     nsACString::const_iterator cursor = start;
     (void)FindCharInReadable(',', cursor, end);

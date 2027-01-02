@@ -6,6 +6,9 @@
 #include "mozilla/glean/StartupMetrics.h"
 #include "mozilla/TimeStamp.h"
 #include "nsXULAppAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -37,6 +40,31 @@ void XRE_StartupTimelineRecord(int aEvent, TimeStamp aWhen) {
 void StartupTimeline::RecordOnce(Event ev) { RecordOnce(ev, TimeStamp::Now()); }
 
 void StartupTimeline::RecordOnce(Event ev, const TimeStamp& aWhen) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_st_has_record(HasRecord(ev) ? 1 : 0) != 0) {
+    return;
+  }
+
+  Record(ev, aWhen);
+
+  // Record first paint timestamp as a scalar in the parent process.
+  if (fb_media_st_not_parent(XRE_IsParentProcess() ? 1 : 0) != 0) {
+    return;
+  }
+
+  if (fb_media_st_is_paint_ev(static_cast<int32_t>(ev),
+                              static_cast<int32_t>(FIRST_PAINT),
+                              static_cast<int32_t>(FIRST_PAINT2)) != 0) {
+    uint32_t firstPaintTime =
+        (uint32_t)(aWhen - TimeStamp::ProcessCreation()).ToMilliseconds();
+    if (fb_media_st_is_first_paint(static_cast<int32_t>(ev),
+                                   static_cast<int32_t>(FIRST_PAINT)) != 0) {
+      glean::timestamps::first_paint.Set(firstPaintTime);
+    } else {
+      glean::timestamps::first_paint_two.Set(firstPaintTime);
+    }
+  }
+#else
   if (HasRecord(ev)) {
     return;
   }
@@ -57,4 +85,5 @@ void StartupTimeline::RecordOnce(Event ev, const TimeStamp& aWhen) {
       glean::timestamps::first_paint_two.Set(firstPaintTime);
     }
   }
+#endif
 }

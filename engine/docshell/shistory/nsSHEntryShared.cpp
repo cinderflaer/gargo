@@ -12,6 +12,9 @@
 #include "nsSHistory.h"
 #include "nsThreadUtils.h"
 #include "nsFrameLoader.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace {
 uint64_t gSHEntrySharedID = 0;
@@ -29,16 +32,30 @@ uint64_t SHEntrySharedState::GenerateId() {
 
 /* static */
 SHEntrySharedParentState* SHEntrySharedParentState::Lookup(uint64_t aId) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_media_shes_id_nonzero(aId) != 0);
+
+  return fb_media_shes_has_map(sIdToSharedState ? 1 : 0) != 0
+             ? sIdToSharedState->Get(aId)
+             : nullptr;
+#else
   MOZ_ASSERT(aId != 0);
 
   return sIdToSharedState ? sIdToSharedState->Get(aId) : nullptr;
+#endif
 }
 
 static void AddSHEntrySharedParentState(
     SHEntrySharedParentState* aSharedState) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_media_shes_id_nonzero(aSharedState->mId) != 0);
+
+  if (fb_media_shes_has_map(sIdToSharedState ? 1 : 0) == 0) {
+#else
   MOZ_ASSERT(aSharedState->mId != 0);
 
   if (!sIdToSharedState) {
+#endif
     sIdToSharedState =
         new nsTHashMap<nsUint64HashKey, SHEntrySharedParentState*>();
   }
@@ -64,7 +81,11 @@ SHEntrySharedParentState::~SHEntrySharedParentState() {
 
   RefPtr<nsFrameLoader> loader = mFrameLoader;
   SetFrameLoader(nullptr);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_shes_has_loader(loader ? 1 : 0) != 0) {
+#else
   if (loader) {
+#endif
     if (NS_FAILED(NS_DispatchToCurrentThread(NS_NewRunnableFunction(
             "SHEntrySharedParentState::~SHEntrySharedParentState",
             [loader]() -> void { loader->AsyncDestroy(); })))) {
@@ -74,7 +95,11 @@ SHEntrySharedParentState::~SHEntrySharedParentState() {
   }
 
   sIdToSharedState->Remove(mId);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_shes_map_empty(sIdToSharedState->IsEmpty() ? 1 : 0) != 0) {
+#else
   if (sIdToSharedState->IsEmpty()) {
+#endif
     delete sIdToSharedState;
     sIdToSharedState = nullptr;
   }
@@ -116,7 +141,12 @@ void SHEntrySharedChildState::CopyFrom(SHEntrySharedChildState* aEntry) {
 
 void SHEntrySharedParentState::SetFrameLoader(nsFrameLoader* aFrameLoader) {
   // If expiration tracker is removing this object, IsTracked() returns false.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_shes_should_untrack(GetExpirationState()->IsTracked() ? 1 : 0,
+                                   mFrameLoader ? 1 : 0) != 0) {
+#else
   if (GetExpirationState()->IsTracked() && mFrameLoader) {
+#endif
     if (nsCOMPtr<nsISHistory> shistory = do_QueryReferent(mSHistory)) {
       shistory->RemoveFromExpirationTracker(this);
     }
@@ -124,7 +154,11 @@ void SHEntrySharedParentState::SetFrameLoader(nsFrameLoader* aFrameLoader) {
 
   mFrameLoader = aFrameLoader;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_shes_has_loader(mFrameLoader ? 1 : 0) != 0) {
+#else
   if (mFrameLoader) {
+#endif
     if (nsCOMPtr<nsISHistory> shistory = do_QueryReferent(mSHistory)) {
       shistory->AddToExpirationTracker(this);
     }

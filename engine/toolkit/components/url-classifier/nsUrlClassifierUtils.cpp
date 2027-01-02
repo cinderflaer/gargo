@@ -1359,7 +1359,8 @@ void nsUrlClassifierUtils::ParseIPAddress(const nsACString& host,
   if (ipEnd < 0) {
     return;
   }
-  end = iter + static_cast<ptrdiff_t>(ipEnd);
+  end = iter;
+  end.advance(static_cast<ptrdiff_t>(ipEnd));
 #else
   if (host.Length() <= 15) {
     // The Windows resolver allows a 4-part dotted decimal IP address to

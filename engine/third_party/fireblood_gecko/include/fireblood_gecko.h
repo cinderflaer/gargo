@@ -28514,6 +28514,54 @@ uint8_t fb_xpcom_mid_sig_minimize(uint8_t recv_sig, uint8_t target_sig);
 uint8_t fb_xpcom_mid_has_fifo_created(uint8_t created);
 uint8_t fb_xpcom_mid_has_cc(uint8_t has);
 
+
+/* === GARGO Media/Toolkit/Docshell Wave 44 (fb_media_*, 45 exports -> 750) === */
+int32_t fb_media_dpb_has_strings(int32_t has_ptr);
+int32_t fb_media_dpb_oom_ptr(int32_t has_ptr);
+int32_t fb_media_dpb_rv_ok(uint32_t rv, uint32_t ok_rv);
+int32_t fb_media_dpb_no_strings(int32_t num);
+int32_t fb_media_owi_has_part_principal(int32_t has_ptr);
+int32_t fb_media_owi_has_cb(int32_t has_ptr);
+int32_t fb_media_owi_no_promise(int32_t has_ptr);
+int32_t fb_media_owi_has_bc(int32_t has_ptr);
+int32_t fb_media_owi_ensure_ok(int32_t ok);
+int32_t fb_media_shes_id_nonzero(uint64_t id);
+int32_t fb_media_shes_has_map(int32_t has_ptr);
+int32_t fb_media_shes_map_empty(int32_t is_empty);
+int32_t fb_media_shes_should_untrack(int32_t tracked, int32_t has_loader);
+int32_t fb_media_shes_has_loader(int32_t has_ptr);
+int32_t fb_media_st_has_record(int32_t has_rec);
+int32_t fb_media_st_not_parent(int32_t is_parent);
+int32_t fb_media_st_is_paint_ev(int32_t ev, int32_t fp1, int32_t fp2);
+int32_t fb_media_st_is_first_paint(int32_t ev, int32_t fp1);
+int32_t fb_media_lc_no_base(int32_t has_base);
+int32_t fb_media_lc_has_arg(int32_t has_ptr);
+int32_t fb_media_lc_is_ctx_iid(int32_t eq);
+uint32_t fb_media_lc_private_id(int32_t is_priv);
+int32_t fb_media_lc_js_ok(int32_t ok);
+int32_t fb_media_csum_match_len(uint32_t written, uint32_t len);
+int32_t fb_media_csum_match_crc_sz(uint32_t written, uint32_t sz);
+uint32_t fb_media_csum_init_crc(void);
+int32_t fb_media_csum_has_count(uint32_t count);
+int32_t fb_media_csum_buf_ok(int32_t ok);
+int32_t fb_media_pi_visits_avail(int32_t avail);
+int32_t fb_media_pi_has_obj(int32_t has_ptr);
+int32_t fb_media_pi_has_idx(uint64_t idx, uint64_t len);
+int32_t fb_media_pi_define_ok(int32_t rc);
+int32_t fb_media_pi_id_valid(int64_t id);
+int32_t fb_media_psd_need_suffix(uint16_t cnt);
+int32_t fb_media_psd_has_barrier(int32_t rv_ok, int32_t has_ptr);
+int32_t fb_media_psd_no_barrier(int32_t has_ptr);
+int32_t fb_media_psd_has_parent(int32_t has_ptr);
+int32_t fb_media_psd_db_ok(int32_t is_null, int32_t same_db);
+uint16_t fb_media_psd_next_counter(uint16_t cnt);
+int32_t fb_media_tago_no_observers(int32_t has_ptr);
+int32_t fb_media_tago_is_shutdown(int32_t in_phase);
+int32_t fb_media_tago_rv_ok(int32_t rv_ok);
+uint32_t fb_media_tago_day_ms(void);
+int32_t fb_media_tago_is_timer_topic(int32_t cmp);
+int32_t fb_media_tago_is_parent(int32_t is_parent);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

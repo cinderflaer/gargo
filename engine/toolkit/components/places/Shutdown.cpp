@@ -12,6 +12,9 @@
 #include "nsIWritablePropertyBag.h"
 #include "nsVariant.h"
 #include "Database.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace places {
@@ -20,11 +23,20 @@ uint16_t PlacesShutdownBlocker::sCounter = 0;
 Atomic<bool> PlacesShutdownBlocker::sIsStarted(false);
 
 PlacesShutdownBlocker::PlacesShutdownBlocker(const nsString& aName)
+#ifdef MOZ_FIREBLOOD_GECKO
+    : mName(aName), mState(NOT_STARTED), mCounter(sCounter) {
+  sCounter = fb_media_psd_next_counter(sCounter);
+  MOZ_ASSERT(NS_IsMainThread());
+  // During tests, we can end up with the Database singleton being resurrected.
+  // Make sure that each instance of DatabaseShutdown has a unique name.
+  if (fb_media_psd_need_suffix(mCounter) != 0) {
+#else
     : mName(aName), mState(NOT_STARTED), mCounter(sCounter++) {
   MOZ_ASSERT(NS_IsMainThread());
   // During tests, we can end up with the Database singleton being resurrected.
   // Make sure that each instance of DatabaseShutdown has a unique name.
   if (mCounter > 1) {
+#endif
     mName.AppendInt(mCounter);
   }
   // Create a barrier that will be exposed to clients through GetClient(), so
@@ -36,7 +48,12 @@ PlacesShutdownBlocker::PlacesShutdownBlocker(const nsString& aName)
     nsCOMPtr<nsIAsyncShutdownBarrier> barrier;
     nsresult rv = asyncShutdown->MakeBarrier(mName, getter_AddRefs(barrier));
     MOZ_ALWAYS_SUCCEEDS(rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_psd_has_barrier(NS_SUCCEEDED(rv) ? 1 : 0, barrier ? 1 : 0) !=
+        0) {
+#else
     if (NS_SUCCEEDED(rv) && barrier) {
+#endif
       mBarrier = new nsMainThreadPtrHolder<nsIAsyncShutdownBarrier>(
           "PlacesShutdownBlocker::mBarrier", barrier);
     }
@@ -105,7 +122,11 @@ PlacesShutdownBlocker::BlockShutdown(nsIAsyncShutdownClient* aParentClient) {
       "ClientsShutdownBlocker::mParentClient", aParentClient);
   mState = RECEIVED_BLOCK_SHUTDOWN;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_media_psd_no_barrier(mBarrier ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!mBarrier)) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
 
@@ -141,7 +162,11 @@ ClientsShutdownBlocker::Done() {
   mState = RECEIVED_DONE;
 
   // mParentClient is nullptr in tests.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_psd_has_parent(mParentClient ? 1 : 0) != 0) {
+#else
   if (mParentClient) {
+#endif
     nsresult rv = mParentClient->RemoveBlocker(this);
     if (NS_WARN_IF(NS_FAILED(rv))) return rv;
     mParentClient = nullptr;
@@ -171,8 +196,13 @@ ConnectionShutdownBlocker::Done() {
   // At this stage, any use of this database is forbidden. Get rid of
   // `gDatabase`. Note, however, that the database could be
   // resurrected.  This can happen in particular during tests.
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_media_psd_db_ok(Database::gDatabase == nullptr ? 1 : 0,
+                                Database::gDatabase == mDatabase ? 1 : 0) != 0);
+#else
   MOZ_ASSERT(Database::gDatabase == nullptr ||
              Database::gDatabase == mDatabase);
+#endif
   Database::gDatabase = nullptr;
 
   // Database::Shutdown will invoke Complete once the connection is closed.

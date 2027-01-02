@@ -13,6 +13,9 @@
 #include "mozilla/dom/BrowsingContext.h"
 #include "nsContentUtils.h"
 #include "xpcpublic.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -58,7 +61,11 @@ LoadContext::LoadContext(nsIPrincipal* aPrincipal,
       mIsNotNull(true),
 #endif
       mOriginAttributes(aPrincipal->OriginAttributesRef()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_lc_no_base(aOptionalBase ? 1 : 0) != 0) {
+#else
   if (!aOptionalBase) {
+#endif
     // Fallback to prefs to determine if tracking protection is enabled.
     mUseTrackingProtection =
         AntiTrackingUtils::IsTrackingProtectionEnabled(UsePrivateBrowsing());
@@ -107,7 +114,13 @@ NS_IMETHODIMP
 LoadContext::GetIsContent(bool* aIsContent) {
   MOZ_ASSERT(mIsNotNull);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_lc_has_arg(aIsContent ? 1 : 0) == 0) {
+    return NS_ERROR_INVALID_ARG;
+  }
+#else
   NS_ENSURE_ARG_POINTER(aIsContent);
+#endif
 
   *aIsContent = mIsContent;
   return NS_OK;
@@ -178,7 +191,12 @@ LoadContext::SetRemoteSubframes(bool /*aUseRemoteSubframes*/) {
 NS_IMETHODIMP
 LoadContext::GetScriptableOriginAttributes(
     JSContext* aCx, JS::MutableHandle<JS::Value> aAttrs) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool ok = fb_media_lc_js_ok(ToJSValue(aCx, mOriginAttributes, aAttrs) ? 1 : 0) !=
+            0;
+#else
   bool ok = ToJSValue(aCx, mOriginAttributes, aAttrs);
+#endif
   NS_ENSURE_TRUE(ok, NS_ERROR_FAILURE);
   return NS_OK;
 }
@@ -213,7 +231,12 @@ LoadContext::GetInterface(const nsIID& aIID, void** aResult) {
   NS_ENSURE_ARG_POINTER(aResult);
   *aResult = nullptr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_lc_is_ctx_iid(aIID.Equals(NS_GET_IID(nsILoadContext)) ? 1 : 0) !=
+      0) {
+#else
   if (aIID.Equals(NS_GET_IID(nsILoadContext))) {
+#endif
     *aResult = static_cast<nsILoadContext*>(this);
     NS_ADDREF_THIS();
     return NS_OK;
@@ -224,7 +247,11 @@ LoadContext::GetInterface(const nsIID& aIID, void** aResult) {
 
 static already_AddRefed<nsILoadContext> CreateInstance(bool aPrivate) {
   OriginAttributes oa;
+#ifdef MOZ_FIREBLOOD_GECKO
+  oa.mPrivateBrowsingId = fb_media_lc_private_id(aPrivate ? 1 : 0);
+#else
   oa.mPrivateBrowsingId = aPrivate ? 1 : 0;
+#endif
 
   nsCOMPtr<nsILoadContext> lc = new LoadContext(oa);
 
