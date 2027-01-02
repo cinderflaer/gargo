@@ -1405,7 +1405,11 @@ Result<IOUtils::JsBuffer, IOUtils::IOError> IOUtils::ReadSync(
     MOZ_RELEASE_ASSERT(rawStreamSize >= 0);
 
     uint64_t streamSize = static_cast<uint64_t>(rawStreamSize);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_iou2_offset_past_eof(aOffset, streamSize) != 0) {
+#else
     if (aOffset >= streamSize) {
+#endif
       bufSize = 0;
     } else {
       if (streamSize - offset > static_cast<int64_t>(UINT32_MAX)) {
@@ -1422,7 +1426,11 @@ Result<IOUtils::JsBuffer, IOUtils::IOError> IOUtils::ReadSync(
     bufSize = aMaxBytes.value();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_iou2_need_seek(offset) != 0) {
+#else
   if (offset > 0) {
+#endif
     if (nsresult rv = stream->Seek(PR_SEEK_SET, offset); NS_FAILED(rv)) {
       return Err(IOError(
           rv, "Could not read `%s': could not seek to position %" PRId64,
@@ -1432,7 +1440,11 @@ Result<IOUtils::JsBuffer, IOUtils::IOError> IOUtils::ReadSync(
 
   JsBuffer buffer = JsBuffer::CreateEmpty(aBufferKind);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_iou2_has_buf_size(static_cast<uint64_t>(bufSize)) != 0) {
+#else
   if (bufSize > 0) {
+#endif
     auto result = JsBuffer::Create(aBufferKind, bufSize);
     if (result.isErr()) {
       return Err(IOError::WithCause(result.unwrapErr(), "Could not read `%s'",
@@ -1456,7 +1468,11 @@ Result<IOUtils::JsBuffer, IOUtils::IOError> IOUtils::ReadSync(
             IOError(rv, "Could not read `%s': encountered an unexpected error",
                     aFile->HumanReadablePath().get()));
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_iou2_is_eof_read(static_cast<uint64_t>(bytesRead)) != 0) {
+#else
       if (bytesRead == 0) {
+#endif
         break;
       }
       totalRead += bytesRead;
@@ -1528,7 +1544,13 @@ Result<uint32_t, IOUtils::IOError> IOUtils::WriteSync(
       "Could not write to `%s': could not stat file or directory",
       aFile->HumanReadablePath().get());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_iou2_refuse_overwrite(
+          exists ? 1 : 0, static_cast<int32_t>(aOptions.mMode),
+          static_cast<int32_t>(WriteMode::Create)) != 0) {
+#else
   if (exists && aOptions.mMode == WriteMode::Create) {
+#endif
     return Err(IOError(NS_ERROR_FILE_ALREADY_EXISTS,
                        "Could not write to `%s': refusing to overwrite file, "
                        "`mode' is not \"overwrite\"",
@@ -1536,7 +1558,11 @@ Result<uint32_t, IOUtils::IOError> IOUtils::WriteSync(
   }
 
   // If backupFile was specified, perform the backup as a move.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_iou2_should_backup(exists ? 1 : 0, backupFile ? 1 : 0) != 0) {
+#else
   if (exists && backupFile) {
+#endif
     // We copy `destFile` here to a new `nsIFile` because
     // `nsIFile::MoveToFollowingLinks` will update the path of the file. If we
     // did not do this, we would end up having `destFile` point to the same
@@ -1726,7 +1752,11 @@ Result<uint32_t, IOUtils::IOError> IOUtils::WriteSync(
 
     // nsIFile::MoveToFollowingLinks will only update the path of the file if
     // the move succeeds.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_iou2_paths_differ(destPath == writePath ? 1 : 0) != 0) {
+#else
     if (destPath != writePath) {
+#endif
       if (aOptions.mTmpFile) {
         bool isDir = false;
         if (nsresult rv = aFile->IsDirectory(&isDir);
@@ -1823,7 +1853,11 @@ Result<Ok, IOUtils::IOError> IOUtils::CopySync(nsIFile* aSourceFile,
       aSourceFile->HumanReadablePath().get(),
       aDestFile->HumanReadablePath().get());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_iou2_dir_no_recursive(srcIsDir ? 1 : 0, aRecursive ? 1 : 0) != 0) {
+#else
   if (srcIsDir && !aRecursive) {
+#endif
     return Err(IOError(NS_ERROR_FILE_COPY_OR_MOVE_FAILED,
                        "Refused to copy directory `%s' to `%s': `recursive' is "
                        "false\n",
@@ -1874,14 +1908,24 @@ Result<Ok, IOUtils::IOError> IOUtils::CopyOrMoveSync(CopyOrMoveFn aMethod,
   //         Try to copy or rename the source to the destination.
   //         If the destination exists and the source is not a regular file,
   //         then this may fail.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_iou2_no_overwrite_exists(aNoOverwrite ? 1 : 0,
+                                      destExists ? 1 : 0) != 0) {
+#else
   if (aNoOverwrite && destExists) {
+#endif
     return Err(IOError(NS_ERROR_FILE_ALREADY_EXISTS,
                        "Could not %s `%s' to `%s': destination file exists and "
                        "`noOverwrite' is true",
                        aMethodName, aSource->HumanReadablePath().get(),
                        aDest->HumanReadablePath().get()));
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_iou2_dest_exists_file(destExists ? 1 : 0, destIsDir ? 1 : 0) !=
+      0) {
+#else
   if (destExists && !destIsDir) {
+#endif
     // If the source file is a directory, but the target is a file, abort early.
     // Different implementations of |CopyTo| and |MoveTo| seem to handle this
     // error case differently (or not at all), so we explicitly handle it here.
@@ -1963,7 +2007,13 @@ Result<Ok, IOUtils::IOError> IOUtils::RemoveSync(nsIFile* aFile,
     }
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_iou2_is_dir_not_empty(
+            static_cast<uint32_t>(rv),
+            static_cast<uint32_t>(NS_ERROR_FILE_DIR_NOT_EMPTY)) != 0) {
+#else
     if (rv == NS_ERROR_FILE_DIR_NOT_EMPTY) {
+#endif
       return Err(IOError(rv,
                          "Could not remove `%s': the directory is not empty",
                          aFile->HumanReadablePath().get()));

@@ -1431,7 +1431,11 @@ class ActivePS {
     std::transform(name.begin(), name.end(), name.begin(), ::tolower);
 
     for (const auto& filter : mFiltersLowered) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_prof3_is_star_filter(filter == "*" ? 1 : 0) != 0) {
+#else
       if (filter == "*") {
+#endif
         return true;
       }
 
@@ -1844,7 +1848,12 @@ class ActivePS {
     // mDeadProfiledThreads array.
     for (size_t i = 0; i < sInstance->mLiveProfiledThreads.length(); i++) {
       LiveProfiledThreadData& thread = sInstance->mLiveProfiledThreads[i];
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_prof3_thread_data_eq(
+              thread.mProfiledThreadData == aProfiledThreadData ? 1 : 0) != 0) {
+#else
       if (thread.mProfiledThreadData == aProfiledThreadData) {
+#endif
         thread.mProfiledThreadData->NotifyUnregistered(
             sInstance->mProfileBuffer.BufferRangeEnd());
         MOZ_RELEASE_ASSERT(sInstance->mDeadProfiledThreads.append(
@@ -2529,7 +2538,13 @@ static uint32_t ExtractJsFrames(
               jsIter.getPhysicalFrameWithoutLabel();
           if (frame.isSome()) {
             aJsFrames[jsFramesCount++] = std::move(frame).ref();
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_mod_prof3_js_frames_full(
+                    static_cast<uint32_t>(jsFramesCount),
+                    static_cast<uint32_t>(MAX_JS_FRAMES)) != 0) {
+#else
             if (jsFramesCount == MAX_JS_FRAMES) {
+#endif
               break;
             }
           }
@@ -2599,7 +2614,13 @@ static void MergeStacks(
     uint8_t* nativeStackAddr = nullptr;
     uint8_t* jsActivationAddr = nullptr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof3_more_prof_frames(
+            static_cast<uint64_t>(profilingStackIndex),
+            static_cast<uint64_t>(profilingStackFrameCount)) != 0) {
+#else
     if (profilingStackIndex != profilingStackFrameCount) {
+#endif
       const js::ProfilingStackFrame& profilingStackFrame =
           profilingStackFrames[profilingStackIndex];
 
@@ -2622,12 +2643,20 @@ static void MergeStacks(
       profilingStackAddr = lastLabelFrameStackAddr;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof3_has_js_idx(jsIndex) != 0) {
+#else
     if (jsIndex >= 0) {
+#endif
       jsStackAddr = (uint8_t*)aJsFrames[jsIndex].stackAddress;
       jsActivationAddr = (uint8_t*)aJsFrames[jsIndex].activation;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof3_has_native_idx(nativeIndex) != 0) {
+#else
     if (nativeIndex >= 0) {
+#endif
       nativeStackAddr = (uint8_t*)aNativeStack.mSPs[nativeIndex];
     }
 
@@ -2682,7 +2711,14 @@ static void MergeStacks(
     }
 
     // Check to see if JS jit stack frame is top-most
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof3_js_above_native(
+            static_cast<uint64_t>(reinterpret_cast<uintptr_t>(jsStackAddr)),
+            static_cast<uint64_t>(
+                reinterpret_cast<uintptr_t>(nativeStackAddr))) != 0) {
+#else
     if (jsStackAddr > nativeStackAddr) {
+#endif
       MOZ_ASSERT(jsIndex >= 0);
       const JS::ProfilingFrameIterator::Frame& jsFrame = aJsFrames[jsIndex];
       jitEndStackAddr = (uint8_t*)jsFrame.endStackAddress;
@@ -2876,7 +2912,13 @@ static void DoFramePointerBacktrace(
       StackWalkCallback(/* frameNum */ aNativeStack.mCount, pc, sp,
                         &aNativeStack);
       ++aNativeStack.mCount;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_prof3_native_frames_full(
+              static_cast<uint32_t>(aNativeStack.mCount),
+              static_cast<uint32_t>(MAX_NATIVE_FRAMES)) != 0) {
+#else
       if (aNativeStack.mCount >= MAX_NATIVE_FRAMES) {
+#endif
         break;
       }
       // Prepare context to resume stack walking.
@@ -3130,6 +3172,13 @@ static void DoLULBacktrace(
     start &= ~(ws - 1);
     end &= ~(ws - 1);
     uintptr_t nToCopy = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof3_valid_stack_span(static_cast<uint64_t>(start),
+                                      static_cast<uint64_t>(end)) != 0) {
+      nToCopy = static_cast<uintptr_t>(fb_mod_prof3_clamp_stack_copy(
+          static_cast<uint64_t>(end - start),
+          static_cast<uint64_t>(lul::N_STACK_BYTES)));
+#else
     if (start < end) {
       nToCopy = end - start;
       if (nToCopy >= 1024u * 1024u) {
@@ -3137,6 +3186,7 @@ static void DoLULBacktrace(
       } else if (nToCopy > lul::N_STACK_BYTES) {
         nToCopy = lul::N_STACK_BYTES;
       }
+#endif
     }
     MOZ_ASSERT(nToCopy <= lul::N_STACK_BYTES);
     stackImg.mLen = nToCopy;

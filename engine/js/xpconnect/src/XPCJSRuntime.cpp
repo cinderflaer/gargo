@@ -167,7 +167,12 @@ class AsyncFreeSnowWhite : public Runnable {
         nsCycleCollector_doDeferredDeletionWithBudget(budget);
     glean::cycle_collector::async_snow_white_freeing.ProcessGet()
         .StopAndAccumulate(std::move(timerId));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcrt4_continue_snow_white(hadSnowWhiteObjects ? 1 : 0,
+                                          mContinuation ? 1 : 0) != 0) {
+#else
     if (hadSnowWhiteObjects && !mContinuation) {
+#endif
       mContinuation = true;
       if (NS_FAILED(Dispatch())) {
         mActive = false;
@@ -383,7 +388,11 @@ bool RealmPrivate::TryParseLocationURI(RealmPrivate::LocationHint aLocationHint,
 
   // See: XPCComponents.cpp#AssembleSandboxMemoryReporterName
   int32_t idx = location.Find(from);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt4_find_idx_neg(idx) != 0) {
+#else
   if (idx < 0) {
+#endif
     return TryParseLocationURICandidate(location, aLocationHint, aURI);
   }
 
@@ -407,7 +416,11 @@ bool RealmPrivate::TryParseLocationURI(RealmPrivate::LocationHint aLocationHint,
   // correctly chains with only one item.
   for (;;) {
     idx = chain.RFind(arrow);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcrt4_rfind_idx_neg(idx) != 0) {
+#else
     if (idx < 0) {
+#endif
       // This is the last chain item. Try to parse what is left.
       return TryParseLocationURICandidate(chain, aLocationHint, aURI);
     }
@@ -1692,31 +1705,56 @@ static void ReportZoneStats(const JS::ZoneStats& zStats,
                         ? "strings/"_ns
                         : "strings/string(<non-notable strings>)/"_ns;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt4_has_gc_latin1(
+          static_cast<uint64_t>(zStats.stringInfo.gcHeapLatin1)) != 0) {
+#else
   if (zStats.stringInfo.gcHeapLatin1 > 0) {
+#endif
     REPORT_GC_BYTES(nonNotablePath + "gc-heap/latin1"_ns,
                     zStats.stringInfo.gcHeapLatin1,
                     "Latin1 strings. " MAYBE_INLINE);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt4_has_gc_twobyte(
+          static_cast<uint64_t>(zStats.stringInfo.gcHeapTwoByte)) != 0) {
+#else
   if (zStats.stringInfo.gcHeapTwoByte > 0) {
+#endif
     REPORT_GC_BYTES(nonNotablePath + "gc-heap/two-byte"_ns,
                     zStats.stringInfo.gcHeapTwoByte,
                     "TwoByte strings. " MAYBE_INLINE);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt4_has_malloc_latin1(
+          static_cast<uint64_t>(zStats.stringInfo.mallocHeapLatin1)) != 0) {
+#else
   if (zStats.stringInfo.mallocHeapLatin1 > 0) {
+#endif
     REPORT_BYTES(nonNotablePath + "malloc-heap/latin1"_ns, KIND_HEAP,
                  zStats.stringInfo.mallocHeapLatin1,
                  "Non-inline Latin1 string characters. " MAYBE_OVERALLOCATED);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt4_has_malloc_twobyte(
+          static_cast<uint64_t>(zStats.stringInfo.mallocHeapTwoByte)) != 0) {
+#else
   if (zStats.stringInfo.mallocHeapTwoByte > 0) {
+#endif
     REPORT_BYTES(nonNotablePath + "malloc-heap/two-byte"_ns, KIND_HEAP,
                  zStats.stringInfo.mallocHeapTwoByte,
                  "Non-inline TwoByte string characters. " MAYBE_OVERALLOCATED);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt4_has_notable_gc(
+          static_cast<uint64_t>(stringsNotableAboutMemoryGCHeap)) != 0) {
+#else
   if (stringsNotableAboutMemoryGCHeap > 0) {
+#endif
     MOZ_ASSERT(!zStats.isTotals);
     REPORT_GC_BYTES(
         pathPrefix + "strings/string(<about-memory>)/gc-heap"_ns,
@@ -1729,7 +1767,12 @@ static void ReportZoneStats(const JS::ZoneStats& zStats,
         "is refreshed.");
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt4_has_notable_malloc(
+          static_cast<uint64_t>(stringsNotableAboutMemoryMallocHeap)) != 0) {
+#else
   if (stringsNotableAboutMemoryMallocHeap > 0) {
+#endif
     MOZ_ASSERT(!zStats.isTotals);
     REPORT_BYTES(
         pathPrefix + "strings/string(<about-memory>)/malloc-heap"_ns, KIND_HEAP,

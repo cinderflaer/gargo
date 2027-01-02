@@ -14370,6 +14370,58 @@ int32_t fb_mod_obfs2_disk_err(int32_t disk, int32_t err_val);
 int32_t fb_mod_obfs2_disk_encrypted(int32_t disk, int32_t enc_val);
 int32_t fb_mod_obfs2_no_key_passthrough(int32_t key_ready, int32_t has_key);
 
+/* Wave 89: +50 O(1) helpers across 5 mega core xul files (1151 fb_mod_*) */
+int32_t fb_mod_iou2_offset_past_eof(uint64_t offset, uint64_t stream_size);
+int32_t fb_mod_iou2_need_seek(int64_t offset);
+int32_t fb_mod_iou2_has_buf_size(uint64_t buf_size);
+int32_t fb_mod_iou2_is_eof_read(uint64_t bytes_read);
+int32_t fb_mod_iou2_refuse_overwrite(int32_t exists, int32_t mode, int32_t create_mode);
+int32_t fb_mod_iou2_should_backup(int32_t exists, int32_t has_backup);
+int32_t fb_mod_iou2_paths_differ(int32_t eq);
+int32_t fb_mod_iou2_dir_no_recursive(int32_t src_is_dir, int32_t recursive);
+int32_t fb_mod_iou2_no_overwrite_exists(int32_t no_overwrite, int32_t dest_exists);
+int32_t fb_mod_iou2_dest_exists_file(int32_t dest_exists, int32_t dest_is_dir);
+int32_t fb_mod_iou2_is_dir_not_empty(uint32_t rv, uint32_t not_empty_err);
+int32_t fb_mod_perm5_has_delimiter(int32_t pos);
+int32_t fb_mod_perm5_is_db_corrupt(uint32_t rv, uint32_t corrupt_err);
+int32_t fb_mod_perm5_not_unknown_action(uint32_t perm, uint32_t unk);
+int32_t fb_mod_perm5_index_missing(int32_t idx);
+int32_t fb_mod_perm5_modtime_unset(int64_t mod_time);
+int32_t fb_mod_perm5_write_db_add(int32_t db_op, int32_t write_op);
+int32_t fb_mod_perm5_should_notify_add(int32_t notify_op, int32_t notify_val);
+int32_t fb_mod_perm5_write_db_rm(int32_t db_op, int32_t write_op);
+int32_t fb_mod_perm5_should_notify_rm(int32_t notify_op, int32_t notify_val);
+int32_t fb_mod_perm5_not_default_id(int64_t id, int64_t def_id);
+int32_t fb_mod_prof3_is_star_filter(int32_t is_star);
+int32_t fb_mod_prof3_thread_data_eq(int32_t eq);
+int32_t fb_mod_prof3_js_frames_full(uint32_t count, uint32_t max_frames);
+int32_t fb_mod_prof3_more_prof_frames(uint64_t idx, uint64_t count);
+int32_t fb_mod_prof3_has_js_idx(int32_t idx);
+int32_t fb_mod_prof3_has_native_idx(int32_t idx);
+int32_t fb_mod_prof3_js_above_native(uint64_t js_sp, uint64_t native_sp);
+int32_t fb_mod_prof3_native_frames_full(uint32_t count, uint32_t max_frames);
+int32_t fb_mod_prof3_valid_stack_span(uint64_t start, uint64_t end);
+uint64_t fb_mod_prof3_clamp_stack_copy(uint64_t n_to_copy, uint64_t max_bytes);
+int32_t fb_mod_appwin3_same_remote_tab(int32_t eq);
+int32_t fb_mod_appwin3_notify_destroy(int32_t is_hidden, int32_t registered);
+int32_t fb_mod_appwin3_point_changed(int32_t eq);
+int32_t fb_mod_appwin3_is_dim_attr(int32_t is_w, int32_t is_h);
+int32_t fb_mod_appwin3_not_minimized(int32_t mode, int32_t min_mode);
+int32_t fb_mod_appwin3_is_maximized(int32_t mode, int32_t max_mode);
+int32_t fb_mod_appwin3_same_content_shell(int32_t eq);
+int32_t fb_mod_appwin3_has_primary_content(int32_t has_shell, int32_t has_parent);
+int32_t fb_mod_appwin3_quit_vetoed(int32_t check, int32_t vetoed_val);
+int32_t fb_mod_appwin3_quit_not_run(int32_t check, int32_t not_run_val);
+int32_t fb_mod_xpcrt4_continue_snow_white(int32_t had_objs, int32_t has_cont);
+int32_t fb_mod_xpcrt4_find_idx_neg(int32_t idx);
+int32_t fb_mod_xpcrt4_rfind_idx_neg(int32_t idx);
+int32_t fb_mod_xpcrt4_has_gc_latin1(uint64_t bytes);
+int32_t fb_mod_xpcrt4_has_gc_twobyte(uint64_t bytes);
+int32_t fb_mod_xpcrt4_has_malloc_latin1(uint64_t bytes);
+int32_t fb_mod_xpcrt4_has_malloc_twobyte(uint64_t bytes);
+int32_t fb_mod_xpcrt4_has_notable_gc(uint64_t bytes);
+int32_t fb_mod_xpcrt4_has_notable_malloc(uint64_t bytes);
+
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 
 #define FB_GFX_MIME_NONE 0

@@ -341,7 +341,12 @@ AppWindow::RemoteTabAdded(nsIRemoteTab* aTab, bool aPrimary) {
 
 NS_IMETHODIMP
 AppWindow::RemoteTabRemoved(nsIRemoteTab* aTab) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appwin3_same_remote_tab(aTab == mPrimaryBrowserParent ? 1 : 0) !=
+      0) {
+#else
   if (aTab == mPrimaryBrowserParent) {
+#endif
     mPrimaryBrowserParent = nullptr;
   }
 
@@ -557,7 +562,12 @@ NS_IMETHODIMP AppWindow::Destroy() {
     mWindow = nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appwin3_notify_destroy(mIsHiddenWindow ? 1 : 0,
+                                    mRegistered ? 1 : 0) != 0) {
+#else
   if (!mIsHiddenWindow && mRegistered) {
+#endif
     /* Inform appstartup we've destroyed this window and it could
        quit now if it wanted. This must happen at least after mDocShell
        is destroyed, because onunload handlers fire then, and those being
@@ -1190,7 +1200,11 @@ bool AppWindow::LoadPositionFromXUL(int32_t aSpecWidth, int32_t aSpecHeight) {
                     cssSize.height);
   }
   mWindow->ConstrainPosition(specPoint);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appwin3_point_changed(specPoint == curPoint ? 1 : 0) != 0) {
+#else
   if (specPoint != curPoint) {
+#endif
     SetPositionDesktopPix(specPoint.x, specPoint.y);
   }
   return true;
@@ -1947,7 +1961,12 @@ void AppWindow::MaybeSetPersistentValue(const nsAtom* aAttr,
   }
 
   nsAutoString maybeConvertedValue(aValue);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appwin3_is_dim_attr(aAttr == nsGkAtoms::width ? 1 : 0,
+                                 aAttr == nsGkAtoms::height ? 1 : 0) != 0) {
+#else
   if (aAttr == nsGkAtoms::width || aAttr == nsGkAtoms::height) {
+#endif
     // Make sure we store the <window> attributes as outer window size, see
     // bug 1444525 & co.
     ConvertWindowSize(this, aAttr, ConversionDirection::InnerToOuter,
@@ -2041,8 +2060,17 @@ void AppWindow::MaybeSavePersistentMiscAttributes(
 
   nsSizeMode sizeMode = mWindow->SizeMode();
   nsAutoString sizeString;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appwin3_not_minimized(
+          static_cast<int32_t>(sizeMode),
+          static_cast<int32_t>(nsSizeMode_Minimized)) != 0) {
+    if (fb_mod_appwin3_is_maximized(
+            static_cast<int32_t>(sizeMode),
+            static_cast<int32_t>(nsSizeMode_Maximized)) != 0) {
+#else
   if (sizeMode != nsSizeMode_Minimized) {
     if (sizeMode == nsSizeMode_Maximized) {
+#endif
       sizeString.Assign(SIZEMODE_MAXIMIZED);
     } else if (sizeMode == nsSizeMode_Fullscreen) {
       sizeString.Assign(SIZEMODE_FULLSCREEN);
@@ -2123,7 +2151,12 @@ nsresult AppWindow::ContentShellAdded(nsIDocShellTreeItem* aContentShell,
 }
 
 nsresult AppWindow::ContentShellRemoved(nsIDocShellTreeItem* aContentShell) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appwin3_same_content_shell(
+          mPrimaryContentShell == aContentShell ? 1 : 0) != 0) {
+#else
   if (mPrimaryContentShell == aContentShell) {
+#endif
     mPrimaryContentShell = nullptr;
   }
   return NS_OK;
@@ -2483,7 +2516,12 @@ void AppWindow::SizeShell() {
       windowType.EqualsLiteral("navigator:browser")) {
 #endif
     // Once we've got primary content, force dimensions.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_appwin3_has_primary_content(
+            mPrimaryContentShell ? 1 : 0, mPrimaryBrowserParent ? 1 : 0) != 0) {
+#else
     if (mPrimaryContentShell || mPrimaryBrowserParent) {
+#endif
       ForceRoundedDimensions();
     }
     // Always avoid setting size/sizemode on this window.
@@ -2685,11 +2723,23 @@ bool AppWindow::RequestWindowClose(nsIWidget* aWidget) {
         window ? nsGlobalWindowOuter::Cast(window)->GetCloseQuitCheck()
                : CloseQuitCheck::NotRun;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_appwin3_quit_vetoed(
+            static_cast<int32_t>(closeQuitCheck),
+            static_cast<int32_t>(CloseQuitCheck::Vetoed)) != 0) {
+#else
     if (closeQuitCheck == CloseQuitCheck::Vetoed) {
+#endif
       return false;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_appwin3_quit_not_run(
+            static_cast<int32_t>(closeQuitCheck),
+            static_cast<int32_t>(CloseQuitCheck::NotRun)) != 0) {
+#else
     if (closeQuitCheck == CloseQuitCheck::NotRun) {
+#endif
       nsCOMPtr<nsIAppStartup> appStartup =
           mozilla::components::AppStartup::Service();
       bool canCloseWindow = true;

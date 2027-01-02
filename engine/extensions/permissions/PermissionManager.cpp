@@ -254,7 +254,11 @@ bool IsExpirablePermission(const nsACString& aType,
 #else
   int32_t delimiterPos = aType.FindChar('^');
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_perm5_has_delimiter(delimiterPos) != 0) {
+#else
   if (delimiterPos != -1) {
+#endif
     lookupType = Substring(aType, 0, delimiterPos + 1);
   } else {
     lookupType = aType;
@@ -1060,7 +1064,13 @@ nsresult PermissionManager::TryInitDB(bool aRemoveFile,
   }
 
   rv = OpenDatabase(mPermissionsFile);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_perm5_is_db_corrupt(
+          static_cast<uint32_t>(rv),
+          static_cast<uint32_t>(NS_ERROR_FILE_CORRUPTED)) != 0) {
+#else
   if (rv == NS_ERROR_FILE_CORRUPTED) {
+#endif
     LogToConsole(u"permissions.sqlite is corrupted! Try again!"_ns);
 
     // Add telemetry probe
@@ -1967,7 +1977,12 @@ PermissionManager::AddDefaultFromPrincipal(nsIPrincipal* aPrincipal,
       entry.mOrigin = std::move(origin);
       entry.mPermission = aPermission;
       entry.mType = aType;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_perm5_not_unknown_action(
+              aPermission, nsIPermissionManager::UNKNOWN_ACTION) != 0) {
+#else
       if (aPermission != nsIPermissionManager::UNKNOWN_ACTION) {
+#endif
         mDefaultEntriesForImport.AppendElement(entry);
       }
     }
@@ -2181,7 +2196,11 @@ nsresult PermissionManager::AddInternal(
   // figure out the transaction type, and get any existing permission value
   OperationType op;
   int32_t index = entry->GetPermissionIndex(typeIndex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_perm5_index_missing(index) != 0) {
+#else
   if (index == -1) {
+#endif
     if (aPermission == nsIPermissionManager::UNKNOWN_ACTION &&
         !aStoreUnknownAction) {
       op = eOperationNone;
@@ -2228,7 +2247,11 @@ nsresult PermissionManager::AddInternal(
   // do the work for adding, deleting, or changing a permission:
   // update the in-memory list, write to the db, and notify consumers.
   int64_t id;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_perm5_modtime_unset(aModificationTime) != 0) {
+#else
   if (aModificationTime == 0) {
+#endif
     aModificationTime = EXPIRY_NOW;
   }
 
@@ -2239,7 +2262,12 @@ nsresult PermissionManager::AddInternal(
     }
 
     case eOperationAdding: {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_perm5_write_db_add(static_cast<int32_t>(aDBOperation),
+                                    static_cast<int32_t>(eWriteToDB)) != 0) {
+#else
       if (aDBOperation == eWriteToDB) {
+#endif
         // we'll be writing to the database - generate a known unique id
         id = ++mLargestID;
       } else {
@@ -2257,7 +2285,12 @@ nsresult PermissionManager::AddInternal(
                  aModificationTime);
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_perm5_should_notify_add(static_cast<int32_t>(aNotifyOperation),
+                                         static_cast<int32_t>(eNotify)) != 0) {
+#else
       if (aNotifyOperation == eNotify) {
+#endif
         NotifyObserversWithPermission(aPrincipal, mTypeArray[typeIndex],
                                       aPermission, aExpireType, aExpireTime,
                                       aModificationTime, u"added"_ns);
@@ -2288,14 +2321,24 @@ nsresult PermissionManager::AddInternal(
       }
       entry = nullptr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_perm5_write_db_rm(static_cast<int32_t>(aDBOperation),
+                                   static_cast<int32_t>(eWriteToDB)) != 0) {
+#else
       if (aDBOperation == eWriteToDB) {
+#endif
         // We care only about the id here so we pass dummy values for all other
         // parameters.
         UpdateDB(op, id, ""_ns, ""_ns, 0, nsIPermissionManager::EXPIRE_NEVER, 0,
                  0);
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_perm5_should_notify_rm(static_cast<int32_t>(aNotifyOperation),
+                                        static_cast<int32_t>(eNotify)) != 0) {
+#else
       if (aNotifyOperation == eNotify) {
+#endif
         NotifyObserversWithPermission(
             aPrincipal, mTypeArray[typeIndex], oldPermissionEntry.mPermission,
             oldPermissionEntry.mExpireType, oldPermissionEntry.mExpireTime,
@@ -2304,7 +2347,12 @@ nsresult PermissionManager::AddInternal(
 
       // If the entry we are removing is not a default, restore the potential
       // default entry in-memory
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_perm5_not_default_id(oldPermissionEntry.mID,
+                                      cIDPermissionIsDefault) != 0) {
+#else
       if (oldPermissionEntry.mID != cIDPermissionIsDefault) {
+#endif
         for (const DefaultEntry& defaultEntry : mDefaultEntriesForImport) {
           if (defaultEntry.mType == aType &&
               defaultEntry.mPermission !=
