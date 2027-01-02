@@ -19,6 +19,10 @@
 #include "nsString.h"
 #include "pk11pub.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 
 namespace psm {
@@ -901,7 +905,12 @@ bool CertIsAuthoritativeForEVPolicy(const nsTArray<uint8_t>& certBytes,
   if (NS_FAILED(rv)) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_sec_ev_valid_fp_len(static_cast<uint64_t>(fingerprint.Length()),
+                              static_cast<uint64_t>(SHA256_LENGTH))) {
+#else
   if (fingerprint.Length() != SHA256_LENGTH) {
+#endif
     return false;
   }
 
@@ -916,7 +925,12 @@ bool CertIsAuthoritativeForEVPolicy(const nsTArray<uint8_t>& certBytes,
       continue;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_sec_ev_policy_match(policy == sCABForumEVId ? 1u : 0u,
+                               policy == sEVInfoIds[i] ? 1u : 0u)) {
+#else
     if (policy == sCABForumEVId || policy == sEVInfoIds[i]) {
+#endif
       return true;
     }
   }
@@ -932,7 +946,13 @@ nsresult LoadExtendedValidationInfo() {
       SECSuccess) {
     return NS_ERROR_FAILURE;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_sec_ev_oid_len_ok(
+          cabforumOIDItem.len,
+          static_cast<uint32_t>(pkix::CertPolicyId::MAX_BYTES))) {
+#else
   if (cabforumOIDItem.len > pkix::CertPolicyId::MAX_BYTES) {
+#endif
     return NS_ERROR_UNEXPECTED;
   }
 
@@ -1005,7 +1025,13 @@ nsresult LoadExtendedValidationInfo() {
     if (srv != SECSuccess) {
       return NS_ERROR_FAILURE;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_sec_ev_oid_len_ok(
+            evOIDItem.len,
+            static_cast<uint32_t>(pkix::CertPolicyId::MAX_BYTES))) {
+#else
     if (evOIDItem.len > pkix::CertPolicyId::MAX_BYTES) {
+#endif
       return NS_ERROR_UNEXPECTED;
     }
     sEVInfoIds[i].numBytes = evOIDItem.len;

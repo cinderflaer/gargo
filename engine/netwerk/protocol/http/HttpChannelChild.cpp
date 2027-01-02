@@ -64,6 +64,10 @@
 #include "nsStringStream.h"
 #include "nsThreadUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using namespace mozilla::dom;
 using namespace mozilla::ipc;
 
@@ -194,7 +198,13 @@ NS_IMETHODIMP_(MozExternalRefCountType) HttpChannelChild::Release() {
   // remote channel for security info IPDL itself holds 1 reference, so we
   // Send_delete when refCnt==1.  But if !CanSend(), then there's nobody to send
   // to, so we fall through.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcc_should_send_del(mKeptAlive ? 1u : 0u,
+                                  static_cast<uint32_t>(count),
+                                  CanSend() ? 1u : 0u)) {
+#else
   if (mKeptAlive && count == 1 && CanSend()) {
+#endif
     NS_LOG_RELEASE(this, 1, "HttpChannelChild");
     mKeptAlive = false;
     // We send a message to the parent, which calls SendDelete, and then the
@@ -208,8 +218,16 @@ NS_IMETHODIMP_(MozExternalRefCountType) HttpChannelChild::Release() {
 
     // We don't have a listener when AsyncOpen has failed or when this channel
     // has been sucessfully redirected.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_hcc_fast_destroy(
+            MOZ_LIKELY(LoadOnStartRequestCalled() && LoadOnStopRequestCalled())
+                ? 1u
+                : 0u,
+            mListener ? 1u : 0u, mAlreadyReleased ? 1u : 0u)) {
+#else
     if (MOZ_LIKELY(LoadOnStartRequestCalled() && LoadOnStopRequestCalled()) ||
         !mListener || mAlreadyReleased) {
+#endif
       NS_LOG_RELEASE(this, 0, "HttpChannelChild");
       delete this;
       return 0;
@@ -220,9 +238,15 @@ NS_IMETHODIMP_(MozExternalRefCountType) HttpChannelChild::Release() {
     mAlreadyReleased = true;
 
     // This makes sure we fulfill the stream listener contract all the time.
+#ifdef MOZ_FIREBLOOD_GECKO
+    mStatus = static_cast<nsresult>(fb_http_hcc_abort_status(
+        NS_SUCCEEDED(mStatus) ? 1u : 0u, static_cast<uint32_t>(mStatus),
+        static_cast<uint32_t>(NS_ERROR_ABORT)));
+#else
     if (NS_SUCCEEDED(mStatus)) {
       mStatus = NS_ERROR_ABORT;
     }
+#endif
 
     // Turn the stabilization refcount into a regular strong reference.
 
@@ -389,7 +413,12 @@ void HttpChannelChild::OnStartRequest(
   // OnStartRequest/OnStopRequest/OnDataAvailable IPC messages that need to
   // be handled. In that case we just ignore them to avoid calling the listener
   // twice.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcc_ignore_late_ipc(LoadOnStartRequestCalled() ? 1u : 0u,
+                                  mIPCActorDeleted ? 1u : 0u)) {
+#else
   if (LoadOnStartRequestCalled() && mIPCActorDeleted) {
+#endif
     return;
   }
 
@@ -397,7 +426,12 @@ void HttpChannelChild::OnStartRequest(
   // OnStartRequest and DoOnStartRequest.
   mComputedCrossOriginOpenerPolicy = aArgs.openerPolicy();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcc_should_set_status(mCanceled ? 1u : 0u,
+                                    NS_SUCCEEDED(mStatus) ? 1u : 0u)) {
+#else
   if (!mCanceled && NS_SUCCEEDED(mStatus)) {
+#endif
     mStatus = aArgs.channelStatus();
   }
 
@@ -405,7 +439,12 @@ void HttpChannelChild::OnStartRequest(
   MOZ_ASSERT(!aRequestHeaders.HasHeader(nsHttp::Cookie));
   MOZ_ASSERT(!nsHttpResponseHead(aResponseHead).HasHeader(nsHttp::Set_Cookie));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcc_should_use_resp_head(aUseResponseHead ? 1u : 0u,
+                                       mCanceled ? 1u : 0u)) {
+#else
   if (aUseResponseHead && !mCanceled) {
+#endif
     mResponseHead = std::make_unique<nsHttpResponseHead>(aResponseHead);
     CollectAkamaiResponseTelemetry();
   }
@@ -510,8 +549,14 @@ void HttpChannelChild::OnStartRequest(
   //
   // gHttpHandler->OnAfterExamineResponse(this);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcc_should_wait_cookies(
+          aArgs.shouldWaitForOnStartRequestSent() ? 1u : 0u,
+          mRecvOnStartRequestSentCalled ? 1u : 0u)) {
+#else
   if (aArgs.shouldWaitForOnStartRequestSent() &&
       !mRecvOnStartRequestSentCalled) {
+#endif
     LOG(("  > pending DoOnStartRequest until RecvOnStartRequestSent\n"));
     MOZ_ASSERT(NS_IsMainThread());
 
@@ -1107,7 +1152,12 @@ void HttpChannelChild::DoPreOnStopRequest(nsresult aStatus) {
 
   MaybeReportTimingData();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcc_should_set_status(mCanceled ? 1u : 0u,
+                                    NS_SUCCEEDED(mStatus) ? 1u : 0u)) {
+#else
   if (!mCanceled && NS_SUCCEEDED(mStatus)) {
+#endif
     mStatus = aStatus;
   }
 }
@@ -3688,7 +3738,12 @@ nsresult HttpChannelChild::CrossProcessRedirectFinished(nsresult aStatus) {
     return NS_BINDING_FAILED;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcc_should_set_status(mCanceled ? 1u : 0u,
+                                    NS_SUCCEEDED(mStatus) ? 1u : 0u)) {
+#else
   if (!mCanceled && NS_SUCCEEDED(mStatus)) {
+#endif
     mStatus = aStatus;
   }
 

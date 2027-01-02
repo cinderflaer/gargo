@@ -33,6 +33,10 @@
 #include "nsVariant.h"
 #include "prprf.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 constexpr auto COOKIES_SCHEMA_VERSION = 17;
 
 // parameter indexes; see |Read|
@@ -1947,8 +1951,14 @@ CookiePersistentStorage::OpenDBResult CookiePersistentStorage::Read() {
     // cookies (name="") that were stored under the old behavior.
     // Under the new behavior these cookies are unreachable since new cookies
     // without '=' are stored with the token as name, not value.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_ckps_should_drop_valueless(
+            StaticPrefs::network_cookie_valueless_cookie() ? 1u : 0u,
+            cookieStruct->name().IsEmpty() ? 1u : 0u)) {
+#else
     if (StaticPrefs::network_cookie_valueless_cookie() &&
         cookieStruct->name().IsEmpty()) {
+#endif
       CookieDomainTuple* cleanupTuple = mCleanupArray.AppendElement();
       cleanupTuple->key = CookieKey(baseDomain, attrs);
       cleanupTuple->originAttributes = attrs;
@@ -2025,6 +2035,43 @@ void CookiePersistentStorage::EnsureInitialized() {
 
   TimeStamp startBlockTime;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_net_ckps_init_state(mInitialized ? 1u : 0u,
+                                 mEndInitDBConn.IsNull() ? 1u : 0u,
+                                 mInitializedDBConn ? 1u : 0u)) {
+    case 0u: {
+      startBlockTime = TimeStamp::Now();
+      MonitorAutoLock lock(mMonitor);
+
+      while (!mInitialized) {
+        mMonitor.Wait();
+      }
+      break;
+    }
+    case 1u: {
+      // We didn't block main thread, and here comes the first cookie request.
+      // Collect how close we're going to block main thread.
+      TimeStamp now = TimeStamp::Now();
+      mozilla::glean::networking::sqlite_cookies_time_to_block_main_thread
+          .AccumulateRawDuration(now - mEndInitDBConn);
+      PROFILER_MARKER_UNTYPED("sqlite_cookies_time_to_block_main_thread",
+                              NETWORK,
+                              MarkerTiming::Interval(mEndInitDBConn, now));
+      // Nullify the timestamp so we don't accumulate this telemetry probe again.
+      mEndInitDBConn = TimeStamp();
+      return;
+    }
+    case 2u:
+      // Already fully initialized; telemetry was recorded on a prior call.
+      return;
+    default:
+      // A request comes while we finished cookie thread task and InitDBConn is
+      // on the way from cookie thread to main thread. We run it synchronously
+      // below, blocking the main thread.
+      startBlockTime = TimeStamp::Now();
+      break;
+  }
+#else
   if (!mInitialized) {
     startBlockTime = TimeStamp::Now();
     MonitorAutoLock lock(mMonitor);
@@ -2052,6 +2099,7 @@ void CookiePersistentStorage::EnsureInitialized() {
     // below, blocking the main thread.
     startBlockTime = TimeStamp::Now();
   }
+#endif
 
   // Main thread is blocked: either we just waited on the monitor or the
   // dispatched InitDBConn runnable hasn't fired yet. Run it synchronously
@@ -2075,7 +2123,12 @@ void CookiePersistentStorage::InitDBConn() {
   // We should skip InitDBConn if we close profile during initializing
   // CookieStorages and then InitDBConn is called after we close the
   // CookieStorages.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ckps_skip_init_db(mInitialized ? 1u : 0u,
+                               mInitializedDBConn ? 1u : 0u)) {
+#else
   if (!mInitialized || mInitializedDBConn) {
+#endif
     return;
   }
 
@@ -2204,14 +2257,25 @@ nsresult CookiePersistentStorage::InitDBConnInternal() {
 
   if (pageSize > 0) {
     nsAutoCString checkpointPragma("PRAGMA wal_autocheckpoint = ");
+#ifdef MOZ_FIREBLOOD_GECKO
+    checkpointPragma.AppendInt(fb_net_ckps_wal_checkpoint(maxWalBytes, pageSize));
+#else
     checkpointPragma.AppendInt(maxWalBytes / pageSize);
+#endif
     mDBConn->ExecuteSimpleSQL(checkpointPragma);
   }
 
   nsAutoCString journalSizePragma("PRAGMA journal_size_limit = ");
+#ifdef MOZ_FIREBLOOD_GECKO
+  journalSizePragma.AppendInt(fb_net_ckps_journal_size_limit(
+      maxWalBytes,
+      static_cast<uint64_t>(
+          StaticPrefs::network_cookie_db_journalOverheadBytes())));
+#else
   journalSizePragma.AppendInt(
       uint64_t(maxWalBytes) +
       StaticPrefs::network_cookie_db_journalOverheadBytes());
+#endif
   mDBConn->ExecuteSimpleSQL(journalSizePragma);
 
   // cache frequently used statements (for insertion, deletion, and updating)

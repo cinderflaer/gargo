@@ -53,6 +53,10 @@
 #include "nsRedirectHistoryEntry.h"
 #include "nsSandboxFlags.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using namespace mozilla::dom;
 
 namespace mozilla::net {
@@ -97,7 +101,12 @@ static nsContentPolicyType InternalContentPolicyTypeForFrame(
 
 bool LoadInfo::IsDocumentMissingClientInfo() {
   // Only check in the content process for now.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_loadi_should_check_client(XRE_IsContentProcess() ? 1u : 0u,
+                                        mClientInfo.isSome() ? 1u : 0u)) {
+#else
   if (!XRE_IsContentProcess() || mClientInfo.isSome()) {
+#endif
     return false;
   }
 
@@ -124,12 +133,23 @@ bool LoadInfo::IsDocumentMissingClientInfo() {
   }
 
   ExtContentPolicy externalType = nsILoadInfo::GetExternalContentPolicyType();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_loadi_is_exempt_ext_type(
+          static_cast<uint32_t>(externalType),
+          static_cast<uint32_t>(ExtContentPolicy::TYPE_DTD),
+          static_cast<uint32_t>(ExtContentPolicy::TYPE_OTHER),
+          static_cast<uint32_t>(ExtContentPolicy::TYPE_SPECULATIVE),
+          static_cast<uint32_t>(ExtContentPolicy::TYPE_SAVEAS_DOWNLOAD),
+          static_cast<uint32_t>(ExtContentPolicy::TYPE_DOCUMENT),
+          static_cast<uint32_t>(ExtContentPolicy::TYPE_SUBDOCUMENT))) {
+#else
   if (externalType == ExtContentPolicy::TYPE_DTD ||
       externalType == ExtContentPolicy::TYPE_OTHER ||
       externalType == ExtContentPolicy::TYPE_SPECULATIVE ||
       externalType == ExtContentPolicy::TYPE_SAVEAS_DOWNLOAD ||
       externalType == ExtContentPolicy::TYPE_DOCUMENT ||
       externalType == ExtContentPolicy::TYPE_SUBDOCUMENT) {
+#endif
     return false;
   }
 
@@ -223,7 +243,11 @@ LoadInfo::LoadInfo(
              aLoadingContext->NodePrincipal() == aLoadingPrincipal);
 
   // if the load is sandboxed, we can not also inherit the principal
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_loadi_sandbox_origin(mSandboxFlags, SANDBOXED_ORIGIN)) {
+#else
   if (mSandboxFlags & SANDBOXED_ORIGIN) {
+#endif
     mForceInheritPrincipalDropped =
         (mSecurityFlags & nsILoadInfo::SEC_FORCE_INHERIT_PRINCIPAL);
     mSecurityFlags &= ~nsILoadInfo::SEC_FORCE_INHERIT_PRINCIPAL;
@@ -349,6 +373,21 @@ LoadInfo::LoadInfo(
           mLoadingPrincipal->GetPrecursorPrincipal();
       nsCOMPtr<nsIPrincipal> requestingPrincipal =
           precursorPrincipal ? precursorPrincipal : mLoadingPrincipal;
+#ifdef MOZ_FIREBLOOD_GECKO
+      {
+        const uint32_t upg = fb_net_loadi_upgrade_browser(
+            requestingPrincipal->GetIsOriginPotentiallyTrustworthy() ? 1u : 0u,
+            requestingPrincipal->GetIsLoopbackHost() ? 1u : 0u,
+            requestingPrincipal->GetIsSecureContextAllowlistedHost() ? 1u : 0u,
+            StaticPrefs::security_mixed_content_upgrade_display_content() ? 1u
+                                                                          : 0u);
+        if (upg == 1u) {
+          mBrowserUpgradeInsecureRequests = true;
+        } else if (upg == 2u) {
+          mBrowserWouldUpgradeInsecureRequests = true;
+        }
+      }
+#else
       if (requestingPrincipal->GetIsOriginPotentiallyTrustworthy() &&
           !requestingPrincipal->GetIsLoopbackHost() &&
           !requestingPrincipal->GetIsSecureContextAllowlistedHost()) {
@@ -358,6 +397,7 @@ LoadInfo::LoadInfo(
           mBrowserWouldUpgradeInsecureRequests = true;
         }
       }
+#endif
     }
   }
   mOriginAttributes = mLoadingPrincipal->OriginAttributesRef();
@@ -421,7 +461,11 @@ LoadInfo::LoadInfo(nsPIDOMWindowOuter* aOuterWindow, nsIURI* aURI,
   MOZ_ASSERT(mTriggeringPrincipal);
 
   // if the load is sandboxed, we can not also inherit the principal
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_loadi_sandbox_origin(mSandboxFlags, SANDBOXED_ORIGIN)) {
+#else
   if (mSandboxFlags & SANDBOXED_ORIGIN) {
+#endif
     mForceInheritPrincipalDropped =
         (mSecurityFlags & nsILoadInfo::SEC_FORCE_INHERIT_PRINCIPAL);
     mSecurityFlags &= ~nsILoadInfo::SEC_FORCE_INHERIT_PRINCIPAL;
@@ -490,7 +534,11 @@ LoadInfo::LoadInfo(dom::CanonicalBrowsingContext* aBrowsingContext,
              nsILoadInfo::SEC_ONLY_FOR_EXPLICIT_CONTENTSEC_CHECK);
 
   // if the load is sandboxed, we can not also inherit the principal
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_loadi_sandbox_origin(mSandboxFlags, SANDBOXED_ORIGIN)) {
+#else
   if (mSandboxFlags & SANDBOXED_ORIGIN) {
+#endif
     mForceInheritPrincipalDropped =
         (mSecurityFlags & nsILoadInfo::SEC_FORCE_INHERIT_PRINCIPAL);
     mSecurityFlags &= ~nsILoadInfo::SEC_FORCE_INHERIT_PRINCIPAL;
@@ -584,7 +632,11 @@ LoadInfo::LoadInfo(dom::WindowGlobalParent* aParentWGP,
   RefPtr<WindowGlobalParent> topLevelWGP = aParentWGP->TopWindowContext();
 
   // if the load is sandboxed, we can not also inherit the principal
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_loadi_sandbox_origin(mSandboxFlags, SANDBOXED_ORIGIN)) {
+#else
   if (mSandboxFlags & SANDBOXED_ORIGIN) {
+#endif
     mForceInheritPrincipalDropped =
         (mSecurityFlags & nsILoadInfo::SEC_FORCE_INHERIT_PRINCIPAL);
     mSecurityFlags &= ~nsILoadInfo::SEC_FORCE_INHERIT_PRINCIPAL;
@@ -1107,6 +1159,12 @@ static const uint32_t sCookiePolicyMask =
 
 NS_IMETHODIMP
 LoadInfo::GetCookiePolicy(uint32_t* aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aResult = fb_net_loadi_cookie_policy(
+      mSecurityFlags, sCookiePolicyMask, nsILoadInfo::SEC_COOKIES_DEFAULT,
+      SEC_REQUIRE_CORS_INHERITS_SEC_CONTEXT,
+      nsILoadInfo::SEC_COOKIES_SAME_ORIGIN, nsILoadInfo::SEC_COOKIES_INCLUDE);
+#else
   uint32_t policy = mSecurityFlags & sCookiePolicyMask;
   if (policy == nsILoadInfo::SEC_COOKIES_DEFAULT) {
     policy = (mSecurityFlags & SEC_REQUIRE_CORS_INHERITS_SEC_CONTEXT)
@@ -1115,6 +1173,7 @@ LoadInfo::GetCookiePolicy(uint32_t* aResult) {
   }
 
   *aResult = policy;
+#endif
   return NS_OK;
 }
 
@@ -1123,6 +1182,19 @@ namespace {
 already_AddRefed<nsICookieJarSettings> CreateCookieJarSettings(
     nsContentPolicyType aContentPolicyType, bool aIsPrivate,
     bool aShouldResistFingerprinting) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_loadi_needs_real_cjs(
+          StaticPrefs::network_cookieJarSettings_unblocked_for_testing() ? 1u
+                                                                         : 0u,
+          static_cast<uint32_t>(aContentPolicyType),
+          static_cast<uint32_t>(nsIContentPolicy::TYPE_INTERNAL_IMAGE_FAVICON),
+          static_cast<uint32_t>(nsIContentPolicy::TYPE_SAVEAS_DOWNLOAD))) {
+    return aIsPrivate ? CookieJarSettings::Create(CookieJarSettings::ePrivate,
+                                                  aShouldResistFingerprinting)
+                      : CookieJarSettings::Create(CookieJarSettings::eRegular,
+                                                  aShouldResistFingerprinting);
+  }
+#else
   if (StaticPrefs::network_cookieJarSettings_unblocked_for_testing()) {
     return aIsPrivate ? CookieJarSettings::Create(CookieJarSettings::ePrivate,
                                                   aShouldResistFingerprinting)
@@ -1140,6 +1212,7 @@ already_AddRefed<nsICookieJarSettings> CreateCookieJarSettings(
                       : CookieJarSettings::Create(CookieJarSettings::eRegular,
                                                   aShouldResistFingerprinting);
   }
+#endif
 
   return CookieJarSettings::GetBlockingAll(aShouldResistFingerprinting);
 }
@@ -1201,8 +1274,13 @@ void LoadInfo::SetOverriddenFingerprintingSettings(RFPTargetSet aTargets) {
 void LoadInfo::SetIncludeCookiesSecFlag() {
   MOZ_ASSERT((mSecurityFlags & sCookiePolicyMask) ==
              nsILoadInfo::SEC_COOKIES_DEFAULT);
+#ifdef MOZ_FIREBLOOD_GECKO
+  mSecurityFlags = fb_net_loadi_set_include_cookies(
+      mSecurityFlags, sCookiePolicyMask, nsILoadInfo::SEC_COOKIES_INCLUDE);
+#else
   mSecurityFlags =
       (mSecurityFlags & ~sCookiePolicyMask) | nsILoadInfo::SEC_COOKIES_INCLUDE;
+#endif
 }
 
 NS_IMETHODIMP

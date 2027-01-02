@@ -48,6 +48,10 @@
 #include "secder.h"
 #include "secerr.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 using namespace mozilla::ct;
 using namespace mozilla::pkix;
@@ -149,7 +153,13 @@ bool NSSCertDBTrustDomain::ShouldSkipSelfSignedNonTrustAnchor(Input certDER) {
   }
   // If the trust for this certificate is anything other than "inherit", we want
   // to process it like normal.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_cdbtd_skip_non_inherit(
+          static_cast<uint32_t>(trust),
+          static_cast<uint32_t>(TrustLevel::InheritsTrust))) {
+#else
   if (trust != TrustLevel::InheritsTrust) {
+#endif
     return false;
   }
   if (VerifySignedData(*this, cert.GetSignedData(),
@@ -198,6 +208,23 @@ Result NSSCertDBTrustDomain::FindIssuer(Input encodedIssuerName,
   Input* nameConstraintsInputPtr = nullptr;
   SECStatus srv =
       CERT_GetImposedNameConstraints(&encodedIssuerNameItem, &nameConstraints);
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const uint32_t ncSt = fb_sec_cdbtd_nc_status(
+        srv == SECSuccess ? 1u : 0u,
+        srv == SECSuccess ? 0u : static_cast<uint32_t>(PR_GetError()),
+        static_cast<uint32_t>(SEC_ERROR_EXTENSION_NOT_FOUND));
+    if (ncSt == 0u) {
+      if (nameConstraintsInput.Init(nameConstraints.data,
+                                    nameConstraints.len) != Success) {
+        return Result::FATAL_ERROR_LIBRARY_FAILURE;
+      }
+      nameConstraintsInputPtr = &nameConstraintsInput;
+    } else if (ncSt == 2u) {
+      return Result::FATAL_ERROR_LIBRARY_FAILURE;
+    }
+  }
+#else
   if (srv == SECSuccess) {
     if (nameConstraintsInput.Init(nameConstraints.data, nameConstraints.len) !=
         Success) {
@@ -207,6 +234,7 @@ Result NSSCertDBTrustDomain::FindIssuer(Input encodedIssuerName,
   } else if (PR_GetError() != SEC_ERROR_EXTENSION_NOT_FOUND) {
     return Result::FATAL_ERROR_LIBRARY_FAILURE;
   }
+#endif
 
   // First try all relevant certificates known to Gecko, which avoids calling
   // CERT_CreateSubjectCertList, because that can be expensive.
@@ -358,9 +386,17 @@ Result NSSCertDBTrustDomain::FindIssuer(Input encodedIssuerName,
     AutoSECMODListReadLock lock;
     for (SECMODModuleList* list = SECMOD_GetDefaultModuleList(); list;
          list = list->next) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_sec_cdbtd_is_third_party_mod(
+              list->module == SECMOD_GetInternalModule() ? 1u : 0u,
+              list->module == mBuiltInRootsModule.get() ? 1u : 0u,
+              kOSClientCertsModuleName.Equals(list->module->commonName) ? 1u
+                                                                        : 0u)) {
+#else
       if (list->module != SECMOD_GetInternalModule() &&
           list->module != mBuiltInRootsModule.get() &&
           !kOSClientCertsModuleName.Equals(list->module->commonName)) {
+#endif
         modules.AppendElement(SECMOD_ReferenceModule(list->module));
       }
     }

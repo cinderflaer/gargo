@@ -65,6 +65,10 @@
 #include "nsStringStream.h"
 #include "nsThreadUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 
 namespace geckoprofiler::markers {
@@ -201,7 +205,12 @@ void HttpChannelParent::TryInvokeAsyncOpen(nsresult aRv) {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcp_barrier_wait(--mAsyncOpenBarrier,
+                               NS_SUCCEEDED(aRv) ? 1u : 0u)) {
+#else
   if (--mAsyncOpenBarrier > 0 && NS_SUCCEEDED(aRv)) {
+#endif
     // Need to wait for more events.
     return;
   }
@@ -320,8 +329,15 @@ HttpChannelParent::GetInterface(const nsIID& aIID, void** result) {
   // A system XHR can be created without reference to a window, hence mTabParent
   // may be null.  In that case we want to let the window watcher pick a prompt
   // directly.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcp_can_get_sys_prompt(
+          mBrowserParent ? 1u : 0u,
+          aIID.Equals(NS_GET_IID(nsIAuthPrompt)) ? 1u : 0u,
+          aIID.Equals(NS_GET_IID(nsIAuthPrompt2)) ? 1u : 0u)) {
+#else
   if (!mBrowserParent && (aIID.Equals(NS_GET_IID(nsIAuthPrompt)) ||
                           aIID.Equals(NS_GET_IID(nsIAuthPrompt2)))) {
+#endif
     nsresult rv;
     nsCOMPtr<nsIWindowWatcher> wwatch;
     wwatch = mozilla::components::WindowWatcher::Service(&rv);
@@ -345,7 +361,13 @@ HttpChannelParent::GetInterface(const nsIID& aIID, void** result) {
   }
 
   // Only support nsILoadContext if child channel's callbacks did too
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcp_support_load_ctx(
+          aIID.Equals(NS_GET_IID(nsILoadContext)) ? 1u : 0u,
+          mLoadContext ? 1u : 0u)) {
+#else
   if (aIID.Equals(NS_GET_IID(nsILoadContext)) && mLoadContext) {
+#endif
     nsCOMPtr<nsILoadContext> copy = mLoadContext;
     copy.forget(result);
     return NS_OK;
@@ -367,7 +389,11 @@ void HttpChannelParent::AsyncOpenFailed(nsresult aRv) {
   mChannel = nullptr;
   mParentListener = nullptr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcp_should_send_fail(mIPCClosed ? 1u : 0u)) {
+#else
   if (!mIPCClosed) {
+#endif
     (void)SendFailedAsyncOpen(aRv);
   }
 }
@@ -399,9 +425,16 @@ void HttpChannelParent::InvokeEarlyHintPreloader(
 
   RefPtr<EarlyHintRegistrar> ehr = EarlyHintRegistrar::GetOrCreate();
   if (NS_SUCCEEDED(rv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    rv = static_cast<nsresult>(fb_http_hcp_early_hint_rv(
+        ehr->LinkParentChannel(cpId, aEarlyHintPreloaderId, this) ? 1u : 0u,
+        static_cast<uint32_t>(NS_OK),
+        static_cast<uint32_t>(NS_ERROR_FAILURE)));
+#else
     rv = ehr->LinkParentChannel(cpId, aEarlyHintPreloaderId, this)
              ? NS_OK
              : NS_ERROR_FAILURE;
+#endif
   }
 
   if (NS_FAILED(rv)) {
@@ -1946,7 +1979,11 @@ HttpChannelParent::StartRedirect(nsIChannel* newChannel, uint32_t redirectFlags,
     responseHead = &cleanedUpResponseHead;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcp_should_send_fail(mIPCClosed ? 1u : 0u)) {
+#else
   if (!mIPCClosed) {
+#endif
     if (responseHead != &cleanedUpResponseHead) {  // avoid self-assignment
       cleanedUpResponseHead = *responseHead;
     }
@@ -1978,7 +2015,11 @@ HttpChannelParent::CompleteRedirect(nsresult status) {
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcp_should_send_fail(mIPCClosed ? 1u : 0u)) {
+#else
   if (!mIPCClosed) {
+#endif
     // TODO: check return value: assume child dead if failed
     if (NS_SUCCEEDED(status)) {
       (void)SendRedirect3Complete();
@@ -2122,7 +2163,11 @@ HttpChannelParent::ReadyToVerify(nsresult aResult) {
 }
 
 void HttpChannelParent::DoSendSetPriority(int16_t aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcp_should_send_fail(mIPCClosed ? 1u : 0u)) {
+#else
   if (!mIPCClosed) {
+#endif
     (void)SendSetPriority(aValue);
   }
 }
@@ -2130,7 +2175,11 @@ void HttpChannelParent::DoSendSetPriority(int16_t aValue) {
 void HttpChannelParent::DoSendReportLNAToConsole(
     const NetAddr& aPeerAddr, const nsACString& aMessageType,
     const nsACString& aPromptAction, const nsACString& aTopLevelSite) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcp_should_send_fail(mIPCClosed ? 1u : 0u)) {
+#else
   if (!mIPCClosed) {
+#endif
     (void)SendReportLNAToConsole(aPeerAddr, nsCString(aMessageType),
                                  nsCString(aPromptAction),
                                  nsCString(aTopLevelSite));

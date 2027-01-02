@@ -27,6 +27,10 @@
 #include "nsSocketTransportService2.h"
 #include "sslerr.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 // Log on level :5, instead of default :4.
 #undef LOG
 #define LOG(args) LOG5(args)
@@ -112,14 +116,49 @@ static bool ShouldPreferIPv4DueToNoIPv6Connectivity() {
   if (!ncs) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_heca_prefer_v4_no_v6(
+             static_cast<uint32_t>(ncs->GetIPv6()),
+             static_cast<uint32_t>(nsINetworkConnectivityService::NOT_AVAILABLE),
+             static_cast<uint32_t>(ncs->GetIPv4()),
+             static_cast<uint32_t>(nsINetworkConnectivityService::OK)) != 0;
+#else
   return ncs->GetIPv6() == nsINetworkConnectivityService::NOT_AVAILABLE &&
          ncs->GetIPv4() == nsINetworkConnectivityService::OK;
+#endif
 }
 
 nsresult HappyEyeballsConnectionAttempt::CreateHappyEyeballs(
     ConnectionEntry* ent) {
   happy_eyeballs::IpPreference ipPref =
       happy_eyeballs::IpPreference::DualStackPreferV6;
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const bool v6Dis = mConnInfo->GetIPv6Disabled();
+    const bool v4Dis = mConnInfo->GetIPv4Disabled();
+    const bool prefDisV6 = StaticPrefs::network_dns_disableIPv6();
+    const bool prefKnown = ent->PreferenceKnown();
+    const bool ncsV4 = (!v6Dis && !v4Dis && !prefDisV6 && !prefKnown)
+                           ? ShouldPreferIPv4DueToNoIPv6Connectivity()
+                           : false;
+    switch (fb_http_heca_ip_pref(
+        v6Dis ? 1u : 0u, v4Dis ? 1u : 0u, prefDisV6 ? 1u : 0u,
+        prefKnown ? 1u : 0u, ent->mPreferIPv4 ? 1u : 0u, ncsV4 ? 1u : 0u)) {
+      case 1u:
+        ipPref = happy_eyeballs::IpPreference::Ipv4Only;
+        break;
+      case 2u:
+        ipPref = happy_eyeballs::IpPreference::Ipv6Only;
+        break;
+      case 3u:
+        ipPref = happy_eyeballs::IpPreference::DualStackPreferV4;
+        break;
+      default:
+        ipPref = happy_eyeballs::IpPreference::DualStackPreferV6;
+        break;
+    }
+  }
+#else
   if (mConnInfo->GetIPv6Disabled()) {
     ipPref = happy_eyeballs::IpPreference::Ipv4Only;
   } else if (mConnInfo->GetIPv4Disabled()) {
@@ -132,6 +171,7 @@ nsresult HappyEyeballsConnectionAttempt::CreateHappyEyeballs(
              ShouldPreferIPv4DueToNoIPv6Connectivity()) {
     ipPref = happy_eyeballs::IpPreference::DualStackPreferV4;
   }
+#endif
 
   // Restrict the protocols the Happy Eyeballs engine may attempt to those
   // enabled by prefs, so disabled protocols are never raced (from HTTPS
@@ -146,8 +186,14 @@ nsresult HappyEyeballsConnectionAttempt::CreateHappyEyeballs(
   happy_eyeballs::HttpVersions httpVersions{
       /* h1 */ !http3Only,
       /* h2 */ !http3Only && StaticPrefs::network_http_http2_enabled(),
+#ifdef MOZ_FIREBLOOD_GECKO
+      /* h3 */ fb_http_heca_allow_h3(
+          nsHttpHandler::IsHttp3Enabled() ? 1u : 0u, usingSOCKS ? 1u : 0u,
+          mCaps, static_cast<uint32_t>(NS_HTTP_DISALLOW_HTTP3)) != 0,
+#else
       /* h3 */ nsHttpHandler::IsHttp3Enabled() && !usingSOCKS &&
           !(mCaps & NS_HTTP_DISALLOW_HTTP3),
+#endif
   };
 
   LOG(("CreateHappyEyeballs ipPref=%d", static_cast<uint32_t>(ipPref)));
@@ -191,7 +237,12 @@ nsresult HappyEyeballsConnectionAttempt::CreateHappyEyeballs(
   // over HTTP/3 at the origin port.
   nsTArray<happy_eyeballs::AltSvc> altSvcArray;
   const bool isHttp3 = mConnInfo->IsHttp3();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_heca_need_altsvc_entry(isHttp3 ? 1u : 0u,
+                                     routedHost.IsEmpty() ? 1u : 0u)) {
+#else
   if (isHttp3 || !routedHost.IsEmpty()) {
+#endif
     happy_eyeballs::AltSvc altsvc{};
     altsvc.http_version = isHttp3 ? happy_eyeballs::HttpVersion::H3
                                   : happy_eyeballs::HttpVersion::H2;
@@ -219,8 +270,15 @@ nsresult HappyEyeballsConnectionAttempt::CreateHappyEyeballs(
   // interleave_endpoints), so a reachable origin wins and it is never
   // attempted. Aim the engine at the alternate instead. H3 sorts first, so an
   // h3 alternate does not need this.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_heca_validate_alt_direct(
+          isHttp3 ? 1u : 0u, routedHost.IsEmpty() ? 1u : 0u,
+          mTransaction ? 1u : 0u,
+          (mTransaction && mTransaction->IsAltSvcValidation()) ? 1u : 0u)) {
+#else
   if (!isHttp3 && !routedHost.IsEmpty() && mTransaction &&
       mTransaction->IsAltSvcValidation()) {
+#endif
     LOG(("CreateHappyEyeballs validating alt-svc route %s:%d", routedHost.get(),
          mConnInfo->RoutedPort()));
     nsTArray<happy_eyeballs::AltSvc> noAltSvc;
@@ -244,7 +302,12 @@ nsresult HappyEyeballsConnectionAttempt::Init(ConnectionEntry* ent) {
   // domainLookup timings, since BootstrapTimings overwrites them wholesale.
   // DnsAndConnectSocket reports a lookup for a literal too, so record one that
   // started and finished here.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_heca_need_ip_lit_ts(mFirstDnsLookupStart.IsNull() ? 1u : 0u,
+                                  HostIsIPLiteral(mHost) ? 1u : 0u)) {
+#else
   if (mFirstDnsLookupStart.IsNull() && HostIsIPLiteral(mHost)) {
+#endif
     mFirstDnsLookupStart = TimeStamp::Now();
     mDnsResolutionEnd = mFirstDnsLookupStart;
   }
@@ -301,6 +364,21 @@ static happy_eyeballs::IpAddr ToIpAddrV6(const NetAddr& aAddr) {
 HappyEyeballsConnectionAttempt::ConnResultOutcome
 HappyEyeballsConnectionAttempt::ClassifyConnectionResult(
     nsresult aStatus) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_http_heca_classify_result(
+      PossibleZeroRTTRetryError(aStatus) ? 1u : 0u,
+      aStatus == NS_ERROR_NET_RESET ? 1u : 0u,
+      mZeroRttHandle->AnyStarted() ? 1u : 0u,
+      aStatus == NS_ERROR_LOCAL_NETWORK_ACCESS_DENIED ? 1u : 0u,
+      NS_ERROR_GET_MODULE(aStatus) == NS_ERROR_MODULE_SECURITY ? 1u : 0u)) {
+    case 1u:
+      return ConnResultOutcome::RestartTransaction;
+    case 2u:
+      return ConnResultOutcome::AbortTransaction;
+    default:
+      return ConnResultOutcome::ForwardAndContinue;
+  }
+#else
   if (PossibleZeroRTTRetryError(aStatus)) {
     return ConnResultOutcome::RestartTransaction;
   }
@@ -324,6 +402,7 @@ HappyEyeballsConnectionAttempt::ClassifyConnectionResult(
     return ConnResultOutcome::AbortTransaction;
   }
   return ConnResultOutcome::ForwardAndContinue;
+#endif
 }
 
 void HappyEyeballsConnectionAttempt::ReleaseRealTransaction(
@@ -378,7 +457,12 @@ nsresult HappyEyeballsConnectionAttempt::ProcessConnectionResult(
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_heca_clear_client_auth(mPausedForClientAuth ? 1u : 0u, aId,
+                                     mClientAuthHolderId)) {
+#else
   if (mPausedForClientAuth && aId == mClientAuthHolderId) {
+#endif
     mPausedForClientAuth = false;
     mClientAuthHolderId = 0;
   }

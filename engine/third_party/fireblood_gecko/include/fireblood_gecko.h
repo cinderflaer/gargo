@@ -21647,6 +21647,195 @@ uint32_t fb_net_sts2_fixup_dispatch_rv(
     uint32_t unexp,
     uint32_t not_init);
 
+/* ---------- GARGO Wave 79: netwerk/protocol/http, netwerk/base, netwerk/cookie, security/certverifier ---------- */
+
+int32_t fb_http_hcc_should_send_del(
+    uint32_t kept_alive,
+    uint32_t count,
+    uint32_t can_send);
+
+int32_t fb_http_hcc_fast_destroy(
+    uint32_t both_called,
+    uint32_t has_listener,
+    uint32_t already_rel);
+
+uint32_t fb_http_hcc_abort_status(
+    uint32_t succeeded,
+    uint32_t status,
+    uint32_t abort_err);
+
+int32_t fb_http_hcc_ignore_late_ipc(
+    uint32_t start_called,
+    uint32_t actor_deleted);
+
+int32_t fb_http_hcc_should_set_status(
+    uint32_t canceled,
+    uint32_t succeeded);
+
+int32_t fb_http_hcc_should_use_resp_head(
+    uint32_t use_head,
+    uint32_t canceled);
+
+int32_t fb_http_hcc_should_wait_cookies(
+    uint32_t should_wait,
+    uint32_t recv_called);
+
+int32_t fb_http_heca_prefer_v4_no_v6(
+    uint32_t v6_state,
+    uint32_t v6_na,
+    uint32_t v4_state,
+    uint32_t v4_ok);
+
+uint32_t fb_http_heca_ip_pref(
+    uint32_t v6_dis,
+    uint32_t v4_dis,
+    uint32_t pref_dis_v6,
+    uint32_t pref_known,
+    uint32_t pref_v4,
+    uint32_t ncs_v4);
+
+int32_t fb_http_heca_allow_h3(
+    uint32_t h3_enabled,
+    uint32_t using_socks,
+    uint32_t caps,
+    uint32_t disallow_h3);
+
+int32_t fb_http_heca_need_altsvc_entry(
+    uint32_t is_h3,
+    uint32_t routed_empty);
+
+int32_t fb_http_heca_validate_alt_direct(
+    uint32_t is_h3,
+    uint32_t routed_empty,
+    uint32_t has_txn,
+    uint32_t is_alt_val);
+
+int32_t fb_http_heca_need_ip_lit_ts(
+    uint32_t start_null,
+    uint32_t is_ip_lit);
+
+uint32_t fb_http_heca_classify_result(
+    uint32_t is_0rtt_retry,
+    uint32_t is_net_reset,
+    uint32_t any_0rtt,
+    uint32_t is_lna_denied,
+    uint32_t is_sec_mod);
+
+int32_t fb_http_heca_clear_client_auth(
+    uint32_t paused,
+    uint64_t id,
+    uint64_t holder_id);
+
+int32_t fb_http_hcp_barrier_wait(
+    uint32_t new_barrier,
+    uint32_t succeeded);
+
+int32_t fb_http_hcp_can_get_sys_prompt(
+    uint32_t has_browser,
+    uint32_t is_auth1,
+    uint32_t is_auth2);
+
+int32_t fb_http_hcp_support_load_ctx(
+    uint32_t is_load_ctx,
+    uint32_t has_ctx);
+
+int32_t fb_http_hcp_should_send_fail(
+    uint32_t ipc_closed);
+
+uint32_t fb_http_hcp_early_hint_rv(
+    uint32_t linked,
+    uint32_t ok_rv,
+    uint32_t fail_rv);
+
+int32_t fb_sec_cdbtd_skip_non_inherit(
+    uint32_t trust,
+    uint32_t inherits);
+
+uint32_t fb_sec_cdbtd_nc_status(
+    uint32_t srv_ok,
+    uint32_t pr_err,
+    uint32_t ext_not_found);
+
+int32_t fb_sec_cdbtd_is_third_party_mod(
+    uint32_t is_internal,
+    uint32_t is_builtin,
+    uint32_t is_os_client);
+
+int32_t fb_net_loadi_should_check_client(
+    uint32_t is_content,
+    uint32_t has_client_info);
+
+int32_t fb_net_loadi_is_exempt_ext_type(
+    uint32_t ext_type,
+    uint32_t dtd,
+    uint32_t other,
+    uint32_t spec,
+    uint32_t save,
+    uint32_t doc,
+    uint32_t subdoc);
+
+int32_t fb_net_loadi_sandbox_origin(
+    uint32_t sandbox_flags,
+    uint32_t sandbox_origin_flag);
+
+uint32_t fb_net_loadi_upgrade_browser(
+    uint32_t trustworthy,
+    uint32_t is_loopback,
+    uint32_t is_allowlisted,
+    uint32_t upgrade_pref);
+
+uint32_t fb_net_loadi_cookie_policy(
+    uint32_t sec_flags,
+    uint32_t mask,
+    uint32_t def_val,
+    uint32_t cors_inherit,
+    uint32_t same_origin,
+    uint32_t include_val);
+
+int32_t fb_net_loadi_needs_real_cjs(
+    uint32_t test_pref,
+    uint32_t ctype,
+    uint32_t favicon_type,
+    uint32_t saveas_type);
+
+uint32_t fb_net_loadi_set_include_cookies(
+    uint32_t sec_flags,
+    uint32_t mask,
+    uint32_t include_val);
+
+uint32_t fb_net_ckps_init_state(
+    uint32_t initialized,
+    uint32_t end_null,
+    uint32_t init_db_conn);
+
+int32_t fb_net_ckps_skip_init_db(
+    uint32_t initialized,
+    uint32_t init_db_conn);
+
+int32_t fb_net_ckps_should_drop_valueless(
+    uint32_t pref,
+    uint32_t name_empty);
+
+uint32_t fb_net_ckps_wal_checkpoint(
+    uint32_t max_wal_bytes,
+    int32_t page_size);
+
+uint64_t fb_net_ckps_journal_size_limit(
+    uint32_t max_wal_bytes,
+    uint64_t overhead_bytes);
+
+int32_t fb_sec_ev_valid_fp_len(
+    uint64_t len,
+    uint64_t expected);
+
+int32_t fb_sec_ev_oid_len_ok(
+    uint32_t oid_len,
+    uint32_t max_bytes);
+
+int32_t fb_sec_ev_policy_match(
+    uint32_t policy_eq_cab,
+    uint32_t policy_eq_entry);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 
