@@ -343,6 +343,7 @@ static const struct {
 // See
 // https://developers.google.com/safe-browsing/reference/Local.Database#available-lists
 // for the current available lists for SafeBrowsing V5.
+#ifndef MOZ_FIREBLOOD_GECKO
 static const struct {
   const char* mLocalListName;
   const char* mServerListName;
@@ -387,6 +388,7 @@ static const struct {
     {"goog-harmful-proto", v5::POTENTIALLY_HARMFUL_APPLICATION},
     {"test-google5-malware-proto", v5::MALWARE},
 };
+#endif
 
 NS_IMETHODIMP
 nsUrlClassifierUtils::ConvertThreatTypeToListNames(uint32_t aThreatType,
@@ -406,6 +408,16 @@ nsUrlClassifierUtils::ConvertThreatTypeToListNames(uint32_t aThreatType,
 NS_IMETHODIMP
 nsUrlClassifierUtils::ConvertListNameToThreatType(const nsACString& aListName,
                                                   uint32_t* aThreatType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t threat = fb_media_uc_list_name_to_threat_v4(
+      reinterpret_cast<const uint8_t*>(aListName.BeginReading()),
+      static_cast<uint64_t>(aListName.Length()));
+  if (threat == 0) {
+    return NS_ERROR_FAILURE;
+  }
+  *aThreatType = threat;
+  return NS_OK;
+#else
   for (auto entry : THREAT_TYPE_CONV_TABLE) {
     if (aListName.EqualsASCII(entry.mListName)) {
       *aThreatType = entry.mThreatType;
@@ -414,11 +426,61 @@ nsUrlClassifierUtils::ConvertListNameToThreatType(const nsACString& aListName,
   }
 
   return NS_ERROR_FAILURE;
+#endif
 }
 
 NS_IMETHODIMP
 nsUrlClassifierUtils::ConvertServerListNameToLocalListNameV5(
     const nsACString& aServerListName, nsACString& aLocalListName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+#  ifdef MOZILLA_OFFICIAL
+  const uint8_t isOfficial = 1u;
+#  else
+  const uint8_t isOfficial = 0u;
+#  endif
+#  ifdef MOZ_WIDGET_ANDROID
+  const uint8_t isAndroid = 1u;
+#  else
+  const uint8_t isAndroid = 0u;
+#  endif
+  switch (fb_media_uc_v5_server_to_local_kind(
+      reinterpret_cast<const uint8_t*>(aServerListName.BeginReading()),
+      static_cast<uint64_t>(aServerListName.Length()), isOfficial,
+      isAndroid)) {
+    case 1:
+      aLocalListName.AssignLiteral("goog-malware-proto");
+      return NS_OK;
+    case 2:
+      aLocalListName.AssignLiteral("goog-phish-proto");
+      return NS_OK;
+    case 3:
+      aLocalListName.AssignLiteral("googpub-phish-proto");
+      return NS_OK;
+    case 4:
+      aLocalListName.AssignLiteral("goog-unwanted-proto");
+      return NS_OK;
+    case 5:
+      aLocalListName.AssignLiteral("goog-harmful-proto");
+      return NS_OK;
+    case 6:
+      aLocalListName.AssignLiteral("goog-badbinurl-proto");
+      return NS_OK;
+    case 7:
+      aLocalListName.AssignLiteral("goog-downloadwhite-proto");
+      return NS_OK;
+    case 8:
+      aLocalListName.AssignLiteral("goog-globalcache-proto");
+      return NS_OK;
+    case 9:
+      aLocalListName.AssignLiteral("test-google5-malware-proto");
+      return NS_OK;
+    case 10:
+      aLocalListName.AssignLiteral("test-globalcache-proto");
+      return NS_OK;
+    default:
+      return NS_ERROR_FAILURE;
+  }
+#else
   for (auto entry : THREAT_NAME_CONV_TABLE_V5) {
     if (aServerListName.EqualsASCII(entry.mServerListName)) {
       aLocalListName = entry.mLocalListName;
@@ -427,11 +489,60 @@ nsUrlClassifierUtils::ConvertServerListNameToLocalListNameV5(
   }
 
   return NS_ERROR_FAILURE;
+#endif
 }
 
 NS_IMETHODIMP
 nsUrlClassifierUtils::ConvertLocalListNameToServerListNameV5(
     const nsACString& aLocalListName, nsACString& aServerListName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+#  ifdef MOZILLA_OFFICIAL
+  const uint8_t isOfficial = 1u;
+#  else
+  const uint8_t isOfficial = 0u;
+#  endif
+#  ifdef MOZ_WIDGET_ANDROID
+  const uint8_t isAndroid = 1u;
+#  else
+  const uint8_t isAndroid = 0u;
+#  endif
+  switch (fb_media_uc_v5_local_to_server_kind(
+      reinterpret_cast<const uint8_t*>(aLocalListName.BeginReading()),
+      static_cast<uint64_t>(aLocalListName.Length()), isOfficial, isAndroid)) {
+    case 1:
+      aServerListName.AssignLiteral("mw-4b");
+      return NS_OK;
+    case 2:
+      aServerListName.AssignLiteral("se-4b");
+      return NS_OK;
+    case 3:
+      aServerListName.AssignLiteral("uws-4b");
+      return NS_OK;
+    case 4:
+      aServerListName.AssignLiteral("uwsa-4b");
+      return NS_OK;
+    case 5:
+      aServerListName.AssignLiteral("pha-4b");
+      return NS_OK;
+    case 6:
+      aServerListName.AssignLiteral("mwb-4b");
+      return NS_OK;
+    case 7:
+      aServerListName.AssignLiteral("csdda-32b");
+      return NS_OK;
+    case 8:
+      aServerListName.AssignLiteral("gc-32b");
+      return NS_OK;
+    case 9:
+      aServerListName.AssignLiteral("test-4b");
+      return NS_OK;
+    case 10:
+      aServerListName.AssignLiteral("test-32b");
+      return NS_OK;
+    default:
+      return NS_ERROR_FAILURE;
+  }
+#else
   for (auto entry : THREAT_NAME_CONV_TABLE_V5) {
     if (aLocalListName.EqualsASCII(entry.mLocalListName)) {
       aServerListName = entry.mServerListName;
@@ -440,11 +551,27 @@ nsUrlClassifierUtils::ConvertLocalListNameToServerListNameV5(
   }
 
   return NS_ERROR_FAILURE;
+#endif
 }
 
 /* static */
 nsresult nsUrlClassifierUtils::ConvertListNameToThreatTypeV5(
     const nsACString& aListName, uint32_t* aThreatType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+#  ifdef MOZILLA_OFFICIAL
+  const uint8_t isOfficial = 1u;
+#  else
+  const uint8_t isOfficial = 0u;
+#  endif
+  const uint32_t threat = fb_media_uc_list_name_to_threat_v5(
+      reinterpret_cast<const uint8_t*>(aListName.BeginReading()),
+      static_cast<uint64_t>(aListName.Length()), isOfficial);
+  if (threat == 0) {
+    return NS_ERROR_FAILURE;
+  }
+  *aThreatType = threat;
+  return NS_OK;
+#else
   for (auto entry : THREAT_TYPE_CONV_TABLE_V5) {
     if (aListName.EqualsASCII(entry.mListName)) {
       *aThreatType = entry.mThreatType;
@@ -453,6 +580,7 @@ nsresult nsUrlClassifierUtils::ConvertListNameToThreatTypeV5(
   }
 
   return NS_ERROR_FAILURE;
+#endif
 }
 
 NS_IMETHODIMP
@@ -1189,6 +1317,15 @@ void nsUrlClassifierUtils::ParseIPAddress(const nsACString& host,
   host.BeginReading(iter);
   host.EndReading(end);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int64_t ipEnd = fb_media_uc_parse_ip_end(
+      reinterpret_cast<const uint8_t*>(host.BeginReading()),
+      static_cast<uint64_t>(host.Length()));
+  if (ipEnd < 0) {
+    return;
+  }
+  end = iter + static_cast<ptrdiff_t>(ipEnd);
+#else
   if (host.Length() <= 15) {
     // The Windows resolver allows a 4-part dotted decimal IP address to
     // have a space followed by any old rubbish, so long as the total length
@@ -1210,6 +1347,7 @@ void nsUrlClassifierUtils::ParseIPAddress(const nsACString& host,
       return;
     }
   }
+#endif
 
   host.BeginReading(iter);
   nsTArray<nsCString> parts;

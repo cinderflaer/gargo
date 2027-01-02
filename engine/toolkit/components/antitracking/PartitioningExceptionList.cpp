@@ -11,13 +11,18 @@
 
 #include "mozilla/ClearOnShutdown.h"
 #include "mozilla/StaticPtr.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
 namespace {
 
+#ifndef MOZ_FIREBLOOD_GECKO
 static constexpr std::array<nsLiteralCString, 2> kSupportedSchemes = {
     {"https://"_ns, "http://"_ns}};
+#endif
 
 StaticRefPtr<PartitioningExceptionList> gPartitioningExceptionList;
 
@@ -143,6 +148,17 @@ nsresult PartitioningExceptionList::GetSchemeFromOrigin(
     nsACString& aOriginNoScheme) {
   NS_ENSURE_FALSE(aOrigin.IsEmpty(), NS_ERROR_INVALID_ARG);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t schemeLen = 0;
+  if (fb_media_at_extract_scheme(
+          reinterpret_cast<const uint8_t*>(aOrigin.BeginReading()),
+          static_cast<uint64_t>(aOrigin.Length()), &schemeLen) == 1) {
+    aScheme = Substring(aOrigin, 0, static_cast<uint32_t>(schemeLen));
+    aOriginNoScheme = Substring(aOrigin, static_cast<uint32_t>(schemeLen));
+    return NS_OK;
+  }
+  return NS_ERROR_FAILURE;
+#else
   for (const auto& scheme : kSupportedSchemes) {
     if (aOrigin.Length() <= scheme.Length() ||
         !StringBeginsWith(aOrigin, scheme)) {
@@ -154,6 +170,7 @@ nsresult PartitioningExceptionList::GetSchemeFromOrigin(
   }
 
   return NS_ERROR_FAILURE;
+#endif
 }
 
 bool PartitioningExceptionList::OriginMatchesPattern(
@@ -162,6 +179,16 @@ bool PartitioningExceptionList::OriginMatchesPattern(
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_at_origin_matches_pattern(
+             reinterpret_cast<const uint8_t*>(aOrigin.BeginReading()),
+             static_cast<uint64_t>(aOrigin.Length()),
+             reinterpret_cast<const uint8_t*>(aPattern.mScheme.BeginReading()),
+             static_cast<uint64_t>(aPattern.mScheme.Length()),
+             reinterpret_cast<const uint8_t*>(aPattern.mSuffix.BeginReading()),
+             static_cast<uint64_t>(aPattern.mSuffix.Length()),
+             aPattern.mIsWildCard ? 1u : 0u) == 1;
+#else
   if (aPattern.mSuffix == "*") {
     return true;
   }
@@ -184,6 +211,7 @@ bool PartitioningExceptionList::OriginMatchesPattern(
 
   // For wildcard patterns, check if origin suffix matches pattern suffix.
   return StringEndsWith(originNoScheme, aPattern.mSuffix);
+#endif
 }
 
 // Parses a string with an origin or an origin-pattern into a
@@ -192,6 +220,27 @@ nsresult PartitioningExceptionList::GetExceptionListPattern(
     const nsACString& aOriginPattern, PartitionExceptionListPattern& aPattern) {
   NS_ENSURE_FALSE(aOriginPattern.IsEmpty(), NS_ERROR_INVALID_ARG);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t schemeLen = 0;
+  uint64_t suffixOff = 0;
+  uint8_t isWildcard = 0;
+  if (fb_media_at_parse_pattern(
+          reinterpret_cast<const uint8_t*>(aOriginPattern.BeginReading()),
+          static_cast<uint64_t>(aOriginPattern.Length()), &schemeLen,
+          &suffixOff, &isWildcard) != 1) {
+    return NS_ERROR_INVALID_ARG;
+  }
+  aPattern.mIsWildCard = (isWildcard != 0);
+  if (schemeLen == 0) {
+    aPattern.mSuffix = "*";
+  } else {
+    aPattern.mScheme =
+        Substring(aOriginPattern, 0, static_cast<uint32_t>(schemeLen));
+    aPattern.mSuffix =
+        Substring(aOriginPattern, static_cast<uint32_t>(suffixOff));
+  }
+  return NS_OK;
+#else
   if (aOriginPattern == "*") {
     aPattern.mIsWildCard = true;
     aPattern.mSuffix = "*";
@@ -219,6 +268,7 @@ nsresult PartitioningExceptionList::GetExceptionListPattern(
   aPattern.mSuffix = std::move(originPatternNoScheme);
 
   return NS_OK;
+#endif
 }
 
 }  // namespace mozilla

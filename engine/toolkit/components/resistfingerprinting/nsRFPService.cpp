@@ -274,6 +274,13 @@ bool IsFPPEnabled(bool aIsPrivateMode) {
 
 nsRFPService::FingerprintingProtectionType
 nsRFPService::GetFingerprintingProtectionType(bool aIsPrivateMode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<FingerprintingProtectionType>(
+      fb_media_rfp_fp_protection_type(
+          nsRFPService::IsRFPPrefEnabled(aIsPrivateMode) ? 1u : 0u,
+          IsFPPEnabled(aIsPrivateMode) ? 1u : 0u,
+          IsBaselineFPPEnabled() ? 1u : 0u));
+#else
   if (nsRFPService::IsRFPPrefEnabled(aIsPrivateMode)) {
     return FingerprintingProtectionType::RFP;
   }
@@ -287,6 +294,7 @@ nsRFPService::GetFingerprintingProtectionType(bool aIsPrivateMode) {
   }
 
   return FingerprintingProtectionType::None;
+#endif
 }
 
 Maybe<bool> nsRFPService::HandleExceptionalRFPTargets(
@@ -295,6 +303,19 @@ Maybe<bool> nsRFPService::HandleExceptionalRFPTargets(
   MOZ_ASSERT(GetFingerprintingProtectionType(aIsPrivateMode) !=
              FingerprintingProtectionType::None);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isAlwaysPrecompute =
+      aTarget == RFPTarget::IsAlwaysEnabledForPrecompute;
+  const bool isJsLocale = aTarget == RFPTarget::JSLocale;
+  const bool isActive = isJsLocale && IsTargetActiveForMode(aTarget, aMode);
+  const int32_t res = fb_media_rfp_check_exceptional_target(
+      isAlwaysPrecompute ? 1u : 0u, isJsLocale ? 1u : 0u, isActive ? 1u : 0u,
+      StaticPrefs::privacy_spoof_english_DoNotUseDirectly());
+  if (res >= 0) {
+    return Some(res == 1);
+  }
+  return Nothing();
+#else
   // IsAlwaysEnabledForPrecompute is used to enable fingerprinting protections.
   // It isn't included in the RFPTargetSet.
   if (aTarget == RFPTarget::IsAlwaysEnabledForPrecompute) {
@@ -309,6 +330,7 @@ Maybe<bool> nsRFPService::HandleExceptionalRFPTargets(
   }
 
   return Nothing();
+#endif
 }
 
 bool nsRFPService::IsTargetActiveForMode(RFPTarget aTarget,

@@ -11663,6 +11663,85 @@ int32_t fb_media_rfp_clamp_time_int(
     int64_t *out_res_int_ptr,
     int64_t *out_clamped_ptr);
 
+/* GARGO Wave 8: antitracking, url-classifier, resistfingerprinting */
+int32_t fb_media_at_extract_scheme(
+    const uint8_t *origin_ptr,
+    uint64_t origin_len,
+    uint64_t *out_scheme_len_ptr);
+
+int32_t fb_media_at_origin_matches_pattern(
+    const uint8_t *origin_ptr,
+    uint64_t origin_len,
+    const uint8_t *pat_scheme_ptr,
+    uint64_t pat_scheme_len,
+    const uint8_t *pat_suffix_ptr,
+    uint64_t pat_suffix_len,
+    uint8_t is_wildcard);
+
+int32_t fb_media_at_parse_pattern(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_scheme_len_ptr,
+    uint64_t *out_suffix_off_ptr,
+    uint8_t *out_is_wildcard_ptr);
+
+int32_t fb_media_uc_classify_chunk_type(
+    const uint8_t *table_ptr,
+    uint64_t table_len,
+    uint8_t cmd_byte);
+
+int32_t fb_media_uc_classify_chunk_handler(
+    const uint8_t *table_ptr,
+    uint64_t table_len);
+
+int32_t fb_media_uc_validate_chunk_ctrl(
+    uint32_t length,
+    uint32_t max_len,
+    uint32_t hash_size,
+    uint32_t prefix_size,
+    uint32_t complete_size);
+
+int32_t fb_media_uc_validate_chunk_range(
+    uint32_t first,
+    uint32_t last,
+    uint32_t max_range);
+
+int64_t fb_media_uc_parse_ip_end(
+    const uint8_t *host_ptr,
+    uint64_t host_len);
+
+uint32_t fb_media_uc_list_name_to_threat_v4(
+    const uint8_t *name_ptr,
+    uint64_t name_len);
+
+uint32_t fb_media_uc_list_name_to_threat_v5(
+    const uint8_t *name_ptr,
+    uint64_t name_len,
+    uint8_t is_official);
+
+int32_t fb_media_uc_v5_local_to_server_kind(
+    const uint8_t *name_ptr,
+    uint64_t name_len,
+    uint8_t is_official,
+    uint8_t is_android);
+
+int32_t fb_media_uc_v5_server_to_local_kind(
+    const uint8_t *name_ptr,
+    uint64_t name_len,
+    uint8_t is_official,
+    uint8_t is_android);
+
+uint32_t fb_media_rfp_fp_protection_type(
+    uint8_t rfp_on,
+    uint8_t fpp_on,
+    uint8_t baseline_on);
+
+int32_t fb_media_rfp_check_exceptional_target(
+    uint8_t is_always_precompute,
+    uint8_t is_js_locale,
+    uint8_t is_active,
+    int32_t spoof_english_pref);
+
 int32_t fb_dom_parse_link_types_u16(
     const uint16_t* src_ptr,
     uint64_t src_len,

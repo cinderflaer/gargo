@@ -239,8 +239,14 @@ nsresult ProtocolParserV2::ProcessExpirations(const nsCString& aLine) {
     const bool parsedRange = ParseChunkRange(nsAutoCString(str), &first, &last);
 #endif
     if (parsedRange) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_uc_validate_chunk_range(first, last, MAX_CHUNK_RANGE) != 1) {
+        return NS_ERROR_FAILURE;
+      }
+#else
       if (last < first) return NS_ERROR_FAILURE;
       if (last - first > MAX_CHUNK_RANGE) return NS_ERROR_FAILURE;
+#endif
       for (uint32_t num = first; num <= last; num++) {
         if (aLine[0] == 'a') {
           nsresult rv = mTableUpdate->NewAddExpiration(num);
@@ -290,6 +296,27 @@ nsresult ProtocolParserV2::ProcessChunkControl(const nsCString& aLine) {
     return NS_ERROR_FAILURE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_uc_validate_chunk_ctrl(mChunkState.length, MAX_CHUNK_SIZE,
+                                      mChunkState.hashSize, PREFIX_SIZE,
+                                      COMPLETE_SIZE) != 1) {
+    NS_WARNING("Invalid chunk length or hash size specified in update.");
+    return NS_ERROR_FAILURE;
+  }
+  const int32_t chunkKind = fb_media_uc_classify_chunk_type(
+      reinterpret_cast<const uint8_t*>(mTableUpdate->TableName().BeginReading()),
+      static_cast<uint64_t>(mTableUpdate->TableName().Length()),
+      static_cast<uint8_t>(command));
+  if (chunkKind == 1) {
+    mChunkState.type = CHUNK_ADD;
+  } else if (chunkKind == 2) {
+    mChunkState.type = CHUNK_SUB;
+  } else if (chunkKind == 3) {
+    mChunkState.type = CHUNK_ADD_DIGEST;
+  } else if (chunkKind == 4) {
+    mChunkState.type = CHUNK_SUB_DIGEST;
+  }
+#else
   if (mChunkState.length > MAX_CHUNK_SIZE) {
     NS_WARNING("Invalid length specified in update.");
     return NS_ERROR_FAILURE;
@@ -308,6 +335,7 @@ nsresult ProtocolParserV2::ProcessChunkControl(const nsCString& aLine) {
   } else if (StringEndsWith(mTableUpdate->TableName(), "-digest256"_ns)) {
     mChunkState.type = (command == 'a') ? CHUNK_ADD_DIGEST : CHUNK_SUB_DIGEST;
   }
+#endif
   nsresult rv;
   switch (mChunkState.type) {
     case CHUNK_ADD:
@@ -378,6 +406,18 @@ nsresult ProtocolParserV2::ProcessChunk(bool* aDone) {
   *aDone = false;
   mState = PROTOCOL_STATE_CONTROL;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t handlerKind = fb_media_uc_classify_chunk_handler(
+      reinterpret_cast<const uint8_t*>(mTableUpdate->TableName().BeginReading()),
+      static_cast<uint64_t>(mTableUpdate->TableName().Length()));
+  if (handlerKind == 1) {
+    return ProcessShaChunk(chunk);
+  }
+  if (handlerKind == 2) {
+    return ProcessDigestChunk(chunk);
+  }
+  return ProcessPlaintextChunk(chunk);
+#else
   if (StringEndsWith(mTableUpdate->TableName(), "-shavar"_ns)) {
     return ProcessShaChunk(chunk);
   }
@@ -385,6 +425,7 @@ nsresult ProtocolParserV2::ProcessChunk(bool* aDone) {
     return ProcessDigestChunk(chunk);
   }
   return ProcessPlaintextChunk(chunk);
+#endif
 }
 
 /**
