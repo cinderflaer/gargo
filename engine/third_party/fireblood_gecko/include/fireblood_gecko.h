@@ -15974,6 +15974,56 @@ uint32_t fb_xpcom_consume_avail(uint64_t avail64, uint32_t max_count);
 uint8_t fb_xpcom_checked_add_u32(uint32_t a, uint32_t b, uint32_t* out);
 uint8_t fb_xpcom_mem_pct_is_low(uint64_t avail, uint64_t total, uint32_t thresh_pct, uint64_t thresh_mb);
 uint8_t fb_xpcom_psi_avg_valid(uint64_t avg10, uint64_t avg60, uint64_t avg300);
+/* Wave 12: dom/html/{HTMLDialogElement,HTMLTemplateElement,nsGenericHTMLElement,
+ *          ImageDocument,HTMLFormSubmission,TextControlState,HTMLInputElement,
+ *          HTMLMetaElement,HTMLLinkElement} */
+uint32_t fb_dom_dialog_close_event_kind_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+uint32_t fb_dom_template_marker_kind_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_html_is_until_found_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+uint32_t fb_dom_html_autofill_state_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+uint32_t fb_dom_imgdoc_event_kind_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+uint32_t fb_dom_mailto_subject_state_u8(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_textctl_is_backward_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_input_is_username_or_webauthn_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_input_is_charset_name_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_input_is_step_any_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_meta_is_csp_report_only_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_link_is_image_as_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
 
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");

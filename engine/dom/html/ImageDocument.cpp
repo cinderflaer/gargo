@@ -4,6 +4,10 @@
 
 #include "ImageDocument.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <algorithm>
 
 #include "DocumentInlines.h"
@@ -466,6 +470,37 @@ NS_IMETHODIMP
 ImageDocument::HandleEvent(Event* aEvent) {
   nsAutoString eventType;
   aEvent->GetType(eventType);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t evtKind = fb_dom_imgdoc_event_kind_u16(
+      reinterpret_cast<const uint16_t*>(eventType.BeginReading()),
+      eventType.Length());
+  if (evtKind == 1) {
+    CheckOverflowing(false);
+    CheckFullZoom();
+  } else if (evtKind == 2 &&
+             StaticPrefs::browser_enable_click_image_resizing() &&
+             !mIsInObjectOrEmbed) {
+    ResetZoomLevel();
+    mShouldResize = true;
+    if (mImageIsResized) {
+      int32_t x = 0, y = 0;
+      MouseEvent* event = aEvent->AsMouseEvent();
+      if (event) {
+        RefPtr<HTMLImageElement> img = mImageContent;
+        x = event->ClientX() - img->OffsetLeft();
+        y = event->ClientY() - img->OffsetTop();
+      }
+      mShouldResize = false;
+      RestoreImage();
+      FlushPendingNotifications(FlushType::Layout);
+      ScrollImageTo(x, y);
+    } else if (ImageIsOverflowing()) {
+      ShrinkToFit();
+    }
+  } else if (evtKind == 3) {
+    UpdateSizeFromLayout();
+  }
+#else
   if (eventType.EqualsLiteral("resize")) {
     CheckOverflowing(false);
     CheckFullZoom();
@@ -492,6 +527,7 @@ ImageDocument::HandleEvent(Event* aEvent) {
   } else if (eventType.EqualsLiteral("load")) {
     UpdateSizeFromLayout();
   }
+#endif
 
   return NS_OK;
 }

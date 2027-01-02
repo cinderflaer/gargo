@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/HTMLDialogElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "mozilla/dom/AncestorIterator.h"
 #include "mozilla/dom/BindContext.h"
 #include "mozilla/dom/CloseWatcher.h"
@@ -54,6 +58,22 @@ class DialogCloseWatcherListener : public nsIDOMEventListener {
     if (HTMLDialogElement* dialog = HTMLDialogElement::FromNodeOrNull(node)) {
       nsAutoString eventType;
       aEvent->GetType(eventType);
+#ifdef MOZ_FIREBLOOD_GECKO
+      const uint32_t evtKind = fb_dom_dialog_close_event_kind_u16(
+          reinterpret_cast<const uint16_t*>(eventType.BeginReading()),
+          eventType.Length());
+      if (evtKind == 1) {
+        bool defaultAction = true;
+        auto cancelable =
+            aEvent->Cancelable() ? Cancelable::eYes : Cancelable::eNo;
+        nsContentUtils::DispatchTrustedEvent(MOZ_KnownLive(dialog),
+                                             u"cancel"_ns, CanBubble::eNo,
+                                             cancelable, &defaultAction);
+        if (!defaultAction) {
+          aEvent->PreventDefault();
+        }
+      } else if (evtKind == 2) {
+#else
       if (eventType.EqualsLiteral("cancel")) {
         // 3. - cancelAction given canPreventClose being to return the result of
         // firing an event named cancel at dialog, with the cancelable attribute
@@ -68,6 +88,7 @@ class DialogCloseWatcherListener : public nsIDOMEventListener {
           aEvent->PreventDefault();
         }
       } else if (eventType.EqualsLiteral("close")) {
+#endif
         // 3. - closeAction being to close the dialog given dialog, dialog's
         // request close return value, and dialog's request close source
         // element.

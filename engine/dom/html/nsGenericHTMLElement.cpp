@@ -4,6 +4,10 @@
 
 #include "nsGenericHTMLElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "HTMLBRElement.h"
 #include "HTMLFieldSetElement.h"
 #include "ReferrerInfo.h"
@@ -256,7 +260,13 @@ void nsGenericHTMLElement::GetHidden(
   //    return "until-found".
   nsAutoString result;
   if (GetAttr(kNameSpaceID_None, nsGkAtoms::hidden, result)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_html_is_until_found_u16(
+            reinterpret_cast<const uint16_t*>(result.BeginReading()),
+            result.Length()) != 0) {
+#else
     if (result.LowerCaseEqualsLiteral("until-found")) {
+#endif
       value.SetStringLiteral(u"until-found");
     } else {
       // 2. If the hidden attribute is set, then return true.
@@ -288,7 +298,14 @@ void nsGenericHTMLElement::SetHidden(
     //    hidden attribute.
     if (stringValue.IsEmpty()) {
       isHidden = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_dom_html_is_until_found_u16(
+                   reinterpret_cast<const uint16_t*>(
+                       stringValue.BeginReading()),
+                   stringValue.Length()) != 0) {
+#else
     } else if (stringValue.LowerCaseEqualsLiteral("until-found")) {
+#endif
       return SetAttr(nsGkAtoms::hidden, u"until-found"_ns, aRv);
     }
   }
@@ -2967,6 +2984,19 @@ void nsGenericHTMLFormControlElement::GetFormAutofillState(
 
 void nsGenericHTMLFormControlElement::SetFormAutofillState(
     const nsAString& aState) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t afState = fb_dom_html_autofill_state_u16(
+      reinterpret_cast<const uint16_t*>(aState.BeginReading()),
+      aState.Length());
+  if (afState == 1) {
+    RemoveStates(ElementState::AUTOFILL_PREVIEW);
+    AddStates(ElementState::AUTOFILL);
+  } else if (afState == 2) {
+    AddStates(ElementState::AUTOFILL | ElementState::AUTOFILL_PREVIEW);
+  } else {
+    RemoveStates(ElementState::AUTOFILL | ElementState::AUTOFILL_PREVIEW);
+  }
+#else
   if (aState.EqualsLiteral("autofill")) {
     RemoveStates(ElementState::AUTOFILL_PREVIEW);
     AddStates(ElementState::AUTOFILL);
@@ -2975,6 +3005,7 @@ void nsGenericHTMLFormControlElement::SetFormAutofillState(
   } else {
     RemoveStates(ElementState::AUTOFILL | ElementState::AUTOFILL_PREVIEW);
   }
+#endif
 }
 
 //----------------------------------------------------------------------

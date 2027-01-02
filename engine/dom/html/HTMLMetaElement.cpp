@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/HTMLMetaElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "mozilla/AsyncEventDispatcher.h"
 #include "mozilla/Logging.h"
 #include "mozilla/StaticPrefs_security.h"
@@ -82,8 +86,14 @@ void HTMLMetaElement::ReportCSPReportOnlyMeta(Document& aDoc) {
 
   nsAutoString httpEquiv;
   if (!GetAttr(nsGkAtoms::httpEquiv, httpEquiv) ||
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_dom_meta_is_csp_report_only_u16(
+          reinterpret_cast<const uint16_t*>(httpEquiv.BeginReading()),
+          httpEquiv.Length()) == 0) {
+#else
       !httpEquiv.LowerCaseEqualsLiteral(
           "content-security-policy-report-only")) {
+#endif
     return;
   }
 

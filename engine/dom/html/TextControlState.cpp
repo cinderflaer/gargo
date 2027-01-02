@@ -4,6 +4,10 @@
 
 #include "TextControlState.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "mozilla/Attributes.h"
 #include "mozilla/AutoRestore.h"
 #include "mozilla/CaretAssociationHint.h"
@@ -2078,9 +2082,17 @@ void TextControlState::GetSelectionDirectionString(nsAString& aDirection,
 
 static SelectionDirection DirectionStringToSelectionDirection(
     const nsAString& aDirection) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_textctl_is_backward_u16(
+          reinterpret_cast<const uint16_t*>(aDirection.BeginReading()),
+          aDirection.Length()) != 0) {
+    return SelectionDirection::Backward;
+  }
+#else
   if (aDirection.EqualsLiteral("backward")) {
     return SelectionDirection::Backward;
   }
+#endif
   // We don't support directionless selections, see bug 1541454.
   return SelectionDirection::Forward;
 }

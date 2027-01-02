@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/HTMLTemplateElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "mozilla/dom/Document.h"
 #include "mozilla/dom/HTMLTemplateElementBinding.h"
 #include "mozilla/dom/NameSpaceConstants.h"
@@ -108,6 +112,33 @@ bool HTMLTemplateElement::PreparePatching(nsIContent* aScope,
   RefPtr<ProcessingInstruction> end;
   nsAutoString target;
   start->GetTarget(target);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_template_marker_kind_u16(
+          reinterpret_cast<const uint16_t*>(target.BeginReading()),
+          target.Length()) == 1) {
+    end = start;
+  } else {
+    uint32_t nestingLevel = 0;
+    for (nsINode* sibling = start->GetNextSibling(); sibling;
+         sibling = sibling->GetNextSibling()) {
+      if (auto* siblingPI = ProcessingInstruction::FromNode(sibling)) {
+        siblingPI->GetTarget(target);
+        const uint32_t mk = fb_dom_template_marker_kind_u16(
+            reinterpret_cast<const uint16_t*>(target.BeginReading()),
+            target.Length());
+        if (mk == 2) {
+          ++nestingLevel;
+        } else if (mk == 3) {
+          if (nestingLevel == 0) {
+            end = siblingPI;
+            break;
+          }
+          --nestingLevel;
+        }
+      }
+    }
+  }
+#else
   if (target.EqualsLiteral("marker")) {
     end = start;
   } else {
@@ -128,6 +159,7 @@ bool HTMLTemplateElement::PreparePatching(nsIContent* aScope,
       }
     }
   }
+#endif
   mInsertionTarget = start->GetParent();
   mInsertionStartMarker = start;
   mInsertionEndMarker = end;

@@ -4707,10 +4707,19 @@ void HTMLInputElement::MaybeDispatchLoginManagerEvents(HTMLFormElement* aForm) {
     } else {
       nsAutoString autocompleteValue;
       GetAutocomplete(autocompleteValue);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_input_is_username_or_webauthn_u16(
+              reinterpret_cast<const uint16_t*>(
+                  autocompleteValue.BeginReading()),
+              autocompleteValue.Length()) == 0) {
+        return;
+      }
+#else
       if (!autocompleteValue.EqualsASCII("username") &&
           !autocompleteValue.EqualsASCII("webauthn")) {
         return;
       }
+#endif
       target = GetComposedDoc();
     }
     eventType = u"DOMPossibleUsernameInputAdded"_ns;
@@ -6424,7 +6433,13 @@ HTMLInputElement::SubmitNamesValues(FormData* aFormData) {
   }
 
   if (mType == FormControlType::InputHidden &&
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_dom_input_is_charset_name_u16(
+          reinterpret_cast<const uint16_t*>(name.BeginReading()),
+          name.Length()) != 0) {
+#else
       name.LowerCaseEqualsLiteral("_charset_")) {
+#endif
     nsCString charset;
     aFormData->GetCharset(charset);
     return aFormData->AddNameValuePair(name, NS_ConvertASCIItoUTF16(charset));
@@ -7070,7 +7085,13 @@ Decimal HTMLInputElement::GetStep() const {
   nsAutoString stepStr;
   GetAttr(nsGkAtoms::step, stepStr);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_input_is_step_any_u16(
+          reinterpret_cast<const uint16_t*>(stepStr.BeginReading()),
+          stepStr.Length()) != 0) {
+#else
   if (stepStr.LowerCaseEqualsLiteral("any")) {
+#endif
     // The element can't suffer from step mismatch if there is no step.
     return kStepAny;
   }

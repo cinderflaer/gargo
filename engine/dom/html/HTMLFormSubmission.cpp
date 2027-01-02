@@ -4,6 +4,10 @@
 
 #include "HTMLFormSubmission.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <tuple>
 
 #include "HTMLFormElement.h"
@@ -180,6 +184,12 @@ nsresult FSURLEncoded::AddNameDirectoryPair(const nsAString& aName,
 
 void HandleMailtoSubject(nsCString& aPath) {
   // Walk through the string and see if we have a subject already.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t state = fb_dom_mailto_subject_state_u8(
+      reinterpret_cast<const uint8_t*>(aPath.BeginReading()), aPath.Length());
+  bool hasSubject = state == 2;
+  bool hasParams = state != 0;
+#else
   bool hasSubject = false;
   bool hasParams = false;
   int32_t paramSep = aPath.FindChar('?');
@@ -210,6 +220,7 @@ void HandleMailtoSubject(nsCString& aPath) {
 
     paramSep = nextParamSep;
   }
+#endif
 
   // If there is no subject, append a preformed subject to the mailto line
   if (!hasSubject) {

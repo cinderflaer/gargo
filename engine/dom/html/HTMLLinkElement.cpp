@@ -506,7 +506,14 @@ void HTMLLinkElement::
     // Per HTML spec, imagesrcset can substitute for href on image preloads.
     nsAutoString as;
     GetAttr(nsGkAtoms::as, as);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_link_is_image_as_u16(
+            reinterpret_cast<const uint16_t*>(as.BeginReading()),
+            as.Length()) == 0 ||
+        !HasAttr(nsGkAtoms::imagesrcset)) {
+#else
     if (!as.LowerCaseEqualsASCII("image") || !HasAttr(nsGkAtoms::imagesrcset)) {
+#endif
       return;
     }
   }
@@ -676,7 +683,14 @@ void HTMLLinkElement::UpdatePreload(nsAtom* aName, const nsAttrValue* aValue,
   if (!HasAttr(nsGkAtoms::href)) {
     nsAutoString as;
     GetAttr(nsGkAtoms::as, as);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_link_is_image_as_u16(
+            reinterpret_cast<const uint16_t*>(as.BeginReading()),
+            as.Length()) == 0 ||
+        !HasAttr(nsGkAtoms::imagesrcset)) {
+#else
     if (!as.LowerCaseEqualsASCII("image") || !HasAttr(nsGkAtoms::imagesrcset)) {
+#endif
       return;
     }
   }
