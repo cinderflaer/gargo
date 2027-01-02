@@ -287,7 +287,11 @@ nsObjectLoadingContent::OnStartRequest(nsIRequest* aRequest) {
   // process-switching DocumentChannel load. We should be able to pass down the
   // load to our inner listener, but should also make sure to update our local
   // state.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_olc2_type_doc(static_cast<uint32_t>(mType), static_cast<uint32_t>(ObjectType::Document)) != 0u) {
+#else
   if (mType == ObjectType::Document) {
+#endif
     if (!mFinalListener) {
       MOZ_ASSERT_UNREACHABLE(
           "Already is Document, but don't have final listener yet?");
@@ -319,7 +323,11 @@ nsObjectLoadingContent::OnStartRequest(nsIRequest* aRequest) {
   }
 
   // Otherwise we should be state loading, and call LoadObject with the channel
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_olc2_not_loading_1(static_cast<uint32_t>(mType), static_cast<uint32_t>(ObjectType::Loading)) != 0u) {
+#else
   if (mType != ObjectType::Loading) {
+#endif
     MOZ_ASSERT_UNREACHABLE("Should be type loading at this point");
     return NS_BINDING_ABORTED;
   }
@@ -507,7 +515,11 @@ nsObjectLoadingContent::AsyncOnChannelRedirect(
   if (mFinalListener) {
     nsCOMPtr<nsIChannelEventSink> sink(do_QueryInterface(mFinalListener));
     MOZ_RELEASE_ASSERT(sink, "mFinalListener isn't nsIChannelEventSink?");
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_olc2_not_doc_1(static_cast<uint32_t>(mType), static_cast<uint32_t>(ObjectType::Document)) != 0u) {
+#else
     if (mType != ObjectType::Document) {
+#endif
       MOZ_ASSERT_UNREACHABLE(
           "Not a DocumentChannel load, but we're getting a "
           "AsyncOnChannelRedirect with a mFinalListener?");
@@ -931,7 +943,11 @@ nsObjectLoadingContent::UpdateObjectParameters() {
            this));
       overrideChannelType = true;
     } else if (binaryChannelType && typeHint != ObjectType::Fallback) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_olc2_hint_doc(static_cast<uint32_t>(typeHint), static_cast<uint32_t>(ObjectType::Document)) != 0u) {
+#else
       if (typeHint == ObjectType::Document) {
+#endif
         if (imgLoader::SupportImageWithMimeType(newMime)) {
           LOG(
               ("OBJLC [%p]: Using type hint in favor of binary channel type "
@@ -1186,7 +1202,11 @@ nsresult nsObjectLoadingContent::LoadObject(bool aNotify, bool aForceLoad,
   // Security checks
   //
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_olc2_not_fallback(static_cast<uint32_t>(mType), static_cast<uint32_t>(ObjectType::Fallback)) != 0u) {
+#else
   if (mType != ObjectType::Fallback) {
+#endif
     bool allowLoad = true;
     int16_t contentPolicy = nsIContentPolicy::ACCEPT;
     // If mChannelLoaded is set we presumably already passed load policy
@@ -1334,7 +1354,11 @@ nsresult nsObjectLoadingContent::LoadObject(bool aNotify, bool aForceLoad,
     mType = ObjectType::Fallback;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_olc2_is_fallback(static_cast<uint32_t>(mType), static_cast<uint32_t>(ObjectType::Fallback)) != 0u) {
+#else
   if (mType == ObjectType::Fallback) {
+#endif
     LOG(("OBJLC [%p]: Switching to fallback state", this));
     MOZ_ASSERT(!mFrameLoader, "switched to fallback but also loaded something");
 
@@ -1774,7 +1798,11 @@ nsObjectLoadingContent::UpgradeLoadToDocument(
   }
 
   // We should be state loading.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_olc2_not_loading_2(static_cast<uint32_t>(mType), static_cast<uint32_t>(ObjectType::Loading)) != 0u) {
+#else
   if (mType != ObjectType::Loading) {
+#endif
     MOZ_ASSERT_UNREACHABLE("Should be type loading at this point");
     return NS_BINDING_ABORTED;
   }
@@ -1944,7 +1972,11 @@ nsObjectLoadingContent::GetPermissionsPolicyDefaultOrigin(nsINode* aNode) {
 }
 
 void nsObjectLoadingContent::RefreshPermissionsPolicy() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_olc2_not_doc_2(static_cast<uint32_t>(mType), static_cast<uint32_t>(ObjectType::Document)) != 0u) {
+#else
   if (mType != ObjectType::Document) {
+#endif
     return;
   }
 

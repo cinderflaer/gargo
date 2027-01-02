@@ -264,11 +264,19 @@ void nsImageLoadingContent::Notify(imgIRequest* aRequest, int32_t aType,
                  aRequest == loadData.mPendingRequest,
              "Forgot to cancel a previous request?");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ilc2_is_animated(static_cast<uint32_t>(aType), static_cast<uint32_t>(imgINotificationObserver::IS_ANIMATED)) != 0u) {
+#else
   if (aType == imgINotificationObserver::IS_ANIMATED) {
+#endif
     return OnImageIsAnimated(aRequest);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ilc2_unlocked_draw(static_cast<uint32_t>(aType), static_cast<uint32_t>(imgINotificationObserver::UNLOCKED_DRAW)) != 0u) {
+#else
   if (aType == imgINotificationObserver::UNLOCKED_DRAW) {
+#endif
     return OnUnlockedDraw();
   }
 
@@ -291,7 +299,11 @@ void nsImageLoadingContent::Notify(imgIRequest* aRequest, int32_t aType,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ilc2_load_complete(static_cast<uint32_t>(aType), static_cast<uint32_t>(imgINotificationObserver::LOAD_COMPLETE)) != 0u) {
+#else
   if (aType == imgINotificationObserver::LOAD_COMPLETE) {
+#endif
     uint32_t reqStatus;
     aRequest->GetImageStatus(&reqStatus);
     /* triage STATUS_ERROR */
@@ -319,7 +331,11 @@ void nsImageLoadingContent::Notify(imgIRequest* aRequest, int32_t aType,
     MaybeResolveDecodePromises();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ilc2_decode_complete(static_cast<uint32_t>(aType), static_cast<uint32_t>(imgINotificationObserver::DECODE_COMPLETE)) != 0u) {
+#else
   if (aType == imgINotificationObserver::DECODE_COMPLETE) {
+#endif
     nsCOMPtr<imgIContainer> container;
     aRequest->GetImage(getter_AddRefs(container));
     if (container) {
@@ -559,10 +575,18 @@ void nsImageLoadingContent::MaybeResolveDecodePromises() {
                    imgIContainer::FLAG_AVOID_REDECODE_FOR_SIZE;
   imgIContainer::DecodeResult decodeResult =
       loadData.mCurrentRequest->RequestDecodeWithResult(flags);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ilc2_decode_req(static_cast<uint32_t>(decodeResult), static_cast<uint32_t>(imgIContainer::DECODE_REQUESTED)) != 0u) {
+#else
   if (decodeResult == imgIContainer::DECODE_REQUESTED) {
+#endif
     return;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ilc2_decode_req_fail(static_cast<uint32_t>(decodeResult), static_cast<uint32_t>(imgIContainer::DECODE_REQUEST_FAILED)) != 0u) {
+#else
   if (decodeResult == imgIContainer::DECODE_REQUEST_FAILED) {
+#endif
     RejectDecodePromises(NS_ERROR_DOM_IMAGE_BROKEN);
     return;
   }
@@ -1303,7 +1327,11 @@ nsresult nsImageLoadingContent::LoadImage(nsIURI* aNewURI, bool aForce,
       mUseUrgentStartForChannel, /* aLinkPreload */ false,
       /* aEarlyHintPreloaderId */ 0, fetchPriority);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ilc2_not_prio_auto(static_cast<uint32_t>(fetchPriority), static_cast<uint32_t>(FetchPriority::Auto)) != 0u) {
+#else
   if (fetchPriority != FetchPriority::Auto) {
+#endif
     aDocument->SetPageloadEventFeature(
         performance::pageload_event::DocumentFeature::FETCH_PRIORITY_IMAGES);
   }
@@ -1543,7 +1571,11 @@ CSSIntSize nsImageLoadingContent::NaturalSize(
   }
 
   ImageResolution resolution = image->GetResolution();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ilc2_density_corr_yes(static_cast<uint32_t>(aDensityCorrection), static_cast<uint32_t>(DoDensityCorrection::Yes)) != 0u) {
+#else
   if (aDensityCorrection == DoDensityCorrection::Yes) {
+#endif
     // NOTE(emilio): What we implement here matches the image-set() spec, but
     // it's unclear whether this is the right thing to do, see
     // https://github.com/whatwg/html/pull/5574#issuecomment-826335244.

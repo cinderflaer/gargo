@@ -570,7 +570,11 @@ void WebTransport::ResolveWaitingConnection(
   // https://w3c.github.io/webtransport/#webtransport-constructor
   // Step 17 of  initialize WebTransport over HTTP
   // Step 17.1 If transport.[[State]] is not "connecting":
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wt2_not_conn(static_cast<uint32_t>(mState), static_cast<uint32_t>(WebTransportState::CONNECTING)) != 0u) {
+#else
   if (mState != WebTransportState::CONNECTING) {
+#endif
     // Step 17.1.1: In parallel, terminate session.
     // Step 17.1.2: abort these steps
     // Cleanup should have been called, which means Ready has been rejected
@@ -727,7 +731,11 @@ already_AddRefed<Promise> WebTransport::GetStats(ErrorResult& aError) {
 
   // Step 3: If transport.[[State]] is "failed", reject p with an
   // InvalidStateError and abort these steps.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wt2_state_failed(static_cast<uint32_t>(mState), static_cast<uint32_t>(WebTransportState::FAILED)) != 0u) {
+#else
   if (mState == WebTransportState::FAILED) {
+#endif
     promise->MaybeRejectWithInvalidStateError("WebTransport failed");
     return promise.forget();
   }
@@ -754,7 +762,11 @@ already_AddRefed<Promise> WebTransport::GetStats(ErrorResult& aError) {
   // implementation-defined; this implementation caches stats when close()
   // completes (see Close()) or when the connection is closed remotely (see
   // RemoteClosed()).
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wt2_state_closed(static_cast<uint32_t>(mState), static_cast<uint32_t>(WebTransportState::CLOSED)) != 0u) {
+#else
   if (mState == WebTransportState::CLOSED) {
+#endif
     LOG(("GetStats: state is CLOSED, hasCachedStats=%d",
          mCachedStats.isSome()));
     RefPtr<Promise> p = promise;
@@ -792,7 +804,11 @@ already_AddRefed<Promise> WebTransport::GetStats(ErrorResult& aError) {
   // [[Ready]] settles (and rejects if connecting fails). The resolve step is a
   // network task queued after the connecting state change (spec step 4.1/4.6),
   // so racing it against [[Ready]] must observe ready first.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wt2_state_conn_1(static_cast<uint32_t>(mState), static_cast<uint32_t>(WebTransportState::CONNECTING)) != 0u) {
+#else
   if (mState == WebTransportState::CONNECTING) {
+#endif
     mReady->AddCallbacksWithCycleCollectedArgs(
         [](JSContext*, JS::Handle<JS::Value>, ErrorResult&, WebTransport* aSelf,
            Promise* aPromise) { aSelf->SendGetStatsRequest(aPromise); },
@@ -926,7 +942,11 @@ already_AddRefed<Promise> WebTransport::ExportKeyingMaterial(
   // The parent can only export once the session is established, so while
   // "connecting" defer the request until [[Ready]] settles; a rejected
   // [[Ready]] means the state became "failed".
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wt2_state_conn_2(static_cast<uint32_t>(mState), static_cast<uint32_t>(WebTransportState::CONNECTING)) != 0u) {
+#else
   if (mState == WebTransportState::CONNECTING) {
+#endif
     mReady->AddCallbacksWithCycleCollectedArgs(
         [labelData = CopyableTArray<uint8_t>(std::move(labelData)),
          contextData = CopyableTArray<uint8_t>(std::move(contextData)),
@@ -1205,7 +1225,11 @@ void WebTransport::Close(const WebTransportCloseInfo& aOptions,
     return;
   }
   // Step 3: If transport.[[State]] is "connecting":
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wt2_state_conn_3(static_cast<uint32_t>(mState), static_cast<uint32_t>(WebTransportState::CONNECTING)) != 0u) {
+#else
   if (mState == WebTransportState::CONNECTING) {
+#endif
     // Step 3.1: Let error be the result of creating a WebTransportError with
     // "session".
     RefPtr<WebTransportError> error = new WebTransportError(

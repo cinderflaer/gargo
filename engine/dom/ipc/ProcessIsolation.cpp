@@ -774,7 +774,11 @@ Result<NavigationIsolationOptions, nsresult> IsolationOptionsForNavigation(
 
   // In the about:reader special case, we want to fetch the relevant information
   // from the URI, an then treat it as a normal web content load.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_pi2_about_reader_1(static_cast<uint32_t>(behavior), static_cast<uint32_t>(IsolationBehavior::AboutReader)) != 0u) {
+#else
   if (behavior == IsolationBehavior::AboutReader) {
+#endif
     if (RefPtr<BasePrincipal> readerURIPrincipal = GetAboutReaderURLPrincipal(
             aChannelCreationURI, resultOrPrecursor->OriginAttributesRef())) {
       MOZ_LOG(gProcessIsolationLog, LogLevel::Verbose,
@@ -809,7 +813,11 @@ Result<NavigationIsolationOptions, nsresult> IsolationOptionsForNavigation(
   // If we're loading an error page on android, it must complete within the same
   // process as the errored page load would complete in due to code expecting
   // that behavior. See bug 1673763.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_pi2_is_load_err_page(static_cast<uint32_t>(aLoadStateLoadType), static_cast<uint32_t>(LOAD_ERROR_PAGE)) != 0u) {
+#else
   if (aLoadStateLoadType == LOAD_ERROR_PAGE) {
+#endif
     MOZ_LOG(gProcessIsolationLog, LogLevel::Verbose,
             ("Using ErrorPage behavior for android error page load"));
     behavior = IsolationBehavior::ErrorPage;
@@ -818,8 +826,16 @@ Result<NavigationIsolationOptions, nsresult> IsolationOptionsForNavigation(
 
   // Redirect `ErrorPage` loads into a shared web remote type unless triggered
   // by `aCurrentRemoteType` and loaded with `LOAD_ERROR_PAGE`.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_pi2_is_err_page_1(static_cast<uint32_t>(behavior), static_cast<uint32_t>(IsolationBehavior::ErrorPage)) != 0u) {
+#else
   if (behavior == IsolationBehavior::ErrorPage) {
+#endif
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_pi2_not_load_err_page(static_cast<uint32_t>(aLoadStateLoadType), static_cast<uint32_t>(LOAD_ERROR_PAGE)) != 0u) {
+#else
     if (aLoadStateLoadType != LOAD_ERROR_PAGE) {
+#endif
       MOZ_LOG(
           gProcessIsolationLog, LogLevel::Verbose,
           ("ErrorPage load without LOAD_ERROR_PAGE, forcing web remote type"));
@@ -881,7 +897,11 @@ Result<NavigationIsolationOptions, nsresult> IsolationOptionsForNavigation(
   // Do a second run of `GetIsolationBehavior`, this time using the
   // principal's URI to handle additional special cases such as the file and
   // privilegedmozilla content process.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_pi2_is_web_content_1(static_cast<uint32_t>(behavior), static_cast<uint32_t>(IsolationBehavior::WebContent)) != 0u) {
+#else
   if (behavior == IsolationBehavior::WebContent) {
+#endif
     if (resultOrPrecursor->IsSystemPrincipal()) {
       // We're loading something with a system principal which isn't caught in
       // one of our other edge-cases. If the load started in the parent process,
@@ -978,7 +998,11 @@ Result<NavigationIsolationOptions, nsresult> IsolationOptionsForNavigation(
   }
 
   // If the load has any special remote type handling, do so at this point.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_pi2_not_web_content_1(static_cast<uint32_t>(behavior), static_cast<uint32_t>(IsolationBehavior::WebContent)) != 0u) {
+#else
   if (behavior != IsolationBehavior::WebContent) {
+#endif
     options.mRemoteType = MOZ_TRY(SpecialBehaviorRemoteType(
         behavior, aCurrentRemoteType, aParentWindow, originAttributes));
 
@@ -1283,7 +1307,11 @@ Result<WorkerIsolationOptions, nsresult> IsolationOptionsForWorker(
     return Err(NS_ERROR_FAILURE);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_pi2_not_web_content_2(static_cast<uint32_t>(behavior), static_cast<uint32_t>(IsolationBehavior::WebContent)) != 0u) {
+#else
   if (behavior != IsolationBehavior::WebContent) {
+#endif
     options.mRemoteType = MOZ_TRY(
         SpecialBehaviorRemoteType(behavior, preferredRemoteType, nullptr,
                                   resultOrPrecursor->OriginAttributesRef()));
@@ -1457,7 +1485,11 @@ Result<RemoteType, nsresult> PredictRemoteTypeForURI(
   // Note that this may resolve a non-content,non-null principal for a blob URI.
   nsCOMPtr<nsIPrincipal> principal =
       BasePrincipal::CreateContentPrincipal(uri, aOriginAttributes);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_pi2_about_reader_2(static_cast<uint32_t>(behavior), static_cast<uint32_t>(IsolationBehavior::AboutReader)) != 0u) {
+#else
   if (behavior == IsolationBehavior::AboutReader) {
+#endif
     if (nsCOMPtr<nsIPrincipal> readerURIPrincipal =
             GetAboutReaderURLPrincipal(uri, aOriginAttributes)) {
       MOZ_LOG(gProcessIsolationLog, LogLevel::Verbose,
@@ -1468,7 +1500,11 @@ Result<RemoteType, nsresult> PredictRemoteTypeForURI(
     behavior = IsolationBehavior::WebContent;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_pi2_is_err_page_2(static_cast<uint32_t>(behavior), static_cast<uint32_t>(IsolationBehavior::ErrorPage)) != 0u) {
+#else
   if (behavior == IsolationBehavior::ErrorPage) {
+#endif
     MOZ_LOG(gProcessIsolationLog, LogLevel::Verbose,
             ("predicting shared web remote type for error page load"));
     behavior = IsolationBehavior::ForceWebRemoteType;
@@ -1476,7 +1512,11 @@ Result<RemoteType, nsresult> PredictRemoteTypeForURI(
 
   // Perform a second pass with GetIsolationBehavior now using the principal
   // URI, and after having resolved things like about:reader URIs.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_pi2_is_web_content_2(static_cast<uint32_t>(behavior), static_cast<uint32_t>(IsolationBehavior::WebContent)) != 0u) {
+#else
   if (behavior == IsolationBehavior::WebContent) {
+#endif
     if (principal->IsSystemPrincipal()) {
       // This should only be possible for a blob URI at this point. Force it to
       // a web content process.
@@ -1496,7 +1536,11 @@ Result<RemoteType, nsresult> PredictRemoteTypeForURI(
            OriginString(principal).get()));
 
   // If we have a special behaviour RemoteType, return it.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_pi2_not_web_content_3(static_cast<uint32_t>(behavior), static_cast<uint32_t>(IsolationBehavior::WebContent)) != 0u) {
+#else
   if (behavior != IsolationBehavior::WebContent) {
+#endif
     RemoteType remoteType = MOZ_TRY(SpecialBehaviorRemoteType(
         behavior, aPreferredRemoteType, nullptr, aOriginAttributes));
 

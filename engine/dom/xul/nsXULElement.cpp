@@ -1061,12 +1061,20 @@ bool nsXULElement::IsInteractiveHTMLContent() const {
 NS_IMPL_CYCLE_COLLECTION_CLASS(nsXULPrototypeNode)
 
 NS_IMPL_CYCLE_COLLECTION_UNLINK_BEGIN(nsXULPrototypeNode)
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xul2_type_elem_1(static_cast<uint32_t>(tmp->mType), static_cast<uint32_t>(nsXULPrototypeNode::eType_Element)) != 0u) {
+#else
   if (tmp->mType == nsXULPrototypeNode::eType_Element) {
+#endif
     static_cast<nsXULPrototypeElement*>(tmp)->Unlink();
   }
 NS_IMPL_CYCLE_COLLECTION_UNLINK_END
 NS_IMPL_CYCLE_COLLECTION_TRAVERSE_BEGIN(nsXULPrototypeNode)
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xul2_type_elem_2(static_cast<uint32_t>(tmp->mType), static_cast<uint32_t>(nsXULPrototypeNode::eType_Element)) != 0u) {
+#else
   if (tmp->mType == nsXULPrototypeNode::eType_Element) {
+#endif
     nsXULPrototypeElement* elem = static_cast<nsXULPrototypeElement*>(tmp);
     NS_CYCLE_COLLECTION_NOTE_EDGE_NAME(cb, "mNodeInfo");
     cb.NoteNativeChild(elem->mNodeInfo,
@@ -1473,8 +1481,16 @@ static nsresult WriteStencil(nsIObjectOutputStream* aStream,
 
   JS::DestroyFrontendContext(fc);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xul2_not_trans_ok_1(static_cast<uint32_t>(code), static_cast<uint32_t>(JS::TranscodeResult::Ok)) != 0u) {
+#else
   if (code != JS::TranscodeResult::Ok) {
+#endif
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_xul2_trans_throw_1(static_cast<uint32_t>(code), static_cast<uint32_t>(JS::TranscodeResult::Throw)) != 0u) {
+#else
     if (code == JS::TranscodeResult::Throw) {
+#endif
       return NS_ERROR_OUT_OF_MEMORY;
     }
 
@@ -1530,8 +1546,16 @@ static nsresult ReadStencil(nsIObjectInputStream* aStream, JSContext* aCx,
     JS::TranscodeResult code;
     RefPtr<JS::Stencil> stencil;
     code = JS::DecodeStencil(aCx, aOptions, range, getter_AddRefs(stencil));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_xul2_not_trans_ok_2(static_cast<uint32_t>(code), static_cast<uint32_t>(JS::TranscodeResult::Ok)) != 0u) {
+#else
     if (code != JS::TranscodeResult::Ok) {
+#endif
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_xul2_trans_throw_2(static_cast<uint32_t>(code), static_cast<uint32_t>(JS::TranscodeResult::Throw)) != 0u) {
+#else
       if (code == JS::TranscodeResult::Throw) {
+#endif
         JS_ClearPendingException(aCx);
         return NS_ERROR_OUT_OF_MEMORY;
       }

@@ -280,12 +280,20 @@ Nullable<double> ReadableByteStreamControllerGetDesiredSize(
   ReadableStream::ReaderState state = aController->Stream()->State();
 
   // Step 2.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_rbsc2_state_errored(static_cast<uint32_t>(state), static_cast<uint32_t>(ReadableStream::ReaderState::Errored)) != 0u) {
+#else
   if (state == ReadableStream::ReaderState::Errored) {
+#endif
     return nullptr;
   }
 
   // Step 3.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_rbsc2_state_closed_1(static_cast<uint32_t>(state), static_cast<uint32_t>(ReadableStream::ReaderState::Closed)) != 0u) {
+#else
   if (state == ReadableStream::ReaderState::Closed) {
+#endif
     return 0.0;
   }
 
@@ -1573,7 +1581,11 @@ void ReadableByteStreamControllerRespondInternal(
   auto state = aController->Stream()->State();
 
   // Step 5.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_rbsc2_state_closed_2(static_cast<uint32_t>(state), static_cast<uint32_t>(ReadableStream::ReaderState::Closed)) != 0u) {
+#else
   if (state == ReadableStream::ReaderState::Closed) {
+#endif
     // Step 5.1
     MOZ_ASSERT(aBytesWritten == 0);
 
@@ -1616,7 +1628,11 @@ void ReadableByteStreamControllerRespond(
   auto state = aController->Stream()->State();
 
   // Step 4.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_rbsc2_state_closed_3(static_cast<uint32_t>(state), static_cast<uint32_t>(ReadableStream::ReaderState::Closed)) != 0u) {
+#else
   if (state == ReadableStream::ReaderState::Closed) {
+#endif
     // Step 4.1
     if (aBytesWritten != 0) {
       aRv.ThrowTypeError("bytesWritten not zero on closed stream");
@@ -1683,7 +1699,11 @@ void ReadableByteStreamControllerRespondWithNewView(
   ReadableStream::ReaderState state = aController->Stream()->State();
 
   // Step 5.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_rbsc2_state_closed_4(static_cast<uint32_t>(state), static_cast<uint32_t>(ReadableStream::ReaderState::Closed)) != 0u) {
+#else
   if (state == ReadableStream::ReaderState::Closed) {
+#endif
     // Step 5.1
     if (JS_GetArrayBufferViewByteLength(aView) != 0) {
       aRv.ThrowTypeError("View has non-zero length in closed stream");

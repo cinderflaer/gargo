@@ -1714,7 +1714,11 @@ nsresult EventSourceImpl::ParseCharacter(char16_t aChr) {
       break;
 
     case PARSE_STATE_BEGIN_OF_STREAM:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_evs2_is_cr_1(static_cast<uint32_t>(aChr), static_cast<uint32_t>(CR_CHAR)) != 0u) {
+#else
       if (aChr == CR_CHAR) {
+#endif
         mStatus = PARSE_STATE_CR_CHAR;
       } else if (aChr == LF_CHAR) {
         mStatus = PARSE_STATE_BEGIN_OF_LINE;
@@ -1727,7 +1731,11 @@ nsresult EventSourceImpl::ParseCharacter(char16_t aChr) {
       break;
 
     case PARSE_STATE_CR_CHAR:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_evs2_is_cr_2(static_cast<uint32_t>(aChr), static_cast<uint32_t>(CR_CHAR)) != 0u) {
+#else
       if (aChr == CR_CHAR) {
+#endif
         rv = DispatchCurrentMessageEvent();  // there is an empty line (CRCR)
         NS_ENSURE_SUCCESS(rv, rv);
       } else if (aChr == LF_CHAR) {
@@ -1742,7 +1750,11 @@ nsresult EventSourceImpl::ParseCharacter(char16_t aChr) {
       break;
 
     case PARSE_STATE_COMMENT:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_evs2_is_cr_3(static_cast<uint32_t>(aChr), static_cast<uint32_t>(CR_CHAR)) != 0u) {
+#else
       if (aChr == CR_CHAR) {
+#endif
         mStatus = PARSE_STATE_CR_CHAR;
       } else if (aChr == LF_CHAR) {
         mStatus = PARSE_STATE_BEGIN_OF_LINE;
@@ -1751,7 +1763,11 @@ nsresult EventSourceImpl::ParseCharacter(char16_t aChr) {
       break;
 
     case PARSE_STATE_FIELD_NAME:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_evs2_is_cr_4(static_cast<uint32_t>(aChr), static_cast<uint32_t>(CR_CHAR)) != 0u) {
+#else
       if (aChr == CR_CHAR) {
+#endif
         rv = SetFieldAndClear();
         NS_ENSURE_SUCCESS(rv, rv);
 
@@ -1770,7 +1786,11 @@ nsresult EventSourceImpl::ParseCharacter(char16_t aChr) {
       break;
 
     case PARSE_STATE_FIRST_CHAR_OF_FIELD_VALUE:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_evs2_is_cr_5(static_cast<uint32_t>(aChr), static_cast<uint32_t>(CR_CHAR)) != 0u) {
+#else
       if (aChr == CR_CHAR) {
+#endif
         rv = SetFieldAndClear();
         NS_ENSURE_SUCCESS(rv, rv);
 
@@ -1790,7 +1810,11 @@ nsresult EventSourceImpl::ParseCharacter(char16_t aChr) {
       break;
 
     case PARSE_STATE_FIELD_VALUE:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_evs2_is_cr_6(static_cast<uint32_t>(aChr), static_cast<uint32_t>(CR_CHAR)) != 0u) {
+#else
       if (aChr == CR_CHAR) {
+#endif
         rv = SetFieldAndClear();
         NS_ENSURE_SUCCESS(rv, rv);
 
@@ -1819,7 +1843,11 @@ nsresult EventSourceImpl::ParseCharacter(char16_t aChr) {
       break;
 
     case PARSE_STATE_IGNORE_FIELD_VALUE:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_evs2_is_cr_7(static_cast<uint32_t>(aChr), static_cast<uint32_t>(CR_CHAR)) != 0u) {
+#else
       if (aChr == CR_CHAR) {
+#endif
         mStatus = PARSE_STATE_CR_CHAR;
       } else if (aChr == LF_CHAR) {
         mStatus = PARSE_STATE_BEGIN_OF_LINE;
@@ -1827,7 +1855,11 @@ nsresult EventSourceImpl::ParseCharacter(char16_t aChr) {
       break;
 
     case PARSE_STATE_BEGIN_OF_LINE:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_evs2_is_cr_8(static_cast<uint32_t>(aChr), static_cast<uint32_t>(CR_CHAR)) != 0u) {
+#else
       if (aChr == CR_CHAR) {
+#endif
         rv = DispatchCurrentMessageEvent();  // there is an empty line
         NS_ENSURE_SUCCESS(rv, rv);
 

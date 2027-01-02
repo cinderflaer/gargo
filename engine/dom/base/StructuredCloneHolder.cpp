@@ -1203,14 +1203,22 @@ JSObject* StructuredCloneHolder::CustomReadHandler(
     return ReadInputStream(aCx, aIndex, this);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sch2_tag_bc(static_cast<uint32_t>(aTag), static_cast<uint32_t>(SCTAG_DOM_BROWSING_CONTEXT)) != 0u) {
+#else
   if (aTag == SCTAG_DOM_BROWSING_CONTEXT) {
+#endif
     if (!CheckExposedGlobals(aCx, global, GlobalNames::Window)) {
       return nullptr;
     }
     return BrowsingContext::ReadStructuredClone(aCx, aReader, this);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sch2_tag_cloned_err(static_cast<uint32_t>(aTag), static_cast<uint32_t>(SCTAG_DOM_CLONED_ERROR_OBJECT)) != 0u) {
+#else
   if (aTag == SCTAG_DOM_CLONED_ERROR_OBJECT) {
+#endif
     if (!CheckExposedGlobals(aCx, global, sWindowOrWorker)) {
       return nullptr;
     }
@@ -1489,7 +1497,11 @@ StructuredCloneHolder::CustomReadTransferHandler(
 
   nsIGlobalObject* nativeGlobal = xpc::NativeGlobal(global);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sch2_tag_msgport_1(static_cast<uint32_t>(aTag), static_cast<uint32_t>(SCTAG_DOM_MAP_MESSAGEPORT)) != 0u) {
+#else
   if (aTag == SCTAG_DOM_MAP_MESSAGEPORT) {
+#endif
     if (!CheckExposedGlobals(
             aCx, global,
             sWindowOrWorker | GlobalNames::AudioWorkletGlobalScope)) {
@@ -1559,7 +1571,11 @@ StructuredCloneHolder::CustomReadTransferHandler(
     return true;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sch2_tag_rstream(static_cast<uint32_t>(aTag), static_cast<uint32_t>(SCTAG_DOM_READABLESTREAM)) != 0u) {
+#else
   if (aTag == SCTAG_DOM_READABLESTREAM) {
+#endif
 #ifdef FUZZING
     if (aExtraData >= mPortIdentifiers.Length()) {
       return false;
@@ -1574,7 +1590,11 @@ StructuredCloneHolder::CustomReadTransferHandler(
                                            aReturnObject);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sch2_tag_wstream(static_cast<uint32_t>(aTag), static_cast<uint32_t>(SCTAG_DOM_WRITABLESTREAM)) != 0u) {
+#else
   if (aTag == SCTAG_DOM_WRITABLESTREAM) {
+#endif
 #ifdef FUZZING
     if (aExtraData >= mPortIdentifiers.Length()) {
       return false;
@@ -1589,7 +1609,11 @@ StructuredCloneHolder::CustomReadTransferHandler(
                                            aReturnObject);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sch2_tag_tstream_1(static_cast<uint32_t>(aTag), static_cast<uint32_t>(SCTAG_DOM_TRANSFORMSTREAM)) != 0u) {
+#else
   if (aTag == SCTAG_DOM_TRANSFORMSTREAM) {
+#endif
 #ifdef FUZZING
     if (aExtraData + 1 >= mPortIdentifiers.Length()) {
       return false;
@@ -1930,7 +1954,11 @@ void StructuredCloneHolder::CustomFreeTransferHandler(
     uint64_t aExtraData) {
   MOZ_ASSERT(mSupportsTransferring);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sch2_tag_msgport_2(static_cast<uint32_t>(aTag), static_cast<uint32_t>(SCTAG_DOM_MAP_MESSAGEPORT)) != 0u) {
+#else
   if (aTag == SCTAG_DOM_MAP_MESSAGEPORT) {
+#endif
     MOZ_ASSERT(!aContent);
     if (aExtraData >= mPortIdentifiers.Length()) {
       return;
@@ -1965,7 +1993,11 @@ void StructuredCloneHolder::CustomFreeTransferHandler(
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sch2_tag_tstream_2(static_cast<uint32_t>(aTag), static_cast<uint32_t>(SCTAG_DOM_TRANSFORMSTREAM)) != 0u) {
+#else
   if (aTag == SCTAG_DOM_TRANSFORMSTREAM) {
+#endif
     MOZ_ASSERT(!aContent);
     if (aExtraData + 1 >= mPortIdentifiers.Length()) {
       return;
@@ -2127,7 +2159,11 @@ bool StructuredCloneHolder::TakeTransferredPortsAsSequence(
 void StructuredCloneHolder::SameProcessScopeRequired(
     bool* aSameProcessScopeRequired) {
   MOZ_ASSERT(aSameProcessScopeRequired);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sch2_scope_unknown(static_cast<uint32_t>(mStructuredCloneScope), static_cast<uint32_t>(StructuredCloneScope::UnknownDestination)) != 0u) {
+#else
   if (mStructuredCloneScope == StructuredCloneScope::UnknownDestination) {
+#endif
     mStructuredCloneScope = StructuredCloneScope::SameProcess;
     *aSameProcessScopeRequired = true;
   }
