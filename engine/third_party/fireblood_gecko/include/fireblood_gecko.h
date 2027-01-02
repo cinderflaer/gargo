@@ -41210,6 +41210,58 @@ int32_t fb_media_dsh16_is_discard_layout_no_store(int32_t has_chan, int32_t no_s
 int32_t fb_media_dsh16_is_orig_attrs_invalid(int32_t is_obj, int32_t init_ok);
 int32_t fb_media_dsh16_is_get_is_navigating_id(int32_t eq_nav_id, int32_t checking_sh);
 
+/* GARGO XPCOM/Parser/Intl Wave 80 (nsLocalFileUnix lfu2_*): */
+uint8_t fb_xpcom_lfu2_cdir_create_failed(uint32_t rv);
+uint8_t fb_xpcom_lfu2_cdir_leaf_failed(uint32_t rv);
+uint8_t fb_xpcom_lfu2_cdir_append_failed(uint32_t rv);
+uint8_t fb_xpcom_lfu2_cdir_exists2_failed(uint32_t rv);
+uint8_t fb_xpcom_lfu2_cdir_create2_failed(uint32_t rv);
+uint8_t fb_xpcom_lfu2_cdir_ent_link_failed(uint32_t rv);
+uint8_t fb_xpcom_lfu2_cdir_ent_dir_failed(uint32_t rv);
+uint8_t fb_xpcom_lfu2_cdir_is_real_dir(uint8_t is_dir, uint8_t is_link);
+uint8_t fb_xpcom_lfu2_cdir_ent_oom(uint32_t rv, uint32_t oom_rv);
+uint8_t fb_xpcom_lfu2_cdir_clone_ok(uint32_t rv);
+uint8_t fb_xpcom_lfu2_copy_bytes_neg(int32_t n);
+uint8_t fb_xpcom_lfu2_copy_read_neg(int32_t n);
+uint8_t fb_xpcom_lfu2_copy_not_eintr(int64_t n, int32_t err, int32_t eintr);
+uint8_t fb_xpcom_lfu2_copy_fstat_failed(int32_t rc);
+uint8_t fb_xpcom_lfu2_copy_rem_bytes(int64_t rem);
+uint8_t fb_xpcom_lfu2_copy_read_pos(int32_t n);
+uint8_t fb_xpcom_lfu2_copy_wrote_pos(int64_t n);
+uint8_t fb_xpcom_lfu2_ct_parent_failed(uint32_t rv);
+uint8_t fb_xpcom_lfu2_ct_app_name_failed(uint32_t rv);
+uint8_t fb_xpcom_lfu2_ct_leaf_failed(uint32_t rv);
+uint8_t fb_xpcom_lfu2_ct_app_leaf_failed(uint32_t rv);
+uint8_t fb_xpcom_lfu2_ct_copydir_failed(uint32_t rv);
+uint8_t fb_xpcom_lfu2_ct_target_failed(uint32_t rv);
+uint8_t fb_xpcom_lfu2_ct_perms_failed(uint32_t rv);
+uint8_t fb_xpcom_lfu2_ct_create_failed(uint32_t rv);
+uint8_t fb_xpcom_lfu2_ct_special_failed(uint32_t rv);
+uint8_t fb_xpcom_lfu2_ct_open_failed(uint32_t rv);
+uint8_t fb_xpcom_lfu2_ct_saved_copy_fail(uint32_t rv);
+uint8_t fb_xpcom_lfu2_ct_ftrunc_ok(int32_t rc);
+uint8_t fb_xpcom_lfu2_ct_close_new_fail(int32_t rc);
+uint8_t fb_xpcom_lfu2_ct_close_old_fail(int32_t rc);
+uint8_t fb_xpcom_lfu2_ct_err_not_ok(uint32_t rv);
+uint8_t fb_xpcom_lfu2_mv_target_failed(uint32_t rv);
+uint8_t fb_xpcom_lfu2_mv_rename_failed(int32_t rc);
+uint8_t fb_xpcom_lfu2_perm_stat_failed(uint32_t rv);
+uint8_t fb_xpcom_lfu2_perm_lstat_failed(int32_t rc);
+uint8_t fb_xpcom_lfu2_perm_chmod_ok(int32_t rc);
+uint8_t fb_xpcom_lfu2_fsize_stat_failed(uint32_t rv);
+uint8_t fb_xpcom_lfu2_fsize_not_dir(uint32_t mode);
+uint8_t fb_xpcom_lfu2_fsize_lstat_failed(int32_t rc);
+uint8_t fb_xpcom_lfu2_trunc_failed(int32_t rc);
+uint8_t fb_xpcom_lfu2_contains_eq_zero(int32_t cmp);
+uint8_t fb_xpcom_lfu2_contains_sep(uint8_t ch);
+uint8_t fb_xpcom_lfu2_rlink_neg(int64_t n);
+uint8_t fb_xpcom_lfu2_rlink_fits(uint64_t written, uint64_t cap);
+uint64_t fb_xpcom_lfu2_rlink_double_cap(uint64_t cap);
+uint8_t fb_xpcom_lfu2_tgt_readlink_fail(uint32_t rv);
+uint8_t fb_xpcom_lfu2_tgt_lstat_fail(int32_t rc);
+uint8_t fb_xpcom_lfu2_tgt_not_lnk(uint32_t mode);
+uint8_t fb_xpcom_lfu2_dirent_create_fail(uint32_t rv);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

@@ -1119,26 +1119,61 @@ nsresult nsLocalFile::CopyDirectoryTo(nsIFile* aNewParent) {
   uint32_t createPerms = oldPerms | S_IRWXU;
 #endif
   if (!dirCheck) {
-    if (NS_FAILED(rv = aNewParent->Create(DIRECTORY_TYPE, createPerms))) {
+    rv = aNewParent->Create(DIRECTORY_TYPE, createPerms);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lfu2_cdir_create_failed(static_cast<uint32_t>(rv)) != 0) {
       return rv;
     }
+#else
+    if (NS_FAILED(rv)) {
+      return rv;
+    }
+#endif
   } else {  // dir exists lets try to use leaf
     nsAutoCString leafName;
-    if (NS_FAILED(rv = GetNativeLeafName(leafName))) {
+    rv = GetNativeLeafName(leafName);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lfu2_cdir_leaf_failed(static_cast<uint32_t>(rv)) != 0) {
       return rv;
     }
-    if (NS_FAILED(rv = aNewParent->AppendNative(leafName))) {
+#else
+    if (NS_FAILED(rv)) {
       return rv;
     }
-    if (NS_FAILED(rv = aNewParent->Exists(&dirCheck))) {
+#endif
+    rv = aNewParent->AppendNative(leafName);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lfu2_cdir_append_failed(static_cast<uint32_t>(rv)) != 0) {
       return rv;
     }
+#else
+    if (NS_FAILED(rv)) {
+      return rv;
+    }
+#endif
+    rv = aNewParent->Exists(&dirCheck);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lfu2_cdir_exists2_failed(static_cast<uint32_t>(rv)) != 0) {
+      return rv;
+    }
+#else
+    if (NS_FAILED(rv)) {
+      return rv;
+    }
+#endif
     if (dirCheck) {
       return NS_ERROR_FILE_ALREADY_EXISTS;  // dest exists
     }
-    if (NS_FAILED(rv = aNewParent->Create(DIRECTORY_TYPE, createPerms))) {
+    rv = aNewParent->Create(DIRECTORY_TYPE, createPerms);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lfu2_cdir_create2_failed(static_cast<uint32_t>(rv)) != 0) {
       return rv;
     }
+#else
+    if (NS_FAILED(rv)) {
+      return rv;
+    }
+#endif
   }
 
   nsCOMPtr<nsIDirectoryEnumerator> dirIterator;
@@ -1156,16 +1191,35 @@ nsresult nsLocalFile::CopyDirectoryTo(nsIFile* aNewParent) {
   nsCOMPtr<nsIFile> entry;
   while (NS_SUCCEEDED(dirIterator->GetNextFile(getter_AddRefs(entry))) &&
          entry) {
-    if (NS_FAILED(rv = entry->IsSymlink(&isSymlink))) {
+    rv = entry->IsSymlink(&isSymlink);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lfu2_cdir_ent_link_failed(static_cast<uint32_t>(rv)) != 0) {
       return rv;
     }
-    if (NS_FAILED(rv = entry->IsDirectory(&dirCheck))) {
+#else
+    if (NS_FAILED(rv)) {
+      return rv;
+    }
+#endif
+    rv = entry->IsDirectory(&dirCheck);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lfu2_cdir_ent_dir_failed(static_cast<uint32_t>(rv)) != 0) {
+      return rv;
+    }
+    if (fb_xpcom_lfu2_cdir_is_real_dir(dirCheck ? 1 : 0, isSymlink ? 1 : 0) !=
+        0) {
+      nsCOMPtr<nsIFile> destClone;
+      rv = aNewParent->Clone(getter_AddRefs(destClone));
+      if (fb_xpcom_lfu2_cdir_clone_ok(static_cast<uint32_t>(rv)) != 0) {
+#else
+    if (NS_FAILED(rv)) {
       return rv;
     }
     if (dirCheck && !isSymlink) {
       nsCOMPtr<nsIFile> destClone;
       rv = aNewParent->Clone(getter_AddRefs(destClone));
       if (NS_SUCCEEDED(rv)) {
+#endif
         if (NS_FAILED(rv = entry->CopyToNative(destClone, ""_ns))) {
 #ifdef DEBUG
           nsresult rv2;
@@ -1199,9 +1253,17 @@ nsresult nsLocalFile::CopyDirectoryTo(nsIFile* aNewParent) {
         }
         printf("Operation not supported: %s\n", pathName.get());
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_xpcom_lfu2_cdir_ent_oom(
+                static_cast<uint32_t>(rv),
+                static_cast<uint32_t>(NS_ERROR_OUT_OF_MEMORY)) != 0) {
+          return rv;
+        }
+#else
         if (rv == NS_ERROR_OUT_OF_MEMORY) {
           return rv;
         }
+#endif
         continue;
       }
     }
@@ -1227,6 +1289,23 @@ nsresult CopyToFallback(PRFileDesc* oldFD, PRFileDesc* newFD) {
   // Yes., The errors from PR_Read are not so common and
   // the value may not have correspondence in NS_ERROR_*, but
   // we do catch it still, immediately after while() loop.
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_xpcom_lfu2_copy_read_pos(bytesRead = PR_Read(oldFD, buf, BUFSIZ)) !=
+         0) {
+    // PR_Write promises never to do a short write
+    int32_t bytesWritten = PR_Write(newFD, buf, bytesRead);
+    if (fb_xpcom_lfu2_copy_bytes_neg(bytesWritten) != 0) {
+      return NSRESULT_FOR_ERRNO();
+    }
+    NS_ASSERTION(bytesWritten == bytesRead, "short PR_Write?");
+  }
+
+  // Record error if PR_Read() failed.
+  // Must be done before any other I/O which may reset errno.
+  if (fb_xpcom_lfu2_copy_read_neg(bytesRead) != 0) {
+    return NSRESULT_FOR_ERRNO();
+  }
+#else
   while ((bytesRead = PR_Read(oldFD, buf, BUFSIZ)) > 0) {
     // PR_Write promises never to do a short write
     int32_t bytesWritten = PR_Write(newFD, buf, bytesRead);
@@ -1245,6 +1324,7 @@ nsresult CopyToFallback(PRFileDesc* oldFD, PRFileDesc* newFD) {
   if (bytesRead < 0) {
     return NSRESULT_FOR_ERRNO();
   }
+#endif
   return NS_OK;
 }
 
@@ -1261,6 +1341,21 @@ nsresult CopyFastLinux(int aSrcFd, int aDstFd) {
   // sendfile() does not return 0 once the input is fully drained: a further
   // call instead fails with EINVAL. So track the number of bytes written.
   struct stat srcStat;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfu2_copy_fstat_failed(fstat(aSrcFd, &srcStat)) != 0) {
+    return NSRESULT_FOR_ERRNO();
+  }
+  off_t remaining = srcStat.st_size;
+  while (fb_xpcom_lfu2_copy_rem_bytes(static_cast<int64_t>(remaining)) != 0) {
+    ssize_t n = sendfile(aDstFd, aSrcFd, nullptr, SSIZE_MAX);
+    if (fb_xpcom_lfu2_copy_wrote_pos(static_cast<int64_t>(n)) != 0) {
+      remaining -= n;
+    } else if (fb_xpcom_lfu2_copy_not_eintr(static_cast<int64_t>(n), errno,
+                                            EINTR) != 0) {
+      return NSRESULT_FOR_ERRNO();
+    }
+  }
+#else
   if (fstat(aSrcFd, &srcStat) != 0) return NSRESULT_FOR_ERRNO();
   off_t remaining = srcStat.st_size;
   while (remaining > 0) {
@@ -1271,6 +1366,7 @@ nsresult CopyFastLinux(int aSrcFd, int aDstFd) {
       return NSRESULT_FOR_ERRNO();
     }
   }
+#endif
   return NS_OK;
 }
 #endif  // XP_LINUX
@@ -1322,9 +1418,16 @@ nsLocalFile::CopyToNative(nsIFile* aNewParent, const nsACString& aNewName) {
     }
 #endif
   } else {
-    if (NS_FAILED(rv = GetParent(getter_AddRefs(workParent)))) {
+    rv = GetParent(getter_AddRefs(workParent));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lfu2_ct_parent_failed(static_cast<uint32_t>(rv)) != 0) {
       return rv;
     }
+#else
+    if (NS_FAILED(rv)) {
+      return rv;
+    }
+#endif
   }
 
   // check to see if we are a directory or if we are a file
@@ -1343,25 +1446,59 @@ nsLocalFile::CopyToNative(nsIFile* aNewParent, const nsACString& aNewName) {
   nsAutoCString newPathName;
   if (isDirectory) {
     if (!aNewName.IsEmpty()) {
-      if (NS_FAILED(rv = workParent->AppendNative(aNewName))) {
+      rv = workParent->AppendNative(aNewName);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_lfu2_ct_app_name_failed(static_cast<uint32_t>(rv)) != 0) {
         return rv;
       }
+#else
+      if (NS_FAILED(rv)) {
+        return rv;
+      }
+#endif
     } else {
-      if (NS_FAILED(rv = GetNativeLeafName(newPathName))) {
+      rv = GetNativeLeafName(newPathName);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_lfu2_ct_leaf_failed(static_cast<uint32_t>(rv)) != 0) {
         return rv;
       }
-      if (NS_FAILED(rv = workParent->AppendNative(newPathName))) {
+#else
+      if (NS_FAILED(rv)) {
         return rv;
       }
+#endif
+      rv = workParent->AppendNative(newPathName);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_lfu2_ct_app_leaf_failed(static_cast<uint32_t>(rv)) != 0) {
+        return rv;
+      }
+#else
+      if (NS_FAILED(rv)) {
+        return rv;
+      }
+#endif
     }
-    if (NS_FAILED(rv = CopyDirectoryTo(workParent))) {
+    rv = CopyDirectoryTo(workParent);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lfu2_ct_copydir_failed(static_cast<uint32_t>(rv)) != 0) {
       return rv;
     }
-  } else {
-    rv = GetNativeTargetPathName(workParent, aNewName, newPathName);
+#else
     if (NS_FAILED(rv)) {
       return rv;
     }
+#endif
+  } else {
+    rv = GetNativeTargetPathName(workParent, aNewName, newPathName);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lfu2_ct_target_failed(static_cast<uint32_t>(rv)) != 0) {
+      return rv;
+    }
+#else
+    if (NS_FAILED(rv)) {
+      return rv;
+    }
+#endif
 
 #ifdef DEBUG_blizzard
     printf("nsLocalFile::CopyTo() %s -> %s\n", mPath.get(), newPathName.get());
@@ -1385,9 +1522,15 @@ nsLocalFile::CopyToNative(nsIFile* aNewParent, const nsACString& aNewName) {
     // get the old permissions
     uint32_t myPerms = 0;
     rv = GetPermissions(&myPerms);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lfu2_ct_perms_failed(static_cast<uint32_t>(rv)) != 0) {
+      return rv;
+    }
+#else
     if (NS_FAILED(rv)) {
       return rv;
     }
+#endif
 
     // Create the new file with the old file's permissions, even if write
     // permission is missing.  We can't create with write permission and
@@ -1399,16 +1542,30 @@ nsLocalFile::CopyToNative(nsIFile* aNewParent, const nsACString& aNewName) {
     rv = newFile->CreateAndKeepOpen(
         NORMAL_FILE_TYPE, PR_WRONLY | PR_CREATE_FILE | PR_TRUNCATE, myPerms,
         /* aSkipAncestors = */ false, &newFD);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lfu2_ct_create_failed(static_cast<uint32_t>(rv)) != 0) {
+      return rv;
+    }
+#else
     if (NS_FAILED(rv)) {
       return rv;
     }
+#endif
 
     // open the old file, too
     bool specialFile;
-    if (NS_FAILED(rv = IsSpecial(&specialFile))) {
+    rv = IsSpecial(&specialFile);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lfu2_ct_special_failed(static_cast<uint32_t>(rv)) != 0) {
       PR_Close(newFD);
       return rv;
     }
+#else
+    if (NS_FAILED(rv)) {
+      PR_Close(newFD);
+      return rv;
+    }
+#endif
     if (specialFile) {
 #ifdef DEBUG
       printf("Operation not supported: %s\n", mPath.get());
@@ -1425,11 +1582,19 @@ nsLocalFile::CopyToNative(nsIFile* aNewParent, const nsACString& aNewName) {
 
     PRFileDesc* oldFD;
     rv = OpenNSPRFileDesc(PR_RDONLY, myPerms, &oldFD);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lfu2_ct_open_failed(static_cast<uint32_t>(rv)) != 0) {
+      // make sure to clean up properly
+      PR_Close(newFD);
+      return rv;
+    }
+#else
     if (NS_FAILED(rv)) {
       // make sure to clean up properly
       PR_Close(newFD);
       return rv;
     }
+#endif
 
     // record PR_Write()/copy and close errors for better error message later.
     nsresult saved_copy_error = NS_OK;
@@ -1445,11 +1610,20 @@ nsLocalFile::CopyToNative(nsIFile* aNewParent, const nsACString& aNewName) {
     saved_copy_error = CopyToFast(srcFd, dstFd);
     // If CopyToFast failed (because it is not implemented on this platform, or
     // because an error happened) use the naive copy file function as a fallback
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lfu2_ct_saved_copy_fail(
+            static_cast<uint32_t>(saved_copy_error)) != 0) {
+      // Seek both fds back to the start and truncate the dest in case of a
+      // partial write, then fall through to the read/write loop.
+      PR_Seek64(oldFD, 0, PR_SEEK_SET);
+      if (fb_xpcom_lfu2_ct_ftrunc_ok(ftruncate(dstFd, 0)) != 0) {
+#else
     if (NS_FAILED(saved_copy_error)) {
       // Seek both fds back to the start and truncate the dest in case of a
       // partial write, then fall through to the read/write loop.
       PR_Seek64(oldFD, 0, PR_SEEK_SET);
       if (ftruncate(dstFd, 0) == 0) {
+#endif
         PR_Seek64(newFD, 0, PR_SEEK_SET);
         saved_copy_error = CopyToFallback(oldFD, newFD);
       } else {
@@ -1467,7 +1641,11 @@ nsLocalFile::CopyToNative(nsIFile* aNewParent, const nsACString& aNewName) {
     // etc.) so that users can take remedial action.
 
     // close the files
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lfu2_ct_close_new_fail(PR_Close(newFD)) != 0) {
+#else
     if (PR_Close(newFD) < 0) {
+#endif
       saved_write_close_error = NSRESULT_FOR_ERRNO();
 #if DEBUG
       // This error merits printing.
@@ -1483,7 +1661,11 @@ nsLocalFile::CopyToNative(nsIFile* aNewParent, const nsACString& aNewName) {
     }
 #endif  // defined(XP_MACOSX)
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lfu2_ct_close_old_fail(PR_Close(oldFD)) != 0) {
+#else
     if (PR_Close(oldFD) < 0) {
+#endif
       saved_read_close_error = NSRESULT_FOR_ERRNO();
 #if DEBUG
       fprintf(stderr, "ERROR: PR_Close(oldFD) returned error. errno = %d\n",
@@ -1493,9 +1675,16 @@ nsLocalFile::CopyToNative(nsIFile* aNewParent, const nsACString& aNewName) {
 
     // Let us report the failure to write and read.
     // check for write/read error after cleaning up
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lfu2_ct_err_not_ok(static_cast<uint32_t>(saved_copy_error)) !=
+        0) {
+      return saved_copy_error;
+    }
+#else
     if (saved_copy_error != NS_OK) {
       return saved_copy_error;
     }
+#endif
     if (saved_write_close_error != NS_OK) {
       return saved_write_close_error;
     }
@@ -1522,16 +1711,27 @@ nsLocalFile::MoveToNative(nsIFile* aNewParent, const nsACString& aNewName) {
   // check to make sure that we have a new parent
   nsAutoCString newPathName;
   rv = GetNativeTargetPathName(aNewParent, aNewName, newPathName);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfu2_mv_target_failed(static_cast<uint32_t>(rv)) != 0) {
+    return rv;
+  }
+#else
   if (NS_FAILED(rv)) {
     return rv;
   }
+#endif
 
   if (!FilePreferences::IsAllowedPath(newPathName)) {
     return NS_ERROR_FILE_ACCESS_DENIED;
   }
 
   // try for atomic rename, falling back to copy/delete
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfu2_mv_rename_failed(
+          rename(mPath.get(), newPathName.get())) != 0) {
+#else
   if (rename(mPath.get(), newPathName.get()) < 0) {
+#endif
 #ifdef MOZ_FIREBLOOD_GECKO
     if (fb_xpcom_lfu_is_exdev(errno, EXDEV) != 0) {
 #else
@@ -1827,9 +2027,15 @@ nsLocalFile::GetPermissions(uint32_t* aPermissions) {
 
   struct STAT statInfo {};
   nsresult rv = StatFile(&statInfo);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfu2_perm_stat_failed(static_cast<uint32_t>(rv)) != 0) {
+    return rv;
+  }
+#else
   if (NS_FAILED(rv)) {
     return rv;
   }
+#endif
 
   *aPermissions = NORMALIZE_PERMS(statInfo.st_mode);
   return NS_OK;
@@ -1843,9 +2049,15 @@ nsLocalFile::GetPermissionsOfLink(uint32_t* aPermissionsOfLink) {
   }
 
   struct STAT sbuf;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfu2_perm_lstat_failed(LSTAT(mPath.get(), &sbuf)) != 0) {
+    return NSRESULT_FOR_ERRNO();
+  }
+#else
   if (LSTAT(mPath.get(), &sbuf) == -1) {
     return NSRESULT_FOR_ERRNO();
   }
+#endif
   *aPermissionsOfLink = NORMALIZE_PERMS(sbuf.st_mode);
   return NS_OK;
 }
@@ -1858,9 +2070,15 @@ nsLocalFile::SetPermissions(uint32_t aPermissions) {
    * Race condition here: we should use fchmod instead, there's no way to
    * guarantee the name still refers to the same file.
    */
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfu2_perm_chmod_ok(chmod(mPath.get(), aPermissions)) != 0) {
+    return NS_OK;
+  }
+#else
   if (chmod(mPath.get(), aPermissions) >= 0) {
     return NS_OK;
   }
+#endif
 #if defined(ANDROID) && defined(STATFS)
   // For the time being, this is restricted for use by Android, but we
   // will figure out what to do for all platforms in bug 638503
@@ -1893,6 +2111,16 @@ nsLocalFile::GetFileSize(int64_t* aFileSize) {
 
   struct STAT statInfo {};
   nsresult rv = StatFile(&statInfo);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfu2_fsize_stat_failed(static_cast<uint32_t>(rv)) != 0) {
+    return rv;
+  }
+
+  if (fb_xpcom_lfu2_fsize_not_dir(static_cast<uint32_t>(statInfo.st_mode)) !=
+      0) {
+    *aFileSize = (int64_t)statInfo.st_size;
+  }
+#else
   if (NS_FAILED(rv)) {
     return rv;
   }
@@ -1900,6 +2128,7 @@ nsLocalFile::GetFileSize(int64_t* aFileSize) {
   if (!S_ISDIR(statInfo.st_mode)) {
     *aFileSize = (int64_t)statInfo.st_size;
   }
+#endif
   return NS_OK;
 }
 
@@ -1921,14 +2150,27 @@ nsLocalFile::SetFileSize(int64_t aFileSize) {
     return NSRESULT_FOR_ERRNO();
   }
 #elif defined(HAVE_TRUNCATE64)
+#  ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfu2_trunc_failed(
+          truncate64(mPath.get(), (off64_t)aFileSize)) != 0) {
+    return NSRESULT_FOR_ERRNO();
+  }
+#  else
   if (truncate64(mPath.get(), (off64_t)aFileSize) == -1) {
     return NSRESULT_FOR_ERRNO();
   }
+#  endif
 #else
   off_t size = (off_t)aFileSize;
+#  ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfu2_trunc_failed(truncate(mPath.get(), size)) != 0) {
+    return NSRESULT_FOR_ERRNO();
+  }
+#  else
   if (truncate(mPath.get(), size) == -1) {
     return NSRESULT_FOR_ERRNO();
   }
+#  endif
 #endif
   return NS_OK;
 }
@@ -1941,9 +2183,15 @@ nsLocalFile::GetFileSizeOfLink(int64_t* aFileSize) {
   }
 
   struct STAT sbuf;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfu2_fsize_lstat_failed(LSTAT(mPath.get(), &sbuf)) != 0) {
+    return NSRESULT_FOR_ERRNO();
+  }
+#else
   if (LSTAT(mPath.get(), &sbuf) == -1) {
     return NSRESULT_FOR_ERRNO();
   }
+#endif
 
   *aFileSize = (int64_t)sbuf.st_size;
   return NS_OK;
@@ -2513,6 +2761,16 @@ nsLocalFile::Contains(nsIFile* aInFile, bool* aResult) {
   *aResult = false;
 
   ssize_t len = mPath.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfu2_contains_eq_zero(strncmp(mPath.get(), inPath.get(), len)) !=
+      0) {
+    // Now make sure that the |aInFile|'s path has a separator at len,
+    // which implies that it has more components after len.
+    if (fb_xpcom_lfu2_contains_sep(static_cast<uint8_t>(inPath[len])) != 0) {
+      *aResult = true;
+    }
+  }
+#else
   if (strncmp(mPath.get(), inPath.get(), len) == 0) {
     // Now make sure that the |aInFile|'s path has a separator at len,
     // which implies that it has more components after len.
@@ -2520,6 +2778,7 @@ nsLocalFile::Contains(nsIFile* aInFile, bool* aResult) {
       *aResult = true;
     }
   }
+#endif
 
   return NS_OK;
 }
@@ -2544,6 +2803,26 @@ static nsresult ReadLinkSafe(const nsCString& aTarget, int32_t aExpectedSize,
   while (true) {
     ssize_t bytesWritten =
         readlink(aTarget.get(), handle.Elements(), handle.Length());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lfu2_rlink_neg(static_cast<int64_t>(bytesWritten)) != 0) {
+      return NSRESULT_FOR_ERRNO();
+    }
+
+    // written >= 0 so it is safe to cast to size_t.
+    if (fb_xpcom_lfu2_rlink_fits(static_cast<uint64_t>(bytesWritten),
+                                 static_cast<uint64_t>(handle.Length())) != 0) {
+      // Target might have changed since the lstat call, or lstat might lie, see
+      // bug 1791029.
+      handle.Finish(bytesWritten, false);
+      return NS_OK;
+    }
+
+    // The buffer was not large enough, so double it and try again.
+    auto restartResult = handle.RestartBulkWrite(
+        static_cast<size_t>(
+            fb_xpcom_lfu2_rlink_double_cap(static_cast<uint64_t>(handle.Length()))),
+        0, false);
+#else
     if (bytesWritten < 0) {
       return NSRESULT_FOR_ERRNO();
     }
@@ -2558,6 +2837,7 @@ static nsresult ReadLinkSafe(const nsCString& aTarget, int32_t aExpectedSize,
 
     // The buffer was not large enough, so double it and try again.
     auto restartResult = handle.RestartBulkWrite(handle.Length() * 2, 0, false);
+#endif
     if (restartResult.isErr()) {
       return restartResult.unwrapErr();
     }
@@ -2626,6 +2906,23 @@ nsLocalFile::GetNativeTarget(nsACString& aResult) {
 
     // Any failure in testing the current target we'll just interpret
     // as having reached our destiny.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lfu2_tgt_lstat_fail(LSTAT(flatRetval.get(), &symStat)) != 0) {
+      break;
+    }
+
+    // And of course we're done if it isn't a symlink.
+    if (fb_xpcom_lfu2_tgt_not_lnk(static_cast<uint32_t>(symStat.st_mode)) !=
+        0) {
+      break;
+    }
+
+    nsAutoCString newTarget;
+    rv = ReadLinkSafe(flatRetval, symStat.st_size, newTarget);
+    if (fb_xpcom_lfu2_tgt_readlink_fail(static_cast<uint32_t>(rv)) != 0) {
+      break;
+    }
+#else
     if (LSTAT(flatRetval.get(), &symStat) == -1) {
       break;
     }
@@ -2640,6 +2937,7 @@ nsLocalFile::GetNativeTarget(nsACString& aResult) {
     if (NS_FAILED(rv)) {
       break;
     }
+#endif
 
     target = std::move(newTarget);
   }
@@ -2654,7 +2952,11 @@ NS_IMETHODIMP
 nsLocalFile::GetDirectoryEntriesImpl(nsIDirectoryEnumerator** aEntries) {
   RefPtr<nsDirEnumeratorUnix> dir;
   nsresult rv = nsDirEnumeratorUnix::Create(this, dir);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfu2_dirent_create_fail(static_cast<uint32_t>(rv)) != 0) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     *aEntries = nullptr;
   } else {
     dir.forget(aEntries);
