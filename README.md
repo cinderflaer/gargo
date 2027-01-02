@@ -8,7 +8,7 @@
   <a href="/config/mozconfig.gargo"><img src="https://img.shields.io/badge/x86--64--v3-ThinLTO-b8142c?style=flat-square" alt="x86-64-v3 ThinLTO"></a>
   <!-- BLOOD-STATS:START -->
   <a href="https://github.com/cinderflaer/octopus"><img src="https://img.shields.io/badge/Blood-1.34%25-e51e3b?style=flat-square" alt="Pure Blood 1.34% (production LOC, excludes tests)"></a>
-  <a href="https://github.com/cinderflaer/octopus"><img src="https://img.shields.io/badge/Blood%20LOC-448,289-b8142c?style=flat-square" alt="448,289 production lines of Pure Blood (excludes tests)"></a>
+  <a href="https://github.com/cinderflaer/octopus"><img src="https://img.shields.io/badge/Blood%20LOC-449,026-b8142c?style=flat-square" alt="449,026 production lines of Pure Blood (excludes tests)"></a>
   <!-- BLOOD-STATS:END -->
   <a href="/LICENSE"><img src="https://img.shields.io/badge/License-MIT%20%2F%20MPL--2.0-3a7ca5?style=flat-square" alt="MIT / MPL-2.0"></a>
 </p>
