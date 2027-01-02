@@ -4,6 +4,10 @@
 
 #include "KeyPath.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "IDBObjectStore.h"
 #include "IndexedDBCommon.h"
 #include "Key.h"
@@ -83,7 +87,14 @@ nsresult GetJSValFromKeyPathString(
       // http://w3c.github.io/IndexedDB/#evaluate-a-key-path-on-a-value
       // step 4 substep 1: check for .length on a String value.
       if (currentVal.isString() && !tokenizer.hasMoreTokens() &&
-          token.EqualsLiteral("length")) {
+#ifdef MOZ_FIREBLOOD_GECKO
+          fb_dom_idb_keypath_prop_kind_u16(
+              reinterpret_cast<const uint16_t*>(keyPathChars),
+              keyPathLen) == 1
+#else
+          token.EqualsLiteral("length")
+#endif
+      ) {
         aKeyJSVal->setNumber(JS_GetStringLength(currentVal.toString()));
         break;
       }
@@ -118,6 +129,39 @@ nsresult GetJSValFromKeyPathString(
         // UNWRAP_OBJECT calls might mutate this.
         JS::Rooted<JSObject*> blobObj(aCx, obj);
         if (NS_SUCCEEDED(UNWRAP_OBJECT(Blob, &blobObj, blob))) {
+#ifdef MOZ_FIREBLOOD_GECKO
+          const uint32_t propKind = fb_dom_idb_keypath_prop_kind_u16(
+              reinterpret_cast<const uint16_t*>(keyPathChars), keyPathLen);
+          if (propKind == 2) {
+            ErrorResult rv;
+            uint64_t size = blob->GetSize(rv);
+            MOZ_ALWAYS_TRUE(!rv.Failed());
+
+            intermediate = JS::NumberValue(size);
+            hasProp = true;
+          } else if (propKind == 3) {
+            nsString type;
+            blob->GetType(type);
+
+            JSString* string =
+                JS_NewUCStringCopyN(aCx, type.get(), type.Length());
+
+            intermediate = JS::StringValue(string);
+            hasProp = true;
+          } else {
+            RefPtr<File> file = blob->ToFile();
+            if (file) {
+              if (propKind == 4) {
+                nsString name;
+                file->GetName(name);
+
+                JSString* string =
+                    JS_NewUCStringCopyN(aCx, name.get(), name.Length());
+
+                intermediate = JS::StringValue(string);
+                hasProp = true;
+              } else if (propKind == 5) {
+#else
           if (token.EqualsLiteral("size")) {
             ErrorResult rv;
             uint64_t size = blob->GetSize(rv);
@@ -147,6 +191,7 @@ nsresult GetJSValFromKeyPathString(
                 intermediate = JS::StringValue(string);
                 hasProp = true;
               } else if (token.EqualsLiteral("lastModified")) {
+#endif
                 ErrorResult rv;
                 int64_t lastModifiedDate = file->GetLastModified(rv);
                 MOZ_ALWAYS_TRUE(!rv.Failed());

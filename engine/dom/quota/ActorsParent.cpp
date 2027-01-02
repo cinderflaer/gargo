@@ -4,6 +4,10 @@
 
 #include "ActorsParent.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 // Local includes
 #include "Assertions.h"
 #include "CanonicalQuotaObject.h"
@@ -5916,7 +5920,13 @@ Result<Ok, nsresult> QuotaManager::CopyLocalStorageArchiveFromWebAppsStore(
 
     QM_TRY(MOZ_TO_RESULT(stmt->Finalize()));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_storage_journal_ok_u8(
+            reinterpret_cast<const uint8_t*>(journalMode.BeginReading()),
+            journalMode.Length(), 1u)) {
+#else
     if (journalMode.EqualsLiteral("wal")) {
+#endif
       // We don't copy the WAL file, so make sure the old database is fully
       // checkpointed.
       QM_TRY(MOZ_TO_RESULT(
@@ -5938,7 +5948,13 @@ Result<Ok, nsresult> QuotaManager::CopyLocalStorageArchiveFromWebAppsStore(
     QM_TRY_INSPECT(const auto& lsArchiveTmpFile,
                    GetLocalStorageArchiveTmpFile(*mStoragePath));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_storage_journal_ok_u8(
+            reinterpret_cast<const uint8_t*>(journalMode.BeginReading()),
+            journalMode.Length(), 1u)) {
+#else
     if (journalMode.EqualsLiteral("wal")) {
+#endif
       QM_TRY_INSPECT(
           const auto& lsArchiveTmpConnection,
           MOZ_TO_RESULT_INVOKE_MEMBER_TYPED(
@@ -11669,7 +11685,13 @@ Result<bool, nsresult> UpgradeStorageFrom1_0To2_0Helper::MaybeRemoveAppsData(
     if (!URLParams::Parse(
             Substring(originalSuffix, 1, originalSuffix.Length() - 1), true,
             [](const nsACString& aName, const nsACString& aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+              if (fb_dom_quota_is_app_id_u8(
+                      reinterpret_cast<const uint8_t*>(aName.BeginReading()),
+                      aName.Length())) {
+#else
               if (aName.EqualsLiteral("appId")) {
+#endif
                 return false;
               }
               return true;

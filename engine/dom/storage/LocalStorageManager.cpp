@@ -4,6 +4,10 @@
 
 #include "LocalStorageManager.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "LocalStorage.h"
 #include "StorageDBThread.h"
 #include "StorageIPC.h"
@@ -191,7 +195,13 @@ nsresult LocalStorageManager::GetStorageInternal(
           return NS_OK;
         }
       } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_ls_is_about_blank_key_u8(
+                reinterpret_cast<const uint8_t*>(originKey.BeginReading()),
+                originKey.Length())) {
+#else
         if (originKey.EqualsLiteral("knalb.:about")) {
+#endif
           return NS_OK;
         }
       }

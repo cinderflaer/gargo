@@ -18180,6 +18180,21 @@ uint8_t fb_xpcom_l10n_is_locales_changed_topic(const uint8_t* topic, uint64_t le
 uint8_t fb_xpcom_l10n_is_pseudo_pref_u16(const uint16_t* pref, uint64_t len);
 uint8_t fb_xpcom_sysinfo_is_glibcxx_prefix(const uint8_t* name, uint64_t len);
 int32_t fb_xpcom_sysinfo_cmp_semver(int32_t a_maj, int32_t a_min, int32_t a_pat, int32_t b_maj, int32_t b_min, int32_t b_pat);
+/* Wave 17 DOM pure-value helpers (Quota, IndexedDB, FS, SW, LS, Cred, Push) */
+uint32_t fb_dom_quota_origin_scheme_kind_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_quota_is_universal_file_origin_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_quota_is_ok_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_quota_is_in_browser_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_quota_is_one_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_quota_is_app_id_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_idb_keypath_prop_kind_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_idb_is_delete_journal_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_idb_is_chrome_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_fs_is_valid_name_u16(const uint16_t* src_ptr, uint64_t src_len, uint32_t reject_backslash);
+uint32_t fb_dom_sw_is_tp_perm_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_ls_is_about_blank_key_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_cred_is_public_key_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_push_is_root_path_u8(const uint8_t* src_ptr, uint64_t src_len);
 
 int32_t fb_media_dll_is_extended_unc_u16(
     const uint16_t *src_ptr,

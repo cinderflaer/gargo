@@ -4,6 +4,10 @@
 
 #include "StorageOriginAttributes.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "mozilla/Assertions.h"
 #include "mozilla/dom/quota/QuotaManager.h"
 #include "nsString.h"
@@ -67,10 +71,21 @@ bool StorageOriginAttributes::PopulateFromSuffix(const nsACString& aStr) {
   bool ok = URLParams::Parse(
       Substring(aStr, 1, aStr.Length() - 1), true,
       [this](const nsACString& aName, const nsACString& aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_quota_is_in_browser_u8(
+                reinterpret_cast<const uint8_t*>(aName.BeginReading()),
+                aName.Length())) {
+          if (!fb_dom_quota_is_one_u8(
+                  reinterpret_cast<const uint8_t*>(aValue.BeginReading()),
+                  aValue.Length())) {
+            return false;
+          }
+#else
         if (aName.EqualsLiteral("inBrowser")) {
           if (!aValue.EqualsLiteral("1")) {
             return false;
           }
+#endif
 
           mInIsolatedMozBrowser = true;
           return true;

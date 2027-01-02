@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/quota/QuotaCommon.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #ifdef QM_ERROR_STACKS_ENABLED
 #  include "base/process_util.h"
 #endif
@@ -724,7 +728,13 @@ Result<bool, nsresult> DatabasePassesIntegrityCheck(
   QM_TRY_INSPECT(const auto& result, MOZ_TO_RESULT_INVOKE_MEMBER_TYPED(
                                          nsString, *stmt, GetString, 0));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_quota_is_ok_u16(
+             reinterpret_cast<const uint16_t*>(result.BeginReading()),
+             result.Length()) != 0;
+#else
   return result.EqualsLiteral("ok");
+#endif
 }
 
 }  // namespace dom::quota

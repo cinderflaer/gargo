@@ -4,6 +4,10 @@
 
 #include "OriginParser.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <regex>
 
 #include "mozilla/OriginAttributes.h"
@@ -101,7 +105,13 @@ auto OriginParser::Parse(nsACString& aSpec) -> ResultType {
 
   if (mSchemeType == eAbout) {
     // "moz-safe-about+home" is retired, and can be safely removed.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_quota_origin_scheme_kind_u8(
+            reinterpret_cast<const uint8_t*>(mScheme.BeginReading()),
+            mScheme.Length()) == 4) {
+#else
     if (mScheme.EqualsLiteral("moz-safe-about")) {
+#endif
       return ObsoleteOrigin;
     }
     spec.Append(':');
@@ -118,7 +128,15 @@ auto OriginParser::Parse(nsACString& aSpec) -> ResultType {
 
   aSpec = std::move(spec);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_quota_origin_scheme_kind_u8(
+             reinterpret_cast<const uint8_t*>(mScheme.BeginReading()),
+             mScheme.Length()) == 7
+             ? ObsoleteOrigin
+             : ValidOrigin;
+#else
   return mScheme.EqualsLiteral("app") ? ObsoleteOrigin : ValidOrigin;
+#endif
 }
 
 void OriginParser::HandleScheme(const nsDependentCSubstring& aToken) {
@@ -129,6 +147,16 @@ void OriginParser::HandleScheme(const nsDependentCSubstring& aToken) {
   bool isMozSafeAbout = false;
   bool isFile = false;
   bool isChrome = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t schemeKind = fb_dom_quota_origin_scheme_kind_u8(
+      reinterpret_cast<const uint8_t*>(aToken.BeginReading()),
+      aToken.Length());
+  if (schemeKind != 0) {
+    isMozSafeAbout = (schemeKind == 4);
+    isAbout = (schemeKind == 3 || isMozSafeAbout);
+    isFile = (schemeKind == 6);
+    isChrome = (schemeKind == 11);
+#else
   if (aToken.EqualsLiteral("http") || aToken.EqualsLiteral("https") ||
       (isAbout = aToken.EqualsLiteral("about") ||
                  (isMozSafeAbout = aToken.EqualsLiteral("moz-safe-about"))) ||
@@ -138,6 +166,7 @@ void OriginParser::HandleScheme(const nsDependentCSubstring& aToken) {
       aToken.EqualsLiteral("moz-extension") || aToken.EqualsLiteral("ai") ||
       (isChrome = aToken.EqualsLiteral(kChromeOrigin)) ||
       aToken.EqualsLiteral("uuid")) {
+#endif
     mScheme = aToken;
 
     if (isAbout) {
@@ -280,7 +309,13 @@ void OriginParser::HandleToken(const nsDependentCSubstring& aToken) {
         return;
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_quota_is_universal_file_origin_u8(
+              reinterpret_cast<const uint8_t*>(aToken.BeginReading()),
+              aToken.Length())) {
+#else
       if (aToken.EqualsLiteral("UNIVERSAL_FILE_URI_ORIGIN")) {
+#endif
         mUniversalFileOrigin = true;
 
         mPathnameComponents.AppendElement(aToken);

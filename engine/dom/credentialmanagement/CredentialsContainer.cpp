@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/CredentialsContainer.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "mozilla/StaticPrefs_security.h"
 #include "mozilla/dom/Credential.h"
 #include "mozilla/dom/DigitalCredentialHandler.h"
@@ -325,7 +329,13 @@ already_AddRefed<Promise> CredentialsContainer::Store(
 
   nsString type;
   aCredential.GetType(type);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cred_is_public_key_u16(
+          reinterpret_cast<const uint16_t*>(type.BeginReading()),
+          type.Length())) {
+#else
   if (type.EqualsLiteral("public-key")) {
+#endif
     if (!IsSameOriginWithAncestors(mParent) || !IsInActiveTab(mParent)) {
       promise->MaybeRejectWithNotAllowedError(
           "CredentialsContainer request is not allowed."_ns);

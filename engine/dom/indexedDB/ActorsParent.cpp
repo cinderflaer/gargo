@@ -4,6 +4,10 @@
 
 #include "ActorsParent.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <inttypes.h>
 #include <math.h>
 #include <stdlib.h>
@@ -1045,7 +1049,13 @@ CreateStorageConnection(nsIFile& aDBFile, nsIFile& aFMDirectory,
                        MOZ_TO_RESULT_INVOKE_MEMBER_TYPED(nsCString, *stmt,
                                                          GetUTF8String, 0));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_idb_is_delete_journal_u8(
+                reinterpret_cast<const uint8_t*>(journalMode.BeginReading()),
+                journalMode.Length())) {
+#else
         if (journalMode.EqualsLiteral("delete")) {
+#endif
           // Successfully set to rollback journal mode so changing the page size
           // is possible with a VACUUM.
           QM_TRY(MOZ_TO_RESULT(connection->ExecuteSimpleSQL(nsPrintfCString(
@@ -6277,7 +6287,13 @@ uint32_t TelemetryIdForFile(nsIFile* aFile) {
   // Any databases in these directories are owned by the application and should
   // not have their filenames masked. Hopefully they also appear in the
   // Telemetry.cpp whitelist.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_idb_is_chrome_u8(
+          reinterpret_cast<const uint8_t*>(origin.BeginReading()),
+          origin.Length())) {
+#else
   if (origin.EqualsLiteral("chrome")) {
+#endif
     return 0;
   }
 

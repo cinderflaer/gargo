@@ -105,6 +105,7 @@ LOCAL_INCLUDES += [
     "/dom/base",
     "/dom/storage",
     "/ipc/glue",
+    "/third_party/fireblood_gecko/include",
     "/third_party/sqlite3/src",
     "/xpcom/build",
 ]

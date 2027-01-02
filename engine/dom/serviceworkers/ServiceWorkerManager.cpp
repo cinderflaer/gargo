@@ -4,6 +4,10 @@
 
 #include "ServiceWorkerManager.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <algorithm>
 
 #include "ServiceWorker.h"
@@ -3649,8 +3653,14 @@ NS_IMETHODIMP ETPPermissionObserver::Observe(nsISupports* aSubject,
 
   nsAutoCString type;
   perm->GetType(type);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_dom_sw_is_tp_perm_u8(
+          reinterpret_cast<const uint8_t*>(type.BeginReading()),
+          type.Length())) {
+#else
   if (!type.EqualsLiteral("trackingprotection") &&
       !type.EqualsLiteral("trackingprotection-pb")) {
+#endif
     return NS_OK;
   }
 

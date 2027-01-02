@@ -4,6 +4,10 @@
 
 #include "PushNotifier.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "mozilla/BasePrincipal.h"
 #include "mozilla/ErrorResult.h"
 #include "mozilla/Preferences.h"
@@ -375,7 +379,13 @@ nsresult PushSubscriptionChangeDispatcher::NotifyWorkers() {
     MOZ_TRY(NS_NewURI(getter_AddRefs(uri), mScope));
     nsAutoCString path;
     uri->GetFilePath(path);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_push_is_root_path_u8(
+            reinterpret_cast<const uint8_t*>(path.BeginReading()),
+            path.Length())) {
+#else
     if (path.EqualsLiteral("/")) {
+#endif
       return NS_OK;
     }
   }

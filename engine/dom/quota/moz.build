@@ -208,6 +208,7 @@ LOCAL_INCLUDES += [
     "/caps",
     "/dom/fs/include",
     "/security/lockstore",
+    "/third_party/fireblood_gecko/include",
 ]
 
 SOURCE_HEADERS += [
