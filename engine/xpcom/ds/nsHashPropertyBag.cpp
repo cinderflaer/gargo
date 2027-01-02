@@ -4,6 +4,10 @@
 
 #include "nsHashPropertyBag.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <utility>
 
 #include "mozilla/SimpleEnumerator.h"
@@ -50,16 +54,25 @@ NS_IMETHODIMP
 nsHashPropertyBagBase::GetProperty(const nsAString& aName,
                                    nsIVariant** aResult) {
   bool isFound = mPropertyHash.Get(aName, aResult);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<nsresult>(fb_xpcom_pbag_found_rv(
+      isFound ? 1u : 0u, static_cast<uint32_t>(NS_ERROR_FAILURE)));
+#else
   if (!isFound) {
     return NS_ERROR_FAILURE;
   }
 
   return NS_OK;
+#endif
 }
 
 NS_IMETHODIMP
 nsHashPropertyBagBase::SetProperty(const nsAString& aName, nsIVariant* aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_pbag_is_valid_val(aValue ? 1u : 0u) == 0u)) {
+#else
   if (NS_WARN_IF(!aValue)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -70,7 +83,13 @@ nsHashPropertyBagBase::SetProperty(const nsAString& aName, nsIVariant* aValue) {
 
 NS_IMETHODIMP
 nsHashPropertyBagBase::DeleteProperty(const nsAString& aName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<nsresult>(fb_xpcom_pbag_delete_rv(
+      mPropertyHash.Remove(aName) ? 1u : 0u,
+      static_cast<uint32_t>(NS_ERROR_FAILURE)));
+#else
   return mPropertyHash.Remove(aName) ? NS_OK : NS_ERROR_FAILURE;
+#endif
 }
 
 //
@@ -243,7 +262,11 @@ void nsHashPropertyBagBase::CopyFrom(nsIPropertyBag* aOther) {
 
 /* static */ void nsHashPropertyBagBase::CopyFrom(nsIWritablePropertyBag* aTo,
                                                   nsIPropertyBag* aFrom) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_pbag_copy_ready(aTo ? 1u : 0u, aFrom ? 1u : 0u) != 0u) {
+#else
   if (aTo && aFrom) {
+#endif
     nsCOMPtr<nsISimpleEnumerator> enumerator;
     if (NS_SUCCEEDED(aFrom->GetEnumerator(getter_AddRefs(enumerator)))) {
       for (auto& property : SimpleEnumerator<nsIProperty>(enumerator)) {
@@ -314,7 +337,11 @@ class ProxyHashtableDestructor final : public mozilla::Runnable {
 };
 
 nsHashPropertyBag::~nsHashPropertyBag() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_pbag_need_main_dtor(NS_IsMainThread() ? 1u : 0u) != 0u) {
+#else
   if (!NS_IsMainThread()) {
+#endif
     RefPtr runnable =
         MakeRefPtr<ProxyHashtableDestructor>(std::move(mPropertyHash));
     MOZ_ALWAYS_SUCCEEDS(NS_DispatchToMainThread(runnable));

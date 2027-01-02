@@ -21992,6 +21992,38 @@ uint16_t fb_media_places_sort_mode(
     uint16_t result_mode,
     uint16_t none_mode);
 
+/* GARGO Wave 26 (xpcom/io, xpcom/ds, xpcom/base): */
+int32_t fb_xpcom_fdfile_strip_flags(int32_t flags, int32_t readahead, int32_t delete_on_close);
+uint8_t fb_xpcom_fdfile_is_rdonly(int32_t flags, int32_t rdonly);
+uint8_t fb_xpcom_fdfile_is_valid(uint8_t is_valid);
+uint32_t fb_xpcom_enum_empty_addref(void);
+uint32_t fb_xpcom_enum_empty_release(void);
+uint8_t fb_xpcom_enum_single_init_consumed(uint8_t has_val);
+uint8_t fb_xpcom_enum_has_more_not_consumed(uint8_t consumed);
+uint8_t fb_xpcom_enum_is_consumed(uint8_t consumed);
+uint8_t fb_xpcom_enum_union_at_second(uint8_t at_second);
+uint8_t fb_xpcom_enum_union_pick(uint8_t has_first, uint8_t has_second);
+uint8_t fb_xpcom_pbag_is_valid_val(uint8_t has_val);
+uint32_t fb_xpcom_pbag_found_rv(uint8_t found, uint32_t fail_rv);
+uint32_t fb_xpcom_pbag_delete_rv(uint8_t removed, uint32_t fail_rv);
+uint8_t fb_xpcom_pbag_need_main_dtor(uint8_t is_main_thread);
+uint8_t fb_xpcom_pbag_copy_ready(uint8_t has_to, uint8_t has_from);
+uint16_t fb_xpcom_prim_type_cstring(void);
+uint16_t fb_xpcom_prim_type_string(void);
+uint16_t fb_xpcom_prim_type_bool(void);
+uint16_t fb_xpcom_prim_type_u8(void);
+uint16_t fb_xpcom_prim_type_u16(void);
+uint16_t fb_xpcom_prim_type_u32(void);
+uint16_t fb_xpcom_prim_type_u64(void);
+uint16_t fb_xpcom_prim_type_prtime(void);
+uint16_t fb_xpcom_prim_type_char(void);
+uint16_t fb_xpcom_prim_type_i16(void);
+uint16_t fb_xpcom_prim_type_i32(void);
+uint16_t fb_xpcom_prim_type_i64(void);
+uint8_t fb_xpcom_supp_has_target(uint8_t has_target);
+uint8_t fb_xpcom_supp_should_run_inline(uint8_t on_current);
+uint8_t fb_xpcom_supp_is_main_inline(uint8_t is_main);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

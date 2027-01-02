@@ -4,6 +4,10 @@
 
 #include "FileDescriptorFile.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "SerializedLoadContext.h"
 #include "mozilla/ipc/FileDescriptorUtils.h"
 #include "mozilla/ipc/URIUtils.h"
@@ -50,20 +54,34 @@ FileDescriptorFile::Clone(nsIFile** aFileOut) {
 NS_IMETHODIMP
 FileDescriptorFile::OpenNSPRFileDesc(int32_t aFlags, int32_t aMode,
                                      PRFileDesc** aRetval) {
-  // Remove optional OS_READAHEAD flag so we test against PR_RDONLY
+  // Remove optional OS_READAHEAD and DELETE_ON_CLOSE flags so we test against PR_RDONLY
+#ifdef MOZ_FIREBLOOD_GECKO
+  aFlags = fb_xpcom_fdfile_strip_flags(
+      aFlags, static_cast<int32_t>(nsIFile::OS_READAHEAD),
+      static_cast<int32_t>(nsIFile::DELETE_ON_CLOSE));
+#else
   aFlags &= ~nsIFile::OS_READAHEAD;
 
   // Remove optional/deprecated DELETE_ON_CLOSE flag
   aFlags &= ~nsIFile::DELETE_ON_CLOSE;
+#endif
 
   // All other flags require write access to the file and
   // this implementation only provides read access.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_fdfile_is_rdonly(aFlags, static_cast<int32_t>(PR_RDONLY)) == 0u) {
+#else
   if (aFlags != PR_RDONLY) {
+#endif
     DBG("OpenNSPRFileDesc flags error (%" PRIu32 ")\n", aFlags);
     return NS_ERROR_NOT_AVAILABLE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_fdfile_is_valid(mFD.IsValid() ? 1u : 0u) == 0u) {
+#else
   if (!mFD.IsValid()) {
+#endif
     DBG("OpenNSPRFileDesc error: no file descriptor\n");
     return NS_ERROR_NOT_AVAILABLE;
   }

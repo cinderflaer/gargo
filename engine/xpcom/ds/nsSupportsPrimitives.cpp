@@ -4,6 +4,10 @@
 
 #include "nsSupportsPrimitives.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/IntegerPrintfMacros.h"
 #include "mozilla/Sprintf.h"
 
@@ -26,7 +30,11 @@ NS_IMPL_ISUPPORTS(nsSupportsCString, nsISupportsCString, nsISupportsPrimitive)
 NS_IMETHODIMP
 nsSupportsCString::GetType(uint16_t* aType) {
   NS_ASSERTION(aType, "Bad pointer");
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aType = fb_xpcom_prim_type_cstring();
+#else
   *aType = TYPE_CSTRING;
+#endif
   return NS_OK;
 }
 
@@ -65,7 +73,11 @@ NS_IMPL_ISUPPORTS(nsSupportsString, nsISupportsString, nsISupportsPrimitive)
 NS_IMETHODIMP
 nsSupportsString::GetType(uint16_t* aType) {
   NS_ASSERTION(aType, "Bad pointer");
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aType = fb_xpcom_prim_type_string();
+#else
   *aType = TYPE_STRING;
+#endif
   return NS_OK;
 }
 
@@ -104,7 +116,11 @@ nsSupportsPRBool::nsSupportsPRBool() : mData(false) {}
 NS_IMETHODIMP
 nsSupportsPRBool::GetType(uint16_t* aType) {
   NS_ASSERTION(aType, "Bad pointer");
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aType = fb_xpcom_prim_type_bool();
+#else
   *aType = TYPE_PRBOOL;
+#endif
   return NS_OK;
 }
 
@@ -137,7 +153,11 @@ nsSupportsPRUint8::nsSupportsPRUint8() : mData(0) {}
 NS_IMETHODIMP
 nsSupportsPRUint8::GetType(uint16_t* aType) {
   NS_ASSERTION(aType, "Bad pointer");
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aType = fb_xpcom_prim_type_u8();
+#else
   *aType = TYPE_PRUINT8;
+#endif
   return NS_OK;
 }
 
@@ -170,7 +190,11 @@ nsSupportsPRUint16::nsSupportsPRUint16() : mData(0) {}
 NS_IMETHODIMP
 nsSupportsPRUint16::GetType(uint16_t* aType) {
   NS_ASSERTION(aType, "Bad pointer");
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aType = fb_xpcom_prim_type_u16();
+#else
   *aType = TYPE_PRUINT16;
+#endif
   return NS_OK;
 }
 
@@ -203,7 +227,11 @@ nsSupportsPRUint32::nsSupportsPRUint32() : mData(0) {}
 NS_IMETHODIMP
 nsSupportsPRUint32::GetType(uint16_t* aType) {
   NS_ASSERTION(aType, "Bad pointer");
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aType = fb_xpcom_prim_type_u32();
+#else
   *aType = TYPE_PRUINT32;
+#endif
   return NS_OK;
 }
 
@@ -236,7 +264,11 @@ nsSupportsPRUint64::nsSupportsPRUint64() : mData(0) {}
 NS_IMETHODIMP
 nsSupportsPRUint64::GetType(uint16_t* aType) {
   NS_ASSERTION(aType, "Bad pointer");
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aType = fb_xpcom_prim_type_u64();
+#else
   *aType = TYPE_PRUINT64;
+#endif
   return NS_OK;
 }
 
@@ -269,7 +301,11 @@ nsSupportsPRTime::nsSupportsPRTime() : mData(0) {}
 NS_IMETHODIMP
 nsSupportsPRTime::GetType(uint16_t* aType) {
   NS_ASSERTION(aType, "Bad pointer");
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aType = fb_xpcom_prim_type_prtime();
+#else
   *aType = TYPE_PRTIME;
+#endif
   return NS_OK;
 }
 
@@ -302,7 +338,11 @@ nsSupportsChar::nsSupportsChar() : mData(0) {}
 NS_IMETHODIMP
 nsSupportsChar::GetType(uint16_t* aType) {
   NS_ASSERTION(aType, "Bad pointer");
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aType = fb_xpcom_prim_type_char();
+#else
   *aType = TYPE_CHAR;
+#endif
   return NS_OK;
 }
 
@@ -338,7 +378,11 @@ nsSupportsPRInt16::nsSupportsPRInt16() : mData(0) {}
 NS_IMETHODIMP
 nsSupportsPRInt16::GetType(uint16_t* aType) {
   NS_ASSERTION(aType, "Bad pointer");
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aType = fb_xpcom_prim_type_i16();
+#else
   *aType = TYPE_PRINT16;
+#endif
   return NS_OK;
 }
 
@@ -371,7 +415,11 @@ nsSupportsPRInt32::nsSupportsPRInt32() : mData(0) {}
 NS_IMETHODIMP
 nsSupportsPRInt32::GetType(uint16_t* aType) {
   NS_ASSERTION(aType, "Bad pointer");
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aType = fb_xpcom_prim_type_i32();
+#else
   *aType = TYPE_PRINT32;
+#endif
   return NS_OK;
 }
 
@@ -404,7 +452,11 @@ nsSupportsPRInt64::nsSupportsPRInt64() : mData(0) {}
 NS_IMETHODIMP
 nsSupportsPRInt64::GetType(uint16_t* aType) {
   NS_ASSERTION(aType, "Bad pointer");
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aType = fb_xpcom_prim_type_i64();
+#else
   *aType = TYPE_PRINT64;
+#endif
   return NS_OK;
 }
 

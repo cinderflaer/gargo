@@ -4,6 +4,10 @@
 
 #include "nsISupportsImpl.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/Assertions.h"
 #ifndef XPCOM_GLUE_AVOID_NSPR
 #  include "nsPrintfCString.h"
@@ -141,12 +145,21 @@ void ProxyDeleteVoid(const char* aName, nsISerialEventTarget* aTarget,
   MOZ_ASSERT(aName);
   MOZ_ASSERT(aPtr);
   MOZ_ASSERT(aDeleteFunc);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_supp_has_target(aTarget ? 1u : 0u) == 0u) {
+#else
   if (!aTarget) {
+#endif
     NS_WARNING(nsPrintfCString("no target for '%s', leaking!", aName).get());
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_supp_should_run_inline(aTarget->IsOnCurrentThread() ? 1u : 0u) !=
+      0u) {
+#else
   if (aTarget->IsOnCurrentThread()) {
+#endif
     aDeleteFunc(aPtr);
     return;
   }
@@ -163,7 +176,11 @@ void ProxyDeleteMainVoid(const char* aName, void* aPtr,
   MOZ_ASSERT(aName);
   MOZ_ASSERT(aPtr);
   MOZ_ASSERT(aDeleteFunc);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_supp_is_main_inline(NS_IsMainThread() ? 1u : 0u) != 0u) {
+#else
   if (NS_IsMainThread()) {
+#endif
     aDeleteFunc(aPtr);
     return;
   }

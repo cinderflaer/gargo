@@ -4,6 +4,10 @@
 
 #include "nsEnumeratorUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/RefPtr.h"
 #include "nsCOMPtr.h"
 #include "nsIStringEnumerator.h"
@@ -35,10 +39,22 @@ class EmptyEnumeratorImpl : public nsSimpleEnumerator,
 
 // nsISupports interface
 NS_IMETHODIMP_(MozExternalRefCountType)
-EmptyEnumeratorImpl::AddRef(void) { return 2; }
+EmptyEnumeratorImpl::AddRef(void) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_enum_empty_addref();
+#else
+  return 2;
+#endif
+}
 
 NS_IMETHODIMP_(MozExternalRefCountType)
-EmptyEnumeratorImpl::Release(void) { return 1; }
+EmptyEnumeratorImpl::Release(void) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_enum_empty_release();
+#else
+  return 1;
+#endif
+}
 
 NS_IMPL_QUERY_INTERFACE_INHERITED(EmptyEnumeratorImpl, nsSimpleEnumerator,
                                   nsIUTF8StringEnumerator, nsIStringEnumerator)
@@ -97,7 +113,11 @@ class nsSingletonEnumerator final : public nsSimpleEnumerator {
 
 nsSingletonEnumerator::nsSingletonEnumerator(nsISupports* aValue)
     : mValue(aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  mConsumed = (fb_xpcom_enum_single_init_consumed(mValue ? 1u : 0u) != 0u);
+#else
   mConsumed = (mValue ? false : true);
+#endif
 }
 
 nsSingletonEnumerator::~nsSingletonEnumerator() = default;
@@ -109,7 +129,11 @@ nsSingletonEnumerator::HasMoreElements(bool* aResult) {
     return NS_ERROR_NULL_POINTER;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aResult = (fb_xpcom_enum_has_more_not_consumed(mConsumed ? 1u : 0u) != 0u);
+#else
   *aResult = !mConsumed;
+#endif
   return NS_OK;
 }
 
@@ -120,7 +144,11 @@ nsSingletonEnumerator::GetNext(nsISupports** aResult) {
     return NS_ERROR_NULL_POINTER;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_enum_is_consumed(mConsumed ? 1u : 0u) != 0u) {
+#else
   if (mConsumed) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -181,7 +209,11 @@ nsUnionEnumerator::HasMoreElements(bool* aResult) {
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_enum_union_at_second(mAtSecond ? 1u : 0u) == 0u) {
+#else
   if (!mAtSecond) {
+#endif
     rv = mFirstEnumerator->HasMoreElements(aResult);
     if (NS_FAILED(rv)) {
       return rv;
@@ -230,6 +262,18 @@ nsresult NS_NewUnionEnumerator(nsISimpleEnumerator** aResult,
                                nsISimpleEnumerator* aFirstEnumerator,
                                nsISimpleEnumerator* aSecondEnumerator) {
   *aResult = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint8_t pick = fb_xpcom_enum_union_pick(aFirstEnumerator ? 1u : 0u,
+                                          aSecondEnumerator ? 1u : 0u);
+  if (pick == 2u) {
+    *aResult = aSecondEnumerator;
+  } else if (pick == 1u) {
+    *aResult = aFirstEnumerator;
+  } else {
+    auto* enumer = new nsUnionEnumerator(aFirstEnumerator, aSecondEnumerator);
+    *aResult = enumer;
+  }
+#else
   if (!aFirstEnumerator) {
     *aResult = aSecondEnumerator;
   } else if (!aSecondEnumerator) {
@@ -238,6 +282,7 @@ nsresult NS_NewUnionEnumerator(nsISimpleEnumerator** aResult,
     auto* enumer = new nsUnionEnumerator(aFirstEnumerator, aSecondEnumerator);
     *aResult = enumer;
   }
+#endif
   NS_ADDREF(*aResult);
   return NS_OK;
 }
