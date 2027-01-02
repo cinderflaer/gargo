@@ -110,7 +110,7 @@ LayoutDeviceIntCoord ScrollbarDrawing::GetScrollbarSize(
 #ifdef MOZ_FIREBLOOD_GECKO
   return fb_widget_scrollbar_px_size(
       GetCSSScrollbarSize(aWidth, aOverlay),
-      float(GetDPIRatioForScrollbarPart(aPresContext)));
+      GetDPIRatioForScrollbarPart(aPresContext).scale);
 #else
   return (CSSCoord(GetCSSScrollbarSize(aWidth, aOverlay)) *
           GetDPIRatioForScrollbarPart(aPresContext))

@@ -974,21 +974,37 @@ Accessible* RemoteAccessible::ChildAtPoint(
           break;
         }
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_racc_has_last_match(lastMatch ? 1 : 0) != 0) {
+#else
       if (lastMatch) {
+#endif
         RemoteAccessible* fuzzyMatch = lastMatch->DoFuzzyHittesting();
         lastMatch = fuzzyMatch ? fuzzyMatch : lastMatch;
       }
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_is_direct_with_match(
+          static_cast<int32_t>(aWhichChild),
+          static_cast<int32_t>(EWhichChildAtPoint::DirectChild),
+          lastMatch ? 1 : 0) != 0) {
+#else
   if (aWhichChild == EWhichChildAtPoint::DirectChild && lastMatch) {
+#endif
     // lastMatch is the deepest match. Walk up to the direct child of this.
     RemoteAccessible* parent = lastMatch->RemoteParent();
     for (;;) {
       if (parent == this) {
         break;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_racc_no_parent_or_doc(
+              parent ? 1 : 0, (parent && parent->IsDoc()) ? 1 : 0) != 0) {
+#else
       if (!parent || parent->IsDoc()) {
+#endif
         // `this` is not an ancestor of lastMatch. Ignore lastMatch.
         lastMatch = nullptr;
         break;
@@ -996,8 +1012,17 @@ Accessible* RemoteAccessible::ChildAtPoint(
       lastMatch = parent;
       parent = parent->RemoteParent();
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_widget_racc_is_deep_orphan(
+                 static_cast<int32_t>(aWhichChild),
+                 static_cast<int32_t>(EWhichChildAtPoint::DeepestChild),
+                 lastMatch ? 1 : 0, IsDoc() ? 1 : 0,
+                 (lastMatch && !IsDoc() && IsAncestorOf(lastMatch)) ? 1 : 0) !=
+             0) {
+#else
   } else if (aWhichChild == EWhichChildAtPoint::DeepestChild && lastMatch &&
              !IsDoc() && !IsAncestorOf(lastMatch)) {
+#endif
     // If we end up with a match that is not in the ancestor chain
     // of the accessible this call originated on, we should ignore it.
     // This can happen when the aX, aY given are outside `this`.
@@ -1014,7 +1039,11 @@ Accessible* RemoteAccessible::ChildAtPoint(
 }
 
 Maybe<nsRect> RemoteAccessible::RetrieveCachedBounds() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_no_fields_bounds(mCachedFields ? 1 : 0) != 0) {
+#else
   if (!mCachedFields) {
+#endif
     return Nothing();
   }
 
@@ -1022,7 +1051,11 @@ Maybe<nsRect> RemoteAccessible::RetrieveCachedBounds() const {
   Maybe<const UniquePtr<nsRect>&> maybeRect =
       mCachedFields->GetAttribute<UniquePtr<nsRect>>(
           CacheKey::ParentRelativeBounds);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_has_rect_opt(maybeRect ? 1 : 0) != 0) {
+#else
   if (maybeRect) {
+#endif
     return Some(*(*maybeRect));
   }
 
@@ -1030,14 +1063,24 @@ Maybe<nsRect> RemoteAccessible::RetrieveCachedBounds() const {
 }
 
 void RemoteAccessible::ApplyCrossDocOffset(nsRect& aBounds) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_not_doc_early(IsDoc() ? 1 : 0) != 0) {
+#else
   if (!IsDoc()) {
+#endif
     // We should only apply cross-doc offsets to documents. If we're anything
     // else, return early here.
     return;
   }
 
   RemoteAccessible* parentAcc = RemoteParent();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_no_outer_parent(
+          parentAcc ? 1 : 0, (parentAcc && parentAcc->IsOuterDoc()) ? 1 : 0) !=
+      0) {
+#else
   if (!parentAcc || !parentAcc->IsOuterDoc()) {
+#endif
     return;
   }
 
@@ -1045,7 +1088,11 @@ void RemoteAccessible::ApplyCrossDocOffset(nsRect& aBounds) const {
   Maybe<const nsTArray<int32_t>&> maybeOffset =
       parentAcc->mCachedFields->GetAttribute<nsTArray<int32_t>>(
           CacheKey::CrossDocOffset);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_no_offset_opt(maybeOffset ? 1 : 0) != 0) {
+#else
   if (!maybeOffset) {
+#endif
     return;
   }
 
@@ -1070,7 +1117,11 @@ bool RemoteAccessible::ApplyMatrix(nsStaticAtom* aKey, nsRect& aBounds) const {
   // First, attempt to retrieve the transform from the cache.
   Maybe<const UniquePtr<gfx::Matrix4x4>&> maybeTransform =
       mCachedFields->GetAttribute<UniquePtr<gfx::Matrix4x4>>(aKey);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_no_matrix_opt(maybeTransform ? 1 : 0) != 0) {
+#else
   if (!maybeTransform) {
+#endif
     return false;
   }
 
@@ -1092,7 +1143,13 @@ bool RemoteAccessible::ApplyScrollOffset(nsRect& aBounds,
   Maybe<const nsTArray<int32_t>&> maybeScrollPosition =
       mCachedFields->GetAttribute<nsTArray<int32_t>>(CacheKey::ScrollPosition);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_bad_scroll_len(
+          maybeScrollPosition ? 1 : 0,
+          maybeScrollPosition ? maybeScrollPosition->Length() : 0) != 0) {
+#else
   if (!maybeScrollPosition || maybeScrollPosition->Length() != 2) {
+#endif
     return false;
   }
   // Our retrieved value is in app units, so we don't need to do any
@@ -1120,7 +1177,13 @@ void RemoteAccessible::ApplyVisualViewportOffset(nsRect& aBounds) const {
       mCachedFields->GetAttribute<nsTArray<int32_t>>(
           CacheKey::VisualViewportOffset);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_bad_vv_len(
+          maybeViewportOffset ? 1 : 0,
+          maybeViewportOffset ? maybeViewportOffset->Length() : 0) != 0) {
+#else
   if (!maybeViewportOffset || maybeViewportOffset->Length() != 2) {
+#endif
     return;
   }
   // Our retrieved value is in app units, so we don't need to do any
@@ -1156,7 +1219,12 @@ bool RemoteAccessible::IsFixedPos() const {
   MOZ_ASSERT(mCachedFields);
   if (auto maybePosition =
           mCachedFields->GetAttribute<RefPtr<nsAtom>>(CacheKey::CssPosition)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_racc_is_fixed_atom(
+               *maybePosition == nsGkAtoms::fixed ? 1 : 0) != 0;
+#else
     return *maybePosition == nsGkAtoms::fixed;
+#endif
   }
 
   return false;
@@ -1167,7 +1235,12 @@ bool RemoteAccessible::IsOverflowHidden() const {
   MOZ_ASSERT(mCachedFields);
   if (auto maybeOverflow =
           mCachedFields->GetAttribute<RefPtr<nsAtom>>(CacheKey::CSSOverflow)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_racc_is_hidden_atom(
+               *maybeOverflow == nsGkAtoms::hidden ? 1 : 0) != 0;
+#else
     return *maybeOverflow == nsGkAtoms::hidden;
+#endif
   }
 
   return false;
@@ -1176,7 +1249,13 @@ bool RemoteAccessible::IsOverflowHidden() const {
 bool RemoteAccessible::IsClipped() const {
   ASSERT_DOMAINS_ACTIVE(CacheDomain::Bounds, this);
   MOZ_ASSERT(mCachedFields);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_is_clipped_flag(
+          mCachedFields->GetAttribute<bool>(CacheKey::IsClipped) ? 1 : 0) !=
+      0) {
+#else
   if (mCachedFields->GetAttribute<bool>(CacheKey::IsClipped)) {
+#endif
     return true;
   }
 
@@ -1189,7 +1268,13 @@ LayoutDeviceIntRect RemoteAccessible::ComputeBoundsFromContent() const {
 
   LayoutDeviceIntRect result;
   for (uint32_t i = 0, n = ChildCount(); i < n; i++) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (Accessible* child = ChildAt(i);
+        fb_widget_racc_is_remote_child(
+            child ? 1 : 0, (child && child->IsRemote()) ? 1 : 0) != 0) {
+#else
     if (Accessible* child = ChildAt(i); child && child->IsRemote()) {
+#endif
       result =
           result.Union(child->AsRemote()->BoundsWithOffset(Nothing(), false));
     }
@@ -1205,10 +1290,20 @@ LayoutDeviceIntRect RemoteAccessible::BoundsWithOffset(
 
   Maybe<nsRect> maybeBounds = RetrieveCachedBounds();
   if (maybeBounds) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_racc_empty_no_offset(maybeBounds->IsEmpty() ? 1 : 0,
+                                       aOffset.isNothing() ? 1 : 0) != 0) {
+#else
     if (maybeBounds->IsEmpty() && aOffset.isNothing()) {
+#endif
       RefPtr<nsAtom> display = DisplayStyle();
       RefPtr<nsAtom> contentsAtom = NS_Atomize("contents");
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_racc_is_contents_disp(display == contentsAtom ? 1 : 0) !=
+          0) {
+#else
       if (display == contentsAtom) {
+#endif
         // If we have a display:contents acc, we'll end up
         // with a 0x0 rect from our normal bounds computation below.
         // Try to compute bounds from child accs instead.
@@ -1223,7 +1318,11 @@ LayoutDeviceIntRect RemoteAccessible::BoundsWithOffset(
     bounds.MoveTo(0, 0);
     const DocAccessibleParent* topDoc = IsDoc() ? AsDoc() : nullptr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_racc_has_offset_opt(aOffset.isSome() ? 1 : 0) != 0) {
+#else
     if (aOffset.isSome()) {
+#endif
       // The rect we've passed in is in app units, so no conversion needed.
       const nsRect& internalRect = *aOffset;
       bounds.SetRectX(bounds.x + internalRect.x, internalRect.width);
@@ -1244,10 +1343,20 @@ LayoutDeviceIntRect RemoteAccessible::BoundsWithOffset(
     LayoutDeviceIntRect devPxBounds;
     const Accessible* acc = Parent();
     bool encounteredFixedContainer = IsFixedPos();
+#ifdef MOZ_FIREBLOOD_GECKO
+    while (fb_widget_racc_walk_remote(
+               acc ? 1 : 0, (acc && acc->IsRemote()) ? 1 : 0) != 0) {
+#else
     while (acc && acc->IsRemote()) {
+#endif
       // Return early if we're hit testing and our cumulative bounds are empty,
       // since walking the ancestor chain won't produce any hits.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_racc_hit_empty_bounds(
+              aBoundsAreForHittesting ? 1 : 0, bounds.IsEmpty() ? 1 : 0) != 0) {
+#else
       if (aBoundsAreForHittesting && bounds.IsEmpty()) {
+#endif
         return LayoutDeviceIntRect{};
       }
 
@@ -1259,7 +1368,11 @@ LayoutDeviceIntRect RemoteAccessible::BoundsWithOffset(
         // presshell. This happens with async pinch zooming, among other
         // things. We can't reliably query this value in the parent process,
         // so we retrieve it from the document's cache.
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_racc_is_doc_node(remoteAcc->IsDoc() ? 1 : 0) != 0) {
+#else
         if (remoteAcc->IsDoc()) {
+#endif
           // Apply our visual viewport offset, which is non-zero when
           // pinch zoom has been applied. Do this before we scale by
           // resolution as this offset is unscaled.
@@ -1284,7 +1397,12 @@ LayoutDeviceIntRect RemoteAccessible::BoundsWithOffset(
         // LocalAccessible::BundleFieldsForCache where we set the
         // nsGkAtoms::crossorigin attribute.
         remoteAcc->ApplyCrossDocOffset(remoteBounds);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_racc_not_fixed_cont(encounteredFixedContainer ? 1 : 0) !=
+            0) {
+#else
         if (!encounteredFixedContainer) {
+#endif
           // Like the scroll offset, the viewBox transform of an outer <svg>
           // only affects its contents, so we only apply it here.
           (void)remoteAcc->ApplyViewBoxTransform(bounds);
@@ -1301,8 +1419,14 @@ LayoutDeviceIntRect RemoteAccessible::BoundsWithOffset(
           // bounds of the scroll area. Without this, we'll "hit" the off-screen
           // portions of accs that are are partially (but not fully) within the
           // scroll area. This is also a problem for accs with overflow:hidden;
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_widget_racc_need_hit_clip(
+                  aBoundsAreForHittesting ? 1 : 0, hasScrollArea ? 1 : 0,
+                  remoteAcc->IsOverflowHidden() ? 1 : 0) != 0) {
+#else
           if (aBoundsAreForHittesting &&
               (hasScrollArea || remoteAcc->IsOverflowHidden())) {
+#endif
             nsRect selfRelativeVisibleBounds(0, 0, remoteBounds.width,
                                              remoteBounds.height);
             bounds = bounds.SafeIntersect(selfRelativeVisibleBounds);
@@ -1337,7 +1461,11 @@ LayoutDeviceIntRect RemoteAccessible::BoundsWithOffset(
     }
 
     MOZ_ASSERT(topDoc);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_racc_has_top_doc(topDoc ? 1 : 0) != 0) {
+#else
     if (topDoc) {
+#endif
       // We use the top documents app-units-per-dev-pixel even though
       // theoretically nested docs can have different values. Practically,
       // that isn't likely since we only offer zoom controls for the top
@@ -1345,7 +1473,11 @@ LayoutDeviceIntRect RemoteAccessible::BoundsWithOffset(
       auto appUnitsPerDevPixel = topDoc->mCachedFields->GetAttribute<int32_t>(
           CacheKey::AppUnitsPerDevPixel);
       MOZ_ASSERT(appUnitsPerDevPixel);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_racc_has_app_units(appUnitsPerDevPixel ? 1 : 0) != 0) {
+#else
       if (appUnitsPerDevPixel) {
+#endif
         // Convert our existing `bounds` rect from app units to dev pixels
         devPxBounds = LayoutDeviceIntRect::FromAppUnitsToNearest(
             bounds, *appUnitsPerDevPixel);

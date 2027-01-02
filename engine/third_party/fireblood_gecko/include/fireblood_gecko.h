@@ -20326,6 +20326,113 @@ uint8_t fb_widget_trec_no_ipc_image(
     uint8_t has_img);
 uint8_t fb_widget_trec_is_supported_plat(
     uint8_t is_mac);
+uint8_t fb_widget_hcb_no_img_tools(
+    uint8_t has_t);
+uint8_t fb_widget_hcb_no_stream(
+    uint8_t has_s);
+uint8_t fb_widget_hcb_skip_flavor(
+    uint8_t is_txt,
+    uint8_t is_html,
+    uint8_t is_img);
+uint8_t fb_widget_hcb_no_wide_str(
+    uint8_t has_ws);
+uint8_t fb_widget_hcb_no_png(
+    uint8_t has_png);
+uint8_t fb_widget_hcb_unsupported_flavor(
+    uint8_t is_txt,
+    uint8_t is_html);
+uint8_t fb_widget_hcb_missing_data(
+    uint8_t is_txt,
+    uint8_t has_txt,
+    uint8_t has_html);
+uint8_t fb_widget_hcb_too_big(
+    uint64_t threshold,
+    uint8_t is_txt,
+    uint64_t len);
+uint8_t fb_widget_hcb_has_img_png(
+    uint8_t has_img,
+    uint8_t enc_ok);
+uint8_t fb_widget_hcb_match_text(
+    uint8_t is_txt,
+    uint8_t has_txt);
+uint8_t fb_widget_hcb_match_html(
+    uint8_t is_html,
+    uint8_t has_html);
+uint8_t fb_widget_hcb_match_png(
+    uint8_t is_png,
+    uint8_t has_png);
+uint8_t fb_widget_hcb_rv_failed(
+    uint8_t failed);
+uint8_t fb_widget_hcb_is_text_data(
+    uint8_t is_txt);
+uint8_t fb_widget_racc_has_last_match(
+    uint8_t has_lm);
+uint8_t fb_widget_racc_is_direct_with_match(
+    int32_t which,
+    int32_t direct_val,
+    uint8_t has_lm);
+uint8_t fb_widget_racc_is_deep_orphan(
+    int32_t which,
+    int32_t deep_val,
+    uint8_t has_lm,
+    uint8_t is_doc,
+    uint8_t is_anc);
+uint8_t fb_widget_racc_no_parent_or_doc(
+    uint8_t has_p,
+    uint8_t is_doc);
+uint8_t fb_widget_racc_not_doc_early(
+    uint8_t is_doc);
+uint8_t fb_widget_racc_no_outer_parent(
+    uint8_t has_p,
+    uint8_t is_outer);
+uint8_t fb_widget_racc_bad_scroll_len(
+    uint8_t has_sp,
+    uint64_t len);
+uint8_t fb_widget_racc_bad_vv_len(
+    uint8_t has_vp,
+    uint64_t len);
+uint8_t fb_widget_racc_is_fixed_atom(
+    uint8_t eq);
+uint8_t fb_widget_racc_is_hidden_atom(
+    uint8_t eq);
+uint8_t fb_widget_racc_is_clipped_flag(
+    uint8_t clipped);
+uint8_t fb_widget_racc_is_remote_child(
+    uint8_t has_c,
+    uint8_t is_remote);
+uint8_t fb_widget_racc_empty_no_offset(
+    uint8_t is_empty,
+    uint8_t no_off);
+uint8_t fb_widget_racc_is_contents_disp(
+    uint8_t eq);
+uint8_t fb_widget_racc_has_offset_opt(
+    uint8_t is_some);
+uint8_t fb_widget_racc_walk_remote(
+    uint8_t has_acc,
+    uint8_t is_remote);
+uint8_t fb_widget_racc_hit_empty_bounds(
+    uint8_t for_hit,
+    uint8_t is_empty);
+uint8_t fb_widget_racc_is_doc_node(
+    uint8_t is_doc);
+uint8_t fb_widget_racc_not_fixed_cont(
+    uint8_t fixed);
+uint8_t fb_widget_racc_need_hit_clip(
+    uint8_t for_hit,
+    uint8_t has_scroll,
+    uint8_t is_ovh);
+uint8_t fb_widget_racc_has_top_doc(
+    uint8_t has_top);
+uint8_t fb_widget_racc_has_app_units(
+    uint8_t has_au);
+uint8_t fb_widget_racc_no_fields_bounds(
+    uint8_t has_f);
+uint8_t fb_widget_racc_has_rect_opt(
+    uint8_t has_r);
+uint8_t fb_widget_racc_no_offset_opt(
+    uint8_t has_o);
+uint8_t fb_widget_racc_no_matrix_opt(
+    uint8_t has_m);
 
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(
