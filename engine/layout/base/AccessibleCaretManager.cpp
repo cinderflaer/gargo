@@ -36,6 +36,9 @@
 #include "nsIFrame.h"
 #include "nsLayoutUtils.h"
 #include "nsServiceManagerUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -116,6 +119,55 @@ nsresult AccessibleCaretManager::OnSelectionChanged(Document* aDoc,
   // by autoSuggest / autoCorrect composition changes, or by TYPE_REPLACE_TEXT
   // actions, either positioning cursor for text insert, or selecting
   // text-to-be-replaced. None should affect AccessibleCaret visibility.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_acm_reason_has_flag(aReason, nsISelectionListener::IME_REASON)) {
+    return NS_OK;
+  }
+
+  if (fb_gfx_acm_is_script_reason(aReason, nsISelectionListener::NO_REASON,
+                                  nsISelectionListener::JS_REASON)) {
+    auto mode = static_cast<ScriptUpdateMode>(
+        StaticPrefs::layout_accessiblecaret_script_change_update_mode());
+    if (fb_gfx_acm_script_should_show(
+            static_cast<int32_t>(mode), static_cast<int32_t>(kScriptAlwaysShow),
+            static_cast<int32_t>(kScriptUpdateVisible),
+            mCarets.HasLogicallyVisibleCaret())) {
+      UpdateCarets();
+      return NS_OK;
+    }
+    HideCaretsAndDispatchCaretStateChangedEvent();
+    return NS_OK;
+  }
+
+  if (fb_gfx_acm_reason_has_flag(aReason,
+                                 nsISelectionListener::KEYPRESS_REASON)) {
+    HideCaretsAndDispatchCaretStateChangedEvent();
+    return NS_OK;
+  }
+
+  if (fb_gfx_acm_reason_has_flag(aReason,
+                                 nsISelectionListener::MOUSEDOWN_REASON)) {
+    HideCaretsAndDispatchCaretStateChangedEvent();
+    return NS_OK;
+  }
+
+  if (fb_gfx_acm_reason_has_flag(
+          aReason, nsISelectionListener::COLLAPSETOSTART_REASON |
+                       nsISelectionListener::COLLAPSETOEND_REASON)) {
+    HideCaretsAndDispatchCaretStateChangedEvent();
+    return NS_OK;
+  }
+
+  if (fb_gfx_acm_hide_for_input(
+          StaticPrefs::layout_accessiblecaret_hide_carets_for_mouse_input(),
+          static_cast<uint32_t>(mLastInputSource),
+          static_cast<uint32_t>(MouseEvent_Binding::MOZ_SOURCE_MOUSE),
+          static_cast<uint32_t>(MouseEvent_Binding::MOZ_SOURCE_KEYBOARD),
+          (aReason & nsISelectionListener::SELECTALL_REASON) != 0)) {
+    HideCaretsAndDispatchCaretStateChangedEvent();
+    return NS_OK;
+  }
+#else
   if (aReason & nsISelectionListener::IME_REASON) {
     return NS_OK;
   }
@@ -170,6 +222,7 @@ nsresult AccessibleCaretManager::OnSelectionChanged(Document* aDoc,
     HideCaretsAndDispatchCaretStateChangedEvent();
     return NS_OK;
   }
+#endif
 
   UpdateCarets();
   return NS_OK;
@@ -319,9 +372,16 @@ void AccessibleCaretManager::UpdateCaretsForCursorMode(
   mIsCaretPositionChanged = (result == PositionChangedResult::Position);
 
   // Perform haptic feedback when the user drags the caret
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_acm_should_haptic(mIsCaretPositionChanged,
+                               mActiveCaret != nullptr)) {
+    ProvideHapticFeedback(mozilla::HapticFeedbackType::TextHandleMove);
+  }
+#else
   if (mIsCaretPositionChanged && mActiveCaret) {
     ProvideHapticFeedback(mozilla::HapticFeedbackType::TextHandleMove);
   }
+#endif
 
   if (!aHints.contains(UpdateCaretsHint::DispatchNoEvent) && !mActiveCaret) {
     DispatchCaretStateChangedEvent(CaretChangedReason::Updateposition);

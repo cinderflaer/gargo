@@ -25,6 +25,9 @@
 #include "nsPresContext.h"
 #include "nsProxyRelease.h"
 #include "nsTHashSet.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #if MOZ_FONTATIONS
 #  include "mozilla/gfx/fontations_glue_generated.h"
@@ -121,8 +124,15 @@ bool gfxUserFontEntry::Matches(const nsTArray<gfxFontFaceSrc>& aFontFaceSrcList,
     return false;
   }
   RefPtr map = GetCharacterMapAddRefed();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasAttr = aAttr.mUnicodeRanges != nullptr;
+  const bool hasMap = map != nullptr;
+  const bool eq = (hasAttr && hasMap) ? map->Equals(aAttr.mUnicodeRanges) : false;
+  return fb_gfx_ufs_unicode_range_eq(hasAttr, hasMap, eq) != 0;
+#else
   return (!aAttr.mUnicodeRanges && !map) ||
          (aAttr.mUnicodeRanges && map && map->Equals(aAttr.mUnicodeRanges));
+#endif
 }
 
 gfxFont* gfxUserFontEntry::CreateFontInstance(const gfxFontStyle* aFontStyle) {
@@ -307,11 +317,19 @@ void gfxUserFontEntry::GetFamilyNameAndURIForLogging(uint32_t aSrcIndex,
       // UTF-8 ellipsis, with spaces to allow additional wrap opportunities
       // in the resulting log message
       const char kEllipsis[] = {' ', '\xE2', '\x80', '\xA6', ' '};
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_ufs_uri_needs_elide(aURI.Length())) {
+        aURI.Replace(kMaxURILengthForLogging / 2,
+                     fb_gfx_ufs_uri_elide_count(aURI.Length()), kEllipsis,
+                     std::size(kEllipsis));
+      }
+#else
       if (aURI.Length() > kMaxURILengthForLogging) {
         aURI.Replace(kMaxURILengthForLogging / 2,
                      aURI.Length() - kMaxURILengthForLogging, kEllipsis,
                      std::size(kEllipsis));
       }
+#endif
     } else {
       aURI.AppendLiteral("(invalid URI)");
     }
@@ -361,6 +379,19 @@ void CopyWOFFMetadata(const uint8_t* aFontData, uint32_t aLength,
   // This just saves a copy of the compressed data block; it does NOT check
   // that the block can be successfully decompressed, or that it contains
   // well-formed/valid XML metadata.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ufs_woff_hdr_too_short(aLength,
+                                    static_cast<uint32_t>(sizeof(HeaderT)))) {
+    return;
+  }
+  const HeaderT* woff = reinterpret_cast<const HeaderT*>(aFontData);
+  uint32_t metaOffset = woff->metaOffset;
+  uint32_t metaCompLen = woff->metaCompLen;
+  if (fb_gfx_ufs_woff_meta_invalid(metaOffset, metaCompLen, woff->metaOrigLen,
+                                   aLength)) {
+    return;
+  }
+#else
   if (aLength < sizeof(HeaderT)) {
     return;
   }
@@ -373,6 +404,7 @@ void CopyWOFFMetadata(const uint8_t* aFontData, uint32_t aLength,
   if (metaOffset >= aLength || metaCompLen > aLength - metaOffset) {
     return;
   }
+#endif
   if (!aMetadata->SetLength(woff->metaCompLen, fallible)) {
     return;
   }

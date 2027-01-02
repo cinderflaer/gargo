@@ -16,6 +16,9 @@
 #include "nsDisplayList.h"
 #include "nsIFrameInlines.h"
 #include "nsLayoutUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::layout;
@@ -192,6 +195,14 @@ void nsColumnSetFrame::CreateBorderRenderers(
   StyleBorderStyle ruleStyle;
 
   // Per spec, inset => ridge and outset => groove
+#ifdef MOZ_FIREBLOOD_GECKO
+  ruleStyle = static_cast<StyleBorderStyle>(fb_gfx_csf_normalize_rule_style(
+      static_cast<uint8_t>(colStyle->mColumnRuleStyle),
+      static_cast<uint8_t>(StyleBorderStyle::Inset),
+      static_cast<uint8_t>(StyleBorderStyle::Outset),
+      static_cast<uint8_t>(StyleBorderStyle::Ridge),
+      static_cast<uint8_t>(StyleBorderStyle::Groove)));
+#else
   if (colStyle->mColumnRuleStyle == StyleBorderStyle::Inset) {
     ruleStyle = StyleBorderStyle::Ridge;
   } else if (colStyle->mColumnRuleStyle == StyleBorderStyle::Outset) {
@@ -199,6 +210,7 @@ void nsColumnSetFrame::CreateBorderRenderers(
   } else {
     ruleStyle = colStyle->mColumnRuleStyle;
   }
+#endif
 
   nscoord ruleWidth = colStyle->GetColumnRuleWidth();
   if (!ruleWidth) {
@@ -277,10 +289,16 @@ nsColumnSetFrame::ReflowConfig nsColumnSetFrame::ChooseColumnStrategy(
   const nscoord availContentISize = aReflowInput.AvailableISize();
   nscoord colBSize = aReflowInput.AvailableBSize();
   const nscoord colGap = ColumnUtils::GetColumnGap(this, availContentISize);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool countIsAuto = colStyle->mColumnCount.IsAuto();
+  int32_t numColumns = fb_gfx_csf_clamp_col_count(
+      countIsAuto, countIsAuto ? 0 : colStyle->mColumnCount.AsInteger());
+#else
   int32_t numColumns =
       colStyle->mColumnCount.IsAuto()
           ? 0
           : std::min(colStyle->mColumnCount.AsInteger(), kMaxColumnCount);
+#endif
 
   // If column-fill is set to 'balance' or we have a column-span sibling, then
   // we want to balance the columns.
@@ -313,14 +331,24 @@ nsColumnSetFrame::ReflowConfig nsColumnSetFrame::ChooseColumnStrategy(
         numColumns > 0) {
       // This expression uses truncated rounding, which is what we
       // want
+#ifdef MOZ_FIREBLOOD_GECKO
+      numColumns = fb_gfx_csf_max_columns_fit(availContentISize, colGap,
+                                              colISize, numColumns);
+#else
       int32_t maxColumns =
           std::min(nscoord(kMaxColumnCount),
                    (availContentISize + colGap) / (colGap + colISize));
       numColumns = std::max(1, std::min(numColumns, maxColumns));
+#endif
     }
   } else if (numColumns > 0 && availContentISize != NS_UNCONSTRAINEDSIZE) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    colISize =
+        fb_gfx_csf_even_col_isize(availContentISize, colGap, numColumns);
+#else
     nscoord iSizeMinusGaps = availContentISize - colGap * (numColumns - 1);
     colISize = iSizeMinusGaps / numColumns;
+#endif
   } else {
     colISize = NS_UNCONSTRAINEDSIZE;
   }
@@ -349,10 +377,15 @@ nsColumnSetFrame::ReflowConfig nsColumnSetFrame::ChooseColumnStrategy(
     }
 
     // Compute extra space and divide it among the columns
+#ifdef MOZ_FIREBLOOD_GECKO
+    nscoord extraToColumns = fb_gfx_csf_extra_space_per_col(
+        availContentISize, colISize, colGap, numColumns);
+#else
     nscoord extraSpace =
         std::max(0, availContentISize -
                         (colISize * numColumns + colGap * (numColumns - 1)));
     nscoord extraToColumns = extraSpace / numColumns;
+#endif
     colISize += extraToColumns;
   }
 

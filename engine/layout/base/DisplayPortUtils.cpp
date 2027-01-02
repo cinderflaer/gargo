@@ -27,6 +27,9 @@
 #include "nsPlaceholderFrame.h"
 #include "nsRefreshDriver.h"
 #include "nsSubDocumentFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -223,10 +226,18 @@ static nsRect GetDisplayPortFromMarginsData(
   // GetTransformToAncestorScale() can return 0. In this case, just return the
   // base rect (clamped to the expanded scrollable rect), as other calculations
   // would run into divisions by zero.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_dpu_res_is_zero(static_cast<double>(res.xScale),
+                             static_cast<double>(res.yScale))) {
+    // Make sure the displayport remains within the scrollable rect.
+    return base.MoveInsideAndClamp(expandedScrollableRect - scrollPos);
+  }
+#else
   if (res == LayoutDeviceToScreenScale2D(0, 0)) {
     // Make sure the displayport remains within the scrollable rect.
     return base.MoveInsideAndClamp(expandedScrollableRect - scrollPos);
   }
+#endif
 
   // First convert the base rect to screen pixels
   LayoutDeviceToScreenScale2D parentRes = res;
@@ -259,8 +270,14 @@ static nsRect GetDisplayPortFromMarginsData(
       aOptions.mGeometryType, scrollContainerFrame,
       presContext->CSSToDevPixelScale() * res);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_dpu_use_unit_align(
+          presShell->IsDisplayportSuppressed(),
+          aContent->GetProperty(nsGkAtoms::MinimalDisplayPort) != nullptr)) {
+#else
   if (presShell->IsDisplayportSuppressed() ||
       aContent->GetProperty(nsGkAtoms::MinimalDisplayPort)) {
+#endif
     alignment = ScreenSize(1, 1);
   } else {
     // Moving the displayport is relatively expensive with WR so we use a larger
@@ -278,12 +295,19 @@ static nsRect GetDisplayPortFromMarginsData(
   }
 
   // Avoid division by zero.
+#ifdef MOZ_FIREBLOOD_GECKO
+  alignment.width = static_cast<float>(
+      fb_gfx_dpu_align_or_default(static_cast<double>(alignment.width)));
+  alignment.height = static_cast<float>(
+      fb_gfx_dpu_align_or_default(static_cast<double>(alignment.height)));
+#else
   if (alignment.width == 0) {
     alignment.width = 128;
   }
   if (alignment.height == 0) {
     alignment.height = 128;
   }
+#endif
 
   // Expand the rect by the margins
   screenRect.Inflate(margins);
@@ -326,11 +350,20 @@ static bool GetDisplayPortData(
 
   if (*aOutRectData && *aOutMarginsData) {
     // choose margins if equal priority
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_dpu_pick_rect_data((*aOutRectData)->mPriority,
+                                  (*aOutMarginsData)->mPriority)) {
+      *aOutMarginsData = nullptr;
+    } else {
+      *aOutRectData = nullptr;
+    }
+#else
     if ((*aOutRectData)->mPriority > (*aOutMarginsData)->mPriority) {
       *aOutMarginsData = nullptr;
     } else {
       *aOutRectData = nullptr;
     }
+#endif
   }
 
   NS_ASSERTION((*aOutRectData == nullptr) != (*aOutMarginsData == nullptr),
@@ -403,9 +436,17 @@ static bool GetDisplayPortImpl(nsIContent* aContent, nsRect* aResult,
   nsRect result;
   if (rectData) {
     result = GetDisplayPortFromRectData(aContent, rectData);
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_gfx_dpu_use_empty_margins(
+                 isDisplayportSuppressed,
+                 nsLayoutUtils::ShouldDisableApzForElement(aContent),
+                 aContent->GetProperty(nsGkAtoms::MinimalDisplayPort) !=
+                     nullptr)) {
+#else
   } else if (isDisplayportSuppressed ||
              nsLayoutUtils::ShouldDisableApzForElement(aContent) ||
              aContent->GetProperty(nsGkAtoms::MinimalDisplayPort)) {
+#endif
     // Note: the above conditions should be in sync with the conditions in
     // WillUseEmptyDisplayPortMargins.
 

@@ -26,6 +26,9 @@
 #include "nsPlaceholderFrame.h"
 #include "nsStyleStruct.h"
 #include "nsTArray.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -146,6 +149,13 @@ bool IsAnchorInScopeForPositionedElement(const ScopedNameRef& aName,
 
   const auto* nearestScopeForPositioned = getAnchorPosNearestScope(
       aName.mName, aPositionedFrame, positionAnchorShadowRoot);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_apu_scope_matches(
+             nearestScopeForAnchor != nullptr,
+             nearestScopeForPositioned != nullptr,
+             aPossibleAnchorFrame->GetContent() == nearestScopeForPositioned,
+             nearestScopeForAnchor == nearestScopeForPositioned) != 0;
+#else
   if (!nearestScopeForAnchor) {
     // Anchor is not scoped and positioned element also should
     // not be gated by a scope.
@@ -156,9 +166,19 @@ bool IsAnchorInScopeForPositionedElement(const ScopedNameRef& aName,
   // There may not be any other scopes between the positioned element
   // and the nearest scope of the anchor.
   return nearestScopeForAnchor == nearestScopeForPositioned;
+#endif
 };
 
 bool IsFullyStyleableTreeAbidingOrNotPseudoElement(const nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isPseudo = aFrame->Style()->IsPseudoElement();
+  const PseudoStyleType pseudoElementType =
+      isPseudo ? aFrame->Style()->GetPseudoType() : PseudoStyleType::NotPseudo;
+  return fb_gfx_apu_is_tree_abiding_pseudo(
+             isPseudo, pseudoElementType == PseudoStyleType::Before,
+             pseudoElementType == PseudoStyleType::After,
+             pseudoElementType == PseudoStyleType::Marker) != 0;
+#else
   if (!aFrame->Style()->IsPseudoElement()) {
     return true;
   }
@@ -169,6 +189,7 @@ bool IsFullyStyleableTreeAbidingOrNotPseudoElement(const nsIFrame* aFrame) {
   return pseudoElementType == PseudoStyleType::Before ||
          pseudoElementType == PseudoStyleType::After ||
          pseudoElementType == PseudoStyleType::Marker;
+#endif
 }
 
 class TopLayerChecker {
@@ -215,10 +236,16 @@ class TopLayerChecker {
                   Maybe<size_t> aCachedAnchorTopLayerIndex) {
     const auto anchorTopLayerIndex = aCachedAnchorTopLayerIndex.valueOrFrom(
         [&]() { return GetIndex(aPossibleAnchorFrame, mTopLayer); });
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_apu_top_layer_cmp(
+        static_cast<uint64_t>(mPositionedTopLayerIndex),
+        static_cast<uint64_t>(anchorTopLayerIndex));
+#else
     if (mPositionedTopLayerIndex == anchorTopLayerIndex) {
       return 0;
     }
     return anchorTopLayerIndex < mPositionedTopLayerIndex ? 1 : -1;
+#endif
   }
 };
 
@@ -233,8 +260,16 @@ bool IsInitialContainingBlock(const nsIFrame* aContainingBlock) {
 bool IsContainingBlockGeneratedByElement(const nsIFrame* aContainingBlock) {
   // 2.1. Containing Blocks of Positioned Boxes
   // https://www.w3.org/TR/css-position-3/#def-cb
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isNull = !aContainingBlock;
+  const bool isViewport = !isNull && aContainingBlock->IsViewportFrame();
+  const bool isICB =
+      !isNull && !isViewport && IsInitialContainingBlock(aContainingBlock);
+  return fb_gfx_apu_cb_generated_by_elem(isNull, isViewport, isICB) != 0;
+#else
   return !(!aContainingBlock || aContainingBlock->IsViewportFrame() ||
            IsInitialContainingBlock(aContainingBlock));
+#endif
 }
 
 bool IsAnchorLaidOutStrictlyBeforeElement(
@@ -291,9 +326,17 @@ bool IsAnchorLaidOutStrictlyBeforeElement(
           return false;
         }
         itFrameDepth--;
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_gfx_apu_depth_too_shallow(
+                static_cast<uint32_t>(itFrameDepth),
+                static_cast<uint32_t>(positionedContainingBlockFrameDepth))) {
+          return false;
+        }
+#else
         if (itFrameDepth < positionedContainingBlockFrameDepth) {
           return false;
         }
+#endif
 
         if (nsLayoutUtils::FirstContinuationOrIBSplitSibling(
                 parentContainingBlock) ==

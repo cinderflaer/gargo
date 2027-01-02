@@ -17,6 +17,9 @@
 #include "mozilla/layers/RemoteTextureHostWrapper.h"
 #include "mozilla/layers/TextureClientSharedSurface.h"
 #include "mozilla/webgpu/SharedTexture.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::layers {
 
@@ -33,6 +36,16 @@ RefPtr<TextureHost> GetOrCreateSharedTextureHost(
   }
   RefPtr<TextureHost> textureHost = RemoteTextureMap::CreateRemoteTexture(
       aTextureData, TextureFlags::DEFAULT);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (textureHost &&
+      fb_gfx_rtm_can_cache_host(
+          aDesc.type() == SurfaceDescriptor::TSurfaceDescriptorD3D10,
+          aDesc.type() == SurfaceDescriptor::TSurfaceDescriptorMacIOSurface,
+          aDesc.type() ==
+              SurfaceDescriptor::TSurfaceDescriptorAndroidHardwareBuffer)) {
+    aShared.SetTextureHost(textureHost);
+  }
+#else
   if (textureHost &&
       (aDesc.type() == SurfaceDescriptor::TSurfaceDescriptorD3D10 ||
        aDesc.type() == SurfaceDescriptor::TSurfaceDescriptorMacIOSurface ||
@@ -40,6 +53,7 @@ RefPtr<TextureHost> GetOrCreateSharedTextureHost(
            SurfaceDescriptor::TSurfaceDescriptorAndroidHardwareBuffer)) {
     aShared.SetTextureHost(textureHost);
   }
+#endif
   return textureHost;
 }
 
@@ -119,9 +133,15 @@ bool RemoteTextureOwnerClient::WaitForTxn(const RemoteTextureOwnerId aOwnerId,
                                           RemoteTextureTxnType aTxnType,
                                           RemoteTextureTxnId aTxnId) {
   auto it = mOwnerIds.find(aOwnerId);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rtm_wait_txn_invalid(it != mOwnerIds.end(), aTxnType, aTxnId)) {
+    return false;
+  }
+#else
   if (it == mOwnerIds.end() || !aTxnType || !aTxnId) {
     return false;
   }
+#endif
   return RemoteTextureMap::Get()->WaitForTxn(aOwnerId, mForChildID, aTxnType,
                                              aTxnId);
 }
@@ -313,6 +333,29 @@ bool RemoteTextureMap::RecycleTexture(
     TextureDataHolder& aHolder, bool aExpireOldTextures) {
   // Keep resources in aHolder when recycling is disabled so callers can
   // release them on the creating thread.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rtm_skip_recycle(
+          StaticPrefs::gfx_remote_texture_recycle_enabled(),
+          aHolder.mTextureData != nullptr,
+          aHolder.mTextureHost &&
+              (aHolder.mTextureHost->GetFlags() & TextureFlags::DUMMY_TEXTURE))) {
+    return false;
+  }
+
+  if (fb_gfx_rtm_at_recycle_limit(
+          static_cast<uint64_t>(aRecycleBin->mRecycledTextures.size()),
+          aRecycleBin->mIsShared)) {
+    if (!aExpireOldTextures) {
+      // There are too many textures, and we can't expire any to make room.
+      return false;
+    }
+    const size_t limit =
+        static_cast<size_t>(fb_gfx_rtm_recycle_limit(aRecycleBin->mIsShared));
+    do {
+      aRecycleBin->mRecycledTextures.pop_front();
+    } while (aRecycleBin->mRecycledTextures.size() >= limit);
+  }
+#else
   if (!StaticPrefs::gfx_remote_texture_recycle_enabled() ||
       !aHolder.mTextureData ||
       (aHolder.mTextureHost &&
@@ -331,6 +374,7 @@ bool RemoteTextureMap::RecycleTexture(
     }
     aRecycleBin->mRecycledTextures.pop_front();
   }
+#endif
 
   TextureData::Info info;
   aHolder.mTextureData->FillInfo(info);

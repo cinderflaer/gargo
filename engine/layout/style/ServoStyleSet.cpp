@@ -66,6 +66,9 @@
 #include "nsPrintfCString.h"
 #include "nsThreadUtils.h"
 #include "nsWindowSizes.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -225,8 +228,15 @@ RestyleHint ServoStyleSet::MediumFeaturesChanged(
     }
   });
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool mayAffectDefaultStyle =
+      fb_gfx_sss_affects_default(
+          static_cast<uint32_t>(aReason),
+          static_cast<uint32_t>(kMediaFeaturesAffectingDefaultStyle)) != 0;
+#else
   const bool mayAffectDefaultStyle =
       bool(aReason & kMediaFeaturesAffectingDefaultStyle);
+#endif
   const MediumFeaturesChangedResult result =
       Servo_StyleSet_MediumFeaturesChanged(mRawData.get(), &nonDocumentStyles,
                                            mayAffectDefaultStyle);
@@ -237,8 +247,14 @@ RestyleHint ServoStyleSet::MediumFeaturesChanged(
     InvalidateForViewportUnits(OnlyDynamic::No);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool rulesChanged =
+      fb_gfx_sss_rules_changed(result.mAffectsDocumentRules,
+                               result.mAffectsNonDocumentRules) != 0;
+#else
   const bool rulesChanged =
       result.mAffectsDocumentRules || result.mAffectsNonDocumentRules;
+#endif
 
   if (result.mAffectsDocumentRules) {
     SetStylistStyleSheetsDirty();
@@ -302,9 +318,15 @@ void ServoStyleSet::AddSizeOfIncludingThis(nsWindowSizes& aSizes) const {
 }
 
 void ServoStyleSet::SetAuthorStyleDisabled(bool aStyleDisabled) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sss_author_disabled_noop(mAuthorStyleDisabled, aStyleDisabled)) {
+    return;
+  }
+#else
   if (mAuthorStyleDisabled == aStyleDisabled) {
     return;
   }
+#endif
 
   mAuthorStyleDisabled = aStyleDisabled;
   if (Element* root = mDocument->GetRootElement()) {
@@ -345,7 +367,12 @@ void ServoStyleSet::PreTraverseSync() {
 
     // Ensure that the @font-face data is not stale
     uint64_t generation = userFontSet->GetGeneration();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_sss_fontset_gen_stale(generation,
+                                     mUserFontSetUpdateGeneration)) {
+#else
     if (generation != mUserFontSetUpdateGeneration) {
+#endif
       mDocument->GetFonts()->CacheFontLoadability();
       presContext->UpdateFontCacheUserFonts(userFontSet);
       mUserFontSetUpdateGeneration = generation;
@@ -442,9 +469,21 @@ already_AddRefed<ComputedStyle> ServoStyleSet::ResolveStyleForPlaceholder() {
 static inline bool LazyPseudoIsCacheable(PseudoStyleType aType,
                                          const Element& aOriginatingElement,
                                          ComputedStyle* aParentStyle) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasParent = aParentStyle != nullptr;
+  const bool isEager = PseudoStyle::IsEagerlyCascadedInServo(aType);
+  const bool hasServoData =
+      hasParent && !isEager && aOriginatingElement.HasServoData();
+  const bool isReused =
+      hasServoData &&
+      Servo_Element_IsPrimaryStyleReusedViaRuleNode(&aOriginatingElement);
+  return fb_gfx_sss_lazy_pseudo_cacheable(hasParent, isEager, hasServoData,
+                                          isReused) != 0;
+#else
   return aParentStyle && !PseudoStyle::IsEagerlyCascadedInServo(aType) &&
          aOriginatingElement.HasServoData() &&
          !Servo_Element_IsPrimaryStyleReusedViaRuleNode(&aOriginatingElement);
+#endif
 }
 
 already_AddRefed<ComputedStyle> ServoStyleSet::ResolvePseudoElementStyle(

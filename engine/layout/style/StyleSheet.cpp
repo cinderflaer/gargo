@@ -28,6 +28,9 @@
 #include "mozilla/dom/ReferrerInfo.h"
 #include "mozilla/dom/ShadowRoot.h"
 #include "mozilla/dom/ShadowRootBinding.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -68,8 +71,15 @@ StyleSheet::StyleSheet(const StyleSheet& aCopy, StyleSheet* aParentSheetToUse,
     EnsureUniqueInner();
     // But CSSOM hasn't been on _this_ stylesheet yet, so no need to clone
     // ourselves.
+#ifdef MOZ_FIREBLOOD_GECKO
+    mState = static_cast<State>(fb_gfx_ss2_clone_clear_mask(
+        static_cast<uint8_t>(mState),
+        static_cast<uint8_t>(State::ForcedUniqueInner | State::ModifiedRules |
+                             State::ModifiedRulesForDevtools)));
+#else
     mState &= ~(State::ForcedUniqueInner | State::ModifiedRules |
                 State::ModifiedRulesForDevtools);
+#endif
   }
 
   if (aCopy.mMedia) {
@@ -166,7 +176,11 @@ void StyleSheet::UnlinkInner() {
 
   // We can only have a cycle through our inner if we have a unique inner,
   // because otherwise there are no JS wrappers for anything in the inner.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ss2_unlink_is_shared(static_cast<uint64_t>(mInner->mSheets.Length()))) {
+#else
   if (mInner->mSheets.Length() != 1) {
+#endif
     DebugOnly<bool> last = mInner->RemoveSheet(this);
     MOZ_ASSERT(!last, "Should not have been the only sheet for this inner!");
     mInner = nullptr;
@@ -228,6 +242,18 @@ NS_IMPL_CYCLE_COLLECTION_UNLINK_BEGIN(StyleSheet)
 NS_IMPL_CYCLE_COLLECTION_UNLINK_END
 
 dom::CSSStyleSheetParsingMode StyleSheet::ParsingModeDOM() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_gfx_ss2_parsing_mode(static_cast<uint8_t>(GetOrigin()),
+                                  static_cast<uint8_t>(StyleOrigin::UserAgent),
+                                  static_cast<uint8_t>(StyleOrigin::User))) {
+    case 0:
+      return dom::CSSStyleSheetParsingMode::Agent;
+    case 1:
+      return dom::CSSStyleSheetParsingMode::User;
+    default:
+      return dom::CSSStyleSheetParsingMode::Author;
+  }
+#else
   switch (GetOrigin()) {
     case StyleOrigin::UserAgent:
       return dom::CSSStyleSheetParsingMode::Agent;
@@ -237,6 +263,7 @@ dom::CSSStyleSheetParsingMode StyleSheet::ParsingModeDOM() {
       break;
   }
   return dom::CSSStyleSheetParsingMode::Author;
+#endif
 }
 
 void StyleSheet::SetComplete() {
@@ -296,6 +323,11 @@ void StyleSheet::ApplicableStateChanged(bool aApplicable) {
 }
 
 void StyleSheet::SetDisabled(bool aDisabled) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ss2_set_disabled_noop(IsReadOnly(), aDisabled, Disabled())) {
+    return;
+  }
+#else
   if (IsReadOnly()) {
     return;
   }
@@ -303,6 +335,7 @@ void StyleSheet::SetDisabled(bool aDisabled) {
   if (aDisabled == Disabled()) {
     return;
   }
+#endif
 
   if (aDisabled) {
     mState |= State::Disabled;
@@ -397,8 +430,16 @@ bool StyleSheetInfo::RemoveSheet(StyleSheet* aSheet) {
     mSheets.UnorderedRemoveElementAt(index);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint64_t sheetCount = static_cast<uint64_t>(mSheets.Length());
+  const bool hasDocOrShadow =
+      sheetCount == 1 &&
+      mSheets[0]->GetAssociatedDocumentOrShadowRoot() != nullptr;
+  if (fb_gfx_ss2_should_gc_unique(sheetCount, hasDocOrShadow)) {
+#else
   if (mSheets.Length() == 1 &&
       !mSheets[0]->GetAssociatedDocumentOrShadowRoot()) {
+#endif
     // A stylesheet without an associated document just became unique (most
     // likely from the stylesheet cache). Make sure the entry is evicted from
     // the cache eventually.

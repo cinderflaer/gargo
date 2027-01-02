@@ -18,6 +18,9 @@
 #include "nsIFrameInlines.h"
 #include "nsPlaceholderFrame.h"
 #include "nsSubDocumentFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 /**
  * Code for doing display list building for a modified subset of the window,
@@ -82,6 +85,19 @@ void RetainedDisplayListData::AddModifiedFrame(nsIFrame* aFrame) {
 
 static void MarkFramesWithItemsAndImagesModified(nsDisplayList* aList) {
   for (nsDisplayItem* i : *aList) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_rdl_should_invalidate_img(i->HasDeletedFrame(),
+                                         i->CanBeReused(),
+                                         i->Frame()->IsFrameModified(),
+                                         i->GetFlags(),
+                                         TYPE_RENDERS_NO_IMAGES)) {
+      DL_LOGV("RDL - Invalidating item %p (%s)", i, i->Name());
+      i->FrameForInvalidation()->MarkNeedsDisplayItemRebuild();
+      if (i->GetDependentFrame()) {
+        i->GetDependentFrame()->MarkNeedsDisplayItemRebuild();
+      }
+    }
+#else
     if (!i->HasDeletedFrame() && i->CanBeReused() &&
         !i->Frame()->IsFrameModified()) {
       // If we have existing cached geometry for this item, then check that for
@@ -102,6 +118,7 @@ static void MarkFramesWithItemsAndImagesModified(nsDisplayList* aList) {
         }
       }
     }
+#endif
     if (i->GetChildren()) {
       MarkFramesWithItemsAndImagesModified(i->GetChildren());
     }
@@ -109,9 +126,16 @@ static void MarkFramesWithItemsAndImagesModified(nsDisplayList* aList) {
 }
 
 static nsIFrame* SelectAGRForFrame(nsIFrame* aFrame, nsIFrame* aParentAGR) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rdl_keep_agr_parent(aFrame->IsStackingContext(),
+                                 aFrame->IsFixedPosContainingBlock())) {
+    return aParentAGR;
+  }
+#else
   if (!aFrame->IsStackingContext() || !aFrame->IsFixedPosContainingBlock()) {
     return aParentAGR;
   }
+#endif
 
   if (!aFrame->HasOverrideDirtyRegion()) {
     return nullptr;
@@ -164,11 +188,20 @@ bool RetainedDisplayListBuilder::PreProcessDisplayList(
   // list build if we hit them.
   static const uint32_t kMaxEdgeRatio = 5;
   const bool initializeDAG = !aList->mDAG.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rdl_edge_ratio_exceeded(
+          aKeepLinked, initializeDAG,
+          static_cast<uint64_t>(aList->mDAG.mDirectPredecessorList.Length()),
+          static_cast<uint64_t>(aList->mDAG.mNodesInfo.Length()))) {
+    return false;
+  }
+#else
   if (!aKeepLinked && !initializeDAG &&
       aList->mDAG.mDirectPredecessorList.Length() >
           (aList->mDAG.mNodesInfo.Length() * kMaxEdgeRatio)) {
     return false;
   }
+#endif
 
   // If we had aKeepLinked=true for this list on the previous paint, then
   // mOldItems will already be initialized as it won't have been consumed during
@@ -277,12 +310,19 @@ bool RetainedDisplayListBuilder::PreProcessDisplayList(
       // TODO: AGR marking below can call MarkFrameForDisplayIfVisible and make
       // us think future siblings need to be merged, even though we don't really
       // need to.
-      bool keepLinked = aKeepLinked;
       nsIFrame* invalid = item->FrameForInvalidation();
+#ifdef MOZ_FIREBLOOD_GECKO
+      bool keepLinked = fb_gfx_rdl_can_keep_linked(
+                            aKeepLinked, invalid->ForceDescendIntoIfVisible(),
+                            invalid->HasAnyStateBits(
+                                NS_FRAME_FORCE_DISPLAY_LIST_DESCEND_INTO)) != 0;
+#else
+      bool keepLinked = aKeepLinked;
       if (!invalid->ForceDescendIntoIfVisible() &&
           !invalid->HasAnyStateBits(NS_FRAME_FORCE_DISPLAY_LIST_DESCEND_INTO)) {
         keepLinked = true;
       }
+#endif
 
       // If this item's frame is an AGR (can be moved asynchronously by the
       // compositor), then use that frame for descendants. Also pass the ASR
@@ -324,9 +364,15 @@ bool RetainedDisplayListBuilder::PreProcessDisplayList(
     // this.
     nsIFrame* agrFrame = nullptr;
     const ActiveScrolledRoot* asr = item->GetNearestScrollASR();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_rdl_use_async_agr(aAsyncAncestorASR == asr, !asr)) {
+      agrFrame = aAsyncAncestor;
+    } else {
+#else
     if (aAsyncAncestorASR == asr || !asr) {
       agrFrame = aAsyncAncestor;
     } else {
+#endif
       auto* scrollContainerFrame = asr->ScrollFrame();
       if (MOZ_UNLIKELY(!scrollContainerFrame)) {
         MOZ_DIAGNOSTIC_ASSERT(false);

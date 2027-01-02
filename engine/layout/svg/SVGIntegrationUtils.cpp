@@ -21,6 +21,9 @@
 #include "nsCSSRendering.h"
 #include "nsDisplayList.h"
 #include "nsLayoutUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 using namespace mozilla::layers;
@@ -154,11 +157,23 @@ bool SVGIntegrationUtils::UsingEffectsForFrame(const nsIFrame* aFrame) {
   const nsStyleEffects* effects = aFrame->StyleEffects();
   // TODO(cbrewster): remove backdrop-filter from this list once it is supported
   // in preserve-3d cases.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_siu_using_effects(
+             effects->HasFilters(), effects->HasBackdropFilters(),
+             style->HasClipPath(), style->HasMask()) != 0;
+#else
   return effects->HasFilters() || effects->HasBackdropFilters() ||
          style->HasClipPath() || style->HasMask();
+#endif
 }
 
 nsPoint SVGIntegrationUtils::GetOffsetToBoundingBox(nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_siu_skip_bbox_offset(
+          aFrame->HasAnyStateBits(NS_FRAME_SVG_LAYOUT))) {
+    return nsPoint();
+  }
+#else
   if (aFrame->HasAnyStateBits(NS_FRAME_SVG_LAYOUT)) {
     // Do NOT call GetAllInFlowRectsUnion for SVG - it will get the
     // covered region relative to the SVGOuterSVGFrame, which is absolutely
@@ -166,6 +181,7 @@ nsPoint SVGIntegrationUtils::GetOffsetToBoundingBox(nsIFrame* aFrame) {
     // no offset adjustment to make.
     return nsPoint();
   }
+#endif
 
   // The GetAllInFlowRectsUnion() call gets the union of the frame border-box
   // rects over all continuations, relative to the origin (top-left of the
@@ -192,7 +208,11 @@ static EffectOffsets ComputeEffectOffset(
   result.offsetToBoundingBox =
       aParams.builder->ToReferenceFrame(aFrame) -
       SVGIntegrationUtils::GetOffsetToBoundingBox(aFrame);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_siu_should_snap_offset(aFrame->IsSVGFrame())) {
+#else
   if (!aFrame->IsSVGFrame()) {
+#endif
     /* Snap the offset if the reference frame is not a SVG frame,
      * since other frames will be snapped to pixel when rendering. */
     result.offsetToBoundingBox =
@@ -282,7 +302,11 @@ gfxRect SVGIntegrationUtils::GetSVGBBoxForNonSVGFrame(
   nsIFrame* firstFrame =
       nsLayoutUtils::FirstContinuationOrIBSplitSibling(aNonSVGFrame);
   // 'r' is in "user space":
+#ifdef MOZ_FIREBLOOD_GECKO
+  nsRect r = fb_gfx_siu_use_union_bbox(aUnionContinuations)
+#else
   nsRect r = (aUnionContinuations)
+#endif
                  ? GetPreEffectsInkOverflowUnion(
                        firstFrame, nullptr, nsRect(),
                        GetOffsetToBoundingBox(firstFrame), false)
@@ -377,11 +401,22 @@ nsRect SVGIntegrationUtils::GetRequiredSourceForInvalidArea(
   // here to avoid needless work (or masking bugs by setting up observers at
   // the wrong time).
   nsTArray<SVGFilterFrame*> filterFrames;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasFilters = aFrame->StyleEffects()->HasFilters();
+  const bool someInvalid =
+      hasFilters &&
+      SVGObserverUtils::GetFiltersIfObserving(firstFrame, &filterFrames) ==
+          SVGObserverUtils::ReferenceState::HasRefsSomeInvalid;
+  if (fb_gfx_siu_skip_source_invalidation(hasFilters, someInvalid)) {
+    return aDirtyRect;
+  }
+#else
   if (!aFrame->StyleEffects()->HasFilters() ||
       SVGObserverUtils::GetFiltersIfObserving(firstFrame, &filterFrames) ==
           SVGObserverUtils::ReferenceState::HasRefsSomeInvalid) {
     return aDirtyRect;
   }
+#endif
 
   // Convert aDirtyRect into "user space" in app units:
   nsPoint toUserSpace =
