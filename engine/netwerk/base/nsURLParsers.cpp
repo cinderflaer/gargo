@@ -20,6 +20,12 @@ using namespace mozilla;
 //----------------------------------------------------------------------------
 
 static uint32_t CountConsecutiveSlashes(const char* str, int32_t len) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (str && len >= 0) {
+    return fb_url_count_leading_slashes(
+        reinterpret_cast<const uint8_t*>(str), static_cast<uint64_t>(len));
+  }
+#endif
   RangedPtr<const char> p(str, len);
   uint32_t count = 0;
   while (len-- && *p++ == '/') ++count;

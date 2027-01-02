@@ -10915,6 +10915,44 @@ int32_t fb_altsvc_scheme_is_https(
     const uint8_t *src_ptr,
     uint64_t src_len);
 
+uint32_t fb_url_count_leading_slashes(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_url_is_valid_scheme_char(
+    uint8_t b);
+
+int32_t fb_mime_is_hex_digit(
+    uint8_t b);
+
+int32_t fb_mime_contains_null(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_mime_is_7bit_non_ascii_charset(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_http_is_permanent_redirect(
+    uint32_t status);
+
+uint32_t fb_http_disallow_https_rr(
+    uint32_t caps,
+    uint32_t disallow_flag,
+    uint32_t force_wait_flag);
+
+int32_t fb_str_equals_u8(
+    const uint8_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *b_ptr,
+    uint64_t b_len);
+
+int32_t fb_str_equals_u16(
+    const uint16_t *a_ptr,
+    uint64_t a_len,
+    const uint16_t *b_ptr,
+    uint64_t b_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

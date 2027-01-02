@@ -400,7 +400,11 @@ mozilla::Maybe<mozilla::CompactPair<uint32_t, uint32_t>> net_CoalesceDirs(
 //----------------------------------------------------------------------------
 
 static bool net_IsValidSchemeChar(const char aChar) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_url_is_valid_scheme_char(static_cast<uint8_t>(aChar)) == 1;
+#else
   return mozilla::net::rust_net_is_valid_scheme_char(aChar);
+#endif
 }
 
 /* Extract URI-Scheme if possible */

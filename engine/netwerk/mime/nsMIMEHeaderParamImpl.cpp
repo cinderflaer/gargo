@@ -91,10 +91,28 @@ static nsresult ConvertStringToUTF8(const nsACString& aString,
 
 // XXX The chance of UTF-7 being used in the message header is really
 // low, but in theory it's possible.
-#define IS_7BIT_NON_ASCII_CHARSET(cset)          \
-  (!nsCRT::strncasecmp((cset), "ISO-2022", 8) || \
-   !nsCRT::strncasecmp((cset), "HZ-GB", 5) ||    \
-   !nsCRT::strncasecmp((cset), "UTF-7", 5))
+#ifdef MOZ_FIREBLOOD_GECKO
+static bool Is7bitNonAsciiCharset(const char* cset) {
+  if (!cset) {
+    return false;
+  }
+  const int32_t fbRc = fb_mime_is_7bit_non_ascii_charset(
+      reinterpret_cast<const uint8_t*>(cset),
+      static_cast<uint64_t>(strnlen(cset, 16)));
+  if (fbRc == 0 || fbRc == 1) {
+    return fbRc == 1;
+  }
+  return !nsCRT::strncasecmp(cset, "ISO-2022", 8) ||
+         !nsCRT::strncasecmp(cset, "HZ-GB", 5) ||
+         !nsCRT::strncasecmp(cset, "UTF-7", 5);
+}
+#  define IS_7BIT_NON_ASCII_CHARSET(cset) Is7bitNonAsciiCharset(cset)
+#else
+#  define IS_7BIT_NON_ASCII_CHARSET(cset)          \
+    (!nsCRT::strncasecmp((cset), "ISO-2022", 8) || \
+     !nsCRT::strncasecmp((cset), "HZ-GB", 5) ||    \
+     !nsCRT::strncasecmp((cset), "UTF-7", 5))
+#endif
 
 NS_IMPL_ISUPPORTS(nsMIMEHeaderParamImpl, nsIMIMEHeaderParam)
 
@@ -244,10 +262,14 @@ void RemoveQuotedStringEscapes(nsCString& aValue) {
 
 // true is character is a hex digit
 bool IsHexDigit(char aChar) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_mime_is_hex_digit(static_cast<uint8_t>(aChar)) == 1;
+#else
   char c = aChar;
 
   return (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F') ||
          (c >= '0' && c <= '9');
+#endif
 }
 
 // validate that a string containing %-escapes is syntactically valid
@@ -278,6 +300,16 @@ bool IsValidPercentEscaped(const nsACString& aValue) {
 // ContainsTrailingCharPastNull, which tolerates a value whose tail past the
 // NUL is only more NULs.
 static bool ContainsNull(const nsACString& aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_mime_contains_null(
+        reinterpret_cast<const uint8_t*>(aValue.BeginReading()),
+        static_cast<uint64_t>(aValue.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   return aValue.Contains('\0');
 }
 

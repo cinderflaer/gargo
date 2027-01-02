@@ -29,6 +29,27 @@ typename nsTStringRepr<T>::char_type nsTStringRepr<T>::Last() const {
 
 template <typename T>
 bool nsTStringRepr<T>::Equals(const self_type& aStr) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    int32_t fbRc = -1;
+    if constexpr (std::is_same_v<T, char>) {
+      fbRc = fb_str_equals_u8(
+          reinterpret_cast<const uint8_t*>(this->mData),
+          static_cast<uint64_t>(this->mLength),
+          reinterpret_cast<const uint8_t*>(aStr.mData),
+          static_cast<uint64_t>(aStr.mLength));
+    } else if constexpr (std::is_same_v<T, char16_t>) {
+      fbRc = fb_str_equals_u16(
+          reinterpret_cast<const uint16_t*>(this->mData),
+          static_cast<uint64_t>(this->mLength),
+          reinterpret_cast<const uint16_t*>(aStr.mData),
+          static_cast<uint64_t>(aStr.mLength));
+    }
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   return this->mLength == aStr.mLength &&
          char_traits::equals(this->mData, aStr.mData, this->mLength);
 }

@@ -347,7 +347,11 @@ bool ParseInt64(const char* input, const char** next, int64_t* r) {
 }
 
 bool IsPermanentRedirect(uint32_t httpStatus) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_is_permanent_redirect(httpStatus) == 1;
+#else
   return httpStatus == 301 || httpStatus == 308;
+#endif
 }
 
 bool ValidationRequired(bool isForcedValid,
@@ -1384,7 +1388,12 @@ ConnectionCloseReason ToCloseReason(nsresult aErrorCode) {
 void DisallowHTTPSRR(uint32_t& aCaps) {
   // NS_HTTP_DISALLOW_HTTPS_RR should take precedence than
   // NS_HTTP_FORCE_WAIT_HTTP_RR.
+#ifdef MOZ_FIREBLOOD_GECKO
+  aCaps = fb_http_disallow_https_rr(aCaps, NS_HTTP_DISALLOW_HTTPS_RR,
+                                    NS_HTTP_FORCE_WAIT_HTTP_RR);
+#else
   aCaps = (aCaps | NS_HTTP_DISALLOW_HTTPS_RR) & ~NS_HTTP_FORCE_WAIT_HTTP_RR;
+#endif
 }
 
 // Convert HttpVersion enum to Telemetry label string
