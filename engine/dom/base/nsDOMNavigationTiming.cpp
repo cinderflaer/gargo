@@ -19,6 +19,9 @@
 #include "nsIURI.h"
 #include "nsPrintfCString.h"
 #include "prtime.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -502,10 +505,18 @@ struct LCPMarker : public BaseMarkerType<LCPMarker> {
                                    const ProfilerString8View& aImageURL) {
     aWriter.IntProperty("timeMs",
                         static_cast<uint32_t>(aElapsedTime.ToMilliseconds()));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w89_35_nsdomnav_1(static_cast<int64_t>(aElement.Length()), static_cast<int64_t>(0)) != 0u) {
+#else
     if (aElement.Length() > 0) {
+#endif
       aWriter.StringProperty("element", NS_ConvertUTF16toUTF8(aElement));
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w89_35_nsdomnav_2(static_cast<int64_t>(aImageURL.Length()), static_cast<int64_t>(0)) != 0u) {
+#else
     if (aImageURL.Length() > 0) {
+#endif
       aWriter.StringProperty("imageURL", aImageURL);
     }
   }

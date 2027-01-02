@@ -237,7 +237,11 @@ void Queue::WriteBuffer(const Buffer& aBuffer, uint64_t aBufferOffset,
     }
 
     mozilla::ipc::MutableSharedMemoryHandle handle;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w89_19_queue_1(static_cast<int64_t>(size), static_cast<int64_t>(0)) != 0u) {
+#else
     if (size != 0) {
+#endif
       handle = mozilla::ipc::shared_memory::Create(size);
       auto mapping = handle.Map();
       if (!handle || !mapping) {
@@ -348,7 +352,11 @@ void Queue::WriteTexture(const dom::GPUTexelCopyTextureInfo& aDestination,
     }
 
     mozilla::ipc::MutableSharedMemoryHandle handle;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w89_19_queue_2(static_cast<int64_t>(size), static_cast<int64_t>(0)) != 0u) {
+#else
     if (size != 0) {
+#endif
       handle = mozilla::ipc::shared_memory::Create(size);
       auto mapping = handle.Map();
       if (!handle || !mapping) {

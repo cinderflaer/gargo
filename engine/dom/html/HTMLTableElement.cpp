@@ -674,7 +674,11 @@ already_AddRefed<nsGenericHTMLElement> HTMLTableElement::InsertRow(
        get the first row group
        insert the new row as its first child
   */
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w89_12_htmltabl_1(static_cast<int64_t>(aIndex), static_cast<int64_t>(-1)) != 0u) {
+#else
   if (aIndex < -1) {
+#endif
     aError.Throw(NS_ERROR_DOM_INDEX_SIZE_ERR);
     return nullptr;
   }
@@ -780,7 +784,11 @@ already_AddRefed<nsGenericHTMLElement> HTMLTableElement::InsertRow(
 }
 
 void HTMLTableElement::DeleteRow(int32_t aIndex, ErrorResult& aError) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w89_12_htmltabl_2(static_cast<int64_t>(aIndex), static_cast<int64_t>(-1)) != 0u) {
+#else
   if (aIndex < -1) {
+#endif
     aError.Throw(NS_ERROR_DOM_INDEX_SIZE_ERR);
     return;
   }

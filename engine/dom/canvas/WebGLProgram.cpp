@@ -1152,7 +1152,11 @@ bool WebGLProgram::ValidateAfterTentativeLink(
   const auto& activeTfVaryings = linkInfo->active.activeTfVaryings;
   // The driver reported different varyings than requested, which might occur
   // if there was somehow stale or invalid transform-feedback state.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w89_06_webglpro_1(static_cast<int64_t>(mNextLink_TransformFeedbackVaryings.size()), static_cast<int64_t>(activeTfVaryings.size())) != 0u) {
+#else
   if (mNextLink_TransformFeedbackVaryings.size() != activeTfVaryings.size()) {
+#endif
     *out_linkLog =
         "Mismatch between requested and driver-reported active transform"
         " feedback varyings.";

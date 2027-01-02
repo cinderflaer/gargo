@@ -105,7 +105,11 @@ nsresult SVGLengthListSMILType::Add(SMILValue& aDest,
              "adding values from different elements...?");
 
   // Zero-pad our |dest| list, if necessary.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w89_18_svglengt_1(static_cast<int64_t>(dest.Length()), static_cast<int64_t>(valueToAdd.Length())) != 0u) {
+#else
   if (dest.Length() < valueToAdd.Length()) {
+#endif
     if (!dest.CanZeroPadList()) {
       // SVGContentUtils::ReportToConsole
       return NS_ERROR_FAILURE;

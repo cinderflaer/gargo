@@ -82,6 +82,9 @@
 #include "nsTableWrapperFrame.h"
 #include "nsTextFrame.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifdef ACCESSIBILITY
 #  include "nsAccessibilityService.h"
@@ -1501,7 +1504,11 @@ nsresult Selection::StyledRanges::MaybeAddRangeAndTruncateOverlaps(
   a11y::SelectionManager::SelectionRangeChanged(mSelection.GetType(), *aRange);
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w89_30_selectio_1(static_cast<int64_t>(startIndex), static_cast<int64_t>(endIndex)) != 0u) {
+#else
   if (startIndex == endIndex) {
+#endif
     if (NS_WARN_IF(
             NS_FAILED(aRange->RegisterSelection(MOZ_KnownLive(mSelection))))) {
       return NS_ERROR_FAILURE;

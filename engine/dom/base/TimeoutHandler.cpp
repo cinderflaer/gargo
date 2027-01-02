@@ -6,6 +6,9 @@
 
 #include "mozilla/Assertions.h"
 #include "mozilla/HoldDropJSObjects.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -66,7 +69,11 @@ NS_IMPL_CYCLE_COLLECTING_ADDREF(ScriptTimeoutHandler)
 NS_IMPL_CYCLE_COLLECTING_RELEASE(ScriptTimeoutHandler)
 
 void ScriptTimeoutHandler::GetDescription(nsACString& aOutString) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w89_32_timeouth_1(static_cast<int64_t>(mExpr.Length()), static_cast<int64_t>(15)) != 0u) {
+#else
   if (mExpr.Length() > 15) {
+#endif
     aOutString.AppendPrintf(
         "<string handler (truncated): \"%s...\"> (%s:%d:%d)",
         NS_ConvertUTF16toUTF8(Substring(mExpr, 0, 13)).get(),

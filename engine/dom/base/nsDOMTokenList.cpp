@@ -21,6 +21,9 @@
 #include "nsError.h"
 #include "nsHashKeys.h"
 #include "nsTHashMap.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -170,7 +173,11 @@ void nsDOMTokenList::AddInternal(const nsAttrValue* aAttr,
   if (aAttr) {
     RemoveDuplicates(aAttr);
     for (uint32_t i = 0; i < aAttr->GetAtomCount(); i++) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w89_36_nsdomtok_1(static_cast<int64_t>(i), static_cast<int64_t>(0)) != 0u) {
+#else
       if (i != 0) {
+#endif
         resultStr.AppendLiteral(" ");
       }
       resultStr.Append(nsDependentAtomString(aAttr->AtomAt(i)));

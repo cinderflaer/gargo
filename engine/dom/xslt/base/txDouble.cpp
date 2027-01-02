@@ -204,7 +204,11 @@ void txDouble::toString(double aValue, nsAString& aDest) {
     ++dest;
   }
   if (i < endp - buf) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w89_20_txdouble_1(static_cast<int64_t>(i), static_cast<int64_t>(0)) != 0u) {
+#else
     if (i > 0) {
+#endif
       *dest = '.';
       ++dest;
     }

@@ -860,7 +860,11 @@ static nsresult txFnStartStripSpace(int32_t aNamespaceID, nsAtom* aLocalName,
         // these can't work
         return NS_ERROR_XSLT_PARSE_FAILURE;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w89_23_txstyles_1(static_cast<int64_t>(length), static_cast<int64_t>(1)) != 0u) {
+#else
       if (length > 1) {
+#endif
         // Check for a valid prefix, that is, the returned prefix
         // should be empty and the real prefix is returned in
         // localName.

@@ -966,7 +966,11 @@ void WebGLFramebuffer::ResolveAttachmentData() const {
         }
       };
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w89_05_webglfra_1(static_cast<int64_t>(imageInfo->mDepth), static_cast<int64_t>(1)) != 0u) {
+#else
       if (imageInfo->mDepth > 1) {
+#endif
         const auto& tex = cur->Texture();
         const gl::ScopedFramebuffer scopedFB(gl);
         const gl::ScopedBindFramebuffer scopedBindFB(gl, scopedFB.FB());

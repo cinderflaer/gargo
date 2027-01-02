@@ -122,6 +122,9 @@ static const JSErrorFormatString ErrorFormatString[] = {
       (_argc) < JS::MaxNumErrorArguments, #_name        \
       " must only have as many error arguments as the JS engine can support");
 #include "mozilla/dom/Errors.msg"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #undef MSG_DEF
 
 static const JSErrorFormatString* GetErrorMessage(void* aUserRef,
@@ -159,7 +162,11 @@ void binding_detail::ThrowErrorMessage(JSContext* aCx,
 
   for (size_t i = 0; i < argCount; ++i) {
     args[i] = va_arg(ap, const char*);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w89_39_bindingu_1(static_cast<int64_t>(i), static_cast<int64_t>(0)) != 0u) {
+#else
     if (i == 0) {
+#endif
       if (args[0] && *args[0]) {
         firstArg.Append(args[0]);
         firstArg.AppendLiteral(": ");

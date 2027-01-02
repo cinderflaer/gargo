@@ -14,6 +14,9 @@
 #include "mozilla/dom/ToJSValue.h"
 #include "nsDebug.h"
 #include "nsJSUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -142,7 +145,11 @@ bool ObservableArrayProxyHandler::get(JSContext* aCx,
   }
   uint32_t index = GetArrayIndexFromId(aId);
   if (IsArrayIndex(index)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w89_41_observab_1(static_cast<int64_t>(index), static_cast<int64_t>(length)) != 0u) {
+#else
     if (index >= length) {
+#endif
       aVp.setUndefined();
       return true;
     }

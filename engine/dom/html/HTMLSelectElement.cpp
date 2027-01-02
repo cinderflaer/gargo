@@ -1031,7 +1031,11 @@ bool HTMLSelectElement::SetOptionsSelectedByIndex(int32_t aStartIndex,
     // Select the requested indices
     //
     // If index is -1, everything will be deselected (bug 28143)
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w89_11_htmlsele_1(static_cast<int64_t>(aStartIndex), static_cast<int64_t>(-1)) != 0u) {
+#else
     if (aStartIndex != -1) {
+#endif
       MOZ_ASSERT(aStartIndex >= 0);
       MOZ_ASSERT(aEndIndex >= 0);
       // Loop through the options and select them (if they are not disabled and

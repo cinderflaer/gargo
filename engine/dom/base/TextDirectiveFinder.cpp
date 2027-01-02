@@ -12,6 +12,9 @@
 #include "mozilla/dom/Range.h"
 #include "mozilla/glean/DomMetrics.h"
 #include "nsFind.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -84,7 +87,11 @@ nsTArray<RefPtr<Range>> TextDirectiveFinder::FindTextDirectivesInDocument() {
     }
   }
   if (TextDirectiveUtil::ShouldLog()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w89_31_textdire_1(static_cast<int64_t>(uninvokedTextDirectives.Length()), static_cast<int64_t>(mUninvokedTextDirectives.Length())) != 0u) {
+#else
     if (uninvokedTextDirectives.Length() == mUninvokedTextDirectives.Length()) {
+#endif
       TEXT_FRAGMENT_LOG("Did not find any of the {} uninvoked text directives.",
                         mUninvokedTextDirectives.Length());
     } else {

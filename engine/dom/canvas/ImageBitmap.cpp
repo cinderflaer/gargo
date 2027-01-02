@@ -1918,13 +1918,21 @@ already_AddRefed<Promise> ImageBitmap::Create(
   }
 
   if (aCropRect.isSome()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w89_03_imagebit_1(static_cast<int64_t>(aCropRect->Width()), static_cast<int64_t>(0)) != 0u) {
+#else
     if (aCropRect->Width() == 0) {
+#endif
       aRv.ThrowRangeError(
           "The crop rect width passed to createImageBitmap must be nonzero");
       return promise.forget();
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w89_03_imagebit_2(static_cast<int64_t>(aCropRect->Height()), static_cast<int64_t>(0)) != 0u) {
+#else
     if (aCropRect->Height() == 0) {
+#endif
       aRv.ThrowRangeError(
           "The crop rect height passed to createImageBitmap must be nonzero");
       return promise.forget();

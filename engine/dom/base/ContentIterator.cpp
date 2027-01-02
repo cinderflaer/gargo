@@ -694,7 +694,11 @@ nsIContent* ContentIteratorBase<NodeType>::GetNextSibling(
       // the end container is in light DOM and we have to iterate
       // shadow DOM nodes first. We would have reached to mLast
       // already if this isn't the case.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w89_02_contenti_1(static_cast<int64_t>(i), static_cast<int64_t>(-1)) != 0u) {
+#else
       if (i != -1) {
+#endif
         MOZ_ASSERT(!aInclusiveAncestorsOfEndContainer->ElementAt(i)
                         .mIsDescendantInShadowTree);
         return parent->AsContent();

@@ -382,7 +382,11 @@ bool CharacterDataBuffer::Append(const char16_t* aBuffer, uint32_t aLength,
 
   // This is a common case because some callsites create a textnode
   // with a value by creating the node and then calling AppendData.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w89_01_characte_1(static_cast<int64_t>(mState.mLength), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mState.mLength == 0) {
+#endif
     return SetTo(aBuffer, aLength, aUpdateBidi, aForce2b);
   }
 

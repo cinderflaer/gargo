@@ -148,6 +148,9 @@
 #include "mozilla/dom/AutoSuppressEventHandlingAndSuspend.h"
 #include "mozilla/dom/AutocompleteInfoBinding.h"
 #include "mozilla/dom/BindingDeclarations.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "mozilla/dom/BindingUtils.h"
 #include "mozilla/dom/BlobImpl.h"
 #include "mozilla/dom/BlobURLProtocolHandler.h"
@@ -1617,7 +1620,11 @@ nsContentUtils::SerializeAutocompleteAttribute(
 #endif
     uint32_t atomCount = aAttr->GetAtomCount();
     for (uint32_t i = 0; i < atomCount; i++) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w89_34_nsconten_1(static_cast<int64_t>(i), static_cast<int64_t>(0)) != 0u) {
+#else
       if (i != 0) {
+#endif
         aResult.Append(' ');
       }
       aResult.Append(nsDependentAtomString(aAttr->AtomAt(i)));
@@ -5144,7 +5151,11 @@ void nsContentUtils::GenerateStateKey(nsIContent* aContent, Document* aDocument,
         } else {
           KeyAppendString("fn"_ns, aKey);
           int32_t index = htmlForms->IndexOf(formElement);
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_dom_w89_34_nsconten_2(static_cast<int64_t>(index), static_cast<int64_t>(-1)) != 0u) {
+#else
           if (index <= -1) {
+#endif
             //
             // XXX HACK this uses some state that was dumped into the document
             // specifically to fix bug 138892.  What we are trying to do is

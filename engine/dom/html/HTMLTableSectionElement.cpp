@@ -46,7 +46,11 @@ HTMLCollection* HTMLTableSectionElement::Rows() {
 
 already_AddRefed<nsGenericHTMLElement> HTMLTableSectionElement::InsertRow(
     int32_t aIndex, ErrorResult& aError) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w89_14_htmltabl_1(static_cast<int64_t>(aIndex), static_cast<int64_t>(-1)) != 0u) {
+#else
   if (aIndex < -1) {
+#endif
     aError.Throw(NS_ERROR_DOM_INDEX_SIZE_ERR);
     return nullptr;
   }

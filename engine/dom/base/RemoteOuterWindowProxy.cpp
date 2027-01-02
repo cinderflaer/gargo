@@ -11,6 +11,9 @@
 #include "mozilla/dom/WindowBinding.h"
 #include "mozilla/dom/WindowProxyHolder.h"
 #include "xpcprivate.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -92,7 +95,11 @@ bool RemoteOuterWindowProxy::getOwnPropertyDescriptor(
   uint32_t index = GetArrayIndexFromId(aId);
   if (IsArrayIndex(index)) {
     Span<RefPtr<BrowsingContext>> children = bc->Children();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w89_29_remoteou_1(static_cast<int64_t>(index), static_cast<int64_t>(children.Length())) != 0u) {
+#else
     if (index < children.Length()) {
+#endif
       return WrapResult(aCx, aProxy, children[index],
                         {JS::PropertyAttribute::Configurable,
                          JS::PropertyAttribute::Enumerable},

@@ -669,7 +669,11 @@ SECItem* CreateECPointForCoordinates(const CryptoBuffer& aX,
                                      const CryptoBuffer& aY,
                                      PLArenaPool* aArena) {
   // Check that both points have the same length.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w89_07_cryptoke_1(static_cast<int64_t>(aX.Length()), static_cast<int64_t>(aY.Length())) != 0u) {
+#else
   if (aX.Length() != aY.Length()) {
+#endif
     return nullptr;
   }
 

@@ -109,7 +109,11 @@ bool txXPathTreeWalker::moveToValidAttribute(uint32_t aStartIndex) {
 
   Element* element = mPosition.Content()->AsElement();
   uint32_t total = element->GetAttrCount();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w89_22_txmozill_1(static_cast<int64_t>(aStartIndex), static_cast<int64_t>(total)) != 0u) {
+#else
   if (aStartIndex >= total) {
+#endif
     return false;
   }
 
@@ -465,7 +469,11 @@ int txXPathNodeUtils::comparePosition(const txXPathNode& aNode,
                                       const txXPathNode& aOtherNode) {
   // First check for equal nodes or attribute-nodes on the same element.
   if (aNode.mNode == aOtherNode.mNode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w89_22_txmozill_2(static_cast<int64_t>(aNode.mIndex), static_cast<int64_t>(aOtherNode.mIndex)) != 0u) {
+#else
     if (aNode.mIndex == aOtherNode.mIndex) {
+#endif
       return 0;
     }
 

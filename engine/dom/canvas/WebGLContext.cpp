@@ -2505,7 +2505,11 @@ Maybe<std::string> WebGLContext::GetString(const GLenum pname) const {
             (const char*)gl->fGetStringi(LOCAL_GL_EXTENSIONS, i);
         if (!rawExt) continue;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_w89_04_webglcon_1(static_cast<int64_t>(i), static_cast<int64_t>(0)) != 0u) {
+#else
         if (i > 0) {
+#endif
           ret += " ";
         }
         ret += rawExt;

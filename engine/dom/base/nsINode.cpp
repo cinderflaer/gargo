@@ -125,6 +125,9 @@
 #include "nsWrapperCacheInlines.h"
 #include "xpcprivate.h"
 #include "xpcpublic.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifdef ACCESSIBILITY
 #  include "mozilla/dom/AccessibleNode.h"
@@ -539,10 +542,18 @@ class ChildIndexCache {
     // ComputeIndexOf to fill lazily (its fill-loop covers any array tail grown
     // here).
     void PopulateTo(const nsINode* aParent, uint32_t aIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w89_37_nsinode_1(static_cast<int64_t>(aIndex), static_cast<int64_t>(mChildren.Length())) != 0u) {
+#else
       if (aIndex < mChildren.Length()) {
+#endif
         return;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w89_37_nsinode_2(static_cast<int64_t>(mChildren.Capacity()), static_cast<int64_t>(aParent->GetChildCount())) != 0u) {
+#else
       if (mChildren.Capacity() < aParent->GetChildCount()) {
+#endif
         mChildren.SetCapacity(aParent->GetChildCount());
       }
       nsIContent* current = mChildren.IsEmpty()

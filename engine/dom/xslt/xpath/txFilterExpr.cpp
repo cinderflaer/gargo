@@ -59,14 +59,22 @@ nsresult FilterExpr::evaluate(txIEvalContext* aContext,
 TX_IMPL_EXPR_STUBS_BASE(FilterExpr, NODESET_RESULT)
 
 Expr* FilterExpr::getSubExprAt(uint32_t aPos) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w89_21_txfilter_1(static_cast<int64_t>(aPos), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aPos == 0) {
+#endif
     return expr.get();
   }
   return PredicateList::getSubExprAt(aPos - 1);
 }
 
 void FilterExpr::setSubExprAt(uint32_t aPos, Expr* aExpr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w89_21_txfilter_2(static_cast<int64_t>(aPos), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aPos == 0) {
+#endif
     (void)expr.release();
     expr = WrapUnique(aExpr);
   } else {

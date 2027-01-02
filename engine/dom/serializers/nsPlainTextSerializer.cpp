@@ -390,7 +390,11 @@ nsPlainTextSerializer::Init(const uint32_t aFlags, uint32_t aWrapColumn,
 
 bool nsPlainTextSerializer::GetLastBool(const nsTArray<bool>& aStack) {
   uint32_t size = aStack.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w89_17_nsplaint_1(static_cast<int64_t>(size), static_cast<int64_t>(0)) != 0u) {
+#else
   if (size == 0) {
+#endif
     return false;
   }
   return aStack.ElementAt(size - 1);

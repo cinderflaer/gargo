@@ -148,6 +148,9 @@
 #include "mozilla/dom/BindContext.h"
 #include "mozilla/dom/BlobURLProtocolHandler.h"
 #include "mozilla/dom/BrowserChild.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "mozilla/dom/BrowsingContext.h"
 #include "mozilla/dom/BrowsingContextGroup.h"
 #include "mozilla/dom/CDATASection.h"
@@ -4784,7 +4787,11 @@ void Document::AddToNameTable(Element* aElement, nsAtom* aName) {
 
 void Document::RemoveFromNameTable(Element* aElement, nsAtom* aName) {
   // Speed up document teardown
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w89_25_document_1(static_cast<int64_t>(mIdentifierMap.Count()), static_cast<int64_t>(0)) != 0u) return;
+#else
   if (mIdentifierMap.Count() == 0) return;
+#endif
 
   IdentifierMapEntry* entry = mIdentifierMap.GetEntry(aName);
   if (!entry) {
@@ -8572,7 +8579,11 @@ void Document::RemoveAdditionalStyleSheet(additionalSheetType aType,
   nsTArray<RefPtr<StyleSheet>>& sheets = mAdditionalSheets[aType];
 
   int32_t i = FindSheet(mAdditionalSheets[aType], aSheetURI);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w89_25_document_2(static_cast<int64_t>(i), static_cast<int64_t>(0)) != 0u) {
+#else
   if (i >= 0) {
+#endif
     RefPtr<StyleSheet> sheetRef = std::move(sheets[i]);
     sheets.RemoveElementAt(i);
 

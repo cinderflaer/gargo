@@ -368,10 +368,18 @@ static nsCString SequenceOwningNonNullToString(
   nsCString string("[");
   for (size_t i = 0; i < aSequence.Length(); i++) {
     const T& element = aSequence.ElementAt(i);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w89_10_editcont_1(static_cast<int64_t>(i), static_cast<int64_t>(0)) != 0u) {
+#else
     if (i > 0) {
+#endif
       string.AppendLiteral(", ");
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w89_10_editcont_2(static_cast<int64_t>(i), static_cast<int64_t>(8)) != 0u) {
+#else
     if (i > 8) {
+#endif
       string.AppendLiteral("...");
       break;
     }

@@ -94,7 +94,11 @@ void MultipartBlobImpl::CreateInputStream(nsIInputStream** aStream,
       return;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w89_09_multipar_1(static_cast<int64_t>(size), static_cast<int64_t>(0)) != 0u) {
+#else
     if (size == 0) {
+#endif
       continue;
     }
 

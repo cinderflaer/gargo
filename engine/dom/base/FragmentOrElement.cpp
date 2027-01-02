@@ -68,6 +68,9 @@
 #include "nsPIDOMWindow.h"
 #include "nsWindowSizes.h"
 #include "nsWrapperCacheInlines.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifdef ACCESSIBILITY
 #  include "nsAccessibilityService.h"
@@ -161,7 +164,11 @@ nsIContent* nsParentNodeChildContentList::Item(uint32_t aIndex) {
       return mNode->GetFirstChild();
     }
     uint32_t childCount = mNode->GetChildCount();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w89_27_fragment_1(static_cast<int64_t>(aIndex), static_cast<int64_t>(childCount)) != 0u) {
+#else
     if (aIndex >= childCount) {
+#endif
       return nullptr;
     }
     if (aIndex + 1 == childCount) {

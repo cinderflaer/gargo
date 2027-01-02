@@ -1252,7 +1252,11 @@ ContentEventHandler::ConvertFlatTextOffsetToDOMRangeBase(
         return result;
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w89_08_contente_1(static_cast<int64_t>(endOffset), static_cast<int64_t>(offset)) != 0u) {
+#else
       if (endOffset == offset) {
+#endif
         // Rule #2.2: ]<element>
         // NOTE: Please don't crash on release builds because it must be
         //       overreaction but we shouldn't allow this bug when some

@@ -8,6 +8,9 @@
 #include "mozilla/dom/HTMLInputElement.h"
 #include "mozilla/dom/TreeOrderedArrayInlines.h"
 #include "nsIFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -96,7 +99,11 @@ nsresult RadioGroupContainer::GetNextRadioButton(
     }
   }
   int32_t index = radioGroup->mRadioButtons.IndexOf(currentRadio);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w89_28_radiogro_1(static_cast<int64_t>(index), static_cast<int64_t>(0)) != 0u) {
+#else
   if (index < 0) {
+#endif
     return NS_ERROR_FAILURE;
   }
 

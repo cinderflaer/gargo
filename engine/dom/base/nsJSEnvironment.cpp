@@ -94,6 +94,9 @@
 #include "nsRefreshDriver.h"
 #include "prthread.h"
 #include "xpcpublic.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #if defined(MOZ_MEMORY)
 #  include "mozmemory.h"
 #endif
@@ -2202,7 +2205,11 @@ NS_IMETHODIMP nsJSArgArray::GetLength(uint32_t* aLength) {
 NS_IMETHODIMP nsJSArgArray::QueryElementAt(uint32_t index, const nsIID& uuid,
                                            void** result) {
   *result = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w89_38_nsjsenvi_1(static_cast<int64_t>(index), static_cast<int64_t>(mArgv.Length())) != 0u) {
+#else
   if (index >= mArgv.Length()) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 

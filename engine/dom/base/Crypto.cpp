@@ -12,6 +12,9 @@
 #include "nsIRandomGenerator.h"
 #include "nsReadableUtils.h"
 #include "nsServiceManagerUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -64,13 +67,21 @@ void Crypto::GetRandomValues(JSContext* aCx, const ArrayBufferView& aArray,
   }
 
   aArray.ProcessFixedData([&](const Span<uint8_t>& aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w89_24_crypto_1(static_cast<int64_t>(aData.Length()), static_cast<int64_t>(0)) != 0u) {
+#else
     if (aData.Length() == 0) {
+#endif
       NS_WARNING("ArrayBufferView length is 0, cannot continue");
       aRetval.set(aArray.Obj());
       return;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w89_24_crypto_2(static_cast<int64_t>(aData.Length()), static_cast<int64_t>(65536)) != 0u) {
+#else
     if (aData.Length() > 65536) {
+#endif
       aRv.ThrowQuotaExceededError(
           "getRandomValues can only generate maximum 65536 bytes");
       return;

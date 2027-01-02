@@ -148,6 +148,9 @@
 #include "nsAttrValueOrString.h"
 #include "nsBaseHashtable.h"
 #include "nsBlockFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "nsCOMPtr.h"
 #include "nsCompatibility.h"
 #include "nsComputedDOMStyle.h"
@@ -4123,7 +4126,11 @@ nsresult Element::SetNoNameSpaceAttrOnNewlyCreatedElement(
         // to be parsed. (In the non-parsed case, it seems
         // fine to store an atom into a generally string-typed
         // attribute.)
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_w89_26_element_1(static_cast<int64_t>(valueAtom->GetLength()), static_cast<int64_t>(1)) != 0u) {
+#else
         if (valueAtom->GetLength() == 1) {
+#endif
           // Transporting single ASCII digits as atoms was originally
           // motivated by the data-priority attribute in Speedometer 3.1.
           // Since data-priority is a data-* attribute, we know that

@@ -22,6 +22,9 @@
 #include "nsServiceManagerUtils.h"
 #include "nsThreadUtils.h"
 #include "xpcpublic.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -189,7 +192,11 @@ already_AddRefed<nsIStackFrame> GetCurrentJSStack(int32_t aMaxDepth) {
   }
 
   static const unsigned MAX_FRAMES = 100;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w89_40_exceptio_1(static_cast<int64_t>(aMaxDepth), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aMaxDepth < 0) {
+#endif
     aMaxDepth = MAX_FRAMES;
   }
 

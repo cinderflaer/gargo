@@ -7,6 +7,9 @@
 #include "Element.h"
 #include "nsGkAtoms.h"
 #include "nsTArray.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 /**
  * Check whether a character is a non-word character. A non-word character is a
@@ -180,7 +183,11 @@ void XPathGenerator::Generate(const nsINode* aNode, nsAString& aResult) {
     QuoteArgument(nodeNameAttribute, quotedArgument);
     namePart.Assign(u"[@name="_ns + quotedArgument + u"]"_ns);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w89_33_xpathgen_1(static_cast<int64_t>(count), static_cast<int64_t>(1)) != 0u) {
+#else
   if (count != 1) {
+#endif
     countPart.AssignLiteral(u"[");
     countPart.AppendInt(count);
     countPart.AppendLiteral(u"]");

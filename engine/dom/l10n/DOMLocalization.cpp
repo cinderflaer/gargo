@@ -602,7 +602,11 @@ bool DOMLocalization::ApplyTranslations(
     nsTArray<nsCOMPtr<Element>>& aElements,
     nsTArray<Nullable<L10nMessage>>& aTranslations,
     nsXULPrototypeDocument* aProto, uint64_t aRequestId, ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w89_15_domlocal_1(static_cast<int64_t>(aElements.Length()), static_cast<int64_t>(aTranslations.Length())) != 0u) {
+#else
   if (aElements.Length() != aTranslations.Length()) {
+#endif
     aRv.Throw(NS_ERROR_FAILURE);
     return false;
   }
