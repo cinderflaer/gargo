@@ -5,6 +5,9 @@
 #include "nsCycleCollectionParticipant.h"
 
 #include "nsCOMPtr.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 NS_IMETHODIMP_(void)
 nsXPCOMCycleCollectionParticipant::Root(void* aPtr) {
@@ -29,5 +32,9 @@ bool nsXPCOMCycleCollectionParticipant::CheckForRightISupports(
   nsISupports* foo;
   aSupports->QueryInterface(NS_GET_IID(nsCycleCollectionISupports),
                             reinterpret_cast<void**>(&foo));
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_ccp_same_isupports(aSupports == foo ? 1u : 0u) != 0u;
+#else
   return aSupports == foo;
+#endif
 }

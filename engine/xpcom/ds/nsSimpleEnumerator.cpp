@@ -9,6 +9,9 @@
 #include "mozilla/dom/RootedDictionary.h"
 #include "mozilla/dom/ToJSValue.h"
 #include "nsContentUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -41,6 +44,23 @@ nsresult JSEnumerator::Next(JSContext* aCx, JS::MutableHandleValue aResult) {
   RootedDictionary<IteratorResult> result(aCx);
 
   nsCOMPtr<nsISupports> elem;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sen_getnext_failed(
+          static_cast<uint32_t>(mEnumerator->GetNext(getter_AddRefs(elem)))) != 0u) {
+    result.mDone = true;
+  } else {
+    result.mDone = false;
+
+    JS::RootedValue value(aCx);
+    MOZ_TRY(nsContentUtils::WrapNative(aCx, elem, &mIID, &value));
+    result.mValue = value;
+  }
+
+  if (fb_xpcom_sen_tojs_failed(ToJSValue(aCx, result, aResult) ? 1u : 0u) != 0u) {
+    return NS_ERROR_OUT_OF_MEMORY;
+  }
+  return static_cast<nsresult>(fb_xpcom_sen_ok_status());
+#else
   if (NS_FAILED(mEnumerator->GetNext(getter_AddRefs(elem)))) {
     result.mDone = true;
   } else {
@@ -55,6 +75,7 @@ nsresult JSEnumerator::Next(JSContext* aCx, JS::MutableHandleValue aResult) {
     return NS_ERROR_OUT_OF_MEMORY;
   }
   return NS_OK;
+#endif
 }
 
 NS_IMPL_ISUPPORTS(JSEnumerator, nsIJSEnumerator)

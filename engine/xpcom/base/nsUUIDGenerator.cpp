@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsUUIDGenerator.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 NS_IMPL_ISUPPORTS(nsUUIDGenerator, nsIUUIDGenerator)
 
@@ -11,7 +14,11 @@ nsUUIDGenerator::GenerateUUID(nsID** aRet) {
   nsID* id = static_cast<nsID*>(moz_xmalloc(sizeof(nsID)));
 
   nsresult rv = GenerateUUIDInPlace(id);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_uug_gen_failed(static_cast<uint32_t>(rv)) != 0u) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     free(id);
     return rv;
   }
