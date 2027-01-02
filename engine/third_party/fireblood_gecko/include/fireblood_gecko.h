@@ -13777,6 +13777,74 @@ int32_t fb_sec_hdr_accept_char(
     uint8_t cur,
     uint8_t expected);
 
+/* Wave 54: IDN Script Combo, H2/Chunked/CC/AuthCache & Cookie Validation (Pure Blood) */
+int32_t fb_net_idn_script_combo_step(
+    int32_t saved_script,
+    int32_t script_idx,
+    int32_t *out_next);
+
+uint64_t fb_net_dns_name_strip_dot_len(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+uint32_t fb_http_h2_wire_stream_id(
+    uint32_t stream_id,
+    uint8_t is_reserved_by_remote);
+
+uint32_t fb_http_chunk_read_amt(
+    uint32_t chunk_remaining,
+    uint32_t count);
+
+uint32_t fb_http_chunk_line_len(
+    uint8_t has_nl,
+    uint32_t nl_off,
+    uint32_t count);
+
+int32_t fb_http_cc_seconds_result(
+    uint8_t has_val,
+    uint32_t default_val);
+
+int32_t fb_http_auth_path_covered(
+    const uint8_t *new_ptr,
+    uint64_t new_len,
+    const uint8_t *existing_ptr,
+    uint64_t existing_len);
+
+int32_t fb_cookie_should_include_cross_site(
+    int32_t same_site,
+    uint8_t lax_by_default,
+    uint8_t is_partitioned,
+    uint8_t partition_foreign,
+    uint8_t opt_in_partitioning,
+    uint8_t using_storage_access,
+    uint8_t on_3pcb_exception);
+
+int32_t fb_cookie_partition_key_is_null_principal(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_cookie_validate_path(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_cookie_validate_domain_len(
+    uint64_t host_len);
+
+int32_t fb_cookie_validate_expiry_oversize(
+    uint8_t is_session,
+    int64_t maxage_cap,
+    int64_t update_usec,
+    int64_t expiry_msec);
+
+int32_t fb_cookie_validate_non_same_site(
+    uint32_t same_site,
+    uint8_t lax_by_default,
+    uint8_t is_foreign_and_not_addon);
+
+uint64_t fb_cookie_check_domain_prefix_strip(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

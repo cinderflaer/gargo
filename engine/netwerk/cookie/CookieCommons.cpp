@@ -520,11 +520,25 @@ bool CookieCommons::ShouldIncludeCrossSiteCookie(
     nsIURI* aHostURI, int32_t aSameSiteAttr, bool aCookiePartitioned,
     bool aPartitionForeign, bool aInPrivateBrowsing, bool aUsingStorageAccess,
     bool aOn3pcbException) {
+  bool laxByDefault = false;
   if (aSameSiteAttr == nsICookie::SAMESITE_UNSET) {
-    bool laxByDefault =
+    laxByDefault =
         StaticPrefs::network_cookie_sameSite_laxByDefault() &&
         !nsContentUtils::IsURIInPrefList(
             aHostURI, "network.cookie.sameSite.laxByDefault.disabledHosts");
+  }
+  bool optInPart =
+      StaticPrefs::network_cookie_cookieBehavior_optInPartitioning() ||
+      (aInPrivateBrowsing &&
+       StaticPrefs::network_cookie_cookieBehavior_optInPartitioning_pbmode());
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_cookie_should_include_cross_site(
+             aSameSiteAttr, laxByDefault ? 1u : 0u,
+             aCookiePartitioned ? 1u : 0u, aPartitionForeign ? 1u : 0u,
+             optInPart ? 1u : 0u, aUsingStorageAccess ? 1u : 0u,
+             aOn3pcbException ? 1u : 0u) == 1;
+#else
+  if (aSameSiteAttr == nsICookie::SAMESITE_UNSET) {
     aSameSiteAttr =
         laxByDefault ? nsICookie::SAMESITE_LAX : nsICookie::SAMESITE_NONE;
   }
@@ -534,16 +548,13 @@ bool CookieCommons::ShouldIncludeCrossSiteCookie(
   //
   // Note that we will only include partitioned cookies that have "partitioned"
   // attribution if we enable opt-in partitioning.
-  if (aPartitionForeign &&
-      (StaticPrefs::network_cookie_cookieBehavior_optInPartitioning() ||
-       (aInPrivateBrowsing &&
-        StaticPrefs::
-            network_cookie_cookieBehavior_optInPartitioning_pbmode())) &&
-      !aCookiePartitioned && !aUsingStorageAccess && !aOn3pcbException) {
+  if (aPartitionForeign && optInPart && !aCookiePartitioned &&
+      !aUsingStorageAccess && !aOn3pcbException) {
     return false;
   }
 
   return aSameSiteAttr == nsICookie::SAMESITE_NONE;
+#endif
 }
 
 // static
@@ -590,9 +601,18 @@ bool CookieCommons::ShouldEnforceSessionForOriginAttributes(
   // We enforce session cookies if the partitionKey is from a null principal.
   // This ensures that we don't create dangling cookies that cannot be deleted.
   // A partitionKey from a null principal ends with ".mozilla".
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_cookie_partition_key_is_null_principal(
+          reinterpret_cast<const uint16_t*>(
+              aOriginAttributes.mPartitionKey.BeginReading()),
+          aOriginAttributes.mPartitionKey.Length()) == 1) {
+    return true;
+  }
+#else
   if (StringEndsWith(aOriginAttributes.mPartitionKey, u".mozilla"_ns)) {
     return true;
   }
+#endif
 
   return false;
 }

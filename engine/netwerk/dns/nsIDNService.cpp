@@ -743,6 +743,14 @@ static const ScriptCombo scriptComboTable[13][9] = {
     /* HNLT */ {CHNA, FAIL, FAIL, KORE, HNLT, JPAN, JPAN, HNLT, FAIL}};
 
 bool nsIDNService::illegalScriptCombo(Script script, ScriptCombo& savedScript) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t nextCombo = static_cast<int32_t>(savedScript);
+  int32_t illegal = fb_net_idn_script_combo_step(
+      static_cast<int32_t>(savedScript),
+      static_cast<int32_t>(findScriptIndex(script)), &nextCombo);
+  savedScript = static_cast<ScriptCombo>(nextCombo);
+  return illegal == 1;
+#else
   if (savedScript == ScriptCombo::UNSET) {
     savedScript = findScriptIndex(script);
     return false;
@@ -751,6 +759,7 @@ bool nsIDNService::illegalScriptCombo(Script script, ScriptCombo& savedScript) {
   savedScript = scriptComboTable[savedScript][findScriptIndex(script)];
 
   return savedScript == OTHR || savedScript == FAIL;
+#endif
 }
 
 extern "C" MOZ_EXPORT bool mozilla_net_is_label_safe(const char32_t* aLabel,

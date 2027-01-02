@@ -47,6 +47,9 @@
 #include "prsystem.h"
 // Put DNSLogging.h at the end to avoid LOG being overwritten by other headers.
 #include "DNSLogging.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::net;
@@ -973,10 +976,20 @@ nsresult nsDNSService::PreprocessHostname(bool aLocalDomain,
 
 bool nsDNSService::IsLocalDomain(const nsACString& aHostname) const {
   bool localDomain = mLocalDomains.Contains(aHostname);
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t strippedLen = fb_net_dns_name_strip_dot_len(
+      reinterpret_cast<const uint8_t*>(aHostname.BeginReading()),
+      aHostname.Length());
+  if (strippedLen < aHostname.Length()) {
+    localDomain = localDomain ||
+                  mLocalDomains.Contains(Substring(aHostname, 0, strippedLen));
+  }
+#else
   if (StringEndsWith(aHostname, "."_ns)) {
     localDomain = localDomain || mLocalDomains.Contains(Substring(
                                      aHostname, 0, aHostname.Length() - 1));
   }
+#endif
   return localDomain;
 }
 

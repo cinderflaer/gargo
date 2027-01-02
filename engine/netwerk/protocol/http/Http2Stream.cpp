@@ -15,6 +15,9 @@
 #include "nsIRequestContext.h"
 #include "nsISocketTransport.h"
 #include "nsSocketTransportService2.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -44,6 +47,10 @@ void Http2Stream::CloseStream(nsresult reason) {
 }
 
 uint32_t Http2Stream::GetWireStreamId() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_h2_wire_stream_id(
+      mStreamID, (mState == RESERVED_BY_REMOTE) ? 1u : 0u);
+#else
   // >0 even numbered IDs are pushed streams.
   // odd numbered IDs are pulled streams.
   // 0 is the sink for a pushed stream.
@@ -56,6 +63,7 @@ uint32_t Http2Stream::GetWireStreamId() {
     return 0;
   }
   return mStreamID;
+#endif
 }
 
 nsresult Http2Stream::OnWriteSegment(char* buf, uint32_t count,

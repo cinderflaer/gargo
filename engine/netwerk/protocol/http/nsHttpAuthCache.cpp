@@ -14,6 +14,9 @@
 #include "nsIObserverService.h"
 #include "nsNetUtil.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -319,9 +322,19 @@ nsHttpAuthEntry::GetIdentity(nsIHttpAuthIdentity** aIdentity) {
 
 nsresult nsHttpAuthEntry::AddPath(const nsACString& aPath) {
   for (const auto& p : mPaths) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_auth_path_covered(
+            reinterpret_cast<const uint8_t*>(aPath.BeginReading()),
+            aPath.Length(),
+            reinterpret_cast<const uint8_t*>(p.BeginReading()),
+            p.Length()) == 1) {
+      return NS_OK;  // subpath already exists in the list
+    }
+#else
     if (StringBeginsWith(aPath, p)) {
       return NS_OK;  // subpath already exists in the list
     }
+#endif
   }
 
   mPaths.AppendElement(aPath);

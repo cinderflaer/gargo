@@ -80,6 +80,23 @@ void CookieValidation::ValidateInternal() {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t pathRc = fb_cookie_validate_path(
+      reinterpret_cast<const uint8_t*>(mCookieData.path().BeginReading()),
+      mCookieData.path().Length());
+  if (pathRc == 1) {
+    mResult = eRejectedAttributePathOversize;
+    return;
+  }
+  if (pathRc == 2) {
+    mResult = eRejectedInvalidPath;
+    return;
+  }
+  if (fb_cookie_validate_domain_len(mCookieData.host().Length()) == 1) {
+    mResult = eRejectedAttributeDomainOversize;
+    return;
+  }
+#else
   if (mCookieData.path().Length() > kMaxBytesPerPath) {
     mResult = eRejectedAttributePathOversize;
     return;
@@ -94,6 +111,7 @@ void CookieValidation::ValidateInternal() {
     mResult = eRejectedAttributeDomainOversize;
     return;
   }
+#endif
 
   // If a cookie is nameless, then its value must not start with a known prefix.
   if (mCookieData.name().IsEmpty() &&
@@ -116,6 +134,16 @@ void CookieValidation::ValidateInternal() {
   }
 
   // This part checks if the caleers have set the expiry value to max 400 days.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_cookie_validate_expiry_oversize(
+          mCookieData.isSession() ? 1u : 0u,
+          StaticPrefs::network_cookie_maxageCap(),
+          mCookieData.updateTimeInUSec(),
+          mCookieData.expiryInMSec()) == 1) {
+    mResult = eRejectedAttributeExpiryOversize;
+    return;
+  }
+#else
   if (!mCookieData.isSession()) {
     int64_t maxageCap = StaticPrefs::network_cookie_maxageCap();
     int64_t creationTimeInMSec =
@@ -126,6 +154,7 @@ void CookieValidation::ValidateInternal() {
       return;
     }
   }
+#endif
 }
 
 void CookieValidation::ValidateForHostInternal(nsIURI* aHostURI,
@@ -210,6 +239,13 @@ void CookieValidation::ValidateInContextInternal(
       !nsContentUtils::IsURIInPrefList(
           aHostURI, "network.cookie.sameSite.laxByDefault.disabledHosts");
   uint32_t sameSite = mCookieData.sameSite();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_cookie_validate_non_same_site(sameSite, laxByDefault ? 1u : 0u,
+                                       aIsForeignAndNotAddon ? 1u : 0u) == 1) {
+    mResult = eRejectedForNonSameSiteness;
+    return;
+  }
+#else
   if (sameSite == nsICookie::SAMESITE_UNSET) {
     sameSite =
         laxByDefault ? nsICookie::SAMESITE_LAX : nsICookie::SAMESITE_NONE;
@@ -219,6 +255,7 @@ void CookieValidation::ValidateInContextInternal(
     mResult = eRejectedForNonSameSiteness;
     return;
   }
+#endif
 
   // Ensure the partitioned cookie is set with the secure attribute if CHIPS
   // is enabled. This check should be part of ValidateInternal but it's not
@@ -266,9 +303,17 @@ bool CookieValidation::CheckDomain(const CookieStruct& aCookieData,
 
   nsCString cookieHost = aCookieData.host();
   // Tolerate leading '.' characters, but not if it's otherwise an empty host.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_cookie_check_domain_prefix_strip(
+          reinterpret_cast<const uint8_t*>(aCookieData.host().BeginReading()),
+          aCookieData.host().Length()) == 1) {
+    cookieHost.Cut(0, 1);
+  }
+#else
   if (aCookieData.host().Length() > 1 && aCookieData.host().First() == '.') {
     cookieHost.Cut(0, 1);
   }
+#endif
 
   // ensure the proposed domain is derived from the base domain; and also
   // that the host domain is derived from the proposed domain (per RFC2109).

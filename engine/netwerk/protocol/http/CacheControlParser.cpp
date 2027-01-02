@@ -101,7 +101,11 @@ bool CacheControlParser::SecondsValue(uint32_t* seconds, uint32_t defaultVal) {
   if (!CheckChar('=')) {
     IgnoreDirective();
     *seconds = defaultVal;
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_http_cc_seconds_result(0u, defaultVal) == 1;
+#else
     return !!defaultVal;
+#endif
   }
 
   SkipWhites();
@@ -109,10 +113,18 @@ bool CacheControlParser::SecondsValue(uint32_t* seconds, uint32_t defaultVal) {
     NS_WARNING("Unexpected value in Cache-control header value");
     IgnoreDirective();
     *seconds = defaultVal;
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_http_cc_seconds_result(0u, defaultVal) == 1;
+#else
     return !!defaultVal;
+#endif
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_cc_seconds_result(1u, defaultVal) == 1;
+#else
   return true;
+#endif
 }
 
 void CacheControlParser::IgnoreDirective() {

@@ -59,7 +59,11 @@ nsresult nsHttpChunkedDecoder::HandleChunkedContent(
 
   while (count) {
     if (mChunkRemaining) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      uint32_t amt = fb_http_chunk_read_amt(mChunkRemaining, count);
+#else
       uint32_t amt = std::min(mChunkRemaining, count);
+#endif
 
       count -= amt;
       mChunkRemaining -= amt;
@@ -99,7 +103,13 @@ nsresult nsHttpChunkedDecoder::ParseChunkRemaining(char* buf, uint32_t count,
   *bytesConsumed = 0;
 
   char* p = static_cast<char*>(memchr(buf, '\n', count));
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t lineLen =
+      fb_http_chunk_line_len(p ? 1u : 0u, p ? static_cast<uint32_t>(p - buf) : 0u,
+                             count);  // line length, excluding the LF
+#else
   uint32_t lineLen = p ? p - buf : count;  // line length, excluding the LF
+#endif
   MOZ_ASSERT(mLineBuf.Length() <= kMaxLineLength);
   if (lineLen > kMaxLineLength - mLineBuf.Length()) {
     LOG(("chunked line too long; rejecting\n"));
