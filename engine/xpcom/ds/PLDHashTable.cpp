@@ -571,7 +571,11 @@ PLDHashEntryHdr* PLDHashTable::Search(const void* aKey) const {
   AutoReadOp op(mChecker);
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_pld2_is_empty(IsEmpty() ? 1 : 0) != 0) {
+#else
   if (IsEmpty()) {
+#endif
     return nullptr;
   }
 
@@ -584,11 +588,19 @@ PLDHashEntryHdr* PLDHashTable::Search(const void* aKey) const {
 PLDHashEntryHdr* PLDHashTable::Add(const void* aKey,
                                    const mozilla::fallible_t& aFallible) {
   auto maybeEntryHandle = MakeEntryHandle(aKey, aFallible);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_pld2_has_handle(maybeEntryHandle ? 1 : 0) == 0) {
+#else
   if (!maybeEntryHandle) {
+#endif
     return nullptr;
   }
   return maybeEntryHandle->OrInsert([&aKey, this](PLDHashEntryHdr* entry) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_pld2_has_init_fn(mOps->initEntry ? 1 : 0) != 0) {
+#else
     if (mOps->initEntry) {
+#endif
       mOps->initEntry(entry, aKey);
     }
   });
@@ -610,7 +622,11 @@ void PLDHashTable::Remove(const void* aKey) {
   // Unlike Search(), Remove() mutates mEntryCount. Checking IsEmpty() here
   // introduces a dependency between consecutive removals, which hurts
   // removal-heavy workloads.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_pld2_is_allocated(mEntryStore.IsAllocated() ? 1 : 0) == 0) {
+#else
   if (!mEntryStore.IsAllocated()) {
+#endif
     return;
   }
 
@@ -652,17 +668,33 @@ void PLDHashTable::RawRemove(Slot& aSlot) {
 
   // Load keyHash first in case clearEntry() goofs it.
   PLDHashNumber keyHash = aSlot.KeyHash();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_pld2_has_clear_fn(mOps->clearEntry ? 1 : 0) != 0) {
+#else
   if (mOps->clearEntry) {
+#endif
     PLDHashEntryHdr* entry = aSlot.ToEntry();
     mOps->clearEntry(this, entry);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_pld2_has_collision(keyHash, kCollisionFlag) != 0) {
+#else
   if (keyHash & kCollisionFlag) {
+#endif
     aSlot.MarkRemoved();
+#ifdef MOZ_FIREBLOOD_GECKO
+    mRemovedCount = fb_xpcom_pld2_inc_count(mRemovedCount);
+#else
     mRemovedCount++;
+#endif
   } else {
     aSlot.MarkFree();
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  mEntryCount = fb_xpcom_pld2_dec_count(mEntryCount);
+#else
   mEntryCount--;
+#endif
 }
 
 // Shrink or compress if a quarter or more of all entries are removed, or if the
@@ -724,7 +756,12 @@ mozilla::Maybe<PLDHashTable::EntryHandle> PLDHashTable::MakeEntryHandle(
   // table, we may grow once more than necessary, but only if we are on the
   // edge of being overloaded.
   uint32_t capacity = Capacity();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_pld2_is_overloaded(mEntryCount, mRemovedCount,
+                                  MaxLoad(capacity)) != 0) {
+#else
   if (mEntryCount + mRemovedCount >= MaxLoad(capacity)) {
+#endif
     // Compress if a quarter or more of all entries are removed.
 #ifdef MOZ_FIREBLOOD_GECKO
     int deltaLog2 = fb_xpcom_pld_grow_delta_log2(mRemovedCount, capacity);
@@ -737,8 +774,14 @@ mozilla::Maybe<PLDHashTable::EntryHandle> PLDHashTable::MakeEntryHandle(
 
     // Grow or compress the table. If ChangeTable() fails, allow overloading up
     // to the secondary max. Once we hit the secondary max, return null.
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool grown = ChangeTable(deltaLog2);
+    if (fb_xpcom_pld2_grow_oom(grown ? 1 : 0, mEntryCount, mRemovedCount,
+                               MaxLoadOnGrowthFailure(capacity)) != 0) {
+#else
     if (!ChangeTable(deltaLog2) &&
         mEntryCount + mRemovedCount >= MaxLoadOnGrowthFailure(capacity)) {
+#endif
       return Nothing();
     }
   }
@@ -806,7 +849,11 @@ void PLDHashTable::EntryHandle::Remove() {
 }
 
 void PLDHashTable::EntryHandle::OrRemove() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_pld2_has_entry(HasEntry() ? 1 : 0) != 0) {
+#else
   if (HasEntry()) {
+#endif
     Remove();
   }
 }
@@ -815,7 +862,11 @@ void PLDHashTable::EntryHandle::OccupySlot() {
   MOZ_ASSERT(!HasEntry());
 
   PLDHashNumber keyHash = mKeyHash;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_pld2_is_removed(mSlot.IsRemoved() ? 1 : 0) != 0) {
+#else
   if (mSlot.IsRemoved()) {
+#endif
     mTable->mRemovedCount--;
     keyHash |= kCollisionFlag;
   }
@@ -852,7 +903,11 @@ PLDHashTable::Iterator::Iterator(PLDHashTable* aTable)
 #endif
 
   if (ChaosMode::isActive(ChaosFeature::HashTableIteration) &&
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_xpcom_pld2_has_cap(mTable->Capacity()) != 0) {
+#else
       mTable->Capacity() > 0) {
+#endif
     // Start iterating at a random entry. It would be even more chaotic to
     // iterate in fully random order, but that's harder.
     uint32_t capacity = mTable->CapacityFromHashShift();
@@ -862,7 +917,13 @@ PLDHashTable::Iterator::Iterator(PLDHashTable* aTable)
   }
 
   // Advance to the first live entry, if there is one.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_pld2_need_advance(Done() ? 1 : 0,
+                                 (!Done() && IsOnNonLiveEntry()) ? 1 : 0) !=
+      0) {
+#else
   if (!Done() && IsOnNonLiveEntry()) {
+#endif
     MoveToNextLiveEntry();
   }
 }
@@ -899,7 +960,11 @@ PLDHashTable::Iterator::Iterator(const Iterator& aOther)
 
 PLDHashTable::Iterator::~Iterator() {
   if (mTable) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_pld2_have_removed(mHaveRemoved ? 1 : 0) != 0) {
+#else
     if (mHaveRemoved) {
+#endif
       mTable->ShrinkIfAppropriate();
     }
 #ifdef MOZ_HASH_TABLE_CHECKS_ENABLED
@@ -919,7 +984,11 @@ void PLDHashTable::Iterator::Next() {
   mNexts++;
 
   // Advance to the next live entry, if there is one.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_pld2_not_done(Done() ? 1 : 0) != 0) {
+#else
   if (!Done()) {
+#endif
     MoveToNextLiveEntry();
   }
 }
@@ -941,7 +1010,11 @@ MOZ_ALWAYS_INLINE void PLDHashTable::Iterator::MoveToNextLiveEntry() {
   Slot slot = mCurrent;
   PLDHashNumber* p = slot.HashPtr();
   const uint32_t capacity = mTable->CapacityFromHashShift();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t mask = fb_xpcom_pld2_cap_mask(capacity);
+#else
   const uint32_t mask = capacity - 1;
+#endif
   auto hashes = reinterpret_cast<PLDHashNumber*>(mTable->mEntryStore.Get());
   uint32_t slotIndex = p - hashes;
 

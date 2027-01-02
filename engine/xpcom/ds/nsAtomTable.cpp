@@ -595,12 +595,23 @@ void nsAtomSubTable::GCLocked(GCKind aKind) {
   uint32_t nonZeroRefcountAtomsCount = 0;
   for (auto i = mTable.Iter(); !i.Done(); i.Next()) {
     auto* entry = i.Get();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_at2_is_static(entry->mAtom->IsStatic() ? 1 : 0) != 0) {
+#else
     if (entry->mAtom->IsStatic()) {
+#endif
       continue;
     }
 
     nsAtom* atom = entry->mAtom;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_at2_is_unused_dyn(
+            atom->IsDynamic() ? 1 : 0,
+            atom->IsDynamic() ? static_cast<uint32_t>(atom->AsDynamic()->mRefCnt)
+                              : 1u) != 0) {
+#else
     if (atom->IsDynamic() && atom->AsDynamic()->mRefCnt == 0) {
+#endif
       i.Remove();
       nsDynamicAtom::Destroy(atom->AsDynamic());
       ++removedCount;
@@ -612,33 +623,65 @@ void nsAtomSubTable::GCLocked(GCKind aKind) {
       // then we'll assert later in this function.
       nsAutoCString name;
       atom->ToUTF8String(name);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_at2_is_first_leak(nonZeroRefcountAtomsCount) != 0) {
+#else
       if (nonZeroRefcountAtomsCount == 0) {
+#endif
         nonZeroRefcountAtoms = std::move(name);
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_xpcom_at2_lt_leak_cap(nonZeroRefcountAtomsCount) != 0) {
+#else
       } else if (nonZeroRefcountAtomsCount < 20) {
+#endif
         nonZeroRefcountAtoms += ","_ns + name;
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_xpcom_at2_eq_leak_cap(nonZeroRefcountAtomsCount) != 0) {
+#else
       } else if (nonZeroRefcountAtomsCount == 20) {
+#endif
         nonZeroRefcountAtoms += ",..."_ns;
       }
       nonZeroRefcountAtomsCount++;
     }
 #endif
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_at2_has_leak_cnt(nonZeroRefcountAtomsCount) != 0) {
+#else
   if (nonZeroRefcountAtomsCount) {
+#endif
     nsPrintfCString msg("%d dynamic atom(s) with non-zero refcount: %s",
                         nonZeroRefcountAtomsCount, nonZeroRefcountAtoms.get());
     NS_ASSERTION(nonZeroRefcountAtomsCount == 0, msg.get());
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  nsDynamicAtom::gUnusedAtomCount = fb_xpcom_at2_sub_removed(
+      static_cast<int32_t>(nsDynamicAtom::gUnusedAtomCount), removedCount);
+#else
   nsDynamicAtom::gUnusedAtomCount -= removedCount;
+#endif
 }
 
 void nsDynamicAtom::ScheduleAtomTableGC() {
   MOZ_ASSERT(gAtomTable);
   static Atomic<bool, Relaxed> sScheduled;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_at2_already_sched(sScheduled.exchange(true) ? 1 : 0) != 0) {
+#else
   if (sScheduled.exchange(true)) {
+#endif
     return;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_at2_past_shutdown(
+          AppShutdown::IsInOrBeyond(ShutdownPhase::XPCOMShutdownThreads) ? 1
+                                                                         : 0) !=
+      0) {
+#else
   if (AppShutdown::IsInOrBeyond(ShutdownPhase::XPCOMShutdownThreads)) {
+#endif
     // If we're during shutdown, just don't do anything, NS_ShutdownAtomTable
     // will GC if needed.
     return;
@@ -646,7 +689,11 @@ void nsDynamicAtom::ScheduleAtomTableGC() {
   DebugOnly<nsresult> rv =
       NS_DispatchToMainThread(NS_NewRunnableFunction("nsAtomTable::GC", []() {
         sScheduled = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (MOZ_LIKELY(fb_xpcom_at2_has_table(gAtomTable ? 1 : 0) != 0)) {
+#else
         if (MOZ_LIKELY(gAtomTable)) {
+#endif
           gAtomTable->GC(GCKind::RegularOperation);
         }
       }));
@@ -720,7 +767,11 @@ void nsAtomTable::RegisterStaticAtoms(const nsStaticAtom* aAtoms,
     nsAtomSubTable& table = SelectSubTable(key);
     AutoWriteLock lock(table.mLock);
     AtomTableEntry* he = table.Add(key);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_at2_has_atom(he->mAtom ? 1 : 0) != 0) {
+#else
     if (he->mAtom) {
+#endif
       // There are two ways we could get here.
       // - Register two static atoms with the same string.
       // - Create a dynamic atom and then register a static atom with the same
@@ -751,7 +802,12 @@ already_AddRefed<nsAtom> nsAtomTable::GetOrInsert(const nsACString& aUTF8String,
   nsAtomSubTable& table = SelectSubTable(aKey);
   {
     AutoReadLock lock(table.mLock);
-    if (AtomTableEntry* he = table.Search(aKey)) {
+    AtomTableEntry* he = table.Search(aKey);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_at2_has_entry(he != nullptr ? 1 : 0) != 0) {
+#else
+    if (he) {
+#endif
       return do_AddRef(he->mAtom);
     }
   }
@@ -803,7 +859,12 @@ already_AddRefed<nsAtom> nsAtomTable::GetOrInsert(const nsAString& aUTF16String,
   nsAtomSubTable& table = SelectSubTable(aKey);
   {
     AutoReadLock lock(table.mLock);
-    if (AtomTableEntry* he = table.Search(aKey)) {
+    AtomTableEntry* he = table.Search(aKey);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_at2_has_entry(he != nullptr ? 1 : 0) != 0) {
+#else
+    if (he) {
+#endif
       return do_AddRef(he->mAtom);
     }
   }
@@ -826,8 +887,18 @@ already_AddRefed<nsAtom> nsAtomTable::AtomizeMainThread(
   size_t length = aUTF16String.Length();
   const char16_t* str = aUTF16String.Data();
 
-  if (auto sig = ShortAtomCache::TryMakeSignature(str, length)) {
-    if (nsAtom* cached = sShortAtomCache.Lookup(sig)) {
+  auto sig = ShortAtomCache::TryMakeSignature(str, length);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_at2_has_sig(static_cast<bool>(sig) ? 1 : 0) != 0) {
+#else
+  if (sig) {
+#endif
+    nsAtom* cached = sShortAtomCache.Lookup(sig);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_at2_has_cached(cached != nullptr ? 1 : 0) != 0) {
+#else
+    if (cached) {
+#endif
       return do_AddRef(cached);
     }
     AtomTableKey key(str, length);
@@ -839,7 +910,11 @@ already_AddRefed<nsAtom> nsAtomTable::AtomizeMainThread(
   AtomTableKey key(str, length);
   RefPtr<nsAtom> retVal;
   auto p = sRecentlyUsedMainThreadAtoms.Lookup(key);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_at2_is_recent_hit(static_cast<bool>(p) ? 1 : 0) != 0) {
+#else
   if (p) {
+#endif
     retVal = p.Data();
   } else {
     retVal = GetOrInsert(aUTF16String, key);
@@ -904,13 +979,25 @@ nsStaticAtom* nsAtomTable::GetStaticAtom(const nsAString& aUTF16String) {
   nsAtomSubTable& table = SelectSubTable(key);
   AutoReadLock lock(table.mLock);
   AtomTableEntry* he = table.Search(key);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_at2_is_static_entry(
+             he != nullptr ? 1 : 0,
+             (he && he->mAtom->IsStatic()) ? 1 : 0) != 0
+             ? static_cast<nsStaticAtom*>(he->mAtom)
+             : nullptr;
+#else
   return he && he->mAtom->IsStatic() ? static_cast<nsStaticAtom*>(he->mAtom)
                                      : nullptr;
+#endif
 }
 
 void ToLowerCaseASCII(RefPtr<nsAtom>& aAtom) {
   // Assume the common case is that the atom is already ASCII lowercase.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_at2_is_ascii_lower(aAtom->IsAsciiLowercase() ? 1 : 0) != 0) {
+#else
   if (aAtom->IsAsciiLowercase()) {
+#endif
     return;
   }
 

@@ -652,8 +652,14 @@ static nsresult Base64DecodeHelper(const SrcT* aBase64, uint32_t aBase64Len,
   uint32_t binaryLength = 0;
 
   // Handle trailing '=' characters.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_b64b_is_mult4(inputLength) != 0) {
+    if (fb_xpcom_b64b_is_eq_pad(
+            static_cast<uint16_t>(aBase64[inputLength - 1])) != 0) {
+#else
   if (inputLength && (inputLength % 4 == 0)) {
     if (aBase64[inputLength - 1] == SrcT('=')) {
+#endif
       if (aBase64[inputLength - 2] == SrcT('=')) {
         inputLength -= 2;
       } else {
@@ -662,15 +668,27 @@ static nsresult Base64DecodeHelper(const SrcT* aBase64, uint32_t aBase64Len,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_xpcom_b64b_ge_4(inputLength) != 0) {
+#else
   while (inputLength >= 4) {
+#endif
     if (!Decode4to3(input, binary, Base64CharToValue<SrcT>)) {
       return NS_ERROR_INVALID_ARG;
     }
 
     input += 4;
+#ifdef MOZ_FIREBLOOD_GECKO
+    inputLength = fb_xpcom_b64b_sub_4(inputLength);
+#else
     inputLength -= 4;
+#endif
     binary += 3;
+#ifdef MOZ_FIREBLOOD_GECKO
+    binaryLength = fb_xpcom_b64b_add_3(binaryLength);
+#else
     binaryLength += 3;
+#endif
   }
 
   switch (inputLength) {
@@ -678,13 +696,21 @@ static nsresult Base64DecodeHelper(const SrcT* aBase64, uint32_t aBase64Len,
       if (!Decode3to2(input, binary, Base64CharToValue<SrcT>)) {
         return NS_ERROR_INVALID_ARG;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      binaryLength = fb_xpcom_b64b_add_2(binaryLength);
+#else
       binaryLength += 2;
+#endif
       break;
     case 2:
       if (!Decode2to1(input, binary, Base64CharToValue<SrcT>)) {
         return NS_ERROR_INVALID_ARG;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      binaryLength = fb_xpcom_b64b_add_1(binaryLength);
+#else
       binaryLength += 1;
+#endif
       break;
     case 1:
       return NS_ERROR_INVALID_ARG;
@@ -703,13 +729,21 @@ static nsresult Base64DecodeHelper(const SrcT* aBase64, uint32_t aBase64Len,
 nsresult Base64Decode(const char* aBase64, uint32_t aBase64Len, char** aBinary,
                       uint32_t* aBinaryLen) {
   // Check for overflow.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_b64b_overflow_div3(aBase64Len) != 0) {
+#else
   if (aBase64Len > UINT32_MAX / 3) {
+#endif
     *aBinaryLen = 0;
     return NS_ERROR_FAILURE;
   }
 
   // Don't ask PR_Base64Decode to decode the empty string.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_b64b_is_zero_len(aBase64Len) != 0) {
+#else
   if (aBase64Len == 0) {
+#endif
     *aBinary = (char*)moz_xmalloc(1);
     (*aBinary)[0] = '\0';
     *aBinaryLen = 0;
@@ -717,18 +751,30 @@ nsresult Base64Decode(const char* aBase64, uint32_t aBase64Len, char** aBinary,
   }
 
   *aBinary = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aBinaryLen = fb_xpcom_b64b_decoded_cap(aBase64Len);
+#else
   *aBinaryLen = (aBase64Len * 3) / 4;
+#endif
 
   // Add one byte for null termination.
   UniqueFreePtr<char[]> binary((char*)malloc(*aBinaryLen + 1));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_b64b_is_alloc_null(binary ? 1 : 0) != 0) {
+#else
   if (!binary) {
+#endif
     *aBinaryLen = 0;
     return NS_ERROR_OUT_OF_MEMORY;
   }
 
   nsresult rv =
       Base64DecodeHelper(aBase64, aBase64Len, binary.get(), aBinaryLen);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_b64b_rv_failed(static_cast<uint32_t>(rv)) != 0) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     return rv;
   }
 
@@ -746,14 +792,22 @@ static nsresult Base64DecodeString(const T& aBase64, U& aBinary) {
   }
 
   // Don't decode the empty string
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_b64b_is_empty(aBase64.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (aBase64.IsEmpty()) {
+#endif
     return NS_OK;
   }
 
   uint32_t binaryLen = ((aBase64.Length() * 3) / 4);
 
   auto handleOrErr = aBinary.BulkWrite(binaryLen, 0, false);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_b64b_is_err(handleOrErr.isErr() ? 1 : 0) != 0) {
+#else
   if (handleOrErr.isErr()) {
+#endif
     // Must not touch the handle if failing here, but we
     // already truncated the string at the top, so it's
     // unchanged.
@@ -809,7 +863,11 @@ nsresult Base64URLDecode(const nsACString& aBase64,
   bool maybePadded = false;
   switch (aPaddingPolicy) {
     case Base64URLDecodePaddingPolicy::Require:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_b64b_not_mult4(base64Len) != 0) {
+#else
       if (base64Len % 4) {
+#endif
         // Padded input length must be a multiple of 4.
         return NS_ERROR_INVALID_ARG;
       }
@@ -828,7 +886,14 @@ nsresult Base64URLDecode(const nsACString& aBase64,
     case Base64URLDecodePaddingPolicy::Reject:
       break;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_b64b_maybe_pad_eq(
+          maybePadded ? 1 : 0,
+          maybePadded ? static_cast<uint8_t>(base64[base64Len - 1]) : 0) !=
+      0) {
+#else
   if (maybePadded && base64[base64Len - 1] == '=') {
+#endif
     if (base64[base64Len - 2] == '=') {
       base64Len -= 2;
     } else {
