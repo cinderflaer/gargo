@@ -508,6 +508,59 @@ nsresult nsStringBundleBase::ParseProperties(nsIPersistentProperties** aProps) {
   // to load once
   // we only want to load once, but if we've tried once and failed,
   // continue to throw an error!
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sb2_attempted_load(mAttemptedLoad ? 1u : 0u) != 0u) {
+    if (fb_xpcom_sb2_is_loaded(mLoaded ? 1u : 0u) != 0u) return NS_OK;
+
+    return NS_ERROR_UNEXPECTED;
+  }
+
+  MOZ_ASSERT(fb_xpcom_sb2_is_main_thread(NS_IsMainThread() ? 1u : 0u) != 0u,
+             "String bundles must be initialized on the main thread "
+             "before they may be used off-main-thread");
+
+  mAttemptedLoad = true;
+
+  nsresult rv;
+
+  // do it synchronously
+  nsCOMPtr<nsIURI> uri;
+  rv = NS_NewURI(getter_AddRefs(uri), mPropertiesURL);
+  if (fb_xpcom_sb2_rv_failed(static_cast<uint32_t>(rv)) != 0u) return rv;
+
+  // whitelist check for local schemes
+  nsCString scheme;
+  uri->GetScheme(scheme);
+  if (fb_xpcom_sb2_is_allowed_scheme(
+          scheme.EqualsLiteral("chrome") ? 1u : 0u,
+          scheme.EqualsLiteral("jar") ? 1u : 0u,
+          scheme.EqualsLiteral("resource") ? 1u : 0u,
+          scheme.EqualsLiteral("file") ? 1u : 0u,
+          scheme.EqualsLiteral("data") ? 1u : 0u) == 0u) {
+    return NS_ERROR_ABORT;
+  }
+
+  nsCOMPtr<nsIInputStream> in;
+
+  auto result = URLPreloader::ReadURI(uri);
+  if (fb_xpcom_sb2_has_preload_ok(result.isOk() ? 1u : 0u) != 0u) {
+    MOZ_TRY(NS_NewCStringInputStream(getter_AddRefs(in), result.unwrap()));
+  } else {
+    nsCOMPtr<nsIChannel> channel;
+    rv = NS_NewChannel(getter_AddRefs(channel), uri,
+                       nsContentUtils::GetSystemPrincipal(),
+                       nsILoadInfo::SEC_ALLOW_CROSS_ORIGIN_SEC_CONTEXT_IS_NULL,
+                       nsIContentPolicy::TYPE_OTHER);
+
+    if (fb_xpcom_sb2_rv_failed(static_cast<uint32_t>(rv)) != 0u) return rv;
+
+    // It's a string bundle.  We expect a text/plain type, so set that as hint
+    channel->SetContentType("text/plain"_ns);
+
+    rv = channel->Open(getter_AddRefs(in));
+    if (fb_xpcom_sb2_rv_failed(static_cast<uint32_t>(rv)) != 0u) return rv;
+  }
+#else
   if (mAttemptedLoad) {
     if (mLoaded) return NS_OK;
 
@@ -556,6 +609,7 @@ nsresult nsStringBundleBase::ParseProperties(nsIPersistentProperties** aProps) {
     rv = channel->Open(getter_AddRefs(in));
     if (NS_FAILED(rv)) return rv;
   }
+#endif
 
   auto props = MakeRefPtr<nsPersistentProperties>();
 
@@ -571,6 +625,26 @@ nsresult nsStringBundleBase::ParseProperties(nsIPersistentProperties** aProps) {
 nsresult nsStringBundle::LoadProperties() {
   // Something such as Necko might use string bundle after ClearOnShutdown is
   // called. LocaleService etc is already down, so we cannot get bundle data.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sb2_past_shutdown(
+          PastShutdownPhase(ShutdownPhase::XPCOMShutdown) ? 1u : 0u) != 0u) {
+    return NS_ERROR_ILLEGAL_DURING_SHUTDOWN;
+  }
+
+  if (fb_xpcom_sb2_has_props(mProps ? 1u : 0u) != 0u) {
+    return NS_OK;
+  }
+  return ParseProperties(getter_AddRefs(mProps));
+}
+
+nsresult SharedStringBundle::LoadProperties() {
+  if (fb_xpcom_sb2_has_string_map(mStringMap ? 1u : 0u) != 0u) return NS_OK;
+
+  if (fb_xpcom_sb2_has_map_handle(mMapHandle.isSome() ? 1u : 0u) != 0u) {
+    mStringMap = new SharedStringMap(mMapHandle.extract());
+    return NS_OK;
+  }
+#else
   if (PastShutdownPhase(ShutdownPhase::XPCOMShutdown)) {
     return NS_ERROR_ILLEGAL_DURING_SHUTDOWN;
   }
@@ -588,6 +662,7 @@ nsresult SharedStringBundle::LoadProperties() {
     mStringMap = new SharedStringMap(mMapHandle.extract());
     return NS_OK;
   }
+#endif
 
   MOZ_ASSERT(NS_IsMainThread(),
              "String bundles must be initialized on the main thread "
@@ -605,7 +680,12 @@ nsresult SharedStringBundle::LoadProperties() {
   // We should only populate shared memory string bundles in the parent
   // process. Instances in the child process should always be instantiated
   // with a shared memory file descriptor sent from the parent.
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_xpcom_sb2_is_parent_proc(XRE_IsParentProcess() ? 1u : 0u) !=
+             0u);
+#else
   MOZ_ASSERT(XRE_IsParentProcess());
+#endif
 
   nsCOMPtr<nsIPersistentProperties> props;
   MOZ_TRY(ParseProperties(getter_AddRefs(props)));
@@ -615,7 +695,13 @@ nsresult SharedStringBundle::LoadProperties() {
   nsCOMPtr<nsISimpleEnumerator> iter;
   MOZ_TRY(props->Enumerate(getter_AddRefs(iter)));
   bool hasMore;
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_xpcom_sb2_iter_continue(
+             NS_SUCCEEDED(iter->HasMoreElements(&hasMore)) ? 1u : 0u,
+             hasMore ? 1u : 0u) != 0u) {
+#else
   while (NS_SUCCEEDED(iter->HasMoreElements(&hasMore)) && hasMore) {
+#endif
     nsCOMPtr<nsISupports> next;
     MOZ_TRY(iter->GetNext(getter_AddRefs(next)));
 

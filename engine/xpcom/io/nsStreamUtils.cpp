@@ -421,6 +421,20 @@ class nsAStreamCopier : public nsIInputStreamCallback,
         mSink = nullptr;
 
         // notify state complete...
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_xpcom_su2_has_callback(mCallback ? 1u : 0u) != 0u) {
+          nsresult status;
+          if (fb_xpcom_su2_is_not_canceled(canceled ? 1u : 0u) != 0u) {
+            status = static_cast<nsresult>(fb_xpcom_su2_final_status(
+                static_cast<uint32_t>(sourceCondition),
+                static_cast<uint32_t>(sinkCondition),
+                static_cast<uint32_t>(NS_BASE_STREAM_CLOSED)));
+          } else {
+            status = cancelStatus;
+          }
+          mCallback(mClosure, status);
+        }
+#else
         if (mCallback) {
           nsresult status;
           if (!canceled) {
@@ -436,6 +450,7 @@ class nsAStreamCopier : public nsIInputStreamCallback,
           }
           mCallback(mClosure, status);
         }
+#endif
         break;
       }
     }
@@ -443,6 +458,16 @@ class nsAStreamCopier : public nsIInputStreamCallback,
 
   nsresult Cancel(nsresult aReason) {
     MutexAutoLock lock(mLock);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_su2_is_canceled(mCanceled ? 1u : 0u) != 0u) {
+      return NS_ERROR_FAILURE;
+    }
+
+    if (fb_xpcom_su2_rv_succeeded(static_cast<uint32_t>(aReason)) != 0u) {
+      NS_WARNING("cancel with non-failure status code");
+      aReason = NS_BASE_STREAM_CLOSED;
+    }
+#else
     if (mCanceled) {
       return NS_ERROR_FAILURE;
     }
@@ -451,6 +476,7 @@ class nsAStreamCopier : public nsIInputStreamCallback,
       NS_WARNING("cancel with non-failure status code");
       aReason = NS_BASE_STREAM_CLOSED;
     }
+#endif
 
     mCanceled = true;
     mCancelStatus = aReason;
@@ -474,7 +500,11 @@ class nsAStreamCopier : public nsIInputStreamCallback,
     // clear "in process" flag and post any pending continuation event
     MutexAutoLock lock(mLock);
     mEventInProcess = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_su2_has_pending_event(mEventIsPending ? 1u : 0u) != 0u) {
+#else
     if (mEventIsPending) {
+#endif
       mEventIsPending = false;
       PostContinuationEvent_Locked();
     }
@@ -498,6 +528,18 @@ class nsAStreamCopier : public nsIInputStreamCallback,
 
   nsresult PostContinuationEvent_Locked() MOZ_REQUIRES(mLock) {
     nsresult rv = NS_OK;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_su2_event_in_process(mEventInProcess ? 1u : 0u) != 0u) {
+      mEventIsPending = true;
+    } else {
+      rv = mTarget->Dispatch(this, NS_DISPATCH_NORMAL);
+      if (fb_xpcom_su2_rv_succeeded(static_cast<uint32_t>(rv)) != 0u) {
+        mEventInProcess = true;
+      } else {
+        NS_WARNING("unable to post continuation event");
+      }
+    }
+#else
     if (mEventInProcess) {
       mEventIsPending = true;
     } else {
@@ -508,6 +550,7 @@ class nsAStreamCopier : public nsIInputStreamCallback,
         NS_WARNING("unable to post continuation event");
       }
     }
+#endif
     return rv;
   }
 
@@ -553,11 +596,19 @@ class nsStreamCopierIB final : public nsAStreamCopier {
     ReadSegmentsState* state = (ReadSegmentsState*)aClosure;
 
     nsresult rv = state->mSink->Write(aBuffer, aCount, aCountWritten);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_su2_rv_failed(static_cast<uint32_t>(rv)) != 0u) {
+      state->mSinkCondition = rv;
+    } else if (fb_xpcom_su2_is_zero_written(*aCountWritten) != 0u) {
+      state->mSinkCondition = NS_BASE_STREAM_CLOSED;
+    }
+#else
     if (NS_FAILED(rv)) {
       state->mSinkCondition = rv;
     } else if (*aCountWritten == 0) {
       state->mSinkCondition = NS_BASE_STREAM_CLOSED;
     }
+#endif
 
     return state->mSinkCondition;
   }
@@ -571,9 +622,20 @@ class nsStreamCopierIB final : public nsAStreamCopier {
     uint32_t n;
     *aSourceCondition =
         mSource->ReadSegments(ConsumeInputBuffer, &state, mChunkSize, &n);
+#ifdef MOZ_FIREBLOOD_GECKO
+    *aSinkCondition =
+        fb_xpcom_su2_need_sink_status(
+            static_cast<uint32_t>(state.mSinkCondition), n) != 0u
+            ? mSink->StreamStatus()
+            : state.mSinkCondition;
+    MOZ_ASSERT(fb_xpcom_su2_is_stream_closed(
+                   static_cast<uint32_t>(NS_BASE_STREAM_CLOSED),
+                   static_cast<uint32_t>(NS_BASE_STREAM_CLOSED)) != 0u);
+#else
     *aSinkCondition = NS_SUCCEEDED(state.mSinkCondition) && n == 0
                           ? mSink->StreamStatus()
                           : state.mSinkCondition;
+#endif
     return n;
   }
 
@@ -597,11 +659,19 @@ class nsStreamCopierOB final : public nsAStreamCopier {
     WriteSegmentsState* state = (WriteSegmentsState*)aClosure;
 
     nsresult rv = state->mSource->Read(aBuffer, aCount, aCountRead);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_su2_rv_failed(static_cast<uint32_t>(rv)) != 0u) {
+      state->mSourceCondition = rv;
+    } else if (fb_xpcom_su2_is_zero_read(*aCountRead) != 0u) {
+      state->mSourceCondition = NS_BASE_STREAM_CLOSED;
+    }
+#else
     if (NS_FAILED(rv)) {
       state->mSourceCondition = rv;
     } else if (*aCountRead == 0) {
       state->mSourceCondition = NS_BASE_STREAM_CLOSED;
     }
+#endif
 
     return state->mSourceCondition;
   }
@@ -615,9 +685,17 @@ class nsStreamCopierOB final : public nsAStreamCopier {
     uint32_t n;
     *aSinkCondition =
         mSink->WriteSegments(FillOutputBuffer, &state, mChunkSize, &n);
+#ifdef MOZ_FIREBLOOD_GECKO
+    *aSourceCondition =
+        fb_xpcom_su2_need_source_status(
+            static_cast<uint32_t>(state.mSourceCondition), n) != 0u
+            ? mSource->StreamStatus()
+            : state.mSourceCondition;
+#else
     *aSourceCondition = NS_SUCCEEDED(state.mSourceCondition) && n == 0
                             ? mSource->StreamStatus()
                             : state.mSourceCondition;
+#endif
     return n;
   }
 

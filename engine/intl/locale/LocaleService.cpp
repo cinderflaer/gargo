@@ -446,22 +446,42 @@ static bool GetGREFileContents(const char* aFilePath, nsCString* aOutString) {
   // If we didn't have an omnijar (i.e. we're running a non-packaged
   // build), then look in the GRE directory.
   nsCOMPtr<nsIFile> path;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ls3_path_failed(static_cast<uint32_t>(nsDirectoryService::gService->Get(
+          NS_GRE_DIR, NS_GET_IID(nsIFile), getter_AddRefs(path)))) != 0u) {
+#else
   if (NS_FAILED(nsDirectoryService::gService->Get(
           NS_GRE_DIR, NS_GET_IID(nsIFile), getter_AddRefs(path)))) {
+#endif
     return false;
   }
 
   path->AppendRelativeNativePath(nsDependentCString(aFilePath));
   bool result;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ls3_not_readable_file(
+          NS_SUCCEEDED(path->IsFile(&result)) ? 1u : 0u, result ? 1u : 0u) !=
+          0u ||
+      fb_xpcom_ls3_not_readable_file(
+          NS_SUCCEEDED(path->IsReadable(&result)) ? 1u : 0u, result ? 1u : 0u) !=
+          0u) {
+#else
   if (NS_FAILED(path->IsFile(&result)) || !result ||
       NS_FAILED(path->IsReadable(&result)) || !result) {
+#endif
     return false;
   }
 
   // This is a small file, only used once, so it's not worth doing some fancy
   // off-main-thread file I/O or whatever. Just read it.
   FILE* fp;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ls3_open_fp_failed(
+          NS_SUCCEEDED(path->OpenANSIFileDesc("r", &fp)) ? 1u : 0u,
+          fp ? 1u : 0u) != 0u) {
+#else
   if (NS_FAILED(path->OpenANSIFileDesc("r", &fp)) || !fp) {
+#endif
     return false;
   }
 
@@ -488,12 +508,22 @@ void LocaleService::InitPackagedLocales() {
   if (GetGREFileContents("res/multilocale.txt", &localesString)) {
     localesString.Trim(" \t\n\r");
     // This should never be empty in a correctly-built product.
+#ifdef MOZ_FIREBLOOD_GECKO
+    MOZ_ASSERT(
+        fb_xpcom_ls3_locales_not_empty(localesString.IsEmpty() ? 1u : 0u) !=
+        0u);
+#else
     MOZ_ASSERT(!localesString.IsEmpty());
+#endif
     SplitLocaleListStringIntoArray(localesString, mPackagedLocales);
   }
 
   // Last resort in case of broken build
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ls3_packaged_empty(mPackagedLocales.IsEmpty() ? 1u : 0u) != 0u) {
+#else
   if (mPackagedLocales.IsEmpty()) {
+#endif
     nsAutoCString defaultLocale;
     GetDefaultLocale(defaultLocale);
     mPackagedLocales.AppendElement(defaultLocale);
@@ -529,7 +559,12 @@ LocaleService::GetDefaultLocale(nsACString& aRetVal) {
 
     // Hard-coded fallback to allow us to survive even if default.locale was
     // missing/broken in some way.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ls3_def_still_empty(mDefaultLocale.IsEmpty() ? 1u : 0u) !=
+        0u) {
+#else
     if (mDefaultLocale.IsEmpty()) {
+#endif
       GetLastFallbackLocale(mDefaultLocale);
     }
   }
@@ -546,7 +581,11 @@ LocaleService::GetLastFallbackLocale(nsACString& aRetVal) {
 
 NS_IMETHODIMP
 LocaleService::GetAppLocales(nsTArray<nsCString>& aRetVal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ls3_app_locales_empty(mAppLocales.IsEmpty() ? 1u : 0u) != 0u) {
+#else
   if (mAppLocales.IsEmpty()) {
+#endif
     NegotiateAppLocales(mAppLocales);
   }
   aRetVal = mAppLocales.Clone();
@@ -556,7 +595,11 @@ LocaleService::GetAppLocales(nsTArray<nsCString>& aRetVal) {
 
 NS_IMETHODIMP
 LocaleService::GetAppLocale(nsACString& aRetVal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ls3_app_locales_empty(mAppLocales.IsEmpty() ? 1u : 0u) != 0u) {
+#else
   if (mAppLocales.IsEmpty()) {
+#endif
     NegotiateAppLocales(mAppLocales);
   }
   aRetVal = mAppLocales[0];
@@ -571,9 +614,16 @@ LocaleService::GetRegionalPrefsLocale(nsACString& aRetVal) {
 
   // If the user specified that they want to use OS Regional Preferences
   // locales, try to retrieve them and use.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ls3_use_os_locales(useOSLocales ? 1u : 0u) != 0u) {
+    if (fb_xpcom_ls3_rv_succeeded(static_cast<uint32_t>(
+            OSPreferences::GetInstance()->GetRegionalPrefsLocales(
+                osLocales))) != 0u) {
+#else
   if (useOSLocales) {
     if (NS_SUCCEEDED(
             OSPreferences::GetInstance()->GetRegionalPrefsLocales(osLocales))) {
+#endif
       aRetVal = osLocales[0];
       return NS_OK;
     }
@@ -592,9 +642,19 @@ LocaleService::GetRegionalPrefsLocale(nsACString& aRetVal) {
   nsAutoCString appLocale;
   GetAppLocale(appLocale);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool gotOs = NS_SUCCEEDED(
+      OSPreferences::GetInstance()->GetRegionalPrefsLocales(osLocales));
+  if (fb_xpcom_ls3_lang_match_ok(
+          gotOs ? 1u : 0u,
+          (gotOs && LocaleService::LanguagesMatch(appLocale, osLocales[0]))
+              ? 1u
+              : 0u) != 0u) {
+#else
   if (NS_SUCCEEDED(
           OSPreferences::GetInstance()->GetRegionalPrefsLocales(osLocales)) &&
       LocaleService::LanguagesMatch(appLocale, osLocales[0])) {
+#endif
     aRetVal = osLocales[0];
     return NS_OK;
   }
@@ -606,13 +666,26 @@ LocaleService::GetRegionalPrefsLocale(nsACString& aRetVal) {
 
 NS_IMETHODIMP
 LocaleService::GetWebExposedLocales(nsTArray<nsCString>& aRetVal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ls3_should_spoof_rfp(
+          nsContentUtils::ShouldResistFingerprinting("No context",
+                                                     RFPTarget::JSLocale)
+              ? 1u
+              : 0u) != 0u) {
+#else
   if (nsContentUtils::ShouldResistFingerprinting("No context",
                                                  RFPTarget::JSLocale)) {
+#endif
     aRetVal = nsTArray<nsCString>({nsRFPService::GetSpoofedJSLocale()});
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ls3_has_web_exposed(mWebExposedLocales.IsEmpty() ? 1u : 0u) !=
+      0u) {
+#else
   if (!mWebExposedLocales.IsEmpty()) {
+#endif
     aRetVal = mWebExposedLocales.Clone();
     return NS_OK;
   }

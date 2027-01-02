@@ -277,7 +277,11 @@ nsBinaryOutputStream::WriteStringZ(const char* aString) {
 
   length = strlen(aString);
   rv = Write32(length);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_bs2_rv_failed(static_cast<uint32_t>(rv)) != 0u) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     return rv;
   }
   return WriteFully(aString, length);
@@ -287,11 +291,19 @@ NS_IMETHODIMP
 nsBinaryOutputStream::WriteWStringZ(const char16_t* aString) {
   uint32_t length = NS_strlen(aString);
   nsresult rv = Write32(length);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_bs2_rv_failed(static_cast<uint32_t>(rv)) != 0u) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_bs2_is_zero_len(length) != 0u) {
+#else
   if (length == 0) {
+#endif
     return NS_OK;
   }
 
@@ -301,6 +313,25 @@ nsBinaryOutputStream::WriteWStringZ(const char16_t* aString) {
   // XXX use WriteSegments here to avoid copy!
   char16_t* copy;
   char16_t temp[64];
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_bs2_use_stack_buf(length) != 0u) {
+    copy = temp;
+  } else {
+    copy = static_cast<char16_t*>(
+        malloc(static_cast<size_t>(fb_xpcom_bs2_wstr_bytes(length))));
+    if (fb_xpcom_bs2_has_copy_buf(copy ? 1u : 0u) == 0u) {
+      return NS_ERROR_OUT_OF_MEMORY;
+    }
+  }
+  NS_ASSERTION(fb_xpcom_bs2_is_aligned_u16(static_cast<uint64_t>(
+                   reinterpret_cast<uintptr_t>(aString))) != 0u,
+               "aString not properly aligned");
+  mozilla::NativeEndian::copyAndSwapToBigEndian(copy, aString, length);
+  rv = WriteBytes(AsBytes(Span(copy, length)));
+  if (fb_xpcom_bs2_is_heap_buf(copy != temp ? 1u : 0u) != 0u) {
+    free(copy);
+  }
+#else
   if (length <= 64) {
     copy = temp;
   } else {
@@ -315,6 +346,7 @@ nsBinaryOutputStream::WriteWStringZ(const char16_t* aString) {
   if (copy != temp) {
     free(copy);
   }
+#endif
 #endif
 
   return rv;
@@ -331,12 +363,22 @@ nsresult nsBinaryOutputStream::WriteBytes(Span<const uint8_t> aBytes) {
 
   rv = Write(reinterpret_cast<const char*>(aBytes.Elements()), aBytes.Length(),
              &bytesWritten);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_bs2_rv_failed(static_cast<uint32_t>(rv)) != 0u) {
+    return rv;
+  }
+  if (fb_xpcom_bs2_short_write(bytesWritten,
+                               static_cast<uint64_t>(aBytes.Length())) != 0u) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (NS_FAILED(rv)) {
     return rv;
   }
   if (bytesWritten != aBytes.Length()) {
     return NS_ERROR_FAILURE;
   }
+#endif
   return rv;
 }
 
@@ -368,16 +410,30 @@ nsBinaryOutputStream::WriteCompoundObject(nsISupports* aObject,
   nsCOMPtr<nsISerializable> serializable = do_QueryInterface(aObject);
 
   // Can't deal with weak refs
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_bs2_is_weak_ref(aIsStrongRef ? 1u : 0u) != 0u)) {
+    return NS_ERROR_UNEXPECTED;
+  }
+  if (NS_WARN_IF(fb_xpcom_bs2_missing_obj_iface(
+                     classInfo ? 1u : 0u, serializable ? 1u : 0u) != 0u)) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+#else
   if (NS_WARN_IF(!aIsStrongRef)) {
     return NS_ERROR_UNEXPECTED;
   }
   if (NS_WARN_IF(!classInfo) || NS_WARN_IF(!serializable)) {
     return NS_ERROR_NOT_AVAILABLE;
   }
+#endif
 
   nsCID cid;
   nsresult rv = classInfo->GetClassIDNoAlloc(&cid);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_bs2_rv_failed(static_cast<uint32_t>(rv)) != 0u) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     std::unique_ptr<nsCID> cidptr;
     rv = classInfo->GetClassID(mozilla::getter_Transfers(cidptr));
     if (NS_WARN_IF(NS_FAILED(rv))) {
@@ -387,7 +443,11 @@ nsBinaryOutputStream::WriteCompoundObject(nsISupports* aObject,
     cid = *cidptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_bs2_not_serializable(IsCIDSerializable(cid) ? 1u : 0u) != 0u)) {
+#else
   if (NS_WARN_IF(!IsCIDSerializable(cid))) {
+#endif
     MOZ_ASSERT_UNREACHABLE(
         "static component entry was not marked as serializable for "
         "nsISerializable");
@@ -434,7 +494,11 @@ nsBinaryOutputStream::WriteID(const nsIID& aIID) {
 
 NS_IMETHODIMP_(char*)
 nsBinaryOutputStream::GetBuffer(uint32_t aLength, uint32_t aAlignMask) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_bs2_has_buf_access(mBufferAccess ? 1u : 0u) != 0u) {
+#else
   if (mBufferAccess) {
+#endif
     return mBufferAccess->GetBuffer(aLength, aAlignMask);
   }
   return nullptr;
@@ -442,7 +506,11 @@ nsBinaryOutputStream::GetBuffer(uint32_t aLength, uint32_t aAlignMask) {
 
 NS_IMETHODIMP_(void)
 nsBinaryOutputStream::PutBuffer(char* aBuffer, uint32_t aLength) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_bs2_has_buf_access(mBufferAccess ? 1u : 0u) != 0u) {
+#else
   if (mBufferAccess) {
+#endif
     mBufferAccess->PutBuffer(aBuffer, aLength);
   }
 }
@@ -452,7 +520,11 @@ NS_IMPL_ISUPPORTS(nsBinaryInputStream, nsIObjectInputStream,
 
 NS_IMETHODIMP
 nsBinaryInputStream::Available(uint64_t* aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_bs2_missing_in_stream(mInputStream ? 1u : 0u) != 0u)) {
+#else
   if (NS_WARN_IF(!mInputStream)) {
+#endif
     return NS_ERROR_UNEXPECTED;
   }
   return mInputStream->Available(aResult);
