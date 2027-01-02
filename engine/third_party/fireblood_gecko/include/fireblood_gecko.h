@@ -26587,6 +26587,58 @@ int32_t fb_sec_pk11_should_use_utility_proc(uint32_t utility_enabled, uint32_t i
 int32_t fb_sec_pk11_can_dispatch_task(uint32_t has_nss, uint32_t rv_succeeded);
 int32_t fb_sec_pk11_add_module_result(uint32_t is_resolve, uint32_t rv_succeeded);
 
+/* Wave 94: Dashboard, BackgroundFileSaver, nsFileStreams, TLSTransportLayer, CacheFileChunk, Http2WebTransportSession, NSSSocketControl, CookieJarSettings */
+int32_t fb_net_dash_is_connected_status(uint32_t status, uint32_t connected_status);
+uint32_t fb_net_dash_timeout_ms(uint32_t timeout_sec);
+int32_t fb_net_dash_should_cancel_timer(uint32_t has_timer);
+int32_t fb_net_dash_should_close_socket(uint32_t has_socket);
+int32_t fb_net_dash_should_cancel_lookup(uint32_t has_cancel);
+int32_t fb_net_dash_is_https_rr(uint32_t has_https_record);
+uint32_t fb_net_bfs_max_thread_count(uint32_t thread_count, uint32_t prev_max);
+int32_t fb_net_bfs_should_use_initial_target(uint32_t has_initial_target);
+int32_t fb_net_bfs_should_update_status(uint32_t prev_succeeded);
+int32_t fb_net_bfs_can_get_signature(uint32_t complete, uint32_t sig_enabled);
+int32_t fb_net_bfs_attention_action(uint32_t requested, uint32_t has_copy_ctx, uint32_t has_bg_et, uint32_t should_interrupt);
+int32_t fb_net_bfs_sha256_available(uint32_t is_empty);
+int32_t fb_net_fstr_tell_deferred(uint32_t is_deferred, uint32_t io_flags, uint32_t append_flag);
+int32_t fb_net_fstr_seek_failed(int64_t cnt);
+uint32_t fb_net_fstr_clamp_io_count(uint32_t count, uint32_t max_i32);
+int32_t fb_net_fstr_read_open_outcome(uint32_t is_closed_err, uint32_t is_failed);
+int32_t fb_net_fstr_can_close(uint32_t is_closed, uint32_t has_fd);
+uint32_t fb_net_fstr_clear_reopen_flag(uint32_t flags, uint32_t reopen_flag);
+int32_t fb_http_tlsl_failed_status_return(uint32_t status_failed, uint32_t is_closed);
+int32_t fb_http_tlsl_rw_sign(int32_t n);
+int32_t fb_http_tlsl_is_would_block(int32_t code, int32_t would_block);
+int32_t fb_http_tlsl_use_transport_status(uint32_t transport_failed, uint32_t is_would_block);
+int32_t fb_http_tlsl_read_eof(uint32_t status_ok, int32_t bytes_read);
+int32_t fb_http_tlsl_has_async_callback(uint32_t has_cb);
+int32_t fb_net_cfc_buf_sufficient(uint32_t cur_size, uint32_t needed_size);
+uint32_t fb_net_cfc_buf_delta(uint32_t new_size, uint32_t cur_size);
+int32_t fb_net_cfc_remove_old_buf(uint32_t read_handles, uint32_t is_current_buf);
+uint32_t fb_net_cfc_updated_data_size(uint32_t offset, uint32_t len, uint32_t cur_data_size);
+int32_t fb_net_cfc_release_should_delete(uint32_t new_refcnt);
+int32_t fb_net_cfc_should_deactivate(uint32_t is_active, uint32_t new_refcnt);
+uint64_t fb_http_h2w2_dgram_queue_inc(uint64_t queued_bytes, uint64_t add_len);
+uint64_t fb_http_h2w2_dgram_queue_dec(uint64_t queued_bytes, uint64_t sent_size);
+int32_t fb_http_h2w2_priority_bucket(int32_t prio, int32_t crit, int32_t imp, int32_t high, int32_t norm);
+int32_t fb_http_h2w2_has_listener(uint32_t has_listener);
+int32_t fb_http_h2w2_can_create_stream(uint32_t init_ok);
+int32_t fb_http_h2w2_should_queue_callback(uint32_t has_stream_id);
+int32_t fb_sec_nssc_is_first_try(uint32_t provider_flags, uint32_t retry_flag);
+int32_t fb_sec_nssc_is_conservative(uint32_t provider_flags, uint32_t conservative_flag);
+int32_t fb_sec_nssc_is_claimed(uint32_t provider_flags, uint32_t speculative_flag);
+int32_t fb_sec_nssc_handshake_type(uint32_t is_full, uint32_t false_started, uint32_t false_start_cb);
+int32_t fb_sec_nssc_early_data_avail(uint32_t sec_ok, uint32_t can_send_early);
+int32_t fb_sec_nssc_drive_guard(uint32_t has_fd, uint32_t is_canceled);
+int32_t fb_sec_nssc_normalize_nss_err(int32_t err_code, int32_t fallback_err);
+int32_t fb_net_cjs_limit_foreign(uint32_t behavior, uint32_t limit_val, uint32_t part_val, uint32_t pref_enabled);
+int32_t fb_net_cjs_block_all_third_party(uint32_t behavior, uint32_t limit_val, uint32_t reject_foreign_val);
+int32_t fb_net_cjs_block_all(uint32_t behavior, uint32_t reject_val);
+int32_t fb_net_cjs_partition_foreign(uint32_t behavior, uint32_t part_val);
+int32_t fb_net_cjs_should_deserialize_perms(uint32_t perms_empty, uint32_t ipc_empty);
+int32_t fb_net_cjs_should_proxy_release_perms(uint32_t is_main_thread, uint32_t perms_empty);
+int32_t fb_net_cjs_is_private_principal(uint32_t has_principal, uint32_t is_private);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 
@@ -31921,6 +31973,59 @@ uint8_t fb_xpcom_prs_is_stopped(uint32_t state, uint32_t stop_code);
 uint8_t fb_xpcom_prs_can_notify_did_build(uint8_t has_expat, uint8_t has_sink);
 uint8_t fb_xpcom_prs_has_sink_nonnull(uint8_t has_sink);
 uint8_t fb_xpcom_prs_cmd_to_enum(uint8_t cmd_id);
+
+/* GARGO Wave 52 (alerts, browser, extensions, ml/ipc, processtools, crashreporter): */
+int32_t fb_media_alru_is_actionable(int32_t has_prin, int32_t is_sys_or_exp, int32_t is_null);
+int32_t fb_media_alru_has_mediator(int32_t has_ptr);
+int32_t fb_media_alru_has_browser_win(int32_t rv_ok, int32_t has_win);
+int32_t fb_media_alru_rv_failed(int32_t failed);
+int32_t fb_media_alru_can_get_origin(int32_t actionable);
+int32_t fb_media_wbcp_has_shell(int32_t has_ptr);
+int32_t fb_media_wbcp_policy_class(uint32_t content_type, uint32_t subdoc, uint32_t img, uint32_t imgset);
+int32_t fb_media_wbcp_should_reject(int32_t rv_ok, int32_t allowed);
+int16_t fb_media_wbcp_accept_val(int16_t accept);
+int16_t fb_media_wbcp_reject_val(int16_t reject);
+int32_t fb_media_ebcm_is_allowed(void);
+int32_t fb_media_ebcm_has_global(int32_t has_ptr);
+int32_t fb_media_ebcm_has_browser(int32_t has_ptr);
+int32_t fb_media_ebcm_has_wrapper(int32_t has_ptr);
+int32_t fb_media_ert_is_allowed(void);
+int32_t fb_media_ert_has_global(int32_t has_ptr);
+int32_t fb_media_ert_has_browser(int32_t has_ptr);
+int32_t fb_media_ert_has_wrapper(int32_t has_ptr);
+int32_t fb_media_sfe_is_trusted(int32_t trusted);
+int32_t fb_media_sfe_is_bubbles(int32_t bubbles);
+int32_t fb_media_sfe_is_cancelable(int32_t cancelable);
+int32_t fb_media_sfe_is_composed(int32_t composed);
+int32_t fb_media_wrs_has_singleton(int32_t has_ptr);
+int32_t fb_media_wrs_entry_empty(int32_t exists);
+int32_t fb_media_wrs_has_entry(int32_t has_ptr);
+int32_t fb_media_wrs_has_channel(int32_t has_ptr);
+int32_t fb_media_wrs_valid_channel_id(uint64_t id);
+int32_t fb_media_hwi_has_promise(int32_t has_ptr);
+int32_t fb_media_hwi_has_keepalive(int32_t has_ptr);
+int32_t fb_media_hwi_append_ok(int32_t ok);
+int32_t fb_media_hwi_has_devices(uint64_t count);
+int32_t fb_media_hwi_has_actor(int32_t has_ptr);
+int32_t fb_media_mfu_is_object_val(int32_t is_obj);
+int32_t fb_media_mfu_unwrap_failed(int32_t failed);
+int32_t fb_media_mfu_stream_failed(int32_t failed);
+int32_t fb_media_mfu_has_metadata(int32_t has_ptr);
+int32_t fb_media_mfu_get_fd_failed(int32_t failed);
+int32_t fb_media_mfu_fd_valid(int32_t valid);
+int32_t fb_media_pich_queue_failed(int32_t failed);
+int32_t fb_media_pich_bind_ok(int32_t bound);
+int32_t fb_media_pich_is_resolve(int32_t is_resolve);
+int32_t fb_media_pich_has_entry(int32_t found);
+int32_t fb_media_pich_valid_pid(int32_t pid);
+int32_t fb_media_cran_found_annot(int32_t not_end);
+int32_t fb_media_cran_in_list(int32_t not_end);
+int32_t fb_media_cran_allowed_for_report(int32_t in_ping, int32_t in_report);
+int32_t fb_media_cran_should_include(int32_t has_skip, int32_t val_eq);
+int32_t fb_media_cran_annot_eq(uint32_t a, uint32_t b);
+int32_t fb_media_cran_strcmp_zero(int32_t rc);
+int32_t fb_media_cran_has_value(int32_t has_ptr);
+int32_t fb_media_cran_index_valid(uint64_t idx, uint64_t count);
 
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");

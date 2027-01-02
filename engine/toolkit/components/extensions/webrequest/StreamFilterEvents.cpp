@@ -4,6 +4,10 @@
 
 #include "mozilla/extensions/StreamFilterEvents.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace extensions {
 
@@ -33,9 +37,17 @@ already_AddRefed<StreamFilterDataEvent> StreamFilterDataEvent::Constructor(
   RefPtr<StreamFilterDataEvent> event = new StreamFilterDataEvent(aEventTarget);
 
   bool trusted = event->Init(aEventTarget);
+#ifdef MOZ_FIREBLOOD_GECKO
+  event->InitEvent(
+      aType, fb_media_sfe_is_bubbles(aParam.mBubbles ? 1 : 0) != 0,
+      fb_media_sfe_is_cancelable(aParam.mCancelable ? 1 : 0) != 0);
+  event->SetTrusted(fb_media_sfe_is_trusted(trusted ? 1 : 0) != 0);
+  event->SetComposed(fb_media_sfe_is_composed(aParam.mComposed ? 1 : 0) != 0);
+#else
   event->InitEvent(aType, aParam.mBubbles, aParam.mCancelable);
   event->SetTrusted(trusted);
   event->SetComposed(aParam.mComposed);
+#endif
 
   event->SetData(aParam.mData);
 

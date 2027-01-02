@@ -8,6 +8,10 @@
 #include "mozilla/dom/ExtensionRuntimeBinding.h"
 #include "nsIGlobalObject.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace extensions {
 
@@ -37,18 +41,36 @@ NS_IMPL_WEBEXT_EVENTMGR(ExtensionRuntime, u"onMessageExternal"_ns,
 ExtensionRuntime::ExtensionRuntime(nsIGlobalObject* aGlobal,
                                    ExtensionBrowser* aExtensionBrowser)
     : mGlobal(aGlobal), mExtensionBrowser(aExtensionBrowser) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_DIAGNOSTIC_ASSERT(fb_media_ert_has_global(mGlobal != nullptr ? 1 : 0) !=
+                        0);
+  MOZ_DIAGNOSTIC_ASSERT(
+      fb_media_ert_has_browser(mExtensionBrowser != nullptr ? 1 : 0) != 0);
+#else
   MOZ_DIAGNOSTIC_ASSERT(mGlobal);
   MOZ_DIAGNOSTIC_ASSERT(mExtensionBrowser);
+#endif
 }
 
 /* static */
 bool ExtensionRuntime::IsAllowed(JSContext* aCx, JSObject* aGlobal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_ert_is_allowed() != 0;
+#else
   return true;
+#endif
 }
 
 JSObject* ExtensionRuntime::WrapObject(JSContext* aCx,
                                        JS::Handle<JSObject*> aGivenProto) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  JSObject* wrapper =
+      dom::ExtensionRuntime_Binding::Wrap(aCx, this, aGivenProto);
+  return fb_media_ert_has_wrapper(wrapper != nullptr ? 1 : 0) != 0 ? wrapper
+                                                                   : nullptr;
+#else
   return dom::ExtensionRuntime_Binding::Wrap(aCx, this, aGivenProto);
+#endif
 }
 
 nsIGlobalObject* ExtensionRuntime::GetParentObject() const { return mGlobal; }

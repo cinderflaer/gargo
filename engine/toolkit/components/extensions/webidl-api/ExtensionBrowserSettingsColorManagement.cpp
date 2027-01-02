@@ -8,6 +8,10 @@
 #include "mozilla/dom/ExtensionBrowserSettingsColorManagementBinding.h"
 #include "nsIGlobalObject.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla::extensions {
 
 NS_IMPL_CYCLE_COLLECTING_ADDREF(ExtensionBrowserSettingsColorManagement);
@@ -33,20 +37,39 @@ ExtensionBrowserSettingsColorManagement::
     ExtensionBrowserSettingsColorManagement(nsIGlobalObject* aGlobal,
                                             ExtensionBrowser* aExtensionBrowser)
     : mGlobal(aGlobal), mExtensionBrowser(aExtensionBrowser) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_DIAGNOSTIC_ASSERT(fb_media_ebcm_has_global(mGlobal != nullptr ? 1 : 0) !=
+                        0);
+  MOZ_DIAGNOSTIC_ASSERT(
+      fb_media_ebcm_has_browser(mExtensionBrowser != nullptr ? 1 : 0) != 0);
+#else
   MOZ_DIAGNOSTIC_ASSERT(mGlobal);
   MOZ_DIAGNOSTIC_ASSERT(mExtensionBrowser);
+#endif
 }
 
 /* static */
 bool ExtensionBrowserSettingsColorManagement::IsAllowed(JSContext* aCx,
                                                         JSObject* aGlobal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_ebcm_is_allowed() != 0;
+#else
   return true;
+#endif
 }
 
 JSObject* ExtensionBrowserSettingsColorManagement::WrapObject(
     JSContext* aCx, JS::Handle<JSObject*> aGivenProto) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  JSObject* wrapper =
+      dom::ExtensionBrowserSettingsColorManagement_Binding::Wrap(aCx, this,
+                                                                 aGivenProto);
+  return fb_media_ebcm_has_wrapper(wrapper != nullptr ? 1 : 0) != 0 ? wrapper
+                                                                    : nullptr;
+#else
   return dom::ExtensionBrowserSettingsColorManagement_Binding::Wrap(
       aCx, this, aGivenProto);
+#endif
 }
 
 nsIGlobalObject* ExtensionBrowserSettingsColorManagement::GetParentObject()
