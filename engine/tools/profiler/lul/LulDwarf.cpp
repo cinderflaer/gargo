@@ -1716,9 +1716,18 @@ bool CallFrameInfo::ReadCIEFields(CIE* cie) {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_dwf3_is_cie_v4plus(static_cast<uint32_t>(cie->version)) != 0) {
+#else
   if (cie->version >= 4) {
+#endif
     // Check that the address_size and segment_size fields are plausible.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_dwf3_need_two_bytes(static_cast<int64_t>(cie->end - cursor)) !=
+        0) {
+#else
     if (cie->end - cursor < 2) {
+#endif
       return ReportIncomplete(cie);
     }
     uint8_t address_size = reader_->ReadOneByte(cursor);
@@ -1732,7 +1741,12 @@ bool CallFrameInfo::ReadCIEFields(CIE* cie) {
     }
     uint8_t segment_size = reader_->ReadOneByte(cursor);
     cursor++;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_dwf3_nonzero_seg_size(static_cast<uint32_t>(segment_size)) !=
+        0) {
+#else
     if (segment_size != 0) {
+#endif
       // This is also not per-se invalid CFI, but we don't currently handle
       // the case of non-zero |segment_size|.
       reporter_->InvalidDwarf4Artefact(cie->offset, "Invalid segment_size");
@@ -1756,7 +1770,11 @@ bool CallFrameInfo::ReadCIEFields(CIE* cie) {
 
   // Parse the return address register. This is a ubyte in version 1, and
   // a ULEB128 in version 3.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_dwf3_is_cie_v1(static_cast<uint32_t>(cie->version)) != 0) {
+#else
   if (cie->version == 1) {
+#endif
     if (cursor >= cie->end) return ReportIncomplete(cie);
     cie->return_address_register = uint8(*cursor++);
   } else {
@@ -1966,7 +1984,12 @@ bool CallFrameInfo::Start() {
     entry_end = fde.end;
 
     // Did we see an .eh_frame terminating mark?
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_dwf3_is_terminator(static_cast<int32_t>(fde.kind),
+                                  static_cast<int32_t>(kTerminator)) != 0) {
+#else
     if (fde.kind == kTerminator) {
+#endif
       // If there appears to be more data left in the section after the
       // terminating mark, warn the user. But this is just a warning;
       // we leave all_ok true.
@@ -1978,13 +2001,23 @@ bool CallFrameInfo::Start() {
     // parse an FDE that refers to them. This limits our memory
     // consumption (beyond the buffer itself) to that needed to
     // process the largest single entry.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_dwf3_not_fde(static_cast<int32_t>(fde.kind),
+                            static_cast<int32_t>(kFDE)) != 0) {
+#else
     if (fde.kind != kFDE) {
+#endif
       ok = true;
       continue;
     }
 
     // Validate the CIE pointer.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_dwf3_cie_ptr_oob(static_cast<uint64_t>(fde.id),
+                                static_cast<uint64_t>(buffer_length_)) != 0) {
+#else
     if (fde.id > buffer_length_) {
+#endif
       reporter_->CIEPointerOutOfRange(fde.offset, fde.id);
       continue;
     }
@@ -1994,7 +2027,12 @@ bool CallFrameInfo::Start() {
     // Parse this FDE's CIE header.
     if (!ReadEntryPrologue(buffer_ + fde.id, &cie)) continue;
     // This had better be an actual CIE.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_dwf3_not_cie(static_cast<int32_t>(cie.kind),
+                            static_cast<int32_t>(kCIE)) != 0) {
+#else
     if (cie.kind != kCIE) {
+#endif
       reporter_->BadCIEId(fde.offset, fde.id);
       continue;
     }
@@ -2053,7 +2091,13 @@ bool CallFrameInfo::Start() {
 }
 
 const char* CallFrameInfo::KindName(EntryKind kind) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_dwf3_is_unknown_kind(
+          static_cast<int32_t>(kind),
+          static_cast<int32_t>(CallFrameInfo::kUnknown)) != 0)
+#else
   if (kind == CallFrameInfo::kUnknown)
+#endif
     return "entry";
   else if (kind == CallFrameInfo::kCIE)
     return "common information entry";
@@ -2533,7 +2577,12 @@ bool DwarfCFIToModule::Entry(size_t /*offset*/, uint64 address, uint64 length,
   // is an ordinary register, and that register holds the return
   // address on entry to the function. So establish an initial .ra
   // rule citing the return address register.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_dwf3_ra_in_bounds(static_cast<uint64_t>(return_address_),
+                               static_cast<uint64_t>(num_dw_regs_)) != 0) {
+#else
   if (return_address_ < num_dw_regs_) {
+#endif
     summ_->Rule(address, return_address_, NODEREF, return_address, 0);
   }
 

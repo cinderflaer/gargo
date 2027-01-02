@@ -605,7 +605,12 @@ bool ReadSymbolDataElfClass(const typename ElfClass::Ehdr* elf_header,
     bool debug_big_endian;
     if (!ElfEndianness<ElfClass>(debug_elf_header, &debug_big_endian))
       return false;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_elf2_endian_mismatch(debug_big_endian ? 1 : 0,
+                                    big_endian ? 1 : 0) != 0) {
+#else
     if (debug_big_endian != big_endian) {
+#endif
       fprintf(stderr, "%s and %s does not match in endianness\n",
               obj_filename.c_str(), debuglink_file.c_str());
       return false;
@@ -636,12 +641,20 @@ bool ReadSymbolDataInternal(const uint8_t* obj_file, const string& obj_filename,
   }
 
   int elfclass = ElfClass(obj_file);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_elf2_is_class32(elfclass, ELFCLASS32) != 0) {
+#else
   if (elfclass == ELFCLASS32) {
+#endif
     return ReadSymbolDataElfClass<ElfClass32>(
         reinterpret_cast<const Elf32_Ehdr*>(obj_file), obj_filename, debug_dirs,
         smap, rx_avma, rx_size, usu, log);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_elf2_is_class64(elfclass, ELFCLASS64) != 0) {
+#else
   if (elfclass == ELFCLASS64) {
+#endif
     return ReadSymbolDataElfClass<ElfClass64>(
         reinterpret_cast<const Elf64_Ehdr*>(obj_file), obj_filename, debug_dirs,
         smap, rx_avma, rx_size, usu, log);
@@ -691,7 +704,14 @@ void FindElfClassSection(const char* elf_base, const char* section_name,
       FindElfSectionByName<ElfClass>(section_name, section_type, sections,
                                      names, names_end, elf_header->e_shnum);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_elf2_section_nonempty(
+          section != nullptr ? 1 : 0,
+          section != nullptr ? static_cast<uint64_t>(section->sh_size) : 0ULL) !=
+      0) {
+#else
   if (section != nullptr && section->sh_size > 0) {
+#endif
     *section_start = elf_base + section->sh_offset;
     *section_size = section->sh_size;
   }
@@ -717,7 +737,12 @@ void FindElfClassSegment(const char* elf_base,
       GetOffset<ElfClass, Phdr>(elf_header, elf_header->e_phoff);
 
   for (int i = 0; i < elf_header->e_phnum; ++i) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_elf2_seg_type_eq(static_cast<uint32_t>(phdrs[i].p_type),
+                                static_cast<uint32_t>(segment_type)) != 0) {
+#else
     if (phdrs[i].p_type == segment_type) {
+#endif
       *segment_start = elf_base + phdrs[i].p_offset;
       *segment_size = phdrs[i].p_filesz;
       return;
@@ -869,7 +894,11 @@ static bool FindElfBuildIDNote(const void* elf_mapped_base,
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_elf2_buildid_class32(elfclass, ELFCLASS32) != 0) {
+#else
   if (elfclass == ELFCLASS32) {
+#endif
     return ElfClassBuildIDNoteIdentifier<ElfClass32>(note_section, note_size,
                                                      identifier);
   } else if (elfclass == ELFCLASS64) {
@@ -937,7 +966,11 @@ void FileID::ConvertIdentifierToString(const uint8_t identifier[kMDGUIDSize],
     int hi = (identifier_swapped[idx] >> 4) & 0x0F;
     int lo = (identifier_swapped[idx]) & 0x0F;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_elf2_guid_needs_dash(static_cast<int32_t>(idx)) != 0)
+#else
     if (idx == 4 || idx == 6 || idx == 8 || idx == 10)
+#endif
       buffer[buffer_idx++] = '-';
 
     buffer[buffer_idx++] = (hi >= 10) ? 'A' + hi - 10 : '0' + hi;

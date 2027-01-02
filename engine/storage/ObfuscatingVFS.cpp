@@ -536,7 +536,11 @@ static int obfsFileControl(sqlite3_file* pFile, int op, void* pArg) {
   int rc;
   ObfsFile* p = (ObfsFile*)pFile;
   pFile = ORIGFILE(pFile);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_obfs2_is_pragma_op(op, SQLITE_FCNTL_PRAGMA) != 0) {
+#else
   if (op == SQLITE_FCNTL_PRAGMA) {
+#endif
     char** azArg = (char**)pArg;
     MOZ_ASSERT(azArg[1] != nullptr);
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -557,7 +561,12 @@ static int obfsFileControl(sqlite3_file* pFile, int op, void* pArg) {
     }
   }
   rc = pFile->pMethods->xFileControl(pFile, op, pArg);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_obfs2_is_vfsname_ok(rc, SQLITE_OK, op, SQLITE_FCNTL_VFSNAME) !=
+      0) {
+#else
   if (rc == SQLITE_OK && op == SQLITE_FCNTL_VFSNAME) {
+#endif
     *(char**)pArg = sqlite3_mprintf("obfs/%z", *(char**)pArg);
   }
   return rc;
@@ -853,7 +862,14 @@ static int obfsOpen(sqlite3_vfs* pVfs, const char* zName, sqlite3_file* pFile,
                static_cast<uint32_t>(rv), zName));
       return SQLITE_CANTOPEN;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_obfs2_status_unset(
+            static_cast<int32_t>(status),
+            static_cast<int32_t>(mozilla::storage::EncryptionStatus::Unset)) !=
+        0) {
+#else
     if (status == mozilla::storage::EncryptionStatus::Unset) {
+#endif
       // Defensive: GetDatabaseEncryptionStatus sets a real value on every
       // NS_OK path today, so this only fires if a future edit returns success
       // without deciding. Refuse rather than fall through to a key lookup or a
@@ -868,7 +884,12 @@ static int obfsOpen(sqlite3_vfs* pVfs, const char* zName, sqlite3_file* pFile,
     OnDiskHeader disk =
         isMainDb ? PeekOnDiskHeader(dbPath.get()) : OnDiskHeader::Missing;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_obfs2_disk_err(static_cast<int32_t>(disk),
+                              static_cast<int32_t>(OnDiskHeader::Error)) != 0) {
+#else
     if (disk == OnDiskHeader::Error) {
+#endif
       // The file exists but its header could not be read (a non-ENOENT fopen
       // failure). Never guess encrypted vs plaintext on an ambiguous open
       // failure -- refuse rather than risk a plaintext write over ciphertext.
@@ -896,7 +917,13 @@ static int obfsOpen(sqlite3_vfs* pVfs, const char* zName, sqlite3_file* pFile,
       // lower VFS plaintext when the file is already encrypted-shaped on
       // disk, because that means policy regressed and a plaintext write
       // would silently corrupt the existing ciphertext.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_obfs2_disk_encrypted(
+              static_cast<int32_t>(disk),
+              static_cast<int32_t>(OnDiskHeader::Encrypted)) != 0) {
+#else
       if (disk == OnDiskHeader::Encrypted) {
+#endif
         MOZ_LOG(log, mozilla::LogLevel::Error,
                 ("obfsOpen: policy says plaintext but on-disk header is "
                  "encrypted for %s; refusing",
@@ -930,7 +957,12 @@ static int obfsOpen(sqlite3_vfs* pVfs, const char* zName, sqlite3_file* pFile,
     zKey = policyKey.get();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_obfs2_no_key_passthrough(keyReady ? 1 : 0,
+                                      zKey != nullptr ? 1 : 0) != 0) {
+#else
   if (!keyReady && zKey == nullptr) {
+#endif
     return pSubVfs->xOpen(pSubVfs, zName, pFile, flags, pOutFlags);
   }
   if (!keyReady) {

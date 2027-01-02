@@ -790,7 +790,12 @@ class SegArray {
 
   void split_at(uintptr_t a) {
     std::vector<Seg>::size_type i = find(a);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_lul3_split_at_lo(static_cast<uint64_t>(mSegs[i].lo),
+                                static_cast<uint64_t>(a)) != 0) {
+#else
     if (mSegs[i].lo == a) {
+#endif
       return;
     }
     mSegs.insert(mSegs.begin() + i + 1, mSegs[i]);
@@ -848,7 +853,13 @@ class PriMap {
     for (i = 0; i < num_secMaps; ++i) {
       mozilla::UniquePtr<SecMap>& sm_i = mSecMaps[i];
       MOZ_ASSERT(sm_i->mMapMinAVMA <= sm_i->mMapMaxAVMA);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_lul3_insert_before(static_cast<uint64_t>(aSecMap->mMapMinAVMA),
+                                    static_cast<uint64_t>(sm_i->mMapMaxAVMA)) !=
+          0) {
+#else
       if (aSecMap->mMapMinAVMA < sm_i->mMapMaxAVMA) {
+#endif
         // |aSecMap| needs to be inserted immediately before mSecMaps[i].
         break;
       }
@@ -879,7 +890,11 @@ class PriMap {
   void RemoveSecMapsInRange(uintptr_t avma_min, uintptr_t avma_max) {
     MOZ_ASSERT(avma_min <= avma_max);
     size_t num_secMaps = mSecMaps.size();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_lul3_has_secmaps(static_cast<uint64_t>(num_secMaps)) != 0) {
+#else
     if (num_secMaps > 0) {
+#endif
       intptr_t i;
       // Iterate from end to start over the vector, so as to ensure
       // that the special case where |avma_min| and |avma_max| denote
@@ -887,7 +902,15 @@ class PriMap {
       // to the number of elements in the map.
       for (i = (intptr_t)num_secMaps - 1; i >= 0; i--) {
         mozilla::UniquePtr<SecMap>& sm_i = mSecMaps[i];
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_lul3_range_disjoint(
+                static_cast<uint64_t>(sm_i->mMapMinAVMA),
+                static_cast<uint64_t>(sm_i->mMapMaxAVMA),
+                static_cast<uint64_t>(avma_min),
+                static_cast<uint64_t>(avma_max)) != 0) {
+#else
         if (sm_i->mMapMaxAVMA < avma_min || avma_max < sm_i->mMapMinAVMA) {
+#endif
           // There's no overlap.  Move on.
           continue;
         }
@@ -925,7 +948,12 @@ class PriMap {
     long int hi = (long int)mSecMaps.size() - 1;
     while (true) {
       // current unsearched space is from lo to hi, inclusive.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_lul3_smap_bs_done(static_cast<int64_t>(lo),
+                                   static_cast<int64_t>(hi)) != 0) {
+#else
       if (lo > hi) {
+#endif
         // not found
         return nullptr;
       }
@@ -933,11 +961,21 @@ class PriMap {
       mozilla::UniquePtr<SecMap>& mid_secMap = mSecMaps[mid];
       uintptr_t mid_minAddr = mid_secMap->mMapMinAVMA;
       uintptr_t mid_maxAddr = mid_secMap->mMapMaxAVMA;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_lul3_smap_bs_lt(static_cast<uint64_t>(ia),
+                                 static_cast<uint64_t>(mid_minAddr)) != 0) {
+#else
       if (ia < mid_minAddr) {
+#endif
         hi = mid - 1;
         continue;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_lul3_smap_bs_gt(static_cast<uint64_t>(ia),
+                                 static_cast<uint64_t>(mid_maxAddr)) != 0) {
+#else
       if (ia > mid_maxAddr) {
+#endif
         lo = mid + 1;
         continue;
       }
@@ -1002,7 +1040,11 @@ void LUL::MaybeShowStats() {
   // in between computation of n_new and n_new_{Context,CFI,FP}.
   // But it's just stats printing, so we don't really care.
   uint32_t n_new = mStats - mStatsPrevious;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_lul3_stats_ready(n_new) != 0) {
+#else
   if (n_new >= 5000) {
+#endif
     uint32_t n_new_Context = mStats.mContext - mStatsPrevious.mContext;
     uint32_t n_new_CFI = mStats.mCFI - mStatsPrevious.mCFI;
     uint32_t n_new_FP = mStats.mFP - mStatsPrevious.mFP;
@@ -1061,7 +1103,11 @@ void LUL::NotifyAfterMap(uintptr_t aRXavma, size_t aSize, const char* aFileName,
   MOZ_RELEASE_ASSERT(aSize <= 0xFFFFFFFF);
 
   // Ignore obviously-stupid notifications.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_lul3_valid_map_size(static_cast<uint64_t>(aSize)) != 0) {
+#else
   if (aSize > 0) {
+#endif
     // Here's a new mapping, for this object.
     auto smap = std::make_unique<SecMap>(aRXavma, (uint32_t)aSize, mLog);
 
@@ -1624,7 +1670,11 @@ void LUL::Unwind(/*OUT*/ uintptr_t* aFramePCs,
 #  error "Unsupported arch"
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_lul3_frames_full(*aFramesUsed, aFramesAvail) != 0) {
+#else
     if (*aFramesUsed >= aFramesAvail) {
+#endif
       break;
     }
 

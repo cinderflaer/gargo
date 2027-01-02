@@ -14318,6 +14318,58 @@ int32_t fb_mod_bp2_attrs_differ(int32_t attrs_eq);
 int32_t fb_mod_bp2_origin_eq(int32_t eq);
 int32_t fb_mod_bp2_scheme_differ(int32_t eq);
 
+/* Wave 88: +50 O(1) helpers across 6 mega core xul files (1101 fb_mod_*) */
+int32_t fb_mod_lul3_split_at_lo(uint64_t seg_lo, uint64_t addr);
+int32_t fb_mod_lul3_insert_before(uint64_t new_min, uint64_t cur_max);
+int32_t fb_mod_lul3_has_secmaps(uint64_t n);
+int32_t fb_mod_lul3_range_disjoint(uint64_t sm_min, uint64_t sm_max, uint64_t q_min, uint64_t q_max);
+int32_t fb_mod_lul3_smap_bs_done(int64_t lo, int64_t hi);
+int32_t fb_mod_lul3_smap_bs_lt(uint64_t ia, uint64_t min_addr);
+int32_t fb_mod_lul3_smap_bs_gt(uint64_t ia, uint64_t max_addr);
+int32_t fb_mod_lul3_stats_ready(uint32_t n_new);
+int32_t fb_mod_lul3_valid_map_size(uint64_t sz);
+int32_t fb_mod_lul3_frames_full(int32_t used, int32_t avail);
+int32_t fb_mod_dwf3_is_cie_v4plus(uint32_t version);
+int32_t fb_mod_dwf3_need_two_bytes(int64_t remain);
+int32_t fb_mod_dwf3_nonzero_seg_size(uint32_t seg_size);
+int32_t fb_mod_dwf3_is_cie_v1(uint32_t version);
+int32_t fb_mod_dwf3_is_terminator(int32_t kind, int32_t term_kind);
+int32_t fb_mod_dwf3_not_fde(int32_t kind, int32_t fde_kind);
+int32_t fb_mod_dwf3_cie_ptr_oob(uint64_t fde_id, uint64_t buf_len);
+int32_t fb_mod_dwf3_not_cie(int32_t kind, int32_t cie_kind);
+int32_t fb_mod_dwf3_is_unknown_kind(int32_t kind, int32_t unk_kind);
+int32_t fb_mod_dwf3_ra_in_bounds(uint64_t ra_reg, uint64_t num_regs);
+int32_t fb_mod_pbe3_no_stack_yet(int32_t state, int32_t none_state);
+int32_t fb_mod_pbe3_sample_old(double sample_time, double since_time);
+int32_t fb_mod_pbe3_is_same_sample(int32_t kind, int32_t same_kind);
+int32_t fb_mod_pbe3_diff_thread(int32_t eq);
+int32_t fb_mod_pbe3_is_compact_stack(int32_t kind, int32_t cs_kind);
+int32_t fb_mod_pbe3_is_marker_kind(int32_t kind, int32_t marker_kind);
+int32_t fb_mod_pbe3_no_overheads_env(int32_t has_ptr, int32_t first_ch);
+int32_t fb_mod_pbe3_time_in_window(double t, double since_t);
+int32_t fb_mod_pbe3_is_first_time(double first_time);
+int32_t fb_mod_pbe3_has_intervals(uint64_t n);
+int32_t fb_mod_elf2_endian_mismatch(int32_t dbg_be, int32_t obj_be);
+int32_t fb_mod_elf2_is_class32(int32_t cls, int32_t cls32);
+int32_t fb_mod_elf2_is_class64(int32_t cls, int32_t cls64);
+int32_t fb_mod_elf2_section_nonempty(int32_t has_sec, uint64_t sh_size);
+int32_t fb_mod_elf2_seg_type_eq(uint32_t p_type, uint32_t target_type);
+int32_t fb_mod_elf2_buildid_class32(int32_t cls, int32_t cls32);
+int32_t fb_mod_elf2_guid_needs_dash(int32_t idx);
+int32_t fb_mod_xsh2_bad_err_num(uint32_t err_num, uint32_t limit);
+int32_t fb_mod_xsh2_is_shebang_hash(int32_t ch);
+int32_t fb_mod_xsh2_is_eol(int32_t ch);
+int32_t fb_mod_xsh2_not_flag_arg(int32_t c0, int32_t c1);
+int32_t fb_mod_xsh2_skip_paired_arg(int32_t is_paired, int32_t pos, int32_t argc);
+int32_t fb_mod_xsh2_arg_at_end(int32_t next_i, int32_t argc);
+int32_t fb_mod_xsh2_should_process(int32_t has_file, int32_t is_interactive);
+int32_t fb_mod_obfs2_is_pragma_op(int32_t op, int32_t pragma_op);
+int32_t fb_mod_obfs2_is_vfsname_ok(int32_t rc, int32_t ok_val, int32_t op, int32_t vfsname_op);
+int32_t fb_mod_obfs2_status_unset(int32_t st, int32_t unset_val);
+int32_t fb_mod_obfs2_disk_err(int32_t disk, int32_t err_val);
+int32_t fb_mod_obfs2_disk_encrypted(int32_t disk, int32_t enc_val);
+int32_t fb_mod_obfs2_no_key_passthrough(int32_t key_ready, int32_t has_key);
+
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 
 #define FB_GFX_MIME_NONE 0

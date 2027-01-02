@@ -1782,7 +1782,14 @@ ProfilerThreadId ProfileBuffer::DoStreamSamplesAndMarkersToJSON(
 
         e.SetLocalProgress("Processed compact sample");
       } else if (e.Has() && e.Get().IsTimeBeforeSameSample()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_pbe3_no_stack_yet(
+                static_cast<int32_t>(previousStackState),
+                static_cast<int32_t>(ThreadStreamingContext::eNoStackYet)) !=
+            0) {
+#else
         if (previousStackState == ThreadStreamingContext::eNoStackYet) {
+#endif
           // We don't have any full sample yet, we cannot duplicate a "previous"
           // one. This should only happen at most once per thread, for the very
           // first sample.
@@ -1798,7 +1805,11 @@ ProfilerThreadId ProfileBuffer::DoStreamSamplesAndMarkersToJSON(
         sample.mTime = e.Get().GetDouble();
 
         // Ignore samples that are too old.
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_pbe3_sample_old(sample.mTime, aSinceTime) != 0) {
+#else
         if (sample.mTime < aSinceTime) {
+#endif
           e.Next();
           continue;
         }
@@ -1823,7 +1834,14 @@ ProfilerThreadId ProfileBuffer::DoStreamSamplesAndMarkersToJSON(
             continue;
           }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_mod_pbe3_is_same_sample(
+                  static_cast<int32_t>(kind),
+                  static_cast<int32_t>(ProfileBufferEntry::Kind::SameSample)) !=
+              0) {
+#else
           if (kind == ProfileBufferEntry::Kind::SameSample) {
+#endif
             if (previousStackState == ThreadStreamingContext::eStackWasEmpty &&
                 sample.mRunningTimes.IsEmpty()) {
               // Skip samples with empty stacks, unless we have useful running
@@ -1976,7 +1994,11 @@ void ProfileBuffer::AddJITInfoForRange(
             e.Next();
 
             // Ignore samples that are for a different thread.
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_mod_pbe3_diff_thread(threadId == aThreadId ? 1 : 0) != 0) {
+#else
             if (threadId != aThreadId) {
+#endif
               continue;
             }
 
@@ -2000,7 +2022,14 @@ void ProfileBuffer::AddJITInfoForRange(
                 ProfileBufferEntryReader er = *it;
                 ProfileBufferEntry::Kind kind =
                     er.ReadObject<ProfileBufferEntry::Kind>();
+#ifdef MOZ_FIREBLOOD_GECKO
+                if (fb_mod_pbe3_is_compact_stack(
+                        static_cast<int32_t>(kind),
+                        static_cast<int32_t>(
+                            ProfileBufferEntry::Kind::CompactStack)) != 0) {
+#else
                 if (kind == ProfileBufferEntry::Kind::CompactStack) {
+#endif
                   ProfileChunkedBuffer tempBuffer(
                       ProfileChunkedBuffer::ThreadSafety::WithoutMutex,
                       WorkerChunkManager());
@@ -2057,7 +2086,13 @@ void ProfileBuffer::StreamMarkersToJSON(
     MOZ_ASSERT(static_cast<ProfileBufferEntry::KindUnderlyingType>(type) <
                static_cast<ProfileBufferEntry::KindUnderlyingType>(
                    ProfileBufferEntry::Kind::MODERN_LIMIT));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pbe3_is_marker_kind(
+            static_cast<int32_t>(type),
+            static_cast<int32_t>(ProfileBufferEntry::Kind::Marker)) != 0) {
+#else
     if (type == ProfileBufferEntry::Kind::Marker) {
+#endif
       mozilla::base_profiler_markers_detail::DeserializeAfterKindAndStream(
           aER,
           [&](const ProfilerThreadId& aMarkerThreadId) {
@@ -2100,7 +2135,16 @@ void ProfileBuffer::StreamProfilerOverheadToJSON(
     SpliceableJSONWriter& aWriter, const TimeStamp& /*aProcessStartTime*/,
     double aSinceTime, mozilla::ProgressLogger aProgressLogger) const {
   const char* recordOverheads = getenv("MOZ_PROFILER_RECORD_OVERHEADS");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pbe3_no_overheads_env(
+          recordOverheads ? 1 : 0,
+          recordOverheads
+              ? static_cast<int32_t>(
+                    static_cast<unsigned char>(recordOverheads[0]))
+              : 0) != 0) {
+#else
   if (!recordOverheads || recordOverheads[0] == '\0') {
+#endif
     // Overheads were not recorded, return early.
     return;
   }
@@ -2142,7 +2186,11 @@ void ProfileBuffer::StreamProfilerOverheadToJSON(
       // valid sequence: ProfilerOverheadTime, ProfilerOverheadDuration * 4
       if (e.Get().IsProfilerOverheadTime()) {
         double time = e.Get().GetDouble();
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_pbe3_time_in_window(time, aSinceTime) != 0) {
+#else
         if (time >= aSinceTime) {
+#endif
           e.Next();
           if (!e.Has() || !e.Get().IsProfilerOverheadDuration()) {
             ERROR_AND_CONTINUE(
@@ -2172,7 +2220,11 @@ void ProfileBuffer::StreamProfilerOverheadToJSON(
           }
           double thread = e.Get().GetDouble();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_mod_pbe3_is_first_time(firstTime) != 0) {
+#else
           if (firstTime == 0.0) {
+#endif
             firstTime = time;
           } else {
             // Note that we'll have 1 fewer interval than other numbers (because
@@ -2203,7 +2255,11 @@ void ProfileBuffer::StreamProfilerOverheadToJSON(
 
     // Only output statistics if there is at least one full interval (and
     // therefore at least two samplings.)
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pbe3_has_intervals(static_cast<uint64_t>(intervals.n)) != 0) {
+#else
     if (intervals.n > 0) {
+#endif
       aWriter.StartObjectProperty("statistics");
       aWriter.DoubleProperty("profiledDuration", lastTime - firstTime);
       aWriter.IntProperty("samplingCount", overheads.n);

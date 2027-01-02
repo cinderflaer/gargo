@@ -684,7 +684,12 @@ static const JSErrorFormatString jsShell_ErrorFormatString[JSShellErr_Limit] = {
 
 static const JSErrorFormatString* my_GetErrorMessage(
     void* userRef, const unsigned errorNumber) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xsh2_bad_err_num(static_cast<uint32_t>(errorNumber),
+                              static_cast<uint32_t>(JSShellErr_Limit)) != 0) {
+#else
   if (errorNumber == 0 || errorNumber >= JSShellErr_Limit) {
+#endif
     return nullptr;
   }
 
@@ -751,9 +756,17 @@ static bool ProcessFile(AutoJSAPI& jsapi, const char* filename, FILE* file,
      * with '#'.
      */
     int ch = fgetc(file);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xsh2_is_shebang_hash(ch) != 0) {
+#else
     if (ch == '#') {
+#endif
       while ((ch = fgetc(file)) != EOF) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_xsh2_is_eol(ch) != 0) {
+#else
         if (ch == '\n' || ch == '\r') {
+#endif
           break;
         }
       }
@@ -895,7 +908,17 @@ static bool ProcessArgs(AutoJSAPI& jsapi, char** argv, int argc,
    * as a script file to be executed.
    */
   for (rootPosition = 0; rootPosition < argc; rootPosition++) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xsh2_not_flag_arg(
+            static_cast<int32_t>(
+                static_cast<unsigned char>(argv[rootPosition][0])),
+            argv[rootPosition][0] != '\0'
+                ? static_cast<int32_t>(
+                      static_cast<unsigned char>(argv[rootPosition][1]))
+                : 0) != 0) {
+#else
     if (argv[rootPosition][0] != '-' || argv[rootPosition][1] == '\0') {
+#endif
       ++rootPosition;
       break;
     }
@@ -904,7 +927,12 @@ static bool ProcessArgs(AutoJSAPI& jsapi, char** argv, int argc,
         argv[rootPosition][0] != '\0' &&
         (argv[rootPosition][1] == 'v' || argv[rootPosition][1] == 'f' ||
          argv[rootPosition][1] == 'e');
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xsh2_skip_paired_arg(isPairedFlag ? 1 : 0, rootPosition, argc) !=
+        0) {
+#else
     if (isPairedFlag && rootPosition < argc - 1) {
+#endif
       ++rootPosition;  // Skip over the 'foo' portion of |-v foo|, |-f foo|, or
                        // |-e foo|.
     }
@@ -946,7 +974,11 @@ static bool ProcessArgs(AutoJSAPI& jsapi, char** argv, int argc,
       case 'm':
         break;
       case 'f':
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_xsh2_arg_at_end(++i, argc) != 0) {
+#else
         if (++i == argc) {
+#endif
           return printUsageAndSetExitCode();
         }
         if (!Process(jsapi, argv[i], false)) {
@@ -991,7 +1023,12 @@ static bool ProcessArgs(AutoJSAPI& jsapi, char** argv, int argc,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xsh2_should_process(filename ? 1 : 0, isInteractive ? 1 : 0) !=
+      0) {
+#else
   if (filename || isInteractive) {
+#endif
     return Process(jsapi, filename, forceTTY);
   }
   return true;
