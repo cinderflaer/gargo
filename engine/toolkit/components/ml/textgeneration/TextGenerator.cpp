@@ -43,7 +43,11 @@ static uint32_t ResolveNumThreads(uint32_t aRequested) {
   if (utils) {
     utils->GetOptimalCPUConcurrency(&cores);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_ml_min_cores(cores);
+#else
   return std::max<uint32_t>(1, cores);
+#endif
 }
 
 // LLAMA_DEFAULT_SEED asks llama.cpp to choose a seed; it is not a fixed seed.

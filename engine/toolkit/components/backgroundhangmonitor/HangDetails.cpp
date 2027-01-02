@@ -473,7 +473,12 @@ Result<nsTString<CharT>, nsresult> ReadTString(PRFileDesc* aFile) {
   CharT buffer[512];
   size_t bufferLength = sizeof(buffer) / sizeof(CharT);
   while (length != 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    size_t toRead = static_cast<size_t>(fb_media_bhm_read_chunk_u64(
+        static_cast<uint64_t>(bufferLength), static_cast<uint64_t>(length)));
+#else
     size_t toRead = std::min(bufferLength, size_t(length));
+#endif
     size_t toReadSize = toRead * sizeof(CharT);
     MOZ_TRY(ReadData(aFile, (void*)buffer, toReadSize));
 

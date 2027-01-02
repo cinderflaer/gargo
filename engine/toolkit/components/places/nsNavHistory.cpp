@@ -1778,6 +1778,10 @@ int64_t nsNavHistory::CalculateFrecency(int32_t aVisitAgeInDays,
                  places_frecency_pages_alternative_mediumWeight_AtStartup()
            : StaticPrefs::places_frecency_pages_mediumWeight_AtStartup());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t samplesCount = fb_media_places_sample_count(
+      aNumVisits, maxSamples, aBookmarked ? 1 : 0);
+#else
   int32_t samplesCount = 0;
   if (aNumVisits > 0) {
     // The frecency algorithm only samples a maximum number of visits.
@@ -1786,6 +1790,7 @@ int64_t nsNavHistory::CalculateFrecency(int32_t aVisitAgeInDays,
     // An unvisited bookmark is considered a single sample.
     samplesCount = 1;
   }
+#endif
 
   if (samplesCount == 0) {
     return 0;
@@ -1810,7 +1815,11 @@ int64_t nsNavHistory::CalculateFrecency(int32_t aVisitAgeInDays,
   int32_t frecency = refTimeInDaysFromEpoch +
                      static_cast<int32_t>(logCountAdjustedScore / lambda);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_places_clamp_frecency(frecency);
+#else
   return static_cast<int64_t>(std::max(frecency, 0));
+#endif
 }
 
 ////////////////////////////////////////////////////////////////////////////////

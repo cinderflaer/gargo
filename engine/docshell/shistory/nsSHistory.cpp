@@ -1130,8 +1130,15 @@ void nsSHistory::LogHistory() {
 
 void nsSHistory::WindowIndices(int32_t aIndex, int32_t* aOutStartIndex,
                                int32_t* aOutEndIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aOutStartIndex =
+      fb_media_sh_window_start(aIndex, nsSHistory::VIEWER_WINDOW);
+  *aOutEndIndex =
+      fb_media_sh_window_end(aIndex, nsSHistory::VIEWER_WINDOW, Length());
+#else
   *aOutStartIndex = std::max(0, aIndex - nsSHistory::VIEWER_WINDOW);
   *aOutEndIndex = std::min(Length() - 1, aIndex + nsSHistory::VIEWER_WINDOW);
+#endif
 }
 
 static void MarkAsInitialEntry(
@@ -1165,7 +1172,11 @@ nsSHistory::PurgeHistory(int32_t aNumEntries) {
 
   SHistoryChangeNotifier change(this);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  aNumEntries = fb_media_sh_min_purge(aNumEntries, Length());
+#else
   aNumEntries = std::min(aNumEntries, Length());
+#endif
 
   NotifyListeners(mListeners,
                   [aNumEntries](auto l) { l->OnHistoryPurge(aNumEntries); });
@@ -1200,9 +1211,15 @@ nsSHistory::PurgeHistory(int32_t aNumEntries) {
 
   // Adjust the indices, but don't let them go below -1.
   mIndex -= aNumEntries;
+#ifdef MOZ_FIREBLOOD_GECKO
+  mIndex = fb_media_sh_clamp_index_neg1(mIndex);
+  mRequestedIndex -= aNumEntries;
+  mRequestedIndex = fb_media_sh_clamp_index_neg1(mRequestedIndex);
+#else
   mIndex = std::max(mIndex, -1);
   mRequestedIndex -= aNumEntries;
   mRequestedIndex = std::max(mRequestedIndex, -1);
+#endif
 
   if (rootBC && rootBC->GetDocShell()) {
     rootBC->GetDocShell()->HistoryPurged(aNumEntries);

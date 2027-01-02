@@ -614,8 +614,13 @@ ResultStatus LlamaBackend::Generate(
     return mozilla::Err(Error{std::move(msg)});
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t seqLen =
+      fb_media_ml_min_seq_len(aOptions.mMaxGeneratedTokens, MaxGeneratedTokens());
+#else
   const int32_t seqLen =
       std::min(aOptions.mMaxGeneratedTokens, MaxGeneratedTokens());
+#endif
 
   auto contextResult = CreateContext(nPromptTokens + seqLen);
   if (contextResult.isErr()) {

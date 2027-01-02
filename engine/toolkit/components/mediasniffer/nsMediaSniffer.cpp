@@ -243,7 +243,12 @@ nsMediaSniffer::GetMIMETypeFromContent(nsIRequest* aRequest,
                                        const uint8_t* aData,
                                        const uint32_t aLength,
                                        nsACString& aSniffedType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t clampedLength =
+      fb_media_sniff_clamp_u32(aLength, MAX_BYTES_SNIFFED);
+#else
   const uint32_t clampedLength = std::min(aLength, MAX_BYTES_SNIFFED);
+#endif
 
   nsCOMPtr<nsIChannel> channel = do_QueryInterface(aRequest);
 
@@ -323,19 +328,35 @@ nsMediaSniffer::GetMIMETypeFromContent(nsIRequest* aRequest,
   }
 
   // Bug 950023: 512 bytes are often not enough to sniff for mp3.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MatchesMP3(aData,
+                 fb_media_sniff_clamp_u32(aLength, MAX_BYTES_SNIFFED_MP3))) {
+#else
   if (MatchesMP3(aData, std::min(aLength, MAX_BYTES_SNIFFED_MP3))) {
+#endif
     aSniffedType.AssignLiteral(AUDIO_MP3);
     LOG("Sniffed MP3 content");
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MatchesADTS(aData,
+                  fb_media_sniff_clamp_u32(aLength, MAX_BYTES_SNIFFED_ADTS))) {
+#else
   if (MatchesADTS(aData, std::min(aLength, MAX_BYTES_SNIFFED_ADTS))) {
+#endif
     aSniffedType.AssignLiteral(AUDIO_AAC);
     LOG("Sniffed ATDS content");
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MatchesMPEGTS(
+          aData,
+          fb_media_sniff_clamp_u32(aLength, MAX_BYTES_SNIFFED_MPEGTS))) {
+#else
   if (MatchesMPEGTS(aData, std::min(aLength, MAX_BYTES_SNIFFED_MPEGTS))) {
+#endif
     aSniffedType.AssignLiteral(VIDEO_MPEG_TS);
     LOG("Sniffed MPEG-TS content");
     return NS_OK;

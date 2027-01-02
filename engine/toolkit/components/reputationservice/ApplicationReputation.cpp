@@ -2029,12 +2029,22 @@ nsresult PendingLookup::OnStopRequestInternal(nsIRequest* aRequest,
       .Add();
 
   // Clamp responses 0-7, we only know about 0-4 for now.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t clampedVerdict =
+      fb_media_rep_clamp_verdict(static_cast<uint32_t>(response.verdict()));
+  mozilla::glean::application_reputation::server_verdict.AccumulateSingleSample(
+      clampedVerdict);
+  const char* ext = GetFileExt(mFileName);
+  mozilla::glean::application_reputation::server_verdict_2.Get(
+      nsCString(ext), VerdictToLabel(clampedVerdict));
+#else
   mozilla::glean::application_reputation::server_verdict.AccumulateSingleSample(
       std::min<uint32_t>(response.verdict(), 7));
   const char* ext = GetFileExt(mFileName);
   mozilla::glean::application_reputation::server_verdict_2.Get(
       nsCString(ext),
       VerdictToLabel(std::min<uint32_t>(response.verdict(), 7)));
+#endif
   switch (response.verdict()) {
     case safe_browsing::ClientDownloadResponse::DANGEROUS:
       aVerdict = nsIApplicationReputationService::VERDICT_DANGEROUS;

@@ -1068,8 +1068,13 @@ class InsertVisitedURIs final : public Runnable {
           rv = NS_DispatchToMainThread(event);
           NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+          int32_t nextCapacity = fb_media_places_notify_chunk(
+              NOTIFY_VISITS_CHUNK_SIZE, numRemaining);
+#else
           int32_t nextCapacity =
               std::min(NOTIFY_VISITS_CHUNK_SIZE, numRemaining);
+#endif
           notificationChunk.SetCapacity(nextCapacity);
         }
       }

@@ -21173,6 +21173,29 @@ uint32_t fb_xpcom_dbg_addref_val(void);
 uint32_t fb_xpcom_dbg_release_val(void);
 uint8_t fb_xpcom_dbg_is_debug_build(uint8_t is_dbg);
 
+/* Wave 27: pure numeric clamping/min/max helpers */
+int32_t fb_media_ds_clamp_entry_idx(
+    int32_t idx,
+    int32_t num_entries,
+    int32_t min_val);
+int32_t fb_media_sh_window_start(int32_t index, int32_t window);
+int32_t fb_media_sh_window_end(int32_t index, int32_t window, int32_t length);
+int32_t fb_media_sh_min_purge(int32_t num_entries, int32_t length);
+int32_t fb_media_sh_clamp_index_neg1(int32_t index);
+uint32_t fb_media_sniff_clamp_u32(uint32_t len, uint32_t max_len);
+int32_t fb_media_ml_min_seq_len(int32_t req, int32_t trained_max);
+uint32_t fb_media_ml_min_cores(uint32_t cores);
+uint64_t fb_media_bhm_read_chunk_u64(uint64_t buf_len, uint64_t remaining);
+uint32_t fb_media_rep_clamp_verdict(uint32_t verdict);
+int32_t fb_media_places_sample_count(
+    int32_t num_visits,
+    int32_t max_samples,
+    int32_t bookmarked);
+int64_t fb_media_places_clamp_frecency(int32_t frecency);
+int32_t fb_media_places_notify_chunk(int32_t chunk_size, int32_t remaining);
+int32_t fb_media_places_max_dim(int32_t width, int32_t height);
+uint32_t fb_media_at_min_originlog_len(uint32_t len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

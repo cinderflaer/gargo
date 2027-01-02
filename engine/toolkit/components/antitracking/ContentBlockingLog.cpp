@@ -545,7 +545,12 @@ ContentBlockingLog::OriginEntry* ContentBlockingLog::RecordLogInternal(
       }
     }
     if (entry.mData->mLogs.Length() ==
+#ifdef MOZ_FIREBLOOD_GECKO
+        fb_media_at_min_originlog_len(
+            StaticPrefs::browser_contentblocking_originlog_length())) {
+#else
         std::max(1u, StaticPrefs::browser_contentblocking_originlog_length())) {
+#endif
       // Cap the size at the maximum length adjustable by the pref
       entry.mData->mLogs.RemoveElementAt(0);
     }

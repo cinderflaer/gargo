@@ -109,7 +109,12 @@ nsresult GetFramesInfoForContainer(imgIContainer* aContainer,
     rv = aContainer->GetHeight(&height);
     NS_ENSURE_SUCCESS(rv, rv);
     // For non-square images, pick the largest side.
+#ifdef MOZ_FIREBLOOD_GECKO
+    aFramesInfo.AppendElement(
+        FrameData(0, fb_media_places_max_dim(width, height)));
+#else
     aFramesInfo.AppendElement(FrameData(0, std::max(width, height)));
+#endif
   }
   return NS_OK;
 }

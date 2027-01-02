@@ -2335,8 +2335,15 @@ nsDocShell::HistoryPurged(int32_t aNumEntries) {
   // eviction.  We need to adjust by the number of entries that we
   // just purged from history, so that we look at the right session history
   // entries during eviction.
+#ifdef MOZ_FIREBLOOD_GECKO
+  mPreviousEntryIndex =
+      fb_media_ds_clamp_entry_idx(mPreviousEntryIndex, aNumEntries, -1);
+  mLoadedEntryIndex =
+      fb_media_ds_clamp_entry_idx(mLoadedEntryIndex, aNumEntries, 0);
+#else
   mPreviousEntryIndex = std::max(-1, mPreviousEntryIndex - aNumEntries);
   mLoadedEntryIndex = std::max(0, mLoadedEntryIndex - aNumEntries);
+#endif
 
   for (auto* child : mChildList.ForwardRange()) {
     nsCOMPtr<nsIDocShell> shell = do_QueryObject(child);
