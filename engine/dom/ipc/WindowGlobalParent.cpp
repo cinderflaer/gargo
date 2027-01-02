@@ -1162,7 +1162,11 @@ class CheckPermitUnloadRequest final : public PromiseNativeHandler,
 
   NS_IMETHODIMP Notify(nsITimer* aTimer) override {
     MOZ_ASSERT(aTimer == mTimer);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wgp2_state_waiting(static_cast<uint32_t>(mState), static_cast<uint32_t>(State::WAITING)) != 0u) {
+#else
     if (mState == State::WAITING) {
+#endif
       mState = State::TIMED_OUT;
       CheckDoneWaiting();
     }
@@ -1193,8 +1197,16 @@ class CheckPermitUnloadRequest final : public PromiseNativeHandler,
     if (StaticPrefs::dom_disable_beforeunload()) {
       action = nsIDocumentViewer::eDontPromptAndUnload;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wgp2_not_eprompt(static_cast<uint32_t>(action), static_cast<uint32_t>(nsIDocumentViewer::ePrompt)) != 0u) {
+#else
     if (action != nsIDocumentViewer::ePrompt) {
+#endif
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_wgp2_dont_prompt_unload(static_cast<uint32_t>(action), static_cast<uint32_t>(nsIDocumentViewer::eDontPromptAndUnload)) != 0u) {
+#else
       if (action == nsIDocumentViewer::eDontPromptAndUnload) {
+#endif
         mReason = nsIDocumentViewer::eContinue;
       } else {
         mReason = nsIDocumentViewer::eCanceledByBeforeUnload;
@@ -1257,7 +1269,11 @@ class CheckPermitUnloadRequest final : public PromiseNativeHandler,
   ~CheckPermitUnloadRequest() {
     // We may get here without having sent a reply if the promise we're waiting
     // on is destroyed without being resolved or rejected.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wgp2_not_replied(static_cast<uint32_t>(mState), static_cast<uint32_t>(State::REPLIED)) != 0u) {
+#else
     if (mState != State::REPLIED) {
+#endif
       mReason = nsIDocumentViewer::eCanceledByBeforeUnload;
       SendReply();
     }
@@ -1890,7 +1906,11 @@ IPCResult WindowGlobalParent::RecvGetStorageAccessPermission(
     aResolve(nsIPermissionManager::UNKNOWN_ACTION);
     return IPC_OK();
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wgp2_perm_allow(static_cast<uint32_t>(result), static_cast<uint32_t>(nsIPermissionManager::ALLOW_ACTION)) != 0u) {
+#else
   if (result == nsIPermissionManager::ALLOW_ACTION) {
+#endif
     aResolve(nsIPermissionManager::ALLOW_ACTION);
     return IPC_OK();
   }
@@ -2292,12 +2312,20 @@ mozilla::ipc::IPCResult WindowGlobalParent::RecvPDocAccessibleConstructor(
   auto doc = static_cast<a11y::DocAccessibleParent*>(aDoc);
   doc->SetIsPrintDoc(aIsPrintDoc);
   auto allow = doc->ShouldAllowConstruction();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wgp2_a11y_disallow(static_cast<uint32_t>(allow), static_cast<uint32_t>(a11y::DocAccessibleParent::AllowConstruction::Disallow)) != 0u) {
+#else
   if (allow == a11y::DocAccessibleParent::AllowConstruction::Disallow) {
+#endif
     return IPC_FAIL(
         this,
         "Attempt to construct PDocAccessible when accessibility not in use");
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wgp2_a11y_allow_ignore(static_cast<uint32_t>(allow), static_cast<uint32_t>(a11y::DocAccessibleParent::AllowConstruction::AllowButIgnore)) != 0u) {
+#else
   if (allow == a11y::DocAccessibleParent::AllowConstruction::AllowButIgnore) {
+#endif
     doc->MarkAsShutdown();
     return IPC_OK();
   }

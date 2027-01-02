@@ -571,7 +571,11 @@ void printRange(dom::Range* aDomRange) {
 
 void Selection::Stringify(nsAString& aResult, CallerType aCallerType,
                           FlushFrames aFlushFrames) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sel2_flush_yes(static_cast<uint32_t>(aFlushFrames), static_cast<uint32_t>(FlushFrames::Yes)) != 0u) {
+#else
   if (aFlushFrames == FlushFrames::Yes) {
+#endif
     // We need FlushType::Frames here to make sure frames have been created for
     // the selected content.  Use mFrameSelection->GetPresShell() which returns
     // null if the Selection has been disconnected (the shell is Destroyed).
@@ -684,7 +688,11 @@ void Selection::SetInterlinePositionJS(bool aHintRight, ErrorResult& aRv) {
 
 bool Selection::GetInterlinePositionJS(ErrorResult& aRv) const {
   const InterlinePosition interlinePosition = GetInterlinePosition();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sel2_interline_undef(static_cast<uint32_t>(interlinePosition), static_cast<uint32_t>(InterlinePosition::Undefined)) != 0u) {
+#else
   if (interlinePosition == InterlinePosition::Undefined) {
+#endif
     aRv.Throw(NS_ERROR_NOT_INITIALIZED);  // Can't do selection
     return false;
   }
@@ -815,7 +823,11 @@ nsresult Selection::MaybeAddTableCellRange(Range& aRange,
   if (NS_FAILED(result)) return result;
 
   // If not adding a cell range, we are done here
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sel2_not_tbl_cell(static_cast<uint32_t>(tableMode), static_cast<uint32_t>(TableSelectionMode::Cell)) != 0u) {
+#else
   if (tableMode != TableSelectionMode::Cell) {
+#endif
     mFrameSelection->mTableSelection.mMode = tableMode;
     // Don't fail if range isn't a selected cell, aDidAddRange tells caller if
     // we didn't proceed
@@ -825,7 +837,11 @@ nsresult Selection::MaybeAddTableCellRange(Range& aRange,
   // Set frame selection mode only if not already set to a table mode
   // so we don't lose the select row and column flags (not detected by
   // getTableCellLocation)
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sel2_tbl_mode_none(static_cast<uint32_t>(mFrameSelection->mTableSelection.mMode), static_cast<uint32_t>(TableSelectionMode::None)) != 0u) {
+#else
   if (mFrameSelection->mTableSelection.mMode == TableSelectionMode::None) {
+#endif
     mFrameSelection->mTableSelection.mMode = tableMode;
   }
 
@@ -2674,7 +2690,11 @@ already_AddRefed<StaticRange> Selection::GetComposedRange(
   uint32_t startOffset = aRange->MayCrossShadowBoundaryStartOffset();
   nsINode* endNode = aRange->GetMayCrossShadowBoundaryEndContainer();
   uint32_t endOffset = aRange->MayCrossShadowBoundaryEndOffset();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sel2_not_sys_caller(static_cast<uint32_t>(aCallerType), static_cast<uint32_t>(CallerType::System)) != 0u) {
+#else
   if (aCallerType != CallerType::System) {
+#endif
     RetargetOutOfChromeOnlyAccessContent(startNode, startOffset);
     RetargetOutOfChromeOnlyAccessContent(endNode, endOffset);
   }
@@ -2785,7 +2805,11 @@ void Selection::AddRangeAndSelectFramesAndNotifyListenersInternal(
     if (aRange.IsInSelection(*this)) {
       // If we already have the range, we don't need to handle this except
       // setting the interline position.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_sel2_is_normal_1(static_cast<uint32_t>(mSelectionType), static_cast<uint32_t>(SelectionType::eNormal)) != 0u) {
+#else
       if (mSelectionType == SelectionType::eNormal) {
+#endif
         SetInterlinePosition(InterlinePosition::StartOfNextLine);
       }
       return;
@@ -2835,7 +2859,11 @@ void Selection::AddRangeAndSelectFramesAndNotifyListenersInternal(
   SetAnchorFocusRange(*maybeRangeIndex);
 
   // Make sure the caret appears on the next line, if at a newline
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sel2_is_normal_2(static_cast<uint32_t>(mSelectionType), static_cast<uint32_t>(SelectionType::eNormal)) != 0u) {
+#else
   if (mSelectionType == SelectionType::eNormal) {
+#endif
     SetInterlinePosition(InterlinePosition::StartOfNextLine);
   }
 
@@ -4087,7 +4115,11 @@ nsresult Selection::ScrollIntoView(SelectionRegion aRegion,
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sel2_scroll_async(static_cast<uint32_t>(aMode), static_cast<uint32_t>(SelectionScrollMode::Async)) != 0u) {
+#else
   if (aMode == SelectionScrollMode::Async) {
+#endif
     return PostScrollSelectionIntoViewEvent(aRegion, aScrollFlags, aVertical,
                                             aHorizontal);
   }
@@ -4105,7 +4137,11 @@ nsresult Selection::ScrollIntoView(SelectionRegion aRegion,
   // is that some callers might scroll to the wrong place.  Those should
   // either manually flush if they're in a safe position for it or use the
   // async version of this method.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sel2_scroll_sync_flush(static_cast<uint32_t>(aMode), static_cast<uint32_t>(SelectionScrollMode::SyncFlush)) != 0u) {
+#else
   if (aMode == SelectionScrollMode::SyncFlush) {
+#endif
     presShell->GetDocument()->FlushPendingNotifications(FlushType::Layout);
 
     // Reget the presshell, since it might have been Destroy'ed.
@@ -4298,7 +4334,11 @@ void Selection::NotifySelectionListeners(RangesAreOrdered aRangesAreOrdered) {
   if (calledByJSRestorer.SavedValue()) {
     reason |= nsISelectionListener::JS_REASON;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sel2_is_normal_3(static_cast<uint32_t>(mSelectionType), static_cast<uint32_t>(SelectionType::eNormal)) != 0u) {
+#else
   if (mSelectionType == SelectionType::eNormal) {
+#endif
     if (mNotifyAutoCopy) {
       AutoCopyListener::OnSelectionChange(doc, *this, reason);
     }
@@ -4357,7 +4397,11 @@ void Selection::DeleteFromDocument(ErrorResult& aRv) {
     LogStackForSelectionAPI();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sel2_not_normal(static_cast<uint32_t>(mSelectionType), static_cast<uint32_t>(SelectionType::eNormal)) != 0u) {
+#else
   if (mSelectionType != SelectionType::eNormal) {
+#endif
     return;  // Nothing to do.
   }
 
@@ -4771,7 +4815,11 @@ void Selection::SetStartAndEndInternal(InLimiter aInLimiter,
   // Don't fire "selectionchange" event until everything done.
   SelectionBatcher batch(this, __FUNCTION__);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sel2_in_limiter_yes(static_cast<uint32_t>(aInLimiter), static_cast<uint32_t>(InLimiter::eYes)) != 0u) {
+#else
   if (aInLimiter == InLimiter::eYes) {
+#endif
     if (!mFrameSelection ||
         !mFrameSelection->NodeIsInLimiters(aStartRef.GetContainer())) {
       aRv.Throw(NS_ERROR_FAILURE);
@@ -4912,7 +4960,11 @@ void Selection::SetColors(const nsAString& aForegroundColor,
                           const nsAString& aAltForegroundColor,
                           const nsAString& aAltBackgroundColor,
                           ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sel2_not_find(static_cast<uint32_t>(mSelectionType), static_cast<uint32_t>(SelectionType::eFind)) != 0u) {
+#else
   if (mSelectionType != SelectionType::eFind) {
+#endif
     aRv.Throw(NS_ERROR_FAILURE);
     return;
   }

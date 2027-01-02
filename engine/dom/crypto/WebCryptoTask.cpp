@@ -1235,7 +1235,11 @@ class AsymmetricSignVerifyTask : public WebCryptoTask {
     };
 
     // Set up parameters for RSA-PSS.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wct2_alg_rsa_pss(static_cast<uint32_t>(mAlgorithm), static_cast<uint32_t>(Algorithm::RSA_PSS)) != 0u) {
+#else
     if (mAlgorithm == Algorithm::RSA_PSS) {
+#endif
       rsaPssParams.hashAlg = mHashMechanism;
       rsaPssParams.mgf = mMgfMechanism;
       rsaPssParams.sLen = mSaltLength;
@@ -1252,7 +1256,11 @@ class AsymmetricSignVerifyTask : public WebCryptoTask {
         siBuffer,
     };
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wct2_alg_ml_dsa(static_cast<uint32_t>(mAlgorithm), static_cast<uint32_t>(Algorithm::ML_DSA)) != 0u) {
+#else
     if (mAlgorithm == Algorithm::ML_DSA) {
+#endif
       mlDsaParams.hedgeVariant = CKH_HEDGE_PREFERRED;
       mlDsaParams.pContext = mContext.Elements();
       mlDsaParams.ulContextLen = mContext.Length();
@@ -1277,7 +1285,11 @@ class AsymmetricSignVerifyTask : public WebCryptoTask {
     }
 
     // Wrap hash in a digest info template (RSA-PKCS1 only).
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wct2_alg_rsa_pkcs1(static_cast<uint32_t>(mAlgorithm), static_cast<uint32_t>(Algorithm::RSA_PKCS1)) != 0u) {
+#else
     if (mAlgorithm == Algorithm::RSA_PKCS1) {
+#endif
       if (!hash) {
         return NS_ERROR_DOM_OPERATION_ERR;
       }
@@ -1357,7 +1369,11 @@ class DigestTask : public ReturnArrayBufferViewTask {
 
     mOidTag = MapHashAlgorithmNameToOID(aAlgName);
     MOZ_ASSERT(mOidTag != SEC_OID_UNKNOWN);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wct2_oid_unknown(static_cast<uint32_t>(mOidTag), static_cast<uint32_t>(SEC_OID_UNKNOWN)) != 0u) {
+#else
     if (mOidTag == SEC_OID_UNKNOWN) {
+#endif
       mEarlyRv = NS_ERROR_DOM_NOT_SUPPORTED_ERR;
     }
   }
@@ -2966,7 +2982,11 @@ class ExportKeyTask : public WebCryptoTask {
           return NS_ERROR_DOM_NOT_SUPPORTED_ERR;
       }
     } else if (mFormat.EqualsLiteral(WEBCRYPTO_KEY_FORMAT_RAW_PUBLIC)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_wct2_not_key_pub(static_cast<uint32_t>(mKeyType), static_cast<uint32_t>(CryptoKey::PUBLIC)) != 0u) {
+#else
       if (mKeyType != CryptoKey::PUBLIC) {
+#endif
         return NS_ERROR_DOM_INVALID_ACCESS_ERR;
       }
 
@@ -2978,7 +2998,11 @@ class ExportKeyTask : public WebCryptoTask {
       }
       return NS_ERROR_DOM_NOT_SUPPORTED_ERR;
     } else if (mFormat.EqualsLiteral(WEBCRYPTO_KEY_FORMAT_RAW_SEED)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_wct2_not_key_priv(static_cast<uint32_t>(mKeyType), static_cast<uint32_t>(CryptoKey::PRIVATE)) != 0u) {
+#else
       if (mKeyType != CryptoKey::PRIVATE) {
+#endif
         return NS_ERROR_DOM_INVALID_ACCESS_ERR;
       }
 
@@ -2996,7 +3020,11 @@ class ExportKeyTask : public WebCryptoTask {
 
       return CryptoKey::PublicKeyToSpki(mPublicKey.get(), mResult);
     } else if (mFormat.EqualsLiteral(WEBCRYPTO_KEY_FORMAT_JWK)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_wct2_is_key_secret(static_cast<uint32_t>(mKeyType), static_cast<uint32_t>(CryptoKey::SECRET)) != 0u) {
+#else
       if (mKeyType == CryptoKey::SECRET) {
+#endif
         nsString k;
         nsresult rv = mSymKey.ToJwkBase64(k);
         if (NS_FAILED(rv)) {

@@ -78,7 +78,11 @@ class MOZ_STACK_CLASS Range::AutoCharacterDataChangedHandler {
       // No details means mCharacterData is simply modified.
       return ComputeNewBoundariesOnModifyDataOrSplit();
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_rng2_detail_merge(static_cast<uint32_t>(mInfo.mDetails->mType), static_cast<uint32_t>(CharacterDataChangeInfo::Details::eMerge)) != 0u) {
+#else
     if (mInfo.mDetails->mType == CharacterDataChangeInfo::Details::eMerge) {
+#endif
       // mCharacterData is merged with the following sibling.
       return ComputeNewBoundariesOnMerge();
     }
@@ -652,7 +656,11 @@ Range::AutoCharacterDataChangedHandler::ComputeNewBoundaryOnModifyDataOrSplit(
       // (sub-)tree, we should've already handled newRoot at computing the start
       // boundary. Therefore, we don't need to compute it again if we're
       // handling RangeBoundarySide::End.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_rng2_side_end_1(static_cast<uint32_t>(aSide), static_cast<uint32_t>(RangeBoundarySide::End)) != 0u) {
+#else
       if (aSide == RangeBoundarySide::End) {
+#endif
         return nullptr;
       }
       // If aCharacterData is an orphan node and split, then, the data after
@@ -793,7 +801,11 @@ Range::AutoNewContentHandler::ComputeNewBoundaries() const {
   MOZ_ASSERT(parentNode);
 
   RangeBoundariesAndRoot newBoundaries;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_rng2_mut_inserted(static_cast<uint32_t>(mMutation), static_cast<uint32_t>(Mutation::Inserted)) != 0u) {
+#else
   if (mMutation == Mutation::Inserted) {
+#endif
     // Invalidate boundary offsets if a child that may have moved them was
     // inserted.
     const auto MaybeRangeBoundaryWithInvalidatingOffset =
@@ -909,7 +921,11 @@ RawRangeBoundary Range::AutoContentWillBeRemovedHandler::ComputeNewBoundary(
   // NOTE: IsInclusiveDescendantOf() may be expensive. Therefore, if we're
   // already computed the same thing at computing the new start boundary, we
   // should skip to call it.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_rng2_side_end_2(static_cast<uint32_t>(aSide), static_cast<uint32_t>(RangeBoundarySide::End)) != 0u) {
+#else
   if (aSide == RangeBoundarySide::End) {
+#endif
     nsINode* const startContainer = mRange.GetStartContainer();
     nsINode* const endContainer = container;
     if (startContainer == endContainer) {
@@ -1479,7 +1495,11 @@ void Range::SetStartInternal(
       // EndRef(..) may be same as mStart or not, depends on
       // the value of mCrossShadowBoundaryRange->mEnd, We need to update
       // mCrossShadowBoundaryRange and the default boundaries separately
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_rng2_cross_shadow_1(static_cast<uint32_t>(aAllowCrossShadowBoundary), static_cast<uint32_t>(AllowRangeCrossShadowBoundary::Yes)) != 0u) {
+#else
       if (aAllowCrossShadowBoundary == AllowRangeCrossShadowBoundary::Yes) {
+#endif
         if (MayCrossShadowBoundaryEndRef() != mEnd) {
           CreateOrUpdateCrossShadowBoundaryRangeIfNeeded(
               pointInFlat.ref(),
@@ -1607,7 +1627,11 @@ void Range::SetEndInternal(
       // StartRef(..) may be same as mStart or not, depends on
       // the value of mCrossShadowBoundaryRange->mStart, so we need to update
       // mCrossShadowBoundaryRange and the default boundaries separately
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_rng2_cross_shadow_2(static_cast<uint32_t>(aAllowCrossShadowBoundary), static_cast<uint32_t>(AllowRangeCrossShadowBoundary::Yes)) != 0u) {
+#else
       if (aAllowCrossShadowBoundary == AllowRangeCrossShadowBoundary::Yes) {
+#endif
         if (MayCrossShadowBoundaryStartRef() != mStart) {
           CreateOrUpdateCrossShadowBoundaryRangeIfNeeded(
               MayCrossShadowBoundaryStartRef()
@@ -3389,7 +3413,11 @@ static int8_t GetRequiredInnerTextLineBreakCount(nsIFrame* aFrame) {
 
 static bool IsLastCellOfRow(nsIFrame* aFrame) {
   LayoutFrameType type = aFrame->Type();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_rng2_not_tbl_cell(static_cast<uint32_t>(type), static_cast<uint32_t>(LayoutFrameType::TableCell)) != 0u) {
+#else
   if (type != LayoutFrameType::TableCell) {
+#endif
     return true;
   }
   for (nsIFrame* c = aFrame; c; c = c->GetNextContinuation()) {
@@ -3452,7 +3480,11 @@ void Range::GetInnerTextNoFlush(nsAString& aValue, ErrorResult& aError,
   while (currentNode != endNode || currentState != endState) {
     nsIFrame* f = currentNode->GetPrimaryFrame();
     bool isVisibleAndNotReplaced = IsVisibleAndNotInReplacedElement(f);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_rng2_is_at_node(static_cast<uint32_t>(currentState), static_cast<uint32_t>(AT_NODE)) != 0u) {
+#else
     if (currentState == AT_NODE) {
+#endif
       bool isText = currentNode->IsText();
       if (isVisibleAndNotReplaced) {
         result.AddRequiredLineBreakCount(GetRequiredInnerTextLineBreakCount(f));

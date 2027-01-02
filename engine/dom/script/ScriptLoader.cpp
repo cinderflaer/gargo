@@ -3856,7 +3856,11 @@ bool ScriptLoader::StartCollectingDelazifications(JSContext* aCx,
   if (!JS::StartCollectingDelazifications(aCx, aScript, aStencil, result)) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sl3_delaz_started_1(static_cast<uint32_t>(result), static_cast<uint32_t>(JS::CollectDelazificationsResult::NewlyStarted)) != 0u) {
+#else
   if (result == JS::CollectDelazificationsResult::NewlyStarted) {
+#endif
     AppendDelazificationCollection(aScript);
   }
   return true;
@@ -3869,7 +3873,11 @@ bool ScriptLoader::StartCollectingDelazifications(JSContext* aCx,
   if (!JS::StartCollectingDelazifications(aCx, aModule, aStencil, result)) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sl3_delaz_started_2(static_cast<uint32_t>(result), static_cast<uint32_t>(JS::CollectDelazificationsResult::NewlyStarted)) != 0u) {
+#else
   if (result == JS::CollectDelazificationsResult::NewlyStarted) {
+#endif
     AppendDelazificationCollection(aModule);
   }
   return true;
@@ -3916,7 +3924,11 @@ void ScriptLoader::InstantiateStencil(
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sl3_collect_delaz_yes(static_cast<uint32_t>(aCollectDelazifications), static_cast<uint32_t>(CollectDelazifications::Yes)) != 0u) {
+#else
   if (aCollectDelazifications == CollectDelazifications::Yes) {
+#endif
     if (!StartCollectingDelazifications(aCx, script, aStencil)) {
       aRv.NoteJSContextException(aCx);
       return;
@@ -4163,7 +4175,11 @@ void ScriptLoader::TryCacheRequest(ScriptLoadRequest* aRequest) {
 
   CacheBehavior cacheBehavior = GetCacheBehavior(aRequest);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sl3_cache_disabled(static_cast<uint32_t>(cacheBehavior), static_cast<uint32_t>(CacheBehavior::DoNothingDisabled)) != 0u) {
+#else
   if (cacheBehavior == CacheBehavior::DoNothingDisabled) {
+#endif
     // If the in-memory cache is not enabled, the disk cache is handled by
     // ScriptLoader, and it needs the stencil if this script is going to be
     // saved to the disk cache.
@@ -4173,7 +4189,11 @@ void ScriptLoader::TryCacheRequest(ScriptLoadRequest* aRequest) {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sl3_cache_existing(static_cast<uint32_t>(cacheBehavior), static_cast<uint32_t>(CacheBehavior::DoNothingExisting)) != 0u) {
+#else
   if (cacheBehavior == CacheBehavior::DoNothingExisting) {
+#endif
     // If there's a compatible cache entry, we'll keep the existing entry.
     aRequest->ClearStencil();
     return;
@@ -4194,7 +4214,11 @@ void ScriptLoader::TryCacheRequest(ScriptLoadRequest* aRequest) {
     cacheBehavior = CacheBehavior::Evict;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sl3_cache_insert(static_cast<uint32_t>(cacheBehavior), static_cast<uint32_t>(CacheBehavior::Insert)) != 0u) {
+#else
   if (cacheBehavior == CacheBehavior::Insert) {
+#endif
     LoadedScript* loadedScript = aRequest->getLoadedScript();
     CacheExpirationTime expirationTime = aRequest->ExpirationTime();
     loadedScript->ConvertToCachedStencil(aRequest->GetStencil(),
@@ -4675,7 +4699,11 @@ bool ScriptLoader::EncodeAndCompress(
   JS::TranscodeResult result =
       JS::EncodeStencil(aFc, aStencil, SRIAndSerializedStencil);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sl3_not_transcode_ok(static_cast<uint32_t>(result), static_cast<uint32_t>(JS::TranscodeResult::Ok)) != 0u) {
+#else
   if (result != JS::TranscodeResult::Ok) {
+#endif
     // Encoding can be aborted for any internal error.
     // We don't care the error and just give up encoding.
     JS::ClearFrontendErrors(aFc);
@@ -5681,7 +5709,11 @@ nsresult ScriptLoader::PrepareLoadedRequest(ScriptLoadRequest* aRequest,
       // the HTTP response.
       ReferrerPolicy policy =
           nsContentUtils::GetReferrerPolicyFromChannel(httpChannel);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_sl3_not_refpol_empty(static_cast<uint32_t>(policy), static_cast<uint32_t>(ReferrerPolicy::_empty)) != 0u) {
+#else
       if (policy != ReferrerPolicy::_empty) {
+#endif
         aRequest->AsModuleRequest()->UpdateReferrerPolicy(policy);
       }
     }
@@ -5846,7 +5878,11 @@ void ScriptLoader::PreloadURI(
       nsGenericHTMLElement::ToFetchPriority(aFetchPriority));
 
   const Encoding* classicScriptHintEncoding = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sl3_is_classic(static_cast<uint32_t>(scriptKind), static_cast<uint32_t>(ScriptKind::eClassic)) != 0u) {
+#else
   if (scriptKind == ScriptKind::eClassic) {
+#endif
     classicScriptHintEncoding = Encoding::ForLabel(aCharset);
   }
 

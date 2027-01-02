@@ -373,13 +373,21 @@ bool nsGenericHTMLElement::Spellcheck() {
 
   // Is this a multiline plaintext input?
   auto controlType = formControl->ControlType();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ghe2_is_textarea(static_cast<uint32_t>(controlType), static_cast<uint32_t>(FormControlType::Textarea)) != 0u) {
+#else
   if (controlType == FormControlType::Textarea) {
+#endif
     return true;  // Spellchecked by default
   }
 
   // Is this anything other than an input text?
   // Other inputs are not spellchecked.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ghe2_not_input_text(static_cast<uint32_t>(controlType), static_cast<uint32_t>(FormControlType::InputText)) != 0u) {
+#else
   if (controlType != FormControlType::InputText) {
+#endif
     return false;  // Not spellchecked by default
   }
 
@@ -533,7 +541,11 @@ void nsGenericHTMLElement::UpdateEditableState(bool aNotify) {
     return;
   }
   ContentEditableState state = GetContentEditableState();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ghe2_not_ce_inherit_1(static_cast<uint32_t>(state), static_cast<uint32_t>(ContentEditableState::Inherit)) != 0u) {
+#else
   if (state != ContentEditableState::Inherit) {
+#endif
     SetEditableFlag(IsEditableState(state));
     UpdateReadOnlyState(aNotify);
     return;
@@ -801,7 +813,11 @@ void nsGenericHTMLElement::AfterSetPopoverAttr() {
       newState = mapPopoverState(GetParsedAttr(nsGkAtoms::popover));
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_ghe2_popover_none_1(static_cast<uint32_t>(newState), static_cast<uint32_t>(PopoverAttributeState::None)) != 0u) {
+#else
     if (newState == PopoverAttributeState::None) {
+#endif
       // The popover may have been open, and HidePopoverInternal called above,
       // but that can also fire an event where the popover is now still visible,
       // so we need to check again, and potentially hide it again.
@@ -894,12 +910,20 @@ void nsGenericHTMLElement::AfterSetAttr(int32_t aNamespaceID, nsAtom* aName,
         SetHasValidDir();
         dirStates |= ElementState::HAS_DIR_ATTR;
         auto dirValue = Directionality(aValue->GetEnumValue());
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_ghe2_dir_auto(static_cast<uint32_t>(dirValue), static_cast<uint32_t>(Directionality::Auto)) != 0u) {
+#else
         if (dirValue == Directionality::Auto) {
+#endif
           dirStates |= ElementState::HAS_DIR_ATTR_LIKE_AUTO;
         } else {
           dir = dirValue;
           SetDirectionality(dir, aNotify);
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_dom_ghe2_dir_ltr(static_cast<uint32_t>(dirValue), static_cast<uint32_t>(Directionality::Ltr)) != 0u) {
+#else
           if (dirValue == Directionality::Ltr) {
+#endif
             dirStates |= ElementState::HAS_DIR_ATTR_LTR;
           } else {
             MOZ_ASSERT(dirValue == Directionality::Rtl);
@@ -1865,7 +1889,11 @@ bool nsGenericHTMLElement::IsContentEditable() const {
   // Editable flag is not set for non-connected elements, so we must compute it.
   for (const auto* element : InclusiveAncestorsOfType<nsGenericHTMLElement>()) {
     const ContentEditableState state = element->GetContentEditableState();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_ghe2_not_ce_inherit_2(static_cast<uint32_t>(state), static_cast<uint32_t>(ContentEditableState::Inherit)) != 0u) {
+#else
     if (state != ContentEditableState::Inherit) {
+#endif
       return IsEditableState(state);
     }
   }
@@ -3133,7 +3161,11 @@ MOZ_CAN_RUN_SCRIPT bool nsGenericHTMLElement::HandleCommandInternal(
   // If the element is a `popover` then we may want to handle the
   // command...
   auto popoverState = GetPopoverAttributeState();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ghe2_popover_none_2(static_cast<uint32_t>(popoverState), static_cast<uint32_t>(PopoverAttributeState::None)) != 0u) {
+#else
   if (popoverState == PopoverAttributeState::None) {
+#endif
     return false;
   }
 
@@ -3741,7 +3773,11 @@ void nsGenericHTMLElement::ShowPopoverInternal(Element* aSource,
 
   // 18. If effectiveType is Auto, run hide popover stack until given document,
   // ancestor, Auto, shouldRestoreFocus, and true.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ghe2_popover_auto_1(static_cast<uint32_t>(effectiveType), static_cast<uint32_t>(PopoverAttributeState::Auto)) != 0u) {
+#else
   if (effectiveType == PopoverAttributeState::Auto) {
+#endif
     document->HidePopoverStackUntil(ancestor, PopoverAttributeState::Auto,
                                     shouldRestoreFocus, true);
   }
@@ -3772,7 +3808,11 @@ void nsGenericHTMLElement::ShowPopoverInternal(Element* aSource,
         !document->GetTopmostPopoverOf(PopoverAttributeState::Hint);
 
     // 19.5. If effectiveType is Auto:
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_ghe2_popover_auto_2(static_cast<uint32_t>(effectiveType), static_cast<uint32_t>(PopoverAttributeState::Auto)) != 0u) {
+#else
     if (effectiveType == PopoverAttributeState::Auto) {
+#endif
       // 19.5.1. Assert: document's showing auto popover list does not contain
       // element.
       MOZ_ASSERT(

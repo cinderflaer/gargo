@@ -1277,7 +1277,11 @@ class MOZ_STACK_CLASS AutoTextControlHandlingState {
   }
   const nsString& GetSettingValue() const {
     MOZ_ASSERT(IsHandling(TextControlAction::SetValue));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_tcs2_act_set_val_1(static_cast<uint32_t>(mTextControlAction), static_cast<uint32_t>(TextControlAction::SetValue)) != 0u) {
+#else
     if (mTextControlAction == TextControlAction::SetValue) {
+#endif
       return mSettingValue;
     }
     return mParent->GetSettingValue();
@@ -1285,7 +1289,11 @@ class MOZ_STACK_CLASS AutoTextControlHandlingState {
 
  private:
   void UpdateSettingValueAndInvalidateOldValue(const nsString& aSettingValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_tcs2_act_set_val_2(static_cast<uint32_t>(mTextControlAction), static_cast<uint32_t>(TextControlAction::SetValue)) != 0u) {
+#else
     if (mTextControlAction == TextControlAction::SetValue) {
+#endif
       mSettingValue = aSettingValue;
     }
     mOldValue = nullptr;
@@ -1943,7 +1951,11 @@ void TextControlState::SetSelectionRange(uint32_t aStart, uint32_t aEnd,
       return aRv.Throw(NS_ERROR_UNEXPECTED);
     }
     nsDirection direction = selection->GetDirection();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_tcs2_not_sel_dir_none(static_cast<uint32_t>(aDirection), static_cast<uint32_t>(SelectionDirection::None)) != 0u) {
+#else
     if (aDirection != SelectionDirection::None) {
+#endif
       direction =
           aDirection == SelectionDirection::Backward ? eDirPrevious : eDirNext;
     }
@@ -1973,7 +1985,11 @@ void TextControlState::SetSelectionRange(uint32_t aStart, uint32_t aEnd,
     if (handlingSetSelectionRange.IsTextControlStateDestroyed()) {
       return;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_tcs2_scroll_yes(static_cast<uint32_t>(aScroll), static_cast<uint32_t>(ScrollAfterSelection::Yes)) != 0u) {
+#else
     if (aScroll == ScrollAfterSelection::Yes) {
+#endif
       mTextCtrlElement->ScrollSelectionIntoViewAsync();
     }
     return;
@@ -2432,7 +2448,11 @@ bool TextControlState::SetValue(const nsAString& aValue,
     return ValueChangeKind::Script;
   }();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_tcs2_vc_script(static_cast<uint32_t>(changeKind), static_cast<uint32_t>(ValueChangeKind::Script)) != 0u) {
+#else
   if (changeKind == ValueChangeKind::Script) {
+#endif
     // This value change will not be interactive. If we're an input that was
     // interactively edited, save the last interactive value now before it goes
     // away.
