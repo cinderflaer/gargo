@@ -12,6 +12,9 @@
 #include "nsIPrompt.h"
 #include "nsNSSCertHelper.h"
 #include "nsNSSComponent.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::psm {
 
@@ -75,7 +78,11 @@ nsresult PromptForPassword(const nsCString& tokenName, nsCString& passwordOut) {
   if (NS_FAILED(rv)) {
     return rv;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_p11mp_user_ok(userClickedOK ? 1 : 0) == 0) {
+#else
   if (!userClickedOK) {
+#endif
     // Indicate that the operation causing the password prompt should be
     // cancelled.
     return NS_ERROR_ABORT;
@@ -144,7 +151,14 @@ ipc::IPCResult PKCS11ModuleParent::RecvShowProtectedAuthPrompt(
 ipc::IPCResult PKCS11ModuleParent::RecvDismissProtectedAuthPrompt(uint64_t id) {
   nsCOMPtr<nsIObserverService> obsService =
       mozilla::services::GetObserverService();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (obsService &&
+      fb_sec_p11mp_prompt_id_eq(mMaybePromptId.isSome() ? 1 : 0,
+                                mMaybePromptId.isSome() ? *mMaybePromptId : 0,
+                                id) != 0) {
+#else
   if (obsService && mMaybePromptId.isSome() && *mMaybePromptId == id) {
+#endif
     mMaybePromptId.reset();
     nsAutoString promptId(IntToString(id));
     obsService->NotifyObservers(nullptr, "pk11-protected-auth-complete",

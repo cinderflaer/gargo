@@ -25,6 +25,9 @@
 #include "nsString.h"
 #include "nsStringStream.h"
 #include "nsURLHelper.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using mozilla::intl::LocaleService;
 using namespace mozilla;
@@ -40,7 +43,11 @@ static void AppendNonAsciiToNCR(const nsAString& in, nsCString& out) {
   in.EndReading(end);
 
   while (start != end) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_idxhtml_is_ascii(static_cast<uint16_t>(*start)) != 0) {
+#else
     if (*start < 128) {
+#endif
       out.Append(*start++);
     } else {
       out.AppendLiteral("&#x");
@@ -517,6 +524,10 @@ nsIndexedToHTML::OnIndexAvailable(nsIRequest* aRequest, nsIDirIndex* aIndex) {
   // in order to group items.
   uint32_t type;
   aIndex->GetType(&type);
+#ifdef MOZ_FIREBLOOD_GECKO
+  pushBuffer.Append(static_cast<char>(fb_net_idxhtml_sort_digit(
+      type, nsIDirIndex::TYPE_SYMLINK, nsIDirIndex::TYPE_DIRECTORY)));
+#else
   switch (type) {
     case nsIDirIndex::TYPE_SYMLINK:
       pushBuffer.Append('0');
@@ -528,6 +539,7 @@ nsIndexedToHTML::OnIndexAvailable(nsIRequest* aRequest, nsIDirIndex* aIndex) {
       pushBuffer.Append('2');
       break;
   }
+#endif
   nsCString escaped;
   nsAppendEscapedHTML(loc, escaped);
   pushBuffer.Append(escaped);
@@ -583,7 +595,12 @@ nsIndexedToHTML::OnIndexAvailable(nsIRequest* aRequest, nsIDirIndex* aIndex) {
   nsAppendEscapedHTML(locEscaped, pushBuffer);
   pushBuffer.AppendLiteral("\">");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_idxhtml_is_file_or_unk(type, nsIDirIndex::TYPE_FILE,
+                                    nsIDirIndex::TYPE_UNKNOWN) != 0) {
+#else
   if (type == nsIDirIndex::TYPE_FILE || type == nsIDirIndex::TYPE_UNKNOWN) {
+#endif
     pushBuffer.AppendLiteral("<img src=\"moz-icon://");
     int32_t lastDot = locEscaped.RFindChar('.');
     if (lastDot != kNotFound) {
@@ -611,7 +628,11 @@ nsIndexedToHTML::OnIndexAvailable(nsIRequest* aRequest, nsIDirIndex* aIndex) {
     int64_t size;
     aIndex->GetSize(&size);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_idxhtml_has_size(static_cast<uint64_t>(size)) != 0) {
+#else
     if (uint64_t(size) != UINT64_MAX) {
+#endif
       pushBuffer.AppendLiteral(" sortable-data=\"");
       pushBuffer.AppendInt(size);
       pushBuffer.AppendLiteral("\">");
@@ -658,7 +679,11 @@ void nsIndexedToHTML::FormatSizeString(int64_t inSize,
   outSizeString.Truncate();
   if (inSize > int64_t(0)) {
     // round up to the nearest Kilobyte
+#ifdef MOZ_FIREBLOOD_GECKO
+    int64_t upperSize = fb_net_idxhtml_kb_ceil(inSize);
+#else
     int64_t upperSize = (inSize + int64_t(1023)) / int64_t(1024);
+#endif
     outSizeString.AppendInt(upperSize);
     outSizeString.AppendLiteral(" KB");
   }

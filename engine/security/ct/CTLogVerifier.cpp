@@ -13,6 +13,9 @@
 #include "mozpkix/Result.h"
 #include "mozpkix/pkixnss.h"
 #include "mozpkix/pkixutil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::pkix;
 
@@ -79,7 +82,12 @@ class SignatureParamsTrustDomain final : public TrustDomain {
     assert(mSignatureAlgorithm ==
            DigitallySigned::SignatureAlgorithm::Anonymous);
     // Require RSA keys of at least 2048 bits. See RFC 6962, Section 2.1.4.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_sec_ctlog_rsa_bits_ok(static_cast<uint32_t>(modulusSizeInBits)) ==
+        0) {
+#else
     if (modulusSizeInBits < 2048) {
+#endif
       return pkix::Result::ERROR_INADEQUATE_KEY_SIZE;
     }
     mSignatureAlgorithm = DigitallySigned::SignatureAlgorithm::RSA;
@@ -148,7 +156,13 @@ pkix::Result CTLogVerifier::Init(Input subjectPublicKeyInfo) {
 pkix::Result CTLogVerifier::Verify(const LogEntry& entry,
                                    const SignedCertificateTimestamp& sct,
                                    SignatureCache* signatureCache) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_ctlog_can_verify(mKeyId.empty() ? 1 : 0,
+                              sct.logId == mKeyId ? 1 : 0,
+                              signatureCache ? 1 : 0) == 0) {
+#else
   if (mKeyId.empty() || sct.logId != mKeyId || !signatureCache) {
+#endif
     return pkix::Result::FATAL_ERROR_INVALID_ARGS;
   }
   if (!SignatureParametersMatch(sct.signature)) {
@@ -228,11 +242,17 @@ pkix::Result CTLogVerifier::VerifySignature(Input data, Input signature,
       return pkix::Result::FATAL_ERROR_INVALID_ARGS;
   }
   if (rv != Success) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return static_cast<pkix::Result>(fb_sec_ctlog_map_verify_err(
+        IsFatalError(rv) ? 1 : 0, static_cast<uint32_t>(rv),
+        static_cast<uint32_t>(pkix::Result::ERROR_BAD_SIGNATURE)));
+#else
     if (IsFatalError(rv)) {
       return rv;
     }
     // If the error is non-fatal, we assume the signature was invalid.
     return pkix::Result::ERROR_BAD_SIGNATURE;
+#endif
   }
   return Success;
 }

@@ -20882,6 +20882,129 @@ uint64_t fb_http_capenc_reset_len(
     uint64_t err_vlen,
     uint64_t rel_vlen);
 
+/* ---------- GARGO Wave 77: ProxyAutoConfig / HttpBgChanParent / TLSClientAuth / LibSecret / OSKeyStore / PKCS11Parent / CT / IndexedToHTML ---------- */
+
+uint64_t fb_net_pauto_cut_path_len(
+    uint64_t total_len,
+    int32_t path_len);
+
+int32_t fb_net_pauto_lookup_done(
+    uint8_t has_req,
+    uint8_t is_shutdown);
+
+int32_t fb_http_bgcp_can_dispatch(
+    uint8_t ipc_opened,
+    uint8_t on_bg_thread);
+
+int32_t fb_http_bgcp_is_opened(
+    uint8_t ipc_opened);
+
+int32_t fb_sec_tlsca_has_non_rep(
+    uint8_t key_usage,
+    uint8_t ku_flag);
+
+int32_t fb_sec_tlsca_can_remember(
+    uint32_t provider_tls_flags,
+    uint8_t has_svc);
+
+int32_t fb_sec_libsec_del_failed(
+    uint8_t has_err,
+    uint32_t err_domain,
+    uint32_t secret_quark,
+    int32_t err_code,
+    int32_t no_such_obj);
+
+int32_t fb_sec_libsec_store_ok(
+    uint8_t has_err,
+    uint8_t stored);
+
+int32_t fb_sec_osks_key_len_ok(
+    uint64_t actual_len,
+    uint64_t expected_len);
+
+int32_t fb_sec_osks_decrypt_iv_valid(
+    uint64_t in_len,
+    uint64_t iv_len);
+
+int32_t fb_sec_osks_is_not_avail(
+    uint32_t rv,
+    uint32_t not_avail);
+
+int32_t fb_sec_p11mp_prompt_id_eq(
+    uint8_t has_id,
+    uint64_t cur_id,
+    uint64_t target_id);
+
+int32_t fb_sec_p11mp_user_ok(
+    uint8_t clicked_ok);
+
+int32_t fb_sec_ctobj_buf_overflow(
+    uint64_t end_addr,
+    uint64_t cur_addr,
+    uint64_t length);
+
+int32_t fb_sec_ctobj_size_overflow(
+    uint64_t length,
+    uint64_t max_val);
+
+int32_t fb_sec_ctobj_tlv_hdr_len(
+    uint64_t length);
+
+uint8_t fb_sec_ctobj_tlv_b1(
+    uint64_t length);
+
+uint8_t fb_sec_ctobj_tlv_b2(
+    uint64_t length);
+
+int32_t fb_sec_mctv_check_embedded(
+    uint64_t issuer_spki_len,
+    uint64_t sct_len);
+
+uint64_t fb_sec_mctv_sct_time_sec(
+    uint64_t timestamp_ms);
+
+int32_t fb_sec_mctv_origin_bucket(
+    int32_t origin,
+    int32_t orig_emb,
+    int32_t orig_tls,
+    int32_t orig_ocsp);
+
+int32_t fb_sec_mctv_is_bad_sig(
+    uint32_t rv,
+    uint32_t bad_sig_rv);
+
+int32_t fb_sec_ctlog_rsa_bits_ok(
+    uint32_t bits);
+
+int32_t fb_sec_ctlog_can_verify(
+    uint8_t key_empty,
+    uint8_t log_match,
+    uint8_t has_cache);
+
+uint32_t fb_sec_ctlog_map_verify_err(
+    uint8_t is_fatal,
+    uint32_t orig_rv,
+    uint32_t bad_sig_rv);
+
+int32_t fb_net_idxhtml_is_ascii(
+    uint16_t ch);
+
+uint8_t fb_net_idxhtml_sort_digit(
+    uint32_t item_type,
+    uint32_t type_symlink,
+    uint32_t type_dir);
+
+int32_t fb_net_idxhtml_is_file_or_unk(
+    uint32_t item_type,
+    uint32_t type_file,
+    uint32_t type_unk);
+
+int32_t fb_net_idxhtml_has_size(
+    uint64_t size_u64);
+
+int64_t fb_net_idxhtml_kb_ceil(
+    int64_t in_size);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

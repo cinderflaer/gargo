@@ -16,6 +16,9 @@
 #include "mozilla/GUniquePtr.h"
 #include "mozilla/Logging.h"
 #include "prlink.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 // This is the implementation of LibSecret, an instantiation of OSKeyStore for
 // Linux.
@@ -201,12 +204,18 @@ nsresult LibSecret::StoreSecret(const nsACString& aSecret,
       &kSchema, SECRET_COLLECTION_DEFAULT, PromiseFlatCString(aLabel).get(),
       PromiseFlatCString(base64).get(), mCancellable, getter_Transfers(error),
       "string", PromiseFlatCString(aLabel).get(), nullptr);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_sec_libsec_store_ok(error ? 1 : 0, stored ? 1 : 0) != 0
+             ? NS_OK
+             : NS_ERROR_FAILURE;
+#else
   if (error) {
     MOZ_LOG(gLibSecretLog, LogLevel::Debug, ("Error storing secret"));
     return NS_ERROR_FAILURE;
   }
 
   return stored ? NS_OK : NS_ERROR_FAILURE;
+#endif
 }
 
 nsresult LibSecret::DeleteSecret(const nsACString& aLabel) {
@@ -218,8 +227,16 @@ nsresult LibSecret::DeleteSecret(const nsACString& aLabel) {
   (void)secret_password_clear_sync(&kSchema, mCancellable,
                                    getter_Transfers(error), "string",
                                    PromiseFlatCString(aLabel).get(), nullptr);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_libsec_del_failed(error ? 1 : 0,
+                               error ? static_cast<uint32_t>(error->domain) : 0,
+                               static_cast<uint32_t>(secret_error_get_quark()),
+                               error ? static_cast<int32_t>(error->code) : 0,
+                               SECRET_ERROR_NO_SUCH_OBJECT) != 0) {
+#else
   if (error && !(error->domain == secret_error_get_quark() &&
                  error->code == SECRET_ERROR_NO_SUCH_OBJECT)) {
+#endif
     MOZ_LOG(gLibSecretLog, LogLevel::Debug, ("Error deleting secret"));
     return NS_ERROR_FAILURE;
   }

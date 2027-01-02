@@ -10,6 +10,9 @@
 #include "hasht.h"
 #include "mozpkix/pkixnss.h"
 #include "mozpkix/pkixutil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace ct {
@@ -57,6 +60,14 @@ class Output {
   bool overflowed;
 
   void Write(const uint8_t* data, size_t length) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_sec_ctobj_buf_overflow(
+            static_cast<uint64_t>(reinterpret_cast<uintptr_t>(end)),
+            static_cast<uint64_t>(reinterpret_cast<uintptr_t>(current)),
+            static_cast<uint64_t>(length)) != 0) {
+      overflowed = true;
+    }
+#else
     if (end < current) {
       overflowed = true;
     }
@@ -64,6 +75,7 @@ class Output {
     if (available < length) {
       overflowed = true;
     }
+#endif
     if (overflowed) {
       return;
     }
@@ -106,7 +118,14 @@ static const uint8_t EXTENSIONS_CONTEXT_TAG =
     der::CONTEXT_SPECIFIC | der::CONSTRUCTED | 3;
 
 Result CheckForInputSizeTypeOverflow(size_t length) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_ctobj_size_overflow(
+          static_cast<uint64_t>(length),
+          static_cast<uint64_t>(std::numeric_limits<Input::size_type>::max())) !=
+      0) {
+#else
   if (length > std::numeric_limits<Input::size_type>::max()) {
+#endif
     return Result::FATAL_ERROR_INVALID_STATE;
   }
   return Success;
@@ -315,6 +334,20 @@ class PrecertTBSExtractor {
                        /*out*/ Input& header) {
     Output output(buffer);
     output.Write(tag);
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int32_t hdrLen =
+        fb_sec_ctobj_tlv_hdr_len(static_cast<uint64_t>(length));
+    if (hdrLen == 0) {
+      return Result::FATAL_ERROR_INVALID_ARGS;
+    }
+    output.Write(fb_sec_ctobj_tlv_b1(static_cast<uint64_t>(length)));
+    if (hdrLen >= 3) {
+      output.Write(fb_sec_ctobj_tlv_b2(static_cast<uint64_t>(length)));
+    }
+    if (hdrLen == 4) {
+      output.Write(static_cast<uint8_t>(length % 256));
+    }
+#else
     if (length < 128) {
       output.Write(static_cast<uint8_t>(length));
     } else if (length < 256) {
@@ -327,6 +360,7 @@ class PrecertTBSExtractor {
     } else {
       return Result::FATAL_ERROR_INVALID_ARGS;
     }
+#endif
     return output.GetInput(header);
   }
 

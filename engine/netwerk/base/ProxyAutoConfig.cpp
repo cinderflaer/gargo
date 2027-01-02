@@ -31,6 +31,9 @@
 #include "nsServiceManagerUtils.h"
 #include "nsThreadUtils.h"
 #include "prnetdb.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #if defined(XP_MACOSX)
 #  include "nsMacUtilsImpl.h"
@@ -242,6 +245,13 @@ bool ProxyAutoConfig::ResolveAddress(const nsACString& aHostName,
   // nsPACman is responsible for keeping a queue and only allowing
   // one PAC execution at a time even when it is called re-entrantly.
   SpinEventLoopUntil("ProxyAutoConfig::ResolveAddress"_ns, [&, helper, this]() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_pauto_lookup_done(helper->mRequest ? 1 : 0,
+                                 this->mShutdown ? 1 : 0) != 0) {
+      return true;
+    }
+    return false;
+#else
     if (!helper->mRequest) {
       return true;
     }
@@ -251,6 +261,7 @@ bool ProxyAutoConfig::ResolveAddress(const nsACString& aHostName,
       return true;
     }
     return false;
+#endif
   });
 
   if (NS_FAILED(helper->mStatus)) {
@@ -643,11 +654,17 @@ nsresult ProxyAutoConfig::GetProxyForURI(const nsACString& aTestURI,
                                &authorityLen, &pathPos, &pathLen);
     }
     if (NS_SUCCEEDED(rv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      aTestURI.Left(clensedURI,
+                    fb_net_pauto_cut_path_len(
+                        static_cast<uint64_t>(aTestURI.Length()), pathLen));
+#else
       if (pathLen) {
         // cut off the path but leave the initial slash
         pathLen--;
       }
       aTestURI.Left(clensedURI, aTestURI.Length() - pathLen);
+#endif
     }
   }
 

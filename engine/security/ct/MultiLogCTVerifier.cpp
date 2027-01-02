@@ -7,6 +7,9 @@
 #include "CTObjectsExtractor.h"
 #include "CTSerialization.h"
 #include "mozilla/StaticPrefs_security.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace ct {
@@ -32,8 +35,14 @@ pkix::Result MultiLogCTVerifier::Verify(
   pkix::Result rv;
 
   // Verify embedded SCTs
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_mctv_check_embedded(
+          static_cast<uint64_t>(issuerSubjectPublicKeyInfo.GetLength()),
+          static_cast<uint64_t>(sctListFromCert.GetLength())) != 0) {
+#else
   if (issuerSubjectPublicKeyInfo.GetLength() > 0 &&
       sctListFromCert.GetLength() > 0) {
+#endif
     LogEntry precertEntry;
     rv = GetPrecertLogEntry(cert, issuerSubjectPublicKeyInfo, precertEntry);
     if (rv != Success) {
@@ -121,6 +130,24 @@ pkix::Result MultiLogCTVerifier::VerifySingleSCT(
     SignedCertificateTimestamp&& sct, const LogEntry& expectedEntry,
     SCTOrigin origin, Time time, Maybe<Time> distrustAfterTime,
     CTVerifyResult& result) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_sec_mctv_origin_bucket(
+      static_cast<int32_t>(origin), static_cast<int32_t>(SCTOrigin::Embedded),
+      static_cast<int32_t>(SCTOrigin::TLSExtension),
+      static_cast<int32_t>(SCTOrigin::OCSPResponse))) {
+    case 1:
+      result.embeddedSCTs++;
+      break;
+    case 2:
+      result.sctsFromTLSHandshake++;
+      break;
+    case 3:
+      result.sctsFromOCSP++;
+      break;
+    default:
+      break;
+  }
+#else
   switch (origin) {
     case SCTOrigin::Embedded:
       result.embeddedSCTs++;
@@ -132,6 +159,7 @@ pkix::Result MultiLogCTVerifier::VerifySingleSCT(
       result.sctsFromOCSP++;
       break;
   }
+#endif
 
   CTLogVerifier* matchingLog = nullptr;
   for (auto& log : mLogs) {
@@ -156,7 +184,13 @@ pkix::Result MultiLogCTVerifier::VerifySingleSCT(
   pkix::Result rv =
       matchingLog->Verify(expectedEntry, sct, mSignatureCache.get());
   if (rv != Success) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_sec_mctv_is_bad_sig(
+            static_cast<uint32_t>(rv),
+            static_cast<uint32_t>(pkix::Result::ERROR_BAD_SIGNATURE)) != 0) {
+#else
     if (rv == pkix::Result::ERROR_BAD_SIGNATURE) {
+#endif
       result.sctsWithInvalidSignatures++;
       return Success;
     }
@@ -167,7 +201,11 @@ pkix::Result MultiLogCTVerifier::VerifySingleSCT(
   // SCT's |timestamp| is measured in milliseconds since the epoch,
   // ignoring leap seconds. When converting it to a second-level precision
   // pkix::Time, we round down.
+#ifdef MOZ_FIREBLOOD_GECKO
+  Time sctTime = TimeFromEpochInSeconds(fb_sec_mctv_sct_time_sec(sct.timestamp));
+#else
   Time sctTime = TimeFromEpochInSeconds(sct.timestamp / 1000u);
+#endif
   if (sctTime > time) {
     result.sctsWithInvalidTimestamps++;
     return Success;

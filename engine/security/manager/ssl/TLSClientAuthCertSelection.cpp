@@ -49,6 +49,9 @@
 #include "secerr.h"
 #include "sslerr.h"
 #include "sslexp.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifdef MOZ_WIDGET_ANDROID
 #  include "mozilla/java/ClientAuthCertificateManagerWrappers.h"
@@ -107,7 +110,11 @@ static bool hasExplicitKeyUsageNonRepudiation(CERTCertificate* cert) {
   unsigned char keyUsage = keyUsageItem.data[0];
   PORT_Free(keyUsageItem.data);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_sec_tlsca_has_non_rep(keyUsage, KU_NON_REPUDIATION) != 0;
+#else
   return !!(keyUsage & KU_NON_REPUDIATION);
+#endif
 }
 
 ClientAuthInfo::ClientAuthInfo(const nsACString& hostName,
@@ -676,7 +683,12 @@ ClientAuthDialogCallback::CertificateChosen(
   const ClientAuthInfo& info = mSelectClientAuthCertificate->Info();
   nsCOMPtr<nsIClientAuthRememberService> clientAuthRememberService(
       do_GetService(NS_CLIENTAUTHREMEMBERSERVICE_CONTRACTID));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_tlsca_can_remember(info.ProviderTlsFlags(),
+                                clientAuthRememberService ? 1 : 0) != 0) {
+#else
   if (info.ProviderTlsFlags() == 0 && clientAuthRememberService) {
+#endif
     (void)clientAuthRememberService->RememberDecision(
         info.HostName(), info.OriginAttributesRef(), cert, rememberDuration);
   }

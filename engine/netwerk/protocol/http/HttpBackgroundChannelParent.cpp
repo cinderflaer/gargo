@@ -16,6 +16,9 @@
 #include "nsProxyRelease.h"
 #include "nsQueryObject.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using mozilla::dom::ContentParent;
 using mozilla::ipc::AssertIsInMainProcess;
@@ -102,7 +105,13 @@ void HttpBackgroundChannelParent::LinkToChannel(
   AssertIsInMainProcess();
   MOZ_ASSERT(NS_IsMainThread());
 
-  if (!mIPCOpened) {
+  if (
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_http_bgcp_is_opened(mIPCOpened ? 1 : 0) == 0
+#else
+      !mIPCOpened
+#endif
+  ) {
     return;
   }
 
@@ -114,7 +123,13 @@ void HttpBackgroundChannelParent::OnChannelClosed() {
   AssertIsInMainProcess();
   MOZ_ASSERT(NS_IsMainThread());
 
-  if (!mIPCOpened) {
+  if (
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_http_bgcp_is_opened(mIPCOpened ? 1 : 0) == 0
+#else
+      !mIPCOpened
+#endif
+  ) {
     return;
   }
 
@@ -152,7 +167,12 @@ bool HttpBackgroundChannelParent::OnStartRequest(
   LOG(("HttpBackgroundChannelParent::OnStartRequest [this=%p]\n", this));
   AssertIsInMainProcess();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_http_bgcp_can_dispatch(
+          mIPCOpened ? 1 : 0, IsOnBackgroundThread() ? 1 : 0) == 0)) {
+#else
   if (NS_WARN_IF(!mIPCOpened)) {
+#endif
     return false;
   }
 
@@ -194,7 +214,12 @@ bool HttpBackgroundChannelParent::OnTransportAndData(
   LOG(("HttpBackgroundChannelParent::OnTransportAndData [this=%p]\n", this));
   AssertIsInMainProcess();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_http_bgcp_can_dispatch(
+          mIPCOpened ? 1 : 0, IsOnBackgroundThread() ? 1 : 0) == 0)) {
+#else
   if (NS_WARN_IF(!mIPCOpened)) {
+#endif
     return false;
   }
 
@@ -237,7 +262,12 @@ bool HttpBackgroundChannelParent::OnStopRequest(
        this, static_cast<uint32_t>(aChannelStatus)));
   AssertIsInMainProcess();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_http_bgcp_can_dispatch(
+          mIPCOpened ? 1 : 0, IsOnBackgroundThread() ? 1 : 0) == 0)) {
+#else
   if (NS_WARN_IF(!mIPCOpened)) {
+#endif
     return false;
   }
 
@@ -270,7 +300,12 @@ bool HttpBackgroundChannelParent::OnAfterLastPart(const nsresult aStatus) {
   LOG(("HttpBackgroundChannelParent::OnAfterLastPart [this=%p]\n", this));
   AssertIsInMainProcess();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_http_bgcp_can_dispatch(
+          mIPCOpened ? 1 : 0, IsOnBackgroundThread() ? 1 : 0) == 0)) {
+#else
   if (NS_WARN_IF(!mIPCOpened)) {
+#endif
     return false;
   }
 
@@ -295,7 +330,12 @@ bool HttpBackgroundChannelParent::OnProgress(const int64_t aProgress,
   LOG(("HttpBackgroundChannelParent::OnProgress [this=%p]\n", this));
   AssertIsInMainProcess();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_http_bgcp_can_dispatch(
+          mIPCOpened ? 1 : 0, IsOnBackgroundThread() ? 1 : 0) == 0)) {
+#else
   if (NS_WARN_IF(!mIPCOpened)) {
+#endif
     return false;
   }
 
@@ -319,7 +359,12 @@ bool HttpBackgroundChannelParent::OnStatus(const nsresult aStatus) {
   LOG(("HttpBackgroundChannelParent::OnStatus [this=%p]\n", this));
   AssertIsInMainProcess();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_http_bgcp_can_dispatch(
+          mIPCOpened ? 1 : 0, IsOnBackgroundThread() ? 1 : 0) == 0)) {
+#else
   if (NS_WARN_IF(!mIPCOpened)) {
+#endif
     return false;
   }
 
@@ -347,7 +392,12 @@ bool HttpBackgroundChannelParent::OnNotifyClassificationFlags(
        aClassificationFlags, static_cast<int>(aIsThirdParty), this));
   AssertIsInMainProcess();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_http_bgcp_can_dispatch(
+          mIPCOpened ? 1 : 0, IsOnBackgroundThread() ? 1 : 0) == 0)) {
+#else
   if (NS_WARN_IF(!mIPCOpened)) {
+#endif
     return false;
   }
 
@@ -375,7 +425,12 @@ bool HttpBackgroundChannelParent::OnSetClassifierMatchedInfo(
        this));
   AssertIsInMainProcess();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_http_bgcp_can_dispatch(
+          mIPCOpened ? 1 : 0, IsOnBackgroundThread() ? 1 : 0) == 0)) {
+#else
   if (NS_WARN_IF(!mIPCOpened)) {
+#endif
     return false;
   }
 
@@ -409,7 +464,12 @@ bool HttpBackgroundChannelParent::OnSetClassifierMatchedTrackingInfo(
        this));
   AssertIsInMainProcess();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_http_bgcp_can_dispatch(
+          mIPCOpened ? 1 : 0, IsOnBackgroundThread() ? 1 : 0) == 0)) {
+#else
   if (NS_WARN_IF(!mIPCOpened)) {
+#endif
     return false;
   }
 

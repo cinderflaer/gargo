@@ -16,6 +16,9 @@
 #include "nsThreadUtils.h"
 #include "nsXPCOM.h"
 #include "pk11pub.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #if defined(XP_MACOSX)
 #  include "KeychainSecret.h"
@@ -101,7 +104,13 @@ nsresult OSKeyStore::SecretAvailable(const nsACString& aLabel,
   NS_ENSURE_STATE(mKs);
   nsresult rv = mKs->SecretAvailable(aLabel);
   *aAvailable = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_osks_is_not_avail(
+          static_cast<uint32_t>(rv),
+          static_cast<uint32_t>(nsresult::NS_ERROR_NOT_AVAILABLE)) != 0) {
+#else
   if (rv == nsresult::NS_ERROR_NOT_AVAILABLE) {
+#endif
     // This indicates that there was no such entry in the keystore. Returning
     // false from this function suggests generating a new entry so this fits.
     return NS_OK;
@@ -149,7 +158,13 @@ nsresult OSKeyStore::RecoverSecret(const nsACString& aLabel,
   if (NS_FAILED(rv)) {
     return rv;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_osks_key_len_ok(static_cast<uint64_t>(secret.Length()),
+                             static_cast<uint64_t>(mKs->GetKeyByteLength())) ==
+      0) {
+#else
   if (secret.Length() != mKs->GetKeyByteLength()) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
   rv = mKs->StoreSecret(secret, aLabel);
@@ -748,7 +763,12 @@ OSKeyStore::AsyncGetRecoveryPhrase(const nsACString& aLabel, JSContext* aCx,
 
 nsresult AbstractOSKeyStore::BuildAesGcmKey(std::vector<uint8_t> aKeyBytes,
                                             /* out */ UniquePK11SymKey& aKey) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_osks_key_len_ok(static_cast<uint64_t>(aKeyBytes.size()),
+                             static_cast<uint64_t>(mKeyByteLength)) == 0) {
+#else
   if (aKeyBytes.size() != mKeyByteLength) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -787,7 +807,13 @@ nsresult AbstractOSKeyStore::DoCipher(const UniquePK11SymKey& aSymKey,
 
   // Build params.
   // We need to get the IV from inBytes if we decrypt.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!encrypt &&
+      fb_sec_osks_decrypt_iv_valid(static_cast<uint64_t>(inBytes.size()),
+                                   static_cast<uint64_t>(mIVLength)) == 0) {
+#else
   if (!encrypt && (inBytes.size() < mIVLength || inBytes.empty())) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
