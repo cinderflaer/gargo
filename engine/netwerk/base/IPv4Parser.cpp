@@ -5,11 +5,24 @@
 #include "IPv4Parser.h"
 
 #include "mozilla/EndianUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::net::IPv4Parser {
 
 // https://url.spec.whatwg.org/#ends-in-a-number-checker
 bool EndsInANumber(const nsCString& input) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_url_ends_in_a_number(
+        reinterpret_cast<const uint8_t*>(input.BeginReading()),
+        static_cast<uint64_t>(input.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   // 1. Let parts be the result of strictly splitting input on U+002E (.).
   // Only the last part is ever used, so rather than materializing parts we
   // scan back from the end of input for the final separator.
@@ -57,6 +70,22 @@ bool EndsInANumber(const nsCString& input) {
 
 nsresult ParseIPv4Number10(const nsACString& input, uint32_t& number,
                            uint32_t maxNumber) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint32_t fbNum = 0;
+    const int32_t fbRc = fb_url_parse_ipv4_number(
+        reinterpret_cast<const uint8_t*>(input.BeginReading()),
+        static_cast<uint64_t>(input.Length()), 10, maxNumber, &fbNum);
+    if (fbRc == 1) {
+      number = fbNum;
+      return NS_OK;
+    }
+    if (fbRc == 0) {
+      number = 0;
+      return NS_ERROR_FAILURE;
+    }
+  }
+#endif
   uint64_t value = 0;
   const char* current = input.BeginReading();
   const char* end = input.EndReading();
@@ -84,6 +113,22 @@ nsresult ParseIPv4Number10(const nsACString& input, uint32_t& number,
 
 nsresult ParseIPv4Number(const nsACString& input, int32_t base,
                          uint32_t& number, uint32_t maxNumber) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint32_t fbNum = 0;
+    const int32_t fbRc = fb_url_parse_ipv4_number(
+        reinterpret_cast<const uint8_t*>(input.BeginReading()),
+        static_cast<uint64_t>(input.Length()), base, maxNumber, &fbNum);
+    if (fbRc == 1) {
+      number = fbNum;
+      return NS_OK;
+    }
+    if (fbRc == 0) {
+      number = 0;
+      return NS_ERROR_FAILURE;
+    }
+  }
+#endif
   // Accumulate in the 64-bit value
   uint64_t value = 0;
   const char* current = input.BeginReading();
@@ -132,6 +177,30 @@ nsresult ParseIPv4Number(const nsACString& input, int32_t base,
 
 // IPv4 parser spec: https://url.spec.whatwg.org/#concept-ipv4-parser
 nsresult NormalizeIPv4(const nsACString& host, nsCString& result) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint32_t fbIpv4 = 0;
+    const int32_t fbRc = fb_url_normalize_ipv4(
+        reinterpret_cast<const uint8_t*>(host.BeginReading()),
+        static_cast<uint64_t>(host.Length()), &fbIpv4);
+    if (fbRc == 0) {
+      return NS_ERROR_FAILURE;
+    }
+    if (fbRc == 1) {
+      uint8_t ipSegments[4];
+      NetworkEndian::writeUint32(ipSegments, fbIpv4);
+      result.Truncate();
+      result.AppendInt(ipSegments[0]);
+      result.Append('.');
+      result.AppendInt(ipSegments[1]);
+      result.Append('.');
+      result.AppendInt(ipSegments[2]);
+      result.Append('.');
+      result.AppendInt(ipSegments[3]);
+      return NS_OK;
+    }
+  }
+#endif
   int32_t bases[4] = {10, 10, 10, 10};
   bool onlyBase10 = true;  // Track this as a special case
   int32_t dotIndex[3];     // The positions of the dots in the string
@@ -294,6 +363,16 @@ int32_t ValidateIPv4Number(const nsACString& host, int32_t bases[4],
 }
 
 bool ContainsOnlyAsciiDigits(const nsDependentCSubstring& input) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_url_only_ascii_digits(
+        reinterpret_cast<const uint8_t*>(input.BeginReading()),
+        static_cast<uint64_t>(input.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   for (const auto* c = input.BeginReading(); c < input.EndReading(); c++) {
     if (!IsAsciiDigit(*c)) {
       return false;
@@ -304,6 +383,16 @@ bool ContainsOnlyAsciiDigits(const nsDependentCSubstring& input) {
 }
 
 bool ContainsOnlyAsciiHexDigits(const nsDependentCSubstring& input) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_url_only_ascii_hex_digits(
+        reinterpret_cast<const uint8_t*>(input.BeginReading()),
+        static_cast<uint64_t>(input.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   for (const auto* c = input.BeginReading(); c < input.EndReading(); c++) {
     if (!IsAsciiHexDigit(*c)) {
       return false;

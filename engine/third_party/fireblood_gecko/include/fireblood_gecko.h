@@ -10585,6 +10585,39 @@ int32_t fb_str_trim_bounds(
     uint64_t *out_start,
     uint64_t *out_end);
 
+/* ---------- Wave 37: IPv4Parser (WHATWG URL §3.5) & nsTSubstring::StripChars ---------- */
+
+int32_t fb_url_only_ascii_digits(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_url_only_ascii_hex_digits(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_url_ends_in_a_number(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_url_parse_ipv4_number(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    int32_t base,
+    uint32_t max_number,
+    uint32_t *out_num);
+
+int32_t fb_url_normalize_ipv4(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_ipv4);
+
+int32_t fb_str_strip_chars_inplace(
+    uint8_t *buf_ptr,
+    uint64_t buf_len,
+    const uint8_t *chars_ptr,
+    uint64_t chars_len,
+    uint64_t *out_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

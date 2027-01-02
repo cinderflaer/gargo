@@ -1019,6 +1019,25 @@ void nsTSubstring<T>::StripChars(const char_type* aChars) {
     AllocFailed(this->mLength);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if constexpr (std::is_same_v<T, char>) {
+    if (aChars) {
+      uint64_t fbNewLen = 0;
+      const size_t charsLen = char_traits::length(aChars);
+      if (fb_str_strip_chars_inplace(
+              reinterpret_cast<uint8_t*>(this->mData),
+              static_cast<uint64_t>(this->mLength),
+              reinterpret_cast<const uint8_t*>(aChars),
+              static_cast<uint64_t>(charsLen), &fbNewLen) == 0 &&
+          fbNewLen <= static_cast<uint64_t>(this->mLength)) {
+        this->mData[fbNewLen] = char_type(0);
+        this->mLength = static_cast<size_type>(fbNewLen);
+        return;
+      }
+    }
+  }
+#endif
+
   // XXX(darin): this code should defer writing until necessary.
 
   char_type* to = this->mData;
