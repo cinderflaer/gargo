@@ -9,6 +9,9 @@
 #include "ReferrerInfo.h"
 #include "mozilla/NullPrincipal.h"
 #include "nsAboutProtocolUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -31,11 +34,22 @@ void URLExtraData::Init() {
 }
 
 bool URLExtraData::ChromeRulesEnabled(nsIURI* aURI) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasUri = aURI != nullptr;
+  const bool isChrome = hasUri && aURI->SchemeIs("chrome");
+  const bool isRes = hasUri && !isChrome && aURI->SchemeIs("resource");
+  const bool isAbout = hasUri && !isChrome && !isRes && aURI->SchemeIs("about");
+  return fb_gfx_urle6_chrome_rules_enabled(
+             hasUri ? 1 : 0, isChrome ? 1 : 0, isRes ? 1 : 0,
+             isAbout ? 1 : 0,
+             isAbout && NS_IsContentAccessibleAboutURI(aURI) ? 1 : 0) != 0;
+#else
   if (!aURI) {
     return false;
   }
   return aURI->SchemeIs("chrome") || aURI->SchemeIs("resource") ||
          (aURI->SchemeIs("about") && !NS_IsContentAccessibleAboutURI(aURI));
+#endif
 }
 
 /* static */

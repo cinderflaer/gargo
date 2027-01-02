@@ -1971,11 +1971,23 @@ void WebRenderCommandBuilder::ReportBlobStats() {
 
 bool WebRenderCommandBuilder::ShouldDumpDisplayList(
     nsDisplayListBuilder* aBuilder) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasB = aBuilder != nullptr;
+  const bool activeDs = hasB && aBuilder->IsInActiveDocShell();
+  const bool isP = activeDs && XRE_IsParentProcess();
+  const bool dP = isP && StaticPrefs::gfx_webrender_debug_dl_dump_parent();
+  const bool isC = activeDs && !dP && XRE_IsContentProcess();
+  const bool dC = isC && StaticPrefs::gfx_webrender_debug_dl_dump_content();
+  return fb_gfx_wrcb6_should_dump_dl(
+             hasB ? 1 : 0, activeDs ? 1 : 0, isP ? 1 : 0, dP ? 1 : 0,
+             isC ? 1 : 0, dC ? 1 : 0) != 0;
+#else
   return aBuilder && aBuilder->IsInActiveDocShell() &&
          ((XRE_IsParentProcess() &&
            StaticPrefs::gfx_webrender_debug_dl_dump_parent()) ||
           (XRE_IsContentProcess() &&
            StaticPrefs::gfx_webrender_debug_dl_dump_content()));
+#endif
 }
 
 void WebRenderCommandBuilder::CreateWebRenderCommands(

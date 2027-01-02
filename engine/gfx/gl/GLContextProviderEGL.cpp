@@ -442,9 +442,18 @@ bool GLContextEGL::Init() {
 }
 
 bool GLContextEGL::BindTexImage() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasSurf = mSurface != nullptr;
+  const bool relOk = hasSurf && mBound ? ReleaseTexImage() : true;
+  if (fb_gfx_gleg6_can_bind_tex(hasSurf ? 1 : 0, mBound ? 1 : 0,
+                                relOk ? 1 : 0) == 0) {
+    return false;
+  }
+#else
   if (!mSurface) return false;
 
   if (mBound && !ReleaseTexImage()) return false;
+#endif
 
   EGLBoolean success =
       mEgl->fBindTexImage((EGLSurface)mSurface, LOCAL_EGL_BACK_BUFFER);
@@ -455,9 +464,16 @@ bool GLContextEGL::BindTexImage() {
 }
 
 bool GLContextEGL::ReleaseTexImage() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t mode = fb_gfx_gleg6_release_tex_mode(
+      mBound ? 1 : 0, mSurface ? 1 : 0);
+  if (mode == 1) return true;
+  if (mode == 0) return false;
+#else
   if (!mBound) return true;
 
   if (!mSurface) return false;
+#endif
 
   EGLBoolean success;
   success = mEgl->fReleaseTexImage((EGLSurface)mSurface, LOCAL_EGL_BACK_BUFFER);

@@ -22,9 +22,17 @@ using namespace mozilla;
 
 static bool EqualsMaybeIgnoreCase(const nsAString& aA, const nsAString& aB,
                                   nsCaseTreatment aCaseTreatment) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_styu6_use_ignore_case(
+             static_cast<int32_t>(aCaseTreatment),
+             static_cast<int32_t>(eIgnoreCase)) != 0
+             ? nsContentUtils::EqualsIgnoreASCIICase(aA, aB)
+             : aA.Equals(aB);
+#else
   return aCaseTreatment == eIgnoreCase
              ? nsContentUtils::EqualsIgnoreASCIICase(aA, aB)
              : aA.Equals(aB);
+#endif
 }
 
 // Compare two language strings

@@ -48,6 +48,9 @@
 #include "nsGkAtoms.h"
 #include "nsGlobalWindowOuter.h"
 #include "nsIBaseWindow.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsIContentInlines.h"
 #include "nsIDOMXULCommandDispatcher.h"
 #include "nsIDocShell.h"
@@ -1712,8 +1715,16 @@ bool nsXULPopupManager::ActivateNativeMenuItem(nsIContent* aItem,
                                                mozilla::Modifiers aModifiers,
                                                int16_t aButton,
                                                mozilla::ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasMenu = mNativeMenu != nullptr;
+  const bool isElem = hasMenu && aItem->IsElement();
+  if (fb_gfx_xpmg6_can_activate_native(
+          hasMenu ? 1 : 0, isElem ? 1 : 0,
+          isElem && mNativeMenu->Element()->Contains(aItem) ? 1 : 0) != 0) {
+#else
   if (mNativeMenu && aItem->IsElement() &&
       mNativeMenu->Element()->Contains(aItem)) {
+#endif
     mNativeMenu->ActivateItem(aItem->AsElement(), aModifiers, aButton, aRv);
     return true;
   }

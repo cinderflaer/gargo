@@ -30,6 +30,9 @@
 #include "nsDebug.h"           // for NS_WARNING, NS_ASSERTION
 #include "nsISupportsImpl.h"   // for Image::Release, etc
 #include "nsRect.h"            // for mozilla::gfx::IntRect
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef MOZ_WIDGET_ANDROID
 #  include "mozilla/layers/AndroidImageReader.h"
@@ -272,7 +275,13 @@ RefPtr<TextureClient> ImageClientSingle::GetForwardedTexture() {
 }
 
 bool ImageClientSingle::AddTextureClient(TextureClient* aTexture) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_gfx_imgc6_flags_match(
+                 static_cast<uint32_t>(aTexture->GetFlags()),
+                 static_cast<uint32_t>(mTextureFlags)) != 0);
+#else
   MOZ_ASSERT((mTextureFlags & aTexture->GetFlags()) == mTextureFlags);
+#endif
   return CompositableClient::AddTextureClient(aTexture);
 }
 

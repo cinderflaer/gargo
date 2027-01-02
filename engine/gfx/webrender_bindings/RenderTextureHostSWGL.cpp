@@ -7,6 +7,9 @@
 #include "RenderThread.h"
 #include "mozilla/gfx/Logging.h"
 #include "mozilla/layers/TextureHost.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace wr {
@@ -98,7 +101,13 @@ bool RenderTextureHostSWGL::UpdatePlanes(RenderCompositor* aCompositor) {
 }
 
 bool RenderTextureHostSWGL::SetContext(void* aContext) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rthw6_context_changed(
+          reinterpret_cast<uintptr_t>(mContext),
+          reinterpret_cast<uintptr_t>(aContext)) != 0) {
+#else
   if (mContext != aContext) {
+#endif
     CleanupPlanes();
     mContext = aContext;
     wr_swgl_reference_context(mContext);

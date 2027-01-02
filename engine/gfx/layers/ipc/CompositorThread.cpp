@@ -17,6 +17,9 @@
 #include "mozilla/media/MediaSystemResourceService.h"
 #include "nsThread.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #ifdef XP_WIN
 #  include "mozilla/WindowsUserHandleValidation.h"
 #endif
@@ -186,7 +189,13 @@ bool CompositorThreadHolder::IsInCompositorThread() {
     // still be running in the compositor thread. In we ever had a
     // compositor thread, we logged the thread id in sProfilerThreadId,
     // so we compare that value against the current thread id.
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_cmpt6_in_comp_thread_check(
+               static_cast<uint64_t>(sProfilerThreadId),
+               static_cast<uint64_t>(profiler_current_thread_id())) != 0;
+#else
     return (sProfilerThreadId == profiler_current_thread_id());
+#endif
   }
   bool in = false;
   MOZ_ALWAYS_SUCCEEDS(CompositorThread()->IsOnCurrentThread(&in));

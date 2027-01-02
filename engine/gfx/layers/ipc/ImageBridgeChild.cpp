@@ -38,6 +38,9 @@
 #include "nsThreadUtils.h"           // for NS_IsMainThread
 #include "nsXULAppAPI.h"
 #include "transport/runnable_utils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #if defined(XP_WIN)
 #  include "mozilla/gfx/DeviceManagerDx.h"
@@ -709,6 +712,17 @@ RefPtr<ImageClient> ImageBridgeChild::CreateImageClientNow(
 }
 
 bool ImageBridgeChild::AllocUnsafeShmem(size_t aSize, ipc::Shmem* aShmem) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool inThread = InImageBridgeChildThread();
+  const int32_t mode = fb_gfx_ibch6_alloc_shmem_mode(
+      inThread ? 1 : 0, inThread && CanSend() ? 1 : 0);
+  if (mode == 2) {
+    return DispatchAllocShmemInternal(aSize, aShmem, true);
+  }
+  if (mode == 0) {
+    return false;
+  }
+#else
   if (!InImageBridgeChildThread()) {
     return DispatchAllocShmemInternal(aSize, aShmem,
                                       true);  // true: unsafe
@@ -717,6 +731,7 @@ bool ImageBridgeChild::AllocUnsafeShmem(size_t aSize, ipc::Shmem* aShmem) {
   if (!CanSend()) {
     return false;
   }
+#endif
   return PImageBridgeChild::AllocUnsafeShmem(aSize, aShmem);
 }
 

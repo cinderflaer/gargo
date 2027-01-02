@@ -7,6 +7,9 @@
 #include "mozilla/Atomics.h"
 #include "mozilla/ipc/ProtocolUtils.h"
 #include "mozilla/layers/WebRenderMessages.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #define SHM_REFCOUNT_HEADER_SIZE 16
 
@@ -34,8 +37,16 @@ size_t RefCountedShm::GetSize(const RefCountedShmem& aShm) {
 }
 
 bool RefCountedShm::IsValid(const RefCountedShmem& aShm) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool writable = aShm.buffer().IsWritable();
+  return fb_gfx_rcsh6_is_valid(
+             writable ? 1 : 0,
+             writable ? static_cast<uint64_t>(aShm.buffer().Size<uint8_t>()) : 0,
+             static_cast<uint64_t>(SHM_REFCOUNT_HEADER_SIZE)) != 0;
+#else
   return aShm.buffer().IsWritable() &&
          aShm.buffer().Size<uint8_t>() > SHM_REFCOUNT_HEADER_SIZE;
+#endif
 }
 
 int32_t RefCountedShm::GetReferenceCount(const RefCountedShmem& aShm) {

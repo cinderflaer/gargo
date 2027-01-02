@@ -1822,6 +1822,19 @@ already_AddRefed<DrawTarget> DrawTargetSkia::CreateSimilarDrawTarget(
 
 bool DrawTargetSkia::CanCreateSimilarDrawTarget(const IntSize& aSize,
                                                 SurfaceFormat aFormat) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool dimsOk = fb_gfx_dtsk6_dims_fit_limits(
+                          aSize.width, aSize.height,
+                          static_cast<uint64_t>(GetMaxSurfaceSize()),
+                          static_cast<uint64_t>(GetMaxSurfaceArea())) != 0;
+  if (!dimsOk) {
+    return false;
+  }
+  const int32_t bufSize = BufferSizeFromStrideAndHeight(
+      GetAlignedStride<4>(aSize.width, BytesPerPixel(aFormat)).valueOr(0),
+      aSize.height);
+  return fb_gfx_dtsk6_buf_size_positive(1, bufSize) != 0;
+#else
   return aSize.width > 0 && aSize.height > 0 &&
          size_t(std::max(aSize.width, aSize.height)) <= GetMaxSurfaceSize() &&
          size_t(aSize.width) * size_t(aSize.height) <= GetMaxSurfaceArea() &&
@@ -1830,6 +1843,7 @@ bool DrawTargetSkia::CanCreateSimilarDrawTarget(const IntSize& aSize,
              GetAlignedStride<4>(aSize.width, BytesPerPixel(aFormat))
                  .valueOr(0),
              aSize.height) > 0;
+#endif
 }
 
 RefPtr<DrawTarget> DrawTargetSkia::CreateClippedDrawTarget(

@@ -489,9 +489,17 @@ bool BufferTextureData::UpdateFromSurface(gfx::SourceSurface* aSurface) {
 
 bool MemoryTextureData::Serialize(SurfaceDescriptor& aOutDescriptor) {
   MOZ_ASSERT(GetFormat() != gfx::SurfaceFormat::UNKNOWN);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_brtf6_format_valid(
+          static_cast<int32_t>(GetFormat()),
+          static_cast<int32_t>(gfx::SurfaceFormat::UNKNOWN)) == 0) {
+    return false;
+  }
+#else
   if (GetFormat() == gfx::SurfaceFormat::UNKNOWN) {
     return false;
   }
+#endif
 
   uintptr_t ptr = reinterpret_cast<uintptr_t>(mBuffer);
   aOutDescriptor = SurfaceDescriptorBuffer(mDescriptor, MemoryOrShmem(ptr));

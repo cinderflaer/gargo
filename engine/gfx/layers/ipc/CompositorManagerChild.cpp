@@ -16,6 +16,9 @@
 #include "mozilla/layers/CompositorBridgeChild.h"
 #include "mozilla/layers/CompositorManagerParent.h"
 #include "mozilla/layers/CompositorThread.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace layers {
@@ -32,8 +35,17 @@ bool CompositorManagerChild::IsAvailable() { return sIsAvailable; }
 /* static */
 bool CompositorManagerChild::IsInitialized(uint64_t aProcessToken) {
   MOZ_RELEASE_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasInst = sInstance != nullptr;
+  const bool canSend = hasInst && sInstance->CanSend();
+  return fb_gfx_cmgc6_is_initialized(
+             hasInst ? 1 : 0, canSend ? 1 : 0,
+             canSend ? sInstance->mProcessToken : 0,
+             aProcessToken) != 0;
+#else
   return sInstance && sInstance->CanSend() &&
          sInstance->mProcessToken == aProcessToken;
+#endif
 }
 
 /* static */

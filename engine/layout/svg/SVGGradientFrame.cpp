@@ -581,6 +581,13 @@ SVGLinearGradientFrame::GetLinearGradientWithLength(
 
 bool SVGLinearGradientFrame::GradientVectorLengthIsZero(
     uint16_t aGradientUnits) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_svgg6_vector_len_zero(
+             GetLengthValue(aGradientUnits, dom::SVGLinearGradientElement::ATTR_X1),
+             GetLengthValue(aGradientUnits, dom::SVGLinearGradientElement::ATTR_X2),
+             GetLengthValue(aGradientUnits, dom::SVGLinearGradientElement::ATTR_Y1),
+             GetLengthValue(aGradientUnits, dom::SVGLinearGradientElement::ATTR_Y2)) != 0;
+#else
   return GetLengthValue(aGradientUnits,
                         dom::SVGLinearGradientElement::ATTR_X1) ==
              GetLengthValue(aGradientUnits,
@@ -589,6 +596,7 @@ bool SVGLinearGradientFrame::GradientVectorLengthIsZero(
                         dom::SVGLinearGradientElement::ATTR_Y1) ==
              GetLengthValue(aGradientUnits,
                             dom::SVGLinearGradientElement::ATTR_Y2);
+#endif
 }
 
 already_AddRefed<gfxPattern> SVGLinearGradientFrame::CreateGradient(

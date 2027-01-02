@@ -40,6 +40,9 @@
 #include <unistd.h>
 
 #include "mozilla/intl/Locale.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef MOZ_WIDGET_GTK
 #  include <gdk/gdk.h>
@@ -1458,6 +1461,15 @@ void gfxFontconfigFontFamily::FindAllFontsForStyle(
 static bool PatternHasLang(const FcPattern* aPattern, const FcChar8* aLang) {
   FcLangSet* langset;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool gotLang =
+      FcPatternGetLangSet(aPattern, FC_LANG, 0, &langset) == FcResultMatch;
+  return fb_gfx_fcfn6_pattern_has_lang(
+             gotLang ? 1 : 0,
+             gotLang && FcLangSetHasLang(langset, aLang) != FcLangDifferentLang
+                 ? 1
+                 : 0) != 0;
+#else
   if (FcPatternGetLangSet(aPattern, FC_LANG, 0, &langset) != FcResultMatch) {
     return false;
   }
@@ -1466,6 +1478,7 @@ static bool PatternHasLang(const FcPattern* aPattern, const FcChar8* aLang) {
     return true;
   }
   return false;
+#endif
 }
 
 bool gfxFontconfigFontFamily::SupportsLangGroup(nsAtom* aLangGroup) const {
@@ -1609,16 +1622,36 @@ gfxFcPlatformFontList::~gfxFcPlatformFontList() {
 
 static bool IsTrueTypeOrOpenTypeFont(FcPattern* aPattern) {
   FcChar8* format;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool gotFmt =
+      FcPatternGetString(aPattern, FC_FONTFORMAT, 0, &format) == FcResultMatch;
+  const bool isTt = gotFmt && !FcStrCmp(format, ToFcChar8Ptr("TrueType"));
+  const bool isCff = gotFmt && !isTt && !FcStrCmp(format, ToFcChar8Ptr("CFF"));
+  return fb_gfx_fcfn6_is_tt_or_otf(gotFmt ? 1 : 0, isTt ? 1 : 0,
+                                   isCff ? 1 : 0) != 0;
+#else
   if (FcPatternGetString(aPattern, FC_FONTFORMAT, 0, &format) !=
       FcResultMatch) {
     return false;
   }
   return !FcStrCmp(format, ToFcChar8Ptr("TrueType")) ||
          !FcStrCmp(format, ToFcChar8Ptr("CFF"));
+#endif
 }
 
 // Whether to keep a legacy font out of the font list altogether.
 static bool ShouldSkipLegacyFont(FcPattern* aPattern) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool prefOn = StaticPrefs::gfx_font_rendering_fontconfig_skip_legacy_fonts();
+  FcChar8* format = nullptr;
+  const bool gotFmt =
+      prefOn && FcPatternGetString(aPattern, FC_FONTFORMAT, 0, &format) == FcResultMatch;
+  const bool isType1 = gotFmt && !FcStrCmp(format, ToFcChar8Ptr("Type 1"));
+  const bool isPcf = gotFmt && !isType1 && !FcStrCmp(format, ToFcChar8Ptr("PCF"));
+  return fb_gfx_fcfn6_should_skip_legacy_font(
+             prefOn ? 1 : 0, gotFmt ? 1 : 0, isType1 ? 1 : 0,
+             isPcf ? 1 : 0) != 0;
+#else
   if (!StaticPrefs::gfx_font_rendering_fontconfig_skip_legacy_fonts()) {
     return false;
   }
@@ -1629,6 +1662,7 @@ static bool ShouldSkipLegacyFont(FcPattern* aPattern) {
   }
   return !FcStrCmp(format, ToFcChar8Ptr("Type 1")) ||
          !FcStrCmp(format, ToFcChar8Ptr("PCF"));
+#endif
 }
 
 void gfxFcPlatformFontList::AddFontSetFamilies(FcFontSet* aFontSet,
@@ -2502,9 +2536,17 @@ already_AddRefed<gfxFontEntry> gfxFcPlatformFontList::MakePlatformFont(
 }
 
 static bool UseCustomFontconfigLookupsForLocale(const Locale& aLocale) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const auto script = aLocale.Script();
+  return fb_gfx_fcfn6_use_custom_fc_locale(
+             script.EqualTo("Hans") ? 1 : 0, script.EqualTo("Hant") ? 1 : 0,
+             script.EqualTo("Jpan") ? 1 : 0, script.EqualTo("Kore") ? 1 : 0,
+             script.EqualTo("Arab") ? 1 : 0) != 0;
+#else
   return aLocale.Script().EqualTo("Hans") || aLocale.Script().EqualTo("Hant") ||
          aLocale.Script().EqualTo("Jpan") || aLocale.Script().EqualTo("Kore") ||
          aLocale.Script().EqualTo("Arab");
+#endif
 }
 
 bool gfxFcPlatformFontList::FindAndAddFamiliesLocked(

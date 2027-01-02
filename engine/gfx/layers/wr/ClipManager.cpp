@@ -17,6 +17,9 @@
 #include "nsLayoutUtils.h"
 #include "nsRefreshDriver.h"
 #include "nsStyleStructInlines.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 static mozilla::LazyLogModule sClipLog("wr.clip");
 #define CLIP_LOG(...) MOZ_LOG(sClipLog, LogLevel::Debug, (__VA_ARGS__))
@@ -324,6 +327,9 @@ StickyScrollContainer* ClipManager::GetStickyScrollContainer(
 // and so may be negative if max < 0.
 static nscoord DistanceToRange(nscoord min, nscoord max) {
   MOZ_ASSERT(min <= max);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_clip6_distance_to_range(min, max);
+#else
   if (max < 0) {
     return max;
   }
@@ -332,12 +338,16 @@ static nscoord DistanceToRange(nscoord min, nscoord max) {
   }
   MOZ_ASSERT(min <= 0 && max >= 0);
   return 0;
+#endif
 }
 
 // Returns the magnitude of the part of the range [min, max] that is greater
 // than zero. The return value is always non-negative.
 static nscoord PositivePart(nscoord min, nscoord max) {
   MOZ_ASSERT(min <= max);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_clip6_positive_part(min, max);
+#else
   if (min >= 0) {
     return max - min;
   }
@@ -345,12 +355,16 @@ static nscoord PositivePart(nscoord min, nscoord max) {
     return max;
   }
   return 0;
+#endif
 }
 
 // Returns the magnitude of the part of the range [min, max] that is less
 // than zero. The return value is always non-negative.
 static nscoord NegativePart(nscoord min, nscoord max) {
   MOZ_ASSERT(min <= max);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_clip6_negative_part(min, max);
+#else
   if (max <= 0) {
     return max - min;
   }
@@ -358,6 +372,7 @@ static nscoord NegativePart(nscoord min, nscoord max) {
     return 0 - min;
   }
   return 0;
+#endif
 }
 
 /* static */
@@ -719,6 +734,12 @@ ClipManager::ItemClips::ItemClips(const ActiveScrolledRoot* aASR,
 }
 
 bool ClipManager::ItemClips::HasSameInputs(const ItemClips& aOther) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_clip6_item_clips_same_inputs(
+             mASR == aOther.mASR ? 1 : 0, mChain == aOther.mChain ? 1 : 0,
+             mChain ? 1 : 0,
+             mAppUnitsPerDevPixel == aOther.mAppUnitsPerDevPixel ? 1 : 0) != 0;
+#else
   if (mASR != aOther.mASR || mChain != aOther.mChain) {
     return false;
   }
@@ -728,6 +749,7 @@ bool ClipManager::ItemClips::HasSameInputs(const ItemClips& aOther) {
     return false;
   }
   return true;
+#endif
 }
 
 }  // namespace mozilla::layers

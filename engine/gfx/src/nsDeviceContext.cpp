@@ -384,12 +384,21 @@ bool nsDeviceContext::CalcPrintingSize() {
       mDeviceContextSpec->PrintSettings()->GetEffectiveSheetSizeInPoints();
   // For printing, CSS inches and physical inches are identical
   // so it doesn't matter which we use here
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t appPerIn = AppUnitsPerPhysicalInch();
+  mWidth = fb_gfx_dctx6_pt_to_app_units(size.width, appPerIn,
+                                        POINTS_PER_INCH_FLOAT);
+  mHeight = fb_gfx_dctx6_pt_to_app_units(size.height, appPerIn,
+                                         POINTS_PER_INCH_FLOAT);
+  return fb_gfx_dctx6_printing_size_valid(mWidth, mHeight) != 0;
+#else
   mWidth = NSToCoordRound(size.width * AppUnitsPerPhysicalInch() /
                           POINTS_PER_INCH_FLOAT);
   mHeight = NSToCoordRound(size.height * AppUnitsPerPhysicalInch() /
                            POINTS_PER_INCH_FLOAT);
 
   return (mWidth > 0 && mHeight > 0);
+#endif
 }
 
 bool nsDeviceContext::CheckDPIChange() {
@@ -398,8 +407,14 @@ bool nsDeviceContext::CheckDPIChange() {
 
   SetDPI();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_dctx6_dpi_changed(
+             oldDevPixels, mAppUnitsPerDevPixelAtUnitFullZoom, oldInches,
+             mAppUnitsPerPhysicalInch) != 0;
+#else
   return oldDevPixels != mAppUnitsPerDevPixelAtUnitFullZoom ||
          oldInches != mAppUnitsPerPhysicalInch;
+#endif
 }
 
 bool nsDeviceContext::SetFullZoom(float aScale) {

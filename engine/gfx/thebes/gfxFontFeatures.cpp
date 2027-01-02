@@ -7,6 +7,9 @@
 #include "nsAtom.h"
 #include "nsHashKeys.h"
 #include "nsUnicharUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -36,8 +39,17 @@ nsTArray<uint32_t>* gfxFontFeatureValueSet::AppendFeatureValueHashEntry(
 
 bool gfxFontFeatureValueSet::FeatureValueHashEntry::KeyEquals(
     const KeyTypePointer aKey) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool propEq = aKey->mPropVal == mKey.mPropVal;
+  const bool nameEq = propEq && aKey->mName == mKey.mName;
+  return fb_gfx_ffvs6_key_eq(
+             static_cast<uint32_t>(aKey->mPropVal),
+             static_cast<uint32_t>(mKey.mPropVal), nameEq ? 1 : 0,
+             nameEq && aKey->mFamily.Equals(mKey.mFamily) ? 1 : 0) != 0;
+#else
   return aKey->mPropVal == mKey.mPropVal && aKey->mName == mKey.mName &&
          aKey->mFamily.Equals(mKey.mFamily);
+#endif
 }
 
 PLDHashNumber gfxFontFeatureValueSet::FeatureValueHashEntry::HashKey(

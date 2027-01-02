@@ -44,6 +44,9 @@
 #  include "mozilla/widget/CompositorWidgetChild.h"
 #endif
 #include "VsyncSource.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using mozilla::gfx::GPUProcessManager;
 
@@ -369,6 +372,17 @@ bool CompositorBridgeChild::SendFlushRendering(
 
 bool CompositorBridgeChild::SendFlushRenderingAsync(
     const wr::RenderReasons& aReasons) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t mode = fb_gfx_cbch6_flush_async_mode(
+      mForceSyncFlushRendering ? 1 : 0, mCanSend ? 1 : 0);
+  if (mode == 1) {
+    return SendFlushRendering(aReasons);
+  }
+  if (mode == 0) {
+    return false;
+  }
+  return PCompositorBridgeChild::SendFlushRenderingAsync(aReasons);
+#else
   if (mForceSyncFlushRendering) {
     return SendFlushRendering(aReasons);
   }
@@ -376,6 +390,7 @@ bool CompositorBridgeChild::SendFlushRenderingAsync(
     return false;
   }
   return PCompositorBridgeChild::SendFlushRenderingAsync(aReasons);
+#endif
 }
 
 void CompositorBridgeChild::SetForceSyncFlushRendering(
@@ -567,10 +582,14 @@ uint64_t CompositorBridgeChild::GetNextResourceId() {
   ++mResourceId;
   MOZ_RELEASE_ASSERT(mResourceId != UINT32_MAX);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cbch6_pack_resource_id(mIdNamespace, mResourceId);
+#else
   uint64_t id = mIdNamespace;
   id = (id << 32) | mResourceId;
 
   return id;
+#endif
 }
 
 wr::MaybeExternalImageId CompositorBridgeChild::GetNextExternalImageId() {

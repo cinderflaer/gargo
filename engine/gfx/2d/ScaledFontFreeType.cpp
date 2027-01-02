@@ -12,6 +12,9 @@
 #include "skia/include/ports/SkTypeface_cairo.h"
 
 #include FT_MULTIPLE_MASTERS_H
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace gfx {
@@ -110,10 +113,24 @@ ScaledFontFreeType::InstanceData::InstanceData(
 
 bool ScaledFontFreeType::HasVariationSettings() {
   // Check if the FT face has been cloned.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasFace = mFace != nullptr;
+  const uint64_t flags = hasFace ? static_cast<uint64_t>(mFace->GetFace()->face_flags) : 0;
+  const uint64_t unscaledPtr =
+      (hasFace && (flags & FT_FACE_FLAG_MULTIPLE_MASTERS))
+          ? reinterpret_cast<uintptr_t>(
+                static_cast<UnscaledFontFreeType*>(mUnscaledFont.get())->GetFace())
+          : 0;
+  return fb_gfx_sfft6_has_variation_settings(
+             hasFace ? 1 : 0, flags,
+             static_cast<uint64_t>(FT_FACE_FLAG_MULTIPLE_MASTERS),
+             reinterpret_cast<uintptr_t>(mFace), unscaledPtr) != 0;
+#else
   return mFace &&
          mFace->GetFace()->face_flags & FT_FACE_FLAG_MULTIPLE_MASTERS &&
          mFace !=
              static_cast<UnscaledFontFreeType*>(mUnscaledFont.get())->GetFace();
+#endif
 }
 
 }  // namespace gfx

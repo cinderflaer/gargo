@@ -16,6 +16,9 @@
 #include "nsIWidget.h"
 #include "nsProxyRelease.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #if defined(MOZ_WIDGET_ANDROID)
 #  include "mozilla/layers/AndroidHardwareBuffer.h"
@@ -107,6 +110,17 @@ bool UiCompositorControllerChild::SetFixedBottomOffset(int32_t aOffset) {
 
 bool UiCompositorControllerChild::ToolbarAnimatorMessageFromUI(
     const int32_t& aMessage) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t act = fb_gfx_uicc6_toolbar_msg_action(
+      mIsOpen ? 1 : 0, aMessage, IS_COMPOSITOR_CONTROLLER_OPEN);
+  if (act == 0) {
+    return false;
+  }
+  if (act == 2) {
+    RecvToolbarAnimatorMessageFromCompositor(COMPOSITOR_CONTROLLER_OPEN);
+  }
+  return true;
+#else
   if (!mIsOpen) {
     return false;
   }
@@ -116,6 +130,7 @@ bool UiCompositorControllerChild::ToolbarAnimatorMessageFromUI(
   }
 
   return true;
+#endif
 }
 
 bool UiCompositorControllerChild::SetDefaultClearColor(const uint32_t& aColor) {

@@ -347,10 +347,18 @@ bool DriverCrashGuard::CheckAndUpdateBoolPref(const char* aPrefName,
   std::string pref = GetFullPrefName(aPrefName);
 
   bool oldValue;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool ok = NS_SUCCEEDED(Preferences::GetBool(pref.c_str(), &oldValue));
+  if (fb_gfx_dcrg6_bool_pref_changed(ok ? 1 : 0, ok && oldValue ? 1 : 0,
+                                     aCurrentValue ? 1 : 0) == 0) {
+    return false;
+  }
+#else
   if (NS_SUCCEEDED(Preferences::GetBool(pref.c_str(), &oldValue)) &&
       oldValue == aCurrentValue) {
     return false;
   }
+#endif
   Preferences::SetBool(pref.c_str(), aCurrentValue);
   return true;
 }

@@ -1303,6 +1303,14 @@ static bool ActivatePotentialScrollASR(nsIFrame* aFrame,
 // active).
 static bool ActivatePotentialStickyASR(nsIFrame* aFrame,
                                        nsDisplayListBuilder* aBuilder) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isSticky =
+      aFrame->StyleDisplay()->mPosition == StylePositionProperty::Sticky;
+  auto* ssc = isSticky ? StickyScrollContainer::GetOrCreateForFrame(aFrame) : nullptr;
+  if (fb_gfx_dprt6_sticky_asr_needs_ensure(isSticky ? 1 : 0, ssc ? 1 : 0) == 0) {
+    return false;
+  }
+#else
   if (aFrame->StyleDisplay()->mPosition != StylePositionProperty::Sticky) {
     return false;
   }
@@ -1310,6 +1318,7 @@ static bool ActivatePotentialStickyASR(nsIFrame* aFrame,
   if (!ssc) {
     return false;
   }
+#endif
   return ssc->ScrollContainer()->DecideScrollableLayerEnsureDisplayport(
       aBuilder);
 }
@@ -1474,16 +1483,35 @@ static bool CheckAxes(ScrollContainerFrame* aScrollFrame, PhysicalAxes aAxes) {
 static bool CheckForScrollFrameAndAxes(nsIFrame* aFrame, PhysicalAxes aAxes,
                                        bool* aOutSawPotentialASR) {
   ScrollContainerFrame* scrollContainerFrame = do_QueryFrame(aFrame);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (scrollContainerFrame) {
+    *aOutSawPotentialASR = true;
+  }
+  return fb_gfx_dprt6_scroll_frame_has_axes(
+             scrollContainerFrame ? 1 : 0,
+             scrollContainerFrame && CheckAxes(scrollContainerFrame, aAxes)
+                 ? 1
+                 : 0) != 0;
+#else
   if (!scrollContainerFrame) {
     return true;
   }
   *aOutSawPotentialASR = true;
   return CheckAxes(scrollContainerFrame, aAxes);
+#endif
 }
 
 // true is good
 static bool CheckForStickyAndAxes(nsIFrame* aFrame, PhysicalAxes aAxes,
                                   bool* aOutSawPotentialASR) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isSticky =
+      aFrame->StyleDisplay()->mPosition == StylePositionProperty::Sticky;
+  auto* ssc = isSticky ? StickyScrollContainer::GetOrCreateForFrame(aFrame) : nullptr;
+  if (fb_gfx_dprt6_check_sticky_axes_pass(isSticky ? 1 : 0, ssc ? 1 : 0) != 0) {
+    return true;
+  }
+#else
   if (aFrame->StyleDisplay()->mPosition != StylePositionProperty::Sticky) {
     return true;
   }
@@ -1491,6 +1519,7 @@ static bool CheckForStickyAndAxes(nsIFrame* aFrame, PhysicalAxes aAxes,
   if (!ssc) {
     return true;
   }
+#endif
   *aOutSawPotentialASR = true;
   return CheckAxes(ssc->ScrollContainer(), aAxes);
 }

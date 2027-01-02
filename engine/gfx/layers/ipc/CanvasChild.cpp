@@ -27,6 +27,9 @@
 #include "mozilla/layers/SourceSurfaceSharedData.h"
 #include "nsICanvasRenderingContextInternal.h"
 #include "nsIObserverService.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace layers {
@@ -561,12 +564,21 @@ bool CanvasChild::ShouldBeCleanedUp() const {
   NS_ASSERT_OWNINGTHREAD(CanvasChild);
 
   // Always return true if we've been deactivated.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool deact = Deactivated();
+  const bool hasRec = !deact && mRecorder != nullptr;
+  const bool oneRef = hasRec && mRecorder->hasOneRef();
+  return fb_gfx_cnvc6_should_be_cleaned_up(
+             deact ? 1 : 0, hasRec ? 1 : 0, oneRef ? 1 : 0,
+             oneRef && mTextureInfo.empty() ? 1 : 0) != 0;
+#else
   if (Deactivated()) {
     return true;
   }
 
   // We can only be cleaned up if nothing else references our recorder.
   return !mRecorder || (mRecorder->hasOneRef() && mTextureInfo.empty());
+#endif
 }
 
 already_AddRefed<gfx::DrawTargetRecording> CanvasChild::CreateDrawTarget(
@@ -829,6 +841,16 @@ ipc::IPCResult CanvasChild::RecvNotifyRequiresRefresh(
 
 bool CanvasChild::RequiresRefresh(
     const RemoteTextureOwnerId aTextureOwnerId) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (mBlocked) {
+    return fb_gfx_cnvc6_requires_refresh(1, 0, 0) != 0;
+  }
+  auto it = mTextureInfo.find(aTextureOwnerId);
+  const bool found = it != mTextureInfo.end();
+  return fb_gfx_cnvc6_requires_refresh(
+             0, found ? 1 : 0,
+             found && it->second.mRequiresRefresh ? 1 : 0) != 0;
+#else
   if (mBlocked) {
     return true;
   }
@@ -837,6 +859,7 @@ bool CanvasChild::RequiresRefresh(
     return it->second.mRequiresRefresh;
   }
   return false;
+#endif
 }
 
 ipc::IPCResult CanvasChild::RecvSnapshotShmem(

@@ -62,10 +62,17 @@ bool nsMathMLmrootFrame::ShouldUseRowFallback() {
 
 bool nsMathMLmrootFrame::IsMrowLike() {
   bool isRootWithIndex = GetContent()->IsMathMLElement(nsGkAtoms::mroot);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_mmlr6_is_mrow_like(
+             isRootWithIndex ? 1 : 0,
+             isRootWithIndex ? 0 : reinterpret_cast<uintptr_t>(mFrames.FirstChild()),
+             isRootWithIndex ? 0 : reinterpret_cast<uintptr_t>(mFrames.LastChild())) != 0;
+#else
   if (isRootWithIndex) {
     return false;
   }
   return mFrames.FirstChild() != mFrames.LastChild() || !mFrames.FirstChild();
+#endif
 }
 
 NS_IMETHODIMP

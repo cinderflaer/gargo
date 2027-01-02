@@ -372,9 +372,17 @@ bool ReadPixelsIntoBuffer(GLContext* gl, uint8_t* aData, int32_t aStride,
 }
 
 bool ReadPixelsIntoDataSurface(GLContext* gl, DataSourceSurface* dest) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasDest = dest != nullptr;
+  if (fb_gfx_grti6_can_read_pixels(
+          hasDest ? 1 : 0, hasDest && gl->MakeCurrent() ? 1 : 0) == 0) {
+    return false;
+  }
+#else
   if (!dest || !gl->MakeCurrent()) {
     return false;
   }
+#endif
   DataSourceSurface::ScopedMap map(dest, DataSourceSurface::WRITE);
   if (!map.IsMapped()) {
     return false;

@@ -5,6 +5,9 @@
 #include "mozilla/ScrollStyles.h"
 
 #include "nsStyleStruct.h"  // for nsStyleDisplay
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -40,8 +43,15 @@ ScrollStyles::ScrollStyles(const nsStyleDisplay& aDisplay,
           MapOverflowValueForViewportPropagation(aDisplay.mOverflowY)) {}
 
 bool ScrollStyles::IsHiddenInBothDirections() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_scst6_hidden_both_dirs(
+             static_cast<int32_t>(mHorizontal),
+             static_cast<int32_t>(mVertical),
+             static_cast<int32_t>(StyleOverflow::Hidden)) != 0;
+#else
   return mHorizontal == StyleOverflow::Hidden &&
          mVertical == StyleOverflow::Hidden;
+#endif
 }
 
 }  // namespace mozilla

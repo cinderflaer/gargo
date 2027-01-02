@@ -2223,8 +2223,19 @@ nsChangeHint nsStyleBackground::CalcDifference(
 bool nsStyleBackground::HasFixedBackground(nsIFrame* aFrame) const {
   NS_FOR_VISIBLE_IMAGE_LAYERS_BACK_TO_FRONT(i, mImage) {
     const nsStyleImageLayers::Layer& layer = mImage.mLayers[i];
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool isFixed = layer.mAttachment == StyleImageLayerAttachment::Fixed;
+    const bool imgNone = isFixed && layer.mImage.IsNone();
+    const bool checkTrans = isFixed && !imgNone;
+    if (fb_gfx_stys6_layer_is_fixed_active(
+            static_cast<int32_t>(layer.mAttachment),
+            static_cast<int32_t>(StyleImageLayerAttachment::Fixed),
+            imgNone ? 1 : 0,
+            checkTrans && nsLayoutUtils::IsTransformed(aFrame) ? 1 : 0) != 0) {
+#else
     if (layer.mAttachment == StyleImageLayerAttachment::Fixed &&
         !layer.mImage.IsNone() && !nsLayoutUtils::IsTransformed(aFrame)) {
+#endif
       return true;
     }
   }

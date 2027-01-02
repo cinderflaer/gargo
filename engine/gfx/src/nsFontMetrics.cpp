@@ -379,9 +379,18 @@ nscoord nsFontMetrics::SpaceWidth() const {
   // metrics, as with "writing-mode:vertical-*;text-orientation:mixed").
   return CEIL_TO_TWIPS(
       GetMetrics(this,
+#ifdef MOZ_FIREBLOOD_GECKO
+                 fb_gfx_fntm6_use_vertical_space(
+                     mVertical ? 1 : 0,
+                     static_cast<int32_t>(mTextOrientation),
+                     static_cast<int32_t>(StyleTextOrientation::Upright)) != 0
+                     ? eVertical
+                     : eHorizontal)
+#else
                  mVertical && mTextOrientation == StyleTextOrientation::Upright
                      ? eVertical
                      : eHorizontal)
+#endif
           .spaceWidth);
 }
 

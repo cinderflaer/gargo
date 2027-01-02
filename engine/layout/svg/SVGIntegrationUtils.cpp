@@ -1092,7 +1092,14 @@ bool SVGIntegrationUtils::CanCreateWebRenderFiltersForFrame(nsIFrame* aFrame) {
     status = BuildWebRenderFilters(aFrame, filterChain, StyleFilterType::Filter,
                                    wrFilters, nsPoint());
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_svgl6_can_create_wr_filters(
+             static_cast<int32_t>(status),
+             static_cast<int32_t>(WrFiltersStatus::CHAIN),
+             static_cast<int32_t>(WrFiltersStatus::SVGFE)) != 0;
+#else
   return status == WrFiltersStatus::CHAIN || status == WrFiltersStatus::SVGFE;
+#endif
 }
 
 bool SVGIntegrationUtils::UsesSVGEffectsNotSupportedInCompositor(

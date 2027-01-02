@@ -3191,7 +3191,12 @@ nscoord nsTableFrame::GetRowSpacing(int32_t aStartRowIndex,
                "End index must not be less than start index");
   // Only one possible value so just multiply it out. Tables where index
   // matters will override this function
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_tblf6_row_spacing_span(GetRowSpacing(), aStartRowIndex,
+                                       aEndRowIndex);
+#else
   return GetRowSpacing() * (aEndRowIndex - aStartRowIndex);
+#endif
 }
 
 /* virtual */
@@ -4567,9 +4572,17 @@ BCCellBorders::BCCellBorders(int32_t aNumBorders, int32_t aStartIndex) {
 // segment will start a new segment and not be accumulated into the previous
 // segment.
 static bool SetBorder(const BCCellBorder& aNewBorder, BCCellBorder& aBorder) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool changed = fb_gfx_tblf6_bc_border_changed(
+                     static_cast<int32_t>(aNewBorder.style),
+                     static_cast<int32_t>(aBorder.style), aNewBorder.width,
+                     aBorder.width, static_cast<uint32_t>(aNewBorder.color),
+                     static_cast<uint32_t>(aBorder.color)) != 0;
+#else
   bool changed = (aNewBorder.style != aBorder.style) ||
                  (aNewBorder.width != aBorder.width) ||
                  (aNewBorder.color != aBorder.color);
+#endif
   aBorder.color = aNewBorder.color;
   aBorder.width = aNewBorder.width;
   aBorder.style = aNewBorder.style;
@@ -6933,8 +6946,15 @@ bool BCPaintBorderIterator::BlockDirSegmentOwnsCorner() {
     mBCData->GetCorner(cornerOwnerSide, bevel);
   }
   // unitialized ownerside, bevel
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_tblf6_block_owns_corner(
+             static_cast<int32_t>(cornerOwnerSide),
+             static_cast<int32_t>(LogicalSide::BStart),
+             static_cast<int32_t>(LogicalSide::BEnd)) != 0;
+#else
   return (LogicalSide::BStart == cornerOwnerSide) ||
          (LogicalSide::BEnd == cornerOwnerSide);
+#endif
 }
 
 /**

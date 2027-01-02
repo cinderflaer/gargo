@@ -6,6 +6,9 @@
 
 #include "mozilla/ipc/ProtocolUtils.h"
 #include "mozilla/layers/ImageBridgeChild.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::layers {
 
@@ -50,8 +53,15 @@ void KnowsCompositorMediaProxy::SyncWithCompositor(
 }
 
 bool IsSurfaceDescriptorValid(const SurfaceDescriptor& aSurface) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_kcmp6_is_surface_desc_valid(
+             static_cast<int32_t>(aSurface.type()),
+             static_cast<int32_t>(SurfaceDescriptor::T__None),
+             static_cast<int32_t>(SurfaceDescriptor::Tnull_t)) != 0;
+#else
   return aSurface.type() != SurfaceDescriptor::T__None &&
          aSurface.type() != SurfaceDescriptor::Tnull_t;
+#endif
 }
 
 }  // namespace mozilla::layers

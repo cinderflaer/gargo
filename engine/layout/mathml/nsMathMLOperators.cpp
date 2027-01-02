@@ -539,8 +539,12 @@ nsString nsMathMLOperators::GetMirroredOperator(const nsString& aOperator) {
 /* static */
 bool nsMathMLOperators::IsIntegralOperator(const nsString& aOperator) {
   if (auto codePoint = ToUnicodeCodePoint(aOperator)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_mmlo6_is_integral_op(static_cast<uint32_t>(codePoint)) != 0;
+#else
     return (0x222B <= codePoint && codePoint <= 0x2233) ||
            (0x2A0B <= codePoint && codePoint <= 0x2A1C);
+#endif
   }
   return false;
 }

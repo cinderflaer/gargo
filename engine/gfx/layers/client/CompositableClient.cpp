@@ -18,6 +18,9 @@
 #  include "mozilla/layers/TextureD3D11.h"
 #endif
 #include "gfxUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace layers {
@@ -52,9 +55,16 @@ LayersBackend CompositableClient::GetCompositorBackendType() const {
 
 bool CompositableClient::Connect(ImageContainer* aImageContainer) {
   MOZ_ASSERT(!mHandle);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cmpc6_can_connect(GetForwarder() ? 1 : 0,
+                               mHandle ? 1 : 0) == 0) {
+    return false;
+  }
+#else
   if (!GetForwarder() || mHandle) {
     return false;
   }
+#endif
 
   GetForwarder()->AssertInForwarderThread();
   GetForwarder()->Connect(this, aImageContainer);
