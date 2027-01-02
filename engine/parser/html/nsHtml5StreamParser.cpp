@@ -592,37 +592,72 @@ nsresult nsHtml5StreamParser::SniffStreamBytes(Span<const uint8_t> aFromSegment,
 #endif
         break;
       case SEEN_UTF_16_LE_FIRST_BYTE:
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (!aEof && fb_xpcom_html5_bom_match_byte(mBomState, aFromSegment[i])) {
+          SetupDecodingFromBom(UTF_16LE_ENCODING);
+          return WriteStreamBytes(aFromSegment.From(i + 1));
+        }
+        prefix = utf16le;
+        prefixLength = fb_xpcom_html5_bom_replay_len(1, i);
+#else
         if (!aEof && aFromSegment[i] == 0xFE) {
           SetupDecodingFromBom(UTF_16LE_ENCODING);
           return WriteStreamBytes(aFromSegment.From(i + 1));
         }
         prefix = utf16le;
         prefixLength = 1 - i;
+#endif
         mBomState = BOM_SNIFFING_OVER;
         break;
       case SEEN_UTF_16_BE_FIRST_BYTE:
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (!aEof && fb_xpcom_html5_bom_match_byte(mBomState, aFromSegment[i])) {
+          SetupDecodingFromBom(UTF_16BE_ENCODING);
+          return WriteStreamBytes(aFromSegment.From(i + 1));
+        }
+        prefix = utf16be;
+        prefixLength = fb_xpcom_html5_bom_replay_len(1, i);
+#else
         if (!aEof && aFromSegment[i] == 0xFF) {
           SetupDecodingFromBom(UTF_16BE_ENCODING);
           return WriteStreamBytes(aFromSegment.From(i + 1));
         }
         prefix = utf16be;
         prefixLength = 1 - i;
+#endif
         mBomState = BOM_SNIFFING_OVER;
         break;
       case SEEN_UTF_8_FIRST_BYTE:
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (!aEof && fb_xpcom_html5_bom_match_byte(mBomState, aFromSegment[i])) {
+          mBomState = SEEN_UTF_8_SECOND_BYTE;
+        } else {
+          prefixLength = fb_xpcom_html5_bom_replay_len(1, i);
+          mBomState = BOM_SNIFFING_OVER;
+        }
+#else
         if (!aEof && aFromSegment[i] == 0xBB) {
           mBomState = SEEN_UTF_8_SECOND_BYTE;
         } else {
           prefixLength = 1 - i;
           mBomState = BOM_SNIFFING_OVER;
         }
+#endif
         break;
       case SEEN_UTF_8_SECOND_BYTE:
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (!aEof && fb_xpcom_html5_bom_match_byte(mBomState, aFromSegment[i])) {
+          SetupDecodingFromBom(UTF_8_ENCODING);
+          return WriteStreamBytes(aFromSegment.From(i + 1));
+        }
+        prefixLength = fb_xpcom_html5_bom_replay_len(2, i);
+#else
         if (!aEof && aFromSegment[i] == 0xBF) {
           SetupDecodingFromBom(UTF_8_ENCODING);
           return WriteStreamBytes(aFromSegment.From(i + 1));
         }
         prefixLength = 2 - i;
+#endif
         mBomState = BOM_SNIFFING_OVER;
         break;
       case SEEN_UTF_16_BE_XML_FIRST:

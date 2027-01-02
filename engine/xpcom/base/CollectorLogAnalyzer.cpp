@@ -20,6 +20,9 @@
 #include "nsIGlobalObject.h"
 #include "nsXULAppAPI.h"
 #include "prio.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -538,6 +541,13 @@ enum class GCColor {
 static int64_t FindMatch(mozilla::Span<const char> aHaystack,
                          const nsCString& aNeedle) {
   MOZ_ASSERT(aNeedle.Length() > 0);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_cclog_find_match(
+      reinterpret_cast<const uint8_t*>(aHaystack.Elements()),
+      aHaystack.Length(),
+      reinterpret_cast<const uint8_t*>(aNeedle.BeginReading()),
+      aNeedle.Length());
+#else
 
   if (aNeedle.Length() == 1) {
     const char* pos =
@@ -574,6 +584,7 @@ static int64_t FindMatch(mozilla::Span<const char> aHaystack,
     index += 1;
   }
   return -1;
+#endif
 }
 
 // Since we store all the strings in one contiguous buffer for search purposes
@@ -589,6 +600,18 @@ static void GetStringBoundaries(mozilla::Span<const char> aHaystack,
   MOZ_ASSERT(aHaystack[aInnerIndex] != '\0');
   MOZ_ASSERT(uint64_t(aHaystack.Length()) <=
              uint64_t(std::numeric_limits<int64_t>::max()));
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t outStart = 0;
+  uint64_t outEnd = 0;
+  if (fb_xpcom_cclog_str_bounds(
+          reinterpret_cast<const uint8_t*>(aHaystack.Elements()),
+          aHaystack.Length(), aInnerIndex, &outStart, &outEnd)) {
+    *aStart = outStart;
+    *aEnd = outEnd;
+    return;
+  }
+#endif
 
   *aStart = 0;
   for (int64_t i = int64_t(aInnerIndex) - 1; i >= 0; --i) {
@@ -1127,8 +1150,13 @@ Result<Ok, LogError> CollectorLogAnalyzerBackground::InitImpl(
   }
 
   int64_t maxChunkSize = 128 * 1024 * 1024;
+#ifdef MOZ_FIREBLOOD_GECKO
+  size_t bufferSize =
+      fb_xpcom_cclog_buf_size(maxChunkSize, totalCCFileSize, totalGCFileSize);
+#else
   size_t bufferSize = size_t(
       std::min(maxChunkSize, std::max(totalCCFileSize, totalGCFileSize)));
+#endif
   auto buffer = std::make_unique<char[]>(bufferSize);
 
   if (mHaveCC) {
@@ -1146,8 +1174,13 @@ Result<Ok, LogError> CollectorLogAnalyzerBackground::InitImpl(
         return Err(LogError(rv, "Failed to seek in CC log file"));
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      uint32_t toRead =
+          fb_xpcom_cclog_read_amt(bufferSize, totalCCFileSize, offset);
+#else
       uint32_t toRead =
           uint32_t(std::min(int64_t(bufferSize - 1), totalCCFileSize - offset));
+#endif
       uint32_t bytesRead = 0;
       rv = ccStream->Read(buffer.get(), toRead, &bytesRead);
       if (NS_FAILED(rv)) {
@@ -1185,8 +1218,13 @@ Result<Ok, LogError> CollectorLogAnalyzerBackground::InitImpl(
         return Err(LogError(rv, "Failed to seek in GC log file"));
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      uint32_t toRead =
+          fb_xpcom_cclog_read_amt(bufferSize, totalGCFileSize, offset);
+#else
       uint32_t toRead =
           uint32_t(std::min(int64_t(bufferSize - 1), totalGCFileSize - offset));
+#endif
       uint32_t bytesRead = 0;
       rv = gcStream->Read(buffer.get(), toRead, &bytesRead);
       if (NS_FAILED(rv)) {

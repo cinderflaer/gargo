@@ -15,6 +15,9 @@
 #include "nsDirectoryServiceDefs.h"
 #include "nsDirectoryServiceUtils.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace FilePreferences {
@@ -255,7 +258,13 @@ bool IsBlockedUNCPath(const nsAString& aFilePath) {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_xpcom_filepref_is_unc_u16(
+          reinterpret_cast<const uint16_t*>(aFilePath.BeginReading()),
+          aFilePath.Length())) {
+#else
   if (!StringBeginsWith(aFilePath, u"\\\\"_ns)) {
+#endif
     return false;
   }
 
@@ -278,12 +287,23 @@ bool IsBlockedUNCPath(const nsAString& aFilePath) {
 
   for (const auto& allowedPrefix : PathAllowlist()) {
     if (StringBeginsWith(normalized, allowedPrefix)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_filepref_prefix_boundary(
+              normalized.Length(), allowedPrefix.Length(),
+              normalized.Length() > allowedPrefix.Length()
+                  ? static_cast<uint16_t>(normalized[allowedPrefix.Length()])
+                  : 0,
+              static_cast<uint16_t>(L'\\'))) {
+        return false;
+      }
+#else
       if (normalized.Length() == allowedPrefix.Length()) {
         return false;
       }
       if (normalized[allowedPrefix.Length()] == L'\\') {
         return false;
       }
+#endif
 
       // When we are here, the path has a form "\\path\prefixevil"
       // while we have an allowed prefix of "\\path\prefix".
@@ -331,10 +351,21 @@ bool IsAllowedPath(const nsTSubstring<char_path_t>& aFilePath) {
 
   for (const auto& prefix : ForbiddenPaths()) {
     if (StringBeginsWith(normalized, prefix)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (!fb_xpcom_filepref_prefix_boundary(
+              normalized.Length(), prefix.Length(),
+              normalized.Length() > prefix.Length()
+                  ? static_cast<uint16_t>(normalized[prefix.Length()])
+                  : 0,
+              static_cast<uint16_t>(kPathSeparator))) {
+        continue;
+      }
+#else
       if (normalized.Length() > prefix.Length() &&
           normalized[prefix.Length()] != kPathSeparator) {
         continue;
       }
+#endif
       return false;
     }
   }

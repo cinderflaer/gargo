@@ -23,6 +23,9 @@
 #include "nsIScriptGlobalObject.h"
 #include "nsIContentPolicy.h"
 #include "nsComponentManagerUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsContentPolicyUtils.h"
 #include "nsError.h"
 #include "nsXPCOMCIDInternal.h"
@@ -307,6 +310,12 @@ static const nsCatalogData kCatalogTable[] = {
 static const nsCatalogData* LookupCatalogData(const char16_t* aPublicID) {
   nsDependentString publicID(aPublicID);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t idx = fb_xpcom_expat_catalog_idx_u16(
+      reinterpret_cast<const uint16_t*>(publicID.BeginReading()),
+      publicID.Length());
+  return idx >= 0 ? &kCatalogTable[idx] : nullptr;
+#else
   // linear search for now since the number of entries is going to
   // be negligible, and the fix for bug 98413 would get rid of this
   // code anyway
@@ -319,6 +328,7 @@ static const nsCatalogData* LookupCatalogData(const char16_t* aPublicID) {
   }
 
   return nullptr;
+#endif
 }
 
 // This function provides a resource URI to a local DTD

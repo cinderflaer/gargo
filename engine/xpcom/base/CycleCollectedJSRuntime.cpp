@@ -63,6 +63,9 @@
 #include "js/PropertyAndElement.h"  // JS_DefineProperty
 #include "js/RealmOptions.h"
 #include "js/SliceBudget.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "js/Warnings.h"  // JS::SetWarningReporter
 #include "js/friend/CycleCollector.h"
 #include "js/friend/DumpFunctions.h"  // js::DumpHeap
@@ -1952,6 +1955,21 @@ void CycleCollectedJSRuntime::FinalizeDeferredThings(
 
 const char* CycleCollectedJSRuntime::OOMStateToString(
     const OOMState aOomState) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_xpcom_ccrt_oom_state_id(static_cast<uint32_t>(aOomState))) {
+    case 0:
+      return "OK";
+    case 1:
+      return "Reporting";
+    case 2:
+      return "Reported";
+    case 3:
+      return "Recovered";
+    default:
+      MOZ_ASSERT_UNREACHABLE("OOMState holds an invalid value");
+      return "Unknown";
+  }
+#else
   switch (aOomState) {
     case OOMState::OK:
       return "OK";
@@ -1965,10 +1983,16 @@ const char* CycleCollectedJSRuntime::OOMStateToString(
       MOZ_ASSERT_UNREACHABLE("OOMState holds an invalid value");
       return "Unknown";
   }
+#endif
 }
 
 bool CycleCollectedJSRuntime::OOMReported() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_ccrt_is_oom_reported(
+             static_cast<uint32_t>(mOutOfMemoryState)) != 0;
+#else
   return mOutOfMemoryState == OOMState::Reported;
+#endif
 }
 
 void CycleCollectedJSRuntime::AnnotateAndSetOutOfMemory(OOMState* aStatePtr,

@@ -18252,6 +18252,24 @@ int32_t fb_media_xre_is_zero_flag(
     const uint8_t *src_ptr,
     uint64_t src_len);
 
+
+/* GARGO Wave 18 (parser/htmlparser, xpcom/base, xpcom/io, parser/html): */
+int32_t fb_xpcom_expat_catalog_idx_u16(const uint16_t* ptr, uint64_t len);
+int64_t fb_xpcom_cclog_find_match(const uint8_t* hay, uint64_t hlen, const uint8_t* needle, uint64_t nlen);
+uint64_t fb_xpcom_cclog_buf_size(int64_t max_chunk, int64_t cc_size, int64_t gc_size);
+uint32_t fb_xpcom_cclog_read_amt(uint64_t buf_size, int64_t total_size, int64_t offset);
+uint8_t fb_xpcom_cclog_str_bounds(const uint8_t* hay, uint64_t hlen, uint64_t inner_idx, uint64_t* out_start, uint64_t* out_end);
+uint32_t fb_xpcom_ccrt_oom_state_id(uint32_t state);
+uint8_t fb_xpcom_ccrt_is_oom_reported(uint32_t state);
+uint8_t fb_xpcom_filepref_prefix_boundary(uint64_t path_len, uint64_t prefix_len, uint16_t next_ch, uint16_t sep);
+uint8_t fb_xpcom_filepref_is_unc_u16(const uint16_t* ptr, uint64_t len);
+uint8_t fb_xpcom_html5_bom_match_byte(uint32_t state, uint8_t byte);
+uint64_t fb_xpcom_html5_bom_replay_len(uint32_t step, uint64_t idx);
+uint8_t fb_xpcom_frag_is_ascii_alnum_u16(uint16_t c);
+uint8_t fb_xpcom_frag_is_ascii_digit_u16(uint16_t c);
+uint8_t fb_xpcom_frag_is_ascii_alpha_u16(uint16_t c);
+uint8_t fb_xpcom_frag_attrs_full(uint64_t cur_count, uint64_t max_attrs);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

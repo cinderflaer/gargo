@@ -725,7 +725,12 @@ class Parser {
   bool AppendCharacterReference(bool aInAttributeValue) {
     MOZ_ASSERT(*mPos == '&');
     const char16_t* pos = mPos + 1;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (pos == mEnd ||
+        !(fb_xpcom_frag_is_ascii_alnum_u16(*pos) || *pos == '#')) {
+#else
     if (pos == mEnd || !(IsAsciiAlphanumeric(*pos) || *pos == '#')) {
+#endif
       ++mPos;
       return mDecodedData.Append(u'&', fallible);
     }
@@ -918,7 +923,11 @@ class Parser {
     }
 #endif
     if (aInAttributeValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      while (pos != mEnd && fb_xpcom_frag_is_ascii_alnum_u16(*pos)) {
+#else
       while (pos != mEnd && IsAsciiAlphanumeric(*pos)) {
+#endif
         ++pos;
       }
       if (pos != mEnd && *pos == '=') {
@@ -1008,11 +1017,20 @@ class Parser {
       // which therefore must be the one to start creating processing
       // instructions.
       const char16_t* target = pos + 1;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (target != mEnd &&
+          (fb_xpcom_frag_is_ascii_alpha_u16(*target) || *target == '_')) {
+        do {
+          ++target;
+        } while (target != mEnd && (fb_xpcom_frag_is_ascii_alnum_u16(*target) ||
+                                    *target == '-' || *target == '_'));
+#else
       if (target != mEnd && (IsAsciiAlpha(*target) || *target == '_')) {
         do {
           ++target;
         } while (target != mEnd && (IsAsciiAlphanumeric(*target) ||
                                     *target == '-' || *target == '_'));
+#endif
         // A carriage return is whitespace here, like the line feed it is
         // normalized to.
         if (target == mEnd || IsAsciiWhitespace(*target) || *target == '?' ||
@@ -1247,7 +1265,12 @@ class Parser {
     char16_t name[kMaxTagNameLength];
     uint32_t length = 0;
     while (mPos != mEnd && length < kMaxTagNameLength &&
+#ifdef MOZ_FIREBLOOD_GECKO
+           (fb_xpcom_frag_is_ascii_alpha_u16(*mPos) ||
+            (length && fb_xpcom_frag_is_ascii_digit_u16(*mPos)))) {
+#else
            (IsAsciiAlpha(*mPos) || (length && IsAsciiDigit(*mPos)))) {
+#endif
       name[length++] = ToLower(*mPos++);
     }
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -1581,7 +1604,12 @@ class Parser {
         ++mPos;
         break;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_frag_attrs_full(mAttributes.length() - first,
+                                   kMaxAttributes)) {
+#else
       if (mAttributes.length() - first == kMaxAttributes) {
+#endif
         return false;
       }
       // https://html.spec.whatwg.org/#attribute-name-state
