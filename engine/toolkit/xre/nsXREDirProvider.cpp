@@ -4,6 +4,9 @@
 
 #include "nsAppRunner.h"
 #include "nsXREDirProvider.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #ifndef ANDROID
 #  include "commonupdatedir.h"
 #endif
@@ -226,7 +229,13 @@ nsresult nsXREDirProvider::GetUserProfilesRootDir(nsIFile** aResult) {
   nsresult rv = NS_OK;
 #if defined(XP_MACOSX) && defined(NIGHTLY_BUILD)
   const char* appGroup = PR_GetEnv("MOZ_APP_GROUP");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (appGroup && *appGroup &&
+      !fb_media_xre_is_zero_flag(reinterpret_cast<const uint8_t*>(appGroup),
+                                 static_cast<uint64_t>(strlen(appGroup)))) {
+#else
   if (appGroup && *appGroup && strcmp(appGroup, "0") != 0) {
+#endif
     nsCOMPtr<nsIFile> group;
     rv = GetAppGroupContainerBase(getter_AddRefs(group));
     if (NS_SUCCEEDED(rv) && group) {
@@ -1546,8 +1555,14 @@ nsresult nsXREDirProvider::GetLegacyOrXDGHomePath(const char* aHomeDir,
     // that matters.
     if (gAppData->profile
 #  if defined(MOZ_THUNDERBIRD)
+#    ifdef MOZ_FIREBLOOD_GECKO
+        && !fb_media_xre_is_thunderbird_profile(
+               reinterpret_cast<const uint8_t*>(gAppData->profile),
+               static_cast<uint64_t>(strlen(gAppData->profile)))
+#    else
         && strcmp(gAppData->profile, "thunderbird") != 0 &&
         strcmp(gAppData->profile, "Thunderbird") != 0
+#    endif
 #  endif
     ) {
       MOZ_TRY(NS_NewNativeLocalFile(nsDependentCString(aHomeDir),

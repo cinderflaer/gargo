@@ -17974,6 +17974,62 @@ uint8_t fb_xpcom_l10n_is_pseudo_pref_u16(const uint16_t* pref, uint64_t len);
 uint8_t fb_xpcom_sysinfo_is_glibcxx_prefix(const uint8_t* name, uint64_t len);
 int32_t fb_xpcom_sysinfo_cmp_semver(int32_t a_maj, int32_t a_min, int32_t a_pat, int32_t b_maj, int32_t b_min, int32_t b_pat);
 
+int32_t fb_media_dll_is_extended_unc_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_dll_is_dos_drive_path_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_dll_observe_topic_kind(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_bhm_is_script_frame(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_bhm_observe_topic_kind(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_satchel_observe_topic_kind(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_eps_observe_topic_kind(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_eps_pref_change_kind(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_shistory_is_evict_topic(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_alerts_server_cap_kind(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_geo_observe_topic_kind(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_libproxy_is_direct_scheme(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_xre_is_thunderbird_profile(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_xre_is_zero_flag(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

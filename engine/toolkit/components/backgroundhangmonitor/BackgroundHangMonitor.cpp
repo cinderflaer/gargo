@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozilla/BackgroundHangMonitor.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include <string_view>
 #include <utility>
@@ -53,9 +56,16 @@ static const int32_t kCheckCPUIntervalMilliseconds = 2000;
 // entries in a vector representing a call stack.
 bool StackScriptEntriesCollapser(const char* aStackEntry,
                                  const char* aAnotherStackEntry) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return !strcmp(aStackEntry, aAnotherStackEntry) &&
+         fb_media_bhm_is_script_frame(
+             reinterpret_cast<const uint8_t*>(aStackEntry),
+             static_cast<uint64_t>(strlen(aStackEntry))) != 0;
+#else
   return !strcmp(aStackEntry, aAnotherStackEntry) &&
          (!strcmp(aStackEntry, "(chrome script)") ||
           !strcmp(aStackEntry, "(content script)"));
+#endif
 }
 
 namespace geckoprofiler::markers {
@@ -149,7 +159,16 @@ NS_IMPL_ISUPPORTS(BackgroundHangManager, nsIObserver)
 NS_IMETHODIMP
 BackgroundHangManager::Observe(nsISupports* aSubject, const char* aTopic,
                                const char16_t* aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fbTopicKind =
+      aTopic ? fb_media_bhm_observe_topic_kind(
+                   reinterpret_cast<const uint8_t*>(aTopic),
+                   static_cast<uint64_t>(strlen(aTopic)))
+             : 0;
+  if (fbTopicKind == 1) {
+#else
   if (!strcmp(aTopic, "browser-delayed-startup-finished")) {
+#endif
     MonitorAutoLock autoLock(mLock);
     nsresult rv = NS_GetSpecialDirectory(NS_APP_USER_PROFILE_50_DIR,
                                          getter_AddRefs(mPermahangFile));
@@ -169,7 +188,11 @@ BackgroundHangManager::Observe(nsISupports* aSubject, const char* aTopic,
     MOZ_ASSERT(observerService);
     observerService->RemoveObserver(BackgroundHangManager::sInstance,
                                     "browser-delayed-startup-finished");
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fbTopicKind == 2) {
+#else
   } else if (!strcmp(aTopic, "profile-after-change")) {
+#endif
     BackgroundHangMonitor::DisableOnBeta();
     nsCOMPtr<nsIObserverService> observerService =
         mozilla::services::GetObserverService();

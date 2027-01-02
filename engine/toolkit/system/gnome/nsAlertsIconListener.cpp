@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsAlertsIconListener.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "imgIContainer.h"
 #include "imgIRequest.h"
 #include "nsServiceManagerUtils.h"
@@ -356,6 +359,22 @@ nsresult nsAlertsIconListener::InitAlert(nsIAlertNotification* aAlert,
     if (server_caps) {
       gHasCaps = true;
       for (GList* cap = server_caps; cap != nullptr; cap = cap->next) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        const char* capStr = static_cast<const char*>(cap->data);
+        const int32_t fbCap =
+            capStr ? fb_media_alerts_server_cap_kind(
+                         reinterpret_cast<const uint8_t*>(capStr),
+                         static_cast<uint64_t>(strlen(capStr)))
+                   : 0;
+        if (fbCap == 1) {
+          gHasActions = true;
+          continue;
+        }
+        if (fbCap == 2) {
+          gBodySupportsMarkup = true;
+          continue;
+        }
+#else
         if (!strcmp((char*)cap->data, "actions")) {
           gHasActions = true;
           continue;
@@ -364,6 +383,7 @@ nsresult nsAlertsIconListener::InitAlert(nsIAlertNotification* aAlert,
           gBodySupportsMarkup = true;
           continue;
         }
+#endif
       }
       g_list_foreach(server_caps, (GFunc)g_free, nullptr);
       g_list_free(server_caps);

@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsSHistory.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include <algorithm>
 #include <numbers>
@@ -216,8 +219,14 @@ void nsSHistoryObserver::PrefChanged(const char* /*aPref*/) {
 NS_IMETHODIMP
 nsSHistoryObserver::Observe(nsISupports* /*aSubject*/, const char* aTopic,
                             const char16_t* /*aData*/) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aTopic && fb_media_shistory_is_evict_topic(
+                    reinterpret_cast<const uint8_t*>(aTopic),
+                    static_cast<uint64_t>(strlen(aTopic)))) {
+#else
   if (!strcmp(aTopic, "cacheservice:empty-cache") ||
       !strcmp(aTopic, "memory-pressure")) {
+#endif
     nsSHistory::GloballyEvictAllDocumentViewers();
   }
 

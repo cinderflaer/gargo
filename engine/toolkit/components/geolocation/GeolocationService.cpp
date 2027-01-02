@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "GeolocationService.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include "mozilla/Services.h"
 #include "mozilla/StaticPrefs_geo.h"
@@ -140,6 +143,28 @@ GeolocationService::~GeolocationService() = default;
 NS_IMETHODIMP
 GeolocationService::Observe(nsISupports* aSubject, const char* aTopic,
                             const char16_t* aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fbTopicKind =
+      aTopic ? fb_media_geo_observe_topic_kind(
+                   reinterpret_cast<const uint8_t*>(aTopic),
+                   static_cast<uint64_t>(strlen(aTopic)))
+             : 0;
+  if (fbTopicKind == 1) {
+    nsCOMPtr<nsIObserverService> obs = services::GetObserverService();
+    if (obs) {
+      obs->RemoveObserver(this, "xpcom-shutdown");
+    }
+
+    for (uint32_t i = 0; i < mGeolocators.Length(); i++) {
+      mGeolocators[i]->Shutdown();
+    }
+    StopDevice();
+
+    return NS_OK;
+  }
+
+  if (fbTopicKind == 2) {
+#else
   if (!strcmp("xpcom-shutdown", aTopic)) {
     nsCOMPtr<nsIObserverService> obs = services::GetObserverService();
     if (obs) {
@@ -155,6 +180,7 @@ GeolocationService::Observe(nsISupports* aSubject, const char* aTopic,
   }
 
   if (!strcmp("timer-callback", aTopic)) {
+#endif
     // decide if we can close down the service.
     for (uint32_t i = 0; i < mGeolocators.Length(); i++)
       if (mGeolocators[i]->HasActiveCallbacks()) {

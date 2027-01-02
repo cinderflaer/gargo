@@ -3,6 +3,9 @@
  * You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozilla/ExtensionPolicyService.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/extensions/DocumentObserver.h"
 #include "mozilla/extensions/WebExtensionContentScript.h"
 #include "mozilla/extensions/WebExtensionPolicy.h"
@@ -308,6 +311,44 @@ void ExtensionPolicyService::UnregisterObservers() {
 nsresult ExtensionPolicyService::Observe(nsISupports* aSubject,
                                          const char* aTopic,
                                          const char16_t* aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fbTopicKind =
+      aTopic ? fb_media_eps_observe_topic_kind(
+                   reinterpret_cast<const uint8_t*>(aTopic),
+                   static_cast<uint64_t>(strlen(aTopic)))
+             : 0;
+  if (fbTopicKind == 1) {
+    nsCOMPtr<Document> doc = do_QueryInterface(aSubject);
+    if (doc) {
+      CheckDocument(doc);
+    }
+  } else if (fbTopicKind == 2) {
+    nsCOMPtr<nsIChannel> chan = do_QueryInterface(aSubject);
+    if (chan) {
+      CheckRequest(chan);
+    }
+  } else if (fbTopicKind == 3) {
+    const nsCString converted = NS_ConvertUTF16toUTF8(aData);
+    switch (fb_media_eps_pref_change_kind(
+        reinterpret_cast<const uint8_t*>(converted.BeginReading()),
+        static_cast<uint64_t>(converted.Length()))) {
+      case 1:
+        mDefaultCSP.SetIsVoid(true);
+        break;
+      case 2:
+        mDefaultCSPV3.SetIsVoid(true);
+        break;
+      case 3:
+        UpdateRestrictedDomains();
+        break;
+      case 4:
+        UpdateQuarantinedDomains();
+        break;
+      default:
+        break;
+    }
+  }
+#else
   if (!strcmp(aTopic, kDocElementInserted)) {
     nsCOMPtr<Document> doc = do_QueryInterface(aSubject);
     if (doc) {
@@ -333,6 +374,7 @@ nsresult ExtensionPolicyService::Observe(nsISupports* aSubject,
       UpdateQuarantinedDomains();
     }
   }
+#endif
   return NS_OK;
 }
 

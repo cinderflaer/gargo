@@ -3,6 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 #include "UntrustedModulesProcessor.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include <windows.h>
 #include <aclapi.h>
@@ -81,6 +84,20 @@ static bool IsRemoteFile(HANDLE aFile) {
   }
 
   // A UNC path is always remote.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dll_is_extended_unc_u16(
+          reinterpret_cast<const uint16_t*>(dosPath.BeginReading()),
+          static_cast<uint64_t>(dosPath.Length()))) {
+    return true;
+  }
+
+  if (!fb_media_dll_is_dos_drive_path_u16(
+          reinterpret_cast<const uint16_t*>(dosPath.BeginReading()),
+          static_cast<uint64_t>(dosPath.Length()))) {
+    // Some shape we do not recognise; do not guess.
+    return true;
+  }
+#else
   if (StringBeginsWith(dosPath, u"\\\\?\\UNC\\"_ns,
                        nsCaseInsensitiveStringComparator)) {
     return true;
@@ -91,6 +108,7 @@ static bool IsRemoteFile(HANDLE aFile) {
     // Some shape we do not recognise; do not guess.
     return true;
   }
+#endif
 
   // GetDriveTypeW also catches a drive letter mapped to a network share.
   const wchar_t root[] = {static_cast<wchar_t>(dosPath[4]), L':', L'\\', L'\0'};
@@ -316,6 +334,29 @@ void UntrustedModulesProcessor::Disable() {
 NS_IMETHODIMP UntrustedModulesProcessor::Observe(nsISupports* aSubject,
                                                  const char* aTopic,
                                                  const char16_t* aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fbTopicKind =
+      aTopic ? fb_media_dll_observe_topic_kind(
+                   reinterpret_cast<const uint8_t*>(aTopic),
+                   static_cast<uint64_t>(strlen(aTopic)))
+             : 0;
+  if (fbTopicKind == 1) {
+    Disable();
+    return NS_OK;
+  }
+
+  if (fbTopicKind == 2) {
+    Disable();
+    mThread->Shutdown();
+
+    RemoveObservers();
+
+    mThread = nullptr;
+    return NS_OK;
+  }
+
+  if (fbTopicKind == 3) {
+#else
   if (!strcmp(aTopic, NS_XPCOM_WILL_SHUTDOWN_OBSERVER_ID) ||
       !strcmp(aTopic, "content-child-will-shutdown")) {
     Disable();
@@ -333,6 +374,7 @@ NS_IMETHODIMP UntrustedModulesProcessor::Observe(nsISupports* aSubject,
   }
 
   if (!strcmp(aTopic, "unblock-untrusted-modules-thread")) {
+#endif
     nsCOMPtr<nsIObserverService> obs(services::GetObserverService());
     obs->RemoveObserver(this, "unblock-untrusted-modules-thread");
 

@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsISystemProxySettings.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/Components.h"
 #include "nsString.h"
 #include "nsCOMPtr.h"
@@ -91,7 +94,13 @@ nsresult nsUnixSystemProxySettings::GetProxyForURI(const nsACString& aSpec,
       continue;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_libproxy_is_direct_scheme(
+            reinterpret_cast<const uint8_t*>(proxyArray[c]),
+            static_cast<uint64_t>(schemelen))) {
+#else
     if (schemelen == 6 && !strncasecmp(proxyArray[c], "direct", 6)) {
+#endif
       aResult.AppendLiteral("DIRECT");
     } else {
       aResult.AppendLiteral("PROXY ");

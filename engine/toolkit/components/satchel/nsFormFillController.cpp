@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsFormFillController.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include "mozilla/ClearOnShutdown.h"
 #include "mozilla/ErrorResult.h"
@@ -693,6 +696,26 @@ nsFormFillController::OnSearchCompletion(nsIAutoCompleteResult* aResult) {
 NS_IMETHODIMP
 nsFormFillController::Observe(nsISupports* aSubject, const char* aTopic,
                               const char16_t* /*aData*/) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (aTopic ? fb_media_satchel_observe_topic_kind(
+                       reinterpret_cast<const uint8_t*>(aTopic),
+                       static_cast<uint64_t>(strlen(aTopic)))
+                 : 0) {
+    case 1:
+      if (RefPtr<EventTarget> eventTarget = do_QueryObject(aSubject)) {
+        AttachListeners(eventTarget);
+      }
+      break;
+    case 2:
+      mAutoCompleteActive = true;
+      break;
+    case 3:
+      mAutoCompleteActive = false;
+      break;
+    default:
+      break;
+  }
+#else
   if (!nsCRT::strcmp(aTopic, "chrome-event-target-created")) {
     if (RefPtr<EventTarget> eventTarget = do_QueryObject(aSubject)) {
       AttachListeners(eventTarget);
@@ -702,6 +725,7 @@ nsFormFillController::Observe(nsISupports* aSubject, const char* aTopic,
   } else if (!nsCRT::strcmp(aTopic, "autofill-fill-complete")) {
     mAutoCompleteActive = false;
   }
+#endif
   return NS_OK;
 }
 
