@@ -4340,7 +4340,11 @@ nsPrefOverrideMap::GetEntry(const nsACString& aPrefName, JSContext* aCx,
   auto prefType = maybePrefWrapper->Type();
   auto prefValueToJsValue = [&]() -> mozilla::Result<JS::Value, nsresult> {
     if (auto it = mMap.lookup(prefName)) {
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_pref12_it_nothing_b(it->value().isNothing() ? 1 : 0) != 0) {
+      #else
       if (it->value().isNothing()) {
+      #endif
         return JS::NullValue();
       }
       switch (prefType) {
@@ -4459,7 +4463,11 @@ Result<Pref*, nsresult> PreferencesImpl::LookupForModify(
   }
 
   Pref* pref = new Pref(nsDependentCString{aPrefName});
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pref12_ht_putnew_fail(HashTable()->putNew(aPrefName, pref) ? 1 : 0) != 0) {
+  #else
   if (!HashTable()->putNew(aPrefName, pref)) {
+  #endif
     delete pref;
     return Err(NS_ERROR_OUT_OF_MEMORY);
   }
@@ -4475,7 +4483,11 @@ PrefSaveData PreferencesImpl::SavePrefs(
 
   for (auto& pref : PrefsIter(HashTable(), gSharedMap)) {
     nsAutoCString prefValueStr;
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pref12_save_str_fail(pref->UserValueToStringForSaving(prefValueStr, aPrefOverrideMap) ? 1 : 0) != 0) {
+    #else
     if (!pref->UserValueToStringForSaving(prefValueStr, aPrefOverrideMap)) {
+    #endif
       continue;
     }
 
@@ -4539,7 +4551,11 @@ void PreferencesImpl::NotifyCallbacks(const nsCString& aPrefName,
     // search in O(log n), so this is fast enough.
     MOZ_ASSERT(gOnceStaticPrefsAntiFootgun);
     auto search = gOnceStaticPrefsAntiFootgun->find(aPrefName.get());
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pref12_footgun_found(search != gOnceStaticPrefsAntiFootgun->end() ? 1 : 0) != 0) {
+    #else
     if (search != gOnceStaticPrefsAntiFootgun->end()) {
+    #endif
       (search->second)();
     }
   }
@@ -5019,7 +5035,11 @@ PreferenceServiceReporter::CollectReports(
   for (const auto& entry : rootBranch->mObservers) {
     auto* callback = entry.GetRawPtr();
 
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pref12_cb_is_weak(callback->IsWeak() ? 1 : 0) != 0) {
+    #else
     if (callback->IsWeak()) {
+    #endif
       nsCOMPtr<nsIObserver> callbackRef = do_QueryReferent(callback->mWeakRef);
       if (callbackRef) {
         numWeakAlive++;
@@ -5766,13 +5786,25 @@ nsresult PreferencesImpl::ResetUserPrefs() {
   for (auto iter = HashTable()->modIter(); !iter.done(); iter.next()) {
     Pref* pref = iter.get().get();
 
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pref12_has_user_val(pref->HasUserValue() ? 1 : 0) != 0) {
+    #else
     if (pref->HasUserValue()) {
+    #endif
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_pref12_append_name_fail(prefNames.append(pref->Name()) ? 1 : 0) != 0) {
+      #else
       if (!prefNames.append(pref->Name())) {
+      #endif
         return NS_ERROR_OUT_OF_MEMORY;
       }
 
       pref->ClearUserValue();
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_pref12_no_default_val(pref->HasDefaultValue() ? 1 : 0) != 0) {
+      #else
       if (!pref->HasDefaultValue()) {
+      #endif
         iter.remove();
       }
     }
@@ -5929,7 +5961,11 @@ void Preferences::SetPreference(const dom::Pref& aDomPref) {
   auto p = HashTable()->lookupForAdd(prefName.get());
   if (!p) {
     pref = new Pref(prefName);
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pref12_ht_add_fail_b(HashTable()->add(p, pref) ? 1 : 0) != 0) {
+    #else
     if (!HashTable()->add(p, pref)) {
+    #endif
       delete pref;
       return;
     }
@@ -5961,7 +5997,11 @@ void Preferences::SetPreference(const dom::Pref& aDomPref) {
 #endif
     // If the preference exists in the shared map, we need to keep the dynamic
     // entry around to mask it.
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pref12_shared_has_name(gSharedMap->Has(pref->Name()) ? 1 : 0) != 0) {
+    #else
     if (gSharedMap->Has(pref->Name())) {
+    #endif
       pref->SetType(PrefType::None);
     } else {
       HashTable()->remove(prefName.get());
@@ -6272,7 +6312,11 @@ nsresult PreferencesImpl::SavePrefFileInternal(nsIFile* aFile,
     mSavePending = false;
 
     // Off main thread writing only if allowed.
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pref12_disallow_omt_save(Preferences::sPreferences->AllowOffMainThreadSave() ? 1 : 0) != 0) {
+    #else
     if (!Preferences::sPreferences->AllowOffMainThreadSave()) {
+    #endif
       aSaveMethod = SaveMethod::Blocking;
     }
 
@@ -6327,7 +6371,11 @@ nsresult PreferencesImpl::WritePrefFile(
 
   AUTO_PROFILER_LABEL("PreferencesImpl::WritePrefFile", OTHER);
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pref12_allow_omt_save(Preferences::sPreferences->AllowOffMainThreadSave() ? 1 : 0) != 0) {
+  #else
   if (Preferences::sPreferences->AllowOffMainThreadSave()) {
+  #endif
     auto prefs = std::make_unique<PrefSaveData>(SavePrefs(aPrefOverrideMap));
 
     nsresult rv = NS_OK;

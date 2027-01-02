@@ -2201,7 +2201,11 @@ nsXPCComponents_Utils::BlockScriptForGlobal(HandleValue globalArg,
   RootedObject global(cx, UncheckedUnwrap(&globalArg.toObject(),
                                           /* stopAtWindowProxy = */ false));
   NS_ENSURE_TRUE(JS_IsGlobalObject(global), NS_ERROR_INVALID_ARG);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpccm3_is_sys_prin_a(xpc::GetObjectPrincipal(global)->IsSystemPrincipal() ? 1 : 0) != 0) {
+  #else
   if (xpc::GetObjectPrincipal(global)->IsSystemPrincipal()) {
+  #endif
     JS_ReportErrorASCII(cx, "Script may not be disabled for system globals");
     return NS_ERROR_FAILURE;
   }
@@ -2216,7 +2220,11 @@ nsXPCComponents_Utils::UnblockScriptForGlobal(HandleValue globalArg,
   RootedObject global(cx, UncheckedUnwrap(&globalArg.toObject(),
                                           /* stopAtWindowProxy = */ false));
   NS_ENSURE_TRUE(JS_IsGlobalObject(global), NS_ERROR_INVALID_ARG);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpccm3_is_sys_prin_b(xpc::GetObjectPrincipal(global)->IsSystemPrincipal() ? 1 : 0) != 0) {
+  #else
   if (xpc::GetObjectPrincipal(global)->IsSystemPrincipal()) {
+  #endif
     JS_ReportErrorASCII(cx, "Script may not be disabled for system globals");
     return NS_ERROR_FAILURE;
   }

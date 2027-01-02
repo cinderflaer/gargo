@@ -321,7 +321,11 @@ static bool Print(JSContext* cx, unsigned argc, Value* vp) {
   args.rval().setUndefined();
 
 #ifdef FUZZING_INTERFACES
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcs6_fuzz_no_debug(fuzzHaveModule ? 1 : 0, fuzzDoDebug ? 1 : 0) != 0) {
+  #else
   if (fuzzHaveModule && !fuzzDoDebug) {
+  #endif
     // When fuzzing and not debugging, suppress any print() output,
     // as it slows down fuzzing and makes libFuzzer's output hard
     // to read.
@@ -1500,7 +1504,11 @@ int XRE_XPCShellMain(int argc, char** argv, char** envp,
 
 #  if defined(MOZ_SANDBOX)
     // Required for sandboxed child processes.
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcs6_has_broker_svc(aShellData->sandboxBrokerServices ? 1 : 0) != 0) {
+    #else
     if (aShellData->sandboxBrokerServices) {
+    #endif
       SandboxBroker::Initialize(aShellData->sandboxBrokerServices, binDirPath);
       SandboxBroker::CacheGeckoDirs();
     } else {

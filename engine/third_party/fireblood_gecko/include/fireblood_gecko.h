@@ -43381,6 +43381,58 @@ int32_t fb_mod_xpcc6_utf8_empty(int32_t empty);
 int32_t fb_mod_xpcc6_is_variant_a(int32_t eq);
 int32_t fb_mod_xpcc6_is_variant_b(int32_t eq);
 
+/* Wave 115: +50 fb_mod_* exports (2401 -> 2451) */
+int32_t fb_mod_pref12_it_nothing_b(int32_t flag);
+int32_t fb_mod_pref12_ht_putnew_fail(int32_t ok);
+int32_t fb_mod_pref12_save_str_fail(int32_t ok);
+int32_t fb_mod_pref12_footgun_found(int32_t ne);
+int32_t fb_mod_pref12_cb_is_weak(int32_t flag);
+int32_t fb_mod_pref12_has_user_val(int32_t flag);
+int32_t fb_mod_pref12_append_name_fail(int32_t ok);
+int32_t fb_mod_pref12_no_default_val(int32_t flag);
+int32_t fb_mod_pref12_ht_add_fail_b(int32_t ok);
+int32_t fb_mod_pref12_shared_has_name(int32_t flag);
+int32_t fb_mod_pref12_disallow_omt_save(int32_t ok);
+int32_t fb_mod_pref12_allow_omt_save(int32_t ok);
+int32_t fb_mod_perm14_is_null_prin(int32_t flag);
+int32_t fb_mod_perm14_bc_is_top(int32_t flag);
+int32_t fb_mod_perm14_pattern_mismatch(int32_t ok);
+int32_t fb_mod_perm14_is_unk_act_a(uint32_t act, uint32_t unk);
+int32_t fb_mod_perm14_is_unk_act_b(uint32_t act, uint32_t unk);
+int32_t fb_mod_perm14_origin_ne(int32_t ne);
+int32_t fb_mod_perm14_pair_first_empty(int32_t empty);
+int32_t fb_mod_perm14_perms_empty_b(int32_t empty);
+int32_t fb_mod_perm14_other_has_timer(uint64_t ptr);
+int32_t fb_mod_perm14_exist_has_timer(uint64_t ptr);
+int32_t fb_mod_perm14_entry_has_timer(uint64_t ptr);
+int32_t fb_mod_perm14_map_empty(int32_t empty);
+int32_t fb_mod_isc6_in_nac_subtree(int32_t flag);
+int32_t fb_mod_isc6_skip_spell_range(int32_t ok);
+int32_t fb_mod_isc6_sel_full(int32_t flag);
+int32_t fb_mod_isc6_same_mut_range(uint64_t a, uint64_t b);
+int32_t fb_mod_isc6_is_full_check(int32_t flag);
+int32_t fb_mod_isc6_range_collapsed(int32_t flag);
+int32_t fb_mod_mconn2_on_open_target(int32_t flag);
+int32_t fb_mod_mconn2_on_async_thr(int32_t code);
+int32_t fb_mod_mconn2_mod_name_eq(int32_t eq);
+int32_t fb_mod_mconn2_is_obfs_vfs(int32_t eq);
+int32_t fb_mod_mconn2_not_quota_vfs(int32_t ne);
+int32_t fb_mod_iou7_missing_dek(int32_t has);
+int32_t fb_mod_iou7_kek_err_or_empty(int32_t code);
+int32_t fb_mod_iou7_has_event_q_a(uint64_t ptr);
+int32_t fb_mod_iou7_has_event_q_b(uint64_t ptr);
+int32_t fb_mod_prof14_main_no_jcx(int32_t code);
+int32_t fb_mod_prof14_has_prof_state(int32_t flag);
+int32_t fb_mod_prof14_locked_has_jcx(uint64_t ptr);
+int32_t fb_mod_prof14_is_fast_shut(int32_t a, int32_t b);
+int32_t fb_mod_xpcc7_setlen_fail(int32_t ok);
+int32_t fb_mod_xpcc7_is_win_proxy(int32_t eq);
+int32_t fb_mod_xpcc7_has_report_msg(uint64_t ptr);
+int32_t fb_mod_xpccm3_is_sys_prin_a(int32_t flag);
+int32_t fb_mod_xpccm3_is_sys_prin_b(int32_t flag);
+int32_t fb_mod_xpcs6_fuzz_no_debug(int32_t fuzz, int32_t dbg);
+int32_t fb_mod_xpcs6_has_broker_svc(int32_t flag);
+
 #ifdef __cplusplus
 }
 #endif

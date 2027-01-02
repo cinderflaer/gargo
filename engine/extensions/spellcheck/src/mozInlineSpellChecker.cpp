@@ -1347,7 +1347,11 @@ bool mozInlineSpellChecker::ShouldSpellCheckNode(EditorBase* aEditorBase,
     // Make sure that we can always turn on spell checking for inputs/textareas.
     // Note that because of the previous check, at this point we know that the
     // node is editable.
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_isc6_in_nac_subtree(content->IsInNativeAnonymousSubtree() ? 1 : 0) != 0) {
+    #else
     if (content->IsInNativeAnonymousSubtree()) {
+    #endif
       nsIContent* node =
           content->GetClosestNativeAnonymousSubtreeRootParentOrHost();
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -1607,7 +1611,11 @@ nsresult mozInlineSpellChecker::SpellCheckerSlice::Execute() {
     return NS_ERROR_FAILURE;
   }
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_isc6_skip_spell_range(ShouldSpellCheckRange(*mStatus->mRange) ? 1 : 0) != 0) {
+  #else
   if (!ShouldSpellCheckRange(*mStatus->mRange)) {
+  #endif
     // Just bail out and don't try to spell-check this
     return NS_OK;
   }
@@ -1827,7 +1835,11 @@ void mozInlineSpellChecker::SpellCheckerSlice::
 
         AutoChangeNumPendingSpellChecks pendingChecks(inlineSpellChecker, -1);
 
+        #ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_isc6_sel_full(inlineSpellChecker->IsSpellCheckSelectionFull() ? 1 : 0) != 0) {
+        #else
         if (inlineSpellChecker->IsSpellCheckSelectionFull()) {
+        #endif
           return;
         }
 
@@ -1869,11 +1881,19 @@ nsresult mozInlineSpellChecker::ResumeCheck(
   // whether the spell check actually happens, use this RAII object.
   AutoChangeNumPendingSpellChecks autoChangeNumPending(this, -1);
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_isc6_same_mut_range(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(mPendingDOMMutationRange.get())), static_cast<uint64_t>(reinterpret_cast<uintptr_t>(aStatus->mRange.get()))) != 0) {
+  #else
   if (mPendingDOMMutationRange == aStatus->mRange) {
+  #endif
     mPendingDOMMutationRange = nullptr;
   }
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_isc6_is_full_check(aStatus->IsFullSpellCheck() ? 1 : 0) != 0) {
+  #else
   if (aStatus->IsFullSpellCheck()) {
+  #endif
     // Allow posting new spellcheck resume events from inside
     // ResumeCheck, now that we're actually firing.
     MOZ_ASSERT(mFullSpellCheckScheduled,
@@ -1980,7 +2000,11 @@ nsresult mozInlineSpellChecker::CleanupRangesInSelection(
     dom::Range* checkRange =
         aSelection->GetRangeAt(static_cast<uint32_t>(index));
     if (MOZ_LIKELY(checkRange)) {
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_isc6_range_collapsed(checkRange->Collapsed() ? 1 : 0) != 0) {
+      #else
       if (checkRange->Collapsed()) {
+      #endif
         RemoveRange(aSelection, checkRange);
         index--;
         count--;

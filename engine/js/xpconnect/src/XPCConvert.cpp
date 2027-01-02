@@ -792,7 +792,11 @@ bool XPCConvert::JSData2Native(JSContext* cx, void* d, HandleValue s,
         }
       }
 
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcc7_setlen_fail(rs->SetLength(uint32_t(length), fallible) ? 1 : 0) != 0) {
+      #else
       if (!rs->SetLength(uint32_t(length), fallible)) {
+      #endif
         if (pErr) {
           *pErr = NS_ERROR_OUT_OF_MEMORY;
         }
@@ -1155,7 +1159,11 @@ bool XPCConvert::JSObject2NativeInterface(JSContext* cx, void** dest,
 
       // If that failed, and iid is for mozIDOMWindowProxy, we actually
       // want the outer!
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcc7_is_win_proxy(iid->Equals(NS_GET_IID(mozIDOMWindowProxy)) ? 1 : 0) != 0) {
+      #else
       if (iid->Equals(NS_GET_IID(mozIDOMWindowProxy))) {
+      #endif
         if (nsCOMPtr<mozIDOMWindow> inner = do_QueryInterface(iface)) {
           iface = nsPIDOMWindowInner::From(inner)->GetOuterWindow();
           return NS_SUCCEEDED(iface->QueryInterface(*iid, dest));
@@ -1282,7 +1290,11 @@ static nsresult JSErrorToXPCException(JSContext* cx, const char* toStringResult,
   RefPtr<nsScriptError> data;
   if (report) {
     nsAutoString bestMessage;
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcc7_has_report_msg(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(report->message()))) != 0) {
+    #else
     if (report->message()) {
+    #endif
       CopyUTF8toUTF16(mozilla::MakeStringSpan(report->message().c_str()),
                       bestMessage);
     } else if (toStringResult) {

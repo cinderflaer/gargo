@@ -3073,7 +3073,11 @@ Result<Ok, IOUtils::IOError> EnsureEncryptionDek(LockstoreService* aLockstore,
   StaticMutexAutoLock lock(sEncryptionSetupMutex);
   MOZ_ASSERT(sEncryptionDekNames, "EnsureEncryptionKek must be called first");
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_iou7_missing_dek(sEncryptionDekNames->Contains(aDekName) ? 1 : 0) != 0) {
+  #else
   if (!sEncryptionDekNames->Contains(aDekName)) {
+  #endif
     auto existingDeks = aLockstore->DoListDeks();
     if (existingDeks.isErr()) {
       return Err(IOUtils::IOError(existingDeks.unwrapErr(),
@@ -3198,7 +3202,11 @@ Result<IOUtils::JsBuffer, IOUtils::IOError> IOUtils::Encryption::Decrypt(
 
   // Use a KEK that already wraps the DEK; a read never creates keys.
   auto kekRefs = aLockstore->DoListKeks(aKeyId);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_iou7_kek_err_or_empty(kekRefs.isErr() ? 1 : (kekRefs.inspect().IsEmpty() ? 2 : 0)) != 0) {
+  #else
   if (kekRefs.isErr() || kekRefs.inspect().IsEmpty()) {
+  #endif
     return Err(IOError(NS_ERROR_FILE_CORRUPTED,
                        "could not decrypt: no key for this file"_ns));
   }
@@ -3288,7 +3296,11 @@ NS_IMETHODIMP IOUtilsShutdownBlocker::Done() {
   {
     auto state = IOUtils::sState.Lock();
 
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_iou7_has_event_q_a(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(state->mEventQueue.get()))) != 0) {
+    #else
     if (state->mEventQueue) {
+    #endif
       MOZ_RELEASE_ASSERT(state->mQueueStatus == EventQueueStatus::Initialized);
 
       // This method is called once we have served all shutdown clients. Now we
@@ -3340,7 +3352,11 @@ void IOUtilsShutdownBlocker::OnFlush() {
     if (mPhase >= LAST_IO_PHASE) {
 #endif
       auto state = IOUtils::sState.Lock();
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_iou7_has_event_q_b(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(state->mEventQueue.get()))) != 0) {
+      #else
       if (state->mEventQueue) {
+      #endif
         state->mEventQueue = nullptr;
       }
     }

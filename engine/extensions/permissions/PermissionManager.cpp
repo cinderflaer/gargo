@@ -3403,7 +3403,11 @@ nsresult PermissionManager::ShouldHandlePrincipalForPermission(
 
   // Null principals can't meaningfully have persisted permissions attached to
   // them, so we don't allow adding permissions for them.
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_perm14_is_null_prin(aPrincipal->GetIsNullPrincipal() ? 1 : 0) != 0) {
+  #else
   if (aPrincipal->GetIsNullPrincipal()) {
+  #endif
     aIsPermissionPrincipalValid = false;
     return NS_OK;
   }
@@ -3668,7 +3672,11 @@ NS_IMETHODIMP PermissionManager::Observe(nsISupports* aSubject,
         auto* bc = static_cast<BrowsingContext*>(loadContext.get());
         // Child browsing contexts share their top-level context's browser ID,
         // so only a top-level discard ends the browser-scoped lifetime.
+        #ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_perm14_bc_is_top(bc->IsTop() ? 1 : 0) != 0) {
+        #else
         if (bc->IsTop()) {
+        #endif
           discardedBrowserId = bc->BrowserId();
         }
       }
@@ -3743,7 +3751,11 @@ nsresult PermissionManager::RemovePermissionsWithAttributes(
       continue;
     }
 
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_perm14_pattern_mismatch(aPattern.Matches(principal->OriginAttributesRef()) ? 1 : 0) != 0) {
+    #else
     if (!aPattern.Matches(principal->OriginAttributesRef())) {
+    #endif
       continue;
     }
 
@@ -3896,7 +3908,11 @@ PermissionManager::PermissionHashKey* PermissionManager::GetPermissionHashKey(
     if (HasExpired(permEntry.mExpireType, permEntry.mExpireTime)) {
       entry = nullptr;
       RemoveFromPrincipalInternal(aPrincipal, mTypeArray[aType]);
+    #ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_mod_perm14_is_unk_act_a(static_cast<uint32_t>(permEntry.mPermission), static_cast<uint32_t>(nsIPermissionManager::UNKNOWN_ACTION)) != 0) {
+    #else
     } else if (permEntry.mPermission == nsIPermissionManager::UNKNOWN_ACTION) {
+    #endif
       entry = nullptr;
     }
   }
@@ -3968,7 +3984,11 @@ PermissionManager::PermissionHashKey* PermissionManager::GetPermissionHashKey(
         }
       }
       RemoveFromPrincipal(principal, mTypeArray[aType]);
+    #ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_mod_perm14_is_unk_act_b(static_cast<uint32_t>(permEntry.mPermission), static_cast<uint32_t>(nsIPermissionManager::UNKNOWN_ACTION)) != 0) {
+    #else
     } else if (permEntry.mPermission == nsIPermissionManager::UNKNOWN_ACTION) {
+    #endif
       entry = nullptr;
     }
   }
@@ -4338,7 +4358,11 @@ bool PermissionManager::GetPermissionsFromOriginOrKey(
 #endif
         continue;
       }
+    #ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_mod_perm14_origin_ne(aOrigin != entry.GetKey()->mOrigin ? 1 : 0) != 0) {
+    #else
     } else if (aOrigin != entry.GetKey()->mOrigin) {
+    #endif
       // If the origins don't match, then we can exit early. We have to keep
       // looking if we're getting the default origin, as we may see a preload
       // permission which should be transmitted.
@@ -4537,7 +4561,11 @@ PermissionManager::GetAllKeysForPrincipal(nsIPrincipal* aPrincipal) {
     // to return earlier, and leave [("", "")] as the resulting
     // pairs (but still run the same debug assertions near the
     // end of this method).
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_perm14_pair_first_empty(pair->first.IsEmpty() ? 1 : 0) != 0) {
+    #else
     if (pair->first.IsEmpty()) {
+    #endif
       break;
     }
 
@@ -5008,7 +5036,11 @@ void PermissionManager::RemoveDefaultsForUserContext(uint32_t aUserContextId) {
                  aPermEntry.mPermission == nsIPermissionManager::UNKNOWN_ACTION;
         });
 
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_perm14_perms_empty_b(entry->GetPermissions().IsEmpty() ? 1 : 0) != 0) {
+    #else
     if (entry->GetPermissions().IsEmpty()) {
+    #endif
       iter.Remove();
     }
   }
@@ -5526,7 +5558,11 @@ nsresult PermissionManager::AddBrowserPermissionInternal(
     auto otherEntry = map->Lookup(otherKey);
     if (otherEntry) {
       isOverwrite = true;
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_perm14_other_has_timer(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(otherEntry->mTimer.get()))) != 0) {
+      #else
       if (otherEntry->mTimer) {
+      #endif
         otherEntry->mTimer->Cancel();
       }
       otherEntry.Remove();
@@ -5537,7 +5573,11 @@ nsresult PermissionManager::AddBrowserPermissionInternal(
   auto existingEntry = map->Lookup(compositeKey);
   if (existingEntry) {
     isOverwrite = true;
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_perm14_exist_has_timer(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(existingEntry->mTimer.get()))) != 0) {
+    #else
     if (existingEntry->mTimer) {
+    #endif
       existingEntry->mTimer->Cancel();
     }
   }
@@ -5605,7 +5645,11 @@ void PermissionManager::RemoveBrowserPermissionInternal(
     }
     auto entry = map->Lookup(compositeKey);
     if (entry) {
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_perm14_entry_has_timer(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(entry->mTimer.get()))) != 0) {
+      #else
       if (entry->mTimer) {
+      #endif
         entry->mTimer->Cancel();
       }
       entry.Remove();
@@ -5616,7 +5660,11 @@ void PermissionManager::RemoveBrowserPermissionInternal(
     }
   }
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_perm14_map_empty(map->IsEmpty() ? 1 : 0) != 0) {
+  #else
   if (map->IsEmpty()) {
+  #endif
     bcMapEntry.Remove();
   }
 

@@ -1837,7 +1837,11 @@ class ActivePS {
           return thread.mProfiledThreadData->Info().IsMainThread();
         });
 
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof14_main_no_jcx(mainThread != threads.end() ? (mainThread->mJSContext ? 2 : 1) : 0) != 0) {
+    #else
     if (mainThread == threads.end() || !mainThread->mJSContext) {
+    #endif
       return jsSourceEntries;
     }
     JSContext* jsContext = mainThread->mJSContext;
@@ -2316,7 +2320,11 @@ static void invoke_profiler_state_change_callbacks(
 
   for (const IdentifiedProfilingStateChangeCallbackUPtr& idedCallback :
        mIdentifiedProfilingStateChangeCallbacks) {
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof14_has_prof_state(idedCallback->mProfilingStateSet.contains(aProfilingState) ? 1 : 0) != 0) {
+    #else
     if (idedCallback->mProfilingStateSet.contains(aProfilingState)) {
+    #endif
       idedCallback->mProfilingStateChangeCallback(aProfilingState);
     }
   }
@@ -6348,7 +6356,11 @@ static ProfilingStack* locked_register_thread(
 
       if (ActivePS::FeatureJS(aLock)) {
         lockedRWFromAnyThread->StartJSSampling(ActivePS::JSFlags(aLock));
+        #ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_prof14_locked_has_jcx(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(lockedRWFromAnyThread->GetJSContext()))) != 0) {
+        #else
         if (lockedRWFromAnyThread->GetJSContext()) {
+        #endif
           profiledThreadData->NotifyReceivedJSContext(
               ActivePS::Buffer(aLock).BufferRangeEnd());
           if (ActivePS::FeatureTracing(aLock)) {
@@ -7166,7 +7178,11 @@ void profiler_shutdown(IsFastShutdown aIsFastShutdown) {
       }
 
       samplerThread = locked_profiler_stop(lock);
+    #ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_mod_prof14_is_fast_shut(static_cast<int32_t>(aIsFastShutdown), static_cast<int32_t>(IsFastShutdown::Yes)) != 0) {
+    #else
     } else if (aIsFastShutdown == IsFastShutdown::Yes) {
+    #endif
       return;
     }
 

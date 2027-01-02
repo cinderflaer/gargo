@@ -578,7 +578,11 @@ class AsyncVacuumEvent final : public Runnable {
   NS_IMETHOD Run() override {
     // This is initially dispatched to the helper thread, then re-dispatched
     // to the opener thread, where it will callback.
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_mconn2_on_open_target(IsOnCurrentSerialEventTarget(mConnection->eventTargetOpenedOn) ? 1 : 0) != 0) {
+    #else
     if (IsOnCurrentSerialEventTarget(mConnection->eventTargetOpenedOn)) {
+    #endif
       // Send the completion event.
       if (mCallback) {
         (void)mCallback->Complete(mStatus, nullptr);
@@ -1942,7 +1946,11 @@ bool Connection::isConnectionReadyOnThisThread() {
   // The async thread may get here while holding sharedDBMutex, so it must not
   // take sharedAsyncExecutionMutex, as Statement::internalFinalize takes the
   // two in the opposite order.
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_mconn2_on_async_thr(mAsyncExecutionThread ? (mAsyncExecutionThread->IsOnCurrentThread() ? 2 : 1) : 0) != 0) {
+  #else
   if (mAsyncExecutionThread && mAsyncExecutionThread->IsOnCurrentThread()) {
+  #endif
     return true;
   }
 #ifdef DEBUG
@@ -3649,7 +3657,11 @@ Connection::EnableModule(const nsACString& aModuleName) {
 
   for (auto& gModule : gModules) {
     struct Module* m = &gModule;
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_mconn2_mod_name_eq(aModuleName.Equals(m->name) ? 1 : 0) != 0) {
+    #else
     if (aModuleName.Equals(m->name)) {
+    #endif
       int srv = m->registerFunc(mDBConn, m->name);
       if (srv != SQLITE_OK) return convertResultCode(srv);
 
@@ -3701,9 +3713,17 @@ Connection::GetQuotaObjects(QuotaObject** aDatabaseQuotaObject,
   {
     const nsDependentCString vfsName{vfs->zName};
 
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_mconn2_is_obfs_vfs(vfsName == obfsvfs::GetVFSName() ? 1 : 0) != 0) {
+    #else
     if (vfsName == obfsvfs::GetVFSName()) {
+    #endif
       obfusactingVFS = true;
+    #ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_mod_mconn2_not_quota_vfs(vfsName != quotavfs::GetVFSName() ? 1 : 0) != 0) {
+    #else
     } else if (vfsName != quotavfs::GetVFSName()) {
+    #endif
       NS_WARNING("Got unexpected vfs");
       return NS_ERROR_FAILURE;
     }
