@@ -22697,6 +22697,38 @@ int32_t fb_media_sf_need_emit_stop(int32_t received_stop, int32_t sent_stop);
 int32_t fb_media_sf_need_rm_req(int32_t has_lg, int32_t disconnected);
 int32_t fb_media_uc_is_cap_err(int32_t rc, int32_t err_full, int32_t err_nomem);
 
+/* GARGO Wave 28 (xpcom/base, intl/lwbrk, intl/locale, xpcom/ds): */
+uint8_t fb_xpcom_shutdown_is_normal_mode(uint32_t mode, uint32_t normal_mode);
+uint8_t fb_xpcom_shutdown_is_restart_mode(uint32_t mode, uint32_t restart_mode);
+uint8_t fb_xpcom_shutdown_is_impending(uint8_t flag);
+uint8_t fb_xpcom_shutdown_has_env(uint8_t has_env);
+uint8_t fb_xpcom_logpw_is_cfg_file(uint32_t cfg_id);
+uint8_t fb_xpcom_logpw_is_cfg_ts(uint32_t cfg_id);
+uint8_t fb_xpcom_logpw_is_cfg_sync(uint32_t cfg_id);
+uint8_t fb_xpcom_logpw_is_cfg_stacks(uint32_t cfg_id);
+uint8_t fb_xpcom_logpw_need_clear_file(uint8_t failed, uint8_t is_empty);
+uint8_t fb_xpcom_logpw_can_obs_startup(uint8_t has_obs, uint8_t is_parent);
+uint8_t fb_xpcom_seg_is_neg_pos(int32_t next_pos);
+uint8_t fb_xpcom_seg_is_zero_pos(int32_t next_pos);
+uint8_t fb_xpcom_seg_already_at_or_past(uint32_t m_pos, uint32_t a_pos);
+uint8_t fb_xpcom_seg_is_before_pos(uint32_t a_pos, uint32_t m_pos);
+uint8_t fb_xpcom_seg_at_start(uint32_t m_pos);
+uint8_t fb_xpcom_seg_can_check_surrogate(uint32_t m_pos);
+uint8_t fb_xpcom_dtfmt_has_locale(uint8_t has_loc);
+uint8_t fb_xpcom_dtfmt_both_nothing(uint8_t date_none, uint8_t time_none);
+uint8_t fb_xpcom_dtfmt_cache_full(uint8_t has_cache, uint32_t count, uint32_t max_count);
+int32_t fb_xpcom_dtfmt_init_len(void);
+int32_t fb_xpcom_dtfmt_map_pref_style(uint8_t style_code, int32_t none_style, int32_t long_style, int32_t short_style);
+uint8_t fb_xpcom_dtfmt_has_time_params(uint8_t has_tp);
+uint8_t fb_xpcom_tok_has_input(uint8_t has_in);
+uint8_t fb_xpcom_tok_type_matches(uint32_t expected, uint32_t actual);
+uint8_t fb_xpcom_tok_is_eof_type(uint32_t actual, uint32_t eof_type);
+uint8_t fb_xpcom_tok_skip_eol(uint8_t include_nl, uint8_t dont_include);
+uint8_t fb_xpcom_tok_has_classifier(uint8_t has_fn);
+uint8_t fb_xpcom_tok_can_read_char(uint8_t has_in, uint8_t at_end);
+uint8_t fb_xpcom_tok_phrase_step_eq(uint8_t type_eq, uint8_t frag_eq);
+uint8_t fb_xpcom_tok_is_at_end(uint8_t at_end);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

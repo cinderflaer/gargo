@@ -64,10 +64,11 @@ static void LoadPrefValue(const char* aName) {
 #ifdef MOZ_FIREBLOOD_GECKO
   uint32_t cfgId = fb_xpcom_log_config_pref_id(
       reinterpret_cast<const uint8_t*>(aName), strlen(aName));
-  if (cfgId == 1) {
+  if (fb_xpcom_logpw_is_cfg_file(cfgId) != 0u) {
     rv = Preferences::GetCString(aName, prefValue);
     // The pref was reset. Clear the user file.
-    if (NS_FAILED(rv) || prefValue.IsEmpty()) {
+    if (fb_xpcom_logpw_need_clear_file(NS_FAILED(rv) ? 1u : 0u,
+                                       prefValue.IsEmpty() ? 1u : 0u) != 0u) {
       LogModule::SetLogFile(nullptr);
       return;
     }
@@ -78,13 +79,13 @@ static void LoadPrefValue(const char* aName) {
     }
 
     LogModule::SetLogFile(prefValue.get());
-  } else if (cfgId == 2) {
+  } else if (fb_xpcom_logpw_is_cfg_ts(cfgId) != 0u) {
     bool addTimestamp = Preferences::GetBool(aName, false);
     LogModule::SetAddTimestamp(addTimestamp);
-  } else if (cfgId == 3) {
+  } else if (fb_xpcom_logpw_is_cfg_sync(cfgId) != 0u) {
     bool sync = Preferences::GetBool(aName, false);
     LogModule::SetIsSync(sync);
-  } else if (cfgId == 4) {
+  } else if (fb_xpcom_logpw_is_cfg_stacks(cfgId) != 0u) {
     bool captureStacks = Preferences::GetBool(aName, false);
     LogModule::SetCaptureStacks(captureStacks);
   }
@@ -168,7 +169,12 @@ void LogModulePrefWatcher::RegisterPrefWatcher() {
 
   nsCOMPtr<nsIObserverService> observerService =
       mozilla::services::GetObserverService();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_logpw_can_obs_startup(observerService ? 1u : 0u,
+                                     XRE_IsParentProcess() ? 1u : 0u) != 0u) {
+#else
   if (observerService && XRE_IsParentProcess()) {
+#endif
     observerService->AddObserver(prefWatcher,
                                  "browser-delayed-startup-finished", false);
   }

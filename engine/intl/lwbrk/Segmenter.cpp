@@ -57,12 +57,21 @@ Maybe<uint32_t> LineBreakIteratorUtf16::Next() {
 
   const int32_t nextPos =
       capi::icu4x_LineBreakIteratorUtf16_next_mv1(mIterator);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_seg_is_neg_pos(nextPos) != 0u) {
+    return Nothing();
+  }
+  if (fb_xpcom_seg_is_zero_pos(nextPos) != 0u) {
+    return Next();
+  }
+#else
   if (nextPos < 0) {
     return Nothing();
   }
   if (!nextPos) {
     return Next();
   }
+#endif
   mPos = nextPos;
   return Some(mPos);
 }
@@ -70,7 +79,11 @@ Maybe<uint32_t> LineBreakIteratorUtf16::Next() {
 Maybe<uint32_t> LineBreakIteratorUtf16::Seek(uint32_t aPos) {
   MOZ_ASSERT(mIterator);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_seg_already_at_or_past(mPos, aPos) != 0u) {
+#else
   if (mPos >= aPos) {
+#endif
     return Next();
   }
 
@@ -83,7 +96,11 @@ Maybe<uint32_t> LineBreakIteratorUtf16::Seek(uint32_t aPos) {
     mPos = static_cast<uint32_t>(nextPos);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_seg_is_before_pos(aPos, mPos) != 0u) {
+#else
   if (aPos < mPos) {
+#endif
     return Some(mPos);
   }
 
@@ -226,7 +243,11 @@ GraphemeClusterBreakReverseIteratorUtf16::
 }
 
 Maybe<uint32_t> GraphemeClusterBreakReverseIteratorUtf16::Next() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_seg_at_start(mPos) != 0u) {
+#else
   if (mPos == 0) {
+#endif
     return Nothing();
   }
 
@@ -234,7 +255,12 @@ Maybe<uint32_t> GraphemeClusterBreakReverseIteratorUtf16::Next() {
   do {
     ch = mText[--mPos];
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_seg_can_check_surrogate(mPos) != 0u &&
+        IsSurrogatePair(mText[mPos - 1], ch)) {
+#else
     if (mPos > 0 && IsSurrogatePair(mText[mPos - 1], ch)) {
+#endif
       ch = SurrogateToUCS4(mText[--mPos], ch);
     }
 

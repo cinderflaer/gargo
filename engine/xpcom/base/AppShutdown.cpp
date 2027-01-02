@@ -103,7 +103,13 @@ static char* sSavedProfDEnvVar = nullptr;
 static char* sSavedProfLDEnvVar = nullptr;
 #endif
 
-bool AppShutdown::IsShutdownImpending() { return sShutdownImpending; }
+bool AppShutdown::IsShutdownImpending() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_shutdown_is_impending(sShutdownImpending ? 1u : 0u) != 0u;
+#else
+  return sShutdownImpending;
+#endif
+}
 
 void AppShutdown::SetImpendingShutdown() { sShutdownImpending = true; }
 
@@ -146,7 +152,11 @@ int AppShutdown::GetExitCode() { return sExitCode; }
 
 void AppShutdown::SaveEnvVarsForPotentialRestart() {
   const char* s = PR_GetEnv("XUL_APP_FILE");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_shutdown_has_env(s ? 1u : 0u) != 0u) {
+#else
   if (s) {
+#endif
     sSavedXulAppFile = Smprintf("%s=%s", "XUL_APP_FILE", s).release();
     MOZ_LSAN_INTENTIONALLY_LEAK_OBJECT(sSavedXulAppFile);
   }
@@ -163,7 +173,13 @@ const char* AppShutdown::GetShutdownPhaseName(ShutdownPhase aPhase) {
 }
 
 void AppShutdown::MaybeDoRestart() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_shutdown_is_restart_mode(
+          static_cast<uint32_t>(sShutdownMode),
+          static_cast<uint32_t>(AppShutdownMode::Restart)) != 0u) {
+#else
   if (sShutdownMode == AppShutdownMode::Restart) {
+#endif
     StopLateWriteChecks();
 
     // Since we'll be launching our child while we're still alive, make sure
@@ -215,7 +231,13 @@ wchar_t* CopyPathIntoNewWCString(nsIFile* aFile) {
 
 void AppShutdown::Init(AppShutdownMode aMode, int aExitCode,
                        AppShutdownReason aReason) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_shutdown_is_normal_mode(
+          static_cast<uint32_t>(sShutdownMode),
+          static_cast<uint32_t>(AppShutdownMode::Normal)) != 0u) {
+#else
   if (sShutdownMode == AppShutdownMode::Normal) {
+#endif
     sShutdownMode = aMode;
   }
   AppShutdown::AnnotateShutdownReason(aReason);

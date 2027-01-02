@@ -57,7 +57,11 @@ TTokenizer<TChar>::TTokenizer(const TChar* aSource, const TChar* aWhitespaces,
 
 template <typename TChar>
 bool TTokenizer<TChar>::Next(typename base::Token& aToken) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_tok_has_input(base::HasInput() ? 1u : 0u) == 0u) {
+#else
   if (!base::HasInput()) {
+#endif
     base::mHasFailed = true;
     return false;
   }
@@ -67,7 +71,13 @@ bool TTokenizer<TChar>::Next(typename base::Token& aToken) {
 
   base::AssignFragment(aToken, mRollback, base::mCursor);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  base::mPastEof =
+      fb_xpcom_tok_is_eof_type(static_cast<uint32_t>(aToken.Type()),
+                               static_cast<uint32_t>(base::TOKEN_EOF)) != 0u;
+#else
   base::mPastEof = aToken.Type() == base::TOKEN_EOF;
+#endif
   base::mHasFailed = false;
   return true;
 }
@@ -81,7 +91,12 @@ bool TTokenizer<TChar>::Check(const typename base::TokenType aTokenType,
   }
 
   typename base::TAString::const_char_iterator next = base::Parse(aResult);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_tok_type_matches(static_cast<uint32_t>(aTokenType),
+                                static_cast<uint32_t>(aResult.Type())) == 0u) {
+#else
   if (aTokenType != aResult.Type()) {
+#endif
     base::mHasFailed = true;
     return false;
   }
@@ -123,8 +138,15 @@ bool TTokenizer<TChar>::Check(const typename base::Token& aToken) {
 
 template <typename TChar>
 void TTokenizer<TChar>::SkipWhites(WhiteSkipping aIncludeNewLines) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool includeEOL =
+      fb_xpcom_tok_skip_eol(static_cast<uint8_t>(aIncludeNewLines),
+                            static_cast<uint8_t>(DONT_INCLUDE_NEW_LINE)) != 0u;
+  if (!CheckWhite() && (!includeEOL || !CheckEOL())) {
+#else
   if (!CheckWhite() &&
       (aIncludeNewLines == DONT_INCLUDE_NEW_LINE || !CheckEOL())) {
+#endif
     return;
   }
 
@@ -154,12 +176,23 @@ void TTokenizer<TChar>::SkipUntil(typename base::Token const& aToken) {
 
 template <typename TChar>
 bool TTokenizer<TChar>::CheckChar(bool (*aClassifier)(const TChar aChar)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_tok_has_classifier(aClassifier ? 1u : 0u) == 0u) {
+#else
   if (!aClassifier) {
+#endif
     MOZ_ASSERT(false);
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_tok_can_read_char(
+          base::HasInput() ? 1u : 0u,
+          fb_xpcom_tok_is_at_end(base::mCursor == base::mEnd ? 1u : 0u)) ==
+      0u) {
+#else
   if (!base::HasInput() || base::mCursor == base::mEnd) {
+#endif
     base::mHasFailed = true;
     return false;
   }
@@ -198,7 +231,13 @@ bool TTokenizer<TChar>::CheckPhrase(const typename base::TAString& aPhrase) {
       typename base::Token t1, t2;
       (void)Next(t1);
       (void)pattern.Next(t2);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_tok_phrase_step_eq(
+              t1.Type() == t2.Type() ? 1u : 0u,
+              t1.Fragment().Equals(t2.Fragment()) ? 1u : 0u) != 0u) {
+#else
       if (t1.Type() == t2.Type() && t1.Fragment().Equals(t2.Fragment())) {
+#endif
         continue;
       }
 

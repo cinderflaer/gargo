@@ -25,12 +25,21 @@ nsCString* AppDateTimeFormat::sLocale = nullptr;
 nsTHashMap<nsCStringHashKey, UniquePtr<DateTimeFormat>>*
     AppDateTimeFormat::sFormatCache;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+static inline const int32_t DATETIME_FORMAT_INITIAL_LEN =
+    fb_xpcom_dtfmt_init_len();
+#else
 static const int32_t DATETIME_FORMAT_INITIAL_LEN = 127;
+#endif
 
 /*static*/
 nsresult AppDateTimeFormat::Initialize() {
   MOZ_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dtfmt_has_locale(sLocale ? 1u : 0u) != 0u) {
+#else
   if (sLocale) {
+#endif
     return NS_OK;
   }
 
@@ -164,7 +173,12 @@ nsresult AppDateTimeFormat::Format(const DateTimeFormat::StyleBag& aStyle,
   nsresult rv = NS_OK;
 
   // return, nothing to format
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dtfmt_both_nothing(aStyle.date.isNothing() ? 1u : 0u,
+                                  aStyle.time.isNothing() ? 1u : 0u) != 0u) {
+#else
   if (aStyle.date.isNothing() && aStyle.time.isNothing()) {
+#endif
     aStringOut.Truncate();
     return NS_OK;
   }
@@ -180,14 +194,24 @@ nsresult AppDateTimeFormat::Format(const DateTimeFormat::StyleBag& aStyle,
   key.AppendInt(StyleToInt(aStyle.date));
   key.Append(':');
   key.AppendInt(StyleToInt(aStyle.time));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dtfmt_has_time_params(aTimeParameters ? 1u : 0u) != 0u) {
+#else
   if (aTimeParameters) {
+#endif
     key.Append(':');
     key.AppendInt(aTimeParameters->tp_gmt_offset);
     key.Append(':');
     key.AppendInt(aTimeParameters->tp_dst_offset);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dtfmt_cache_full(
+          sFormatCache ? 1u : 0u,
+          sFormatCache ? sFormatCache->Count() : 0u, kMaxCachedFormats) != 0u) {
+#else
   if (sFormatCache && sFormatCache->Count() == kMaxCachedFormats) {
+#endif
     // Don't allow a pathological page to extend the cache unreasonably.
     NS_WARNING("flushing DateTimeFormat cache");
     DeleteCache();
@@ -201,6 +225,18 @@ nsresult AppDateTimeFormat::Format(const DateTimeFormat::StyleBag& aStyle,
 
   if (!dateTimeFormat) {
     // We didn't have a cached formatter for this key, so create one.
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t dateFormatStyle = fb_xpcom_dtfmt_map_pref_style(
+        static_cast<uint8_t>(StyleToInt(aStyle.date)),
+        mozIOSPreferences::dateTimeFormatStyleNone,
+        mozIOSPreferences::dateTimeFormatStyleLong,
+        mozIOSPreferences::dateTimeFormatStyleShort);
+    int32_t timeFormatStyle = fb_xpcom_dtfmt_map_pref_style(
+        static_cast<uint8_t>(StyleToInt(aStyle.time)),
+        mozIOSPreferences::dateTimeFormatStyleNone,
+        mozIOSPreferences::dateTimeFormatStyleLong,
+        mozIOSPreferences::dateTimeFormatStyleShort);
+#else
     int32_t dateFormatStyle = mozIOSPreferences::dateTimeFormatStyleNone;
     if (aStyle.date.isSome()) {
       switch (*aStyle.date) {
@@ -228,6 +264,7 @@ nsresult AppDateTimeFormat::Format(const DateTimeFormat::StyleBag& aStyle,
           break;
       }
     }
+#endif
 
     nsAutoCString str;
     rv = OSPreferences::GetInstance()->GetDateTimePattern(
