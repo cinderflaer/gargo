@@ -224,6 +224,54 @@ already_AddRefed<Variant_base> convertVariantToStorageVariant(
 
   uint16_t dataType = aVariant->GetDataType();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_mod_sqlite_variant_class(dataType)) {
+    case 1: {
+      int64_t v;
+      nsresult rv = aVariant->GetAsInt64(&v);
+      NS_ENSURE_SUCCESS(rv, nullptr);
+      return MakeAndAddRef<IntegerVariant>(v);
+    }
+    case 2: {
+      double v;
+      nsresult rv = aVariant->GetAsDouble(&v);
+      NS_ENSURE_SUCCESS(rv, nullptr);
+      return MakeAndAddRef<FloatVariant>(v);
+    }
+    case 3: {
+      nsCString v;
+      nsresult rv = aVariant->GetAsAUTF8String(v);
+      NS_ENSURE_SUCCESS(rv, nullptr);
+      return MakeAndAddRef<UTF8TextVariant>(v);
+    }
+    case 4: {
+      nsString v;
+      nsresult rv = aVariant->GetAsAString(v);
+      NS_ENSURE_SUCCESS(rv, nullptr);
+      return MakeAndAddRef<TextVariant>(v);
+    }
+    case 5:
+      return MakeAndAddRef<NullVariant>();
+    case 6: {
+      uint16_t type;
+      nsIID iid;
+      uint32_t len;
+      void* rawArray;
+      nsresult rv = aVariant->GetAsArray(&type, &iid, &len, &rawArray);
+      NS_ENSURE_SUCCESS(rv, nullptr);
+      if (type == nsIDataType::VTYPE_UINT8) {
+        std::pair<uint8_t*, int> v(static_cast<uint8_t*>(rawArray), len);
+        return MakeAndAddRef<AdoptedBlobVariant>(v);
+      }
+      [[fallthrough]];
+    }
+    default:
+      NS_WARNING(
+          nsPrintfCString("Unsupported variant type: %d", dataType).get());
+      MOZ_ASSERT_UNREACHABLE("Tried to bind an unsupported Variant type");
+      return nullptr;
+  }
+#else
   switch (dataType) {
     case nsIDataType::VTYPE_BOOL:
     case nsIDataType::VTYPE_INT8:
@@ -297,6 +345,7 @@ already_AddRefed<Variant_base> convertVariantToStorageVariant(
       MOZ_ASSERT_UNREACHABLE("Tried to bind an unsupported Variant type");
       return nullptr;
   }
+#endif
 }
 
 namespace {

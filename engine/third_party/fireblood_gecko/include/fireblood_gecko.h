@@ -12215,6 +12215,73 @@ int32_t fb_mod_chrome_is_en_us(
     const uint8_t *ptr,
     uint64_t len);
 
+/* Wave 53: libpref, zipwriter, startupcache, storage */
+int32_t fb_mod_pref_escape_needed(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_pref_escape_char_kind(
+    uint8_t ch);
+
+int32_t fb_mod_pref_decode_header(
+    const uint8_t *ptr,
+    uint64_t len,
+    int32_t *out_type,
+    int32_t *out_locked,
+    int32_t *out_sanitized);
+
+int32_t fb_mod_pref_parse_bool_char(
+    uint8_t ch);
+
+int32_t fb_mod_pref_find_rel_key_end(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_pref_str_len_sanity(
+    uint32_t len,
+    uint32_t max_advisable,
+    uint32_t max_len);
+
+int32_t fb_mod_zip_write_le16_at(
+    uint8_t *buf,
+    uint64_t buf_len,
+    uint64_t pos,
+    uint16_t val);
+
+int32_t fb_mod_zip_read_le16_at(
+    const uint8_t *buf,
+    uint64_t buf_len,
+    uint64_t pos,
+    uint16_t *out_val);
+
+int32_t fb_mod_zip_read_le32_at(
+    const uint8_t *buf,
+    uint64_t buf_len,
+    uint64_t pos,
+    uint32_t *out_val);
+
+int32_t fb_mod_zip_align_size_valid(
+    uint16_t align_size);
+
+int32_t fb_mod_zip_is_dir_entry_name(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_zip_is_ext_ts_valid(
+    uint16_t block_size,
+    uint8_t flags);
+
+int32_t fb_mod_scache_should_compact(
+    uint32_t table_count,
+    uint32_t requested_count);
+
+int32_t fb_mod_scache_resolve_scheme_kind(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_sqlite_variant_class(
+    uint16_t vtype);
+
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 
 #define FB_GFX_MIME_NONE 0

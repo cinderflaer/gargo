@@ -58,10 +58,17 @@ NS_IMETHODIMP nsZipHeader::GetCRC32(uint32_t* aCRC32) {
 NS_IMETHODIMP nsZipHeader::GetIsDirectory(bool* aIsDirectory) {
   NS_ASSERTION(mInited, "Not initalised");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aIsDirectory =
+      fb_mod_zip_is_dir_entry_name(
+          reinterpret_cast<const uint8_t*>(mName.get()),
+          static_cast<uint64_t>(mName.Length())) != 0;
+#else
   if (mName.Last() == '/')
     *aIsDirectory = true;
   else
     *aIsDirectory = false;
+#endif
   return NS_OK;
 }
 
@@ -76,7 +83,11 @@ NS_IMETHODIMP nsZipHeader::GetLastModifiedTime(PRTime* aLastModifiedTime) {
     uint32_t pos = 4;
     uint8_t flags;
     flags = READ8(tsField, &pos);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_zip_is_ext_ts_valid(blocksize, flags) != 0) {
+#else
     if (flags & ZIP_EXTENDED_TIMESTAMP_MODTIME) {
+#endif
       *aLastModifiedTime = (PRTime)(READ32(tsField, &pos)) * PR_USEC_PER_SEC;
       return NS_OK;
     }
@@ -260,11 +271,19 @@ nsresult nsZipHeader::WriteCDSHeader(nsIOutputStream* aStream) {
     return NS_ERROR_FAILURE;
   }
   pos += 4;
+  if (fb_mod_zip_write_le16_at(buf, sizeof(buf), pos, mVersionMade) == 0) {
+    return NS_ERROR_FAILURE;
+  }
+  pos += 2;
+  if (fb_mod_zip_write_le16_at(buf, sizeof(buf), pos, mVersionNeeded) == 0) {
+    return NS_ERROR_FAILURE;
+  }
+  pos += 2;
 #else
   WRITE32(buf, &pos, ZIP_CDS_HEADER_SIGNATURE);
-#endif
   WRITE16(buf, &pos, mVersionMade);
   WRITE16(buf, &pos, mVersionNeeded);
+#endif
   WRITE16(buf, &pos, mFlags);
   WRITE16(buf, &pos, mMethod);
   WRITE16(buf, &pos, mTime);
@@ -301,11 +320,29 @@ nsresult nsZipHeader::ReadCDSHeader(nsIInputStream* stream) {
   NS_ENSURE_SUCCESS(rv, rv);
 
   uint32_t pos = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t signature = 0;
+  if (fb_mod_zip_read_le32_at(buf, sizeof(buf), pos, &signature) == 0) {
+    return NS_ERROR_FILE_CORRUPTED;
+  }
+  pos += 4;
+  if (signature != ZIP_CDS_HEADER_SIGNATURE) return NS_ERROR_FILE_CORRUPTED;
+
+  if (fb_mod_zip_read_le16_at(buf, sizeof(buf), pos, &mVersionMade) == 0) {
+    return NS_ERROR_FILE_CORRUPTED;
+  }
+  pos += 2;
+  if (fb_mod_zip_read_le16_at(buf, sizeof(buf), pos, &mVersionNeeded) == 0) {
+    return NS_ERROR_FILE_CORRUPTED;
+  }
+  pos += 2;
+#else
   uint32_t signature = READ32(buf, &pos);
   if (signature != ZIP_CDS_HEADER_SIGNATURE) return NS_ERROR_FILE_CORRUPTED;
 
   mVersionMade = READ16(buf, &pos);
   mVersionNeeded = READ16(buf, &pos);
+#endif
   mFlags = READ16(buf, &pos);
   mMethod = READ16(buf, &pos);
   mTime = READ16(buf, &pos);

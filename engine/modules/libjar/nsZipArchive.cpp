@@ -1220,9 +1220,15 @@ PRTime nsZipItem::LastModTime() {
   // Try to read timestamp from extra field
   uint16_t blocksize;
   const uint8_t* tsField = GetExtraField(EXTENDED_TIMESTAMP_FIELD, &blocksize);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (tsField && fb_mod_zip_is_ext_ts_valid(blocksize, tsField[4]) != 0) {
+    return (PRTime)(xtolong(tsField + 5)) * PR_USEC_PER_SEC;
+  }
+#else
   if (tsField && blocksize >= 5 && tsField[4] & EXTENDED_TIMESTAMP_MODTIME) {
     return (PRTime)(xtolong(tsField + 5)) * PR_USEC_PER_SEC;
   }
+#endif
 
   return GetModTime(Date(), Time());
 }

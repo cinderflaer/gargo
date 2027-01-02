@@ -160,6 +160,35 @@ nsresult ResolveURI(nsIURI* in, nsIURI** out) {
 
   // Resolve resource:// URIs. At the end of this if/else block, we
   // have both spec and uri variables identifying the same URI.
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fb_scheme_kind = fb_mod_scache_resolve_scheme_kind(
+      reinterpret_cast<const uint8_t*>(scheme.get()),
+      static_cast<uint64_t>(scheme.Length()));
+  if (fb_scheme_kind == 1) {
+    nsCOMPtr<nsIIOService> ioService = do_GetIOService(&rv);
+    NS_ENSURE_SUCCESS(rv, rv);
+
+    nsCOMPtr<nsIProtocolHandler> ph;
+    rv = ioService->GetProtocolHandler(scheme.get(), getter_AddRefs(ph));
+    NS_ENSURE_SUCCESS(rv, rv);
+
+    nsCOMPtr<nsISubstitutingProtocolHandler> irph(do_QueryInterface(ph, &rv));
+    NS_ENSURE_SUCCESS(rv, rv);
+
+    nsAutoCString spec;
+    rv = irph->ResolveURI(in, spec);
+    NS_ENSURE_SUCCESS(rv, rv);
+
+    return ioService->NewURI(spec, nullptr, nullptr, out);
+  }
+  if (fb_scheme_kind == 2) {
+    nsCOMPtr<nsIChromeRegistry> chromeReg =
+        mozilla::components::ChromeRegistry::Service();
+    if (!chromeReg) return NS_ERROR_UNEXPECTED;
+
+    return chromeReg->ConvertChromeURL(in, out);
+  }
+#else
   if (scheme.EqualsLiteral("resource") || scheme.EqualsLiteral("moz-src")) {
     nsCOMPtr<nsIIOService> ioService = do_GetIOService(&rv);
     NS_ENSURE_SUCCESS(rv, rv);
@@ -184,6 +213,7 @@ nsresult ResolveURI(nsIURI* in, nsIURI** out) {
 
     return chromeReg->ConvertChromeURL(in, out);
   }
+#endif
 
   *out = do_AddRef(in).take();
   return NS_OK;

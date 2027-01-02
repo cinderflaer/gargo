@@ -364,6 +364,20 @@ union PrefValue {
 
     switch (aType) {
       case PrefType::Bool:
+#ifdef MOZ_FIREBLOOD_GECKO
+        switch (fb_mod_pref_parse_bool_char(static_cast<uint8_t>(*p))) {
+          case 1:
+            *aDomValue = Some(true);
+            break;
+          case 0:
+            *aDomValue = Some(false);
+            break;
+          default:
+            *aDomValue = Some(false);
+            NS_ERROR("bad bool pref value");
+            break;
+        }
+#else
         if (*p == 'T') {
           *aDomValue = Some(true);
         } else if (*p == 'F') {
@@ -372,6 +386,7 @@ union PrefValue {
           *aDomValue = Some(false);
           NS_ERROR("bad bool pref value");
         }
+#endif
         p++;
         return p;
 
@@ -471,6 +486,35 @@ static void StrEscape(const char* aOriginal, nsCString& aResult) {
   // \u2029.
   const char* p;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t fb_len = static_cast<uint32_t>(::strlen(aOriginal));
+  aResult.Assign('"');
+  if (fb_mod_pref_escape_needed(reinterpret_cast<const uint8_t*>(aOriginal),
+                                static_cast<uint64_t>(fb_len)) == 0) {
+    aResult.Append(aOriginal, fb_len);
+  } else {
+    for (p = aOriginal; *p; ++p) {
+      switch (fb_mod_pref_escape_char_kind(static_cast<uint8_t>(*p))) {
+        case 1:
+          aResult.AppendLiteral("\\n");
+          break;
+        case 2:
+          aResult.AppendLiteral("\\r");
+          break;
+        case 3:
+          aResult.AppendLiteral("\\\\");
+          break;
+        case 4:
+          aResult.AppendLiteral("\\\"");
+          break;
+        default:
+          aResult.Append(*p);
+          break;
+      }
+    }
+  }
+  aResult.Append('"');
+#else
   aResult.Assign('"');
 
   // Paranoid worst case all slashes will free quickly.
@@ -499,6 +543,7 @@ static void StrEscape(const char* aOriginal, nsCString& aResult) {
   }
 
   aResult.Append('"');
+#endif
 }
 
 // Mimic the behaviour of nsTStringRepr::ToFloat before bug 840706 to preserve
@@ -1063,6 +1108,38 @@ class Pref {
   static const char* Deserialize(const char* aStr, dom::Pref* aDomPref) {
     const char* p = aStr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t fb_t = 0, fb_lck = -1, fb_san = -1;
+    const uint64_t fb_hlen = static_cast<uint64_t>(::strnlen(p, 4));
+    int32_t fb_ok = fb_mod_pref_decode_header(
+        reinterpret_cast<const uint8_t*>(p), fb_hlen, &fb_t, &fb_lck, &fb_san);
+    PrefType type = PrefType::None;
+    switch (fb_t) {
+      case 1:
+        type = PrefType::Bool;
+        break;
+      case 2:
+        type = PrefType::Int;
+        break;
+      case 3:
+        type = PrefType::String;
+        break;
+      default:
+        NS_ERROR("bad pref type");
+        type = PrefType::None;
+        break;
+    }
+    bool isLocked = (fb_lck == 1);
+    if (fb_lck < 0) {
+      NS_ERROR("bad pref locked status");
+    }
+    bool isSanitized = (fb_san == 1);
+    if (fb_san < 0) {
+      NS_ERROR("bad pref sanitized status");
+    }
+    MOZ_ASSERT(fb_ok == 1 || p[3] != ':');
+    p += 4;  // move past type, locked, sanitized, and ':'
+#else
     // The type.
     PrefType type;
     if (*p == 'B') {
@@ -1103,6 +1180,7 @@ class Pref {
 
     MOZ_ASSERT(*p == ':');
     p++;  // move past the ':'
+#endif
 
     // The pref name.
     nsCString name;
@@ -3187,6 +3265,17 @@ nsPrefBranch::GetComplexValue(const char* aPrefName, const nsIID& aType,
     utf8String.EndReading(strEnd);
 
     // The pref has the format: [fromKey]a/b/c
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t fb_rk_end = fb_mod_pref_find_rel_key_end(
+        reinterpret_cast<const uint8_t*>(utf8String.get()),
+        static_cast<uint64_t>(utf8String.Length()));
+    if (fb_rk_end < 0) {
+      return NS_ERROR_FAILURE;
+    }
+    nsAutoCString key(Substring(utf8String, 1, fb_rk_end - 1));
+    nsACString::const_iterator keyEnd(keyBegin);
+    keyEnd.advance(fb_rk_end);
+#else
     if (*keyBegin++ != '[') {
       return NS_ERROR_FAILURE;
     }
@@ -3197,6 +3286,7 @@ nsPrefBranch::GetComplexValue(const char* aPrefName, const nsIID& aType,
     }
 
     nsAutoCString key(Substring(keyBegin, keyEnd));
+#endif
 
     nsCOMPtr<nsIFile> fromFile;
     nsCOMPtr<nsIProperties> directoryService(
@@ -3239,12 +3329,23 @@ nsresult nsPrefBranch::CheckSanityOfStringLength(const char* aPrefName,
 
 nsresult nsPrefBranch::CheckSanityOfStringLength(const char* aPrefName,
                                                  const uint32_t aLength) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fb_sanity = fb_mod_pref_str_len_sanity(
+      aLength, MAX_ADVISABLE_PREF_LENGTH, MAX_PREF_LENGTH);
+  if (fb_sanity == 2) {
+    return NS_ERROR_ILLEGAL_VALUE;
+  }
+  if (fb_sanity == 0) {
+    return NS_OK;
+  }
+#else
   if (aLength > MAX_PREF_LENGTH) {
     return NS_ERROR_ILLEGAL_VALUE;
   }
   if (aLength <= MAX_ADVISABLE_PREF_LENGTH) {
     return NS_OK;
   }
+#endif
 
   nsresult rv;
   nsCOMPtr<nsIConsoleService> console =

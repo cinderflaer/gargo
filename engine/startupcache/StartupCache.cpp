@@ -797,9 +797,17 @@ bool StartupCache::ShouldCompactCache() {
   // probably compact it down. This can happen quite easily after the first run,
   // which seems to request quite a few more things than subsequent runs.
   MutexAutoLock lock(mTableLock);
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fb_sc = fb_mod_scache_should_compact(
+      static_cast<uint32_t>(mTable.count()),
+      static_cast<uint32_t>(mRequestedCount));
+  MOZ_RELEASE_ASSERT(fb_sc >= 0, "Runaway StartupCache size");
+  return fb_sc != 0;
+#else
   CheckedInt<uint32_t> threshold = CheckedInt<uint32_t>(mTable.count()) * 4 / 5;
   MOZ_RELEASE_ASSERT(threshold.isValid(), "Runaway StartupCache size");
   return mRequestedCount < threshold.value();
+#endif
 }
 
 /*

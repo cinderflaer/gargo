@@ -687,10 +687,16 @@ NS_IMETHODIMP nsZipWriter::AlignStoredFiles(uint16_t aAlignSize) {
   nsresult rv;
 
   // Check for range and power of 2.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_zip_align_size_valid(aAlignSize) == 0) {
+    return NS_ERROR_INVALID_ARG;
+  }
+#else
   if (aAlignSize < 2 || aAlignSize > 32768 ||
       (aAlignSize & (aAlignSize - 1)) != 0) {
     return NS_ERROR_INVALID_ARG;
   }
+#endif
 
   for (int i = 0; i < mHeaders.Count(); i++) {
     nsZipHeader* header = mHeaders[i];
