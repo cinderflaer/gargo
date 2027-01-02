@@ -4,6 +4,9 @@
 #include "UtilityProcessImpl.h"
 
 #include "mozilla/GeckoArgs.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #if defined(XP_WIN)
 #  include "nsExceptionHandler.h"
@@ -75,11 +78,20 @@ void UtilityProcessImpl::LoadLibraryOrCrash(LPCWSTR aLib) {
 
 bool UtilityProcessImpl::Init(int aArgc, char* aArgv[]) {
   Maybe<uint64_t> sandboxingKind = geckoargs::sSandboxingKind.Get(aArgc, aArgv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_utilp_has_kind(sandboxingKind.isNothing() ? 1 : 0) == 0) {
+#else
   if (sandboxingKind.isNothing()) {
+#endif
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_utilp_kind_in_range(
+          *sandboxingKind, static_cast<uint64_t>(SandboxingKind::COUNT)) == 0) {
+#else
   if (*sandboxingKind >= SandboxingKind::COUNT) {
+#endif
     return false;
   }
 
@@ -138,11 +150,20 @@ bool UtilityProcessImpl::Init(int aArgc, char* aArgv[]) {
 
   Maybe<const char*> parentBuildID =
       geckoargs::sParentBuildID.Get(aArgc, aArgv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_utilp_has_build_id(parentBuildID.isNothing() ? 1 : 0) == 0) {
+#else
   if (parentBuildID.isNothing()) {
+#endif
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_utilp_prefs_ok(ProcessChild::InitPrefs(aArgc, aArgv) ? 1 : 0) ==
+      0) {
+#else
   if (!ProcessChild::InitPrefs(aArgc, aArgv)) {
+#endif
     return false;
   }
 

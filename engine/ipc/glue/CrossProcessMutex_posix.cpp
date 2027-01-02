@@ -6,6 +6,9 @@
 #include "mozilla/ipc/SharedMemoryHandle.h"
 #include "nsDebug.h"
 #include "nsISupportsImpl.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace {
 
@@ -48,7 +51,11 @@ CrossProcessMutex::CrossProcessMutex(const char*)
 
   MutexData* data = mSharedBuffer.DataAs<MutexData>();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_xpm_has_data(data ? 1 : 0) == 0) {
+#else
   if (!data) {
+#endif
     MOZ_CRASH();
   }
 
@@ -78,7 +85,11 @@ CrossProcessMutex::CrossProcessMutex(CrossProcessMutexHandle aHandle)
   mCount = &(data->mCount);
   int32_t count = (*mCount)++;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_xpm_need_reinit(count) != 0) {
+#else
   if (count == 0) {
+#endif
     // The other side has already let go of their CrossProcessMutex, so now
     // mMutex is garbage. We need to re-initialize it.
     InitMutex(mMutex);
@@ -90,7 +101,11 @@ CrossProcessMutex::CrossProcessMutex(CrossProcessMutexHandle aHandle)
 CrossProcessMutex::~CrossProcessMutex() {
   int32_t count = --(*mCount);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_xpm_need_destroy(count) != 0) {
+#else
   if (count == 0) {
+#endif
     // Nothing can be done if the destroy fails so ignore return code.
     (void)pthread_mutex_destroy(mMutex);
   }
@@ -109,6 +124,15 @@ void CrossProcessMutex::Unlock() {
 }
 
 CrossProcessMutexHandle CrossProcessMutex::CloneHandle() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_xpm_has_buf(mSharedBuffer ? 1 : 0) != 0) {
+    auto handle = mSharedBuffer.Handle().Clone();
+    if (fb_widget_xpm_has_handle(handle ? 1 : 0) == 0) {
+      MOZ_CRASH();
+    }
+    return handle;
+  }
+#else
   if (mSharedBuffer) {
     auto handle = mSharedBuffer.Handle().Clone();
     if (!handle) {
@@ -116,6 +140,7 @@ CrossProcessMutexHandle CrossProcessMutex::CloneHandle() {
     }
     return handle;
   }
+#endif
   return nullptr;
 }
 

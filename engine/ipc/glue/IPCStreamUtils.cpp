@@ -18,6 +18,9 @@
 #include "mozilla/RemoteLazyInputStreamParent.h"
 #include "nsIMIMEInputStream.h"
 #include "nsNetCID.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 
@@ -69,7 +72,11 @@ static bool SerializeLazyInputStream(nsIInputStream* aStream,
     if (NS_FAILED(mimeStream->GetData(getter_AddRefs(dataStream)))) {
       return false;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_ipcsu_has_data_stream(dataStream ? 1 : 0) != 0) {
+#else
     if (dataStream) {
+#endif
       IPCStream data;
       if (!SerializeLazyInputStream(dataStream, data)) {
         return false;
@@ -83,7 +90,11 @@ static bool SerializeLazyInputStream(nsIInputStream* aStream,
 
   RefPtr<RemoteLazyInputStream> lazyStream =
       RemoteLazyInputStream::WrapStream(aStream);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_ipcsu_has_lazy(lazyStream ? 1 : 0) == 0)) {
+#else
   if (NS_WARN_IF(!lazyStream)) {
+#endif
     return false;
   }
 
@@ -97,7 +108,11 @@ static bool SerializeLazyInputStream(nsIInputStream* aStream,
 bool SerializeIPCStream(already_AddRefed<nsIInputStream> aInputStream,
                         IPCStream& aValue, bool aAllowLazy) {
   nsCOMPtr<nsIInputStream> stream(std::move(aInputStream));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_ipcsu_has_stream(stream ? 1 : 0) == 0) {
+#else
   if (!stream) {
+#endif
     MOZ_ASSERT_UNREACHABLE(
         "Use the Maybe<...> overload to serialize optional nsIInputStreams");
     return false;
@@ -105,7 +120,13 @@ bool SerializeIPCStream(already_AddRefed<nsIInputStream> aInputStream,
 
   // When requesting a delayed start stream from the parent process, serialize
   // it as a remote lazy stream to avoid bloating payloads.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_ipcsu_use_lazy(aAllowLazy ? 1 : 0,
+                               (aAllowLazy && XRE_IsParentProcess()) ? 1 : 0) !=
+      0) {
+#else
   if (aAllowLazy && XRE_IsParentProcess()) {
+#endif
     return SerializeLazyInputStream(stream, aValue);
   }
 
@@ -120,7 +141,13 @@ bool SerializeIPCStream(already_AddRefed<nsIInputStream> aInputStream,
 
     MOZ_ASSERT(sizeUsed <= kTooLargeStream);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_ipcsu_type_is_none(
+            static_cast<int32_t>(aValue.stream().type()),
+            static_cast<int32_t>(InputStreamParams::T__None)) != 0) {
+#else
     if (aValue.stream().type() == InputStreamParams::T__None) {
+#endif
       MOZ_CRASH("Serialize failed!");
     }
     return true;
@@ -156,7 +183,11 @@ already_AddRefed<nsIInputStream> DeserializeIPCStream(const IPCStream& aValue) {
 
 already_AddRefed<nsIInputStream> DeserializeIPCStream(
     const Maybe<IPCStream>& aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_ipcsu_is_nothing(aValue.isNothing() ? 1 : 0) != 0) {
+#else
   if (aValue.isNothing()) {
+#endif
     return nullptr;
   }
 

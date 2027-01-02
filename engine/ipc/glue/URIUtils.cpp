@@ -21,6 +21,9 @@
 #include "nsSimpleNestedURI.h"
 #include "nsThreadUtils.h"
 #include "nsIURIMutator.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::ipc;
 
@@ -40,17 +43,31 @@ void SerializeURI(nsIURI* aURI, URIParams& aParams) {
   MOZ_ASSERT(aURI);
 
   nsCOMPtr<nsIIPCSerializableURI> serializable = do_QueryInterface(aURI);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_uriu_has_serializable(serializable ? 1 : 0) == 0) {
+#else
   if (!serializable) {
+#endif
     MOZ_CRASH("URI does not implement nsIIPCSerializableURI!");
   }
   serializable->Serialize(aParams);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_uriu_type_is_none(static_cast<int32_t>(aParams.type()),
+                                  static_cast<int32_t>(URIParams::T__None)) !=
+      0) {
+#else
   if (aParams.type() == URIParams::T__None) {
+#endif
     MOZ_CRASH("Serialize failed!");
   }
 }
 
 void SerializeURI(nsIURI* aURI, Maybe<URIParams>& aParams) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_uriu_has_uri(aURI ? 1 : 0) != 0) {
+#else
   if (aURI) {
+#endif
     URIParams params;
     SerializeURI(aURI, params);
     aParams = Some(std::move(params));
@@ -68,7 +85,12 @@ already_AddRefed<nsIURI> DeserializeURI(const URIParams& aParams) {
       break;
 
     case URIParams::TStandardURLParams:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_uriu_is_substituting(
+              aParams.get_StandardURLParams().isSubstituting() ? 1 : 0) != 0) {
+#else
       if (aParams.get_StandardURLParams().isSubstituting()) {
+#endif
         mutator = new net::SubstitutingURL::Mutator();
       } else {
         mutator = do_CreateInstance(kStandardURLMutatorCID);
@@ -130,7 +152,11 @@ already_AddRefed<nsIURI> DeserializeURI(const URIParams& aParams) {
 already_AddRefed<nsIURI> DeserializeURI(const Maybe<URIParams>& aParams) {
   nsCOMPtr<nsIURI> uri;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_uriu_is_some(aParams.isSome() ? 1 : 0) != 0) {
+#else
   if (aParams.isSome()) {
+#endif
     uri = DeserializeURI(aParams.ref());
   }
 

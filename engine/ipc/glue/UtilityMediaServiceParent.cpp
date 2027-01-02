@@ -23,6 +23,9 @@
 
 #include "mozilla/ipc/UtilityProcessChild.h"
 #include "mozilla/RemoteDecodeUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifdef MOZ_WMF_MEDIA_ENGINE
 #  include "gfxConfig.h"
@@ -128,8 +131,16 @@ UtilityMediaServiceParent::RecvNewContentRemoteMediaManager(
     Endpoint<PRemoteMediaManagerParent>&& aEndpoint,
     const ContentParentId& aParentId) {
   MOZ_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_umsp_create_ok(
+          RemoteMediaManagerParent::CreateForContent(std::move(aEndpoint),
+                                                     aParentId)
+              ? 1
+              : 0) == 0) {
+#else
   if (!RemoteMediaManagerParent::CreateForContent(std::move(aEndpoint),
                                                   aParentId)) {
+#endif
     return IPC_FAIL_NO_REASON(this);
   }
   return IPC_OK();

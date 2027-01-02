@@ -35,6 +35,9 @@
 #include "nsString.h"
 #include "nsXPCOM.h"
 #include "nscore.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -75,7 +78,11 @@ nsresult TextEditor::InsertTextFromTransferable(
       return rv;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_tedt_has_text(stuffToPaste.IsEmpty() ? 1 : 0) != 0) {
+#else
     if (!stuffToPaste.IsEmpty()) {
+#endif
       // Sanitize possible carriage returns in the string to be inserted
       nsContentUtils::PlatformToDOMLineBreaks(stuffToPaste);
 
@@ -113,7 +120,11 @@ nsresult TextEditor::InsertDroppedDataTransferAsAction(
     nsCOMPtr<nsIVariant> data;
     aDataTransfer.GetDataAtNoSecurityCheck(u"text/plain"_ns, i,
                                            getter_AddRefs(data));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_tedt_has_drop_data(data ? 1 : 0) == 0) {
+#else
     if (!data) {
+#endif
       continue;
     }
     // Use nsString to avoid copying its storage to textArray.
@@ -163,7 +174,11 @@ nsresult TextEditor::InsertDroppedDataTransferAsAction(
 nsresult TextEditor::HandlePaste(AutoEditActionDataSetter& /*aEditActionData*/,
                                  nsIClipboard::ClipboardType aClipboardType,
                                  DataTransfer* aDataTransfer) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_tedt_has_doc(GetDocument() ? 1 : 0) == 0)) {
+#else
   if (NS_WARN_IF(!GetDocument())) {
+#endif
     return NS_OK;
   }
 
@@ -202,7 +217,11 @@ nsresult TextEditor::HandlePaste(AutoEditActionDataSetter& /*aEditActionData*/,
   }
 
   // XXX Why don't we check this first?
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tedt_is_modifiable(IsModifiable() ? 1 : 0) == 0) {
+#else
   if (!IsModifiable()) {
+#endif
     return NS_OK;
   }
   rv = InsertTextFromTransferable(transferable);
@@ -228,7 +247,12 @@ nsresult TextEditor::HandlePasteTransferable(
 }
 
 bool TextEditor::CanPaste(nsIClipboard::ClipboardType aClipboardType) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tedt_uncond_clipboard(
+          AreClipboardCommandsUnconditionallyEnabled() ? 1 : 0) != 0) {
+#else
   if (AreClipboardCommandsUnconditionallyEnabled()) {
+#endif
     return true;
   }
 
@@ -254,7 +278,12 @@ bool TextEditor::CanPaste(nsIClipboard::ClipboardType aClipboardType) const {
                                          &haveFlavors);
   NS_WARNING_ASSERTION(NS_SUCCEEDED(rv),
                        "nsIClipboard::HasDataMatchingFlavors() failed");
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_tedt_can_paste_result(NS_SUCCEEDED(rv) ? 1 : 0,
+                                         haveFlavors ? 1 : 0) != 0;
+#else
   return NS_SUCCEEDED(rv) && haveFlavors;
+#endif
 }
 
 bool TextEditor::CanPasteTransferable(nsITransferable* aTransferable) {
@@ -264,7 +293,11 @@ bool TextEditor::CanPasteTransferable(nsITransferable* aTransferable) {
   }
 
   // If |aTransferable| is null, assume that a paste will succeed.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tedt_has_transferable(aTransferable ? 1 : 0) == 0) {
+#else
   if (!aTransferable) {
+#endif
     return true;
   }
 
@@ -272,7 +305,12 @@ bool TextEditor::CanPasteTransferable(nsITransferable* aTransferable) {
   nsresult rv = aTransferable->GetTransferData(kTextMime, getter_AddRefs(data));
   NS_WARNING_ASSERTION(NS_SUCCEEDED(rv),
                        "nsITransferable::GetTransferData(kTextMime) failed");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tedt_has_mime_data(NS_SUCCEEDED(rv) ? 1 : 0,
+                                   data ? 1 : 0) != 0) {
+#else
   if (NS_SUCCEEDED(rv) && data) {
+#endif
     return true;
   }
   rv = aTransferable->GetTransferData(kURLDataMime, getter_AddRefs(data));

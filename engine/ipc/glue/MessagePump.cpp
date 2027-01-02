@@ -21,6 +21,9 @@
 #include "nsTimerImpl.h"
 #include "nsXULAppAPI.h"
 #include "prthread.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using base::TimeTicks;
 using namespace mozilla::ipc;
@@ -90,9 +93,19 @@ void MessagePump::Run(MessagePump::Delegate* aDelegate) {
 
     did_work |= aDelegate->DoDelayedWork(&delayed_work_time_);
 
-    if (did_work && delayed_work_time_.is_null()) mDelayedWorkTimer->Cancel();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_mpump_should_cancel_timer(
+            did_work ? 1 : 0, delayed_work_time_.is_null() ? 1 : 0) != 0)
+#else
+    if (did_work && delayed_work_time_.is_null())
+#endif
+      mDelayedWorkTimer->Cancel();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_mpump_should_break(keep_running_ ? 1 : 0) != 0) break;
+#else
     if (!keep_running_) break;
+#endif
 
     if (did_work) continue;
 
@@ -112,7 +125,11 @@ void MessagePump::Run(MessagePump::Delegate* aDelegate) {
 
 void MessagePump::ScheduleWork() {
   // Make sure the event loop wakes up.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_mpump_has_event_target(mEventTarget ? 1 : 0) != 0) {
+#else
   if (mEventTarget) {
+#endif
     mEventTarget->Dispatch(mDoWorkEvent, NS_DISPATCH_NORMAL);
   } else {
     // Some things (like xpcshell) don't use the app shell and so Run hasn't
@@ -135,7 +152,11 @@ void MessagePump::ScheduleDelayedWork(const base::TimeTicks& aDelayedTime) {
   MOZ_RELEASE_ASSERT((!mEventTarget && NS_IsMainThread()) ||
                      mEventTarget->IsOnCurrentThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_mpump_has_timer(mDelayedWorkTimer ? 1 : 0) == 0) {
+#else
   if (!mDelayedWorkTimer) {
+#endif
     mDelayedWorkTimer = NS_NewTimer();
     if (!mDelayedWorkTimer) {
       // Called before XPCOM has started up? We can't do this correctly.
@@ -145,7 +166,11 @@ void MessagePump::ScheduleDelayedWork(const base::TimeTicks& aDelayedTime) {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_mpump_time_is_set(delayed_work_time_.is_null() ? 1 : 0) != 0) {
+#else
   if (!delayed_work_time_.is_null()) {
+#endif
     mDelayedWorkTimer->Cancel();
   }
 
@@ -223,7 +248,11 @@ nsresult DoWorkRunnable::Cancel() {
 }
 
 void MessagePumpForChildProcess::Run(base::MessagePump::Delegate* aDelegate) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_mpump_is_first_run(mFirstRun ? 1 : 0) != 0) {
+#else
   if (mFirstRun) {
+#endif
     MOZ_ASSERT(aDelegate && !gFirstDelegate);
 #ifdef DEBUG
     gFirstDelegate = aDelegate;

@@ -8,6 +8,9 @@
 #include "mozilla/AppShutdown.h"
 #include "mozilla/dom/ContentParent.h"
 #include "mozilla/gfx/gfxVars.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifdef MOZ_WMF_MEDIA_ENGINE
 #  include "mozilla/StaticPrefs_media.h"
@@ -31,7 +34,11 @@ NS_IMETHODIMP UtilityMediaServiceChildShutdownObserver::Observe(
   MOZ_ASSERT(strcmp(aTopic, "ipc:utility-shutdown") == 0);
 
   nsCOMPtr<nsIObserverService> observerService = services::GetObserverService();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_umsc_has_observer(observerService ? 1 : 0) != 0) {
+#else
   if (observerService) {
+#endif
     observerService->RemoveObserver(this, "ipc:utility-shutdown");
   }
 
@@ -57,7 +64,11 @@ UtilityMediaServiceChild::UtilityMediaServiceChild(SandboxingKind aKind)
 
 nsresult UtilityMediaServiceChild::BindToUtilityProcess(
     RefPtr<UtilityProcessParent> aUtilityParent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_umsc_has_parent(aUtilityParent ? 1 : 0) == 0) {
+#else
   if (!aUtilityParent) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
 
@@ -73,8 +84,16 @@ nsresult UtilityMediaServiceChild::BindToUtilityProcess(
   }
 
   nsTArray<gfx::GfxVarUpdate> updates = gfx::gfxVars::FetchNonDefaultVars();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_umsc_send_ok(
+          aUtilityParent->SendStartUtilityMediaService(
+              std::move(utilityMediaServiceParentEnd), std::move(updates))
+              ? 1
+              : 0) == 0) {
+#else
   if (!aUtilityParent->SendStartUtilityMediaService(
           std::move(utilityMediaServiceParentEnd), std::move(updates))) {
+#endif
     MOZ_ASSERT(false, "StartUtilityMediaService service failure");
     return NS_ERROR_FAILURE;
   }
@@ -103,7 +122,11 @@ void UtilityMediaServiceChild::ActorDestroy(ActorDestroyReason /*aReason*/) {
 void UtilityMediaServiceChild::Bind(
     Endpoint<PUtilityMediaServiceChild>&& aEndpoint) {
   MOZ_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_umsc_bind_ok(aEndpoint.Bind(this) ? 1 : 0) == 0)) {
+#else
   if (NS_WARN_IF(!aEndpoint.Bind(this))) {
+#endif
     MOZ_ASSERT_UNREACHABLE("Failed to bind UtilityMediaServiceChild!");
     return;
   }
@@ -120,7 +143,12 @@ RefPtr<UtilityMediaServiceChild> UtilityMediaServiceChild::GetSingleton(
     SandboxingKind aKind) {
   MOZ_ASSERT(NS_IsMainThread());
   bool shutdown = AppShutdown::IsInOrBeyond(ShutdownPhase::XPCOMWillShutdown);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_umsc_should_create(sAudioDecoderChilds[aKind] ? 1 : 0,
+                                   shutdown ? 1 : 0) != 0) {
+#else
   if (!sAudioDecoderChilds[aKind] && !shutdown) {
+#endif
     sAudioDecoderChilds[aKind] = new UtilityMediaServiceChild(aKind);
   }
   return sAudioDecoderChilds[aKind];
