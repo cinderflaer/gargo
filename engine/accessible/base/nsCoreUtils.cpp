@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsCoreUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "AnchorPositioningUtils.h"
 #include "XULTreeElement.h"
@@ -291,6 +294,29 @@ void nsCoreUtils::ScrollFrameToPoint(nsIFrame* aScrollContainerFrame,
 void nsCoreUtils::ConvertScrollTypeToPercents(uint32_t aScrollType,
                                               AxisScrollParams* aVertical,
                                               AxisScrollParams* aHorizontal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint8_t wy = 0, ny = 0, wx = 0, nx = 0;
+  if (fb_widget_a11y_scroll_type_map(aScrollType, &wy, &ny, &wx, &nx)) {
+    auto mapWhere = [](uint8_t v) {
+      switch (v) {
+        case 0:
+          return WhereToScroll::Start;
+        case 1:
+          return WhereToScroll::End;
+        case 2:
+          return WhereToScroll::Nearest;
+        default:
+          return WhereToScroll::Center;
+      }
+    };
+    auto mapWhen = [](uint8_t v) {
+      return v == 0 ? WhenToScroll::Always : WhenToScroll::IfNotFullyVisible;
+    };
+    *aVertical = AxisScrollParams(mapWhere(wy), mapWhen(ny));
+    *aHorizontal = AxisScrollParams(mapWhere(wx), mapWhen(nx));
+    return;
+  }
+#endif
   WhereToScroll whereY, whereX;
   WhenToScroll whenY, whenX;
   switch (aScrollType) {
@@ -375,10 +401,15 @@ bool nsCoreUtils::IsErrorPage(Document* aDocument) {
   nsAutoCString path;
   uri->GetPathQueryRef(path);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_a11y_is_error_page_path(
+             reinterpret_cast<const uint8_t*>(path.get()), path.Length()) != 0;
+#else
   constexpr auto neterror = "neterror"_ns;
   constexpr auto certerror = "certerror"_ns;
 
   return StringBeginsWith(path, neterror) || StringBeginsWith(path, certerror);
+#endif
 }
 
 PresShell* nsCoreUtils::GetPresShellFor(nsINode* aNode) {

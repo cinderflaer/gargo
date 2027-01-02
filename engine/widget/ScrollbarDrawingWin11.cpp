@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "ScrollbarDrawingWin11.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "Theme.h"
 #include "mozilla/Maybe.h"
@@ -172,6 +175,11 @@ bool ScrollbarDrawingWin11::PaintScrollbarButton(
     return 1.0f;
   }();
   const float horizontalOffset = [&] {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_win11_arrow_h_offset(
+        static_cast<uint8_t>(style), horizontal ? 1u : 0u,
+        aScrollbarKind == ScrollbarKind::VerticalRight ? 1u : 0u);
+#else
     if (style != Style::ThinThumb) {
       return 0.0f;  // Always center it in the rect.
     }
@@ -181,6 +189,7 @@ bool ScrollbarDrawingWin11::PaintScrollbarButton(
       return -0.5f;
     }
     return aScrollbarKind == ScrollbarKind::VerticalRight ? 0.5f : -0.5f;
+#endif
   }();
   const float polygonSize = style == Style::Overlay
                                 ? float(kDefaultWinOverlayScrollbarSize)
@@ -282,6 +291,12 @@ bool ScrollbarDrawingWin11::DoPaintScrollbarThumb(
   //
   // Same calculations apply to other shifts.
   const float shiftInPixels = [&] {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_win11_thumb_shift_px(
+        static_cast<uint8_t>(style), hovered ? 1u : 0u, horizontal ? 1u : 0u,
+        aScrollbarKind == ScrollbarKind::VerticalRight ? 1u : 0u,
+        defaultTrackSize, thumbSizeInPixels);
+#else
     if (style == Style::Overlay) {
       if (hovered) {
         // Keep the center intact.
@@ -302,6 +317,7 @@ bool ScrollbarDrawingWin11::DoPaintScrollbarThumb(
     }
     const bool ltr = aScrollbarKind == ScrollbarKind::VerticalRight;
     return ltr ? (hovered ? 6.0f : 8.0f) : (hovered ? 5.0f : 7.0f);
+#endif
   }();
 
   if (horizontal) {

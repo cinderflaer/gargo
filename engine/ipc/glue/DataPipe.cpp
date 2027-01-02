@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "DataPipe.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "mozilla/AlreadyAddRefed.h"
 #include "mozilla/Assertions.h"
 #include "mozilla/CheckedInt.h"
@@ -217,6 +220,16 @@ void DataPipeLink::OnPortStatusChanged() {
 
         MOZ_LOG(gDataPipeLog, LogLevel::Verbose,
                 ("Got CONSUMED(%u) %s", consumed, Describe(lock).get()));
+#ifdef MOZ_FIREBLOOD_GECKO
+        uint32_t nextAvailable = 0;
+        if (!fb_widget_datapipe_consumed_ok(mAvailable, mCapacity, consumed,
+                                            &nextAvailable)) {
+          NS_WARNING("Illegal bytes consumed message received from peer");
+          SetPeerError(lock, NS_ERROR_UNEXPECTED);
+          return;
+        }
+        mAvailable = nextAvailable;
+#else
         auto newAvailable = CheckedUint32{mAvailable} + consumed;
         if (!newAvailable.isValid() || newAvailable.value() > mCapacity) {
           NS_WARNING("Illegal bytes consumed message received from peer");
@@ -224,6 +237,7 @@ void DataPipeLink::OnPortStatusChanged() {
           return;
         }
         mAvailable = newAvailable.value();
+#endif
         if (!mCallbackClosureOnly) {
           NotifyOnUnlock(lock);
         }
@@ -319,8 +333,14 @@ nsresult DataPipeBase::ProcessSegmentsInternal(
     // buffer which will be used .
     char* start = link->mShmem->DataAs<char>() + link->mOffset;
     char* iter = start;
+#ifdef MOZ_FIREBLOOD_GECKO
+    char* end = start + fb_widget_datapipe_segment_len(
+                            aCount - *aProcessedCount, link->mAvailable,
+                            link->mCapacity, link->mOffset);
+#else
     char* end = start + std::min({aCount - *aProcessedCount, link->mAvailable,
                                   link->mCapacity - link->mOffset});
+#endif
 
     // Record the consumed region from our segment when exiting this scope,
     // telling our peer how many bytes were consumed. Hold on to `mLink` to keep
@@ -335,12 +355,22 @@ nsresult DataPipeBase::ProcessSegmentsInternal(
       link->mProcessingSegment = false;
       uint32_t totalProcessed = iter - start;
       if (totalProcessed > 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        uint32_t nextOffset = 0;
+        uint32_t nextAvailable = 0;
+        MOZ_RELEASE_ASSERT(fb_widget_datapipe_advance(
+            link->mOffset, link->mAvailable, link->mCapacity, totalProcessed,
+            &nextOffset, &nextAvailable));
+        link->mOffset = nextOffset;
+        link->mAvailable = nextAvailable;
+#else
         link->mOffset += totalProcessed;
         MOZ_RELEASE_ASSERT(link->mOffset <= link->mCapacity);
         if (link->mOffset == link->mCapacity) {
           link->mOffset = 0;
         }
         link->mAvailable -= totalProcessed;
+#endif
         link->SendBytesConsumedOnUnlock(lock, totalProcessed);
       }
       MOZ_LOG(gDataPipeLog, LogLevel::Verbose,
@@ -499,7 +529,11 @@ bool DataPipeRead(IPC::MessageReader* aReader, RefPtr<T>* aResult) {
     aReader->FatalError("failed to read DataPipe fields");
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_datapipe_validate_state(capacity, offset, available)) {
+#else
   if (!capacity || offset >= capacity || available > capacity) {
+#endif
     aReader->FatalError("received DataPipe state values are inconsistent");
     return false;
   }

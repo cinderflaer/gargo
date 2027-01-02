@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsNativeTheme.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include <algorithm>
 
@@ -227,8 +230,13 @@ bool nsNativeTheme::QueueAnimatedContentForRefresh(nsIContent* aContent,
   NS_ASSERTION(aMinimumFrameRate <= 1000,
                "aMinimumFrameRate must be less than 1000!");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t timeout =
+      fb_widget_anim_refresh_timeout(mAnimatedContentTimeout, aMinimumFrameRate);
+#else
   uint32_t timeout = 1000 / aMinimumFrameRate;
   timeout = std::min(mAnimatedContentTimeout, timeout);
+#endif
 
   if (!mAnimatedContentTimer) {
     mAnimatedContentTimer = NS_NewTimer();

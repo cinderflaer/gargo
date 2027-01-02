@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "ScrollbarDrawingCocoa.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "mozilla/RelativeLuminanceUtils.h"
 #include "nsIFrame.h"
@@ -109,6 +112,11 @@ static ThumbRect GetThumbRect(const LayoutDeviceRect& aRect,
   //   non-overlay: 6 / 8, overlay non-hovered: 5 / 7, overlay hovered: 7 / 11
   // Note that this is drawn inside the rect of a size as specified by
   // ConfigureScrollbarSize().
+#ifdef MOZ_FIREBLOOD_GECKO
+  float thickness = fb_widget_cocoa_thumb_thickness(
+      aParams.isSmall ? 1u : 0u, aParams.isOverlay ? 1u : 0u,
+      aParams.isRolledOver ? 1u : 0u, aScale);
+#else
   float thickness = aParams.isSmall ? 6.0f : 8.0f;
   if (aParams.isOverlay) {
     thickness -= 1.0f;
@@ -118,6 +126,7 @@ static ThumbRect GetThumbRect(const LayoutDeviceRect& aRect,
   }
 
   thickness *= aScale;
+#endif
 
   // Compute the thumb rect.
   const float outerSpacing =
@@ -161,9 +170,14 @@ static ThumbRect GetThumbRect(const LayoutDeviceRect& aRect,
   // Overlay scrollbars have an additional stroke around the fill.
   if (aParams.isOverlay) {
     // For the default alpha of 128 we want to end up with 48 in the outline.
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint8_t strokeAlpha =
+        fb_widget_cocoa_overlay_stroke_alpha(NS_GET_A(faceColor));
+#else
     constexpr float kAlphaScaling = 48.0f / 128.0f;
     const uint8_t strokeAlpha =
         uint8_t(std::clamp(NS_GET_A(faceColor) * kAlphaScaling, 0.0f, 48.0f));
+#endif
     if (strokeAlpha) {
       strokeOutset = (aParams.isDark ? 0.3f : 0.5f) * aScale;
       strokeWidth = (aParams.isDark ? 0.6f : 0.8f) * aScale;
@@ -186,6 +200,19 @@ static ScrollbarTrackDecorationColors ComputeScrollbarTrackDecorationColors(
     nscolor aTrackColor) {
   ScrollbarTrackDecorationColors result;
   float luminance = RelativeLuminanceUtils::Compute(aTrackColor);
+#ifdef MOZ_FIREBLOOD_GECKO
+  float innerLum = 0.0f;
+  float shadowLum = 0.0f;
+  float outerLum = 0.0f;
+  if (fb_widget_cocoa_track_lum_scales(luminance, &innerLum, &shadowLum,
+                                       &outerLum)) {
+    result.mInnerColor = RelativeLuminanceUtils::Adjust(aTrackColor, innerLum);
+    result.mShadowColor =
+        RelativeLuminanceUtils::Adjust(aTrackColor, shadowLum);
+    result.mOuterColor = RelativeLuminanceUtils::Adjust(aTrackColor, outerLum);
+    return result;
+  }
+#endif
   if (luminance >= 0.5f) {
     result.mInnerColor =
         RelativeLuminanceUtils::Adjust(aTrackColor, luminance * 0.836f);

@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "ScrollbarDrawingGTK.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "mozilla/StaticPrefs_widget.h"
 #include "mozilla/gfx/Helpers.h"
@@ -76,9 +79,14 @@ bool ScrollbarDrawingGTK::DoPaintScrollbarThumb(
   }
 
   {
+#ifdef MOZ_FIREBLOOD_GECKO
+    float factor = fb_widget_gtk_thumb_deflate_factor(
+        StaticPrefs::widget_non_native_theme_gtk_scrollbar_thumb_size());
+#else
     float factor = std::max(
         0.0f,
         1.0f - StaticPrefs::widget_non_native_theme_gtk_scrollbar_thumb_size());
+#endif
     thumbRect.Deflate((horizontal ? thumbRect.height : thumbRect.width) *
                       factor);
   }

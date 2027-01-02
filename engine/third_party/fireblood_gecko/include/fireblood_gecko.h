@@ -12449,6 +12449,76 @@ uint8_t fb_widget_ascii_cap_first_u8(uint8_t ch);
 
 uint8_t fb_widget_chars_ci_eq_ascii(uint32_t c1, uint32_t c2);
 
+/* Wave 9: IPC DataPipe, ScrollbarDrawing{Win11,Cocoa,GTK}, nsCoreUtils, nsNativeTheme (Pure Blood) */
+uint8_t fb_widget_datapipe_consumed_ok(
+    uint32_t available,
+    uint32_t capacity,
+    uint32_t consumed,
+    uint32_t *out_available);
+
+uint32_t fb_widget_datapipe_segment_len(
+    uint32_t remaining,
+    uint32_t available,
+    uint32_t capacity,
+    uint32_t offset);
+
+uint8_t fb_widget_datapipe_advance(
+    uint32_t offset,
+    uint32_t available,
+    uint32_t capacity,
+    uint32_t processed,
+    uint32_t *out_offset,
+    uint32_t *out_available);
+
+uint8_t fb_widget_datapipe_validate_state(
+    uint32_t capacity,
+    uint32_t offset,
+    uint32_t available);
+
+float fb_widget_win11_thumb_shift_px(
+    uint8_t style_kind,
+    uint8_t hovered,
+    uint8_t horizontal,
+    uint8_t vertical_right,
+    float default_track_size,
+    float thumb_size_px);
+
+float fb_widget_win11_arrow_h_offset(
+    uint8_t style_kind,
+    uint8_t horizontal,
+    uint8_t vertical_right);
+
+float fb_widget_cocoa_thumb_thickness(
+    uint8_t is_small,
+    uint8_t is_overlay,
+    uint8_t is_rolled_over,
+    float scale);
+
+uint8_t fb_widget_cocoa_overlay_stroke_alpha(uint8_t face_alpha);
+
+uint8_t fb_widget_cocoa_track_lum_scales(
+    float luminance,
+    float *out_inner,
+    float *out_shadow,
+    float *out_outer);
+
+float fb_widget_gtk_thumb_deflate_factor(float thumb_size_pref);
+
+uint8_t fb_widget_a11y_scroll_type_map(
+    uint32_t scroll_type,
+    uint8_t *out_wy,
+    uint8_t *out_ny,
+    uint8_t *out_wx,
+    uint8_t *out_nx);
+
+uint8_t fb_widget_a11y_is_error_page_path(
+    const uint8_t *path_ptr,
+    uint64_t len);
+
+uint32_t fb_widget_anim_refresh_timeout(
+    uint32_t current_timeout,
+    uint32_t min_frame_rate);
+
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(
     const uint8_t *host_ptr,
