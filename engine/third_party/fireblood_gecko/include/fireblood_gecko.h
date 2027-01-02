@@ -23512,6 +23512,57 @@ uint8_t fb_widget_hedh2_handle_cur_forget_caret(uint8_t has_caret, uint8_t edita
 uint8_t fb_widget_hedh2_handle_cur_strip_inline(uint8_t valid_in_doc, uint8_t plaintext_only, uint8_t removable);
 uint8_t fb_widget_hedh2_del_other_is_prev(int32_t dir, int32_t e_prev);
 uint8_t fb_widget_hedh2_handle_cur_use_suggested(uint8_t handled, uint8_t has_caret, uint8_t may_del_collapsed);
+/* Wave 66: HTMLEditorDeleteHandler part 3 (50 exports — 1,852 fb_widget_*) */
+uint8_t fb_widget_hedh3_del_cur_need_pad(uint8_t is_del_sel, uint8_t valid_in_doc);
+uint8_t fb_widget_hedh3_comp_nc_need_ext_one(uint32_t len);
+uint8_t fb_widget_hedh3_comp_nc_same_cont(uint8_t eq);
+int32_t fb_widget_hedh3_comp_nc_cite_dir(uint8_t has_start, uint8_t has_end, int32_t cur_dir, int32_t e_next, int32_t e_prev);
+uint8_t fb_widget_hedh3_handle_nc_caret_start(uint8_t is_backspace, uint8_t did_del_empty, uint8_t is_drop, uint8_t is_del_drag);
+uint8_t fb_widget_hedh3_handle_nc_need_check_ed(uint8_t not_pos, uint8_t obs_devtools, uint8_t first_ed);
+int32_t fb_widget_hedh3_handle_nc_strip(int32_t orig_strip, int32_t e_strip, int32_t e_no_strip, uint8_t plaintext_only);
+uint8_t fb_widget_hedh3_handle_nc_not_content(uint8_t start_content, uint8_t end_content);
+uint8_t fb_widget_hedh3_prep_nc_same_or_null(uint8_t same_ptr, uint8_t has_left, uint8_t has_right);
+uint8_t fb_widget_hedh3_prep_nc_can_join_same_parent(uint8_t same_parent, uint8_t can_join, uint8_t is_p_li_h);
+uint8_t fb_widget_hedh3_prep_nc_br_diff_block(uint8_t other_bb, uint8_t same_block);
+uint8_t fb_widget_hedh3_prep_nc_complete_del(uint8_t eq_or_before);
+uint32_t fb_widget_hedh3_del_cont_use_left(uint8_t has_left, uint8_t has_right);
+uint8_t fb_widget_hedh3_del_cont_caret_start(uint8_t is_backspace, uint8_t did_del_empty, uint8_t is_drop, uint8_t is_del_drag);
+uint8_t fb_widget_hedh3_join_same_bs_in_right(uint8_t was_collapsed, uint8_t is_backspace);
+uint8_t fb_widget_hedh3_join_same_parent_bad(uint8_t has_left_p, uint8_t has_right_p, uint8_t same_p);
+uint8_t fb_widget_hedh3_join_same_start_bad(uint8_t is_set, uint8_t in_doc);
+uint8_t fb_widget_hedh3_join_same_prev_text_ok(uint8_t editable, uint8_t in_chars);
+uint8_t fb_widget_hedh3_keep_table_put_start(int32_t put_caret, int32_t start_val);
+uint8_t fb_widget_hedh3_needs_join_after_del(int32_t mode, int32_t nc_mode);
+uint8_t fb_widget_hedh3_del_txt_collapsed(uint8_t collapsed);
+uint8_t fb_widget_hedh3_del_txt_after_invalid(uint8_t has_next, uint8_t same_parent, uint8_t in_doc);
+uint8_t fb_widget_hedh3_del_txt_whole_same(uint8_t at_start, uint8_t at_end);
+uint8_t fb_widget_hedh3_del_txt_skip_start(uint8_t in_text, uint8_t at_end);
+uint8_t fb_widget_hedh3_del_txt_skip_end(uint8_t in_text, uint8_t at_start);
+uint8_t fb_widget_hedh3_del_txt_neither_handled(uint8_t start_h, uint8_t end_h);
+uint32_t fb_widget_hedh3_del_txt_len_diff(uint32_t end_off, uint32_t start_off);
+uint8_t fb_widget_hedh3_del_txt_put_end(int32_t put_caret, int32_t end_val);
+uint8_t fb_widget_hedh3_most_dist_bb_crossable(uint8_t reached_cur_bb, uint8_t removable, uint8_t is_host, uint8_t is_limiter, uint8_t is_doc_elem, uint8_t is_table);
+uint8_t fb_widget_hedh3_ext_nc_wrong_mode(int32_t mode, int32_t prev_lines_mode);
+uint8_t fb_widget_hedh3_ext_nc_preserve_end(uint8_t for_target, uint8_t may_del);
+uint8_t fb_widget_hedh3_ext_nc_bad_block(uint8_t is_ok, uint8_t has_block);
+uint8_t fb_widget_hedh3_ext_nc_prev_is_lb(uint8_t is_br, uint8_t is_pre_lb);
+uint8_t fb_widget_hedh3_ext_nc_match_empty_line(uint8_t prev_lb, uint8_t next_other_bb, uint8_t same_block);
+uint8_t fb_widget_hedh3_ext_nc_scan_stop(uint8_t reached_bb, uint8_t reached_host_bb);
+uint8_t fb_widget_hedh3_ext_nc_set_common_end(uint8_t has_common, uint8_t right_in_common);
+uint8_t fb_widget_hedh3_ext_nc_for_target_ranges(int32_t mode, int32_t target_mode);
+uint8_t fb_widget_hedh3_del_txt_same_cont(uint8_t in_text, uint8_t same_cont);
+uint8_t fb_widget_hedh3_del_txt_start_whole(uint8_t at_start);
+uint8_t fb_widget_hedh3_del_txt_end_whole(uint8_t at_end);
+uint32_t fb_widget_hedh3_del_txt_end_rem(uint32_t total_len, uint32_t start_off);
+uint8_t fb_widget_hedh3_keep_table_is_err_destr(int32_t err, int32_t destr);
+uint8_t fb_widget_hedh3_join_same_empty_right(uint8_t has_parent);
+uint8_t fb_widget_hedh3_join_same_end_moved(uint8_t eq);
+uint8_t fb_widget_hedh3_del_cont_err_destr(int32_t err, int32_t destr);
+uint8_t fb_widget_hedh3_del_cont_not_collapsed(uint8_t collapsed);
+uint8_t fb_widget_hedh3_comp_nc_ext_changed(uint8_t eq);
+uint8_t fb_widget_hedh3_comp_nc_skip_mail(uint8_t is_plain_mail);
+uint8_t fb_widget_hedh3_handle_nc_range_empty(uint32_t len);
+uint8_t fb_widget_hedh3_handle_nc_skip_plain_mail(uint8_t is_plain_mail);
 
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(
