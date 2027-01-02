@@ -22,6 +22,9 @@
 #include "nsIFrame.h"
 #include "nsLayoutUtils.h"
 #include "nsPlaceholderFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 using namespace dom;
@@ -145,6 +148,17 @@ nsAutoString AccessibleCaret::AppearanceString(Appearance aAppearance) {
 bool AccessibleCaret::Intersects(const AccessibleCaret& aCaret) const {
   MOZ_ASSERT(mPresShell == aCaret.mPresShell);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool visA = IsVisuallyVisible();
+  const bool visB = aCaret.IsVisuallyVisible();
+  const bool rectsHit =
+      visA && visB &&
+      nsLayoutUtils::GetRectRelativeToFrame(&CaretElement(), RootFrame())
+          .Intersects(nsLayoutUtils::GetRectRelativeToFrame(
+              &aCaret.CaretElement(), RootFrame()));
+  return fb_gfx_acaret_intersects(visA ? 1 : 0, visB ? 1 : 0,
+                                  rectsHit ? 1 : 0) != 0;
+#else
   if (!IsVisuallyVisible() || !aCaret.IsVisuallyVisible()) {
     return false;
   }
@@ -154,10 +168,27 @@ bool AccessibleCaret::Intersects(const AccessibleCaret& aCaret) const {
   nsRect rhsRect = nsLayoutUtils::GetRectRelativeToFrame(&aCaret.CaretElement(),
                                                          RootFrame());
   return rect.Intersects(rhsRect);
+#endif
 }
 
 bool AccessibleCaret::Contains(const nsPoint& aPoint,
                                TouchArea aTouchArea) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool visible = IsVisuallyVisible();
+  if (!visible) {
+    return fb_gfx_acaret_contains(0, 0, 0, 0) != 0;
+  }
+  nsRect textOverlayRect =
+      nsLayoutUtils::GetRectRelativeToFrame(TextOverlayElement(), RootFrame());
+  nsRect caretImageRect =
+      nsLayoutUtils::GetRectRelativeToFrame(CaretImageElement(), RootFrame());
+  const bool isImgArea = aTouchArea == TouchArea::CaretImage;
+  MOZ_ASSERT(isImgArea || aTouchArea == TouchArea::Full,
+             "Unexpected TouchArea type!");
+  return fb_gfx_acaret_contains(
+             1, isImgArea ? 1 : 0, caretImageRect.Contains(aPoint) ? 1 : 0,
+             textOverlayRect.Contains(aPoint) ? 1 : 0) != 0;
+#else
   if (!IsVisuallyVisible()) {
     return false;
   }
@@ -173,6 +204,7 @@ bool AccessibleCaret::Contains(const nsPoint& aPoint,
 
   MOZ_ASSERT(aTouchArea == TouchArea::Full, "Unexpected TouchArea type!");
   return textOverlayRect.Contains(aPoint) || caretImageRect.Contains(aPoint);
+#endif
 }
 
 void AccessibleCaret::EnsureApzAware() {
@@ -274,9 +306,17 @@ AccessibleCaret::PositionChangedResult AccessibleCaret::SetPosition(
   mImaginaryCaretRect = imaginaryCaretRectInFrame;
   nsLayoutUtils::TransformRect(aFrame, RootFrame(), mImaginaryCaretRect);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t posCode =
+      fb_gfx_acaret_pos_result(isSamePosition ? 1 : 0, isSameZoomLevel ? 1 : 0);
+  if (posCode == 0) {
+    return PositionChangedResult::NotChanged;
+  }
+#else
   if (isSamePosition && isSameZoomLevel) {
     return PositionChangedResult::NotChanged;
   }
+#endif
 
   mImaginaryCaretRectInContainerFrame = imaginaryCaretRectInContainerFrame;
   mImaginaryCaretReferenceFrame = aFrame;
@@ -284,8 +324,13 @@ AccessibleCaret::PositionChangedResult AccessibleCaret::SetPosition(
 
   SetCaretElementStyle(imaginaryCaretRectInContainerFrame, mZoomLevel);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return posCode == 2 ? PositionChangedResult::Zoom
+                      : PositionChangedResult::Position;
+#else
   return isSamePosition ? PositionChangedResult::Zoom
                         : PositionChangedResult::Position;
+#endif
 }
 
 nsIFrame* AccessibleCaret::RootFrame() const {
@@ -357,7 +402,11 @@ float AccessibleCaret::GetZoomLevel() {
   // Pinch-zoom on fennec.
   float resolution = mPresShell->GetCumulativeResolution();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_acaret_zoom_level(fullZoom, resolution);
+#else
   return fullZoom * resolution;
+#endif
 }
 
 }  // namespace mozilla

@@ -15,6 +15,9 @@
 #include "nsIContent.h"
 #include "nsServiceManagerUtils.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using mozilla::dom::InspectorUtils;
 
@@ -147,11 +150,18 @@ inDeepTreeWalker::SetCurrentNode(nsINode* aCurrentNode) {
 
   // If Document nodes are skipped by the walk, we should not allow one to set
   // one as the current node either.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_dtw_should_skip_doc(mShowDocumentsAsNodes ? 1 : 0,
+                                 aCurrentNode->IsDocument() ? 1 : 0) != 0) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (!mShowDocumentsAsNodes) {
     if (aCurrentNode->IsDocument()) {
       return NS_ERROR_FAILURE;
     }
   }
+#endif
 
   // We want to store the original state so in case of error
   // we can restore that.
@@ -214,7 +224,12 @@ nsresult inDeepTreeWalker::EdgeChild(nsINode** _retval, bool aFront) {
     return NS_OK;
   }
   mSiblings = std::move(children);
+#ifdef MOZ_FIREBLOOD_GECKO
+  mCurrentIndex = fb_gfx_dtw_edge_index(aFront ? 1 : 0,
+                                        static_cast<uint32_t>(mSiblings.Length()));
+#else
   mCurrentIndex = aFront ? 0 : mSiblings.Length() - 1;
+#endif
   mCurrentNode = mSiblings.ElementAt(mCurrentIndex);
   NS_ADDREF(*_retval = mCurrentNode);
   return NS_OK;
@@ -233,7 +248,11 @@ inDeepTreeWalker::LastChild(nsINode** _retval) {
 NS_IMETHODIMP
 inDeepTreeWalker::PreviousSibling(nsINode** _retval) {
   *_retval = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_dtw_can_prev_sib(mCurrentNode ? 1 : 0, mCurrentIndex) == 0) {
+#else
   if (!mCurrentNode || mCurrentIndex < 1) {
+#endif
     return NS_OK;
   }
 
@@ -246,7 +265,12 @@ inDeepTreeWalker::PreviousSibling(nsINode** _retval) {
 NS_IMETHODIMP
 inDeepTreeWalker::NextSibling(nsINode** _retval) {
   *_retval = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_dtw_can_next_sib(mCurrentNode ? 1 : 0, mCurrentIndex,
+                              static_cast<int32_t>(mSiblings.Length())) == 0) {
+#else
   if (!mCurrentNode || mCurrentIndex + 1 >= (int32_t)mSiblings.Length()) {
+#endif
     return NS_OK;
   }
 

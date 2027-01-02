@@ -19,6 +19,9 @@
 #include "nsQueryObject.h"
 #include "nsString.h"
 #include "nsStyledElement.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -31,9 +34,22 @@ bool IsValidListItem(const CSSPropertyId& aPropertyId, const nsACString& aText,
   RefPtr<StyleLockedDeclarationBlock> block =
       Servo_DeclarationBlock_Parse(&aPropertyId, &aText, aURLExtraData)
           .Consume();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_spm_is_valid_list_item(
+             block ? 1 : 0,
+             (block && Servo_DeclarationBlock_HasCSSWideKeyword(
+                           block, aPropertyId.mId))
+                 ? 1
+                 : 0,
+             (block && Servo_DeclarationBlock_HasUnparsedValue(
+                           block, aPropertyId.mId))
+                 ? 1
+                 : 0) != 0;
+#else
   return block &&
          !Servo_DeclarationBlock_HasCSSWideKeyword(block, aPropertyId.mId) &&
          !Servo_DeclarationBlock_HasUnparsedValue(block, aPropertyId.mId);
+#endif
 }
 
 template <typename Source>
@@ -136,7 +152,14 @@ void StylePropertyMap::SetOrAppend(
     cssText.Append(aValue);
   };
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool requiresListValued =
+      fb_gfx_spm_requires_list_valued(
+          aMode == Mode::Append ? 1 : 0,
+          static_cast<uint32_t>(aValues.Length())) != 0;
+#else
   const bool requiresListValued = aMode == Mode::Append || aValues.Length() > 1;
+#endif
   if (requiresListValued) {
     if (propertyId.IsCustom()) {
       return aRv.ThrowTypeError("Custom properties are not list-valued: "_ns +

@@ -16,6 +16,9 @@
 #include "nsIGfxInfo.h"
 #include "nsPrintfCString.h"
 #include "nsXULAppAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef XP_WIN
 #  include "mozilla/gfx/DeviceManagerDx.h"
@@ -36,8 +39,15 @@ void gfxConfigManager::Init() {
       StaticPrefs::gfx_webrender_compositor_force_enabled_AtStartup();
   mWrForcePartialPresent =
       StaticPrefs::gfx_webrender_force_partial_present_AtStartup();
+#ifdef MOZ_FIREBLOOD_GECKO
+  mWrPartialPresent =
+      fb_gfx_gfxcm_wr_partial_enabled(
+          StaticPrefs::gfx_webrender_max_partial_present_rects_AtStartup()) !=
+      0;
+#else
   mWrPartialPresent =
       StaticPrefs::gfx_webrender_max_partial_present_rects_AtStartup() > 0;
+#endif
   EmplaceUserPref(StaticPrefs::GetPrefName_gfx_webrender_program_binary_disk(),
                   mWrShaderCache);
   mWrOptimizedShaders =
@@ -172,8 +182,15 @@ void gfxConfigManager::ConfigureWebRender() {
   // for avoiding a problem like Bug 1618370.
   // XXX Is there a better check for Bug 1618370?
   // Skip this restriction when the layer compositor is enabled.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gfxcm_should_disable_no_stretch(
+          mWrLayerCompositorEnabled ? 1 : 0,
+          mHwStretchingSupport.IsFullySupported() ? 1 : 0,
+          mScaledResolution ? 1 : 0) != 0) {
+#else
   if (!mWrLayerCompositorEnabled && !mHwStretchingSupport.IsFullySupported() &&
       mScaledResolution) {
+#endif
     nsPrintfCString failureId(
         "FEATURE_FAILURE_NO_HARDWARE_STRETCHING_B%uW%uF%uN%uE%u",
         mHwStretchingSupport.mBoth, mHwStretchingSupport.mWindowOnly,
@@ -254,6 +271,16 @@ void gfxConfigManager::ConfigureWebRender() {
                              mFeatureWrAngle->GetFailureId());
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gfxcm_should_block_wr_hw(mFeatureWr->IsEnabled() ? 1 : 0,
+                                      mDisableHwCompositingNoWr ? 1 : 0,
+                                      mFeatureHwCompositing->IsEnabled() ? 1
+                                                                         : 0) !=
+      0) {
+    mFeatureHwCompositing->Disable(FeatureStatus::Blocked,
+                                   "Acceleration blocked by platform", ""_ns);
+  }
+#else
   if (!mFeatureWr->IsEnabled() && mDisableHwCompositingNoWr) {
     if (mFeatureHwCompositing->IsEnabled()) {
       // Hardware compositing should be disabled by default if we aren't using
@@ -264,6 +291,7 @@ void gfxConfigManager::ConfigureWebRender() {
                                      "Acceleration blocked by platform", ""_ns);
     }
   }
+#endif
 
   mFeatureWrDComp->EnableByDefault();
 

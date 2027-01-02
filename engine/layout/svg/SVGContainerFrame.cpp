@@ -15,6 +15,9 @@
 #include "mozilla/SVGUtils.h"
 #include "mozilla/dom/SVGElement.h"
 #include "nsCSSFrameConstructor.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 using namespace mozilla::image;
@@ -63,7 +66,12 @@ void SVGContainerFrame::InsertFrames(ChildListID aListID, nsIFrame* aPrevFrame,
 }
 
 bool SVGContainerFrame::ComputeCustomOverflow(OverflowAreas& aOverflowAreas) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_svgcf_is_nondisplay_skip(
+          HasAnyStateBits(NS_FRAME_IS_NONDISPLAY) ? 1 : 0) != 0) {
+#else
   if (HasAnyStateBits(NS_FRAME_IS_NONDISPLAY)) {
+#endif
     // We don't maintain overflow rects.
     // XXX It would have be better if the restyle request hadn't even happened.
     return false;
@@ -96,7 +104,12 @@ bool SVGContainerFrame::ComputeCustomOverflow(OverflowAreas& aOverflowAreas) {
  */
 /* static */
 void SVGContainerFrame::ReflowSVGNonDisplayText(nsIFrame* aContainer) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_svgcf_should_reflow_svg_text(
+          aContainer->HasAnyStateBits(NS_FRAME_IS_DIRTY) ? 1 : 0) == 0) {
+#else
   if (!aContainer->HasAnyStateBits(NS_FRAME_IS_DIRTY)) {
+#endif
     return;
   }
   MOZ_ASSERT(aContainer->HasAnyStateBits(NS_FRAME_IS_NONDISPLAY) ||
@@ -152,8 +165,16 @@ void SVGDisplayContainerFrame::InsertFrames(
 
   // If we are not a non-display SVG frame and we do not have a bounds update
   // pending, then we need to schedule one for our new children:
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_svgcf_should_schedule_bounds(
+          HasAnyStateBits(NS_FRAME_IS_DIRTY | NS_FRAME_HAS_DIRTY_CHILDREN |
+                          NS_FRAME_IS_NONDISPLAY)
+              ? 1
+              : 0) != 0) {
+#else
   if (!HasAnyStateBits(NS_FRAME_IS_DIRTY | NS_FRAME_HAS_DIRTY_CHILDREN |
                        NS_FRAME_IS_NONDISPLAY)) {
+#endif
     for (nsIFrame* kid = firstNewFrame; kid != nextFrame;
          kid = kid->GetNextSibling()) {
       ISVGDisplayableFrame* SVGFrame = do_QueryFrame(kid);

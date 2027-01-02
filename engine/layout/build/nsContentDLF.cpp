@@ -22,6 +22,9 @@
 #include "nsNetUtil.h"
 #include "nsNodeInfoManager.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 // Factory code for creating variations on html documents
 
@@ -179,11 +182,21 @@ nsContentDLF::CreateInstance(const char* aCommand, nsIChannel* aChannel,
     // text/plain.
     nsAutoCString type;
     (void)viewSourceChannel->GetOriginalContentType(type);
+#ifdef MOZ_FIREBLOOD_GECKO
+    bool knownType =
+        fb_gfx_cdlf_is_known_view_source(
+            !type.EqualsLiteral(VIEWSOURCE_CONTENT_TYPE) ? 1 : 0,
+            IsTypeInList(type, gHTMLTypes) ? 1 : 0,
+            nsContentUtils::IsPlainTextType(type) ? 1 : 0,
+            IsTypeInList(type, gXMLTypes) ? 1 : 0,
+            IsTypeInList(type, gSVGTypes) ? 1 : 0) != 0;
+#else
     bool knownType = (!type.EqualsLiteral(VIEWSOURCE_CONTENT_TYPE) &&
                       IsTypeInList(type, gHTMLTypes)) ||
                      nsContentUtils::IsPlainTextType(type) ||
                      IsTypeInList(type, gXMLTypes) ||
                      IsTypeInList(type, gSVGTypes);
+#endif
 
     if (knownType) {
       viewSourceChannel->SetContentType(type);
@@ -291,7 +304,12 @@ already_AddRefed<Document> nsContentDLF::CreateBlankDocument(
 
   // blat in the structure
   NS_ASSERTION(blankDoc->GetChildCount() == 0, "Shouldn't have children");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cdlf_is_doc_ready(htmlElement ? 1 : 0, headElement ? 1 : 0,
+                               bodyElement ? 1 : 0) == 0) {
+#else
   if (!htmlElement || !headElement || !bodyElement) {
+#endif
     return nullptr;
   }
 

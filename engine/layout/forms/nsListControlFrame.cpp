@@ -20,6 +20,9 @@
 #include "nsGkAtoms.h"
 #include "nsLayoutUtils.h"
 #include "nscore.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -179,8 +182,16 @@ void nsListControlFrame::Reflow(nsPresContext* aPresContext,
   // reflow is already happening at the right block size):
   bool autoBSize = (aReflowInput.ComputedBSize() == NS_UNCONSTRAINEDSIZE);
   Maybe<nscoord> containBSize = ContainIntrinsicBSize(NS_UNCONSTRAINEDSIZE);
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool usingContainBSize =
+      fb_gfx_lcf_should_use_contain_bsize(
+          autoBSize ? 1 : 0, containBSize ? 1 : 0,
+          (containBSize && *containBSize != NS_UNCONSTRAINEDSIZE) ? 1 : 0) !=
+      0;
+#else
   bool usingContainBSize =
       autoBSize && containBSize && *containBSize != NS_UNCONSTRAINEDSIZE;
+#endif
 
   mMightNeedSecondPass = [&] {
     if (!autoBSize) {
@@ -243,12 +254,17 @@ void nsListControlFrame::Reflow(nsPresContext* aPresContext,
       //  Also note that we can't use BSizeOfARow() here because that
       // just uses a cached value that we didn't compute.
       nscoord rowBSize = CalcBSizeOfARow();
+#ifdef MOZ_FIREBLOOD_GECKO
+      mNumDisplayRows =
+          fb_gfx_lcf_display_rows(state.ComputedBSize(), rowBSize);
+#else
       if (rowBSize == 0) {
         // Just pick something
         mNumDisplayRows = 1;
       } else {
         mNumDisplayRows = std::max(1, state.ComputedBSize() / rowBSize);
       }
+#endif
     }
 
     return;
@@ -367,14 +383,23 @@ nscoord nsListControlFrame::CalcIntrinsicBSize(nscoord aBSizeOfARow,
                                                int32_t aNumberOfOptions) {
   if (Style()->StyleUIReset()->mFieldSizing == StyleFieldSizing::Content) {
     int32_t length = GetNumberOfRows();
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_lcf_intrinsic_bsize(length, aBSizeOfARow);
+#else
     return length * aBSizeOfARow;
+#endif
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mNumDisplayRows = fb_gfx_lcf_fallback_display_rows(Select().Size());
+  return fb_gfx_lcf_intrinsic_bsize(mNumDisplayRows, aBSizeOfARow);
+#else
   mNumDisplayRows = Select().Size();
   if (mNumDisplayRows < 1) {
     mNumDisplayRows = 4;
   }
   return mNumDisplayRows * aBSizeOfARow;
+#endif
 }
 
 void nsListControlFrame::ScrollToFrame(dom::HTMLOptionElement& aOptElement) {

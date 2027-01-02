@@ -21,6 +21,9 @@
 #include "nsContentUtils.h"
 #include "nsCycleCollectionParticipant.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -191,7 +194,11 @@ RefPtr<CSSStyleValue> CSSStyleValue::ParseStyleValue(
     nsTArray<RefPtr<CSSStyleValue>>* aStyleValues, ErrorResult& aRv) {
   // Step 2.
   NonCustomCSSPropertyId id = nsCSSProps::LookupProperty(aProperty);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_csssv_is_unknown_prop(id == eCSSProperty_UNKNOWN ? 1 : 0) != 0) {
+#else
   if (id == eCSSProperty_UNKNOWN) {
+#endif
     aRv.ThrowTypeError("Invalid property "_ns + aProperty);
     return nullptr;
   }
@@ -231,27 +238,63 @@ RefPtr<CSSStyleValue> CSSStyleValue::ParseStyleValue(
 }
 
 bool CSSStyleValue::IsCSSUnsupportedValue() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_csssv_is_type(
+             static_cast<int32_t>(mStyleValueType),
+             static_cast<int32_t>(StyleValueType::UnsupportedValue)) != 0;
+#else
   return mStyleValueType == StyleValueType::UnsupportedValue;
+#endif
 }
 
 bool CSSStyleValue::IsCSSUnparsedValue() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_csssv_is_type(
+             static_cast<int32_t>(mStyleValueType),
+             static_cast<int32_t>(StyleValueType::UnparsedValue)) != 0;
+#else
   return mStyleValueType == StyleValueType::UnparsedValue;
+#endif
 }
 
 bool CSSStyleValue::IsCSSKeywordValue() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_csssv_is_type(
+             static_cast<int32_t>(mStyleValueType),
+             static_cast<int32_t>(StyleValueType::KeywordValue)) != 0;
+#else
   return mStyleValueType == StyleValueType::KeywordValue;
+#endif
 }
 
 bool CSSStyleValue::IsCSSNumericValue() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_csssv_is_type(
+             static_cast<int32_t>(mStyleValueType),
+             static_cast<int32_t>(StyleValueType::NumericValue)) != 0;
+#else
   return mStyleValueType == StyleValueType::NumericValue;
+#endif
 }
 
 bool CSSStyleValue::IsCSSTransformValue() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_csssv_is_type(
+             static_cast<int32_t>(mStyleValueType),
+             static_cast<int32_t>(StyleValueType::TransformValue)) != 0;
+#else
   return mStyleValueType == StyleValueType::TransformValue;
+#endif
 }
 
 bool CSSStyleValue::IsCSSImageValue() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_csssv_is_type(
+             static_cast<int32_t>(mStyleValueType),
+             static_cast<int32_t>(StyleValueType::ImageValue)) != 0;
+#else
   return mStyleValueType == StyleValueType::ImageValue;
+#endif
 }
 
 void CSSStyleValue::ToCssTextWithProperty(const CSSPropertyId& aPropertyId,

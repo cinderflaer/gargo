@@ -20,6 +20,9 @@
 #include "nsNetUtil.h"
 #include "nsStreamUtils.h"
 #include "nsURLHelper.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::image {
 
@@ -274,7 +277,11 @@ RemoteImageProtocolHandler::GetImageSurface(imgIContainer* aContainer,
                          imgIContainer::FLAG_HIGH_QUALITY_SCALING;
 
   gfx::IntSize size = aSize;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_riph_can_stretch(aStretch ? 1 : 0, size.IsEmpty() ? 1 : 0) == 0) {
+#else
   if (aStretch && size.IsEmpty()) {
+#endif
     NS_ERROR("Can't stretch without a desired image size");
     return nullptr;
   }
@@ -292,10 +299,19 @@ RemoteImageProtocolHandler::GetImageSurface(imgIContainer* aContainer,
       // intrinsic ratio but no intrinsic size.
       AspectRatio ratio = aContainer->GetIntrinsicRatio();
       if (ratio) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        auto finalMaxWidth = fb_gfx_riph_clamp_max_dim(
+            size.Width(), intrinsicSize.mWidth.isSome() ? 1 : 0,
+            intrinsicSize.mWidth.valueOr(0));
+        auto finalMaxHeight = fb_gfx_riph_clamp_max_dim(
+            size.Height(), intrinsicSize.mHeight.isSome() ? 1 : 0,
+            intrinsicSize.mHeight.valueOr(0));
+#else
         auto finalMaxWidth =
             std::min(size.Width(), intrinsicSize.mWidth.valueOr(size.Width()));
         auto finalMaxHeight = std::min(
             size.Height(), intrinsicSize.mHeight.valueOr(size.Height()));
+#endif
         auto sizeAtMaxWidth = ImageIntSize::Ceil(
             finalMaxWidth, ratio.Inverted().ApplyToFloat(finalMaxWidth));
         auto sizeAtMaxHeight = ImageIntSize::Ceil(
@@ -338,7 +354,13 @@ RemoteImageProtocolHandler::GetImageSurface(imgIContainer* aContainer,
 
   RefPtr<gfx::SourceSurface> surface =
       aContainer->GetFrameAtSize(size, imgIContainer::FRAME_FIRST, kFlags);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_riph_needs_scale(
+          surface ? 1 : 0,
+          (surface && surface->GetSize() != size) ? 1 : 0) != 0) {
+#else
   if (surface && surface->GetSize() != size) {
+#endif
     surface = gfxUtils::ScaleSourceSurface(*surface, size);
   }
 

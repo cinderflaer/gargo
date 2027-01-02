@@ -15967,6 +15967,47 @@ int32_t fb_gfx_sssc_parent_ready(uint32_t pending_after, int32_t being_parsed);
 int32_t fb_gfx_tcf_internal_padding(int32_t char_max_adv, int32_t char_w, int32_t px1, int32_t px4);
 int32_t fb_gfx_tcf_should_calc_fixed_bsize(int32_t is_unconstrained, int32_t is_content_sized);
 int32_t fb_gfx_tcf_clamp_baseline(int32_t baseline, int32_t bsize);
+/* Wave 33 gfx/image/layout zero-alloc O(1) Pure-Blood exports (702..741 -> 741 total) */
+int32_t fb_gfx_gfxcfg_use_fallback(uint64_t bits, uint32_t idx);
+uint64_t fb_gfx_gfxcfg_set_fallback_bit(uint64_t bits, uint32_t idx);
+int32_t fb_gfx_gfxcm_wr_partial_enabled(int32_t max_rects);
+int32_t fb_gfx_gfxcm_should_block_wr_hw(int32_t wr_enabled, int32_t disable_no_wr, int32_t hw_enabled);
+int32_t fb_gfx_gfxcm_should_disable_no_stretch(int32_t layer_comp, int32_t fully_supported, int32_t scaled_res);
+int32_t fb_gfx_iff_has_kind_bit(uint32_t kind, uint32_t bit);
+int32_t fb_gfx_iff_is_nonlocal_user_font(int32_t is_user, int32_t is_local);
+uint32_t fb_gfx_iff_tag_char(uint32_t tag, uint32_t shift);
+int32_t fb_gfx_dtw_edge_index(int32_t is_front, uint32_t len);
+int32_t fb_gfx_dtw_can_prev_sib(int32_t has_cur, int32_t cur_idx);
+int32_t fb_gfx_dtw_can_next_sib(int32_t has_cur, int32_t cur_idx, int32_t len);
+int32_t fb_gfx_dtw_should_skip_doc(int32_t show_docs, int32_t is_doc);
+int32_t fb_gfx_cdlf_is_known_view_source(int32_t not_vs, int32_t in_html, int32_t is_plain, int32_t in_xml, int32_t in_svg);
+int32_t fb_gfx_cdlf_is_doc_ready(int32_t has_html, int32_t has_head, int32_t has_body);
+int32_t fb_gfx_csssv_is_type(int32_t actual, int32_t expected);
+int32_t fb_gfx_csssv_is_unknown_prop(int32_t is_unknown);
+int32_t fb_gfx_spm_requires_list_valued(int32_t is_append, uint32_t val_len);
+int32_t fb_gfx_spm_is_valid_list_item(int32_t has_block, int32_t has_wide_kw, int32_t has_unparsed);
+int32_t fb_gfx_spmro_is_noncustom_idx(uint32_t idx, uint32_t noncustom_cnt);
+uint32_t fb_gfx_spmro_total_size(uint32_t noncustom_cnt, uint32_t custom_cnt);
+int32_t fb_gfx_acaret_contains(int32_t visible, int32_t is_img_area, int32_t in_img, int32_t in_overlay);
+int32_t fb_gfx_acaret_intersects(int32_t vis_a, int32_t vis_b, int32_t rects_hit);
+float fb_gfx_acaret_zoom_level(float full_zoom, float res);
+int32_t fb_gfx_acaret_pos_result(int32_t same_pos, int32_t same_zoom);
+int32_t fb_gfx_ftrav_is_done(int32_t off_edge);
+int32_t fb_gfx_ftrav_should_stop_parent(int32_t has_res, int32_t is_root, int32_t lock_scroll, int32_t is_scroll);
+int32_t fb_gfx_ftrav_should_skip_popup(int32_t skip_checks, int32_t has_frame, int32_t is_popup);
+int32_t fb_gfx_lcf_display_rows(int32_t comp_bsize, int32_t row_bsize);
+int32_t fb_gfx_lcf_fallback_display_rows(int32_t sel_sz);
+int32_t fb_gfx_lcf_intrinsic_bsize(int32_t rows, int32_t row_bsize);
+int32_t fb_gfx_lcf_should_use_contain_bsize(int32_t auto_bsize, int32_t has_contain, int32_t not_uncon);
+int32_t fb_gfx_dcssd_should_remove_on_set(int32_t is_empty);
+int32_t fb_gfx_dcssd_is_read_only_gate(int32_t is_ro);
+int32_t fb_gfx_dcssd_needs_clone(int32_t is_immut);
+int32_t fb_gfx_svgcf_is_nondisplay_skip(int32_t has_nondisplay);
+int32_t fb_gfx_svgcf_should_schedule_bounds(int32_t has_dirty_or_nondisp);
+int32_t fb_gfx_svgcf_should_reflow_svg_text(int32_t has_dirty);
+int32_t fb_gfx_riph_clamp_max_dim(int32_t size_dim, int32_t has_intr, int32_t intr_dim);
+int32_t fb_gfx_riph_can_stretch(int32_t stretch, int32_t is_empty);
+int32_t fb_gfx_riph_needs_scale(int32_t has_surf, int32_t size_ne);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,

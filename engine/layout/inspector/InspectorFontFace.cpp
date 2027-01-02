@@ -15,6 +15,9 @@
 #include "mozilla/gfx/2D.h"
 #include "nsFontFaceLoader.h"
 #include "zlib.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace dom {
@@ -29,19 +32,43 @@ InspectorFontFace::InspectorFontFace(gfxFontEntry* aFontEntry,
 InspectorFontFace::~InspectorFontFace() { MOZ_COUNT_DTOR(InspectorFontFace); }
 
 bool InspectorFontFace::FromFontGroup() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_iff_has_kind_bit(
+             static_cast<uint32_t>(mMatchType.kind),
+             static_cast<uint32_t>(FontMatchType::Kind::kFontGroup)) != 0;
+#else
   return bool(mMatchType.kind & FontMatchType::Kind::kFontGroup);
+#endif
 }
 
 bool InspectorFontFace::FromLanguagePrefs() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_iff_has_kind_bit(
+             static_cast<uint32_t>(mMatchType.kind),
+             static_cast<uint32_t>(FontMatchType::Kind::kPrefsFallback)) != 0;
+#else
   return bool(mMatchType.kind & FontMatchType::Kind::kPrefsFallback);
+#endif
 }
 
 bool InspectorFontFace::FromSystemFallback() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_iff_has_kind_bit(
+             static_cast<uint32_t>(mMatchType.kind),
+             static_cast<uint32_t>(FontMatchType::Kind::kSystemFallback)) != 0;
+#else
   return bool(mMatchType.kind & FontMatchType::Kind::kSystemFallback);
+#endif
 }
 
 void InspectorFontFace::GetName(nsAString& aName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_iff_is_nonlocal_user_font(
+          mFontEntry->IsUserFont() ? 1 : 0,
+          mFontEntry->IsLocalUserFont() ? 1 : 0) != 0) {
+#else
   if (mFontEntry->IsUserFont() && !mFontEntry->IsLocalUserFont()) {
+#endif
     NS_ASSERTION(mFontEntry->mUserFontData, "missing userFontData");
     aName.Append(NS_ConvertUTF8toUTF16(mFontEntry->mUserFontData->mRealName));
   } else {
@@ -207,8 +234,15 @@ void InspectorFontFace::GetMetadata(nsAString& aMetadata) {
 
 // Append an OpenType tag to a string as a 4-ASCII-character code.
 static void AppendTagAsASCII(nsAString& aString, uint32_t aTag) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  aString.AppendPrintf("%c%c%c%c", fb_gfx_iff_tag_char(aTag, 24u),
+                       fb_gfx_iff_tag_char(aTag, 16u),
+                       fb_gfx_iff_tag_char(aTag, 8u),
+                       fb_gfx_iff_tag_char(aTag, 0u));
+#else
   aString.AppendPrintf("%c%c%c%c", (aTag >> 24) & 0xff, (aTag >> 16) & 0xff,
                        (aTag >> 8) & 0xff, aTag & 0xff);
+#endif
 }
 
 void InspectorFontFace::GetVariationAxes(

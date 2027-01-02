@@ -16,6 +16,9 @@
 #include "mozilla/dom/BindingUtils.h"
 #include "mozilla/dom/CSSStylePropertiesBinding.h"
 #include "nsCSSProps.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -52,11 +55,19 @@ void nsDOMCSSDeclaration::SetPropertyValue(const NonCustomCSSPropertyId aPropId,
                                            const nsACString& aValue,
                                            nsIPrincipal* aSubjectPrincipal,
                                            ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_dcssd_is_read_only_gate(IsReadOnly() ? 1 : 0) != 0) {
+    return;
+  }
+
+  if (fb_gfx_dcssd_should_remove_on_set(aValue.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (IsReadOnly()) {
     return;
   }
 
   if (aValue.IsEmpty()) {
+#endif
     // If the new value of the property is an empty string we remove the
     // property.
     return RemoveProperty(CSSPropertyId(aPropId), aRv);
@@ -188,6 +199,19 @@ void nsDOMCSSDeclaration::SetProperty(const nsACString& aPropertyName,
                                       const nsACString& aPriority,
                                       nsIPrincipal* aSubjectPrincipal,
                                       ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_dcssd_is_read_only_gate(IsReadOnly() ? 1 : 0) != 0) {
+    return;
+  }
+
+  // In the common (and fast) cases we can use the property id
+  CSSPropertyId propertyId = CSSPropertyId::Parse(aPropertyName);
+  if (!propertyId.IsValid()) {
+    return;
+  }
+
+  if (fb_gfx_dcssd_should_remove_on_set(aValue.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (IsReadOnly()) {
     return;
   }
@@ -199,6 +223,7 @@ void nsDOMCSSDeclaration::SetProperty(const nsACString& aPropertyName,
   }
 
   if (aValue.IsEmpty()) {
+#endif
     // If the new value of the property is an empty string we remove the
     // property.
     // XXX this ignores the priority string, should it?
@@ -399,7 +424,12 @@ nsresult nsDOMCSSDeclaration::SetPropertyTypedValue(
 
 already_AddRefed<StyleLockedDeclarationBlock>
 nsDOMCSSDeclaration::EnsureBlockMutable(Block* aBlock) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_dcssd_needs_clone(
+          Servo_DeclarationBlock_IsImmutable(aBlock) ? 1 : 0) != 0) {
+#else
   if (Servo_DeclarationBlock_IsImmutable(aBlock)) {
+#endif
     return Servo_DeclarationBlock_Clone(aBlock).Consume();
   }
   return do_AddRef(aBlock);

@@ -7,6 +7,9 @@
 #include "mozilla/StaticPtr.h"
 #include "mozilla/gfx/GPUParent.h"
 #include "mozilla/gfx/GraphicsMessages.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace gfx {
@@ -198,7 +201,12 @@ void gfxConfig::EnableFallback(Fallback aFallback, const char* aMessage) {
 }
 
 bool gfxConfig::UseFallbackImpl(Fallback aFallback) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gfxcfg_use_fallback(mFallbackBits,
+                                     static_cast<uint32_t>(aFallback)) != 0;
+#else
   return !!(mFallbackBits & (uint64_t(1) << uint64_t(aFallback)));
+#endif
 }
 
 void gfxConfig::EnableFallbackImpl(Fallback aFallback, const char* aMessage) {
@@ -214,7 +222,12 @@ void gfxConfig::EnableFallbackImpl(Fallback aFallback, const char* aMessage) {
     // ensure we end up with a null-terminated string
     entry.mMessage[sizeof(entry.mMessage) - 1] = 0;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  mFallbackBits = fb_gfx_gfxcfg_set_fallback_bit(
+      mFallbackBits, static_cast<uint32_t>(aFallback));
+#else
   mFallbackBits |= (uint64_t(1) << uint64_t(aFallback));
+#endif
 }
 
 struct FeatureInfo {

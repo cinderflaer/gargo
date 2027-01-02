@@ -22,6 +22,9 @@
 #include "nsCycleCollectionParticipant.h"
 #include "nsReadableUtils.h"
 #include "nsStyledElement.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -114,8 +117,14 @@ struct DeclarationTraits<ComputedStyleDeclarations> {
     if (!style) {
       return 0;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_spmro_total_size(
+        static_cast<uint32_t>(nsComputedDOMStyle::NonCustomPropertyCount()),
+        static_cast<uint32_t>(Servo_GetCustomPropertiesCount(style)));
+#else
     return nsComputedDOMStyle::NonCustomPropertyCount() +
            Servo_GetCustomPropertiesCount(style);
+#endif
   }
 
   static bool GetKeyAt(Element* aElement, uint32_t aIndex, CSSPropertyId& aId) {
@@ -124,7 +133,11 @@ struct DeclarationTraits<ComputedStyleDeclarations> {
       return false;
     }
     uint32_t nonCustomCount = nsComputedDOMStyle::NonCustomPropertyCount();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_spmro_is_noncustom_idx(aIndex, nonCustomCount) != 0) {
+#else
     if (aIndex < nonCustomCount) {
+#endif
       aId = CSSPropertyId(nsComputedDOMStyle::NonCustomPropertyAt(aIndex));
       return true;
     }

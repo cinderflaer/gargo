@@ -12,6 +12,9 @@
 #include "nsFrameList.h"
 #include "nsPlaceholderFrame.h"
 #include "nsPresContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -41,7 +44,13 @@ nsIFrame* nsFrameIterator::CurrentItem() {
   return mCurrent;
 }
 
-bool nsFrameIterator::IsDone() { return mOffEdge != 0; }
+bool nsFrameIterator::IsDone() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ftrav_is_done(mOffEdge) != 0;
+#else
+  return mOffEdge != 0;
+#endif
+}
 
 void nsFrameIterator::First() { mCurrent = mStart; }
 
@@ -101,8 +110,15 @@ void nsFrameIterator::Next() {
         break;
       }
       result = GetParentFrameNotPopup(parent);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_ftrav_should_stop_parent(
+              result ? 1 : 0, (result && IsRootFrame(result)) ? 1 : 0,
+              mLockScroll ? 1 : 0,
+              (result && result->IsScrollContainerFrame()) ? 1 : 0) != 0) {
+#else
       if (!result || IsRootFrame(result) ||
           (mLockScroll && result->IsScrollContainerFrame())) {
+#endif
         result = nullptr;
         break;
       }
@@ -156,8 +172,15 @@ void nsFrameIterator::Prev() {
         break;
       }
       result = GetParentFrameNotPopup(parent);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_ftrav_should_stop_parent(
+              result ? 1 : 0, (result && IsRootFrame(result)) ? 1 : 0,
+              mLockScroll ? 1 : 0,
+              (result && result->IsScrollContainerFrame()) ? 1 : 0) != 0) {
+#else
       if (!result || IsRootFrame(result) ||
           (mLockScroll && result->IsScrollContainerFrame())) {
+#endif
         result = nullptr;
         break;
       }
@@ -351,10 +374,16 @@ nsIFrame* nsFrameIterator::GetPlaceholderFrame(nsIFrame* aFrame) {
 
 bool nsFrameIterator::IsPopupFrame(nsIFrame* aFrame) {
   // If skipping popup checks, pretend this isn't one.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ftrav_should_skip_popup(
+             mSkipPopupChecks ? 1 : 0, aFrame ? 1 : 0,
+             (aFrame && aFrame->IsMenuPopupFrame()) ? 1 : 0) != 0;
+#else
   if (mSkipPopupChecks) {
     return false;
   }
   return aFrame && aFrame->IsMenuPopupFrame();
+#endif
 }
 
 bool nsFrameIterator::IsInvokerOpenPopoverFrame(nsIFrame* aFrame) {
