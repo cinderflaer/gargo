@@ -85,6 +85,9 @@
 #include "nsString.h"
 #include "QuotaVFS.h"
 #include "sqlite3.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 /*
 ** Forward declaration of objects used by this utility
@@ -555,12 +558,16 @@ static int obfsUnfetch(sqlite3_file* pFile, sqlite3_int64 iOfst, void* pPage) {
 static u8 obfsHexToInt(int h) {
   MOZ_ASSERT((h >= '0' && h <= '9') || (h >= 'a' && h <= 'f') ||
              (h >= 'A' && h <= 'F'));
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<u8>(fb_mod_obfs_hex_to_int(static_cast<int32_t>(h)));
+#else
 #if 1 /* ASCII */
   h += 9 * (1 & (h >> 6));
 #else /* EBCDIC */
   h += 9 * (1 & ~(h >> 4));
 #endif
   return (u8)(h & 0xf);
+#endif
 }
 
 /*
@@ -609,6 +616,17 @@ static OnDiskHeader PeekOnDiskHeader(const char* zPath) {
   if (n != sizeof(hdr)) {
     return OnDiskHeader::TooShort;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fb_hdr_kind =
+      fb_mod_obfs_classify_header(hdr, static_cast<uint64_t>(n));
+  if (fb_hdr_kind == 2) {
+    return OnDiskHeader::Encrypted;
+  }
+  if (fb_hdr_kind == 1) {
+    return OnDiskHeader::Plaintext;
+  }
+  return OnDiskHeader::TooShort;
+#else
   static const unsigned char kSQLiteMagic[16] = {'S', 'Q', 'L', 'i', 't', 'e',
                                                  ' ', 'f', 'o', 'r', 'm', 'a',
                                                  't', ' ', '3', '\0'};
@@ -630,6 +648,7 @@ static OnDiskHeader PeekOnDiskHeader(const char* zPath) {
   // value, i.e. not the obfsvfs signature) is treated as a plain SQLite
   // database.
   return OnDiskHeader::Plaintext;
+#endif
 }
 
 /* For a journal/WAL open, strip the SQLite-internal suffix so the policy
@@ -640,6 +659,17 @@ static OnDiskHeader PeekOnDiskHeader(const char* zPath) {
 */
 static nsAutoCString DeriveMainDbPath(const char* zName, int flags) {
   nsAutoCString p(zName);
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fb_kind = (flags & SQLITE_OPEN_MAIN_JOURNAL) ? 1
+                    : (flags & SQLITE_OPEN_WAL)        ? 2
+                                                       : 0;
+  uint64_t fb_len = fb_mod_obfs_main_db_len(
+      reinterpret_cast<const uint8_t*>(p.get()),
+      static_cast<uint64_t>(p.Length()), fb_kind);
+  if (fb_len < static_cast<uint64_t>(p.Length())) {
+    p.Truncate(static_cast<uint32_t>(fb_len));
+  }
+#else
   if (flags & SQLITE_OPEN_MAIN_JOURNAL) {
     constexpr auto kJournal = "-journal"_ns;
     if (StringEndsWith(p, kJournal)) {
@@ -651,6 +681,7 @@ static nsAutoCString DeriveMainDbPath(const char* zName, int flags) {
       p.Truncate(p.Length() - kWal.Length());
     }
   }
+#endif
   return p;
 }
 

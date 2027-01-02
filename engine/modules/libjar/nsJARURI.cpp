@@ -17,6 +17,9 @@
 #include "nsIObjectOutputStream.h"
 #include "nsQueryObject.h"
 #include "mozilla/ipc/URIUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::ipc;
 
@@ -280,6 +283,21 @@ nsresult nsJARURI::SetSpecWithBase(const nsACString& aSpec, nsIURI* aBaseURL) {
 
   NS_ENSURE_TRUE(scheme.EqualsLiteral("jar"), NS_ERROR_MALFORMED_URI);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t fb_jar_start = 0, fb_jar_end = 0, fb_entry_start = 0;
+  if (fb_mod_jar_find_split(
+          reinterpret_cast<const uint8_t*>(aSpec.BeginReading()),
+          static_cast<uint64_t>(aSpec.Length()), &fb_jar_start, &fb_jar_end,
+          &fb_entry_start) == 0) {
+    return NS_ERROR_MALFORMED_URI;
+  }
+  rv = ioServ->NewURI(
+      Substring(aSpec, static_cast<uint32_t>(fb_jar_start),
+                static_cast<uint32_t>(fb_jar_end - fb_jar_start)),
+      mCharsetHint.get(), aBaseURL, getter_AddRefs(mJARFile));
+  if (NS_FAILED(rv)) return rv;
+  return SetJAREntry(Substring(aSpec, static_cast<uint32_t>(fb_entry_start)));
+#else
   nsACString::const_iterator begin, end;
   aSpec.BeginReading(begin);
   aSpec.EndReading(end);
@@ -327,6 +345,7 @@ nsresult nsJARURI::SetSpecWithBase(const nsACString& aSpec, nsIURI* aBaseURL) {
 
   aSpec.EndReading(end);  // set to the original 'end'
   return SetJAREntry(Substring(delim_end, end));
+#endif
 }
 
 NS_IMETHODIMP

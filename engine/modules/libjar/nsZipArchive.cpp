@@ -1126,7 +1126,13 @@ uint16_t nsZipItem::Compression() {
 }
 
 bool nsZipItem::IsDirectory() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_mod_zip_is_dir(
+             isSynthetic ? nullptr : reinterpret_cast<const uint8_t*>(Name()),
+             static_cast<uint64_t>(nameLength), isSynthetic ? 1 : 0) != 0;
+#else
   return isSynthetic || ((nameLength > 0) && ('/' == Name()[nameLength - 1]));
+#endif
 }
 
 uint16_t nsZipItem::Mode() {

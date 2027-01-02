@@ -11384,6 +11384,57 @@ int32_t fb_mod_oa_parse_partition_key_u16(
     int32_t *out_port,
     int32_t *out_foreign);
 
+int32_t fb_mod_chrome_languages_match(
+    const uint8_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *b_ptr,
+    uint64_t b_len);
+
+uint32_t fb_mod_ssm_skip_past(
+    const uint8_t *ptr,
+    uint32_t len,
+    uint32_t base,
+    int32_t include_comma);
+
+uint32_t fb_mod_ssm_skip_until(
+    const uint8_t *ptr,
+    uint32_t len,
+    uint32_t base,
+    int32_t include_comma);
+
+int32_t fb_mod_cp_find_query_or_hash(
+    const uint8_t *ptr,
+    uint64_t len,
+    uint64_t *out_pos);
+
+uint64_t fb_mod_cp_strip_port_end(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_jar_find_split(
+    const uint8_t *ptr,
+    uint64_t len,
+    uint64_t *out_jar_start,
+    uint64_t *out_jar_end,
+    uint64_t *out_entry_start);
+
+uint8_t fb_mod_obfs_hex_to_int(
+    int32_t ch);
+
+int32_t fb_mod_obfs_classify_header(
+    const uint8_t *ptr,
+    uint64_t len);
+
+uint64_t fb_mod_obfs_main_db_len(
+    const uint8_t *ptr,
+    uint64_t len,
+    int32_t suffix_kind);
+
+int32_t fb_mod_zip_is_dir(
+    const uint8_t *ptr,
+    uint64_t len,
+    int32_t is_synthetic);
+
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 
 #define FB_GFX_MIME_NONE 0

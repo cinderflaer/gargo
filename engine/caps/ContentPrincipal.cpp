@@ -33,6 +33,9 @@
 #include "nsReadableUtils.h"
 #include "nsScriptSecurityManager.h"
 #include "nsSerializationHelper.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsString.h"
 #include "nscore.h"
 #include "pratom.h"
@@ -138,6 +141,15 @@ nsresult ContentPrincipal::GenerateOriginNoSuffixFromURI(
     rv = origin->GetAsciiSpec(aOriginNoSuffix);
     NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint64_t fb_qh_pos = 0;
+    if (fb_mod_cp_find_query_or_hash(
+            reinterpret_cast<const uint8_t*>(aOriginNoSuffix.BeginReading()),
+            static_cast<uint64_t>(aOriginNoSuffix.Length()),
+            &fb_qh_pos) != 0) {
+      aOriginNoSuffix.Truncate(static_cast<uint32_t>(fb_qh_pos));
+    }
+#else
     int32_t pos = aOriginNoSuffix.FindChar('?');
     int32_t hashPos = aOriginNoSuffix.FindChar('#');
 
@@ -148,6 +160,7 @@ nsresult ContentPrincipal::GenerateOriginNoSuffixFromURI(
     if (pos != kNotFound) {
       aOriginNoSuffix.Truncate(pos);
     }
+#endif
 
     // These URIs could technically contain a '^', but they never should.
     if (NS_WARN_IF(aOriginNoSuffix.FindChar('^', 0) != -1)) {
@@ -189,6 +202,14 @@ nsresult ContentPrincipal::GenerateOriginNoSuffixFromURI(
   // The origin, when taken from the spec, should not contain the ref part of
   // the URL.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t fb_qh_pos2 = 0;
+  if (fb_mod_cp_find_query_or_hash(
+          reinterpret_cast<const uint8_t*>(aOriginNoSuffix.BeginReading()),
+          static_cast<uint64_t>(aOriginNoSuffix.Length()), &fb_qh_pos2) != 0) {
+    aOriginNoSuffix.Truncate(static_cast<uint32_t>(fb_qh_pos2));
+  }
+#else
   int32_t pos = aOriginNoSuffix.FindChar('?');
   int32_t hashPos = aOriginNoSuffix.FindChar('#');
 
@@ -199,6 +220,7 @@ nsresult ContentPrincipal::GenerateOriginNoSuffixFromURI(
   if (pos != kNotFound) {
     aOriginNoSuffix.Truncate(pos);
   }
+#endif
 
   return NS_OK;
 }
@@ -432,6 +454,14 @@ ContentPrincipal::GetSiteOriginNoSuffix(nsACString& aSiteOrigin) {
 
   // The site-origin never includes a port (:[0-9]*), so remove it.
   // NOTE: This avoids using RFindChar to avoid false-positives.
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t fb_new_len = fb_mod_cp_strip_port_end(
+      reinterpret_cast<const uint8_t*>(aSiteOrigin.BeginReading()),
+      static_cast<uint64_t>(aSiteOrigin.Length()));
+  if (fb_new_len < static_cast<uint64_t>(aSiteOrigin.Length())) {
+    aSiteOrigin.Truncate(static_cast<uint32_t>(fb_new_len));
+  }
+#else
   const char* portStart = aSiteOrigin.EndReading() - 1;
   while ('0' <= *portStart && *portStart <= '9') {
     --portStart;
@@ -439,6 +469,7 @@ ContentPrincipal::GetSiteOriginNoSuffix(nsACString& aSiteOrigin) {
   if (*portStart == ':') {
     aSiteOrigin.Truncate(portStart - aSiteOrigin.BeginReading());
   }
+#endif
 
   nsCOMPtr<nsIEffectiveTLDService> tldService =
       do_GetService(NS_EFFECTIVETLDSERVICE_CONTRACTID);

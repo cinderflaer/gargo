@@ -33,6 +33,9 @@
 #include "mozilla/dom/ScriptSettings.h"
 #include "mozilla/dom/TrustedTypeUtils.h"
 #include "mozilla/dom/WorkerCommon.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/dom/WorkerPrivate.h"
 #include "mozilla/dom/nsCSPContext.h"
 #include "nsAboutProtocolUtils.h"
@@ -1608,6 +1611,32 @@ uint32_t SkipUntil(const nsCString& str, uint32_t base) {
   }
   return base;
 }
+
+#ifdef MOZ_FIREBLOOD_GECKO
+template <>
+uint32_t SkipPast<IsWhitespace>(const nsCString& str, uint32_t base) {
+  return fb_mod_ssm_skip_past(reinterpret_cast<const uint8_t*>(str.get()),
+                              static_cast<uint32_t>(str.Length()), base, 0);
+}
+
+template <>
+uint32_t SkipPast<IsWhitespaceOrComma>(const nsCString& str, uint32_t base) {
+  return fb_mod_ssm_skip_past(reinterpret_cast<const uint8_t*>(str.get()),
+                              static_cast<uint32_t>(str.Length()), base, 1);
+}
+
+template <>
+uint32_t SkipUntil<IsWhitespace>(const nsCString& str, uint32_t base) {
+  return fb_mod_ssm_skip_until(reinterpret_cast<const uint8_t*>(str.get()),
+                               static_cast<uint32_t>(str.Length()), base, 0);
+}
+
+template <>
+uint32_t SkipUntil<IsWhitespaceOrComma>(const nsCString& str, uint32_t base) {
+  return fb_mod_ssm_skip_until(reinterpret_cast<const uint8_t*>(str.get()),
+                               static_cast<uint32_t>(str.Length()), base, 1);
+}
+#endif
 
 // static
 void nsScriptSecurityManager::ScriptSecurityPrefChanged(const char* aPref,

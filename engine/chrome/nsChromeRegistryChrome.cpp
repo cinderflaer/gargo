@@ -31,6 +31,9 @@
 #include "nsIResProtocolHandler.h"
 #include "nsIScriptError.h"
 #include "nsIXULRuntime.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #define PACKAGE_OVERRIDE_BRANCH "chrome.override_package."
 #define SKIN "classic/1.0"_ns
@@ -53,6 +56,13 @@ using mozilla::intl::LocaleService;
  * as it does not crash.
  */
 static bool LanguagesMatch(const nsACString& a, const nsACString& b) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_mod_chrome_languages_match(
+             reinterpret_cast<const uint8_t*>(a.BeginReading()),
+             static_cast<uint64_t>(a.Length()),
+             reinterpret_cast<const uint8_t*>(b.BeginReading()),
+             static_cast<uint64_t>(b.Length())) != 0;
+#else
   if (a.Length() < 2 || b.Length() < 2) return false;
 
   nsACString::const_iterator as, ae, bs, be;
@@ -78,6 +88,7 @@ static bool LanguagesMatch(const nsACString& a, const nsACString& b) {
   }
 
   return false;
+#endif
 }
 
 nsChromeRegistryChrome::nsChromeRegistryChrome()
@@ -322,6 +333,26 @@ nsIURI* nsChromeRegistryChrome::GetBaseURIFromPackage(
     return nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_mod_chrome_default_ext_kind(
+      reinterpret_cast<const uint8_t*>(aProvider.BeginReading()),
+      static_cast<uint64_t>(aProvider.Length()))) {
+    case 2: {
+      nsAutoCString appLocale;
+      LocaleService::GetInstance()->GetAppLocale(appLocale);
+      if (appLocale.LowerCaseEqualsASCII("ja-jp-macos")) {
+        appLocale.AssignLiteral("ja-JP-mac");
+      }
+      return entry->locales.GetBase(appLocale, nsProviderArray::LOCALE);
+    }
+    case 3:
+      return entry->skins.GetBase(SKIN, nsProviderArray::ANY);
+    case 1:
+      return entry->baseURI;
+    default:
+      return nullptr;
+  }
+#else
   if (aProvider.EqualsLiteral("locale")) {
     nsAutoCString appLocale;
     LocaleService::GetInstance()->GetAppLocale(appLocale);
@@ -339,6 +370,7 @@ nsIURI* nsChromeRegistryChrome::GetBaseURIFromPackage(
     return entry->baseURI;
   }
   return nullptr;
+#endif
 }
 
 nsresult nsChromeRegistryChrome::GetFlagsFromPackage(const nsCString& aPackage,
