@@ -135,12 +135,21 @@ Maybe<uint32_t> WordBreakIteratorUtf16::Next() {
 
   const int32_t nextPos =
       capi::icu4x_WordBreakIteratorUtf16_next_mv1(mIterator);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_seg2_wb_is_neg(nextPos) != 0u) {
+    return Nothing();
+  }
+  if (fb_xpcom_seg2_wb_is_zero(nextPos) != 0u) {
+    return Next();
+  }
+#else
   if (nextPos < 0) {
     return Nothing();
   }
   if (!nextPos) {
     return Next();
   }
+#endif
   mPos = nextPos;
   return Some(mPos);
 }
@@ -148,7 +157,11 @@ Maybe<uint32_t> WordBreakIteratorUtf16::Next() {
 Maybe<uint32_t> WordBreakIteratorUtf16::Seek(uint32_t aPos) {
   MOZ_ASSERT(mIterator);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_seg2_wb_at_or_past(mPos, aPos) != 0u) {
+#else
   if (mPos >= aPos) {
+#endif
     return Next();
   }
 
@@ -161,7 +174,11 @@ Maybe<uint32_t> WordBreakIteratorUtf16::Seek(uint32_t aPos) {
     mPos = static_cast<uint32_t>(nextPos);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_seg2_wb_before_pos(aPos, mPos) != 0u) {
+#else
   if (aPos < mPos) {
+#endif
     return Some(mPos);
   }
 
@@ -203,12 +220,21 @@ Maybe<uint32_t> GraphemeClusterBreakIteratorUtf16::Next() {
 
   const int32_t nextPos =
       capi::icu4x_GraphemeClusterBreakIteratorUtf16_next_mv1(mIterator);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_seg2_gc_is_neg(nextPos) != 0u) {
+    return Nothing();
+  }
+  if (fb_xpcom_seg2_gc_is_zero(nextPos) != 0u) {
+    return Next();
+  }
+#else
   if (nextPos < 0) {
     return Nothing();
   }
   if (!nextPos) {
     return Next();
   }
+#endif
   mPos = nextPos;
   return Some(mPos);
 }
@@ -216,7 +242,11 @@ Maybe<uint32_t> GraphemeClusterBreakIteratorUtf16::Next() {
 Maybe<uint32_t> GraphemeClusterBreakIteratorUtf16::Seek(uint32_t aPos) {
   MOZ_ASSERT(mIterator);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_seg2_gc_at_or_past(mPos, aPos) != 0u) {
+#else
   if (mPos >= aPos) {
+#endif
     return Next();
   }
 
@@ -301,7 +331,11 @@ SentenceBreakIteratorUtf16::~SentenceBreakIteratorUtf16() {
 Maybe<uint32_t> SentenceBreakIteratorUtf16::Seek(uint32_t aPos) {
   MOZ_ASSERT(mIterator);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_seg2_sb_at_or_past(mPos, aPos) != 0u) {
+#else
   if (mPos >= aPos) {
+#endif
     return Next();
   }
 
@@ -326,12 +360,21 @@ Maybe<uint32_t> SentenceBreakIteratorUtf16::Next() {
 
   const int32_t nextPos =
       capi::icu4x_SentenceBreakIteratorUtf16_next_mv1(mIterator);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_seg2_sb_is_neg(nextPos) != 0u) {
+    return Nothing();
+  }
+  if (fb_xpcom_seg2_sb_is_zero(nextPos) != 0u) {
+    return Next();
+  }
+#else
   if (nextPos < 0) {
     return Nothing();
   }
   if (!nextPos) {
     return Next();
   }
+#endif
   mPos = nextPos;
   return Some(mPos);
 }

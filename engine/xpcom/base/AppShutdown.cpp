@@ -187,7 +187,11 @@ void AppShutdown::MaybeDoRestart() {
     // profile lock check before we've exited and thus released our lock.
     UnlockProfile();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ash_has_saved_xul(sSavedXulAppFile ? 1u : 0u) != 0u) {
+#else
     if (sSavedXulAppFile) {
+#endif
       PR_SetEnv(sSavedXulAppFile);
     }
 
@@ -271,7 +275,13 @@ void AppShutdown::MaybeFastShutdown(ShutdownPhase aPhase) {
   // For writes which we want to ensure are recorded, we don't want to trip
   // the late write checking code. Anything that writes to disk and which
   // we don't want to skip should be listed out explicitly in this section.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ash_is_fast_or_late(static_cast<uint32_t>(aPhase),
+                                   static_cast<uint32_t>(sFastShutdownPhase),
+                                   static_cast<uint32_t>(sLateWriteChecksPhase)) != 0u) {
+#else
   if (aPhase == sFastShutdownPhase || aPhase == sLateWriteChecksPhase) {
+#endif
     if (auto* cache = scache::StartupCache::GetSingletonNoInit()) {
       cache->EnsureShutdownWriteComplete();
     }
@@ -290,6 +300,20 @@ void AppShutdown::MaybeFastShutdown(ShutdownPhase aPhase) {
       });
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ash_is_fast_phase(static_cast<uint32_t>(aPhase),
+                                 static_cast<uint32_t>(sFastShutdownPhase)) != 0u) {
+    StopLateWriteChecks();
+    RecordShutdownEndTimeStamp();
+    MaybeDoRestart();
+
+    profiler_shutdown(IsFastShutdown::Yes);
+
+    DoImmediateExit(sExitCode);
+  } else if (fb_xpcom_ash_is_late_phase(
+                 static_cast<uint32_t>(aPhase),
+                 static_cast<uint32_t>(sLateWriteChecksPhase)) != 0u) {
+#else
   if (aPhase == sFastShutdownPhase) {
     StopLateWriteChecks();
     RecordShutdownEndTimeStamp();
@@ -299,6 +323,7 @@ void AppShutdown::MaybeFastShutdown(ShutdownPhase aPhase) {
 
     DoImmediateExit(sExitCode);
   } else if (aPhase == sLateWriteChecksPhase) {
+#endif
 #ifdef XP_MACOSX
     OnlyReportDirtyWrites();
 #endif /* XP_MACOSX */
@@ -346,7 +371,13 @@ void AppShutdown::DoImmediateExit(int aExitCode) {
 }
 
 bool AppShutdown::IsRestarting() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_ash_is_restarting(
+             static_cast<uint32_t>(sShutdownMode),
+             static_cast<uint32_t>(AppShutdownMode::Restart)) != 0u;
+#else
   return sShutdownMode == AppShutdownMode::Restart;
+#endif
 }
 
 void AppShutdown::AnnotateShutdownReason(AppShutdownReason aReason) {
@@ -387,8 +418,15 @@ bool AppShutdown::IsNoOrLegalShutdownTopic(const char* aTopic) {
     return true;
   }
   ShutdownPhase phase = GetShutdownPhaseFromTopic(aTopic);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_ash_is_not_in_shutdown(
+             static_cast<uint32_t>(phase),
+             static_cast<uint32_t>(ShutdownPhase::NotInShutdown)) != 0u ||
+         (sNotifyingShutdownObservers && phase == sCurrentShutdownPhase);
+#else
   return phase == ShutdownPhase::NotInShutdown ||
          (sNotifyingShutdownObservers && phase == sCurrentShutdownPhase);
+#endif
 }
 #endif
 
@@ -438,7 +476,13 @@ void AppShutdown::AdvanceShutdownPhaseInternal(
   // MOZ_ASSERT here as there are some tests that fire
   // notifications out of shutdown order.
   // See for example test_sss_sanitizeOnShutdown.js
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ash_phase_already_at(
+          static_cast<uint32_t>(static_cast<ShutdownPhase>(sCurrentShutdownPhase)),
+          static_cast<uint32_t>(aPhase)) != 0u) {
+#else
   if (sCurrentShutdownPhase >= aPhase) {
+#endif
     return;
   }
 
@@ -463,7 +507,14 @@ void AppShutdown::AdvanceShutdownPhaseInternal(
   //   runs all the rest of our shutdown sequence which we do not want to be
   //   processed on top of the running event.
   // Thus we never do any NS_ProcessPendingEvents for it.
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool mayProcessPending =
+      fb_xpcom_ash_may_process_pending(
+          static_cast<uint32_t>(aPhase),
+          static_cast<uint32_t>(ShutdownPhase::AppShutdownConfirmed)) != 0u;
+#else
   bool mayProcessPending = (aPhase > ShutdownPhase::AppShutdownConfirmed);
+#endif
 
   // Give runnables dispatched between two calls to AdvanceShutdownPhase
   // a chance to run before actually advancing the phase. As we excluded
@@ -482,7 +533,11 @@ void AppShutdown::AdvanceShutdownPhaseInternal(
   sCurrentShutdownPhase = aPhase;
 
 #ifndef ANDROID
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ash_has_terminator(sTerminator ? 1u : 0u) != 0u) {
+#else
   if (sTerminator) {
+#endif
     sTerminator->AdvancePhase(aPhase);
   }
 #endif
@@ -507,7 +562,11 @@ void AppShutdown::AdvanceShutdownPhaseInternal(
 
   if (doNotify) {
     const char* aTopic = AppShutdown::GetObserverKey(aPhase);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ash_has_obs_topic(aTopic ? 1u : 0u) != 0u) {
+#else
     if (aTopic) {
+#endif
       nsCOMPtr<nsIObserverService> obsService =
           mozilla::services::GetObserverService();
       if (obsService) {

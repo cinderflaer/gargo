@@ -327,6 +327,22 @@ static T* ConvertUnknownBreaks(const T* aInSrc, int32_t& aIoLen,
 #endif
 
   while (src < srcEnd) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lb2_is_cr(static_cast<uint16_t>(*src),
+                           static_cast<uint16_t>(nsCRT::CR)) != 0u) {
+      if (fb_xpcom_lb2_is_crlf_pair((src + 1 < srcEnd) ? 1u : 0u,
+                                    (src + 1 < srcEnd) ? static_cast<uint16_t>(src[1]) : 0u,
+                                    static_cast<uint16_t>(nsCRT::LF)) != 0u) {
+        // CRLF
+        finalLen += destBreakLen;
+        src++;
+      } else {
+        // Lone CR
+        finalLen += destBreakLen;
+      }
+    } else if (fb_xpcom_lb2_is_lf(static_cast<uint16_t>(*src),
+                                  static_cast<uint16_t>(nsCRT::LF)) != 0u) {
+#else
     if (*src == nsCRT::CR) {
       if (src + 1 < srcEnd && src[1] == nsCRT::LF) {
         // CRLF
@@ -337,6 +353,7 @@ static T* ConvertUnknownBreaks(const T* aInSrc, int32_t& aIoLen,
         finalLen += destBreakLen;
       }
     } else if (*src == nsCRT::LF) {
+#endif
       // Lone LF
       finalLen += destBreakLen;
     } else {
@@ -389,14 +406,29 @@ char* nsLinebreakConverter::ConvertLineBreaks(const char* aSrc,
                                               int32_t* aOutLen) {
   NS_ASSERTION(aDestBreaks != eLinebreakAny && aSrcBreaks != eLinebreakSpace,
                "Invalid parameter");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lb2_has_src(aSrc ? 1u : 0u) == 0u) {
+#else
   if (!aSrc) {
+#endif
     return nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t sourceLen =
+      (fb_xpcom_lb2_is_ignore_len(aSrcLen, kIgnoreLen) != 0u) ? strlen(aSrc) + 1
+                                                              : aSrcLen;
+#else
   int32_t sourceLen = (aSrcLen == kIgnoreLen) ? strlen(aSrc) + 1 : aSrcLen;
+#endif
 
   char* resultString;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lb2_is_any_break(static_cast<int32_t>(aSrcBreaks),
+                                static_cast<int32_t>(eLinebreakAny)) != 0u) {
+#else
   if (aSrcBreaks == eLinebreakAny) {
+#endif
     resultString =
         ConvertUnknownBreaks(aSrc, sourceLen, GetLinebreakString(aDestBreaks));
   } else
@@ -404,7 +436,11 @@ char* nsLinebreakConverter::ConvertLineBreaks(const char* aSrc,
         ConvertBreaks(aSrc, sourceLen, GetLinebreakString(aSrcBreaks),
                       GetLinebreakString(aDestBreaks));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lb2_has_out_len(aOutLen ? 1u : 0u) != 0u) {
+#else
   if (aOutLen) {
+#endif
     *aOutLen = sourceLen;
   }
   return resultString;
@@ -418,7 +454,12 @@ nsresult nsLinebreakConverter::ConvertLineBreaksInSitu(
     char** aIoBuffer, ELinebreakType aSrcBreaks, ELinebreakType aDestBreaks,
     int32_t aSrcLen, int32_t* aOutLen) {
   NS_ASSERTION(aIoBuffer && *aIoBuffer, "Null pointer passed");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lb2_is_null_io(aIoBuffer ? 1u : 0u,
+                              (aIoBuffer && *aIoBuffer) ? 1u : 0u) != 0u) {
+#else
   if (!aIoBuffer || !*aIoBuffer) {
+#endif
     return NS_ERROR_NULL_POINTER;
   }
 
@@ -432,8 +473,14 @@ nsresult nsLinebreakConverter::ConvertLineBreaksInSitu(
   const char* srcBreaks = GetLinebreakString(aSrcBreaks);
   const char* dstBreaks = GetLinebreakString(aDestBreaks);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lb2_can_insitu(aSrcBreaks != eLinebreakAny ? 1u : 0u,
+                              static_cast<uint64_t>(strlen(srcBreaks)),
+                              static_cast<uint64_t>(strlen(dstBreaks))) != 0u) {
+#else
   if (aSrcBreaks != eLinebreakAny && strlen(srcBreaks) == 1 &&
       strlen(dstBreaks) == 1) {
+#endif
     ConvertBreaksInSitu(*aIoBuffer, sourceLen, *srcBreaks, *dstBreaks);
     if (aOutLen) {
       *aOutLen = sourceLen;
@@ -569,7 +616,11 @@ nsresult nsLinebreakConverter::ConvertStringLineBreaks(
   }
 
   const char16_t* currentBuf = aIoString.get();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lb2_buf_changed(currentBuf == stringBuf ? 1u : 0u) != 0u) {
+#else
   if (currentBuf != stringBuf) {
+#endif
     aIoString.Adopt(stringBuf, newLen - 1);
   }
 

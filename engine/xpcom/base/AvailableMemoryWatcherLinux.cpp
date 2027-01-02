@@ -34,7 +34,11 @@ namespace mozilla {
 // Read PSI (Pressure Stall Information) data from /proc/pressure/memory
 static nsresult ReadPSIFile(const char* aPSIPath, PSIInfo& aResult) {
   ScopedCloseFile file(fopen(aPSIPath, "r"));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_amw_has_file(file ? 1u : 0u) == 0u)) {
+#else
   if (NS_WARN_IF(!file)) {
+#endif
     // PSI file not available (kernel doesn't support PSI)
     return NS_ERROR_FAILURE;
   }
@@ -50,7 +54,12 @@ static nsresult ReadPSIFile(const char* aPSIPath, PSIInfo& aResult) {
   float avg10, avg60, avg300, total;
   while ((fgets(buff, sizeof(buff), file.get())) != nullptr) {
     // Skip empty lines (exactly one '\n' character)
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_amw_is_newline_only(static_cast<uint8_t>(buff[0]),
+                                     static_cast<uint8_t>(buff[1])) != 0u) {
+#else
     if (strcmp(buff, "\n") == 0) {
+#endif
       continue;
     }
 
@@ -228,13 +237,21 @@ nsAvailableMemoryWatcher::GetCachedPSIInfo(mozilla::PSIInfo& aResult) {
 nsresult GetLastPSISnapshot(PSIInfo& aResult) {
   RefPtr<nsIAvailableMemoryWatcherBase> watcher =
       nsAvailableMemoryWatcherBase::GetSingleton();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_amw_has_watcher(watcher ? 1u : 0u) == 0u) {
+#else
   if (!watcher) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
 
   nsCOMPtr<nsIPSIProvider> provider = do_QueryInterface(watcher);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_amw_has_provider(provider ? 1u : 0u) == 0u) {
+#else
   if (!provider) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
 
@@ -301,7 +318,12 @@ NS_IMPL_ISUPPORTS_INHERITED(nsAvailableMemoryWatcher,
 
 void nsAvailableMemoryWatcher::StopPolling(const MutexAutoLock&)
     MOZ_REQUIRES(mMutex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_amw_should_stop_polling(mPolling ? 1u : 0u,
+                                       mTimer ? 1u : 0u) != 0u) {
+#else
   if (mPolling && mTimer) {
+#endif
     // stop dispatching memory checks to the thread.
     mTimer->Cancel();
     mPolling = false;
@@ -363,7 +385,11 @@ void nsAvailableMemoryWatcher::ShutDown() {
 NS_IMETHODIMP
 nsAvailableMemoryWatcher::Notify(nsITimer* aTimer) {
   MutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_amw_has_thread(mThread ? 1u : 0u) == 0u) {
+#else
   if (!mThread) {
+#endif
     // If we've made it this far and there's no  |mThread|,
     // we might have failed to dispatch it for some reason.
     MOZ_ASSERT(mThread);
@@ -398,7 +424,11 @@ nsAvailableMemoryWatcher::Notify(nsITimer* aTimer) {
 
 void nsAvailableMemoryWatcher::HandleLowMemory() {
   MutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_amw_has_timer(mTimer ? 1u : 0u) == 0u) {
+#else
   if (!mTimer) {
+#endif
     // We have been shut down from outside while in flight.
     return;
   }
@@ -472,7 +502,11 @@ void nsAvailableMemoryWatcher::UpdatePSIInfo(const MutexAutoLock&)
 
   // Skip reading PSI file if it has failed before (e.g., AppArmor denial)
   // to avoid spamming syslog with repeated access denials
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_amw_is_read_failed(mPSIReadFailed ? 1u : 0u) != 0u) {
+#else
   if (mPSIReadFailed) {
+#endif
     return;
   }
 
@@ -492,7 +526,11 @@ void nsAvailableMemoryWatcher::MaybeHandleHighMemory() {
     // We have been shut down from outside while in flight.
     return;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_amw_is_under_pressure(mUnderMemoryPressure ? 1u : 0u) != 0u) {
+#else
   if (mUnderMemoryPressure) {
+#endif
     RecordTelemetryEventOnHighMemory(lock);
     NS_NotifyOfEventualMemoryPressure(MemoryPressureState::NoPressure);
     mUnderMemoryPressure = false;
@@ -507,6 +545,12 @@ void nsAvailableMemoryWatcher::MaybeHandleHighMemory() {
 void nsAvailableMemoryWatcher::StartPolling(const MutexAutoLock& aLock)
     MOZ_REQUIRES(mMutex) {
   // Determine the effective polling interval up-front.
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t pollingInterval = fb_xpcom_amw_poll_interval_ms(
+      mIsTesting ? 1u : 0u, gIsGtest ? 1u : 0u,
+      mUnderMemoryPressure ? 1u : 0u, kLowMemoryPollingIntervalMS,
+      kHighMemoryPollingIntervalMS);
+#else
   uint32_t pollingInterval = mUnderMemoryPressure
                                  ? kLowMemoryPollingIntervalMS
                                  : kHighMemoryPollingIntervalMS;
@@ -514,6 +558,7 @@ void nsAvailableMemoryWatcher::StartPolling(const MutexAutoLock& aLock)
   if (gIsGtest || mIsTesting) {
     pollingInterval = 10;
   }
+#endif
 
   if (!mPolling) {
     // Restart the timer with the new interval if it has stopped.

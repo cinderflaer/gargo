@@ -27990,6 +27990,48 @@ uint8_t fb_xpcom_ucv2_is_decode_err(uint32_t rv, uint32_t empty, uint32_t full);
 uint8_t fb_xpcom_ucv2_has_line_buf(uint8_t has);
 uint64_t fb_xpcom_ucv2_sub_leftover(uint64_t blen, uint64_t read);
 
+/* GARGO Wave 42 (xpcom/io, xpcom/base, intl/lwbrk): */
+uint8_t fb_xpcom_lb2_has_src(uint8_t has);
+uint8_t fb_xpcom_lb2_is_ignore_len(int32_t src_len, int32_t ignore_len);
+uint8_t fb_xpcom_lb2_is_any_break(int32_t brk, int32_t any_brk);
+uint8_t fb_xpcom_lb2_has_out_len(uint8_t has);
+uint8_t fb_xpcom_lb2_is_cr(uint16_t ch, uint16_t cr);
+uint8_t fb_xpcom_lb2_is_lf(uint16_t ch, uint16_t lf);
+uint8_t fb_xpcom_lb2_is_crlf_pair(uint8_t has_next, uint16_t next_ch, uint16_t lf);
+uint8_t fb_xpcom_lb2_is_null_io(uint8_t has_io, uint8_t has_deref);
+uint8_t fb_xpcom_lb2_can_insitu(uint8_t is_not_any, uint64_t src_len, uint64_t dst_len);
+uint8_t fb_xpcom_lb2_buf_changed(uint8_t is_same);
+uint8_t fb_xpcom_amw_has_file(uint8_t has);
+uint8_t fb_xpcom_amw_is_newline_only(uint8_t b0, uint8_t b1);
+uint8_t fb_xpcom_amw_has_watcher(uint8_t has);
+uint8_t fb_xpcom_amw_has_provider(uint8_t has);
+uint8_t fb_xpcom_amw_has_thread(uint8_t has);
+uint8_t fb_xpcom_amw_has_timer(uint8_t has);
+uint8_t fb_xpcom_amw_should_stop_polling(uint8_t polling, uint8_t has_timer);
+uint8_t fb_xpcom_amw_is_under_pressure(uint8_t pressure);
+uint8_t fb_xpcom_amw_is_read_failed(uint8_t failed);
+uint32_t fb_xpcom_amw_poll_interval_ms(uint8_t is_test, uint8_t is_gtest, uint8_t pressure, uint32_t low_ms, uint32_t high_ms);
+uint8_t fb_xpcom_ash_has_saved_xul(uint8_t has);
+uint8_t fb_xpcom_ash_is_fast_or_late(uint32_t phase, uint32_t fast_phase, uint32_t late_phase);
+uint8_t fb_xpcom_ash_is_fast_phase(uint32_t phase, uint32_t fast_phase);
+uint8_t fb_xpcom_ash_is_late_phase(uint32_t phase, uint32_t late_phase);
+uint8_t fb_xpcom_ash_is_restarting(uint32_t mode, uint32_t restart_mode);
+uint8_t fb_xpcom_ash_is_not_in_shutdown(uint32_t phase, uint32_t not_in);
+uint8_t fb_xpcom_ash_may_process_pending(uint32_t phase, uint32_t confirmed);
+uint8_t fb_xpcom_ash_phase_already_at(uint32_t cur_phase, uint32_t target_phase);
+uint8_t fb_xpcom_ash_has_terminator(uint8_t has);
+uint8_t fb_xpcom_ash_has_obs_topic(uint8_t has);
+uint8_t fb_xpcom_seg2_wb_is_neg(int32_t pos);
+uint8_t fb_xpcom_seg2_wb_is_zero(int32_t pos);
+uint8_t fb_xpcom_seg2_wb_at_or_past(uint32_t cur_pos, uint32_t target_pos);
+uint8_t fb_xpcom_seg2_wb_before_pos(uint32_t target_pos, uint32_t cur_pos);
+uint8_t fb_xpcom_seg2_gc_is_neg(int32_t pos);
+uint8_t fb_xpcom_seg2_gc_is_zero(int32_t pos);
+uint8_t fb_xpcom_seg2_gc_at_or_past(uint32_t cur_pos, uint32_t target_pos);
+uint8_t fb_xpcom_seg2_sb_is_neg(int32_t pos);
+uint8_t fb_xpcom_seg2_sb_is_zero(int32_t pos);
+uint8_t fb_xpcom_seg2_sb_at_or_past(uint32_t cur_pos, uint32_t target_pos);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
