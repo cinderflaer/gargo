@@ -559,16 +559,28 @@ void nsPrefetchService::StartPrefetching() {
   // notification, so we have to be careful to avoid letting our
   // stop count go negative.
   //
+#ifdef MOZ_FIREBLOOD_GECKO
+  mStopCount = fb_media_pf_stop_cnt_dec(mStopCount);
+#else
   if (mStopCount > 0) mStopCount--;
+#endif
 
   LOG(("StartPrefetching [stopcount=%d]\n", mStopCount));
 
   // only start prefetching after we've received enough DOCUMENT
   // STOP notifications.  we do this inorder to defer prefetching
   // until after all sub-frames have finished loading.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_pf_is_stop_cnt_zero(mStopCount) != 0) {
+    while (fb_media_pf_can_start_prefetch(
+               mPrefetchQueue.empty() ? 1 : 0,
+               static_cast<uint64_t>(mCurrentNodes.Length()),
+               static_cast<uint32_t>(mMaxParallelism)) != 0) {
+#else
   if (!mStopCount) {
     while (!mPrefetchQueue.empty() &&
            mCurrentNodes.Length() < static_cast<uint32_t>(mMaxParallelism)) {
+#endif
       ProcessNextPrefetchURI();
     }
   }
@@ -583,20 +595,33 @@ void nsPrefetchService::StopPrefetching() {
   // added by the old load, therefore call StopAll only at the moment we
   // switch to a new page load (i.e. mStopCount == 1).
   // TODO: do not stop prefetches that are relevant for the new load.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_pf_should_stop_all(mStopCount) != 0) {
+#else
   if (mStopCount == 1) {
+#endif
     StopAll();
   }
 }
 
 void nsPrefetchService::StopCurrentPrefetchsPreloads(bool aPreload) {
   for (int32_t i = mCurrentNodes.Length() - 1; i >= 0; --i) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_pf_match_preload(mCurrentNodes[i]->mPreload ? 1 : 0,
+                                  aPreload ? 1 : 0) != 0) {
+#else
     if (mCurrentNodes[i]->mPreload == aPreload) {
+#endif
       mCurrentNodes[i]->CancelChannel(NS_BINDING_ABORTED);
       mCurrentNodes.RemoveElementAt(i);
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_pf_clear_queue(aPreload ? 1 : 0) != 0) {
+#else
   if (!aPreload) {
+#endif
     EmptyPrefetchQueue();
   }
 }
@@ -674,12 +699,22 @@ nsresult nsPrefetchService::Prefetch(nsIURI* aURI,
 
   // skip URLs that contain query strings, except URLs for which prefetching
   // has been explicitly requested.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_pf_need_query_check(aExplicit ? 1 : 0) != 0) {
+    nsCOMPtr<nsIURL> url(do_QueryInterface(aURI, &rv));
+    if (NS_FAILED(rv)) return rv;
+    nsAutoCString query;
+    rv = url->GetQuery(query);
+    if (fb_media_pf_query_invalid(NS_FAILED(rv) ? 1 : 0,
+                                  query.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (!aExplicit) {
     nsCOMPtr<nsIURL> url(do_QueryInterface(aURI, &rv));
     if (NS_FAILED(rv)) return rv;
     nsAutoCString query;
     rv = url->GetQuery(query);
     if (NS_FAILED(rv) || !query.IsEmpty()) {
+#endif
       LOG(("rejected: URL has a query string\n"));
       return NS_ERROR_ABORT;
     }
@@ -692,8 +727,14 @@ nsresult nsPrefetchService::Prefetch(nsIURI* aURI,
     bool equals;
     if (NS_SUCCEEDED(mCurrentNodes[i]->mURI->Equals(aURI, &equals)) && equals) {
       nsWeakPtr source = do_GetWeakReference(aSource);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_pf_is_no_index(
+              static_cast<uint64_t>(mCurrentNodes[i]->mSources.IndexOf(source)),
+              static_cast<uint64_t>(mCurrentNodes[i]->mSources.NoIndex)) != 0) {
+#else
       if (mCurrentNodes[i]->mSources.IndexOf(source) ==
           mCurrentNodes[i]->mSources.NoIndex) {
+#endif
         LOG(
             ("URL is already being prefetched, add a new reference "
              "document\n"));
@@ -803,7 +844,12 @@ nsPrefetchService::PrefetchURI(nsIURI* aURI, nsIReferrerInfo* aReferrerInfo,
 
 NS_IMETHODIMP
 nsPrefetchService::HasMoreElements(bool* aHasMore) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aHasMore = fb_media_pf_has_more(static_cast<uint64_t>(mCurrentNodes.Length()),
+                                   mPrefetchQueue.empty() ? 1 : 0) != 0;
+#else
   *aHasMore = (mCurrentNodes.Length() || !mPrefetchQueue.empty());
+#endif
   return NS_OK;
 }
 

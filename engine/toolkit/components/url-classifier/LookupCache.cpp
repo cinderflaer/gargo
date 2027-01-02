@@ -507,7 +507,12 @@ void LookupCache::GetLookupFragments(const nsACString& aSpec,
   int numPathComponents = 1;
   iter = begin;
   while (FindCharInReadable('/', iter, end) &&
-         numPathComponents < MAX_PATH_COMPONENTS) {
+#ifdef MOZ_FIREBLOOD_GECKO
+         fb_media_uc_path_comp_ok(numPathComponents, MAX_PATH_COMPONENTS) != 0
+#else
+         numPathComponents < MAX_PATH_COMPONENTS
+#endif
+  ) {
     iter++;
     pathToAdd.Assign(Substring(begin, iter));
     paths.AppendElement(pathToAdd);
@@ -515,11 +520,19 @@ void LookupCache::GetLookupFragments(const nsACString& aSpec,
   }
 
   // If we haven't already done so, add the full path
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_uc_need_full_path(pathToAdd.Equals(path) ? 1 : 0) != 0) {
+#else
   if (!pathToAdd.Equals(path)) {
+#endif
     paths.AppendElement(path);
   }
   // Check an empty path (for whole-domain blocklist entries)
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_uc_skip_empty_path(paths.Contains(""_ns) ? 1 : 0) != 0) {
+#else
   if (!paths.Contains(""_ns)) {
+#endif
     paths.AppendElement(""_ns);
   }
 
@@ -672,7 +685,12 @@ nsresult LookupCache::LoadFromFile(nsCOMPtr<nsIFile>& aFile) {
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_uc_file_size_invalid(fileSize,
+                                    static_cast<int64_t>(UINT32_MAX)) != 0) {
+#else
   if (fileSize < 0 || fileSize > UINT32_MAX) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -711,7 +729,13 @@ nsresult LookupCache::LoadFromFile(nsCOMPtr<nsIFile>& aFile) {
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_uc_need_crc_check(
+          StaticPrefs::urlclassifier_delay_prefixes_crc32_check() ? 1 : 0) !=
+      0) {
+#else
   if (StaticPrefs::urlclassifier_delay_prefixes_crc32_check()) {
+#endif
     // To improve the startup performance, we don't verify the CRC32 checksum
     // here. We will verify it in the next list update. So, we mark the
     // verification as needed.
@@ -733,7 +757,11 @@ nsresult LookupCache::LoadFromFile(nsCOMPtr<nsIFile>& aFile) {
 bool LookupCache::MaybeVerifyCRC32() {
   // We only perform the CRC32 check if necessary. We set the flag after we load
   // prefix file from disk.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_uc_should_verify_crc(mNeedCRC32Verification ? 1 : 0) == 0) {
+#else
   if (!mNeedCRC32Verification) {
+#endif
     return true;
   }
 

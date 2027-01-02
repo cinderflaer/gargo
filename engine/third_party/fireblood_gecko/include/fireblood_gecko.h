@@ -16380,6 +16380,57 @@ int32_t fb_gfx_fsf_clamp_border_off(int32_t off, int32_t start_m, int32_t leg_b,
 int32_t fb_gfx_fsf_legend_clip_h(int32_t leg_h, int32_t border_top);
 int32_t fb_gfx_fsf_intrinsic_max(int32_t leg_w, int32_t content_w);
 int32_t fb_gfx_fsf_should_paint(int32_t is_ovf, int32_t is_vis);
+/* Wave 39 gfx/image/layout zero-alloc O(1) Pure-Blood exports (952..1001 -> 1001 total) */
+int32_t fb_gfx_skc_clamp_to_8(int32_t a);
+int32_t fb_gfx_skc_round_shift(int32_t accum, int32_t shift_bits);
+int32_t fb_gfx_skc_premul_alpha(int32_t alpha, int32_t r, int32_t g, int32_t b);
+float fb_gfx_skc_clamped_scale(float scale);
+int32_t fb_gfx_skc_filter_count_invalid(int32_t count);
+int32_t fb_gfx_skc_reserve_invalid(int32_t dst_size, int32_t filter_val_cnt, int32_t max_allowed);
+int32_t fb_gfx_prec_is_uniform_scale(float m11, float m12, float m21, float m22);
+int32_t fb_gfx_prec_is_full_circle_angle(double start, double end_ang);
+int32_t fb_gfx_prec_axis_aligned(float dx, float dy);
+int32_t fb_gfx_prec_axis_orthogonal(float ax, float ay, float bx, float by);
+int32_t fb_gfx_prec_rect_lossless(float x, float y, float w, float h, float right, float bottom);
+int32_t fb_gfx_sffc_use_subpixel(int32_t force_disabled, int32_t aa_is_none, int32_t is_scalable, int32_t hint_none_or_light, int32_t force_enabled);
+int32_t fb_gfx_sffc_may_use_bitmaps(int32_t has_embedded, int32_t is_scalable);
+int32_t fb_gfx_sffc_allow_bitmaps_pre(int32_t aa, int32_t has_bitmap, int32_t hinting);
+int32_t fb_gfx_sffc_allow_bitmaps_outline(int32_t is_outline, int32_t is_scalable);
+int32_t fb_gfx_sffc_is_subpixel_rgba(int32_t is_rgb, int32_t is_bgr, int32_t is_vrgb, int32_t is_vbgr);
+int32_t fb_gfx_pbp_can_create_ipc(int32_t has_kc, int32_t has_fwd, int32_t ipc_open);
+uint32_t fb_gfx_pbp_alloc_flags(uint32_t base, int32_t read_freq, int32_t use_remote, uint32_t no_accel, uint32_t force_remote);
+int32_t fb_gfx_pbp_need_unlock(int32_t has_dt);
+uint32_t fb_gfx_pbp_max_textures_inc(uint32_t cur, int32_t triple_buf);
+int32_t fb_gfx_pbp_at_max_textures(uint64_t len, uint64_t max_allowed);
+int32_t fb_gfx_sgl_need_state_change(int32_t new_state, int32_t old_state);
+int32_t fb_gfx_sgl_same_fb(uint32_t read_fb, uint32_t draw_fb);
+int32_t fb_gfx_sgl_fb_complete(uint32_t status, uint32_t complete_val);
+int32_t fb_gfx_sgl_pack_row_len_needed(int32_t width, int32_t stride);
+int32_t fb_gfx_sgl_pack_row_len(int32_t stride);
+int32_t fb_gfx_btls_is_dirty(int32_t val, int32_t unknown);
+int32_t fb_gfx_btls_pref_select(int32_t computing_size, int32_t pct_expand, int32_t pref);
+int32_t fb_gfx_btls_box_offset(int32_t is_content_box, int32_t padding, int32_t border);
+int32_t fb_gfx_btls_quirk_nowrap_min(int32_t is_cell, int32_t c, int32_t min_c, int32_t is_quirks, int32_t has_nowrap);
+int32_t fb_gfx_btls_col_needs_group(int32_t min_c, int32_t pref_c, float pref_pct);
+float fb_gfx_trm_clamp_dur(float ms);
+int32_t fb_gfx_trm_skip_zero(float delay, float dur);
+double fb_gfx_trm_reverse_portion(double cur_portion, double rev_portion);
+float fb_gfx_trm_scale_neg_delay(float delay, int32_t is_finite, double portion);
+float fb_gfx_trm_scale_dur(float dur, int32_t is_finite, double portion);
+int32_t fb_gfx_trm_is_simple_effect(uint64_t prop_len, uint64_t seg_len, int32_t prop_eq);
+int32_t fb_gfx_tlm_should_destroy(int32_t has_style, int32_t is_display_none);
+int32_t fb_gfx_tlm_both_missing(int32_t has_scroll, int32_t has_view);
+int32_t fb_gfx_tlm_pick_scroll(int32_t cmp);
+int32_t fb_gfx_tlm_scope_empty(uint64_t len);
+int32_t fb_gfx_anm_should_stop(int32_t has_style, int32_t display_anim_on, int32_t is_display_none);
+int32_t fb_gfx_anm_timeline_changed(int32_t ptr_eq, int32_t name_eq);
+int32_t fb_gfx_anm_should_defer(int32_t has_deferred_set, int32_t has_new, int32_t is_unresolved);
+int32_t fb_gfx_anm_has_deferred_work(int32_t has_pending, int32_t deferred_empty);
+int32_t fb_gfx_vidf_is_rot_90_270(int32_t deg);
+double fb_gfx_vidf_rot_origin_x(double w, double h, int32_t deg);
+double fb_gfx_vidf_rot_origin_y(double w, double h, int32_t deg);
+double fb_gfx_vidf_angle_rad(int32_t deg);
+int32_t fb_gfx_vidf_hide_poster(int32_t played_or_seeked, int32_t has_video_data, int32_t has_container, int32_t has_cur_img);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,
@@ -27201,6 +27252,31 @@ int32_t fb_media_uc_host_comp_ok(int32_t cnt, int32_t max_cnt);
 int32_t fb_media_uc_host_skip_tld(int32_t cnt);
 int32_t fb_media_uc_is_same_dir(int32_t same);
 int32_t fb_media_uc_can_append_host(int32_t cnt, int32_t max_cnt);
+
+
+/* === GARGO Media/Toolkit/Docshell Wave 41 (fb_media_*, 22 exports -> 651) === */
+int32_t fb_media_pf_stop_cnt_dec(int32_t cnt);
+int32_t fb_media_pf_is_stop_cnt_zero(int32_t cnt);
+int32_t fb_media_pf_can_start_prefetch(int32_t q_empty, uint64_t cur_len, uint32_t max_par);
+int32_t fb_media_pf_should_stop_all(int32_t stop_cnt);
+int32_t fb_media_pf_match_preload(int32_t node_preload, int32_t target_preload);
+int32_t fb_media_pf_clear_queue(int32_t preload);
+int32_t fb_media_pf_need_query_check(int32_t is_explicit);
+int32_t fb_media_pf_query_invalid(int32_t rv_failed, int32_t is_empty);
+int32_t fb_media_pf_is_no_index(uint64_t idx, uint64_t no_idx);
+int32_t fb_media_pf_has_more(uint64_t cur_len, int32_t q_empty);
+int32_t fb_media_uc_path_comp_ok(int32_t cnt, int32_t max_cnt);
+int32_t fb_media_uc_need_full_path(int32_t equals);
+int32_t fb_media_uc_skip_empty_path(int32_t contains);
+int32_t fb_media_uc_file_size_invalid(int64_t sz, int64_t max_u32);
+int32_t fb_media_uc_need_crc_check(int32_t delay_pref);
+int32_t fb_media_uc_should_verify_crc(int32_t need_crc);
+int32_t fb_media_te_is_dynamic(int32_t dyn_flag);
+uint32_t fb_media_te_pick_dataset(int32_t on_release, uint32_t all_ch, uint32_t pre_ch);
+int32_t fb_media_te_cannot_record_base(int32_t can_base);
+int32_t fb_media_te_hit_ping_limit(uint64_t len, uint64_t limit);
+int32_t fb_media_te_has_value(int32_t is_some);
+int32_t fb_media_te_is_expired_check(uint32_t id, uint32_t expired_id);
 
 /* GARGO Wave 40 (xpcom/base, xpcom/io, xpcom/ds): */
 uint8_t fb_xpcom_ini2_has_err_ptr(uint8_t has);

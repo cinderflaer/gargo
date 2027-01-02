@@ -268,7 +268,11 @@ size_t EventRecord::SizeOfExcludingThis(
     mozilla::MallocSizeOf aMallocSizeOf) const {
   size_t n = 0;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_te_has_value(mValue ? 1 : 0) != 0) {
+#else
   if (mValue) {
+#endif
     n += mValue.value().SizeOfExcludingThisIfUnshared(aMallocSizeOf);
   }
 
@@ -353,7 +357,11 @@ namespace {
 
 unsigned int GetDataset(const StaticMutexAutoLock& lock,
                         const EventKey& eventKey) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_te_is_dynamic(eventKey.dynamic ? 1 : 0) == 0) {
+#else
   if (!eventKey.dynamic) {
+#endif
     return gEventInfo[eventKey.id].common_info.dataset;
   }
 
@@ -361,14 +369,26 @@ unsigned int GetDataset(const StaticMutexAutoLock& lock,
     return nsITelemetry::DATASET_PRERELEASE_CHANNELS;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_te_pick_dataset(
+      (*gDynamicEventInfo)[eventKey.id].recordOnRelease ? 1 : 0,
+      nsITelemetry::DATASET_ALL_CHANNELS,
+      nsITelemetry::DATASET_PRERELEASE_CHANNELS);
+#else
   return (*gDynamicEventInfo)[eventKey.id].recordOnRelease
              ? nsITelemetry::DATASET_ALL_CHANNELS
              : nsITelemetry::DATASET_PRERELEASE_CHANNELS;
+#endif
 }
 
 bool CanRecordEvent(const StaticMutexAutoLock& lock, const EventKey& eventKey,
                     ProcessID process) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_te_cannot_record_base(gTelemetryEventCanRecordBase ? 1 : 0) !=
+      0) {
+#else
   if (!gTelemetryEventCanRecordBase) {
+#endif
     return false;
   }
 
@@ -483,7 +503,12 @@ RecordEventResult RecordEvent(const StaticMutexAutoLock& lock,
   eventRecords->AppendElement(EventRecord(timestamp, eventKey, value, extra));
 
   // Notify observers when we hit the "event" ping event record limit.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_te_hit_ping_limit(static_cast<uint64_t>(eventRecords->Length()),
+                                 static_cast<uint64_t>(kEventPingLimit)) != 0) {
+#else
   if (eventRecords->Length() == kEventPingLimit) {
+#endif
     return RecordEventResult::StorageLimitReached;
   }
 
@@ -501,7 +526,11 @@ RecordEventResult ShouldRecordChildEvent(const StaticMutexAutoLock& lock,
     return RecordEventResult::Ok;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_te_is_expired_check(eventKey.id, kExpiredEventId) != 0) {
+#else
   if (IsExpired(eventKey)) {
+#endif
     return RecordEventResult::ExpiredEvent;
   }
 
