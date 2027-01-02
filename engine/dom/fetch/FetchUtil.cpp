@@ -4,6 +4,10 @@
 
 #include "FetchUtil.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "js/BuildId.h"
 #include "js/friend/ErrorMessages.h"  // JSMSG_*
 #include "mozilla/ClearOnShutdown.h"
@@ -29,6 +33,30 @@ namespace mozilla::dom {
 // static
 nsresult FetchUtil::GetValidRequestMethod(const nsACString& aMethod,
                                           nsCString& outMethod) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_dom_fetch_validate_method_u8(
+        reinterpret_cast<const uint8_t*>(aMethod.BeginReading()),
+        static_cast<uint64_t>(aMethod.Length()));
+    if (fbRc == 0) {
+      outMethod.SetIsVoid(true);
+      return NS_ERROR_DOM_SYNTAX_ERR;
+    }
+    if (fbRc == 2) {
+      outMethod.SetIsVoid(true);
+      return NS_ERROR_DOM_SECURITY_ERR;
+    }
+    if (fbRc == 1) {
+      outMethod = aMethod;
+      return NS_OK;
+    }
+    if (fbRc == 3) {
+      outMethod = aMethod;
+      ToUpperCase(outMethod);
+      return NS_OK;
+    }
+  }
+#endif
   nsAutoCString upperCaseMethod(aMethod);
   ToUpperCase(upperCaseMethod);
   if (!NS_IsValidHTTPToken(aMethod)) {
@@ -58,6 +86,28 @@ nsresult FetchUtil::GetValidRequestMethod(const nsACString& aMethod,
 
 static bool FindCRLF(nsACString::const_iterator& aStart,
                      nsACString::const_iterator& aEnd) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const char* fbBegin = aStart.get();
+    const char* fbEnd = aEnd.get();
+    if (fbBegin <= fbEnd) {
+      uint64_t fbOff = 0;
+      const int32_t fbRc = fb_dom_fetch_find_crlf_u8(
+          reinterpret_cast<const uint8_t*>(fbBegin),
+          static_cast<uint64_t>(fbEnd - fbBegin), &fbOff);
+      if (fbRc == 1) {
+        if (fbOff > 0) {
+          aStart.advance(static_cast<ptrdiff_t>(fbOff));
+        }
+        return true;
+      }
+      if (fbRc == 0) {
+        aStart = aEnd;
+        return false;
+      }
+    }
+  }
+#endif
   nsACString::const_iterator end(aEnd);
   return FindInReadable("\r\n"_ns, aStart, end);
 }

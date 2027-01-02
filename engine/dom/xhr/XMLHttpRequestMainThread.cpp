@@ -4,6 +4,10 @@
 
 #include "XMLHttpRequestMainThread.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <algorithm>
 #ifndef XP_WIN
 #  include <unistd.h>
@@ -1233,6 +1237,28 @@ bool XMLHttpRequestMainThread::IsSafeHeader(
       return false;
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_dom_xhr_is_cors_safe_header_u8(
+        reinterpret_cast<const uint8_t*>(aHeader.BeginReading()),
+        static_cast<uint64_t>(aHeader.Length()));
+    if (fbRc == 1) {
+      return true;
+    }
+    if (fbRc == 0) {
+      /* continue to Access-Control-Expose-Headers check */
+    } else {
+      const char* kCrossOriginSafeHeaders[] = {
+          "cache-control", "content-language", "content-type", "content-length",
+          "expires",       "last-modified",    "pragma"};
+      for (auto& kCrossOriginSafeHeader : kCrossOriginSafeHeaders) {
+        if (aHeader.LowerCaseEqualsASCII(kCrossOriginSafeHeader)) {
+          return true;
+        }
+      }
+    }
+  }
+#else
   const char* kCrossOriginSafeHeaders[] = {
       "cache-control", "content-language", "content-type", "content-length",
       "expires",       "last-modified",    "pragma"};
@@ -1241,6 +1267,7 @@ bool XMLHttpRequestMainThread::IsSafeHeader(
       return true;
     }
   }
+#endif
   nsAutoCString headerVal;
   // The "Access-Control-Expose-Headers" header contains a comma separated
   // list of method names.

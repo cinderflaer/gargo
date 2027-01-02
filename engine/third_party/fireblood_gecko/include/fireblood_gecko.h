@@ -11283,6 +11283,50 @@ int32_t fb_dom_svg_skip_comma_wsp_u16(
     uint64_t src_len,
     uint64_t* out_consumed);
 
+int32_t fb_dom_fetch_validate_method_u8(
+    const uint8_t* src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_fetch_find_crlf_u8(
+    const uint8_t* src_ptr,
+    uint64_t src_len,
+    uint64_t* out_off);
+
+int32_t fb_dom_xhr_is_cors_safe_header_u8(
+    const uint8_t* src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_smil_parse_sec_or_min_u16(
+    const uint16_t* src_ptr,
+    uint64_t src_len,
+    uint32_t* out_val);
+
+int32_t fb_dom_smil_parse_clock_metric_u16(
+    const uint16_t* src_ptr,
+    uint64_t src_len,
+    uint32_t* out_mult);
+
+int32_t fb_dom_smil_clock_type_u16(
+    const uint16_t* src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_smil_check_neg_number_u16(
+    const uint16_t* src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_smil_skip_ws_u16(
+    const uint16_t* src_ptr,
+    uint64_t src_len,
+    uint64_t* out_consumed);
+
+int32_t fb_dom_is_plugin_mime_u8(
+    const uint8_t* src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_window_feature_normalize_u8(
+    const uint8_t* src_ptr,
+    uint64_t src_len);
+
 uint32_t fb_mod_zip_hash_name(
     const uint8_t *ptr,
     uint64_t len);

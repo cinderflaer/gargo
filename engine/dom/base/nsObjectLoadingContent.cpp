@@ -114,6 +114,16 @@ static bool IsFlashMIME(const nsACString& aMIMEType) {
 }
 
 static bool IsPluginMIME(const nsACString& aMIMEType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_dom_is_plugin_mime_u8(
+        reinterpret_cast<const uint8_t*>(aMIMEType.BeginReading()),
+        static_cast<uint64_t>(aMIMEType.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   return IsFlashMIME(aMIMEType) ||
          aMIMEType.LowerCaseEqualsASCII("application/x-test");
 }

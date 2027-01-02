@@ -4,6 +4,10 @@
 
 #include "WindowFeatures.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "nsContentUtils.h"        // nsContentUtils
 #include "nsDependentSubstring.h"  // Substring
 #include "nsINode.h"               // IsSpaceCharacter
@@ -64,6 +68,32 @@ nsTDependentSubstring<char> CollectSequence(IterT& aPosition, const IterT& aEnd,
 
 static void NormalizeName(nsAutoCString& aName) {
   // https://html.spec.whatwg.org/multipage/window-object.html#normalizing-the-feature-name
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_dom_window_feature_normalize_u8(
+        reinterpret_cast<const uint8_t*>(aName.BeginReading()),
+        static_cast<uint64_t>(aName.Length()));
+    if (fbRc == 0) {
+      return;
+    }
+    if (fbRc == 1) {
+      aName.AssignLiteral("left");
+      return;
+    }
+    if (fbRc == 2) {
+      aName.AssignLiteral("top");
+      return;
+    }
+    if (fbRc == 3) {
+      aName.AssignLiteral("width");
+      return;
+    }
+    if (fbRc == 4) {
+      aName.AssignLiteral("height");
+      return;
+    }
+  }
+#endif
   if (aName == "screenx") {
     aName = "left";
   } else if (aName == "screeny") {

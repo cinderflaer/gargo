@@ -4,6 +4,10 @@
 
 #include "SMILParserUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "mozilla/SMILAttr.h"
 #include "mozilla/SMILKeySpline.h"
 #include "mozilla/SMILRepeatCount.h"
@@ -34,6 +38,24 @@ const uint32_t MSEC_PER_HOUR = 1000 * 60 * 60;
 
 inline bool SkipWhitespace(nsAString::const_iterator& aIter,
                            const nsAString::const_iterator& aEnd) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const char16_t* fbBegin = aIter.get();
+    const char16_t* fbEnd = aEnd.get();
+    if (fbBegin <= fbEnd) {
+      uint64_t fbConsumed = 0;
+      const int32_t fbRc = fb_dom_smil_skip_ws_u16(
+          reinterpret_cast<const uint16_t*>(fbBegin),
+          static_cast<uint64_t>(fbEnd - fbBegin), &fbConsumed);
+      if (fbRc == 0 || fbRc == 1) {
+        if (fbConsumed > 0) {
+          aIter.advance(static_cast<ptrdiff_t>(fbConsumed));
+        }
+        return fbRc == 1;
+      }
+    }
+  }
+#endif
   while (aIter != aEnd) {
     if (!nsContentUtils::IsHTMLWhitespace(*aIter)) {
       return true;
@@ -58,6 +80,26 @@ inline bool ParseColon(nsAString::const_iterator& aIter,
 bool ParseSecondsOrMinutes(nsAString::const_iterator& aIter,
                            const nsAString::const_iterator& aEnd,
                            uint32_t& aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const char16_t* fbBegin = aIter.get();
+    const char16_t* fbEnd = aEnd.get();
+    if (fbBegin <= fbEnd) {
+      uint32_t fbVal = 0;
+      const int32_t fbRc = fb_dom_smil_parse_sec_or_min_u16(
+          reinterpret_cast<const uint16_t*>(fbBegin),
+          static_cast<uint64_t>(fbEnd - fbBegin), &fbVal);
+      if (fbRc == 0) {
+        return false;
+      }
+      if (fbRc == 1) {
+        aValue = fbVal;
+        aIter.advance(2);
+        return true;
+      }
+    }
+  }
+#endif
   if (aIter == aEnd || !mozilla::IsAsciiDigit(*aIter)) {
     return false;
   }
@@ -85,6 +127,26 @@ bool ParseSecondsOrMinutes(nsAString::const_iterator& aIter,
 inline bool ParseClockMetric(nsAString::const_iterator& aIter,
                              const nsAString::const_iterator& aEnd,
                              uint32_t& aMultiplier) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const char16_t* fbBegin = aIter.get();
+    const char16_t* fbEnd = aEnd.get();
+    if (fbBegin <= fbEnd) {
+      uint32_t fbMult = 0;
+      const int32_t fbRc = fb_dom_smil_parse_clock_metric_u16(
+          reinterpret_cast<const uint16_t*>(fbBegin),
+          static_cast<uint64_t>(fbEnd - fbBegin), &fbMult);
+      if (fbRc == 0) {
+        return false;
+      }
+      if (fbRc == 1) {
+        aMultiplier = fbMult;
+        aIter = aEnd;
+        return true;
+      }
+    }
+  }
+#endif
   if (aIter == aEnd) {
     aMultiplier = MSEC_PER_SEC;
     return true;
@@ -140,6 +202,40 @@ bool ParseClockValue(nsAString::const_iterator& aIter,
 
   nsAString::const_iterator iter(aIter);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const char16_t* fbBegin = aIter.get();
+    const char16_t* fbEnd = aEnd.get();
+    const int32_t fbType = fbBegin <= fbEnd
+                               ? fb_dom_smil_clock_type_u16(
+                                     reinterpret_cast<const uint16_t*>(fbBegin),
+                                     static_cast<uint64_t>(fbEnd - fbBegin))
+                               : -1;
+    if (fbType == 3) {
+      return false;
+    }
+    if (fbType >= 0 && fbType <= 2) {
+      clockType = fbType;
+    } else {
+      do {
+        switch (*iter) {
+          case ':':
+            if (clockType == FULL_CLOCK_VALUE) {
+              return false;
+            }
+            ++clockType;
+            break;
+          case 'e':
+          case 'E':
+          case '-':
+          case '+':
+            return false;
+        }
+        ++iter;
+      } while (iter != aEnd);
+    }
+  }
+#else
   // Determine which type of clock value we have by counting the number
   // of colons in the string.
   do {
@@ -160,6 +256,7 @@ bool ParseClockValue(nsAString::const_iterator& aIter,
     }
     ++iter;
   } while (iter != aEnd);
+#endif
 
   iter = aIter;
 
@@ -608,6 +705,16 @@ bool SMILParserUtils::ParseClockValue(const nsAString& aSpec,
 }
 
 int32_t SMILParserUtils::CheckForNegativeNumber(const nsAString& aStr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_dom_smil_check_neg_number_u16(
+        reinterpret_cast<const uint16_t*>(aStr.BeginReading()),
+        static_cast<uint64_t>(aStr.Length()));
+    if (fbRc >= -1) {
+      return fbRc;
+    }
+  }
+#endif
   int32_t absValLocation = -1;
 
   nsAString::const_iterator start, iter, end;
