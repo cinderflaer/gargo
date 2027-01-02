@@ -109,33 +109,67 @@ void SlicedInputStream::SetSourceStream(
 
   nsCOMPtr<nsICloneableInputStream> cloneableStream =
       do_QueryInterface(mInputStream);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sis_cloneable_ok(
+          cloneableStream ? 1u : 0u,
+          (cloneableStream && SameCOMIdentity(mInputStream, cloneableStream)) ? 1u : 0u) != 0u) {
+#else
   if (cloneableStream && SameCOMIdentity(mInputStream, cloneableStream)) {
+#endif
     mWeakCloneableInputStream = cloneableStream;
   }
 
   nsCOMPtr<nsIIPCSerializableInputStream> serializableStream =
       do_QueryInterface(mInputStream);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sis_serial_ok(
+          serializableStream ? 1u : 0u,
+          (serializableStream && SameCOMIdentity(mInputStream, serializableStream)) ? 1u : 0u) != 0u) {
+#else
   if (serializableStream && SameCOMIdentity(mInputStream, serializableStream)) {
+#endif
     mWeakIPCSerializableInputStream = serializableStream;
   }
 
   nsCOMPtr<nsISeekableStream> seekableStream = do_QueryInterface(mInputStream);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sis_seekable_ok(
+          seekableStream ? 1u : 0u,
+          (seekableStream && SameCOMIdentity(mInputStream, seekableStream)) ? 1u : 0u) != 0u) {
+#else
   if (seekableStream && SameCOMIdentity(mInputStream, seekableStream)) {
+#endif
     mWeakSeekableInputStream = seekableStream;
   }
 
   nsCOMPtr<nsITellableStream> tellableStream = do_QueryInterface(mInputStream);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sis_tellable_ok(
+          tellableStream ? 1u : 0u,
+          (tellableStream && SameCOMIdentity(mInputStream, tellableStream)) ? 1u : 0u) != 0u) {
+#else
   if (tellableStream && SameCOMIdentity(mInputStream, tellableStream)) {
+#endif
     mWeakTellableInputStream = tellableStream;
   }
 
   nsCOMPtr<nsIAsyncInputStream> asyncInputStream =
       do_QueryInterface(mInputStream);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sis_async_ok(
+          asyncInputStream ? 1u : 0u,
+          (asyncInputStream && SameCOMIdentity(mInputStream, asyncInputStream)) ? 1u : 0u) != 0u) {
+#else
   if (asyncInputStream && SameCOMIdentity(mInputStream, asyncInputStream)) {
+#endif
     mWeakAsyncInputStream = asyncInputStream;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sis_not_exact(mExactLength ? 1u : 0u) != 0u) {
+#else
   if (!mExactLength) {
+#endif
     nsCOMPtr<nsIInputStreamLength> streamLength =
         do_QueryInterface(mInputStream);
     if (streamLength && SameCOMIdentity(mInputStream, streamLength)) {
@@ -205,12 +239,23 @@ SlicedInputStream::Available(uint64_t* aLength) {
   NS_ENSURE_STATE(mInputStream);
 
   MutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sis_avail_closed(mClosed ? 1u : 0u) != 0u) {
+    return MaybeIncomplete(NS_BASE_STREAM_CLOSED);
+  }
+
+  nsresult rv = mInputStream->Available(aLength);
+  if (fb_xpcom_sis_is_stream_closed(
+          static_cast<uint32_t>(rv),
+          static_cast<uint32_t>(NS_BASE_STREAM_CLOSED)) != 0u) {
+#else
   if (mClosed) {
     return MaybeIncomplete(NS_BASE_STREAM_CLOSED);
   }
 
   nsresult rv = mInputStream->Available(aLength);
   if (rv == NS_BASE_STREAM_CLOSED) {
+#endif
     mClosed = true;
     return MaybeIncomplete(rv);
   }
@@ -228,7 +273,11 @@ SlicedInputStream::StreamStatus() {
   NS_ENSURE_STATE(mInputStream);
 
   MutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sis_status_closed(mClosed ? 1u : 0u) != 0u) {
+#else
   if (mClosed) {
+#endif
     return MaybeIncomplete(NS_BASE_STREAM_CLOSED);
   }
 
@@ -245,7 +294,11 @@ SlicedInputStream::Read(char* aBuffer, uint32_t aCount, uint32_t* aReadCount) {
   *aReadCount = 0;
 
   MutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sis_read_closed(mClosed ? 1u : 0u) != 0u) {
+#else
   if (mClosed) {
+#endif
     return MaybeIncomplete(NS_OK);
   }
 
@@ -285,6 +338,17 @@ SlicedInputStream::Read(char* aBuffer, uint32_t aCount, uint32_t* aReadCount) {
   }
 
   // Let's reduce aCount in case it's too big.
+#ifdef MOZ_FIREBLOOD_GECKO
+  aCount = fb_xpcom_sis_clamp_read_count(mCurPos, aCount, mStart, mLength);
+
+  // Nothing else to read.
+  if (fb_xpcom_sis_count_zero(aCount) != 0u) {
+    return NS_OK;
+  }
+
+  nsresult rv = mInputStream->Read(aBuffer, aCount, aReadCount);
+  if (fb_xpcom_sis_eof_read(static_cast<uint32_t>(rv), *aReadCount) != 0u) {
+#else
   if (mCurPos + aCount > mStart + mLength) {
     aCount = mStart + mLength - mCurPos;
   }
@@ -296,6 +360,7 @@ SlicedInputStream::Read(char* aBuffer, uint32_t aCount, uint32_t* aReadCount) {
 
   nsresult rv = mInputStream->Read(aBuffer, aCount, aReadCount);
   if (NS_SUCCEEDED(rv) && *aReadCount == 0) {
+#endif
     mClosed = true;
     return MaybeIncomplete(rv);
   }
@@ -383,8 +448,15 @@ SlicedInputStream::AsyncWait(nsIInputStreamCallback* aCallback, uint32_t aFlags,
   {
     MutexAutoLock lock(mMutex);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_sis_wait_cb_conflict(
+                       mAsyncWaitCallback ? 1u : 0u,
+                       aCallback ? 1u : 0u,
+                       mAsyncWaitCallback == aCallback ? 1u : 0u) != 0u)) {
+#else
     if (NS_WARN_IF(mAsyncWaitCallback && aCallback &&
                    mAsyncWaitCallback != aCallback)) {
+#endif
       return NS_ERROR_FAILURE;
     }
 

@@ -70,7 +70,11 @@ nsHtml5Parser::nsHtml5Parser()
 
 nsHtml5Parser::~nsHtml5Parser() {
   mTokenizer->end();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_hp_has_spec_tok(mDocWriteSpeculativeTokenizer ? 1u : 0u) != 0u) {
+#else
   if (mDocWriteSpeculativeTokenizer) {
+#endif
     mDocWriteSpeculativeTokenizer->end();
   }
 }
@@ -122,14 +126,22 @@ void nsHtml5Parser::SetDocumentCharset(NotNull<const Encoding*> aEncoding,
 }
 
 nsresult nsHtml5Parser::GetChannel(nsIChannel** aChannel) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_hp_has_stream_ch(GetStreamParser() ? 1u : 0u) != 0u) {
+#else
   if (GetStreamParser()) {
+#endif
     return GetStreamParser()->GetChannel(aChannel);
   }
   return NS_ERROR_NOT_AVAILABLE;
 }
 
 nsIStreamListener* nsHtml5Parser::GetStreamListener() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_hp_is_about_blank(mAboutBlankMode ? 1u : 0u) != 0u) {
+#else
   if (mAboutBlankMode) {
+#endif
     return this;
   }
   return mStreamListener;
@@ -144,24 +156,41 @@ nsHtml5Parser::ContinueInterruptedParsing() {
 NS_IMETHODIMP_(void)
 nsHtml5Parser::BlockParser() {
   MOZ_ASSERT(!mAboutBlankMode, "Must not block about:blank");
+#ifdef MOZ_FIREBLOOD_GECKO
+  mBlocked = fb_xpcom_hp_inc_blocked(mBlocked);
+#else
   mBlocked++;
+#endif
 }
 
 NS_IMETHODIMP_(void)
 nsHtml5Parser::UnblockParser() {
   MOZ_ASSERT(!mAboutBlankMode, "Must not unblock about:blank");
   MOZ_DIAGNOSTIC_ASSERT(mBlocked > 0);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_LIKELY(fb_xpcom_hp_can_unblock(mBlocked) != 0u)) {
+    mBlocked = fb_xpcom_hp_dec_blocked(mBlocked);
+  }
+  if (MOZ_LIKELY(fb_xpcom_hp_should_resume(mBlocked, mExecutor ? 1u : 0u) != 0u)) {
+    mExecutor->ContinueInterruptedParsingAsync();
+  }
+#else
   if (MOZ_LIKELY(mBlocked > 0)) {
     mBlocked--;
   }
   if (MOZ_LIKELY(mBlocked == 0) && mExecutor) {
     mExecutor->ContinueInterruptedParsingAsync();
   }
+#endif
 }
 
 NS_IMETHODIMP_(void)
 nsHtml5Parser::ContinueInterruptedParsingAsync() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_hp_has_exec_cont(mExecutor ? 1u : 0u) != 0u) {
+#else
   if (mExecutor) {
+#endif
     mExecutor->ContinueInterruptedParsingAsync();
   }
 }
@@ -204,7 +233,12 @@ nsHtml5Parser::Parse(nsIURI* aURL) {
 nsresult nsHtml5Parser::Parse(const nsAString& aSourceBuffer, void* aKey,
                               bool aLastCall) {
   nsresult rv;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_hp_exec_failed(
+          static_cast<uint32_t>(rv = mExecutor->IsBroken())) != 0u) {
+#else
   if (NS_FAILED(rv = mExecutor->IsBroken())) {
+#endif
     return rv;
   }
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -231,6 +265,29 @@ nsresult nsHtml5Parser::Parse(const nsAString& aSourceBuffer, void* aKey,
   MOZ_RELEASE_ASSERT(executor->HasStarted());
 
   // Return early if the parser has processed EOF
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_hp_exec_complete(executor->IsComplete() ? 1u : 0u) != 0u) {
+    return NS_OK;
+  }
+
+  if (fb_xpcom_hp_is_doc_close(aLastCall ? 1u : 0u,
+                               aSourceBuffer.IsEmpty() ? 1u : 0u,
+                               aKey ? 1u : 0u) != 0u) {
+    // document.close()
+    NS_ASSERTION(!GetStreamParser(),
+                 "Had stream parser but got document.close().");
+    if (mDocumentClosed) {
+      // already closed
+      return NS_OK;
+    }
+    mDocumentClosed = true;
+    if (fb_xpcom_hp_can_parse_close(mBlocked, mInDocumentWrite ? 1u : 0u,
+                                    executor->IsFlushing() ? 1u : 0u) != 0u) {
+      return ParseUntilBlocked();
+    }
+    return NS_OK;
+  }
+#else
   if (executor->IsComplete()) {
     return NS_OK;
   }
@@ -249,6 +306,7 @@ nsresult nsHtml5Parser::Parse(const nsAString& aSourceBuffer, void* aKey,
     }
     return NS_OK;
   }
+#endif
 
   // If we got this far, we are dealing with a document.write or
   // document.writeln call--not document.close().
@@ -261,7 +319,11 @@ nsresult nsHtml5Parser::Parse(const nsAString& aSourceBuffer, void* aKey,
                      "Got a null key in a non-script-created parser");
 
   // XXX is this optimization bogus?
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_hp_src_is_empty(aSourceBuffer.IsEmpty() ? 1u : 0u) != 0u) {
+#else
   if (aSourceBuffer.IsEmpty()) {
+#endif
     return NS_OK;
   }
 
@@ -345,7 +407,12 @@ nsresult nsHtml5Parser::Parse(const nsAString& aSourceBuffer, void* aKey,
 
   nsHtml5DependentUTF16Buffer stackBuffer(aSourceBuffer);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_xpcom_hp_should_cont_tok(
+             mBlocked, stackBuffer.hasMore() ? 1u : 0u) != 0u) {
+#else
   while (!mBlocked && stackBuffer.hasMore()) {
+#endif
     stackBuffer.adjust(mLastWasCR);
     mLastWasCR = false;
     if (stackBuffer.hasMore()) {

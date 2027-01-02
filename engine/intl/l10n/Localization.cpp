@@ -28,7 +28,11 @@ static nsTArray<ffi::L10nKey> ConvertFromL10nKeys(
   nsTArray<ffi::L10nKey> l10nKeys(aKeys.Length());
 
   for (const auto& entry : aKeys) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_loc3_is_utf8_key(entry.IsUTF8String() ? 1u : 0u) != 0u) {
+#else
     if (entry.IsUTF8String()) {
+#endif
       const auto& id = entry.GetAsUTF8String();
       ffi::L10nKey* key = l10nKeys.AppendElement();
       key->id = &id;
@@ -36,7 +40,11 @@ static nsTArray<ffi::L10nKey> ConvertFromL10nKeys(
       const auto& e = entry.GetAsL10nIdArgs();
       ffi::L10nKey* key = l10nKeys.AppendElement();
       key->id = &e.mId;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_loc3_args_not_null(e.mArgs.IsNull() ? 1u : 0u) != 0u) {
+#else
       if (!e.mArgs.IsNull()) {
+#endif
         FluentBundle::ConvertArgs(e.mArgs.Value(), key->args);
       }
     }
@@ -48,7 +56,12 @@ static nsTArray<ffi::L10nKey> ConvertFromL10nKeys(
 [[nodiscard]] static bool ConvertToAttributeNameValue(
     const nsTArray<ffi::L10nAttribute>& aAttributes,
     FallibleTArray<AttributeNameValue>& aValues) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_loc3_attr_cap_ok(
+          aValues.SetCapacity(aAttributes.Length(), fallible) ? 1u : 0u) == 0u) {
+#else
   if (!aValues.SetCapacity(aAttributes.Length(), fallible)) {
+#endif
     return false;
   }
   for (const auto& attr : aAttributes) {
@@ -63,7 +76,12 @@ static nsTArray<ffi::L10nKey> ConvertFromL10nKeys(
 [[nodiscard]] static bool ConvertToL10nMessages(
     const nsTArray<ffi::OptionalL10nMessage>& aMessages,
     nsTArray<Nullable<L10nMessage>>& aOut) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_loc3_msg_cap_ok(
+          aOut.SetCapacity(aMessages.Length(), fallible) ? 1u : 0u) == 0u) {
+#else
   if (!aOut.SetCapacity(aMessages.Length(), fallible)) {
+#endif
     return false;
   }
 
@@ -71,15 +89,27 @@ static nsTArray<ffi::L10nKey> ConvertFromL10nKeys(
     Nullable<L10nMessage>* msg = aOut.AppendElement(fallible);
     MOZ_ASSERT(msg, "SetCapacity didn't set enough capacity somehow?");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_loc3_msg_present(entry.is_present ? 1u : 0u) == 0u) {
+#else
     if (!entry.is_present) {
+#endif
       continue;
     }
 
     L10nMessage& m = msg->SetValue();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_loc3_msg_val_ok(entry.message.value.IsVoid() ? 1u : 0u) != 0u) {
+#else
     if (!entry.message.value.IsVoid()) {
+#endif
       m.mValue = entry.message.value;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_loc3_msg_has_attrs(entry.message.attributes.IsEmpty() ? 1u : 0u) != 0u) {
+#else
     if (!entry.message.attributes.IsEmpty()) {
+#endif
       auto& value = m.mAttributes.SetValue();
       if (!ConvertToAttributeNameValue(entry.message.attributes, value)) {
         return false;
@@ -176,8 +206,15 @@ Localization::Localization(nsIGlobalObject* aGlobal, bool aIsSync,
 /* static */
 bool Localization::IsAPIEnabled(JSContext* aCx, JSObject* aObject) {
   JS::Rooted<JSObject*> obj(aCx, aObject);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool docOk = Document::DocumentSupportsL10n(aCx, obj);
+  return fb_xpcom_loc3_api_enabled(
+             docOk ? 1u : 0u,
+             (!docOk && IsChromeOrUAWidget(aCx, obj)) ? 1u : 0u) != 0u;
+#else
   return Document::DocumentSupportsL10n(aCx, obj) ||
          IsChromeOrUAWidget(aCx, obj);
+#endif
 }
 
 already_AddRefed<Localization> Localization::Constructor(
@@ -188,7 +225,11 @@ already_AddRefed<Localization> Localization::Constructor(
   auto ffiResourceIds{L10nRegistry::ResourceIdsToFFI(aResourceIds)};
   Maybe<nsTArray<nsCString>> locales;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_loc3_locales_passed(aLocales.WasPassed() ? 1u : 0u) != 0u) {
+#else
   if (aLocales.WasPassed()) {
+#endif
     locales.emplace();
     locales->SetCapacity(aLocales.Value().Length());
     for (const auto& locale : aLocales.Value()) {
@@ -203,7 +244,11 @@ already_AddRefed<Localization> Localization::Constructor(
       aRegistry.WasPassed() ? aRegistry.Value().Raw() : nullptr,
       locales.ptrOr(nullptr), getter_AddRefs(raw));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_loc3_ctor_ok(result ? 1u : 0u) == 0u) {
+#else
   if (!result) {
+#endif
     aRv.ThrowInvalidStateError(
         "Failed to create the Localization. Check the locales arguments.");
     return nullptr;
@@ -253,7 +298,11 @@ void Localization::RegisterObservers() {
   MOZ_ASSERT(NS_SUCCEEDED(rv), "Adding observers failed.");
 
   nsCOMPtr<nsIObserverService> obs = mozilla::services::GetObserverService();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_loc3_has_obs(obs ? 1u : 0u) != 0u) {
+#else
   if (obs) {
+#endif
     obs->AddObserver(this, INTL_APP_LOCALES_CHANGED, true);
   }
 }
@@ -319,7 +368,11 @@ already_AddRefed<Promise> Localization::FormatValue(
     const nsACString& aId, const Optional<L10nArgs>& aArgs, ErrorResult& aRv) {
   nsTArray<ffi::L10nArg> l10nArgs;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_loc3_args_passed(aArgs.WasPassed() ? 1u : 0u) != 0u) {
+#else
   if (aArgs.WasPassed()) {
+#endif
     const L10nArgs& args = aArgs.Value();
     FluentBundle::ConvertArgs(args, l10nArgs);
   }
@@ -453,7 +506,11 @@ void Localization::FormatValueSyncInternal(const nsACString& aId,
   bool rv = ffi::localization_format_value_sync(mRaw.get(), &aId, &aArgs,
                                                 &aRetVal, &errors);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_loc3_fmt_sync_ok(rv ? 1u : 0u) != 0u) {
+#else
   if (rv) {
+#endif
     MaybeReportErrorsToGecko(errors, aRv, GetParentObject());
   } else {
     aRv.ThrowInvalidStateError(
@@ -600,7 +657,13 @@ already_AddRefed<Promise> Localization::MaybeWrapPromise(
   // For system principal we don't need to wrap the
   // result promise at all.
   nsIPrincipal* principal = mGlobal->PrincipalOrNull();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_loc3_is_sys_principal(
+          principal ? 1u : 0u,
+          (principal && principal->IsSystemPrincipal()) ? 1u : 0u) != 0u) {
+#else
   if (principal && principal->IsSystemPrincipal()) {
+#endif
     return do_AddRef(aInnerPromise);
   }
 
