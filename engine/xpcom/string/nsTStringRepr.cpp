@@ -344,14 +344,24 @@ template <typename T>
 int32_t nsTStringRepr<T>::FindCharInSet(const string_view& aSet,
                                         index_type aOffset) const {
 #ifdef MOZ_FIREBLOOD_GECKO
-  if constexpr (std::is_same_v<T, char>) {
+  {
     uint64_t fbPos = 0;
-    const int32_t fbRc = fb_str_find_char_in_set(
-        reinterpret_cast<const uint8_t*>(this->mData),
-        static_cast<uint64_t>(this->mLength),
-        reinterpret_cast<const uint8_t*>(aSet.data()),
-        static_cast<uint64_t>(aSet.size()), static_cast<uint64_t>(aOffset),
-        &fbPos);
+    int32_t fbRc = -1;
+    if constexpr (std::is_same_v<T, char>) {
+      fbRc = fb_str_find_char_in_set(
+          reinterpret_cast<const uint8_t*>(this->mData),
+          static_cast<uint64_t>(this->mLength),
+          reinterpret_cast<const uint8_t*>(aSet.data()),
+          static_cast<uint64_t>(aSet.size()), static_cast<uint64_t>(aOffset),
+          &fbPos);
+    } else if constexpr (std::is_same_v<T, char16_t>) {
+      fbRc = fb_str_find_char_in_set_u16(
+          reinterpret_cast<const uint16_t*>(this->mData),
+          static_cast<uint64_t>(this->mLength),
+          reinterpret_cast<const uint16_t*>(aSet.data()),
+          static_cast<uint64_t>(aSet.size()), static_cast<uint64_t>(aOffset),
+          &fbPos);
+    }
     if (fbRc == 1) {
       return static_cast<int32_t>(fbPos);
     }
@@ -368,13 +378,22 @@ template <typename T>
 int32_t nsTStringRepr<T>::RFindCharInSet(const string_view& aSet,
                                          int32_t aOffset) const {
 #ifdef MOZ_FIREBLOOD_GECKO
-  if constexpr (std::is_same_v<T, char>) {
+  {
     uint64_t fbPos = 0;
-    const int32_t fbRc = fb_str_rfind_char_in_set(
-        reinterpret_cast<const uint8_t*>(this->mData),
-        static_cast<uint64_t>(this->mLength),
-        reinterpret_cast<const uint8_t*>(aSet.data()),
-        static_cast<uint64_t>(aSet.size()), aOffset, &fbPos);
+    int32_t fbRc = -1;
+    if constexpr (std::is_same_v<T, char>) {
+      fbRc = fb_str_rfind_char_in_set(
+          reinterpret_cast<const uint8_t*>(this->mData),
+          static_cast<uint64_t>(this->mLength),
+          reinterpret_cast<const uint8_t*>(aSet.data()),
+          static_cast<uint64_t>(aSet.size()), aOffset, &fbPos);
+    } else if constexpr (std::is_same_v<T, char16_t>) {
+      fbRc = fb_str_rfind_char_in_set_u16(
+          reinterpret_cast<const uint16_t*>(this->mData),
+          static_cast<uint64_t>(this->mLength),
+          reinterpret_cast<const uint16_t*>(aSet.data()),
+          static_cast<uint64_t>(aSet.size()), aOffset, &fbPos);
+    }
     if (fbRc == 1) {
       return static_cast<int32_t>(fbPos);
     }

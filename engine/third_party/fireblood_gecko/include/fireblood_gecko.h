@@ -10618,6 +10618,70 @@ int32_t fb_str_strip_chars_inplace(
     uint64_t chars_len,
     uint64_t *out_len);
 
+/* ---------- Wave 38 (200 Milestone!): URLParams, MaskCRLFTab, UTF-16 Strip/Trim/Replace/FindInSet ---------- */
+
+int32_t fb_url_form_decode(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_url_query_split_next(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_name_len,
+    uint64_t *out_val_off,
+    uint64_t *out_val_len,
+    uint64_t *out_consumed,
+    uint8_t *out_has_eq);
+
+int32_t fb_str_strip_crlf_tab_inplace(
+    uint8_t *buf_ptr,
+    uint64_t buf_len,
+    uint64_t *out_len);
+
+int32_t fb_str_strip_chars_inplace_u16(
+    uint16_t *buf_ptr,
+    uint64_t buf_len,
+    const uint16_t *chars_ptr,
+    uint64_t chars_len,
+    uint64_t *out_len);
+
+int32_t fb_str_trim_bounds_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len,
+    const uint8_t *set_ptr,
+    uint64_t set_len,
+    uint8_t trim_leading,
+    uint8_t trim_trailing,
+    uint8_t ignore_quotes,
+    uint64_t *out_start,
+    uint64_t *out_end);
+
+int32_t fb_str_replace_char_in_set_inplace_u16(
+    uint16_t *buf_ptr,
+    uint64_t buf_len,
+    const uint16_t *set_ptr,
+    uint64_t set_len,
+    uint16_t new_ch);
+
+int32_t fb_str_find_char_in_set_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len,
+    const uint16_t *set_ptr,
+    uint64_t set_len,
+    uint64_t offset,
+    uint64_t *out_pos);
+
+int32_t fb_str_rfind_char_in_set_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len,
+    const uint16_t *set_ptr,
+    uint64_t set_len,
+    int32_t offset,
+    uint64_t *out_pos);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

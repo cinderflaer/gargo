@@ -1020,20 +1020,27 @@ void nsTSubstring<T>::StripChars(const char_type* aChars) {
   }
 
 #ifdef MOZ_FIREBLOOD_GECKO
-  if constexpr (std::is_same_v<T, char>) {
-    if (aChars) {
-      uint64_t fbNewLen = 0;
-      const size_t charsLen = char_traits::length(aChars);
-      if (fb_str_strip_chars_inplace(
-              reinterpret_cast<uint8_t*>(this->mData),
-              static_cast<uint64_t>(this->mLength),
-              reinterpret_cast<const uint8_t*>(aChars),
-              static_cast<uint64_t>(charsLen), &fbNewLen) == 0 &&
-          fbNewLen <= static_cast<uint64_t>(this->mLength)) {
-        this->mData[fbNewLen] = char_type(0);
-        this->mLength = static_cast<size_type>(fbNewLen);
-        return;
-      }
+  if (aChars) {
+    uint64_t fbNewLen = 0;
+    const size_t charsLen = char_traits::length(aChars);
+    int32_t fbRc = -1;
+    if constexpr (std::is_same_v<T, char>) {
+      fbRc = fb_str_strip_chars_inplace(
+          reinterpret_cast<uint8_t*>(this->mData),
+          static_cast<uint64_t>(this->mLength),
+          reinterpret_cast<const uint8_t*>(aChars),
+          static_cast<uint64_t>(charsLen), &fbNewLen);
+    } else if constexpr (std::is_same_v<T, char16_t>) {
+      fbRc = fb_str_strip_chars_inplace_u16(
+          reinterpret_cast<uint16_t*>(this->mData),
+          static_cast<uint64_t>(this->mLength),
+          reinterpret_cast<const uint16_t*>(aChars),
+          static_cast<uint64_t>(charsLen), &fbNewLen);
+    }
+    if (fbRc == 0 && fbNewLen <= static_cast<uint64_t>(this->mLength)) {
+      this->mData[fbNewLen] = char_type(0);
+      this->mLength = static_cast<size_type>(fbNewLen);
+      return;
     }
   }
 #endif
@@ -1634,13 +1641,24 @@ void nsTSubstring<T>::ReplaceChar(const string_view& aSet, char_type aNewChar) {
     this->AllocFailed(this->mLength);
   }
 #ifdef MOZ_FIREBLOOD_GECKO
-  if constexpr (std::is_same_v<T, char>) {
-    if (fb_str_replace_char_in_set_inplace(
-            reinterpret_cast<uint8_t*>(this->mData + i),
-            static_cast<uint64_t>(this->mLength - i),
-            reinterpret_cast<const uint8_t*>(aSet.data()),
-            static_cast<uint64_t>(aSet.size()),
-            static_cast<uint8_t>(aNewChar)) == 0) {
+  {
+    int32_t fbRc = -1;
+    if constexpr (std::is_same_v<T, char>) {
+      fbRc = fb_str_replace_char_in_set_inplace(
+          reinterpret_cast<uint8_t*>(this->mData + i),
+          static_cast<uint64_t>(this->mLength - i),
+          reinterpret_cast<const uint8_t*>(aSet.data()),
+          static_cast<uint64_t>(aSet.size()),
+          static_cast<uint8_t>(aNewChar));
+    } else if constexpr (std::is_same_v<T, char16_t>) {
+      fbRc = fb_str_replace_char_in_set_inplace_u16(
+          reinterpret_cast<uint16_t*>(this->mData + i),
+          static_cast<uint64_t>(this->mLength - i),
+          reinterpret_cast<const uint16_t*>(aSet.data()),
+          static_cast<uint64_t>(aSet.size()),
+          static_cast<uint16_t>(aNewChar));
+    }
+    if (fbRc == 0) {
       return;
     }
   }
@@ -1786,16 +1804,27 @@ template <typename T>
 void nsTSubstring<T>::Trim(const std::string_view& aSet, bool aTrimLeading,
                            bool aTrimTrailing, bool aIgnoreQuotes) {
 #ifdef MOZ_FIREBLOOD_GECKO
-  if constexpr (std::is_same_v<T, char>) {
+  {
     uint64_t fbStart = 0;
     uint64_t fbEnd = this->mLength;
-    if (fb_str_trim_bounds(reinterpret_cast<const uint8_t*>(this->mData),
-                           static_cast<uint64_t>(this->mLength),
-                           reinterpret_cast<const uint8_t*>(aSet.data()),
-                           static_cast<uint64_t>(aSet.size()),
-                           aTrimLeading ? 1 : 0, aTrimTrailing ? 1 : 0,
-                           aIgnoreQuotes ? 1 : 0, &fbStart, &fbEnd) == 0 &&
-        fbStart <= fbEnd && fbEnd <= static_cast<uint64_t>(this->mLength)) {
+    int32_t fbRc = -1;
+    if constexpr (std::is_same_v<T, char>) {
+      fbRc = fb_str_trim_bounds(reinterpret_cast<const uint8_t*>(this->mData),
+                                static_cast<uint64_t>(this->mLength),
+                                reinterpret_cast<const uint8_t*>(aSet.data()),
+                                static_cast<uint64_t>(aSet.size()),
+                                aTrimLeading ? 1 : 0, aTrimTrailing ? 1 : 0,
+                                aIgnoreQuotes ? 1 : 0, &fbStart, &fbEnd);
+    } else if constexpr (std::is_same_v<T, char16_t>) {
+      fbRc = fb_str_trim_bounds_u16(
+          reinterpret_cast<const uint16_t*>(this->mData),
+          static_cast<uint64_t>(this->mLength),
+          reinterpret_cast<const uint8_t*>(aSet.data()),
+          static_cast<uint64_t>(aSet.size()), aTrimLeading ? 1 : 0,
+          aTrimTrailing ? 1 : 0, aIgnoreQuotes ? 1 : 0, &fbStart, &fbEnd);
+    }
+    if (fbRc == 0 && fbStart <= fbEnd &&
+        fbEnd <= static_cast<uint64_t>(this->mLength)) {
       const bool hasQuotes =
           aIgnoreQuotes && this->mLength > 2 &&
           this->mData[0] == this->mData[this->mLength - 1] &&

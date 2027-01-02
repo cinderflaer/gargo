@@ -540,7 +540,15 @@ void net_FilterURIString(const nsACString& input, nsACString& result) {
       result.Assign(Substring(input, static_cast<size_t>(fbStart),
                               static_cast<size_t>(fbEnd - fbStart)));
       if (fbNeedsStrip != 0) {
-        result.StripTaggedASCII(ASCIIMask::MaskCRLFTab());
+        uint64_t fbNewLen = 0;
+        if (fb_str_strip_crlf_tab_inplace(
+                reinterpret_cast<uint8_t*>(result.BeginWriting()),
+                static_cast<uint64_t>(result.Length()), &fbNewLen) == 0 &&
+            fbNewLen <= static_cast<uint64_t>(result.Length())) {
+          result.Truncate(static_cast<size_t>(fbNewLen));
+        } else {
+          result.StripTaggedASCII(ASCIIMask::MaskCRLFTab());
+        }
       }
       return;
     }
@@ -1469,6 +1477,29 @@ void URLParams::Delete(const nsACString& aName, const nsACString& aValue) {
 
 /* static */
 void URLParams::DecodeString(const nsACString& aInput, nsACString& aOutput) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aInput.IsEmpty()) {
+    AssignMaybeInvalidUTF8String(aOutput, aOutput);
+    return;
+  }
+  {
+    const size_t baseLen = aOutput.Length();
+    if (aOutput.SetLength(baseLen + aInput.Length(), mozilla::fallible)) {
+      uint64_t fbWritten = 0;
+      if (fb_url_form_decode(
+              reinterpret_cast<const uint8_t*>(aInput.BeginReading()),
+              static_cast<uint64_t>(aInput.Length()),
+              reinterpret_cast<uint8_t*>(aOutput.BeginWriting() + baseLen),
+              static_cast<uint64_t>(aInput.Length()), &fbWritten) == 0 &&
+          fbWritten <= static_cast<uint64_t>(aInput.Length())) {
+        aOutput.Truncate(baseLen + static_cast<size_t>(fbWritten));
+        AssignMaybeInvalidUTF8String(aOutput, aOutput);
+        return;
+      }
+      aOutput.Truncate(baseLen);
+    }
+  }
+#endif
   const char* const end = aInput.EndReading();
   for (const char* iter = aInput.BeginReading(); iter != end;) {
     // replace '+' with U+0020
@@ -1517,6 +1548,40 @@ bool URLParams::ParseNextInternal(const char*& aStart, const char* const aEnd,
                                   bool aShouldDecode, nsACString* aOutputName,
                                   nsACString* aOutputValue,
                                   bool& aOutputHasEquals) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aEnd >= aStart) {
+    uint64_t fbNameLen = 0;
+    uint64_t fbValOff = 0;
+    uint64_t fbValLen = 0;
+    uint64_t fbConsumed = 0;
+    uint8_t fbHasEq = 0;
+    const uint64_t avail = static_cast<uint64_t>(aEnd - aStart);
+    const int32_t fbRc = fb_url_query_split_next(
+        reinterpret_cast<const uint8_t*>(aStart), avail, &fbNameLen, &fbValOff,
+        &fbValLen, &fbConsumed, &fbHasEq);
+    if ((fbRc == 0 || fbRc == 1) && fbConsumed <= avail &&
+        fbNameLen <= avail && fbValOff <= avail &&
+        fbValLen <= avail - fbValOff) {
+      const char* base = aStart;
+      aStart += fbConsumed;
+      if (fbRc == 0) {
+        return false;
+      }
+      aOutputHasEquals = (fbHasEq != 0);
+      nsDependentCSubstring name(base, static_cast<size_t>(fbNameLen));
+      nsDependentCSubstring value(base + fbValOff,
+                                  static_cast<size_t>(fbValLen));
+      if (aShouldDecode) {
+        DecodeString(name, *aOutputName);
+        DecodeString(value, *aOutputValue);
+        return true;
+      }
+      AssignMaybeInvalidUTF8String(name, *aOutputName);
+      AssignMaybeInvalidUTF8String(value, *aOutputValue);
+      return true;
+    }
+  }
+#endif
   nsDependentCSubstring string;
 
   const char* const iter = std::find(aStart, aEnd, '&');
