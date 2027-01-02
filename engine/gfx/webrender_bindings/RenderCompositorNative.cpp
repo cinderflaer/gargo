@@ -24,6 +24,9 @@
 #include "mozilla/webrender/RenderTextureHost.h"
 #include "mozilla/webrender/RenderThread.h"
 #include "mozilla/widget/CompositorWidget.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::wr {
 
@@ -75,8 +78,15 @@ bool RenderCompositorNative::BeginFrame() {
     if (bufferSize.IsEmpty()) {
       return false;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_rcn_should_recreate_layer(
+            mNativeLayerForEntireWindow != nullptr,
+            mNativeLayerForEntireWindow &&
+                mNativeLayerForEntireWindow->GetSize() == bufferSize)) {
+#else
     if (mNativeLayerForEntireWindow &&
         mNativeLayerForEntireWindow->GetSize() != bufferSize) {
+#endif
       mNativeLayerRoot->RemoveLayer(mNativeLayerForEntireWindow);
       mNativeLayerForEntireWindow = nullptr;
     }
@@ -215,10 +225,18 @@ bool RenderCompositorNative::MaybeRecordFrame(
 
 bool RenderCompositorNative::MaybeGrabScreenshot(
     const gfx::IntSize& aWindowSize) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rcn_skip_screenshot(
+          ShouldUseNativeCompositor(),
+          mozilla::layers::ProfilerScreenshots::IsEnabled())) {
+    return false;
+  }
+#else
   if (!ShouldUseNativeCompositor() ||
       !mozilla::layers::ProfilerScreenshots::IsEnabled()) {
     return false;
   }
+#endif
 
   if (!mNativeLayerRootSnapshotter) {
     mNativeLayerRootSnapshotter = mNativeLayerRoot->CreateSnapshotter();
@@ -278,6 +296,36 @@ void RenderCompositorNative::CompositorEndFrame() {
   }
   if (profiler_thread_is_being_profiled_for_markers()) {
     auto bufferSize = GetBufferSize();
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint64_t windowPixelCount =
+        fb_gfx_rcn_window_px(bufferSize.width, bufferSize.height);
+    if (windowPixelCount) {
+      int nativeLayerCount = 0;
+      for (const auto& it : mSurfaces) {
+        nativeLayerCount += int(it.second.mNativeLayers.size());
+      }
+      PROFILER_MARKER_TEXT(
+          "WR OS Compositor frame", GRAPHICS,
+          MarkerTiming::IntervalUntilNowFrom(mBeginFrameTimeStamp),
+          nsPrintfCString(
+              "%d%% painting, %d%% overdraw, %d used "
+              "layers (%d%% memory) + %d unused layers (%d%% memory)",
+              fb_gfx_rcn_pct_of_window(static_cast<uint64_t>(mDrawnPixelCount),
+                                       windowPixelCount),
+              fb_gfx_rcn_pct_of_window(
+                  static_cast<uint64_t>(mAddedClippedPixelCount),
+                  windowPixelCount),
+              int(mAddedLayers.Length()),
+              fb_gfx_rcn_pct_of_window(
+                  static_cast<uint64_t>(mAddedTilePixelCount),
+                  windowPixelCount),
+              int(nativeLayerCount - mAddedLayers.Length()),
+              fb_gfx_rcn_pct_of_window(
+                  static_cast<uint64_t>(mTotalTilePixelCount -
+                                        mAddedTilePixelCount),
+                  windowPixelCount)));
+    }
+#else
     uint64_t windowPixelCount = uint64_t(bufferSize.width) * bufferSize.height;
     if (windowPixelCount) {
       int nativeLayerCount = 0;
@@ -298,6 +346,7 @@ void RenderCompositorNative::CompositorEndFrame() {
               int((mTotalTilePixelCount - mAddedTilePixelCount) * 100 /
                   windowPixelCount)));
     }
+#endif
   }
   mDrawnPixelCount = 0;
 
@@ -365,7 +414,13 @@ void RenderCompositorNative::CreateBackdropSurface(wr::NativeSurfaceId aId,
   RefPtr<layers::NativeLayer> layer =
       mNativeLayerRoot->CreateLayerForColor(color);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  Surface surface{DeviceIntSize{},
+                  fb_gfx_rcn_is_color_opaque(static_cast<double>(aColor.a)) !=
+                      0};
+#else
   Surface surface{DeviceIntSize{}, (aColor.a >= 1.0f)};
+#endif
   surface.mNativeLayers.insert({TileKey(0, 0), layer});
 
   mSurfaces.insert({aId, std::move(surface)});

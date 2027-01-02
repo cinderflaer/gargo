@@ -15,6 +15,9 @@
 #include "mozilla/layers/Effects.h"
 #include "mozilla/layers/TextureHostOGL.h"
 #include "mozilla/widget/CompositorWidget.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef MOZ_WIDGET_ANDROID
 #  include <android/native_window.h>
@@ -46,9 +49,16 @@ extern LazyLogModule gRenderThreadLog;
 
 UniquePtr<RenderCompositor> RenderCompositorOGLSWGL::Create(
     const RefPtr<widget::CompositorWidget>& aWidget, nsACString& aError) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rco_create_skip(
+          aWidget->GetCompositorOptions().AllowSoftwareWebRenderOGL())) {
+    return nullptr;
+  }
+#else
   if (!aWidget->GetCompositorOptions().AllowSoftwareWebRenderOGL()) {
     return nullptr;
   }
+#endif
 
   RefPtr<Compositor> compositor;
 #ifdef MOZ_WIDGET_ANDROID
@@ -336,7 +346,13 @@ class PBOUnpackSurface : public gfx::DataSourceSurface {
   explicit PBOUnpackSurface(const gfx::IntSize& aSize) : mSize(aSize) {}
 
   uint8_t* GetData() override { return nullptr; }
-  int32_t Stride() override { return mSize.width * sizeof(uint32_t); }
+  int32_t Stride() override {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_rco_pbo_stride(mSize.width);
+#else
+    return mSize.width * sizeof(uint32_t);
+#endif
+  }
   gfx::SurfaceType GetType() const override {
     return gfx::SurfaceType::DATA_ALIGNED;
   }
@@ -365,7 +381,14 @@ RenderCompositorOGLSWGL::TileOGL::TileOGL(
     const gfx::IntSize& aSize)
     : mTexture(aTexture) {
   auto* gl = mTexture->gl();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasGl = gl != nullptr;
+  const bool hasPbo = hasGl && gl->HasPBOState();
+  const bool madeCur = hasPbo && gl->MakeCurrent();
+  if (fb_gfx_rco_can_use_pbo(hasGl, hasPbo, madeCur)) {
+#else
   if (gl && gl->HasPBOState() && gl->MakeCurrent()) {
+#endif
     mSurface = new PBOUnpackSurface(aSize);
     // Create a PBO large enough to encompass any valid rects within the tile.
     gl->fGenBuffers(1, &mPBO);
@@ -410,10 +433,17 @@ bool RenderCompositorOGLSWGL::TileOGL::Map(wr::DeviceIntRect aDirtyRect,
     // invalidate the entire buffer, even though we're only mapping a sub-range.
     gl->fBindBuffer(LOCAL_GL_PIXEL_UNPACK_BUFFER, mPBO);
     size_t stride = mSurface->Stride();
+#ifdef MOZ_FIREBLOOD_GECKO
+    size_t offset = static_cast<size_t>(fb_gfx_rco_pbo_map_offset(
+        static_cast<uint64_t>(stride), aValidRect.min.y, aValidRect.min.x));
+    size_t length = static_cast<size_t>(fb_gfx_rco_pbo_map_len(
+        static_cast<uint64_t>(stride), aValidRect.height(), aValidRect.width()));
+#else
     size_t offset =
         stride * aValidRect.min.y + aValidRect.min.x * sizeof(uint32_t);
     size_t length = stride * (aValidRect.height() - 1) +
                     (aValidRect.width()) * sizeof(uint32_t);
+#endif
     void* data = gl->fMapBufferRange(
         LOCAL_GL_PIXEL_UNPACK_BUFFER, offset, length,
         LOCAL_GL_MAP_WRITE_BIT | LOCAL_GL_MAP_INVALIDATE_BUFFER_BIT);

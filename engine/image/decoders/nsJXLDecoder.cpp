@@ -15,6 +15,9 @@
 #include "mozilla/CheckedInt.h"
 #include "mozilla/gfx/Swizzle.h"
 #include "mozilla/glean/ImageDecodersMetrics.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::gfx;
 
@@ -59,10 +62,17 @@ void nsJXLDecoder::RecordDecodeTelemetry(TerminalState aState) {
 
   // We want to report failures in metadata decodes because we won't get a
   // full decode in that case to report the failure.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_jxl_skip_telemetry(WantsFrameCount(), IsMetadataDecode(),
+                                aState == TerminalState::SUCCESS)) {
+    return;
+  }
+#else
   if (WantsFrameCount() ||
       (IsMetadataDecode() && aState == TerminalState::SUCCESS)) {
     return;
   }
+#endif
 
   if (aState == TerminalState::FAILURE) {
     Label label = Label::eDecodeError;
@@ -141,9 +151,18 @@ LexerResult nsJXLDecoder::DoDecodeInternal(SourceBufferIterator& aIterator,
         // the next loop iteration in ProcessAvailableData. This is also
         // potentially the only and last chance to actually push the pixels
         // through the surface pipe so they get to the user.
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_gfx_jxl_should_flush_partial(
+                state == SourceBufferIterator::WAITING,
+                state == SourceBufferIterator::COMPLETE, HasAnimation(),
+                mPixelBuffer.empty())) {
+          FlushPartialFrame();
+        }
+#else
         if (!HasAnimation() && !mPixelBuffer.empty()) {
           FlushPartialFrame();
         }
+#endif
       }
 
       if (state == SourceBufferIterator::WAITING) {
@@ -219,9 +238,15 @@ LexerResult nsJXLDecoder::ScanForFrameCount(SourceBufferIterator& aIterator,
     if (!HasSize()) {
       JxlBasicInfo info = jxl_decoder_get_basic_info(mScanner.get());
       if (info.valid) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_gfx_jxl_dims_overflow(info.width, info.height)) {
+          return LexerResult(TerminalState::FAILURE);
+        }
+#else
         if (info.width > INT32_MAX || info.height > INT32_MAX) {
           return LexerResult(TerminalState::FAILURE);
         }
+#endif
         PostSize(info.width, info.height);
         if (info.has_alpha) {
           PostHasTransparency();
@@ -247,9 +272,13 @@ LexerResult nsJXLDecoder::ScanForFrameCount(SourceBufferIterator& aIterator,
             FrameTimeout::FromRawMilliseconds(frameInfo.duration_ms));
         // num_loops == 0 in jxl means infinite loop, whereas 1 means one total
         // play through.
+#ifdef MOZ_FIREBLOOD_GECKO
+        PostLoopCount(fb_gfx_jxl_loop_count(info.num_loops));
+#else
         PostLoopCount((info.num_loops == 0 || info.num_loops > INT32_MAX)
                           ? -1
                           : static_cast<int32_t>(info.num_loops - 1));
+#endif
       }
     }
 
@@ -266,8 +295,14 @@ LexerResult nsJXLDecoder::ScanForFrameCount(SourceBufferIterator& aIterator,
 
     // If the scanner needs more data and the iterator is exhausted with no
     // buffered bytes remaining, finalize with what we have.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_jxl_scanner_done_exhausted(
+            scanStatus == JxlDecoderStatus::NeedMoreData,
+            static_cast<uint64_t>(currentLength), iteratorComplete)) {
+#else
     if (scanStatus == JxlDecoderStatus::NeedMoreData && currentLength == 0 &&
         iteratorComplete) {
+#endif
       if (!HasSize()) {
         return LexerResult(TerminalState::FAILURE);
       }
@@ -302,7 +337,11 @@ nsJXLDecoder::ProcessResult nsJXLDecoder::ProcessAvailableData(
     if (mDecoderState == DecoderState::Initial) {
       JxlBasicInfo basicInfo = jxl_decoder_get_basic_info(mDecoder.get());
       if (basicInfo.valid) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_gfx_jxl_dims_overflow(basicInfo.width, basicInfo.height)) {
+#else
         if (basicInfo.width > INT32_MAX || basicInfo.height > INT32_MAX) {
+#endif
           MOZ_LOG(sJXLLog, LogLevel::Debug,
                   ("[this=%p] nsJXLDecoder::ProcessAvailableData -- dimensions "
                    "%ux%u exceed INT32_MAX, failing",
@@ -366,10 +405,14 @@ nsJXLDecoder::ProcessResult nsJXLDecoder::ProcessAvailableData(
               FrameTimeout::FromRawMilliseconds(frameInfo.duration_ms));
           // num_loops == 0 in jxl means infinite loop, whereas 1 means one
           // total play through.
+#ifdef MOZ_FIREBLOOD_GECKO
+          PostLoopCount(fb_gfx_jxl_loop_count(basicInfo.num_loops));
+#else
           PostLoopCount(
               (basicInfo.num_loops == 0 || basicInfo.num_loops > INT32_MAX)
                   ? -1
                   : static_cast<int32_t>(basicInfo.num_loops - 1));
+#endif
           if (IsMetadataDecode()) {
             return ProcessResult::Complete;
           }

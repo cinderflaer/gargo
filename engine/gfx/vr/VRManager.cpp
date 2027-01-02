@@ -22,6 +22,9 @@
 #include "mozilla/layers/CompositorThread.h"
 #include "mozilla/layers/TextureHost.h"
 #include "nsIObserverService.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #if !defined(MOZ_WIDGET_ANDROID)
 #  include "VRServiceHost.h"
 #endif
@@ -80,7 +83,12 @@ const double kVRMaxFrameSubmitDuration = 4000.0f;  // milliseconds
 static StaticRefPtr<VRManager> sVRManagerSingleton;
 
 static bool ValidVRManagerProcess() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_vrm_valid_process(XRE_IsParentProcess(), XRE_IsGPUProcess()) !=
+         0;
+#else
   return XRE_IsParentProcess() || XRE_IsGPUProcess();
+#endif
 }
 
 /* static */
@@ -243,8 +251,15 @@ void VRManager::AddLayer(VRLayerParent* aLayer) {
   }
 
   // Ensure that the content process receives the change immediately
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_vrm_dispatch_update(
+          static_cast<uint8_t>(mState),
+          static_cast<uint8_t>(VRManagerState::Enumeration),
+          static_cast<uint8_t>(VRManagerState::RuntimeDetection))) {
+#else
   if (mState != VRManagerState::Enumeration &&
       mState != VRManagerState::RuntimeDetection) {
+#endif
     DispatchVRDisplayInfoUpdate();
   }
 }
@@ -260,8 +275,15 @@ void VRManager::RemoveLayer(VRLayerParent* aLayer) {
   }
 
   // Ensure that the content process receives the change immediately
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_vrm_dispatch_update(
+          static_cast<uint8_t>(mState),
+          static_cast<uint8_t>(VRManagerState::Enumeration),
+          static_cast<uint8_t>(VRManagerState::RuntimeDetection))) {
+#else
   if (mState != VRManagerState::Enumeration &&
       mState != VRManagerState::RuntimeDetection) {
+#endif
     DispatchVRDisplayInfoUpdate();
   }
 }
@@ -303,6 +325,12 @@ void VRManager::UpdateRequestedDevices() {
  * at the VR display's native refresh rate.
  **/
 void VRManager::NotifyVsync(const TimeStamp& aVsyncTimestamp) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_vrm_should_notify_vsync(mState == VRManagerState::Active,
+                                     mDisplayInfo.mPresentingGroups)) {
+    StartFrame();
+  }
+#else
   if (mState != VRManagerState::Active) {
     return;
   }
@@ -313,6 +341,7 @@ void VRManager::NotifyVsync(const TimeStamp& aVsyncTimestamp) {
   if (mDisplayInfo.mPresentingGroups == 0) {
     StartFrame();
   }
+#endif
 }
 
 void VRManager::StartTasks() {
@@ -395,7 +424,12 @@ void VRManager::RunTasks() {
   }
 
   uint32_t optimalTaskInterval = GetOptimalTaskInterval();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_vrm_should_update_delay(mTaskTimer != nullptr, optimalTaskInterval,
+                                     mTaskInterval)) {
+#else
   if (mTaskTimer && optimalTaskInterval != mTaskInterval) {
+#endif
     mTaskTimer->SetDelay(optimalTaskInterval);
     mTaskInterval = optimalTaskInterval;
   }
@@ -407,6 +441,11 @@ uint32_t VRManager::GetOptimalTaskInterval() {
    * has already been activated, we schedule tasks more
    * frequently.
    */
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_vrm_want_granular_tasks(mVRDisplaysRequested,
+                                        mVRControllersRequested,
+                                        mDisplayInfo.mDisplayID);
+#else
   bool wantGranularTasks = mVRDisplaysRequested || mVRControllersRequested ||
                            mDisplayInfo.mDisplayID != 0;
   if (wantGranularTasks) {
@@ -414,6 +453,7 @@ uint32_t VRManager::GetOptimalTaskInterval() {
   }
 
   return kVRIdleTaskInterval;
+#endif
 }
 
 /**

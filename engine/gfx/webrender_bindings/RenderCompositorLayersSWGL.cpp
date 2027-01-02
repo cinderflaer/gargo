@@ -13,6 +13,9 @@
 #include "mozilla/layers/Effects.h"
 #include "mozilla/layers/TextureHostOGL.h"
 #include "mozilla/widget/CompositorWidget.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #if defined(XP_WIN)
 #  include "mozilla/webrender/RenderCompositorD3D11SWGL.h"
@@ -65,7 +68,11 @@ bool RenderCompositorLayersSWGL::BeginFrame() {
 void RenderCompositorLayersSWGL::CancelFrame() {
   MOZ_ASSERT(mInFrame);
   mInFrame = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rls_finish_compositing(mCompositingStarted)) {
+#else
   if (mCompositingStarted) {
+#endif
     mCompositor->CancelFrame();
     mCompositingStarted = false;
   }
@@ -77,9 +84,15 @@ void RenderCompositorLayersSWGL::StartCompositing(
     size_t aNumOpaqueRects) {
   MOZ_RELEASE_ASSERT(!mCompositingStarted);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rls_start_skip(mInFrame, static_cast<uint64_t>(aNumDirtyRects))) {
+    return;
+  }
+#else
   if (!mInFrame || aNumDirtyRects == 0) {
     return;
   }
+#endif
 
   gfx::IntRect bounds(gfx::IntPoint(0, 0), GetBufferSize().ToUnknownSize());
   nsIntRegion dirty;
@@ -126,8 +139,14 @@ void RenderCompositorLayersSWGL::CompositorEndFrame() {
         continue;
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      gfx::Point tileOffset(
+          fb_gfx_rls_tile_origin(it->first.mX, surface->mTileSize.width),
+          fb_gfx_rls_tile_origin(it->first.mY, surface->mTileSize.height));
+#else
       gfx::Point tileOffset(it->first.mX * surface->mTileSize.width,
                             it->first.mY * surface->mTileSize.height);
+#endif
       gfx::Rect drawRect = it->second->mValidRect + tileOffset;
 
       RefPtr<EffectRoundedClip> clipEffect;
@@ -142,6 +161,25 @@ void RenderCompositorLayersSWGL::CompositorEndFrame() {
                         /* aPremultiplied */ true, frameSurface.mFilter);
       // TODO(gw): Enable premul copy on tiles that aren't affected
       //           by the rounded clip.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_rls_premul_copy(surface->mIsOpaque, clipEffect != nullptr)) {
+        texturedEffect->mPremultipliedCopy = true;
+      }
+
+      texturedEffect->mTextureCoords = gfx::Rect(
+          static_cast<float>(
+              fb_gfx_rls_tex_coord(it->second->mValidRect.x,
+                                   surface->mTileSize.width)),
+          static_cast<float>(
+              fb_gfx_rls_tex_coord(it->second->mValidRect.y,
+                                   surface->mTileSize.height)),
+          static_cast<float>(
+              fb_gfx_rls_tex_coord(it->second->mValidRect.width,
+                                   surface->mTileSize.width)),
+          static_cast<float>(
+              fb_gfx_rls_tex_coord(it->second->mValidRect.height,
+                                   surface->mTileSize.height)));
+#else
       if (surface->mIsOpaque && !clipEffect) {
         texturedEffect->mPremultipliedCopy = true;
       }
@@ -151,6 +189,7 @@ void RenderCompositorLayersSWGL::CompositorEndFrame() {
                     it->second->mValidRect.y / surface->mTileSize.height,
                     it->second->mValidRect.width / surface->mTileSize.width,
                     it->second->mValidRect.height / surface->mTileSize.height);
+#endif
 
       EffectChain effect;
       effect.mPrimaryEffect = texturedEffect;
@@ -169,7 +208,11 @@ RenderedFrameId RenderCompositorLayersSWGL::EndFrame(
     const nsTArray<DeviceIntRect>& aDirtyRects) {
   MOZ_ASSERT(mInFrame);
   mInFrame = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rls_finish_compositing(mCompositingStarted)) {
+#else
   if (mCompositingStarted) {
+#endif
     mCompositor->EndFrame();
     mCompositingStarted = false;
   }

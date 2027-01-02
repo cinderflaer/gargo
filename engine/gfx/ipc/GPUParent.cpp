@@ -96,6 +96,9 @@
 #endif
 #include "ChildProfilerController.h"
 #include "nsAppRunner.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #if defined(MOZ_SANDBOX) && defined(MOZ_DEBUG) && defined(ENABLE_TESTS)
 #  include "mozilla/SandboxTestingChild.h"
@@ -173,11 +176,20 @@ bool GPUParent::Init(mozilla::ipc::UntypedEndpoint&& aEndpoint,
   // errors due to parent and content processes having different
   // versions.
   MessageChannel* channel = GetIPCChannel();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasChannel = channel != nullptr;
+  const bool idsMatch =
+      !hasChannel || channel->SendBuildIDsMatchMessage(aParentBuildID);
+  if (fb_gfx_gpp_should_quit_mismatch(hasChannel, idsMatch)) {
+    ProcessChild::QuickExit();
+  }
+#else
   if (channel && !channel->SendBuildIDsMatchMessage(aParentBuildID)) {
     // We need to quit this process if the buildID doesn't match the parent's.
     // This can occur when an update occurred in the background.
     ProcessChild::QuickExit();
   }
+#endif
 
   if (NS_FAILED(NS_InitMinimalXPCOM())) {
     return false;
@@ -245,7 +257,11 @@ void GPUParent::NotifyDeviceReset(DeviceResetReason aReason,
 }
 
 void GPUParent::NotifyOverlayInfo(layers::OverlayInfo aInfo) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gpp_needs_dispatch_main(NS_IsMainThread())) {
+#else
   if (!NS_IsMainThread()) {
+#endif
     NS_DispatchToMainThread(NS_NewRunnableFunction(
         "gfx::GPUParent::NotifyOverlayInfo", [aInfo]() -> void {
           GPUParent::GetSingleton()->NotifyOverlayInfo(aInfo);
@@ -322,7 +338,11 @@ mozilla::ipc::IPCResult GPUParent::RecvInit(
   SkGraphics::Init();
 
   bool useRemoteCanvas = gfxVars::UseAcceleratedCanvas2D();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gpp_has_gradient_cache(useRemoteCanvas)) {
+#else
   if (useRemoteCanvas) {
+#endif
     gfxGradientCache::Init();
   }
 
@@ -351,9 +371,15 @@ mozilla::ipc::IPCResult GPUParent::RecvInit(
 #  ifdef MOZ_WAYLAND
     waylandEnabled = IsWaylandEnabled();
 #  endif
+#  ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_gpp_use_display_env(false, waylandEnabled)) {
+      display_name = PR_GetEnv("DISPLAY");
+    }
+#  else
     if (!waylandEnabled) {
       display_name = PR_GetEnv("DISPLAY");
     }
+#  endif
   }
   if (display_name) {
     int argc = 3;
@@ -363,7 +389,11 @@ mozilla::ipc::IPCResult GPUParent::RecvInit(
                     nullptr, option_name, display_name, nullptr};
     char** argvp = argv;
     gtk_init(&argc, &argvp);
+#  ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_gfx_gpp_call_gtk_init_null(false, waylandEnabled)) {
+#  else
   } else if (!waylandEnabled) {
+#  endif
     gtk_init(nullptr, nullptr);
   }
 

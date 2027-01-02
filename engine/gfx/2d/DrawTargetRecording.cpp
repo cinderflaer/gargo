@@ -22,6 +22,9 @@
 #include "mozilla/layers/SourceSurfaceSharedData.h"
 #include "mozilla/layers/TextureRecorded.h"
 #include "nsXULAppAPI.h"  // for XRE_IsContentProcess()
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace gfx {
@@ -57,10 +60,17 @@ static bool EnsureSurfaceStoredRecording(DrawEventRecorderPrivate* aRecorder,
   // It's important that TryAddStoredObject is called first because that will
   // run any pending processing required by recorded objects that have been
   // deleted off the main thread.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_dtr_skip_surface_store(aRecorder->TryAddStoredObject(aSurface))) {
+    // Surface is already stored.
+    return false;
+  }
+#else
   if (!aRecorder->TryAddStoredObject(aSurface)) {
     // Surface is already stored.
     return false;
   }
+#endif
   MOZ_ASSERT(aSurface->GetType() == SurfaceType::RECORDING ||
                  aSurface->GetType() == SurfaceType::CANVAS_RECORDING ||
                  aSurface->GetUnderlyingType() != SurfaceType::RECORDING,
@@ -186,11 +196,21 @@ class FilterNodeRecording : public FilterNode {
   FORWARD_SET_ATTRIBUTE(bool, BOOL);
   FORWARD_SET_ATTRIBUTE(uint32_t, UINT32);
   void SetAttribute(uint32_t aIndex, Float aValue) override {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_dtr_is_blur_attr(aIndex, mType == Some(FilterType::GAUSSIAN_BLUR),
+                                mType == Some(FilterType::DIRECTIONAL_BLUR))) {
+      mRecorder->NoteFilterBlurStdDeviation(static_cast<Float>(
+          fb_gfx_dtr_blur_std_clamp(
+              static_cast<double>(aValue),
+              static_cast<double>(GaussianBlur::kMaxSoftwareStdDeviation))));
+    }
+#else
     if (aIndex == 0 && (mType == Some(FilterType::GAUSSIAN_BLUR) ||
                         mType == Some(FilterType::DIRECTIONAL_BLUR))) {
       mRecorder->NoteFilterBlurStdDeviation(
           std::min(aValue, GaussianBlur::kMaxSoftwareStdDeviation));
     }
+#endif
     mRecorder->RecordEvent(RecordedFilterNodeSetAttribute(
         this, aIndex, aValue, RecordedFilterNodeSetAttribute::ARGTYPE_FLOAT));
   }
@@ -314,7 +334,11 @@ void DrawTargetRecording::StrokeCircle(const Point& aOrigin, float aRadius,
                                        const Pattern& aPattern,
                                        const StrokeOptions& aStrokeOptions,
                                        const DrawOptions& aOptions) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_dtr_is_positive_radius(static_cast<double>(aRadius))) {
+#else
   if (aRadius > 0.0f) {
+#endif
     MarkChanged();
     EnsurePatternDependenciesStored(aPattern);
     RecordEventSelf(RecordedStrokeCircle(Path::Circle{aOrigin, aRadius, true},
@@ -348,7 +372,11 @@ void DrawTargetRecording::Fill(const Path* aPath, const Pattern& aPattern,
 void DrawTargetRecording::FillCircle(const Point& aOrigin, float aRadius,
                                      const Pattern& aPattern,
                                      const DrawOptions& aOptions) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_dtr_is_positive_radius(static_cast<double>(aRadius))) {
+#else
   if (aRadius > 0.0f) {
+#endif
     // For circles with valid, positive radii, generate FillCircle events.
     MarkChanged();
     EnsurePatternDependenciesStored(aPattern);
@@ -401,9 +429,18 @@ void DrawTargetRecording::DrawGlyphs(ScaledFont* aFont,
   EnsurePatternDependenciesStored(aPattern);
 
   UserDataKey* userDataKey = reinterpret_cast<UserDataKey*>(mRecorder.get());
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool wantsExternal = mRecorder->WantsExternalFonts();
+  const bool hasUserData = !wantsExternal && aFont->GetUserData(userDataKey) != nullptr;
+  const int32_t fontMode = fb_gfx_dtr_should_send_font(wantsExternal, hasUserData);
+  if (fontMode == 1) {
+    mRecorder->AddScaledFont(aFont);
+  } else if (fontMode == 2) {
+#else
   if (mRecorder->WantsExternalFonts()) {
     mRecorder->AddScaledFont(aFont);
   } else if (!aFont->GetUserData(userDataKey)) {
+#endif
     UnscaledFont* unscaledFont = aFont->GetUnscaledFont();
     if (mRecorder->IncrementUnscaledFontRefCount(unscaledFont) == 0) {
       // Prefer sending the description, if we can create one. This ensures

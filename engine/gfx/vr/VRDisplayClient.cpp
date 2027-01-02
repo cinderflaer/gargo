@@ -27,6 +27,9 @@
 #include "VRDisplayPresentation.h"
 #include "VRLayerChild.h"
 #include "VRManagerChild.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::gfx;
@@ -94,12 +97,18 @@ void VRDisplayClient::SetGroupMask(uint32_t aGroupMask) {
 }
 
 bool VRDisplayClient::IsPresentationGenerationCurrent() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_vdc_gen_current(
+             mLastPresentingGeneration,
+             mDisplayInfo.mDisplayState.presentingGeneration) != 0;
+#else
   if (mLastPresentingGeneration !=
       mDisplayInfo.mDisplayState.presentingGeneration) {
     return false;
   }
 
   return true;
+#endif
 }
 
 void VRDisplayClient::MakePresentationGenerationCurrent() {
@@ -113,7 +122,12 @@ void VRDisplayClient::SetXRAPIMode(gfx::VRAPIMode aMode) { mAPIMode = aMode; }
 void VRDisplayClient::FireEvents() {
   RefPtr<VRManagerChild> vm = VRManagerChild::Get();
   // Only fire these events for non-chrome VR sessions
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool isPresenting = fb_gfx_vdc_is_presenting(mDisplayInfo.mPresentingGroups,
+                                               kVRGroupContent) != 0;
+#else
   bool isPresenting = (mDisplayInfo.mPresentingGroups & kVRGroupContent) != 0;
+#endif
 
   // Check if we need to trigger onVRDisplayPresentChange event
   if (bLastEventWasPresenting != isPresenting) {
@@ -121,6 +135,21 @@ void VRDisplayClient::FireEvents() {
     vm->FireDOMVRDisplayPresentChangeEvent(mDisplayInfo.mDisplayID);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t mountTransition = fb_gfx_vdc_mounted_transition(
+      bLastEventWasMounted, mDisplayInfo.mDisplayState.isMounted);
+  if (mountTransition > 0) {
+    bLastEventWasMounted = true;
+    if (StaticPrefs::dom_vr_autoactivate_enabled()) {
+      vm->FireDOMVRDisplayMountedEvent(mDisplayInfo.mDisplayID);
+    }
+  } else if (mountTransition < 0) {
+    bLastEventWasMounted = false;
+    if (StaticPrefs::dom_vr_autoactivate_enabled()) {
+      vm->FireDOMVRDisplayUnmountedEvent(mDisplayInfo.mDisplayID);
+    }
+  }
+#else
   // Check if we need to trigger onvrdisplayactivate event
   if (!bLastEventWasMounted && mDisplayInfo.mDisplayState.isMounted) {
     bLastEventWasMounted = true;
@@ -136,6 +165,7 @@ void VRDisplayClient::FireEvents() {
       vm->FireDOMVRDisplayUnmountedEvent(mDisplayInfo.mDisplayID);
     }
   }
+#endif
 
   if (mLastPresentingGeneration !=
       mDisplayInfo.mDisplayState.presentingGeneration) {
@@ -146,7 +176,12 @@ void VRDisplayClient::FireEvents() {
   // In WebXR spec, Gamepad instances returned by an XRInputSource's gamepad
   // attribute MUST NOT be included in the array returned by
   // navigator.getGamepads().
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_vdc_should_fire_gamepad(static_cast<uint32_t>(mAPIMode),
+                                     static_cast<uint32_t>(VRAPIMode::WebVR))) {
+#else
   if (mAPIMode == VRAPIMode::WebVR) {
+#endif
     FireGamepadEvents();
   }
   // Update controller states into XRInputSourceArray.
@@ -175,11 +210,19 @@ void VRDisplayClient::GamepadMappingForWebVR(
   };
   auto ShiftButtonBitForNewSlot = [&](uint64_t newSlot, uint64_t oldSlot,
                                       bool aIsTouch = false) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (aIsTouch) {
+      return fb_gfx_vdc_shift_btn_bit(buttonTouched, oldSlot, newSlot);
+    }
+    SetTriggerValue(newSlot, oldSlot);
+    return fb_gfx_vdc_shift_btn_bit(buttonPressed, oldSlot, newSlot);
+#else
     if (aIsTouch) {
       return ((buttonTouched & (1ULL << oldSlot)) != 0) * (1ULL << newSlot);
     }
     SetTriggerValue(newSlot, oldSlot);
     return ((buttonPressed & (1ULL << oldSlot)) != 0) * (1ULL << newSlot);
+#endif
   };
 
   switch (aControllerState.type) {

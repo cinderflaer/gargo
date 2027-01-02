@@ -20,6 +20,9 @@
 #include "mozilla/webrender/RenderTextureHost.h"
 #include "mozilla/webrender/RenderThread.h"
 #include "mozilla/widget/CompositorWidget.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #if defined(MOZ_WAYLAND)
 #  include "mozilla/layers/NativeLayerWayland.h"
@@ -185,9 +188,15 @@ bool RenderCompositorLayerNative::MaybeRecordFrame(
     mNativeLayerRootSnapshotter = mNativeLayerRoot->CreateSnapshotter();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_rcl_should_record_frame(mNativeLayerRootSnapshotter != nullptr)) {
+    return true;
+  }
+#else
   if (!mNativeLayerRootSnapshotter) {
     return true;
   }
+#endif
 
   gfx::IntSize size = GetBufferSize().ToUnknownSize();
   RefPtr<layers::profiler_screenshots::RenderSource> snapshot =
@@ -267,10 +276,17 @@ void RenderCompositorLayerNative::CompositorEndFrame() {
   mNativeLayerRoot->SetLayers(mAddedLayers);
   mNativeLayerRoot->CommitToScreen();
   mSurfacePoolHandle->OnEndFrame();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rcl_disable_async_ss(mEnableAsyncScreenshot, mCurrentFrame,
+                                  mAsyncScreenshotLastFrameUsed)) {
+    mEnableAsyncScreenshot = false;
+  }
+#else
   if (mEnableAsyncScreenshot &&
       (mCurrentFrame - mAsyncScreenshotLastFrameUsed) > 1) {
     mEnableAsyncScreenshot = false;
   }
+#endif
 }
 
 void RenderCompositorLayerNative::BindNativeLayer(wr::NativeSurfaceId aId) {
@@ -324,9 +340,16 @@ void RenderCompositorLayerNative::ResizeSwapChainSurface(
 
   MOZ_ASSERT(!surface.mIsExternal);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rcl_resize_noop(aSize.width, aSize.height, surface.mSize.width,
+                             surface.mSize.height)) {
+    return;
+  }
+#else
   if (aSize == surface.mSize) {
     return;
   }
+#endif
 
   surface.mSize = aSize;
   surface.mNativeLayer = mNativeLayerRoot->CreateLayer(
@@ -374,10 +397,19 @@ void RenderCompositorLayerNative::DestroySurface(NativeSurfaceId aId) {
 /* static */
 gfx::SamplingFilter RenderCompositorLayerNative::ToSamplingFilter(
     wr::ImageRendering aImageRendering) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rcl_to_sampling_linear(
+          static_cast<uint32_t>(aImageRendering),
+          static_cast<uint32_t>(wr::ImageRendering::Auto))) {
+    return gfx::SamplingFilter::LINEAR;
+  }
+  return gfx::SamplingFilter::POINT;
+#else
   if (aImageRendering == wr::ImageRendering::Auto) {
     return gfx::SamplingFilter::LINEAR;
   }
   return gfx::SamplingFilter::POINT;
+#endif
 }
 
 void RenderCompositorLayerNative::AddSurface(
@@ -417,7 +449,13 @@ void RenderCompositorLayerNative::AddSurface(
 
   if (surface.mIsExternal) {
     RefPtr<layers::GpuFence> fence = layer->GetGpuFence();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_rcl_add_gpu_fence(
+            surface.mIsExternal, fence != nullptr,
+            BackendType() == layers::WebRenderBackend::HARDWARE)) {
+#else
     if (fence && BackendType() == layers::WebRenderBackend::HARDWARE) {
+#endif
       mPendingGpuFences.emplace_back(fence);
     }
   }

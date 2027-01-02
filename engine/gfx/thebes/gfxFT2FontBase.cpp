@@ -16,6 +16,9 @@
 #include "harfbuzz/hb.h"
 #include "mozilla/Likely.h"
 #include "mozilla/StaticPrefs_gfx.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include FT_TRUETYPE_TAGS_H
 #include FT_TRUETYPE_TABLES_H
@@ -54,9 +57,13 @@ FT_Face gfxFT2FontBase::LockFTFace() const
     // Cairo and Skia. Avoid overflow during the conversion. FT_Set_Char_Size
     // may still decide the value is out of range and reject the scale as being
     // too large or not matching a strike.
+#ifdef MOZ_FIREBLOOD_GECKO
+    FT_F26Dot6 charSize = fb_gfx_ftb_clamp_char_size(mFTSize);
+#else
     FT_F26Dot6 charSize =
         (int32_t)std::min(std::max(mFTSize * 64.0 + 0.5, 0.0),
                           (double)std::numeric_limits<int32_t>::max());
+#endif
     FT_Error error =
         FT_Set_Char_Size(mFTFace->GetFace(), charSize, charSize, 0, 0);
     if (error) {
@@ -224,9 +231,13 @@ static double FindClosestSize(FT_Face aFace, double aSize) {
   // clamp this internally, regardless of what is requested. Do the clamp here
   // instead so that glyph extents/font matrix scaling will compensate it, as
   // Cairo normally would.
+#ifdef MOZ_FIREBLOOD_GECKO
+  aSize = fb_gfx_ftb_clamp_min_size(aSize);
+#else
   if (aSize < 1.0) {
     aSize = 1.0;
   }
+#endif
   if (FT_IS_SCALABLE(aFace)) {
     return aSize;
   }
@@ -236,7 +247,11 @@ static double FindClosestSize(FT_Face aFace, double aSize) {
     double dist = aFace->available_sizes[i].y_ppem / 64.0 - aSize;
     // If the previous best is smaller than the desired size, prefer
     // a bigger size. Otherwise, just choose whatever size is closest.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_ftb_strike_better(dist, bestDist)) {
+#else
     if (bestDist < 0 ? dist >= bestDist : fabs(dist) <= bestDist) {
+#endif
       bestDist = dist;
       bestSize = i;
     }
@@ -305,9 +320,13 @@ bool gfxFT2FontBase::InitMetricsFromPlatform() {
 
   // Negative maxDescent here almost certainly indicates a font with a sign
   // error in the descent field of the 'hhea' table; invert it.
+#ifdef MOZ_FIREBLOOD_GECKO
+  mMetrics.maxDescent = fb_gfx_ftb_fix_neg_descent(mMetrics.maxDescent);
+#else
   if (mMetrics.maxDescent < 0.0) {
     mMetrics.maxDescent = -mMetrics.maxDescent;
   }
+#endif
 
   gfxFloat emHeight;
   // Scale for vertical design metric conversion: pixels per design unit.
@@ -375,10 +394,16 @@ bool gfxFT2FontBase::InitMetricsFromPlatform() {
 
     // If the OS/2 fsSelection USE_TYPO_METRICS bit is set,
     // set maxAscent/Descent from the sTypo* fields instead of hhea.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_ftb_use_typo_metrics(static_cast<uint32_t>(os2->fsSelection),
+                                    static_cast<uint32_t>(kUseTypoMetricsMask),
+                                    mMetrics.maxAscent, mMetrics.maxDescent)) {
+#else
     if ((os2->fsSelection & kUseTypoMetricsMask) ||
         // maxAscent/maxDescent get used for frame heights, and some fonts
         // don't have the HHEA table ascent/descent set (bug 279032).
         (mMetrics.maxAscent == 0.0 && mMetrics.maxDescent == 0.0)) {
+#endif
       // We use NS_round here to parallel the pixel-rounded values that
       // freetype gives us for ftMetrics.ascender/descender.
       mMetrics.maxAscent = NS_round(mMetrics.emAscent);
