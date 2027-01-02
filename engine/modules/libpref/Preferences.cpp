@@ -929,7 +929,11 @@ class Pref {
         mDefaultValue.Replace(mHasDefaultValue, Type(), type, value);
         // Both values share the type tag, so clear a user value of the old
         // type now, while Clear() still matches how it was stored.
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_pref8_clear_old_user_type(mHasUserValue ? 1 : 0, IsType(type) ? 1 : 0) != 0) {
+#else
         if (mHasUserValue && !IsType(type)) {
+#endif
           ClearUserValue();
         }
         SetType(type);
@@ -958,7 +962,11 @@ class Pref {
       userValueChanged = true;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pref8_value_changed(userValueChanged ? 1 : 0, defaultValueChanged ? 1 : 0, mHasUserValue ? 1 : 0) != 0) {
+#else
     if (userValueChanged || (defaultValueChanged && !mHasUserValue)) {
+#endif
       *aValueChanged = true;
     }
   }
@@ -1042,7 +1050,11 @@ class Pref {
                         bool* aValueChanged) {
     // If we have a default value, types must match when setting the user
     // value.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pref8_def_type_mismatch(mHasDefaultValue ? 1 : 0, IsType(aType) ? 1 : 0) != 0) {
+#else
     if (mHasDefaultValue && !IsType(aType)) {
+#endif
       return NS_ERROR_UNEXPECTED;
     }
 
@@ -1162,7 +1174,11 @@ class Pref {
     }
     aStr.Append(':');
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pref8_serialize_user(mHasUserValue ? 1 : 0, aSanitizeUserValue ? 1 : 0, sOmitBlocklistedPrefValues ? 1 : 0) != 0) {
+#else
     if (mHasUserValue && !(aSanitizeUserValue && sOmitBlocklistedPrefValues)) {
+#endif
       mUserValue.SerializeAndAppend(Type(), aStr);
     }
     aStr.Append('\n');
@@ -3802,7 +3818,11 @@ nsresult nsPrefBranch::ClearBranch(const char* aStartingAt,
       // If there's no default value, or the pref has been completely deleted,
       // handle that appropriately, otherwise send out a regular preference
       // update.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_pref8_delete_or_no_def(deleteDefaults ? 1 : 0, pref->HasDefaultValue() ? 1 : 0) != 0) {
+#else
       if (deleteDefaults || !pref->HasDefaultValue()) {
+#endif
         MOZ_ASSERT(!gSharedMap || !pref->IsSanitized() ||
                        !gSharedMap->Has(pref->Name()),
                    "A sanitized pref should never be in the shared pref map.");
@@ -4338,7 +4358,11 @@ Maybe<PrefWrapper> PreferencesImpl::Lookup(const char* aPrefName,
     return Some(*mCallbackPref);
   }
   if (Pref* pref = pref_HashTableLookup(aPrefName)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pref8_include_pref(aIncludeTypeNone ? 1 : 0, pref->IsTypeNone() ? 1 : 0, pref->IsSanitized() ? 1 : 0) != 0) {
+#else
     if (aIncludeTypeNone || !pref->IsTypeNone() || pref->IsSanitized()) {
+#endif
       return Some(pref);
     }
   } else if (gSharedMap) {
@@ -4714,11 +4738,19 @@ class PWRunnable : public Runnable {
         [fileCopy, aRv, aRetryOnFailure,
          promiseHolder = std::move(mPromiseHolder)] {
           MOZ_RELEASE_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_mod_pref8_retry_dirty(NS_FAILED(aRv) ? 1 : 0, aRetryOnFailure ? 1 : 0) != 0) {
+#else
           if (NS_FAILED(aRv) && aRetryOnFailure) {
+#endif
             Preferences::HandleDirty();
           }
           if (promiseHolder) {
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_mod_pref8_resolve_or_retry(NS_SUCCEEDED(aRv) ? 1 : 0, aRetryOnFailure ? 1 : 0) != 0) {
+#else
             if (NS_SUCCEEDED(aRv) || aRetryOnFailure) {
+#endif
               promiseHolder->ResolveIfExists(true, __func__);
             } else {
               promiseHolder->RejectIfExists(aRv, __func__);
@@ -6547,7 +6579,11 @@ static void WarnIfPrefixObserverDiverges(const nsACString& aRawDomain) {
   // segLen is the domain length without any trailing dot -- the trie strips it,
   // so it bounds the segment-bounded (new) match below.
   size_t segLen = aRawDomain.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pref8_trailing_dot(static_cast<uint32_t>(static_cast<unsigned char>(aRawDomain.CharAt(segLen - 1)))) != 0) {
+#else
   if (aRawDomain.CharAt(segLen - 1) == '.') {
+#endif
     --segLen;
   }
   for (auto& pref : PrefsIter(HashTable(), gSharedMap)) {

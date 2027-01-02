@@ -37652,6 +37652,59 @@ _Static_assert(sizeof(FbAtlasRect) == 16 && _Alignof(FbAtlasRect) == 4, "FbAtlas
 _Static_assert(sizeof(FbExifResult) == 20 && _Alignof(FbExifResult) == 4, "FbExifResult ABI mismatch");
 #endif
 
+
+/* Wave 101: +50 zero-alloc O(1) fb_mod_* exports (1701 -> 1751) */
+int32_t fb_mod_xray3_has_std_ctor(uint32_t proto_key, uint32_t null_key);
+int32_t fb_mod_xray3_is_err_prop(int32_t is_int, int32_t is_str);
+int32_t fb_mod_xray3_is_obj_or_arr_inst(int32_t is_obj_arr, int32_t is_inst);
+int32_t fb_mod_xray3_no_std_ctor(uint32_t proto_key, uint32_t null_key);
+int32_t fb_mod_xray3_no_xrayed_ctor_flag(uint32_t flags, uint32_t mask);
+int32_t fb_mod_xray3_is_bound_fn(uint32_t key, uint32_t bound_key);
+int32_t fb_mod_xray3_is_null_proto(uint32_t key, uint32_t null_key);
+int32_t fb_mod_xray3_is_obj_args(uint32_t key, uint32_t obj_key, int32_t is_args);
+int32_t fb_mod_xray3_is_proxy_obs_arr(uint32_t key, uint32_t proxy_key, int32_t is_obs);
+int32_t fb_mod_xray3_is_non_null_key(uint32_t key, uint32_t null_key);
+int32_t fb_mod_xray3_skip_holder_cache(int32_t is_nothing, int32_t cache_on_holder);
+int32_t fb_mod_xray3_is_dom_iface_proto(uint32_t flags, uint32_t mask);
+int32_t fb_mod_xray3_id_count_mismatch(uint32_t proto_id, uint32_t count_id);
+int32_t fb_mod_spwu3_next_not_dot(uint32_t ch);
+int32_t fb_mod_spwu3_prev_not_word(int32_t cat, int32_t word_cat);
+int32_t fb_mod_spwu3_hyphen_neighbors_ok(uint32_t prev_ch, uint32_t next_ch);
+int32_t fb_mod_spwu3_prev_is_word(int32_t cat, int32_t word_cat);
+int32_t fb_mod_spwu3_next_is_word(int32_t cat, int32_t word_cat);
+int32_t fb_mod_spwu3_is_at_sign(uint32_t ch);
+int32_t fb_mod_spwu3_first_off_pos(int32_t off);
+int32_t fb_mod_spwu3_word_start_set(int32_t ws);
+int32_t fb_mod_spwu3_word_start_unset(int32_t ws);
+int32_t fb_mod_spwu3_empty_container(uint64_t len);
+int32_t fb_mod_pref8_clear_old_user_type(int32_t has_user, int32_t is_same_type);
+int32_t fb_mod_pref8_value_changed(int32_t user_chg, int32_t def_chg, int32_t has_user);
+int32_t fb_mod_pref8_def_type_mismatch(int32_t has_def, int32_t is_same_type);
+int32_t fb_mod_pref8_serialize_user(int32_t has_user, int32_t sanitize, int32_t omit_block);
+int32_t fb_mod_pref8_delete_or_no_def(int32_t del_defs, int32_t has_def);
+int32_t fb_mod_pref8_include_pref(int32_t inc_none, int32_t is_none, int32_t is_sanitized);
+int32_t fb_mod_pref8_retry_dirty(int32_t failed, int32_t retry);
+int32_t fb_mod_pref8_resolve_or_retry(int32_t succeeded, int32_t retry);
+int32_t fb_mod_pref8_trailing_dot(uint32_t ch);
+int32_t fb_mod_xpcc3_undef_or_null_1(int32_t is_undef, int32_t is_null);
+int32_t fb_mod_xpcc3_undef_or_null_2(int32_t is_undef, int32_t is_null);
+int32_t fb_mod_xpcc3_undef_or_null_3(int32_t is_undef, int32_t is_null);
+int32_t fb_mod_xpcc3_null_or_undef_1(int32_t is_null, int32_t is_undef);
+int32_t fb_mod_xpcc3_null_or_undef_2(int32_t is_null, int32_t is_undef);
+int32_t fb_mod_xpcc3_err_zero_not_null(int32_t has_err, int32_t is_int32, int32_t val);
+int32_t fb_mod_xpcc3_not_ok_has_dest(int32_t ok, int32_t has_dest);
+int32_t fb_mod_xpcc3_failed_with_err(int32_t failed, int32_t has_err);
+int32_t fb_mod_thr3_main_nested(int32_t is_main, int32_t is_nested);
+int32_t fb_mod_thr3_need_now(int32_t has_long, int32_t is_nested);
+int32_t fb_mod_thr3_main_long_task(int32_t is_main, double dur_ms, double thresh_ms);
+int32_t fb_mod_thr3_is_long_task(double dur_ms, double thresh_ms);
+int32_t fb_mod_appw3_has_persist_sx(int32_t idx);
+int32_t fb_mod_appw3_has_persist_sy(int32_t idx);
+int32_t fb_mod_appw3_has_persist_w(int32_t idx);
+int32_t fb_mod_appw3_has_persist_h(int32_t idx);
+int32_t fb_mod_appw3_has_persist_sm(int32_t idx);
+int32_t fb_mod_appw3_has_persist_attr(int32_t idx);
+
 #ifdef __cplusplus
 }
 #endif

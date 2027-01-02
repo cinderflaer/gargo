@@ -2027,13 +2027,21 @@ void AppWindow::MaybeSavePersistentPositionAndSize(
   nsAutoString sizeString;
   // (only for size elements which are persisted)
   if (aAttributes.contains(PersistentAttribute::Position)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_appw3_has_persist_sx(static_cast<int32_t>(aPersistString.Find(u"screenX"))) != 0) {
+#else
     if (aPersistString.Find(u"screenX") >= 0) {
+#endif
       sizeString.Truncate();
       sizeString.AppendInt(NSToIntRound(rect.X() / posScale.scale));
       aRootElement.SetAttr(nsGkAtoms::screenX, sizeString, IgnoreErrors());
       MaybeSetPersistentValue(nsGkAtoms::screenX, sizeString);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_appw3_has_persist_sy(static_cast<int32_t>(aPersistString.Find(u"screenY"))) != 0) {
+#else
     if (aPersistString.Find(u"screenY") >= 0) {
+#endif
       sizeString.Truncate();
       sizeString.AppendInt(NSToIntRound(rect.Y() / posScale.scale));
       aRootElement.SetAttr(nsGkAtoms::screenY, sizeString, IgnoreErrors());
@@ -2044,13 +2052,21 @@ void AppWindow::MaybeSavePersistentPositionAndSize(
   if (aAttributes.contains(PersistentAttribute::Size)) {
     const LayoutDeviceIntRect innerRect =
         isClient ? rect : rect - GetOuterToInnerSizeDifference(mWindow);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_appw3_has_persist_w(static_cast<int32_t>(aPersistString.Find(u"width"))) != 0) {
+#else
     if (aPersistString.Find(u"width") >= 0) {
+#endif
       sizeString.Truncate();
       sizeString.AppendInt(NSToIntRound(innerRect.Width() / sizeScale.scale));
       aRootElement.SetAttr(nsGkAtoms::width, sizeString, IgnoreErrors());
       MaybeSetPersistentValue(nsGkAtoms::width, sizeString);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_appw3_has_persist_h(static_cast<int32_t>(aPersistString.Find(u"height"))) != 0) {
+#else
     if (aPersistString.Find(u"height") >= 0) {
+#endif
       sizeString.Truncate();
       sizeString.AppendInt(NSToIntRound(innerRect.Height() / sizeScale.scale));
       aRootElement.SetAttr(nsGkAtoms::height, sizeString, IgnoreErrors());
@@ -2088,7 +2104,11 @@ void AppWindow::MaybeSavePersistentMiscAttributes(
       sizeString.Assign(SIZEMODE_NORMAL);
     }
     aRootElement.SetAttr(nsGkAtoms::sizemode, sizeString, IgnoreErrors());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_appw3_has_persist_sm(static_cast<int32_t>(aPersistString.Find(u"sizemode"))) != 0) {
+#else
     if (aPersistString.Find(u"sizemode") >= 0) {
+#endif
       MaybeSetPersistentValue(nsGkAtoms::sizemode, sizeString);
     }
   }
@@ -2432,7 +2452,11 @@ void AppWindow::LoadPersistentWindowState() {
 
   auto loadValue = [&](nsAtom* aAttr) {
     nsDependentAtomString attrString(aAttr);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_appw3_has_persist_attr(static_cast<int32_t>(persist.Find(attrString))) != 0) {
+#else
     if (persist.Find(attrString) >= 0) {
+#endif
       nsAutoString value;
       nsresult rv = GetPersistentValue(aAttr, value);
       NS_WARNING_ASSERTION(NS_SUCCEEDED(rv), "Failed to get persistent state.");

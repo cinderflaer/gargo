@@ -645,7 +645,11 @@ bool JSXrayTraits::resolveOwnProperty(
         // Look for various static properties/methods and the
         // 'prototype' property.
         JSProtoKey standardConstructor = constructorFor(holder);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_xray3_has_std_ctor(static_cast<uint32_t>(standardConstructor), static_cast<uint32_t>(JSProto_Null)) != 0) {
+#else
         if (standardConstructor != JSProto_Null) {
+#endif
           // Handle the 'prototype' property to make
           // xrayedGlobal.StandardClass.prototype work.
           if (id == GetJSIDByIndex(cx, XPCJSContext::IDX_PROTOTYPE) &&
@@ -699,7 +703,11 @@ bool JSXrayTraits::resolveOwnProperty(
       bool isErrorStringProperty =
           id == GetJSIDByIndex(cx, XPCJSContext::IDX_FILENAME) ||
           id == GetJSIDByIndex(cx, XPCJSContext::IDX_MESSAGE);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xray3_is_err_prop(isErrorIntProperty ? 1 : 0, isErrorStringProperty ? 1 : 0) != 0) {
+#else
       if (isErrorIntProperty || isErrorStringProperty) {
+#endif
         RootedObject waiver(cx, wrapper);
         if (!WrapperFactory::WaiveXrayAndWrap(cx, &waiver)) {
           return false;
@@ -875,7 +883,11 @@ bool JSXrayTraits::defineProperty(
   JSProtoKey key = getProtoKey(holder);
   bool isInstance = !isPrototype(holder);
   bool isObjectOrArray = (key == JSProto_Object || key == JSProto_Array);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xray3_is_obj_or_arr_inst(isObjectOrArray ? 1 : 0, isInstance ? 1 : 0) != 0) {
+#else
   if (isObjectOrArray && isInstance) {
+#endif
     RootedObject target(cx, getTargetObject(wrapper));
     if (desc.isAccessorDescriptor()) {
       JS_ReportErrorASCII(cx,
@@ -1167,13 +1179,21 @@ bool JSXrayTraits::construct(JSContext* cx, HandleObject wrapper,
   if (key == JSProto_Function) {
 #endif
     JSProtoKey standardConstructor = constructorFor(holder);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xray3_no_std_ctor(static_cast<uint32_t>(standardConstructor), static_cast<uint32_t>(JSProto_Null)) != 0) {
+#else
     if (standardConstructor == JSProto_Null) {
+#endif
       return baseInstance.construct(cx, wrapper, args);
     }
 
     const JSClass* clasp = js::ProtoKeyToClass(standardConstructor);
     MOZ_ASSERT(clasp);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xray3_no_xrayed_ctor_flag(static_cast<uint32_t>(clasp->flags), static_cast<uint32_t>(JSCLASS_HAS_XRAYED_CONSTRUCTOR)) != 0) {
+#else
     if (!(clasp->flags & JSCLASS_HAS_XRAYED_CONSTRUCTOR)) {
+#endif
       return baseInstance.construct(cx, wrapper, args);
     }
 
@@ -1199,7 +1219,11 @@ bool JSXrayTraits::construct(JSContext* cx, HandleObject wrapper,
     args.rval().setObject(*result);
     return true;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xray3_is_bound_fn(static_cast<uint32_t>(key), static_cast<uint32_t>(JSProto_BoundFunction)) != 0) {
+#else
   if (key == JSProto_BoundFunction) {
+#endif
     return baseInstance.construct(cx, wrapper, args);
   }
 
@@ -1219,7 +1243,11 @@ JSObject* JSXrayTraits::createHolder(JSContext* cx, JSObject* wrapper) {
   // Compute information about the target.
   bool isPrototype = false;
   JSProtoKey key = IdentifyStandardInstance(target);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xray3_is_null_proto(static_cast<uint32_t>(key), static_cast<uint32_t>(JSProto_Null)) != 0) {
+#else
   if (key == JSProto_Null) {
+#endif
     isPrototype = true;
     key = IdentifyStandardPrototype(target);
   }
@@ -1244,7 +1272,11 @@ JSObject* JSXrayTraits::createHolder(JSContext* cx, JSObject* wrapper) {
   // JSProto_Array, but they also provide that special behavior for
   // JSProto_Object, and since Arguments would otherwise get JSProto_Object,
   // this does not cause any behavior change at those sites.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xray3_is_obj_args(static_cast<uint32_t>(key), static_cast<uint32_t>(JSProto_Object), (key == JSProto_Object && js::IsArgumentsObject(target)) ? 1 : 0) != 0) {
+#else
   if (key == JSProto_Object && js::IsArgumentsObject(target)) {
+#endif
     key = JSProto_Array;
   }
 
@@ -1256,7 +1288,11 @@ JSObject* JSXrayTraits::createHolder(JSContext* cx, JSObject* wrapper) {
   // instead of a standard JS class (that would have a standard prototype).
   // To get JSXrayTraits::getPrototype() to return Array.prototype, set the key
   // on the holder to JSProto_Array here.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xray3_is_proxy_obs_arr(static_cast<uint32_t>(key), static_cast<uint32_t>(JSProto_Proxy), (key == JSProto_Proxy && mozilla::dom::IsObservableArrayProxy(target)) ? 1 : 0) != 0) {
+#else
   if (key == JSProto_Proxy && mozilla::dom::IsObservableArrayProxy(target)) {
+#endif
     key = JSProto_Array;
   }
 
@@ -1682,7 +1718,11 @@ bool XrayTraits::resolveOwnProperty(
   if (!desc.isSome() && JS_IsGlobalObject(target)) {
     JSProtoKey key = JS_IdToProtoKey(cx, id);
     JSAutoRealm ar(cx, target);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xray3_is_non_null_key(static_cast<uint32_t>(key), static_cast<uint32_t>(JSProto_Null)) != 0) {
+#else
     if (key != JSProto_Null) {
+#endif
       MOZ_ASSERT(key < JSProto_LIMIT);
       RootedObject constructor(cx);
       if (!JS_GetClassObject(cx, key, &constructor)) {
@@ -1775,7 +1815,11 @@ bool DOMXrayTraits::resolveOwnProperty(
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xray3_skip_holder_cache(desc.isNothing() ? 1 : 0, cacheOnHolder ? 1 : 0) != 0) {
+#else
   if (desc.isNothing() || !cacheOnHolder) {
+#endif
     return true;
   }
 
@@ -1887,7 +1931,11 @@ bool DOMXrayTraits::construct(JSContext* cx, HandleObject wrapper,
     }
   } else {
     const JSClass* clasp = JS::GetClass(obj);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xray3_is_dom_iface_proto(static_cast<uint32_t>(clasp->flags), static_cast<uint32_t>(JSCLASS_IS_DOMIFACEANDPROTOJSCLASS)) != 0) {
+#else
     if (clasp->flags & JSCLASS_IS_DOMIFACEANDPROTOJSCLASS) {
+#endif
       MOZ_ASSERT(!clasp->getConstruct());
 
       RootedValue v(cx, ObjectValue(*wrapper));
@@ -2275,7 +2323,11 @@ static bool TryDOMInterfaceXrayInstanceOf(JSObject* wrapper, const JS::Value& v,
   }
 
   const DOMInterfaceInfo* interfaceInfo = InterfaceInfoFromObject(target);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xray3_id_count_mismatch(static_cast<uint32_t>(interfaceInfo->mPrototypeID), static_cast<uint32_t>(prototypes::id::_ID_Count)) != 0) {
+#else
   if (interfaceInfo->mPrototypeID == prototypes::id::_ID_Count) {
+#endif
     return false;
   }
 

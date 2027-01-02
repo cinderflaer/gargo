@@ -635,9 +635,17 @@ CharClass WordSplitState<T>::ClassifyCharacter(
     // The dot character, if appearing at the end of a word, should
     // be considered part of that word. For example: "etc.", or abbreviations
     // like "P.S".
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_spwu3_next_not_dot(static_cast<uint32_t>(mDOMWordText[aIndex + 1])) != 0) {
+#else
     if (mDOMWordText[aIndex + 1] != '.') {
+#endif
       const auto prevCharCategory = ClassifyCharacterSafer(aIndex - 1);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_spwu3_prev_not_word(static_cast<int32_t>(prevCharCategory), static_cast<int32_t>(CHAR_CLASS_WORD)) != 0) {
+#else
       if (prevCharCategory != CHAR_CLASS_WORD) {
+#endif
         return CHAR_CLASS_WORD;
       }
     }
@@ -652,11 +660,23 @@ CharClass WordSplitState<T>::ClassifyCharacter(
     // Don't break around a hyphen if it connects two words like "check-in".
     // A hyphen is only meaningful as a separator inside a word if the previous
     // and next characters are a word character.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_spwu3_hyphen_neighbors_ok(static_cast<uint32_t>(mDOMWordText[aIndex - 1]), static_cast<uint32_t>(mDOMWordText[aIndex + 1])) != 0) {
+#else
     if (mDOMWordText[aIndex - 1] != '-' && mDOMWordText[aIndex + 1] != '.') {
+#endif
       const auto prevCharCategory = ClassifyCharacterSafer(aIndex - 1);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_spwu3_prev_is_word(static_cast<int32_t>(prevCharCategory), static_cast<int32_t>(CHAR_CLASS_WORD)) != 0) {
+#else
       if (prevCharCategory == CHAR_CLASS_WORD) {
+#endif
         const auto nextCharCategory = ClassifyCharacterSafer(aIndex + 1);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_spwu3_next_is_word(static_cast<int32_t>(nextCharCategory), static_cast<int32_t>(CHAR_CLASS_WORD)) != 0) {
+#else
         if (nextCharCategory == CHAR_CLASS_WORD) {
+#endif
           return CHAR_CLASS_WORD;
         }
       }
@@ -713,7 +733,11 @@ bool WordSplitState<T>::IsSpecialWord() const {
   // split on whitespace, so we know that everything to the end is the address
   Maybe<size_t> firstColon;
   for (const size_t i : IntegerRange(mDOMWordOffset, mDOMWordText.Length())) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_spwu3_is_at_sign(static_cast<uint32_t>(mDOMWordText[i])) != 0) {
+#else
     if (mDOMWordText[i] == '@') {
+#endif
       // only accept this if there are unambiguous word characters (don't bother
       // recursing to disambiguate apostrophes) on each side. This prevents
       // classifying, e.g. "@home" as an email address
@@ -985,7 +1009,11 @@ void mozInlineSpellWordUtil::SoftText::AdjustBeginAndBuildText(
       if (node == mBegin.mNode) {
         // If we find a word separator on the first node, look at the preceding
         // word on the text node as well.
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_spwu3_first_off_pos(firstOffsetInNode) != 0) {
+#else
         if (firstOffsetInNode > 0) {
+#endif
           // Try to find the previous word boundary in the current node. If
           // we can't find one, start checking previous sibling nodes (if any
           // adjacent ones exist) to see if we can find any text nodes with
@@ -1119,7 +1147,11 @@ auto mozInlineSpellWordUtil::BuildRealWords() const
   RealWords realWords;
   for (int32_t i = 0; i < int32_t(mSoftText.GetValue().Length()); ++i) {
     if (IsDOMWordSeparator(mSoftText.GetValue().CharAt(i))) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_spwu3_word_start_set(wordStart) != 0) {
+#else
       if (wordStart >= 0) {
+#endif
         nsresult rv = SplitDOMWordAndAppendTo(wordStart, i, realWords);
         if (NS_FAILED(rv)) {
           return Err(rv);
@@ -1127,7 +1159,11 @@ auto mozInlineSpellWordUtil::BuildRealWords() const
         wordStart = -1;
       }
     } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_spwu3_word_start_unset(wordStart) != 0) {
+#else
       if (wordStart < 0) {
+#endif
         wordStart = i;
       }
     }
@@ -1188,7 +1224,11 @@ class FirstLargerOffset {
 template <class T>
 bool FindLastNongreaterOffset(const nsTArray<T>& aContainer,
                               int32_t aSoftTextOffset, size_t* aIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_spwu3_empty_container(static_cast<uint64_t>(aContainer.Length())) != 0) {
+#else
   if (aContainer.Length() == 0) {
+#endif
     return false;
   }
 

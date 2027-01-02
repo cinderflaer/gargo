@@ -1656,7 +1656,11 @@ void nsThreadShutdownContext::MarkCompleted() {
 namespace mozilla {
 PerformanceCounterState::Snapshot PerformanceCounterState::RunnableWillRun(
     TimeStamp aNow, bool aIsIdleRunnable) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_thr3_main_nested(mIsMainThread ? 1 : 0, (mIsMainThread && IsNestedRunnable()) ? 1 : 0) != 0) {
+#else
   if (mIsMainThread && IsNestedRunnable()) {
+#endif
     // Flush out any accumulated time that should be accounted to the
     // current runnable before we start running a nested runnable.  Don't
     // do this for non-mainthread threads that may be running their own
@@ -1682,7 +1686,11 @@ void PerformanceCounterState::RunnableDidRun(const nsCString& aName,
   // We may not need the current timestamp; don't bother computing it if we
   // don't.
   TimeStamp now;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_thr3_need_now(mLongTaskLength.isSome() ? 1 : 0, (!mLongTaskLength.isSome() && IsNestedRunnable()) ? 1 : 0) != 0) {
+#else
   if (mLongTaskLength.isSome() || IsNestedRunnable()) {
+#endif
     now = TimeStamp::Now();
   }
   if (mLongTaskLength.isSome()) {
@@ -1721,14 +1729,22 @@ void PerformanceCounterState::MaybeReportAccumulatedTime(const nsCString& aName,
 
   TimeDuration duration = aNow - mCurrentTimeSliceStart;
 #ifdef MOZ_COLLECTING_RUNNABLE_TELEMETRY
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_thr3_main_long_task(mIsMainThread ? 1 : 0, duration.ToMilliseconds(), static_cast<double>(LONGTASK_TELEMETRY_MS)) != 0) {
+#else
   if (mIsMainThread && duration.ToMilliseconds() > LONGTASK_TELEMETRY_MS) {
+#endif
     glean::event::longtask.MaybeTruncateAndGet(aName).AccumulateRawDuration(
         duration);
   }
 #endif
 
   // Long tasks only matter on the main thread.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_thr3_is_long_task(duration.ToMilliseconds(), static_cast<double>(mLongTaskLength.value())) != 0) {
+#else
   if (duration.ToMilliseconds() >= mLongTaskLength.value()) {
+#endif
     // Idle events (gc...) don't *really* count here
     if (!mCurrentRunnableIsIdleRunnable) {
       mLastLongNonIdleTaskEnd = aNow;
