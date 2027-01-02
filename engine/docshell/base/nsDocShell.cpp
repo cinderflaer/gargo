@@ -15880,7 +15880,12 @@ nsDocShell::SetCurrentScrollRestorationIsManual(bool aIsManual) {
 }
 
 void nsDocShell::SetScrollRestorationIsManualOnHistoryEntry(bool aIsManual) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh16_has_scroll_hist_pair(mActiveEntry ? 1 : 0,
+                                          mBrowsingContext ? 1 : 0)) {
+#else
   if (mActiveEntry && mBrowsingContext) {
+#endif
     mActiveEntry->SetScrollRestorationIsManual(aIsManual);
     if (XRE_IsParentProcess()) {
       SessionHistoryEntry* entry =
@@ -15897,7 +15902,12 @@ void nsDocShell::SetScrollRestorationIsManualOnHistoryEntry(bool aIsManual) {
 }
 
 void nsDocShell::SetCacheKeyOnHistoryEntry(uint32_t aCacheKey) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh16_has_scroll_hist_pair(mActiveEntry ? 1 : 0,
+                                          mBrowsingContext ? 1 : 0)) {
+#else
   if (mActiveEntry && mBrowsingContext) {
+#endif
     mActiveEntry->SetCacheKey(aCacheKey);
     if (XRE_IsParentProcess()) {
       SessionHistoryEntry* entry =
@@ -15931,7 +15941,13 @@ void nsDocShell::UpdateActiveEntry(
   // SessionHistoryInfo. In the parent process we'll keep the existing
   // SessionHistoryEntry, but just replace its SessionHistoryInfo, that way the
   // entry keeps identity but its data is replaced.
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool replace =
+      fb_media_dsh16_should_replace_entry(aReplace ? 1 : 0,
+                                          mActiveEntry ? 1 : 0) != 0;
+#else
   bool replace = aReplace && mActiveEntry;
+#endif
 
   if (!replace) {
     CollectWireframe();
@@ -15977,11 +15993,23 @@ nsresult nsDocShell::LoadHistoryEntry(const LoadingSessionHistoryInfo& aEntry,
                                       bool aIsResumingInterceptedNavigation,
                                       bool aPageSwapFired) {
   RefPtr<nsDocShellLoadState> loadState = aEntry.CreateLoadInfo();
+#ifdef MOZ_FIREBLOOD_GECKO
+  loadState->SetHasValidUserGestureActivation(
+      fb_media_dsh16_or_flag_i32(
+          loadState->HasValidUserGestureActivation() ? 1 : 0,
+          aUserActivation ? 1 : 0) != 0);
+
+  loadState->SetTextDirectiveUserActivation(
+      fb_media_dsh16_or_flag_i32(
+          loadState->GetTextDirectiveUserActivation() ? 1 : 0,
+          aUserActivation ? 1 : 0) != 0);
+#else
   loadState->SetHasValidUserGestureActivation(
       loadState->HasValidUserGestureActivation() || aUserActivation);
 
   loadState->SetTextDirectiveUserActivation(
       loadState->GetTextDirectiveUserActivation() || aUserActivation);
+#endif
 
   loadState->SetNotifiedBeforeUnloadListeners(aNotifiedBeforeUnloadListeners);
 
@@ -15999,12 +16027,25 @@ void nsDocShell::MaybeFireTraverseHistory(nsDocShellLoadState* aLoadState) {
   }
 
   BrowsingContext* browsingContext = GetBrowsingContext();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh16_is_trav_hist_skip_bc(
+          browsingContext ? 1 : 0,
+          (browsingContext && browsingContext->IsTop()) ? 1 : 0)) {
+#else
   if (!browsingContext || browsingContext->IsTop()) {
+#endif
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh16_is_trav_hist_skip_state(
+          mActiveEntry ? 1 : 0,
+          aLoadState->GetLoadingSessionHistoryInfo() ? 1 : 0,
+          aLoadState->IsResumingInterceptedNavigation() ? 1 : 0)) {
+#else
   if (!mActiveEntry || !aLoadState->GetLoadingSessionHistoryInfo() ||
       aLoadState->IsResumingInterceptedNavigation()) {
+#endif
     return;
   }
   if (mActiveEntry->NavigationKey() ==
@@ -16089,7 +16130,13 @@ nsresult nsDocShell::LoadHistoryEntry(nsDocShellLoadState* aLoadState,
    * reload or shift-reload, take user's permission before we
    * repost the data to the server.
    */
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh16_should_confirm_repost(
+          aLoadType, static_cast<uint32_t>(LOAD_CMD_RELOAD),
+          aLoadState->PostDataStream() ? 1 : 0)) {
+#else
   if ((aLoadType & LOAD_CMD_RELOAD) && aLoadState->PostDataStream()) {
+#endif
     bool repost;
     nsresult rv = ConfirmRepost(&repost);
     if (NS_FAILED(rv)) {
@@ -16128,7 +16175,12 @@ nsDocShell::PersistLayoutHistoryState() {
       GetLayoutHistoryState(getter_AddRefs(layoutState));
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh16_should_reset_scroll_state(
+            scrollRestorationIsManual ? 1 : 0, layoutState ? 1 : 0)) {
+#else
     if (scrollRestorationIsManual && layoutState) {
+#endif
       layoutState->ResetScrollState();
     }
   }
@@ -16169,7 +16221,12 @@ bool nsDocShell::ShouldDiscardLayoutState(nsIHttpChannel* aChannel) {
   // figure out if SH should be saving layout state
   bool noStore = false;
   (void)aChannel->IsNoStoreResponse(&noStore);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_dsh16_is_discard_layout_no_store(aChannel ? 1 : 0,
+                                                   noStore ? 1 : 0) != 0;
+#else
   return noStore;
+#endif
 }
 
 NS_IMETHODIMP
@@ -16184,7 +16241,11 @@ NS_IMETHODIMP
 nsDocShell::SetEditor(nsIEditor* aEditor) {
   HTMLEditor* htmlEditor = aEditor ? aEditor->GetAsHTMLEditor() : nullptr;
   // If TextEditor comes, throw an error.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh16_is_invalid_editor(aEditor ? 1 : 0, htmlEditor ? 1 : 0)) {
+#else
   if (aEditor && !htmlEditor) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
   return SetHTMLEditorInternal(htmlEditor);
@@ -16195,7 +16256,12 @@ HTMLEditor* nsDocShell::GetHTMLEditorInternal() {
 }
 
 nsresult nsDocShell::SetHTMLEditorInternal(HTMLEditor* aHTMLEditor) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh16_should_skip_set_html_editor(aHTMLEditor ? 1 : 0,
+                                                 mEditorData ? 1 : 0)) {
+#else
   if (!aHTMLEditor && !mEditorData) {
+#endif
     return NS_OK;
   }
 
@@ -16210,7 +16276,14 @@ nsresult nsDocShell::SetHTMLEditorInternal(HTMLEditor* aHTMLEditor) {
 NS_IMETHODIMP
 nsDocShell::GetEditable(bool* aEditable) {
   NS_ENSURE_ARG_POINTER(aEditable);
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aEditable =
+      fb_media_dsh16_is_editable_pair(
+          mEditorData ? 1 : 0,
+          (mEditorData && mEditorData->GetEditable()) ? 1 : 0) != 0;
+#else
   *aEditable = mEditorData && mEditorData->GetEditable();
+#endif
   return NS_OK;
 }
 
@@ -16218,11 +16291,18 @@ NS_IMETHODIMP
 nsDocShell::GetHasEditingSession(bool* aHasEditingSession) {
   NS_ENSURE_ARG_POINTER(aHasEditingSession);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aHasEditingSession =
+      fb_media_dsh16_is_has_editing_session(
+          mEditorData ? 1 : 0,
+          (mEditorData && mEditorData->GetEditingSession()) ? 1 : 0) != 0;
+#else
   if (mEditorData) {
     *aHasEditingSession = !!mEditorData->GetEditingSession();
   } else {
     *aHasEditingSession = false;
   }
+#endif
 
   return NS_OK;
 }
@@ -16278,7 +16358,11 @@ nsDocShell::MakeEditable(bool aInWaitForUriLoad) {
 void nsDocShell::SaveLastVisit(nsIChannel* aChannel, nsIURI* aURI,
                                uint32_t aChannelRedirectFlags) {
   nsCOMPtr<nsIWritablePropertyBag2> props(do_QueryInterface(aChannel));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh16_is_save_last_visit_skip(props ? 1 : 0, aURI ? 1 : 0)) {
+#else
   if (!props || !aURI) {
+#endif
     return;
   }
 
@@ -16300,8 +16384,15 @@ void nsDocShell::SaveLastVisit(nsIChannel* aChannel, nsIURI* aURI,
 
   // Only content-type docshells save URI visits.  Also don't do
   // anything here if we're not supposed to use global history.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh16_should_skip_uri_visit(
+          aBrowsingContext->IsContent() ? 1 : 0,
+          aBrowsingContext->GetUseGlobalHistory() ? 1 : 0,
+          usePrivateBrowsing ? 1 : 0)) {
+#else
   if (!aBrowsingContext->IsContent() ||
       !aBrowsingContext->GetUseGlobalHistory() || usePrivateBrowsing) {
+#endif
     return;
   }
 
@@ -16314,6 +16405,30 @@ void nsDocShell::SaveLastVisit(nsIChannel* aChannel, nsIURI* aURI,
       visitURIFlags |= IHistory::TOP_LEVEL;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    visitURIFlags |= fb_media_dsh16_visit_redir_flag(
+        aChannelRedirectFlags,
+        static_cast<uint32_t>(nsIChannelEventSink::REDIRECT_TEMPORARY),
+        static_cast<uint32_t>(nsIChannelEventSink::REDIRECT_PERMANENT),
+        static_cast<uint32_t>(IHistory::REDIRECT_TEMPORARY),
+        static_cast<uint32_t>(IHistory::REDIRECT_PERMANENT));
+    if (!visitURIFlags && aChannelRedirectFlags) {
+      MOZ_ASSERT(!aChannelRedirectFlags,
+                 "One of REDIRECT_TEMPORARY or REDIRECT_PERMANENT must be set "
+                 "if any flags in aChannelRedirectFlags is set.");
+    }
+
+    visitURIFlags |= fb_media_dsh16_visit_status_flag(
+        aResponseStatus, static_cast<uint32_t>(IHistory::REDIRECT_SOURCE),
+        static_cast<uint32_t>(IHistory::REDIRECT_SOURCE_PERMANENT),
+        static_cast<uint32_t>(IHistory::UNRECOVERABLE_ERROR));
+
+    visitURIFlags = fb_media_dsh16_visit_extra_flags(
+        visitURIFlags, aWasUpgraded ? 1 : 0, aIsPost ? 1 : 0,
+        static_cast<uint32_t>(IHistory::REDIRECT_SOURCE),
+        static_cast<uint32_t>(IHistory::REDIRECT_SOURCE_UPGRADED),
+        static_cast<uint32_t>(IHistory::SOURCE_IS_POST_RESPONSE));
+#else
     if (aChannelRedirectFlags & nsIChannelEventSink::REDIRECT_TEMPORARY) {
       visitURIFlags |= IHistory::REDIRECT_TEMPORARY;
     } else if (aChannelRedirectFlags &
@@ -16349,6 +16464,7 @@ void nsDocShell::SaveLastVisit(nsIChannel* aChannel, nsIURI* aURI,
     if (aIsPost) {
       visitURIFlags |= IHistory::SOURCE_IS_POST_RESPONSE;
     }
+#endif
 
     (void)history->VisitURI(
         aWidget, aURI, aPreviousURI, visitURIFlags,
@@ -16445,7 +16561,13 @@ nsresult nsDocShell::EnsureEditorData() {
   MOZ_ASSERT(!mIsBeingDestroyed);
 
   bool openDocHasDetachedEditor = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh16_should_create_editor_data(
+          mEditorData ? 1 : 0, mIsBeingDestroyed ? 1 : 0,
+          openDocHasDetachedEditor ? 1 : 0)) {
+#else
   if (!mEditorData && !mIsBeingDestroyed && !openDocHasDetachedEditor) {
+#endif
     // We shouldn't recreate the editor data if it already exists, or
     // we're shutting down, or we already have a detached editor data
     // stored in the session history. We should only have one editordata
@@ -16559,7 +16681,12 @@ nsDocShell::GetAuthPrompt(uint32_t aPromptReason, const nsIID& aIID,
   // a priority prompt request will override a false mAllowAuth setting
   bool priorityPrompt = (aPromptReason == PROMPT_PROXY);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh16_should_deny_auth(mAllowAuth ? 1 : 0,
+                                      priorityPrompt ? 1 : 0)) {
+#else
   if (!mAllowAuth && !priorityPrompt) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
 
@@ -16618,7 +16745,11 @@ nsDocShell::GetIsContent(bool* aIsContent) {
 bool nsDocShell::IsOKToLoadURI(nsIURI* aURI) {
   MOZ_ASSERT(aURI, "Must have a URI!");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh16_is_ok_load_uri_no_unload(mFiredUnloadEvent ? 1 : 0)) {
+#else
   if (!mFiredUnloadEvent) {
+#endif
     return true;
   }
 
@@ -16792,8 +16923,15 @@ nsresult nsDocShell::OnFormSubmit(HTMLFormElement* aForm,
   const MaybeDiscarded<BrowsingContext>& targetBC =
       aLoadState->TargetBrowsingContext();
   Document* formDocument = aForm->OwnerDoc();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh16_is_form_same_doc_replace(
+          targetBC.IsNull() ? 1 : 0,
+          (targetBC == formDocument->GetBrowsingContext()) ? 1 : 0,
+          formDocument->IsCompletelyLoaded() ? 1 : 0)) {
+#else
   if ((targetBC.IsNull() || targetBC == formDocument->GetBrowsingContext()) &&
       !formDocument->IsCompletelyLoaded()) {
+#endif
     aLoadState->SetHistoryBehavior(NavigationHistoryBehavior::Replace);
   }
 
@@ -16839,7 +16977,12 @@ nsresult nsDocShell::OnLinkClick(
 #endif
   NS_ASSERTION(NS_IsMainThread(), "wrong thread");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh16_is_link_click_skip(IsNavigationAllowed() ? 1 : 0,
+                                        IsOKToLoadURI(aURI) ? 1 : 0)) {
+#else
   if (!IsNavigationAllowed() || !IsOKToLoadURI(aURI)) {
+#endif
     return NS_OK;
   }
 
@@ -16877,8 +17020,14 @@ nsresult nsDocShell::OnLinkClick(
   // aFileName not being void implies a download attribute, since we've already
   // checked if the attribute is present in `nsContentUtils::TriggerLinkClick`
   // and made it void otherwise.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh16_is_download_event_needed(
+          aFileName.IsVoid() ? 1 : 0,
+          aUserInvolvement == UserNavigationInvolvement::BrowserUI ? 1 : 0)) {
+#else
   if (!aFileName.IsVoid() &&
       aUserInvolvement != UserNavigationInvolvement::BrowserUI) {
+#endif
     if (nsCOMPtr<nsPIDOMWindowInner> window = ownerDoc->GetInnerWindow()) {
       if (RefPtr<Navigation> navigation = window->Navigation()) {
         AutoJSAPI jsapi;
@@ -16943,9 +17092,17 @@ nsresult nsDocShell::OnLinkClick(
   // navigation crosses agents.
   if (StaticPrefs::dom_links_sync_fragment_navigation()) {
     SameDocumentNavigationState state;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh16_is_sync_frag_target_ok(
+            loadState->Target().IsEmpty() ? 1 : 0,
+            loadState->TargetBrowsingContext() == GetBrowsingContext() ? 1
+                                                                       : 0) &&
+        IsSameDocumentNavigation(loadState, state)) {
+#else
     if ((loadState->Target().IsEmpty() ||
          loadState->TargetBrowsingContext() == GetBrowsingContext()) &&
         IsSameDocumentNavigation(loadState, state)) {
+#endif
       ev->Run();
       return NS_OK;
     }
@@ -16976,14 +17133,27 @@ bool nsDocShell::ShouldOpenInBlankTarget(const nsAString& aOriginalTarget,
   // if a user-initiated link click for the (or targetting the) top-level frame
   // is detected, we default the target to "_blank" to give it a new
   // top-level BrowsingContext.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh16_is_blank_top_click(
+          mBrowsingContext->TargetTopLevelLinkClicksToBlank() ? 1 : 0,
+          aIsUserTriggered ? 1 : 0, aOriginalTarget.IsEmpty() ? 1 : 0,
+          mBrowsingContext->IsTop() ? 1 : 0,
+          aOriginalTarget == u"_top"_ns ? 1 : 0)) {
+#else
   if (mBrowsingContext->TargetTopLevelLinkClicksToBlank() && aIsUserTriggered &&
       ((aOriginalTarget.IsEmpty() && mBrowsingContext->IsTop()) ||
        aOriginalTarget == u"_top"_ns)) {
+#endif
     return true;
   }
 
   // Don't modify non-default targets.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh16_is_open_in_blank_target_skip(aOriginalTarget.IsEmpty() ? 1
+                                                                            : 0)) {
+#else
   if (!aOriginalTarget.IsEmpty()) {
+#endif
     return false;
   }
 
@@ -17017,24 +17187,47 @@ bool nsDocShell::ShouldOpenInBlankTarget(const nsAString& aOriginalTarget,
   }
 
   // Special case: ignore "www" prefix if it is part of host string
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_dsh16_is_www_host_mismatch(
+             static_cast<uint32_t>(linkHost.Length()),
+             static_cast<uint32_t>(docHost.Length()),
+             docHost.Equals("www."_ns + linkHost) ? 1 : 0,
+             linkHost.Equals("www."_ns + docHost) ? 1 : 0) != 0;
+#else
   return linkHost.Length() < docHost.Length()
              ? !docHost.Equals("www."_ns + linkHost)
              : !linkHost.Equals("www."_ns + docHost);
+#endif
 }
 
 static bool ElementCanHaveNoopener(nsIContent* aContent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return aContent->IsAnyOfHTMLElements(nsGkAtoms::a, nsGkAtoms::area,
+                                       nsGkAtoms::form) ||
+         aContent->IsSVGElement(nsGkAtoms::a) ||
+         fb_media_dsh16_is_noopener_mathml(
+             aContent->IsMathMLElement(nsGkAtoms::a) ? 1 : 0,
+             StaticPrefs::mathml_a_element_enabled() ? 1 : 0) != 0;
+#else
   return aContent->IsAnyOfHTMLElements(nsGkAtoms::a, nsGkAtoms::area,
                                        nsGkAtoms::form) ||
          aContent->IsSVGElement(nsGkAtoms::a) ||
          (aContent->IsMathMLElement(nsGkAtoms::a) &&
           StaticPrefs::mathml_a_element_enabled());
+#endif
 }
 
 nsresult nsDocShell::OnLinkClickSync(nsIContent* aContent,
                                      nsDocShellLoadState* aLoadState,
                                      bool aNoOpenerImplied,
                                      nsIPrincipal* aTriggeringPrincipal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh16_is_link_click_skip(
+          IsNavigationAllowed() ? 1 : 0,
+          IsOKToLoadURI(aLoadState->URI()) ? 1 : 0)) {
+#else
   if (!IsNavigationAllowed() || !IsOKToLoadURI(aLoadState->URI())) {
+#endif
     return NS_OK;
   }
 
@@ -17114,15 +17307,20 @@ nsresult nsDocShell::OnLinkClickSync(nsIContent* aContent,
           reinterpret_cast<const uint16_t*>(token.BeginReading()),
           static_cast<uint64_t>(token.Length()));
       if (relKind == 1) {
-        flags |= INTERNAL_LOAD_FLAGS_DONT_SEND_REFERRER |
-                 INTERNAL_LOAD_FLAGS_NO_OPENER;
+        flags = fb_media_dsh16_rel_apply_flags(
+            flags, relKind,
+            static_cast<uint32_t>(INTERNAL_LOAD_FLAGS_DONT_SEND_REFERRER),
+            static_cast<uint32_t>(INTERNAL_LOAD_FLAGS_NO_OPENER));
         // noreferrer cannot be overwritten by a 'rel=opener'.
         explicitOpenerSet = true;
         break;
       }
 
       if (relKind == 2) {
-        flags |= INTERNAL_LOAD_FLAGS_NO_OPENER;
+        flags = fb_media_dsh16_rel_apply_flags(
+            flags, relKind,
+            static_cast<uint32_t>(INTERNAL_LOAD_FLAGS_DONT_SEND_REFERRER),
+            static_cast<uint32_t>(INTERNAL_LOAD_FLAGS_NO_OPENER));
         explicitOpenerSet = true;
       }
 
@@ -17161,8 +17359,16 @@ nsresult nsDocShell::OnLinkClickSync(nsIContent* aContent,
     }
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh16_should_set_blank_noopener(
+            targetBlank ? 1 : 0,
+            StaticPrefs::dom_targetBlankNoOpener_enabled() ? 1 : 0,
+            explicitOpenerSet ? 1 : 0,
+            triggeringPrincipalIsSystemPrincipal ? 1 : 0)) {
+#else
     if (targetBlank && StaticPrefs::dom_targetBlankNoOpener_enabled() &&
         !explicitOpenerSet && !triggeringPrincipalIsSystemPrincipal) {
+#endif
       flags |= INTERNAL_LOAD_FLAGS_NO_OPENER;
     }
 
@@ -17182,8 +17388,17 @@ nsresult nsDocShell::OnLinkClickSync(nsIContent* aContent,
   // window for mScriptGlobal.  If it's not, then we don't want to
   // follow this link.
   nsPIDOMWindowInner* referrerInner = referrerDoc->GetInnerWindow();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh16_is_same_inner_win_miss(
+          mScriptGlobal ? 1 : 0, referrerInner ? 1 : 0,
+          (mScriptGlobal &&
+           mScriptGlobal->GetCurrentInnerWindow() == referrerInner)
+              ? 1
+              : 0)) {
+#else
   if (!mScriptGlobal || !referrerInner ||
       mScriptGlobal->GetCurrentInnerWindow() != referrerInner) {
+#endif
     // We're no longer the current inner window
     return NS_OK;
   }
@@ -17244,9 +17459,16 @@ nsresult nsDocShell::OnOverLink(nsIContent* aContent, nsIURI* aURI) {
 
   // The speculative connect used to go through the predictor, but we don't
   // need all that just to initiate a speculative connect.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh16_should_spec_connect(
+          StaticPrefs::network_predictor_enable_hover_on_ssl() ? 1 : 0,
+          mCurrentURI->SchemeIs("https") ? 1 : 0,
+          mCurrentURI->SchemeIs("http") ? 1 : 0)) {
+#else
   if ((StaticPrefs::network_predictor_enable_hover_on_ssl() &&
        mCurrentURI->SchemeIs("https")) ||
       mCurrentURI->SchemeIs("http")) {
+#endif
     if (nsCOMPtr<nsISpeculativeConnect> specService =
             mozilla::components::IO::Service()) {
       // This would be a navigation, so if this is cross origin the speculative
@@ -17273,9 +17495,16 @@ nsresult nsDocShell::OnLeaveLink() {
 }
 
 bool nsDocShell::ShouldBlockLoadingForBackButton() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh16_is_back_btn_skip(
+          mLoadType, static_cast<uint32_t>(LOAD_CMD_HISTORY),
+          UserActivation::IsHandlingUserInput() ? 1 : 0,
+          Preferences::GetBool("accessibility.blockjsredirection") ? 1 : 0)) {
+#else
   if (!(mLoadType & LOAD_CMD_HISTORY) ||
       UserActivation::IsHandlingUserInput() ||
       !Preferences::GetBool("accessibility.blockjsredirection")) {
+#endif
     return false;
   }
 
@@ -17294,6 +17523,14 @@ MOZ_CAN_RUN_SCRIPT_BOUNDARY nsresult nsDocShell::CharsetChangeReloadDocument(
   if (eCharsetReloadRequested != mCharsetReloadState) {
     mCharsetReloadState = eCharsetReloadRequested;
     uint32_t reloadFlags = LOAD_FLAGS_CHARSET_CHANGE;
+#ifdef MOZ_FIREBLOOD_GECKO
+    reloadFlags = fb_media_dsh16_charset_reload_flags(
+        reloadFlags, mLoadType,
+        static_cast<uint32_t>(LOAD_RELOAD_BYPASS_PROXY_AND_CACHE),
+        static_cast<uint32_t>(LOAD_RELOAD_BYPASS_CACHE),
+        static_cast<uint32_t>(LOAD_FLAGS_BYPASS_CACHE),
+        static_cast<uint32_t>(LOAD_FLAGS_BYPASS_PROXY));
+#else
     switch (mLoadType) {
       case LOAD_RELOAD_BYPASS_PROXY_AND_CACHE:
         reloadFlags |= LOAD_FLAGS_BYPASS_CACHE | LOAD_FLAGS_BYPASS_PROXY;
@@ -17302,6 +17539,7 @@ MOZ_CAN_RUN_SCRIPT_BOUNDARY nsresult nsDocShell::CharsetChangeReloadDocument(
         reloadFlags |= LOAD_FLAGS_BYPASS_CACHE;
         break;
     }
+#endif
     return ReloadNavigable(Nothing(), reloadFlags, nullptr,
                            UserNavigationInvolvement::BrowserUI, nullptr,
                            aEncoding, aSource);
@@ -17328,11 +17566,18 @@ NS_IMETHODIMP nsDocShell::ExitPrintPreview() {
 /* [infallible] */
 NS_IMETHODIMP nsDocShell::GetIsTopLevelContentDocShell(
     bool* aIsTopLevelContentDocShell) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aIsTopLevelContentDocShell =
+      fb_media_dsh16_is_content_top(
+          mItemType == typeContent ? 1 : 0,
+          mBrowsingContext->IsTopContent() ? 1 : 0) != 0;
+#else
   *aIsTopLevelContentDocShell = false;
 
   if (mItemType == typeContent) {
     *aIsTopLevelContentDocShell = mBrowsingContext->IsTopContent();
   }
+#endif
 
   return NS_OK;
 }
@@ -17356,7 +17601,12 @@ bool nsDocShell::ServiceWorkerAllowedToControlWindow(nsIPrincipal* aPrincipal,
   MOZ_ASSERT(aPrincipal);
   MOZ_ASSERT(aURI);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh16_is_sw_blocked(UsePrivateBrowsing() ? 1 : 0,
+                                   mBrowsingContext->GetSandboxFlags())) {
+#else
   if (UsePrivateBrowsing() || mBrowsingContext->GetSandboxFlags()) {
+#endif
     return false;
   }
 
@@ -17454,7 +17704,15 @@ NS_IMETHODIMP
 nsDocShell::SetOriginAttributes(JS::Handle<JS::Value> aOriginAttributes,
                                 JSContext* aCx) {
   OriginAttributes attrs;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh16_is_orig_attrs_invalid(
+          aOriginAttributes.isObject() ? 1 : 0,
+          (aOriginAttributes.isObject() && attrs.Init(aCx, aOriginAttributes))
+              ? 1
+              : 0)) {
+#else
   if (!aOriginAttributes.isObject() || !attrs.Init(aCx, aOriginAttributes)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -17477,16 +17735,32 @@ nsDocShell::GetAsyncPanZoomEnabled(bool* aOut) {
 bool nsDocShell::HasUnloadedParent() {
   for (WindowContext* wc = GetBrowsingContext()->GetParentWindowContext(); wc;
        wc = wc->GetParentWindowContext()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh16_is_parent_wc_unloaded(
+            wc->IsCurrent() ? 1 : 0, wc->IsDiscarded() ? 1 : 0,
+            wc->GetBrowsingContext()->IsDiscarded() ? 1 : 0)) {
+#else
     if (!wc->IsCurrent() || wc->IsDiscarded() ||
         wc->GetBrowsingContext()->IsDiscarded()) {
+#endif
       // If a parent is OOP and the parent WindowContext is no
       // longer current, we can assume the parent was unloaded.
       return true;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (wc->GetBrowsingContext()->IsInProcess() &&
+        fb_media_dsh16_is_parent_inproc_unloaded(
+            wc->GetBrowsingContext()->GetDocShell() ? 1 : 0,
+            (wc->GetBrowsingContext()->GetDocShell() &&
+             wc->GetBrowsingContext()->GetDocShell()->GetIsInUnload())
+                ? 1
+                : 0)) {
+#else
     if (wc->GetBrowsingContext()->IsInProcess() &&
         (!wc->GetBrowsingContext()->GetDocShell() ||
          wc->GetBrowsingContext()->GetDocShell()->GetIsInUnload())) {
+#endif
       return true;
     }
   }
@@ -17507,7 +17781,13 @@ bool nsDocShell::ShouldUpdateGlobalHistory(uint32_t aLoadType) {
 }
 
 void nsDocShell::UpdateGlobalHistoryTitle(nsIURI* aURI) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh16_is_skip_hist_title(
+          mBrowsingContext->GetUseGlobalHistory() ? 1 : 0,
+          UsePrivateBrowsing() ? 1 : 0)) {
+#else
   if (!mBrowsingContext->GetUseGlobalHistory() || UsePrivateBrowsing()) {
+#endif
     return;
   }
 
@@ -17623,14 +17903,25 @@ nsresult nsIDocShell::SetHTMLEditor(HTMLEditor* aHTMLEditor) {
 
 NS_IMETHODIMP
 nsDocShell::SetColorMatrix(const nsTArray<float>& aMatrix) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t matrixAction = fb_media_dsh16_color_matrix_action(
+      static_cast<uint32_t>(aMatrix.Length()),
+      static_cast<uint32_t>(MATRIX_LENGTH));
+  if (matrixAction == 1) {
+#else
   if (aMatrix.Length() == MATRIX_LENGTH) {
+#endif
     mColorMatrix = std::make_unique<gfx::Matrix5x4>();
     static_assert(
         MATRIX_LENGTH * sizeof(float) == sizeof(mColorMatrix->components),
         "Size mismatch for our memcpy");
     memcpy(mColorMatrix->components, aMatrix.Elements(),
            sizeof(mColorMatrix->components));
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (matrixAction == 0) {
+#else
   } else if (aMatrix.Length() == 0) {
+#endif
     mColorMatrix.reset();
   } else {
     return NS_ERROR_INVALID_ARG;
@@ -17720,11 +18011,18 @@ bool nsDocShell::GetIsAttemptingToNavigate() {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_dsh16_is_get_is_navigating_id(
+             mOngoingNavigation == Some(OngoingNavigation::NavigationID) ? 1
+                                                                         : 0,
+             mCheckingSessionHistory ? 1 : 0) != 0;
+#else
   if (mOngoingNavigation == Some(OngoingNavigation::NavigationID)) {
     return true;
   }
 
   return mCheckingSessionHistory;
+#endif
 }
 
 mozilla::dom::SessionHistoryInfo* nsDocShell::GetActiveSessionHistoryInfo()
@@ -17771,7 +18069,15 @@ void nsDocShell::MoveLoadingToActiveEntry(bool aExpired, uint32_t aCacheKey,
       if (loadingEntry->mReplacesActiveEntry) {
         MOZ_ASSERT(previousActiveEntry);
         mBrowsingContext->ReplaceActiveSessionHistoryEntry(mActiveEntry.get());
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (!fb_media_dsh16_is_move_hist_transient_skip(
+                     previousActiveEntry ? 1 : 0,
+                     (previousActiveEntry && previousActiveEntry->IsTransient())
+                         ? 1
+                         : 0)) {
+#else
       } else if (!(previousActiveEntry && previousActiveEntry->IsTransient())) {
+#endif
         mBrowsingContext->IncrementHistoryEntryCountForBrowsingContext();
       }
     }
@@ -17784,8 +18090,13 @@ void nsDocShell::MoveLoadingToActiveEntry(bool aExpired, uint32_t aCacheKey,
     }
 
     MOZ_ASSERT(loadingEntry);
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t loadType = fb_media_dsh16_select_commit_load_type(
+        mLoadType, static_cast<uint32_t>(LOAD_ERROR_PAGE), mFailedLoadType);
+#else
     uint32_t loadType =
         mLoadType == LOAD_ERROR_PAGE ? mFailedLoadType : mLoadType;
+#endif
 
     if (loadingEntry->mLoadId != UINT64_MAX) {
       // We're passing in mCurrentURI, which could be null. SessionHistoryCommit
@@ -17798,8 +18109,14 @@ void nsDocShell::MoveLoadingToActiveEntry(bool aExpired, uint32_t aCacheKey,
 
     // Only update navigation if the new entry will be persisted (i.e., is not
     // an about: page).
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh16_is_should_update_nav_act(
+            loadingEntry->mInfo.IsTransient() ? 1 : 0, GetWindow() ? 1 : 0,
+            (GetWindow() && GetWindow()->GetCurrentInnerWindow()) ? 1 : 0)) {
+#else
     if (!loadingEntry->mInfo.IsTransient() && GetWindow() &&
         GetWindow()->GetCurrentInnerWindow()) {
+#endif
       if (RefPtr navigation =
               GetWindow()->GetCurrentInnerWindow()->Navigation()) {
         navigation->InitializeHistoryEntries(loadingEntry->mContiguousEntries,
@@ -17831,8 +18148,16 @@ static bool IsFaviconLoad(nsIRequest* aRequest) {
   }
 
   nsCOMPtr<nsILoadInfo> li = channel->LoadInfo();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_dsh16_is_favicon_policy_match(
+             li ? 1 : 0,
+             li ? static_cast<uint32_t>(li->InternalContentPolicyType()) : 0u,
+             static_cast<uint32_t>(
+                 nsIContentPolicy::TYPE_INTERNAL_IMAGE_FAVICON)) != 0;
+#else
   return li && li->InternalContentPolicyType() ==
                    nsIContentPolicy::TYPE_INTERNAL_IMAGE_FAVICON;
+#endif
 }
 
 void nsDocShell::RecordSingleChannelId(bool aStartRequest,
@@ -17844,7 +18169,12 @@ void nsDocShell::RecordSingleChannelId(bool aStartRequest,
 
   MOZ_ASSERT_IF(!aStartRequest, mRequestForBlockingFromBFCacheCount > 0);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mRequestForBlockingFromBFCacheCount +=
+      fb_media_dsh16_bfcache_req_delta(aStartRequest ? 1 : 0);
+#else
   mRequestForBlockingFromBFCacheCount += aStartRequest ? 1 : -1;
+#endif
 
   if (mBrowsingContext->GetCurrentWindowContext()) {
     // We have three states: no request, one request with an id and
@@ -17852,9 +18182,19 @@ void nsDocShell::RecordSingleChannelId(bool aStartRequest,
     // request, Some(non-zero) is one request with an id and Some(0) is one
     // request without an id or multiple requests.
     Maybe<uint64_t> singleChannelId;
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int32_t chanState =
+        fb_media_dsh16_single_chan_state(mRequestForBlockingFromBFCacheCount);
+    if (chanState == 2) {
+#else
     if (mRequestForBlockingFromBFCacheCount > 1) {
+#endif
       singleChannelId = Some(0);
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (chanState == 1) {
+#else
     } else if (mRequestForBlockingFromBFCacheCount == 1) {
+#endif
       nsCOMPtr<nsIIdentChannel> identChannel;
       if (aStartRequest) {
         identChannel = do_QueryInterface(aRequest);
@@ -17956,7 +18296,12 @@ void nsDocShell::MaybeDisconnectChildListenersOnPageHide() {
     mLoadGroup->GetRequests(getter_AddRefs(requests));
     for (const auto& request : SimpleEnumerator<nsIRequest>(requests)) {
       RefPtr<DocumentChannel> channel = do_QueryObject(request);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (channel && fb_media_dsh16_should_disconnect_chan(
+                         channel->ChannelId(), mChannelToDisconnectOnPageHide)) {
+#else
       if (channel && channel->ChannelId() == mChannelToDisconnectOnPageHide) {
+#endif
         static_cast<DocumentChannelChild*>(channel.get())
             ->DisconnectChildListeners(NS_BINDING_ABORTED, NS_BINDING_ABORTED);
       }
@@ -17967,7 +18312,15 @@ void nsDocShell::MaybeDisconnectChildListenersOnPageHide() {
 
 bool nsDocShell::IsSameDocumentAsActiveEntry(
     const mozilla::dom::SessionHistoryInfo& aSHInfo) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_dsh16_is_same_doc_active_entry(
+             mActiveEntry ? 1 : 0,
+             (mActiveEntry && mActiveEntry->SharesDocumentWith(aSHInfo)) ? 1
+                                                                         : 0) !=
+         0;
+#else
   return mActiveEntry ? mActiveEntry->SharesDocumentWith(aSHInfo) : false;
+#endif
 }
 
 // https://html.spec.whatwg.org/#nav-window
@@ -18055,8 +18408,15 @@ void nsDocShell::ResetOngoingNavigation(
 
   // Step 1, with the exception that we assume setting the ongoing navigation to
   // an id always means a fresh id.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh16_should_skip_reset_ongoing(
+          aOngoingNavigation == mOngoingNavigation ? 1 : 0,
+          aOngoingNavigation == Some(OngoingNavigation::NavigationID) ? 1
+                                                                      : 0)) {
+#else
   if (aOngoingNavigation == mOngoingNavigation &&
       aOngoingNavigation != Some(OngoingNavigation::NavigationID)) {
+#endif
     return;
   }
 
