@@ -89,6 +89,9 @@
 #include "mozilla/dom/Element.h"
 #include "mozilla/gfx/DrawTargetRecording.h"
 #include "nsPrintfCString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef DEBUG
 #  undef NOISY_REFLOW
@@ -109,6 +112,19 @@ using namespace mozilla::gfx;
 static bool NeedsToMaskPassword(const nsTextFrame* aFrame) {
   MOZ_ASSERT(aFrame);
   MOZ_ASSERT(aFrame->GetContent());
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool maybeMasked = aFrame->GetContent()->HasFlag(NS_MAYBE_MASKED);
+  const nsIFrame* frame =
+      maybeMasked ? nsLayoutUtils::GetClosestFrameOfType(
+                        aFrame, LayoutFrameType::TextInput)
+                  : nullptr;
+  MOZ_ASSERT_IF(maybeMasked, frame);
+  const bool revealed =
+      frame &&
+      frame->GetContent()->AsElement()->State().HasState(ElementState::REVEALED);
+  return fb_gfx_txtf_needs_mask_password(maybeMasked ? 1 : 0, frame ? 1 : 0,
+                                         revealed ? 1 : 0) != 0;
+#else
   if (!aFrame->GetContent()->HasFlag(NS_MAYBE_MASKED)) {
     return false;
   }
@@ -117,6 +133,7 @@ static bool NeedsToMaskPassword(const nsTextFrame* aFrame) {
   MOZ_ASSERT(frame, "How do we have a masked text node without a text input?");
   return !frame || !frame->GetContent()->AsElement()->State().HasState(
                        ElementState::REVEALED);
+#endif
 }
 
 namespace mozilla {
@@ -815,7 +832,12 @@ int32_t nsTextFrame::GetContentEnd() const {
   // it's possible our text might be missing. So we check the buffer length,
   // in addition to the offset of the next continuation (if any).
   int32_t bufferLen = CharacterDataBuffer().GetLength();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_txtf_content_end(next ? 1 : 0, bufferLen,
+                                 next ? next->GetContentOffset() : 0);
+#else
   return next ? std::min(bufferLen, next->GetContentOffset()) : bufferLen;
+#endif
 }
 
 struct FlowLengthProperty {
@@ -921,17 +943,30 @@ static bool IsTrimmableSpace(const char16_t* aChars, uint32_t aLength) {
   NS_ASSERTION(aLength > 0, "No text for IsSpace!");
 
   char16_t ch = *aChars;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isTail =
+      (ch == ' ' || ch == kOghamSpaceMark) &&
+      nsTextFrameUtils::IsSpaceCombiningSequenceTail(aChars + 1, aLength - 1);
+  return fb_gfx_txtf_is_trimmable_space_gate(static_cast<uint32_t>(ch),
+                                             isTail ? 1 : 0) != 0;
+#else
   if (ch == ' ' || ch == kOghamSpaceMark) {
     return !nsTextFrameUtils::IsSpaceCombiningSequenceTail(aChars + 1,
                                                            aLength - 1);
   }
   return ch == '\t' || ch == '\f' || ch == '\n' || ch == '\r';
+#endif
 }
 
 // Check whether the character aCh is trimmable according to CSS
 // 'white-space:normal/nowrap'
 static bool IsTrimmableSpace(char aCh) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_txtf_is_trimmable_ascii_ws(static_cast<unsigned char>(aCh)) !=
+         0;
+#else
   return aCh == ' ' || aCh == '\t' || aCh == '\f' || aCh == '\n' || aCh == '\r';
+#endif
 }
 
 static bool IsTrimmableSpace(const CharacterDataBuffer& aBuffer, uint32_t aPos,
@@ -4466,11 +4501,15 @@ gfxFloat nsTextFrame::PropertyProvider::GetHyphenWidth() const {
 }
 
 static inline bool IS_HYPHEN(char16_t u) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_txtf_is_hyphen(static_cast<uint32_t>(u)) != 0;
+#else
   return u == char16_t('-') ||  // HYPHEN-MINUS
          u == 0x058A ||         // ARMENIAN HYPHEN
          u == 0x2010 ||         // HYPHEN
          u == 0x2012 ||         // FIGURE DASH
          u == 0x2013;           // EN DASH
+#endif
 }
 
 void nsTextFrame::PropertyProvider::GetHyphenationBreaks(
@@ -4571,9 +4610,17 @@ bool nsTextFrame::PropertyProvider::GetSourceText(Range aRange,
 }
 
 nscoord nsTextFrame::PropertyProvider::TrimmableLetterSpacingAtEnd() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasLs = mLetterSpacing != 0;
+  const bool canTrim = hasLs && CanTrimLetterSpacingAtEnd(mFrame);
+  if (fb_gfx_txtf_can_trim_ls_end(hasLs ? 1 : 0, canTrim ? 1 : 0) == 0) {
+    return 0;
+  }
+#else
   if (!mLetterSpacing || !CanTrimLetterSpacingAtEnd(mFrame)) {
     return 0;
   }
+#endif
   return SplitLetterSpacing(mLetterSpacing, mTextRun->IsRightToLeft()).second;
 }
 
@@ -5106,6 +5153,12 @@ nsTextFrame* nsTextFrame::LastContinuation() const {
 }
 
 bool nsTextFrame::ShouldSuppressLineBreak() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool parentRuby = mozilla::RubyUtils::IsRubyContentBox(GetParent()->Type());
+  const bool styleSuppress = !parentRuby && Style()->ShouldSuppressLineBreak();
+  return fb_gfx_txtf_suppress_line_break(parentRuby ? 1 : 0,
+                                         styleSuppress ? 1 : 0) != 0;
+#else
   // If the parent frame of the text frame is ruby content box, it must
   // suppress line break inside. This check is necessary, because when
   // a whitespace is only contained by pseudo ruby frames, its style
@@ -5114,6 +5167,7 @@ bool nsTextFrame::ShouldSuppressLineBreak() const {
     return true;
   }
   return Style()->ShouldSuppressLineBreak();
+#endif
 }
 
 void nsTextFrame::InvalidateFrame(uint32_t aDisplayItemKey,

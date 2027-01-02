@@ -210,6 +210,9 @@
 #include "nsXULElement.h"
 #include "prenv.h"
 #include "prinrval.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef XP_WIN
 #  include "winuser.h"
@@ -662,6 +665,14 @@ static uint32_t sNextPresShellId = 0;
 
 /* static */
 bool PresShell::AccessibleCaretEnabled(nsIDocShell* aDocShell) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool prefOn = StaticPrefs::layout_accessiblecaret_enabled();
+  const bool touchPref =
+      !prefOn && StaticPrefs::layout_accessiblecaret_enabled_on_touch();
+  const bool touchOn = touchPref && dom::TouchEvent::PrefEnabled(aDocShell);
+  return fb_gfx_prsh_accessible_caret(prefOn ? 1 : 0, touchPref ? 1 : 0,
+                                      touchOn ? 1 : 0) != 0;
+#else
   // If the pref forces it on, then enable it.
   if (StaticPrefs::layout_accessiblecaret_enabled()) {
     return true;
@@ -674,6 +685,7 @@ bool PresShell::AccessibleCaretEnabled(nsIDocShell* aDocShell) {
   }
   // Otherwise, disabled.
   return false;
+#endif
 }
 
 PresShell::PresShell(Document* aDocument)
@@ -1016,12 +1028,19 @@ static void LogTextPerfStats(gfxTextPerfMetrics* aTextPerf,
 }
 
 bool PresShell::InRDMPane() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  Document* doc = GetDocument();
+  BrowsingContext* bc = doc ? doc->GetBrowsingContext() : nullptr;
+  const bool inRdm = bc && bc->InRDMPane();
+  return fb_gfx_prsh_in_rdm_pane(doc ? 1 : 0, bc ? 1 : 0, inRdm ? 1 : 0) != 0;
+#else
   if (Document* doc = GetDocument()) {
     if (BrowsingContext* bc = doc->GetBrowsingContext()) {
       return bc->InRDMPane();
     }
   }
   return false;
+#endif
 }
 
 #if defined(MOZ_WIDGET_ANDROID)
@@ -1850,11 +1869,19 @@ nsSize PresShell::MaybePendingLayoutViewportSize() const {
 }
 
 bool PresShell::ShouldDelayResize() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool visible = IsVisible();
+  nsRefreshDriver* rd = visible ? GetRefreshDriver() : nullptr;
+  const bool suppressed = rd && rd->IsResizeSuppressed();
+  return fb_gfx_prsh_should_delay_resize(visible ? 1 : 0, rd ? 1 : 0,
+                                         suppressed ? 1 : 0) != 0;
+#else
   if (!IsVisible()) {
     return true;
   }
   nsRefreshDriver* rd = GetRefreshDriver();
   return rd && rd->IsResizeSuppressed();
+#endif
 }
 
 void PresShell::FlushDelayedResize() {
@@ -4543,6 +4570,11 @@ void PresShell::HandlePostedReflowCallbacks(bool aInterruptible) {
 }
 
 bool PresShell::IsSafeToFlush() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_prsh_is_safe_to_flush(
+             mIsReflowing ? 1 : 0, mChangeNestCount != 0 ? 1 : 0,
+             mIsDestroying ? 1 : 0, mIsPainting ? 1 : 0) != 0;
+#else
   // Not safe if we are getting torn down, reflowing, or in the middle of frame
   // construction.
   if (mIsReflowing || mChangeNestCount || mIsDestroying) {
@@ -4551,6 +4583,7 @@ bool PresShell::IsSafeToFlush() const {
   // Not safe either if we're painting.
   // TODO(emilio): What could call us while painting now?
   return !mIsPainting;
+#endif
 }
 
 void PresShell::NotifyFontFaceSetOnRefresh() {
@@ -5950,10 +5983,18 @@ nsIWidget* PresShell::GetOwnWidget() const {
 }
 
 bool PresShell::AsyncPanZoomEnabled() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  nsIWidget* widget = GetOwnWidget();
+  const bool wApz = widget && widget->AsyncPanZoomEnabled();
+  const bool gApz = !widget && gfxPlatform::AsyncPanZoomEnabled();
+  return fb_gfx_prsh_apz_enabled(widget ? 1 : 0, wApz ? 1 : 0, gApz ? 1 : 0) !=
+         0;
+#else
   if (nsIWidget* widget = GetOwnWidget()) {
     return widget->AsyncPanZoomEnabled();
   }
   return gfxPlatform::AsyncPanZoomEnabled();
+#endif
 }
 
 nsresult PresShell::SetResolutionAndScaleTo(float aResolution,
@@ -7063,7 +7104,13 @@ bool PresShell::EventHandler::InZombieDocument(nsIContent* aContent) {
   // It might actually be in a node not attached to any document,
   // in which case there is not parent presshell to retarget it to.
   Document* doc = aContent->GetComposedDoc();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasDoc = doc != nullptr;
+  const bool hasWin = hasDoc && doc->GetWindow() != nullptr;
+  return fb_gfx_prsh_in_zombie_doc(hasDoc ? 1 : 0, hasWin ? 1 : 0) != 0;
+#else
   return !doc || !doc->GetWindow();
+#endif
 }
 
 already_AddRefed<nsPIDOMWindowOuter> PresShell::GetRootWindow() {
@@ -7395,12 +7442,24 @@ static CallState FlushThrottledStyles(Document& aDocument) {
 }
 
 bool PresShell::CanDispatchEvent(const WidgetGUIEvent* aEvent) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasPc = mPresContext != nullptr;
+  const bool safeScript =
+      hasPc && !mHaveShutDown && nsContentUtils::IsSafeToRunScript();
+  const bool hasEv = aEvent != nullptr;
+  const bool evAlive =
+      hasEv && aEvent->mWidget && !aEvent->mWidget->Destroyed();
+  return fb_gfx_prsh_can_dispatch_event(hasPc ? 1 : 0, mHaveShutDown ? 1 : 0,
+                                        safeScript ? 1 : 0, hasEv ? 1 : 0,
+                                        evAlive ? 1 : 0) != 0;
+#else
   bool rv =
       mPresContext && !mHaveShutDown && nsContentUtils::IsSafeToRunScript();
   if (aEvent) {
     rv &= (aEvent && aEvent->mWidget && !aEvent->mWidget->Destroyed());
   }
   return rv;
+#endif
 }
 
 /* static */
@@ -10533,7 +10592,13 @@ void PresShell::EventHandler::GetCurrentItemAndPositionForElement(
 }
 
 bool PresShell::ShouldIgnoreInvalidation() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_prsh_ignore_invalidation(mPaintingSuppressed ? 1 : 0,
+                                         mIsActive ? 1 : 0,
+                                         mIsNeverPainting ? 1 : 0) != 0;
+#else
   return mPaintingSuppressed || !mIsActive || mIsNeverPainting;
+#endif
 }
 
 void PresShell::WillPaint() {
@@ -10602,7 +10667,13 @@ nsSubDocumentFrame* PresShell::GetInProcessEmbedderFrame() const {
 }
 
 bool PresShell::IsVisible() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool active = mIsActive;
+  const bool hiddenEmb = active && IsUnderHiddenEmbedderElement();
+  return fb_gfx_prsh_is_visible(active ? 1 : 0, hiddenEmb ? 1 : 0) != 0;
+#else
   return mIsActive && !IsUnderHiddenEmbedderElement();
+#endif
 }
 
 void PresShell::SuppressDisplayport(bool aEnabled) {
@@ -10634,7 +10705,12 @@ void PresShell::RespectDisplayportSuppression(bool aEnabled) {
 }
 
 bool PresShell::IsDisplayportSuppressed() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_prsh_dp_suppressed(sDisplayPortSuppressionRespected ? 1 : 0,
+                                  mActiveSuppressDisplayport) != 0;
+#else
   return sDisplayPortSuppressionRespected && mActiveSuppressDisplayport > 0;
+#endif
 }
 
 static CallState FreezeSubDocument(Document& aDocument) {

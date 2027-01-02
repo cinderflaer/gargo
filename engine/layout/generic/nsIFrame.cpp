@@ -150,6 +150,9 @@
 #include "mozilla/layout/ScrollAnchorContainer.h"
 #include "nsITheme.h"
 #include "nsPrintfCString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::css;
@@ -272,7 +275,13 @@ NS_DECLARE_FRAME_PROPERTY_DELETABLE(AbsoluteContainingBlockProperty,
 
 bool nsIFrame::HasAbsolutelyPositionedChildren() const {
   const auto* absCB = GetAbsoluteContainingBlock();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasCb = absCB != nullptr;
+  const bool hasAbs = hasCb && absCB->HasAbsoluteFrames();
+  return fb_gfx_nsfr_has_abs_children(hasCb ? 1 : 0, hasAbs ? 1 : 0) != 0;
+#else
   return absCB && absCB->HasAbsoluteFrames();
+#endif
 }
 
 AbsoluteContainingBlock* nsIFrame::GetAbsoluteContainingBlock() const {
@@ -615,6 +624,13 @@ static void MaybeScheduleReflowSVGNonDisplayText(nsIFrame* aFrame) {
 }
 
 bool nsIFrame::IsReplaced() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasFlag = HasAnyClassFlag(ClassFlags::Replaced);
+  const bool notAnon = !hasFlag && !Style()->IsAnonBox();
+  const bool isBtn = notAnon && mContent->IsHTMLElement(nsGkAtoms::button);
+  return fb_gfx_nsfr_is_replaced(hasFlag ? 1 : 0, notAnon ? 1 : 0,
+                                 isBtn ? 1 : 0) != 0;
+#else
   if (HasAnyClassFlag(ClassFlags::Replaced)) {
     return true;
   }
@@ -623,20 +639,43 @@ bool nsIFrame::IsReplaced() const {
     return true;
   }
   return false;
+#endif
 }
 
 bool nsIFrame::IsAtomicInline() const {
   // See: https://drafts.csswg.org/css-display-4/#atomic-inline
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool inlineOut = IsInlineOutside();
+  const bool replaced = inlineOut && IsReplaced();
+  const bool notInlineIn =
+      inlineOut && !replaced && !StyleDisplay()->IsInlineInsideStyle();
+  return fb_gfx_nsfr_is_atomic_inline(inlineOut ? 1 : 0, replaced ? 1 : 0,
+                                      notInlineIn ? 1 : 0) != 0;
+#else
   return IsInlineOutside() &&
          (IsReplaced() || !StyleDisplay()->IsInlineInsideStyle());
+#endif
 }
 
 bool nsIFrame::IsNonReplacedInline() const {
   // Note that width/height don't apply to ruby boxes either, see
   // https://drafts.csswg.org/css-ruby/#box-style
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool inIn = StyleDisplay()->IsInlineInsideStyle();
+  const bool repl = inIn && IsReplaced();
+  const bool fs = inIn && !repl && IsFieldSetFrame();
+  const bool blk = inIn && !repl && !fs && IsBlockFrame();
+  const bool scr = inIn && !repl && !fs && !blk && IsScrollContainerFrame();
+  const bool csw =
+      inIn && !repl && !fs && !blk && !scr && IsColumnSetWrapperFrame();
+  return fb_gfx_nsfr_is_non_replaced_inline(inIn ? 1 : 0, repl ? 1 : 0,
+                                            fs ? 1 : 0, blk ? 1 : 0,
+                                            scr ? 1 : 0, csw ? 1 : 0) != 0;
+#else
   return StyleDisplay()->IsInlineInsideStyle() && !IsReplaced() &&
          !IsFieldSetFrame() && !IsBlockFrame() && !IsScrollContainerFrame() &&
          !IsColumnSetWrapperFrame();
+#endif
 }
 
 bool nsIFrame::ShouldPropagateRepaintsToRoot() const {
@@ -657,10 +696,18 @@ bool nsIFrame::ShouldPropagateRepaintsToRoot() const {
 }
 
 bool nsIFrame::IsRenderedLegend() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  auto* parent = GetParent();
+  const bool hasFs = parent && parent->IsFieldSetFrame();
+  const bool matches =
+      hasFs && static_cast<nsFieldSetFrame*>(parent)->GetLegend() == this;
+  return fb_gfx_nsfr_is_rendered_legend(hasFs ? 1 : 0, matches ? 1 : 0) != 0;
+#else
   if (auto* parent = GetParent(); parent && parent->IsFieldSetFrame()) {
     return static_cast<nsFieldSetFrame*>(parent)->GetLegend() == this;
   }
   return false;
+#endif
 }
 
 void nsIFrame::Init(nsIContent* aContent, nsContainerFrame* aParent,
@@ -1809,20 +1856,50 @@ nsRect nsIFrame::GetMarginRectRelativeToSelf() const {
 }
 
 bool nsIFrame::IsTransformed() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool mayTr = HasAnyStateBits(NS_FRAME_MAY_BE_TRANSFORMED);
+  MOZ_ASSERT_IF(!mayTr, !IsCSSTransformed());
+  MOZ_ASSERT_IF(!mayTr, !GetParentSVGTransforms());
+  const bool cssTr = mayTr && IsCSSTransformed();
+  const bool svgTr = mayTr && !cssTr && GetParentSVGTransforms();
+  return fb_gfx_nsfr_is_transformed(mayTr ? 1 : 0, cssTr ? 1 : 0,
+                                    svgTr ? 1 : 0) != 0;
+#else
   if (!HasAnyStateBits(NS_FRAME_MAY_BE_TRANSFORMED)) {
     MOZ_ASSERT(!IsCSSTransformed());
     MOZ_ASSERT(!GetParentSVGTransforms());
     return false;
   }
   return IsCSSTransformed() || GetParentSVGTransforms();
+#endif
 }
 
 bool nsIFrame::IsCSSTransformed() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool mayTr = HasAnyStateBits(NS_FRAME_MAY_BE_TRANSFORMED);
+  const bool hasTr = mayTr && StyleDisplay()->HasTransform(this);
+  const bool hasAnim = mayTr && !hasTr && HasAnimationOfTransform();
+  return fb_gfx_nsfr_is_css_transformed(mayTr ? 1 : 0, hasTr ? 1 : 0,
+                                        hasAnim ? 1 : 0) != 0;
+#else
   return HasAnyStateBits(NS_FRAME_MAY_BE_TRANSFORMED) &&
          (StyleDisplay()->HasTransform(this) || HasAnimationOfTransform());
+#endif
 }
 
 bool nsIFrame::HasAnimationOfTransform() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool mayAnim = MayHaveTransformAnimation();
+  MOZ_ASSERT_IF(!mayAnim,
+                !IsPrimaryFrame() || !SupportsCSSTransforms() ||
+                    !nsLayoutUtils::HasAnimationOfTransformAndMotionPath(this));
+  const bool isPrim = mayAnim && IsPrimaryFrame();
+  const bool supCss = isPrim && SupportsCSSTransforms();
+  const bool hasMotion =
+      supCss && nsLayoutUtils::HasAnimationOfTransformAndMotionPath(this);
+  return fb_gfx_nsfr_has_anim_transform(mayAnim ? 1 : 0, isPrim ? 1 : 0,
+                                        supCss ? 1 : 0, hasMotion ? 1 : 0) != 0;
+#else
   if (!MayHaveTransformAnimation()) {
     MOZ_ASSERT(!IsPrimaryFrame() || !SupportsCSSTransforms() ||
                !nsLayoutUtils::HasAnimationOfTransformAndMotionPath(this));
@@ -1830,6 +1907,7 @@ bool nsIFrame::HasAnimationOfTransform() const {
   }
   return IsPrimaryFrame() && SupportsCSSTransforms() &&
          nsLayoutUtils::HasAnimationOfTransformAndMotionPath(this);
+#endif
 }
 
 bool nsIFrame::ChildrenHavePerspective() const {
@@ -1895,17 +1973,35 @@ bool nsIFrame::Combines3DTransformWithAncestors() const {
   // likely to hit the early return (backface hidden is uncommon and
   // GetReferenceFrame is a hot caller of this which only calls this if
   // IsCSSTransformed is false).
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool cssTr = IsCSSTransformed();
+  const bool bfHid = !cssTr && BackfaceIsHidden();
+  nsIFrame* parent =
+      (cssTr || bfHid) ? GetClosestFlattenedTreeAncestorPrimaryFrame()
+                       : nullptr;
+  const bool hasParent = parent != nullptr;
+  const bool ext3d = hasParent && parent->Extend3DContext();
+  return fb_gfx_nsfr_combines_3d(cssTr ? 1 : 0, bfHid ? 1 : 0,
+                                 hasParent ? 1 : 0, ext3d ? 1 : 0) != 0;
+#else
   if (!IsCSSTransformed() && !BackfaceIsHidden()) {
     return false;
   }
   nsIFrame* parent = GetClosestFlattenedTreeAncestorPrimaryFrame();
   return parent && parent->Extend3DContext();
+#endif
 }
 
 bool nsIFrame::In3DContextAndBackfaceIsHidden() const {
   // While both tests fail most of the time, test BackfaceIsHidden()
   // first since it's likely to fail faster.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool bfHid = BackfaceIsHidden();
+  const bool comb = bfHid && Combines3DTransformWithAncestors();
+  return fb_gfx_nsfr_in_3d_backface_hidden(bfHid ? 1 : 0, comb ? 1 : 0) != 0;
+#else
   return BackfaceIsHidden() && Combines3DTransformWithAncestors();
+#endif
 }
 
 bool nsIFrame::HasPerspective() const {

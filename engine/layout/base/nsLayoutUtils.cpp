@@ -166,6 +166,9 @@
 #include "nsTransitionManager.h"
 #include "nsXULPopupManager.h"
 #include "prenv.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 // Make sure getpid() works.
 #ifdef XP_WIN
@@ -520,8 +523,15 @@ MatrixScales nsLayoutUtils::ComputeSuitableScaleForAnimation(
 }
 
 bool nsLayoutUtils::AreAsyncAnimationsEnabled() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool prefOn =
+      StaticPrefs::layers_offmainthreadcomposition_async_animations();
+  const bool omtcOn = prefOn && gfxPlatform::OffMainThreadCompositingEnabled();
+  return fb_gfx_layu_async_anims(prefOn ? 1 : 0, omtcOn ? 1 : 0) != 0;
+#else
   return StaticPrefs::layers_offmainthreadcomposition_async_animations() &&
          gfxPlatform::OffMainThreadCompositingEnabled();
+#endif
 }
 
 bool nsLayoutUtils::AreRetainedDisplayListsEnabled() {
@@ -542,7 +552,12 @@ bool nsLayoutUtils::AreRetainedDisplayListsEnabled() {
 }
 
 bool nsLayoutUtils::DisplayRootHasRetainedDisplayListBuilder(nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_layu_has_retained_dl(
+             GetRetainedDisplayListBuilder(aFrame) != nullptr ? 1 : 0) != 0;
+#else
   return GetRetainedDisplayListBuilder(aFrame) != nullptr;
+#endif
 }
 
 RetainedDisplayListBuilder* nsLayoutUtils::GetRetainedDisplayListBuilder(
@@ -699,6 +714,19 @@ bool nsLayoutUtils::AsyncPanZoomEnabled(const nsIFrame* aFrame) {
 }
 
 bool nsLayoutUtils::AllowZoomingForDocument(const Document* aDocument) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const auto* ps = aDocument->GetPresShell();
+  const bool hasPs = ps != nullptr;
+  const bool psApz = hasPs && const_cast<PresShell*>(ps)->AsyncPanZoomEnabled();
+  const bool prefZoom = (!hasPs || psApz) && StaticPrefs::apz_allow_zooming();
+  BrowsingContext* bc =
+      (!hasPs || psApz) && !prefZoom ? aDocument->GetBrowsingContext() : nullptr;
+  const bool hasBc = bc != nullptr;
+  const bool inRdm = hasBc && bc->InRDMPane();
+  return fb_gfx_layu_allow_zooming(hasPs ? 1 : 0, psApz ? 1 : 0,
+                                   prefZoom ? 1 : 0, hasBc ? 1 : 0,
+                                   inRdm ? 1 : 0) != 0;
+#else
   if (aDocument->GetPresShell() &&
       !aDocument->GetPresShell()->AsyncPanZoomEnabled()) {
     return false;
@@ -707,6 +735,7 @@ bool nsLayoutUtils::AllowZoomingForDocument(const Document* aDocument) {
   // in RDM.
   BrowsingContext* bc = aDocument->GetBrowsingContext();
   return StaticPrefs::apz_allow_zooming() || (bc && bc->InRDMPane());
+#endif
 }
 
 static bool HasVisibleAnonymousContents(Document* aDoc) {
@@ -1060,6 +1089,18 @@ nsIFrame* nsLayoutUtils::GetPrimaryOrAreaImageFrame(
 
 /*static*/
 bool nsLayoutUtils::IsPrimaryStyleFrame(const nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isTw = aFrame->IsTableWrapperFrame();
+  const nsIFrame* parent = isTw ? nullptr : aFrame->GetParent();
+  const nsTableWrapperFrame* const twParent =
+      isTw ? nullptr : do_QueryFrame(parent);
+  const bool pIsTw = twParent != nullptr;
+  const bool matchInner = pIsTw && twParent->InnerTableFrame() == aFrame;
+  const bool isPrim = !isTw && !pIsTw && aFrame->IsPrimaryFrame();
+  return fb_gfx_layu_is_primary_style_frame(
+             isTw ? 1 : 0, pIsTw ? 1 : 0, matchInner ? 1 : 0, isPrim ? 1 : 0) !=
+         0;
+#else
   if (aFrame->IsTableWrapperFrame()) {
     return false;
   }
@@ -1070,6 +1111,7 @@ bool nsLayoutUtils::IsPrimaryStyleFrame(const nsIFrame* aFrame) {
   }
 
   return aFrame->IsPrimaryFrame();
+#endif
 }
 
 nsIFrame* nsLayoutUtils::GetFloatFromPlaceholder(nsIFrame* aFrame) {
@@ -1216,6 +1258,19 @@ bool nsLayoutUtils::IsProperAncestorFrameConsideringContinuations(
 /* static */
 bool nsLayoutUtils::IsAccessibleCaretFrame(const nsIFrame* aFrame) {
   nsIContent* content = aFrame->GetContent();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasContent = content != nullptr;
+  const bool inNac = hasContent && content->IsInNativeAnonymousSubtree();
+  const bool isElem = inNac && content->IsElement();
+  const nsAttrValue* classes =
+      isElem ? content->AsElement()->GetClasses() : nullptr;
+  const bool hasCls = classes != nullptr;
+  const bool hasCaretCls =
+      hasCls && classes->Contains(nsGkAtoms::mozAccessiblecaret, eCaseMatters);
+  return fb_gfx_layu_is_accessible_caret(hasContent ? 1 : 0, inNac ? 1 : 0,
+                                         isElem ? 1 : 0, hasCls ? 1 : 0,
+                                         hasCaretCls ? 1 : 0) != 0;
+#else
   if (!content || !content->IsInNativeAnonymousSubtree() ||
       !content->IsElement()) {
     return false;
@@ -1223,6 +1278,7 @@ bool nsLayoutUtils::IsAccessibleCaretFrame(const nsIFrame* aFrame) {
   const nsAttrValue* classes = content->AsElement()->GetClasses();
   return classes &&
          classes->Contains(nsGkAtoms::mozAccessiblecaret, eCaseMatters);
+#endif
 }
 
 // static
@@ -3928,7 +3984,13 @@ static nsSize ComputeConcreteObjectSize(const nsSize& aConstraintSize,
 // (Helper for HasInitialObjectFitAndPosition, to check
 // each "object-position" coord.)
 static bool IsCoord50Pct(const LengthPercentage& aCoord) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool convPct = aCoord.ConvertsToPercentage();
+  const float pct = convPct ? aCoord.ToPercentage() : 0.0f;
+  return fb_gfx_layu_is_coord_50pct(convPct ? 1 : 0, pct) != 0;
+#else
   return aCoord.ConvertsToPercentage() && aCoord.ToPercentage() == 0.5f;
+#endif
 }
 
 // Indicates whether the given nsStylePosition has the initial values
@@ -3936,8 +3998,16 @@ static bool IsCoord50Pct(const LengthPercentage& aCoord) {
 static bool HasInitialObjectFitAndPosition(const nsStylePosition* aStylePos) {
   const Position& objectPos = aStylePos->mObjectPosition;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isFill = aStylePos->mObjectFit == StyleObjectFit::Fill;
+  const bool h50 = isFill && IsCoord50Pct(objectPos.horizontal);
+  const bool v50 = h50 && IsCoord50Pct(objectPos.vertical);
+  return fb_gfx_layu_init_obj_fit_pos(isFill ? 1 : 0, h50 ? 1 : 0,
+                                      v50 ? 1 : 0) != 0;
+#else
   return aStylePos->mObjectFit == StyleObjectFit::Fill &&
          IsCoord50Pct(objectPos.horizontal) && IsCoord50Pct(objectPos.vertical);
+#endif
 }
 
 /* static */
@@ -5422,11 +5492,21 @@ static nscolor DarkenColor(nscolor aColor) {
 // background.
 static bool ShouldDarkenColors(nsIFrame* aFrame) {
   nsPresContext* pc = aFrame->PresContext();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool bgCol = pc->GetBackgroundColorDraw();
+  const bool bgImg = !bgCol && pc->GetBackgroundImageDraw();
+  const bool adjExact = !bgCol && !bgImg &&
+                        aFrame->StyleVisibility()->mPrintColorAdjust ==
+                            StylePrintColorAdjust::Exact;
+  return fb_gfx_layu_should_darken_colors(bgCol ? 1 : 0, bgImg ? 1 : 0,
+                                          adjExact ? 1 : 0) != 0;
+#else
   if (pc->GetBackgroundColorDraw() || pc->GetBackgroundImageDraw()) {
     return false;
   }
   return aFrame->StyleVisibility()->mPrintColorAdjust !=
          StylePrintColorAdjust::Exact;
+#endif
 }
 
 nscolor nsLayoutUtils::DarkenColorIfNeeded(nsIFrame* aFrame, nscolor aColor) {
@@ -5505,7 +5585,12 @@ static int32_t FindSafeLength(const char16_t* aString, uint32_t aLength,
 }
 
 static int32_t GetMaxChunkLength(nsFontMetrics& aFontMetrics) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_layu_max_chunk_len(aFontMetrics.GetMaxStringLength(),
+                                   MAX_GFX_TEXT_BUF_SIZE);
+#else
   return std::min(aFontMetrics.GetMaxStringLength(), MAX_GFX_TEXT_BUF_SIZE);
+#endif
 }
 
 nscoord nsLayoutUtils::AppUnitWidthOfString(const char16_t* aString,
@@ -6805,13 +6890,24 @@ already_AddRefed<imgIContainer> nsLayoutUtils::OrientImage(
 /* static */
 bool nsLayoutUtils::ImageRequestUsesCORS(imgIRequest* aRequest) {
   int32_t corsMode = CORS_NONE;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool ok = NS_SUCCEEDED(aRequest->GetCORSMode(&corsMode));
+  return fb_gfx_layu_image_uses_cors(ok ? 1 : 0, corsMode, CORS_NONE) != 0;
+#else
   return NS_SUCCEEDED(aRequest->GetCORSMode(&corsMode)) &&
          corsMode != CORS_NONE;
+#endif
 }
 
 static bool NonZeroCorner(const LengthPercentage& aLength) {
   // Since negative results are clamped to 0, check > 0.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const nscoord maxRes = aLength.Resolve(nscoord_MAX);
+  const nscoord zeroRes = maxRes > 0 ? 0 : aLength.Resolve(0);
+  return fb_gfx_layu_nonzero_corner(maxRes, zeroRes) != 0;
+#else
   return aLength.Resolve(nscoord_MAX) > 0 || aLength.Resolve(0) > 0;
+#endif
 }
 
 /* static */
@@ -6915,7 +7011,11 @@ widget::TransparencyMode nsLayoutUtils::GetFrameTransparency(
 
 /* static */
 bool nsLayoutUtils::IsPopup(const nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_layu_is_popup(aFrame->IsMenuPopupFrame() ? 1 : 0) != 0;
+#else
   return aFrame->IsMenuPopupFrame();
+#endif
 }
 
 /* static */

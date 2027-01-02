@@ -26,6 +26,9 @@
 #include "nsLayoutUtils.h"
 #include "nsPlaceholderFrame.h"
 #include "nsPresContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::layout;
@@ -130,7 +133,14 @@ static StyleContentDistribution ConvertLegacyStyleToJustifyContent(
 // Bug 567039: We treat -moz-fit-content and -moz-available as property's
 // initial value for now.
 static inline bool IsAutoOrEnumOnBSize(const StyleSize& aSize, bool aIsInline) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isAuto = aSize.IsAuto();
+  const bool isLenPct = !isAuto && !aIsInline && aSize.IsLengthPercentage();
+  return fb_gfx_flxc_auto_or_enum_bsize(isAuto ? 1 : 0, aIsInline ? 1 : 0,
+                                        isLenPct ? 1 : 0) != 0;
+#else
   return aSize.IsAuto() || (!aIsInline && !aSize.IsLengthPercentage());
+#endif
 }
 
 // Returns true if the flex container should be treated as a single-line
@@ -2469,9 +2479,22 @@ bool FlexItem::IsCrossSizeAuto() const {
   // Check whichever component is in the flex container's cross axis.
   // (IsInlineAxisCrossAxis() tells us whether that's our ISize or BSize, in
   // terms of our own WritingMode, mWM.)
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isInlineCross = IsInlineAxisCrossAxis();
+  const bool isizeAuto =
+      isInlineCross &&
+      stylePos->ISize(mWM, anchorResolutionParams)->IsAuto();
+  const bool bsizeAuto =
+      !isInlineCross &&
+      stylePos->BSize(mWM, anchorResolutionParams)->IsAuto();
+  return fb_gfx_flxc_is_cross_size_auto(isInlineCross ? 1 : 0,
+                                        isizeAuto ? 1 : 0,
+                                        bsizeAuto ? 1 : 0) != 0;
+#else
   return IsInlineAxisCrossAxis()
              ? stylePos->ISize(mWM, anchorResolutionParams)->IsAuto()
              : stylePos->BSize(mWM, anchorResolutionParams)->IsAuto();
+#endif
 }
 
 bool FlexItem::IsCrossSizeDefinite(const ReflowInput& aItemReflowInput) const {
@@ -5185,7 +5208,11 @@ nsFlexContainerFrame::CreateOrClearFlexContainerInfo() {
 
 nscoord nsFlexContainerFrame::FlexItemConsumedBSize(const FlexItem& aItem) {
   nsSplittableFrame* f = do_QueryFrame(aItem.Frame());
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_flxc_consumed_bsize(f ? 1 : 0, f ? ConsumedBSize(f) : 0);
+#else
   return f ? ConsumedBSize(f) : 0;
+#endif
 }
 
 void nsFlexContainerFrame::CreateFlexLineAndFlexItemInfo(
@@ -6687,16 +6714,29 @@ int32_t nsFlexContainerFrame::GetNumLines() const {
   // might not be great for flex-wrap'd containers, consider trying to do
   // better? We probably would need to persist more stuff than we do after
   // layout.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool rowOriented = FlexboxAxisInfo(this).mIsRowOriented;
+  return fb_gfx_flxc_num_lines(
+      rowOriented ? 1 : 0, rowOriented ? 0 : static_cast<int32_t>(mFrames.GetLength()));
+#else
   return FlexboxAxisInfo(this).mIsRowOriented ? 1 : mFrames.GetLength();
+#endif
 }
 
 bool nsFlexContainerFrame::IsLineIteratorFlowRTL() {
   FlexboxAxisInfo info(this);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isRtl =
+      info.mIsRowOriented && StyleVisibility()->mDirection == StyleDirection::Rtl;
+  return fb_gfx_flxc_line_iter_rtl(info.mIsRowOriented ? 1 : 0, isRtl ? 1 : 0,
+                                   info.mIsMainAxisReversed ? 1 : 0) != 0;
+#else
   if (info.mIsRowOriented) {
     const bool isRtl = StyleVisibility()->mDirection == StyleDirection::Rtl;
     return info.mIsMainAxisReversed != isRtl;
   }
   return false;
+#endif
 }
 
 Result<nsILineIterator::LineInfo, nsresult> nsFlexContainerFrame::GetLine(

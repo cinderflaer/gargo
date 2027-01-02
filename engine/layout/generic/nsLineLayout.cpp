@@ -29,6 +29,9 @@
 #include "nsStyleConsts.h"
 #include "nsStyleStructInlines.h"
 #include "nsTextFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef DEBUG
 #  undef NOISY_INLINEDIR_ALIGN
@@ -94,6 +97,13 @@ nsLineLayout::nsLineLayout(nsPresContext* aPresContext,
 }
 
 static bool ShouldApplyTextIndent(nsIFrame* aLineContainer) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isRubyTc = aLineContainer->IsRubyTextContainerFrame();
+  nsBlockFrame* block = isRubyTc ? nullptr : do_QueryFrame(aLineContainer);
+  const bool isTextIn = block && block->IsTextInput();
+  return fb_gfx_lnly_should_apply_text_indent(isRubyTc ? 1 : 0,
+                                              isTextIn ? 1 : 0) != 0;
+#else
   if (aLineContainer->IsRubyTextContainerFrame()) {
     return false;
   }
@@ -103,6 +113,7 @@ static bool ShouldApplyTextIndent(nsIFrame* aLineContainer) {
     return false;
   }
   return true;
+#endif
 }
 
 void nsLineLayout::BeginLineReflow(nscoord aICoord, nscoord aBCoord,
@@ -1490,7 +1501,12 @@ bool nsLineLayout::TryToPlaceFloat(nsIFrame* aFloat) {
   // Add mTrimmableISize to the available width since if the line ends here, the
   // width of the inline content will be reduced by mTrimmableISize.
   nscoord availableISize =
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_gfx_lnly_float_avail_isize(mCurrentSpan->mIEnd, mCurrentSpan->mICoord,
+                                    mTrimmableISize);
+#else
       mCurrentSpan->mIEnd - (mCurrentSpan->mICoord - mTrimmableISize);
+#endif
   NS_ASSERTION(!(aFloat->IsLetterFrame() && GetFirstLetterStyleOK()),
                "FirstLetterStyle set on line with floating first letter");
   return GetOutermostLineLayout()->AddFloat(aFloat, availableISize);
@@ -1881,10 +1897,19 @@ void nsLineLayout::PlaceTopBottomCenterFrames(PerSpanData* psd,
 static nscoord GetBSizeOfEmphasisMarks(nsIFrame* aSpanFrame, float aInflation) {
   RefPtr<nsFontMetrics> fm = nsLayoutUtils::GetFontMetricsOfEmphasisMarks(
       aSpanFrame->Style(), aSpanFrame->PresContext(), aInflation);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool normRuby = aSpanFrame->PresContext()->NormalizeRubyMetrics();
+  return fb_gfx_lnly_emphasis_bsize(
+      normRuby ? 1 : 0, normRuby ? fm->TrimmedAscent() : 0,
+      normRuby ? fm->TrimmedDescent() : 0,
+      normRuby ? aSpanFrame->PresContext()->RubyPositioningFactor() : 0.0f,
+      normRuby ? 0 : fm->MaxHeight());
+#else
   return aSpanFrame->PresContext()->NormalizeRubyMetrics()
              ? (fm->TrimmedAscent() + fm->TrimmedDescent()) *
                    aSpanFrame->PresContext()->RubyPositioningFactor()
              : fm->MaxHeight();
+#endif
 }
 
 void nsLineLayout::AdjustLeadings(nsIFrame* spanFrame, PerSpanData* psd,
@@ -3027,10 +3052,24 @@ nsLineLayout::TrimState nsLineLayout::TrimTrailingIn(PerSpanData* psd,
 bool nsLineLayout::TrimTrailingWhiteSpace() {
   nscoord deltaISize;
   TrimTrailingIn(mRootSpan, &deltaISize, TrimState());
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_lnly_did_trim_ws(deltaISize) != 0;
+#else
   return 0 != deltaISize;
+#endif
 }
 
 bool nsLineLayout::PerFrameData::ParticipatesInJustification() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isWsText = mIsTextFrame && !mIsNonWhitespaceTextFrame;
+  const bool atEol =
+      !mIsMarker && !mIsEmpty && !mSkipWhenTrimmingWhitespace && isWsText &&
+      static_cast<nsTextFrame*>(mFrame)->IsAtEndOfLine();
+  return fb_gfx_lnly_participates_just(
+             mIsMarker ? 1 : 0, mIsEmpty ? 1 : 0,
+             mSkipWhenTrimmingWhitespace ? 1 : 0, isWsText ? 1 : 0,
+             atEol ? 1 : 0) != 0;
+#else
   if (mIsMarker || mIsEmpty || mSkipWhenTrimmingWhitespace) {
     // Skip ::markers, empty frames, and placeholders
     return false;
@@ -3041,6 +3080,7 @@ bool nsLineLayout::PerFrameData::ParticipatesInJustification() const {
     return false;
   }
   return true;
+#endif
 }
 
 struct nsLineLayout::JustificationComputationState {
@@ -3060,7 +3100,15 @@ struct nsLineLayout::JustificationComputationState {
 };
 
 static bool IsRubyAlignSpaceAround(nsIFrame* aRubyBase) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_lnly_ruby_align_space_around(
+             aRubyBase->StyleText()->mRubyAlign ==
+                     StyleRubyAlign::SpaceAround
+                 ? 1
+                 : 0) != 0;
+#else
   return aRubyBase->StyleText()->mRubyAlign == StyleRubyAlign::SpaceAround;
+#endif
 }
 
 /**
