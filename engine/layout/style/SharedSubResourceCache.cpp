@@ -25,6 +25,9 @@
 #include "nsITimedChannel.h"
 #include "nsPIDOMWindow.h"
 #include "nsQueryObject.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -96,15 +99,39 @@ bool ShouldClearEntry(nsIURI* aEntryURI, nsIPrincipal* aEntryPartitionPrincipal,
       uri = aEntryPartitionPrincipal->GetURI();
     }
     const bool isChrome = [&] {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_ssr_is_chrome_uri(
+              uri != nullptr ? 1 : 0,
+              (uri && uri->SchemeIs("chrome")) ? 1 : 0,
+              (uri && uri->SchemeIs("resource")) ? 1 : 0)) {
+        return true;
+      }
+      if (fb_gfx_ssr_is_inline_system(
+              aEntryURI != nullptr ? 1 : 0,
+              (!aEntryURI && aEntryPartitionPrincipal->IsSystemPrincipal()) ? 1 : 0)) {
+        return true;
+      }
+#else
       if (uri && (uri->SchemeIs("chrome") || uri->SchemeIs("resource"))) {
         return true;
       }
       if (!aEntryURI && aEntryPartitionPrincipal->IsSystemPrincipal()) {
         return true;
       }
+#endif
       return false;
     }();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_gfx_ssr_chrome_flag_matches(*aChrome ? 1 : 0, isChrome ? 1 : 0)) {
+      return false;
+    }
+
+    if (fb_gfx_ssr_no_filters(aPrincipal ? 1 : 0, aSchemelessSite ? 1 : 0,
+                              aURL ? 1 : 0)) {
+      return true;
+    }
+#else
     if (*aChrome != isChrome) {
       return false;
     }
@@ -112,6 +139,7 @@ bool ShouldClearEntry(nsIURI* aEntryURI, nsIPrincipal* aEntryPartitionPrincipal,
     if (!aPrincipal && !aSchemelessSite && !aURL) {
       return true;
     }
+#endif
   }
 
   if (aURL) {
@@ -141,8 +169,17 @@ bool ShouldClearEntry(nsIURI* aEntryURI, nsIPrincipal* aEntryPartitionPrincipal,
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ssr_site_and_pattern_match(
+          principalBaseDomain.Equals(aSchemelessSite.ref()) ? 1 : 0,
+          (principalBaseDomain.Equals(aSchemelessSite.ref()) &&
+           aPattern.ref().Matches(aEntryPartitionPrincipal->OriginAttributesRef()))
+              ? 1
+              : 0)) {
+#else
   if (principalBaseDomain.Equals(aSchemelessSite.ref()) &&
       aPattern.ref().Matches(aEntryPartitionPrincipal->OriginAttributesRef())) {
+#endif
     return true;
   }
 

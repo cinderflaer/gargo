@@ -14,6 +14,9 @@
 #include "mozilla/dom/DOMMatrix.h"
 #include "nsCOMPtr.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -64,6 +67,30 @@ already_AddRefed<CSSTranslate> CSSTranslate::Constructor(
   nsCOMPtr<nsISupports> global = aGlobal.GetAsSupports();
 
   // Step 1.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_ctl_is_length_pct(aX.GetNumericType().MatchesLengthPercentage() ? 1 : 0)) {
+    aRv.ThrowTypeError("X must match <length-percentage>");
+    return nullptr;
+  }
+  if (!fb_gfx_ctl_is_length_pct(aY.GetNumericType().MatchesLengthPercentage() ? 1 : 0)) {
+    aRv.ThrowTypeError("Y must match <length-percentage>");
+    return nullptr;
+  }
+
+  // Step 2.
+  if (fb_gfx_ctl_z_invalid(
+          aZ.WasPassed() ? 1 : 0,
+          (aZ.WasPassed() && aZ.Value().GetNumericType().MatchesLength()) ? 1 : 0)) {
+    aRv.ThrowTypeError("Z must match <length>");
+    return nullptr;
+  }
+
+  // TODO: The spec step ordering could be adjusted to better match typical
+  // implementations, which usually initialize all slots at once.
+
+  // Step 3-6.
+  if (fb_gfx_ctl_is_3d(fb_gfx_ctl_z_passed(aZ.WasPassed() ? 1 : 0))) {
+#else
   if (!aX.GetNumericType().MatchesLengthPercentage()) {
     aRv.ThrowTypeError("X must match <length-percentage>");
     return nullptr;
@@ -84,6 +111,7 @@ already_AddRefed<CSSTranslate> CSSTranslate::Constructor(
 
   // Step 3-6.
   if (aZ.WasPassed()) {
+#endif
     return MakeAndAddRef<CSSTranslate>(std::move(global), /* aIs2D */ false,
                                        &aX, &aY, &aZ.Value());
   }
@@ -120,7 +148,11 @@ void CSSTranslate::SetY(CSSNumericValue& aArg, ErrorResult& aRv) {
 CSSNumericValue* CSSTranslate::Z() const { return mZ; }
 
 void CSSTranslate::SetZ(CSSNumericValue& aArg, ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_ctl_is_length(aArg.GetNumericType().MatchesLength() ? 1 : 0)) {
+#else
   if (!aArg.GetNumericType().MatchesLength()) {
+#endif
     aRv.ThrowTypeError("Z must match <length>");
     return;
   }

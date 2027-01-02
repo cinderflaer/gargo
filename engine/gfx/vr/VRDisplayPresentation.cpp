@@ -9,6 +9,9 @@
 #include "mozilla/dom/DocGroup.h"
 #include "mozilla/dom/Document.h"
 #include "mozilla/dom/XRWebGLLayer.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::gfx;
@@ -39,7 +42,11 @@ void VRDisplayPresentation::UpdateXRWebGLLayer(dom::XRWebGLLayer* aLayer) {
 
   dom::HTMLCanvasElement* canvasElement = aLayer->GetCanvas();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_vdp_layers_empty(static_cast<uint64_t>(mLayers.Length()))) {
+#else
   if (mLayers.Length() == 0) {
+#endif
     // WebXR uses a single layer for now.
     RefPtr<VRLayerChild> vrLayer = manager->CreateVRLayer(
         mDisplayClient->GetDisplayInfo().GetDisplayID(), mGroup);
@@ -71,16 +78,29 @@ void VRDisplayPresentation::CreateLayers() {
   unsigned int iLayer = 0;
   for (dom::VRLayer& layer : mDOMLayers) {
     dom::HTMLCanvasElement* canvasElement = layer.mSource;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_gfx_vdp_has_canvas(canvasElement != nullptr ? 1 : 0)) {
+#else
     if (!canvasElement) {
+#endif
       /// XXX In the future we will support WebVR in WebWorkers here
       continue;
     }
 
     Rect leftBounds(0.0, 0.0, 0.5, 1.0);
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int32_t leftMode =
+        fb_gfx_vdp_bounds_mode(static_cast<uint64_t>(layer.mLeftBounds.Length()));
+    if (leftMode == 0) {
+      leftBounds.SetRect(layer.mLeftBounds[0], layer.mLeftBounds[1],
+                         layer.mLeftBounds[2], layer.mLeftBounds[3]);
+    } else if (leftMode == -1) {
+#else
     if (layer.mLeftBounds.Length() == 4) {
       leftBounds.SetRect(layer.mLeftBounds[0], layer.mLeftBounds[1],
                          layer.mLeftBounds[2], layer.mLeftBounds[3]);
     } else if (layer.mLeftBounds.Length() != 0) {
+#endif
       /**
        * We ignore layers with an incorrect number of values.
        * In the future, VRDisplay.requestPresent may throw in
@@ -90,10 +110,19 @@ void VRDisplayPresentation::CreateLayers() {
     }
 
     Rect rightBounds(0.5, 0.0, 0.5, 1.0);
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int32_t rightMode =
+        fb_gfx_vdp_bounds_mode(static_cast<uint64_t>(layer.mRightBounds.Length()));
+    if (rightMode == 0) {
+      rightBounds.SetRect(layer.mRightBounds[0], layer.mRightBounds[1],
+                          layer.mRightBounds[2], layer.mRightBounds[3]);
+    } else if (rightMode == -1) {
+#else
     if (layer.mRightBounds.Length() == 4) {
       rightBounds.SetRect(layer.mRightBounds[0], layer.mRightBounds[1],
                           layer.mRightBounds[2], layer.mRightBounds[3]);
     } else if (layer.mRightBounds.Length() != 0) {
+#endif
       /**
        * We ignore layers with an incorrect number of values.
        * In the future, VRDisplay.requestPresent may throw in
@@ -102,7 +131,12 @@ void VRDisplayPresentation::CreateLayers() {
       continue;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_vdp_need_new_layer(static_cast<uint64_t>(mLayers.Length()),
+                                  static_cast<uint64_t>(iLayer))) {
+#else
     if (mLayers.Length() <= iLayer) {
+#endif
       // Not enough layers, let's add one
       RefPtr<VRLayerChild> vrLayer = manager->CreateVRLayer(
           mDisplayClient->GetDisplayInfo().GetDisplayID(), mGroup);
@@ -143,7 +177,11 @@ VRDisplayPresentation::~VRDisplayPresentation() {
 
 void VRDisplayPresentation::SubmitFrame() {
   // Currently only one layer supported, submit only the first
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_vdp_has_layer_to_submit(static_cast<uint64_t>(mLayers.Length()))) {
+#else
   if (mLayers.Length() >= 1) {
+#endif
     VRLayerChild* layer = mLayers.ElementAt(0);
     layer->SubmitFrame(mDisplayClient->GetDisplayInfo());
   }

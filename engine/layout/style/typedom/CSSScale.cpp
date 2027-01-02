@@ -15,6 +15,9 @@
 #include "mozilla/dom/DOMMatrix.h"
 #include "nsCOMPtr.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -68,6 +71,28 @@ already_AddRefed<CSSScale> CSSScale::Constructor(
       aZ.WasPassed() ? CSSNumericValue::Create(global, aZ.Value()) : nullptr;
 
   // Step 2.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_csc_is_valid_number(x->GetNumericType().MatchesNumber() ? 1 : 0)) {
+    aRv.ThrowTypeError("X must match <number>");
+    return nullptr;
+  }
+  if (!fb_gfx_csc_is_valid_number(y->GetNumericType().MatchesNumber() ? 1 : 0)) {
+    aRv.ThrowTypeError("Y must match <number>");
+    return nullptr;
+  }
+  if (fb_gfx_csc_z_invalid(
+          z != nullptr ? 1 : 0,
+          (z && z->GetNumericType().MatchesNumber()) ? 1 : 0)) {
+    aRv.ThrowTypeError("Z must match <number>");
+    return nullptr;
+  }
+
+  // TODO: The spec step ordering could be adjusted to better match typical
+  // implementations, which usually initialize all slots at once.
+
+  // Step 3-6.
+  if (fb_gfx_csc_is_3d(fb_gfx_csc_has_z(z != nullptr ? 1 : 0))) {
+#else
   if (!x->GetNumericType().MatchesNumber()) {
     aRv.ThrowTypeError("X must match <number>");
     return nullptr;
@@ -86,6 +111,7 @@ already_AddRefed<CSSScale> CSSScale::Constructor(
 
   // Step 3-6.
   if (z) {
+#endif
     return MakeAndAddRef<CSSScale>(std::move(global), /* aIs2D */ false,
                                    std::move(x), std::move(y), std::move(z));
   }

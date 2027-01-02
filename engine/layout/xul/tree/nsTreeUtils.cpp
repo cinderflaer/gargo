@@ -12,6 +12,9 @@
 #include "nsIContent.h"
 #include "nsNameSpaceManager.h"
 #include "nsReadableUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -30,7 +33,13 @@ nsresult nsTreeUtils::TokenizeProperties(const nsAString& aProperties,
     }
 
     // If only whitespace, we're done
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_ntu_iter_at_end(
+            static_cast<uint64_t>(reinterpret_cast<uintptr_t>(iter.get())),
+            static_cast<uint64_t>(reinterpret_cast<uintptr_t>(end.get())))) {
+#else
     if (iter == end) {
+#endif
       break;
     }
 
@@ -44,7 +53,13 @@ nsresult nsTreeUtils::TokenizeProperties(const nsAString& aProperties,
 
     // XXX this would be nonsensical
     NS_ASSERTION(iter != first, "eh? something's wrong here");
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_ntu_iter_at_first(
+            static_cast<uint64_t>(reinterpret_cast<uintptr_t>(iter.get())),
+            static_cast<uint64_t>(reinterpret_cast<uintptr_t>(first.get())))) {
+#else
     if (iter == first) {
+#endif
       break;
     }
 
@@ -102,13 +117,32 @@ nsresult nsTreeUtils::UpdateSortIndicators(dom::Element* aColumn,
 
   // Unset sort attribute(s) on the other columns
   nsCOMPtr<nsIContent> parentContent = aColumn->GetParent();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ntu_is_treecols(
+          parentContent != nullptr ? 1 : 0,
+          (parentContent &&
+           parentContent->NodeInfo()->Equals(nsGkAtoms::treecols,
+                                             kNameSpaceID_XUL))
+              ? 1
+              : 0)) {
+#else
   if (parentContent && parentContent->NodeInfo()->Equals(nsGkAtoms::treecols,
                                                          kNameSpaceID_XUL)) {
+#endif
     for (nsINode* childContent = parentContent->GetFirstChild(); childContent;
          childContent = childContent->GetNextSibling()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_ntu_is_other_treecol(
+              childContent == aColumn ? 1 : 0,
+              childContent->NodeInfo()->Equals(nsGkAtoms::treecol,
+                                               kNameSpaceID_XUL)
+                  ? 1
+                  : 0)) {
+#else
       if (childContent != aColumn &&
           childContent->NodeInfo()->Equals(nsGkAtoms::treecol,
                                            kNameSpaceID_XUL)) {
+#endif
         childContent->AsElement()->UnsetAttr(kNameSpaceID_None,
                                              nsGkAtoms::sortDirection, true);
         childContent->AsElement()->UnsetAttr(kNameSpaceID_None,
@@ -130,7 +164,13 @@ nsresult nsTreeUtils::GetColumnIndex(dom::Element* aColumn, int32_t* aResult) {
          childContent = childContent->GetNextSibling()) {
       if (childContent->NodeInfo()->Equals(nsGkAtoms::treecol,
                                            kNameSpaceID_XUL)) {
-        if (childContent == aColumn) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_ntu_is_same_column(
+              static_cast<uint64_t>(reinterpret_cast<uintptr_t>(childContent)),
+              static_cast<uint64_t>(reinterpret_cast<uintptr_t>(aColumn)))) {
+#else
+      if (childContent == aColumn) {
+#endif
           *aResult = colIndex;
           return NS_OK;
         }

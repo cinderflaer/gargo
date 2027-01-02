@@ -24,6 +24,9 @@
 #include "nsIWidget.h"
 #include "nsStyleStructInlines.h"
 #include "nsSubDocumentFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 using namespace mozilla::gfx;
@@ -75,7 +78,11 @@ static LayersId GetEmbedderLayersId(BrowserParent* aBrowserParent) {
 }
 
 bool RemoteLayerTreeOwner::Initialize(BrowserParent* aBrowserParent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rlt_skip_init(mInitialized ? 1 : 0, aBrowserParent != nullptr ? 1 : 0)) {
+#else
   if (mInitialized || !aBrowserParent) {
+#endif
     return false;
   }
 
@@ -116,7 +123,13 @@ void RemoteLayerTreeOwner::Destroy() {
 void RemoteLayerTreeOwner::EnsureLayersConnected(
     Maybe<CompositorOptions>& aCompositorOptions) {
   RefPtr<WindowRenderer> renderer = GetWindowRenderer(mBrowserParent);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rlt_missing_renderer_or_bridge(
+          renderer != nullptr ? 1 : 0,
+          (renderer && renderer->GetCompositorBridgeChild()) ? 1 : 0)) {
+#else
   if (!renderer || !renderer->GetCompositorBridgeChild()) {
+#endif
     aCompositorOptions = Nothing();
     return;
   }
@@ -130,13 +143,24 @@ void RemoteLayerTreeOwner::EnsureLayersConnected(
 
 bool RemoteLayerTreeOwner::AttachWindowRenderer() {
   RefPtr<WindowRenderer> renderer;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rlt_has_parent(mBrowserParent != nullptr ? 1 : 0)) {
+#else
   if (mBrowserParent) {
+#endif
     renderer = GetWindowRenderer(mBrowserParent);
   }
 
   // Perhaps the document containing this frame currently has no presentation?
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rlt_should_adopt(
+          renderer != nullptr ? 1 : 0,
+          (renderer && renderer->GetCompositorBridgeChild()) ? 1 : 0,
+          renderer != mWindowRenderer ? 1 : 0)) {
+#else
   if (renderer && renderer->GetCompositorBridgeChild() &&
       renderer != mWindowRenderer) {
+#endif
     LAYERTREE_LOG("Layer tree {:x} moving to another window", mLayersId);
     mLayersConnected = renderer->GetCompositorBridgeChild()->SendAdoptChild(
         mLayersId, GetEmbedderLayersId(mBrowserParent));
@@ -155,7 +179,13 @@ void RemoteLayerTreeOwner::GetTextureFactoryIdentifier(
   RefPtr<WindowRenderer> renderer =
       mBrowserParent ? GetWindowRenderer(mBrowserParent) : nullptr;
   // Perhaps the document containing this frame currently has no presentation?
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rlt_has_webrender(
+          renderer != nullptr ? 1 : 0,
+          (renderer && renderer->AsWebRender()) ? 1 : 0)) {
+#else
   if (renderer && renderer->AsWebRender()) {
+#endif
     *aTextureFactoryIdentifier =
         renderer->AsWebRender()->GetTextureFactoryIdentifier();
   } else {

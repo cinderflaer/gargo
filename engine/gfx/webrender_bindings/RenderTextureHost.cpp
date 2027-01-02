@@ -10,6 +10,9 @@
 #include "mozilla/layers/CompositorThread.h"
 #include "mozilla/layers/TextureHost.h"
 #include "mozilla/webrender/RenderThread.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace wr {
@@ -34,14 +37,24 @@ void RenderTextureHostUsageInfo::OnVideoPresent(int aFrameId,
 
   mVideoPresentFrameId = aFrameId;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rtx_is_fast_wait(aDurationMs,
+                              static_cast<uint32_t>(maxPresentWaitDurationMs))) {
+#else
   if (aDurationMs < maxPresentWaitDurationMs) {
+#endif
     mSlowPresentCount = 0;
     return;
   }
 
   mSlowPresentCount++;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rtx_is_slow_limit(static_cast<uint32_t>(mSlowPresentCount),
+                               static_cast<uint32_t>(maxSlowPresentCount))) {
+#else
   if (mSlowPresentCount <= maxSlowPresentCount) {
+#endif
     return;
   }
 
@@ -61,18 +74,32 @@ void RenderTextureHostUsageInfo::OnCompositorEndFrame(int aFrameId,
   const auto maxSlowCommitCount = 5;
 
   // Check if video was presented in current frame.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rtx_frame_differs(mVideoPresentFrameId, aFrameId)) {
+#else
   if (mVideoPresentFrameId != aFrameId) {
+#endif
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rtx_is_fast_wait(aDurationMs,
+                              static_cast<uint32_t>(maxCommitWaitDurationMs))) {
+#else
   if (aDurationMs < maxCommitWaitDurationMs) {
+#endif
     mSlowCommitCount = 0;
     return;
   }
 
   mSlowCommitCount++;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rtx_is_slow_limit(static_cast<uint32_t>(mSlowCommitCount),
+                               static_cast<uint32_t>(maxSlowCommitCount))) {
+#else
   if (mSlowCommitCount <= maxSlowCommitCount) {
+#endif
     return;
   }
 
@@ -115,6 +142,22 @@ RefPtr<RenderTextureHostUsageInfo> RenderTextureHost::GetOrMergeUsageInfo(
     RefPtr<RenderTextureHostUsageInfo> aUsageInfo) {
   MOZ_RELEASE_ASSERT(layers::CompositorThreadHolder::IsInCompositorThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rtx_both_usage_present(mRenderTextureHostUsageInfo != nullptr ? 1 : 0,
+                                    aUsageInfo != nullptr ? 1 : 0)) {
+    if (fb_gfx_rtx_same_usage(
+            static_cast<uint64_t>(reinterpret_cast<uintptr_t>(mRenderTextureHostUsageInfo.get())),
+            static_cast<uint64_t>(reinterpret_cast<uintptr_t>(aUsageInfo.get())))) {
+      return mRenderTextureHostUsageInfo;
+    }
+
+    // Merge 2 RenderTextureHostUsageInfos to one RenderTextureHostUsageInfo.
+
+    const bool overlayDisabled =
+        fb_gfx_rtx_or_bool(
+            mRenderTextureHostUsageInfo->VideoOverlayDisabled() ? 1 : 0,
+            aUsageInfo->VideoOverlayDisabled() ? 1 : 0) != 0;
+#else
   if (mRenderTextureHostUsageInfo && aUsageInfo) {
     if (mRenderTextureHostUsageInfo == aUsageInfo) {
       return mRenderTextureHostUsageInfo;
@@ -125,6 +168,7 @@ RefPtr<RenderTextureHostUsageInfo> RenderTextureHost::GetOrMergeUsageInfo(
     const bool overlayDisabled =
         mRenderTextureHostUsageInfo->VideoOverlayDisabled() ||
         aUsageInfo->VideoOverlayDisabled();
+#endif
 
     // If mRenderTextureHostUsageInfo and aUsageInfo are different objects, keep
     // the older one.

@@ -9,6 +9,9 @@
 #include "mozilla/gfx/Logging.h"
 #include "mozilla/widget/DMABufSurface.h"
 #include "mozilla/widget/SHMBufSurface.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::wr {
 
@@ -47,13 +50,23 @@ wr::WrExternalImage RenderLinuxTextureHost::Lock(uint8_t aChannelIndex,
                           mSurface->GetHeight(aChannelIndex));
   // Wayland native compositor may not use textures so pass zero
   // there. It saves GPU resources.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_rlx_has_gl(aGL != nullptr ? 1 : 0)) {
+#else
   if (!aGL) {
+#endif
     return NativeTextureToWrExternalImage(0, 0.0, 0.0,
                                           static_cast<float>(size.width),
                                           static_cast<float>(size.height));
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rlx_gl_differs(
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(mGL.get())),
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(aGL)))) {
+#else
   if (mGL.get() != aGL) {
+#endif
     if (mGL) {
       // This should not happen. EGLImage is created only in
       // parent process.
@@ -63,12 +76,24 @@ wr::WrExternalImage RenderLinuxTextureHost::Lock(uint8_t aChannelIndex,
     mGL = aGL;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_rlx_can_make_current(mGL != nullptr ? 1 : 0,
+                                   (mGL && mGL->MakeCurrent()) ? 1 : 0)) {
+#else
   if (!mGL || !mGL->MakeCurrent()) {
+#endif
     return InvalidToWrExternalImage();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool textureUpload =
+      fb_gfx_rlx_needs_texture_upload(
+          mSurface->GetTexture(aChannelIndex) ? 1 : 0,
+          mSurface->IsTextureDirty() ? 1 : 0) != 0;
+#else
   const bool textureUpload =
       !mSurface->GetTexture(aChannelIndex) || mSurface->IsTextureDirty();
+#endif
   if (textureUpload) {
     if (!mSurface->CreateTextures(mGL)) {
       return InvalidToWrExternalImage();

@@ -18,6 +18,9 @@
 #include "nsCOMPtr.h"
 #include "nsReadableUtils.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -97,16 +100,29 @@ void CSSPerspective::SetLength(const CSSPerspectiveValue& aArg,
 already_AddRefed<DOMMatrix> CSSPerspective::ToMatrix(ErrorResult& aRv) {
   auto matrix = MakeRefPtr<DOMMatrix>(mParent);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cps_not_numeric(mLength.IsCSSNumericValue() ? 1 : 0)) {
+#else
   if (!mLength.IsCSSNumericValue()) {
+#endif
     return matrix.forget();
   }
 
   auto length = mLength.GetAsCSSNumericValue()->ToStyleUnitValue("px"_ns, aRv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cps_failed(aRv.Failed() ? 1 : 0)) {
+#else
   if (aRv.Failed()) {
+#endif
     return nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  matrix->PerspectiveSelf(
+      static_cast<float>(fb_gfx_cps_clamp_min_length(static_cast<double>(length->value))));
+#else
   matrix->PerspectiveSelf(std::max(length->value, 1.0f));
+#endif
 
   return matrix.forget();
 }
@@ -115,7 +131,11 @@ void CSSPerspective::ToCssTextWithProperty(const CSSPropertyId& aPropertyId,
                                            nsACString& aDest) const {
   aDest.Append("perspective("_ns);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cps_is_numeric_value(mLength.IsCSSNumericValue() ? 1 : 0)) {
+#else
   if (mLength.IsCSSNumericValue()) {
+#endif
     mLength.GetAsCSSNumericValue()->ToCssTextWithProperty(aPropertyId, aDest);
   } else {
     mLength.GetAsCSSKeywordValue()->ToCssTextWithProperty(aPropertyId, aDest);

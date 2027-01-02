@@ -8,6 +8,9 @@
 #include "mozilla/PseudoStyleType.h"
 #include "nsCOMPtr.h"
 #include "nsWindowSizes.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 CachedInheritingStyles::~CachedInheritingStyles() {
@@ -31,8 +34,13 @@ void CachedInheritingStyles::Insert(ComputedStyle* aStyle,
   // Functional parameters always require indirect storage.
   const bool needsIndirect = aFunctionalPseudoParameter != nullptr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cis_empty_direct(IsEmpty() ? 1 : 0, needsIndirect ? 1 : 0)) {
+    if (fb_gfx_cis_can_store_direct(aStyle != nullptr ? 1 : 0)) {
+#else
   if (IsEmpty() && !needsIndirect) {
     if (aStyle) {
+#endif
       RefPtr<ComputedStyle> s = aStyle;
       mBits = reinterpret_cast<uintptr_t>(s.forget().take());
       MOZ_ASSERT(!IsEmpty() && !IsIndirect() && !IsNullDirect());
@@ -71,8 +79,14 @@ ComputedStyle* CachedInheritingStyles::Lookup(
       if (!entry.mStyle) {
         continue;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_cis_entry_matches(
+              entry.mPseudoType == aRequest.mType ? 1 : 0,
+              entry.mFunctionalPseudoParameter == aRequest.mIdentifier ? 1 : 0)) {
+#else
       if (entry.mPseudoType == aRequest.mType &&
           entry.mFunctionalPseudoParameter == aRequest.mIdentifier) {
+#endif
         return entry.mStyle;
       }
     }
@@ -90,15 +104,29 @@ ComputedStyle* CachedInheritingStyles::Lookup(
   }
 
   ComputedStyle* direct = AsDirect();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cis_direct_matches(
+             direct != nullptr ? 1 : 0,
+             (direct && direct->GetPseudoType() == aRequest.mType) ? 1 : 0)
+             ? direct
+             : nullptr;
+#else
   return direct && direct->GetPseudoType() == aRequest.mType ? direct : nullptr;
+#endif
 }
 
 bool CachedInheritingStyles::HasEntry(
     const PseudoStyleRequest& aRequest) const {
   if (IsIndirect()) {
     for (const auto& entry : *AsIndirect()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_cis_entry_matches(
+              entry.mPseudoType == aRequest.mType ? 1 : 0,
+              entry.mFunctionalPseudoParameter == aRequest.mIdentifier ? 1 : 0)) {
+#else
       if (entry.mPseudoType == aRequest.mType &&
           entry.mFunctionalPseudoParameter == aRequest.mIdentifier) {
+#endif
         return true;
       }
     }
@@ -111,16 +139,31 @@ bool CachedInheritingStyles::HasEntry(
   }
 
   if (IsNullDirect()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_cis_has_null_direct(static_cast<uint32_t>(NullDirectType()),
+                                      static_cast<uint32_t>(aRequest.mType)) != 0;
+#else
     return NullDirectType() == aRequest.mType;
+#endif
   }
 
   ComputedStyle* direct = AsDirect();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cis_direct_matches(
+             direct != nullptr ? 1 : 0,
+             (direct && direct->GetPseudoType() == aRequest.mType) ? 1 : 0) != 0;
+#else
   return direct && direct->GetPseudoType() == aRequest.mType;
+#endif
 }
 
 void CachedInheritingStyles::AppendTo(
     nsTArray<const ComputedStyle*>& aArray) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cis_skip_append(IsEmpty() ? 1 : 0, IsNullDirect() ? 1 : 0)) {
+#else
   if (IsEmpty() || IsNullDirect()) {
+#endif
     return;
   }
 
@@ -140,7 +183,13 @@ void CachedInheritingStyles::AddSizeOfIncludingThis(nsWindowSizes& aSizes,
                                                     size_t* aCVsSize) const {
   if (IsIndirect()) {
     for (const auto& entry : *AsIndirect()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_cis_unseen_style(
+              entry.mStyle != nullptr ? 1 : 0,
+              (entry.mStyle && aSizes.mState.HaveSeenPtr(entry.mStyle)) ? 1 : 0)) {
+#else
       if (entry.mStyle && !aSizes.mState.HaveSeenPtr(entry.mStyle)) {
+#endif
         entry.mStyle->AddSizeOfIncludingThis(aSizes, aCVsSize);
       }
     }
