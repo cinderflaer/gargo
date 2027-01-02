@@ -13740,6 +13740,59 @@ uint8_t fb_widget_dt_is_text_insert_mime(
     const uint8_t *s_ptr,
     uint64_t len);
 
+/* Wave 15: EditorBase/DocCmd/DeleteHandler, LocalAccessible, PrintSettingsGTK, PrinterCUPS (Pure Blood) */
+uint32_t fb_widget_editor_clamp_insert_offset(
+    uint32_t offset,
+    uint32_t data_len);
+
+uint8_t fb_widget_editor_clamp_delete_range(
+    uint32_t offset,
+    uint32_t count,
+    uint32_t data_len,
+    uint32_t *out_offset,
+    uint32_t *out_count);
+
+uint8_t fb_widget_editor_is_plaintext_mime_u16(
+    const uint16_t *s_ptr,
+    uint64_t len);
+
+uint8_t fb_widget_editor_is_valid_charset(
+    const uint8_t *s_ptr,
+    uint64_t len);
+
+int32_t fb_widget_editor_clamp_wrap_width(int32_t wrap_width);
+
+uint8_t fb_widget_editor_para_sep_kind_ci(
+    const uint8_t *s_ptr,
+    uint64_t len);
+
+uint8_t fb_widget_editor_clamp_edit_ctx_offsets(
+    uint32_t sel_start,
+    uint32_t sel_end,
+    uint32_t text_len,
+    uint32_t *out_start,
+    uint32_t *out_end);
+
+uint8_t fb_widget_a11y_is_aria_attr_prefix_u16(
+    const uint16_t *s_ptr,
+    uint64_t len);
+
+uint8_t fb_widget_a11y_is_true_u16(
+    const uint16_t *s_ptr,
+    uint64_t len);
+
+uint8_t fb_widget_gtk_is_cups_prefix(
+    const uint8_t *s_ptr,
+    uint64_t len);
+
+uint8_t fb_widget_gtk_printer_name_changed(
+    const uint8_t *old_ptr,
+    uint64_t old_len,
+    const uint8_t *new_ptr,
+    uint64_t new_len);
+
+int32_t fb_widget_cups_paper_set_cap(int32_t paper_count);
+
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(
     const uint8_t *host_ptr,

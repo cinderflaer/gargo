@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "EditorBase.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include <stdio.h>   // for nullptr, stdout
 #include <string.h>  // for strcmp
@@ -204,7 +207,12 @@ class MOZ_STACK_CLASS EditorBase::AutoTextEditVerifier {
     // unexpected behavior change of CharacterData, we should make mExpectedData
     // even in the case.
     mExpectedData.Insert(aStringToInsert,
+#ifdef MOZ_FIREBLOOD_GECKO
+                         fb_widget_editor_clamp_insert_offset(
+                             aOffset, mExpectedData.Length()));
+#else
                          std::min<uint32_t>(aOffset, mExpectedData.Length()));
+#endif
   }
 
   void WillDeleteText(uint32_t aOffset, uint32_t aCount) {
@@ -215,6 +223,14 @@ class MOZ_STACK_CLASS EditorBase::AutoTextEditVerifier {
     // its data length, but in that case, IsExpectedData() won't be used. For
     // unexpected behavior change of CharacterData, we should make mExpectedData
     // even in the case.
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t offset = 0;
+    uint32_t count = 0;
+    if (!fb_widget_editor_clamp_delete_range(
+            aOffset, aCount, mExpectedData.Length(), &offset, &count)) {
+      return;
+    }
+#else
     const uint32_t offset = std::min<uint32_t>(aOffset, mExpectedData.Length());
     const uint32_t count = aCount > mExpectedData.Length() - offset
                                ? mExpectedData.Length() - offset
@@ -222,6 +238,7 @@ class MOZ_STACK_CLASS EditorBase::AutoTextEditVerifier {
     if (!count) {
       return;
     }
+#endif
     mExpectedData.Cut(offset, count);
   }
 
@@ -1594,7 +1611,13 @@ nsresult EditorBase::ComputeValueInternal(const nsAString& aFormatType,
 
   // First, let's try to get the value simply only from text node if the
   // caller wants plaintext value.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_editor_is_plaintext_mime_u16(
+          reinterpret_cast<const uint16_t*>(aFormatType.BeginReading()),
+          aFormatType.Length()) &&
+#else
   if (aFormatType.LowerCaseEqualsLiteral("text/plain") &&
+#endif
       !(aDocumentEncoderFlags & (nsIDocumentEncoder::OutputSelectionOnly |
                                  nsIDocumentEncoder::OutputWrap))) {
     // Shortcut for empty editor case.
@@ -1672,14 +1695,24 @@ already_AddRefed<nsIDocumentEncoder> EditorBase::GetAndInitDocEncoder(
     return nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_editor_is_valid_charset(
+          reinterpret_cast<const uint8_t*>(aCharset.BeginReading()),
+          aCharset.Length())) {
+#else
   if (!aCharset.IsEmpty() && !aCharset.EqualsLiteral("null")) {
+#endif
     DebugOnly<nsresult> rvIgnored = docEncoder->SetCharset(aCharset);
     NS_WARNING_ASSERTION(
         NS_SUCCEEDED(rvIgnored),
         "nsIDocumentEncoder::SetCharset() failed, but ignored");
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t wrapWidth = fb_widget_editor_clamp_wrap_width(WrapWidth());
+#else
   const int32_t wrapWidth = std::max(WrapWidth(), 0);
+#endif
   DebugOnly<nsresult> rvIgnored = docEncoder->SetWrapColumn(wrapWidth);
   NS_WARNING_ASSERTION(
       NS_SUCCEEDED(rvIgnored),
@@ -2757,7 +2790,12 @@ NS_IMETHODIMP EditorBase::InsertNode(nsINode* aNodeToInsert,
     preseveSelection.emplace(*this);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t offset =
+      fb_widget_editor_clamp_insert_offset(aOffset, aContainer->Length());
+#else
   const uint32_t offset = std::min(aOffset, aContainer->Length());
+#endif
   Result<CreateContentResult, nsresult> insertContentResult =
       InsertNodeWithTransaction(*contentToInsert,
                                 EditorDOMPoint(aContainer, offset));

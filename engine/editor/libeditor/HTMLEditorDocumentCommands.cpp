@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "EditorCommands.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "EditorBase.h"  // for EditorBase
 #include "ErrorList.h"
@@ -190,6 +193,26 @@ nsresult SetDocumentStateCommand::DoCommandParam(
 
   switch (aCommand) {
     case Command::SetDocumentDefaultParagraphSeparator: {
+#ifdef MOZ_FIREBLOOD_GECKO
+      switch (fb_widget_editor_para_sep_kind_ci(
+          reinterpret_cast<const uint8_t*>(aCStringParam.BeginReading()),
+          aCStringParam.Length())) {
+        case 1:
+          aEditorBase.AsHTMLEditor()->SetDefaultParagraphSeparator(
+              ParagraphSeparator::div);
+          return NS_OK;
+        case 2:
+          aEditorBase.AsHTMLEditor()->SetDefaultParagraphSeparator(
+              ParagraphSeparator::p);
+          return NS_OK;
+        case 3:
+          aEditorBase.AsHTMLEditor()->SetDefaultParagraphSeparator(
+              ParagraphSeparator::br);
+          return NS_OK;
+        default:
+          break;
+      }
+#else
       if (aCStringParam.LowerCaseEqualsLiteral("div")) {
         aEditorBase.AsHTMLEditor()->SetDefaultParagraphSeparator(
             ParagraphSeparator::div);
@@ -206,6 +229,7 @@ nsresult SetDocumentStateCommand::DoCommandParam(
             ParagraphSeparator::br);
         return NS_OK;
       }
+#endif
 
       // This should not be reachable from nsHTMLDocument::ExecCommand
       // XXX Shouldn't return error in this case because Chrome does not throw

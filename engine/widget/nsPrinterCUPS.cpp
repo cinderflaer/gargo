@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsPrinterCUPS.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "mozilla/GkRustUtils.h"
 #include "mozilla/Preferences.h"
@@ -302,7 +305,12 @@ nsTArray<mozilla::PaperInfo> nsPrinterCUPS::PaperList(
                                    lock->mPrinterInfo, CUPS_MEDIA_FLAGS_DEFAULT)
                              : 0;
   nsTArray<PaperInfo> paperList;
+#ifdef MOZ_FIREBLOOD_GECKO
+  nsTHashtable<nsCharPtrHashKey> paperSet(
+      fb_widget_cups_paper_set_cap(paperCount));
+#else
   nsTHashtable<nsCharPtrHashKey> paperSet(std::max(paperCount, 0));
+#endif
 
   paperList.SetCapacity(paperCount);
   for (int i = 0; i < paperCount; ++i) {

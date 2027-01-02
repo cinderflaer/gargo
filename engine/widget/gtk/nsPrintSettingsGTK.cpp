@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsPrintSettingsGTK.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "nsIFile.h"
 #include "nsNetUtil.h"
@@ -333,7 +336,13 @@ NS_IMETHODIMP
 nsPrintSettingsGTK::SetPrinterName(const nsAString& aPrinter) {
   NS_ConvertUTF16toUTF8 gtkPrinter(aPrinter);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_gtk_is_cups_prefix(
+          reinterpret_cast<const uint8_t*>(gtkPrinter.BeginReading()),
+          gtkPrinter.Length())) {
+#else
   if (StringBeginsWith(gtkPrinter, "CUPS/"_ns)) {
+#endif
     // Strip off "CUPS/"; GTK might recognize the rest
     gtkPrinter.Cut(0, strlen("CUPS/"));
   }
@@ -343,7 +352,15 @@ nsPrintSettingsGTK::SetPrinterName(const nsAString& aPrinter) {
   // - it has an existing printer name that's different from
   //   the name passed to this function.
   const char* oldPrinterName = gtk_print_settings_get_printer(mPrintSettings);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_gtk_printer_name_changed(
+          reinterpret_cast<const uint8_t*>(oldPrinterName),
+          oldPrinterName ? strlen(oldPrinterName) : 0,
+          reinterpret_cast<const uint8_t*>(gtkPrinter.BeginReading()),
+          gtkPrinter.Length())) {
+#else
   if (!oldPrinterName || !gtkPrinter.Equals(oldPrinterName)) {
+#endif
     mIsInitedFromPrinter = false;
     mIsInitedFromPrefs = false;
     gtk_print_settings_set_printer(mPrintSettings, gtkPrinter.get());

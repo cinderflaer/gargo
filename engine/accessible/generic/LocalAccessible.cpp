@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "AccEvent.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "AccGroupInfo.h"
 #include "AccIterator.h"
 #include "ApplicationAccessible.h"
@@ -1466,7 +1469,14 @@ void LocalAccessible::DOMAttributeChanged(int32_t aNameSpaceID,
   // Check for namespaced ARIA attribute
   if (aNameSpaceID == kNameSpaceID_None) {
     // Check for hyphenated aria-foo property?
+#ifdef MOZ_FIREBLOOD_GECKO
+    const nsDependentAtomString attrStr(aAttribute);
+    if (fb_widget_a11y_is_aria_attr_prefix_u16(
+            reinterpret_cast<const uint16_t*>(attrStr.BeginReading()),
+            attrStr.Length())) {
+#else
     if (StringBeginsWith(nsDependentAtomString(aAttribute), u"aria-"_ns)) {
+#endif
       uint8_t attrFlags = aria::AttrCharacteristicsFor(aAttribute);
       if (!(attrFlags & ATTR_BYPASSOBJ)) {
         mDoc->QueueCacheUpdate(this, CacheDomain::ARIA);
@@ -2076,7 +2086,15 @@ nsIContent* LocalAccessible::GetAtomicRegion() const {
     loopContent = loopContent->GetParent();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_a11y_is_true_u16(
+             reinterpret_cast<const uint16_t*>(atomic.BeginReading()),
+             atomic.Length())
+             ? loopContent
+             : nullptr;
+#else
   return atomic.EqualsLiteral("true") ? loopContent : nullptr;
+#endif
 }
 
 static bool IsHintPopover(nsIContent* aContent) {

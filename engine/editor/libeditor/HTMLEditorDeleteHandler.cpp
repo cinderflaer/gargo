@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "HTMLEditor.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "HTMLEditorNestedClasses.h"
 
 #include <fmt/format.h>
@@ -531,6 +534,14 @@ Result<EditActionResult, nsresult> HTMLEditor::HandleDeleteSelection(
         GetTopLevelEditSubAction() == EditSubAction::eDeleteSelectedContent,
         "Should not reach here if deletion is for preparing to insert text.");
     // https://github.com/w3c/edit-context/issues/88
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t selectionStart = 0;
+    uint32_t selectionEnd = 0;
+    if (fb_widget_editor_clamp_edit_ctx_offsets(
+            editContext->SelectionStart(), editContext->SelectionEnd(),
+            static_cast<uint32_t>(editContext->TextLength()), &selectionStart,
+            &selectionEnd)) {
+#else
     uint32_t selectionStart =
         std::min(editContext->SelectionStart(),
                  static_cast<uint32_t>(editContext->TextLength()));
@@ -538,6 +549,7 @@ Result<EditActionResult, nsresult> HTMLEditor::HandleDeleteSelection(
         std::min(editContext->SelectionEnd(),
                  static_cast<uint32_t>(editContext->TextLength()));
     if (selectionStart != selectionEnd) {
+#endif
       // Selection is not collapsed, so we just delete it
       editContext->UpdateTextAndFireEvent(selectionStart, selectionEnd, u""_ns);
       if (NS_WARN_IF(Destroyed())) {
