@@ -5,6 +5,9 @@
 #include "RemoteSpellCheckEngineParent.h"
 #include "mozilla/mozSpellChecker.h"
 #include "nsServiceManagerUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -17,7 +20,11 @@ RemoteSpellcheckEngineParent::~RemoteSpellcheckEngineParent() = default;
 mozilla::ipc::IPCResult RemoteSpellcheckEngineParent::RecvSetDictionary(
     const nsACString& aDictionary, bool* success) {
   nsresult rv = mSpellChecker->SetCurrentDictionary(aDictionary);
+#ifdef MOZ_FIREBLOOD_GECKO
+  *success = fb_mod_rspellp_ok(NS_SUCCEEDED(rv) ? 1 : 0) != 0;
+#else
   *success = NS_SUCCEEDED(rv);
+#endif
   return IPC_OK();
 }
 
@@ -52,9 +59,14 @@ mozilla::ipc::IPCResult RemoteSpellcheckEngineParent::RecvCheckAsync(
     bool misspelled;
     nsresult rv = mSpellChecker->CheckWord(word, &misspelled, nullptr);
     // If CheckWord failed, we can't tell whether the word is correctly spelled
+#ifdef MOZ_FIREBLOOD_GECKO
+    misspelled = fb_mod_rspellp_misspell_or_false(NS_FAILED(rv) ? 1 : 0,
+                                                  misspelled ? 1 : 0) != 0;
+#else
     if (NS_FAILED(rv)) {
       misspelled = false;
     }
+#endif
     misspells.AppendElement(misspelled);
   }
   aResolve(std::move(misspells));

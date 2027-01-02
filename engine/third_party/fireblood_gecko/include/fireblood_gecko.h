@@ -13753,6 +13753,42 @@ int32_t fb_mod_hstmp_allowed(int32_t opened);
 int32_t fb_mod_hstmp_failed(int32_t failed);
 uint64_t fb_mod_rlhost_size_add1(uint64_t len);
 uint32_t fb_mod_rlhost_next_id(uint64_t cur_id);
+/* Wave 76: 9 new unhooked xul files + deeper XPCConvert (+35 exports -> 537 total!) */
+int32_t fb_mod_viaduct_has_result(uint64_t ptr);
+int32_t fb_mod_viaduct_should_timeout(uint32_t timeout_ms);
+int32_t fb_mod_viaduct_has_bytes(uint32_t n);
+int32_t fb_mod_viaduct_disable_redirects(uint32_t limit);
+int32_t fb_mod_viaduct_has_body(uint64_t ptr, uint64_t len);
+int32_t fb_mod_viaduct_method_idx(int32_t method);
+int32_t fb_mod_viaduct_is_self_assign(uint64_t a, uint64_t b);
+int32_t fb_mod_viaduct_has_errptr(uint64_t ptr);
+int32_t fb_mod_viaduct_has_timer(int32_t is_set);
+int32_t fb_mod_viaduct_has_channel(int32_t is_set);
+int32_t fb_mod_xpti_in_parent(uint32_t idx, uint32_t parent_count);
+uint16_t fb_mod_xpti_sub_parent(uint32_t idx, uint32_t parent_count);
+int32_t fb_mod_xpti_idx_ok(uint32_t idx, uint32_t count);
+uint32_t fb_mod_xpti_select_rv(int32_t has_ptr, uint32_t ok_rv, uint32_t fail_rv);
+int32_t fb_mod_xpti_is_symbol(int32_t is_sym);
+int32_t fb_mod_jsinsp_unwound_ok(uint32_t cur_level, uint32_t saved_level);
+int32_t fb_mod_jsinsp_same_level(uint32_t cur_level, uint32_t saved_level);
+int32_t fb_mod_jsinsp_can_exit(uint32_t level);
+uint32_t fb_mod_jsinsp_dec_level(uint32_t level);
+int32_t fb_mod_zw_has_rem(uint32_t count);
+int32_t fb_mod_zw_is_eof(uint32_t read_n, uint32_t rem);
+int32_t fb_mod_zw_write_zero(uint32_t written);
+int32_t fb_mod_jarph_has_handler(int32_t is_set);
+int32_t fb_mod_jarph_has_mime(int32_t is_set);
+int32_t fb_mod_rspellp_ok(int32_t succeeded);
+int32_t fb_mod_rspellp_misspell_or_false(int32_t failed, int32_t misspelled);
+int32_t fb_mod_rspellc_has_owner(int32_t is_set);
+int32_t fb_mod_rspellc_set_ok(int32_t ok);
+int32_t fb_mod_scinfo_has_cache(int32_t is_set);
+int32_t fb_mod_scinfo_has_file(int32_t has_cache, int32_t has_file);
+int32_t fb_mod_cow_can_pass(int32_t has_val, int32_t check_ok);
+int32_t fb_mod_xpcconv_is_sizeis(uint32_t tag, uint32_t pstr_tag, uint32_t pwstr_tag);
+int32_t fb_mod_xpcconv_len_exceeds(uint64_t len, uint64_t arrlen);
+uint64_t fb_mod_xpcconv_len_max(uint64_t len, uint64_t arrlen);
+int32_t fb_mod_xpcconv_is_str_err(uint64_t len, uint64_t bad_val);
 
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 

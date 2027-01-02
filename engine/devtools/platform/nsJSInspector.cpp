@@ -7,6 +7,9 @@
 #include "mozilla/SpinEventLoopUntil.h"
 #include "mozilla/dom/ScriptSettings.h"
 #include "nsTArray.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #define JSINSPECTOR_CONTRACTID "@mozilla.org/jsinspector;1"
 
@@ -62,17 +65,30 @@ nsJSInspector::EnterNestedEventLoop(JS::Handle<JS::Value> requestor,
   mozilla::dom::AutoNoJSAPI nojsapi;
 
   uint32_t nestLevel = ++mNestedLoopLevel;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!SpinEventLoopUntil("nsJSInspector::EnterNestedEventLoop"_ns, [&]() -> bool {
+        return fb_mod_jsinsp_unwound_ok(mNestedLoopLevel, nestLevel) != 0;
+      })) {
+#else
   if (!SpinEventLoopUntil("nsJSInspector::EnterNestedEventLoop"_ns,
                           [&]() { return mNestedLoopLevel < nestLevel; })) {
+#endif
     rv = NS_ERROR_UNEXPECTED;
   }
 
   NS_ASSERTION(mNestedLoopLevel <= nestLevel,
                "nested event didn't unwind properly");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jsinsp_same_level(mNestedLoopLevel, nestLevel)) {
+    mNestedLoopLevel = fb_mod_jsinsp_dec_level(mNestedLoopLevel);
+    mLastRequestor = mRequestors.ElementAt(mNestedLoopLevel);
+  }
+#else
   if (mNestedLoopLevel == nestLevel) {
     mLastRequestor = mRequestors.ElementAt(--mNestedLoopLevel);
   }
+#endif
 
   *out = mNestedLoopLevel;
   return rv;
@@ -80,6 +96,19 @@ nsJSInspector::EnterNestedEventLoop(JS::Handle<JS::Value> requestor,
 
 NS_IMETHODIMP
 nsJSInspector::ExitNestedEventLoop(uint32_t* out) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jsinsp_can_exit(mNestedLoopLevel)) {
+    mNestedLoopLevel = fb_mod_jsinsp_dec_level(mNestedLoopLevel);
+    mRequestors.RemoveElementAt(mNestedLoopLevel);
+    if (fb_mod_jsinsp_can_exit(mNestedLoopLevel))
+      mLastRequestor =
+          mRequestors.ElementAt(fb_mod_jsinsp_dec_level(mNestedLoopLevel));
+    else
+      mLastRequestor = JS::NullValue();
+  } else {
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (mNestedLoopLevel > 0) {
     mRequestors.RemoveElementAt(--mNestedLoopLevel);
     if (mNestedLoopLevel > 0)
@@ -89,6 +118,7 @@ nsJSInspector::ExitNestedEventLoop(uint32_t* out) {
   } else {
     return NS_ERROR_FAILURE;
   }
+#endif
 
   *out = mNestedLoopLevel;
 

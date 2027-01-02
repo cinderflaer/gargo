@@ -13,6 +13,9 @@
 #include "nsIMIMEService.h"
 #include "nsMimeTypes.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 static NS_DEFINE_CID(kZipReaderCacheCID, NS_ZIPREADERCACHE_CID);
 
@@ -37,13 +40,23 @@ nsresult nsJARProtocolHandler::Init() {
 }
 
 nsIMIMEService* nsJARProtocolHandler::MimeService() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_mod_jarph_has_mime(mMimeService ? 1 : 0)) {
+    mMimeService = do_GetService("@mozilla.org/mime;1");
+  }
+#else
   if (!mMimeService) mMimeService = do_GetService("@mozilla.org/mime;1");
+#endif
 
   return mMimeService.get();
 }
 
 already_AddRefed<nsIZipReaderCache> nsJARProtocolHandler::GetJarCache() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_mod_jarph_has_handler(gJarHandler ? 1 : 0)) {
+#else
   if (!gJarHandler) {
+#endif
     return nullptr;
   }
   return do_AddRef(gJarHandler->JarCache());

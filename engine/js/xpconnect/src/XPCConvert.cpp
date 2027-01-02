@@ -416,8 +416,15 @@ bool XPCConvert::JSData2Native(JSContext* cx, void* d, HandleValue s,
     *pErr = NS_ERROR_XPC_BAD_CONVERT_JS;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool sizeis = fb_mod_xpcconv_is_sizeis(
+                    static_cast<uint32_t>(type.Tag()),
+                    static_cast<uint32_t>(TD_PSTRING_SIZE_IS),
+                    static_cast<uint32_t>(TD_PWSTRING_SIZE_IS)) != 0;
+#else
   bool sizeis =
       type.Tag() == TD_PSTRING_SIZE_IS || type.Tag() == TD_PWSTRING_SIZE_IS;
+#endif
 
   switch (type.Tag()) {
     case nsXPTType::T_I8:
@@ -563,6 +570,23 @@ bool XPCConvert::JSData2Native(JSContext* cx, void* d, HandleValue s,
 #endif  // DEBUG
 
       size_t length = JS_GetStringEncodingLength(cx, str);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcconv_is_str_err(static_cast<uint64_t>(length),
+                                    static_cast<uint64_t>(size_t(-1)))) {
+        return false;
+      }
+      if (sizeis) {
+        if (fb_mod_xpcconv_len_exceeds(static_cast<uint64_t>(length),
+                                       static_cast<uint64_t>(arrlen))) {
+          if (pErr) {
+            *pErr = NS_ERROR_XPC_NOT_ENOUGH_CHARS_IN_STRING;
+          }
+          return false;
+        }
+        length = static_cast<size_t>(fb_mod_xpcconv_len_max(
+            static_cast<uint64_t>(length), static_cast<uint64_t>(arrlen)));
+      }
+#else
       if (length == size_t(-1)) {
         return false;
       }
@@ -577,6 +601,7 @@ bool XPCConvert::JSData2Native(JSContext* cx, void* d, HandleValue s,
           length = arrlen;
         }
       }
+#endif
       char* buffer = static_cast<char*>(moz_xmalloc(length + 1));
       if (!JS_EncodeStringToBuffer(cx, str, buffer, length)) {
         free(buffer);
@@ -606,6 +631,19 @@ bool XPCConvert::JSData2Native(JSContext* cx, void* d, HandleValue s,
         return false;
       }
       size_t len = JS_GetStringLength(str);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (sizeis) {
+        if (fb_mod_xpcconv_len_exceeds(static_cast<uint64_t>(len),
+                                       static_cast<uint64_t>(arrlen))) {
+          if (pErr) {
+            *pErr = NS_ERROR_XPC_NOT_ENOUGH_CHARS_IN_STRING;
+          }
+          return false;
+        }
+        len = static_cast<size_t>(fb_mod_xpcconv_len_max(
+            static_cast<uint64_t>(len), static_cast<uint64_t>(arrlen)));
+      }
+#else
       if (sizeis) {
         if (len > arrlen) {
           if (pErr) {
@@ -617,6 +655,7 @@ bool XPCConvert::JSData2Native(JSContext* cx, void* d, HandleValue s,
           len = arrlen;
         }
       }
+#endif
 
       size_t byte_len = (len + 1) * sizeof(char16_t);
       *((void**)d) = moz_xmalloc(byte_len);

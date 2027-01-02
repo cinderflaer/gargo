@@ -26,6 +26,10 @@
 
 #include <cinttypes>
 #include <utility>
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include <cstdint>
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -71,7 +75,13 @@ class ViaductRequestGuard {
 
   // Move assignment operator
   ViaductRequestGuard& operator=(ViaductRequestGuard&& other) noexcept {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_mod_viaduct_is_self_assign(
+            static_cast<uint64_t>(reinterpret_cast<uintptr_t>(this)),
+            static_cast<uint64_t>(reinterpret_cast<uintptr_t>(&other)))) {
+#else
     if (this != &other) {
+#endif
       // If we already own pointers, complete with error before replacing
       if (mResult) {
         MOZ_LOG(gViaductLogger, LogLevel::Warning,
@@ -121,7 +131,14 @@ class ViaductRequestGuard {
   }
 
   // Check if the guard still owns valid pointers
-  bool IsValid() const { return mResult != nullptr; }
+  bool IsValid() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_mod_viaduct_has_result(
+               static_cast<uint64_t>(reinterpret_cast<uintptr_t>(mResult))) != 0;
+#else
+    return mResult != nullptr;
+#endif
+  }
 
   // Complete the result successfully and release ownership.
   // After this call, the guard no longer owns the pointers.
@@ -170,7 +187,12 @@ class ViaductResponseListener final : public nsIHttpHeaderVisitor,
     RefPtr<ViaductResponseListener> listener =
         new ViaductResponseListener(std::move(aGuard));
     nsresult rv = listener->StartTimeoutTimer(aTimeoutMs);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_viaduct_has_errptr(
+            static_cast<uint64_t>(reinterpret_cast<uintptr_t>(aOutTimerRv)))) {
+#else
     if (aOutTimerRv) {
+#endif
       *aOutTimerRv = rv;
     }
     if (NS_FAILED(rv)) {
@@ -191,7 +213,11 @@ class ViaductResponseListener final : public nsIHttpHeaderVisitor,
   }
 
   nsresult StartTimeoutTimer(uint32_t aTimeoutMs) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_mod_viaduct_should_timeout(aTimeoutMs)) {
+#else
     if (aTimeoutMs == 0) {
+#endif
       return NS_OK;
     }
     MOZ_LOG(gViaductLogger, LogLevel::Debug,
@@ -216,7 +242,11 @@ class ViaductResponseListener final : public nsIHttpHeaderVisitor,
   }
 
   void ClearTimer() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_viaduct_has_timer(mTimeoutTimer ? 1 : 0)) {
+#else
     if (mTimeoutTimer) {
+#endif
       mTimeoutTimer->Cancel();
       mTimeoutTimer = nullptr;
     }
@@ -418,7 +448,11 @@ ViaductResponseListener::OnDataAvailable(nsIRequest* aRequest,
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_viaduct_has_bytes(bytesRead)) {
+#else
   if (bytesRead > 0) {
+#endif
     ExtendBody(buffer.Elements(), bytesRead);
   } else {
     MOZ_LOG(gViaductLogger, LogLevel::Warning,
@@ -457,7 +491,11 @@ ViaductResponseListener::Notify(nsITimer* aTimer) {
   ClearTimer();
 
   // Cancel the channel, which will trigger OnStopRequest with an error
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_viaduct_has_channel(mChannel ? 1 : 0)) {
+#else
   if (mChannel) {
+#endif
     mChannel->Cancel(NS_ERROR_NET_TIMEOUT_EXTERNAL);
     mChannel = nullptr;
   }
@@ -476,6 +514,18 @@ ViaductResponseListener::GetName(nsACString& aName) {
 
 // Convert ViaductMethod to HTTP method string
 static const char* GetMethodString(ViaductMethod method) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  static const char* const kMethods[9] = {"GET",     "HEAD",    "POST",
+                                          "PUT",     "DELETE",  "CONNECT",
+                                          "OPTIONS", "TRACE",   "PATCH"};
+  int32_t idx = fb_mod_viaduct_method_idx(static_cast<int32_t>(method));
+  if (static_cast<int32_t>(method) >= 0 && static_cast<int32_t>(method) <= 8) {
+    return kMethods[idx];
+  }
+  MOZ_LOG(gViaductLogger, LogLevel::Warning,
+          ("Unknown ViaductMethod: %d, defaulting to GET", method));
+  return kMethods[0];
+#else
   switch (method) {
     case VIADUCT_METHOD_GET:
       return "GET";
@@ -500,6 +550,7 @@ static const char* GetMethodString(ViaductMethod method) {
               ("Unknown ViaductMethod: %d, defaulting to GET", method));
       return "GET";
   }
+#endif
 }
 
 extern "C" {
@@ -599,7 +650,11 @@ void viaduct_necko_backend_send_request(const ViaductRequest* request,
         }
 
         // Set redirect limit
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_viaduct_disable_redirects(guard.Request()->redirect_limit)) {
+#else
         if (guard.Request()->redirect_limit == 0) {
+#endif
           // Disable redirects entirely
           MOZ_LOG(gViaductLogger, LogLevel::Debug, ("Disabling redirects"));
           nsCOMPtr<nsIHttpChannelInternal> httpInternal =
@@ -630,7 +685,14 @@ void viaduct_necko_backend_send_request(const ViaductRequest* request,
         }
 
         // Set request body if present
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_viaduct_has_body(
+                static_cast<uint64_t>(
+                    reinterpret_cast<uintptr_t>(guard.Request()->body)),
+                static_cast<uint64_t>(guard.Request()->body_len))) {
+#else
         if (guard.Request()->body != nullptr && guard.Request()->body_len > 0) {
+#endif
           MOZ_LOG(
               gViaductLogger, LogLevel::Debug,
               ("Setting request body (%zu bytes)", guard.Request()->body_len));

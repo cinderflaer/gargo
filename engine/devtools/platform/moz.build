@@ -30,6 +30,10 @@ DIST_SUBDIR = ""
 
 FINAL_LIBRARY = "xul"
 
+LOCAL_INCLUDES += [
+    "/third_party/fireblood_gecko/include",
+]
+
 SOURCE_HEADERS += [
     "JSDebugger.h",
     "nsJSInspector.h",

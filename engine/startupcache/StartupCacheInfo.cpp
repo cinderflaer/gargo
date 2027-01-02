@@ -8,6 +8,9 @@
 #include "mozilla/Components.h"
 #include "mozilla/RefPtr.h"
 #include "mozilla/StaticPtr.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::scache;
@@ -25,7 +28,11 @@ nsresult StartupCacheInfo::GetFoundDiskCacheOnInit(bool* aFound) {
 }
 
 nsresult StartupCacheInfo::GetWroteToDiskCache(bool* aWrote) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_mod_scinfo_has_cache(StartupCache::gStartupCache ? 1 : 0)) {
+#else
   if (!StartupCache::gStartupCache) {
+#endif
     *aWrote = false;
   } else {
     MutexAutoLock lock(StartupCache::gStartupCache->mTableLock);
@@ -35,7 +42,15 @@ nsresult StartupCacheInfo::GetWroteToDiskCache(bool* aWrote) {
 }
 
 nsresult StartupCacheInfo::GetDiskCachePath(nsAString& aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_mod_scinfo_has_file(
+          StartupCache::gStartupCache ? 1 : 0,
+          (StartupCache::gStartupCache && StartupCache::gStartupCache->mFile)
+              ? 1
+              : 0)) {
+#else
   if (!StartupCache::gStartupCache || !StartupCache::gStartupCache->mFile) {
+#endif
     return NS_OK;
   }
   nsAutoString path;

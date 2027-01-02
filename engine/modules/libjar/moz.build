@@ -41,6 +41,10 @@ include("/tools/fuzzing/libfuzzer-config.mozbuild")
 
 FINAL_LIBRARY = "xul"
 
+LOCAL_INCLUDES += [
+    "/third_party/fireblood_gecko/include",
+]
+
 SOURCE_HEADERS += [
     "nsJAR.h",
     "nsJARChannel.h",

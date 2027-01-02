@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "RemoteSpellCheckEngineChild.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -13,13 +16,21 @@ RemoteSpellcheckEngineChild::RemoteSpellcheckEngineChild(
 RemoteSpellcheckEngineChild::~RemoteSpellcheckEngineChild() {
   // null out the owner's SpellcheckEngineChild to prevent state corruption
   // during shutdown
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_rspellc_has_owner(mOwner ? 1 : 0)) {
+#else
   if (mOwner) {
+#endif
     mOwner->DeleteRemoteEngine();
   }
 }
 
 void RemoteSpellcheckEngineChild::Destroy() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_rspellc_has_owner(mOwner ? 1 : 0)) {
+#else
   if (mOwner) {
+#endif
     mOwner->DeleteRemoteEngine();
     mOwner = nullptr;
   }
@@ -34,7 +45,11 @@ RefPtr<GenericPromise> RemoteSpellcheckEngineChild::SetCurrentDictionaries(
       ->Then(
           GetMainThreadSerialEventTarget(), __func__,
           [spellChecker, dictionaries = aDictionaries.Clone()](bool&& aParam) {
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_mod_rspellc_set_ok(aParam ? 1 : 0)) {
+#else
             if (aParam) {
+#endif
               spellChecker->mCurrentDictionaries = dictionaries.Clone();
               return GenericPromise::CreateAndResolve(true, __func__);
             }

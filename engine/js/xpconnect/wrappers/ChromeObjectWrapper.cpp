@@ -11,6 +11,9 @@
 #include "xpcprivate.h"
 
 #include "js/Wrapper.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace JS;
 
@@ -22,8 +25,17 @@ bool ChromeObjectWrapper::defineProperty(JSContext* cx, HandleObject wrapper,
                                          HandleId id,
                                          Handle<PropertyDescriptor> desc,
                                          ObjectOpResult& result) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_mod_cow_can_pass(
+          desc.hasValue() ? 1 : 0,
+          (!desc.hasValue() ||
+           AccessCheck::checkPassToPrivilegedCode(cx, wrapper, desc.value()))
+              ? 1
+              : 0)) {
+#else
   if (desc.hasValue() &&
       !AccessCheck::checkPassToPrivilegedCode(cx, wrapper, desc.value())) {
+#endif
     return false;
   }
   return ChromeObjectWrapperBase::defineProperty(cx, wrapper, id, desc, result);

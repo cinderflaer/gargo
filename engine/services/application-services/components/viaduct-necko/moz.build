@@ -4,6 +4,10 @@
 
 FINAL_LIBRARY = "xul"
 
+LOCAL_INCLUDES += [
+    "/third_party/fireblood_gecko/include",
+]
+
 with Files("**"):
     BUG_COMPONENT = ("Application Services", "General")
 
