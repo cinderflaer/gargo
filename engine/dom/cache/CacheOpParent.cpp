@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/cache/CacheOpParent.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "mozilla/ErrorResult.h"
 #include "mozilla/StaticPrefs_browser.h"
 #include "mozilla/dom/cache/AutoUtils.h"
@@ -267,7 +271,14 @@ void CacheOpParent::ProcessCrossOriginResourcePolicyHeader(
     const RequestCredentials credentials = it->mValue.credentials();
     const auto corpHeaderIt =
         std::find_if(headers.cbegin(), headers.cend(), [](const auto& header) {
+#ifdef MOZ_FIREBLOOD_GECKO
+          return fb_dom_cache_is_corp_hdr_u8(
+                     reinterpret_cast<const uint8_t*>(
+                         header.name().BeginReading()),
+                     header.name().Length()) != 0;
+#else
           return header.name().EqualsLiteral("Cross-Origin-Resource-Policy");
+#endif
         });
 
     // According to https://github.com/w3c/ServiceWorker/issues/1490, the cache
@@ -307,12 +318,23 @@ void CacheOpParent::ProcessCrossOriginResourcePolicyHeader(
       }
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t corpKind = fb_dom_cache_corp_kind_u8(
+        reinterpret_cast<const uint8_t*>(corp.BeginReading()), corp.Length());
+    if (corpKind == 1) {
+      if (responseContentPrincipalInfo != contentPrincipalInfo) {
+        aRv.ThrowTypeError("Response is expected from same origin.");
+        return;
+      }
+    } else if (corpKind == 2) {
+#else
     if (corp.EqualsLiteral("same-origin")) {
       if (responseContentPrincipalInfo != contentPrincipalInfo) {
         aRv.ThrowTypeError("Response is expected from same origin.");
         return;
       }
     } else if (corp.EqualsLiteral("same-site")) {
+#endif
       if (!responseContentPrincipalInfo.baseDomain().Equals(
               contentPrincipalInfo.baseDomain())) {
         aRv.ThrowTypeError("Response is expected from same site.");

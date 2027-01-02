@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/cache/Cache.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "js/Array.h"               // JS::GetArrayLength, JS::IsArrayObject
 #include "js/PropertyAndElement.h"  // JS_GetElement
 #include "mozilla/ErrorResult.h"
@@ -41,7 +45,13 @@ bool IsValidPutRequestURL(nsIURI* aUrl, ErrorResult& aRv) {
 bool IsValidPutRequestMethod(const Request& aRequest, ErrorResult& aRv) {
   nsAutoCString method;
   aRequest.GetMethod(method);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cache_is_get_or_head_u8(
+          reinterpret_cast<const uint8_t*>(method.BeginReading()),
+          method.Length()) != 1) {
+#else
   if (!method.LowerCaseEqualsLiteral("get")) {
+#endif
     aRv.ThrowTypeError<MSG_INVALID_REQUEST_METHOD>(method);
     return false;
   }

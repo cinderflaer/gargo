@@ -4,6 +4,10 @@
 
 #include "ServiceWorkerRegistrar.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "MainThreadUtils.h"
 #include "ServiceWorkerUtils.h"
 #include "mozilla/ClearOnShutdown.h"
@@ -643,12 +647,22 @@ nsresult ServiceWorkerRegistrar::ReadData() {
 
         nsAutoCString fetchFlag;
         GET_LINE(fetchFlag);
+#ifdef MOZ_FIREBLOOD_GECKO
+        const int32_t fetchFlagVal = fb_dom_sw_parse_bool_u8(
+            reinterpret_cast<const uint8_t*>(fetchFlag.BeginReading()),
+            fetchFlag.Length());
+        if (fetchFlagVal < 0) {
+          return NS_ERROR_INVALID_ARG;
+        }
+        entry->mRegistration.currentWorkerHandlesFetch() = fetchFlagVal == 1;
+#else
         if (!fetchFlag.EqualsLiteral(SERVICEWORKERREGISTRAR_TRUE) &&
             !fetchFlag.EqualsLiteral(SERVICEWORKERREGISTRAR_FALSE)) {
           return NS_ERROR_INVALID_ARG;
         }
         entry->mRegistration.currentWorkerHandlesFetch() =
             fetchFlag.EqualsLiteral(SERVICEWORKERREGISTRAR_TRUE);
+#endif
 
         nsAutoCString cacheName;
         GET_LINE(cacheName);
@@ -781,12 +795,22 @@ nsresult ServiceWorkerRegistrar::ReadData() {
 
         nsAutoCString fetchFlag;
         GET_LINE(fetchFlag);
+#ifdef MOZ_FIREBLOOD_GECKO
+        const int32_t fetchFlagVal = fb_dom_sw_parse_bool_u8(
+            reinterpret_cast<const uint8_t*>(fetchFlag.BeginReading()),
+            fetchFlag.Length());
+        if (fetchFlagVal < 0) {
+          return NS_ERROR_INVALID_ARG;
+        }
+        entry->mRegistration.currentWorkerHandlesFetch() = fetchFlagVal == 1;
+#else
         if (!fetchFlag.EqualsLiteral(SERVICEWORKERREGISTRAR_TRUE) &&
             !fetchFlag.EqualsLiteral(SERVICEWORKERREGISTRAR_FALSE)) {
           return NS_ERROR_INVALID_ARG;
         }
         entry->mRegistration.currentWorkerHandlesFetch() =
             fetchFlag.EqualsLiteral(SERVICEWORKERREGISTRAR_TRUE);
+#endif
 
         nsAutoCString cacheName;
         GET_LINE(cacheName);
@@ -843,12 +867,22 @@ nsresult ServiceWorkerRegistrar::ReadData() {
 
         nsAutoCString fetchFlag;
         GET_LINE(fetchFlag);
+#ifdef MOZ_FIREBLOOD_GECKO
+        const int32_t fetchFlagVal = fb_dom_sw_parse_bool_u8(
+            reinterpret_cast<const uint8_t*>(fetchFlag.BeginReading()),
+            fetchFlag.Length());
+        if (fetchFlagVal < 0) {
+          return NS_ERROR_INVALID_ARG;
+        }
+        entry->mRegistration.currentWorkerHandlesFetch() = fetchFlagVal == 1;
+#else
         if (!fetchFlag.EqualsLiteral(SERVICEWORKERREGISTRAR_TRUE) &&
             !fetchFlag.EqualsLiteral(SERVICEWORKERREGISTRAR_FALSE)) {
           return NS_ERROR_INVALID_ARG;
         }
         entry->mRegistration.currentWorkerHandlesFetch() =
             fetchFlag.EqualsLiteral(SERVICEWORKERREGISTRAR_TRUE);
+#endif
 
         nsAutoCString cacheName;
         GET_LINE(cacheName);
@@ -904,12 +938,22 @@ nsresult ServiceWorkerRegistrar::ReadData() {
 
         nsAutoCString fetchFlag;
         GET_LINE(fetchFlag);
+#ifdef MOZ_FIREBLOOD_GECKO
+        const int32_t fetchFlagVal = fb_dom_sw_parse_bool_u8(
+            reinterpret_cast<const uint8_t*>(fetchFlag.BeginReading()),
+            fetchFlag.Length());
+        if (fetchFlagVal < 0) {
+          return NS_ERROR_INVALID_ARG;
+        }
+        entry->mRegistration.currentWorkerHandlesFetch() = fetchFlagVal == 1;
+#else
         if (!fetchFlag.EqualsLiteral(SERVICEWORKERREGISTRAR_TRUE) &&
             !fetchFlag.EqualsLiteral(SERVICEWORKERREGISTRAR_FALSE)) {
           return NS_ERROR_INVALID_ARG;
         }
         entry->mRegistration.currentWorkerHandlesFetch() =
             fetchFlag.EqualsLiteral(SERVICEWORKERREGISTRAR_TRUE);
+#endif
 
         nsAutoCString cacheName;
         GET_LINE(cacheName);
@@ -948,12 +992,22 @@ nsresult ServiceWorkerRegistrar::ReadData() {
 
         nsAutoCString fetchFlag;
         GET_LINE(fetchFlag);
+#ifdef MOZ_FIREBLOOD_GECKO
+        const int32_t fetchFlagVal = fb_dom_sw_parse_bool_u8(
+            reinterpret_cast<const uint8_t*>(fetchFlag.BeginReading()),
+            fetchFlag.Length());
+        if (fetchFlagVal < 0) {
+          return NS_ERROR_INVALID_ARG;
+        }
+        entry->mRegistration.currentWorkerHandlesFetch() = fetchFlagVal == 1;
+#else
         if (!fetchFlag.EqualsLiteral(SERVICEWORKERREGISTRAR_TRUE) &&
             !fetchFlag.EqualsLiteral(SERVICEWORKERREGISTRAR_FALSE)) {
           return NS_ERROR_INVALID_ARG;
         }
         entry->mRegistration.currentWorkerHandlesFetch() =
             fetchFlag.EqualsLiteral(SERVICEWORKERREGISTRAR_TRUE);
+#endif
 
         nsAutoCString cacheName;
         GET_LINE(cacheName);

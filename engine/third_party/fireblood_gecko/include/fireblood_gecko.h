@@ -17640,6 +17640,19 @@ int32_t fb_media_wb_drag_event_kind_u16(
 int32_t fb_media_wb_tooltip_event_kind_u16(
     const uint16_t *src_ptr,
     uint64_t src_len);
+/* Wave 16 DOM pure-value helpers (WebCrypto, Cache, Storage, ServiceWorker) */
+uint32_t fb_dom_wc_key_format_kind_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_wc_is_kdf_alg_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_wc_is_rsa_alg_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_wc_jwk_use_kind_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_cache_is_trusted_scheme_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_cache_is_corp_hdr_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_cache_corp_kind_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_cache_is_get_or_head_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_cache_sqlite_file_kind_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_storage_journal_ok_u8(const uint8_t* src_ptr, uint64_t src_len, uint32_t is_wal);
+int32_t fb_dom_sw_parse_bool_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_cache_is_star_u8(const uint8_t* src_ptr, uint64_t src_len);
 
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");

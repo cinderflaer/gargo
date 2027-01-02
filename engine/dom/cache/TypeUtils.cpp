@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/cache/TypeUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <algorithm>
 
 #include "mozilla/StaticPrefs_extensions.h"
@@ -48,7 +52,13 @@ static bool HasVaryStar(mozilla::dom::InternalHeaders* aHeaders) {
 
   for (const nsACString& header :
        nsCCharSeparatedTokenizer(varyHeaders, NS_HTTP_HEADER_SEP).ToRange()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_cache_is_star_u8(
+            reinterpret_cast<const uint8_t*>(header.BeginReading()),
+            header.Length())) {
+#else
     if (header.EqualsLiteral("*")) {
+#endif
       return true;
     }
   }

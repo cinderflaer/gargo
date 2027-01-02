@@ -4,6 +4,10 @@
 
 #include "StorageDBThread.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "GeckoProfiler.h"
 #include "LocalStorageCache.h"
 #include "LocalStorageManager.h"
@@ -645,8 +649,14 @@ nsresult StorageDBThread::SetJournalMode(bool aIsWal) {
   nsAutoCString journalMode;
   rv = stmt->GetUTF8String(0, journalMode);
   NS_ENSURE_SUCCESS(rv, rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_dom_storage_journal_ok_u8(
+          reinterpret_cast<const uint8_t*>(journalMode.BeginReading()),
+          journalMode.Length(), aIsWal ? 1u : 0u)) {
+#else
   if ((aIsWal && !journalMode.EqualsLiteral("wal")) ||
       (!aIsWal && !journalMode.EqualsLiteral("truncate"))) {
+#endif
     return NS_ERROR_FAILURE;
   }
 

@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/cache/Manager.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "QuotaClientImpl.h"
 #include "Types.h"
 #include "mozStorageHelper.h"
@@ -289,15 +293,31 @@ class DeleteOrphanedBodyAction final : public SyncDBAction {
 
 bool IsHeadRequest(const CacheRequest& aRequest,
                    const CacheQueryParams& aParams) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return !aParams.ignoreMethod() &&
+         fb_dom_cache_is_get_or_head_u8(
+             reinterpret_cast<const uint8_t*>(
+                 aRequest.method().BeginReading()),
+             aRequest.method().Length()) == 2;
+#else
   return !aParams.ignoreMethod() &&
          aRequest.method().LowerCaseEqualsLiteral("head");
+#endif
 }
 
 bool IsHeadRequest(const Maybe<CacheRequest>& aRequest,
                    const CacheQueryParams& aParams) {
   if (aRequest.isSome()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return !aParams.ignoreMethod() &&
+           fb_dom_cache_is_get_or_head_u8(
+               reinterpret_cast<const uint8_t*>(
+                   aRequest.ref().method().BeginReading()),
+               aRequest.ref().method().Length()) == 2;
+#else
     return !aParams.ignoreMethod() &&
            aRequest.ref().method().LowerCaseEqualsLiteral("head");
+#endif
   }
   return false;
 }

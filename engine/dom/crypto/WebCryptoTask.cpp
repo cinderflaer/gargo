@@ -1510,7 +1510,13 @@ class ImportKeyTask : public WebCryptoTask {
   }
 
   void SetRawKeyData(const CryptoBuffer& aKeyData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wc_key_format_kind_u16(
+            reinterpret_cast<const uint16_t*>(mFormat.BeginReading()),
+            mFormat.Length()) != 1) {
+#else
     if (!mFormat.EqualsLiteral(WEBCRYPTO_KEY_FORMAT_RAW)) {
+#endif
       mEarlyRv = NS_ERROR_DOM_OPERATION_ERR;
       return;
     }
@@ -1575,8 +1581,15 @@ class ImportSymmetricKeyTask : public ImportKeyTask {
     }
 
     // This task only supports raw and JWK format.
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t fmtKind = fb_dom_wc_key_format_kind_u16(
+        reinterpret_cast<const uint16_t*>(mFormat.BeginReading()),
+        mFormat.Length());
+    if (fmtKind != 4 && fmtKind != 1) {
+#else
     if (!mFormat.EqualsLiteral(WEBCRYPTO_KEY_FORMAT_JWK) &&
         !mFormat.EqualsLiteral(WEBCRYPTO_KEY_FORMAT_RAW)) {
+#endif
       mEarlyRv = NS_ERROR_DOM_NOT_SUPPORTED_ERR;
       return;
     }
@@ -1612,9 +1625,16 @@ class ImportSymmetricKeyTask : public ImportKeyTask {
       }
     }
     // Check that we have valid key data.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (mKeyData.Length() == 0 &&
+        !fb_dom_wc_is_kdf_alg_u16(
+            reinterpret_cast<const uint16_t*>(mAlgName.BeginReading()),
+            mAlgName.Length())) {
+#else
     if (mKeyData.Length() == 0 &&
         (!mAlgName.EqualsLiteral(WEBCRYPTO_ALG_PBKDF2) &&
          !mAlgName.EqualsLiteral(WEBCRYPTO_ALG_HKDF))) {
+#endif
       return NS_ERROR_DOM_DATA_ERR;
     }
 
@@ -1643,12 +1663,24 @@ class ImportSymmetricKeyTask : public ImportKeyTask {
       }
       mKey->Algorithm().MakeAes(mAlgName, length);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (mDataIsJwk && mJwk.mUse.WasPassed() &&
+          fb_dom_wc_jwk_use_kind_u16(
+              reinterpret_cast<const uint16_t*>(mJwk.mUse.Value().BeginReading()),
+              mJwk.mUse.Value().Length()) != 1) {
+        return NS_ERROR_DOM_DATA_ERR;
+      }
+    } else if (fb_dom_wc_is_kdf_alg_u16(
+                   reinterpret_cast<const uint16_t*>(mAlgName.BeginReading()),
+                   mAlgName.Length())) {
+#else
       if (mDataIsJwk && mJwk.mUse.WasPassed() &&
           !mJwk.mUse.Value().EqualsLiteral(JWK_USE_ENC)) {
         return NS_ERROR_DOM_DATA_ERR;
       }
     } else if (mAlgName.EqualsLiteral(WEBCRYPTO_ALG_HKDF) ||
                mAlgName.EqualsLiteral(WEBCRYPTO_ALG_PBKDF2)) {
+#endif
       if (mKey->HasUsageOtherThan(CryptoKey::DERIVEKEY |
                                   CryptoKey::DERIVEBITS)) {
         return NS_ERROR_DOM_SYNTAX_ERR;
@@ -1670,8 +1702,15 @@ class ImportSymmetricKeyTask : public ImportKeyTask {
         return NS_ERROR_DOM_SYNTAX_ERR;
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (mDataIsJwk && mJwk.mUse.WasPassed() &&
+          fb_dom_wc_jwk_use_kind_u16(
+              reinterpret_cast<const uint16_t*>(mJwk.mUse.Value().BeginReading()),
+              mJwk.mUse.Value().Length()) != 2) {
+#else
       if (mDataIsJwk && mJwk.mUse.WasPassed() &&
           !mJwk.mUse.Value().EqualsLiteral(JWK_USE_SIG)) {
+#endif
         return NS_ERROR_DOM_DATA_ERR;
       }
     } else {
@@ -1737,9 +1776,15 @@ class ImportRsaKeyTask : public ImportKeyTask {
     }
 
     // If this is RSA with a hash, cache the hash name
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wc_is_rsa_alg_u16(
+            reinterpret_cast<const uint16_t*>(mAlgName.BeginReading()),
+            mAlgName.Length()) != 0) {
+#else
     if (mAlgName.EqualsLiteral(WEBCRYPTO_ALG_RSASSA_PKCS1) ||
         mAlgName.EqualsLiteral(WEBCRYPTO_ALG_RSA_OAEP) ||
         mAlgName.EqualsLiteral(WEBCRYPTO_ALG_RSA_PSS)) {
+#endif
       RootedDictionary<RsaHashedImportParams> params(aCx);
       mEarlyRv = Coerce(aCx, params, aAlgorithm);
       if (NS_FAILED(mEarlyRv)) {
@@ -1772,6 +1817,31 @@ class ImportRsaKeyTask : public ImportKeyTask {
     // Import the key data itself
     UniqueSECKEYPublicKey pubKey;
     UniqueSECKEYPrivateKey privKey;
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t fmtKind = fb_dom_wc_key_format_kind_u16(
+        reinterpret_cast<const uint16_t*>(mFormat.BeginReading()),
+        mFormat.Length());
+    if (fmtKind == 3 || (fmtKind == 4 && !mJwk.mD.WasPassed())) {
+      // Public key import
+      if (fmtKind == 3) {
+        pubKey = CryptoKey::PublicKeyFromSpki(mKeyData);
+      } else {
+        pubKey = CryptoKey::PublicKeyFromJwk(mJwk);
+      }
+
+      if (!pubKey) {
+        return NS_ERROR_DOM_DATA_ERR;
+      }
+
+      if (NS_FAILED(mKey->SetPublicKey(pubKey.get()))) {
+        return NS_ERROR_DOM_OPERATION_ERR;
+      }
+
+      mKey->SetType(CryptoKey::PUBLIC);
+    } else if (fmtKind == 2 || (fmtKind == 4 && mJwk.mD.WasPassed())) {
+      // Private key import
+      if (fmtKind == 2) {
+#else
     if (mFormat.EqualsLiteral(WEBCRYPTO_KEY_FORMAT_SPKI) ||
         (mFormat.EqualsLiteral(WEBCRYPTO_KEY_FORMAT_JWK) &&
          !mJwk.mD.WasPassed())) {
@@ -1796,6 +1866,7 @@ class ImportRsaKeyTask : public ImportKeyTask {
                 mJwk.mD.WasPassed())) {
       // Private key import
       if (mFormat.EqualsLiteral(WEBCRYPTO_KEY_FORMAT_PKCS8)) {
+#endif
         privKey = CryptoKey::PrivateKeyFromPkcs8(mKeyData);
       } else {
         privKey = CryptoKey::PrivateKeyFromJwk(mJwk);
@@ -1833,6 +1904,20 @@ class ImportRsaKeyTask : public ImportKeyTask {
 
   virtual nsresult AfterCrypto() override {
     // Check permissions for the requested operation
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t rsaAlg = fb_dom_wc_is_rsa_alg_u16(
+        reinterpret_cast<const uint16_t*>(mAlgName.BeginReading()),
+        mAlgName.Length());
+    if (rsaAlg == 1) {
+      if ((mKey->GetKeyType() == CryptoKey::PUBLIC &&
+           mKey->HasUsageOtherThan(CryptoKey::ENCRYPT | CryptoKey::WRAPKEY)) ||
+          (mKey->GetKeyType() == CryptoKey::PRIVATE &&
+           mKey->HasUsageOtherThan(CryptoKey::DECRYPT |
+                                   CryptoKey::UNWRAPKEY))) {
+        return NS_ERROR_DOM_SYNTAX_ERR;
+      }
+    } else if (rsaAlg == 2 || rsaAlg == 3) {
+#else
     if (mAlgName.EqualsLiteral(WEBCRYPTO_ALG_RSA_OAEP)) {
       if ((mKey->GetKeyType() == CryptoKey::PUBLIC &&
            mKey->HasUsageOtherThan(CryptoKey::ENCRYPT | CryptoKey::WRAPKEY)) ||
@@ -1843,6 +1928,7 @@ class ImportRsaKeyTask : public ImportKeyTask {
       }
     } else if (mAlgName.EqualsLiteral(WEBCRYPTO_ALG_RSASSA_PKCS1) ||
                mAlgName.EqualsLiteral(WEBCRYPTO_ALG_RSA_PSS)) {
+#endif
       if ((mKey->GetKeyType() == CryptoKey::PUBLIC &&
            mKey->HasUsageOtherThan(CryptoKey::VERIFY)) ||
           (mKey->GetKeyType() == CryptoKey::PRIVATE &&
@@ -2296,7 +2382,13 @@ class ImportMLKEMKeyTask : public ImportKeyTask {
   MLKEMParams mMLKEMParams;
 
   virtual nsresult DoCrypto() override {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wc_key_format_kind_u16(
+            reinterpret_cast<const uint16_t*>(mFormat.BeginReading()),
+            mFormat.Length()) == 5) {
+#else
     if (mFormat.EqualsLiteral(WEBCRYPTO_KEY_FORMAT_RAW_PUBLIC)) {
+#endif
       // If usages contains an entry which is not "encapsulateKey" or
       // "encapsulateBits" then throw a SyntaxError.
       if (mKey->HasUsageOtherThan(CryptoKey::ENCAPSULATEKEY |
@@ -2340,7 +2432,13 @@ class ImportMLKEMKeyTask : public ImportKeyTask {
       return NS_OK;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wc_key_format_kind_u16(
+            reinterpret_cast<const uint16_t*>(mFormat.BeginReading()),
+            mFormat.Length()) == 6) {
+#else
     if (mFormat.EqualsLiteral(WEBCRYPTO_KEY_FORMAT_RAW_SEED)) {
+#endif
       // If usages contains an entry which is not "decapsulateKey" or
       // "decapsulateBits" then throw a SyntaxError.
       if (mKey->HasUsageOtherThan(CryptoKey::DECAPSULATEKEY |
@@ -2562,7 +2660,13 @@ class ImportMLDSAKeyTask : public ImportKeyTask {
   MLDSAParams mMLDSAParams;
 
   virtual nsresult DoCrypto() override {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wc_key_format_kind_u16(
+            reinterpret_cast<const uint16_t*>(mFormat.BeginReading()),
+            mFormat.Length()) == 5) {
+#else
     if (mFormat.EqualsLiteral(WEBCRYPTO_KEY_FORMAT_RAW_PUBLIC)) {
+#endif
       // If usages contains an entry which is not "verify" then throw a
       // SyntaxError.
       if (mKey->HasUsageOtherThan(CryptoKey::VERIFY)) {
@@ -2604,7 +2708,13 @@ class ImportMLDSAKeyTask : public ImportKeyTask {
       return NS_OK;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wc_key_format_kind_u16(
+            reinterpret_cast<const uint16_t*>(mFormat.BeginReading()),
+            mFormat.Length()) == 6) {
+#else
     if (mFormat.EqualsLiteral(WEBCRYPTO_KEY_FORMAT_RAW_SEED)) {
+#endif
       // If usages contains an entry which is not "sign" then throw a
       // SyntaxError.
       if (mKey->HasUsageOtherThan(CryptoKey::SIGN)) {
@@ -4360,6 +4470,11 @@ already_AddRefed<WebCryptoTask> WebCryptoTask::CreateImportKeyTask(
     JS::Handle<JSObject*> aKeyData, const ObjectOrString& aAlgorithm,
     bool aExtractable, const Sequence<nsString>& aKeyUsages) {
   // Verify that the format is recognized
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wc_key_format_kind_u16(
+          reinterpret_cast<const uint16_t*>(aFormat.BeginReading()),
+          aFormat.Length()) == 0) {
+#else
   if (!aFormat.EqualsLiteral(WEBCRYPTO_KEY_FORMAT_RAW) &&
       !aFormat.EqualsLiteral(WEBCRYPTO_KEY_FORMAT_SPKI) &&
       !aFormat.EqualsLiteral(WEBCRYPTO_KEY_FORMAT_PKCS8) &&
@@ -4367,6 +4482,7 @@ already_AddRefed<WebCryptoTask> WebCryptoTask::CreateImportKeyTask(
       !aFormat.EqualsLiteral(WEBCRYPTO_KEY_FORMAT_RAW_PUBLIC) &&
       !aFormat.EqualsLiteral(WEBCRYPTO_KEY_FORMAT_RAW_SEED) &&
       !aFormat.EqualsLiteral(WEBCRYPTO_KEY_FORMAT_RAW_SECRET)) {
+#endif
     return MakeAndAddRef<FailureTask>(NS_ERROR_DOM_SYNTAX_ERR);
   }
 
@@ -4454,6 +4570,11 @@ static bool Supports(const nsString& aAlgName, CryptoOperation aOperation) {
 already_AddRefed<WebCryptoTask> WebCryptoTask::CreateExportKeyTask(
     const nsAString& aFormat, CryptoKey& aKey) {
   // Verify that the format is recognized
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wc_key_format_kind_u16(
+          reinterpret_cast<const uint16_t*>(aFormat.BeginReading()),
+          aFormat.Length()) == 0) {
+#else
   if (!aFormat.EqualsLiteral(WEBCRYPTO_KEY_FORMAT_RAW) &&
       !aFormat.EqualsLiteral(WEBCRYPTO_KEY_FORMAT_SPKI) &&
       !aFormat.EqualsLiteral(WEBCRYPTO_KEY_FORMAT_PKCS8) &&
@@ -4461,6 +4582,7 @@ already_AddRefed<WebCryptoTask> WebCryptoTask::CreateExportKeyTask(
       !aFormat.EqualsLiteral(WEBCRYPTO_KEY_FORMAT_RAW_PUBLIC) &&
       !aFormat.EqualsLiteral(WEBCRYPTO_KEY_FORMAT_RAW_SEED) &&
       !aFormat.EqualsLiteral(WEBCRYPTO_KEY_FORMAT_RAW_SECRET)) {
+#endif
     return MakeAndAddRef<FailureTask>(NS_ERROR_DOM_SYNTAX_ERR);
   }
 
@@ -4660,6 +4782,11 @@ already_AddRefed<WebCryptoTask> WebCryptoTask::CreateWrapKeyTask(
     JSContext* aCx, const nsAString& aFormat, CryptoKey& aKey,
     CryptoKey& aWrappingKey, const ObjectOrString& aWrapAlgorithm) {
   // Verify that the format is recognized
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wc_key_format_kind_u16(
+          reinterpret_cast<const uint16_t*>(aFormat.BeginReading()),
+          aFormat.Length()) == 0) {
+#else
   if (!aFormat.EqualsLiteral(WEBCRYPTO_KEY_FORMAT_RAW) &&
       !aFormat.EqualsLiteral(WEBCRYPTO_KEY_FORMAT_SPKI) &&
       !aFormat.EqualsLiteral(WEBCRYPTO_KEY_FORMAT_PKCS8) &&
@@ -4667,6 +4794,7 @@ already_AddRefed<WebCryptoTask> WebCryptoTask::CreateWrapKeyTask(
       !aFormat.EqualsLiteral(WEBCRYPTO_KEY_FORMAT_RAW_PUBLIC) &&
       !aFormat.EqualsLiteral(WEBCRYPTO_KEY_FORMAT_RAW_SEED) &&
       !aFormat.EqualsLiteral(WEBCRYPTO_KEY_FORMAT_RAW_SECRET)) {
+#endif
     return MakeAndAddRef<FailureTask>(NS_ERROR_DOM_SYNTAX_ERR);
   }
 

@@ -3,6 +3,10 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "DBAction.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "FileUtilsImpl.h"
 #include "QuotaClientImpl.h"
 #include "mozilla/GeckoTrace.h"
@@ -291,6 +295,17 @@ Result<UsageInfo, nsresult> CacheQuotaClient::InitOrigin(
 
               case nsIFileKind::ExistsAsFile:
                 // Ignore transient sqlite files and marker files
+#ifdef MOZ_FIREBLOOD_GECKO
+                const uint32_t sqliteKind = fb_dom_cache_sqlite_file_kind_u16(
+                    reinterpret_cast<const uint16_t*>(leafName.BeginReading()),
+                    leafName.Length());
+                if (sqliteKind == 1 ||
+                    StringBeginsWith(leafName, u"caches.sqlite-mj"_ns)) {
+                  break;
+                }
+
+                if (leafName.Equals(kCachesSQLiteFilename) || sqliteKind == 2) {
+#else
                 if (leafName.EqualsLiteral("caches.sqlite-journal") ||
                     leafName.EqualsLiteral("caches.sqlite-shm") ||
                     StringBeginsWith(leafName, u"caches.sqlite-mj"_ns) ||
@@ -300,6 +315,7 @@ Result<UsageInfo, nsresult> CacheQuotaClient::InitOrigin(
 
                 if (leafName.Equals(kCachesSQLiteFilename) ||
                     leafName.EqualsLiteral("caches.sqlite-wal")) {
+#endif
                   QM_TRY_INSPECT(
                       const int64_t& fileSize,
                       MOZ_TO_RESULT_INVOKE_MEMBER(file, GetFileSize));

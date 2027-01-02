@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/cache/CacheStorage.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "js/Object.h"              // JS::GetClass
 #include "js/PropertyAndElement.h"  // JS_DefineProperty
 #include "mozilla/Preferences.h"
@@ -105,9 +109,15 @@ bool IsTrusted(const PrincipalInfo& aPrincipalInfo, bool aTestingPrefEnabled) {
          false);
 
   const nsAutoCString scheme(Substring(flatURL, schemePos, schemeLen));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cache_is_trusted_scheme_u8(
+          reinterpret_cast<const uint8_t*>(scheme.BeginReading()),
+          scheme.Length())) {
+#else
   if (scheme.LowerCaseEqualsLiteral("https") ||
       scheme.LowerCaseEqualsLiteral("file") ||
       scheme.LowerCaseEqualsLiteral("moz-extension")) {
+#endif
     return true;
   }
 
