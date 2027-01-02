@@ -11435,6 +11435,65 @@ int32_t fb_media_places_is_hidden(
     uint32_t framed_link_val,
     uint32_t embed_val);
 
+/* GARGO Wave 5 Pure-Blood Extensions / Reputation / MIME / Places exports */
+int32_t fb_media_ext_glob_classify(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t allow_question,
+    uint64_t *out_prefix_len);
+
+int32_t fb_media_ext_glob_to_regex(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t allow_question,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
+int32_t fb_media_ext_glob_prefix_match(
+    const uint8_t *prefix_ptr,
+    uint64_t prefix_len,
+    const uint8_t *str_ptr,
+    uint64_t str_len);
+
+int32_t fb_media_ext_glob_exact_match(
+    const uint8_t *lit_ptr,
+    uint64_t lit_len,
+    const uint8_t *str_ptr,
+    uint64_t str_len);
+
+int32_t fb_media_ext_is_ipv6_host_u16(
+    const uint16_t *ptr,
+    uint64_t len);
+
+int32_t fb_media_ext_has_subdomain_wildcard_u16(
+    const uint16_t *ptr,
+    uint64_t len);
+
+int32_t fb_media_rep_ends_with_ci(
+    const uint8_t *str_ptr,
+    uint64_t str_len,
+    const uint8_t *suf_ptr,
+    uint64_t suf_len);
+
+int32_t fb_media_rep_download_type(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_places_bytes_to_hex_lower(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap);
+
+uint64_t fb_media_mime_next_ext_comma(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_places_is_valid_place_prefix(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
 int32_t fb_dom_parse_link_types_u16(
     const uint16_t* src_ptr,
     uint64_t src_len,

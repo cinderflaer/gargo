@@ -21,6 +21,9 @@
 #include "mozilla/StaticPrefs_browser.h"
 #include "xpcpublic.h"
 #include "nsIGIOService.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #ifdef MOZ_WIDGET_GTK
 #  include "nsNetUtil.h"
 #  include "nsServiceManagerUtils.h"
@@ -218,8 +221,15 @@ nsMIMEInfoBase::SetFileExtensions(const nsACString& aExtensions) {
   aExtensions.BeginReading(start);
   aExtensions.EndReading(end);
   while (start != end) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint64_t rem = static_cast<uint64_t>(end - start);
+    const uint64_t off = fb_media_mime_next_ext_comma(
+        reinterpret_cast<const uint8_t*>(start), rem);
+    nsACString::const_iterator cursor = start + off;
+#else
     nsACString::const_iterator cursor = start;
     (void)FindCharInReadable(',', cursor, end);
+#endif
     AddUniqueExtension(Substring(start, cursor));
     // If a comma was found, skip it for the next search.
     start = cursor != end ? ++cursor : cursor;

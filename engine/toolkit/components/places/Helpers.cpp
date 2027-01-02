@@ -379,8 +379,17 @@ nsresult TokenizeQueryString(const nsACString& aQuery,
   // Strip off the "place:" prefix
   const uint32_t prefixlen = 6;  // = strlen("place:");
   nsCString query;
-  if (aQuery.Length() >= prefixlen &&
-      Substring(aQuery, 0, prefixlen).EqualsLiteral("place:"))
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasPlacePrefix =
+      fb_media_places_is_valid_place_prefix(
+          reinterpret_cast<const uint8_t*>(aQuery.BeginReading()),
+          static_cast<uint64_t>(aQuery.Length())) == 1;
+#else
+  const bool hasPlacePrefix =
+      aQuery.Length() >= prefixlen &&
+      Substring(aQuery, 0, prefixlen).EqualsLiteral("place:");
+#endif
+  if (hasPlacePrefix)
     query = Substring(aQuery, prefixlen);
   else
     query = aQuery;

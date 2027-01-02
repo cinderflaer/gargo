@@ -17,6 +17,9 @@
 #include "nsIProtocolHandler.h"
 #include "nsIURL.h"
 #include "nsNetUtil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace extensions {
@@ -355,6 +358,25 @@ MatchPatternCore::MatchPatternCore(const nsAString& aPattern, bool aIgnorePath,
     offset += index;
     tail.Rebind(aPattern, offset);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int32_t hostKind = fb_media_ext_has_subdomain_wildcard_u16(
+        reinterpret_cast<const uint16_t*>(host.BeginReading()),
+        static_cast<uint64_t>(host.Length()));
+    if (hostKind == 2) {
+      mMatchSubdomain = true;
+    } else if (hostKind == 1) {
+      CopyUTF16toUTF8(Substring(host, 2), mDomain);
+      mMatchSubdomain = true;
+    } else if (fb_media_ext_is_ipv6_host_u16(
+                   reinterpret_cast<const uint16_t*>(host.BeginReading()),
+                   static_cast<uint64_t>(host.Length())) == 1) {
+      // This is an IPv6 literal, we drop the enclosing `[]` to be
+      // consistent with nsIURI.
+      CopyUTF16toUTF8(Substring(host, 1, host.Length() - 2), mDomain);
+    } else {
+      CopyUTF16toUTF8(host, mDomain);
+    }
+#else
     if (host.EqualsLiteral("*")) {
       mMatchSubdomain = true;
     } else if (StringHead(host, 2).EqualsLiteral("*.")) {
@@ -368,6 +390,7 @@ MatchPatternCore::MatchPatternCore(const nsAString& aPattern, bool aIgnorePath,
     } else {
       CopyUTF16toUTF8(host, mDomain);
     }
+#endif
   }
 
   /***************************************************************************
@@ -786,6 +809,48 @@ NS_IMPL_CYCLE_COLLECTING_RELEASE(ExtensionGuardSet)
 MatchGlobCore::MatchGlobCore(const nsACString& aGlob, bool aAllowQuestion,
                              bool aIsPathGlob, ErrorResult& aRv)
     : mGlob(aGlob) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint64_t gLen = static_cast<uint64_t>(mGlob.Length());
+  const uint8_t allowQ = aAllowQuestion ? 1u : 0u;
+  uint64_t prefixLen = 0;
+  const int32_t kind = fb_media_ext_glob_classify(
+      reinterpret_cast<const uint8_t*>(mGlob.BeginReading()), gLen, allowQ,
+      &prefixLen);
+  if (kind == 0) {
+    mPathLiteral = mGlob;
+    return;
+  }
+  if (kind == 1) {
+    mPathLiteral = StringHead(mGlob, static_cast<uint32_t>(prefixLen));
+    if (aIsPathGlob && mPathLiteral.EqualsLiteral("/")) {
+      mPathLiteral.Truncate();
+    }
+    mIsPrefix = true;
+    return;
+  }
+  nsAutoCString escaped;
+  uint64_t outLen = 0;
+  const uint64_t maxOut = gLen * 2 + 2;
+  if (gLen <= 256) {
+    uint8_t stackBuf[514];
+    if (fb_media_ext_glob_to_regex(
+            reinterpret_cast<const uint8_t*>(mGlob.BeginReading()), gLen,
+            allowQ, stackBuf, sizeof(stackBuf), &outLen) == 0) {
+      escaped.Assign(reinterpret_cast<const char*>(stackBuf),
+                     static_cast<uint32_t>(outLen));
+    }
+  } else {
+    escaped.SetLength(static_cast<uint32_t>(maxOut));
+    if (fb_media_ext_glob_to_regex(
+            reinterpret_cast<const uint8_t*>(mGlob.BeginReading()), gLen,
+            allowQ, reinterpret_cast<uint8_t*>(escaped.BeginWriting()), maxOut,
+            &outLen) == 0) {
+      escaped.Truncate(static_cast<uint32_t>(outLen));
+    } else {
+      escaped.Truncate();
+    }
+  }
+#else
   // Check for a literal match with no glob metacharacters.
   auto index = mGlob.FindCharInSet(aAllowQuestion ? "*?" : "*");
   if (index < 0) {
@@ -838,6 +903,7 @@ MatchGlobCore::MatchGlobCore(const nsACString& aGlob, bool aAllowQuestion,
   }
 
   escaped.Append('$');
+#endif
 
   mRegExp = RustRegex(escaped);
   if (!mRegExp) {
@@ -851,10 +917,26 @@ bool MatchGlobCore::Matches(const nsACString& aString) const {
   }
 
   if (mIsPrefix) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_media_ext_glob_prefix_match(
+               reinterpret_cast<const uint8_t*>(mPathLiteral.BeginReading()),
+               static_cast<uint64_t>(mPathLiteral.Length()),
+               reinterpret_cast<const uint8_t*>(aString.BeginReading()),
+               static_cast<uint64_t>(aString.Length())) == 1;
+#else
     return mPathLiteral == StringHead(aString, mPathLiteral.Length());
+#endif
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_ext_glob_exact_match(
+             reinterpret_cast<const uint8_t*>(mPathLiteral.BeginReading()),
+             static_cast<uint64_t>(mPathLiteral.Length()),
+             reinterpret_cast<const uint8_t*>(aString.BeginReading()),
+             static_cast<uint64_t>(aString.Length())) == 1;
+#else
   return mPathLiteral == aString;
+#endif
 }
 
 /*****************************************************************************

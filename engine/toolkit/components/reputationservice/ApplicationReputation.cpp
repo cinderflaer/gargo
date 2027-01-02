@@ -56,6 +56,9 @@
 #include "nsIRedirectHistoryEntry.h"
 
 #include "ApplicationReputationTelemetryUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using mozilla::BasePrincipal;
 using mozilla::OriginAttributes;
@@ -938,10 +941,21 @@ static const char* GetFileExt(const nsACString& aFilename,
                               const char* const aFileExtensions[],
                               const size_t aLength) {
   for (size_t i = 0; i < aLength; ++i) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const char* ext = aFileExtensions[i];
+    if (fb_media_rep_ends_with_ci(
+            reinterpret_cast<const uint8_t*>(aFilename.BeginReading()),
+            static_cast<uint64_t>(aFilename.Length()),
+            reinterpret_cast<const uint8_t*>(ext),
+            static_cast<uint64_t>(strlen(ext))) == 1) {
+      return ext;
+    }
+#else
     if (StringEndsWith(aFilename, nsDependentCString(aFileExtensions[i]),
                        nsCaseInsensitiveCStringComparator)) {
       return aFileExtensions[i];
     }
+#endif
   }
   return nullptr;
 }
@@ -979,6 +993,20 @@ ClientDownloadRequest::DownloadType PendingLookup::GetDownloadType(
     const nsACString& aFilename) {
   MOZ_ASSERT(IsBinary(aFilename));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_media_rep_download_type(
+      reinterpret_cast<const uint8_t*>(aFilename.BeginReading()),
+      static_cast<uint64_t>(aFilename.Length()))) {
+    case 1:
+      return ClientDownloadRequest::ZIPPED_EXECUTABLE;
+    case 2:
+      return ClientDownloadRequest::ANDROID_APK;
+    case 3:
+      return ClientDownloadRequest::MAC_EXECUTABLE;
+    default:
+      return ClientDownloadRequest::WIN_EXECUTABLE;
+  }
+#else
   // Extensions are matched case-insensitively, so compare against a lowercased
   // copy of the filename.
   nsAutoCString fileName(aFilename);
@@ -1019,6 +1047,7 @@ ClientDownloadRequest::DownloadType PendingLookup::GetDownloadType(
   }
 
   return ClientDownloadRequest::WIN_EXECUTABLE;  // default to Windows binaries
+#endif
 }
 
 nsresult PendingLookup::LookupNext() {
@@ -1337,6 +1366,15 @@ nsresult PendingLookup::GetSpecHash(nsACString& aSpec,
 
   // This needs to match HexEncode() in Chrome's
   // src/base/strings/string_number_conversions.cc
+#ifdef MOZ_FIREBLOOD_GECKO
+  const size_t binLen = binaryHash.Length();
+  hexEncodedHash.SetLength(2 * binLen);
+  fb_media_uc_bytes_to_hex(
+      reinterpret_cast<const uint8_t*>(binaryHash.BeginReading()),
+      static_cast<uint64_t>(binLen),
+      reinterpret_cast<uint8_t*>(hexEncodedHash.BeginWriting()),
+      static_cast<uint64_t>(2 * binLen));
+#else
   static const char* const hex = "0123456789ABCDEF";
   hexEncodedHash.SetCapacity(2 * binaryHash.Length());
   for (size_t i = 0; i < binaryHash.Length(); ++i) {
@@ -1344,6 +1382,7 @@ nsresult PendingLookup::GetSpecHash(nsACString& aSpec,
     hexEncodedHash.Append(hex[(c >> 4) & 0x0F]);
     hexEncodedHash.Append(hex[c & 0x0F]);
   }
+#endif
 
   return NS_OK;
 }

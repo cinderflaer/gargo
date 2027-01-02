@@ -1451,6 +1451,15 @@ SHA256HexFunction::OnFunctionCall(mozIStorageValueArray* aArguments,
   NS_ENSURE_SUCCESS(rv, rv);
 
   // Convert to HEX.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const size_t binLen = binaryHash.Length();
+  hashString.SetLength(2 * binLen);
+  fb_media_places_bytes_to_hex_lower(
+      reinterpret_cast<const uint8_t*>(binaryHash.BeginReading()),
+      static_cast<uint64_t>(binLen),
+      reinterpret_cast<uint8_t*>(hashString.BeginWriting()),
+      static_cast<uint64_t>(2 * binLen));
+#else
   static const char* const hex = "0123456789abcdef";
   hashString.SetCapacity(2 * binaryHash.Length());
   for (size_t i = 0; i < binaryHash.Length(); ++i) {
@@ -1458,6 +1467,7 @@ SHA256HexFunction::OnFunctionCall(mozIStorageValueArray* aArguments,
     hashString.Append(hex[(c >> 4) & 0x0F]);
     hashString.Append(hex[c & 0x0F]);
   }
+#endif
 
   RefPtr<nsVariant> result = new nsVariant();
   result->SetAsACString(hashString);
