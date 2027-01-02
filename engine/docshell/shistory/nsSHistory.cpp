@@ -446,7 +446,11 @@ void nsSHistory::UpdatePrefs() {
                       &sHistoryMaxTotalViewers);
   // If the pref is negative, that means we calculate how many viewers
   // we think we should cache, based on total memory
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_shi3_is_max_viewers_neg(sHistoryMaxTotalViewers)) {
+#else
   if (sHistoryMaxTotalViewers < 0) {
+#endif
     sHistoryMaxTotalViewers = CalcMaxTotalViewers();
   }
 }
@@ -459,7 +463,12 @@ nsresult nsSHistory::Startup() {
   // session history size to less than the default value.
   int32_t defaultHistoryMaxSize =
       Preferences::GetInt(PREF_SHISTORY_SIZE, 50, PrefValueKind::Default);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_shi3_is_update_max_below_default(gHistoryMaxSize,
+                                                defaultHistoryMaxSize)) {
+#else
   if (gHistoryMaxSize < defaultHistoryMaxSize) {
+#endif
     gHistoryMaxSize = defaultHistoryMaxSize;
   }
 
@@ -598,7 +607,12 @@ nsresult nsSHistory::CloneAndReplaceChild(SessionHistoryEntry* aEntry,
   dest->SetIsSubFrame(true);
 
   RefPtr<SessionHistoryEntry> shEntry(dest->GetAsSessionHistoryEntry());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_shi3_is_clone_or_children(srcID, cloneID,
+                                         data->cloneChildren ? 1 : 0)) {
+#else
   if (srcID != cloneID || data->cloneChildren) {
+#endif
     // Walk the children
     CloneAndReplaceData childData(cloneID, replaceEntry, data->cloneChildren,
                                   shEntry);
@@ -607,7 +621,11 @@ nsresult nsSHistory::CloneAndReplaceChild(SessionHistoryEntry* aEntry,
     NS_ENSURE_SUCCESS(rv, rv);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_shi3_is_swap_clone_child(srcID, cloneID, aOwnerBC ? 1 : 0)) {
+#else
   if (srcID != cloneID && aOwnerBC) {
+#endif
     nsSHistory::HandleEntriesToSwapInDocShell(aOwnerBC, aEntry, shEntry);
   }
 
@@ -826,7 +844,11 @@ nsSHistory::AddNestedSHEntry(nsISHEntry* aOldEntry, nsISHEntry* aNewEntry,
    */
   nsCOMPtr<nsISHEntry> currentHE;
   int32_t index = mIndex;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_shi3_is_nested_index_neg(index)) {
+#else
   if (index < 0) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -860,7 +882,12 @@ nsresult nsSHistory::SetChildHistoryEntry(SessionHistoryEntry* aEntry,
                                           BrowsingContext* aBC,
                                           int32_t aEntryIndex, void* aData) {
   SwapEntriesData* data = static_cast<SwapEntriesData*>(aData);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_shi3_is_skip_child_bc(aBC ? 1 : 0,
+                                     aBC == data->ignoreBC ? 1 : 0)) {
+#else
   if (!aBC || aBC == data->ignoreBC) {
+#endif
     return NS_OK;
   }
 
@@ -879,7 +906,11 @@ nsresult nsSHistory::SetChildHistoryEntry(SessionHistoryEntry* aEntry,
     // First look at the given index, since this is the common case.
     RefPtr<SessionHistoryEntry> entry;
     data->destTreeParent->GetChildAt(aEntryIndex, getter_AddRefs(entry));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (entry && fb_media_shi3_is_id_match_u32(entry->GetID(), targetID)) {
+#else
     if (entry && entry->GetID() == targetID) {
+#endif
       destEntry.swap(entry);
     } else {
       int32_t childCount;
@@ -934,7 +965,12 @@ nsSHistory::AddToRootSessionHistory(bool aCloneChildren, nsISHEntry* aOSHE,
 
   // If we need to clone our children onto the new session
   // history entry, do so now.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_shi3_is_clone_children_entry(aCloneChildren ? 1 : 0,
+                                            aOSHE ? 1 : 0)) {
+#else
   if (aCloneChildren && aOSHE) {
+#endif
     uint32_t cloneID = aOSHE->GetID();
     RefPtr<SessionHistoryEntry> newEntry;
     nsSHistory::CloneAndReplace(aOSHE->GetAsSessionHistoryEntry(), aRootBC,
@@ -952,7 +988,11 @@ nsSHistory::AddToRootSessionHistory(bool aCloneChildren, nsISHEntry* aOSHE,
     int32_t index = GetTargetIndexForHistoryOperation();
 
     // Replace the current entry with the new entry
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_shi3_is_replace_idx_valid(index)) {
+#else
     if (index >= 0) {
+#endif
       rv = ReplaceEntry(index, entry);
     } else {
       // If we're trying to replace an inexistant shistory entry, append.
@@ -983,7 +1023,12 @@ nsSHistory::AddEntry(nsISHEntry* aSHEntry) {
   auto* shEntry = aSHEntry->GetAsSessionHistoryEntry();
 
   nsCOMPtr<nsISHistory> shistoryOfEntry = shEntry->GetShistory();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_shi3_is_other_shistory(shistoryOfEntry ? 1 : 0,
+                                      shistoryOfEntry == this ? 1 : 0)) {
+#else
   if (shistoryOfEntry && shistoryOfEntry != this) {
+#endif
     NS_WARNING(
         "The entry has been associated to another nsISHistory instance. "
         "Try nsISHEntry.clone() and nsISHEntry.abandonBFCacheEntry() "
@@ -1014,7 +1059,11 @@ nsSHistory::AddEntry(nsISHEntry* aSHEntry) {
   }
   SHistoryChangeNotifier change(this);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t truncating = fb_media_shi3_trunc_count(Length(), mIndex);
+#else
   int32_t truncating = Length() - 1 - mIndex;
+#endif
   if (truncating > 0) {
     NotifyListeners(mListeners,
                     [truncating](auto l) { l->OnHistoryTruncate(truncating); });
@@ -1035,7 +1084,11 @@ nsSHistory::AddEntry(nsISHEntry* aSHEntry) {
   }
 
   // Purge History list if it is too long
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_shi3_is_purge_needed(gHistoryMaxSize, Length())) {
+#else
   if (gHistoryMaxSize >= 0 && Length() > gHistoryMaxSize) {
+#endif
     PurgeHistory(Length() - gHistoryMaxSize);
   }
 
@@ -1071,7 +1124,11 @@ nsSHistory::GetIndex(int32_t* aResult) {
 
 NS_IMETHODIMP
 nsSHistory::SetIndex(int32_t aIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_shi3_is_idx_oob(aIndex, Length())) {
+#else
   if (aIndex < 0 || aIndex >= Length()) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -1089,7 +1146,11 @@ nsSHistory::GetRequestedIndex(int32_t* aResult) {
 
 NS_IMETHODIMP_(void)
 nsSHistory::InternalSetRequestedIndex(int32_t aRequestedIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_media_shi3_is_req_idx_valid(aRequestedIndex, Length()) != 0);
+#else
   MOZ_ASSERT(aRequestedIndex >= -1 && aRequestedIndex < Length());
+#endif
   mRequestedIndex = aRequestedIndex;
 }
 
@@ -1235,7 +1296,11 @@ static void ClearEntries(SessionHistoryEntry* aEntry) {
 
 NS_IMETHODIMP
 nsSHistory::PurgeHistory(int32_t aNumEntries) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_shi3_is_purge_args_invalid(Length(), aNumEntries)) {
+#else
   if (Length() <= 0 || aNumEntries <= 0) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -1254,7 +1319,11 @@ nsSHistory::PurgeHistory(int32_t aNumEntries) {
   // (mEntries[aNumEntries]) as being created as the result of a load
   // (so contributing one to their BCHistoryLength).
   nsTHashMap<nsIDHashKey, SessionHistoryEntry*> docshellIDToEntry;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_shi3_is_has_remaining_after_purge(aNumEntries, Length())) {
+#else
   if (aNumEntries != Length()) {
+#endif
     MarkAsInitialEntry(mEntries[aNumEntries], docshellIDToEntry);
   }
 
@@ -1366,7 +1435,13 @@ nsSHistory::NotifyOnHistoryReload(bool* aCanReload) {
 
   NotifyListeners(mListeners, [aCanReload](auto listener) {
     bool retval = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_shi3_is_reload_cancel(
+            NS_SUCCEEDED(listener->OnHistoryReload(&retval)) ? 1 : 0,
+            retval ? 1 : 0)) {
+#else
     if (NS_SUCCEEDED(listener->OnHistoryReload(&retval)) && !retval) {
+#endif
       *aCanReload = false;
     }
   });
@@ -1398,7 +1473,11 @@ nsSHistory::EvictDocumentViewersOrReplaceEntry(nsISHEntry* aNewSHEntry,
   if (!aReplace) {
     int32_t curIndex;
     GetIndex(&curIndex);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_shi3_is_evict_idx_valid(curIndex)) {
+#else
     if (curIndex > -1) {
+#endif
       EvictOutOfRangeDocumentViewers(curIndex);
     }
   } else {
@@ -1430,8 +1509,14 @@ nsSHistory::EvictAllDocumentViewers() {
 // https://drafts.csswg.org/css-view-transitions-2/#navigation-can-trigger-a-cross-document-view-transition
 static const mozilla::dom::SessionHistoryInfo* TraversalViewTransitionTarget(
     SessionHistoryEntry* aCurrent, SessionHistoryEntry* aTarget) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_shi3_is_vt_disabled_or_null(
+          StaticPrefs::dom_viewTransitions_cross_document_enabled() ? 1 : 0,
+          aCurrent ? 1 : 0, aTarget ? 1 : 0)) {
+#else
   if (!StaticPrefs::dom_viewTransitions_cross_document_enabled() || !aCurrent ||
       !aTarget) {
+#endif
     return nullptr;
   }
   nsCOMPtr<nsIURI> fromURI = aCurrent->Info().GetResultPrincipalURI();
@@ -1455,8 +1540,15 @@ static bool CanRestoreFrameLoader(nsFrameLoader* aFrameLoader) {
     return true;
   }
   BrowserParent* browserParent = aFrameLoader->GetBrowserParent();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_shi3_is_can_restore_remote(
+             browserParent ? 1 : 0,
+             (browserParent && browserParent->CanSend()) ? 1 : 0,
+             (browserParent && browserParent->IsDestroyed()) ? 1 : 0) != 0;
+#else
   return browserParent && browserParent->CanSend() &&
          !browserParent->IsDestroyed();
+#endif
 }
 
 MOZ_CAN_RUN_SCRIPT
@@ -1478,8 +1570,15 @@ static void FinishRestore(CanonicalBrowsingContext* aBrowsingContext,
 
   nsCOMPtr<nsFrameLoaderOwner> frameLoaderOwner =
       do_QueryInterface(aBrowsingContext->GetEmbedderElement());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_shi3_is_finish_restore_ok(
+          frameLoaderOwner ? 1 : 0,
+          aFrameLoader->GetMaybePendingBrowsingContext() ? 1 : 0,
+          CanRestoreFrameLoader(aFrameLoader) ? 1 : 0, indexOfHistoryLoad)) {
+#else
   if (frameLoaderOwner && aFrameLoader->GetMaybePendingBrowsingContext() &&
       CanRestoreFrameLoader(aFrameLoader) && indexOfHistoryLoad >= 0) {
+#endif
     WindowGlobalParent* previousWindowGlobal =
         aBrowsingContext->GetCurrentWindowGlobal();
     nsCOMPtr<nsIPrincipal> previousDocumentPrincipal =
@@ -1498,6 +1597,17 @@ static void FinishRestore(CanonicalBrowsingContext* aBrowsingContext,
       nsCOMPtr<nsIRequest> request = MakeAndAddRef<RemoteWebProgressRequest>(
           nextURI, nextOriginalURI ? nextOriginalURI : nextURI,
           ""_ns /* aMatchedList */);
+#ifdef MOZ_FIREBLOOD_GECKO
+      webProgress->OnStateChange(
+          webProgress, request,
+          fb_media_shi3_restore_state_flags(
+              nsIWebProgressListener::STATE_START,
+              nsIWebProgressListener::STATE_IS_DOCUMENT,
+              nsIWebProgressListener::STATE_IS_REQUEST,
+              nsIWebProgressListener::STATE_IS_WINDOW,
+              nsIWebProgressListener::STATE_IS_NETWORK),
+          NS_OK);
+#else
       webProgress->OnStateChange(webProgress, request,
                                  nsIWebProgressListener::STATE_START |
                                      nsIWebProgressListener::STATE_IS_DOCUMENT |
@@ -1505,6 +1615,7 @@ static void FinishRestore(CanonicalBrowsingContext* aBrowsingContext,
                                      nsIWebProgressListener::STATE_IS_WINDOW |
                                      nsIWebProgressListener::STATE_IS_NETWORK,
                                  NS_OK);
+#endif
     }
 
     RefPtr<CanonicalBrowsingContext> loadingBC =
@@ -1588,7 +1699,12 @@ static void FinishRestore(CanonicalBrowsingContext* aBrowsingContext,
 
     // The old page can't be stored in the bfcache,
     // destroy the nsFrameLoader.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_shi3_is_destroy_old_fl(aCanSave ? 1 : 0,
+                                        currentFrameLoader ? 1 : 0)) {
+#else
     if (!aCanSave && currentFrameLoader) {
+#endif
       currentFrameLoader->Destroy();
     }
 
@@ -1672,16 +1788,33 @@ static void FinishRestoreMaybeDeferred(
                  MOZ_CAN_RUN_SCRIPT_BOUNDARY_LAMBDA {
                    // Script ran during the round trip and can have replaced
                    // or discarded bc.
+#ifdef MOZ_FIREBLOOD_GECKO
+                   if (fb_media_shi3_is_bc_gone(bc->IsReplaced() ? 1 : 0,
+                                                bc->IsDiscarded() ? 1 : 0)) {
+#else
                    if (bc->IsReplaced() || bc->IsDiscarded()) {
+#endif
                      return;
                    }
                    // The pageswap handler ran in between and can have made
                    // the page ineligible for BFCache.
+#ifdef MOZ_FIREBLOOD_GECKO
+                   FinishRestore(
+                       bc, loadState, entry, frameLoader,
+                       aCanSave && bc->AllowedInBFCache(Nothing(), nullptr),
+                       /* aPageSwapFired = */ true,
+                       fb_media_shi3_is_vt_captured(
+                           aValue.IsResolve() ? 1 : 0,
+                           (aValue.IsResolve() && aValue.ResolveValue()) ? 1
+                                                                         : 0) !=
+                           0);
+#else
                    FinishRestore(
                        bc, loadState, entry, frameLoader,
                        aCanSave && bc->AllowedInBFCache(Nothing(), nullptr),
                        /* aPageSwapFired = */ true,
                        aValue.IsResolve() && aValue.ResolveValue());
+#endif
                  });
 }
 
@@ -1699,8 +1832,15 @@ static bool MaybeLoadBFCache(const nsSHistory::LoadEntryResult& aLoadEntry) {
   if (frameLoader && canonicalBC->Group()->Toplevels().Length() == 1 &&
       (!currentShe || (she->SharedInfo() != currentShe->SharedInfo() &&
                        !currentShe->GetFrameLoader()))) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    bool canSave =
+        fb_media_shi3_is_bfcache_eligible_save(
+            (!currentShe || currentShe->GetSaveLayoutStateFlag()) ? 1 : 0,
+            canonicalBC->AllowedInBFCache(Nothing(), nullptr) ? 1 : 0) != 0;
+#else
     bool canSave = (!currentShe || currentShe->GetSaveLayoutStateFlag()) &&
                    canonicalBC->AllowedInBFCache(Nothing(), nullptr);
+#endif
 
     MOZ_LOG(gSHIPBFCacheLog, LogLevel::Debug,
             ("nsSHistory::LoadURIOrBFCache "
@@ -1760,7 +1900,13 @@ static bool MaybeLoadBFCache(const nsSHistory::LoadEntryResult& aLoadEntry) {
 
 /* static */
 void nsSHistory::LoadURIOrBFCache(const LoadEntryResult& aLoadEntry) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_shi3_is_load_bfcache_enabled(
+          mozilla::BFCacheInParent() ? 1 : 0,
+          aLoadEntry.mBrowsingContext->IsTop() ? 1 : 0)) {
+#else
   if (mozilla::BFCacheInParent() && aLoadEntry.mBrowsingContext->IsTop()) {
+#endif
     if (MaybeLoadBFCache(aLoadEntry)) {
       return;
     }
@@ -1788,8 +1934,15 @@ bool nsSHistory::MaybeCheckUnloadingIsCanceled(
     std::function<void(nsTArray<nsSHistory::LoadEntryResult>&,
                        nsIDocumentViewer::PermitUnloadResult)>&& aResolver) {
   // Step 4
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_shi3_is_unload_check_skip(
+          aTraversable ? 1 : 0,
+          (aTraversable && aTraversable->IsTop()) ? 1 : 0,
+          aLoadResults.Length() ? 1 : 0, Navigation::IsAPIEnabled() ? 1 : 0)) {
+#else
   if (!aTraversable || !aTraversable->IsTop() || !aLoadResults.Length() ||
       !Navigation::IsAPIEnabled()) {
+#endif
     return false;
   }
 
@@ -1800,8 +1953,17 @@ bool nsSHistory::MaybeCheckUnloadingIsCanceled(
   // An efficiency trick. We've set this flag on the window context if we've
   // seen a "navigate" and/or a "beforeunload" handler set. If not we know we
   // can skip this.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_shi3_is_wgp_skip_unload(
+          windowGlobalParent ? 1 : 0,
+          (windowGlobalParent && windowGlobalParent->NeedsBeforeUnload()) ? 1
+                                                                          : 0,
+          (windowGlobalParent && windowGlobalParent->GetNeedsTraverse()) ? 1
+                                                                         : 0)) {
+#else
   if (!windowGlobalParent || (!windowGlobalParent->NeedsBeforeUnload() &&
                               !windowGlobalParent->GetNeedsTraverse())) {
+#endif
     return false;
   }
 
@@ -1824,8 +1986,14 @@ bool nsSHistory::MaybeCheckUnloadingIsCanceled(
       traversable->GetActiveSessionHistoryEntry();
 
   // Step 4.3, but the actual checks in the spec.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!currentEntry || !targetEntry ||
+      fb_media_shi3_is_same_entry_id_u32(currentEntry->GetID(),
+                                         targetEntry->GetID())) {
+#else
   if (!currentEntry || !targetEntry ||
       currentEntry->GetID() == targetEntry->GetID()) {
+#endif
     return false;
   }
 
@@ -1850,9 +2018,16 @@ bool nsSHistory::MaybeCheckUnloadingIsCanceled(
   // * different from the current entry
   // * cross document from the current entry
   // * have beforeunload handlers
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool needsBeforeUnload =
+      fb_media_shi3_is_needs_before_unload(
+          windowGlobalParent->NeedsBeforeUnload() ? 1 : 0,
+          currentEntry->SharedInfo() != targetEntry->SharedInfo() ? 1 : 0) != 0;
+#else
   bool needsBeforeUnload =
       windowGlobalParent->NeedsBeforeUnload() &&
       currentEntry->SharedInfo() != targetEntry->SharedInfo();
+#endif
 
   // Step 4.3.3 isn't needed since that's what PermitUnloadChildNavigables
   // achieves by skipping top level navigable.
@@ -1877,7 +2052,14 @@ bool nsSHistory::MaybeCheckUnloadingIsCanceled(
        traversableId = traversable->Id(),
        contentParent = RefPtr{traversable->GetContentParent()}](
           nsIDocumentViewer::PermitUnloadResult aResult) mutable {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_media_shi3_is_permit_canceled(
+                static_cast<int32_t>(aResult),
+                static_cast<int32_t>(
+                    nsIDocumentViewer::PermitUnloadResult::eContinue))) {
+#else
         if (aResult != nsIDocumentViewer::PermitUnloadResult::eContinue) {
+#endif
           loadResults.RemoveElementsBy(
               [id = traversableId](const auto& result) {
                 return result.mBrowsingContext->Id() == id;
@@ -1962,8 +2144,17 @@ void nsSHistory::LoadURIs(const nsTArray<LoadEntryResult>& aLoadResults,
                   //      reject the finished promise for apiMethodTracker with
                   //      a new "AbortError" DOMException created in
                   //      navigation's relevant realm.
+#ifdef MOZ_FIREBLOOD_GECKO
+                  if (fb_media_shi3_is_canceled_by_evt(
+                          static_cast<int32_t>(aResult),
+                          static_cast<int32_t>(
+                              nsIDocumentViewer::eCanceledByBeforeUnload),
+                          static_cast<int32_t>(
+                              nsIDocumentViewer::eCanceledByNavigate))) {
+#else
                   if (aResult == nsIDocumentViewer::eCanceledByBeforeUnload ||
                       aResult == nsIDocumentViewer::eCanceledByNavigate) {
+#endif
                     return aResolver(nsresult::NS_ERROR_DOM_ABORT_ERR);
                   }
 
@@ -2153,19 +2344,31 @@ class EntryAndDistance {
 
   bool operator<(const EntryAndDistance& aOther) const {
     // Compare distances first, and fall back to last-accessed times.
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_media_shi3_is_entry_dist_lt(this->mDistance, this->mLastTouched,
+                                          aOther.mDistance,
+                                          aOther.mLastTouched) != 0;
+#else
     if (aOther.mDistance != this->mDistance) {
       return this->mDistance < aOther.mDistance;
     }
 
     return this->mLastTouched < aOther.mLastTouched;
+#endif
   }
 
   bool operator==(const EntryAndDistance& aOther) const {
     // This is a little silly; we need == so the default comaprator can be
     // instantiated, but this function is never actually called when we sort
     // the list of EntryAndDistance objects.
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_media_shi3_is_entry_dist_eq(this->mDistance, this->mLastTouched,
+                                          aOther.mDistance,
+                                          aOther.mLastTouched) != 0;
+#else
     return aOther.mDistance == this->mDistance &&
            aOther.mLastTouched == this->mLastTouched;
+#endif
   }
 
   RefPtr<nsSHistory> mSHistory;
@@ -2242,7 +2445,12 @@ void nsSHistory::GloballyEvictDocumentViewers() {
 
   // We now have collected all cached content viewers.  First check that we
   // have enough that we actually need to evict some.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_shi3_is_global_evict_skip(static_cast<int32_t>(entries.Length()),
+                                         sHistoryMaxTotalViewers)) {
+#else
   if ((int32_t)entries.Length() <= sHistoryMaxTotalViewers) {
+#endif
     return;
   }
 
@@ -2298,7 +2506,12 @@ nsSHistory::EvictExpiredDocumentViewerForEntry(
 NS_IMETHODIMP_(void)
 nsSHistory::AddToExpirationTracker(SHEntrySharedParentState* aEntry) {
   RefPtr<SHEntrySharedParentState> entry = aEntry;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_shi3_is_tracker_missing(mHistoryTracker ? 1 : 0,
+                                       entry ? 1 : 0)) {
+#else
   if (!mHistoryTracker || !entry) {
+#endif
     return;
   }
 
@@ -2377,12 +2590,23 @@ bool RemoveChildEntries(nsISHistory* aHistory, int32_t aIndex,
 }
 
 bool IsSameTree(SessionHistoryEntry* aEntry1, SessionHistoryEntry* aEntry2) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t nullCase =
+      fb_media_shi3_is_same_tree_null_check(aEntry1 ? 1 : 0, aEntry2 ? 1 : 0);
+  if (nullCase == 1) {
+    return true;
+  }
+  if (nullCase == 2) {
+    return false;
+  }
+#else
   if (!aEntry1 && !aEntry2) {
     return true;
   }
   if ((!aEntry1 && aEntry2) || (aEntry1 && !aEntry2)) {
     return false;
   }
+#endif
   uint32_t id1 = aEntry1->GetID();
   uint32_t id2 = aEntry2->GetID();
   if (id1 != id2) {
@@ -2392,7 +2616,11 @@ bool IsSameTree(SessionHistoryEntry* aEntry1, SessionHistoryEntry* aEntry2) {
   int32_t count1 = aEntry1->GetChildCount();
   int32_t count2 = aEntry2->GetChildCount();
   // We allow null entries in the end of the child list.
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t count = fb_media_shi3_max_child_count(count1, count2);
+#else
   int32_t count = std::max(count1, count2);
+#endif
   for (int32_t i = 0; i < count; ++i) {
     RefPtr<SessionHistoryEntry> child1, child2;
     aEntry1->GetChildAt(i, getter_AddRefs(child1));
@@ -2411,7 +2639,12 @@ bool nsSHistory::RemoveDuplicate(int32_t aIndex, bool aKeepNext) {
                "If we're removing index 0 we must be keeping the next");
   NS_ASSERTION(aIndex != mIndex, "Shouldn't remove mIndex!");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t compareIndex =
+      fb_media_shi3_dup_compare_index(aIndex, aKeepNext ? 1 : 0);
+#else
   int32_t compareIndex = aKeepNext ? aIndex + 1 : aIndex - 1;
+#endif
 
   RefPtr<SessionHistoryEntry> root1 = mEntries.SafeElementAt(aIndex, nullptr);
   RefPtr<SessionHistoryEntry> root2 =
@@ -2440,7 +2673,11 @@ bool nsSHistory::RemoveDuplicate(int32_t aIndex, bool aKeepNext) {
     //}
 
     // Adjust our indices to reflect the removed entry.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_shi3_is_dec_idx_after_remove(mIndex, aIndex)) {
+#else
     if (mIndex > aIndex) {
+#endif
       mIndex = mIndex - 1;
     }
 
@@ -2456,7 +2693,12 @@ bool nsSHistory::RemoveDuplicate(int32_t aIndex, bool aKeepNext) {
     // because either they're strictly greater than aIndex which is at least
     // zero, or they are equal to aIndex in which case aKeepNext must be true
     // if aIndex is zero.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_shi3_is_dup_dec_req_idx(mRequestedIndex, aIndex,
+                                         aKeepNext ? 1 : 0)) {
+#else
     if (mRequestedIndex > aIndex || (mRequestedIndex == aIndex && !aKeepNext)) {
+#endif
       mRequestedIndex = mRequestedIndex - 1;
     }
 
@@ -2501,6 +2743,14 @@ void nsSHistory::RemoveEntries(nsTArray<nsID>& aIDs, int32_t aStartIndex,
 
 uint32_t nsSHistory::PrepareReloadEntry(nsISHEntry* aEntry,
                                         uint32_t aReloadFlags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t loadType = fb_media_shi3_reload_load_type(
+      aReloadFlags, nsIWebNavigation::LOAD_FLAGS_BYPASS_PROXY,
+      nsIWebNavigation::LOAD_FLAGS_BYPASS_CACHE,
+      nsIWebNavigation::LOAD_FLAGS_CHARSET_CHANGE,
+      LOAD_RELOAD_BYPASS_PROXY_AND_CACHE, LOAD_RELOAD_BYPASS_PROXY,
+      LOAD_RELOAD_BYPASS_CACHE, LOAD_RELOAD_CHARSET_CHANGE, LOAD_RELOAD_NORMAL);
+#else
   uint32_t loadType;
   if (aReloadFlags & nsIWebNavigation::LOAD_FLAGS_BYPASS_PROXY &&
       aReloadFlags & nsIWebNavigation::LOAD_FLAGS_BYPASS_CACHE) {
@@ -2514,6 +2764,7 @@ uint32_t nsSHistory::PrepareReloadEntry(nsISHEntry* aEntry,
   } else {
     loadType = LOAD_RELOAD_NORMAL;
   }
+#endif
   aEntry->SetLoadType(loadType);
   if (IsForceReloadType(loadType)) {
     RemoveFrameEntries(aEntry);
@@ -2558,7 +2809,11 @@ nsSHistory::UpdateIndex() {
   SHistoryChangeNotifier change(this);
 
   // Update the actual index with the right value.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_shi3_is_update_idx_needed(mIndex, mRequestedIndex)) {
+#else
   if (mIndex != mRequestedIndex && mRequestedIndex != -1) {
+#endif
     mIndex = mRequestedIndex;
   }
 
@@ -2580,8 +2835,16 @@ nsSHistory::GotoIndex(int32_t aIndex, bool aUserActivation) {
 
 NS_IMETHODIMP_(void)
 nsSHistory::EnsureCorrectEntryAtCurrIndex(nsISHEntry* aEntry) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int index = fb_media_shi3_curr_index_select(mRequestedIndex, mIndex);
+  if (fb_media_shi3_is_ensure_replace(index,
+                                      (index > -1 && mEntries[index] != aEntry)
+                                          ? 1
+                                          : 0)) {
+#else
   int index = mRequestedIndex == -1 ? mIndex : mRequestedIndex;
   if (index > -1 && (mEntries[index] != aEntry)) {
+#endif
     ReplaceEntry(index, aEntry->GetAsSessionHistoryEntry());
   }
 }
@@ -2609,7 +2872,11 @@ NS_IMETHODIMP
 nsSHistory::CanGoBackFromEntryAtIndex(int32_t aIndex, bool* aCanGoBack) {
   *aCanGoBack = false;
   if (!StaticPrefs::browser_navigation_requireUserInteraction()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    *aCanGoBack = fb_media_shi3_is_can_go_back_idx(aIndex) != 0;
+#else
     *aCanGoBack = aIndex > 0;
+#endif
     return NS_OK;
   }
 
@@ -2628,6 +2895,19 @@ nsresult nsSHistory::LoadNextPossibleEntry(
     uint32_t aHistCmd, nsTArray<LoadEntryResult>& aLoadResults,
     bool aLoadCurrentEntry, bool aUserActivation) {
   mRequestedIndex = -1;
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t dir = fb_media_shi3_next_possible_dir(aNewIndex, mIndex);
+  if (dir < 0) {
+    return LoadEntry(aSourceBrowsingContext, aNewIndex - 1, aLoadType, aHistCmd,
+                     aLoadResults,
+                     /*aSameEpoch*/ false, aLoadCurrentEntry, aUserActivation);
+  }
+  if (dir > 0) {
+    return LoadEntry(aSourceBrowsingContext, aNewIndex + 1, aLoadType, aHistCmd,
+                     aLoadResults,
+                     /*aSameEpoch*/ false, aLoadCurrentEntry, aUserActivation);
+  }
+#else
   if (aNewIndex < mIndex) {
     return LoadEntry(aSourceBrowsingContext, aNewIndex - 1, aLoadType, aHistCmd,
                      aLoadResults,
@@ -2638,6 +2918,7 @@ nsresult nsSHistory::LoadNextPossibleEntry(
                      aLoadResults,
                      /*aSameEpoch*/ false, aLoadCurrentEntry, aUserActivation);
   }
+#endif
   return NS_ERROR_FAILURE;
 }
 
@@ -2665,7 +2946,12 @@ nsresult nsSHistory::LoadEntry(BrowsingContext* aSourceBrowsingContext,
   }
 
   int32_t originalRequestedIndex = mRequestedIndex;
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t previousRequest =
+      fb_media_shi3_prev_request_idx(mRequestedIndex, mIndex);
+#else
   int32_t previousRequest = mRequestedIndex > -1 ? mRequestedIndex : mIndex;
+#endif
   int32_t requestedOffset = aIndex - previousRequest;
 
   // This is a normal local history navigation.
@@ -2933,7 +3219,11 @@ bool nsSHistory::ForEachDifferingEntry(
 
   bool differenceFound = false;
   // Check the IDs to verify if the pages are different.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_shi3_is_diff_entry_ids(prevID, nextID)) {
+#else
   if (prevID != nextID) {
+#endif
     aCallback(aNextEntry, aParent);
     // if it's not same doc, any potential children will just be unloaded
     // https://html.spec.whatwg.org/#get-all-navigables-whose-current-session-history-entry-will-change-or-reload
@@ -3139,5 +3429,9 @@ bool nsSHistory::ContainsEntry(SessionHistoryEntry* aEntry) {
   }
 
   nsCOMPtr rootEntry = GetRootSHEntry(aEntry);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_shi3_is_contains_entry_idx(GetIndexOfEntry(rootEntry)) != 0;
+#else
   return GetIndexOfEntry(rootEntry) != -1;
+#endif
 }
