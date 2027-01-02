@@ -4,6 +4,10 @@
 
 #include "IMEStateManager.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "IMEContentObserver.h"
 #include "mozilla/Attributes.h"
 #include "mozilla/AutoRestore.h"
@@ -2048,7 +2052,14 @@ static void GetInputMode(const IMEState& aState, const nsIContent& aContent,
   if (aState.IsEditable()) {
     aContent.AsElement()->GetAttr(nsGkAtoms::inputmode, aInputMode);
     if (aContent.IsHTMLElement(nsGkAtoms::input) &&
-        aInputMode.EqualsLiteral("mozAwesomebar")) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        fb_dom_ime_is_awesomebar_u16(
+            reinterpret_cast<const uint16_t*>(aInputMode.BeginReading()),
+            aInputMode.Length())
+#else
+        aInputMode.EqualsLiteral("mozAwesomebar")
+#endif
+    ) {
       if (!nsContentUtils::IsChromeDoc(aContent.OwnerDoc())) {
         // mozAwesomebar should be allowed only in chrome
         aInputMode.Truncate();

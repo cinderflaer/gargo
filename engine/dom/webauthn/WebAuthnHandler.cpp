@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/WebAuthnHandler.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "WebAuthnCoseIdentifiers.h"
 #include "WebAuthnEnumStrings.h"
 #include "WebAuthnTransportIdentifiers.h"
@@ -510,7 +514,14 @@ void WebAuthnHandler::GetAssertion(
 
     // Step 2 of Algorithm 3.1.2 of
     // https://fidoalliance.org/specs/fido-v2.0-id-20180227/fido-appid-and-facets-v2.0-id-20180227.html#determining-if-a-caller-s-facetid-is-authorized-for-an-appid
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (appId.IsEmpty() ||
+        fb_dom_webauthn_is_null_u8(
+            reinterpret_cast<const uint8_t*>(appId.BeginReading()),
+            appId.Length())) {
+#else
     if (appId.IsEmpty() || appId.EqualsLiteral("null")) {
+#endif
       auto* basePrin = BasePrincipal::Cast(principal);
       nsresult rv = basePrin->GetWebExposedOriginSerialization(appId);
       if (NS_FAILED(rv)) {

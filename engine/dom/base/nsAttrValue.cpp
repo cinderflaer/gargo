@@ -1955,7 +1955,13 @@ bool nsAttrValue::ParseColor(const nsAString& aString) {
     if (NS_HexToRGBA(withoutHash, nsHexColorType::NoAlpha, &color)) {
       return SetColorValue(color, aString);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_attr_is_transparent_u16(
+                 reinterpret_cast<const uint16_t*>(colorStr.BeginReading()),
+                 colorStr.Length())) {
+#else
   } else if (colorStr.LowerCaseEqualsLiteral("transparent")) {
+#endif
     return SetColorValue(NS_RGBA(0, 0, 0, 0), aString);
   } else {
     const NS_ConvertUTF16toUTF8 colorNameU8(colorStr);

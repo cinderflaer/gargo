@@ -8,6 +8,10 @@
 
 #include "nsINode.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <algorithm>
 
 #include "AccessCheck.h"
@@ -2904,7 +2908,13 @@ already_AddRefed<HTMLCollection> nsINode::GetElementsByAttributeNS(
   RefPtr<nsAtom> attrAtom(NS_Atomize(aAttribute));
 
   int32_t nameSpaceId = kNameSpaceID_Wildcard;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_dom_node_is_star_ns_u16(
+          reinterpret_cast<const uint16_t*>(aNamespaceURI.BeginReading()),
+          aNamespaceURI.Length())) {
+#else
   if (!aNamespaceURI.EqualsLiteral("*")) {
+#endif
     nsresult rv = nsNameSpaceManager::GetInstance()->RegisterNameSpace(
         aNamespaceURI, nameSpaceId);
     if (NS_FAILED(rv)) {

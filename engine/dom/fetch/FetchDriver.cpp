@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/FetchDriver.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <memory>
 
 #include "Fetch.h"
@@ -406,7 +410,13 @@ already_AddRefed<PreloaderBase> FetchDriver::FindPreload(nsIURI* aURI) {
   }
   nsAutoCString method;
   mRequest->GetMethod(method);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xhr_method_kind_u8(
+          reinterpret_cast<const uint8_t*>(method.BeginReading()),
+          method.Length()) != 1) {
+#else
   if (!method.EqualsLiteral("GET")) {
+#endif
     // Preload can only do GET, this also eliminates the case we do upload, so
     // no need to check if the request has any body to send out.
     return nullptr;
@@ -501,7 +511,13 @@ nsresult FetchDriver::HttpFetch(
   if (IsBlobURI(uri)) {
     nsAutoCString method;
     mRequest->GetMethod(method);
-    if (!method.EqualsLiteral("GET")) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xhr_method_kind_u8(
+          reinterpret_cast<const uint8_t*>(method.BeginReading()),
+          method.Length()) != 1) {
+#else
+  if (!method.EqualsLiteral("GET")) {
+#endif
       return NS_ERROR_DOM_NETWORK_ERR;
     }
   }
@@ -1095,7 +1111,13 @@ FetchDriver::OnStartRequest(nsIRequest* aRequest) MOZ_CAN_RUN_SCRIPT_BOUNDARY {
     if (rv == NS_BINDING_ABORTED && mObserver) {
       nsAutoCString reason;
       aRequest->GetCanceledReason(reason);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_xhr_is_nav_cancel_u8(
+              reinterpret_cast<const uint8_t*>(reason.BeginReading()),
+              reason.Length())) {
+#else
       if (reason.EqualsLiteral("navigation")) {
+#endif
         mObserver->SetAbortedByNavigation();
       }
     }
@@ -1142,8 +1164,16 @@ FetchDriver::OnStartRequest(nsIRequest* aRequest) MOZ_CAN_RUN_SCRIPT_BOUNDARY {
       if (!synthesizedByServiceWorker) {
         nsAutoCString protocolVersion;
         rv = httpChannel->GetProtocolVersion(protocolVersion);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (NS_SUCCEEDED(rv) &&
+            !fb_dom_fetch_is_h2_or_h3_u8(
+                reinterpret_cast<const uint8_t*>(
+                    protocolVersion.BeginReading()),
+                protocolVersion.Length())) {
+#else
         if (NS_SUCCEEDED(rv) && !protocolVersion.EqualsLiteral("h2") &&
             !protocolVersion.EqualsLiteral("h3")) {
+#endif
           FailWithNetworkError(NS_ERROR_DOM_NETWORK_ERR);
           return NS_ERROR_DOM_NETWORK_ERR;
         }
@@ -1310,7 +1340,13 @@ FetchDriver::OnStartRequest(nsIRequest* aRequest) MOZ_CAN_RUN_SCRIPT_BOUNDARY {
   // Fetch spec Main Fetch step 21: ignore body for head/connect methods.
   nsAutoCString method;
   mRequest->GetMethod(method);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t fdMethodKind = fb_dom_xhr_method_kind_u8(
+      reinterpret_cast<const uint8_t*>(method.BeginReading()), method.Length());
+  if (fdMethodKind != 2 && fdMethodKind != 4) {
+#else
   if (!(method.EqualsLiteral("HEAD") || method.EqualsLiteral("CONNECT"))) {
+#endif
     // We open a pipe so that we can immediately set the pipe's read end as the
     // response's body. Setting the segment size to UINT32_MAX means that the
     // pipe has infinite space. The nsIChannel will continue to buffer data in

@@ -9,6 +9,10 @@
 
 #include "nsFrameLoader.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "BrowserParent.h"
 #include "ContentParent.h"
 #include "InProcessBrowserChildMessageManager.h"
@@ -1033,7 +1037,13 @@ bool nsFrameLoader::Show(nsSubDocumentFrame* aFrame) {
       nsAutoString designMode;
       htmlDoc->GetDesignMode(designMode);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_frameloader_is_on_u16(
+              reinterpret_cast<const uint16_t*>(designMode.BeginReading()),
+              designMode.Length())) {
+#else
       if (designMode.EqualsLiteral("on")) {
+#endif
         // Hold on to the editor object to let the document reattach to the
         // same editor object, instead of creating a new one.
         RefPtr<HTMLEditor> htmlEditor = GetDocShell()->GetHTMLEditor();

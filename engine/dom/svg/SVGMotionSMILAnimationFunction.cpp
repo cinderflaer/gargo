@@ -4,6 +4,10 @@
 
 #include "SVGMotionSMILAnimationFunction.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <numbers>
 
 #include "SVGAnimatedNumber.h"
@@ -381,9 +385,18 @@ nsresult SVGMotionSMILAnimationFunction::SetRotate(const nsAString& aRotate,
   mHasChanged = true;
 
   aResult.SetTo(aRotate);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t rotKind = fb_dom_svg_motion_rotate_kind_u16(
+      reinterpret_cast<const uint16_t*>(aRotate.BeginReading()),
+      aRotate.Length());
+  if (rotKind == 1) {
+    mRotateType = RotateType::Auto;
+  } else if (rotKind == 2) {
+#else
   if (aRotate.EqualsLiteral("auto")) {
     mRotateType = RotateType::Auto;
   } else if (aRotate.EqualsLiteral("auto-reverse")) {
+#endif
     mRotateType = RotateType::AutoReverse;
   } else {
     mRotateType = RotateType::Explicit;

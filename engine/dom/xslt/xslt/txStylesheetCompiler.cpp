@@ -4,6 +4,10 @@
 
 #include "txStylesheetCompiler.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <memory>
 #include <utility>
 
@@ -229,7 +233,13 @@ nsresult txStylesheetCompiler::startElementInternal(
       rv = ensureNewElementContext();
       NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_xslt_is_v1_u16(
+              reinterpret_cast<const uint16_t*>(attr->mValue.BeginReading()),
+              attr->mValue.Length())) {
+#else
       if (attr->mValue.EqualsLiteral("1.0")) {
+#endif
         mElementContext->mForwardsCompatibleParsing = false;
       } else {
         mElementContext->mForwardsCompatibleParsing = true;

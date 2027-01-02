@@ -4,6 +4,10 @@
 
 #include "SVGAnimatedNumber.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "SMILFloatType.h"
 #include "SVGAttrTearoffTable.h"
 #include "mozilla/Attributes.h"
@@ -65,7 +69,13 @@ bool SVGAnimatedNumber::GetValueFromString(const nsAString& aString,
 
   if (aPercentagesAllowed) {
     const nsAString& units = Substring(iter, end);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_svg_is_percent_u16(
+            reinterpret_cast<const uint16_t*>(units.BeginReading()),
+            units.Length())) {
+#else
     if (units.EqualsLiteral("%")) {
+#endif
       aValue /= 100;
       return true;
     }

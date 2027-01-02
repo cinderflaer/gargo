@@ -589,6 +589,7 @@ XPCOM_MANIFESTS += [
 ]
 
 LOCAL_INCLUDES += [
+    "/third_party/fireblood_gecko/include",
     "../battery",
     "../events",
     "../media",

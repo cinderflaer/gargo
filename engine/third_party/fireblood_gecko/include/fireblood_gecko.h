@@ -19289,6 +19289,18 @@ uint32_t fb_xpcom_scanner_split_len(uint32_t data_len, uint32_t split_off);
 int64_t fb_xpcom_stream_avail_to_i64(uint64_t avail);
 uint8_t fb_xpcom_stream_is_closed_or_err(uint32_t rv, uint32_t closed_rv, uint32_t not_avail_rv, uint32_t would_block_rv);
 
+/* Wave 20 DOM pure-value helpers (Events, IME, FrameLoader, Node, Fetch, XSLT, WebAuthn, SVG, Attr) */
+uint32_t fb_dom_event_create_kind_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_ime_is_awesomebar_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_frameloader_is_on_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_node_is_star_ns_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_fetch_is_h2_or_h3_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_xslt_is_v1_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_webauthn_is_null_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_svg_motion_rotate_kind_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_svg_is_percent_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_attr_is_transparent_u16(const uint16_t* src_ptr, uint64_t src_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

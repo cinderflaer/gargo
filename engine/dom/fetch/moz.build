@@ -52,6 +52,7 @@ IPDL_SOURCES += [
 ]
 
 LOCAL_INCLUDES += [
+    "/third_party/fireblood_gecko/include",
     # For nsDOMSerializer
     "/dom/base",
     # For HttpBaseChannel.h dependencies

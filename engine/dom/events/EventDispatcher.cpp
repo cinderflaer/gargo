@@ -4,6 +4,10 @@
 
 #include "mozilla/EventDispatcher.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <fmt/format.h>
 
 #include <new>
@@ -1607,6 +1611,82 @@ nsresult EventDispatcher::DispatchDOMEvent(EventTarget* aTarget,
 
   // And if we didn't get an event, check the type argument.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_dom_event_create_kind_u16(
+      reinterpret_cast<const uint16_t*>(aEventType.BeginReading()),
+      aEventType.Length())) {
+    case 1:
+      return NS_NewDOMMouseEvent(aOwner, aPresContext, nullptr);
+    case 2:
+      return NS_NewDOMDragEvent(aOwner, aPresContext, nullptr);
+    case 3:
+      return NS_NewDOMKeyboardEvent(aOwner, aPresContext, nullptr);
+    case 4:
+      return NS_NewDOMCompositionEvent(aOwner, aPresContext, nullptr);
+    case 5:
+      if (!StaticPrefs::dom_events_textevent_enabled()) {
+        return NS_NewDOMCompositionEvent(aOwner, aPresContext, nullptr);
+      }
+      return NS_NewDOMTextEvent(aOwner, aPresContext, nullptr);
+    case 6: {
+      DeviceOrientationEventInit init;
+      RefPtr<Event> event =
+          DeviceOrientationEvent::Constructor(aOwner, u""_ns, init);
+      event->MarkUninitialized();
+      return event.forget();
+    }
+    case 7:
+      return NS_NewDOMDeviceMotionEvent(aOwner, aPresContext, nullptr);
+    case 8:
+      return NS_NewDOMUIEvent(aOwner, aPresContext, nullptr);
+    case 9:
+      return NS_NewDOMEvent(aOwner, aPresContext, nullptr);
+    case 10: {
+      RefPtr<Event> event = new MessageEvent(aOwner, aPresContext, nullptr);
+      return event.forget();
+    }
+    case 11:
+      return NS_NewDOMBeforeUnloadEvent(aOwner, aPresContext, nullptr);
+    case 12:
+      if (TouchEvent::LegacyAPIEnabled(
+              nsContentUtils::GetDocShellForEventTarget(aOwner),
+              aCallerType == CallerType::System)) {
+        return NS_NewDOMTouchEvent(aOwner, aPresContext, nullptr);
+      }
+      break;
+    case 13: {
+      HashChangeEventInit init;
+      RefPtr<Event> event = HashChangeEvent::Constructor(aOwner, u""_ns, init);
+      event->MarkUninitialized();
+      return event.forget();
+    }
+    case 14:
+      return NS_NewDOMCustomEvent(aOwner, aPresContext, nullptr);
+    case 15: {
+      RefPtr<Event> event =
+          StorageEvent::Constructor(aOwner, u""_ns, StorageEventInit());
+      event->MarkUninitialized();
+      return event.forget();
+    }
+    case 16: {
+      RefPtr<Event> event = NS_NewDOMFocusEvent(aOwner, aPresContext, nullptr);
+      event->MarkUninitialized();
+      return event.forget();
+    }
+    case 17:
+      if (aCallerType == CallerType::System) {
+        return NS_NewDOMSimpleGestureEvent(aOwner, aPresContext, nullptr);
+      }
+      break;
+    case 18:
+      if (aCallerType == CallerType::System) {
+        return NS_NewDOMXULCommandEvent(aOwner, aPresContext, nullptr);
+      }
+      break;
+    default:
+      break;
+  }
+#else
   if (aEventType.LowerCaseEqualsLiteral("mouseevent") ||
       aEventType.LowerCaseEqualsLiteral("mouseevents")) {
     return NS_NewDOMMouseEvent(aOwner, aPresContext, nullptr);
@@ -1690,6 +1770,7 @@ nsresult EventDispatcher::DispatchDOMEvent(EventTarget* aTarget,
       return NS_NewDOMXULCommandEvent(aOwner, aPresContext, nullptr);
     }
   }
+#endif
 
   // NEW EVENT TYPES SHOULD NOT BE ADDED HERE; THEY SHOULD USE ONLY EVENT
   // CONSTRUCTORS
