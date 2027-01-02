@@ -4,6 +4,10 @@
 
 #include "ScreenOrientation.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "mozilla/DOMEventTargetHelper.h"
 #include "mozilla/Hal.h"
 #include "mozilla/Preferences.h"
@@ -355,7 +359,13 @@ class FullscreenWaitListener final : public nsIDOMEventListener {
     nsAutoString eventType;
     aEvent->GetType(eventType);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_screen_is_pagehide_u16(
+            reinterpret_cast<const uint16_t*>(eventType.BeginReading()),
+            eventType.Length())) {
+#else
     if (eventType.EqualsLiteral("pagehide")) {
+#endif
       mHolder.Reject(NS_ERROR_FAILURE, __func__);
       CleanupEventListener();
       return NS_OK;

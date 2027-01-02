@@ -4,6 +4,10 @@
 
 #include "ServiceWorkerUnregisterJob.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "ServiceWorkerManager.h"
 #include "mozilla/dom/CookieStoreSubscriptionService.h"
 #include "mozilla/dom/notification/NotificationUtils.h"
@@ -108,7 +112,13 @@ ServiceWorkerUnregisterJob::ClearPushSubscriptions() {
     if (NS_SUCCEEDED(NS_NewURI(getter_AddRefs(scopeURI), mScope))) {
       nsCString path;
       scopeURI->GetFilePath(path);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_push_is_root_path_u8(
+              reinterpret_cast<const uint8_t*>(path.BeginReading()),
+              path.Length())) {
+#else
       if (path.EqualsLiteral("/")) {
+#endif
         return GenericPromise::CreateAndResolve(true, __func__).forget();
       }
     }

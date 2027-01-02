@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/EventSource.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "ReferrerInfo.h"
 #include "mozilla/Components.h"
 #include "mozilla/DOMEventTargetHelper.h"
@@ -796,7 +800,13 @@ EventSourceImpl::OnStopRequest(nsIRequest* aRequest, nsresult aStatusCode) {
     if (mHttpChannel) {
       mHttpChannel->GetCanceledReason(cancelReason);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_xhr_is_nav_cancel_u8(
+            reinterpret_cast<const uint8_t*>(cancelReason.BeginReading()),
+            cancelReason.Length())) {
+#else
     if (cancelReason.EqualsLiteral("navigation")) {
+#endif
       nsresult rv = Dispatch(NewRunnableMethod("dom::EventSourceImpl::Close",
                                                this, &EventSourceImpl::Close),
                              NS_DISPATCH_NORMAL);
@@ -1577,6 +1587,37 @@ nsresult EventSourceImpl::SetFieldAndClear() {
   first_char = mLastFieldName.CharAt(0);
 
   // with no case folding performed
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_dom_sse_field_kind_u16(
+      reinterpret_cast<const uint16_t*>(mLastFieldName.BeginReading()),
+      mLastFieldName.Length())) {
+    case 1:
+      // If the field name is "data" append the field value to the data
+      // buffer, then append a single U+000A LINE FEED (LF) character
+      // to the data buffer.
+      mCurrentMessage->mData.Append(mLastFieldValue);
+      mCurrentMessage->mData.Append(LF_CHAR);
+      break;
+    case 2:
+      mCurrentMessage->mEventName.Assign(mLastFieldValue);
+      break;
+    case 3:
+      mCurrentMessage->mLastEventID = Some(mLastFieldValue);
+      break;
+    case 4: {
+      uint32_t clampedRetry = 0;
+      if (fb_dom_sse_parse_retry_u16(
+              reinterpret_cast<const uint16_t*>(mLastFieldValue.BeginReading()),
+              mLastFieldValue.Length(), MIN_RECONNECTION_TIME_VALUE,
+              MAX_RECONNECTION_TIME_VALUE, &clampedRetry)) {
+        mReconnectionTime = clampedRetry;
+      }
+      break;
+    }
+    default:
+      break;
+  }
+#else
   switch (first_char) {
     case char16_t('d'):
       if (mLastFieldName.EqualsLiteral("data")) {
@@ -1628,6 +1669,7 @@ nsresult EventSourceImpl::SetFieldAndClear() {
       }
       break;
   }
+#endif
 
   mLastFieldName.Truncate();
   mLastFieldValue.Truncate();
@@ -1761,7 +1803,14 @@ nsresult EventSourceImpl::ParseCharacter(char16_t aChr) {
       } else if (aChr != 0) {
         // Avoid appending the null char to the field value.
         mLastFieldValue += aChr;
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_dom_sse_field_kind_u16(
+                     reinterpret_cast<const uint16_t*>(
+                         mLastFieldName.BeginReading()),
+                     mLastFieldName.Length()) == 3) {
+#else
       } else if (mLastFieldName.EqualsLiteral("id")) {
+#endif
         // Ignore the whole id field if aChr is null
         mStatus = PARSE_STATE_IGNORE_FIELD_VALUE;
         mLastFieldValue.Truncate();

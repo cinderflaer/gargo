@@ -4,6 +4,10 @@
 
 #include "nsDOMWindowUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <algorithm>
 
 #include "CubebDeviceEnumerator.h"
@@ -499,6 +503,18 @@ nsDOMWindowUtils::GetViewportFitInfo(nsAString& aViewportFit) {
   NS_ENSURE_STATE(doc);
 
   ViewportMetaData metaData = doc->GetViewportMetaData();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t vfKind = fb_dom_winutils_viewport_fit_u8(
+      reinterpret_cast<const uint8_t*>(metaData.mViewportFit.BeginReading()),
+      metaData.mViewportFit.Length());
+  if (vfKind == 1) {
+    aViewportFit.AssignLiteral("contain");
+  } else if (vfKind == 2) {
+    aViewportFit.AssignLiteral("cover");
+  } else {
+    aViewportFit.AssignLiteral("auto");
+  }
+#else
   if (metaData.mViewportFit.EqualsLiteral("contain")) {
     aViewportFit.AssignLiteral("contain");
   } else if (metaData.mViewportFit.EqualsLiteral("cover")) {
@@ -506,6 +522,7 @@ nsDOMWindowUtils::GetViewportFitInfo(nsAString& aViewportFit) {
   } else {
     aViewportFit.AssignLiteral("auto");
   }
+#endif
   return NS_OK;
 }
 
@@ -1408,6 +1425,29 @@ nsDOMWindowUtils::SendSimpleGestureEvent(const nsAString& aType, float aX,
   if (!widget) return NS_ERROR_FAILURE;
 
   EventMessage msg;
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_dom_winutils_gesture_msg_u16(
+      reinterpret_cast<const uint16_t*>(aType.BeginReading()),
+      aType.Length())) {
+    case 1: msg = eSwipeGestureMayStart; break;
+    case 2: msg = eSwipeGestureStart; break;
+    case 3: msg = eSwipeGestureUpdate; break;
+    case 4: msg = eSwipeGestureEnd; break;
+    case 5: msg = eSwipeGesture; break;
+    case 6: msg = eMagnifyGestureStart; break;
+    case 7: msg = eMagnifyGestureUpdate; break;
+    case 8: msg = eMagnifyGesture; break;
+    case 9: msg = eRotateGestureStart; break;
+    case 10: msg = eRotateGestureUpdate; break;
+    case 11: msg = eRotateGesture; break;
+    case 12: msg = eTapGesture; break;
+    case 13: msg = ePressTapGesture; break;
+    case 14: msg = eEdgeUIStarted; break;
+    case 15: msg = eEdgeUICanceled; break;
+    case 16: msg = eEdgeUICompleted; break;
+    default: return NS_ERROR_FAILURE;
+  }
+#else
   if (aType.EqualsLiteral("MozSwipeGestureMayStart")) {
     msg = eSwipeGestureMayStart;
   } else if (aType.EqualsLiteral("MozSwipeGestureStart")) {
@@ -1443,6 +1483,7 @@ nsDOMWindowUtils::SendSimpleGestureEvent(const nsAString& aType, float aX,
   } else {
     return NS_ERROR_FAILURE;
   }
+#endif
 
   WidgetSimpleGestureEvent event(true, msg, widget);
   event.mModifiers = nsContentUtils::GetWidgetModifiers(aModifiers);
@@ -3946,6 +3987,18 @@ static Result<nsIFrame*, nsresult> GetTargetFrame(
     const Element* aElement, const nsAString& aPseudoElement) {
   nsIFrame* frame = aElement->GetPrimaryFrame();
   if (!aPseudoElement.IsEmpty()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t pseudoKind = fb_dom_winutils_pseudo_kind_u16(
+        reinterpret_cast<const uint16_t*>(aPseudoElement.BeginReading()),
+        aPseudoElement.Length());
+    if (pseudoKind == 1) {
+      frame = nsLayoutUtils::GetBeforeFrame(aElement);
+    } else if (pseudoKind == 2) {
+      frame = nsLayoutUtils::GetAfterFrame(aElement);
+    } else {
+      return Err(NS_ERROR_INVALID_ARG);
+    }
+#else
     if (aPseudoElement.EqualsLiteral("::before")) {
       frame = nsLayoutUtils::GetBeforeFrame(aElement);
     } else if (aPseudoElement.EqualsLiteral("::after")) {
@@ -3953,6 +4006,7 @@ static Result<nsIFrame*, nsresult> GetTargetFrame(
     } else {
       return Err(NS_ERROR_INVALID_ARG);
     }
+#endif
   }
   return frame;
 }
@@ -3990,6 +4044,25 @@ nsDOMWindowUtils::GetOMTAStyle(Element* aElement, const nsAString& aProperty,
 
   RefPtr<nsROCSSPrimitiveValue> cssValue = nullptr;
   if (frame && nsLayoutUtils::AreAsyncAnimationsEnabled()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t omtaKind = fb_dom_winutils_omta_prop_kind_u16(
+        reinterpret_cast<const uint16_t*>(aProperty.BeginReading()),
+        aProperty.Length());
+    if (omtaKind == 1) {
+      OMTAValue value = GetOMTAValue(frame, DisplayItemType::TYPE_OPACITY,
+                                     GetWebRenderBridge());
+      if (value.type() == OMTAValue::Tfloat) {
+        cssValue = new nsROCSSPrimitiveValue;
+        cssValue->SetNumber(value.get_float());
+      }
+    } else if (omtaKind == 2) {
+      OMTAValue value = GetOMTAValue(frame, DisplayItemType::TYPE_TRANSFORM,
+                                     GetWebRenderBridge());
+      if (value.type() == OMTAValue::TMatrix4x4) {
+        cssValue = nsComputedDOMStyle::MatrixToCSSValue(value.get_Matrix4x4());
+      }
+    } else if (omtaKind == 3) {
+#else
     if (aProperty.EqualsLiteral("opacity")) {
       OMTAValue value = GetOMTAValue(frame, DisplayItemType::TYPE_OPACITY,
                                      GetWebRenderBridge());
@@ -4012,6 +4085,7 @@ nsDOMWindowUtils::GetOMTAStyle(Element* aElement, const nsAString& aProperty,
         cssValue = nsComputedDOMStyle::MatrixToCSSValue(value.get_Matrix4x4());
       }
     } else if (aProperty.EqualsLiteral("background-color")) {
+#endif
       OMTAValue value = GetOMTAValue(
           frame, DisplayItemType::TYPE_BACKGROUND_COLOR, GetWebRenderBridge());
       if (value.type() == OMTAValue::Tnscolor) {

@@ -4,6 +4,10 @@
 
 #include "nsGlobalWindowCommands.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "ContentEventHandler.h"
 #include "ErrorList.h"
 #include "mozilla/Attributes.h"
@@ -470,7 +474,13 @@ bool nsClipboardCommand::IsCommandEnabled(const nsACString& aCommandName,
     // commands to be enabled, but if the document is chrome, let it control it.
     return true;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_gwc_cmd_kind_u8(
+          reinterpret_cast<const uint8_t*>(aCommandName.BeginReading()),
+          aCommandName.Length()) == 1) {
+#else
   if (aCommandName.EqualsLiteral("cmd_copy")) {
+#endif
     // Cut isn't enabled in xul documents which use nsClipboardCommand
     return nsCopySupport::CanCopy(doc);
   }
@@ -489,6 +499,19 @@ nsresult nsClipboardCommand::DoCommand(const nsACString& aCommandName,
   RefPtr<PresShell> presShell = docShell->GetPresShell();
   NS_ENSURE_TRUE(presShell, NS_ERROR_FAILURE);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t cmdKind = fb_dom_gwc_cmd_kind_u8(
+      reinterpret_cast<const uint8_t*>(aCommandName.BeginReading()),
+      aCommandName.Length());
+  EventMessage eventMessage = eCopy;
+  if (cmdKind == 2) {
+    eventMessage = eCut;
+  } else if (cmdKind == 3) {
+    eventMessage = ePaste;
+  } else {
+    MOZ_ASSERT(cmdKind == 1);
+  }
+#else
   const EventMessage eventMessage = [&] {
     if (aCommandName.EqualsLiteral("cmd_cut")) {
       return eCut;
@@ -499,6 +522,7 @@ nsresult nsClipboardCommand::DoCommand(const nsACString& aCommandName,
     MOZ_ASSERT(aCommandName.EqualsLiteral("cmd_copy"));
     return eCopy;
   }();
+#endif
 
   RefPtr<dom::DataTransfer> dataTransfer;
   if (ePaste == eventMessage) {
@@ -619,12 +643,24 @@ bool nsClipboardImageCommands::IsClipboardCommandEnabled(
 nsresult nsClipboardImageCommands::DoClipboardCommand(
     const nsACString& aCommandName, nsIDocumentViewerEdit* aEdit,
     nsICommandParams* aParams) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t imgCmdKind = fb_dom_gwc_cmd_kind_u8(
+      reinterpret_cast<const uint8_t*>(aCommandName.BeginReading()),
+      aCommandName.Length());
+  if (imgCmdKind == 4) {
+    return aEdit->CopyImage(nsIDocumentViewerEdit::COPY_IMAGE_TEXT);
+  }
+  if (imgCmdKind == 5) {
+    return aEdit->CopyImage(nsIDocumentViewerEdit::COPY_IMAGE_DATA);
+  }
+#else
   if (aCommandName.EqualsLiteral("cmd_copyImageLocation")) {
     return aEdit->CopyImage(nsIDocumentViewerEdit::COPY_IMAGE_TEXT);
   }
   if (aCommandName.EqualsLiteral("cmd_copyImageContents")) {
     return aEdit->CopyImage(nsIDocumentViewerEdit::COPY_IMAGE_DATA);
   }
+#endif
   int32_t copyFlags = nsIDocumentViewerEdit::COPY_IMAGE_DATA |
                       nsIDocumentViewerEdit::COPY_IMAGE_HTML;
   if (aParams) {
@@ -641,7 +677,13 @@ bool nsClipboardSelectAllNoneCommands::IsClipboardCommandEnabled(
 nsresult nsClipboardSelectAllNoneCommands::DoClipboardCommand(
     const nsACString& aCommandName, nsIDocumentViewerEdit* aEdit,
     nsICommandParams* aParams) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_gwc_cmd_kind_u8(
+          reinterpret_cast<const uint8_t*>(aCommandName.BeginReading()),
+          aCommandName.Length()) == 6) {
+#else
   if (aCommandName.EqualsLiteral("cmd_selectAll")) {
+#endif
     return aEdit->SelectAll();
   }
   return aEdit->ClearSelection();

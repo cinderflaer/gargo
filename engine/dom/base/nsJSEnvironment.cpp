@@ -4,6 +4,10 @@
 
 #include "nsJSEnvironment.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "mozilla/EventDispatcher.h"
 #include "mozilla/HoldDropJSObjects.h"
 #include "nsAtom.h"
@@ -228,6 +232,24 @@ nsJSEnvironmentObserver::Observe(nsISupports* aSubject, const char* aTopic,
         return NS_OK;
       }
       nsDependentString data(aData);
+#ifdef MOZ_FIREBLOOD_GECKO
+      const uint32_t mpKind = fb_dom_jsenv_mem_pressure_kind_u16(
+          reinterpret_cast<const uint16_t*>(data.BeginReading()),
+          data.Length());
+      if (mpKind == 1) {
+        // Don't GC/CC if we are in an ongoing low-memory state since its very
+        // slow and it likely won't help us anyway.
+        return NS_OK;
+      }
+      if (mpKind == 2) {
+        // heap-minimize notifiers expect this to run synchronously
+        nsJSContext::DoLowMemoryGC();
+        return NS_OK;
+      }
+      if (mpKind == 3) {
+        nsJSContext::SetLowMemoryState(true);
+      }
+#else
       if (data.EqualsLiteral("low-memory-ongoing")) {
         // Don't GC/CC if we are in an ongoing low-memory state since its very
         // slow and it likely won't help us anyway.
@@ -241,6 +263,7 @@ nsJSEnvironmentObserver::Observe(nsISupports* aSubject, const char* aTopic,
       if (data.EqualsLiteral("low-memory")) {
         nsJSContext::SetLowMemoryState(true);
       }
+#endif
       // Asynchronously GC.
       nsJSContext::LowMemoryGC();
     }

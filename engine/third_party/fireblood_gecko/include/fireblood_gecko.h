@@ -19716,6 +19716,16 @@ int32_t fb_media_places_is_containers_query(
     uint16_t r_site,
     uint16_t r_roots,
     uint16_t r_left_pane);
+/* Wave 21 DOM pure-value helpers (DOMWindowUtils, GlobalWindowCommands, EventSource, ScreenOrientation, JSEnv) */
+uint32_t fb_dom_winutils_viewport_fit_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_winutils_gesture_msg_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_winutils_pseudo_kind_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_winutils_omta_prop_kind_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_gwc_cmd_kind_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_sse_field_kind_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_sse_parse_retry_u16(const uint16_t* src_ptr, uint64_t src_len, uint32_t min_ms, uint32_t max_ms, uint32_t* out_ms);
+uint32_t fb_dom_screen_is_pagehide_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_jsenv_mem_pressure_kind_u16(const uint16_t* src_ptr, uint64_t src_len);
 
 /* GARGO Wave 21 (xpcom/base, xpcom/io, intl/locale): */
 uint8_t fb_xpcom_log_level_byte(int32_t level);
