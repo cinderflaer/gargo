@@ -8,6 +8,10 @@
 #include "mozilla/XREAppData.h"
 #include "nsAppShell.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 namespace mozilla::widget {
 
 static void CreateProxyCallback(GObject*, GAsyncResult* aResult,
@@ -17,11 +21,19 @@ static void CreateProxyCallback(GObject*, GAsyncResult* aResult,
   GUniquePtr<GError> error;
   RefPtr<GDBusProxy> proxy = dont_AddRef(
       g_dbus_proxy_new_for_bus_finish(aResult, getter_Transfers(error)));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_asyncdbus_has_proxy(proxy ? 1u : 0u)) {
+    promise->Resolve(std::move(proxy), __func__);
+  } else {
+    promise->Reject(std::move(error), __func__);
+  }
+#else
   if (proxy) {
     promise->Resolve(std::move(proxy), __func__);
   } else {
     promise->Reject(std::move(error), __func__);
   }
+#endif
   nsAppShell::DBusConnectionCheck();
 }
 
@@ -45,11 +57,19 @@ static void ProxyCallCallback(GObject* aSourceObject, GAsyncResult* aResult,
   GUniquePtr<GError> error;
   RefPtr<GVariant> result = dont_AddRef(g_dbus_proxy_call_finish(
       G_DBUS_PROXY(aSourceObject), aResult, getter_Transfers(error)));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_asyncdbus_has_result(result ? 1u : 0u)) {
+    promise->Resolve(std::move(result), __func__);
+  } else {
+    promise->Reject(std::move(error), __func__);
+  }
+#else
   if (result) {
     promise->Resolve(std::move(result), __func__);
   } else {
     promise->Reject(std::move(error), __func__);
   }
+#endif
   nsAppShell::DBusConnectionCheck();
 }
 
@@ -75,6 +95,15 @@ static void ProxyCallWithUnixFDListCallback(GObject* aSourceObject,
       dont_AddRef(g_dbus_proxy_call_with_unix_fd_list_finish(
           G_DBUS_PROXY(aSourceObject), getter_AddRefs(fdList), aResult,
           getter_Transfers(error)));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_asyncdbus_has_fdlist_res(result ? 1u : 0u)) {
+    auto pair = std::make_pair<RefPtr<GVariant>, RefPtr<GUnixFDList>>(
+        std::move(result), std::move(fdList));
+    promise->Resolve(std::move(pair), __func__);
+  } else {
+    promise->Reject(std::move(error), __func__);
+  }
+#else
   if (result) {
     auto pair = std::make_pair<RefPtr<GVariant>, RefPtr<GUnixFDList>>(
         std::move(result), std::move(fdList));
@@ -82,6 +111,7 @@ static void ProxyCallWithUnixFDListCallback(GObject* aSourceObject,
   } else {
     promise->Reject(std::move(error), __func__);
   }
+#endif
   nsAppShell::DBusConnectionCheck();
 }
 

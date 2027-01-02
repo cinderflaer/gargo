@@ -17578,6 +17578,78 @@ uint8_t fb_widget_editor_delmr_has_caret(
 uint8_t fb_widget_editor_delmr_is_del_content(
     uint8_t is_content);
 
+/* Wave 32: RemoteLookAndFeel, nsPaper, nsTransferable, DBusService,
+ * FileTransferPortal, nsPrinterListCUPS, AsyncDBus, nsAppShell &
+ * MockDragServiceController. */
+uint8_t fb_widget_remlf_is_invalid_idx(
+    uint64_t mapped,
+    uint64_t max_val);
+uint8_t fb_widget_remlf_is_dark(
+    uint8_t is_dark);
+uint8_t fb_widget_remlf_has_cache(
+    uint8_t has_cache);
+uint8_t fb_widget_paper_name_empty(
+    uint8_t is_empty);
+uint8_t fb_widget_paper_has_margin(
+    uint8_t has_margin);
+uint8_t fb_widget_paper_has_printer(
+    uint8_t has_printer);
+uint8_t fb_widget_xfer_can_cache(
+    uint8_t is_private,
+    uint8_t is_parent);
+uint8_t fb_widget_xfer_is_large(
+    uint32_t data_len,
+    uint32_t threshold);
+uint8_t fb_widget_xfer_has_fd(
+    uint8_t has_fd);
+uint8_t fb_widget_xfer_write_ok(
+    int32_t written,
+    uint32_t data_len);
+uint8_t fb_widget_xfer_seek_ok(
+    int64_t pos);
+uint8_t fb_widget_dbus_has_reg_id(
+    uint32_t reg_id);
+uint8_t fb_widget_dbus_has_id(
+    uint32_t dbus_id);
+uint8_t fb_widget_dbus_has_conn(
+    uint8_t has_conn);
+uint8_t fb_widget_dbus_has_introspect(
+    uint8_t has_data);
+uint8_t fb_widget_ftportal_has_proxy(
+    uint8_t has_proxy);
+uint8_t fb_widget_ftportal_fd_valid(
+    int32_t fd);
+uint8_t fb_widget_ftportal_batch_done(
+    int32_t start,
+    int32_t len);
+uint8_t fb_widget_ftportal_has_owner(
+    uint8_t has_owner);
+uint8_t fb_widget_cups_has_discovered(
+    int64_t type_val,
+    int64_t mask);
+uint8_t fb_widget_cups_need_filename(
+    uint8_t rv_failed,
+    uint8_t is_empty);
+uint8_t fb_widget_cups_shim_ok(
+    uint8_t init_ok);
+uint8_t fb_widget_cups_has_printers(
+    int32_t num_printers);
+uint8_t fb_widget_asyncdbus_has_proxy(
+    uint8_t has_proxy);
+uint8_t fb_widget_asyncdbus_has_result(
+    uint8_t has_res);
+uint8_t fb_widget_asyncdbus_has_fdlist_res(
+    uint8_t has_res);
+uint8_t fb_widget_appshell_zero_timeout(
+    int32_t timeout);
+uint8_t fb_widget_appshell_poll_retry(
+    int32_t result,
+    uint8_t is_eintr);
+uint8_t fb_widget_mockdrag_is_enter(
+    uint8_t is_enter);
+uint8_t fb_widget_mockdrag_has_source(
+    uint8_t has_src);
+
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(
     const uint8_t *host_ptr,

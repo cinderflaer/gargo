@@ -30,6 +30,10 @@
 #include "nsIPowerManagerService.h"
 #include "nsWindow.h"
 #include "prenv.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #ifdef MOZ_ENABLE_DBUS
 #  include <gio/gio.h>
 #endif
@@ -80,7 +84,11 @@ nsAppShell* nsAppShell::sAppShell = nullptr;
 
 // Wrapper function to disable hang monitoring while waiting in poll().
 static gint PollWrapper(GPollFD* aUfds, guint aNfsd, gint aTimeout) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_appshell_zero_timeout(aTimeout)) {
+#else
   if (aTimeout == 0) {
+#endif
     // When the timeout is 0, there is no wait, so no point in notifying
     // the BackgroundHangMonitor and the profiler.
     return (*sPollFunc)(aUfds, aNfsd, aTimeout);
@@ -103,9 +111,15 @@ static gint PollWrapper(GPollFD* aUfds, guint aNfsd, gint aTimeout) {
       // The result will be -1 with the EINTR error if the poll was interrupted
       // by a signal, typically the signal sent by the profiler to sample the
       // process. We are only done waiting if we are not in that case.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (!fb_widget_appshell_poll_retry(result, errno == EINTR ? 1u : 0u)) {
+        break;
+      }
+#else
       if (result != -1 || errno != EINTR) {
         break;
       }
+#endif
 
       if (aTimeout != -1) {
         // Adjust the timeout to account for the time already spent waiting.

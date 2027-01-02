@@ -14,6 +14,10 @@
 #include "nsString.h"
 #include "prenv.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 // Use a local static to initialize the CUPS shim lazily, when it's needed.
 // This is used in order to avoid a global constructor.
 static nsCUPSShim& CupsShim() {
@@ -34,7 +38,13 @@ static bool IsAutoDiscoveredDest(const cups_dest_t& aDest) {
   if (end == printerType) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_cups_has_discovered(
+             static_cast<int64_t>(type),
+             static_cast<int64_t>(CUPS_PRINTER_DISCOVERED)) != 0u;
+#else
   return (type & CUPS_PRINTER_DISCOVERED) != 0;
+#endif
 }
 
 /**
@@ -63,7 +73,12 @@ nsPrinterListCUPS::InitPrintSettingsFromPrinter(
   // Set a default file name.
   nsAutoString filename;
   nsresult rv = aPrintSettings->GetToFileName(filename);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_cups_need_filename(NS_FAILED(rv) ? 1u : 0u,
+                                   filename.IsEmpty() ? 1u : 0u)) {
+#else
   if (NS_FAILED(rv) || filename.IsEmpty()) {
+#endif
     const char* path = PR_GetEnv("PWD");
     if (!path) {
       path = PR_GetEnv("HOME");
@@ -103,9 +118,15 @@ static int CupsDestCallback(void* user_data, unsigned aFlags,
 }
 
 nsTArray<PrinterInfo> nsPrinterListCUPS::Printers() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_cups_shim_ok(CupsShim().InitOkay() ? 1u : 0u)) {
+    return {};
+  }
+#else
   if (!CupsShim().InitOkay()) {
     return {};
   }
+#endif
 
   auto FreeDestsAndClear = [](nsTArray<PrinterInfo>& aArray) {
     for (auto& info : aArray) {
@@ -119,7 +140,11 @@ nsTArray<PrinterInfo> nsPrinterListCUPS::Printers() const {
   // cupsEnumDests
   cups_dest_t* printers = nullptr;
   const auto numPrinters = CupsShim().cupsGetDests2(nullptr, &printers);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_cups_has_printers(static_cast<int32_t>(numPrinters))) {
+#else
   if (numPrinters > 0) {
+#endif
     for (auto i : mozilla::IntegerRange(0, numPrinters)) {
       cups_dest_t* ownedDest = nullptr;
       mozilla::DebugOnly<const int> numCopied =

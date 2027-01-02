@@ -20,6 +20,10 @@
 #include "mozilla/GUniquePtr.h"
 #include "mozilla/UniquePtrExtensions.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 
 #undef LOGDRAG
@@ -76,6 +80,18 @@ bool FileTransferPortal::Init() {
       "/org/freedesktop/portal/documents",
       "org.freedesktop.portal.FileTransfer", nullptr, nullptr));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_ftportal_has_proxy(mProxy ? 1u : 0u)) {
+    LOGDRAG("  missing org.freedesktop.portal.Documents!");
+    return false;
+  }
+  GUniquePtr<gchar> owner(g_dbus_proxy_get_name_owner(mProxy));
+  if (!fb_widget_ftportal_has_owner(owner ? 1u : 0u)) {
+    LOGDRAG("  missing owner of org.freedesktop.portal.Documents!");
+    mProxy = nullptr;
+    return false;
+  }
+#else
   if (!mProxy) {
     LOGDRAG("  missing org.freedesktop.portal.Documents!");
     return false;
@@ -86,6 +102,7 @@ bool FileTransferPortal::Init() {
     mProxy = nullptr;
     return false;
   }
+#endif
   g_signal_connect(
       g_dbus_proxy_get_connection(mProxy), "closed",
       G_CALLBACK(+[](GDBusConnection*, gboolean, GError*, gpointer) {
@@ -108,7 +125,11 @@ static nsresult BuildFDBatch(const nsTArray<nsCString>& aFiles, int aStart,
   for (int i = 0; i < kMaxFDsPerCall && aStart + i < (int)aFiles.Length();
        i++) {
     int fd = open(aFiles[aStart + i].get(), O_PATH | O_CLOEXEC);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_widget_ftportal_fd_valid(fd)) {
+#else
     if (fd == -1) {
+#endif
       g_printerr("FileTransferPortal: failed to open %s: %s\n",
                  aFiles[aStart + i].get(), g_strerror(errno));
       g_variant_builder_clear(aOutFDs);
@@ -145,9 +166,15 @@ using AddFilesPromise = MozPromise<bool, GUniquePtr<GError>, true>;
 
 RefPtr<AddFilesPromise> FileTransferPortal::AddFilesBatch(
     const nsCString& aKey, const nsTArray<nsCString>& aFiles, int aStart) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_ftportal_batch_done(aStart, (int)aFiles.Length())) {
+    return AddFilesPromise::CreateAndResolve(true, __func__);
+  }
+#else
   if (aStart >= (int)aFiles.Length()) {
     return AddFilesPromise::CreateAndResolve(true, __func__);
   }
+#endif
 
   GUnixFDList* rawFDList = nullptr;
   GVariantBuilder fds;

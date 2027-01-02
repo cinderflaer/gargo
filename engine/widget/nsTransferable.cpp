@@ -35,6 +35,10 @@ Notes to self:
 #include "nsXPCOM.h"
 #include "nsXULAppAPI.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 
 NS_IMPL_ISUPPORTS(nsTransferable, nsITransferable)
@@ -59,13 +63,22 @@ void DataStruct::SetData(nsISupports* aData, bool aIsPrivateData) {
   // Now, check to see if we consider the data to be "too large"
   // as well as ensuring that private browsing mode is disabled.
   // File IO is not allowed in content processes.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_xfer_can_cache(aIsPrivateData ? 1u : 0u,
+                               XRE_IsParentProcess() ? 1u : 0u)) {
+#else
   if (!aIsPrivateData && XRE_IsParentProcess()) {
+#endif
     void* data = nullptr;
     uint32_t dataLen = 0;
     nsPrimitiveHelpers::CreateDataFromPrimitive(mFlavor, aData, &data,
                                                 &dataLen);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_xfer_is_large(dataLen, kLargeDatasetSize)) {
+#else
     if (dataLen > kLargeDatasetSize) {
+#endif
       // Too large, cache it to disk instead of memory.
       if (NS_SUCCEEDED(WriteCache(data, dataLen))) {
         free(data);
@@ -138,9 +151,15 @@ nsresult DataStruct::WriteCache(void* aData, uint32_t aDataLen) {
 
   // Write out the contents of the clipboard to the file.
   int32_t written = PR_Write(mCacheFD, aData, aDataLen);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_xfer_write_ok(written, aDataLen)) {
+    return NS_OK;
+  }
+#else
   if (written == int32_t(aDataLen)) {
     return NS_OK;
   }
+#endif
 
   PR_Close(mCacheFD);
   mCacheFD = nullptr;
@@ -149,15 +168,25 @@ nsresult DataStruct::WriteCache(void* aData, uint32_t aDataLen) {
 
 //-------------------------------------------------------------------------
 nsresult DataStruct::ReadCache(nsISupports** aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_xfer_has_fd(mCacheFD ? 1u : 0u)) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (!mCacheFD) {
     return NS_ERROR_FAILURE;
   }
+#endif
 
   PRFileInfo fileInfo;
   if (PR_GetOpenFileInfo(mCacheFD, &fileInfo) != PR_SUCCESS) {
     return NS_ERROR_FAILURE;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_xfer_seek_ok(PR_Seek64(mCacheFD, 0, PR_SEEK_SET))) {
+#else
   if (PR_Seek64(mCacheFD, 0, PR_SEEK_SET) == -1) {
+#endif
     return NS_ERROR_FAILURE;
   }
   uint32_t fileSize = fileInfo.size;

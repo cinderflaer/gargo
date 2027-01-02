@@ -16,6 +16,10 @@
 #include "mozilla/Try.h"
 #include "nsXULAppAPI.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 namespace mozilla::widget {
 
 // A cached copy of the data extracted by ExtractData.
@@ -48,9 +52,17 @@ Result<const Item*, nsresult> MapLookup(const nsTArray<Item>& aItems,
                                         const nsTArray<UInt>& aMap, ID aID) {
   UInt mapped = aMap[static_cast<size_t>(aID)];
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_remlf_is_invalid_idx(
+          static_cast<uint64_t>(mapped),
+          static_cast<uint64_t>(std::numeric_limits<UInt>::max()))) {
+    return Err(NS_ERROR_NOT_IMPLEMENTED);
+  }
+#else
   if (mapped == std::numeric_limits<UInt>::max()) {
     return Err(NS_ERROR_NOT_IMPLEMENTED);
   }
+#endif
 
   return &aItems[static_cast<size_t>(mapped)];
 }
@@ -87,7 +99,12 @@ void AddToMap(nsTArray<Item>& aItems, nsTArray<UInt>& aMap, Id aId,
 
 nsresult RemoteLookAndFeel::NativeGetColor(ColorID aID, ColorScheme aScheme,
                                            nscolor& aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool dark =
+      fb_widget_remlf_is_dark(aScheme == ColorScheme::Dark ? 1u : 0u) != 0u;
+#else
   const bool dark = aScheme == ColorScheme::Dark;
+#endif
   const nscolor* result = MOZ_TRY(
       MapLookup(dark ? mTables.darkColors() : mTables.lightColors(),
                 dark ? mTables.darkColorMap() : mTables.lightColorMap(), aID));
@@ -171,9 +188,15 @@ const FullLookAndFeel* RemoteLookAndFeel::ExtractData() {
   MOZ_ASSERT(XRE_IsParentProcess(),
              "Only parent processes should be extracting LookAndFeel data");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_remlf_has_cache(sCachedLookAndFeelData ? 1u : 0u)) {
+    return sCachedLookAndFeelData;
+  }
+#else
   if (sCachedLookAndFeelData) {
     return sCachedLookAndFeelData;
   }
+#endif
 
   static bool sInitialized = false;
   if (!sInitialized) {

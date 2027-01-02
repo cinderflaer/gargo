@@ -13,6 +13,10 @@
 #include "nsIFrame.h"
 #include "nsPresContext.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 namespace mozilla::test {
 
 NS_IMPL_ISUPPORTS(MockDragServiceController, nsIMockDragServiceController)
@@ -164,7 +168,12 @@ MockDragServiceController::SendEvent(
 
   RefPtr<MockDragService> ds = mDragService;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_mockdrag_is_enter(aEventType == EventType::eDragEnter ? 1u
+                                                                      : 0u)) {
+#else
   if (aEventType == EventType::eDragEnter) {
+#endif
     // We expect StartDragSession to return an "error" when a drag session
     // already exists, which it will since we are testing dragging from
     // inside Gecko, so we don't check the return value.
@@ -194,7 +203,11 @@ MockDragServiceController::SendEvent(
       nsCOMPtr<nsINode> sourceNode;
       rv = currentDragSession->GetSourceNode(getter_AddRefs(sourceNode));
       NS_ENSURE_SUCCESS(rv, rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (!fb_widget_mockdrag_has_source(sourceNode ? 1u : 0u)) {
+#else
       if (!sourceNode) {
+#endif
         rv = currentDragSession->EndDragSession(false /* doneDrag */,
                                                 aKeyModifiers);
         NS_ENSURE_SUCCESS(rv, rv);

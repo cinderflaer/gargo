@@ -9,6 +9,10 @@
 #include "nsPaperMargin.h"
 #include "nsPrinterBase.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using mozilla::ErrorResult;
 using mozilla::PaperInfo;
 
@@ -38,7 +42,13 @@ nsPaper::GetId(nsAString& aId) {
 
 NS_IMETHODIMP
 nsPaper::GetName(nsAString& aName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  aName = fb_widget_paper_name_empty(mInfo.mName.IsEmpty() ? 1u : 0u)
+              ? mInfo.mId
+              : mInfo.mName;
+#else
   aName = mInfo.mName.IsEmpty() ? mInfo.mId : mInfo.mName;
+#endif
   return NS_OK;
 }
 
@@ -70,6 +80,19 @@ nsPaper::GetUnwriteableMargin(JSContext* aCx, Promise** aPromise) {
 
   mMarginPromise = promise;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_paper_has_margin(mInfo.mUnwriteableMargin ? 1u : 0u)) {
+    auto margin = mozilla::MakeRefPtr<nsPaperMargin>(*mInfo.mUnwriteableMargin);
+    mMarginPromise->MaybeResolve(margin);
+  } else {
+    if (fb_widget_paper_has_printer(mPrinter ? 1u : 0u)) {
+      mPrinter->QueryMarginsForPaper(*mMarginPromise, mInfo.mId);
+    } else {
+      MOZ_ASSERT_UNREACHABLE("common paper sizes should know their margins");
+      mMarginPromise->MaybeRejectWithNotSupportedError("Margins unavailable");
+    }
+  }
+#else
   if (mInfo.mUnwriteableMargin) {
     auto margin = mozilla::MakeRefPtr<nsPaperMargin>(*mInfo.mUnwriteableMargin);
     mMarginPromise->MaybeResolve(margin);
@@ -81,6 +104,7 @@ nsPaper::GetUnwriteableMargin(JSContext* aCx, Promise** aPromise) {
       mMarginPromise->MaybeRejectWithNotSupportedError("Margins unavailable");
     }
   }
+#endif
 
   promise.forget(aPromise);
   return NS_OK;

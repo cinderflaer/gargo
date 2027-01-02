@@ -20,6 +20,10 @@
 #include "nsPrintfCString.h"
 #include "prproces.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 using namespace mozilla::widget;
 
@@ -243,7 +247,11 @@ void DBusService::OnBusAcquired(GDBusConnection* aConnection) {
   GUniquePtr<GError> error;
   mIntrospectionData = dont_AddRef(g_dbus_node_info_new_for_xml(
       kIntrospectTemplate, getter_Transfers(error)));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_dbus_has_introspect(mIntrospectionData ? 1u : 0u)) {
+#else
   if (!mIntrospectionData) {
+#endif
     g_warning("DBusService: g_dbus_node_info_new_for_xml() failed! %s",
               error->message);
     return;
@@ -255,7 +263,11 @@ void DBusService::OnBusAcquired(GDBusConnection* aConnection) {
       nullptr,                  /* user_data_free_func */
       getter_Transfers(error)); /* GError** */
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_dbus_has_reg_id(mRegistrationId)) {
+#else
   if (mRegistrationId == 0) {
+#endif
     g_warning(
         "DBusService: g_dbus_connection_register_object() "
         "failed! %s",
@@ -270,9 +282,15 @@ void DBusService::OnNameAcquired(GDBusConnection* aConnection) {
 
 void DBusService::OnNameLost(GDBusConnection* aConnection) {
   mConnection = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_dbus_has_reg_id(mRegistrationId)) {
+    return;
+  }
+#else
   if (!mRegistrationId) {
     return;
   }
+#endif
   if (g_dbus_connection_unregister_object(aConnection, mRegistrationId)) {
     mRegistrationId = 0;
   }
@@ -311,6 +329,15 @@ bool DBusService::StartFreedesktopListener() {
 }
 
 void DBusService::StopFreedesktopListener() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dbus_has_conn(mConnection ? 1u : 0u)) {
+    OnNameLost(mConnection);
+  }
+  if (fb_widget_dbus_has_id(mDBusID)) {
+    g_bus_unown_name(mDBusID);
+    mDBusID = 0;
+  }
+#else
   if (mConnection) {
     OnNameLost(mConnection);
   }
@@ -318,5 +345,6 @@ void DBusService::StopFreedesktopListener() {
     g_bus_unown_name(mDBusID);
     mDBusID = 0;
   }
+#endif
   mIntrospectionData = nullptr;
 }
