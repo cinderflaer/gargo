@@ -691,8 +691,15 @@ void XMLHttpRequestMainThread::GetResponseText(
   }
 
   // Main Fetch step 18 requires to ignore body for head/connect methods.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t methodKind = fb_dom_xhr_method_kind_u8(
+      reinterpret_cast<const uint8_t*>(mRequestMethod.BeginReading()),
+      mRequestMethod.Length());
+  if (methodKind == 2 || methodKind == 4) {
+#else
   if (mRequestMethod.EqualsLiteral("HEAD") ||
       mRequestMethod.EqualsLiteral("CONNECT")) {
+#endif
     return;
   }
 
@@ -1283,7 +1290,14 @@ bool XMLHttpRequestMainThread::IsSafeHeader(
       return false;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_cache_is_star_u8(
+            reinterpret_cast<const uint8_t*>(token.BeginReading()),
+            token.Length()) &&
+        !mFlagACwithCredentials) {
+#else
     if (token.EqualsLiteral("*") && !mFlagACwithCredentials) {
+#endif
       isSafe = true;
     } else if (aHeader.Equals(token, nsCaseInsensitiveCStringComparator)) {
       isSafe = true;
@@ -2146,7 +2160,13 @@ XMLHttpRequestMainThread::OnStartRequest(nsIRequest* request) {
           nsAutoCString file;
           nsAutoCString scheme;
           uri->GetScheme(scheme);
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_dom_xhr_is_jar_scheme_u8(
+                  reinterpret_cast<const uint8_t*>(scheme.BeginReading()),
+                  scheme.Length())) {
+#else
           if (scheme.LowerCaseEqualsLiteral("jar")) {
+#endif
             nsCOMPtr<nsIJARURI> jarURI = do_QueryInterface(uri);
             if (jarURI) {
               jarURI->GetJAREntry(file);
@@ -2185,8 +2205,19 @@ XMLHttpRequestMainThread::OnStartRequest(nsIRequest* request) {
   // Fetch spec Main Fetch step 21: ignore body for head/connect methods.
   bool parseBody = (mResponseType == XMLHttpRequestResponseType::_empty ||
                     mResponseType == XMLHttpRequestResponseType::Document) &&
+#ifdef MOZ_FIREBLOOD_GECKO
+                   fb_dom_xhr_method_kind_u8(
+                       reinterpret_cast<const uint8_t*>(
+                           mRequestMethod.BeginReading()),
+                       mRequestMethod.Length()) != 2 &&
+                   fb_dom_xhr_method_kind_u8(
+                       reinterpret_cast<const uint8_t*>(
+                           mRequestMethod.BeginReading()),
+                       mRequestMethod.Length()) != 4;
+#else
                    !(mRequestMethod.EqualsLiteral("HEAD") ||
                      mRequestMethod.EqualsLiteral("CONNECT"));
+#endif
 
   if (parseBody) {
     // Do not try to parse documents if content-length = 0
@@ -2207,8 +2238,15 @@ XMLHttpRequestMainThread::OnStartRequest(nsIRequest* request) {
     nsAutoCString type;
     channel->GetContentType(type);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t mimeKind = fb_dom_xhr_mime_kind_u8(
+        reinterpret_cast<const uint8_t*>(type.BeginReading()), type.Length());
+    if ((mResponseType == XMLHttpRequestResponseType::Document) &&
+        mimeKind == 1) {
+#else
     if ((mResponseType == XMLHttpRequestResponseType::Document) &&
         type.EqualsLiteral("text/html")) {
+#endif
       // HTML parsing is only supported for responseType == "document" to
       // avoid running the parser and, worse, populating responseXML for
       // legacy users of XHR who use responseType == "" for retrieving the
@@ -2222,9 +2260,14 @@ XMLHttpRequestMainThread::OnStartRequest(nsIRequest* request) {
       } else {
         mIsHtml = true;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (!type.IsEmpty() && mimeKind != 2 && mimeKind != 3 &&
+               !StringEndsWith(type, "+xml"_ns)) {
+#else
     } else if (!type.IsEmpty() && (!(type.EqualsLiteral("text/xml") ||
                                      type.EqualsLiteral("application/xml") ||
                                      StringEndsWith(type, "+xml"_ns)))) {
+#endif
       // Follow https://xhr.spec.whatwg.org/
       // If final MIME type is not null, text/html, text/xml, application/xml,
       // or does not end in +xml, return null.
@@ -2383,7 +2426,13 @@ XMLHttpRequestMainThread::OnStopRequest(nsIRequest* request, nsresult status)
       mChannel->GetCanceledReason(cancelReason);
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_xhr_is_nav_cancel_u8(
+            reinterpret_cast<const uint8_t*>(cancelReason.BeginReading()),
+            cancelReason.Length())) {
+#else
     if (cancelReason.EqualsLiteral("navigation")) {
+#endif
       CancelTimeoutTimer();
       CancelSyncTimeoutTimer();
       StopProgressEventTimer();
@@ -2931,7 +2980,13 @@ nsresult XMLHttpRequestMainThread::InitiateFetch(
   // POST responses are always unique, and we provide no API that would
   // allow our consumers to specify a "cache key" to access old POST
   // responses, so they are not worth caching.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xhr_method_kind_u8(
+          reinterpret_cast<const uint8_t*>(mRequestMethod.BeginReading()),
+          mRequestMethod.Length()) == 3) {
+#else
   if (mRequestMethod.EqualsLiteral("POST")) {
+#endif
     AddLoadFlags(mChannel, nsICachingChannel::LOAD_BYPASS_LOCAL_CACHE |
                                nsIRequest::INHIBIT_CACHING);
   } else {
@@ -3005,7 +3060,13 @@ already_AddRefed<PreloaderBase> XMLHttpRequestMainThread::FindPreload() {
   if (mPrincipal->IsSystemPrincipal() || IsSystemXHR()) {
     return nullptr;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xhr_method_kind_u8(
+          reinterpret_cast<const uint8_t*>(mRequestMethod.BeginReading()),
+          mRequestMethod.Length()) != 1) {
+#else
   if (!mRequestMethod.EqualsLiteral("GET")) {
+#endif
     // Preload can only do GET.
     return nullptr;
   }
@@ -3197,7 +3258,14 @@ void XMLHttpRequestMainThread::SendInternal(const BodyExtractorBase* aBody,
   }
 
   // non-GET requests aren't allowed for blob.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (IsBlobURI(mRequestURL) &&
+      fb_dom_xhr_method_kind_u8(
+          reinterpret_cast<const uint8_t*>(mRequestMethod.BeginReading()),
+          mRequestMethod.Length()) != 1) {
+#else
   if (IsBlobURI(mRequestURL) && !mRequestMethod.EqualsLiteral("GET")) {
+#endif
     mErrorLoad = ErrorType::eChannelOpen;
     mErrorLoadDetail = NS_ERROR_DOM_NETWORK_ERR;
     mFlagSend = true;  // so CloseRequestWithError sets us to DONE.
@@ -3229,8 +3297,15 @@ void XMLHttpRequestMainThread::SendInternal(const BodyExtractorBase* aBody,
   nsCOMPtr<nsIInputStream> uploadStream;
   nsAutoCString uploadContentType;
   nsCOMPtr<nsIHttpChannel> httpChannel(do_QueryInterface(mChannel));
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t bodyMethodKind = fb_dom_xhr_method_kind_u8(
+      reinterpret_cast<const uint8_t*>(mRequestMethod.BeginReading()),
+      mRequestMethod.Length());
+  if (aBody && httpChannel && bodyMethodKind != 1 && bodyMethodKind != 2) {
+#else
   if (aBody && httpChannel && !mRequestMethod.EqualsLiteral("GET") &&
       !mRequestMethod.EqualsLiteral("HEAD")) {
+#endif
     nsAutoCString charset;
     nsAutoCString defaultContentType;
     uint64_t size_u64;
@@ -3293,7 +3368,13 @@ void XMLHttpRequestMainThread::SendInternal(const BodyExtractorBase* aBody,
     aRv = mChannel->GetURI(getter_AddRefs(uri));
     if (!aRv.Failed()) {
       uri->GetScheme(scheme);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_xhr_is_jar_scheme_u8(
+              reinterpret_cast<const uint8_t*>(scheme.BeginReading()),
+              scheme.Length())) {
+#else
       if (scheme.LowerCaseEqualsLiteral("jar")) {
+#endif
         mIsMappedArrayBuffer = true;
       }
     }

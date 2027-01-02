@@ -4,6 +4,10 @@
 
 #include "Performance.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <sstream>
 
 #if defined(XP_LINUX)
@@ -389,6 +393,11 @@ void Performance::ClearMarks(const Optional<nsAString>& aName) {
 
 // To be removed once bug 1124165 lands
 bool Performance::IsPerformanceTimingAttribute(const nsAString& aName) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_perf_timing_attr_id_u16(
+             reinterpret_cast<const uint16_t*>(aName.BeginReading()),
+             aName.Length()) != 0;
+#else
   // Note that toJSON is added to this list due to bug 1047848
   static const char* attributes[] = {"navigationStart",
                                      "unloadEventStart",
@@ -420,6 +429,7 @@ bool Performance::IsPerformanceTimingAttribute(const nsAString& aName) const {
   }
 
   return false;
+#endif
 }
 
 DOMHighResTimeStamp Performance::ConvertMarkToTimestampWithString(

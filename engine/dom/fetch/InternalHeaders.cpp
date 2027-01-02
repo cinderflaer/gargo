@@ -557,8 +557,15 @@ already_AddRefed<InternalHeaders> InternalHeaders::CORSHeaders(
       break;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_cache_is_star_u8(
+            reinterpret_cast<const uint8_t*>(token.BeginReading()),
+            token.Length()) &&
+        aCredentialsMode != RequestCredentials::Include) {
+#else
     if (token.EqualsLiteral("*") &&
         aCredentialsMode != RequestCredentials::Include) {
+#endif
       allowAllHeaders = true;
     }
 

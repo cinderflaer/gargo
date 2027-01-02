@@ -5,6 +5,10 @@
 // Needs to be first.
 #include "Navigator.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "Geolocation.h"
 #include "base/basictypes.h"
 #include "mozilla/Components.h"
@@ -958,9 +962,20 @@ void Navigator::CheckProtocolHandlerAllowed(const nsAString& aScheme,
   nsAutoCString handlerScheme;
   aDocumentURI->GetScheme(docScheme);
   aHandlerURI->GetScheme(handlerScheme);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t docSchemeKind = fb_dom_quota_origin_scheme_kind_u8(
+      reinterpret_cast<const uint8_t*>(docScheme.BeginReading()),
+      docScheme.Length());
+  const uint32_t handlerSchemeKind = fb_dom_quota_origin_scheme_kind_u8(
+      reinterpret_cast<const uint8_t*>(handlerScheme.BeginReading()),
+      handlerScheme.Length());
+  if ((docSchemeKind != 1 && docSchemeKind != 2) ||
+      (handlerSchemeKind != 1 && handlerSchemeKind != 2)) {
+#else
   if ((!docScheme.EqualsLiteral("https") && !docScheme.EqualsLiteral("http")) ||
       (!handlerScheme.EqualsLiteral("https") &&
        !handlerScheme.EqualsLiteral("http"))) {
+#endif
     raisePermissionDeniedHandler();
     return;
   }

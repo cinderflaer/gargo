@@ -4,6 +4,10 @@
 
 #include "ClientDOMUtil.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "mozilla/dom/ConnectionAllowlists.h"
 #include "mozilla/ipc/PBackgroundSharedTypes.h"
 #include "nsNetUtil.h"
@@ -27,8 +31,15 @@ already_AddRefed<nsIURI> ParseAndValidateClientURL(
   // for the view-source URL.
   bool shouldUseBaseURL = true;
   nsAutoCString scheme;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_SUCCEEDED(net_ExtractURLScheme(spec, scheme)) &&
+      fb_dom_client_scheme_kind_u8(
+          reinterpret_cast<const uint8_t*>(scheme.BeginReading()),
+          scheme.Length()) == 6) {
+#else
   if (NS_SUCCEEDED(net_ExtractURLScheme(spec, scheme)) &&
       scheme.LowerCaseEqualsLiteral("view-source")) {
+#endif
     shouldUseBaseURL = false;
   }
 

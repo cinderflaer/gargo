@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/Console.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "ConsoleCommon.h"
 #include "js/Array.h"               // JS::GetArrayLength, JS::NewArrayObject
 #include "js/PropertyAndElement.h"  // JS_DefineElement, JS_DefineProperty, JS_GetElement
@@ -2949,7 +2953,13 @@ nsString Console::GetDumpMessage(JSContext* aCx, MethodName aMethodName,
       message.AppendLiteral(" ");
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_console_is_empty_obj_src_u16(
+            reinterpret_cast<const uint16_t*>(string.BeginReading()),
+            string.Length())) {
+#else
     if (string.EqualsLiteral("({})")) {
+#endif
       // ({}) is a generic serialization, possibly from XPC_WN_Shared_ToSource.
       // Such a serialization is rather unhelpful, so try .toString() instead.
       // When the input is a Components.Exception instance, the result will

@@ -4,6 +4,10 @@
 
 #include "PerformanceMainThread.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <cmath>
 #include <memory>
 
@@ -796,6 +800,43 @@ DOMHighResTimeStamp PerformanceMainThread::GetPerformanceTimingFromString(
     const nsAString& aProperty) {
   // ::Measure expects the values returned from this function to be passed
   // through ReduceTimePrecision already.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t attrId = fb_dom_perf_timing_attr_id_u16(
+      reinterpret_cast<const uint16_t*>(aProperty.BeginReading()),
+      aProperty.Length());
+  if (attrId == 0) {
+    return 0;
+  }
+  DOMHighResTimeStamp retValue;
+  switch (attrId) {
+    case 1: return Timing()->RedirectStart();
+    case 2: return Timing()->RedirectEnd();
+    case 3: return Timing()->FetchStart();
+    case 4: return Timing()->DomainLookupStart();
+    case 5: return Timing()->DomainLookupEnd();
+    case 6: return Timing()->ConnectStart();
+    case 7: return Timing()->SecureConnectionStart();
+    case 8: return Timing()->ConnectEnd();
+    case 9: return Timing()->RequestStart();
+    case 10: return Timing()->ResponseStart();
+    case 11: return Timing()->ResponseEnd();
+    case 12: retValue = GetDOMTiming()->GetNavigationStart(); break;
+    case 13: retValue = GetDOMTiming()->GetUnloadEventStart(); break;
+    case 14: retValue = GetDOMTiming()->GetUnloadEventEnd(); break;
+    case 15: retValue = GetDOMTiming()->GetDomLoading(); break;
+    case 16: retValue = GetDOMTiming()->GetDomInteractive(); break;
+    case 17: retValue = GetDOMTiming()->GetDomContentLoadedEventStart(); break;
+    case 18: retValue = GetDOMTiming()->GetDomContentLoadedEventEnd(); break;
+    case 19: retValue = GetDOMTiming()->GetDomComplete(); break;
+    case 20: retValue = GetDOMTiming()->GetLoadEventStart(); break;
+    case 21: retValue = GetDOMTiming()->GetLoadEventEnd(); break;
+    default:
+      MOZ_CRASH(
+          "IsPerformanceTimingAttribute and GetPerformanceTimingFromString are "
+          "out "
+          "of sync");
+  }
+#else
   if (!IsPerformanceTimingAttribute(aProperty)) {
     return 0;
   }
@@ -863,6 +904,7 @@ DOMHighResTimeStamp PerformanceMainThread::GetPerformanceTimingFromString(
         "out "
         "of sync");
   }
+#endif
   return nsRFPService::ReduceTimePrecisionAsMSecs(
       retValue, GetRandomTimelineSeed(), mRTPCallerType);
 }
@@ -1028,6 +1070,22 @@ void PerformanceMainThread::GetEntriesByType(
 }
 void PerformanceMainThread::GetEntriesByTypeForObserver(
     const nsAString& aEntryType, nsTArray<RefPtr<PerformanceEntry>>& aRetval) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t entryKind = fb_dom_perf_entry_type_kind_u16(
+      reinterpret_cast<const uint16_t*>(aEntryType.BeginReading()),
+      aEntryType.Length());
+  if (entryKind == 1) {
+    aRetval.AppendElements(mEventTimingEntries);
+    return;
+  }
+
+  if (StaticPrefs::dom_enable_largest_contentful_paint()) {
+    if (entryKind == 2) {
+      aRetval.AppendElements(mLargestContentfulPaintEntries);
+      return;
+    }
+  }
+#else
   if (aEntryType.EqualsLiteral("event")) {
     aRetval.AppendElements(mEventTimingEntries);
     return;
@@ -1039,6 +1097,7 @@ void PerformanceMainThread::GetEntriesByTypeForObserver(
       return;
     }
   }
+#endif
 
   if (StaticPrefs::dom_enable_container_timing()) {
     if (aEntryType.Equals(kContainerTimingName)) {

@@ -630,7 +630,13 @@ void DataTransfer::GetData(const nsAString& aFormat, nsAString& aData,
     nsAutoString lowercaseFormat;
     nsContentUtils::ASCIIToLower(aFormat, lowercaseFormat);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_dt_is_url_format_u16(
+            reinterpret_cast<const uint16_t*>(aFormat.BeginReading()),
+            aFormat.Length())) {
+#else
     if (lowercaseFormat.EqualsLiteral("url")) {
+#endif
       int32_t lastidx = 0, idx;
       int32_t length = stringdata.Length();
       while (lastidx < length) {

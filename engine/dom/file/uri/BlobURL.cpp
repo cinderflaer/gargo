@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/BlobURL.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "mozilla/dom/BlobURLProtocolHandler.h"
 #include "mozilla/ipc/BackgroundUtils.h"
 #include "mozilla/ipc/URIUtils.h"
@@ -124,7 +128,13 @@ bool BlobURL::Deserialize(const mozilla::ipc::URIParams& aParams) {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_dom_file_is_blob_scheme_u8(
+          reinterpret_cast<const uint8_t*>(Scheme().BeginReading()),
+          Scheme().Length())) {
+#else
   if (!Scheme().EqualsLiteral("blob")) {
+#endif
     NS_ERROR("Received non-blob scheme for BlobURL");
     return false;
   }

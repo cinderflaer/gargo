@@ -4,6 +4,10 @@
 
 #include "CookieStore.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "CookieStoreChild.h"
 #include "CookieStoreNotificationWatcherWrapper.h"
 #include "CookieStoreNotifier.h"
@@ -311,7 +315,13 @@ bool ValidateCookieNamePrefix(const nsAString& aName, const nsAString& aValue,
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_dom_cookie_is_root_path_u16(
+          reinterpret_cast<const uint16_t*>(aPath.BeginReading()),
+          aPath.Length())) {
+#else
   if (!aPath.EqualsLiteral("/")) {
+#endif
     aPromise->MaybeRejectWithTypeError(
         "Cookie path cannot be different than '/' when the cookie name uses "
         "special prefixes");

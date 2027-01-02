@@ -26,6 +26,7 @@ XPCOM_MANIFESTS += [
 LOCAL_INCLUDES += [
     "/dom/file",
     "/netwerk/base",
+    "/third_party/fireblood_gecko/include",
 ]
 
 include("/ipc/chromium/chromium-config.mozbuild")

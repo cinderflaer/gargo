@@ -4,6 +4,10 @@
 
 #include "ClientSource.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "ClientManager.h"
 #include "ClientManagerChild.h"
 #include "ClientPrincipalUtils.h"
@@ -281,7 +285,14 @@ nsresult ClientSource::WindowExecutionReady(nsPIDOMWindowInner* aInnerWindow) {
   // assertion in this corner case.
 #ifdef DEBUG
   if (mController.isSome()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    bool isAboutBlankURL =
+        fb_dom_client_is_about_special_url_u8(
+            reinterpret_cast<const uint8_t*>(spec.BeginReading()),
+            spec.Length()) == 1;
+#else
     bool isAboutBlankURL = spec.LowerCaseEqualsLiteral("about:blank");
+#endif
     bool isBlobURL = StringBeginsWith(spec, "blob:"_ns);
     bool isStorageAllowed =
         ServiceWorkersStorageAllowedForGlobal(aInnerWindow->AsGlobal());
@@ -412,7 +423,14 @@ void ClientSource::SetController(
   // and about:blank windows.
 #ifdef MOZ_DIAGNOSTIC_ASSERT_ENABLED
   if (GetInnerWindow()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    bool IsAboutBlankURL =
+        fb_dom_client_is_about_special_url_u8(
+            reinterpret_cast<const uint8_t*>(Info().URL().BeginReading()),
+            Info().URL().Length()) == 1;
+#else
     bool IsAboutBlankURL = Info().URL().LowerCaseEqualsLiteral("about:blank");
+#endif
     bool IsBlobURL = StringBeginsWith(Info().URL(), "blob:"_ns);
     bool IsStorageAllowed = ServiceWorkersStorageAllowedForGlobal(GetGlobal());
     MOZ_DIAGNOSTIC_ASSERT(IsAboutBlankURL || IsBlobURL || IsStorageAllowed);
@@ -466,7 +484,14 @@ RefPtr<ClientOpPromise> ClientSource::Control(
   bool controlAllowed = true;
   if (GetInnerWindow()) {
     // Local URL windows and windows with access to storage can be controlled.
+#ifdef MOZ_FIREBLOOD_GECKO
+    bool isAboutBlankURL =
+        fb_dom_client_is_about_special_url_u8(
+            reinterpret_cast<const uint8_t*>(Info().URL().BeginReading()),
+            Info().URL().Length()) == 1;
+#else
     bool isAboutBlankURL = Info().URL().LowerCaseEqualsLiteral("about:blank");
+#endif
     bool isBlobURL = StringBeginsWith(Info().URL(), "blob:"_ns);
     bool isStorageAllowed = ServiceWorkersStorageAllowedForGlobal(GetGlobal());
     controlAllowed = isAboutBlankURL || isBlobURL || isStorageAllowed;

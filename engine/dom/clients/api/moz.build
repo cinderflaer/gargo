@@ -17,6 +17,10 @@ include("/ipc/chromium/chromium-config.mozbuild")
 
 FINAL_LIBRARY = "xul"
 
+LOCAL_INCLUDES += [
+    "/third_party/fireblood_gecko/include",
+]
+
 MOCHITEST_MANIFESTS += []
 
 BROWSER_CHROME_MANIFESTS += []

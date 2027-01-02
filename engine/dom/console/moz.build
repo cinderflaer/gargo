@@ -44,6 +44,7 @@ XPCOM_MANIFESTS += [
 LOCAL_INCLUDES += [
     "/docshell/base",
     "/dom/base",
+    "/third_party/fireblood_gecko/include",
     "/js/xpconnect/src",
 ]
 

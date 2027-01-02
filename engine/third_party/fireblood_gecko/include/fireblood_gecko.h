@@ -18610,6 +18610,19 @@ int32_t fb_media_at_is_last_pb_exited(
 int32_t fb_media_xre_is_mozilla_pkg_prefix_u16(
     const uint16_t *src_ptr,
     uint64_t src_len);
+/* Wave 18 DOM pure-value helpers (Performance, Clients, File, Console, XHR, CookieStore, DataTransfer) */
+uint32_t fb_dom_perf_timing_attr_id_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_perf_entry_type_kind_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_client_is_about_special_url_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_client_scheme_kind_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_file_is_blob_scheme_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_console_is_empty_obj_src_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_xhr_method_kind_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_xhr_is_jar_scheme_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_xhr_mime_kind_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_xhr_is_nav_cancel_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_cookie_is_root_path_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_dt_is_url_format_u16(const uint16_t* src_ptr, uint64_t src_len);
 
 int32_t fb_media_about_crash_spec_kind(
     const uint8_t *src_ptr,

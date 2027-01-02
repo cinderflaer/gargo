@@ -4,6 +4,10 @@
 
 #include "ClientValidation.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "mozilla/StaticPrefs_security.h"
 #include "mozilla/dom/ClientIPCTypes.h"
 #include "mozilla/dom/LoadedOriginSet.h"
@@ -107,8 +111,14 @@ bool ClientIsValidCreationURL(const PrincipalInfo& aPrincipalInfo,
   switch (aPrincipalInfo.type()) {
     case PrincipalInfo::TContentPrincipalInfo: {
       // Any origin can create an about:blank or about:srcdoc Client.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_client_is_about_special_url_u8(
+              reinterpret_cast<const uint8_t*>(aURL.BeginReading()),
+              aURL.Length()) != 0) {
+#else
       if (aURL.LowerCaseEqualsLiteral("about:blank") ||
           aURL.LowerCaseEqualsLiteral("about:srcdoc")) {
+#endif
         return true;
       }
 
@@ -136,7 +146,13 @@ bool ClientIsValidCreationURL(const PrincipalInfo& aPrincipalInfo,
       nsDependentCSubstring scheme = url->Scheme();
 
       // Generally any origin can also open javascript: windows and workers.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_client_scheme_kind_u8(
+              reinterpret_cast<const uint8_t*>(scheme.BeginReading()),
+              scheme.Length()) == 5) {
+#else
       if (scheme.LowerCaseEqualsLiteral("javascript")) {
+#endif
         return true;
       }
 
@@ -152,12 +168,18 @@ bool ClientIsValidCreationURL(const PrincipalInfo& aPrincipalInfo,
       // While many types of documents can be created with a system principal,
       // there are only a few that can reasonably become windows.  We attempt
       // to validate the list of known cases here with a simple scheme check.
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_dom_client_scheme_kind_u8(
+                 reinterpret_cast<const uint8_t*>(scheme.BeginReading()),
+                 scheme.Length()) != 0;
+#else
       return scheme.LowerCaseEqualsLiteral("about") ||
              scheme.LowerCaseEqualsLiteral("chrome") ||
              scheme.LowerCaseEqualsLiteral("resource") ||
              scheme.LowerCaseEqualsLiteral("blob") ||
              scheme.LowerCaseEqualsLiteral("javascript") ||
              scheme.LowerCaseEqualsLiteral("view-source");
+#endif
     }
     case PrincipalInfo::TNullPrincipalInfo: {
       // A wide variety of clients can have a null principal.  For example,
