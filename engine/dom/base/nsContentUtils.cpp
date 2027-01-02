@@ -2188,6 +2188,16 @@ static bool ForEachCodePoint(const nsAString& aString, Func&& aFunc) {
 }
 
 bool nsContentUtils::IsValidXMLName(const nsAString& aName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_xml_is_valid_name_u16(
+        reinterpret_cast<const uint16_t*>(aName.BeginReading()),
+        static_cast<uint64_t>(aName.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   return !aName.IsEmpty() &&
          ForEachCodePoint(aName, [](char32_t aChar, bool aFirst) {
            return aFirst ? IsXMLNameStartChar(aChar) : IsXMLNameChar(aChar);
@@ -2195,6 +2205,16 @@ bool nsContentUtils::IsValidXMLName(const nsAString& aName) {
 }
 
 bool nsContentUtils::IsValidXMLCharData(const nsAString& aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_xml_is_valid_char_data_u16(
+        reinterpret_cast<const uint16_t*>(aData.BeginReading()),
+        static_cast<uint64_t>(aData.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   return ForEachCodePoint(aData, [](char32_t aChar, bool) {
     return aChar == 0x9 || aChar == 0xA || aChar == 0xD ||
            (aChar >= 0x20 && aChar <= 0xD7FF) ||
@@ -6548,6 +6568,16 @@ static bool IsNonPlainTextType(const nsACString& aContentType) {
 }
 
 bool nsContentUtils::IsPlainTextType(const nsACString& aContentType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_http_is_plain_text_type(
+        reinterpret_cast<const uint8_t*>(aContentType.BeginReading()),
+        static_cast<uint64_t>(aContentType.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   // All `text/*`, any JSON type and any JavaScript type are considered "plain
   // text" types for the purposes of how to render them as a document.
   return (StringBeginsWith(aContentType, "text/"_ns) &&
@@ -6556,6 +6586,16 @@ bool nsContentUtils::IsPlainTextType(const nsACString& aContentType) {
 }
 
 bool nsContentUtils::IsUtf8OnlyPlainTextType(const nsACString& aContentType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_http_is_utf8_only_plain_text_type(
+        reinterpret_cast<const uint8_t*>(aContentType.BeginReading()),
+        static_cast<uint64_t>(aContentType.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   // NOTE: This must be a subset of the list in IsPlainTextType().
   return IsJSONType(aContentType) ||
          aContentType.EqualsLiteral(TEXT_CACHE_MANIFEST) ||
@@ -9904,6 +9944,16 @@ bool nsContentUtils::IsForbiddenSystemRequestHeader(const nsACString& aHeader) {
 
 // static
 bool nsContentUtils::IsForbiddenResponseHeader(const nsACString& aHeader) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_http_is_forbidden_response_header(
+        reinterpret_cast<const uint8_t*>(aHeader.BeginReading()),
+        static_cast<uint64_t>(aHeader.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   return (aHeader.LowerCaseEqualsASCII("set-cookie") ||
           aHeader.LowerCaseEqualsASCII("set-cookie2"));
 }
@@ -10296,6 +10346,16 @@ bool nsContentUtils::IsJavascriptMIMEType(const nsAString& aMIMEType) {
 }
 
 bool nsContentUtils::IsJavascriptMIMEType(const nsACString& aMIMEType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_http_is_js_mime_type(
+        reinterpret_cast<const uint8_t*>(aMIMEType.BeginReading()),
+        static_cast<uint64_t>(aMIMEType.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   for (std::string_view type : kJavascriptMIMETypes) {
     if (aMIMEType.LowerCaseEqualsASCII(type.data(), type.length())) {
       return true;

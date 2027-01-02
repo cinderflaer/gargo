@@ -10036,6 +10036,32 @@ int32_t fb_http_is_special_window_name_u16(
     const uint16_t *src_ptr,
     uint64_t len_u16);
 
+/* ---------- Wave 23: XML 1.0 & MIME/Response Header Zero-Alloc Validators ---------- */
+
+int32_t fb_xml_is_valid_name_u16(
+    const uint16_t *src_ptr,
+    uint64_t len_u16);
+
+int32_t fb_xml_is_valid_char_data_u16(
+    const uint16_t *src_ptr,
+    uint64_t len_u16);
+
+int32_t fb_http_is_forbidden_response_header(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_http_is_js_mime_type(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_http_is_plain_text_type(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_http_is_utf8_only_plain_text_type(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
