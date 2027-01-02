@@ -260,9 +260,15 @@ SlicedInputStream::Available(uint64_t* aLength) {
     return MaybeIncomplete(rv);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_sis2_avail_fail(static_cast<uint32_t>(rv)) != 0)) {
+    return rv;
+  }
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#endif
 
   *aLength = AdjustRange(*aLength);
   return NS_OK;
@@ -312,9 +318,16 @@ SlicedInputStream::Read(char* aBuffer, uint32_t aCount, uint32_t* aReadCount) {
     if (seekableStream) {
       nsresult rv =
           seekableStream->Seek(nsISeekableStream::NS_SEEK_SET, mStart);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (NS_WARN_IF(fb_xpcom_sis2_read_seek_fail(static_cast<uint32_t>(rv)) !=
+                     0)) {
+        return rv;
+      }
+#else
       if (NS_WARN_IF(NS_FAILED(rv))) {
         return rv;
       }
+#endif
 
       mCurPos = mStart;
     } else {
@@ -328,9 +341,16 @@ SlicedInputStream::Read(char* aBuffer, uint32_t aCount, uint32_t* aReadCount) {
           return MaybeIncomplete(rv);
         }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (NS_WARN_IF(
+                fb_xpcom_sis2_read_skip_fail(static_cast<uint32_t>(rv)) != 0)) {
+          return MaybeIncomplete(rv);
+        }
+#else
         if (NS_WARN_IF(NS_FAILED(rv))) {
           return MaybeIncomplete(rv);
         }
+#endif
 
         mCurPos += bytesRead;
       }
@@ -365,9 +385,16 @@ SlicedInputStream::Read(char* aBuffer, uint32_t aCount, uint32_t* aReadCount) {
     return MaybeIncomplete(rv);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_sis2_read_body_fail(static_cast<uint32_t>(rv)) !=
+                 0)) {
+    return MaybeIncomplete(rv);
+  }
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return MaybeIncomplete(rv);
   }
+#endif
 
   mCurPos += *aReadCount;
   return NS_OK;
@@ -408,9 +435,15 @@ SlicedInputStream::Clone(nsIInputStream** aResult) {
 
   nsCOMPtr<nsIInputStream> clonedStream;
   nsresult rv = mWeakCloneableInputStream->Clone(getter_AddRefs(clonedStream));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_sis2_clone_fail(static_cast<uint32_t>(rv)) != 0)) {
+    return rv;
+  }
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#endif
 
   nsCOMPtr<nsIInputStream> sis = new SlicedInputStream(
       clonedStream.forget(), mStart, mLength, mExactLength);
@@ -467,9 +500,16 @@ SlicedInputStream::AsyncWait(nsIInputStreamCallback* aCallback, uint32_t aFlags,
     if (mCurPos < mStart && mWeakSeekableInputStream) {
       nsresult rv = mWeakSeekableInputStream->Seek(
           nsISeekableStream::NS_SEEK_SET, mStart);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (NS_WARN_IF(fb_xpcom_sis2_aw_seek_fail(static_cast<uint32_t>(rv)) !=
+                     0)) {
+        return rv;
+      }
+#else
       if (NS_WARN_IF(NS_FAILED(rv))) {
         return rv;
       }
+#endif
 
       mCurPos = mStart;
     }
@@ -552,9 +592,16 @@ SlicedInputStream::OnInputStreamReady(nsIAsyncInputStream* aStream) {
           break;
         }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (NS_WARN_IF(fb_xpcom_sis2_aw_skip_fail(static_cast<uint32_t>(rv)) !=
+                       0)) {
+          break;
+        }
+#else
         if (NS_WARN_IF(NS_FAILED(rv))) {
           break;
         }
+#endif
 
         mCurPos += bytesRead;
       }
@@ -689,9 +736,16 @@ SlicedInputStream::Seek(int32_t aWhence, int64_t aOffset) {
         return rv;
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (NS_WARN_IF(fb_xpcom_sis2_sk_avail_fail(static_cast<uint32_t>(rv)) !=
+                     0)) {
+        return rv;
+      }
+#else
       if (NS_WARN_IF(NS_FAILED(rv))) {
         return rv;
       }
+#endif
 
       offset = XPCOM_MIN(mStart + mLength, available) + aOffset;
       break;
@@ -705,9 +759,15 @@ SlicedInputStream::Seek(int32_t aWhence, int64_t aOffset) {
   }
 
   rv = mWeakSeekableInputStream->Seek(NS_SEEK_SET, offset);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_sis2_sk_seek_fail(static_cast<uint32_t>(rv)) != 0)) {
+    return rv;
+  }
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#endif
 
   mCurPos = offset;
   return NS_OK;
@@ -733,9 +793,15 @@ SlicedInputStream::Tell(int64_t* aResult) {
   int64_t tell = 0;
 
   nsresult rv = mWeakTellableInputStream->Tell(&tell);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_sis2_tell_fail(static_cast<uint32_t>(rv)) != 0)) {
+    return rv;
+  }
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#endif
 
   if (tell < (int64_t)mStart) {
     *aResult = 0;
@@ -769,9 +835,15 @@ SlicedInputStream::Length(int64_t* aLength) {
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_sis2_len_fail(static_cast<uint32_t>(rv)) != 0)) {
+    return rv;
+  }
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#endif
 
   if (*aLength == -1) {
     return NS_OK;

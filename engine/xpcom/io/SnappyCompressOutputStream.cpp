@@ -61,9 +61,16 @@ SnappyCompressOutputStream::Close() {
   }
 
   nsresult rv = Flush();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_scos2_close_flush_fail(static_cast<uint32_t>(rv)) !=
+                 0)) {
+    return rv;
+  }
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#endif
 
   mBaseStream->Close();
   mBaseStream = nullptr;
@@ -81,9 +88,16 @@ SnappyCompressOutputStream::Flush() {
   }
 
   nsresult rv = FlushToBaseStream();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_scos2_flush_base_fail(static_cast<uint32_t>(rv)) !=
+                 0)) {
+    return rv;
+  }
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#endif
 
   mBaseStream->Flush();
 
@@ -126,9 +140,15 @@ SnappyCompressOutputStream::WriteSegments(nsReadSegmentFun aReader,
   if (!mBuffer) {
 #endif
     mBuffer.reset(new (fallible) char[mBlockSize]);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_scos2_no_buf(mBuffer ? 1 : 0) != 0)) {
+      return NS_ERROR_OUT_OF_MEMORY;
+    }
+#else
     if (NS_WARN_IF(!mBuffer)) {
       return NS_ERROR_OUT_OF_MEMORY;
     }
+#endif
   }
 
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -152,9 +172,16 @@ SnappyCompressOutputStream::WriteSegments(nsReadSegmentFun aReader,
     if (remaining == 0) {
 #endif
       nsresult rv = FlushToBaseStream();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (NS_WARN_IF(fb_xpcom_scos2_ws_flush_fail(static_cast<uint32_t>(rv)) !=
+                     0)) {
+        return rv;
+      }
+#else
       if (NS_WARN_IF(NS_FAILED(rv))) {
         return rv;
       }
+#endif
 
       // Now the entire buffer should be available for copying.
       MOZ_ASSERT(!mNextByte);
@@ -172,9 +199,15 @@ SnappyCompressOutputStream::WriteSegments(nsReadSegmentFun aReader,
                           *aBytesWrittenOut, numToRead, &numRead);
 
     // As defined in nsIOutputStream.idl, do not pass reader func errors.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_scos2_ws_reader_fail(static_cast<uint32_t>(rv)) != 0) {
+      return NS_OK;
+    }
+#else
     if (NS_FAILED(rv)) {
       return NS_OK;
     }
+#endif
 
     // End-of-file
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -221,14 +254,46 @@ nsresult SnappyCompressOutputStream::FlushToBaseStream() {
 #endif
     mCompressedBufferLength = MaxCompressedBufferLength(mBlockSize);
     mCompressedBuffer.reset(new (fallible) char[mCompressedBufferLength]);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_scos2_no_comp_buf(mCompressedBuffer ? 1 : 0) !=
+                   0)) {
+      return NS_ERROR_OUT_OF_MEMORY;
+    }
+#else
     if (NS_WARN_IF(!mCompressedBuffer)) {
       return NS_ERROR_OUT_OF_MEMORY;
     }
+#endif
   }
 
   // The first chunk must be a StreamIdentifier chunk.  Write it out
   // if we have not done so already.
   nsresult rv = MaybeFlushStreamIdentifier();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_scos2_ftb_sid_fail(static_cast<uint32_t>(rv)) != 0)) {
+    return rv;
+  }
+
+  // Compress the data to our internal compressed buffer.
+  size_t compressedLength;
+  rv = WriteCompressedData(mCompressedBuffer.get(), mCompressedBufferLength,
+                           mBuffer.get(), mNextByte, &compressedLength);
+  if (NS_WARN_IF(fb_xpcom_scos2_ftb_comp_fail(static_cast<uint32_t>(rv)) !=
+                 0)) {
+    return rv;
+  }
+  MOZ_ASSERT(compressedLength > 0);
+
+  mNextByte = 0;
+
+  // Write the compressed buffer out to the base stream.
+  uint32_t numWritten = 0;
+  rv = WriteAll(mCompressedBuffer.get(), compressedLength, &numWritten);
+  if (NS_WARN_IF(fb_xpcom_scos2_ftb_wrall_fail(static_cast<uint32_t>(rv)) !=
+                 0)) {
+    return rv;
+  }
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
@@ -250,6 +315,7 @@ nsresult SnappyCompressOutputStream::FlushToBaseStream() {
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#endif
   MOZ_ASSERT(compressedLength == numWritten);
 
   return NS_OK;
@@ -270,6 +336,19 @@ nsresult SnappyCompressOutputStream::MaybeFlushStreamIdentifier() {
   size_t compressedLength;
   nsresult rv = WriteStreamIdentifier(
       mCompressedBuffer.get(), mCompressedBufferLength, &compressedLength);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_scos2_sid_enc_fail(static_cast<uint32_t>(rv)) != 0)) {
+    return rv;
+  }
+
+  // Write the compressed buffer out to the base stream.
+  uint32_t numWritten = 0;
+  rv = WriteAll(mCompressedBuffer.get(), compressedLength, &numWritten);
+  if (NS_WARN_IF(fb_xpcom_scos2_sid_wrall_fail(static_cast<uint32_t>(rv)) !=
+                 0)) {
+    return rv;
+  }
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
@@ -280,6 +359,7 @@ nsresult SnappyCompressOutputStream::MaybeFlushStreamIdentifier() {
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#endif
   MOZ_ASSERT(compressedLength == numWritten);
 
   mStreamIdentifierWritten = true;
@@ -299,9 +379,15 @@ nsresult SnappyCompressOutputStream::WriteAll(const char* aBuf, uint32_t aCount,
   while (aCount > 0) {
     uint32_t numWritten = 0;
     nsresult rv = mBaseStream->Write(aBuf + offset, aCount, &numWritten);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_scos2_wrall_fail(static_cast<uint32_t>(rv)) != 0)) {
+      return rv;
+    }
+#else
     if (NS_WARN_IF(NS_FAILED(rv))) {
       return rv;
     }
+#endif
     offset += numWritten;
     aCount -= numWritten;
     *aBytesWrittenOut += numWritten;

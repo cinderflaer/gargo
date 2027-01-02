@@ -327,6 +327,31 @@ int FifoWatcher::OpenFd() {
   if (mDirPath.Length() > 0) {
 #endif
     rv = XRE_GetFileFromPath(mDirPath.get(), getter_AddRefs(file));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_dmp3_fifo_dir_fail(static_cast<uint32_t>(rv)) != 0) {
+      LOG("FifoWatcher failed to open file \"%s\"", mDirPath.get());
+      return -1;
+    }
+  } else {
+    rv = NS_GetSpecialDirectory(NS_OS_TEMP_DIR, getter_AddRefs(file));
+    if (NS_WARN_IF(fb_xpcom_dmp3_fifo_tmp_fail(static_cast<uint32_t>(rv)) !=
+                   0)) {
+      return -1;
+    }
+  }
+
+  rv = file->AppendNative("debug_info_trigger"_ns);
+  if (NS_WARN_IF(fb_xpcom_dmp3_fifo_app_fail(static_cast<uint32_t>(rv)) != 0)) {
+    return -1;
+  }
+
+  nsAutoCString path;
+  rv = file->GetNativePath(path);
+  if (NS_WARN_IF(fb_xpcom_dmp3_fifo_path_fail(static_cast<uint32_t>(rv)) !=
+                 0)) {
+    return -1;
+  }
+#else
     if (NS_FAILED(rv)) {
       LOG("FifoWatcher failed to open file \"%s\"", mDirPath.get());
       return -1;
@@ -348,6 +373,7 @@ int FifoWatcher::OpenFd() {
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return -1;
   }
+#endif
 
   // unlink might fail because the file doesn't exist, or for other reasons.
   // But we don't care it fails; any problems will be detected later, when we
@@ -486,9 +512,16 @@ nsresult nsDumpUtils::OpenTempFile(
     } else {
       rv = GetSpecialSystemDirectory(OS_TemporaryDirectory, aFile);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_dmp3_otf_tmp_fail(static_cast<uint32_t>(rv)) !=
+                   0)) {
+      return rv;
+    }
+#else
     if (NS_WARN_IF(NS_FAILED(rv))) {
       return rv;
     }
+#endif
   }
 
 #ifdef ANDROID
@@ -520,9 +553,15 @@ nsresult nsDumpUtils::OpenTempFile(
   nsCOMPtr<nsIFile> file(*aFile);
 
   rv = file->AppendNative(aFilename);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_dmp3_otf_app_fail(static_cast<uint32_t>(rv)) != 0)) {
+    return rv;
+  }
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#endif
 
 #ifdef MOZ_FIREBLOOD_GECKO
   if (fb_xpcom_dump2_is_create_unique(static_cast<uint32_t>(aMode),
@@ -535,9 +574,15 @@ nsresult nsDumpUtils::OpenTempFile(
   } else {
     rv = file->Create(nsIFile::NORMAL_FILE_TYPE, 0666);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_dmp3_otf_cr_fail(static_cast<uint32_t>(rv)) != 0)) {
+    return rv;
+  }
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#endif
 
 #ifdef ANDROID
   // Make this file world-read/writable; the permissions passed to the

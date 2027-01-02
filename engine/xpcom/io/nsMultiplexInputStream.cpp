@@ -316,9 +316,15 @@ nsMultiplexInputStream::Read(char* aBuf, uint32_t aCount, uint32_t* aResult) {
   if (mStatus == NS_BASE_STREAM_CLOSED) {
     return NS_OK;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_mis5_stat1_fail(static_cast<uint32_t>(mStatus)) != 0) {
+    return mStatus;
+  }
+#else
   if (NS_FAILED(mStatus)) {
     return mStatus;
   }
+#endif
 
   nsresult rv = NS_OK;
 
@@ -396,9 +402,15 @@ nsMultiplexInputStream::ReadSegments(nsWriteSegmentFun aWriter, void* aClosure,
     *aResult = 0;
     return NS_OK;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_mis5_stat2_fail(static_cast<uint32_t>(mStatus)) != 0) {
+    return mStatus;
+  }
+#else
   if (NS_FAILED(mStatus)) {
     return mStatus;
   }
+#endif
 
   NS_ASSERTION(aWriter, "missing aWriter");
 
@@ -494,9 +506,15 @@ NS_IMETHODIMP
 nsMultiplexInputStream::Seek(int32_t aWhence, int64_t aOffset) {
   MutexAutoLock lock(mLock);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_mis5_stat3_fail(static_cast<uint32_t>(mStatus)) != 0) {
+    return mStatus;
+  }
+#else
   if (NS_FAILED(mStatus)) {
     return mStatus;
   }
+#endif
 
   nsresult rv;
 
@@ -786,9 +804,15 @@ NS_IMETHODIMP
 nsMultiplexInputStream::Tell(int64_t* aResult) {
   MutexAutoLock lock(mLock);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_mis5_stat3_fail(static_cast<uint32_t>(mStatus)) != 0) {
+    return mStatus;
+  }
+#else
   if (NS_FAILED(mStatus)) {
     return mStatus;
   }
+#endif
 
   int64_t ret64 = 0;
 #ifdef DEBUG
