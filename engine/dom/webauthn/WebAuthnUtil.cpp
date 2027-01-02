@@ -258,7 +258,11 @@ bool IsRegistrableDomainSuffixOfOrEqualTo(const nsACString& aQuery,
       return false;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_dom_w91_10_webauthn_1(static_cast<int64_t>(aReference.Length()), static_cast<int64_t>(queryBaseDomain.Length())) != 0u;
+#else
     return aReference.Length() >= queryBaseDomain.Length();
+#endif
   }
 
   return false;

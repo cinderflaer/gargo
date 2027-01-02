@@ -1972,7 +1972,11 @@ static already_AddRefed<nsINode> CutCharacterData(
   if (&aCharacterData == aStartRef.GetContainer()) {
     // Delete or extract everything after startOffset.
     const uint32_t dataLength = aCharacterData.TextDataLength();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w91_24_range_1(static_cast<int64_t>(dataLength), static_cast<int64_t>(startOffset)) != 0u) {
+#else
     if (dataLength < startOffset) {
+#endif
       return nullptr;
     }
     nsCOMPtr<nsINode> clone;

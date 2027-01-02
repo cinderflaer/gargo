@@ -1164,7 +1164,11 @@ bool nsTreeSanitizer::SanitizeInlineStyle(
   RemoveAllAttributesFromDescendants(aElement);
   nsContentUtils::SetNodeTextContent(aElement, sanitizedStyle, true);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_w91_06_nstreesa_1(static_cast<int64_t>(sanitizedStyle.Length()), static_cast<int64_t>(styleText.Length())) != 0u;
+#else
   return sanitizedStyle.Length() != styleText.Length();
+#endif
 }
 
 void nsTreeSanitizer::RemoveConditionalCSSFromSubtree(nsINode* aRoot) {

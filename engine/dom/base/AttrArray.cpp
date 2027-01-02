@@ -387,7 +387,11 @@ bool AttrArray::GrowBy(uint32_t aGrowSize) {
 
 bool AttrArray::GrowTo(uint32_t aCapacity) {
   uint32_t oldCapacity = HasImpl() ? GetImpl()->mCapacity : 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w91_19_attrarra_1(static_cast<int64_t>(aCapacity), static_cast<int64_t>(oldCapacity)) != 0u) {
+#else
   if (aCapacity <= oldCapacity) {
+#endif
     return true;
   }
 

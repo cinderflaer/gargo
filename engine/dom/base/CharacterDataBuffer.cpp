@@ -225,7 +225,11 @@ bool CharacterDataBuffer::SetTo(const char16_t* aBuffer, uint32_t aLength,
     uint32_t storageSize = m2b->StorageSize();
     uint32_t neededSize = aLength * sizeof(char16_t);
     if (!neededSize) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w91_21_characte_1(static_cast<int64_t>(storageSize), static_cast<int64_t>(AutoStringDefaultStorageSize)) != 0u) {
+#else
       if (storageSize < AutoStringDefaultStorageSize) {
+#endif
         // If we're storing small enough StringBuffer, let's preserve it.
         static_cast<char16_t*>(m2b->Data())[0] = char16_t(0);
         mState.mLength = 0;

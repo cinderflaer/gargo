@@ -239,7 +239,11 @@ already_AddRefed<nsIURI> ResponsiveImageSelector::GetSelectedImageURL() {
 bool ResponsiveImageSelector::GetSelectedImageURLSpec(nsAString& aResult) {
   SelectImage();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w91_25_responsi_1(static_cast<int64_t>(mSelectedCandidateIndex), static_cast<int64_t>(-1)) != 0u) {
+#else
   if (mSelectedCandidateIndex == -1) {
+#endif
     return false;
   }
 

@@ -37,6 +37,9 @@
 #include "nsThreadManager.h"
 #include "nsThreadUtils.h"
 #include "nsVariant.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 // How long we collect write oprerations
 // before they are flushed to the database
@@ -1461,7 +1464,11 @@ bool StorageDBThread::PendingOperations::Finalize(nsresult aRv) {
 
     ++mFlushFailureCount;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_dom_w91_17_storaged_1(static_cast<int64_t>(mFlushFailureCount), static_cast<int64_t>(5)) != 0u;
+#else
     return mFlushFailureCount >= 5;
+#endif
   }
 
   mFlushFailureCount = 0;

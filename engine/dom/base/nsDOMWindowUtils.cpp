@@ -143,6 +143,9 @@
 #include "nsIMutableArray.h"
 #include "nsNetUtil.h"
 #include "nsROCSSPrimitiveValue.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifdef XP_WIN
 #  include <direct.h>
@@ -4674,7 +4677,11 @@ static bool WriteRecordingToDisk(const FrameRecording& aRecording,
     ++i;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_w91_14_nsdomwin_1(static_cast<int64_t>(byteSpan.Length()), static_cast<int64_t>(0)) != 0u;
+#else
   return byteSpan.Length() == 0;
+#endif
 }
 
 static Maybe<DOMCollectedFrames> ConvertCompositionRecordingFramesToDom(

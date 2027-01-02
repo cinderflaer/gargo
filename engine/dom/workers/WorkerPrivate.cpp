@@ -5468,7 +5468,11 @@ void WorkerPrivate::UpdateCCFlag(const CCFlag aFlag) {
           totalCount > nonblockingActorCount ? "true" : "false", totalCount,
           nonblockingActorCount));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_dom_w91_12_workerpr_1(static_cast<int64_t>(totalCount), static_cast<int64_t>(nonblockingActorCount)) != 0u;
+#else
     return totalCount > nonblockingActorCount;
+#endif
   };
 
   auto* timeoutManager =

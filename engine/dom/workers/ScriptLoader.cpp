@@ -1466,7 +1466,11 @@ void WorkerScriptLoader::LogExceptionToConsole(JSContext* aCx,
 
 bool WorkerScriptLoader::AllModuleRequestsLoaded() const {
   mWorkerRef->Private()->AssertIsOnWorkerThread();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_w91_11_scriptlo_1(static_cast<int64_t>(mLoadingModuleRequestCount), static_cast<int64_t>(0)) != 0u;
+#else
   return mLoadingModuleRequestCount == 0;
+#endif
 }
 
 void WorkerScriptLoader::IncreaseLoadingModuleRequestCount() {

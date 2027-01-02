@@ -82,7 +82,11 @@ TextDirectiveCreator::MustUseRangeBasedMatching(AbstractRange* aRange) {
 
   const uint32_t kMaxLength = StaticPrefs::
       dom_text_fragments_create_text_fragment_exact_match_max_length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w91_26_textdire_1(static_cast<int64_t>(rangeContent.Length()), static_cast<int64_t>(kMaxLength)) != 0u) {
+#else
   if (rangeContent.Length() <= kMaxLength) {
+#endif
     TEXT_FRAGMENT_LOG("Use exact matching.");
     return false;
   }
@@ -193,7 +197,11 @@ ExactMatchTextDirectiveCreator::CollectContextTerms() {
   MOZ_TRY(CollectPrefixContextTerm());
   MOZ_TRY(CollectSuffixContextTerm());
   mStartContent = MOZ_TRY(TextDirectiveUtil::RangeContentAsString(mRange));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w91_26_textdire_2(static_cast<int64_t>(mStartContent.Length()), static_cast<int64_t>(kMaxContextTermLength)) != 0u) {
+#else
   if (mStartContent.Length() > kMaxContextTermLength) {
+#endif
     TEXT_FRAGMENT_LOG(
         "Start term is too long ({} chars > {} threshold) and cannot be "
         "truncated. Aborting.",

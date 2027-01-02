@@ -159,7 +159,11 @@ void DocumentOrShadowRoot::OnSetAdoptedStyleSheets(StyleSheet& aSheet,
   }
   // Ensure it's in the backing array at the right index.
   mAdoptedStyleSheets.InsertElementAt(aIndex, &aSheet);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w91_23_document_1(static_cast<int64_t>(existingIndex), static_cast<int64_t>(mAdoptedStyleSheets.NoIndex)) != 0u) {
+#else
   if (existingIndex == mAdoptedStyleSheets.NoIndex) {
+#endif
     // common case: we're not already adopting this sheet.
     aSheet.AddAdopter(*this);
   } else if (existingIndex < aIndex) {
@@ -202,7 +206,11 @@ void DocumentOrShadowRoot::OnDeleteAdoptedStyleSheets(StyleSheet& aSheet,
   }
 
   RemoveSheetFromStylesIfApplicable(aSheet);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w91_23_document_2(static_cast<int64_t>(existingIndex), static_cast<int64_t>(mAdoptedStyleSheets.NoIndex)) != 0u) {
+#else
   if (existingIndex == mAdoptedStyleSheets.NoIndex) {
+#endif
     // The sheet is no longer adopted by us.
     aSheet.RemoveAdopter(*this);
   } else if (aSheet.IsApplicable()) {

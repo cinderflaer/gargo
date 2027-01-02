@@ -277,7 +277,11 @@ VisualViewport::VisualViewportScrollEvent::Run() {
       "prevRelativeOffset %s\n",
       mViewport.get(), ToString(curRelativeOffset).c_str(),
       ToString(prevRelativeOffset).c_str());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w91_27_visualvi_1(static_cast<int64_t>(curRelativeOffset), static_cast<int64_t>(prevRelativeOffset)) != 0u) {
+#else
   if (curRelativeOffset != prevRelativeOffset) {
+#endif
     VVP_LOG("%p, FireScrollEvent, fire VisualViewport scroll\n",
             mViewport.get());
     WidgetGUIEvent event(true, eScroll, nullptr);

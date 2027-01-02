@@ -329,7 +329,11 @@ bool ObservableArrayProxyHandler::SetLength(JSContext* aCx,
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w91_30_observab_1(static_cast<int64_t>(aLength), static_cast<int64_t>(oldLen)) != 0u) {
+#else
   if (aLength > oldLen) {
+#endif
     return aResult.failBadArrayLength();
   }
 
@@ -368,7 +372,11 @@ bool ObservableArrayProxyHandler::SetLength(JSContext* aCx,
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w91_30_observab_2(static_cast<int64_t>(uint32Len), static_cast<int64_t>(numberLen)) != 0u) {
+#else
   if (uint32Len != numberLen) {
+#endif
     JS_ReportErrorNumberASCII(aCx, js::GetErrorMessage, nullptr,
                               JSMSG_BAD_INDEX);
     return false;

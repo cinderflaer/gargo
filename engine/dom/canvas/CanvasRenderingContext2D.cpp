@@ -5553,7 +5553,11 @@ UniquePtr<TextMetrics> CanvasRenderingContext2D::DrawOrMeasureText(
   // If ProcessText only called SetText once, we're dealing with a single run,
   // and so we don't need to repeat SetText and textRun construction at drawing
   // time below; we can just re-use the existing textRun.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w91_33_canvasre_1(static_cast<int64_t>(processor.mSetTextCount), static_cast<int64_t>(1)) != 0u) {
+#else
   if (processor.mSetTextCount == 1) {
+#endif
     processor.mIgnoreSetText = true;
   }
 
@@ -7689,7 +7693,11 @@ bool CanvasRenderingContext2D::InitializeCanvasRenderer(
 }
 
 void CanvasRenderingContext2D::MarkContextClean() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w91_33_canvasre_2(static_cast<int64_t>(mInvalidateCount), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mInvalidateCount > 0) {
+#endif
     mPredictManyRedrawCalls = mInvalidateCount > kCanvasMaxInvalidateCount;
   }
   mIsEntireFrameInvalid = false;

@@ -2046,7 +2046,11 @@ mozilla::ipc::IPCResult BrowserChild::RecvRealTouchMoveEvent(
       // sConsecutiveTouchMoveCount may be changed by the event loop spun,
       // e.g., an event listener uses sync XHR or calling window.alert().
       const auto PostponeDispatchingTouchMove = [&]() {
+#ifdef MOZ_FIREBLOOD_GECKO
+        return fb_dom_w91_09_browserc_1(static_cast<int64_t>(sConsecutiveTouchMoveCount), static_cast<int64_t>(1)) != 0u;
+#else
         return sConsecutiveTouchMoveCount > 1;
+#endif
       };
       // Tests do not want to coalesces the consecutive touch events.
       // XXX: Maybe we should add another flag to WidgetEvent::mFlags to allow

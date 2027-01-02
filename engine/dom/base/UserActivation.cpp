@@ -85,7 +85,11 @@ bool UserActivation::IsHandlingUserInput() {
 
 /* static */
 bool UserActivation::IsHandlingKeyboardInput() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_w91_02_useracti_1(static_cast<int64_t>(sUserKeyboardEventDepth), static_cast<int64_t>(0)) != 0u;
+#else
   return sUserKeyboardEventDepth > 0;
+#endif
 }
 
 bool UserActivation::IsHandlingKeyboardInputWithPasteActions() {

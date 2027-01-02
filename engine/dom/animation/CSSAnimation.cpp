@@ -668,7 +668,11 @@ static Keyframe* GetOrCreateInitialOrFinalComputedKeyframe(
 
     // |aRangeKeyframes| is sorted by |keyframe.mComputedOffset|, so we can
     // break early.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w91_18_cssanima_1(static_cast<int64_t>(keyframe.mComputedOffset), static_cast<int64_t>(targetOffset)) != 0u) {
+#else
     if (keyframe.mComputedOffset < targetOffset) {
+#endif
       break;
     }
   }
@@ -698,7 +702,11 @@ static Keyframe* GetOrCreateInitialOrFinalComputedKeyframe(
       return &keyframe;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w91_18_cssanima_2(static_cast<int64_t>(keyframe.mComputedOffset), static_cast<int64_t>(targetOffset)) != 0u) {
+#else
     if (keyframe.mComputedOffset > targetOffset) {
+#endif
       break;
     }
     ++insertPosition;

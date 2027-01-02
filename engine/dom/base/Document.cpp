@@ -3465,7 +3465,11 @@ size_t Document::FindDocStyleSheetInsertionPoint(const StyleSheet& aSheet) {
       continue;
     }
     MOZ_ASSERT(sheetDocIndex != newDocIndex);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w91_22_document_1(static_cast<int64_t>(sheetDocIndex), static_cast<int64_t>(newDocIndex)) != 0u) {
+#else
     if (sheetDocIndex < newDocIndex) {
+#endif
       // We found a document-owned sheet. All of them go together, so if the
       // current sheet goes before ours, we're at the right index already.
       return index + 1;
@@ -20773,7 +20777,11 @@ uint32_t Document::BroadcastAllActiveResizeObservations() {
     // https://bugzilla.mozilla.org/show_bug.cgi?id=1620312 is fixed.
     uint32_t targetDepth =
         MOZ_KnownLive(observer)->BroadcastActiveObservations();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w91_22_document_2(static_cast<int64_t>(targetDepth), static_cast<int64_t>(shallowestTargetDepth)) != 0u) {
+#else
     if (targetDepth < shallowestTargetDepth) {
+#endif
       shallowestTargetDepth = targetDepth;
     }
   }

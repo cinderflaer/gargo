@@ -512,7 +512,11 @@ bool WebGLContext::EnsureDefaultFB() {
   mDefaultFB_IsInvalid = true;
 
   const auto actualSize = *uvec2::FromSize(mDefaultFB->mSize);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w91_37_webglcon_1(static_cast<int64_t>(actualSize), static_cast<int64_t>(mRequestedSize)) != 0u) {
+#else
   if (actualSize != mRequestedSize) {
+#endif
     GenerateWarning(
         "Requested size %ux%u was too large, but resize"
         " to %ux%u succeeded.",
@@ -2609,7 +2613,11 @@ static std::vector<std::string> ExplodeName(const std::string& str) {
       break;
     }
     // Add string between separators, if not empty
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w91_37_webglcon_2(static_cast<int64_t>(curPos), static_cast<int64_t>(nextPos)) != 0u) {
+#else
     if (curPos < nextPos) {
+#endif
       ret.push_back(str.substr(curPos, nextPos - curPos));
     }
     // Add the separator

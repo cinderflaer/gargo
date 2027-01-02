@@ -41,7 +41,11 @@ bool SingleLineTextInputTypeBase::IsTooLong() const {
 
   int32_t textLength = mInputElement->InputTextLength(CallerType::System);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_w91_08_singleli_1(static_cast<int64_t>(textLength), static_cast<int64_t>(maxLength)) != 0u;
+#else
   return textLength > maxLength;
+#endif
 }
 
 bool SingleLineTextInputTypeBase::IsTooShort() const {

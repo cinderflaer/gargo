@@ -2875,7 +2875,11 @@ nsresult Migrate(nsIFile& aDBDir, mozIStorageConnection& aConn) {
     MOZ_DIAGNOSTIC_ASSERT(currentVersion >= kFirstShippedSchemaVersion);
 
     for (const auto& migration : sMigrationList) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w91_31_dbschema_1(static_cast<int64_t>(migration.mFromVersion), static_cast<int64_t>(currentVersion)) != 0u) {
+#else
       if (migration.mFromVersion == currentVersion) {
+#endif
         bool shouldRewrite = false;
         QM_TRY(MOZ_TO_RESULT(migration.mFunc(aDBDir, aConn, shouldRewrite)));
         if (shouldRewrite) {

@@ -6448,7 +6448,11 @@ nsGlobalWindowOuter* nsGlobalWindowOuter::EnterModalState() {
     PresShell::ReleaseCapturingContent();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w91_05_nsglobal_2(static_cast<int64_t>(topWin->mModalStateDepth), static_cast<int64_t>(0)) != 0u) {
+#else
   if (topWin->mModalStateDepth == 0) {
+#endif
     topWin->SuppressEventHandling();
 
     if (nsGlobalWindowInner* inner = GetCurrentInnerWindowInternal(topWin)) {
@@ -6517,7 +6521,11 @@ bool nsGlobalWindowOuter::IsInModalState() {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_w91_05_nsglobal_1(static_cast<int64_t>(topWin->mModalStateDepth), static_cast<int64_t>(0)) != 0u;
+#else
   return topWin->mModalStateDepth != 0;
+#endif
 }
 
 void nsGlobalWindowOuter::NotifyWindowIDDestroyed(const char* aTopic) {

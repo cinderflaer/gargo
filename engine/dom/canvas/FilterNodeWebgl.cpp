@@ -500,7 +500,11 @@ FilterNodeDeferInputWebgl::FilterNodeDeferInputWebgl(
   mPattern.Init(aPattern);
   if (aStrokeOptions) {
     mStrokeOptions = Some(*aStrokeOptions);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w91_35_filterno_1(static_cast<int64_t>(aStrokeOptions->mDashLength), static_cast<int64_t>(0)) != 0u) {
+#else
     if (aStrokeOptions->mDashLength > 0) {
+#endif
       mDashPatternStorage.reset(new Float[aStrokeOptions->mDashLength]);
       PodCopy(mDashPatternStorage.get(), aStrokeOptions->mDashPattern,
               aStrokeOptions->mDashLength);

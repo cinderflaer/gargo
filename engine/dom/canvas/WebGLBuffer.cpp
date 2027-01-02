@@ -231,13 +231,21 @@ void WebGLBuffer::BufferSubData(GLenum target, uint64_t rawDstByteOffset,
 
 bool WebGLBuffer::ValidateRange(size_t byteOffset, size_t byteLen) const {
   auto availLength = mByteLength;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w91_36_webglbuf_1(static_cast<int64_t>(byteOffset), static_cast<int64_t>(availLength)) != 0u) {
+#else
   if (byteOffset > availLength) {
+#endif
     mContext->ErrorInvalidValue("Offset passes the end of the buffer.");
     return false;
   }
   availLength -= byteOffset;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w91_36_webglbuf_2(static_cast<int64_t>(byteLen), static_cast<int64_t>(availLength)) != 0u) {
+#else
   if (byteLen > availLength) {
+#endif
     mContext->ErrorInvalidValue("Offset+size passes the end of the buffer.");
     return false;
   }

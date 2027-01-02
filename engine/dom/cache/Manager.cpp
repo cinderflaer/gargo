@@ -182,7 +182,11 @@ class SetupAction final : public SyncDBAction {
               // The quota usage is decreased by what the database just
               // dropped, then the body files are deleted, as in
               // DeleteOrphanedBodyAction.
+#ifdef MOZ_FIREBLOOD_GECKO
+              if (fb_dom_w91_32_manager_1(static_cast<int64_t>(orphanedBodies.mDiskSize), static_cast<int64_t>(0)) != 0u) {
+#else
               if (orphanedBodies.mDiskSize > 0) {
+#endif
                 DecreaseUsageForDirectoryMetadata(aDirectoryMetadata,
                                                   orphanedBodies.mDiskSize);
               }
@@ -687,7 +691,11 @@ class Manager::DeleteOrphanedCacheAction final : public SyncDBAction {
 
     mManager->NoteOrphanedBodyIdList(mDeletionInfo.mDeletedBodyIdList);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w91_32_manager_2(static_cast<int64_t>(mDeletionInfo.mDeletedPaddingSize), static_cast<int64_t>(0)) != 0u) {
+#else
     if (mDeletionInfo.mDeletedPaddingSize > 0) {
+#endif
       DecreaseUsageForDirectoryMetadata(*mDirectoryMetadata,
                                         mDeletionInfo.mDeletedPaddingSize);
     }

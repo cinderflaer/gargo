@@ -223,7 +223,11 @@ bool BrotliDecompressionStreamAlgorithms::Decompress(
     }
   } while (BrotliDecoderHasMoreOutput(mState.get()));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_w91_07_formatbr_1(static_cast<int64_t>(inputLength), static_cast<int64_t>(0)) != 0u;
+#else
   return inputLength == 0;
+#endif
 }
 
 void BrotliDecompressionStreamAlgorithms::BrotliDeleter::operator()(

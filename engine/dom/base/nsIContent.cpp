@@ -731,7 +731,11 @@ Element* nsIContent::GetFocusDelegate(IsFocusableFlags aFlags) const {
     } else if (!potentialFocus) {
       if (Focusable focusable = IsFocusable(el)) {
         if (IsHTMLElement(nsGkAtoms::dialog)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_dom_w91_28_nsiconte_1(static_cast<int64_t>(focusable.mTabIndex), static_cast<int64_t>(0)) != 0u) {
+#else
           if (focusable.mTabIndex >= 0) {
+#endif
             // If focusTarget is a dialog element and descendant is sequentially
             // focusable, then set focusableArea to descendant.
             potentialFocus = el;

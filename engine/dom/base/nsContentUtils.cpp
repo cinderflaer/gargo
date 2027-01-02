@@ -4339,7 +4339,11 @@ Maybe<int32_t> nsContentUtils::CompareClosestCommonAncestorChildren(
             aChild2 ? aParent.ComputeIndexOf<aKind>(aChild2).valueOr(
                           aParent.GetChildCount<aKind>())
                     : aParent.GetChildCount<aKind>();
+#ifdef MOZ_FIREBLOOD_GECKO
+        return fb_dom_w91_03_nsconten_1(static_cast<int64_t>(child1Index), static_cast<int64_t>(child2Index)) != 0u;
+#else
         return child1Index < child2Index;
+#endif
       };
   NS_WARNING_ASSERTION(
       NodeIsNullOrValidChild(aParent, aChild1),
@@ -8796,7 +8800,11 @@ void nsContentUtils::AddScriptRunner(nsIRunnable* aRunnable) {
 /* static */ bool nsContentUtils::IsSafeToRunScript() {
   MOZ_ASSERT(NS_IsMainThread(),
              "This static variable only makes sense on the main thread!");
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_w91_03_nsconten_2(static_cast<int64_t>(sScriptBlockerCount), static_cast<int64_t>(0)) != 0u;
+#else
   return sScriptBlockerCount == 0;
+#endif
 }
 
 /* static */

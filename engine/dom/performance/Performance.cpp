@@ -41,6 +41,9 @@
 #include "mozilla/dom/WorkerScope.h"
 #include "nsGlobalWindowInner.h"
 #include "nsRFPService.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #define PERFLOG(msg, ...) printf_stderr(msg, ##__VA_ARGS__)
 
@@ -1042,7 +1045,11 @@ MOZ_ALWAYS_INLINE bool Performance::CanAddResourceTimingEntry() {
    * If resource timing buffer current size is smaller than resource timing
    * buffer size limit, return true. [Otherwise,] [r]eturn false.
    */
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_w91_16_performa_1(static_cast<int64_t>(mResourceEntries.Length()), static_cast<int64_t>(mResourceTimingBufferSize)) != 0u;
+#else
   return mResourceEntries.Length() < mResourceTimingBufferSize;
+#endif
 }
 
 /*

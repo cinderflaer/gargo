@@ -5971,7 +5971,11 @@ void nsGlobalWindowInner::Resume(bool aIncludeSubWindows) {
 
 bool nsGlobalWindowInner::IsSuspended() const {
   MOZ_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_w91_04_nsglobal_1(static_cast<int64_t>(mSuspendDepth), static_cast<int64_t>(0)) != 0u;
+#else
   return mSuspendDepth != 0;
+#endif
 }
 
 void nsGlobalWindowInner::Freeze(bool aIncludeSubWindows) {

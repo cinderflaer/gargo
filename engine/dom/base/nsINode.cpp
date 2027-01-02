@@ -519,7 +519,11 @@ class ChildIndexCache {
    private:
     // Drops the stale tail recorded by a previous Invalidate(), if any.
     void TruncateStaleElements() {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w91_29_nsinode_1(static_cast<int64_t>(mValidLength), static_cast<int64_t>(mChildren.Length())) != 0u) {
+#else
       if (mValidLength == mChildren.Length()) {
+#endif
         return;
       }
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -2612,7 +2616,11 @@ static already_AddRefed<nsINode> GetNodeFromNodeOrString(
 MOZ_CAN_RUN_SCRIPT static already_AddRefed<nsINode>
 ConvertNodesOrStringsIntoNode(const Sequence<OwningNodeOrString>& aNodes,
                               Document* aDocument, ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w91_29_nsinode_2(static_cast<int64_t>(aNodes.Length()), static_cast<int64_t>(1)) != 0u) {
+#else
   if (aNodes.Length() == 1) {
+#endif
     return GetNodeFromNodeOrString(aNodes[0], aDocument);
   }
 

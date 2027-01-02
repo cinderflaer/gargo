@@ -148,6 +148,9 @@
 #include "mozilla/dom/quota/UniversalDirectoryLock.h"
 #include "mozilla/dom/quota/UsageInfo.h"
 #include "mozilla/fallible.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "mozilla/glean/DomIndexedDBMetrics.h"
 #include "mozilla/ipc/BackgroundParent.h"
 #include "mozilla/ipc/BackgroundUtils.h"
@@ -20340,7 +20343,11 @@ nsresult ObjectStoreGetRequestOp::DoDatabaseWork(
 }
 
 bool ObjectStoreGetRequestOp::HasPreprocessInfo() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_w91_15_actorspa_1(static_cast<int64_t>(mPreprocessInfoCount), static_cast<int64_t>(0)) != 0u;
+#else
   return mPreprocessInfoCount > 0;
+#endif
 }
 
 Result<PreprocessParams, nsresult>

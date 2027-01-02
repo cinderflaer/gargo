@@ -1341,7 +1341,11 @@ nsresult Selection::AddRangesForUserSelectableNodes(
     nsresult rv = mStyledRanges.MaybeAddRangeAndTruncateOverlaps(
         MOZ_KnownLive(rangesToAdd[i]), &index);
     NS_ENSURE_SUCCESS(rv, rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w91_01_selectio_2(static_cast<int64_t>(i), static_cast<int64_t>(newAnchorFocusIndex)) != 0u) {
+#else
     if (i == newAnchorFocusIndex) {
+#endif
       *aOutIndex = index;
       rangesToAdd[i]->SetIsGenerated(false);
     } else {
@@ -4451,7 +4455,11 @@ void Selection::RemoveSelectionChangeBlocker() {
 }
 
 bool Selection::IsBlockingSelectionChangeEvents() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_w91_01_selectio_1(static_cast<int64_t>(mSelectionChangeBlockerCount), static_cast<int64_t>(0)) != 0u;
+#else
   return mSelectionChangeBlockerCount > 0;
+#endif
 }
 
 void Selection::DeleteFromDocument(ErrorResult& aRv) {

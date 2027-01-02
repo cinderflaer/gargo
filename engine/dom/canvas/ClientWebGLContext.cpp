@@ -4621,7 +4621,11 @@ Maybe<Span<const uint8_t>> GetRangeFromData(const Span<uint8_t>& data,
                                             GLuint elemOffset,
                                             GLuint elemCountOverride) {
   auto elemCount = data.size() / bytesPerElem;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w91_34_clientwe_1(static_cast<int64_t>(elemOffset), static_cast<int64_t>(elemCount)) != 0u) return {};
+#else
   if (elemOffset > elemCount) return {};
+#endif
   elemCount -= elemOffset;
 
   if (elemCountOverride) {
@@ -4787,7 +4791,11 @@ void ClientWebGLContext::TexImage(uint8_t funcDims, GLenum imageTarget,
               JS::AutoCheckCannotGC&& nogc) -> Maybe<webgl::TexUnpackBlobDesc> {
             const auto dataSize = aData.Length();
             const auto data = aData.Elements();
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_dom_w91_34_clientwe_2(static_cast<int64_t>(dataSize), static_cast<int64_t>(0)) != 0u) {
+#else
             if (dataSize == 0) {
+#endif
               nogc.reset();  // aData will not be used.
               EnqueueError(
                   LOCAL_GL_INVALID_VALUE,

@@ -42,6 +42,9 @@
 #include "nsPresContextInlines.h"
 #include "nsString.h"
 #include "nsTArray.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using mozilla::dom::Nullable;
 
@@ -159,7 +162,11 @@ struct KeyframeValueEntry {
       }
 
       // Then, by offset.
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_dom_w91_13_keyframe_1(static_cast<int64_t>(aLhs.mOffset), static_cast<int64_t>(aRhs.mOffset)) != 0u;
+#else
       return aLhs.mOffset < aRhs.mOffset;
+#endif
     }
   };
 };
@@ -167,7 +174,11 @@ struct KeyframeValueEntry {
 class ComputedOffsetComparator {
  public:
   static bool Equals(const Keyframe& aLhs, const Keyframe& aRhs) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_dom_w91_13_keyframe_2(static_cast<int64_t>(aLhs.mComputedOffset), static_cast<int64_t>(aRhs.mComputedOffset)) != 0u;
+#else
     return aLhs.mComputedOffset == aRhs.mComputedOffset;
+#endif
   }
 
   static bool LessThan(const Keyframe& aLhs, const Keyframe& aRhs) {
