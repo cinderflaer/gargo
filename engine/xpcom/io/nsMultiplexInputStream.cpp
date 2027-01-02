@@ -67,12 +67,19 @@ NS_IMPL_CI_INTERFACE_GETTER(nsMultiplexInputStream, nsIMultiplexInputStream,
 static nsresult AvailableMaybeSeek(nsMultiplexInputStream::StreamData& aStream,
                                    uint64_t* aResult) {
   nsresult rv = aStream.mBufferedStream->Available(aResult);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_mux2_is_closed(static_cast<uint32_t>(rv),
+                              static_cast<uint32_t>(NS_BASE_STREAM_CLOSED)) !=
+      0u) {
+    if (fb_xpcom_mux2_has_seekable(aStream.mSeekableStream ? 1u : 0u) != 0u) {
+#else
   if (rv == NS_BASE_STREAM_CLOSED) {
     // Blindly seek to the current position if Available() returns
     // NS_BASE_STREAM_CLOSED.
     // If nsIFileInputStream is closed in Read() due to CLOSE_ON_EOF flag,
     // Seek() could reopen the file if REOPEN_ON_REWIND flag is set.
     if (aStream.mSeekableStream) {
+#endif
       nsresult rvSeek =
           aStream.mSeekableStream->Seek(nsISeekableStream::NS_SEEK_CUR, 0);
       if (NS_SUCCEEDED(rvSeek)) {
@@ -105,7 +112,11 @@ nsMultiplexInputStream::AppendStream(nsIInputStream* aStream) {
   MutexAutoLock lock(mLock);
 
   StreamData* streamData = mStreams.AppendElement(fallible);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_mux2_has_stream_data(streamData ? 1u : 0u) == 0u)) {
+#else
   if (NS_WARN_IF(!streamData)) {
+#endif
     return NS_ERROR_OUT_OF_MEMORY;
   }
 
@@ -114,10 +125,16 @@ nsMultiplexInputStream::AppendStream(nsIInputStream* aStream) {
 
   UpdateQIMap(*streamData);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mStatus = static_cast<nsresult>(fb_xpcom_mux2_status_after_append(
+      static_cast<uint32_t>(mStatus),
+      static_cast<uint32_t>(NS_BASE_STREAM_CLOSED)));
+#else
   if (mStatus == NS_BASE_STREAM_CLOSED) {
     // We were closed, but now we have more data to read.
     mStatus = NS_OK;
   }
+#endif
 
   return NS_OK;
 }
@@ -168,9 +185,15 @@ nsMultiplexInputStream::Close() {
   for (uint32_t i = 0; i < len; ++i) {
     nsresult rv2 = streams[i]->Close();
     // We still want to close all streams, but we should return an error
+#ifdef MOZ_FIREBLOOD_GECKO
+    rv = static_cast<nsresult>(fb_xpcom_mux2_update_close_rv(
+        static_cast<uint32_t>(rv), static_cast<uint32_t>(rv2),
+        NS_FAILED(rv2) ? 1u : 0u));
+#else
     if (NS_FAILED(rv2)) {
       rv = rv2;
     }
+#endif
   }
 
   return rv;
@@ -181,7 +204,11 @@ nsMultiplexInputStream::Available(uint64_t* aResult) {
   *aResult = 0;
 
   MutexAutoLock lock(mLock);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_mux2_is_status_failed(NS_FAILED(mStatus) ? 1u : 0u) != 0u) {
+#else
   if (NS_FAILED(mStatus)) {
+#endif
     return mStatus;
   }
 
@@ -195,7 +222,11 @@ nsMultiplexInputStream::Available(uint64_t* aResult) {
     if (rv == NS_BASE_STREAM_CLOSED) {
       // If a stream is closed, we continue with the next one.
       // If this is the current stream we move to the following stream.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_mux2_is_cur_stream(mCurrentStream, i) != 0u) {
+#else
       if (mCurrentStream == i) {
+#endif
         NextStream();
       }
 
@@ -212,12 +243,21 @@ nsMultiplexInputStream::Available(uint64_t* aResult) {
     // without processing the following streams. This is needed because
     // ::Available should return only what is currently available. In case of an
     // nsIAsyncInputStream, we have to call AsyncWait() in order to read more.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_mux2_is_async(mStreams[i].mAsyncStream ? 1u : 0u) != 0u) {
+      avail = fb_xpcom_mux2_add_avail(avail, streamAvail);
+      break;
+    }
+
+    if (fb_xpcom_mux2_is_zero_avail(streamAvail) != 0u) {
+#else
     if (mStreams[i].mAsyncStream) {
       avail += streamAvail;
       break;
     }
 
     if (streamAvail == 0) {
+#endif
       // Nothing to read for this stream. Let's move to the next one.
       continue;
     }

@@ -189,6 +189,10 @@
 #include "prenv.h"
 #include "xpcpublic.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 
 using JS::SliceBudget;
@@ -210,6 +214,19 @@ static void SuspectUsingNurseryPurpleBuffer(
     void* aPtr, nsCycleCollectionParticipant* aCp,
     nsCycleCollectingAutoRefCnt* aRefCnt) {
   MOZ_ASSERT(NS_IsMainThread(), "Wrong thread!");
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_xpcom_cc_nursery_enabled(gNurseryPurpleBufferEnabled ? 1u : 0u) !=
+             0u);
+  if (fb_xpcom_cc_nursery_full(gNurseryPurpleBufferEntryCount,
+                               fb_xpcom_cc_nursery_cap()) != 0u) {
+    ClearNurseryPurpleBuffer();
+  }
+
+  gNurseryPurpleBufferEntry[gNurseryPurpleBufferEntryCount] = {aPtr, aCp,
+                                                               aRefCnt};
+  gNurseryPurpleBufferEntryCount =
+      fb_xpcom_cc_nursery_next_count(gNurseryPurpleBufferEntryCount);
+#else
   MOZ_ASSERT(gNurseryPurpleBufferEnabled);
   if (gNurseryPurpleBufferEntryCount == NURSERY_PURPLE_BUFFER_SIZE) {
     ClearNurseryPurpleBuffer();
@@ -218,6 +235,7 @@ static void SuspectUsingNurseryPurpleBuffer(
   gNurseryPurpleBufferEntry[gNurseryPurpleBufferEntryCount] = {aPtr, aCp,
                                                                aRefCnt};
   ++gNurseryPurpleBufferEntryCount;
+#endif
 }
 
 // #define COLLECT_TIME_DEBUG

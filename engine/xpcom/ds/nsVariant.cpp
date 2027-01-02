@@ -25,7 +25,11 @@
 static nsresult String2Double(const char* aString, double* aResult) {
   char* next;
   double value = PR_strtod(aString, &next);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var2_str2d_failed(next == aString ? 1u : 0u) != 0u) {
+#else
   if (next == aString) {
+#endif
     return NS_ERROR_CANNOT_CONVERT_DATA;
   }
   *aResult = value;
@@ -34,7 +38,11 @@ static nsresult String2Double(const char* aString, double* aResult) {
 
 static nsresult AString2Double(const nsAString& aString, double* aResult) {
   char* pChars = ToNewCString(aString, mozilla::fallible);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var2_has_chars(pChars ? 1u : 0u) == 0u) {
+#else
   if (!pChars) {
+#endif
     return NS_ERROR_OUT_OF_MEMORY;
   }
   nsresult rv = String2Double(pChars, aResult);
@@ -58,7 +66,7 @@ nsresult nsDiscriminatedUnion::ToManageableNumber(
   nsresult rv;
 #ifdef MOZ_FIREBLOOD_GECKO
   const int32_t numClass = fb_xpcom_variant_num_class(mType);
-  if (numClass == 0) {
+  if (fb_xpcom_var2_is_bad_num_class(numClass) != 0u) {
     return NS_ERROR_CANNOT_CONVERT_DATA;
   }
 #endif
@@ -164,9 +172,18 @@ nsresult nsDiscriminatedUnion::ToManageableNumber(
 // Array helpers...
 
 void nsDiscriminatedUnion::FreeArray() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ASSERTION(fb_xpcom_var2_type_is_array(mType, nsIDataType::VTYPE_ARRAY) != 0u,
+               "bad FreeArray call");
+  NS_ASSERTION(fb_xpcom_var2_has_array_val(u.array.mArrayValue ? 1u : 0u) != 0u,
+               "bad array");
+  NS_ASSERTION(fb_xpcom_var2_has_array_count(u.array.mArrayCount) != 0u,
+               "bad array count");
+#else
   NS_ASSERTION(mType == nsIDataType::VTYPE_ARRAY, "bad FreeArray call");
   NS_ASSERTION(u.array.mArrayValue, "bad array");
   NS_ASSERTION(u.array.mArrayCount, "bad array count");
+#endif
 
 #define CASE__FREE_ARRAY_PTR(type_, ctype_)                 \
   case nsIDataType::type_: {                                \

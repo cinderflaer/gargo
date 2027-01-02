@@ -49,6 +49,10 @@
 #include "nsWrapperCache.h"
 #include "xpcpublic.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 using namespace mozilla::dom;
 
@@ -68,11 +72,25 @@ CycleCollectedJSContext::CycleCollectedJSContext()
 
   nsCOMPtr<nsIThread> thread = do_GetCurrentThread();
   mOwningThread = thread.forget().downcast<nsThread>().take();
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_RELEASE_ASSERT(
+      fb_xpcom_ccjsc_has_owning_thread(mOwningThread ? 1u : 0u) != 0u);
+#else
   MOZ_RELEASE_ASSERT(mOwningThread);
+#endif
 }
 
 CycleCollectedJSContext::~CycleCollectedJSContext() {
   MOZ_COUNT_DTOR(CycleCollectedJSContext);
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_xpcom_ccjsc_is_zero_sched(mWebTaskSchedulingStateCount) != 0u,
+             "A global leaked a WebTaskSchedulingState, which would have "
+             "permanently disabled the getHostDefinedData fast path");
+  // If the allocation failed, here we are.
+  if (fb_xpcom_ccjsc_has_cx(mJSContext ? 1u : 0u) == 0u) {
+    return;
+  }
+#else
   MOZ_ASSERT(mWebTaskSchedulingStateCount == 0,
              "A global leaked a WebTaskSchedulingState, which would have "
              "permanently disabled the getHostDefinedData fast path");
@@ -80,12 +98,19 @@ CycleCollectedJSContext::~CycleCollectedJSContext() {
   if (!mJSContext) {
     return;
   }
+#endif
 
   JS::SetHostCleanupFinalizationRegistryCallback(mJSContext, nullptr, nullptr);
 
   JS_SetContextPrivate(mJSContext, nullptr);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_xpcom_ccjsc_has_microtasks(JS::HasAnyMicroTasks(mJSContext) ? 1u
+                                                                            : 0u) ==
+             0u);
+#else
   MOZ_ASSERT(!JS::HasAnyMicroTasks(mJSContext));
+#endif
 
   mRuntime->SetContext(nullptr);
   mRuntime->Shutdown(mJSContext);
@@ -173,12 +198,20 @@ CycleCollectedJSContext* CycleCollectedJSContext::GetFor(JSContext* aCx) {
 
 size_t CycleCollectedJSContext::SizeOfExcludingThis(
     MallocSizeOf aMallocSizeOf) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<size_t>(fb_xpcom_ccjsc_size_excl_this());
+#else
   return 0;
+#endif
 }
 
 void FinalizeSchedulingStateWrapper(JS::GCContext* aGCX, JSObject* aObjSelf) {
   nsISupports* schedulingState = JS::GetObjectISupports<nsISupports>(aObjSelf);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ccjsc_has_sched_state(schedulingState ? 1u : 0u) == 0u) {
+#else
   if (!schedulingState) {
+#endif
     return;
   }
 
@@ -214,10 +247,18 @@ void CycleCollectedJSContext::traceNonGCThingMicroTask(JSTracer* trc,
   // containing a MicroTaskRunnable pointer that was enqueued via
   // EnqueueMicroTask.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_xpcom_ccjsc_is_not_obj(valuePtr->isObject() ? 1u : 0u) != 0u,
+             "This hook should only be called for non-objects");
+  MOZ_ASSERT(fb_xpcom_ccjsc_is_not_null_undef(
+                 valuePtr->isNullOrUndefined() ? 1u : 0u) != 0u,
+             "This hook should only be called with private values");
+#else
   MOZ_ASSERT(!valuePtr->isObject(),
              "This hook should only be called for non-objects");
   MOZ_ASSERT(!valuePtr->isNullOrUndefined(),
              "This hook should only be called with private values");
+#endif
   if (void* ptr = valuePtr->toPrivate()) {
     // The pointer is a MicroTaskRunnable that may have GC-reachable data
     auto* runnable = static_cast<MicroTaskRunnable*>(ptr);
