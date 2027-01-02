@@ -12,11 +12,17 @@
 #include "nsLayoutUtils.h"
 #include "nsStyleConsts.h"
 #include "nsTextFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
 
 static nscolor EnsureDifferentColors(nscolor colorA, nscolor colorB) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_table_ensure_diff_colors(colorA, colorB);
+#endif
   if (colorA == colorB) {
     nscolor res;
     res = NS_RGB(NS_GET_R(colorA) ^ 0xff, NS_GET_G(colorA) ^ 0xff,
@@ -647,8 +653,12 @@ mozilla::Span<const StyleSimpleShadow> nsTextPaintStyle::GetSelectionShadow() {
 }
 
 inline nscolor Get40PercentColor(nscolor aForeColor, nscolor aBackColor) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  nscolor foreColor = fb_gfx_tps_pack_40pct(aForeColor);
+#else
   nscolor foreColor = NS_RGBA(NS_GET_R(aForeColor), NS_GET_G(aForeColor),
                               NS_GET_B(aForeColor), (uint8_t)(255 * 0.4f));
+#endif
   // Don't use true alpha color for readability.
   return NS_ComposeColors(aBackColor, foreColor);
 }
@@ -656,6 +666,16 @@ inline nscolor Get40PercentColor(nscolor aForeColor, nscolor aBackColor) {
 nscolor nsTextPaintStyle::GetResolvedForeColor(nscolor aColor,
                                                nscolor aDefaultForeColor,
                                                nscolor aBackColor) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t kind = fb_gfx_tps_resolve_fore(aColor, NS_SAME_AS_FOREGROUND_COLOR,
+                                         NS_40PERCENT_FOREGROUND_COLOR);
+  if (kind == 1) {
+    return aDefaultForeColor;
+  }
+  if (kind == 0) {
+    return aColor;
+  }
+#else
   if (aColor == NS_SAME_AS_FOREGROUND_COLOR) {
     return aDefaultForeColor;
   }
@@ -663,6 +683,7 @@ nscolor nsTextPaintStyle::GetResolvedForeColor(nscolor aColor,
   if (aColor != NS_40PERCENT_FOREGROUND_COLOR) {
     return aColor;
   }
+#endif
 
   // Get actual background color
   nscolor actualBGColor = aBackColor;

@@ -9,6 +9,9 @@
 #include "mozilla/ReflowInput.h"
 #include "nsIContent.h"
 #include "nsLayoutUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -29,9 +32,19 @@ NS_QUERYFRAME_HEAD(nsCheckboxRadioFrame)
 NS_QUERYFRAME_TAIL_INHERITING(nsAtomicContainerFrame)
 
 nscoord nsCheckboxRadioFrame::DefaultSize() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasNative = StyleDisplay()->HasNativeAppearance();
+  const float prefSize =
+      hasNative ? static_cast<float>(
+                      PresContext()->Theme()->GetCheckboxRadioPrefSize())
+                : 0.0f;
+  const CSSCoord size(
+      fb_gfx_chk_default_size(hasNative ? 1 : 0, prefSize, 13.0f));
+#else
   const CSSCoord size = StyleDisplay()->HasNativeAppearance()
                             ? PresContext()->Theme()->GetCheckboxRadioPrefSize()
                             : CSSCoord(13.0f);
+#endif
   return CSSPixel::ToAppUnits(Style()->EffectiveZoom().Zoom(size));
 }
 
@@ -44,7 +57,13 @@ void nsCheckboxRadioFrame::BuildDisplayList(nsDisplayListBuilder* aBuilder,
 
 nscoord nsCheckboxRadioFrame::IntrinsicISize(const IntrinsicSizeInput& aInput,
                                              IntrinsicISizeType aType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasNative = StyleDisplay()->HasNativeAppearance();
+  return fb_gfx_chk_intrinsic_isize(hasNative ? 1 : 0,
+                                    hasNative ? DefaultSize() : 0);
+#else
   return StyleDisplay()->HasNativeAppearance() ? DefaultSize() : 0;
+#endif
 }
 
 /* virtual */

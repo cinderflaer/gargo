@@ -7,6 +7,9 @@
 #include "GLContext.h"
 #include "ScopedGLHelpers.h"
 #include "mozilla/gfx/Logging.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace gl {
@@ -220,11 +223,25 @@ MozFramebuffer::~MozFramebuffer() {
 }
 
 bool MozFramebuffer::HasDepth() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasDS = mDepthAndStencilBuffer != nullptr;
+  return fb_gfx_fb_has_attachment(
+             hasDS ? 1 : 0, (hasDS && mDepthAndStencilBuffer->mDepthRB) ? 1 : 0) !=
+         0;
+#else
   return mDepthAndStencilBuffer && mDepthAndStencilBuffer->mDepthRB;
+#endif
 }
 
 bool MozFramebuffer::HasStencil() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasDS = mDepthAndStencilBuffer != nullptr;
+  return fb_gfx_fb_has_attachment(
+             hasDS ? 1 : 0,
+             (hasDS && mDepthAndStencilBuffer->mStencilRB) ? 1 : 0) != 0;
+#else
   return mDepthAndStencilBuffer && mDepthAndStencilBuffer->mStencilRB;
+#endif
 }
 
 DepthAndStencilBuffer::DepthAndStencilBuffer(GLContext* gl,

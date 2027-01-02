@@ -359,13 +359,27 @@ static bool RectIsBeyondLinearGradientEdge(const gfxRect& aRect,
       aPatternMatrix.TransformPoint(aRect.BottomRight()));
 
   const ColorStop& firstStop = aStops[0];
+  const ColorStop& lastStop = aStops.LastElement();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t beyond = fb_gfx_grad_beyond_edge(
+      topLeft, topRight, bottomLeft, bottomRight, firstStop.mPosition,
+      lastStop.mPosition);
+  if (beyond == 1) {
+    *aOutEdgeColor = firstStop.mColor;
+    return true;
+  }
+  if (beyond == 2) {
+    *aOutEdgeColor = lastStop.mColor;
+    return true;
+  }
+  return false;
+#else
   if (topLeft < firstStop.mPosition && topRight < firstStop.mPosition &&
       bottomLeft < firstStop.mPosition && bottomRight < firstStop.mPosition) {
     *aOutEdgeColor = firstStop.mColor;
     return true;
   }
 
-  const ColorStop& lastStop = aStops.LastElement();
   if (topLeft >= lastStop.mPosition && topRight >= lastStop.mPosition &&
       bottomLeft >= lastStop.mPosition && bottomRight >= lastStop.mPosition) {
     *aOutEdgeColor = lastStop.mColor;
@@ -373,6 +387,7 @@ static bool RectIsBeyondLinearGradientEdge(const gfxRect& aRect,
   }
 
   return false;
+#endif
 }
 
 static void ResolveMidpoints(nsTArray<ColorStop>& stops) {
@@ -530,6 +545,17 @@ static void ClampColorStops(nsTArray<ColorStop>& aStops) {
 
   // If all stops are outside the range, then get rid of everything and replace
   // with a single colour.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t allOutside = fb_gfx_grad_stops_all_outside(
+      aStops.Length(), aStops[0].mPosition, aStops.LastElement().mPosition);
+  if (allOutside != 0) {
+    const auto c =
+        allOutside == 1 ? aStops[0].mColor : aStops.LastElement().mColor;
+    aStops.Clear();
+    aStops.AppendElement(ColorStop(0, false, c));
+    return;
+  }
+#else
   if (aStops.Length() < 2 || aStops[0].mPosition > 1 ||
       aStops.LastElement().mPosition < 0) {
     const auto c = aStops[0].mPosition > 1 ? aStops[0].mColor
@@ -538,13 +564,19 @@ static void ClampColorStops(nsTArray<ColorStop>& aStops) {
     aStops.AppendElement(ColorStop(0, false, c));
     return;
   }
+#endif
 
   // Create the 0 and 1 points if they fall in the range of |aStops|, and
   // discard all stops outside the range [0, 1].
   // XXX: If we have stops positioned at 0 or 1, we only keep the innermost of
   // those stops. This should be fine for the current user(s) of this function.
   for (size_t i = aStops.Length() - 1; i > 0; i--) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_grad_crosses_one(aStops[i - 1].mPosition,
+                                aStops[i].mPosition) != 0) {
+#else
     if (aStops[i - 1].mPosition < 1 && aStops[i].mPosition >= 1) {
+#endif
       // Add a point to position 1.
       aStops[i] =
           InterpolateColorStop(aStops[i - 1], aStops[i],
@@ -552,7 +584,12 @@ static void ClampColorStops(nsTArray<ColorStop>& aStops) {
       // Remove all the elements whose position is greater than 1.
       aStops.RemoveLastElements(aStops.Length() - (i + 1));
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_grad_crosses_zero(aStops[i - 1].mPosition,
+                                 aStops[i].mPosition) != 0) {
+#else
     if (aStops[i - 1].mPosition <= 0 && aStops[i].mPosition > 0) {
+#endif
       // Add a point to position 0.
       aStops[i - 1] =
           InterpolateColorStop(aStops[i - 1], aStops[i],

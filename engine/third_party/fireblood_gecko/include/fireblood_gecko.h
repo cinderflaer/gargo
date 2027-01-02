@@ -14480,6 +14480,80 @@ int32_t fb_gfx_feat_disabled_by_default(int32_t def_s, int32_t avail_s);
 int32_t fb_gfx_feat_is_forced_on(int32_t user_s, int32_t force_s);
 
 int32_t fb_gfx_feat_maybe_failed(int32_t ok);
+
+/* Wave 21 gfx/layout zero-alloc O(1) Pure-Blood replacements (282..307) */
+int32_t fb_gfx_svgt_intersect_interval(uint32_t a_start, uint32_t a_len,
+                                       uint32_t b_start, uint32_t b_len,
+                                       uint32_t* out_start, uint32_t* out_len);
+
+uint8_t fb_gfx_svgt_anchor_to_phys(uint8_t anchor, int32_t is_rtl);
+
+float fb_gfx_svgt_au_to_css_px(int32_t val_au, int32_t au_per_px);
+
+int32_t fb_gfx_to_clip_marker(int32_t cx, int32_t cw,
+                              int32_t mx, int32_t my, int32_t mw, int32_t mh,
+                              int32_t* ox, int32_t* oy,
+                              int32_t* ow, int32_t* oh);
+
+int32_t fb_gfx_to_inflate_istart(int32_t istart, int32_t isize, int32_t delta,
+                                 int32_t* out_start, int32_t* out_size);
+
+int32_t fb_gfx_to_inflate_iend(int32_t isize, int32_t delta);
+
+int32_t fb_gfx_to_is_overflow_visible(int32_t ov_val, int32_t visible_val);
+
+uint32_t fb_gfx_tps_pack_40pct(uint32_t fore_color);
+
+int32_t fb_gfx_tps_resolve_fore(uint32_t color, uint32_t same_sentinel,
+                                uint32_t p40_sentinel);
+
+int32_t fb_gfx_line_clear_float_edges(int32_t min_val,
+                                      int32_t* out_start, int32_t* out_end);
+
+int32_t fb_gfx_line_set_float_edges(int32_t a_start, int32_t a_end,
+                                    int32_t* out_start, int32_t* out_end);
+
+int32_t fb_gfx_prog_long_axis(int32_t base, int32_t is_progress);
+
+int32_t fb_gfx_prog_use_native(int32_t has_native,
+                               int32_t has_author_bg_border);
+
+float fb_gfx_chk_default_size(int32_t has_native, float pref_size,
+                              float default_px);
+
+int32_t fb_gfx_chk_intrinsic_isize(int32_t has_native, int32_t default_size);
+
+int32_t fb_gfx_touch_convert_to_ptr(int32_t is_start, int32_t is_move_or_raw,
+                                    int32_t is_registered, int32_t info_convert,
+                                    int32_t touch_equals);
+
+int32_t fb_gfx_touch_single_tap_ok(int32_t has_start_ts, uint64_t num_touches,
+                                   double elapsed_ms, double max_tap_ms);
+
+uint32_t fb_gfx_glfeat_profile_ver(int32_t is_gles, uint32_t gl_ver,
+                                   uint32_t gles_ver);
+
+int32_t fb_gfx_glfeat_in_profile(uint32_t profile_ver, uint32_t cur_ver);
+
+int32_t fb_gfx_dcg_enabled(int32_t is_gpu_or_rdd, int32_t is_nightly,
+                           int32_t is_wmf_vpx, int32_t force_nightly,
+                           int32_t disable_env);
+
+int32_t fb_gfx_dcg_feature_enabled(int32_t has_info, int32_t default_val,
+                                   int32_t succeeded, int32_t status,
+                                   int32_t ok_status);
+
+int32_t fb_gfx_grad_beyond_edge(double tl, double tr, double bl, double br,
+                                double first_pos, double last_pos);
+
+int32_t fb_gfx_grad_stops_all_outside(uint64_t count, double first_pos,
+                                      double last_pos);
+
+int32_t fb_gfx_grad_crosses_one(double prev_pos, double cur_pos);
+
+int32_t fb_gfx_grad_crosses_zero(double prev_pos, double cur_pos);
+
+int32_t fb_gfx_fb_has_attachment(int32_t has_ds_buf, int32_t has_rb);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,

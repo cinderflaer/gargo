@@ -4,6 +4,9 @@
 
 #include "GLContext.h"
 #include "nsPrintfCString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace gl {
@@ -575,10 +578,16 @@ static inline uint32_t ProfileVersionForFeature(GLFeature feature,
 
   const FeatureInfo& featureInfo = GetFeatureInfo(feature);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_glfeat_profile_ver(profile == ContextProfile::OpenGLES ? 1 : 0,
+                                   static_cast<uint32_t>(featureInfo.mOpenGLVersion),
+                                   static_cast<uint32_t>(featureInfo.mOpenGLESVersion));
+#else
   if (profile == ContextProfile::OpenGLES)
     return (uint32_t)featureInfo.mOpenGLESVersion;
 
   return (uint32_t)featureInfo.mOpenGLVersion;
+#endif
 }
 
 static bool IsFeaturePartOfProfileVersion(GLFeature feature,
@@ -586,11 +595,16 @@ static bool IsFeaturePartOfProfileVersion(GLFeature feature,
                                           unsigned int version) {
   unsigned int profileVersion = ProfileVersionForFeature(feature, profile);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_glfeat_in_profile(profileVersion,
+                                  static_cast<uint32_t>(version)) != 0;
+#else
   /**
    * if `profileVersion` is zero, it means that no version of the profile
    * added support for the feature.
    */
   return profileVersion && version >= profileVersion;
+#endif
 }
 
 bool GLContext::IsFeatureProvidedByCoreSymbols(GLFeature feature) {

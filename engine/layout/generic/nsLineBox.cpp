@@ -19,6 +19,9 @@
 #include "nsPresArena.h"
 #include "nsPrintfCString.h"
 #include "nsWindowSizes.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef DEBUG
 static int32_t ctorCount;
@@ -511,15 +514,25 @@ void nsLineBox::SetFloatEdges(nscoord aStart, nscoord aEnd) {
   if (!mInlineData) {
     mInlineData = new ExtraInlineData(GetPhysicalBounds());
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  fb_gfx_line_set_float_edges(aStart, aEnd, &mInlineData->mFloatEdgeIStart,
+                              &mInlineData->mFloatEdgeIEnd);
+#else
   mInlineData->mFloatEdgeIStart = aStart;
   mInlineData->mFloatEdgeIEnd = aEnd;
+#endif
 }
 
 void nsLineBox::ClearFloatEdges() {
   MOZ_ASSERT(IsInline(), "block line can't have float edges");
   if (mInlineData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    fb_gfx_line_clear_float_edges(nscoord_MIN, &mInlineData->mFloatEdgeIStart,
+                                  &mInlineData->mFloatEdgeIEnd);
+#else
     mInlineData->mFloatEdgeIStart = nscoord_MIN;
     mInlineData->mFloatEdgeIEnd = nscoord_MIN;
+#endif
   }
 }
 

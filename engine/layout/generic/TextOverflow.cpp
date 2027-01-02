@@ -22,6 +22,9 @@
 #include "nsPresContext.h"
 #include "nsRect.h"
 #include "nsTextFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using mozilla::layout::TextDrawTarget;
 
@@ -78,11 +81,24 @@ static bool IsInlineAxisOverflowVisible(nsBlockFrame& aFrame) {
   auto overflow = aFrame.GetWritingMode().IsVertical()
                       ? f->StyleDisplay()->mOverflowY
                       : f->StyleDisplay()->mOverflowX;
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_to_is_overflow_visible(int32_t(overflow),
+                                       int32_t(StyleOverflow::Visible)) != 0;
+#endif
   return overflow == StyleOverflow::Visible;
 }
 
 static Maybe<nsRect> ClipMarker(const nsRect& aContentArea,
                                 const nsRect& aMarkerRect) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t ox = 0, oy = 0, ow = 0, oh = 0;
+  if (fb_gfx_to_clip_marker(aContentArea.x, aContentArea.width, aMarkerRect.x,
+                            aMarkerRect.y, aMarkerRect.width,
+                            aMarkerRect.height, &ox, &oy, &ow, &oh)) {
+    return Some(nsRect(ox, oy, ow, oh));
+  }
+  return Nothing();
+#endif
   nscoord rightOverflow = aMarkerRect.XMost() - aContentArea.XMost();
   nsRect markerRect = aMarkerRect;
   if (rightOverflow > 0) {
@@ -101,12 +117,25 @@ static Maybe<nsRect> ClipMarker(const nsRect& aContentArea,
 }
 
 static void InflateIStart(WritingMode aWM, LogicalRect* aRect, nscoord aDelta) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t ns = 0, nz = 0;
+  if (fb_gfx_to_inflate_istart(aRect->IStart(aWM), aRect->ISize(aWM), aDelta,
+                               &ns, &nz)) {
+    aRect->IStart(aWM) = ns;
+    aRect->ISize(aWM) = nz;
+    return;
+  }
+#endif
   nscoord iend = aRect->IEnd(aWM);
   aRect->IStart(aWM) -= aDelta;
   aRect->ISize(aWM) = std::max(iend - aRect->IStart(aWM), 0);
 }
 
 static void InflateIEnd(WritingMode aWM, LogicalRect* aRect, nscoord aDelta) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  aRect->ISize(aWM) = fb_gfx_to_inflate_iend(aRect->ISize(aWM), aDelta);
+  return;
+#endif
   aRect->ISize(aWM) = std::max(aRect->ISize(aWM) + aDelta, 0);
 }
 

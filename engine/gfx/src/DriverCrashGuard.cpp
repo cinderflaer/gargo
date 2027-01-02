@@ -18,6 +18,9 @@
 #include "nsServiceManagerUtils.h"
 #include "nsString.h"
 #include "nsXULAppAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace gfx {
@@ -60,6 +63,27 @@ void DriverCrashGuard::InitializeIfNeeded() {
 }
 
 static inline bool AreCrashGuardsEnabled(CrashGuardType aType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t isGpuOrRdd = (XRE_IsGPUProcess() || XRE_IsRDDProcess()) ? 1 : 0;
+  const int32_t isWmfVpx = (aType == CrashGuardType::WMFVPXVideo) ? 1 : 0;
+#  ifdef NIGHTLY_BUILD
+  const int32_t isNightly = 1;
+  const int32_t forceNightly =
+      (!isGpuOrRdd && !isWmfVpx && gfxEnv::MOZ_FORCE_CRASH_GUARD_NIGHTLY())
+          ? 1
+          : 0;
+#  else
+  const int32_t isNightly = 0;
+  const int32_t forceNightly = 0;
+#  endif
+  const int32_t disableEnv =
+      (!isGpuOrRdd && !(isNightly && !isWmfVpx) &&
+       gfxEnv::MOZ_DISABLE_CRASH_GUARD())
+          ? 1
+          : 0;
+  return fb_gfx_dcg_enabled(isGpuOrRdd, isNightly, isWmfVpx, forceNightly,
+                            disableEnv) != 0;
+#else
   // Crash guard isn't supported in the GPU or RDD process since the entire
   // process is basically a crash guard.
   if (XRE_IsGPUProcess() || XRE_IsRDDProcess()) {
@@ -78,6 +102,7 @@ static inline bool AreCrashGuardsEnabled(CrashGuardType aType) {
 #endif
   // Check to see if all guards have been disabled through the environment.
   return !gfxEnv::MOZ_DISABLE_CRASH_GUARD();
+#endif
 }
 
 void DriverCrashGuard::Initialize() {
@@ -291,6 +316,19 @@ bool DriverCrashGuard::UpdateBaseEnvironment() {
 }
 
 bool DriverCrashGuard::FeatureEnabled(int aFeature, bool aDefault) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasInfo = mGfxInfo != nullptr;
+  int32_t status = 0;
+  bool succeeded = false;
+  if (hasInfo) {
+    nsCString discardFailureId;
+    succeeded = NS_SUCCEEDED(
+        mGfxInfo->GetFeatureStatus(aFeature, discardFailureId, &status));
+  }
+  return fb_gfx_dcg_feature_enabled(hasInfo ? 1 : 0, aDefault ? 1 : 0,
+                                    succeeded ? 1 : 0, status,
+                                    nsIGfxInfo::FEATURE_STATUS_OK) != 0;
+#else
   if (!mGfxInfo) {
     return aDefault;
   }
@@ -301,6 +339,7 @@ bool DriverCrashGuard::FeatureEnabled(int aFeature, bool aDefault) {
     return false;
   }
   return status == nsIGfxInfo::FEATURE_STATUS_OK;
+#endif
 }
 
 bool DriverCrashGuard::CheckAndUpdateBoolPref(const char* aPrefName,

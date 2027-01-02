@@ -18,6 +18,9 @@
 #include "nsLayoutUtils.h"
 #include "nsNodeInfoManager.h"
 #include "nsPresContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -234,7 +237,11 @@ LogicalSize nsProgressFrame::DefaultSize() const {
   nscoord& longAxis = ResolvedOrientationIsVertical() == wm.IsVertical()
                           ? size.ISize(wm)
                           : size.BSize(wm);
+#ifdef MOZ_FIREBLOOD_GECKO
+  longAxis = fb_gfx_prog_long_axis(longAxis, mType == Type::Progress ? 1 : 0);
+#else
   longAxis *= mType == Type::Progress ? 10 : 5;
+#endif
   return size;
 }
 
@@ -244,6 +251,12 @@ nscoord nsProgressFrame::IntrinsicISize(const IntrinsicSizeInput& aInput,
 }
 
 bool nsProgressFrame::ShouldUseNativeStyle() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_prog_use_native(
+             StyleDisplay()->HasNativeAppearance() ? 1 : 0,
+             Style()->HasAuthorOrUserSpecifiedBorderOrBackground() ? 1 : 0) !=
+         0;
+#endif
   return StyleDisplay()->HasNativeAppearance() &&
          !Style()->HasAuthorOrUserSpecifiedBorderOrBackground();
 }

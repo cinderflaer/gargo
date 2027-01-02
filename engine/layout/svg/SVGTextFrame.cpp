@@ -48,6 +48,9 @@
 #include "mozilla/webrender/WebRenderAPI.h"
 #include "nsBidiPresUtils.h"
 #include "nsBlockFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsCaret.h"
 #include "nsContentUtils.h"
 #include "nsFrameSelection.h"
@@ -99,6 +102,13 @@ static gfxPoint AppUnitsToGfxUnits(const nsPoint& aPoint,
  * as a gfxRect.
  */
 static gfxRect AppUnitsToFloatCSSPixels(const nsRect& aRect) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t au = AppUnitsPerCSSPixel();
+  return gfxRect(fb_gfx_svgt_au_to_css_px(aRect.x, au),
+                 fb_gfx_svgt_au_to_css_px(aRect.y, au),
+                 fb_gfx_svgt_au_to_css_px(aRect.width, au),
+                 fb_gfx_svgt_au_to_css_px(aRect.height, au));
+#endif
   return gfxRect(nsPresContext::AppUnitsToFloatCSSPixels(aRect.x),
                  nsPresContext::AppUnitsToFloatCSSPixels(aRect.y),
                  nsPresContext::AppUnitsToFloatCSSPixels(aRect.width),
@@ -131,6 +141,15 @@ static void GetAscentAndDescentInAppUnits(nsTextFrame* aFrame,
  */
 static void IntersectInterval(uint32_t& aStart, uint32_t& aLength,
                               uint32_t aStartOther, uint32_t aLengthOther) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t rs = 0, rl = 0;
+  if (fb_gfx_svgt_intersect_interval(aStart, aLength, aStartOther, aLengthOther,
+                                     &rs, &rl)) {
+    aStart = rs;
+    aLength = rl;
+    return;
+  }
+#endif
   uint32_t aEnd = aStart + aLength;
   uint32_t aEndOther = aStartOther + aLengthOther;
 
@@ -4762,6 +4781,10 @@ enum class TextAnchorSide { Left, Middle, Right };
 static TextAnchorSide ConvertLogicalTextAnchorToPhysical(
     StyleTextAnchor aTextAnchor, bool aIsRightToLeft) {
   NS_ASSERTION(uint8_t(aTextAnchor) <= 3, "unexpected value for aTextAnchor");
+#ifdef MOZ_FIREBLOOD_GECKO
+  return TextAnchorSide(fb_gfx_svgt_anchor_to_phys(uint8_t(aTextAnchor),
+                                                   aIsRightToLeft ? 1 : 0));
+#endif
   if (!aIsRightToLeft) {
     return TextAnchorSide(uint8_t(aTextAnchor));
   }

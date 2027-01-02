@@ -19,6 +19,9 @@
 #include "nsIContent.h"
 #include "nsIFrame.h"
 #include "nsLayoutUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 
@@ -547,6 +550,21 @@ bool TouchManager::ShouldConvertTouchToPointer(const Touch* aTouch,
     return false;
   }
   TouchInfo info;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool registered = sCaptureTouchList->Get(aTouch->Identifier(), &info);
+  const int32_t isStart = aEvent->mMessage == eTouchStart ? 1 : 0;
+  const int32_t isMoveOrRaw =
+      (aEvent->mMessage == eTouchMove || aEvent->mMessage == eTouchRawUpdate)
+          ? 1
+          : 0;
+  const int32_t infoConvert = (registered && info.mConvertToPointer) ? 1 : 0;
+  const int32_t touchEquals =
+      (registered && infoConvert && isMoveOrRaw && aTouch->Equals(info.mTouch))
+          ? 1
+          : 0;
+  return fb_gfx_touch_convert_to_ptr(isStart, isMoveOrRaw, registered ? 1 : 0,
+                                     infoConvert, touchEquals) != 0;
+#else
   if (!sCaptureTouchList->Get(aTouch->Identifier(), &info)) {
     // This check runs before the TouchManager has the touch registered in its
     // touch list. It's because we dispatching pointer events before handling
@@ -574,6 +592,7 @@ bool TouchManager::ShouldConvertTouchToPointer(const Touch* aTouch,
       break;
   }
   return true;
+#endif
 }
 
 /* static */
@@ -582,6 +601,19 @@ bool TouchManager::IsSingleTapEndToDoDefault(
   MOZ_ASSERT(aTouchEndEvent);
   MOZ_ASSERT(aTouchEndEvent->mFlags.mIsSynthesizedForTests);
   MOZ_ASSERT(!StaticPrefs::test_events_async_enabled());
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasStartTs = !sSingleTouchStartTimeStamp.IsNull();
+  const double elapsedMs =
+      (hasStartTs && aTouchEndEvent->mTouches.Length() == 1)
+          ? (aTouchEndEvent->mTimeStamp - sSingleTouchStartTimeStamp)
+                .ToMilliseconds()
+          : 0.0;
+  if (fb_gfx_touch_single_tap_ok(hasStartTs ? 1 : 0,
+                                 aTouchEndEvent->mTouches.Length(), elapsedMs,
+                                 StaticPrefs::apz_max_tap_time()) == 0) {
+    return false;
+  }
+#else
   if (sSingleTouchStartTimeStamp.IsNull() ||
       aTouchEndEvent->mTouches.Length() != 1) {
     return false;
@@ -592,6 +624,7 @@ bool TouchManager::IsSingleTapEndToDoDefault(
           .ToMilliseconds() > StaticPrefs::apz_max_tap_time()) {
     return false;
   }
+#endif
   NS_WARNING_ASSERTION(aTouchEndEvent->mTouches[0]->mChanged,
                        "The single tap end should be changed");
   return true;
