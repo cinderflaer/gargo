@@ -257,7 +257,12 @@ static void* obfsEncode(ObfsFile* p, /* File containing page to be obfuscated */
     }
     p->pTemp = pOut;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (nByte >= 16 &&
+      fb_mod_obfs_is_sqlite_magic(a, static_cast<uint64_t>(nByte)) != 0) {
+#else
   if (memcmp(a, "SQLite format 3", 16) == 0) {
+#endif
     i = kClearTextPrefixBytesOnFirstPage;
     if (a[20] != kReservedBytes) {
       NS_WARNING(nsPrintfCString("obfuscated database must have reserved-bytes"
@@ -270,7 +275,11 @@ static void* obfsEncode(ObfsFile* p, /* File containing page to be obfuscated */
   } else {
     i = 0;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int payloadLength = fb_mod_obfs_payload_len(nByte, kReservedBytes, i);
+#else
   const int payloadLength = nByte - kReservedBytes - i;
+#endif
   MOZ_ASSERT(payloadLength > 0);
   // XXX I guess this can be done in-place as well, then we don't need the
   // temporary page at all, I guess?
@@ -300,12 +309,21 @@ static void obfsDecode(ObfsFile* p, /* File containing page to be obfuscated */
 ) {
   int i;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (nByte >= 16 &&
+      fb_mod_obfs_is_sqlite_magic(a, static_cast<uint64_t>(nByte)) != 0) {
+#else
   if (memcmp(a, "SQLite format 3", 16) == 0) {
+#endif
     i = kClearTextPrefixBytesOnFirstPage;
   } else {
     i = 0;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int payloadLength = fb_mod_obfs_payload_len(nByte, kReservedBytes, i);
+#else
   const int payloadLength = nByte - kReservedBytes - i;
+#endif
   MOZ_ASSERT(payloadLength > 0);
   p->decryptCipherStrategy->Cipher(
       Span{a + nByte - kReservedBytes, kIvBytes},

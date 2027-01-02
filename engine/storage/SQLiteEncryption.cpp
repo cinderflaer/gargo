@@ -217,7 +217,16 @@ void EnsureNSSInitializedForEncryptionIfReady() {
 
 NS_IMETHODIMP ProfileObserver::Observe(nsISupports*, const char* aTopic,
                                        const char16_t*) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fb_topic =
+      aTopic ? fb_mod_enc_observe_topic(
+                   reinterpret_cast<const uint8_t*>(aTopic),
+                   static_cast<uint64_t>(::strlen(aTopic)))
+             : 0;
+  if (fb_topic == 1) {
+#else
   if (!strcmp(aTopic, "profile-do-change")) {
+#endif
     // Earliest reliable main-thread point at which the profile (and its cert
     // DB) is available, in BOTH the browser and xpcshell -- unlike
     // profile-after-change, which does not fire under xpcshell. It also
@@ -227,10 +236,18 @@ NS_IMETHODIMP ProfileObserver::Observe(nsISupports*, const char* aTopic,
     // blocked main thread.
     EnsureProfilePathCached();
     EnsureNSSInitializedForEncryptionIfReady();
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_topic == 2) {
+#else
   } else if (!strcmp(aTopic, "profile-after-change")) {
+#endif
     EnsureProfilePathCached();
     MarkProfileEncryptedIfNeeded();
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_topic == 3) {
+#else
   } else if (!strcmp(aTopic, "xpcom-will-shutdown")) {
+#endif
     // Tear down lockstore last, at XPCOMWillShutdown. Every in-profile
     // encrypted database has already closed by now -- Places at
     // profile-before-change, QuotaManager/IndexedDB/DOM-storage at

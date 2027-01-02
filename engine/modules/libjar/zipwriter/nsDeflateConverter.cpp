@@ -212,7 +212,12 @@ NS_IMETHODIMP nsDeflateConverter::OnStopRequest(nsIRequest* aRequest,
 }
 
 nsresult nsDeflateConverter::PushAvailableData(nsIRequest* aRequest) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t bytesToWrite = fb_mod_zip_deflate_bytes_to_write(
+      static_cast<uint32_t>(sizeof(mWriteBuffer)), mZstream.avail_out);
+#else
   uint32_t bytesToWrite = sizeof(mWriteBuffer) - mZstream.avail_out;
+#endif
   // We don't need to do anything if there isn't any data
   if (bytesToWrite == 0) return NS_OK;
 

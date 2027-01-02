@@ -196,7 +196,12 @@ inline nsresult nsZipDataStream::CompleteEntry() {
   rv = seekable->Tell(&pos);
   NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mHeader->mCSize = fb_mod_zip_complete_csize(pos, mHeader->mOffset,
+                                              mHeader->GetFileHeaderLength());
+#else
   mHeader->mCSize = pos - mHeader->mOffset - mHeader->GetFileHeaderLength();
+#endif
   mHeader->mWriteOnClose = true;
   return NS_OK;
 }

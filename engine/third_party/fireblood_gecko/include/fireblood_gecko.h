@@ -12723,6 +12723,62 @@ int32_t fb_mod_storage_fs_is_eq_path_constraint(
     uint8_t op,
     uint8_t eq_op);
 
+/* Wave 59: CRX/ZIP binary offsets, deflate/datastream, storage enc/quota/obfs */
+int32_t fb_mod_crx_data_offset(
+    const uint8_t *buf,
+    uint64_t buf_len,
+    uint32_t crx_magic,
+    uint32_t *out_offset);
+
+int32_t fb_mod_zip_local_data_offset(
+    const uint8_t *data,
+    uint64_t data_len,
+    uint64_t local_off,
+    uint32_t local_sig,
+    uint64_t local_hdr_size,
+    uint64_t *out_offset);
+
+uint32_t fb_mod_zip_readahead_len(
+    uint32_t first_u32,
+    uint32_t fd_len);
+
+int32_t fb_mod_zip_check_central_sig(
+    const uint8_t *buf,
+    uint64_t buf_len,
+    uint32_t central_sig);
+
+int32_t fb_mod_zip_read_eocdr_central_off(
+    const uint8_t *buf,
+    uint64_t buf_len,
+    uint64_t eocdr_off,
+    uint32_t *out_off);
+
+uint32_t fb_mod_zip_deflate_bytes_to_write(
+    uint32_t buf_size,
+    uint32_t avail_out);
+
+uint32_t fb_mod_zip_complete_csize(
+    int64_t pos,
+    uint32_t offset,
+    uint32_t hdr_len);
+
+int32_t fb_mod_enc_observe_topic(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_quota_is_wal_name(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_obfs_is_sqlite_magic(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_obfs_payload_len(
+    int32_t n_byte,
+    int32_t reserved,
+    int32_t prefix_len);
+
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 
 #define FB_GFX_MIME_NONE 0

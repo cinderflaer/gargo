@@ -333,6 +333,19 @@ nsresult nsZipHandle::findDataStart() {
   const uint32_t CRXIntSize = 4;
 
   MMAP_FAULT_HANDLER_BEGIN_HANDLE(this)
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t fb_crx_off = 0;
+  int32_t fb_crx_rc = fb_mod_crx_data_offset(
+      mFileStart, static_cast<uint64_t>(mTotalLen), kCRXMagic, &fb_crx_off);
+  if (fb_crx_rc < 0) {
+    return NS_ERROR_FILE_CORRUPTED;
+  }
+  if (fb_crx_rc > 0) {
+    mLen = mTotalLen - fb_crx_off;
+    mFileData = mFileStart + fb_crx_off;
+    return NS_OK;
+  }
+#else
   if (mTotalLen > CRXIntSize * 4 && xtolong(mFileStart) == kCRXMagic) {
     const uint8_t* headerData = mFileStart;
     headerData += CRXIntSize;  // Skip magic number
@@ -364,6 +377,7 @@ nsresult nsZipHandle::findDataStart() {
     }
     return NS_ERROR_FILE_CORRUPTED;
   }
+#endif
   mLen = mTotalLen;
   mFileData = mFileStart;
   MMAP_FAULT_HANDLER_CATCH(NS_ERROR_FAILURE)
@@ -710,19 +724,32 @@ nsresult nsZipArchive::BuildFileList(
   // independently established that this is in fact our own omni.ja.
   if (aAllowOptimizedLayout && XRE_IsParentProcess() &&
       mFd->mLen > ZIPCENTRAL_SIZE &&
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_mod_zip_check_central_sig(startp + centralOffset,
+                                   static_cast<uint64_t>(endp - (startp + centralOffset)),
+                                   CENTRALSIG) != 0) {
+    // Success means optimized jar layout from bug 559961 is in effect
+    uint32_t readaheadLength =
+        fb_mod_zip_readahead_len(xtolong(startp), mFd->mLen);
+    mozilla::PrefetchMemory(const_cast<uint8_t*>(startp), readaheadLength);
+  } else {
+    uint64_t fb_eocdr_pos = 0;
+    if (fb_mod_jar_find_eocdr(startp, static_cast<uint64_t>(endp - startp),
+                              ZIPEND_SIZE, ENDSIG, &fb_eocdr_pos) != 0 &&
+        fb_eocdr_pos > 0) {
+      uint32_t fb_coff = 0;
+      if (fb_mod_zip_read_eocdr_central_off(
+              startp, static_cast<uint64_t>(endp - startp), fb_eocdr_pos,
+              &fb_coff) != 0) {
+        centralOffset = fb_coff;
+      }
+    }
+#else
       xtolong(startp + centralOffset) == CENTRALSIG) {
     // Success means optimized jar layout from bug 559961 is in effect
     uint32_t readaheadLength = std::min(xtolong(startp), mFd->mLen);
     mozilla::PrefetchMemory(const_cast<uint8_t*>(startp), readaheadLength);
   } else {
-#ifdef MOZ_FIREBLOOD_GECKO
-    uint64_t fb_eocdr_pos = 0;
-    if (fb_mod_jar_find_eocdr(startp, static_cast<uint64_t>(endp - startp),
-                              ZIPEND_SIZE, ENDSIG, &fb_eocdr_pos) != 0 &&
-        fb_eocdr_pos > 0) {
-      centralOffset = xtolong(((ZipEnd*)(startp + fb_eocdr_pos))->offset_central_dir);
-    }
-#else
     for (buf = endp - ZIPEND_SIZE; buf > startp; buf--) {
       if (xtolong(buf) == ENDSIG) {
         centralOffset = xtolong(((ZipEnd*)buf)->offset_central_dir);
@@ -745,9 +772,15 @@ nsresult nsZipArchive::BuildFileList(
 
   //-- Read the central directory headers
   uint32_t sig = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  while ((buf <= endp) &&
+         fb_mod_zip_check_central_sig(buf, static_cast<uint64_t>(endp - buf),
+                                      CENTRALSIG) != 0) {
+#else
   while ((buf + int32_t(sizeof(uint32_t)) > buf) &&
          (buf + int32_t(sizeof(uint32_t)) <= endp) &&
          ((sig = xtolong(buf)) == CENTRALSIG)) {
+#endif
     // Make sure there is enough data available.
     if ((buf > endp) || (endp - buf < ZIPCENTRAL_SIZE)) {
       return NS_ERROR_FILE_CORRUPTED;
@@ -802,6 +835,11 @@ nsresult nsZipArchive::BuildFileList(
     sig = 0;
   } /* while reading central directory records */
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  sig = (buf <= endp)
+            ? fb_mod_zip_read_le32(buf, static_cast<uint64_t>(endp - buf))
+            : 0;
+#endif
   if (sig != ENDSIG && sig != ENDSIG64) {
     return NS_ERROR_FILE_CORRUPTED;
   }
@@ -927,6 +965,16 @@ uint32_t nsZipArchive::GetDataOffset(nsZipItem* aItem) {
 
   // -- check signature before using the structure, in case the zip file is
   // corrupt
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t fb_data_off = 0;
+  if (fb_mod_zip_local_data_offset(data, static_cast<uint64_t>(mFd->mLen),
+                                   static_cast<uint64_t>(offset), LOCALSIG,
+                                   ZIPLOCAL_SIZE, &fb_data_off) == 0) {
+    NS_WARNING("Corrupt local/data offset in JAR file");
+    return 0;
+  }
+  offset = static_cast<uint32_t>(fb_data_off);
+#else
   ZipLocal* Local = (ZipLocal*)(data + offset);
   if ((xtolong(Local->signature) != LOCALSIG)) return 0;
 
@@ -940,6 +988,7 @@ uint32_t nsZipArchive::GetDataOffset(nsZipItem* aItem) {
     NS_WARNING("Corrupt data offset in JAR file");
     return 0;
   }
+#endif
 
   MMAP_FAULT_HANDLER_CATCH(0)
   // can't be 0

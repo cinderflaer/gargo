@@ -389,7 +389,13 @@ int QuotaDelete(sqlite3_vfs* vfs, const char* zName, int syncDir) {
   int rc;
   RefPtr<QuotaObject> quotaObject;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (zName &&
+      fb_mod_quota_is_wal_name(reinterpret_cast<const uint8_t*>(zName),
+                               static_cast<uint64_t>(::strlen(zName))) != 0) {
+#else
   if (StringEndsWith(nsDependentCString(zName), "-wal"_ns)) {
+#endif
     quotaObject = GetQuotaObjectFromName(zName);
   }
 
