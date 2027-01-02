@@ -21,6 +21,9 @@
 #include "nsCOMPtr.h"
 #include "nsIUUIDGenerator.h"
 #include "nsServiceManagerUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef XP_DARWIN
 #  include <CoreFoundation/CoreFoundation.h>
@@ -1044,6 +1047,9 @@ struct NameRecordData {
 #pragma pack()
 
 static bool IsValidSFNTVersion(uint32_t version) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_font_is_valid_sfnt_version(version) != 0;
+#endif
   // normally 0x00010000, CFF-style OT fonts == 'OTTO' and Apple TT fonts =
   // 'true' 'typ1' is also possible for old Type 1 fonts in a SFNT container but
   // not supported
@@ -1084,6 +1090,9 @@ gfxUserFontType gfxFontUtils::DetermineFontDataType(const uint8_t* aFontData,
 static int DirEntryCmp(const void* aKey, const void* aItem) {
   int32_t tag = *static_cast<const int32_t*>(aKey);
   const TableDirEntry* entry = static_cast<const TableDirEntry*>(aItem);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_font_dir_entry_cmp(tag, int32_t(entry->tag));
+#endif
   return tag - int32_t(entry->tag);
 }
 

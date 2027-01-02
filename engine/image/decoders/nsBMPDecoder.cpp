@@ -113,6 +113,9 @@
 #include "mozilla/Attributes.h"
 #include "mozilla/EndianUtils.h"
 #include "mozilla/UniquePtrExtensions.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::gfx;
 
@@ -142,17 +145,30 @@ struct RLE {
 using namespace bmp;
 
 static double FixedPoint2Dot30_To_Double(uint32_t aFixed) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_bmp_fixed_2_30_to_f64(aFixed);
+#endif
   constexpr double factor = 1.0 / 1073741824.0;  // 2^-30
   return double(aFixed) * factor;
 }
 
 static float FixedPoint16Dot16_To_Float(uint32_t aFixed) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_bmp_fixed_16_16_to_f32(aFixed);
+#endif
   constexpr double factor = 1.0 / 65536.0;  // 2^-16
   return double(aFixed) * factor;
 }
 
 static float CalRbgEndpointToQcms(const CalRgbEndpoint& aIn,
                                   qcms_CIE_xyY& aOut) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  float gamma = 0.0f;
+  if (fb_gfx_bmp_cal_rgb_endpoint(aIn.mX, aIn.mY, aIn.mZ, aIn.mGamma, &aOut.x,
+                                  &aOut.y, &aOut.Y, &gamma) == 0) {
+    return gamma;
+  }
+#endif
   aOut.x = FixedPoint2Dot30_To_Double(aIn.mX);
   aOut.y = FixedPoint2Dot30_To_Double(aIn.mY);
   aOut.Y = FixedPoint2Dot30_To_Double(aIn.mZ);

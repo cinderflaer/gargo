@@ -12748,6 +12748,104 @@ int32_t fb_gfx_text_is_segment_break(
 
 int32_t fb_gfx_text_is_space_or_tab(
     uint16_t ch);
+
+/* Wave 7 gfx/image/layout zero-alloc Pure-Blood replacements */
+int32_t fb_gfx_font_is_valid_sfnt_version(
+    uint32_t version);
+
+int32_t fb_gfx_font_dir_entry_cmp(
+    int32_t key_tag,
+    int32_t entry_tag);
+
+double fb_gfx_bmp_fixed_2_30_to_f64(
+    uint32_t fixed);
+
+float fb_gfx_bmp_fixed_16_16_to_f32(
+    uint32_t fixed);
+
+int32_t fb_gfx_bmp_cal_rgb_endpoint(
+    uint32_t mx,
+    uint32_t my,
+    uint32_t mz,
+    uint32_t mgamma,
+    double *out_x,
+    double *out_y,
+    double *out_big_y,
+    float *out_gamma);
+
+int32_t fb_gfx_textrun_is_pua(
+    uint32_t usv);
+
+int32_t fb_gfx_grad_line_end_from_angle(
+    float sx,
+    float sy,
+    double angle,
+    float bw,
+    float bh,
+    float *out_x,
+    float *out_y);
+
+float fb_gfx_grad_interpolate_f32(
+    float f1,
+    float f2,
+    float frac);
+
+int32_t fb_gfx_grad_find_tile_start(
+    int32_t dirty,
+    int32_t tile_pos,
+    int32_t tile_dim);
+
+double fb_gfx_grad_linear_stop_pos(
+    double sx,
+    double sy,
+    double ex,
+    double ey,
+    double px,
+    double py);
+
+int32_t fb_gfx_radial_closest_side(
+    float ld,
+    float rd,
+    float td,
+    float bd,
+    int32_t is_circle,
+    float *out_rx,
+    float *out_ry);
+
+int32_t fb_gfx_radial_closest_corner(
+    float ld,
+    float rd,
+    float td,
+    float bd,
+    int32_t is_circle,
+    float *out_rx,
+    float *out_ry);
+
+int32_t fb_gfx_radial_farthest_side(
+    float ld,
+    float rd,
+    float td,
+    float bd,
+    int32_t is_circle,
+    float *out_rx,
+    float *out_ry);
+
+int32_t fb_gfx_radial_farthest_corner(
+    float ld,
+    float rd,
+    float td,
+    float bd,
+    int32_t is_circle,
+    float *out_rx,
+    float *out_ry);
+
+int32_t fb_gfx_dashed_perfect_count_len(
+    float border_r,
+    float border_w,
+    float dot_len,
+    float dash_len,
+    uint64_t *out_count,
+    float *out_dash_len);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,

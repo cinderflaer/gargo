@@ -31,6 +31,9 @@
 #include "nsRect.h"
 #include "nsStyleConsts.h"
 #include "nsStyleStructInlines.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::gfx;
@@ -49,6 +52,15 @@ static CSSPoint ResolvePosition(const Position& aPos, const CSSSize& aSize) {
 static CSSPoint ComputeGradientLineEndFromAngle(const CSSPoint& aStart,
                                                 double aAngle,
                                                 const CSSSize& aBoxSize) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  float ex = 0.0f;
+  float ey = 0.0f;
+  if (fb_gfx_grad_line_end_from_angle(aStart.x, aStart.y, aAngle,
+                                      aBoxSize.width, aBoxSize.height, &ex,
+                                      &ey) == 0) {
+    return CSSPoint(ex, ey);
+  }
+#endif
   double dx = cos(-aAngle);
   double dy = sin(-aAngle);
   CSSPoint farthestCorner(dx > 0 ? aBoxSize.width : 0,
@@ -171,13 +183,26 @@ ComputeRadialGradientLine(const StyleGradient& aGradient,
   if (radii.is<StyleShapeExtent>()) {
     switch (radii.as<StyleShapeExtent>()) {
       case StyleShapeExtent::ClosestSide:
+#ifdef MOZ_FIREBLOOD_GECKO
+        fb_gfx_radial_closest_side(leftDistance, rightDistance, topDistance,
+                                   bottomDistance,
+                                   endingShape.IsCircle() ? 1 : 0, &radiusX,
+                                   &radiusY);
+#else
         radiusX = std::min(leftDistance, rightDistance);
         radiusY = std::min(topDistance, bottomDistance);
         if (endingShape.IsCircle()) {
           radiusX = radiusY = std::min(radiusX, radiusY);
         }
+#endif
         break;
       case StyleShapeExtent::ClosestCorner: {
+#ifdef MOZ_FIREBLOOD_GECKO
+        fb_gfx_radial_closest_corner(leftDistance, rightDistance, topDistance,
+                                     bottomDistance,
+                                     endingShape.IsCircle() ? 1 : 0, &radiusX,
+                                     &radiusY);
+#else
         // Compute x and y distances to nearest corner
         CSSCoord offsetX = std::min(leftDistance, rightDistance);
         CSSCoord offsetY = std::min(topDistance, bottomDistance);
@@ -188,16 +213,30 @@ ComputeRadialGradientLine(const StyleGradient& aGradient,
           radiusX = offsetX * M_SQRT2;
           radiusY = offsetY * M_SQRT2;
         }
+#endif
         break;
       }
       case StyleShapeExtent::FarthestSide:
+#ifdef MOZ_FIREBLOOD_GECKO
+        fb_gfx_radial_farthest_side(leftDistance, rightDistance, topDistance,
+                                    bottomDistance,
+                                    endingShape.IsCircle() ? 1 : 0, &radiusX,
+                                    &radiusY);
+#else
         radiusX = std::max(leftDistance, rightDistance);
         radiusY = std::max(topDistance, bottomDistance);
         if (endingShape.IsCircle()) {
           radiusX = radiusY = std::max(radiusX, radiusY);
         }
+#endif
         break;
       case StyleShapeExtent::FarthestCorner: {
+#ifdef MOZ_FIREBLOOD_GECKO
+        fb_gfx_radial_farthest_corner(leftDistance, rightDistance, topDistance,
+                                      bottomDistance,
+                                      endingShape.IsCircle() ? 1 : 0, &radiusX,
+                                      &radiusY);
+#else
         // Compute x and y distances to nearest corner
         CSSCoord offsetX = std::max(leftDistance, rightDistance);
         CSSCoord offsetY = std::max(topDistance, bottomDistance);
@@ -208,6 +247,7 @@ ComputeRadialGradientLine(const StyleGradient& aGradient,
           radiusX = offsetX * M_SQRT2;
           radiusY = offsetY * M_SQRT2;
         }
+#endif
         break;
       }
       default:
@@ -238,6 +278,9 @@ static std::tuple<CSSPoint, float> ComputeConicGradientProperties(
 }
 
 static float Interpolate(float aF1, float aF2, float aFrac) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_grad_interpolate_f32(aF1, aF2, aFrac);
+#endif
   return aF1 + aFrac * (aF2 - aF1);
 }
 
@@ -257,6 +300,9 @@ static StyleAbsoluteColor Interpolate(const StyleAbsoluteColor& aLeft,
 static nscoord FindTileStart(nscoord aDirtyCoord, nscoord aTilePos,
                              nscoord aTileDim) {
   NS_ASSERTION(aTileDim > 0, "Non-positive tile dimension");
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_grad_find_tile_start(aDirtyCoord, aTilePos, aTileDim);
+#endif
   double multiples = floor(double(aDirtyCoord - aTilePos) / aTileDim);
   return NSToCoordRound(multiples * aTileDim + aTilePos);
 }
@@ -264,6 +310,12 @@ static nscoord FindTileStart(nscoord aDirtyCoord, nscoord aTilePos,
 static gfxFloat LinearGradientStopPositionForPoint(
     const gfxPoint& aGradientStart, const gfxPoint& aGradientEnd,
     const gfxPoint& aPoint) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_grad_linear_stop_pos(aGradientStart.x.value,
+                                     aGradientStart.y.value,
+                                     aGradientEnd.x.value, aGradientEnd.y.value,
+                                     aPoint.x.value, aPoint.y.value);
+#endif
   gfxPoint d = aGradientEnd - aGradientStart;
   gfxPoint p = aPoint - aGradientStart;
   /**

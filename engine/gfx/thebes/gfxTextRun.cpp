@@ -33,6 +33,9 @@
 #include "nsLayoutUtils.h"
 #include "nsReadableUtils.h"
 #include "nsStyleConsts.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsStyleUtil.h"
 #include "nsUnicodeProperties.h"
 
@@ -2919,6 +2922,9 @@ void gfxFontGroup::InitTextRun(DrawTarget* aDrawTarget, gfxTextRun* aTextRun,
 }
 
 static inline bool IsPUA(uint32_t aUSV) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_textrun_is_pua(aUSV) != 0;
+#endif
   // We could look up the General Category of the codepoint here,
   // but it's simpler to check PUA codepoint ranges.
   return (aUSV - 0xE000 <= 0xF8FF - 0xE000) || (aUSV >= 0xF0000);

@@ -9,6 +9,9 @@
 #include "BorderCache.h"
 #include "BorderConsts.h"
 #include "nsTHashMap.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -74,18 +77,29 @@ void DashedCornerFinder::DetermineType(Float aBorderWidthH,
       fabs(mOuterBezier.mPoints[0].y - mOuterBezier.mPoints[3].y);
   if (aBorderWidthH == aBorderWidthV && borderRadiusA == borderRadiusB &&
       borderRadiusA > aBorderWidthH * 2.0f) {
-    Float curveHeight = borderRadiusA - aBorderWidthH / 2.0;
-
     mType = PERFECT;
-    Float borderLength = M_PI * curveHeight / 2.0f;
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint64_t fbCount = 0;
+    float fbDashLen = 0.0f;
+    if (fb_gfx_dashed_perfect_count_len(borderRadiusA, aBorderWidthH,
+                                        DOT_LENGTH, DASH_LENGTH, &fbCount,
+                                        &fbDashLen) == 0) {
+      mCount = static_cast<size_t>(fbCount);
+      mBestDashLength = fbDashLen;
+    } else
+#endif
+    {
+      Float curveHeight = borderRadiusA - aBorderWidthH / 2.0;
+      Float borderLength = M_PI * curveHeight / 2.0f;
 
-    Float dashWidth = aBorderWidthH * DOT_LENGTH * DASH_LENGTH;
-    size_t count = ceil(borderLength / dashWidth);
-    if (count % 2) {
-      count++;
+      Float dashWidth = aBorderWidthH * DOT_LENGTH * DASH_LENGTH;
+      size_t count = ceil(borderLength / dashWidth);
+      if (count % 2) {
+        count++;
+      }
+      mCount = count / 2 + 1;
+      mBestDashLength = borderLength / (aBorderWidthH * count);
     }
-    mCount = count / 2 + 1;
-    mBestDashLength = borderLength / (aBorderWidthH * count);
   }
 
   Float minBorderWidth = std::min(aBorderWidthH, aBorderWidthV);
