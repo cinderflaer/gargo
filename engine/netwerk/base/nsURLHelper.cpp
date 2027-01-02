@@ -235,11 +235,30 @@ mozilla::Maybe<mozilla::CompactPair<uint32_t, uint32_t>> net_CoalesceDirs(
     return aChar == '/' || aChar == '?' || aChar == '#' || aChar == '\0';
   };
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const size_t prefixLen = strcspn(path, "?#");
+    uint64_t fbNewLen = 0;
+    if (fb_url_normalize_pct2e_inplace(
+            reinterpret_cast<uint8_t*>(path), static_cast<uint64_t>(prefixLen),
+            &fbNewLen) == FB_OK &&
+        fbNewLen <= prefixLen) {
+      if (fbNewLen < prefixLen) {
+        memmove(path + fbNewLen, path + prefixLen,
+                strlen(path + prefixLen) + 1);
+      }
+      fwdPtr = path + fbNewLen;
+      urlPtr = path + fbNewLen;
+    }
+  }
+#endif
+
   // replace all %2E, %2e, %2e%2e, %2e%2E, %2E%2e, %2E%2E, etc with . or ..
   // respectively if between two "/"s or "/" and NULL terminator
   constexpr int PERCENT_2E_LENGTH = sizeof("%2e") - 1;
   constexpr uint32_t PERCENT_2E_WITH_PERIOD_LENGTH = PERCENT_2E_LENGTH + 1;
 
+#ifndef MOZ_FIREBLOOD_GECKO
   for (; (*fwdPtr != '\0') && (*fwdPtr != '?') && (*fwdPtr != '#'); ++fwdPtr) {
     // Assuming that we are currently at '/'
     if (*fwdPtr == '/' &&
@@ -279,6 +298,7 @@ mozilla::Maybe<mozilla::CompactPair<uint32_t, uint32_t>> net_CoalesceDirs(
     *urlPtr++ = *fwdPtr;
   }
   *urlPtr = '\0';  // terminate the url
+#endif
 
   // start again, this time for real
   fwdPtr = path;

@@ -1223,6 +1223,27 @@ void nsHttpResponseHead::ParseCacheControl(const char* val) {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    FbCacheControlFull fbCc{};
+    if (fb_http_cache_parse_cc_full(
+            reinterpret_cast<const uint8_t*>(val),
+            static_cast<uint64_t>(strlen(val)), &fbCc) == FB_OK) {
+      mHasCacheControl = true;
+      mCacheControlPublic = (fbCc.flags & FB_CCF_PUBLIC) != 0;
+      mCacheControlPrivate = (fbCc.flags & FB_CCF_PRIVATE) != 0;
+      mCacheControlNoCache = (fbCc.flags & FB_CCF_NO_CACHE) != 0;
+      mCacheControlNoStore = (fbCc.flags & FB_CCF_NO_STORE) != 0;
+      mCacheControlImmutable = (fbCc.flags & FB_CCF_IMMUTABLE) != 0;
+      mCacheControlStaleWhileRevalidateSet = (fbCc.flags & FB_CCF_SWR_SET) != 0;
+      mCacheControlStaleWhileRevalidate = fbCc.stale_while_revalidate;
+      mCacheControlMaxAgeSet = (fbCc.flags & FB_CCF_MAX_AGE_SET) != 0;
+      mCacheControlMaxAge = fbCc.max_age;
+      return;
+    }
+  }
+#endif
+
   nsDependentCString cacheControlRequestHeader(val);
   CacheControlParser cacheControlRequest(cacheControlRequestHeader);
 

@@ -113,6 +113,38 @@ nsBaseURLParser::ParseURL(const char* spec, int32_t specLen,
 
   if (specLen < 0) specLen = strlen(spec);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    FbUrlHeadBounds fb{};
+    const int32_t fbRc = fb_url_parse_url_head_bounds(
+        reinterpret_cast<const uint8_t*>(spec), static_cast<uint64_t>(specLen),
+        &fb);
+    if (fbRc == FB_ERR_NOT_FOUND) {
+      return NS_ERROR_MALFORMED_URI;
+    }
+    if (fbRc == FB_OK) {
+      if (fb.flags & FB_UH_WS_ONLY) {
+        SET_RESULT(scheme, 0, -1);
+        SET_RESULT(authority, 0, 0);
+        SET_RESULT(path, 0, 0);
+        return NS_OK;
+      }
+      if (fb.flags & FB_UH_HAS_SCHEME) {
+        SET_RESULT(scheme, fb.scheme_pos, fb.scheme_len);
+      } else {
+        SET_RESULT(scheme, 0, -1);
+      }
+      if (authorityLen || pathLen) {
+        ParseAfterScheme(spec + fb.rest_pos, fb.rest_len, authorityPos,
+                         authorityLen, pathPos, pathLen);
+        OFFSET_RESULT(authority, fb.rest_pos);
+        OFFSET_RESULT(path, fb.rest_pos);
+      }
+      return NS_OK;
+    }
+  }
+#endif
+
   const char* stop = nullptr;
   const char* colon = nullptr;
   const char* slash = nullptr;
@@ -446,6 +478,19 @@ void nsNoAuthURLParser::ParseAfterScheme(const char* spec, int32_t specLen,
                                          uint32_t* pathPos, int32_t* pathLen) {
   MOZ_ASSERT(specLen >= 0, "unexpected");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    FbUrlAuthPathBounds fb{};
+    if (fb_url_parse_after_scheme_noauth_bounds(
+            reinterpret_cast<const uint8_t*>(spec),
+            static_cast<uint64_t>(specLen), &fb) == FB_OK) {
+      SET_RESULT(auth, fb.auth_pos, fb.auth_len);
+      SET_RESULT(path, fb.path_pos, fb.path_len);
+      return;
+    }
+  }
+#endif
+
   // everything is the path
   uint32_t pos = 0;
   switch (CountConsecutiveSlashes(spec, specLen)) {
@@ -732,6 +777,19 @@ void nsAuthURLParser::ParseAfterScheme(const char* spec, int32_t specLen,
                                        uint32_t* pathPos, int32_t* pathLen) {
   MOZ_ASSERT(specLen >= 0, "unexpected");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    FbUrlAuthPathBounds fb{};
+    if (fb_url_parse_after_scheme_auth_bounds(
+            reinterpret_cast<const uint8_t*>(spec),
+            static_cast<uint64_t>(specLen), &fb) == FB_OK) {
+      SET_RESULT(auth, fb.auth_pos, fb.auth_len);
+      SET_RESULT(path, fb.path_pos, fb.path_len);
+      return;
+    }
+  }
+#endif
+
   uint32_t nslash = CountConsecutiveSlashes(spec, specLen);
 
   // search for the end of the authority section
@@ -759,6 +817,19 @@ void nsStdURLParser::ParseAfterScheme(const char* spec, int32_t specLen,
                                       uint32_t* authPos, int32_t* authLen,
                                       uint32_t* pathPos, int32_t* pathLen) {
   MOZ_ASSERT(specLen >= 0, "unexpected");
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    FbUrlAuthPathBounds fb{};
+    if (fb_url_parse_after_scheme_std_bounds(
+            reinterpret_cast<const uint8_t*>(spec),
+            static_cast<uint64_t>(specLen), &fb) == FB_OK) {
+      SET_RESULT(auth, fb.auth_pos, fb.auth_len);
+      SET_RESULT(path, fb.path_pos, fb.path_len);
+      return;
+    }
+  }
+#endif
 
   uint32_t nslash = CountConsecutiveSlashes(spec, specLen);
 

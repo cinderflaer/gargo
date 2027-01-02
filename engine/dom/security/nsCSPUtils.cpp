@@ -54,6 +54,24 @@ static mozilla::LogModule* GetCspUtilsLog() {
 void CSP_PercentDecodeStr(const nsAString& aEncStr, nsAString& outDecStr) {
   outDecStr.Truncate();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!aEncStr.IsEmpty()) {
+    const uint64_t cap = static_cast<uint64_t>(aEncStr.Length());
+    if (outDecStr.SetLength(cap, mozilla::fallible)) {
+      uint64_t outLen = 0;
+      if (fb_csp_percent_decode_u16(
+              reinterpret_cast<const uint16_t*>(aEncStr.BeginReading()), cap,
+              reinterpret_cast<uint16_t*>(outDecStr.BeginWriting()), cap,
+              &outLen) == FB_OK &&
+          outLen <= cap) {
+        outDecStr.SetLength(static_cast<nsAString::size_type>(outLen));
+        return;
+      }
+      outDecStr.Truncate();
+    }
+  }
+#endif
+
   // helper function that should not be visible outside this methods scope
   struct local {
     static inline char16_t convertHexDig(char16_t aHexDig) {
