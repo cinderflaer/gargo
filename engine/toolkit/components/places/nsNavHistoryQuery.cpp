@@ -337,6 +337,139 @@ nsresult nsNavHistory::TokensToQuery(const nsTArray<QueryKeyValuePair>& aTokens,
   for (uint32_t i = 0; i < aTokens.Length(); i++) {
     const QueryKeyValuePair& kvp = aTokens[i];
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    switch (fb_media_places_query_key_id(
+        reinterpret_cast<const uint8_t*>(kvp.key.BeginReading()),
+        static_cast<uint64_t>(kvp.key.Length()))) {
+      case 1:
+        SetQueryKeyInt64(kvp.value, aQuery, &nsINavHistoryQuery::SetBeginTime);
+        break;
+      case 2:
+        SetQueryKeyUint32(kvp.value, aQuery,
+                          &nsINavHistoryQuery::SetBeginTimeReference);
+        break;
+      case 3:
+        SetQueryKeyInt64(kvp.value, aQuery, &nsINavHistoryQuery::SetEndTime);
+        break;
+      case 4:
+        SetQueryKeyUint32(kvp.value, aQuery,
+                          &nsINavHistoryQuery::SetEndTimeReference);
+        break;
+      case 5: {
+        nsCString unescapedTerms = kvp.value;
+        NS_UnescapeURL(unescapedTerms);  // modifies input
+        rv = aQuery->SetSearchTerms(NS_ConvertUTF8toUTF16(unescapedTerms));
+        NS_ENSURE_SUCCESS(rv, rv);
+        break;
+      }
+      case 6: {
+        int32_t visits = kvp.value.ToInteger(&rv);
+        if (NS_SUCCEEDED(rv)) {
+          aQuery->SetMinVisits(visits);
+        } else {
+          NS_WARNING("Bad number for minVisits in query");
+        }
+        break;
+      }
+      case 7: {
+        int32_t visits = kvp.value.ToInteger(&rv);
+        if (NS_SUCCEEDED(rv)) {
+          aQuery->SetMaxVisits(visits);
+        } else {
+          NS_WARNING("Bad number for maxVisits in query");
+        }
+        break;
+      }
+      case 8:
+        SetQueryKeyBool(kvp.value, aQuery, &nsINavHistoryQuery::SetDomainIsHost);
+        break;
+      case 9: {
+        nsAutoCString unescapedDomain(kvp.value);
+        NS_UnescapeURL(unescapedDomain);  // modifies input
+        rv = aQuery->SetDomain(unescapedDomain);
+        NS_ENSURE_SUCCESS(rv, rv);
+        break;
+      }
+      case 10:
+        parents.AppendElement(kvp.value);
+        break;
+      case 11: {
+        nsAutoCString unescapedUri(kvp.value);
+        NS_UnescapeURL(unescapedUri);  // modifies input
+        nsCOMPtr<nsIURI> uri;
+        nsresult uriRv = NS_NewURI(getter_AddRefs(uri), unescapedUri);
+        if (NS_FAILED(uriRv)) {
+          NS_WARNING("Unable to parse URI");
+        }
+        rv = aQuery->SetUri(uri);
+        NS_ENSURE_SUCCESS(rv, rv);
+        break;
+      }
+      case 12: {
+        nsAutoCString unescaped(kvp.value);
+        NS_UnescapeURL(unescaped);  // modifies input
+        NS_ConvertUTF8toUTF16 tag(unescaped);
+        if (!tags.Contains(tag)) {
+          tags.AppendElement(tag);
+        }
+        break;
+      }
+      case 13:
+        SetQueryKeyBool(kvp.value, aQuery, &nsINavHistoryQuery::SetTagsAreNot);
+        break;
+      case 14: {
+        uint32_t transition = kvp.value.ToInteger(&rv);
+        if (NS_SUCCEEDED(rv)) {
+          if (!transitions.Contains(transition)) {
+            transitions.AppendElement(transition);
+          }
+        } else {
+          NS_WARNING("Invalid Int32 transition value.");
+        }
+        break;
+      }
+      case 15:
+        SetOptionsKeyUint16(kvp.value, aOptions,
+                            &nsINavHistoryQueryOptions::SetSortingMode);
+        break;
+      case 16:
+        SetOptionsKeyUint16(kvp.value, aOptions,
+                            &nsINavHistoryQueryOptions::SetResultType);
+        break;
+      case 17:
+        SetOptionsKeyBool(kvp.value, aOptions,
+                          &nsINavHistoryQueryOptions::SetExcludeItems);
+        break;
+      case 18:
+        SetOptionsKeyBool(kvp.value, aOptions,
+                          &nsINavHistoryQueryOptions::SetExcludeQueries);
+        break;
+      case 19:
+        SetOptionsKeyBool(kvp.value, aOptions,
+                          &nsINavHistoryQueryOptions::SetExpandQueries);
+        break;
+      case 20:
+        SetOptionsKeyBool(kvp.value, aOptions,
+                          &nsINavHistoryQueryOptions::SetIncludeHidden);
+        break;
+      case 21:
+        SetOptionsKeyUint32(kvp.value, aOptions,
+                            &nsINavHistoryQueryOptions::SetMaxResults);
+        break;
+      case 22:
+        SetOptionsKeyUint16(kvp.value, aOptions,
+                            &nsINavHistoryQueryOptions::SetQueryType);
+        break;
+      case 23:
+        SetOptionsKeyBool(kvp.value, aOptions,
+                          &nsINavHistoryQueryOptions::SetAsyncEnabled);
+        break;
+      default:
+        NS_WARNING("TokensToQueries(), ignoring unknown key: ");
+        NS_WARNING(kvp.key.get());
+        break;
+    }
+#else
     // begin time
     if (kvp.key.EqualsLiteral(QUERYKEY_BEGIN_TIME)) {
       SetQueryKeyInt64(kvp.value, aQuery, &nsINavHistoryQuery::SetBeginTime);
@@ -475,6 +608,7 @@ nsresult nsNavHistory::TokensToQuery(const nsTArray<QueryKeyValuePair>& aTokens,
       NS_WARNING("TokensToQueries(), ignoring unknown key: ");
       NS_WARNING(kvp.key.get());
     }
+#endif
   }
 
   if (parents.Length() != 0) {
@@ -931,8 +1065,14 @@ nsNavHistoryQueryOptions::SetResultType(uint16_t aType) {
   if (aType > RESULTS_AS_LEFT_PANE_QUERY) return NS_ERROR_INVALID_ARG;
   // Tag queries, containers and the roots query are bookmarks related, so we
   // set the QueryType accordingly.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_places_result_type_is_bookmark(
+          aType, RESULTS_AS_TAGS_ROOT, RESULTS_AS_ROOTS_QUERY,
+          RESULTS_AS_LEFT_PANE_QUERY) == 1) {
+#else
   if (aType == RESULTS_AS_TAGS_ROOT || aType == RESULTS_AS_ROOTS_QUERY ||
       aType == RESULTS_AS_LEFT_PANE_QUERY) {
+#endif
     mQueryType = QUERY_TYPE_BOOKMARKS;
   }
   mResultType = aType;
@@ -1008,9 +1148,15 @@ NS_IMETHODIMP
 nsNavHistoryQueryOptions::SetQueryType(uint16_t aQueryType) {
   // Tag query and containers are forced to QUERY_TYPE_BOOKMARKS when the
   // resultType is set.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_places_result_type_is_bookmark(
+          mResultType, RESULTS_AS_TAGS_ROOT, RESULTS_AS_ROOTS_QUERY,
+          RESULTS_AS_LEFT_PANE_QUERY) == 1) {
+#else
   if (mResultType == RESULTS_AS_TAGS_ROOT ||
       mResultType == RESULTS_AS_LEFT_PANE_QUERY ||
       mResultType == RESULTS_AS_ROOTS_QUERY) {
+#endif
     return NS_OK;
   }
   mQueryType = aQueryType;

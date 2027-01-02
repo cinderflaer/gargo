@@ -14,12 +14,16 @@
 #include "mozilla/dom/Element.h"
 #include "mozilla/StaticPrefs_browser.h"
 #include "mozilla/StaticPrefs_layout.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
 using mozilla::dom::ContentParent;
 using mozilla::dom::Link;
 
+#ifndef MOZ_FIREBLOOD_GECKO
 static constexpr nsLiteralCString kDisallowedSchemes[] = {
     "about"_ns,         "blob"_ns,           "cached-favicon"_ns,
     "chrome"_ns,        "data"_ns,           "imap"_ns,
@@ -27,17 +31,27 @@ static constexpr nsLiteralCString kDisallowedSchemes[] = {
     "page-icon"_ns,     "resource"_ns,       "view-source"_ns,
     "moz-extension"_ns, "moz-page-thumb"_ns, "moz-src"_ns,
     "x-moz-ews"_ns,     "x-moz-graph"_ns,    "moz-newtab-wallpaper"_ns};
+#endif
 
 // about:smartpage renders a page the user asked Firefox to generate, so unlike
 // the rest of about: it belongs in history alongside the pages they browsed to.
 static bool IsSmartPage(nsIURI* aURI, const nsACString& aScheme) {
-  if (!aScheme.EqualsLiteral("about") ||
-      !StaticPrefs::browser_smartwindow_aitab_enabled()) {
+  if (!StaticPrefs::browser_smartwindow_aitab_enabled()) {
     return false;
   }
   nsAutoCString module;
-  return NS_SUCCEEDED(NS_GetAboutModuleName(aURI, module)) &&
-         module.EqualsLiteral("smartpage");
+  if (NS_FAILED(NS_GetAboutModuleName(aURI, module))) {
+    return false;
+  }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_hist_is_about_smartpage(
+             reinterpret_cast<const uint8_t*>(aScheme.BeginReading()),
+             static_cast<uint64_t>(aScheme.Length()),
+             reinterpret_cast<const uint8_t*>(module.BeginReading()),
+             static_cast<uint64_t>(module.Length())) == 1;
+#else
+  return aScheme.EqualsLiteral("about") && module.EqualsLiteral("smartpage");
+#endif
 }
 
 bool BaseHistory::CanStore(nsIURI* aURI) {
@@ -46,6 +60,14 @@ bool BaseHistory::CanStore(nsIURI* aURI) {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t schemeKind = fb_media_hist_is_disallowed_scheme(
+      reinterpret_cast<const uint8_t*>(scheme.BeginReading()),
+      static_cast<uint64_t>(scheme.Length()));
+  if (schemeKind == 1 && !IsSmartPage(aURI, scheme)) {
+    return false;
+  }
+#else
   if (!scheme.EqualsLiteral("http") && !scheme.EqualsLiteral("https") &&
       !IsSmartPage(aURI, scheme)) {
     for (const nsLiteralCString& disallowed : kDisallowedSchemes) {
@@ -54,6 +76,7 @@ bool BaseHistory::CanStore(nsIURI* aURI) {
       }
     }
   }
+#endif
 
   // Other URLs mapping to files are internal resources.
   nsCOMPtr<nsIURI> innermost = NS_GetInnermostURI(aURI);

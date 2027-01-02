@@ -11742,6 +11742,63 @@ int32_t fb_media_rfp_check_exceptional_target(
     uint8_t is_active,
     int32_t spoof_english_pref);
 
+/* GARGO Wave 9: docshell, uriloader, extensions, places */
+int32_t fb_media_hist_is_disallowed_scheme(
+    const uint8_t *scheme_ptr,
+    uint64_t scheme_len);
+
+int32_t fb_media_hist_is_about_smartpage(
+    const uint8_t *scheme_ptr,
+    uint64_t scheme_len,
+    const uint8_t *module_ptr,
+    uint64_t module_len);
+
+int32_t fb_media_uri_is_pdf_mime(
+    const uint8_t *mime_ptr,
+    uint64_t mime_len);
+
+int32_t fb_media_uri_is_guess_from_ext_mime(
+    const uint8_t *mime_ptr,
+    uint64_t mime_len);
+
+int32_t fb_media_uri_is_pdf_filename_u16(
+    const uint16_t *name_ptr,
+    uint64_t name_len);
+
+int32_t fb_media_uri_is_pdf_ext(
+    const uint8_t *ext_ptr,
+    uint64_t ext_len);
+
+uint32_t fb_media_uri_nav_type_map(
+    uint32_t vtype,
+    uint8_t is_supported_img);
+
+int32_t fb_media_ext_is_all_urls_u16(
+    const uint16_t *pat_ptr,
+    uint64_t pat_len);
+
+int32_t fb_media_ext_inherits_principal_u16(
+    const uint16_t *spec_ptr,
+    uint64_t spec_len);
+
+int64_t fb_media_ext_find_colon_u16(
+    const uint16_t *pat_ptr,
+    uint64_t pat_len);
+
+int64_t fb_media_ext_find_slash_u16(
+    const uint16_t *tail_ptr,
+    uint64_t tail_len);
+
+uint32_t fb_media_places_query_key_id(
+    const uint8_t *key_ptr,
+    uint64_t key_len);
+
+int32_t fb_media_places_result_type_is_bookmark(
+    uint16_t result_type,
+    uint16_t tags_root,
+    uint16_t roots_query,
+    uint16_t left_pane);
+
 int32_t fb_dom_parse_link_types_u16(
     const uint16_t* src_ptr,
     uint64_t src_len,

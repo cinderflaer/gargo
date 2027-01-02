@@ -8,6 +8,9 @@
 #include "nsIDocumentLoaderFactory.h"
 #include "nsContentUtils.h"
 #include "imgLoader.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 NS_IMPL_ISUPPORTS(nsWebNavigationInfo, nsIWebNavigationInfo)
 
@@ -23,8 +26,14 @@ nsWebNavigationInfo::IsTypeSupported(const nsACString& aType,
 uint32_t nsWebNavigationInfo::IsTypeSupported(const nsACString& aType) {
   // We want to claim that the type for PDF documents is unsupported,
   // so that the internal PDF viewer's stream converted will get used.
-  if (aType.LowerCaseEqualsLiteral("application/pdf") &&
-      nsContentUtils::IsPDFJSEnabled()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isPdf = fb_media_uri_is_pdf_mime(
+                         reinterpret_cast<const uint8_t*>(aType.BeginReading()),
+                         static_cast<uint64_t>(aType.Length())) == 1;
+#else
+  const bool isPdf = aType.LowerCaseEqualsLiteral("application/pdf");
+#endif
+  if (isPdf && nsContentUtils::IsPDFJSEnabled()) {
     return nsIWebNavigationInfo::UNSUPPORTED;
   }
 
@@ -38,6 +47,14 @@ uint32_t nsWebNavigationInfo::IsTypeSupportedInternal(const nsCString& aType) {
   nsCOMPtr<nsIDocumentLoaderFactory> docLoaderFactory =
       nsContentUtils::FindInternalDocumentViewer(aType, &vtype);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t imgOk =
+      (vtype == nsContentUtils::TYPE_CONTENT &&
+       imgLoader::SupportImageWithMimeType(aType))
+          ? 1u
+          : 0u;
+  return fb_media_uri_nav_type_map(static_cast<uint32_t>(vtype), imgOk);
+#else
   switch (vtype) {
     case nsContentUtils::TYPE_UNSUPPORTED:
       return nsIWebNavigationInfo::UNSUPPORTED;
@@ -56,4 +73,5 @@ uint32_t nsWebNavigationInfo::IsTypeSupportedInternal(const nsCString& aType) {
   }
 
   return nsIWebNavigationInfo::UNSUPPORTED;
+#endif
 }

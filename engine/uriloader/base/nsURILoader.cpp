@@ -28,6 +28,9 @@
 
 #include "nsString.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsReadableUtils.h"
 #include "nsError.h"
 
@@ -332,6 +335,32 @@ NS_IMETHODIMP nsDocumentOpenInfo::OnStopRequest(nsIRequest* request,
 }
 
 static bool IsContentPDF(nsIChannel* aChannel, const nsACString& aContentType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t mimeKind = fb_media_uri_is_pdf_mime(
+      reinterpret_cast<const uint8_t*>(aContentType.BeginReading()),
+      static_cast<uint64_t>(aContentType.Length()));
+  bool isPDF = (mimeKind == 1);
+  if (!isPDF && mimeKind == 2) {
+    nsAutoString flname;
+    aChannel->GetContentDispositionFilename(flname);
+    isPDF = fb_media_uri_is_pdf_filename_u16(
+                reinterpret_cast<const uint16_t*>(flname.BeginReading()),
+                static_cast<uint64_t>(flname.Length())) == 1;
+    if (!isPDF) {
+      nsCOMPtr<nsIURI> uri;
+      aChannel->GetURI(getter_AddRefs(uri));
+      nsCOMPtr<nsIURL> url(do_QueryInterface(uri));
+      if (url) {
+        nsAutoCString ext;
+        url->GetFileExtension(ext);
+        isPDF = fb_media_uri_is_pdf_ext(
+                    reinterpret_cast<const uint8_t*>(ext.BeginReading()),
+                    static_cast<uint64_t>(ext.Length())) == 1;
+      }
+    }
+  }
+  return isPDF;
+#else
   bool isPDF = aContentType.LowerCaseEqualsASCII(APPLICATION_PDF);
   if (!isPDF && (aContentType.LowerCaseEqualsASCII(APPLICATION_OCTET_STREAM) ||
                  aContentType.IsEmpty())) {
@@ -351,6 +380,7 @@ static bool IsContentPDF(nsIChannel* aChannel, const nsACString& aContentType) {
   }
 
   return isPDF;
+#endif
 }
 
 static mozilla::Result<bool, nsresult> ShouldHandleExternally(
@@ -408,8 +438,15 @@ nsresult nsDocumentOpenInfo::DispatchContent(nsIRequest* request) {
     LOG(("  Got type from channel: '%s'", mContentType.get()));
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool isGuessFromExt =
+      fb_media_uri_is_guess_from_ext_mime(
+          reinterpret_cast<const uint8_t*>(mContentType.BeginReading()),
+          static_cast<uint64_t>(mContentType.Length())) == 1;
+#else
   bool isGuessFromExt =
       mContentType.LowerCaseEqualsASCII(APPLICATION_GUESS_FROM_EXT);
+#endif
   if (isGuessFromExt) {
     // Reset to application/octet-stream for now; no one other than the
     // external helper app service should see APPLICATION_GUESS_FROM_EXT.

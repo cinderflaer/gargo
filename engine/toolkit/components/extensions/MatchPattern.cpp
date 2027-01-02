@@ -233,9 +233,17 @@ bool URLInfo::InheritsPrincipal() const {
     // This logic here supports the match_about_blank flag of content scripts.
     // For our purposes, about:blank and about:srcdoc are treated as URIs that
     // inherit principals.
+#ifdef MOZ_FIREBLOOD_GECKO
+    bool inherits =
+        Scheme() == nsGkAtoms::about &&
+        fb_media_ext_inherits_principal_u16(
+            reinterpret_cast<const uint16_t*>(Spec().BeginReading()),
+            static_cast<uint64_t>(Spec().Length())) == 1;
+#else
     bool inherits =
         Scheme() == nsGkAtoms::about && (Spec().EqualsLiteral("about:blank") ||
                                          Spec().EqualsLiteral("about:srcdoc"));
+#endif
 
     mInheritsPrincipal.emplace(inherits);
   }
@@ -293,7 +301,13 @@ MatchPatternCore::MatchPatternCore(const nsAString& aPattern, bool aIgnorePath,
 
   mPattern = aPattern;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ext_is_all_urls_u16(
+          reinterpret_cast<const uint16_t*>(aPattern.BeginReading()),
+          static_cast<uint64_t>(aPattern.Length())) == 1) {
+#else
   if (aPattern.EqualsLiteral("<all_urls>")) {
+#endif
     mSchemes = PermittedSchemes();
     mMatchSubdomain = true;
     return;
@@ -306,7 +320,13 @@ MatchPatternCore::MatchPatternCore(const nsAString& aPattern, bool aIgnorePath,
   /***************************************************************************
    * Scheme
    ***************************************************************************/
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t index = static_cast<int32_t>(fb_media_ext_find_colon_u16(
+      reinterpret_cast<const uint16_t*>(aPattern.BeginReading()),
+      static_cast<uint64_t>(aPattern.Length())));
+#else
   int32_t index = aPattern.FindChar(':');
+#endif
   if (index <= 0) {
     aRv.Throw(NS_ERROR_INVALID_ARG);
     return;
@@ -344,10 +364,16 @@ MatchPatternCore::MatchPatternCore(const nsAString& aPattern, bool aIgnorePath,
 
     offset += 2;
     tail.Rebind(aPattern, offset);
+#ifdef MOZ_FIREBLOOD_GECKO
+    index = static_cast<int32_t>(fb_media_ext_find_slash_u16(
+        reinterpret_cast<const uint16_t*>(tail.BeginReading()),
+        static_cast<uint64_t>(tail.Length())));
+#else
     index = tail.FindChar('/');
     if (index < 0) {
       index = tail.Length();
     }
+#endif
 
     auto host = StringHead(tail, index);
     if (host.IsEmpty() && scheme != nsGkAtoms::file) {
