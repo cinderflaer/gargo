@@ -14,6 +14,9 @@
 #include "nsNSSCertificateDB.h"
 #include "nsRandomGenerator.h"
 #include "nsXULAppAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace psm {
@@ -31,7 +34,11 @@ MOZ_ALWAYS_INLINE static nsresult Instantiate(REFNSIID aIID, void** aResult) {
   InstanceClass* inst = new InstanceClass();
   NS_ADDREF(inst);
   nsresult rv = InitMethod != nullptr ? (inst->*InitMethod)() : NS_OK;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_nmod_should_qi(NS_SUCCEEDED(rv) ? 1u : 0u)) {
+#else
   if (NS_SUCCEEDED(rv)) {
+#endif
     rv = inst->QueryInterface(aIID, aResult);
   }
   NS_RELEASE(inst);
@@ -58,6 +65,25 @@ template <class InstanceClass,
 static nsresult Constructor(REFNSIID aIID, void** aResult) {
   *aResult = nullptr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t parentOnly =
+      (processRestriction == ProcessRestriction::ParentProcessOnly) ? 1u : 0u;
+  if (!fb_sec_nmod_process_ok(
+          parentOnly, parentOnly ? (XRE_IsParentProcess() ? 1u : 0u) : 1u)) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+
+  if (!fb_sec_nmod_nss_ok(EnsureNSSInitializedChromeOrContent() ? 1u : 0u)) {
+    return NS_ERROR_FAILURE;
+  }
+
+  const uint32_t mainOnly =
+      (threadRestriction == ThreadRestriction::MainThreadOnly) ? 1u : 0u;
+  if (!fb_sec_nmod_thread_ok(
+          mainOnly, mainOnly ? (NS_IsMainThread() ? 1u : 0u) : 1u)) {
+    return NS_ERROR_NOT_SAME_THREAD;
+  }
+#else
   if (processRestriction == ProcessRestriction::ParentProcessOnly &&
       !XRE_IsParentProcess()) {
     return NS_ERROR_NOT_AVAILABLE;
@@ -71,6 +97,7 @@ static nsresult Constructor(REFNSIID aIID, void** aResult) {
       !NS_IsMainThread()) {
     return NS_ERROR_NOT_SAME_THREAD;
   }
+#endif
 
   return Instantiate<InstanceClass, InitMethod>(aIID, aResult);
 }

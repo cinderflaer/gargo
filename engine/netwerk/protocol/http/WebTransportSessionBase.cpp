@@ -5,6 +5,9 @@
 #include "WebTransportSessionBase.h"
 
 #include "nsIWebTransport.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -30,6 +33,16 @@ WebTransportSessionBase::GetListener() {
 
 void WebTransportSessionBase::FlushIncomingDatagrams() {
   RefPtr<WebTransportSessionEventListener> baseListener = GetListener();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_http_wtss_has_listener(baseListener ? 1u : 0u)) {
+    return;
+  }
+  nsCOMPtr<WebTransportSessionEventListenerInternal> listener =
+      do_QueryInterface(baseListener);
+  if (fb_http_wtss_has_internal(listener ? 1u : 0u)) {
+    listener->OnDatagramsFlushInternal();
+  }
+#else
   if (!baseListener) {
     return;
   }
@@ -38,10 +51,21 @@ void WebTransportSessionBase::FlushIncomingDatagrams() {
           do_QueryInterface(baseListener)) {
     listener->OnDatagramsFlushInternal();
   }
+#endif
 }
 
 void WebTransportSessionBase::NotifyOutgoingDatagramSpaceAvailable() {
   RefPtr<WebTransportSessionEventListener> baseListener = GetListener();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_http_wtss_has_listener(baseListener ? 1u : 0u)) {
+    return;
+  }
+  nsCOMPtr<WebTransportSessionEventListenerInternal> listener =
+      do_QueryInterface(baseListener);
+  if (fb_http_wtss_has_internal(listener ? 1u : 0u)) {
+    listener->OnOutgoingDatagramSpaceAvailableInternal();
+  }
+#else
   if (!baseListener) {
     return;
   }
@@ -50,6 +74,7 @@ void WebTransportSessionBase::NotifyOutgoingDatagramSpaceAvailable() {
           do_QueryInterface(baseListener)) {
     listener->OnOutgoingDatagramSpaceAvailableInternal();
   }
+#endif
 }
 
 already_AddRefed<WebTransportSessionEventListener>

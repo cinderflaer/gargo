@@ -10,6 +10,9 @@
 #include "mozilla/dom/PermissionsPolicy.h"
 #include "nsContentUtils.h"
 #include "nsIRedirectHistoryEntry.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 
@@ -285,7 +288,13 @@ TRRLoadInfo::SetScriptableOriginAttributes(
 
 nsresult TRRLoadInfo::GetOriginAttributes(
     mozilla::OriginAttributes* aOriginAttributes) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_trrli_out_arg_ok(aOriginAttributes ? 1u : 0u)) {
+    return NS_ERROR_INVALID_ARG;
+  }
+#else
   NS_ENSURE_ARG(aOriginAttributes);
+#endif
   *aOriginAttributes = mOriginAttributes;
   return NS_OK;
 }

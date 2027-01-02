@@ -25575,6 +25575,55 @@ int32_t fb_net_phi_use_dynamic(uint32_t has_dynamic, uint32_t has_qi);
 int32_t fb_net_slw_has_listener(uint32_t has_ptr);
 int32_t fb_net_slw_should_forward(uint32_t has_retargetable);
 
+/* ---------- Wave 90: netwerk/, security/ & xpcom/string/ (47 exports) ---------- */
+uint64_t fb_net_wmon_next_poll_id(uint64_t cur_id);
+int32_t fb_net_wmon_should_poll_type(uint32_t link_type, uint32_t wimax, uint32_t mobile, uint32_t unknown);
+int32_t fb_net_wmon_observe_action(uint32_t was_polling, uint32_t should_poll);
+int32_t fb_net_wmon_poll_id_stale(uint64_t req_id, uint64_t cur_id);
+int32_t fb_net_wmon_should_resched(uint64_t req_id, uint64_t cur_id, uint32_t period_ms);
+int32_t fb_net_wmon_listener_ok(uint32_t has_listener);
+int32_t fb_net_wmon_has_entry(uint32_t has_entry);
+int32_t fb_net_wmon_dec_poll_count(uint32_t should_poll);
+int32_t fb_net_wmon_use_delayed(uint32_t wait_ms);
+int32_t fb_net_wmon_len_changed(uint64_t new_len, uint64_t old_len);
+int32_t fb_net_wmon_notify_listener(uint32_t has_sent, uint32_t changed);
+int32_t fb_net_wmon_needs_thread(uint32_t has_thread);
+int32_t fb_net_wmon_has_main_thread(uint32_t has_target);
+int32_t fb_net_fuzz_size_ok(uint64_t size);
+uint32_t fb_net_fuzz_poll_result(uint32_t in_flags, uint32_t read_flag, uint32_t write_flag, uint32_t has_buf, uint32_t allow_read);
+int32_t fb_net_fuzz_recv_gate(uint32_t has_buf, uint32_t allow_read, uint32_t conn_closed, uint64_t buf_size);
+int32_t fb_net_fuzz_clamp_amount(uint64_t buf_size, int32_t amount);
+int32_t fb_net_fuzz_should_consume(uint32_t flags, uint32_t peek_flag);
+int32_t fb_net_fuzz_done_action(uint32_t no_wait);
+int32_t fb_net_fuzz_close_action(uint32_t has_unused_req, uint32_t main_done);
+int32_t fb_net_fuzz_needs_init(uint32_t has_methods_ptr);
+int32_t fb_sec_ndlg_confirm_args_ok(uint32_t has_cert, uint32_t has_trust, uint32_t has_confirm);
+uint32_t fb_sec_ndlg_trust_mask(uint32_t trust_ssl, uint32_t ssl_flag, uint32_t trust_email, uint32_t email_flag);
+int32_t fb_sec_ndlg_should_read_pw(uint32_t confirmed);
+int32_t fb_sec_ndlg_prompt_ok(uint32_t has_prompt);
+int32_t fb_sec_ndlg_should_assign_pw(uint32_t rv_ok, uint32_t has_retval);
+int32_t fb_sec_ndh_watcher_ok(uint32_t rv_failed);
+int32_t fb_sec_ndh_need_active_win(uint32_t has_parent);
+int32_t fb_sec_ndh_pick_modal(uint32_t is_modal);
+int32_t fb_sec_nmod_process_ok(uint32_t parent_only, uint32_t is_parent);
+int32_t fb_sec_nmod_nss_ok(uint32_t nss_ready);
+int32_t fb_sec_nmod_thread_ok(uint32_t main_only, uint32_t is_main);
+int32_t fb_sec_nmod_should_qi(uint32_t rv_succeeded);
+int32_t fb_net_mnlc_has_controller(uint32_t has_ptr);
+int32_t fb_net_mnlc_init_ok(uint32_t rv_failed);
+int32_t fb_net_mnlc_addr_family_kind(uint32_t family, uint32_t af_inet, uint32_t af_inet6);
+int32_t fb_net_mnlc_needs_singleton(uint32_t has_ptr);
+int32_t fb_str_tstr_index_in_bounds(uint32_t index, uint32_t length);
+int32_t fb_str_tstr_mutable_ok(uint32_t is_mutable);
+int32_t fb_http_wtsb_async_wait_ok(uint32_t rv_failed);
+uint32_t fb_http_wtsb_state_after_init(uint32_t rv_failed, uint32_t waiting_state, uint32_t cur_state);
+int32_t fb_http_wtss_has_listener(uint32_t has_ptr);
+int32_t fb_http_wtss_has_internal(uint32_t has_ptr);
+int32_t fb_net_trrli_out_arg_ok(uint32_t has_ptr);
+int32_t fb_net_fsc_out_ok(uint32_t has_ptr);
+int32_t fb_net_fsc_has_callback(uint32_t has_ptr);
+uint32_t fb_http_mha_merge_auth_flags(uint32_t cur_flags, uint32_t conn_based_flag);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

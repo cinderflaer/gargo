@@ -8,6 +8,9 @@
 #include "ipc/IPCMessageUtils.h"
 #include "nsITlsHandshakeListener.h"
 #include "sslt.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -100,7 +103,13 @@ FuzzySocketControl::DriveHandshake() { return NS_OK; }
 NS_IMETHODIMP
 FuzzySocketControl::IsAcceptableForHost(const nsACString& hostname,
                                         bool* _retval) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_fsc_out_ok(_retval ? 1u : 0u)) {
+    return NS_ERROR_INVALID_ARG;
+  }
+#else
   NS_ENSURE_ARG(_retval);
+#endif
   *_retval = true;
   return NS_OK;
 }
@@ -167,7 +176,11 @@ FuzzySocketControl::GetPeerId(nsACString& aResult) {
 
 NS_IMETHODIMP FuzzySocketControl::SetHandshakeCallbackListener(
     nsITlsHandshakeCallbackListener* callback) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_fsc_has_callback(callback ? 1u : 0u)) {
+#else
   if (callback) {
+#endif
     callback->HandshakeDone();
   }
   return NS_OK;

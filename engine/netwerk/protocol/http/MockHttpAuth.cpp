@@ -6,6 +6,9 @@
 #include "MockHttpAuth.h"
 
 #include "HttpLog.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -38,7 +41,13 @@ NS_IMETHODIMP MockHttpAuth::GenerateCredentials(
 }
 
 NS_IMETHODIMP MockHttpAuth::GetAuthFlags(uint32_t* aAuthFlags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aAuthFlags = fb_http_mha_merge_auth_flags(
+      *aAuthFlags,
+      static_cast<uint32_t>(nsIHttpAuthenticator::CONNECTION_BASED));
+#else
   *aAuthFlags |= nsIHttpAuthenticator::CONNECTION_BASED;
+#endif
   return NS_OK;
 }
 

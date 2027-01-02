@@ -6,6 +6,9 @@
 
 #include "nsString.h"
 #include "prdtoa.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 /**
  * nsTString::SetCharAt
@@ -13,6 +16,16 @@
 
 template <typename T>
 bool nsTString<T>::SetCharAt(char16_t aChar, index_type aIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_str_tstr_index_in_bounds(static_cast<uint32_t>(aIndex),
+                                  static_cast<uint32_t>(this->mLength))) {
+    return false;
+  }
+
+  if (!fb_str_tstr_mutable_ok(this->EnsureMutable() ? 1u : 0u)) {
+    this->AllocFailed(this->mLength);
+  }
+#else
   if (aIndex >= this->mLength) {
     return false;
   }
@@ -20,6 +33,7 @@ bool nsTString<T>::SetCharAt(char16_t aChar, index_type aIndex) {
   if (!this->EnsureMutable()) {
     this->AllocFailed(this->mLength);
   }
+#endif
 
   this->mData[aIndex] = char_type(aChar);
   return true;

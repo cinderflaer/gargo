@@ -7,6 +7,9 @@
 #include "mozilla/ClearOnShutdown.h"
 #include "nsIOService.h"
 #include "nsNetAddr.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -14,9 +17,15 @@ static StaticRefPtr<MockNetworkLayerController> gController;
 
 bool FindNetAddrOverride(const NetAddr& aInput, NetAddr& aOutput) {
   RefPtr<MockNetworkLayerController> controller = gController;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_mnlc_has_controller(controller ? 1u : 0u)) {
+    return false;
+  }
+#else
   if (!controller) {
     return false;
   }
+#endif
 
   nsAutoCString addrPort;
   aInput.ToAddrPortString(addrPort);
@@ -75,9 +84,15 @@ bool FindBlockedUDPAddr(const NetAddr& aInput) {
 // static
 already_AddRefed<nsIMockNetworkLayerController>
 MockNetworkLayerController::GetSingleton() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_mnlc_needs_singleton(gController ? 1u : 0u)) {
+    return do_AddRef(gController);
+  }
+#else
   if (gController) {
     return do_AddRef(gController);
   }
+#endif
 
   gController = new MockNetworkLayerController();
   ClearOnShutdown(&gController);
@@ -89,9 +104,15 @@ NS_IMPL_ISUPPORTS(MockNetworkLayerController, nsIMockNetworkLayerController)
 NS_IMETHODIMP MockNetworkLayerController::CreateScriptableNetAddr(
     const nsACString& aIP, uint16_t aPort, nsINetAddr** aResult) {
   NetAddr rawAddr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_mnlc_init_ok(NS_FAILED(rawAddr.InitFromString(aIP)) ? 1u : 0u)) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (NS_FAILED(rawAddr.InitFromString(aIP))) {
     return NS_ERROR_FAILURE;
   }
+#endif
 
   rawAddr.inet.port = PR_htons(aPort);
 
@@ -328,6 +349,24 @@ NS_IMETHODIMP MockNetworkLayerController::ClearResetUDPAddr() {
 
 static bool ToNetAddr(uint16_t aFamily, const uint8_t* aAddr, uint16_t aPort,
                       mozilla::net::NetAddr& aOut) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t kind = fb_net_mnlc_addr_family_kind(
+      static_cast<uint32_t>(aFamily), static_cast<uint32_t>(AF_INET),
+      static_cast<uint32_t>(AF_INET6));
+  if (kind == 1) {
+    aOut.inet.family = AF_INET;
+    aOut.inet.port = htons(aPort);
+    memcpy(&aOut.inet.ip, aAddr, 4);
+    return true;
+  }
+  if (kind == 2) {
+    aOut.inet6.family = AF_INET6;
+    aOut.inet6.port = htons(aPort);
+    memcpy(&aOut.inet6.ip.u8, aAddr, 16);
+    return true;
+  }
+  return false;
+#else
   if (aFamily == AF_INET) {
     aOut.inet.family = AF_INET;
     aOut.inet.port = htons(aPort);
@@ -341,6 +380,7 @@ static bool ToNetAddr(uint16_t aFamily, const uint8_t* aAddr, uint16_t aPort,
     return true;
   }
   return false;
+#endif
 }
 
 // Lets neqo_glue apply the mock UDP would-block list when it does its own I/O.

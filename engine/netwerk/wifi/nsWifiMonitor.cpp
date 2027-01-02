@@ -22,6 +22,9 @@
 #include "nsWifiAccessPoint.h"
 #include "nsXPCOM.h"
 #include "nsXPCOMCID.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #if defined(XP_WIN)
 #  include "WinWifiScanner.h"
@@ -55,6 +58,9 @@ static uint64_t sNextPollingIndex = 1;
 
 static uint64_t NextPollingIndex() {
   MOZ_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  sNextPollingIndex = fb_net_wmon_next_poll_id(sNextPollingIndex);
+#else
   ++sNextPollingIndex;
 
   // Any non-zero value is valid and we don't care about overflow beyond
@@ -62,6 +68,7 @@ static uint64_t NextPollingIndex() {
   if (sNextPollingIndex == 0) {
     ++sNextPollingIndex;
   }
+#endif
   return sNextPollingIndex;
 }
 
@@ -77,9 +84,18 @@ static bool ShouldPollForNetworkType(const char16_t* aLinkType) {
 
 // Enum value version.
 static bool ShouldPollForNetworkType(uint32_t aLinkType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_wmon_should_poll_type(
+             aLinkType,
+             static_cast<uint32_t>(nsINetworkLinkService::LINK_TYPE_WIMAX),
+             static_cast<uint32_t>(nsINetworkLinkService::LINK_TYPE_MOBILE),
+             static_cast<uint32_t>(nsINetworkLinkService::LINK_TYPE_UNKNOWN)) !=
+         0;
+#else
   return aLinkType == nsINetworkLinkService::LINK_TYPE_WIMAX ||
          aLinkType == nsINetworkLinkService::LINK_TYPE_MOBILE ||
          aLinkType == nsINetworkLinkService::LINK_TYPE_UNKNOWN;
+#endif
 }
 
 nsWifiMonitor::nsWifiMonitor(UniquePtr<mozilla::WifiScanner>&& aScanner)
@@ -158,6 +174,18 @@ nsWifiMonitor::Observe(nsISupports* subject, const char* topic,
     MOZ_ASSERT(wasPolling || mPollingId == 0);
 
     mShouldPollForCurrentNetwork = ShouldPollForNetworkType(data);
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int32_t obsAct = fb_net_wmon_observe_action(
+        wasPolling ? 1u : 0u, ShouldPoll() ? 1u : 0u);
+    if (obsAct == 1) {
+      // We weren't polling, so start now.
+      mPollingId = NextPollingIndex();
+      DispatchScanToBackgroundThread(mPollingId);
+    } else if (obsAct == 2) {
+      // Stop polling if we were.
+      mPollingId = 0;
+    }
+#else
     if (!wasPolling && ShouldPoll()) {
       // We weren't polling, so start now.
       mPollingId = NextPollingIndex();
@@ -166,6 +194,7 @@ nsWifiMonitor::Observe(nsISupports* subject, const char* topic,
       // Stop polling if we were.
       mPollingId = 0;
     }
+#endif
   }
 
   return NS_OK;
@@ -187,9 +216,15 @@ NS_IMETHODIMP nsWifiMonitor::StartWatching(nsIWifiListener* aListener,
        this, aListener, mPollingId.load(), aForcePolling ? "true" : "false"));
   MOZ_ASSERT(NS_IsMainThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_wmon_listener_ok(aListener ? 1u : 0u)) {
+    return NS_ERROR_NULL_POINTER;
+  }
+#else
   if (!aListener) {
     return NS_ERROR_NULL_POINTER;
   }
+#endif
 
   if (!mListeners.InsertOrUpdate(aListener, WifiListenerData(aForcePolling),
                                  mozilla::fallible)) {
@@ -213,6 +248,20 @@ NS_IMETHODIMP nsWifiMonitor::StopWatching(nsIWifiListener* aListener) {
        this, aListener, mPollingId.load()));
   MOZ_ASSERT(NS_IsMainThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_wmon_listener_ok(aListener ? 1u : 0u)) {
+    return NS_ERROR_NULL_POINTER;
+  }
+
+  auto maybeData = mListeners.MaybeGet(aListener);
+  if (!fb_net_wmon_has_entry(maybeData ? 1u : 0u)) {
+    return NS_ERROR_INVALID_ARG;
+  }
+
+  if (fb_net_wmon_dec_poll_count(maybeData->mShouldPoll ? 1u : 0u)) {
+    --mNumPollingListeners;
+  }
+#else
   if (!aListener) {
     return NS_ERROR_NULL_POINTER;
   }
@@ -225,6 +274,7 @@ NS_IMETHODIMP nsWifiMonitor::StopWatching(nsIWifiListener* aListener) {
   if (maybeData->mShouldPoll) {
     --mNumPollingListeners;
   }
+#endif
 
   mListeners.Remove(aListener);
 
@@ -242,7 +292,11 @@ nsresult nsWifiMonitor::DispatchScanToBackgroundThread(uint64_t aPollingId,
   RefPtr<Runnable> runnable = NewRunnableMethod<uint64_t>(
       "WifiScannerThread", this, &nsWifiMonitor::Scan, aPollingId);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wmon_needs_thread(mThread ? 1u : 0u)) {
+#else
   if (!mThread) {
+#endif
     MOZ_ASSERT(NS_IsMainThread());
 
 #ifndef XP_MACOSX
@@ -263,7 +317,11 @@ nsresult nsWifiMonitor::DispatchScanToBackgroundThread(uint64_t aPollingId,
     NS_ENSURE_SUCCESS(rv, rv);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wmon_use_delayed(aWaitMs)) {
+#else
   if (aWaitMs) {
+#endif
     return mThread->DelayedDispatch(runnable.forget(), aWaitMs);
   }
 
@@ -281,7 +339,11 @@ void nsWifiMonitor::Scan(uint64_t aPollingId) {
 
   // If we are using a stale polling ID then stop.  If this request to
   // Scan is not for polling (aPollingId is 0) then always allow it.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wmon_poll_id_stale(aPollingId, mPollingId.load())) {
+#else
   if (aPollingId && mPollingId != aPollingId) {
+#endif
     LOG(("nsWifiMonitor::Scan stopping polling"));
     return;
   }
@@ -300,6 +362,24 @@ void nsWifiMonitor::Scan(uint64_t aPollingId) {
 
   // If we are polling then we re-issue Scan after a delay.
   // We re-check the polling IDs since mPollingId may have changed.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint64_t curPollId = mPollingId.load();
+  const uint32_t periodMs =
+      (aPollingId && aPollingId == curPollId)
+          ? StaticPrefs::network_wifi_scanning_period()
+          : 0u;
+  const int32_t reschedAct =
+      fb_net_wmon_should_resched(aPollingId, curPollId, periodMs);
+  if (reschedAct == 2) {
+    LOG(("nsWifiMonitor::Scan requesting future scan with id: %" PRIu64
+         " | periodMs: %u",
+         aPollingId, periodMs));
+    DispatchScanToBackgroundThread(aPollingId, periodMs);
+  } else if (reschedAct == 1) {
+    // Polling for wifi-scans is disabled.
+    mPollingId = 0;
+  }
+#else
   if (aPollingId && aPollingId == mPollingId) {
     uint32_t periodMs = StaticPrefs::network_wifi_scanning_period();
     if (periodMs) {
@@ -312,6 +392,7 @@ void nsWifiMonitor::Scan(uint64_t aPollingId) {
       mPollingId = 0;
     }
   }
+#endif
 
   LOG(("nsWifiMonitor::Scan complete"));
 }
@@ -340,7 +421,13 @@ nsresult nsWifiMonitor::DoScan() {
   // Sorted compare to see if access point list has changed.
   LOG(("Checking for new access points"));
   bool accessPointsChanged =
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_net_wmon_len_changed(static_cast<uint64_t>(accessPoints.Length()),
+                              static_cast<uint64_t>(mLastAccessPoints.Length())) !=
+      0;
+#else
       accessPoints.Length() != mLastAccessPoints.Length();
+#endif
   if (!accessPointsChanged) {
     auto itAp = accessPoints.begin();
     auto itLastAp = mLastAccessPoints.begin();
@@ -360,9 +447,15 @@ nsresult nsWifiMonitor::DoScan() {
 
   LOG(("Sending Wifi access points to the main thread"));
   auto* mainThread = GetMainThreadSerialEventTarget();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_wmon_has_main_thread(mainThread ? 1u : 0u)) {
+    return NS_ERROR_UNEXPECTED;
+  }
+#else
   if (!mainThread) {
     return NS_ERROR_UNEXPECTED;
   }
+#endif
 
   return NS_DispatchToMainThread(
       NewRunnableMethod<nsTArray<RefPtr<nsIWifiAccessPoint>>, bool>(
@@ -392,7 +485,12 @@ nsresult nsWifiMonitor::CallWifiListeners(
   LOG(("Sending wifi access points to the listeners"));
   return NotifyListeners(
       [&](nsIWifiListener* aListener, WifiListenerData& aListenerData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_net_wmon_notify_listener(aListenerData.mHasSentData ? 1u : 0u,
+                                        aAccessPointsChanged ? 1u : 0u)) {
+#else
         if (!aListenerData.mHasSentData || aAccessPointsChanged) {
+#endif
           aListenerData.mHasSentData = true;
           aListener->OnChange(aAccessPoints);
         }

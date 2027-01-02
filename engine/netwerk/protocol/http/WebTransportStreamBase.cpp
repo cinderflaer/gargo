@@ -7,6 +7,9 @@
 #include "nsIOService.h"
 #include "nsIPipe.h"
 #include "nsSocketTransportService2.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -33,11 +36,21 @@ nsresult WebTransportStreamBase::InitOutputPipe() {
 
   nsresult rv =
       mSendStreamPipeIn->AsyncWait(this, 0, 0, gSocketTransportService);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t rvFailed = NS_FAILED(rv) ? 1u : 0u;
+  if (!fb_http_wtsb_async_wait_ok(rvFailed)) {
+    return rv;
+  }
+  mSendState = static_cast<decltype(mSendState)>(fb_http_wtsb_state_after_init(
+      rvFailed, static_cast<uint32_t>(WAITING_DATA),
+      static_cast<uint32_t>(mSendState)));
+#else
   if (NS_FAILED(rv)) {
     return rv;
   }
 
   mSendState = WAITING_DATA;
+#endif
   return NS_OK;
 }
 

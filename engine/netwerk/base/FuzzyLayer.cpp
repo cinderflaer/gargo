@@ -14,6 +14,9 @@
 #include "nsThreadUtils.h"
 #include "prio.h"
 #include "prmem.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -79,9 +82,15 @@ Atomic<bool> gFuzzingConnClosed(true);
 
 void addNetworkFuzzingBuffer(const uint8_t* data, size_t size, bool readFirst,
                              bool useIsOptional) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_fuzz_size_ok(static_cast<uint64_t>(size))) {
+    MOZ_CRASH("Unsupported buffer size");
+  }
+#else
   if (size > INT32_MAX) {
     MOZ_CRASH("Unsupported buffer size");
   }
+#endif
 
   StaticMutexAutoLock lock(gConnRecvMutex);
 
@@ -110,7 +119,11 @@ bool signalNetworkFuzzingDone() {
   StaticMutexAutoLock lock(gConnRecvMutex);
   bool rv = false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_fuzz_done_action(fuzzingNoWaitRequired ? 1u : 0u)) {
+#else
   if (fuzzingNoWaitRequired) {
+#endif
     FUZZING_LOG(("[signalNetworkFuzzingDone] Purging remaining buffers."));
     // Easy case, we already have no connections and non-optional buffers left.
     gNetworkFuzzingBuffers.clear();
@@ -137,6 +150,22 @@ static PRInt16 PR_CALLBACK FuzzyPoll(PRFileDesc* fd, PRInt16 in_flags,
 
   NetworkFuzzingBuffer* fuzzBuf = gConnectedNetworkFuzzingBuffers.Get(fd);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t pollRes = fb_net_fuzz_poll_result(
+      static_cast<uint32_t>(static_cast<uint16_t>(in_flags)),
+      static_cast<uint32_t>(PR_POLL_READ),
+      static_cast<uint32_t>(PR_POLL_WRITE), fuzzBuf ? 1u : 0u,
+      (fuzzBuf && fuzzBuf->allowRead) ? 1u : 0u);
+  if (pollRes == static_cast<uint32_t>(PR_POLL_READ)) {
+    *out_flags = PR_POLL_READ;
+    return PR_POLL_READ;
+  }
+  if (pollRes == static_cast<uint32_t>(PR_POLL_WRITE)) {
+    *out_flags = PR_POLL_WRITE;
+    return PR_POLL_WRITE;
+  }
+  return in_flags;
+#else
   if (in_flags & PR_POLL_READ && fuzzBuf && fuzzBuf->allowRead) {
     *out_flags = PR_POLL_READ;
     return PR_POLL_READ;
@@ -148,6 +177,7 @@ static PRInt16 PR_CALLBACK FuzzyPoll(PRFileDesc* fd, PRInt16 in_flags,
   }
 
   return in_flags;
+#endif
 }
 
 static PRStatus FuzzyConnect(PRFileDesc* fd, const PRNetAddr* addr,
@@ -248,6 +278,33 @@ static PRInt32 FuzzyRecv(PRFileDesc* fd, void* buf, PRInt32 amount,
   StaticMutexAutoLock lock(gConnRecvMutex);
 
   NetworkFuzzingBuffer* fuzzBuf = gConnectedNetworkFuzzingBuffers.Get(fd);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t gate = fb_net_fuzz_recv_gate(
+      fuzzBuf ? 1u : 0u, (fuzzBuf && fuzzBuf->allowRead) ? 1u : 0u,
+      gFuzzingConnClosed ? 1u : 0u,
+      fuzzBuf ? static_cast<uint64_t>(fuzzBuf->size) : 0u);
+  if (gate == 1) {
+    FUZZING_LOG(("[FuzzyRecv] Denying read, connection is closed."));
+    return 0;
+  }
+  if (gate == 2) {
+    FUZZING_LOG(("[FuzzyRecv] Denying read, nothing written before."));
+    PR_SetError(PR_WOULD_BLOCK_ERROR, 0);
+    return -1;
+  }
+  if (gate == 3) {
+    FUZZING_LOG(("[FuzzyRecv] Read failed, no data left."));
+    return 0;
+  }
+  amount = static_cast<PRInt32>(
+      fb_net_fuzz_clamp_amount(static_cast<uint64_t>(fuzzBuf->size), amount));
+  memcpy(buf, fuzzBuf->buf, amount);
+  if (fb_net_fuzz_should_consume(static_cast<uint32_t>(flags),
+                                 static_cast<uint32_t>(PR_MSG_PEEK))) {
+    fuzzBuf->buf += amount;
+    fuzzBuf->size -= amount;
+  }
+#else
   if (!fuzzBuf) {
     FUZZING_LOG(("[FuzzyRecv] Denying read, connection is closed."));
     return 0;
@@ -281,6 +338,7 @@ static PRInt32 FuzzyRecv(PRFileDesc* fd, void* buf, PRInt32 amount,
     fuzzBuf->buf += amount;
     fuzzBuf->size -= amount;
   }
+#endif
 
   FUZZING_LOG(("[FuzzyRecv] Read %" PRIx32 " bytes of data.", amount));
 
@@ -350,6 +408,28 @@ static PRStatus FuzzyClose(PRFileDesc* fd) {
       }
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int32_t closeAct = fb_net_fuzz_close_action(
+        haveRemainingUnusedBuffers ? 1u : 0u,
+        fuzzingMainSignaledDone ? 1u : 0u);
+    if (closeAct == 1) {
+      FUZZING_LOG(
+          ("[FuzzyClose] All connections closed, waiting for remaining "
+           "connections."));
+    } else if (closeAct == 2) {
+      FUZZING_LOG(
+          ("[FuzzyClose] All connections closed, waiting for main thread."));
+      fuzzingNoWaitRequired = true;
+    } else {
+      FUZZING_LOG(("[FuzzyClose] All connections closed, cleaning up."));
+
+      gNetworkFuzzingBuffers.clear();
+      gFuzzingConnClosed = true;
+
+      nsCOMPtr<nsIRunnable> r(new mozilla::Runnable("Dummy"));
+      NS_DispatchToMainThread(r.forget());
+    }
+#else
     if (haveRemainingUnusedBuffers) {
       FUZZING_LOG(
           ("[FuzzyClose] All connections closed, waiting for remaining "
@@ -373,6 +453,7 @@ static PRStatus FuzzyClose(PRFileDesc* fd) {
       nsCOMPtr<nsIRunnable> r(new mozilla::Runnable("Dummy"));
       NS_DispatchToMainThread(r.forget());
     }
+#endif
   } else {
     FUZZING_LOG(("[FuzzyClose] Connection closed."));
   }
@@ -383,7 +464,11 @@ static PRStatus FuzzyClose(PRFileDesc* fd) {
 nsresult AttachFuzzyIOLayer(PRFileDesc* fd) {
   MOZ_ASSERT(OnSocketThread(), "not on socket thread");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_fuzz_needs_init(sFuzzyLayerMethodsPtr ? 1u : 0u)) {
+#else
   if (!sFuzzyLayerMethodsPtr) {
+#endif
     sFuzzyLayerIdentity = PR_GetUniqueIdentity("Fuzzy Layer");
     sFuzzyLayerMethods = *PR_GetDefaultIOMethods();
     sFuzzyLayerMethods.connect = FuzzyConnect;

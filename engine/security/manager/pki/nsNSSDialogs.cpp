@@ -27,6 +27,9 @@
 #include "nsServiceManagerUtils.h"
 #include "nsString.h"
 #include "nsVariant.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 nsNSSDialogs::nsNSSDialogs() = default;
 
@@ -40,9 +43,16 @@ nsNSSDialogs::ConfirmDownloadCACert(nsIInterfaceRequestor* ctx,
                                     /*out*/ uint32_t* trust,
                                     /*out*/ bool* importConfirmed) {
   // |ctx| is allowed to be null.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_sec_ndlg_confirm_args_ok(cert ? 1u : 0u, trust ? 1u : 0u,
+                                   importConfirmed ? 1u : 0u)) {
+    return NS_ERROR_INVALID_ARG;
+  }
+#else
   NS_ENSURE_ARG(cert);
   NS_ENSURE_ARG(trust);
   NS_ENSURE_ARG(importConfirmed);
+#endif
 
   nsCOMPtr<nsIMutableArray> argArray = nsArrayBase::Create();
   if (!argArray) {
@@ -89,8 +99,16 @@ nsNSSDialogs::ConfirmDownloadCACert(nsIInterfaceRequestor* ctx,
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  *trust |= fb_sec_ndlg_trust_mask(
+      trustForSSL ? 1u : 0u,
+      static_cast<uint32_t>(nsIX509CertDB::TRUSTED_SSL),
+      trustForEmail ? 1u : 0u,
+      static_cast<uint32_t>(nsIX509CertDB::TRUSTED_EMAIL));
+#else
   *trust |= trustForSSL ? nsIX509CertDB::TRUSTED_SSL : 0;
   *trust |= trustForEmail ? nsIX509CertDB::TRUSTED_EMAIL : 0;
+#endif
 
   return NS_OK;
 }
@@ -116,9 +134,15 @@ nsNSSDialogs::SetPKCS12FilePassword(nsIInterfaceRequestor* ctx,
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_sec_ndlg_should_read_pw(*confirmedPassword ? 1u : 0u)) {
+    return NS_OK;
+  }
+#else
   if (!*confirmedPassword) {
     return NS_OK;
   }
+#endif
 
   return retVals->GetPropertyAsAString(u"password"_ns, password);
 }
@@ -130,9 +154,15 @@ nsNSSDialogs::GetPKCS12FilePassword(nsIInterfaceRequestor* ctx,
 
   nsCOMPtr<nsIPromptService> promptSvc(
       do_GetService(NS_PROMPTSERVICE_CONTRACTID));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_sec_ndlg_prompt_ok(promptSvc ? 1u : 0u)) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (!promptSvc) {
     return NS_ERROR_FAILURE;
   }
+#endif
 
   nsTArray<nsCString> resIds = {"security/pippki/pippki.ftl"_ns};
   RefPtr<mozilla::intl::Localization> l10n =
@@ -149,6 +179,15 @@ nsNSSDialogs::GetPKCS12FilePassword(nsIInterfaceRequestor* ctx,
   char16_t* pwTemp = nullptr;
   nsresult rv = promptSvc->PromptPassword(
       parent, nullptr, NS_ConvertUTF8toUTF16(msg).get(), &pwTemp, _retval);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_FAILED(rv)) {
+    return rv;
+  }
+  if (fb_sec_ndlg_should_assign_pw(1u, *_retval ? 1u : 0u)) {
+    _password.Assign(pwTemp);
+    free(pwTemp);
+  }
+#else
   if (NS_FAILED(rv)) {
     return rv;
   }
@@ -157,6 +196,7 @@ nsNSSDialogs::GetPKCS12FilePassword(nsIInterfaceRequestor* ctx,
     _password.Assign(pwTemp);
     free(pwTemp);
   }
+#endif
 
   return NS_OK;
 }
