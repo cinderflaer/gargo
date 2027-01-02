@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/WebAuthnTransactionParent.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "WebAuthnArgs.h"
 #include "WebAuthnUtil.h"
 #include "mozilla/Base64.h"
@@ -64,7 +68,13 @@ nsresult AssembleClientData(const nsACString& aType, const nsACString& aOrigin,
 bool GetAssertionRequestIncludesLargeBlobRead(
     const WebAuthnGetAssertionInfo& aInfo) {
   for (const WebAuthnExtension& ext : aInfo.Extensions()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_watp_is_large_blob(
+            static_cast<uint32_t>(ext.type()),
+            static_cast<uint32_t>(WebAuthnExtension::TWebAuthnExtensionLargeBlob))) {
+#else
     if (ext.type() == WebAuthnExtension::TWebAuthnExtensionLargeBlob) {
+#endif
       if (ext.get_WebAuthnExtensionLargeBlob().flag().isSome()) {
         return ext.get_WebAuthnExtensionLargeBlob().flag().ref();
       }
@@ -76,7 +86,13 @@ bool GetAssertionRequestIncludesLargeBlobRead(
 bool MakeCredentialRequestIncludesPrfExtension(
     const WebAuthnMakeCredentialInfo& aInfo) {
   for (const WebAuthnExtension& ext : aInfo.Extensions()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_watp_is_prf(
+            static_cast<uint32_t>(ext.type()),
+            static_cast<uint32_t>(WebAuthnExtension::TWebAuthnExtensionPrf))) {
+#else
     if (ext.type() == WebAuthnExtension::TWebAuthnExtensionPrf) {
+#endif
       return true;
     }
   }
@@ -552,7 +568,13 @@ nsresult WebAuthnTransactionParent::BeginRelatedOriginCheck(
     const nsACString& aRpId, WebAuthnOp aOp) {
   const uint32_t mode =
       StaticPrefs::security_webauthn_related_origin_requests_mode();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_watp_is_disabled_mode(
+          static_cast<uint32_t>(mode),
+          static_cast<uint32_t>(nsIWebAuthnRelatedOriginFetcher::MODE_DISABLED))) {
+#else
   if (mode == nsIWebAuthnRelatedOriginFetcher::MODE_DISABLED) {
+#endif
     mTransactionId.reset();
     return NS_ERROR_DOM_SECURITY_ERR;
   }
@@ -584,7 +606,13 @@ void WebAuthnTransactionParent::ContinueWithSign(
   }
 
   for (const WebAuthnExtension& ext : aInfo.Extensions()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_watp_is_prf(
+            static_cast<uint32_t>(ext.type()),
+            static_cast<uint32_t>(WebAuthnExtension::TWebAuthnExtensionPrf))) {
+#else
     if (ext.type() == WebAuthnExtension::TWebAuthnExtensionPrf) {
+#endif
       if (ext.get_WebAuthnExtensionPrf().evalByCredential().Length() >
           kWebAuthnMaxAllowedCredentials) {
         aResolver(NS_ERROR_DOM_NOT_ALLOWED_ERR);

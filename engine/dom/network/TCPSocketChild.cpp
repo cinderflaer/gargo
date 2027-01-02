@@ -4,6 +4,10 @@
 
 #include "TCPSocketChild.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <algorithm>
 
 #include "TCPSocket.h"
@@ -71,7 +75,11 @@ TCPSocketChildBase::~TCPSocketChildBase() { mozilla::DropJSObjects(this); }
 
 NS_IMETHODIMP_(MozExternalRefCountType) TCPSocketChild::Release(void) {
   nsrefcnt refcnt = TCPSocketChildBase::Release();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_tcps_last_open_ref(static_cast<uint64_t>(refcnt), mIPCOpen ? 1u : 0u)) {
+#else
   if (refcnt == 1 && mIPCOpen) {
+#endif
     PTCPSocketChild::SendRequestDelete();
     return 1;
   }
@@ -117,7 +125,12 @@ mozilla::ipc::IPCResult TCPSocketChild::RecvCallback(
     const uint32_t& aReadyState) {
   mSocket->UpdateReadyState(aReadyState);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_tcps_is_void_cb(static_cast<uint32_t>(aData.type()),
+                             static_cast<uint32_t>(CallbackData::Tvoid_t))) {
+#else
   if (aData.type() == CallbackData::Tvoid_t) {
+#endif
     mSocket->FireEvent(aType);
 
   } else if (aData.type() == CallbackData::TTCPError) {
@@ -127,7 +140,13 @@ mozilla::ipc::IPCResult TCPSocketChild::RecvCallback(
   } else if (aData.type() == CallbackData::TSendableData) {
     const SendableData& data = aData.get_SendableData();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_tcps_is_byte_array(
+            static_cast<uint32_t>(data.type()),
+            static_cast<uint32_t>(SendableData::TArrayOfuint8_t))) {
+#else
     if (data.type() == SendableData::TArrayOfuint8_t) {
+#endif
       mSocket->FireDataArrayEvent(aType, data.get_ArrayOfuint8_t());
     } else if (data.type() == SendableData::TnsCString) {
       mSocket->FireDataStringEvent(aType, data.get_nsCString());

@@ -4,6 +4,10 @@
 
 #include "BasicCardPayment.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "PaymentAddress.h"
 #include "mozilla/ClearOnShutdown.h"
 #include "mozilla/ErrorResult.h"
@@ -69,15 +73,27 @@ bool BasicCardService::IsValidExpiryMonth(const nsAString& aExpiryMonth) {
     return false;
   }
   // can only be 00 ~ 09
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_bcp_is_zero_digit(static_cast<uint16_t>(aExpiryMonth.CharAt(0)))) {
+#else
   if (aExpiryMonth.CharAt(0) == '0') {
+#endif
     if (aExpiryMonth.CharAt(1) < '0' || aExpiryMonth.CharAt(1) > '9') {
       return false;
     }
     return true;
   }
   // can only be 11 or 12
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_bcp_is_one_digit(static_cast<uint16_t>(aExpiryMonth.CharAt(0)))) {
+#else
   if (aExpiryMonth.CharAt(0) == '1') {
+#endif
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_bcp_bad_month_second_digit(static_cast<uint16_t>(aExpiryMonth.CharAt(1)))) {
+#else
     if (aExpiryMonth.CharAt(1) != '1' && aExpiryMonth.CharAt(1) != '2') {
+#endif
       return false;
     }
     return true;

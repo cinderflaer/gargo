@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/HTMLLegendElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/dom/ElementBinding.h"
 #include "mozilla/dom/HTMLLegendElementBinding.h"
 #include "nsFocusManager.h"
@@ -109,7 +113,12 @@ Result<bool, nsresult> HTMLLegendElement::PerformAccesskey(
 HTMLLegendElement::LegendAlignValue HTMLLegendElement::LogicalAlign(
     mozilla::WritingMode aCBWM) const {
   const nsAttrValue* attr = GetParsedAttr(nsGkAtoms::align);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!attr || fb_dom_hleg_not_enum_attr(static_cast<uint32_t>(attr->Type()),
+                                         static_cast<uint32_t>(nsAttrValue::eEnum))) {
+#else
   if (!attr || attr->Type() != nsAttrValue::eEnum) {
+#endif
     return LegendAlignValue::InlineStart;
   }
 

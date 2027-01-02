@@ -4,6 +4,10 @@
 
 #include "NSSCipherStrategy.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <utility>
 
 #include "CipherStrategyUtils.h"
@@ -72,7 +76,12 @@ nsresult NSSCipherStrategy::Cipher(const Span<uint8_t> aIv,
   const auto iv = aIv.First(12);
   MOZ_ASSERT(tag.Length() + iv.Length() <= aIv.Length());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_nsc_is_encrypt(static_cast<uint32_t>(*mMode),
+                            static_cast<uint32_t>(CipherMode::Encrypt))) {
+#else
   if (CipherMode::Encrypt == *mMode) {
+#endif
     // Draw a fresh random nonce per message. PK11_AEADOp must not derive one:
     // its counter is private to this PK11Context and restarts at zero, while
     // callers create a context per SQLite file handle and per reopen under a

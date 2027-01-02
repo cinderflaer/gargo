@@ -30132,6 +30132,38 @@ uint32_t fb_dom_flwo_same_loader(uint64_t a, uint64_t b);
 uint32_t fb_dom_flwo_diff_loader(uint64_t a, uint64_t b);
 uint32_t fb_dom_hout_is_default_mode(uint32_t m, uint32_t def_m);
 
+/* GARGO DOM Wave 55 (1,422 -> 1,452): */
+uint32_t fb_dom_nsc_is_encrypt(uint32_t mode, uint32_t enc);
+uint32_t fb_dom_txef_is_xslt_ns(int32_t ns_id, int32_t xslt);
+uint32_t fb_dom_watp_is_large_blob(uint32_t ty, uint32_t lb);
+uint32_t fb_dom_watp_is_prf(uint32_t ty, uint32_t prf);
+uint32_t fb_dom_watp_is_disabled_mode(uint32_t m, uint32_t dis);
+uint32_t fb_dom_tdc_full_span(uint64_t start, uint64_t end_pos, uint64_t len);
+uint32_t fb_dom_tdc_at_end(uint64_t end_pos, uint64_t len);
+uint32_t fb_dom_tdc_dist_eq_len(uint64_t dist, uint64_t len);
+uint32_t fb_dom_tdc_end_dist_eq_len(uint64_t dist, uint64_t len);
+uint32_t fb_dom_buph_same_entry(uint64_t a, uint64_t b);
+uint32_t fb_dom_buph_diff_revoke_id(uint64_t a, uint64_t b);
+uint32_t fb_dom_vmd_at_end(uint64_t tip, uint64_t end_p);
+uint32_t fb_dom_vmd_is_eq_char(uint64_t tip, uint64_t end_p, uint16_t ch);
+uint32_t fb_dom_aed_is_identified(uint32_t msg, uint32_t unid);
+uint32_t fb_dom_aed_not_default_composed(uint32_t c, uint32_t def_c);
+uint32_t fb_dom_aed_is_chrome_only(uint32_t c, uint32_t yes);
+uint32_t fb_dom_tcps_last_open_ref(uint64_t refcnt, uint32_t ipc_open);
+uint32_t fb_dom_tcps_is_void_cb(uint32_t ty, uint32_t void_t);
+uint32_t fb_dom_tcps_is_byte_array(uint32_t ty, uint32_t arr);
+uint32_t fb_dom_sai_base_unchanged(int32_t val, int32_t base, uint32_t is_set);
+uint32_t fb_dom_sai_anim_unchanged(uint32_t is_anim, int32_t val, int32_t anim);
+uint32_t fb_dom_sai_is_singleton(uint64_t a, uint64_t b);
+uint32_t fb_dom_hleg_not_enum_attr(uint32_t ty, uint32_t enum_ty);
+uint32_t fb_dom_nsrac_sec_failed(int32_t rv, int32_t ok);
+uint32_t fb_dom_bcp_is_zero_digit(uint16_t ch);
+uint32_t fb_dom_bcp_is_one_digit(uint16_t ch);
+uint32_t fb_dom_bcp_bad_month_second_digit(uint16_t ch);
+uint32_t fb_dom_cdata_is_full_range(uint32_t off, uint32_t end_off, uint32_t len);
+uint32_t fb_dom_cdata_not_at_end(uint32_t end_off, uint32_t len);
+uint32_t fb_dom_hmarq_is_no_ns(int32_t ns_id, int32_t none_ns);
+
 /* GARGO Wave 21 (xpcom/base, xpcom/io, intl/locale): */
 uint8_t fb_xpcom_log_level_byte(int32_t level);
 uint8_t fb_xpcom_log_need_timestamp(uint8_t add_ts, int32_t rotate);

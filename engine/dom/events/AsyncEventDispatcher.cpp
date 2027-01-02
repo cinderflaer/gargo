@@ -4,6 +4,10 @@
 
 #include "mozilla/AsyncEventDispatcher.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/BasicEvents.h"
 #include "mozilla/EventDispatcher.h"
 #include "mozilla/dom/DocumentInlines.h"
@@ -47,7 +51,12 @@ AsyncEventDispatcher::Run() {
     }
   }
   mTarget->AsyncEventRunning(this);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_aed_is_identified(static_cast<uint32_t>(mEventMessage),
+                               static_cast<uint32_t>(eUnidentifiedEvent))) {
+#else
   if (mEventMessage != eUnidentifiedEvent) {
+#endif
     MOZ_ASSERT(mComposed == Composed::eDefault);
     return nsContentUtils::DispatchTrustedEvent<WidgetEvent>(
         mTarget, mEventMessage, mCanBubble, Cancelable::eNo,
@@ -78,10 +87,20 @@ void AsyncEventDispatcher::DispatchEventOnTarget(
 void AsyncEventDispatcher::DispatchEventOnTarget(
     EventTarget* aTarget, Event* aEvent, ChromeOnlyDispatch aOnlyChromeDispatch,
     Composed aComposed) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_aed_not_default_composed(static_cast<uint32_t>(aComposed),
+                                      static_cast<uint32_t>(Composed::eDefault))) {
+#else
   if (aComposed != Composed::eDefault) {
+#endif
     aEvent->WidgetEventPtr()->mFlags.mComposed = aComposed == Composed::eYes;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_aed_is_chrome_only(static_cast<uint32_t>(aOnlyChromeDispatch),
+                                static_cast<uint32_t>(ChromeOnlyDispatch::eYes))) {
+#else
   if (aOnlyChromeDispatch == ChromeOnlyDispatch::eYes) {
+#endif
     MOZ_ASSERT(aEvent->IsTrusted());
     aEvent->WidgetEventPtr()->mFlags.mOnlyChromeDispatch = true;
   }

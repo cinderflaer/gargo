@@ -4,6 +4,10 @@
 
 #include "NSSRandomAccessCipherStrategy.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <array>
 #include <cstdint>
 
@@ -175,7 +179,12 @@ nsresult NSSRandomAccessCipherStrategy::DeriveKey(const KeyType& aKey,
   }
 
   const SECStatus secRv = PK11_ExtractKeyValue(derivedKey.get());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_nsrac_sec_failed(static_cast<int32_t>(secRv),
+                              static_cast<int32_t>(SECSuccess))) {
+#else
   if (secRv != SECSuccess) {
+#endif
     return NS_ERROR_FAILURE;
   }
 

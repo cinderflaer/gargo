@@ -4,6 +4,10 @@
 
 #include "ViewportMetaData.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "nsCRT.h"
 #include "nsContentUtils.h"
 
@@ -31,7 +35,12 @@ static void ProcessViewportToken(ViewportMetaData& aData,
   }
 
   /* If we didn't find an '=', punt. */
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_vmd_at_end(reinterpret_cast<uintptr_t>(tip),
+                        reinterpret_cast<uintptr_t>(end))) {
+#else
   if (tip == end) {
+#endif
     return;
   }
 
@@ -90,7 +99,14 @@ ViewportMetaData::ViewportMetaData(const nsAString& aViewportInfo) {
     }
 
     /* Allow white spaces that surround the '=' character */
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (tip != end &&
+        fb_dom_vmd_is_eq_char(reinterpret_cast<uintptr_t>(tip),
+                              reinterpret_cast<uintptr_t>(end),
+                              static_cast<uint16_t>(*tip))) {
+#else
     if ((tip != end) && (*tip == '=')) {
+#endif
       ++tip;
 
       while ((tip != end) && nsCRT::IsAsciiSpace(*tip)) {

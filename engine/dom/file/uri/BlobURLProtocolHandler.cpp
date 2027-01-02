@@ -4,6 +4,10 @@
 
 #include "BlobURLProtocolHandler.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "BlobURLChannel.h"
 #include "mozilla/AppShutdown.h"
 #include "mozilla/BasePrincipal.h"
@@ -113,7 +117,12 @@ BlobURLNullOriginEntry::~BlobURLNullOriginEntry() {
   }
 
   auto entry = gNullOriginEntryTable->Lookup(mSpec);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (entry && fb_dom_buph_same_entry(reinterpret_cast<uintptr_t>(entry.Data()),
+                                      reinterpret_cast<uintptr_t>(this))) {
+#else
   if (entry && entry.Data() == this) {
+#endif
     entry.Remove();
   }
 
@@ -527,7 +536,12 @@ class ReleasingTimerHolder final : public Runnable,
         mozilla::dom::DataInfo* info = iter.UserData();
         MOZ_ASSERT(info);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_buph_diff_revoke_id(static_cast<uint64_t>(info->mRevokeId),
+                                       static_cast<uint64_t>(mRevokeId))) {
+#else
         if (info->mRevokeId != mRevokeId) {
+#endif
           // This entry does not match the current revoking operation
           continue;
         }

@@ -3,6 +3,10 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsError.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "nsGkAtoms.h"
 #include "txExpandedName.h"
 #include "txIXPathContext.h"
@@ -28,7 +32,12 @@ nsresult txXSLTEnvironmentFunctionCall::evaluate(txIEvalContext* aContext,
 
   switch (mType) {
     case SYSTEM_PROPERTY: {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_txef_is_xslt_ns(static_cast<int32_t>(qname.mNamespaceID),
+                                 static_cast<int32_t>(kNameSpaceID_XSLT))) {
+#else
       if (qname.mNamespaceID == kNameSpaceID_XSLT) {
+#endif
         if (qname.mLocalName == nsGkAtoms::version) {
           return aContext->recycler()->getNumberResult(1.0, aResult);
         }

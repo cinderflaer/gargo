@@ -4,6 +4,10 @@
 
 #include "SVGAnimatedInteger.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "SMILIntegerType.h"
 #include "SVGAttrTearoffTable.h"
 #include "mozilla/SMILValue.h"
@@ -82,7 +86,13 @@ void SVGAnimatedInteger::SetBaseValue(int aValue, SVGElement* aSVGElement) {
   // detecting redundant changes since it will compare false if the existing
   // attribute value has an associated serialized version (a string value) even
   // if the integers match due to the way integers are stored in nsAttrValue.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sai_base_unchanged(static_cast<int32_t>(aValue),
+                                static_cast<int32_t>(mBaseVal),
+                                mIsBaseSet ? 1u : 0u)) {
+#else
   if (aValue == mBaseVal && mIsBaseSet) {
+#endif
     return;
   }
 
@@ -96,7 +106,13 @@ void SVGAnimatedInteger::SetBaseValue(int aValue, SVGElement* aSVGElement) {
 }
 
 void SVGAnimatedInteger::SetAnimValue(int aValue, SVGElement* aSVGElement) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sai_anim_unchanged(mIsAnimated ? 1u : 0u,
+                                static_cast<int32_t>(aValue),
+                                static_cast<int32_t>(mAnimVal))) {
+#else
   if (mIsAnimated && aValue == mAnimVal) {
+#endif
     return;
   }
   mAnimVal = aValue;
@@ -162,7 +178,12 @@ nsresult SVGAnimatedInteger::SMILInteger::SetAnimValue(
     const SMILValue& aValue) {
   NS_ASSERTION(aValue.mType == SMILIntegerType::Singleton(),
                "Unexpected type to assign animated value");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sai_is_singleton(reinterpret_cast<uintptr_t>(aValue.mType),
+                              reinterpret_cast<uintptr_t>(SMILIntegerType::Singleton()))) {
+#else
   if (aValue.mType == SMILIntegerType::Singleton()) {
+#endif
     mVal->SetAnimValue(int(aValue.mU.mInt), mSVGElement);
   }
   return NS_OK;

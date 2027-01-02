@@ -9,6 +9,10 @@
 
 #include "mozilla/dom/CharacterData.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozAutoDocUpdate.h"
 #include "mozilla/AsyncEventDispatcher.h"
 #include "mozilla/Sprintf.h"
@@ -250,7 +254,13 @@ nsresult CharacterData::SetTextInternal(
   const bool dirAffectsAncestor =
       IsText() && TextNodeWillChangeDirection(AsText(), &oldDir, aOffset);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cdata_is_full_range(static_cast<uint32_t>(aOffset),
+                                 static_cast<uint32_t>(endOffset),
+                                 static_cast<uint32_t>(textLength))) {
+#else
   if (aOffset == 0 && endOffset == textLength) {
+#endif
     // Replacing whole text or old text was empty.
     // If this is marked as "maybe modified frequently", the text should be
     // stored as char16_t since converting char* to char16_t* is expensive.
@@ -284,7 +294,12 @@ nsresult CharacterData::SetTextInternal(
         bidi = HasRTLChars(Span(aBuffer, aLength));
       }
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_cdata_not_at_end(static_cast<uint32_t>(endOffset),
+                                static_cast<uint32_t>(textLength))) {
+#else
     if (endOffset != textLength) {
+#endif
       mBuffer.AppendTo(to, endOffset, textLength - endOffset);
     }
 

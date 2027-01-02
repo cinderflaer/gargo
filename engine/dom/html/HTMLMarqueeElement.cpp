@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/HTMLMarqueeElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/AsyncEventDispatcher.h"
 #include "mozilla/dom/CustomEvent.h"
 #include "mozilla/dom/HTMLMarqueeElementBinding.h"
@@ -77,7 +81,12 @@ bool HTMLMarqueeElement::ParseAttribute(int32_t aNamespaceID,
                                         const nsAString& aValue,
                                         nsIPrincipal* aMaybeScriptedPrincipal,
                                         nsAttrValue& aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hmarq_is_no_ns(static_cast<int32_t>(aNamespaceID),
+                            static_cast<int32_t>(kNameSpaceID_None))) {
+#else
   if (aNamespaceID == kNameSpaceID_None) {
+#endif
     if ((aAttribute == nsGkAtoms::width) || (aAttribute == nsGkAtoms::height)) {
       return aResult.ParseHTMLDimension(aValue);
     }

@@ -4,6 +4,10 @@
 
 #include "TextDirectiveCreator.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <algorithm>
 
 #include "AbstractRange.h"
@@ -259,7 +263,13 @@ RangeBasedTextDirectiveCreator::CollectContextTerms() {
         intl::WordBreaker::FindWord(mStartContent, mStartContent.Length() / 2);
     // This check is fine because the range content strings have compressed
     // whitespace, therefore first and last character cannot be whitespace.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_tdc_full_span(static_cast<uint64_t>(wordStart),
+                             static_cast<uint64_t>(wordEnd),
+                             static_cast<uint64_t>(mStartContent.Length()))) {
+#else
     if (wordStart == 0 && wordEnd == mStartContent.Length()) {
+#endif
       TEXT_FRAGMENT_LOG(
           "Target range only contains one word, which is longer than the "
           "maximum length. Aborting.");
@@ -270,7 +280,12 @@ RangeBasedTextDirectiveCreator::CollectContextTerms() {
     // the total length) word. Then the wordbreaker would return wordEnd=length
     // if the long word is at the end of the string. In that case, use the
     // wordStart position to break, so that mEndContent is not empty.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_tdc_at_end(static_cast<uint64_t>(wordEnd),
+                          static_cast<uint64_t>(mStartContent.Length()))) {
+#else
     if (wordEnd == mStartContent.Length()) {
+#endif
       mEndContent = Substring(mStartContent, wordStart);
       mStartContent = Substring(mStartContent, 0, wordStart);
     } else {
@@ -410,7 +425,12 @@ void RangeBasedTextDirectiveCreator::CollectContextTermWordBoundaryDistances() {
       Substring(mStartContent, 0, mStartWordEndDistances[0]);
   TEXT_FRAGMENT_LOG("First word of start term: {}",
                     NS_ConvertUTF16toUTF8(mFirstWordOfStartContent));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_tdc_dist_eq_len(static_cast<uint64_t>(mStartWordEndDistances[0]),
+                             static_cast<uint64_t>(mStartContent.Length()))) {
+#else
   if (mStartWordEndDistances[0] == mStartContent.Length()) {
+#endif
     mStartFirstWordLengthIncludingWhitespace = mStartContent.Length();
     mStartWordEndDistances.Clear();
     TEXT_FRAGMENT_LOG("Start term cannot be extended.");
@@ -436,7 +456,12 @@ void RangeBasedTextDirectiveCreator::CollectContextTermWordBoundaryDistances() {
       Substring(mEndContent, mEndContent.Length() - mEndWordBeginDistances[0]);
   TEXT_FRAGMENT_LOG("Last word of end term: {}",
                     NS_ConvertUTF16toUTF8(mLastWordOfEndContent));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_tdc_end_dist_eq_len(static_cast<uint64_t>(mEndWordBeginDistances[0]),
+                                 static_cast<uint64_t>(mEndContent.Length()))) {
+#else
   if (mEndWordBeginDistances[0] == mEndContent.Length()) {
+#endif
     mEndLastWordLengthIncludingWhitespace = mEndContent.Length();
     mEndWordBeginDistances.Clear();
     TEXT_FRAGMENT_LOG("End term cannot be extended.");
