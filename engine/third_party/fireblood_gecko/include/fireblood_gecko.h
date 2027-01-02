@@ -897,6 +897,10 @@ int32_t fb_csp_is_valid_base64(
     const uint8_t *src_ptr,
     uint64_t src_len);
 
+int32_t fb_csp_is_valid_base64_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
 int32_t fb_sri_parse_token(
     const uint8_t *tok_ptr,
     uint64_t tok_len,
@@ -1174,6 +1178,17 @@ int32_t fb_url_resolve(
     uint8_t *dst_ptr,
     uint64_t dst_cap,
     uint64_t *out_len);
+
+int32_t fb_url_extract_scheme(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_buf,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_url_is_absolute(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
 
 /* ---------- 33. Mozilla miniz_oxide RFC 1950/1951 DEFLATE/zlib (Pure Blood) ---------- */
 
@@ -1966,6 +1981,41 @@ int32_t fb_http_cache_freshness_lifetime(
     uint16_t status,
     uint8_t is_shared,
     int64_t *out_lifetime);
+
+typedef struct FbCacheControlFull {
+    uint32_t flags;
+    uint32_t max_age;
+    uint32_t max_stale;
+    uint32_t min_fresh;
+    uint32_t stale_while_revalidate;
+} FbCacheControlFull;
+
+#define FB_CCF_NO_CACHE      (1u)
+#define FB_CCF_NO_STORE      (2u)
+#define FB_CCF_PUBLIC        (4u)
+#define FB_CCF_PRIVATE       (8u)
+#define FB_CCF_IMMUTABLE     (16u)
+#define FB_CCF_MAX_AGE_SET   (32u)
+#define FB_CCF_MAX_STALE_SET (64u)
+#define FB_CCF_MIN_FRESH_SET (128u)
+#define FB_CCF_SWR_SET       (256u)
+
+int32_t fb_http_cache_parse_cc_full(
+    const uint8_t *hdr_ptr,
+    uint64_t hdr_len,
+    FbCacheControlFull *out_cc);
+
+int32_t fb_http_tao_allows(
+    const uint8_t *hdr_ptr,
+    uint64_t hdr_len,
+    const uint8_t *origin_ptr,
+    uint64_t origin_len);
+
+int32_t fb_http_clear_site_data_mask(
+    const uint8_t *hdr_ptr,
+    uint64_t hdr_len,
+    uint8_t allow_cache,
+    uint32_t *out_flags);
 
 int32_t fb_srtp_parse_rtp_header(
     const uint8_t *src_ptr,

@@ -19,6 +19,9 @@
 #include "nsReadableUtils.h"
 #include "nsServiceManagerUtils.h"
 #include "nsUnicharUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -92,6 +95,16 @@ bool isGroupDelim(char16_t aSymbol) {
 bool nsCSPParser::isValidBase64Value(const nsAString& aValue) {
   // Using grammar at
   // https://w3c.github.io/webappsec-csp/#grammardef-base64-value
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_csp_is_valid_base64_u16(
+        reinterpret_cast<const uint16_t*>(aValue.BeginReading()),
+        static_cast<uint64_t>(aValue.Length()));
+    if (fbRc >= 0) {
+      return fbRc == 1;
+    }
+  }
+#endif
 
   const char16_t* cur = aValue.BeginReading();
   const char16_t* end = aValue.EndReading();

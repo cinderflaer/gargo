@@ -25,6 +25,9 @@
 #include "nsIFile.h"
 #include "nsURLParsers.h"
 #include "prnetdb.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -366,6 +369,24 @@ static bool net_IsValidSchemeChar(const char aChar) {
 
 /* Extract URI-Scheme if possible */
 nsresult net_ExtractURLScheme(const nsACString& inURI, nsACString& scheme) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint8_t fbSchemeBuf[64];
+    uint64_t fbSchemeLen = 0;
+    const int32_t fbRc = fb_url_extract_scheme(
+        reinterpret_cast<const uint8_t*>(inURI.BeginReading()),
+        static_cast<uint64_t>(inURI.Length()), fbSchemeBuf,
+        sizeof(fbSchemeBuf), &fbSchemeLen);
+    if (fbRc == 1) {
+      scheme.Assign(reinterpret_cast<const char*>(fbSchemeBuf),
+                    static_cast<size_t>(fbSchemeLen));
+      return NS_OK;
+    }
+    if (fbRc == 0) {
+      return NS_ERROR_MALFORMED_URI;
+    }
+  }
+#endif
   nsACString::const_iterator start, end;
   inURI.BeginReading(start);
   inURI.EndReading(end);
@@ -404,6 +425,16 @@ bool net_IsValidScheme(const nsACString& scheme) {
 }
 
 bool net_IsAbsoluteURL(const nsACString& uri) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_url_is_absolute(
+        reinterpret_cast<const uint8_t*>(uri.BeginReading()),
+        static_cast<uint64_t>(uri.Length()));
+    if (fbRc >= 0) {
+      return fbRc == 1;
+    }
+  }
+#endif
   nsACString::const_iterator start, end;
   uri.BeginReading(start);
   uri.EndReading(end);

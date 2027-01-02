@@ -23,6 +23,9 @@
 #include "nsIScriptSecurityManager.h"
 #include "nsNetUtil.h"
 #include "mozilla/Logging.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -283,6 +286,20 @@ uint32_t ClearSiteData::ParseHeader(nsIHttpChannel* aChannel,
   if (NS_FAILED(rv)) {
     return 0;
   }
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint32_t fbFlags = 0;
+    const uint8_t allowCache =
+        StaticPrefs::privacy_clearSiteDataHeader_cache_enabled() ? 1u : 0u;
+    if (fb_http_clear_site_data_mask(
+            reinterpret_cast<const uint8_t*>(headerValue.BeginReading()),
+            static_cast<uint64_t>(headerValue.Length()), allowCache,
+            &fbFlags) == 1) {
+      return fbFlags;
+    }
+  }
+#endif
 
   uint32_t flags = 0;
 

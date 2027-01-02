@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "CacheControlParser.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -22,6 +25,29 @@ CacheControlParser::CacheControlParser(nsACString const& aHeader)
       mPublic(false),
       mPrivate(false),
       mImmutable(false) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    FbCacheControlFull fbCc{};
+    if (fb_http_cache_parse_cc_full(
+            reinterpret_cast<const uint8_t*>(aHeader.BeginReading()),
+            static_cast<uint64_t>(aHeader.Length()), &fbCc) == 1) {
+      mNoCache = (fbCc.flags & FB_CCF_NO_CACHE) != 0;
+      mNoStore = (fbCc.flags & FB_CCF_NO_STORE) != 0;
+      mPublic = (fbCc.flags & FB_CCF_PUBLIC) != 0;
+      mPrivate = (fbCc.flags & FB_CCF_PRIVATE) != 0;
+      mImmutable = (fbCc.flags & FB_CCF_IMMUTABLE) != 0;
+      mMaxAgeSet = (fbCc.flags & FB_CCF_MAX_AGE_SET) != 0;
+      mMaxAge = fbCc.max_age;
+      mMaxStaleSet = (fbCc.flags & FB_CCF_MAX_STALE_SET) != 0;
+      mMaxStale = fbCc.max_stale;
+      mMinFreshSet = (fbCc.flags & FB_CCF_MIN_FRESH_SET) != 0;
+      mMinFresh = fbCc.min_fresh;
+      mStaleWhileRevalidateSet = (fbCc.flags & FB_CCF_SWR_SET) != 0;
+      mStaleWhileRevalidate = fbCc.stale_while_revalidate;
+      return;
+    }
+  }
+#endif
   SkipWhites();
   if (!CheckEOF()) {
     Directive();

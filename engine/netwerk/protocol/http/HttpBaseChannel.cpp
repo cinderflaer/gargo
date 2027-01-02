@@ -6042,6 +6042,20 @@ HttpBaseChannel::TimingAllowCheck(nsIPrincipal* aOrigin, bool* _retval) {
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbTao = fb_http_tao_allows(
+        reinterpret_cast<const uint8_t*>(headerValue.BeginReading()),
+        static_cast<uint64_t>(headerValue.Length()),
+        reinterpret_cast<const uint8_t*>(serializedOrigin.BeginReading()),
+        static_cast<uint64_t>(serializedOrigin.Length()));
+    if (fbTao >= 0) {
+      *_retval = (fbTao == 1);
+      return NS_OK;
+    }
+  }
+#endif
+
   Tokenizer p(headerValue);
   Tokenizer::Token t;
 
