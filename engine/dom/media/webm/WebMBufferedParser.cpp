@@ -4,6 +4,10 @@
 
 #include "WebMBufferedParser.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <algorithm>
 
 #include "MediaDataDemuxer.h"
@@ -18,6 +22,9 @@
 namespace mozilla {
 
 static uint32_t VIntLength(unsigned char aFirstByte, uint32_t* aMask) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_webm_vint_length(static_cast<uint8_t>(aFirstByte), aMask);
+#else
   uint32_t count = 1;
   uint32_t mask = 1 << 7;
   while (count < 8) {
@@ -32,6 +39,7 @@ static uint32_t VIntLength(unsigned char aFirstByte, uint32_t* aMask) {
   }
   NS_ASSERTION(count >= 1 && count <= 8, "Insane VInt length.");
   return count;
+#endif
 }
 
 constexpr uint8_t EBML_MAX_ID_LENGTH_DEFAULT = 4;

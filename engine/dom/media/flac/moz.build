@@ -16,6 +16,8 @@ UNIFIED_SOURCES += [
 
 CXXFLAGS += CONFIG["MOZ_LIBVPX_CFLAGS"]
 
+LOCAL_INCLUDES += ["/third_party/fireblood_gecko/include"]
+
 FINAL_LIBRARY = "xul"
 
 # Add libFuzzer configuration directives

@@ -4,6 +4,10 @@
 
 #include "WaveDemuxer.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <algorithm>
 
 #include "BufferReader.h"
@@ -607,6 +611,11 @@ bool RIFFParser::RIFFHeader::ParseNext(uint8_t c) {
 }
 
 bool RIFFParser::RIFFHeader::IsValid(int aPos) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return (aPos < 0 || aPos >= RIFF_CHUNK_SIZE)
+             ? true
+             : fb_dom_wave_riff_header_byte_valid(aPos, mRaw[aPos]) == 1;
+#else
   if (aPos > -1 && aPos < 4) {
     return RIFF[aPos] == mRaw[aPos];
   }
@@ -614,6 +623,7 @@ bool RIFFParser::RIFFHeader::IsValid(int aPos) const {
     return WAVE[aPos - 8] == mRaw[aPos];
   }
   return true;
+#endif
 }
 
 bool RIFFParser::RIFFHeader::IsValid() const { return mPos >= RIFF_CHUNK_SIZE; }
@@ -664,13 +674,21 @@ bool HeaderParser::ChunkHeader::IsValid() const {
 }
 
 uint32_t HeaderParser::ChunkHeader::ChunkName() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_wave_read_u32_be(mRaw, 4);
+#else
   return static_cast<uint32_t>(
       ((mRaw[0] << 24) | (mRaw[1] << 16) | (mRaw[2] << 8) | (mRaw[3])));
+#endif
 }
 
 uint32_t HeaderParser::ChunkHeader::ChunkSize() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_wave_read_u32_le(mRaw + 4, 4);
+#else
   return static_cast<uint32_t>(
       ((mRaw[7] << 24) | (mRaw[6] << 16) | (mRaw[5] << 8) | (mRaw[4])));
+#endif
 }
 
 void HeaderParser::ChunkHeader::Update(uint8_t c) {
@@ -683,24 +701,53 @@ void HeaderParser::ChunkHeader::Update(uint8_t c) {
 
 void FormatChunk::Init(nsTArray<uint8_t>&& aData) { mRaw = std::move(aData); }
 
-uint16_t FormatChunk::Channels() const { return (mRaw[3] << 8) | (mRaw[2]); }
+uint16_t FormatChunk::Channels() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return mRaw.Length() >= 4 ? fb_dom_wave_read_u16_le(mRaw.Elements() + 2, 2)
+                            : 0;
+#else
+  return (mRaw[3] << 8) | (mRaw[2]);
+#endif
+}
 
 uint32_t FormatChunk::SampleRate() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return mRaw.Length() >= 8 ? fb_dom_wave_read_u32_le(mRaw.Elements() + 4, 4)
+                            : 0;
+#else
   return static_cast<uint32_t>((mRaw[7] << 24) | (mRaw[6] << 16) |
                                (mRaw[5] << 8) | (mRaw[4]));
+#endif
 }
 
 uint16_t FormatChunk::AverageBytesPerSec() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return mRaw.Length() >= 12
+             ? static_cast<uint16_t>(
+                   fb_dom_wave_read_u32_le(mRaw.Elements() + 8, 4))
+             : 0;
+#else
   return static_cast<uint16_t>((mRaw[11] << 24) | (mRaw[10] << 16) |
                                (mRaw[9] << 8) | (mRaw[8]));
+#endif
 }
 
 uint16_t FormatChunk::BlockAlign() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return mRaw.Length() >= 14 ? fb_dom_wave_read_u16_le(mRaw.Elements() + 12, 2)
+                             : 0;
+#else
   return static_cast<uint16_t>(mRaw[13] << 8) | (mRaw[12]);
+#endif
 }
 
 uint16_t FormatChunk::ValidBitsPerSamples() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return mRaw.Length() >= 16 ? fb_dom_wave_read_u16_le(mRaw.Elements() + 14, 2)
+                             : 0;
+#else
   return (mRaw[15] << 8) | (mRaw[14]);
+#endif
 }
 
 // Constants to deal with WAVEFORMATEXTENSIBLE struct

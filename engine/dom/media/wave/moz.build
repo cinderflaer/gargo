@@ -12,6 +12,8 @@ UNIFIED_SOURCES += [
     "WaveDemuxer.cpp",
 ]
 
+LOCAL_INCLUDES += ["/third_party/fireblood_gecko/include"]
+
 FINAL_LIBRARY = "xul"
 
 # Add libFuzzer configuration directives

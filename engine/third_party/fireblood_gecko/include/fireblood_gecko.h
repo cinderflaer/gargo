@@ -12489,6 +12489,58 @@ uint32_t fb_xpcom_wildcard_lower(
 uint32_t fb_xpcom_wildcard_upper(
     uint32_t ch);
 
+uint32_t fb_dom_flac_header_block_len_u8(
+    const uint8_t* src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_flac_is_header_block_u8(
+    const uint8_t* src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_flac_parse_streaminfo_tail_u8(
+    const uint8_t* src_ptr,
+    uint64_t src_len,
+    uint32_t* out_rate,
+    uint32_t* out_channels,
+    uint32_t* out_bps,
+    uint64_t* out_frames);
+
+int32_t fb_dom_wave_riff_header_byte_valid(
+    int32_t pos,
+    uint8_t byte_val);
+
+uint32_t fb_dom_wave_read_u32_be(
+    const uint8_t* src_ptr,
+    uint64_t src_len);
+
+uint32_t fb_dom_wave_read_u32_le(
+    const uint8_t* src_ptr,
+    uint64_t src_len);
+
+uint16_t fb_dom_wave_read_u16_le(
+    const uint8_t* src_ptr,
+    uint64_t src_len);
+
+uint32_t fb_dom_webm_vint_length(
+    uint8_t first_byte,
+    uint32_t* out_mask);
+
+int32_t fb_dom_matroska_is_mime_u8(
+    const uint8_t* src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_mp4_is_h264_mime_u8(
+    const uint8_t* src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_mp4_is_aac_mime_u8(
+    const uint8_t* src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_mp4_is_hevc_mime_u8(
+    const uint8_t* src_ptr,
+    uint64_t src_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

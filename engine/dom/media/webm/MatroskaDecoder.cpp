@@ -4,6 +4,10 @@
 
 #include "MatroskaDecoder.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "AOMDecoder.h"
 #include "MediaContainerType.h"
 #include "PDMFactorySupport.h"
@@ -17,6 +21,17 @@ namespace mozilla {
 /* static */
 bool MatroskaDecoder::IsMatroskaType(const MediaContainerType& aType) {
   const auto& mimeType = aType.Type();
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const auto& s = mimeType.AsString();
+    const int32_t fbRc = fb_dom_matroska_is_mime_u8(
+        reinterpret_cast<const uint8_t*>(s.BeginReading()),
+        static_cast<uint64_t>(s.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   return mimeType == MEDIAMIMETYPE(VIDEO_MATROSKA) ||
          mimeType == MEDIAMIMETYPE(VIDEO_MATROSKA_LEGACY) ||
          mimeType == MEDIAMIMETYPE(AUDIO_MATROSKA) ||

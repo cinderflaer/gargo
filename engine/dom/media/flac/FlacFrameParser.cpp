@@ -4,6 +4,10 @@
 
 #include "FlacFrameParser.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "BufferReader.h"
 #include "OggCodecState.h"
 #include "OpusParser.h"
@@ -42,6 +46,11 @@ FlacFrameParser::FlacFrameParser()
 FlacFrameParser::~FlacFrameParser() = default;
 
 uint32_t FlacFrameParser::HeaderBlockLength(const uint8_t* aPacket) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aPacket) {
+    return fb_dom_flac_header_block_len_u8(aPacket, aPacket[0] == 'f' ? 8 : 4);
+  }
+#endif
   uint32_t extra = 4;
   if (aPacket[0] == 'f') {
     // This must be the first block read, which contains the fLaC signature.
@@ -118,19 +127,47 @@ Result<Ok, nsresult> FlacFrameParser::DecodeHeaderBlock(const uint8_t* aPacket,
       mMaxFrameSize = MOZ_TRY(br.ReadU24());
 
       uint64_t blob = MOZ_TRY(br.ReadU64());
-      uint32_t sampleRate = (blob >> 44) & BITMASK(20);
+      uint32_t sampleRate = 0;
+      uint32_t numChannels = 0;
+      uint32_t bps = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+      {
+        uint8_t fbBlob[8] = {
+            static_cast<uint8_t>(blob >> 56),
+            static_cast<uint8_t>(blob >> 48),
+            static_cast<uint8_t>(blob >> 40),
+            static_cast<uint8_t>(blob >> 32),
+            static_cast<uint8_t>(blob >> 24),
+            static_cast<uint8_t>(blob >> 16),
+            static_cast<uint8_t>(blob >> 8),
+            static_cast<uint8_t>(blob),
+        };
+        uint64_t fbFrames = 0;
+        const int32_t fbRc = fb_dom_flac_parse_streaminfo_tail_u8(
+            fbBlob, 8, &sampleRate, &numChannels, &bps, &fbFrames);
+        if (fbRc != 1) {
+          return Err(NS_ERROR_FAILURE);
+        }
+        if (numChannels > FLAC_MAX_CHANNELS) {
+          return Err(NS_ERROR_FAILURE);
+        }
+        mNumFrames = fbFrames;
+      }
+#else
+      sampleRate = (blob >> 44) & BITMASK(20);
       if (!sampleRate) {
         return Err(NS_ERROR_FAILURE);
       }
-      uint32_t numChannels = ((blob >> 41) & BITMASK(3)) + 1;
+      numChannels = ((blob >> 41) & BITMASK(3)) + 1;
       if (numChannels > FLAC_MAX_CHANNELS) {
         return Err(NS_ERROR_FAILURE);
       }
-      uint32_t bps = ((blob >> 36) & BITMASK(5)) + 1;
+      bps = ((blob >> 36) & BITMASK(5)) + 1;
       if (bps > 24) {
         return Err(NS_ERROR_FAILURE);
       }
       mNumFrames = blob & BITMASK(36);
+#endif
 
       mInfo.mMimeType = "audio/flac";
       mInfo.mRate = sampleRate;
@@ -190,6 +227,15 @@ int64_t FlacFrameParser::BlockDuration(const uint8_t* aPacket,
 
 Result<bool, nsresult> FlacFrameParser::IsHeaderBlock(const uint8_t* aPacket,
                                                       size_t aLength) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aPacket) {
+    const int32_t fbRc = fb_dom_flac_is_header_block_u8(
+        aPacket, static_cast<uint64_t>(aLength));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   // Ogg Flac header
   // The one-byte packet type 0x7F
   // The four-byte ASCII signature "FLAC", i.e. 0x46, 0x4C, 0x41, 0x43

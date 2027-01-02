@@ -27,6 +27,8 @@ CXXFLAGS += CONFIG["MOZ_LIBVPX_CFLAGS"]
 if CONFIG["MOZ_SYSTEM_AV1"]:
     CXXFLAGS += CONFIG["MOZ_SYSTEM_LIBAOM_CFLAGS"]
 
+LOCAL_INCLUDES += ["/third_party/fireblood_gecko/include"]
+
 FINAL_LIBRARY = "xul"
 
 # Add libFuzzer configuration directives

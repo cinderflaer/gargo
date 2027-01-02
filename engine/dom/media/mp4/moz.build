@@ -32,6 +32,8 @@ UNIFIED_SOURCES += [
     "SinfParser.cpp",
 ]
 
+LOCAL_INCLUDES += ["/third_party/fireblood_gecko/include"]
+
 FINAL_LIBRARY = "xul"
 
 if CONFIG["MOZ_SYSTEM_AV1"]:

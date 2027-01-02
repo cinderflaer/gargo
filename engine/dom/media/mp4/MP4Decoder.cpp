@@ -4,6 +4,10 @@
 
 #include "MP4Decoder.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "AOMDecoder.h"
 #include "H264.h"
 #include "MP4Demuxer.h"
@@ -185,17 +189,47 @@ bool MP4Decoder::IsSupportedType(const MediaContainerType& aType,
 
 /* static */
 bool MP4Decoder::IsH264(const nsACString& aMimeType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_dom_mp4_is_h264_mime_u8(
+        reinterpret_cast<const uint8_t*>(aMimeType.BeginReading()),
+        static_cast<uint64_t>(aMimeType.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   return aMimeType.EqualsLiteral("video/mp4") ||
          aMimeType.EqualsLiteral("video/avc");
 }
 
 /* static */
 bool MP4Decoder::IsAAC(const nsACString& aMimeType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_dom_mp4_is_aac_mime_u8(
+        reinterpret_cast<const uint8_t*>(aMimeType.BeginReading()),
+        static_cast<uint64_t>(aMimeType.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   return aMimeType.EqualsLiteral("audio/mp4a-latm");
 }
 
 /* static */
 bool MP4Decoder::IsHEVC(const nsACString& aMimeType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_dom_mp4_is_hevc_mime_u8(
+        reinterpret_cast<const uint8_t*>(aMimeType.BeginReading()),
+        static_cast<uint64_t>(aMimeType.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   return aMimeType.EqualsLiteral("video/hevc");
 }
 
