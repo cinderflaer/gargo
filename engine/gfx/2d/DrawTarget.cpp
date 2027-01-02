@@ -12,6 +12,9 @@
 #include "PathHelpers.h"
 #include "SourceSurfaceRawData.h"
 #include "Tools.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef USE_NEON
 #  include "LuminanceNEON.h"
@@ -213,9 +216,16 @@ already_AddRefed<DrawTarget> DrawTarget::CreateSimilarDrawTargetForFilter(
   transformedRect = transformedRect.Intersect(maxRect);
 
   // If we end up with an empty rect make it 1x1 so that things don't break.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (transformedRect.IsEmpty()) {
+    const int32_t d = fb_gfx_dt2d_clamp_min_dim(1, 0);
+    transformedRect = IntRect(0, 0, d, d);
+  }
+#else
   if (transformedRect.IsEmpty()) {
     transformedRect = IntRect(0, 0, 1, 1);
   }
+#endif
 
   RefPtr<DrawTarget> similar =
       CreateSimilarDrawTarget(transformedRect.Size(), aFormat);
@@ -274,9 +284,16 @@ void DrawTarget::StrokeGlyphs(ScaledFont* aFont, const GlyphBuffer& aBuffer,
 already_AddRefed<SourceSurface> DrawTarget::IntoLuminanceSource(
     LuminanceType aMaskType, float aOpacity) {
   // The default IntoLuminanceSource implementation needs a format of B8G8R8A8.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_dt2d_is_bgra_lum_fmt(mFormat == SurfaceFormat::B8G8R8A8 ? 1 : 0) ==
+      0) {
+    return nullptr;
+  }
+#else
   if (mFormat != SurfaceFormat::B8G8R8A8) {
     return nullptr;
   }
+#endif
 
   RefPtr<SourceSurface> surface = Snapshot();
   if (!surface) {
@@ -399,9 +416,16 @@ void DrawTarget::DrawShadow(const Path* aPath, const Pattern& aPattern,
   // Draw the path into the target for the initial shadow mask
   Point offset = Point(intBounds.TopLeft()) - aShadow.mOffset;
   shadowTarget->SetTransform(GetTransform().PostTranslate(-offset));
+#ifdef MOZ_FIREBLOOD_GECKO
+  DrawOptions shadowDrawOptions(
+      aOptions.mAlpha, CompositionOp::OP_OVER,
+      fb_gfx_dt2d_shadow_aa_none(blurRadius) != 0 ? AntialiasMode::NONE
+                                                  : aOptions.mAntialiasMode);
+#else
   DrawOptions shadowDrawOptions(
       aOptions.mAlpha, CompositionOp::OP_OVER,
       blurRadius > 1 ? AntialiasMode::NONE : aOptions.mAntialiasMode);
+#endif
   if (aStrokeOptions) {
     shadowTarget->Stroke(aPath, aPattern, *aStrokeOptions, shadowDrawOptions);
   } else {

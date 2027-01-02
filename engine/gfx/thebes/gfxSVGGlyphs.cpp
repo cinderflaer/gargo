@@ -31,6 +31,9 @@
 #include "nsString.h"
 #include "nsStringStream.h"
 #include "zlib.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #define SVG_CONTENT_TYPE "image/svg+xml"_ns
 #define UTF8_CHARSET "utf-8"_ns
@@ -79,6 +82,10 @@ int gfxSVGGlyphs::CompareIndexEntries(const void* aKey, const void* aEntry) {
   const uint32_t key = *(uint32_t*)aKey;
   const IndexEntry* entry = (const IndexEntry*)aEntry;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_svgg_cmp_range(key, uint16_t(entry->mStartGlyph),
+                               uint16_t(entry->mEndGlyph));
+#else
   if (key < uint16_t(entry->mStartGlyph)) {
     return -1;
   }
@@ -86,6 +93,7 @@ int gfxSVGGlyphs::CompareIndexEntries(const void* aKey, const void* aEntry) {
     return 1;
   }
   return 0;
+#endif
 }
 
 gfxSVGGlyphsDocument* gfxSVGGlyphs::FindOrCreateGlyphsDocument(
@@ -265,6 +273,15 @@ gfxSVGGlyphsDocument::gfxSVGGlyphsDocument(const uint8_t* aBuffer,
                                            uint32_t aBufLen,
                                            gfxSVGGlyphs* aSVGGlyphs)
     : mOwner(aSVGGlyphs) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aBufLen >= 2 &&
+      fb_gfx_svgg_is_gzip(aBufLen, aBuffer[0], aBuffer[1]) != 0) {
+    size_t origLen =
+        size_t(fb_gfx_svgg_gzip_orig_len(aBuffer[aBufLen - 4],
+                                         aBuffer[aBufLen - 3],
+                                         aBuffer[aBufLen - 2],
+                                         aBuffer[aBufLen - 1]));
+#else
   if (aBufLen >= 14 && aBuffer[0] == 31 && aBuffer[1] == 139) {
     // It's a gzip-compressed document; decompress it before parsing.
     // The original length (modulo 2^32) is found in the last 4 bytes
@@ -277,6 +294,7 @@ gfxSVGGlyphsDocument::gfxSVGGlyphsDocument(const uint8_t* aBuffer,
                      (size_t(aBuffer[aBufLen - 2]) << 16) +
                      (size_t(aBuffer[aBufLen - 3]) << 8) +
                      size_t(aBuffer[aBufLen - 4]);
+#endif
     AutoTArray<uint8_t, 4096> outBuf;
     if (outBuf.SetLength(origLen, mozilla::fallible)) {
       z_stream s = {nullptr};
@@ -443,12 +461,18 @@ void gfxSVGGlyphsDocument::InsertGlyphId(Element* aGlyphElement) {
   uint32_t id = 0;
   for (uint32_t i = glyphPrefixLength; i < glyphIdStr.Length(); ++i) {
     char16_t ch = glyphIdStr.CharAt(i);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_svgg_valid_digit(ch, i == glyphPrefixLength ? 1 : 0) == 0) {
+      return;
+    }
+#else
     if (ch < '0' || ch > '9') {
       return;
     }
     if (ch == '0' && i == glyphPrefixLength) {
       return;
     }
+#endif
     id = id * 10 + (ch - '0');
   }
 

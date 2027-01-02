@@ -13,6 +13,9 @@
 #include "gfxPlatform.h"
 #include "gfxUtils.h"
 #include "mozilla/gfx/2D.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::gfx;
 
@@ -25,7 +28,11 @@ already_AddRefed<TextureImage> CreateTextureImage(
     TextureImage::Flags aFlags, TextureImage::ImageFormat aImageFormat) {
   GLint maxTextureSize;
   gl->fGetIntegerv(LOCAL_GL_MAX_TEXTURE_SIZE, &maxTextureSize);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_glti_needs_tiled(aSize.width, aSize.height, maxTextureSize) != 0) {
+#else
   if (aSize.width > maxTextureSize || aSize.height > maxTextureSize) {
+#endif
     NS_ASSERTION(aWrapMode == LOCAL_GL_CLAMP_TO_EDGE,
                  "Can't support wrapping with tiles!");
     return CreateTiledTextureImage(gl, aSize, aContentType, aFlags,
@@ -302,8 +309,13 @@ gfx::IntRect TiledTextureImage::GetTileRect() {
 gfx::IntRect TiledTextureImage::GetSrcTileRect() {
   gfx::IntRect rect = GetTileRect();
   const bool needsYFlip = mFlags & OriginBottomLeft;
+#ifdef MOZ_FIREBLOOD_GECKO
+  unsigned int srcY = static_cast<unsigned int>(fb_gfx_glti_src_y(
+      needsYFlip ? 1 : 0, mSize.height, rect.Height(), rect.Y()));
+#else
   unsigned int srcY =
       needsYFlip ? mSize.height - rect.Height() - rect.Y() : rect.Y();
+#endif
   return gfx::IntRect(rect.X(), srcY, rect.Width(), rect.Height());
 }
 
@@ -327,8 +339,13 @@ void TiledTextureImage::Resize(const gfx::IntSize& aSize) {
   }
 
   // calculate rows and columns, rounding up
+#ifdef MOZ_FIREBLOOD_GECKO
+  unsigned int columns = fb_gfx_glti_grid_count(aSize.width, mTileSize);
+  unsigned int rows = fb_gfx_glti_grid_count(aSize.height, mTileSize);
+#else
   unsigned int columns = (aSize.width + mTileSize - 1) / mTileSize;
   unsigned int rows = (aSize.height + mTileSize - 1) / mTileSize;
+#endif
 
   // Iterate over old tile-store and insert/remove tiles as necessary
   int row;

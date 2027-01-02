@@ -12,6 +12,9 @@
 #include "mozilla/dom/WorkerRunnable.h"
 #include "mozilla/layers/SharedSurfacesChild.h"
 #include "mozilla/layers/TextureRecorded.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace layers {
@@ -177,9 +180,15 @@ gfx::ContiguousBuffer& CanvasDrawEventRecorder::GetContiguousBuffer(
   // room for the end of buffer event.
 
   // Check if there is enough room is our current buffer.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cder_buf_fits(mCurrentBuffer.SizeRemaining(), aSize) != 0) {
+    return mCurrentBuffer;
+  }
+#else
   if (mCurrentBuffer.SizeRemaining() > aSize) {
     return mCurrentBuffer;
   }
+#endif
 
   bool useRecycledBuffer = false;
   if (mRecycledBuffers.front().Capacity() > aSize) {
@@ -201,7 +210,12 @@ gfx::ContiguousBuffer& CanvasDrawEventRecorder::GetContiguousBuffer(
 
   if (useRecycledBuffer) {
     // Only queue default size buffers for recycling.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_cder_is_default_cap(mCurrentBuffer.Capacity(),
+                                   mDefaultBufferSize) != 0) {
+#else
     if (mCurrentBuffer.Capacity() == mDefaultBufferSize) {
+#endif
       WriteInternalEvent(RECYCLE_BUFFER);
       mRecycledBuffers.emplace(std::move(mCurrentBuffer.shmem),
                                mHeader->eventCount);
@@ -262,8 +276,15 @@ void CanvasDrawEventRecorder::DropFreeBuffers() {
   // If we encountered an error, we may have invalidated mCurrentBuffer in
   // GetContiguousBuffer. We must not make it valid again, because the reader
   // would not know to switch to the new buffer.
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (mCurrentBuffer.IsValid() &&
+         fb_gfx_cder_should_drop_free(mRecycledBuffers.size(),
+                                      mRecycledBuffers.front().eventCount,
+                                      mHeader->processedCount) != 0) {
+#else
   while (mCurrentBuffer.IsValid() && mRecycledBuffers.size() > 1 &&
          mRecycledBuffers.front().eventCount < mHeader->processedCount) {
+#endif
     WriteInternalEvent(DROP_BUFFER);
     mCurrentBuffer = CanvasBuffer(std::move(mRecycledBuffers.front().shmem));
     mRecycledBuffers.pop();

@@ -13,6 +13,9 @@
 #include "nsContentPolicyUtils.h"
 #include "nsFontFaceLoader.h"
 #include "nsIWebNavigation.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::css;
@@ -115,9 +118,16 @@ void FontFaceSetWorkerImpl::InitializeOnMainThread() {
   // of a docshell could change after the document is loaded, but handling that
   // doesn't seem too important. This matches the behaviour from
   // FontFaceSetDocumentImpl::Initialize.
+#ifdef MOZ_FIREBLOOD_GECKO
+  mBypassCache = fb_gfx_ffsw_bypass_cache(
+                     loadType, loadFlags,
+                     nsIWebNavigation::LOAD_FLAGS_BYPASS_CACHE,
+                     nsIRequest::LOAD_BYPASS_CACHE) != 0;
+#else
   mBypassCache =
       ((loadType >> 16) & nsIWebNavigation::LOAD_FLAGS_BYPASS_CACHE) ||
       (loadFlags & nsIRequest::LOAD_BYPASS_CACHE);
+#endif
 
   // Same for the "private browsing" flag.
   if (defaultPrincipal) {
@@ -220,9 +230,15 @@ void FontFaceSetWorkerImpl::FlushUserFontSet() {
 
   // Remove any residual families that have no font entries.
   for (auto it = mFontFamilies.Iter(); !it.Done(); it.Next()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_ffsw_is_empty_families(it.Data()->FontListLength()) != 0) {
+      it.Remove();
+    }
+#else
     if (!it.Data()->FontListLength()) {
       it.Remove();
     }
+#endif
   }
 
   if (modified) {
@@ -301,6 +317,16 @@ bool FontFaceSetWorkerImpl::IsFontLoadAllowed(const gfxFontFaceSrc& aSrc) {
 
   RecursiveMutexAutoLock lock(mMutex);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t gate = fb_gfx_ffsw_load_gate(aSrc.mUseOriginPrincipal ? 1 : 0,
+                                             mWorkerRef ? 1 : 0);
+  if (gate == 0) {
+    return true;
+  }
+  if (gate == 1) {
+    return false;
+  }
+#else
   if (aSrc.mUseOriginPrincipal) {
     return true;
   }
@@ -308,6 +334,7 @@ bool FontFaceSetWorkerImpl::IsFontLoadAllowed(const gfxFontFaceSrc& aSrc) {
   if (NS_WARN_IF(!mWorkerRef)) {
     return false;
   }
+#endif
 
   RefPtr<gfxFontSrcPrincipal> gfxPrincipal =
       aSrc.mURI->InheritsSecurityContext() ? nullptr

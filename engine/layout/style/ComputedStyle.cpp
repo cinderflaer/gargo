@@ -26,6 +26,9 @@
 // Ensure the binding function declarations in ComputedStyle.h matches
 // those in ServoBindings.h.
 #include "mozilla/ServoBindings.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -43,6 +46,25 @@ static bool ContainingBlockMayHaveChanged(const ComputedStyle& aOldStyle,
   const auto& oldDisp = *aOldStyle.StyleDisplay();
   const auto& newDisp = *aNewStyle.StyleDisplay();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool posDiff =
+      oldDisp.IsPositionedStyle() != newDisp.IsPositionedStyle();
+  const bool oldFixedCB =
+      aOldStyle.IsFixedPosContainingBlockForNonSVGTextFrames();
+  const bool newFixedCB =
+      aNewStyle.IsFixedPosContainingBlockForNonSVGTextFrames();
+  const bool tfDiff =
+      oldDisp.IsFixedPosContainingBlockForTransformSupportingFrames() !=
+      newDisp.IsFixedPosContainingBlockForTransformSupportingFrames();
+  const bool clpDiff =
+      oldDisp
+          .IsFixedPosContainingBlockForContainLayoutAndPaintSupportingFrames() !=
+      newDisp
+          .IsFixedPosContainingBlockForContainLayoutAndPaintSupportingFrames();
+  return fb_gfx_cs_cb_may_change(posDiff ? 1 : 0, oldFixedCB ? 1 : 0,
+                                 newFixedCB ? 1 : 0, tfDiff ? 1 : 0,
+                                 clpDiff ? 1 : 0) != 0;
+#else
   if (oldDisp.IsPositionedStyle() != newDisp.IsPositionedStyle()) {
     // XXX This check can probably be moved to after the fixedCB check, since
     // IsPositionedStyle() is also only relevant for non-svg text frame
@@ -78,6 +100,7 @@ static bool ContainingBlockMayHaveChanged(const ComputedStyle& aOldStyle,
     return true;
   }
   return false;
+#endif
 }
 
 nsChangeHint ComputedStyle::CalcStyleDifference(const ComputedStyle& aNewStyle,
@@ -236,6 +259,21 @@ nsChangeHint ComputedStyle::CalcStyleDifference(const ComputedStyle& aNewStyle,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const StyleAppearance appearance = StyleDisplay()->EffectiveAppearance();
+  if (fb_gfx_cs_needs_theme_reflow(
+          HasAuthorOrUserSpecifiedBorderOrBackground() !=
+                  aNewStyle.HasAuthorOrUserSpecifiedBorderOrBackground()
+              ? 1
+              : 0,
+          appearance != StyleAppearance::None ? 1 : 0,
+          nsLayoutUtils::AuthorOrUserSpecifiedBorderBackgroundDisablesTheming(
+              appearance)
+              ? 1
+              : 0) != 0) {
+    hint |= nsChangeHint_AllReflowHints | nsChangeHint_RepaintFrame;
+  }
+#else
   if (HasAuthorOrUserSpecifiedBorderOrBackground() !=
       aNewStyle.HasAuthorOrUserSpecifiedBorderOrBackground()) {
     const StyleAppearance appearance = StyleDisplay()->EffectiveAppearance();
@@ -248,6 +286,7 @@ nsChangeHint ComputedStyle::CalcStyleDifference(const ComputedStyle& aNewStyle,
       hint |= nsChangeHint_AllReflowHints | nsChangeHint_RepaintFrame;
     }
   }
+#endif
 
   MOZ_ASSERT(NS_IsHintSubset(hint, nsChangeHint_AllHints),
              "Added a new hint without bumping AllHints?");
@@ -338,6 +377,11 @@ static const ColorIndexSet gVisitedIndices[2] = {{0, 0}, {1, 0}};
 /* static */
 nscolor ComputedStyle::CombineVisitedColors(nscolor* aColors,
                                             bool aLinkIsVisited) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const ColorIndexSet& set =
+      gVisitedIndices[fb_gfx_cs_visited_idx(aLinkIsVisited ? 1 : 0,
+                                            NS_GET_A(aColors[1]))];
+#else
   if (NS_GET_A(aColors[1]) == 0) {
     // If the style-if-visited is transparent, then just use the
     // unvisited style rather than using the (meaningless) color
@@ -349,6 +393,7 @@ nscolor ComputedStyle::CombineVisitedColors(nscolor* aColors,
   // NOTE: We want this code to have as little timing dependence as
   // possible on whether this->RelevantLinkVisited() is true.
   const ColorIndexSet& set = gVisitedIndices[aLinkIsVisited ? 1 : 0];
+#endif
 
   nscolor colorColor = aColors[set.colorIndex];
   nscolor alphaColor = aColors[set.alphaIndex];
@@ -437,6 +482,16 @@ bool ComputedStyle::HasAnchorPosReference() const {
     // Check if anchor-center is used in alignment properties, directly
     // accessing members rather than using UsedAlign* because legacy values
     // can't resolve to anchor-center.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_cs_is_anchor_center(pos->mAlignSelf._0,
+                                   StyleAlignFlags::FLAG_BITS,
+                                   StyleAlignFlags::ANCHOR_CENTER) != 0 ||
+        fb_gfx_cs_is_anchor_center(pos->mJustifySelf._0,
+                                   StyleAlignFlags::FLAG_BITS,
+                                   StyleAlignFlags::ANCHOR_CENTER) != 0) {
+      return true;
+    }
+#else
     const auto alignSelfValue =
         pos->mAlignSelf._0 & ~StyleAlignFlags::FLAG_BITS;
     const auto justifySelfValue =
@@ -445,6 +500,7 @@ bool ComputedStyle::HasAnchorPosReference() const {
         justifySelfValue == StyleAlignFlags::ANCHOR_CENTER) {
       return true;
     }
+#endif
   }
 
   // Now check if any property that can use anchor() or anchor-size()

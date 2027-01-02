@@ -9,6 +9,9 @@
 #include "mozilla/Assertions.h"
 #include "mozilla/gfx/gfxVars.h"
 #include "nsPrintfCString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef XP_WIN
 #  include "gfxConfig.h"
@@ -88,10 +91,18 @@ GpuProcessTextureId GpuProcessTextureId::GetNext() {
 
 /* static */
 CompositeProcessFencesHolderId CompositeProcessFencesHolderId::GetNext() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_lt_can_get_fence_id(XRE_IsGPUProcess() ? 1 : 0,
+                                 XRE_IsParentProcess() ? 1 : 0) == 0) {
+    MOZ_ASSERT_UNREACHABLE("unexpected to be called");
+    return CompositeProcessFencesHolderId{};
+  }
+#else
   if (!XRE_IsGPUProcess() && !XRE_IsParentProcess()) {
     MOZ_ASSERT_UNREACHABLE("unexpected to be called");
     return CompositeProcessFencesHolderId{};
   }
+#endif
 
   static std::atomic<uint64_t> sCounter = 0;
   return CompositeProcessFencesHolderId{++sCounter};
@@ -108,8 +119,13 @@ GpuProcessAndroidImageReaderId GpuProcessAndroidImageReaderId::GetNext() {
   const uint64_t id = ++sCounter;
   // Reserve the high bit for remote readers even in release builds. Exhaustion
   // must fail rather than let a local ID collide with the remote namespace.
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_RELEASE_ASSERT(fb_gfx_lt_is_remote_id_free(id, kRemoteIdBit) != 0,
+                     "Local AndroidImageReader ID range exhausted");
+#else
   MOZ_RELEASE_ASSERT((id & kRemoteIdBit) == 0,
                      "Local AndroidImageReader ID range exhausted");
+#endif
   return GpuProcessAndroidImageReaderId{id};
 }
 

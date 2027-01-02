@@ -7,6 +7,9 @@
 #include "mozilla/gfx/DataSurfaceHelpers.h"
 #include "mozilla/webrender/RenderThread.h"
 #include "nsXULAppAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef MOZ_LOGGING
 #  undef LOG
@@ -97,12 +100,21 @@ bool SurfacePoolWayland::CanRecycleSurfaceForRequest(
         "SurfacePoolWayland::CanRecycleSurfaceForRequest(): mGLResources "
         "recycle %d",
         aEntry.mGLResources->mGL == aGL);
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_spwl_recycle_gl_ok(1, aEntry.mGLResources->mGL == aGL ? 1 : 0,
+                                     aGL == nullptr ? 1 : 0) != 0;
+#else
     return aEntry.mGLResources->mGL == aGL;
+#endif
   }
   LOGVERBOSE(
       "SurfacePoolWayland::CanRecycleSurfaceForRequest(): aGL recycle %d",
       aGL == nullptr);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_spwl_recycle_gl_ok(0, 0, aGL == nullptr ? 1 : 0) != 0;
+#else
   return aGL == nullptr;
+#endif
 }
 
 RefPtr<WaylandBuffer> SurfacePoolWayland::ObtainBufferFromPool(
@@ -183,7 +195,12 @@ void SurfacePoolWayland::EnforcePoolSizeLimit() {
 
   // Enforce the pool size limit, removing least-recently-used entries as
   // necessary.
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_gfx_spwl_over_limit(mAvailableEntries.Length(), mPoolSizeLimit) !=
+         0) {
+#else
   while (mAvailableEntries.Length() > mPoolSizeLimit) {
+#endif
     mAvailableEntries.RemoveElementAt(0);
   }
 
@@ -262,9 +279,18 @@ Maybe<GLuint> SurfacePoolWayland::GetFramebufferForBuffer(
                        "Recycled surface that still had GL resources from a "
                        "different GL context. "
                        "This shouldn't happen.");
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_spwl_needs_fb(1, aNeedsDepthBuffer ? 1 : 0,
+                             entry.mGLResources->mFramebuffer->HasDepth()
+                                 ? 1
+                                 : 0) == 0) {
+      return Some(entry.mGLResources->mFramebuffer->mFB);
+    }
+#else
     if (!aNeedsDepthBuffer || entry.mGLResources->mFramebuffer->HasDepth()) {
       return Some(entry.mGLResources->mFramebuffer->mFB);
     }
+#endif
   }
 
   // No usable existing framebuffer, we need to create one.

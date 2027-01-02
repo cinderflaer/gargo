@@ -54,6 +54,9 @@
 #include "nsPresContext.h"
 #include "nsPrintfCString.h"
 #include "nsUTF8Utils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::css;
@@ -287,9 +290,16 @@ FontFace* FontFaceSet::GetFontFaceAt(uint32_t aIndex) {
 
   if (aIndex < mRuleFaces.Length()) {
     auto& entry = mRuleFaces[aIndex];
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_ffs_is_author_origin(
+            entry.mOrigin.value() == StyleOrigin::Author ? 1 : 0) == 0) {
+      return nullptr;
+    }
+#else
     if (entry.mOrigin.value() != StyleOrigin::Author) {
       return nullptr;
     }
+#endif
     return entry.mFontFace;
   }
 
@@ -312,7 +322,11 @@ uint32_t FontFaceSet::Size() {
       ++total;
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ffs_clamp_size(total, INT32_MAX);
+#else
   return std::min<size_t>(total, INT32_MAX);
+#endif
 }
 
 uint32_t FontFaceSet::SizeIncludingNonAuthorOrigins() {
@@ -361,9 +375,16 @@ void FontFaceSet::InsertRuleFontFace(FontFace* aFontFace, StyleOrigin aOrigin) {
   FontFaceRecord* rec = mRuleFaces.AppendElement();
   rec->mFontFace = aFontFace;
   rec->mOrigin = Some(aOrigin);
+#ifdef MOZ_FIREBLOOD_GECKO
+  rec->mLoadEventShouldFire =
+      fb_gfx_ffs_should_fire_load_evt(
+          aFontFace->Status() == FontFaceLoadStatus::Unloaded ? 1 : 0,
+          aFontFace->Status() == FontFaceLoadStatus::Loading ? 1 : 0) != 0;
+#else
   rec->mLoadEventShouldFire =
       aFontFace->Status() == FontFaceLoadStatus::Unloaded ||
       aFontFace->Status() == FontFaceLoadStatus::Loading;
+#endif
 }
 
 void FontFaceSet::DidRefresh() { mImpl->CheckLoadingFinished(); }

@@ -22,6 +22,9 @@
 #include "skia/include/core/SkStream.h"
 #include "skia/include/docs/SkPDFDocument.h"
 #include "skia/src/pdf/SkPDFUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef ACCESSIBILITY
 #  include "mozilla/a11y/PdfStructTreeBuilder.h"
@@ -35,6 +38,44 @@ namespace {
 static SkEncodedOrigin OrientationToSkEncodedOrigin(
     const Orientation& aOrientation) {
   const bool flipped = aOrientation.flip == Flip::Horizontal;
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t rotIdx = 0;
+  switch (aOrientation.rotation) {
+    case Angle::D0:
+      rotIdx = 0;
+      break;
+    case Angle::D90:
+      rotIdx = 1;
+      break;
+    case Angle::D180:
+      rotIdx = 2;
+      break;
+    case Angle::D270:
+      rotIdx = 3;
+      break;
+  }
+  switch (fb_gfx_ptpdf_origin_index(rotIdx, flipped ? 1 : 0)) {
+    case 0:
+      return kTopLeft_SkEncodedOrigin;
+    case 1:
+      return kTopRight_SkEncodedOrigin;
+    case 2:
+      return kRightTop_SkEncodedOrigin;
+    case 3:
+      return kLeftTop_SkEncodedOrigin;
+    case 4:
+      return kBottomRight_SkEncodedOrigin;
+    case 5:
+      return kBottomLeft_SkEncodedOrigin;
+    case 6:
+      return kLeftBottom_SkEncodedOrigin;
+    case 7:
+      return kRightBottom_SkEncodedOrigin;
+    default:
+      MOZ_ASSERT_UNREACHABLE("Unknown origin index");
+      return kTopLeft_SkEncodedOrigin;
+  }
+#else
   switch (aOrientation.rotation) {
     case Angle::D0:
       return flipped ? kTopRight_SkEncodedOrigin : kTopLeft_SkEncodedOrigin;
@@ -49,6 +90,7 @@ static SkEncodedOrigin OrientationToSkEncodedOrigin(
   }
   MOZ_ASSERT_UNREACHABLE("Unknown angle");
   return kTopLeft_SkEncodedOrigin;
+#endif
 }
 
 // Minimal SkCodec subclass used to give SkPDF the properties of jpeg data, so
@@ -113,6 +155,19 @@ static std::unique_ptr<SkCodec> DecodeJpeg(sk_sp<const SkData> aData) {
 
 static bool EncodeJpeg(SkWStream* aDst, const SkPixmap& aSrc, int aQuality) {
   uint32_t inputFormat;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fmt = fb_gfx_ptpdf_encode_fmt(
+      aSrc.colorType() == kBGRA_8888_SkColorType ? 1 : 0,
+      aSrc.colorType() == kRGBA_8888_SkColorType ? 1 : 0);
+  if (fmt == 1) {
+    inputFormat = imgIEncoder::INPUT_FORMAT_HOSTARGB;
+  } else if (fmt == 2) {
+    inputFormat = imgIEncoder::INPUT_FORMAT_RGBA;
+  } else {
+    MOZ_ASSERT_UNREACHABLE("Unexpected jpeg encoding format");
+    return false;
+  }
+#else
   switch (aSrc.colorType()) {
     case kBGRA_8888_SkColorType:
       inputFormat = imgIEncoder::INPUT_FORMAT_HOSTARGB;
@@ -124,6 +179,7 @@ static bool EncodeJpeg(SkWStream* aDst, const SkPixmap& aSrc, int aQuality) {
       MOZ_ASSERT_UNREACHABLE("Unexpected jpeg encoding format");
       return false;
   }
+#endif
 
   RefPtr<nsJPEGEncoder> encoder = new nsJPEGEncoder();
   nsAutoString options;
@@ -139,7 +195,12 @@ static bool EncodeJpeg(SkWStream* aDst, const SkPixmap& aSrc, int aQuality) {
   uint32_t size = 0;
   encoder->GetImageBuffer(&buf);
   encoder->GetImageBufferUsed(&size);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ptpdf_can_write_buf(buf ? 1 : 0, size) != 0 &&
+         aDst->write(buf, size);
+#else
   return buf && size && aDst->write(buf, size);
+#endif
 }
 
 }  // namespace

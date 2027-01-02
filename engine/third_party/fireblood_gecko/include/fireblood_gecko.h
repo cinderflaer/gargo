@@ -16085,6 +16085,47 @@ int32_t fb_gfx_csssr_is_cc_leaf(int32_t grp_leaf, int32_t has_map, int32_t pres_
 int32_t fb_gfx_csssr_decls_changed(int32_t ne_ptr);
 int32_t fb_gfx_csssr_should_dirty_on_op(int32_t is_read);
 int32_t fb_gfx_csssr_has_scopes(int32_t is_empty);
+/* Wave 35 gfx/image/layout zero-alloc O(1) Pure-Blood exports (782..821 -> 821 total) */
+int32_t fb_gfx_ptpdf_origin_index(int32_t rot_idx, int32_t flipped);
+int32_t fb_gfx_ptpdf_encode_fmt(int32_t is_bgra, int32_t is_rgba);
+int32_t fb_gfx_ptpdf_can_write_buf(int32_t has_buf, uint32_t size);
+int32_t fb_gfx_spwl_recycle_gl_ok(int32_t has_gl_res, int32_t res_matches, int32_t gl_is_null);
+int32_t fb_gfx_spwl_over_limit(uint64_t len, uint64_t limit);
+int32_t fb_gfx_spwl_needs_fb(int32_t has_res, int32_t needs_depth, int32_t has_depth);
+int32_t fb_gfx_dt2d_clamp_min_dim(int32_t is_empty, int32_t dim);
+int32_t fb_gfx_dt2d_is_bgra_lum_fmt(int32_t is_bgra);
+int32_t fb_gfx_dt2d_shadow_aa_none(int32_t blur_radius);
+int32_t fb_gfx_glti_needs_tiled(int32_t w, int32_t h, int32_t max_tex);
+int32_t fb_gfx_glti_src_y(int32_t needs_flip, int32_t img_h, int32_t rect_h, int32_t rect_y);
+uint32_t fb_gfx_glti_grid_count(int32_t dim, int32_t tile_size);
+int32_t fb_gfx_svgg_cmp_range(uint32_t key, uint32_t start_g, uint32_t end_g);
+int32_t fb_gfx_svgg_is_gzip(uint32_t buf_len, uint8_t b0, uint8_t b1);
+uint32_t fb_gfx_svgg_gzip_orig_len(uint8_t b0, uint8_t b1, uint8_t b2, uint8_t b3);
+int32_t fb_gfx_svgg_valid_digit(uint32_t ch, int32_t is_first);
+int32_t fb_gfx_cas_has_anims(int32_t is_empty);
+int32_t fb_gfx_cas_delay_action(int32_t in_new, int32_t is_scroll_delay);
+double fb_gfx_cas_dev_per_css(double scale, double au_per_px);
+int32_t fb_gfx_cder_buf_fits(uint64_t rem, uint64_t size);
+int32_t fb_gfx_cder_is_default_cap(uint64_t cap, uint64_t def_sz);
+int32_t fb_gfx_cder_should_drop_free(uint64_t recycled_len, int64_t front_evt, int64_t processed);
+int32_t fb_gfx_ffsw_bypass_cache(uint32_t load_type, uint32_t load_flags, uint32_t nav_bypass, uint32_t req_bypass);
+int32_t fb_gfx_ffsw_load_gate(int32_t use_origin, int32_t has_worker);
+int32_t fb_gfx_ffsw_is_empty_families(uint64_t len);
+uint32_t fb_gfx_ffs_clamp_size(uint64_t total, uint64_t max_i32);
+int32_t fb_gfx_ffs_is_author_origin(int32_t is_author);
+int32_t fb_gfx_ffs_should_fire_load_evt(int32_t is_unloaded, int32_t is_loading);
+int32_t fb_gfx_cs_cb_may_change(int32_t pos_diff, int32_t old_fixed, int32_t new_fixed, int32_t tf_diff, int32_t clp_diff);
+int32_t fb_gfx_cs_visited_idx(int32_t is_visited, uint32_t alpha);
+int32_t fb_gfx_cs_needs_theme_reflow(int32_t has_diff, int32_t not_none, int32_t disables);
+int32_t fb_gfx_cs_is_anchor_center(uint32_t val, uint32_t flag_bits, uint32_t anchor_center);
+int32_t fb_gfx_crend_data_valid(int32_t same_ctx);
+int32_t fb_gfx_crend_do_callback(int32_t do_cb, int32_t has_ctx);
+int32_t fb_gfx_crend_use_dmabuf(int32_t not_sw_wr, int32_t dmabuf_en);
+int32_t fb_gfx_crend_use_egl_img(int32_t is_oop, int32_t not_angle, int32_t egl_en);
+int32_t fb_gfx_lt_is_remote_id_free(uint64_t id, uint64_t remote_bit);
+int32_t fb_gfx_lt_can_get_fence_id(int32_t is_gpu, int32_t is_parent);
+int32_t fb_gfx_pst_is_empty_req(int32_t is_null, int32_t is_empty);
+int32_t fb_gfx_pst_anon_ok(int32_t ignore_en, int32_t is_pe);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,

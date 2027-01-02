@@ -9,6 +9,9 @@
 #include "PseudoStyleRequest.h"
 #include "mozilla/ServoBindings.h"
 #include "nsDOMString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -36,9 +39,16 @@ Maybe<PseudoStyleRequest> PseudoStyleRequest::Parse(
   PseudoStyleRequest result;
 
   // Not a pseudo-element, use default PseudoStyleReqeust.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_pst_is_empty_req(DOMStringIsNull(aPseudoElement) ? 1 : 0,
+                              aPseudoElement.IsEmpty() ? 1 : 0) != 0) {
+    return Some(result);
+  }
+#else
   if (DOMStringIsNull(aPseudoElement) || aPseudoElement.IsEmpty()) {
     return Some(result);
   }
+#endif
 
   // Parse the pseudo-element string.
   if (!Servo_ParsePseudoElement(&aPseudoElement, aURLExtraData,
@@ -49,8 +59,16 @@ Maybe<PseudoStyleRequest> PseudoStyleRequest::Parse(
   // Servo_ParsePseudoElement() doesn't do enabled check, so it may return all
   // possible PseudoElements, including tree pseudo-elements and anoymous boxes,
   // so we have to filter out the pseudo-elements not defined in
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_gfx_pst_anon_ok(aIgnoreEnabledState ? 1 : 0,
+                                PseudoStyle::IsPseudoElement(result.mType) ? 1
+                                                                           : 0) !=
+                 0,
+             "Anon boxes should not be enabled everywhere");
+#else
   MOZ_ASSERT(aIgnoreEnabledState || PseudoStyle::IsPseudoElement(result.mType),
              "Anon boxes should not be enabled everywhere");
+#endif
   return Some(result);
 }
 

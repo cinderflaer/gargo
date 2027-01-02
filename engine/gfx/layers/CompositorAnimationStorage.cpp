@@ -18,6 +18,9 @@
 #include "nsDeviceContext.h"                   // for AppUnitsPerCSSPixel
 #include "nsDisplayList.h"                     // for nsDisplayTransform, etc
 #include "nsLayoutUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace geckoprofiler::markers {
 
@@ -106,7 +109,11 @@ bool CompositorAnimationStorage::HasAnimations() const {
   MOZ_ASSERT(CompositorThreadHolder::IsInCompositorThread());
   MutexAutoLock lock(mLock);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cas_has_anims(mAnimations.empty() ? 1 : 0) != 0;
+#else
   return !mAnimations.empty();
+#endif
 }
 
 AnimatedValue* CompositorAnimationStorage::GetAnimatedValue(
@@ -139,7 +146,12 @@ OMTAValue CompositorAnimationStorage::GetOMTAValue(const uint64_t& aId) const {
         // Convert to CSS pixels (this undoes the operations performed by
         // nsStyleTransformMatrix::ProcessTranslatePart which is called from
         // nsDisplayTransform::GetResultingTransformMatrix)
+#ifdef MOZ_FIREBLOOD_GECKO
+        double devPerCss =
+            fb_gfx_cas_dev_per_css(double(scale), double(AppUnitsPerCSSPixel()));
+#else
         double devPerCss = double(scale) / double(AppUnitsPerCSSPixel());
+#endif
         transform._41 *= devPerCss;
         transform._42 *= devPerCss;
         transform._43 *= devPerCss;
@@ -375,6 +387,22 @@ bool CompositorAnimationStorage::SampleAnimations(
         // animation sampled result is more suitable.
         // FIXME: Bug 1791884: We might have to revisit this to make sure we
         // respect animation composition order.
+#ifdef MOZ_FIREBLOOD_GECKO
+        const int32_t delayAct = fb_gfx_cas_delay_action(
+            mNewAnimations.find(iter.first) != mNewAnimations.end() ? 1 : 0,
+            sampleResult.mReason ==
+                    AnimationHelper::SampleResult::Reason::ScrollToDelayPhase
+                ? 1
+                : 0);
+        if (delayAct == 1) {
+          mAnimatedValues.Remove(iter.first);
+        } else if (delayAct == 2) {
+          StoreAnimatedValue(lastPropertyAnimationGroupProperty, iter.first,
+                             animationStorageData, std::move(animationValues),
+                             aProofOfMapLock, apzSampler, previousValue,
+                             janked);
+        }
+#else
         if (mNewAnimations.find(iter.first) != mNewAnimations.end()) {
           mAnimatedValues.Remove(iter.first);
         } else if (sampleResult.mReason ==
@@ -406,6 +434,7 @@ bool CompositorAnimationStorage::SampleAnimations(
                              aProofOfMapLock, apzSampler, previousValue,
                              janked);
         }
+#endif
         continue;
       }
 

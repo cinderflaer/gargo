@@ -11,6 +11,9 @@
 #include "mozilla/StaticPrefs_webgl.h"
 #include "mozilla/gfx/gfxVars.h"
 #include "nsICanvasRenderingContextInternal.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef MOZ_WIDGET_GTK
 #  include "mozilla/widget/DMABufDevice.h"
@@ -48,7 +51,12 @@ void CanvasRenderer::Initialize(const CanvasRendererData& aData) {
 }
 
 bool CanvasRenderer::IsDataValid(const CanvasRendererData& aData) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_crend_data_valid(
+             mData.GetContext() == aData.GetContext() ? 1 : 0) != 0;
+#else
   return mData.GetContext() == aData.GetContext();
+#endif
 }
 
 std::shared_ptr<BorrowedSourceSurface> CanvasRenderer::BorrowSnapshot(
@@ -72,16 +80,30 @@ std::shared_ptr<BorrowedSourceSurface> CanvasRenderer::BorrowSnapshot(
 }
 
 void CanvasRenderer::FirePreTransactionCallback() const {
-  if (!mData.mDoPaintCallbacks) return;
   const auto context = mData.GetContext();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_crend_do_callback(mData.mDoPaintCallbacks ? 1 : 0,
+                               context ? 1 : 0) == 0) {
+    return;
+  }
+#else
+  if (!mData.mDoPaintCallbacks) return;
   if (!context) return;
+#endif
   context->OnBeforePaintTransaction();
 }
 
 void CanvasRenderer::FireDidTransactionCallback() const {
-  if (!mData.mDoPaintCallbacks) return;
   const auto context = mData.GetContext();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_crend_do_callback(mData.mDoPaintCallbacks ? 1 : 0,
+                               context ? 1 : 0) == 0) {
+    return;
+  }
+#else
+  if (!mData.mDoPaintCallbacks) return;
   if (!context) return;
+#endif
   context->OnDidPaintTransaction();
 }
 
@@ -112,10 +134,18 @@ TextureType TexTypeForWebgl(KnowsCompositor* const knowsCompositor,
 
 #ifdef MOZ_WIDGET_GTK
   if (kIsLinux) {
+#  ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_crend_use_dmabuf(
+            knowsCompositor->UsingSoftwareWebRender() ? 0 : 1,
+            widget::DMABufDevice::IsDMABufWebGLEnabled() ? 1 : 0) != 0) {
+      return TextureType::DMABUF;
+    }
+#  else
     if (!knowsCompositor->UsingSoftwareWebRender() &&
         widget::DMABufDevice::IsDMABufWebGLEnabled()) {
       return TextureType::DMABUF;
     }
+#  endif
   }
 #endif
 
@@ -125,10 +155,19 @@ TextureType TexTypeForWebgl(KnowsCompositor* const knowsCompositor,
     }
     // EGLimages cannot be shared cross-process, so only use if webgl is
     // out-of-process.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_crend_use_egl_img(
+            aIsWebglOop ? 1 : 0,
+            gfx::gfxVars::UseWebRenderANGLE() ? 0 : 1,
+            StaticPrefs::webgl_enable_egl_image() ? 1 : 0) != 0) {
+      return TextureType::EGLImage;
+    }
+#else
     if (aIsWebglOop && !gfx::gfxVars::UseWebRenderANGLE() &&
         StaticPrefs::webgl_enable_egl_image()) {
       return TextureType::EGLImage;
     }
+#endif
   }
 
   return TextureType::Unknown;
