@@ -43644,6 +43644,58 @@ int32_t fb_mod_xpccm3_is_sys_prin_b(int32_t flag);
 int32_t fb_mod_xpcs6_fuzz_no_debug(int32_t fuzz, int32_t dbg);
 int32_t fb_mod_xpcs6_has_broker_svc(int32_t flag);
 
+/* Wave 116: +50 fb_mod_* exports (2451 -> 2501) */
+int32_t fb_mod_xpcc8_has_perr(uint64_t ptr);
+int32_t fb_mod_xpcc8_no_str_a(uint64_t ptr);
+int32_t fb_mod_xpcc8_no_str_b(uint64_t ptr);
+int32_t fb_mod_xpcc8_no_iid2(uint64_t ptr);
+int32_t fb_mod_xpcc8_illegal_char(int32_t flag);
+int32_t fb_mod_xpcc8_no_str_c(uint64_t ptr);
+int32_t fb_mod_xpcc8_no_str_d(uint64_t ptr);
+int32_t fb_mod_xpcc8_is_ascii(int32_t flag);
+int32_t fb_mod_xpcc8_alloc_invalid(int32_t ok);
+int32_t fb_mod_xpcc8_no_buffer(uint64_t ptr);
+int32_t fb_mod_pbe10_has_uniq_str(uint64_t ptr);
+int32_t fb_mod_pbe10_no_uniq_str_a(uint64_t ptr);
+int32_t fb_mod_pbe10_ranges_reserved(int32_t ok);
+int32_t fb_mod_pbe10_no_uniq_str_b(uint64_t ptr);
+int32_t fb_mod_pbe10_failed_a(int32_t flag);
+int32_t fb_mod_pbe10_has_entry(int32_t flag);
+int32_t fb_mod_pbe10_map_add_fail(int32_t ok);
+int32_t fb_mod_pbe10_no_jit_frames(int32_t flag);
+int32_t fb_mod_pbe10_no_entry(int32_t flag);
+int32_t fb_mod_pbe10_failed_b(int32_t flag);
+int32_t fb_mod_xpccm4_is_primitive(int32_t flag);
+int32_t fb_mod_xpccm4_reserve_fail(int32_t ok);
+int32_t fb_mod_xpccm4_no_iface(uint64_t ptr);
+int32_t fb_mod_xpccm4_no_name(uint64_t ptr);
+int32_t fb_mod_xpccm4_no_idstr_a(uint64_t ptr);
+int32_t fb_mod_xpccm4_str_to_id_fail(int32_t ok);
+int32_t fb_mod_xpccm4_id_not_str(int32_t flag);
+int32_t fb_mod_xpccm4_no_info(uint64_t ptr);
+int32_t fb_mod_xpccm4_iface_to_jsval(int32_t ok);
+int32_t fb_mod_xpccm4_no_idstr_b(uint64_t ptr);
+int32_t fb_mod_wn5_tmp_invalid(int32_t ok);
+int32_t fb_mod_wn5_has_ext_ref(int32_t flag);
+int32_t fb_mod_wn5_no_jso(uint64_t ptr);
+int32_t fb_mod_wn5_no_global(int32_t flag);
+int32_t fb_mod_wn5_no_proto(int32_t flag);
+int32_t fb_mod_wn5_fail_a(int32_t ok);
+int32_t fb_mod_wn5_fail_b(int32_t ok);
+int32_t fb_mod_wn5_no_identity(uint64_t ptr);
+int32_t fb_mod_wn5_has_wrapper(uint64_t ptr);
+int32_t fb_mod_wn5_not_ci_singleton(int32_t flag);
+int32_t fb_mod_xpcrt8_has_cont(uint64_t ptr);
+int32_t fb_mod_xpcrt8_not_shutdown(int32_t flag);
+int32_t fb_mod_xpcrt8_in_final_shut(int32_t flag);
+int32_t fb_mod_xpcrt8_no_uri(uint64_t ptr);
+int32_t fb_mod_xpcrt8_loc_empty(int32_t empty);
+int32_t fb_mod_xpcrt8_is_sys_prin(int32_t flag);
+int32_t fb_mod_xpcrt8_has_addon_pol(uint64_t ptr);
+int32_t fb_mod_xpcrt8_is_pdfjs(int32_t flag);
+int32_t fb_mod_xpcrt8_no_realm_a(uint64_t ptr);
+int32_t fb_mod_xpcrt8_no_realm_b(uint64_t ptr);
+
 #ifdef __cplusplus
 }
 #endif

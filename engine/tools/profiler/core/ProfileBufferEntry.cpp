@@ -260,7 +260,11 @@ JITFrameInfo::MoveRangesWithNewFailureLatch(FailureLatch& aFailureLatch) && {
 UniquePtr<UniqueJSONStrings>&&
 JITFrameInfo::MoveUniqueStringsWithNewFailureLatch(
     FailureLatch& aFailureLatch) && {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pbe10_has_uniq_str(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(mUniqueStrings.get()))) != 0) {
+  #else
   if (mUniqueStrings) {
+  #endif
     mUniqueStrings->ChangeFailureLatchAndForwardState(aFailureLatch);
   } else {
     aFailureLatch.SetFailureFrom(mLocalFailureLatchSource);
@@ -318,13 +322,21 @@ JITFrameInfo::JITFrameInfo(const JITFrameInfo& aOther,
           aProgressLogger.CreateSubLoggerFromTo(
               0_pc, "Creating JIT frame info unique strings...", 49_pc,
               "Created JIT frame info unique strings"))) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pbe10_no_uniq_str_a(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(mUniqueStrings.get()))) != 0) {
+  #else
   if (!mUniqueStrings) {
+  #endif
     mLocalFailureLatchSource.SetFailure(
         "OOM in JITFrameInfo allocating mUniqueStrings");
     return;
   }
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pbe10_ranges_reserved(mRanges.reserve(aOther.mRanges.length()) ? 1 : 0) != 0) {
+  #else
   if (mRanges.reserve(aOther.mRanges.length())) {
+  #endif
     for (auto&& [i, progressLogger] :
          aProgressLogger.CreateLoopSubLoggersFromTo(50_pc, 100_pc,
                                                     aOther.mRanges.length(),
@@ -365,7 +377,11 @@ UniqueStacks::UniqueStacks(
       mJITInfoRanges(std::move(aJITFrameInfo)
                          .MoveRangesWithNewFailureLatch(aFailureLatch)),
       mJSSourceInterner(aJSSourceInterner) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pbe10_no_uniq_str_b(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(mUniqueStrings.get()))) != 0) {
+  #else
   if (!mUniqueStrings) {
+  #endif
     SetFailure("Did not get mUniqueStrings from JITFrameInfo");
     return;
   }
@@ -375,18 +391,30 @@ UniqueStacks::UniqueStacks(
 }
 
 Maybe<uint32_t> UniqueStacks::GetOrAddStackIndex(const StackKey& aStack) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pbe10_failed_a(Failed() ? 1 : 0) != 0) {
+  #else
   if (Failed()) {
+  #endif
     return Nothing{};
   }
 
   uint32_t count = mStackToIndexMap.count();
   auto entry = mStackToIndexMap.lookupForAdd(aStack);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pbe10_has_entry(entry ? 1 : 0) != 0) {
+  #else
   if (entry) {
+  #endif
     MOZ_ASSERT(entry->value() < count);
     return Some(entry->value());
   }
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pbe10_map_add_fail(mStackToIndexMap.add(entry, aStack, count) ? 1 : 0) != 0) {
+  #else
   if (!mStackToIndexMap.add(entry, aStack, count)) {
+  #endif
     SetFailure("OOM in UniqueStacks::GetOrAddStackIndex");
     return Nothing{};
   }
@@ -415,7 +443,11 @@ UniqueStacks::LookupFramesForJITAddressFromBufferPos(void* aJITAddress,
   const JITFrameInfoForBufferRange& jitFrameInfoRange = *rangeIter;
   auto jitFrames =
       jitFrameInfoRange.mJITAddressToJITFramesMap.lookup(aJITAddress);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pbe10_no_jit_frames(jitFrames ? 1 : 0) != 0) {
+  #else
   if (!jitFrames) {
+  #endif
     return Nothing();
   }
 
@@ -450,7 +482,11 @@ UniqueStacks::LookupFramesForJITAddressFromBufferPos(void* aJITAddress,
                       jitFrameKey.mColumn, jitFrameKey.mLastSamplePos);
     uint32_t index = mFrameToIndexMap.count();
     auto entry = mFrameToIndexMap.lookupForAdd(frameKey);
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pbe10_no_entry(entry ? 1 : 0) != 0) {
+    #else
     if (!entry) {
+    #endif
       // We need to add this frame to our frame table. The JSON for this frame
       // already exists in jitFrameInfoRange, we just need to splice it into
       // the frame table and give it an index.
@@ -466,7 +502,11 @@ UniqueStacks::LookupFramesForJITAddressFromBufferPos(void* aJITAddress,
 }
 
 Maybe<uint32_t> UniqueStacks::GetOrAddFrameIndex(const FrameKey& aFrame) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pbe10_failed_b(Failed() ? 1 : 0) != 0) {
+  #else
   if (Failed()) {
+  #endif
     return Nothing{};
   }
 

@@ -79,7 +79,11 @@ static bool JSValIsInterfaceOfType(JSContext* cx, HandleValue v, REFNSIID iid) {
   nsCOMPtr<nsIXPConnectWrappedNative> wn;
   nsCOMPtr<nsISupports> iface;
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpccm4_is_primitive(v.isPrimitive() ? 1 : 0) != 0) {
+  #else
   if (v.isPrimitive()) {
+  #endif
     return false;
   }
 
@@ -176,7 +180,11 @@ nsXPCComponents_Interfaces::NewEnumerate(nsIXPConnectWrappedNative* wrapper,
                                          JSContext* cx, JSObject* obj,
                                          JS::MutableHandleIdVector properties,
                                          bool enumerableOnly, bool* _retval) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpccm4_reserve_fail(properties.reserve(nsXPTInterfaceInfo::InterfaceCount()) ? 1 : 0) != 0) {
+  #else
   if (!properties.reserve(nsXPTInterfaceInfo::InterfaceCount())) {
+  #endif
     *_retval = false;
     return NS_OK;
   }
@@ -184,23 +192,39 @@ nsXPCComponents_Interfaces::NewEnumerate(nsIXPConnectWrappedNative* wrapper,
   for (uint32_t index = 0; index < nsXPTInterfaceInfo::InterfaceCount();
        index++) {
     const nsXPTInterfaceInfo* interface = nsXPTInterfaceInfo::ByIndex(index);
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpccm4_no_iface(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(interface))) != 0) {
+    #else
     if (!interface) {
+    #endif
       continue;
     }
 
     const char* name = interface->Name();
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpccm4_no_name(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(name))) != 0) {
+    #else
     if (!name) {
+    #endif
       continue;
     }
 
     RootedString idstr(cx, JS_NewStringCopyZ(cx, name));
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpccm4_no_idstr_a(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(idstr))) != 0) {
+    #else
     if (!idstr) {
+    #endif
       *_retval = false;
       return NS_OK;
     }
 
     RootedId id(cx);
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpccm4_str_to_id_fail(JS_StringToId(cx, idstr, &id) ? 1 : 0) != 0) {
+    #else
     if (!JS_StringToId(cx, idstr, &id)) {
+    #endif
       *_retval = false;
       return NS_OK;
     }
@@ -218,7 +242,11 @@ nsXPCComponents_Interfaces::Resolve(nsIXPConnectWrappedNative* wrapper,
   RootedObject obj(cx, objArg);
   RootedId id(cx, idArg);
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpccm4_id_not_str(id.isString() ? 1 : 0) != 0) {
+  #else
   if (!id.isString()) {
+  #endif
     return NS_OK;
   }
 
@@ -228,12 +256,20 @@ nsXPCComponents_Interfaces::Resolve(nsIXPConnectWrappedNative* wrapper,
   // we only allow interfaces by name here
   if (name && name[0] != '{') {
     const nsXPTInterfaceInfo* info = nsXPTInterfaceInfo::ByName(name.get());
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpccm4_no_info(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(info))) != 0) {
+    #else
     if (!info) {
+    #endif
       return NS_OK;
     }
 
     RootedValue iidv(cx);
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpccm4_iface_to_jsval(xpc::IfaceID2JSValue(cx, *info, &iidv) ? 1 : 0) != 0) {
+    #else
     if (xpc::IfaceID2JSValue(cx, *info, &iidv)) {
+    #endif
       *resolvedp = true;
       *_retval = JS_DefinePropertyById(cx, obj, id, iidv,
                                        JSPROP_ENUMERATE | JSPROP_READONLY |
@@ -340,7 +376,11 @@ nsXPCComponents_Classes::NewEnumerate(nsIXPConnectWrappedNative* wrapper,
 
   for (const auto& name : contractIDs) {
     RootedString idstr(cx, JS_NewStringCopyN(cx, name.get(), name.Length()));
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpccm4_no_idstr_b(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(idstr))) != 0) {
+    #else
     if (!idstr) {
+    #endif
       *_retval = false;
       return NS_OK;
     }

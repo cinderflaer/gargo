@@ -73,7 +73,11 @@ bool XPCConvert::NativeData2JS(JSContext* cx, MutableHandleValue d,
                                nsresult* pErr) {
   MOZ_ASSERT(s, "bad param");
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcc8_has_perr(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(pErr))) != 0) {
+  #else
   if (pErr) {
+  #endif
     *pErr = NS_ERROR_XPC_BAD_CONVERT_NATIVE;
   }
 
@@ -119,7 +123,11 @@ bool XPCConvert::NativeData2JS(JSContext* cx, MutableHandleValue d,
 #endif  // STRICT_CHECK_OF_UNICODE
 
       JSString* str = JS_NewStringCopyN(cx, &p, 1);
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcc8_no_str_a(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(str))) != 0) {
+      #else
       if (!str) {
+      #endif
         return false;
       }
 
@@ -130,7 +138,11 @@ bool XPCConvert::NativeData2JS(JSContext* cx, MutableHandleValue d,
       char16_t p = *static_cast<const char16_t*>(s);
 
       JSString* str = JS_NewUCStringCopyN(cx, &p, 1);
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcc8_no_str_b(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(str))) != 0) {
+      #else
       if (!str) {
+      #endif
         return false;
       }
 
@@ -149,7 +161,11 @@ bool XPCConvert::NativeData2JS(JSContext* cx, MutableHandleValue d,
 
     case nsXPTType::T_NSIDPTR: {
       nsID* iid2 = *static_cast<nsID* const*>(s);
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcc8_no_iid2(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(iid2))) != 0) {
+      #else
       if (!iid2) {
+      #endif
         d.setNull();
         return true;
       }
@@ -188,7 +204,11 @@ bool XPCConvert::NativeData2JS(JSContext* cx, MutableHandleValue d,
 #ifdef STRICT_CHECK_OF_UNICODE
       bool isAscii = true;
       for (uint32_t i = 0; i < arrlen; i++) {
+        #ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_xpcc8_illegal_char(ILLEGAL_CHAR_RANGE(p[i]) ? 1 : 0) != 0) {
+        #else
         if (ILLEGAL_CHAR_RANGE(p[i])) {
+        #endif
           isAscii = false;
         }
       }
@@ -196,7 +216,11 @@ bool XPCConvert::NativeData2JS(JSContext* cx, MutableHandleValue d,
 #endif  // STRICT_CHECK_OF_UNICODE
 
       JSString* str = JS_NewStringCopyN(cx, p, arrlen);
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcc8_no_str_c(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(str))) != 0) {
+      #else
       if (!str) {
+      #endif
         return false;
       }
 
@@ -217,7 +241,11 @@ bool XPCConvert::NativeData2JS(JSContext* cx, MutableHandleValue d,
       }
 
       JSString* str = JS_NewUCStringCopyN(cx, p, arrlen);
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcc8_no_str_d(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(str))) != 0) {
+      #else
       if (!str) {
+      #endif
         return false;
       }
 
@@ -267,7 +295,11 @@ bool XPCConvert::NativeData2JS(JSContext* cx, MutableHandleValue d,
       //
       // NOTE: NonVoidUTF8StringToJsval cannot be used here because
       //       it requires valid UTF-8 sequence.
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcc8_is_ascii(mozilla::IsAscii(*utf8String) ? 1 : 0) != 0) {
+      #else
       if (mozilla::IsAscii(*utf8String)) {
+      #endif
         return NonVoidLatin1StringToJsval(cx, *utf8String, d);
       }
 
@@ -280,13 +312,21 @@ bool XPCConvert::NativeData2JS(JSContext* cx, MutableHandleValue d,
       // below). allocLen already takes the zero terminator
       // into account.
       allocLen *= sizeof(char16_t);
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcc8_alloc_invalid(allocLen.isValid() ? 1 : 0) != 0) {
+      #else
       if (!allocLen.isValid()) {
+      #endif
         return false;
       }
 
       JS::UniqueTwoByteChars buffer(
           static_cast<char16_t*>(JS_string_malloc(cx, allocLen.value())));
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcc8_no_buffer(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(buffer))) != 0) {
+      #else
       if (!buffer) {
+      #endif
         return false;
       }
 

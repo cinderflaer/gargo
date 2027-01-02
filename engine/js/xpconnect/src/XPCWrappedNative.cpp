@@ -53,7 +53,11 @@ NS_IMPL_CYCLE_COLLECTION_UNLINK_BEGIN(XPCWrappedNative)
 NS_IMPL_CYCLE_COLLECTION_UNLINK_END
 
 NS_IMPL_CYCLE_COLLECTION_TRAVERSE_BEGIN_INTERNAL(XPCWrappedNative)
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wn5_tmp_invalid(tmp->IsValid() ? 1 : 0) != 0) {
+  #else
   if (!tmp->IsValid()) {
+  #endif
     return NS_OK;
   }
 
@@ -71,7 +75,11 @@ NS_IMPL_CYCLE_COLLECTION_TRAVERSE_BEGIN_INTERNAL(XPCWrappedNative)
     NS_IMPL_CYCLE_COLLECTION_DESCRIBE(XPCWrappedNative, tmp->mRefCnt.get())
   }
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wn5_has_ext_ref(tmp->HasExternalReference() ? 1 : 0) != 0) {
+  #else
   if (tmp->HasExternalReference()) {
+  #endif
     // If our refcount is > 1, our reference to the flat JS object is
     // considered "strong", and we're going to traverse it.
     //
@@ -131,7 +139,11 @@ void XPCWrappedNative::NoteTearoffs(nsCycleCollectionTraversalCallback& cb) {
   for (XPCWrappedNativeTearOff* to = &mFirstTearOff; to;
        to = to->GetNextTearOff()) {
     JSObject* jso = to->GetJSObjectPreserveColor();
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wn5_no_jso(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(jso))) != 0) {
+    #else
     if (!jso) {
+    #endif
       NS_CYCLE_COLLECTION_NOTE_EDGE_NAME(cb, "tearoff's mNative");
       cb.NoteXPCOMChild(to->GetNative());
     }
@@ -199,7 +211,11 @@ nsresult XPCWrappedNative::WrapNewGlobal(JSContext* cx,
 
   RootedObject global(cx,
                       xpc::CreateGlobalObject(cx, clasp, principal, aOptions));
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wn5_no_global(global ? 1 : 0) != 0) {
+  #else
   if (!global) {
+  #endif
     return NS_ERROR_FAILURE;
   }
   XPCWrappedNativeScope* scope = ObjectScope(global);
@@ -211,7 +227,11 @@ nsresult XPCWrappedNative::WrapNewGlobal(JSContext* cx,
   // Make a proto.
   XPCWrappedNativeProto* proto = XPCWrappedNativeProto::GetNewOrUsed(
       cx, scope, nativeHelper.GetClassInfo(), scrProto);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wn5_no_proto(proto ? 1 : 0) != 0) {
+  #else
   if (!proto) {
+  #endif
     return NS_ERROR_FAILURE;
   }
 
@@ -219,7 +239,11 @@ nsresult XPCWrappedNative::WrapNewGlobal(JSContext* cx,
   MOZ_ASSERT(proto->GetJSProtoObject());
   RootedObject protoObj(cx, proto->GetJSProtoObject());
   bool success = JS_SetPrototype(cx, global, protoObj);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wn5_fail_a(success ? 1 : 0) != 0) {
+  #else
   if (!success) {
+  #endif
     return NS_ERROR_FAILURE;
   }
 
@@ -266,7 +290,11 @@ nsresult XPCWrappedNative::WrapNewGlobal(JSContext* cx,
   MOZ_ASSERT(iface);
   nsresult status;
   success = wrapper->FindTearOff(cx, iface, false, &status);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wn5_fail_b(success ? 1 : 0) != 0) {
+  #else
   if (!success) {
+  #endif
     return status;
   }
 
@@ -299,7 +327,11 @@ nsresult XPCWrappedNative::GetNewOrUsed(JSContext* cx, xpcObjectHelper& helper,
 
   nsCOMPtr<nsISupports> identity = do_QueryInterface(helper.Object());
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wn5_no_identity(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(identity.get()))) != 0) {
+  #else
   if (!identity) {
+  #endif
     NS_ERROR("This XPCOM object fails in QueryInterface to nsISupports!");
     return NS_ERROR_FAILURE;
   }
@@ -312,7 +344,11 @@ nsresult XPCWrappedNative::GetNewOrUsed(JSContext* cx, xpcObjectHelper& helper,
   // wrapper: we might have an XPCWrappedNative anyway.
   wrapper = map->Find(identity);
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wn5_has_wrapper(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(wrapper))) != 0) {
+  #else
   if (wrapper) {
+  #endif
     if (!wrapper->FindTearOff(cx, Interface, false, &rv)) {
       MOZ_ASSERT(NS_FAILED(rv), "returning NS_OK on failure");
       return rv;
@@ -351,7 +387,11 @@ nsresult XPCWrappedNative::GetNewOrUsed(JSContext* cx, xpcObjectHelper& helper,
   // code is obviously intended for the implementation of the class
   // described by the nsIClassInfo, not for the class info object
   // itself.
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wn5_not_ci_singleton(isClassInfoSingleton ? 1 : 0) != 0) {
+  #else
   if (!isClassInfoSingleton) {
+  #endif
     GatherScriptable(identity, info, getter_AddRefs(scrProto),
                      getter_AddRefs(scrWrapper));
   }

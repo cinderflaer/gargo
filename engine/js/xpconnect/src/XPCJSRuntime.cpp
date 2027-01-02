@@ -190,7 +190,11 @@ class AsyncFreeSnowWhite : public Runnable {
   }
 
   void Start(bool aContinuation = false, bool aPurge = false) {
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcrt8_has_cont(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(mContinuation.get()))) != 0) {
+    #else
     if (mContinuation) {
+    #endif
       mContinuation = aContinuation;
     }
     mPurge = aPurge;
@@ -235,7 +239,11 @@ CompartmentPrivate::~CompartmentPrivate() {
 void CompartmentPrivate::SystemIsBeingShutDown() {
   // We may call this multiple times when the compartment contains more than one
   // realm.
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt8_not_shutdown(wasShutdown ? 1 : 0) != 0) {
+  #else
   if (!wasShutdown) {
+  #endif
     mWrappedJSMap->ShutdownMarker();
     wasShutdown = true;
   }
@@ -275,7 +283,11 @@ void RealmPrivate::Init(HandleObject aGlobal, const SiteIdentifier& aSite) {
 // As XPCJSRuntime can live longer than when we shutdown the observer service,
 // we have our own getter to account for this.
 static nsCOMPtr<nsIObserverService> GetObserverService() {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt8_in_final_shut(AppShutdown::IsInOrBeyond(ShutdownPhase::XPCOMShutdownFinal) ? 1 : 0) != 0) {
+  #else
   if (AppShutdown::IsInOrBeyond(ShutdownPhase::XPCOMShutdownFinal)) {
+  #endif
     return nullptr;
   }
   return mozilla::services::GetObserverService();
@@ -353,12 +365,20 @@ static bool TryParseLocationURICandidate(
 
 bool RealmPrivate::TryParseLocationURI(RealmPrivate::LocationHint aLocationHint,
                                        nsIURI** aURI) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt8_no_uri(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(aURI))) != 0) {
+  #else
   if (!aURI) {
+  #endif
     return false;
   }
 
   // Need to parse the URI.
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt8_loc_empty(location.IsEmpty() ? 1 : 0) != 0) {
+  #else
   if (location.IsEmpty()) {
+  #endif
     return false;
   }
 
@@ -441,7 +461,11 @@ bool RealmPrivate::TryParseLocationURI(RealmPrivate::LocationHint aLocationHint,
 
 static bool PrincipalImmuneToScriptPolicy(nsIPrincipal* aPrincipal) {
   // System principal gets a free pass.
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt8_is_sys_prin(aPrincipal->IsSystemPrincipal() ? 1 : 0) != 0) {
+  #else
   if (aPrincipal->IsSystemPrincipal()) {
+  #endif
     return true;
   }
 
@@ -453,12 +477,20 @@ static bool PrincipalImmuneToScriptPolicy(nsIPrincipal* aPrincipal) {
   }
 
   // WebExtension principals get a free pass.
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt8_has_addon_pol(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(principal->AddonPolicy()))) != 0) {
+  #else
   if (principal->AddonPolicy()) {
+  #endif
     return true;
   }
 
   // pdf.js is a special-case too.
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt8_is_pdfjs(nsContentUtils::IsPDFJS(principal) ? 1 : 0) != 0) {
+  #else
   if (nsContentUtils::IsPDFJS(principal)) {
+  #endif
     return true;
   }
 
@@ -497,7 +529,11 @@ void RealmPrivate::NukeJSStackFrames() {
 
 void RegisterJSStackFrame(JS::Realm* aRealm, JSStackFrameBase* aStackFrame) {
   RealmPrivate* realmPrivate = RealmPrivate::Get(aRealm);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt8_no_realm_a(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(realmPrivate))) != 0) {
+  #else
   if (!realmPrivate) {
+  #endif
     return;
   }
 
@@ -506,7 +542,11 @@ void RegisterJSStackFrame(JS::Realm* aRealm, JSStackFrameBase* aStackFrame) {
 
 void UnregisterJSStackFrame(JS::Realm* aRealm, JSStackFrameBase* aStackFrame) {
   RealmPrivate* realmPrivate = RealmPrivate::Get(aRealm);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt8_no_realm_b(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(realmPrivate))) != 0) {
+  #else
   if (!realmPrivate) {
+  #endif
     return;
   }
 
