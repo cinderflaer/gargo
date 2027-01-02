@@ -25,6 +25,9 @@
 #ifdef XP_WIN
 #  include <windows.h>
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace gfx {
@@ -84,8 +87,14 @@ bool GPUProcessHost::Launch(geckoargs::ChildProcessArgs aExtraOpts) {
       GetMainThreadSerialEventTarget(), __func__,
       [self = RefPtr{this}](
           const ProcessHandlePromise::ResolveOrRejectValue& aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_gfx_gph_can_handle_ready(
+                self->mShutdownRequested ? 1 : 0,
+                self->mLaunchPhase == LaunchPhase::Waiting ? 1 : 0) != 0) {
+#else
         if (!self->mShutdownRequested &&
             self->mLaunchPhase == LaunchPhase::Waiting) {
+#endif
           self->InitAfterConnect(aResult.IsResolve());
         }
       });
@@ -95,7 +104,12 @@ bool GPUProcessHost::Launch(geckoargs::ChildProcessArgs aExtraOpts) {
 
 bool GPUProcessHost::WaitForLaunch() {
   MOZ_ASSERT(mLaunchPhase != LaunchPhase::Unlaunched);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gph_is_complete(mLaunchPhase == LaunchPhase::Complete ? 1 : 0) !=
+      0) {
+#else
   if (mLaunchPhase == LaunchPhase::Complete) {
+#endif
     return !!mGPUChild;
   }
 
@@ -105,10 +119,16 @@ bool GPUProcessHost::WaitForLaunch() {
   // If one of the following environment variables are set we can effectively
   // ignore the timeout - as we can guarantee the compositor process will be
   // terminated
+#ifdef MOZ_FIREBLOOD_GECKO
+  timeoutMs = fb_gfx_gph_timeout_ms(
+      timeoutMs, PR_GetEnv("MOZ_DEBUG_CHILD_PROCESS") ? 1 : 0,
+      PR_GetEnv("MOZ_DEBUG_CHILD_PAUSE") ? 1 : 0);
+#else
   if (PR_GetEnv("MOZ_DEBUG_CHILD_PROCESS") ||
       PR_GetEnv("MOZ_DEBUG_CHILD_PAUSE")) {
     timeoutMs = 0;
   }
+#endif
 
   if (mLaunchPhase == LaunchPhase::Waiting) {
     // Our caller expects the connection to be finished by the time we return,
@@ -215,12 +235,22 @@ void GPUProcessHost::InitAfterConnect(bool aSucceeded) {
 
 void GPUProcessHost::OnAsyncInitComplete() {
   MOZ_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gph_is_connected(mLaunchPhase == LaunchPhase::Connected ? 1 : 0) !=
+      0) {
+    mLaunchPhase = LaunchPhase::Complete;
+    if (fb_gfx_gph_notify_listener(mListener ? 1 : 0) != 0) {
+      mListener->OnProcessLaunchComplete(this);
+    }
+  }
+#else
   if (mLaunchPhase == LaunchPhase::Connected) {
     mLaunchPhase = LaunchPhase::Complete;
     if (mListener) {
       mListener->OnProcessLaunchComplete(this);
     }
   }
+#endif
 }
 
 bool GPUProcessHost::CompleteInitSynchronously() {

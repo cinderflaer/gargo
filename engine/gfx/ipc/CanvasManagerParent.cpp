@@ -21,6 +21,9 @@
 #include "mozilla/webgpu/WebGPUParent.h"
 #include "nsIThread.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::gfx {
 
@@ -139,7 +142,12 @@ void CanvasManagerParent::ActorDestroy(ActorDestroyReason aWhy) {
 }
 
 already_AddRefed<dom::PWebGLParent> CanvasManagerParent::AllocPWebGLParent() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_gfx_cmp_can_alloc_webgl(gfxVars::AllowWebGL() ? 1 : 0) ==
+                 0)) {
+#else
   if (NS_WARN_IF(!gfxVars::AllowWebGL())) {
+#endif
     MOZ_ASSERT_UNREACHABLE("AllocPWebGLParent without WebGL");
     return nullptr;
   }
@@ -156,8 +164,14 @@ CanvasManagerParent::AllocPWebGPUParent() {
   // false, and a compromised child process could simply lie about which thread
   // was asking for WebGPU. If the child process is not compromised, then its
   // checks are sufficient.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_gfx_cmp_can_alloc_webgpu(
+                     gfxVars::AllowWebGPU() ? 1 : 0,
+                     StaticPrefs::dom_webgpu_enabled() ? 1 : 0) == 0)) {
+#else
   if (NS_WARN_IF(!gfxVars::AllowWebGPU() ||
                  !StaticPrefs::dom_webgpu_enabled())) {
+#endif
     MOZ_ASSERT_UNREACHABLE("AllocPWebGPUParent without WebGPU");
     return nullptr;
   }
@@ -167,18 +181,35 @@ CanvasManagerParent::AllocPWebGPUParent() {
 
 mozilla::ipc::IPCResult CanvasManagerParent::RecvInitialize(
     const uint32_t& aId) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cmp_id_invalid(aId) != 0) {
+    return IPC_FAIL(this, "invalid id");
+  }
+  if (fb_gfx_cmp_already_init(mId) != 0) {
+    return IPC_FAIL(this, "already initialized");
+  }
+#else
   if (!aId) {
     return IPC_FAIL(this, "invalid id");
   }
   if (mId) {
     return IPC_FAIL(this, "already initialized");
   }
+#endif
   mId = aId;
   return IPC_OK();
 }
 
 already_AddRefed<layers::PCanvasParent>
 CanvasManagerParent::AllocPCanvasParent() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_gfx_cmp_can_alloc_canvas(
+                     gfx::gfxVars::UseAcceleratedCanvas2D() ? 1 : 0, mId) ==
+                 0)) {
+    MOZ_ASSERT_UNREACHABLE("AllocPCanvasParent without remote canvas or ID");
+    return nullptr;
+  }
+#else
   if (NS_WARN_IF(!gfx::gfxVars::UseAcceleratedCanvas2D())) {
     MOZ_ASSERT_UNREACHABLE("AllocPCanvasParent without remote canvas");
     return nullptr;
@@ -187,6 +218,7 @@ CanvasManagerParent::AllocPCanvasParent() {
     MOZ_ASSERT_UNREACHABLE("AllocPCanvasParent without ID");
     return nullptr;
   }
+#endif
   return MakeAndAddRef<layers::CanvasTranslator>(mSharedSurfacesHolder,
                                                  mContentId, mChildID, mId);
 }
@@ -248,7 +280,12 @@ mozilla::ipc::IPCResult CanvasManagerParent::RecvGetSnapshot(
     dom::ContentParentId aContentId, uint32_t aManagerId, ActorId aCanvasId) {
   IProtocol* actor = nullptr;
   for (CanvasManagerParent* i : sManagers) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_cmp_manager_match(i->mContentId == aContentId ? 1 : 0,
+                                 i->mId == aManagerId ? 1 : 0) != 0) {
+#else
     if (i->mContentId == aContentId && i->mId == aManagerId) {
+#endif
       actor = i->Lookup(aCanvasId);
       break;
     }

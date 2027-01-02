@@ -8,6 +8,9 @@
 #include "PathHelpers.h"
 #include "skia/include/core/SkPathUtils.h"
 #include "skia/src/core/SkGeometry.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::gfx {
 
@@ -16,7 +19,13 @@ already_AddRefed<PathBuilder> PathBuilderSkia::Create(FillRule aFillRule) {
 }
 
 inline void PathBuilderSkia::SetSkiaFillType() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_pskia_is_winding(
+          static_cast<int32_t>(GetFillRule()),
+          static_cast<int32_t>(FillRule::FILL_WINDING)) != 0) {
+#else
   if (GetFillRule() == FillRule::FILL_WINDING) {
+#endif
     mPathBuilder.setFillType(SkPathFillType::kWinding);
   } else {
     mPathBuilder.setFillType(SkPathFillType::kEvenOdd);
@@ -48,7 +57,11 @@ void PathBuilderSkia::MoveTo(const Point& aPoint) {
 }
 
 void PathBuilderSkia::LineTo(const Point& aPoint) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_pskia_need_moveto(mPathBuilder.countPoints()) != 0) {
+#else
   if (!mPathBuilder.countPoints()) {
+#endif
     MoveTo(aPoint);
   } else {
     mPathBuilder.lineTo(SkFloatToScalar(aPoint.x), SkFloatToScalar(aPoint.y));
@@ -140,7 +153,11 @@ static bool SkPathContainsPoint(const SkPath& aPath, const Point& aPoint,
 
 bool PathSkia::ContainsPoint(const Point& aPoint,
                              const Matrix& aTransform) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_pskia_path_unusable(mPath.isFinite() ? 1 : 0) != 0) {
+#else
   if (!mPath.isFinite()) {
+#endif
     return false;
   }
 
@@ -237,12 +254,21 @@ int ConvertConicToQuads(const Point& aP0, const Point& aP1, const Point& aP2,
   SkConic conic(PointToSkPoint(aP0), PointToSkPoint(aP1), PointToSkPoint(aP2),
                 aWeight);
   int pow2 = conic.computeQuadPOW2(0.25f);
+#ifdef MOZ_FIREBLOOD_GECKO
+  aQuads.resize(static_cast<size_t>(fb_gfx_pskia_quad_vec_len(pow2)));
+  int numQuads =
+      conic.chopIntoQuadsPOW2(reinterpret_cast<SkPoint*>(&aQuads[0]), pow2);
+  if (fb_gfx_pskia_need_shrink_quads(numQuads, pow2) != 0) {
+    aQuads.resize(1 + 2 * numQuads);
+  }
+#else
   aQuads.resize(1 + 2 * (1 << pow2));
   int numQuads =
       conic.chopIntoQuadsPOW2(reinterpret_cast<SkPoint*>(&aQuads[0]), pow2);
   if (numQuads < 1 << pow2) {
     aQuads.resize(1 + 2 * numQuads);
   }
+#endif
   return numQuads;
 }
 
@@ -303,7 +329,11 @@ Maybe<Rect> PathSkia::AsRect() const {
 bool PathSkia::IsEmpty() const {
   // Move/Close/Done segments are not included in the mask so as long as any
   // flag is set, we know that the path is non-empty.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_pskia_is_empty(mPath.getSegmentMasks()) != 0;
+#else
   return mPath.getSegmentMasks() == 0;
+#endif
 }
 
 }  // namespace mozilla::gfx

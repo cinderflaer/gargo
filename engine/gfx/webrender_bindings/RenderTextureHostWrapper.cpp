@@ -7,6 +7,9 @@
 #include "mozilla/gfx/Logging.h"
 #include "mozilla/layers/RemoteTextureMap.h"
 #include "mozilla/webrender/RenderThread.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace wr {
@@ -23,7 +26,11 @@ RenderTextureHostWrapper::~RenderTextureHostWrapper() {
 }
 
 void RenderTextureHostWrapper::EnsureTextureHost() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rthw_has_host(mTextureHost ? 1 : 0) != 0) {
+#else
   if (mTextureHost) {
+#endif
     return;
   }
 
@@ -216,10 +223,20 @@ void RenderTextureHostWrapper::SetIsSoftwareDecodedVideo() {
 }
 
 bool RenderTextureHostWrapper::IsSoftwareDecodedVideo() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rthw_is_sw_video(
+          mTextureHost ? 1 : 0,
+          (mTextureHost && mTextureHost->IsSoftwareDecodedVideo()) ? 1 : 0) !=
+      0) {
+    return true;
+  }
+  return false;
+#else
   if (!mTextureHost) {
     return false;
   }
   return mTextureHost->IsSoftwareDecodedVideo();
+#endif
 }
 
 RefPtr<RenderTextureHostUsageInfo>
@@ -242,17 +259,31 @@ RenderTextureHostWrapper::GetTextureHostUsageInfo(
 }
 
 size_t RenderTextureHostWrapper::GetPlaneCount() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  RenderTextureHostSWGL* swglHost = EnsureRenderTextureHostSWGL();
+  return static_cast<size_t>(fb_gfx_rthw_plane_count(
+      swglHost ? 1 : 0, swglHost ? swglHost->GetPlaneCount() : 0));
+#else
   if (RenderTextureHostSWGL* swglHost = EnsureRenderTextureHostSWGL()) {
     return swglHost->GetPlaneCount();
   }
   return 0;
+#endif
 }
 
 gfx::SurfaceFormat RenderTextureHostWrapper::GetFormat() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  RenderTextureHostSWGL* swglHost = EnsureRenderTextureHostSWGL();
+  if (fb_gfx_rthw_has_swgl(swglHost ? 1 : 0) != 0) {
+    return swglHost->GetFormat();
+  }
+  return gfx::SurfaceFormat::UNKNOWN;
+#else
   if (RenderTextureHostSWGL* swglHost = EnsureRenderTextureHostSWGL()) {
     return swglHost->GetFormat();
   }
   return gfx::SurfaceFormat::UNKNOWN;
+#endif
 }
 
 gfx::ColorDepth RenderTextureHostWrapper::GetColorDepth() const {

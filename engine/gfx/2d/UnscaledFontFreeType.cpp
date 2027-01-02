@@ -24,6 +24,9 @@
 #  include <linux/magic.h>
 #  include <sys/vfs.h>
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::gfx {
 
@@ -39,7 +42,11 @@ bool UnscaledFontFreeType::GetFontFileData(FontFileDataOutput aDataCallback,
         // Don't erroneously read directories as files.
         !S_ISREG(buf.st_mode) ||
         // Verify the file size fits in a uint32_t.
+#ifdef MOZ_FIREBLOOD_GECKO
+        fb_gfx_ufft_file_size_invalid(static_cast<int64_t>(buf.st_size)) != 0) {
+#else
         buf.st_size <= 0 || off_t(uint32_t(buf.st_size)) != buf.st_size) {
+#endif
       close(fd);
       return false;
     }
@@ -98,7 +105,15 @@ RefPtr<SharedFTFace> UnscaledFontFreeType::InitFace() {
 void UnscaledFontFreeType::GetVariationSettingsFromFace(
     std::vector<wr::FontVariation>* aVariations, SharedFTFace* aFace) {
   FT_Face face = aFace ? aFace->GetFace() : nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ufft_can_read_vars(
+          face ? 1 : 0,
+          (face && (face->face_flags & FT_FACE_FLAG_MULTIPLE_MASTERS)) ? 1
+                                                                       : 0) ==
+      0) {
+#else
   if (!face || !(face->face_flags & FT_FACE_FLAG_MULTIPLE_MASTERS)) {
+#endif
     return;
   }
 
@@ -136,11 +151,22 @@ void UnscaledFontFreeType::GetVariationSettingsFromFace(
     if ((*getCoords)(face, mmVar->num_axis, coords.data()) == FT_Err_Ok) {
       bool changed = false;
       for (uint32_t i = 0; i < mmVar->num_axis; i++) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_gfx_ufft_var_changed(static_cast<int32_t>(coords[i]),
+                                    static_cast<int32_t>(mmVar->axis[i].def)) !=
+            0) {
+          changed = true;
+        }
+        aVariations->push_back(wr::FontVariation{
+            uint32_t(mmVar->axis[i].tag),
+            fb_gfx_ufft_coord_to_float(static_cast<int32_t>(coords[i]))});
+#else
         if (coords[i] != mmVar->axis[i].def) {
           changed = true;
         }
         aVariations->push_back(wr::FontVariation{uint32_t(mmVar->axis[i].tag),
                                                  float(coords[i] / 65536.0)});
+#endif
       }
       if (!changed) {
         aVariations->clear();
@@ -180,7 +206,11 @@ void UnscaledFontFreeType::ApplyVariationsToFace(
 
   StackArray<FT_Fixed, 32> coords(aNumVariations);
   for (uint32_t i = 0; i < aNumVariations; i++) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    coords[i] = fb_gfx_ufft_float_to_fixed(aVariations[i].value);
+#else
     coords[i] = std::round(aVariations[i].value * 65536.0f);
+#endif
   }
   if ((*setCoords)(aFace, aNumVariations, coords.data()) != FT_Err_Ok) {
     // ignore the problem?

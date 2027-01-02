@@ -16,6 +16,9 @@
 #include "mozilla/dom/CSSMathProduct.h"
 #include "mozilla/dom/CSSMathSum.h"
 #include "mozilla/dom/CSSMathValueBinding.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -124,31 +127,70 @@ CSSMathOperator CSSMathValue::Operator() const {
 // end of CSSMathtValue Web IDL implementation
 
 bool CSSMathValue::IsCSSMathSum() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cmv_is_sum(static_cast<int32_t>(mMathValueType),
+                           static_cast<int32_t>(MathValueType::MathSum)) != 0;
+#else
   return mMathValueType == MathValueType::MathSum;
+#endif
 }
 
 bool CSSMathValue::IsCSSMathProduct() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cmv_is_product(
+             static_cast<int32_t>(mMathValueType),
+             static_cast<int32_t>(MathValueType::MathProduct)) != 0;
+#else
   return mMathValueType == MathValueType::MathProduct;
+#endif
 }
 
 bool CSSMathValue::IsCSSMathNegate() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cmv_is_negate(
+             static_cast<int32_t>(mMathValueType),
+             static_cast<int32_t>(MathValueType::MathNegate)) != 0;
+#else
   return mMathValueType == MathValueType::MathNegate;
+#endif
 }
 
 bool CSSMathValue::IsCSSMathInvert() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cmv_is_invert(
+             static_cast<int32_t>(mMathValueType),
+             static_cast<int32_t>(MathValueType::MathInvert)) != 0;
+#else
   return mMathValueType == MathValueType::MathInvert;
+#endif
 }
 
 bool CSSMathValue::IsCSSMathMin() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cmv_is_min(static_cast<int32_t>(mMathValueType),
+                           static_cast<int32_t>(MathValueType::MathMin)) != 0;
+#else
   return mMathValueType == MathValueType::MathMin;
+#endif
 }
 
 bool CSSMathValue::IsCSSMathMax() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cmv_is_max(static_cast<int32_t>(mMathValueType),
+                           static_cast<int32_t>(MathValueType::MathMax)) != 0;
+#else
   return mMathValueType == MathValueType::MathMax;
+#endif
 }
 
 bool CSSMathValue::IsCSSMathClamp() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cmv_is_clamp(static_cast<int32_t>(mMathValueType),
+                             static_cast<int32_t>(MathValueType::MathClamp)) !=
+         0;
+#else
   return mMathValueType == MathValueType::MathClamp;
+#endif
 }
 
 void CSSMathValue::ToCssTextWithProperty(const CSSPropertyId& aPropertyId,

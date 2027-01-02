@@ -15,6 +15,9 @@
 #include "mozilla/dom/DOMMatrix.h"
 #include "nsCOMPtr.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -66,7 +69,13 @@ already_AddRefed<CSSRotate> CSSRotate::Constructor(const GlobalObject& aGlobal,
   nsCOMPtr<nsISupports> global = aGlobal.GetAsSupports();
 
   // Step 1.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_crot_angle_invalid(aAngle.GetNumericType().MatchesAngle() ? 1
+                                                                       : 0) !=
+      0) {
+#else
   if (!aAngle.GetNumericType().MatchesAngle()) {
+#endif
     aRv.ThrowTypeError("Angle must match <angle>");
     return nullptr;
   }
@@ -90,7 +99,13 @@ already_AddRefed<CSSRotate> CSSRotate::Constructor(
   nsCOMPtr<nsISupports> global = aGlobal.GetAsSupports();
 
   // Step 1.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_crot_angle_invalid(aAngle.GetNumericType().MatchesAngle() ? 1
+                                                                       : 0) !=
+      0) {
+#else
   if (!aAngle.GetNumericType().MatchesAngle()) {
+#endif
     aRv.ThrowTypeError("Angle must match <angle>");
     return nullptr;
   }
@@ -101,6 +116,23 @@ already_AddRefed<CSSRotate> CSSRotate::Constructor(
   RefPtr<CSSNumericValue> z = CSSNumericValue::Create(global, aZ);
 
   // Step 3.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_crot_axis_invalid(x->GetNumericType().MatchesNumber() ? 1 : 0) !=
+      0) {
+    aRv.ThrowTypeError("X must match <number>");
+    return nullptr;
+  }
+  if (fb_gfx_crot_axis_invalid(y->GetNumericType().MatchesNumber() ? 1 : 0) !=
+      0) {
+    aRv.ThrowTypeError("Y must match <number>");
+    return nullptr;
+  }
+  if (fb_gfx_crot_axis_invalid(z->GetNumericType().MatchesNumber() ? 1 : 0) !=
+      0) {
+    aRv.ThrowTypeError("Z must match <number>");
+    return nullptr;
+  }
+#else
   if (!x->GetNumericType().MatchesNumber()) {
     aRv.ThrowTypeError("X must match <number>");
     return nullptr;
@@ -113,6 +145,7 @@ already_AddRefed<CSSRotate> CSSRotate::Constructor(
     aRv.ThrowTypeError("Z must match <number>");
     return nullptr;
   }
+#endif
 
   // Step 4.
   return MakeAndAddRef<CSSRotate>(std::move(global), /* aIs2D */ false,
@@ -189,9 +222,18 @@ already_AddRefed<DOMMatrix> CSSRotate::ToMatrix(ErrorResult& aRv) {
     return nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_crot_is_2d(Is2D() ? 1 : 0) != 0) {
+    matrix->RotateAxisAngleSelf(fb_gfx_crot_axis_val(1, 0.0, 0.0),
+                                fb_gfx_crot_axis_val(1, 0.0, 0.0),
+                                fb_gfx_crot_axis_val(1, 0.0, 1.0),
+                                angle->value);
+  } else {
+#else
   if (Is2D()) {
     matrix->RotateAxisAngleSelf(0, 0, 1, angle->value);
   } else {
+#endif
     auto x = mX->ToStyleUnitValue("number"_ns, aRv);
     if (aRv.Failed()) {
       return nullptr;
@@ -215,7 +257,12 @@ already_AddRefed<DOMMatrix> CSSRotate::ToMatrix(ErrorResult& aRv) {
 
 void CSSRotate::ToCssTextWithProperty(const CSSPropertyId& aPropertyId,
                                       nsACString& aDest) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  aDest.Append(fb_gfx_crot_need_prefix_3d(mIs2D ? 1 : 0) != 0 ? "rotate3d("_ns
+                                                              : "rotate("_ns);
+#else
   aDest.Append(mIs2D ? "rotate("_ns : "rotate3d("_ns);
+#endif
 
   if (!mIs2D) {
     mX->ToCssTextWithProperty(aPropertyId, aDest);

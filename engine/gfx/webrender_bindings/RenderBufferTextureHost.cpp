@@ -6,6 +6,9 @@
 
 #include "mozilla/gfx/Logging.h"
 #include "mozilla/layers/ImageDataSerializer.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace wr {
@@ -50,12 +53,22 @@ RenderBufferTextureHost::~RenderBufferTextureHost() {
 wr::WrExternalImage RenderBufferTextureHost::Lock(uint8_t aChannelIndex,
                                                   gl::GLContext* aGL) {
   if (!mLocked) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_rbth_has_buffer(GetBuffer() ? 1 : 0) == 0) {
+#else
     if (!GetBuffer()) {
+#endif
       // We hit some problems to get the shmem.
       gfxCriticalNote << "GetBuffer Failed";
       return InvalidToWrExternalImage();
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_rbth_is_yuv420(
+            static_cast<int32_t>(mFormat),
+            static_cast<int32_t>(gfx::SurfaceFormat::YUV420)) == 0) {
+#else
     if (mFormat != gfx::SurfaceFormat::YUV420) {
+#endif
       auto stride = layers::ImageDataSerializer::GetRGBStride(
           mDescriptor.get_RGBDescriptor());
       if (NS_WARN_IF(stride.isNothing())) {
@@ -112,7 +125,11 @@ wr::WrExternalImage RenderBufferTextureHost::Lock(uint8_t aChannelIndex,
 }
 
 void RenderBufferTextureHost::Unlock() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rbth_is_locked(mLocked ? 1 : 0) != 0) {
+#else
   if (mLocked) {
+#endif
     if (mSurface) {
       mSurface->Unmap();
       mSurface = nullptr;
@@ -135,8 +152,14 @@ RenderBufferTextureHost::GetBufferDataForRender(uint8_t aChannelIndex) {
   if (mFormat != gfx::SurfaceFormat::YUV420) {
     MOZ_ASSERT(mSurface);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    return RenderBufferData(
+        mMap.mData, fb_gfx_rbth_buf_size(mMap.mStride,
+                                         mSurface->GetSize().height));
+#else
     return RenderBufferData(mMap.mData,
                             mMap.mStride * mSurface->GetSize().height);
+#endif
   } else {
     MOZ_ASSERT(mYSurface && mCbSurface && mCrSurface);
 
@@ -161,12 +184,18 @@ RenderBufferTextureHost::GetBufferDataForRender(uint8_t aChannelIndex) {
 }
 
 size_t RenderBufferTextureHost::GetPlaneCount() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<size_t>(fb_gfx_rbth_plane_count(
+      mDescriptor.type() == layers::BufferDescriptor::TYCbCrDescriptor ? 1
+                                                                       : 0));
+#else
   switch (mDescriptor.type()) {
     case layers::BufferDescriptor::TYCbCrDescriptor:
       return 3;
     default:
       return 1;
   }
+#endif
 }
 
 gfx::SurfaceFormat RenderBufferTextureHost::GetFormat() const {
@@ -183,12 +212,22 @@ gfx::SurfaceFormat RenderBufferTextureHost::GetFormat() const {
 }
 
 gfx::ColorDepth RenderBufferTextureHost::GetColorDepth() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rbth_need_ycbcr_depth(
+          mDescriptor.type() == layers::BufferDescriptor::TYCbCrDescriptor
+              ? 1
+              : 0) != 0) {
+    return mDescriptor.get_YCbCrDescriptor().colorDepth();
+  }
+  return gfx::ColorDepth::COLOR_8;
+#else
   switch (mDescriptor.type()) {
     case layers::BufferDescriptor::TYCbCrDescriptor:
       return mDescriptor.get_YCbCrDescriptor().colorDepth();
     default:
       return gfx::ColorDepth::COLOR_8;
   }
+#endif
 }
 
 gfx::YUVRangedColorSpace RenderBufferTextureHost::GetYUVColorSpace() const {
