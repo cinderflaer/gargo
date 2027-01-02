@@ -1018,14 +1018,24 @@ WhiteSpaceVisibilityKeeper::NormalizeWhiteSpacesAt(
   MOZ_ASSERT(aPoint.IsSet());
   MOZ_ASSERT(!aPoint.IsEndOfContainer());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsvk2_nwa_not_collapsible(
+          aPoint.IsCharCollapsibleASCIISpaceOrNBSP() ? 1 : 0) != 0) {
+#else
   if (!aPoint.IsCharCollapsibleASCIISpaceOrNBSP()) {
+#endif
     return aPoint.To<EditorDOMPoint>();
   }
 
   const HTMLEditor::ReplaceWhiteSpacesData normalizedWhiteSpaces =
       aHTMLEditor.GetNormalizedStringAt(aPoint).GetMinimizedData(
           *aPoint.ContainerAs<Text>());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsvk2_nwa_no_replace(normalizedWhiteSpaces.ReplaceLength()) !=
+      0) {
+#else
   if (!normalizedWhiteSpaces.ReplaceLength()) {
+#endif
     return aPoint.To<EditorDOMPoint>();
   }
 
@@ -1072,17 +1082,40 @@ WhiteSpaceVisibilityKeeper::NormalizeWhiteSpacesBefore(
                EditorRawDOMPoint(previousContent),
                {LeafNodeOption::TreatChildBlockAsLeafNode},
                BlockInlineCheck::UseComputedDisplayStyle, colsetBlockElement)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_wsvk2_nwb_not_editable(
+            HTMLEditUtils::IsSimplyEditableNode(*previousContent) ? 1 : 0) !=
+        0) {
+#else
     if (!HTMLEditUtils::IsSimplyEditableNode(*previousContent)) {
+#endif
       // XXX Assume non-editable nodes are visible.
       break;
     }
     const RefPtr<Text> precedingTextNode = Text::FromNode(previousContent);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_wsvk2_nwb_vis_elem(
+            precedingTextNode ? 1 : 0,
+            precedingTextNode
+                ? 0
+                : (HTMLEditUtils::IsVisibleElementEvenIfLeafNode(
+                       *previousContent)
+                       ? 1
+                       : 0)) != 0) {
+#else
     if (!precedingTextNode &&
         HTMLEditUtils::IsVisibleElementEvenIfLeafNode(*previousContent)) {
+#endif
       afterLastVisibleThing.SetAfter(previousContent);
       break;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_wsvk2_nwb_empty_text(
+            precedingTextNode ? 1 : 0,
+            precedingTextNode ? precedingTextNode->TextDataLength() : 0) != 0) {
+#else
     if (!precedingTextNode || !precedingTextNode->TextDataLength()) {
+#endif
       // If it's an empty inline element like `<b></b>` or an empty `Text`,
       // delete it.
       nsIContent* emptyInlineContent =
@@ -1096,26 +1129,50 @@ WhiteSpaceVisibilityKeeper::NormalizeWhiteSpacesBefore(
     }
     const auto atLastChar =
         EditorRawDOMPointInText::AtLastContentOf(*precedingTextNode);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_wsvk2_nwb_not_collapsible(
+            atLastChar.IsCharCollapsibleASCIISpaceOrNBSP() ? 1 : 0) != 0) {
+#else
     if (!atLastChar.IsCharCollapsibleASCIISpaceOrNBSP()) {
+#endif
       afterLastVisibleThing.SetAfter(precedingTextNode);
       break;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_wsvk2_nwb_stop_nbsp(
+            aOptions.contains(
+                NormalizeOption::StopIfPrecedingWhiteSpacesEndsWithNBP)
+                ? 1
+                : 0,
+            atLastChar.IsCharNBSP() ? 1 : 0) != 0) {
+#else
     if (aOptions.contains(
             NormalizeOption::StopIfPrecedingWhiteSpacesEndsWithNBP) &&
         atLastChar.IsCharNBSP()) {
+#endif
       afterLastVisibleThing.SetAfter(precedingTextNode);
       break;
     }
     const HTMLEditor::ReplaceWhiteSpacesData replaceData =
         aHTMLEditor.GetNormalizedStringAt(atLastChar.AsInText())
             .GetMinimizedData(*precedingTextNode);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_wsvk2_nwb_no_replace(replaceData.ReplaceLength()) != 0) {
+#else
     if (!replaceData.ReplaceLength()) {
+#endif
       afterLastVisibleThing.SetAfter(precedingTextNode);
       break;
     }
     // If the Text node has only invisible white-spaces, delete the node itself.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_wsvk2_nwb_only_invis(
+            replaceData.ReplaceLength(), precedingTextNode->TextDataLength(),
+            replaceData.mNormalizedString.IsEmpty() ? 1 : 0) != 0) {
+#else
     if (replaceData.ReplaceLength() == precedingTextNode->TextDataLength() &&
         replaceData.mNormalizedString.IsEmpty()) {
+#endif
       nsIContent* emptyInlineContent =
           HTMLEditUtils::GetMostDistantAncestorEditableEmptyInlineElement(
               *precedingTextNode, BlockInlineCheck::UseComputedDisplayStyle);
@@ -1190,17 +1247,38 @@ WhiteSpaceVisibilityKeeper::NormalizeWhiteSpacesAfter(
            EditorRawDOMPoint::After(*nextContent),
            {LeafNodeOption::TreatChildBlockAsLeafNode},
            BlockInlineCheck::UseComputedDisplayStyle, colsetBlockElement)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_wsvk2_nwaf_not_editable(
+            HTMLEditUtils::IsSimplyEditableNode(*nextContent) ? 1 : 0) != 0) {
+#else
     if (!HTMLEditUtils::IsSimplyEditableNode(*nextContent)) {
+#endif
       // XXX Assume non-editable nodes are visible.
       break;
     }
     const RefPtr<Text> followingTextNode = Text::FromNode(nextContent);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_wsvk2_nwaf_vis_elem(
+            followingTextNode ? 1 : 0,
+            followingTextNode
+                ? 0
+                : (HTMLEditUtils::IsVisibleElementEvenIfLeafNode(*nextContent)
+                       ? 1
+                       : 0)) != 0) {
+#else
     if (!followingTextNode &&
         HTMLEditUtils::IsVisibleElementEvenIfLeafNode(*nextContent)) {
+#endif
       atFirstVisibleThing.Set(nextContent);
       break;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_wsvk2_nwaf_empty_text(
+            followingTextNode ? 1 : 0,
+            followingTextNode ? followingTextNode->TextDataLength() : 0) != 0) {
+#else
     if (!followingTextNode || !followingTextNode->TextDataLength()) {
+#endif
       // If it's an empty inline element like `<b></b>` or an empty `Text`,
       // delete it.
       nsIContent* emptyInlineContent =
@@ -1213,7 +1291,12 @@ WhiteSpaceVisibilityKeeper::NormalizeWhiteSpacesAfter(
       continue;
     }
     const auto atFirstChar = EditorRawDOMPointInText(followingTextNode, 0u);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_wsvk2_nwaf_not_collapsible(
+            atFirstChar.IsCharCollapsibleASCIISpaceOrNBSP() ? 1 : 0) != 0) {
+#else
     if (!atFirstChar.IsCharCollapsibleASCIISpaceOrNBSP()) {
+#endif
       atFirstVisibleThing.Set(followingTextNode);
       break;
     }
@@ -1226,13 +1309,23 @@ WhiteSpaceVisibilityKeeper::NormalizeWhiteSpacesAfter(
     const HTMLEditor::ReplaceWhiteSpacesData replaceData =
         aHTMLEditor.GetNormalizedStringAt(atFirstChar.AsInText())
             .GetMinimizedData(*followingTextNode);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_wsvk2_nwaf_no_replace(replaceData.ReplaceLength()) != 0) {
+#else
     if (!replaceData.ReplaceLength()) {
+#endif
       atFirstVisibleThing.Set(followingTextNode);
       break;
     }
     // If the Text node has only invisible white-spaces, delete the node itself.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_wsvk2_nwaf_only_invis(
+            replaceData.ReplaceLength(), followingTextNode->TextDataLength(),
+            replaceData.mNormalizedString.IsEmpty() ? 1 : 0) != 0) {
+#else
     if (replaceData.ReplaceLength() == followingTextNode->TextDataLength() &&
         replaceData.mNormalizedString.IsEmpty()) {
+#endif
       nsIContent* emptyInlineContent =
           HTMLEditUtils::GetMostDistantAncestorEditableEmptyInlineElement(
               *followingTextNode, BlockInlineCheck::UseComputedDisplayStyle);
@@ -1282,15 +1375,32 @@ WhiteSpaceVisibilityKeeper::NormalizeWhiteSpacesToSplitTextNodeAt(
 ) {
   MOZ_ASSERT(aPointToSplit.IsSetAndValid());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsvk2_nwt_preformatted(
+          EditorUtils::IsWhiteSpacePreformatted(
+              *aPointToSplit.ContainerAs<Text>())
+              ? 1
+              : 0) != 0) {
+#else
   if (EditorUtils::IsWhiteSpacePreformatted(
           *aPointToSplit.ContainerAs<Text>())) {
+#endif
     return aPointToSplit.To<EditorDOMPoint>();
   }
 
   const OwningNonNull<Text> textNode = *aPointToSplit.ContainerAs<Text>();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsvk2_nwt_empty_text(textNode->TextDataLength()) != 0) {
+#else
   if (!textNode->TextDataLength()) {
+#endif
     // Delete if it's an empty `Text` node and removable.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_wsvk2_nwt_not_removable(
+            HTMLEditUtils::IsRemovableNode(*textNode) ? 1 : 0) != 0) {
+#else
     if (!HTMLEditUtils::IsRemovableNode(*textNode)) {
+#endif
       // It's logically odd to call this for non-editable `Text`, but it may
       // happen if surrounding white-space sequence contains empty non-editable
       // `Text`.  In that case, the caller needs to normalize its preceding
@@ -1332,11 +1442,23 @@ WhiteSpaceVisibilityKeeper::NormalizeWhiteSpacesToSplitTextNodeAt(
   const HTMLEditor::ReplaceWhiteSpacesData replaceWhiteSpacesData =
       (replacePrecedingWhiteSpacesData + replaceFollowingWhiteSpaceData)
           .GetMinimizedData(*textNode);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsvk2_nwt_no_replace(replaceWhiteSpacesData.ReplaceLength()) !=
+      0) {
+#else
   if (!replaceWhiteSpacesData.ReplaceLength()) {
+#endif
     return aPointToSplit.To<EditorDOMPoint>();
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsvk2_nwt_only_invis(
+          replaceWhiteSpacesData.mNormalizedString.IsEmpty() ? 1 : 0,
+          replaceWhiteSpacesData.ReplaceLength(),
+          textNode->TextDataLength()) != 0) {
+#else
   if (replaceWhiteSpacesData.mNormalizedString.IsEmpty() &&
       replaceWhiteSpacesData.ReplaceLength() == textNode->TextDataLength()) {
+#endif
     // If there is only invisible white-spaces, mNormalizedString is empty
     // string but replace length is same the the `Text` length. In this case, we
     // should delete the `Text` to avoid empty `Text` to stay in the DOM tree.
@@ -1381,7 +1503,13 @@ WhiteSpaceVisibilityKeeper::NormalizeWhiteSpacesToSplitAt(
   // If the insertion point is not in composed doc, we're probably initializing
   // an element which will be inserted.  In such case, the caller should own the
   // responsibility for normalizing the white-spaces.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsvk2_nwsa_not_composed(aPointToSplit.IsInComposedDoc() ? 1
+                                                                        : 0) !=
+      0) {
+#else
   if (!aPointToSplit.IsInComposedDoc()) {
+#endif
     return aPointToSplit;
   }
 
@@ -1403,7 +1531,11 @@ WhiteSpaceVisibilityKeeper::NormalizeWhiteSpacesToSplitAt(
     return Err(NS_ERROR_EDITOR_UNEXPECTED_DOM_TREE);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsvk2_nwsa_is_text(pointToSplit.IsInTextNode() ? 1 : 0) != 0) {
+#else
   if (pointToSplit.IsInTextNode()) {
+#endif
     Result<EditorDOMPoint, nsresult> pointToSplitOrError =
         WhiteSpaceVisibilityKeeper::NormalizeWhiteSpacesToSplitTextNodeAt(
             aHTMLEditor, pointToSplit.AsInText(), aOptions);
@@ -1419,7 +1551,12 @@ WhiteSpaceVisibilityKeeper::NormalizeWhiteSpacesToSplitAt(
     }
     // If we normalize white-spaces in middle of the `Text`, we don't need to
     // touch surrounding `Text` nodes.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_wsvk2_nwsa_is_middle(
+            pointToSplit.IsMiddleOfContainer() ? 1 : 0) != 0) {
+#else
     if (pointToSplit.IsMiddleOfContainer()) {
+#endif
       return pointToSplit;
     }
   }
@@ -1434,7 +1571,13 @@ WhiteSpaceVisibilityKeeper::NormalizeWhiteSpacesToSplitAt(
           HTMLEditUtils::ClosestBlockElement,
           BlockInlineCheck::UseComputedDisplayStyle);
   AutoTArray<OwningNonNull<Text>, 3> precedingTextNodes, followingTextNodes;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsvk2_nwsa_scan_prev(
+          pointToSplit.IsInTextNode() ? 1 : 0,
+          pointToSplit.IsStartOfContainer() ? 1 : 0) != 0) {
+#else
   if (!pointToSplit.IsInTextNode() || pointToSplit.IsStartOfContainer()) {
+#endif
     for (nsCOMPtr<nsIContent> previousContent =
              HTMLEditUtils::GetPreviousLeafContentOrPreviousBlockElement(
                  pointToSplit, {LeafNodeOption::TreatChildBlockAsLeafNode},
@@ -1475,7 +1618,13 @@ WhiteSpaceVisibilityKeeper::NormalizeWhiteSpacesToSplitAt(
       }
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsvk2_nwsa_scan_next(
+          pointToSplit.IsInTextNode() ? 1 : 0,
+          pointToSplit.IsEndOfContainer() ? 1 : 0) != 0) {
+#else
   if (!pointToSplit.IsInTextNode() || pointToSplit.IsEndOfContainer()) {
+#endif
     for (nsCOMPtr<nsIContent> nextContent =
              HTMLEditUtils::GetNextLeafContentOrNextBlockElement(
                  pointToSplit, {LeafNodeOption::TreatChildBlockAsLeafNode},
@@ -1566,8 +1715,14 @@ WhiteSpaceVisibilityKeeper::NormalizeSurroundingWhiteSpacesToJoin(
   // Special case if the range for deleting text in same `Text`.  In the case,
   // we need to normalize the white-space sequence which may be joined after
   // deletion.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsvk2_nswj_same_text(
+          aRangeToDelete.StartRef().IsInTextNode() ? 1 : 0,
+          aRangeToDelete.InSameContainer() ? 1 : 0) != 0) {
+#else
   if (aRangeToDelete.StartRef().IsInTextNode() &&
       aRangeToDelete.InSameContainer()) {
+#endif
     const RefPtr<Text> textNode = aRangeToDelete.StartRef().ContainerAs<Text>();
     Result<EditorDOMRange, nsresult> rangeToDeleteOrError =
         WhiteSpaceVisibilityKeeper::
@@ -1621,8 +1776,16 @@ WhiteSpaceVisibilityKeeper::NormalizeSurroundingWhiteSpacesToJoin(
   }
 
   // Then, normalize white-spaces after the end boundary.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsvk2_nswj_end_mid_text(
+          rangeToDelete.EndRef().IsInTextNode() ? 1 : 0,
+          rangeToDelete.EndRef().IsInTextNode()
+              ? (rangeToDelete.EndRef().IsMiddleOfContainer() ? 1 : 0)
+              : 0) != 0) {
+#else
   if (rangeToDelete.EndRef().IsInTextNode() &&
       rangeToDelete.EndRef().IsMiddleOfContainer()) {
+#endif
     Result<EditorDOMPoint, nsresult> pointToSplitOrError =
         WhiteSpaceVisibilityKeeper::NormalizeWhiteSpacesToSplitTextNodeAt(
             aHTMLEditor, rangeToDelete.EndRef().AsInText(),
@@ -1661,7 +1824,13 @@ WhiteSpaceVisibilityKeeper::NormalizeSurroundingWhiteSpacesToJoin(
   // If cleaning up the white-spaces around the end boundary made the range
   // collapsed, the range was in invisible white-spaces.  So, in the case, we
   // don't need to do nothing.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(
+          fb_widget_wsvk2_nswj_collapsed(rangeToDelete.Collapsed() ? 1 : 0) !=
+          0)) {
+#else
   if (MOZ_UNLIKELY(rangeToDelete.Collapsed())) {
+#endif
     return rangeToDelete;
   }
 
@@ -1687,8 +1856,16 @@ WhiteSpaceVisibilityKeeper::NormalizeSurroundingWhiteSpacesToJoin(
   // Finally, normalize white-spaces before the start boundary only when
   // the start boundary is middle of a `Text` node.  This is compatible with
   // the other browsers.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsvk2_nswj_start_mid_text(
+          rangeToDelete.StartRef().IsInTextNode() ? 1 : 0,
+          rangeToDelete.StartRef().IsInTextNode()
+              ? (rangeToDelete.StartRef().IsMiddleOfContainer() ? 1 : 0)
+              : 0) != 0) {
+#else
   if (rangeToDelete.StartRef().IsInTextNode() &&
       rangeToDelete.StartRef().IsMiddleOfContainer()) {
+#endif
     AutoTrackDOMRange trackRangeToDelete(aHTMLEditor.RangeUpdaterRef(),
                                          &rangeToDelete);
     Result<EditorDOMPoint, nsresult> afterLastVisibleThingOrError =
@@ -1726,7 +1903,12 @@ WhiteSpaceVisibilityKeeper::NormalizeSurroundingWhiteSpacesToDeleteCharacters(
                                                          aLength);
   EditorDOMRange rangeToDelete(EditorDOMPoint(&aTextNode, aOffset),
                                EditorDOMPoint(&aTextNode, aOffset + aLength));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsvk2_nswd_no_replace(
+          normalizedWhiteSpacesData.ReplaceLength()) != 0) {
+#else
   if (!normalizedWhiteSpacesData.ReplaceLength()) {
+#endif
     return rangeToDelete;
   }
   // mNewOffsetAfterReplace is set to aOffset after applying replacing the
@@ -1759,7 +1941,12 @@ WhiteSpaceVisibilityKeeper::NormalizeSurroundingWhiteSpacesToDeleteCharacters(
   const HTMLEditor::ReplaceWhiteSpacesData normalizedFollowingWhiteSpacesData =
       normalizedWhiteSpacesData.NextDataOfNewOffset(aOffset + aLength)
           .GetMinimizedData(aTextNode);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsvk2_nswd_has_follow(
+          normalizedFollowingWhiteSpacesData.ReplaceLength()) != 0) {
+#else
   if (normalizedFollowingWhiteSpacesData.ReplaceLength()) {
+#endif
     AutoTrackDOMRange trackRangeToDelete(aHTMLEditor.RangeUpdaterRef(),
                                          &rangeToDelete);
     Result<InsertTextResult, nsresult>
@@ -1776,7 +1963,12 @@ WhiteSpaceVisibilityKeeper::NormalizeSurroundingWhiteSpacesToDeleteCharacters(
       return Err(NS_ERROR_EDITOR_UNEXPECTED_DOM_TREE);
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsvk2_nswd_has_prec(
+          normalizedPrecedingWhiteSpacesData.ReplaceLength()) != 0) {
+#else
   if (normalizedPrecedingWhiteSpacesData.ReplaceLength()) {
+#endif
     AutoTrackDOMRange trackRangeToDelete(aHTMLEditor.RangeUpdaterRef(),
                                          &rangeToDelete);
     Result<InsertTextResult, nsresult>
@@ -1801,7 +1993,12 @@ Result<CreateLineBreakResult, nsresult>
 WhiteSpaceVisibilityKeeper::InsertLineBreak(
     LineBreakType aLineBreakType, HTMLEditor& aHTMLEditor,
     const EditorDOMPoint& aPointToInsert) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(NS_WARN_IF(
+          fb_widget_wsvk2_ilb_not_set(aPointToInsert.IsSet() ? 1 : 0) != 0))) {
+#else
   if (MOZ_UNLIKELY(NS_WARN_IF(!aPointToInsert.IsSet()))) {
+#endif
     return Err(NS_ERROR_INVALID_ARG);
   }
 
@@ -1855,16 +2052,37 @@ nsresult WhiteSpaceVisibilityKeeper::EnsureNoInvisibleWhiteSpacesAfter(
            {LeafNodeOption::TreatChildBlockAsLeafNode,
             LeafNodeOption::TreatCommentAsLeafNode},
            BlockInlineCheck::UseComputedDisplayStyle, colsetBlockElement)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_wsvk2_eniwa_not_editable(
+            HTMLEditUtils::IsSimplyEditableNode(*nextContent) ? 1 : 0) != 0) {
+#else
     if (!HTMLEditUtils::IsSimplyEditableNode(*nextContent)) {
+#endif
       // XXX Assume non-editable nodes are visible.
       break;
     }
     const RefPtr<Text> followingTextNode = Text::FromNode(nextContent);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_wsvk2_eniwa_vis_elem(
+            followingTextNode ? 1 : 0,
+            followingTextNode
+                ? 0
+                : (HTMLEditUtils::IsVisibleElementEvenIfLeafNode(*nextContent)
+                       ? 1
+                       : 0)) != 0) {
+#else
     if (!followingTextNode &&
         HTMLEditUtils::IsVisibleElementEvenIfLeafNode(*nextContent)) {
+#endif
       break;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_wsvk2_eniwa_empty_text(
+            followingTextNode ? 1 : 0,
+            followingTextNode ? followingTextNode->TextDataLength() : 0) != 0) {
+#else
     if (!followingTextNode || !followingTextNode->TextDataLength()) {
+#endif
       // If it's an empty inline element like `<b></b>` or an empty `Text`,
       // delete it.
       nsIContent* emptyInlineContent =
@@ -1877,7 +2095,12 @@ nsresult WhiteSpaceVisibilityKeeper::EnsureNoInvisibleWhiteSpacesAfter(
       continue;
     }
     const EditorRawDOMPointInText atFirstChar(followingTextNode, 0u);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_wsvk2_eniwa_not_space(
+            atFirstChar.IsCharCollapsibleASCIISpace() ? 1 : 0) != 0) {
+#else
     if (!atFirstChar.IsCharCollapsibleASCIISpace()) {
+#endif
       break;
     }
     // If the preceding Text is collapsed and invisible, we should delete it
@@ -1941,16 +2164,39 @@ nsresult WhiteSpaceVisibilityKeeper::EnsureNoInvisibleWhiteSpacesBefore(
                {LeafNodeOption::TreatChildBlockAsLeafNode,
                 LeafNodeOption::TreatCommentAsLeafNode},
                BlockInlineCheck::UseComputedDisplayStyle, colsetBlockElement)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_wsvk2_eniwb_not_editable(
+            HTMLEditUtils::IsSimplyEditableNode(*previousContent) ? 1 : 0) !=
+        0) {
+#else
     if (!HTMLEditUtils::IsSimplyEditableNode(*previousContent)) {
+#endif
       // XXX Assume non-editable nodes are visible.
       break;
     }
     const RefPtr<Text> precedingTextNode = Text::FromNode(previousContent);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_wsvk2_eniwb_vis_elem(
+            precedingTextNode ? 1 : 0,
+            precedingTextNode
+                ? 0
+                : (HTMLEditUtils::IsVisibleElementEvenIfLeafNode(
+                       *previousContent)
+                       ? 1
+                       : 0)) != 0) {
+#else
     if (!precedingTextNode &&
         HTMLEditUtils::IsVisibleElementEvenIfLeafNode(*previousContent)) {
+#endif
       break;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_wsvk2_eniwb_empty_text(
+            precedingTextNode ? 1 : 0,
+            precedingTextNode ? precedingTextNode->TextDataLength() : 0) != 0) {
+#else
     if (!precedingTextNode || !precedingTextNode->TextDataLength()) {
+#endif
       // If it's an empty inline element like `<b></b>` or an empty `Text`,
       // delete it.
       nsIContent* emptyInlineContent =
@@ -1964,7 +2210,12 @@ nsresult WhiteSpaceVisibilityKeeper::EnsureNoInvisibleWhiteSpacesBefore(
     }
     const auto atLastChar =
         EditorRawDOMPointInText::AtLastContentOf(*precedingTextNode);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_wsvk2_eniwb_not_space(
+            atLastChar.IsCharCollapsibleASCIISpace() ? 1 : 0) != 0) {
+#else
     if (!atLastChar.IsCharCollapsibleASCIISpace()) {
+#endif
       break;
     }
     // If the preceding Text is collapsed and invisible, we should delete it
@@ -2007,8 +2258,16 @@ nsresult WhiteSpaceVisibilityKeeper::EnsureNoInvisibleWhiteSpacesBefore(
 Result<EditorDOMPoint, nsresult>
 WhiteSpaceVisibilityKeeper::EnsureNoInvisibleWhiteSpaces(
     HTMLEditor& aHTMLEditor, const EditorDOMPoint& aPoint) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsvk2_eniw_preformatted(
+          EditorUtils::IsWhiteSpacePreformatted(
+              *aPoint.ContainerAs<nsIContent>())
+              ? 1
+              : 0) != 0) {
+#else
   if (EditorUtils::IsWhiteSpacePreformatted(
           *aPoint.ContainerAs<nsIContent>())) {
+#endif
     return EditorDOMPoint();
   }
   if (aPoint.IsInTextNode() &&
@@ -2024,7 +2283,12 @@ WhiteSpaceVisibilityKeeper::EnsureNoInvisibleWhiteSpaces(
       HTMLEditUtils::GetInclusiveAncestorElement(
           *aPoint.ContainerAs<nsIContent>(), HTMLEditUtils::ClosestBlockElement,
           BlockInlineCheck::UseComputedDisplayStyle);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(fb_widget_wsvk2_eniw_no_block(
+                       maybeNonEditableClosestBlockElement ? 1 : 0) != 0)) {
+#else
   if (MOZ_UNLIKELY(!maybeNonEditableClosestBlockElement)) {
+#endif
     return EditorDOMPoint();  // aPoint is not in a block.
   }
   const TextFragmentData textFragmentDataForLeadingWhiteSpaces(
@@ -2043,8 +2307,16 @@ WhiteSpaceVisibilityKeeper::EnsureNoInvisibleWhiteSpaces(
     const EditorDOMRange& leadingWhiteSpaceRange =
         textFragmentDataForLeadingWhiteSpaces
             .InvisibleLeadingWhiteSpaceRangeRef();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_wsvk2_eniw_lead_range(
+            leadingWhiteSpaceRange.IsPositioned() ? 1 : 0,
+            leadingWhiteSpaceRange.IsPositioned()
+                ? (leadingWhiteSpaceRange.Collapsed() ? 1 : 0)
+                : 1) != 0) {
+#else
     if (leadingWhiteSpaceRange.IsPositioned() &&
         !leadingWhiteSpaceRange.Collapsed()) {
+#endif
       EditorDOMPoint endOfLeadingWhiteSpaces(leadingWhiteSpaceRange.EndRef());
       AutoTrackDOMPoint trackEndOfLeadingWhiteSpaces(
           aHTMLEditor.RangeUpdaterRef(), &endOfLeadingWhiteSpaces);
@@ -2097,8 +2369,16 @@ WhiteSpaceVisibilityKeeper::EnsureNoInvisibleWhiteSpaces(
                              maybeNonEditableClosestBlockElement);
   const EditorDOMRange& trailingWhiteSpaceRange =
       textFragmentData.InvisibleTrailingWhiteSpaceRangeRef();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsvk2_eniw_trail_range(
+          trailingWhiteSpaceRange.IsPositioned() ? 1 : 0,
+          trailingWhiteSpaceRange.IsPositioned()
+              ? (trailingWhiteSpaceRange.Collapsed() ? 1 : 0)
+              : 1) != 0) {
+#else
   if (trailingWhiteSpaceRange.IsPositioned() &&
       !trailingWhiteSpaceRange.Collapsed()) {
+#endif
     EditorDOMPoint startOfTrailingWhiteSpaces(
         trailingWhiteSpaceRange.StartRef());
     AutoTrackDOMPoint trackStartOfTrailingWhiteSpaces(
@@ -2207,7 +2487,11 @@ WhiteSpaceVisibilityKeeper::InsertTextOrInsertOrUpdateCompositionString(
   MOZ_ASSERT(aRangeToBeReplaced.StartRef().IsInContentNode());
   MOZ_ASSERT_IF(!EditorBase::InsertingTextForExtantComposition(aPurpose),
                 aRangeToBeReplaced.Collapsed());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsvk2_it_empty_str(aStringToInsert.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (aStringToInsert.IsEmpty()) {
+#endif
     MOZ_ASSERT(aRangeToBeReplaced.Collapsed());
     return InsertTextResult();
   }
@@ -2452,7 +2736,14 @@ nsresult WhiteSpaceVisibilityKeeper::
   MOZ_ASSERT(aPoint.IsSet());
   MOZ_ASSERT(!aPoint.IsEndOfContainer());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsvk2_nvw_preformatted(
+          EditorUtils::IsWhiteSpacePreformatted(*aPoint.ContainerAs<Text>())
+              ? 1
+              : 0) != 0) {
+#else
   if (EditorUtils::IsWhiteSpacePreformatted(*aPoint.ContainerAs<Text>())) {
+#endif
     return NS_OK;
   }
   Text& textNode = *aPoint.ContainerAs<Text>();
@@ -2543,11 +2834,20 @@ WhiteSpaceVisibilityKeeper::DeleteContentNodeAndJoinTextNodesAroundIt(
     HTMLEditor& aHTMLEditor, nsIContent& aContentToDelete,
     const EditorDOMPoint& aCaretPoint, const Element& aEditingHost) {
   EditorDOMPoint atContent(&aContentToDelete);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsvk2_dcn_not_set(atContent.IsSet() ? 1 : 0) != 0) {
+#else
   if (!atContent.IsSet()) {
+#endif
     NS_WARNING("Deleting content node was an orphan node");
     return Err(NS_ERROR_FAILURE);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsvk2_dcn_not_removable(
+          HTMLEditUtils::IsRemovableNode(aContentToDelete) ? 1 : 0) != 0) {
+#else
   if (!HTMLEditUtils::IsRemovableNode(aContentToDelete)) {
+#endif
     NS_WARNING("Deleting content node wasn't removable");
     return Err(NS_ERROR_FAILURE);
   }
@@ -2792,8 +3092,16 @@ WhiteSpaceVisibilityKeeper::DeleteInvisibleASCIIWhiteSpaces(
       textFragmentData.InvisibleTrailingWhiteSpaceRangeRef();
   EditorDOMPoint pointToPutCaret;
   DebugOnly<bool> leadingWhiteSpacesDeleted = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsvk2_diaw_lead_range(
+          leadingWhiteSpaceRange.IsPositioned() ? 1 : 0,
+          leadingWhiteSpaceRange.IsPositioned()
+              ? (leadingWhiteSpaceRange.Collapsed() ? 1 : 0)
+              : 1) != 0) {
+#else
   if (leadingWhiteSpaceRange.IsPositioned() &&
       !leadingWhiteSpaceRange.Collapsed()) {
+#endif
     Result<CaretPoint, nsresult> caretPointOrError =
         aHTMLEditor.DeleteTextAndTextNodesWithTransaction(
             leadingWhiteSpaceRange.StartRef(), leadingWhiteSpaceRange.EndRef(),
