@@ -890,7 +890,11 @@ IntRect FilterNodeSoftware::GetInputRectInRect(uint32_t aInputEnumIndex,
 }
 
 size_t FilterNodeSoftware::NumberOfSetInputs() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_fnsw_num_set_inputs(mInputSurfaces.size(), mInputFilters.size());
+#else
   return std::max(mInputSurfaces.size(), mInputFilters.size());
+#endif
 }
 
 void FilterNodeSoftware::AddInvalidationListener(
@@ -976,6 +980,10 @@ FilterNodeBlendSoftware::FilterNodeBlendSoftware()
     : mBlendMode(BLEND_MODE_MULTIPLY) {}
 
 int32_t FilterNodeBlendSoftware::InputIndex(uint32_t aInputEnumIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_fnsw_blend_input_idx(aInputEnumIndex, IN_BLEND_IN,
+                                     IN_BLEND_IN2);
+#else
   switch (aInputEnumIndex) {
     case IN_BLEND_IN:
       return 0;
@@ -984,6 +992,7 @@ int32_t FilterNodeBlendSoftware::InputIndex(uint32_t aInputEnumIndex) {
     default:
       return -1;
   }
+#endif
 }
 
 void FilterNodeBlendSoftware::SetAttribute(uint32_t aIndex,
@@ -1113,12 +1122,16 @@ FilterNodeTransformSoftware::FilterNodeTransformSoftware()
     : mSamplingFilter(SamplingFilter::GOOD) {}
 
 int32_t FilterNodeTransformSoftware::InputIndex(uint32_t aInputEnumIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_fnsw_transform_input_idx(aInputEnumIndex, IN_TRANSFORM_IN);
+#else
   switch (aInputEnumIndex) {
     case IN_TRANSFORM_IN:
       return 0;
     default:
       return -1;
   }
+#endif
 }
 
 void FilterNodeTransformSoftware::SetAttribute(uint32_t aIndex,
@@ -1250,12 +1263,16 @@ FilterNodeMorphologySoftware::FilterNodeMorphologySoftware()
     : mOperator(MORPHOLOGY_OPERATOR_ERODE) {}
 
 int32_t FilterNodeMorphologySoftware::InputIndex(uint32_t aInputEnumIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_fnsw_morphology_input_idx(aInputEnumIndex, IN_MORPHOLOGY_IN);
+#else
   switch (aInputEnumIndex) {
     case IN_MORPHOLOGY_IN:
       return 0;
     default:
       return -1;
   }
+#endif
 }
 
 void FilterNodeMorphologySoftware::SetAttribute(uint32_t aIndex,
@@ -1385,12 +1402,16 @@ IntRect FilterNodeMorphologySoftware::GetOutputRectInRect(
 }
 
 int32_t FilterNodeColorMatrixSoftware::InputIndex(uint32_t aInputEnumIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_fnsw_color_matrix_input_idx(aInputEnumIndex, IN_COLOR_MATRIX_IN);
+#else
   switch (aInputEnumIndex) {
     case IN_COLOR_MATRIX_IN:
       return 0;
     default:
       return -1;
   }
+#endif
 }
 
 void FilterNodeColorMatrixSoftware::SetAttribute(uint32_t aIndex,
@@ -1646,12 +1667,16 @@ IntRect FilterNodeFloodSoftware::GetOutputRectInRect(const IntRect& aRect) {
 }
 
 int32_t FilterNodeTileSoftware::InputIndex(uint32_t aInputEnumIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_fnsw_tile_input_idx(aInputEnumIndex, IN_TILE_IN);
+#else
   switch (aInputEnumIndex) {
     case IN_TILE_IN:
       return 0;
     default:
       return -1;
   }
+#endif
 }
 
 void FilterNodeTileSoftware::SetAttribute(uint32_t aIndex,
@@ -2211,12 +2236,16 @@ FilterNodeConvolveMatrixSoftware::FilterNodeConvolveMatrixSoftware()
       mPreserveAlpha(false) {}
 
 int32_t FilterNodeConvolveMatrixSoftware::InputIndex(uint32_t aInputEnumIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_fnsw_convolve_input_idx(aInputEnumIndex, IN_CONVOLVE_MATRIX_IN);
+#else
   switch (aInputEnumIndex) {
     case IN_CONVOLVE_MATRIX_IN:
       return 0;
     default:
       return -1;
   }
+#endif
 }
 
 void FilterNodeConvolveMatrixSoftware::SetAttribute(
@@ -2789,7 +2818,11 @@ FilterNodeTurbulenceSoftware::FilterNodeTurbulenceSoftware()
       mType(TURBULENCE_TYPE_TURBULENCE) {}
 
 int32_t FilterNodeTurbulenceSoftware::InputIndex(uint32_t aInputEnumIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_fnsw_turbulence_input_idx(aInputEnumIndex);
+#else
   return -1;
+#endif
 }
 
 void FilterNodeTurbulenceSoftware::SetAttribute(uint32_t aIndex,
@@ -2960,7 +2993,11 @@ FilterNodeCompositeSoftware::FilterNodeCompositeSoftware()
     : mOperator(COMPOSITE_OPERATOR_OVER) {}
 
 int32_t FilterNodeCompositeSoftware::InputIndex(uint32_t aInputEnumIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_fnsw_composite_input_idx(aInputEnumIndex, IN_COMPOSITE_IN_START);
+#else
   return aInputEnumIndex - IN_COMPOSITE_IN_START;
+#endif
 }
 
 void FilterNodeCompositeSoftware::SetAttribute(uint32_t aIndex,
@@ -3047,12 +3084,16 @@ IntRect FilterNodeCompositeSoftware::GetOutputRectInRect(const IntRect& aRect) {
 }
 
 int32_t FilterNodeBlurXYSoftware::InputIndex(uint32_t aInputEnumIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_fnsw_blur_xy_input_idx(aInputEnumIndex, IN_GAUSSIAN_BLUR_IN);
+#else
   switch (aInputEnumIndex) {
     case IN_GAUSSIAN_BLUR_IN:
       return 0;
     default:
       return -1;
   }
+#endif
 }
 
 already_AddRefed<DataSourceSurface> FilterNodeBlurXYSoftware::Render(
@@ -3211,12 +3252,16 @@ Size FilterNodeDirectionalBlurSoftware::StdDeviationXY() {
 }
 
 int32_t FilterNodeCropSoftware::InputIndex(uint32_t aInputEnumIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_fnsw_crop_input_idx(aInputEnumIndex, IN_CROP_IN);
+#else
   switch (aInputEnumIndex) {
     case IN_CROP_IN:
       return 0;
     default:
       return -1;
   }
+#endif
 }
 
 void FilterNodeCropSoftware::SetAttribute(uint32_t aIndex,
@@ -3251,12 +3296,16 @@ IntRect FilterNodeCropSoftware::GetOutputRectInRect(const IntRect& aRect) {
 }
 
 int32_t FilterNodePremultiplySoftware::InputIndex(uint32_t aInputEnumIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_fnsw_premul_input_idx(aInputEnumIndex, IN_PREMULTIPLY_IN);
+#else
   switch (aInputEnumIndex) {
     case IN_PREMULTIPLY_IN:
       return 0;
     default:
       return -1;
   }
+#endif
 }
 
 already_AddRefed<DataSourceSurface> FilterNodePremultiplySoftware::Render(
@@ -3282,12 +3331,16 @@ IntRect FilterNodePremultiplySoftware::GetOutputRectInRect(
 }
 
 int32_t FilterNodeUnpremultiplySoftware::InputIndex(uint32_t aInputEnumIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_fnsw_unpremul_input_idx(aInputEnumIndex, IN_UNPREMULTIPLY_IN);
+#else
   switch (aInputEnumIndex) {
     case IN_UNPREMULTIPLY_IN:
       return 0;
     default:
       return -1;
   }
+#endif
 }
 
 already_AddRefed<DataSourceSurface> FilterNodeUnpremultiplySoftware::Render(
@@ -3319,12 +3372,16 @@ void FilterNodeOpacitySoftware::SetAttribute(uint32_t aIndex, Float aValue) {
 }
 
 int32_t FilterNodeOpacitySoftware::InputIndex(uint32_t aInputEnumIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_fnsw_opacity_input_idx(aInputEnumIndex, IN_OPACITY_IN);
+#else
   switch (aInputEnumIndex) {
     case IN_OPACITY_IN:
       return 0;
     default:
       return -1;
   }
+#endif
 }
 
 already_AddRefed<DataSourceSurface> FilterNodeOpacitySoftware::Render(
@@ -3349,6 +3406,13 @@ IntRect FilterNodeOpacitySoftware::GetOutputRectInRect(const IntRect& aRect) {
 }
 
 bool PointLightSoftware::SetAttribute(uint32_t aIndex, const Point3D& aPoint) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_fnsw_point_light_attr_ok(aIndex, ATT_POINT_LIGHT_POSITION) == 0) {
+    return false;
+  }
+  mPosition = aPoint;
+  return true;
+#else
   switch (aIndex) {
     case ATT_POINT_LIGHT_POSITION:
       mPosition = aPoint;
@@ -3357,12 +3421,25 @@ bool PointLightSoftware::SetAttribute(uint32_t aIndex, const Point3D& aPoint) {
       return false;
   }
   return true;
+#endif
 }
 
 SpotLightSoftware::SpotLightSoftware()
     : mSpecularFocus(0), mLimitingConeAngle(0), mLimitingConeCos(1) {}
 
 bool SpotLightSoftware::SetAttribute(uint32_t aIndex, const Point3D& aPoint) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_fnsw_spot_light_attr_ok(aIndex, ATT_SPOT_LIGHT_POSITION,
+                                     ATT_SPOT_LIGHT_POINTS_AT) == 0) {
+    return false;
+  }
+  if (aIndex == ATT_SPOT_LIGHT_POSITION) {
+    mPosition = aPoint;
+  } else {
+    mPointsAt = aPoint;
+  }
+  return true;
+#else
   switch (aIndex) {
     case ATT_SPOT_LIGHT_POSITION:
       mPosition = aPoint;
@@ -3374,6 +3451,7 @@ bool SpotLightSoftware::SetAttribute(uint32_t aIndex, const Point3D& aPoint) {
       return false;
   }
   return true;
+#endif
 }
 
 bool SpotLightSoftware::SetAttribute(uint32_t aIndex, Float aValue) {
@@ -3414,6 +3492,18 @@ static Float NormalizeAngle(Float aValue) {
 }
 
 bool DistantLightSoftware::SetAttribute(uint32_t aIndex, Float aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_fnsw_distant_light_attr_ok(aIndex, ATT_DISTANT_LIGHT_AZIMUTH,
+                                        ATT_DISTANT_LIGHT_ELEVATION) == 0) {
+    return false;
+  }
+  if (aIndex == ATT_DISTANT_LIGHT_AZIMUTH) {
+    mAzimuth = NormalizeAngle(aValue);
+  } else {
+    mElevation = NormalizeAngle(aValue);
+  }
+  return true;
+#else
   switch (aIndex) {
     case ATT_DISTANT_LIGHT_AZIMUTH:
       mAzimuth = NormalizeAngle(aValue);
@@ -3425,6 +3515,7 @@ bool DistantLightSoftware::SetAttribute(uint32_t aIndex, Float aValue) {
       return false;
   }
   return true;
+#endif
 }
 
 static inline Point3D Normalized(const Point3D& vec) {
@@ -3796,7 +3887,11 @@ DiffuseLightingSoftware::DiffuseLightingSoftware() : mDiffuseConstant(0) {}
 bool DiffuseLightingSoftware::SetAttribute(uint32_t aIndex, Float aValue) {
   switch (aIndex) {
     case ATT_DIFFUSE_LIGHTING_DIFFUSE_CONSTANT:
+#ifdef MOZ_FIREBLOOD_GECKO
+      mDiffuseConstant = fb_gfx_fnsw_diffuse_clamp_const(aValue);
+#else
       mDiffuseConstant = std::clamp(aValue, 0.0f, 10000.0f);
+#endif
       break;
     default:
       return false;
@@ -3847,10 +3942,18 @@ SpecularLightingSoftware::SpecularLightingSoftware()
 bool SpecularLightingSoftware::SetAttribute(uint32_t aIndex, Float aValue) {
   switch (aIndex) {
     case ATT_SPECULAR_LIGHTING_SPECULAR_CONSTANT:
+#ifdef MOZ_FIREBLOOD_GECKO
+      mSpecularConstant = fb_gfx_fnsw_specular_clamp_const(aValue);
+#else
       mSpecularConstant = std::clamp(aValue, 0.0f, 255.0f);
+#endif
       break;
     case ATT_SPECULAR_LIGHTING_SPECULAR_EXPONENT:
+#ifdef MOZ_FIREBLOOD_GECKO
+      mSpecularExponent = fb_gfx_fnsw_specular_clamp_exp(aValue);
+#else
       mSpecularExponent = std::clamp(aValue, 1.0f, 128.0f);
+#endif
       break;
     default:
       return false;

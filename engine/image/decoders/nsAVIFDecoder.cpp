@@ -164,8 +164,13 @@ nsresult AVIFDecoderStream::ReadAt(int64_t offset, void* data, size_t size,
 }
 
 bool AVIFDecoderStream::Length(int64_t* size) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *size = fb_gfx_avif2_stream_length_clamped(
+      static_cast<uint64_t>(mBuffer->length()));
+#else
   *size =
       static_cast<int64_t>(std::min<uint64_t>(mBuffer->length(), INT64_MAX));
+#endif
   return true;
 }
 
@@ -2017,10 +2022,18 @@ nsAVIFDecoder::DecodeResult nsAVIFDecoder::DoDecodeInternal(
 
 /* static */
 bool nsAVIFDecoder::IsDecodeSuccess(const DecodeResult& aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_avif2_is_decode_success(
+             aResult == DecodeResult(NonDecoderResult::OutputAvailable) ? 1 : 0,
+             aResult == DecodeResult(NonDecoderResult::Complete) ? 1 : 0,
+             aResult == DecodeResult(Dav1dResult(0)) ? 1 : 0,
+             aResult == DecodeResult(AOMResult(AOM_CODEC_OK)) ? 1 : 0) != 0;
+#else
   return aResult == DecodeResult(NonDecoderResult::OutputAvailable) ||
          aResult == DecodeResult(NonDecoderResult::Complete) ||
          aResult == DecodeResult(Dav1dResult(0)) ||
          aResult == DecodeResult(AOMResult(AOM_CODEC_OK));
+#endif
 }
 
 void nsAVIFDecoder::RecordDecodeResultTelemetry(

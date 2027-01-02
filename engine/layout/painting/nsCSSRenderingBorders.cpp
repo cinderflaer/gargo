@@ -104,7 +104,11 @@ static bool IsZeroSize(const Size& sz) {
 
 /* static */
 bool nsCSSBorderRenderer::AllCornersZeroSize(const RectCornerRadii& corners) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_crbd_all_corners_zero(corners.IsEmpty() ? 1 : 0) != 0;
+#else
   return corners.IsEmpty();
+#endif
 }
 
 static mozilla::Side GetHorizontalSide(Corner aCorner) {
@@ -2548,10 +2552,16 @@ bool nsCSSBorderRenderer::AllBordersSolid() {
 }
 
 static bool IsVisible(StyleBorderStyle aStyle) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_crbd_border_style_is_visible(
+             aStyle == StyleBorderStyle::None ? 1 : 0,
+             aStyle == StyleBorderStyle::Hidden ? 1 : 0) != 0;
+#else
   if (aStyle != StyleBorderStyle::None && aStyle != StyleBorderStyle::Hidden) {
     return true;
   }
   return false;
+#endif
 }
 
 struct twoFloats {

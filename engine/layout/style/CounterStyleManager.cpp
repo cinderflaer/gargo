@@ -56,11 +56,21 @@ static void SymbolToString(const StyleSymbol& aSymbol, nsAString& aResult) {
 }
 
 static size_t SymbolLength(const StyleSymbol& aSymbol) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aSymbol.IsIdent()) {
+    return fb_gfx_cstm_symbol_len_select(
+        1, aSymbol.AsIdent().AsAtom()->GetLength(), 0);
+  }
+  MOZ_ASSERT(aSymbol.IsString());
+  return fb_gfx_cstm_symbol_len_select(
+      0, 0, aSymbol.AsString().AsString().Length());
+#else
   if (aSymbol.IsIdent()) {
     return aSymbol.AsIdent().AsAtom()->GetLength();
   }
   MOZ_ASSERT(aSymbol.IsString());
   return aSymbol.AsString().AsString().Length();
+#endif
 }
 
 static bool GetCyclicCounterText(CounterValue aOrdinal, nsAString& aResult,
@@ -562,6 +572,13 @@ static SpeakAs GetDefaultSpeakAsForSystem(StyleCounterSystem aSystem) {
 static bool SystemUsesNegativeSign(StyleCounterSystem aSystem) {
   MOZ_ASSERT(aSystem != StyleCounterSystem::Extends,
              "Cannot check this for extending style");
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cstm_sys_uses_neg_sign(
+             aSystem == StyleCounterSystem::Symbolic ? 1 : 0,
+             aSystem == StyleCounterSystem::Alphabetic ? 1 : 0,
+             aSystem == StyleCounterSystem::Numeric ? 1 : 0,
+             aSystem == StyleCounterSystem::Additive ? 1 : 0) != 0;
+#else
   switch (aSystem) {
     case StyleCounterSystem::Symbolic:
     case StyleCounterSystem::Alphabetic:
@@ -571,6 +588,7 @@ static bool SystemUsesNegativeSign(StyleCounterSystem aSystem) {
     default:
       return false;
   }
+#endif
 }
 
 class BuiltinCounterStyle : public CounterStyle {
@@ -680,6 +698,13 @@ void BuiltinCounterStyle::GetSpokenCounterText(CounterValue aOrdinal,
 
 /* virtual */
 bool BuiltinCounterStyle::IsBullet() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool dcs = mStyle == ListStyle::Disc || mStyle == ListStyle::Circle ||
+                   mStyle == ListStyle::Square;
+  const bool disc = !dcs && (mStyle == ListStyle::DisclosureClosed ||
+                             mStyle == ListStyle::DisclosureOpen);
+  return fb_gfx_cstm_builtin_is_bullet(dcs ? 1 : 0, disc ? 1 : 0) != 0;
+#else
   switch (mStyle) {
     case ListStyle::Disc:
     case ListStyle::Circle:
@@ -690,6 +715,7 @@ bool BuiltinCounterStyle::IsBullet() {
     default:
       return false;
   }
+#endif
 }
 
 static const char16_t gJapaneseNegative[] = {0x30de, 0x30a4, 0x30ca, 0x30b9,
@@ -831,6 +857,15 @@ SpeakAs BuiltinCounterStyle::GetSpeakAs() {
 
 /* virtual */
 bool BuiltinCounterStyle::UseNegativeSign() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isNone = mStyle == ListStyle::None;
+  const bool isBul = !isNone && (mStyle == ListStyle::Disc ||
+                                 mStyle == ListStyle::Circle ||
+                                 mStyle == ListStyle::Square ||
+                                 mStyle == ListStyle::DisclosureClosed ||
+                                 mStyle == ListStyle::DisclosureOpen);
+  return fb_gfx_cstm_builtin_use_neg_sign(isNone ? 1 : 0, isBul ? 1 : 0) != 0;
+#else
   switch (mStyle) {
     case ListStyle::None:
     case ListStyle::Disc:
@@ -842,6 +877,7 @@ bool BuiltinCounterStyle::UseNegativeSign() {
     default:
       return true;
   }
+#endif
 }
 
 /* virtual */
@@ -1198,6 +1234,13 @@ void CustomCounterStyle::GetSpokenCounterText(CounterValue aOrdinal,
 
 /* virtual */
 bool CustomCounterStyle::IsBullet() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isCyc = mSystem == StyleCounterSystem::Cyclic;
+  const bool isExt = !isCyc && mSystem == StyleCounterSystem::Extends;
+  const bool extBul = isExt && GetExtendsRoot()->IsBullet();
+  return fb_gfx_cstm_custom_is_bullet_gate(isCyc ? 1 : 0, isExt ? 1 : 0,
+                                           extBul ? 1 : 0) != 0;
+#else
   switch (mSystem) {
     case StyleCounterSystem::Cyclic:
       // Only use ::-moz-list-bullet for cyclic system
@@ -1207,6 +1250,7 @@ bool CustomCounterStyle::IsBullet() {
     default:
       return false;
   }
+#endif
 }
 
 /* virtual */
@@ -1306,10 +1350,17 @@ SpeakAs CustomCounterStyle::GetSpeakAs() {
 
 /* virtual */
 bool CustomCounterStyle::UseNegativeSign() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isExt = mSystem == StyleCounterSystem::Extends;
+  return fb_gfx_cstm_custom_use_neg_sign_gate(
+             isExt ? 1 : 0, isExt && GetExtendsRoot()->UseNegativeSign() ? 1 : 0,
+             !isExt && SystemUsesNegativeSign(mSystem) ? 1 : 0) != 0;
+#else
   if (mSystem == StyleCounterSystem::Extends) {
     return GetExtendsRoot()->UseNegativeSign();
   }
   return SystemUsesNegativeSign(mSystem);
+#endif
 }
 
 /* virtual */
@@ -1577,7 +1628,13 @@ void AnonymousCounterStyle::GetSuffix(nsAString& aResult) { aResult = ' '; }
 /* virtual */
 bool AnonymousCounterStyle::IsBullet() {
   // Only use ::-moz-list-bullet for cyclic system
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cstm_anon_is_bullet(mSymbolsType == StyleSymbolsType::Cyclic ? 1
+                                                                             : 0) !=
+         0;
+#else
   return mSymbolsType == StyleSymbolsType::Cyclic;
+#endif
 }
 
 /* virtual */

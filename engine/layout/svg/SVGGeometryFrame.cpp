@@ -1216,6 +1216,12 @@ WebRenderCommandsResult SVGGeometryFrame::CreateWebRenderCommands(
 }
 
 bool SVGGeometryFrame::HasCrispEdges() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const auto sr = StyleSVG()->mShapeRendering;
+  return fb_gfx_svgg2_has_crisp_edges(
+             sr == StyleShapeRendering::Optimizespeed ? 1 : 0,
+             sr == StyleShapeRendering::Crispedges ? 1 : 0) != 0;
+#else
   switch (StyleSVG()->mShapeRendering) {
     case StyleShapeRendering::Optimizespeed:
     case StyleShapeRendering::Crispedges:
@@ -1223,6 +1229,7 @@ bool SVGGeometryFrame::HasCrispEdges() const {
     default:
       return false;
   }
+#endif
 }
 
 // shape-rendering: crispEdges / optimizeSpeed disables anti-aliasing, the same

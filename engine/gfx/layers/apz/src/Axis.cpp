@@ -42,8 +42,14 @@ bool FuzzyEqualsCoordinate(CSSCoord aValue1, CSSCoord aValue2) {
 }
 
 bool FuzzyEqualsPoint(const CSSPoint& aValue1, const CSSPoint& aValue2) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool xEq = FuzzyEqualsCoordinate(aValue1.x, aValue2.x);
+  const bool yEq = xEq && FuzzyEqualsCoordinate(aValue1.y, aValue2.y);
+  return fb_gfx_apxa_fuzzy_equals_point(xEq ? 1 : 0, yEq ? 1 : 0) != 0;
+#else
   return FuzzyEqualsCoordinate(aValue1.x, aValue2.x) &&
          FuzzyEqualsCoordinate(aValue1.y, aValue2.y);
+#endif
 }
 
 Axis::Axis(AsyncPanZoomController* aAsyncPanZoomController)
@@ -260,7 +266,12 @@ bool Axis::IsOverscrollAnimationRunning() const {
 bool Axis::IsOverscrollAnimationAlive() const {
   // Unlike IsOverscrollAnimationRunning, check the position and the velocity to
   // be sure that the animation has started but hasn't yet finished.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_apxa_is_overscroll_anim_alive(mMSDModel.GetPosition(),
+                                              mMSDModel.GetVelocity()) != 0;
+#else
   return mMSDModel.GetPosition() != 0.0 || mMSDModel.GetVelocity() != 0.0;
+#endif
 }
 
 bool Axis::IsOverscrolled() const { return mOverscroll != 0.f; }
@@ -268,30 +279,52 @@ bool Axis::IsOverscrolled() const { return mOverscroll != 0.f; }
 bool Axis::IsScrolledToStart() const {
   const auto zoom = GetFrameMetrics().GetZoom();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool zZero = zoom == CSSToParentLayerScale(0);
+  const bool eq = !zZero && FuzzyEqualsCoordinate(GetOrigin() / zoom,
+                                                  GetPageStart() / zoom);
+  return fb_gfx_apxa_is_scrolled_to_start_gate(zZero ? 1 : 0, eq ? 1 : 0) != 0;
+#else
   if (zoom == CSSToParentLayerScale(0)) {
     return true;
   }
 
   return FuzzyEqualsCoordinate(GetOrigin() / zoom, GetPageStart() / zoom);
+#endif
 }
 
 bool Axis::IsScrolledToEnd() const {
   const auto zoom = GetFrameMetrics().GetZoom();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool zZero = zoom == CSSToParentLayerScale(0);
+  const bool eq = !zZero && FuzzyEqualsCoordinate(GetCompositionEnd() / zoom,
+                                                  GetPageEnd() / zoom);
+  return fb_gfx_apxa_is_scrolled_to_end_gate(zZero ? 1 : 0, eq ? 1 : 0) != 0;
+#else
   if (zoom == CSSToParentLayerScale(0)) {
     return true;
   }
 
   return FuzzyEqualsCoordinate(GetCompositionEnd() / zoom, GetPageEnd() / zoom);
+#endif
 }
 
 bool Axis::IsInInvalidOverscroll() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t sign = (mOverscroll > 0) ? 1 : ((mOverscroll < 0) ? -1 : 0);
+  const bool atEnd = (sign > 0) ? IsScrolledToEnd() : false;
+  const bool atStart = (sign < 0) ? IsScrolledToStart() : false;
+  return fb_gfx_apxa_is_in_invalid_overscroll(sign, atEnd ? 1 : 0,
+                                              atStart ? 1 : 0) != 0;
+#else
   if (mOverscroll > 0) {
     return !IsScrolledToEnd();
   } else if (mOverscroll < 0) {
     return !IsScrolledToStart();
   }
   return false;
+#endif
 }
 
 void Axis::ClearOverscroll() {
@@ -499,8 +532,14 @@ bool Axis::ScaleWillOverscrollBothSides(float aScale) const {
   const FrameMetrics& metrics = GetFrameMetrics();
   ParentLayerRect screenCompositionBounds =
       metrics.GetCompositionBounds() / ParentLayerToParentLayerScale(aScale);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_apxa_scale_will_overscroll_both(
+             GetRectLength(screenCompositionBounds), GetPageLength(),
+             COORDINATE_EPSILON) != 0;
+#else
   return GetRectLength(screenCompositionBounds) - GetPageLength() >
          COORDINATE_EPSILON;
+#endif
 }
 
 float Axis::DoGetVelocity() const {
@@ -523,15 +562,29 @@ const ScrollMetadata& Axis::GetScrollMetadata() const {
 bool Axis::OverscrollBehaviorAllowsHandoff() const {
   // Scroll handoff is a "non-local" overscroll behavior, so it's allowed
   // with "auto" and "chain" and disallowed with "contain" and "none".
+#ifdef MOZ_FIREBLOOD_GECKO
+  const auto ob = GetOverscrollBehavior();
+  return fb_gfx_apxa_overscroll_allows_handoff(
+             ob == StyleOverscrollBehavior::Auto ? 1 : 0,
+             ob == StyleOverscrollBehavior::Chain ? 1 : 0) != 0;
+#else
   return GetOverscrollBehavior() == StyleOverscrollBehavior::Auto ||
          GetOverscrollBehavior() == StyleOverscrollBehavior::Chain;
+#endif
 }
 
 bool Axis::OverscrollBehaviorAllowsOverscrollEffect() const {
   // An overscroll effect is a "local" overscroll behavior, so it's allowed
   // with "auto" and "contain" and disallowed with "chain" and "none".
+#ifdef MOZ_FIREBLOOD_GECKO
+  const auto ob = GetOverscrollBehavior();
+  return fb_gfx_apxa_overscroll_allows_effect(
+             ob == StyleOverscrollBehavior::Auto ? 1 : 0,
+             ob == StyleOverscrollBehavior::Contain ? 1 : 0) != 0;
+#else
   return GetOverscrollBehavior() == StyleOverscrollBehavior::Auto ||
          GetOverscrollBehavior() == StyleOverscrollBehavior::Contain;
+#endif
 }
 
 AxisX::AxisX(AsyncPanZoomController* aAsyncPanZoomController)
@@ -709,7 +762,12 @@ SideBits AxisY::ScrollableDirections() const {
 }
 
 bool AxisY::HasDynamicToolbar() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_apxa_has_dynamic_toolbar(
+             GetCompositionLengthWithoutDynamicToolbar().value) != 0;
+#else
   return GetCompositionLengthWithoutDynamicToolbar() != ParentLayerCoord(0);
+#endif
 }
 
 SideBits AxisY::ScrollableDirectionsWithDynamicToolbar(
@@ -738,11 +796,22 @@ SideBits AxisY::ScrollableDirectionsWithDynamicToolbar(
 }
 
 bool AxisY::CanVerticalScrollWithDynamicToolbar() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasTb = HasDynamicToolbar();
+  const bool canScr = !hasTb && CanScroll();
+  const bool greaterNoTb =
+      hasTb &&
+      mAsyncPanZoomController->FuzzyGreater(
+          GetPageLength(), GetCompositionLengthWithoutDynamicToolbar());
+  return fb_gfx_apxa_can_vscroll_dyn_toolbar(hasTb ? 1 : 0, canScr ? 1 : 0,
+                                             greaterNoTb ? 1 : 0) != 0;
+#else
   return !HasDynamicToolbar()
              ? CanScroll()
              : mAsyncPanZoomController->FuzzyGreater(
                    GetPageLength(),
                    GetCompositionLengthWithoutDynamicToolbar());
+#endif
 }
 
 StyleOverscrollBehavior AxisY::GetOverscrollBehavior() const {

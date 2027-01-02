@@ -411,9 +411,15 @@ bool gfxContext::ExportClip(ClipExporter& aExporter) const {
 // rendering sources
 
 bool gfxContext::GetDeviceColor(DeviceColor& aColorOut) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gfxc_has_pattern(mAzureState.pattern ? 1 : 0) != 0) {
+    return mAzureState.pattern->GetSolidColor(aColorOut);
+  }
+#else
   if (mAzureState.pattern) {
     return mAzureState.pattern->GetSolidColor(aColorOut);
   }
+#endif
 
   aColorOut = mAzureState.color;
   return true;

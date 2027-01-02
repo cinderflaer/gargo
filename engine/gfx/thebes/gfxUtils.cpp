@@ -347,7 +347,11 @@ static SamplingFilter ReduceResamplingFilter(SamplingFilter aSamplingFilter,
 static bool ShouldUseTempSurface(Rect aImageRect, Rect aNeededRect) {
   int repeatX = aNeededRect.width / aImageRect.width;
   int repeatY = aNeededRect.height / aImageRect.height;
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gfxu_should_use_temp_surface(repeatX, repeatY) != 0;
+#else
   return (repeatX >= 5) || (repeatY >= 5);
+#endif
 }
 
 static bool PrescaleAndTileDrawable(gfxDrawable* aDrawable,
@@ -1715,11 +1719,25 @@ void gfxUtils::RemoveShaderCacheFromDiskIfNecessary() {
 
 /* static */
 bool gfxUtils::DumpDisplayList() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool prefAll = StaticPrefs::layout_display_list_dump();
+  const bool prefParent =
+      !prefAll && StaticPrefs::layout_display_list_dump_parent();
+  const bool isParent = prefParent && XRE_IsParentProcess();
+  const bool prefContent =
+      !prefAll && !(prefParent && isParent) &&
+      StaticPrefs::layout_display_list_dump_content();
+  const bool isContent = prefContent && XRE_IsContentProcess();
+  return fb_gfx_gfxu_dump_display_list(prefAll ? 1 : 0, prefParent ? 1 : 0,
+                                       isParent ? 1 : 0, prefContent ? 1 : 0,
+                                       isContent ? 1 : 0) != 0;
+#else
   return StaticPrefs::layout_display_list_dump() ||
          (StaticPrefs::layout_display_list_dump_parent() &&
           XRE_IsParentProcess()) ||
          (StaticPrefs::layout_display_list_dump_content() &&
           XRE_IsContentProcess());
+#endif
 }
 
 MOZ_GLOBINIT FILE* gfxUtils::sDumpPaintFile = stderr;

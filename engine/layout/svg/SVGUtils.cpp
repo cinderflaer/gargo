@@ -104,8 +104,16 @@ bool SVGAutoRenderState::IsPaintingToWindow(DrawTarget* aDrawTarget) {
 // Unlike containers, leaf frames do not include GetPosition() in
 // GetCanvasTM().
 static bool FrameDoesNotIncludePositionInTM(const nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isGeom = aFrame->IsSVGGeometryFrame();
+  const bool isImg = !isGeom && aFrame->IsSVGImageFrame();
+  const bool inTxt = !isGeom && !isImg && aFrame->IsInSVGTextSubtree();
+  return fb_gfx_svgu2_frame_no_pos_in_tm(isGeom ? 1 : 0, isImg ? 1 : 0,
+                                         inTxt ? 1 : 0) != 0;
+#else
   return aFrame->IsSVGGeometryFrame() || aFrame->IsSVGImageFrame() ||
          aFrame->IsInSVGTextSubtree();
+#endif
 }
 
 nsRect SVGUtils::GetPostFilterInkOverflowRect(nsIFrame* aFrame,
@@ -212,7 +220,11 @@ bool SVGUtils::NeedsReflowSVG(const nsIFrame* aFrame) {
 
   // The flags we test here may change, hence why we have this separate
   // function.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_svgu2_needs_reflow_svg(aFrame->IsSubtreeDirty() ? 1 : 0) != 0;
+#else
   return aFrame->IsSubtreeDirty();
+#endif
 }
 
 Size SVGUtils::GetContextSize(const nsIFrame* aFrame) {
@@ -366,6 +378,16 @@ void SVGUtils::NotifyChildrenOfSVGChange(
 // ************************************************************
 
 float SVGUtils::ComputeOpacity(const nsIFrame* aFrame, bool aHandleOpacity) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!aHandleOpacity) {
+    return fb_gfx_svgu2_compute_opacity(0, 0, 0, 1.0f);
+  }
+  const auto* styleEffects = aFrame->StyleEffects();
+  const bool isOpaque = styleEffects->IsOpaque();
+  const bool canOpt = !isOpaque && SVGUtils::CanOptimizeOpacity(aFrame);
+  return fb_gfx_svgu2_compute_opacity(1, isOpaque ? 1 : 0, canOpt ? 1 : 0,
+                                      styleEffects->mOpacity);
+#else
   if (!aHandleOpacity) {
     return 1.0f;
   }
@@ -377,12 +399,21 @@ float SVGUtils::ComputeOpacity(const nsIFrame* aFrame, bool aHandleOpacity) {
   }
 
   return styleEffects->mOpacity;
+#endif
 }
 
 bool SVGUtils::UseWebRenderPaths() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool useSw = gfxVars::UseSoftwareWebRender();
+  return fb_gfx_svgu2_use_webrender_paths(
+             useSw ? 1 : 0,
+             useSw && StaticPrefs::gfx_webrender_paths_swgl() ? 1 : 0,
+             !useSw && StaticPrefs::gfx_webrender_paths() ? 1 : 0) != 0;
+#else
   return gfxVars::UseSoftwareWebRender()
              ? StaticPrefs::gfx_webrender_paths_swgl()
              : StaticPrefs::gfx_webrender_paths();
+#endif
 }
 
 SVGUtils::MaskUsage SVGUtils::DetermineMaskUsage(const nsIFrame* aFrame,

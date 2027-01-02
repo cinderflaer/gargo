@@ -679,12 +679,21 @@ void nsTableCellMap::RebuildConsideringRows(
 
 int32_t nsTableCellMap::GetNumCellsOriginatingInCol(int32_t aColIndex) const {
   int32_t colCount = mCols.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cmap_col_in_bounds(aColIndex, colCount) != 0) {
+    return mCols.ElementAt(aColIndex).mNumCellsOrig;
+  } else {
+    NS_ERROR("nsCellMap::GetNumCellsOriginatingInCol - bad col index");
+    return 0;
+  }
+#else
   if ((aColIndex >= 0) && (aColIndex < colCount)) {
     return mCols.ElementAt(aColIndex).mNumCellsOrig;
   } else {
     NS_ERROR("nsCellMap::GetNumCellsOriginatingInCol - bad col index");
     return 0;
   }
+#endif
 }
 
 #ifdef DEBUG
