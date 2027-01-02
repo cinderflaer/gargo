@@ -11,6 +11,9 @@
 #include "hasht.h"
 #include "mozpkix/pkixnss.h"
 #include "mozpkix/pkixutil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace ct {
@@ -150,9 +153,15 @@ Result DecodeInclusionProof(Input input, InclusionProofDataV2& output) {
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_ct_validate_inclusion_bounds(result.treeSize, result.leafIndex) != 1) {
+    return pkix::Result::ERROR_BAD_DER;
+  }
+#else
   if (result.leafIndex >= result.treeSize) {
     return pkix::Result::ERROR_BAD_DER;
   }
+#endif
 
   Input pathInput;
   rv = ReadVariableBytes<kInclusionPathLengthBytes>(reader, pathInput);

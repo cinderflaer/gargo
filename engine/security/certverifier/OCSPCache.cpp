@@ -28,6 +28,9 @@
 #include "mozpkix/pkixnss.h"
 #include "pk11pub.h"
 #include "secerr.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 extern mozilla::LazyLogModule gCertVerifierLog;
 
@@ -42,12 +45,18 @@ static SECStatus DigestLength(UniquePK11Context& context, uint32_t length) {
   // Restrict length to 2 bytes because it should be big enough for all
   // inputs this code will actually see and that it is well-defined and
   // type-size-independent.
+  unsigned char array[2];
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_ocsp_len_le16(length, &array[0], &array[1]) != 1) {
+    return SECFailure;
+  }
+#else
   if (length >= 65536) {
     return SECFailure;
   }
-  unsigned char array[2];
   array[0] = length & 255;
   array[1] = (length >> 8) & 255;
+#endif
 
   return PK11_DigestOp(context.get(), array, std::size(array));
 }

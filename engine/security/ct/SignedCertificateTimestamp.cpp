@@ -5,6 +5,9 @@
 #include "SignedCertificateTimestamp.h"
 
 #include "CTUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace ct {
@@ -13,6 +16,27 @@ pkix::Result SignedCertificateTimestamp::DecodeExtensions() {
   if (extensions.empty()) {
     return pkix::Success;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint8_t fbHasLeaf = 0;
+    uint64_t fbLeafIdx = 0;
+    const int32_t fbRc = fb_ct_decode_sct_extensions(
+        extensions.data(), static_cast<uint64_t>(extensions.size()),
+        &fbHasLeaf, &fbLeafIdx);
+    if (fbRc == 1) {
+      if (fbHasLeaf != 0) {
+        leafIndex.emplace(fbLeafIdx);
+      }
+      return pkix::Success;
+    }
+    if (fbRc == 0) {
+      return pkix::Result::ERROR_BAD_DER;
+    }
+    if (fbRc == 2) {
+      return pkix::Result::ERROR_EXTENSION_VALUE_INVALID;
+    }
+  }
+#endif
 
   // `extensions` is a sequence of Extension:
   //     struct {
@@ -80,8 +104,15 @@ void LogEntry::Reset() {
 bool DigitallySigned::SignatureParametersMatch(
     HashAlgorithm aHashAlgorithm,
     SignatureAlgorithm aSignatureAlgorithm) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_ct_sig_params_match(static_cast<uint8_t>(hashAlgorithm),
+                                static_cast<uint8_t>(signatureAlgorithm),
+                                static_cast<uint8_t>(aHashAlgorithm),
+                                static_cast<uint8_t>(aSignatureAlgorithm)) == 1;
+#else
   return (hashAlgorithm == aHashAlgorithm) &&
          (signatureAlgorithm == aSignatureAlgorithm);
+#endif
 }
 
 }  // namespace ct

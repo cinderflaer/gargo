@@ -11799,6 +11799,52 @@ int32_t fb_net_txt_is_space_u16(
 int32_t fb_net_txt_is_bidi_fmt_u16(
     uint16_t ch);
 
+/* Wave 48: Certificate Transparency (RFC 6962/bis) & OCSP Cache (Pure Blood) */
+uint64_t fb_ct_required_embedded_scts(
+    int64_t lifetime_secs);
+
+int32_t fb_ct_log_was_qualified(
+    uint8_t is_admissible,
+    uint64_t sct_ts,
+    uint64_t log_retire_ts,
+    uint64_t cert_issuance_ts);
+
+int32_t fb_ct_is_valid_hash_alg(
+    uint8_t val);
+
+int32_t fb_ct_is_valid_sig_alg(
+    uint8_t val);
+
+int32_t fb_ct_is_valid_sct_version(
+    uint8_t val);
+
+int32_t fb_ct_decode_sct_extensions(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_has_leaf,
+    uint64_t *out_leaf_idx);
+
+int32_t fb_ct_sig_params_match(
+    uint8_t h1,
+    uint8_t s1,
+    uint8_t h2,
+    uint8_t s2);
+
+int32_t fb_ct_buffer_eq(
+    const uint8_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *b_ptr,
+    uint64_t b_len);
+
+int32_t fb_ct_validate_inclusion_bounds(
+    uint64_t tree_size,
+    uint64_t leaf_index);
+
+int32_t fb_sec_ocsp_len_le16(
+    uint32_t len,
+    uint8_t *out_lo,
+    uint8_t *out_hi);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

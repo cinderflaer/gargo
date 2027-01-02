@@ -10,6 +10,9 @@
 
 #include "mozilla/Assertions.h"
 #include "mozpkix/Time.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace ct {
@@ -22,9 +25,14 @@ using namespace mozilla::pkix;
 MOZ_RUNINIT const Duration ONE_HUNDRED_AND_EIGHTY_DAYS =
     Duration(180 * Time::ONE_DAY_IN_SECONDS);
 size_t GetRequiredEmbeddedSctsCount(Duration certLifetime) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<size_t>(
+      fb_ct_required_embedded_scts(certLifetime.ToSeconds()));
+#else
   // pkix::Duration doesn't define operator<=, hence phrasing this comparison
   // in an awkward way
   return ONE_HUNDRED_AND_EIGHTY_DAYS < certLifetime ? 3 : 2;
+#endif
 }
 
 // Calculates the effective issuance time of connection's certificate using
@@ -54,6 +62,15 @@ uint64_t GetEffectiveCertIssuanceTime(const VerifiedSCTList& verifiedScts) {
 // makes sure the SCT is before the retirement timestamp.
 bool LogWasQualifiedForSct(const VerifiedSCT& verifiedSct,
                            uint64_t certIssuanceTime) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (verifiedSct.logState == CTLogState::Admissible ||
+      verifiedSct.logState == CTLogState::Retired) {
+    return fb_ct_log_was_qualified(
+               verifiedSct.logState == CTLogState::Admissible ? 1u : 0u,
+               verifiedSct.sct.timestamp, verifiedSct.logTimestamp,
+               certIssuanceTime) == 1;
+  }
+#endif
   switch (verifiedSct.logState) {
     case CTLogState::Admissible:
       return true;

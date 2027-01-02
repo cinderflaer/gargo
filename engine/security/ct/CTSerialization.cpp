@@ -9,6 +9,9 @@
 #include <type_traits>
 
 #include "CTUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace ct {
@@ -53,6 +56,13 @@ static Result ReadHashAlgorithm(Reader& in,
   }
   DigitallySigned::HashAlgorithm algo =
       static_cast<DigitallySigned::HashAlgorithm>(value);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (value <= 255u && fb_ct_is_valid_hash_alg(static_cast<uint8_t>(value)) == 1) {
+    out = algo;
+    return Success;
+  }
+  return Result::ERROR_BAD_DER;
+#else
   switch (algo) {
     case DigitallySigned::HashAlgorithm::None:
     case DigitallySigned::HashAlgorithm::MD5:
@@ -65,6 +75,7 @@ static Result ReadHashAlgorithm(Reader& in,
       return Success;
   }
   return Result::ERROR_BAD_DER;
+#endif
 }
 
 // Reads a serialized signature algorithm.
@@ -77,6 +88,13 @@ static Result ReadSignatureAlgorithm(Reader& in,
   }
   DigitallySigned::SignatureAlgorithm algo =
       static_cast<DigitallySigned::SignatureAlgorithm>(value);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (value <= 255u && fb_ct_is_valid_sig_alg(static_cast<uint8_t>(value)) == 1) {
+    out = algo;
+    return Success;
+  }
+  return Result::ERROR_BAD_DER;
+#else
   switch (algo) {
     case DigitallySigned::SignatureAlgorithm::Anonymous:
     case DigitallySigned::SignatureAlgorithm::RSA:
@@ -86,6 +104,7 @@ static Result ReadSignatureAlgorithm(Reader& in,
       return Success;
   }
   return Result::ERROR_BAD_DER;
+#endif
 }
 
 // Reads a serialized version enum.
@@ -98,12 +117,20 @@ static Result ReadVersion(Reader& in,
   }
   SignedCertificateTimestamp::Version version =
       static_cast<SignedCertificateTimestamp::Version>(value);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (value <= 255u && fb_ct_is_valid_sct_version(static_cast<uint8_t>(value)) == 1) {
+    out = version;
+    return Success;
+  }
+  return Result::ERROR_BAD_DER;
+#else
   switch (version) {
     case SignedCertificateTimestamp::Version::V1:
       out = version;
       return Success;
   }
   return Result::ERROR_BAD_DER;
+#endif
 }
 
 // Writes a TLS-encoded variable length unsigned integer to |output|.
