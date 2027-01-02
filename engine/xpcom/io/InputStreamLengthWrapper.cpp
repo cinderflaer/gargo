@@ -45,18 +45,30 @@ already_AddRefed<nsIInputStream> InputStreamLengthWrapper::MaybeWrap(
   MOZ_ASSERT(inputStream);
 
   nsCOMPtr<nsIInputStreamLength> length = do_QueryInterface(inputStream);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_islw_has_len_qi(length ? 1u : 0u) != 0u) {
+#else
   if (length) {
+#endif
     return inputStream.forget();
   }
 
   nsCOMPtr<nsIAsyncInputStreamLength> asyncLength =
       do_QueryInterface(inputStream);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_islw_has_async_len_qi(asyncLength ? 1u : 0u) != 0u) {
+#else
   if (asyncLength) {
+#endif
     return inputStream.forget();
   }
 
   nsCOMPtr<nsIAsyncInputStream> asyncStream = do_QueryInterface(inputStream);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_islw_has_async_qi(asyncStream ? 1u : 0u) == 0u) {
+#else
   if (!asyncStream) {
+#endif
     return inputStream.forget();
   }
 
@@ -90,7 +102,11 @@ InputStreamLengthWrapper::InputStreamLengthWrapper()
       mWeakSeekableInputStream(nullptr),
       mWeakTellableInputStream(nullptr),
       mWeakAsyncInputStream(nullptr),
+#ifdef MOZ_FIREBLOOD_GECKO
+      mLength(fb_xpcom_islw_init_len()),
+#else
       mLength(-1),
+#endif
       mMutex("InputStreamLengthWrapper::mMutex") {}
 
 InputStreamLengthWrapper::~InputStreamLengthWrapper() = default;
@@ -103,7 +119,15 @@ void InputStreamLengthWrapper::SetSourceStream(
 
   nsCOMPtr<nsICloneableInputStream> cloneableStream =
       do_QueryInterface(mInputStream);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_islw_same_id(
+          cloneableStream ? 1u : 0u,
+          (cloneableStream && SameCOMIdentity(mInputStream, cloneableStream))
+              ? 1u
+              : 0u) != 0u) {
+#else
   if (cloneableStream && SameCOMIdentity(mInputStream, cloneableStream)) {
+#endif
     mWeakCloneableInputStream = cloneableStream;
   }
 
@@ -199,7 +223,11 @@ InputStreamLengthWrapper::Clone(nsIInputStream** aResult) {
 
   nsCOMPtr<nsIInputStream> clonedStream;
   nsresult rv = mWeakCloneableInputStream->Clone(getter_AddRefs(clonedStream));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_islw_clone_failed(NS_FAILED(rv) ? 1u : 0u) != 0u)) {
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
     return rv;
   }
 
@@ -227,7 +255,12 @@ InputStreamLengthWrapper::AsyncWait(nsIInputStreamCallback* aCallback,
   NS_ENSURE_STATE(mInputStream);
   NS_ENSURE_STATE(mWeakAsyncInputStream);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  nsCOMPtr<nsIInputStreamCallback> callback =
+      fb_xpcom_islw_cb_is_null(aCallback ? 1u : 0u) != 0u ? nullptr : this;
+#else
   nsCOMPtr<nsIInputStreamCallback> callback = aCallback ? this : nullptr;
+#endif
   {
     MutexAutoLock lock(mMutex);
 
@@ -261,7 +294,11 @@ InputStreamLengthWrapper::OnInputStreamReady(nsIAsyncInputStream* aStream) {
   {
     MutexAutoLock lock(mMutex);
     // We have been canceled in the meanwhile.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_islw_has_cb(mAsyncWaitCallback ? 1u : 0u) == 0u) {
+#else
     if (!mAsyncWaitCallback) {
+#endif
       return NS_OK;
     }
 
@@ -318,7 +355,11 @@ bool InputStreamLengthWrapper::Deserialize(
 
   nsCOMPtr<nsIInputStream> stream =
       InputStreamHelper::DeserializeInputStream(params.stream());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_islw_deser_has_stream(stream ? 1u : 0u) == 0u) {
+#else
   if (!stream) {
+#endif
     NS_WARNING("Deserialize failed!");
     return false;
   }
@@ -327,7 +368,11 @@ bool InputStreamLengthWrapper::Deserialize(
 
   mLength = params.length();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_islw_is_deser_ok() != 0u;
+#else
   return true;
+#endif
 }
 
 // nsISeekableStream

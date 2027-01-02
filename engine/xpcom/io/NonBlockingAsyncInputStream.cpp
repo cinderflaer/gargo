@@ -102,12 +102,24 @@ NonBlockingAsyncInputStream::NonBlockingAsyncInputStream(
       mWeakSeekableInputStream(nullptr),
       mWeakTellableInputStream(nullptr),
       mLock("NonBlockingAsyncInputStream::mLock"),
+#ifdef MOZ_FIREBLOOD_GECKO
+      mClosed(fb_xpcom_nba2_init_closed() != 0u) {
+#else
       mClosed(false) {
+#endif
   MOZ_ASSERT(mInputStream);
 
   nsCOMPtr<nsICloneableInputStream> cloneableStream =
       do_QueryInterface(mInputStream);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_nba2_same_id(
+          cloneableStream ? 1u : 0u,
+          (cloneableStream && SameCOMIdentity(mInputStream, cloneableStream))
+              ? 1u
+              : 0u) != 0u) {
+#else
   if (cloneableStream && SameCOMIdentity(mInputStream, cloneableStream)) {
+#endif
     mWeakCloneableInputStream = cloneableStream;
   }
 
@@ -138,7 +150,11 @@ NonBlockingAsyncInputStream::Close() {
   {
     MutexAutoLock lock(mLock);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_nba2_is_closed(mClosed ? 1u : 0u) != 0u) {
+#else
     if (mClosed) {
+#endif
       // Here we could return NS_BASE_STREAM_CLOSED as well, but just to avoid
       // warning messages, let's make everybody happy with a NS_OK.
       return NS_OK;
@@ -154,7 +170,12 @@ NonBlockingAsyncInputStream::Close() {
     }
 
     // If we have a WaitClosureOnly runnable, it's time to use it.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_nba2_has_wait_closure(mWaitClosureOnly.isSome() ? 1u : 0u) !=
+        0u) {
+#else
     if (mWaitClosureOnly.isSome()) {
+#endif
       waitClosureOnlyRunnable = std::move(mWaitClosureOnly->mRunnable);
       waitClosureOnlyEventTarget = std::move(mWaitClosureOnly->mEventTarget);
 
@@ -165,8 +186,13 @@ NonBlockingAsyncInputStream::Close() {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_nba2_has_runnable(waitClosureOnlyRunnable ? 1u : 0u) != 0u) {
+    if (fb_xpcom_nba2_has_target(waitClosureOnlyEventTarget ? 1u : 0u) != 0u) {
+#else
   if (waitClosureOnlyRunnable) {
     if (waitClosureOnlyEventTarget) {
+#endif
       waitClosureOnlyEventTarget->Dispatch(waitClosureOnlyRunnable,
                                            NS_DISPATCH_NORMAL);
     } else {
@@ -253,7 +279,11 @@ NonBlockingAsyncInputStream::ReadSegments(nsWriteSegmentFun aWriter,
 
 NS_IMETHODIMP
 NonBlockingAsyncInputStream::IsNonBlocking(bool* aNonBlocking) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aNonBlocking = fb_xpcom_nba2_is_non_blocking() != 0u;
+#else
   *aNonBlocking = true;
+#endif
   return NS_OK;
 }
 
@@ -304,13 +334,21 @@ NonBlockingAsyncInputStream::AsyncWait(nsIInputStreamCallback* aCallback,
     mWaitClosureOnly.reset();
     mAsyncWaitCallback = nullptr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_nba2_has_cb(aCallback ? 1u : 0u) == 0u) {
+#else
     if (!aCallback) {
+#endif
       // Canceling previous callbacks, which is done above.
       return NS_OK;
     }
 
     // Maybe the stream is already closed.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_nba2_is_not_closed(mClosed ? 1u : 0u) != 0u) {
+#else
     if (!mClosed) {
+#endif
       uint64_t length = 0;
       nsresult rv = mInputStream->Available(&length);
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -341,7 +379,11 @@ NonBlockingAsyncInputStream::AsyncWait(nsIInputStreamCallback* aCallback,
 
   MOZ_ASSERT(runnable);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_nba2_dispatch_has_target(aEventTarget ? 1u : 0u) != 0u) {
+#else
   if (aEventTarget) {
+#endif
     return aEventTarget->Dispatch(runnable.forget());
   }
 

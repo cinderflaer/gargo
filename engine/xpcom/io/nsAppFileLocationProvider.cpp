@@ -195,7 +195,11 @@ nsAppFileLocationProvider::GetFile(const char* aProp, bool* aPersistent,
 }
 
 nsresult nsAppFileLocationProvider::CloneMozBinDirectory(nsIFile** aLocalFile) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_aflp_has_out(aLocalFile ? 1u : 0u) == 0u)) {
+#else
   if (NS_WARN_IF(!aLocalFile)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
   nsresult rv;
@@ -211,7 +215,11 @@ nsresult nsAppFileLocationProvider::CloneMozBinDirectory(nsIFile** aLocalFile) {
     // 2. If that doesn't work, set it to be the current process directory
     nsCOMPtr<nsIProperties> directoryService(
         do_GetService(NS_DIRECTORY_SERVICE_CONTRACTID, &rv));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_aflp_has_dir_svc_ok(NS_SUCCEEDED(rv) ? 1u : 0u) == 0u) {
+#else
     if (NS_FAILED(rv)) {
+#endif
       return rv;
     }
 
@@ -248,7 +256,11 @@ nsresult nsAppFileLocationProvider::CloneMozBinDirectory(nsIFile** aLocalFile) {
 //----------------------------------------------------------------------------------------
 nsresult nsAppFileLocationProvider::GetProductDirectory(nsIFile** aLocalFile,
                                                         bool aLocal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_aflp_prod_has_out(aLocalFile ? 1u : 0u) == 0u)) {
+#else
   if (NS_WARN_IF(!aLocalFile)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -303,7 +315,12 @@ nsresult nsAppFileLocationProvider::GetProductDirectory(nsIFile** aLocalFile,
     nsAutoCString productDir;
     nsAutoCString mozUserDir;
     mozUserDir = nsLiteralCString(MOZ_USER_DIR);
+#  ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_aflp_is_dot_char(static_cast<uint8_t>(mozUserDir.get()[0])) ==
+        0u) {
+#  else
     if (mozUserDir.get()[0] != '.') {
+#  endif
       productDir = "."_ns + DEFAULT_PRODUCT_DIR;
     } else {
       productDir = DEFAULT_PRODUCT_DIR;
@@ -321,7 +338,12 @@ nsresult nsAppFileLocationProvider::GetProductDirectory(nsIFile** aLocalFile,
   }
 
   rv = localDir->Exists(&exists);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_aflp_need_create_dir(NS_SUCCEEDED(rv) ? 1u : 0u,
+                                    exists ? 1u : 0u) != 0u) {
+#else
   if (NS_SUCCEEDED(rv) && !exists) {
+#endif
     rv = localDir->Create(nsIFile::DIRECTORY_TYPE, 0700);
   }
 
@@ -345,7 +367,11 @@ nsresult nsAppFileLocationProvider::GetProductDirectory(nsIFile** aLocalFile,
 //----------------------------------------------------------------------------------------
 nsresult nsAppFileLocationProvider::GetDefaultUserProfileRoot(
     nsIFile** aLocalFile, bool aLocal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_aflp_root_has_out(aLocalFile ? 1u : 0u) == 0u)) {
+#else
   if (NS_WARN_IF(!aLocalFile)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -396,26 +422,43 @@ class nsAppDirectoryEnumerator : public nsSimpleEnumerator {
   const nsID& DefaultInterface() override { return NS_GET_IID(nsIFile); }
 
   NS_IMETHOD HasMoreElements(bool* aResult) override {
+#ifdef MOZ_FIREBLOOD_GECKO
+    while (fb_xpcom_aflp_enum_loop_cont(mNext ? 1u : 0u,
+                                        *mCurrentKey ? 1u : 0u) != 0u) {
+#else
     while (!mNext && *mCurrentKey) {
+#endif
       bool dontCare;
       nsCOMPtr<nsIFile> testFile;
       (void)mProvider->GetFile(*mCurrentKey++, &dontCare,
                                getter_AddRefs(testFile));
       mNext = testFile;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    *aResult = fb_xpcom_aflp_has_next_elem(mNext ? 1u : 0u) != 0u;
+#else
     *aResult = mNext != nullptr;
+#endif
     return NS_OK;
   }
 
   NS_IMETHOD GetNext(nsISupports** aResult) override {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_aflp_getnext_has_out(aResult ? 1u : 0u) == 0u)) {
+#else
     if (NS_WARN_IF(!aResult)) {
+#endif
       return NS_ERROR_INVALID_ARG;
     }
     *aResult = nullptr;
 
     bool hasMore;
     HasMoreElements(&hasMore);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_aflp_getnext_has_more(hasMore ? 1u : 0u) == 0u) {
+#else
     if (!hasMore) {
+#endif
       return NS_ERROR_FAILURE;
     }
 

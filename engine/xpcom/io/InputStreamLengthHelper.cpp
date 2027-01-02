@@ -24,7 +24,11 @@ class AvailableEvent final : public Runnable {
       : Runnable("mozilla::AvailableEvent"),
         mStream(stream),
         mCallback(aCallback),
+#ifdef MOZ_FIREBLOOD_GECKO
+        mSize(fb_xpcom_islh_init_size()) {
+#else
         mSize(-1) {
+#endif
     mCallbackTarget = GetCurrentSerialEventTarget();
     MOZ_ASSERT(NS_IsMainThread());
   }
@@ -79,12 +83,21 @@ bool InputStreamLengthHelper::GetSyncLength(nsIInputStream* aStream,
 
   // Sync length access.
   nsCOMPtr<nsIInputStreamLength> streamLength = do_QueryInterface(aStream);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_islh_has_len_qi(streamLength ? 1u : 0u) != 0u) {
+    int64_t length = fb_xpcom_islh_err_size();
+    nsresult rv = streamLength->Length(&length);
+
+    // All good!
+    if (fb_xpcom_islh_is_ok(NS_SUCCEEDED(rv) ? 1u : 0u) != 0u) {
+#else
   if (streamLength) {
     int64_t length = -1;
     nsresult rv = streamLength->Length(&length);
 
     // All good!
     if (NS_SUCCEEDED(rv)) {
+#endif
       *aLength = length;
       return true;
     }
@@ -109,14 +122,22 @@ bool InputStreamLengthHelper::GetSyncLength(nsIInputStream* aStream,
 
   nsCOMPtr<nsIAsyncInputStreamLength> asyncStreamLength =
       do_QueryInterface(aStream);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_islh_has_async_len_qi(asyncStreamLength ? 1u : 0u) != 0u) {
+#else
   if (asyncStreamLength) {
+#endif
     // GetAsyncLength should be used.
     return false;
   }
 
   // We cannot calculate the length of an async stream.
   nsCOMPtr<nsIAsyncInputStream> asyncStream = do_QueryInterface(aStream);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_islh_has_async_qi(asyncStream ? 1u : 0u) != 0u) {
+#else
   if (asyncStream) {
+#endif
     return false;
   }
 
@@ -129,7 +150,11 @@ bool InputStreamLengthHelper::GetSyncLength(nsIInputStream* aStream,
       return true;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_islh_is_blocking(nonBlocking ? 1u : 0u) != 0u) {
+#else
     if (!nonBlocking) {
+#endif
       return false;
     }
   }
@@ -170,7 +195,12 @@ void InputStreamLengthHelper::GetAsyncLength(
     nsCOMPtr<nsIInputStreamLength> streamLength = do_QueryInterface(aStream);
     nsCOMPtr<nsIAsyncInputStreamLength> asyncStreamLength =
         do_QueryInterface(aStream);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_islh_need_bg_avail(streamLength ? 1u : 0u,
+                                    asyncStreamLength ? 1u : 0u) != 0u) {
+#else
     if (!streamLength && !asyncStreamLength) {
+#endif
       // We cannot calculate the length of an async stream. We must fix the
       // caller if this happens.
 #ifdef DEBUG
@@ -179,7 +209,13 @@ void InputStreamLengthHelper::GetAsyncLength(
 #endif
 
       bool nonBlocking = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_islh_is_blocking_ok(
+              NS_SUCCEEDED(aStream->IsNonBlocking(&nonBlocking)) ? 1u : 0u,
+              nonBlocking ? 1u : 0u) != 0u) {
+#else
       if (NS_SUCCEEDED(aStream->IsNonBlocking(&nonBlocking)) && !nonBlocking) {
+#endif
         nsCOMPtr<nsIEventTarget> target =
             do_GetService(NS_STREAMTRANSPORTSERVICE_CONTRACTID);
         MOZ_ASSERT(target);
@@ -258,7 +294,11 @@ InputStreamLengthHelper::Run() {
   // Fallback using available().
   uint64_t available = 0;
   nsresult rv = mStream->Available(&available);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_islh_failed_rv(NS_FAILED(rv) ? 1u : 0u) != 0u)) {
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
     ExecCallback(-1);
     return NS_OK;
   }
