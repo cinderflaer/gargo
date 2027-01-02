@@ -301,6 +301,22 @@ mozilla::Maybe<mozilla::CompactPair<uint32_t, uint32_t>> net_CoalesceDirs(
 #endif
 
   // start again, this time for real
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const size_t prefixLen = strcspn(path, "?#");
+    FbCoalesceResult fb{};
+    if (fb_url_collapse_dots_inplace(
+            reinterpret_cast<uint8_t*>(path), static_cast<uint64_t>(prefixLen),
+            &fb) == FB_OK &&
+        fb.prefix_len <= prefixLen) {
+      if (fb.prefix_len < prefixLen) {
+        memmove(path + fb.prefix_len, path + prefixLen,
+                strlen(path + prefixLen) + 1);
+      }
+      return Some(mozilla::MakeCompactPair(fb.last_slash, fb.end_of_basename));
+    }
+  }
+#endif
   fwdPtr = path;
   urlPtr = path;
 

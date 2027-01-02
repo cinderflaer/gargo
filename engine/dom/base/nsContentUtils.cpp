@@ -2469,6 +2469,16 @@ bool nsContentUtils::IsHTMLBlockLevelElement(nsIContent* aContent) {
 
 // static
 int32_t nsContentUtils::ParseLegacyFontSize(const nsAString& aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_http_parse_legacy_font_size_u16(
+        reinterpret_cast<const uint16_t*>(aValue.BeginReading()),
+        static_cast<uint64_t>(aValue.Length()));
+    if (fbRc >= 0) {
+      return fbRc;
+    }
+  }
+#endif
   nsAString::const_iterator iter, end;
   aValue.BeginReading(iter);
   aValue.EndReading(end);
@@ -5267,6 +5277,16 @@ static inline bool IsValidRestrictedContinuation(char16_t c) {
 // null/whitespace/>/'/'
 // 2. Starts with [:_>=0x80]: continuation must be [A-Za-z0-9-.:_>=0x80]
 bool nsContentUtils::IsValidElementLocalName(const nsAString& aName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_http_is_valid_element_local_name_u16(
+        reinterpret_cast<const uint16_t*>(aName.BeginReading()),
+        static_cast<uint64_t>(aName.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   if (aName.IsEmpty()) {
     return false;
   }
@@ -5303,6 +5323,16 @@ bool nsContentUtils::IsValidElementLocalName(const nsAString& aName) {
 // static
 // https://dom.spec.whatwg.org/#valid-attribute-local-name
 bool nsContentUtils::IsValidAttributeLocalName(const nsAString& aName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_http_is_valid_attr_local_name_u16(
+        reinterpret_cast<const uint16_t*>(aName.BeginReading()),
+        static_cast<uint64_t>(aName.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   if (aName.IsEmpty()) {
     return false;
   }

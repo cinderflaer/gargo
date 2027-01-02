@@ -21,6 +21,9 @@
 #include "nsNetCID.h"
 #include "nsString.h"
 #include "pk11pub.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 constexpr uint16_t DigestLength(uint16_t aAlgorithm) {
   if (aAlgorithm & (ALGO_SHA256 | ALGO_SHA256_SESS)) {
@@ -583,6 +586,34 @@ nsresult nsHttpDigestAuth::ParseChallenge(const nsACString& aChallenge,
     return NS_ERROR_INVALID_ARG;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    FbDigestChallenge fb{};
+    const uint64_t len = static_cast<uint64_t>(aChallenge.Length());
+    const int32_t fbRc = fb_http_digest_parse_challenge(
+        reinterpret_cast<const uint8_t*>(aChallenge.BeginReading()), len, &fb);
+    if (fbRc != FB_OK) {
+      return NS_ERROR_INVALID_ARG;
+    }
+    if (fb.realm_len > 0 && fb.realm_off + fb.realm_len <= len) {
+      realm.Assign(aChallenge.BeginReading() + fb.realm_off, fb.realm_len);
+    }
+    if (fb.domain_len > 0 && fb.domain_off + fb.domain_len <= len) {
+      domain.Assign(aChallenge.BeginReading() + fb.domain_off, fb.domain_len);
+    }
+    if (fb.nonce_len > 0 && fb.nonce_off + fb.nonce_len <= len) {
+      nonce.Assign(aChallenge.BeginReading() + fb.nonce_off, fb.nonce_len);
+    }
+    if (fb.opaque_len > 0 && fb.opaque_off + fb.opaque_len <= len) {
+      opaque.Assign(aChallenge.BeginReading() + fb.opaque_off, fb.opaque_len);
+    }
+    *stale = fb.stale != 0;
+    *algorithm = fb.algorithm;
+    *qop = fb.qop;
+    return NS_OK;
+  }
+#endif
+
   const char* challenge = aChallenge.BeginReading();
   const char* end = aChallenge.EndReading();
   const char* p = challenge + 6;  // first 6 characters are "Digest"
@@ -713,6 +744,29 @@ nsresult nsHttpDigestAuth::ParseChallenge(const nsACString& aChallenge,
 
 nsresult nsHttpDigestAuth::AppendQuotedString(const nsACString& value,
                                               nsACString& aHeaderLine) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const uint64_t vlen = static_cast<uint64_t>(value.Length());
+    if (vlen <= UINT64_MAX / 2 - 2) {
+      const uint64_t cap = vlen * 2 + 2;
+      nsAutoCString quoted;
+      if (quoted.SetLength(cap, mozilla::fallible)) {
+        uint64_t outLen = 0;
+        const int32_t fbRc = fb_http_digest_quote_string(
+            reinterpret_cast<const uint8_t*>(value.BeginReading()), vlen,
+            reinterpret_cast<uint8_t*>(quoted.BeginWriting()), cap, &outLen);
+        if (fbRc == 1 && outLen <= cap) {
+          quoted.SetLength(static_cast<nsCString::size_type>(outLen));
+          aHeaderLine.Append(quoted);
+          return NS_OK;
+        }
+        if (fbRc == 0) {
+          return NS_ERROR_FAILURE;
+        }
+      }
+    }
+  }
+#endif
   nsAutoCString quoted;
   nsACString::const_iterator s, e;
   value.BeginReading(s);
