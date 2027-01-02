@@ -174,7 +174,11 @@ nsresult HTMLEditor::InsertDroppedDataTransferAsAction(
 nsresult HTMLEditor::LoadHTML(const nsAString& aInputString) {
   MOZ_ASSERT(IsEditActionDataAvailable());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hdt2_hp_not_init(mInitSucceeded ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!mInitSucceeded)) {
+#endif
     return NS_ERROR_NOT_INITIALIZED;
   }
 
@@ -2714,7 +2718,11 @@ nsresult HTMLEditor::InsertFromDataTransfer(
   for (const uint32_t i : IntegerRange(types->Length())) {
     nsAutoString type;
     types->Item(i, type);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hdt2_ifdt_is_empty_type(type.IsEmpty() ? 1 : 0) != 0) {
+#else
     if (type.IsEmpty()) {
+#endif
       flavors.AppendElement(FlavorType::Unsupported);
       continue;
     }
@@ -2773,7 +2781,13 @@ nsresult HTMLEditor::InsertFromDataTransfer(
     // HTMLTransferablePreparer::AddDataFlavorsInBestOrder() too.
     const auto AppendIndexOf = [&](FlavorType aFlavorType) {
       const auto index = flavors.IndexOf(aFlavorType);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hdt2_ifdt_idx_valid(
+              static_cast<uint32_t>(index),
+              static_cast<uint32_t>(decltype(flavors)::NoIndex)) != 0) {
+#else
       if (index != decltype(flavors)::NoIndex) {
+#endif
         preferredIndices.AppendElement(index);
         return true;
       }
@@ -2784,14 +2798,26 @@ nsresult HTMLEditor::InsertFromDataTransfer(
       AppendIndexOf(FlavorType::HTML);
       AppendIndexOf(FlavorType::File);
       for (const uint32_t i : IntegerRange(flavors.Length())) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_hdt2_ifdt_is_img(
+                flavors[i] == FlavorType::Image ? 1 : 0) != 0) {
+#else
         if (flavors[i] == FlavorType::Image) {
+#endif
           preferredIndices.AppendElement(i);
         }
       }
     }
     for (const uint32_t i : IntegerRange(flavors.Length())) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hdt2_ifdt_is_fallback_txt(
+              flavors[i] == FlavorType::URLData ? 1 : 0,
+              flavors[i] == FlavorType::Text ? 1 : 0,
+              flavors[i] == FlavorType::MozTextInternal ? 1 : 0) != 0) {
+#else
       if (flavors[i] == FlavorType::URLData || flavors[i] == FlavorType::Text ||
           flavors[i] == FlavorType::MozTextInternal) {
+#endif
         preferredIndices.AppendElement(i);
         // We won't fallback to the others once we reach these types.
         break;
@@ -2843,7 +2869,12 @@ nsresult HTMLEditor::InsertFromDataTransfer(
 
         nsresult rv = ParseCFHTML(cfhtml, getter_Copies(cffragment),
                                   getter_Copies(cfcontext));
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_hdt2_ifdt_cf_bad(NS_SUCCEEDED(rv) ? 1 : 0,
+                                       cffragment.IsEmpty() ? 1 : 0) != 0) {
+#else
         if (NS_FAILED(rv) || cffragment.IsEmpty()) {
+#endif
           continue;
         }
         if (types->Contains(NS_LITERAL_STRING_FROM_CSTRING(kHTMLContext))) {
@@ -2901,7 +2932,12 @@ nsresult HTMLEditor::InsertFromDataTransfer(
         return rv;
       }
       case FlavorType::URLData:
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_hdt2_ifdt_url_editable(
+                IsStyleEditable(&aEditingHost) ? 1 : 0) != 0) {
+#else
         if (IsStyleEditable(&aEditingHost)) {
+#endif
           const nsDependentString kUTF16URLDataMime(u"text/x-moz-url-data");
           MOZ_ASSERT(kUTF16URLDataMime.EqualsLiteral(kURLDataMime));
           // Handle URL data before text so HTML editors insert a link here.
@@ -2940,7 +2976,11 @@ nsresult HTMLEditor::InsertFromDataTransfer(
 nsresult HTMLEditor::InsertURLAsLinkInternal(
     const nsAString& aURL, const EditorDOMPoint& aPointToInsert,
     DeleteSelectedContent aDeleteSelectedContent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hdt2_iurl_empty(aURL.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (aURL.IsEmpty()) {
+#endif
     return NS_OK;
   }
   if (NS_WARN_IF(!aPointToInsert.IsSet())) {
@@ -3002,8 +3042,15 @@ HTMLEditor::DataTransferOrClipboardHasPrivateHTMLFlavor(
   NS_WARNING_ASSERTION(NS_SUCCEEDED(rv),
                        "nsIClipboard::HasDataMatchingFlavors(nsIClipboard::"
                        "kGlobalClipboard) failed");
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_hdt2_dthp_has_priv(NS_SUCCEEDED(rv) ? 1 : 0,
+                                      hasPrivateHTMLFlavor ? 1 : 0) != 0
+             ? HavePrivateHTMLFlavor::Yes
+             : HavePrivateHTMLFlavor::No;
+#else
   return NS_SUCCEEDED(rv) && hasPrivateHTMLFlavor ? HavePrivateHTMLFlavor::Yes
                                                   : HavePrivateHTMLFlavor::No;
+#endif
 }
 
 nsresult HTMLEditor::HandlePaste(AutoEditActionDataSetter& aEditActionData,
@@ -3032,7 +3079,11 @@ nsresult HTMLEditor::PasteInternal(nsIClipboard::ClipboardType aClipboardType,
                                    const Element& aEditingHost) {
   MOZ_ASSERT(IsEditActionDataAvailable());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(fb_widget_hdt2_pi_not_mod(IsModifiable() ? 1 : 0) != 0)) {
+#else
   if (MOZ_UNLIKELY(!IsModifiable())) {
+#endif
     return NS_OK;
   }
 
@@ -3092,7 +3143,12 @@ nsresult HTMLEditor::PasteInternal(nsIClipboard::ClipboardType aClipboardType,
     nsCOMPtr<nsISupports> contextDataObj;
     rv = contextTransferable->GetTransferData(kHTMLContext,
                                               getter_AddRefs(contextDataObj));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hdt2_pi_ctx_ok(NS_SUCCEEDED(rv) ? 1 : 0,
+                                 contextDataObj != nullptr ? 1 : 0) != 0) {
+#else
     if (NS_SUCCEEDED(rv) && contextDataObj) {
+#endif
       if (nsCOMPtr<nsISupportsString> str = do_QueryInterface(contextDataObj)) {
         DebugOnly<nsresult> rvIgnored = str->GetData(contextStr);
         NS_WARNING_ASSERTION(
@@ -3122,7 +3178,12 @@ nsresult HTMLEditor::PasteInternal(nsIClipboard::ClipboardType aClipboardType,
     nsCOMPtr<nsISupports> infoDataObj;
     rv = infoTransferable->GetTransferData(kHTMLInfo,
                                            getter_AddRefs(infoDataObj));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hdt2_pi_info_ok(NS_SUCCEEDED(rv) ? 1 : 0,
+                                  infoDataObj != nullptr ? 1 : 0) != 0) {
+#else
     if (NS_SUCCEEDED(rv) && infoDataObj) {
+#endif
       if (nsCOMPtr<nsISupportsString> str = do_QueryInterface(infoDataObj)) {
         DebugOnly<nsresult> rvIgnored = str->GetData(infoStr);
         NS_WARNING_ASSERTION(
@@ -3169,7 +3230,12 @@ nsresult HTMLEditor::HandlePasteTransferable(
   }
 
   RefPtr<DataTransfer> dataTransfer = GetInputEventDataTransfer();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hdt2_hpt_use_dt(dataTransfer->HasFile() ? 1 : 0,
+                                dataTransfer->MozItemCount()) != 0) {
+#else
   if (dataTransfer->HasFile() && dataTransfer->MozItemCount() > 0) {
+#endif
     // Now aTransferable has moved to DataTransfer. Use DataTransfer.
     AutoPlaceholderBatch treatAsOneTransaction(
         *this, ScrollSelectionIntoView::Yes, __FUNCTION__);
@@ -3219,7 +3285,11 @@ nsresult HTMLEditor::HandlePasteNoFormatting(
   }
   NS_WARNING_ASSERTION(NS_SUCCEEDED(rv),
                        "EditorBase::CommitComposition() failed, but ignored");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(fb_widget_hdt2_hpnf_not_mod(IsModifiable() ? 1 : 0) != 0)) {
+#else
   if (MOZ_UNLIKELY(!IsModifiable())) {
+#endif
     return NS_OK;
   }
 
@@ -3260,6 +3330,18 @@ static const char* textHtmlEditorFlavors[] = {
     kJPGImageMime, kPNGImageMime, kGIFImageMime};
 
 bool HTMLEditor::CanPaste(nsIClipboard::ClipboardType aClipboardType) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_widget_hdt2_cp_uncond_or_ro(
+      AreClipboardCommandsUnconditionallyEnabled() ? 1 : 0,
+      IsModifiable() ? 1 : 0)) {
+    case 1:
+      return true;
+    case 0:
+      return false;
+    default:
+      break;
+  }
+#else
   if (AreClipboardCommandsUnconditionallyEnabled()) {
     return true;
   }
@@ -3268,6 +3350,7 @@ bool HTMLEditor::CanPaste(nsIClipboard::ClipboardType aClipboardType) const {
   if (!IsModifiable()) {
     return false;
   }
+#endif
 
   const RefPtr<Element> editingHost =
       ComputeEditingHost(LimitInBodyElement::No);
@@ -3292,7 +3375,12 @@ bool HTMLEditor::CanPaste(nsIClipboard::ClipboardType aClipboardType) const {
                                                     &haveFlavors);
     NS_WARNING_ASSERTION(NS_SUCCEEDED(rv),
                          "nsIClipboard::HasDataMatchingFlavors() failed");
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_hdt2_cp_plain_ok(NS_SUCCEEDED(rv) ? 1 : 0,
+                                      haveFlavors ? 1 : 0) != 0;
+#else
     return NS_SUCCEEDED(rv) && haveFlavors;
+#endif
   }
 
   AutoTArray<nsCString, std::size(textHtmlEditorFlavors)> flavors;
@@ -3301,7 +3389,12 @@ bool HTMLEditor::CanPaste(nsIClipboard::ClipboardType aClipboardType) const {
   rv = clipboard->HasDataMatchingFlavors(flavors, aClipboardType, &haveFlavors);
   NS_WARNING_ASSERTION(NS_SUCCEEDED(rv),
                        "nsIClipboard::HasDataMatchingFlavors() failed");
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_hdt2_cp_html_ok(NS_SUCCEEDED(rv) ? 1 : 0,
+                                   haveFlavors ? 1 : 0) != 0;
+#else
   return NS_SUCCEEDED(rv) && haveFlavors;
+#endif
 }
 
 bool HTMLEditor::CanPasteTransferable(nsITransferable* aTransferable) {
@@ -3317,7 +3410,11 @@ bool HTMLEditor::CanPasteTransferable(nsITransferable* aTransferable) {
   }
 
   // If |aTransferable| is null, assume that a paste will succeed.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hdt2_cpt_null_ok(aTransferable != nullptr ? 1 : 0) != 0) {
+#else
   if (!aTransferable) {
+#endif
     return true;
   }
 
@@ -3338,7 +3435,12 @@ bool HTMLEditor::CanPasteTransferable(nsITransferable* aTransferable) {
     nsCOMPtr<nsISupports> data;
     nsresult rv =
         aTransferable->GetTransferData(*flavors, getter_AddRefs(data));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hdt2_cpt_found(NS_SUCCEEDED(rv) ? 1 : 0,
+                                 data != nullptr ? 1 : 0) != 0) {
+#else
     if (NS_SUCCEEDED(rv) && data) {
+#endif
       return true;
     }
   }
@@ -3370,7 +3472,11 @@ nsresult HTMLEditor::HandlePasteAsQuotation(
     return NS_ERROR_FAILURE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hdt2_hpq_not_style(IsStyleEditable(editingHost) ? 1 : 0) != 0) {
+#else
   if (!IsStyleEditable(editingHost)) {
+#endif
     nsresult rv =
         PasteAsPlaintextQuotation(aClipboardType, aDataTransfer, *editingHost);
     NS_WARNING_ASSERTION(NS_SUCCEEDED(rv),
@@ -3415,7 +3521,13 @@ nsresult HTMLEditor::HandlePasteAsQuotation(
                        "EditorBase::EnsureNoPaddingBRElementForEmptyEditor() "
                        "failed, but ignored");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hdt2_hpq_ensure_caret(NS_SUCCEEDED(rv) ? 1 : 0,
+                                      SelectionRef().IsCollapsed() ? 1 : 0) !=
+      0) {
+#else
   if (NS_SUCCEEDED(rv) && SelectionRef().IsCollapsed()) {
+#endif
     nsresult rv = EnsureCaretNotAfterInvisibleBRElement(*editingHost);
     if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
       return NS_ERROR_EDITOR_DESTROYED;
@@ -3455,8 +3567,14 @@ nsresult HTMLEditor::HandlePasteAsQuotation(
                         .get());
                 return NS_OK;
               });
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(fb_widget_hdt2_hpq_bad_bq(
+          blockquoteElementOrError.isErr() ? 1 : 0,
+          NS_WARN_IF(Destroyed()) ? 1 : 0) != 0)) {
+#else
   if (MOZ_UNLIKELY(blockquoteElementOrError.isErr()) ||
       NS_WARN_IF(Destroyed())) {
+#endif
     NS_WARNING(
         "HTMLEditor::DeleteSelectionAndCreateElement(nsGkAtoms::blockquote) "
         "failed");
@@ -3527,7 +3645,12 @@ nsresult HTMLEditor::PasteAsPlaintextQuotation(
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hdt2_papq_not_text(flavor.EqualsLiteral(kTextMime) ? 1 : 0) !=
+      0) {
+#else
   if (!flavor.EqualsLiteral(kTextMime)) {
+#endif
     return NS_OK;
   }
 
@@ -3573,8 +3696,16 @@ nsresult HTMLEditor::InsertWithQuotationsAsSubAction(
 
   // It's best to put a blank line after the quoted text so that mails
   // written without thinking won't be so ugly.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hdt2_iwq_add_nl(
+          !aQuotedText.IsEmpty() ? 1 : 0,
+          !aQuotedText.IsEmpty() && aQuotedText.Last() == HTMLEditUtils::kNewLine
+              ? 1
+              : 0) != 0) {
+#else
   if (!aQuotedText.IsEmpty() &&
       (aQuotedText.Last() != HTMLEditUtils::kNewLine)) {
+#endif
     quotedStuff.Append(HTMLEditUtils::kNewLine);
   }
 
@@ -3596,7 +3727,13 @@ nsresult HTMLEditor::InsertWithQuotationsAsSubAction(
                        "EditorBase::EnsureNoPaddingBRElementForEmptyEditor() "
                        "failed, but ignored");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hdt2_iwq_ensure_caret(NS_SUCCEEDED(rv) ? 1 : 0,
+                                      SelectionRef().IsCollapsed() ? 1 : 0) !=
+      0) {
+#else
   if (NS_SUCCEEDED(rv) && SelectionRef().IsCollapsed()) {
+#endif
     nsresult rv = EnsureCaretNotAfterInvisibleBRElement(*editingHost);
     if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
       return NS_ERROR_EDITOR_DESTROYED;
@@ -3632,7 +3769,11 @@ NS_IMETHODIMP HTMLEditor::InsertTextWithQuotations(
                          "CanHandleAndMaybeDispatchBeforeInputEvent(), failed");
     return EditorBase::ToGenericNSResult(rv);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hdt2_itwq_empty(aStringToInsert.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (aStringToInsert.IsEmpty()) {
+#endif
     return NS_OK;
   }
 
@@ -3662,7 +3803,12 @@ nsresult HTMLEditor::InsertTextWithQuotationsInternal(
   // Whenever the quotedness changes (or we reach the string's end)
   // we will insert the hunk all at once, quoted or non.
   static const char16_t cite('>');
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool curHunkIsQuoted =
+      fb_widget_hdt2_itwq_is_cite(aStringToInsert.First()) != 0;
+#else
   bool curHunkIsQuoted = (aStringToInsert.First() == cite);
+#endif
 
   nsAString::const_iterator hunkStart, strEnd;
   aStringToInsert.BeginReading(hunkStart);
@@ -3698,7 +3844,12 @@ nsresult HTMLEditor::InsertTextWithQuotationsInternal(
         ++lineStart;
       }
       quoted = (*lineStart == cite);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hdt2_itwq_state_eq(quoted ? 1 : 0,
+                                       curHunkIsQuoted ? 1 : 0) != 0) {
+#else
       if (quoted == curHunkIsQuoted) {
+#endif
         continue;
       }
       // else we're changing state, so we need to insert
@@ -3759,7 +3910,11 @@ nsresult HTMLEditor::InsertAsQuotation(const nsAString& aQuotedText,
     return NS_ERROR_FAILURE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hdt2_iaq_not_style(IsStyleEditable(editingHost) ? 1 : 0) != 0) {
+#else
   if (!IsStyleEditable(editingHost)) {
+#endif
     AutoEditActionDataSetter editActionData(*this, EditAction::eInsertText);
     MOZ_ASSERT(!aQuotedText.IsVoid());
     editActionData.SetData(aQuotedText);
@@ -3843,7 +3998,13 @@ nsresult HTMLEditor::InsertAsPlaintextQuotation(const nsAString& aQuotedText,
                        "EditorBase::EnsureNoPaddingBRElementForEmptyEditor() "
                        "failed, but ignored");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hdt2_ipq_ensure_caret(NS_SUCCEEDED(rv) ? 1 : 0,
+                                      SelectionRef().IsCollapsed() ? 1 : 0) !=
+      0) {
+#else
   if (NS_SUCCEEDED(rv) && SelectionRef().IsCollapsed()) {
+#endif
     nsresult rv = EnsureCaretNotAfterInvisibleBRElement(aEditingHost);
     if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
       return NS_ERROR_EDITOR_DESTROYED;
@@ -3863,7 +4024,13 @@ nsresult HTMLEditor::InsertAsPlaintextQuotation(const nsAString& aQuotedText,
   }
 
   RefPtr<Element> containerSpanElement;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hdt2_ipq_use_span(
+          IsPlaintextMailComposer() ? 1 : 0,
+          IsStyleEditable(&aEditingHost) ? 1 : 0) != 0) {
+#else
   if (IsPlaintextMailComposer() || IsStyleEditable(&aEditingHost)) {
+#endif
     // Wrap the inserted quote in a <span> so we can distinguish it. If we're
     // inserting into the <body>, we use a <span> which is displayed as a block
     // and sized to the screen using 98 viewport width units.
@@ -4014,25 +4181,40 @@ NS_IMETHODIMP HTMLEditor::Rewrap(bool aRespectNewlines) {
   }
 
   // Rewrap makes no sense if there's no wrap column; default to 72.
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t wrapWidth = fb_widget_hdt2_rw_default_width(WrapWidth());
+#else
   int32_t wrapWidth = WrapWidth();
   if (wrapWidth <= 0) {
     wrapWidth = 72;
   }
+#endif
 
   nsAutoString current;
   const bool isCollapsed = SelectionRef().IsCollapsed();
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t flags = fb_widget_hdt2_rw_sel_flags(
+      nsIDocumentEncoder::OutputFormatted |
+          nsIDocumentEncoder::OutputLFLineBreak,
+      isCollapsed ? 1 : 0, nsIDocumentEncoder::OutputSelectionOnly);
+#else
   uint32_t flags = nsIDocumentEncoder::OutputFormatted |
                    nsIDocumentEncoder::OutputLFLineBreak;
   if (!isCollapsed) {
     flags |= nsIDocumentEncoder::OutputSelectionOnly;
   }
+#endif
   rv = ComputeValueInternal(u"text/plain"_ns, flags, current);
   if (NS_FAILED(rv)) {
     NS_WARNING("EditorBase::ComputeValueInternal(text/plain) failed");
     return EditorBase::ToGenericNSResult(rv);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hdt2_rw_cur_empty(current.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (current.IsEmpty()) {
+#endif
     return NS_OK;
   }
 
@@ -4042,7 +4224,11 @@ NS_IMETHODIMP HTMLEditor::Rewrap(bool aRespectNewlines) {
   InternetCiter::Rewrap(current, wrapWidth, firstLineOffset, aRespectNewlines,
                         wrapped);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hdt2_rw_wrap_empty(wrapped.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (wrapped.IsEmpty()) {
+#endif
     return NS_OK;
   }
 
@@ -4075,7 +4261,12 @@ NS_IMETHODIMP HTMLEditor::InsertAsCitedQuotation(const nsAString& aQuotedText,
   }
 
   // Don't let anyone insert HTML when we're in plaintext mode.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hdt2_iacq_not_style(IsStyleEditable(editingHost) ? 1 : 0) !=
+      0) {
+#else
   if (!IsStyleEditable(editingHost)) {
+#endif
     NS_ASSERTION(
         !aInsertHTML,
         "InsertAsCitedQuotation: trying to insert html into plaintext editor");
@@ -4155,7 +4346,13 @@ nsresult HTMLEditor::InsertAsCitedQuotationInternal(
                        "EditorBase::EnsureNoPaddingBRElementForEmptyEditor() "
                        "failed, but ignored");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hdt2_icq_ensure_caret(NS_SUCCEEDED(rv) ? 1 : 0,
+                                      SelectionRef().IsCollapsed() ? 1 : 0) !=
+      0) {
+#else
   if (NS_SUCCEEDED(rv) && SelectionRef().IsCollapsed()) {
+#endif
     nsresult rv = EnsureCaretNotAfterInvisibleBRElement(aEditingHost);
     if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
       return NS_ERROR_EDITOR_DESTROYED;
@@ -4191,7 +4388,11 @@ nsresult HTMLEditor::InsertAsCitedQuotationInternal(
                     "but ignored",
                     aBlockquoteElement.IsInComposedDoc() ? "true" : "false")
                     .get());
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_widget_hdt2_icq_has_cite(aCitation.IsEmpty() ? 1 : 0) != 0) {
+#else
             if (!aCitation.IsEmpty()) {
+#endif
               DebugOnly<nsresult> rvIgnored = aBlockquoteElement.SetAttr(
                   kNameSpaceID_None, nsGkAtoms::cite, aCitation,
                   aBlockquoteElement.IsInComposedDoc(), IsKnownNewAttr::Yes);
@@ -4205,8 +4406,14 @@ nsresult HTMLEditor::InsertAsCitedQuotationInternal(
             }
             return NS_OK;
           });
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(fb_widget_hdt2_icq_bad_bq(
+          blockquoteElementOrError.isErr() ? 1 : 0,
+          NS_WARN_IF(Destroyed()) ? 1 : 0) != 0)) {
+#else
   if (MOZ_UNLIKELY(blockquoteElementOrError.isErr() ||
                    NS_WARN_IF(Destroyed()))) {
+#endif
     NS_WARNING(
         "HTMLEditor::DeleteSelectionAndCreateElement(nsGkAtoms::blockquote) "
         "failed");
@@ -4337,7 +4544,11 @@ void HTMLEditor::HTMLWithContextInserter::FragmentFromPasteCreator::
     // TODO: Perhaps, we should delete <table>s if they have no <td>/<th>
     //       element, or something other elements which must have specific
     //       children but they don't.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hdt2_rm_inc_desc(isEmptyNodeShouldNotInserted ? 1 : 0) != 0) {
+#else
     if (isEmptyNodeShouldNotInserted) {
+#endif
       nsIContent* nextChild = child->GetNextSibling();
       OwningNonNull<nsIContent> removingChild(*child);
       removingChild->Remove();
@@ -4381,7 +4592,11 @@ bool HTMLEditor::HTMLWithContextInserter::FragmentFromPasteCreator::
   if (!firstChild) {
     // If the current result is nullptr, then aStart is a leaf, and is the
     // fallback result.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hdt2_ftn_fallback(aResult != nullptr ? 1 : 0) != 0) {
+#else
     if (!aResult) {
+#endif
       aResult = &aStart;
     }
     return false;
@@ -4455,9 +4670,18 @@ nsresult HTMLEditor::HTMLWithContextInserter::CreateDOMFragmentFromPaste(
     nsCOMPtr<nsINode>* aOutStartNode, nsCOMPtr<nsINode>* aOutEndNode,
     uint32_t* aOutStartOffset, uint32_t* aOutEndOffset,
     SafeToInsertData aSafeToInsertData) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hdt2_cdf_bad_out(
+                     aOutFragNode != nullptr ? 1 : 0,
+                     aOutStartNode != nullptr ? 1 : 0,
+                     aOutEndNode != nullptr ? 1 : 0,
+                     aOutStartOffset != nullptr ? 1 : 0,
+                     aOutEndOffset != nullptr ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!aOutFragNode) || NS_WARN_IF(!aOutStartNode) ||
       NS_WARN_IF(!aOutEndNode) || NS_WARN_IF(!aOutStartOffset) ||
       NS_WARN_IF(!aOutEndOffset)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -4489,9 +4713,18 @@ nsAtom* HTMLEditor::HTMLWithContextInserter::FragmentFromPasteCreator::
   nsAtom* contextLocalNameAtom =
       aParentContentOfPastedHTMLInContext->NodeInfo()->NameAtom();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_hdt2_dcln_is_html(
+             aParentContentOfPastedHTMLInContext->IsHTMLElement(nsGkAtoms::html)
+                 ? 1
+                 : 0) != 0
+             ? nsGkAtoms::body
+             : contextLocalNameAtom;
+#else
   return (aParentContentOfPastedHTMLInContext->IsHTMLElement(nsGkAtoms::html))
              ? nsGkAtoms::body
              : contextLocalNameAtom;
+#endif
 }
 
 // static
@@ -4722,8 +4955,15 @@ nsresult HTMLEditor::HTMLWithContextInserter::FragmentFromPasteCreator::
                                        nsCOMPtr<nsINode>* aOutEndNode) {
   int32_t sep = aInfoStr.FindChar((char16_t)',');
   nsAutoString numstr1(Substring(aInfoStr, 0, sep));
+#ifdef MOZ_FIREBLOOD_GECKO
+  nsAutoString numstr2(
+      Substring(aInfoStr, fb_widget_hdt2_msae_start_idx(sep),
+                fb_widget_hdt2_msae_rem_len(
+                    static_cast<int32_t>(aInfoStr.Length()), sep)));
+#else
   nsAutoString numstr2(
       Substring(aInfoStr, sep + 1, aInfoStr.Length() - (sep + 1)));
+#endif
 
   // Move the start and end children.
   nsresult rvIgnored;
@@ -4775,7 +5015,12 @@ nsresult HTMLEditor::HTMLWithContextInserter::FragmentParser::ParseFragment(
       mozilla::Nothing());
   NS_WARNING_ASSERTION(NS_SUCCEEDED(rv),
                        "nsContentUtils::ParseFragmentHTML() failed");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hdt2_pf_unsafe(
+          aSafeToInsertData == SafeToInsertData::No ? 1 : 0) != 0) {
+#else
   if (aSafeToInsertData == SafeToInsertData::No) {
+#endif
     nsTreeSanitizer sanitizer(aContextLocalName
                                   ? nsIParserUtils::SanitizerAllowStyle
                                   : nsIParserUtils::SanitizerAllowComments);
@@ -4829,8 +5074,14 @@ void HTMLEditor::AutoHTMLFragmentBoundariesFixer::
         nsTArray<OwningNonNull<Element>>& aOutArrayOfListAndTableElements) {
   for (Element* element = aContent.GetAsElementOrParentElement(); element;
        element = element->GetParentElement()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hdt2_col_tbl_list(
+            HTMLEditUtils::IsListElement(*element) ? 1 : 0,
+            element->IsHTMLElement(nsGkAtoms::table) ? 1 : 0) != 0) {
+#else
     if (HTMLEditUtils::IsListElement(*element) ||
         element->IsHTMLElement(nsGkAtoms::table)) {
+#endif
       aOutArrayOfListAndTableElements.AppendElement(*element);
     }
   }
@@ -4918,8 +5169,15 @@ HTMLEditor::AutoHTMLFragmentBoundariesFixer::FindReplaceableTableElement(
   for (Element* element =
            aContentMaybeInTableElement.GetAsElementOrParentElement();
        element; element = element->GetParentElement()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hdt2_frte_skip(
+            HTMLEditUtils::IsAnyTableElementExceptColumnElement(*element) ? 1
+                                                                          : 0,
+            element->IsHTMLElement(nsGkAtoms::table) ? 1 : 0) != 0) {
+#else
     if (!HTMLEditUtils::IsAnyTableElementExceptColumnElement(*element) ||
         element->IsHTMLElement(nsGkAtoms::table)) {
+#endif
       // XXX Perhaps, the original developer of this method assumed that
       //     aTableElement won't be skipped because if it's assumed, we can
       //     stop climbing up the tree in that case.
@@ -5043,7 +5301,11 @@ void HTMLEditor::AutoHTMLFragmentBoundariesFixer::
   // aArrayOfTopMostChildContents.
   for (size_t i = 0; i < aArrayOfTopMostChildContents.Length();) {
     OwningNonNull<nsIContent>& content = aArrayOfTopMostChildContents[i];
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hdt2_eboe_eq_rep(content == replaceElement ? 1 : 0) != 0) {
+#else
     if (content == replaceElement) {
+#endif
       // If the element is n aArrayOfTopMostChildContents, its descendants must
       // not be in the array.  Therefore, we don't need to optimize this case.
       // XXX Perhaps, we can break this loop right now.
@@ -5058,8 +5320,18 @@ void HTMLEditor::AutoHTMLFragmentBoundariesFixer::
     // remove its siblings in the array.
     nsIContent* parent = content->GetParent();
     aArrayOfTopMostChildContents.RemoveElementAt(i);
+#ifdef MOZ_FIREBLOOD_GECKO
+    while (fb_widget_hdt2_eboe_sib_loop(
+               static_cast<uint32_t>(i),
+               static_cast<uint32_t>(aArrayOfTopMostChildContents.Length()),
+               i < aArrayOfTopMostChildContents.Length() &&
+                       aArrayOfTopMostChildContents[i]->GetParent() == parent
+                   ? 1
+                   : 0) != 0) {
+#else
     while (i < aArrayOfTopMostChildContents.Length() &&
            aArrayOfTopMostChildContents[i]->GetParent() == parent) {
+#endif
       aArrayOfTopMostChildContents.RemoveElementAt(i);
     }
   }
