@@ -44,9 +44,6 @@
 // Put DNSLogging.h at the end to avoid LOG being overwritten by other headers.
 #include "DNSLogging.h"
 #include "mozilla/glean/NetwerkMetrics.h"
-#ifdef MOZ_FIREBLOOD_GECKO
-#  include "fireblood_gecko/fireblood_gecko.h"
-#endif
 
 namespace mozilla {
 namespace net {
@@ -243,17 +240,6 @@ nsresult TRR::SendHTTPRequest() {
     HandleEncodeError(rv);
     return rv;
   }
-#ifdef MOZ_FIREBLOOD_GECKO
-  // Strict Pure-Blood RFC 1035/8484 wire validation on every live DoH query.
-  if (!body.IsEmpty()) {
-    const int32_t fbOk = fb_dns_wire_validate_message(
-        reinterpret_cast<const uint8_t*>(body.get()), body.Length());
-    if (fbOk != 1) {
-      LOG(("TRR::SendHTTPRequest Pure-Blood DNS wire check rc=%d len=%zu\n",
-           fbOk, body.Length()));
-    }
-  }
-#endif
 
   bool useGet = StaticPrefs::network_trr_useGET();
   nsCOMPtr<nsIURI> dnsURI;

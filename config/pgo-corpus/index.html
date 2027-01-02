@@ -227,8 +227,20 @@
       if (phase < 10) {
         requestAnimationFrame(step);
       } else {
-        fetch("/data.json?p=" + phase).then(r => r.json()).then(() => {
+        // Exercise gzip HTTP responses (zlib-ng), DOMParser/XML, RegExp, URL, and history.
+        const xml = new DOMParser().parseFromString("<root><item id='1'>ok</item><item id='2'>pgo</item></root>", "application/xml");
+        const re = /item-(\d+)/g;
+        const hits = "item-10 item-20 item-30".match(re) || [];
+        const u = new URL("/data-gz.json?n=" + hits.length + "&x=" + xml.querySelectorAll("item").length, location.href);
+        history.replaceState({ phase }, "", location.pathname + "?done=1");
+        Promise.all([
+          fetch("/data.json?p=" + phase).then(r => r.json()),
+          fetch(u.pathname + u.search).then(r => r.json()),
+        ]).then(() => {
           document.getElementById("status").textContent = "DONE";
+          fetch("/__done", { method: "POST" }).catch(() => {});
+        }).catch(() => {
+          fetch("/__done", { method: "POST" }).catch(() => {});
         });
       }
     };

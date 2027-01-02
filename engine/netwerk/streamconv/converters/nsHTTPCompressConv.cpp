@@ -858,26 +858,6 @@ nsHTTPCompressConv::OnDataAvailable(nsIRequest* request, nsIInputStream* iStr,
       iStr->Read((char*)mInpBuffer, streamLen, &unused);
 
       if (mMode == HTTP_COMPRESS_DEFLATE) {
-#ifdef MOZ_FIREBLOOD_GECKO
-        // Single-shot Pure-Blood RFC 1950 inflate for complete small payloads;
-        // falls back transparently to streaming zlib-ng if partial or larger.
-        if (!mStreamInitialized && streamLen > 0 && streamLen <= 65536 &&
-            mOutBufferLen > 0) {
-          uint64_t fbOutLen = 0;
-          if (fb_miniz_inflate_zlib(mInpBuffer, streamLen, mOutBuffer,
-                                    mOutBufferLen, &fbOutLen) == 0) {
-            if (fbOutLen > 0) {
-              rv = do_OnDataAvailable(request, aSourceOffset, (char*)mOutBuffer,
-                                      static_cast<uint32_t>(fbOutLen));
-              if (NS_FAILED(rv)) {
-                return rv;
-              }
-            }
-            mStreamEnded = true;
-            return NS_OK;
-          }
-        }
-#endif
         if (!mStreamInitialized) {
           memset(&d_stream, 0, sizeof(d_stream));
 

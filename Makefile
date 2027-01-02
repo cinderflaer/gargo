@@ -44,7 +44,11 @@ pgo-build:
 	echo "=== PGO Pass 2/2: Optimized build ==="; \
 	(cd $(ENGINE) && PGO_PROFILE_PATH="$$PROFDIR/merged.profdata" MOZCONFIG=$(CURDIR)/config/mozconfig.gargo-pgo-use ./mach configure); \
 	(cd $(ENGINE) && PGO_PROFILE_PATH="$$PROFDIR/merged.profdata" MOZCONFIG=$(CURDIR)/config/mozconfig.gargo-pgo-use ./mach build -j $(JOBS)); \
-	(cd $(ENGINE) && PGO_PROFILE_PATH="$$PROFDIR/merged.profdata" MOZCONFIG=$(CURDIR)/config/mozconfig.gargo-pgo-use ./mach package)
+	(cd $(ENGINE) && PGO_PROFILE_PATH="$$PROFDIR/merged.profdata" MOZCONFIG=$(CURDIR)/config/mozconfig.gargo-pgo-use ./mach package); \
+	if [ -f "$(ENGINE)/obj-gargoyle/dist/firefox-164.0a1.en-US.linux-x86_64.tar.xz" ]; then \
+	  cp -f "$(ENGINE)/obj-gargoyle/dist/firefox-164.0a1.en-US.linux-x86_64.tar.xz" \
+	        "$(ENGINE)/obj-gargoyle/dist/gargo-$(VER)-linux-x86_64.tar.xz"; \
+	fi
 
 mach-help:
 	cd $(ENGINE) && ./mach --help

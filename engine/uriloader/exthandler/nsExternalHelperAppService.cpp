@@ -3230,21 +3230,7 @@ NS_IMETHODIMP nsExternalHelperAppService::GetTypeFromFile(
   if (NS_FAILED(rv)) return rv;
 
   nsAutoCString fileExt;
-#ifdef MOZ_FIREBLOOD_GECKO
   if (!fileName.IsEmpty()) {
-    NS_ConvertUTF16toUTF8 leafUtf8(fileName);
-    uint8_t fbExtBuf[128];
-    uint64_t fbExtLen = 0;
-    if (fb_upath_extension(
-            reinterpret_cast<const uint8_t*>(leafUtf8.BeginReading()),
-            leafUtf8.Length(), fbExtBuf, sizeof(fbExtBuf), &fbExtLen) == 1 &&
-        fbExtLen > 0 && fbExtLen <= sizeof(fbExtBuf)) {
-      fileExt.Assign(reinterpret_cast<const char*>(fbExtBuf),
-                     static_cast<size_t>(fbExtLen));
-    }
-  }
-#endif
-  if (fileExt.IsEmpty() && !fileName.IsEmpty()) {
     int32_t len = fileName.Length();
     for (int32_t i = len; i >= 0; i--) {
       if (fileName[i] == char16_t('.')) {

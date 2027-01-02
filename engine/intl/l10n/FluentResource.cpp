@@ -4,9 +4,6 @@
 
 #include "nsContentUtils.h"
 #include "FluentResource.h"
-#ifdef MOZ_FIREBLOOD_GECKO
-#  include "fireblood_gecko/fireblood_gecko.h"
-#endif
 
 using namespace mozilla::dom;
 
@@ -21,22 +18,7 @@ FluentResource::FluentResource(nsISupports* aParent,
 
 FluentResource::FluentResource(nsISupports* aParent, const nsACString& aSource)
     : mParent(aParent), mHasErrors(false) {
-#ifdef MOZ_FIREBLOOD_GECKO
-  bool fbInvalidUtf8 = false;
-  if (!aSource.IsEmpty() && aSource.Length() <= (4u * 1024u * 1024u)) {
-    const auto* fbSrc = reinterpret_cast<const uint8_t*>(aSource.BeginReading());
-    uint64_t fbErrOff = 0;
-    if (fb_u8iter_validate_offset(fbSrc, aSource.Length(), &fbErrOff) == 1) {
-      fbInvalidUtf8 = true;
-    }
-  }
-#endif
   mRaw = dont_AddRef(ffi::fluent_resource_new(&aSource, &mHasErrors));
-#ifdef MOZ_FIREBLOOD_GECKO
-  if (fbInvalidUtf8) {
-    mHasErrors = true;
-  }
-#endif
 }
 
 already_AddRefed<FluentResource> FluentResource::Constructor(

@@ -29,9 +29,6 @@
 #include "mozilla/Components.h"
 #include "mozilla/DebugOnly.h"
 
-#ifdef MOZ_FIREBLOOD_GECKO
-#  include "FirebloodUrlFilter.h"
-#endif
 #include "mozilla/ErrorNames.h"
 #include "mozilla/Mutex.h"
 #include "mozilla/Preferences.h"
@@ -1787,19 +1784,6 @@ nsresult nsUrlClassifierDBService::Init() {
       return NS_ERROR_NOT_AVAILABLE;
   }
 
-#ifdef MOZ_FIREBLOOD_GECKO
-  {
-    static const bool sFirebloodUrlFilterChecked = []() {
-      mozilla::net::FirebloodUrlFilter filter;
-      if (filter.Open(0)) {
-        FbFilterStats stats{};
-        (void)filter.GetStats(&stats);
-      }
-      return true;
-    }();
-    (void)sFirebloodUrlFilterChecked;
-  }
-#endif
 
   uint32_t hashNoise =
       Preferences::GetUint(GETHASH_NOISE_PREF, GETHASH_NOISE_DEFAULT);

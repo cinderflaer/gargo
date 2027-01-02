@@ -14,9 +14,6 @@
 #include "mozilla/RefPtr.h"
 #include "mozilla/UniquePtr.h"
 #include "mp4parse.h"
-#ifdef MOZ_FIREBLOOD_GECKO
-#  include "fireblood_gecko/fireblood_gecko.h"
-#endif
 
 using mozilla::media::TimeUnit;
 
@@ -97,29 +94,6 @@ MP4Metadata::MP4Metadata(ByteStream* aSource)
 MP4Metadata::~MP4Metadata() = default;
 
 nsresult MP4Metadata::Parse() {
-#ifdef MOZ_FIREBLOOD_GECKO
-  if (mSource) {
-    uint8_t hdrBuf[4096];
-    size_t hdrRead = 0;
-    if (NS_SUCCEEDED(mSource->ReadAt(0, hdrBuf, sizeof(hdrBuf), &hdrRead)) &&
-        hdrRead >= 8) {
-      FbMp4Summary sum{};
-      if (fb_mp4_parse_summary(hdrBuf, hdrRead, &sum) == 0) {
-        MOZ_LOG_FMT(gMP4MetadataLog, LogLevel::Debug,
-                    "Pure-Blood mp4 summary: brand=0x{:x} tracks={} dur={}",
-                    sum.major_brand, sum.track_count, sum.duration);
-      }
-      uint32_t fbBoxSize = 0;
-      uint32_t fbBoxType = 0;
-      if (fb_scroll_pread_u32(hdrBuf, hdrRead, 0, 1, &fbBoxSize) == 1 &&
-          fb_scroll_pread_u32(hdrBuf, hdrRead, 4, 1, &fbBoxType) == 1) {
-        MOZ_LOG_FMT(gMP4MetadataLog, LogLevel::Debug,
-                    "Pure-Blood mp4 root box: type=0x{:x} size={}",
-                    fbBoxType, fbBoxSize);
-      }
-    }
-  }
-#endif
   Mp4parseIo io = {read_source, &mSourceAdaptor};
   Mp4parseParser* parser = nullptr;
   Mp4parseStatus status = mp4parse_new(&io, &parser);

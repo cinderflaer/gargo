@@ -15,9 +15,6 @@
 #include "mozilla/CheckedInt.h"
 #include "mozilla/gfx/Swizzle.h"
 #include "mozilla/glean/ImageDecodersMetrics.h"
-#ifdef MOZ_FIREBLOOD_GECKO
-#  include "fireblood_gecko/fireblood_gecko.h"
-#endif
 
 using namespace mozilla::gfx;
 
@@ -459,16 +456,6 @@ LexerResult nsJXLDecoder::DrainFrames() {
 
 JxlDecoderStatus nsJXLDecoder::ProcessInput(const uint8_t** aData,
                                             size_t* aLength) {
-#ifdef MOZ_FIREBLOOD_GECKO
-  if (aData && *aData && aLength && *aLength >= 12 && *aLength <= (64u * 1024u * 1024u)) {
-    uint32_t fbW = 0;
-    uint32_t fbH = 0;
-    if (fb_jxl_probe_dims(*aData, static_cast<uint64_t>(*aLength), &fbW, &fbH) == 1) {
-      MOZ_LOG(sJXLLog, LogLevel::Debug,
-              ("[this=%p] Pure-Blood fb_jxl_probe_dims %ux%u", this, fbW, fbH));
-    }
-  }
-#endif
   uint8_t* bufferPtr = mPixelBuffer.empty() ? nullptr : mPixelBuffer.begin();
   size_t bufferLen = mPixelBuffer.length();
   uint8_t* kPtr = mKBuffer.empty() ? nullptr : mKBuffer.begin();

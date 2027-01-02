@@ -1552,11 +1552,11 @@ uint8_t aria::GetFirstValidRoleMapIndexExcluding(
             reinterpret_cast<const uint8_t*>(utf8.BeginReading()),
             utf8.Length(), fbRoleBuf, sizeof(fbRoleBuf), &fbRoleLen) == 1 &&
         fbRoleLen > 0) {
-      nsDependentCSubstring fbRole(reinterpret_cast<const char*>(fbRoleBuf),
-                                   static_cast<size_t>(fbRoleLen));
+      NS_ConvertUTF8toUTF16 fbRole16(reinterpret_cast<const char*>(fbRoleBuf),
+                                    static_cast<size_t>(fbRoleLen));
       size_t fbIdx;
-      auto fbCmp = [&fbRole](const nsRoleMapEntry& aEntry) {
-        return Compare(NS_ConvertUTF8toUTF16(fbRole), aEntry.ARIARoleString(),
+      auto fbCmp = [&fbRole16](const nsRoleMapEntry& aEntry) {
+        return Compare(fbRole16, aEntry.ARIARoleString(),
                        nsCaseInsensitiveStringComparator);
       };
       if (BinarySearchIf(sWAIRoleMaps, 0, std::size(sWAIRoleMaps), fbCmp,

@@ -21,9 +21,6 @@
 #include "nsAutoRef.h"
 #include "nsDebug.h"
 #include "nsError.h"
-#ifdef MOZ_FIREBLOOD_GECKO
-#  include "fireblood_gecko/fireblood_gecko.h"
-#endif
 
 #define OGG_DEBUG(arg, ...)                                               \
   DDMOZ_LOG_FMT(gMediaDemuxerLog, mozilla::LogLevel::Debug, "::{}: " arg, \
@@ -781,22 +778,6 @@ bool OggDemuxer::ReadOggPage(TrackInfo::TrackType aType,
       // End of file or error.
       return false;
     }
-#ifdef MOZ_FIREBLOOD_GECKO
-    // Fast-path Pure-Blood Ogg page framing & CRC-32 validation on live reads.
-    if (bytesRead >= 27 && buffer[0] == 'O' && buffer[1] == 'g' &&
-        buffer[2] == 'g' && buffer[3] == 'S') {
-      uint32_t fbSerial = 0;
-      uint32_t fbPageNo = 0;
-      int64_t fbGranule = 0;
-      uint64_t fbBodyLen = 0;
-      if (fb_ogg_probe_first_page(reinterpret_cast<const uint8_t*>(buffer),
-                                  bytesRead, &fbSerial, &fbPageNo, &fbGranule,
-                                  &fbBodyLen) == 1) {
-        OGG_DEBUG("Pure-Blood Ogg page ok serial={} page={} body={}", fbSerial,
-                  fbPageNo, fbBodyLen);
-      }
-    }
-#endif
 
     // Update the synchronisation layer with the number
     // of bytes written to the buffer

@@ -407,19 +407,6 @@ nsZipHandle::~nsZipHandle() {
 already_AddRefed<nsZipArchive> nsZipArchive::OpenArchive(
     nsZipHandle* aZipHandle, PRFileDesc* aFd, bool aAllowOptimizedLayout) {
   nsresult rv;
-#ifdef MOZ_FIREBLOOD_GECKO
-  // Live Pure-Blood ZIP/ZIP64/omni.ja EOCD pre-check on opened archive bytes.
-  if (aZipHandle && aZipHandle->mFileStart && aZipHandle->mLen >= 22) {
-    uint64_t fbEntries = 0;
-    uint8_t fbIsOmni = 0;
-    uint8_t fbIsZip64 = 0;
-    if (fb_zip_probe_eocd(aZipHandle->mFileStart, aZipHandle->mLen, &fbEntries,
-                          &fbIsOmni, &fbIsZip64) == 1) {
-      LOG(("Pure-Blood ZIP probe ok entries=%" PRIu64 " omni=%u z64=%u",
-           fbEntries, fbIsOmni, fbIsZip64));
-    }
-  }
-#endif
   RefPtr<nsZipArchive> self(
       new nsZipArchive(aZipHandle, aFd, aAllowOptimizedLayout, rv));
   LOG(("ZipHandle::OpenArchive[%p]", self.get()));
@@ -1253,18 +1240,7 @@ uint8_t* nsZipCursor::ReadOrCopy(uint32_t* aBytesRead, bool aCopy) {
   }
 
   if (mDoCRC) {
-#ifdef MOZ_FIREBLOOD_GECKO
-    uint32_t fbCRC = 0;
-    if (buf && *aBytesRead > 0 && *aBytesRead <= (64u * 1024u * 1024u) &&
-        fb_crc32_update(static_cast<uint32_t>(mCRC), buf, *aBytesRead,
-                        &fbCRC) == 0) {
-      mCRC = fbCRC;
-    } else if (*aBytesRead > 0) {
-      mCRC = crc32(mCRC, (const unsigned char*)buf, *aBytesRead);
-    }
-#else
     mCRC = crc32(mCRC, (const unsigned char*)buf, *aBytesRead);
-#endif
     if (verifyCRC && mCRC != mItem->CRC32()) return nullptr;
   }
   MMAP_FAULT_HANDLER_CATCH(nullptr)

@@ -29,9 +29,6 @@
 #if MOZ_FONTATIONS
 #  include "mozilla/gfx/fontations_glue_generated.h"
 #endif
-#ifdef MOZ_FIREBLOOD_GECKO
-#  include "fireblood_gecko/fireblood_gecko.h"
-#endif
 
 using namespace mozilla;
 using namespace mozilla::gfx;
@@ -124,18 +121,6 @@ bool gfxUserFontEntry::Matches(const nsTArray<gfxFontFaceSrc>& aFontFaceSrcList,
     return false;
   }
   RefPtr map = GetCharacterMapAddRefed();
-#ifdef MOZ_FIREBLOOD_GECKO
-  if (!aAttr.mUnicodeRanges && !map && !mFamilyName.IsEmpty()) {
-    static constexpr uint8_t kDefaultRange[] = "U+0-10FFFF";
-    const int32_t fbCovers = fb_css_font_face_unicode_range_covers(
-        kDefaultRange, sizeof(kDefaultRange) - 1,
-        static_cast<uint32_t>(mFamilyName.First()));
-    if (fbCovers == 1 && LOG_ENABLED()) {
-      LOG(("userfonts: fireblood confirmed full unicode-range for %s",
-           mFamilyName.get()));
-    }
-  }
-#endif
   return (!aAttr.mUnicodeRanges && !map) ||
          (aAttr.mUnicodeRanges && map && map->Equals(aAttr.mUnicodeRanges));
 }

@@ -46,9 +46,6 @@
 #include "prnetdb.h"
 #include "sslerr.h"
 #include "sslt.h"
-#ifdef MOZ_FIREBLOOD_GECKO
-#  include "fireblood_gecko/fireblood_gecko.h"
-#endif
 
 namespace mozilla {
 namespace net {
@@ -3016,41 +3013,6 @@ nsresult Http2Session::WriteSegmentsAgain(nsAHttpSegmentWriter* writer,
     }
 
     // 3 bytes of length, 1 type byte, 1 flag byte, 1 unused bit, 31 bits of ID
-#ifdef MOZ_FIREBLOOD_GECKO
-    uint32_t fbLen = 0;
-    uint8_t fbType = 0;
-    uint8_t fbFlags = 0;
-    uint32_t fbStreamId = 0;
-    if (fb_h2_parse_frame_head(
-            reinterpret_cast<const uint8_t*>(mInputFrameBuffer.get()),
-            kFrameHeaderBytes, &fbLen, &fbType, &fbFlags, &fbStreamId) == 1) {
-      if (fbLen > kMaxFrameData) {
-        LOG3(("Got frame too large 0x%06X", fbLen));
-        return SessionError(PROTOCOL_ERROR);
-      }
-      mInputFrameDataSize = fbLen;
-      mInputFrameType = fbType;
-      mInputFrameFlags = fbFlags;
-      mInputFrameID = fbStreamId;
-    } else {
-      uint8_t totallyWastedByte = mInputFrameBuffer.get()[0];
-      mInputFrameDataSize =
-          NetworkEndian::readUint16(mInputFrameBuffer.get() + 1);
-      if (totallyWastedByte || (mInputFrameDataSize > kMaxFrameData)) {
-        LOG3(("Got frame too large 0x%02X%04X", totallyWastedByte,
-              mInputFrameDataSize));
-        return SessionError(PROTOCOL_ERROR);
-      }
-      mInputFrameType = *reinterpret_cast<uint8_t*>(mInputFrameBuffer.get() +
-                                                    kFrameLengthBytes);
-      mInputFrameFlags = *reinterpret_cast<uint8_t*>(
-          mInputFrameBuffer.get() + kFrameLengthBytes + kFrameTypeBytes);
-      mInputFrameID = NetworkEndian::readUint32(
-          mInputFrameBuffer.get() + kFrameLengthBytes + kFrameTypeBytes +
-          kFrameFlagBytes);
-      mInputFrameID &= 0x7fffffff;
-    }
-#else
     uint8_t totallyWastedByte = mInputFrameBuffer.get()[0];
     mInputFrameDataSize =
         NetworkEndian::readUint16(mInputFrameBuffer.get() + 1);
@@ -3067,7 +3029,6 @@ nsresult Http2Session::WriteSegmentsAgain(nsAHttpSegmentWriter* writer,
         NetworkEndian::readUint32(mInputFrameBuffer.get() + kFrameLengthBytes +
                                   kFrameTypeBytes + kFrameFlagBytes);
     mInputFrameID &= 0x7fffffff;
-#endif
     mInputFrameDataRead = 0;
 
     if (mInputFrameType == FRAME_TYPE_DATA ||

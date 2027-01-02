@@ -252,19 +252,6 @@ const nvPair* nvFIFO::operator[](size_t index) const {
 }
 
 Http2BaseCompressor::Http2BaseCompressor() {
-#ifdef MOZ_FIREBLOOD_GECKO
-  {
-    static const bool sFirebloodHpackChecked = []() {
-      FirebloodHpack codec;
-      if (codec.Open(4096)) {
-        FbHpackStats stats{};
-        (void)codec.GetStats(&stats);
-      }
-      return true;
-    }();
-    (void)sFirebloodHpackChecked;
-  }
-#endif
   mDynamicReporter = new HpackDynamicTableReporter(this);
   RegisterStrongMemoryReporter(do_AddRef(mDynamicReporter));
 }

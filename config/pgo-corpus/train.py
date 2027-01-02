@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Offline local HTTP server + headless Marionette runner for Gargoyle 2-pass LLVM PGO."""
+"""Offline local HTTP server + headless Marionette runner for GARGO 2-pass LLVM PGO."""
 import argparse
 import functools
+import gzip
 import http.server
 import json
 import os
@@ -13,8 +14,42 @@ import threading
 import time
 
 
+def pick_free_port():
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    done_event = None
+
+    def do_POST(self):
+        if self.path.startswith("/__done"):
+            self.send_response(204)
+            self.end_headers()
+            if self.done_event is not None:
+                self.done_event.set()
+            return
+        self.send_response(404)
+        self.end_headers()
+
     def do_GET(self):
+        if self.path.startswith("/data-gz.json"):
+            payload = json.dumps(
+                {
+                    "ok": True,
+                    "items": [{"id": i, "label": f"row-{i}-payload"} for i in range(600)],
+                }
+            ).encode()
+            body = gzip.compress(payload, compresslevel=6)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Cache-Control", "max-age=60")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if self.path.startswith("/data.json"):
             body = json.dumps({"ok": True, "items": list(range(200))}).encode()
             self.send_response(200)
@@ -77,13 +112,16 @@ def main():
     args = ap.parse_args()
 
     os.makedirs(args.profdir, exist_ok=True)
-    profile = tempfile.mkdtemp(prefix="gargoyle-pgo-profile-")
-    marionette_port = 2828
+    profile = tempfile.mkdtemp(prefix="gargo-pgo-profile-")
+    stderr_path = os.path.join(args.profdir, "train-stderr.log")
+    marionette_port = pick_free_port()
     with open(os.path.join(profile, "user.js"), "w", encoding="utf-8") as f:
         f.write(f'user_pref("marionette.port", {marionette_port});\n')
         f.write('user_pref("marionette.enabled", true);\n')
 
-    handler = functools.partial(QuietHandler, directory=args.corpus)
+    done_event = threading.Event()
+    handler_cls = type("CorpusHandler", (QuietHandler,), {"done_event": done_event})
+    handler = functools.partial(handler_cls, directory=args.corpus)
     httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     port = httpd.server_address[1]
     t = threading.Thread(target=httpd.serve_forever, daemon=True)
@@ -94,29 +132,37 @@ def main():
     env["MOZ_HEADLESS"] = "1"
     url = f"http://127.0.0.1:{port}/index.html"
     try:
-        proc = subprocess.Popen(
-            [
-                args.firefox,
-                "--headless",
-                "--no-remote",
-                "--marionette",
-                "--profile",
-                profile,
-                url,
-            ],
-            env=env,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        time.sleep(args.seconds)
-        if not marionette_quit(marionette_port):
-            print("warning: Marionette:Quit failed, falling back to SIGTERM")
-            proc.terminate()
-        try:
-            proc.wait(timeout=30)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            proc.wait(timeout=5)
+        with open(stderr_path, "wb") as err_fp:
+            proc = subprocess.Popen(
+                [
+                    args.firefox,
+                    "--headless",
+                    "--no-remote",
+                    "--marionette",
+                    "--profile",
+                    profile,
+                    url,
+                ],
+                env=env,
+                stdout=subprocess.DEVNULL,
+                stderr=err_fp,
+            )
+            # Wait for corpus /__done handshake (up to max(args.seconds, 45)s),
+            # then give a brief settle window before clean Marionette shutdown.
+            timeout = max(args.seconds, 45)
+            finished = done_event.wait(timeout=timeout)
+            if finished:
+                time.sleep(2.0)
+            else:
+                print(f"warning: PGO corpus did not signal /__done within {timeout}s")
+            if not marionette_quit(marionette_port):
+                print("warning: Marionette:Quit failed, falling back to SIGTERM")
+                proc.terminate()
+            try:
+                proc.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=5)
     finally:
         httpd.shutdown()
         shutil.rmtree(profile, ignore_errors=True)
@@ -130,6 +176,12 @@ def main():
     total_mib = sum(os.path.getsize(p) for p in non_empty) / (1024 * 1024)
     print(f"Generated {len(non_empty)} non-empty .profraw files ({total_mib:.2f} MiB) in {args.profdir}")
     if len(non_empty) < 2:
+        if os.path.isfile(stderr_path):
+            with open(stderr_path, "r", encoding="utf-8", errors="replace") as f:
+                tail = f.read().splitlines()[-40:]
+            if tail:
+                print("--- train stderr (last 40 lines) ---")
+                print("\n".join(tail))
         raise SystemExit(
             f"error: expected >= 2 non-empty .profraw files (parent + content), got {len(non_empty)}"
         )

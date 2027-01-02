@@ -99,11 +99,9 @@ void CSS::RegisterProperty(const GlobalObject& aGlobal,
 /* static */
 already_AddRefed<CSSUnitValue> CSS::Number(const GlobalObject& aGlobal,
                                            double aValue) {
-#ifdef MOZ_FIREBLOOD_GECKO
-  if (fb_mozilla_ofloat_total_cmp_f64(aValue, -0.0) == 0) {
+  if (aValue == 0.0) {
     aValue = 0.0;
   }
-#endif
   return MakeCSSUnitValue(aGlobal.GetAsSupports(), StyleNumericType::Number(),
                           aValue, "number"_ns);
 }

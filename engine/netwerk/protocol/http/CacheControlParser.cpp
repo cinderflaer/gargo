@@ -3,9 +3,6 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "CacheControlParser.h"
-#ifdef MOZ_FIREBLOOD_GECKO
-#  include "fireblood_gecko/fireblood_gecko.h"
-#endif
 
 namespace mozilla {
 namespace net {
@@ -26,27 +23,6 @@ CacheControlParser::CacheControlParser(nsACString const& aHeader)
       mPrivate(false),
       mImmutable(false) {
   SkipWhites();
-#ifdef MOZ_FIREBLOOD_GECKO
-  // Fast-path Pure-Blood RFC 9111 Cache-Control core directive parser.
-  if (!aHeader.IsEmpty()) {
-    uint32_t fbFlags = 0;
-    int64_t fbMaxAge = -1;
-    if (fb_http_cache_parse_cc_flags(
-            reinterpret_cast<const uint8_t*>(aHeader.BeginReading()),
-            aHeader.Length(), &fbFlags, &fbMaxAge) == 1) {
-      mPublic = (fbFlags & 1u) != 0u;
-      mPrivate = (fbFlags & 2u) != 0u;
-      mNoCache = (fbFlags & 4u) != 0u;
-      mNoStore = (fbFlags & 8u) != 0u;
-      mImmutable = (fbFlags & 32u) != 0u;
-      if ((fbFlags & 128u) != 0u && fbMaxAge >= 0 &&
-          fbMaxAge <= static_cast<int64_t>(PR_UINT32_MAX)) {
-        mMaxAgeSet = true;
-        mMaxAge = static_cast<uint32_t>(fbMaxAge);
-      }
-    }
-  }
-#endif
   if (!CheckEOF()) {
     Directive();
   }

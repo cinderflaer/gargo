@@ -25,9 +25,6 @@
 #include "nsError.h"
 #include "nsThreadUtils.h"
 #include "prsystem.h"
-#ifdef MOZ_FIREBLOOD_GECKO
-#  include "fireblood_gecko/fireblood_gecko.h"
-#endif
 
 #undef LOG
 #define LOG(arg, ...)                                                      \
@@ -519,21 +516,6 @@ MediaResult AOMDecoder::ReadSequenceHeaderInfo(
   if (seqOBU.mType != OBUType::SequenceHeader) {
     return NS_ERROR_DOM_MEDIA_WAITING_FOR_DATA;
   }
-#ifdef MOZ_FIREBLOOD_GECKO
-  {
-    uint8_t fbProf = 0;
-    uint32_t fbW = 0;
-    uint32_t fbH = 0;
-    uint8_t fbBd = 0;
-    if (fb_av1_parse_seq_header(seqOBU.mContents.Elements(),
-                                seqOBU.mContents.Length(), &fbProf, &fbW, &fbH,
-                                &fbBd) == 1) {
-      MOZ_LOG_FMT(sPDMLog, mozilla::LogLevel::Debug,
-                  "AOMDecoder: fireblood AV1 seq profile={} {}x{} {}b", fbProf,
-                  fbW, fbH, fbBd);
-    }
-  }
-#endif
 
   // Sequence header syntax is specified here:
   // https://aomediacodec.github.io/av1-spec/#sequence-header-obu-syntax

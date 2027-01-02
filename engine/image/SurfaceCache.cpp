@@ -1633,10 +1633,6 @@ void SurfaceCache::Initialize() {
   // Initialize preferences.
   MOZ_ASSERT(NS_IsMainThread());
   MOZ_ASSERT(!sInstance, "Shouldn't initialize more than once");
-#ifdef MOZ_FIREBLOOD_GECKO
-  FbSurfaceStats fbSurfStats{};
-  (void)FirebloodSurfaceStore::GetStats(&fbSurfStats);
-#endif
 
   // See StaticPrefs for the default values of these preferences.
 

@@ -8006,7 +8006,8 @@ nsHttpChannel::AsyncOpen(nsIStreamListener* aListener) {
   AntiTrackingUtils::UpdateAntiTrackingInfoForChannel(this);
 
 #ifdef MOZ_FIREBLOOD_GECKO
-  if (StaticPrefs::fireblood_url_filter_enabled() && mURI && mLoadInfo) {
+  if (StaticPrefs::fireblood_url_filter_enabled() && mURI && mLoadInfo &&
+      FirebloodUrlFilter::HasRules()) {
     const ExtContentPolicyType ct = mLoadInfo->GetExternalContentPolicyType();
     if (ct != ExtContentPolicy::TYPE_DOCUMENT) {
       nsAutoCString scheme;

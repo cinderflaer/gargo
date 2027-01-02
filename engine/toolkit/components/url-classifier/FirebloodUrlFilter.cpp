@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "mozilla/Atomics.h"
 #include "mozilla/ClearOnShutdown.h"
 #include "mozilla/StaticMutex.h"
 #include "mozilla/StaticPtr.h"
@@ -26,12 +27,14 @@ constexpr size_t kShieldMaxRuleLen = 2048;
 
 StaticMutex sGlobalLock;
 StaticAutoPtr<FirebloodUrlFilter> sGlobal;
-bool sGlobalInitialized = false;
+Atomic<bool, Relaxed> sGlobalActive{false};
+Atomic<bool, ReleaseAcquire> sGlobalInitialized{false};
 bool sGlobalShutDown = false;
 bool sShutdownRegistered = false;
 
 void ShutdownGlobal() {
   StaticMutexAutoLock lock(sGlobalLock);
+  sGlobalActive = false;
   sGlobalShutDown = true;
   sGlobalInitialized = true;
   sGlobal = nullptr;
@@ -184,25 +187,24 @@ bool LoadRulesFile(FirebloodUrlFilter* aFilter, const char* aPath) {
 }  // namespace
 
 /* static */
-int32_t FirebloodUrlFilter::CheckRequest(const nsACString& aHost,
-                                         const nsACString& aSpec,
-                                         uint32_t aResMask, bool aThirdParty,
-                                         bool aIsHttps) {
-  int32_t result = FB_FILTER_NONE;
+bool FirebloodUrlFilter::HasRules() {
+  if (sGlobalInitialized) {
+    return sGlobalActive;
+  }
+  bool active = false;
   bool needRegisterShutdown = false;
-
   {
     StaticMutexAutoLock lock(sGlobalLock);
     if (sGlobalShutDown) {
-      return FB_FILTER_NONE;
+      return false;
     }
     if (!sGlobalInitialized) {
-      sGlobalInitialized = true;
       char pathBuf[1024];
       if (ResolveRulesPath(pathBuf, sizeof(pathBuf))) {
         auto filter = new FirebloodUrlFilter();
         if (LoadRulesFile(filter, pathBuf)) {
           sGlobal = filter;
+          active = true;
           if (!sShutdownRegistered) {
             sShutdownRegistered = true;
             needRegisterShutdown = true;
@@ -211,6 +213,34 @@ int32_t FirebloodUrlFilter::CheckRequest(const nsACString& aHost,
           delete filter;
         }
       }
+      sGlobalActive = active;
+      sGlobalInitialized = true;
+    } else {
+      active = sGlobalActive;
+    }
+  }
+  // Register outside sGlobalLock: RunOnShutdown invokes synchronously if the
+  // shutdown phase has already started.
+  if (needRegisterShutdown) {
+    RegisterShutdownOnMainThread();
+  }
+  return active;
+}
+
+/* static */
+int32_t FirebloodUrlFilter::CheckRequest(const nsACString& aHost,
+                                         const nsACString& aSpec,
+                                         uint32_t aResMask, bool aThirdParty,
+                                         bool aIsHttps) {
+  if (!HasRules()) {
+    return FB_FILTER_NONE;
+  }
+  int32_t result = FB_FILTER_NONE;
+
+  {
+    StaticMutexAutoLock lock(sGlobalLock);
+    if (sGlobalShutDown) {
+      return FB_FILTER_NONE;
     }
     FirebloodUrlFilter* filter = sGlobal.get();
     if (filter && filter->IsOpen()) {
@@ -229,11 +259,6 @@ int32_t FirebloodUrlFilter::CheckRequest(const nsACString& aHost,
     }
   }
 
-  // Register outside sGlobalLock: RunOnShutdown invokes synchronously if the
-  // shutdown phase has already started.
-  if (needRegisterShutdown) {
-    RegisterShutdownOnMainThread();
-  }
   return result;
 }
 
