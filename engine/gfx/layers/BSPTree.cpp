@@ -5,6 +5,9 @@
 #include "BSPTree.h"
 
 #include "mozilla/gfx/Polygon.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -22,7 +25,11 @@ void BSPTree<T>::BuildDrawOrder(BSPTreeNode<T>* aNode,
 
   // Since the goal is to return the draw order from back to front, we reverse
   // the traversal order if the current polygon is facing towards the camera.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool reverseOrder = fb_gfx_bsp_reverse_order(normal.z) != 0;
+#else
   const bool reverseOrder = normal.z > 0.0f;
+#endif
 
   if (reverseOrder) {
     std::swap(front, back);
@@ -71,6 +78,16 @@ void BSPTree<T>::BuildTree(BSPTreeNode<T>* aRoot, PolygonList<T>& aLayers) {
     nsTArray<float> distances = CalculatePointPlaneDistances(
         geometry, planeNormal, planePoint, pos, neg);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int32_t side = fb_gfx_bsp_classify_poly(pos, neg);
+    if (side == 0) {
+      backLayers.push_back(std::move(layerPolygon));
+    } else if (side == 1) {
+      frontLayers.push_back(std::move(layerPolygon));
+    } else if (side == 2) {
+      aRoot->layers.push_back(std::move(layerPolygon));
+    } else {
+#else
     // Back polygon
     if (pos == 0 && neg > 0) {
       backLayers.push_back(std::move(layerPolygon));
@@ -85,6 +102,7 @@ void BSPTree<T>::BuildTree(BSPTreeNode<T>* aRoot, PolygonList<T>& aLayers) {
     }
     // Polygon intersects with the splitting plane.
     else if (pos > 0 && neg > 0) {
+#endif
       nsTArray<gfx::Point4D> backPoints, frontPoints;
       // Clip the polygon against the plane. We reuse the previously calculated
       // distances to find the plane-edge intersections.

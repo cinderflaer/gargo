@@ -7,6 +7,9 @@
 #include "HelpersSkia.h"
 #include "SkConvolver.h"
 #include "skia/include/core/SkBitmap.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::gfx {
 
@@ -50,7 +53,11 @@ void ConvolutionFilter::ConvolveVertically(uint8_t* const* aSrc, uint8_t* aDst,
 bool ConvolutionFilter::ComputeResizeFilter(ResizeMethod aResizeMethod,
                                             int32_t aSrcSize,
                                             int32_t aDstSize) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_conv_valid_resize(aSrcSize, aDstSize) == 0) {
+#else
   if (aSrcSize < 0 || aDstSize < 0) {
+#endif
     return false;
   }
 
@@ -70,8 +77,14 @@ bool Scale(uint8_t* srcData, int32_t srcWidth, int32_t srcHeight,
            int32_t srcStride, uint8_t* dstData, int32_t dstWidth,
            int32_t dstHeight, int32_t dstStride, SurfaceFormat format,
            SamplingFilter aFilter) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_conv_valid_scale_dims(srcData != nullptr ? 1 : 0,
+                                   dstData != nullptr ? 1 : 0, srcWidth,
+                                   srcHeight, dstWidth, dstHeight) == 0) {
+#else
   if (!srcData || !dstData || srcWidth < 1 || srcHeight < 1 || dstWidth < 1 ||
       dstHeight < 1) {
+#endif
     return false;
   }
 

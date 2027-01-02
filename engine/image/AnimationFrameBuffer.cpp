@@ -5,6 +5,9 @@
 #include "AnimationFrameBuffer.h"
 
 #include <utility>  // for Move
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace image {
@@ -20,10 +23,14 @@ AnimationFrameRetainedBuffer::AnimationFrameRetainedBuffer(size_t aThreshold,
   // overlapping the frames we will discard due to the animation progressing.
   // That may cause us to use a little more memory than we want but that is an
   // acceptable tradeoff for simplicity.
+#ifdef MOZ_FIREBLOOD_GECKO
+  mThreshold = fb_gfx_afb_clamp_threshold(mThreshold, mBatch);
+#else
   size_t minThreshold = 2 * mBatch + 1;
   if (mThreshold < minThreshold) {
     mThreshold = minThreshold;
   }
+#endif
 
   // The maximum number of frames we should ever have decoded at one time is
   // twice the batch. That is a good as number as any to start our decoding at.
@@ -46,7 +53,11 @@ bool AnimationFrameRetainedBuffer::ResetInternal() {
   // not discarded any frames. If we previously requested more frames, but
   // it would have been more than we would have buffered otherwise, we can
   // stop the decoding after one more frame.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_afb_should_stop_reset(mPending, mSize, mBatch) != 0) {
+#else
   if (mPending > 1 && mSize >= mBatch * 2 + 1) {
+#endif
     MOZ_ASSERT(!mSizeKnown);
     mPending = 1;
   }
@@ -84,8 +95,13 @@ void AnimationFrameRetainedBuffer::AdvanceInternal() {
 
   if (!mSizeKnown) {
     // Calculate how many frames we have requested ahead of the current frame.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_afb_need_more_retained(mPending, framesLength, mGetIndex,
+                                      mBatch) != 0) {
+#else
     size_t buffered = mPending + framesLength - mGetIndex - 1;
     if (buffered < mBatch) {
+#endif
       // If we have fewer frames than the batch size, then ask for more. If we
       // do not have any pending, then we know that there is no active decoding.
       mPending += mBatch;
@@ -223,7 +239,11 @@ void AnimationFrameDiscardingQueue::AdvanceInternal() {
   MOZ_ASSERT(!mDisplay.empty());
   MOZ_ASSERT(mDisplay.front());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_afb_need_more_discarding(mDisplay.size(), mPending, mBatch) != 0) {
+#else
   if (mDisplay.size() + mPending - 1 < mBatch) {
+#endif
     // If we have fewer frames than the batch size, then ask for more. If we
     // do not have any pending, then we know that there is no active decoding.
     mPending += mBatch;
@@ -368,7 +388,11 @@ void AnimationFrameRecyclingQueue::AdvanceInternal() {
   MOZ_ASSERT(!mDisplay.empty());
   MOZ_ASSERT(mDisplay.front());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_afb_need_more_discarding(mDisplay.size(), mPending, mBatch) != 0) {
+#else
   if (mDisplay.size() + mPending - 1 < mBatch) {
+#endif
     // If we have fewer frames than the batch size, then ask for more. If we
     // do not have any pending, then we know that there is no active decoding.
     //

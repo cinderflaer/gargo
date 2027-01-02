@@ -7,6 +7,9 @@
 #include <algorithm>  // for min
 
 #include "Decoder.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace image {
@@ -47,11 +50,20 @@ uint8_t* SurfaceSink::DoAdvanceRow() {
   // If we're vertically flipping the output, we need to flip the invalid rect.
   // Since we're dealing with an axis-aligned rect, only the y coordinate needs
   // to change.
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t invalidY =
+      fb_gfx_spipe_invalid_y(mFlipVertically ? 1 : 0, InputSize().height, mRow);
+#else
   int32_t invalidY = mFlipVertically ? InputSize().height - (mRow + 1) : mRow;
+#endif
   mInvalidRect.UnionRect(mInvalidRect,
                          OrientedIntRect(0, invalidY, InputSize().width, 1));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mRow = fb_gfx_spipe_row_clamp(mRow, InputSize().height);
+#else
   mRow = min(uint32_t(InputSize().height), mRow + 1);
+#endif
 
   return mRow < uint32_t(InputSize().height) ? GetRowPointer() : nullptr;
 }
@@ -85,7 +97,12 @@ nsresult SurfaceSink::Configure(const SurfaceConfig& aConfig) {
 uint8_t* SurfaceSink::GetRowPointer() const {
   // If we're flipping vertically, reverse the order in which we traverse the
   // rows.
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t row =
+      fb_gfx_spipe_row_index(mFlipVertically ? 1 : 0, InputSize().height, mRow);
+#else
   uint32_t row = mFlipVertically ? InputSize().height - (mRow + 1) : mRow;
+#endif
 
   uint8_t* rowPtr = mImageData + row * InputSize().width * sizeof(uint32_t);
 
@@ -107,7 +124,11 @@ uint8_t* ReorientSurfaceSink::DoAdvanceRowFromBuffer(const uint8_t* aInputRow) {
   auto orientedDirty = OrientedIntRect::FromUnknownRect(dirty);
   mInvalidRect.UnionRect(mInvalidRect, orientedDirty);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mRow = fb_gfx_spipe_row_clamp(mRow, InputSize().height);
+#else
   mRow = min(uint32_t(InputSize().height), mRow + 1);
+#endif
 
   return mRow < uint32_t(InputSize().height) ? GetRowPointer() : nullptr;
 }

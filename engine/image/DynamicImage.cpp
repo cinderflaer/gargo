@@ -16,6 +16,9 @@
 #include "mozilla/gfx/Logging.h"
 #include "mozilla/image/Resolution.h"
 #include "nsPresContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::gfx;
@@ -199,7 +202,12 @@ DynamicImage::Draw(gfxContext* aContext, const nsIntSize& aSize,
 
   IntSize drawableSize(mDrawable->Size());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_dimg_size_matches(aSize.width, aSize.height, drawableSize.width,
+                               drawableSize.height) != 0) {
+#else
   if (aSize == drawableSize) {
+#endif
     gfxUtils::DrawPixelSnapped(aContext, mDrawable, SizeDouble(drawableSize),
                                aRegion, SurfaceFormat::OS_RGBA, aSamplingFilter,
                                aOpacity);

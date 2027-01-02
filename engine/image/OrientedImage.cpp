@@ -11,6 +11,9 @@
 #include "gfxPlatform.h"
 #include "gfxUtils.h"
 #include "mozilla/SVGImageContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using std::swap;
 
@@ -83,9 +86,15 @@ already_AddRefed<SourceSurface> OrientedImage::OrientSurface(
   // Determine the size of the new surface.
   nsIntSize originalSize = aSurface->GetSize();
   nsIntSize targetSize = originalSize;
+#ifdef MOZ_FIREBLOOD_GECKO
+  fb_gfx_oimg_swap_dims(aOrientation.SwapsWidthAndHeight() ? 1 : 0,
+                        originalSize.width, originalSize.height,
+                        &targetSize.width, &targetSize.height);
+#else
   if (aOrientation.SwapsWidthAndHeight()) {
     swap(targetSize.width, targetSize.height);
   }
+#endif
 
   // Create our drawable.
   auto drawable = MakeRefPtr<gfxSurfaceDrawable>(aSurface, originalSize);
@@ -226,6 +235,37 @@ gfxMatrix OrientedImage::OrientationMatrix(Orientation aOrientation,
 
   // Apply rotation, if present. Again, a translation is used to place the
   // image back in the first quadrant.
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    int32_t rotIdx = -1;
+    switch (aOrientation.rotation) {
+      case Angle::D0:
+        rotIdx = 0;
+        break;
+      case Angle::D90:
+        rotIdx = 1;
+        break;
+      case Angle::D180:
+        rotIdx = 2;
+        break;
+      case Angle::D270:
+        rotIdx = 3;
+        break;
+      default:
+        MOZ_ASSERT(false, "Invalid rotation value");
+        break;
+    }
+    if (rotIdx > 0) {
+      int32_t tx = 0;
+      int32_t ty = 0;
+      if (fb_gfx_oimg_rot_translate(rotIdx, aSize.width, aSize.height, &tx,
+                                    &ty)) {
+        builder.Translate(gfxPoint(tx, ty));
+      }
+      builder.Rotate(fb_gfx_oimg_rot_angle_rad(rotIdx));
+    }
+  }
+#else
   switch (aOrientation.rotation) {
     case Angle::D0:
       break;
@@ -244,6 +284,7 @@ gfxMatrix OrientedImage::OrientationMatrix(Orientation aOrientation,
     default:
       MOZ_ASSERT(false, "Invalid rotation value");
   }
+#endif
 
   // Apply a flipFirst reflection.
   if (aOrientation.flip == Flip::Horizontal && aOrientation.flipFirst) {
@@ -314,7 +355,15 @@ nsIntSize OrientedImage::OptimalImageSizeForDest(const gfxSize& aDest,
   gfxSize destSize(aDest.height, aDest.width);
   nsIntSize innerImageSize(InnerImage()->OptimalImageSizeForDest(
       destSize, aWhichFrame, aSamplingFilter, aFlags));
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t outW = innerImageSize.width;
+  int32_t outH = innerImageSize.height;
+  fb_gfx_oimg_swap_dims(1, innerImageSize.width, innerImageSize.height, &outW,
+                        &outH);
+  return nsIntSize(outW, outH);
+#else
   return nsIntSize(innerImageSize.height, innerImageSize.width);
+#endif
 }
 
 NS_IMETHODIMP_(nsIntRect)

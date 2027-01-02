@@ -7,6 +7,9 @@
 #include "DataSurfaceHelpers.h"
 #include "Logging.h"
 #include "nsIMemoryReporter.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace gfx {
@@ -81,7 +84,11 @@ bool SourceSurfaceAlignedRawData::Init(const IntSize& aSize,
   size_t bufLen =
       mStride ? BufferSizeFromStrideAndHeight(mStride, aSize.height) : 0;
   if (bufLen > 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    bool zeroMem = fb_gfx_ssrd_zero_mem(aClearMem ? 1 : 0, aClearValue) != 0;
+#else
     bool zeroMem = aClearMem && !aClearValue;
+#endif
     static_assert(sizeof(decltype(mArray[0])) == 1,
                   "mArray.Realloc() takes an object count, so its objects must "
                   "be 1-byte sized if we use bufLen");
@@ -92,7 +99,12 @@ bool SourceSurfaceAlignedRawData::Init(const IntSize& aSize,
 
     SourceSurfaceAlignedRawDataReporter::sTotalDataBytes += bufLen;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_ssrd_needs_memset(mArray != nullptr ? 1 : 0, aClearMem ? 1 : 0,
+                                 aClearValue) != 0) {
+#else
     if (mArray && aClearMem && aClearValue) {
+#endif
       memset(mArray, aClearValue, mStride * aSize.height);
     }
   } else {

@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "FrozenImage.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -46,7 +49,12 @@ bool FrozenImage::IsNonAnimated() const {
   // happen if we don't have enough data at the time of the creation to
   // determine whether the image is actually animated.
   bool animated = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool ok = NS_SUCCEEDED(InnerImage()->GetAnimated(&animated));
+  return fb_gfx_fimg_is_non_anim(ok ? 1 : 0, (ok && animated) ? 1 : 0) != 0;
+#else
   return NS_SUCCEEDED(InnerImage()->GetAnimated(&animated)) && !animated;
+#endif
 }
 
 NS_IMETHODIMP_(bool)

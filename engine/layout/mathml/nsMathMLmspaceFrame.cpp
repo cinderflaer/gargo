@@ -10,6 +10,9 @@
 #include "mozilla/dom/MathMLElement.h"
 #include "mozilla/gfx/2D.h"
 #include "nsLayoutUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -70,8 +73,14 @@ nscoord nsMathMLmspaceFrame::CalculateAttributeValue(
   }
   // Invalid is interpreted as the default which is 0.
   // Percentages are interpreted as a multiple of the default value.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_mspace_is_default(
+          aAttribute.mState == Attribute::ParsingState::Invalid ? 1 : 0,
+          aAttribute.mValue.GetUnit() == eCSSUnit_Percent ? 1 : 0) != 0) {
+#else
   if (aAttribute.mState == Attribute::ParsingState::Invalid ||
       aAttribute.mValue.GetUnit() == eCSSUnit_Percent) {
+#endif
     return 0;
   }
   return CalcLength(aAttribute.mValue, aFontSizeInflation, this);
@@ -104,8 +113,17 @@ void nsMathMLmspaceFrame::Place(DrawTarget* aDrawTarget,
   mBoundingMetrics.rightBearing = mBoundingMetrics.width;
 
   aDesiredSize.SetBlockStartAscent(mBoundingMetrics.ascent);
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t outW = 0;
+  int32_t outH = 0;
+  fb_gfx_mspace_clamped_dims(mBoundingMetrics.width, mBoundingMetrics.ascent,
+                             mBoundingMetrics.descent, &outW, &outH);
+  aDesiredSize.Width() = outW;
+  aDesiredSize.Height() = outH;
+#else
   aDesiredSize.Width() = std::max(0, mBoundingMetrics.width);
   aDesiredSize.Height() = mBoundingMetrics.ascent + mBoundingMetrics.descent;
+#endif
   // Also return our bounding metrics
   aDesiredSize.mBoundingMetrics = mBoundingMetrics;
 

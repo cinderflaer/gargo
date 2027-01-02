@@ -10,6 +10,9 @@
 
 #include "mozilla/fallible.h"
 #include "mozilla/gfx/2D.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using std::swap;
 
@@ -65,7 +68,12 @@ nsresult Downscaler::BeginFrame(const nsIntSize& aOriginalSize,
 
   // Only downscale from reasonable sizes to avoid using too much memory/cpu
   // downscaling and decoding. 1 << 20 == 1,048,576 seems a reasonable limit.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ds_size_valid(aOriginalSize.width, aOriginalSize.height,
+                           1 << 20) == 0) {
+#else
   if (aOriginalSize.width > (1 << 20) || aOriginalSize.height > (1 << 20)) {
+#endif
     NS_WARNING("Trying to downscale image frame that is too large");
     return NS_ERROR_INVALID_ARG;
   }
@@ -168,8 +176,13 @@ void Downscaler::ResetForNextProgressivePass() {
 
 void Downscaler::ClearRestOfRow(uint32_t aStartingAtCol) {
   MOZ_ASSERT(int64_t(aStartingAtCol) <= int64_t(mOriginalSize.width));
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t bytesToClear =
+      fb_gfx_ds_clear_bytes(mOriginalSize.width, aStartingAtCol);
+#else
   uint32_t bytesToClear =
       (mOriginalSize.width - aStartingAtCol) * sizeof(uint32_t);
+#endif
   memset(mRowBuffer.get() + (aStartingAtCol * sizeof(uint32_t)), 0,
          bytesToClear);
 }
@@ -218,7 +231,11 @@ void Downscaler::CommitRow() {
 }
 
 bool Downscaler::HasInvalidation() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ds_has_invalidation(mCurrentOutLine, mPrevInvalidatedLine) != 0;
+#else
   return mCurrentOutLine > mPrevInvalidatedLine;
+#endif
 }
 
 DownscalerInvalidRect Downscaler::TakeInvalidRect() {
@@ -229,6 +246,14 @@ DownscalerInvalidRect Downscaler::TakeInvalidRect() {
   DownscalerInvalidRect invalidRect;
 
   // Compute the target size invalid rect.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t invY =
+      fb_gfx_ds_invalid_y(mFlipVertically ? 1 : 0, mTargetSize.height,
+                          mCurrentOutLine, mPrevInvalidatedLine);
+  invalidRect.mTargetSizeRect =
+      IntRect(0, invY, mTargetSize.width,
+              mCurrentOutLine - mPrevInvalidatedLine);
+#else
   if (mFlipVertically) {
     // We need to flip it. This will implicitly flip the original size invalid
     // rect, since we compute it by scaling this rect.
@@ -240,6 +265,7 @@ DownscalerInvalidRect Downscaler::TakeInvalidRect() {
         IntRect(0, mPrevInvalidatedLine, mTargetSize.width,
                 mCurrentOutLine - mPrevInvalidatedLine);
   }
+#endif
 
   mPrevInvalidatedLine = mCurrentOutLine;
 
@@ -260,9 +286,14 @@ void Downscaler::DownscaleInputLine() {
   mYFilter.GetFilterOffsetAndLength(mCurrentOutLine, &filterOffset,
                                     &filterLength);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t currentOutLine = fb_gfx_ds_out_line(
+      mFlipVertically ? 1 : 0, mTargetSize.height, mCurrentOutLine);
+#else
   int32_t currentOutLine = mFlipVertically
                                ? mTargetSize.height - (mCurrentOutLine + 1)
                                : mCurrentOutLine;
+#endif
   MOZ_ASSERT(currentOutLine >= 0);
 
   uint8_t* outputLine =

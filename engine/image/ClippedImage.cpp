@@ -17,6 +17,9 @@
 #include "mozilla/SVGImageContext.h"
 #include "mozilla/gfx/2D.h"
 #include "nsPresContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -42,8 +45,15 @@ class ClippedImageCachedSurface {
 
   bool Matches(const nsIntSize& aSize, const SVGImageContext& aSVGContext,
                float aFrame, uint32_t aFlags) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_clip_matches(mSize.width, mSize.height, aSize.width,
+                               aSize.height, mFrame, aFrame, mFlags,
+                               aFlags) != 0 &&
+           mSVGContext == aSVGContext;
+#else
     return mSize == aSize && mSVGContext == aSVGContext && mFrame == aFrame &&
            mFlags == aFlags;
+#endif
   }
 
   already_AddRefed<SourceSurface> Surface() const {
@@ -54,8 +64,15 @@ class ClippedImageCachedSurface {
   ImgDrawResult GetDrawResult() const { return mDrawResult; }
 
   bool NeedsRedraw() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_clip_needs_redraw(static_cast<int32_t>(mDrawResult),
+                                    static_cast<int32_t>(ImgDrawResult::SUCCESS),
+                                    static_cast<int32_t>(ImgDrawResult::BAD_IMAGE)) !=
+           0;
+#else
     return mDrawResult != ImgDrawResult::SUCCESS &&
            mDrawResult != ImgDrawResult::BAD_IMAGE;
+#endif
   }
 
  private:

@@ -12,6 +12,9 @@
 #include "mozilla/CheckedInt.h"
 #include "mozilla/ProfilerLabels.h"
 #include "mozilla/StaticPrefs_image.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -138,10 +141,18 @@ void AnimationState::SetAnimationFrameTime(const TimeStamp& aTime) {
 }
 
 bool AnimationState::MaybeAdvanceAnimationFrameTime(const TimeStamp& aTime) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool prefOn = StaticPrefs::image_animated_resume_from_last_displayed();
+  const bool curGeTime = prefOn && (mCurrentAnimationFrameTime >= aTime);
+  if (fb_gfx_fa_can_advance_time(prefOn ? 1 : 0, curGeTime ? 1 : 0) == 0) {
+    return false;
+  }
+#else
   if (!StaticPrefs::image_animated_resume_from_last_displayed() ||
       mCurrentAnimationFrameTime >= aTime) {
     return false;
   }
+#endif
 
   // We are configured to stop an animation when it is out of view, and restart
   // it from the same point when it comes back into view. The same applies if it
@@ -208,6 +219,15 @@ RefreshResult FrameAnimator::AdvanceFrame(AnimationState& aState,
   // we don't know the total count yet.)
   if (aState.FrameCount() == Some(nextFrameIndex)) {
     // If we are not looping forever, initialize the loop counter
+#ifdef MOZ_FIREBLOOD_GECKO
+    aState.mLoopRemainingCount = fb_gfx_fa_next_loop_remaining(
+        aState.mLoopRemainingCount, aState.LoopCount());
+    if (fb_gfx_fa_should_finish(aState.mAnimationMode,
+                                imgIContainer::kLoopOnceAnimMode,
+                                aState.mLoopRemainingCount) != 0) {
+      ret.mAnimationFinished = true;
+    }
+#else
     if (aState.mLoopRemainingCount < 0 && aState.LoopCount() >= 0) {
       aState.mLoopRemainingCount = aState.LoopCount();
     }
@@ -218,6 +238,7 @@ RefreshResult FrameAnimator::AdvanceFrame(AnimationState& aState,
         aState.mLoopRemainingCount == 0) {
       ret.mAnimationFinished = true;
     }
+#endif
 
     nextFrameIndex = 0;
 

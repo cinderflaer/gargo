@@ -10,6 +10,9 @@
 #include "nsLayoutUtils.h"
 #include "nsPresContext.h"
 #include "nsStyleConsts.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -124,9 +127,16 @@ nsresult nsImageControlFrame::HandleEvent(nsPresContext* aPresContext,
 }
 
 nsIFrame::Cursor nsImageControlFrame::GetCursor(const nsPoint&) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  StyleCursorKind kind = static_cast<StyleCursorKind>(fb_gfx_imgctl_resolve_cursor(
+      static_cast<int32_t>(StyleUI()->Cursor().keyword),
+      static_cast<int32_t>(StyleCursorKind::Auto),
+      static_cast<int32_t>(StyleCursorKind::Pointer)));
+#else
   StyleCursorKind kind = StyleUI()->Cursor().keyword;
   if (kind == StyleCursorKind::Auto) {
     kind = StyleCursorKind::Pointer;
   }
+#endif
   return Cursor{kind, AllowCustomCursorImage::Yes};
 }

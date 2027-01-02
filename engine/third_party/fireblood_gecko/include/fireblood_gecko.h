@@ -14640,6 +14640,84 @@ int32_t fb_gfx_grad_crosses_one(double prev_pos, double cur_pos);
 int32_t fb_gfx_grad_crosses_zero(double prev_pos, double cur_pos);
 
 int32_t fb_gfx_fb_has_attachment(int32_t has_ds_buf, int32_t has_rb);
+
+/* Wave 22 gfx/image/layout zero-alloc O(1) Pure-Blood replacements (308..338) */
+int32_t fb_gfx_ds_size_valid(int32_t orig_w, int32_t orig_h, int32_t max_dim);
+
+uint32_t fb_gfx_ds_clear_bytes(int32_t orig_w, uint32_t start_col);
+
+int32_t fb_gfx_ds_has_invalidation(int32_t cur_out, int32_t prev_inv);
+
+int32_t fb_gfx_ds_invalid_y(int32_t flip_v, int32_t target_h, int32_t cur_out,
+                            int32_t prev_inv);
+
+int32_t fb_gfx_ds_out_line(int32_t flip_v, int32_t target_h, int32_t cur_out);
+
+int32_t fb_gfx_spipe_invalid_y(int32_t flip_v, int32_t height, uint32_t row);
+
+uint32_t fb_gfx_spipe_row_clamp(uint32_t row, int32_t height);
+
+uint32_t fb_gfx_spipe_row_index(int32_t flip_v, int32_t height, uint32_t row);
+
+int32_t fb_gfx_oimg_swap_dims(int32_t swaps, int32_t w, int32_t h,
+                              int32_t* out_w, int32_t* out_h);
+
+int32_t fb_gfx_oimg_rot_translate(int32_t rot_idx, int32_t w, int32_t h,
+                                  int32_t* out_x, int32_t* out_y);
+
+double fb_gfx_oimg_rot_angle_rad(int32_t rot_idx);
+
+int32_t fb_gfx_clip_needs_redraw(int32_t draw_result, int32_t success_val,
+                                 int32_t bad_image_val);
+
+int32_t fb_gfx_clip_matches(int32_t w1, int32_t h1, int32_t w2, int32_t h2,
+                            float f1, float f2, uint32_t fl1, uint32_t fl2);
+
+uint64_t fb_gfx_afb_clamp_threshold(uint64_t threshold, uint64_t batch);
+
+int32_t fb_gfx_afb_should_stop_reset(uint64_t pending, uint64_t size,
+                                     uint64_t batch);
+
+int32_t fb_gfx_afb_need_more_retained(uint64_t pending, uint64_t frames_len,
+                                      uint64_t get_idx, uint64_t batch);
+
+int32_t fb_gfx_afb_need_more_discarding(uint64_t disp_len, uint64_t pending,
+                                        uint64_t batch);
+
+int32_t fb_gfx_fa_next_loop_remaining(int32_t loop_rem, int32_t loop_count);
+
+int32_t fb_gfx_fa_should_finish(uint16_t anim_mode, uint16_t loop_once_mode,
+                                int32_t loop_rem);
+
+int32_t fb_gfx_fa_can_advance_time(int32_t pref_on, int32_t cur_ge_time);
+
+int32_t fb_gfx_bsp_reverse_order(float normal_z);
+
+int32_t fb_gfx_bsp_classify_poly(uint64_t pos, uint64_t neg);
+
+int32_t fb_gfx_conv_valid_resize(int32_t src_size, int32_t dst_size);
+
+int32_t fb_gfx_conv_valid_scale_dims(int32_t has_src, int32_t has_dst,
+                                     int32_t src_w, int32_t src_h,
+                                     int32_t dst_w, int32_t dst_h);
+
+int32_t fb_gfx_ssrd_zero_mem(int32_t clear_mem, uint8_t clear_val);
+
+int32_t fb_gfx_ssrd_needs_memset(int32_t has_arr, int32_t clear_mem,
+                                 uint8_t clear_val);
+
+int32_t fb_gfx_mspace_is_default(int32_t is_invalid, int32_t is_percent);
+
+int32_t fb_gfx_mspace_clamped_dims(int32_t width, int32_t height, int32_t depth,
+                                   int32_t* out_w, int32_t* out_h);
+
+int32_t fb_gfx_imgctl_resolve_cursor(int32_t kind, int32_t auto_kind,
+                                     int32_t pointer_kind);
+
+int32_t fb_gfx_dimg_size_matches(int32_t w1, int32_t h1, int32_t w2,
+                                 int32_t h2);
+
+int32_t fb_gfx_fimg_is_non_anim(int32_t succeeded, int32_t animated);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,
