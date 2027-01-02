@@ -108,16 +108,30 @@ struct MixerContext {
         _out_ch_layout(cubeb_channel_layout_check(out, out_channels)),
         _in_ch_count(in_channels), _out_ch_count(out_channels)
   {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_mix_ch_mismatch(in_channels,
+                                 cubeb_channel_layout_nb_channels(in),
+                                 out_channels,
+                                 cubeb_channel_layout_nb_channels(out)) != 0) {
+#else
     if (in_channels != cubeb_channel_layout_nb_channels(in) ||
         out_channels != cubeb_channel_layout_nb_channels(out)) {
+#endif
       // Mismatch between channels and layout, aborting.
       return;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    _valid = fb_media_mix_init_ok(init()) != 0;
+#else
     _valid = init() >= 0;
+#endif
   }
 
   static bool even(cubeb_channel_layout layout)
   {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_media_mix_even_layout(static_cast<uint32_t>(layout)) != 0;
+#else
     if (!layout) {
       return true;
     }
@@ -125,18 +139,25 @@ struct MixerContext {
       return true;
     }
     return false;
+#endif
   }
 
   // Ensure that the layout is sane (that is have symmetrical left/right
   // channels), if not, layout will be treated as mono.
   static cubeb_channel_layout clean_layout(cubeb_channel_layout layout)
   {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return static_cast<cubeb_channel_layout>(fb_media_mix_clean_layout(
+        static_cast<uint32_t>(layout), static_cast<uint32_t>(CHANNEL_FRONT_LEFT),
+        static_cast<uint32_t>(CHANNEL_FRONT_CENTER)));
+#else
     if (layout && layout != CHANNEL_FRONT_LEFT && !(layout & (layout - 1))) {
       LOG("Treating layout as mono");
       return CHANNEL_FRONT_CENTER;
     }
 
     return layout;
+#endif
   }
 
   static bool sane_layout(cubeb_channel_layout layout)
@@ -636,7 +657,13 @@ MixerContext::init()
     int ch_in = 0;
     for (uint32_t j = 0; j < CHANNELS_MAX; j++) {
       _matrix32[i][j] = lrintf(_matrix[i][j] * 32768);
-      if (_matrix[i][j]) {
+      if (
+#ifdef MOZ_FIREBLOOD_GECKO
+          fb_media_mix_matrix_nz(_matrix[i][j]) != 0
+#else
+          _matrix[i][j]
+#endif
+      ) {
         _matrix_ch[i][++ch_in] = j;
       }
     }
@@ -749,7 +776,12 @@ struct cubeb_mixer {
         // expected that mono will on both left+right channels
         for (uint32_t i = 0; i < frames; i++) {
           output_buffer[0] = output_buffer[1] = *input_buffer;
+#ifdef MOZ_FIREBLOOD_GECKO
+          PodZero(output_buffer + 2,
+                  fb_media_mix_mono_pad_cnt(_context._out_ch_count));
+#else
           PodZero(output_buffer + 2, _context._out_ch_count - 2);
+#endif
           output_buffer += _context._out_ch_count;
           input_buffer++;
         }
@@ -759,8 +791,15 @@ struct cubeb_mixer {
         PodCopy(output_buffer, input_buffer, _context._in_ch_count);
         output_buffer += _context._in_ch_count;
         input_buffer += _context._in_ch_count;
+#ifdef MOZ_FIREBLOOD_GECKO
+        uint32_t gap = fb_media_mix_ch_gap(_context._out_ch_count,
+                                           _context._in_ch_count);
+        PodZero(output_buffer, gap);
+        output_buffer += gap;
+#else
         PodZero(output_buffer, _context._out_ch_count - _context._in_ch_count);
         output_buffer += _context._out_ch_count - _context._in_ch_count;
+#endif
       }
     } else {
       for (uint32_t i = 0; i < frames; i++) {
@@ -784,6 +823,32 @@ struct cubeb_mixer {
     }
 
     // Check if output buffer is of sufficient size.
+#ifdef MOZ_FIREBLOOD_GECKO
+    size_t size_read_needed = static_cast<size_t>(fb_media_mix_in_buf_needed(
+        static_cast<uint64_t>(frames),
+        static_cast<uint64_t>(_context._in_ch_count),
+        static_cast<uint64_t>(cubeb_sample_size(_context._format))));
+    if (fb_media_mix_in_buf_too_small(static_cast<uint64_t>(input_buffer_size),
+                                      static_cast<uint64_t>(size_read_needed)) !=
+        0) {
+      // We don't have enough data to read!
+      return -1;
+    }
+    if (fb_media_mix_out_buf_too_small(
+            static_cast<uint64_t>(output_buffer_size),
+            static_cast<uint64_t>(_context._in_ch_count),
+            static_cast<uint64_t>(size_read_needed),
+            static_cast<uint64_t>(_context._out_ch_count)) != 0) {
+      return -1;
+    }
+
+    if (!valid()) {
+      // The channel layouts were invalid or unsupported, instead we will simply
+      // either drop the extra channels, or fill with silence the missing ones
+      if (fb_media_mix_is_f32_fmt(
+              static_cast<uint32_t>(_context._format),
+              static_cast<uint32_t>(CUBEB_SAMPLE_FLOAT32NE)) != 0) {
+#else
     size_t size_read_needed =
         frames * _context._in_ch_count * cubeb_sample_size(_context._format);
     if (input_buffer_size < size_read_needed) {
@@ -799,6 +864,7 @@ struct cubeb_mixer {
       // The channel layouts were invalid or unsupported, instead we will simply
       // either drop the extra channels, or fill with silence the missing ones
       if (_context._format == CUBEB_SAMPLE_FLOAT32NE) {
+#endif
         copy_and_trunc(frames, static_cast<const float *>(input_buffer),
                        static_cast<float *>(output_buffer));
       } else {
@@ -818,6 +884,12 @@ struct cubeb_mixer {
     }
     case CUBEB_SAMPLE_S16NE:
       if (_context._clipping) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        auto f = [](int x) {
+          int y = fb_media_mix_q15_round(x);
+          return fb_media_mix_q15_saturate(y);
+        };
+#else
         auto f = [](int x) {
           int y = (x + 16384) >> 15;
           // clip the signed integer value into the -32768,32767 range.
@@ -826,11 +898,16 @@ struct cubeb_mixer {
           }
           return y;
         };
+#endif
         return rematrix(&_context, static_cast<int16_t *>(output_buffer),
                         static_cast<const int16_t *>(input_buffer),
                         _context._matrix32, f, frames);
       } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+        auto f = [](int x) { return fb_media_mix_q15_round(x); };
+#else
         auto f = [](int x) { return (x + 16384) >> 15; };
+#endif
         return rematrix(&_context, static_cast<int16_t *>(output_buffer),
                         static_cast<const int16_t *>(input_buffer),
                         _context._matrix32, f, frames);

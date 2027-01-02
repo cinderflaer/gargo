@@ -26621,6 +26621,31 @@ uint8_t fb_xpcom_islh_is_blocking_ok(uint8_t ok, uint8_t non_blocking);
 uint8_t fb_xpcom_islh_failed_rv(uint8_t failed);
 int64_t fb_xpcom_islh_err_size(void);
 
+
+/* === GARGO Media/Toolkit/Docshell Wave 39 (fb_media_*, 22 exports -> 605+) === */
+int32_t fb_media_mix_even_layout(uint32_t layout);
+uint32_t fb_media_mix_clean_layout(uint32_t layout, uint32_t fl, uint32_t fc);
+int32_t fb_media_mix_ch_mismatch(uint32_t in_ch, uint32_t in_nb, uint32_t out_ch, uint32_t out_nb);
+int32_t fb_media_mix_init_ok(int32_t r);
+int32_t fb_media_mix_q15_round(int32_t x);
+int32_t fb_media_mix_q15_saturate(int32_t y);
+int32_t fb_media_mix_in_buf_too_small(uint64_t in_sz, uint64_t needed);
+int32_t fb_media_mix_out_buf_too_small(uint64_t out_sz, uint64_t in_ch, uint64_t needed, uint64_t out_ch);
+int32_t fb_media_mix_is_f32_fmt(uint32_t fmt, uint32_t f32_val);
+uint32_t fb_media_mix_ch_gap(uint32_t out_ch, uint32_t in_ch);
+uint32_t fb_media_mix_mono_pad_cnt(uint32_t out_ch);
+uint64_t fb_media_mix_in_buf_needed(uint64_t frames, uint64_t in_ch, uint64_t sample_sz);
+int32_t fb_media_mix_matrix_nz(double v);
+int32_t fb_media_upd_apply_in_place(int32_t restart, int32_t is_staged);
+int32_t fb_media_upd_check_staged_exists(int32_t restart, int32_t is_staged);
+int32_t fb_media_upd_need_restart_args(int32_t restart, int32_t argc);
+int32_t fb_media_upd_extra_argc(int32_t restart, int32_t app_argc, int32_t os_restarted);
+int32_t fb_media_upd_set_safe_mode_env(int32_t restart, int32_t safe_mode);
+int32_t fb_media_upd_fork_failed(int64_t pid);
+int32_t fb_media_upd_fork_is_child(int64_t pid);
+int32_t fb_media_upd_exit_nonzero(int32_t exited_ok, int32_t exit_code);
+int32_t fb_media_upd_no_updater_pid(int64_t pid);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

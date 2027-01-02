@@ -560,7 +560,13 @@ static void ApplyUpdate(nsIFile* greDir, nsIFile* updateDir, nsIFile* appDir,
 
   nsAutoCString applyToDirPath;
   nsCOMPtr<nsIFile> updatedDir;
-  if (restart && !isStaged) {
+  if (
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_upd_apply_in_place(restart, isStaged) != 0
+#else
+      restart && !isStaged
+#endif
+  ) {
     // The install directory is the same as the apply to directory.
     applyToDirPath.Assign(installDirPath);
   } else {
@@ -590,7 +596,13 @@ static void ApplyUpdate(nsIFile* greDir, nsIFile* updateDir, nsIFile* appDir,
     return;
   }
 
-  if (restart && isStaged) {
+  if (
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_upd_check_staged_exists(restart, isStaged) != 0
+#else
+      restart && isStaged
+#endif
+  ) {
     // When the update should already be staged make sure that the updated
     // directory exists.
     bool updatedDirExists = false;
@@ -629,6 +641,9 @@ static void ApplyUpdate(nsIFile* greDir, nsIFile* updateDir, nsIFile* appDir,
     pid.AssignLiteral("-1");
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int argc = fb_media_upd_extra_argc(restart, appArgc, gRestartedByOS);
+#else
   int argc = 7;
   if (restart) {
     argc += 1;  // callback working directory
@@ -637,6 +652,7 @@ static void ApplyUpdate(nsIFile* greDir, nsIFile* updateDir, nsIFile* appDir,
       argc += 1;
     }
   }
+#endif
   char** argv = static_cast<char**>(malloc((argc + 1) * sizeof(char*)));
   if (!argv) {
     return;
@@ -648,7 +664,13 @@ static void ApplyUpdate(nsIFile* greDir, nsIFile* updateDir, nsIFile* appDir,
   argv[4] = (char*)applyToDirPath.get();
   argv[5] = const_cast<char*>("first");
   argv[6] = (char*)pid.get();
-  if (restart && appArgc) {
+  if (
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_upd_need_restart_args(restart, appArgc) != 0
+#else
+      restart && appArgc
+#endif
+  ) {
     argv[7] = (char*)workingDirPath.get();
 #if defined(XP_MACOSX)
     argv[8] = (char*)installDirPath.get();
@@ -666,7 +688,13 @@ static void ApplyUpdate(nsIFile* greDir, nsIFile* updateDir, nsIFile* appDir,
   }
   argv[argc] = nullptr;
 
-  if (restart && gSafeMode) {
+  if (
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_upd_set_safe_mode_env(restart, gSafeMode) != 0
+#else
+      restart && gSafeMode
+#endif
+  ) {
     PR_SetEnv("MOZ_SAFE_MODE_RESTART=1");
   }
 
@@ -684,11 +712,23 @@ static void ApplyUpdate(nsIFile* greDir, nsIFile* updateDir, nsIFile* appDir,
     exit(execResult);
   }
   *outpid = fork();
-  if (*outpid == -1) {
+  if (
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_upd_fork_failed(static_cast<int64_t>(*outpid)) != 0
+#else
+      *outpid == -1
+#endif
+  ) {
     free(argv);
     return;
   }
-  if (*outpid == 0) {
+  if (
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_upd_fork_is_child(static_cast<int64_t>(*outpid)) != 0
+#else
+      *outpid == 0
+#endif
+  ) {
     int execResult = execv(updaterPath.get(), argv);
     free(argv);
     exit(execResult);
@@ -784,7 +824,14 @@ static bool ProcessHasTerminated(ProcessType pt) {
     return true;
   }
   // If we get here, the process has exited; make sure it exited normally.
-  if (WIFEXITED(exitStatus) && (WEXITSTATUS(exitStatus) != 0)) {
+  if (
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_upd_exit_nonzero(WIFEXITED(exitStatus), WEXITSTATUS(exitStatus)) !=
+          0
+#else
+      WIFEXITED(exitStatus) && (WEXITSTATUS(exitStatus) != 0)
+#endif
+  ) {
     LOG(("Error while running the updater process, check update.log"));
   }
   return true;
@@ -948,7 +995,13 @@ void nsUpdateProcessor::StartStagedUpdate() {
     return;
   }
 
-  if (!mUpdaterPID) {
+  if (
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_upd_no_updater_pid(static_cast<int64_t>(mUpdaterPID)) != 0
+#else
+      !mUpdaterPID
+#endif
+  ) {
     // not an error
     MOZ_LOG(sUpdateLog, mozilla::LogLevel::Verbose,
             ("ProcessUpdates() indicated nothing to do"));
