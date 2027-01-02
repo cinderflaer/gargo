@@ -55,7 +55,11 @@ nsresult Omnijar::InitOne(nsIFile* aPath, Type aType) {
   if (NS_FAILED(file->IsFile(&isFile)) || !isFile) {
     // If we're not using an omni.jar for GRE, and we don't have an
     // omni.jar for APP, check if both directories are the same.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_omni_app_no_gre((aType == APP) ? 1 : 0, sPath[GRE] ? 1 : 0) != 0) {
+#else
     if ((aType == APP) && (!sPath[GRE])) {
+#endif
       nsCOMPtr<nsIFile> greDir, appDir;
       bool equals;
       nsDirectoryService::gService->Get(sProp[GRE], NS_GET_IID(nsIFile),
@@ -147,13 +151,21 @@ already_AddRefed<nsZipArchive> Omnijar::GetReader(nsIFile* aPath) {
 
   if (sPath[GRE]) {
     rv = sPath[GRE]->Equals(aPath, &equals);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_omni_ok_eq_a(NS_SUCCEEDED(rv) ? 1 : 0, equals ? 1 : 0) != 0) {
+#else
     if (NS_SUCCEEDED(rv) && equals) {
+#endif
       return IsNested(GRE) ? GetOuterReader(GRE) : GetReader(GRE);
     }
   }
   if (sPath[APP]) {
     rv = sPath[APP]->Equals(aPath, &equals);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_omni_ok_eq_b(NS_SUCCEEDED(rv) ? 1 : 0, equals ? 1 : 0) != 0) {
+#else
     if (NS_SUCCEEDED(rv) && equals) {
+#endif
       return IsNested(APP) ? GetOuterReader(APP) : GetReader(APP);
     }
   }
@@ -184,13 +196,21 @@ already_AddRefed<nsZipArchive> Omnijar::GetInnerReader(
 
   if (sPath[GRE]) {
     rv = sPath[GRE]->Equals(aPath, &equals);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_omni_ok_eq_c(NS_SUCCEEDED(rv) ? 1 : 0, equals ? 1 : 0) != 0) {
+#else
     if (NS_SUCCEEDED(rv) && equals) {
+#endif
       return IsNested(GRE) ? GetReader(GRE) : nullptr;
     }
   }
   if (sPath[APP]) {
     rv = sPath[APP]->Equals(aPath, &equals);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_omni_ok_eq_d(NS_SUCCEEDED(rv) ? 1 : 0, equals ? 1 : 0) != 0) {
+#else
     if (NS_SUCCEEDED(rv) && equals) {
+#endif
       return IsNested(APP) ? GetReader(APP) : nullptr;
     }
   }
@@ -203,7 +223,11 @@ nsresult Omnijar::GetURIString(Type aType, nsACString& aResult) {
   aResult.Truncate();
 
   // Return an empty string for APP in the unified case.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_omni_app_unified((aType == APP) ? 1 : 0, sIsUnified ? 1 : 0) != 0) {
+#else
   if ((aType == APP) && sIsUnified) {
+#endif
     return NS_OK;
   }
 

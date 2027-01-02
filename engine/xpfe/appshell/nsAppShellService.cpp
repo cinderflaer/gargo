@@ -531,7 +531,11 @@ nsresult nsAppShellService::JustCreateTopWindow(
     widgetInitData.mAlwaysOnTop = true;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appsh_is_remote_win(static_cast<uint32_t>(aChromeMask), static_cast<uint32_t>(nsIWebBrowserChrome::CHROME_REMOTE_WINDOW)) != 0) {
+#else
   if (aChromeMask & nsIWebBrowserChrome::CHROME_REMOTE_WINDOW) {
+#endif
     widgetInitData.mHasRemoteContent = true;
   }
 
@@ -597,16 +601,28 @@ nsresult nsAppShellService::JustCreateTopWindow(
       widgetInitData.mResizable = true;
       widgetInitData.mBorderStyle |= BorderStyle::ResizeH;
       // only resizable windows get the maximize button (but not dialogs)
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_appsh_not_dialog_a(static_cast<uint32_t>(aChromeMask), static_cast<uint32_t>(nsIWebBrowserChrome::CHROME_OPENAS_DIALOG)) != 0) {
+#else
       if (!(aChromeMask & nsIWebBrowserChrome::CHROME_OPENAS_DIALOG)) {
+#endif
         widgetInitData.mBorderStyle |= BorderStyle::Maximize;
       }
     }
     // all windows (except dialogs) get minimize buttons and the system menu
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_appsh_not_dialog_b(static_cast<uint32_t>(aChromeMask), static_cast<uint32_t>(nsIWebBrowserChrome::CHROME_OPENAS_DIALOG)) != 0) {
+#else
     if (!(aChromeMask & nsIWebBrowserChrome::CHROME_OPENAS_DIALOG)) {
+#endif
       widgetInitData.mBorderStyle |= BorderStyle::Minimize | BorderStyle::Menu;
     }
     // but anyone can explicitly ask for a minimize button
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_appsh_want_minimize(static_cast<uint32_t>(aChromeMask), static_cast<uint32_t>(nsIWebBrowserChrome::CHROME_WINDOW_MINIMIZE)) != 0) {
+#else
     if (aChromeMask & nsIWebBrowserChrome::CHROME_WINDOW_MINIMIZE) {
+#endif
       widgetInitData.mBorderStyle |= BorderStyle::Minimize;
     }
   }
@@ -625,7 +641,11 @@ nsresult nsAppShellService::JustCreateTopWindow(
   // Enforce the Private Browsing autoStart pref first.
   bool isPrivateBrowsingWindow =
       StaticPrefs::browser_privatebrowsing_autostart();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appsh_is_private_win(static_cast<uint32_t>(aChromeMask), static_cast<uint32_t>(nsIWebBrowserChrome::CHROME_PRIVATE_WINDOW)) != 0) {
+#else
   if (aChromeMask & nsIWebBrowserChrome::CHROME_PRIVATE_WINDOW) {
+#endif
     // Caller requested a private window
     isPrivateBrowsingWindow = true;
   }
@@ -662,7 +682,11 @@ nsresult nsAppShellService::JustCreateTopWindow(
   nsCOMPtr<nsIWebNavigation> webNav = do_GetInterface(domWin);
   nsCOMPtr<nsILoadContext> parentContext = do_QueryInterface(webNav);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appsh_non_pb_has_parent(isPrivateBrowsingWindow ? 1 : 0, parentContext ? 1 : 0) != 0) {
+#else
   if (!isPrivateBrowsingWindow && parentContext) {
+#endif
     // Ensure that we propagate any existing private browsing status
     // from the parent, even if it will not actually be used
     // as a parent value.
@@ -680,7 +704,11 @@ nsresult nsAppShellService::JustCreateTopWindow(
   docShell->SetRemoteSubframes(aChromeMask &
                                nsIWebBrowserChrome::CHROME_FISSION_WINDOW);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appsh_is_doc_pip(static_cast<uint32_t>(aChromeMask), static_cast<uint32_t>(nsIWebBrowserChrome::CHROME_DOCUMENT_PIP)) != 0) {
+#else
   if ((aChromeMask & nsIWebBrowserChrome::CHROME_DOCUMENT_PIP)) {
+#endif
     rv = docShell->GetBrowsingContext()->SetIsDocumentPiP(true);
     NS_ENSURE_SUCCESS(rv, rv);
   }
@@ -779,7 +807,11 @@ nsAppShellService::RegisterTopLevelWindow(nsIAppWindow* aWindow) {
   nsCOMPtr<nsPIWindowWatcher> wwatcher(
       do_GetService(NS_WINDOWWATCHER_CONTRACTID));
   NS_ASSERTION(wwatcher, "No windowwatcher?");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appsh_has_ww_and_win(wwatcher ? 1 : 0, domWindow ? 1 : 0) != 0) {
+#else
   if (wwatcher && domWindow) {
+#endif
     wwatcher->AddWindow(domWindow, nullptr);
   }
 

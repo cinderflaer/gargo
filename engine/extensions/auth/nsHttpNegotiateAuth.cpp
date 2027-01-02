@@ -102,7 +102,11 @@ class NegotiateAuthState final : public nsIAuthModule {
     }
     nsresult rv = mModule->InitAsync(mServiceName, mReqFlags, u""_ns, u""_ns,
                                      u""_ns, aCallback);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_nego_not_impl_a(static_cast<uint32_t>(rv), static_cast<uint32_t>(NS_ERROR_NOT_IMPLEMENTED)) != 0) {
+#else
     if (rv == NS_ERROR_NOT_IMPLEMENTED) {
+#endif
       rv = mModule->Init(mServiceName, mReqFlags, u""_ns, u""_ns, u""_ns);
       aCallback->OnInitDone(rv);
       return NS_OK;
@@ -477,7 +481,11 @@ class GetNextTokenRunnable final : public mozilla::Runnable,
     // the callback. NegotiateAuthState wraps this and falls back to
     // sync Init if InitAsync is not supported.
     nsresult rv = module->InitAsync(""_ns, 0, u""_ns, u""_ns, u""_ns, this);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_nego_not_impl_b(static_cast<uint32_t>(rv), static_cast<uint32_t>(NS_ERROR_NOT_IMPLEMENTED)) != 0) {
+#else
     if (rv == NS_ERROR_NOT_IMPLEMENTED) {
+#endif
       return OnInitDone(NS_OK);
     }
     if (NS_FAILED(rv)) {
@@ -656,13 +664,21 @@ static nsresult GenerateCredentialsInternal(
   //
 
   nsAutoCString inToken;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_nego_chal_gt_prefix(static_cast<uint64_t>(aChallenge.Length()), static_cast<uint64_t>(kNegotiateLen)) != 0) {
+#else
   if (aChallenge.Length() > kNegotiateLen) {
+#endif
     nsDependentCSubstring challenge(aChallenge, kNegotiateLen);
     uint32_t startPos = 0;
     while (startPos < challenge.Length() && challenge[startPos] == ' ') {
       startPos++;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_nego_start_at_end(static_cast<uint64_t>(startPos), static_cast<uint64_t>(challenge.Length())) != 0) {
+#else
     if (startPos == challenge.Length()) {
+#endif
       return NS_ERROR_UNEXPECTED;
     }
 
@@ -682,7 +698,11 @@ static nsresult GenerateCredentialsInternal(
   void* outToken = nullptr;
   uint32_t outTokenLen = 0;
   nsresult rv;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_nego_empty_tok_has_cert(inToken.IsEmpty() ? 1 : 0, aCertDER.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (inToken.IsEmpty() && !aCertDER.IsEmpty()) {
+#endif
     // On the first call of a sequence the SSPI module expects the server
     // certificate in place of the input token, so that it can compute the
     // channel binding token. See nsAuthSSPI::GetNextToken.
@@ -701,7 +721,11 @@ static nsresult GenerateCredentialsInternal(
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_nego_out_tok_empty(static_cast<uint64_t>(outTokenLen)) != 0) {
+#else
   if (outTokenLen == 0) {
+#endif
     LOG(("  No output token to send, exiting"));
     return NS_ERROR_FAILURE;
   }

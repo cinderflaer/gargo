@@ -234,7 +234,11 @@ void ScriptPreloader::InitContentChild(ContentParent& parent) {
   auto fd = cache.mCacheData->cloneFileDescriptor();
   // Don't send original cache data to new processes if the cache has been
   // invalidated.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_scpr_valid_not_invalidated(fd.IsValid() ? 1 : 0, cache.mCacheInvalidated ? 1 : 0) != 0) {
+#else
   if (fd.IsValid() && !cache.mCacheInvalidated) {
+#endif
     (void)parent.SendPScriptCacheConstructor(fd, wantScriptData);
   } else {
     (void)parent.SendPScriptCacheConstructor(NS_ERROR_FILE_NOT_FOUND,
@@ -799,14 +803,22 @@ void ScriptPreloader::PrepareCacheWriteInternal() {
     // them twice.
     CachedStencil* childScript =
         mChildCache ? mChildCache->mScripts.Get(script->mCachePath) : nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_scpr_child_has_procs(childScript ? 1 : 0, (childScript && childScript->mProcessTypes.isEmpty()) ? 1 : 0) != 0) {
+#else
     if (childScript && !childScript->mProcessTypes.isEmpty()) {
+#endif
       childScript->UpdateLoadTime(script->mLoadTime);
       childScript->mProcessTypes += script->mProcessTypes;
       script.Remove();
       continue;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_scpr_procs_changed((script->mProcessTypes == script->mOriginalProcessTypes) ? 1 : 0) != 0) {
+#else
     if (!(script->mProcessTypes == script->mOriginalProcessTypes)) {
+#endif
       // Note: EnumSet doesn't support operator!=, hence the weird form above.
       found = true;
     }
@@ -880,7 +892,11 @@ struct CachedStencilRefAndTime {
 Result<Ok, nsresult> ScriptPreloader::WriteCache() {
   MOZ_ASSERT(!NS_IsMainThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_scpr_need_prepare(mDataPrepared ? 1 : 0, mSaveComplete ? 1 : 0) != 0) {
+#else
   if (!mDataPrepared && !mSaveComplete) {
+#endif
     MonitorAutoUnlock mau(mSaveMonitor.Lock());
 
     NS_DispatchAndSpinEventLoopUntilComplete(
@@ -965,7 +981,11 @@ Result<Ok, nsresult> ScriptPreloader::WriteCache() {
       written += script->mSize;
       // We can only free the XDR data if the stencil isn't borrowing data from
       // it.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_scpr_owned_stencil(script->mStencil ? 1 : 0, (script->mStencil && JS::StencilIsBorrowed(script->mStencil)) ? 1 : 0) != 0) {
+#else
       if (script->mStencil && !JS::StencilIsBorrowed(script->mStencil)) {
+#endif
         script->FreeData();
       }
     }
@@ -1107,7 +1127,11 @@ void ScriptPreloader::NoteStencil(const nsCString& url,
     script->mXDRRange.emplace(data.Elements(), data.Length());
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_scpr_empty_script(script->mSize ? 1 : 0, script->mStencil ? 1 : 0) != 0) {
+#else
   if (!script->mSize && !script->mStencil) {
+#endif
     // If the content process is sending us an entry for a stencil
     // which was in the cache at startup, it expects us to already have this
     // script data, so it doesn't send it.
@@ -1333,7 +1357,11 @@ void ScriptPreloader::FinishPendingParses(MonitorAutoLock& aMal) {
 
 void ScriptPreloader::DoFinishOffThreadDecode() {
   // NOTE: mDecodedStencils could already be reset.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_scpr_has_decoded_stencils(mDecodedStencils ? 1 : 0, mDecodedStencils ? static_cast<uint64_t>(mDecodedStencils->AvailableRead()) : 0u) != 0) {
+#else
   if (mDecodedStencils && mDecodedStencils->AvailableRead() > 0) {
+#endif
     FinishOffThreadDecode();
   }
 }

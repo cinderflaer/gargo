@@ -39054,6 +39054,59 @@ int32_t fb_mod_iou6_ignore_absent_c(int32_t ignore, int32_t not_found);
 int32_t fb_mod_iou6_has_utf8_bom(uint64_t len, int32_t is_bom);
 int32_t fb_mod_iou6_range_overflow(int64_t range_end, int64_t size);
 
+
+/* MILESTONE Wave 104: +50 zero-alloc O(1) fb_mod_* exports (1851 -> 1901) */
+int32_t fb_mod_nego_not_impl_a(uint32_t rv, uint32_t not_impl);
+int32_t fb_mod_nego_not_impl_b(uint32_t rv, uint32_t not_impl);
+int32_t fb_mod_nego_chal_gt_prefix(uint64_t len, uint64_t prefix_len);
+int32_t fb_mod_nego_start_at_end(uint64_t start_pos, uint64_t len);
+int32_t fb_mod_nego_empty_tok_has_cert(int32_t tok_empty, int32_t cert_empty);
+int32_t fb_mod_nego_out_tok_empty(uint64_t out_len);
+int32_t fb_mod_appsh_is_remote_win(uint32_t mask, uint32_t flag);
+int32_t fb_mod_appsh_not_dialog_a(uint32_t mask, uint32_t flag);
+int32_t fb_mod_appsh_not_dialog_b(uint32_t mask, uint32_t flag);
+int32_t fb_mod_appsh_want_minimize(uint32_t mask, uint32_t flag);
+int32_t fb_mod_appsh_is_private_win(uint32_t mask, uint32_t flag);
+int32_t fb_mod_appsh_non_pb_has_parent(int32_t is_pb, int32_t has_parent);
+int32_t fb_mod_appsh_is_doc_pip(uint32_t mask, uint32_t flag);
+int32_t fb_mod_appsh_has_ww_and_win(int32_t has_ww, int32_t has_win);
+int32_t fb_mod_jsid2_fail_or_no_reg(int32_t failed, int32_t has_reg);
+int32_t fb_mod_jsid2_missing_id_pair(int32_t has_id1, int32_t has_id2);
+int32_t fb_mod_jsid2_fail_or_no_res_a(int32_t failed, int32_t has_res);
+int32_t fb_mod_jsid2_fail_or_no_res_b(int32_t failed, int32_t has_res);
+int32_t fb_mod_jsid2_fail_or_prim(int32_t failed, int32_t is_prim);
+int32_t fb_mod_scpr_valid_not_invalidated(int32_t fd_valid, int32_t invalidated);
+int32_t fb_mod_scpr_child_has_procs(int32_t has_child, int32_t procs_empty);
+int32_t fb_mod_scpr_procs_changed(int32_t procs_eq);
+int32_t fb_mod_scpr_need_prepare(int32_t prepared, int32_t save_done);
+int32_t fb_mod_scpr_owned_stencil(int32_t has_stencil, int32_t is_borrowed);
+int32_t fb_mod_scpr_empty_script(int32_t has_size, int32_t has_stencil);
+int32_t fb_mod_scpr_has_decoded_stencils(int32_t has_queue, uint64_t avail);
+int32_t fb_mod_mfst_char_not_eq(uint32_t ch);
+int32_t fb_mod_mfst_res_is_bad(int32_t has_res, int32_t res, int32_t bad_val);
+int32_t fb_mod_mfst_not_ok_a(int32_t res, int32_t ok_val);
+int32_t fb_mod_mfst_char_is_eq(uint32_t ch);
+int32_t fb_mod_mfst_testdata_empty(uint64_t len);
+int32_t fb_mod_mfst_not_ok_b(int32_t res, int32_t ok_val);
+int32_t fb_mod_mfst_ok_has_os_target(int32_t succeeded, uint64_t len);
+int32_t fb_mod_mfst_not_default_proc(uint32_t def_proc, uint32_t cur_proc);
+int32_t fb_mod_omni_app_no_gre(int32_t is_app, int32_t has_gre);
+int32_t fb_mod_omni_ok_eq_a(int32_t succeeded, int32_t eq);
+int32_t fb_mod_omni_ok_eq_b(int32_t succeeded, int32_t eq);
+int32_t fb_mod_omni_ok_eq_c(int32_t succeeded, int32_t eq);
+int32_t fb_mod_omni_ok_eq_d(int32_t succeeded, int32_t eq);
+int32_t fb_mod_omni_app_unified(int32_t is_app, int32_t unified);
+int32_t fb_mod_pref9_both_str_nonnull(int32_t has_a, int32_t has_b);
+int32_t fb_mod_pref9_missing_lookup_or_name(int32_t has_lookup, int32_t has_name);
+int32_t fb_mod_pref9_child_empty(int32_t cb_empty, int32_t ch_empty);
+int32_t fb_mod_pref9_marker_needed(int32_t from_init, int32_t profiling);
+int32_t fb_mod_pref9_fail_argc1_a(int32_t failed, int32_t argc);
+int32_t fb_mod_pref9_fail_argc1_b(int32_t failed, int32_t argc);
+int32_t fb_mod_pref9_fail_argc1_c(int32_t failed, int32_t argc);
+int32_t fb_mod_pref9_fail_argc1_d(int32_t failed, int32_t argc);
+int32_t fb_mod_pref9_non_none_advisable(int32_t is_none, int32_t advisable);
+int32_t fb_mod_pref9_has_pref_advisable(int32_t has_pref, int32_t advisable);
+
 #ifdef __cplusplus
 }
 #endif

@@ -272,7 +272,11 @@ static bool CheckStringFlag(const nsAString& aFlag, const nsAString& aData,
 #endif
 
   bool comparison = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_mfst_char_not_eq(static_cast<uint32_t>(static_cast<unsigned char>(aData[aFlag.Length()]))) != 0) {
+#else
   if (aData[aFlag.Length()] != '=') {
+#endif
     if (aData[aFlag.Length()] == '!' && aData.Length() >= aFlag.Length() + 2 &&
         aData[aFlag.Length() + 1] == '=') {
       comparison = false;
@@ -303,7 +307,11 @@ static bool CheckOsFlag(const nsAString& aFlag, const nsAString& aData,
                         const nsAString& aValue, TriState& aResult) {
   bool result = CheckStringFlag(aFlag, aData, aValue, aResult);
 #if defined(XP_UNIX) && !defined(XP_DARWIN) && !defined(ANDROID)
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_mfst_res_is_bad(result ? 1 : 0, static_cast<int32_t>(aResult), static_cast<int32_t>(eBad)) != 0) {
+#else
   if (result && aResult == eBad) {
+#endif
     result = CheckStringFlag(aFlag, aData, u"likeunix"_ns, aResult);
   }
 #endif
@@ -361,7 +369,11 @@ static bool CheckVersionFlag(const nsString& aFlag, const nsString& aData,
 #else
   if (aValue.Length() == 0) {
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_mfst_not_ok_a(static_cast<int32_t>(aResult), static_cast<int32_t>(eOK)) != 0) {
+#else
     if (aResult != eOK) {
+#endif
       aResult = eBad;
     }
     return true;
@@ -391,7 +403,11 @@ static bool CheckVersionFlag(const nsString& aFlag, const nsString& aData,
       break;
 
     case '>':
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_mfst_char_is_eq(static_cast<uint32_t>(static_cast<unsigned char>(aData[aFlag.Length() + 1]))) != 0) {
+#else
       if (aData[aFlag.Length() + 1] == '=') {
+#endif
         comparison = COMPARE_EQ | COMPARE_GT;
         testdata = Substring(aData, aFlag.Length() + 2);
       } else {
@@ -404,11 +420,19 @@ static bool CheckVersionFlag(const nsString& aFlag, const nsString& aData,
       return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_mfst_testdata_empty(static_cast<uint64_t>(testdata.Length())) != 0) {
+#else
   if (testdata.Length() == 0) {
+#endif
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_mfst_not_ok_b(static_cast<int32_t>(aResult), static_cast<int32_t>(eOK)) != 0) {
+#else
   if (aResult != eOK) {
+#endif
     int32_t c = mozilla::CompareVersions(NS_ConvertUTF16toUTF8(aValue).get(),
                                          NS_ConvertUTF16toUTF8(testdata).get());
     if ((c == 0 && comparison & COMPARE_EQ) ||
@@ -513,7 +537,11 @@ void ParseManifest(NSLocationType aType, FileLocation& aFile, char* aBuf,
       }
 
       rv = xruntime->GetXPCOMABI(s);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_mfst_ok_has_os_target(NS_SUCCEEDED(rv) ? 1 : 0, static_cast<uint64_t>(osTarget.Length())) != 0) {
+#else
       if (NS_SUCCEEDED(rv) && osTarget.Length()) {
+#endif
         ToLowerCase(s);
         CopyUTF8toUTF16(s, abi);
         abi.Insert(char16_t('_'), 0);
@@ -728,7 +756,11 @@ void ParseManifest(NSLocationType aType, FileLocation& aFile, char* aBuf,
     }
 
     if (directive->regfunc) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_mfst_not_default_proc(static_cast<uint32_t>(GeckoProcessType_Default), static_cast<uint32_t>(XRE_GetProcessType())) != 0) {
+#else
       if (GeckoProcessType_Default != XRE_GetProcessType()) {
+#endif
         continue;
       }
 

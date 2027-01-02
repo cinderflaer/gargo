@@ -236,7 +236,11 @@ Maybe<nsID> JSValue2ID(JSContext* aCx, HandleValue aVal) {
 
     nsCOMPtr<nsIComponentRegistrar> registrar;
     nsresult rv = NS_GetComponentRegistrar(getter_AddRefs(registrar));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_jsid2_fail_or_no_reg(NS_FAILED(rv) ? 1 : 0, registrar ? 1 : 0) != 0) {
+#else
     if (NS_FAILED(rv) || !registrar) {
+#endif
       return Nothing();
     }
 
@@ -357,7 +361,11 @@ static bool ID_Equals(JSContext* aCx, unsigned aArgc, Value* aVp) {
 
   Maybe<nsID> id = JSValue2ID(aCx, args.thisv());
   Maybe<nsID> id2 = JSValue2ID(aCx, args[0]);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jsid2_missing_id_pair(id ? 1 : 0, id2 ? 1 : 0) != 0) {
+#else
   if (!id || !id2) {
+#endif
     return Throw(aCx, NS_ERROR_XPC_BAD_CONVERT_JS);
   }
 
@@ -592,19 +600,31 @@ static bool CIGSHelper(JSContext* aCx, unsigned aArgc, Value* aVp,
   nsCOMPtr<nsISupports> result;
   if (aGetService) {
     rv = CallGetService(contractID.get(), *iid, getter_AddRefs(result));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_jsid2_fail_or_no_res_a(NS_FAILED(rv) ? 1 : 0, result ? 1 : 0) != 0) {
+#else
     if (NS_FAILED(rv) || !result) {
+#endif
       return Throw(aCx, NS_ERROR_XPC_GS_RETURNED_FAILURE);
     }
   } else {
     rv = CallCreateInstance(contractID.get(), *iid, getter_AddRefs(result));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_jsid2_fail_or_no_res_b(NS_FAILED(rv) ? 1 : 0, result ? 1 : 0) != 0) {
+#else
     if (NS_FAILED(rv) || !result) {
+#endif
       return Throw(aCx, NS_ERROR_XPC_CI_RETURNED_FAILURE);
     }
   }
 
   // Wrap the created object and return it.
   rv = nsContentUtils::WrapNative(aCx, result, iid.ptr(), args.rval());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jsid2_fail_or_prim(NS_FAILED(rv) ? 1 : 0, args.rval().isPrimitive() ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || args.rval().isPrimitive()) {
+#endif
     return Throw(aCx, NS_ERROR_XPC_CANT_CREATE_WN);
   }
   return true;

@@ -247,7 +247,11 @@ union PrefValue {
   bool Equals(PrefType aType, PrefValue aValue) {
     switch (aType) {
       case PrefType::String: {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_pref9_both_str_nonnull(mStringVal ? 1 : 0, aValue.mStringVal ? 1 : 0) != 0) {
+#else
         if (mStringVal && aValue.mStringVal) {
+#endif
 #ifdef MOZ_FIREBLOOD_GECKO
           return fb_mod_pref_is_same_cstr(
                      reinterpret_cast<const uint8_t*>(mStringVal),
@@ -1343,7 +1347,11 @@ struct PrefHasher {
   }
 
   static bool match(const Key& aKey, const Lookup aLookup) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pref9_missing_lookup_or_name(aLookup ? 1 : 0, aKey->Name() ? 1 : 0) != 0) {
+#else
     if (!aLookup || !aKey->Name()) {
+#endif
       return false;
     }
 
@@ -2194,7 +2202,11 @@ class CallbackTrie {
       CallbackTrieNode* parent = path[i].first;
       size_t idx = path[i].second;
       CallbackTrieNode* child = parent->mChildren[idx].mNode.get();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_pref9_child_empty(child->mCallbacks.IsEmpty() ? 1 : 0, child->mChildren.IsEmpty() ? 1 : 0) != 0) {
+#else
       if (child->mCallbacks.IsEmpty() && child->mChildren.IsEmpty()) {
+#endif
         parent->mChildren.RemoveElementAt(idx);
       } else {
         break;
@@ -2890,7 +2902,11 @@ static nsresult pref_SetPref(const nsCString& aPrefName, PrefType aType,
   }
 
   if (valueChanged) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pref9_marker_needed(aFromInit ? 1 : 0, (!aFromInit && profiler_thread_is_being_profiled_for_markers()) ? 1 : 0) != 0) {
+#else
     if (!aFromInit && profiler_thread_is_being_profiled_for_markers()) {
+#endif
       nsAutoCString value;
       aValue.ToString(aType, value);
       profiler_add_marker(
@@ -3261,7 +3277,11 @@ NS_IMETHODIMP
 nsPrefBranch::GetBoolPrefWithDefault(const char* aPrefName, bool aDefaultValue,
                                      uint8_t aArgc, bool* aRetVal) {
   nsresult rv = GetBoolPref(aPrefName, aRetVal);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pref9_fail_argc1_a(NS_FAILED(rv) ? 1 : 0, static_cast<int32_t>(aArgc)) != 0) {
+#else
   if (NS_FAILED(rv) && aArgc == 1) {
+#endif
     *aRetVal = aDefaultValue;
     return NS_OK;
   }
@@ -3291,7 +3311,11 @@ nsPrefBranch::GetFloatPrefWithDefault(const char* aPrefName,
                                       float* aRetVal) {
   nsresult rv = GetFloatPref(aPrefName, aRetVal);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pref9_fail_argc1_b(NS_FAILED(rv) ? 1 : 0, static_cast<int32_t>(aArgc)) != 0) {
+#else
   if (NS_FAILED(rv) && aArgc == 1) {
+#endif
     *aRetVal = aDefaultValue;
     return NS_OK;
   }
@@ -3319,7 +3343,11 @@ nsPrefBranch::GetCharPrefWithDefault(const char* aPrefName,
                                      uint8_t aArgc, nsACString& aRetVal) {
   nsresult rv = GetCharPref(aPrefName, aRetVal);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pref9_fail_argc1_c(NS_FAILED(rv) ? 1 : 0, static_cast<int32_t>(aArgc)) != 0) {
+#else
   if (NS_FAILED(rv) && aArgc == 1) {
+#endif
     aRetVal = aDefaultValue;
     return NS_OK;
   }
@@ -3391,7 +3419,11 @@ nsPrefBranch::GetIntPrefWithDefault(const char* aPrefName,
                                     int32_t* aRetVal) {
   nsresult rv = GetIntPref(aPrefName, aRetVal);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pref9_fail_argc1_d(NS_FAILED(rv) ? 1 : 0, static_cast<int32_t>(aArgc)) != 0) {
+#else
   if (NS_FAILED(rv) && aArgc == 1) {
+#endif
     *aRetVal = aDefaultValue;
     return NS_OK;
   }
@@ -5469,7 +5501,11 @@ void Preferences::SerializePreferences(nsCString& aStr,
 
   for (auto iter = HashTable()->iter(); !iter.done(); iter.next()) {
     Pref* pref = iter.get().get();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pref9_non_none_advisable(pref->IsTypeNone() ? 1 : 0, (!pref->IsTypeNone() && pref->HasAdvisablySizedValues()) ? 1 : 0) != 0) {
+#else
     if (!pref->IsTypeNone() && pref->HasAdvisablySizedValues()) {
+#endif
       pref->SerializeAndAppend(aStr, aIsDestinationWebContentProcess &&
                                          ShouldSanitizePreference(pref));
     }
@@ -5916,7 +5952,11 @@ void Preferences::GetPreference(dom::Pref* aDomPref,
        aDestinationRemoteType.IsPrivilegedMozilla());
 
   Pref* pref = pref_HashTableLookup(aDomPref->name().get());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pref9_has_pref_advisable(pref ? 1 : 0, (pref && pref->HasAdvisablySizedValues()) ? 1 : 0) != 0) {
+#else
   if (pref && pref->HasAdvisablySizedValues()) {
+#endif
     pref->ToDomPref(aDomPref, destIsWebContent);
   }
 }
