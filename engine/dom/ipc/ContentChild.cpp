@@ -590,7 +590,11 @@ class PendingInputEventHangAnnotator final : public BackgroundHangAnnotator {
  public:
   virtual void AnnotateHang(BackgroundHangAnnotations& aAnnotations) override {
     int32_t pending = ContentChild::GetSingleton()->GetPendingInputEvents();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w79_3_contentc_1(static_cast<int64_t>(pending), static_cast<int64_t>(0)) != 0u) {
+#else
     if (pending > 0) {
+#endif
       aAnnotations.AddAnnotation(u"PendingInput"_ns, pending);
     }
   }
@@ -3122,7 +3126,11 @@ void ContentChild::StartForceKillTimer() {
   }
 
   int32_t timeoutSecs = StaticPrefs::dom_ipc_tabs_shutdownTimeoutSecs();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w79_3_contentc_2(static_cast<int64_t>(timeoutSecs), static_cast<int64_t>(0)) != 0u) {
+#else
   if (timeoutSecs > 0) {
+#endif
     NS_NewTimerWithFuncCallback(getter_AddRefs(mForceKillTimer),
                                 ContentChild::ForceKillTimerCallback, this,
                                 timeoutSecs * 1000, nsITimer::TYPE_ONE_SHOT,
@@ -4983,7 +4991,11 @@ void ContentChild::ConfigureThreadPerformanceHints(
             // is responsible for restricting which processes can use certain
             // cores. Trying again in a runnable seems to do the trick, but if
             // that still fails it's not the end of the world.
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_dom_w79_3_contentc_3(static_cast<int64_t>(ret), static_cast<int64_t>(0)) != 0u) {
+#else
             if (ret < 0) {
+#endif
               NS_DispatchToCurrentThread(NS_NewRunnableFunction(
                   "ContentChild::ConfigureThreadPerformanceHints",
                   [threads = std::move(threads), cpuset] {
@@ -5056,7 +5068,11 @@ OpenBSDPledgePromises(const nsACString& aPath) {
     // Cut off any comments at the end of the line, also catches lines
     // that are entirely a comment
     int32_t hash = line.FindChar('#');
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w79_3_contentc_4(static_cast<int64_t>(hash), static_cast<int64_t>(0)) != 0u) {
+#else
     if (hash >= 0) {
+#endif
       line = Substring(line, 0, hash);
     }
     line.CompressWhitespace(true, true);

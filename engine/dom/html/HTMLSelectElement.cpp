@@ -649,7 +649,11 @@ void HTMLSelectElement::Add(nsGenericHTMLElement& aElement,
 }
 
 void HTMLSelectElement::Remove(int32_t aIndex) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w79_2_htmlsele_1(static_cast<int64_t>(aIndex), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aIndex < 0) {
+#endif
     return;
   }
 
@@ -865,7 +869,11 @@ void HTMLSelectElement::SetSelectedIndex(int32_t aIdx) {
 }
 
 void HTMLSelectElement::ScrollToOption(int32_t aIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w79_2_htmlsele_2(static_cast<int64_t>(aIndex), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aIndex < 0) {
+#endif
     return;
   }
   OwnerDoc()->Dispatch(
@@ -1124,7 +1132,11 @@ bool HTMLSelectElement::IsOptionDisabled(HTMLOptionElement* aOption) const {
 
 void HTMLSelectElement::GetValue(nsAString& aValue) const {
   int32_t selectedIndex = SelectedIndex();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w79_2_htmlsele_3(static_cast<int64_t>(selectedIndex), static_cast<int64_t>(0)) != 0u) {
+#else
   if (selectedIndex < 0) {
+#endif
     return;
   }
 
@@ -2172,7 +2184,11 @@ HTMLOptionElement* HTMLSelectElement::GetCurrentOption() const {
   int32_t endIndex = GetEndSelectionIndex();
   int32_t focusedIndex =
       endIndex == kNothingSelected ? SelectedIndex() : endIndex;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w79_2_htmlsele_4(static_cast<int64_t>(focusedIndex), static_cast<int64_t>(0)) != 0u) {
+#else
   if (focusedIndex >= 0) {
+#endif
     return Item(AssertedCast<uint32_t>(focusedIndex));
   }
   return GetNonDisabledOptionFrom(0);

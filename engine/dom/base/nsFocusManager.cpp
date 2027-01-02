@@ -3830,7 +3830,11 @@ nsresult nsFocusManager::DetermineElementToMoveFocus(
     // if the current element isn't tabbable, ignore the tabindex and just
     // look for the next element. The root content won't have a tabindex
     // so just treat this as the beginning of the tab order.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w79_10_nsfocusm_1(static_cast<int64_t>(tabIndex), static_cast<int64_t>(0)) != 0u) {
+#else
     if (tabIndex < 0) {
+#endif
       tabIndex = 1;
       if (startContent != rootElement) {
         ignoreTabIndex = true;
@@ -4026,7 +4030,11 @@ nsresult nsFocusManager::DetermineElementToMoveFocus(
           // Got back to the original focused content. This can happen with
           // backward navigation if selection is inside the focused element,
           // and there is nothing else focusable before it.
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_dom_w79_10_nsfocusm_2(static_cast<int64_t>(tabIndex), static_cast<int64_t>(0)) != 0u) {
+#else
           if (tabIndex >= 0) {
+#endif
             ignoreTabIndex = false;
           }
           startContent = nextFocus;
@@ -4106,7 +4114,11 @@ nsresult nsFocusManager::DetermineElementToMoveFocus(
       }
 
       tabIndex = frame->IsFocusable().mTabIndex;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w79_10_nsfocusm_3(static_cast<int64_t>(tabIndex), static_cast<int64_t>(0)) != 0u) {
+#else
       if (tabIndex < 0) {
+#endif
         tabIndex = 1;
         ignoreTabIndex = true;
       }
@@ -5005,7 +5017,11 @@ nsresult nsFocusManager::GetNextTabbableContent(
       LOGFOCUSNAVIGATION(
           ("  with tabindex: %d expected: %d", tabIndex, aCurrentTabIndex));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w79_10_nsfocusm_4(static_cast<int64_t>(tabIndex), static_cast<int64_t>(0)) != 0u) {
+#else
       if (tabIndex >= 0) {
+#endif
         NS_ASSERTION(currentContent,
                      "IsFocusable set a tabindex for a frame with no content");
         if (!aForDocumentNavigation &&

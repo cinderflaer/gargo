@@ -4312,7 +4312,11 @@ void nsGlobalWindowInner::MozScrollSnap() {
 void nsGlobalWindowInner::ClearTimeout(int32_t aHandle) {
   DebuggerNotificationDispatch(this, DebuggerNotificationType::ClearTimeout);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w79_6_nsglobal_1(static_cast<int64_t>(aHandle), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aHandle > 0) {
+#endif
     mTimeoutManager->ClearTimeout(aHandle, Timeout::Reason::eTimeoutOrInterval);
   }
 }
@@ -4320,7 +4324,11 @@ void nsGlobalWindowInner::ClearTimeout(int32_t aHandle) {
 void nsGlobalWindowInner::ClearInterval(int32_t aHandle) {
   DebuggerNotificationDispatch(this, DebuggerNotificationType::ClearInterval);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w79_6_nsglobal_2(static_cast<int64_t>(aHandle), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aHandle > 0) {
+#endif
     mTimeoutManager->ClearTimeout(aHandle, Timeout::Reason::eTimeoutOrInterval);
   }
 }
@@ -5837,7 +5845,11 @@ void nsGlobalWindowInner::Suspend(bool aIncludeSubWindows) {
   }
 
   mSuspendDepth += 1;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w79_6_nsglobal_3(static_cast<int64_t>(mSuspendDepth), static_cast<int64_t>(1)) != 0u) {
+#else
   if (mSuspendDepth != 1) {
+#endif
     return;
   }
 
@@ -5966,7 +5978,11 @@ void nsGlobalWindowInner::FreezeInternal(bool aIncludeSubWindows) {
 
   mFreezeDepth += 1;
   MOZ_ASSERT(mSuspendDepth >= mFreezeDepth);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w79_6_nsglobal_4(static_cast<int64_t>(mFreezeDepth), static_cast<int64_t>(1)) != 0u) {
+#else
   if (mFreezeDepth != 1) {
+#endif
     return;
   }
 

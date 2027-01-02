@@ -8053,7 +8053,11 @@ void Document::TakeVideoFrameRequestCallbacks(
 }
 
 bool Document::ShouldThrottleFrameRequests() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w79_5_document_1(static_cast<int64_t>(mStaticCloneCount), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mStaticCloneCount > 0) {
+#endif
     // Even if we're not visible, a static clone may be, so run at full speed.
     return false;
   }
@@ -10662,7 +10666,11 @@ void Document::MaybeInitializeFinalizeFrameLoaders() {
   }
 
   uint32_t length = mFrameLoaderFinalizers.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w79_5_document_2(static_cast<int64_t>(length), static_cast<int64_t>(0)) != 0u) {
+#else
   if (length > 0) {
+#endif
     nsTArray<nsCOMPtr<nsIRunnable>> finalizers =
         std::move(mFrameLoaderFinalizers);
     for (uint32_t i = 0; i < length; ++i) {
@@ -11634,7 +11642,11 @@ static Maybe<LayoutDeviceToScreenScale> ParseScaleString(
     return Some(LayoutDeviceToScreenScale(ViewportMinScale()));
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w79_5_document_3(static_cast<int64_t>(scale), static_cast<int64_t>(0)) != 0u) {
+#else
   if (scale < 0) {
+#endif
     return Nothing();
   }
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -12450,7 +12462,11 @@ void Document::SetXMLDeclaration(const char16_t* aVersion,
     mXMLDeclarationBits |= XML_DECLARATION_BITS_ENCODING_EXISTS;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w79_5_document_4(static_cast<int64_t>(aStandalone), static_cast<int64_t>(1)) != 0u) {
+#else
   if (aStandalone == 1) {
+#endif
     mXMLDeclarationBits |= XML_DECLARATION_BITS_STANDALONE_EXISTS |
                            XML_DECLARATION_BITS_STANDALONE_YES;
   } else if (aStandalone == 0) {

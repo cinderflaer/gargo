@@ -327,9 +327,17 @@ bool WebGLContext::CreateAndInitGL(
     }
 
     const auto overrideVal = StaticPrefs::webgl_power_preference_override();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w79_8_webglcon_1(static_cast<int64_t>(overrideVal), static_cast<int64_t>(0)) != 0u) {
+#else
     if (overrideVal > 0) {
+#endif
       powerPref = dom::WebGLPowerPreference::High_performance;
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_dom_w79_8_webglcon_2(static_cast<int64_t>(overrideVal), static_cast<int64_t>(0)) != 0u) {
+#else
     } else if (overrideVal < 0) {
+#endif
       powerPref = dom::WebGLPowerPreference::Low_power;
     }
 
@@ -2246,7 +2254,11 @@ bool Intersect(const int32_t srcSize, const int32_t read0,
     // Disjoint ranges.
     intSize = 0;
   } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w79_8_webglcon_3(static_cast<int64_t>(read0), static_cast<int64_t>(0)) != 0u) {
+#else
     if (read0 < 0) {
+#endif
       const auto diff = int64_t(0) - read0;
       MOZ_ASSERT(diff >= 0);
       intRead0 = 0;
@@ -2552,7 +2564,11 @@ Maybe<webgl::IndexedName> webgl::ParseIndexed(const std::string& str) {
   for (;;) {
     char c = str[--openBracket];
     if (isdigit(c)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w79_8_webglcon_4(static_cast<int64_t>(openBracket), static_cast<int64_t>(0)) != 0u) {
+#else
       if (openBracket <= 0) {
+#endif
         // At the beginning of string without an open bracket
         return {};
       }

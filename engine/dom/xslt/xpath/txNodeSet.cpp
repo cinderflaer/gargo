@@ -244,7 +244,11 @@ nsresult txNodeSet::add(const txNodeSet& aNodes, transferOp aTransfer,
 
     // Transfer the otherNodes after the insertion point to the result
     count = otherPos - pos;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w79_9_txnodese_1(static_cast<int64_t>(count), static_cast<int64_t>(0)) != 0u) {
+#else
     if (count > 0) {
+#endif
       insertPos -= count;
       aTransfer(insertPos, pos, otherPos);
       otherPos -= count;
@@ -276,7 +280,11 @@ nsresult txNodeSet::add(const txNodeSet& aNodes, transferOp aTransfer,
     // Move the nodes from this nodeset after the insertion point
     // to the result
     count = thisPos - pos;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w79_9_txnodese_2(static_cast<int64_t>(count), static_cast<int64_t>(0)) != 0u) {
+#else
     if (count > 0) {
+#endif
       insertPos -= count;
       LOG_CHUNK_MOVE(pos, insertPos, count);
       memmove((void*)insertPos, pos, count * sizeof(txXPathNode));
@@ -383,7 +391,11 @@ nsresult txNodeSet::sweep() {
       ++chunk;
     }
     // move chunk
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w79_9_txnodese_3(static_cast<int64_t>(chunk), static_cast<int64_t>(0)) != 0u) {
+#else
     if (chunk > 0) {
+#endif
       LOG_CHUNK_MOVE(mStart + pos - chunk, insertion, chunk);
       memmove((void*)insertion, mStart + pos - chunk,
               chunk * sizeof(txXPathNode));
@@ -553,7 +565,11 @@ txXPathNode* txNodeSet::findPosition(const txXPathNode& aNode,
     txXPathNode* pos = aFirst;
     for (; pos < aLast; ++pos) {
       int cmp = txXPathNodeUtils::comparePosition(aNode, *pos);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w79_9_txnodese_4(static_cast<int64_t>(cmp), static_cast<int64_t>(0)) != 0u) {
+#else
       if (cmp < 0) {
+#endif
         return pos;
       }
 

@@ -297,13 +297,21 @@ void LoadGCZealOptions(const char* /* aPrefName */, void* /* aClosure */) {
 
   int32_t mode = GetPref<int32_t>(
       PREF_JS_OPTIONS_PREFIX PREF_GCZEAL_OPTIONS_PREFIX PREF_MODE, -1);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w79_13_runtimes_1(static_cast<int64_t>(mode), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mode < 0) {
+#endif
     mode = 0;
   }
 
   int32_t frequency = GetPref<int32_t>(
       PREF_JS_OPTIONS_PREFIX PREF_GCZEAL_OPTIONS_PREFIX PREF_FREQUENCY, -1);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w79_13_runtimes_2(static_cast<int64_t>(frequency), static_cast<int64_t>(0)) != 0u) {
+#else
   if (frequency < 0) {
+#endif
     frequency = JS::BrowserDefaultGCZealFrequency;
   }
 
@@ -2157,14 +2165,22 @@ uint32_t RuntimeService::ClampedHardwareConcurrency(bool aRFPHardcoded,
     if (numberOfProcessors == 0) {
       numberOfProcessors = PR_GetNumberOfProcessors();
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w79_13_runtimes_3(static_cast<int64_t>(numberOfProcessors), static_cast<int64_t>(0)) != 0u) {
+#else
     if (numberOfProcessors <= 0) {
+#endif
       numberOfProcessors = 1;  // Must be one there somewhere
     }
     (void)unclampedHardwareConcurrency.compareExchange(0, numberOfProcessors);
   }
 
   if (MOZ_UNLIKELY(aRFPTiered)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w79_13_runtimes_4(static_cast<int64_t>(unclampedHardwareConcurrency), static_cast<int64_t>(8)) != 0u) {
+#else
     if (unclampedHardwareConcurrency >= 8) {
+#endif
       return 8;
     }
     return 4;

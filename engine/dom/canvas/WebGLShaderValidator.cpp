@@ -108,7 +108,11 @@ static ShShaderOutput ShaderOutput(gl::GLContext* gl) {
     case 440:
       return SH_GLSL_440_CORE_OUTPUT;
     default:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w79_11_webglsha_1(static_cast<int64_t>(version), static_cast<int64_t>(450)) != 0u) {
+#else
       if (version >= 450) {
+#endif
         // "OpenGL 4.6 is also guaranteed to support all previous versions of
         // the OpenGL Shading Language back to version 1.10."
         return SH_GLSL_450_CORE_OUTPUT;
@@ -187,7 +191,11 @@ std::unique_ptr<webgl::ShaderValidator> WebGLContext::CreateShaderValidator(
 
   resources.MaxVariableSizeInBytes = [&]() -> size_t {
     const auto kibytes = StaticPrefs::webgl_glsl_max_var_size_in_kibytes();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w79_11_webglsha_2(static_cast<int64_t>(kibytes), static_cast<int64_t>(0)) != 0u) {
+#else
     if (kibytes >= 0) {
+#endif
       return static_cast<size_t>(kibytes) * 1024;
     }
 
@@ -198,7 +206,11 @@ std::unique_ptr<webgl::ShaderValidator> WebGLContext::CreateShaderValidator(
   // `compileOptions.rejectWebglShadersWithLargeVariables` is `true`!
   resources.MaxPrivateVariableSizeInBytes = [&]() -> size_t {
     const auto bytes = StaticPrefs::webgl_glsl_max_private_var_size_in_bytes();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w79_11_webglsha_3(static_cast<int64_t>(bytes), static_cast<int64_t>(0)) != 0u) {
+#else
     if (bytes >= 0) {
+#endif
       return static_cast<size_t>(bytes);
     }
 
@@ -482,7 +494,11 @@ bool ShaderValidatorResults::CanLinkTo(const ShaderValidatorResults& vert,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w79_11_webglsha_4(static_cast<int64_t>(mShaderVersion), static_cast<int64_t>(100)) != 0u) {
+#else
   if (mShaderVersion == 100) {
+#endif
     // Enforce ESSL1 invariant linking rules.
     bool isInvariant_Position = false;
     bool isInvariant_PointSize = false;

@@ -4158,7 +4158,11 @@ static void RoundRectImpl(
   // spec this wouldn't be needed?
   Float x(aX), y(aY), w(aW), h(aH);
   bool clockwise = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w79_7_canvasre_1(static_cast<int64_t>(w), static_cast<int64_t>(0)) != 0u) {
+#else
   if (w < 0) {
+#endif
     // Horizontal flip
     clockwise = false;
     x += w;
@@ -4167,7 +4171,11 @@ static void RoundRectImpl(
     std::swap(lowerLeft, lowerRight);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w79_7_canvasre_2(static_cast<int64_t>(h), static_cast<int64_t>(0)) != 0u) {
+#else
   if (h < 0) {
+#endif
     // Vertical flip
     clockwise = !clockwise;
     y += h;
@@ -4856,7 +4864,11 @@ void CanvasRenderingContext2D::FillText(const nsAString& aText, double aX,
           ("mFillTextCalls %i FillText: "
            "\"%s\"\n",
            mFillTextCalls, NS_ConvertUTF16toUTF8(aText).get()));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w79_7_canvasre_3(static_cast<int64_t>(mFillTextCalls), static_cast<int64_t>(5)) != 0u) {
+#else
   if (mFillTextCalls <= 5) {
+#endif
     if (aText == u"Cwm fjordbank glyphs vext quiz, 😃"_ns) {
       mFeatureUsage |= CanvasFeatureUsage::KnownText_1;
     } else if (StringBeginsWith(aText, u"Hel$&?6%"_ns)) {
@@ -7085,7 +7097,11 @@ already_AddRefed<ImageData> CanvasRenderingContext2D::GetImageData(
   // Handle negative width and height by flipping the rectangle over in the
   // relevant direction.
   uint32_t w, h;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w79_7_canvasre_4(static_cast<int64_t>(aSw), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aSw < 0) {
+#endif
     w = uint32_t(-aSw);
     aSx -= w;
   } else {

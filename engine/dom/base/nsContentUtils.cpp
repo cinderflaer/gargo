@@ -1770,7 +1770,11 @@ nsContentUtils::InternalSerializeAutocompleteAttribute(
     // Off/Automatic/Normal categories.
     if (enumValue.Equals(u"off"_ns, eIgnoreCase) ||
         enumValue.Equals(u"on"_ns, eIgnoreCase)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w79_1_nsconten_1(static_cast<int64_t>(numTokens), static_cast<int64_t>(1)) != 0u) {
+#else
       if (numTokens > 1) {
+#endif
         return eAutocompleteAttrState_Invalid;
       }
       enumValue.ToString(fieldNameStr);
@@ -1790,7 +1794,11 @@ nsContentUtils::InternalSerializeAutocompleteAttribute(
     }
 
     // Normal category
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w79_1_nsconten_2(static_cast<int64_t>(numTokens), static_cast<int64_t>(3)) != 0u) {
+#else
     if (numTokens > 3) {
+#endif
       return eAutocompleteAttrState_Invalid;
     }
     category = eAutocompleteCategory_NORMAL;
@@ -1820,7 +1828,11 @@ nsContentUtils::InternalSerializeAutocompleteAttribute(
       tokenString, kAutocompleteNoPersistFieldNameTable, false);
 
   // We are done if this was the only token.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w79_1_nsconten_3(static_cast<int64_t>(numTokens), static_cast<int64_t>(1)) != 0u) {
+#else
   if (numTokens == 1) {
+#endif
     return eAutocompleteAttrState_Valid;
   }
 
@@ -7413,7 +7425,11 @@ already_AddRefed<DocumentFragment> nsContentUtils::CreateContextualFragment(
     // see if we need to add xmlns declarations
     uint32_t count = element->GetAttrCount();
     bool setDefaultNamespace = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w79_1_nsconten_4(static_cast<int64_t>(count), static_cast<int64_t>(0)) != 0u) {
+#else
     if (count > 0) {
+#endif
       uint32_t index;
 
       for (index = 0; index < count; index++) {

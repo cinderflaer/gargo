@@ -641,7 +641,11 @@ Result<CacheSetupInfo, nsresult> MaybeCreateOrUpgradeCache(
                     "Upgrade function needed due to cache version increase.");
 
       while (cacheVersion != kCacheVersion) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_w79_4_actorspa_1(static_cast<int64_t>(cacheVersion), static_cast<int64_t>(1)) != 0u) {
+#else
         if (cacheVersion == 1) {
+#endif
           QM_TRY(MOZ_TO_RESULT(UpgradeCacheFrom1To2(aConnection)));
           cacheInfo.NoteExistingRowsUnusable();
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -6433,7 +6437,11 @@ Result<Ok, nsresult> QuotaManager::MaybeCreateOrUpgradeLocalStorageArchive(
                     "version increase.");
 
       while (version != kLocalStorageArchiveVersion) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_w79_4_actorspa_2(static_cast<int64_t>(version), static_cast<int64_t>(4)) != 0u) {
+#else
         if (version < 4) {
+#endif
           // Close local storage archive connection. We are going to remove
           // underlying file.
           QM_TRY(MOZ_TO_RESULT(connection->Close()));
@@ -6717,7 +6725,11 @@ nsresult QuotaManager::EnsureStorageIsInitializedInternal() {
 
     uint32_t pauseOnIOThreadMs =
         StaticPrefs::dom_quotaManager_storageInitialization_pauseOnIOThreadMs();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w79_4_actorspa_3(static_cast<int64_t>(pauseOnIOThreadMs), static_cast<int64_t>(0)) != 0u) {
+#else
     if (pauseOnIOThreadMs > 0) {
+#endif
       PR_Sleep(PR_MillisecondsToInterval(pauseOnIOThreadMs));
     }
 
@@ -7850,7 +7862,11 @@ QuotaManager::EnsureTemporaryOriginIsInitializedInternal(
       const uint32_t offsetSec = StaticPrefs::
           dom_quotaManager_temporaryStorage_initialOriginAccessTimeOffsetSec();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w79_4_actorspa_4(static_cast<int64_t>(offsetSec), static_cast<int64_t>(0)) != 0u) {
+#else
       if (offsetSec > 0) {
+#endif
         CheckedInt<int64_t> ts(now);
 
         ts -= CheckedInt<int64_t>(offsetSec) * PR_USEC_PER_SEC;

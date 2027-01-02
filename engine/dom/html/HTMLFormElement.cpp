@@ -1127,14 +1127,22 @@ NotNull<const Encoding*> HTMLFormElement::GetSubmitEncoding() {
   GetAttr(nsGkAtoms::acceptcharset, acceptCharsetValue);
 
   int32_t charsetLen = acceptCharsetValue.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w79_12_htmlform_1(static_cast<int64_t>(charsetLen), static_cast<int64_t>(0)) != 0u) {
+#else
   if (charsetLen > 0) {
+#endif
     int32_t offset = 0;
     int32_t spPos = 0;
     // get charset from charsets one by one
     do {
       spPos = acceptCharsetValue.FindChar(char16_t(' '), offset);
       int32_t cnt = ((-1 == spPos) ? (charsetLen - offset) : (spPos - offset));
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w79_12_htmlform_2(static_cast<int64_t>(cnt), static_cast<int64_t>(0)) != 0u) {
+#else
       if (cnt > 0) {
+#endif
         nsAutoString uCharset;
         acceptCharsetValue.Mid(uCharset, offset, cnt);
 
@@ -1396,7 +1404,11 @@ nsresult HTMLFormElement::RemoveElementFromTableInternal(
     // happen tho
     entry.Remove();
     ++mExpandoAndGeneration.generation;
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_w79_12_htmlform_3(static_cast<int64_t>(length), static_cast<int64_t>(1)) != 0u) {
+#else
   } else if (length == 1) {
+#endif
     // Only one element left, replace the list in the hash with the
     // single element.
     nsIContent* node = list->Item(0);
@@ -1651,7 +1663,11 @@ bool HTMLFormElement::ImplicitSubmissionIsDisabled() const {
     MOZ_ASSERT(fc);
     if (fc->IsSingleLineTextControl(false)) {
       numDisablingControlsFound++;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w79_12_htmlform_4(static_cast<int64_t>(numDisablingControlsFound), static_cast<int64_t>(1)) != 0u) {
+#else
       if (numDisablingControlsFound > 1) {
+#endif
         break;
       }
     }
