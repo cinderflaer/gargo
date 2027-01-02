@@ -137,12 +137,26 @@ nsString getRecoverFilename(const nsString& aDbFilename) {
 bool isRecentCorruptFile(const nsCOMPtr<nsIFile>& aCorruptFile) {
   MOZ_ASSERT(NS_IsMainThread());
   bool fileExists = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_pldb_exists_failed(
+          NS_FAILED(aCorruptFile->Exists(&fileExists)) ? 1 : 0,
+          fileExists ? 1 : 0) != 0) {
+    return false;
+  }
+  PRTime lastMod = 0;
+  const bool rvOk = NS_SUCCEEDED(aCorruptFile->GetLastModifiedTime(&lastMod));
+  return fb_media_pldb_is_recent_corrupt(
+             rvOk ? 1 : 0, static_cast<int64_t>(lastMod),
+             static_cast<int64_t>(PR_Now()),
+             static_cast<int64_t>(RECENT_BACKUP_TIME_MICROSEC)) != 0;
+#else
   if (NS_FAILED(aCorruptFile->Exists(&fileExists)) || !fileExists) {
     return false;
   }
   PRTime lastMod = 0;
   return NS_SUCCEEDED(aCorruptFile->GetLastModifiedTime(&lastMod)) &&
          lastMod > 0 && (PR_Now() - lastMod) <= RECENT_BACKUP_TIME_MICROSEC;
+#endif
 }
 
 // Defines the stages in the process of replacing a corrupt database.
@@ -171,6 +185,17 @@ void RemoveFileSwallowsErrors(const nsCOMPtr<nsIFile>& aFile,
                               const nsString& aSuffix = u""_ns) {
   nsCOMPtr<nsIFile> file;
   MOZ_ALWAYS_SUCCEEDS(aFile->Clone(getter_AddRefs(file)));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_pldb_has_suffix(aSuffix.IsEmpty() ? 1 : 0) != 0) {
+    nsAutoString newFileName;
+    file->GetLeafName(newFileName);
+    newFileName.Append(aSuffix);
+    MOZ_ALWAYS_SUCCEEDS(file->SetLeafName(newFileName));
+  }
+  DebugOnly<nsresult> rv = file->Remove(false);
+  NS_WARNING_ASSERTION(fb_media_pldb_remove_ok(NS_SUCCEEDED(rv) ? 1 : 0) != 0,
+                       "Failed to remove file.");
+#else
   if (!aSuffix.IsEmpty()) {
     nsAutoString newFileName;
     file->GetLeafName(newFileName);
@@ -179,6 +204,7 @@ void RemoveFileSwallowsErrors(const nsCOMPtr<nsIFile>& aFile,
   }
   DebugOnly<nsresult> rv = file->Remove(false);
   NS_WARNING_ASSERTION(NS_SUCCEEDED(rv), "Failed to remove file.");
+#endif
 }
 
 /**
@@ -218,20 +244,51 @@ enum JournalMode SetJournalMode(nsCOMPtr<mozIStorageConnection>& aDBConn,
   nsAutoCString query(MOZ_STORAGE_UNIQUIFY_QUERY_STR "PRAGMA journal_mode = ");
   query.Append(journalMode);
   aDBConn->CreateStatement(query, getter_AddRefs(statement));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_pldb_has_statement(statement != nullptr ? 1 : 0) == 0) {
+    return JOURNAL_DELETE;
+  }
+
+  bool hasResult = false;
+  const bool stepOk = NS_SUCCEEDED(statement->ExecuteStep(&hasResult));
+  const bool getOk =
+      (stepOk && hasResult)
+          ? NS_SUCCEEDED(statement->GetUTF8String(0, journalMode))
+          : false;
+  if (fb_media_pldb_can_read_journal_mode(stepOk ? 1 : 0, hasResult ? 1 : 0,
+                                          getOk ? 1 : 0) != 0) {
+    const int32_t jm = fb_media_places_journal_mode(
+        reinterpret_cast<const uint8_t*>(journalMode.BeginReading()),
+        static_cast<uint64_t>(journalMode.Length()));
+    if (fb_media_pldb_journal_mode_valid(jm) != 0) {
+      return static_cast<JournalMode>(jm);
+    }
+    if (fb_media_pldb_is_delete_mode(journalMode.EqualsLiteral("delete") ? 1
+                                                                         : 0) !=
+        0) {
+      return JOURNAL_DELETE;
+    }
+    if (fb_media_pldb_is_truncate_mode(
+            journalMode.EqualsLiteral("truncate") ? 1 : 0) != 0) {
+      return JOURNAL_TRUNCATE;
+    }
+    if (fb_media_pldb_is_memory_mode(journalMode.EqualsLiteral("memory") ? 1
+                                                                         : 0) !=
+        0) {
+      return JOURNAL_MEMORY;
+    }
+    if (fb_media_pldb_is_wal_mode(journalMode.EqualsLiteral("wal") ? 1 : 0) !=
+        0) {
+      return JOURNAL_WAL;
+    }
+    MOZ_ASSERT(false, "Got an unknown journal mode.");
+  }
+#else
   NS_ENSURE_TRUE(statement, JOURNAL_DELETE);
 
   bool hasResult = false;
   if (NS_SUCCEEDED(statement->ExecuteStep(&hasResult)) && hasResult &&
       NS_SUCCEEDED(statement->GetUTF8String(0, journalMode))) {
-#ifdef MOZ_FIREBLOOD_GECKO
-    const int32_t jm = fb_media_places_journal_mode(
-        reinterpret_cast<const uint8_t*>(journalMode.BeginReading()),
-        static_cast<uint64_t>(journalMode.Length()));
-    if (jm >= 0) {
-      return static_cast<JournalMode>(jm);
-    }
-    MOZ_ASSERT(false, "Got an unknown journal mode.");
-#else
     if (journalMode.EqualsLiteral("delete")) {
       return JOURNAL_DELETE;
     }
@@ -245,8 +302,8 @@ enum JournalMode SetJournalMode(nsCOMPtr<mozIStorageConnection>& aDBConn,
       return JOURNAL_WAL;
     }
     MOZ_ASSERT(false, "Got an unknown journal mode.");
-#endif
   }
+#endif
 
   return JOURNAL_DELETE;
 }

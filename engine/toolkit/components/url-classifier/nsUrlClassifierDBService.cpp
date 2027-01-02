@@ -133,17 +133,38 @@ class nsUrlClassifierDBService::FeatureHolder final {
       nsIURI* aURI, const nsTArray<RefPtr<nsIUrlClassifierFeature>>& aFeatures,
       nsIUrlClassifierFeature::listType aListType) {
     MOZ_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+    MOZ_ASSERT(fb_media_ucdb_has_uri(aURI != nullptr ? 1 : 0) != 0);
+#else
     MOZ_ASSERT(aURI);
+#endif
 
     RefPtr<FeatureHolder> holder = new FeatureHolder(aURI);
 
     for (nsIUrlClassifierFeature* feature : aFeatures) {
       FeatureData* featureData = holder->mFeatureData.AppendElement();
+#ifdef MOZ_FIREBLOOD_GECKO
+      MOZ_ASSERT(fb_media_ucdb_has_feature_data(featureData != nullptr ? 1 : 0) !=
+                 0);
+#else
       MOZ_ASSERT(featureData);
+#endif
 
       featureData->mFeature = feature;
       nsTArray<nsCString> tables;
       nsresult rv = feature->GetTables(aListType, tables);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (NS_WARN_IF(fb_media_ucdb_rv_failed(NS_FAILED(rv) ? 1 : 0) != 0)) {
+        return nullptr;
+      }
+
+      for (const nsCString& table : tables) {
+        RefPtr<TableData> tableData = holder->GetOrCreateTableData(table);
+        MOZ_ASSERT(fb_media_ucdb_has_table_data(tableData != nullptr ? 1 : 0) !=
+                   0);
+        featureData->mTables.AppendElement(tableData);
+      }
+#else
       if (NS_WARN_IF(NS_FAILED(rv))) {
         return nullptr;
       }
@@ -153,6 +174,7 @@ class nsUrlClassifierDBService::FeatureHolder final {
         MOZ_ASSERT(tableData);
         featureData->mTables.AppendElement(tableData);
       }
+#endif
     }
 
     return holder.forget();
@@ -161,7 +183,11 @@ class nsUrlClassifierDBService::FeatureHolder final {
   nsresult DoLocalLookup(const nsACString& aSpec,
                          nsUrlClassifierDBServiceWorker* aWorker) {
     MOZ_ASSERT(!NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+    MOZ_ASSERT(fb_media_ucdb_has_worker(aWorker != nullptr ? 1 : 0) != 0);
+#else
     MOZ_ASSERT(aWorker);
+#endif
 
     auto timer = mozilla::glean::urlclassifier::cl_check_time.Measure();
 
@@ -174,9 +200,15 @@ class nsUrlClassifierDBService::FeatureHolder final {
     for (TableData* tableData : mTableData) {
       nsresult rv = aWorker->DoSingleLocalLookupWithURIFragments(
           fragments, tableData->mTable, tableData->mResults);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (NS_WARN_IF(fb_media_ucdb_rv_failed(NS_FAILED(rv) ? 1 : 0) != 0)) {
+        return rv;
+      }
+#else
       if (NS_WARN_IF(NS_FAILED(rv))) {
         return rv;
       }
+#endif
     }
 
     return NS_OK;
@@ -193,17 +225,36 @@ class nsUrlClassifierDBService::FeatureHolder final {
     for (FeatureData& featureData : mFeatureData) {
       nsAutoCString list;
       for (TableData* tableData : featureData.mTables) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_media_ucdb_has_result_count(
+                static_cast<uint32_t>(tableData->mResults.Length())) == 0) {
+          continue;
+        }
+#endif
         for (uint32_t i = 0; i < tableData->mResults.Length(); ++i) {
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_media_ucdb_should_append_comma(list.IsEmpty() ? 1 : 0) != 0 &&
+              fb_media_ucdb_list_not_empty(list.IsEmpty() ? 1 : 0) != 0) {
+            list.AppendLiteral(",");
+          }
+#else
           if (!list.IsEmpty()) {
             list.AppendLiteral(",");
           }
+#endif
           list.Append(tableData->mResults[i]->mTableName);
         }
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_ucdb_list_is_empty(list.IsEmpty() ? 1 : 0) != 0) {
+        continue;
+      }
+#else
       if (list.IsEmpty()) {
         continue;
       }
+#endif
 
       RefPtr<mozilla::net::UrlClassifierFeatureResult> result =
           new mozilla::net::UrlClassifierFeatureResult(
@@ -215,9 +266,16 @@ class nsUrlClassifierDBService::FeatureHolder final {
   mozilla::UniquePtr<LookupResultArray> GetTableResults() const {
     mozilla::UniquePtr<LookupResultArray> results =
         std::make_unique<LookupResultArray>();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_media_ucdb_has_results_ptr(results != nullptr ? 1 : 0) ==
+                   0)) {
+      return nullptr;
+    }
+#else
     if (NS_WARN_IF(!results)) {
       return nullptr;
     }
+#endif
 
     for (TableData* tableData : mTableData) {
       results->AppendElements(tableData->mResults);

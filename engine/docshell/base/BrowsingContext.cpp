@@ -220,6 +220,23 @@ static bool gFissionEnabledAnnotation = false;
 void BrowsingContext::UnregisterBrowserId(BrowsingContext* aBrowsingContext) {
   const Maybe<uint64_t> key =
       std::move(aBrowsingContext->mCurrentTopBrowserIdKey);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx_can_unregister(key.isSome() ? 1 : 0,
+                                  sCurrentTopByBrowserId != nullptr ? 1 : 0) ==
+      0) {
+    return;
+  }
+
+  // Avoids an extra lookup
+  auto browserIdEntry = sCurrentTopByBrowserId->Lookup(*key);
+  if (fb_media_bcx_is_same_entry(
+          browserIdEntry ? 1 : 0,
+          (browserIdEntry && browserIdEntry.Data() == aBrowsingContext) ? 1
+                                                                        : 0) !=
+      0) {
+    browserIdEntry.Remove();
+  }
+#else
   if (!key || !sCurrentTopByBrowserId) {
     return;
   }
@@ -229,9 +246,18 @@ void BrowsingContext::UnregisterBrowserId(BrowsingContext* aBrowsingContext) {
   if (browserIdEntry && browserIdEntry.Data() == aBrowsingContext) {
     browserIdEntry.Remove();
   }
+#endif
 }
 
 static void Register(BrowsingContext* aBrowsingContext) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_media_bcx_has_ctx(aBrowsingContext != nullptr ? 1 : 0) != 0);
+  MOZ_ASSERT(fb_media_bcx_has_map(sBrowsingContexts != nullptr ? 1 : 0) != 0);
+  MOZ_ASSERT(fb_media_bcx_id_valid(aBrowsingContext->Id()) != 0);
+  MOZ_ASSERT(fb_media_bcx_has_group(aBrowsingContext->Group() != nullptr ? 1
+                                                                         : 0) !=
+             0);
+#endif
   sBrowsingContexts->InsertOrUpdate(aBrowsingContext->Id(), aBrowsingContext);
   BrowsingContext::UpdateCurrentTopByBrowserId(aBrowsingContext);
 
@@ -241,6 +267,21 @@ static void Register(BrowsingContext* aBrowsingContext) {
 // static
 void BrowsingContext::UpdateCurrentTopByBrowserId(
     BrowsingContext* aNewBrowsingContext) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx_is_top_content(aNewBrowsingContext->IsTopContent() ? 1
+                                                                      : 0) ==
+      0) {
+    return;
+  }
+
+  const uint64_t browserId = aNewBrowsingContext->BrowserId();
+  MOZ_ASSERT(fb_media_bcx_browser_id_valid(browserId) != 0);
+  const auto& key = aNewBrowsingContext->mCurrentTopBrowserIdKey;
+  if (fb_media_bcx_key_differs(key.isSome() ? 1 : 0, key.isSome() ? *key : 0u,
+                               browserId) != 0) {
+    UnregisterBrowserId(aNewBrowsingContext);
+  }
+#else
   if (!aNewBrowsingContext->IsTopContent()) {
     return;
   }
@@ -249,12 +290,19 @@ void BrowsingContext::UpdateCurrentTopByBrowserId(
   if (aNewBrowsingContext->mCurrentTopBrowserIdKey != Some(browserId)) {
     UnregisterBrowserId(aNewBrowsingContext);
   }
+#endif
   sCurrentTopByBrowserId->InsertOrUpdate(browserId, aNewBrowsingContext);
   aNewBrowsingContext->mCurrentTopBrowserIdKey = Some(browserId);
 }
 
 BrowsingContext* BrowsingContext::GetParent() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_bcx_has_parent_win(mParentWindow != nullptr ? 1 : 0) != 0
+             ? mParentWindow->GetBrowsingContext()
+             : nullptr;
+#else
   return mParentWindow ? mParentWindow->GetBrowsingContext() : nullptr;
+#endif
 }
 
 bool BrowsingContext::IsInSubtreeOf(BrowsingContext* aContext) {

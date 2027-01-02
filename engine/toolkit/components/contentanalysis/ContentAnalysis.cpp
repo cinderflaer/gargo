@@ -97,6 +97,37 @@ nsIContentAnalysisAcknowledgement::FinalAction ConvertResult(
     nsIContentAnalysisResponse::Action aResponseResult) {
   switch (aResponseResult) {
     case nsIContentAnalysisResponse::Action::eReportOnly:
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t actVal = static_cast<uint32_t>(aResponseResult);
+  if (fb_media_canl_is_report_only(
+          actVal, static_cast<uint32_t>(
+                      nsIContentAnalysisResponse::Action::eReportOnly)) != 0) {
+    return nsIContentAnalysisAcknowledgement::FinalAction::eReportOnly;
+  }
+  if (fb_media_canl_is_warn(
+          actVal, static_cast<uint32_t>(
+                      nsIContentAnalysisResponse::Action::eWarn)) != 0) {
+    return nsIContentAnalysisAcknowledgement::FinalAction::eWarn;
+  }
+  if (fb_media_canl_is_block_or_cancel(
+          actVal,
+          static_cast<uint32_t>(nsIContentAnalysisResponse::Action::eBlock),
+          static_cast<uint32_t>(
+              nsIContentAnalysisResponse::Action::eCanceled)) != 0) {
+    return nsIContentAnalysisAcknowledgement::FinalAction::eBlock;
+  }
+  if (fb_media_canl_is_allow(
+          actVal, static_cast<uint32_t>(
+                      nsIContentAnalysisResponse::Action::eAllow)) != 0) {
+    return nsIContentAnalysisAcknowledgement::FinalAction::eAllow;
+  }
+  if (aResponseResult == nsIContentAnalysisResponse::Action::eUnspecified) {
+    return nsIContentAnalysisAcknowledgement::FinalAction::eUnspecified;
+  }
+  LOGE("ConvertResult got unexpected responseResult %d", actVal);
+  return nsIContentAnalysisAcknowledgement::FinalAction::eUnspecified;
+}
+#else
       return nsIContentAnalysisAcknowledgement::FinalAction::eReportOnly;
     case nsIContentAnalysisResponse::Action::eWarn:
       return nsIContentAnalysisAcknowledgement::FinalAction::eWarn;
@@ -115,14 +146,21 @@ nsIContentAnalysisAcknowledgement::FinalAction ConvertResult(
       return nsIContentAnalysisAcknowledgement::FinalAction::eUnspecified;
   }
 }
+#endif
 
 bool SourceIsSameTab(nsIContentAnalysisRequest* aRequest) {
   RefPtr<mozilla::dom::WindowGlobalParent> sourceWindowGlobal;
   MOZ_ALWAYS_SUCCEEDS(
       aRequest->GetSourceWindowGlobal(getter_AddRefs(sourceWindowGlobal)));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_canl_has_source_wg(sourceWindowGlobal != nullptr ? 1 : 0) == 0) {
+    return false;
+  }
+#else
   if (!sourceWindowGlobal) {
     return false;
   }
+#endif
 
   RefPtr<mozilla::dom::WindowGlobalParent> windowGlobal;
   MOZ_ALWAYS_SUCCEEDS(
@@ -136,11 +174,23 @@ bool SourceIsSameTab(nsIContentAnalysisRequest* aRequest) {
 // "copy" rather than "paste".
 nsIContentAnalysisRequest::OperationType ClipboardOperationTypeForReason(
     nsIContentAnalysisRequest::Reason aReason) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isCopy =
+      aReason == nsIContentAnalysisRequest::Reason::eClipboardCopy;
+  const bool isPaste =
+      aReason == nsIContentAnalysisRequest::Reason::eClipboardPaste;
+  MOZ_ASSERT(fb_media_canl_is_valid_reason(isCopy ? 1 : 0, isPaste ? 1 : 0) !=
+             0);
+  return fb_media_canl_is_copy_reason(isCopy ? 1 : 0) != 0
+             ? nsIContentAnalysisRequest::OperationType::eCopyClipboard
+             : nsIContentAnalysisRequest::OperationType::ePasteClipboard;
+#else
   MOZ_ASSERT(aReason == nsIContentAnalysisRequest::Reason::eClipboardCopy ||
              aReason == nsIContentAnalysisRequest::Reason::eClipboardPaste);
   return aReason == nsIContentAnalysisRequest::Reason::eClipboardCopy
              ? nsIContentAnalysisRequest::OperationType::eCopyClipboard
              : nsIContentAnalysisRequest::OperationType::ePasteClipboard;
+#endif
 }
 
 }  // anonymous namespace
@@ -156,7 +206,11 @@ nsIContentAnalysisRequest::OperationType ClipboardOperationTypeForReason(
       mozilla::StaticPrefs::browser_contentanalysis_enabled();
   // Note that we can't check gAllowContentAnalysis here because it
   // only gets set in the parent process.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_canl_might_be_active(sIsEnabled ? 1 : 0) != 0;
+#else
   return sIsEnabled;
+#endif
 }
 
 namespace mozilla::contentanalysis {
@@ -200,7 +254,13 @@ ContentAnalysisRequest::GetPrintData(nsTArray<uint8_t>& aPrintData) {
 
 NS_IMETHODIMP
 ContentAnalysisRequest::GetUrl(nsIURI** aUrl) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_canl_has_out_ptr(aUrl != nullptr ? 1 : 0) == 0) {
+    return NS_ERROR_INVALID_ARG;
+  }
+#else
   NS_ENSURE_ARG_POINTER(aUrl);
+#endif
   NS_IF_ADDREF(*aUrl = mUrl);
   return NS_OK;
 }
@@ -251,7 +311,15 @@ ContentAnalysisRequest::SetUserActionId(const nsACString& aUserActionId) {
 NS_IMETHODIMP
 ContentAnalysisRequest::GetUserActionRequestsCount(
     int64_t* aUserActionRequestsCount) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_canl_has_out_ptr(aUserActionRequestsCount != nullptr ? 1 : 0) ==
+      0) {
+    return NS_ERROR_INVALID_ARG;
+  }
+  MOZ_ASSERT(fb_media_canl_valid_count(mUserActionRequestsCount) != 0);
+#else
   NS_ENSURE_ARG_POINTER(aUserActionRequestsCount);
+#endif
   *aUserActionRequestsCount = mUserActionRequestsCount;
   return NS_OK;
 }

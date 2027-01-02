@@ -99,6 +99,17 @@ static void IncreasePrivateCount() {
   MOZ_LOG(sPBContext, mozilla::LogLevel::Debug,
           ("%s: Private browsing context count %d -> %d", __func__,
            gNumberOfPrivateContexts - 1, gNumberOfPrivateContexts));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cbc_pb_count_multiple(gNumberOfPrivateContexts) != 0) {
+    return;
+  }
+
+  static bool sHasSeenPrivateContext = false;
+  if (fb_media_cbc_has_seen_pb(sHasSeenPrivateContext ? 1 : 0) == 0) {
+    sHasSeenPrivateContext = true;
+    mozilla::glean::dom_parentprocess::private_window_used.Set(true);
+  }
+#else
   if (gNumberOfPrivateContexts > 1) {
     return;
   }
@@ -108,9 +119,32 @@ static void IncreasePrivateCount() {
     sHasSeenPrivateContext = true;
     mozilla::glean::dom_parentprocess::private_window_used.Set(true);
   }
+#endif
 }
 
 static void DecreasePrivateCount() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_media_cbc_pb_count_positive(gNumberOfPrivateContexts) != 0);
+  gNumberOfPrivateContexts--;
+
+  MOZ_LOG(sPBContext, mozilla::LogLevel::Debug,
+          ("%s: Private browsing context count %d -> %d", __func__,
+           gNumberOfPrivateContexts + 1, gNumberOfPrivateContexts));
+  if (fb_media_cbc_should_fire_pb_exit(
+          gNumberOfPrivateContexts,
+          mozilla::StaticPrefs::browser_privatebrowsing_autostart() ? 1 : 0) !=
+      0) {
+    nsCOMPtr<nsIObserverService> observerService =
+        mozilla::services::GetObserverService();
+    if (fb_media_cbc_has_observer_svc(observerService != nullptr ? 1 : 0) !=
+        0) {
+      MOZ_LOG(sPBContext, mozilla::LogLevel::Debug,
+              ("%s: last-pb-context-exited fired", __func__));
+      observerService->NotifyObservers(nullptr, "last-pb-context-exited",
+                                       nullptr);
+    }
+  }
+#else
   MOZ_ASSERT(gNumberOfPrivateContexts > 0);
   gNumberOfPrivateContexts--;
 
@@ -128,6 +162,7 @@ static void DecreasePrivateCount() {
                                        nullptr);
     }
   }
+#endif
 }
 
 namespace geckoprofiler::markers {
@@ -176,9 +211,15 @@ CanonicalBrowsingContext::CanonicalBrowsingContext(WindowContext* aParentWindow,
   // parent process.
   MOZ_RELEASE_ASSERT(XRE_IsParentProcess());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cbc_is_top(IsTop() ? 1 : 0) != 0) {
+    mScopedPrefs = MakeRefPtr<ScopedPrefs>();
+  }
+#else
   if (IsTop()) {
     mScopedPrefs = MakeRefPtr<ScopedPrefs>();
   }
+#endif
 
   // The initial URI in a BrowsingContext is always "about:blank".
   MOZ_ALWAYS_SUCCEEDS(
@@ -192,9 +233,16 @@ CanonicalBrowsingContext::~CanonicalBrowsingContext() {
 
   mozilla::DropJSObjects(this);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cbc_has_session_history(mSessionHistory != nullptr ? 1 : 0) !=
+      0) {
+    mSessionHistory->SetBrowsingContext(nullptr);
+  }
+#else
   if (mSessionHistory) {
     mSessionHistory->SetBrowsingContext(nullptr);
   }
+#endif
 }
 
 /* static */
@@ -227,10 +275,19 @@ already_AddRefed<CanonicalBrowsingContext> CanonicalBrowsingContext::Cast(
 bool CanonicalBrowsingContext::IsKnownInSubTree(uint64_t aProcessId) {
   bool isKnownInTree = false;
   PreOrderWalk([&](BrowsingContext* aContext) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool owned = aContext->Canonical()->IsOwnedByProcess(aProcessId);
+    if (fb_media_cbc_matches_pid(owned ? aProcessId : (aProcessId + 1),
+                                 aProcessId) != 0) {
+      isKnownInTree = true;
+      return WalkFlag::Stop;
+    }
+#else
     if (aContext->Canonical()->IsOwnedByProcess(aProcessId)) {
       isKnownInTree = true;
       return WalkFlag::Stop;
     }
+#endif
     return WalkFlag::Next;
   });
 
@@ -238,6 +295,17 @@ bool CanonicalBrowsingContext::IsKnownInSubTree(uint64_t aProcessId) {
 }
 
 ContentParent* CanonicalBrowsingContext::GetContentParent() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cbc_is_parent_pid(mProcessId) != 0) {
+    return nullptr;
+  }
+
+  ContentProcessManager* cpm = ContentProcessManager::GetSingleton();
+  if (fb_media_cbc_has_cpm(cpm != nullptr ? 1 : 0) == 0) {
+    return nullptr;
+  }
+  return cpm->GetContentProcessById(ContentParentId(mProcessId));
+#else
   if (mProcessId == 0) {
     return nullptr;
   }
@@ -247,6 +315,7 @@ ContentParent* CanonicalBrowsingContext::GetContentParent() const {
     return nullptr;
   }
   return cpm->GetContentProcessById(ContentParentId(mProcessId));
+#endif
 }
 
 void CanonicalBrowsingContext::GetCurrentRemoteType(nsACString& aRemoteType,
