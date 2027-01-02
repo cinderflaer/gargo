@@ -22,6 +22,9 @@
 #include "nsIXULRuntime.h"
 #include "nsServiceManagerUtils.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -225,13 +228,22 @@ void RequestContext::ScheduleUnblock() {
 
     uint32_t sinceBeginLoad = static_cast<uint32_t>(
         (TimeStamp::NowLoRes() - mBeginLoadTime).ToMilliseconds());
+#ifdef MOZ_FIREBLOOD_GECKO
+    delayMax = fb_net_rc_decay_max(delayMax, totalMax, sinceBeginLoad);
+#else
     uint32_t tillTotal = totalMax - std::min(sinceBeginLoad, totalMax);
     uint32_t proportion = totalMax  // values clamped between 0 and 60'000
                               ? (delayMax * tillTotal) / totalMax
                               : 0;
     delayMax = std::min(delayMax, proportion);
+#endif
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t delayVal = fb_net_rc_compute_delay(
+      quantum, mNonTailRequests, mAfterDOMContentLoaded ? 1u : 0u, delayMax);
+  CheckedInt<uint32_t> delay = delayVal;
+#else
   CheckedInt<uint32_t> delay = quantum * mNonTailRequests;
 
   if (!mAfterDOMContentLoaded) {
@@ -244,6 +256,7 @@ void RequestContext::ScheduleUnblock() {
   if (!delay.isValid() || delay.value() > delayMax) {
     delay = delayMax;
   }
+#endif
 
   LOG(
       ("RequestContext::ScheduleUnblock this=%p non-tails=%u tail-queue=%zu "
@@ -345,7 +358,12 @@ RequestContext::IsContextTailBlocked(nsIRequestTailUnblockCallback* aRequest,
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_rc_should_untail_now(mAfterDOMContentLoaded ? 1u : 0u,
+                                  mNonTailRequests)) {
+#else
   if (mAfterDOMContentLoaded && !mNonTailRequests) {
+#endif
     LOG(("  after DOMContentLoaded and no untailed requests"));
     return NS_OK;
   }
@@ -542,9 +560,14 @@ RequestContextService::NewRequestContext(nsIRequestContext** rc) {
     return NS_ERROR_ILLEGAL_DURING_SHUTDOWN;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t rcID = fb_net_rc_pack_id(static_cast<uint32_t>(mRCIDNamespace),
+                                    static_cast<uint64_t>(mNextRCID++));
+#else
   uint64_t rcID =
       ((static_cast<uint64_t>(mRCIDNamespace) << 32) & 0xFFFFFFFF00000000LL) |
       mNextRCID++;
+#endif
 
   nsCOMPtr<nsIRequestContext> newSC = new RequestContext(rcID);
   mTable.InsertOrUpdate(rcID, newSC);

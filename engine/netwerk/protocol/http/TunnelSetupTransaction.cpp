@@ -13,6 +13,9 @@
 #include "nsHttpRequestHead.h"
 #include "nsITLSSocketControl.h"
 #include "nsQueryObject.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -187,10 +190,20 @@ nsresult TunnelSetupTransaction::WriteSegments(nsAHttpSegmentWriter* aWriter,
   }
 
   char buf[kReadChunkSize];
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t toRead = fb_http_tunsetup_chunk_len(aCount, kReadChunkSize);
+#else
   uint32_t toRead = std::min(aCount, kReadChunkSize);
+#endif
   uint32_t read = 0;
   nsresult rv = aWriter->OnWriteSegment(buf, toRead, &read);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_tunsetup_is_would_block(
+          static_cast<uint32_t>(rv),
+          static_cast<uint32_t>(NS_BASE_STREAM_WOULD_BLOCK))) {
+#else
   if (rv == NS_BASE_STREAM_WOULD_BLOCK) {
+#endif
     // Nothing written: the connection re-arms the socket from the writer's
     // would-block condition, but not from this return value.
     return NS_OK;
@@ -209,7 +222,13 @@ nsresult TunnelSetupTransaction::WriteSegments(nsAHttpSegmentWriter* aWriter,
   }
 
   mResponseBuffer.Append(buf, read);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_tunsetup_head_oversized(
+          static_cast<uint64_t>(mResponseBuffer.Length()),
+          static_cast<uint64_t>(kMaxResponseHeadSize))) {
+#else
   if (mResponseBuffer.Length() > kMaxResponseHeadSize) {
+#endif
     LOG(("TunnelSetupTransaction::WriteSegments %p oversized CONNECT response",
          this));
     return NS_ERROR_UNEXPECTED;
@@ -236,6 +255,21 @@ nsresult TunnelSetupTransaction::WriteSegments(nsAHttpSegmentWriter* aWriter,
 
   mHeadersDone = true;
   const uint32_t consumed = terminator + terminatorLength;
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fbBody = fb_http_tunsetup_unexpected_body(
+      consumed, static_cast<uint64_t>(mResponseBuffer.Length()),
+      static_cast<uint16_t>(responseHead.Status()));
+  if (fbBody == 1) {
+    LOG(
+        ("TunnelSetupTransaction::WriteSegments %p %zu unexpected bytes "
+         "behind an accepted CONNECT",
+         this, static_cast<size_t>(mResponseBuffer.Length() - consumed)));
+    return NS_ERROR_UNEXPECTED;
+  }
+  if (fbBody == 2) {
+    mResponseBodyPrefix = nsDependentCSubstring(mResponseBuffer, consumed);
+  }
+#else
   if (consumed < mResponseBuffer.Length()) {
     nsDependentCSubstring rest(mResponseBuffer, consumed);
     if (responseHead.Status() == 200) {
@@ -250,6 +284,7 @@ nsresult TunnelSetupTransaction::WriteSegments(nsAHttpSegmentWriter* aWriter,
     }
     mResponseBodyPrefix = rest;
   }
+#endif
   mResponseBuffer.Truncate();
 
   LOG(

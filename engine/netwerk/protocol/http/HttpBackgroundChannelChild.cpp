@@ -12,6 +12,9 @@
 #include "mozilla/ipc/Endpoint.h"
 #include "mozilla/ipc/PBackgroundChild.h"
 #include "nsSocketTransportService2.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using mozilla::ipc::BackgroundChild;
 using mozilla::ipc::IPCResult;
@@ -149,7 +152,11 @@ bool HttpBackgroundChannelChild::IsWaitingOnStartRequest() {
 
   // Need to wait for OnStartRequest if it is sent by
   // parent process but not received by content process.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_bgchild_is_waiting(mStartReceived ? 1u : 0u) != 0;
+#else
   return !mStartReceived;
+#endif
 }
 
 // PHttpBackgroundChannelChild

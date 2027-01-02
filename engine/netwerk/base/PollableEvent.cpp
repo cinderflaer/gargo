@@ -13,6 +13,9 @@
 #include "prio.h"
 #include "private/pprio.h"
 #include "prnetdb.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifdef XP_WIN
 #  include "ShutdownLayer.h"
@@ -282,6 +285,13 @@ bool PollableEvent::Signal(bool aForce) {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_pollev_should_skip_signal(
+          OnSocketThread() ? 1u : 0u, mSignaled ? 1u : 0u, aForce ? 1u : 0u)) {
+    SOCKET_LOG(("PollableEvent::Signal skipped\n"));
+    return true;
+  }
+#else
   if (OnSocketThread()) {
     SOCKET_LOG(("PollableEvent::Signal OnSocketThread nop\n"));
     return true;
@@ -290,6 +300,7 @@ bool PollableEvent::Signal(bool aForce) {
   if (mSignaled && !aForce) {
     return true;
   }
+#endif
 
   if (!mSignaled) {
     mSignaled = true;
@@ -356,6 +367,24 @@ bool PollableEvent::Clear() {
   status = PR_Read(mReadFD, buf, 2048);
   SOCKET_LOG(("PollableEvent::Clear PR_Read %d\n", status));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  PRErrorCode code = (status < 0) ? PR_GetError() : 0;
+  int32_t fbCl = fb_net_pollev_clear_status(
+      status, static_cast<int32_t>(code),
+      static_cast<int32_t>(PR_WOULD_BLOCK_ERROR));
+  if (fbCl == 1) {
+    return true;
+  }
+  if (fbCl == 2) {
+    MOZ_ASSERT(false);
+    SOCKET_LOG(("PollableEvent::Clear Unexpected events\n"));
+    Clear();
+    return true;
+  }
+  SOCKET_LOG(("PollableEvent::Clear error/EOF status=%d code=%d\n", status,
+              code));
+  return false;
+#else
   if (status == 1) {
     return true;
   }
@@ -375,6 +404,7 @@ bool PollableEvent::Clear() {
   }
   SOCKET_LOG(("PollableEvent::Clear unexpected error %d\n", code));
   return false;
+#endif
 #endif  // XP_WIN
 }
 
@@ -394,14 +424,26 @@ void PollableEvent::AdjustFirstSignalTimestamp() {
 }
 
 bool PollableEvent::IsSignallingAlive(TimeDuration const& timeout) {
+#ifdef DEBUG
   if (mWriteFailed) {
     return false;
   }
-
-#ifdef DEBUG
   // The timeout would be just a disturbance in a debug build.
   return true;
 #else
+#  ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasTs = !mFirstSignalAfterClear.IsNull();
+  const double delayMs =
+      hasTs ? (TimeStamp::NowLoRes() - mFirstSignalAfterClear).ToMilliseconds()
+            : 0.0;
+  return fb_net_pollev_is_alive(
+             mWriteFailed ? 1u : 0u, mSignaled ? 1u : 0u, hasTs ? 1u : 0u,
+             timeout == TimeDuration() ? 1u : 0u, delayMs,
+             timeout.ToMilliseconds()) != 0;
+#  else
+  if (mWriteFailed) {
+    return false;
+  }
   if (!mSignaled || mFirstSignalAfterClear.IsNull() ||
       timeout == TimeDuration()) {
     return true;
@@ -411,6 +453,7 @@ bool PollableEvent::IsSignallingAlive(TimeDuration const& timeout) {
   bool timedOut = delay > timeout;
 
   return !timedOut;
+#  endif
 #endif  // DEBUG
 }
 

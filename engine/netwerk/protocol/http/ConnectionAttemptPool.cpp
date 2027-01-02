@@ -18,6 +18,9 @@
 #include "InnerConnectionAttempt.h"
 #include "nsHttpConnectionMgr.h"
 #include "nsHttpHandler.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -118,7 +121,11 @@ void ConnectionAttemptPool::RemoveConnectionAttempt(ConnectionAttempt* sock,
   if (mAttempts.RemoveElement(sock)) {
     if (!sock->HasConnected()) {
       MOZ_ASSERT(mUnconnectedCount > 0);
+#ifdef MOZ_FIREBLOOD_GECKO
+      mUnconnectedCount = fb_http_connpool_dec_unconnected(mUnconnectedCount);
+#else
       --mUnconnectedCount;
+#endif
     }
     gHttpHandler->ConnMgr()->DecreaseNumDnsAndConnectSockets();
   }
@@ -149,7 +156,11 @@ uint32_t ConnectionAttemptPool::UnconnectedConnectionAttempts() const {
 
 void ConnectionAttemptPool::OnConnectionAttemptConnected() {
   MOZ_ASSERT(mUnconnectedCount > 0);
+#ifdef MOZ_FIREBLOOD_GECKO
+  mUnconnectedCount = fb_http_connpool_dec_unconnected(mUnconnectedCount);
+#else
   --mUnconnectedCount;
+#endif
 }
 
 void ConnectionAttemptPool::CloseAllConnectionAttempts(
@@ -217,6 +228,19 @@ void ConnectionAttemptPool::TimeoutTick() {
   nsTArray<RefPtr<ConnectionAttempt>> snapshot(mAttempts.Clone());
   for (const auto& sock : snapshot) {
     double delta = sock->Duration(currentTime);
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t fbTo = fb_http_connpool_timeout_action(delta, maxConnectTime_ms);
+    if (fbTo >= 1) {
+      LOG(("Force timeout of ConnectionAttempt to %p after %.2fms.\n",
+           sock.get(), delta));
+      sock->OnTimeout();
+    }
+    if (fbTo == 2) {
+      LOG(("Abandon ConnectionAttempt to %p after %.2fms.\n", sock.get(),
+           delta));
+      RemoveConnectionAttempt(sock, true);
+    }
+#else
     // If the socket has timed out, close it so the waiting
     // transaction will get the proper signal.
     if (delta > maxConnectTime_ms) {
@@ -232,6 +256,7 @@ void ConnectionAttemptPool::TimeoutTick() {
            delta));
       RemoveConnectionAttempt(sock, true);
     }
+#endif
   }
 }
 

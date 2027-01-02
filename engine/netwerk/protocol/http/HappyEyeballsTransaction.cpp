@@ -16,6 +16,9 @@
 #include "nsITLSSocketControl.h"
 #include "nsITransportSecurityInfo.h"
 #include "nsQueryObject.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 // Log on level :5, instead of default :4.
 #undef LOG
@@ -106,6 +109,18 @@ bool HappyEyeballsTransaction::Do0RTT(bool aCanSendEarlyData) {
   // dispatched through the tunnel post-handshake. Over HTTP/1 the upgrade is a
   // plain request, so 0-RTT is safe.
   if (nsHttpTransaction* real = mZeroRttHandle->RealTxn()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    nsAHttpConnection* handle = Connection();
+    RefPtr<HttpConnectionBase> base =
+        handle ? handle->HttpConnection() : nullptr;
+    if (fb_http_het_decline_0rtt(
+            real->IsWebsocketUpgrade() ? 1u : 0u,
+            real->IsForWebTransport() ? 1u : 0u,
+            (base && base->UsingSpdy()) ? 1u : 0u,
+            (base && base->UsingHttp3()) ? 1u : 0u)) {
+      return false;
+    }
+#else
     if (real->IsWebsocketUpgrade() || real->IsForWebTransport()) {
       nsAHttpConnection* handle = Connection();
       RefPtr<HttpConnectionBase> base =
@@ -114,6 +129,7 @@ bool HappyEyeballsTransaction::Do0RTT(bool aCanSendEarlyData) {
         return false;
       }
     }
+#endif
   }
 
   return mZeroRttHandle->Do0RTT(this, aCanSendEarlyData);
@@ -171,7 +187,11 @@ nsresult HappyEyeballsTransaction::WriteSegments(nsAHttpSegmentWriter* aWriter,
   // data (e.g. an h3 0-RTT loser's stream delivers HeaderReady before the
   // attempt is torn down); a Closed one can be hit after Finish0RTT closed it.
   // In both cases drop the bytes rather than assert.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_http_het_can_write_segments(mState == State::Adopted ? 1u : 0u)) {
+#else
   if (mState != State::Adopted) {
+#endif
     return NS_BASE_STREAM_CLOSED;
   }
   MOZ_ASSERT_UNREACHABLE("Should not be called");
@@ -192,8 +212,15 @@ void HappyEyeballsTransaction::Close(nsresult aReason) {
   // If a racer attempt started 0-RTT while this one did not, convert a
   // successful Close into a failure so Happy Eyeballs drops this attempt
   // from the race.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_het_should_disqualify(
+          NS_SUCCEEDED(aReason) ? 1u : 0u,
+          (mZeroRttHandle && mZeroRttHandle->ShouldDisqualify(this)) ? 1u
+                                                                     : 0u)) {
+#else
   if (NS_SUCCEEDED(aReason) && mZeroRttHandle &&
       mZeroRttHandle->ShouldDisqualify(this)) {
+#endif
     LOG(("HappyEyeballsTransaction::Close %p disqualifying non-0-RTT attempt",
          this));
     aReason = NS_ERROR_FAILURE;
@@ -237,6 +264,29 @@ void HappyEyeballsTransaction::Transition(State aNext,
       MOZ_ASSERT(ourHandle);
 
       RefPtr<HttpConnectionBase> conn = ourHandle->HttpConnection();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (conn) {
+        int32_t fbCarrier = fb_http_het_carrier_kind(
+            conn->UsingHttp3() ? 1u : 0u, conn->UsingSpdy() ? 1u : 0u);
+        if (fbCarrier == 1) {
+          mRealTxn->SetConnection(ourHandle);
+          if (RefPtr<Http3Session> h3 = do_QueryObject(ourHandle)) {
+            h3->SwapTransaction(this, mRealTxn);
+          }
+        } else if (fbCarrier == 2) {
+          mRealTxn->SetConnection(ourHandle);
+          if (RefPtr<Http2Session> h2 = do_QueryObject(ourHandle)) {
+            h2->SwapTransaction(this, mRealTxn);
+          }
+        } else {
+          RefPtr<ConnectionHandle> fresh = new ConnectionHandle(conn);
+          mRealTxn->SetConnection(fresh);
+          if (RefPtr<nsHttpConnection> h1 = do_QueryObject(conn)) {
+            h1->SwapTransaction(this, mRealTxn);
+          }
+        }
+      }
+#else
       if (conn && conn->UsingHttp3()) {
         mRealTxn->SetConnection(ourHandle);
         if (RefPtr<Http3Session> h3 = do_QueryObject(ourHandle)) {
@@ -254,6 +304,7 @@ void HappyEyeballsTransaction::Transition(State aNext,
           h1->SwapTransaction(this, mRealTxn);
         }
       }
+#endif
 
       // For an accepted 0-RTT winner the real txn's request was already sent as
       // early data, so its ReadSegments never runs again to refresh the

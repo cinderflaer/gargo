@@ -19,6 +19,9 @@
 #include "nsIPrincipal.h"
 #include "nsIWebSocketProtocolHandler.h"
 #include "nsServiceManagerUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::ipc;
 
@@ -138,12 +141,22 @@ mozilla::ipc::IPCResult WebSocketChannelParent::RecvAsyncOpen(
   if (aClientSetPingInterval) {
     // IDL allows setting in seconds, so must be multiple of 1000 ms
     MOZ_ASSERT(aPingInterval >= 1000 && !(aPingInterval % 1000));
+#ifdef MOZ_FIREBLOOD_GECKO
+    DebugOnly<nsresult> rv =
+        mChannel->SetPingInterval(fb_ws_parent_ping_sec(aPingInterval));
+#else
     DebugOnly<nsresult> rv = mChannel->SetPingInterval(aPingInterval / 1000);
+#endif
     MOZ_ASSERT(NS_SUCCEEDED(rv));
   }
   if (aClientSetPingTimeout) {
     MOZ_ASSERT(aPingTimeout >= 1000 && !(aPingTimeout % 1000));
+#ifdef MOZ_FIREBLOOD_GECKO
+    DebugOnly<nsresult> rv =
+        mChannel->SetPingTimeout(fb_ws_parent_ping_sec(aPingTimeout));
+#else
     DebugOnly<nsresult> rv = mChannel->SetPingTimeout(aPingTimeout / 1000);
+#endif
     MOZ_ASSERT(NS_SUCCEEDED(rv));
   }
 
@@ -255,6 +268,25 @@ static bool SendOnMessageAvailableHelper(
   // size used here is the same as what we used for PHttpChannel.
   static uint32_t const kCopyChunkSize = 128 * 1024;
   uint32_t count = aMsg.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_ws_parent_use_direct_send(count, kCopyChunkSize)) {
+    return aSendFunc(nsDependentCSubstring(aMsg), false);
+  }
+
+  uint32_t start = 0;
+  uint32_t toRead = fb_ws_parent_chunk_len(count, kCopyChunkSize);
+  while (count) {
+    nsDependentCSubstring data(Substring(aMsg, start, toRead));
+
+    if (!aSendFunc(data, fb_ws_parent_has_more(count, kCopyChunkSize) != 0)) {
+      return false;
+    }
+
+    start += toRead;
+    count -= toRead;
+    toRead = fb_ws_parent_chunk_len(count, kCopyChunkSize);
+  }
+#else
   if (count <= kCopyChunkSize) {
     return aSendFunc(nsDependentCSubstring(aMsg), false);
   }
@@ -272,6 +304,7 @@ static bool SendOnMessageAvailableHelper(
     count -= toRead;
     toRead = std::min<uint32_t>(count, kCopyChunkSize);
   }
+#endif
 
   return true;
 }

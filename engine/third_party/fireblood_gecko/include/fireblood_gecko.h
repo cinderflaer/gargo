@@ -19815,6 +19815,145 @@ int32_t fb_sec_pdfsig_valid_input(
 uint64_t fb_sec_pdfsig_signing_time_sec(
     int64_t signing_time_us);
 
+/* Wave 74: 30 exports across 10 netwerk files */
+int32_t fb_net_pollev_should_skip_signal(
+    uint8_t on_socket_thread,
+    uint8_t signaled,
+    uint8_t force);
+
+int32_t fb_net_pollev_clear_status(
+    int32_t read_rv,
+    int32_t err_code,
+    int32_t would_block);
+
+int32_t fb_net_pollev_is_alive(
+    uint8_t write_failed,
+    uint8_t signaled,
+    uint8_t has_ts,
+    uint8_t timeout_zero,
+    double delay_ms,
+    double timeout_ms);
+
+int32_t fb_net_cp_is_active(
+    uint8_t started,
+    uint8_t enabled);
+
+uint32_t fb_net_cp_next_delay(
+    uint32_t delay,
+    uint32_t slack_count,
+    double backoff_factor,
+    uint32_t max_interval);
+
+int32_t fb_net_cp_complete_state(
+    uint8_t unlocked,
+    uint8_t ever_captive);
+
+int32_t fb_net_cp_should_notify_change(
+    int32_t old_state,
+    int32_t new_state,
+    int32_t st_unknown,
+    int32_t st_not_captive,
+    int32_t st_locked,
+    int32_t st_unlocked);
+
+int32_t fb_net_cp_should_skip_check(
+    uint8_t in_progress,
+    uint8_t initialized,
+    uint8_t active);
+
+uint64_t fb_net_rc_pack_id(
+    uint32_t ns_id,
+    uint64_t next_id);
+
+uint32_t fb_net_rc_compute_delay(
+    uint32_t quantum,
+    uint32_t non_tail,
+    uint8_t after_dcl,
+    uint32_t delay_max);
+
+uint32_t fb_net_rc_decay_max(
+    uint32_t delay_max,
+    uint32_t total_max,
+    uint32_t since_begin);
+
+int32_t fb_net_rc_should_untail_now(
+    uint8_t after_dcl,
+    uint32_t non_tail);
+
+uint32_t fb_http_connpool_dec_unconnected(
+    uint32_t cur);
+
+int32_t fb_http_connpool_timeout_action(
+    double delta_ms,
+    double max_ms);
+
+uint32_t fb_http_tunsetup_chunk_len(
+    uint32_t req_count,
+    uint32_t max_chunk);
+
+int32_t fb_http_tunsetup_head_oversized(
+    uint64_t buf_len,
+    uint64_t max_size);
+
+int32_t fb_http_tunsetup_unexpected_body(
+    uint32_t consumed,
+    uint64_t buf_len,
+    uint16_t status);
+
+int32_t fb_http_tunsetup_is_would_block(
+    uint32_t rv,
+    uint32_t wb_status);
+
+int32_t fb_http_wtcert_hash_len_ok(
+    uint8_t failed,
+    uint64_t hash_len,
+    uint64_t expected_len);
+
+int32_t fb_http_het_decline_0rtt(
+    uint8_t is_ws,
+    uint8_t is_wt,
+    uint8_t is_spdy,
+    uint8_t is_h3);
+
+int32_t fb_http_het_can_write_segments(
+    uint8_t is_adopted);
+
+int32_t fb_http_het_should_disqualify(
+    uint8_t succeeded,
+    uint8_t should_disq);
+
+int32_t fb_http_het_carrier_kind(
+    uint8_t is_h3,
+    uint8_t is_spdy);
+
+int32_t fb_http_bgchild_is_waiting(
+    uint8_t start_received);
+
+uint32_t fb_ws_parent_chunk_len(
+    uint32_t count,
+    uint32_t max_chunk);
+
+int32_t fb_ws_parent_has_more(
+    uint32_t remaining,
+    uint32_t max_chunk);
+
+uint32_t fb_ws_parent_ping_sec(
+    uint32_t ping_ms);
+
+int32_t fb_ws_parent_use_direct_send(
+    uint32_t count,
+    uint32_t max_chunk);
+
+int32_t fb_net_mimestr_is_seek_reset(
+    int32_t whence,
+    int32_t seek_set,
+    int64_t offset);
+
+int32_t fb_net_mimestr_cb_conflict(
+    uint8_t has_cur,
+    uint8_t has_new,
+    uint8_t same_ptr);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

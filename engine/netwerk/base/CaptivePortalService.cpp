@@ -14,6 +14,9 @@
 #include "nsXULAppAPI.h"
 #include "xpcprivate.h"
 #include "xpcpublic.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 static constexpr auto kInterfaceName = u"captive-portal-inteface"_ns;
 
@@ -57,7 +60,14 @@ CaptivePortalService::~CaptivePortalService() {
 }
 
 bool CaptivePortalService::IsActive() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_cp_is_active(
+             mStarted ? 1u : 0u,
+             StaticPrefs::network_captive_portal_service_enabled() ? 1u
+                                                                   : 0u) != 0;
+#else
   return mStarted && StaticPrefs::network_captive_portal_service_enabled();
+#endif
 }
 
 nsresult CaptivePortalService::PerformCheck() {
@@ -66,9 +76,17 @@ nsresult CaptivePortalService::PerformCheck() {
        "mInitialized:%d mStarted:%d\n",
        mRequestInProgress, mInitialized, mStarted));
   // Don't issue another request if last one didn't complete
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cp_should_skip_check(mRequestInProgress ? 1u : 0u,
+                                  mInitialized ? 1u : 0u,
+                                  IsActive() ? 1u : 0u)) {
+    return NS_OK;
+  }
+#else
   if (mRequestInProgress || !mInitialized || !IsActive()) {
     return NS_OK;
   }
+#endif
   if (AppShutdown::IsInOrBeyond(ShutdownPhase::AppShutdownConfirmed)) {
     return NS_ERROR_ILLEGAL_DURING_SHUTDOWN;
   }
@@ -303,12 +321,18 @@ CaptivePortalService::Notify(nsITimer* aTimer) {
   // Every 10 checks, we the delay is increased mBackoffFactor times
   // to a maximum delay of mMaxInterval
   mSlackCount++;
+#ifdef MOZ_FIREBLOOD_GECKO
+  mDelay = fb_net_cp_next_delay(mDelay, mSlackCount,
+                                static_cast<double>(mBackoffFactor),
+                                mMaxInterval);
+#else
   if (mSlackCount % 10 == 0) {
     mDelay = mDelay * mBackoffFactor;
   }
   if (mDelay > mMaxInterval) {
     mDelay = mMaxInterval;
   }
+#endif
 
   // Note - if mDelay is 0, the timer will not be rearmed.
   RearmTimer();
@@ -410,6 +434,19 @@ CaptivePortalService::Complete(bool success, bool unlockedPortal) {
   // 2. when the request is aborted or times out (success == false)
 
   if (success) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (unlockedPortal) {
+      mEverBeenCaptive = true;
+    }
+    if (fb_net_cp_complete_state(unlockedPortal ? 1u : 0u,
+                                 mEverBeenCaptive ? 1u : 0u)) {
+      StateTransition(UNLOCKED_PORTAL);
+      NotifyConnectivityAvailable(true);
+    } else {
+      StateTransition(NOT_CAPTIVE);
+      NotifyConnectivityAvailable(false);
+    }
+#else
     if (unlockedPortal) {
       mEverBeenCaptive = true;
     }
@@ -420,6 +457,7 @@ CaptivePortalService::Complete(bool success, bool unlockedPortal) {
       StateTransition(NOT_CAPTIVE);
       NotifyConnectivityAvailable(false);
     }
+#endif
   }
 
   mRequestInProgress = false;
@@ -439,9 +477,14 @@ void CaptivePortalService::StateTransition(int32_t aNewState) {
   }
   nsCOMPtr<nsICaptivePortalService> cps(this);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cp_should_notify_change(oldState, mState, UNKNOWN, NOT_CAPTIVE,
+                                     LOCKED_PORTAL, UNLOCKED_PORTAL)) {
+#else
   if ((oldState == UNKNOWN &&
        (mState == NOT_CAPTIVE || mState == UNLOCKED_PORTAL)) ||
       (oldState == LOCKED_PORTAL && mState == UNLOCKED_PORTAL)) {
+#endif
     observerService->NotifyObservers(
         cps, NS_CAPTIVE_PORTAL_CONNECTIVITY_CHANGED, nullptr);
   }

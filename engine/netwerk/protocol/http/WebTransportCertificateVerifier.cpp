@@ -8,6 +8,9 @@
 #include "hasht.h"
 #include "nss/mozpkix/pkixcheck.h"
 #include "nss/mozpkix/pkixutil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::psm {
 
@@ -264,8 +267,15 @@ mozilla::pkix::Result AuthCertificateWithServerCertificateHashes(
   // ok now the final check, calculate the hash and compare it:
   // https://w3c.github.io/webtransport/#compute-a-certificate-hash
   nsTArray<uint8_t> certHash;
+#ifdef MOZ_FIREBLOOD_GECKO
+  nsresult hashRv = Digest::DigestBuf(SEC_OID_SHA256, peerCert, certHash);
+  if (!fb_http_wtcert_hash_len_ok(
+          NS_FAILED(hashRv) ? 1u : 0u, static_cast<uint64_t>(certHash.Length()),
+          static_cast<uint64_t>(SHA256_LENGTH))) {
+#else
   if (NS_FAILED(Digest::DigestBuf(SEC_OID_SHA256, peerCert, certHash)) ||
       certHash.Length() != SHA256_LENGTH) {
+#endif
     return mozilla::pkix::Result::ERROR_INVALID_ALGORITHM;
   }
 

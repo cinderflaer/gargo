@@ -22,6 +22,9 @@
 #include "nsIMIMEInputStream.h"
 #include "nsISeekableStream.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::ipc;
 using mozilla::Maybe;
@@ -165,7 +168,11 @@ nsMIMEInputStream::Seek(int32_t whence, int64_t offset) {
   nsresult rv;
   nsCOMPtr<nsISeekableStream> stream = do_QueryInterface(mStream);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_mimestr_is_seek_reset(whence, NS_SEEK_SET, offset)) {
+#else
   if (whence == NS_SEEK_SET && offset == 0) {
+#endif
     rv = stream->Seek(whence, offset);
     if (NS_SUCCEEDED(rv)) mStartedReading = false;
   } else {
@@ -247,8 +254,14 @@ nsMIMEInputStream::AsyncWait(nsIInputStreamCallback* aCallback, uint32_t aFlags,
   nsCOMPtr<nsIInputStreamCallback> callback = aCallback ? this : nullptr;
   {
     mozilla::MutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_net_mimestr_cb_conflict(
+            mAsyncWaitCallback ? 1u : 0u, aCallback ? 1u : 0u,
+            mAsyncWaitCallback == aCallback ? 1u : 0u))) {
+#else
     if (NS_WARN_IF(mAsyncWaitCallback && aCallback &&
                    mAsyncWaitCallback != aCallback)) {
+#endif
       return NS_ERROR_FAILURE;
     }
 
