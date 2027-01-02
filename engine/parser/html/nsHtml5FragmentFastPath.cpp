@@ -358,7 +358,11 @@ const TagTables& Tables() {
 // Returns the index into kTags of a lowercase tag name, or kNoTag.
 uint8_t LookupTagIndex(const TagTables& aTables, const char16_t* aName,
                        uint32_t aLength) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_h5fp_lookup_skip(aLength, (aLength && IsAsciiLowercaseAlpha(aName[0])) ? 1 : 0)) {
+#else
   if (!aLength || !IsAsciiLowercaseAlpha(aName[0])) {
+#endif
     return kNoTag;
   }
   for (const uint8_t index : aTables.mByFirstLetter[aName[0] - 'a']) {
@@ -2271,7 +2275,11 @@ bool nsHtml5FragmentFastPath::TryParse(const nsAString& aSource,
   // associates those with it when it is in the same tree as their parent,
   // which makes it an ancestor of the target, the context element. Inserting
   // the elements gives them the same form owner.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_h5fp_ctx_not_html(aContext->IsHTMLElement() ? 1 : 0)) {
+#else
   if (!aContext->IsHTMLElement()) {
+#endif
     return false;
   }
   nsAtom* contextName = aContext->NodeInfo()->NameAtom();
@@ -2299,7 +2307,11 @@ bool nsHtml5FragmentFastPath::TryParse(const nsAString& aSource,
     return false;
   }
   aError = parser.Build(aTarget);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_h5fp_build_ok(aError.Failed() ? 1 : 0)) {
+#else
   if (!aError.Failed()) {
+#endif
     ++sSuccessCount;
   }
   return true;
@@ -2429,15 +2441,27 @@ bool nsHtml5FragmentFastPath::TryParseDocument(const nsAString& aSource,
   const RefPtr<Element> body = create(nsHtml5ElementName::ELT_BODY);
   aDocument->SuspendDOMNotifications();
   aDocument->AppendChildTo(html, false, aError);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_h5fp_append_html_ok(aError.Failed() ? 1 : 0)) {
+#else
   if (!aError.Failed()) {
+#endif
     nsContentUtils::AddScriptRunner(
         MakeAndAddRef<nsDocElementCreatedNotificationRunner>(aDocument));
     html->AppendChildTo(head, false, aError);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_h5fp_append_head_ok(aError.Failed() ? 1 : 0)) {
+#else
   if (!aError.Failed()) {
+#endif
     html->AppendChildTo(body, false, aError);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_h5fp_append_body_ok(aError.Failed() ? 1 : 0)) {
+#else
   if (!aError.Failed()) {
+#endif
     aError = parser.Build(body);
   }
   aDocument->ResumeDOMNotifications();
@@ -2445,7 +2469,11 @@ bool nsHtml5FragmentFastPath::TryParseDocument(const nsAString& aSource,
     MutationObservers::NotifyContentInserted(
         aDocument, html, {MutationEffectOnScript::KeepTrustWorthiness});
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_h5fp_doc_build_ok(aError.Failed() ? 1 : 0)) {
+#else
   if (!aError.Failed()) {
+#endif
     ++sSuccessCount;
   }
   return true;
@@ -2553,7 +2581,11 @@ nsHtml5FragmentFastPath::ParseTimer::ParseTimer(Caller aCaller,
 }
 
 void nsHtml5FragmentFastPath::ParseTimer::FastPathTried(bool aParsed) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_h5fp_timer_tried_unsampled(mSampled ? 1 : 0)) {
+#else
   if (!mSampled) {
+#endif
     return;
   }
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -2584,7 +2616,11 @@ void nsHtml5FragmentFastPath::ParseTimer::FastPathTried(bool aParsed) {
 }
 
 void nsHtml5FragmentFastPath::ParseTimer::Finish() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_h5fp_timer_finish_unsampled(mSampled ? 1 : 0)) {
+#else
   if (!mSampled) {
+#endif
     return;
   }
   const TimeDuration elapsed = TimeStamp::Now() - mStart;

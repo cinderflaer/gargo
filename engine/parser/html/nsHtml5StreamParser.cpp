@@ -156,7 +156,11 @@ class nsHtml5ExecutorFlusher : public Runnable {
   explicit nsHtml5ExecutorFlusher(nsHtml5TreeOpExecutor* aExecutor)
       : Runnable("nsHtml5ExecutorFlusher"), mExecutor(aExecutor) {}
   NS_IMETHOD Run() override {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_h5sp3_flusher_not_in_list(mExecutor->isInList() ? 1 : 0)) {
+#else
     if (!mExecutor->isInList()) {
+#endif
       Document* doc = mExecutor->GetDocument();
 #ifdef MOZ_FIREBLOOD_GECKO
       if (fb_xpcom_sp2_is_content_dispatch_ok(
@@ -401,7 +405,11 @@ nsHtml5StreamParser::GuessEncoding(bool aInitial) {
         source = kCharsetFromFinalAutoDetectionWouldNotHaveBeenUTF8Content;
       }
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_xpcom_h5sp3_det_only_ascii(mDetectorHasSeenNonAscii ? 1 : 0)) {
+#else
     } else if (!mDetectorHasSeenNonAscii) {
+#endif
       source = kCharsetFromInitialAutoDetectionASCII;  // deliberately Initial
     } else if (ifHadBeenForced == UTF_8_ENCODING) {
       MOZ_ASSERT(mCharsetSource == kCharsetFromInitialAutoDetectionASCII ||
@@ -1149,7 +1157,11 @@ inline void nsHtml5StreamParser::OnNewContent(Span<const char16_t> aData) {
   mStartedFeedingDevTools = true;
 #endif
   if (mURIToSendToDevtools) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_h5sp3_devtools_empty(aData.IsEmpty() ? 1 : 0)) {
+#else
     if (aData.IsEmpty()) {
+#endif
       // Optimize out the runnable.
       return;
     }
@@ -1181,7 +1193,11 @@ nsresult nsHtml5StreamParser::WriteStreamBytes(
   mTokenizerMutex.AssertCurrentThreadOwns();
   // mLastBuffer should always point to a buffer of the size
   // READ_BUFFER_SIZE.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_h5sp3_no_last_buf(mLastBuffer ? 1 : 0)) {
+#else
   if (!mLastBuffer) {
+#endif
     NS_WARNING("mLastBuffer should not be null!");
     MarkAsBroken(NS_ERROR_NULL_POINTER);
     return NS_ERROR_NULL_POINTER;
@@ -1192,10 +1208,18 @@ nsresult nsHtml5StreamParser::WriteStreamBytes(
     auto dst = mLastBuffer->TailAsSpan(READ_BUFFER_SIZE);
     auto [result, read, written, hadErrors] =
         mUnicodeDecoder->DecodeToUTF16(src, dst, false);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_h5sp3_skip_on_content(mLookingForMetaCharset ? 1 : 0, mDecodingLocalFileWithoutTokenizing ? 1 : 0)) {
+#else
     if (!(mLookingForMetaCharset || mDecodingLocalFileWithoutTokenizing)) {
+#endif
       OnNewContent(dst.To(written));
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_h5sp3_first_decode_err(hadErrors ? 1 : 0, mHasHadErrors ? 1 : 0)) {
+#else
     if (hadErrors && !mHasHadErrors) {
+#endif
       mHasHadErrors = true;
       if (mEncoding == UTF_8_ENCODING) {
         mTreeBuilder->TryToEnableEncodingMenu();
@@ -1388,12 +1412,24 @@ nsresult nsHtml5StreamParser::OnStartRequest(nsIRequest* aRequest) {
   bool isSrcdoc = false;
   nsCOMPtr<nsIChannel> channel;
   nsresult rv = GetChannel(getter_AddRefs(channel));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_h5sp3_get_chan_ok(static_cast<uint32_t>(rv))) {
+#else
   if (NS_SUCCEEDED(rv)) {
+#endif
     isSrcdoc = NS_IsSrcdocChannel(channel);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_h5sp3_try_orig_uri(isSrcdoc ? 1 : 0, static_cast<int32_t>(mCharsetSource), static_cast<int32_t>(kCharsetFromFallback))) {
+#else
     if (!isSrcdoc && mCharsetSource <= kCharsetFromFallback) {
+#endif
       nsCOMPtr<nsIURI> originalURI;
       rv = channel->GetOriginalURI(getter_AddRefs(originalURI));
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_h5sp3_orig_uri_ok(static_cast<uint32_t>(rv))) {
+#else
       if (NS_SUCCEEDED(rv)) {
+#endif
         if (originalURI->SchemeIs("resource")) {
           mCharsetSource = kCharsetFromBuiltIn;
           mEncoding = UTF_8_ENCODING;
@@ -1401,7 +1437,11 @@ nsresult nsHtml5StreamParser::OnStartRequest(nsIRequest* aRequest) {
         } else {
           nsCOMPtr<nsIURI> currentURI;
           rv = channel->GetURI(getter_AddRefs(currentURI));
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_xpcom_h5sp3_curr_uri_ok(static_cast<uint32_t>(rv))) {
+#else
           if (NS_SUCCEEDED(rv)) {
+#endif
             nsCOMPtr<nsIURI> innermost = NS_GetInnermostURI(currentURI);
             if (innermost->SchemeIs("file")) {
               MOZ_ASSERT(mEncoding == UTF_8_ENCODING);
@@ -1505,7 +1545,11 @@ nsresult nsHtml5StreamParser::OnStartRequest(nsIRequest* aRequest) {
   rv = NS_OK;
 
   nsCOMPtr<nsIHttpChannel> httpChannel(do_QueryInterface(mRequest, &rv));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_h5sp3_http_chan_ok(static_cast<uint32_t>(rv))) {
+#else
   if (NS_SUCCEEDED(rv)) {
+#endif
     nsAutoCString method;
     (void)httpChannel->GetRequestMethod(method);
     // XXX does Necko have a way to renavigate POST, etc. without hitting
@@ -1656,7 +1700,11 @@ void nsHtml5StreamParser::DoStopRequest() {
       }
 #endif
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_xpcom_h5sp3_no_decoder(mUnicodeDecoder ? 1 : 0)) {
+#else
   } else if (!mUnicodeDecoder) {
+#endif
     nsresult rv = SniffStreamBytes(Span<const uint8_t>(), true);
 #ifdef MOZ_FIREBLOOD_GECKO
     if (fb_xpcom_h5sp2_sniff_fail(static_cast<uint32_t>(rv)) != 0) {
@@ -1975,7 +2023,11 @@ void nsHtml5StreamParser::DoDataAvailableBuffer(
   // Do this clean-up here to avoid use-after-free when
   // DoDataAvailable is passed a span pointing into an
   // element of mBufferedBytes.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_h5sp3_not_buffering(mBufferingBytes ? 1 : 0)) {
+#else
   if (!mBufferingBytes) {
+#endif
     mBufferedBytes.Clear();
   }
 }
@@ -2435,7 +2487,11 @@ void nsHtml5StreamParser::SwitchDecoderIfAsciiSoFar(
     }
     return;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_h5sp3_not_ascii_compat(mEncoding->IsAsciiCompatible() ? 1 : 0, aEncoding->IsAsciiCompatible() ? 1 : 0)) {
+#else
   if (!mEncoding->IsAsciiCompatible() || !aEncoding->IsAsciiCompatible()) {
+#endif
     return;
   }
   size_t numAscii = 0;
@@ -2518,7 +2574,11 @@ void nsHtml5StreamParser::SwitchDecoderIfAsciiSoFar(
 }
 
 size_t nsHtml5StreamParser::CountGts() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_h5sp3_count_gts_no_buf(mGtBuffer ? 1 : 0)) {
+#else
   if (!mGtBuffer) {
+#endif
     return 0;
   }
   size_t gts = 0;
@@ -2767,7 +2827,11 @@ bool nsHtml5StreamParser::ProcessLookingForMetaCharset(bool aEof) {
         // The 1024-byte boundary is guaranteed to be between buffers.
         // The guarantee is implemented in DoDataAvailableBuffer().
         for (auto&& buffer : mBufferedBytes) {
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_xpcom_h5sp3_no_enc_switch(mNeedsEncodingSwitchTo ? 1 : 0)) {
+#else
           if (!mNeedsEncodingSwitchTo) {
+#endif
             if (gtsLeftToFind) {
               auto span = buffer.AsSpan();
               bool feed = true;
@@ -2893,7 +2957,11 @@ bool nsHtml5StreamParser::ProcessLookingForMetaCharset(bool aEof) {
 #endif
       }
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_xpcom_h5sp3_report_devtools(mLookingForMetaCharset ? 1 : 0, mDecodingLocalFileWithoutTokenizing ? 1 : 0)) {
+#else
   } else if (!mLookingForMetaCharset && !mDecodingLocalFileWithoutTokenizing) {
+#endif
     MOZ_ASSERT(!mStartedFeedingDevTools);
     // Report all already-decoded buffers to the dev tools if needed.
     if (mURIToSendToDevtools) {
@@ -2905,11 +2973,19 @@ bool nsHtml5StreamParser::ProcessLookingForMetaCharset(bool aEof) {
       }
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_h5sp3_done_meta_scan(mLookingForMetaCharset ? 1 : 0)) {
+#else
   if (!mLookingForMetaCharset) {
+#endif
     mGtBuffer = nullptr;
     mGtPos = 0;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_h5sp3_clear_meta_bufs(mDecodingLocalFileWithoutTokenizing ? 1 : 0)) {
+#else
     if (!mDecodingLocalFileWithoutTokenizing) {
+#endif
       mFirstBufferOfMetaScan = nullptr;
       mBufferingBytes = false;
       mBufferedBytes.Clear();
@@ -2963,12 +3039,20 @@ void nsHtml5StreamParser::ParseAvailableData() {
 
   bool requestedReload = false;
   for (;;) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_h5sp3_buf_exhausted(mFirstBuffer->hasMore() ? 1 : 0)) {
+#else
     if (!mFirstBuffer->hasMore()) {
+#endif
       if (mFirstBuffer == mLastBuffer) {
         switch (mStreamState) {
           case STREAM_BEING_READ:
             // never release the last buffer.
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_xpcom_h5sp3_reuse_last_buf(mSpeculating ? 1 : 0)) {
+#else
             if (!mSpeculating) {
+#endif
               // reuse buffer space if not speculating
               mFirstBuffer->setStart(0);
               mFirstBuffer->setEnd(0);
@@ -3015,7 +3099,11 @@ void nsHtml5StreamParser::ParseAvailableData() {
             }
 
             mAtEOF = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_xpcom_h5sp3_complain_charset(mForceAutoDetection ? 1 : 0, requestedReload ? 1 : 0)) {
+#else
             if (!mForceAutoDetection && !requestedReload) {
+#endif
               if (mCharsetSource == kCharsetFromParentFrame) {
                 mTreeBuilder->MaybeComplainAboutCharset(
                     "html-parser-encoding-no-declaration-frame", false, 0);

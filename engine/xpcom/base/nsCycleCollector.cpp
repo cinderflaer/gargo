@@ -1167,7 +1167,11 @@ struct nsPurpleBuffer {
     AutoRestore<bool> arVisiting(mVisiting);
     mVisiting = true;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cc3_visit_empty(mEntries.IsEmpty() ? 1 : 0)) {
+#else
     if (mEntries.IsEmpty()) {
+#endif
       return;
     }
 
@@ -1180,7 +1184,11 @@ struct nsPurpleBuffer {
     auto iterFromLastEntry = mEntries.IterFromLast();
     for (; !iter.Done(); iter.Next()) {
       nsPurpleBufferEntry& e = iter.Get();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_cc3_visit_entry_obj(e.mObject ? 1 : 0)) {
+#else
       if (e.mObject) {
+#endif
         if (!aVisitor.Visit(*this, &e)) {
           return;
         }
@@ -1195,7 +1203,11 @@ struct nsPurpleBuffer {
           if (&e == &otherEntry) {
             break;
           }
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_xpcom_cc3_visit_other_obj(otherEntry.mObject ? 1 : 0)) {
+#else
           if (otherEntry.mObject) {
+#endif
             if (!aVisitor.Visit(*this, &otherEntry)) {
               return;
             }
@@ -1255,7 +1267,11 @@ struct nsPurpleBuffer {
     AutoRestore<bool> arVisiting(mVisiting);
     mVisiting = true;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cc3_visit2_empty(mEntries.IsEmpty() ? 1 : 0)) {
+#else
     if (mEntries.IsEmpty()) {
+#endif
       return;
     }
 
@@ -1776,7 +1792,11 @@ class nsCycleCollectorLogSinkToFile final : public nsICycleCollectorLogSink {
     if (mGCLog.isNothing()) {
       return NS_OK;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cc3_begin_gc_no_stream(mGCLog.ref().mStream ? 1 : 0)) {
+#else
     if (!mGCLog.ref().mStream) {
+#endif
       return NS_ERROR_UNEXPECTED;
     }
     CloseLog(&mGCLog.ref(), u"Garbage"_ns);
@@ -1784,7 +1804,11 @@ class nsCycleCollectorLogSinkToFile final : public nsICycleCollectorLogSink {
   }
 
   NS_IMETHOD CloseCCLog() override {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cc3_close_cc_no_stream(mCCLog.mStream ? 1 : 0)) {
+#else
     if (!mCCLog.mStream) {
+#endif
       return NS_ERROR_UNEXPECTED;
     }
     CloseLog(&mCCLog, u"Cycle"_ns);
@@ -2719,7 +2743,11 @@ MOZ_NEVER_INLINE bool CCGraphBuilder::BuildGraph(SliceBudget& aBudget) {
     aBudget.step(mNoteChildCount + 1);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_cc3_curr_node_not_done(mCurrNode->IsDone() ? 1 : 0)) {
+#else
   if (!mCurrNode->IsDone()) {
+#endif
     return false;
   }
 
@@ -2834,7 +2862,11 @@ CCGraphBuilder::NoteNativeChild(void* aChild,
     edgeName.Assign(mNextEdgeName);
     mNextEdgeName.Truncate();
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_cc3_note_native_null(aChild ? 1 : 0)) {
+#else
   if (!aChild) {
+#endif
     return;
   }
 
@@ -2848,7 +2880,11 @@ CCGraphBuilder::NoteNativeChild(void* aChild,
 
 NS_IMETHODIMP_(void)
 CCGraphBuilder::NoteJSChild(JS::GCCellPtr aChild) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_cc3_note_js_null(aChild ? 1 : 0)) {
+#else
   if (!aChild) {
+#endif
     return;
   }
 
@@ -2977,11 +3013,19 @@ ChildFinder::NoteXPCOMChild(nsISupports* aChild) {
 NS_IMETHODIMP_(void)
 ChildFinder::NoteNativeChild(void* aChild,
                              nsCycleCollectionParticipant* aHelper) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_cc3_finder_native_null(aChild ? 1 : 0)) {
+#else
   if (!aChild) {
+#endif
     return;
   }
   MOZ_ASSERT(aHelper, "Native child must have a participant");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_cc3_finder_cant_skip(aHelper->CanSkip(aChild, true) ? 1 : 0)) {
+#else
   if (!aHelper->CanSkip(aChild, true)) {
+#endif
     mMayHaveChild = true;
   }
 }
@@ -3124,7 +3168,11 @@ class SnowWhiteKiller : public TraceCallbacks {
     }
 
     MOZ_ASSERT(aEntry->mObject, "Null object in purple buffer");
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cc3_sw_not_zero_rc(aEntry->HasRefCount0() ? 1 : 0)) {
+#else
     if (!aEntry->HasRefCount0()) {
+#endif
       return true;
     }
     mSawSnowWhiteObjects = true;
@@ -3241,9 +3289,17 @@ class RemoveSkippableVisitor : public SnowWhiteKiller {
     mBudget.step(5);
     MOZ_ASSERT(aEntry->mObject, "null mObject in purple buffer");
     if (aEntry->HasRefCount0()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_cc3_sw_sync_free(mAsyncSnowWhiteFreeing ? 1 : 0)) {
+#else
       if (!mAsyncSnowWhiteFreeing) {
+#endif
         SnowWhiteKiller::Visit(aBuffer, aEntry);
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_xpcom_cc3_sw_need_dispatch(mDispatchedDeferredDeletion ? 1 : 0)) {
+#else
       } else if (!mDispatchedDeferredDeletion) {
+#endif
         mDispatchedDeferredDeletion = true;
         nsCycleCollector_dispatchDeferredDeletion(false);
       }
@@ -3389,7 +3445,11 @@ MOZ_NEVER_INLINE static void FloodBlackNode(FloodBlackQueue& aQueue,
   // Nodes are marked black when they are pushed, so each node is pushed at
   // most once.
   auto markBlack = [&](PtrInfo* aNode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cc3_mark_black_skip(aNode->WasTraversed() ? 1 : 0, aNode->mColor == black ? 1 : 0)) {
+#else
     if (!aNode->WasTraversed() || aNode->mColor == black) {
+#endif
       return;
     }
     if (aNode->mColor == white) {
@@ -3656,7 +3716,11 @@ void nsCycleCollector::ScanRoots(bool aFullySynchGraphBuild) {
 
   FloodBlackQueue floodQueue;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_cc3_scan_inc_roots(aFullySynchGraphBuild ? 1 : 0)) {
+#else
   if (!aFullySynchGraphBuild) {
+#endif
     ScanIncrementalRoots(floodQueue);
   }
 
@@ -4030,7 +4094,11 @@ static void SendNeedGCTelemetry(bool needGC) {
 void nsCycleCollector::FixGrayBits(bool aIsShutdown, TimeLog& aTimeLog) {
   CheckThreadSafety();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_cc3_fix_gray_no_rt(mCCJSRuntime ? 1 : 0)) {
+#else
   if (!mCCJSRuntime) {
+#endif
     return;
   }
 
@@ -4038,11 +4106,19 @@ void nsCycleCollector::FixGrayBits(bool aIsShutdown, TimeLog& aTimeLog) {
 
   bool wantAllTraces = mLogger && mLogger->IsAllTraces();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_cc3_fix_gray_telemetry(aIsShutdown ? 1 : 0, wantAllTraces ? 1 : 0)) {
+#else
   if (!aIsShutdown && !wantAllTraces) {
+#endif
     SendNeedGCTelemetry(grayBitsInvalid);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_cc3_fix_gray_only_bits(aIsShutdown ? 1 : 0, wantAllTraces ? 1 : 0, grayBitsInvalid ? 1 : 0)) {
+#else
   if (!aIsShutdown && !wantAllTraces && !grayBitsInvalid) {
+#endif
     // No need to GC. We only need to fix up the gray bits.
     js::FixWeakMappingGrayBits(mCCJSRuntime->Runtime());
     aTimeLog.Checkpoint("FixGrayBits::FixWeakMappingGrayBits");
