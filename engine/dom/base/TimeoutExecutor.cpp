@@ -4,6 +4,10 @@
 
 #include "TimeoutExecutor.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/EventQueue.h"
 #include "mozilla/Logging.h"
 #include "mozilla/dom/TimeoutManager.h"
@@ -144,7 +148,12 @@ nsresult TimeoutExecutor::MaybeReschedule(const TimeStamp& aDeadline,
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_texec_is_immediate(static_cast<uint32_t>(mMode),
+                                static_cast<uint32_t>(Mode::Immediate))) {
+#else
   if (mMode == Mode::Immediate) {
+#endif
     // Don't reduce the deadline here as we want to execute the
     // timer we originally scheduled even if its a few microseconds
     // in the future.
@@ -202,11 +211,22 @@ nsresult TimeoutExecutor::MaybeSchedule(const TimeStamp& aDeadline,
                                         const TimeDuration& aMinDelay) {
   MOZ_DIAGNOSTIC_ASSERT(!aDeadline.IsNull());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_texec_is_shutdown(static_cast<uint32_t>(mMode),
+                               static_cast<uint32_t>(Mode::Shutdown))) {
+#else
   if (mMode == Mode::Shutdown) {
+#endif
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_texec_is_active(static_cast<uint32_t>(mMode),
+                             static_cast<uint32_t>(Mode::Immediate),
+                             static_cast<uint32_t>(Mode::Delayed))) {
+#else
   if (mMode == Mode::Immediate || mMode == Mode::Delayed) {
+#endif
     return MaybeReschedule(aDeadline, aMinDelay);
   }
 
@@ -228,7 +248,12 @@ MOZ_CAN_RUN_SCRIPT_BOUNDARY NS_IMETHODIMP TimeoutExecutor::Run() {
   // spurious executions here.  Ignore these unless our current mode matches.
   MOZ_LOG(gTimeoutLog, LogLevel::Debug,
           ("Running Immediate %stimers", mIsIdleQueue ? "Idle" : ""));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_texec_is_immediate(static_cast<uint32_t>(mMode),
+                                static_cast<uint32_t>(Mode::Immediate))) {
+#else
   if (mMode == Mode::Immediate) {
+#endif
     MaybeExecute();
   }
   return NS_OK;
@@ -240,7 +265,12 @@ MOZ_CAN_RUN_SCRIPT_BOUNDARY NS_IMETHODIMP
 TimeoutExecutor::Notify(nsITimer* aTimer) {
   // If the executor is canceled and then rescheduled its possible to get
   // spurious executions here.  Ignore these unless our current mode matches.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_texec_is_delayed(static_cast<uint32_t>(mMode),
+                              static_cast<uint32_t>(Mode::Delayed))) {
+#else
   if (mMode == Mode::Delayed) {
+#endif
     MaybeExecute();
   }
   return NS_OK;

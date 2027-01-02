@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/HTMLElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/EventDispatcher.h"
 #include "mozilla/PresState.h"
 #include "mozilla/dom/CustomElementRegistry.h"
@@ -158,7 +162,13 @@ void HTMLElement::RestoreFormAssociatedCustomElementState() {
     return;
   }
   auto& content = result->contentData();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hel_not_custom_tuple(
+          static_cast<uint32_t>(content.type()),
+          static_cast<uint32_t>(PresContentData::TCustomElementTuple))) {
+#else
   if (content.type() != PresContentData::TCustomElementTuple) {
+#endif
     return;
   }
 
@@ -187,7 +197,13 @@ void HTMLElement::SetCustomElementDefinition(
     // This is for the case that script constructs a custom element directly,
     // e.g. via new MyCustomElement(), where the upgrade steps won't be ran to
     // update the disabled state in UpdateFormOwner().
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_hel_is_custom_state(
+            static_cast<uint32_t>(data->mState),
+            static_cast<uint32_t>(CustomElementData::State::eCustom))) {
+#else
     if (data->mState == CustomElementData::State::eCustom) {
+#endif
       UpdateDisabledState(true);
     } else if (!HasFlag(HTML_ELEMENT_INHIBIT_RESTORATION)) {
       internals->InitializeControlNumber();
@@ -377,7 +393,11 @@ bool HTMLElement::CanBeDisabled() const { return IsFormAssociatedElement(); }
 void HTMLElement::UpdateDisabledState(bool aNotify) {
   bool oldState = IsDisabled();
   nsGenericHTMLFormElement::UpdateDisabledState(aNotify);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hel_disabled_changed(oldState ? 1u : 0u, IsDisabled() ? 1u : 0u)) {
+#else
   if (oldState != IsDisabled()) {
+#endif
     MOZ_ASSERT(IsFormAssociatedElement());
     LifecycleCallbackArgs args;
     args.mDisabled = !oldState;
@@ -390,14 +410,25 @@ void HTMLElement::UpdateFormOwner(bool aBindToTree, Element* aFormIdElement) {
   MOZ_ASSERT(IsFormAssociatedElement());
 
   CustomElementData* data = GetCustomElementData();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hel_not_custom_state(
+          static_cast<uint32_t>(data->mState),
+          static_cast<uint32_t>(CustomElementData::State::eCustom))) {
+#else
   if (data->mState != CustomElementData::State::eCustom) {
+#endif
     return;
   }
 
   HTMLFormElement* oldForm = GetFormInternal();
   nsGenericHTMLFormElement::UpdateFormOwner(aBindToTree, aFormIdElement);
   HTMLFormElement* newForm = GetFormInternal();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hel_form_changed(reinterpret_cast<uintptr_t>(newForm),
+                              reinterpret_cast<uintptr_t>(oldForm))) {
+#else
   if (newForm != oldForm) {
+#endif
     LifecycleCallbackArgs args;
     args.mForm = newForm;
     nsContentUtils::EnqueueLifecycleCallback(

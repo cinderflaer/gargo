@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/StructuredCloneHolder.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <new>
 
 #include "ErrorList.h"
@@ -878,7 +882,12 @@ JSObject* ReadFormData(JSContext* aCx, nsIGlobalObject* aGlobal,
         return nullptr;
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_sch_is_tag(static_cast<uint32_t>(tag),
+                            static_cast<uint32_t>(SCTAG_DOM_BLOB))) {
+#else
       if (tag == SCTAG_DOM_BLOB) {
+#endif
 #ifdef FUZZING
         if (indexOrLengthOfString >= aHolder->BlobImpls().Length()) {
           return nullptr;
@@ -910,7 +919,11 @@ JSObject* ReadFormData(JSContext* aCx, nsIGlobalObject* aGlobal,
         formData->Append(name, directory);
 
       } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (NS_WARN_IF(fb_dom_sch_is_nonzero_tag(static_cast<uint32_t>(tag)))) {
+#else
         if (NS_WARN_IF(tag != 0)) {
+#endif
           return nullptr;
         }
 
@@ -1101,28 +1114,48 @@ JSObject* StructuredCloneHolder::CustomReadHandler(
 
   nsIGlobalObject* nativeGlobal = xpc::NativeGlobal(global);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sch_is_blob(static_cast<uint32_t>(aTag),
+                         static_cast<uint32_t>(SCTAG_DOM_BLOB))) {
+#else
   if (aTag == SCTAG_DOM_BLOB) {
+#endif
     if (!CheckExposedGlobals(aCx, global, sWindowOrWorker)) {
       return nullptr;
     }
     return ReadBlob(aCx, nativeGlobal, aIndex, this);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sch_is_dir(static_cast<uint32_t>(aTag),
+                        static_cast<uint32_t>(SCTAG_DOM_DIRECTORY))) {
+#else
   if (aTag == SCTAG_DOM_DIRECTORY) {
+#endif
     if (!CheckExposedGlobals(aCx, global, sWindowOrWorker)) {
       return nullptr;
     }
     return ReadDirectory(aCx, nativeGlobal, aReader, aIndex, this);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sch_is_filelist(static_cast<uint32_t>(aTag),
+                             static_cast<uint32_t>(SCTAG_DOM_FILELIST))) {
+#else
   if (aTag == SCTAG_DOM_FILELIST) {
+#endif
     if (!CheckExposedGlobals(aCx, global, sWindowOrWorker)) {
       return nullptr;
     }
     return ReadFileList(aCx, nativeGlobal, aReader, aIndex, this);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sch_is_formdata(static_cast<uint32_t>(aTag),
+                             static_cast<uint32_t>(SCTAG_DOM_FORMDATA))) {
+#else
   if (aTag == SCTAG_DOM_FORMDATA) {
+#endif
     if (!CheckExposedGlobals(aCx, global, sWindowOrWorker)) {
       return nullptr;
     }
@@ -1145,7 +1178,13 @@ JSObject* StructuredCloneHolder::CustomReadHandler(
     return result;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sch_is_holder(
+          static_cast<uint32_t>(aTag),
+          static_cast<uint32_t>(SCTAG_DOM_STRUCTURED_CLONE_HOLDER))) {
+#else
   if (aTag == SCTAG_DOM_STRUCTURED_CLONE_HOLDER) {
+#endif
     return StructuredCloneBlob::ReadStructuredClone(aCx, aReader, this);
   }
 
@@ -1155,7 +1194,12 @@ JSObject* StructuredCloneHolder::CustomReadHandler(
     return ReadWasmModule(aCx, aIndex, this);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sch_is_inputstream(static_cast<uint32_t>(aTag),
+                                static_cast<uint32_t>(SCTAG_DOM_INPUTSTREAM))) {
+#else
   if (aTag == SCTAG_DOM_INPUTSTREAM) {
+#endif
     return ReadInputStream(aCx, aIndex, this);
   }
 

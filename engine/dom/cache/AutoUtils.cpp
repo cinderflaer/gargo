@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/cache/AutoUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/dom/InternalHeaders.h"
 #include "mozilla/dom/InternalRequest.h"
 #include "mozilla/dom/cache/CacheParent.h"
@@ -51,7 +55,13 @@ AutoChildOpArgs::AutoChildOpArgs(TypeUtils* aTypeUtils,
     : mTypeUtils(aTypeUtils), mOpArgs(aOpArgs), mSent(false) {
   MOZ_DIAGNOSTIC_ASSERT(mTypeUtils);
   MOZ_RELEASE_ASSERT(aEntryCount != 0);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_caut_is_put_all(
+          static_cast<uint32_t>(mOpArgs.type()),
+          static_cast<uint32_t>(CacheOpArgs::TCachePutAllArgs))) {
+#else
   if (mOpArgs.type() == CacheOpArgs::TCachePutAllArgs) {
+#endif
     CachePutAllArgs& args = mOpArgs.get_CachePutAllArgs();
     args.requestResponseList().SetCapacity(aEntryCount);
   } else {
@@ -307,7 +317,13 @@ AutoParentOpResult::AutoParentOpResult(const WeakRefParentType& aManager,
       mStreamControl(nullptr),
       mSent(false) {
   MOZ_RELEASE_ASSERT(aEntryCount != 0);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_caut_is_match_all(
+          static_cast<uint32_t>(mOpResult.type()),
+          static_cast<uint32_t>(CacheOpResult::TCacheMatchAllResult))) {
+#else
   if (mOpResult.type() == CacheOpResult::TCacheMatchAllResult) {
+#endif
     CacheMatchAllResult& result = mOpResult.get_CacheMatchAllResult();
     result.responseList().SetCapacity(aEntryCount);
   } else if (mOpResult.type() == CacheOpResult::TCacheKeysResult) {
@@ -324,7 +340,13 @@ AutoParentOpResult::~AutoParentOpResult() {
   switch (mOpResult.type()) {
     case CacheOpResult::TStorageOpenResult: {
       StorageOpenResult& result = mOpResult.get_StorageOpenResult();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_caut_should_forget(static_cast<uint32_t>(action),
+                                    static_cast<uint32_t>(Forget),
+                                    result.actor() ? 1u : 0u)) {
+#else
       if (action == Forget || !result.actor()) {
+#endif
         break;
       }
 
@@ -337,7 +359,13 @@ AutoParentOpResult::~AutoParentOpResult() {
       break;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_caut_is_delete(static_cast<uint32_t>(action),
+                            static_cast<uint32_t>(Delete),
+                            mStreamControl ? 1u : 0u)) {
+#else
   if (action == Delete && mStreamControl) {
+#endif
     mStreamControl->AssertWillDelete();
     QM_WARNONLY_TRY(
         OkIf(PCacheStreamControlParent::Send__delete__(mStreamControl)));

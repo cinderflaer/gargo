@@ -4,6 +4,10 @@
 
 #include "Location.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "ReferrerInfo.h"
 #include "mozilla/BasePrincipal.h"
 #include "mozilla/Components.h"
@@ -189,7 +193,11 @@ void Location::SetHash(const nsACString& aHash, nsIPrincipal& aSubjectPrincipal,
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aHash.IsEmpty() || !fb_dom_loc_is_hash_char(static_cast<uint8_t>(aHash.First()))) {
+#else
   if (aHash.IsEmpty() || aHash.First() != '#') {
+#endif
     aRv = NS_MutateURI(uri).SetRef("#"_ns + aHash).Finalize(uri);
   } else {
     aRv = NS_MutateURI(uri).SetRef(aHash).Finalize(uri);
@@ -410,7 +418,11 @@ void Location::GetPort(nsACString& aPort, nsIPrincipal& aSubjectPrincipal,
   nsresult result = uri->GetPort(&port);
 
   // Don't propagate this exception to caller
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_SUCCEEDED(result) && fb_dom_loc_has_port(port)) {
+#else
   if (NS_SUCCEEDED(result) && -1 != port) {
+#endif
     aPort.AppendInt(port);
   }
 }
@@ -435,7 +447,11 @@ void Location::SetPort(const nsACString& aPort, nsIPrincipal& aSubjectPrincipal,
 
   if (!portStr.IsEmpty() && buf) {
     // Sadly, ToInteger() on nsACString does not have the right semantics.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_loc_is_colon(static_cast<uint8_t>(*buf))) {
+#else
     if (*buf == ':') {
+#endif
       port = atol(buf + 1);
     } else {
       port = atol(buf);
@@ -612,7 +628,12 @@ void Location::Reload(JSContext* aCx, bool aForceget,
 
   nsresult rv = docShell->ReloadNavigable(Some(WrapNotNull(aCx)), reloadFlags,
                                           nullptr, userInvolvement);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_FAILED(rv) && fb_dom_loc_not_aborted(static_cast<uint32_t>(rv),
+                                              static_cast<uint32_t>(NS_BINDING_ABORTED))) {
+#else
   if (NS_FAILED(rv) && rv != NS_BINDING_ABORTED) {
+#endif
     // NS_BINDING_ABORTED is returned when we attempt to reload a POST result
     // and the user says no at the "do you want to reload?" prompt.  Don't
     // propagate this one back to callers.

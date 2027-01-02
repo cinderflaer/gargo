@@ -4,6 +4,10 @@
 
 #include "GlobalKeyListener.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <utility>
 
 #include "ErrorList.h"
@@ -176,7 +180,13 @@ GlobalKeyListener::HandleEvent(dom::Event* aEvent) {
   RefPtr<dom::KeyboardEvent> keyEvent = aEvent->AsKeyboardEvent();
   NS_ENSURE_TRUE(keyEvent, NS_ERROR_INVALID_ARG);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_gkl_is_capturing(
+          static_cast<uint16_t>(aEvent->EventPhase()),
+          static_cast<uint16_t>(dom::Event_Binding::CAPTURING_PHASE))) {
+#else
   if (aEvent->EventPhase() == dom::Event_Binding::CAPTURING_PHASE) {
+#endif
     if (aEvent->WidgetEventPtr()->mFlags.mInSystemGroup) {
       HandleEventOnCaptureInSystemEventGroup(keyEvent);
     } else {
@@ -342,7 +352,12 @@ GlobalKeyListener::WalkHandlersResult GlobalKeyListener::WalkHandlersAndExecute(
       return {};
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_gkl_is_exec_cmd(static_cast<uint32_t>(aPurpose),
+                               static_cast<uint32_t>(Purpose::ExecuteCommand))) {
+#else
     if (aPurpose == Purpose::ExecuteCommand) {
+#endif
       if (!handler->EventTypeEquals(eventType)) {
         continue;
       }
@@ -377,7 +392,12 @@ GlobalKeyListener::WalkHandlersResult GlobalKeyListener::WalkHandlersAndExecute(
       continue;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_gkl_is_look_cmd(static_cast<uint32_t>(aPurpose),
+                               static_cast<uint32_t>(Purpose::LookForCommand))) {
+#else
     if (aPurpose == Purpose::LookForCommand) {
+#endif
       if (handler->EventTypeEquals(eventType)) {
         WalkHandlersResult result;
         result.mMeaningfulHandlerFound = true;
@@ -455,7 +475,12 @@ GlobalKeyListener::WalkHandlersResult GlobalKeyListener::WalkHandlersAndExecute(
 // enabled
 static bool KeyboardLockEnabledAndIsReservedKey(ReservedKey aReservedValue,
                                                 dom::EventTarget* aTarget) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_gkl_is_reserved_true(static_cast<uint32_t>(aReservedValue),
+                                  static_cast<uint32_t>(ReservedKey_True))) {
+#else
   if (aReservedValue == ReservedKey_True) {
+#endif
     nsINode* node = nsINode::FromEventTarget(aTarget);
     RefPtr<dom::Document> doc = node->AsDocument();
     return doc && doc->HasFullscreenKeyboardLockEnabled();
@@ -474,7 +499,12 @@ bool GlobalKeyListener::IsReservedKey(WidgetKeyboardEvent* aKeyEvent,
   // reserved="true" means that the key is always reserved. reserved="false"
   // means that the key is never reserved. Otherwise, we check site-specific
   // permissions.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_gkl_is_reserved_false(static_cast<uint32_t>(reserved),
+                                   static_cast<uint32_t>(ReservedKey_False))) {
+#else
   if (reserved == ReservedKey_False) {
+#endif
     return false;
   }
 

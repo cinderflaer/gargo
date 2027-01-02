@@ -4,6 +4,10 @@
 
 #include "nsContentPermissionHelper.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "js/PropertyAndElement.h"  // JS_GetProperty, JS_SetProperty
 #include "mozilla/Attributes.h"
 #include "mozilla/Preferences.h"
@@ -292,7 +296,12 @@ nsContentPermissionUtils::GetContentPermissionRequestParentById(
     const TabId& aTabId) {
   nsTArray<RefPtr<ContentPermissionRequestParent>> parentArray;
   for (const auto& entry : ContentPermissionRequestParentMap()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_cph_same_tab_id(static_cast<uint64_t>(entry.GetData()),
+                               static_cast<uint64_t>(aTabId))) {
+#else
     if (entry.GetData() == aTabId) {
+#endif
       parentArray.AppendElement(entry.GetKey());
     }
   }
@@ -312,7 +321,12 @@ nsContentPermissionUtils::GetContentPermissionRequestChildById(
     const TabId& aTabId) {
   nsTArray<RefPtr<RemotePermissionRequest>> childArray;
   for (const auto& entry : ContentPermissionRequestChildMap()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_cph_same_tab_id(static_cast<uint64_t>(entry.GetData()),
+                               static_cast<uint64_t>(aTabId))) {
+#else
     if (entry.GetData() == aTabId) {
+#endif
       childArray.AppendElement(entry.GetKey());
     }
   }
@@ -487,7 +501,12 @@ nsresult ContentPermissionRequestBase::ShowPrompt(
 
   aResult = CheckPromptPrefs();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cph_not_pending(static_cast<uint32_t>(aResult),
+                             static_cast<uint32_t>(PromptResult::Pending))) {
+#else
   if (aResult != PromptResult::Pending) {
+#endif
     return NS_OK;
   }
 

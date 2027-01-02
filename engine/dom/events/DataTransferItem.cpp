@@ -4,6 +4,10 @@
 
 #include "DataTransferItem.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <cinttypes>
 
 #include "DataTransferItemList.h"
@@ -212,7 +216,12 @@ void DataTransferItem::FillInExternalData() {
   RefPtr<nsVariantCC> variant = new nsVariantCC();
 
   eKind oldKind = Kind();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_dti_is_file_kind(static_cast<uint32_t>(oldKind),
+                              static_cast<uint32_t>(KIND_FILE))) {
+#else
   if (oldKind == KIND_FILE) {
+#endif
     // Because this is an external piece of data, mType is one of kFileMime,
     // kPNGImageMime, kJPEGImageMime, or kGIFImageMime. Some of these types
     // are passed in as a nsIInputStream which must be converted to a
@@ -247,7 +256,12 @@ void DataTransferItem::FillInExternalData() {
 
   SetData(variant);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_dti_kind_changed(static_cast<uint32_t>(oldKind),
+                              static_cast<uint32_t>(Kind()))) {
+#else
   if (oldKind != Kind()) {
+#endif
     NS_WARNING(
         "Clipboard data provided by the OS does not match predicted kind");
     mDataTransfer->TypesListMayHaveChanged();
@@ -257,7 +271,12 @@ void DataTransferItem::FillInExternalData() {
 void DataTransferItem::GetType(nsAString& aType) {
   // If we don't have a File, we can just put whatever our recorded internal
   // type is.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_dti_not_file_kind(static_cast<uint32_t>(Kind()),
+                               static_cast<uint32_t>(KIND_FILE))) {
+#else
   if (Kind() != KIND_FILE) {
+#endif
     aType = mType;
     return;
   }
@@ -448,7 +467,11 @@ already_AddRefed<File> DataTransferItem::CreateFileFromInputStream(
       nsAutoString suffix;
       suffix.AppendPrintf("_%016" PRIx64, *randomNum);
       int32_t dotIndex = fileName.RFindChar('.');
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_dti_dot_found(static_cast<int32_t>(dotIndex))) {
+#else
       if (dotIndex != kNotFound) {
+#endif
         fileName.Insert(suffix, dotIndex);
       } else {
         fileName.Append(suffix);
@@ -491,7 +514,12 @@ void DataTransferItem::GetAsString(FunctionStringCallback* aCallback,
   // external data and the OS lied to us (which unfortunately does happen
   // sometimes), then we might not have the same type of data as we did coming
   // into this function.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_dom_dti_not_string_kind(static_cast<uint32_t>(mKind),
+                                            static_cast<uint32_t>(KIND_STRING)))) {
+#else
   if (NS_WARN_IF(mKind != KIND_STRING)) {
+#endif
     return;
   }
 

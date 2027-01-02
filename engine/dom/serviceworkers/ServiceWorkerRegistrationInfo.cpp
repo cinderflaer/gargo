@@ -4,6 +4,10 @@
 
 #include "ServiceWorkerRegistrationInfo.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "ServiceWorkerManager.h"
 #include "ServiceWorkerPrivate.h"
 #include "ServiceWorkerRegistrationListener.h"
@@ -309,7 +313,13 @@ ServiceWorkerRegistrationInfo::GetServiceWorkerInfoById(uint64_t aId) {
   MOZ_ASSERT(NS_IsMainThread());
 
   RefPtr<ServiceWorkerInfo> serviceWorker;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (mEvaluatingWorker &&
+      fb_dom_swri_same_id(static_cast<uint64_t>(mEvaluatingWorker->ID()),
+                          static_cast<uint64_t>(aId))) {
+#else
   if (mEvaluatingWorker && mEvaluatingWorker->ID() == aId) {
+#endif
     serviceWorker = mEvaluatingWorker;
   } else if (mInstallingWorker && mInstallingWorker->ID() == aId) {
     serviceWorker = mInstallingWorker;
@@ -501,7 +511,12 @@ void ServiceWorkerRegistrationInfo::MaybeScheduleTimeCheckAndUpdate() {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_swri_is_no_update(static_cast<uint32_t>(mUpdateState),
+                               static_cast<uint32_t>(NoUpdate))) {
+#else
   if (mUpdateState == NoUpdate) {
+#endif
     mUpdateState = NeedTimeCheckAndUpdate;
   }
 

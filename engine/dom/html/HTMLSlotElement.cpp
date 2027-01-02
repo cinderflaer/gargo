@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/HTMLSlotElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/AppShutdown.h"
 #include "mozilla/PresShell.h"
 #include "mozilla/dom/AbstractRange.h"
@@ -193,7 +197,12 @@ void HTMLSlotElement::Assign(const Sequence<OwningElementOrText>& aNodes) {
       nodeIndexMap.LookupOrInsert(content, i);
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_slot_count_matches(static_cast<uint64_t>(nodeIndexMap.Count()),
+                                  static_cast<uint64_t>(mAssignedNodes.Length()))) {
+#else
     if (nodeIndexMap.Count() == mAssignedNodes.Length()) {
+#endif
       bool isIdentical = true;
       for (size_t i = 0; i < mAssignedNodes.Length(); ++i) {
         size_t indexInInputNodes;
@@ -255,7 +264,12 @@ void HTMLSlotElement::Assign(const Sequence<OwningElementOrText>& aNodes) {
     MOZ_ASSERT(content);
     // XXXsmaug Should we have a helper for
     //         https://infra.spec.whatwg.org/#ordered-set?
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_slot_diff_ptr(reinterpret_cast<uintptr_t>(content->GetManualSlotAssignment()),
+                             reinterpret_cast<uintptr_t>(this))) {
+#else
     if (content->GetManualSlotAssignment() != this) {
+#endif
       // Step 3.1: If content's manual slot assignment refers to a slot,
       // then remove node from that slot's manually assigned nodes.
       if (HTMLSlotElement* prevSlot = content->GetManualSlotAssignment()) {
@@ -384,7 +398,13 @@ void HTMLSlotElement::RecalculateHasSlottedState() {
     hasSlotted = true;
     break;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_slot_slotted_changed(
+          State().HasState(ElementState::HAS_SLOTTED) ? 1u : 0u,
+          hasSlotted ? 1u : 0u)) {
+#else
   if (State().HasState(ElementState::HAS_SLOTTED) != hasSlotted) {
+#endif
     SetStates(ElementState::HAS_SLOTTED, hasSlotted);
     // If slot is a slotted node itself, the assigned slot needs to
     // RecalculateHasSlottedState:
@@ -463,7 +483,12 @@ void HTMLSlotElement::FireSlotChangeEvent() {
 
 void HTMLSlotElement::RemoveManuallyAssignedNode(nsIContent& aNode) {
   mManuallyAssignedNodes.RemoveElement(&aNode);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_slot_same_ptr(reinterpret_cast<uintptr_t>(aNode.GetManualSlotAssignment()),
+                           reinterpret_cast<uintptr_t>(this))) {
+#else
   if (aNode.GetManualSlotAssignment() == this) {
+#endif
     aNode.SetManualSlotAssignment(nullptr);
   }
   if (aNode.GetAssignedSlot() == this) {
