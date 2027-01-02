@@ -4,6 +4,10 @@
 
 #include "WheelHandlingHelper.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <utility>  // for std::swap
 
 #include "DocumentInlines.h"  // for Document and HTMLBodyElement
@@ -340,7 +344,13 @@ void WheelTransaction::OnRemoveElement(nsIContent* aContent) {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_whh_same_content(
+          reinterpret_cast<uintptr_t>(sEventTargetFrame->GetContent()),
+          reinterpret_cast<uintptr_t>(aContent))) {
+#else
   if (sEventTargetFrame->GetContent() == aContent) {
+#endif
     // Only invalidate the wheel transaction event target frame when the
     // remove target is the event target of the wheel event group. The
     // scroll target frame of the wheel event group may still be valid.
@@ -424,7 +434,13 @@ DeltaValues WheelTransaction::AccelerateWheelDelta(WidgetWheelEvent* aEvent) {
   DeltaValues result = OverrideSystemScrollSpeed(aEvent);
 
   // Don't accelerate the delta values if the event isn't line scrolling.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_whh_not_line_delta(
+          static_cast<uint32_t>(aEvent->mDeltaMode),
+          static_cast<uint32_t>(dom::WheelEvent_Binding::DOM_DELTA_LINE))) {
+#else
   if (aEvent->mDeltaMode != dom::WheelEvent_Binding::DOM_DELTA_LINE) {
+#endif
     return result;
   }
 
@@ -477,7 +493,12 @@ bool ScrollbarsForWheel::sOwnWheelTransaction = false;
 void ScrollbarsForWheel::PrepareToScrollText(EventStateManager* aESM,
                                              nsIFrame* aTargetFrame,
                                              WidgetWheelEvent* aEvent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_whh_is_op_start(static_cast<uint32_t>(aEvent->mMessage),
+                             static_cast<uint32_t>(eWheelOperationStart))) {
+#else
   if (aEvent->mMessage == eWheelOperationStart) {
+#endif
     WheelTransaction::OwnScrollbars(false);
     if (!IsActive()) {
       TemporarilyActivateAllPossibleScrollTargets(aESM, aTargetFrame, aEvent);
@@ -824,7 +845,12 @@ ESMAutoDirWheelDeltaRestorer::ESMAutoDirWheelDeltaRestorer(
       mOldOverflowDeltaY(aEvent.mOverflowDeltaY) {}
 
 ESMAutoDirWheelDeltaRestorer::~ESMAutoDirWheelDeltaRestorer() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_whh_delta_eq_any(mOldDeltaX, mEvent.mDeltaX,
+                              mOldDeltaY, mEvent.mDeltaY)) {
+#else
   if (mOldDeltaX == mEvent.mDeltaX || mOldDeltaY == mEvent.mDeltaY) {
+#endif
     // The delta of the event wasn't adjusted during the lifetime of this
     // |ESMAutoDirWheelDeltaRestorer| instance. No need to restore it.
     return;
@@ -834,7 +860,12 @@ ESMAutoDirWheelDeltaRestorer::~ESMAutoDirWheelDeltaRestorer() {
 
   // First, restore the basic deltaX and deltaY.
   std::swap(mEvent.mDeltaX, mEvent.mDeltaY);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_whh_delta_ne_any(mOldDeltaX, mEvent.mDeltaX,
+                              mOldDeltaY, mEvent.mDeltaY)) {
+#else
   if (mOldDeltaX != mEvent.mDeltaX || mOldDeltaY != mEvent.mDeltaY) {
+#endif
     // If X and Y still don't equal to their original values after being
     // swapped, then it must be because they were adjusted for RTL.
     forRTL = true;

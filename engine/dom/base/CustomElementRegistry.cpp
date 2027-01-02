@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/CustomElementRegistry.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "js/ForOfIterator.h"       // JS::ForOfIterator
 #include "js/PropertyAndElement.h"  // JS_GetProperty, JS_GetUCProperty
 #include "jsapi.h"
@@ -796,7 +800,12 @@ void CustomElementRegistry::AddToScopedDocumentSet(Document* aDoc) {
   }
   // Ordered set: only append if not already present.
   for (const auto& entry : mScopedDocumentSet) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_cer_same_ptr(reinterpret_cast<uintptr_t>(entry.get()),
+                            reinterpret_cast<uintptr_t>(weak.get()))) {
+#else
     if (entry.get() == weak.get()) {
+#endif
       return;
     }
   }
@@ -929,7 +938,12 @@ int32_t CustomElementRegistry::InferNamespace(JSContext* aCx,
 
   JS::Rooted<JSObject*> proto(aCx, constructor);
   while (proto) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_cer_is_same_proto(reinterpret_cast<uintptr_t>(proto.get()),
+                                 reinterpret_cast<uintptr_t>(XULConstructor.get()))) {
+#else
     if (proto == XULConstructor) {
+#endif
       return kNameSpaceID_XUL;
     }
 
@@ -1119,7 +1133,12 @@ void CustomElementRegistry::Define(
       return;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_cer_is_xhtml(static_cast<int32_t>(nameSpaceID),
+                            static_cast<int32_t>(kNameSpaceID_XHTML))) {
+#else
     if (nameSpaceID == kNameSpaceID_XHTML) {
+#endif
       // bgsound and multicol are unknown html element.
       int32_t tag = nsHTMLTags::CaseSensitiveAtomTagToId(extendsAtom);
       if (tag == eHTMLTag_userdefined || tag == eHTMLTag_bgsound ||
@@ -1417,7 +1436,12 @@ void CustomElementRegistry::Initialize(nsINode& aRoot, ErrorResult& aRv) {
     }
     CustomElementRegistry* docRegistry =
         aRoot.OwnerDoc()->GetCustomElementRegistry();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_cer_diff_ptr(reinterpret_cast<uintptr_t>(docRegistry),
+                            reinterpret_cast<uintptr_t>(this))) {
+#else
     if (docRegistry != this) {
+#endif
       aRv.ThrowNotSupportedError(
           "Global registry can only initialize nodes whose owning document "
           "uses this registry");
@@ -1623,7 +1647,13 @@ void CustomElementRegistry::Upgrade(Element* aElement,
 
   // 1. If element's custom element state is not "undefined" or "uncustomized",
   //    then return.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cer_not_undefined_state(
+          static_cast<uint32_t>(data->mState),
+          static_cast<uint32_t>(CustomElementData::State::eUndefined))) {
+#else
   if (data->mState != CustomElementData::State::eUndefined) {
+#endif
     return;
   }
 

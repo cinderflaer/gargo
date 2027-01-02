@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/CrossShadowBoundaryRange.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/dom/Range.h"
 #include "nsContentUtils.h"
 #include "nsIContentInlines.h"
@@ -105,7 +109,13 @@ void CrossShadowBoundaryRange::UpdateCommonAncestor() {
           : nsContentUtils::GetClosestCommonShadowIncludingInclusiveAncestor(
                 mStart.GetContainer(), mEnd.GetContainer());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_csbr_ancestor_changed(
+          reinterpret_cast<uintptr_t>(previousCommonAncestor.get()),
+          reinterpret_cast<uintptr_t>(mCommonAncestor.get()))) {
+#else
   if (previousCommonAncestor != mCommonAncestor) {
+#endif
     if (previousCommonAncestor) {
       previousCommonAncestor->RemoveMutationObserver(this);
     }
@@ -131,7 +141,14 @@ void CrossShadowBoundaryRange::ContentWillBeRemoved(nsIContent* aChild,
   const nsINode* endContainer = mEnd.GetContainer();
   MOZ_ASSERT(startContainer && endContainer);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_csbr_matches_either(
+          reinterpret_cast<uintptr_t>(startContainer),
+          reinterpret_cast<uintptr_t>(endContainer),
+          reinterpret_cast<uintptr_t>(aChild))) {
+#else
   if (startContainer == aChild || endContainer == aChild) {
+#endif
     mOwner->ResetCrossShadowBoundaryRange(
         ResetCommonAncestorIfInAnySelection::Yes);
     return;
@@ -167,10 +184,21 @@ void CrossShadowBoundaryRange::ContentWillBeRemoved(nsIContent* aChild,
       [container, aChild](
           const nsINode* aContainer,
           const RangeBoundary& aBoundary) -> Maybe<RawRangeBoundary> {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_csbr_same_ptr(reinterpret_cast<uintptr_t>(container),
+                             reinterpret_cast<uintptr_t>(aContainer))) {
+#else
     if (container == aContainer) {
+#endif
       // We're only interested if our boundary reference was removed, otherwise
       // we can just invalidate the offset.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_csbr_is_boundary_child(
+              reinterpret_cast<uintptr_t>(aChild),
+              reinterpret_cast<uintptr_t>(aBoundary.Ref()))) {
+#else
       if (aChild == aBoundary.Ref()) {
+#endif
         return Some(
             RawRangeBoundary::FromChild(*aChild, TreeKind::FlatForSelection));
       }

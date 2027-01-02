@@ -4,6 +4,10 @@
 
 #include "CookieStoreParent.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "CookieStoreNotificationWatcher.h"
 #include "CookieStoreSubscriptionService.h"
 #include "mozilla/BasePrincipal.h"
@@ -371,7 +375,13 @@ void CookieStoreParent::GetRequestOnMainThread(
 
   ContentProcessCookieAccess access = CheckContentProcessSecurity(
       aParent, baseDomain, aCookieURI, aOriginAttributes);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_csp_access_none(
+          static_cast<uint32_t>(access),
+          static_cast<uint32_t>(ContentProcessCookieAccess::eNone))) {
+#else
   if (access == ContentProcessCookieAccess::eNone) {
+#endif
     return;
   }
 
@@ -409,7 +419,14 @@ void CookieStoreParent::GetRequestOnMainThread(
       if (cookie->IsHttpOnly()) {
         continue;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_csp_secure_blocked(
+              cookie->IsSecure() ? 1u : 0u,
+              static_cast<uint32_t>(access),
+              static_cast<uint32_t>(ContentProcessCookieAccess::eAll))) {
+#else
       if (cookie->IsSecure() && access != ContentProcessCookieAccess::eAll) {
+#endif
         continue;
       }
       MOZ_DIAGNOSTIC_ASSERT(!cookie->IsExpired(currentTimeInMSec));
@@ -510,7 +527,13 @@ CookieStoreParent::SetReturnType CookieStoreParent::SetRequestOnMainThread(
   // CookieStore only creates Secure cookies.
   ContentProcessCookieAccess access = CheckContentProcessSecurity(
       aParent, domain, aCookieURI, aOriginAttributes);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_csp_not_all_access(
+          static_cast<uint32_t>(access),
+          static_cast<uint32_t>(ContentProcessCookieAccess::eAll))) {
+#else
   if (access != ContentProcessCookieAccess::eAll) {
+#endif
     return eSilentFailure;
   }
 
@@ -602,7 +625,13 @@ bool CookieStoreParent::DeleteRequestOnMainThread(
 
   ContentProcessCookieAccess access = CheckContentProcessSecurity(
       aParent, cookiesForDomain, aCookieURI, aOriginAttributes);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_csp_access_none(
+          static_cast<uint32_t>(access),
+          static_cast<uint32_t>(ContentProcessCookieAccess::eNone))) {
+#else
   if (access == ContentProcessCookieAccess::eNone) {
+#endif
     return false;
   }
 

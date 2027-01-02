@@ -4,6 +4,10 @@
 
 #include "nsGenericHTMLFrameElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/ErrorResult.h"
 #include "mozilla/Preferences.h"
 #include "mozilla/PresShell.h"
@@ -123,7 +127,12 @@ void nsGenericHTMLFrameElement::EnsureFrameLoader() {
 
 void nsGenericHTMLFrameElement::SwapFrameLoaders(
     HTMLIFrameElement& aOtherLoaderOwner, ErrorResult& rv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ghfe_is_self(reinterpret_cast<uintptr_t>(&aOtherLoaderOwner),
+                          reinterpret_cast<uintptr_t>(this))) {
+#else
   if (&aOtherLoaderOwner == this) {
+#endif
     // nothing to do
     return;
   }
@@ -216,7 +225,13 @@ void nsGenericHTMLFrameElement::UnbindFromTree(UnbindContext& aContext) {
 /* static */
 ScrollbarPreference nsGenericHTMLFrameElement::MapScrollingAttribute(
     const nsAttrValue* aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aValue && fb_dom_ghfe_is_enum_attr(
+                    static_cast<uint32_t>(aValue->Type()),
+                    static_cast<uint32_t>(nsAttrValue::eEnum))) {
+#else
   if (aValue && aValue->Type() == nsAttrValue::eEnum) {
+#endif
     auto scrolling = static_cast<ScrollingAttribute>(aValue->GetEnumValue());
     if (scrolling == ScrollingAttribute::Off ||
         scrolling == ScrollingAttribute::Noscroll ||

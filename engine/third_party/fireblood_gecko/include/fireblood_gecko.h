@@ -29383,6 +29383,47 @@ uint32_t fb_dom_caut_is_match_all(uint32_t ty, uint32_t match_all);
 uint32_t fb_dom_caut_should_forget(uint32_t action, uint32_t forget, uint32_t has_actor);
 uint32_t fb_dom_caut_is_delete(uint32_t action, uint32_t del, uint32_t has_ctrl);
 
+/* GARGO DOM Wave 52 (1,304 -> 1,343): */
+uint32_t fb_dom_cer_is_xhtml(int32_t ns_id, int32_t xhtml);
+uint32_t fb_dom_cer_diff_ptr(uint64_t a, uint64_t b);
+uint32_t fb_dom_cer_not_undefined_state(uint32_t st, uint32_t undef);
+uint32_t fb_dom_cer_same_ptr(uint64_t a, uint64_t b);
+uint32_t fb_dom_cer_is_same_proto(uint64_t a, uint64_t b);
+uint32_t fb_dom_csbr_ancestor_changed(uint64_t a, uint64_t b);
+uint32_t fb_dom_csbr_matches_either(uint64_t a, uint64_t b, uint64_t target);
+uint32_t fb_dom_csbr_same_ptr(uint64_t a, uint64_t b);
+uint32_t fb_dom_csbr_is_boundary_child(uint64_t child, uint64_t bref);
+uint32_t fb_dom_ghfe_is_self(uint64_t a, uint64_t b);
+uint32_t fb_dom_ghfe_is_enum_attr(uint32_t ty, uint32_t enum_ty);
+uint32_t fb_dom_fch_is_pending(uint32_t st, uint32_t pending);
+uint32_t fb_dom_fch_not_error_resp(uint32_t ty, uint32_t err_ty);
+uint32_t fb_dom_fch_is_opaque_resp(uint32_t ty, uint32_t op_ty);
+uint32_t fb_dom_fch_is_aborted(uint32_t reason, uint32_t aborted);
+uint32_t fb_dom_fch_is_requesting(uint32_t st, uint32_t req);
+uint32_t fb_dom_was_diff_bc_id(uint64_t a, uint64_t b);
+uint32_t fb_dom_was_same_tx_id(uint64_t a, uint64_t b);
+uint32_t fb_dom_was_diff_tx_id(uint64_t a, uint64_t b);
+uint32_t fb_dom_was_same_bc_id(uint64_t a, uint64_t b);
+uint32_t fb_dom_csp_access_none(uint32_t acc, uint32_t none_v);
+uint32_t fb_dom_csp_secure_blocked(uint32_t is_sec, uint32_t acc, uint32_t all_v);
+uint32_t fb_dom_csp_not_all_access(uint32_t acc, uint32_t all_v);
+uint32_t fb_dom_whh_same_content(uint64_t a, uint64_t b);
+uint32_t fb_dom_whh_not_line_delta(uint32_t mode, uint32_t line_m);
+uint32_t fb_dom_whh_is_op_start(uint32_t msg, uint32_t start_m);
+uint32_t fb_dom_whh_delta_eq_any(double ox, double mx, double oy, double my);
+uint32_t fb_dom_whh_delta_ne_any(double ox, double mx, double oy, double my);
+uint32_t fb_dom_rh_is_better_priority(int32_t min_p, int32_t ep_p);
+uint32_t fb_dom_rspt_is_writable(uint32_t st, uint32_t wr);
+uint32_t fb_dom_rspt_is_readable(uint32_t st, uint32_t rd);
+uint32_t fb_dom_rspt_is_reader_errored(uint32_t st, uint32_t er);
+uint32_t fb_dom_rspt_is_writer_errored(uint32_t st, uint32_t er);
+uint32_t fb_dom_rspt_is_reader_closed(uint32_t st, uint32_t cl);
+uint32_t fb_dom_ssm_not_session_storage(uint32_t ty, uint32_t sess);
+uint32_t fb_dom_ssm_diff_cache(uint64_t a, uint64_t b);
+uint32_t fb_dom_dam_diff_owner(uint64_t a, uint64_t b);
+uint32_t fb_dom_dam_same_attr(uint64_t a, uint64_t b);
+uint32_t fb_dom_dam_unknown_ns(int32_t ns_id, int32_t unk);
+
 /* GARGO Wave 21 (xpcom/base, xpcom/io, intl/locale): */
 uint8_t fb_xpcom_log_level_byte(int32_t level);
 uint8_t fb_xpcom_log_need_timestamp(uint8_t add_ts, int32_t rotate);

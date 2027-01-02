@@ -4,6 +4,10 @@
 
 #include "SessionStorageManager.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "SessionStorage.h"
 #include "SessionStorageCache.h"
 #include "SessionStorageObserver.h"
@@ -567,7 +571,13 @@ SessionStorageManager::CloneStorage(Storage* aStorage) {
     return NS_ERROR_UNEXPECTED;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ssm_not_session_storage(
+          static_cast<uint32_t>(aStorage->Type()),
+          static_cast<uint32_t>(Storage::eSessionStorage))) {
+#else
   if (aStorage->Type() != Storage::eSessionStorage) {
+#endif
     return NS_ERROR_UNEXPECTED;
   }
 
@@ -620,13 +630,25 @@ SessionStorageManager::CheckStorage(nsIPrincipal* aPrincipal, Storage* aStorage,
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ssm_not_session_storage(
+          static_cast<uint32_t>(aStorage->Type()),
+          static_cast<uint32_t>(Storage::eSessionStorage))) {
+#else
   if (aStorage->Type() != Storage::eSessionStorage) {
+#endif
     return NS_OK;
   }
 
   RefPtr<SessionStorage> sessionStorage =
       static_cast<SessionStorage*>(aStorage);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ssm_diff_cache(
+          reinterpret_cast<uintptr_t>(sessionStorage->Cache()),
+          reinterpret_cast<uintptr_t>(cache))) {
+#else
   if (sessionStorage->Cache() != cache) {
+#endif
     return NS_OK;
   }
 

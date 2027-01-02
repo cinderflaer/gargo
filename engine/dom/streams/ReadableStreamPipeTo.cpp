@@ -4,6 +4,10 @@
 
 #include "ReadableStreamPipeTo.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "ReadableStreamAbstract.h"
 #include "ReadableStreamDefaultReaderAbstract.h"
 #include "WritableStreamAbstract.h"
@@ -205,7 +209,13 @@ void PipeToPump::PerformAbortAlgorithm(JSContext* aCx,
 
       // Step 3.1. If dest.[[state]] is "writable", return !
       // WritableStreamAbort(dest, error).
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_rspt_is_writable(
+              static_cast<uint32_t>(dest->State()),
+              static_cast<uint32_t>(WritableStream::WriterState::Writable))) {
+#else
       if (dest->State() == WritableStream::WriterState::Writable) {
+#endif
         RefPtr<Promise> p = WritableStreamAbort(aCx, dest, error, aRv);
         if (aRv.Failed()) {
           return already_AddRefed<Promise>();
@@ -224,7 +234,13 @@ void PipeToPump::PerformAbortAlgorithm(JSContext* aCx,
 
       // Step 4.1. If source.[[state]] is "readable", return !
       // ReadableStreamCancel(source, error).
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_rspt_is_readable(
+              static_cast<uint32_t>(source->State()),
+              static_cast<uint32_t>(ReadableStream::ReaderState::Readable))) {
+#else
       if (source->State() == ReadableStream::ReaderState::Readable) {
+#endif
         RefPtr<Promise> p = ReadableStreamCancel(aCx, source, error, aRv);
         if (aRv.Failed()) {
           return already_AddRefed<Promise>();
@@ -255,7 +271,13 @@ bool PipeToPump::SourceOrDestErroredOrClosed(JSContext* aCx) {
 
   // Step 1. Errors must be propagated forward: if source.[[state]] is or
   // becomes "errored", then
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_rspt_is_reader_errored(
+          static_cast<uint32_t>(source->State()),
+          static_cast<uint32_t>(ReadableStream::ReaderState::Errored))) {
+#else
   if (source->State() == ReadableStream::ReaderState::Errored) {
+#endif
     JS::Rooted<JS::Value> storedError(aCx);
     source->GetStoredError(aCx, &storedError, IgnoredErrorResult());
     OnSourceErrored(aCx, storedError);
@@ -264,7 +286,13 @@ bool PipeToPump::SourceOrDestErroredOrClosed(JSContext* aCx) {
 
   // Step 2. Errors must be propagated backward: if dest.[[state]] is or becomes
   // "errored", then
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_rspt_is_writer_errored(
+          static_cast<uint32_t>(dest->State()),
+          static_cast<uint32_t>(WritableStream::WriterState::Errored))) {
+#else
   if (dest->State() == WritableStream::WriterState::Errored) {
+#endif
     JS::Rooted<JS::Value> storedError(aCx);
     dest->GetStoredError(aCx, &storedError, IgnoredErrorResult());
     OnDestErrored(aCx, storedError);
@@ -273,7 +301,13 @@ bool PipeToPump::SourceOrDestErroredOrClosed(JSContext* aCx) {
 
   // Step 3. Closing must be propagated forward: if source.[[state]] is or
   // becomes "closed", then
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_rspt_is_reader_closed(
+          static_cast<uint32_t>(source->State()),
+          static_cast<uint32_t>(ReadableStream::ReaderState::Closed))) {
+#else
   if (source->State() == ReadableStream::ReaderState::Closed) {
+#endif
     OnSourceClosed(aCx, JS::UndefinedHandleValue);
     return true;
   }

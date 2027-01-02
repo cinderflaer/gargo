@@ -4,6 +4,10 @@
 
 #include "FetchChild.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "FetchLog.h"
 #include "FetchObserver.h"
 #include "FetchUtil.h"
@@ -49,7 +53,13 @@ mozilla::ipc::IPCResult FetchChild::Recv__delete__(const nsresult&& aResult) {
     MOZ_ASSERT(mIsKeepAliveRequest);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_fch_is_pending(
+          static_cast<uint32_t>(mPromise->State()),
+          static_cast<uint32_t>(Promise::PromiseState::Pending))) {
+#else
   if (mPromise->State() == Promise::PromiseState::Pending) {
+#endif
     if (NS_FAILED(aResult)) {
       // The parent reports an abort as a bare nsresult, so recover the
       // reason here rather than rejecting with a generic AbortError.
@@ -88,8 +98,18 @@ mozilla::ipc::IPCResult FetchChild::RecvOnResponseAvailableInternal(
   internalResponse->Headers()->SetGuard(HeadersGuardEnum::Immutable, result);
   MOZ_ASSERT(internalResponse);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_fch_not_error_resp(static_cast<uint32_t>(internalResponse->Type()),
+                                static_cast<uint32_t>(ResponseType::Error))) {
+#else
   if (internalResponse->Type() != ResponseType::Error) {
+#endif
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_fch_is_opaque_resp(static_cast<uint32_t>(internalResponse->Type()),
+                                  static_cast<uint32_t>(ResponseType::Opaque))) {
+#else
     if (internalResponse->Type() == ResponseType::Opaque) {
+#endif
       internalResponse->GeneratePaddingInfo();
     }
 
@@ -140,7 +160,13 @@ mozilla::ipc::IPCResult FetchChild::RecvOnResponseEnd(ResponseEndArgs&& aArgs) {
     mWorkerRef->Private()->AssertIsOnWorkerThread();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_fch_is_aborted(
+          static_cast<uint32_t>(aArgs.endReason()),
+          static_cast<uint32_t>(FetchDriverObserver::eAborted))) {
+#else
   if (aArgs.endReason() == FetchDriverObserver::eAborted) {
+#endif
     FETCH_LOG(
         ("FetchChild::RecvOnResponseEnd [%p] endReason is eAborted", this));
     if (mFetchObserver) {
@@ -173,7 +199,13 @@ mozilla::ipc::IPCResult FetchChild::RecvOnDataAvailable() {
     mWorkerRef->Private()->AssertIsOnWorkerThread();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (mFetchObserver &&
+      fb_dom_fch_is_requesting(static_cast<uint32_t>(mFetchObserver->State()),
+                               static_cast<uint32_t>(FetchState::Requesting))) {
+#else
   if (mFetchObserver && mFetchObserver->State() == FetchState::Requesting) {
+#endif
     mFetchObserver->SetState(FetchState::Responding);
   }
   return IPC_OK();

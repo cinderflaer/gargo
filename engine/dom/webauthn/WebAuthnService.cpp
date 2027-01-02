@@ -4,6 +4,10 @@
 
 #include "WebAuthnService.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "WebAuthnEnumStrings.h"
 #include "WebAuthnTransportIdentifiers.h"
 #include "mozilla/Services.h"
@@ -243,7 +247,12 @@ WebAuthnService::GetAssertion(uint64_t aTransactionId,
     // SelectAutoFillEntry or ResumeConditionalGet, or cancelled.
     mConditionalGets.RemoveElementsBy(
         [aBrowsingContextId](ConditionalGet& aEntry) {
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_dom_was_diff_bc_id(static_cast<uint64_t>(aEntry.browsingContextId),
+                                    static_cast<uint64_t>(aBrowsingContextId))) {
+#else
           if (aEntry.browsingContextId != aBrowsingContextId) {
+#endif
             return false;
           }
           aEntry.signPromise->Reject(NS_ERROR_DOM_NOT_ALLOWED_ERR);
@@ -358,7 +367,12 @@ WebAuthnService::HasPendingConditionalGet(uint64_t aBrowsingContextId,
                                           uint64_t* aRv) {
   MOZ_ASSERT(NS_IsMainThread());
   for (const auto& entry : mConditionalGets) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_was_same_bc_id(static_cast<uint64_t>(entry.browsingContextId),
+                              static_cast<uint64_t>(aBrowsingContextId)) == 0) {
+#else
     if (entry.browsingContextId != aBrowsingContextId) {
+#endif
       continue;
     }
     nsString entryOrigin;
@@ -378,7 +392,12 @@ WebAuthnService::GetAutoFillEntries(
   MOZ_ASSERT(NS_IsMainThread());
   nsCOMPtr<nsIWebAuthnSignArgs> signArgs;
   for (const auto& entry : mConditionalGets) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_was_same_tx_id(static_cast<uint64_t>(entry.transactionId),
+                              static_cast<uint64_t>(aTransactionId))) {
+#else
     if (entry.transactionId == aTransactionId) {
+#endif
       signArgs = entry.signArgs;
       break;
     }
@@ -409,7 +428,12 @@ Maybe<WebAuthnService::ConditionalGet> WebAuthnService::TakeConditionalByTid(
   MOZ_ASSERT(NS_IsMainThread());
   Maybe<ConditionalGet> found;
   mConditionalGets.RemoveElementsBy([&](ConditionalGet& aEntry) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_was_diff_tx_id(static_cast<uint64_t>(aEntry.transactionId),
+                              static_cast<uint64_t>(aTransactionId))) {
+#else
     if (aEntry.transactionId != aTransactionId) {
+#endif
       return false;
     }
     found = Some(std::move(aEntry));

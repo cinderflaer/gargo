@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/ReportingHeader.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <limits>
 
 #include "js/Array.h"  // JS::GetArrayLength, JS::IsArrayObject
@@ -680,7 +684,12 @@ void ReportingHeader::GetEndpointForReportInternal(
   uint32_t totalWeight = 0;
 
   for (const Endpoint& endpoint : aGroup.mEndpoints.NonObservingRange()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_rh_is_better_priority(static_cast<int32_t>(minPriority),
+                                     static_cast<int32_t>(endpoint.mPriority))) {
+#else
     if (minPriority == -1 || minPriority > endpoint.mPriority) {
+#endif
       minPriority = endpoint.mPriority;
       totalWeight = endpoint.mWeight;
     } else if (minPriority == endpoint.mPriority) {

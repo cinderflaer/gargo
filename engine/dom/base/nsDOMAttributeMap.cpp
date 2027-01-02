@@ -8,6 +8,10 @@
 
 #include "nsDOMAttributeMap.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/MemoryReporting.h"
 #include "mozilla/dom/Attr.h"
 #include "mozilla/dom/Document.h"
@@ -196,7 +200,12 @@ already_AddRefed<Attr> nsDOMAttributeMap::SetNamedItemNS(
   // Check that attribute is not owned by somebody else
   nsDOMAttributeMap* owner = aAttr.GetMap();
   if (owner) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_dam_diff_owner(reinterpret_cast<uintptr_t>(owner.get()),
+                              reinterpret_cast<uintptr_t>(this))) {
+#else
     if (owner != this) {
+#endif
       aError.Throw(NS_ERROR_DOM_INUSE_ATTRIBUTE_ERR);
       return nullptr;
     }
@@ -241,7 +250,12 @@ already_AddRefed<Attr> nsDOMAttributeMap::SetNamedItemNS(
   if (oldNi) {
     oldAttr = GetAttribute(oldNi);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_dam_same_attr(reinterpret_cast<uintptr_t>(oldAttr.get()),
+                             reinterpret_cast<uintptr_t>(&aAttr))) {
+#else
     if (oldAttr == &aAttr) {
+#endif
       return oldAttr.forget();
     }
 
@@ -355,7 +369,12 @@ already_AddRefed<mozilla::dom::NodeInfo> nsDOMAttributeMap::GetAttrNodeInfo(
     nameSpaceID = nsNameSpaceManager::GetInstance()->GetNameSpaceID(
         aNamespaceURI, nsContentUtils::IsChromeDoc(mContent->OwnerDoc()));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_dam_unknown_ns(static_cast<int32_t>(nameSpaceID),
+                              static_cast<int32_t>(kNameSpaceID_Unknown))) {
+#else
     if (nameSpaceID == kNameSpaceID_Unknown) {
+#endif
       return nullptr;
     }
   }
