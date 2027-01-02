@@ -1192,11 +1192,21 @@ bool nsLayoutUtils::IsProperAncestorFrameCrossDoc(
 bool nsLayoutUtils::IsProperAncestorFrameCrossDocInProcess(
     const nsIFrame* aAncestorFrame, const nsIFrame* aFrame,
     const nsIFrame* aCommonAncestor) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool same = aFrame == aAncestorFrame;
+  return fb_gfx_lytu5_is_proper_anc_in_proc(
+             same ? 1 : 0,
+             !same && IsAncestorFrameCrossDocInProcess(aAncestorFrame, aFrame,
+                                                       aCommonAncestor)
+                 ? 1
+                 : 0) != 0;
+#else
   if (aFrame == aAncestorFrame) {
     return false;
   }
   return IsAncestorFrameCrossDocInProcess(aAncestorFrame, aFrame,
                                           aCommonAncestor);
+#endif
 }
 
 // static
@@ -10288,17 +10298,30 @@ ComputedStyle* nsLayoutUtils::StyleForScrollbar(
 /* static */
 bool nsLayoutUtils::UseOverlayScrollbars(const nsIFrame* aScrollbarPart) {
   nsIContent* content = GetOriginatingElementForScrollbarPart(aScrollbarPart);
+  ScrollContainerFrame* scrollContainerFrame = nullptr;
   if (nsIFrame* primaryFrame = content->GetPrimaryFrame()) {
-    ScrollContainerFrame* scrollContainerFrame = do_QueryFrame(primaryFrame);
+    scrollContainerFrame = do_QueryFrame(primaryFrame);
     if (!scrollContainerFrame) {
       scrollContainerFrame =
           primaryFrame->PresShell()->GetRootScrollContainerFrame();
     }
-    if (scrollContainerFrame) {
-      return scrollContainerFrame->UseOverlayScrollbars();
-    }
+  }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_lytu5_overlay_scrollbar_choice(
+             scrollContainerFrame ? 1 : 0,
+             scrollContainerFrame && scrollContainerFrame->UseOverlayScrollbars()
+                 ? 1
+                 : 0,
+             !scrollContainerFrame &&
+                     aScrollbarPart->PresContext()->UseOverlayScrollbars()
+                 ? 1
+                 : 0) != 0;
+#else
+  if (scrollContainerFrame) {
+    return scrollContainerFrame->UseOverlayScrollbars();
   }
   return aScrollbarPart->PresContext()->UseOverlayScrollbars();
+#endif
 }
 
 /* static */

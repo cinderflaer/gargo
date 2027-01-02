@@ -228,7 +228,13 @@ nsIFrame* NS_NewImageFrameForViewTransition(PresShell*, ComputedStyle*);
 
 // Returns true if aFrame is an anonymous flex/grid item.
 static inline bool IsAnonymousItem(const nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cfc5_is_anon_item(
+             static_cast<int32_t>(aFrame->Style()->GetPseudoType()),
+             static_cast<int32_t>(PseudoStyleType::MozAnonymousItem)) != 0;
+#else
   return aFrame->Style()->GetPseudoType() == PseudoStyleType::MozAnonymousItem;
+#endif
 }
 
 // Returns true IFF the given nsIFrame is a nsFlexContainerFrame and represents
@@ -9700,7 +9706,11 @@ static bool NeedFirstLetterContinuation(Text* aText) {
   MOZ_ASSERT(aText, "null ptr");
   int32_t flc = FirstLetterCount(&aText->DataBuffer());
   int32_t tl = aText->TextDataLength();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cfc5_need_first_letter_cont(flc, tl) != 0;
+#else
   return flc < tl;
+#endif
 }
 
 static bool IsFirstLetterContent(Text* aText) {

@@ -25,9 +25,15 @@ int32_t ConvolutionFilter::NumValues() const { return mFilter->numValues(); }
 bool ConvolutionFilter::GetFilterOffsetAndLength(int32_t aRowIndex,
                                                  int32_t* aResultOffset,
                                                  int32_t* aResultLength) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cnvf5_row_in_range(aRowIndex, mFilter->numValues()) == 0) {
+    return false;
+  }
+#else
   if (aRowIndex >= mFilter->numValues()) {
     return false;
   }
+#endif
   mFilter->FilterForValue(aRowIndex, aResultOffset, aResultLength);
   return true;
 }

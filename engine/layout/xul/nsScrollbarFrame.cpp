@@ -364,7 +364,13 @@ bool nsScrollbarFrame::IsHorizontal() const {
   auto appearance = StyleDisplay()->EffectiveAppearance();
   MOZ_ASSERT(appearance == StyleAppearance::ScrollbarHorizontal ||
              appearance == StyleAppearance::ScrollbarVertical);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_sbar5_is_horizontal(
+             static_cast<int32_t>(appearance),
+             static_cast<int32_t>(StyleAppearance::ScrollbarHorizontal)) != 0;
+#else
   return appearance == StyleAppearance::ScrollbarHorizontal;
+#endif
 }
 
 nsSize nsScrollbarFrame::ScrollbarMinSize() const {

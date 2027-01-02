@@ -67,9 +67,15 @@ static bool IsFullyClipped(nsTextFrame* aFrame, nscoord aLeft, nscoord aRight,
                            nscoord* aSnappedLeft, nscoord* aSnappedRight) {
   *aSnappedLeft = aLeft;
   *aSnappedRight = aRight;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_txov5_is_fully_clipped_skip(aLeft, aRight) != 0) {
+    return false;
+  }
+#else
   if (aLeft <= 0 && aRight <= 0) {
     return false;
   }
+#endif
   return !aFrame->MeasureCharClippedText(aLeft, aRight, aSnappedLeft,
                                          aSnappedRight);
 }

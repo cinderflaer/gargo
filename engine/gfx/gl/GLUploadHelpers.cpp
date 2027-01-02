@@ -530,11 +530,20 @@ SurfaceFormat UploadSurfaceToTexture(GLContext* gl, DataSourceSurface* aSurface,
 }
 
 bool CanUploadNonPowerOfTwo(GLContext* gl) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool workaround = gl->WorkAroundDriverBugs();
+  return fb_gfx_glup5_can_upload_npot(
+             workaround ? 1 : 0,
+             workaround ? static_cast<int32_t>(gl->Renderer()) : 0,
+             static_cast<int32_t>(GLRenderer::Adreno200),
+             static_cast<int32_t>(GLRenderer::Adreno205)) != 0;
+#else
   if (!gl->WorkAroundDriverBugs()) return true;
 
   // Some GPUs driver crash when uploading non power of two 565 textures.
   return gl->Renderer() != GLRenderer::Adreno200 &&
          gl->Renderer() != GLRenderer::Adreno205;
+#endif
 }
 
 }  // namespace gl

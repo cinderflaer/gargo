@@ -219,7 +219,13 @@ SamplingFilter gfxPattern::SamplingFilter() const {
 }
 
 bool gfxPattern::GetSolidColor(DeviceColor& aColorOut) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gpat5_is_color_pattern(
+          static_cast<int32_t>(mGfxPattern.GetPattern()->GetType()),
+          static_cast<int32_t>(PatternType::COLOR)) != 0) {
+#else
   if (mGfxPattern.GetPattern()->GetType() == PatternType::COLOR) {
+#endif
     aColorOut = static_cast<ColorPattern*>(mGfxPattern.GetPattern())->mColor;
     return true;
   }

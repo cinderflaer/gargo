@@ -580,10 +580,18 @@ void nsFrameSelection::WillBlurDocument(PresShell& aPresShell,
 bool nsFrameSelection::Caret::IsVisualMovement(
     ExtendSelection aExtendSelection, CaretMovementStyle aMovementStyle) {
   int32_t movementFlag = StaticPrefs::bidi_edit_caret_movement_style();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_frsl5_is_visual_movement(
+             static_cast<int32_t>(aMovementStyle),
+             static_cast<int32_t>(eVisual),
+             static_cast<int32_t>(eUsePrefStyle), movementFlag,
+             aExtendSelection == ExtendSelection::No ? 1 : 0) != 0;
+#else
   return aMovementStyle == eVisual ||
          (aMovementStyle == eUsePrefStyle &&
           (movementFlag == 1 ||
            (movementFlag == 2 && aExtendSelection == ExtendSelection::No)));
+#endif
 }
 
 // Get the x (or y, in vertical writing mode) position requested

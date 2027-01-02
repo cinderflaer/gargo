@@ -9762,7 +9762,13 @@ static inline bool IsKorean(intl::Script aScript) {
   // KOREAN but this is not assigned to any codepoints. (If that ever changes,
   // we could check for both codes here.)
   MOZ_ASSERT(aScript != intl::Script::KOREAN, "unexpected script code");
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_txtf6_is_korean(
+             static_cast<int32_t>(aScript),
+             static_cast<int32_t>(intl::Script::HANGUL)) != 0;
+#else
   return aScript == intl::Script::HANGUL;
+#endif
 }
 
 int32_t ClusterIterator::GetAfterInternal() const {
@@ -12746,7 +12752,14 @@ void nsTextFrame::AdjustOffsetsForBidi(int32_t aStart, int32_t aEnd) {
  * return false if it is not a text frame.
  */
 bool nsTextFrame::HasSignificantTerminalNewline() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasTerm = ::HasTerminalNewline(this);
+  return fb_gfx_txtf6_has_sig_terminal_nl(
+             hasTerm ? 1 : 0,
+             hasTerm && StyleText()->NewlineIsSignificant(this) ? 1 : 0) != 0;
+#else
   return ::HasTerminalNewline(this) && StyleText()->NewlineIsSignificant(this);
+#endif
 }
 
 bool nsTextFrame::IsAtEndOfLine() const {
@@ -12782,6 +12795,18 @@ Maybe<nscoord> nsTextFrame::GetNaturalBaselineBOffset(
 }
 
 nscoord nsTextFrame::GetCaretBaseline() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool noGlyphs =
+      mAscent == 0 && HasAnyStateBits(TEXT_NO_RENDERED_GLYPHS);
+  nsBlockFrame* container =
+      noGlyphs ? do_QueryFrame(FindLineContainer()) : nullptr;
+  if (fb_gfx_txtf6_caret_baseline_fallback(
+          mAscent, noGlyphs ? 1 : 0, container ? 1 : 0,
+          container && container->LinesAreEmpty() ? 1 : 0) != 0) {
+    return GetFontMetricsDerivedCaretBaseline();
+  }
+  return nsIFrame::GetCaretBaseline();
+#else
   if (mAscent == 0 && HasAnyStateBits(TEXT_NO_RENDERED_GLYPHS)) {
     nsBlockFrame* container = do_QueryFrame(FindLineContainer());
     // TODO(emilio): Ideally we'd want to find out if only our line is empty,
@@ -12793,6 +12818,7 @@ nscoord nsTextFrame::GetCaretBaseline() const {
     }
   }
   return nsIFrame::GetCaretBaseline();
+#endif
 }
 
 bool nsTextFrame::HasAnyNoncollapsedCharacters() {
@@ -12800,7 +12826,12 @@ bool nsTextFrame::HasAnyNoncollapsedCharacters() {
   int32_t offset = GetContentOffset(), offsetEnd = GetContentEnd();
   int32_t skippedOffset = iter.ConvertOriginalToSkipped(offset);
   int32_t skippedOffsetEnd = iter.ConvertOriginalToSkipped(offsetEnd);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_txtf6_has_noncollapsed_chars(skippedOffset,
+                                             skippedOffsetEnd) != 0;
+#else
   return skippedOffset != skippedOffsetEnd;
+#endif
 }
 
 bool nsTextFrame::ComputeCustomOverflow(OverflowAreas& aOverflowAreas) {

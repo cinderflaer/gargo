@@ -66,6 +66,19 @@ void nsCSSProps::RecomputeEnabledState(const char* aPref, void*) {
 
 bool nsCSSProps::IsPropertyExposedToJS(NonCustomCSSPropertyId aId,
                                        JSContext* aCx, JSObject*) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isMozApp = aId == eCSSProperty__moz_appearance;
+  const bool prefOn =
+      isMozApp && StaticPrefs::layout_css_moz_appearance_webidl_enabled();
+  const bool blocked = isMozApp && !prefOn;
+  return fb_gfx_cssp5_is_prop_exposed_to_js(
+             isMozApp ? 1 : 0, prefOn ? 1 : 0,
+             !blocked && IsEnabled(aId, nsContentUtils::IsSystemCaller(aCx)
+                                            ? EnabledState::InChrome
+                                            : EnabledState::ForAllContent)
+                 ? 1
+                 : 0) != 0;
+#else
   if (aId == eCSSProperty__moz_appearance &&
       !StaticPrefs::layout_css_moz_appearance_webidl_enabled()) {
     return false;
@@ -73,6 +86,7 @@ bool nsCSSProps::IsPropertyExposedToJS(NonCustomCSSPropertyId aId,
   return IsEnabled(aId, nsContentUtils::IsSystemCaller(aCx)
                             ? EnabledState::InChrome
                             : EnabledState::ForAllContent);
+#endif
 }
 
 void nsCSSProps::Init() {

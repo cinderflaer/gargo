@@ -334,7 +334,13 @@ bool ServoCSSRuleList::IsReadOnly() const {
                  mStyleSheet->IsReadOnly() == mParentRule->IsReadOnly(),
              "a parent rule should be read only iff the owning sheet is "
              "read only");
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_srcl5_is_read_only(
+             mStyleSheet ? 1 : 0,
+             mStyleSheet && mStyleSheet->IsReadOnly() ? 1 : 0) != 0;
+#else
   return mStyleSheet && mStyleSheet->IsReadOnly();
+#endif
 }
 
 }  // namespace mozilla

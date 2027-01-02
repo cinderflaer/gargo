@@ -2115,6 +2115,19 @@ bool gfxPlatformFontList::GetStandardFamilyName(const nsCString& aFontName,
 
 bool gfxPlatformFontList::GetLocalizedFamilyName(const FontFamily& aFamily,
                                                  nsACString& aFamilyName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t src = fb_gfx_gpfl5_localized_name_source(
+      aFamily.mShared ? 1 : 0, aFamily.mUnshared ? 1 : 0);
+  if (src == 1) {
+    aFamilyName = SharedFontList()->LocalizedFamilyName(aFamily.mShared);
+    return true;
+  }
+  if (src == 2) {
+    aFamily.mUnshared->LocalizedName(aFamilyName);
+    return true;
+  }
+  return false;  // leaving the aFamilyName outparam untouched
+#else
   if (aFamily.mShared) {
     aFamilyName = SharedFontList()->LocalizedFamilyName(aFamily.mShared);
     return true;
@@ -2124,6 +2137,7 @@ bool gfxPlatformFontList::GetLocalizedFamilyName(const FontFamily& aFamily,
     return true;
   }
   return false;  // leaving the aFamilyName outparam untouched
+#endif
 }
 
 FamilyAndGeneric gfxPlatformFontList::GetDefaultFontFamily(

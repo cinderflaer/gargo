@@ -8203,7 +8203,13 @@ bool nsIFrame::IsContentRelevant() const {
   MOZ_ASSERT(element);
 
   Maybe<ContentRelevancy> relevancy = element->GetContentRelevancy();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isSome = relevancy.isSome();
+  return fb_gfx_ifrm6_is_content_relevant(
+             isSome ? 1 : 0, isSome && relevancy->isEmpty() ? 1 : 0) != 0;
+#else
   return relevancy.isSome() && !relevancy->isEmpty();
+#endif
 }
 
 bool nsIFrame::HidesContent(
@@ -13041,12 +13047,24 @@ nsIFrame::CaretPosition::~CaretPosition() = default;
 
 bool nsIFrame::HasCSSAnimations() {
   auto* collection = AnimationCollection<CSSAnimation>::Get(this);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ifrm6_has_css_anims(
+             collection ? 1 : 0,
+             collection && collection->mAnimations.IsEmpty() ? 1 : 0) != 0;
+#else
   return collection && !collection->mAnimations.IsEmpty();
+#endif
 }
 
 bool nsIFrame::HasCSSTransitions() {
   auto* collection = AnimationCollection<CSSTransition>::Get(this);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ifrm6_has_css_transitions(
+             collection ? 1 : 0,
+             collection && collection->mAnimations.IsEmpty() ? 1 : 0) != 0;
+#else
   return collection && !collection->mAnimations.IsEmpty();
+#endif
 }
 
 void nsIFrame::AddSizeOfExcludingThisForTree(nsWindowSizes& aSizes) const {
@@ -13412,8 +13430,15 @@ bool nsIFrame::HasUnreflowedContainerQueryAncestor() const {
 }
 
 bool nsIFrame::ShouldBreakBefore(const BreakType aBreakType) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool should =
+      ShouldBreakBetween(StyleDisplay()->mBreakBefore, aBreakType);
+  return fb_gfx_ifrm6_should_break_before(
+             should ? 1 : 0, should && GetPrevInFlow() ? 1 : 0) != 0;
+#else
   return ShouldBreakBetween(StyleDisplay()->mBreakBefore, aBreakType) &&
          !GetPrevInFlow();
+#endif
 }
 
 bool nsIFrame::ShouldBreakAfter(const BreakType aBreakType) const {

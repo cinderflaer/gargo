@@ -6165,10 +6165,17 @@ WebRenderCommandsResult nsDisplayFixedPosition::CreateWebRenderCommands(
 bool nsDisplayFixedPosition::UpdateScrollData(
     WebRenderScrollData* aData, WebRenderLayerScrollData* aLayerData) {
   if (aLayerData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_dspl6_update_fixed_sides(1, mIsFixedBackground ? 1 : 0) != 0) {
+      aLayerData->SetFixedPositionSides(
+          nsLayoutUtils::GetSideBitsForFixedPositionContent(mFrame));
+    }
+#else
     if (!mIsFixedBackground) {
       aLayerData->SetFixedPositionSides(
           nsLayoutUtils::GetSideBitsForFixedPositionContent(mFrame));
     }
+#endif
     aLayerData->SetFixedPositionScrollContainerId(GetScrollTargetId());
   }
   nsDisplayOwnLayer::UpdateScrollData(aData, aLayerData);
@@ -7643,9 +7650,17 @@ bool nsDisplayTransform::MayBeAnimated(nsIFrame* aFrame) {
   // already involved so there is less to be gained.
   // Therefore we check that the *post-transform* bounds of this item are
   // big enough to justify an active layer.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasComp = EffectCompositor::HasAnimationsForCompositor(
+      aFrame, DisplayItemType::TYPE_TRANSFORM);
+  return fb_gfx_dspl6_transform_may_be_anim(
+             hasComp ? 1 : 0,
+             !hasComp && ActiveLayerTracker::IsTransformAnimated(aFrame) ? 1 : 0) != 0;
+#else
   return EffectCompositor::HasAnimationsForCompositor(
              aFrame, DisplayItemType::TYPE_TRANSFORM) ||
          ActiveLayerTracker::IsTransformAnimated(aFrame);
+#endif
 }
 
 nsRect nsDisplayTransform::TransformUntransformedBounds(

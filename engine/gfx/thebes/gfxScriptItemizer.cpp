@@ -136,10 +136,24 @@ static inline bool CanMergeWithContext(Script aScript) {
 // in the character's ScriptExtensions, or if the char is a cluster extender.
 static inline bool SameScript(Script runScript, Script currCharScript,
                               uint32_t aCurrCh) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool mergeRun = CanMergeWithContext(runScript);
+  const bool mergeCurr = !mergeRun && CanMergeWithContext(currCharScript);
+  const bool sameEnum = !mergeRun && !mergeCurr && currCharScript == runScript;
+  const bool isExt = !mergeRun && !mergeCurr && !sameEnum && IsClusterExtender(aCurrCh);
+  const bool hasSc = !mergeRun && !mergeCurr && !sameEnum && !isExt &&
+                     UnicodeProperties::HasScript(aCurrCh, runScript);
+  return fb_gfx_sitz5_same_script(
+             mergeRun ? 1 : 0, mergeCurr ? 1 : 0,
+             static_cast<int32_t>(currCharScript),
+             static_cast<int32_t>(runScript), isExt ? 1 : 0,
+             hasSc ? 1 : 0) != 0;
+#else
   return CanMergeWithContext(runScript) ||
          CanMergeWithContext(currCharScript) || currCharScript == runScript ||
          IsClusterExtender(aCurrCh) ||
          UnicodeProperties::HasScript(aCurrCh, runScript);
+#endif
 }
 
 gfxScriptItemizer::Run gfxScriptItemizer::Next() {

@@ -862,17 +862,38 @@ bool DisplayPortUtils::IsFixedPosFrameInDisplayPort(const nsIFrame* aFrame) {
   // frame. We'll assume that printing/print preview don't have displayports for
   // their pages!
   nsIFrame* parent = aFrame->GetParent();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasParent = parent != nullptr;
+  const bool hasGrandparent = hasParent && parent->GetParent() != nullptr;
+  const bool isFixed = hasParent && !hasGrandparent &&
+      aFrame->StyleDisplay()->mPosition == StylePositionProperty::Fixed;
+  return fb_gfx_dprt5_is_fixed_pos_in_dp(
+             hasParent ? 1 : 0, hasGrandparent ? 1 : 0,
+             isFixed ? static_cast<int32_t>(StylePositionProperty::Fixed) : 0,
+             static_cast<int32_t>(StylePositionProperty::Fixed),
+             isFixed && ViewportHasDisplayPort(aFrame->PresContext()) ? 1 : 0) != 0;
+#else
   if (!parent || parent->GetParent() ||
       aFrame->StyleDisplay()->mPosition != StylePositionProperty::Fixed) {
     return false;
   }
   return ViewportHasDisplayPort(aFrame->PresContext());
+#endif
 }
 
 // We want to this return true for the scroll frame, but not the
 // scrolled frame (which has the same content).
 bool DisplayPortUtils::FrameHasDisplayPort(nsIFrame* aFrame,
                                            const nsIFrame* aScrolledFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasContent = aFrame->GetContent() != nullptr;
+  const bool hasDp = hasContent && HasDisplayPort(aFrame->GetContent());
+  ScrollContainerFrame* sf = hasDp ? do_QueryFrame(aFrame) : nullptr;
+  return fb_gfx_dprt5_frame_has_dp(
+             hasContent ? 1 : 0, hasDp ? 1 : 0, sf ? 1 : 0,
+             aScrolledFrame ? 1 : 0,
+             sf && aScrolledFrame == sf->GetScrolledFrame() ? 1 : 0) != 0;
+#else
   if (!aFrame->GetContent() || !HasDisplayPort(aFrame->GetContent())) {
     return false;
   }
@@ -884,6 +905,7 @@ bool DisplayPortUtils::FrameHasDisplayPort(nsIFrame* aFrame,
     return true;
   }
   return false;
+#endif
 }
 
 bool DisplayPortUtils::CalculateAndSetDisplayPortMargins(

@@ -389,8 +389,15 @@ bool nsFrameIterator::IsPopupFrame(nsIFrame* aFrame) {
 bool nsFrameIterator::IsInvokerOpenPopoverFrame(nsIFrame* aFrame) {
   if (const nsIContent* currentContent = aFrame->GetContent()) {
     if (const auto* popover = Element::FromNode(currentContent)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      const bool isOpen = popover && popover->IsPopoverOpen();
+      return fb_gfx_ftra5_is_invoker_open_popover(
+                 popover ? 1 : 0, isOpen ? 1 : 0,
+                 isOpen && popover->GetPopoverData()->GetInvoker() ? 1 : 0) != 0;
+#else
       return popover && popover->IsPopoverOpen() &&
              popover->GetPopoverData()->GetInvoker();
+#endif
     }
   }
   return false;

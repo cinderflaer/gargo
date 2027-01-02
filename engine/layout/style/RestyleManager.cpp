@@ -3780,12 +3780,20 @@ void RestyleManager::TakeSnapshotForAttributeChange(Element& aElement,
 //   it better in the invalidation machinery if it was necessary.
 static inline bool AttributeChangeRequiresSubtreeRestyle(
     const Element& aElement, nsAtom* aAttr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isExport = aAttr == nsGkAtoms::exportparts;
+  return fb_gfx_rstm5_attr_requires_subtree(
+             isExport ? 1 : 0,
+             isExport && aElement.GetShadowRoot() ? 1 : 0,
+             aAttr == nsGkAtoms::lang ? 1 : 0) != 0;
+#else
   if (aAttr == nsGkAtoms::exportparts) {
     // TODO(emilio, bug 1598094): Maybe finer-grained invalidation for
     // exportparts attribute changes?
     return !!aElement.GetShadowRoot();
   }
   return aAttr == nsGkAtoms::lang;
+#endif
 }
 
 void RestyleManager::AttributeChanged(Element* aElement, int32_t aNameSpaceID,

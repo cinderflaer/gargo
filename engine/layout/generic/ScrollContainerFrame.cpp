@@ -1058,6 +1058,14 @@ void ScrollContainerFrame::ReflowScrolledFrame(ScrollReflowInput& aState,
 
 bool ScrollContainerFrame::GuessHScrollbarNeeded(
     const ScrollReflowInput& aState) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_scrl5_guess_h_scrollbar(
+             static_cast<int32_t>(aState.mHScrollbar),
+             static_cast<int32_t>(ShowScrollbar::Auto),
+             static_cast<int32_t>(ShowScrollbar::Always),
+             mHasHorizontalScrollbar ? 1 : 0,
+             mOnlyNeedHScrollbarToScrollVVInsideLV ? 1 : 0) != 0;
+#else
   if (aState.mHScrollbar != ShowScrollbar::Auto) {
     // no guessing required
     return aState.mHScrollbar == ShowScrollbar::Always;
@@ -1067,6 +1075,7 @@ bool ScrollContainerFrame::GuessHScrollbarNeeded(
   // visual viewport inside the layout viewport because they take up no layout
   // space.
   return mHasHorizontalScrollbar && !mOnlyNeedHScrollbarToScrollVVInsideLV;
+#endif
 }
 
 bool ScrollContainerFrame::GuessVScrollbarNeeded(
@@ -7346,12 +7355,18 @@ bool ScrollContainerFrame::GetBorderRadii(const nsSize& aFrameSize,
 
 static nscoord SnapCoord(nscoord aCoord, double aRes,
                          nscoord aAppUnitsPerPixel) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_scrl5_snap_coord(
+      StaticPrefs::layout_disable_pixel_alignment() ? 1 : 0, aCoord, aRes,
+      aAppUnitsPerPixel, nscoord_MIN, nscoord_MAX);
+#else
   if (StaticPrefs::layout_disable_pixel_alignment()) {
     return aCoord;
   }
   double snappedToLayerPixels = NS_round((aRes * aCoord) / aAppUnitsPerPixel);
   return NSToCoordRoundWithClamp(snappedToLayerPixels * aAppUnitsPerPixel /
                                  aRes);
+#endif
 }
 
 nsRect ScrollContainerFrame::ComputeScrolledRect(
@@ -7664,6 +7679,18 @@ bool ScrollContainerFrame::IsLastScrollUpdateAnimating() const {
 
 bool ScrollContainerFrame::IsLastScrollUpdateTriggeredByScriptAnimating()
     const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool nonEmpty = !mScrollUpdates.IsEmpty();
+  const bool byScript =
+      nonEmpty && mScrollUpdates.LastElement().WasTriggeredByScript();
+  const int32_t mode =
+      byScript ? static_cast<int32_t>(mScrollUpdates.LastElement().GetMode())
+               : 0;
+  return fb_gfx_scrl5_last_update_script_anim(
+             nonEmpty ? 1 : 0, byScript ? 1 : 0, mode,
+             static_cast<int32_t>(ScrollMode::Smooth),
+             static_cast<int32_t>(ScrollMode::SmoothMsd)) != 0;
+#else
   if (!mScrollUpdates.IsEmpty()) {
     const ScrollPositionUpdate& lastUpdate = mScrollUpdates.LastElement();
     if (lastUpdate.WasTriggeredByScript() &&
@@ -7673,6 +7700,7 @@ bool ScrollContainerFrame::IsLastScrollUpdateTriggeredByScriptAnimating()
     }
   }
   return false;
+#endif
 }
 
 EnumSet<ScrollContainerFrame::AnimationState>
@@ -8710,6 +8738,14 @@ void ScrollContainerFrame::ApzSmoothScrollTo(
 bool ScrollContainerFrame::CanApzScrollInTheseDirections(
     ScrollDirections aDirections) {
   ScrollStyles styles = GetScrollStyles();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_scrl5_can_apz_scroll(
+             aDirections.contains(ScrollDirection::eHorizontal) ? 1 : 0,
+             static_cast<int32_t>(styles.mHorizontal),
+             aDirections.contains(ScrollDirection::eVertical) ? 1 : 0,
+             static_cast<int32_t>(styles.mVertical),
+             static_cast<int32_t>(StyleOverflow::Hidden)) != 0;
+#else
   if (aDirections.contains(ScrollDirection::eHorizontal) &&
       styles.mHorizontal == StyleOverflow::Hidden) {
     return false;
@@ -8719,6 +8755,7 @@ bool ScrollContainerFrame::CanApzScrollInTheseDirections(
     return false;
   }
   return true;
+#endif
 }
 
 bool ScrollContainerFrame::SmoothScrollVisual(

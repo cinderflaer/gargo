@@ -878,9 +878,16 @@ static uint16_t F32ToF16(float aValue) {
 }
 
 bool nsJXLDecoder::MustUnpremultiplyJxlrsOutput() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_jxld5_must_unpremult_jxlrs(
+             mSourcePremultiplied ? 1 : 0, mTransform ? 1 : 0,
+             static_cast<uint32_t>(GetSurfaceFlags()),
+             static_cast<uint32_t>(SurfaceFlags::NO_PREMULTIPLY_ALPHA)) != 0;
+#else
   const bool surfaceWantsUnpremult =
       bool(GetSurfaceFlags() & SurfaceFlags::NO_PREMULTIPLY_ALPHA);
   return mSourcePremultiplied && (mTransform || surfaceWantsUnpremult);
+#endif
 }
 
 void nsJXLDecoder::ClampAndMaybeUnpremultiplyRgba8RowForPipe(

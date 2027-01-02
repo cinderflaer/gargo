@@ -141,7 +141,14 @@ imgFrame* AnimationFrameRetainedBuffer::Get(size_t aFrame,
 }
 
 bool AnimationFrameRetainedBuffer::IsFirstFrameFinished() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool nonEmpty = !mFrames.IsEmpty();
+  return fb_gfx_afbf5_first_frame_finished(
+             nonEmpty ? 1 : 0,
+             nonEmpty && mFrames[0]->IsFinished() ? 1 : 0) != 0;
+#else
   return !mFrames.IsEmpty() && mFrames[0]->IsFinished();
+#endif
 }
 
 bool AnimationFrameRetainedBuffer::IsLastInsertedFrame(imgFrame* aFrame) const {
@@ -309,7 +316,15 @@ bool AnimationFrameDiscardingQueue::IsFirstFrameFinished() const {
 
 bool AnimationFrameDiscardingQueue::IsLastInsertedFrame(
     imgFrame* aFrame) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool nonEmpty = !mDisplay.empty();
+  return fb_gfx_afbf5_discard_is_last_inserted(
+             nonEmpty ? 1 : 0,
+             nonEmpty ? reinterpret_cast<uintptr_t>(mDisplay.back().get()) : 0,
+             reinterpret_cast<uintptr_t>(aFrame)) != 0;
+#else
   return !mDisplay.empty() && mDisplay.back().get() == aFrame;
+#endif
 }
 
 void AnimationFrameDiscardingQueue::AddSizeOfExcludingThis(

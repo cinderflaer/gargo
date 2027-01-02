@@ -400,7 +400,13 @@ bool gfxFontEntry::GetSVGGlyphExtents(DrawTarget* aDrawTarget,
   MOZ_ASSERT(mUnitsPerEm >= kMinUPEM && mUnitsPerEm <= kMaxUPEM,
              "font has invalid unitsPerEm");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const double svgScale = fb_gfx_gfnt5_svg_glyph_scale(
+      aSize, static_cast<uint32_t>(mUnitsPerEm));
+  gfxMatrix svgToApp(svgScale, 0, 0, svgScale, 0, 0);
+#else
   gfxMatrix svgToApp(aSize / mUnitsPerEm, 0, 0, aSize / mUnitsPerEm, 0, 0);
+#endif
   return GetSVGGlyphs()->GetGlyphExtents(aGlyphId, svgToApp, aResult);
 }
 

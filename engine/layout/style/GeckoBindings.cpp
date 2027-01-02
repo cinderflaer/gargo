@@ -756,7 +756,13 @@ bool Gecko_IsDocumentBody(const Element* aElement) {
 
 bool Gecko_IsDarkColorScheme(const Document* aDoc,
                              const StyleColorSchemeFlags* aStyle) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gkbd5_is_dark_scheme(
+             static_cast<int32_t>(LookAndFeel::ColorSchemeForStyle(*aDoc, *aStyle)),
+             static_cast<int32_t>(ColorScheme::Dark)) != 0;
+#else
   return LookAndFeel::ColorSchemeForStyle(*aDoc, *aStyle) == ColorScheme::Dark;
+#endif
 }
 
 nscolor Gecko_ComputeSystemColor(StyleSystemColor aColor, const Document* aDoc,
@@ -1008,9 +1014,20 @@ bool Gecko_AttrIncludes(const nsAttrValue* aValue, const nsAtom* aStr,
 
 bool Gecko_AttrHasSubstring(const nsAttrValue* aValue, const nsAtom* aStr,
                             bool aIgnoreCase) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isEmpty = aStr == nsGkAtoms::_empty;
+  return fb_gfx_gkbd5_attr_has_non_empty(
+             isEmpty ? 1 : 0,
+             !isEmpty && aValue->HasSubstring(
+                             nsDependentAtomString(aStr),
+                             aIgnoreCase ? eIgnoreCase : eCaseMatters)
+                 ? 1
+                 : 0) != 0;
+#else
   return aStr != nsGkAtoms::_empty &&
          aValue->HasSubstring(nsDependentAtomString(aStr),
                               aIgnoreCase ? eIgnoreCase : eCaseMatters);
+#endif
 }
 
 bool Gecko_AttrHasPrefix(const nsAttrValue* aValue, const nsAtom* aStr,

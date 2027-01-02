@@ -491,10 +491,24 @@ already_AddRefed<ScaledFont> UnscaledFontFontconfig::CreateScaledFontFromWRFont(
 
 bool ScaledFontFontconfig::HasVariationSettings() {
   // Check if the FT face has been cloned.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasFace = mFace != nullptr;
+  const uint64_t flags = hasFace ? static_cast<uint64_t>(mFace->GetFace()->face_flags) : 0;
+  const uint64_t unscaledPtr =
+      (hasFace && (flags & FT_FACE_FLAG_MULTIPLE_MASTERS))
+          ? reinterpret_cast<uintptr_t>(
+                static_cast<UnscaledFontFontconfig*>(mUnscaledFont.get())->GetFace())
+          : 0;
+  return fb_gfx_sffc5_has_variation_settings(
+             hasFace ? 1 : 0, flags,
+             static_cast<uint64_t>(FT_FACE_FLAG_MULTIPLE_MASTERS),
+             reinterpret_cast<uintptr_t>(mFace), unscaledPtr) != 0;
+#else
   return mFace &&
          mFace->GetFace()->face_flags & FT_FACE_FLAG_MULTIPLE_MASTERS &&
          mFace != static_cast<UnscaledFontFontconfig*>(mUnscaledFont.get())
                       ->GetFace();
+#endif
 }
 
 bool UnscaledFontFontconfig::ValidateFontDescriptor(const uint8_t* aName,

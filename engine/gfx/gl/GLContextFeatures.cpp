@@ -608,6 +608,15 @@ static bool IsFeaturePartOfProfileVersion(GLFeature feature,
 }
 
 bool GLContext::IsFeatureProvidedByCoreSymbols(GLFeature feature) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool inVer = IsFeaturePartOfProfileVersion(feature, mProfile, mVersion);
+  return fb_gfx_glcf5_feature_in_core_syms(
+             inVer ? 1 : 0,
+             !inVer && IsExtensionSupported(
+                           GetFeatureInfo(feature).mARBExtensionWithoutARBSuffix)
+                 ? 1
+                 : 0) != 0;
+#else
   if (IsFeaturePartOfProfileVersion(feature, mProfile, mVersion)) return true;
 
   if (IsExtensionSupported(
@@ -615,6 +624,7 @@ bool GLContext::IsFeatureProvidedByCoreSymbols(GLFeature feature) {
     return true;
 
   return false;
+#endif
 }
 
 const char* GLContext::GetFeatureName(GLFeature feature) {

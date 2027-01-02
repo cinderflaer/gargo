@@ -583,10 +583,20 @@ layers::AsyncImagePipelineOps* WebRenderAPI::GetPendingAsyncImagePipelineOps(
 }
 
 bool WebRenderAPI::HasPendingAsyncImageWork() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasTex = mPendingRemoteTextureInfoList != nullptr;
+  const bool texNonEmpty =
+      hasTex && !mPendingRemoteTextureInfoList->mList.empty();
+  const bool hasOps = !texNonEmpty && mPendingAsyncImagePipelineOps != nullptr;
+  return fb_gfx_wrapi5_has_pending_async_img(
+             hasTex ? 1 : 0, texNonEmpty ? 1 : 0, hasOps ? 1 : 0,
+             hasOps && !mPendingAsyncImagePipelineOps->mList.empty() ? 1 : 0) != 0;
+#else
   return (mPendingRemoteTextureInfoList &&
           !mPendingRemoteTextureInfoList->mList.empty()) ||
          (mPendingAsyncImagePipelineOps &&
           !mPendingAsyncImagePipelineOps->mList.empty());
+#endif
 }
 
 bool WebRenderAPI::CheckIsRemoteTextureReady(

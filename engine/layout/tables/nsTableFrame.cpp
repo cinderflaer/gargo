@@ -3149,7 +3149,12 @@ nscoord nsTableFrame::GetColSpacing(int32_t aStartColIndex,
                "End index must not be less than start index");
   // Only one possible value so just multiply it out. Tables where index
   // matters will override this function
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_tblf5_col_spacing_span(GetColSpacing(), aStartColIndex,
+                                       aEndColIndex);
+#else
   return GetColSpacing() * (aEndColIndex - aStartColIndex);
+#endif
 }
 
 nscoord nsTableFrame::GetRowSpacing() {

@@ -118,11 +118,18 @@ void DashedCornerFinder::DetermineType(Float aBorderWidthH,
 }
 
 bool DashedCornerFinder::HasMore(void) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_dshc5_has_more(
+             mHasZeroBorderWidth ? 1 : 0, static_cast<uint64_t>(mI),
+             static_cast<uint64_t>(mMaxCount), mHasMore ? 1 : 0,
+             static_cast<uint64_t>(mCount)) != 0;
+#else
   if (mHasZeroBorderWidth) {
     return mI < mMaxCount && mHasMore;
   }
 
   return mI < mCount;
+#endif
 }
 
 DashedCornerFinder::Result DashedCornerFinder::Next(void) {

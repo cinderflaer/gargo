@@ -696,6 +696,19 @@ Maybe<nscoord> nsBlockFrame::GetNaturalBaselineBOffset(
 
 nscoord nsBlockFrame::GetCaretBaseline() const {
   const auto wm = GetWritingMode();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasLines = !mLines.empty();
+  ConstLineIterator line = hasLines ? LinesBegin() : ConstLineIterator();
+  const bool nonEmpty = hasLines && !line->IsEmpty();
+  const bool isBlock = nonEmpty && line->IsBlock();
+  return fb_gfx_blkf5_caret_baseline(
+      hasLines ? 1 : 0, nonEmpty ? 1 : 0, isBlock ? 1 : 0,
+      isBlock ? GetLogicalUsedBorderAndPadding(wm).BStart(wm) : 0,
+      isBlock ? line->mFirstChild->GetCaretBaseline() : 0,
+      (nonEmpty && !isBlock) ? line->BStart() : 0,
+      (nonEmpty && !isBlock) ? line->GetLogicalAscent() : 0,
+      nonEmpty ? 0 : GetFontMetricsDerivedCaretBaseline());
+#else
   if (!mLines.empty()) {
     ConstLineIterator line = LinesBegin();
     if (!line->IsEmpty()) {
@@ -707,6 +720,7 @@ nscoord nsBlockFrame::GetCaretBaseline() const {
     }
   }
   return GetFontMetricsDerivedCaretBaseline();
+#endif
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -7537,6 +7551,19 @@ void nsBlockFrame::RemoveFrame(DestroyContext& aContext, ChildListID aListID,
 
 static bool ShouldPutNextSiblingOnNewLine(nsIFrame* aLastFrame) {
   LayoutFrameType type = aLastFrame->Type();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isText = type == LayoutFrameType::Text;
+  const bool needsFix =
+      isText && aLastFrame->HasAnyStateBits(TEXT_OFFSETS_NEED_FIXING);
+  return fb_gfx_blkf5_should_break_after_last(
+             static_cast<int32_t>(type),
+             static_cast<int32_t>(LayoutFrameType::Br),
+             static_cast<int32_t>(LayoutFrameType::Text),
+             needsFix ? 1 : 0,
+             (isText && !needsFix && aLastFrame->HasSignificantTerminalNewline())
+                 ? 1
+                 : 0) != 0;
+#else
   if (type == LayoutFrameType::Br) {
     return true;
   }
@@ -7546,6 +7573,7 @@ static bool ShouldPutNextSiblingOnNewLine(nsIFrame* aLastFrame) {
     return aLastFrame->HasSignificantTerminalNewline();
   }
   return false;
+#endif
 }
 
 void nsBlockFrame::AddFrames(nsFrameList&& aFrameList, nsIFrame* aPrevSibling,

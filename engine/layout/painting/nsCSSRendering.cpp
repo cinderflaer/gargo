@@ -1504,15 +1504,19 @@ void nsCSSRendering::PresShellChanged() {
 bool nsCSSRendering::HasBoxShadowNativeTheme(nsIFrame* aFrame,
                                              bool& aMaybeHasBorderRadius) {
   nsITheme::Transparency transparency;
-  if (aFrame->IsThemed(&transparency)) {
-    aMaybeHasBorderRadius = false;
-    // For opaque (rectangular) theme widgets we can take the generic
-    // border-box path with border-radius disabled.
+  const bool themed = aFrame->IsThemed(&transparency);
+  aMaybeHasBorderRadius = !themed;
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cssr5_has_box_shadow_native(
+             themed ? 1 : 0,
+             themed ? static_cast<int32_t>(transparency) : 0,
+             static_cast<int32_t>(nsITheme::eOpaque)) != 0;
+#else
+  if (themed) {
     return transparency != nsITheme::eOpaque;
   }
-
-  aMaybeHasBorderRadius = true;
   return false;
+#endif
 }
 
 gfx::sRGBColor nsCSSRendering::GetShadowColor(const StyleSimpleShadow& aShadow,

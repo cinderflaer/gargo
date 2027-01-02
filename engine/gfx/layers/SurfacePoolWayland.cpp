@@ -380,11 +380,21 @@ void SurfacePoolHandleWayland::ReturnBufferToPool(
 bool SurfacePoolHandleWayland::IsBufferInUse(
     WaylandBuffer* aBuffer,
     const widget::WaylandSurfaceLock* aWaylandSurfaceLock) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasLock = aWaylandSurfaceLock != nullptr;
+  auto* surface = hasLock ? nullptr : aBuffer->GetSurface();
+  return fb_gfx_spwy5_buffer_in_use(
+             hasLock ? 1 : 0,
+             hasLock && aBuffer->IsAttached(*aWaylandSurfaceLock) ? 1 : 0,
+             surface ? 1 : 0,
+             surface && surface->IsGlobalRefSet() ? 1 : 0) != 0;
+#else
   if (aWaylandSurfaceLock) {
     return aBuffer->IsAttached(*aWaylandSurfaceLock);
   }
   auto* surface = aBuffer->GetSurface();
   return surface && surface->IsGlobalRefSet();
+#endif
 }
 
 Maybe<GLuint> SurfacePoolHandleWayland::GetFramebufferForBuffer(

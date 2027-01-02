@@ -1134,7 +1134,13 @@ void nsMathMLmoFrame::DidSetComputedStyle(ComputedStyle* aOldStyle) {
 }
 
 nscoord nsMathMLmoFrame::ItalicCorrection() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool useChar = UseMathMLChar();
+  return fb_gfx_mmlm5_italic_correction(
+      useChar ? 1 : 0, useChar ? mMathMLChar.ItalicCorrection() : 0);
+#else
   return UseMathMLChar() ? mMathMLChar.ItalicCorrection() : 0;
+#endif
 }
 
 nscoord nsMathMLmoFrame::FixInterFrameSpacing(ReflowOutput& aDesiredSize) {

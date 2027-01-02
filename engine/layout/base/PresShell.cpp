@@ -11316,8 +11316,17 @@ bool PresShell::AddRefreshObserver(nsARefreshObserver* aObserver,
 bool PresShell::RemoveRefreshObserver(nsARefreshObserver* aObserver,
                                       FlushType aFlushType) {
   nsPresContext* presContext = GetPresContext();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_prsh5_remove_refresh_observer_ok(
+             presContext ? 1 : 0,
+             presContext && presContext->RefreshDriver()->RemoveRefreshObserver(
+                                aObserver, aFlushType)
+                 ? 1
+                 : 0) != 0;
+#else
   return presContext && presContext->RefreshDriver()->RemoveRefreshObserver(
                             aObserver, aFlushType);
+#endif
 }
 
 bool PresShell::AddPostRefreshObserver(nsAPostRefreshObserver* aObserver) {
