@@ -47,6 +47,10 @@
 #include "nsURLHelper.h"
 #include "prio.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #if defined(XP_WIN)
 #  include "WinUtils.h"
 #  include "nsILocalFileWin.h"
@@ -316,6 +320,18 @@ void ExtensionStreamGetter::OnStream(already_AddRefed<nsIInputStream> aStream) {
   // until we pass it on to AsyncRead.
   nsCOMPtr<nsIStreamListener> listener = std::move(mListener);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_net_exph_stream_action(mCanceled ? 1u : 0u, stream ? 1u : 0u)) {
+    case 1u:
+      CancelRequest(listener, channel, mStatus);
+      return;
+    case 2u:
+      CancelRequest(listener, channel, NS_ERROR_FILE_ACCESS_DENIED);
+      return;
+    default:
+      break;
+  }
+#else
   if (mCanceled) {
     // The channel that has created this stream getter has been canceled.
     CancelRequest(listener, channel, mStatus);
@@ -327,6 +343,7 @@ void ExtensionStreamGetter::OnStream(already_AddRefed<nsIInputStream> aStream) {
     CancelRequest(listener, channel, NS_ERROR_FILE_ACCESS_DENIED);
     return;
   }
+#endif
 
   nsCOMPtr<nsIInputStreamPump> pump;
   nsresult rv = NS_NewInputStreamPump(getter_AddRefs(pump), stream.forget(), 0,
@@ -357,6 +374,18 @@ void ExtensionStreamGetter::OnFD(const FileDescriptor& aFD) {
   // until we pass it on to AsyncOpen.
   nsCOMPtr<nsIStreamListener> listener = std::move(mListener);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_net_exph_fd_action(mCanceled ? 1u : 0u, aFD.IsValid() ? 1u : 0u)) {
+    case 1u:
+      CancelRequest(listener, channel, mStatus);
+      return;
+    case 2u:
+      CancelRequest(listener, channel, NS_ERROR_FILE_ACCESS_DENIED);
+      return;
+    default:
+      break;
+  }
+#else
   if (mCanceled) {
     // The channel that has created this stream getter has been canceled.
     CancelRequest(listener, channel, mStatus);
@@ -368,6 +397,7 @@ void ExtensionStreamGetter::OnFD(const FileDescriptor& aFD) {
     CancelRequest(listener, channel, NS_ERROR_FILE_ACCESS_DENIED);
     return;
   }
+#endif
 
   RefPtr<FileDescriptorFile> fdFile = new FileDescriptorFile(aFD, mJarFile);
   mJarChannel->SetJarFile(fdFile);
@@ -387,6 +417,30 @@ already_AddRefed<ExtensionProtocolHandler>
 ExtensionProtocolHandler::GetSingleton() {
   static StaticMutex sMutex;
   StaticMutexAutoLock lock(sMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_net_exph_need_singleton_init(sSingleton ? 1u : 0u,
+                                          NS_IsMainThread() ? 1u : 0u)) {
+    case 1u:
+      sSingleton = new ExtensionProtocolHandler();
+      ClearOnShutdown(&sSingleton);
+      break;
+    case 2u: {
+      StaticMutexAutoUnlock unlock(sMutex);
+      RefPtr<nsIRunnable> r = NS_NewRunnableFunction(
+          "ExtensionProtocolHandler::GetSingleton", []() {
+            StaticMutexAutoLock lock(sMutex);
+            if (!sSingleton) {
+              sSingleton = new ExtensionProtocolHandler();
+              ClearOnShutdown(&sSingleton);
+            }
+          });
+      SyncRunnable::DispatchToThread(GetMainThreadSerialEventTarget(), r);
+      break;
+    }
+    default:
+      break;
+  }
+#else
   if (!sSingleton) {
     if (NS_IsMainThread()) {
       sSingleton = new ExtensionProtocolHandler();
@@ -404,6 +458,7 @@ ExtensionProtocolHandler::GetSingleton() {
       SyncRunnable::DispatchToThread(GetMainThreadSerialEventTarget(), r);
     }
   }
+#endif
   return do_AddRef(sSingleton);
 }
 
@@ -621,9 +676,16 @@ Result<bool, nsresult> ExtensionProtocolHandler::AllowExternalResource(
   // resource outside of the extension dir, we make sure the extension
   // dir is within the app directory.
   bool result = MOZ_TRY(AppDirContains(aExtensionDir));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_exph_allow_ext_res(mozilla::IsPackagedBuild() ? 1u : 0u,
+                                 result ? 1u : 0u)) {
+    return false;
+  }
+#else
   if (!result) {
     return false;
   }
+#endif
 
 #  if defined(XP_MACOSX)
   // Additionally, on Mac dev builds, we make sure that the requested
@@ -758,7 +820,11 @@ Result<nsCOMPtr<nsIInputStream>, nsresult> ExtensionProtocolHandler::NewStream(
 
   bool isDirectory = false;
   MOZ_TRY(extensionDir->IsDirectory(&isDirectory));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_exph_should_check_dir(isDirectory ? 1u : 0u)) {
+#else
   if (!isDirectory) {
+#endif
     // The host should map to a directory for unpacked extensions
     return Err(NS_ERROR_FILE_NOT_DIRECTORY);
   }

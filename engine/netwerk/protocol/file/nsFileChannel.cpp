@@ -38,6 +38,10 @@
 #include "mozilla/Components.h"
 #include "mozilla/TaskQueue.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 using namespace mozilla::net;
 
@@ -102,12 +106,20 @@ void nsFileCopyEvent::DoCopy() {
     rv = mInterruptStatus;
     if (NS_FAILED(rv)) break;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t num = fb_net_fch_copy_chunk(len, chunk);
+#else
     int32_t num = std::min((int32_t)len, chunk);
+#endif
 
     uint32_t result;
     rv = mSource->ReadSegments(NS_CopySegmentToStream, mDest, num, &result);
     if (NS_FAILED(rv)) break;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_net_fch_copy_full(result, num)) {
+#else
     if (result != (uint32_t)num) {
+#endif
       // stopped prematurely (out of disk space)
       rv = NS_ERROR_FILE_NO_DEVICE_SPACE;
       break;
@@ -211,7 +223,13 @@ nsFileUploadContentStream::ReadSegments(nsWriteSegmentFun fun, void* closure,
   // Perform copy synchronously, and then close out the stream.
   mCopyEvent->DoCopy();
   nsresult status = mCopyEvent->Status();
+#ifdef MOZ_FIREBLOOD_GECKO
+  CloseWithStatus(static_cast<nsresult>(fb_net_fch_close_status(
+      NS_FAILED(status) ? 1u : 0u, static_cast<uint32_t>(status),
+      static_cast<uint32_t>(NS_BASE_STREAM_CLOSED))));
+#else
   CloseWithStatus(NS_FAILED(status) ? status : NS_BASE_STREAM_CLOSED);
+#endif
   return status;
 }
 
@@ -236,7 +254,13 @@ void nsFileUploadContentStream::OnCopyComplete() {
   // This method is being called to indicate that we are done copying.
   nsresult status = mCopyEvent->Status();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  CloseWithStatus(static_cast<nsresult>(fb_net_fch_close_status(
+      NS_FAILED(status) ? 1u : 0u, static_cast<uint32_t>(status),
+      static_cast<uint32_t>(NS_BASE_STREAM_CLOSED))));
+#else
   CloseWithStatus(NS_FAILED(status) ? status : NS_BASE_STREAM_CLOSED);
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -298,7 +322,13 @@ nsresult nsFileChannel::MakeFileInputStream(nsIFile* aFile,
     if (rv == NS_ERROR_FILE_NOT_FOUND) {
       CheckForBrokenChromeURL(mLoadInfo, OriginalURI());
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_fch_dir_missing_async(
+            aAsync ? 1u : 0u, static_cast<uint32_t>(rv),
+            static_cast<uint32_t>(NS_ERROR_FILE_NOT_FOUND))) {
+#else
     if (aAsync && (NS_ERROR_FILE_NOT_FOUND == rv)) {
+#endif
       // We don't return "Not Found" errors here. Since we could not find
       // the file, it's not a directory anyway.
       isDir = false;
@@ -318,8 +348,15 @@ nsresult nsFileChannel::MakeFileInputStream(nsIFile* aFile,
   // Use file extension to infer content type. If that fails, let the unknown
   // content type sniffer figure it out, rather than honoring any type hint.
   nsCOMPtr<nsIMIMEService> mime = do_GetService("@mozilla.org/mime;1");
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool mimeFailed =
+      mime && NS_FAILED(mime->GetTypeFromFile(aFile, aContentType));
+  if (fb_net_fch_mime_missing(mime ? 1u : 0u, mimeFailed ? 1u : 0u,
+                              aContentType.IsEmpty() ? 1u : 0u)) {
+#else
   if (!mime || NS_FAILED(mime->GetTypeFromFile(aFile, aContentType)) ||
       aContentType.IsEmpty()) {
+#endif
     aContentType.AssignLiteral(UNKNOWN_CONTENT_TYPE);
   }
   return NS_OK;

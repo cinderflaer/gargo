@@ -26,6 +26,10 @@
 #include "nsProxyRelease.h"
 #include "nsSocketTransportService2.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla::net {
 
 LazyLogModule webTransportLog("nsWebTransport");
@@ -48,9 +52,19 @@ WebTransportSessionProxy::~WebTransportSessionProxy() {
   }
 
   MutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wtsp_dtor_should_skip(
+          static_cast<uint32_t>(mState),
+          static_cast<uint32_t>(
+              WebTransportSessionProxyState::NEGOTIATING_SUCCEEDED),
+          static_cast<uint32_t>(WebTransportSessionProxyState::ACTIVE),
+          static_cast<uint32_t>(
+              WebTransportSessionProxyState::SESSION_CLOSE_PENDING))) {
+#else
   if ((mState != WebTransportSessionProxyState::NEGOTIATING_SUCCEEDED) &&
       (mState != WebTransportSessionProxyState::ACTIVE) &&
       (mState != WebTransportSessionProxyState::SESSION_CLOSE_PENDING)) {
+#endif
     return;
   }
 
@@ -165,8 +179,14 @@ nsresult WebTransportSessionProxy::AsyncConnectWithClient(
     ChangeState(WebTransportSessionProxyState::NEGOTIATING);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wtsp_h2_disabled(
+          aVersion == nsIWebTransport::HTTPVersion::h2 ? 1u : 0u,
+          StaticPrefs::network_webtransport_http2_enabled() ? 1u : 0u)) {
+#else
   if (aVersion == nsIWebTransport::HTTPVersion::h2 &&
       !StaticPrefs::network_webtransport_http2_enabled()) {
+#endif
     LOG(("WebTransport over HTTP/2 is disabled"));
     return NS_ERROR_NOT_AVAILABLE;
   }
@@ -225,7 +245,11 @@ nsresult WebTransportSessionProxy::AsyncConnectWithClient(
       // content process from injecting malformed header values.
       for (size_t j = 0; j < protocol.Length(); j++) {
         unsigned char c = static_cast<unsigned char>(protocol[j]);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (!fb_net_wtsp_sf_char_valid(c)) {
+#else
         if (c < 0x20 || c > 0x7E) {
+#endif
           return NS_ERROR_INVALID_ARG;
         }
       }
@@ -303,7 +327,13 @@ WebTransportSessionProxy::RetargetTo(nsIEventTarget* aTarget) {
     MutexAutoLock lock(mMutex);
     LOG(("WebTransportSessionProxy::RetargetTo mState=%d", mState));
     // Once connecting, events may already be on their way to the old target.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_net_wtsp_can_retarget(
+            static_cast<uint32_t>(mState),
+            static_cast<uint32_t>(WebTransportSessionProxyState::INIT))) {
+#else
     if (mState != WebTransportSessionProxyState::INIT) {
+#endif
       return NS_ERROR_UNEXPECTED;
     }
 
@@ -330,8 +360,15 @@ WebTransportSessionProxy::ExportKeyingMaterial(
   RefPtr<WebTransportSessionBase> session;
   {
     MutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_net_wtsp_is_active_with_session(
+            static_cast<uint32_t>(mState),
+            static_cast<uint32_t>(WebTransportSessionProxyState::ACTIVE),
+            mWebTransportSession ? 1u : 0u)) {
+#else
     if (mState != WebTransportSessionProxyState::ACTIVE ||
         !mWebTransportSession) {
+#endif
       return NS_ERROR_NOT_CONNECTED;
     }
     session = mWebTransportSession;
@@ -349,8 +386,15 @@ bool WebTransportSessionProxy::CloseSessionAndGetStats(
   RefPtr<WebTransportSessionBase> session;
   {
     MutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_net_wtsp_is_active_with_session(
+            static_cast<uint32_t>(mState),
+            static_cast<uint32_t>(WebTransportSessionProxyState::ACTIVE),
+            mWebTransportSession ? 1u : 0u)) {
+#else
     if (mState != WebTransportSessionProxyState::ACTIVE ||
         !mWebTransportSession) {
+#endif
       return false;
     }
     session = mWebTransportSession;
@@ -369,8 +413,15 @@ bool WebTransportSessionProxy::GetDatagramQueueCapacity(
   RefPtr<WebTransportSessionBase> session;
   {
     MutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_net_wtsp_is_active_with_session(
+            static_cast<uint32_t>(mState),
+            static_cast<uint32_t>(WebTransportSessionProxyState::ACTIVE),
+            mWebTransportSession ? 1u : 0u)) {
+#else
     if (mState != WebTransportSessionProxyState::ACTIVE ||
         !mWebTransportSession) {
+#endif
       return false;
     }
     session = mWebTransportSession;
@@ -387,8 +438,15 @@ bool WebTransportSessionProxy::GetDatagramSessionStats(uint64_t* aSent,
   RefPtr<WebTransportSessionBase> session;
   {
     MutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_net_wtsp_is_active_with_session(
+            static_cast<uint32_t>(mState),
+            static_cast<uint32_t>(WebTransportSessionProxyState::ACTIVE),
+            mWebTransportSession ? 1u : 0u)) {
+#else
     if (mState != WebTransportSessionProxyState::ACTIVE ||
         !mWebTransportSession) {
+#endif
       return false;
     }
     session = mWebTransportSession;
@@ -402,8 +460,15 @@ void WebTransportSessionProxy::RequestOutgoingDatagramProgress() {
   RefPtr<WebTransportSessionBase> session;
   {
     MutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_net_wtsp_is_active_with_session(
+            static_cast<uint32_t>(mState),
+            static_cast<uint32_t>(WebTransportSessionProxyState::ACTIVE),
+            mWebTransportSession ? 1u : 0u)) {
+#else
     if (mState != WebTransportSessionProxyState::ACTIVE ||
         !mWebTransportSession) {
+#endif
       return;
     }
     session = mWebTransportSession;
@@ -420,6 +485,34 @@ WebTransportSessionProxy::GetStats() {
   {
     MutexAutoLock lock(mMutex);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    switch (fb_net_wtsp_stats_mode(
+        mStopRequestCalled ? 1u : 0u, static_cast<uint32_t>(mState),
+        static_cast<uint32_t>(WebTransportSessionProxyState::DONE),
+        static_cast<uint32_t>(WebTransportSessionProxyState::ACTIVE),
+        mHasCachedStats ? 1u : 0u, mWebTransportSession ? 1u : 0u)) {
+      case 0u:
+        LOG(("WebTransportSessionProxy::GetStats queuing - not ready yet"));
+        mPendingEvents.AppendElement([self = RefPtr{this}]() {
+          if (NS_FAILED(self->GetStats())) {
+            (void)self->OnStatsAvailable(nullptr);
+          }
+        });
+        return NS_OK;
+      case 1u:
+        LOG(
+            ("WebTransportSessionProxy::GetStats using cached stats - "
+             "connection closed"));
+        useCachedStats = true;
+        cachedStats = mCachedStats;
+        break;
+      case 2u:
+        session = mWebTransportSession;
+        break;
+      default:
+        return NS_ERROR_NOT_AVAILABLE;
+    }
+#else
     if (!mStopRequestCalled) {
       LOG(("WebTransportSessionProxy::GetStats queuing - not ready yet"));
       // Pending events run on the socket thread once the session is ready. If
@@ -452,6 +545,7 @@ WebTransportSessionProxy::GetStats() {
     } else {
       session = mWebTransportSession;
     }
+#endif
   }
 
   // If we're using cached stats, call OnStatsAvailable directly
@@ -496,9 +590,17 @@ WebTransportSessionProxy::RegisterSendGroup(uint64_t aGroupId) {
   RefPtr<WebTransportSessionBase> session;
   {
     MutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_wtsp_can_queue_sendgroup(
+            mWebTransportSession ? 1u : 0u, static_cast<uint32_t>(mState),
+            static_cast<uint32_t>(WebTransportSessionProxyState::INIT),
+            static_cast<uint32_t>(
+                WebTransportSessionProxyState::NEGOTIATING))) {
+#else
     if (!mWebTransportSession &&
         (mState == WebTransportSessionProxyState::INIT ||
          mState == WebTransportSessionProxyState::NEGOTIATING)) {
+#endif
       // Content can create a send group before ready resolves;
       // OnSessionReadyInternal() registers it once the session comes up.
       mPendingSendGroups.AppendElement(aGroupId);
@@ -534,8 +636,15 @@ WebTransportSessionProxy::SetAnticipatedConcurrentIncomingUnidirectionalStreams(
     // before ready resolves, and OnSessionReadyInternal() applies whatever
     // is stored here once the session comes up.
     mAnticipatedConcurrentIncomingUnidirectionalStreams = aValue;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_net_wtsp_is_active_with_session(
+            static_cast<uint32_t>(mState),
+            static_cast<uint32_t>(WebTransportSessionProxyState::ACTIVE),
+            mWebTransportSession ? 1u : 0u)) {
+#else
     if (mState != WebTransportSessionProxyState::ACTIVE ||
         !mWebTransportSession) {
+#endif
       return NS_OK;
     }
     session = mWebTransportSession;
@@ -573,8 +682,15 @@ WebTransportSessionProxy::SetAnticipatedConcurrentIncomingBidirectionalStreams(
     MutexAutoLock lock(mMutex);
     // See the unidirectional setter above.
     mAnticipatedConcurrentIncomingBidirectionalStreams = aValue;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_net_wtsp_is_active_with_session(
+            static_cast<uint32_t>(mState),
+            static_cast<uint32_t>(WebTransportSessionProxyState::ACTIVE),
+            mWebTransportSession ? 1u : 0u)) {
+#else
     if (mState != WebTransportSessionProxyState::ACTIVE ||
         !mWebTransportSession) {
+#endif
       return NS_OK;
     }
     session = mWebTransportSession;
@@ -604,6 +720,53 @@ WebTransportSessionProxy::CloseSession(uint32_t status,
   mListener = nullptr;
   mPendingEvents.Clear();
   mServerCertHashes.Clear();
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_net_wtsp_close_action(
+      static_cast<uint32_t>(mState),
+      static_cast<uint32_t>(WebTransportSessionProxyState::INIT),
+      static_cast<uint32_t>(WebTransportSessionProxyState::DONE),
+      static_cast<uint32_t>(WebTransportSessionProxyState::NEGOTIATING),
+      static_cast<uint32_t>(
+          WebTransportSessionProxyState::NEGOTIATING_SUCCEEDED),
+      static_cast<uint32_t>(WebTransportSessionProxyState::ACTIVE),
+      static_cast<uint32_t>(
+          WebTransportSessionProxyState::CLOSE_CALLBACK_PENDING))) {
+    case 1u:
+      return NS_ERROR_NOT_INITIALIZED;
+    case 2u: {
+      nsCOMPtr<nsIChannel> channel = mChannel;
+      mChannel = nullptr;
+      ChangeState(WebTransportSessionProxyState::DONE);
+      NS_DispatchToMainThread(
+          NS_NewRunnableFunction("WebTransportSessionProxy::CancelChannel",
+                                 [channel = std::move(channel)]() {
+                                   channel->Cancel(NS_ERROR_ABORT);
+                                 }));
+      break;
+    }
+    case 3u: {
+      nsCOMPtr<nsIChannel> channel = mChannel;
+      mChannel = nullptr;
+      ChangeState(WebTransportSessionProxyState::SESSION_CLOSE_PENDING);
+      NS_DispatchToMainThread(
+          NS_NewRunnableFunction("WebTransportSessionProxy::CancelChannel",
+                                 [channel = std::move(channel)]() {
+                                   channel->Cancel(NS_ERROR_ABORT);
+                                 }));
+      CloseSessionInternal();
+      break;
+    }
+    case 4u:
+      ChangeState(WebTransportSessionProxyState::SESSION_CLOSE_PENDING);
+      CloseSessionInternal();
+      break;
+    case 5u:
+      ChangeState(WebTransportSessionProxyState::DONE);
+      break;
+    default:
+      break;
+  }
+#else
   switch (mState) {
     case WebTransportSessionProxyState::INIT:
     case WebTransportSessionProxyState::DONE:
@@ -641,6 +804,7 @@ WebTransportSessionProxy::CloseSession(uint32_t status,
     case SESSION_CLOSE_PENDING:
       break;
   }
+#endif
   return NS_OK;
 }
 
@@ -923,8 +1087,15 @@ WebTransportSessionProxy::SendDatagramAt(const nsTArray<uint8_t>& aData,
   RefPtr<WebTransportSessionBase> session;
   {
     MutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_net_wtsp_is_active_with_session(
+            static_cast<uint32_t>(mState),
+            static_cast<uint32_t>(WebTransportSessionProxyState::ACTIVE),
+            mWebTransportSession ? 1u : 0u)) {
+#else
     if (mState != WebTransportSessionProxyState::ACTIVE ||
         !mWebTransportSession) {
+#endif
       return NS_ERROR_NOT_AVAILABLE;
     }
     session = mWebTransportSession;
@@ -960,8 +1131,15 @@ WebTransportSessionProxy::GetMaxDatagramSize() {
   RefPtr<WebTransportSessionBase> session;
   {
     MutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_net_wtsp_is_active_with_session(
+            static_cast<uint32_t>(mState),
+            static_cast<uint32_t>(WebTransportSessionProxyState::ACTIVE),
+            mWebTransportSession ? 1u : 0u)) {
+#else
     if (mState != WebTransportSessionProxyState::ACTIVE ||
         !mWebTransportSession) {
+#endif
       return NS_ERROR_NOT_AVAILABLE;
     }
     session = mWebTransportSession;
@@ -999,8 +1177,15 @@ WebTransportSessionProxy::SetDatagramMaxBufferedDatagrams(
   RefPtr<WebTransportSessionBase> session;
   {
     MutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_net_wtsp_is_active_with_session(
+            static_cast<uint32_t>(mState),
+            static_cast<uint32_t>(WebTransportSessionProxyState::ACTIVE),
+            mWebTransportSession ? 1u : 0u)) {
+#else
     if (mState != WebTransportSessionProxyState::ACTIVE ||
         !mWebTransportSession) {
+#endif
       return NS_ERROR_NOT_AVAILABLE;
     }
     session = mWebTransportSession;
@@ -1032,8 +1217,15 @@ WebTransportSessionProxy::SetDatagramMaxAge(double aMaxAge) {
   RefPtr<WebTransportSessionBase> session;
   {
     MutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_net_wtsp_is_active_with_session(
+            static_cast<uint32_t>(mState),
+            static_cast<uint32_t>(WebTransportSessionProxyState::ACTIVE),
+            mWebTransportSession ? 1u : 0u)) {
+#else
     if (mState != WebTransportSessionProxyState::ACTIVE ||
         !mWebTransportSession) {
+#endif
       return NS_ERROR_NOT_AVAILABLE;
     }
     session = mWebTransportSession;

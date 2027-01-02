@@ -18,6 +18,10 @@
 #include "nsNetUtil.h"
 #include "nsServiceManagerUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 NS_IMPL_ADDREF(nsViewSourceChannel)
 NS_IMPL_RELEASE(nsViewSourceChannel)
 /*
@@ -173,6 +177,23 @@ nsresult nsViewSourceChannel::UpdateLoadInfoResultPrincipalURI() {
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const uint32_t ps = fb_net_vsc_principal_state(
+        channelResultPrincipalURI ? 1u : 0u,
+        (channelResultPrincipalURI &&
+         channelResultPrincipalURI->SchemeIs("view-source"))
+            ? 1u
+            : 0u);
+    if (ps == 0u) {
+      mChannel->GetOriginalURI(getter_AddRefs(channelResultPrincipalURI));
+      return NS_OK;
+    }
+    if (ps == 1u) {
+      return NS_OK;
+    }
+  }
+#else
   if (!channelResultPrincipalURI) {
     mChannel->GetOriginalURI(getter_AddRefs(channelResultPrincipalURI));
     return NS_OK;
@@ -186,6 +207,7 @@ nsresult nsViewSourceChannel::UpdateLoadInfoResultPrincipalURI() {
     // already view-source
     return NS_OK;
   }
+#endif
 
   nsCOMPtr<nsIURI> updatedResultPrincipalURI;
   rv = BuildViewSourceURI(channelResultPrincipalURI,
@@ -361,7 +383,11 @@ nsViewSourceChannel::AsyncOpen(nsIStreamListener* aListener) {
 
   nsCOMPtr<nsILoadGroup> loadGroup;
   mChannel->GetLoadGroup(getter_AddRefs(loadGroup));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_vsc_need_add_req(loadGroup ? 1u : 0u)) {
+#else
   if (loadGroup) {
+#endif
     loadGroup->AddRequest(static_cast<nsIViewSourceChannel*>(this), nullptr);
   }
 
@@ -400,7 +426,13 @@ nsViewSourceChannel::GetLoadFlags(uint32_t* aLoadFlags) {
   // This should actually be just LOAD_DOCUMENT_URI but the win32 compiler
   // fails to deal due to amiguous inheritance.  nsIChannel::LOAD_DOCUMENT_URI
   // also fails; the Win32 compiler thinks that's supposed to be a method.
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aLoadFlags = fb_net_vsc_or_doc_flag(
+      *aLoadFlags, mIsDocument ? 1u : 0u,
+      static_cast<uint32_t>(::nsIChannel::LOAD_DOCUMENT_URI));
+#else
   if (mIsDocument) *aLoadFlags |= ::nsIChannel::LOAD_DOCUMENT_URI;
+#endif
 
   return rv;
 }
@@ -417,7 +449,14 @@ nsViewSourceChannel::SetLoadFlags(uint32_t aLoadFlags) {
   // the win32 compiler fails to deal due to amiguous inheritance.
   // nsIChannel::LOAD_DOCUMENT_URI/nsIRequest::LOAD_FROM_CACHE also fails; the
   // Win32 compiler thinks that's supposed to be a method.
+#ifdef MOZ_FIREBLOOD_GECKO
+  mIsDocument = fb_net_vsc_set_doc_flag(
+                    aLoadFlags,
+                    static_cast<uint32_t>(::nsIChannel::LOAD_DOCUMENT_URI)) !=
+                0;
+#else
   mIsDocument = (aLoadFlags & ::nsIChannel::LOAD_DOCUMENT_URI) != 0;
+#endif
 
   nsresult rv =
       mChannel->SetLoadFlags((aLoadFlags | ::nsIRequest::LOAD_FROM_CACHE) &
@@ -721,7 +760,11 @@ nsViewSourceChannel::OnStopRequest(nsIRequest* aRequest, nsresult aStatus) {
   if (mChannel) {
     nsCOMPtr<nsILoadGroup> loadGroup;
     mChannel->GetLoadGroup(getter_AddRefs(loadGroup));
-    if (loadGroup) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_vsc_need_add_req(loadGroup ? 1u : 0u)) {
+#else
+  if (loadGroup) {
+#endif
       loadGroup->RemoveRequest(static_cast<nsIViewSourceChannel*>(this),
                                nullptr, aStatus);
     }
@@ -1160,7 +1203,11 @@ nsViewSourceChannel::CompleteRedirectSetup(nsIStreamListener* aListener) {
 
   nsCOMPtr<nsILoadGroup> loadGroup;
   mChannel->GetLoadGroup(getter_AddRefs(loadGroup));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_vsc_need_add_req(loadGroup ? 1u : 0u)) {
+#else
   if (loadGroup) {
+#endif
     loadGroup->AddRequest(static_cast<nsIViewSourceChannel*>(this), nullptr);
   }
 

@@ -22017,6 +22017,189 @@ int32_t fb_sec_ev_policy_match(
     uint32_t policy_eq_cab,
     uint32_t policy_eq_entry);
 
+/* ---------- GARGO Wave 80: webtransport, viewsource, url-classifier, res, ipc, file ---------- */
+
+int32_t fb_net_wtsp_dtor_should_skip(
+    uint32_t state,
+    uint32_t neg_ok,
+    uint32_t active,
+    uint32_t close_pend);
+
+int32_t fb_net_wtsp_is_active_with_session(
+    uint32_t state,
+    uint32_t active,
+    uint32_t has_session);
+
+int32_t fb_net_wtsp_sf_char_valid(
+    uint8_t c);
+
+int32_t fb_net_wtsp_can_retarget(
+    uint32_t state,
+    uint32_t init_state);
+
+int32_t fb_net_wtsp_h2_disabled(
+    uint32_t is_h2,
+    uint32_t h2_enabled);
+
+uint32_t fb_net_wtsp_stats_mode(
+    uint32_t stop_called,
+    uint32_t state,
+    uint32_t done_state,
+    uint32_t active_state,
+    uint32_t has_cached,
+    uint32_t has_session);
+
+int32_t fb_net_wtsp_can_queue_sendgroup(
+    uint32_t has_session,
+    uint32_t state,
+    uint32_t init_state,
+    uint32_t neg_state);
+
+uint32_t fb_net_wtsp_close_action(
+    uint32_t state,
+    uint32_t init_state,
+    uint32_t done_state,
+    uint32_t neg_state,
+    uint32_t neg_ok,
+    uint32_t active,
+    uint32_t ccb_pend);
+
+int32_t fb_net_vsc_set_doc_flag(
+    uint32_t load_flags,
+    uint32_t doc_flag);
+
+uint32_t fb_net_vsc_or_doc_flag(
+    uint32_t load_flags,
+    uint32_t is_doc,
+    uint32_t doc_flag);
+
+uint32_t fb_net_vsc_principal_state(
+    uint32_t has_uri,
+    uint32_t is_vs_scheme);
+
+int32_t fb_net_vsc_need_add_req(
+    uint32_t has_lg);
+
+int32_t fb_net_aucc_should_lookup(
+    uint32_t state,
+    uint32_t unclass);
+
+uint32_t fb_net_aucc_next_table_state(
+    uint32_t is_empty,
+    uint32_t no_match,
+    uint32_t match_val);
+
+int32_t fb_net_aucc_complete_skip(
+    uint32_t state,
+    uint32_t no_match,
+    uint32_t entity_match);
+
+int32_t fb_net_aucc_should_check_exc(
+    uint32_t tbl_empty,
+    uint32_t has_exc);
+
+uint64_t fb_net_aucc_trunc_len(
+    uint64_t len,
+    uint64_t max_len);
+
+uint32_t fb_net_exph_stream_action(
+    uint32_t canceled,
+    uint32_t has_stream);
+
+uint32_t fb_net_exph_fd_action(
+    uint32_t canceled,
+    uint32_t fd_valid);
+
+uint32_t fb_net_exph_need_singleton_init(
+    uint32_t has_singleton,
+    uint32_t on_main);
+
+int32_t fb_net_exph_allow_ext_res(
+    uint32_t is_packaged,
+    uint32_t app_contains);
+
+int32_t fb_net_exph_should_check_dir(
+    uint32_t is_dir);
+
+uint32_t fb_net_neckop_pb_override(
+    uint32_t is_not_null,
+    uint32_t is_priv_valid,
+    uint32_t is_priv,
+    uint32_t unset,
+    uint32_t priv_val,
+    uint32_t not_priv);
+
+uint32_t fb_net_neckop_ws_listener_action(
+    uint32_t has_wgp,
+    uint32_t same_parent);
+
+int32_t fb_net_neckop_load_ctx_match(
+    uint32_t has_ctx,
+    uint32_t is_load_ctx_iid);
+
+int32_t fb_net_neckop_is_open_args(
+    uint32_t arg_type,
+    uint32_t open_type);
+
+int32_t fb_net_neckop_has_browser(
+    uint32_t has_browser);
+
+uint8_t fb_net_subph_unescape_2x(
+    uint8_t c1,
+    uint8_t c2);
+
+int32_t fb_net_subph_is_query_or_ref(
+    uint8_t c);
+
+int32_t fb_net_subph_is_jar_flag(
+    uint32_t flags,
+    uint32_t jar_flag);
+
+int32_t fb_net_subph_allow_scheme(
+    uint32_t enforce,
+    uint32_t is_file,
+    uint32_t is_jar,
+    uint32_t is_app,
+    uint32_t is_res);
+
+int32_t fb_net_subph_has_dot_dot(
+    uint32_t found_mid,
+    uint32_t ends_dot_dot);
+
+int32_t fb_net_subph_same_port(
+    int32_t port,
+    int32_t src_port);
+
+int32_t fb_net_subph_is_content_proc(
+    uint32_t proc_type,
+    uint32_t content_type);
+
+int32_t fb_net_subph_need_dot_prefix(
+    uint32_t ends_slash);
+
+int32_t fb_net_fch_copy_chunk(
+    int64_t len,
+    int32_t chunk);
+
+int32_t fb_net_fch_copy_full(
+    uint32_t result,
+    int32_t num);
+
+uint32_t fb_net_fch_close_status(
+    uint32_t failed,
+    uint32_t status,
+    uint32_t closed_rv);
+
+int32_t fb_net_fch_dir_missing_async(
+    uint32_t is_async,
+    uint32_t rv,
+    uint32_t not_found_rv);
+
+int32_t fb_net_fch_mime_missing(
+    uint32_t has_mime,
+    uint32_t failed,
+    uint32_t is_empty);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

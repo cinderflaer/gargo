@@ -34,6 +34,10 @@
 #include "nsUrlClassifierDBService.h"
 #include "nsUrlClassifierUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace net {
 
@@ -245,7 +249,12 @@ bool TableData::DoLookup(nsUrlClassifierDBServiceWorker* aWorkerClassifier) {
   MOZ_ASSERT(!NS_IsMainThread());
   MOZ_ASSERT(aWorkerClassifier);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_aucc_should_lookup(static_cast<uint32_t>(mState),
+                                static_cast<uint32_t>(TableData::eUnclassified))) {
+#else
   if (mState == TableData::eUnclassified) {
+#endif
     UC_LOG_LEAK(
         ("AsyncChannelClassifier::TableData::DoLookup - starting lookup "
          "[this=%p]",
@@ -256,7 +265,14 @@ bool TableData::DoLookup(nsUrlClassifierDBServiceWorker* aWorkerClassifier) {
         fragments, mTable, mResults);
     (void)NS_WARN_IF(NS_FAILED(rv));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    mState = static_cast<TableData::State>(fb_net_aucc_next_table_state(
+        mResults.IsEmpty() ? 1u : 0u,
+        static_cast<uint32_t>(TableData::eNoMatch),
+        static_cast<uint32_t>(TableData::eMatch)));
+#else
     mState = mResults.IsEmpty() ? TableData::eNoMatch : TableData::eMatch;
+#endif
 
     UC_LOG_LEAK(
         ("AsyncChannelClassifier::TableData::DoLookup - lookup completed. "
@@ -432,6 +448,16 @@ bool FeatureData::MaybeCompleteClassification(nsIChannel* aChannel) {
        "classification [this=%p channel=%p]",
        this, aChannel));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_aucc_complete_skip(static_cast<uint32_t>(mState),
+                                static_cast<uint32_t>(eNoMatch),
+                                static_cast<uint32_t>(eMatchEntitylist))) {
+    return true;
+  }
+  if (mState == eUnclassified) {
+    MOZ_CRASH("We should not be here!");
+  }
+#else
   switch (mState) {
     case eNoMatch:
       UC_LOG(
@@ -460,6 +486,7 @@ bool FeatureData::MaybeCompleteClassification(nsIChannel* aChannel) {
       MOZ_CRASH("We should not be here!");
       break;
   }
+#endif
 
   MOZ_ASSERT(mState == eMatchBlocklist);
 
@@ -476,7 +503,12 @@ bool FeatureData::MaybeCompleteClassification(nsIChannel* aChannel) {
   }
 
   // Check if current load is allow-listed by the exception list.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_aucc_should_check_exc(mBlocklistTables.IsEmpty() ? 1u : 0u,
+                                   exceptionList ? 1u : 0u)) {
+#else
   if (!mBlocklistTables.IsEmpty() && exceptionList) {
+#endif
     // Get top level URI from channel.
     nsCOMPtr<nsIURI> topLevelURI;
     rv = UrlClassifierCommon::GetTopWindowURI(aChannel,
@@ -489,8 +521,14 @@ bool FeatureData::MaybeCompleteClassification(nsIChannel* aChannel) {
                                 isPrivateBrowsing, &isAllowListed);
     if (NS_SUCCEEDED(rv) && isAllowListed) {
       nsCString spec = mBlocklistTables[0]->URI()->GetSpecOrDefault();
+#ifdef MOZ_FIREBLOOD_GECKO
+      spec.Truncate(static_cast<uint32_t>(fb_net_aucc_trunc_len(
+          static_cast<uint64_t>(spec.Length()),
+          static_cast<uint64_t>(UrlClassifierCommon::sMaxSpecLength))));
+#else
       spec.Truncate(
           std::min(spec.Length(), UrlClassifierCommon::sMaxSpecLength));
+#endif
       UC_LOG(
           ("AsyncChannelClassifier::FeatureData::MaybeCompleteClassification - "
            "uri %s found in "

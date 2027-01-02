@@ -57,6 +57,10 @@
 #include "nsNetUtil.h"
 #include "nsPrintfCString.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 using IPC::SerializedLoadContext;
 using mozilla::dom::BrowserParent;
 using mozilla::dom::ContentParent;
@@ -97,7 +101,13 @@ NS_IMPL_ISUPPORTS(SpeculativeConnectCallbackWrapper, nsIInterfaceRequestor)
 NS_IMETHODIMP
 SpeculativeConnectCallbackWrapper::GetInterface(const nsIID& aIID,
                                                 void** result) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_neckop_load_ctx_match(
+          mLoadContext ? 1u : 0u,
+          aIID.Equals(NS_GET_IID(nsILoadContext)) ? 1u : 0u)) {
+#else
   if (mLoadContext && aIID.Equals(NS_GET_IID(nsILoadContext))) {
+#endif
     return mLoadContext->QueryInterface(aIID, result);
   }
   return NS_ERROR_NO_INTERFACE;
@@ -114,17 +124,34 @@ NeckoParent::NeckoParent() {
 
 static PBOverrideStatus PBOverrideStatusFromLoadContext(
     const SerializedLoadContext& aSerialized) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<PBOverrideStatus>(fb_net_neckop_pb_override(
+      aSerialized.IsNotNull() ? 1u : 0u,
+      aSerialized.IsPrivateBitValid() ? 1u : 0u,
+      aSerialized.mOriginAttributes.IsPrivateBrowsing() ? 1u : 0u,
+      static_cast<uint32_t>(kPBOverride_Unset),
+      static_cast<uint32_t>(kPBOverride_Private),
+      static_cast<uint32_t>(kPBOverride_NotPrivate)));
+#else
   if (!aSerialized.IsNotNull() && aSerialized.IsPrivateBitValid()) {
     return aSerialized.mOriginAttributes.IsPrivateBrowsing()
                ? kPBOverride_Private
                : kPBOverride_NotPrivate;
   }
   return kPBOverride_Unset;
+#endif
 }
 
 static already_AddRefed<nsIPrincipal> GetRequestingPrincipal(
     const HttpChannelCreationArgs& aArgs) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_neckop_is_open_args(
+          static_cast<uint32_t>(aArgs.type()),
+          static_cast<uint32_t>(
+              HttpChannelCreationArgs::THttpChannelOpenArgs))) {
+#else
   if (aArgs.type() != HttpChannelCreationArgs::THttpChannelOpenArgs) {
+#endif
     return nullptr;
   }
 
@@ -158,7 +185,11 @@ void NeckoParent::CreateChannelLoadContext(
 
     RefPtr<BrowserParent> browserParent = BrowserParent::GetFrom(aBrowser);
     dom::Element* topFrameElement = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_neckop_has_browser(browserParent ? 1u : 0u)) {
+#else
     if (browserParent) {
+#endif
       topFrameElement = browserParent->GetOwnerElement();
     }
     aResult = new LoadContext(aSerialized, topFrameElement, attrs);
@@ -336,6 +367,20 @@ mozilla::ipc::IPCResult NeckoParent::RecvPWebSocketEventListenerConstructor(
     PWebSocketEventListenerParent* aActor, const uint64_t& aInnerWindowID) {
   RefPtr<dom::WindowGlobalParent> wgp =
       dom::WindowGlobalParent::GetByInnerWindowId(aInnerWindowID);
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_net_neckop_ws_listener_action(
+      wgp ? 1u : 0u,
+      (wgp && wgp->GetContentParent() == ContentParent::Cast(Manager())) ? 1u
+                                                                         : 0u)) {
+    case 0u:
+      return IPC_OK();
+    case 1u:
+      return IPC_FAIL(this, "Invalid aInnerWindowID");
+    default:
+      (void)PWebSocketEventListenerParent::Send__delete__(aActor);
+      return IPC_OK();
+  }
+#else
   if (wgp && wgp->GetContentParent() == ContentParent::Cast(Manager())) {
     return IPC_OK();
   }
@@ -346,6 +391,7 @@ mozilla::ipc::IPCResult NeckoParent::RecvPWebSocketEventListenerConstructor(
 
   (void)PWebSocketEventListenerParent::Send__delete__(aActor);
   return IPC_OK();
+#endif
 }
 
 bool NeckoParent::DeallocPWebSocketEventListenerParent(

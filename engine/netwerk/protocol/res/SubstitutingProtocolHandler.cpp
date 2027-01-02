@@ -22,6 +22,10 @@
 #include "nsReadableUtils.h"
 #include "nsURLHelper.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 using mozilla::dom::ContentParent;
 
 namespace mozilla {
@@ -282,7 +286,11 @@ nsresult SubstitutingJARURI::SetPort(int32_t aPort) {
   if (NS_FAILED(rv)) {
     return rv;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_subph_same_port(aPort, sourcePort)) {
+#else
   if (aPort == sourcePort) {
+#endif
     return NS_OK;
   }
   return NS_ERROR_FAILURE;
@@ -384,7 +392,12 @@ nsresult SubstitutingProtocolHandler::CollectSubstitutions(
 nsresult SubstitutingProtocolHandler::SendSubstitution(const nsACString& aRoot,
                                                        nsIURI* aBaseURI,
                                                        uint32_t aFlags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_subph_is_content_proc(static_cast<uint32_t>(XRE_GetProcessType()),
+                                   static_cast<uint32_t>(GeckoProcessType_Content))) {
+#else
   if (GeckoProcessType_Content == XRE_GetProcessType()) {
+#endif
     return NS_OK;
   }
 
@@ -439,13 +452,20 @@ nsresult SubstitutingProtocolHandler::NewURI(const nsACString& aSpec,
 
   spec.SetCapacity(filtered.Length() + 1);
   for (; src < end; ++src) {
-    if (*src == '%' && (src < end - 2) && *(src + 1) == '2') {
+    if (*src == '%' && (src < end - 2)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      char ch = static_cast<char>(fb_net_subph_unescape_2x(
+          static_cast<uint8_t>(*(src + 1)), static_cast<uint8_t>(*(src + 2))));
+#else
       char ch = '\0';
-      if (*(src + 2) == 'f' || *(src + 2) == 'F') {
-        ch = '/';
-      } else if (*(src + 2) == 'e' || *(src + 2) == 'E') {
-        ch = '.';
+      if (*(src + 1) == '2') {
+        if (*(src + 2) == 'f' || *(src + 2) == 'F') {
+          ch = '/';
+        } else if (*(src + 2) == 'e' || *(src + 2) == 'E') {
+          ch = '.';
+        }
       }
+#endif
 
       if (ch) {
         if (last < src) {
@@ -456,7 +476,11 @@ nsresult SubstitutingProtocolHandler::NewURI(const nsACString& aSpec,
         last = src + 1;  // src will be incremented by the loop
       }
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_subph_is_query_or_ref(static_cast<uint8_t>(*src))) {
+#else
     if (*src == '?' || *src == '#') {
+#endif
       break;  // Don't escape %2f and %2e in the query or ref parts of the URI
     }
   }
@@ -480,7 +504,14 @@ nsresult SubstitutingProtocolHandler::NewURI(const nsACString& aSpec,
 
   // "android" is the only root that would return the RESOLVE_JAR_URI flag
   // see nsResProtocolHandler::GetSubstitutionInternal
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_subph_is_jar_flag(
+          GetJARFlags(host),
+          static_cast<uint32_t>(
+              nsISubstitutingProtocolHandler::RESOLVE_JAR_URI))) {
+#else
   if (GetJARFlags(host) & nsISubstitutingProtocolHandler::RESOLVE_JAR_URI) {
+#endif
     return ResolveJARURI(uri, aResult);
   }
 
@@ -592,9 +623,17 @@ nsresult SubstitutingProtocolHandler::SetSubstitutionWithFlags(
   nsresult rv = baseURI->GetScheme(scheme);
   NS_ENSURE_SUCCESS(rv, rv);
   if (!scheme.Equals(mScheme)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_net_subph_allow_scheme(
+            mEnforceFileOrJar ? 1u : 0u, scheme.EqualsLiteral("file") ? 1u : 0u,
+            scheme.EqualsLiteral("jar") ? 1u : 0u,
+            scheme.EqualsLiteral("app") ? 1u : 0u,
+            scheme.EqualsLiteral("resource") ? 1u : 0u)) {
+#else
     if (mEnforceFileOrJar && !scheme.EqualsLiteral("file") &&
         !scheme.EqualsLiteral("jar") && !scheme.EqualsLiteral("app") &&
         !scheme.EqualsLiteral("resource")) {
+#endif
       NS_WARNING("Refusing to create substituting URI to non-file:// target");
       return NS_ERROR_INVALID_ARG;
     }
@@ -714,8 +753,14 @@ nsresult SubstitutingProtocolHandler::ResolveURI(nsIURI* uri,
   // nsStandardURL already coalesced the dot segments, so any left now were
   // escaped. They must not take the file path outside the substitution, e.g.
   // for a URL deserialized from another process, which skips NewURI.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_subph_has_dot_dot(
+          unescapedPathname.Find("/../") != kNotFound ? 1u : 0u,
+          StringEndsWith(unescapedPathname, "/.."_ns) ? 1u : 0u)) {
+#else
   if (unescapedPathname.Find("/../") != kNotFound ||
       StringEndsWith(unescapedPathname, "/.."_ns)) {
+#endif
     return NS_ERROR_MALFORMED_URI;
   }
 
@@ -742,7 +787,13 @@ nsresult SubstitutingProtocolHandler::ResolveURI(nsIURI* uri,
     if (baseDir) {
       nsAutoCString basePath;
       rv = baseURI->GetFilePath(basePath);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (NS_SUCCEEDED(rv) &&
+          !fb_net_subph_need_dot_prefix(
+              StringEndsWith(basePath, "/"_ns) ? 1u : 0u)) {
+#else
       if (NS_SUCCEEDED(rv) && !StringEndsWith(basePath, "/"_ns)) {
+#endif
         // Cf. the assertion above, path already starts with a /, so prefixing
         // with a string that doesn't end with one will leave us wit the right
         // amount of /.
