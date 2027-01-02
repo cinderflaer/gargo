@@ -8,6 +8,9 @@
 #include "mozilla/RandomNum.h"
 #include "nsID.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -30,7 +33,11 @@ static void FormatUUID(const uint8_t (&aBytes)[16], nsACString& aOut) {
 }
 
 static bool ParseUUID(const nsACString& aUUID, uint8_t (&aOut)[16]) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_xpcom_uuid_is_valid_len(aUUID.Length())) {
+#else
   if (aUUID.Length() != 36) {
+#endif
     // nsID is too permissive, it accepts UUID with "{" and "}", and it also
     // accepts trailing junk (bug 2046385). Enforcing the expected length
     // ensures that we only accept bracketless UUID inputs.
@@ -87,7 +94,11 @@ NS_IMETHODIMP KeyedUUIDMapper::ToUUID(uint64_t aValue, nsACString& aResult) {
     return NS_ERROR_NOT_INITIALIZED;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_xpcom_uuid_is_js_safe(aValue)) {
+#else
   if (aValue > kJS_MAX_SAFE_UINTEGER) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -140,7 +151,11 @@ NS_IMETHODIMP KeyedUUIDMapper::FromUUID(const nsACString& aUUID,
   }
 
   uint64_t result = BigEndian::readUint64(plaintext);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_xpcom_uuid_is_js_safe(result)) {
+#else
   if (result > kJS_MAX_SAFE_UINTEGER) {
+#endif
     // ToUUID rejects inputs beyond kJS_MAX_SAFE_UINTEGER, so we should not
     // receive it here either.
     return NS_ERROR_INVALID_ARG;

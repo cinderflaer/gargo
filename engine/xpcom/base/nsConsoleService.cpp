@@ -28,6 +28,9 @@
 #include "nsPrintfCString.h"
 #include "nsProxyRelease.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #if defined(ANDROID)
 #  include <android/log.h>
@@ -361,7 +364,11 @@ nsresult nsConsoleService::LogMessageWithMode(
     if (gLoggingBuffered) {
       MessageElement* e = new MessageElement(aMessage);
       mMessages.insertBack(e);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (!fb_xpcom_console_should_evict(mCurrentSize, mMaximumSize)) {
+#else
       if (mCurrentSize != mMaximumSize) {
+#endif
         mCurrentSize++;
       } else {
         MessageElement* p = mMessages.popFirst();
@@ -381,6 +388,10 @@ nsresult nsConsoleService::LogMessageWithMode(
       uint32_t logLevel = 0;
       aMessage->GetLogLevel(&logLevel);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      LogLevel mozLogLevel =
+          static_cast<LogLevel>(fb_xpcom_console_log_level_to_moz(logLevel));
+#else
       LogLevel mozLogLevel = LogLevel::Info;
       switch (logLevel) {
         case nsIConsoleMessage::debug:
@@ -396,6 +407,7 @@ nsresult nsConsoleService::LogMessageWithMode(
           mozLogLevel = LogLevel::Error;
           break;
       }
+#endif
       if (MOZ_LOG_TEST(gPageMessagesLog, mozLogLevel)) {
         nsCString msg;
         aMessage->ToString(msg);
@@ -528,12 +540,22 @@ nsConsoleService::ResetWindow(uint64_t windowInnerId) {
 NS_IMETHODIMP
 nsConsoleService::Observe(nsISupports* aSubject, const char* aTopic,
                           const char16_t* aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint8_t topicId = fb_xpcom_console_topic_id(
+      reinterpret_cast<const uint8_t*>(aTopic), strlen(aTopic));
+  if (topicId == 1) {
+#else
   if (!strcmp(aTopic, NS_XPCOM_SHUTDOWN_OBSERVER_ID)) {
+#endif
     // Dump all our messages, in case any are cycle collected.
     Reset();
     // We could remove ourselves from the observer service, but it is about to
     // drop all observers anyways, so why bother.
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (topicId == 2) {
+#else
   } else if (!strcmp(aTopic, "inner-window-destroyed")) {
+#endif
     nsCOMPtr<nsISupportsPRUint64> supportsInt = do_QueryInterface(aSubject);
     MOZ_ASSERT(supportsInt);
 

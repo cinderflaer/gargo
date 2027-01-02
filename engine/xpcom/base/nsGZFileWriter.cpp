@@ -8,6 +8,9 @@
 #include "nsIFile.h"
 #include "nsString.h"
 #include "zlib.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef XP_WIN
 #  include <io.h>
@@ -29,7 +32,11 @@ nsGZFileWriter::~nsGZFileWriter() {
 }
 
 nsresult nsGZFileWriter::Init(nsIFile* aFile) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(!fb_xpcom_gz_state_ok(mInitialized, mFinished, 0))) {
+#else
   if (NS_WARN_IF(mInitialized) || NS_WARN_IF(mFinished)) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -45,7 +52,11 @@ nsresult nsGZFileWriter::Init(nsIFile* aFile) {
 }
 
 nsresult nsGZFileWriter::InitANSIFileDesc(FILE* aFile) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(!fb_xpcom_gz_state_ok(mInitialized, mFinished, 0))) {
+#else
   if (NS_WARN_IF(mInitialized) || NS_WARN_IF(mFinished)) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -62,7 +73,11 @@ nsresult nsGZFileWriter::InitANSIFileDesc(FILE* aFile) {
 }
 
 nsresult nsGZFileWriter::Write(const nsACString& aStr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(!fb_xpcom_gz_state_ok(mInitialized, mFinished, 1))) {
+#else
   if (NS_WARN_IF(!mInitialized) || NS_WARN_IF(mFinished)) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -106,7 +121,11 @@ nsresult nsGZFileWriter::Write(const nsACString& aStr) {
 }
 
 nsresult nsGZFileWriter::Finish() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(!fb_xpcom_gz_state_ok(mInitialized, mFinished, 1))) {
+#else
   if (NS_WARN_IF(!mInitialized) || NS_WARN_IF(mFinished)) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -124,7 +143,12 @@ nsresult nsGZFileWriter::Finish() {
     if (err == Z_STREAM_ERROR) {
       return NS_ERROR_FAILURE;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    size_t length =
+        fb_xpcom_gz_bytes_pending(sizeof(mBuffer), mZStream.avail_out);
+#else
     size_t length = sizeof(mBuffer) - mZStream.avail_out;
+#endif
     if (fwrite(mBuffer, 1, length, mGZFile) != length) {
       return NS_ERROR_FAILURE;
     }

@@ -15,6 +15,9 @@
 #include "mozilla/glean/XpcomMetrics.h"
 #include "nsCycleCollector.h"
 #include "nsDebug.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -23,6 +26,22 @@ mozilla::CycleCollectorStats::CycleCollectorStats() {
   if (!env) {
     return;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint8_t mode = fb_xpcom_cc_timer_mode(
+      reinterpret_cast<const uint8_t*>(env), strlen(env));
+  if (mode == 0) {
+    mFile = nullptr;
+  } else if (mode == 1) {
+    mFile = stdout;
+  } else if (mode == 2) {
+    mFile = stderr;
+  } else {
+    mFile = fopen(env, "a");
+    if (!mFile) {
+      NS_WARNING("Failed to open MOZ_CCTIMER log file.");
+    }
+  }
+#else
   if (strcmp(env, "none") == 0) {
     mFile = nullptr;
   } else if (strcmp(env, "stdout") == 0) {
@@ -35,6 +54,7 @@ mozilla::CycleCollectorStats::CycleCollectorStats() {
       NS_WARNING("Failed to open MOZ_CCTIMER log file.");
     }
   }
+#endif
 }
 
 void mozilla::CycleCollectorStats::Clear() {
@@ -110,8 +130,13 @@ void mozilla::CycleCollectorStats::AfterCycleCollectionSlice() {
       }
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t percent =
+        fb_xpcom_cc_idle_pct(idleDuration.ToSeconds(), duration.ToSeconds());
+#else
     uint32_t percent =
         uint32_t(idleDuration.ToSeconds() / duration.ToSeconds() * 100);
+#endif
     glean::cycle_collector::slice_during_idle.AccumulateSingleSample(percent);
   }
 

@@ -17493,6 +17493,22 @@ uint64_t fb_xpcom_sliced_clamp_len(uint64_t len, uint64_t start, uint64_t max_po
 uint8_t fb_xpcom_wordbrk_in_bounds(uint32_t pos, uint32_t len);
 uint32_t fb_xpcom_seek_pos_clamp(uint32_t cur, uint32_t target, uint8_t forward);
 uint32_t fb_xpcom_tee_bytes_left(uint32_t remaining, uint32_t written);
+/* GARGO Wave 16 (intl/unicharutil, xpcom/base, xpcom/io, parser/html): */
+uint8_t fb_xpcom_greek_is_letter_or_mark(uint8_t cat);
+uint8_t fb_xpcom_greek_accent_next_state(uint8_t state);
+uint8_t fb_xpcom_greek_lower_iota_diphthong(uint8_t state);
+uint8_t fb_xpcom_greek_lower_upsilon_diphthong(uint8_t state);
+int32_t fb_xpcom_console_log_level_to_moz(uint32_t level);
+uint8_t fb_xpcom_console_topic_id(const uint8_t* topic, uint64_t len);
+uint8_t fb_xpcom_console_should_evict(uint32_t cur_size, uint32_t max_size);
+uint8_t fb_xpcom_cc_timer_mode(const uint8_t* env, uint64_t len);
+uint32_t fb_xpcom_cc_idle_pct(double idle_sec, double dur_sec);
+uint64_t fb_xpcom_gz_bytes_pending(uint64_t buf_size, uint32_t avail_out);
+uint8_t fb_xpcom_gz_state_ok(uint8_t initialized, uint8_t finished, uint8_t want_init);
+uint8_t fb_xpcom_uuid_is_js_safe(uint64_t val);
+uint8_t fb_xpcom_uuid_is_valid_len(uint64_t len);
+uint32_t fb_xpcom_ppipe_read_len(uint32_t count, uint32_t avail);
+uint8_t fb_xpcom_ppipe_should_rekick(uint32_t avail, uint8_t has_cb, uint8_t closure_only);
 
 int32_t fb_media_cc_request_type_kind(
     const uint8_t *src_ptr,

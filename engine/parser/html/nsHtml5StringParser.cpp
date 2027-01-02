@@ -11,6 +11,9 @@
 #include "mozilla/StaticPrefs_dom.h"
 #include "mozilla/dom/Document.h"
 #include "mozilla/dom/DocumentFragment.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using mozilla::dom::Document;
@@ -40,7 +43,12 @@ nsresult nsHtml5StringParser::ParseFragment(
     mozilla::dom::Sanitizer* aSanitizer,
     nsContentUtils::SanitizerMode aSanitizerMode,
     bool aAllowTemplateForPatching) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ENSURE_TRUE(fb_xpcom_html5_buf_len_ok(aSourceBuffer.Length()),
+                 NS_ERROR_OUT_OF_MEMORY);
+#else
   NS_ENSURE_TRUE(aSourceBuffer.Length() <= INT32_MAX, NS_ERROR_OUT_OF_MEMORY);
+#endif
 
   mBuilder->SetAllowTemplateForPatching(aAllowTemplateForPatching);
   mBuilder->SetFragmentParser(true);
@@ -103,7 +111,12 @@ nsresult nsHtml5StringParser::ParseDocument(
     nsContentUtils::SanitizerMode aSanitizerMode) {
   MOZ_ASSERT(!aTargetDoc->GetFirstChild());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ENSURE_TRUE(fb_xpcom_html5_buf_len_ok(aSourceBuffer.Length()),
+                 NS_ERROR_OUT_OF_MEMORY);
+#else
   NS_ENSURE_TRUE(aSourceBuffer.Length() <= INT32_MAX, NS_ERROR_OUT_OF_MEMORY);
+#endif
 
   mBuilder->SetAllowTemplateForPatching(true);
   mBuilder->SetFragmentParser(false);
@@ -175,7 +188,12 @@ nsresult nsHtml5StringParser::WriteStream(const nsAString& aChunk) {
   if (!mStreaming) {
     return NS_ERROR_NOT_AVAILABLE;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ENSURE_TRUE(fb_xpcom_html5_buf_len_ok(aChunk.Length()),
+                 NS_ERROR_OUT_OF_MEMORY);
+#else
   NS_ENSURE_TRUE(aChunk.Length() <= INT32_MAX, NS_ERROR_OUT_OF_MEMORY);
+#endif
   mBuilder->Start();
   nsresult rv = mBuilder->IsBroken();
   if (NS_SUCCEEDED(rv) && !aChunk.IsEmpty()) {

@@ -5,6 +5,9 @@
 #include "GreekCasing.h"
 #include "nsUnicharUtils.h"
 #include "nsUnicodeProperties.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 // Custom uppercase mapping for Greek; see bug 307039 for details
 #define GREEK_LOWER_ALPHA 0x03B1
@@ -72,6 +75,11 @@ uint32_t GreekCasing::UpperCase(uint32_t aCh, GreekCasing::State& aState,
   uint8_t category = unicode::GetGeneralCategory(aCh);
 
   if (aState == kEtaAccMarked) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_greek_is_letter_or_mark(category)) {
+      aUpdateMarkedEta = true;
+    }
+#else
     switch (category) {
       case HB_UNICODE_GENERAL_CATEGORY_LOWERCASE_LETTER:
       case HB_UNICODE_GENERAL_CATEGORY_MODIFIER_LETTER:
@@ -86,6 +94,7 @@ uint32_t GreekCasing::UpperCase(uint32_t aCh, GreekCasing::State& aState,
       default:
         break;
     }
+#endif
     aState = kEtaAcc;
   }
 
@@ -132,6 +141,13 @@ uint32_t GreekCasing::UpperCase(uint32_t aCh, GreekCasing::State& aState,
 
     // iota and upsilon may be the second vowel of a diphthong
     case GREEK_LOWER_IOTA:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_greek_lower_iota_diphthong(
+              static_cast<uint8_t>(static_cast<GreekStates>(aState)))) {
+        aState = kInWord;
+        return GREEK_UPPER_IOTA_DIALYTIKA;
+      }
+#else
       switch (aState) {
         case kAlphaAcc:
         case kEpsilonAcc:
@@ -142,10 +158,23 @@ uint32_t GreekCasing::UpperCase(uint32_t aCh, GreekCasing::State& aState,
         default:
           break;
       }
+#endif
       aState = kIota;
       return GREEK_UPPER_IOTA;
 
     case GREEK_LOWER_UPSILON:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_greek_lower_upsilon_diphthong(
+              static_cast<uint8_t>(static_cast<GreekStates>(aState)))) {
+        aState = kInWord;
+        return GREEK_UPPER_UPSILON_DIALYTIKA;
+      }
+      if (aState == kOmicron) {
+        aState = kOmicronUpsilon;
+      } else {
+        aState = kUpsilon;
+      }
+#else
       switch (aState) {
         case kAlphaAcc:
         case kEpsilonAcc:
@@ -160,6 +189,7 @@ uint32_t GreekCasing::UpperCase(uint32_t aCh, GreekCasing::State& aState,
           aState = kUpsilon;
           break;
       }
+#endif
       return GREEK_UPPER_UPSILON;
 
     case GREEK_UPPER_IOTA_DIALYTIKA:
@@ -174,6 +204,16 @@ uint32_t GreekCasing::UpperCase(uint32_t aCh, GreekCasing::State& aState,
     // and set appropriate state for diphthong detection
     case COMBINING_ACUTE_ACCENT:
     case COMBINING_ACUTE_TONE_MARK:
+#ifdef MOZ_FIREBLOOD_GECKO
+      {
+        uint8_t nextState = fb_xpcom_greek_accent_next_state(
+            static_cast<uint8_t>(static_cast<GreekStates>(aState)));
+        if (nextState != 255) {
+          aState = static_cast<GreekStates>(nextState);
+          return uint32_t(-1);  // omit this char from result string
+        }
+      }
+#else
       switch (aState) {
         case kAlpha:
           aState = kAlphaAcc;
@@ -205,6 +245,7 @@ uint32_t GreekCasing::UpperCase(uint32_t aCh, GreekCasing::State& aState,
         default:
           break;
       }
+#endif
       break;
 
     // combinations with dieresis+accent just strip the accent,
@@ -292,6 +333,9 @@ uint32_t GreekCasing::UpperCase(uint32_t aCh, GreekCasing::State& aState,
 
   // all other characters just reset the state to either kStart or kInWord,
   // and use standard mappings
+#ifdef MOZ_FIREBLOOD_GECKO
+  aState = fb_xpcom_greek_is_letter_or_mark(category) ? kInWord : kStart;
+#else
   switch (category) {
     case HB_UNICODE_GENERAL_CATEGORY_LOWERCASE_LETTER:
     case HB_UNICODE_GENERAL_CATEGORY_MODIFIER_LETTER:
@@ -307,6 +351,7 @@ uint32_t GreekCasing::UpperCase(uint32_t aCh, GreekCasing::State& aState,
       aState = kStart;
       break;
   }
+#endif
 
   return ToUpperCase(aCh);
 }

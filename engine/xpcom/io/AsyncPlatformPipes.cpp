@@ -14,6 +14,9 @@
 #include "nsStreamUtils.h"
 #include "nsThreadUtils.h"
 #include "nsXULAppAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifndef XP_WIN
 #  include <errno.h>
@@ -411,7 +414,11 @@ NS_IMETHODIMP PlatformPipeReader::ReadSegments(nsWriteSegmentFun aWriter,
                      "Only one thread may be processing a segment at a time");
 
   char* start = mLink->mBuffer.get() + mLink->mOffset;
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t length = fb_xpcom_ppipe_read_len(aCount, mLink->mAvailable);
+#else
   uint32_t length = std::min(aCount, mLink->mAvailable);
+#endif
 
   mLink->mProcessingSegment = true;
   {
@@ -430,7 +437,13 @@ NS_IMETHODIMP PlatformPipeReader::ReadSegments(nsWriteSegmentFun aWriter,
   // If a closure-only callback is armed, the caller isn't listening for new
   // data, so only the IO thread is able to notice the peer closing. Re-kick
   // AdvanceIO once the buffer has drained so a subsequent close is observed.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ppipe_should_rekick(mLink->mAvailable,
+                                   mLink->mCallback != nullptr ? 1 : 0,
+                                   mLink->mCallbackClosureOnly ? 1 : 0)) {
+#else
   if (!mLink->mAvailable && mLink->mCallback && mLink->mCallbackClosureOnly) {
+#endif
     mLink->mIOThread.Dispatch(
         NewRunnableMethod("PlatformPipeLink::AdvanceIO", mLink,
                           &platform_pipe_detail::PlatformPipeLink::AdvanceIO));
