@@ -100,6 +100,9 @@
 #endif  // defined(MOZ_WIDGET_ANDROID)
 
 #include "nsXULPopupManager.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::widget;
@@ -1244,6 +1247,12 @@ void nsRefreshDriver::CreateVsyncRefreshTimer() {
 
 static uint32_t GetFirstFrameDelay(imgIRequest* req) {
   nsCOMPtr<imgIContainer> container;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool failedOrNull =
+      NS_FAILED(req->GetImage(getter_AddRefs(container))) || !container;
+  const int32_t delay = failedOrNull ? 0 : container->GetFirstFrameDelay();
+  return fb_gfx_rfdr_first_frame_delay(failedOrNull ? 1 : 0, delay);
+#else
   if (NS_FAILED(req->GetImage(getter_AddRefs(container))) || !container) {
     return 0;
   }
@@ -1255,6 +1264,7 @@ static uint32_t GetFirstFrameDelay(imgIRequest* req) {
   }
 
   return static_cast<uint32_t>(delay);
+#endif
 }
 
 static constexpr nsLiteralCString sRenderingPhaseNames[] = {
@@ -1363,6 +1373,11 @@ double nsRefreshDriver::HighRateMultiplier() {
 // layout.frame_rate=0 - to comply with "ASAP" as much as possible.
 double nsRefreshDriver::GetRegularTimerInterval() const {
   int32_t rate = Preferences::GetInt("layout.frame_rate", -1);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t defaultRate = rate < 0 ? gfxPlatform::GetDefaultFrameRate() : 0;
+  rate = fb_gfx_rfdr_effective_frame_rate(rate, defaultRate);
+  return fb_gfx_rfdr_timer_interval_ms(rate);
+#else
   if (rate < 0) {
     rate = gfxPlatform::GetDefaultFrameRate();
   } else if (rate == 0) {
@@ -1370,6 +1385,7 @@ double nsRefreshDriver::GetRegularTimerInterval() const {
   }
 
   return 1000.0 / rate;
+#endif
 }
 
 /* static */
@@ -1664,6 +1680,27 @@ void nsRefreshDriver::FlushForceNotifyContentfulPaintPresContext() {
 }
 
 bool nsRefreshDriver::CanDoCatchUpTick() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool testCtrl = mTestControllingRefreshes;
+  const bool hasTimer = mActiveTimer != nullptr;
+  const bool alreadyTicked =
+      !testCtrl && hasTimer &&
+      mMostRecentRefresh >= mActiveTimer->MostRecentRefresh();
+  const bool timerBlocked =
+      !testCtrl && hasTimer && !alreadyTicked && mActiveTimer->IsBlocked();
+  const bool tickNull =
+      !testCtrl && hasTimer && !alreadyTicked && !timerBlocked &&
+      mTickVsyncTime.IsNull();
+  const bool loadingIncomplete =
+      !testCtrl && hasTimer && !alreadyTicked && !timerBlocked && !tickNull &&
+      mPresContext &&
+      mPresContext->Document()->GetReadyStateEnum() <
+          Document::READYSTATE_COMPLETE;
+  return fb_gfx_rfdr_catch_up_gate(
+             testCtrl ? 1 : 0, hasTimer ? 1 : 0, alreadyTicked ? 1 : 0,
+             timerBlocked ? 1 : 0, tickNull ? 1 : 0,
+             loadingIncomplete ? 1 : 0) != 0;
+#else
   if (mTestControllingRefreshes || !mActiveTimer) {
     return false;
   }
@@ -1693,9 +1730,21 @@ bool nsRefreshDriver::CanDoCatchUpTick() {
   }
 
   return true;
+#endif
 }
 
 bool nsRefreshDriver::CanDoExtraTick() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool attempted = mAttemptedExtraTickSinceLastVsync;
+  const bool hasTimer = mActiveTimer != nullptr;
+  const bool sameRefresh =
+      !attempted && hasTimer &&
+      mActiveTimer->MostRecentRefresh() == mMostRecentRefresh;
+  if (fb_gfx_rfdr_extra_tick_gate(attempted ? 1 : 0, hasTimer ? 1 : 0,
+                                  sameRefresh ? 1 : 0) == 0) {
+    return false;
+  }
+#else
   // Only allow one extra tick per normal vsync tick.
   if (mAttemptedExtraTickSinceLastVsync) {
     return false;
@@ -1708,6 +1757,7 @@ bool nsRefreshDriver::CanDoExtraTick() {
       mActiveTimer->MostRecentRefresh() != mMostRecentRefresh) {
     return false;
   }
+#endif
 
   // Grab the current timestamp before checking the tick hint to be sure
   // sure that it's equal or smaller than the value used within checking
@@ -1916,7 +1966,12 @@ bool nsRefreshDriver::ComputeHasImageAnimations() const {
 }
 
 bool nsRefreshDriver::HasReasonsToTick() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_rfdr_has_reasons_to_tick(
+             static_cast<uint32_t>(GetReasonsToTick())) != 0;
+#else
   return GetReasonsToTick() != TickReasons::None;
+#endif
 }
 
 auto nsRefreshDriver::GetReasonsToTick() const -> TickReasons {
@@ -1992,6 +2047,30 @@ bool nsRefreshDriver::
 }
 
 bool nsRefreshDriver::ShouldKeepTimerRunningAfterPageLoad() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool exceeded = mHasExceededAfterLoadTickPeriod;
+  const bool keepNz =
+      !exceeded && StaticPrefs::layout_keep_ticking_after_load_ms() != 0;
+  const bool throttled = mThrottled;
+  const bool testCtrl = mTestControllingRefreshes;
+  const bool isContent = !exceeded && keepNz && !throttled && !testCtrl &&
+                         XRE_IsContentProcess();
+  const bool isTopLevel =
+      isContent && mPresContext->Document()->IsTopLevelContentDocument();
+  const bool hasPending =
+      isTopLevel &&
+      TaskController::Get()->PendingMainthreadTaskCountIncludingSuspended() !=
+          0;
+  const bool inAsap = hasPending && gfxPlatform::IsInLayoutAsapMode();
+  if (fb_gfx_rfdr_should_keep_ticking(
+          exceeded ? 1 : 0, keepNz ? 1 : 0, throttled ? 1 : 0,
+          testCtrl ? 1 : 0, isContent ? 1 : 0, isTopLevel ? 1 : 0,
+          hasPending ? 1 : 0, inAsap ? 1 : 0) == 0) {
+    // Make the next check faster.
+    mHasExceededAfterLoadTickPeriod = true;
+    return false;
+  }
+#else
   if (mHasExceededAfterLoadTickPeriod ||
       !StaticPrefs::layout_keep_ticking_after_load_ms() || mThrottled ||
       mTestControllingRefreshes || !XRE_IsContentProcess() ||
@@ -2003,6 +2082,7 @@ bool nsRefreshDriver::ShouldKeepTimerRunningAfterPageLoad() {
     mHasExceededAfterLoadTickPeriod = true;
     return false;
   }
+#endif
 
   nsPIDOMWindowInner* innerWindow = mPresContext->Document()->GetInnerWindow();
   if (!innerWindow) {
@@ -2629,6 +2709,16 @@ void nsRefreshDriver::Tick(VsyncId aId, TimeStamp aNowTime,
 }
 
 bool nsRefreshDriver::PaintIfNeeded() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool throttled = mThrottled;
+  const bool inVr = !throttled && IsPresentingInVR();
+  const bool suppressed =
+      !throttled && !inVr && mPresContext->Document()->IsRenderingSuppressed();
+  if (fb_gfx_rfdr_paint_if_needed_gate(throttled ? 1 : 0, inVr ? 1 : 0,
+                                       suppressed ? 1 : 0) == 0) {
+    return false;
+  }
+#else
   if (mThrottled) {
     return false;
   }
@@ -2643,6 +2733,7 @@ bool nsRefreshDriver::PaintIfNeeded() {
     // TODO(emilio): Deal with this properly for subdocuments.
     return false;
   }
+#endif
   nsCString transactionId;
   if (profiler_thread_is_being_profiled_for_markers()) {
     transactionId.AppendLiteral("Transaction ID: ");
@@ -2895,6 +2986,20 @@ void nsRefreshDriver::WillRefresh(mozilla::TimeStamp /*aTime*/) {
 }
 
 bool nsRefreshDriver::IsWaitingForPaint(mozilla::TimeStamp aTime) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t waitGate = fb_gfx_rfdr_waiting_for_paint(
+      mTestControllingRefreshes ? 1 : 0, mWaitingForTransaction ? 1 : 0);
+  if (waitGate == 0) {
+    return false;
+  }
+  if (waitGate == 1) {
+    LOG("[%p] Over max pending transaction limit when trying to paint, "
+        "skipping",
+        this);
+    mSkippedPaints = true;
+    return true;
+  }
+#else
   if (mTestControllingRefreshes) {
     return false;
   }
@@ -2906,6 +3011,7 @@ bool nsRefreshDriver::IsWaitingForPaint(mozilla::TimeStamp aTime) {
     mSkippedPaints = true;
     return true;
   }
+#endif
 
   // Try find the 'root' refresh driver for the current window and check
   // if that is waiting for a paint.

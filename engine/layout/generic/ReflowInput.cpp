@@ -34,6 +34,9 @@
 #include "nsPresContext.h"
 #include "nsStyleConsts.h"
 #include "nsTableFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::css;
@@ -55,7 +58,14 @@ AnchorPosResolutionParams AnchorPosResolutionParams::From(
 static bool CheckNextInFlowParenthood(nsIFrame* aFrame, nsIFrame* aParent) {
   nsIFrame* frameNext = aFrame->GetNextInFlow();
   nsIFrame* parentNext = aParent->GetNextInFlow();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool sameParent =
+      frameNext && parentNext && frameNext->GetParent() == parentNext;
+  return fb_gfx_rfli_next_in_flow_match(frameNext ? 1 : 0, parentNext ? 1 : 0,
+                                        sameParent ? 1 : 0) != 0;
+#else
   return frameNext && parentNext && frameNext->GetParent() == parentNext;
+#endif
 }
 
 /**
@@ -442,10 +452,22 @@ bool ReflowInput::ShouldReflowAllKids() const {
   // were tested there along with NS_FRAME_CONTAINS_RELATIVE_BSIZE.
   // This would need to be combined with a slight change in which
   // frames NS_FRAME_CONTAINS_RELATIVE_BSIZE is marked on.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isDirty = mFrame->HasAnyStateBits(NS_FRAME_IS_DIRTY);
+  const bool isIResize = !isDirty && IsIResize();
+  const bool isBResize = !isDirty && !isIResize && IsBResize();
+  const bool hasRelBSize =
+      isBResize && mFrame->HasAnyStateBits(NS_FRAME_CONTAINS_RELATIVE_BSIZE);
+  return fb_gfx_rfli_should_reflow_all_kids(
+             isDirty ? 1 : 0, isIResize ? 1 : 0, isBResize ? 1 : 0,
+             hasRelBSize ? 1 : 0,
+             mFlags.mIsInLastColumnBalancingReflow ? 1 : 0) != 0;
+#else
   return mFrame->HasAnyStateBits(NS_FRAME_IS_DIRTY) || IsIResize() ||
          (IsBResize() &&
           mFrame->HasAnyStateBits(NS_FRAME_CONTAINS_RELATIVE_BSIZE)) ||
          mFlags.mIsInLastColumnBalancingReflow;
+#endif
 }
 
 void ReflowInput::SetComputedISize(nscoord aComputedISize,
@@ -949,15 +971,43 @@ void ReflowInput::InitDynamicReflowRoot() {
 
 bool ReflowInput::ShouldApplyAutomaticMinimumOnBlockAxis() const {
   MOZ_ASSERT(!mFrame->HasReplacedSizing());
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool bsizeByAR = mFlags.mIsBSizeSetByAspectRatio;
+  const bool isScrollable = mStyleDisplay->IsScrollableOverflow();
+  const bool minBSizeAuto =
+      bsizeByAR && !isScrollable &&
+      mStylePosition
+          ->MinBSize(GetWritingMode(), AnchorPosResolutionParams::From(this))
+          ->IsAuto();
+  const bool bContained =
+      minBSizeAuto && mFrame->GetContainSizeAxes().mBContained;
+  return fb_gfx_rfli_auto_min_block(bsizeByAR ? 1 : 0, isScrollable ? 1 : 0,
+                                    minBSizeAuto ? 1 : 0,
+                                    bContained ? 1 : 0) != 0;
+#else
   return mFlags.mIsBSizeSetByAspectRatio &&
          !mStyleDisplay->IsScrollableOverflow() &&
          mStylePosition
              ->MinBSize(GetWritingMode(), AnchorPosResolutionParams::From(this))
              ->IsAuto() &&
          !mFrame->GetContainSizeAxes().mBContained;
+#endif
 }
 
 bool ReflowInput::IsInFragmentedContext() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool availConstrained = AvailableBSize() != NS_UNCONSTRAINEDSIZE;
+  const bool inLastColBal = mFlags.mIsInLastColumnBalancingReflow;
+  const bool hasMulticol =
+      !availConstrained && !inLastColBal &&
+      mFrame->HasAnyStateBits(NS_FRAME_HAS_MULTI_COLUMN_ANCESTOR);
+  const bool inCont =
+      !availConstrained && !inLastColBal && !hasMulticol &&
+      (mFrame->GetPrevInFlow() || mFrame->GetNextInFlow());
+  return fb_gfx_rfli_in_fragmented_ctx(
+             availConstrained ? 1 : 0, inLastColBal ? 1 : 0,
+             hasMulticol ? 1 : 0, inCont ? 1 : 0) != 0;
+#else
   if (AvailableBSize() != NS_UNCONSTRAINEDSIZE) {
     return true;
   }
@@ -983,6 +1033,7 @@ bool ReflowInput::IsInFragmentedContext() const {
   }
 
   return false;
+#endif
 }
 
 /* static */
@@ -1875,6 +1926,14 @@ static nscoord GetBlockMarginBorderPadding(const ReflowInput* aReflowInput) {
 
   // zero auto margins
   nsMargin margin = aReflowInput->ComputedPhysicalMargin();
+#ifdef MOZ_FIREBLOOD_GECKO
+  margin.top = fb_gfx_rfli_zero_auto_margin(margin.top, NS_AUTOMARGIN);
+  margin.bottom = fb_gfx_rfli_zero_auto_margin(margin.bottom, NS_AUTOMARGIN);
+  const auto& bp = aReflowInput->ComputedPhysicalBorderPadding();
+  result =
+      fb_gfx_rfli_block_mbp(margin.top, margin.bottom, bp.top, bp.bottom,
+                            NS_AUTOMARGIN);
+#else
   if (NS_AUTOMARGIN == margin.top) {
     margin.top = 0;
   }
@@ -1885,6 +1944,7 @@ static nscoord GetBlockMarginBorderPadding(const ReflowInput* aReflowInput) {
   result += margin.top + margin.bottom;
   result += aReflowInput->ComputedPhysicalBorderPadding().top +
             aReflowInput->ComputedPhysicalBorderPadding().bottom;
+#endif
 
   return result;
 }
@@ -2681,9 +2741,16 @@ static inline nscoord ComputeLineHeight(const StyleLineHeight& aLh,
 }
 
 nscoord ReflowInput::GetLineHeight() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rfli_is_line_height_cached(mLineHeight, NS_UNCONSTRAINEDSIZE) !=
+      0) {
+    return mLineHeight;
+  }
+#else
   if (mLineHeight != NS_UNCONSTRAINEDSIZE) {
     return mLineHeight;
   }
+#endif
   mLineHeight = CalcLineHeight(*mFrame->Style(), mFrame->PresContext(),
                                mFrame->GetContent(),
                                nsLayoutUtils::FontSizeInflationFor(mFrame));
@@ -2949,6 +3016,14 @@ void ReflowInput::ComputeMinMaxValues(const LogicalSize& aCBSize) {
 }
 
 bool ReflowInput::IsInternalTableFrame() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_rfli_is_internal_table_frame(
+             mFrame->IsTableRowGroupFrame() ? 1 : 0,
+             mFrame->IsTableColGroupFrame() ? 1 : 0,
+             mFrame->IsTableRowFrame() ? 1 : 0,
+             mFrame->IsTableCellFrame() ? 1 : 0) != 0;
+#else
   return mFrame->IsTableRowGroupFrame() || mFrame->IsTableColGroupFrame() ||
          mFrame->IsTableRowFrame() || mFrame->IsTableCellFrame();
+#endif
 }

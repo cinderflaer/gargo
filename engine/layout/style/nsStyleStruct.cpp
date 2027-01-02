@@ -46,6 +46,9 @@
 #include "nsStyleStructInlines.h"
 #include "nsStyleStructList.h"
 #include "nsStyleUtil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -2228,8 +2231,18 @@ bool nsStyleBackground::IsTransparent(const nsIFrame* aFrame) const {
 }
 
 bool nsStyleBackground::IsTransparent(const ComputedStyle* aStyle) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool bottomIsNone = BottomLayer().mImage.IsNone();
+  const int32_t alpha =
+      (bottomIsNone && mImage.mImageCount == 1)
+          ? static_cast<int32_t>(NS_GET_A(BackgroundColor(aStyle)))
+          : 1;
+  return fb_gfx_stys_bg_is_transparent(
+             bottomIsNone ? 1 : 0, mImage.mImageCount, alpha) != 0;
+#else
   return BottomLayer().mImage.IsNone() && mImage.mImageCount == 1 &&
          NS_GET_A(BackgroundColor(aStyle)) == 0;
+#endif
 }
 
 StyleTransition::StyleTransition(const StyleTransition& aCopy) = default;

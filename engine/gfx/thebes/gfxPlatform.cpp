@@ -149,6 +149,9 @@ static const uint32_t kDefaultGlyphCacheSize = -1;
 #include "nsIXULRuntime.h"
 #include "nscore.h"  // for NS_FREE_PERMANENT_DATA
 #include "prsystem.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::layers;
@@ -2415,7 +2418,13 @@ bool gfxPlatform::WebRenderPrefEnabled() {
 /*static*/
 bool gfxPlatform::WebRenderEnvvarEnabled() {
   const char* env = PR_GetEnv("MOZ_WEBRENDER");
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gplt_wr_envvar_enabled(
+             env != nullptr ? 1 : 0,
+             env != nullptr ? static_cast<unsigned char>(*env) : 0) != 0;
+#else
   return (env && *env == '1');
+#endif
 }
 
 /* static */ const char* gfxPlatform::WebRenderResourcePathOverride() {
@@ -3434,21 +3443,35 @@ bool gfxPlatform::IsInLayoutAsapMode() {
   // goes at whatever the configurated rate is. This only checks the version
   // talos uses, which is the refresh driver and compositor are in lockstep.
   // Ignore privacy_resistFingerprinting to preserve ASAP mode there.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gplt_is_asap_mode(StaticPrefs::layout_frame_rate()) != 0;
+#else
   return StaticPrefs::layout_frame_rate() == 0;
+#endif
 }
 
 static int LayoutFrameRateFromPrefs() {
   auto val = StaticPrefs::layout_frame_rate();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool rfp = nsContentUtils::ShouldResistFingerprinting(
+      "The frame rate is a global property.", RFPTarget::FrameRate);
+  return fb_gfx_gplt_frame_rate_from_prefs(val, rfp ? 1 : 0);
+#else
   if (nsContentUtils::ShouldResistFingerprinting(
           "The frame rate is a global property.", RFPTarget::FrameRate)) {
     val = 60;
   }
   return val;
+#endif
 }
 
 /* static */
 bool gfxPlatform::ForceSoftwareVsync() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gplt_force_sw_vsync(LayoutFrameRateFromPrefs()) != 0;
+#else
   return LayoutFrameRateFromPrefs() > 0;
+#endif
 }
 
 /* static */

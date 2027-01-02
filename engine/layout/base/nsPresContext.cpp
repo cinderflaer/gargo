@@ -110,6 +110,9 @@
 #include "nsBidiUtils.h"
 #include "nsIImageLoadingContent.h"
 #include "nsServiceManagerUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -634,14 +637,23 @@ bool nsPresContext::NormalizeRubyMetrics() {
     mRubyPositioningFactor =
         StaticPrefs::layout_css_ruby_normalize_metrics_factor() / 100.0f;
     // Clamp to the range of reasonable values.
+#ifdef MOZ_FIREBLOOD_GECKO
+    mRubyPositioningFactor =
+        fb_gfx_prcx_clamp_ruby_factor(mRubyPositioningFactor);
+#else
     if (mRubyPositioningFactor <= 0.0f) {
       mRubyPositioningFactor = 0.0f;
     } else {
       mRubyPositioningFactor =
           std::max(1.0f, std::min(2.0f, mRubyPositioningFactor));
     }
+#endif
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_prcx_ruby_metrics_enabled(mRubyPositioningFactor) != 0;
+#else
   return mRubyPositioningFactor > 0.0f;
+#endif
 }
 
 void nsPresContext::Init(nsDeviceContext* aDeviceContext) {
@@ -778,13 +790,24 @@ void nsPresContext::UpdateForcedColors(bool aNotify) {
 }
 
 bool nsPresContext::ForcingColors() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_prcx_forcing_colors(
+             mForcedColors == StyleForcedColors::Active ? 1 : 0) != 0;
+#else
   return mForcedColors == StyleForcedColors::Active;
+#endif
 }
 
 bool nsPresContext::UpdateFontVisibility() {
   FontVisibility oldValue = mFontVisibility;
   mFontVisibility = ComputeFontVisibility();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_prcx_font_vis_changed(static_cast<int32_t>(oldValue),
+                                      static_cast<int32_t>(mFontVisibility)) !=
+         0;
+#else
   return mFontVisibility != oldValue;
+#endif
 }
 
 void nsPresContext::InitFontCache() {
@@ -1206,7 +1229,14 @@ nsRootPresContext* nsPresContext::GetRootPresContext() const {
 }
 
 bool nsPresContext::IsInPrivateBrowsing() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasDoc = mDocument != nullptr;
+  const bool docPrivate = hasDoc && mDocument->IsInPrivateBrowsing();
+  return fb_gfx_prcx_is_private_browsing(hasDoc ? 1 : 0, docPrivate ? 1 : 0) !=
+         0;
+#else
   return mDocument && mDocument->IsInPrivateBrowsing();
+#endif
 }
 
 bool nsPresContext::UserInputEventsAllowed() {
@@ -1283,8 +1313,14 @@ void nsPresContext::MaybeIncreaseMeasuredTicksSinceLoading() {
 
 bool nsPresContext::NeedsMoreTicksForUserInput() const {
   MOZ_ASSERT(IsRoot());
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_prcx_needs_more_ticks(
+             mMeasuredTicksSinceLoading,
+             StaticPrefs::dom_input_events_security_minNumTicks()) != 0;
+#else
   return mMeasuredTicksSinceLoading <
          StaticPrefs::dom_input_events_security_minNumTicks();
+#endif
 }
 
 // Helper function for setting Anim Mode on image
@@ -1811,8 +1847,14 @@ void nsPresContext::RecomputeTheme() {
 }
 
 bool nsPresContext::UseOverlayScrollbars() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_prcx_use_overlay_scrollbars(
+             LookAndFeel::GetInt(LookAndFeel::IntID::UseOverlayScrollbars),
+             mInRDMPane ? 1 : 0) != 0;
+#else
   return LookAndFeel::GetInt(LookAndFeel::IntID::UseOverlayScrollbars) ||
          mInRDMPane;
+#endif
 }
 
 void nsPresContext::ThemeChanged(widget::ThemeChangeKind aKind) {
@@ -2753,6 +2795,17 @@ size_t nsPresContext::SizeOfExcludingThis(MallocSizeOf aMallocSizeOf) const {
 }
 
 bool nsPresContext::IsRootContentDocumentInProcess() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isRes = mDocument->IsResourceDoc();
+  const bool isChrome = !isRes && IsChrome();
+  auto* embedder =
+      (!isRes && !isChrome) ? PresShell()->GetInProcessEmbedderFrame() : nullptr;
+  const bool hasEmb = embedder != nullptr;
+  const bool embChrome = hasEmb && embedder->PresContext()->IsChrome();
+  return fb_gfx_prcx_is_root_content_in_proc(isRes ? 1 : 0, isChrome ? 1 : 0,
+                                             hasEmb ? 1 : 0,
+                                             embChrome ? 1 : 0) != 0;
+#else
   if (mDocument->IsResourceDoc()) {
     return false;
   }
@@ -2761,9 +2814,19 @@ bool nsPresContext::IsRootContentDocumentInProcess() const {
   }
   auto* embedder = PresShell()->GetInProcessEmbedderFrame();
   return !embedder || embedder->PresContext()->IsChrome();
+#endif
 }
 
 bool nsPresContext::IsRootContentDocumentCrossProcess() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isRes = mDocument->IsResourceDoc();
+  BrowsingContext* bc = isRes ? nullptr : mDocument->GetBrowsingContext();
+  const bool embeddedInContent = bc && bc->GetEmbeddedInContentDocument();
+  const bool isTopLevel =
+      !isRes && !embeddedInContent && mDocument->IsTopLevelContentDocument();
+  return fb_gfx_prcx_is_root_content_xproc(
+             isRes ? 1 : 0, embeddedInContent ? 1 : 0, isTopLevel ? 1 : 0) != 0;
+#else
   if (mDocument->IsResourceDoc()) {
     return false;
   }
@@ -2774,6 +2837,7 @@ bool nsPresContext::IsRootContentDocumentCrossProcess() const {
     }
   }
   return mDocument->IsTopLevelContentDocument();
+#endif
 }
 
 void nsPresContext::NotifyNonBlankPaint() {
@@ -2920,17 +2984,29 @@ nscoord nsPresContext::PhysicalMillimetersToAppUnits(float aMM) const {
 }
 
 uint64_t nsPresContext::GetRestyleGeneration() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint64_t gen =
+      mRestyleManager ? mRestyleManager->GetRestyleGeneration() : 0;
+  return fb_gfx_prcx_restyle_gen_or_zero(mRestyleManager ? 1 : 0, gen);
+#else
   if (!mRestyleManager) {
     return 0;
   }
   return mRestyleManager->GetRestyleGeneration();
+#endif
 }
 
 uint64_t nsPresContext::GetUndisplayedRestyleGeneration() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint64_t gen =
+      mRestyleManager ? mRestyleManager->GetUndisplayedRestyleGeneration() : 0;
+  return fb_gfx_prcx_restyle_gen_or_zero(mRestyleManager ? 1 : 0, gen);
+#else
   if (!mRestyleManager) {
     return 0;
   }
   return mRestyleManager->GetUndisplayedRestyleGeneration();
+#endif
 }
 
 UniquePtr<intl::Bidi> nsPresContext::GetBidiEngine() {

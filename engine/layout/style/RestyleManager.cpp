@@ -53,6 +53,9 @@
 #include "nsStyleUtil.h"
 #include "nsTableWrapperFrame.h"
 #include "nsTransitionManager.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef ACCESSIBILITY
 #  include "nsAccessibilityService.h"
@@ -1541,8 +1544,16 @@ static nsIContent* NextSiblingWhichMayHaveFrame(nsIContent* aContent) {
 // If |aFrame| is dirty or has dirty children, then we can skip updating
 // overflows since that will happen when it's reflowed.
 static inline bool CanSkipOverflowUpdates(const nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_rstm_can_skip_overflow(
+             aFrame->HasAnyStateBits(NS_FRAME_IS_DIRTY |
+                                     NS_FRAME_HAS_DIRTY_CHILDREN)
+                 ? 1
+                 : 0) != 0;
+#else
   return aFrame->HasAnyStateBits(NS_FRAME_IS_DIRTY |
                                  NS_FRAME_HAS_DIRTY_CHILDREN);
+#endif
 }
 
 static inline void TryToDealWithScrollbarChange(nsChangeHint& aHint,
@@ -2211,6 +2222,13 @@ void RestyleManager::AnimationsWithDestroyedFrame::
 // Otherwise, we can't guarantee that e.g. a repaint from an ancestor in the DOM
 // will really end up repainting us.
 static bool CanUseHandledHintsFromAncestors(const nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isOof = aFrame->HasAnyStateBits(NS_FRAME_OUT_OF_FLOW);
+  const bool isColSpan = !isOof && aFrame->IsColumnSpanInMulticolSubtree();
+  const bool isCaption = !isOof && !isColSpan && aFrame->IsTableCaption();
+  return fb_gfx_rstm_can_use_ancestor_hints(isOof ? 1 : 0, isColSpan ? 1 : 0,
+                                            isCaption ? 1 : 0) != 0;
+#else
   if (aFrame->HasAnyStateBits(NS_FRAME_OUT_OF_FLOW)) {
     // An out of flow can be parented in other part of the tree.
     return false;
@@ -2226,6 +2244,7 @@ static bool CanUseHandledHintsFromAncestors(const nsIFrame* aFrame) {
     return false;
   }
   return true;
+#endif
 }
 
 #ifdef DEBUG
@@ -2737,12 +2756,26 @@ MOZ_MAKE_ENUM_CLASS_BITWISE_OPERATORS(ServoPostTraversalFlags)
 
 #ifdef ACCESSIBILITY
 static bool IsVisibleForA11y(const ComputedStyle& aStyle) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isVisible = aStyle.StyleVisibility()->IsVisible();
+  const bool isInert = isVisible && aStyle.StyleUI()->IsInert();
+  return fb_gfx_rstm_visible_for_a11y(isVisible ? 1 : 0, isInert ? 1 : 0) != 0;
+#else
   return aStyle.StyleVisibility()->IsVisible() && !aStyle.StyleUI()->IsInert();
+#endif
 }
 
 static bool IsSubtreeVisibleForA11y(const ComputedStyle& aStyle) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_rstm_subtree_visible_for_a11y(
+             aStyle.StyleDisplay()->mContentVisibility ==
+                     StyleContentVisibility::Hidden
+                 ? 1
+                 : 0) != 0;
+#else
   return aStyle.StyleDisplay()->mContentVisibility !=
          StyleContentVisibility::Hidden;
+#endif
 }
 #endif
 
@@ -3910,10 +3943,16 @@ void RestyleManager::ReparentComputedStyleForFirstLine(nsIFrame* aFrame) {
 
 static bool IsFrameAboutToGoAway(nsIFrame* aFrame) {
   auto* element = Element::FromNode(aFrame->GetContent());
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasElem = element != nullptr;
+  const bool hasServo = hasElem && element->HasServoData();
+  return fb_gfx_rstm_frame_going_away(hasElem ? 1 : 0, hasServo ? 1 : 0) != 0;
+#else
   if (!element) {
     return false;
   }
   return !element->HasServoData();
+#endif
 }
 
 void RestyleManager::DoReparentComputedStyleForFirstLine(

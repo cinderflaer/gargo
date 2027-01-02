@@ -89,6 +89,9 @@
 #include "nsIURIMutator.h"
 #include "nsLayoutUtils.h"
 #include "nsStyleStructInlines.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -937,6 +940,17 @@ IntrinsicSize nsImageFrame::ComputeIntrinsicSize(
 // But we shouldn't get fooled by <img loading=lazy>. We do want to apply the
 // ratio then...
 bool nsImageFrame::ShouldUseMappedAspectRatio() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isImgLoading = mKind == Kind::ImageLoadingContent;
+  const bool hasCurrReq = isImgLoading && GetCurrentRequest() != nullptr;
+  bool awaitingOrLazy = false;
+  if (isImgLoading && !hasCurrReq) {
+    auto* image = HTMLImageElement::FromNode(mContent);
+    awaitingOrLazy = image && image->IsAwaitingLoadOrLazyLoading();
+  }
+  return fb_gfx_imfr_use_mapped_ar(isImgLoading ? 1 : 0, hasCurrReq ? 1 : 0,
+                                   awaitingOrLazy ? 1 : 0) != 0;
+#else
   if (mKind != Kind::ImageLoadingContent) {
     return true;
   }
@@ -948,6 +962,7 @@ bool nsImageFrame::ShouldUseMappedAspectRatio() const {
   // can just check for empty src attribute or something...
   auto* image = HTMLImageElement::FromNode(mContent);
   return image && image->IsAwaitingLoadOrLazyLoading();
+#endif
 }
 
 bool nsImageFrame::UpdateIntrinsicSize() {
@@ -1064,7 +1079,11 @@ bool nsImageFrame::IsPendingLoad(imgIRequest* aRequest) const {
   // Default to pending load in case of errors
   if (mKind != Kind::ImageLoadingContent) {
     MOZ_ASSERT(aRequest == mOwnedRequest);
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_imfr_is_pending_load(0, 0) != 0;
+#else
     return false;
+#endif
   }
 
   nsCOMPtr<nsIImageLoadingContent> imageLoader(do_QueryInterface(mContent));
@@ -1073,7 +1092,13 @@ bool nsImageFrame::IsPendingLoad(imgIRequest* aRequest) const {
   int32_t requestType = nsIImageLoadingContent::UNKNOWN_REQUEST;
   imageLoader->GetRequestType(aRequest, &requestType);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_imfr_is_pending_load(
+             1, requestType != nsIImageLoadingContent::CURRENT_REQUEST ? 1 : 0) !=
+         0;
+#else
   return requestType != nsIImageLoadingContent::CURRENT_REQUEST;
+#endif
 }
 
 nsRect nsImageFrame::SourceRectToDest(const nsIntRect& aRect) {
@@ -1112,18 +1137,30 @@ nsRect nsImageFrame::SourceRectToDest(const nsIntRect& aRect) {
 }
 
 static bool ImageOk(ElementState aState) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_imfr_image_ok(aState.HasState(ElementState::BROKEN) ? 1 : 0) !=
+         0;
+#else
   return !aState.HasState(ElementState::BROKEN);
+#endif
 }
 
 static bool HasAltText(const Element& aElement) {
   // We always return some alternate text for <input>, see
   // nsCSSFrameConstructor::GetAlternateTextFor.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isInput = aElement.IsHTMLElement(nsGkAtoms::input);
+  MOZ_ASSERT_IF(!isInput, aElement.IsHTMLElement(nsGkAtoms::img));
+  const bool hasAlt = !isInput && aElement.HasNonEmptyAttr(nsGkAtoms::alt);
+  return fb_gfx_imfr_has_alt_text(isInput ? 1 : 0, hasAlt ? 1 : 0) != 0;
+#else
   if (aElement.IsHTMLElement(nsGkAtoms::input)) {
     return true;
   }
 
   MOZ_ASSERT(aElement.IsHTMLElement(nsGkAtoms::img));
   return aElement.HasNonEmptyAttr(nsGkAtoms::alt);
+#endif
 }
 
 bool nsImageFrame::ShouldCreateImageFrameForContentProperty(
@@ -2846,13 +2883,21 @@ bool nsImageFrame::IsLeafDynamic() const {
   if (mKind != Kind::ImageLoadingContent) {
     // Image frames created for "content: url()" could have an author-controlled
     // shadow root, we want to be a regular leaf for those.
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_imfr_is_leaf_dynamic(0, 0) != 0;
+#else
     return true;
+#endif
   }
   // For elements that create image frames, calling attachShadow() will throw,
   // so the only ShadowRoot we could ever have is a UA widget.
   const auto* shadow = mContent->AsElement()->GetShadowRoot();
   MOZ_ASSERT_IF(shadow, shadow->IsUAWidget());
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_imfr_is_leaf_dynamic(1, shadow != nullptr ? 1 : 0) != 0;
+#else
   return !shadow;
+#endif
 }
 
 nsIContent* nsImageFrame::GetExplicitEventTargetContent(
@@ -3070,6 +3115,26 @@ void nsImageListener::Notify(imgIRequest* aRequest, int32_t aType,
 }
 
 static bool IsInAutoWidthTableCellForQuirk(nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isQuirks =
+      eCompatibility_NavQuirks == aFrame->PresContext()->CompatibilityMode();
+  nsBlockFrame* ancestor =
+      isQuirks ? nsLayoutUtils::FindNearestBlockAncestor(aFrame) : nullptr;
+  const bool isMozCell =
+      isQuirks &&
+      ancestor->Style()->GetPseudoType() == PseudoStyleType::MozCellContent;
+  nsIFrame* grandAncestor =
+      isMozCell ? static_cast<nsIFrame*>(ancestor->GetParent()) : nullptr;
+  const bool hasGrand = grandAncestor != nullptr;
+  const bool widthAuto =
+      hasGrand &&
+      grandAncestor->StylePosition()
+          ->GetWidth(AnchorPosResolutionParams::From(grandAncestor))
+          ->IsAuto();
+  return fb_gfx_imfr_auto_width_cell_quirk(isQuirks ? 1 : 0, isMozCell ? 1 : 0,
+                                           hasGrand ? 1 : 0,
+                                           widthAuto ? 1 : 0) != 0;
+#else
   if (eCompatibility_NavQuirks != aFrame->PresContext()->CompatibilityMode()) {
     return false;
   }
@@ -3084,6 +3149,7 @@ static bool IsInAutoWidthTableCellForQuirk(nsIFrame* aFrame) {
                ->IsAuto();
   }
   return false;
+#endif
 }
 
 void nsImageFrame::AddInlineMinISize(const IntrinsicSizeInput& aInput,

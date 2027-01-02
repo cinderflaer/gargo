@@ -101,6 +101,9 @@
 #include "nsSubDocumentFrame.h"
 #include "nsTextControlFrame.h"
 #include "nsViewportInfo.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 static mozilla::LazyLogModule sApzPaintSkipLog("apz.paintskip");
 #define PAINT_SKIP_LOG(...) \
@@ -1100,7 +1103,13 @@ bool ScrollContainerFrame::InInitialReflow() const {
   // end up auto-sizing so they don't overflow, and that the root basically
   // always needs a scrollbar if it did last time we loaded this page (good
   // assumption, because our initial reflow is no longer synchronous).
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_scrf_in_initial_reflow(
+             mIsRoot ? 1 : 0,
+             HasAnyStateBits(NS_FRAME_FIRST_REFLOW) ? 1 : 0) != 0;
+#else
   return !mIsRoot && HasAnyStateBits(NS_FRAME_FIRST_REFLOW);
+#endif
 }
 
 void ScrollContainerFrame::ReflowContents(ScrollReflowInput& aState,
@@ -4717,9 +4726,19 @@ ScrollContainerFrame::DecideScrollableLayerForPainting(
 bool ScrollContainerFrame::BuildsLayerWithNonMinimalDisplayPort() const {
   // Since mWillBuildScrollableLayer = HasDisplayPort || mZoomableByAPZ we can
   // simplify this check to avoid getting the display port again.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool willBuild = mWillBuildScrollableLayer;
+  const bool zoomable = mZoomableByAPZ;
+  const bool hasMinDp =
+      willBuild && !zoomable &&
+      GetContent()->GetProperty(nsGkAtoms::MinimalDisplayPort) != nullptr;
+  return fb_gfx_scrf_non_minimal_dp(willBuild ? 1 : 0, zoomable ? 1 : 0,
+                                    hasMinDp ? 1 : 0) != 0;
+#else
   return mWillBuildScrollableLayer &&
          (mZoomableByAPZ ||
           !GetContent()->GetProperty(nsGkAtoms::MinimalDisplayPort));
+#endif
 }
 
 bool ScrollContainerFrame::DecideScrollableLayer(
@@ -6274,11 +6293,21 @@ nsIFrame* ScrollContainerFrame::GetFrameForStyle() const {
 
 bool ScrollContainerFrame::NeedsScrollSnap() const {
   nsIFrame* scrollSnapFrame = GetFrameForStyle();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasFrame = scrollSnapFrame != nullptr;
+  const bool strictNotNone =
+      hasFrame &&
+      scrollSnapFrame->StyleDisplay()->mScrollSnapType.strictness !=
+          StyleScrollSnapStrictness::None;
+  return fb_gfx_scrf_needs_scroll_snap(hasFrame ? 1 : 0,
+                                       strictNotNone ? 1 : 0) != 0;
+#else
   if (!scrollSnapFrame) {
     return false;
   }
   return scrollSnapFrame->StyleDisplay()->mScrollSnapType.strictness !=
          StyleScrollSnapStrictness::None;
+#endif
 }
 
 nsSize ScrollContainerFrame::GetSnapportSize() const {
@@ -6292,6 +6321,16 @@ bool ScrollContainerFrame::IsScrollbarOnRight() const {
   // The position of the scrollbar in top-level windows depends on the pref
   // layout.scrollbar.side. For non-top-level elements, it depends only on the
   // directionaliy of the element (equivalent to a value of "1" for the pref).
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t prefSide = mIsRoot ? StaticPrefs::layout_scrollbar_side() : 1;
+  const bool bidiLtr =
+      (mIsRoot && prefSide != 1 && prefSide != 2 && prefSide != 3)
+          ? (StaticPrefs::bidi_direction() == IBMBIDI_TEXTDIRECTION_LTR)
+          : false;
+  const bool physLtr = (!mIsRoot || prefSide == 1) ? IsPhysicalLTR() : false;
+  return fb_gfx_scrf_scrollbar_on_right(mIsRoot ? 1 : 0, physLtr ? 1 : 0,
+                                        prefSide, bidiLtr ? 1 : 0) != 0;
+#else
   if (!mIsRoot) {
     return IsPhysicalLTR();
   }
@@ -6306,10 +6345,21 @@ bool ScrollContainerFrame::IsScrollbarOnRight() const {
     case 3:  // Always left
       return false;
   }
+#endif
 }
 
 bool ScrollContainerFrame::IsScrollingActive() const {
   const nsStyleDisplay* disp = StyleDisplay();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool wcScroll =
+      (disp->mWillChange.bits & StyleWillChangeBits::SCROLL) != 0;
+  const bool scrolled = !wcScroll && mHasBeenScrolledRecently;
+  const bool alwaysAct = !wcScroll && !scrolled && IsAlwaysActive();
+  const bool hasDp = !wcScroll && !scrolled && !alwaysAct &&
+                     DisplayPortUtils::HasDisplayPort(GetContent());
+  return fb_gfx_scrf_is_scrolling_active(wcScroll ? 1 : 0, scrolled ? 1 : 0,
+                                         alwaysAct ? 1 : 0, hasDp ? 1 : 0) != 0;
+#else
   if (disp->mWillChange.bits & StyleWillChangeBits::SCROLL) {
     return true;
   }
@@ -6317,9 +6367,21 @@ bool ScrollContainerFrame::IsScrollingActive() const {
   nsIContent* content = GetContent();
   return mHasBeenScrolledRecently || IsAlwaysActive() ||
          DisplayPortUtils::HasDisplayPort(content);
+#endif
 }
 
 bool ScrollContainerFrame::IsScrollbarPartShown(const nsIFrame* aPart) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isV = aPart == mVScrollbarBox;
+  const bool isH = !isV && aPart == mHScrollbarBox;
+  const bool isCorner = !isV && !isH && aPart == mScrollCornerBox;
+  MOZ_ASSERT_IF(!isV && !isH && !isCorner,
+                aPart == mResizerBox || aPart == GetButtonBoxFrame());
+  return fb_gfx_scrf_scrollbar_part_shown(
+             isV ? 1 : 0, isH ? 1 : 0, isCorner ? 1 : 0,
+             mHasVerticalScrollbar ? 1 : 0, mHasHorizontalScrollbar ? 1 : 0) !=
+         0;
+#else
   if (aPart == mVScrollbarBox) {
     return mHasVerticalScrollbar;
   }
@@ -6331,6 +6393,7 @@ bool ScrollContainerFrame::IsScrollbarPartShown(const nsIFrame* aPart) const {
   }
   MOZ_ASSERT(aPart == mResizerBox || aPart == GetButtonBoxFrame());
   return true;
+#endif
 }
 
 nsScrollbarFrame* ScrollContainerFrame::GetShownScrollbarBox(
@@ -7504,6 +7567,16 @@ void ScrollContainerFrame::SetScrollbarVisibility(nsIFrame* aScrollbar,
 }
 
 bool ScrollContainerFrame::IsLastScrollUpdateAnimating() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasUpdates = !mScrollUpdates.IsEmpty();
+  bool isSmooth = false;
+  if (hasUpdates) {
+    const ScrollMode mode = mScrollUpdates.LastElement().GetMode();
+    isSmooth = mode == ScrollMode::Smooth || mode == ScrollMode::SmoothMsd;
+  }
+  return fb_gfx_scrf_last_update_animating(hasUpdates ? 1 : 0,
+                                           isSmooth ? 1 : 0) != 0;
+#else
   if (!mScrollUpdates.IsEmpty()) {
     switch (mScrollUpdates.LastElement().GetMode()) {
       case ScrollMode::Smooth:
@@ -7515,6 +7588,7 @@ bool ScrollContainerFrame::IsLastScrollUpdateAnimating() const {
     }
   }
   return false;
+#endif
 }
 
 bool ScrollContainerFrame::IsLastScrollUpdateTriggeredByScriptAnimating()
