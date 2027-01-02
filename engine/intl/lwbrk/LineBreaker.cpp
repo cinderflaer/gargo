@@ -163,7 +163,12 @@ static capi::LineSegmenter* GetLineSegmenter(bool aUseDefault,
     return GetDefaultLineSegmenter();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lbrk_need_zh_init(sZhLocale ? 1u : 0u,
+                                 aIsChineseOrJapanese ? 1u : 0u) != 0u) {
+#else
   if (!sZhLocale && aIsChineseOrJapanese) {
+#endif
     InitDefaultLocale();
   }
 
@@ -184,7 +189,11 @@ void LineBreaker::ComputeBreakPositions(Span<const char16_t> aText,
   MOZ_ASSERT(aText.Length() == aBreakBefore.Length());
 
   const size_t length = aText.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lbrk_is_single_char(static_cast<uint64_t>(length)) != 0u) {
+#else
   if (length == 1) {
+#endif
     // Although UAX#14 LB2 rule requires never breaking at the start of text
     // (SOT), ICU4X line segmenter API is designed to match other segmenter in
     // UAX#29 to always break at the start of text. Hence the optimization
@@ -197,7 +206,11 @@ void LineBreaker::ComputeBreakPositions(Span<const char16_t> aText,
   // (LSTM) codepath in icu_segmenter. To avoid scanning the entire text just
   // to make that decision, we probe every /kStride/ characters.
   bool useCache = [=]() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t kStride = fb_xpcom_lbrk_stride_val();
+#else
     const uint32_t kStride = 8;
+#endif
     for (uint32_t i = 0; i < length; i += kStride) {
       if (intl::UnicodeProperties::IsScriptioContinua(aText[i])) {
         return true;
@@ -210,7 +223,11 @@ void LineBreaker::ComputeBreakPositions(Span<const char16_t> aText,
     LineBreakCache::KeyType key{aText.Elements(), length, aWordBreak, aLevel,
                                 aIsChineseOrJapanese};
     entry.emplace(LineBreakCache::Cache()->Lookup(key));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lbrk_has_cache_entry(*entry ? 1u : 0u) != 0u) {
+#else
     if (*entry) {
+#endif
       auto& breakBefore = entry->Data().mBreaks;
       LineBreakCache::CopyAndFill(breakBefore, aBreakBefore);
       return;
@@ -231,13 +248,21 @@ void LineBreaker::ComputeBreakPositions(Span<const char16_t> aText,
 
     while (true) {
       const int32_t nextPos = iterator->next();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_lbrk_is_pos_oob(nextPos, checkedLength.value()) != 0u) {
+#else
       if (nextPos < 0 || nextPos >= checkedLength.value()) {
+#endif
         break;
       }
       aBreakBefore[nextPos] = 1;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lbrk_should_destroy(useDefault ? 1u : 0u) != 0u) {
+#else
     if (!useDefault) {
+#endif
       capi::icu4x_LineSegmenter_destroy_mv1(lineSegmenter);
     }
   }
@@ -288,10 +313,12 @@ void LineBreaker::ComputeBreakPositions(Span<const uint8_t> aText,
       UseDefaultLineSegmenter(aWordBreak, aLevel, aIsChineseOrJapanese);
 #ifdef MOZ_FIREBLOOD_GECKO
   if (useDefault &&
-      fb_linebreak_compute_latin1(
-          aText.Elements(), static_cast<uint64_t>(length),
-          aBreakBefore.Elements(),
-          static_cast<uint64_t>(aBreakBefore.Length())) == FB_OK) {
+      fb_xpcom_lbrk_is_latin1_ok(
+          fb_linebreak_compute_latin1(
+              aText.Elements(), static_cast<uint64_t>(length),
+              aBreakBefore.Elements(),
+              static_cast<uint64_t>(aBreakBefore.Length())),
+          FB_OK) != 0u) {
     return;
   }
 #endif
@@ -303,7 +330,11 @@ void LineBreaker::ComputeBreakPositions(Span<const uint8_t> aText,
 
   while (true) {
     const int32_t nextPos = iterator->next();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lbrk_is_valid_pos(nextPos, checkedLength.value()) == 0u) {
+#else
     if (nextPos < 0 || nextPos >= checkedLength.value()) {
+#endif
       break;
     }
     aBreakBefore[nextPos] = 1;
@@ -315,10 +346,18 @@ void LineBreaker::ComputeBreakPositions(Span<const uint8_t> aText,
 }
 
 void LineBreaker::Shutdown() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lbrk_has_seg(sLineSegmenter ? 1u : 0u) != 0u) {
+#else
   if (sLineSegmenter) {
+#endif
     capi::icu4x_LineSegmenter_destroy_mv1(sLineSegmenter);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lbrk_has_zh(sZhLocale ? 1u : 0u) != 0u) {
+#else
   if (sZhLocale) {
+#endif
     capi::icu4x_Locale_destroy_mv1(sZhLocale);
   }
 

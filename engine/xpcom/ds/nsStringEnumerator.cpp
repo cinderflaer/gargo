@@ -27,7 +27,11 @@ class JSStringEnumerator final : public nsIJSEnumerator {
 
   explicit JSStringEnumerator(nsIStringEnumerator* aEnumerator)
       : mEnumerator(aEnumerator) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    MOZ_ASSERT(fb_xpcom_stren_has_enum(mEnumerator ? 1u : 0u) != 0u);
+#else
     MOZ_ASSERT(mEnumerator);
+#endif
   }
 
  private:
@@ -50,9 +54,17 @@ nsresult JSStringEnumerator::Next(JSContext* aCx,
 
   nsAutoString elem;
   if (NS_FAILED(mEnumerator->GetNext(elem))) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    result.mDone = fb_xpcom_stren_next_done_val(1u) != 0u;
+#else
     result.mDone = true;
+#endif
   } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+    result.mDone = fb_xpcom_stren_next_done_val(0u) != 0u;
+#else
     result.mDone = false;
+#endif
 
     if (!ToJSValue(
             aCx, elem,
@@ -97,7 +109,14 @@ class nsStringEnumerator final : public nsSimpleEnumerator,
                                  public nsIUTF8StringEnumerator {
  public:
   nsStringEnumerator(const nsTArray<nsString>* aArray, bool aOwnsArray)
-      : mArray(aArray), mIndex(0), mOwnsArray(aOwnsArray), mIsUnicode(true) {}
+      : mArray(aArray),
+#ifdef MOZ_FIREBLOOD_GECKO
+        mIndex(fb_xpcom_stren_init_idx()),
+#else
+        mIndex(0),
+#endif
+        mOwnsArray(aOwnsArray),
+        mIsUnicode(true) {}
 
   nsStringEnumerator(const nsTArray<nsCString>* aArray, bool aOwnsArray)
       : mCArray(aArray), mIndex(0), mOwnsArray(aOwnsArray), mIsUnicode(false) {}
@@ -126,7 +145,11 @@ class nsStringEnumerator final : public nsSimpleEnumerator,
   NS_DECL_NSISIMPLEENUMERATOR
 
   const nsID& DefaultInterface() override {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_stren_is_unicode(mIsUnicode ? 1u : 0u) != 0u) {
+#else
     if (mIsUnicode) {
+#endif
       return NS_GET_IID(nsISupportsString);
     }
     return NS_GET_IID(nsISupportsCString);
@@ -134,7 +157,11 @@ class nsStringEnumerator final : public nsSimpleEnumerator,
 
  private:
   ~nsStringEnumerator() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_stren_owns_array(mOwnsArray ? 1u : 0u) != 0u) {
+#else
     if (mOwnsArray) {
+#endif
       // const-casting is safe here, because the NS_New*
       // constructors make sure mOwnsArray is consistent with
       // the constness of the objects
@@ -190,14 +217,23 @@ nsStringEnumerator::HasMoreElements(bool* aResult) { return HasMore(aResult); }
 
 NS_IMETHODIMP
 nsStringEnumerator::GetNext(nsISupports** aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_stren_is_past_idx(mIndex, mArray->Length()) != 0u) {
+#else
   if (mIndex >= mArray->Length()) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
   if (mIsUnicode) {
     nsSupportsString* stringImpl = new nsSupportsString();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    stringImpl->SetData(mArray->ElementAt(mIndex));
+    mIndex = fb_xpcom_stren_next_idx(mIndex);
+#else
     stringImpl->SetData(mArray->ElementAt(mIndex++));
+#endif
     *aResult = stringImpl;
   } else {
     nsSupportsCString* cstringImpl = new nsSupportsCString();
@@ -252,7 +288,11 @@ nsStringEnumerator::StringIterator(nsIJSEnumerator** aRetVal) {
 
 template <class T>
 static inline nsresult StringEnumeratorTail(T** aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_stren_tail_has_res(*aResult ? 1u : 0u) == 0u) {
+#else
   if (!*aResult) {
+#endif
     return NS_ERROR_OUT_OF_MEMORY;
   }
   NS_ADDREF(*aResult);
@@ -266,7 +306,12 @@ static inline nsresult StringEnumeratorTail(T** aResult) {
 nsresult NS_NewStringEnumerator(nsIStringEnumerator** aResult,
                                 const nsTArray<nsString>* aArray,
                                 nsISupports* aOwner) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_stren_ctor_valid(aResult ? 1u : 0u,
+                                           aArray ? 1u : 0u) == 0u)) {
+#else
   if (NS_WARN_IF(!aResult) || NS_WARN_IF(!aArray)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -277,7 +322,12 @@ nsresult NS_NewStringEnumerator(nsIStringEnumerator** aResult,
 nsresult NS_NewUTF8StringEnumerator(nsIUTF8StringEnumerator** aResult,
                                     const nsTArray<nsCString>* aArray,
                                     nsISupports* aOwner) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_stren_has_next_idx(0u, aArray ? 1u : 0u) == 0u) ||
+      NS_WARN_IF(!aResult)) {
+#else
   if (NS_WARN_IF(!aResult) || NS_WARN_IF(!aArray)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 

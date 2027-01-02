@@ -54,7 +54,11 @@ SnappyUncompressInputStream::SnappyUncompressInputStream(
 
 NS_IMETHODIMP
 SnappyUncompressInputStream::Close() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_suis_has_base(mBaseStream ? 1u : 0u) == 0u) {
+#else
   if (!mBaseStream) {
+#endif
     return NS_OK;
   }
 
@@ -75,7 +79,11 @@ SnappyUncompressInputStream::Available(uint64_t* aLengthOut) {
 
   // If we have uncompressed bytes, then we are done.
   *aLengthOut = UncompressedLength();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_suis_has_avail(*aLengthOut) != 0u) {
+#else
   if (*aLengthOut > 0) {
+#endif
     return NS_OK;
   }
 
@@ -89,7 +97,11 @@ SnappyUncompressInputStream::Available(uint64_t* aLengthOut) {
       return rv;
     }
     *aLengthOut = UncompressedLength();
+#ifdef MOZ_FIREBLOOD_GECKO
+  } while (fb_xpcom_suis_avail_loop_done(*aLengthOut, bytesRead) == 0u);
+#else
   } while (*aLengthOut == 0 && bytesRead);
+#endif
 
   return NS_OK;
 }
@@ -132,10 +144,19 @@ SnappyUncompressInputStream::ReadSegments(nsWriteSegmentFun aWriter,
   // data and therefore would have to copy into our own buffer anyways.
   // Instead, focus on making efficient use of the Read() interface.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_xpcom_suis_has_count(aCount) != 0u) {
+#else
   while (aCount > 0) {
+#endif
     // We have some decompressed data in our buffer.  Provide it to the
     // callers writer function.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_suis_has_uncomp_bytes(
+            static_cast<uint64_t>(mUncompressedBytes)) != 0u) {
+#else
     if (mUncompressedBytes > 0) {
+#endif
       MOZ_ASSERT(mUncompressedBuffer);
 #ifdef MOZ_FIREBLOOD_GECKO
       uint32_t numToWrite = fb_xpcom_snappy_read_amt(
@@ -155,7 +176,11 @@ SnappyUncompressInputStream::ReadSegments(nsWriteSegmentFun aWriter,
       }
 
       // End-of-file
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_suis_is_eof_write(numWritten) != 0u) {
+#else
       if (numWritten == 0) {
+#endif
         return NS_OK;
       }
 
@@ -163,7 +188,13 @@ SnappyUncompressInputStream::ReadSegments(nsWriteSegmentFun aWriter,
       mNextByte += numWritten;
       MOZ_ASSERT(mNextByte <= mUncompressedBytes);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_suis_chunk_drained(
+              static_cast<uint64_t>(mNextByte),
+              static_cast<uint64_t>(mUncompressedBytes)) != 0u) {
+#else
       if (mNextByte == mUncompressedBytes) {
+#endif
         mNextByte = 0;
         mUncompressedBytes = 0;
       }
@@ -183,7 +214,12 @@ SnappyUncompressInputStream::ReadSegments(nsWriteSegmentFun aWriter,
 
     // If we couldn't read anything and there is no more data to provide
     // to the caller, then this is eof.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_suis_is_eof_read(
+            bytesRead, static_cast<uint64_t>(mUncompressedBytes)) != 0u) {
+#else
     if (bytesRead == 0 && mUncompressedBytes == 0) {
+#endif
       return NS_OK;
     }
   }
@@ -295,7 +331,14 @@ nsresult SnappyUncompressInputStream::ParseNextChunk(uint32_t* aBytesReadOut) {
   // We have no decompressed data, but we do know the size of the next chunk.
   // Read at least that much from the base stream.
   uint32_t readLength = mNextChunkDataLength;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_suis_read_too_big(
+          readLength,
+          static_cast<uint32_t>(CompressedBufferLength() - kHeaderLength)) !=
+      0u) {
+#else
   if (readLength > CompressedBufferLength() - kHeaderLength) {
+#endif
     return NS_ERROR_CORRUPTED_CONTENT;
   }
 
@@ -386,7 +429,11 @@ nsresult SnappyUncompressInputStream::ReadAll(char* aBuf, uint32_t aCount,
 
   // Reading zero bytes is not an error.  Its the expected EOF condition.
   // Only compare to the minimum valid count if we read at least one byte.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_suis_short_read_err(*aBytesReadOut, aMinValidCount) != 0u) {
+#else
   if (*aBytesReadOut != 0 && *aBytesReadOut < aMinValidCount) {
+#endif
     return NS_ERROR_CORRUPTED_CONTENT;
   }
 

@@ -52,7 +52,11 @@ size_t SnappyCompressOutputStream::BlockSize() const { return mBlockSize; }
 
 NS_IMETHODIMP
 SnappyCompressOutputStream::Close() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_scos_has_base(mBaseStream ? 1u : 0u) == 0u) {
+#else
   if (!mBaseStream) {
+#endif
     return NS_OK;
   }
 
@@ -116,14 +120,22 @@ SnappyCompressOutputStream::WriteSegments(nsReadSegmentFun aReader,
     return NS_BASE_STREAM_CLOSED;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_scos_has_buf(mBuffer ? 1u : 0u) == 0u) {
+#else
   if (!mBuffer) {
+#endif
     mBuffer.reset(new (fallible) char[mBlockSize]);
     if (NS_WARN_IF(!mBuffer)) {
       return NS_ERROR_OUT_OF_MEMORY;
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_xpcom_scos_has_count(aCount) != 0u) {
+#else
   while (aCount > 0) {
+#endif
     // Determine how much space is left in our flat, uncompressed buffer.
     MOZ_ASSERT(mNextByte <= mBlockSize);
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -134,7 +146,11 @@ SnappyCompressOutputStream::WriteSegments(nsReadSegmentFun aReader,
 #endif
 
     // If it is full, then compress and flush the data to the base stream.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_scos_is_full(remaining) != 0u) {
+#else
     if (remaining == 0) {
+#endif
       nsresult rv = FlushToBaseStream();
       if (NS_WARN_IF(NS_FAILED(rv))) {
         return rv;
@@ -161,13 +177,24 @@ SnappyCompressOutputStream::WriteSegments(nsReadSegmentFun aReader,
     }
 
     // End-of-file
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_scos_is_eof_read(numRead) != 0u) {
+#else
     if (numRead == 0) {
+#endif
       return NS_OK;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    mNextByte = static_cast<size_t>(
+        fb_xpcom_scos_add_next(static_cast<uint64_t>(mNextByte), numRead));
+    *aBytesWrittenOut = fb_xpcom_scos_add_written(*aBytesWrittenOut, numRead);
+    aCount = fb_xpcom_scos_sub_count(aCount, numRead);
+#else
     mNextByte += numRead;
     *aBytesWrittenOut += numRead;
     aCount -= numRead;
+#endif
   }
 
   return NS_OK;
@@ -187,7 +214,11 @@ nsresult SnappyCompressOutputStream::FlushToBaseStream() {
   // Lazily create the compressed buffer on our first flush.  This
   // allows us to report OOM during stream operation.  This buffer
   // will then get re-used until the stream is closed.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_scos_has_comp_buf(mCompressedBuffer ? 1u : 0u) == 0u) {
+#else
   if (!mCompressedBuffer) {
+#endif
     mCompressedBufferLength = MaxCompressedBufferLength(mBlockSize);
     mCompressedBuffer.reset(new (fallible) char[mCompressedBufferLength]);
     if (NS_WARN_IF(!mCompressedBuffer)) {
@@ -227,7 +258,11 @@ nsresult SnappyCompressOutputStream::FlushToBaseStream() {
 nsresult SnappyCompressOutputStream::MaybeFlushStreamIdentifier() {
   MOZ_ASSERT(mCompressedBuffer);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_scos_id_written(mStreamIdentifierWritten ? 1u : 0u) != 0u) {
+#else
   if (mStreamIdentifierWritten) {
+#endif
     return NS_OK;
   }
 
