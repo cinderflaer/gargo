@@ -23,6 +23,9 @@
 #include "nsTableCellFrame.h"
 #include "nsTableFrame.h"
 #include "nsTableRowFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::layout;
@@ -553,6 +556,14 @@ struct RowInfo {
 
 static void UpdateBSizes(RowInfo& aRowInfo, nscoord aAdditionalBSize,
                          nscoord& aTotal, nscoord& aUnconstrainedTotal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_trg_update_bsizes(aAdditionalBSize,
+                               aRowInfo.hasStyleBSize ? 1 : 0,
+                               &aRowInfo.bSize, &aTotal,
+                               &aUnconstrainedTotal)) {
+    return;
+  }
+#endif
   aRowInfo.bSize += aAdditionalBSize;
   aTotal += aAdditionalBSize;
   if (!aRowInfo.hasStyleBSize) {
@@ -1692,9 +1703,15 @@ bool nsTableRowGroupFrame::IsLineIteratorFlowRTL() {
 
 Result<nsILineIterator::LineInfo, nsresult> nsTableRowGroupFrame::GetLine(
     int32_t aLineNumber) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_trg_line_in_range(aLineNumber, GetRowCount())) {
+    return Err(NS_ERROR_FAILURE);
+  }
+#else
   if ((aLineNumber < 0) || (aLineNumber >= GetRowCount())) {
     return Err(NS_ERROR_FAILURE);
   }
+#endif
   LineInfo structure;
   nsTableFrame* table = GetTableFrame();
   nsTableCellMap* cellMap = table->GetCellMap();

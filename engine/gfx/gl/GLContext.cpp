@@ -33,6 +33,9 @@
 #include "SharedSurfaceGL.h"
 #include "gfx2DGlue.h"
 #include "gfxCrashReporterUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "gfxEnv.h"
 #include "gfxUtils.h"
 #include "mozilla/IntegerPrintfMacros.h"
@@ -232,12 +235,19 @@ static bool ShouldUseTLSIsCurrent(bool useTLSIsCurrent) {
   if (StaticPrefs::gl_use_tls_is_current() == 0) {
     return useTLSIsCurrent;
   }
-
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gl_use_tls_current(StaticPrefs::gl_use_tls_is_current()) != 0;
+#endif
   return StaticPrefs::gl_use_tls_is_current() > 0;
 }
 
 static bool ParseVersion(const std::string& versionStr,
                          uint32_t* const out_major, uint32_t* const out_minor) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gl_parse_version(
+             reinterpret_cast<const uint8_t*>(versionStr.data()),
+             uint64_t(versionStr.size()), out_major, out_minor) != 0;
+#endif
   static const std::regex kVersionRegex("([0-9]+)\\.([0-9]+)");
   std::smatch match;
   if (!std::regex_search(versionStr, match, kVersionRegex)) return false;
@@ -391,7 +401,12 @@ bool DoesSubStringMatch(const char* aString, const char* aWantedString) {
   if (!aString || !aWantedString) {
     return false;
   }
-
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gl_substr_match(
+             reinterpret_cast<const uint8_t*>(aString), uint64_t(strlen(aString)),
+             reinterpret_cast<const uint8_t*>(aWantedString),
+             uint64_t(strlen(aWantedString))) != 0;
+#endif
   return strstr(aString, aWantedString) != nullptr;
 }
 }  // namespace
@@ -1859,7 +1874,13 @@ bool GLContext::ListHasExtension(const GLubyte* extensions,
   // fix bug 612572 - we were crashing as we were calling this function with
   // extensions==null
   if (extensions == nullptr || extension == nullptr) return false;
-
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gl_list_has_ext(
+             reinterpret_cast<const uint8_t*>(extensions),
+             uint64_t(strlen(reinterpret_cast<const char*>(extensions))),
+             reinterpret_cast<const uint8_t*>(extension),
+             uint64_t(strlen(extension))) != 0;
+#endif
   const GLubyte* start;
   GLubyte* where;
   GLubyte* terminator;
@@ -2235,6 +2256,11 @@ void GLContext::ReportOutstandingNames() {
 #endif  // ifdef MOZ_GL_DEBUG_BUILD
 
 bool GLContext::IsOffscreenSizeAllowed(const IntSize& aSize) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gl_offscreen_size_ok(aSize.width, aSize.height,
+                                     mMaxRenderbufferSize,
+                                     mMaxTextureSize) != 0;
+#endif
   int32_t biggerDimension = std::max(aSize.width, aSize.height);
   int32_t maxAllowed = std::min(mMaxRenderbufferSize, mMaxTextureSize);
   return biggerDimension <= maxAllowed;
@@ -2275,7 +2301,12 @@ bool GLContext::ShouldDumpExts() { return gfxEnv::MOZ_GL_DUMP_EXTS(); }
 
 bool DoesStringMatch(const char* aString, const char* aWantedString) {
   if (!aString || !aWantedString) return false;
-
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gl_word_match(
+             reinterpret_cast<const uint8_t*>(aString), uint64_t(strlen(aString)),
+             reinterpret_cast<const uint8_t*>(aWantedString),
+             uint64_t(strlen(aWantedString))) != 0;
+#endif
   const char* occurrence = strstr(aString, aWantedString);
 
   // aWanted not found
@@ -2512,6 +2543,15 @@ UniquePtr<Texture> CreateTexture(GLContext& gl, const gfx::IntSize& size) {
 }
 
 uint32_t GetBytesPerTexel(GLenum format, GLenum type) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t bpp = fb_gfx_gl_bytes_per_texel(uint32_t(format), uint32_t(type));
+  if (bpp != 0 || !format || !type) {
+    return bpp;
+  }
+  gfxCriticalError() << "Unknown texture type " << type << " or format "
+                     << format;
+  return 0;
+#endif
   // If there is no defined format or type, we're not taking up any memory
   if (!format || !type) {
     return 0;

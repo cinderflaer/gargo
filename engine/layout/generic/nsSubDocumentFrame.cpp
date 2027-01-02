@@ -28,6 +28,9 @@
 #include "nsCOMPtr.h"
 #include "nsContentUtils.h"
 #include "nsDeviceContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsDisplayList.h"
 #include "nsFrameSetFrame.h"
 #include "nsGenericHTMLElement.h"
@@ -1223,6 +1226,18 @@ void nsSubDocumentFrame::SubdocumentIntrinsicSizeOrRatioChanged() {
 }
 
 bool nsSubDocumentFrame::ContentReactsToPointerEvents() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool peNone = Style()->PointerEvents() == StylePointerEvents::None;
+  bool synthImg = false;
+  if (!peNone && mIsInObjectOrEmbed) {
+    if (nsCOMPtr<nsIObjectLoadingContent> iolc = do_QueryInterface(mContent)) {
+      const auto* olc = static_cast<nsObjectLoadingContent*>(iolc.get());
+      synthImg = olc->IsSyntheticImageDocument();
+    }
+  }
+  return fb_gfx_subdoc_pointer_events(peNone ? 1 : 0, mIsInObjectOrEmbed ? 1 : 0,
+                                      synthImg ? 1 : 0) != 0;
+#endif
   if (Style()->PointerEvents() == StylePointerEvents::None) {
     return false;
   }

@@ -13,6 +13,9 @@
 #include "mozilla/ScopeExit.h"
 #include "mozilla/gfx/2D.h"
 #include "mozilla/gfx/Swizzle.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace gl {
@@ -199,7 +202,9 @@ bool GetActualReadFormats(GLContext* gl, GLenum destFormat, GLenum destType,
 
 static int CalcRowStride(int width, int pixelSize, int alignment) {
   MOZ_ASSERT(alignment);
-
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gl_calc_row_stride(width, pixelSize, alignment);
+#endif
   int rowStride = width * pixelSize;
   if (rowStride % alignment) {  // Extra at the end of the line?
     int alignmentCount = rowStride / alignment;
@@ -209,6 +214,13 @@ static int CalcRowStride(int width, int pixelSize, int alignment) {
 }
 
 static int GuessAlignment(int width, int pixelSize, int rowStride) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int al = fb_gfx_gl_guess_alignment(width, pixelSize, rowStride);
+  if (!al) {
+    NS_WARNING("Bad alignment for GLES. Will use temp surf for readback.");
+  }
+  return al;
+#endif
   int alignment = 8;  // Max GLES allows.
   while (CalcRowStride(width, pixelSize, alignment) != rowStride) {
     alignment /= 2;

@@ -14341,6 +14341,51 @@ int32_t fb_gfx_frameset_start_idx(int32_t is_vertical,
                                   int32_t is_left,
                                   int32_t num_rows,
                                   int32_t num_cols);
+
+/* Wave 19 gfx/layout zero-alloc Pure-Blood replacements (252..266) */
+int32_t fb_gfx_gl_parse_version(const uint8_t* ptr, uint64_t len,
+                                uint32_t* out_major, uint32_t* out_minor);
+
+uint32_t fb_gfx_gl_bytes_per_texel(uint32_t format, uint32_t gl_type);
+
+int32_t fb_gfx_gl_list_has_ext(const uint8_t* exts_ptr, uint64_t exts_len,
+                               const uint8_t* ext_ptr, uint64_t ext_len);
+
+int32_t fb_gfx_gl_word_match(const uint8_t* str_ptr, uint64_t str_len,
+                             const uint8_t* want_ptr, uint64_t want_len);
+
+int32_t fb_gfx_gl_substr_match(const uint8_t* str_ptr, uint64_t str_len,
+                               const uint8_t* want_ptr, uint64_t want_len);
+
+int32_t fb_gfx_gl_offscreen_size_ok(int32_t w, int32_t h,
+                                    int32_t max_rb, int32_t max_tex);
+
+int32_t fb_gfx_gl_use_tls_current(int32_t pref_val);
+
+int32_t fb_gfx_gl_calc_row_stride(int32_t width, int32_t pixel_size,
+                                  int32_t alignment);
+
+int32_t fb_gfx_gl_guess_alignment(int32_t width, int32_t pixel_size,
+                                  int32_t row_stride);
+
+int32_t fb_gfx_trg_update_bsizes(int32_t add, int32_t has_style_bsize,
+                                 int32_t* bsize_ptr, int32_t* total_ptr,
+                                 int32_t* unconstr_ptr);
+
+int32_t fb_gfx_trg_line_in_range(int32_t line_num, int32_t row_count);
+
+int32_t fb_gfx_brs_trim_bstart(int32_t style_trims, int32_t flag_trim,
+                               int32_t is_root);
+
+int32_t fb_gfx_brs_trim_bend(int32_t style_trims, int32_t flag_inherited);
+
+int32_t fb_gfx_brs_float_margin_isize(int32_t computed_isize,
+                                      int32_t unconstrained,
+                                      int32_t with_mbp);
+
+int32_t fb_gfx_subdoc_pointer_events(int32_t pe_none,
+                                     int32_t in_obj_or_embed,
+                                     int32_t is_synth_img);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,

@@ -22,6 +22,9 @@
 #include "nsIFrameInlines.h"
 #include "nsLineLayout.h"
 #include "nsPresContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef DEBUG
 #  include "nsBlockDebugFlags.h"
@@ -215,11 +218,22 @@ ReflowInput::InitFlags BlockReflowState::ComputeChildMarginTrim(
 }
 
 bool BlockReflowState::ShouldTrimChildBStartMargins() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_brs_trim_bstart(
+             nsBlockReflowContext::StyleTrimsChildBStartMargins(mBlock) ? 1 : 0,
+             mReflowInput.mFlags.mTrimBStartMargin ? 1 : 0,
+             mFlags.mIsBStartMarginRoot ? 1 : 0) != 0;
+#endif
   return nsBlockReflowContext::StyleTrimsChildBStartMargins(mBlock) ||
          (mReflowInput.mFlags.mTrimBStartMargin && !mFlags.mIsBStartMarginRoot);
 }
 
 bool BlockReflowState::ShouldTrimChildBEndMargins() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_brs_trim_bend(
+             nsBlockReflowContext::StyleTrimsChildBEndMargins(mBlock) ? 1 : 0,
+             mFlags.mShouldTrimInheritedBEndMargins ? 1 : 0) != 0;
+#endif
   return nsBlockReflowContext::StyleTrimsChildBEndMargins(mBlock) ||
          mFlags.mShouldTrimInheritedBEndMargins;
 }
@@ -708,6 +722,15 @@ bool BlockReflowState::CanPlaceFloat(
 // how much inline-size it will occupy in the containing block's mode.
 static nscoord FloatMarginISize(WritingMode aCBWM,
                                 const ReflowInput& aFloatRI) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  nscoord comp = aFloatRI.ComputedSize(aCBWM).ISize(aCBWM);
+  if (comp == NS_UNCONSTRAINEDSIZE) {
+    return fb_gfx_brs_float_margin_isize(comp, NS_UNCONSTRAINEDSIZE, 0);
+  }
+  return fb_gfx_brs_float_margin_isize(
+      comp, NS_UNCONSTRAINEDSIZE,
+      aFloatRI.ComputedSizeWithMarginBorderPadding(aCBWM).ISize(aCBWM));
+#endif
   if (aFloatRI.ComputedSize(aCBWM).ISize(aCBWM) == NS_UNCONSTRAINEDSIZE) {
     return NS_UNCONSTRAINEDSIZE;  // reflow is needed to get the true size
   }
