@@ -7,6 +7,9 @@
 #include "mozilla/FloatingPoint.h"
 #include "txExpr.h"
 #include "txIXPathContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 nsresult txNumberExpr::evaluate(txIEvalContext* aContext,
                                 txAExprResult** aResult) {
@@ -34,6 +37,26 @@ nsresult txNumberExpr::evaluate(txIEvalContext* aContext,
       break;
 
     case DIVIDE:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_xpath_div_by_zero(rightDbl)) {
+#if defined(XP_WIN)
+        if (std::isnan(rightDbl))
+          result = mozilla::UnspecifiedNaN<double>();
+        else
+#endif
+            if (fb_dom_xpath_div_zero_is_nan(leftDbl))
+          result = mozilla::UnspecifiedNaN<double>();
+        else if (mozilla::IsNegative(leftDbl) != mozilla::IsNegative(rightDbl))
+          result = mozilla::NegativeInfinity<double>();
+        else
+          result = mozilla::PositiveInfinity<double>();
+      } else
+        result = fb_dom_xpath_div_result(leftDbl, rightDbl);
+      break;
+
+    case MODULUS:
+      if (fb_dom_xpath_mod_by_zero(rightDbl)) {
+#else
       if (rightDbl == 0) {
 #if defined(XP_WIN)
         /* XXX MSVC miscompiles such that (NaN == 0) */
@@ -53,6 +76,7 @@ nsresult txNumberExpr::evaluate(txIEvalContext* aContext,
 
     case MODULUS:
       if (rightDbl == 0) {
+#endif
         result = mozilla::UnspecifiedNaN<double>();
       } else {
 #if defined(XP_WIN)

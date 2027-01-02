@@ -13,6 +13,9 @@
 #include "nsContentUtils.h"
 #include "nsIURI.h"
 #include "nsPresContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -358,12 +361,21 @@ bool ResponsiveImageSelector::ComputeFinalWidthForCurrentViewport(
   }
   nscoord effectiveWidth =
       presShell->StyleSet()->EvaluateSourceSizeList(mServoSourceSizeList.get());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ris_has_auto_width(mAutoWidth)) {
+    effectiveWidth = mAutoWidth;
+  }
+
+  *aWidth = nsPresContext::AppUnitsToDoubleCSSPixels(
+      fb_dom_ris_clamp_width(effectiveWidth));
+#else
   if (mAutoWidth != -1) {
     effectiveWidth = mAutoWidth;
   }
 
   *aWidth =
       nsPresContext::AppUnitsToDoubleCSSPixels(std::max(effectiveWidth, 0));
+#endif
   return true;
 }
 

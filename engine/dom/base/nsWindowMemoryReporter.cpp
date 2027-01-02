@@ -23,6 +23,9 @@
 #include "nsStyleStructList.h"
 #include "nsWindowSizes.h"
 #include "nsXULPrototypeCache.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -692,9 +695,14 @@ void nsWindowMemoryReporter::AsyncCheckForGhostWindows() {
   // and restarted.
   int32_t timeSinceLastCheck =
       (TimeStamp::NowLoRes() - mLastCheckForGhostWindows).ToSeconds();
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t timerDelay = fb_dom_winmem_delay_ms(
+      timeSinceLastCheck, kTimeBetweenChecks, PR_MSEC_PER_SEC);
+#else
   int32_t timerDelay =
       (kTimeBetweenChecks - std::min(timeSinceLastCheck, kTimeBetweenChecks)) *
       PR_MSEC_PER_SEC;
+#endif
 
   NS_NewTimerWithFuncCallback(
       getter_AddRefs(mCheckTimer), CheckTimerFired, nullptr, timerDelay,

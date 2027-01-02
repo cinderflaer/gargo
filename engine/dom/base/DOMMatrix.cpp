@@ -31,6 +31,9 @@
 #include "nsStringFlags.h"
 #include "nsTArray.h"
 #include "nsTLiteralString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -538,7 +541,11 @@ void DOMMatrixReadOnly::Stringify(bool aIs2D, nsACString& aResult,
   char cbuf[JS::MaximumNumberToStringLength];
   auto AppendDouble = [&aRv, &cbuf, &aResult](double d,
                                               bool isLastItem = false) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_dom_dommatrix_is_finite(d)) {
+#else
     if (!std::isfinite(d)) {
+#endif
       aRv.ThrowInvalidStateError(
           "Matrix with a non-finite element cannot be stringified.");
       return false;

@@ -9,6 +9,9 @@
 #include "WebGLSampler.h"
 #include "WebGLTransformFeedback.h"
 #include "WebGLVertexArray.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -97,7 +100,12 @@ Maybe<double> WebGL2Context::GetParameter(GLenum pname) {
       GLint64 val;
       gl->fGetInteger64v(pname, &val);
       return Some(static_cast<double>(
+#ifdef MOZ_FIREBLOOD_GECKO
+          fb_dom_webgl2_clamp_ubo_size(val,
+                                       GLint64{webgl::kMaxUniformBlockSize})));
+#else
           std::min(val, GLint64{webgl::kMaxUniformBlockSize})));
+#endif
     }
 
     /* GLuint64 */

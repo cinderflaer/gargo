@@ -25,6 +25,9 @@
 #include "nsIXPConnect.h"
 #include "nsNetUtil.h"
 #include "nsStringStream.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -163,8 +166,14 @@ void SendReports(nsTArray<ReportDeliver::ReportData>& aReports,
     // make sure "age" is always not 0.
     w.IntProperty(
         "age",
+#ifdef MOZ_FIREBLOOD_GECKO
+        fb_dom_report_clamp_age_ms(
+            (TimeStamp::Now() - report.mCreationTime).ToMilliseconds(),
+            gMinReportAgeInMs));
+#else
         std::max((TimeStamp::Now() - report.mCreationTime).ToMilliseconds(),
                  gMinReportAgeInMs));
+#endif
     w.StringProperty("type", report.mType);
     w.StringProperty("url", report.mURL);
     w.StringProperty("user_agent", report.mUserAgent);

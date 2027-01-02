@@ -45,6 +45,10 @@ with Files("**"):
 
 FINAL_LIBRARY = "xul"
 
+LOCAL_INCLUDES += [
+    "/third_party/fireblood_gecko/include",
+]
+
 MOCHITEST_MANIFESTS += ["tests/mochitest.toml"]
 BROWSER_CHROME_MANIFESTS += ["tests/browser.toml"]
 

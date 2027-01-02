@@ -40,6 +40,9 @@
 #include "nsIFrameInlines.h"
 #include "nsPresContextInlines.h"
 #include "nsRefreshDriver.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -1315,7 +1318,11 @@ void KeyframeEffect::GetKeyframes(JSContext* aCx, nsTArray<JSObject*>& aResult,
       }  // else: if we don't enable the CSS Typed OM preference, we leave it
          // null.
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_kfeffect_offset_is_nan(keyframe.mComputedOffset)) {
+#else
     if (std::isnan(keyframe.mComputedOffset)) {
+#endif
       MOZ_ASSERT(keyframe.IsRangedKeyframe(), "Invalid computed offset");
       // FIXME: Bug 2039388. This may happen if the associated timeline doesn't
       // support this timeline range name, or the layout is not ready so we

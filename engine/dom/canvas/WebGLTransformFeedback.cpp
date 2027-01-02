@@ -10,6 +10,9 @@
 #include "WebGLProgram.h"
 #include "mozilla/IntegerRange.h"
 #include "mozilla/dom/WebGL2RenderingContextBinding.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -73,9 +76,16 @@ bool WebGLTransformFeedback::PrepareTransformFeedback() {
 
     // Use the bound range rather than the whole buffer, since
     // bindBufferRange may expose only part of it.
+#ifdef MOZ_FIREBLOOD_GECKO
+    const size_t vertCapacity =
+        fb_dom_webgl_tf_vert_cap(indexedBinding.ByteCount(), componentsPerVert);
+    minVertCapacity =
+        fb_dom_webgl_tf_min_vert_cap(minVertCapacity, vertCapacity);
+#else
     const size_t vertCapacity =
         indexedBinding.ByteCount() / 4 / componentsPerVert;
     minVertCapacity = std::min(minVertCapacity, vertCapacity);
+#endif
   }
 
   // Don't clamp mActive_VertPosition to the capacity here: it mirrors the

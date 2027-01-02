@@ -27,6 +27,9 @@
 #include "mozilla/dom/WorkerPrivate.h"
 #include "mozilla/dom/WritableStream.h"
 #include "mozilla/ipc/DataPipe.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -297,7 +300,12 @@ already_AddRefed<Promise> SerialPort::Open(const SerialOptions& aOptions,
             self->UpdateWorkerRef();
             // Step 9.4: Set this.[[bufferSize]].
             self->mBufferSize = bufferSize;
+#ifdef MOZ_FIREBLOOD_GECKO
+            self->mPipeCapacity =
+                fb_dom_serial_port_pipe_cap(bufferSize, kMinSerialPortPumpSize);
+#else
             self->mPipeCapacity = std::max(bufferSize, kMinSerialPortPumpSize);
+#endif
             // Streams are created lazily by GetReadable()/GetWritable().
             // Step 9.5: Resolve promise with undefined.
             if (self->mOpenPromise) {

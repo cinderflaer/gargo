@@ -32,6 +32,9 @@
 #include "mozilla/ipc/RandomAccessStreamUtils.h"
 #include "nsNetCID.h"
 #include "nsStringStream.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -354,7 +357,11 @@ void FileSystemSyncAccessHandle::Truncate(uint64_t aSize, ErrorResult& aError) {
         // restore cursor position (clamp to end of file)
         QM_TRY(MOZ_TO_RESULT(selfHolder->mStream->Seek(
                    nsISeekableStream::NS_SEEK_SET,
+#ifdef MOZ_FIREBLOOD_GECKO
+                   fb_dom_fs_clamp_cursor((uint64_t)offset, aSize))),
+#else
                    std::min((uint64_t)offset, aSize))),
+#endif
                CreateAndRejectBoolPromise);
 
         return BoolPromise::CreateAndResolve(true, __func__);

@@ -29,6 +29,9 @@
 #include "nsStreamUtils.h"
 #include "nsThreadUtils.h"
 #include "xpcpublic.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -305,10 +308,17 @@ nsresult FileReader::DoReadData(uint64_t aCount) {
                                                aCount, &bytesRead);
       NS_ENSURE_SUCCESS(rv, NS_OK);
     } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+      while (fb_dom_freader_has_more(aCount)) {
+        char tmpBuffer[4096];
+        uint32_t minCount = fb_dom_freader_read_chunk(
+            aCount, static_cast<uint64_t>(sizeof(tmpBuffer)));
+#else
       while (aCount > 0) {
         char tmpBuffer[4096];
         uint32_t minCount =
             std::min(aCount, static_cast<uint64_t>(sizeof(tmpBuffer)));
+#endif
         uint32_t read = 0;
 
         nsresult rv = mAsyncStream->Read(tmpBuffer, minCount, &read);

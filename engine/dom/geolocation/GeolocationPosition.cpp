@@ -7,6 +7,9 @@
 #include "mozilla/FloatingPoint.h"
 #include "mozilla/dom/GeolocationCoordinates.h"
 #include "mozilla/dom/GeolocationPositionBinding.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using mozilla::EqualOrBothNaN;
 
@@ -22,6 +25,17 @@ nsGeoPositionCoords::nsGeoPositionCoords(double aLat, double aLong, double aAlt,
     : mLat(aLat),
       mLong(aLong),
       mAlt(aAlt),
+#ifdef MOZ_FIREBLOOD_GECKO
+      mHError(fb_dom_geo_clamp_herror(aHError))
+      // altitudeAccuracy without an altitude doesn't make any sense.
+      ,
+      mVError(fb_dom_geo_verror_valid(aVError, aAlt) ? aVError : NaN())
+      // If the hosting device is stationary (i.e. the value of the speed
+      // attribute is 0), then the value of the heading attribute must be NaN
+      // (or null).
+      ,
+      mHeading(fb_dom_geo_heading_valid(aHeading, aSpeed) ? aHeading
+#else
       mHError((aHError >= 0) ? aHError : 0)
       // altitudeAccuracy without an altitude doesn't make any sense.
       ,
@@ -31,6 +45,7 @@ nsGeoPositionCoords::nsGeoPositionCoords(double aLat, double aLong, double aAlt,
       // (or null).
       ,
       mHeading((aHeading >= 0 && aHeading < 360 && aSpeed > 0) ? aHeading
+#endif
                                                                : NaN()),
       mSpeed(aSpeed >= 0 ? aSpeed : NaN()) {
   // Sanity check the location provider's results in debug builds. If the

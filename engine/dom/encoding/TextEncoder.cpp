@@ -14,6 +14,9 @@
 #include "mozilla/Span.h"
 #include "mozilla/Utf8.h"
 #include "nsReadableUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -69,12 +72,22 @@ static std::tuple<size_t, size_t> EncodeIntoSharedBuffer(Span<const Char> aSrc,
 
   size_t read = 0;
   size_t written = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_dom_tenc_has_src(read, aSrc.Length())) {
+    // Shared memory may be accessed concurrently, so the output is produced
+    // into this buffer and then copied.
+    char intermediate[kIntermediateBufferSize];
+    Span<char> dst(intermediate,
+                   fb_dom_tenc_dst_chunk(sizeof(intermediate),
+                                         aDst.Length() - written));
+#else
   while (read < aSrc.Length()) {
     // Shared memory may be accessed concurrently, so the output is produced
     // into this buffer and then copied.
     char intermediate[kIntermediateBufferSize];
     Span<char> dst(intermediate,
                    std::min(sizeof(intermediate), aDst.Length() - written));
+#endif
     auto [chunkRead, chunkWritten] = Convert(aSrc.From(read), dst);
     if (!chunkRead) {
       break;

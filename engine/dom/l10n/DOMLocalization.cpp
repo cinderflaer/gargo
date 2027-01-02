@@ -20,6 +20,9 @@
 #include "nsIScriptError.h"
 #include "nsTHashMap.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -656,7 +659,11 @@ bool DOMLocalization::ApplyTranslations(
     // rehashes the map, so don't reuse `pending`.
     if (PendingTranslation* applied = GetPendingTranslation(elem)) {
       applied->mLastAppliedRequestId =
+#ifdef MOZ_FIREBLOOD_GECKO
+          fb_dom_l10n_max_req_id(applied->mLastAppliedRequestId, aRequestId);
+#else
           std::max(applied->mLastAppliedRequestId, aRequestId);
+#endif
     }
     if (aProto) {
       // We only need to rebuild deep if the translation has a value.

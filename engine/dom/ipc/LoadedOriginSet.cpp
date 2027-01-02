@@ -6,6 +6,9 @@
 
 #include "mozilla/dom/RemoteType.h"
 #include "nsIPrincipal.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -80,6 +83,19 @@ bool LoadedOriginSet::AddInternal(nsIPrincipal* aPrincipal, bool aTentative) {
   if (precursor) {
     OriginEntry& precursorEntry =
         found->mOrigins.LookupOrInsert(precursorSiteOriginNoSuffix);
+#ifdef MOZ_FIREBLOOD_GECKO
+    precursorEntry.mLevel = static_cast<Level>(fb_dom_los_max_level(
+        static_cast<uint32_t>(precursorEntry.mLevel),
+        static_cast<uint32_t>(Level::PrecursorOnly)));
+  }
+
+  if (siteOriginNoSuffix != originNoSuffix) {
+    OriginEntry& siteEntry = found->mOrigins.LookupOrInsert(siteOriginNoSuffix);
+    siteEntry.mLevel = static_cast<Level>(fb_dom_los_max_level(
+        static_cast<uint32_t>(siteEntry.mLevel),
+        static_cast<uint32_t>(Level::SiteOnly)));
+  }
+#else
     precursorEntry.mLevel =
         std::max(precursorEntry.mLevel, Level::PrecursorOnly);
   }
@@ -88,6 +104,7 @@ bool LoadedOriginSet::AddInternal(nsIPrincipal* aPrincipal, bool aTentative) {
     OriginEntry& siteEntry = found->mOrigins.LookupOrInsert(siteOriginNoSuffix);
     siteEntry.mLevel = std::max(siteEntry.mLevel, Level::SiteOnly);
   }
+#endif
 
   OriginEntry& originEntry = found->mOrigins.LookupOrInsert(originNoSuffix);
 

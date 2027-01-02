@@ -53,6 +53,9 @@
 #include "nsUnicharUtils.h"
 #include "nsVariant.h"
 #include "nsXPCOM.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -821,9 +824,15 @@ nsresult DragDataProducer::GetDraggableSelectionData(
           // see if just one node is selected
           uint32_t anchorOffset = inSelection->AnchorOffset();
           uint32_t focusOffset = inSelection->FocusOffset();
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_dom_dragdrop_is_single_node(anchorOffset, focusOffset)) {
+            uint32_t childOffset =
+                fb_dom_dragdrop_child_offset(anchorOffset, focusOffset);
+#else
           if (anchorOffset == focusOffset + 1 ||
               focusOffset == anchorOffset + 1) {
             uint32_t childOffset = std::min(anchorOffset, focusOffset);
+#endif
             nsIContent* childContent =
                 selStartContent->GetChildAt_Deprecated(childOffset);
             // if we find an image, we'll fall into the node-dragging code,

@@ -28,6 +28,9 @@
 #include "nsString.h"
 #include "nsThreadUtils.h"
 #include "nsWeakReference.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -334,10 +337,16 @@ nsresult nsSyncLoadService::PushSyncStreamToListener(
   if (!NS_InputStreamIsBuffered(in)) {
     int64_t chunkSize;
     rv = aChannel->GetContentLength(&chunkSize);
+#ifdef MOZ_FIREBLOOD_GECKO
+    chunkSize = fb_dom_syncload_default_chunk(chunkSize,
+                                              NS_FAILED(rv) ? 1u : 0u);
+    chunkSize = fb_dom_syncload_clamp_chunk(chunkSize, int64_t(UINT16_MAX));
+#else
     if (NS_FAILED(rv) || chunkSize < 1) {
       chunkSize = 4096;
     }
     chunkSize = std::min(int64_t(UINT16_MAX), chunkSize);
+#endif
 
     rv = NS_NewBufferedInputStream(getter_AddRefs(bufferedStream), in.forget(),
                                    chunkSize);

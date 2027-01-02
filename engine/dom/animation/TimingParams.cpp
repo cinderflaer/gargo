@@ -10,6 +10,9 @@
 #include "mozilla/dom/Document.h"
 #include "mozilla/dom/KeyframeAnimationOptionsBinding.h"
 #include "mozilla/dom/KeyframeEffectBinding.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -237,8 +240,12 @@ TimingParams TimingParams::Normalize(
     // Otherwise
     //   Return (100% - start delay - end delay) / iteration count
     // Note: The caller makes sure the timeline duration is resolved.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_timing_invalid_iters(mIterations)) {
+#else
     if (std::isnan(mIterations) || std::isinf(mIterations) ||
         mIterations == 0.0) {
+#endif
       // Since mIteration could be NaN (from JS) or +/-Infinity, so we set it to
       // 0 for all edge cases.
       // Note that WebKit also set 0% duration for the infinity iteration count.

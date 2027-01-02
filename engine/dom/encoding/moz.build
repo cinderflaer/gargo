@@ -22,4 +22,5 @@ UNIFIED_SOURCES += [
 FINAL_LIBRARY = "xul"
 LOCAL_INCLUDES += [
     "/intl/locale",
+    "/third_party/fireblood_gecko/include",
 ]

@@ -28,6 +28,9 @@
 #include "nsNetUtil.h"
 #include "nsStreamUtils.h"
 #include "nsStringStream.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -574,11 +577,19 @@ RemoteLazyInputStream::CloneWithRange(uint64_t aStart, uint64_t aLength,
   auto maxLength = CheckedUint64(mLength) - aStart;
   if (maxLength.isValid()) {
     start = mStart + aStart;
+#ifdef MOZ_FIREBLOOD_GECKO
+    length = fb_dom_rlis_slice_len(maxLength.value(), aLength);
+  }
+
+  // If the slice would be empty, wrap an empty input stream and return it.
+  if (fb_dom_rlis_is_empty_slice(length)) {
+#else
     length = std::min(maxLength.value(), aLength);
   }
 
   // If the slice would be empty, wrap an empty input stream and return it.
   if (length == 0) {
+#endif
     MOZ_LOG(gRemoteLazyStreamLog, LogLevel::Verbose, ("Creating empty stream"));
 
     nsCOMPtr<nsIInputStream> emptyStream;

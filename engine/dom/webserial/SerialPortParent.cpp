@@ -15,6 +15,9 @@
 #include "nsHashPropertyBag.h"
 #include "nsIObserverService.h"
 #include "nsStreamUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -127,7 +130,12 @@ mozilla::ipc::IPCResult SerialPortParent::RecvOpen(
 
   mIsOpen = true;
   NotifySharingStateChanged();
+#ifdef MOZ_FIREBLOOD_GECKO
+  mPipeCapacity =
+      fb_dom_serial_parent_pipe_cap(aOptions.bufferSize(), kMinSerialPortPumpSize);
+#else
   mPipeCapacity = std::max(aOptions.bufferSize(), kMinSerialPortPumpSize);
+#endif
   mDetectParityErrors = aOptions.parity() != ParityType::None;
 
   aResolver(NS_OK);
@@ -224,7 +232,12 @@ void SerialPortParent::StartReadPump(
   }
 
   if (!mPlatformInputStream) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t bufferSize =
+        fb_dom_serial_parent_buf_sz(mPipeCapacity, kMinSerialPortPumpSize);
+#else
     uint32_t bufferSize = std::max(mPipeCapacity, kMinSerialPortPumpSize);
+#endif
     nsresult rv =
         service->GetReadStream(mPortId, bufferSize, mDetectParityErrors,
                                getter_AddRefs(mPlatformInputStream));

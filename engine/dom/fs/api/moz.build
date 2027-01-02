@@ -26,6 +26,7 @@ LOCAL_INCLUDES += [
     "/dom/fs/child",
     "/dom/fs/include",
     "/netwerk/base",
+    "/third_party/fireblood_gecko/include",
 ]
 
 FINAL_LIBRARY = "xul"
