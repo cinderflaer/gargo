@@ -16228,6 +16228,8 @@ int32_t fb_dom_meta_is_csp_report_only_u16(
 
 int32_t fb_dom_link_is_image_as_u16(
     const uint16_t *src_ptr,
+    uint64_t src_len);
+
 /* ---------- GARGO Media Wave 13: bc / dsuri / mailcap / gnome / btp / places / tel ---------- */
 
 int32_t fb_media_bc_special_target_kind_u16(
