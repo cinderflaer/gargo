@@ -232,7 +232,11 @@ int32_t CSSAnimation::CompareCompositeOrder(
 void CSSAnimation::QueueEvents(const StickyTimeDuration& aActiveTime) {
   // If the animation is pending, we ignore animation events until we finish
   // pending.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cssa2_not_pending(static_cast<uint32_t>(mPendingState), static_cast<uint32_t>(PendingState::NotPending)) != 0u) {
+#else
   if (mPendingState != PendingState::NotPending) {
+#endif
     return;
   }
 
@@ -325,7 +329,11 @@ void CSSAnimation::QueueEvents(const StickyTimeDuration& aActiveTime) {
   switch (mPreviousPhase) {
     case AnimationPhase::Idle:
     case AnimationPhase::Before:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_cssa2_phase_active(static_cast<uint32_t>(currentPhase), static_cast<uint32_t>(AnimationPhase::Active)) != 0u) {
+#else
       if (currentPhase == AnimationPhase::Active) {
+#endif
         appendAnimationEvent(eAnimationStart, intervalStartTime,
                              startTimeStamp);
       } else if (currentPhase == AnimationPhase::After) {
@@ -335,7 +343,11 @@ void CSSAnimation::QueueEvents(const StickyTimeDuration& aActiveTime) {
       }
       break;
     case AnimationPhase::Active:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_cssa2_phase_before_1(static_cast<uint32_t>(currentPhase), static_cast<uint32_t>(AnimationPhase::Before)) != 0u) {
+#else
       if (currentPhase == AnimationPhase::Before) {
+#endif
         appendAnimationEvent(eAnimationEnd, intervalStartTime, startTimeStamp);
       } else if (currentPhase == AnimationPhase::Active) {
         // The currentIteration must have changed or element we would have
@@ -348,7 +360,11 @@ void CSSAnimation::QueueEvents(const StickyTimeDuration& aActiveTime) {
       }
       break;
     case AnimationPhase::After:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_cssa2_phase_before_2(static_cast<uint32_t>(currentPhase), static_cast<uint32_t>(AnimationPhase::Before)) != 0u) {
+#else
       if (currentPhase == AnimationPhase::Before) {
+#endif
         appendAnimationEvent(eAnimationStart, intervalEndTime, startTimeStamp);
         appendAnimationEvent(eAnimationEnd, intervalStartTime, endTimeStamp);
       } else if (currentPhase == AnimationPhase::Active) {

@@ -3491,7 +3491,11 @@ nsINode* nsINode::ReplaceOrInsertBefore(
 
     // If we're inserting a fragment, fire for all the children of the
     // fragment
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_ino2_docfrag_1(static_cast<uint32_t>(nodeType), static_cast<uint32_t>(DOCUMENT_FRAGMENT_NODE)) != 0u) {
+#else
     if (nodeType == DOCUMENT_FRAGMENT_NODE) {
+#endif
       static_cast<FragmentOrElement*>(aNewChild)
           ->NotifyDevToolsOfRemovalsOfChildren();
     }
@@ -3721,7 +3725,11 @@ nsINode* nsINode::ReplaceOrInsertBefore(
    * actual document fragment).
    */
   nsINode* result = aReplace ? aRefChild : aNewChild;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ino2_docfrag_2(static_cast<uint32_t>(nodeType), static_cast<uint32_t>(DOCUMENT_FRAGMENT_NODE)) != 0u) {
+#else
   if (nodeType == DOCUMENT_FRAGMENT_NODE) {
+#endif
     nsAutoMutationBatch* mutationBatch = nsAutoMutationBatch::GetCurrentBatch();
     if (mutationBatch && mutationBatch != &mb) {
       mutationBatch = nullptr;
@@ -4566,7 +4574,11 @@ already_AddRefed<nsINode> nsINode::CloneAndAdopt(
         // (A non-null scoped registry is kept as-is; additionally append the
         // new document to the registry's scoped document set per
         // https://html.spec.whatwg.org/#scoped-document-set.)
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_ino2_cer_scoped(static_cast<uint32_t>(state), static_cast<uint32_t>(CustomElementRegistryState::Scoped)) != 0u) {
+#else
         if (state == CustomElementRegistryState::Scoped) {
+#endif
           RefPtr<CustomElementRegistry> scopedRegistry =
               CustomElementRegistry::GetScopedRegistry(*elem);
           MOZ_ASSERT(scopedRegistry,
@@ -5087,7 +5099,11 @@ void nsINode::AncestorRevealingAlgorithm(ErrorResult& aRv) {
     }
 
     // 4.2 If type is "until-found", then:
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_ino2_reveal_until_found(static_cast<uint32_t>(revealType), static_cast<uint32_t>(RevealType::UntilFound)) != 0u) {
+#else
     if (revealType == RevealType::UntilFound) {
+#endif
       // 4.2.1 If ancestorToReveal's hidden attribute is not in the Hidden Until
       //       Found state, then return.
       RefPtr ancestorAsElement = Element::FromNode(ancestor);

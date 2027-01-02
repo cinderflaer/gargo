@@ -249,7 +249,11 @@ bool DateInputType::ConvertNumberToString(Decimal aValue, Localized aLocalized,
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_dti2_loc_yes_1(static_cast<uint32_t>(aLocalized), static_cast<uint32_t>(Localized::Yes)) != 0u) {
+#else
   if (aLocalized == Localized::Yes) {
+#endif
     intl::DateTimeFormat::ComponentsBag components;
     components.year = Some(intl::DateTimeFormat::Numeric::Numeric);
     components.month = Some(intl::DateTimeFormat::Month::TwoDigit);
@@ -307,7 +311,11 @@ bool TimeInputType::ConvertNumberToString(Decimal aValue, Localized aLocalized,
   if (!GetTimeFromMs(value, &hours, &minutes, &seconds, &milliseconds)) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_dti2_loc_yes_2(static_cast<uint32_t>(aLocalized), static_cast<uint32_t>(Localized::Yes)) != 0u) {
+#else
   if (aLocalized == Localized::Yes) {
+#endif
     intl::DateTimeFormat::ComponentsBag components;
     components.hour = Some(intl::DateTimeFormat::Numeric::TwoDigit);
     components.minute = Some(intl::DateTimeFormat::Numeric::TwoDigit);
@@ -478,7 +486,11 @@ bool WeekInputType::ConvertNumberToString(Decimal aValue, Localized aLocalized,
     week = 1;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_dti2_loc_yes_3(static_cast<uint32_t>(aLocalized), static_cast<uint32_t>(Localized::Yes)) != 0u) {
+#else
   if (aLocalized == Localized::Yes) {
+#endif
     // TODO: This should probably show a date range, or match the week input UI
     // when it is implemented.
     intl::DateTimeFormat::ComponentsBag components;
@@ -545,7 +557,11 @@ bool MonthInputType::ConvertNumberToString(Decimal aValue, Localized aLocalized,
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_dti2_loc_yes_4(static_cast<uint32_t>(aLocalized), static_cast<uint32_t>(Localized::Yes)) != 0u) {
+#else
   if (aLocalized == Localized::Yes) {
+#endif
     intl::DateTimeFormat::ComponentsBag components;
     components.year = Some(intl::DateTimeFormat::Numeric::Numeric);
     components.month = Some(intl::DateTimeFormat::Month::TwoDigit);
@@ -623,7 +639,11 @@ bool DateTimeLocalInputType::ConvertNumberToString(
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_dti2_loc_yes_5(static_cast<uint32_t>(aLocalized), static_cast<uint32_t>(Localized::Yes)) != 0u) {
+#else
   if (aLocalized == Localized::Yes) {
+#endif
     intl::DateTimeFormat::ComponentsBag components;
     components.year = Some(intl::DateTimeFormat::Numeric::Numeric);
     components.month = Some(intl::DateTimeFormat::Month::TwoDigit);

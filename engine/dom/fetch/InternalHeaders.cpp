@@ -57,13 +57,21 @@ bool InternalHeaders::IsValidHeaderValue(const nsCString& aLowerName,
   }
 
   // Step 4
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ihdr2_guard_req(static_cast<uint32_t>(mGuard), static_cast<uint32_t>(HeadersGuardEnum::Request)) != 0u) {
+#else
   if (mGuard == HeadersGuardEnum::Request) {
+#endif
     if (IsForbiddenRequestHeader(aLowerName, aNormalizedValue)) {
       return false;
     }
   }
   // Step 5
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ihdr2_guard_nocors_1(static_cast<uint32_t>(mGuard), static_cast<uint32_t>(HeadersGuardEnum::Request_no_cors)) != 0u) {
+#else
   if (mGuard == HeadersGuardEnum::Request_no_cors) {
+#endif
     nsAutoCString tempValue;
     Get(aLowerName, tempValue, aRv);
 
@@ -107,7 +115,11 @@ void InternalHeaders::Append(const nsACString& aName, const nsACString& aValue,
   mList.AppendElement(Entry(name, trimValue));
 
   // Step 8
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ihdr2_guard_nocors_2(static_cast<uint32_t>(mGuard), static_cast<uint32_t>(HeadersGuardEnum::Request_no_cors)) != 0u) {
+#else
   if (mGuard == HeadersGuardEnum::Request_no_cors) {
+#endif
     RemovePrivilegedNoCorsRequestHeaders();
   }
 }
@@ -184,7 +196,11 @@ void InternalHeaders::Delete(const nsACString& aName, ErrorResult& aRv) {
   }
 
   // Step 6
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ihdr2_guard_nocors_3(static_cast<uint32_t>(mGuard), static_cast<uint32_t>(HeadersGuardEnum::Request_no_cors)) != 0u) {
+#else
   if (mGuard == HeadersGuardEnum::Request_no_cors) {
+#endif
     RemovePrivilegedNoCorsRequestHeaders();
   }
 }
@@ -305,7 +321,11 @@ void InternalHeaders::Set(const nsACString& aName, const nsACString& aValue,
   }
 
   // Step 8
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ihdr2_guard_nocors_4(static_cast<uint32_t>(mGuard), static_cast<uint32_t>(HeadersGuardEnum::Request_no_cors)) != 0u) {
+#else
   if (mGuard == HeadersGuardEnum::Request_no_cors) {
+#endif
     RemovePrivilegedNoCorsRequestHeaders();
   }
 }
@@ -398,7 +418,11 @@ bool InternalHeaders::IsInvalidValue(const nsACString& aValue,
 }
 
 bool InternalHeaders::IsImmutable(ErrorResult& aRv) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ihdr2_guard_immutable(static_cast<uint32_t>(mGuard), static_cast<uint32_t>(HeadersGuardEnum::Immutable)) != 0u) {
+#else
   if (mGuard == HeadersGuardEnum::Immutable) {
+#endif
     aRv.ThrowTypeError("Headers are immutable and cannot be modified.");
     return true;
   }

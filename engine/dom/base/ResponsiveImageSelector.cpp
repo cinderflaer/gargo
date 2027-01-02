@@ -601,20 +601,36 @@ bool ResponsiveImageCandidate::HasSameParameter(
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ris2_type_default_1(static_cast<uint32_t>(mType), static_cast<uint32_t>(CandidateType::Default)) != 0u) {
+#else
   if (mType == CandidateType::Default) {
+#endif
     return true;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ris2_type_density_1(static_cast<uint32_t>(mType), static_cast<uint32_t>(CandidateType::Density)) != 0u) {
+#else
   if (mType == CandidateType::Density) {
+#endif
     return aOther.mValue.mDensity == mValue.mDensity;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ris2_type_invalid_1(static_cast<uint32_t>(mType), static_cast<uint32_t>(CandidateType::Invalid)) != 0u) {
+#else
   if (mType == CandidateType::Invalid) {
+#endif
     MOZ_ASSERT_UNREACHABLE("Comparing invalid candidates?");
     return true;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ris2_type_comp_w_1(static_cast<uint32_t>(mType), static_cast<uint32_t>(CandidateType::ComputedFromWidth)) != 0u) {
+#else
   if (mType == CandidateType::ComputedFromWidth) {
+#endif
     return aOther.mValue.mWidth == mValue.mWidth;
   }
 
@@ -624,7 +640,11 @@ bool ResponsiveImageCandidate::HasSameParameter(
 
 double ResponsiveImageCandidate::Density(
     ResponsiveImageSelector* aSelector) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ris2_type_comp_w_2(static_cast<uint32_t>(mType), static_cast<uint32_t>(CandidateType::ComputedFromWidth)) != 0u) {
+#else
   if (mType == CandidateType::ComputedFromWidth) {
+#endif
     double width;
     if (!aSelector->ComputeFinalWidthForCurrentViewport(&width)) {
       return 1.0;
@@ -659,19 +679,35 @@ void ResponsiveImageCandidate::AppendDescriptors(
 }
 
 double ResponsiveImageCandidate::Density(double aMatchingWidth) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ris2_type_invalid_2(static_cast<uint32_t>(mType), static_cast<uint32_t>(CandidateType::Invalid)) != 0u) {
+#else
   if (mType == CandidateType::Invalid) {
+#endif
     MOZ_ASSERT(false, "Getting density for uninitialized candidate");
     return 1.0;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ris2_type_default_2(static_cast<uint32_t>(mType), static_cast<uint32_t>(CandidateType::Default)) != 0u) {
+#else
   if (mType == CandidateType::Default) {
+#endif
     return 1.0;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ris2_type_density_2(static_cast<uint32_t>(mType), static_cast<uint32_t>(CandidateType::Density)) != 0u) {
+#else
   if (mType == CandidateType::Density) {
+#endif
     return mValue.mDensity;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ris2_type_comp_w_3(static_cast<uint32_t>(mType), static_cast<uint32_t>(CandidateType::ComputedFromWidth)) != 0u) {
+#else
   if (mType == CandidateType::ComputedFromWidth) {
+#endif
     if (aMatchingWidth < 0) {
       MOZ_ASSERT(
           false,

@@ -228,11 +228,19 @@ void XRInputSource::SetGamepadIsConnected(bool aConnected,
   MOZ_ASSERT(aSession);
 
   if (!aConnected) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_xri2_sel_not_rel(static_cast<uint32_t>(mSelectAction), static_cast<uint32_t>(ActionState::ActionState_Released)) != 0u) {
+#else
     if (mSelectAction != ActionState::ActionState_Released) {
+#endif
       DispatchEvent(u"selectend"_ns, aSession);
       mSelectAction = ActionState::ActionState_Released;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_xri2_sqz_not_rel(static_cast<uint32_t>(mSqueezeAction), static_cast<uint32_t>(ActionState::ActionState_Released)) != 0u) {
+#else
     if (mSqueezeAction != ActionState::ActionState_Released) {
+#endif
       DispatchEvent(u"squeezeend"_ns, aSession);
       mSqueezeAction = ActionState::ActionState_Released;
     }
@@ -307,7 +315,11 @@ void XRInputSource::Update(XRSession* aSession) {
       } else if (mSelectAction <= ActionState::ActionState_Releasing &&
                  controllerState.triggerValue[selectIndex] < endThreshold) {
         // For a select btn which only has pressed and unpressed status.
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_xri2_sel_pressed_1(static_cast<uint32_t>(mSelectAction), static_cast<uint32_t>(ActionState::ActionState_Pressed)) != 0u) {
+#else
         if (mSelectAction == ActionState::ActionState_Pressed) {
+#endif
           DispatchEvent(u"select"_ns, aSession);
         }
         DispatchEvent(u"selectend"_ns, aSession);
@@ -315,7 +327,11 @@ void XRInputSource::Update(XRSession* aSession) {
       }
     } else if (mSelectAction <= ActionState::ActionState_Releasing) {
       // For a select btn which only has pressed and unpressed status.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_xri2_sel_pressed_2(static_cast<uint32_t>(mSelectAction), static_cast<uint32_t>(ActionState::ActionState_Pressed)) != 0u) {
+#else
       if (mSelectAction == ActionState::ActionState_Pressed) {
+#endif
         DispatchEvent(u"select"_ns, aSession);
       }
       DispatchEvent(u"selectend"_ns, aSession);
@@ -342,7 +358,11 @@ void XRInputSource::Update(XRSession* aSession) {
       } else if (mSqueezeAction <= ActionState::ActionState_Releasing &&
                  controllerState.triggerValue[squeezeIndex] < endThreshold) {
         // For a squeeze btn which only has pressed and unpressed status.
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_xri2_sqz_pressed_1(static_cast<uint32_t>(mSqueezeAction), static_cast<uint32_t>(ActionState::ActionState_Pressed)) != 0u) {
+#else
         if (mSqueezeAction == ActionState::ActionState_Pressed) {
+#endif
           DispatchEvent(u"squeeze"_ns, aSession);
         }
         DispatchEvent(u"squeezeend"_ns, aSession);
@@ -350,7 +370,11 @@ void XRInputSource::Update(XRSession* aSession) {
       }
     } else if (mSqueezeAction <= ActionState::ActionState_Releasing) {
       // For a squeeze btn which only has pressed and unpressed status.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_xri2_sqz_pressed_2(static_cast<uint32_t>(mSqueezeAction), static_cast<uint32_t>(ActionState::ActionState_Pressed)) != 0u) {
+#else
       if (mSqueezeAction == ActionState::ActionState_Pressed) {
+#endif
         DispatchEvent(u"squeeze"_ns, aSession);
       }
       DispatchEvent(u"squeezeend"_ns, aSession);

@@ -163,7 +163,11 @@ already_AddRefed<Promise> UDPSocket::Close() {
 }
 
 void UDPSocket::CloseWithReason(nsresult aReason) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_udp2_closed_1(static_cast<uint32_t>(mReadyState), static_cast<uint32_t>(SocketReadyState::Closed)) != 0u) {
+#else
   if (mReadyState == SocketReadyState::Closed) {
+#endif
     return;
   }
 
@@ -216,12 +220,20 @@ void UDPSocket::CloseWithReason(nsresult aReason) {
 
 void UDPSocket::JoinMulticastGroup(const nsAString& aMulticastGroupAddress,
                                    ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_udp2_closed_2(static_cast<uint32_t>(mReadyState), static_cast<uint32_t>(SocketReadyState::Closed)) != 0u) {
+#else
   if (mReadyState == SocketReadyState::Closed) {
+#endif
     aRv.Throw(NS_ERROR_DOM_INVALID_STATE_ERR);
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_udp2_opening_1(static_cast<uint32_t>(mReadyState), static_cast<uint32_t>(SocketReadyState::Opening)) != 0u) {
+#else
   if (mReadyState == SocketReadyState::Opening) {
+#endif
     MulticastCommand joinCommand(MulticastCommand::Join,
                                  aMulticastGroupAddress);
     mPendingMcastCommands.AppendElement(joinCommand);
@@ -248,12 +260,20 @@ void UDPSocket::JoinMulticastGroup(const nsAString& aMulticastGroupAddress,
 
 void UDPSocket::LeaveMulticastGroup(const nsAString& aMulticastGroupAddress,
                                     ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_udp2_closed_3(static_cast<uint32_t>(mReadyState), static_cast<uint32_t>(SocketReadyState::Closed)) != 0u) {
+#else
   if (mReadyState == SocketReadyState::Closed) {
+#endif
     aRv.Throw(NS_ERROR_DOM_INVALID_STATE_ERR);
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_udp2_opening_2(static_cast<uint32_t>(mReadyState), static_cast<uint32_t>(SocketReadyState::Opening)) != 0u) {
+#else
   if (mReadyState == SocketReadyState::Opening) {
+#endif
     MulticastCommand leaveCommand(MulticastCommand::Leave,
                                   aMulticastGroupAddress);
     mPendingMcastCommands.AppendElement(leaveCommand);
@@ -308,7 +328,11 @@ bool UDPSocket::Send(const StringOrBlobOrArrayBufferOrArrayBufferView& aData,
                      const Optional<nsAString>& aRemoteAddress,
                      const Optional<Nullable<uint16_t>>& aRemotePort,
                      ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_udp2_not_open_1(static_cast<uint32_t>(mReadyState), static_cast<uint32_t>(SocketReadyState::Open)) != 0u) {
+#else
   if (mReadyState != SocketReadyState::Open) {
+#endif
     aRv.Throw(NS_ERROR_DOM_INVALID_STATE_ERR);
     return false;
   }
@@ -531,7 +555,11 @@ nsresult UDPSocket::Init(const nsString& aLocalAddress,
     NS_IMETHOD Run() override {
       MOZ_ASSERT(mSocket);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_udp2_not_opening_1(static_cast<uint32_t>(mSocket->mReadyState), static_cast<uint32_t>(SocketReadyState::Opening)) != 0u) {
+#else
       if (mSocket->mReadyState != SocketReadyState::Opening) {
+#endif
         return NS_OK;
       }
 
@@ -566,7 +594,11 @@ nsresult UDPSocket::Init(const nsString& aLocalAddress,
 void UDPSocket::HandleReceivedData(const nsACString& aRemoteAddress,
                                    const uint16_t& aRemotePort,
                                    const nsTArray<uint8_t>& aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_udp2_not_open_2(static_cast<uint32_t>(mReadyState), static_cast<uint32_t>(SocketReadyState::Open)) != 0u) {
+#else
   if (mReadyState != SocketReadyState::Open) {
+#endif
     return;
   }
 
@@ -683,7 +715,11 @@ UDPSocket::CallListenerReceivedData(const nsACString& aRemoteAddress,
 
 NS_IMETHODIMP
 UDPSocket::CallListenerOpened() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_udp2_not_opening_2(static_cast<uint32_t>(mReadyState), static_cast<uint32_t>(SocketReadyState::Opening)) != 0u) {
+#else
   if (mReadyState != SocketReadyState::Opening) {
+#endif
     return NS_OK;
   }
 

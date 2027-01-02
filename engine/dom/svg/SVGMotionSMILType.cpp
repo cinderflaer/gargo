@@ -93,7 +93,11 @@ struct MotionSegment {
       : mRotateType(aOther.mRotateType),
         mRotateAngle(aOther.mRotateAngle),
         mSegmentType(aOther.mSegmentType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_smot2_seg_trans_1(static_cast<uint32_t>(mSegmentType), static_cast<uint32_t>(SegmentType::Translation)) != 0u) {
+#else
     if (mSegmentType == SegmentType::Translation) {
+#endif
       mU.mTranslationParams = aOther.mU.mTranslationParams;
     } else {  // mSegmentType == SegmentType::PathPoint
       mU.mPathPointParams = aOther.mU.mPathPointParams;
@@ -103,7 +107,11 @@ struct MotionSegment {
 
   // Destructor (releases any reference we were holding onto)
   ~MotionSegment() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_smot2_seg_path_1(static_cast<uint32_t>(mSegmentType), static_cast<uint32_t>(SegmentType::PathPoint)) != 0u) {
+#else
     if (mSegmentType == SegmentType::PathPoint) {
+#endif
       NS_RELEASE(mU.mPathPointParams.mPath);
     }
   }
@@ -119,7 +127,11 @@ struct MotionSegment {
     }
 
     // Compare translation params, if we're a translation.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_smot2_seg_trans_2(static_cast<uint32_t>(mSegmentType), static_cast<uint32_t>(SegmentType::Translation)) != 0u) {
+#else
     if (mSegmentType == SegmentType::Translation) {
+#endif
       return mU.mTranslationParams.mX == aOther.mU.mTranslationParams.mX &&
              mU.mTranslationParams.mY == aOther.mU.mTranslationParams.mY;
     }
@@ -210,7 +222,11 @@ inline static void GetAngleAndPointAtDistance(
     float& aRotateAngle,  // in & out-param.
     Point& aPoint)        // out-param.
 {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_smot2_rot_explicit(static_cast<uint32_t>(aRotateType), static_cast<uint32_t>(RotateType::Explicit)) != 0u) {
+#else
   if (aRotateType == RotateType::Explicit) {
+#endif
     // Leave aRotateAngle as-is.
     aPoint = aPath->ComputePointAtLength(aDistance);
   } else {
@@ -220,7 +236,11 @@ inline static void GetAngleAndPointAtDistance(
     // fall back to the angle of the position vector.
     float tangentAngle =
         aPath->ComputeLength() == 0.f ? 0.f : atan2(tangent.y, tangent.x);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_smot2_rot_auto(static_cast<uint32_t>(aRotateType), static_cast<uint32_t>(RotateType::Auto)) != 0u) {
+#else
     if (aRotateType == RotateType::Auto) {
+#endif
       aRotateAngle = tangentAngle;
     } else {
       MOZ_ASSERT(aRotateType == RotateType::AutoReverse);
@@ -316,7 +336,11 @@ nsresult SVGMotionSMILType::ComputeDistance(const SMILValue& aFrom,
 
   MOZ_ASSERT(from.mSegmentType == to.mSegmentType,
              "Mismatched MotionSegment types");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_smot2_seg_path_2(static_cast<uint32_t>(from.mSegmentType), static_cast<uint32_t>(SegmentType::PathPoint)) != 0u) {
+#else
   if (from.mSegmentType == SegmentType::PathPoint) {
+#endif
     const PathPointParams& fromParams = from.mU.mPathPointParams;
     const PathPointParams& toParams = to.mU.mPathPointParams;
     MOZ_ASSERT(fromParams.mPath == toParams.mPath,
@@ -415,7 +439,11 @@ nsresult SVGMotionSMILType::Interpolate(const SMILValue& aStartVal,
   for (const auto& value : arr) {
     Point point;                             // initialized below
     float rotateAngle = value.mRotateAngle;  // might get updated below
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_smot2_seg_trans_3(static_cast<uint32_t>(value.mSegmentType), static_cast<uint32_t>(SegmentType::Translation)) != 0u) {
+#else
     if (value.mSegmentType == SegmentType::Translation) {
+#endif
       point.x = value.mU.mTranslationParams.mX;
       point.y = value.mU.mTranslationParams.mY;
       MOZ_ASSERT(value.mRotateType == RotateType::Explicit,

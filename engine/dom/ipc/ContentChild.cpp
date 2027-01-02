@@ -2908,7 +2908,11 @@ mozilla::ipc::IPCResult ContentChild::RecvNotifyProcessPriorityChanged(
 
   // Record FOG data before the priority change.
   // Ignore the change if it's the first time we set the process priority.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cch2_not_prio_unk(static_cast<uint32_t>(mProcessPriority), static_cast<uint32_t>(hal::PROCESS_PRIORITY_UNKNOWN)) != 0u) {
+#else
   if (mProcessPriority != hal::PROCESS_PRIORITY_UNKNOWN) {
+#endif
     glean::RecordPowerMetrics();
   }
 
@@ -2939,7 +2943,11 @@ mozilla::ipc::IPCResult ContentChild::RecvNotifyProcessPriorityChanged(
       moz_set_max_dirty_page_modifier(4);
     }
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_cch2_prio_bg(static_cast<uint32_t>(mProcessPriority), static_cast<uint32_t>(hal::PROCESS_PRIORITY_BACKGROUND)) != 0u) {
+#else
     if (mProcessPriority == hal::PROCESS_PRIORITY_BACKGROUND) {
+#endif
 #ifdef MOZ_MEMORY
       moz_set_max_dirty_page_modifier(-2);
 
@@ -3032,7 +3040,11 @@ mozilla::ipc::IPCResult ContentChild::RecvUnregisterSheet(
 
 mozilla::ipc::IPCResult ContentChild::RecvDomainSetChanged(
     const uint32_t& aSetType, const uint32_t& aChangeType, nsIURI* aDomain) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cch2_act_policy(static_cast<uint32_t>(aChangeType), static_cast<uint32_t>(ACTIVATE_POLICY)) != 0u) {
+#else
   if (aChangeType == ACTIVATE_POLICY) {
+#endif
     if (mPolicy) {
       return IPC_OK();
     }
@@ -3053,7 +3065,11 @@ mozilla::ipc::IPCResult ContentChild::RecvDomainSetChanged(
 
   NS_ENSURE_TRUE(mPolicy, IPC_FAIL_NO_REASON(this));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cch2_deact_policy(static_cast<uint32_t>(aChangeType), static_cast<uint32_t>(DEACTIVATE_POLICY)) != 0u) {
+#else
   if (aChangeType == DEACTIVATE_POLICY) {
+#endif
     mPolicy->Deactivate();
     mPolicy = nullptr;
     return IPC_OK();

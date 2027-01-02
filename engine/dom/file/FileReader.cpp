@@ -172,7 +172,11 @@ void FileReader::GetResult(JSContext* aCx,
                            Nullable<OwningStringOrArrayBuffer>& aResult) {
   JS::Rooted<JS::Value> result(aCx);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_fr2_fmt_arrbuf_1(static_cast<uint32_t>(mDataFormat), static_cast<uint32_t>(FILE_AS_ARRAYBUFFER)) != 0u) {
+#else
   if (mDataFormat == FILE_AS_ARRAYBUFFER) {
+#endif
     if (mReadyState != DONE || !mResultArrayBuffer ||
         !aResult.SetValue().SetAsArrayBuffer().Init(mResultArrayBuffer)) {
       aResult.SetNull();
@@ -288,7 +292,11 @@ nsresult FileReader::DoReadData(uint64_t aCount) {
 
   uint32_t bytesRead = 0;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_fr2_fmt_binary(static_cast<uint32_t>(mDataFormat), static_cast<uint32_t>(FILE_AS_BINARY)) != 0u) {
+#else
   if (mDataFormat == FILE_AS_BINARY) {
+#endif
     // Continuously update our binary string as data comes in
     CheckedInt<uint64_t> size{mResult.Length()};
     size += aCount;
@@ -378,7 +386,11 @@ void FileReader::ReadFileContent(Blob& aBlob, const nsAString& aCharset,
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_fr2_state_loading(static_cast<uint32_t>(mReadyState), static_cast<uint32_t>(LOADING)) != 0u) {
+#else
   if (mReadyState == LOADING) {
+#endif
     aRv.Throw(NS_ERROR_DOM_INVALID_STATE_ERR);
     return;
   }
@@ -422,13 +434,21 @@ void FileReader::ReadFileContent(Blob& aBlob, const nsAString& aCharset,
 
   // Binary Format doesn't need a post-processing of the data. Everything is
   // written directly into mResult.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_fr2_not_binary(static_cast<uint32_t>(mDataFormat), static_cast<uint32_t>(FILE_AS_BINARY)) != 0u) {
+#else
   if (mDataFormat != FILE_AS_BINARY) {
+#endif
     CheckedInt<size_t> size(mTotal);
     if (!size.isValid()) {
       aRv.Throw(NS_ERROR_OUT_OF_MEMORY);
       return;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_fr2_fmt_arrbuf_2(static_cast<uint32_t>(mDataFormat), static_cast<uint32_t>(FILE_AS_ARRAYBUFFER)) != 0u) {
+#else
     if (mDataFormat == FILE_AS_ARRAYBUFFER) {
+#endif
       mFileData = js_pod_malloc<char>(size.value());
     } else {
       mFileData = (char*)malloc(size.value());
@@ -547,7 +567,11 @@ void FileReader::ClearProgressEventTimer() {
 
 void FileReader::FreeFileData() {
   if (mFileData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_fr2_fmt_arrbuf_3(static_cast<uint32_t>(mDataFormat), static_cast<uint32_t>(FILE_AS_ARRAYBUFFER)) != 0u) {
+#else
     if (mDataFormat == FILE_AS_ARRAYBUFFER) {
+#endif
       js_free(mFileData);
     } else {
       free(mFileData);
@@ -710,7 +734,11 @@ void FileReader::OnLoadEnd(nsresult aStatus) {
   }
 
   // ArrayBuffer needs a custom handling.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_fr2_fmt_arrbuf_4(static_cast<uint32_t>(mDataFormat), static_cast<uint32_t>(FILE_AS_ARRAYBUFFER)) != 0u) {
+#else
   if (mDataFormat == FILE_AS_ARRAYBUFFER) {
+#endif
     OnLoadEndArrayBuffer();
     return;
   }
@@ -719,7 +747,11 @@ void FileReader::OnLoadEnd(nsresult aStatus) {
 
   // We don't do anything special for Binary format.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_fr2_fmt_dataurl(static_cast<uint32_t>(mDataFormat), static_cast<uint32_t>(FILE_AS_DATAURL)) != 0u) {
+#else
   if (mDataFormat == FILE_AS_DATAURL) {
+#endif
     rv = GetAsDataURL(mBlob, mFileData, mDataLen, mResult);
   } else if (mDataFormat == FILE_AS_TEXT) {
     if (!mFileData && mDataLen) {
