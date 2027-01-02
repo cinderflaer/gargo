@@ -82,7 +82,11 @@ void MaybeEstablishQuotaControl(const char* zName, QuotaFile* pFile,
   MOZ_ASSERT(pFile);
   MOZ_ASSERT(!pFile->quotaObject);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_qvfs2_is_uri_or_wal(flags, SQLITE_OPEN_URI | SQLITE_OPEN_WAL) == 0) {
+#else
   if (!(flags & (SQLITE_OPEN_URI | SQLITE_OPEN_WAL))) {
+#endif
     return;
   }
   pFile->quotaObject = GetQuotaObjectFromName(zName);
@@ -95,7 +99,11 @@ int QuotaClose(sqlite3_file* pFile) {
   QuotaFile* p = (QuotaFile*)pFile;
   int rc;
   rc = p->pReal->pMethods->xClose(p->pReal);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_qvfs2_is_ok_close(rc, SQLITE_OK) != 0) {
+#else
   if (rc == SQLITE_OK) {
+#endif
     delete p->base.pMethods;
     p->base.pMethods = nullptr;
     p->quotaObject = nullptr;
@@ -140,12 +148,20 @@ int QuotaWrite(sqlite3_file* pFile, const void* zBuf, int iAmt,
     }
   }
   rc = p->pReal->pMethods->xWrite(p->pReal, zBuf, iAmt, iOfst);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_qvfs2_has_obj_err(p->quotaObject ? 1 : 0, rc, SQLITE_OK) != 0) {
+#else
   if (p->quotaObject && rc != SQLITE_OK) {
+#endif
     NS_WARNING(
         "xWrite failed on a quota-controlled file, attempting to "
         "update its current size...");
     sqlite_int64 currentSize;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_qvfs2_size_ok_write(QuotaFileSize(pFile, &currentSize), SQLITE_OK) != 0) {
+#else
     if (QuotaFileSize(pFile, &currentSize) == SQLITE_OK) {
+#endif
       DebugOnly<bool> res =
           p->quotaObject->MaybeUpdateSize(currentSize, /* aTruncate */ true);
       MOZ_ASSERT(res);
@@ -161,7 +177,11 @@ int QuotaTruncate(sqlite3_file* pFile, sqlite_int64 size) {
   QuotaFile* p = (QuotaFile*)pFile;
   int rc;
   if (p->quotaObject) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_qvfs2_has_chunk_sz(p->fileChunkSize) != 0) {
+#else
     if (p->fileChunkSize > 0) {
+#endif
 #ifdef MOZ_FIREBLOOD_GECKO
       size = static_cast<sqlite_int64>(fb_mod_sqlite_round_up_chunk(
           static_cast<int64_t>(size),
@@ -179,11 +199,19 @@ int QuotaTruncate(sqlite3_file* pFile, sqlite_int64 size) {
   }
   rc = p->pReal->pMethods->xTruncate(p->pReal, size);
   if (p->quotaObject) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_qvfs2_trunc_ok(rc, SQLITE_OK) != 0) {
+#else
     if (rc == SQLITE_OK) {
+#endif
 #if defined(NIGHTLY_BUILD) || defined(DEBUG)
       // Make sure xTruncate set the size exactly as we calculated above.
       sqlite_int64 newSize;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_qvfs2_size_ok_trunc(QuotaFileSize(pFile, &newSize), SQLITE_OK) != 0) {
+#else
       if (QuotaFileSize(pFile, &newSize) == SQLITE_OK) {
+#endif
         ReportUsageDriftIfAny(size, newSize, "QuotaVFS.truncate"_ns);
       }
 #endif
@@ -191,7 +219,11 @@ int QuotaTruncate(sqlite3_file* pFile, sqlite_int64 size) {
       NS_WARNING(
           "xTruncate failed on a quota-controlled file, attempting to "
           "update its current size...");
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_qvfs2_size_ok_rollback(QuotaFileSize(pFile, &size), SQLITE_OK) != 0) {
+#else
       if (QuotaFileSize(pFile, &size) == SQLITE_OK) {
+#endif
         DebugOnly<bool> res =
             p->quotaObject->MaybeUpdateSize(size, /* aTruncate */ true);
         MOZ_ASSERT(res);
@@ -246,14 +278,25 @@ int QuotaFileControl(sqlite3_file* pFile, int op, void* pArg) {
   int rc;
   // Hook SQLITE_FCNTL_SIZE_HINT for quota-controlled files and do the necessary
   // work before passing to the SQLite VFS.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_qvfs2_is_size_hint(op, SQLITE_FCNTL_SIZE_HINT, p->quotaObject ? 1 : 0) != 0) {
+#else
   if (op == SQLITE_FCNTL_SIZE_HINT && p->quotaObject) {
+#endif
     sqlite3_int64 hintSize = *static_cast<sqlite3_int64*>(pArg);
     sqlite3_int64 currentSize;
     rc = QuotaFileSize(pFile, &currentSize);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_qvfs2_rc_not_ok(rc, SQLITE_OK) != 0) {
+      return rc;
+    }
+    if (fb_mod_qvfs2_hint_gt_cur(hintSize, currentSize) != 0) {
+#else
     if (rc != SQLITE_OK) {
       return rc;
     }
     if (hintSize > currentSize) {
+#endif
       rc = QuotaTruncate(pFile, hintSize);
       if (rc != SQLITE_OK) {
         return rc;
@@ -262,16 +305,26 @@ int QuotaFileControl(sqlite3_file* pFile, int op, void* pArg) {
   }
   rc = p->pReal->pMethods->xFileControl(p->pReal, op, pArg);
   // Grab the file chunk size after the SQLite VFS has approved.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_qvfs2_is_chunk_ctl_ok(op, SQLITE_FCNTL_CHUNK_SIZE, rc, SQLITE_OK) != 0) {
+#else
   if (op == SQLITE_FCNTL_CHUNK_SIZE && rc == SQLITE_OK) {
+#endif
     p->fileChunkSize = *static_cast<int*>(pArg);
   }
 #ifdef DEBUG
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_qvfs2_is_size_hint_ok(op, SQLITE_FCNTL_SIZE_HINT, p->quotaObject ? 1 : 0, rc, SQLITE_OK) != 0) {
+    sqlite3_int64 hintSize = *static_cast<sqlite3_int64*>(pArg);
+    hintSize = fb_mod_qvfs2_round_up_chunk(hintSize, p->fileChunkSize);
+#else
   if (op == SQLITE_FCNTL_SIZE_HINT && p->quotaObject && rc == SQLITE_OK) {
     sqlite3_int64 hintSize = *static_cast<sqlite3_int64*>(pArg);
     if (p->fileChunkSize > 0) {
       hintSize = ((hintSize + p->fileChunkSize - 1) / p->fileChunkSize) *
                  p->fileChunkSize;
     }
+#endif
     sqlite3_int64 currentSize;
     MOZ_ASSERT(QuotaFileSize(pFile, &currentSize) == SQLITE_OK);
     MOZ_ASSERT(currentSize >= hintSize);
@@ -371,14 +424,22 @@ int QuotaOpen(sqlite3_vfs* vfs, const char* zName, sqlite3_file* pFile,
     pNew->xFileControl = QuotaFileControl;
     pNew->xSectorSize = QuotaSectorSize;
     pNew->xDeviceCharacteristics = QuotaDeviceCharacteristics;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_qvfs2_has_v2_io(pNew->iVersion) != 0) {
+#else
     if (pNew->iVersion >= 2) {
+#endif
       // Methods added in version 2.
       pNew->xShmMap = pSub->xShmMap ? QuotaShmMap : nullptr;
       pNew->xShmLock = pSub->xShmLock ? QuotaShmLock : nullptr;
       pNew->xShmBarrier = pSub->xShmBarrier ? QuotaShmBarrier : nullptr;
       pNew->xShmUnmap = pSub->xShmUnmap ? QuotaShmUnmap : nullptr;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_qvfs2_has_v3_io(pNew->iVersion) != 0) {
+#else
     if (pNew->iVersion >= 3) {
+#endif
       // Methods added in version 3.
       // SQLite 3.7.17 calls these methods without checking for nullptr first,
       // so we always define them.  Verify that we're not going to call
@@ -409,7 +470,11 @@ int QuotaDelete(sqlite3_vfs* vfs, const char* zName, int syncDir) {
   }
 
   rc = orig_vfs->xDelete(orig_vfs, zName, syncDir);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_qvfs2_delete_ok(rc, SQLITE_OK, quotaObject ? 1 : 0) != 0) {
+#else
   if (rc == SQLITE_OK && quotaObject) {
+#endif
     MOZ_ALWAYS_TRUE(quotaObject->MaybeUpdateSize(0, /* aTruncate */ true));
   }
 
@@ -446,7 +511,11 @@ int QuotaFullPathname(sqlite3_vfs* vfs, const char* zName, int nOut,
 
     size_t index = 0;
     while (zName[index] != '\0') {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_qvfs2_is_fwd_slash(static_cast<int32_t>(static_cast<unsigned char>(zName[index]))) != 0) {
+#else
       if (zName[index] == '/') {
+#endif
         zOut[index] = '\\';
       } else {
         zOut[index] = zName[index];
@@ -467,7 +536,11 @@ int QuotaFullPathname(sqlite3_vfs* vfs, const char* zName, int nOut,
   // implementation that doesn't do any canonicalization.
 
   if (StaticPrefs::dom_quotaManager_overrideXFullPathnameUnix()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_qvfs2_neg_nout(nOut) != 0) {
+#else
     if (nOut < 0) {
+#endif
       // Match the return code used by SQLite's xFullPathname implementation
       // here and below.
       return SQLITE_CANTOPEN;
@@ -503,7 +576,11 @@ int QuotaFullPathname(sqlite3_vfs* vfs, const char* zName, int nOut,
 
     NS_ConvertUTF16toUTF8 sqlitePath(quotaPath);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_qvfs2_path_too_long(static_cast<uint64_t>(sqlitePath.Length()), nOut) != 0) {
+#else
     if (sqlitePath.Length() > (unsigned int)nOut) {
+#endif
       return SQLITE_CANTOPEN;
     }
 
@@ -621,11 +698,19 @@ UniquePtr<sqlite3_vfs> ConstructVFS(const char* aBaseVFSName) {
   qvfs->xSleep = QuotaSleep;
   qvfs->xCurrentTime = QuotaCurrentTime;
   qvfs->xGetLastError = QuotaGetLastError;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_qvfs2_vfs_has_v2(qvfs->iVersion) != 0) {
+#else
   if (qvfs->iVersion >= 2) {
+#endif
     // Methods added in version 2.
     qvfs->xCurrentTimeInt64 = QuotaCurrentTimeInt64;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_qvfs2_vfs_has_v3(qvfs->iVersion) != 0) {
+#else
   if (qvfs->iVersion >= 3) {
+#endif
     // Methods added in version 3.
     qvfs->xSetSystemCall = QuotaSetSystemCall;
     qvfs->xGetSystemCall = QuotaGetSystemCall;

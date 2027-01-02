@@ -238,7 +238,12 @@ bool ContentPrincipal::SubsumesInternal(
   MOZ_ASSERT(aOther);
 
   // For ContentPrincipal, Subsumes is equivalent to Equals.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_cprin2_same_ptr(reinterpret_cast<uintptr_t>(aOther),
+                             reinterpret_cast<uintptr_t>(this)) != 0) {
+#else
   if (aOther == this) {
+#endif
     return true;
   }
 
@@ -246,7 +251,13 @@ bool ContentPrincipal::SubsumesInternal(
   // explicitly setting document.domain then the other must also have
   // done so in order to be considered the same origin. This prevents
   // DNS spoofing based on document.domain (154930)
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_cprin2_consider_domain(
+          static_cast<int32_t>(aConsideration),
+          static_cast<int32_t>(ConsiderDocumentDomain)) != 0) {
+#else
   if (aConsideration == ConsiderDocumentDomain) {
+#endif
     // Get .domain on each principal.
     nsCOMPtr<nsIURI> thisDomain, otherDomain;
     GetDomain(getter_AddRefs(thisDomain));
@@ -652,7 +663,11 @@ nsresult ContentPrincipal::WriteJSONInnerProperties(JSONWriter& aWriter) {
 
   nsAutoCString suffix;
   OriginAttributesRef().CreateSuffix(suffix);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_cprin2_has_suffix(static_cast<uint64_t>(suffix.Length())) != 0) {
+#else
   if (suffix.Length() > 0) {
+#endif
     WriteJSONProperty<eSuffix>(aWriter, suffix);
   }
 
@@ -678,7 +693,11 @@ bool ContentPrincipalJSONHandler::propertyName(const JS::Latin1Char* name,
   switch (mState) {
     case State::StartObject:
     case State::AfterPropertyValue: {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_cprin2_len_not_one(static_cast<uint64_t>(length)) != 0) {
+#else
       if (length != 1) {
+#endif
         NS_WARNING(
             nsPrintfCString("Unexpected property name length: %zu", length)
                 .get());

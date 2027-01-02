@@ -381,7 +381,11 @@ nsresult nsZipHeader::ReadCDSHeader(nsIInputStream* stream) {
   mOffset = READ32(buf, &pos);
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ziph2_has_name_len(namelength) != 0) {
+#else
   if (namelength > 0) {
+#endif
     auto field = std::make_unique<char[]>(namelength);
     NS_ENSURE_TRUE(field, NS_ERROR_OUT_OF_MEMORY);
     rv = ZW_ReadData(stream, field.get(), namelength);
@@ -390,14 +394,22 @@ nsresult nsZipHeader::ReadCDSHeader(nsIInputStream* stream) {
   } else
     mName.Truncate();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ziph2_has_extra_len(mFieldLength) != 0) {
+#else
   if (mFieldLength > 0) {
+#endif
     mExtraField = std::make_unique<uint8_t[]>(mFieldLength);
     NS_ENSURE_TRUE(mExtraField, NS_ERROR_OUT_OF_MEMORY);
     rv = ZW_ReadData(stream, (char*)mExtraField.get(), mFieldLength);
     NS_ENSURE_SUCCESS(rv, rv);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ziph2_has_comment_len(commentlength) != 0) {
+#else
   if (commentlength > 0) {
+#endif
     auto field = std::make_unique<char[]>(commentlength);
     NS_ENSURE_TRUE(field, NS_ERROR_OUT_OF_MEMORY);
     rv = ZW_ReadData(stream, field.get(), commentlength);

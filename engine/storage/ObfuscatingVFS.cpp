@@ -692,7 +692,12 @@ static OnDiskHeader PeekOnDiskHeader(const char* zPath) {
   unsigned char hdr[kOnDiskHeaderProbeBytes] = {0};
   size_t n = fread(hdr, 1, sizeof(hdr), f);
   fclose(f);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_obfs2_hdr_short(static_cast<uint64_t>(n),
+                               static_cast<uint64_t>(sizeof(hdr))) != 0) {
+#else
   if (n != sizeof(hdr)) {
+#endif
     return OnDiskHeader::TooShort;
   }
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -817,7 +822,14 @@ static int obfsOpen(sqlite3_vfs* pVfs, const char* zName, sqlite3_file* pFile,
   if (zKey == nullptr &&
       (flags & (SQLITE_OPEN_WAL | SQLITE_OPEN_MAIN_JOURNAL))) {
     sqlite3_file* pDbFile = sqlite3_database_file_object(zName);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_obfs2_is_obfs_partner(
+            pDbFile ? 1 : 0,
+            pDbFile ? reinterpret_cast<uintptr_t>(pDbFile->pMethods) : 0u,
+            reinterpret_cast<uintptr_t>(&obfs_io_methods)) != 0) {
+#else
     if (pDbFile && pDbFile->pMethods == &obfs_io_methods) {
+#endif
       ObfsFile* pPartner = reinterpret_cast<ObfsFile*>(pDbFile);
       if (pPartner->aHasUriKey) {
         // Main DB carries an explicit URI key absent from lockstore; inherit
@@ -911,7 +923,13 @@ static int obfsOpen(sqlite3_vfs* pVfs, const char* zName, sqlite3_file* pFile,
       return pSubVfs->xOpen(pSubVfs, zName, pFile, flags, pOutFlags);
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_obfs2_is_plaintext_status(
+            static_cast<int32_t>(status),
+            static_cast<int32_t>(mozilla::storage::EncryptionStatus::Plaintext)) != 0) {
+#else
     if (status == mozilla::storage::EncryptionStatus::Plaintext) {
+#endif
       // Out-of-profile, or the explicit bootstrap bypass for
       // lockstore.keys.sqlite. Defense in depth: refuse to forward to the
       // lower VFS plaintext when the file is already encrypted-shaped on
@@ -946,7 +964,13 @@ static int obfsOpen(sqlite3_vfs* pVfs, const char* zName, sqlite3_file* pFile,
                static_cast<uint32_t>(rv), zName));
       return SQLITE_CANTOPEN;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_obfs2_is_plaintext_disk(
+            static_cast<int32_t>(disk),
+            static_cast<int32_t>(OnDiskHeader::Plaintext)) != 0) {
+#else
     if (disk == OnDiskHeader::Plaintext) {
+#endif
       MOZ_LOG(log, mozilla::LogLevel::Error,
               ("obfsOpen: policy says encrypted but on-disk header is "
                "plaintext SQLite for %s; refusing rather than write "
@@ -1018,7 +1042,12 @@ static int obfsOpen(sqlite3_vfs* pVfs, const char* zName, sqlite3_file* pFile,
 
   resetMethods.release();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_obfs2_is_wal_or_journal(
+          flags, SQLITE_OPEN_WAL | SQLITE_OPEN_MAIN_JOURNAL) != 0) {
+#else
   if (flags & (SQLITE_OPEN_WAL | SQLITE_OPEN_MAIN_JOURNAL)) {
+#endif
     sqlite3_file* pDb = sqlite3_database_file_object(zName);
     p->pPartner = (ObfsFile*)pDb;
     MOZ_ASSERT(p->pPartner->pPartner == nullptr);

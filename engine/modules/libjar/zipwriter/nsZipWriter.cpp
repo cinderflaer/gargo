@@ -164,7 +164,11 @@ nsresult nsZipWriter::ReadFile(nsIFile* aFile) {
         uint32_t commentlen = READ16(buf, &pos);
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_zipw2_empty_comment(commentlen) != 0)
+#else
         if (commentlen == 0)
+#endif
           mComment.Truncate();
         else if (pos + commentlen <= length)
           mComment.Assign((const char*)buf + pos, commentlen);
@@ -224,7 +228,11 @@ nsresult nsZipWriter::ReadFile(nsIFile* aFile) {
       }
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_zipw2_seek_zero(seek) != 0) {
+#else
     if (seek == 0) {
+#endif
       // We've reached the start with no signature found. Corrupt.
       inputStream->Close();
       return NS_ERROR_FILE_CORRUPTED;
@@ -522,7 +530,11 @@ NS_IMETHODIMP nsZipWriter::RemoveEntry(const nsACString& aZipEntry,
     // Flush any remaining data before we seek.
     nsresult rv = mStream->Flush();
     NS_ENSURE_SUCCESS(rv, rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_zipw2_not_last_entry(pos, mHeaders.Count()) != 0) {
+#else
     if (pos < mHeaders.Count() - 1) {
+#endif
       // This is not the last entry, pull back the data.
       nsCOMPtr<nsISeekableStream> seekable = do_QueryInterface(mStream);
       rv = seekable->Seek(nsISeekableStream::NS_SEEK_SET,
@@ -757,7 +769,11 @@ NS_IMETHODIMP nsZipWriter::AlignStoredFiles(uint16_t aAlignSize) {
     if (NS_FAILED(rv)) {
       return rv;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_zipw2_skip_align(isdir ? 1 : 0, header->mMethod) != 0) {
+#else
     if (isdir || header->mMethod != 0) {
+#endif
       continue;
     }
     // Pad extra field to align data starting position to specified size.
@@ -768,7 +784,11 @@ NS_IMETHODIMP nsZipWriter::AlignStoredFiles(uint16_t aAlignSize) {
     }
     // No padding means data already aligned.
     uint32_t shift = header->mLocalFieldLength - old_len;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_zipw2_shift_zero(shift) != 0) {
+#else
     if (shift == 0) {
+#endif
       continue;
     }
 
@@ -873,7 +893,11 @@ nsresult nsZipWriter::InternalAddEntryDirectory(const nsACString& aZipEntry,
   uint32_t zipAttributes = ZIP_ATTRS(aPermissions, ZIP_ATTRS_DIRECTORY);
 
   nsresult rv = NS_OK;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_zipw2_missing_slash(static_cast<int32_t>(static_cast<unsigned char>(aZipEntry.Last()))) != 0) {
+#else
   if (aZipEntry.Last() != '/') {
+#endif
     nsCString dirPath;
     dirPath.Assign(aZipEntry + "/"_ns);
     rv = header->Init(dirPath, aModTime, zipAttributes, mCDSOffset);
@@ -1088,10 +1112,18 @@ void nsZipWriter::BeginProcessingNextItem() {
     nsZipQueueItem next = mQueue[0];
     mQueue.RemoveElementAt(0);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_zipw2_is_remove_op(static_cast<int32_t>(next.mOperation),
+                                static_cast<int32_t>(OPERATION_REMOVE)) != 0) {
+      int32_t pos = -1;
+      if (mEntryHash.Get(next.mZipEntry, &pos)) {
+        if (fb_mod_zipw2_remove_not_last(pos, mHeaders.Count()) != 0) {
+#else
     if (next.mOperation == OPERATION_REMOVE) {
       int32_t pos = -1;
       if (mEntryHash.Get(next.mZipEntry, &pos)) {
         if (pos < mHeaders.Count() - 1) {
+#endif
           nsresult rv = BeginProcessingRemoval(pos);
           if (NS_FAILED(rv)) FinishQueue(rv);
           return;

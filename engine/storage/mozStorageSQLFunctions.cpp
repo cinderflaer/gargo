@@ -52,7 +52,13 @@ int likeCompare(nsAString::const_iterator aPatternItr,
      * 3) character is an un-escaped escape character
      * 4) character is not any of the above
      */
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_sqlfn2_is_match_all(lastWasEscape ? 1 : 0,
+                                   static_cast<uint32_t>(*aPatternItr),
+                                   static_cast<uint32_t>(MATCH_ALL)) != 0) {
+#else
     if (!lastWasEscape && *aPatternItr == MATCH_ALL) {
+#endif
       // CASE 1
       /**
        * Now we need to skip any MATCH_ALL or MATCH_ONE characters that follow a
@@ -63,7 +69,12 @@ int likeCompare(nsAString::const_iterator aPatternItr,
       // null-terminated, but we check defensively in case that changes.
       while (aPatternItr != aPatternEnd &&
              (*aPatternItr == MATCH_ALL || *aPatternItr == MATCH_ONE)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_sqlfn2_is_inner_one(static_cast<uint32_t>(*aPatternItr),
+                                       static_cast<uint32_t>(MATCH_ONE)) != 0) {
+#else
         if (*aPatternItr == MATCH_ONE) {
+#endif
           // If we've hit the end of the string we are testing, no match
           if (aStringItr == aStringEnd) return 0;
           aStringItr++;
@@ -86,9 +97,18 @@ int likeCompare(nsAString::const_iterator aPatternItr,
       // No match
       return 0;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_sqlfn2_is_match_one(lastWasEscape ? 1 : 0,
+                                   static_cast<uint32_t>(*aPatternItr),
+                                   static_cast<uint32_t>(MATCH_ONE)) != 0) {
+      // CASE 2
+      if (fb_mod_sqlfn2_at_str_end(reinterpret_cast<uintptr_t>(aStringItr),
+                                   reinterpret_cast<uintptr_t>(aStringEnd)) != 0) {
+#else
     if (!lastWasEscape && *aPatternItr == MATCH_ONE) {
       // CASE 2
       if (aStringItr == aStringEnd) {
+#endif
         // If we've hit the end of the string we are testing, no match
         return 0;
       }
@@ -160,11 +180,19 @@ int levenshteinDistance(const nsAString& aStringS, const nsAString& aStringT,
   }
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sqlfn2_slen_empty(static_cast<uint64_t>(sLen)) != 0) {
+    *_result = tLen;
+    return SQLITE_OK;
+  }
+  if (fb_mod_sqlfn2_tlen_empty(static_cast<uint64_t>(tLen)) != 0) {
+#else
   if (sLen == 0) {
     *_result = tLen;
     return SQLITE_OK;
   }
   if (tLen == 0) {
+#endif
     *_result = sLen;
     return SQLITE_OK;
   }
@@ -359,7 +387,11 @@ void likeFunction(sqlite3_context* aCtx, int aArgc, sqlite3_value** aArgv) {
   NS_ASSERTION(!B.IsEmpty(), "LIKE string must not be null!");
 
   char16_t E = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sqlfn2_has_esc_arg(aArgc) != 0)
+#else
   if (3 == aArgc)
+#endif
     E = static_cast<const char16_t*>(::sqlite3_value_text16(aArgv[2]))[0];
 
   nsAString::const_iterator itrString, endString;
@@ -407,7 +439,11 @@ void levenshteinDistanceFunction(sqlite3_context* aCtx, int aArgc,
   const nsDependentString A(a, aLen);
   const nsDependentString B(b, bLen);
   int status = levenshteinDistance(A, B, &distance);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sqlfn2_dist_ok(status, SQLITE_OK) != 0) {
+#else
   if (status == SQLITE_OK) {
+#endif
     ::sqlite3_result_int(aCtx, distance);
   } else if (status == SQLITE_NOMEM) {
     ::sqlite3_result_error_nomem(aCtx);
