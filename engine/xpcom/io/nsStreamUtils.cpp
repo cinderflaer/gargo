@@ -827,9 +827,23 @@ nsresult DoConsumeStream(nsIInputStream* aStream, uint32_t aMaxCount,
 
     uint32_t n;
     rv = aStream->Read(buf, avail, &n);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_su3_rv_failed(static_cast<uint32_t>(rv)) != 0u) {
+#else
     if (NS_FAILED(rv)) {
+#endif
       break;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_su3_has_written_mismatch(n, avail) != 0u) {
+      MOZ_ASSERT(n < avail, "What happened there???");
+      aResult.SetLength(fb_xpcom_su3_add_len(length, n));
+    }
+    if (fb_xpcom_su3_is_zero_read(n) != 0u) {
+      break;
+    }
+    aMaxCount = fb_xpcom_su3_sub_max_count(aMaxCount, n);
+#else
     if (n != avail) {
       MOZ_ASSERT(n < avail, "What happened there???");
       aResult.SetLength(length + n);
@@ -838,6 +852,7 @@ nsresult DoConsumeStream(nsIInputStream* aStream, uint32_t aMaxCount,
       break;
     }
     aMaxCount -= n;
+#endif
   }
 
   return rv;
@@ -917,8 +932,13 @@ nsresult NS_CopySegmentToStream(nsIInputStream* aInStr, void* aClosure,
       return rv;
     }
     aBuffer += n;
+#ifdef MOZ_FIREBLOOD_GECKO
+    aCount = fb_xpcom_su3_sub_max_count(aCount, n);
+    *aCountWritten = fb_xpcom_su3_add_len(*aCountWritten, n);
+#else
     aCount -= n;
     *aCountWritten += n;
+#endif
   }
   return NS_OK;
 }
@@ -927,6 +947,12 @@ nsresult NS_CopySegmentToBuffer(nsIInputStream* aInStr, void* aClosure,
                                 const char* aBuffer, uint32_t aOffset,
                                 uint32_t aCount, uint32_t* aCountWritten) {
   char* toBuf = static_cast<char*>(aClosure);
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_xpcom_su3_has_buf_in(aBuffer ? 1u : 0u) != 0u ||
+             fb_xpcom_su3_has_count(aCount) == 0u);
+  MOZ_ASSERT(fb_xpcom_su3_has_buf_out(toBuf ? 1u : 0u) != 0u ||
+             fb_xpcom_su3_has_count(aCount) == 0u);
+#endif
   memcpy(&toBuf[aOffset], aBuffer, aCount);
   *aCountWritten = aCount;
   return NS_OK;
@@ -977,7 +1003,11 @@ nsresult NS_FillArray(FallibleTArray<char>& aDest, nsIInputStream* aInput,
 #else
   int64_t keepOffset = int64_t(aDest.Length()) - aKeep;
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_su3_keep_positive(aKeep, keepOffset) != 0u) {
+#else
   if (aKeep != 0 && keepOffset > 0) {
+#endif
     memmove(aBuffer, aBuffer + keepOffset, aKeep);
   }
 
@@ -1008,19 +1038,33 @@ nsresult NS_FillArray(FallibleTArray<char>& aDest, nsIInputStream* aInput,
 }
 
 bool NS_InputStreamIsCloneable(nsIInputStream* aSource) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_su3_has_source(aSource ? 1u : 0u) == 0u) {
+#else
   if (!aSource) {
+#endif
     return false;
   }
 
   nsCOMPtr<nsICloneableInputStream> cloneable = do_QueryInterface(aSource);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_su3_is_cloneable(
+             cloneable ? 1u : 0u,
+             (cloneable && cloneable->GetCloneable()) ? 1u : 0u) != 0u;
+#else
   return cloneable && cloneable->GetCloneable();
+#endif
 }
 
 nsresult NS_EnsureInputStreamIsCloneable(
     nsIInputStream* aSource, nsICloneableInputStream** aCloneableOut,
     nsIInputStream** aReplacementOut) {
   *aCloneableOut = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_su3_has_repl_out(aReplacementOut ? 1u : 0u) != 0u) {
+#else
   if (aReplacementOut) {
+#endif
     *aReplacementOut = nullptr;
   }
 
@@ -1053,8 +1097,13 @@ nsresult NS_EnsureInputStreamIsCloneable(
   // called off-main-thread.
   int64_t length = -1;
   if (nsCOMPtr<nsIInputStreamLength> streamLength = do_QueryInterface(aSource);
+#ifdef MOZ_FIREBLOOD_GECKO
+      streamLength && NS_SUCCEEDED(streamLength->Length(&length)) &&
+      fb_xpcom_su3_has_valid_len(length) != 0u) {
+#else
       streamLength && NS_SUCCEEDED(streamLength->Length(&length)) &&
       length != -1) {
+#endif
     reader = new mozilla::InputStreamLengthWrapper(reader.forget(), length);
   }
 
@@ -1101,7 +1150,12 @@ nsresult NS_MakeAsyncNonBlockingInputStream(
     nsIAsyncInputStream** aAsyncInputStream, bool aCloseWhenDone,
     uint32_t aFlags, uint32_t aSegmentSize, uint32_t aSegmentCount) {
   nsCOMPtr<nsIInputStream> source = std::move(aSource);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_su3_has_async_out(aAsyncInputStream ? 1u : 0u) ==
+                 0u)) {
+#else
   if (NS_WARN_IF(!aAsyncInputStream)) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -1113,13 +1167,22 @@ nsresult NS_MakeAsyncNonBlockingInputStream(
 
   nsCOMPtr<nsIAsyncInputStream> asyncStream = do_QueryInterface(source);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_su3_is_nonblock_async(nonBlocking ? 1u : 0u,
+                                     asyncStream ? 1u : 0u) != 0u) {
+#else
   if (nonBlocking && asyncStream) {
+#endif
     // This stream is perfect!
     asyncStream.forget(aAsyncInputStream);
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_su3_is_nonblock(nonBlocking ? 1u : 0u) != 0u) {
+#else
   if (nonBlocking) {
+#endif
     // If the stream is non-blocking but not async, we wrap it.
     return NonBlockingAsyncInputStream::Create(source.forget(),
                                                aAsyncInputStream);

@@ -36656,6 +36656,60 @@ uint8_t fb_xpcom_ed3_should_flush_final(uint8_t no_more, int32_t buffered);
 uint8_t fb_xpcom_ed3_is_resume_loop_active(uint8_t has_more, uint8_t is_final, uint8_t made_final, uint8_t blocked, int32_t buffered);
 uint8_t fb_xpcom_ed3_is_chunk_final(uint8_t is_final);
 
+/* GARGO XPCOM/Parser/Intl Wave 65 (nsPipe3 p3c_*, nsVariant var5_*, nsStreamUtils su3_*): */
+uint8_t fb_xpcom_p3c_below_max_advance(uint32_t min_segs, uint32_t max_advance);
+uint8_t fb_xpcom_p3c_many_segs_to_free(uint64_t cnt);
+uint8_t fb_xpcom_p3c_wait_loop_active(uint32_t status, uint32_t avail);
+uint8_t fb_xpcom_p3c_notify_ready(uint8_t has_cb, uint32_t flags, uint32_t closure_only_mask);
+uint8_t fb_xpcom_p3c_is_closed_avail_zero(uint32_t avail, uint32_t status);
+uint8_t fb_xpcom_p3c_has_avail(uint32_t avail);
+uint8_t fb_xpcom_p3c_has_read_count(uint32_t read_cnt);
+uint8_t fb_xpcom_p3c_is_status_eq(uint32_t a, uint32_t b);
+uint8_t fb_xpcom_p3c_writer_stop(uint32_t rv, uint32_t write_cnt);
+uint8_t fb_xpcom_p3c_is_output_wait(uint32_t status, uint8_t writable);
+uint8_t fb_xpcom_p3c_is_refcnt_zero(uint32_t cnt);
+uint32_t fb_xpcom_p3c_clamp_seg_len(uint32_t seg_len, uint32_t max_cnt);
+uint8_t fb_xpcom_p3c_wrote_any(uint32_t seg_len, uint32_t orig_len);
+uint32_t fb_xpcom_p3c_bytes_written(uint32_t orig_len, uint32_t seg_len);
+uint32_t fb_xpcom_p3c_pipe_seg_size(uint32_t seg_size, uint32_t default_size);
+uint32_t fb_xpcom_p3c_pipe_seg_count(uint32_t max_size, uint32_t seg_size);
+uint8_t fb_xpcom_p3c_holder_inited(uint8_t has_in, uint8_t has_out);
+
+uint8_t fb_xpcom_var5_rv_ok(uint32_t rv);
+uint8_t fb_xpcom_var5_rv_err(uint32_t rv);
+uint8_t fb_xpcom_var5_is_ptr_null(uint8_t has_ptr);
+uint8_t fb_xpcom_var5_is_arr_empty(uint8_t has_ptr, uint32_t cnt);
+uint8_t fb_xpcom_var5_is_writable_err(uint8_t cur_writable, uint8_t new_writable);
+uint8_t fb_xpcom_var5_is_immutable(uint8_t writable);
+uint8_t fb_xpcom_var5_is_writable(uint8_t writable);
+uint8_t fb_xpcom_var5_is_type_str(uint16_t t);
+uint8_t fb_xpcom_var5_is_type_iface(uint16_t t);
+uint8_t fb_xpcom_var5_is_type_scalar(uint16_t t);
+uint8_t fb_xpcom_var5_is_type_array(uint16_t t);
+uint8_t fb_xpcom_var5_is_type_empty(uint16_t t);
+uint8_t fb_xpcom_var5_is_type_void(uint16_t t);
+uint64_t fb_xpcom_var5_size_plus_one(uint32_t sz);
+uint64_t fb_xpcom_var5_wide_bytes(uint32_t sz);
+uint8_t fb_xpcom_var5_is_count_gt_zero(uint32_t cnt);
+uint8_t fb_xpcom_var5_has_data_type(uint16_t t);
+
+uint8_t fb_xpcom_su3_has_written_mismatch(uint32_t n, uint32_t avail);
+uint8_t fb_xpcom_su3_is_zero_read(uint32_t n);
+uint32_t fb_xpcom_su3_sub_max_count(uint32_t max_cnt, uint32_t n);
+uint32_t fb_xpcom_su3_add_len(uint32_t len, uint32_t n);
+uint8_t fb_xpcom_su3_has_buf_in(uint8_t has_ptr);
+uint8_t fb_xpcom_su3_has_buf_out(uint8_t has_ptr);
+uint8_t fb_xpcom_su3_has_count(uint32_t cnt);
+uint8_t fb_xpcom_su3_keep_positive(uint32_t keep, int64_t keep_off);
+uint8_t fb_xpcom_su3_rv_failed(uint32_t rv);
+uint8_t fb_xpcom_su3_is_cloneable(uint8_t has_iface, uint8_t get_cloneable);
+uint8_t fb_xpcom_su3_has_source(uint8_t has_ptr);
+uint8_t fb_xpcom_su3_has_valid_len(int64_t len);
+uint8_t fb_xpcom_su3_is_nonblock_async(uint8_t non_blocking, uint8_t has_async);
+uint8_t fb_xpcom_su3_is_nonblock(uint8_t non_blocking);
+uint8_t fb_xpcom_su3_has_async_out(uint8_t has_ptr);
+uint8_t fb_xpcom_su3_has_repl_out(uint8_t has_ptr);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

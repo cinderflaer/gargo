@@ -1319,6 +1319,12 @@ nsresult nsDiscriminatedUnion::SetFromVariant(nsIVariant* aValue) {
   Cleanup();
 
   uint16_t type = aValue->GetDataType();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var5_has_data_type(type) == 0u) {
+    SetToEmpty();
+    return NS_OK;
+  }
+#endif
 
   switch (type) {
     CASE__SET_FROM_VARIANT_VTYPE_CAST(VTYPE_INT8, (uint8_t*), mInt8Value, Int8)
@@ -1473,14 +1479,22 @@ void nsDiscriminatedUnion::SetFromAUTF8String(const nsAUTF8String& aValue) {
 
 nsresult nsDiscriminatedUnion::SetFromString(const char* aValue) {
   DATA_SETTER_PROLOGUE;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var5_is_ptr_null(aValue ? 1u : 0u) != 0u) {
+#else
   if (!aValue) {
+#endif
     return NS_ERROR_NULL_POINTER;
   }
   return SetFromStringWithSize(strlen(aValue), aValue);
 }
 nsresult nsDiscriminatedUnion::SetFromWString(const char16_t* aValue) {
   DATA_SETTER_PROLOGUE;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var5_is_ptr_null(aValue ? 1u : 0u) != 0u) {
+#else
   if (!aValue) {
+#endif
     return NS_ERROR_NULL_POINTER;
   }
   return SetFromWStringWithSize(NS_strlen(aValue), aValue);
@@ -1499,14 +1513,22 @@ void nsDiscriminatedUnion::SetFromInterface(const nsIID& aIID,
 nsresult nsDiscriminatedUnion::SetFromArray(uint16_t aType, const nsIID* aIID,
                                             uint32_t aCount, void* aValue) {
   DATA_SETTER_PROLOGUE;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var5_is_arr_empty(aValue ? 1u : 0u, aCount) != 0u) {
+#else
   if (!aValue || !aCount) {
+#endif
     return NS_ERROR_NULL_POINTER;
   }
 
   nsresult rv = CloneArray(aType, aIID, aCount, aValue, &u.array.mArrayType,
                            &u.array.mArrayInterfaceID, &u.array.mArrayCount,
                            &u.array.mArrayValue);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var5_rv_err(static_cast<uint32_t>(rv)) != 0u) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     return rv;
   }
   DATA_SETTER_EPILOGUE(VTYPE_ARRAY);
@@ -1518,7 +1540,13 @@ nsresult nsDiscriminatedUnion::SetFromStringWithSize(uint32_t aSize,
   if (!aValue) {
     return NS_ERROR_NULL_POINTER;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  u.str.mStringValue = (char*)moz_xmemdup(
+      aValue, static_cast<size_t>(fb_xpcom_var5_size_plus_one(aSize)) *
+                  sizeof(char));
+#else
   u.str.mStringValue = (char*)moz_xmemdup(aValue, (aSize + 1) * sizeof(char));
+#endif
   u.str.mStringLength = aSize;
   DATA_SETTER_EPILOGUE(VTYPE_STRING_SIZE_IS);
   return NS_OK;
@@ -1529,15 +1557,25 @@ nsresult nsDiscriminatedUnion::SetFromWStringWithSize(uint32_t aSize,
   if (!aValue) {
     return NS_ERROR_NULL_POINTER;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  u.wstr.mWStringValue = (char16_t*)moz_xmemdup(
+      aValue, static_cast<size_t>(fb_xpcom_var5_wide_bytes(aSize)));
+#else
   u.wstr.mWStringValue =
       (char16_t*)moz_xmemdup(aValue, (aSize + 1) * sizeof(char16_t));
+#endif
   u.wstr.mWStringLength = aSize;
   DATA_SETTER_EPILOGUE(VTYPE_WSTRING_SIZE_IS);
   return NS_OK;
 }
 void nsDiscriminatedUnion::AllocateWStringWithSize(uint32_t aSize) {
   DATA_SETTER_PROLOGUE;
+#ifdef MOZ_FIREBLOOD_GECKO
+  u.wstr.mWStringValue =
+      (char16_t*)moz_xmalloc(static_cast<size_t>(fb_xpcom_var5_wide_bytes(aSize)));
+#else
   u.wstr.mWStringValue = (char16_t*)moz_xmalloc((aSize + 1) * sizeof(char16_t));
+#endif
   u.wstr.mWStringValue[aSize] = '\0';
   u.wstr.mWStringLength = aSize;
   DATA_SETTER_EPILOGUE(VTYPE_WSTRING_SIZE_IS);
@@ -1558,6 +1596,14 @@ void nsDiscriminatedUnion::SetToEmptyArray() {
 /***************************************************************************/
 
 void nsDiscriminatedUnion::Cleanup() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_xpcom_var5_is_type_scalar(nsIDataType::VTYPE_INT32) != 0u);
+  MOZ_ASSERT(fb_xpcom_var5_is_type_str(nsIDataType::VTYPE_ASTRING) != 0u);
+  MOZ_ASSERT(fb_xpcom_var5_is_type_iface(nsIDataType::VTYPE_INTERFACE) != 0u);
+  MOZ_ASSERT(fb_xpcom_var5_is_type_array(nsIDataType::VTYPE_ARRAY) != 0u);
+  MOZ_ASSERT(fb_xpcom_var5_is_type_empty(nsIDataType::VTYPE_EMPTY) != 0u);
+  MOZ_ASSERT(fb_xpcom_var5_is_type_void(nsIDataType::VTYPE_VOID) != 0u);
+#endif
   switch (mType) {
     case nsIDataType::VTYPE_INT8:
     case nsIDataType::VTYPE_INT16:
@@ -1623,7 +1669,12 @@ void nsDiscriminatedUnion::Traverse(
         case nsIDataType::VTYPE_INTERFACE:
         case nsIDataType::VTYPE_INTERFACE_IS: {
           nsISupports** p = (nsISupports**)u.array.mArrayValue;
+#ifdef MOZ_FIREBLOOD_GECKO
+          for (uint32_t i = u.array.mArrayCount;
+               fb_xpcom_var5_is_count_gt_zero(i) != 0u; ++p, --i) {
+#else
           for (uint32_t i = u.array.mArrayCount; i > 0; ++p, --i) {
+#endif
             NS_CYCLE_COLLECTION_NOTE_EDGE_NAME(aCb, "mData[i]");
             aCb.NoteXPCOMChild(*p);
           }
@@ -1779,7 +1830,12 @@ nsVariantBase::GetWritable(bool* aWritable) {
 }
 NS_IMETHODIMP
 nsVariantBase::SetWritable(bool aWritable) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var5_is_writable_err(mWritable ? 1u : 0u,
+                                    aWritable ? 1u : 0u) != 0u) {
+#else
   if (!mWritable && aWritable) {
+#endif
     return NS_ERROR_FAILURE;
   }
   mWritable = aWritable;
@@ -1793,7 +1849,11 @@ nsVariantBase::SetWritable(bool aWritable) {
 
 NS_IMETHODIMP
 nsVariantBase::SetAsInt8(uint8_t aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var5_is_immutable(mWritable ? 1u : 0u) != 0u) {
+#else
   if (!mWritable) {
+#endif
     return NS_ERROR_OBJECT_IS_IMMUTABLE;
   }
   mData.SetFromInt8(aValue);
@@ -1802,7 +1862,11 @@ nsVariantBase::SetAsInt8(uint8_t aValue) {
 
 NS_IMETHODIMP
 nsVariantBase::SetAsInt16(int16_t aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var5_is_writable(mWritable ? 1u : 0u) == 0u) {
+#else
   if (!mWritable) {
+#endif
     return NS_ERROR_OBJECT_IS_IMMUTABLE;
   }
   mData.SetFromInt16(aValue);
@@ -1811,7 +1875,11 @@ nsVariantBase::SetAsInt16(int16_t aValue) {
 
 NS_IMETHODIMP
 nsVariantBase::SetAsInt32(int32_t aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var5_rv_ok(mWritable ? 0u : 0x80000000u) == 0u) {
+#else
   if (!mWritable) {
+#endif
     return NS_ERROR_OBJECT_IS_IMMUTABLE;
   }
   mData.SetFromInt32(aValue);

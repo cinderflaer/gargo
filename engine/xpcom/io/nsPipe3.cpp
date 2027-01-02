@@ -1370,7 +1370,12 @@ bool nsPipe::IsAdvanceBufferFull(const ReentrantMonitorAutoEnter& ev) const {
     minBufferSegments = std::min(minBufferSegments, bufferSegments);
     // We only care if any reader has fewer segments buffered than
     // our threshold.  We can stop once we hit that threshold.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_p3c_below_max_advance(minBufferSegments,
+                                       mMaxAdvanceBufferSegmentCount) != 0u) {
+#else
     if (minBufferSegments < mMaxAdvanceBufferSegmentCount) {
+#endif
       return false;
     }
   }
@@ -1398,7 +1403,12 @@ nsPipeEvents::~nsPipeEvents() {
 
   // free segments which are no longer required. use a background task if we're
   // freeing a large number of segments to avoid blocking the current thread.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_p3c_many_segs_to_free(
+          static_cast<uint64_t>(mSegmentsToFree.Length())) != 0u) {
+#else
   if (mSegmentsToFree.Length() > 128) {
+#endif
     NS_DispatchBackgroundTask(NS_NewRunnableFunction(
         "nsPipe FreeSegments",
         [segments = std::move(mSegmentsToFree)]() mutable {
@@ -1460,7 +1470,12 @@ nsresult nsPipeInputStream::Wait() {
 
   ReentrantMonitorAutoEnter mon(mPipe->mReentrantMonitor);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_xpcom_p3c_wait_loop_active(static_cast<uint32_t>(Status(mon)),
+                                       mReadState.mAvailable) != 0u) {
+#else
   while (NS_SUCCEEDED(Status(mon)) && (mReadState.mAvailable == 0)) {
+#endif
     LOG(("III pipe input: waiting for data\n"));
 
     mBlocked = true;
@@ -1482,7 +1497,13 @@ MonitorAction nsPipeInputStream::OnInputReadable(
   mPipe->mReentrantMonitor.AssertCurrentThreadIn();
   mReadState.mAvailable += aBytesWritten;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_p3c_notify_ready(mCallback ? 1u : 0u,
+                                mCallback ? mCallback.Flags() : 0u,
+                                WAIT_CLOSURE_ONLY) != 0u) {
+#else
   if (mCallback && !(mCallback.Flags() & WAIT_CLOSURE_ONLY)) {
+#endif
     aEvents.NotifyReady(std::move(mCallback));
   } else if (mBlocked) {
     result = NotifyMonitor;
@@ -1557,7 +1578,12 @@ nsPipeInputStream::Available(uint64_t* aResult) {
   ReentrantMonitorAutoEnter mon(mPipe->mReentrantMonitor);
 
   // return error if closed
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_p3c_is_closed_avail_zero(
+          mReadState.mAvailable, static_cast<uint32_t>(Status(mon))) != 0u) {
+#else
   if (!mReadState.mAvailable && NS_FAILED(Status(mon))) {
+#endif
     return Status(mon);
   }
 
@@ -1568,7 +1594,12 @@ nsPipeInputStream::Available(uint64_t* aResult) {
 NS_IMETHODIMP
 nsPipeInputStream::StreamStatus() {
   ReentrantMonitorAutoEnter mon(mPipe->mReentrantMonitor);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_p3c_has_avail(mReadState.mAvailable) != 0u ? NS_OK
+                                                             : Status(mon);
+#else
   return mReadState.mAvailable ? NS_OK : Status(mon);
+#endif
 }
 
 NS_IMETHODIMP
@@ -1584,11 +1615,21 @@ nsPipeInputStream::ReadSegments(nsWriteSegmentFun aWriter, void* aClosure,
     rv = segment.Status();
     if (NS_FAILED(rv)) {
       // ignore this error if we've already read something.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_p3c_has_read_count(*aReadCount) != 0u) {
+#else
       if (*aReadCount > 0) {
+#endif
         rv = NS_OK;
         break;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_p3c_is_status_eq(
+              static_cast<uint32_t>(rv),
+              static_cast<uint32_t>(NS_BASE_STREAM_WOULD_BLOCK)) != 0u) {
+#else
       if (rv == NS_BASE_STREAM_WOULD_BLOCK) {
+#endif
         // pipe is empty
         if (!mBlocking) {
           break;
@@ -1615,7 +1656,12 @@ nsPipeInputStream::ReadSegments(nsWriteSegmentFun aWriter, void* aClosure,
       rv = aWriter(static_cast<nsIAsyncInputStream*>(this), aClosure,
                    segment.Data(), *aReadCount, segment.Length(), &writeCount);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_p3c_writer_stop(static_cast<uint32_t>(rv), writeCount) !=
+          0u) {
+#else
       if (NS_FAILED(rv) || writeCount == 0) {
+#endif
         aCount = 0;
         // any errors returned from the writer end here: do not
         // propagate to the caller of ReadSegments.
@@ -1739,7 +1785,12 @@ nsresult nsPipeOutputStream::Wait() {
 
   ReentrantMonitorAutoEnter mon(mPipe->mReentrantMonitor);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_p3c_is_output_wait(static_cast<uint32_t>(mPipe->mStatus),
+                                  mWritable ? 1u : 0u) != 0u) {
+#else
   if (NS_SUCCEEDED(mPipe->mStatus) && !mWritable) {
+#endif
     LOG(("OOO pipe output: waiting for space\n"));
     mBlocked = true;
     mon.Wait();
@@ -1792,7 +1843,12 @@ nsPipeOutputStream::AddRef() {
 
 NS_IMETHODIMP_(MozExternalRefCountType)
 nsPipeOutputStream::Release() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_p3c_is_refcnt_zero(static_cast<uint32_t>(--mWriterRefCnt)) !=
+      0u) {
+#else
   if (--mWriterRefCnt == 0) {
+#endif
     Close();
   }
   return mPipe->Release();
@@ -1849,9 +1905,13 @@ nsPipeOutputStream::WriteSegments(nsReadSegmentFun aReader, void* aClosure,
     }
 
     // write no more than aCount
+#ifdef MOZ_FIREBLOOD_GECKO
+    segmentLen = fb_xpcom_p3c_clamp_seg_len(segmentLen, aCount);
+#else
     if (segmentLen > aCount) {
       segmentLen = aCount;
     }
+#endif
 
     uint32_t readCount, originalLen = segmentLen;
     while (segmentLen) {
@@ -1876,9 +1936,16 @@ nsPipeOutputStream::WriteSegments(nsReadSegmentFun aReader, void* aClosure,
       mLogicalOffset += readCount;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_p3c_wrote_any(segmentLen, originalLen) != 0u) {
+      mPipe->AdvanceWriteCursor(
+          fb_xpcom_p3c_bytes_written(originalLen, segmentLen));
+    }
+#else
     if (segmentLen < originalLen) {
       mPipe->AdvanceWriteCursor(originalLen - segmentLen);
     }
+#endif
   }
 
   return rv;
@@ -1952,6 +2019,10 @@ nsPipeOutputStream::AsyncWait(nsIOutputStreamCallback* aCallback,
 void NS_NewPipe(nsIInputStream** aPipeIn, nsIOutputStream** aPipeOut,
                 uint32_t aSegmentSize, uint32_t aMaxSize,
                 bool aNonBlockingInput, bool aNonBlockingOutput) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  aSegmentSize = fb_xpcom_p3c_pipe_seg_size(aSegmentSize, DEFAULT_SEGMENT_SIZE);
+  uint32_t segmentCount = fb_xpcom_p3c_pipe_seg_count(aMaxSize, aSegmentSize);
+#else
   if (aSegmentSize == 0) {
     aSegmentSize = DEFAULT_SEGMENT_SIZE;
   }
@@ -1963,6 +2034,7 @@ void NS_NewPipe(nsIInputStream** aPipeIn, nsIOutputStream** aPipeOut,
   } else {
     segmentCount = aMaxSize / aSegmentSize;
   }
+#endif
 
   nsIAsyncInputStream* in;
   nsIAsyncOutputStream* out;
@@ -2015,7 +2087,11 @@ NS_IMPL_ISUPPORTS(nsPipeHolder, nsIPipe)
 NS_IMETHODIMP
 nsPipeHolder::Init(bool aNonBlockingInput, bool aNonBlockingOutput,
                    uint32_t aSegmentSize, uint32_t aSegmentCount) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_p3c_holder_inited(mInput ? 1u : 0u, mOutput ? 1u : 0u) != 0u) {
+#else
   if (mInput || mOutput) {
+#endif
     return NS_ERROR_ALREADY_INITIALIZED;
   }
   NS_NewPipe2(getter_AddRefs(mInput), getter_AddRefs(mOutput),
