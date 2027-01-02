@@ -4,6 +4,10 @@
 
 #include "MimeType.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "nsNetUtil.h"
 #include "nsUnicharUtils.h"
 
@@ -15,20 +19,49 @@ template <typename char_type>
   // Steps 1-2
   const char_type* pos = aMimeType.BeginReading();
   const char_type* end = aMimeType.EndReading();
-  while (pos < end && NS_IsHTTPWhitespace(*pos)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  auto isHttpWs = [](char_type ch) -> bool {
+    if constexpr (sizeof(char_type) == 1) {
+      return fb_dom_http_is_ws_u8(static_cast<uint8_t>(ch)) == 1;
+    } else {
+      return NS_IsHTTPWhitespace(ch);
+    }
+  };
+  auto isHttpTok = [](char_type ch) -> bool {
+    if constexpr (sizeof(char_type) == 1) {
+      return fb_dom_http_is_token_point_u8(static_cast<uint8_t>(ch)) == 1;
+    } else {
+      return NS_IsHTTPTokenPoint(ch);
+    }
+  };
+  auto isHttpQuotedTok = [](char_type ch) -> bool {
+    if constexpr (sizeof(char_type) == 1) {
+      return fb_dom_http_is_quoted_token_point_u8(static_cast<uint8_t>(ch)) == 1;
+    } else {
+      return NS_IsHTTPQuotedStringTokenPoint(ch);
+    }
+  };
+#else
+  auto isHttpWs = [](char_type ch) -> bool { return NS_IsHTTPWhitespace(ch); };
+  auto isHttpTok = [](char_type ch) -> bool { return NS_IsHTTPTokenPoint(ch); };
+  auto isHttpQuotedTok = [](char_type ch) -> bool {
+    return NS_IsHTTPQuotedStringTokenPoint(ch);
+  };
+#endif
+  while (pos < end && isHttpWs(*pos)) {
     ++pos;
   }
   if (pos == end) {
     return nullptr;
   }
-  while (end > pos && NS_IsHTTPWhitespace(*(end - 1))) {
+  while (end > pos && isHttpWs(*(end - 1))) {
     --end;
   }
 
   // Steps 3-4
   const char_type* typeStart = pos;
   while (pos < end && *pos != '/') {
-    if (!NS_IsHTTPTokenPoint(*pos)) {
+    if (!isHttpTok(*pos)) {
       return nullptr;
     }
     ++pos;
@@ -114,6 +147,21 @@ template <typename char_type>
     // stopped because it reached the end of the input, in which case there is
     // no code point to look at.
     if (pos == end || *pos != '=') {
+#ifdef MOZ_FIREBLOOD_GECKO
+      int32_t fbB64 = -1;
+      if constexpr (sizeof(char_type) == 1) {
+        fbB64 = fb_dom_mime_is_base64_param_u8(
+            reinterpret_cast<const uint8_t*>(namePos),
+            static_cast<uint64_t>(pos - namePos));
+      } else {
+        fbB64 = fb_dom_mime_is_base64_param_u16(
+            reinterpret_cast<const uint16_t*>(namePos),
+            static_cast<uint64_t>(pos - namePos));
+      }
+      if (fbB64 == 1) {
+        mimeType->mIsBase64 = true;
+      }
+#else
       // trim leading and trailing spaces
       while (namePos < pos && NS_IsHTTPWhitespace(*namePos)) {
         ++namePos;
@@ -128,6 +176,7 @@ template <typename char_type>
         }
         mimeType->mIsBase64 = namePos == pos;
       }
+#endif
     }
 
     // Step 11.5
@@ -156,10 +205,10 @@ template <typename char_type>
       while (true) {
         // Step 11.8.2.1
         while (pos < end && *pos != '"' && *pos != '\\') {
-          if (!NS_IsHTTPQuotedStringTokenPoint(*pos)) {
+          if (!isHttpQuotedTok(*pos)) {
             paramValueHadInvalidChars = true;
           }
-          if (!NS_IsHTTPTokenPoint(*pos)) {
+          if (!isHttpTok(*pos)) {
             paramValue.mRequiresQuoting = true;
           }
           paramValue.Append(*pos);
@@ -250,7 +299,26 @@ TMimeType<char_type>::SplitMimetype(const nsTSubstring<char_type>& aMimeType) {
   nsTArray<nsTDependentSubstring<char_type>> mimeTypeParts;
   bool inQuotes = false;
   size_t start = 0;
-
+#ifdef MOZ_FIREBLOOD_GECKO
+  if constexpr (sizeof(char_type) == 1) {
+    const uint8_t* base =
+        reinterpret_cast<const uint8_t*>(aMimeType.BeginReading());
+    const size_t total = aMimeType.Length();
+    while (start < total) {
+      const int64_t rel = fb_dom_mime_find_comma_u8(
+          base + start, static_cast<uint64_t>(total - start));
+      if (rel < 0) {
+        mimeTypeParts.AppendElement(Substring(aMimeType, start));
+        start = total;
+        break;
+      }
+      mimeTypeParts.AppendElement(
+          Substring(aMimeType, start, static_cast<size_t>(rel)));
+      start += static_cast<size_t>(rel) + 1;
+    }
+    return mimeTypeParts;
+  }
+#endif
   for (size_t i = 0; i < aMimeType.Length(); i++) {
     char_type c = aMimeType[i];
 

@@ -4,6 +4,10 @@
 
 #include "BodyUtil.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "js/ArrayBuffer.h"  // JS::NewArrayBufferWithContents
 #include "js/JSON.h"
 #include "mozilla/Encoding.h"
@@ -34,6 +38,23 @@ namespace {
 // Reads over a CRLF and positions start after it.
 static bool PushOverLine(nsACString::const_iterator& aStart,
                          const nsACString::const_iterator& aEnd) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aStart != aEnd) {
+    const int32_t fbRc = fb_dom_body_push_over_crlf_u8(
+        reinterpret_cast<const uint8_t*>(aStart.get()),
+        static_cast<uint64_t>(aEnd.get() - aStart.get()));
+    if (fbRc == 1) {
+      aStart.advance(2);
+      return true;
+    }
+    if (fbRc == 0) {
+      if (*aStart == nsCRT::CR && (aEnd - aStart > 1)) {
+        ++aStart;
+      }
+      return false;
+    }
+  }
+#endif
   if (*aStart == nsCRT::CR && (aEnd - aStart > 1) && *(++aStart) == nsCRT::LF) {
     ++aStart;  // advance to after CRLF
     return true;
@@ -416,12 +437,26 @@ already_AddRefed<FormData> BodyUtil::ConsumeFormData(
 
   // Allow semicolon separated boundary/encoding suffix like
   // multipart/form-data; boundary= but disallow multipart/form-datafoobar.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fbFormRc = fb_dom_body_is_form_data_mime_u8(
+      reinterpret_cast<const uint8_t*>(aMimeType.BeginReading()),
+      static_cast<uint64_t>(aMimeType.Length()));
+  bool isValidFormDataMimeType =
+      (fbFormRc == 0 || fbFormRc == 1)
+          ? (fbFormRc == 1)
+          : StringBeginsWith(aMimeType, formDataMimeType);
+  if (fbFormRc < 0 && isValidFormDataMimeType &&
+      aMimeType.Length() > formDataMimeType.Length()) {
+    isValidFormDataMimeType = aMimeType[formDataMimeType.Length()] == ';';
+  }
+#else
   bool isValidFormDataMimeType = StringBeginsWith(aMimeType, formDataMimeType);
 
   if (isValidFormDataMimeType &&
       aMimeType.Length() > formDataMimeType.Length()) {
     isValidFormDataMimeType = aMimeType[formDataMimeType.Length()] == ';';
   }
+#endif
 
   if (isValidFormDataMimeType) {
     FormDataParser parser(aMimeType, aMixedCaseMimeType, aStr, aParent);
@@ -436,11 +471,25 @@ already_AddRefed<FormData> BodyUtil::ConsumeFormData(
   }
 
   constexpr auto urlDataMimeType = "application/x-www-form-urlencoded"_ns;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fbUrlRc = fb_dom_body_is_urlencoded_mime_u8(
+      reinterpret_cast<const uint8_t*>(aMimeType.BeginReading()),
+      static_cast<uint64_t>(aMimeType.Length()));
+  bool isValidUrlEncodedMimeType =
+      (fbUrlRc == 0 || fbUrlRc == 1)
+          ? (fbUrlRc == 1)
+          : StringBeginsWith(aMimeType, urlDataMimeType);
+  if (fbUrlRc < 0 && isValidUrlEncodedMimeType &&
+      aMimeType.Length() > urlDataMimeType.Length()) {
+    isValidUrlEncodedMimeType = aMimeType[urlDataMimeType.Length()] == ';';
+  }
+#else
   bool isValidUrlEncodedMimeType = StringBeginsWith(aMimeType, urlDataMimeType);
   if (isValidUrlEncodedMimeType &&
       aMimeType.Length() > urlDataMimeType.Length()) {
     isValidUrlEncodedMimeType = aMimeType[urlDataMimeType.Length()] == ';';
   }
+#endif
 
   if (isValidUrlEncodedMimeType) {
     RefPtr<FormData> fd = new FormData(aParent);

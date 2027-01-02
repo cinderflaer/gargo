@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/KeyAlgorithmProxy.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "js/StructuredClone.h"
 #include "mozilla/Assertions.h"
 #include "mozilla/dom/StructuredCloneHolder.h"
@@ -139,6 +143,105 @@ KeyAlgorithmProxy::Mechanism() const {
 }
 
 nsString KeyAlgorithmProxy::JwkAlg() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const char16_t* fbParamPtr = nullptr;
+  uint64_t fbParamLen = 0;
+  uint32_t fbAesLen = 0;
+  switch (mType) {
+    case AES:
+      fbAesLen = mAes.mLength;
+      break;
+    case HMAC:
+      fbParamPtr = mHmac.mHash.mName.BeginReading();
+      fbParamLen = static_cast<uint64_t>(mHmac.mHash.mName.Length());
+      break;
+    case RSA:
+      fbParamPtr = mRsa.mHash.mName.BeginReading();
+      fbParamLen = static_cast<uint64_t>(mRsa.mHash.mName.Length());
+      break;
+    case EC:
+      fbParamPtr = mEc.mNamedCurve.BeginReading();
+      fbParamLen = static_cast<uint64_t>(mEc.mNamedCurve.Length());
+      break;
+    default:
+      break;
+  }
+  switch (fb_dom_webcrypto_jwk_alg_id_u16(
+      reinterpret_cast<const uint16_t*>(mName.BeginReading()),
+      static_cast<uint64_t>(mName.Length()),
+      reinterpret_cast<const uint16_t*>(fbParamPtr), fbParamLen, fbAesLen)) {
+    case 1:
+      return NS_LITERAL_STRING_FROM_CSTRING(JWK_ALG_A128CBC);
+    case 2:
+      return NS_LITERAL_STRING_FROM_CSTRING(JWK_ALG_A192CBC);
+    case 3:
+      return NS_LITERAL_STRING_FROM_CSTRING(JWK_ALG_A256CBC);
+    case 4:
+      return NS_LITERAL_STRING_FROM_CSTRING(JWK_ALG_A128CTR);
+    case 5:
+      return NS_LITERAL_STRING_FROM_CSTRING(JWK_ALG_A192CTR);
+    case 6:
+      return NS_LITERAL_STRING_FROM_CSTRING(JWK_ALG_A256CTR);
+    case 7:
+      return NS_LITERAL_STRING_FROM_CSTRING(JWK_ALG_A128GCM);
+    case 8:
+      return NS_LITERAL_STRING_FROM_CSTRING(JWK_ALG_A192GCM);
+    case 9:
+      return NS_LITERAL_STRING_FROM_CSTRING(JWK_ALG_A256GCM);
+    case 10:
+      return NS_LITERAL_STRING_FROM_CSTRING(JWK_ALG_A128KW);
+    case 11:
+      return NS_LITERAL_STRING_FROM_CSTRING(JWK_ALG_A192KW);
+    case 12:
+      return NS_LITERAL_STRING_FROM_CSTRING(JWK_ALG_A256KW);
+    case 13:
+      return NS_LITERAL_STRING_FROM_CSTRING(JWK_ALG_HS1);
+    case 14:
+      return NS_LITERAL_STRING_FROM_CSTRING(JWK_ALG_HS256);
+    case 15:
+      return NS_LITERAL_STRING_FROM_CSTRING(JWK_ALG_HS384);
+    case 16:
+      return NS_LITERAL_STRING_FROM_CSTRING(JWK_ALG_HS512);
+    case 17:
+      return NS_LITERAL_STRING_FROM_CSTRING(JWK_ALG_RS1);
+    case 18:
+      return NS_LITERAL_STRING_FROM_CSTRING(JWK_ALG_RS256);
+    case 19:
+      return NS_LITERAL_STRING_FROM_CSTRING(JWK_ALG_RS384);
+    case 20:
+      return NS_LITERAL_STRING_FROM_CSTRING(JWK_ALG_RS512);
+    case 21:
+      return NS_LITERAL_STRING_FROM_CSTRING(JWK_ALG_RSA_OAEP);
+    case 22:
+      return NS_LITERAL_STRING_FROM_CSTRING(JWK_ALG_RSA_OAEP_256);
+    case 23:
+      return NS_LITERAL_STRING_FROM_CSTRING(JWK_ALG_RSA_OAEP_384);
+    case 24:
+      return NS_LITERAL_STRING_FROM_CSTRING(JWK_ALG_RSA_OAEP_512);
+    case 25:
+      return NS_LITERAL_STRING_FROM_CSTRING(JWK_ALG_PS1);
+    case 26:
+      return NS_LITERAL_STRING_FROM_CSTRING(JWK_ALG_PS256);
+    case 27:
+      return NS_LITERAL_STRING_FROM_CSTRING(JWK_ALG_PS384);
+    case 28:
+      return NS_LITERAL_STRING_FROM_CSTRING(JWK_ALG_PS512);
+    case 29:
+      return NS_LITERAL_STRING_FROM_CSTRING(JWK_ALG_ECDSA_P_256);
+    case 30:
+      return NS_LITERAL_STRING_FROM_CSTRING(JWK_ALG_ECDSA_P_384);
+    case 31:
+      return NS_LITERAL_STRING_FROM_CSTRING(JWK_ALG_ECDSA_P_521);
+    case 32:
+      return NS_LITERAL_STRING_FROM_CSTRING(JWK_ALG_ED25519);
+    default:
+      break;
+  }
+  if (IsMLKEMAlgorithm(mName) || IsMLDSAAlgorithm(mName)) {
+    return mName;
+  }
+  return nsString();
+#else
   if (mName.EqualsLiteral(WEBCRYPTO_ALG_AES_CBC)) {
     switch (mAes.mLength) {
       case 128:
@@ -257,6 +360,7 @@ nsString KeyAlgorithmProxy::JwkAlg() const {
   }
 
   return nsString();
+#endif
 }
 
 CK_MECHANISM_TYPE

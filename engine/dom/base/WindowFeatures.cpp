@@ -30,7 +30,11 @@ static bool IsFeatureSeparator(char aChar) {
   // https://html.spec.whatwg.org/multipage/window-object.html#feature-separator
   // A code point is a feature separator if it is ASCII whitespace, U+003D (=),
   // or U+002C (,).
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_window_feature_is_sep(static_cast<uint8_t>(aChar)) == 1;
+#else
   return IsSpaceCharacter(aChar) || aChar == '=' || aChar == ',';
+#endif
 }
 
 template <class IterT, class CondT>
@@ -137,7 +141,13 @@ int32_t WindowFeatures::ParseIntegerWithFallback(const nsCString& aValue) {
 bool WindowFeatures::ParseBool(const nsCString& aValue) {
   // https://html.spec.whatwg.org/multipage/window-object.html#concept-window-open-features-parse-boolean
   // To parse a boolean feature given a string `value`:
-
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_window_feature_parse_bool_lit_u8(
+          reinterpret_cast<const uint8_t*>(aValue.BeginReading()),
+          static_cast<uint64_t>(aValue.Length())) == 1) {
+    return true;
+  }
+#else
   // Step 1. If `value` is the empty string, then return true.
   if (aValue.IsEmpty()) {
     return true;
@@ -152,6 +162,7 @@ bool WindowFeatures::ParseBool(const nsCString& aValue) {
   if (aValue == "true") {
     return true;
   }
+#endif
 
   // Steps 4-5.
   int32_t parsed = ParseIntegerWithFallback(aValue);

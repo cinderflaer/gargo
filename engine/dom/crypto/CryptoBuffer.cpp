@@ -4,6 +4,10 @@
 
 #include "CryptoBuffer.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "mozilla/Base64.h"
 #include "mozilla/dom/BufferSourceBinding.h"
 #include "mozilla/dom/UnionTypes.h"
@@ -136,6 +140,19 @@ JSObject* CryptoBuffer::ToArrayBuffer(JSContext* aCx,
 // ("unsigned long" isn't very "big", of course)
 // Likewise, the spec calls for big-endian ints
 bool CryptoBuffer::GetBigIntValue(unsigned long& aRetVal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t fbVal = 0;
+  const int32_t fbRc = fb_dom_crypto_read_be_u64(
+      Elements(), static_cast<uint64_t>(Length()),
+      static_cast<uint64_t>(sizeof(aRetVal)), &fbVal);
+  if (fbRc == 1) {
+    aRetVal = static_cast<unsigned long>(fbVal);
+    return true;
+  }
+  if (fbRc == 0) {
+    return false;
+  }
+#endif
   if (Length() > sizeof(aRetVal)) {
     return false;
   }

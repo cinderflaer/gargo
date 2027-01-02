@@ -24,6 +24,10 @@
 
 #include "mozilla/dom/DirectionalityUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "mozilla/Maybe.h"
 #include "mozilla/Utf16.h"
 #include "mozilla/dom/CharacterDataBuffer.h"
@@ -145,6 +149,30 @@ inline static bool AffectsDirAutoElement(nsIContent* aContent) {
 Directionality GetDirectionFromText(const char16_t* aText,
                                     const uint32_t aLength,
                                     uint32_t* aFirstStrong) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t scanIdx = 0;
+  while (scanIdx < aLength) {
+    uint64_t endIdx = UINT64_MAX;
+    const uint32_t ch = fb_dom_dir_next_codepoint_u16(
+        reinterpret_cast<const uint16_t*>(aText),
+        static_cast<uint64_t>(aLength), scanIdx, &endIdx);
+    if (endIdx == UINT64_MAX) {
+      break;
+    }
+    Directionality dir = GetDirectionFromChar(ch);
+    if (dir != Directionality::Unset) {
+      if (aFirstStrong) {
+        *aFirstStrong = static_cast<uint32_t>(endIdx);
+      }
+      return dir;
+    }
+    scanIdx = endIdx + 1;
+  }
+  if (aFirstStrong) {
+    *aFirstStrong = UINT32_MAX;
+  }
+  return Directionality::Unset;
+#else
   const char16_t* start = aText;
   const char16_t* end = aText + aLength;
 
@@ -173,6 +201,7 @@ Directionality GetDirectionFromText(const char16_t* aText,
     *aFirstStrong = UINT32_MAX;
   }
   return Directionality::Unset;
+#endif
 }
 
 static Directionality GetDirectionFromText(const char* aText,

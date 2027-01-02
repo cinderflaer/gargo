@@ -13951,6 +13951,67 @@ int32_t fb_xpcom_xml_decl_extract_enc(
     int32_t *out_start,
     int32_t *out_len);
 
+/* Wave 8: dom/base/{WindowFeatures,BodyUtil,MimeType,DirectionalityUtils},
+ *         dom/crypto/{CryptoBuffer,KeyAlgorithmProxy} */
+int32_t fb_dom_window_feature_is_sep(
+    uint8_t c);
+
+int32_t fb_dom_window_feature_parse_bool_lit_u8(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_body_push_over_crlf_u8(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_body_is_form_data_mime_u8(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_body_is_urlencoded_mime_u8(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_http_is_ws_u8(
+    uint8_t c);
+
+int32_t fb_dom_http_is_token_point_u8(
+    uint8_t c);
+
+int32_t fb_dom_http_is_quoted_token_point_u8(
+    uint8_t c);
+
+int32_t fb_dom_mime_is_base64_param_u8(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_mime_is_base64_param_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int64_t fb_dom_mime_find_comma_u8(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_crypto_read_be_u64(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t max_bytes,
+    uint64_t *out_val);
+
+int32_t fb_dom_webcrypto_jwk_alg_id_u16(
+    const uint16_t *alg_ptr,
+    uint64_t alg_len,
+    const uint16_t *param_ptr,
+    uint64_t param_len,
+    uint32_t aes_len);
+
+uint32_t fb_dom_dir_next_codepoint_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len,
+    uint64_t start_idx,
+    uint64_t *out_end_idx);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
