@@ -19017,6 +19017,23 @@ uint16_t fb_media_rfp_viewport_size_to_angle(
     int32_t is_android);
 uint32_t fb_media_rfp_collapse_max_touch_points(uint32_t max_touch_points);
 
+/* GARGO Wave 19 (intl/hyphenation/glue, parser/htmlparser, xpcom/io, parser/html): */
+uint32_t fb_xpcom_hyph_mem_kb(uint64_t total_bytes);
+uint8_t fb_xpcom_hyph_is_mem_pressure_topic(const uint8_t* topic, uint64_t len);
+uint8_t fb_xpcom_hyph_has_dict_ext(const uint8_t* path, uint64_t len);
+uint8_t fb_xpcom_hyph_is_precompiled(const uint8_t* path, uint64_t len);
+uint8_t fb_xpcom_hyph_size_ok(uint64_t avail, uint64_t max_bytes);
+uint32_t fb_xpcom_hyph_utf8_lead_len(uint8_t lead);
+uint32_t fb_xpcom_hyph_utf16_step(uint8_t lead);
+uint8_t fb_xpcom_hyph_allow_cap(uint8_t hyph_cap, uint8_t first_letter);
+uint32_t fb_xpcom_hyph_encode_utf8_len(uint32_t ch);
+uint8_t fb_xpcom_hyph_is_hyphen_bit(uint8_t val);
+uint8_t fb_xpcom_hyph_has_hyph_prefix(const uint8_t* s, uint64_t len);
+uint8_t fb_xpcom_scanner_cap_ok(uint32_t cap, uint32_t max_cap);
+uint32_t fb_xpcom_scanner_split_len(uint32_t data_len, uint32_t split_off);
+int64_t fb_xpcom_stream_avail_to_i64(uint64_t avail);
+uint8_t fb_xpcom_stream_is_closed_or_err(uint32_t rv, uint32_t closed_rv, uint32_t not_avail_rv, uint32_t would_block_rv);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

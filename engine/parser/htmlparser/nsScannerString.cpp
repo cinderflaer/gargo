@@ -5,6 +5,9 @@
 #include <stdlib.h>
 #include "nsScannerString.h"
 #include "mozilla/CheckedInt.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 /**
  * nsScannerBufferList
@@ -28,7 +31,11 @@ nsScannerBufferList::Buffer* nsScannerBufferList::AllocBufferFromString(
 
 nsScannerBufferList::Buffer* nsScannerBufferList::AllocBuffer(
     uint32_t capacity) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_xpcom_scanner_cap_ok(capacity, MAX_CAPACITY)) return nullptr;
+#else
   if (capacity > MAX_CAPACITY) return nullptr;
+#endif
 
   void* ptr = malloc(sizeof(Buffer) + (capacity + 1) * sizeof(char16_t));
   if (!ptr) return nullptr;
@@ -64,7 +71,12 @@ void nsScannerBufferList::SplitBuffer(const Position& pos) {
                    splitOffset <= bufferToSplit->DataLength(),
                "split offset is outside buffer");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t len =
+      fb_xpcom_scanner_split_len(bufferToSplit->DataLength(), splitOffset);
+#else
   uint32_t len = bufferToSplit->DataLength() - splitOffset;
+#endif
   Buffer* new_buffer = AllocBuffer(len);
   if (new_buffer) {
     nsCharTraits<char16_t>::copy(new_buffer->DataStart(),

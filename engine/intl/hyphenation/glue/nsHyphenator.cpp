@@ -21,8 +21,10 @@
 #include "nsUnicodeProperties.h"
 #include "nsUTF8Utils.h"
 #include "nsZipArchive.h"
-
 #include "mapped_hyph.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -133,8 +135,13 @@ static ipc::ReadOnlySharedMemoryHandle LoadFromURI(nsIURI* aURI,
   // hyphenation files currently shipped with Firefox is around 1MB
   // uncompressed).
   uint64_t available;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_FAILED(instream->Available(&available)) ||
+      !fb_xpcom_hyph_size_ok(available, 16 * 1024 * 1024)) {
+#else
   if (NS_FAILED(instream->Available(&available)) || !available ||
       available > 16 * 1024 * 1024) {
+#endif
     return nullptr;
   }
 
@@ -192,7 +199,14 @@ nsHyphenator::nsHyphenator(nsIURI* aURI, bool aHyphenateCapitalized)
   // expensive to process on first load.
   nsAutoCString path;
   aURI->GetFilePath(path);
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool precompiled =
+      fb_xpcom_hyph_is_precompiled(
+          reinterpret_cast<const uint8_t*>(path.BeginReading()),
+          path.Length()) != 0;
+#else
   bool precompiled = StringEndsWith(path, ".hyf"_ns);
+#endif
 
   // Content processes don't do compilation; they depend on the parent giving
   // them a compiled version of the resource, so that we only pay the cost of
@@ -399,12 +413,39 @@ void nsHyphenator::HyphenateWord(const nsAString& aString, uint32_t aStart,
       // allowed by prefs for the language in use.
       // Also never auto-hyphenate a word that has internal caps, as it may
       // well be an all-caps acronym or a quirky name like iTunes.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (!fb_xpcom_hyph_allow_cap(mHyphenateCapitalized ? 1 : 0,
+                                   firstLetter ? 1 : 0)) {
+#else
       if (!mHyphenateCapitalized || !firstLetter) {
+#endif
         return;
       }
     }
     firstLetter = false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    switch (fb_xpcom_hyph_encode_utf8_len(ch)) {
+      case 1:
+        utf8.Append(ch);
+        break;
+      case 2:
+        utf8.Append(0xC0 | (ch >> 6));
+        utf8.Append(0x80 | (0x003F & ch));
+        break;
+      case 3:
+        utf8.Append(0xE0 | (ch >> 12));
+        utf8.Append(0x80 | (0x003F & (ch >> 6)));
+        utf8.Append(0x80 | (0x003F & ch));
+        break;
+      default:
+        utf8.Append(0xF0 | (ch >> 18));
+        utf8.Append(0x80 | (0x003F & (ch >> 12)));
+        utf8.Append(0x80 | (0x003F & (ch >> 6)));
+        utf8.Append(0x80 | (0x003F & ch));
+        break;
+    }
+#else
     if (ch < 0x80) {  // U+0000 - U+007F
       utf8.Append(ch);
     } else if (ch < 0x0800) {  // U+0100 - U+07FF
@@ -420,6 +461,7 @@ void nsHyphenator::HyphenateWord(const nsAString& aString, uint32_t aStart,
       utf8.Append(0x80 | (0x003F & (ch >> 6)));
       utf8.Append(0x80 | (0x003F & ch));
     }
+#endif
   }
 
   AutoTArray<uint8_t, 200> hyphenValues;
@@ -455,6 +497,12 @@ void nsHyphenator::HyphenateWord(const nsAString& aString, uint32_t aStart,
       // each character to determine its length and the corresponding UTF-16
       // length to add to utf16index.
       const uint8_t leadByte = utf8[utf8index];
+#ifdef MOZ_FIREBLOOD_GECKO
+      utf8index += fb_xpcom_hyph_utf8_lead_len(leadByte);
+      utf16index += fb_xpcom_hyph_utf16_step(leadByte);
+      if (utf16index > 0 &&
+          fb_xpcom_hyph_is_hyphen_bit(hyphenValues[utf8index - 1])) {
+#else
       if (leadByte < 0x80) {
         utf8index += 1;
       } else if (leadByte < 0xE0) {
@@ -469,6 +517,7 @@ void nsHyphenator::HyphenateWord(const nsAString& aString, uint32_t aStart,
       // utf-16 character (in the case of a surrogate pair).
       utf16index += leadByte >= 0xF0 ? 2 : 1;
       if (utf16index > 0 && (hyphenValues[utf8index - 1] & 0x01)) {
+#endif
         aHyphens[aStart + utf16index - 1] = true;
       }
     }

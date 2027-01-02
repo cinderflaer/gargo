@@ -661,6 +661,15 @@ nsresult nsHtml5StreamParser::SniffStreamBytes(Span<const uint8_t> aFromSegment,
         mBomState = BOM_SNIFFING_OVER;
         break;
       case SEEN_UTF_16_BE_XML_FIRST:
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (!aEof && fb_xpcom_html5_bom_match_byte(mBomState, aFromSegment[i])) {
+          mBomState = SEEN_UTF_16_BE_XML_SECOND;
+        } else {
+          prefix = utf16beXml;
+          prefixLength = fb_xpcom_html5_bom_replay_len(1, i);
+          mBomState = BOM_SNIFFING_OVER;
+        }
+#else
         if (!aEof && aFromSegment[i] == '<') {
           mBomState = SEEN_UTF_16_BE_XML_SECOND;
         } else {
@@ -668,8 +677,18 @@ nsresult nsHtml5StreamParser::SniffStreamBytes(Span<const uint8_t> aFromSegment,
           prefixLength = 1 - i;
           mBomState = BOM_SNIFFING_OVER;
         }
+#endif
         break;
       case SEEN_UTF_16_BE_XML_SECOND:
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (!aEof && fb_xpcom_html5_bom_match_byte(mBomState, aFromSegment[i])) {
+          mBomState = SEEN_UTF_16_BE_XML_THIRD;
+        } else {
+          prefix = utf16beXml;
+          prefixLength = fb_xpcom_html5_bom_replay_len(2, i);
+          mBomState = BOM_SNIFFING_OVER;
+        }
+#else
         if (!aEof && aFromSegment[i] == 0x00) {
           mBomState = SEEN_UTF_16_BE_XML_THIRD;
         } else {
@@ -677,8 +696,18 @@ nsresult nsHtml5StreamParser::SniffStreamBytes(Span<const uint8_t> aFromSegment,
           prefixLength = 2 - i;
           mBomState = BOM_SNIFFING_OVER;
         }
+#endif
         break;
       case SEEN_UTF_16_BE_XML_THIRD:
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (!aEof && fb_xpcom_html5_bom_match_byte(mBomState, aFromSegment[i])) {
+          mBomState = SEEN_UTF_16_BE_XML_FOURTH;
+        } else {
+          prefix = utf16beXml;
+          prefixLength = fb_xpcom_html5_bom_replay_len(3, i);
+          mBomState = BOM_SNIFFING_OVER;
+        }
+#else
         if (!aEof && aFromSegment[i] == '?') {
           mBomState = SEEN_UTF_16_BE_XML_FOURTH;
         } else {
@@ -686,8 +715,18 @@ nsresult nsHtml5StreamParser::SniffStreamBytes(Span<const uint8_t> aFromSegment,
           prefixLength = 3 - i;
           mBomState = BOM_SNIFFING_OVER;
         }
+#endif
         break;
       case SEEN_UTF_16_BE_XML_FOURTH:
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (!aEof && fb_xpcom_html5_bom_match_byte(mBomState, aFromSegment[i])) {
+          mBomState = SEEN_UTF_16_BE_XML_FIFTH;
+        } else {
+          prefix = utf16beXml;
+          prefixLength = fb_xpcom_html5_bom_replay_len(4, i);
+          mBomState = BOM_SNIFFING_OVER;
+        }
+#else
         if (!aEof && aFromSegment[i] == 0x00) {
           mBomState = SEEN_UTF_16_BE_XML_FIFTH;
         } else {
@@ -695,17 +734,40 @@ nsresult nsHtml5StreamParser::SniffStreamBytes(Span<const uint8_t> aFromSegment,
           prefixLength = 4 - i;
           mBomState = BOM_SNIFFING_OVER;
         }
+#endif
         break;
       case SEEN_UTF_16_BE_XML_FIFTH:
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (!aEof && fb_xpcom_html5_bom_match_byte(mBomState, aFromSegment[i])) {
+          SetupDecodingFromUtf16BogoXml(UTF_16BE_ENCODING);
+          return WriteStreamBytes(aFromSegment.From(i + 1));
+        }
+        prefix = utf16beXml;
+        prefixLength = fb_xpcom_html5_bom_replay_len(5, i);
+#else
         if (!aEof && aFromSegment[i] == 'x') {
           SetupDecodingFromUtf16BogoXml(UTF_16BE_ENCODING);
           return WriteStreamBytes(aFromSegment.From(i + 1));
         }
         prefix = utf16beXml;
         prefixLength = 5 - i;
+#endif
         mBomState = BOM_SNIFFING_OVER;
         break;
       case SEEN_UTF_16_LE_XML_FIRST:
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (!aEof && fb_xpcom_html5_bom_match_byte(mBomState, aFromSegment[i])) {
+          mBomState = SEEN_UTF_16_LE_XML_SECOND;
+        } else {
+          if (!aEof && aFromSegment[i] == '?' &&
+              !(mMode == PLAIN_TEXT || mMode == VIEW_SOURCE_PLAIN)) {
+            mStartsWithLtQuestion = true;
+          }
+          prefix = utf16leXml;
+          prefixLength = fb_xpcom_html5_bom_replay_len(1, i);
+          mBomState = BOM_SNIFFING_OVER;
+        }
+#else
         if (!aEof && aFromSegment[i] == 0x00) {
           mBomState = SEEN_UTF_16_LE_XML_SECOND;
         } else {
@@ -717,8 +779,18 @@ nsresult nsHtml5StreamParser::SniffStreamBytes(Span<const uint8_t> aFromSegment,
           prefixLength = 1 - i;
           mBomState = BOM_SNIFFING_OVER;
         }
+#endif
         break;
       case SEEN_UTF_16_LE_XML_SECOND:
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (!aEof && fb_xpcom_html5_bom_match_byte(mBomState, aFromSegment[i])) {
+          mBomState = SEEN_UTF_16_LE_XML_THIRD;
+        } else {
+          prefix = utf16leXml;
+          prefixLength = fb_xpcom_html5_bom_replay_len(2, i);
+          mBomState = BOM_SNIFFING_OVER;
+        }
+#else
         if (!aEof && aFromSegment[i] == '?') {
           mBomState = SEEN_UTF_16_LE_XML_THIRD;
         } else {
@@ -726,8 +798,18 @@ nsresult nsHtml5StreamParser::SniffStreamBytes(Span<const uint8_t> aFromSegment,
           prefixLength = 2 - i;
           mBomState = BOM_SNIFFING_OVER;
         }
+#endif
         break;
       case SEEN_UTF_16_LE_XML_THIRD:
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (!aEof && fb_xpcom_html5_bom_match_byte(mBomState, aFromSegment[i])) {
+          mBomState = SEEN_UTF_16_LE_XML_FOURTH;
+        } else {
+          prefix = utf16leXml;
+          prefixLength = fb_xpcom_html5_bom_replay_len(3, i);
+          mBomState = BOM_SNIFFING_OVER;
+        }
+#else
         if (!aEof && aFromSegment[i] == 0x00) {
           mBomState = SEEN_UTF_16_LE_XML_FOURTH;
         } else {
@@ -735,8 +817,18 @@ nsresult nsHtml5StreamParser::SniffStreamBytes(Span<const uint8_t> aFromSegment,
           prefixLength = 3 - i;
           mBomState = BOM_SNIFFING_OVER;
         }
+#endif
         break;
       case SEEN_UTF_16_LE_XML_FOURTH:
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (!aEof && fb_xpcom_html5_bom_match_byte(mBomState, aFromSegment[i])) {
+          mBomState = SEEN_UTF_16_LE_XML_FIFTH;
+        } else {
+          prefix = utf16leXml;
+          prefixLength = fb_xpcom_html5_bom_replay_len(4, i);
+          mBomState = BOM_SNIFFING_OVER;
+        }
+#else
         if (!aEof && aFromSegment[i] == 'x') {
           mBomState = SEEN_UTF_16_LE_XML_FIFTH;
         } else {
@@ -744,14 +836,24 @@ nsresult nsHtml5StreamParser::SniffStreamBytes(Span<const uint8_t> aFromSegment,
           prefixLength = 4 - i;
           mBomState = BOM_SNIFFING_OVER;
         }
+#endif
         break;
       case SEEN_UTF_16_LE_XML_FIFTH:
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (!aEof && fb_xpcom_html5_bom_match_byte(mBomState, aFromSegment[i])) {
+          SetupDecodingFromUtf16BogoXml(UTF_16LE_ENCODING);
+          return WriteStreamBytes(aFromSegment.From(i + 1));
+        }
+        prefix = utf16leXml;
+        prefixLength = fb_xpcom_html5_bom_replay_len(5, i);
+#else
         if (!aEof && aFromSegment[i] == 0x00) {
           SetupDecodingFromUtf16BogoXml(UTF_16LE_ENCODING);
           return WriteStreamBytes(aFromSegment.From(i + 1));
         }
         prefix = utf16leXml;
         prefixLength = 5 - i;
+#endif
         mBomState = BOM_SNIFFING_OVER;
         break;
       default:

@@ -22,6 +22,9 @@
 #include "nsAppDirectoryServiceDefs.h"
 #include "nsDirectoryServiceUtils.h"
 #include "nsXULAppAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -42,7 +45,11 @@ class HyphenReporter final : public nsIMemoryReporter {
       total = nsHyphenationManager::Instance()->SizeOfIncludingThis(
           moz_malloc_size_of);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_xpcom_hyph_mem_kb(total);
+#else
     return (total + 1023) / 1024;
+#endif
   }
 
   NS_IMETHOD CollectReports(nsIHandleReportCallback* aHandleReport,
@@ -67,7 +74,12 @@ NS_IMPL_ISUPPORTS(nsHyphenationManager, nsIObserver)
 NS_IMETHODIMP
 nsHyphenationManager::Observe(nsISupports* aSubject, const char* aTopic,
                               const char16_t* aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_hyph_is_mem_pressure_topic(
+          reinterpret_cast<const uint8_t*>(aTopic), strlen(aTopic))) {
+#else
   if (!nsCRT::strcmp(aTopic, kMemoryPressureNotification)) {
+#endif
     nsHyphenationManager::sInstance->mHyphenators.Clear();
   }
   return NS_OK;
@@ -202,14 +214,26 @@ void nsHyphenationManager::LoadPatternList() {
 // Extract the locale code we'll use to identify a given hyphenation resource
 // from the path name as found in omnijar or on disk.
 static already_AddRefed<nsAtom> LocaleAtomFromPath(const nsCString& aPath) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_xpcom_hyph_has_dict_ext(
+          reinterpret_cast<const uint8_t*>(aPath.BeginReading()),
+          aPath.Length())) {
+#else
   if (!StringEndsWith(aPath, ".hyf"_ns) && !StringEndsWith(aPath, ".dic"_ns)) {
+#endif
     return nullptr;
   }
   nsCString locale(aPath);
   locale.Truncate(locale.Length() - 4);      // strip ".hyf" or ".dic"
   locale.Cut(0, locale.RFindChar('/') + 1);  // strip directory
   ToLowerCase(locale);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_hyph_has_hyph_prefix(
+          reinterpret_cast<const uint8_t*>(locale.BeginReading()),
+          locale.Length())) {
+#else
   if (StringBeginsWith(locale, "hyph_"_ns)) {
+#endif
     locale.Cut(0, 5);
   }
   locale.ReplaceChar('_', '-');
@@ -284,7 +308,13 @@ void nsHyphenationManager::LoadPatternListFromDir(nsIFile* aDir) {
     nsAutoString dictName;
     file->GetLeafName(dictName);
     NS_ConvertUTF16toUTF8 path(dictName);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_xpcom_hyph_has_dict_ext(
+            reinterpret_cast<const uint8_t*>(path.BeginReading()),
+            path.Length())) {
+#else
     if (!(StringEndsWith(path, ".hyf"_ns) || StringEndsWith(path, ".dic"_ns))) {
+#endif
       continue;
     }
     RefPtr<nsAtom> localeAtom = LocaleAtomFromPath(path);

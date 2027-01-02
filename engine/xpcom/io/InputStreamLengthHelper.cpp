@@ -9,6 +9,9 @@
 #include "nsIInputStream.h"
 #include "nsNetCID.h"
 #include "nsServiceManagerUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -34,7 +37,11 @@ class AvailableEvent final : public Runnable {
       if (NS_WARN_IF(NS_FAILED(mStream->Available(&size)))) {
         mSize = -1;
       } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+        mSize = fb_xpcom_stream_avail_to_i64(size);
+#else
         mSize = (int64_t)size;
+#endif
       }
 
       mStream = nullptr;
@@ -83,11 +90,21 @@ bool InputStreamLengthHelper::GetSyncLength(nsIInputStream* aStream,
     }
 
     // Already closed stream or an error occurred.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_stream_is_closed_or_err(
+            static_cast<uint32_t>(rv),
+            static_cast<uint32_t>(NS_BASE_STREAM_CLOSED),
+            static_cast<uint32_t>(NS_ERROR_NOT_AVAILABLE),
+            static_cast<uint32_t>(NS_BASE_STREAM_WOULD_BLOCK))) {
+      return true;
+    }
+#else
     if (rv == NS_BASE_STREAM_CLOSED ||
         NS_WARN_IF(rv == NS_ERROR_NOT_AVAILABLE) ||
         NS_WARN_IF(rv != NS_BASE_STREAM_WOULD_BLOCK)) {
       return true;
     }
+#endif
   }
 
   nsCOMPtr<nsIAsyncInputStreamLength> asyncStreamLength =
@@ -125,7 +142,11 @@ bool InputStreamLengthHelper::GetSyncLength(nsIInputStream* aStream,
     return true;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aLength = fb_xpcom_stream_avail_to_i64(available);
+#else
   *aLength = (int64_t)available;
+#endif
   return true;
 }
 
@@ -202,12 +223,23 @@ InputStreamLengthHelper::Run() {
     }
 
     // Already closed stream or an error occurred.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_stream_is_closed_or_err(
+            static_cast<uint32_t>(rv),
+            static_cast<uint32_t>(NS_BASE_STREAM_CLOSED),
+            static_cast<uint32_t>(NS_ERROR_NOT_AVAILABLE),
+            static_cast<uint32_t>(NS_BASE_STREAM_WOULD_BLOCK))) {
+      ExecCallback(-1);
+      return NS_OK;
+    }
+#else
     if (rv == NS_BASE_STREAM_CLOSED ||
         NS_WARN_IF(rv == NS_ERROR_NOT_AVAILABLE) ||
         NS_WARN_IF(rv != NS_BASE_STREAM_WOULD_BLOCK)) {
       ExecCallback(-1);
       return NS_OK;
     }
+#endif
   }
 
   // Async length access.
@@ -231,7 +263,11 @@ InputStreamLengthHelper::Run() {
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  ExecCallback(fb_xpcom_stream_avail_to_i64(available));
+#else
   ExecCallback((int64_t)available);
+#endif
   return NS_OK;
 }
 
