@@ -2177,6 +2177,17 @@ int32_t fb_http_parse_content_length(
     uint64_t src_len,
     int64_t *out_val);
 
+int32_t fb_http_parse_chunk_size(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t strict,
+    uint32_t *out_size);
+
+int32_t fb_http_chunk_line_valid(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t strict);
+
 int32_t fb_srtp_parse_rtp_header(
     const uint8_t *src_ptr,
     uint64_t src_len,
@@ -2415,6 +2426,25 @@ int32_t fb_mime_parse_disposition(
     uint8_t *out_ptr,
     uint64_t out_cap,
     uint64_t *out_len);
+
+int32_t fb_mime_is_valid_percent_escaped(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_mime_contains_trailing_past_null(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_mime_is_7bit_non_ascii(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_mime_validate_rfc5987_utf8(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_lang_off,
+    uint64_t *out_lang_len,
+    uint64_t *out_val_off);
 
 /* hpack_h2 (RFC 7541 HPACK / Huffman) */
 int32_t fb_hpack_h2_huffman_encode(

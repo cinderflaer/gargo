@@ -13,6 +13,9 @@
 #include "mozilla/ScopeExit.h"
 #include "mozilla/TextUtils.h"
 #include "mozilla/glean/NetwerkProtocolHttpMetrics.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -138,6 +141,17 @@ nsresult nsHttpChunkedDecoder::ParseChunkRemaining(char* buf, uint32_t count,
 
   // NUL is illegal in a chunk-size or trailer field line (RFC 9110 section
   // 5.5).
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    if (fb_http_chunk_line_valid(
+            reinterpret_cast<const uint8_t*>(line.BeginReading()),
+            static_cast<uint64_t>(line.Length()), mRequireCRLF ? 1u : 0u) ==
+        0) {
+      LOG(("chunked line rejected (NUL or bare CR)\n"));
+      return NS_ERROR_UNEXPECTED;
+    }
+  }
+#else
   if (line.FindChar('\0') != kNotFound) {
     LOG(("chunked line contains embedded NUL; rejecting\n"));
     return NS_ERROR_UNEXPECTED;
@@ -148,6 +162,7 @@ nsresult nsHttpChunkedDecoder::ParseChunkRemaining(char* buf, uint32_t count,
     LOG(("chunked line contains bare CR; rejecting\n"));
     return NS_ERROR_UNEXPECTED;
   }
+#endif
 
   if (mWaitEOF) {
     if (!line.IsEmpty()) {
@@ -218,6 +233,20 @@ void nsHttpChunkedDecoder::RecordLineEndings() {
 // static
 Maybe<uint32_t> nsHttpChunkedDecoder::ParseChunkSize(const nsACString& aLine,
                                                      bool aStrict) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint32_t fbSize = 0;
+    const int32_t fbRc = fb_http_parse_chunk_size(
+        reinterpret_cast<const uint8_t*>(aLine.BeginReading()),
+        static_cast<uint64_t>(aLine.Length()), aStrict ? 1u : 0u, &fbSize);
+    if (fbRc == 1) {
+      return Some(fbSize);
+    }
+    if (fbRc == 0) {
+      return Nothing();
+    }
+  }
+#endif
   // Chunk extensions are ignored, but in strict mode they may not contain
   // control characters other than HTAB.
   int32_t semicolon = aLine.FindChar(';');

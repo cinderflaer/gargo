@@ -16,6 +16,9 @@
 #include "nsNativeCharsetUtils.h"
 #include "nsTArray.h"
 #include "prprf.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using mozilla::Encoding;
 using mozilla::IsAscii;
@@ -127,6 +130,16 @@ nsresult nsMIMEHeaderParamImpl::GetParameterHTTP(const nsACString& aHeaderVal,
 // detects any non-null characters pass null
 bool nsMIMEHeaderParamImpl::ContainsTrailingCharPastNull(
     const nsACString& aVal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_mime_contains_trailing_past_null(
+        reinterpret_cast<const uint8_t*>(aVal.BeginReading()),
+        static_cast<uint64_t>(aVal.Length()));
+    if (fbRc >= 0) {
+      return fbRc == 1;
+    }
+  }
+#endif
   nsACString::const_iterator first;
   aVal.BeginReading(first);
   nsACString::const_iterator end;
@@ -221,6 +234,16 @@ bool IsHexDigit(char aChar) {
 
 // validate that a string containing %-escapes is syntactically valid
 bool IsValidPercentEscaped(const nsACString& aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_mime_is_valid_percent_escaped(
+        reinterpret_cast<const uint8_t*>(aValue.BeginReading()),
+        static_cast<uint64_t>(aValue.Length()));
+    if (fbRc >= 0) {
+      return fbRc == 1;
+    }
+  }
+#endif
   for (uint32_t i = 0; i < aValue.Length(); i++) {
     if (aValue[i] == '%') {
       if (i + 2 >= aValue.Length() || !IsHexDigit(aValue[i + 1]) ||
@@ -848,6 +871,35 @@ nsMIMEHeaderParamImpl::DecodeRFC5987Param(const nsACString& aParamVal,
 
   uint32_t delimiters = 0;
   const nsCString& encoded = PromiseFlatCString(aParamVal);
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint64_t fbLangOff = 0;
+    uint64_t fbLangLen = 0;
+    uint64_t fbValOff = 0;
+    const int32_t fbRc = fb_mime_validate_rfc5987_utf8(
+        reinterpret_cast<const uint8_t*>(encoded.get()),
+        static_cast<uint64_t>(encoded.Length()), &fbLangOff, &fbLangLen,
+        &fbValOff);
+    if (fbRc == 0) {
+      return NS_ERROR_INVALID_ARG;
+    }
+    if (fbRc == 1) {
+      language.Assign(encoded.get() + fbLangOff,
+                      static_cast<size_t>(fbLangLen));
+      value.Assign(encoded.get() + fbValOff,
+                   static_cast<size_t>(encoded.Length() - fbValOff));
+      if (!UnescapeRejectingNull(value)) {
+        return NS_ERROR_INVALID_ARG;
+      }
+      aLang.Assign(language);
+      nsAutoCString utf8;
+      nsresult rv = ConvertStringToUTF8(value, "utf-8"_ns, true, false, utf8);
+      NS_ENSURE_SUCCESS(rv, rv);
+      CopyUTF8toUTF16(utf8, aResult);
+      return NS_OK;
+    }
+  }
+#endif
   const char* c = encoded.get();
 
   while (*c) {
@@ -1025,6 +1077,15 @@ Maybe<nsCString> DecodeQ(const char* in, uint32_t length) {
 // 2022 7bit  encodings (e.g. ISO-2022-JP(-2)/CN : see RFC 1468, 1922, 1554).
 // static
 bool Is7bitNonAsciiString(const char* input, uint32_t len) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_mime_is_7bit_non_ascii(
+        reinterpret_cast<const uint8_t*>(input), static_cast<uint64_t>(len));
+    if (fbRc >= 0) {
+      return fbRc == 1;
+    }
+  }
+#endif
   int32_t c;
 
   enum {
