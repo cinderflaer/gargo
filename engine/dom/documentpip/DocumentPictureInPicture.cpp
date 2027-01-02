@@ -81,10 +81,17 @@ void DocumentPictureInPicture::OnPiPResized() {
 
   int x = innerWindow->GetScreenLeft(CallerType::System, IgnoreErrors());
   int y = innerWindow->GetScreenTop(CallerType::System, IgnoreErrors());
+#ifdef MOZ_FIREBLOOD_GECKO
+  int width = fb_dom_pip_round_width(
+      innerWindow->GetInnerWidth(dom::CallerType::System, IgnoreErrors()));
+  int height = fb_dom_pip_round_height(
+      innerWindow->GetInnerHeight(dom::CallerType::System, IgnoreErrors()));
+#else
   int width = static_cast<int>(std::round(
       innerWindow->GetInnerWidth(dom::CallerType::System, IgnoreErrors())));
   int height = static_cast<int>(std::round(
       innerWindow->GetInnerHeight(dom::CallerType::System, IgnoreErrors())));
+#endif
 
   mPreviousExtent = Some(CSSIntRect(x, y, width, height));
 
@@ -191,8 +198,13 @@ static CSSIntRect CalcInitialExtent(const CSSIntRect& aScreen,
   // size for calculating where the top left corner of the PiP should be
   // initially. For now use a guess of ~40px for the browser UI?
   const CSSIntPoint pos = {
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_dom_pip_clamp_pos_x(aScreen.X(), aScreen.XMost(), aSize.width),
+      fb_dom_pip_clamp_pos_y(aScreen.Y(), aScreen.YMost(), aSize.height)};
+#else
       std::max(aScreen.X(), aScreen.XMost() - aSize.width - 100),
       std::max(aScreen.Y(), aScreen.YMost() - aSize.height - 100 - 40)};
+#endif
   return CSSIntRect(pos, aSize);
 }
 

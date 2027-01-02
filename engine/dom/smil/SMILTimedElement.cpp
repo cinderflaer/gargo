@@ -1718,7 +1718,12 @@ SMILTimeValue SMILTimedElement::CalcActiveEnd(const SMILTimeValue& aBegin,
     SMILTime activeDur = aEnd.GetMillis() - aBegin.GetMillis();
 
     if (result.IsDefinite()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      result.SetMillis(
+          fb_dom_smil_te_min_active_dur(result.GetMillis(), activeDur));
+#else
       result.SetMillis(std::min(result.GetMillis(), activeDur));
+#endif
     } else {
       result.SetMillis(activeDur);
     }
@@ -1965,7 +1970,12 @@ void SMILTimedElement::SampleFillValue() {
     // use the end of the repeat duration to determine the frozen animation's
     // state.
     if (repeatDuration.IsDefinite()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      activeTime =
+          fb_dom_smil_te_min_active_time(repeatDuration.GetMillis(), activeTime);
+#else
       activeTime = std::min(repeatDuration.GetMillis(), activeTime);
+#endif
     }
   } else {
     MOZ_ASSERT(

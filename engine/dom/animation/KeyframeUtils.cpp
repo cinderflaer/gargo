@@ -400,7 +400,12 @@ nsTArray<AnimationProperty> KeyframeUtils::GetAnimationPropertiesFromKeyframes(
   const size_t len = aKeyframes.Length();
   for (size_t i = 0; i < len; ++i) {
     const Keyframe& frame = aKeyframes[i];
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (frame.IsRangedKeyframe() &&
+        fb_dom_kfutils_offset_is_nan(frame.mComputedOffset)) {
+#else
     if (frame.IsRangedKeyframe() && std::isnan(frame.mComputedOffset)) {
+#endif
       // This may happen if the animation doesn't associate with a view
       // timeline, or the timeline is inactive. We just skip this keyframe.
       continue;
@@ -1230,9 +1235,15 @@ static void GetKeyframeListFromPropertyIndexedKeyframe(
   // If keyframeDict.mOffset.IsNull() is true, then we want to leave the mOffset
   // member of each keyframe with its initialized value of null. By leaving
   // |offsets| as nullptr here, we skip updating mOffset below.
+#ifdef MOZ_FIREBLOOD_GECKO
+  size_t offsetsToFill = fb_dom_kfutils_offsets_to_fill(
+      offsets.IsEmpty() ? 1u : 0u, offsets.Length(), aResult.Length());
+  for (size_t i = 0; fb_dom_kfutils_has_offset_fill(i, offsetsToFill); i++) {
+#else
   size_t offsetsToFill =
       offsets.IsEmpty() ? 0 : std::min(offsets.Length(), aResult.Length());
   for (size_t i = 0; i < offsetsToFill; i++) {
+#endif
     if (offsets.ElementAt(i)) {
       std::swap(aResult[i].mOffset, offsets.ElementAt(i));
     }

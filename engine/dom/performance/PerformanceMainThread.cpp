@@ -417,7 +417,13 @@ void PerformanceMainThread::SchedulePaintTimedEntriesFlush() {
   // A timer callback is such a task; it also implements the wait of step
   // 21.3.2.
   const uint32_t delayMs =
+#ifdef MOZ_FIREBLOOD_GECKO
+      delay > TimeDuration()
+          ? fb_dom_perf_ceil_paint_delay_ms(delay.ToMilliseconds())
+          : 0;
+#else
       delay > TimeDuration() ? uint32_t(std::ceil(delay.ToMilliseconds())) : 0;
+#endif
 
   if (!mPaintTimedEntriesFlushTimer) {
     nsIGlobalObject* global = GetRelevantGlobal();
@@ -754,11 +760,20 @@ void PerformanceMainThread::UpdateInteractionTelemetry(
     case eKeyPress:
     case eKeyUp:
       mInteractionTelemetry.keypressMaxDuration =
+#ifdef MOZ_FIREBLOOD_GECKO
+          fb_dom_perf_max_key_dur(mInteractionTelemetry.keypressMaxDuration,
+                                  dur);
+#else
           std::max(mInteractionTelemetry.keypressMaxDuration, dur);
+#endif
       break;
     case ePointerClick:
       mInteractionTelemetry.mouseClick =
+#ifdef MOZ_FIREBLOOD_GECKO
+          fb_dom_perf_max_click_dur(mInteractionTelemetry.mouseClick, dur);
+#else
           std::max(mInteractionTelemetry.mouseClick, dur);
+#endif
       break;
     default:
       break;

@@ -5410,8 +5410,13 @@ void nsGlobalWindowOuter::ResizeToOuter(int32_t aWidth, int32_t aHeight,
             DocumentPictureInPicture::GetScreenRect(this)) {
       CSSIntSize maxSize =
           DocumentPictureInPicture::CalcMaxDimensions(screen.value());
+#ifdef MOZ_FIREBLOOD_GECKO
+      cssSize.width = fb_dom_gwo_clamp_pip_w(cssSize.width, maxSize.width);
+      cssSize.height = fb_dom_gwo_clamp_pip_h(cssSize.height, maxSize.height);
+#else
       cssSize.width = std::min(cssSize.width, maxSize.width);
       cssSize.height = std::min(cssSize.height, maxSize.height);
+#endif
     } else {
       aError.Throw(NS_ERROR_FAILURE);
       return;
@@ -5471,8 +5476,13 @@ void nsGlobalWindowOuter::ResizeByOuter(int32_t aWidthDif, int32_t aHeightDif,
             DocumentPictureInPicture::GetScreenRect(this)) {
       CSSIntSize maxSize =
           DocumentPictureInPicture::CalcMaxDimensions(screen.value());
+#ifdef MOZ_FIREBLOOD_GECKO
+      cssSize.width = fb_dom_gwo_clamp_pip_w2(cssSize.width, maxSize.width);
+      cssSize.height = fb_dom_gwo_clamp_pip_h2(cssSize.height, maxSize.height);
+#else
       cssSize.width = std::min(cssSize.width, maxSize.width);
       cssSize.height = std::min(cssSize.height, maxSize.height);
+#endif
     } else {
       aError.Throw(NS_ERROR_FAILURE);
       return;

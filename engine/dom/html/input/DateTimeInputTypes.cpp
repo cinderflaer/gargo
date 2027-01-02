@@ -241,7 +241,11 @@ bool DateInputType::ConvertNumberToString(Decimal aValue, Localized aLocalized,
   double month = JS::MonthFromTime(aValue.toDouble());
   double day = JS::DayFromTime(aValue.toDouble());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_dtinput_ymd_nan(year, month, day)) {
+#else
   if (std::isnan(year) || std::isnan(month) || std::isnan(day)) {
+#endif
     return false;
   }
 
@@ -286,10 +290,16 @@ bool TimeInputType::ConvertNumberToString(Decimal aValue, Localized aLocalized,
   // Per spec, we need to truncate |aValue| and we should only represent
   // times inside a day [00:00, 24:00[, which means that we should do a
   // modulo on |aValue| using the number of milliseconds in a day (86400000).
+#ifdef MOZ_FIREBLOOD_GECKO
+  double value = PositiveFmod(fb_dom_dtinput_floor_ms(aValue.toDouble()),
+                              kMsPerDay);
+  if (!fb_dom_dtinput_val_finite(value)) {
+#else
   double value = PositiveFmod(std::floor(aValue.toDouble()), kMsPerDay);
   // Technically value could be NaN here since Decimal has a wider range
   // than double.
   if (!std::isfinite(value)) {
+#endif
     return false;
   }
 
@@ -433,8 +443,12 @@ bool WeekInputType::ConvertNumberToString(Decimal aValue, Localized aLocalized,
   double dayInYear = JS::DayWithinYear(aValue.toDouble(), year) + 1;
 
   // Return if aValue is outside the valid JS date-time range.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_dtinput_ymdd_nan(year, month, day, dayInYear)) {
+#else
   if (std::isnan(year) || std::isnan(month) || std::isnan(day) ||
       std::isnan(dayInYear)) {
+#endif
     return false;
   }
 
@@ -594,7 +608,11 @@ bool DateTimeLocalInputType::ConvertNumberToString(
   double month = JS::MonthFromTime(value);
   double day = JS::DayFromTime(value);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_dtinput_ymd_nan(year, month, day)) {
+#else
   if (std::isnan(year) || std::isnan(month) || std::isnan(day)) {
+#endif
     return false;
   }
 

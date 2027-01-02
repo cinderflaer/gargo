@@ -1612,6 +1612,16 @@ nsDOMWindowUtils::CompareCanvases(nsISupports* aCanvas1, nsISupports* aCanvas2,
 
     if (v) {
       for (int i = 0; i < size.width; i++) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_dwu_pixels_differ(*(uint32_t*)p1, *(uint32_t*)p2)) {
+          different++;
+
+          dc = fb_dom_dwu_max_chan_diff(p1[0], p2[0], dc);
+          dc = fb_dom_dwu_max_chan_diff(p1[1], p2[1], dc);
+          dc = fb_dom_dwu_max_chan_diff(p1[2], p2[2], dc);
+          dc = fb_dom_dwu_max_chan_diff(p1[3], p2[3], dc);
+        }
+#else
         if (*(uint32_t*)p1 != *(uint32_t*)p2) {
           different++;
 
@@ -1620,6 +1630,7 @@ nsDOMWindowUtils::CompareCanvases(nsISupports* aCanvas1, nsISupports* aCanvas2,
           dc = std::max((uint32_t)abs(p1[2] - p2[2]), dc);
           dc = std::max((uint32_t)abs(p1[3] - p2[3]), dc);
         }
+#endif
 
         p1 += 4;
         p2 += 4;

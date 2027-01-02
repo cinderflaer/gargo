@@ -5307,7 +5307,12 @@ bool SharedContextWebgl::DrawWGRPath(
   }
   size_t vbLen = wgrVB ? wgrVB->len : strokeVB->len;
   uint32_t vertexBytes =
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_dom_dtw_clamp_vertex_bytes(vbLen * sizeof(WGR::OutputVertex),
+                                    size_t(UINT32_MAX));
+#else
       uint32_t(std::min(vbLen * sizeof(WGR::OutputVertex), size_t(UINT32_MAX)));
+#endif
   // printf_stderr("  ... %d verts, %d bytes\n", int(vbLen),
   //     int(vertexBytes));
   if (vertexBytes > mPathVertexCapacity - mPathVertexOffset &&
@@ -5896,7 +5901,12 @@ void DrawTargetWebgl::StrokeRect(const Rect& aRect, const Pattern& aPattern,
 static inline bool IsThinLine(const Matrix& aTransform,
                               const StrokeOptions& aStrokeOptions) {
   auto scale = aTransform.ScaleFactors();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_dtw_is_thin_line(scale.xScale, scale.yScale,
+                                 aStrokeOptions.mLineWidth) != 0;
+#else
   return std::max(scale.xScale, scale.yScale) * aStrokeOptions.mLineWidth <= 1;
+#endif
 }
 
 bool DrawTargetWebgl::StrokeLineAccel(const Point& aStart, const Point& aEnd,

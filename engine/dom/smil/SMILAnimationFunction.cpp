@@ -558,7 +558,11 @@ double SMILAnimationFunction::ComputePacedTotalDistance(
     // Clamp distance value to 0, just in case we have an evil ComputeDistance
     // implementation somewhere
     MOZ_ASSERT(tmpDist >= 0.0f, "distance values must be non-negative");
+#ifdef MOZ_FIREBLOOD_GECKO
+    tmpDist = fb_dom_smil_fn_clamp_tmp_dist(tmpDist);
+#else
     tmpDist = std::max(tmpDist, 0.0);
+#endif
 
     totalDistance += tmpDist;
   }
@@ -616,12 +620,22 @@ double SMILAnimationFunction::ScaleSimpleProgress(double aProgress,
   // progress, we add a tiny fudge factor to push us into the correct interval
   // in cases where floating-point errors might cause us to fall short.
   static const double kFloatingPointFudgeFactor = 1.0e-16;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_smil_fn_fudge_floor_diff(scaledSimpleProgress,
+                                      kFloatingPointFudgeFactor,
+                                      aValueMultiplier)) {
+    scaledSimpleProgress =
+        fb_dom_smil_fn_add_fudge(scaledSimpleProgress,
+                                 kFloatingPointFudgeFactor);
+  }
+#else
   if (std::floor(scaledSimpleProgress * aValueMultiplier) !=
           std::floor((scaledSimpleProgress + kFloatingPointFudgeFactor) *
                      aValueMultiplier) &&
       scaledSimpleProgress + kFloatingPointFudgeFactor < 1.0) {
     scaledSimpleProgress += kFloatingPointFudgeFactor;
   }
+#endif
   return scaledSimpleProgress * aValueMultiplier;
 }
 

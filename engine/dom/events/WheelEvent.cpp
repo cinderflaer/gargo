@@ -72,9 +72,15 @@ int32_t WheelEvent::WheelDeltaX(CallerType aCallerType) {
             ? CSSCoord(DevToCssPixels(ev->OverriddenDeltaX()))
             : ev->OverriddenDeltaX() *
                   CSSPixel::FromAppUnits(ev->mScrollAmount.width).Rounded();
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_dom_wheel_trusted_dx(pixelDelta, kTrustedDeltaToWheelDelta);
+  }
+  return fb_dom_wheel_untrusted_dx(DeltaX(aCallerType));
+#else
     return int32_t(-std::round(pixelDelta * kTrustedDeltaToWheelDelta));
   }
   return int32_t(-std::round(DeltaX(aCallerType)));  // This matches Safari.
+#endif
 }
 
 int32_t WheelEvent::WheelDeltaY(CallerType aCallerType) {
@@ -89,9 +95,15 @@ int32_t WheelEvent::WheelDeltaY(CallerType aCallerType) {
             ? CSSCoord(DevToCssPixels(ev->OverriddenDeltaY()))
             : ev->OverriddenDeltaY() *
                   CSSPixel::FromAppUnits(ev->mScrollAmount.height).Rounded();
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_dom_wheel_trusted_dy(pixelDelta, kTrustedDeltaToWheelDelta);
+  }
+  return fb_dom_wheel_untrusted_dy(DeltaY(aCallerType));
+#else
     return int32_t(-std::round(pixelDelta * kTrustedDeltaToWheelDelta));
   }
   return int32_t(-std::round(DeltaY(aCallerType)));  // This matches Safari.
+#endif
 }
 
 double WheelEvent::ToWebExposedDelta(WidgetWheelEvent& aWidgetEvent,

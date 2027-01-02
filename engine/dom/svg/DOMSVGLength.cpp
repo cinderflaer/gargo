@@ -185,7 +185,11 @@ float DOMSVGLength::GetValue(ErrorResult& aRv) {
   if (nsCOMPtr<DOMSVGLengthList> lengthList = do_QueryInterface(mOwner)) {
     float value = InternalItem().GetValueInPixels(lengthList->Element(),
                                                   lengthList->Axis());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_dom_svglen_val_finite(value)) {
+#else
     if (!std::isfinite(value)) {
+#endif
       aRv.ThrowTypeError<MSG_NOT_FINITE>("value");
       return 0.0f;
     }
@@ -235,7 +239,11 @@ void DOMSVGLength::SetValue(float aUserUnitValue, ErrorResult& aRv) {
         SVGElementMetrics(lengthList->Element()), lengthList->Axis());
     if (uuPerUnit > 0) {
       float newValue = aUserUnitValue / uuPerUnit;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (!fb_dom_svglen_new_val_finite(newValue)) {
+#else
       if (!std::isfinite(newValue)) {
+#endif
         aRv.ThrowTypeError<MSG_NOT_FINITE>("value");
         return;
       }
@@ -419,7 +427,11 @@ void DOMSVGLength::ConvertToSpecifiedUnits(uint16_t aUnit, ErrorResult& aRv) {
     val = SVGLength(mValue, mUnit)
               .GetValueInSpecifiedUnit(aUnit, nullptr, SVGLength::Axis::XY);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_dom_svglen_spec_val_finite(val)) {
+#else
   if (!std::isfinite(val)) {
+#endif
     aRv.ThrowTypeError<MSG_NOT_FINITE>("value");
     return;
   }

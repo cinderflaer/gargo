@@ -445,12 +445,21 @@ class ChildIndexCache {
         return;
       }
       if (auto index = mIndexMap.MaybeGet(aPivot)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        mValidLength = fb_dom_inode_min_valid_idx(mValidLength, *index);
+#else
         mValidLength = std::min(mValidLength, *index);
+#endif
       } else {
         // If the pivot element isn't in the map yet, we know that all
         // elements which _are_ in the map are still valid (and when the
         // map is empty, Count() is 0, correctly invalidating everything).
+#ifdef MOZ_FIREBLOOD_GECKO
+        mValidLength =
+            fb_dom_inode_min_valid_cnt(mValidLength, mIndexMap.Count());
+#else
         mValidLength = std::min(mValidLength, mIndexMap.Count());
+#endif
       }
     }
 
@@ -1793,7 +1802,11 @@ uint16_t nsINode::CompareDocumentPosition(const nsINode& aOtherNode) const {
   // Find where the parent chain differs and check indices in the parent.
   const nsINode* parent = top1;
   uint32_t len;
+#ifdef MOZ_FIREBLOOD_GECKO
+  for (len = fb_dom_inode_min_chain_len(pos1, pos2); len > 0; --len) {
+#else
   for (len = std::min(pos1, pos2); len > 0; --len) {
+#endif
     const nsINode* child1 = parents1.ElementAt(--pos1);
     const nsINode* child2 = parents2.ElementAt(--pos2);
     if (child1 != child2) {

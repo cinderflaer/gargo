@@ -855,9 +855,16 @@ void WebGLContext::BumpLru() {
 void WebGLContext::LoseLruContextIfLimitExceeded() {
   StaticMutexAutoLock lock(sLruMutex);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const auto maxContexts =
+      fb_dom_webgl_min_max_contexts(StaticPrefs::webgl_max_contexts());
+  const auto maxContextsPerPrincipal = fb_dom_webgl_min_max_ctx_principal(
+      StaticPrefs::webgl_max_contexts_per_principal());
+#else
   const auto maxContexts = std::max(1u, StaticPrefs::webgl_max_contexts());
   const auto maxContextsPerPrincipal =
       std::max(1u, StaticPrefs::webgl_max_contexts_per_principal());
+#endif
 
   // it's important to update the index on a new context before losing old
   // contexts, otherwise new unused contexts would all have index 0 and we
@@ -2168,7 +2175,11 @@ uint64_t IndexedBufferBinding::ByteCount() const {
   if (mRangeStart >= bufferSize) return 0;
   bufferSize -= mRangeStart;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_webgl_clamp_buf_range(bufferSize, mRangeSize);
+#else
   return std::min(bufferSize, mRangeSize);
+#endif
 }
 
 ////////////////////////////////////////
