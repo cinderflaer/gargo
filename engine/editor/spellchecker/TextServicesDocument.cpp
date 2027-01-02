@@ -1006,14 +1006,26 @@ nsresult TextServicesDocument::IsDone(bool* aIsDone) {
 
   NS_ENSURE_TRUE(mFilteredIter, NS_ERROR_FAILURE);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aIsDone = fb_widget_tsd_is_done_status(
+                 static_cast<int32_t>(mIteratorStatus),
+                 static_cast<int32_t>(IteratorStatus::eDone)) != 0;
+#else
   *aIsDone = mIteratorStatus == IteratorStatus::eDone;
+#endif
 
   return NS_OK;
 }
 
 nsresult TextServicesDocument::SetSelection(uint32_t aOffset,
                                             uint32_t aLength) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tsd_no_selcon_set(mSelCon ? 1 : 0) != 0) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   NS_ENSURE_TRUE(mSelCon, NS_ERROR_FAILURE);
+#endif
 
   return SetSelectionInternal(aOffset, aLength, true);
 }
@@ -1036,25 +1048,46 @@ nsresult TextServicesDocument::OffsetEntryArray::WillDeleteSelection() {
 
   for (size_t i = mSelection.StartIndex(); i <= mSelection.EndIndex(); i++) {
     OffsetEntry* entry = ElementAt(i).get();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_tsd_is_sel_start(i, mSelection.StartIndex()) != 0) {
+#else
     if (i == mSelection.StartIndex()) {
+#endif
       // Calculate the length of the selection. Note that the
       // selection length can be zero if the start of the selection
       // is at the very end of a text node entry.
       uint32_t selLength;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_tsd_is_inserted_txt(entry->mIsInsertedText ? 1 : 0) != 0) {
+#else
       if (entry->mIsInsertedText) {
+#endif
         // Inserted text offset entries have no width when
         // talking in terms of string offsets! If the beginning
         // of the selection is in an inserted text offset entry,
         // the caret is always at the end of the entry!
         selLength = 0;
       } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+        selLength = fb_widget_tsd_sel_len_diff(
+            entry->EndOffsetInTextInBlock(),
+            mSelection.StartOffsetInTextInBlock());
+#else
         selLength = entry->EndOffsetInTextInBlock() -
                     mSelection.StartOffsetInTextInBlock();
+#endif
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_tsd_has_sel_len(selLength) != 0) {
+        if (fb_widget_tsd_need_split_start(
+                mSelection.StartOffsetInTextInBlock(),
+                entry->mOffsetInTextInBlock) != 0) {
+#else
       if (selLength > 0) {
         if (mSelection.StartOffsetInTextInBlock() >
             entry->mOffsetInTextInBlock) {
+#endif
           // Selection doesn't start at the beginning of the
           // text node entry. We need to split this entry into
           // two pieces, the piece before the selection, and
@@ -1073,7 +1106,12 @@ nsresult TextServicesDocument::OffsetEntryArray::WillDeleteSelection() {
           entry = ElementAt(++i).get();
         }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_tsd_start_lt_end(mSelection.StartIndex(),
+                                       mSelection.EndIndex()) != 0) {
+#else
         if (mSelection.StartIndex() < mSelection.EndIndex()) {
+#endif
           // The entire entry is contained in the selection. Mark the
           // entry invalid.
           entry->mIsValid = false;
@@ -1081,7 +1119,11 @@ nsresult TextServicesDocument::OffsetEntryArray::WillDeleteSelection() {
       }
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_tsd_is_sel_end(i, mSelection.EndIndex()) != 0) {
+#else
     if (i == mSelection.EndIndex()) {
+#endif
       if (entry->mIsInsertedText) {
         // Inserted text offset entries have no width when
         // talking in terms of string offsets! If the end
@@ -1096,8 +1138,14 @@ nsresult TextServicesDocument::OffsetEntryArray::WillDeleteSelection() {
         const uint32_t selLength =
             mSelection.EndOffsetInTextInBlock() - entry->mOffsetInTextInBlock;
         if (selLength) {
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_widget_tsd_need_split_end(
+                  mSelection.EndOffsetInTextInBlock(),
+                  entry->EndOffsetInTextInBlock()) != 0) {
+#else
           if (mSelection.EndOffsetInTextInBlock() <
               entry->EndOffsetInTextInBlock()) {
+#endif
             // mOffsetInTextInBlock is guaranteed to be inside the selection,
             // even when mSelection.IsInSameElement() is true.
             nsresult rv = SplitElementAt(i, entry->mLength - selLength);
@@ -1111,8 +1159,14 @@ nsresult TextServicesDocument::OffsetEntryArray::WillDeleteSelection() {
             ElementAt(i + 1)->mOffsetInTextNode = entry->mOffsetInTextNode;
           }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_widget_tsd_end_eq_entry_end(
+                  mSelection.EndOffsetInTextInBlock(),
+                  entry->EndOffsetInTextInBlock()) != 0) {
+#else
           if (mSelection.EndOffsetInTextInBlock() ==
               entry->EndOffsetInTextInBlock()) {
+#endif
             // The entire entry is contained in the selection. Mark the
             // entry invalid.
             entry->mIsValid = false;
@@ -1121,7 +1175,12 @@ nsresult TextServicesDocument::OffsetEntryArray::WillDeleteSelection() {
       }
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_tsd_is_mid_entry(i, mSelection.StartIndex(),
+                                   mSelection.EndIndex()) != 0) {
+#else
     if (i != mSelection.StartIndex() && i != mSelection.EndIndex()) {
+#endif
       // The entire entry is contained in the selection. Mark the
       // entry invalid.
       entry->mIsValid = false;
@@ -1132,12 +1191,22 @@ nsresult TextServicesDocument::OffsetEntryArray::WillDeleteSelection() {
 }
 
 nsresult TextServicesDocument::DeleteSelection() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tsd_no_ed_or_sel(
+          mEditorBase ? 1 : 0, mOffsetTable.mSelection.IsSet() ? 1 : 0) != 0) {
+#else
   if (NS_WARN_IF(!mEditorBase) ||
       NS_WARN_IF(!mOffsetTable.mSelection.IsSet())) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tsd_is_sel_collapsed(
+          mOffsetTable.mSelection.IsCollapsed() ? 1 : 0) != 0) {
+#else
   if (mOffsetTable.mSelection.IsCollapsed()) {
+#endif
     return NS_OK;
   }
 
@@ -1148,7 +1217,11 @@ nsresult TextServicesDocument::DeleteSelection() {
   nsCOMPtr<nsINode> origStartNode, origEndNode;
   uint32_t origStartOffset = 0, origEndOffset = 0;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tsd_has_extent_ptr(mExtent ? 1 : 0) != 0) {
+#else
   if (mExtent) {
+#endif
     nsresult rv = GetRangeEndPoints(
         mExtent, getter_AddRefs(origStartNode), &origStartOffset,
         getter_AddRefs(origEndNode), &origEndOffset);
@@ -1179,7 +1252,12 @@ nsresult TextServicesDocument::DeleteSelection() {
   // check to see if our mExtent has changed, if so, then
   // we have to create a new content iterator!
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tsd_has_orig_nodes(origStartNode ? 1 : 0,
+                                   origEndNode ? 1 : 0) != 0) {
+#else
   if (origStartNode && origEndNode) {
+#endif
     nsCOMPtr<nsINode> curStartNode, curEndNode;
     uint32_t curStartOffset = 0, curEndOffset = 0;
 
@@ -1191,11 +1269,25 @@ nsresult TextServicesDocument::DeleteSelection() {
       return rv;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_tsd_extent_changed(
+            reinterpret_cast<uintptr_t>(origStartNode.get()),
+            reinterpret_cast<uintptr_t>(curStartNode.get()),
+            reinterpret_cast<uintptr_t>(origEndNode.get()),
+            reinterpret_cast<uintptr_t>(curEndNode.get())) != 0) {
+#else
     if (origStartNode != curStartNode || origEndNode != curEndNode) {
+#endif
       // The range has changed, so we need to create a new content
       // iterator based on the new range.
       nsCOMPtr<nsIContent> curContent;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_tsd_iter_not_done(
+              static_cast<int32_t>(mIteratorStatus),
+              static_cast<int32_t>(IteratorStatus::eDone)) != 0) {
+#else
       if (mIteratorStatus != IteratorStatus::eDone) {
+#endif
         // The old iterator is still pointing to something valid,
         // so get its current node so we can restore it after we
         // create the new iterator!
@@ -1262,7 +1354,11 @@ OffsetEntry* TextServicesDocument::OffsetEntryArray::DidDeleteSelection() {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tsd_no_valid_entry(entry ? 1 : 0) != 0) {
+#else
   if (!entry) {
+#endif
     // Uuughh we have no valid offset entry to place our
     // caret ... just mark the selection invalid.
     mSelection.Reset();
@@ -1289,7 +1385,11 @@ nsresult TextServicesDocument::InsertText(const nsAString& aText) {
       mOffsetTable.mSelection.StartOffsetInTextInBlock();
   const uint32_t savedSelLength = mOffsetTable.mSelection.LengthInTextInBlock();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tsd_was_not_collapsed(wasSelectionCollapsed ? 1 : 0) != 0) {
+#else
   if (!wasSelectionCollapsed) {
+#endif
     // Collapse to the start of the current selection
     // for the insert!
     nsresult rv =
@@ -1493,7 +1593,11 @@ void TextServicesDocument::DidDeleteContent(const nsIContent& aChildContent) {
        nodeIndex++) {
     const UniquePtr<OffsetEntry>& entry = mOffsetTable[nodeIndex];
     LockOffsetEntryArrayLengthInDebugBuild(observer, mOffsetTable);
-    if (!entry) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tsd_no_valid_entry(entry ? 1 : 0) != 0) {
+#else
+  if (!entry) {
+#endif
       return;
     }
 

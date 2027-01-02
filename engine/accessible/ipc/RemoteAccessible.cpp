@@ -2172,7 +2172,11 @@ void RemoteAccessible::DOMNodeID(nsString& aID) const {
   if (mDoc->RequestDomainsIfInactive(CacheDomain::DOMNodeIDAndClass)) {
     return;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_has_fields_dom(mCachedFields ? 1 : 0) != 0) {
+#else
   if (mCachedFields) {
+#endif
     mCachedFields->GetAttribute(CacheKey::DOMNodeID, aID);
     VERIFY_CACHE(CacheDomain::DOMNodeIDAndClass);
   }
@@ -2208,11 +2212,29 @@ bool RemoteAccessible::IsScrollable() const {
   if (mDoc->RequestDomainsIfInactive(CacheDomain::ScrollPosition)) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_racc_is_scrollable_ok(
+             mCachedFields ? 1 : 0,
+             (mCachedFields &&
+              mCachedFields->HasAttribute(CacheKey::ScrollPosition))
+                 ? 1
+                 : 0) != 0;
+#else
   return mCachedFields && mCachedFields->HasAttribute(CacheKey::ScrollPosition);
+#endif
 }
 
 bool RemoteAccessible::IsPopover() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_racc_is_popover_ok(
+             mCachedFields ? 1 : 0,
+             (mCachedFields &&
+              mCachedFields->HasAttribute(CacheKey::PopupType))
+                 ? 1
+                 : 0) != 0;
+#else
   return mCachedFields && mCachedFields->HasAttribute(CacheKey::PopupType);
+#endif
 }
 
 bool RemoteAccessible::IsEditable() const {
@@ -2224,7 +2246,11 @@ bool RemoteAccessible::IsEditable() const {
     if (auto rawState =
             mCachedFields->GetAttribute<uint64_t>(CacheKey::State)) {
       VERIFY_CACHE(CacheDomain::State);
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_widget_racc_is_editable_bit(*rawState, states::EDITABLE) != 0;
+#else
       return (*rawState & states::EDITABLE) != 0;
+#endif
     }
   }
 
@@ -2269,7 +2295,11 @@ const AccAttributes* RemoteAccessible::GetCachedTextAttributes() {
 std::pair<LayoutDeviceIntRect, nsIWidget*> RemoteAccessible::GetCaretRect() {
   nsIWidget* widget = nullptr;
   LocalAccessible* outerDoc = OuterDocOfRemoteBrowser();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_has_outer_doc(outerDoc ? 1 : 0) != 0) {
+#else
   if (outerDoc) {
+#endif
     widget = nsContentUtils::WidgetForContent(outerDoc->GetContent());
   }
 
@@ -2284,7 +2314,11 @@ already_AddRefed<AccAttributes> RemoteAccessible::DefaultTextAttributes() {
   auto result = MakeRefPtr<AccAttributes>();
   for (RemoteAccessible* parent = this; parent;
        parent = parent->RemoteParent()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_racc_not_hypertext(parent->IsHyperText() ? 1 : 0) != 0) {
+#else
     if (!parent->IsHyperText()) {
+#endif
       // We are only interested in hypertext nodes for defaults, not in text
       // leafs or non hypertext nodes.
       continue;
@@ -2351,7 +2385,12 @@ uint64_t RemoteAccessible::State() {
     ApplyImplicitState(state);
 
     auto* cbc = mDoc->GetBrowsingContext();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_racc_bc_inactive(
+            cbc ? 1 : 0, (cbc && cbc->IsActive()) ? 1 : 0) != 0) {
+#else
     if (cbc && !cbc->IsActive()) {
+#endif
       // If our browsing context is _not_ active, we're in a background tab
       // and inherently offscreen.
       state |= states::OFFSCREEN;
@@ -2364,14 +2403,25 @@ uint64_t RemoteAccessible::State() {
       // - We are non-iframe content out of the visual viewport
       // We assume top level tab docs are on screen if their BC is active, so
       // we don't need additional handling for them here.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_racc_not_top_level(mDoc->IsTopLevel() ? 1 : 0) != 0) {
+#else
       if (!mDoc->IsTopLevel()) {
+#endif
         // Here we handle iframes and iframe content.
         // We use an iframe's outer doc's position in the embedding document's
         // viewport to determine if the iframe has been scrolled offscreen.
         Accessible* docParent = mDoc->Parent();
         // In rare cases, we might not have an outer doc yet. Return if that's
         // the case.
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (NS_WARN_IF(fb_widget_racc_is_doc_parent_bad(
+                           docParent ? 1 : 0,
+                           (docParent && docParent->IsRemote()) ? 1 : 0) !=
+                       0)) {
+#else
         if (NS_WARN_IF(!docParent || !docParent->IsRemote())) {
+#endif
           return state;
         }
 
@@ -2383,13 +2433,26 @@ uint64_t RemoteAccessible::State() {
           // our outer doc, so this iframe (and any of its content) is
           // offscreen.
           state |= states::OFFSCREEN;
+#ifdef MOZ_FIREBLOOD_GECKO
+        } else if (fb_widget_racc_is_offscreen_self(
+                       this != mDoc ? 1 : 0,
+                       mDoc->mOnScreenAccessibles.Contains(ID()) ? 1 : 0) !=
+                   0) {
+#else
         } else if (this != mDoc && !mDoc->mOnScreenAccessibles.Contains(ID())) {
+#endif
           // Our embedding document's viewport cache contains the ID of our
           // outer doc, but the iframe's viewport cache doesn't contain our ID.
           // We are offscreen.
           state |= states::OFFSCREEN;
         }
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_widget_racc_is_offscreen_self(
+                     this != mDoc ? 1 : 0,
+                     mDoc->mOnScreenAccessibles.Contains(ID()) ? 1 : 0) != 0) {
+#else
       } else if (this != mDoc && !mDoc->mOnScreenAccessibles.Contains(ID())) {
+#endif
         // We are top level tab content (but not a top level tab doc).
         // If our tab doc's viewport cache doesn't contain our ID, we're
         // offscreen.
@@ -2420,7 +2483,11 @@ already_AddRefed<AccAttributes> RemoteAccessible::Attributes() {
   }
 
   nsAccessibilityService* accService = GetAccService();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_no_acc_svc(accService ? 1 : 0) != 0) {
+#else
   if (!accService) {
+#endif
     // The service can be shut down before RemoteAccessibles. If it is shut
     // down, we can't calculate some attributes. We're about to die anyway.
     return attributes.forget();
@@ -2436,12 +2503,20 @@ already_AddRefed<AccAttributes> RemoteAccessible::Attributes() {
 
     bool hierarchical = false;
     uint32_t itemCount = AccGroupInfo::TotalItemCount(this, &hierarchical);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_racc_has_item_count(itemCount) != 0) {
+#else
     if (itemCount) {
+#endif
       attributes->SetAttribute(nsGkAtoms::child_item_count,
                                static_cast<int32_t>(itemCount));
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_racc_is_hierarchical(hierarchical ? 1 : 0) != 0) {
+#else
     if (hierarchical) {
+#endif
       attributes->SetAttribute(nsGkAtoms::tree, true);
     }
 
@@ -2459,12 +2534,21 @@ already_AddRefed<AccAttributes> RemoteAccessible::Attributes() {
       uint32_t row = cell->RowIdx();
       uint32_t col = cell->ColIdx();
       int32_t cellIdx = table->CellIndexAt(row, col);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_racc_valid_cell_idx(cellIdx) != 0) {
+#else
       if (cellIdx != -1) {
+#endif
         attributes->SetAttribute(nsGkAtoms::tableCellIndex, cellIdx);
       }
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (bool layoutGuess = TableIsProbablyForLayout();
+        fb_widget_racc_is_layout_guess(layoutGuess ? 1 : 0) != 0) {
+#else
     if (bool layoutGuess = TableIsProbablyForLayout()) {
+#endif
       attributes->SetAttribute(nsGkAtoms::layout_guess, layoutGuess);
     }
 
@@ -2495,9 +2579,16 @@ already_AddRefed<AccAttributes> RemoteAccessible::Attributes() {
 
     if (auto ariaAttrs = GetCachedARIAAttributes()) {
       ariaAttrs->CopyTo(attributes, [&](nsAtom* attrName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_racc_is_generic_roledesc(
+                attrName == nsGkAtoms::aria_roledescription ? 1 : 0,
+                attrName == nsGkAtoms::aria_brailleroledescription ? 1 : 0,
+                IsGeneric() ? 1 : 0) != 0) {
+#else
         if ((attrName == nsGkAtoms::aria_roledescription ||
              attrName == nsGkAtoms::aria_brailleroledescription) &&
             IsGeneric()) {
+#endif
           // We only expose these attributes in accessibles with non generic
           // roles. https://www.w3.org/TR/wai-aria-1.2/#aria-roledescription
           return false;
@@ -2545,7 +2636,11 @@ already_AddRefed<AccAttributes> RemoteAccessible::Attributes() {
       attributes->SetAttribute(nsGkAtoms::ispopup, std::move(popupType));
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_racc_has_custom_actions(HasCustomActions() ? 1 : 0) != 0) {
+#else
     if (HasCustomActions()) {
+#endif
       attributes->SetAttribute(nsGkAtoms::hasActions, true);
     }
 
@@ -2556,7 +2651,13 @@ already_AddRefed<AccAttributes> RemoteAccessible::Attributes() {
       // Only expose details_from if this is actually a DETAILS relation
       auto isDetails =
           mCachedFields->GetAttribute<bool>(CacheKey::PopoverInvokerIsDetails);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_racc_is_details_flag(isDetails ? 1 : 0,
+                                         (isDetails && *isDetails) ? 1 : 0) !=
+          0) {
+#else
       if (isDetails && *isDetails) {
+#endif
         detailsFrom.AssignLiteral("command-for");
       }
     } else if (mCachedFields->HasAttribute(nsGkAtoms::popovertarget)) {
@@ -2570,13 +2671,22 @@ already_AddRefed<AccAttributes> RemoteAccessible::Attributes() {
       detailsFrom.AssignLiteral("css-anchor");
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_racc_has_details_from(detailsFrom.IsEmpty() ? 1 : 0) != 0) {
+#else
     if (!detailsFrom.IsEmpty()) {
+#endif
       attributes->SetAttribute(nsGkAtoms::details_from, std::move(detailsFrom));
     }
   }
 
   nsAutoString name;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_is_explicit_name(Name(name) != eNameFromSubtree ? 1 : 0,
+                                      !name.IsVoid() ? 1 : 0) != 0) {
+#else
   if (Name(name) != eNameFromSubtree && !name.IsVoid()) {
+#endif
     attributes->SetAttribute(nsGkAtoms::explicit_name, true);
   }
 
