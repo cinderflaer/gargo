@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsWindowX11.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include <X11/Xatom.h>
 #include <X11/extensions/XShm.h>
@@ -494,6 +497,14 @@ nsWindow::Bounds nsWindowX11::ComputeBounds() {
     // If the WM sends us broken values, try to clamp to something sensible.
     // The offset will never be more than the bounds difference, nor negative.
     // See bug 2001722 for an example where this happened.
+#ifdef MOZ_FIREBLOOD_GECKO
+    offset.x = fb_widget_x11_clamp_titlebar_offset(
+        int32_t(offset.x), toplevelBoundsWithTitlebar.width,
+        toplevelBounds.width);
+    offset.y = fb_widget_x11_clamp_titlebar_offset(
+        int32_t(offset.y), toplevelBoundsWithTitlebar.height,
+        toplevelBounds.height);
+#else
     offset.x =
         std::max(std::min(int32_t(offset.x), toplevelBoundsWithTitlebar.width -
                                                  toplevelBounds.width),
@@ -502,6 +513,7 @@ nsWindow::Bounds nsWindowX11::ComputeBounds() {
         std::max(std::min(int32_t(offset.y), toplevelBoundsWithTitlebar.height -
                                                  toplevelBounds.height),
                  0);
+#endif
     return offset;
   }();
 

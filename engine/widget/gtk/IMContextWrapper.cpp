@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "IMContextWrapper.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "GRefPtr.h"
 #include "GtkIMContextProxy.h"
@@ -462,12 +465,17 @@ uint8_t IMContextWrapper::GetIBusSyncMode() const {
   }
   nsDependentCString envStr(env);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_ibus_sync_mode_parse(
+      reinterpret_cast<const uint8_t*>(envStr.BeginReading()), envStr.Length());
+#else
   if (envStr.IsEmpty() || envStr.EqualsLiteral("0") ||
       envStr.EqualsLiteral("false") || envStr.EqualsLiteral("False") ||
       envStr.EqualsLiteral("FALSE")) {
     return 0;
   }
   return envStr.EqualsLiteral("2") ? 2 : 1;
+#endif
 }
 
 bool IMContextWrapper::GetFcitxBoolEnv(const char* aEnv) const {
@@ -478,11 +486,17 @@ bool IMContextWrapper::GetFcitxBoolEnv(const char* aEnv) const {
     return false;
   }
   nsDependentCString envStr(env);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_fcitx_bool_env_parse(
+             reinterpret_cast<const uint8_t*>(envStr.BeginReading()),
+             envStr.Length()) != 0;
+#else
   if (envStr.IsEmpty() || envStr.EqualsLiteral("0") ||
       envStr.EqualsLiteral("false")) {
     return false;
   }
   return true;
+#endif
 }
 
 bool IMContextWrapper::IsFcitxInSyncMode() const {
@@ -503,6 +517,22 @@ nsDependentCSubstring IMContextWrapper::GetIMName() const {
   // If the context is XIM, actual engine must be specified with
   // |XMODIFIERS=@im=foo|.
   const char* xmodifiersChar = mMultiContext->GetEnv("XMODIFIERS");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!xmodifiersChar ||
+      !fb_widget_gtk_im_is_xim(
+          reinterpret_cast<const uint8_t*>(im.BeginReading()), im.Length())) {
+    return im;
+  }
+
+  uint64_t imOff = 0;
+  uint64_t imLen = 0;
+  if (fb_widget_gtk_xmodifiers_im(
+          reinterpret_cast<const uint8_t*>(xmodifiersChar),
+          strlen(xmodifiersChar), &imOff, &imLen)) {
+    return nsDependentCSubstring(xmodifiersChar + imOff, imLen);
+  }
+  return im;
+#else
   if (!xmodifiersChar || !im.EqualsLiteral("xim")) {
     return im;
   }
@@ -526,10 +556,52 @@ nsDependentCSubstring IMContextWrapper::GetIMName() const {
   }
 
   return im;
+#endif
 }
 
 void IMContextWrapper::UpdateIMContextID() {
   nsDependentCSubstring im = GetIMName();
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint8_t imKind = fb_widget_gtk_im_context_id(
+      reinterpret_cast<const uint8_t*>(im.BeginReading()), im.Length());
+  switch (imKind) {
+    case 1:
+      mIMContextID = IMContextID::IBus;
+      break;
+    case 2:
+      mIMContextID = IMContextID::Fcitx;
+      break;
+    case 3:
+      mIMContextID = IMContextID::Fcitx5;
+      break;
+    case 4:
+      mIMContextID = IMContextID::Uim;
+      break;
+    case 5:
+      mIMContextID = IMContextID::Scim;
+      break;
+    case 6:
+      mIMContextID = IMContextID::IIIMF;
+      break;
+    case 7:
+      mIMContextID = IMContextID::Wayland;
+      break;
+    default:
+      mIMContextID = IMContextID::Unknown;
+      break;
+  }
+  uint8_t ibusSync = imKind == 1 ? GetIBusSyncMode() : 0;
+  uint8_t fcitxSync = imKind == 2 ? (IsFcitxInSyncMode() ? 1u : 0u) : 0;
+  uint8_t uimPref =
+      imKind == 4
+          ? (Preferences::GetBool("intl.ime.hack.uim.using_key_snooper", true)
+                 ? 1u
+                 : 0u)
+          : 0;
+  mIsIMInAsyncKeyHandlingMode =
+      fb_widget_gtk_im_is_async_flag(imKind, ibusSync, fcitxSync) != 0;
+  mIsKeySnooped = fb_widget_gtk_im_key_snooped_default(imKind, uimPref) != 0;
+#else
   if (im.EqualsLiteral("ibus")) {
     mIMContextID = IMContextID::IBus;
     mIsIMInAsyncKeyHandlingMode = GetIBusSyncMode() != 1;
@@ -578,6 +650,7 @@ void IMContextWrapper::UpdateIMContextID() {
     mIsIMInAsyncKeyHandlingMode = false;
     mIsKeySnooped = false;
   }
+#endif
 }
 
 void IMContextWrapper::Init() {

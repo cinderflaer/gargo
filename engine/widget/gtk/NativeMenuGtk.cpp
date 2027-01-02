@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "NativeMenuGtk.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include <dlfcn.h>
 #include <gtk/gtk.h>
@@ -831,6 +834,16 @@ class DBusMenuItemIcon final : public IconLoader::Listener {
     }
     const int width = gdk_pixbuf_get_width(aPixbuf);
     const int height = gdk_pixbuf_get_height(aPixbuf);
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t scaledW = 0;
+    int32_t scaledH = 0;
+    if (!fb_widget_gtk_menu_icon_scale(width, height, kSize, &scaledW,
+                                       &scaledH)) {
+      return aPixbuf.forget();
+    }
+    return dont_AddRef(
+        gdk_pixbuf_scale_simple(aPixbuf, scaledW, scaledH, GDK_INTERP_BILINEAR));
+#else
     const int largest = std::max(width, height);
     if (largest <= kSize) {
       return aPixbuf.forget();
@@ -838,6 +851,7 @@ class DBusMenuItemIcon final : public IconLoader::Listener {
     return dont_AddRef(gdk_pixbuf_scale_simple(
         aPixbuf, std::max(1, width * kSize / largest),
         std::max(1, height * kSize / largest), GDK_INTERP_BILINEAR));
+#endif
   }
 
   DbusmenuMenuitem* const mItem;

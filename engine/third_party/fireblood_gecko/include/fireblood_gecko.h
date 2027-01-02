@@ -13064,6 +13064,80 @@ int32_t fb_widget_theme_outline_radius(
     int32_t css_offset,
     int32_t two_pixels);
 
+/* Wave 12: GTK IMContext/NativeMenu/X11, CompositionTransaction, ObjectResizer (Pure Blood) */
+uint8_t fb_widget_ibus_sync_mode_parse(
+    const uint8_t *s_ptr,
+    uint64_t len);
+
+uint8_t fb_widget_fcitx_bool_env_parse(
+    const uint8_t *s_ptr,
+    uint64_t len);
+
+uint8_t fb_widget_gtk_im_is_xim(
+    const uint8_t *s_ptr,
+    uint64_t len);
+
+uint8_t fb_widget_gtk_xmodifiers_im(
+    const uint8_t *s_ptr,
+    uint64_t len,
+    uint64_t *out_off,
+    uint64_t *out_len);
+
+uint8_t fb_widget_gtk_im_context_id(
+    const uint8_t *s_ptr,
+    uint64_t len);
+
+uint8_t fb_widget_gtk_im_is_async_flag(
+    uint8_t im_id,
+    uint8_t ibus_sync_mode,
+    uint8_t fcitx_sync_mode);
+
+uint8_t fb_widget_gtk_im_key_snooped_default(
+    uint8_t im_id,
+    uint8_t uim_key_snooper_pref);
+
+uint8_t fb_widget_comp_clamp_first_text(
+    uint32_t replace_off,
+    uint32_t replace_len,
+    uint32_t text_len,
+    uint32_t *out_start,
+    uint32_t *out_len);
+
+uint8_t fb_widget_comp_clamp_next_text(
+    uint32_t replace_off,
+    uint32_t replace_len,
+    uint32_t node_start,
+    uint32_t node_end,
+    uint32_t *out_start,
+    uint32_t *out_len);
+
+uint32_t fb_widget_comp_deletable_len(
+    uint32_t text_len,
+    uint32_t remaining);
+
+int32_t fb_widget_editor_resize_pos(
+    int32_t origin,
+    int32_t origin_size,
+    int32_t increment,
+    int32_t factor);
+
+int32_t fb_widget_editor_resize_size(
+    int32_t origin_size,
+    int32_t increment,
+    int32_t factor);
+
+uint8_t fb_widget_gtk_menu_icon_scale(
+    int32_t width,
+    int32_t height,
+    int32_t target_size,
+    int32_t *out_w,
+    int32_t *out_h);
+
+int32_t fb_widget_x11_clamp_titlebar_offset(
+    int32_t offset,
+    int32_t outer_dim,
+    int32_t inner_dim);
+
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(
     const uint8_t *host_ptr,

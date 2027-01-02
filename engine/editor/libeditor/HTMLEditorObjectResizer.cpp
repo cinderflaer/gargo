@@ -4,6 +4,9 @@
 
 #include "ErrorList.h"
 #include "HTMLEditor.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "CSSEditUtils.h"
 #include "HTMLEditorEventListener.h"
@@ -1054,33 +1057,57 @@ int32_t HTMLEditor::GetNewResizingIncrement(int32_t aX, int32_t aY,
 }
 
 int32_t HTMLEditor::GetNewResizingX(int32_t aX, int32_t aY) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_editor_resize_pos(
+      mResizedObjectX, mResizedObjectWidth,
+      GetNewResizingIncrement(aX, aY, ResizeAt::eX), mXIncrementFactor);
+#else
   int32_t resized =
       mResizedObjectX +
       GetNewResizingIncrement(aX, aY, ResizeAt::eX) * mXIncrementFactor;
   int32_t max = mResizedObjectX + mResizedObjectWidth;
   return std::min(resized, max);
+#endif
 }
 
 int32_t HTMLEditor::GetNewResizingY(int32_t aX, int32_t aY) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_editor_resize_pos(
+      mResizedObjectY, mResizedObjectHeight,
+      GetNewResizingIncrement(aX, aY, ResizeAt::eY), mYIncrementFactor);
+#else
   int32_t resized =
       mResizedObjectY +
       GetNewResizingIncrement(aX, aY, ResizeAt::eY) * mYIncrementFactor;
   int32_t max = mResizedObjectY + mResizedObjectHeight;
   return std::min(resized, max);
+#endif
 }
 
 int32_t HTMLEditor::GetNewResizingWidth(int32_t aX, int32_t aY) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_editor_resize_size(
+      mResizedObjectWidth, GetNewResizingIncrement(aX, aY, ResizeAt::eWidth),
+      mWidthIncrementFactor);
+#else
   int32_t resized =
       mResizedObjectWidth +
       GetNewResizingIncrement(aX, aY, ResizeAt::eWidth) * mWidthIncrementFactor;
   return std::max(resized, 1);
+#endif
 }
 
 int32_t HTMLEditor::GetNewResizingHeight(int32_t aX, int32_t aY) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_editor_resize_size(
+      mResizedObjectHeight, GetNewResizingIncrement(aX, aY, ResizeAt::eHeight),
+      mHeightIncrementFactor);
+#else
   int32_t resized = mResizedObjectHeight +
                     GetNewResizingIncrement(aX, aY, ResizeAt::eHeight) *
                         mHeightIncrementFactor;
   return std::max(resized, 1);
+#endif
 }
 
 nsresult HTMLEditor::UpdateResizerOrGrabberPositionTo(

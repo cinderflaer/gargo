@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "CompositionTransaction.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "mozilla/EditorBase.h"  // mEditorBase
 #include "mozilla/Logging.h"
@@ -144,12 +147,21 @@ NS_IMETHODIMP CompositionTransaction::DoTransaction() {
       // the app. Therefore, we can just clamp the range into the `Text`.
       if (mReplaceOffset <= textNode->TextDataLength() ||
           mEditorBase->IsTextEditor()) [[likely]] {
+#ifdef MOZ_FIREBLOOD_GECKO
+        uint32_t clampedStart = 0;
+        uint32_t clampedLen = 0;
+        fb_widget_comp_clamp_first_text(mReplaceOffset, mReplaceLength,
+                                        textNode->TextDataLength(),
+                                        &clampedStart, &clampedLen);
+        return {clampedStart, clampedLen};
+#else
         const uint32_t lengthInFirstText =
             std::min(mReplaceLength,
                      static_cast<uint32_t>(std::max<int64_t>(
                          textNode->TextDataLength() - mReplaceOffset, 0)));
         return {std::min(mReplaceOffset, textNode->TextDataLength()),
                 lengthInFirstText};
+#endif
       }
       // If the editor is an HTMLEditor, we're CompositionInTextNodeTransaction
       // and its mTextNode may not have the composition string already. If the
@@ -173,6 +185,13 @@ NS_IMETHODIMP CompositionTransaction::DoTransaction() {
         }
       }
       textNode = compositionStartTextNode;
+#ifdef MOZ_FIREBLOOD_GECKO
+      uint32_t clampedLen = 0;
+      fb_widget_comp_clamp_next_text(
+          mReplaceOffset, mReplaceLength, startOffsetOfCompositionStartTextNode,
+          endOffsetOfCompositionStartTextNode, &offsetInTextNode, &clampedLen);
+      return {offsetInTextNode, clampedLen};
+#else
       offsetInTextNode = mReplaceOffset - startOffsetOfCompositionStartTextNode;
       const uint32_t replaceEndOffset = mReplaceOffset + mReplaceLength;
       const uint32_t replaceEndOffsetInCompositionStartTextNode =
@@ -180,6 +199,7 @@ NS_IMETHODIMP CompositionTransaction::DoTransaction() {
                    endOffsetOfCompositionStartTextNode);
       return {offsetInTextNode,
               replaceEndOffsetInCompositionStartTextNode - offsetInTextNode};
+#endif
     }();
     // FIXME: If mStringToInsert is empty string and mOffset is 0 in HTMLEditor,
     // we should delete the `Text` instead. See bug 2019186.
@@ -212,7 +232,12 @@ NS_IMETHODIMP CompositionTransaction::DoTransaction() {
            text && remainingLength;
            text = Text::FromNodeOrNull(text->GetNextSibling())) {
         const uint32_t deletableLengthInText =
+#ifdef MOZ_FIREBLOOD_GECKO
+            fb_widget_comp_deletable_len(text->TextDataLength(),
+                                         remainingLength);
+#else
             std::min(text->TextDataLength(), remainingLength);
+#endif
         // FIXME: We should delete the Text when all of its data is deleted
         // now and we're working for HTMLEditor, see bug 2019186.
         nsresult rv = editorBase->DoDeleteText(*text, 0, deletableLengthInText);
