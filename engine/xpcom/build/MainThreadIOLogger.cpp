@@ -23,6 +23,9 @@
 
 #include <memory>
 #include <vector>
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace {
 
@@ -136,7 +139,13 @@ void MainThreadIOLoggerImpl::IOThreadFunc() {
       // Now write the events.
       for (auto i = observationsToWrite.begin(), e = observationsToWrite.end();
            i != e; ++i) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_mtiolog_is_stage(
+                static_cast<int32_t>(i->mObservation.ObservedOperation()),
+                static_cast<int32_t>(OpNextStage))) {
+#else
         if (i->mObservation.ObservedOperation() == OpNextStage) {
+#endif
           PR_fprintf(
               fd, "%f,NEXT-STAGE\n",
               (mozilla::TimeStamp::Now() - mLogStartTime).ToMilliseconds());
@@ -156,11 +165,19 @@ void MainThreadIOLoggerImpl::IOThreadFunc() {
          * Start Timestamp (Milliseconds), Operation, Duration (Milliseconds), Event Source, Filename
          */
         // clang-format on
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_mtiolog_write_ok(PR_fprintf(
+                fd, "%f,%s,%f,%s,%s\n",
+                (i->mObservation.Start() - mLogStartTime).ToMilliseconds(),
+                i->mObservation.ObservedOperationString(), durationMs,
+                i->mObservation.Reference(), nativeFilename.get()))) {
+#else
         if (PR_fprintf(
                 fd, "%f,%s,%f,%s,%s\n",
                 (i->mObservation.Start() - mLogStartTime).ToMilliseconds(),
                 i->mObservation.ObservedOperationString(), durationMs,
                 i->mObservation.Reference(), nativeFilename.get()) > 0) {
+#endif
           // TODO: Write out the callstack
           i->mStack = nullptr;
         }

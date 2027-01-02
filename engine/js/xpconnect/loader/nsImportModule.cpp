@@ -14,6 +14,10 @@
 #include "xpcpublic.h"
 
 #include "js/PropertyAndElement.h"  // JS_GetProperty
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include <cstdint>
+#  include "fireblood_gecko.h"
+#endif
 
 using mozilla::dom::AutoJSAPI;
 
@@ -62,7 +66,12 @@ nsresult ImportESModule(const char* aURI, const char* aExportName,
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_impmod_has_export(
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(aExportName)))) {
+#else
   if (aExportName) {
+#endif
     JS::RootedValue namedExport(cx);
     if (!JS_GetProperty(cx, moduleNamespace, aExportName, &namedExport)) {
       return NS_ERROR_FAILURE;

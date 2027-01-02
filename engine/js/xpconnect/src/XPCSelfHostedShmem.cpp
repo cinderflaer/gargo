@@ -5,6 +5,9 @@
 #include "XPCSelfHostedShmem.h"
 
 #include "xpcprivate.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 // static
 bool xpc::SelfHostedShmem::sSelfHostedUseSharedMemory = false;
@@ -71,7 +74,11 @@ bool xpc::SelfHostedShmem::InitFromChild(
 }
 
 xpc::SelfHostedShmem::ContentType xpc::SelfHostedShmem::Content() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_mod_shxdr_valid(mMem ? 1 : 0)) {
+#else
   if (!mMem) {
+#endif
     return ContentType();
   }
   return mMem.DataAsSpan<uint8_t>();

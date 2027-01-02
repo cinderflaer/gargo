@@ -12,6 +12,9 @@
 #include "nsNativeCharsetUtils.h"
 #include "nsPromiseFlatString.h"
 #include "prenv.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -46,7 +49,12 @@ nsEnvironment::Exists(const nsAString& aName, bool* aOutValue) {
    * nullptr.
    */
   const char* value = PR_GetEnv(nativeName.get());
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aOutValue = fb_mod_env_has_value(value ? 1 : 0,
+                                    value ? static_cast<uint8_t>(*value) : 0u) != 0;
+#else
   *aOutValue = value && *value;
+#endif
 #else
   /* For non-Unix/Linux platforms we have to fall back to a
    * "portable" definition (which is incorrect for Unix/Linux!!!!)
@@ -71,7 +79,12 @@ nsEnvironment::Get(const nsAString& aName, nsAString& aOutValue) {
 
   nsAutoCString nativeVal;
   const char* value = PR_GetEnv(nativeName.get());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_env_has_value(value ? 1 : 0,
+                           value ? static_cast<uint8_t>(*value) : 0u)) {
+#else
   if (value && *value) {
+#endif
     rv = NS_CopyNativeToUnicode(nsDependentCString(value), aOutValue);
   } else {
     aOutValue.Truncate();

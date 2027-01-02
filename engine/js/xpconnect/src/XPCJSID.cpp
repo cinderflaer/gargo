@@ -12,6 +12,10 @@
 #include "js/Object.h"              // JS::GetClass, JS::GetReservedSlot
 #include "js/PropertyAndElement.h"  // JS_DefineFunction, JS_DefineFunctionById, JS_DefineProperty, JS_DefinePropertyById
 #include "js/Symbol.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include <cstdint>
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -165,7 +169,14 @@ static JSObject* GetIDObject(HandleValue aVal, const JSClass* aClass) {
   if (aVal.isObject()) {
     // We care only about IID/CID objects here, so CheckedUnwrapStatic is fine.
     JSObject* obj = js::CheckedUnwrapStatic(&aVal.toObject());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (obj && fb_mod_jsid_is_class_eq(
+                   static_cast<uint64_t>(
+                       reinterpret_cast<uintptr_t>(JS::GetClass(obj))),
+                   static_cast<uint64_t>(reinterpret_cast<uintptr_t>(aClass)))) {
+#else
     if (obj && JS::GetClass(obj) == aClass) {
+#endif
       return obj;
     }
   }
@@ -564,8 +575,14 @@ static bool CIGSHelper(JSContext* aCx, unsigned aArgc, Value* aVp,
       aCx, JS::GetReservedSlot(obj, kCID_ContractSlot).toString());
 
   // Extract the IID from the first argument, if passed. Default: nsISupports.
+#ifdef MOZ_FIREBLOOD_GECKO
+  Maybe<nsIID> iid = fb_mod_jsid_has_arg(args.length())
+                         ? JSValue2ID(aCx, args[0])
+                         : Some(NS_GET_IID(nsISupports));
+#else
   Maybe<nsIID> iid = args.length() >= 1 ? JSValue2ID(aCx, args[0])
                                         : Some(NS_GET_IID(nsISupports));
+#endif
   if (!iid) {
     return Throw(aCx, NS_ERROR_XPC_BAD_CONVERT_JS);
   }

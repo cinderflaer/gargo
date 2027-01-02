@@ -14,6 +14,9 @@
 #include "nsUnicharUtils.h"
 
 #include "hunspell_csutil.hxx"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -128,7 +131,11 @@ uint32_t mozHunspellCallbacks::GetFreshId() {
     auto it = sFileMgrMap.find(i);
     if (it == sFileMgrMap.end()) {
       // set sCurrentFreshId to the next (possibly) available id
+#ifdef MOZ_FIREBLOOD_GECKO
+      sCurrentFreshId = fb_mod_rlhost_next_id(i);
+#else
       sCurrentFreshId = i + 1;
+#endif
       return static_cast<uint32_t>(i);
     }
   }
@@ -158,7 +165,12 @@ tainted_hunspell<bool> mozHunspellCallbacks::GetLine(
   if (ok) {
     // Copy the line into the sandbox. This memory is eventually freed by
     // hunspell.
+#ifdef MOZ_FIREBLOOD_GECKO
+    size_t size = static_cast<size_t>(
+        fb_mod_rlhost_size_add1(static_cast<uint64_t>(line.Length())));
+#else
     size_t size = line.Length() + 1;
+#endif
     tainted_hunspell<char*> t_line = aSandbox.malloc_in_sandbox<char>(size);
 
     if (t_line == nullptr) {

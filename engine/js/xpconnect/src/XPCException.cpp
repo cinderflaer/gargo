@@ -6,6 +6,10 @@
 
 #include "nsError.h"
 #include "xpcprivate.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include <cstdint>
+#  include "fireblood_gecko.h"
+#endif
 
 /***************************************************************************/
 /* Quick and dirty mapping of well known result codes to strings. We only
@@ -35,7 +39,12 @@ static const struct ResultMap {
 bool nsXPCException::NameAndFormatForNSResult(nsresult rv, const char** name,
                                               const char** format) {
   for (const ResultMap* p = map; p->name; p++) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcex_rv_match(static_cast<uint32_t>(rv),
+                              static_cast<uint32_t>(p->rv))) {
+#else
     if (rv == p->rv) {
+#endif
       if (name) *name = p->name;
       if (format) *format = p->format;
       return true;
@@ -54,7 +63,12 @@ const void* nsXPCException::IterateNSResults(nsresult* rv, const char** name,
   } else {
     p++;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_mod_xpcex_has_name(
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(p->name)))) {
+#else
   if (!p->name) {
+#endif
     p = nullptr;
   } else {
     if (rv) {

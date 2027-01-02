@@ -13,6 +13,9 @@
 #include "mozilla/dom/MozStorageStatementParamsBinding.h"
 #include "mozStoragePrivateHelpers.h"
 #include "mozStorageStatement.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace storage {
@@ -47,7 +50,11 @@ void StatementParams::NamedGetter(JSContext* aCx, const nsAString& aName,
                                   bool& aFound,
                                   JS::MutableHandle<JS::Value> aResult,
                                   mozilla::ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_mod_sp_has_stmt(mStatement ? 1 : 0)) {
+#else
   if (!mStatement) {
+#endif
     aRv.Throw(NS_ERROR_NOT_INITIALIZED);
     return;
   }
@@ -59,7 +66,11 @@ void StatementParams::NamedGetter(JSContext* aCx, const nsAString& aName,
 void StatementParams::NamedSetter(JSContext* aCx, const nsAString& aName,
                                   JS::Handle<JS::Value> aValue,
                                   mozilla::ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_mod_sp_has_stmt(mStatement ? 1 : 0)) {
+#else
   if (!mStatement) {
+#endif
     aRv.Throw(NS_ERROR_NOT_INITIALIZED);
     return;
   }
@@ -77,7 +88,11 @@ void StatementParams::NamedSetter(JSContext* aCx, const nsAString& aName,
 }
 
 void StatementParams::GetSupportedNames(nsTArray<nsString>& aNames) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_mod_sp_has_stmt(mStatement ? 1 : 0)) {
+#else
   if (!mStatement) {
+#endif
     return;
   }
 
@@ -99,7 +114,11 @@ void StatementParams::IndexedGetter(JSContext* aCx, uint32_t aIndex,
                                     bool& aFound,
                                     JS::MutableHandle<JS::Value> aResult,
                                     mozilla::ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_mod_sp_has_stmt(mStatement ? 1 : 0)) {
+#else
   if (!mStatement) {
+#endif
     aRv.Throw(NS_ERROR_NOT_INITIALIZED);
     return;
   }
@@ -111,7 +130,11 @@ void StatementParams::IndexedGetter(JSContext* aCx, uint32_t aIndex,
 void StatementParams::IndexedSetter(JSContext* aCx, uint32_t aIndex,
                                     JS::Handle<JS::Value> aValue,
                                     mozilla::ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_mod_sp_has_stmt(mStatement ? 1 : 0)) {
+#else
   if (!mStatement) {
+#endif
     aRv.Throw(NS_ERROR_NOT_INITIALIZED);
     return;
   }

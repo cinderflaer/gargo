@@ -10,6 +10,9 @@
 #include "mozilla/BasePrincipal.h"
 #include "mozilla/StaticPrefs_permissions.h"
 #include "mozilla/PermissionManager.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -112,7 +115,12 @@ Permission::Matches(nsIPrincipal* aPrincipal, bool aExactHost, bool* aMatches) {
   NS_ENSURE_ARG_POINTER(aPrincipal);
   NS_ENSURE_ARG_POINTER(aMatches);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_mod_perm_should_strip(
+          PermissionManager::IsOAForceStripPermission(mType) ? 1 : 0)) {
+#else
   if (!PermissionManager::IsOAForceStripPermission(mType)) {
+#endif
     return mPrincipal->EqualsForPermission(aPrincipal, aExactHost, aMatches);
   }
 

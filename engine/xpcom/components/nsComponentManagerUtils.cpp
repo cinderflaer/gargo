@@ -17,6 +17,10 @@
 #include "nsComponentManagerUtils.h"
 #include "nsIComponentManager.h"
 #include "nsServiceManagerUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include <cstdint>
+#  include "fireblood_gecko.h"
+#endif
 
 #ifndef MOZILLA_INTERNAL_API
 
@@ -43,7 +47,12 @@ nsresult CallGetService(const char* aContractID, const nsIID& aIID,
 
 nsresult CallGetService(const nsCID& aCID, const nsIID& aIID, void** aResult) {
   nsComponentManagerImpl* compMgr = nsComponentManagerImpl::gComponentManager;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_mod_cmutil_has_mgr(
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(compMgr)))) {
+#else
   if (!compMgr) {
+#endif
     return NS_ERROR_NOT_INITIALIZED;
   }
 
@@ -53,7 +62,12 @@ nsresult CallGetService(const nsCID& aCID, const nsIID& aIID, void** aResult) {
 nsresult CallGetService(const char* aContractID, const nsIID& aIID,
                         void** aResult) {
   nsComponentManagerImpl* compMgr = nsComponentManagerImpl::gComponentManager;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_mod_cmutil_has_mgr(
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(compMgr)))) {
+#else
   if (!compMgr) {
+#endif
     return NS_ERROR_NOT_INITIALIZED;
   }
 
@@ -115,7 +129,12 @@ nsresult nsCreateInstanceByCID::operator()(const nsIID& aIID,
   if (NS_FAILED(status)) {
     *aInstancePtr = nullptr;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_cmutil_has_errptr(
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(mErrorPtr)))) {
+#else
   if (mErrorPtr) {
+#endif
     *mErrorPtr = status;
   }
   return status;
@@ -127,7 +146,12 @@ nsresult nsCreateInstanceByContractID::operator()(const nsIID& aIID,
   if (NS_FAILED(status)) {
     *aInstancePtr = nullptr;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_cmutil_has_errptr(
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(mErrorPtr)))) {
+#else
   if (mErrorPtr) {
+#endif
     *mErrorPtr = status;
   }
   return status;
@@ -139,7 +163,12 @@ nsresult nsCreateInstanceFromFactory::operator()(const nsIID& aIID,
   if (NS_FAILED(status)) {
     *aInstancePtr = nullptr;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_cmutil_has_errptr(
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(mErrorPtr)))) {
+#else
   if (mErrorPtr) {
+#endif
     *mErrorPtr = status;
   }
   return status;
@@ -162,7 +191,12 @@ nsresult nsGetServiceByCIDWithError::operator()(const nsIID& aIID,
     *aInstancePtr = nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_cmutil_has_errptr(
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(mErrorPtr)))) {
+#else
   if (mErrorPtr) {
+#endif
     *mErrorPtr = status;
   }
   return status;
@@ -185,7 +219,12 @@ nsresult nsGetServiceByContractIDWithError::operator()(
     *aInstancePtr = nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_cmutil_has_errptr(
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(mErrorPtr)))) {
+#else
   if (mErrorPtr) {
+#endif
     *mErrorPtr = status;
   }
   return status;

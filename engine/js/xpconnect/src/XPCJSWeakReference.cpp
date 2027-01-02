@@ -6,6 +6,9 @@
 
 #include "nsContentUtils.h"
 #include "xpcprivate.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace JS;
 
@@ -51,7 +54,11 @@ NS_IMETHODIMP
 xpcJSWeakReference::Get(JSContext* aCx, MutableHandleValue aRetval) {
   aRetval.setNull();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_mod_weakref_has_ref(mReferent ? 1 : 0)) {
+#else
   if (!mReferent) {
+#endif
     return NS_OK;
   }
 

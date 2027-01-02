@@ -15,6 +15,9 @@
 #include "XrayWrapper.h"
 
 #include "js/Symbol.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace JS;
 using namespace js;
@@ -129,7 +132,12 @@ template <typename Base, typename Policy>
 bool FilteringWrapper<Base, Policy>::nativeCall(
     JSContext* cx, JS::IsAcceptableThis test, JS::NativeImpl impl,
     const JS::CallArgs& args) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_filtwrap_allow_native(Policy::allowNativeCall(cx, test, impl) ? 1
+                                                                           : 0)) {
+#else
   if (Policy::allowNativeCall(cx, test, impl)) {
+#endif
     return Base::Permissive::nativeCall(cx, test, impl, args);
   }
   return Base::Restrictive::nativeCall(cx, test, impl, args);

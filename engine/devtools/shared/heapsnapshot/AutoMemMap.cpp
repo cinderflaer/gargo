@@ -5,6 +5,9 @@
 #include "mozilla/devtools/AutoMemMap.h"
 
 #include "nsDebug.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace devtools {
@@ -40,10 +43,17 @@ nsresult AutoMemMap::init(nsIFile* file, int flags, int mode,
   }
 
   // Check if the file is too big to memmap.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_damm_too_big(inputFileSize, int64_t(UINT32_MAX))) {
+    return NS_ERROR_INVALID_ARG;
+  }
+  fileSize = fb_mod_damm_trunc_u32(inputFileSize);
+#else
   if (inputFileSize > int64_t(UINT32_MAX)) {
     return NS_ERROR_INVALID_ARG;
   }
   fileSize = uint32_t(inputFileSize);
+#endif
 
   rv = file->OpenNSPRFileDesc(flags, mode, &fd);
   if (NS_FAILED(rv)) {

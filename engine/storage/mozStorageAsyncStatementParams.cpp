@@ -13,6 +13,9 @@
 #include "mozilla/dom/MozStorageAsyncStatementParamsBinding.h"
 #include "mozStorageAsyncStatement.h"
 #include "mozStoragePrivateHelpers.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace storage {
@@ -47,7 +50,11 @@ void AsyncStatementParams::NamedGetter(JSContext* aCx, const nsAString& aName,
                                        bool& aFound,
                                        JS::MutableHandle<JS::Value> aResult,
                                        mozilla::ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_mod_asp_has_stmt(mStatement ? 1 : 0)) {
+#else
   if (!mStatement) {
+#endif
     aRv.Throw(NS_ERROR_NOT_INITIALIZED);
     return;
   }
@@ -59,7 +66,11 @@ void AsyncStatementParams::NamedGetter(JSContext* aCx, const nsAString& aName,
 void AsyncStatementParams::NamedSetter(JSContext* aCx, const nsAString& aName,
                                        JS::Handle<JS::Value> aValue,
                                        mozilla::ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_mod_asp_has_stmt(mStatement ? 1 : 0)) {
+#else
   if (!mStatement) {
+#endif
     aRv.Throw(NS_ERROR_NOT_INITIALIZED);
     return;
   }
@@ -84,7 +95,11 @@ void AsyncStatementParams::IndexedGetter(JSContext* aCx, uint32_t aIndex,
                                          bool& aFound,
                                          JS::MutableHandle<JS::Value> aResult,
                                          mozilla::ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_mod_asp_has_stmt(mStatement ? 1 : 0)) {
+#else
   if (!mStatement) {
+#endif
     aRv.Throw(NS_ERROR_NOT_INITIALIZED);
     return;
   }
@@ -96,7 +111,11 @@ void AsyncStatementParams::IndexedGetter(JSContext* aCx, uint32_t aIndex,
 void AsyncStatementParams::IndexedSetter(JSContext* aCx, uint32_t aIndex,
                                          JS::Handle<JS::Value> aValue,
                                          mozilla::ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_mod_asp_has_stmt(mStatement ? 1 : 0)) {
+#else
   if (!mStatement) {
+#endif
     aRv.Throw(NS_ERROR_NOT_INITIALIZED);
     return;
   }

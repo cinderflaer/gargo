@@ -13720,6 +13720,39 @@ int32_t fb_mod_stopgap_has_target(int32_t is_set);
 int32_t fb_mod_winenum_is_same_ptr(uint64_t a, uint64_t b);
 int32_t fb_mod_winenum_has_pos(uint64_t ptr);
 int32_t fb_mod_jsiter_is_done(int32_t done);
+/* Wave 75: 21 new unhooked FINAL_LIBRARY="xul" files (+32 exports -> 502 total!) */
+int32_t fb_mod_damm_too_big(int64_t size, int64_t max_u32);
+uint32_t fb_mod_damm_trunc_u32(int64_t size);
+int32_t fb_mod_lamm_has_fd(uint64_t ptr);
+int32_t fb_mod_lamm_valid_fd(int32_t valid);
+uint32_t fb_mod_jslu_transcode_rv(uint32_t code, uint32_t ok_code, uint32_t throw_code, uint32_t rv_ok, uint32_t rv_oom, uint32_t rv_fail);
+int32_t fb_mod_jslu_size_too_big(uint64_t size, uint64_t max_u32);
+int32_t fb_mod_xpcex_rv_match(uint32_t rv, uint32_t entry_rv);
+int32_t fb_mod_xpcex_has_name(uint64_t ptr);
+int32_t fb_mod_bparr_owner_eq(uint64_t a, uint64_t b);
+int32_t fb_mod_jsid_is_class_eq(uint64_t a, uint64_t b);
+int32_t fb_mod_jsid_has_arg(uint32_t argc);
+int32_t fb_mod_csl_offthread_ok(int32_t pref_on, uint64_t len, uint64_t min_len);
+int32_t fb_mod_csl_is_pending(int32_t state, int32_t pending);
+int32_t fb_mod_xpcconv_has_slot0(int32_t slot0);
+int32_t fb_mod_xpcconv_u32_add_ok(uint32_t len, uint32_t max_u32);
+int32_t fb_mod_impmod_has_export(uint64_t ptr);
+int32_t fb_mod_weakref_has_ref(int32_t is_set);
+int32_t fb_mod_waive_is_nothing(int32_t is_nothing);
+int32_t fb_mod_shxdr_valid(int32_t is_valid);
+int32_t fb_mod_asp_has_stmt(int32_t is_set);
+int32_t fb_mod_sp_has_stmt(int32_t is_set);
+int32_t fb_mod_env_has_value(int32_t ptr_nonzero, uint8_t first_byte);
+int32_t fb_mod_perm_should_strip(int32_t force_strip);
+int32_t fb_mod_filtwrap_allow_native(int32_t allow);
+int32_t fb_mod_cmutil_has_mgr(uint64_t ptr);
+int32_t fb_mod_cmutil_has_errptr(uint64_t ptr);
+int32_t fb_mod_mtiolog_is_stage(int32_t op, int32_t stage_op);
+int32_t fb_mod_mtiolog_write_ok(int32_t n);
+int32_t fb_mod_hstmp_allowed(int32_t opened);
+int32_t fb_mod_hstmp_failed(int32_t failed);
+uint64_t fb_mod_rlhost_size_add1(uint64_t len);
+uint32_t fb_mod_rlhost_next_id(uint64_t cur_id);
 
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 

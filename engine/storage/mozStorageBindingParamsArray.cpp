@@ -5,6 +5,10 @@
 #include "mozStorageBindingParamsArray.h"
 #include "mozStorageBindingParams.h"
 #include "StorageBaseStatementInternal.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include <cstdint>
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace storage {
@@ -53,7 +57,15 @@ BindingParamsArray::AddParams(mozIStorageBindingParams* aParameters) {
   BindingParams* params = static_cast<BindingParams*>(aParameters);
 
   // Check to make sure that this set of parameters was created with us.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_mod_bparr_owner_eq(
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(params->getOwner())),
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(this)))) {
+    return NS_ERROR_UNEXPECTED;
+  }
+#else
   if (params->getOwner() != this) return NS_ERROR_UNEXPECTED;
+#endif
 
   mArray.AppendElement(params);
 

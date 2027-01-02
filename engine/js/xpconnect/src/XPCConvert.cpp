@@ -30,6 +30,9 @@
 #include "js/Object.h"              // JS::GetClass
 #include "js/PropertyAndElement.h"  // JS_DefineElement, JS_GetElement
 #include "js/String.h"              // JS::StringHasLatin1Chars
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace xpc;
 using namespace mozilla;
@@ -49,7 +52,11 @@ using namespace JS;
 
 // static
 bool XPCConvert::GetISupportsFromJSObject(JSObject* obj, nsISupports** iface) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcconv_has_slot0(JS::GetClass(obj)->slot0IsISupports() ? 1 : 0)) {
+#else
   if (JS::GetClass(obj)->slot0IsISupports()) {
+#endif
     *iface = JS::GetObjectISupports<nsISupports>(obj);
     return true;
   }
@@ -228,10 +235,17 @@ bool XPCConvert::NativeData2JS(JSContext* cx, MutableHandleValue d,
       }
 
       uint32_t len = utf8String->Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (!fb_mod_xpcconv_u32_add_ok(len, UINT32_MAX)) {
+        return false;
+      }
+      auto allocLen = CheckedUint32(len + 1);
+#else
       auto allocLen = CheckedUint32(len) + 1;
       if (!allocLen.isValid()) {
         return false;
       }
+#endif
 
       // Usage of UTF-8 in XPConnect is mostly for things that are
       // almost always ASCII, so the inexact allocations below

@@ -11,6 +11,10 @@
 
 #include "nsIFile.h"
 #include "ScriptPreloader-inl.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include <cstdint>
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace loader {
@@ -18,7 +22,12 @@ namespace loader {
 using namespace mozilla::ipc;
 
 FileDescriptor AutoMemMap::cloneFileDescriptor() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_lamm_has_fd(
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(mFD.get())))) {
+#else
   if (mFD.get()) {
+#endif
     auto handle =
         FileDescriptor::PlatformHandleType(PR_FileDesc2NativeHandle(mFD.get()));
     return FileDescriptor(handle);
@@ -42,7 +51,11 @@ Result<Ok, nsresult> AutoMemMap::init(nsIFile* file) {
 
 Result<Ok, nsresult> AutoMemMap::init(const FileDescriptor& file) {
   MOZ_ASSERT(!mFD);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_mod_lamm_valid_fd(file.IsValid() ? 1 : 0)) {
+#else
   if (!file.IsValid()) {
+#endif
     return Err(NS_ERROR_INVALID_ARG);
   }
 

@@ -38,6 +38,9 @@
 #include "js/experimental/JSStencil.h"  // JS::Stencil, JS::CompileGlobalScriptToStencil, JS::InstantiateGlobalStencil
 #include "js/SourceText.h"  // JS::SourceText
 #include "js/Utility.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace JS;
 using namespace mozilla;
@@ -305,7 +308,13 @@ class AsyncScriptCompiler final : public nsIIncrementalStreamLoaderObserver {
 
  protected:
   virtual ~AsyncScriptCompiler() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_csl_is_pending(static_cast<int32_t>(mPromise->State()),
+                              static_cast<int32_t>(
+                                  Promise::PromiseState::Pending))) {
+#else
     if (mPromise->State() == Promise::PromiseState::Pending) {
+#endif
       mPromise->MaybeReject(NS_ERROR_FAILURE);
     }
   }
@@ -386,8 +395,15 @@ bool AsyncScriptCompiler::StartCompile(JSContext* aCx) {
   //       management on the consumer side (bug 1846388).
   static constexpr size_t OffThreadMinimumTextLength = 5 * 1000;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_csl_offthread_ok(
+          StaticPrefs::javascript_options_parallel_parsing() ? 1 : 0,
+          static_cast<uint64_t>(mScriptLength),
+          static_cast<uint64_t>(OffThreadMinimumTextLength))) {
+#else
   if (StaticPrefs::javascript_options_parallel_parsing() &&
       mScriptLength >= OffThreadMinimumTextLength) {
+#endif
     if (!StartOffThreadCompile(std::move(srcBuf))) {
       return false;
     }

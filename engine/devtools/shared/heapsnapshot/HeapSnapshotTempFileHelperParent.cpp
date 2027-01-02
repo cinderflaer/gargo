@@ -9,6 +9,9 @@
 #include "private/pprio.h"
 
 #include "nsIFile.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace devtools {
@@ -22,7 +25,11 @@ static bool openFileFailure(ErrorResult& rv,
 mozilla::ipc::IPCResult
 HeapSnapshotTempFileHelperParent::RecvOpenHeapSnapshotTempFile(
     OpenHeapSnapshotTempFileResponse* outResponse) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_mod_hstmp_allowed(dom::ChromeUtils::IsDevToolsOpened() ? 1 : 0)) {
+#else
   if (!dom::ChromeUtils::IsDevToolsOpened()) {
+#endif
     return IPC_FAIL_NO_REASON(this);
   }
   auto start = TimeStamp::Now();
@@ -31,7 +38,11 @@ HeapSnapshotTempFileHelperParent::RecvOpenHeapSnapshotTempFile(
   nsAutoString snapshotId;
   nsCOMPtr<nsIFile> file =
       HeapSnapshot::CreateUniqueCoreDumpFile(rv, start, filePath, snapshotId);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_mod_hstmp_failed(rv.Failed() ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(rv.Failed())) {
+#endif
     if (!openFileFailure(rv, outResponse)) {
       return IPC_FAIL_NO_REASON(this);
     }
@@ -40,7 +51,11 @@ HeapSnapshotTempFileHelperParent::RecvOpenHeapSnapshotTempFile(
 
   PRFileDesc* prfd;
   rv = file->OpenNSPRFileDesc(PR_WRONLY, 0, &prfd);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_mod_hstmp_failed(rv.Failed() ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(rv.Failed())) {
+#endif
     if (!openFileFailure(rv, outResponse)) {
       return IPC_FAIL_NO_REASON(this);
     }

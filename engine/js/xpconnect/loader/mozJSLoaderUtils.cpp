@@ -12,6 +12,9 @@
 #include "js/CompileOptions.h"
 #include "js/experimental/JSStencil.h"
 #include "js/Transcoding.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace JS;
 using namespace mozilla::scache;
@@ -19,6 +22,18 @@ using mozilla::UniquePtr;
 
 static nsresult HandleTranscodeResult(JSContext* cx,
                                       JS::TranscodeResult result) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (result == JS::TranscodeResult::Throw) {
+    JS_ClearPendingException(cx);
+  }
+  return static_cast<nsresult>(fb_mod_jslu_transcode_rv(
+      static_cast<uint32_t>(result),
+      static_cast<uint32_t>(JS::TranscodeResult::Ok),
+      static_cast<uint32_t>(JS::TranscodeResult::Throw),
+      static_cast<uint32_t>(NS_OK),
+      static_cast<uint32_t>(NS_ERROR_OUT_OF_MEMORY),
+      static_cast<uint32_t>(NS_ERROR_FAILURE)));
+#else
   if (result == JS::TranscodeResult::Ok) {
     return NS_OK;
   }
@@ -30,6 +45,7 @@ static nsresult HandleTranscodeResult(JSContext* cx,
 
   MOZ_ASSERT(IsTranscodeFailureResult(result));
   return NS_ERROR_FAILURE;
+#endif
 }
 
 nsresult ReadCachedStencil(StartupCache* cache, nsACString& cachePath,
@@ -61,7 +77,12 @@ nsresult WriteCachedStencil(StartupCache* cache, nsACString& cachePath,
   }
 
   size_t size = buffer.length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jslu_size_too_big(static_cast<uint64_t>(size),
+                               static_cast<uint64_t>(UINT32_MAX))) {
+#else
   if (size > UINT32_MAX) {
+#endif
     return NS_ERROR_FAILURE;
   }
 

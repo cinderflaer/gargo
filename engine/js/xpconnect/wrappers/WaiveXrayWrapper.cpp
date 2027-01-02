@@ -8,6 +8,9 @@
 #include "WrapperFactory.h"
 
 #include "js/CallAndConstruct.h"  // JS::IsCallable
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace JS;
 
@@ -21,7 +24,11 @@ bool WaiveXrayWrapper::getOwnPropertyDescriptor(
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_waive_is_nothing(desc.isNothing() ? 1 : 0)) {
+#else
   if (desc.isNothing()) {
+#endif
     return true;
   }
 
