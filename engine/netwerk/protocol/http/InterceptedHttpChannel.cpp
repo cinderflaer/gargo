@@ -1041,16 +1041,23 @@ InterceptedHttpChannel::StartSynthesizedResponse(
     }
   });
 
-  if (NS_FAILED(mStatus)) {
-    // Return NS_OK.  The channel should fire callbacks with an error code
-    // if it was cancelled before this point.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t synthState = fb_http_ihc3_start_synth_state(
+      NS_FAILED(mStatus) ? 1u : 0u, mInterceptionHandled ? 1u : 0u);
+  if (synthState == 1u) {
     return NS_OK;
   }
-
-  // Not assigned to rv so that the in-progress response isn't canceled.
+  if (NS_WARN_IF(synthState == 2u)) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+#else
+  if (NS_FAILED(mStatus)) {
+    return NS_OK;
+  }
   if (NS_WARN_IF(mInterceptionHandled)) {
     return NS_ERROR_NOT_AVAILABLE;
   }
+#endif
   mInterceptionHandled = true;
 
   // Take ownership of the body callbacks  If a failure occurs we will
@@ -1068,7 +1075,13 @@ InterceptedHttpChannel::StartSynthesizedResponse(
 
   mResponseHead = std::move(mSynthesizedResponseHead);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ihc3_is_opaque_tainting(
+          static_cast<uint32_t>(mLoadInfo->GetTainting()),
+          static_cast<uint32_t>(LoadTainting::Opaque)) != 0) {
+#else
   if (mLoadInfo->GetTainting() == LoadTainting::Opaque) {
+#endif
     StoreAllRedirectsSameOriginIgnoringInternal(false);
   }
 
@@ -1085,7 +1098,11 @@ InterceptedHttpChannel::StartSynthesizedResponse(
   // Errors and redirects may not have a body.  Synthesize an empty string
   // stream here so later code can be simpler.
   mBodyReader = aBody;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ihc3_need_empty_body(mBodyReader ? 1u : 0u) != 0) {
+#else
   if (!mBodyReader) {
+#endif
     rv = NS_NewCStringInputStream(getter_AddRefs(mBodyReader), ""_ns);
     NS_ENSURE_SUCCESS(rv, rv);
   }
@@ -1115,7 +1132,11 @@ InterceptedHttpChannel::StartSynthesizedResponse(
 
 NS_IMETHODIMP
 InterceptedHttpChannel::FinishSynthesizedResponse() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ihc3_finish_synth_ok(mCanceled ? 1u : 0u) == 0) {
+#else
   if (mCanceled) {
+#endif
     // Return NS_OK.  The channel should fire callbacks with an error code
     // if it was cancelled before this point.
     return NS_OK;
@@ -1285,7 +1306,11 @@ InterceptedHttpChannel::OnRedirectVerifyCallback(nsresult rv) {
   // We can only release listeners after the redirected channel really owns
   // mListener. Otherwise, the OnStart/OnStopRequest functions of mListener will
   // not be called.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ihc3_on_redirect_release(NS_SUCCEEDED(rv) ? 1u : 0u) != 0) {
+#else
   if (NS_SUCCEEDED(rv)) {
+#endif
     ReleaseListeners();
   }
 
@@ -1308,7 +1333,12 @@ InterceptedHttpChannel::OnStartRequest(nsIRequest* aRequest) {
   MOZ_DIAGNOSTIC_ASSERT(mLoadInfo->GetServiceWorkerTaintingSynthesized() ||
                         mLoadInfo->GetLoadingPrincipal()->IsSystemPrincipal());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ihc3_on_start_sniff(mPump ? 1u : 0u, mLoadFlags,
+                                  LOAD_CALL_CONTENT_SNIFFERS) != 0) {
+#else
   if (mPump && mLoadFlags & LOAD_CALL_CONTENT_SNIFFERS) {
+#endif
     RefPtr<nsInputStreamPump> pump(mPump);
     pump->PeekStream(CallTypeSniffers, static_cast<nsIChannel*>(this));
   }
@@ -1350,7 +1380,12 @@ InterceptedHttpChannel::OnStopRequest(nsIRequest* aRequest, nsresult aStatus) {
   INTERCEPTED_LOG(("InterceptedHttpChannel::OnStopRequest [%p]", this));
   MOZ_ASSERT(NS_IsMainThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ihc3_on_stop_update_status(NS_SUCCEEDED(mStatus) ? 1u : 0u) !=
+      0) {
+#else
   if (NS_SUCCEEDED(mStatus)) {
+#endif
     mStatus = aStatus;
   }
 
@@ -1417,15 +1452,26 @@ InterceptedHttpChannel::OnDataAvailable(nsIRequest* aRequest,
                                         uint64_t aOffset, uint32_t aCount) {
   // Any thread if the channel has been retargeted.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ihc3_on_data_drain(mCanceled ? 1u : 0u, mListener ? 1u : 0u) !=
+      0) {
+#else
   if (mCanceled || !mListener) {
-    // If there is no listener, we still need to drain the stream in order
-    // maintain necko invariants.
+#endif
     uint32_t unused = 0;
     aInputStream->ReadSegments(NS_DiscardSegment, nullptr, aCount, &unused);
     return mStatus;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ihc3_on_data_report_progress(mHasProgressSink ? 1u : 0u,
+                                           mLoadFlags,
+                                           HttpBaseChannel::LOAD_BACKGROUND) !=
+      0) {
+    {
+#else
   if (mHasProgressSink) {
     if (!(mLoadFlags & HttpBaseChannel::LOAD_BACKGROUND)) {
+#endif
       mProgress = aOffset + aCount;
       MaybeCallStatusAndProgress();
     }
@@ -1437,7 +1483,12 @@ InterceptedHttpChannel::OnDataAvailable(nsIRequest* aRequest,
 
 NS_IMETHODIMP
 InterceptedHttpChannel::OnDataFinished(nsresult aStatus) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ihc3_on_data_finished_skip(mCanceled ? 1u : 0u,
+                                         mListener ? 1u : 0u) != 0) {
+#else
   if (mCanceled || !mListener) {
+#endif
     return aStatus;
   }
   nsCOMPtr<nsIThreadRetargetableStreamListener> retargetableListener =

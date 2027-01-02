@@ -1009,8 +1009,14 @@ nsresult nsHttpChannelAuthProvider::GetCredentialsForChallenge(
   // as restartable.
   mAuthChannel->ConnectionRestartable(!authAtProgress);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcap3_ignore_uri_ident_domain(
+          identFromURI ? 1u : 0u, authFlags,
+          nsIHttpAuthenticator::IDENTITY_INCLUDES_DOMAIN) != 0) {
+#else
   if (identFromURI &&
       (authFlags & nsIHttpAuthenticator::IDENTITY_INCLUDES_DOMAIN)) {
+#endif
     LOG(("  ignoring URL identity for a domain-identity scheme\n"));
     ident->Clear();
     identFromURI = false;
@@ -1027,10 +1033,19 @@ nsresult nsHttpChannelAuthProvider::GetCredentialsForChallenge(
           entry = nullptr;
           ident->Clear();
         }
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_http_hcap3_take_cached_ident(
+                     identFromURI ? 1u : 0u,
+                     (ident->User() == entry->Identity().User()) ? 1u : 0u,
+                     loadFlags,
+                     nsIChannel::LOAD_ANONYMOUS |
+                         nsIChannel::LOAD_EXPLICIT_CREDENTIALS) != 0) {
+#else
       } else if (!identFromURI ||
                  (ident->User() == entry->Identity().User() &&
                   !(loadFlags & (nsIChannel::LOAD_ANONYMOUS |
                                  nsIChannel::LOAD_EXPLICIT_CREDENTIALS)))) {
+#endif
         LOG(("  taking identity from auth cache\n"));
         // the password from the auth cache is more likely to be
         // correct than the one in the URL.  at least, we know that it
@@ -1053,12 +1068,20 @@ nsresult nsHttpChannelAuthProvider::GetCredentialsForChallenge(
     }
 
     if (!entry && ident->IsEmpty()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      uint32_t level = fb_http_hcap3_prompt_level(
+          proxyAuth ? 1u : 0u, mUsingSSL ? 1u : 0u, mProxyUsingSSL ? 1u : 0u,
+          authFlags, nsIHttpAuthenticator::IDENTITY_ENCRYPTED,
+          nsIAuthPrompt2::LEVEL_NONE, nsIAuthPrompt2::LEVEL_SECURE,
+          nsIAuthPrompt2::LEVEL_PW_ENCRYPTED);
+#else
       uint32_t level = nsIAuthPrompt2::LEVEL_NONE;
       if ((!proxyAuth && mUsingSSL) || (proxyAuth && mProxyUsingSSL)) {
         level = nsIAuthPrompt2::LEVEL_SECURE;
       } else if (authFlags & nsIHttpAuthenticator::IDENTITY_ENCRYPTED) {
         level = nsIAuthPrompt2::LEVEL_PW_ENCRYPTED;
       }
+#endif
 
       // Depending on the pref setting, the authentication dialog may be
       // blocked for all sub-resources, blocked for cross-origin
@@ -1131,24 +1154,40 @@ bool nsHttpChannelAuthProvider::BlockPrompt(bool proxyAuth) {
   bool xhr = false;
   bool nonWebContent = false;
 
-  if (loadInfo->GetExternalContentPolicyType() !=
-      ExtContentPolicy::TYPE_DOCUMENT) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcap3_is_top_doc(loadInfo->GetExternalContentPolicyType(),
+                               ExtContentPolicy::TYPE_DOCUMENT) == 0) {
     topDoc = false;
   }
-
   if (!topDoc) {
     nsCOMPtr<nsIPrincipal> triggeringPrinc = loadInfo->TriggeringPrincipal();
     if (triggeringPrinc->IsSystemPrincipal()) {
       nonWebContent = true;
     }
   }
-
+  if (fb_http_hcap3_is_xhr(loadInfo->GetExternalContentPolicyType(),
+                           ExtContentPolicy::TYPE_XMLHTTPREQUEST) != 0) {
+    xhr = true;
+  }
+  if (fb_http_hcap3_need_cross_origin_check(topDoc ? 1u : 0u, xhr ? 1u : 0u) !=
+      0) {
+#else
+  if (loadInfo->GetExternalContentPolicyType() !=
+      ExtContentPolicy::TYPE_DOCUMENT) {
+    topDoc = false;
+  }
+  if (!topDoc) {
+    nsCOMPtr<nsIPrincipal> triggeringPrinc = loadInfo->TriggeringPrincipal();
+    if (triggeringPrinc->IsSystemPrincipal()) {
+      nonWebContent = true;
+    }
+  }
   if (loadInfo->GetExternalContentPolicyType() ==
       ExtContentPolicy::TYPE_XMLHTTPREQUEST) {
     xhr = true;
   }
-
   if (!topDoc && !xhr) {
+#endif
     nsCOMPtr<nsIURI> topURI;
     (void)chanInternal->GetTopWindowURI(getter_AddRefs(topURI));
     if (topURI) {
@@ -1160,42 +1199,54 @@ bool nsHttpChannelAuthProvider::BlockPrompt(bool proxyAuth) {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcap3_block_prompt_nonweb(
+          topDoc ? 1u : 0u,
+          StaticPrefs::
+                  network_auth_non_web_content_triggered_resources_http_auth_allow()
+              ? 1u
+              : 0u,
+          nonWebContent ? 1u : 0u) != 0) {
+    return true;
+  }
+  const bool isImgType =
+      loadInfo && fb_http_hcap3_is_img_policy(
+                      loadInfo->GetExternalContentPolicyType(),
+                      ExtContentPolicy::TYPE_IMAGE,
+                      ExtContentPolicy::TYPE_IMAGESET) != 0;
+  return fb_http_hcap3_block_prompt_subres(
+             StaticPrefs::network_auth_subresource_http_auth_allow(),
+             topDoc ? 1u : 0u, xhr ? 1u : 0u, mCrossOrigin ? 1u : 0u,
+             StaticPrefs::
+                     network_auth_subresource_img_cross_origin_http_auth_allow()
+                 ? 1u
+                 : 0u,
+             isImgType ? 1u : 0u) != 0;
+#else
   if (!topDoc &&
       !StaticPrefs::
           network_auth_non_web_content_triggered_resources_http_auth_allow() &&
       nonWebContent) {
     return true;
   }
-
   switch (StaticPrefs::network_auth_subresource_http_auth_allow()) {
     case SUBRESOURCE_AUTH_DIALOG_DISALLOW_ALL:
-      // Do not open the http-authentication credentials dialog for
-      // the sub-resources.
       return !topDoc && !xhr;
     case SUBRESOURCE_AUTH_DIALOG_DISALLOW_CROSS_ORIGIN:
-      // Open the http-authentication credentials dialog for
-      // the sub-resources only if they are not cross-origin.
       return !topDoc && !xhr && mCrossOrigin;
     case SUBRESOURCE_AUTH_DIALOG_ALLOW_ALL:
-      // Allow the http-authentication dialog for subresources.
-      // If pref network.auth.subresource-img-cross-origin-http-auth-allow
-      // is set, http-authentication dialog for image subresources is
-      // blocked.
-      if (mCrossOrigin &&
-          !StaticPrefs::
-              network_auth_subresource_img_cross_origin_http_auth_allow() &&
-          loadInfo &&
-          ((loadInfo->GetExternalContentPolicyType() ==
-            ExtContentPolicy::TYPE_IMAGE) ||
-           (loadInfo->GetExternalContentPolicyType() ==
-            ExtContentPolicy::TYPE_IMAGESET))) {
-        return true;
-      }
-      return false;
+      return mCrossOrigin &&
+             !StaticPrefs::
+                 network_auth_subresource_img_cross_origin_http_auth_allow() &&
+             loadInfo &&
+             ((loadInfo->GetExternalContentPolicyType() ==
+               ExtContentPolicy::TYPE_IMAGE) ||
+              (loadInfo->GetExternalContentPolicyType() ==
+               ExtContentPolicy::TYPE_IMAGESET));
     default:
-      // This is an invalid value.
       MOZ_ASSERT(false, "A non valid value!");
   }
+#endif
   return false;
 }
 
@@ -1446,6 +1497,19 @@ nsresult nsHttpChannelAuthProvider::PromptForIdentity(
 
   // prompt the user...
   uint32_t promptFlags = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t proxyFlag = fb_http_hcap3_prompt_is_proxy(
+      proxyAuth ? 1u : 0u, nsIAuthInformation::AUTH_PROXY);
+  if (proxyFlag != 0u) {
+    promptFlags |= proxyFlag;
+    if (mTriedProxyAuth) promptFlags |= nsIAuthInformation::PREVIOUS_FAILED;
+    mTriedProxyAuth = true;
+  } else {
+    promptFlags |= nsIAuthInformation::AUTH_HOST;
+    if (mTriedHostAuth) promptFlags |= nsIAuthInformation::PREVIOUS_FAILED;
+    mTriedHostAuth = true;
+  }
+#else
   if (proxyAuth) {
     promptFlags |= nsIAuthInformation::AUTH_PROXY;
     if (mTriedProxyAuth) promptFlags |= nsIAuthInformation::PREVIOUS_FAILED;
@@ -1455,6 +1519,7 @@ nsresult nsHttpChannelAuthProvider::PromptForIdentity(
     if (mTriedHostAuth) promptFlags |= nsIAuthInformation::PREVIOUS_FAILED;
     mTriedHostAuth = true;
   }
+#endif
 
   if (authFlags & nsIHttpAuthenticator::IDENTITY_INCLUDES_DOMAIN) {
     promptFlags |= nsIAuthInformation::NEED_DOMAIN;

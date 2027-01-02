@@ -3265,13 +3265,24 @@ nsresult Http2Session::ReadyToProcessDataFrame(
         ("Http2Session::ReadyToProcessDataFrame %p lookup streamID 0x%X "
          "failed. Next = 0x%X",
          this, mInputFrameID, mNextStreamID));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_h2s7_rst_if_unseen_stream(mInputFrameID, mNextStreamID) != 0) {
+#else
     if (mInputFrameID >= mNextStreamID) {
+#endif
       GenerateRstStream(PROTOCOL_ERROR, mInputFrameID);
     }
     ChangeDownstreamState(DISCARDING_DATA_FRAME);
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_http_h2s7_data_frame_discard(
+                 mInputFrameDataStream->RecvdFin() ? 1u : 0u,
+                 mInputFrameDataStream->RecvdReset() ? 1u : 0u,
+                 mInputFrameDataStream->SentReset() ? 1u : 0u) != 0) {
+#else
   } else if (mInputFrameDataStream->RecvdFin() ||
              mInputFrameDataStream->RecvdReset() ||
              mInputFrameDataStream->SentReset()) {
+#endif
     LOG3(
         ("Http2Session::ReadyToProcessDataFrame %p streamID 0x%X "
          "Data arrived for already server closed stream.\n",
@@ -3281,7 +3292,12 @@ nsresult Http2Session::ReadyToProcessDataFrame(
       GenerateRstStream(STREAM_CLOSED_ERROR, mInputFrameID);
     }
     ChangeDownstreamState(DISCARDING_DATA_FRAME);
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_http_h2s7_data_frame_zero_nonfin(
+                 mInputFrameDataSize, mInputFrameFinal ? 1u : 0u) != 0) {
+#else
   } else if (mInputFrameDataSize == 0 && !mInputFrameFinal) {
+#endif
     // Only if non-final because the stream properly handles final frames of any
     // size, and we want the stream to be able to notice its own end flag.
     LOG3(
@@ -3289,8 +3305,14 @@ nsresult Http2Session::ReadyToProcessDataFrame(
          "Ignoring 0-length non-terminal data frame.",
          this, mInputFrameID));
     ChangeDownstreamState(DISCARDING_DATA_FRAME);
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_http_h2s7_data_frame_no_headers(
+                 (newState == PROCESSING_DATA_FRAME) ? 1u : 0u,
+                 mInputFrameDataStream->AllHeadersReceived() ? 1u : 0u) != 0) {
+#else
   } else if (newState == PROCESSING_DATA_FRAME &&
              !mInputFrameDataStream->AllHeadersReceived()) {
+#endif
     LOG3(
         ("Http2Session::ReadyToProcessDataFrame %p streamID 0x%X "
          "Receiving data frame without having headers.",
@@ -3406,7 +3428,13 @@ nsresult Http2Session::WriteSegmentsAgain(nsAHttpSegmentWriter* writer,
     uint8_t totallyWastedByte = mInputFrameBuffer.get()[0];
     mInputFrameDataSize =
         NetworkEndian::readUint16(mInputFrameBuffer.get() + 1);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_h2s7_frame_header_invalid(totallyWastedByte,
+                                          mInputFrameDataSize,
+                                          kMaxFrameData) != 0) {
+#else
     if (totallyWastedByte || (mInputFrameDataSize > kMaxFrameData)) {
+#endif
       LOG3(("Got frame too large 0x%02X%04X", totallyWastedByte,
             mInputFrameDataSize));
       return SessionError(PROTOCOL_ERROR);
@@ -3421,12 +3449,19 @@ nsresult Http2Session::WriteSegmentsAgain(nsAHttpSegmentWriter* writer,
     mInputFrameID &= 0x7fffffff;
     mInputFrameDataRead = 0;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    mInputFrameFinal =
+        fb_http_h2s7_frame_is_final(mInputFrameType, FRAME_TYPE_DATA,
+                                    FRAME_TYPE_HEADERS, mInputFrameFlags,
+                                    kFlag_END_STREAM) != 0;
+#else
     if (mInputFrameType == FRAME_TYPE_DATA ||
         mInputFrameType == FRAME_TYPE_HEADERS) {
       mInputFrameFinal = mInputFrameFlags & kFlag_END_STREAM;
     } else {
       mInputFrameFinal = false;
     }
+#endif
 
     mPaddingLength = 0;
 
@@ -3437,8 +3472,14 @@ nsresult Http2Session::WriteSegmentsAgain(nsAHttpSegmentWriter* writer,
 
     // if mExpectedHeaderID is non 0, it means this frame must be a CONTINUATION
     // of a HEADERS frame with a matching ID (section 6.2)
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_h2s7_continuation_mismatch(mExpectedHeaderID, mInputFrameType,
+                                           FRAME_TYPE_CONTINUATION,
+                                           mInputFrameID) != 0) {
+#else
     if (mExpectedHeaderID && ((mInputFrameType != FRAME_TYPE_CONTINUATION) ||
                               (mExpectedHeaderID != mInputFrameID))) {
+#endif
       LOG3(
           ("Expected CONINUATION OF HEADERS for ID 0x%X\n", mExpectedHeaderID));
       return SessionError(PROTOCOL_ERROR);
@@ -3530,31 +3571,28 @@ nsresult Http2Session::WriteSegmentsAgain(nsAHttpSegmentWriter* writer,
     LOG3(("Http2Session::WriteSegments %p stream 0x%X mPaddingLength=%d", this,
           mInputFrameID, mPaddingLength));
 
-    if (1U + mPaddingLength > mInputFrameDataSize) {
-      LOG3(
-          ("Http2Session::WriteSegments %p stream 0x%X padding too large for "
-           "frame",
-           this, mInputFrameID));
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t padState =
+        fb_http_h2s7_padding_state(mPaddingLength, mInputFrameDataSize);
+    if (padState == 0u) {
       return SessionError(PROTOCOL_ERROR);
     }
-    if (1U + mPaddingLength == mInputFrameDataSize) {
-      // This frame consists entirely of padding, we can just discard it
-      LOG3(
-          ("Http2Session::WriteSegments %p stream 0x%X frame with only padding",
-           this, mInputFrameID));
-      rv = ReadyToProcessDataFrame(DISCARDING_DATA_FRAME_PADDING);
-      if (NS_FAILED(rv)) {
-        return rv;
-      }
-    } else {
-      LOG3(
-          ("Http2Session::WriteSegments %p stream 0x%X ready to read HTTP data",
-           this, mInputFrameID));
-      rv = ReadyToProcessDataFrame(PROCESSING_DATA_FRAME);
-      if (NS_FAILED(rv)) {
-        return rv;
-      }
+    rv = ReadyToProcessDataFrame(padState == 1u ? DISCARDING_DATA_FRAME_PADDING
+                                                : PROCESSING_DATA_FRAME);
+    if (NS_FAILED(rv)) {
+      return rv;
     }
+#else
+    if (1U + mPaddingLength > mInputFrameDataSize) {
+      return SessionError(PROTOCOL_ERROR);
+    }
+    rv = ReadyToProcessDataFrame(1U + mPaddingLength == mInputFrameDataSize
+                                     ? DISCARDING_DATA_FRAME_PADDING
+                                     : PROCESSING_DATA_FRAME);
+    if (NS_FAILED(rv)) {
+      return rv;
+    }
+#endif
   }
 
   if (mDownstreamState == PROCESSING_CONTROL_RST_STREAM) {
@@ -3566,39 +3604,58 @@ nsresult Http2Session::WriteSegmentsAgain(nsAHttpSegmentWriter* writer,
 
     // There is no bounds checking on the error code. We provide special
     // handling for a few cases; all others trigger a retry.
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t rstAct = fb_http_h2s7_rst_reason_action(
+        mDownstreamRstReason, REFUSED_STREAM_ERROR, HTTP_1_1_REQUIRED,
+        NO_HTTP_ERROR, CANCEL_ERROR, COMPRESSION_ERROR,
+        mInputFrameDataStream->RecvdFin() ? 1u : 0u,
+        mInputFrameDataStream->RecvdData() ? 1u : 0u);
+    const uint32_t rstKind = rstAct & 255u;
+    if (rstKind == 0u) {
+      streamCleanupCode = NS_ERROR_NET_RESET;
+      mInputFrameDataStream->ReuseConnectionOnRestartOK(true);
+    } else if (rstKind == 1u) {
+      streamCleanupCode = NS_ERROR_NET_RESET;
+      mInputFrameDataStream->ReuseConnectionOnRestartOK(true);
+      mInputFrameDataStream->DisableSpdy();
+      mInputFrameDataStream->MakeNonSticky();
+    } else if (rstKind == 2u) {
+      streamCleanupCode = NS_OK;
+    } else if (rstKind == 3u) {
+      streamCleanupCode = NS_ERROR_NET_PARTIAL_TRANSFER;
+    } else {
+      streamCleanupCode = NS_ERROR_NET_INTERRUPT;
+    }
+    if ((rstAct & 256u) != 0u) {
+      mShouldGoAway = true;
+    }
+#else
     if (mDownstreamRstReason == REFUSED_STREAM_ERROR) {
-      streamCleanupCode = NS_ERROR_NET_RESET;  // can retry this 100% safely
+      streamCleanupCode = NS_ERROR_NET_RESET;
       mInputFrameDataStream->ReuseConnectionOnRestartOK(true);
     } else if (mDownstreamRstReason == HTTP_1_1_REQUIRED) {
       streamCleanupCode = NS_ERROR_NET_RESET;
       mInputFrameDataStream->ReuseConnectionOnRestartOK(true);
       mInputFrameDataStream->DisableSpdy();
-      // actually allow restart by unsticking
       mInputFrameDataStream->MakeNonSticky();
     } else if (mDownstreamRstReason == NO_HTTP_ERROR &&
                mInputFrameDataStream->RecvdFin()) {
-      // Server asks to stop sending after a complete response (RFC 9113 8.1).
       streamCleanupCode = NS_OK;
     } else if (mDownstreamRstReason == CANCEL_ERROR ||
                mDownstreamRstReason == NO_HTTP_ERROR) {
-      // The server cancelled or gracefully closed this stream; do not retry.
       streamCleanupCode = mInputFrameDataStream->RecvdData()
                               ? NS_ERROR_NET_PARTIAL_TRANSFER
                               : NS_ERROR_NET_INTERRUPT;
+    } else if (mInputFrameDataStream->RecvdData()) {
+      streamCleanupCode = NS_ERROR_NET_PARTIAL_TRANSFER;
     } else {
-      // Unrecognized RST_STREAM error code. Use NS_ERROR_NET_RESET so the
-      // transaction restart path retries the request.
-      if (mInputFrameDataStream->RecvdData()) {
-        streamCleanupCode = NS_ERROR_NET_PARTIAL_TRANSFER;
-      } else {
-        streamCleanupCode = NS_ERROR_NET_RESET;
-        mInputFrameDataStream->ReuseConnectionOnRestartOK(true);
-      }
+      streamCleanupCode = NS_ERROR_NET_RESET;
+      mInputFrameDataStream->ReuseConnectionOnRestartOK(true);
     }
-
     if (mDownstreamRstReason == COMPRESSION_ERROR) {
       mShouldGoAway = true;
     }
+#endif
 
     // mInputFrameDataStream is reset by ChangeDownstreamState
     Http2StreamBase* stream = mInputFrameDataStream;
@@ -3685,8 +3742,13 @@ nsresult Http2Session::WriteSegmentsAgain(nsAHttpSegmentWriter* writer,
   if (mDownstreamState == DISCARDING_DATA_FRAME ||
       mDownstreamState == DISCARDING_DATA_FRAME_PADDING) {
     char trash[4096];
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t discardCount = fb_http_h2s7_discard_chunk_len(
+        mInputFrameDataSize, mInputFrameDataRead, 4096U);
+#else
     uint32_t discardCount =
         std::min(mInputFrameDataSize - mInputFrameDataRead, 4096U);
+#endif
     LOG3(("Http2Session::WriteSegments %p trying to discard %d bytes of %s",
           this, discardCount,
           mDownstreamState == DISCARDING_DATA_FRAME ? "data" : "padding"));

@@ -1619,7 +1619,11 @@ void nsIOService::ParsePortList(const char* pref, bool remove) {
 
       if (PR_sscanf(portListArray[index].get(), "%d-%d", &portBegin,
                     &portEnd) == 2) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_net_ios4_port_range_valid(portBegin, portEnd) != 0) {
+#else
         if ((portBegin < 65536) && (portEnd < 65536)) {
+#endif
           int32_t curPort;
           if (remove) {
             for (curPort = portBegin; curPort <= portEnd; curPort++) {
@@ -1634,7 +1638,12 @@ void nsIOService::ParsePortList(const char* pref, bool remove) {
       } else {
         nsresult aErrorCode;
         int32_t port = portListArray[index].ToInteger(&aErrorCode);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_net_ios4_single_port_valid(NS_SUCCEEDED(aErrorCode) ? 1u : 0u,
+                                          port) != 0) {
+#else
         if (NS_SUCCEEDED(aErrorCode) && port < 65536) {
+#endif
           if (remove) {
             restrictedPortList.RemoveElement(port);
           } else {
@@ -1667,7 +1676,13 @@ nsIOService::NotifyWakeup() {
 
   NS_ASSERTION(observerService, "The observer service should not be null");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ios4_wakeup_should_notify(
+          observerService ? 1u : 0u,
+          StaticPrefs::network_notify_changed() ? 1u : 0u) != 0) {
+#else
   if (observerService && StaticPrefs::network_notify_changed()) {
+#endif
     (void)observerService->NotifyObservers(nullptr, NS_NETWORK_LINK_TOPIC,
                                            (u"" NS_NETWORK_LINK_DATA_CHANGED));
   }
@@ -1678,7 +1693,12 @@ nsIOService::NotifyWakeup() {
 }
 
 void nsIOService::SetHttpHandlerAlreadyShutingDown() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ios4_mark_teardown_start(
+          mShutdown ? 1u : 0u, mOfflineForProfileChange ? 1u : 0u) != 0) {
+#else
   if (!mShutdown && !mOfflineForProfileChange) {
+#endif
     mNetTearingDownStarted = PR_IntervalNow();
     mHttpHandlerAlreadyShutingDown = true;
   }
@@ -1798,7 +1818,11 @@ nsIOService::ProtocolHasFlags(nsIURI* uri, uint32_t flags, bool* result) {
     protocolFlags = handler.StaticProtocolFlags();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  *result = fb_net_ios4_proto_has_flags(protocolFlags, flags) != 0;
+#else
   *result = (protocolFlags & flags) == flags;
+#endif
   return NS_OK;
 }
 
@@ -1837,7 +1861,12 @@ nsIOService::SetManageOfflineStatus(bool aManage) {
   mManageLinkStatus = aManage;
 
   // When detection is not activated, the default connectivity state is true.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ios4_manage_offline_should_query(mManageLinkStatus ? 1u : 0u) ==
+      0) {
+#else
   if (!mManageLinkStatus) {
+#endif
     SetConnectivityInternal(true);
     return NS_OK;
   }
@@ -1890,10 +1919,31 @@ nsresult nsIOService::OnNetworkLinkEvent(const char* data) {
   }
 
   bool isUp = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t evKind = fb_net_ios4_link_event_kind(
+      !strcmp(data, NS_NETWORK_LINK_DATA_CHANGED) ? 1u : 0u,
+      !strcmp(data, NS_NETWORK_LINK_DATA_DOWN) ? 1u : 0u,
+      !strcmp(data, NS_NETWORK_LINK_DATA_UP) ? 1u : 0u,
+      !strcmp(data, NS_NETWORK_LINK_DATA_UNKNOWN) ? 1u : 0u);
+  if (evKind == 1u) {
+    mLastNetworkLinkChange = PR_IntervalNow();
+    RecheckCaptivePortal();
+    return NS_OK;
+  }
+  if (evKind == 2u) {
+    isUp = false;
+  } else if (evKind == 3u) {
+    isUp = true;
+  } else if (evKind == 4u) {
+    nsresult rv = mNetworkLinkService->GetIsLinkUp(&isUp);
+    NS_ENSURE_SUCCESS(rv, rv);
+  } else {
+    NS_WARNING("Unhandled network event!");
+    return NS_OK;
+  }
+#else
   if (!strcmp(data, NS_NETWORK_LINK_DATA_CHANGED)) {
     mLastNetworkLinkChange = PR_IntervalNow();
-    // CHANGED means UP/DOWN didn't change
-    // but the status of the captive portal may have changed.
     RecheckCaptivePortal();
     return NS_OK;
   }
@@ -1908,6 +1958,7 @@ nsresult nsIOService::OnNetworkLinkEvent(const char* data) {
     NS_WARNING("Unhandled network event!");
     return NS_OK;
   }
+#endif
 
   return SetConnectivityInternal(isUp);
 }
@@ -1956,9 +2007,14 @@ nsIOService::ExtractCharsetFromContentType(const nsACString& aTypeHeader,
   nsAutoCString ignored;
   net_ParseContentType(aTypeHeader, ignored, aCharset, aHadCharset,
                        aCharsetStart, aCharsetEnd);
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aHadCharset = fb_net_ios4_charset_valid(*aHadCharset ? 1u : 0u,
+                                           *aCharsetStart, *aCharsetEnd) != 0;
+#else
   if (*aHadCharset && *aCharsetStart == *aCharsetEnd) {
     *aHadCharset = false;
   }
+#endif
   return NS_OK;
 }
 
@@ -1991,8 +2047,18 @@ IOServiceProxyCallback::OnProxyAvailable(nsICancelable* request,
                                          nsresult status) {
   // Checking proxy status for speculative connect
   nsAutoCString type;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool gotType = NS_SUCCEEDED(status) && pi &&
+                       NS_SUCCEEDED(pi->GetType(type));
+  if (fb_net_ios4_proxy_spec_skip(NS_SUCCEEDED(status) ? 1u : 0u,
+                                  pi ? 1u : 0u, gotType ? 1u : 0u,
+                                  (gotType && type.EqualsLiteral("direct"))
+                                      ? 1u
+                                      : 0u) != 0) {
+#else
   if (NS_SUCCEEDED(status) && pi && NS_SUCCEEDED(pi->GetType(type)) &&
       !type.EqualsLiteral("direct")) {
+#endif
     // proxies dont do speculative connect
     return NS_OK;
   }
@@ -2075,7 +2141,12 @@ nsresult nsIOService::SpeculativeConnectInternal(
   MOZ_ASSERT(aPrincipal || aOriginAttributes,
              "We expect passing a principal or OriginAttributes here.");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ios4_spec_need_principal_check(aPrincipal ? 1u : 0u,
+                                            aOriginAttributes ? 1u : 0u) != 0) {
+#else
   if (!aPrincipal && !aOriginAttributes) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 

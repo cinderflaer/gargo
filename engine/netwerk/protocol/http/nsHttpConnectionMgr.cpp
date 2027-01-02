@@ -4593,8 +4593,15 @@ ConnectionEntry* nsHttpConnectionMgr::GetOrCreateConnectionEntry(
     if (invertedEnt) {
       HttpConnectionBase* h2orh3conn =
           GetH2orH3ActiveConn(invertedEnt, aNoHttp2, aNoHttp3);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_http_cmgr9_coalesce_anon_ok(
+              h2orh3conn ? 1u : 0u,
+              (h2orh3conn && h2orh3conn->IsExperienced()) ? 1u : 0u,
+              (h2orh3conn && h2orh3conn->NoClientCertAuth()) ? 1u : 0u) != 0) {
+#else
       if (h2orh3conn && h2orh3conn->IsExperienced() &&
           h2orh3conn->NoClientCertAuth()) {
+#endif
         MOZ_ASSERT(h2orh3conn->UsingSpdy() || h2orh3conn->UsingHttp3());
         LOG(
             ("GetOrCreateConnectionEntry is coalescing h2/3 an/onymous "
@@ -4643,9 +4650,18 @@ ConnectionEntry* nsHttpConnectionMgr::GetOrCreateConnectionEntry(
 // proxy with an inner connection. The route tells it apart from the warm-up of
 // the proxy's outer connection, which has no inner connection to make.
 static bool ShouldStartInnerConnectionSpeculatively(nsHttpConnectionInfo* aCi) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_cmgr9_should_start_inner_spec(
+             StaticPrefs::network_http_happy_eyeballs_tunnel_enabled() ? 1u
+                                                                       : 0u,
+             aCi->GetHappyEyeballsEnabled() ? 1u : 0u,
+             aCi->UsingHttpsProxy() ? 1u : 0u, aCi->UsingConnect() ? 1u : 0u,
+             aCi->GetRoutedHost().IsEmpty() ? 1u : 0u) != 0;
+#else
   return StaticPrefs::network_http_happy_eyeballs_tunnel_enabled() &&
          aCi->GetHappyEyeballsEnabled() && aCi->UsingHttpsProxy() &&
          aCi->UsingConnect() && !aCi->GetRoutedHost().IsEmpty();
+#endif
 }
 
 void nsHttpConnectionMgr::StartInnerConnectionSpeculatively(
@@ -4663,8 +4679,14 @@ void nsHttpConnectionMgr::StartInnerConnectionSpeculatively(
   // the one requests use.
   nsresult rv = NS_ERROR_NOT_AVAILABLE;
   RefPtr<HttpConnectionBase> outer = GetOuterConnection(aEnt->mConnInfo);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cmgr9_inner_spec_can_start(
+          outer ? 1u : 0u, aEnt->HasUsableH3Connection() ? 1u : 0u,
+          AtActiveConnectionLimit(aEnt, aTrans->Caps(), true) ? 1u : 0u) != 0) {
+#else
   if (outer && !aEnt->HasUsableH3Connection() &&
       !AtActiveConnectionLimit(aEnt, aTrans->Caps(), true)) {
+#endif
     rv = aEnt->StartInnerConnectionEstablishment(aTrans, aTrans->Caps(), outer,
                                                  nullptr);
   }
@@ -4718,9 +4740,18 @@ void nsHttpConnectionMgr::DoSpeculativeConnectionInternal(
   // Speculative connections can be triggered by non-Necko consumers,
   // so add an extra check to ensure HTTPS RR isn't fetched when a proxy is
   // used.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cmgr9_spec_do_internal_fetch_rr(
+          aFetchHTTPSRR ? 1u : 0u,
+          (strategy == nsIHttpChannelInternal::PROXY_DNS_STRATEGY_ORIGIN) ? 1u
+                                                                          : 0u) !=
+          0 &&
+      NS_SUCCEEDED(aTrans->FetchHTTPSRR())) {
+#else
   if (aFetchHTTPSRR &&
       strategy == nsIHttpChannelInternal::PROXY_DNS_STRATEGY_ORIGIN &&
       NS_SUCCEEDED(aTrans->FetchHTTPSRR())) {
+#endif
     // nsHttpConnectionMgr::DoSpeculativeConnection will be called again
     // when HTTPS RR is available.
     return;
@@ -4741,12 +4772,21 @@ void nsHttpConnectionMgr::DoSpeculativeConnectionInternal(
   // AtActiveConnectionLimit() below still enforces one h3 per entry.
   bool wantsFirstH3Connection =
       aTrans->ConnectionInfo()->IsHttp3() && !aEnt->HasActiveH3Connection();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cmgr9_spec_can_create_socket(
+          mNumDnsAndConnectSockets, parallelSpeculativeConnectLimit,
+          ignoreIdle ? 1u : 0u, aEnt->IdleConnectionsLength(),
+          wantsFirstH3Connection ? 1u : 0u, keepAlive ? 1u : 0u,
+          aEnt->RestrictConnections() ? 1u : 0u,
+          AtActiveConnectionLimit(aEnt, aTrans->Caps()) ? 1u : 0u) != 0) {
+#else
   if (mNumDnsAndConnectSockets < parallelSpeculativeConnectLimit &&
       ((ignoreIdle &&
         (aEnt->IdleConnectionsLength() < parallelSpeculativeConnectLimit)) ||
        !aEnt->IdleConnectionsLength()) &&
       (wantsFirstH3Connection || !(keepAlive && aEnt->RestrictConnections())) &&
       !AtActiveConnectionLimit(aEnt, aTrans->Caps())) {
+#endif
     nsresult rv = aEnt->CreateDnsAndConnectSocket(aTrans, aTrans->Caps(), true,
                                                   false, allow1918, nullptr);
     if (NS_FAILED(rv)) {
@@ -4884,7 +4924,13 @@ bool nsHttpConnectionMgr::GetHttp3ConnectionStatsData(
     nsTArray<Http3ConnectionStatsParams>* aArg) {
   MOZ_ASSERT(OnSocketThread(), "not on socket thread");
   for (const RefPtr<ConnectionEntry>& ent : mCT.Values()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_cmgr9_stats_skip_private(ent->mConnInfo->GetPrivate() ? 1u
+                                                                      : 0u) !=
+        0) {
+#else
     if (ent->mConnInfo->GetPrivate()) {
+#endif
       continue;
     }
     aArg->AppendElement(ent->GetHttp3ConnectionStatsData());
@@ -4948,8 +4994,15 @@ bool nsHttpConnectionMgr::MoveToWildCardConnEntry(
   // (MASQUE); an HTTPS proxy over h3 is neither, so also accept an H3
   // connection directly.
   bool proxyConnIsHttp3 = proxyConn && proxyConn->UsingHttp3();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cmgr9_move_wc_eligible(
+          ent ? 1u : 0u, (ent && ent->mUsingSpdy) ? 1u : 0u,
+          (ent && ent->IsHttp3ProxyConnection()) ? 1u : 0u,
+          proxyConnIsHttp3 ? 1u : 0u) == 0) {
+#else
   if (!ent || (!ent->mUsingSpdy && !ent->IsHttp3ProxyConnection() &&
                !proxyConnIsHttp3)) {
+#endif
     LOG(
         ("nsHttpConnectionMgr::MakeConnEntryWildCard BAILING conn %p: ent=%p "
          "mUsingSpdy=%d isH3Proxy=%d proxyConnIsHttp3=%d specificCI=%s -- no "
@@ -5025,9 +5078,14 @@ void nsHttpConnectionMgr::IncreaseNumDnsAndConnectSockets() {
 
 void nsHttpConnectionMgr::DecreaseNumDnsAndConnectSockets() {
   MOZ_ASSERT(mNumDnsAndConnectSockets);
+#ifdef MOZ_FIREBLOOD_GECKO
+  mNumDnsAndConnectSockets =
+      fb_http_cmgr9_dec_half_safe(mNumDnsAndConnectSockets);
+#else
   if (mNumDnsAndConnectSockets) {  // just in case
     mNumDnsAndConnectSockets--;
   }
+#endif
 }
 
 already_AddRefed<PendingTransactionInfo>
@@ -5043,7 +5101,12 @@ nsHttpConnectionMgr::FindTransactionHelper(bool removeWhenFound,
   RefPtr<PendingTransactionInfo> info;
   if (index != -1) {
     info = (*pendingQ)[index];
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_cmgr9_find_tx_remove_ok(index, removeWhenFound ? 1u : 0u) !=
+        0) {
+#else
     if (removeWhenFound) {
+#endif
       pendingQ->RemoveElementAt(index);
       if (!(aTrans->Caps() & NS_HTTP_URGENT_START)) {
         aEnt->OnPendingTransactionRemovedFromTable();
@@ -5066,7 +5129,13 @@ void nsHttpConnectionMgr::NewIdleConnectionAdded(uint32_t timeToLive) {
   // If the added connection was first idle connection or has shortest
   // time to live among the watched connections, pruning dead
   // connections needs to be done when it can't be reused anymore.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cmgr9_idle_needs_timer_update(mTimer ? 1u : 0u, NowInSeconds(),
+                                            timeToLive,
+                                            mTimeOfNextWakeUp) != 0) {
+#else
   if (!mTimer || NowInSeconds() + timeToLive < mTimeOfNextWakeUp) {
+#endif
     PruneDeadConnectionsAfter(timeToLive);
   }
 }
