@@ -702,9 +702,18 @@ nscolor nsTextPaintStyle::GetWebkitTextStrokeColor() {
 }
 
 float nsTextPaintStyle::GetWebkitTextStrokeWidth() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool inSvg = mFrame->IsInSVGTextSubtree();
+  const float devPx =
+      inSvg ? 0.0f
+            : mFrame->PresContext()->AppUnitsToFloatDevPixels(
+                  mFrame->StyleText()->mWebkitTextStrokeWidth);
+  return fb_gfx_txps4_webkit_stroke_width(inSvg ? 1 : 0, devPx);
+#else
   if (mFrame->IsInSVGTextSubtree()) {
     return 0.0f;
   }
   nscoord coord = mFrame->StyleText()->mWebkitTextStrokeWidth;
   return mFrame->PresContext()->AppUnitsToFloatDevPixels(coord);
+#endif
 }

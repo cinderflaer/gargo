@@ -172,10 +172,18 @@ static bool IsPercentOfIndefiniteSize(const Size& aCoord,
 static nscoord ResolveToDefiniteSize(const StyleTrackBreadth& aBreadth,
                                      nscoord aPercentBasis) {
   MOZ_ASSERT(aBreadth.IsBreadth());
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool pctIndef =
+      ::IsPercentOfIndefiniteSize(aBreadth.AsBreadth(), aPercentBasis);
+  return fb_gfx_grdf4_resolve_definite_size(
+      pctIndef ? 1 : 0,
+      pctIndef ? 0 : aBreadth.AsBreadth().Resolve(aPercentBasis));
+#else
   if (::IsPercentOfIndefiniteSize(aBreadth.AsBreadth(), aPercentBasis)) {
     return nscoord(0);
   }
   return std::max(nscoord(0), aBreadth.AsBreadth().Resolve(aPercentBasis));
+#endif
 }
 
 // Synthesize a baseline from a border box.  For an alphabetical baseline
@@ -11000,6 +11008,9 @@ Result<nsILineIterator::LineInfo, nsresult> nsGridContainerFrame::GetLine(
 int32_t nsGridContainerFrame::FindLineContaining(const nsIFrame* aFrame,
                                                  int32_t aStartLine) {
   const int32_t index = mFrames.IndexOf(aFrame);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_grdf4_find_line_containing(index, aStartLine);
+#else
   if (index < 0) {
     return -1;
   }
@@ -11007,6 +11018,7 @@ int32_t nsGridContainerFrame::FindLineContaining(const nsIFrame* aFrame,
     return -1;
   }
   return index;
+#endif
 }
 
 NS_IMETHODIMP

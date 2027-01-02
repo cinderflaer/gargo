@@ -612,12 +612,23 @@ nsresult nsRangeFrame::AttributeChanged(int32_t aNameSpaceID,
 }
 
 nscoord nsRangeFrame::AutoCrossSize() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool themed = IsThemed();
+  const nscoord minCross =
+      themed ? CSSPixel::ToAppUnits(
+                   PresContext()->Theme()->GetMinimumRangeThumbSize())
+             : 0;
+  return fb_gfx_rngf4_auto_cross_size(
+      themed ? 1 : 0, minCross,
+      NSToCoordRound(OneEmInAppUnits() * CROSS_AXIS_EM_SIZE));
+#else
   nscoord minCrossSize =
       IsThemed() ? CSSPixel::ToAppUnits(
                        PresContext()->Theme()->GetMinimumRangeThumbSize())
                  : 0;
   return std::max(minCrossSize,
                   NSToCoordRound(OneEmInAppUnits() * CROSS_AXIS_EM_SIZE));
+#endif
 }
 
 nscoord nsRangeFrame::IntrinsicISize(const IntrinsicSizeInput& aInput,
@@ -642,6 +653,21 @@ nscoord nsRangeFrame::IntrinsicISize(const IntrinsicSizeInput& aInput,
 bool nsRangeFrame::IsHorizontal() const {
   dom::HTMLInputElement* element =
       static_cast<dom::HTMLInputElement*>(GetContent());
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isHoriz = element->AttrValueIs(
+      kNameSpaceID_None, nsGkAtoms::orient, nsGkAtoms::horizontal, eCaseMatters);
+  const bool isVert = !isHoriz && element->AttrValueIs(
+      kNameSpaceID_None, nsGkAtoms::orient, nsGkAtoms::vertical, eCaseMatters);
+  const bool checkBlock = !isHoriz && !isVert;
+  return fb_gfx_rngf4_is_horizontal(
+             isHoriz ? 1 : 0, isVert ? 1 : 0,
+             checkBlock && GetWritingMode().IsVertical() ? 1 : 0,
+             checkBlock && element->AttrValueIs(
+                               kNameSpaceID_None, nsGkAtoms::orient,
+                               nsGkAtoms::block, eCaseMatters)
+                 ? 1
+                 : 0) != 0;
+#else
   return element->AttrValueIs(kNameSpaceID_None, nsGkAtoms::orient,
                               nsGkAtoms::horizontal, eCaseMatters) ||
          (!element->AttrValueIs(kNameSpaceID_None, nsGkAtoms::orient,
@@ -649,6 +675,7 @@ bool nsRangeFrame::IsHorizontal() const {
           GetWritingMode().IsVertical() ==
               element->AttrValueIs(kNameSpaceID_None, nsGkAtoms::orient,
                                    nsGkAtoms::block, eCaseMatters));
+#endif
 }
 
 double nsRangeFrame::GetMin() const {
@@ -674,6 +701,22 @@ bool nsRangeFrame::ShouldUseNativeStyle() const {
   nsIFrame* progressFrame = mProgressDiv->GetPrimaryFrame();
   nsIFrame* thumbFrame = mThumbDiv->GetPrimaryFrame();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isRange =
+      StyleDisplay()->EffectiveAppearance() == StyleAppearance::Range;
+  const bool trackOk =
+      isRange && trackFrame &&
+      !trackFrame->Style()->HasAuthorOrUserSpecifiedBorderOrBackground();
+  const bool progressOk =
+      trackOk && progressFrame &&
+      !progressFrame->Style()->HasAuthorOrUserSpecifiedBorderOrBackground();
+  const bool thumbOk =
+      progressOk && thumbFrame &&
+      !thumbFrame->Style()->HasAuthorOrUserSpecifiedBorderOrBackground();
+  return fb_gfx_rngf4_should_use_native(
+             isRange ? 1 : 0, trackOk ? 1 : 0, progressOk ? 1 : 0,
+             thumbOk ? 1 : 0) != 0;
+#else
   return StyleDisplay()->EffectiveAppearance() == StyleAppearance::Range &&
          trackFrame &&
          !trackFrame->Style()->HasAuthorOrUserSpecifiedBorderOrBackground() &&
@@ -682,4 +725,5 @@ bool nsRangeFrame::ShouldUseNativeStyle() const {
               ->HasAuthorOrUserSpecifiedBorderOrBackground() &&
          thumbFrame &&
          !thumbFrame->Style()->HasAuthorOrUserSpecifiedBorderOrBackground();
+#endif
 }

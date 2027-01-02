@@ -35,8 +35,14 @@ namespace mozilla {
 namespace {
 
 bool IsScrolled(const nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_anch4_is_scrolled(
+             static_cast<int32_t>(aFrame->Style()->GetPseudoType()),
+             static_cast<int32_t>(PseudoStyleType::MozScrolledContent)) != 0;
+#else
   return aFrame->Style()->GetPseudoType() ==
          PseudoStyleType::MozScrolledContent;
+#endif
 }
 
 bool DoTreeScopedPropertiesOfElementApplyToContent(
@@ -972,10 +978,22 @@ AnchorPositioningUtils::GetNearestScrollFrame(const nsIFrame* aFrame) {
 // considered, because it applies to the positioned frame too.
 static bool FollowsTransforms(const nsIFrame* aFrame,
                               const nsIFrame* aContainingBlock) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool pref = StaticPrefs::
+      layout_css_anchor_positioning_follows_transforms_enabled();
+  const bool isAnc =
+      pref && nsLayoutUtils::IsProperAncestorFrame(aContainingBlock, aFrame);
+  return fb_gfx_anch4_follows_transforms(
+             pref ? 1 : 0, isAnc ? 1 : 0,
+             isAnc && nsLayoutUtils::IsTransformed(aFrame, aContainingBlock)
+                 ? 1
+                 : 0) != 0;
+#else
   return StaticPrefs::
              layout_css_anchor_positioning_follows_transforms_enabled() &&
          nsLayoutUtils::IsProperAncestorFrame(aContainingBlock, aFrame) &&
          nsLayoutUtils::IsTransformed(aFrame, aContainingBlock);
+#endif
 }
 
 nsPoint AnchorPositioningUtils::GetScrollOffsetFor(

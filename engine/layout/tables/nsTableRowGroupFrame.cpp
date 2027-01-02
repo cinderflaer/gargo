@@ -1638,30 +1638,51 @@ bool nsTableRowGroupFrame::IsSimpleRowFrame(nsTableFrame* aTableFrame,
   // It's a simple row frame if there are no cells that span into or
   // across the row
   int32_t numEffCols = aTableFrame->GetEffectiveColCount();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool spannedInto = aTableFrame->RowIsSpannedInto(rowIndex, numEffCols);
+  return fb_gfx_trgf4_is_simple_row(
+             spannedInto ? 1 : 0,
+             !spannedInto && aTableFrame->RowHasSpanningCells(rowIndex, numEffCols)
+                 ? 1
+                 : 0) != 0;
+#else
   if (!aTableFrame->RowIsSpannedInto(rowIndex, numEffCols) &&
       !aTableFrame->RowHasSpanningCells(rowIndex, numEffCols)) {
     return true;
   }
 
   return false;
+#endif
 }
 
 /** find page break before the first row **/
 bool nsTableRowGroupFrame::HasInternalBreakBefore() const {
   nsIFrame* firstChild = mFrames.FirstChild();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_trgf4_has_internal_break_before(
+             firstChild ? 1 : 0,
+             firstChild && firstChild->StyleDisplay()->BreakBefore() ? 1 : 0) != 0;
+#else
   if (!firstChild) {
     return false;
   }
   return firstChild->StyleDisplay()->BreakBefore();
+#endif
 }
 
 /** find page break after the last row **/
 bool nsTableRowGroupFrame::HasInternalBreakAfter() const {
   nsIFrame* lastChild = mFrames.LastChild();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_trgf4_has_internal_break_after(
+             lastChild ? 1 : 0,
+             lastChild && lastChild->StyleDisplay()->BreakAfter() ? 1 : 0) != 0;
+#else
   if (!lastChild) {
     return false;
   }
   return lastChild->StyleDisplay()->BreakAfter();
+#endif
 }
 /* ----- global methods ----- */
 
@@ -1698,7 +1719,13 @@ LogicalMargin nsTableRowGroupFrame::GetBCBorderWidth(WritingMode aWM) {
 int32_t nsTableRowGroupFrame::GetNumLines() const { return GetRowCount(); }
 
 bool nsTableRowGroupFrame::IsLineIteratorFlowRTL() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_trgf4_is_flow_rtl(
+             static_cast<int32_t>(GetTableFrame()->StyleVisibility()->mDirection),
+             static_cast<int32_t>(StyleDirection::Rtl)) != 0;
+#else
   return StyleDirection::Rtl == GetTableFrame()->StyleVisibility()->mDirection;
+#endif
 }
 
 Result<nsILineIterator::LineInfo, nsresult> nsTableRowGroupFrame::GetLine(

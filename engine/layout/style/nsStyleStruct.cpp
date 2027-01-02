@@ -883,11 +883,18 @@ nsStyleSVG::nsStyleSVG(const nsStyleSVG& aSource)
 
 static bool PaintURIChanged(const StyleSVGPaint& aPaint1,
                             const StyleSVGPaint& aPaint2) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool ps1 = aPaint1.kind.IsPaintServer();
+  const bool ps2 = aPaint2.kind.IsPaintServer();
+  const bool psEq = (ps1 && ps2) ? (aPaint1.kind.AsPaintServer() == aPaint2.kind.AsPaintServer()) : false;
+  return fb_gfx_stys4_paint_uri_changed(ps1 ? 1 : 0, ps2 ? 1 : 0, psEq ? 1 : 0) != 0;
+#else
   if (aPaint1.kind.IsPaintServer() != aPaint2.kind.IsPaintServer()) {
     return true;
   }
   return aPaint1.kind.IsPaintServer() &&
          aPaint1.kind.AsPaintServer() != aPaint2.kind.AsPaintServer();
+#endif
 }
 
 nsChangeHint nsStyleSVG::CalcDifference(const nsStyleSVG& aNewData) const {

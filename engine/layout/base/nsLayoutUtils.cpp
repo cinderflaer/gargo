@@ -1173,10 +1173,19 @@ nsIFrame* nsLayoutUtils::GetCrossDocParentFrame(const nsIFrame* aFrame,
 bool nsLayoutUtils::IsProperAncestorFrameCrossDoc(
     const nsIFrame* aAncestorFrame, const nsIFrame* aFrame,
     const nsIFrame* aCommonAncestor) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool same = aFrame == aAncestorFrame;
+  return fb_gfx_lytu4_is_proper_anc_cross_doc(
+             same ? 1 : 0,
+             !same && IsAncestorFrameCrossDoc(aAncestorFrame, aFrame, aCommonAncestor)
+                 ? 1
+                 : 0) != 0;
+#else
   if (aFrame == aAncestorFrame) {
     return false;
   }
   return IsAncestorFrameCrossDoc(aAncestorFrame, aFrame, aCommonAncestor);
+#endif
 }
 
 // static
@@ -1694,6 +1703,20 @@ nsPoint nsLayoutUtils::GetDOMEventCoordinatesRelativeTo(Event* aDOMEvent,
 }
 
 static bool IsValidCoordinateTypeEvent(const WidgetEvent* aEvent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_lytu4_is_valid_coord_event(
+             aEvent ? 1 : 0,
+             aEvent ? static_cast<int32_t>(aEvent->mClass) : 0,
+             static_cast<int32_t>(eMouseEventClass),
+             static_cast<int32_t>(eMouseScrollEventClass),
+             static_cast<int32_t>(eWheelEventClass),
+             static_cast<int32_t>(eDragEventClass),
+             static_cast<int32_t>(eSimpleGestureEventClass),
+             static_cast<int32_t>(ePointerEventClass),
+             static_cast<int32_t>(eGestureNotifyEventClass),
+             static_cast<int32_t>(eTouchEventClass),
+             static_cast<int32_t>(eQueryContentEventClass)) != 0;
+#else
   if (!aEvent) {
     return false;
   }
@@ -1706,6 +1729,7 @@ static bool IsValidCoordinateTypeEvent(const WidgetEvent* aEvent) {
          aEvent->mClass == eGestureNotifyEventClass ||
          aEvent->mClass == eTouchEventClass ||
          aEvent->mClass == eQueryContentEventClass;
+#endif
 }
 
 nsPoint nsLayoutUtils::GetEventCoordinatesRelativeTo(const WidgetEvent* aEvent,
@@ -4279,6 +4303,13 @@ nsIFrame* nsLayoutUtils::LastContinuationOrIBSplitSibling(
 
 bool nsLayoutUtils::IsFirstContinuationOrIBSplitSibling(
     const nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasPrevCont = aFrame->GetPrevContinuation() != nullptr;
+  const bool partOfIb = !hasPrevCont && aFrame->HasAnyStateBits(NS_FRAME_PART_OF_IBSPLIT);
+  const bool hasIbPrev = partOfIb && aFrame->GetProperty(nsIFrame::IBSplitPrevSibling()) != nullptr;
+  return fb_gfx_lytu4_is_first_cont_or_ib_split(
+             hasPrevCont ? 1 : 0, partOfIb ? 1 : 0, hasIbPrev ? 1 : 0) != 0;
+#else
   if (aFrame->GetPrevContinuation()) {
     return false;
   }
@@ -4288,6 +4319,7 @@ bool nsLayoutUtils::IsFirstContinuationOrIBSplitSibling(
   }
 
   return true;
+#endif
 }
 
 bool nsLayoutUtils::IsViewportScrollbarFrame(nsIFrame* aFrame) {
@@ -5851,12 +5883,19 @@ void nsLayoutUtils::PaintTextShadow(
 nscoord nsLayoutUtils::GetCenteredFontBaseline(nsFontMetrics* aFontMetrics,
                                                nscoord aLineHeight,
                                                bool aIsInverted) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_lytu4_centered_font_baseline(
+      aLineHeight, aIsInverted ? 0 : aFontMetrics->MaxAscent(),
+      aIsInverted ? aFontMetrics->MaxDescent() : 0, aFontMetrics->MaxHeight(),
+      aIsInverted ? 1 : 0);
+#else
   nscoord fontAscent =
       aIsInverted ? aFontMetrics->MaxDescent() : aFontMetrics->MaxAscent();
   nscoord fontHeight = aFontMetrics->MaxHeight();
 
   nscoord leading = aLineHeight - fontHeight;
   return fontAscent + leading / 2;
+#endif
 }
 
 /* static */

@@ -716,11 +716,16 @@ double Gecko_GetPositionInSegment(const AnimationPropertySegment* aSegment,
   MOZ_ASSERT(aSegment->mFromKey < aSegment->mToKey,
              "The segment from key should be less than to key");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  double positionInSegment = fb_gfx_gkbd4_position_in_segment(
+      aProgress, double(aSegment->mFromKey), double(aSegment->mToKey));
+#else
   double positionInSegment = (aProgress - aSegment->mFromKey) /
                              // To avoid floating precision inaccuracies, make
                              // sure we calculate both the numerator and
                              // denominator using double precision.
                              (double(aSegment->mToKey) - aSegment->mFromKey);
+#endif
 
   return StyleComputedTimingFunction::GetPortion(
       aSegment->mTimingFunction, positionInSegment, aBeforeFlag);

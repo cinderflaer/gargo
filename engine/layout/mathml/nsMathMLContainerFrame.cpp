@@ -43,7 +43,13 @@ NS_QUERYFRAME_TAIL_INHERITING(nsContainerFrame)
 static bool IsForeignChild(const nsIFrame* aFrame) {
   // This counts nsMathMLmathBlockFrame as a foreign child, because it
   // uses block reflow
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isMath = aFrame->IsMathMLFrame();
+  return fb_gfx_mmlc4_is_foreign_child(
+             isMath ? 1 : 0, isMath && aFrame->IsBlockFrame() ? 1 : 0) != 0;
+#else
   return !aFrame->IsMathMLFrame() || aFrame->IsBlockFrame();
+#endif
 }
 
 NS_DECLARE_FRAME_PROPERTY_DELETABLE(HTMLReflowOutputProperty, ReflowOutput)

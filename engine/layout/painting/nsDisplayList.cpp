@@ -1878,7 +1878,13 @@ static bool IsStickyFrameActive(nsDisplayListBuilder* aBuilder,
              StylePositionProperty::Sticky);
 
   auto* ssc = StickyScrollContainer::GetOrCreateForFrame(aFrame);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_dspl5_is_sticky_active(
+             ssc ? 1 : 0,
+             ssc && ssc->ScrollContainer()->IsMaybeAsynchronouslyScrolled() ? 1 : 0) != 0;
+#else
   return ssc && ssc->ScrollContainer()->IsMaybeAsynchronouslyScrolled();
+#endif
 }
 
 bool nsDisplayListBuilder::IsAnimatedGeometryRoot(nsIFrame* aFrame,
@@ -3588,10 +3594,21 @@ static bool RoundedBorderIntersectsRect(nsIFrame* aFrame,
   }
 
   nsRectCornerRadii radii;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasRadii = aFrame->GetBorderRadii(radii);
+  return fb_gfx_dspl5_rounded_border_intersects(
+             1, hasRadii ? 1 : 0,
+             hasRadii && nsLayoutUtils::RoundedRectIntersectsRect(
+                             nsRect(aFrameToReferenceFrame, aFrame->GetSize()),
+                             radii, aTestRect)
+                 ? 1
+                 : 0) != 0;
+#else
   return !aFrame->GetBorderRadii(radii) ||
          nsLayoutUtils::RoundedRectIntersectsRect(
              nsRect(aFrameToReferenceFrame, aFrame->GetSize()), radii,
              aTestRect);
+#endif
 }
 
 // Returns TRUE if aContainedRect is guaranteed to be contained in
@@ -3615,6 +3632,21 @@ bool nsDisplayBackgroundImage::CanApplyOpacity(
 
 bool nsDisplayBackgroundImage::CanBuildWebRenderDisplayItems(
     WebRenderLayerManager* aManager, nsDisplayListBuilder* aBuilder) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool clipText = BackgroundClipIncludesText(
+      mBackgroundStyle->StyleBackground()->mImage.mLayers[mLayer].mClip);
+  const bool shapeNone =
+      !clipText && StyleFrame()->StyleBorder()->mBorderShape.IsNone();
+  return fb_gfx_dspl5_can_build_wr_bg(
+             clipText ? 1 : 0, shapeNone ? 1 : 0,
+             shapeNone &&
+                     nsCSSRendering::CanBuildWebRenderDisplayItemsForStyleImageLayer(
+                         aManager, *StyleFrame()->PresContext(), StyleFrame(),
+                         mBackgroundStyle->StyleBackground(), mLayer,
+                         aBuilder->GetBackgroundPaintFlags())
+                 ? 1
+                 : 0) != 0;
+#else
   return !BackgroundClipIncludesText(mBackgroundStyle->StyleBackground()
                                          ->mImage.mLayers[mLayer]
                                          .mClip) &&
@@ -3625,6 +3657,7 @@ bool nsDisplayBackgroundImage::CanBuildWebRenderDisplayItems(
              aManager, *StyleFrame()->PresContext(), StyleFrame(),
              mBackgroundStyle->StyleBackground(), mLayer,
              aBuilder->GetBackgroundPaintFlags());
+#endif
 }
 
 static void GetInnerBorderAreaClip(
@@ -6013,8 +6046,18 @@ void nsDisplaySubDocument::RemoveFrame(nsIFrame* aFrame) {
 
 static bool UseDisplayPortForViewport(nsDisplayListBuilder* aBuilder,
                                       nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool toWin = aBuilder->IsPaintingToWindow();
+  return fb_gfx_dspl5_use_display_port_vp(
+             toWin ? 1 : 0,
+             toWin && DisplayPortUtils::ViewportHasDisplayPort(
+                          aFrame->PresContext())
+                 ? 1
+                 : 0) != 0;
+#else
   return aBuilder->IsPaintingToWindow() &&
          DisplayPortUtils::ViewportHasDisplayPort(aFrame->PresContext());
+#endif
 }
 
 nsRect nsDisplaySubDocument::GetBounds(nsDisplayListBuilder* aBuilder,
@@ -6150,9 +6193,20 @@ bool nsDisplayFixedPosition::ShouldGetFixedAnimationId(nsIFrame* aFrame,
          nsLayoutUtils::ScrollIdForRootScrollFrame(aFrame->PresContext()) ==
              aScrollTargetId;
 #else
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasToolbar = HasDynamicToolbar(aFrame);
+  return fb_gfx_dspl5_should_get_fixed_anim_id(
+             hasToolbar ? 1 : 0,
+             hasToolbar ? static_cast<uint64_t>(
+                              nsLayoutUtils::ScrollIdForRootScrollFrame(
+                                  aFrame->PresContext()))
+                        : 0,
+             static_cast<uint64_t>(aScrollTargetId)) != 0;
+#else
   return HasDynamicToolbar(aFrame) &&
          (nsLayoutUtils::ScrollIdForRootScrollFrame(aFrame->PresContext()) ==
           aScrollTargetId);
+#endif
 #endif
 }
 

@@ -147,6 +147,13 @@ void InspectorUtils::GetAllStyleSheets(GlobalObject& aGlobalObject,
 }
 
 bool InspectorUtils::IsIgnorableWhitespace(CharacterData& aDataNode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool onlyWs = aDataNode.TextIsOnlyWhitespace();
+  nsIFrame* frame = onlyWs ? aDataNode.GetPrimaryFrame() : nullptr;
+  return fb_gfx_insp4_is_ignorable_ws(
+             onlyWs ? 1 : 0, frame ? 1 : 0,
+             frame && frame->StyleText()->WhiteSpaceIsSignificant() ? 1 : 0) != 0;
+#else
   if (!aDataNode.TextIsOnlyWhitespace()) {
     return false;
   }
@@ -159,6 +166,7 @@ bool InspectorUtils::IsIgnorableWhitespace(CharacterData& aDataNode) {
 
   // empty inter-tag text node without frame, e.g., in between <table>\n<tr>
   return true;
+#endif
 }
 
 /* static */
@@ -457,12 +465,17 @@ void InspectorUtils::GetMatchingCSSRules(
 /* static */
 uint32_t InspectorUtils::GetRuleLine(GlobalObject& aGlobal, css::Rule& aRule) {
   uint32_t line = aRule.GetLineNumber();
-  if (StyleSheet* sheet = aRule.GetStyleSheet()) {
-    if (auto* link = LinkStyle::FromNodeOrNull(sheet->GetOwnerNode())) {
-      line += link->GetLineNumber();
-    }
+  StyleSheet* sheet = aRule.GetStyleSheet();
+  auto* link = sheet ? LinkStyle::FromNodeOrNull(sheet->GetOwnerNode()) : nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_insp4_get_rule_line(line, link ? 1 : 0,
+                                    link ? link->GetLineNumber() : 0);
+#else
+  if (link) {
+    line += link->GetLineNumber();
   }
   return line;
+#endif
 }
 
 /* static */
@@ -475,7 +488,11 @@ uint32_t InspectorUtils::GetRuleColumn(GlobalObject& aGlobal,
 uint32_t InspectorUtils::GetRelativeRuleLine(GlobalObject& aGlobal,
                                              css::Rule& aRule) {
   // Rule lines are 0-based, but inspector wants 1-based.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_insp4_relative_rule_line(aRule.GetLineNumber());
+#else
   return aRule.GetLineNumber() + 1;
+#endif
 }
 
 void InspectorUtils::GetRuleIndex(GlobalObject& aGlobal, css::Rule& aRule,
@@ -1070,12 +1087,24 @@ bool InspectorUtils::IsElementThemed(GlobalObject&, Element& aElement) {
   // assume that if the native theme styles the widget and the author did not
   // override the appropriate styles, the theme will provide focus styling.
   nsIFrame* frame = aElement.GetPrimaryFrame(FlushType::Frames);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_insp4_is_element_themed(
+             frame ? 1 : 0, frame && frame->IsThemed() ? 1 : 0) != 0;
+#else
   return frame && frame->IsThemed();
+#endif
 }
 
 bool InspectorUtils::IsUsedColorSchemeDark(GlobalObject&, Element& aElement) {
   nsIFrame* frame = aElement.GetPrimaryFrame(FlushType::Frames);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_insp4_is_used_dark_scheme(
+             frame ? 1 : 0,
+             frame ? static_cast<int32_t>(LookAndFeel::ColorSchemeForFrame(frame)) : 0,
+             static_cast<int32_t>(ColorScheme::Dark)) != 0;
+#else
   return frame && LookAndFeel::ColorSchemeForFrame(frame) == ColorScheme::Dark;
+#endif
 }
 
 Element* InspectorUtils::ContainingBlockOf(GlobalObject&, Element& aElement) {

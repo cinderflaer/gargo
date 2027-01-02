@@ -3694,12 +3694,23 @@ static bool IsChineseOrJapanese(const nsTextFrame* aFrame) {
 #ifdef DEBUG
 static bool IsInBounds(const gfxSkipCharsIterator& aStart,
                        int32_t aContentLength, gfxTextRun::Range aRange) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t prefix = fb_gfx_txtf5_is_in_bounds_prefix(
+      aStart.GetSkippedOffset(), aRange.start, aContentLength, INT32_MAX);
+  if (prefix == 0) {
+    return false;
+  }
+  if (prefix == 1) {
+    return true;
+  }
+#else
   if (aStart.GetSkippedOffset() > aRange.start) {
     return false;
   }
   if (aContentLength == INT32_MAX) {
     return true;
   }
+#endif
   gfxSkipCharsIterator iter(aStart);
   iter.AdvanceOriginal(aContentLength);
   return iter.GetSkippedOffset() >= aRange.end;
@@ -4082,13 +4093,29 @@ bool nsTextFrame::PropertyProvider::GetSpacing(Range aRange,
                                                Spacing* aSpacing) const {
   return GetSpacingInternal(
       aRange, aSpacing,
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_gfx_txtf5_has_no_tab_flag(
+          static_cast<uint32_t>(mTextRun->GetFlags2()),
+          static_cast<uint32_t>(nsTextFrameUtils::Flags::HasTab)) != 0);
+#else
       !(mTextRun->GetFlags2() & nsTextFrameUtils::Flags::HasTab));
+#endif
 }
 
 static bool CanAddSpacingBefore(const gfxTextRun* aTextRun, uint32_t aOffset,
                                 bool aNewlineIsSignificant) {
   const auto* g = aTextRun->GetCharacterGlyphs();
   MOZ_ASSERT(aOffset < aTextRun->GetLength());
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isNl = aNewlineIsSignificant && g[aOffset].CharIsNewline();
+  const bool checkGlyph = !isNl && aOffset != 0;
+  return fb_gfx_txtf5_can_add_spacing_before(
+             aNewlineIsSignificant ? 1 : 0, isNl ? 1 : 0, aOffset,
+             checkGlyph && g[aOffset].IsClusterStart() ? 1 : 0,
+             checkGlyph && g[aOffset].IsLigatureGroupStart() ? 1 : 0,
+             checkGlyph && g[aOffset - 1].CharIsFormattingControl() ? 1 : 0,
+             checkGlyph && g[aOffset].CharIsTab() ? 1 : 0) != 0;
+#else
   if (aNewlineIsSignificant && g[aOffset].CharIsNewline()) {
     return false;
   }
@@ -4097,12 +4124,25 @@ static bool CanAddSpacingBefore(const gfxTextRun* aTextRun, uint32_t aOffset,
   }
   return g[aOffset].IsClusterStart() && g[aOffset].IsLigatureGroupStart() &&
          !g[aOffset - 1].CharIsFormattingControl() && !g[aOffset].CharIsTab();
+#endif
 }
 
 static bool CanAddSpacingAfter(const gfxTextRun* aTextRun, uint32_t aOffset,
                                bool aNewlineIsSignificant) {
   const auto* g = aTextRun->GetCharacterGlyphs();
   MOZ_ASSERT(aOffset < aTextRun->GetLength());
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isNl = aNewlineIsSignificant && g[aOffset].CharIsNewline();
+  const uint64_t nextOff = static_cast<uint64_t>(aOffset) + 1;
+  const uint64_t runLen = static_cast<uint64_t>(aTextRun->GetLength());
+  const bool checkNext = !isNl && nextOff < runLen;
+  return fb_gfx_txtf5_can_add_spacing_after(
+             aNewlineIsSignificant ? 1 : 0, isNl ? 1 : 0, nextOff, runLen,
+             checkNext && g[aOffset + 1].IsClusterStart() ? 1 : 0,
+             checkNext && g[aOffset + 1].IsLigatureGroupStart() ? 1 : 0,
+             checkNext && g[aOffset].CharIsFormattingControl() ? 1 : 0,
+             checkNext && g[aOffset].CharIsTab() ? 1 : 0) != 0;
+#else
   if (aNewlineIsSignificant && g[aOffset].CharIsNewline()) {
     return false;
   }
@@ -4112,6 +4152,7 @@ static bool CanAddSpacingAfter(const gfxTextRun* aTextRun, uint32_t aOffset,
   return g[aOffset + 1].IsClusterStart() &&
          g[aOffset + 1].IsLigatureGroupStart() &&
          !g[aOffset].CharIsFormattingControl() && !g[aOffset].CharIsTab();
+#endif
 }
 
 static gfxFloat ComputeTabWidthAppUnits(const nsIFrame* aFrame) {
@@ -4779,9 +4820,15 @@ nscoord nsTextFrame::PropertyProvider::GetTrimmedLetterSpacingAtEnd(
   if (aEnd <= mStart.GetSkippedOffset()) {
     return 0;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_txtf5_trimmed_letter_spacing_end(
+      trimmable, aEnd, mStart.GetSkippedOffset(),
+      CanAddLetterSpacingAfter(aEnd - 1, mStart.GetOriginalOffset()) ? 1 : 0);
+#else
   return CanAddLetterSpacingAfter(aEnd - 1, mStart.GetOriginalOffset())
              ? trimmable
              : 0;
+#endif
 }
 
 uint32_t nsTextFrame::PropertyProvider::EndOfTrimmedText() const {

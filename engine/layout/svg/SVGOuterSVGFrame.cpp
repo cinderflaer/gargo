@@ -619,6 +619,13 @@ gfxMatrix SVGOuterSVGFrame::GetCanvasTM() {
 // Implementation helpers
 
 bool SVGOuterSVGFrame::IsRootOfImage() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool noParent = !mContent->GetParent();
+  Document* doc = noParent ? mContent->GetUncomposedDoc() : nullptr;
+  return fb_gfx_svgo4_is_root_of_image(
+             noParent ? 1 : 0, doc ? 1 : 0,
+             doc && doc->IsBeingUsedAsImage() ? 1 : 0) != 0;
+#else
   if (!mContent->GetParent()) {
     // Our content is the document element
     Document* doc = mContent->GetUncomposedDoc();
@@ -629,6 +636,7 @@ bool SVGOuterSVGFrame::IsRootOfImage() {
   }
 
   return false;
+#endif
 }
 
 bool SVGOuterSVGFrame::VerticalScrollbarNotNeeded() const {

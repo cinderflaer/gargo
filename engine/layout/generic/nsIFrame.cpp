@@ -1962,6 +1962,16 @@ bool nsIFrame::HasAnimationOfOpacity(EffectSet* aEffectSet) const {
 bool nsIFrame::HasOpacityInternal(float aThreshold,
                                   EffectSet* aEffectSet) const {
   MOZ_ASSERT(0.0 <= aThreshold && aThreshold <= 1.0, "Invalid argument");
+#ifdef MOZ_FIREBLOOD_GECKO
+  const float opacity = StyleEffects()->mOpacity;
+  const bool willChange =
+      bool(StyleDisplay()->mWillChange.bits & StyleWillChangeBits::OPACITY);
+  const bool needAnim = !(opacity < aThreshold || willChange) && mMayHaveOpacityAnimation;
+  return fb_gfx_ifrm5_has_opacity(
+             opacity, aThreshold, willChange ? 1 : 0,
+             mMayHaveOpacityAnimation ? 1 : 0,
+             needAnim && HasAnimationOfOpacity(aEffectSet) ? 1 : 0) != 0;
+#else
   if (StyleEffects()->mOpacity < aThreshold ||
       StyleDisplay()->mWillChange.bits & StyleWillChangeBits::OPACITY) {
     return true;
@@ -1972,6 +1982,7 @@ bool nsIFrame::HasOpacityInternal(float aThreshold,
   }
 
   return HasAnimationOfOpacity(aEffectSet);
+#endif
 }
 
 bool nsIFrame::DoGetParentSVGTransforms(gfx::Matrix*) const { return false; }
@@ -2306,10 +2317,16 @@ nscoord nsIFrame::GetLogicalBaseline(
           .valueOrFrom([this, aWM, aBaselineGroup]() {
             return SynthesizeFallbackBaseline(aWM, aBaselineGroup);
           });
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isLast = aBaselineGroup == BaselineSharingGroup::Last;
+  return fb_gfx_ifrm5_logical_baseline(isLast ? 1 : 0,
+                                        isLast ? BSize(aWM) : 0, result);
+#else
   if (aBaselineGroup == BaselineSharingGroup::Last) {
     return BSize(aWM) - result;
   }
   return result;
+#endif
 }
 
 nscoord nsIFrame::GetCaretBaseline() const {
@@ -3182,6 +3199,18 @@ nsMargin nsIFrame::OverflowClipMargin(PhysicalAxes aClipAxes,
 static bool BuilderHasScrolledClip(nsDisplayListBuilder* aBuilder) {
   const DisplayItemClipChain* currentClip =
       aBuilder->ClipState().GetCurrentCombinedClipChain(aBuilder);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!currentClip) {
+    return false;
+  }
+  const ActiveScrolledRoot* currentClipASR = currentClip->mASR;
+  const ActiveScrolledRoot* currentASR = aBuilder->CurrentActiveScrolledRoot();
+  return fb_gfx_ifrm5_builder_has_scrolled_clip(
+             1,
+             reinterpret_cast<uintptr_t>(
+                 ActiveScrolledRoot::PickDescendant(currentClipASR, currentASR)),
+             reinterpret_cast<uintptr_t>(currentASR)) != 0;
+#else
   if (!currentClip) {
     return false;
   }
@@ -3190,6 +3219,7 @@ static bool BuilderHasScrolledClip(nsDisplayListBuilder* aBuilder) {
   const ActiveScrolledRoot* currentASR = aBuilder->CurrentActiveScrolledRoot();
   return ActiveScrolledRoot::PickDescendant(currentClipASR, currentASR) !=
          currentASR;
+#endif
 }
 
 class AutoTrackStackingContextBits {
@@ -6326,10 +6356,17 @@ static bool FrameContentCanHaveParentSelectionRange(nsIFrame* aFrame) {
   // control, but the focus didn't work right anyway; it'd probably be enough
   // if the left and right arrows could enter textboxes (which I don't believe
   // they can at the moment)
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isInput = aFrame->IsTextInputFrame();
+  return fb_gfx_ifrm5_can_have_parent_sel_range(
+             isInput ? 1 : 0,
+             !isInput && aFrame->IsGeneratedContentFrame() ? 1 : 0) != 0;
+#else
   if (aFrame->IsTextInputFrame()) {
     return false;
   }
   return !aFrame->IsGeneratedContentFrame();
+#endif
 }
 
 static bool SelectionDescendToKids(nsIFrame* aFrame) {
@@ -7075,11 +7112,20 @@ static nscoord ResolvePadding(const LengthPercentage& aStyle,
 
 static nscoord ResolveMargin(const AnchorResolvedMargin& aStyle,
                              nscoord aPercentageBasis) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isLp = aStyle->IsLengthPercentage();
+  return fb_gfx_ifrm5_resolve_margin_zero(
+      isLp ? 1 : 0,
+      isLp ? nsLayoutUtils::ResolveToLength<false>(aStyle->AsLengthPercentage(),
+                                                   aPercentageBasis)
+           : 0);
+#else
   if (!aStyle->IsLengthPercentage()) {
     return nscoord(0);
   }
   return nsLayoutUtils::ResolveToLength<false>(aStyle->AsLengthPercentage(),
                                                aPercentageBasis);
+#endif
 }
 static nsIFrame::IntrinsicSizeOffsetData IntrinsicSizeOffsets(
     nsIFrame* aFrame, nscoord aPercentageBasis, bool aForISize) {
@@ -7204,7 +7250,15 @@ static bool ShouldApplyAutomaticMinimumOnInlineAxis(
   // Note: The replaced elements shouldn't be here, so we only check the scroll
   // container.
   // https://drafts.csswg.org/css-sizing-4/#aspect-ratio-minimum
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ifrm5_apply_auto_min_inline(
+             aIsScrollableOverflow ? 1 : 0,
+             !aIsScrollableOverflow && aPosition->MinISize(aWM, aParams)->IsAuto()
+                 ? 1
+                 : 0) != 0;
+#else
   return !aIsScrollableOverflow && aPosition->MinISize(aWM, aParams)->IsAuto();
+#endif
 }
 
 /* virtual */
@@ -9561,7 +9615,15 @@ bool nsIFrame::IsBlockContainer() const {
   // If we ever start skipping table row groups from being containing blocks,
   // you need to remove the StickyScrollContainer hack referencing bug 1421660.
   // Table rows are not containing blocks either
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool linePart = IsLineParticipant();
+  const bool blockWrap = !linePart && IsBlockWrapper();
+  const bool tableRow = !linePart && !blockWrap && IsTableRowFrame();
+  return fb_gfx_ifrm5_is_block_container(
+             linePart ? 1 : 0, blockWrap ? 1 : 0, tableRow ? 1 : 0) != 0;
+#else
   return !IsLineParticipant() && !IsBlockWrapper() && !IsTableRowFrame();
+#endif
 }
 
 nsIFrame* nsIFrame::GetContainingBlock(uint32_t aFlags) const {

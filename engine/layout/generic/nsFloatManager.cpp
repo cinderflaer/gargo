@@ -444,6 +444,15 @@ void nsFloatManager::PopState(SavedState* aState) {
 }
 
 nscoord nsFloatManager::LowestFloatBStart() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool pushed = mPushedLeftFloatPastBreak || mPushedRightFloatPastBreak;
+  const bool hasFloats = !pushed && HasAnyFloats();
+  return fb_gfx_fltm4_lowest_float_bstart(
+      mPushedLeftFloatPastBreak ? 1 : 0, mPushedRightFloatPastBreak ? 1 : 0,
+      hasFloats ? 1 : 0,
+      hasFloats ? mFloats[mFloats.Length() - 1].BStart() : 0, mBlockStart,
+      nscoord_MAX, nscoord_MIN);
+#else
   if (mPushedLeftFloatPastBreak || mPushedRightFloatPastBreak) {
     return nscoord_MAX;
   }
@@ -451,6 +460,7 @@ nscoord nsFloatManager::LowestFloatBStart() const {
     return nscoord_MIN;
   }
   return mFloats[mFloats.Length() - 1].BStart() - mBlockStart;
+#endif
 }
 
 #ifdef DEBUG_FRAME_DUMP
@@ -2398,7 +2408,12 @@ nscoord nsFloatManager::FloatInfo::LineLeft(ShapeType aShapeType,
   // https://drafts.csswg.org/css-shapes-1/#relation-to-box-model-and-float-behavior
   // says "When a shape is used to define a float area, the shape is clipped
   // to the float’s margin box."
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_fltm4_clip_line_left(LineLeft(),
+                                     mShapeInfo->LineLeft(aBStart, aBEnd));
+#else
   return std::max(LineLeft(), mShapeInfo->LineLeft(aBStart, aBEnd));
+#endif
 }
 
 nscoord nsFloatManager::FloatInfo::LineRight(ShapeType aShapeType,
@@ -2413,7 +2428,12 @@ nscoord nsFloatManager::FloatInfo::LineRight(ShapeType aShapeType,
     return LineRight();
   }
   // Clip the flow area to the margin-box. See LineLeft().
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_fltm4_clip_line_right(LineRight(),
+                                      mShapeInfo->LineRight(aBStart, aBEnd));
+#else
   return std::min(LineRight(), mShapeInfo->LineRight(aBStart, aBEnd));
+#endif
 }
 
 nscoord nsFloatManager::FloatInfo::BStart(ShapeType aShapeType) const {
@@ -2426,7 +2446,11 @@ nscoord nsFloatManager::FloatInfo::BStart(ShapeType aShapeType) const {
     return BStart();
   }
   // Clip the flow area to the margin-box. See LineLeft().
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_fltm4_clip_bstart(BStart(), mShapeInfo->BStart());
+#else
   return std::max(BStart(), mShapeInfo->BStart());
+#endif
 }
 
 nscoord nsFloatManager::FloatInfo::BEnd(ShapeType aShapeType) const {
@@ -2439,10 +2463,22 @@ nscoord nsFloatManager::FloatInfo::BEnd(ShapeType aShapeType) const {
     return BEnd();
   }
   // Clip the flow area to the margin-box. See LineLeft().
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_fltm4_clip_bend(BEnd(), mShapeInfo->BEnd());
+#else
   return std::min(BEnd(), mShapeInfo->BEnd());
+#endif
 }
 
 bool nsFloatManager::FloatInfo::IsEmpty(ShapeType aShapeType) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_fltm4_use_shape_info(static_cast<int32_t>(aShapeType),
+                                  static_cast<int32_t>(ShapeType::Margin),
+                                  mShapeInfo ? 1 : 0) == 0) {
+    return IsEmpty();
+  }
+  return mShapeInfo->IsEmpty();
+#else
   if (aShapeType == ShapeType::Margin) {
     return IsEmpty();
   }
@@ -2452,6 +2488,7 @@ bool nsFloatManager::FloatInfo::IsEmpty(ShapeType aShapeType) const {
     return IsEmpty();
   }
   return mShapeInfo->IsEmpty();
+#endif
 }
 
 bool nsFloatManager::FloatInfo::MayNarrowInBlockDirection(

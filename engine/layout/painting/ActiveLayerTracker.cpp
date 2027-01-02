@@ -293,6 +293,16 @@ void ActiveLayerTracker::NotifyRestyle(nsIFrame* aFrame,
 
 static bool IsPresContextInScriptAnimationCallback(
     nsPresContext* aPresContext) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool inRefresh = aPresContext->RefreshDriver()->IsInRefresh();
+  nsGlobalWindowInner* win =
+      inRefresh ? nullptr
+                : nsGlobalWindowInner::Cast(
+                      aPresContext->Document()->GetInnerWindow());
+  return fb_gfx_aclt4_in_script_anim_cb(
+             inRefresh ? 1 : 0, win ? 1 : 0,
+             win && win->IsRunningTimeout() ? 1 : 0) != 0;
+#else
   if (aPresContext->RefreshDriver()->IsInRefresh()) {
     return true;
   }
@@ -301,6 +311,7 @@ static bool IsPresContextInScriptAnimationCallback(
   nsGlobalWindowInner* win =
       nsGlobalWindowInner::Cast(aPresContext->Document()->GetInnerWindow());
   return win && win->IsRunningTimeout();
+#endif
 }
 
 /* static */
@@ -404,11 +415,23 @@ bool ActiveLayerTracker::IsOpacityAnimated(nsIFrame* aFrame) {
 bool ActiveLayerTracker::IsScaleSubjectToAnimation(nsIFrame* aFrame) {
   // Check whether JavaScript is animating this frame's scale.
   LayerActivity* layerActivity = GetLayerActivity(aFrame);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t count =
+      layerActivity
+          ? static_cast<uint32_t>(
+                layerActivity->mRestyleCounts[LayerActivity::ACTIVITY_SCALE])
+          : 0;
+  const bool scaleActive = layerActivity && count >= 2;
+  return fb_gfx_aclt4_scale_subject_to_anim(
+             layerActivity ? 1 : 0, count,
+             !scaleActive && AnimationUtils::FrameHasAnimatedScale(aFrame) ? 1 : 0) != 0;
+#else
   if (layerActivity &&
       layerActivity->mRestyleCounts[LayerActivity::ACTIVITY_SCALE] >= 2) {
     return true;
   }
   return AnimationUtils::FrameHasAnimatedScale(aFrame);
+#endif
 }
 
 /* static */
