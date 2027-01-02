@@ -30,6 +30,10 @@
 #include "nsIContent.h"        // for nsIContent
 #include "nsINode.h"           // for nsINode
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 
 using namespace dom;
@@ -99,13 +103,47 @@ bool AutoClonedRangeArray::IsEditableRange(const dom::AbstractRange& aRange,
   //       first/last point of non-editable element.
   //       See https://github.com/w3c/editing/issues/283#issuecomment-788654850
   EditorRawDOMPoint atStart(aRange.StartRef());
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool startInContent = atStart.IsInContentNode();
+  const bool startEditable =
+      startInContent &&
+      HTMLEditUtils::IsSimplyEditableNode(*atStart.ContainerAs<nsIContent>());
+  if (!fb_widget_editor_range_start_ok(startInContent ? 1u : 0u,
+                                       startEditable ? 1u : 0u)) {
+    return false;
+  }
+#else
   if (!atStart.IsInContentNode() || !HTMLEditUtils::IsSimplyEditableNode(
                                         *atStart.ContainerAs<nsIContent>())) {
     return false;
   }
+#endif
 
   if (aRange.GetStartContainer() != aRange.GetEndContainer()) {
     EditorRawDOMPoint atEnd(aRange.EndRef());
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool endInContent = atEnd.IsInContentNode();
+    const bool endEditable =
+        endInContent &&
+        HTMLEditUtils::IsSimplyEditableNode(*atEnd.ContainerAs<nsIContent>());
+    if (!fb_widget_editor_range_end_ok(endInContent ? 1u : 0u,
+                                       endEditable ? 1u : 0u)) {
+      return false;
+    }
+
+    // Now, both start and end points are editable, but if they are in
+    // different editing host, we cannot edit the range.
+    const bool sameContainer =
+        atStart.ContainerAs<nsIContent>() == atEnd.ContainerAs<nsIContent>();
+    const bool sameHost =
+        sameContainer ||
+        atStart.ContainerAs<nsIContent>()->GetEditingHost() ==
+            atEnd.ContainerAs<nsIContent>()->GetEditingHost();
+    if (!fb_widget_editor_range_same_host(sameContainer ? 1u : 0u,
+                                          sameHost ? 1u : 0u)) {
+      return false;
+    }
+#else
     if (!atEnd.IsInContentNode() || !HTMLEditUtils::IsSimplyEditableNode(
                                         *atEnd.ContainerAs<nsIContent>())) {
       return false;
@@ -118,6 +156,7 @@ bool AutoClonedRangeArray::IsEditableRange(const dom::AbstractRange& aRange,
             atEnd.ContainerAs<nsIContent>()->GetEditingHost()) {
       return false;
     }
+#endif
   }
 
   // HTMLEditor does not support modifying outside `<body>` element for now.
@@ -130,8 +169,17 @@ bool AutoClonedRangeArray::IsEditableRange(const dom::AbstractRange& aRange,
       return true;
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isContent = commonAncestor && commonAncestor->IsContent();
+  const bool isDesc =
+      isContent && commonAncestor->IsInclusiveDescendantOf(&aEditingHost);
+  return fb_widget_editor_range_ancestor_ok(
+             commonAncestor ? 1u : 0u, isContent ? 1u : 0u, isDesc ? 1u : 0u) !=
+         0u;
+#else
   return commonAncestor && commonAncestor->IsContent() &&
          commonAncestor->IsInclusiveDescendantOf(&aEditingHost);
+#endif
 }
 
 void AutoClonedRangeArray::EnsureOnlyEditableRanges(
@@ -148,10 +196,21 @@ void AutoClonedRangeArray::EnsureOnlyEditableRanges(
         mDirection == eDirNext
             ? nsIContent::FromNode(range->GetStartContainer())
             : nsIContent::FromNode(range->GetEndContainer());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_editor_range_is_inert_anchor(
+            anchorContent ? 1u : 0u,
+            (anchorContent && HTMLEditUtils::ContentIsInert(*anchorContent))
+                ? 1u
+                : 0u)) {
+      mRanges.RemoveElementAt(index);
+      continue;
+    }
+#else
     if (anchorContent && HTMLEditUtils::ContentIsInert(*anchorContent)) {
       mRanges.RemoveElementAt(index);
       continue;
     }
+#endif
     // Additionally, if focus node is inert, the range should be collapsed to
     // anchor node.
     nsIContent* focusContent =

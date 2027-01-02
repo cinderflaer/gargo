@@ -7,6 +7,10 @@
 #include "mozilla/widget/PlatformWidgetTypes.h"
 #include "nsWindow.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 namespace mozilla::widget {
 
 CompositorWidgetParent::CompositorWidgetParent(
@@ -22,11 +26,19 @@ CompositorWidgetParent::CompositorWidgetParent(
 CompositorWidgetParent::~CompositorWidgetParent() = default;
 
 void CompositorWidgetParent::ObserveVsync(VsyncObserver* aObserver) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_gtkcomp_has_observer(aObserver ? 1u : 0u)) {
+    (void)SendObserveVsync();
+  } else {
+    (void)SendUnobserveVsync();
+  }
+#else
   if (aObserver) {
     (void)SendObserveVsync();
   } else {
     (void)SendUnobserveVsync();
   }
+#endif
   mVsyncObserver = aObserver;
 }
 

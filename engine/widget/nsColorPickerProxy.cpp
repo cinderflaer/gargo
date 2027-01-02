@@ -7,6 +7,10 @@
 
 #include "mozilla/dom/BrowserChild.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using namespace mozilla::dom;
 
 NS_IMPL_ISUPPORTS(nsColorPickerProxy, nsIColorPicker)
@@ -18,9 +22,15 @@ nsColorPickerProxy::Init(BrowsingContext* aBrowsingContext,
                          const nsTArray<nsString>& aDefaultColors) {
   BrowserChild* browserChild =
       BrowserChild::GetFrom(aBrowsingContext->GetDocShell());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_cpproxy_has_child(browserChild ? 1u : 0u)) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (!browserChild) {
     return NS_ERROR_FAILURE;
   }
+#endif
 
   browserChild->SendPColorPickerConstructor(this, aBrowsingContext, aTitle,
                                             aInitialColor, aDefaultColors);
@@ -39,9 +49,16 @@ nsColorPickerProxy::Open(
 
 mozilla::ipc::IPCResult nsColorPickerProxy::RecvUpdate(
     const nsAString& aColor) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  nsCOMPtr<nsIColorPickerShownCallback> callback = mCallback;
+  if (fb_widget_cpproxy_has_callback(callback ? 1u : 0u)) {
+    callback->Update(aColor);
+  }
+#else
   if (nsCOMPtr<nsIColorPickerShownCallback> callback = mCallback) {
     callback->Update(aColor);
   }
+#endif
   return IPC_OK();
 }
 

@@ -10,6 +10,10 @@
 #include "mozilla/StaticPrefs_widget.h"
 #include "nsWindow.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 namespace mozilla::widget {
 
 void NativeMenuSupport::CreateNativeMenuBar(nsIWidget* aParent,
@@ -18,8 +22,16 @@ void NativeMenuSupport::CreateNativeMenuBar(nsIWidget* aParent,
                      "Attempting to create native menu bar on wrong thread!");
 
 #ifdef MOZ_ENABLE_DBUS
+#  ifdef MOZ_FIREBLOOD_GECKO
+  const bool prefOn =
+      aMenuBarElement && StaticPrefs::widget_gtk_global_menu_enabled();
+  const bool dbusOk = prefOn && DBusMenuFunctions::Init();
+  if (fb_widget_natmenusup_can_create_bar(aMenuBarElement ? 1u : 0u,
+                                          prefOn ? 1u : 0u, dbusOk ? 1u : 0u)) {
+#  else
   if (aMenuBarElement && StaticPrefs::widget_gtk_global_menu_enabled() &&
       DBusMenuFunctions::Init()) {
+#  endif
     if (auto window = nsWindow::FromWidget(aParent)) {
       window->SetDBusMenuBar(DBusMenuBar::Create(aMenuBarElement));
     }
@@ -35,7 +47,12 @@ already_AddRefed<NativeMenu> NativeMenuSupport::CreateNativePopupMenu(
 bool NativeMenuSupport::ShouldUseNativeAnchoredMenus() { return false; }
 
 bool NativeMenuSupport::ShouldUseNativeContextMenus() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_natmenusup_use_context(NativeMenuGtk::CanUse() ? 1u : 0u) !=
+         0u;
+#else
   return NativeMenuGtk::CanUse();
+#endif
 }
 
 }  // namespace mozilla::widget

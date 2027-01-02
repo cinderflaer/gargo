@@ -9,6 +9,10 @@
 #include "mozilla/widget/PlatformWidgetTypes.h"
 #include "nsWindow.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #ifdef MOZ_X11
 #  include "mozilla/X11Util.h"
 #endif
@@ -99,12 +103,22 @@ void GtkCompositorWidget::NotifyClientSizeChanged(
 
 void GtkCompositorWidget::NotifyFullscreenChanged(bool aIsFullscreen) {
 #ifdef MOZ_WAYLAND
+#  ifdef MOZ_FIREBLOOD_GECKO
+  auto* root = mNativeLayerRoot ? mNativeLayerRoot->AsNativeLayerRootWayland()
+                                : nullptr;
+  if (fb_widget_gtkcomp_fullscreen_target(mNativeLayerRoot ? 1u : 0u,
+                                          root ? 1u : 0u)) {
+    LOG("GtkCompositorWidget::NotifyFullscreenChanged() [%d]", aIsFullscreen);
+    root->NotifyFullscreenChanged(aIsFullscreen);
+  }
+#  else
   if (auto* root = mNativeLayerRoot
                        ? mNativeLayerRoot->AsNativeLayerRootWayland()
                        : nullptr) {
     LOG("GtkCompositorWidget::NotifyFullscreenChanged() [%d]", aIsFullscreen);
     root->NotifyFullscreenChanged(aIsFullscreen);
   }
+#  endif
 #endif
 }
 
@@ -132,18 +146,32 @@ void GtkCompositorWidget::SetEGLNativeWindowSize(
     const LayoutDeviceIntSize& aEGLWindowSize) {
 #if defined(MOZ_WAYLAND)
   // We explicitly need to set EGL window size on Wayland only.
+#  ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_gtkcomp_has_wayland_surface(
+          mWidget ? 1u : 0u,
+          (mWidget && mWidget->GetWaylandSurface()) ? 1u : 0u)) {
+    mWidget->GetWaylandSurface()->ApplyEGLWindowSize(aEGLWindowSize);
+  }
+#  else
   if (mWidget && mWidget->GetWaylandSurface()) {
     mWidget->GetWaylandSurface()->ApplyEGLWindowSize(aEGLWindowSize);
   }
+#  endif
 #endif
 }
 
 LayoutDeviceIntRegion GtkCompositorWidget::GetTransparentRegion() {
   LayoutDeviceIntRegion fullRegion(
       LayoutDeviceIntRect(LayoutDeviceIntPoint(), GetClientSize()));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_gtkcomp_has_widget(mWidget ? 1u : 0u)) {
+    fullRegion.SubOut(mWidget->GetOpaqueRegion());
+  }
+#else
   if (mWidget) {
     fullRegion.SubOut(mWidget->GetOpaqueRegion());
   }
+#endif
   return fullRegion;
 }
 

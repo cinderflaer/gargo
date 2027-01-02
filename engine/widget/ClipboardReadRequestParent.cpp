@@ -12,6 +12,10 @@
 #include "nsThreadManager.h"
 #include "nsWidgetsCID.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using mozilla::dom::ContentParent;
 using mozilla::ipc::IPCResult;
 
@@ -71,7 +75,13 @@ static Result<nsCOMPtr<nsITransferable>, nsresult> CreateTransferable(
 IPCResult ClipboardReadRequestParent::RecvGetData(
     const nsTArray<nsCString>& aFlavors, GetDataResolver&& aResolver) {
   bool valid = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_cliprd_snapshot_ok(
+          NS_SUCCEEDED(mClipboardDataSnapshot->GetValid(&valid)) ? 1u : 0u,
+          valid ? 1u : 0u)) {
+#else
   if (NS_FAILED(mClipboardDataSnapshot->GetValid(&valid)) || !valid) {
+#endif
     (void)PClipboardReadRequestParent::Send__delete__(this);
     aResolver(NS_ERROR_NOT_AVAILABLE);
     return IPC_OK();
@@ -92,8 +102,16 @@ IPCResult ClipboardReadRequestParent::RecvGetData(
                                             manager = mManager](nsresult aRv) {
         if (NS_FAILED(aRv)) {
           bool valid = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_widget_cliprd_should_delete_on_err(
+                  NS_SUCCEEDED(self->mClipboardDataSnapshot->GetValid(&valid))
+                      ? 1u
+                      : 0u,
+                  valid ? 1u : 0u)) {
+#else
           if (NS_FAILED(self->mClipboardDataSnapshot->GetValid(&valid)) ||
               !valid) {
+#endif
             (void)PClipboardReadRequestParent::Send__delete__(self);
           }
           resolver(aRv);
@@ -144,7 +162,13 @@ IPCResult ClipboardReadRequestParent::RecvGetDataSync(
   nsresult rv = mClipboardDataSnapshot->GetDataSync(trans);
   if (NS_FAILED(rv)) {
     *aTransferableDataOrError = rv;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_cliprd_sync_err_delete(
+            NS_SUCCEEDED(mClipboardDataSnapshot->GetValid(&valid)) ? 1u : 0u,
+            valid ? 1u : 0u)) {
+#else
     if (NS_FAILED(mClipboardDataSnapshot->GetValid(&valid)) || !valid) {
+#endif
       destroySoon();
     }
     return IPC_OK();

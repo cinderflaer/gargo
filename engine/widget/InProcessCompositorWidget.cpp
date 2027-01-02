@@ -8,6 +8,10 @@
 #include "mozilla/layers/NativeLayer.h"
 #include "nsIWidget.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace widget {
 
@@ -120,18 +124,32 @@ nsIWidget* InProcessCompositorWidget::RealWidget() { return mWidget; }
 
 void InProcessCompositorWidget::ObserveVsync(VsyncObserver* aObserver) {
   CheckWidgetSanity();
+#ifdef MOZ_FIREBLOOD_GECKO
+  RefPtr<CompositorVsyncDispatcher> cvd =
+      mWidget->GetCompositorVsyncDispatcher();
+  if (fb_widget_inproc_has_cvd(cvd ? 1u : 0u)) {
+    cvd->SetCompositorVsyncObserver(aObserver);
+  }
+#else
   if (RefPtr<CompositorVsyncDispatcher> cvd =
           mWidget->GetCompositorVsyncDispatcher()) {
     cvd->SetCompositorVsyncObserver(aObserver);
   }
+#endif
 }
 
 const char* InProcessCompositorWidget::CANARY_VALUE =
     reinterpret_cast<char*>(0x1a1a1a1a);
 
 void InProcessCompositorWidget::CheckWidgetSanity() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_RELEASE_ASSERT(
+      fb_widget_inproc_sanity_ok(mWidgetSanity == mWidget ? 1u : 0u,
+                                 mCanary == CANARY_VALUE ? 1u : 0u) != 0u);
+#else
   MOZ_RELEASE_ASSERT(mWidgetSanity == mWidget);
   MOZ_RELEASE_ASSERT(mCanary == CANARY_VALUE);
+#endif
 }
 
 }  // namespace widget

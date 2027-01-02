@@ -11,6 +11,10 @@
 #include "mozilla/net/CookieJarSettings.h"
 #include "nsITransferable.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 
 NS_IMPL_ISUPPORTS(ClipboardWriteRequestChild, nsIAsyncSetClipboardData)
@@ -22,9 +26,15 @@ ClipboardWriteRequestChild::SetData(nsITransferable* aTransferable,
   // Callback should be notified if actor is destroyed.
   MOZ_ASSERT_IF(!CanSend(), !mIsValid && !mCallback);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_clipwr_can_set(mIsValid ? 1u : 0u)) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (!mIsValid) {
     return NS_ERROR_FAILURE;
   }
+#endif
 
 #if defined(ACCESSIBILITY) && defined(XP_WIN)
   a11y::Compatibility::SuppressA11yForClipboardCopy();
@@ -42,9 +52,16 @@ NS_IMETHODIMP ClipboardWriteRequestChild::Abort(nsresult aReason) {
   // Callback should be notified if actor is destroyed.
   MOZ_ASSERT_IF(!CanSend(), !mIsValid && !mCallback);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_clipwr_can_abort(mIsValid ? 1u : 0u,
+                                  NS_FAILED(aReason) ? 1u : 0u)) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (!mIsValid || !NS_FAILED(aReason)) {
     return NS_ERROR_FAILURE;
   }
+#endif
 
   // Need to notify callback first to propagate reason properly.
   MaybeNotifyCallback(aReason);
@@ -63,10 +80,17 @@ void ClipboardWriteRequestChild::ActorDestroy(ActorDestroyReason aReason) {
 
 void ClipboardWriteRequestChild::MaybeNotifyCallback(nsresult aResult) {
   mIsValid = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  nsCOMPtr<nsIAsyncClipboardRequestCallback> callback = mCallback.forget();
+  if (fb_widget_clipwr_has_callback(callback ? 1u : 0u)) {
+    callback->OnComplete(aResult);
+  }
+#else
   if (nsCOMPtr<nsIAsyncClipboardRequestCallback> callback =
           mCallback.forget()) {
     callback->OnComplete(aResult);
   }
+#endif
 }
 
 }  // namespace mozilla

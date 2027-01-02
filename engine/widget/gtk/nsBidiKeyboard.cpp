@@ -9,6 +9,10 @@
 #include "nsIWidget.h"
 #include "prlink.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 NS_IMPL_ISUPPORTS(nsBidiKeyboard, nsIBidiKeyboard)
 
 nsBidiKeyboard::nsBidiKeyboard() { Reset(); }
@@ -23,7 +27,15 @@ nsBidiKeyboard::Reset() {
   if (!display) return NS_OK;
 
   GdkKeymap* keymap = gdk_keymap_get_for_display(display);
+#ifdef MOZ_FIREBLOOD_GECKO
+  mHaveBidiKeyboards = fb_widget_bidi_have_layouts(
+                           keymap ? 1u : 0u,
+                           (keymap && gdk_keymap_have_bidi_layouts(keymap))
+                               ? 1u
+                               : 0u) != 0u;
+#else
   mHaveBidiKeyboards = keymap && gdk_keymap_have_bidi_layouts(keymap);
+#endif
   return NS_OK;
 }
 
@@ -31,10 +43,22 @@ nsBidiKeyboard::~nsBidiKeyboard() = default;
 
 NS_IMETHODIMP
 nsBidiKeyboard::IsLangRTL(bool* aIsRTL) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_bidi_can_query_rtl(mHaveBidiKeyboards ? 1u : 0u)) {
+    return NS_ERROR_FAILURE;
+  }
+
+  *aIsRTL = fb_widget_bidi_is_rtl(
+                (gdk_keymap_get_direction(gdk_keymap_get_default()) ==
+                 PANGO_DIRECTION_RTL)
+                    ? 1u
+                    : 0u) != 0u;
+#else
   if (!mHaveBidiKeyboards) return NS_ERROR_FAILURE;
 
   *aIsRTL = (gdk_keymap_get_direction(gdk_keymap_get_default()) ==
              PANGO_DIRECTION_RTL);
+#endif
 
   return NS_OK;
 }

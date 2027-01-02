@@ -18,6 +18,10 @@
 #include "nsIFile.h"
 #include "nsSimpleEnumerator.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using namespace mozilla::dom;
 
 NS_IMPL_ISUPPORTS(nsFilePickerProxy, nsIFilePicker)
@@ -131,6 +135,15 @@ nsFilePickerProxy::Open(nsIFilePickerShownCallback* aCallback) {
   mCallback = aCallback;
 
   nsString displayDirectory;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_fpproxy_has_dir(mDisplayDirectory ? 1u : 0u)) {
+    mDisplayDirectory->GetPath(displayDirectory);
+  }
+
+  if (!fb_widget_fpproxy_can_open(mIPCActive ? 1u : 0u)) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (mDisplayDirectory) {
     mDisplayDirectory->GetPath(displayDirectory);
   }
@@ -138,6 +151,7 @@ nsFilePickerProxy::Open(nsIFilePickerShownCallback* aCallback) {
   if (!mIPCActive) {
     return NS_ERROR_FAILURE;
   }
+#endif
 
   SendOpen(mSelectedType, mAddToRecentDocs, mDefault, mDefaultExtension,
            mFilters, mFilterNames, mRawFilters, displayDirectory,
