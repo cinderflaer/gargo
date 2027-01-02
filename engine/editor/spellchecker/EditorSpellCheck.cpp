@@ -785,7 +785,13 @@ EditorSpellCheck::SetCurrentDictionaries(
 
 NS_IMETHODIMP
 EditorSpellCheck::UninitSpellChecker() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_esc_no_sc_uninit(mSpellChecker ? 1 : 0) != 0) {
+    return NS_ERROR_NOT_INITIALIZED;
+  }
+#else
   NS_ENSURE_TRUE(mSpellChecker, NS_ERROR_NOT_INITIALIZED);
+#endif
 
   // Cleanup - kill the spell checker
   DeleteSuggestedWordList();
@@ -809,7 +815,11 @@ nsresult EditorSpellCheck::DeleteSuggestedWordList() {
 NS_IMETHODIMP
 EditorSpellCheck::UpdateCurrentDictionary(
     nsIEditorSpellCheckCallback* aCallback) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_esc_no_sc_update(mSpellChecker ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!mSpellChecker)) {
+#endif
     return NS_ERROR_NOT_INITIALIZED;
   }
 
@@ -820,23 +830,39 @@ EditorSpellCheck::UpdateCurrentDictionary(
   // Get language with html5 algorithm
   const RefPtr<Element> rootEditableElement =
       [](const EditorBase& aEditorBase) -> Element* {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_esc_not_html_ed(aEditorBase.IsHTMLEditor() ? 1 : 0) != 0) {
+#else
     if (!aEditorBase.IsHTMLEditor()) {
+#endif
       return aEditorBase.GetRoot();
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_esc_is_mail_ed(aEditorBase.IsMailEditor() ? 1 : 0) != 0) {
+#else
     if (aEditorBase.IsMailEditor()) {
+#endif
       // Shouldn't run spellcheck in a mail editor without focus
       // (bug 1507543)
       // XXX Why doesn't here use the document of the editor directly?
       Element* const editingHost =
           aEditorBase.AsHTMLEditor()->ComputeEditingHost();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_esc_no_edit_host(editingHost ? 1 : 0) != 0) {
+#else
       if (!editingHost) {
+#endif
         return nullptr;
       }
       // Try to get topmost document's document element for embedded mail
       // editor (bug 967494)
       Document* parentDoc =
           editingHost->OwnerDoc()->GetInProcessParentDocument();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_esc_no_parent_doc(parentDoc ? 1 : 0) != 0) {
+#else
       if (!parentDoc) {
+#endif
         return editingHost;
       }
       return parentDoc->GetDocumentElement();
@@ -844,7 +870,11 @@ EditorSpellCheck::UpdateCurrentDictionary(
     return aEditorBase.AsHTMLEditor()->GetFocusedElement();
   }(*mEditor);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_esc_no_root_elem(rootEditableElement ? 1 : 0) != 0) {
+#else
   if (!rootEditableElement) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -893,7 +923,11 @@ bool EditorSpellCheck::BuildDictionaryList(const nsACString& aDictName,
                                                eIgnoreCase);
         break;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_esc_is_matched_eq(equals ? 1 : 0) != 0) {
+#else
     if (equals) {
+#endif
       // Avoid adding duplicates to aOutList.
       if (aOutList.IndexOf(dictStr) == nsTArray<nsCString>::NoIndex) {
         aOutList.AppendElement(dictStr);
@@ -915,11 +949,20 @@ nsresult EditorSpellCheck::DictionaryFetched(DictionaryFetcher* aFetcher) {
 
   BeginUpdateDictionary();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_esc_stale_fetcher(aFetcher->mGroup, mDictionaryFetcherGroup) !=
+      0) {
+#else
   if (aFetcher->mGroup < mDictionaryFetcherGroup) {
+#endif
     // SetCurrentDictionary was called after the fetch started.  Don't overwrite
     // that dictionary with the fetched one.
     EndUpdateDictionary();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_esc_has_fetcher_cb(aFetcher->mCallback ? 1 : 0) != 0) {
+#else
     if (aFetcher->mCallback) {
+#endif
       aFetcher->mCallback->EditorSpellCheckDone();
     }
     return NS_OK;
@@ -963,7 +1006,11 @@ nsresult EditorSpellCheck::DictionaryFetched(DictionaryFetcher* aFetcher) {
   MOZ_LOG(sEditorSpellChecker, LogLevel::Debug,
           ("%s, mPreferredLangs (element) \"%s\"", __FUNCTION__,
            contentLangs.get()));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_esc_has_content_lang(contentLangs.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (!contentLangs.IsEmpty()) {
+#endif
     mPreferredLangs.AppendElement(contentLangs);
   } else {
     // If no luck, try the "Content-Language" header.
@@ -1016,7 +1063,13 @@ nsresult EditorSpellCheck::DictionaryFetched(DictionaryFetcher* aFetcher) {
                 }
               },
               [self, fetcher](nsresult aError) {
+#ifdef MOZ_FIREBLOOD_GECKO
+                if (fb_widget_esc_is_abort_err(
+                        static_cast<uint32_t>(aError),
+                        static_cast<uint32_t>(NS_ERROR_ABORT)) != 0) {
+#else
                 if (aError == NS_ERROR_ABORT) {
+#endif
                   return;
                 }
                 // May be dictionary was uninstalled ?
@@ -1107,14 +1160,22 @@ void EditorSpellCheck::SetFallbackDictionary(DictionaryFetcher* aFetcher) {
           }
         }
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_esc_did_append_dict(didAppend ? 1 : 0) != 0) {
+#else
       if (didAppend) {
+#endif
         continue;
       }
 
       // Use the application locale dictionary when the required language
       // equals applocation locale language.
       LocaleService::GetInstance()->GetAppLocale(appLocaleStr);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_esc_has_app_locale(appLocaleStr.IsEmpty() ? 1 : 0) != 0) {
+#else
       if (!appLocaleStr.IsEmpty()) {
+#endif
         mozilla::intl::Locale appLoc;
         auto result =
             mozilla::intl::LocaleParser::TryParse(appLocaleStr, appLoc);
@@ -1131,7 +1192,11 @@ void EditorSpellCheck::SetFallbackDictionary(DictionaryFetcher* aFetcher) {
       // system locale language.
       nsAutoCString sysLocaleStr;
       OSPreferences::GetInstance()->GetSystemLocale(sysLocaleStr);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_esc_has_sys_locale(sysLocaleStr.IsEmpty() ? 1 : 0) != 0) {
+#else
       if (!sysLocaleStr.IsEmpty()) {
+#endif
         mozilla::intl::Locale sysLoc;
         auto result =
             mozilla::intl::LocaleParser::TryParse(sysLocaleStr, sysLoc);
@@ -1157,7 +1222,11 @@ void EditorSpellCheck::SetFallbackDictionary(DictionaryFetcher* aFetcher) {
   RefPtr<DictionaryFetcher> fetcher = aFetcher;
   RefPtr<GenericPromise> promise;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_esc_has_try_dict(tryDictList.IsEmpty() ? 1 : 0) == 0) {
+#else
   if (tryDictList.IsEmpty()) {
+#endif
     // Proceed to priority 3 if the list of dictionaries is empty.
     promise = GenericPromise::CreateAndReject(NS_ERROR_INVALID_ARG, __func__);
   } else {

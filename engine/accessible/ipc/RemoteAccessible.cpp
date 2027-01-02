@@ -1550,7 +1550,11 @@ Relation RemoteAccessible::RelationByType(RelationType aType) const {
     Value(href);
     int32_t i = href.FindChar('#');
     int32_t len = static_cast<int32_t>(href.Length());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_racc_has_hash(i, len) != 0) {
+#else
     if (i != -1 && i < (len - 1)) {
+#endif
       nsDependentSubstring anchorName = Substring(href, i + 1, len);
       MustPruneSameDocRule rule;
       Accessible* nameMatch = nullptr;
@@ -1582,7 +1586,13 @@ Relation RemoteAccessible::RelationByType(RelationType aType) const {
   // Handle ARIA tree, treegrid parent/child relations. Each of these cases
   // relies on cached group info. To find the parent of an accessible, use the
   // unified conceptual parent.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_is_rel_child_of(
+          static_cast<uint32_t>(aType),
+          static_cast<uint32_t>(RelationType::NODE_CHILD_OF)) != 0) {
+#else
   if (aType == RelationType::NODE_CHILD_OF) {
+#endif
     const nsRoleMapEntry* roleMapEntry = ARIARoleMap();
     if (roleMapEntry && (roleMapEntry->role == roles::OUTLINEITEM ||
                          roleMapEntry->role == roles::LISTITEM ||
@@ -1596,7 +1606,13 @@ Relation RemoteAccessible::RelationByType(RelationType aType) const {
   }
 
   // To find the children of a parent, provide an iterator through its items.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_is_rel_parent_of(
+          static_cast<uint32_t>(aType),
+          static_cast<uint32_t>(RelationType::NODE_PARENT_OF)) != 0) {
+#else
   if (aType == RelationType::NODE_PARENT_OF) {
+#endif
     const nsRoleMapEntry* roleMapEntry = ARIARoleMap();
     if (roleMapEntry && (roleMapEntry->role == roles::OUTLINEITEM ||
                          roleMapEntry->role == roles::LISTITEM ||
@@ -1609,12 +1625,22 @@ Relation RemoteAccessible::RelationByType(RelationType aType) const {
     return Relation();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_is_rel_member_of(
+          static_cast<uint32_t>(aType),
+          static_cast<uint32_t>(RelationType::MEMBER_OF)) != 0) {
+#else
   if (aType == RelationType::MEMBER_OF) {
+#endif
     Relation rel = Relation();
     // HTML radio buttons with cached names should be grouped.
     if (IsHTMLRadioButton()) {
       nsString name = GetCachedHTMLNameAttribute();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_racc_is_name_empty(name.IsEmpty() ? 1 : 0) != 0) {
+#else
       if (name.IsEmpty()) {
+#endif
         return rel;
       }
 
@@ -1622,14 +1648,22 @@ Relation RemoteAccessible::RelationByType(RelationType aType) const {
       while (ancestor && ancestor->Role() != roles::FORM && ancestor != mDoc) {
         ancestor = ancestor->RemoteParent();
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_racc_has_ancestor(ancestor ? 1 : 0) != 0) {
+#else
       if (ancestor) {
+#endif
         // Sometimes we end up with an unparented acc here, potentially
         // because the acc is being moved. See bug 1807639.
         // Pivot expects to be created with a non-null mRoot.
         Pivot p = Pivot(ancestor);
         PivotRadioNameRule rule(name);
         Accessible* match = p.Next(ancestor, rule);
+#ifdef MOZ_FIREBLOOD_GECKO
+        while (fb_widget_racc_is_rel_match(match ? 1 : 0) != 0) {
+#else
         while (match) {
+#endif
           rel.AppendTarget(match->AsRemote());
           match = p.Next(match, rule);
         }
@@ -1672,9 +1706,19 @@ Relation RemoteAccessible::RelationByType(RelationType aType) const {
     return rel;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_is_rel_errmsg(
+          static_cast<uint32_t>(aType),
+          static_cast<uint32_t>(RelationType::ERRORMSG)) != 0) {
+    if (auto rawState = mCachedFields->GetAttribute<uint64_t>(CacheKey::State);
+        fb_widget_racc_is_rel_invalid(rawState ? 1 : 0,
+                                      rawState ? *rawState : 0,
+                                      states::INVALID) != 0) {
+#else
   if (aType == RelationType::ERRORMSG) {
     if (auto rawState = mCachedFields->GetAttribute<uint64_t>(CacheKey::State);
         !rawState || !(*rawState & states::INVALID)) {
+#endif
       return rel;
     }
   }
@@ -1683,8 +1727,15 @@ Relation RemoteAccessible::RelationByType(RelationType aType) const {
       [](const RemoteAccessible* aAcc,
          RelationType aRelType) -> Maybe<const nsTArray<uint64_t>&> {
     for (const auto& data : kRelationTypeAtoms) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_racc_rel_mismatch(
+              data.mType == aRelType ? 1 : 0, data.mValidTag ? 1 : 0,
+              (data.mValidTag && aAcc->TagName() == data.mValidTag) ? 1 : 0) !=
+          0) {
+#else
       if (data.mType != aRelType ||
           (data.mValidTag && aAcc->TagName() != data.mValidTag)) {
+#endif
         continue;
       }
 
@@ -1707,7 +1758,12 @@ Relation RemoteAccessible::RelationByType(RelationType aType) const {
               CacheKey::PopoverInvokerIsDetails);
           bool isDetailsValue = isDetails.isSome() && *isDetails;
           bool wantDetails = aRelType == RelationType::DETAILS;
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_widget_racc_want_details_mismatch(isDetailsValue ? 1 : 0,
+                                                   wantDetails ? 1 : 0) != 0) {
+#else
           if (isDetailsValue != wantDetails) {
+#endif
             continue;
           }
         }
@@ -1721,7 +1777,12 @@ Relation RemoteAccessible::RelationByType(RelationType aType) const {
     return Nothing();
   };
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (auto maybeIds = GetDirectRelationFromCache(this, aType);
+      fb_widget_racc_has_direct_ids(maybeIds ? 1 : 0) != 0) {
+#else
   if (auto maybeIds = GetDirectRelationFromCache(this, aType)) {
+#endif
     rel.AppendIter(new RemoteAccIterator(*maybeIds, Document()));
   }
 
@@ -1770,9 +1831,19 @@ Relation RemoteAccessible::RelationByType(RelationType aType) const {
   // the cached relations need to take precedence. For example, a <figure> with
   // both aria-labelledby and a <figcaption> must return two LABELLED_BY
   // targets: the aria-labelledby and then the <figcaption>.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_is_rel_labelled_by(
+          static_cast<uint32_t>(aType),
+          static_cast<uint32_t>(RelationType::LABELLED_BY)) != 0) {
+    rel.AppendIter(new ArrayAccIterator(LegendsOrCaptions()));
+  } else if (fb_widget_racc_is_rel_label_for(
+                 static_cast<uint32_t>(aType),
+                 static_cast<uint32_t>(RelationType::LABEL_FOR)) != 0) {
+#else
   if (aType == RelationType::LABELLED_BY) {
     rel.AppendIter(new ArrayAccIterator(LegendsOrCaptions()));
   } else if (aType == RelationType::LABEL_FOR) {
+#endif
     if (RemoteAccessible* labelTarget = LegendOrCaptionFor()) {
       rel.AppendTarget(labelTarget);
     }
@@ -1846,11 +1917,19 @@ void RemoteAccessible::AppendTextTo(nsAString& aText, uint32_t aStartOffset,
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_text_no_slice(aStartOffset, aLength) != 0) {
+#else
   if (aStartOffset != 0 || aLength == 0) {
+#endif
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_is_html_br(IsHTMLBr() ? 1 : 0) != 0) {
+#else
   if (IsHTMLBr()) {
+#endif
     aText += kForcedNewLineChar;
   } else if (RemoteParent() && nsAccUtils::MustPrune(RemoteParent())) {
     // Expose the embedded object accessible as imaginary embedded object
@@ -1863,7 +1942,12 @@ void RemoteAccessible::AppendTextTo(nsAString& aText, uint32_t aStartOffset,
 }
 
 nsTArray<bool> RemoteAccessible::PreProcessRelations(AccAttributes* aFields) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_rel_domain_off(
+          mDoc->DomainsAreActive(CacheDomain::Relations) ? 1 : 0) != 0) {
+#else
   if (!mDoc->DomainsAreActive(CacheDomain::Relations)) {
+#endif
     return {};
   }
   nsTArray<bool> updateTracker(std::size(kRelationTypeAtoms));
@@ -1894,8 +1978,15 @@ nsTArray<bool> RemoteAccessible::PreProcessRelations(AccAttributes* aFields) {
     nsStaticAtom* const relAtom = data.mAtom;
     auto newRelationTargets =
         aFields->GetAttribute<nsTArray<uint64_t>>(relAtom);
+#ifdef MOZ_FIREBLOOD_GECKO
+    bool shouldAddNewImplicitRels =
+        fb_widget_racc_should_add_rels(
+            newRelationTargets ? 1 : 0,
+            newRelationTargets ? newRelationTargets->Length() : 0) != 0;
+#else
     bool shouldAddNewImplicitRels =
         newRelationTargets && newRelationTargets->Length();
+#endif
 
     // Remove existing implicit relations if we need to perform an update, or
     // if we've received a DeleteEntry(). Only do this if mCachedFields is
@@ -1964,7 +2055,11 @@ void RemoteAccessible::PostProcessRelations(const nsTArray<bool>& aToUpdate) {
 
 void RemoteAccessible::PruneRelationsOnShutdown() {
   auto reverseRels = mDoc->mReverseRelations.Lookup(ID());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_no_rev_rels(reverseRels ? 1 : 0) != 0) {
+#else
   if (!reverseRels) {
+#endif
     return;
   }
   for (auto const& data : kRelationTypeAtoms) {
@@ -1977,7 +2072,11 @@ void RemoteAccessible::PruneRelationsOnShutdown() {
       // For each target, retrieve its corresponding forward relation target
       // list
       RemoteAccessible* affectedAcc = mDoc->GetAccessible(id);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_racc_no_affected(affectedAcc ? 1 : 0) != 0) {
+#else
       if (!affectedAcc) {
+#endif
         // It's possible the affect acc also shut down, in which case
         // we don't have anything to update.
         continue;
@@ -1986,7 +2085,11 @@ void RemoteAccessible::PruneRelationsOnShutdown() {
               affectedAcc->mCachedFields
                   ->GetMutableAttribute<nsTArray<uint64_t>>(data.mAtom)) {
         forwardTargetList->RemoveElement(ID());
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_racc_empty_fwd_list(forwardTargetList->Length()) != 0) {
+#else
         if (!forwardTargetList->Length()) {
+#endif
           // The ID we removed was the only thing in the list, so remove the
           // entry from the cache entirely -- don't leave an empty array.
           affectedAcc->mCachedFields->Remove(data.mAtom);
@@ -2003,12 +2106,20 @@ uint32_t RemoteAccessible::GetCachedTextLength() {
     return 0;
   }
   MOZ_ASSERT(!HasChildren());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_no_text_fields(mCachedFields ? 1 : 0) != 0) {
+#else
   if (!mCachedFields) {
+#endif
     return 0;
   }
   VERIFY_CACHE(CacheDomain::Text);
   auto text = mCachedFields->GetAttribute<nsString>(CacheKey::Text);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_no_text_attr(text ? 1 : 0) != 0) {
+#else
   if (!text) {
+#endif
     return 0;
   }
   return text->Length();
@@ -2040,7 +2151,12 @@ nsRect RemoteAccessible::GetCachedCharRect(int32_t aOffset) {
               CacheKey::TextBounds)) {
     const nsTArray<int32_t>& charData = *maybeCharData;
     const int32_t index = aOffset * kNumbersInRect;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_racc_char_idx_in_bounds(
+            index, static_cast<int32_t>(charData.Length())) != 0) {
+#else
     if (index < static_cast<int32_t>(charData.Length())) {
+#endif
       return nsRect(charData[index], charData[index + 1], charData[index + 2],
                     charData[index + 3]);
     }
