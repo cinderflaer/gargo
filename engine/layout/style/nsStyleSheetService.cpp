@@ -24,6 +24,9 @@
 #include "nsLayoutStatics.h"
 #include "nsLayoutUtils.h"
 #include "nsNetUtil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -170,6 +173,15 @@ nsresult nsStyleSheetService::LoadAndRegisterSheetInternal(
 NS_IMETHODIMP
 nsStyleSheetService::SheetRegistered(nsIURI* sheetURI, uint32_t aSheetType,
                                      bool* _retval) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ENSURE_ARG(fb_gfx_ssss_is_valid_type(aSheetType, AGENT_SHEET, USER_SHEET,
+                                          AUTHOR_SHEET) != 0);
+  NS_ENSURE_ARG_POINTER(sheetURI);
+  MOZ_ASSERT(_retval, "Null out param");
+
+  // Check to see if we have the sheet.
+  *_retval = fb_gfx_ssss_is_found(FindSheetByURI(aSheetType, sheetURI)) != 0;
+#else
   NS_ENSURE_ARG(aSheetType == AGENT_SHEET || aSheetType == USER_SHEET ||
                 aSheetType == AUTHOR_SHEET);
   NS_ENSURE_ARG_POINTER(sheetURI);
@@ -177,6 +189,7 @@ nsStyleSheetService::SheetRegistered(nsIURI* sheetURI, uint32_t aSheetType,
 
   // Check to see if we have the sheet.
   *_retval = FindSheetByURI(aSheetType, sheetURI) >= 0;
+#endif
   return NS_OK;
 }
 
@@ -224,6 +237,15 @@ nsStyleSheetService::PreloadSheetAsync(nsIURI* aSheetURI, uint32_t aSheetType,
 
 NS_IMETHODIMP
 nsStyleSheetService::UnregisterSheet(nsIURI* aSheetURI, uint32_t aSheetType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ENSURE_ARG(fb_gfx_ssss_is_valid_type(aSheetType, AGENT_SHEET, USER_SHEET,
+                                          AUTHOR_SHEET) != 0);
+  NS_ENSURE_ARG_POINTER(aSheetURI);
+
+  RefPtr<StyleSheet> sheet;
+  int32_t foundIndex = FindSheetByURI(aSheetType, aSheetURI);
+  if (fb_gfx_ssss_is_found(foundIndex) != 0) {
+#else
   NS_ENSURE_ARG(aSheetType == AGENT_SHEET || aSheetType == USER_SHEET ||
                 aSheetType == AUTHOR_SHEET);
   NS_ENSURE_ARG_POINTER(aSheetURI);
@@ -231,6 +253,7 @@ nsStyleSheetService::UnregisterSheet(nsIURI* aSheetURI, uint32_t aSheetType) {
   RefPtr<StyleSheet> sheet;
   int32_t foundIndex = FindSheetByURI(aSheetType, aSheetURI);
   if (foundIndex >= 0) {
+#endif
     sheet = mSheets[aSheetType][foundIndex];
     mSheets[aSheetType].RemoveElementAt(foundIndex);
   }

@@ -12,6 +12,9 @@
 #include "nsIContentInlines.h"
 #include "nsIFrame.h"
 #include "nsQuoteList.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -24,7 +27,12 @@ nsGenConNode* ContainStyleScope::GetPrecedingElementInGenConList(
                /* aCommonAncestor = */ nullptr, &cache) >= 0;
   };
   auto* last = aList->GetLast();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cssm_should_use_root(last ? 1 : 0,
+                                  (last && IsAfter(last)) ? 1 : 0) != 0) {
+#else
   if (!last || IsAfter(last)) {
+#endif
     return last;
   }
   return aList->BinarySearch(IsAfter)->getPrevious();
@@ -48,6 +56,16 @@ ContainStyleScope& ContainStyleScopeManager::GetOrCreateScopeForContent(
     nsIContent* aContent) {
   for (; aContent; aContent = aContent->GetFlattenedTreeParent()) {
     auto* element = dom::Element::FromNode(*aContent);
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool isDispContents = element && element->IsDisplayContents();
+    const auto* style = (element && !isDispContents)
+                            ? Servo_Element_GetMaybeOutOfDateStyle(element)
+                            : nullptr;
+    if (fb_gfx_cssm_skip_node(element ? 1 : 0, isDispContents ? 1 : 0,
+                              style ? 1 : 0) != 0) {
+      continue;
+    }
+#else
     if (!element) {
       continue;
     }
@@ -62,6 +80,7 @@ ContainStyleScope& ContainStyleScopeManager::GetOrCreateScopeForContent(
     if (!style) {
       continue;
     }
+#endif
 
     if (!style->SelfOrAncestorHasContainStyle()) {
       return GetRootScope();

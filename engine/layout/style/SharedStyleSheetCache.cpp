@@ -13,6 +13,9 @@
 #include "mozilla/dom/Document.h"
 #include "nsContentUtils.h"
 #include "nsXULPrototypeCache.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 extern mozilla::LazyLogModule sCssLoaderLog;
 
@@ -94,6 +97,14 @@ void SharedStyleSheetCache::InsertIfNeeded(css::SheetLoadData& aData) {
   // If we ever start doing this for failed loads, we'll need to adjust the
   // PostLoadEvent code that thinks anything already complete must have loaded
   // succesfully.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sssc_can_insert(aData.mLoadFailed ? 1 : 0,
+                             aData.mSheetAlreadyComplete ? 1 : 0,
+                             aData.mURI ? 1 : 0) == 0) {
+    LOG("  Skipping shared cache insert");
+    return;
+  }
+#else
   if (aData.mLoadFailed) {
     LOG("  Load failed, bailing");
     return;
@@ -113,6 +124,7 @@ void SharedStyleSheetCache::InsertIfNeeded(css::SheetLoadData& aData) {
     // Constructable sheets are not worth caching, they're always unique.
     return;
   }
+#endif
 
   LOG("  Putting style sheet in shared cache: %s",
       aData.mURI->GetSpecOrDefault().get());
@@ -150,6 +162,14 @@ void SharedStyleSheetCache::LoadCompletedInternal(
                  "should not get a forced unique inner during parsing");
       // Insert the sheet into the tree now the sheet has loaded, but only if
       // the sheet is still relevant, and if this is a top-level sheet.
+#ifdef MOZ_FIREBLOOD_GECKO
+      const bool needInsertIntoTree =
+          fb_gfx_sssc_need_tree_insert(
+              data->mLoader->GetDocument() ? 1 : 0, data->IsPreload() ? 1 : 0,
+              data->mSheet->IsConstructed() ? 1 : 0,
+              data->mIsChildSheet ? 1 : 0, data->mHadOwnerNode ? 1 : 0,
+              data->mSheet->GetOwnerNode() ? 1 : 0) != 0;
+#else
       const bool needInsertIntoTree = [&] {
         if (!data->mLoader->GetDocument()) {
           // Not a document load, nothing to do.
@@ -175,6 +195,7 @@ void SharedStyleSheetCache::LoadCompletedInternal(
         }
         return true;
       }();
+#endif
 
       if (needInsertIntoTree) {
         data->mLoader->InsertSheetInTree(*data->mSheet);
@@ -197,8 +218,15 @@ void SharedStyleSheetCache::LoadCompletedInternal(
     // completes the parent too.  Note that the parent _can_ still be
     // being parsed (eg if the child (us) failed to open the channel
     // or some such).
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (data->mParentData &&
+        fb_gfx_sssc_parent_ready(--(data->mParentData->mPendingChildren),
+                                 data->mParentData->mIsBeingParsed ? 1 : 0) !=
+            0) {
+#else
     if (data->mParentData && --(data->mParentData->mPendingChildren) == 0 &&
         !data->mParentData->mIsBeingParsed) {
+#endif
       LoadCompletedInternal(aCache, *data->mParentData, aDatasToNotify);
     }
 

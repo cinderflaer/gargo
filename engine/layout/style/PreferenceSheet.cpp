@@ -17,6 +17,9 @@
 #include "mozilla/dom/Document.h"
 #include "mozilla/glean/AccessibleMetrics.h"
 #include "nsContentUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -49,6 +52,18 @@ static void GetColor(const char* aPrefName, ColorScheme aColorScheme,
 }
 
 auto PreferenceSheet::PrefsKindFor(const Document& aDoc) -> PrefsKind {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t kind = fb_gfx_prefsh_chrome_kind(
+      aDoc.IsInChromeDocShell() ? 1 : 0, aDoc.IsBeingUsedAsImage() ? 1 : 0,
+      aDoc.ChromeRulesEnabled() ? 1 : 0, aDoc.IsStaticDocument() ? 1 : 0);
+  if (kind == 1) {
+    return PrefsKind::Chrome;
+  }
+  if (kind == 2) {
+    return PrefsKind::Print;
+  }
+  return PrefsKind::Content;
+#else
   if (aDoc.IsInChromeDocShell()) {
     return PrefsKind::Chrome;
   }
@@ -62,6 +77,7 @@ auto PreferenceSheet::PrefsKindFor(const Document& aDoc) -> PrefsKind {
   }
 
   return PrefsKind::Content;
+#endif
 }
 
 static bool UseStandinsForNativeColors() {
@@ -87,7 +103,14 @@ void PreferenceSheet::Prefs::LoadColors(bool aIsLight) {
   const auto scheme = aIsLight ? ColorScheme::Light : ColorScheme::Dark;
   using ColorID = LookAndFeel::ColorID;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t colorMode = fb_gfx_prefsh_color_mode(
+      mIsChrome ? 1 : 0, mUseDocumentColors ? 1 : 0, mUseStandins ? 1 : 0,
+      mUsePrefColors ? 1 : 0);
+  if (colorMode == 1) {
+#else
   if (!mIsChrome && (mUseDocumentColors || mUseStandins)) {
+#endif
     // Tab content not in HCM, or we need to use standins.
     auto GetStandinColor = [&scheme](ColorID aColorID, nscolor& aColor) {
       aColor = LookAndFeel::Color(aColorID, scheme,
@@ -99,7 +122,11 @@ void PreferenceSheet::Prefs::LoadColors(bool aIsLight) {
     GetStandinColor(ColorID::Linktext, colors.mLink);
     GetStandinColor(ColorID::Visitedtext, colors.mVisitedLink);
     GetStandinColor(ColorID::Activetext, colors.mActiveLink);
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (colorMode == 2) {
+#else
   } else if (!mIsChrome && mUsePrefColors) {
+#endif
     // Tab content with explicit browser HCM, use our prefs for colors.
     GetColor("browser.display.background_color", scheme,
              colors.mDefaultBackground);
@@ -128,7 +155,12 @@ void PreferenceSheet::Prefs::LoadColors(bool aIsLight) {
 
 auto PreferenceSheet::ColorSchemeSettingForChrome()
     -> ChromeColorSchemeSetting {
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (
+      fb_gfx_prefsh_override_scheme(StaticPrefs::browser_theme_toolbar_theme())) {
+#else
   switch (StaticPrefs::browser_theme_toolbar_theme()) {
+#endif
     case 0:  // Dark
       return ChromeColorSchemeSetting::Dark;
     case 1:  // Light
@@ -182,7 +214,13 @@ void PreferenceSheet::Prefs::Load(bool aIsChrome) {
 
   // When forcing the pref colors, we need to forcibly use the light color-set,
   // as those are the colors exposed to the user in the colors dialog.
+#ifdef MOZ_FIREBLOOD_GECKO
+  mMustUseLightColorSet = fb_gfx_prefsh_must_light_set(
+                              mUsePrefColors ? 1 : 0,
+                              mUseDocumentColors ? 1 : 0) != 0;
+#else
   mMustUseLightColorSet = mUsePrefColors && !mUseDocumentColors;
+#endif
 #ifdef XP_WIN
   if (mUseAccessibilityTheme && (mIsChrome || !mUseDocumentColors)) {
     // Windows overrides the light colors with the HCM colors when HCM is

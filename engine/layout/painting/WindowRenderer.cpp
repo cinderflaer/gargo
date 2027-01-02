@@ -13,6 +13,9 @@
 #include "mozilla/gfx/GPUProcessManager.h"
 #include "mozilla/layers/PersistentBufferProvider.h"  // for PersistentBufferProviderBasic, PersistentBufferProvider (ptr only)
 #include "nsDisplayList.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::gfx;
 using namespace mozilla::layers;
@@ -57,8 +60,13 @@ uint32_t FrameRecorder::StartFrameTimeRecording(uint32_t aBufferSize) {
       // IPC callers. An empty buffer would make RecordFrame divide by zero.
       constexpr uint32_t kRecordingMinSize = 60 * 10;  // 10 seconds @60 fps.
       constexpr uint32_t kRecordingMaxSize = 60 * 60 * 60;  // One hour.
+#ifdef MOZ_FIREBLOOD_GECKO
+      const uint32_t bufferSize = fb_gfx_frec_clamp_buf_size(
+          aBufferSize, kRecordingMinSize, kRecordingMaxSize);
+#else
       const uint32_t bufferSize =
           std::clamp(aBufferSize, kRecordingMinSize, kRecordingMaxSize);
+#endif
       mRecording.mIntervals.SetLength(bufferSize);
     }
 
@@ -79,14 +87,25 @@ uint32_t FrameRecorder::StartFrameTimeRecording(uint32_t aBufferSize) {
 void FrameRecorder::RecordFrame() {
   if (!mRecording.mIsPaused) {
     TimeStamp now = TimeStamp::Now();
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t i = fb_gfx_frec_cyclic_pos(
+        mRecording.mNextIndex, static_cast<uint32_t>(mRecording.mIntervals.Length()));
+#else
     uint32_t i = mRecording.mNextIndex % mRecording.mIntervals.Length();
+#endif
     mRecording.mIntervals[i] =
         static_cast<float>((now - mRecording.mLastFrameTime).ToMilliseconds());
     mRecording.mNextIndex++;
     mRecording.mLastFrameTime = now;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_frec_should_pause(
+            mRecording.mNextIndex, mRecording.mLatestStartIndex,
+            static_cast<uint32_t>(mRecording.mIntervals.Length())) != 0) {
+#else
     if (mRecording.mNextIndex >
         (mRecording.mLatestStartIndex + mRecording.mIntervals.Length())) {
+#endif
       // We've just overwritten the most recent recording start -> pause.
       mRecording.mIsPaused = true;
     }
@@ -97,6 +116,14 @@ void FrameRecorder::StopFrameTimeRecording(uint32_t aStartIndex,
                                            nsTArray<float>& aFrameIntervals) {
   uint32_t bufferSize = mRecording.mIntervals.Length();
   uint32_t length = mRecording.mNextIndex - aStartIndex;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_frec_is_valid_len(mRecording.mIsPaused ? 1 : 0, length, bufferSize,
+                               aStartIndex,
+                               mRecording.mCurrentRunStartIndex) == 0) {
+    aFrameIntervals.Clear();
+    return;
+  }
+#else
   if (mRecording.mIsPaused || length > bufferSize ||
       aStartIndex < mRecording.mCurrentRunStartIndex) {
     // aStartIndex is too old. Also if aStartIndex was issued before
@@ -110,10 +137,15 @@ void FrameRecorder::StopFrameTimeRecording(uint32_t aStartIndex,
     aFrameIntervals.Clear();
     return;  // empty recording, return empty arrays.
   }
+#endif
   // Set length in advance to avoid possibly repeated reallocations
   aFrameIntervals.SetLength(length);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t cyclicPos = fb_gfx_frec_cyclic_pos(aStartIndex, bufferSize);
+#else
   uint32_t cyclicPos = aStartIndex % bufferSize;
+#endif
   for (uint32_t i = 0; i < length; i++, cyclicPos++) {
     if (cyclicPos == bufferSize) {
       cyclicPos = 0;

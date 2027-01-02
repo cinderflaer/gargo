@@ -22,6 +22,9 @@
 #include "nsPresContext.h"
 #include "nsRefreshDriver.h"
 #include "nsXULPopupManager.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::widget;
@@ -87,7 +90,12 @@ void PresShellWidgetListener::AttachToTopLevelWidget(nsIWidget* aWidget) {
   mWindow = aWidget;
 
   mWindow->SetAttachedWidgetListener(this);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_pswl_should_enable_dnd(
+          mWindow->GetWindowType() == WindowType::Invisible ? 1 : 0) != 0) {
+#else
   if (mWindow->GetWindowType() != WindowType::Invisible) {
+#endif
     mWindow->AsyncEnableDragDrop(true);
   }
   if (nsPresContext* pc = mPresShell->GetPresContext()) {
@@ -282,8 +290,15 @@ void PresShellWidgetListener::SafeAreaInsetsChanged(
 }
 
 bool PresShellWidgetListener::IsPrimaryFramePaintSuppressed() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_pswl_is_paint_suppressed(
+             StaticPrefs::layout_show_previous_page() ? 1 : 0,
+             mPresShell ? 1 : 0,
+             (mPresShell && mPresShell->IsPaintingSuppressed()) ? 1 : 0) != 0;
+#else
   return StaticPrefs::layout_show_previous_page() && mPresShell &&
          mPresShell->IsPaintingSuppressed();
+#endif
 }
 
 void PresShellWidgetListener::CallOnAllRemoteChildren(

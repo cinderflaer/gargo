@@ -20,6 +20,9 @@
 #include "nsNetUtil.h"
 #include "nsProxyRelease.h"
 #include "nsServiceManagerUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::css {
 
@@ -107,7 +110,12 @@ StreamLoader::OnStopRequest(nsIRequest* aRequest, nsresult aStatus) {
 
     mSheetLoadData->mSheet->UnblockParsePromise();
   } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_sl_should_stop_omt(0, mSheetLoadData->mRecordErrors ? 1 : 0) !=
+        0) {
+#else
     if (mSheetLoadData->mRecordErrors) {
+#endif
       // We can't report errors off main thread right now.
       return NS_OK;
     }
@@ -186,7 +194,13 @@ StreamLoader::OnStopRequest(nsIRequest* aRequest, nsresult aStatus) {
       validated = Encoding::UTF8ValidUpTo(bytes);
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_sl_is_valid_utf8_len(static_cast<uint32_t>(validated),
+                                    static_cast<uint32_t>(bytes.Length())) !=
+        0) {
+#else
     if (validated == bytes.Length()) {
+#endif
       // Either this is UTF-8 and all valid, or it's not UTF-8 but is an empty
       // string. This assumes that an empty string in any encoding decodes to
       // empty string, which seems like a plausible assumption.
@@ -273,13 +287,23 @@ nsresult StreamLoader::WriteSegmentFun(nsIInputStream*, void* aClosure,
 
   // If we haven't done BOM detection yet, divert bytes into the special buffer.
   if (self->mEncodingFromBOM.isNothing()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    size_t bytesToCopy = fb_gfx_sl_bom_copy_len(
+        static_cast<uint32_t>(self->mBOMBytes.Length()), aCount);
+#else
     size_t bytesToCopy = std::min<size_t>(3 - self->mBOMBytes.Length(), aCount);
+#endif
     self->mBOMBytes.Append(aSegment, bytesToCopy);
     aSegment += bytesToCopy;
     *aWriteCount += bytesToCopy;
     aCount -= bytesToCopy;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_sl_is_bom_ready(
+            static_cast<uint32_t>(self->mBOMBytes.Length())) != 0) {
+#else
     if (self->mBOMBytes.Length() == 3) {
+#endif
       self->HandleBOM();
     } else {
       return NS_OK;

@@ -19,6 +19,9 @@
 #include "nsStyleConsts.h"
 #include "nsTextFrameUtils.h"
 #include "nsTextRunTransformations.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::gfx;
@@ -92,10 +95,14 @@ int32_t nsComboboxControlFrame::CharCountOfLargestOptionForInflation() const {
         nsTextFrameUtils::ComputeApproximateLengthWithWhitespaceCompression(
             label, StyleText()));
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ccbf_clamp_max_len(maxLength);
+#else
   if (MOZ_UNLIKELY(maxLength > uint32_t(INT32_MAX))) {
     return INT32_MAX;
   }
   return int32_t(maxLength);
+#endif
 }
 
 nscoord nsComboboxControlFrame::GetLongestOptionISize(
@@ -136,12 +143,16 @@ nscoord nsComboboxControlFrame::GetLongestOptionISize(
   for (auto i : IntegerRange(Select().Options()->Length())) {
     maxOptionSize = std::max(maxOptionSize, GetOptionSize(i));
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  maxOptionSize = fb_gfx_ccbf_bump_option_isize(maxOptionSize);
+#else
   if (maxOptionSize) {
     // HACK: Add one app unit to workaround silly Netgear router styling, see
     // bug 1769580. In practice since this comes from font metrics is unlikely
     // to be perceivable.
     maxOptionSize += 1;
   }
+#endif
   return maxOptionSize;
 }
 
@@ -204,10 +215,15 @@ void nsComboboxControlFrame::Reflow(nsPresContext* aPresContext,
   // We ignore inline-end-padding (by adding it to our label box size) if we
   // have a dropdown button, so that the button aligns with the end of the
   // padding box.
+#ifdef MOZ_FIREBLOOD_GECKO
+  mDisplayISize = fb_gfx_ccbf_display_isize(aReflowInput.ComputedISize(),
+                                            buttonISize, padding.IEnd(wm));
+#else
   mDisplayISize = aReflowInput.ComputedISize() - buttonISize;
   if (buttonISize) {
     mDisplayISize += padding.IEnd(wm);
   }
+#endif
 
   ButtonControlFrame::Reflow(aPresContext, aDesiredSize, aReflowInput, aStatus);
 }

@@ -18,6 +18,9 @@
 #include "nsString.h"  // for nsAutoCString, nsAutoString, etc
 #include "nsTArray.h"  // for nsTArray, nsTArray_Impl, etc
 #include "nscore.h"    // for char16_t, NS_IMETHODIMP
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using mozilla::Runnable;
 using mozilla::UniquePtr;
@@ -79,7 +82,11 @@ class EnumerateFontsResult final : public Runnable {
   NS_IMETHOD Run() override {
     MOZ_ASSERT(NS_IsMainThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_tfe_should_reject(NS_FAILED(mRv) ? 1 : 0) != 0) {
+#else
     if (NS_FAILED(mRv)) {
+#endif
       mEnumerateFontsPromise->mPromise->MaybeReject(mRv);
     } else {
       mEnumerateFontsPromise->mPromise->MaybeResolve(mFontList);
@@ -198,8 +205,13 @@ NS_IMETHODIMP
 nsThebesFontEnumerator::GetDefaultFont(const char* aLangGroup,
                                        const char* aGeneric,
                                        char16_t** aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_tfe_is_invalid_get_default(!aResult ? 1 : 0, !aLangGroup ? 1 : 0,
+                                        !aGeneric ? 1 : 0) != 0) {
+#else
   if (NS_WARN_IF(!aResult) || NS_WARN_IF(!aLangGroup) ||
       NS_WARN_IF(!aGeneric)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 

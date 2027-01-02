@@ -14,6 +14,9 @@
 #include "mozilla/layers/TextureClientSharedSurface.h"
 #include "mozilla/layers/TextureForwarder.h"
 #include "nsICanvasRenderingContextInternal.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::gfx;
 
@@ -68,9 +71,16 @@ RefPtr<layers::TextureClient> ShareableCanvasRenderer::GetFrontBufferFromDesc(
   if (!mData.mIsOpaque) {
     format = gfx::SurfaceFormat::R8G8B8A8;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_scr_needs_non_premult(mData.mIsOpaque ? 1 : 0,
+                                     mData.mIsAlphaPremult ? 1 : 0) != 0) {
+      flags |= TextureFlags::NON_PREMULTIPLIED;
+    }
+#else
     if (!mData.mIsAlphaPremult) {
       flags |= TextureFlags::NON_PREMULTIPLIED;
     }
+#endif
   }
 
   mFrontBufferFromDesc = SharedSurfaceTextureData::CreateTextureClient(
@@ -106,6 +116,14 @@ void ShareableCanvasRenderer::UpdateCompositableClient() {
 
   // -
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  auto flags = static_cast<TextureFlags>(fb_gfx_scr_base_flags(
+      static_cast<uint32_t>(TextureFlags::IMMUTABLE), YIsDown() ? 1 : 0,
+      static_cast<uint32_t>(TextureFlags::ORIGIN_BOTTOM_LEFT),
+      IsOpaque() ? 1 : 0, static_cast<uint32_t>(TextureFlags::IS_OPAQUE),
+      provider ? 1 : 0,
+      static_cast<uint32_t>(TextureFlags::ALLOC_BY_BUFFER_PROVIDER)));
+#else
   auto flags = TextureFlags::IMMUTABLE;
   if (!YIsDown()) {
     flags |= TextureFlags::ORIGIN_BOTTOM_LEFT;
@@ -116,6 +134,7 @@ void ShareableCanvasRenderer::UpdateCompositableClient() {
   if (provider) {
     flags |= TextureFlags::ALLOC_BY_BUFFER_PROVIDER;
   }
+#endif
 
   // -
 
@@ -182,8 +201,17 @@ void ShareableCanvasRenderer::UpdateCompositableClient() {
     FirePreTransactionCallback();
 
     const auto desc = context->GetFrontBuffer(nullptr);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_scr_is_remote_tex(
+            desc ? 1 : 0,
+            (desc && desc->type() ==
+                         SurfaceDescriptor::TSurfaceDescriptorRemoteTexture)
+                ? 1
+                : 0) != 0) {
+#else
     if (desc &&
         desc->type() == SurfaceDescriptor::TSurfaceDescriptorRemoteTexture) {
+#endif
       const auto& forwarder = GetForwarder();
       const auto& textureDesc = desc->get_SurfaceDescriptorRemoteTexture();
       if (!mData.mIsAlphaPremult) {
@@ -215,7 +243,11 @@ void ShareableCanvasRenderer::UpdateCompositableClient() {
       // Otherwise, snapshot the surface and copy into a TexClient.
       tc = fnMakeTcFromSnapshot();
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_scr_should_clear_fb(tc != mFrontBufferFromDesc ? 1 : 0) != 0) {
+#else
     if (tc != mFrontBufferFromDesc) {
+#endif
       mFrontBufferFromDesc = nullptr;
     }
 

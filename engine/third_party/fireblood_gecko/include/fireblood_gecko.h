@@ -15893,6 +15893,47 @@ int32_t fb_gfx_splitf_should_skip_bstart(int32_t has_prev);
 int32_t fb_gfx_splitf_should_skip_bend(int32_t has_span_sib, int32_t after_reflow, int32_t has_nif_non_ovf);
 int32_t fb_gfx_ckfs_is_oob(uint32_t idx, uint32_t len);
 int32_t fb_gfx_ckfs_is_leaf(int32_t base_leaf, int32_t has_list);
+/* Milestone Wave 32 gfx/image/layout zero-alloc O(1) Pure-Blood exports (662..701 -> 701 total) */
+int32_t fb_gfx_scr_needs_non_premult(int32_t is_opaque, int32_t is_alpha_premult);
+uint32_t fb_gfx_scr_base_flags(uint32_t imm_bit, int32_t y_down, uint32_t obl_bit, int32_t is_opaque, uint32_t opaq_bit, int32_t has_prov, uint32_t prov_bit);
+int32_t fb_gfx_scr_is_remote_tex(int32_t has_desc, int32_t is_remote);
+int32_t fb_gfx_scr_should_clear_fb(int32_t tc_ne_fb);
+int32_t fb_gfx_tfe_should_reject(int32_t failed);
+int32_t fb_gfx_tfe_is_invalid_get_default(int32_t no_res, int32_t no_lang, int32_t no_gen);
+int32_t fb_gfx_dcad_can_create_decl(int32_t has_decl, int32_t is_modify);
+int32_t fb_gfx_dcad_should_notify_scroll(int32_t in_bounds, int32_t has_flag);
+int32_t fb_gfx_dcad_should_skip_mutation(int32_t was_called);
+int32_t fb_gfx_cssm_should_use_root(int32_t has_last, int32_t is_after);
+int32_t fb_gfx_cssm_skip_node(int32_t has_elem, int32_t is_disp_contents, int32_t has_style);
+uint32_t fb_gfx_frec_clamp_buf_size(uint32_t req_sz, uint32_t min_sz, uint32_t max_sz);
+int32_t fb_gfx_frec_should_pause(uint32_t next_idx, uint32_t latest_start, uint32_t buf_len);
+uint32_t fb_gfx_frec_cyclic_pos(uint32_t idx, uint32_t buf_len);
+int32_t fb_gfx_frec_is_valid_len(int32_t is_paused, uint32_t length, uint32_t buf_len, uint32_t start_idx, uint32_t run_start);
+int32_t fb_gfx_prefsh_chrome_kind(int32_t in_chrome_ds, int32_t is_img, int32_t chrome_rules, int32_t is_static);
+int32_t fb_gfx_prefsh_must_light_set(int32_t use_pref, int32_t use_doc);
+int32_t fb_gfx_prefsh_color_mode(int32_t is_chrome, int32_t use_doc, int32_t use_standins, int32_t use_pref);
+int32_t fb_gfx_prefsh_override_scheme(int32_t pref_val);
+uint32_t fb_gfx_sl_bom_copy_len(uint32_t bom_len, uint32_t count);
+int32_t fb_gfx_sl_is_bom_ready(uint32_t bom_len);
+int32_t fb_gfx_sl_is_valid_utf8_len(uint32_t validated, uint32_t total_len);
+int32_t fb_gfx_sl_should_stop_omt(int32_t is_main, int32_t record_errs);
+int32_t fb_gfx_fil_skip_start(int32_t delay_zero, int32_t state_timer_off, int32_t state_async);
+int32_t fb_gfx_fil_can_finalize(int32_t is_async, int32_t same_info);
+int32_t fb_gfx_pswl_is_paint_suppressed(int32_t pref_on, int32_t has_ps, int32_t suppressed);
+int32_t fb_gfx_pswl_should_enable_dnd(int32_t is_invisible);
+int32_t fb_gfx_ccbf_clamp_max_len(uint32_t max_len);
+int32_t fb_gfx_ccbf_display_isize(int32_t comp_isize, int32_t btn_isize, int32_t iend_pad);
+int32_t fb_gfx_ccbf_bump_option_isize(int32_t max_sz);
+int32_t fb_gfx_ssss_is_valid_type(uint32_t t, uint32_t a, uint32_t u, uint32_t au);
+int32_t fb_gfx_ssss_is_found(int32_t idx);
+int32_t fb_gfx_ff_can_create_promise(int32_t has_loaded, int32_t has_impl, int32_t has_global);
+int32_t fb_gfx_ff_should_resolve_now(int32_t is_loaded);
+int32_t fb_gfx_sssc_can_insert(int32_t failed, int32_t already_done, int32_t has_uri);
+int32_t fb_gfx_sssc_need_tree_insert(int32_t has_doc, int32_t is_preload, int32_t is_constructed, int32_t is_child, int32_t had_owner, int32_t has_owner);
+int32_t fb_gfx_sssc_parent_ready(uint32_t pending_after, int32_t being_parsed);
+int32_t fb_gfx_tcf_internal_padding(int32_t char_max_adv, int32_t char_w, int32_t px1, int32_t px4);
+int32_t fb_gfx_tcf_should_calc_fixed_bsize(int32_t is_unconstrained, int32_t is_content_sized);
+int32_t fb_gfx_tcf_clamp_baseline(int32_t baseline, int32_t bsize);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,

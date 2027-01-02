@@ -158,7 +158,7 @@ EXIFData EXIFParser::ParseEXIF(const uint8_t* aData, const uint32_t aLength,
   }
   return EXIFData{data.orientation,
                   ResolutionFromParsedData(data, aRealImageSize)};
-#endif
+#else
   if (!Initialize(aData, aLength)) {
     return EXIFData();
   }
@@ -181,6 +181,7 @@ EXIFData EXIFParser::ParseEXIF(const uint8_t* aData, const uint32_t aLength,
 
   return EXIFData{data.orientation,
                   ResolutionFromParsedData(data, aRealImageSize)};
+#endif
 }
 
 /////////////////////////////////////////////////////////

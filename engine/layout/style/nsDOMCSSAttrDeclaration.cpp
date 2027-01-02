@@ -18,6 +18,9 @@
 #include "nsCSSProps.h"
 #include "nsIFrame.h"
 #include "nsWrapperCacheInlines.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -105,6 +108,16 @@ nsDOMCSSAttributeDeclaration::GetOrCreateCSSDeclaration(Operation aOperation,
     declaration = mElement->GetInlineStyleDeclaration();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t action = fb_gfx_dcad_can_create_decl(
+      declaration ? 1 : 0, aOperation == Operation::Modify ? 1 : 0);
+  if (action == 1) {
+    return declaration;
+  }
+  if (action == 0) {
+    return nullptr;
+  }
+#else
   if (declaration) {
     return declaration;
   }
@@ -112,6 +125,7 @@ nsDOMCSSAttributeDeclaration::GetOrCreateCSSDeclaration(Operation aOperation,
   if (aOperation != Operation::Modify) {
     return nullptr;
   }
+#endif
 
   // cannot fail
   RefPtr decl = Servo_DeclarationBlock_CreateEmpty().Consume();
@@ -232,12 +246,27 @@ void nsDOMCSSAttributeDeclaration::MutationClosureFunction(
   MOZ_ASSERT(
       data->mShouldBeCalled,
       "Did we pass a non-null closure to the style system unnecessarily?");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_dcad_should_skip_mutation(data->mWasCalled ? 1 : 0) != 0) {
+    return;
+  }
+  // Aliases and custom properties are not covered here.
+  const bool inBounds = aPropId < eCSSProperty_COUNT;
+  if (fb_gfx_dcad_should_notify_scroll(
+          inBounds ? 1 : 0,
+          (inBounds &&
+           nsCSSProps::PropHasFlags(aPropId,
+                                    CSSPropFlags::ScrollLinkedEffective))
+              ? 1
+              : 0) != 0) {
+#else
   if (data->mWasCalled) {
     return;
   }
   // Aliases and custom properties are not covered here.
   if (aPropId < eCSSProperty_COUNT &&
       nsCSSProps::PropHasFlags(aPropId, CSSPropFlags::ScrollLinkedEffective)) {
+#endif
     mozilla::layers::ScrollLinkedEffectDetector::PositioningPropertyMutated();
   }
   if (IsActiveLayerProperty(aPropId)) {

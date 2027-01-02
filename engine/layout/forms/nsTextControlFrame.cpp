@@ -31,6 +31,9 @@
 #include "nsINode.h"
 #include "nsLayoutUtils.h"
 #include "nsPresContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -144,6 +147,15 @@ LogicalSize nsTextControlFrame::CalcFixedSize(gfxContext* aRenderingContext,
   // in excessive width here; e.g. the triple-emdash ligature in SFNS Text),
   // minus 4px. This helps avoid input fields becoming unusably narrow with
   // small size values.
+#ifdef MOZ_FIREBLOOD_GECKO
+  nscoord internalPadding = fb_gfx_tcf_internal_padding(
+      charMaxAdvance, charWidth, AppUnitsPerCSSPixel(),
+      nsPresContext::CSSPixelsToAppUnits(4));
+  if (internalPadding > 0) {
+    internalPadding = RoundToMultiple(internalPadding, AppUnitsPerCSSPixel());
+    intrinsicSize.ISize(aWM) += internalPadding;
+  }
+#else
   if (charMaxAdvance - charWidth > AppUnitsPerCSSPixel()) {
     nscoord internalPadding =
         std::max(0, std::min(charMaxAdvance, charWidth * 2) -
@@ -151,6 +163,7 @@ LogicalSize nsTextControlFrame::CalcFixedSize(gfxContext* aRenderingContext,
     internalPadding = RoundToMultiple(internalPadding, AppUnitsPerCSSPixel());
     intrinsicSize.ISize(aWM) += internalPadding;
   }
+#endif
 
   // Increment width with cols * letter-spacing.
   {
@@ -255,8 +268,15 @@ void nsTextControlFrame::Reflow(nsPresContext* aPresContext,
   // avail bsize. Maybe do a copy instead, or plumb stuff further down but...
   const auto oldBSize = aReflowInput.ComputedBSize();
   const WritingMode wm = aReflowInput.GetWritingMode();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_tcf_should_calc_fixed_bsize(
+          oldBSize == NS_UNCONSTRAINEDSIZE ? 1 : 0,
+          StyleUIReset()->mFieldSizing == StyleFieldSizing::Content ? 1 : 0) !=
+      0) {
+#else
   if (oldBSize == NS_UNCONSTRAINEDSIZE &&
       StyleUIReset()->mFieldSizing != StyleFieldSizing::Content) {
+#endif
     const nscoord fixedBSize = aReflowInput.ApplyMinMaxBSize(
         CalcFixedSize(aReflowInput.mRenderingContext, wm).BSize(wm));
     const_cast<ReflowInput&>(aReflowInput)
@@ -321,7 +341,11 @@ Maybe<nscoord> nsTextControlFrame::GetNaturalBaselineBOffset(
     }
 
     if (aBaselineGroup == BaselineSharingGroup::First) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return Some(fb_gfx_tcf_clamp_baseline(mFirstBaseline, BSize(aWM)));
+#else
       return Some(CSSMinMax(mFirstBaseline, 0, BSize(aWM)));
+#endif
     }
     // This isn't great, but the content of the root NAC isn't guaranteed
     // to be loaded, so the best we can do is the edge of the border-box.

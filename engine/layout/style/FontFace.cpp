@@ -21,6 +21,9 @@
 #include "mozilla/dom/TypedArray.h"
 #include "mozilla/dom/UnionTypes.h"
 #include "nsStyleUtil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -301,6 +304,17 @@ void FontFace::MaybeReject(FontFaceLoadedRejectReason aReason,
 }
 
 void FontFace::EnsurePromise() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ff_can_create_promise(mLoaded ? 1 : 0, mImpl ? 1 : 0,
+                                   GetRelevantGlobal() ? 1 : 0) == 0) {
+    return;
+  }
+
+  mLoaded = Promise::CreateInfallible(GetRelevantGlobal());
+
+  if (fb_gfx_ff_should_resolve_now(
+          mImpl->Status() == FontFaceLoadStatus::Loaded ? 1 : 0) != 0) {
+#else
   if (mLoaded || !mImpl || !GetRelevantGlobal()) {
     return;
   }
@@ -308,6 +322,7 @@ void FontFace::EnsurePromise() {
   mLoaded = Promise::CreateInfallible(GetRelevantGlobal());
 
   if (mImpl->Status() == FontFaceLoadStatus::Loaded) {
+#endif
     mLoaded->MaybeResolve(this);
   } else if (mLoadedRejection) {
     auto rejection = std::move(mLoadedRejection);

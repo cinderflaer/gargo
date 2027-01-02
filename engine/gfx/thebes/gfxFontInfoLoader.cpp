@@ -10,6 +10,9 @@
 #include "nsCRT.h"
 #include "nsIObserverService.h"
 #include "nsThreadUtils.h"  // for nsRunnable
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef XP_WIN
 #  include <windows.h>
@@ -117,7 +120,13 @@ gfxFontInfoLoader::ShutdownObserver::Observe(nsISupports* aSubject,
 // immediately; however, it is still an async process and we may use fallback
 // fonts to satisfy layout until it completes.
 void gfxFontInfoLoader::StartLoader(uint32_t aDelay) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_fil_skip_start(aDelay == 0 ? 1 : 0,
+                            mState == stateTimerOff ? 1 : 0,
+                            mState == stateAsyncLoad ? 1 : 0) != 0) {
+#else
   if (aDelay == 0 && (mState == stateTimerOff || mState == stateAsyncLoad)) {
+#endif
     // We were asked to load (async) without delay, but have already started,
     // so just return and let the loader proceed.
     return;
@@ -237,7 +246,12 @@ void gfxFontInfoLoader::FinalizeLoader(FontInfoData* aFontInfo) {
   // thread has already Shutdown(), and likely before processing
   // the Shutdown event it handled the load event and sent back
   // our Completion event, thus we end up here.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_fil_can_finalize(mState == stateAsyncLoad ? 1 : 0,
+                              mFontInfo == aFontInfo ? 1 : 0) == 0) {
+#else
   if (mState != stateAsyncLoad || mFontInfo != aFontInfo) {
+#endif
     return;
   }
 
