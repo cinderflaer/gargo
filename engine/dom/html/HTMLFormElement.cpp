@@ -591,7 +591,11 @@ void HTMLFormElement::GetEventTargetParent(EventChainPreVisitor& aVisitor) {
         // handler.
         mDeferSubmission = true;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_dom_w76_htmlformel_1(static_cast<uint32_t>(msg), static_cast<uint32_t>(eFormReset)) != 0u) {
+#else
     } else if (msg == eFormReset) {
+#endif
       if (mGeneratingReset) {
         aVisitor.mCanHandle = false;
         return;
@@ -649,9 +653,17 @@ nsresult HTMLFormElement::PostHandleEvent(EventChainPostVisitor& aVisitor) {
       FlushPendingSubmission();
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w76_htmlformel_2(static_cast<uint32_t>(msg), static_cast<uint32_t>(eFormSubmit)) != 0u) {
+#else
     if (msg == eFormSubmit) {
+#endif
       mGeneratingSubmit = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_dom_w76_htmlformel_3(static_cast<uint32_t>(msg), static_cast<uint32_t>(eFormReset)) != 0u) {
+#else
     } else if (msg == eFormReset) {
+#endif
       mGeneratingReset = false;
     }
   }

@@ -2912,7 +2912,11 @@ static already_AddRefed<StyleLockedDeclarationBlock> CreateDeclarationForServo(
     return nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w76_canvasrend_1(static_cast<uint32_t>(aProperty), static_cast<uint32_t>(eCSSProperty_font)) != 0u) {
+#else
   if (aProperty == eCSSProperty_font) {
+#endif
     Servo_DeclarationBlock_SanitizeForCanvas(servoDeclarations);
   }
 
@@ -6306,7 +6310,11 @@ void CanvasRenderingContext2D::DrawImage(const CanvasImageSource& aImage,
   if (!ValidateRect(aDx, aDy, aDw, aDh, true)) {
     return;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w76_canvasrend_2(static_cast<uint32_t>(aOptional_argc), static_cast<uint32_t>(6)) != 0u) {
+#else
   if (aOptional_argc == 6) {
+#endif
     if (!ValidateRect(aSx, aSy, aSw, aSh, true)) {
       return;
     }
@@ -6538,7 +6546,11 @@ void CanvasRenderingContext2D::DrawImage(const CanvasImageSource& aImage,
     aSh = clipHeight;
     aDw = (double)intrinsicImgSize.width;
     aDh = (double)intrinsicImgSize.height;
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_w76_canvasrend_3(static_cast<uint32_t>(aOptional_argc), static_cast<uint32_t>(2)) != 0u) {
+#else
   } else if (aOptional_argc == 2) {
+#endif
     aSx = clipOriginX;
     aSy = clipOriginY;
     aSw = clipWidth;

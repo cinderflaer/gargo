@@ -425,7 +425,11 @@ nsresult MutableBlobStorage::Append(const void* aData, uint32_t aLength) {
 
   // If we are already in the temporaryFile mode, we have to dispatch a
   // runnable.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w76_mutableblo_1(static_cast<uint32_t>(mStorageState), static_cast<uint32_t>(eInTemporaryFile)) != 0u) {
+#else
   if (mStorageState == eInTemporaryFile) {
+#endif
     // If a previous operation failed, let's return that error now.
     if (NS_FAILED(mErrorResult)) {
       return mErrorResult;
@@ -597,7 +601,11 @@ void MutableBlobStorage::TemporaryFileCreated(PRFileDesc* aFD) {
   }
 
   // If we still receiving data, we can proceed in temporary-file mode.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w76_mutableblo_2(static_cast<uint32_t>(mStorageState), static_cast<uint32_t>(eWaitingForTemporaryFile)) != 0u) {
+#else
   if (mStorageState == eWaitingForTemporaryFile) {
+#endif
     mStorageState = eInTemporaryFile;
   }
 
@@ -625,7 +633,11 @@ void MutableBlobStorage::TemporaryFileCreated(PRFileDesc* aFD) {
   // here, AdoptBuffer runnable is going to write the current buffer into this
   // file. After that, there is nothing else to write, and we dispatch
   // LastRunnable which ends up calling mPendingCallback via CreateBlobRunnable.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w76_mutableblo_3(static_cast<uint32_t>(mStorageState), static_cast<uint32_t>(eClosed)) != 0u) {
+#else
   if (mStorageState == eClosed) {
+#endif
     MOZ_ASSERT(mPendingCallback);
 
     RefPtr<Runnable> runnable =

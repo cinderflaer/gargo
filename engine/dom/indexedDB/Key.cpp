@@ -249,7 +249,11 @@ Result<Key, nsresult> Key::ToLocaleAwareKey(const nsCString& aLocale) const {
   bool canShareBuffers = true;
   while (it < end) {
     const auto type = *it % eMaxType;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w76_key_1(static_cast<uint32_t>(type), static_cast<uint32_t>(eTerminator)) != 0u) {
+#else
     if (type == eTerminator) {
+#endif
       it++;
     } else if (type == eFloat || type == eDate) {
       it++;
@@ -258,7 +262,11 @@ Result<Key, nsresult> Key::ToLocaleAwareKey(const nsCString& aLocale) const {
 #else
       it += std::min(sizeof(uint64_t), size_t(end - it));
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_dom_w76_key_2(static_cast<uint32_t>(type), static_cast<uint32_t>(eBinary)) != 0u) {
+#else
     } else if (type == eBinary) {
+#endif
       // skip all binary data
       const auto binaryLength = LengthOfEncodedBinary(it, end);
       it++;
@@ -308,7 +316,11 @@ Result<Key, nsresult> Key::ToLocaleAwareKey(const nsCString& aLocale) const {
       return true;
     };
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w76_key_3(static_cast<uint32_t>(type), static_cast<uint32_t>(eTerminator)) != 0u) {
+#else
     if (type == eTerminator) {
+#endif
       // Copy array TypeID and terminator from raw key
       if (!updateBufferAndIter(0)) {
         return Err(NS_ERROR_OUT_OF_MEMORY);
@@ -324,7 +336,11 @@ Result<Key, nsresult> Key::ToLocaleAwareKey(const nsCString& aLocale) const {
       if (!updateBufferAndIter(byteCount)) {
         return Err(NS_ERROR_OUT_OF_MEMORY);
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_dom_w76_key_4(static_cast<uint32_t>(type), static_cast<uint32_t>(eBinary)) != 0u) {
+#else
     } else if (type == eBinary) {
+#endif
       // skip all binary data
       const auto binaryLength = LengthOfEncodedBinary(it, end);
 

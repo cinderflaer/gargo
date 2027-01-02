@@ -1451,7 +1451,11 @@ void nsTreeSanitizer::SanitizeChildren(nsINode* aRoot) {
 
         AllowedAttributes allowed;
         allowed.mStyle = mAllowStyles;
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_w76_nstreesani_1(static_cast<uint32_t>(ns), static_cast<uint32_t>(kNameSpaceID_XHTML)) != 0u) {
+#else
         if (ns == kNameSpaceID_XHTML) {
+#endif
           allowed.mNames = sAttributesHTML;
           allowed.mURLs = kURLAttributesHTML;
         } else {
@@ -1489,13 +1493,21 @@ void nsTreeSanitizer::SanitizeChildren(nsINode* aRoot) {
                        ns == kNameSpaceID_MathML,
                    "Should have only HTML, MathML or SVG here!");
       AllowedAttributes allowed;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w76_nstreesani_2(static_cast<uint32_t>(ns), static_cast<uint32_t>(kNameSpaceID_XHTML)) != 0u) {
+#else
       if (ns == kNameSpaceID_XHTML) {
+#endif
         allowed.mNames = sAttributesHTML;
         allowed.mURLs = kURLAttributesHTML;
         allowed.mStyle = mAllowStyles;
         allowed.mDangerousSrc = nsGkAtoms::img == localName && !mCidEmbedsOnly;
         SanitizeAttributes(elt, allowed);
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_dom_w76_nstreesani_3(static_cast<uint32_t>(ns), static_cast<uint32_t>(kNameSpaceID_SVG)) != 0u) {
+#else
       } else if (ns == kNameSpaceID_SVG) {
+#endif
         allowed.mNames = sAttributesSVG;
         allowed.mURLs = kURLAttributesSVG;
         allowed.mXLink = true;

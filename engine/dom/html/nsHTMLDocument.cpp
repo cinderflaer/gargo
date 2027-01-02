@@ -290,7 +290,11 @@ nsresult nsHTMLDocument::StartDocumentLoad(
     MOZ_ASSERT(false, "Command is mandatory");
     return NS_ERROR_INVALID_POINTER;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w76_nshtmldocu_1(static_cast<uint32_t>(mType), static_cast<uint32_t>(eHTML)) != 0u) {
+#else
   if (mType != eHTML) {
+#endif
     MOZ_ASSERT(mType == eXHTML);
     MOZ_ASSERT(false, "Must not set HTML doc to XHTML mode before load start.");
     return NS_ERROR_DOM_INVALID_STATE_ERR;
@@ -723,7 +727,11 @@ bool nsHTMLDocument::WillIgnoreCharsetOverride() {
   if (mEncodingMenuDisabled) {
     return true;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w76_nshtmldocu_2(static_cast<uint32_t>(mType), static_cast<uint32_t>(eHTML)) != 0u) {
+#else
   if (mType != eHTML) {
+#endif
     MOZ_ASSERT(mType == eXHTML);
     return true;
   }

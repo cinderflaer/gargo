@@ -145,10 +145,18 @@ DataTransfer::DataTransfer(
 
   // For external usage, cache the data from the native clipboard or drag.
   if (mIsExternal && mMode != Mode::ReadWrite) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w76_datatransf_1(static_cast<uint32_t>(aEventMessage), static_cast<uint32_t>(ePasteNoFormatting)) != 0u) {
+#else
     if (aEventMessage == ePasteNoFormatting) {
+#endif
       mEventMessage = ePaste;
       CacheExternalClipboardFormats(true);
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_dom_w76_datatransf_2(static_cast<uint32_t>(aEventMessage), static_cast<uint32_t>(ePaste)) != 0u) {
+#else
     } else if (aEventMessage == ePaste) {
+#endif
       CacheExternalClipboardFormats(false);
     } else if (aEventMessage >= eDragDropEventFirst &&
                aEventMessage <= eDragDropEventLast) {
@@ -1928,7 +1936,11 @@ void DataTransfer::FillInExternalCustomTypes(uint32_t aIndex,
   do {
     nsresult rv = stream->Read32(&type);
     NS_ENSURE_SUCCESS_VOID(rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w76_datatransf_3(static_cast<uint32_t>(type), static_cast<uint32_t>(eCustomClipboardTypeId_String)) != 0u) {
+#else
     if (type == eCustomClipboardTypeId_String) {
+#endif
       uint32_t formatLength;
       rv = stream->Read32(&formatLength);
       NS_ENSURE_SUCCESS_VOID(rv);

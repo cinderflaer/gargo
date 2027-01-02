@@ -1956,7 +1956,11 @@ void Element::GetAttributeNS(const nsAString& aNamespaceURI,
   int32_t nsid = nsNameSpaceManager::GetInstance()->GetNameSpaceID(
       aNamespaceURI, nsContentUtils::IsChromeDoc(OwnerDoc()));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w76_element_1(static_cast<uint32_t>(nsid), static_cast<uint32_t>(kNameSpaceID_Unknown)) != 0u) {
+#else
   if (nsid == kNameSpaceID_Unknown) {
+#endif
     // Unknown namespace means no attribute.
     SetDOMStringToNull(aReturn);
     return;
@@ -2117,7 +2121,11 @@ void Element::RemoveAttributeNS(const nsAString& aNamespaceURI,
   int32_t nsid = nsNameSpaceManager::GetInstance()->GetNameSpaceID(
       aNamespaceURI, nsContentUtils::IsChromeDoc(OwnerDoc()));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w76_element_2(static_cast<uint32_t>(nsid), static_cast<uint32_t>(kNameSpaceID_Unknown)) != 0u) {
+#else
   if (nsid == kNameSpaceID_Unknown) {
+#endif
     // If the namespace ID is unknown, it means there can't possibly be an
     // existing attribute. We would need a known namespace ID to pass into
     // UnsetAttr, so we return early if we don't have one.
@@ -2167,7 +2175,11 @@ bool Element::HasAttributeNS(const nsAString& aNamespaceURI,
   int32_t nsid = nsNameSpaceManager::GetInstance()->GetNameSpaceID(
       aNamespaceURI, nsContentUtils::IsChromeDoc(OwnerDoc()));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w76_element_3(static_cast<uint32_t>(nsid), static_cast<uint32_t>(kNameSpaceID_Unknown)) != 0u) {
+#else
   if (nsid == kNameSpaceID_Unknown) {
+#endif
     // Unknown namespace means no attr...
     return false;
   }

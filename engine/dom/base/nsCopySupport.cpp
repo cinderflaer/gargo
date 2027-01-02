@@ -874,7 +874,11 @@ bool nsCopySupport::FireClipboardEvent(
   }
 
   EventMessage originalEventMessage = aEventMessage;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w76_nscopysupp_1(static_cast<uint32_t>(originalEventMessage), static_cast<uint32_t>(ePasteNoFormatting)) != 0u) {
+#else
   if (originalEventMessage == ePasteNoFormatting) {
+#endif
     originalEventMessage = ePaste;
   }
 
@@ -978,7 +982,11 @@ bool nsCopySupport::FireClipboardEvent(
       // sure we clear here, as not clearing could provide the DataTransfer
       // access to information from the system clipboard at an arbitrary point
       // in the future.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w76_nscopysupp_2(static_cast<uint32_t>(originalEventMessage), static_cast<uint32_t>(ePaste)) != 0u) {
+#else
       if (originalEventMessage == ePaste) {
+#endif
         clipboardData->ClearAll();
       }
     }
@@ -987,7 +995,11 @@ bool nsCopySupport::FireClipboardEvent(
   // No need to do anything special during a paste. Either an event listener
   // took care of it and cancelled the event, or the caller will handle it.
   // Return true to indicate that the event wasn't cancelled.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w76_nscopysupp_3(static_cast<uint32_t>(originalEventMessage), static_cast<uint32_t>(ePaste)) != 0u) {
+#else
   if (originalEventMessage == ePaste) {
+#endif
     if (aActionTaken) {
       *aActionTaken = true;
     }

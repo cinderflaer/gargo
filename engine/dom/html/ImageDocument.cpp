@@ -419,25 +419,41 @@ void ImageDocument::OnHasTransparency() {
 void ImageDocument::SetModeClass(eModeClasses mode) {
   RefPtr<nsDOMTokenList> classList = mImageContent->ClassList();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w76_imagedocum_1(static_cast<uint32_t>(mode), static_cast<uint32_t>(eShrinkToFit)) != 0u) {
+#else
   if (mode == eShrinkToFit) {
+#endif
     classList->Add(u"shrinkToFit"_ns, IgnoreErrors());
   } else {
     classList->Remove(u"shrinkToFit"_ns, IgnoreErrors());
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w76_imagedocum_2(static_cast<uint32_t>(mode), static_cast<uint32_t>(eOverflowingVertical)) != 0u) {
+#else
   if (mode == eOverflowingVertical) {
+#endif
     classList->Add(u"overflowingVertical"_ns, IgnoreErrors());
   } else {
     classList->Remove(u"overflowingVertical"_ns, IgnoreErrors());
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w76_imagedocum_3(static_cast<uint32_t>(mode), static_cast<uint32_t>(eOverflowingHorizontalOnly)) != 0u) {
+#else
   if (mode == eOverflowingHorizontalOnly) {
+#endif
     classList->Add(u"overflowingHorizontalOnly"_ns, IgnoreErrors());
   } else {
     classList->Remove(u"overflowingHorizontalOnly"_ns, IgnoreErrors());
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w76_imagedocum_4(static_cast<uint32_t>(mode), static_cast<uint32_t>(eIsInObjectOrEmbed)) != 0u) {
+#else
   if (mode == eIsInObjectOrEmbed) {
+#endif
     classList->Add(u"isInObjectOrEmbed"_ns, IgnoreErrors());
   }
 }

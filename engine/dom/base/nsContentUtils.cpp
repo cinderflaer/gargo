@@ -8080,7 +8080,11 @@ nsresult nsContentUtils::ParseFragmentXML(const nsAString& aSourceBuffer,
   // the caller of ParseFragmentXML is ParserUtils::ParseFragment() which is the
   // only caller that intends sanitization. For all other callers we need to
   // ensure to call AuditParsingOfHTMLXMLFragments.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w76_nscontentu_1(static_cast<uint32_t>(aFlags), static_cast<uint32_t>(kParseFragmentPrivilegedDefaultSanitization)) != 0u) {
+#else
   if (aFlags == kParseFragmentPrivilegedDefaultSanitization) {
+#endif
     DOMSecurityMonitor::AuditParsingOfHTMLXMLFragments(nodePrincipal,
                                                        aSourceBuffer);
   }
@@ -12611,11 +12615,23 @@ static void StartElement(Element* aElement, StringBuilder& aBuilder) {
     if (MOZ_LIKELY(attNs == kNameSpaceID_None) ||
         (attNs == kNameSpaceID_XMLNS && attName == nsGkAtoms::xmlns)) {
       // Nothing else required
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_dom_w76_nscontentu_2(static_cast<uint32_t>(attNs), static_cast<uint32_t>(kNameSpaceID_XML)) != 0u) {
+#else
     } else if (attNs == kNameSpaceID_XML) {
+#endif
       aBuilder.Append(u"xml:");
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_dom_w76_nscontentu_3(static_cast<uint32_t>(attNs), static_cast<uint32_t>(kNameSpaceID_XMLNS)) != 0u) {
+#else
     } else if (attNs == kNameSpaceID_XMLNS) {
+#endif
       aBuilder.Append(u"xmlns:");
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_dom_w76_nscontentu_4(static_cast<uint32_t>(attNs), static_cast<uint32_t>(kNameSpaceID_XLink)) != 0u) {
+#else
     } else if (attNs == kNameSpaceID_XLink) {
+#endif
       aBuilder.Append(u"xlink:");
     } else if (nsAtom* prefix = name->GetPrefix()) {
       aBuilder.Append(prefix);

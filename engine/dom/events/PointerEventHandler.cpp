@@ -1431,11 +1431,19 @@ void PointerEventHandler::DispatchPointerFromMouseOrTouch(
     }
 
     pointerMessage = PointerEventHandler::ToPointerEventMessage(mouseEvent);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w76_pointereve_1(static_cast<uint32_t>(pointerMessage), static_cast<uint32_t>(eVoidEvent)) != 0u) {
+#else
     if (pointerMessage == eVoidEvent) {
+#endif
       return;
     }
 #ifdef DEBUG
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w76_pointereve_2(static_cast<uint32_t>(pointerMessage), static_cast<uint32_t>(ePointerRawUpdate)) != 0u) {
+#else
     if (pointerMessage == ePointerRawUpdate) {
+#endif
       const nsIContent* const targetContent =
           aEventTargetContent ? aEventTargetContent
                               : aEventTargetFrame->GetContent();
@@ -1484,7 +1492,11 @@ void PointerEventHandler::DispatchPointerFromMouseOrTouch(
     // loop over all touches and dispatch pointer events on each touch
     // copy the event
     pointerMessage = PointerEventHandler::ToPointerEventMessage(touchEvent);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w76_pointereve_3(static_cast<uint32_t>(pointerMessage), static_cast<uint32_t>(eVoidEvent)) != 0u) {
+#else
     if (pointerMessage == eVoidEvent) {
+#endif
       return;
     }
     // If the touch is a single tap release, we will dispatch click or auxclick

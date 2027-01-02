@@ -3367,7 +3367,11 @@ void Selection::AdjustAnchorFocusForMultiRange(nsDirection aDirection) {
   Range* firstRange = GetRangeAt(0);
   Range* lastRange = GetRangeAt(RangeCount() - 1);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w76_selection_1(static_cast<uint32_t>(mDirection), static_cast<uint32_t>(eDirPrevious)) != 0u) {
+#else
   if (mDirection == eDirPrevious) {
+#endif
     firstRange->SetIsGenerated(false);
     lastRange->SetIsGenerated(true);
     SetAnchorFocusRange(0);
@@ -4592,10 +4596,18 @@ void Selection::Modify(const nsAString& aAlter, const nsAString& aDirection,
         nsBidiPresUtils::ParagraphDirection(frameForFocus.mFrame);
 
     if (paraDir == mozilla::intl::BidiDirection::RTL && visual) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w76_selection_2(static_cast<uint32_t>(amount), static_cast<uint32_t>(eSelectBeginLine)) != 0u) {
+#else
       if (amount == eSelectBeginLine) {
+#endif
         amount = eSelectEndLine;
         forward = !forward;
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_dom_w76_selection_3(static_cast<uint32_t>(amount), static_cast<uint32_t>(eSelectEndLine)) != 0u) {
+#else
       } else if (amount == eSelectEndLine) {
+#endif
         amount = eSelectBeginLine;
         forward = !forward;
       }

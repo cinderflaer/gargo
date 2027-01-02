@@ -258,7 +258,11 @@ nsresult FSURLEncoded::GetEncodedSubmission(nsIURI* aURI,
 
   *aPostDataStream = nullptr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w76_htmlformsu_1(static_cast<uint32_t>(mMethod), static_cast<uint32_t>(NS_FORM_METHOD_POST)) != 0u) {
+#else
   if (mMethod == NS_FORM_METHOD_POST) {
+#endif
     if (aURI->SchemeIs("mailto")) {
       nsAutoCString path;
       rv = aURI->GetPathQueryRef(path);
@@ -818,7 +822,11 @@ nsresult HTMLFormSubmission::GetFromForm(HTMLFormElement* aForm,
     GetEnumAttr(aForm, nsGkAtoms::method, &method);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w76_htmlformsu_2(static_cast<uint32_t>(method), static_cast<uint32_t>(NS_FORM_METHOD_DIALOG)) != 0u) {
+#else
   if (method == NS_FORM_METHOD_DIALOG) {
+#endif
     HTMLDialogElement* dialog = aForm->FirstAncestorOfType<HTMLDialogElement>();
 
     // If there isn't one, do nothing.
@@ -901,7 +909,11 @@ nsresult HTMLFormSubmission::GetFromForm(HTMLFormElement* aForm,
   // We store the FormData here to be able to set it on the load state when we
   // submit the submission. It's used for the #navigate algorithm in the HTML
   // spec and is only ever needed when the method is POST.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w76_htmlformsu_3(static_cast<uint32_t>(method), static_cast<uint32_t>(NS_FORM_METHOD_POST)) != 0u) {
+#else
   if (method == NS_FORM_METHOD_POST) {
+#endif
     (*aFormSubmission)->mFormData = aFormData;
   }
 

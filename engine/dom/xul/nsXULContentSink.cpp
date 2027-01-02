@@ -294,7 +294,11 @@ nsresult XULContentSinkImpl::NormalizeAttributeString(
   nsContentUtils::SplitExpatName(aExpatName, getter_AddRefs(prefix),
                                  getter_AddRefs(localName), &nameSpaceID);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w76_nsxulconte_1(static_cast<uint32_t>(nameSpaceID), static_cast<uint32_t>(kNameSpaceID_None)) != 0u) {
+#else
   if (nameSpaceID == kNameSpaceID_None) {
+#endif
     aName.SetTo(localName);
 
     return NS_OK;
@@ -326,7 +330,11 @@ XULContentSinkImpl::HandleStartElement(const char16_t* aName,
 
   if (mState == eInEpilog) return NS_ERROR_UNEXPECTED;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w76_nsxulconte_2(static_cast<uint32_t>(mState), static_cast<uint32_t>(eInScript)) != 0u) {
+#else
   if (mState != eInScript) {
+#endif
     FlushText();
   }
 
@@ -491,7 +499,11 @@ XULContentSinkImpl::HandleProcessingInstruction(const char16_t* aTarget,
   pi->mTarget = target;
   pi->mData = data;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w76_nsxulconte_3(static_cast<uint32_t>(mState), static_cast<uint32_t>(eInProlog)) != 0u) {
+#else
   if (mState == eInProlog) {
+#endif
     // Note: passing in already addrefed pi
     return mPrototype->AddProcessingInstruction(pi);
   }
@@ -635,7 +647,11 @@ nsresult XULContentSinkImpl::OpenTag(const char16_t** aAttributes,
 
     NS_ASSERTION(mState == eInScript || mState == eInDocumentElement,
                  "Unexpected state");
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w76_nsxulconte_4(static_cast<uint32_t>(mState), static_cast<uint32_t>(eInScript)) != 0u) {
+#else
     if (mState == eInScript) {
+#endif
       // OpenScript has pushed the nsPrototypeScriptElement onto the
       // stack, so we're done.
       return NS_OK;

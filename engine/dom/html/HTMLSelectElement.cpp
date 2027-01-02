@@ -2218,11 +2218,19 @@ void HTMLSelectElement::FireDropDownEvent(bool aShow,
 void HTMLSelectElement::PostHandleKeyEvent(int32_t aNewIndex,
                                            uint32_t aCharCode, bool aIsShift,
                                            bool aIsControlOrMeta) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w76_htmlselect_1(static_cast<uint32_t>(aNewIndex), static_cast<uint32_t>(kNothingSelected)) != 0u) {
+#else
   if (aNewIndex == kNothingSelected) {
+#endif
     int32_t endIndex = GetEndSelectionIndex();
     int32_t focusedIndex =
         endIndex == kNothingSelected ? SelectedIndex() : endIndex;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w76_htmlselect_2(static_cast<uint32_t>(focusedIndex), static_cast<uint32_t>(kNothingSelected)) != 0u) {
+#else
     if (focusedIndex != kNothingSelected) {
+#endif
       return;
     }
     if (!GetNonDisabledOptionFrom(0, &aNewIndex)) {
@@ -2416,7 +2424,11 @@ bool HTMLSelectElement::ListBoxSingleSelection(int32_t aClickedIndex,
 bool HTMLSelectElement::PerformListBoxSelection(int32_t aClickedIndex,
                                                 bool aIsShift,
                                                 bool aIsControl) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w76_htmlselect_3(static_cast<uint32_t>(aClickedIndex), static_cast<uint32_t>(kNothingSelected)) != 0u) {
+#else
   if (aClickedIndex == kNothingSelected) {
+#endif
     // Ignore kNothingSelected.
     return false;
   }
@@ -2851,7 +2863,11 @@ nsresult HTMLSelectElement::HandleKeyPress(EventChainPostVisitor& aVisitor) {
   }
 
   int32_t startIndex = focusedOption ? focusedOption->Index() : SelectedIndex();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w76_htmlselect_4(static_cast<uint32_t>(startIndex), static_cast<uint32_t>(kNothingSelected)) != 0u) {
+#else
   if (startIndex == kNothingSelected) {
+#endif
     startIndex = 0;
   } else if (stringLength == 1) {
     startIndex++;
