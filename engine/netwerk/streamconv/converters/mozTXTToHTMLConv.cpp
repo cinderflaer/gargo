@@ -66,6 +66,21 @@ static inline bool IsBidiFormattingChar(const char16_t aChar) {
 void mozTXTToHTMLConv::EscapeChar(const char16_t ch,
                                   nsAString& aStringToAppendTo,
                                   bool inAttribute) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t esc = fb_net_txt2h_escape_kind(static_cast<uint32_t>(ch),
+                                               inAttribute ? 1u : 0u);
+  if (esc == 1) {
+    aStringToAppendTo.AppendLiteral("&lt;");
+  } else if (esc == 2) {
+    aStringToAppendTo.AppendLiteral("&gt;");
+  } else if (esc == 3) {
+    aStringToAppendTo.AppendLiteral("&amp;");
+  } else if (esc == 4) {
+    aStringToAppendTo.AppendLiteral("&quot;");
+  } else {
+    aStringToAppendTo += ch;
+  }
+#else
   switch (ch) {
     case '<':
       aStringToAppendTo.AppendLiteral("&lt;");
@@ -86,6 +101,7 @@ void mozTXTToHTMLConv::EscapeChar(const char16_t ch,
     default:
       aStringToAppendTo += ch;
   }
+#endif
 }
 
 // EscapeStr takes the passed in string and
@@ -138,11 +154,22 @@ void mozTXTToHTMLConv::UnescapeStr(const char16_t* aInString, int32_t aStartPos,
     if (aInString[i] == '&') {
       subString = &aInString[i];
       if (!NS_strncmp(subString, u"&lt;",
-                      std::min(4, aLength - remainingChars))) {
+#ifdef MOZ_FIREBLOOD_GECKO
+                      fb_net_txt2h_min_match_len(4, aLength, remainingChars)
+#else
+                      std::min(4, aLength - remainingChars)
+#endif
+                          )) {
         aOutString.Append(char16_t('<'));
         i += 4;
       } else if (!NS_strncmp(subString, u"&gt;",
-                             std::min(4, aLength - remainingChars))) {
+#ifdef MOZ_FIREBLOOD_GECKO
+                             fb_net_txt2h_min_match_len(4, aLength,
+                                                        remainingChars)
+#else
+                             std::min(4, aLength - remainingChars)
+#endif
+                                 )) {
         aOutString.Append(char16_t('>'));
         i += 4;
       } else if (!NS_strncmp(subString, u"&amp;",
@@ -170,7 +197,11 @@ void mozTXTToHTMLConv::CompleteAbbreviatedURL(const char16_t* aInString,
                                               nsString& aOutString) {
   NS_ASSERTION(int32_t(pos) < aInLength,
                "bad args to CompleteAbbreviatedURL, see bug #190851");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_txt2h_complete_pos_valid(pos, aInLength) == 0) return;
+#else
   if (int32_t(pos) >= aInLength) return;
+#endif
 
   if (aInString[pos] == '@') {
     // only pre-pend a mailto url if the string contains a .domain in it..
@@ -215,10 +246,15 @@ bool mozTXTToHTMLConv::FindURLStart(const char16_t* aInString,
     case freetext: {
       int32_t i = pos - 1;
       for (; i >= 0 &&
+#ifdef MOZ_FIREBLOOD_GECKO
+             fb_net_txt2h_is_scheme_char(
+                 static_cast<uint32_t>(aInString[uint32_t(i)])) != 0;
+#else
              (IsAsciiAlpha(aInString[uint32_t(i)]) ||
               IsAsciiDigit(aInString[uint32_t(i)]) ||
               aInString[uint32_t(i)] == '+' || aInString[uint32_t(i)] == '-' ||
               aInString[uint32_t(i)] == '.');
+#endif
            i--) {
         ;
       }
@@ -235,12 +271,18 @@ bool mozTXTToHTMLConv::FindURLStart(const char16_t* aInString,
       // Currently correct, but revisit later after standards changed.
       bool isEmail = aInString[pos] == (char16_t)'@';
       // These chars mark the start of the URL
-      for (; i >= 0 && aInString[uint32_t(i)] != '>' &&
+      for (; i >= 0 &&
+#ifdef MOZ_FIREBLOOD_GECKO
+             fb_net_txt2h_is_url_start_delim(
+                 static_cast<uint32_t>(aInString[uint32_t(i)])) == 0 &&
+#else
+             aInString[uint32_t(i)] != '>' &&
              aInString[uint32_t(i)] != '<' && aInString[uint32_t(i)] != '"' &&
              aInString[uint32_t(i)] != '\'' && aInString[uint32_t(i)] != '`' &&
              aInString[uint32_t(i)] != ',' && aInString[uint32_t(i)] != '{' &&
              aInString[uint32_t(i)] != '[' && aInString[uint32_t(i)] != '(' &&
              aInString[uint32_t(i)] != '|' && aInString[uint32_t(i)] != '\\' &&
+#endif
              !IsSpace(aInString[uint32_t(i)]) &&
              (!isEmail || IsAscii(aInString[uint32_t(i)])) &&
              (!isEmail || aInString[uint32_t(i)] != ')');
@@ -292,10 +334,17 @@ bool mozTXTToHTMLConv::FindURLEnd(const char16_t* aInString,
           false;  // there is a '[' earlier in the URL
       for (; int32_t(i) < aInStringLength; i++) {
         // These chars mark the end of the URL
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_net_txt2h_is_url_term_char(static_cast<uint32_t>(aInString[i]),
+                                          seenOpeningParenthesis ? 1u : 0u,
+                                          seenOpeningSquareBracket ? 1u : 0u) !=
+                0 ||
+#else
         if (aInString[i] == '>' || aInString[i] == '<' || aInString[i] == '"' ||
             aInString[i] == '`' || aInString[i] == '}' || aInString[i] == '{' ||
             (aInString[i] == ')' && !seenOpeningParenthesis) ||
             (aInString[i] == ']' && !seenOpeningSquareBracket) ||
+#endif
             // Allow IPv6 adresses like http://[1080::8:800:200C:417A]/foo.
             (aInString[i] == '[' && i > 2 &&
              (aInString[i - 1] != '/' || aInString[i - 2] != '/')) ||
@@ -304,8 +353,13 @@ bool mozTXTToHTMLConv::FindURLEnd(const char16_t* aInString,
         }
         // Disallow non-ascii-characters for email.
         // Currently correct, but revisit later after standards changed.
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (isEmail && fb_net_txt2h_is_email_stop_char(
+                           static_cast<uint32_t>(aInString[i])) != 0) {
+#else
         if (isEmail && (aInString[i] == '(' || aInString[i] == '\'' ||
                         !IsAscii(aInString[i]))) {
+#endif
           break;
         }
         if (aInString[i] == '(') seenOpeningParenthesis = true;
@@ -313,10 +367,16 @@ bool mozTXTToHTMLConv::FindURLEnd(const char16_t* aInString,
       }
       // These chars are allowed in the middle of the URL, but not at end.
       // Technically they are, but are used in normal text after the URL.
+#ifdef MOZ_FIREBLOOD_GECKO
+      while (--i > pos &&
+             fb_net_txt2h_is_url_trailing_punct(
+                 static_cast<uint32_t>(aInString[i])) != 0) {
+#else
       while (--i > pos && (aInString[i] == '.' || aInString[i] == ',' ||
                            aInString[i] == ';' || aInString[i] == '!' ||
                            aInString[i] == '?' || aInString[i] == '-' ||
                            aInString[i] == ':' || aInString[i] == '\'')) {
+#endif
         ;
       }
       if (i > pos) {
@@ -373,7 +433,11 @@ void mozTXTToHTMLConv::CalculateURLBoundaries(
 }
 
 bool mozTXTToHTMLConv::ShouldLinkify(const nsCString& aURL) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_txt2h_has_io_svc(mIOService ? 1u : 0u) == 0) return false;
+#else
   if (!mIOService) return false;
+#endif
 
   nsAutoCString scheme;
   nsresult rv = mIOService->ExtractScheme(aURL, scheme);
@@ -396,7 +460,12 @@ bool mozTXTToHTMLConv::ShouldLinkify(const nsCString& aURL) {
   // If external app exists for the scheme then linkify it.
   bool exists;
   rv = externalHandler->ExternalAppExistsForScheme(scheme, &exists);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_txt2h_external_app_ok(NS_SUCCEEDED(rv) ? 1u : 0u,
+                                      exists ? 1u : 0u) != 0;
+#else
   return (NS_SUCCEEDED(rv) && exists);
+#endif
 }
 
 bool mozTXTToHTMLConv::CheckURLAndCreateHTML(const nsString& txtURL,

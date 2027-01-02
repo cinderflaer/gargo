@@ -37,7 +37,11 @@ namespace mozilla::net {
 NS_IMPL_ADDREF(Http2StreamBase)
 
 bool Http2StreamBase::DispatchRelease() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2sb_should_dispatch_release(OnSocketThread() ? 1u : 0u) == 0) {
+#else
   if (OnSocketThread()) {
+#endif
     return false;
   }
 
@@ -64,7 +68,11 @@ Http2StreamBase::Release() {
   MOZ_ASSERT(0 != mRefCnt, "dup release");
   count = --mRefCnt;
   NS_LOG_RELEASE(this, count, "Http2StreamBase");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2sb_release_is_zero(static_cast<uint64_t>(count)) != 0) {
+#else
   if (0 == count) {
+#endif
     mRefCnt = 1; /* stablize */
     delete this;
     return 0;
@@ -116,6 +124,12 @@ Http2StreamBase::Http2StreamBase(uint64_t aTransactionBrowserId,
   // argument. This value is used as a group, which maps to a
   // weight that is related to the nsISupportsPriority that we are given.
   int32_t httpPriority;
+#ifdef MOZ_FIREBLOOD_GECKO
+  httpPriority = fb_http_h2sb_map_priority(
+      priority, nsISupportsPriority::PRIORITY_LOWEST,
+      nsISupportsPriority::PRIORITY_HIGHEST, kWorstPriority, kBestPriority,
+      kNormalPriority);
+#else
   if (priority >= nsISupportsPriority::PRIORITY_LOWEST) {
     httpPriority = kWorstPriority;
   } else if (priority <= nsISupportsPriority::PRIORITY_HIGHEST) {
@@ -123,6 +137,7 @@ Http2StreamBase::Http2StreamBase(uint64_t aTransactionBrowserId,
   } else {
     httpPriority = kNormalPriority + priority;
   }
+#endif
   MOZ_ASSERT(httpPriority >= 0);
   SetPriority(static_cast<uint32_t>(httpPriority));
 }
@@ -172,10 +187,14 @@ nsresult Http2StreamBase::ReadSegments(nsAHttpSegmentReader* reader,
 
   // avoid runt chunks if possible by anticipating
   // full data frames
+#ifdef MOZ_FIREBLOOD_GECKO
+  count = fb_http_h2sb_align_chunk_count(count, mChunkSize);
+#else
   if (count > (mChunkSize + 8)) {
     uint32_t numchunks = count / (mChunkSize + 8);
     count = numchunks * (mChunkSize + 8);
   }
+#endif
 
   switch (mUpstreamState) {
     case GENERATING_HEADERS:
@@ -210,7 +229,13 @@ nsresult Http2StreamBase::ReadSegments(nsAHttpSegmentReader* reader,
       // Mark that we are blocked on read if the http transaction needs to
       // provide more of the request message body and there is nothing queued
       // for writing
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_http_h2sb_is_blocked_on_read(
+              rv == NS_BASE_STREAM_WOULD_BLOCK ? 1u : 0u,
+              mTxInlineFrameUsed) != 0) {
+#else
       if (rv == NS_BASE_STREAM_WOULD_BLOCK && !mTxInlineFrameUsed) {
+#endif
         LOG(("Http2StreamBase %p mRequestBlockedOnRead = 1", this));
         mRequestBlockedOnRead = 1;
       }
@@ -224,8 +249,15 @@ nsresult Http2StreamBase::ReadSegments(nsAHttpSegmentReader* reader,
       // necessary to generate open, calling OnReadSegment will drive sending
       // the request; this may happen after dequeue of the stream.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_http_h2sb_should_force_on_read_seg(
+              mUpstreamState == GENERATING_HEADERS ? 1u : 0u,
+              NS_SUCCEEDED(rv) ? 1u : 0u,
+              rv == NS_BASE_STREAM_WOULD_BLOCK ? 1u : 0u) != 0) {
+#else
       if (mUpstreamState == GENERATING_HEADERS &&
           (NS_SUCCEEDED(rv) || rv == NS_BASE_STREAM_WOULD_BLOCK)) {
+#endif
         LOG3(("Http2StreamBase %p ReadSegments forcing OnReadSegment call\n",
               this));
         uint32_t wasted = 0;
@@ -242,6 +274,23 @@ nsresult Http2StreamBase::ReadSegments(nsAHttpSegmentReader* reader,
 
       // If the sending flow control window is open (!mBlockedOnRwin) then
       // continue sending the request
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_http_h2sb_can_close_send_stream(
+              mBlockedOnRwin ? 1u : 0u, mOpenGenerated ? 1u : 0u,
+              mTxInlineFrameUsed, NS_SUCCEEDED(rv) ? 1u : 0u, *countRead,
+              CloseSendStreamWhenDone() ? 1u : 0u) != 0) {
+        MOZ_ASSERT(!mQueued);
+        MOZ_ASSERT(mRequestHeadersDone);
+        LOG3(
+            ("Http2StreamBase::ReadSegments %p 0x%X: Sending request data "
+             "complete, "
+             "mUpstreamState=%x\n",
+             this, mStreamID, mUpstreamState));
+        // Retire the "length unknown" sentinel now the body is over, so that
+        // UpdateTransportSendEvents() fires NS_NET_STATUS_WAITING_FOR.
+        mRequestBodyLenRemaining =
+            fb_http_h2sb_retire_unknown_body_len(mRequestBodyLenRemaining);
+#else
       if (!mBlockedOnRwin && mOpenGenerated && !mTxInlineFrameUsed &&
           NS_SUCCEEDED(rv) && (!*countRead) && CloseSendStreamWhenDone()) {
         MOZ_ASSERT(!mQueued);
@@ -256,6 +305,7 @@ nsresult Http2StreamBase::ReadSegments(nsAHttpSegmentReader* reader,
         if (mRequestBodyLenRemaining < 0) {
           mRequestBodyLenRemaining = 0;
         }
+#endif
         if (mSentFin) {
           ChangeState(UPSTREAM_COMPLETE);
         } else {
@@ -321,9 +371,14 @@ uint64_t Http2StreamBase::LocalUnAcked() {
 
 nsresult Http2StreamBase::BufferInput(uint32_t count, uint32_t* countWritten) {
   char buf[SimpleBufferPage::kSimpleBufferPageSize];
+#ifdef MOZ_FIREBLOOD_GECKO
+  count = fb_http_h2sb_clamp_buf_count(
+      SimpleBufferPage::kSimpleBufferPageSize, count);
+#else
   if (SimpleBufferPage::kSimpleBufferPageSize < count) {
     count = SimpleBufferPage::kSimpleBufferPageSize;
   }
+#endif
 
   mBypassInputBuffer = 1;
   nsresult rv = mSegmentWriter->OnWriteSegment(buf, count, countWritten);
@@ -341,7 +396,12 @@ nsresult Http2StreamBase::BufferInput(uint32_t count, uint32_t* countWritten) {
 
 bool Http2StreamBase::DeferCleanup(nsresult status) {
   // do not cleanup a stream that has data buffered for the transaction
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_h2sb_defer_cleanup(NS_SUCCEEDED(status) ? 1u : 0u,
+                                    mSimpleBuffer.Available()) != 0;
+#else
   return (NS_SUCCEEDED(status) && mSimpleBuffer.Available());
+#endif
 }
 
 // WriteSegments() is used to read data off the socket. Generally this is

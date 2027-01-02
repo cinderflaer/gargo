@@ -64,9 +64,20 @@ nsLoadGroup::~nsLoadGroup() {
 
   mDefaultLoadRequest = nullptr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_lg_should_remove_ctx(mRequestContext ? 1u : 0u,
+                                  mExternalRequestContext ? 1u : 0u) != 0) {
+    mRequestContextService->RemoveRequestContext(mRequestContext->GetID());
+    if (fb_net_lg_should_send_remove_ctx(
+            IsNeckoChild() ? 1u : 0u, gNeckoChild ? 1u : 0u,
+            (IsNeckoChild() && gNeckoChild && gNeckoChild->CanSend()) ? 1u
+                                                                      : 0u) !=
+        0) {
+#else
   if (mRequestContext && !mExternalRequestContext) {
     mRequestContextService->RemoveRequestContext(mRequestContext->GetID());
     if (IsNeckoChild() && gNeckoChild && gNeckoChild->CanSend()) {
+#endif
       gNeckoChild->SendRemoveRequestContext(mRequestContext->GetID());
     }
   }
@@ -110,13 +121,22 @@ nsLoadGroup::GetName(nsACString& result) {
 
 NS_IMETHODIMP
 nsLoadGroup::IsPending(bool* aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aResult = fb_net_lg_is_pending(mForegroundCount) != 0;
+#else
   *aResult = mForegroundCount > 0;
+#endif
   return NS_OK;
 }
 
 NS_IMETHODIMP
 nsLoadGroup::GetStatus(nsresult* status) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_lg_should_delegate_status(NS_SUCCEEDED(mStatus) ? 1u : 0u,
+                                       mDefaultLoadRequest ? 1u : 0u) != 0) {
+#else
   if (NS_SUCCEEDED(mStatus) && mDefaultLoadRequest) {
+#endif
     return mDefaultLoadRequest->GetStatus(status);
   }
 
@@ -164,7 +184,13 @@ nsLoadGroup::Cancel(nsresult status) {
 
     NS_ASSERTION(request, "NULL request found in list.");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_lg_should_skip_missing_req(mRequests.Contains(request) ? 1u
+                                                                      : 0u) !=
+        0) {
+#else
     if (!mRequests.Contains(request)) {
+#endif
       // |request| was removed already
       // We need to null out the entry in the request array so we don't try
       // to notify the observers for this request.
@@ -184,7 +210,13 @@ nsLoadGroup::Cancel(nsresult status) {
     rv = request->CancelWithReason(status, mCanceledReason);
 
     // Remember the first failure and return it...
-    if (NS_FAILED(rv) && NS_SUCCEEDED(firstError)) firstError = rv;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_lg_should_record_first_err(
+            NS_FAILED(rv) ? 1u : 0u, NS_SUCCEEDED(firstError) ? 1u : 0u) != 0)
+#else
+    if (NS_FAILED(rv) && NS_SUCCEEDED(firstError))
+#endif
+      firstError = rv;
 
     if (NS_FAILED(RemoveRequestFromHashtable(request, status))) {
       // It's possible that request->Cancel causes the request to be removed
@@ -263,7 +295,13 @@ nsLoadGroup::Suspend() {
     rv = request->Suspend();
 
     // Remember the first failure and return it...
-    if (NS_FAILED(rv) && NS_SUCCEEDED(firstError)) firstError = rv;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_lg_should_record_first_err(
+            NS_FAILED(rv) ? 1u : 0u, NS_SUCCEEDED(firstError) ? 1u : 0u) != 0)
+#else
+    if (NS_FAILED(rv) && NS_SUCCEEDED(firstError))
+#endif
+      firstError = rv;
   }
 
   return firstError;
@@ -298,7 +336,13 @@ nsLoadGroup::Resume() {
     rv = request->Resume();
 
     // Remember the first failure and return it...
-    if (NS_FAILED(rv) && NS_SUCCEEDED(firstError)) firstError = rv;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_lg_should_record_first_err(
+            NS_FAILED(rv) ? 1u : 0u, NS_SUCCEEDED(firstError) ? 1u : 0u) != 0)
+#else
+    if (NS_FAILED(rv) && NS_SUCCEEDED(firstError))
+#endif
+      firstError = rv;
   }
 
   return firstError;
@@ -313,7 +357,11 @@ nsLoadGroup::GetLoadFlags(uint32_t* aLoadFlags) {
 NS_IMETHODIMP
 nsLoadGroup::SetLoadFlags(uint32_t aLoadFlags) {
   MOZ_ASSERT(!(aLoadFlags & ~kInheritedLoadFlags));
+#ifdef MOZ_FIREBLOOD_GECKO
+  mLoadFlags = fb_net_lg_inherit_load_flags(aLoadFlags, kInheritedLoadFlags);
+#else
   mLoadFlags = aLoadFlags & kInheritedLoadFlags;
+#endif
   return NS_OK;
 }
 
@@ -389,7 +437,11 @@ nsLoadGroup::AddRequest(nsIRequest* request, nsISupports* ctxt) {
   //
   // Do not add the channel, if the loadgroup is being canceled...
   //
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_lg_abort_add_for_cancel(mIsCanceling ? 1u : 0u) != 0) {
+#else
   if (mIsCanceling) {
+#endif
     LOG(
         ("LOADGROUP [%p]: AddChannel() ABORTED because LoadGroup is"
          " being canceled!!\n",
@@ -402,7 +454,12 @@ nsLoadGroup::AddRequest(nsIRequest* request, nsISupports* ctxt) {
   // if the request is the default load request or if the default load
   // request is null, then the load group should inherit its load flags from
   // the request, but also we need to enforce defaultLoadFlags.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_lg_is_default_or_empty(mDefaultLoadRequest == request ? 1u : 0u,
+                                    mDefaultLoadRequest ? 0u : 1u) != 0) {
+#else
   if (mDefaultLoadRequest == request || !mDefaultLoadRequest) {
+#endif
     rv = MergeDefaultLoadFlags(request, flags);
   } else {
     rv = MergeLoadFlags(request, flags);
@@ -417,7 +474,12 @@ nsLoadGroup::AddRequest(nsIRequest* request, nsISupports* ctxt) {
 
   if (mPriority != 0) RescheduleRequest(request, mPriority);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool foreground =
+      fb_net_lg_is_foreground_req(flags, nsIRequest::LOAD_BACKGROUND) != 0;
+#else
   bool foreground = !(flags & nsIRequest::LOAD_BACKGROUND);
+#endif
   if (foreground) {
     // Update the count of foreground URIs..
     mForegroundCount += 1;

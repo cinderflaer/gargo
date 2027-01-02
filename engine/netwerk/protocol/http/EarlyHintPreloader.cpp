@@ -92,7 +92,12 @@ bool OngoingEarlyHints::Contains(const PreloadHashKey& aKey) {
 
 bool OngoingEarlyHints::Add(const PreloadHashKey& aKey,
                             RefPtr<EarlyHintPreloader> aPreloader) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ehp2_can_add_preload(mStartedPreloads.Contains(aKey) ? 1u : 0u) !=
+      0) {
+#else
   if (!mStartedPreloads.Contains(aKey)) {
+#endif
     mStartedPreloads.Insert(aKey);
     mPreloaders.AppendElement(aPreloader);
     return true;
@@ -105,7 +110,13 @@ void OngoingEarlyHints::RegisterLinksAndGetConnectArgs(
   // register all channels before returning
   for (auto& preload : mPreloaders) {
     EarlyHintConnectArgs args;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_ehp2_should_register_link(preload->Register(aCpId, args) ? 1u
+                                                                         : 0u) !=
+        0) {
+#else
     if (preload->Register(aCpId, args)) {
+#endif
       aOutLinks.AppendElement(std::move(args));
     }
   }
@@ -121,7 +132,11 @@ EarlyHintPreloader::EarlyHintPreloader() {
 };
 
 EarlyHintPreloader::~EarlyHintPreloader() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ehp2_has_timer(mTimer ? 1u : 0u) != 0) {
+#else
   if (mTimer) {
+#endif
     mTimer->Cancel();
     mTimer = nullptr;
   }
@@ -210,21 +225,42 @@ void EarlyHintPreloader::MaybeCreateAndInsertPreload(
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ehp2_skip_invalid_dest(
+          destination == ASDestination::DESTINATION_INVALID ? 1u : 0u,
+          aIsModulepreload ? 1u : 0u) != 0) {
+#else
   if (destination == ASDestination::DESTINATION_INVALID && !aIsModulepreload) {
+#endif
     // return early when it's definitly not an asset type we preload
     // would be caught later as well, e.g. when creating the PreloadHashKey
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ehp2_skip_font_preload(
+          destination == ASDestination::DESTINATION_FONT ? 1u : 0u,
+          (destination == ASDestination::DESTINATION_FONT &&
+           gfxPlatform::GetPlatform()->DownloadableFontsEnabled())
+              ? 1u
+              : 0u) != 0) {
+#else
   if (destination == ASDestination::DESTINATION_FONT &&
       !gfxPlatform::GetPlatform()->DownloadableFontsEnabled()) {
+#endif
     return;
   }
 
   // The image the document picks from imagesrcset can't be determined here,
   // so it may differ from href.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ehp2_skip_img_srcset(
+          destination == ASDestination::DESTINATION_IMAGE ? 1u : 0u,
+          aLinkHeader.mSrcset.IsEmpty() ? 1u : 0u) != 0) {
+#else
   if (destination == ASDestination::DESTINATION_IMAGE &&
       !aLinkHeader.mSrcset.IsEmpty()) {
+#endif
     return;
   }
 
@@ -248,7 +284,11 @@ void EarlyHintPreloader::MaybeCreateAndInsertPreload(
 
   Maybe<PreloadHashKey> hashKey =
       GenerateHashKey(destination, uri, aPrincipal, corsMode, aIsModulepreload);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ehp2_has_hash_key(hashKey ? 1u : 0u) == 0) {
+#else
   if (!hashKey) {
+#endif
     return;
   }
 
@@ -288,7 +328,12 @@ void EarlyHintPreloader::MaybeCreateAndInsertPreload(
   //   The link header referrer policy, if present, will take precedence over
   //   the response referrer policy
   dom::ReferrerPolicy finalReferrerPolicy = responseReferrerPolicy;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ehp2_pick_referrer_override(
+          linkReferrerPolicy == dom::ReferrerPolicy::_empty ? 1u : 0u) != 0) {
+#else
   if (linkReferrerPolicy != dom::ReferrerPolicy::_empty) {
+#endif
     finalReferrerPolicy = linkReferrerPolicy;
   }
   nsCOMPtr<nsIReferrerInfo> referrerInfo =
@@ -335,7 +380,13 @@ void EarlyHintPreloader::MaybeCreateAndInsertPreload(
   }
   nsCOMPtr<nsILoadInfo> secCheckLoadInfo = maybeLoadInfo.unwrap();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ehp2_should_build_policy_container(
+          aCSPHeader.IsEmpty() ? 1u : 0u,
+          aConnectionAllowlistHeader.IsEmpty() ? 1u : 0u) != 0) {
+#else
   if (!aCSPHeader.IsEmpty() || !aConnectionAllowlistHeader.IsEmpty()) {
+#endif
     auto policyContainerOrErr = PolicyContainer::CreateForNonDocument(
         aPrincipal, aBaseURI,
         {.mContentSecurityPolicy = nsCString(aCSPHeader),
@@ -389,7 +440,13 @@ void EarlyHintPreloader::MaybeCreateAndInsertPreload(
   nsresult rv = NS_CheckContentLoadPolicy(uri, secCheckLoadInfo, &shouldLoad,
                                           nsContentUtils::GetContentPolicy());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ehp2_content_policy_ok(NS_FAILED(rv) ? 1u : 0u,
+                                     NS_CP_REJECTED(shouldLoad) ? 1u : 0u) ==
+      0) {
+#else
   if (NS_FAILED(rv) || NS_CP_REJECTED(shouldLoad)) {
+#endif
     return;
   }
 

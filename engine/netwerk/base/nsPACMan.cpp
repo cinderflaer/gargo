@@ -57,7 +57,11 @@ static bool HttpRequestSucceeded(nsIStreamLoader* loader) {
   bool result = true;  // default to assuming success
 
   nsCOMPtr<nsIHttpChannel> httpChannel = do_QueryInterface(request);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_pacm_has_http_channel(httpChannel ? 1u : 0u) != 0) {
+#else
   if (httpChannel) {
+#endif
     // failsafe
     (void)httpChannel->GetRequestSucceeded(&result);
   }
@@ -73,6 +77,19 @@ static uint32_t GetExtraJSContextHeapSize() {
 
   static int32_t extraSize = -1;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_pacm_need_read_extra_heap(extraSize) != 0) {
+    nsCOMPtr<nsIPrefBranch> prefs = do_GetService(NS_PREFSERVICE_CONTRACTID);
+    int32_t value = 0;
+    const uint32_t hasPrefs = prefs ? 1u : 0u;
+    const uint32_t getOk =
+        (hasPrefs &&
+         NS_SUCCEEDED(prefs->GetIntPref(
+             "network.proxy.autoconfig_extra_jscontext_heap_size", &value)))
+            ? 1u
+            : 0u;
+    if (fb_net_pacm_should_update_extra_heap(hasPrefs, getOk) != 0) {
+#else
   if (extraSize < 0) {
     nsCOMPtr<nsIPrefBranch> prefs = do_GetService(NS_PREFSERVICE_CONTRACTID);
     int32_t value;
@@ -80,6 +97,7 @@ static uint32_t GetExtraJSContextHeapSize() {
     if (prefs &&
         NS_SUCCEEDED(prefs->GetIntPref(
             "network.proxy.autoconfig_extra_jscontext_heap_size", &value))) {
+#endif
       LOG(("autoconfig_extra_jscontext_heap_size: %d\n", value));
 
       extraSize = value;
@@ -99,7 +117,11 @@ nsresult GetNetworkProxyTypeFromPref(int32_t* type) {
   *type = 0;
   nsCOMPtr<nsIPrefBranch> prefs = do_GetService(NS_PREFSERVICE_CONTRACTID);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_pacm_has_prefs_svc(prefs ? 1u : 0u) == 0) {
+#else
   if (!prefs) {
+#endif
     LOG(("Failed to get a preference service object"));
     return NS_ERROR_FACTORY_NOT_REGISTERED;
   }
@@ -172,7 +194,11 @@ class WaitForThreadShutdown final : public Runnable {
 
   NS_IMETHOD Run() override {
     MOZ_ASSERT(NS_IsMainThread(), "wrong thread");
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_pacm_need_shutdown_thread(mPACMan->mPACThread ? 1u : 0u) != 0) {
+#else
     if (mPACMan->mPACThread) {
+#endif
       mPACMan->mPACThread->Shutdown();
       mPACMan->mPACThread = nullptr;
     }
@@ -269,6 +295,36 @@ class ExecutePACThreadAction final : public Runnable {
 
   NS_IMETHOD Run() override {
     MOZ_ASSERT(!NS_IsMainThread(), "wrong thread");
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int32_t act = fb_net_pacm_thread_action(
+        mCancel ? 1u : 0u, mSetupPAC ? 1u : 0u, mConfigureWPAD ? 1u : 0u);
+    if (act == 0) {
+      mPACMan->CancelPendingQ(mCancelStatus, mShutdown);
+      mCancel = false;
+      return NS_OK;
+    }
+    if (act == 1) {
+      mSetupPAC = false;
+
+      nsCOMPtr<nsISerialEventTarget> target = mPACMan->GetNeckoTarget();
+      mPACMan->mPAC->ConfigurePAC(mSetupPACURI, mSetupPACData,
+                                  mPACMan->mIncludePath, mExtraHeapSize,
+                                  target);
+
+      RefPtr<PACLoadComplete> runnable = new PACLoadComplete(mPACMan);
+      mPACMan->Dispatch(runnable.forget());
+      return NS_OK;
+    }
+    if (act == 2) {
+      nsAutoCString spec;
+      mConfigureWPAD = false;
+      mPACMan->ConfigureWPAD(spec);
+      RefPtr<ConfigureWPADComplete> runnable =
+          new ConfigureWPADComplete(mPACMan, spec);
+      mPACMan->Dispatch(runnable.forget());
+      return NS_OK;
+    }
+#else
     if (mCancel) {
       mPACMan->CancelPendingQ(mCancelStatus, mShutdown);
       mCancel = false;
@@ -297,6 +353,7 @@ class ExecutePACThreadAction final : public Runnable {
       mPACMan->Dispatch(runnable.forget());
       return NS_OK;
     }
+#endif
 
     mPACMan->ProcessPendingQ();
     return NS_OK;
@@ -334,10 +391,17 @@ PendingPACQuery::PendingPACQuery(nsPACMan* pacMan, nsIURI* uri,
 }
 
 void PendingPACQuery::Complete(nsresult status, const nsACString& pacString) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_pacm_has_callback(mCallback ? 1u : 0u) == 0) return;
+  RefPtr<ExecuteCallback> runnable = new ExecuteCallback(mCallback, status);
+  runnable->SetPACString(pacString);
+  if (fb_net_pacm_dispatch_on_main(mOnMainThreadOnly ? 1u : 0u) != 0) {
+#else
   if (!mCallback) return;
   RefPtr<ExecuteCallback> runnable = new ExecuteCallback(mCallback, status);
   runnable->SetPACString(pacString);
   if (mOnMainThreadOnly) {
+#endif
     mPACMan->Dispatch(runnable.forget());
   } else {
     runnable->Run();
@@ -384,7 +448,11 @@ nsPACMan::nsPACMan(nsISerialEventTarget* mainThreadEventTarget)
   MOZ_ASSERT(NS_IsMainThread(), "pacman must be created on main thread");
   mIncludePath = Preferences::GetBool(kPACIncludePath, false);
   mPAC = std::make_unique<ProxyAutoConfig>();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_pacm_need_tls_setup(sThreadLocalSetup ? 1u : 0u) != 0) {
+#else
   if (!sThreadLocalSetup) {
+#endif
     sThreadLocalSetup = true;
     PR_NewThreadPrivateIndex(&sThreadLocalIndex, nullptr);
   }
@@ -416,7 +484,11 @@ nsPACMan::~nsPACMan() {
 
 void nsPACMan::Shutdown() {
   MOZ_ASSERT(NS_IsMainThread(), "pacman must be shutdown on main thread");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_pacm_already_shutdown(mShutdown ? 1u : 0u) != 0) {
+#else
   if (mShutdown) {
+#endif
     return;
   }
 
