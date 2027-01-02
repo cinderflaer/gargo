@@ -1127,7 +1127,13 @@ CollectorLogAnalyzerBackground::IngestGarbageCollectorLog(
               dom::CollectorNodeFlags_Binding::GC_MARKED;
         }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_xpcom_cla3_node_exists(
+                static_cast<uint32_t>(mNodeEdges[mCurrentGCNode].mGC),
+                static_cast<uint32_t>(INVALID_NODE)) != 0u) {
+#else
         if (mNodeEdges[mCurrentGCNode].mGC != INVALID_NODE) {
+#endif
           return Err(LogError(
               NS_ERROR_FILE_CORRUPTED,
               "Encountered node 0x%" PRIx64 " twice in the logs", ptr));
@@ -1138,12 +1144,22 @@ CollectorLogAnalyzerBackground::IngestGarbageCollectorLog(
       }
       bool weak = false;
       if (ParseGCEdge(aBuf, &currChar, &ptr, &weak, &label)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_xpcom_cla3_edge_oob(static_cast<uint64_t>(mCurrentGCNode),
+                                   static_cast<uint64_t>(mNodeEdges.length())) !=
+            0u) {
+#else
         if (mCurrentGCNode >= mNodeEdges.length()) {
+#endif
           return Err(
               LogError(NS_ERROR_FILE_CORRUPTED,
                        "Invalid log format: edge encountered before a node"));
         }
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_xpcom_cla3_is_weak_edge(weak ? 1u : 0u) != 0u) {
+#else
         if (weak) {
+#endif
           continue;
         }
         StringBufferIndex labelIndex = MOZ_TRY(InternString(label));
@@ -1152,6 +1168,11 @@ CollectorLogAnalyzerBackground::IngestGarbageCollectorLog(
         continue;
       }
     } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+      MOZ_ASSERT(fb_xpcom_cla3_has_gc_section(
+                     static_cast<uint32_t>(mCurrentGCSection),
+                     static_cast<uint32_t>(GCLogSection::Graph)) == 0u);
+#endif
       MOZ_CRASH("Unexpected section");
     }
 
@@ -1179,11 +1200,20 @@ dom::CollectorLogNode CollectorLogAnalyzerBackground::MakeResultNode(
   NodeId id = mNodeIds[aIndex];
   result.mIndex = aIndex;
   result.mPtr = nsPrintfCString("0x%" PRIx64, id);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_cla3_has_label(static_cast<uint32_t>(mNodeLabels[aIndex]),
+                              static_cast<uint32_t>(INVALID_STRING)) != 0u) {
+    result.mLabel = nsCString(&mStrings[mNodeLabels[aIndex]]);
+  }
+  auto ccRefCountPtr = mCCReferenceCounts.lookup(aIndex);
+  if (fb_xpcom_cla3_has_refcnt(ccRefCountPtr ? 1u : 0u) != 0u) {
+#else
   if (mNodeLabels[aIndex] != INVALID_STRING) {
     result.mLabel = nsCString(&mStrings[mNodeLabels[aIndex]]);
   }
   auto ccRefCountPtr = mCCReferenceCounts.lookup(aIndex);
   if (ccRefCountPtr) {
+#endif
     result.mReferenceCount = ccRefCountPtr->value();
   } else {
     result.mReferenceCount = -1;
@@ -1200,6 +1230,120 @@ CollectorLogAnalyzerBackground::QueryNodesImpl(const nsCString& aQuery) {
   uint64_t bytePattern = 0;
   size_t matchEnd = 0;
   bool matchPtrs = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_cla3_match_end_exact(
+          ParsePointer(aQuery, &matchEnd, &bytePattern) ? 1u : 0u,
+          static_cast<uint64_t>(matchEnd),
+          static_cast<uint64_t>(aQuery.Length())) != 0u) {
+    matchPtrs = true;
+  }
+  nsTArray<dom::CollectorLogNode> result;
+  nsTArray<dom::CollectorLogNode> garbage;
+  if (fb_xpcom_cla3_no_query_match(
+          matchPtrs ? 1u : 0u,
+          static_cast<uint64_t>(stringIndices.count())) != 0u) {
+    return result;
+  }
+
+  for (NodeTableIndex i = 0; i < mNodeLabels.length(); ++i) {
+    nsTArray<dom::CollectorLogNode>* dest = &result;
+    if (fb_xpcom_cla3_is_garbage_flag(
+            static_cast<uint32_t>(mNodeFlags[i]),
+            static_cast<uint32_t>(dom::CollectorNodeFlags_Binding::GARBAGE)) !=
+        0u) {
+      dest = &garbage;
+    }
+
+    NodeId id = mNodeIds[i];
+    StringBufferIndex label = mNodeLabels[i];
+    if (fb_xpcom_cla3_ptr_match(matchPtrs ? 1u : 0u,
+                                static_cast<uint64_t>(id), bytePattern) != 0u) {
+      dest->AppendElement(MakeResultNode(i));
+      continue;
+    }
+    if (fb_xpcom_cla3_has_str_idx(stringIndices.has(label) ? 1u : 0u) != 0u) {
+      dest->AppendElement(MakeResultNode(i));
+      continue;
+    }
+    if (fb_xpcom_cla3_results_full(static_cast<uint64_t>(result.Length()),
+                                   static_cast<uint64_t>(MAX_QUERY_RESULTS)) !=
+        0u) {
+      break;
+    }
+  }
+
+  size_t garbageIndex = 0;
+  while (fb_xpcom_cla3_can_append_garbage(
+             static_cast<uint64_t>(result.Length()),
+             static_cast<uint64_t>(MAX_QUERY_RESULTS),
+             static_cast<uint64_t>(garbageIndex),
+             static_cast<uint64_t>(garbage.Length())) != 0u) {
+    result.AppendElement(garbage.ElementAt(garbageIndex++));
+  }
+  return result;
+}
+
+Result<nsTArray<dom::CollectorLogNode>, LogError>
+CollectorLogAnalyzerBackground::SampleNodesImpl() {
+  MOZ_TRY(EnsureInitialized());
+
+  AutoTArray<dom::CollectorLogNode, SAMPLE_COUNT> result;
+
+  // Reservoir sampling. It's maybe a little overkill but if we ever want
+  // to sample with a filter this is nicely extendable.
+  for (NodeTableIndex i = 0; i < mNodeLabels.length(); ++i) {
+    if (fb_xpcom_cla3_is_garbage_flag(
+            static_cast<uint32_t>(mNodeFlags[i]),
+            static_cast<uint32_t>(dom::CollectorNodeFlags_Binding::GARBAGE)) !=
+        0u) {
+      continue;
+    }
+    if (fb_xpcom_cla3_sample_has_room(static_cast<uint64_t>(result.Length()),
+                                      static_cast<uint64_t>(SAMPLE_COUNT)) !=
+        0u) {
+      result.AppendElement(MakeResultNode(i));
+    } else {
+      NodeId id = mNodeIds[i];
+      size_t randomEnough = HashGeneric(id);
+      size_t randomIndex = static_cast<size_t>(fb_xpcom_cla3_reservoir_slot(
+          static_cast<uint64_t>(randomEnough), static_cast<uint64_t>(i)));
+      if (fb_xpcom_cla3_sample_has_room(static_cast<uint64_t>(randomIndex),
+                                        static_cast<uint64_t>(SAMPLE_COUNT)) !=
+          0u) {
+        result[randomIndex] = MakeResultNode(i);
+      }
+    }
+  }
+  return result;
+}
+
+Result<Ok, LogError> CollectorLogAnalyzerBackground::InitImpl(
+    const nsAString& aCCLogPath, const nsAString& aGCLogPath) {
+  mHaveCC = fb_xpcom_cla3_has_path(static_cast<uint64_t>(aCCLogPath.Length())) !=
+            0u;
+  mHaveGC = fb_xpcom_cla3_has_path(static_cast<uint64_t>(aGCLogPath.Length())) !=
+            0u;
+  mCCFileSize = 0;
+  mGCFileSize = 0;
+  int64_t totalCCFileSize = 0;
+  int64_t totalGCFileSize = 0;
+
+  nsCOMPtr<nsIFile> ccLogFile;
+  nsCOMPtr<nsIFile> gcLogFile;
+  nsresult rv = NS_OK;
+  if (mHaveCC) {
+    rv = NS_NewLocalFile(aCCLogPath, getter_AddRefs(ccLogFile));
+    if (fb_xpcom_cla3_rv_failed(static_cast<uint32_t>(rv)) != 0u) {
+      return Err(LogError(rv, "NS_NewLocalFile failed for CC log"));
+    }
+    int64_t fileSize;
+    rv = ccLogFile->GetFileSize(&fileSize);
+    if (fb_xpcom_cla3_rv_failed(static_cast<uint32_t>(rv)) != 0u) {
+      return Err(LogError(rv, "GetFileSize failed for CC log"));
+    }
+    mCCFileSize = totalCCFileSize = fileSize;
+  }
+#else
   if (ParsePointer(aQuery, &matchEnd, &bytePattern) &&
       matchEnd == aQuery.Length()) {
     matchPtrs = true;
@@ -1289,6 +1433,7 @@ Result<Ok, LogError> CollectorLogAnalyzerBackground::InitImpl(
     }
     mCCFileSize = totalCCFileSize = fileSize;
   }
+#endif
 
   if (mHaveGC) {
     rv = NS_NewLocalFile(aGCLogPath, getter_AddRefs(gcLogFile));

@@ -1063,7 +1063,12 @@ bool nsHtml5TreeOpExecutor::IsScriptEnabled() {
   // Note that if we have no document or no docshell or no global or whatnot we
   // want to claim script _is_ enabled, so we don't parse the contents of
   // <noscript> tags!
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_toe3_script_default_on(mDocument ? 1u : 0u,
+                                      mDocShell ? 1u : 0u) != 0u) {
+#else
   if (!mDocument || !mDocShell) {
+#endif
     return true;
   }
 
@@ -1071,22 +1076,38 @@ bool nsHtml5TreeOpExecutor::IsScriptEnabled() {
 }
 
 void nsHtml5TreeOpExecutor::StartLayout(bool* aInterrupted) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_toe3_skip_start_layout(mLayoutStarted ? 1u : 0u,
+                                      mDocument ? 1u : 0u) != 0u) {
+#else
   if (mLayoutStarted || !mDocument) {
+#endif
     return;
   }
 
   nsHtml5AutoPauseUpdate autoPause(this);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(fb_xpcom_toe3_has_parser(mParser ? 1u : 0u) == 0u)) {
+#else
   if (MOZ_UNLIKELY(!mParser)) {
+#endif
     // got terminate
     return;
   }
 
   nsContentSink::StartLayout(false);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_toe3_has_parser(mParser ? 1u : 0u) != 0u) {
+    *aInterrupted = fb_xpcom_toe3_parser_enabled_inv(
+                        GetParser()->IsParserEnabled() ? 1u : 0u) != 0u;
+  }
+#else
   if (mParser) {
     *aInterrupted = !GetParser()->IsParserEnabled();
   }
+#endif
 }
 
 void nsHtml5TreeOpExecutor::PauseDocUpdate(bool* aInterrupted) {
@@ -1094,9 +1115,16 @@ void nsHtml5TreeOpExecutor::PauseDocUpdate(bool* aInterrupted) {
   // further parsing.
   nsHtml5AutoPauseUpdate autoPause(this);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_LIKELY(fb_xpcom_toe3_has_parser(mParser ? 1u : 0u) != 0u)) {
+    *aInterrupted = fb_xpcom_toe3_parser_enabled_inv(
+                        GetParser()->IsParserEnabled() ? 1u : 0u) != 0u;
+  }
+#else
   if (MOZ_LIKELY(mParser)) {
     *aInterrupted = !GetParser()->IsParserEnabled();
   }
+#endif
 }
 
 /**
@@ -1112,7 +1140,11 @@ void nsHtml5TreeOpExecutor::PauseDocUpdate(bool* aInterrupted) {
  */
 void nsHtml5TreeOpExecutor::RunScript(nsIContent* aScriptElement,
                                       bool aMayDocumentWriteOrBlock) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_toe3_runs_to_completion(mRunsToCompletion ? 1u : 0u) != 0u) {
+#else
   if (mRunsToCompletion) {
+#endif
     // We are in createContextualFragment() or in the upcoming document.parse().
     // Do nothing. Let's not even mark scripts malformed here, because that
     // could cause serialization weirdness later.
@@ -1122,7 +1154,11 @@ void nsHtml5TreeOpExecutor::RunScript(nsIContent* aScriptElement,
   MOZ_ASSERT(mParser, "Trying to run script with a terminated parser.");
   MOZ_ASSERT(aScriptElement, "No script to run");
   nsCOMPtr<nsIScriptElement> sele = do_QueryInterface(aScriptElement);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_toe3_has_script_elem(sele ? 1u : 0u) == 0u) {
+#else
   if (!sele) {
+#endif
     MOZ_ASSERT(nsNameSpaceManager::GetInstance()->mSVGDisabled,
                "Node didn't QI to script, but SVG wasn't disabled.");
     return;
@@ -1130,7 +1166,11 @@ void nsHtml5TreeOpExecutor::RunScript(nsIContent* aScriptElement,
 
   sele->SetCreatorParser(GetParser());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_toe3_no_doc_write(aMayDocumentWriteOrBlock ? 1u : 0u) != 0u) {
+#else
   if (!aMayDocumentWriteOrBlock) {
+#endif
     MOZ_ASSERT(sele->GetScriptDeferred() || sele->GetScriptAsync() ||
                sele->GetScriptIsModule() || sele->GetScriptIsImportMap() ||
                sele->GetScriptIsSpeculationRules() ||
@@ -1139,9 +1179,16 @@ void nsHtml5TreeOpExecutor::RunScript(nsIContent* aScriptElement,
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_RELEASE_ASSERT(
+      fb_xpcom_toe3_is_not_flushing(static_cast<uint32_t>(mFlushState),
+                                    static_cast<uint32_t>(eNotFlushing)) != 0u,
+      "Tried to run a potentially-blocking script while flushing.");
+#else
   MOZ_RELEASE_ASSERT(
       mFlushState == eNotFlushing,
       "Tried to run a potentially-blocking script while flushing.");
+#endif
 
   mReadingFromStage = false;
 
@@ -1151,7 +1198,11 @@ void nsHtml5TreeOpExecutor::RunScript(nsIContent* aScriptElement,
   bool block = sele->AttemptToExecute(GetParser());
 
   // If the act of insertion evaluated the script, we're fine.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_toe3_script_not_blocked(block ? 1u : 0u) != 0u) {
+#else
   if (!block) {
+#endif
     // mParser may have been nulled out by now, but the flusher deals
 
     // If this event isn't needed, it doesn't do anything. It is sometimes
@@ -1167,14 +1218,22 @@ void nsHtml5TreeOpExecutor::Start() {
 
 void nsHtml5TreeOpExecutor::UpdateCharsetSource(
     nsCharsetSource aCharsetSource) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_toe3_has_doc(mDocument ? 1u : 0u) != 0u) {
+#else
   if (mDocument) {
+#endif
     mDocument->SetDocumentCharacterSetSource(aCharsetSource);
   }
 }
 
 void nsHtml5TreeOpExecutor::SetDocumentCharsetAndSource(
     NotNull<const Encoding*> aEncoding, nsCharsetSource aCharsetSource) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_toe3_has_doc(mDocument ? 1u : 0u) != 0u) {
+#else
   if (mDocument) {
+#endif
     mDocument->SetDocumentCharacterSetSource(aCharsetSource);
     mDocument->SetDocumentCharacterSet(aEncoding);
   }
@@ -1183,6 +1242,29 @@ void nsHtml5TreeOpExecutor::SetDocumentCharsetAndSource(
 void nsHtml5TreeOpExecutor::NeedsCharsetSwitchTo(
     NotNull<const Encoding*> aEncoding, int32_t aSource, uint32_t aLineNumber) {
   nsHtml5AutoPauseUpdate autoPause(this);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(fb_xpcom_toe3_has_parser(mParser ? 1u : 0u) == 0u)) {
+    // got terminate
+    return;
+  }
+
+  if (fb_xpcom_toe3_missing_docshell(mDocShell ? 1u : 0u) != 0u) {
+    return;
+  }
+
+  RefPtr<nsDocShell> docShell = static_cast<nsDocShell*>(mDocShell.get());
+
+  if (fb_xpcom_toe3_charset_stop_ok(
+          static_cast<uint32_t>(docShell->CharsetChangeStopDocumentLoad())) !=
+      0u) {
+    docShell->CharsetChangeReloadDocument(aEncoding, aSource);
+  }
+  // if the charset switch was accepted, mDocShell has called Terminate() on the
+  // parser by now
+  if (fb_xpcom_toe3_has_parser(mParser ? 1u : 0u) == 0u) {
+    return;
+  }
+#else
   if (MOZ_UNLIKELY(!mParser)) {
     // got terminate
     return;
@@ -1202,6 +1284,7 @@ void nsHtml5TreeOpExecutor::NeedsCharsetSwitchTo(
   if (!mParser) {
     return;
   }
+#endif
 
   GetParser()->ContinueAfterFailedCharsetSwitch();
 }
@@ -1213,11 +1296,43 @@ void nsHtml5TreeOpExecutor::MaybeComplainAboutCharset(const char* aMsgId,
 #ifdef MOZ_FIREBLOOD_GECKO
   if (!fb_xpcom_html5_is_encoding_err_msg(
           reinterpret_cast<const uint8_t*>(aMsgId), strlen(aMsgId))) {
+    if (fb_xpcom_toe3_already_complained_cs(
+            mAlreadyComplainedAboutCharset ? 1u : 0u) != 0u) {
+      return;
+    }
+    mAlreadyComplainedAboutCharset = true;
+  }
+  nsContentUtils::ReportToConsole(
+      fb_xpcom_toe3_is_error_flag(aError ? 1u : 0u) != 0u
+          ? nsIScriptError::errorFlag
+          : nsIScriptError::warningFlag,
+      "HTML parser"_ns, mDocument, dom::FluentResourceFile::DOM_HTML_PARSER,
+      nsDependentCString(aMsgId), nsTArray<intl::FluentArg>(),
+      SourceLocation{mDocument->GetDocumentURI(), aLineNumber});
+}
+
+void nsHtml5TreeOpExecutor::ComplainAboutBogusProtocolCharset(
+    Document* aDoc, bool aUnrecognized) {
+  NS_ASSERTION(!mAlreadyComplainedAboutCharset,
+               "How come we already managed to complain?");
+  mAlreadyComplainedAboutCharset = true;
+  nsContentUtils::ReportToConsole(
+      nsIScriptError::errorFlag, "HTML parser"_ns, aDoc,
+      dom::FluentResourceFile::DOM_HTML_PARSER,
+      fb_xpcom_toe3_is_unrecognized_cs(aUnrecognized ? 1u : 0u) != 0u
+          ? "html-parser-encoding-protocol-unsupported"_ns
+          : "html-parser-encoding-protocol-replacement"_ns);
+}
+
+void nsHtml5TreeOpExecutor::MaybeComplainAboutDeepTree(uint32_t aLineNumber) {
+  if (fb_xpcom_toe3_already_complained_dt(
+          mAlreadyComplainedAboutDeepTree ? 1u : 0u) != 0u) {
+    return;
+  }
 #else
   if (!(!strcmp(aMsgId, "html-parser-encoding-error") ||
         !strcmp(aMsgId, "html-parser-encoding-error-frame") ||
         !strcmp(aMsgId, "html-parser-encoding-error-frame-plain"))) {
-#endif
     if (mAlreadyComplainedAboutCharset) {
       return;
     }
@@ -1246,6 +1361,7 @@ void nsHtml5TreeOpExecutor::MaybeComplainAboutDeepTree(uint32_t aLineNumber) {
   if (mAlreadyComplainedAboutDeepTree) {
     return;
   }
+#endif
   mAlreadyComplainedAboutDeepTree = true;
   nsContentUtils::ReportToConsole(
       nsIScriptError::errorFlag, "HTML parser"_ns, mDocument,

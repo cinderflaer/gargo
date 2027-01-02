@@ -1098,7 +1098,12 @@ static bool RunAndConsumeJSMicroTaskWithSchedulingState(
 // task specific checks happen later.
 bool CanAttemptToDrainMoreMicroTasks(CycleCollectedJSContext* aCCJS,
                                      StatefulMicroTask& aSMT) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ccj4_will_not_checkpoint(
+          aSMT.WillPerformMicroTaskCheckPoint() ? 1u : 0u) != 0u) {
+#else
   if (!aSMT.WillPerformMicroTaskCheckPoint()) {
+#endif
     return true;
   }
 
@@ -1114,6 +1119,18 @@ nsIGlobalObject* GetCheckedGlobalObject(JS::Handle<JSObject*> aCallbackGlobal,
   nsIGlobalObject* globalObject = CallSetup::GetActiveGlobalObjectForCall(
       aCallbackGlobal, aIsMainThread, /*aIsJSImplementedWebIDL=*/false,
       errorResult);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ccj4_has_global(globalObject ? 1u : 0u) == 0u) {
+    return nullptr;
+  }
+
+  if (fb_xpcom_ccj4_can_run_cb(
+          CanRunJSCallback(globalObject, aCallbackGlobal, aIncumbentGlobal)
+              ? 1u
+              : 0u) == 0u) {
+    return nullptr;
+  }
+#else
   if (!globalObject) {
     return nullptr;
   }
@@ -1121,6 +1138,7 @@ nsIGlobalObject* GetCheckedGlobalObject(JS::Handle<JSObject*> aCallbackGlobal,
   if (!CanRunJSCallback(globalObject, aCallbackGlobal, aIncumbentGlobal)) {
     return nullptr;
   }
+#endif
 
   return globalObject;
 }
@@ -1190,7 +1208,11 @@ void RunJSMicroTask(JSContext* aCx, CycleCollectedJSContext* aCCJS,
     AutoEntryScript aes(globalObject, reason, isMainThread);
 
     Maybe<AutoIncumbentScript> autoIncumbentScript;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ccj4_has_incumbent(incumbentGlobal ? 1u : 0u) != 0u) {
+#else
     if (incumbentGlobal) {
+#endif
       autoIncumbentScript.emplace(incumbentGlobal);
     }
 
@@ -1199,7 +1221,11 @@ void RunJSMicroTask(JSContext* aCx, CycleCollectedJSContext* aCCJS,
     JSAutoRealm ar(aCx, callbackGlobal);
 
     Maybe<JS::AutoSetAsyncStackForNewCalls> asyncStackSetter;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ccj4_has_alloc_stack(allocStack ? 1u : 0u) != 0u) {
+#else
     if (allocStack) {
+#endif
       asyncStackSetter.emplace(aCx, allocStack, reason);
     }
 
@@ -1211,8 +1237,16 @@ void RunJSMicroTask(JSContext* aCx, CycleCollectedJSContext* aCCJS,
       mozilla::Maybe<AutoHandlingUserInputStatePusher> userInputStateSwitcher;
       // A new scope is used to make sure the UserInputState is reset before
       // potentially draining more microtasks.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_ccj4_should_propagate_ui(
+              ShouldPropagateUserInputEventHandlingState(isMainThread,
+                                                         aMicroTask)
+                  ? 1u
+                  : 0u) != 0u) {
+#else
       if (ShouldPropagateUserInputEventHandlingState(isMainThread,
                                                      aMicroTask)) {
+#endif
         userInputStateSwitcher.emplace(/* aIsHandlingUserInput = */ true);
       }
 
@@ -1221,6 +1255,117 @@ void RunJSMicroTask(JSContext* aCx, CycleCollectedJSContext* aCCJS,
 
       // If we failed to execute, we should not attempt to execute more
       // tasks without running cleanup.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_ccj4_task_failed(ret ? 1u : 0u) != 0u) {
+        return;
+      }
+    }
+
+    // Note: It's quite costly to set up all the execution state, and there's
+    // a common case where the next task is run in the same execution state.
+    // To avoid setting it up again, we'll try to drain more if it's possible.
+    if (fb_xpcom_ccj4_batch_disabled(
+            StaticPrefs::javascript_options_batch_microtask_execution() ? 1u
+                                                                        : 0u) !=
+        0u) {
+      return;
+    }
+
+    if (fb_xpcom_ccj4_no_microtasks(JS::HasAnyMicroTasks(aCx) ? 1u : 0u) !=
+        0u) {
+      return;
+    }
+
+    if (fb_xpcom_ccj4_cannot_drain_more(
+            CanAttemptToDrainMoreMicroTasks(aCCJS, smt) ? 1u : 0u) != 0u) {
+      return;
+    }
+
+    do {
+      JS::RootedField<WontConsumeMicroTask, 4> peekTask(roots);
+      PeekNextMicroTask(aCx, &peekTask);
+
+      // We can only coalesce JS tasks.
+      if (fb_xpcom_ccj4_not_js_task(peekTask.get().IsJSMicroTask() ? 1u : 0u) !=
+          0u) {
+        break;
+      }
+
+      JS::RootedField<JSObject*, 5> peekedCallbackGlobal(roots);
+      JS::RootedField<JSObject*, 6> peekedIncumbentGlobalObj(roots);
+      JS::RootedField<JSObject*, 7> peekedOptionalHostDefinedData(roots);
+      JS::RootedField<JSObject*, 8> peekedAllocStack(roots);
+
+      if (fb_xpcom_ccj4_extract_failed(
+              ExtractTaskData(peekTask, &peekedCallbackGlobal,
+                              &peekedIncumbentGlobalObj,
+                              &peekedOptionalHostDefinedData, &peekedAllocStack)
+                  ? 1u
+                  : 0u) != 0u) {
+        break;
+      }
+
+      // Change of global or alloc stack need to run setup again
+      // (stack is conservative. We probably could make this work.)
+      if (fb_xpcom_ccj4_ctx_mismatch(
+              peekedCallbackGlobal == callbackGlobal ? 1u : 0u,
+              peekedAllocStack == allocStack ? 1u : 0u) != 0u) {
+        break;
+      }
+
+      // Change of incumbent global.
+      if (fb_xpcom_ccj4_incumbent_mismatch(
+              peekedIncumbentGlobalObj == incumbentGlobalObj ? 1u : 0u) != 0u) {
+        break;
+      }
+
+      WebTaskSchedulingState* peekedSchedulingState =
+          SchedulingStateFromHostDefinedData(peekedOptionalHostDefinedData);
+
+      // Validate the global -- this also checks if JS execution continues to be
+      // allowed.
+      nsIGlobalObject* peekedGlobal = GetCheckedGlobalObject(
+          peekedCallbackGlobal, isMainThread, incumbentGlobal);
+      if (fb_xpcom_ccj4_peek_global_bad(peekedGlobal ? 1u : 0u,
+                                        peekedGlobal == globalObject ? 1u
+                                                                     : 0u) !=
+          0u) {
+        break;
+      }
+
+      // Ok, we're good to run again.
+      DequeueNextMicroTask(aCx, aMicroTask);
+
+      // Notify the JS engine if the queue is now empty, enabling optimizations
+      // like skipping await microtask creation for resolved promises.
+      if (fb_xpcom_ccj4_queue_now_empty(
+              JS::HasAnyMicroTasks(aCx) ? 1u : 0u,
+              aHasSuppressedMicroTasks ? 1u : 0u) != 0u) {
+        JS::JobQueueIsEmpty(aCx);
+      }
+
+      mozilla::Maybe<AutoHandlingUserInputStatePusher> userInputStateSwitcher;
+      if (fb_xpcom_ccj4_should_propagate_ui(
+              ShouldPropagateUserInputEventHandlingState(isMainThread,
+                                                         aMicroTask)
+                  ? 1u
+                  : 0u) != 0u) {
+        userInputStateSwitcher.emplace(/* aIsHandlingUserInput = */ true);
+      }
+
+      // If this task fails we need cleanup code, which is in AutoJSAPI's
+      // destructor to run, so abort execution.
+      bool ret = RunAndConsumeJSMicroTaskWithSchedulingState(
+          aCx, aMicroTask, incumbentGlobal, peekedSchedulingState);
+      if (fb_xpcom_ccj4_task_failed(ret ? 1u : 0u) != 0u) {
+        break;
+      }
+
+      MOZ_ASSERT(!JS_IsExceptionPending(aCx));
+    } while (
+        fb_xpcom_ccj4_has_more_microtasks(JS::HasAnyMicroTasks(aCx) ? 1u : 0u) !=
+        0u);
+#else
       if (!ret) {
         return;
       }
@@ -1309,6 +1454,7 @@ void RunJSMicroTask(JSContext* aCx, CycleCollectedJSContext* aCCJS,
 
       MOZ_ASSERT(!JS_IsExceptionPending(aCx));
     } while (JS::HasAnyMicroTasks(aCx));
+#endif
   }
 }
 
