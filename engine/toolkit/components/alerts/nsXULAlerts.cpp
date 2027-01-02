@@ -17,6 +17,9 @@
 #include "nsPIDOMWindow.h"
 #include "nsServiceManagerUtils.h"
 #include "nsIWindowWatcher.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -67,7 +70,11 @@ nsXULAlertCallbacks::OnAlertFinished() {
   // The window in mNamedWindows might be a replacement, thus it should only
   // be removed if it is the same window that is associated with this
   // listener.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_xula_is_same_window(currentAlert == mAlertWindow)) {
+#else
   if (currentAlert == mAlertWindow) {
+#endif
     mXULAlerts->mNamedWindows.Remove(mAlertName);
 
     if (mIsPersistent) {
@@ -123,10 +130,19 @@ already_AddRefed<nsXULAlerts> nsXULAlerts::GetInstance() {
 
 void nsXULAlerts::PersistentAlertFinished() {
   MOZ_ASSERT(mPersistentAlertCount);
+#ifdef MOZ_FIREBLOOD_GECKO
+  mPersistentAlertCount =
+      fb_media_xula_next_persistent_count(mPersistentAlertCount, -1);
+
+  // Show next pending persistent alert if any.
+  if (fb_media_xula_has_pending(
+          static_cast<uint64_t>(mPendingPersistentAlerts.Length()))) {
+#else
   mPersistentAlertCount--;
 
   // Show next pending persistent alert if any.
   if (!mPendingPersistentAlerts.IsEmpty()) {
+#endif
     ShowAlertImpl(mPendingPersistentAlerts[0].mAlert,
                   mPendingPersistentAlerts[0].mCallbacks);
     mPendingPersistentAlerts.RemoveElementAt(0);
@@ -176,10 +192,18 @@ nsXULAlerts::ShowAlertWithCallbacks(nsIAlertNotification* aAlert,
   rv = aAlert->GetRequireInteraction(&requireInteraction);
   NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_xula_should_queue_persistent(
+          requireInteraction, mNamedWindows.Contains(name),
+          static_cast<int32_t>(mPersistentAlertCount),
+          Preferences::GetInt("dom.webnotifications.requireinteraction.count",
+                              0))) {
+#else
   if (requireInteraction && !mNamedWindows.Contains(name) &&
       static_cast<int32_t>(mPersistentAlertCount) >=
           Preferences::GetInt("dom.webnotifications.requireinteraction.count",
                               0)) {
+#endif
     PendingAlert* pa = mPendingPersistentAlerts.AppendElement();
     pa->Init(aAlert, aAlertCallbacks);
     return NS_OK;
@@ -197,7 +221,11 @@ nsresult nsXULAlerts::ShowAlertImpl(nsIAlertNotification* aAlert,
   rv = aAlert->GetCookie(cookie);
   NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_xula_should_suppress_dnd(mDoNotDisturb)) {
+#else
   if (mDoNotDisturb) {
+#endif
     if (aAlertCallbacks) {
       aAlertCallbacks->OnAlertFinished();
     }
@@ -356,7 +384,11 @@ nsresult nsXULAlerts::ShowAlertImpl(nsIAlertNotification* aAlert,
 
   nsCOMPtr<mozIDOMWindowProxy> newWindow;
   nsAutoCString features("chrome,dialog=yes,alert=yes,titlebar=no");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_xula_is_private_feature(inPrivateBrowsing)) {
+#else
   if (inPrivateBrowsing) {
+#endif
     features.AppendLiteral(",private");
   }
   rv = wwatch->OpenWindow(

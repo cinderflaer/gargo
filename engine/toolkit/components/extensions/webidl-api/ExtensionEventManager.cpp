@@ -9,6 +9,9 @@
 #include "mozilla/dom/ExtensionEventManagerBinding.h"
 #include "nsIGlobalObject.h"
 #include "ExtensionEventListener.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace extensions {
@@ -63,7 +66,11 @@ ExtensionEventManager::~ExtensionEventManager() {
 };
 
 void ExtensionEventManager::ReleaseListeners() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_eevm_can_release(mListeners.empty())) {
+#else
   if (mListeners.empty()) {
+#endif
     return;
   }
 
@@ -87,7 +94,11 @@ void ExtensionEventManager::AddListener(
     JSContext* aCx, dom::Function& aCallback,
     const dom::Optional<JS::Handle<JSObject*>>& aOptions, ErrorResult& aRv) {
   JS::Rooted<JSObject*> cb(aCx, aCallback.CallbackOrNull());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_eevm_valid_callback(cb != nullptr)) {
+#else
   if (cb == nullptr) {
+#endif
     ThrowUnexpectedError(aCx, aRv);
     return;
   }
@@ -113,7 +124,12 @@ void ExtensionEventManager::AddListener(
   auto request = SendAddListener(mEventName);
   request->Run(mGlobal, aCx, {}, wrappedCb, aRv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eevm_should_track_wakeup(
+          aRv.Failed(), static_cast<uint64_t>(mAPIObjectType.Length()))) {
+#else
   if (!aRv.Failed() && mAPIObjectType.IsEmpty()) {
+#endif
     mExtensionBrowser->TrackWakeupEventListener(aCx, mAPINamespace, mEventName);
   }
 }
@@ -131,7 +147,11 @@ void ExtensionEventManager::RemoveListener(dom::Function& aCallback,
   const auto& ptr = mListeners.lookup(cb);
 
   // Return earlier if the listener wasn't found
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_eevm_has_entry(static_cast<bool>(ptr))) {
+#else
   if (!ptr) {
+#endif
     return;
   }
 
@@ -143,7 +163,12 @@ void ExtensionEventManager::RemoveListener(dom::Function& aCallback,
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eevm_should_untrack_wakeup(
+          static_cast<uint64_t>(mAPIObjectType.Length()))) {
+#else
   if (mAPIObjectType.IsEmpty()) {
+#endif
     mExtensionBrowser->UntrackWakeupEventListener(cx, mAPINamespace,
                                                   mEventName);
   }
@@ -159,7 +184,11 @@ bool ExtensionEventManager::HasListener(dom::Function& aCallback,
 }
 
 bool ExtensionEventManager::HasListeners(ErrorResult& aRv) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_eevm_has_any_listeners(mListeners.empty()) != 0;
+#else
   return !mListeners.empty();
+#endif
 }
 
 }  // namespace extensions

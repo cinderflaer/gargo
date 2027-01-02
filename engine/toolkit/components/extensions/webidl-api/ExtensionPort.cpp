@@ -10,6 +10,9 @@
 #include "mozilla/dom/ExtensionPortBinding.h"
 #include "mozilla/dom/ScriptSettings.h"  // AutoEntryScript
 #include "nsIGlobalObject.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace extensions {
@@ -54,7 +57,11 @@ already_AddRefed<ExtensionPort> ExtensionPort::Create(
 // static
 UniquePtr<dom::ExtensionPortDescriptor> ExtensionPort::ToPortDescriptor(
     JS::Handle<JS::Value> aDescriptorValue, ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_eprt_is_object_desc(aDescriptorValue.isObject())) {
+#else
   if (!aDescriptorValue.isObject()) {
+#endif
     aRv.Throw(NS_ERROR_UNEXPECTED);
     return nullptr;
   }
@@ -62,7 +69,12 @@ UniquePtr<dom::ExtensionPortDescriptor> ExtensionPort::ToPortDescriptor(
   dom::AutoEntryScript aes(&aDescriptorValue.toObject(), __func__);
   JSContext* acx = aes.cx();
   auto portDescriptor = std::make_unique<dom::ExtensionPortDescriptor>();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_eprt_init_ok(
+          portDescriptor->Init(acx, aDescriptorValue, __func__))) {
+#else
   if (!portDescriptor->Init(acx, aDescriptorValue, __func__)) {
+#endif
     aRv.Throw(NS_ERROR_UNEXPECTED);
     return nullptr;
   }
@@ -76,12 +88,22 @@ ExtensionPort::ExtensionPort(
     : mGlobal(aGlobal),
       mExtensionBrowser(aExtensionBrowser),
       mPortDescriptor(std::move(aPortDescriptor)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_DIAGNOSTIC_ASSERT(fb_media_eprt_has_global(mGlobal != nullptr));
+  MOZ_DIAGNOSTIC_ASSERT(
+      fb_media_eprt_has_descriptor(mPortDescriptor != nullptr));
+#else
   MOZ_DIAGNOSTIC_ASSERT(mGlobal);
+#endif
   MOZ_DIAGNOSTIC_ASSERT(mExtensionBrowser);
 }
 
 void ExtensionPort::ForgetReleasedPort() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eprt_has_browser(mExtensionBrowser != nullptr)) {
+#else
   if (mExtensionBrowser) {
+#endif
     mExtensionBrowser->ForgetReleasedPort(mPortDescriptor->mPortId);
     mExtensionBrowser = nullptr;
   }

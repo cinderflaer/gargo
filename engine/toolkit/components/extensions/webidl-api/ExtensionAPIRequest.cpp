@@ -8,6 +8,9 @@
 #include "mozilla/dom/FunctionBinding.h"
 #include "mozilla/extensions/WebExtensionPolicy.h"
 #include "mozilla/ipc/BackgroundUtils.h"  // PrincipalInfoToPrincipal
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace extensions {
@@ -21,7 +24,11 @@ ExtensionServiceWorkerInfo::GetPrincipal(nsIPrincipal** aPrincipal) {
   MOZ_ASSERT(NS_IsMainThread());
   NS_ENSURE_ARG_POINTER(aPrincipal);
   auto principalOrErr = PrincipalInfoToPrincipal(mClientInfo.PrincipalInfo());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_earq_has_err(principalOrErr.isErr())) {
+#else
   if (NS_WARN_IF(principalOrErr.isErr())) {
+#endif
     return NS_ERROR_UNEXPECTED;
   }
   nsCOMPtr<nsIPrincipal> principal = principalOrErr.unwrap();
@@ -46,7 +53,11 @@ ExtensionServiceWorkerInfo::GetClientInfoId(nsAString& aClientInfoId) {
 NS_IMETHODIMP
 ExtensionServiceWorkerInfo::GetDescriptorId(uint64_t* aDescriptorId) {
   MOZ_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aDescriptorId = fb_media_earq_sw_desc_id(mDescriptorId);
+#else
   *aDescriptorId = mDescriptorId;
+#endif
   return NS_OK;
 }
 
@@ -113,7 +124,12 @@ ExtensionAPIRequest::ToString(nsACString& aResult) {
   GetApiNamespace(apiNamespace);
   GetApiName(apiName);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_earq_is_plain_target(
+          static_cast<uint64_t>(mRequestTarget.mObjectType.Length()))) {
+#else
   if (mRequestTarget.mObjectType.IsEmpty()) {
+#endif
     aResult.AppendPrintf("[ExtensionAPIRequest %s %s.%s]", requestType.get(),
                          apiNamespace.get(), apiName.get());
   } else {
@@ -133,6 +149,11 @@ ExtensionAPIRequest::ToString(nsACString& aResult) {
 NS_IMETHODIMP
 ExtensionAPIRequest::GetRequestType(nsACString& aRequestTypeName) {
   MOZ_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_earq_request_type_valid(static_cast<uint32_t>(mRequestType))) {
+    return NS_ERROR_UNEXPECTED;
+  }
+#endif
   switch (mRequestType) {
     case mozIExtensionAPIRequest::RequestType::CALL_FUNCTION:
       aRequestTypeName = "callFunction"_ns;
@@ -223,7 +244,11 @@ ExtensionAPIRequest::GetServiceWorkerInfo(
     mozIExtensionServiceWorkerInfo** aSWInfo) {
   MOZ_ASSERT(NS_IsMainThread());
   NS_ENSURE_ARG_POINTER(aSWInfo);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_earq_need_sw_info(mSWClientInfo.isSome(), mSWInfo != nullptr)) {
+#else
   if (mSWClientInfo.isSome() && !mSWInfo) {
+#endif
     mSWInfo = new ExtensionServiceWorkerInfo(*mSWClientInfo, mSWDescriptorId);
   }
   NS_IF_ADDREF(*aSWInfo = mSWInfo);
@@ -234,7 +259,15 @@ NS_IMETHODIMP
 ExtensionAPIRequest::GetEventListener(mozIExtensionEventListener** aListener) {
   MOZ_ASSERT(NS_IsMainThread());
   NS_ENSURE_ARG_POINTER(aListener);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_earq_has_listener(mEventListener != nullptr)) {
+    NS_ADDREF(*aListener = mEventListener);
+  } else {
+    *aListener = nullptr;
+  }
+#else
   NS_IF_ADDREF(*aListener = mEventListener);
+#endif
   return NS_OK;
 }
 

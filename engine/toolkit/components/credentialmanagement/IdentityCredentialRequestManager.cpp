@@ -5,6 +5,9 @@
 #include "IdentityCredentialRequestManager.h"
 #include "mozilla/ClearOnShutdown.h"
 #include "nsContentUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -16,7 +19,11 @@ StaticRefPtr<IdentityCredentialRequestManager>
 // static
 IdentityCredentialRequestManager*
 IdentityCredentialRequestManager::GetInstance() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_icrm_has_singleton(sSingleton != nullptr)) {
+#else
   if (!sSingleton) {
+#endif
     sSingleton = new IdentityCredentialRequestManager();
     ClearOnShutdown(&sSingleton);
   }
@@ -44,13 +51,28 @@ IdentityCredentialRequestManager::GetTokenFromPopup(
       uri,
       [result, self](const dom::OpenContinuationWindowResponse& response) {
         // If it failed, reject now, rejecting the RP child's initial call.
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_media_icrm_is_nsresult_resp(
+                static_cast<uint32_t>(response.type()),
+                static_cast<uint32_t>(
+                    dom::OpenContinuationWindowResponse::Tnsresult))) {
+#else
         if (response.type() == dom::OpenContinuationWindowResponse::Tnsresult) {
+#endif
           result->Reject(response.get_nsresult(), __func__);
           return;
         }
         // If we have a BC, a popup opened.
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_media_icrm_is_bc_resp(
+                static_cast<uint32_t>(response.type()),
+                static_cast<uint32_t>(
+                    dom::OpenContinuationWindowResponse::
+                        TMaybeDiscardedBrowsingContext))) {
+#else
         if (response.type() == dom::OpenContinuationWindowResponse::
                                    TMaybeDiscardedBrowsingContext) {
+#endif
           const dom::MaybeDiscardedBrowsingContext& bc =
               response.get_MaybeDiscardedBrowsingContext();
           if (bc.IsNullOrDiscarded()) {
@@ -123,13 +145,21 @@ nsresult IdentityCredentialRequestManager::MaybeResolvePopup(
   // This will be Nothing if the function was called on a window not opened by
   // SendOpenContinuationWindow. This error will be forwarded along to the JS
   // caller.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_icrm_has_pending_promise(pendingPromise.isSome())) {
+#else
   if (!pendingPromise.isSome()) {
+#endif
     return NS_ERROR_DOM_NOT_ALLOWED_ERR;
   }
   // Convert the Optional to a Maybe and send a successful response to the RP
   // window that opened this popup.
   Maybe<nsCString> overrideAccountId = Nothing();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_icrm_has_override_account(aOptions.mAccountId.WasPassed())) {
+#else
   if (aOptions.mAccountId.WasPassed()) {
+#endif
     overrideAccountId = Some(aOptions.mAccountId.Value());
   }
   pendingPromise.value()->Resolve(std::make_tuple(aToken, overrideAccountId),
@@ -141,19 +171,20 @@ bool IdentityCredentialRequestManager::IsActivePopup(
     dom::WebIdentityParent* aPopupWindow) {
   dom::WindowGlobalParent* manager =
       static_cast<dom::WindowGlobalParent*>(aPopupWindow->Manager());
-  if (!manager) {
+  dom::CanonicalBrowsingContext* bc =
+      manager ? manager->BrowsingContext() : nullptr;
+  dom::CanonicalBrowsingContext* chromeBC =
+      bc ? bc->TopCrossChromeBoundary() : nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_icrm_has_valid_popup_bc(manager != nullptr, bc != nullptr,
+                                        chromeBC != nullptr)) {
     return false;
   }
-  dom::CanonicalBrowsingContext* bc = manager->BrowsingContext();
-  if (!bc) {
-    return false;
-  }
-  // Transform the BC ID into its top-chrome-window-bc, so we have
-  // something stable through navigation and can listen for the popup's close.
-  dom::CanonicalBrowsingContext* chromeBC = bc->TopCrossChromeBoundary();
+#else
   if (!chromeBC) {
     return false;
   }
+#endif
   return mPendingTokenRequests.Contains(chromeBC->Id());
 }
 

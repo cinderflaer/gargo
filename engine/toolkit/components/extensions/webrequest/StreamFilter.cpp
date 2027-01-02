@@ -21,6 +21,9 @@
 #include "nsLiteralString.h"
 #include "nsThreadUtils.h"
 #include "nsTArray.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace JS;
 using namespace mozilla::dom;
@@ -43,7 +46,11 @@ StreamFilter::StreamFilter(nsIGlobalObject* aParent, uint64_t aRequestId,
 StreamFilter::~StreamFilter() { ForgetActor(); }
 
 void StreamFilter::ForgetActor() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_stfl_has_actor(mActor != nullptr)) {
+#else
   if (mActor) {
+#endif
     mActor->Cleanup();
     mActor->SetStreamFilter(nullptr);
   }
@@ -75,7 +82,11 @@ void StreamFilter::Connect() {
 
   ContentChild* cc = ContentChild::GetSingleton();
   RefPtr<StreamFilter> self(this);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_stfl_use_content_child(cc != nullptr)) {
+#else
   if (cc) {
+#endif
     cc->SendInitStreamFilter(mChannelId, addonId)
         ->Then(
             GetCurrentSerialEventTarget(), __func__,
@@ -98,7 +109,11 @@ void StreamFilter::Connect() {
 
 void StreamFilter::FinishConnect(
     mozilla::ipc::Endpoint<PStreamFilterChild>&& aEndpoint) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_stfl_endpoint_valid(aEndpoint.IsValid())) {
+#else
   if (aEndpoint.IsValid()) {
+#endif
     MOZ_RELEASE_ASSERT(aEndpoint.Bind(mActor));
     mActor->RecvInitialized(true);
   } else {
@@ -110,7 +125,13 @@ bool StreamFilter::CheckAlive() {
   // Check whether the global that owns this StreamFitler is still scriptable
   // and, if not, disconnect the actor so that it can be cleaned up.
   JSObject* wrapper = GetWrapperPreserveColor();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_stfl_is_alive(
+          wrapper != nullptr,
+          wrapper && xpc::Scriptability::Get(wrapper).Allowed())) {
+#else
   if (!wrapper || !xpc::Scriptability::Get(wrapper).Allowed()) {
+#endif
     ForgetActor();
     return false;
   }
@@ -129,7 +150,11 @@ void StreamFilter::Write(const ArrayBufferOrUint8Array& aData,
   }
 
   nsTArray<uint8_t> data;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_stfl_write_ok(AppendTypedArrayDataTo(aData, data))) {
+#else
   if (!AppendTypedArrayDataTo(aData, data)) {
+#endif
     aRv.Throw(NS_ERROR_OUT_OF_MEMORY);
     return;
   }
@@ -201,7 +226,11 @@ void StreamFilter::FireDataEvent(const nsTArray<uint8_t>& aData) {
 
   // TODO: There is no way to recover from this. This chunk of data is lost.
   auto* buffer = ArrayBuffer::Create(cx, aData, IgnoreErrors());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_stfl_has_buffer(buffer != nullptr)) {
+#else
   if (!buffer) {
+#endif
     FireErrorEvent(u"Out of memory"_ns);
     return;
   }
@@ -216,7 +245,11 @@ void StreamFilter::FireDataEvent(const nsTArray<uint8_t>& aData) {
 }
 
 void StreamFilter::FireErrorEvent(const nsAString& aError) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_media_stfl_can_set_error(static_cast<uint64_t>(mError.Length())));
+#else
   MOZ_ASSERT(mError.IsEmpty());
+#endif
 
   mError = aError;
   FireEvent(u"error"_ns);

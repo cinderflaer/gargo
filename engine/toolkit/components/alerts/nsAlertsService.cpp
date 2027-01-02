@@ -19,6 +19,9 @@
 
 #include "nsToolkitCompsCID.h"
 #include "nsComponentManagerUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef MOZ_PLACES
 #  include "nsIFaviconService.h"
@@ -101,7 +104,11 @@ class AlertCaptureCallbacks final : public nsIAlertCallbacks {
   // arrives first; an explicit close delivers both. An alert that was never
   // shown reports nothing, because no consumer was told it existed.
   void ReportClosed() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_media_alsv_should_report_closed(mShown, mClosedReported)) {
+#else
     if (!mShown || mClosedReported) {
+#endif
       return;
     }
     mClosedReported = true;
@@ -118,7 +125,8 @@ NS_IMPL_ISUPPORTS(AlertCaptureCallbacks, nsIAlertCallbacks)
 
 // Only web content alerts are reported, and never private browsing ones.
 bool ShouldCaptureAlert(nsIAlertNotification* aAlert) {
-  if (!StaticPrefs::browser_alerts_capture_enabled()) {
+  bool enabled = StaticPrefs::browser_alerts_capture_enabled();
+  if (!enabled) {
     return false;
   }
 
@@ -138,7 +146,13 @@ bool ShouldCaptureAlert(nsIAlertNotification* aAlert) {
       !principal) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_alsv_should_capture(enabled, actionable, inPrivateBrowsing,
+                                      principal != nullptr,
+                                      principal->GetIsInPrivateBrowsing()) != 0;
+#else
   return !principal->GetIsInPrivateBrowsing();
+#endif
 }
 
 }  // namespace
@@ -190,7 +204,11 @@ bool nsAlertsService::ShouldShowAlert() {
     nsresult rv =
         alertsDND->GetSuppressForScreenSharing(&suppressForScreenSharing);
     if (NS_SUCCEEDED(rv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      result = fb_media_alsv_combine_suppress(result, suppressForScreenSharing) != 0;
+#else
       result &= !suppressForScreenSharing;
+#endif
     }
   }
 
@@ -266,7 +284,12 @@ NS_IMETHODIMP nsAlertsService::ShowAlertWithCallbacks(
     nsIAlertNotification* aAlert, nsIAlertCallbacks* aAlertCallbacks) {
   NS_ENSURE_ARG(aAlert);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_alsv_can_show_now(
+          AppShutdown::IsInOrBeyond(ShutdownPhase::AppShutdownConfirmed))) {
+#else
   if (AppShutdown::IsInOrBeyond(ShutdownPhase::AppShutdownConfirmed)) {
+#endif
     // Bailing out without calling alertfinished, because we do not want to
     // propagate an error to observers during shutdown.
     return NS_OK;
@@ -279,8 +302,13 @@ NS_IMETHODIMP nsAlertsService::ShowAlertWithCallbacks(
 
   // Check if there is an optional service that handles system-level
   // notifications
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_alsv_use_system_backend(StaticPrefs::alerts_useSystemBackend())) {
+    if (!fb_media_alsv_has_backend(mBackend != nullptr)) {
+#else
   if (StaticPrefs::alerts_useSystemBackend()) {
     if (!mBackend) {
+#endif
       return NS_ERROR_NOT_AVAILABLE;
     }
     return mBackend->ShowAlertWithCallbacks(aAlert, effectiveCallbacks);

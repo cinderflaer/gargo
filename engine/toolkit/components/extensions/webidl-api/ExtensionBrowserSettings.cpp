@@ -9,6 +9,9 @@
 
 #include "mozilla/dom/ExtensionBrowserSettingsBinding.h"
 #include "nsIGlobalObject.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::extensions {
 
@@ -77,13 +80,24 @@ NS_IMPL_WEBEXT_SETTING(ExtensionBrowserSettings, u"verticalTabs"_ns,
 ExtensionBrowserSettings::ExtensionBrowserSettings(
     nsIGlobalObject* aGlobal, ExtensionBrowser* aExtensionBrowser)
     : mGlobal(aGlobal), mExtensionBrowser(aExtensionBrowser) {
-  MOZ_DIAGNOSTIC_ASSERT(mGlobal);
+  MOZ_DIAGNOSTIC_ASSERT(
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_ebrs_has_global(mGlobal != nullptr));
+  MOZ_DIAGNOSTIC_ASSERT(
+      fb_media_ebrs_has_browser(mExtensionBrowser != nullptr));
+#else
+      mGlobal);
   MOZ_DIAGNOSTIC_ASSERT(mExtensionBrowser);
+#endif
 }
 
 /* static */
 bool ExtensionBrowserSettings::IsAllowed(JSContext* aCx, JSObject* aGlobal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_ebrs_is_allowed() != 0;
+#else
   return true;
+#endif
 }
 
 JSObject* ExtensionBrowserSettings::WrapObject(
@@ -97,7 +111,11 @@ nsIGlobalObject* ExtensionBrowserSettings::GetParentObject() const {
 
 ExtensionBrowserSettingsColorManagement*
 ExtensionBrowserSettings::GetExtensionBrowserSettingsColorManagement() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ebrs_need_color_mgmt(mColorManagementNamespace != nullptr)) {
+#else
   if (!mColorManagementNamespace) {
+#endif
     mColorManagementNamespace =
         new ExtensionBrowserSettingsColorManagement(mGlobal, mExtensionBrowser);
   }

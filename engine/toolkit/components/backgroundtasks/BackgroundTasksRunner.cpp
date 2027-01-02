@@ -9,6 +9,9 @@
 #include "mozilla/StaticPrefs_telemetry.h"
 #include "mozilla/StaticPrefs_toolkit.h"
 #include "nsIFile.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef XP_WIN
 #  include "mozilla/AssembleCmdLine.h"
@@ -22,7 +25,13 @@ NS_IMETHODIMP BackgroundTasksRunner::RunInDetachedProcess(
     const nsACString& aTaskName, const nsTArray<nsCString>& aArgs) {
   nsCOMPtr<nsIFile> lf;
   nsresult rv = XRE_GetBinaryPath(getter_AddRefs(lf));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_bgtr_rv_ok(NS_SUCCEEDED(rv))) {
+    return rv;
+  }
+#else
   NS_ENSURE_SUCCESS(rv, rv);
+#endif
 
   nsAutoCString exePath;
 #if !defined(XP_WIN)
@@ -59,7 +68,12 @@ NS_IMETHODIMP BackgroundTasksRunner::RunInDetachedProcess(
     argv.push_back(str.get());
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_bgtr_launch_ok(
+          base::LaunchApp(argv, std::move(options), nullptr).isErr())) {
+#else
   if (base::LaunchApp(argv, std::move(options), nullptr).isErr()) {
+#endif
     return NS_ERROR_FAILURE;
   }
 #endif
@@ -77,13 +91,25 @@ NS_IMETHODIMP BackgroundTasksRunner::RemoveDirectoryInDetachedProcess(
 
   uint32_t testingSleepMs =
       StaticPrefs::toolkit_background_tasks_remove_directory_testing_sleep_ms();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bgtr_should_add_sleep(testingSleepMs)) {
+#else
   if (testingSleepMs > 0) {
+#endif
     argv.AppendElement("--test-sleep");
     nsAutoCString sleep;
     sleep.AppendInt(testingSleepMs);
     argv.AppendElement(sleep);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool telemetryEnabled =
+      fb_media_bgtr_telemetry_enabled(
+          StaticPrefs::datareporting_healthreport_uploadEnabled(),
+          StaticPrefs::telemetry_fog_test_localhost_port()) != 0;
+  if (fb_media_bgtr_should_add_metrics_id(
+          static_cast<uint64_t>(aMetricsId.Length()), telemetryEnabled)) {
+#else
   bool telemetryEnabled =
       StaticPrefs::datareporting_healthreport_uploadEnabled() &&
       // Talos set this to not send telemetry but still enable the code path.
@@ -93,6 +119,7 @@ NS_IMETHODIMP BackgroundTasksRunner::RemoveDirectoryInDetachedProcess(
       StaticPrefs::telemetry_fog_test_localhost_port() != -1;
 
   if (!aMetricsId.IsEmpty() && telemetryEnabled) {
+#endif
     argv.AppendElement("--metrics-id");
     argv.AppendElement(aMetricsId);
   }
