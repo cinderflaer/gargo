@@ -28,9 +28,6 @@
 #include "mozilla/glean/SecurityCertverifierMetrics.h"
 #include "mozpkix/Result.h"
 #include "mozpkix/pkix.h"
-#ifdef MOZ_FIREBLOOD_GECKO
-#  include "fireblood_gecko/fireblood_gecko.h"
-#endif
 #include "mozpkix/pkixcheck.h"
 #include "mozpkix/pkixnss.h"
 #include "mozpkix/pkixutil.h"
@@ -1150,17 +1147,6 @@ Result NSSCertDBTrustDomain::VerifyAndMaybeCacheEncodedOCSPResponse(
     /*out*/ bool& expired) {
   Time thisUpdate(Time::uninitialized);
   Time validThrough(Time::uninitialized);
-
-#ifdef MOZ_FIREBLOOD_GECKO
-  {
-    uint8_t fbOcspStatus = 0;
-    if (fb_ocsp_decode_response_status(encodedResponse.UnsafeGetData(),
-                                       encodedResponse.GetLength(),
-                                       &fbOcspStatus) == 0) {
-      return Result::ERROR_OCSP_MALFORMED_RESPONSE;
-    }
-  }
-#endif
 
   Result rv = VerifyEncodedOCSPResponse(*this, certID, time, maxLifetimeInDays,
                                         encodedResponse, expired, &thisUpdate,

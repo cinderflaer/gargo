@@ -7,10 +7,9 @@
   <a href="/flake.nix"><img src="https://img.shields.io/badge/zlib--ng-2.3.3-e51e3b?style=flat-square" alt="zlib-ng 2.3.3"></a>
   <a href="/config/mozconfig.gargo"><img src="https://img.shields.io/badge/x86--64--v3-ThinLTO-b8142c?style=flat-square" alt="x86-64-v3 ThinLTO"></a>
   <!-- BLOOD-STATS:START -->
-  <a href="https://github.com/cinderflaer/octopus"><img src="https://img.shields.io/badge/Blood-1.57%25-e51e3b?style=flat-square" alt="Pure Blood 1.57%"></a>
-  <a href="https://github.com/cinderflaer/octopus"><img src="https://img.shields.io/badge/Blood%20LOC-526,546-b8142c?style=flat-square" alt="526,546 lines of Pure Blood"></a>
+  <a href="https://github.com/cinderflaer/octopus"><img src="https://img.shields.io/badge/Blood-1.31%25-e51e3b?style=flat-square" alt="Pure Blood 1.31% (production LOC, excludes tests)"></a>
+  <a href="https://github.com/cinderflaer/octopus"><img src="https://img.shields.io/badge/Blood%20LOC-437,241-b8142c?style=flat-square" alt="437,241 production lines of Pure Blood (excludes tests)"></a>
   <!-- BLOOD-STATS:END -->
-  <a href="/docs/cleanup.md"><img src="https://img.shields.io/badge/UI%20Parity-0%20Files%20Touched-2f855a?style=flat-square" alt="UI Parity 0 Files Touched"></a>
   <a href="/LICENSE"><img src="https://img.shields.io/badge/License-MIT%20%2F%20MPL--2.0-3a7ca5?style=flat-square" alt="MIT / MPL-2.0"></a>
 </p>
 
@@ -25,7 +24,7 @@
 
 <br>
 
-GARGO strips Mozilla CI, docs, mobile, and test bloat from Gecko `164.0a1` and builds it with `zlib-ng 2.3.3`, `-O3 -march=x86-64-v3`, ThinLTO, SQLite mmap, a `SIGRT62` forkserver guard, and Pure-Blood subsystems from [`libfireblood_gecko`](https://github.com/cinderflaer/octopus). Every commit keeps `0` touched files under `browser/themes/`, `toolkit/themes/`, `layout/`, `gfx/`, `dom/`, and `widget/`.
+GARGO strips Mozilla CI, docs, mobile, and test bloat from Gecko `164.0a1` and builds it with `zlib-ng 2.3.3`, `-O3` (guarded `-march=x86-64-v3`), ThinLTO, SQLite mmap, a `SIGRT62` forkserver guard, optional Chrome-style reload caching (`fireblood.cache.smart_reload`), and Pure-Blood subsystems from [`libfireblood_gecko`](https://github.com/cinderflaer/octopus) wired into `netwerk/`, `dom/`, `security/`, `intl/`, and `image/`.
 
 <table width="100%">
   <tr>
@@ -43,7 +42,7 @@ GARGO strips Mozilla CI, docs, mobile, and test bloat from Gecko `164.0a1` and b
     </td>
     <td width="25%" valign="top">
       <strong>228,952+ Dead Files Cut</strong><br>
-      Removes <code>~1.69 GiB</code> of Taskcluster, WPT, mobile, docs, and dead root configs while keeping desktop UI and rendering byte-for-byte intact.
+      Removes <code>~1.69 GiB</code> of Taskcluster, WPT, mobile, docs, and dead root configs from the upstream Gecko tree.
     </td>
   </tr>
 </table>
@@ -77,7 +76,7 @@ Quiet 3-run headless comparison using isolated temp profiles on Linux `x86_64` (
 
 ### Pure-Blood `libfireblood_gecko` Subsystems
 
-`toolkit/library/build/moz.build` links `libfireblood_gecko.a` into `libxul.so` via `-Wl,--whole-archive` behind `MOZ_FIREBLOOD_GECKO=1`. Guarded C++ seams call directly into the Pure-Blood `v0.0.26` library:
+`toolkit/library/build/moz.build` links `libfireblood_gecko.a` into `libxul.so` directly (without `--whole-archive`, so LLD `--gc-sections` dead-strips uncalled `fb_*` symbols) behind `MOZ_FIREBLOOD_GECKO=1`. Guarded C++ seams call directly into the Pure-Blood `v0.0.30` library:
 
 | Subsystem | Gecko Seam | Design & Measured Result |
 | --- | --- | --- |
@@ -93,6 +92,7 @@ Quiet 3-run headless comparison using isolated temp profiles on Linux `x86_64` (
 - **`zlib-ng 2.3.3` compat:** `flake.nix` overrides `zlib-ng` with `withZlibCompat = true` and `mozconfig.gargo` passes `--with-system-zlib`. The portable tarball bundles the dereferenced `libz.so.1` with `RUNPATH: [$ORIGIN]` and zero `/nix/store/` leaks.
 - **Compiler & linker tuning:** Clang 23, LLD, `-O3 -march=x86-64-v3`, `--enable-lto=cross,thin` bounded with `-Wl,--thinlto-jobs=4` to fit inside `30 GiB` host RAM, and `--enable-rust-simd`.
 - **SQLite & zstd:** `third_party/sqlite3/src/moz.build` enables `-O3` on non-debug builds plus `SQLITE_DEFAULT_MMAP_SIZE=268435456` (`256 MiB`). `third_party/zstd/moz.build` turns on `huf_decompress_amd64.S` preprocessing for `clang-cl` on Windows `x86_64`.
+- **Smart reload caching (`fireblood.cache.smart_reload`):** Enabled by default in `modules/libpref/init/StaticPrefList.yaml` and checked in `netwerk/protocol/http/nsHttpChannel.cpp`. On normal reloads (`VALIDATE_ALWAYS` without `LOAD_BYPASS_CACHE` / `LOAD_FRESH_CONNECTION`), HTML documents are still revalidated, while fresh non-`no-cache` / non-`must-revalidate` static subresources (scripts, stylesheets, fonts, images) and immutable assets are served directly from cache to avoid serial `304` round-trips. Set `fireblood.cache.smart_reload = false` to restore strict Gecko reload revalidation.
 - **Forkserver signal preservation:** `security/sandbox/linux/launch/SandboxLaunch.cpp` skips resetting signal `62` (`SIGRTMAX-2`) when `MOZ_FIREBLOOD_GECKO` is defined so `fireblood-d` keeps `smart-pageout` working on forkserver children.
 - **Tree cleanup:** Waves 1 through 3 plus root cleanup removed `228,952+` dead files (`~1.69 GiB`) across `taskcluster/`, `docs/`, `testing/web-platform/`, `mobile/`, `third_party/webkit/`, dead perf/CI harnesses, Gradle/Android files, and upstream editor configs. See [`docs/cleanup.md`](docs/cleanup.md) for the full inventory.
 
@@ -127,7 +127,7 @@ make build
 make package
 ```
 
-`make package` writes `engine/obj-gargo/dist/gargo-<ver>-linux-x86_64.tar.xz` (`93 MiB`, keeping `obj-gargoyle` underneath for warm build-cache compatibility). Prebuilt portable releases are distributed with [Octopus `v0.2.0`](https://github.com/cinderflaer/octopus/releases/tag/v0.2.0).
+`make package` writes `engine/obj-gargo/dist/gargo-<ver>-linux-x86_64.tar.xz` (`93 MiB`). Prebuilt portable releases are published under [Octopus releases](https://github.com/cinderflaer/octopus/releases).
 
 ---
 

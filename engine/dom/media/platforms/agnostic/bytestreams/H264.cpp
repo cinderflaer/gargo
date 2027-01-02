@@ -18,9 +18,6 @@
 #include "mozilla/PodOperations.h"
 #include "mozilla/Result.h"
 #include "mozilla/Try.h"
-#ifdef MOZ_FIREBLOOD_GECKO
-#  include "fireblood_gecko/fireblood_gecko.h"
-#endif
 
 #define READSE(var, min, max)     \
   {                               \
@@ -538,20 +535,6 @@ bool H264::DecodeSPS(const mozilla::MediaByteBuffer* aSPS, SPSData& aDest) {
   if (!aSPS) {
     return false;
   }
-#ifdef MOZ_FIREBLOOD_GECKO
-  {
-    // H.264 §7.3.2.1.1: seq_parameter_set_id is ue(v) at bit offset 24
-    // (after 8b profile_idc, 8b constraint flags, and 8b level_idc).
-    if (aSPS->Length() >= 4) {
-      uint64_t fbSpsId = 0;
-      if (fb_bitr_read_ue_golomb(aSPS->Elements(), aSPS->Length(), 24,
-                                 &fbSpsId) == 1 &&
-          fbSpsId > MAX_SPS_COUNT - 1) {
-        return false;
-      }
-    }
-  }
-#endif
   BitReader br(aSPS, BitReader::GetBitLength(aSPS));
 
   aDest.profile_idc = br.ReadBits(8);

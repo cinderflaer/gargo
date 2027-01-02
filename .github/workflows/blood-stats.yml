@@ -40,7 +40,19 @@ jobs:
           }
           SKIP_DIRS = {".git", "target", "node_modules", "__pycache__", ".hg"}
 
-          def count_repo(root, exts=CODE_EXTS, only_ext=None):
+          def is_blood_test(dirpath, fn):
+              norm = dirpath.replace("\\", "/")
+              fl = fn.lower()
+              if "/tests/" in norm + "/" or "/test/" in norm + "/":
+                  return True
+              return (
+                  fl in ("tests.blood", "test.blood")
+                  or fl.endswith("_tests.blood")
+                  or fl.endswith("_test.blood")
+                  or fl.startswith("test_")
+              )
+
+          def count_repo(root, exts=CODE_EXTS, only_ext=None, exclude_blood_tests=False):
               files = 0
               lines = 0
               for dirpath, dirnames, filenames in os.walk(root):
@@ -52,6 +64,8 @@ jobs:
                               continue
                       elif ext not in exts:
                           continue
+                      if ext == ".blood" and exclude_blood_tests and is_blood_test(dirpath, fn):
+                          continue
                       p = os.path.join(dirpath, fn)
                       try:
                           with open(p, "rb") as f:
@@ -62,20 +76,20 @@ jobs:
                           pass
               return files, lines
 
-          g_files, g_lines = count_repo(".")
-          _, gb_lines = count_repo(".", only_ext=".blood")
-          ob_files, ob_lines = count_repo("/tmp/octopus-stats/gecko", only_ext=".blood")
+          g_files, g_lines = count_repo(".", exclude_blood_tests=True)
+          _, gb_lines = count_repo(".", only_ext=".blood", exclude_blood_tests=True)
+          ob_files, ob_lines = count_repo("/tmp/octopus-stats/gecko", only_ext=".blood", exclude_blood_tests=True)
           blood_lines = gb_lines + ob_lines
           total_lines = g_lines + ob_lines
           pct = (blood_lines / total_lines * 100.0) if total_lines else 0.0
           pct_str = f"{pct:.2f}"
           loc_fmt = f"{blood_lines:,}"
-          print(f"gargo: {g_files:,} files / {g_lines:,} lines | octopus/gecko: {ob_files} files / {ob_lines:,} lines | Blood: {pct_str}% ({loc_fmt})")
+          print(f"gargo: {g_files:,} files / {g_lines:,} lines | octopus/gecko prod: {ob_files} files / {ob_lines:,} lines | Blood: {pct_str}% ({loc_fmt})")
 
           block = (
               "<!-- BLOOD-STATS:START -->\n"
-              f'  <a href="https://github.com/cinderflaer/octopus"><img src="https://img.shields.io/badge/Blood-{pct_str}%25-e51e3b?style=flat-square" alt="Pure Blood {pct_str}%"></a>\n'
-              f'  <a href="https://github.com/cinderflaer/octopus"><img src="https://img.shields.io/badge/Blood%20LOC-{loc_fmt}-b8142c?style=flat-square" alt="{loc_fmt} lines of Pure Blood"></a>\n'
+              f'  <a href="https://github.com/cinderflaer/octopus"><img src="https://img.shields.io/badge/Blood-{pct_str}%25-e51e3b?style=flat-square" alt="Pure Blood {pct_str}% (production LOC, excludes tests)"></a>\n'
+              f'  <a href="https://github.com/cinderflaer/octopus"><img src="https://img.shields.io/badge/Blood%20LOC-{loc_fmt}-b8142c?style=flat-square" alt="{loc_fmt} production lines of Pure Blood (excludes tests)"></a>\n'
               "  <!-- BLOOD-STATS:END -->"
           )
           with open("README.md", "r", encoding="utf-8") as f:

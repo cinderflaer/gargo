@@ -19,9 +19,6 @@
 #include "nsContentUtils.h"
 #include "nsStyleUtil.h"
 #include "xpcpublic.h"
-#ifdef MOZ_FIREBLOOD_GECKO
-#  include "fireblood_gecko/fireblood_gecko.h"
-#endif
 
 namespace mozilla::dom {
 
@@ -37,14 +34,6 @@ bool CSS::IsEnabled(JSContext* aCx, JS::Handle<JSObject*> aObj) {
 /* static */
 bool CSS::Supports(const GlobalObject&, const nsACString& aProperty,
                    const nsACString& aValue) {
-#ifdef MOZ_FIREBLOOD_GECKO
-  if (aProperty.LowerCaseEqualsLiteral("transform") && !aValue.IsEmpty()) {
-    if (fb_xform_validate(reinterpret_cast<const uint8_t*>(aValue.BeginReading()),
-                          aValue.Length()) == 1) {
-      return true;
-    }
-  }
-#endif
   return Servo_CSSSupports2(&aProperty, &aValue);
 }
 

@@ -139,7 +139,6 @@ nsresult WebVTTListener::ParseChunk(nsIInputStream* aInStream, void* aClosure,
     const uint8_t* raw = reinterpret_cast<const uint8_t*>(aFromSegment);
     uint8_t fbVttBuf[16384];
     uint64_t fbVttLen = 0;
-    bool transcoded = false;
     if ((aCount >= 3 && raw[0] == '<' && raw[1] == 't' && raw[2] == 't') ||
         (aCount >= 5 && raw[0] == '<' && raw[1] == '?' && raw[2] == 'x')) {
       if (fb_ttml_to_webvtt(raw, aCount, fbVttBuf, sizeof(fbVttBuf),
@@ -147,7 +146,6 @@ nsresult WebVTTListener::ParseChunk(nsIInputStream* aInStream, void* aClosure,
           fbVttLen > 0 && fbVttLen <= sizeof(fbVttBuf)) {
         buffer.Assign(reinterpret_cast<const char*>(fbVttBuf),
                       static_cast<size_t>(fbVttLen));
-        transcoded = true;
       }
     } else if (aCount >= 8 && raw[0] == '[' &&
                ((aCount >= 13 &&
@@ -158,14 +156,8 @@ nsresult WebVTTListener::ParseChunk(nsIInputStream* aInStream, void* aClosure,
           fbVttLen > 0 && fbVttLen <= sizeof(fbVttBuf)) {
         buffer.Assign(reinterpret_cast<const char*>(fbVttBuf),
                       static_cast<size_t>(fbVttLen));
-        transcoded = true;
       }
     }
-    const int32_t fbVttOk = transcoded
-                                ? 1
-                                : fb_vtt_validate(raw, aCount);
-    LOG_WIHTOUT_ADDRESS("WebVTTListener={}, Pure-Blood fb_vtt_validate={}",
-                        fmt::ptr(listener), fbVttOk);
   }
 #endif
 

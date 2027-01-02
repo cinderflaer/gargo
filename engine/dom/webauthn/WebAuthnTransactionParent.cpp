@@ -15,9 +15,6 @@
 #include "nsComponentManagerUtils.h"
 #include "nsIWebAuthnRelatedOriginFetcher.h"
 #include "nsThreadUtils.h"
-#ifdef MOZ_FIREBLOOD_GECKO
-#  include "fireblood_gecko/fireblood_gecko.h"
-#endif
 
 #ifdef MOZ_WIDGET_ANDROID
 #  include "mozilla/java/WebAuthnTokenManagerWrappers.h"
@@ -60,18 +57,6 @@ nsresult AssembleClientData(const nsACString& aType, const nsACString& aOrigin,
     w.StringProperty("topOrigin", aTopOrigin);
   }
   w.End();
-
-#ifdef MOZ_FIREBLOOD_GECKO
-  {
-    uint8_t fbIsCreate = 0;
-    uint8_t fbCrossOrigin = 0;
-    if (fb_webauthn_parse_client_data(
-            reinterpret_cast<const uint8_t*>(aJsonOut.BeginReading()),
-            aJsonOut.Length(), &fbIsCreate, &fbCrossOrigin) != 1) {
-      return NS_ERROR_FAILURE;
-    }
-  }
-#endif
 
   return NS_OK;
 }

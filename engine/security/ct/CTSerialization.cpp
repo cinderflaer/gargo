@@ -9,9 +9,6 @@
 #include <type_traits>
 
 #include "CTUtils.h"
-#ifdef MOZ_FIREBLOOD_GECKO
-#  include "fireblood_gecko/fireblood_gecko.h"
-#endif
 
 namespace mozilla {
 namespace ct {
@@ -305,15 +302,6 @@ Result EncodeV1SCTSignedData(uint64_t timestamp, Input serializedLogEntry,
 }
 
 Result DecodeSCTList(Input input, Reader& listReader) {
-#ifdef MOZ_FIREBLOOD_GECKO
-  {
-    uint64_t fbSctCount = 0;
-    if (fb_ct_decode_sct_list_count(input.UnsafeGetData(), input.GetLength(),
-                                    &fbSctCount) == 0) {
-      return Result::ERROR_BAD_DER;
-    }
-  }
-#endif
   Reader inputReader(input);
   Input listData;
   Result rv = ReadVariableBytes<kSCTListLengthBytes>(inputReader, listData);

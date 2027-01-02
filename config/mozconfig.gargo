@@ -1,15 +1,29 @@
 # GARGO desktop release mozconfig (zero UI/rendering drift).
 # Disables Mozilla telemetry, crashreporter, updater, debug symbols, and tests.
-# Enables zlib-ng compat (--with-system-zlib), -O3 -march=x86-64-v3, LLD,
+# Enables zlib-ng compat (--with-system-zlib), -O3 (guarded x86-64-v3), LLD,
 # bounded ThinLTO (jobs=4 for 30 GiB RAM safety), Rust SIMD, and Octopus Gecko.
 
-# Keep obj-gargoyle path for warm build-cache compatibility (engine/obj-gargo -> obj-gargoyle).
-mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-gargoyle
+# Target architecture tuning (override via GARGO_MARCH; set GARGO_MARCH="" to disable).
+case "$(uname -m)" in
+  x86_64)
+    _GARGO_MARCH="${GARGO_MARCH-x86-64-v3}"
+    ;;
+  *)
+    _GARGO_MARCH="${GARGO_MARCH-}"
+    ;;
+esac
+
+# Default to engine/obj-gargo (existing obj-gargo -> obj-gargoyle symlinks keep warm caches).
+mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-gargo
 
 ac_add_options --enable-application=browser
 ac_add_options --disable-bootstrap
 ac_add_options --enable-release
-ac_add_options --enable-optimize="-O3 -march=x86-64-v3 -fomit-frame-pointer"
+if [ -n "$_GARGO_MARCH" ]; then
+  ac_add_options --enable-optimize="-O3 -march=${_GARGO_MARCH} -fomit-frame-pointer"
+else
+  ac_add_options --enable-optimize="-O3 -fomit-frame-pointer"
+fi
 ac_add_options --enable-linker=lld
 ac_add_options --enable-lto=cross,thin
 ac_add_options --enable-rust-simd
@@ -50,8 +64,21 @@ fi
 ac_add_options --without-wasm-sandboxed-libraries
 
 # Octopus Gecko native Pure-Blood static library integration.
+if [ -n "${MOZCONFIG:-}" ]; then
+  _GARGO_CFG_DIR="$(cd "$(dirname "$MOZCONFIG")" && pwd)"
+elif [ -f "$PWD/config/mozconfig.gargo" ]; then
+  _GARGO_CFG_DIR="$PWD/config"
+else
+  _GARGO_CFG_DIR="$(cd "$PWD/../config" && pwd)"
+fi
+_GARGO_ROOT="$(cd "$_GARGO_CFG_DIR/.." && pwd)"
+_FB_GECKO_LIB="${FIREBLOOD_GECKO_LIB:-$_GARGO_ROOT/../octopus/target/libfireblood_gecko.a}"
+if [ ! -f "$_FB_GECKO_LIB" ]; then
+  echo "error: libfireblood_gecko.a not found at $_FB_GECKO_LIB (build octopus or set FIREBLOOD_GECKO_LIB)" >&2
+  exit 1
+fi
 ac_add_options --enable-fireblood-gecko
-ac_add_options --with-fireblood-gecko-lib=${FIREBLOOD_GECKO_LIB:-/home/cinder/.gemini/antigravity/scratch/octopus/target/libfireblood_gecko.a}
+ac_add_options --with-fireblood-gecko-lib="$_FB_GECKO_LIB"
 
 # Optional PGO build (run on representative workloads for another ~10-15% speedup):
 # export MOZ_PGO=1

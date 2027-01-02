@@ -42,9 +42,6 @@
 
 #define ZSTD_STATIC_LINKING_ONLY 1
 #include "zstd/zstd.h"
-#ifdef MOZ_FIREBLOOD_GECKO
-#  include "fireblood_gecko/fireblood_gecko.h"
-#endif
 
 namespace mozilla {
 namespace net {
@@ -562,32 +559,6 @@ nsresult nsHTTPCompressConv::BrotliHandler(nsIInputStream* stream,
     self->mBrotli->mStatus = NS_ERROR_OUT_OF_MEMORY;
     return self->mBrotli->mStatus;
   }
-#ifdef MOZ_FIREBLOOD_GECKO
-  // Single-shot Pure-Blood RFC 7932 Brotli decode for complete payloads;
-  // falls back transparently to streaming libbrotli when partial or larger.
-  if (self->mMode == HTTP_COMPRESS_BROTLI && self->mBrotli->mTotalOut == 0 &&
-      avail > 0 && avail <= 65536) {
-    uint64_t fbOutLen = 0;
-    if (fb_brotli_decompress(reinterpret_cast<const uint8_t*>(dataIn), avail,
-                             outBuffer.get(), kOutSize, &fbOutLen) == 1) {
-      if (fbOutLen > 0) {
-        nsresult rv = self->do_OnDataAvailable(
-            self->mBrotli->mRequest, self->mBrotli->mSourceOffset,
-            reinterpret_cast<const char*>(outBuffer.get()),
-            static_cast<uint32_t>(fbOutLen));
-        if (NS_FAILED(rv)) {
-          self->mBrotli->mStatus = rv;
-          return rv;
-        }
-        self->mBrotli->mSourceOffset += fbOutLen;
-      }
-      self->mBrotli->mTotalOut = fbOutLen;
-      self->mBrotli->mBrotliStateIsStreamEnd = true;
-      *countRead = aAvail;
-      return NS_OK;
-    }
-  }
-#endif
   do {
     outSize = kOutSize;
     outPtr = outBuffer.get();
@@ -702,31 +673,6 @@ nsresult nsHTTPCompressConv::ZstdHandler(nsIInputStream* stream, void* closure,
       return self->mZstd->mStatus;
     }
   }
-#ifdef MOZ_FIREBLOOD_GECKO
-  // Single-shot Pure-Blood RFC 8878 Zstd decode for complete payloads;
-  // falls back transparently to streaming libzstd if partial or larger.
-  if (self->mMode == HTTP_COMPRESS_ZSTD && self->mZstd->mSourceOffset == 0 &&
-      aAvail > 0 && aAvail <= 65536) {
-    uint64_t fbOutLen = 0;
-    if (fb_zstd_decompress(reinterpret_cast<const uint8_t*>(dataIn), aAvail,
-                           self->mZstd->mOutBuffer.get(), kOutSize,
-                           &fbOutLen) == 1) {
-      if (fbOutLen > 0) {
-        nsresult rv = self->do_OnDataAvailable(
-            self->mZstd->mRequest, self->mZstd->mSourceOffset,
-            reinterpret_cast<const char*>(self->mZstd->mOutBuffer.get()),
-            static_cast<uint32_t>(fbOutLen));
-        if (NS_FAILED(rv)) {
-          self->mZstd->mStatus = rv;
-          return rv;
-        }
-      }
-      self->mZstd->mSourceOffset += aAvail;
-      *countRead = aAvail;
-      return NS_OK;
-    }
-  }
-#endif
   ZSTD_inBuffer inBuffer = {.src = dataIn, .size = aAvail, .pos = 0};
   uint32_t last_pos = 0;
   while (inBuffer.pos < inBuffer.size) {

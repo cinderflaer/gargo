@@ -3,9 +3,6 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "OpusParser.h"
-#ifdef MOZ_FIREBLOOD_GECKO
-#  include "fireblood_gecko/fireblood_gecko.h"
-#endif
 
 #include <opus/opus.h>
 
@@ -42,18 +39,6 @@ OpusParser::OpusParser()
 }
 
 bool OpusParser::DecodeHeader(unsigned char* aData, size_t aLength) {
-#ifdef MOZ_FIREBLOOD_GECKO
-  if (aData && aLength > 0) {
-    uint8_t fbCh = 0;
-    uint16_t fbPreSkip = 0;
-    uint32_t fbRate = 0;
-    if (fb_opus_parse_head(aData, static_cast<uint64_t>(aLength), &fbCh,
-                           &fbPreSkip, &fbRate) == 0) {
-      OPUS_LOG(LogLevel::Debug, ("Fireblood rejected OpusHead header"));
-      return false;
-    }
-  }
-#endif
   if (aLength < 19 || memcmp(aData, "OpusHead", 8) != 0) {
     OPUS_LOG(LogLevel::Debug, ("Invalid Opus file: unrecognized header"));
     return false;

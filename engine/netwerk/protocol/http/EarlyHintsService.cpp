@@ -16,9 +16,6 @@
 #include "nsIPrincipal.h"
 #include "nsNetUtil.h"
 #include "nsString.h"
-#ifdef MOZ_FIREBLOOD_GECKO
-#  include "fireblood_gecko/fireblood_gecko.h"
-#endif
 
 namespace mozilla::net {
 
@@ -83,18 +80,6 @@ void EarlyHintsService::EarlyHint(
     return;
   }
 
-#ifdef MOZ_FIREBLOOD_GECKO
-  if (aLinkHeader.IsEmpty()) {
-    return;
-  }
-  uint64_t fbLinkCount = 0;
-  if (fb_hlink_count(
-          reinterpret_cast<const uint8_t*>(aLinkHeader.BeginReading()),
-          static_cast<uint64_t>(aLinkHeader.Length()), &fbLinkCount) == 1 &&
-      fbLinkCount == 0) {
-    return;
-  }
-#endif
   // TODO: find out why LinkHeaderParser uses utf16 and check if it can be
   //       changed to utf8
   auto linkHeaders = ParseLinkHeader(NS_ConvertUTF8toUTF16(aLinkHeader));

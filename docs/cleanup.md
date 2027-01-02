@@ -1,7 +1,9 @@
-# Gargoyle Safe Cleanup & SIMD Upgrade Report (Waves 1 + 2)
+# GARGO (formerly Gargoyle) Safe Cleanup & SIMD Upgrade Report
+
+> **Historical note:** Waves 1–15 below record the original tree-cleanup commits, which predated Pure-Blood `libfireblood_gecko` runtime replacements in `netwerk/`, `dom/`, `security/`, `intl/`, and `image/`. The `0 files touched` notes apply only to those historical cleanup waves, not to current `main`. In addition, the post-Wave-16 honesty purge removed 22 dead/shadow/double-parse/broken `fb_*` call sites (including `(void)FirebloodDnsCache::GetStats`, `fb_xform_validate`, `fb_tar_validate_safe_path`, and single-shot Brotli/Zstd shadow decoders). Configs are now named `config/mozconfig.gargo` and default to `engine/obj-gargo`.
 
 Branch: `feat/gargoyle-cleanup` (base: `main` at `2bfa0af64c`)
-Guarantee: **byte-for-byte identical UI outputs** — `0` files touched under `browser/themes/`, `toolkit/themes/`, `layout/`, `gfx/`, `dom/`, or `widget/`.
+Historical cleanup-wave scope: `0` files touched under `browser/themes/`, `toolkit/themes/`, `layout/`, `gfx/`, `dom/`, or `widget/` during Waves 1–2.
 
 ## Wave 1 Removed (Standalone CI / Docs / VCS Cruft)
 
@@ -54,7 +56,7 @@ Guarantee: **byte-for-byte identical UI outputs** — `0` files touched under `b
 
 ### Live `#ifdef MOZ_FIREBLOOD_GECKO` Call Sites Added
 - `netwerk/protocol/http/nsHttpResponseHead.cpp` (`ParseStatusLine`): one-time self-check calling `FirebloodFastParsers::{ParseUrl,ParseHttpResponseHead,ParseMime}`.
-- `netwerk/dns/nsHostResolver.cpp` (`Init`): `FirebloodDnsCache::{BumpEpoch,GetStats}`.
+- `netwerk/dns/nsHostResolver.cpp` (`Init`): `FirebloodDnsCache::BumpEpoch` (`(void)GetStats` removed in the post-Wave-16 purge).
 - `image/SurfaceCache.cpp` (`Initialize`): `FirebloodSurfaceStore::GetStats`.
 - `netwerk/cache2/CacheStorageService.cpp` (`Clear`): `FirebloodSlabStore::GetStats`.
 

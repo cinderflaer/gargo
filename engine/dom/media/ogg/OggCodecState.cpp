@@ -21,9 +21,6 @@
 #include "mozilla/TextUtils.h"
 #include "mozilla/Utf8.h"
 #include "nsDebug.h"
-#ifdef MOZ_FIREBLOOD_GECKO
-#  include "fireblood_gecko/fireblood_gecko.h"
-#endif
 
 namespace mozilla {
 
@@ -404,17 +401,6 @@ bool VorbisState::DecodeHeader(OggPacketPtr aPacket) {
   ogg_packet* packet = aPacket.get();  // Will be owned by mHeaders.
   mHeaders.Append(std::move(aPacket));
   mPacketCount++;
-#ifdef MOZ_FIREBLOOD_GECKO
-  // Strict Pure-Blood Xiph Vorbis I §4.2 ident pre-check before libvorbis.
-  if (packet && packet->packet && packet->bytes > 0 && packet->packet[0] == 0x01) {
-    uint8_t fbCh = 0;
-    uint32_t fbRate = 0;
-    if (fb_vorbis_parse_ident(packet->packet, static_cast<uint64_t>(packet->bytes),
-                              &fbCh, &fbRate) == 0) {
-      return false;
-    }
-  }
-#endif
   int ret = vorbis_synthesis_headerin(&mVorbisInfo, &mComment, packet);
   // We must determine when we've read the last header packet.
   // vorbis_synthesis_headerin() does not tell us when it's read the last

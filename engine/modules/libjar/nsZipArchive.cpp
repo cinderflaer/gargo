@@ -474,13 +474,6 @@ nsZipItem* nsZipArchive::GetItem(const nsACString& aEntryName) {
        PromiseFlatCString(aEntryName).get()));
   if (aEntryName.Length()) {
     uint32_t len = aEntryName.Length();
-#ifdef MOZ_FIREBLOOD_GECKO
-    if (!fb_tar_validate_safe_path(
-            reinterpret_cast<const uint8_t*>(aEntryName.BeginReading()),
-            static_cast<uint64_t>(len))) {
-      return nullptr;
-    }
-#endif
     //-- If the request is for a directory, make sure that synthetic entries
     //-- are created for the directories without their own entry.
     if (!mBuiltSynthetics) {

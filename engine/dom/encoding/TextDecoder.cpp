@@ -15,9 +15,6 @@
 #include "mozilla/dom/UnionTypes.h"
 #include "nsContentUtils.h"
 
-#ifdef MOZ_FIREBLOOD_GECKO
-#  include "fireblood_gecko/fireblood_gecko.h"
-#endif
 
 namespace mozilla::dom {
 
@@ -72,17 +69,6 @@ void TextDecoderCommon::DecodeNative(Span<const uint8_t> aInput,
     // when we fail on OOM.
     ResetDecoder();
   });
-
-#ifdef MOZ_FIREBLOOD_GECKO
-  // Fast 5.0 GB/s Pure-Blood UTF-8 rejection before allocating UTF-16 output.
-  if (mFatal && !aStream && !aShared && mEncoding.EqualsLiteral("UTF-8") &&
-      !aInput.IsEmpty() &&
-      fb_encoding_is_valid_utf8(aInput.Elements(),
-                                static_cast<uint64_t>(aInput.Length())) == 0) {
-    aRv.ThrowTypeError<MSG_DOM_DECODING_FAILED>();
-    return;
-  }
-#endif
 
   CheckedInt<nsAString::size_type> needed =
       mDecoder->MaxUTF16BufferLength(aInput.Length());

@@ -13,11 +13,8 @@ USE_LIBS += ["gkrust"]
 Libxul("xul-real")
 
 if CONFIG["MOZ_FIREBLOOD_GECKO"] and CONFIG["FIREBLOOD_GECKO_LIB"]:
-    LDFLAGS += [
-        "-Wl,--whole-archive",
-        CONFIG["FIREBLOOD_GECKO_LIB"],
-        "-Wl,--no-whole-archive",
-    ]
+    # Link normally (no --whole-archive) so LLD --gc-sections dead-strips uncalled fb_* symbols.
+    LDFLAGS += [CONFIG["FIREBLOOD_GECKO_LIB"]]
 
 if CONFIG["COMPILE_ENVIRONMENT"]:
     if CONFIG["MOZ_WIDGET_TOOLKIT"] in ("cocoa", "uikit"):

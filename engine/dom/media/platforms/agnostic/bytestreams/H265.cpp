@@ -3,9 +3,6 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "H265.h"
-#ifdef MOZ_FIREBLOOD_GECKO
-#  include "fireblood_gecko/fireblood_gecko.h"
-#endif
 
 #include <stdint.h>
 
@@ -104,17 +101,6 @@ Result<HVCCConfig, nsresult> HVCCConfig::Parse(
     LOG("Incorrect extra-data size {}", aExtraData->Length());
     return mozilla::Err(NS_ERROR_FAILURE);
   }
-#ifdef MOZ_FIREBLOOD_GECKO
-  uint8_t fbCodec[64];
-  uint64_t fbCodecLen = 0;
-  if (fb_hevc_parse_hvcc_codec_str(aExtraData->Elements(),
-                                   static_cast<uint64_t>(aExtraData->Length()),
-                                   fbCodec, sizeof(fbCodec),
-                                   &fbCodecLen) == 0) {
-    LOG("Fireblood rejected malformed hvcC configuration");
-    return mozilla::Err(NS_ERROR_FAILURE);
-  }
-#endif
   const auto& byteBuffer = *aExtraData;
   if (byteBuffer[0] != 1) {
     LOG("Version should always be 1");

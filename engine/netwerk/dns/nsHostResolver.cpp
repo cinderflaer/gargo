@@ -146,8 +146,6 @@ nsresult nsHostResolver::Init() MOZ_NO_THREAD_SAFETY_ANALYSIS {
   mNCS = NetworkConnectivityService::GetSingleton();
 #ifdef MOZ_FIREBLOOD_GECKO
   (void)FirebloodDnsCache::BumpEpoch();
-  FbDnsStats fbDnsStats{};
-  (void)FirebloodDnsCache::GetStats(&fbDnsStats);
 #endif
 
 #if defined(HAVE_RES_NINIT)

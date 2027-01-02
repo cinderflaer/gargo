@@ -29,9 +29,6 @@
 #include "nsContentPolicyUtils.h"
 #include "nsContentSecurityUtils.h"
 
-#ifdef MOZ_FIREBLOOD_GECKO
-#  include "fireblood_gecko/fireblood_gecko.h"
-#endif
 #include "nsContentUtils.h"
 #include "nsError.h"
 #include "nsGlobalWindowOuter.h"
@@ -460,22 +457,6 @@ nsCSPContext::AppendPolicy(const nsAString& aPolicyString, bool aReportOnly,
     CSPORIGINLOG(
         (" * policy: %s\n", NS_ConvertUTF16toUTF8(aPolicyString).get()));
   }
-
-#ifdef MOZ_FIREBLOOD_GECKO
-  if (!aPolicyString.IsEmpty()) {
-    NS_ConvertUTF16toUTF8 utf8Policy(aPolicyString);
-    FbCspSummary fbSum{};
-    if (fb_csp_parse_summary(
-            reinterpret_cast<const uint8_t*>(utf8Policy.BeginReading()),
-            static_cast<uint64_t>(utf8Policy.Length()), &fbSum) == FB_OK) {
-      CSPCONTEXTLOG(("fb_csp_parse_summary: policies=%u directives=%u flags=0x%x",
-                     fbSum.policy_count, fbSum.directive_count, fbSum.flags));
-      if (fbSum.policy_count == 0) {
-        return NS_OK;
-      }
-    }
-  }
-#endif
 
   nsCSPPolicy* policy = nsCSPParser::parseContentSecurityPolicy(
       aPolicyString, mSelfURI, aReportOnly, this, aDeliveredViaMetaTag,
