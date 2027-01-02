@@ -2824,7 +2824,11 @@ bool IsNewWorkerSecureContext(const WorkerPrivate* const aParent,
     return true;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wp3_sec_ctx_set(static_cast<uint32_t>(aLoadInfo.mSecureContext), static_cast<uint32_t>(WorkerLoadInfo::eNotSet))) {
+#else
   if (aLoadInfo.mSecureContext != WorkerLoadInfo::eNotSet) {
+#endif
     return aLoadInfo.mSecureContext == WorkerLoadInfo::eSecureContext;
   }
 
@@ -3997,7 +4001,11 @@ void WorkerPrivate::DoRunLoop(JSContext* aCx) {
       }
 
       auto result = ProcessAllControlRunnablesLocked();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_wp3_ctrl_not_nothing(static_cast<uint32_t>(result), static_cast<uint32_t>(ProcessAllControlRunnablesResult::Nothing))) {
+#else
       if (result != ProcessAllControlRunnablesResult::Nothing) {
+#endif
         // Update all saved runnable flags for side effect for the
         // loop check about transitioning to Killing below.
         (void)noRunnablesPendingAndKeepAlive();
@@ -4863,7 +4871,11 @@ WorkerPrivate::ProcessAllControlRunnablesLocked() {
       }
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wp3_ctrl_is_nothing(static_cast<uint32_t>(result), static_cast<uint32_t>(ProcessAllControlRunnablesResult::Nothing))) {
+#else
     if (result == ProcessAllControlRunnablesResult::Nothing) {
+#endif
       // We ran at least one thing.
       result = ProcessAllControlRunnablesResult::MayContinue;
     }
@@ -5603,7 +5615,11 @@ nsresult WorkerPrivate::RunCurrentSyncLoop() {
           }
 
           auto result = ProcessAllControlRunnablesLocked();
-          if (result != ProcessAllControlRunnablesResult::Nothing) {
+    #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_wp3_ctrl_not_nothing(static_cast<uint32_t>(result), static_cast<uint32_t>(ProcessAllControlRunnablesResult::Nothing))) {
+#else
+      if (result != ProcessAllControlRunnablesResult::Nothing) {
+#endif
             // The state of the world may have changed. Recheck it if we need to
             // continue.
             normalRunnablesPending =

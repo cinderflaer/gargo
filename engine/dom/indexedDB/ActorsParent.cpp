@@ -16346,7 +16346,11 @@ nsresult OpenDatabaseOp::LoadDatabaseInformation(
                   const int32_t& columnType,
                   MOZ_TO_RESULT_INVOKE_MEMBER(stmt, GetTypeOfIndex, 3));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+              if (fb_dom_idba3_col_is_null(static_cast<int32_t>(columnType), static_cast<int32_t>(mozIStorageStatement::VALUE_TYPE_NULL))) {
+#else
               if (columnType == mozIStorageStatement::VALUE_TYPE_NULL) {
+#endif
                 commonMetadata.keyPath() = KeyPath(0);
               } else {
                 MOZ_ASSERT(columnType == mozIStorageStatement::VALUE_TYPE_TEXT);
@@ -18394,7 +18398,11 @@ TransactionBase::CommitOp::Run() {
 
       connection->FinishWriteTransaction();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_idba3_is_cleanup_mode(static_cast<uint32_t>(mTransaction->GetMode()), static_cast<uint32_t>(IDBTransaction::Mode::Cleanup))) {
+#else
       if (mTransaction->GetMode() == IDBTransaction::Mode::Cleanup) {
+#endif
         connection->DoIdleProcessing(/* aNeedsCheckpoint */ true,
                                      /* aInterrupted */ Atomic<bool>(false));
 
@@ -19004,7 +19012,11 @@ CreateIndexOp::UpdateIndexDataValuesFunction::OnFunctionCall(
     MOZ_ASSERT(valueType == mozIStorageValueArray::VALUE_TYPE_NULL ||
                valueType == mozIStorageValueArray::VALUE_TYPE_BLOB);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_idba3_val_is_null(static_cast<int32_t>(valueType), static_cast<int32_t>(mozIStorageValueArray::VALUE_TYPE_NULL))) {
+#else
     if (valueType == mozIStorageValueArray::VALUE_TYPE_NULL) {
+#endif
       unmodifiedValue = new storage::NullVariant();
       unmodifiedValue.forget(_retval);
       return NS_OK;
@@ -19553,7 +19565,11 @@ TransactionOpResult NormalTransactionOp::SendSuccessResult() {
 
     MOZ_ASSERT(response.type() != RequestResponse::T__None);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_idba3_is_tx_op_res(static_cast<uint32_t>(response.type()), static_cast<uint32_t>(RequestResponse::TTransactionOpResult))) {
+#else
     if (response.type() == RequestResponse::TTransactionOpResult) {
+#endif
       MOZ_ASSERT(NS_FAILED(response.get_TransactionOpResult().mCode));
 
       return response.get_TransactionOpResult();

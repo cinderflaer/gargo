@@ -2265,7 +2265,11 @@ MOZ_CAN_RUN_SCRIPT static bool IsDeferredLoadEmptyFrame(Element& aEmbedder) {
              classes->Contains(nsGkAtoms::ze_area, eCaseMatters)) {
     lib = EmptyFrameLibrary::ZE;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_gwi_lib_none(static_cast<uint32_t>(lib), static_cast<uint32_t>(EmptyFrameLibrary::None))) {
+#else
   if (lib == EmptyFrameLibrary::None) {
+#endif
     return false;
   }
   if (!aEmbedder.IsHTMLElement(nsGkAtoms::iframe)) {
@@ -2324,7 +2328,11 @@ MOZ_CAN_RUN_SCRIPT static bool IsDeferredLoadEmptyFrame(Element& aEmbedder) {
   if (!jsapi.Init(global)) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_gwi_lib_gwt_or_cyc(static_cast<uint32_t>(lib), static_cast<uint32_t>(EmptyFrameLibrary::GWT), static_cast<uint32_t>(EmptyFrameLibrary::CYC))) {
+#else
   if (lib == EmptyFrameLibrary::GWT || lib == EmptyFrameLibrary::CYC) {
+#endif
     JS::Rooted<JSObject*> globalObj(jsapi.cx(), global->GetGlobalJSObject());
     JS::Rooted<JS::Value> val(jsapi.cx());
     const char* property =
@@ -3858,7 +3866,11 @@ double nsGlobalWindowInner::GetDevicePixelRatio(CallerType aCallerType,
     return nsRFPService::GetDevicePixelRatioAtZoom(presContext->GetFullZoom());
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_gwi_is_non_system(static_cast<uint32_t>(aCallerType), static_cast<uint32_t>(CallerType::NonSystem))) {
+#else
   if (aCallerType == CallerType::NonSystem) {
+#endif
     float overrideDPPX = presContext->GetOverrideDPPX();
     if (overrideDPPX > 0.0f) {
       return overrideDPPX;
@@ -3984,7 +3996,11 @@ nsIWidget* nsGlobalWindowInner::GetNearestWidget() const {
 void nsGlobalWindowInner::SetFullScreen(bool aFullscreen,
                                         CallerType aCallerType,
                                         ErrorResult& aError) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_gwi_is_non_system(static_cast<uint32_t>(aCallerType), static_cast<uint32_t>(CallerType::NonSystem))) {
+#else
   if (aCallerType == CallerType::NonSystem) {
+#endif
     if (Document* doc = GetExtantDoc()) {
       doc->WarnOnceAndReportAbout(DeprecatedOperations::eFullscreenAttribute);
     }
@@ -3995,7 +4011,11 @@ void nsGlobalWindowInner::SetFullScreen(bool aFullscreen,
 
 bool nsGlobalWindowInner::GetFullScreen(CallerType aCallerType,
                                         ErrorResult& aError) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_gwi_is_non_system(static_cast<uint32_t>(aCallerType), static_cast<uint32_t>(CallerType::NonSystem))) {
+#else
   if (aCallerType == CallerType::NonSystem) {
+#endif
     if (Document* doc = GetExtantDoc()) {
       doc->WarnOnceAndReportAbout(DeprecatedOperations::eFullscreenAttribute);
     }
@@ -5075,7 +5095,11 @@ Storage* nsGlobalWindowInner::GetLocalStorage(ErrorResult& aError) {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_gwi_storage_deny(static_cast<uint32_t>(access), static_cast<uint32_t>(StorageAccess::eDeny))) {
+#else
   if (access == StorageAccess::eDeny) {
+#endif
     aError.Throw(NS_ERROR_DOM_SECURITY_ERR);
     return nullptr;
   }
@@ -5330,7 +5354,11 @@ nsGlobalWindowInner::ShowSlowScriptDialog(JSContext* aCx,
         docShell ? docShell->GetBrowserChild() : nullptr;
     action =
         monitor->NotifySlowScript(child, filename.get(), aAddonId, aDuration);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_gwi_is_terminate(static_cast<uint32_t>(action), static_cast<uint32_t>(ProcessHangMonitor::Terminate))) {
+#else
     if (action == ProcessHangMonitor::Terminate) {
+#endif
       return KillSlowScript;
     }
 
@@ -5743,7 +5771,11 @@ already_AddRefed<StorageEvent> nsGlobalWindowInner::CloneStorageEvent(
         return nullptr;
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_gwi_is_local_storage(static_cast<uint32_t>(storage->Type()), static_cast<uint32_t>(Storage::eLocalStorage))) {
+#else
       if (storage->Type() == Storage::eLocalStorage) {
+#endif
         RefPtr<LocalStorage> localStorage =
             static_cast<LocalStorage*>(storage.get());
 
@@ -5762,7 +5794,11 @@ already_AddRefed<StorageEvent> nsGlobalWindowInner::CloneStorageEvent(
     return nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_gwi_is_part_local_storage(static_cast<uint32_t>(storage->Type()), static_cast<uint32_t>(Storage::ePartitionedLocalStorage))) {
+#else
   if (storage->Type() == Storage::ePartitionedLocalStorage) {
+#endif
     // This error message is not exposed.
     aRv.Throw(NS_ERROR_DOM_SECURITY_ERR);
     return nullptr;
@@ -6066,7 +6102,11 @@ CallState nsGlobalWindowInner::CallOnInProcessDescendantsInternal(
         using returnType = decltype((inner->*aMethod)(aArgs...));
         state = CallDescendant<returnType>(inner, aMethod, aArgs...);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_gwi_is_call_stop(static_cast<uint32_t>(state), static_cast<uint32_t>(CallState::Stop))) {
+#else
         if (state == CallState::Stop) {
+#endif
           return state;
         }
       }

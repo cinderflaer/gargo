@@ -12000,7 +12000,11 @@ nsViewportInfo Document::GetViewportInfo(const ScreenIntSize& aDisplaySize) {
 #endif
         maxWidth = displaySize.width;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_doc4_vp_height_ds(maxHeight, nsViewportInfo::kDeviceSize)) {
+#else
       if (maxHeight == nsViewportInfo::kDeviceSize) {
+#endif
         maxHeight = displaySize.height;
       }
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -12015,13 +12019,25 @@ nsViewportInfo Document::GetViewportInfo(const ScreenIntSize& aDisplaySize) {
 #endif
           maxWidth = nsViewportInfo::kAuto;
         }
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_doc4_vp_h_ez(maxHeight, nsViewportInfo::kExtendToZoom)) {
+#else
         if (maxHeight == nsViewportInfo::kExtendToZoom) {
+#endif
           maxHeight = nsViewportInfo::kAuto;
         }
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_doc4_vp_minw_ez(minWidth, nsViewportInfo::kExtendToZoom)) {
+#else
         if (minWidth == nsViewportInfo::kExtendToZoom) {
+#endif
           minWidth = maxWidth;
         }
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_doc4_vp_minh_ez(minHeight, nsViewportInfo::kExtendToZoom)) {
+#else
         if (minHeight == nsViewportInfo::kExtendToZoom) {
+#endif
           minHeight = maxHeight;
         }
       } else {
@@ -12033,13 +12049,25 @@ nsViewportInfo Document::GetViewportInfo(const ScreenIntSize& aDisplaySize) {
 #endif
           maxWidth = extendSize.width;
         }
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_doc4_vp_h_ez(maxHeight, nsViewportInfo::kExtendToZoom)) {
+#else
         if (maxHeight == nsViewportInfo::kExtendToZoom) {
+#endif
           maxHeight = extendSize.height;
         }
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_doc4_vp_minw_ez(minWidth, nsViewportInfo::kExtendToZoom)) {
+#else
         if (minWidth == nsViewportInfo::kExtendToZoom) {
+#endif
           minWidth = nsViewportInfo::Max(extendSize.width, maxWidth);
         }
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_doc4_vp_minh_ez(minHeight, nsViewportInfo::kExtendToZoom)) {
+#else
         if (minHeight == nsViewportInfo::kExtendToZoom) {
+#endif
           minHeight = nsViewportInfo::Max(extendSize.height, maxHeight);
         }
       }
@@ -12061,8 +12089,16 @@ nsViewportInfo Document::GetViewportInfo(const ScreenIntSize& aDisplaySize) {
 
       // Resolve width value
       // https://drafts.csswg.org/css-device-adapt/#resolve-width
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_doc4_vp_w_auto(width, nsViewportInfo::kAuto)) {
+#else
       if (width == nsViewportInfo::kAuto) {
+#endif
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_doc4_vp_auto_zero_h(height, nsViewportInfo::kAuto, static_cast<int32_t>(aDisplaySize.height))) {
+#else
         if (height == nsViewportInfo::kAuto || aDisplaySize.height == 0) {
+#endif
           width = displaySize.width;
         } else {
           width = height * aDisplaySize.width / aDisplaySize.height;
@@ -12071,7 +12107,11 @@ nsViewportInfo Document::GetViewportInfo(const ScreenIntSize& aDisplaySize) {
 
       // Resolve height value
       // https://drafts.csswg.org/css-device-adapt/#resolve-height
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_doc4_vp_h_auto(height, nsViewportInfo::kAuto)) {
+#else
       if (height == nsViewportInfo::kAuto) {
+#endif
         if (aDisplaySize.width == 0) {
           height = displaySize.height;
         } else {
@@ -12099,7 +12139,11 @@ nsViewportInfo Document::GetViewportInfo(const ScreenIntSize& aDisplaySize) {
 
       // FIXME: Resolving width and height should be done above 'Resolve width
       // value' and 'Resolve height value'.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_doc4_vp_is_autosize(static_cast<uint32_t>(sizeFlag), static_cast<uint32_t>(nsViewportInfo::AutoSizeFlag::AutoSize))) {
+#else
       if (sizeFlag == nsViewportInfo::AutoSizeFlag::AutoSize) {
+#endif
         size = displaySize;
       }
 
@@ -12786,7 +12830,11 @@ void Document::EnumerateSubDocuments(SubDocEnumFunc aCallback) {
     subdocs.AppendElement(entry.get());
   }
   for (auto& subdoc : subdocs) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_doc4_is_call_stop(static_cast<uint32_t>(aCallback(*subdoc)), static_cast<uint32_t>(CallState::Stop))) {
+#else
     if (aCallback(*subdoc) == CallState::Stop) {
+#endif
       break;
     }
   }
@@ -12803,7 +12851,11 @@ void Document::CollectDescendantDocuments(
                                       aCallback);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_doc4_inc_subres(static_cast<uint32_t>(aIncludeSubresources), static_cast<uint32_t>(IncludeSubResources::Yes))) {
+#else
   if (aIncludeSubresources == IncludeSubResources::Yes) {
+#endif
     mExternalResourceMap.CollectDescendantDocuments(aDescendants, aCallback);
   }
 }
@@ -13899,7 +13951,11 @@ void Document::NotifyAbortedLoad() {
 
   // Otherwise we're fully done at this point, so set the
   // readystate to complete.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_doc4_is_interactive(static_cast<uint32_t>(GetReadyStateEnum()), static_cast<uint32_t>(Document::READYSTATE_INTERACTIVE))) {
+#else
   if (GetReadyStateEnum() == Document::READYSTATE_INTERACTIVE) {
+#endif
     SetReadyStateInternal(Document::READYSTATE_COMPLETE);
   }
 }
@@ -15501,7 +15557,11 @@ void Document::UntrackImage(imgIRequest* aImage,
     AnimatedImageStateMaybeChanged(false);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_doc4_is_req_discard(static_cast<uint32_t>(aRequestDiscard), static_cast<uint32_t>(RequestDiscard::Yes))) {
+#else
   if (aRequestDiscard == RequestDiscard::Yes) {
+#endif
     // Do this even if !mLocking, because even if we didn't just unlock
     // this image, it might still be a candidate for discarding.
     aImage->RequestDiscard();
@@ -15877,7 +15937,11 @@ Element* Document::GetScrollingElementImpl(Flush aFlush) {
     return GetRootElement();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_doc4_is_flush_yes(static_cast<uint32_t>(aFlush), static_cast<uint32_t>(Flush::Yes))) {
+#else
   if (aFlush == Flush::Yes) {
+#endif
     FlushPendingNotifications(FlushType::Frames);
   }
   // Get the body element after we flush to make sure it is up-to-date.

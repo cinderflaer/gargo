@@ -2460,7 +2460,11 @@ bool HTMLInputElement::IsDateTimeInputType(FormControlType aType) {
 
 void HTMLInputElement::MozGetFileNameArray(nsTArray<nsString>& aArray,
                                            ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_dom_hi4_not_file(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputFile)))) {
+#else
   if (NS_WARN_IF(mType != FormControlType::InputFile)) {
+#endif
     return;
   }
 
@@ -2479,7 +2483,11 @@ void HTMLInputElement::MozGetFileNameArray(nsTArray<nsString>& aArray,
 
 void HTMLInputElement::MozSetFileArray(
     const Sequence<OwningNonNull<File>>& aFiles) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_dom_hi4_not_file(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputFile)))) {
+#else
   if (NS_WARN_IF(mType != FormControlType::InputFile)) {
+#endif
     return;
   }
 
@@ -2505,7 +2513,11 @@ void HTMLInputElement::MozSetFileArray(
 
 void HTMLInputElement::MozSetFileNameArray(const Sequence<nsString>& aFileNames,
                                            ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_dom_hi4_not_file(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputFile)))) {
+#else
   if (NS_WARN_IF(mType != FormControlType::InputFile)) {
+#endif
     return;
   }
 
@@ -2554,7 +2566,11 @@ void HTMLInputElement::MozSetFileNameArray(const Sequence<nsString>& aFileNames,
 
 void HTMLInputElement::MozSetDirectory(const nsAString& aDirectoryPath,
                                        ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_dom_hi4_not_file(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputFile)))) {
+#else
   if (NS_WARN_IF(mType != FormControlType::InputFile)) {
+#endif
     return;
   }
 
@@ -2631,7 +2647,11 @@ void HTMLInputElement::SetOpenState(bool aIsOpen) {
 }
 
 void HTMLInputElement::OpenColorPicker() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_dom_hi4_not_color(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputColor)))) {
+#else
   if (NS_WARN_IF(mType != FormControlType::InputColor)) {
+#endif
     return;
   }
   nsContentUtils::DispatchChromeEvent(this, u"MozOpenColorPicker"_ns,
@@ -2639,7 +2659,11 @@ void HTMLInputElement::OpenColorPicker() {
 }
 
 void HTMLInputElement::OpenEyeDropper() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_dom_hi4_not_color(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputColor)))) {
+#else
   if (NS_WARN_IF(mType != FormControlType::InputColor)) {
+#endif
     return;
   }
   MOZ_ASSERT(StaticPrefs::dom_input_color_eyedropper_enabled());
@@ -2671,7 +2695,11 @@ bool HTMLInputElement::MozIsTextField(bool aExcludePassword) {
   //
   // FIXME: Historically we never returned true for `number`, we should consider
   // changing that now that it is similar to other inputs.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi4_is_dt_or_num(IsDateTimeInputType(mType) ? 1u : 0u, static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputNumber))) {
+#else
   if (IsDateTimeInputType(mType) || mType == FormControlType::InputNumber) {
+#endif
     return false;
   }
 
@@ -2819,7 +2847,11 @@ HTMLInputElement::GetFilesOrDirectoriesInternal() const {
 void HTMLInputElement::SetFilesOrDirectories(
     const nsTArray<OwningFileOrDirectory>& aFilesOrDirectories,
     bool aSetValueChanged) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_dom_hi4_not_file(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputFile)))) {
+#else
   if (NS_WARN_IF(mType != FormControlType::InputFile)) {
+#endif
     return;
   }
 
@@ -2864,7 +2896,11 @@ void HTMLInputElement::SetFiles(FileList* aFiles, bool aSetValueChanged) {
 // This method is used for testing only.
 void HTMLInputElement::MozSetDndFilesAndDirectories(
     const nsTArray<OwningFileOrDirectory>& aFilesOrDirectories) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_dom_hi4_not_file(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputFile)))) {
+#else
   if (NS_WARN_IF(mType != FormControlType::InputFile)) {
+#endif
     return;
   }
 
@@ -2984,7 +3020,11 @@ FileList* HTMLInputElement::GetFiles() {
 }
 
 void HTMLInputElement::SetFiles(FileList* aFiles) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi4_file_missing(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputFile), aFiles ? 1u : 0u)) {
+#else
   if (mType != FormControlType::InputFile || !aFiles) {
+#endif
     return;
   }
 
@@ -3085,7 +3125,11 @@ nsresult HTMLInputElement::SetValueInternal(
         if (setValueChanged) {
           SetValueChanged(true);
         }
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_hi4_is_range(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputRange))) {
+#else
         if (mType == FormControlType::InputRange) {
+#endif
           nsRangeFrame* frame = do_QueryFrame(GetPrimaryFrame());
           if (frame) {
             frame->UpdateForValueChange();
@@ -3104,7 +3148,11 @@ nsresult HTMLInputElement::SetValueInternal(
         // else DoneCreatingElement calls us again once mDoneCreating is true
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_hi4_is_color(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputColor))) {
+#else
       if (mType == FormControlType::InputColor) {
+#endif
         // Update color frame, to reflect color changes
         nsColorControlFrame* colorControlFrame =
             do_QueryFrame(GetPrimaryFrame());
@@ -3132,7 +3180,11 @@ nsresult HTMLInputElement::SetValueInternal(
       // measly byte of storage space in HTMLInputElement.  Yes, you are free to
       // make a new flag, NEED_TO_SAVE_VALUE, at such time as mBitField becomes
       // a 16-bit value.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_hi4_is_hidden(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputHidden))) {
+#else
       if (mType == FormControlType::InputHidden) {
+#endif
         SetValueChanged(true);
       }
 
@@ -3179,7 +3231,11 @@ void HTMLInputElement::SetLastValueChangeWasInteractive(bool aWasInteractive) {
 }
 
 void HTMLInputElement::SetCheckedChanged(bool aCheckedChanged) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi4_is_radio(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputRadio))) {
+#else
   if (mType == FormControlType::InputRadio) {
+#endif
     if (mCheckedChanged != aCheckedChanged) {
       VisitGroup(
           [aCheckedChanged](HTMLInputElement* aRadio) {
@@ -3223,7 +3279,11 @@ void HTMLInputElement::DoSetChecked(bool aChecked, bool aNotify,
   }
 
   // Set checked
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi4_not_radio(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputRadio))) {
+#else
   if (mType != FormControlType::InputRadio) {
+#endif
     SetCheckedInternal(aChecked, aNotify);
     return;
   }
@@ -3352,7 +3412,11 @@ void HTMLInputElement::UpdateCheckedState(bool aNotify) {
 
 void HTMLInputElement::UpdateIndeterminateState(bool aNotify) {
   bool indeterminate = [&] {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_hi4_is_checkbox(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputCheckbox))) {
+#else
     if (mType == FormControlType::InputCheckbox) {
+#endif
       return mIndeterminate;
     }
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -3386,7 +3450,11 @@ void HTMLInputElement::SetCheckedInternal(bool aChecked, bool aNotify,
 
   // Notify all radios in the group that value has changed, this is to let
   // radios to have the chance to update its states, e.g., :indeterminate.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi4_is_radio_update(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputRadio), aUpdateRadioGroup ? 1u : 0u)) {
+#else
   if (mType == FormControlType::InputRadio && aUpdateRadioGroup) {
+#endif
     UpdateRadioGroupState();
   }
 }
@@ -3415,7 +3483,11 @@ void HTMLInputElement::Select() {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi4_is_focusable(static_cast<uint32_t>(FocusState()), static_cast<uint32_t>(FocusTristate::eUnfocusable))) {
+#else
   if (FocusState() != FocusTristate::eUnfocusable) {
+#endif
     TextControlState* state = GetEditorState();
     MOZ_ASSERT(state, "Single line text controls are expected to have a state");
     RefPtr<nsFrameSelection> fs = state->GetIndependentFrameSelection();
@@ -3650,7 +3722,11 @@ void HTMLInputElement::LegacyPreActivationBehavior(
   // out-of-spec legacy pre-activation behavior needed because of bug 1803805.
   // XXXedgar: We exclude the radio type because `mItemData` is already used to
   // store the originally selected radio button above.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi4_form_not_radio(mForm ? 1u : 0u, static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputRadio))) {
+#else
   if (mForm && mType != FormControlType::InputRadio) {
+#endif
     aVisitor.mItemFlags |= NS_IN_SUBMIT_CLICK;
     aVisitor.mItemData = static_cast<Element*>(mForm);
     // tell the form that we are about to enter a click handler.
@@ -7026,7 +7102,11 @@ bool HTMLInputElement::IsHTMLFocusable(IsFocusableFlags aFlags,
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi4_not_radio(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputRadio))) {
+#else
   if (mType != FormControlType::InputRadio) {
+#endif
     *aIsFocusable = defaultFocusable;
     return false;
   }
@@ -7402,7 +7482,11 @@ void HTMLInputElement::UpdateValueMissingValidityStateForRadio(
 }
 
 void HTMLInputElement::UpdateValueMissingValidityState() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi4_is_radio(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputRadio))) {
+#else
   if (mType == FormControlType::InputRadio) {
+#endif
     UpdateValueMissingValidityStateForRadio(false);
     return;
   }
@@ -8020,7 +8104,11 @@ void HTMLInputElement::UpdateEntries(
 
 void HTMLInputElement::GetWebkitEntries(
     nsTArray<RefPtr<FileSystemEntry>>& aSequence) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_dom_hi4_not_file(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputFile)))) {
+#else
   if (NS_WARN_IF(mType != FormControlType::InputFile)) {
+#endif
     return;
   }
 

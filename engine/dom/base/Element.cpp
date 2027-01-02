@@ -5372,7 +5372,11 @@ void Element::SetCaptureAlways(bool aRetargetToElement) {
 }
 
 void Element::ReleaseCapture() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_el4_is_capturing(reinterpret_cast<uintptr_t>(PresShell::GetCapturingContent()), reinterpret_cast<uintptr_t>(this))) {
+#else
   if (PresShell::GetCapturingContent() == this) {
+#endif
     PresShell::ReleaseCapturingContent();
   }
 }
@@ -5380,7 +5384,11 @@ void Element::ReleaseCapture() {
 already_AddRefed<Promise> Element::RequestFullscreen(
     const FullscreenOptions& aOptions, CallerType aCallerType,
     ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_el4_is_kb_lock_browser(static_cast<uint32_t>(aOptions.mKeyboardLock), static_cast<uint32_t>(FullscreenKeyboardLock::Browser))) {
+#else
   if (aOptions.mKeyboardLock == FullscreenKeyboardLock::Browser) {
+#endif
     OwnerDoc()->SetUseCounter(eUseCounter_custom_RequestedKeyboardLock);
   }
 
@@ -5649,7 +5657,11 @@ static void GetAnimationsUnsortedForSubtree(
 
   // For non pseudo-elements, we have to get the animations on the element
   // itself, ::before, ::after, and ::marker.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_el4_is_not_pseudo(static_cast<uint32_t>(type), static_cast<uint32_t>(PseudoStyleType::NotPseudo))) {
+#else
   if (type == PseudoStyleType::NotPseudo) {
+#endif
     for (const nsIContent* node = aRootElement; node;
          node = node->GetNextNode(aRootElement)) {
       if (!node->IsElement()) {
@@ -5669,7 +5681,11 @@ static void GetAnimationsUnsortedForSubtree(
   // If |aRootElement| is the document element, or it is a view transition
   // pseudo-element (including the snapshot containing block), we have to
   // traverse the view transition subtree. Otherwise, we can skip the traversal.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_el4_is_nonroot_not_pseudo(aRootElement->IsRootElement() ? 1u : 0u, static_cast<uint32_t>(type), static_cast<uint32_t>(PseudoStyleType::NotPseudo))) {
+#else
   if (!aRootElement->IsRootElement() && type == PseudoStyleType::NotPseudo) {
+#endif
     return;
   }
 
@@ -6205,7 +6221,11 @@ void Element::GetEnumAttr(nsAtom* aAttr, const char* aDefaultMissing,
       SetDOMStringToNull(aResult);
     }
   } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_el4_is_enum_attr(static_cast<uint32_t>(attrVal->Type()), static_cast<uint32_t>(nsAttrValue::eEnum))) {
+#else
     if (attrVal->Type() == nsAttrValue::eEnum) {
+#endif
       attrVal->GetEnumString(aResult, true);
     } else if (aDefaultInvalid) {
       AppendASCIItoUTF16(nsDependentCString(aDefaultInvalid), aResult);
@@ -6324,7 +6344,11 @@ ReferrerPolicy Element::GetReferrerPolicyAsEnum() const {
 
 ReferrerPolicy Element::ReferrerPolicyFromAttr(
     const nsAttrValue* aValue) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_el4_has_enum_attr(aValue ? 1u : 0u, aValue ? static_cast<uint32_t>(aValue->Type()) : 0u, static_cast<uint32_t>(nsAttrValue::eEnum))) {
+#else
   if (aValue && aValue->Type() == nsAttrValue::eEnum) {
+#endif
     return ReferrerPolicy(aValue->GetEnumValue());
   }
   return ReferrerPolicy::_empty;
@@ -6473,7 +6497,11 @@ void Element::ClearPopoverData() {
 void Element::SetCustomElementData(UniquePtr<CustomElementData> aData) {
   SetHasCustomElementData();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_el4_not_custom_state(static_cast<uint32_t>(aData->mState), static_cast<uint32_t>(CustomElementData::State::eCustom))) {
+#else
   if (aData->mState != CustomElementData::State::eCustom) {
+#endif
     SetDefined(false);
   }
 
