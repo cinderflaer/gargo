@@ -9811,6 +9811,88 @@ int32_t fb_http_next_tokenized_item_bounds(
     uint8_t delim,
     FbTokenItemBounds *out_ptr);
 
+/* ---------- Wave 19: Core nsURLParsers.cpp Zero-Alloc Replacements ---------- */
+
+typedef struct FbUrlPathBounds {
+    uint32_t fp_pos;
+    int32_t fp_len;
+    uint32_t q_pos;
+    int32_t q_len;
+    uint32_t ref_pos;
+    int32_t ref_len;
+} FbUrlPathBounds;
+
+typedef struct FbUrlFileNameBounds {
+    uint32_t base_pos;
+    int32_t base_len;
+    uint32_t ext_pos;
+    int32_t ext_len;
+} FbUrlFileNameBounds;
+
+typedef struct FbUrlFilePathBounds {
+    uint32_t dir_pos;
+    int32_t dir_len;
+    uint32_t base_pos;
+    int32_t base_len;
+    uint32_t ext_pos;
+    int32_t ext_len;
+} FbUrlFilePathBounds;
+
+typedef struct FbUrlUserInfoBounds {
+    uint32_t user_pos;
+    int32_t user_len;
+    uint32_t pass_pos;
+    int32_t pass_len;
+} FbUrlUserInfoBounds;
+
+typedef struct FbUrlServerInfoBounds {
+    uint32_t host_pos;
+    int32_t host_len;
+    int32_t port;
+    uint32_t reserved;
+} FbUrlServerInfoBounds;
+
+typedef struct FbUrlAuthorityBounds {
+    uint32_t user_pos;
+    int32_t user_len;
+    uint32_t pass_pos;
+    int32_t pass_len;
+    uint32_t host_pos;
+    int32_t host_len;
+    int32_t port;
+    uint32_t reserved;
+} FbUrlAuthorityBounds;
+
+int32_t fb_url_parse_path_bounds(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    FbUrlPathBounds *out_ptr);
+
+int32_t fb_url_parse_filename_bounds(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    FbUrlFileNameBounds *out_ptr);
+
+int32_t fb_url_parse_filepath_bounds(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    FbUrlFilePathBounds *out_ptr);
+
+int32_t fb_url_parse_userinfo_bounds(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    FbUrlUserInfoBounds *out_ptr);
+
+int32_t fb_url_parse_serverinfo_bounds(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    FbUrlServerInfoBounds *out_ptr);
+
+int32_t fb_url_parse_authority_bounds(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    FbUrlAuthorityBounds *out_ptr);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
@@ -9840,6 +9922,12 @@ static_assert(sizeof(FbMediaTypeBounds) == 56 && alignof(FbMediaTypeBounds) == 8
 static_assert(sizeof(FbTokenValueBounds) == 48 && alignof(FbTokenValueBounds) == 8, "FbTokenValueBounds ABI mismatch");
 static_assert(sizeof(FbNameValueBounds) == 40 && alignof(FbNameValueBounds) == 8, "FbNameValueBounds ABI mismatch");
 static_assert(sizeof(FbTokenItemBounds) == 32 && alignof(FbTokenItemBounds) == 8, "FbTokenItemBounds ABI mismatch");
+static_assert(sizeof(FbUrlPathBounds) == 24 && alignof(FbUrlPathBounds) == 4, "FbUrlPathBounds ABI mismatch");
+static_assert(sizeof(FbUrlFileNameBounds) == 16 && alignof(FbUrlFileNameBounds) == 4, "FbUrlFileNameBounds ABI mismatch");
+static_assert(sizeof(FbUrlFilePathBounds) == 24 && alignof(FbUrlFilePathBounds) == 4, "FbUrlFilePathBounds ABI mismatch");
+static_assert(sizeof(FbUrlUserInfoBounds) == 16 && alignof(FbUrlUserInfoBounds) == 4, "FbUrlUserInfoBounds ABI mismatch");
+static_assert(sizeof(FbUrlServerInfoBounds) == 16 && alignof(FbUrlServerInfoBounds) == 4, "FbUrlServerInfoBounds ABI mismatch");
+static_assert(sizeof(FbUrlAuthorityBounds) == 32 && alignof(FbUrlAuthorityBounds) == 4, "FbUrlAuthorityBounds ABI mismatch");
 static_assert(sizeof(FbAtlasSize) == 8 && alignof(FbAtlasSize) == 4, "FbAtlasSize ABI mismatch");
 static_assert(sizeof(FbAtlasRect) == 16 && alignof(FbAtlasRect) == 4, "FbAtlasRect ABI mismatch");
 #elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
@@ -9871,6 +9959,12 @@ _Static_assert(sizeof(FbMediaTypeBounds) == 56 && _Alignof(FbMediaTypeBounds) ==
 _Static_assert(sizeof(FbTokenValueBounds) == 48 && _Alignof(FbTokenValueBounds) == 8, "FbTokenValueBounds ABI mismatch");
 _Static_assert(sizeof(FbNameValueBounds) == 40 && _Alignof(FbNameValueBounds) == 8, "FbNameValueBounds ABI mismatch");
 _Static_assert(sizeof(FbTokenItemBounds) == 32 && _Alignof(FbTokenItemBounds) == 8, "FbTokenItemBounds ABI mismatch");
+_Static_assert(sizeof(FbUrlPathBounds) == 24 && _Alignof(FbUrlPathBounds) == 4, "FbUrlPathBounds ABI mismatch");
+_Static_assert(sizeof(FbUrlFileNameBounds) == 16 && _Alignof(FbUrlFileNameBounds) == 4, "FbUrlFileNameBounds ABI mismatch");
+_Static_assert(sizeof(FbUrlFilePathBounds) == 24 && _Alignof(FbUrlFilePathBounds) == 4, "FbUrlFilePathBounds ABI mismatch");
+_Static_assert(sizeof(FbUrlUserInfoBounds) == 16 && _Alignof(FbUrlUserInfoBounds) == 4, "FbUrlUserInfoBounds ABI mismatch");
+_Static_assert(sizeof(FbUrlServerInfoBounds) == 16 && _Alignof(FbUrlServerInfoBounds) == 4, "FbUrlServerInfoBounds ABI mismatch");
+_Static_assert(sizeof(FbUrlAuthorityBounds) == 32 && _Alignof(FbUrlAuthorityBounds) == 4, "FbUrlAuthorityBounds ABI mismatch");
 _Static_assert(sizeof(FbAtlasSize) == 8 && _Alignof(FbAtlasSize) == 4, "FbAtlasSize ABI mismatch");
 _Static_assert(sizeof(FbAtlasRect) == 16 && _Alignof(FbAtlasRect) == 4, "FbAtlasRect ABI mismatch");
 #endif

@@ -11,6 +11,9 @@
 #include "nsCRTGlue.h"
 #include "nsString.h"
 #include "nsURLHelper.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -256,6 +259,20 @@ nsBaseURLParser::ParsePath(const char* path, int32_t pathLen,
 
   if (pathLen < 0) pathLen = strlen(path);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    FbUrlPathBounds fb{};
+    if (fb_url_parse_path_bounds(reinterpret_cast<const uint8_t*>(path),
+                                 static_cast<uint64_t>(pathLen),
+                                 &fb) == FB_OK) {
+      SET_RESULT(filepath, fb.fp_pos, fb.fp_len);
+      SET_RESULT(query, fb.q_pos, fb.q_len);
+      SET_RESULT(ref, fb.ref_pos, fb.ref_len);
+      return NS_OK;
+    }
+  }
+#endif
+
   // path = [/]<segment1>/<segment2>/<...>/<segmentN>?<query>#<ref>
 
   // XXX PL_strnpbrk would be nice, but it's buggy
@@ -320,6 +337,20 @@ nsBaseURLParser::ParseFilePath(const char* filepath, int32_t filepathLen,
 
   if (filepathLen < 0) filepathLen = strlen(filepath);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    FbUrlFilePathBounds fb{};
+    if (fb_url_parse_filepath_bounds(reinterpret_cast<const uint8_t*>(filepath),
+                                     static_cast<uint64_t>(filepathLen),
+                                     &fb) == FB_OK) {
+      SET_RESULT(directory, fb.dir_pos, fb.dir_len);
+      SET_RESULT(basename, fb.base_pos, fb.base_len);
+      SET_RESULT(extension, fb.ext_pos, fb.ext_len);
+      return NS_OK;
+    }
+  }
+#endif
+
   if (filepathLen == 0) {
     SET_RESULT(directory, 0, -1);
     SET_RESULT(basename, 0, 0);  // assume a zero length file basename
@@ -363,6 +394,19 @@ nsresult nsBaseURLParser::ParseFileName(
   }
 
   if (filenameLen < 0) filenameLen = strlen(filename);
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (filenameLen > 0) {
+    FbUrlFileNameBounds fb{};
+    if (fb_url_parse_filename_bounds(reinterpret_cast<const uint8_t*>(filename),
+                                     static_cast<uint64_t>(filenameLen),
+                                     &fb) == FB_OK) {
+      SET_RESULT(basename, fb.base_pos, fb.base_len);
+      SET_RESULT(extension, fb.ext_pos, fb.ext_len);
+      return NS_OK;
+    }
+  }
+#endif
 
   // no extension if filename ends with a '.'
   if (filename[filenameLen - 1] != '.') {
@@ -497,6 +541,25 @@ nsAuthURLParser::ParseAuthority(const char* auth, int32_t authLen,
 
   if (authLen < 0) authLen = strlen(auth);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    FbUrlAuthorityBounds fb{};
+    const int32_t fbRc = fb_url_parse_authority_bounds(
+        reinterpret_cast<const uint8_t*>(auth), static_cast<uint64_t>(authLen),
+        &fb);
+    if (fbRc == FB_OK) {
+      SET_RESULT(username, fb.user_pos, fb.user_len);
+      SET_RESULT(password, fb.pass_pos, fb.pass_len);
+      SET_RESULT(hostname, fb.host_pos, fb.host_len);
+      if (port) *port = fb.port;
+      return NS_OK;
+    }
+    if (fbRc == FB_ERR_NOT_FOUND) {
+      return NS_ERROR_MALFORMED_URI;
+    }
+  }
+#endif
+
   if (authLen == 0) {
     SET_RESULT(username, 0, -1);
     SET_RESULT(password, 0, -1);
@@ -544,6 +607,19 @@ nsAuthURLParser::ParseUserInfo(const char* userinfo, int32_t userinfoLen,
 
   if (userinfoLen < 0) userinfoLen = strlen(userinfo);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    FbUrlUserInfoBounds fb{};
+    if (fb_url_parse_userinfo_bounds(reinterpret_cast<const uint8_t*>(userinfo),
+                                     static_cast<uint64_t>(userinfoLen),
+                                     &fb) == FB_OK) {
+      SET_RESULT(username, fb.user_pos, fb.user_len);
+      SET_RESULT(password, fb.pass_pos, fb.pass_len);
+      return NS_OK;
+    }
+  }
+#endif
+
   if (userinfoLen == 0) {
     SET_RESULT(username, 0, -1);
     SET_RESULT(password, 0, -1);
@@ -572,6 +648,23 @@ nsAuthURLParser::ParseServerInfo(const char* serverinfo, int32_t serverinfoLen,
   }
 
   if (serverinfoLen < 0) serverinfoLen = strlen(serverinfo);
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    FbUrlServerInfoBounds fb{};
+    const int32_t fbRc = fb_url_parse_serverinfo_bounds(
+        reinterpret_cast<const uint8_t*>(serverinfo),
+        static_cast<uint64_t>(serverinfoLen), &fb);
+    if (fbRc == FB_OK) {
+      SET_RESULT(hostname, fb.host_pos, fb.host_len);
+      if (port) *port = fb.port;
+      return NS_OK;
+    }
+    if (fbRc == FB_ERR_NOT_FOUND) {
+      return NS_ERROR_MALFORMED_URI;
+    }
+  }
+#endif
 
   if (serverinfoLen == 0) {
     SET_RESULT(hostname, 0, 0);
