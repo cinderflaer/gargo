@@ -165,7 +165,11 @@ class nsStringEnumerator final : public nsSimpleEnumerator,
       // const-casting is safe here, because the NS_New*
       // constructors make sure mOwnsArray is consistent with
       // the constness of the objects
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_se5_dtor_is_uni(mIsUnicode ? 1 : 0) != 0) {
+#else
       if (mIsUnicode) {
+#endif
         delete const_cast<nsTArray<nsString>*>(mArray);
       } else {
         delete const_cast<nsTArray<nsCString>*>(mCArray);
@@ -225,7 +229,11 @@ nsStringEnumerator::GetNext(nsISupports** aResult) {
     return NS_ERROR_FAILURE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_se5_gnsup_is_uni(mIsUnicode ? 1 : 0) != 0) {
+#else
   if (mIsUnicode) {
+#endif
     nsSupportsString* stringImpl = new nsSupportsString();
 
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -255,7 +263,11 @@ nsStringEnumerator::GetNext(nsAString& aResult) {
     return NS_ERROR_UNEXPECTED;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_se5_gnstr_is_uni(mIsUnicode ? 1 : 0) != 0) {
+#else
   if (mIsUnicode) {
+#endif
     aResult = mArray->ElementAt(mIndex++);
   } else {
     CopyUTF8toUTF16(mCArray->ElementAt(mIndex++), aResult);

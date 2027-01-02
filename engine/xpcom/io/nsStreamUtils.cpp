@@ -184,6 +184,33 @@ class nsOutputStreamReadyEvent final : public CancelableRunnable,
     //
     bool val;
     nsresult rv = mTarget->IsOnCurrentThread(&val);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_su5_dtor_not_curr(static_cast<uint32_t>(rv), val ? 1 : 0) !=
+        0) {
+      nsCOMPtr<nsIOutputStreamCallback> event =
+          NS_NewOutputStreamReadyEvent(mCallback, mTarget);
+      mCallback = nullptr;
+      if (event) {
+        rv = event->OnOutputStreamReady(nullptr);
+        if (fb_xpcom_su5_dtor_ev_fail(static_cast<uint32_t>(rv)) != 0) {
+          MOZ_ASSERT_UNREACHABLE("leaking stream event");
+          nsISupports* sup = event;
+          NS_ADDREF(sup);
+        }
+      }
+    }
+  }
+
+ public:
+  NS_IMETHOD OnOutputStreamReady(nsIAsyncOutputStream* aStream) override {
+    mStream = aStream;
+
+    nsresult rv = mTarget->Dispatch(this, NS_DISPATCH_NORMAL);
+    if (fb_xpcom_su5_post_disp_fail(static_cast<uint32_t>(rv)) != 0) {
+      NS_WARNING("PostEvent failed");
+      return NS_ERROR_FAILURE;
+    }
+#else
     if (NS_FAILED(rv) || !val) {
       nsCOMPtr<nsIOutputStreamCallback> event =
           NS_NewOutputStreamReadyEvent(mCallback, mTarget);
@@ -208,6 +235,7 @@ class nsOutputStreamReadyEvent final : public CancelableRunnable,
       NS_WARNING("PostEvent failed");
       return NS_ERROR_FAILURE;
     }
+#endif
 
     return NS_OK;
   }
@@ -343,11 +371,20 @@ class nsAStreamCopier : public nsIInputStreamCallback,
       bool copyFailed = false;
       if (!canceled) {
         uint32_t n = DoCopy(&sourceCondition, &sinkCondition);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_xpcom_su5_has_progress(n, mProgressCallback ? 1 : 0) != 0) {
+          mProgressCallback(mClosure, n);
+        }
+        copyFailed = fb_xpcom_su5_copy_failed(
+                         static_cast<uint32_t>(sourceCondition),
+                         static_cast<uint32_t>(sinkCondition), n) != 0;
+#else
         if (n > 0 && mProgressCallback) {
           mProgressCallback(mClosure, n);
         }
         copyFailed =
             NS_FAILED(sourceCondition) || NS_FAILED(sinkCondition) || n == 0;
+#endif
 
         MutexAutoLock lock(mLock);
         canceled = mCanceled;
@@ -1249,6 +1286,18 @@ nsresult NS_MakeAsyncNonBlockingInputStream(
 
   nsCOMPtr<nsIStreamTransportService> sts =
       do_GetService(kStreamTransportServiceCID, &rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_su5_sts_get_fail(static_cast<uint32_t>(rv)) != 0)) {
+    return rv;
+  }
+
+  nsCOMPtr<nsITransport> transport;
+  rv = sts->CreateInputTransport(source, aCloseWhenDone,
+                                 getter_AddRefs(transport));
+  if (NS_WARN_IF(fb_xpcom_su5_sts_cit_fail(static_cast<uint32_t>(rv)) != 0)) {
+    return rv;
+  }
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
@@ -1259,6 +1308,7 @@ nsresult NS_MakeAsyncNonBlockingInputStream(
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#endif
 
   nsCOMPtr<nsIInputStream> wrapper;
   rv = transport->OpenInputStream(aFlags, aSegmentSize, aSegmentCount,

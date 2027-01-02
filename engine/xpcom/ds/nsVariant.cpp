@@ -118,39 +118,69 @@ nsresult nsDiscriminatedUnion::ToManageableNumber(
     case nsIDataType::VTYPE_CHAR_STR:
     case nsIDataType::VTYPE_STRING_SIZE_IS:
       rv = String2Double(u.str.mStringValue, &aOutData->u.mDoubleValue);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_var7_str2d_fail(static_cast<uint32_t>(rv)) != 0) {
+        return rv;
+      }
+#else
       if (NS_FAILED(rv)) {
         return rv;
       }
+#endif
       aOutData->mType = nsIDataType::VTYPE_DOUBLE;
       return NS_OK;
     case nsIDataType::VTYPE_ASTRING:
       rv = AString2Double(*u.mAStringValue, &aOutData->u.mDoubleValue);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_var7_astr2d_fail(static_cast<uint32_t>(rv)) != 0) {
+        return rv;
+      }
+#else
       if (NS_FAILED(rv)) {
         return rv;
       }
+#endif
       aOutData->mType = nsIDataType::VTYPE_DOUBLE;
       return NS_OK;
     case nsIDataType::VTYPE_UTF8STRING:
       rv = AUTF8String2Double(*u.mUTF8StringValue, &aOutData->u.mDoubleValue);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_var7_u8str2d_fail(static_cast<uint32_t>(rv)) != 0) {
+        return rv;
+      }
+#else
       if (NS_FAILED(rv)) {
         return rv;
       }
+#endif
       aOutData->mType = nsIDataType::VTYPE_DOUBLE;
       return NS_OK;
     case nsIDataType::VTYPE_CSTRING:
       rv = ACString2Double(*u.mCStringValue, &aOutData->u.mDoubleValue);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_var7_cstr2d_fail(static_cast<uint32_t>(rv)) != 0) {
+        return rv;
+      }
+#else
       if (NS_FAILED(rv)) {
         return rv;
       }
+#endif
       aOutData->mType = nsIDataType::VTYPE_DOUBLE;
       return NS_OK;
     case nsIDataType::VTYPE_WCHAR_STR:
     case nsIDataType::VTYPE_WSTRING_SIZE_IS:
       rv = AString2Double(nsDependentString(u.wstr.mWStringValue),
                           &aOutData->u.mDoubleValue);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_var7_wstr2d_fail(static_cast<uint32_t>(rv)) != 0) {
+        return rv;
+      }
+#else
       if (NS_FAILED(rv)) {
         return rv;
       }
+#endif
       aOutData->mType = nsIDataType::VTYPE_DOUBLE;
       return NS_OK;
 
@@ -683,9 +713,15 @@ nsresult nsDiscriminatedUnion::ConvertToBool(bool* aResult) const {
 
   double val;
   nsresult rv = ConvertToDouble(&val);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var7_c2bool_fail(static_cast<uint32_t>(rv)) != 0) {
+    return rv;
+  }
+#else
   if (NS_FAILED(rv)) {
     return rv;
   }
+#endif
   // NaN is falsy in JS, so we might as well make it false here.
 #ifdef MOZ_FIREBLOOD_GECKO
   *aResult = fb_xpcom_var_bool_from_f64(val) != 0u;
@@ -707,9 +743,15 @@ nsresult nsDiscriminatedUnion::ConvertToInt64(int64_t* aResult) const {
 
   nsDiscriminatedUnion tempData;
   nsresult rv = ToManageableNumber(&tempData);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var7_c2i64_fail(static_cast<uint32_t>(rv)) != 0) {
+    return rv;
+  }
+#else
   if (NS_FAILED(rv)) {
     return rv;
   }
+#endif
   switch (tempData.mType) {
     case nsIDataType::VTYPE_INT32:
       *aResult = tempData.u.mInt32Value;
@@ -1033,9 +1075,15 @@ nsresult nsDiscriminatedUnion::ConvertToAUTF8String(
     default: {
       nsAutoCString tempCString;
       nsresult rv = ToString(tempCString);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_var7_tostr_u8_fail(static_cast<uint32_t>(rv)) != 0) {
+        return rv;
+      }
+#else
       if (NS_FAILED(rv)) {
         return rv;
       }
+#endif
       // XXX Extra copy, can be removed if we're sure tempCString can
       //     only contain ASCII.
       CopyUTF16toUTF8(NS_ConvertASCIItoUTF16(tempCString), aResult);
@@ -1112,9 +1160,15 @@ nsresult nsDiscriminatedUnion::ConvertToStringWithSize(uint32_t* aSize,
       break;
     default:
       rv = ToString(tempCString);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_var7_tostr_cs_fail(static_cast<uint32_t>(rv)) != 0) {
+        return rv;
+      }
+#else
       if (NS_FAILED(rv)) {
         return rv;
       }
+#endif
       *aSize = tempCString.Length();
       *aStr = ToNewCString(tempCString);
       break;
@@ -1347,9 +1401,15 @@ nsresult nsDiscriminatedUnion::SetFromVariant(nsIVariant* aValue) {
       u.mAStringValue = new nsString();
 
       rv = aValue->GetAsAString(*u.mAStringValue);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_var7_set_astr_fail(static_cast<uint32_t>(rv)) != 0) {
+        delete u.mAStringValue;
+      }
+#else
       if (NS_FAILED(rv)) {
         delete u.mAStringValue;
       }
+#endif
       CASE__SET_FROM_VARIANT_VTYPE_EPILOGUE(VTYPE_ASTRING)
 
     case nsIDataType::VTYPE_CSTRING:
@@ -1357,9 +1417,15 @@ nsresult nsDiscriminatedUnion::SetFromVariant(nsIVariant* aValue) {
       u.mCStringValue = new nsCString();
 
       rv = aValue->GetAsACString(*u.mCStringValue);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_var7_set_cstr_fail(static_cast<uint32_t>(rv)) != 0) {
+        delete u.mCStringValue;
+      }
+#else
       if (NS_FAILED(rv)) {
         delete u.mCStringValue;
       }
+#endif
       CASE__SET_FROM_VARIANT_VTYPE_EPILOGUE(VTYPE_CSTRING)
 
     case nsIDataType::VTYPE_UTF8STRING:
@@ -1367,9 +1433,15 @@ nsresult nsDiscriminatedUnion::SetFromVariant(nsIVariant* aValue) {
       u.mUTF8StringValue = new nsUTF8String();
 
       rv = aValue->GetAsAUTF8String(*u.mUTF8StringValue);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_var7_set_u8_fail(static_cast<uint32_t>(rv)) != 0) {
+        delete u.mUTF8StringValue;
+      }
+#else
       if (NS_FAILED(rv)) {
         delete u.mUTF8StringValue;
       }
+#endif
       CASE__SET_FROM_VARIANT_VTYPE_EPILOGUE(VTYPE_UTF8STRING)
 
     case nsIDataType::VTYPE_CHAR_STR:

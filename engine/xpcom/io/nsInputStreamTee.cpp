@@ -103,7 +103,11 @@ class nsInputStreamTeeWriteEvent : public Runnable {
       nsresult rv;
       uint32_t bytesWritten = 0;
       rv = mSink->Write(mBuf + totalBytesWritten, mCount, &bytesWritten);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_tee5_ev_wr_fail(static_cast<uint32_t>(rv)) != 0) {
+#else
       if (NS_FAILED(rv)) {
+#endif
         LOG(("nsInputStreamTeeWriteEvent::Run[%p] error %" PRIx32 " in writing",
              this, static_cast<uint32_t>(rv)));
         mTee->InvalidateSink();
@@ -182,7 +186,11 @@ nsresult nsInputStreamTee::TeeSegment(const char* aBuf, uint32_t aCount) {
     while (aCount) {
       uint32_t bytesWritten = 0;
       rv = mSink->Write(aBuf + totalBytesWritten, aCount, &bytesWritten);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_tee5_sync_wr_fail(static_cast<uint32_t>(rv)) != 0) {
+#else
       if (NS_FAILED(rv)) {
+#endif
         // ok, this is not a fatal error... just drop our reference to mSink
         // and continue on as if nothing happened.
         NS_WARNING("Write failed (non-fatal)");
@@ -383,6 +391,21 @@ nsresult NS_NewInputStreamTeeAsync(nsIInputStream** aResult,
 
   nsCOMPtr<nsIInputStreamTee> tee = new nsInputStreamTee();
   rv = tee->SetSource(aSource);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_tee5_new_src_fail(static_cast<uint32_t>(rv)) != 0) {
+    return rv;
+  }
+
+  rv = tee->SetSink(aSink);
+  if (fb_xpcom_tee5_new_sink_fail(static_cast<uint32_t>(rv)) != 0) {
+    return rv;
+  }
+
+  rv = tee->SetEventTarget(aEventTarget);
+  if (fb_xpcom_tee5_new_tgt_fail(static_cast<uint32_t>(rv)) != 0) {
+    return rv;
+  }
+#else
   if (NS_FAILED(rv)) {
     return rv;
   }
@@ -396,6 +419,7 @@ nsresult NS_NewInputStreamTeeAsync(nsIInputStream** aResult,
   if (NS_FAILED(rv)) {
     return rv;
   }
+#endif
 
   tee.forget(aResult);
   return rv;

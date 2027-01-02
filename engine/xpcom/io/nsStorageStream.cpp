@@ -119,6 +119,36 @@ nsStorageStream::GetOutputStream(int32_t aStartingOffset,
 #endif
 
   nsresult rv = Seek(aStartingOffset);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ss4_seek1_fail(static_cast<uint32_t>(rv)) != 0) {
+    return rv;
+  }
+
+  // Enlarge the last segment in the buffer so that it is the same size as
+  // all the other segments in the buffer.  (It may have been realloc'ed
+  // smaller in the Close() method.)
+  if (fb_xpcom_ss4_has_last_seg(mLastSegmentNum) != 0)
+    if (mSegmentedBuffer->ReallocLastSegment(mSegmentSize)) {
+      // Need to re-Seek, since realloc changed segment base pointer
+      rv = Seek(aStartingOffset);
+      if (fb_xpcom_ss4_seek2_fail(static_cast<uint32_t>(rv)) != 0) {
+        return rv;
+      }
+    }
+
+  NS_ADDREF(this);
+  *aOutputStream = static_cast<nsIOutputStream*>(this);
+  mWriteInProgress = true;
+  return NS_OK;
+}
+
+NS_IMETHODIMP
+nsStorageStream::Close() {
+  MutexAutoLock lock(mMutex);
+  if (NS_WARN_IF(fb_xpcom_ss4_close_no_buf(mSegmentedBuffer ? 1 : 0) != 0)) {
+    return NS_ERROR_NOT_INITIALIZED;
+  }
+#else
   if (NS_FAILED(rv)) {
     return rv;
   }
@@ -147,6 +177,7 @@ nsStorageStream::Close() {
   if (NS_WARN_IF(!mSegmentedBuffer)) {
     return NS_ERROR_NOT_INITIALIZED;
   }
+#endif
 
   mWriteInProgress = false;
 
@@ -193,6 +224,17 @@ nsStorageStream::StreamStatus() {
 NS_IMETHODIMP
 nsStorageStream::Write(const char* aBuffer, uint32_t aCount,
                        uint32_t* aNumWritten) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_ss4_wr_no_args(aNumWritten ? 1 : 0,
+                                         aBuffer ? 1 : 0) != 0)) {
+    return NS_ERROR_INVALID_ARG;
+  }
+
+  MutexAutoLock lock(mMutex);
+  if (NS_WARN_IF(fb_xpcom_ss4_wr_no_buf(mSegmentedBuffer ? 1 : 0) != 0)) {
+    return NS_ERROR_NOT_INITIALIZED;
+  }
+#else
   if (NS_WARN_IF(!aNumWritten) || NS_WARN_IF(!aBuffer)) {
     return NS_ERROR_INVALID_ARG;
   }
@@ -201,6 +243,7 @@ nsStorageStream::Write(const char* aBuffer, uint32_t aCount,
   if (NS_WARN_IF(!mSegmentedBuffer)) {
     return NS_ERROR_NOT_INITIALIZED;
   }
+#endif
 
 #ifdef MOZ_FIREBLOOD_GECKO
   if (NS_WARN_IF(fb_xpcom_stst_is_full(mLogicalLength, mMaxLogicalLength) !=
@@ -636,6 +679,22 @@ nsStorageInputStream::ReadSegments(nsWriteSegmentFun aWriter, void* aClosure,
     count = XPCOM_MIN(curLen, remainingCapacity);
     rv = aWriter(this, aClosure, cur, aCount - remainingCapacity, count,
                  &bytesConsumed);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ss4_rs_stop_read(static_cast<uint32_t>(rv), bytesConsumed) !=
+        0) {
+      bytesConsumed = 0;
+      break;
+    }
+  }
+
+  *aNumRead = aCount - remainingCapacity;
+
+  bool isWriteInProgress = false;
+  if (fb_xpcom_ss4_rs_wip_fail(static_cast<uint32_t>(
+          mStorageStream->GetWriteInProgress(&isWriteInProgress))) != 0) {
+    isWriteInProgress = false;
+  }
+#else
     if (NS_FAILED(rv) || (bytesConsumed == 0)) {
       bytesConsumed = 0;
       break;
@@ -648,6 +707,7 @@ nsStorageInputStream::ReadSegments(nsWriteSegmentFun aWriter, void* aClosure,
   if (NS_FAILED(mStorageStream->GetWriteInProgress(&isWriteInProgress))) {
     isWriteInProgress = false;
   }
+#endif
 
 #ifdef MOZ_FIREBLOOD_GECKO
   if (fb_xpcom_storage_read_would_block(*aNumRead,
@@ -673,9 +733,15 @@ nsStorageInputStream::IsNonBlocking(bool* aNonBlocking) {
 NS_IMETHODIMP
 nsStorageInputStream::Seek(int32_t aWhence, int64_t aOffset) {
   MutexAutoLock lock(mStorageStream->mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ss4_isk_stat_fail(static_cast<uint32_t>(mStatus)) != 0) {
+    return mStatus;
+  }
+#else
   if (NS_FAILED(mStatus)) {
     return mStatus;
   }
+#endif
 
   int64_t pos = aOffset;
 
@@ -706,9 +772,15 @@ nsStorageInputStream::Seek(int32_t aWhence, int64_t aOffset) {
 NS_IMETHODIMP
 nsStorageInputStream::Tell(int64_t* aResult) {
   MutexAutoLock lock(mStorageStream->mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ss4_itell_stat_fail(static_cast<uint32_t>(mStatus)) != 0) {
+    return mStatus;
+  }
+#else
   if (NS_FAILED(mStatus)) {
     return mStatus;
   }
+#endif
 
   *aResult = mLogicalCursor;
   return NS_OK;
@@ -833,9 +905,15 @@ nsresult NS_NewStorageStream(uint32_t aSegmentSize, uint32_t aMaxSize,
                              nsIStorageStream** aResult) {
   RefPtr storageStream = mozilla::MakeRefPtr<nsStorageStream>();
   nsresult rv = storageStream->Init(aSegmentSize, aMaxSize);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ss4_new_init_fail(static_cast<uint32_t>(rv)) != 0) {
+    return rv;
+  }
+#else
   if (NS_FAILED(rv)) {
     return rv;
   }
+#endif
   storageStream.forget(aResult);
   return NS_OK;
 }

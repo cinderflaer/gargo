@@ -555,9 +555,16 @@ class TempDirFinishCallback final : public nsIFinishDumpingCallback {
     nsCOMPtr<nsIFile> reportsFinalFile;
     nsresult rv = NS_GetSpecialDirectory(NS_OS_TEMP_DIR,
                                          getter_AddRefs(reportsFinalFile));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_mid2_cb_temp_fail(static_cast<uint32_t>(rv)) !=
+                   0)) {
+      return rv;
+    }
+#else
     if (NS_WARN_IF(NS_FAILED(rv))) {
       return rv;
     }
+#endif
 
 #ifdef ANDROID
     rv = reportsFinalFile->AppendNative("memory-reports"_ns);
@@ -567,39 +574,79 @@ class TempDirFinishCallback final : public nsIFinishDumpingCallback {
 #endif
 
     rv = reportsFinalFile->AppendNative(mReportsFilename);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_mid2_cb_app_fail(static_cast<uint32_t>(rv)) != 0)) {
+      return rv;
+    }
+#else
     if (NS_WARN_IF(NS_FAILED(rv))) {
       return rv;
     }
+#endif
 
     rv = reportsFinalFile->CreateUnique(nsIFile::NORMAL_FILE_TYPE, 0600);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_mid2_cb_uniq_fail(static_cast<uint32_t>(rv)) !=
+                   0)) {
+      return rv;
+    }
+#else
     if (NS_WARN_IF(NS_FAILED(rv))) {
       return rv;
     }
+#endif
 
     nsAutoString reportsFinalFilename;
     rv = reportsFinalFile->GetLeafName(reportsFinalFilename);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_mid2_cb_leaf_fail(static_cast<uint32_t>(rv)) !=
+                   0)) {
+      return rv;
+    }
+#else
     if (NS_WARN_IF(NS_FAILED(rv))) {
       return rv;
     }
+#endif
 
     rv = mReportsTmpFile->MoveTo(/* directory */ nullptr, reportsFinalFilename);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_mid2_cb_move_fail(static_cast<uint32_t>(rv)) !=
+                   0)) {
+      return rv;
+    }
+#else
     if (NS_WARN_IF(NS_FAILED(rv))) {
       return rv;
     }
+#endif
 
     // Write a message to the console.
 
     nsCOMPtr<nsIConsoleService> cs =
         do_GetService(NS_CONSOLESERVICE_CONTRACTID, &rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_mid2_cb_cs_fail(static_cast<uint32_t>(rv)) != 0)) {
+      return rv;
+    }
+#else
     if (NS_WARN_IF(NS_FAILED(rv))) {
       return rv;
     }
+#endif
 
     nsString path;
     mReportsTmpFile->GetPath(path);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_mid2_cb_path_fail(static_cast<uint32_t>(rv)) !=
+                   0)) {
+      return rv;
+    }
+#else
     if (NS_WARN_IF(NS_FAILED(rv))) {
       return rv;
     }
+#endif
 
     nsString msg = u"nsIMemoryInfoDumper dumped reports to "_ns;
     msg.Append(path);
@@ -622,9 +669,15 @@ static nsresult DumpMemoryInfoToFile(nsIFile* aReportsFile,
                                      nsAString& aDMDIdentifier) {
   RefPtr gzWriter = MakeRefPtr<nsGZFileWriter>();
   nsresult rv = gzWriter->Init(aReportsFile);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_mid2_dmp_gz_fail(static_cast<uint32_t>(rv)) != 0)) {
+    return rv;
+  }
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#endif
   auto jsonWriter =
       std::make_unique<JSONWriter>(std::make_unique<GZWriterWrapper>(gzWriter));
 
@@ -663,15 +716,27 @@ nsMemoryInfoDumper::DumpMemoryReportsToNamedFile(
 
   nsCOMPtr<nsIFile> reportsFile;
   nsresult rv = NS_NewLocalFile(aFilename, getter_AddRefs(reportsFile));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_mid2_nam_new_fail(static_cast<uint32_t>(rv)) != 0)) {
+    return rv;
+  }
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#endif
 
   bool exists;
   rv = reportsFile->Exists(&exists);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_mid2_nam_ex_fail(static_cast<uint32_t>(rv)) != 0)) {
+    return rv;
+  }
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#endif
 
 #ifdef MOZ_FIREBLOOD_GECKO
   if (fb_xpcom_mid_file_not_exists(exists ? 1u : 0u) != 0u) {
@@ -679,9 +744,15 @@ nsMemoryInfoDumper::DumpMemoryReportsToNamedFile(
   if (!exists) {
 #endif
     rv = reportsFile->Create(nsIFile::NORMAL_FILE_TYPE, 0644);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_mid2_nam_cr_fail(static_cast<uint32_t>(rv)) != 0)) {
+      return rv;
+    }
+#else
     if (NS_WARN_IF(NS_FAILED(rv))) {
       return rv;
     }
+#endif
   }
 
   nsString dmdIdent;
@@ -724,9 +795,15 @@ nsMemoryInfoDumper::DumpMemoryInfoToTempDir(const nsAString& aIdentifier,
   rv = nsDumpUtils::OpenTempFile("incomplete-"_ns + reportsFinalFilename,
                                  getter_AddRefs(reportsTmpFile),
                                  "memory-reports"_ns);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_mid2_fil_open_fail(static_cast<uint32_t>(rv)) != 0)) {
+    return rv;
+  }
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#endif
 
   RefPtr finishDumping =
       MakeRefPtr<TempDirFinishCallback>(reportsTmpFile, reportsFinalFilename);
