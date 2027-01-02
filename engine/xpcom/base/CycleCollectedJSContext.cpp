@@ -276,7 +276,11 @@ bool CycleCollectedJSContext::getHostDefinedData(
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ccjc_has_incumbent(aIncumbentGlobal ? 1u : 0u) == 0u) {
+#else
   if (!aIncumbentGlobal) {
+#endif
     return true;
   }
 
@@ -291,13 +295,21 @@ bool CycleCollectedJSContext::getHostDefinedData(
 
   mozilla::dom::WebTaskSchedulingState* schedulingState =
       mozilla::dom::GetWebTaskSchedulingState();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ccjc_need_sched_wrap(schedulingState ? 1u : 0u, 1u) == 0u) {
+#else
   if (!schedulingState) {
+#endif
     return true;
   }
 
   JS::Rooted<JSObject*> schedulingStateResult(
       aCx, JS_NewObjectWithGivenProto(aCx, &sSchedulingStateClass, nullptr));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ccjc_has_sched_res(schedulingStateResult ? 1u : 0u) == 0u) {
+#else
   if (!schedulingStateResult) {
+#endif
     aOptionalHostDefinedData.set(nullptr);
     aIncumbentGlobal.set(nullptr);
     return false;
@@ -333,7 +345,12 @@ JS::JSMicroTaskRef AsJSMicroTask(JS::Handle<MayConsumeMicroTask> aMicroTask) {
 // This is a non-owning conversion: aMicroTask still owns the refcount.
 MicroTaskRunnable* MaybeUnwrapTaskToRunnable(
     JS::Handle<MayConsumeMicroTask> aMicroTask) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ccjc_is_js_microtask(
+          aMicroTask.get().IsJSMicroTask() ? 1u : 0u) != 0u) {
+#else
   if (aMicroTask.get().IsJSMicroTask()) {
+#endif
     return nullptr;
   }
 
@@ -346,7 +363,11 @@ already_AddRefed<MicroTaskRunnable> MaybeConsumeAsOwnedRunnable(
   MOZ_ASSERT(!aMicroTask.get().IsConsumed(),
              "Attempting to consume an already-consumed task");
   MicroTaskRunnable* mtr = MaybeUnwrapTaskToRunnable(aMicroTask);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ccjc_has_runnable(mtr ? 1u : 0u) == 0u) {
+#else
   if (!mtr) {
+#endif
     return nullptr;
   }
   aMicroTask.get().markAsConsumed();
@@ -370,7 +391,12 @@ class CycleCollectedJSContext::SavedMicroTaskQueue
     : public JS::JobQueue::SavedJobQueue {
  public:
   explicit SavedMicroTaskQueue(CycleCollectedJSContext* ccjs) : ccjs(ccjs) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    ccjs->mDebuggerRecursionDepth =
+        fb_xpcom_ccjc_inc_dbg_depth(ccjs->mDebuggerRecursionDepth);
+#else
     ccjs->mDebuggerRecursionDepth++;
+#endif
     mSavedQueue = JS::SaveMicroTaskQueue(ccjs->Context());
   }
 
@@ -413,6 +439,17 @@ class CycleCollectedJSContext::SavedMicroTaskQueue
     MOZ_RELEASE_ASSERT(!JS::HasRegularMicroTasks(cx));
     JS::RestoreMicroTaskQueue(cx, std::move(mSavedQueue));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ccjc_has_suppressed_tasks(suppressedTasks.get() ? 1u : 0u) != 0u) {
+      if (!EnqueueMicroTask(cx,
+                            MaybeConsumeAsOwnedRunnable(&suppressedTasks))) {
+        NS_ABORT_OOM(0);
+      }
+    }
+
+    ccjs->mDebuggerRecursionDepth =
+        fb_xpcom_ccjc_dec_dbg_depth(ccjs->mDebuggerRecursionDepth);
+#else
     if (suppressedTasks.get()) {
       if (!EnqueueMicroTask(cx,
                             MaybeConsumeAsOwnedRunnable(&suppressedTasks))) {
@@ -421,6 +458,7 @@ class CycleCollectedJSContext::SavedMicroTaskQueue
     }
 
     ccjs->mDebuggerRecursionDepth--;
+#endif
   }
 
  private:
@@ -459,9 +497,17 @@ void CycleCollectedJSContext::PromiseRejectionTrackerCallback(
   PromiseHashtable& unhandled = self->mPendingUnhandledRejections;
   uint64_t promiseID = JS::GetPromiseID(aPromise);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ccjc_is_unhandled_state(
+          static_cast<uint32_t>(state),
+          static_cast<uint32_t>(JS::PromiseRejectionHandlingState::Unhandled)) != 0u) {
+    PromiseDebugging::AddUncaughtRejection(aPromise, promiseID);
+    if (fb_xpcom_ccjc_should_notify_rej(aMutedErrors ? 1u : 0u) != 0u) {
+#else
   if (state == JS::PromiseRejectionHandlingState::Unhandled) {
     PromiseDebugging::AddUncaughtRejection(aPromise, promiseID);
     if (!aMutedErrors) {
+#endif
       RefPtr<Promise> promise =
           Promise::CreateFromExisting(xpc::NativeGlobal(aPromise), aPromise);
       size_t index = aboutToBeNotified.Length();
@@ -476,8 +522,17 @@ void CycleCollectedJSContext::PromiseRejectionTrackerCallback(
       // hands it off, so only clear the slot if it still holds this promise.
       // To avoid large amounts of memmoves, we don't shrink the vector here.
       // Instead, we filter out nullptrs when iterating over the vector later.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_ccjc_can_clear_pending(
+              pending->mIndex, aboutToBeNotified.Length(),
+              (pending->mIndex < aboutToBeNotified.Length() &&
+               aboutToBeNotified[pending->mIndex] == pending->mPromise)
+                  ? 1u
+                  : 0u) != 0u) {
+#else
       if (pending->mIndex < aboutToBeNotified.Length() &&
           aboutToBeNotified[pending->mIndex] == pending->mPromise) {
+#endif
         aboutToBeNotified[pending->mIndex] = nullptr;
       }
       return;
@@ -530,7 +585,12 @@ void CycleCollectedJSContext::ProcessStableStateQueue() {
 
   // When run, one event can add another event to the mStableStateEvents, as
   // such you can't use iterators here.
+#ifdef MOZ_FIREBLOOD_GECKO
+  for (uint32_t i = 0; i < mStableStateEvents.Length();
+       i = fb_xpcom_ccjc_next_u32_idx(i)) {
+#else
   for (uint32_t i = 0; i < mStableStateEvents.Length(); ++i) {
+#endif
     nsCOMPtr<nsIRunnable> event = std::move(mStableStateEvents[i]);
     AUTO_PROFILE_FOLLOWING_RUNNABLE(event);
     event->Run();

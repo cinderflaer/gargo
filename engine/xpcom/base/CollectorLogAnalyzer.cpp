@@ -126,7 +126,11 @@ enum class GCThingKind {
 };
 
 Result<Ok, LogError> CollectorLogAnalyzerBackground::EnsureInitialized() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_cla_is_uninit(mInitialized ? 1u : 0u) != 0u) {
+#else
   if (!mInitialized) {
+#endif
     return Err(LogError(NS_ERROR_NOT_INITIALIZED,
                         "The CollectorLogAnalyzer is not initialized"));
   }
@@ -174,16 +178,31 @@ Result<Ok, LogError> AppendToVector(TVector& vec, TValue&& aValue) {
 
 [[nodiscard]] static bool SkipCommentLine(const nsACString& aBuf,
                                           size_t* aCurrChar) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_cla_is_comment_char(static_cast<uint8_t>(aBuf[*aCurrChar])) == 0u) {
+#else
   if (aBuf[*aCurrChar] != '#') {
+#endif
     return false;
   }
   const char* start = aBuf.BeginReading();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const char* newline = SIMD::memchr8(
+      start + *aCurrChar, '\n',
+      static_cast<size_t>(fb_xpcom_cla_rem_len(aBuf.Length(), *aCurrChar)));
+#else
   const char* newline =
       SIMD::memchr8(start + *aCurrChar, '\n', aBuf.Length() - *aCurrChar);
+#endif
   if (!newline) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aCurrChar = static_cast<size_t>(
+      fb_xpcom_cla_advance_by(static_cast<uint64_t>(newline - start), 1u));
+#else
   *aCurrChar = newline - start + 1;
+#endif
   return true;
 }
 
@@ -191,14 +210,23 @@ Result<Ok, LogError> AppendToVector(TVector& vec, TValue&& aValue) {
                                        size_t* aCurrChar,
                                        const nsLiteralCString& aLiteral) {
   size_t currChar = *aCurrChar;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_cla_can_match_lit(aLiteral.Length(), aBuf.Length(), currChar) == 0u) {
+#else
   if (aLiteral.Length() >= aBuf.Length() - currChar) {
+#endif
     return false;
   }
   if (memcmp(aBuf.BeginReading() + currChar, aLiteral.get(),
              aLiteral.Length()) != 0) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aCurrChar = static_cast<size_t>(
+      fb_xpcom_cla_advance_by(*aCurrChar, aLiteral.Length()));
+#else
   *aCurrChar += aLiteral.Length();
+#endif
   return true;
 }
 
@@ -215,7 +243,11 @@ Result<Ok, LogError> AppendToVector(TVector& vec, TValue&& aValue) {
   char* end = nullptr;
   const char* begin = aBuf.BeginReading() + currChar;
   *aPtr = strtoull(begin, &end, 16);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_cla_is_empty_span(end == begin ? 1u : 0u) != 0u) {
+#else
   if (end == begin) {
+#endif
     return false;
   }
 
@@ -230,7 +262,11 @@ Result<Ok, LogError> AppendToVector(TVector& vec, TValue&& aValue) {
   char* end = nullptr;
   const char* begin = aBuf.BeginReading() + currChar;
   *aValue = strtol(begin, &end, 10);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_cla_is_empty_span(end == begin ? 1u : 0u) != 0u) {
+#else
   if (end == begin) {
+#endif
     return false;
   }
 
@@ -240,16 +276,39 @@ Result<Ok, LogError> AppendToVector(TVector& vec, TValue&& aValue) {
 
 static void SkipTabsAndSpaces(const nsACString& aBuf, size_t* aCurrChar) {
   size_t currChar = *aCurrChar;
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (currChar < aBuf.Length() &&
+         fb_xpcom_cla_is_ws_char(static_cast<uint8_t>(aBuf[currChar])) != 0u) {
+    currChar = static_cast<size_t>(fb_xpcom_cla_advance_by(currChar, 1u));
+  }
+#else
   while (currChar < aBuf.Length() &&
          (aBuf[currChar] == ' ' || aBuf[currChar] == '\t')) {
     currChar++;
   }
+#endif
   *aCurrChar = currChar;
 }
 
 [[nodiscard]] static bool MatchLineEnd(const nsACString& aBuf,
                                        size_t* aCurrChar) {
   size_t currChar = *aCurrChar;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (currChar < aBuf.Length() &&
+      fb_xpcom_cla_need_skip_cr(currChar, aBuf.Length(),
+                                static_cast<uint8_t>(aBuf[currChar])) != 0u) {
+    MOZ_ASSERT(fb_xpcom_cla_is_cr(static_cast<uint8_t>(aBuf[currChar])) != 0u);
+    currChar = static_cast<size_t>(fb_xpcom_cla_advance_by(currChar, 1u));
+  }
+  if (currChar >= aBuf.Length() ||
+      fb_xpcom_cla_is_eof_or_not_lf(
+          currChar, aBuf.Length(),
+          static_cast<uint8_t>(aBuf[currChar])) != 0u) {
+    return false;
+  }
+  MOZ_ASSERT(fb_xpcom_cla_is_lf(static_cast<uint8_t>(aBuf[currChar])) != 0u);
+  currChar = static_cast<size_t>(fb_xpcom_cla_advance_by(currChar, 1u));
+#else
   if (currChar < aBuf.Length() && aBuf[currChar] == '\r') {
     currChar++;
   }
@@ -257,6 +316,7 @@ static void SkipTabsAndSpaces(const nsACString& aBuf, size_t* aCurrChar) {
     return false;
   }
   currChar++;
+#endif
   *aCurrChar = currChar;
   return true;
 }

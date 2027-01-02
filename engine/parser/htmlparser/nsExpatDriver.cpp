@@ -174,7 +174,11 @@ static void Driver_HandleXMLDeclaration(
     tainted_expat<const XML_Char*> aVersion,
     tainted_expat<const XML_Char*> aEncoding, tainted_expat<int> aStandalone) {
   nsExpatDriver* driver = static_cast<nsExpatDriver*>(aSandbox.sandbox_storage);
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_xpcom_ed_has_driver(driver ? 1u : 0u) != 0u);
+#else
   MOZ_ASSERT(driver);
+#endif
 
   int standalone = aStandalone.copy_and_verify([&](auto a) {
     // Standalone argument can be -1, 0, or 1 (see
@@ -202,8 +206,13 @@ static void Driver_HandleCharacterData(rlbox_sandbox_expat& aSandbox,
   MOZ_ASSERT(driver);
   // aData is not null terminated; even with bad length we will not span beyond
   // sandbox boundary
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t length = fb_xpcom_ed_len_to_u32(
+      aLength.copy_and_verify(safe_unverified<int>));
+#else
   uint32_t length =
       static_cast<uint32_t>(aLength.copy_and_verify(safe_unverified<int>));
+#endif
   const auto* data = aData.unverified_safe_pointer_because(
       length, "Only care that the data is within sandbox boundary.");
   driver->HandleCharacterData(data, length);
@@ -347,7 +356,7 @@ static const nsCatalogData* LookupCatalogData(const char16_t* aPublicID) {
   int32_t idx = fb_xpcom_expat_catalog_idx_u16(
       reinterpret_cast<const uint16_t*>(publicID.BeginReading()),
       publicID.Length());
-  return idx >= 0 ? &kCatalogTable[idx] : nullptr;
+  return fb_xpcom_ed_is_idx_valid(idx) != 0u ? &kCatalogTable[idx] : nullptr;
 #else
   // linear search for now since the number of entries is going to
   // be negligible, and the fix for bug 98413 would get rid of this
@@ -373,6 +382,31 @@ static const nsCatalogData* LookupCatalogData(const char16_t* aPublicID) {
 static void GetLocalDTDURI(const nsCatalogData* aCatalogData, nsIURI* aDTD,
                            nsIURI** aResult) {
   nsAutoCString fileName;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ed_has_catalog(aCatalogData ? 1u : 0u) != 0u) {
+    // remap the DTD to a known local DTD
+    fileName.Assign(aCatalogData->mLocalDTD);
+  }
+
+  if (fb_xpcom_ed_need_dtd_lookup(aCatalogData ? 1u : 0u,
+                                  fileName.IsEmpty() ? 1u : 0u) != 0u) {
+    // Try to see if the user has installed the DTD file -- we extract the
+    // filename.ext of the DTD here. Hence, for any DTD for which we have
+    // no predefined mapping, users just have to copy the DTD file to our
+    // special DTD directory and it will be picked.
+    nsCOMPtr<nsIURL> dtdURL = do_QueryInterface(aDTD);
+    if (fb_xpcom_ed_has_dtd_url(dtdURL ? 1u : 0u) == 0u) {
+      // Not a URL with a filename, or maybe it was null.  Either way, nothing
+      // else we can do here.
+      return;
+    }
+
+    dtdURL->GetFileName(fileName);
+    if (fb_xpcom_ed_file_name_empty(fileName.IsEmpty() ? 1u : 0u) != 0u) {
+      return;
+    }
+  }
+#else
   if (aCatalogData) {
     // remap the DTD to a known local DTD
     fileName.Assign(aCatalogData->mLocalDTD);
@@ -395,6 +429,7 @@ static void GetLocalDTDURI(const nsCatalogData* aCatalogData, nsIURI* aDTD,
       return;
     }
   }
+#endif
 
   nsAutoCString respath("resource://gre/res/dtd/");
   respath += fileName;
@@ -430,7 +465,12 @@ nsExpatDriver::~nsExpatDriver() { Destroy(); }
 void nsExpatDriver::Destroy() {
   if (mSandboxPoolData) {
     SandboxData()->DetachDriver();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ed_can_free_parser(mSandboxPoolData ? 1u : 0u,
+                                    mExpatParser ? 1u : 0u) != 0u) {
+#else
     if (mExpatParser) {
+#endif
       RLBOX_EXPAT_MCALL(MOZ_XML_ParserFree);
     }
   }
@@ -446,7 +486,13 @@ class MOZ_STACK_CLASS AllocAttrs {
 #define NUM_STACK_SLOTS 16
  public:
   const char16_t** Init(size_t size) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    MOZ_ASSERT(fb_xpcom_ed_is_stack_limit(size) ==
+               fb_xpcom_ed_use_stack_slots(size, NUM_STACK_SLOTS));
+    if (fb_xpcom_ed_use_stack_slots(size, NUM_STACK_SLOTS) != 0u) {
+#else
     if (size <= NUM_STACK_SLOTS) {
+#endif
       return mInlineArr;
     }
     mHeapPtr = std::make_unique<const char16_t*[]>(size);
@@ -465,7 +511,12 @@ void nsExpatDriver::HandleStartElement(rlbox_sandbox_expat& aSandbox,
                                        tainted_expat<const char16_t*> aName,
                                        tainted_expat<const char16_t**> aAttrs) {
   nsExpatDriver* self = static_cast<nsExpatDriver*>(aSandbox.sandbox_storage);
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_xpcom_ed_has_sink(self ? 1u : 0u,
+                                  (self && self->mSink) ? 1u : 0u) != 0u);
+#else
   MOZ_ASSERT(self && self->mSink);
+#endif
 
   const auto* name = aName.copy_and_verify_address(unverified_xml_string);
 

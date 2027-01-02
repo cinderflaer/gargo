@@ -227,7 +227,11 @@ class SharedStringBundle final : public nsStringBundleBase {
    */
   mozilla::ipc::ReadOnlySharedMemoryHandle CloneHandle() const {
     MOZ_ASSERT(XRE_IsParentProcess());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_sb_has_handle(mMapHandle.isSome() ? 1u : 0u) != 0u) {
+#else
     if (mMapHandle.isSome()) {
+#endif
       return mMapHandle.ref().Clone();
     }
     return mStringMap->CloneHandle();
@@ -370,33 +374,62 @@ nsStringBundleBase::AsyncPreload() {
 size_t nsStringBundle::SizeOfIncludingThis(
     mozilla::MallocSizeOf aMallocSizeOf) {
   size_t n = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sb_has_props(mProps ? 1u : 0u) != 0u) {
+    n = static_cast<size_t>(
+        fb_xpcom_sb_add_size(n, mProps->SizeOfIncludingThis(aMallocSizeOf)));
+  }
+  return static_cast<size_t>(fb_xpcom_sb_add_size(aMallocSizeOf(this), n));
+#else
   if (mProps) {
     n += mProps->SizeOfIncludingThis(aMallocSizeOf);
   }
   return aMallocSizeOf(this) + n;
+#endif
 }
 
 size_t nsStringBundleBase::SizeOfIncludingThis(
     mozilla::MallocSizeOf aMallocSizeOf) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<size_t>(fb_xpcom_sb_base_size_excl());
+#else
   return 0;
+#endif
 }
 
 size_t nsStringBundleBase::SizeOfIncludingThisIfUnshared(
     mozilla::MallocSizeOf aMallocSizeOf) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_xpcom_sb_is_unshared_ref(static_cast<uint32_t>(mRefCnt)) ==
+             (mRefCnt == 1 ? 1u : 0u));
+  return static_cast<size_t>(fb_xpcom_sb_size_if_unshared(
+      static_cast<uint32_t>(mRefCnt),
+      mRefCnt == 1 ? static_cast<uint64_t>(SizeOfIncludingThis(aMallocSizeOf))
+                   : 0u));
+#else
   if (mRefCnt == 1) {
     return SizeOfIncludingThis(aMallocSizeOf);
   } else {
     return 0;
   }
+#endif
 }
 
 size_t SharedStringBundle::SizeOfIncludingThis(
     mozilla::MallocSizeOf aMallocSizeOf) {
   size_t n = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sb_has_string_map(mStringMap ? 1u : 0u) != 0u) {
+    n = static_cast<size_t>(
+        fb_xpcom_sb_add_size(n, aMallocSizeOf(mStringMap)));
+  }
+  return static_cast<size_t>(fb_xpcom_sb_add_size(aMallocSizeOf(this), n));
+#else
   if (mStringMap) {
     n += aMallocSizeOf(mStringMap);
   }
   return aMallocSizeOf(this) + n;
+#endif
 }
 
 NS_IMETHODIMP
@@ -413,7 +446,11 @@ nsStringBundleBase::CollectReports(nsIHandleReportCallback* aHandleReport,
   nsAutoCStringN<256> path("explicit/string-bundles/");
   if (RefPtr<SharedStringBundle> shared = do_QueryObject(this)) {
     path.AppendLiteral("SharedStringBundle");
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_sb_is_parent_shared(XRE_IsParentProcess() ? 1u : 0u) != 0u) {
+#else
     if (XRE_IsParentProcess()) {
+#endif
       sharedSize = shared->MapSize();
     }
   } else {
@@ -426,11 +463,22 @@ nsStringBundleBase::CollectReports(nsIHandleReportCallback* aHandleReport,
   // Note: The memory reporter service holds a strong reference to reporters
   // while collecting reports, so we want to ignore the extra ref in reports.
   path.AppendLiteral("\", shared=");
+#ifdef MOZ_FIREBLOOD_GECKO
+  path.AppendASCII(
+      fb_xpcom_sb_is_shared_ref(static_cast<uint32_t>(mRefCnt)) != 0u
+          ? "true"
+          : "false");
+  path.AppendLiteral(", refCount=");
+  path.AppendInt(fb_xpcom_sb_reported_ref_cnt(static_cast<uint32_t>(mRefCnt)));
+
+  if (fb_xpcom_sb_has_shared_size(sharedSize) != 0u) {
+#else
   path.AppendASCII(mRefCnt > 2 ? "true" : "false");
   path.AppendLiteral(", refCount=");
   path.AppendInt(uint32_t(mRefCnt - 1));
 
   if (sharedSize) {
+#endif
     path.AppendLiteral(", sharedMemorySize=");
     path.AppendInt(uint32_t(sharedSize));
   }
