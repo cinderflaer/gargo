@@ -2733,7 +2733,15 @@ NS_IMETHODIMP HTMLEditor::SelectAllTableCells() {
       // Skip cells that are spanned from previous rows or columns
       // XXX So, we should distinguish whether CellData returns error or just
       //     not found later.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_htbl2_satc_can_sel(
+              cellData.mElement != nullptr ? 1 : 0,
+              cellData.mElement && cellData.IsSpannedFromOtherRowOrColumn()
+                  ? 1
+                  : 0) != 0) {
+#else
       if (cellData.mElement && !cellData.IsSpannedFromOtherRowOrColumn()) {
+#endif
         nsresult rv = AppendContentToSelectionAsRange(*cellData.mElement);
         if (rv == NS_ERROR_EDITOR_DESTROYED) {
           NS_WARNING(
@@ -2842,7 +2850,15 @@ NS_IMETHODIMP HTMLEditor::SelectTableRow() {
     // Skip cells that are spanned from previous rows or columns
     // XXX So, we should distinguish whether CellData returns error or just
     //     not found later.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_htbl2_str_can_sel(
+            cellData.mElement != nullptr ? 1 : 0,
+            cellData.mElement && cellData.IsSpannedFromOtherRowOrColumn()
+                ? 1
+                : 0) != 0) {
+#else
     if (cellData.mElement && !cellData.IsSpannedFromOtherRowOrColumn()) {
+#endif
       nsresult rv = AppendContentToSelectionAsRange(*cellData.mElement);
       if (rv == NS_ERROR_EDITOR_DESTROYED) {
         NS_WARNING(
@@ -2958,7 +2974,15 @@ NS_IMETHODIMP HTMLEditor::SelectTableColumn() {
     // Skip cells that are spanned from previous rows or columns
     // XXX So, we should distinguish whether CellData returns error or just
     //     not found later.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_htbl2_stc_can_sel(
+            cellData.mElement != nullptr ? 1 : 0,
+            cellData.mElement && cellData.IsSpannedFromOtherRowOrColumn()
+                ? 1
+                : 0) != 0) {
+#else
     if (cellData.mElement && !cellData.IsSpannedFromOtherRowOrColumn()) {
+#endif
       nsresult rv = AppendContentToSelectionAsRange(*cellData.mElement);
       if (rv == NS_ERROR_EDITOR_DESTROYED) {
         NS_WARNING(
@@ -3002,8 +3026,16 @@ NS_IMETHODIMP HTMLEditor::SplitTableCell() {
   }
   const RefPtr<Element> editingHost =
       ComputeEditingHost(LimitInBodyElement::No);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_htbl2_split_plain_text(
+                     editingHost != nullptr ? 1 : 0,
+                     editingHost && editingHost->IsContentEditablePlainTextOnly()
+                         ? 1
+                         : 0) != 0)) {
+#else
   if (NS_WARN_IF(editingHost &&
                  editingHost->IsContentEditablePlainTextOnly())) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   rv = editActionData.MaybeDispatchBeforeInputEvent();
@@ -3023,7 +3055,12 @@ NS_IMETHODIMP HTMLEditor::SplitTableCell() {
     NS_WARNING("HTMLEditor::GetCellContext() failed");
     return EditorBase::ToGenericNSResult(rv);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_htbl2_split_no_target(table != nullptr ? 1 : 0,
+                                      cell != nullptr ? 1 : 0) != 0) {
+#else
   if (!table || !cell) {
+#endif
     NS_WARNING(
         "HTMLEditor::GetCellContext() didn't return <table> and/or cell");
     return NS_SUCCESS_EDITOR_ELEMENT_NOT_FOUND;
@@ -3038,7 +3075,11 @@ NS_IMETHODIMP HTMLEditor::SplitTableCell() {
   }
 
   // Must have some span to split
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_htbl2_split_no_span(actualRowSpan, actualColSpan) != 0) {
+#else
   if (actualRowSpan <= 1 && actualColSpan <= 1) {
+#endif
     return NS_OK;
   }
 
@@ -3067,7 +3108,12 @@ NS_IMETHODIMP HTMLEditor::SplitTableCell() {
 
   // Split up cell row-wise first into rowspan=1 above, and the rest below,
   // whittling away at the cell below until no more extra span
+#ifdef MOZ_FIREBLOOD_GECKO
+  for (rowSpanBelow = fb_widget_htbl2_split_row_below(actualRowSpan);
+       rowSpanBelow >= 0; rowSpanBelow--) {
+#else
   for (rowSpanBelow = actualRowSpan - 1; rowSpanBelow >= 0; rowSpanBelow--) {
+#endif
     // We really split row-wise only if we had rowspan > 1
     if (rowSpanBelow > 0) {
       nsresult rv = SplitCellIntoRows(table, rowIndex, startColIndex, 1,
@@ -3083,7 +3129,12 @@ NS_IMETHODIMP HTMLEditor::SplitTableCell() {
     }
     int32_t colIndex = startColIndex;
     // Now split the cell with rowspan = 1 into cells if it has colSpan > 1
+#ifdef MOZ_FIREBLOOD_GECKO
+    for (colSpanAfter = fb_widget_htbl2_split_col_after(actualColSpan);
+         colSpanAfter > 0; colSpanAfter--) {
+#else
     for (colSpanAfter = actualColSpan - 1; colSpanAfter > 0; colSpanAfter--) {
+#endif
       nsresult rv = SplitCellIntoColumns(table, rowIndex, colIndex, 1,
                                          colSpanAfter, getter_AddRefs(newCell));
       if (NS_FAILED(rv)) {
@@ -3104,7 +3155,13 @@ NS_IMETHODIMP HTMLEditor::SplitTableCell() {
 
 nsresult HTMLEditor::CopyCellBackgroundColor(Element* aDestCell,
                                              Element* aSourceCell) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_htbl2_ccbg_bad_args(
+                     aDestCell != nullptr ? 1 : 0,
+                     aSourceCell != nullptr ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!aDestCell) || NS_WARN_IF(!aSourceCell)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -3142,8 +3199,13 @@ nsresult HTMLEditor::SplitCellIntoColumns(Element* aTable, int32_t aRowIndex,
   }
 
   // We can't split!
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_htbl2_scic_cant_split(cellData.mEffectiveColSpan, aColSpanLeft,
+                                      aColSpanRight) != 0) {
+#else
   if (cellData.mEffectiveColSpan <= 1 ||
       aColSpanLeft + aColSpanRight > cellData.mEffectiveColSpan) {
+#endif
     return NS_OK;
   }
 
@@ -3194,8 +3256,13 @@ nsresult HTMLEditor::SplitCellIntoRows(Element* aTable, int32_t aRowIndex,
   }
 
   // We can't split!
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_htbl2_scir_cant_split(cellData.mEffectiveRowSpan, aRowSpanAbove,
+                                      aRowSpanBelow) != 0) {
+#else
   if (cellData.mEffectiveRowSpan <= 1 ||
       aRowSpanAbove + aRowSpanBelow > cellData.mEffectiveRowSpan) {
+#endif
     return NS_OK;
   }
 
@@ -3212,7 +3279,11 @@ nsresult HTMLEditor::SplitCellIntoRows(Element* aTable, int32_t aRowIndex,
   bool insertAfter = (cellData.mFirst.mColumn > 0);
   for (int32_t colIndex = 0,
                rowBelowIndex = cellData.mFirst.mRow + aRowSpanAbove;
+#ifdef MOZ_FIREBLOOD_GECKO
+       fb_widget_htbl2_scir_loop_cond(colIndex, tableSize.mColumnCount) != 0;) {
+#else
        colIndex <= tableSize.mColumnCount;) {
+#endif
     const auto cellDataAtInsertionPoint = CellData::AtIndexInTableElement(
         *this, *aTable, rowBelowIndex, colIndex);
     // If we fail here, it could be because row has bad rowspan values,
@@ -3231,8 +3302,17 @@ nsresult HTMLEditor::SplitCellIntoRows(Element* aTable, int32_t aRowIndex,
     cellElementAtInsertionPoint = cellDataAtInsertionPoint.mElement;
 
     // Skip over cells spanned from above (like the one we are splitting!)
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_htbl2_scir_unspanned(
+            cellDataAtInsertionPoint.mElement != nullptr ? 1 : 0,
+            cellDataAtInsertionPoint.mElement &&
+                    cellDataAtInsertionPoint.IsSpannedFromOtherRow()
+                ? 1
+                : 0) != 0) {
+#else
     if (cellDataAtInsertionPoint.mElement &&
         !cellDataAtInsertionPoint.IsSpannedFromOtherRow()) {
+#endif
       if (!insertAfter) {
         // Inserting before, so stop at first cell in row we want to insert
         // into.
@@ -3240,14 +3320,26 @@ nsresult HTMLEditor::SplitCellIntoRows(Element* aTable, int32_t aRowIndex,
       }
       // New cell isn't first in row,
       // so stop after we find the cell just before new cell's column
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_htbl2_scir_prev_col(
+              cellDataAtInsertionPoint.NextColumnIndex(),
+              cellData.mFirst.mColumn) != 0) {
+#else
       if (cellDataAtInsertionPoint.NextColumnIndex() ==
           cellData.mFirst.mColumn) {
+#endif
         break;
       }
       // If cell found is AFTER desired new cell colum,
       // we have multiple cells with rowspan > 1 that
       // prevented us from finding a cell to insert after...
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_htbl2_scir_after_col(
+              cellDataAtInsertionPoint.mFirst.mColumn,
+              cellData.mFirst.mColumn) != 0) {
+#else
       if (cellDataAtInsertionPoint.mFirst.mColumn > cellData.mFirst.mColumn) {
+#endif
         // ... so instead insert before the cell we found
         insertAfter = false;
         break;
@@ -3260,7 +3352,13 @@ nsresult HTMLEditor::SplitCellIntoRows(Element* aTable, int32_t aRowIndex,
     colIndex = cellDataAtInsertionPoint.NextColumnIndex();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_htbl2_scir_fallback(
+          !cellElementAtInsertionPoint ? 1 : 0,
+          lastCellFound != nullptr ? 1 : 0) != 0) {
+#else
   if (!cellElementAtInsertionPoint && lastCellFound) {
+#endif
     // Edge case where we didn't find a cell to insert after
     // or before because column(s) before desired column
     // and all columns after it are spanned from above.
@@ -3313,8 +3411,16 @@ NS_IMETHODIMP HTMLEditor::SwitchTableCellHeaderType(Element* aSourceCell,
   }
   const RefPtr<Element> editingHost =
       ComputeEditingHost(LimitInBodyElement::No);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_htbl2_swth_plain_text(
+                     editingHost != nullptr ? 1 : 0,
+                     editingHost && editingHost->IsContentEditablePlainTextOnly()
+                         ? 1
+                         : 0) != 0)) {
+#else
   if (NS_WARN_IF(editingHost &&
                  editingHost->IsContentEditablePlainTextOnly())) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   rv = editActionData.MaybeDispatchBeforeInputEvent();
@@ -3379,8 +3485,16 @@ NS_IMETHODIMP HTMLEditor::JoinTableCells(bool aMergeNonContiguousContents) {
   }
   const RefPtr<Element> editingHost =
       ComputeEditingHost(LimitInBodyElement::No);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_htbl2_jtc_plain_text(
+                     editingHost != nullptr ? 1 : 0,
+                     editingHost && editingHost->IsContentEditablePlainTextOnly()
+                         ? 1
+                         : 0) != 0)) {
+#else
   if (NS_WARN_IF(editingHost &&
                  editingHost->IsContentEditablePlainTextOnly())) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   rv = editActionData.MaybeDispatchBeforeInputEvent();
@@ -3401,7 +3515,12 @@ NS_IMETHODIMP HTMLEditor::JoinTableCells(bool aMergeNonContiguousContents) {
     NS_WARNING("HTMLEditor::GetCellContext() failed");
     return EditorBase::ToGenericNSResult(rv);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_htbl2_jtc_no_target(table != nullptr ? 1 : 0,
+                                    targetCell != nullptr ? 1 : 0) != 0) {
+#else
   if (!table || !targetCell) {
+#endif
     NS_WARNING(
         "HTMLEditor::GetCellContext() didn't return <table> and/or cell");
     return NS_OK;
@@ -3423,7 +3542,12 @@ NS_IMETHODIMP HTMLEditor::JoinTableCells(bool aMergeNonContiguousContents) {
   SelectedTableCellScanner scanner(SelectionRef());
 
   // If only one cell is selected, join with cell to the right
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_htbl2_jtc_multi_sel(
+          static_cast<uint32_t>(scanner.ElementsRef().Length())) != 0) {
+#else
   if (scanner.ElementsRef().Length() > 1) {
+#endif
     // We have selected cells: Join just contiguous cells
     // and just merge contents if not contiguous
     Result<TableSize, nsresult> tableSizeOrError =
@@ -3473,7 +3597,12 @@ NS_IMETHODIMP HTMLEditor::JoinTableCells(bool aMergeNonContiguousContents) {
         return EditorBase::ToGenericNSResult(rv);
       }
       // Adjust rowcount by number of rows we removed
+#ifdef MOZ_FIREBLOOD_GECKO
+      lastRowIndex = fb_widget_htbl2_jtc_adj_last_row(
+          lastRowIndex, currentRowCount, tableSize.mRowCount);
+#else
       lastRowIndex -= currentRowCount - tableSize.mRowCount;
+#endif
 
       bool cellFoundInRow = false;
       bool lastRowIsSet = false;
@@ -3492,8 +3621,14 @@ NS_IMETHODIMP HTMLEditor::JoinTableCells(bool aMergeNonContiguousContents) {
             // We've just found the first selected cell in this row
             firstColInRow = cellData.mCurrent.mColumn;
           }
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_widget_htbl2_jtc_ragged(
+                  cellData.mCurrent.mRow, firstSelectedCellIndexes.mRow,
+                  firstColInRow, firstSelectedCellIndexes.mColumn) != 0) {
+#else
           if (cellData.mCurrent.mRow > firstSelectedCellIndexes.mRow &&
               firstColInRow != firstSelectedCellIndexes.mColumn) {
+#endif
             // We're in at least the second row,
             // but left boundary is "ragged" (not the same as 1st row's start)
             // Let's just end block on previous row
@@ -3514,8 +3649,14 @@ NS_IMETHODIMP HTMLEditor::JoinTableCells(bool aMergeNonContiguousContents) {
           cellFoundInRow = true;
         } else if (cellFoundInRow) {
           // No cell or not selected, but at least one cell in row was found
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_widget_htbl2_jtc_stop_third(
+                  cellData.mCurrent.mRow, firstSelectedCellIndexes.mRow,
+                  cellData.mCurrent.mColumn, lastColIndex) != 0) {
+#else
           if (cellData.mCurrent.mRow > firstSelectedCellIndexes.mRow + 1 &&
               cellData.mCurrent.mColumn <= lastColIndex) {
+#endif
             // Cell is in a column less than current right border in
             // the third or higher selected row, so stop block at the previous
             // row
@@ -3558,7 +3699,12 @@ NS_IMETHODIMP HTMLEditor::JoinTableCells(bool aMergeNonContiguousContents) {
           }
         }
         // Use the minimum col we found so far for right boundary
+#ifdef MOZ_FIREBLOOD_GECKO
+        lastColIndex =
+            fb_widget_htbl2_jtc_next_last_col(lastColInRow, lastColIndex);
+#else
         lastColIndex = std::min(lastColIndex, lastColInRow);
+#endif
       } else {
         // No selected cells in this row -- stop at row above
         // and leave last column at its previous value
@@ -3584,12 +3730,22 @@ NS_IMETHODIMP HTMLEditor::JoinTableCells(bool aMergeNonContiguousContents) {
         }
 
         // Merge only selected cells (skip cell we're merging into, of course)
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_htbl2_jtc_merge_cand(
+                cellData.mIsSelected ? 1 : 0,
+                cellData.mElement != scanner.ElementsRef()[0] ? 1 : 0) != 0) {
+          if (fb_widget_htbl2_jtc_in_region(
+                  cellData.mCurrent.mRow, firstSelectedCellIndexes.mRow,
+                  lastRowIndex, cellData.mCurrent.mColumn,
+                  firstSelectedCellIndexes.mColumn, lastColIndex) != 0) {
+#else
         if (cellData.mIsSelected &&
             cellData.mElement != scanner.ElementsRef()[0]) {
           if (cellData.mCurrent.mRow >= firstSelectedCellIndexes.mRow &&
               cellData.mCurrent.mRow <= lastRowIndex &&
               cellData.mCurrent.mColumn >= firstSelectedCellIndexes.mColumn &&
               cellData.mCurrent.mColumn <= lastColIndex) {
+#endif
             // We are within the join region
             // Problem: It is very tricky to delete cells as we merge,
             // since that will upset the cellmap
@@ -3600,9 +3756,15 @@ NS_IMETHODIMP HTMLEditor::JoinTableCells(bool aMergeNonContiguousContents) {
             if (cellData.mEffectiveColSpan > 1) {
               // Check if cell "hangs" off the boundary because of colspan > 1
               // Use split methods to chop off excess
+#ifdef MOZ_FIREBLOOD_GECKO
+              int32_t extraColSpan = fb_widget_htbl2_jtc_extra_colspan(
+                  cellData.mFirst.mColumn, cellData.mEffectiveColSpan,
+                  lastColIndex);
+#else
               int32_t extraColSpan = cellData.mFirst.mColumn +
                                      cellData.mEffectiveColSpan -
                                      (lastColIndex + 1);
+#endif
               if (extraColSpan > 0) {
                 nsresult rv = SplitCellIntoColumns(
                     table, cellData.mFirst.mRow, cellData.mFirst.mColumn,
@@ -3687,8 +3849,14 @@ NS_IMETHODIMP HTMLEditor::JoinTableCells(bool aMergeNonContiguousContents) {
     }
 
     // Set spans for the cell everything merged into
+#ifdef MOZ_FIREBLOOD_GECKO
+    rv = SetRowSpan(MOZ_KnownLive(scanner.ElementsRef()[0]),
+                    fb_widget_htbl2_jtc_span_len(
+                        lastRowIndex, firstSelectedCellIndexes.mRow));
+#else
     rv = SetRowSpan(MOZ_KnownLive(scanner.ElementsRef()[0]),
                     lastRowIndex - firstSelectedCellIndexes.mRow + 1);
+#endif
     if (NS_FAILED(rv)) {
       NS_WARNING("HTMLEditor::SetRowSpan() failed");
       return EditorBase::ToGenericNSResult(rv);
@@ -3736,8 +3904,13 @@ NS_IMETHODIMP HTMLEditor::JoinTableCells(bool aMergeNonContiguousContents) {
     // Figure out span of merged cell starting from target's starting row
     // to handle case of merged cell starting in a row above
     int32_t spanAboveMergedCell = rightCellData.NumberOfPrecedingRows();
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t effectiveRowSpan2 = fb_widget_htbl2_jtc_eff_rowspan2(
+        rightCellData.mEffectiveRowSpan, spanAboveMergedCell);
+#else
     int32_t effectiveRowSpan2 =
         rightCellData.mEffectiveRowSpan - spanAboveMergedCell;
+#endif
     if (effectiveRowSpan2 > leftCellData.mEffectiveRowSpan) {
       // Cell to the right spans into row below target
       // Split off portion below target cell's bottom-most row
@@ -3754,16 +3927,29 @@ NS_IMETHODIMP HTMLEditor::JoinTableCells(bool aMergeNonContiguousContents) {
     // Move contents from cell to the right
     // Delete the cell now only if it starts in the same row
     //   and has enough row "height"
+#ifdef MOZ_FIREBLOOD_GECKO
+    nsresult rv = MergeCells(
+        leftCellData.mElement, rightCellData.mElement,
+        fb_widget_htbl2_jtc_delete_right(
+            !rightCellData.IsSpannedFromOtherRow() ? 1 : 0, effectiveRowSpan2,
+            leftCellData.mEffectiveRowSpan) != 0);
+#else
     nsresult rv =
         MergeCells(leftCellData.mElement, rightCellData.mElement,
                    !rightCellData.IsSpannedFromOtherRow() &&
                        effectiveRowSpan2 >= leftCellData.mEffectiveRowSpan);
+#endif
     if (NS_FAILED(rv)) {
       NS_WARNING("HTMLEditor::MergeCells() failed");
       return EditorBase::ToGenericNSResult(rv);
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_htbl2_jtc_short_right(effectiveRowSpan2,
+                                        leftCellData.mEffectiveRowSpan) != 0) {
+#else
     if (effectiveRowSpan2 < leftCellData.mEffectiveRowSpan) {
+#endif
       // Merged cell is "shorter"
       // (there are cells(s) below it that are row-spanned by target cell)
       // We could try splitting those cells, but that's REAL messy,
@@ -3797,7 +3983,13 @@ nsresult HTMLEditor::MergeCells(RefPtr<Element> aTargetCell,
                                 bool aDeleteCellToMerge) {
   MOZ_ASSERT(IsEditActionDataAvailable());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_htbl2_mc_bad_args(
+                     aTargetCell != nullptr ? 1 : 0,
+                     aCellToMerge != nullptr ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!aTargetCell) || NS_WARN_IF(!aCellToMerge)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -3821,7 +4013,12 @@ nsresult HTMLEditor::MergeCells(RefPtr<Element> aTargetCell,
 
     // Start inserting just after last child
     uint32_t len = aTargetCell->GetChildCount();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_htbl2_mc_single_empty(
+            len, len == 1 && IsEmptyCell(aTargetCell) ? 1 : 0) != 0) {
+#else
     if (len == 1 && IsEmptyCell(aTargetCell)) {
+#endif
       // Delete the empty node
       nsCOMPtr<nsIContent> cellChild = aTargetCell->GetFirstChild();
       if (NS_WARN_IF(!cellChild)) {
@@ -3919,15 +4116,25 @@ nsresult HTMLEditor::FixBadRowSpan(Element* aTable, int32_t aRowIndex,
       break;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_htbl2_fbrs_update_min(
+            cellData.mRowSpan, !cellData.IsSpannedFromOtherRow() ? 1 : 0,
+            minRowSpan) != 0) {
+#else
     if (cellData.mRowSpan > 0 && !cellData.IsSpannedFromOtherRow() &&
         (cellData.mRowSpan < minRowSpan || minRowSpan == -1)) {
+#endif
       minRowSpan = cellData.mRowSpan;
     }
     MOZ_ASSERT(colIndex < cellData.NextColumnIndex());
     colIndex = cellData.NextColumnIndex();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_htbl2_fbrs_should_fix(minRowSpan) != 0) {
+#else
   if (minRowSpan > 1) {
+#endif
     // The amount to reduce everyone's rowspan
     // so at least one cell has rowspan = 1
     int32_t rowsReduced = minRowSpan - 1;
@@ -3941,8 +4148,14 @@ nsresult HTMLEditor::FixBadRowSpan(Element* aTable, int32_t aRowIndex,
       // Fixup rowspans only for cells starting in current row
       // XXX So, this does not assume that CellData returns error when just
       //     not found a cell.  Fix this later.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_htbl2_fbrs_fix_cell(
+              cellData.mElement != nullptr ? 1 : 0, cellData.mRowSpan,
+              !cellData.IsSpannedFromOtherRowOrColumn() ? 1 : 0) != 0) {
+#else
       if (cellData.mElement && cellData.mRowSpan > 0 &&
           !cellData.IsSpannedFromOtherRowOrColumn()) {
+#endif
         nsresult rv =
             SetRowSpan(cellData.mElement, cellData.mRowSpan - rowsReduced);
         if (NS_FAILED(rv)) {
@@ -3994,15 +4207,25 @@ nsresult HTMLEditor::FixBadColSpan(Element* aTable, int32_t aColIndex,
     if (!cellData.mElement) {
       break;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_htbl2_fbcs_update_min(
+            cellData.mColSpan, !cellData.IsSpannedFromOtherColumn() ? 1 : 0,
+            minColSpan) != 0) {
+#else
     if (cellData.mColSpan > 0 && !cellData.IsSpannedFromOtherColumn() &&
         (cellData.mColSpan < minColSpan || minColSpan == -1)) {
+#endif
       minColSpan = cellData.mColSpan;
     }
     MOZ_ASSERT(rowIndex < cellData.NextRowIndex());
     rowIndex = cellData.NextRowIndex();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_htbl2_fbcs_should_fix(minColSpan) != 0) {
+#else
   if (minColSpan > 1) {
+#endif
     // The amount to reduce everyone's colspan
     // so at least one cell has colspan = 1
     int32_t colsReduced = minColSpan - 1;
@@ -4016,8 +4239,14 @@ nsresult HTMLEditor::FixBadColSpan(Element* aTable, int32_t aColIndex,
       // Fixup colspans only for cells starting in current column
       // XXX So, this does not assume that CellData returns error when just
       //     not found a cell.  Fix this later.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_htbl2_fbcs_fix_cell(
+              cellData.mElement != nullptr ? 1 : 0, cellData.mColSpan,
+              !cellData.IsSpannedFromOtherRowOrColumn() ? 1 : 0) != 0) {
+#else
       if (cellData.mElement && cellData.mColSpan > 0 &&
           !cellData.IsSpannedFromOtherRowOrColumn()) {
+#endif
         nsresult rv =
             SetColSpan(cellData.mElement, cellData.mColSpan - colsReduced);
         if (NS_FAILED(rv)) {
@@ -4045,8 +4274,16 @@ NS_IMETHODIMP HTMLEditor::NormalizeTable(Element* aTableOrElementInTable) {
   }
   const RefPtr<Element> editingHost =
       ComputeEditingHost(LimitInBodyElement::No);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_htbl2_norm_plain_text(
+                     editingHost != nullptr ? 1 : 0,
+                     editingHost && editingHost->IsContentEditablePlainTextOnly()
+                         ? 1
+                         : 0) != 0)) {
+#else
   if (NS_WARN_IF(editingHost &&
                  editingHost->IsContentEditablePlainTextOnly())) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   nsresult rv = editActionData.MaybeDispatchBeforeInputEvent();
@@ -4182,7 +4419,13 @@ nsresult HTMLEditor::NormalizeTableInternal(Element& aTableOrElementInTable) {
 NS_IMETHODIMP HTMLEditor::GetCellIndexes(Element* aCellElement,
                                          int32_t* aRowIndex,
                                          int32_t* aColumnIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_htbl2_gci_bad_out(
+                     aRowIndex != nullptr ? 1 : 0,
+                     aColumnIndex != nullptr ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!aRowIndex) || NS_WARN_IF(!aColumnIndex)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -4249,7 +4492,13 @@ int32_t HTMLEditor::GetNumberOfCellsInRow(Element& aTableElement,
     }
 
     // Only count cells that start in row we are working with
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_htbl2_gncr_count_cell(
+            cellData.mElement != nullptr ? 1 : 0,
+            !cellData.IsSpannedFromOtherRow() ? 1 : 0) != 0) {
+#else
     if (cellData.mElement && !cellData.IsSpannedFromOtherRow()) {
+#endif
       numberOfCells++;
     }
     MOZ_ASSERT(columnIndex < cellData.NextColumnIndex());
@@ -4261,7 +4510,13 @@ int32_t HTMLEditor::GetNumberOfCellsInRow(Element& aTableElement,
 NS_IMETHODIMP HTMLEditor::GetTableSize(Element* aTableOrElementInTable,
                                        int32_t* aRowCount,
                                        int32_t* aColumnCount) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_htbl2_gts_bad_out(
+                     aRowCount != nullptr ? 1 : 0,
+                     aColumnCount != nullptr ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!aRowCount) || NS_WARN_IF(!aColumnCount)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -4387,7 +4642,14 @@ NS_IMETHODIMP HTMLEditor::GetCellAt(Element* aTableElement, int32_t aRowIndex,
   RefPtr<Element> cellElement = GetMaybeGeneratedTableCellElementAt(
       *tableElement, aRowIndex, aColumnIndex);
   // Don't expose the cell element if it's a generated content.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_htbl2_gca_expose(
+          cellElement != nullptr ? 1 : 0,
+          cellElement && cellElement->IsInNativeAnonymousSubtree() ? 1 : 0) !=
+      0) {
+#else
   if (cellElement && !cellElement->IsInNativeAnonymousSubtree()) {
+#endif
     cellElement.forget(aCellElement);
   }
   return NS_OK;
@@ -4563,8 +4825,15 @@ NS_IMETHODIMP HTMLEditor::GetSelectedCells(
 NS_IMETHODIMP HTMLEditor::GetFirstSelectedCellInTable(int32_t* aRowIndex,
                                                       int32_t* aColumnIndex,
                                                       Element** aCellElement) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_htbl2_gfs_bad_out(
+                     aRowIndex != nullptr ? 1 : 0,
+                     aColumnIndex != nullptr ? 1 : 0,
+                     aCellElement != nullptr ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!aRowIndex) || NS_WARN_IF(!aColumnIndex) ||
       NS_WARN_IF(!aCellElement)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -4639,6 +4908,19 @@ void HTMLEditor::SetSelectionAfterTableEdit(Element* aTable, int32_t aRow,
     //   beginning of row or column
     switch (aDirection) {
       case ePreviousColumn:
+#ifdef MOZ_FIREBLOOD_GECKO
+        switch (fb_widget_htbl2_ssat_dec_col(aCol, aRow)) {
+          case 1:
+            aRow--;
+            break;
+          case 2:
+            aCol--;
+            break;
+          default:
+            done = true;
+            break;
+        }
+#else
         if (!aCol) {
           if (aRow > 0) {
             aRow--;
@@ -4648,8 +4930,22 @@ void HTMLEditor::SetSelectionAfterTableEdit(Element* aTable, int32_t aRow,
         } else {
           aCol--;
         }
+#endif
         break;
       case ePreviousRow:
+#ifdef MOZ_FIREBLOOD_GECKO
+        switch (fb_widget_htbl2_ssat_dec_row(aRow, aCol)) {
+          case 1:
+            aCol--;
+            break;
+          case 2:
+            aRow--;
+            break;
+          default:
+            done = true;
+            break;
+        }
+#else
         if (!aRow) {
           if (aCol > 0) {
             aCol--;
@@ -4659,6 +4955,7 @@ void HTMLEditor::SetSelectionAfterTableEdit(Element* aTable, int32_t aRow,
         } else {
           aRow--;
         }
+#endif
         break;
       default:
         done = true;
@@ -4689,7 +4986,13 @@ void HTMLEditor::SetSelectionAfterTableEdit(Element* aTable, int32_t aRow,
 NS_IMETHODIMP HTMLEditor::GetSelectedOrParentTableElement(
     nsAString& aTagName, int32_t* aSelectedCount,
     Element** aCellOrRowOrTableElement) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_htbl2_gopt_bad_out(
+                     aSelectedCount != nullptr ? 1 : 0,
+                     aCellOrRowOrTableElement != nullptr ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!aSelectedCount) || NS_WARN_IF(!aCellOrRowOrTableElement)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -4986,7 +5289,11 @@ bool HTMLEditor::AllCellsInRowSelected(Element* aTable, int32_t aRowIndex,
     //     not found a cell.  Fix this later.
     if (!cellData.mElement) {
       NS_WARNING("CellData didn't set mElement");
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_widget_htbl2_acrs_no_elem(cellData.mCurrent.mColumn) != 0;
+#else
       return cellData.mCurrent.mColumn > 0;
+#endif
     }
 
     // Return as soon as a non-selected cell is found.
@@ -5022,7 +5329,11 @@ bool HTMLEditor::AllCellsInColumnSelected(Element* aTable, int32_t aColIndex,
     //     not found a cell.  Fix this later.
     if (!cellData.mElement) {
       NS_WARNING("CellData didn't set mElement");
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_widget_htbl2_accs_no_elem(cellData.mCurrent.mRow) != 0;
+#else
       return cellData.mCurrent.mRow > 0;
+#endif
     }
 
     // Return as soon as a non-selected cell is found.
