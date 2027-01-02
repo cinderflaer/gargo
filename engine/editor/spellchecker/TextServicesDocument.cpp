@@ -1842,7 +1842,11 @@ TextServicesDocument::CreateDocumentContentRootToNodeOffsetRange(
   }
 
   nsCOMPtr<nsINode> bodyNode = GetDocumentContentRootNode();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_tsd_no_body_node(bodyNode ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!bodyNode)) {
+#endif
     return nullptr;
   }
 
@@ -1887,10 +1891,22 @@ nsresult TextServicesDocument::CreateDocumentContentIterator(
 }
 
 nsresult TextServicesDocument::AdjustContentIterator() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_tsd_no_filtered_iter(mFilteredIter ? 1 : 0) != 0)) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   NS_ENSURE_TRUE(mFilteredIter, NS_ERROR_FAILURE);
+#endif
 
   nsCOMPtr<nsINode> node = mFilteredIter->GetCurrentNode();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_tsd_no_cur_node(node ? 1 : 0) != 0)) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   NS_ENSURE_TRUE(node, NS_ERROR_FAILURE);
+#endif
 
   Text* prevValidTextNode = nullptr;
   Text* nextValidTextNode = nullptr;
@@ -1922,11 +1938,21 @@ nsresult TextServicesDocument::AdjustContentIterator() {
   }
 
   Text* validTextNode = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t fbPick = fb_widget_tsd_pick_valid_text(
+      prevValidTextNode ? 1 : 0, nextValidTextNode ? 1 : 0);
+  if (fbPick == 1) {
+    validTextNode = prevValidTextNode;
+  } else if (fbPick == 2) {
+    validTextNode = nextValidTextNode;
+  }
+#else
   if (prevValidTextNode) {
     validTextNode = prevValidTextNode;
   } else if (nextValidTextNode) {
     validTextNode = nextValidTextNode;
   }
+#endif
 
   if (validTextNode) {
     nsresult rv = mFilteredIter->PositionAt(validTextNode);
@@ -1967,7 +1993,13 @@ nsresult TextServicesDocument::AdjustContentIterator() {
 
 // static
 bool TextServicesDocument::DidSkip(FilteredContentIterator* aFilteredIter) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_tsd_did_skip(
+             aFilteredIter ? 1 : 0,
+             (aFilteredIter && aFilteredIter->DidSkip()) ? 1 : 0) != 0;
+#else
   return aFilteredIter && aFilteredIter->DidSkip();
+#endif
 }
 
 // static
@@ -1983,7 +2015,13 @@ void TextServicesDocument::ClearDidSkip(
 bool TextServicesDocument::HasSameBlockNodeParent(Text& aTextNode1,
                                                   Text& aTextNode2) {
   // XXX How about the case that both text nodes are orphan nodes?
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tsd_same_parent_ptr(
+          reinterpret_cast<uintptr_t>(aTextNode1.GetParent()),
+          reinterpret_cast<uintptr_t>(aTextNode2.GetParent())) != 0) {
+#else
   if (aTextNode1.GetParent() == aTextNode2.GetParent()) {
+#endif
     return true;
   }
 
@@ -1999,9 +2037,17 @@ bool TextServicesDocument::HasSameBlockNodeParent(Text& aTextNode1,
           aTextNode2,
           HTMLEditUtils::ClosestEditableBlockElementOrInlineEditingHost,
           BlockInlineCheck::UseHTMLDefaultStyle);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_tsd_same_host_ptr(
+             reinterpret_cast<uintptr_t>(
+                 editableBlockElementOrInlineEditingHost1),
+             reinterpret_cast<uintptr_t>(
+                 editableBlockElementOrInlineEditingHost2)) != 0;
+#else
   return editableBlockElementOrInlineEditingHost1 &&
          editableBlockElementOrInlineEditingHost1 ==
              editableBlockElementOrInlineEditingHost2;
+#endif
 }
 
 Result<EditorRawDOMRangeInTexts, nsresult>
@@ -2055,11 +2101,20 @@ TextServicesDocument::OffsetEntryArray::WillSetSelection(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_tsd_no_new_sel_start(newStart.IsSet() ? 1 : 0) !=
+                 0)) {
+#else
   if (NS_WARN_IF(!newStart.IsSet())) {
+#endif
     return Err(NS_ERROR_FAILURE);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tsd_sel_zero_len(aLength) != 0) {
+#else
   if (!aLength) {
+#endif
     mSelection.CollapseToStart();
     return EditorRawDOMRangeInTexts(newStart);
   }
@@ -2098,7 +2153,11 @@ TextServicesDocument::OffsetEntryArray::WillSetSelection(
 
 nsresult TextServicesDocument::SetSelectionInternal(
     uint32_t aOffsetInTextInBlock, uint32_t aLength, bool aDoUpdate) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_tsd_no_sel_con(mSelCon ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!mSelCon)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -2118,7 +2177,11 @@ nsresult TextServicesDocument::SetSelectionInternal(
   //      use it.
   RefPtr<Selection> selection =
       mSelCon->GetSelection(nsISelectionController::SELECTION_NORMAL);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_tsd_no_sel_obj(selection ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!selection)) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -2142,13 +2205,27 @@ nsresult TextServicesDocument::SetSelectionInternal(
 nsresult TextServicesDocument::GetSelection(BlockSelectionStatus* aSelStatus,
                                             uint32_t* aSelOffset,
                                             uint32_t* aSelLength) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_tsd_sel_out_args_bad(
+          aSelStatus ? 1 : 0, aSelOffset ? 1 : 0, aSelLength ? 1 : 0) != 0)) {
+    return NS_ERROR_NULL_POINTER;
+  }
+#else
   NS_ENSURE_TRUE(aSelStatus && aSelOffset && aSelLength, NS_ERROR_NULL_POINTER);
+#endif
 
   *aSelStatus = BlockSelectionStatus::eBlockNotFound;
   *aSelOffset = UINT32_MAX;
   *aSelLength = UINT32_MAX;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_tsd_doc_or_sc_bad(mDocument ? 1 : 0,
+                                             mSelCon ? 1 : 0) != 0)) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   NS_ENSURE_TRUE(mDocument && mSelCon, NS_ERROR_FAILURE);
+#endif
 
   if (mIteratorStatus == IteratorStatus::eDone) {
     return NS_OK;
@@ -2204,7 +2281,11 @@ nsresult TextServicesDocument::GetCollapsedSelection(
     return NS_ERROR_FAILURE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tsd_collapsed_outside(*e1s1, *e2s1) != 0) {
+#else
   if (*e1s1 > 0 || *e2s1 < 0) {
+#endif
     // We're done if the caret is outside the current text block.
     return NS_OK;
   }
@@ -2407,7 +2488,11 @@ nsresult TextServicesDocument::GetUncollapsedSelection(
 
   // We're done if we didn't find an intersecting range.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tsd_uncoll_no_intersect(rangeCount, *e1s2, *e2s1) != 0) {
+#else
   if (rangeCount < 1 || *e1s2 > 0 || *e2s1 < 0) {
+#endif
     *aSelStatus = BlockSelectionStatus::eBlockOutside;
     *aSelOffset = *aSelLength = UINT32_MAX;
     return NS_OK;
@@ -2428,6 +2513,19 @@ nsresult TextServicesDocument::GetUncollapsedSelection(
     return NS_ERROR_FAILURE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const uint8_t fbCls =
+        fb_widget_tsd_uncoll_classify(rangeCount, *e1s1, *e2s2);
+    if (fbCls == 1) {
+      *aSelStatus = BlockSelectionStatus::eBlockInside;
+    } else if (fbCls == 2) {
+      *aSelStatus = BlockSelectionStatus::eBlockContains;
+    } else {
+      *aSelStatus = BlockSelectionStatus::eBlockPartial;
+    }
+  }
+#else
   if (rangeCount > 1) {
     // There are multiple selection ranges, we only deal
     // with the first one that intersects the current,
@@ -2445,6 +2543,7 @@ nsresult TextServicesDocument::GetUncollapsedSelection(
     // The range partially intersects the block.
     *aSelStatus = BlockSelectionStatus::eBlockPartial;
   }
+#endif
 
   // Now create a range based on the intersection of the
   // text block and range:
@@ -2564,8 +2663,14 @@ nsresult TextServicesDocument::GetUncollapsedSelection(
 nsresult TextServicesDocument::GetRangeEndPoints(
     const AbstractRange* aAbstractRange, nsINode** aStartContainer,
     uint32_t* aStartOffset, nsINode** aEndContainer, uint32_t* aEndOffset) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_tsd_range_ep_bad(
+          aAbstractRange ? 1 : 0, aStartContainer ? 1 : 0,
+          aEndContainer ? 1 : 0, aEndOffset ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!aAbstractRange) || NS_WARN_IF(!aStartContainer) ||
       NS_WARN_IF(!aEndContainer) || NS_WARN_IF(!aEndOffset)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -2976,7 +3081,11 @@ nsresult TextServicesDocument::OffsetEntryArray::SplitElementAt(
   NS_ASSERTION((aOffsetInTextNode < leftEntry->mLength),
                "aOffsetInTextNode >= mLength");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tsd_split_off_bad(aOffsetInTextNode, leftEntry->mLength) != 0) {
+#else
   if (aOffsetInTextNode < 1 || aOffsetInTextNode >= leftEntry->mLength) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -3105,8 +3214,14 @@ TextServicesDocument::OffsetEntryArray::FindWordRange(
 
 NS_IMETHODIMP
 TextServicesDocument::DidDeleteNode(nsINode* aChild, nsresult aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_tsd_did_del_skip(
+          NS_FAILED(aResult) ? 1 : 0, aChild ? 1 : 0,
+          (aChild && aChild->IsContent()) ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(NS_FAILED(aResult)) || NS_WARN_IF(!aChild) ||
       !aChild->IsContent()) {
+#endif
     return NS_OK;
   }
   DidDeleteContent(*aChild->AsContent());
@@ -3115,8 +3230,14 @@ TextServicesDocument::DidDeleteNode(nsINode* aChild, nsresult aResult) {
 
 NS_IMETHODIMP TextServicesDocument::DidJoinContents(
     const EditorRawDOMPoint& aJoinedPoint, const nsINode* aRemovedNode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(NS_WARN_IF(fb_widget_tsd_did_join_skip(
+          aJoinedPoint.IsSetAndValid() ? 1 : 0,
+          (aRemovedNode && aRemovedNode->IsContent()) ? 1 : 0) != 0))) {
+#else
   if (MOZ_UNLIKELY(NS_WARN_IF(!aJoinedPoint.IsSetAndValid()) ||
                    NS_WARN_IF(!aRemovedNode->IsContent()))) {
+#endif
     return NS_OK;
   }
   DidJoinContents(aJoinedPoint, *aRemovedNode->AsContent());

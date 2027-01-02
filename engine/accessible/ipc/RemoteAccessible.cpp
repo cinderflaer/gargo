@@ -3180,8 +3180,14 @@ Accessible* RemoteAccessible::GetSelectedItem(uint32_t aIndex) {
   Accessible* selected = nullptr;
   Pivot p = Pivot(this);
   PivotStateRule rule(states::SELECTED);
+#ifdef MOZ_FIREBLOOD_GECKO
+  for (selected = p.First(rule);
+       fb_widget_racc_sel_continue(selected ? 1 : 0, index, aIndex) != 0;
+       selected = p.Next(selected, rule)) {
+#else
   for (selected = p.First(rule); selected && index < aIndex;
        selected = p.Next(selected, rule)) {
+#endif
     index++;
   }
 
@@ -3201,7 +3207,13 @@ bool RemoteAccessible::IsItemSelected(uint32_t aIndex) {
     index++;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_racc_sel_is_selected(
+             selectable ? 1 : 0, selectable ? selectable->State() : 0,
+             states::SELECTED) != 0;
+#else
   return selectable && selectable->State() & states::SELECTED;
+#endif
 }
 
 bool RemoteAccessible::AddItemToSelection(uint32_t aIndex) {
@@ -3244,7 +3256,11 @@ bool RemoteAccessible::SelectAll() {
   if (mDoc->RequestDomainsIfInactive(kNecessaryStateDomains)) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_not_multisel(State(), states::MULTISELECTABLE) != 0) {
+#else
   if ((State() & states::MULTISELECTABLE) == 0) {
+#endif
     return false;
   }
 
@@ -3264,7 +3280,11 @@ bool RemoteAccessible::UnselectAll() {
   if (mDoc->RequestDomainsIfInactive(kNecessaryStateDomains)) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_not_multisel(State(), states::MULTISELECTABLE) != 0) {
+#else
   if ((State() & states::MULTISELECTABLE) == 0) {
+#endif
     return false;
   }
 
@@ -3287,14 +3307,22 @@ void RemoteAccessible::SetSelected(bool aSelect) {
 }
 
 TableAccessible* RemoteAccessible::AsTable() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_is_table_role(IsTable() ? 1 : 0) != 0) {
+#else
   if (IsTable()) {
+#endif
     return CachedTableAccessible::GetFrom(this);
   }
   return nullptr;
 }
 
 TableCellAccessible* RemoteAccessible::AsTableCell() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_is_table_cell(IsTableCell() ? 1 : 0) != 0) {
+#else
   if (IsTableCell()) {
+#endif
     return CachedTableCellAccessible::GetFrom(this);
   }
   return nullptr;
@@ -3304,6 +3332,18 @@ bool RemoteAccessible::TableIsProbablyForLayout() {
   if (mDoc->RequestDomainsIfInactive(CacheDomain::Table)) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  const auto fbLayoutGuess =
+      mCachedFields
+          ? mCachedFields->GetAttribute<bool>(CacheKey::TableLayoutGuess)
+          : Nothing();
+  return fb_widget_racc_has_layout_guess(
+             mCachedFields ? 1 : 0, fbLayoutGuess ? 1 : 0,
+             (fbLayoutGuess && *fbLayoutGuess) ? 1 : 0) != 0 &&
+         fb_widget_racc_tbl_guess_val(
+             fbLayoutGuess ? 1 : 0,
+             (fbLayoutGuess && *fbLayoutGuess) ? 1 : 0) != 0;
+#else
   if (mCachedFields) {
     if (auto layoutGuess =
             mCachedFields->GetAttribute<bool>(CacheKey::TableLayoutGuess)) {
@@ -3311,9 +3351,24 @@ bool RemoteAccessible::TableIsProbablyForLayout() {
     }
   }
   return false;
+#endif
 }
 
 nsTArray<int32_t>& RemoteAccessible::GetCachedHyperTextOffsets() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (mCachedFields) {
+    auto offsets = mCachedFields->GetMutableAttribute<nsTArray<int32_t>>(
+        CacheKey::HyperTextOffsets);
+    if (fb_widget_racc_ht_offsets_hit(mCachedFields ? 1 : 0,
+                                      offsets ? 1 : 0) != 0) {
+      return *offsets;
+    }
+  }
+  nsTArray<int32_t> newOffsets;
+  if (fb_widget_racc_no_fields_for_ht(mCachedFields ? 1 : 0) != 0) {
+    mCachedFields = new AccAttributes();
+  }
+#else
   if (mCachedFields) {
     if (auto offsets = mCachedFields->GetMutableAttribute<nsTArray<int32_t>>(
             CacheKey::HyperTextOffsets)) {
@@ -3324,6 +3379,7 @@ nsTArray<int32_t>& RemoteAccessible::GetCachedHyperTextOffsets() {
   if (!mCachedFields) {
     mCachedFields = new AccAttributes();
   }
+#endif
   mCachedFields->SetAttribute(CacheKey::HyperTextOffsets,
                               std::move(newOffsets));
   return *mCachedFields->GetMutableAttribute<nsTArray<int32_t>>(
@@ -3335,7 +3391,14 @@ Maybe<int32_t> RemoteAccessible::GetIntARIAAttr(nsAtom* aAttrName) const {
     return Nothing();
   }
   if (auto attrs = GetCachedARIAAttributes()) {
-    if (auto val = attrs->GetAttribute<int32_t>(aAttrName)) {
+    auto val = attrs->GetAttribute<int32_t>(aAttrName);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_racc_has_int_aria(
+            fb_widget_racc_has_int_aria_attrs(attrs ? 1 : 0),
+            val ? 1 : 0) != 0) {
+#else
+    if (val) {
+#endif
       return val;
     }
   }
@@ -3348,14 +3411,28 @@ bool RemoteAccessible::GetStringARIAAttr(nsAtom* aAttrName,
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_role_attr_match(
+          reinterpret_cast<uintptr_t>(aAttrName),
+          reinterpret_cast<uintptr_t>(nsGkAtoms::role)) != 0) {
+#else
   if (aAttrName == nsGkAtoms::role) {
+#endif
     if (mCachedFields->GetAttribute(CacheKey::ARIARole, aAttrValue)) {
       // Unknown, or multiple roles.
       return true;
     }
 
-    if (const nsRoleMapEntry* roleMap = ARIARoleMap()) {
+    const nsRoleMapEntry* roleMap = ARIARoleMap();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_racc_has_role_map(roleMap ? 1 : 0) != 0) {
+      if (fb_widget_racc_not_empty_atom(
+              reinterpret_cast<uintptr_t>(roleMap->roleAtom),
+              reinterpret_cast<uintptr_t>(nsGkAtoms::_empty)) != 0) {
+#else
+    if (roleMap) {
       if (roleMap->roleAtom != nsGkAtoms::_empty) {
+#endif
         // Non-empty rolemap, stringify it and return true.
         roleMap->roleAtom->ToString(aAttrValue);
         return true;
@@ -3364,7 +3441,13 @@ bool RemoteAccessible::GetStringARIAAttr(nsAtom* aAttrName,
   }
 
   if (auto attrs = GetCachedARIAAttributes()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_racc_has_str_aria_val(
+               attrs ? 1 : 0,
+               attrs->GetAttribute(aAttrName, aAttrValue) ? 1 : 0) != 0;
+#else
     return attrs->GetAttribute(aAttrName, aAttrValue);
+#endif
   }
 
   return false;
@@ -3383,7 +3466,13 @@ bool RemoteAccessible::ARIAAttrValueIs(nsAtom* aAttrName,
     }
 
     if (const nsRoleMapEntry* roleMap = ARIARoleMap()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_widget_racc_aria_atom_eq(
+                 reinterpret_cast<uintptr_t>(roleMap->roleAtom),
+                 reinterpret_cast<uintptr_t>(aAttrValue)) != 0;
+#else
       return roleMap->roleAtom == aAttrValue;
+#endif
     }
   }
 
@@ -3423,8 +3512,15 @@ void RemoteAccessible::Language(nsAString& aLocale) {
     return;
   }
   auto GetLanguage = [&aLocale](RemoteAccessible* aAcc) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_racc_lang_ht_or_txt(aAcc->IsHyperText() ? 1 : 0,
+                                      aAcc->IsText() ? 1 : 0) != 0) {
+      const AccAttributes* attrs = aAcc->GetCachedTextAttributes();
+      if (fb_widget_racc_has_txt_attrs(attrs ? 1 : 0) != 0) {
+#else
     if (aAcc->IsHyperText() || aAcc->IsText()) {
       if (const AccAttributes* attrs = aAcc->GetCachedTextAttributes()) {
+#endif
         if (attrs->GetAttribute(nsGkAtoms::language, aLocale)) {
           return true;
         }
@@ -3472,11 +3568,22 @@ void RemoteAccessible::PasteText(int32_t aPosition) {
 }
 
 bool RemoteAccessible::HasCustomActions() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (mDoc->RequestDomainsIfInactive(CacheDomain::ARIA) ||
+      fb_widget_racc_no_fields_for_act(mCachedFields ? 1 : 0) != 0) {
+    return false;
+  }
+  auto hasActions = mCachedFields->GetAttribute<bool>(CacheKey::HasActions);
+  return fb_widget_racc_has_custom_act(
+             hasActions ? 1 : 0,
+             (hasActions && *hasActions) ? 1 : 0) != 0;
+#else
   if (mDoc->RequestDomainsIfInactive(CacheDomain::ARIA) || !mCachedFields) {
     return false;
   }
   auto hasActions = mCachedFields->GetAttribute<bool>(CacheKey::HasActions);
   return hasActions && *hasActions;
+#endif
 }
 
 size_t RemoteAccessible::SizeOfIncludingThis(MallocSizeOf aMallocSizeOf) {
