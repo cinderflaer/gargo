@@ -27006,6 +27006,33 @@ int32_t fb_xpcom_carr2_not_found(void);
 uint32_t fb_xpcom_carr2_next_idx(uint32_t idx);
 uint8_t fb_xpcom_carr2_has_count(uint32_t count);
 
+
+/* === GARGO Media/Toolkit/Docshell Wave 40 (fb_media_*, 24 exports -> 629) === */
+int32_t fb_media_pf_is_cors_none(uint32_t mode, uint32_t none_val);
+int32_t fb_media_pf_is_cors_cred(uint32_t mode, uint32_t cred_val);
+uint32_t fb_media_pf_cors_sec_flags(uint32_t mode, uint32_t none_val, uint32_t cred_val, uint32_t allow_flag, uint32_t req_flag, uint32_t cookies_flag);
+int32_t fb_media_pf_is_opaque(uint32_t taint, uint32_t opaque_val);
+int32_t fb_media_pf_must_validate(uint32_t exp_time);
+int32_t fb_media_pf_clamp_parallelism(int32_t p);
+int32_t fb_media_pf_can_process_next(int32_t stop_cnt, int32_t aggressive);
+int32_t fb_media_pf_at_parallel_limit(uint64_t cur_len, uint32_t max_par);
+int32_t fb_media_pf_should_fire_load(int32_t fire_flag, int32_t status_ok);
+int32_t fb_media_pf_is_bytes_zero(int64_t bytes);
+int32_t fb_media_sf_should_mark_dirty(int32_t dirty, int32_t equals);
+int32_t fb_media_sf_delay_active(int32_t has_status, int32_t has_progress);
+int32_t fb_media_sf_trunc_i32(int64_t v);
+int32_t fb_media_sf_needs_progress_update(int32_t delayed_status);
+int32_t fb_media_sf_needs_status_update(int32_t delayed_progress);
+int32_t fb_media_sf_no_listener(int32_t has_listener);
+int32_t fb_media_uc_len_exceeds_max(uint32_t len, uint32_t max_len);
+int32_t fb_media_uc_written_mismatch(uint32_t written, uint32_t expected);
+int32_t fb_media_uc_read_failed(int32_t rv_failed, uint32_t read, uint32_t expected);
+int32_t fb_media_uc_is_fixed_len(int32_t is_fixed);
+int32_t fb_media_uc_host_comp_ok(int32_t cnt, int32_t max_cnt);
+int32_t fb_media_uc_host_skip_tld(int32_t cnt);
+int32_t fb_media_uc_is_same_dir(int32_t same);
+int32_t fb_media_uc_can_append_host(int32_t cnt, int32_t max_cnt);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

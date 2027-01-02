@@ -217,7 +217,11 @@ nsBrowserStatusFilter::OnProgressChange(nsIWebProgress* /*aWebProgress*/,
                                         int32_t /*aMaxSelfProgress*/,
                                         int32_t aCurTotalProgress,
                                         int32_t aMaxTotalProgress) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_sf_no_listener(mListener ? 1 : 0) != 0) {
+#else
   if (!mListener) {
+#endif
     return NS_OK;
   }
 
@@ -232,7 +236,11 @@ nsBrowserStatusFilter::OnProgressChange(nsIWebProgress* /*aWebProgress*/,
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_sf_needs_progress_update(mDelayedStatus ? 1 : 0) != 0) {
+#else
   if (!mDelayedStatus) {
+#endif
     MaybeSendProgress();
     StartDelayTimer();
   }
@@ -266,7 +274,13 @@ nsBrowserStatusFilter::OnStatusChange(nsIWebProgress* /*aWebProgress*/,
   //
   // limit frequency of calls to OnStatusChange
   //
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_sf_should_mark_dirty(mStatusIsDirty ? 1 : 0,
+                                    mCurrentStatusMsg.Equals(aMessage) ? 1 : 0) !=
+      0) {
+#else
   if (mStatusIsDirty || !mCurrentStatusMsg.Equals(aMessage)) {
+#endif
     mStatusIsDirty = true;
     mStatusMsg = aMessage;
   }
@@ -275,7 +289,11 @@ nsBrowserStatusFilter::OnStatusChange(nsIWebProgress* /*aWebProgress*/,
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_sf_needs_status_update(mDelayedProgress ? 1 : 0) != 0) {
+#else
   if (!mDelayedProgress) {
+#endif
     MaybeSendStatus();
     StartDelayTimer();
   }
@@ -319,9 +337,17 @@ nsBrowserStatusFilter::OnProgressChange64(nsIWebProgress* aWebProgress,
                                           int64_t aCurTotalProgress,
                                           int64_t aMaxTotalProgress) {
   // XXX truncates 64-bit to 32-bit
+#ifdef MOZ_FIREBLOOD_GECKO
+  return OnProgressChange(aWebProgress, aRequest,
+                          fb_media_sf_trunc_i32(aCurSelfProgress),
+                          fb_media_sf_trunc_i32(aMaxSelfProgress),
+                          fb_media_sf_trunc_i32(aCurTotalProgress),
+                          fb_media_sf_trunc_i32(aMaxTotalProgress));
+#else
   return OnProgressChange(aWebProgress, aRequest, (int32_t)aCurSelfProgress,
                           (int32_t)aMaxSelfProgress, (int32_t)aCurTotalProgress,
                           (int32_t)aMaxTotalProgress);
+#endif
 }
 
 NS_IMETHODIMP

@@ -97,7 +97,11 @@ nsresult LookupCache::WriteValue(nsIOutputStream* aOutputStream,
   uint32_t writeLength = ValueTraits<T>::Length(aValue);
   MOZ_ASSERT(writeLength <= LookupCacheV4::MAX_METADATA_VALUE_LENGTH,
              "LookupCacheV4::MAX_METADATA_VALUE_LENGTH is too small.");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_uc_is_fixed_len(ValueTraits<T>::IsFixedLength() ? 1 : 0) == 0) {
+#else
   if (!ValueTraits<T>::IsFixedLength()) {
+#endif
     // We need to write out the variable value length.
     nsresult rv = WriteValue(aOutputStream, writeLength);
     NS_ENSURE_SUCCESS(rv, rv);
@@ -108,7 +112,11 @@ nsresult LookupCache::WriteValue(nsIOutputStream* aOutputStream,
   uint32_t written;
   nsresult rv = aOutputStream->Write(valueReadPtr, writeLength, &written);
   NS_ENSURE_SUCCESS(rv, rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_media_uc_written_mismatch(written, writeLength) != 0)) {
+#else
   if (NS_WARN_IF(written != writeLength)) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -130,7 +138,12 @@ nsresult LookupCache::ReadValue(nsIInputStream* aInputStream, T& aValue) {
 
   // Sanity-check the readLength in case of disk corruption
   // (see bug 1433636).
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_uc_len_exceeds_max(
+          readLength, LookupCacheV4::MAX_METADATA_VALUE_LENGTH) != 0) {
+#else
   if (readLength > LookupCacheV4::MAX_METADATA_VALUE_LENGTH) {
+#endif
     return NS_ERROR_FILE_CORRUPTED;
   }
 
@@ -138,7 +151,11 @@ nsresult LookupCache::ReadValue(nsIInputStream* aInputStream, T& aValue) {
   uint32_t read;
   auto valueWritePtr = ValueTraits<T>::WritePtr(aValue, readLength);
   rv = aInputStream->Read(valueWritePtr, readLength, &read);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_uc_read_failed(NS_FAILED(rv) ? 1 : 0, read, readLength) != 0) {
+#else
   if (NS_FAILED(rv) || read != readLength) {
+#endif
     LOG(("Failed to read the value."));
     return NS_FAILED(rv) ? rv : NS_ERROR_FAILURE;
   }
@@ -351,9 +368,19 @@ void LookupCache::GetLookupEntitylistFragments(
     topLevelURL.EndReading(end);
     int numTopLevelURLComponents = 0;
     while (RFindInReadable("."_ns, begin, end) &&
-           numTopLevelURLComponents < MAX_HOST_COMPONENTS) {
+#ifdef MOZ_FIREBLOOD_GECKO
+           fb_media_uc_host_comp_ok(numTopLevelURLComponents,
+                                    MAX_HOST_COMPONENTS) != 0
+#else
+           numTopLevelURLComponents < MAX_HOST_COMPONENTS
+#endif
+    ) {
       // don't bother checking toplevel domains
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_uc_host_skip_tld(++numTopLevelURLComponents) != 0) {
+#else
       if (++numTopLevelURLComponents >= 2) {
+#endif
         topLevelURL.EndReading(iter);
         topLevelURLs.AppendElement(Substring(end, iter));
       }
@@ -436,7 +463,13 @@ void LookupCache::GetLookupFragments(const nsACString& aSpec,
     host.EndReading(end);
     int numHostComponents = 0;
     while (RFindInReadable("."_ns, begin, end) &&
-           numHostComponents < MAX_HOST_COMPONENTS) {
+#ifdef MOZ_FIREBLOOD_GECKO
+           fb_media_uc_can_append_host(numHostComponents,
+                                       MAX_HOST_COMPONENTS) != 0
+#else
+           numHostComponents < MAX_HOST_COMPONENTS
+#endif
+    ) {
       // don't bother checking toplevel domains
       if (++numHostComponents >= 2) {
         host.EndReading(iter);

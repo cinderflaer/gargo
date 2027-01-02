@@ -107,6 +107,20 @@ nsresult nsPrefetchNode::OpenChannel() {
     corsMode = link->GetCORSMode();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t securityFlags;
+  if (fb_media_pf_is_cors_none(static_cast<uint32_t>(corsMode),
+                               static_cast<uint32_t>(CORS_NONE)) != 0) {
+    securityFlags = nsILoadInfo::SEC_ALLOW_CROSS_ORIGIN_INHERITS_SEC_CONTEXT;
+  } else {
+    securityFlags = nsILoadInfo::SEC_REQUIRE_CORS_INHERITS_SEC_CONTEXT;
+    if (fb_media_pf_is_cors_cred(static_cast<uint32_t>(corsMode),
+                                 static_cast<uint32_t>(CORS_USE_CREDENTIALS)) !=
+        0) {
+      securityFlags |= nsILoadInfo::SEC_COOKIES_INCLUDE;
+    }
+  }
+#else
   uint32_t securityFlags;
   if (corsMode == CORS_NONE) {
     securityFlags = nsILoadInfo::SEC_ALLOW_CROSS_ORIGIN_INHERITS_SEC_CONTEXT;
@@ -116,6 +130,7 @@ nsresult nsPrefetchNode::OpenChannel() {
       securityFlags |= nsILoadInfo::SEC_COOKIES_INCLUDE;
     }
   }
+#endif
   nsresult rv = NS_NewChannelInternal(
       getter_AddRefs(mChannel), mURI, source, source->NodePrincipal(),
       nullptr,  // aTriggeringPrincipal
@@ -201,7 +216,13 @@ nsPrefetchNode::OnStartRequest(nsIRequest* aRequest) {
   // CORS check is skipped there to avoid leaking cross-origin information.
   // https://fetch.spec.whatwg.org/#concept-http-fetch
   nsCOMPtr<nsILoadInfo> loadInfo = httpChannel->LoadInfo();
+#ifdef MOZ_FIREBLOOD_GECKO
+  mShouldFireLoadEvent =
+      fb_media_pf_is_opaque(static_cast<uint32_t>(loadInfo->GetTainting()),
+                            static_cast<uint32_t>(LoadTainting::Opaque)) != 0;
+#else
   mShouldFireLoadEvent = loadInfo->GetTainting() == LoadTainting::Opaque;
+#endif
 
   // no need to prefetch http error page
   bool requestSucceeded;
@@ -234,7 +255,11 @@ nsPrefetchNode::OnStartRequest(nsIRequest* aRequest) {
     // cancel to avoid wasting bandwidth. Responses with no explicit cache
     // headers get expTime = now (non-zero) and are handled by ForceValidFor
     // in nsHttpChannel (bug 1527334).
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_pf_must_validate(expTime) != 0) {
+#else
     if (expTime == 0) {
+#endif
       LOG(("document cannot be reused from cache; canceling prefetch\n"));
       return NS_BINDING_ABORTED;
     }
@@ -272,7 +297,13 @@ nsPrefetchNode::OnStopRequest(nsIRequest* aRequest, nsresult aStatus) {
   }
 
   mService->NotifyLoadCompleted(this);
+#ifdef MOZ_FIREBLOOD_GECKO
+  mService->DispatchEvent(
+      this, fb_media_pf_should_fire_load(mShouldFireLoadEvent ? 1 : 0,
+                                         NS_SUCCEEDED(aStatus) ? 1 : 0) != 0);
+#else
   mService->DispatchEvent(this, mShouldFireLoadEvent || NS_SUCCEEDED(aStatus));
+#endif
   mService->RemoveNodeAndMaybeStartNextPrefetchURI(this);
   return NS_OK;
 }
@@ -371,9 +402,13 @@ nsresult nsPrefetchService::Init() {
   Preferences::AddWeakObserver(this, PREFETCH_PREF);
 
   mMaxParallelism = Preferences::GetInt(PARALLELISM_PREF, mMaxParallelism);
+#ifdef MOZ_FIREBLOOD_GECKO
+  mMaxParallelism = fb_media_pf_clamp_parallelism(mMaxParallelism);
+#else
   if (mMaxParallelism < 1) {
     mMaxParallelism = 1;
   }
+#endif
   Preferences::AddWeakObserver(this, PARALLELISM_PREF);
 
   mAggressive = Preferences::GetBool(AGGRESSIVE_PREF, false);
@@ -400,13 +435,23 @@ void nsPrefetchService::RemoveNodeAndMaybeStartNextPrefetchURI(
     mCurrentNodes.RemoveElement(aFinished);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_pf_can_process_next(mStopCount, mAggressive ? 1 : 0) != 0) {
+#else
   if (!mStopCount || mAggressive) {
+#endif
     ProcessNextPrefetchURI();
   }
 }
 
 void nsPrefetchService::ProcessNextPrefetchURI() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_pf_at_parallel_limit(static_cast<uint64_t>(mCurrentNodes.Length()),
+                                    static_cast<uint32_t>(mMaxParallelism)) !=
+      0) {
+#else
   if (mCurrentNodes.Length() >= static_cast<uint32_t>(mMaxParallelism)) {
+#endif
     // We already have enough prefetches going on, so hold off
     // for now.
     return;
