@@ -5,6 +5,10 @@
 
 #include "nsShmImage.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #ifdef MOZ_HAVE_SHMIMAGE
 #  include <dlfcn.h>
 #  include <errno.h>
@@ -63,9 +67,15 @@ bool nsShmImage::CreateShmSegment() {
   return false;
 #  endif
   mShmId = shmget(IPC_PRIVATE, size, IPC_CREAT | 0600);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_shmimg_id_invalid(mShmId)) {
+    return false;
+  }
+#else
   if (mShmId == -1) {
     return false;
   }
+#endif
   mShmAddr = (uint8_t*)shmat(mShmId, nullptr, 0);
   mShmSeg = xcb_generate_id(mConnection);
 
@@ -171,10 +181,14 @@ bool nsShmImage::CreateImage(const IntSize& aSize) {
   // Round up stride to the display's scanline pad (in bits) as XShm expects.
   int scanlinePad = _XGetScanlinePad(mDisplay, mDepth);
   int bitsPerPixel = _XGetBitsPerPixel(mDisplay, mDepth);
+#ifdef MOZ_FIREBLOOD_GECKO
+  mStride = fb_widget_shmimg_stride_bytes(bitsPerPixel, aSize.width, scanlinePad);
+#else
   int bitsPerLine =
       ((bitsPerPixel * aSize.width + scanlinePad - 1) / scanlinePad) *
       scanlinePad;
   mStride = bitsPerLine / 8;
+#endif
 
   if (!CreateShmSegment()) {
     DestroyImage();
@@ -234,7 +248,11 @@ void nsShmImage::DestroyImage() {
 // Typically X clients would wait for a XShmCompletionEvent to be received,
 // but this works as it's sent immediately after the request is sent.
 void nsShmImage::WaitIfPendingReply() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_shmimg_pending_reply(mRequestPending ? 1u : 0u)) {
+#else
   if (mRequestPending) {
+#endif
     xcb_get_input_focus_reply_t* reply =
         xcb_get_input_focus_reply(mConnection, mSyncRequest, nullptr);
     free(reply);
@@ -254,7 +272,12 @@ already_AddRefed<DrawTarget> nsShmImage::CreateDrawTarget(
   // reallocations.
   IntRect bounds = aRegion.GetBounds().ToUnknownRect();
   IntSize size(bounds.XMost(), bounds.YMost());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_shmimg_needs_grow(size.width, size.height, mSize.width,
+                                  mSize.height)) {
+#else
   if (size.width > mSize.width || size.height > mSize.height) {
+#endif
     DestroyImage();
     if (!CreateImage(size)) {
       return nullptr;
@@ -278,7 +301,11 @@ void nsShmImage::Put(const mozilla::LayoutDeviceIntRegion& aRegion) {
     xrects.AppendElement(xrect);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_shmimg_has_gc(mGC ? 1u : 0u)) {
+#else
   if (!mGC) {
+#endif
     mGC = xcb_generate_id(mConnection);
     xcb_create_gc(mConnection, mGC, mWindow, 0, nullptr);
   }
@@ -286,7 +313,11 @@ void nsShmImage::Put(const mozilla::LayoutDeviceIntRegion& aRegion) {
   xcb_set_clip_rectangles(mConnection, XCB_CLIP_ORDERING_YX_BANDED, mGC, 0, 0,
                           xrects.Length(), xrects.Elements());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_shmimg_has_pixmap(mPixmap != XCB_NONE ? 1u : 0u)) {
+#else
   if (mPixmap != XCB_NONE) {
+#endif
     xcb_copy_area(mConnection, mPixmap, mWindow, mGC, 0, 0, 0, 0, mSize.width,
                   mSize.height);
   } else {

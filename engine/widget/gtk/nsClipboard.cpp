@@ -4,6 +4,10 @@
 
 #include "nsClipboard.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "nsArrayUtils.h"
 #include "nsComponentManagerUtils.h"
 #if defined(MOZ_X11)
@@ -110,13 +114,23 @@ void ClipboardTargets::Set(ClipboardTargets aTargets) {
 }
 
 bool ClipboardTargets::Contains(GdkAtom aTarget) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_gtkclip_contains_target(mTargets.Contains(aTarget) ? 1u
+                                                                      : 0u) !=
+         0u;
+#else
   return mTargets.Contains(aTarget);
+#endif
 }
 
 void ClipboardData::SetData(Span<const uint8_t> aData) {
   mData = nullptr;
   mLength = aData.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_gtkclip_has_len(static_cast<uint64_t>(mLength))) {
+#else
   if (mLength) {
+#endif
     mData.reset(reinterpret_cast<char*>(g_malloc(sizeof(char) * mLength)));
     memcpy(mData.get(), aData.data(), sizeof(char) * mLength);
   }
@@ -125,7 +139,11 @@ void ClipboardData::SetData(Span<const uint8_t> aData) {
 void ClipboardData::SetText(Span<const char> aData) {
   mData = nullptr;
   mLength = aData.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_gtkclip_has_text_len(static_cast<uint64_t>(mLength))) {
+#else
   if (mLength) {
+#endif
     mData.reset(
         reinterpret_cast<char*>(g_malloc(sizeof(char) * (mLength + 1))));
     memcpy(mData.get(), aData.data(), sizeof(char) * mLength);
@@ -147,15 +165,27 @@ ClipboardTargets ClipboardData::ExtractTargets() {
 }
 
 GdkAtom mozilla::GetSelectionAtom(int32_t aWhichClipboard) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_gtkclip_is_global(aWhichClipboard,
+                                  nsIClipboard::kGlobalClipboard)) {
+    return GDK_SELECTION_CLIPBOARD;
+  }
+#else
   if (aWhichClipboard == nsIClipboard::kGlobalClipboard)
     return GDK_SELECTION_CLIPBOARD;
+#endif
 
   return GDK_SELECTION_PRIMARY;
 }
 
 Maybe<nsIClipboard::ClipboardType> mozilla::GetGeckoClipboardType(
     GtkClipboard* aGtkClipboard) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_gtkclip_is_primary(
+          aGtkClipboard == gtk_clipboard_get(GDK_SELECTION_PRIMARY) ? 1u : 0u)) {
+#else
   if (aGtkClipboard == gtk_clipboard_get(GDK_SELECTION_PRIMARY)) {
+#endif
     return Some(nsClipboard::kSelectionClipboard);
   }
   if (aGtkClipboard == gtk_clipboard_get(GDK_SELECTION_CLIPBOARD)) {

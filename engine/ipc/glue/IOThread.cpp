@@ -6,6 +6,10 @@
 #include "mozilla/ipc/NodeController.h"
 #include "mozilla/Preferences.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #if defined(XP_WIN)
 #  include <objbase.h>
 #endif
@@ -39,7 +43,11 @@ IOThread::~IOThread() {
 }
 
 void IOThread::Startup() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_iothread_is_parent(XRE_IsParentProcess() ? 1u : 0u)) {
+#else
   if (XRE_IsParentProcess()) {
+#endif
     // Destroyed in IOThread::Shutdown
     auto* thread = new IOThreadParent();
     MOZ_RELEASE_ASSERT(thread == sSingleton);
@@ -48,7 +56,11 @@ void IOThread::Startup() {
 }
 
 void IOThread::Shutdown() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_iothread_is_parent(XRE_IsParentProcess() ? 1u : 0u)) {
+#else
   if (XRE_IsParentProcess()) {
+#endif
     delete static_cast<IOThreadParent*>(sSingleton);
     MOZ_ASSERT(!sSingleton);
   }
@@ -58,8 +70,16 @@ void IOThread::StartThread() {
   // Failure to create the IPC I/O thread is unrecoverable.
   // NOTE: This will block if successful for the `Init()` virtual method to have
   // been run.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_iothread_start_ok(
+          StartWithOptions(
+              base::Thread::Options{MessageLoop::TYPE_IO, /* stack size */ 0})
+              ? 1u
+              : 0u)) {
+#else
   if (!StartWithOptions(
           base::Thread::Options{MessageLoop::TYPE_IO, /* stack size */ 0})) {
+#endif
     MOZ_CRASH("Failed to create IPC I/O Thread");
   }
 }

@@ -7,6 +7,10 @@
 #include "nsThreadUtils.h"
 #include "prlink.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 namespace mozilla::widget {
 
 #define FUNC(name, type, params) \
@@ -29,9 +33,15 @@ static bool sLibPresent;
 
 /* static */ bool DBusMenuFunctions::Init() {
   MOZ_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dbusmenu_is_init(sInitialized ? 1u : 0u)) {
+    return sLibPresent;
+  }
+#else
   if (sInitialized) {
     return sLibPresent;
   }
+#endif
   sInitialized = true;
 #define FUNC(name, type, params) \
   {#name, (DBusMenuFunc*)&DBusMenuFunctions::s_##name},

@@ -11,6 +11,10 @@
 #include "nsDragService.h"
 #include "nsWindow.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 using namespace mozilla::widget;
 
@@ -50,7 +54,11 @@ NS_IMETHODIMP
 nsDragSessionGtk::UpdateDragEffect() {
   LOGDRAGSERVICE(
       "nsDragSessionGtk::UpdateDragEffect() from e10s child process");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_draggtk_has_remote_ctx(mTargetDragContextForRemote ? 1u : 0u)) {
+#else
   if (mTargetDragContextForRemote) {
+#endif
     ReplyToDragMotion(mTargetDragContextForRemote, mRecentTask->mTime);
     mTargetDragContextForRemote = nullptr;
   }
@@ -59,14 +67,22 @@ nsDragSessionGtk::UpdateDragEffect() {
 
 void nsDragSessionGtk::UpdateDragAction() {
   DragTaskGtk* task = static_cast<DragTaskGtk*>(mRecentTask.get());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_draggtk_has_task_ctx(task->mDragContext ? 1u : 0u)) {
+#else
   if (task->mDragContext) {
+#endif
     UpdateDragAction(task->mDragContext);
   }
 }
 
 void nsDragSessionGtk::ReplyToDragMotion() {
   DragTaskGtk* task = static_cast<DragTaskGtk*>(mRecentTask.get());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_draggtk_has_task_ctx(task->mDragContext ? 1u : 0u)) {
+#else
   if (task->mDragContext) {
+#endif
     ReplyToDragMotion(task->mDragContext, task->mTime);
   }
 }
@@ -102,7 +118,13 @@ void nsDragSessionGtk::ReplyToDragMotion(GdkDragContext* aDragContext,
   // gdk_drag_status() and gdk_drag_context_get_selected_action().
   // Always prefer MOVE; user modifiers (CTRL) are handled by the
   // compositor and reflected in gdk_drag_context_get_selected_action().
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_draggtk_wayland_copy_to_move(
+          widget::GdkIsWaylandDisplay() ? 1u : 0u,
+          action == GDK_ACTION_COPY ? 1u : 0u)) {
+#else
   if (widget::GdkIsWaylandDisplay() && action == GDK_ACTION_COPY) {
+#endif
     LOGDRAGSERVICE("  Wayland: switch copy to move");
     action = GDK_ACTION_MOVE;
   }
@@ -123,7 +145,11 @@ void nsDragSessionGtk::UpdateDragAction(GdkDragContext* aDragContext) {
   LOGDRAGSERVICE("nsDragSession::UpdateDragAction(%p)", aDragContext);
 
   GdkDragAction gdkAction = GDK_ACTION_DEFAULT;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_draggtk_has_ctx(aDragContext ? 1u : 0u)) {
+#else
   if (aDragContext) {
+#endif
     gdkAction = gdk_drag_context_get_actions(aDragContext);
     LOGDRAGSERVICE("  gdk_drag_context_get_actions() returns 0x%X", gdkAction);
 
@@ -140,7 +166,11 @@ void nsDragSessionGtk::UpdateDragAction(GdkDragContext* aDragContext) {
           gdk_drag_context_get_selected_action(aDragContext);
       LOGDRAGSERVICE("  gdk_drag_context_get_selected_action() returns 0x%X",
                      gdkActionSelected);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_draggtk_has_sel_action(gdkActionSelected ? 1u : 0u)) {
+#else
       if (gdkActionSelected) {
+#endif
         gdkAction = gdkActionSelected;
       }
     }

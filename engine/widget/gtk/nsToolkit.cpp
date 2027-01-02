@@ -5,6 +5,10 @@
 #include "nsGTKToolkit.h"
 #include "nscore.h"  // needed for 'nullptr'
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 nsGTKToolkit* nsGTKToolkit::gToolkit = nullptr;
 
 //-------------------------------------------------------------------------------
@@ -13,9 +17,15 @@ nsGTKToolkit* nsGTKToolkit::gToolkit = nullptr;
 //-------------------------------------------------------------------------------
 // static
 nsGTKToolkit* nsGTKToolkit::GetToolkit() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_gtktoolkit_need_create(gToolkit ? 1u : 0u)) {
+    gToolkit = new nsGTKToolkit();
+  }
+#else
   if (!gToolkit) {
     gToolkit = new nsGTKToolkit();
   }
+#endif
 
   return gToolkit;
 }

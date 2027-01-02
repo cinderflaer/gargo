@@ -29,6 +29,10 @@
 #include "nsStringStream.h"
 #include "nsWindow.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 using namespace mozilla::widget;
 using namespace mozilla::gfx;
@@ -89,14 +93,26 @@ GdkAtom nsDragSession::sUTF8STRINGMimeAtom;
 GdkAtom nsDragSession::sSTRINGMimeAtom;
 
 static nsString UTF8ToNewString(const char* aUTF8, uint32_t aUTF8DataLen = 0) {
-  nsDependentCSubstring utf8(aUTF8,
-                             aUTF8DataLen ? aUTF8DataLen : strlen(aUTF8));
+  nsDependentCSubstring utf8(
+      aUTF8,
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_widget_gtkdrag_has_len(aUTF8DataLen) ? aUTF8DataLen : strlen(aUTF8)
+#else
+      aUTF8DataLen ? aUTF8DataLen : strlen(aUTF8)
+#endif
+  );
   nsString ret;
   uint32_t convertedTextLen = 0;
   char16_t* convertedText = UTF8ToNewUnicode(utf8, &convertedTextLen);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_gtkdrag_has_converted(convertedText ? 1u : 0u)) {
+    return ret;
+  }
+#else
   if (!convertedText) {
     return ret;
   }
+#endif
   convertedTextLen *= 2;
 
   // Strip CRLF which might be present in the string.
@@ -112,6 +128,18 @@ static bool GetFileFromUri(const nsCString& aUri, nsCOMPtr<nsIFile>& aFile) {
   nsresult rv;
   nsCOMPtr<nsIIOService> ioService = do_GetIOService(&rv);
   nsCOMPtr<nsIURI> fileURI;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool uriOk = NS_SUCCEEDED(
+      ioService->NewURI(aUri, nullptr, nullptr, getter_AddRefs(fileURI)));
+  nsCOMPtr<nsIFileURL> fileURL =
+      uriOk ? do_QueryInterface(fileURI, &rv) : nullptr;
+  const bool qiOk = uriOk && NS_SUCCEEDED(rv);
+  const bool getOk = qiOk && NS_SUCCEEDED(fileURL->GetFile(getter_AddRefs(aFile)));
+  if (fb_widget_gtkdrag_file_uri_ok(uriOk ? 1u : 0u, qiOk ? 1u : 0u,
+                                    getOk ? 1u : 0u)) {
+    return true;
+  }
+#else
   if (NS_SUCCEEDED(
           ioService->NewURI(aUri, nullptr, nullptr, getter_AddRefs(fileURI)))) {
     nsCOMPtr<nsIFileURL> fileURL = do_QueryInterface(fileURI, &rv);
@@ -121,6 +149,7 @@ static bool GetFileFromUri(const nsCString& aUri, nsCOMPtr<nsIFile>& aFile) {
       }
     }
   }
+#endif
 
   LOGDRAGSTATIC("GetFileFromUri() failed");
   return false;
@@ -145,12 +174,21 @@ bool DragData::IsTextFlavor() const {
 
 bool DragData::IsURIFlavor() const {
   // We support x-moz-url URL MIME type only
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_gtkdrag_is_url_flavor(
+             mDataFlavor == nsDragSession::sURLMimeAtom ? 1u : 0u) != 0u;
+#else
   return mDataFlavor == nsDragSession::sURLMimeAtom;
+#endif
 }
 
 int DragData::GetURIsNum() const {
   int urlNum = 1;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_gtkdrag_has_drag_uris(mDragUris ? 1u : 0u)) {
+#else
   if (mDragUris) {
+#endif
     urlNum = g_strv_length(mDragUris.get());
   } else if (IsURIFlavor()) {
     urlNum = mUris.Length();

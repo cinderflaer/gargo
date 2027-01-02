@@ -34,6 +34,10 @@
 
 #include <algorithm>
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace ipc {
 
@@ -50,9 +54,15 @@ ForkServer::ForkServer(int* aArgc, char*** aArgv) : mArgc(aArgc), mArgv(aArgv) {
   SetThisProcessName("forkserver");
 
   Maybe<UniqueFileHandle> ipcHandle = geckoargs::sIPCHandle.Get(*aArgc, *aArgv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_forksrv_has_ipc_handle(ipcHandle ? 1u : 0u)) {
+    MOZ_CRASH("forkserver missing ipcHandle argument");
+  }
+#else
   if (!ipcHandle) {
     MOZ_CRASH("forkserver missing ipcHandle argument");
   }
+#endif
 
   // Hold our IPC FD while our MiniTransceiver is alive.
   mIpcFd = ipcHandle.extract();
@@ -60,7 +70,11 @@ ForkServer::ForkServer(int* aArgc, char*** aArgv) : mArgc(aArgc), mArgv(aArgv) {
                                              DataBufferClear::AfterReceiving);
 
   auto signalPipe = geckoargs::sSignalPipe.Get(*aArgc, *aArgv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_forksrv_has_sig_pipe(signalPipe ? 1u : 0u)) {
+#else
   if (signalPipe) {
+#endif
     gSignalPipe = signalPipe->release();
     signal(SIGCHLD, HandleSigChld);
   } else {
@@ -91,9 +105,15 @@ static void ForkServerPreload(int& aArgc, char** aArgv) {
 bool ForkServer::HandleMessages() {
   while (true) {
     UniquePtr<IPC::Message> msg;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_widget_forksrv_recv_ok(mTcver->Recv(msg) ? 1u : 0u)) {
+      break;
+    }
+#else
     if (!mTcver->Recv(msg)) {
       break;
     }
+#endif
 
     switch (msg->type()) {
       case Msg_ForkNewSubprocess__ID:
@@ -117,7 +137,11 @@ bool ForkServer::HandleMessages() {
 template <class P>
 static void ReadParamInfallible(IPC::MessageReader* aReader, P* aResult,
                                 const char* aCrashMessage) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_forksrv_read_ok(IPC::ReadParam(aReader, aResult) ? 1u : 0u)) {
+#else
   if (!IPC::ReadParam(aReader, aResult)) {
+#endif
     MOZ_CRASH_UNSAFE(aCrashMessage);
   }
 }
@@ -153,7 +177,12 @@ static bool ParseForkNewSubprocess(IPC::Message& aMsg,
 static bool ParseSubprocessExecInfo(IPC::Message& aMsg,
                                     geckoargs::ChildProcessArgs* aArgs,
                                     base::environment_map* aEnv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_forksrv_is_exec_msg(
+          aMsg.type() == Msg_SubprocessExecInfo__ID ? 1u : 0u)) {
+#else
   if (aMsg.type() != Msg_SubprocessExecInfo__ID) {
+#endif
     MOZ_LOG(gForkServiceLog, LogLevel::Verbose,
             ("unknown message type %d (!= %d)\n", aMsg.type(),
              Msg_SubprocessExecInfo__ID));

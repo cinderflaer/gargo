@@ -17930,6 +17930,78 @@ uint8_t fb_widget_forksvc_send_ok(
 uint8_t fb_widget_forksvc_exec_send_ok(
     uint8_t ok);
 
+/* Wave 34: nsToolkit, DBusMenu, IOThread, ForkServer, nsShmImage,
+ * nsDragService, nsDragServiceGtk & nsClipboard. */
+uint8_t fb_widget_gtktoolkit_need_create(
+    uint8_t has_ptr);
+uint8_t fb_widget_dbusmenu_is_init(
+    uint8_t is_init);
+uint8_t fb_widget_iothread_is_parent(
+    uint8_t is_parent);
+uint8_t fb_widget_iothread_start_ok(
+    uint8_t ok);
+uint8_t fb_widget_forksrv_has_ipc_handle(
+    uint8_t has_handle);
+uint8_t fb_widget_forksrv_has_sig_pipe(
+    uint8_t has_pipe);
+uint8_t fb_widget_forksrv_recv_ok(
+    uint8_t ok);
+uint8_t fb_widget_forksrv_read_ok(
+    uint8_t ok);
+uint8_t fb_widget_forksrv_is_exec_msg(
+    uint8_t same_type);
+uint8_t fb_widget_shmimg_id_invalid(
+    int32_t shm_id);
+int32_t fb_widget_shmimg_stride_bytes(
+    int32_t bpp,
+    int32_t width,
+    int32_t pad);
+uint8_t fb_widget_shmimg_needs_grow(
+    int32_t req_w,
+    int32_t req_h,
+    int32_t cur_w,
+    int32_t cur_h);
+uint8_t fb_widget_shmimg_has_gc(
+    uint8_t has_gc);
+uint8_t fb_widget_shmimg_has_pixmap(
+    uint8_t has_pixmap);
+uint8_t fb_widget_shmimg_pending_reply(
+    uint8_t pending);
+uint8_t fb_widget_gtkdrag_has_len(
+    uint32_t len);
+uint8_t fb_widget_gtkdrag_has_converted(
+    uint8_t has_ptr);
+uint8_t fb_widget_gtkdrag_has_drag_uris(
+    uint8_t has_uris);
+uint8_t fb_widget_gtkdrag_is_url_flavor(
+    uint8_t is_url);
+uint8_t fb_widget_gtkdrag_file_uri_ok(
+    uint8_t uri_ok,
+    uint8_t qi_ok,
+    uint8_t get_ok);
+uint8_t fb_widget_draggtk_has_remote_ctx(
+    uint8_t has_ctx);
+uint8_t fb_widget_draggtk_has_task_ctx(
+    uint8_t has_ctx);
+uint8_t fb_widget_draggtk_wayland_copy_to_move(
+    uint8_t is_wayland,
+    uint8_t is_copy);
+uint8_t fb_widget_draggtk_has_ctx(
+    uint8_t has_ctx);
+uint8_t fb_widget_draggtk_has_sel_action(
+    uint8_t has_sel);
+uint8_t fb_widget_gtkclip_has_len(
+    uint64_t len);
+uint8_t fb_widget_gtkclip_is_global(
+    int32_t which,
+    int32_t global_val);
+uint8_t fb_widget_gtkclip_is_primary(
+    uint8_t eq_primary);
+uint8_t fb_widget_gtkclip_has_text_len(
+    uint64_t len);
+uint8_t fb_widget_gtkclip_contains_target(
+    uint8_t found);
+
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(
     const uint8_t *host_ptr,
