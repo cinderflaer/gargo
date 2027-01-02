@@ -5,6 +5,9 @@
 #include "nsScriptableInputStream.h"
 
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 NS_IMPL_ISUPPORTS(nsScriptableInputStream, nsIScriptableInputStream)
 
@@ -50,8 +53,12 @@ nsScriptableInputStream::Read(uint32_t aCount, char** aResult) {
   }
 
   // bug716556 - Ensure count+1 doesn't overflow
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t count = fb_xpcom_scriptable_read_count(count64, aCount);
+#else
   uint32_t count =
       XPCOM_MIN((uint32_t)XPCOM_MIN<uint64_t>(count64, aCount), UINT32_MAX - 1);
+#endif
   buffer = (char*)malloc(count + 1);  // make room for '\0'
   if (!buffer) {
     return NS_ERROR_OUT_OF_MEMORY;

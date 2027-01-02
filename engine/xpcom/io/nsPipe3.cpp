@@ -26,6 +26,9 @@
 #include "nsStreamUtils.h"
 #include "nsString.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -1148,6 +1151,9 @@ uint32_t nsPipe::GetBufferSegmentCount(
   // in some cases.  For example, when the first write segment has not
   // been allocated yet mWriteSegment is negative.  In these cases
   // the stream is effectively using zero segments.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_pipe_buf_seg_count(mWriteSegment, aReadState.mSegment);
+#else
   if (mWriteSegment < aReadState.mSegment) {
     return 0;
   }
@@ -1159,6 +1165,7 @@ uint32_t nsPipe::GetBufferSegmentCount(
   // since a single segment is being used when the write and read
   // segment indices are the same.
   return 1 + mWriteSegment - aReadState.mSegment;
+#endif
 }
 
 bool nsPipe::IsAdvanceBufferFull(const ReentrantMonitorAutoEnter& ev) const {
@@ -1167,10 +1174,17 @@ bool nsPipe::IsAdvanceBufferFull(const ReentrantMonitorAutoEnter& ev) const {
   // to convert from a index to a count.
   MOZ_DIAGNOSTIC_ASSERT(mWriteSegment >= -1);
   MOZ_DIAGNOSTIC_ASSERT(mWriteSegment < INT32_MAX);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_pipe_is_below_limit(mWriteSegment,
+                                   mMaxAdvanceBufferSegmentCount)) {
+    return false;
+  }
+#else
   uint32_t totalWriteSegments = mWriteSegment + 1;
   if (totalWriteSegments < mMaxAdvanceBufferSegmentCount) {
     return false;
   }
+#endif
 
   // Otherwise we must inspect all of our reader streams.  We need
   // to determine the buffer depth of the fastest reader.

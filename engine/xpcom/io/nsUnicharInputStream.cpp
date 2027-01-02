@@ -12,6 +12,9 @@
 #include "nsStreamUtils.h"
 #include "nsString.h"
 #include "nsTArray.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #if defined(XP_WIN)
 #  include <io.h>
 #else
@@ -39,6 +42,16 @@ class StringUnicharInputStream final : public nsIUnicharInputStream {
 NS_IMETHODIMP
 StringUnicharInputStream::Read(char16_t* aBuf, uint32_t aCount,
                                uint32_t* aReadCount) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t amount = fb_xpcom_unichar_read_amt(mLen, mPos, aCount);
+  if (amount == 0 && mPos >= mLen) {
+    *aReadCount = 0;
+    return NS_OK;
+  }
+  nsAString::const_iterator iter;
+  mString.BeginReading(iter);
+  const char16_t* us = iter.get();
+#else
   if (mPos >= mLen) {
     *aReadCount = 0;
     return NS_OK;
@@ -50,6 +63,7 @@ StringUnicharInputStream::Read(char16_t* aBuf, uint32_t aCount,
   if (amount > aCount) {
     amount = aCount;
   }
+#endif
   memcpy(aBuf, us + mPos, sizeof(char16_t) * amount);
   mPos += amount;
   *aReadCount = amount;
@@ -91,6 +105,13 @@ StringUnicharInputStream::ReadSegments(nsWriteUnicharSegmentFun aWriter,
 NS_IMETHODIMP
 StringUnicharInputStream::ReadString(uint32_t aCount, nsAString& aString,
                                      uint32_t* aReadCount) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t amount = fb_xpcom_unichar_read_amt(mLen, mPos, aCount);
+  if (amount == 0 && mPos >= mLen) {
+    *aReadCount = 0;
+    return NS_OK;
+  }
+#else
   if (mPos >= mLen) {
     *aReadCount = 0;
     return NS_OK;
@@ -99,6 +120,7 @@ StringUnicharInputStream::ReadString(uint32_t aCount, nsAString& aString,
   if (amount > aCount) {
     amount = aCount;
   }
+#endif
   aString = Substring(mString, mPos, amount);
   mPos += amount;
   *aReadCount = amount;

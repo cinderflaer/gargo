@@ -7,6 +7,9 @@
 #include "nsNetCID.h"
 #include "nsServiceManagerUtils.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 static constexpr uint32_t kSegmentedBufferFreeOMTThreshold = 128;
 
@@ -28,12 +31,22 @@ char* nsSegmentedBuffer::AppendNewSegment(
   }
 
   if (IsFull()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t fbBytes =
+        fb_xpcom_segbuf_grow_bytes(mSegmentArrayCount, sizeof(char*));
+    if (fbBytes == 0) {
+      return nullptr;
+    }
+    mozilla::CheckedInt<uint32_t> newArraySize = mSegmentArrayCount * 2;
+    mozilla::CheckedInt<uint32_t> bytes = fbBytes;
+#else
     mozilla::CheckedInt<uint32_t> newArraySize =
         mozilla::CheckedInt<uint32_t>(mSegmentArrayCount) * 2;
     mozilla::CheckedInt<uint32_t> bytes = newArraySize * sizeof(char*);
     if (!bytes.isValid()) {
       return nullptr;
     }
+#endif
 
     mSegmentArray = (char**)moz_xrealloc(mSegmentArray, bytes.value());
     // copy wrapped content to new extension

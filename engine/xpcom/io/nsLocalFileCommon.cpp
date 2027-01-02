@@ -15,6 +15,9 @@
 #include "nsReadableUtils.h"
 #include "nsString.h"
 #include "nsUTF8Utils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef XP_WIN
 #  include <string.h>
@@ -265,12 +268,17 @@ nsLocalFile::CreateUnique(uint32_t aType, uint32_t aAttributes) {
   // A negative number means it's already over the limit so we need to trim
   // characters from the root to make room.
   if (pathHeadroom < 0 || leafHeadroom < 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t maxRootLength = fb_xpcom_unique_max_root_len(
+        static_cast<int32_t>(rootName.Length()), pathHeadroom, leafHeadroom);
+#else
     int32_t maxRootPerPathLimit =
         static_cast<int32_t>(rootName.Length()) + pathHeadroom;
     int32_t maxRootPerLeafLimit =
         static_cast<int32_t>(rootName.Length()) + leafHeadroom;
 
     int32_t maxRootLength = std::min(maxRootPerPathLimit, maxRootPerLeafLimit);
+#endif
 
     // We cannot create an item inside a directory whose name is too long.
     // Also, ensure that at least one character remains after we truncate

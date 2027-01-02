@@ -15,6 +15,9 @@
 #include "nsCRT.h"
 #include "nsParser.h"
 #include "nsCharsetSource.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 nsReadEndCondition::nsReadEndCondition(const char16_t* aTerminateChars)
     : mChars(aTerminateChars),
@@ -27,6 +30,10 @@ nsReadEndCondition::nsReadEndCondition(const char16_t* aTerminateChars)
   // bits set.
 
   // Calculate filter
+#ifdef MOZ_FIREBLOOD_GECKO
+  mFilter = static_cast<char16_t>(fb_xpcom_scanner_end_filter(
+      reinterpret_cast<const uint16_t*>(aTerminateChars)));
+#else
   const char16_t* current = aTerminateChars;
   char16_t terminalChar = *current;
   while (terminalChar) {
@@ -34,6 +41,7 @@ nsReadEndCondition::nsReadEndCondition(const char16_t* aTerminateChars)
     ++current;
     terminalChar = *current;
   }
+#endif
 }
 
 /**

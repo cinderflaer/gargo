@@ -17,6 +17,9 @@
 #include "mozilla/Preferences.h"
 #include "mozilla/Services.h"
 #include "nsIObserverService.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::intl;
 
@@ -456,6 +459,10 @@ OSPreferences::GetRegionalPrefsLocales(nsTArray<nsCString>& aRetVal) {
 
 static OSPreferences::DateTimeFormatStyle ToDateTimeFormatStyle(
     int32_t aTimeFormat) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<OSPreferences::DateTimeFormatStyle>(
+      fb_xpcom_os_pref_style(aTimeFormat));
+#else
   switch (aTimeFormat) {
     // See mozIOSPreferences.idl for the integer values here.
     case 0:
@@ -470,6 +477,7 @@ static OSPreferences::DateTimeFormatStyle ToDateTimeFormatStyle(
       return OSPreferences::DateTimeFormatStyle::Full;
   }
   return OSPreferences::DateTimeFormatStyle::Invalid;
+#endif
 }
 
 NS_IMETHODIMP
@@ -544,6 +552,16 @@ void OSPreferences::OverrideSkeletonHourCycle(bool aIs24Hour,
       return;
     }
     for (int32_t i = 0; i < int32_t(aSkeleton.Length()); ++i) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      const uint8_t mapped =
+          fb_xpcom_skeleton_hc_map(1u, static_cast<uint8_t>(aSkeleton[i]));
+      if (mapped == 0u) {
+        aSkeleton.Cut(i, 1);
+        --i;
+      } else if (mapped != static_cast<uint8_t>(aSkeleton[i])) {
+        aSkeleton.SetCharAt(static_cast<char>(mapped), i);
+      }
+#else
       switch (aSkeleton[i]) {
         case 'a':
           aSkeleton.Cut(i, 1);
@@ -556,6 +574,7 @@ void OSPreferences::OverrideSkeletonHourCycle(bool aIs24Hour,
           aSkeleton.SetCharAt('k', i);
           break;
       }
+#endif
     }
   } else {
     // If skeleton contains 'H' or 'k', replace with 'h' or 'K' respectively,
@@ -565,6 +584,17 @@ void OSPreferences::OverrideSkeletonHourCycle(bool aIs24Hour,
     }
     bool foundA = false;
     for (size_t i = 0; i < aSkeleton.Length(); ++i) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      const uint8_t cur = static_cast<uint8_t>(aSkeleton[i]);
+      if (cur == 'a') {
+        foundA = true;
+      } else {
+        const uint8_t mapped = fb_xpcom_skeleton_hc_map(0u, cur);
+        if (mapped != cur) {
+          aSkeleton.SetCharAt(static_cast<char>(mapped), i);
+        }
+      }
+#else
       switch (aSkeleton[i]) {
         case 'a':
           foundA = true;
@@ -576,6 +606,7 @@ void OSPreferences::OverrideSkeletonHourCycle(bool aIs24Hour,
           aSkeleton.SetCharAt('K', i);
           break;
       }
+#endif
     }
     if (!foundA) {
       aSkeleton.Append(char16_t('a'));

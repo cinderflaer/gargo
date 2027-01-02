@@ -18,6 +18,9 @@
 #include "prenv.h"
 #include "prerr.h"
 #include "prerror.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef ANDROID
 #  include <android/log.h>
@@ -249,6 +252,14 @@ static nsAssertBehavior GetAssertBehavior() {
   if (!assertString || !*assertString) {
     return gAssertBehavior;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint8_t fbBeh = fb_xpcom_assert_behavior(
+      reinterpret_cast<const uint8_t*>(assertString),
+      static_cast<uint64_t>(strlen(assertString)));
+  if (fbBeh != 0) {
+    return gAssertBehavior = static_cast<nsAssertBehavior>(fbBeh);
+  }
+#else
   if (!strcmp(assertString, "warn")) {
     return gAssertBehavior = NS_ASSERT_WARN;
   }
@@ -267,6 +278,7 @@ static nsAssertBehavior GetAssertBehavior() {
   if (!strcmp(assertString, "stack-and-abort")) {
     return gAssertBehavior = NS_ASSERT_STACK_AND_ABORT;
   }
+#endif
 
   fprintf(stderr, "Unrecognized value of XPCOM_DEBUG_BREAK\n");
   return gAssertBehavior;
@@ -282,6 +294,13 @@ struct FixedBuffer final : public mozilla::PrintfTarget {
 };
 
 bool FixedBuffer::append(const char* aBuf, size_t aLen) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  aLen = fb_xpcom_debug_fixedbuf_len(curlen, static_cast<uint64_t>(aLen),
+                                     static_cast<uint32_t>(sizeof(buffer)));
+  if (!aLen) {
+    return true;
+  }
+#else
   if (!aLen) {
     return true;
   }
@@ -289,6 +308,7 @@ bool FixedBuffer::append(const char* aBuf, size_t aLen) {
   if (curlen + aLen >= sizeof(buffer)) {
     aLen = sizeof(buffer) - curlen - 1;
   }
+#endif
 
   if (aLen) {
     memcpy(buffer + curlen, aBuf, aLen);

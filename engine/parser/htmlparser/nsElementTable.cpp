@@ -6,7 +6,11 @@
 
 #include "mozilla/dom/NodeInfo.h"
 #include "nsINode.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
+#if defined(DEBUG) || !defined(MOZ_FIREBLOOD_GECKO)
 struct HTMLElement {
 #ifdef DEBUG
   nsHTMLTag mTagID;
@@ -188,13 +192,22 @@ static const HTMLElement gHTMLElements[] = {
 
 #undef ELEM
 #undef ____
+#endif
 
 bool nsHTMLElement::IsContainer(nsHTMLTag aId) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_html_elem_is_container(static_cast<uint32_t>(aId)) != 0;
+#else
   return gHTMLElements[aId].mIsContainer;
+#endif
 }
 
 bool nsHTMLElement::IsBlock(nsHTMLTag aId) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_html_elem_is_block(static_cast<uint32_t>(aId)) != 0;
+#else
   return gHTMLElements[aId].mIsBlock;
+#endif
 }
 
 bool nsHTMLElement::IsNonContainer(const nsINode& aNode) {

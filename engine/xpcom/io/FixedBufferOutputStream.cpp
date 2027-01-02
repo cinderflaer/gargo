@@ -8,6 +8,9 @@
 #include "mozilla/StreamBufferSinkImpl.h"
 #include "nsStreamUtils.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -118,6 +121,14 @@ FixedBufferOutputStream::WriteSegments(nsReadSegmentFun aReader, void* aClosure,
 
   MOZ_ASSERT(length >= offset, "Bad stream state!");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  aCount = fb_xpcom_fixedbuf_clamp_write(static_cast<uint64_t>(length),
+                                         static_cast<uint64_t>(offset), aCount);
+  if (aCount == 0 && length <= offset) {
+    *_retval = 0;
+    return NS_OK;
+  }
+#else
   size_t maxCount = length - offset;
   if (maxCount == 0) {
     *_retval = 0;
@@ -127,6 +138,7 @@ FixedBufferOutputStream::WriteSegments(nsReadSegmentFun aReader, void* aClosure,
   if (aCount > maxCount) {
     aCount = maxCount;
   }
+#endif
 
   mWriting = true;
 

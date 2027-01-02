@@ -15370,6 +15370,22 @@ int32_t fb_media_places_is_javascript_prefix(
     const uint8_t *src_ptr,
     uint64_t src_len);
 
+/* GARGO Wave 11 (xpcom/io, xpcom/base, parser/htmlparser, intl/locale): */
+uint32_t fb_xpcom_segbuf_grow_bytes(uint32_t seg_count, uint32_t ptr_size);
+uint32_t fb_xpcom_fixedbuf_clamp_write(uint64_t length, uint64_t offset, uint32_t count);
+uint32_t fb_xpcom_unichar_read_amt(uint32_t len, uint32_t pos, uint32_t count);
+uint32_t fb_xpcom_scriptable_read_count(uint64_t avail, uint32_t req);
+uint32_t fb_xpcom_pipe_buf_seg_count(int32_t write_seg, int32_t read_seg);
+uint8_t fb_xpcom_pipe_is_below_limit(int32_t write_seg, uint32_t max_advance);
+int32_t fb_xpcom_unique_max_root_len(int32_t root_len, int32_t path_headroom, int32_t leaf_headroom);
+uint16_t fb_xpcom_scanner_end_filter(const uint16_t* chars);
+uint8_t fb_xpcom_html_elem_is_container(uint32_t tag_id);
+uint8_t fb_xpcom_html_elem_is_block(uint32_t tag_id);
+uint8_t fb_xpcom_assert_behavior(const uint8_t* s, uint64_t len);
+uint32_t fb_xpcom_debug_fixedbuf_len(uint32_t cur_len, uint64_t a_len, uint32_t buf_size);
+int32_t fb_xpcom_os_pref_style(int32_t fmt);
+uint8_t fb_xpcom_skeleton_hc_map(uint8_t is_24h, uint8_t ch);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
