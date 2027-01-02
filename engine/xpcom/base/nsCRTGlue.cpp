@@ -11,6 +11,9 @@
 #include "nsDebug.h"
 #include "nsXPCOM.h"
 #include "prtime.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef XP_WIN
 #  include <io.h>
@@ -24,6 +27,11 @@
 using namespace mozilla;
 
 const char* NS_strspnp(const char* aDelims, const char* aStr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return aStr + fb_xpcom_crt_strspnp_off(
+                    reinterpret_cast<const uint8_t*>(aDelims),
+                    reinterpret_cast<const uint8_t*>(aStr));
+#else
   const char* d;
   do {
     for (d = aDelims; *d != '\0'; ++d) {
@@ -35,6 +43,7 @@ const char* NS_strspnp(const char* aDelims, const char* aStr) {
   } while (*d);
 
   return aStr;
+#endif
 }
 
 char* NS_strtok(const char* aDelims, char** aStr) {
@@ -67,6 +76,9 @@ char* NS_strtok(const char* aDelims, char** aStr) {
 
 uint32_t NS_strlen(const char16_t* aString) {
   MOZ_ASSERT(aString);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_crt_strlen_u16(reinterpret_cast<const uint16_t*>(aString));
+#else
   const char16_t* end;
 
   for (end = aString; *end; ++end) {
@@ -74,9 +86,14 @@ uint32_t NS_strlen(const char16_t* aString) {
   }
 
   return end - aString;
+#endif
 }
 
 int NS_strcmp(const char16_t* aStrA, const char16_t* aStrB) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_crt_strcmp_u16(reinterpret_cast<const uint16_t*>(aStrA),
+                                 reinterpret_cast<const uint16_t*>(aStrB));
+#else
   while (*aStrB) {
     int r = *aStrA - *aStrB;
     if (r) {
@@ -88,9 +105,15 @@ int NS_strcmp(const char16_t* aStrA, const char16_t* aStrB) {
   }
 
   return *aStrA != '\0';
+#endif
 }
 
 int NS_strncmp(const char16_t* aStrA, const char16_t* aStrB, size_t aLen) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_crt_strncmp_u16(reinterpret_cast<const uint16_t*>(aStrA),
+                                  reinterpret_cast<const uint16_t*>(aStrB),
+                                  aLen);
+#else
   while (aLen && *aStrB) {
     int r = *aStrA - *aStrB;
     if (r) {
@@ -103,6 +126,7 @@ int NS_strncmp(const char16_t* aStrA, const char16_t* aStrB, size_t aLen) {
   }
 
   return aLen ? *aStrA != '\0' : 0;
+#endif
 }
 
 char16_t* NS_xstrdup(const char16_t* aString) {

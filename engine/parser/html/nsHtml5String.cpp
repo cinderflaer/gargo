@@ -6,6 +6,9 @@
 #include "nsCharTraits.h"
 #include "nsHtml5TreeBuilder.h"
 #include "mozilla/StringBuffer.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using mozilla::StringBuffer;
 
@@ -65,6 +68,11 @@ bool nsHtml5String::EqualsASCII(const char* aLiteral) const {
 
 bool nsHtml5String::LowerCaseStartsWithASCII(
     const char* aLowerCaseLiteral) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_html5_lower_starts_ascii_u16(
+             reinterpret_cast<const uint16_t*>(AsPtr()), Length(),
+             reinterpret_cast<const uint8_t*>(aLowerCaseLiteral)) != 0;
+#else
   const char* litPtr = aLowerCaseLiteral;
   const char16_t* strPtr = AsPtr();
   const char16_t* end = strPtr + Length();
@@ -86,6 +94,7 @@ bool nsHtml5String::LowerCaseStartsWithASCII(
     ++strPtr;
   }
   return true;
+#endif
 }
 
 bool nsHtml5String::Equals(nsHtml5String aOther) const {

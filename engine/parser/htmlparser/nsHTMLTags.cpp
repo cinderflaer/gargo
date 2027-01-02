@@ -9,6 +9,9 @@
 #include "nsString.h"
 #include "nsUnicharUtils.h"
 #include <algorithm>
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -106,7 +109,10 @@ nsHTMLTag nsHTMLTags::StringTagToId(const nsAString& aTagName) {
 
   // Fast lowercasing-while-copying of ASCII characters into a
   // nsString buffer.
-
+#ifdef MOZ_FIREBLOOD_GECKO
+  fb_xpcom_to_lower_ascii_u16(reinterpret_cast<const uint16_t*>(src),
+                              reinterpret_cast<uint16_t*>(dst), length);
+#else
   for (uint32_t i = 0; i < length; i++) {
     char16_t c = src[i];
 
@@ -116,6 +122,7 @@ nsHTMLTag nsHTMLTags::StringTagToId(const nsAString& aTagName) {
 
     dst[i] = c;  // Copy ASCII character.
   }
+#endif
 
   return CaseSensitiveStringTagToId(lowerCase);
 }

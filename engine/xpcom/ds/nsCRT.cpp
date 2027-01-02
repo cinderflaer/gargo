@@ -19,6 +19,9 @@
 #include "nsCRT.h"
 
 #include "nsDebug.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 //----------------------------------------------------------------------
 
@@ -78,6 +81,10 @@ char* nsCRT::strtok(char* aString, const char* aDelims, char** aNewStr) {
  * @return  0 if they match, -1 if s1<s2; 1 if s1>s2
  */
 int32_t nsCRT::strcmp(const char16_t* aStr1, const char16_t* aStr2) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_crt_ns_strcmp_u16(reinterpret_cast<const uint16_t*>(aStr1),
+                                    reinterpret_cast<const uint16_t*>(aStr2));
+#else
   if (aStr1 && aStr2) {
     for (;;) {
       char16_t c1 = *aStr1++;
@@ -101,11 +108,15 @@ int32_t nsCRT::strcmp(const char16_t* aStr1, const char16_t* aStr2) {
     }
   }
   return 0;
+#endif
 }
 
 // This should use NSPR but NSPR isn't exporting its PR_strtoll function
 // Until then...
 int64_t nsCRT::atoll(const char* aStr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_crt_atoll(reinterpret_cast<const uint8_t*>(aStr));
+#else
   if (!aStr) {
     return 0;
   }
@@ -119,4 +130,5 @@ int64_t nsCRT::atoll(const char* aStr) {
   }
 
   return ll;
+#endif
 }

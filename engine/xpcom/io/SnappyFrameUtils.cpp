@@ -19,6 +19,20 @@ using mozilla::NativeEndian;
 using mozilla::detail::SnappyFrameUtils;
 
 SnappyFrameUtils::ChunkType ReadChunkType(uint8_t aByte) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_xpcom_snappy_chunk_type(aByte)) {
+    case 1u:
+      return SnappyFrameUtils::StreamIdentifier;
+    case 2u:
+      return SnappyFrameUtils::CompressedData;
+    case 3u:
+      return SnappyFrameUtils::UncompressedData;
+    case 4u:
+      return SnappyFrameUtils::Padding;
+    default:
+      return SnappyFrameUtils::Reserved;
+  }
+#else
   if (aByte == 0xff) {
     return SnappyFrameUtils::StreamIdentifier;
   } else if (aByte == 0x00) {
@@ -30,6 +44,7 @@ SnappyFrameUtils::ChunkType ReadChunkType(uint8_t aByte) {
   }
 
   return SnappyFrameUtils::Reserved;
+#endif
 }
 
 void WriteChunkType(char* aDest, SnappyFrameUtils::ChunkType aType) {

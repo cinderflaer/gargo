@@ -11234,6 +11234,46 @@ int32_t fb_media_places_reverse_u16(
     uint64_t src_len,
     uint16_t *dst_ptr,
     uint64_t dst_cap);
+/* ---------- GARGO Wave 2: XPCOM CRT / Parser / Unicode / Snappy ---------- */
+
+int32_t fb_xpcom_html5_lower_starts_ascii_u16(
+    const uint16_t *str_ptr,
+    uint64_t str_len,
+    const uint8_t *lit_cstr);
+
+int32_t fb_xpcom_unicode_is_cluster_extender(
+    uint32_t ch,
+    uint8_t category);
+
+int32_t fb_xpcom_unicode_is_cluster_extender_no_joiners(
+    uint32_t ch,
+    uint8_t category);
+
+uint32_t fb_xpcom_crt_strlen_u16(
+    const uint16_t *str_ptr);
+
+int32_t fb_xpcom_crt_strcmp_u16(
+    const uint16_t *a_ptr,
+    const uint16_t *b_ptr);
+
+int32_t fb_xpcom_crt_strncmp_u16(
+    const uint16_t *a_ptr,
+    const uint16_t *b_ptr,
+    uint64_t len);
+
+uint64_t fb_xpcom_crt_strspnp_off(
+    const uint8_t *delims_ptr,
+    const uint8_t *str_ptr);
+
+int32_t fb_xpcom_crt_ns_strcmp_u16(
+    const uint16_t *a_ptr,
+    const uint16_t *b_ptr);
+
+int64_t fb_xpcom_crt_atoll(
+    const uint8_t *str_ptr);
+
+uint8_t fb_xpcom_snappy_chunk_type(
+    uint8_t byte);
 
 int32_t fb_dom_parse_link_types_u16(
     const uint16_t* src_ptr,

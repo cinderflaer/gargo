@@ -9,6 +9,9 @@
 
 #include "BaseChars.h"
 #include "IsCombiningDiacritic.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #define UNICODE_BMP_LIMIT 0x10000
 
@@ -128,6 +131,9 @@ DEFINE_BMP_1PLANE_MAPPING_GET_FUNC(FullWidth)
 DEFINE_BMP_1PLANE_MAPPING_GET_FUNC(FullWidthInverse)
 
 bool IsClusterExtender(uint32_t aCh, uint8_t aCategory) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_unicode_is_cluster_extender(aCh, aCategory) != 0;
+#else
   return (
       (aCategory >= HB_UNICODE_GENERAL_CATEGORY_SPACING_MARK &&
        aCategory <= HB_UNICODE_GENERAL_CATEGORY_NON_SPACING_MARK) ||
@@ -135,15 +141,20 @@ bool IsClusterExtender(uint32_t aCh, uint8_t aCategory) {
       (aCh >= 0xff9e && aCh <= 0xff9f) ||    // katakana sound marks
       (aCh >= 0x1F3FB && aCh <= 0x1F3FF) ||  // fitzpatrick skin tone modifiers
       (aCh >= 0xe0020 && aCh <= 0xe007f));   // emoji (flag) tag characters
+#endif
 }
 
 bool IsClusterExtenderExcludingJoiners(uint32_t aCh, uint8_t aCategory) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_unicode_is_cluster_extender_no_joiners(aCh, aCategory) != 0;
+#else
   return (
       (aCategory >= HB_UNICODE_GENERAL_CATEGORY_SPACING_MARK &&
        aCategory <= HB_UNICODE_GENERAL_CATEGORY_NON_SPACING_MARK) ||
       (aCh >= 0xff9e && aCh <= 0xff9f) ||    // katakana sound marks
       (aCh >= 0x1F3FB && aCh <= 0x1F3FF) ||  // fitzpatrick skin tone modifiers
       (aCh >= 0xe0020 && aCh <= 0xe007f));   // emoji (flag) tag characters
+#endif
 }
 
 uint32_t CountGraphemeClusters(Span<const char16_t> aText) {
