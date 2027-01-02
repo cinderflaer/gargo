@@ -9,6 +9,9 @@
 
 // Interface headers
 #include "imgLoader.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/BasePrincipal.h"
 #include "mozilla/dom/BindContext.h"
 #include "mozilla/dom/Document.h"
@@ -95,6 +98,16 @@ static LogModule* GetObjectLog() {
 #define LOG_ENABLED() MOZ_LOG_TEST(GetObjectLog(), mozilla::LogLevel::Debug)
 
 static bool IsFlashMIME(const nsACString& aMIMEType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_dom_is_flash_mime_u8(
+        reinterpret_cast<const uint8_t*>(aMIMEType.BeginReading()),
+        static_cast<uint64_t>(aMIMEType.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   return aMIMEType.LowerCaseEqualsASCII("application/x-shockwave-flash") ||
          aMIMEType.LowerCaseEqualsASCII("application/futuresplash") ||
          aMIMEType.LowerCaseEqualsASCII("application/x-shockwave-flash-test");

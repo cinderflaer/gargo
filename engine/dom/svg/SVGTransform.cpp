@@ -4,6 +4,10 @@
 
 #include "SVGTransform.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "nsContentUtils.h"  // for NS_ENSURE_FINITE
 #include "nsError.h"
 #include "nsMathUtils.h"
@@ -115,6 +119,11 @@ nsresult SVGTransform::SetSkewY(float aAngle) {
 
 uint16_t SVGTransform::GetTransformTypeForString(
     const nsAString& aTransformType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_svg_transform_type_u16(
+      reinterpret_cast<const uint16_t*>(aTransformType.BeginReading()),
+      static_cast<uint64_t>(aTransformType.Length()));
+#else
   if (aTransformType.EqualsLiteral("translate")) {
     return SVG_TRANSFORM_TRANSLATE;
   }
@@ -134,6 +143,7 @@ uint16_t SVGTransform::GetTransformTypeForString(
     return SVG_TRANSFORM_MATRIX;
   }
   return SVG_TRANSFORM_UNKNOWN;
+#endif
 }
 
 SVGTransformSMILData::SVGTransformSMILData(const SVGTransform& aTransform)

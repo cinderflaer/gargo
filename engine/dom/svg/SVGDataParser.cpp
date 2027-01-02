@@ -4,6 +4,10 @@
 
 #include "SVGDataParser.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "SVGContentUtils.h"
 #include "nsContentUtils.h"
 
@@ -15,6 +19,24 @@ SVGDataParser::SVGDataParser(const nsAString& aValue) {
 }
 
 bool SVGDataParser::SkipCommaWsp() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const char16_t* fbBegin = mIter.get();
+    const char16_t* fbEnd = mEnd.get();
+    if (fbBegin <= fbEnd) {
+      uint64_t fbConsumed = 0;
+      const int32_t fbRc = fb_dom_svg_skip_comma_wsp_u16(
+          reinterpret_cast<const uint16_t*>(fbBegin),
+          static_cast<uint64_t>(fbEnd - fbBegin), &fbConsumed);
+      if (fbRc == 0 || fbRc == 1) {
+        if (fbConsumed > 0) {
+          mIter.advance(static_cast<ptrdiff_t>(fbConsumed));
+        }
+        return fbRc == 1;
+      }
+    }
+  }
+#endif
   if (!SkipWsp()) {
     // end of string
     return false;

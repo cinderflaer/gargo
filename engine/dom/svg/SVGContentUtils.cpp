@@ -6,6 +6,10 @@
 // This is also necessary to ensure our definition of M_SQRT1_2 is picked up
 #include "SVGContentUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <numbers>
 
 // Keep others in (case-insensitive) order:
@@ -875,6 +879,29 @@ template bool SVGContentUtils::ParseNumber<double>(const nsAString& aString,
 bool SVGContentUtils::ParseInteger(nsAString::const_iterator& aIter,
                                    const nsAString::const_iterator& aEnd,
                                    int32_t& aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const char16_t* fbBegin = aIter.get();
+    const char16_t* fbEnd = aEnd.get();
+    if (fbBegin <= fbEnd) {
+      int32_t fbVal = 0;
+      uint64_t fbConsumed = 0;
+      const int32_t fbRc = fb_dom_svg_parse_integer_u16(
+          reinterpret_cast<const uint16_t*>(fbBegin),
+          static_cast<uint64_t>(fbEnd - fbBegin), &fbVal, &fbConsumed);
+      if (fbRc == 0) {
+        return false;
+      }
+      if (fbRc == 1) {
+        if (fbConsumed > 0) {
+          aIter.advance(static_cast<ptrdiff_t>(fbConsumed));
+        }
+        aValue = fbVal;
+        return true;
+      }
+    }
+  }
+#endif
   nsAString::const_iterator iter(aIter);
 
   int32_t sign;
@@ -953,6 +980,23 @@ bool SVGContentUtils::ShapeTypeHasNoCorners(const nsIContent* aContent) {
 
 nsDependentSubstring SVGContentUtils::GetAndEnsureOneToken(
     const nsAString& aString, bool& aSuccess) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint64_t fbStart = 0;
+    uint64_t fbLen = 0;
+    const int32_t fbRc = fb_dom_svg_one_token_bounds_u16(
+        reinterpret_cast<const uint16_t*>(aString.BeginReading()),
+        static_cast<uint64_t>(aString.Length()), &fbStart, &fbLen);
+    if (fbRc == 0) {
+      aSuccess = false;
+      return {};
+    }
+    if (fbRc == 1) {
+      aSuccess = true;
+      return nsDependentSubstring(aString.BeginReading() + fbStart, fbLen);
+    }
+  }
+#endif
   nsWhitespaceTokenizerTemplate<nsContentUtils::IsHTMLWhitespace> tokenizer(
       aString);
 

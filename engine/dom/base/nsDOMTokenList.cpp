@@ -8,6 +8,10 @@
 
 #include "nsDOMTokenList.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "mozilla/ErrorResult.h"
 #include "mozilla/dom/DOMTokenListBinding.h"
 #include "mozilla/dom/Document.h"
@@ -106,6 +110,23 @@ void nsDOMTokenList::SetValue(const nsAString& aValue, ErrorResult& rv) {
 }
 
 void nsDOMTokenList::CheckToken(const nsAString& aToken, ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_dom_check_token_u16(
+        reinterpret_cast<const uint16_t*>(aToken.BeginReading()),
+        static_cast<uint64_t>(aToken.Length()));
+    if (fbRc == 0) {
+      return;
+    }
+    if (fbRc == 1) {
+      return aRv.ThrowSyntaxError("The empty string is not a valid token.");
+    }
+    if (fbRc == 2) {
+      return aRv.ThrowInvalidCharacterError(
+          "The token can not contain whitespace.");
+    }
+  }
+#endif
   if (aToken.IsEmpty()) {
     return aRv.ThrowSyntaxError("The empty string is not a valid token.");
   }

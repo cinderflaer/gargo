@@ -8,6 +8,10 @@
 
 #include "mozilla/dom/FragmentOrElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "DOMIntersectionObserver.h"
 #include "mozAutoDocUpdate.h"
 #include "mozilla/AsyncEventDispatcher.h"
@@ -1251,6 +1255,17 @@ static bool ContainsMarkup(const nsAString& aStr) {
       // Curiously, this doesn't look like much of an optimization on Zen 3,
       // but since it is an optimization on M3 Pro and Skylake, let's do this.
       return mozilla::htmlaccel::ContainsMarkup(start, end);
+    }
+  }
+#endif
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_dom_contains_markup_u16(
+        reinterpret_cast<const uint16_t*>(start),
+        static_cast<uint64_t>(end - start));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
     }
   }
 #endif

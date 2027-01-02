@@ -4,6 +4,10 @@
 
 #include "SVGPreserveAspectRatio.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "SVGAnimatedPreserveAspectRatio.h"
 #include "mozilla/dom/SVGPreserveAspectRatioBinding.h"
 #include "nsContentUtils.h"
@@ -46,6 +50,25 @@ static uint16_t GetMeetOrSliceForString(const nsAString& aMeetOrSlice) {
 /* static */
 nsresult SVGPreserveAspectRatio::FromString(const nsAString& aString,
                                             SVGPreserveAspectRatio* aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint16_t fbAlign = 0;
+    uint16_t fbMos = 0;
+    const int32_t fbRc = fb_dom_svg_preserve_aspect_ratio_u16(
+        reinterpret_cast<const uint16_t*>(aString.BeginReading()),
+        static_cast<uint64_t>(aString.Length()), &fbAlign, &fbMos);
+    if (fbRc == 0) {
+      return NS_ERROR_DOM_SYNTAX_ERR;
+    }
+    if (fbRc == 1 && fbAlign >= SVG_ALIGN_MIN_VALID &&
+        fbAlign <= SVG_ALIGN_MAX_VALID && fbMos >= SVG_MEETORSLICE_MIN_VALID &&
+        fbMos <= SVG_MEETORSLICE_MAX_VALID) {
+      *aValue = SVGPreserveAspectRatio(static_cast<uint8_t>(fbAlign),
+                                       static_cast<uint8_t>(fbMos));
+      return NS_OK;
+    }
+  }
+#endif
   nsWhitespaceTokenizerTemplate<nsContentUtils::IsHTMLWhitespace> tokenizer(
       aString);
   if (tokenizer.whitespaceBeforeFirstToken() || !tokenizer.hasMoreTokens()) {

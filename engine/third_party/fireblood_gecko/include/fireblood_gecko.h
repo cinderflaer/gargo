@@ -11115,6 +11115,54 @@ int32_t fb_media_uc_parse_chunk_range(
     uint32_t *out_first,
     uint32_t *out_last);
 
+int32_t fb_dom_parse_link_types_u16(
+    const uint16_t* src_ptr,
+    uint64_t src_len,
+    uint32_t* out_mask);
+
+int32_t fb_dom_contains_markup_u16(
+    const uint16_t* src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_is_flash_mime_u8(
+    const uint8_t* src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_check_token_u16(
+    const uint16_t* src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_svg_preserve_aspect_ratio_u16(
+    const uint16_t* src_ptr,
+    uint64_t src_len,
+    uint16_t* out_align,
+    uint16_t* out_meet_or_slice);
+
+uint16_t fb_dom_svg_transform_type_u16(
+    const uint16_t* src_ptr,
+    uint64_t src_len);
+
+uint16_t fb_dom_svg_length_unit_type_u16(
+    const uint16_t* src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_svg_parse_integer_u16(
+    const uint16_t* src_ptr,
+    uint64_t src_len,
+    int32_t* out_val,
+    uint64_t* out_consumed);
+
+int32_t fb_dom_svg_one_token_bounds_u16(
+    const uint16_t* src_ptr,
+    uint64_t src_len,
+    uint64_t* out_start,
+    uint64_t* out_len);
+
+int32_t fb_dom_svg_skip_comma_wsp_u16(
+    const uint16_t* src_ptr,
+    uint64_t src_len,
+    uint64_t* out_consumed);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

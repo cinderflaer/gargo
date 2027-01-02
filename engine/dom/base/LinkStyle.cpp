@@ -10,6 +10,10 @@
 
 #include "mozilla/dom/LinkStyle.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "mozilla/Preferences.h"
 #include "mozilla/StaticPrefs_dom.h"
 #include "mozilla/StyleSheet.h"
@@ -157,6 +161,16 @@ static uint32_t ToLinkMask(const nsAString& aLink) {
 }
 
 uint32_t LinkStyle::ParseLinkTypes(const nsAString& aTypes) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint32_t fbMask = 0;
+    if (fb_dom_parse_link_types_u16(
+            reinterpret_cast<const uint16_t*>(aTypes.BeginReading()),
+            static_cast<uint64_t>(aTypes.Length()), &fbMask) == FB_OK) {
+      return fbMask;
+    }
+  }
+#endif
   uint32_t linkMask = 0;
   nsAString::const_iterator start, done;
   aTypes.BeginReading(start);

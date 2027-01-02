@@ -4,6 +4,10 @@
 
 #include "SVGLength.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <algorithm>
 #include <limits>
 
@@ -319,6 +323,11 @@ void SVGLength::GetUnitString(nsAString& aUnit, uint16_t aUnitType) {
 
 /* static */
 uint16_t SVGLength::GetUnitTypeForString(const nsAString& aUnit) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_svg_length_unit_type_u16(
+      reinterpret_cast<const uint16_t*>(aUnit.BeginReading()),
+      static_cast<uint64_t>(aUnit.Length()));
+#else
 #define SVG_LENGTH_EMPTY_UNIT(id, cssValue) \
   if (aUnit.IsEmpty()) {                    \
     return id;                              \
@@ -332,6 +341,7 @@ uint16_t SVGLength::GetUnitTypeForString(const nsAString& aUnit) {
 #undef SVG_LENGTH_EMPTY_UNIT
 
   return SVG_LENGTHTYPE_UNKNOWN;
+#endif
 }
 
 }  // namespace mozilla
