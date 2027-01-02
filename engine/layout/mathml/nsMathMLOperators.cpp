@@ -15,6 +15,9 @@
 #include "nsNetUtil.h"
 #include "nsTArray.h"
 #include "nsTHashMap.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -39,6 +42,14 @@ static const char16_t kDashCh = char16_t('#');
 static const char16_t kColonCh = char16_t(':');
 
 static uint32_t ToUnicodeCodePoint(const nsString& aOperator) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  size_t len = aOperator.Length();
+  if (len == 0 || len > 2) {
+    return 0;
+  }
+  return fb_gfx_mathml_to_codepoint(
+      aOperator[0], len == 2 ? aOperator[1] : 0, len);
+#else
   if (aOperator.Length() == 1) {
     return aOperator[0];
   }
@@ -47,13 +58,46 @@ static uint32_t ToUnicodeCodePoint(const nsString& aOperator) {
     return mozilla::SurrogateToUCS4(aOperator[0], aOperator[1]);
   }
   return 0;
+#endif
 }
 
 static void SetBooleanProperty(OperatorData* aOperatorData, nsString aName) {
   if (aName.IsEmpty()) {
     return;
   }
-
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_gfx_mathml_bool_prop_kind_u16(
+      reinterpret_cast<const uint16_t*>(aName.BeginReading()),
+      aName.Length())) {
+    case 1:
+      if (1 == aOperatorData->mStr.Length()) {
+        aOperatorData->mFlags.Booleans() += OperatorBoolean::Stretchy;
+      }
+      break;
+    case 2:
+      aOperatorData->mFlags.Booleans() += OperatorBoolean::Fence;
+      break;
+    case 3:
+      if (!StaticPrefs::mathml_operator_dictionary_accent_disabled()) {
+        aOperatorData->mFlags.Booleans() += OperatorBoolean::Accent;
+      }
+      break;
+    case 4:
+      aOperatorData->mFlags.Booleans() += OperatorBoolean::LargeOperator;
+      break;
+    case 5:
+      aOperatorData->mFlags.Booleans() += OperatorBoolean::Separator;
+      break;
+    case 6:
+      aOperatorData->mFlags.Booleans() += OperatorBoolean::MovableLimits;
+      break;
+    case 7:
+      aOperatorData->mFlags.Booleans() += OperatorBoolean::Symmetric;
+      break;
+    default:
+      break;
+  }
+#else
   if (aName.EqualsLiteral("stretchy") && (1 == aOperatorData->mStr.Length())) {
     aOperatorData->mFlags.Booleans() += OperatorBoolean::Stretchy;
   } else if (aName.EqualsLiteral("fence")) {
@@ -70,6 +114,7 @@ static void SetBooleanProperty(OperatorData* aOperatorData, nsString aName) {
   } else if (aName.EqualsLiteral("symmetric")) {
     aOperatorData->mFlags.Booleans() += OperatorBoolean::Symmetric;
   }
+#endif
 }
 
 static void SetProperty(OperatorData* aOperatorData, nsString aName,
@@ -77,7 +122,36 @@ static void SetProperty(OperatorData* aOperatorData, nsString aName,
   if (aName.IsEmpty() || aValue.IsEmpty()) {
     return;
   }
-
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t propKind = fb_gfx_mathml_prop_kind_u16(
+      reinterpret_cast<const uint16_t*>(aName.BeginReading()), aName.Length());
+  if (propKind == 1) {
+    int32_t dirKind = fb_gfx_mathml_dir_kind_u16(
+        reinterpret_cast<const uint16_t*>(aValue.BeginReading()),
+        aValue.Length());
+    if (dirKind == 1) {
+      aOperatorData->mFlags.SetDirection(OperatorDirection::Vertical);
+    } else if (dirKind == 2) {
+      aOperatorData->mFlags.SetDirection(OperatorDirection::Horizontal);
+    }
+    return;
+  }
+  if (propKind != 2 && propKind != 3) {
+    return;
+  }
+  bool isLeadingSpace = (propKind == 2);
+  nsresult error = NS_OK;
+  float raw = aValue.ToFloat(&error);
+  if (NS_FAILED(error)) {
+    return;
+  }
+  float space = fb_gfx_mathml_space_em(raw);
+  if (isLeadingSpace) {
+    aOperatorData->mLeadingSpace = space;
+  } else {
+    aOperatorData->mTrailingSpace = space;
+  }
+#else
   if (aName.EqualsLiteral("direction")) {
     if (aValue.EqualsLiteral("vertical")) {
       aOperatorData->mFlags.SetDirection(OperatorDirection::Vertical);
@@ -109,6 +183,7 @@ static void SetProperty(OperatorData* aOperatorData, nsString aName,
       aOperatorData->mTrailingSpace = space;
     }
   }
+#endif
 }
 
 static bool SetOperator(OperatorData* aOperatorData, OperatorForm aForm,
@@ -119,8 +194,24 @@ static bool SetOperator(OperatorData* aOperatorData, OperatorForm aForm,
 
   // aOperator is in the expanded format \uNNNN\uNNNN ...
   // First compress these Unicode points to the internal nsString format
-  int32_t i = 0;
   nsAutoString name, value;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const size_t opLen = aOperator.Length();
+  if (opLen == 0 || (opLen % 6) != 0) {
+    return false;
+  }
+  const uint64_t expectedChars = opLen / 6;
+  value.SetLength(expectedChars);
+  uint64_t written = 0;
+  if (!fb_gfx_mathml_decode_u_escapes(
+          reinterpret_cast<const uint8_t*>(aOperator.BeginReading()), opLen,
+          reinterpret_cast<uint16_t*>(value.BeginWriting()), expectedChars,
+          &written)) {
+    return false;
+  }
+  value.Truncate(static_cast<size_t>(written));
+#else
+  int32_t i = 0;
   int32_t len = aOperator.Length();
   char16_t c = aOperator[i++];
   uint32_t state = 0;
@@ -167,6 +258,7 @@ static bool SetOperator(OperatorData* aOperatorData, OperatorForm aForm,
   if (0 != state) {
     return false;
   }
+#endif
 
   // Quick return when the caller doesn't care about the attributes and just
   // wants to know if this is a valid operator (this is the case at the first

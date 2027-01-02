@@ -27,6 +27,9 @@
 #include "nsDisplayList.h"                      // for nsDisplayTransform, etc
 #include "nsStyleTransformMatrix.h"
 #include "nsXULAppAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::layers {
 
@@ -46,6 +49,14 @@ static Maybe<double> GetScrollProgress(
       aOptions.axis() == layers::ScrollDirection::eHorizontal;
   double range =
       isHorizontal ? aScrollMeta->mRange.width : aScrollMeta->mRange.height;
+#ifdef MOZ_FIREBLOOD_GECKO
+  double position = isHorizontal ? aScrollMeta->mOffset.x : aScrollMeta->mOffset.y;
+  double progress = 0.0;
+  if (!fb_gfx_anim_scroll_progress(position, range, &progress)) {
+    return Nothing{};
+  }
+  return Some(progress);
+#else
   // The APZ sampler may give us a zero range (e.g. if the user resizes the
   // element).
   if (range == 0.0) {
@@ -64,6 +75,7 @@ static Maybe<double> GetScrollProgress(
   double progress = position / range;
   // Just in case to avoid getting a progress more than 100%, for overscrolling.
   return Some(std::min(progress, 1.0));
+#endif
 }
 
 static dom::Nullable<TimeDuration> CalculateElapsedTimeForScrollTimeline(

@@ -13792,6 +13792,63 @@ int32_t fb_gfx_script_can_merge(
     int32_t script_code,
     int32_t inherited_code,
     int32_t unknown_code);
+
+/* Wave 14 gfx/layout zero-alloc Pure-Blood replacements */
+float fb_gfx_comp_wrap_tex_coord(float v);
+
+uint64_t fb_gfx_comp_decompose_rects(
+    float rx,
+    float ry,
+    float rw,
+    float rh,
+    float tx_in,
+    float ty_in,
+    float tw_in,
+    float th_in,
+    float *out_layers,
+    float *out_tex);
+
+int32_t fb_gfx_tel_is_feature_failure(
+    uint8_t status,
+    uint8_t unused_val,
+    uint8_t avail_val,
+    uint8_t force_val);
+
+int32_t fb_gfx_tel_is_feature_success(
+    uint8_t status,
+    uint8_t avail_val,
+    uint8_t force_val);
+
+uint32_t fb_gfx_mathml_to_codepoint(uint16_t u0, uint16_t u1, uint64_t len);
+
+int32_t fb_gfx_mathml_bool_prop_kind_u16(const uint16_t *src, uint64_t len);
+
+int32_t fb_gfx_mathml_prop_kind_u16(const uint16_t *src, uint64_t len);
+
+int32_t fb_gfx_mathml_dir_kind_u16(const uint16_t *src, uint64_t len);
+
+int32_t fb_gfx_mathml_decode_u_escapes(
+    const uint8_t *src,
+    uint64_t len,
+    uint16_t *out_u16,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+float fb_gfx_mathml_space_em(float raw);
+
+int32_t fb_gfx_fontloader_is_75pct_done(int64_t content_len, uint32_t bytes_read);
+
+uint32_t fb_gfx_fontloader_retry_delay_ms(uint32_t delay_ms);
+
+int32_t fb_gfx_fontloader_fallback_timed_out(
+    uint32_t download_ms,
+    uint32_t timeout_ms,
+    int32_t is_loading_slowly);
+
+int32_t fb_gfx_anim_scroll_progress(
+    double offset,
+    double range,
+    double *out_progress);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,

@@ -21,6 +21,9 @@
 #include "nsIThreadRetargetableRequest.h"
 #include "nsNetCID.h"
 #include "nsPresContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -140,18 +143,27 @@ void nsFontFaceLoader::LoadTimerCallback(nsITimer* aTimer, void* aClosure) {
         int64_t contentLength;
         uint32_t numBytesRead;
         if (NS_SUCCEEDED(loader->mChannel->GetContentLength(&contentLength)) &&
-            contentLength > 0 && contentLength < UINT32_MAX &&
             NS_SUCCEEDED(
                 loader->mStreamLoader->GetNumBytesRead(&numBytesRead)) &&
+#ifdef MOZ_FIREBLOOD_GECKO
+            fb_gfx_fontloader_is_75pct_done(contentLength, numBytesRead) != 0) {
+#else
+            contentLength > 0 && contentLength < UINT32_MAX &&
             numBytesRead > 3 * (uint32_t(contentLength) >> 2)) {
+#endif
           // More than 3/4 the data has been downloaded, so allow 50% extra
           // time and hope the remainder will arrive before the additional
           // time expires.
           ufe->mFontDataLoadingState = gfxUserFontEntry::LOADING_ALMOST_DONE;
           uint32_t delay;
           loader->mLoadTimer->GetDelay(&delay);
+#ifdef MOZ_FIREBLOOD_GECKO
+          uint32_t retryDelay = fb_gfx_fontloader_retry_delay_ms(delay);
+#else
+          uint32_t retryDelay = delay >> 1;
+#endif
           loader->mLoadTimer->InitWithNamedFuncCallback(
-              LoadTimerCallback, static_cast<void*>(loader), delay >> 1,
+              LoadTimerCallback, static_cast<void*>(loader), retryDelay,
               nsITimer::TYPE_ONE_SHOT,
               "nsFontFaceLoader::LoadTimerCallback"_ns);
           updateUserFontSet = false;
@@ -237,9 +249,18 @@ nsFontFaceLoader::OnStreamComplete(nsIStreamLoader* aLoader,
   uint32_t downloadTimeMS = uint32_t(downloadTime.ToMilliseconds());
   if (GetFontDisplay() == StyleFontDisplay::Fallback) {
     uint32_t loadTimeout = GetFallbackDelay();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_fontloader_fallback_timed_out(
+            downloadTimeMS, loadTimeout,
+            mUserFontEntry->mFontDataLoadingState ==
+                    gfxUserFontEntry::LOADING_SLOWLY
+                ? 1
+                : 0)) {
+#else
     if (downloadTimeMS > loadTimeout &&
         (mUserFontEntry->mFontDataLoadingState ==
          gfxUserFontEntry::LOADING_SLOWLY)) {
+#endif
       mUserFontEntry->mFontDataLoadingState =
           gfxUserFontEntry::LOADING_TIMED_OUT;
     }

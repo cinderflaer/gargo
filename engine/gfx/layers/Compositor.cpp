@@ -18,6 +18,9 @@
 #include "mozilla/layers/TextureHost.h"
 #include "mozilla/mozalloc.h"  // for operator delete, etc
 #include "nsAppRunner.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::layers {
 
@@ -93,8 +96,12 @@ nsTArray<TexturedVertex> TexturedTrianglesToVertexArray(
 }
 
 static float WrapTexCoord(float v) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_comp_wrap_tex_coord(v);
+#else
   // This should return values in range [0, 1.0)
   return v - floorf(v);
+#endif
 }
 
 static void SetRects(size_t n, decomposedRectArrayT* aLayerRects,
@@ -119,6 +126,21 @@ size_t DecomposeIntoNoRepeatRects(const gfx::Rect& aRect,
                                   const gfx::Rect& aTexCoordRect,
                                   decomposedRectArrayT* aLayerRects,
                                   decomposedRectArrayT* aTextureRects) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  float layers[16] = {};
+  float tex[16] = {};
+  size_t count = static_cast<size_t>(fb_gfx_comp_decompose_rects(
+      aRect.X(), aRect.Y(), aRect.Width(), aRect.Height(), aTexCoordRect.X(),
+      aTexCoordRect.Y(), aTexCoordRect.Width(), aTexCoordRect.Height(), layers,
+      tex));
+  for (size_t i = 0; i < count; ++i) {
+    (*aLayerRects)[i] = gfx::Rect(layers[i * 4], layers[i * 4 + 1],
+                                  layers[i * 4 + 2], layers[i * 4 + 3]);
+    (*aTextureRects)[i] =
+        gfx::Rect(tex[i * 4], tex[i * 4 + 1], tex[i * 4 + 2], tex[i * 4 + 3]);
+  }
+  return count;
+#else
   gfx::Rect texCoordRect = aTexCoordRect;
 
   // If the texture should be flipped, it will have negative height. Detect that
@@ -227,6 +249,7 @@ size_t DecomposeIntoNoRepeatRects(const gfx::Rect& aRect,
   SetRects(3, aLayerRects, aTextureRects, xmid, ymid, aRect.XMost(),
            aRect.YMost(), 0.0f, 0.0f, br.x, br.y, flipped);
   return 4;
+#endif
 }
 
 bool Compositor::ShouldRecordFrames() const {

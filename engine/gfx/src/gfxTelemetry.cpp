@@ -4,6 +4,9 @@
 #include "gfxTelemetry.h"
 
 #include "mozilla/Assertions.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace gfx {
@@ -81,14 +84,29 @@ const char* FeatureStatusToString(FeatureStatus aStatus) {
 }
 
 bool IsFeatureStatusFailure(FeatureStatus aStatus) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_tel_is_feature_failure(
+             static_cast<uint8_t>(aStatus),
+             static_cast<uint8_t>(FeatureStatus::Unused),
+             static_cast<uint8_t>(FeatureStatus::Available),
+             static_cast<uint8_t>(FeatureStatus::ForceEnabled)) != 0;
+#else
   return !(aStatus == FeatureStatus::Unused ||
            aStatus == FeatureStatus::Available ||
            aStatus == FeatureStatus::ForceEnabled);
+#endif
 }
 
 bool IsFeatureStatusSuccess(FeatureStatus aStatus) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_tel_is_feature_success(
+             static_cast<uint8_t>(aStatus),
+             static_cast<uint8_t>(FeatureStatus::Available),
+             static_cast<uint8_t>(FeatureStatus::ForceEnabled)) != 0;
+#else
   return aStatus == FeatureStatus::Available ||
          aStatus == FeatureStatus::ForceEnabled;
+#endif
 }
 
 }  // namespace gfx
