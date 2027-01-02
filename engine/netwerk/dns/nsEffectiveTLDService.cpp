@@ -16,10 +16,6 @@
 #include "nsIURI.h"
 #include "nsNetUtil.h"
 
-#ifdef MOZ_FIREBLOOD_GECKO
-#  include "mozilla/net/FirebloodEtld.h"
-#endif
-
 namespace etld_dafsa {
 
 // Generated file that includes kDafsa
@@ -243,25 +239,6 @@ nsresult nsEffectiveTLDService::GetBaseDomainInternal(
   if (aHostname.IsEmpty() || aHostname.Last() == '.') {
     return NS_ERROR_INVALID_ARG;
   }
-#ifdef MOZ_FIREBLOOD_GECKO
-  // Live Pure-Blood 10,637-rule Mozilla PSL fast path for eTLD+1 lookups.
-  if (aAdditionalParts == 1 && !aOnlyKnownPublicSuffix &&
-      aHostname.Length() <= 253) {
-    uint8_t fbBuf[256];
-    uint64_t fbOutLen = 0;
-    if (fb_psl_registrable_domain(
-            reinterpret_cast<const uint8_t*>(aHostname.get()),
-            aHostname.Length(), 1u, fbBuf, sizeof(fbBuf), &fbOutLen) == 1 &&
-        fbOutLen > 0 && fbOutLen <= 253) {
-      aBaseDomain.Assign(reinterpret_cast<const char*>(fbBuf),
-                         static_cast<size_t>(fbOutLen));
-      if (trailingDot) {
-        aBaseDomain.Append('.');
-      }
-      return NS_OK;
-    }
-  }
-#endif
 
   // Lookup in the cache if this is a normal query. This is restricted to
   // main thread-only as the cache is not thread-safe.
