@@ -421,6 +421,16 @@ nsresult net_ExtractURLScheme(const nsACString& inURI, nsACString& scheme) {
 }
 
 bool net_IsValidScheme(const nsACString& scheme) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_url_is_valid_scheme(
+        reinterpret_cast<const uint8_t*>(scheme.BeginReading()),
+        static_cast<uint64_t>(scheme.Length()));
+    if (fbRc >= 0) {
+      return fbRc == 1;
+    }
+  }
+#endif
   return mozilla::net::rust_net_is_valid_scheme(&scheme);
 }
 
@@ -934,10 +944,30 @@ bool net_IsValidDNSHost(const nsACString& host) {
 }
 
 bool net_IsValidIPv4Addr(const nsACString& aAddr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_url_is_valid_ipv4(
+        reinterpret_cast<const uint8_t*>(aAddr.BeginReading()),
+        static_cast<uint64_t>(aAddr.Length()));
+    if (fbRc >= 0) {
+      return fbRc == 1;
+    }
+  }
+#endif
   return mozilla::net::rust_net_is_valid_ipv4_addr(&aAddr);
 }
 
 bool net_IsValidIPv6Addr(const nsACString& aAddr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_url_is_valid_ipv6(
+        reinterpret_cast<const uint8_t*>(aAddr.BeginReading()),
+        static_cast<uint64_t>(aAddr.Length()));
+    if (fbRc >= 0) {
+      return fbRc == 1;
+    }
+  }
+#endif
   return mozilla::net::rust_net_is_valid_ipv6_addr(&aAddr);
 }
 

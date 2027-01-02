@@ -30,6 +30,9 @@
 #include "nsLiteralString.h"
 #include "nsStandardURL.h"
 #include "sslerr.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -170,6 +173,16 @@ static const char kValidTokenMap[128] = {
 };
 bool IsValidToken(const char* start, const char* end) {
   if (start == end) return false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_http_is_valid_token(
+        reinterpret_cast<const uint8_t*>(start),
+        static_cast<uint64_t>(end - start));
+    if (fbRc >= 0) {
+      return fbRc == 1;
+    }
+  }
+#endif
 
   for (; start != end; ++start) {
     const unsigned char idx = *start;
@@ -215,6 +228,16 @@ bool IsReasonableHeaderValue(const nsACString& s) {
   // they are quoted.  However, this can lead to problems if servers do not
   // interpret quoted strings properly.  Disallowing CR and LF here seems
   // reasonable and keeps things simple.  We also disallow a null byte.
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_http_is_reasonable_header_value(
+        reinterpret_cast<const uint8_t*>(s.BeginReading()),
+        static_cast<uint64_t>(s.Length()));
+    if (fbRc >= 0) {
+      return fbRc == 1;
+    }
+  }
+#endif
   const nsACString::char_type* end = s.EndReading();
   for (const nsACString::char_type* i = s.BeginReading(); i != end; ++i) {
     if (*i == '\r' || *i == '\n' || *i == '\0') {
@@ -231,6 +254,25 @@ const char* FindToken(const char* input, const char* token, const char* seps) {
   int tokenLen = strlen(token);
 
   if (inputLen < tokenLen) return nullptr;
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint64_t fbOff = 0;
+    const int32_t fbRc = fb_http_find_token(
+        reinterpret_cast<const uint8_t*>(input),
+        static_cast<uint64_t>(inputLen),
+        reinterpret_cast<const uint8_t*>(token),
+        static_cast<uint64_t>(tokenLen),
+        reinterpret_cast<const uint8_t*>(seps),
+        static_cast<uint64_t>(strlen(seps)), &fbOff);
+    if (fbRc == 1) {
+      return input + fbOff;
+    }
+    if (fbRc == 0) {
+      return nullptr;
+    }
+  }
+#endif
 
   const char* inputTop = input;
   const char* inputEnd = input + inputLen - tokenLen;

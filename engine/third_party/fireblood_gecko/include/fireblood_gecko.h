@@ -1190,6 +1190,18 @@ int32_t fb_url_is_absolute(
     const uint8_t *src_ptr,
     uint64_t src_len);
 
+int32_t fb_url_is_valid_scheme(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_url_is_valid_ipv4(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_url_is_valid_ipv6(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
 /* ---------- 33. Mozilla miniz_oxide RFC 1950/1951 DEFLATE/zlib (Pure Blood) ---------- */
 
 int32_t fb_miniz_inflate_zlib(
@@ -2016,6 +2028,23 @@ int32_t fb_http_clear_site_data_mask(
     uint64_t hdr_len,
     uint8_t allow_cache,
     uint32_t *out_flags);
+
+int32_t fb_http_is_valid_token(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_http_is_reasonable_header_value(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_http_find_token(
+    const uint8_t *input_ptr,
+    uint64_t input_len,
+    const uint8_t *token_ptr,
+    uint64_t token_len,
+    const uint8_t *seps_ptr,
+    uint64_t seps_len,
+    uint64_t *out_off);
 
 int32_t fb_srtp_parse_rtp_header(
     const uint8_t *src_ptr,
