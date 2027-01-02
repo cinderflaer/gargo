@@ -101,7 +101,11 @@ inline nsresult GetTags(nsIURI* aURI, nsTArray<nsString>& aResult) {
   nsCOMPtr<nsITaggingService> taggingService =
       do_GetService("@mozilla.org/browser/tagging-service;1", &rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nvb_rv_failed(static_cast<uint32_t>(rv))) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     return rv;
   }
 
@@ -119,7 +123,11 @@ nsNavBookmarks::nsNavBookmarks() : mCanNotify(false) {
 nsNavBookmarks::~nsNavBookmarks() {
   NS_ASSERTION(gBookmarksService == this,
                "Deleting a non-singleton instance of the service");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nvb_is_singleton(gBookmarksService == this)) gBookmarksService = nullptr;
+#else
   if (gBookmarksService == this) gBookmarksService = nullptr;
+#endif
 }
 
 NS_IMPL_ISUPPORTS(nsNavBookmarks, nsINavBookmarksService, nsIObserver,
@@ -146,7 +154,11 @@ nsresult nsNavBookmarks::Init() {
   NS_ENSURE_STATE(mDB);
 
   nsCOMPtr<nsIObserverService> os = mozilla::services::GetObserverService();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nvb_has_observer_svc(os != nullptr)) {
+#else
   if (os) {
+#endif
     (void)os->AddObserver(this, TOPIC_PLACES_CONNECTION_CLOSED, true);
   }
 
@@ -187,7 +199,11 @@ nsresult nsNavBookmarks::AdjustSeparatorsSyncCounter(int64_t aFolderId,
                                                      int32_t aStartIndex,
                                                      int64_t aSyncChangeDelta) {
   MOZ_ASSERT(aStartIndex >= 0, "Bad start position");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nvb_no_sync_delta(aSyncChangeDelta)) {
+#else
   if (!aSyncChangeDelta) {
+#endif
     return NS_OK;
   }
 
@@ -248,13 +264,21 @@ nsresult nsNavBookmarks::InsertBookmarkInDB(
   mozStorageStatementScoper scoper(stmt);
 
   nsresult rv;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nvb_has_item_id(*_itemId))
+#else
   if (*_itemId != -1)
+#endif
     rv = stmt->BindInt64ByName("item_id"_ns, *_itemId);
   else
     rv = stmt->BindNullByName("item_id"_ns);
   NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nvb_has_place_id(aPlaceId))
+#else
   if (aPlaceId != -1)
+#endif
     rv = stmt->BindInt64ByName("page_id"_ns, aPlaceId);
   else
     rv = stmt->BindNullByName("page_id"_ns);
@@ -267,7 +291,11 @@ nsresult nsNavBookmarks::InsertBookmarkInDB(
   rv = stmt->BindInt32ByName("item_index"_ns, aIndex);
   NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nvb_title_empty(aTitle.IsEmpty()))
+#else
   if (aTitle.IsEmpty())
+#endif
     rv = stmt->BindNullByName("item_title"_ns);
   else
     rv = stmt->BindUTF8StringByName("item_title"_ns, aTitle);
@@ -276,16 +304,25 @@ nsresult nsNavBookmarks::InsertBookmarkInDB(
   rv = stmt->BindInt64ByName("date_added"_ns, aDateAdded);
   NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  rv = stmt->BindInt64ByName("last_modified"_ns,
+                             fb_media_nvb_pick_modified(aLastModified, aDateAdded));
+#else
   if (aLastModified) {
     rv = stmt->BindInt64ByName("last_modified"_ns, aLastModified);
   } else {
     rv = stmt->BindInt64ByName("last_modified"_ns, aDateAdded);
   }
+#endif
   NS_ENSURE_SUCCESS(rv, rv);
 
   // Could use IsEmpty because our callers check for GUID validity,
   // but it doesn't hurt.
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool hasExistingGuid = fb_media_nvb_has_guid_len(_guid.Length());
+#else
   bool hasExistingGuid = _guid.Length() == 12;
+#endif
   if (hasExistingGuid) {
     MOZ_ASSERT(IsValidGUID(_guid));
     rv = stmt->BindUTF8StringByName("item_guid"_ns, _guid);
@@ -316,11 +353,19 @@ nsresult nsNavBookmarks::InsertBookmarkInDB(
     NS_ENSURE_SUCCESS(rv, rv);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nvb_insert_new_id(*_itemId)) {
+#else
   if (*_itemId == -1) {
+#endif
     *_itemId = sLastInsertedItemId;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nvb_parent_positive(aParentId)) {
+#else
   if (aParentId > 0) {
+#endif
     // Update last modified date of the ancestors.
     // TODO (bug 408991): Doing this for all ancestors would be slow without a
     //                    nested tree, so for now update only the parent.
@@ -330,7 +375,11 @@ nsresult nsNavBookmarks::InsertBookmarkInDB(
   }
 
   int64_t tagsRootId = mDB->GetTagsFolderId();
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool isTagging = fb_media_nvb_is_tagging(aGrandParentId, tagsRootId);
+#else
   bool isTagging = aGrandParentId == tagsRootId;
+#endif
   if (isTagging) {
     // If we're tagging a bookmark, increment the change counter for all
     // bookmarks with the URI.
@@ -346,7 +395,11 @@ nsresult nsNavBookmarks::InsertBookmarkInDB(
   BookmarkData bookmark;
   bookmark.id = *_itemId;
   bookmark.guid.Assign(_guid);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nvb_title_not_empty(aTitle.IsEmpty())) {
+#else
   if (!aTitle.IsEmpty()) {
+#endif
     bookmark.title.Assign(aTitle);
   }
   bookmark.position = aIndex;
@@ -358,7 +411,11 @@ nsresult nsNavBookmarks::InsertBookmarkInDB(
     bookmark.lastModified = aLastModified;
   else
     bookmark.lastModified = aDateAdded;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nvb_has_uri(aURI != nullptr)) {
+#else
   if (aURI) {
+#endif
     rv = aURI->GetSpec(bookmark.url);
     NS_ENSURE_SUCCESS(rv, rv);
   }
@@ -378,7 +435,13 @@ nsNavBookmarks::InsertBookmark(int64_t aFolder, nsIURI* aURI, int32_t aIndex,
   NS_ENSURE_ARG_POINTER(aNewBookmarkId);
   NS_ENSURE_ARG_MIN(aIndex, nsINavBookmarksService::DEFAULT_INDEX);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nvb_invalid_guid(aGUID.IsEmpty(),
+                                !aGUID.IsEmpty() ? IsValidGUID(aGUID) : true))
+    return NS_ERROR_INVALID_ARG;
+#else
   if (!aGUID.IsEmpty() && !IsValidGUID(aGUID)) return NS_ERROR_INVALID_ARG;
+#endif
 
   // Get the correct index for insertion.  This also ensures the parent exists.
   int32_t index, folderCount;
@@ -395,8 +458,13 @@ nsNavBookmarks::InsertBookmark(int64_t aFolder, nsIURI* aURI, int32_t aIndex,
   rv = history->GetOrCreateIdForPage(aURI, &placeId, placeGuid);
   NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nvb_append_index(aIndex, nsINavBookmarksService::DEFAULT_INDEX,
+                                folderCount)) {
+#else
   if (aIndex == nsINavBookmarksService::DEFAULT_INDEX ||
       aIndex >= folderCount) {
+#endif
     index = folderCount;
   } else {
     index = aIndex;
@@ -416,7 +484,11 @@ nsNavBookmarks::InsertBookmark(int64_t aFolder, nsIURI* aURI, int32_t aIndex,
                           aNewBookmarkId, guid);
   NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nvb_cannot_notify(mCanNotify)) {
+#else
   if (!mCanNotify) {
+#endif
     return NS_OK;
   }
 
@@ -432,11 +504,19 @@ nsNavBookmarks::InsertBookmark(int64_t aFolder, nsIURI* aURI, int32_t aIndex,
   bookmark->mIndex = index;
   bookmark->mUrl.Assign(NS_ConvertUTF8toUTF16(utf8spec));
   bookmark->mTitle.Assign(NS_ConvertUTF8toUTF16(title));
+#ifdef MOZ_FIREBLOOD_GECKO
+  bookmark->mDateAdded = fb_media_nvb_date_added_ms(dateAdded);
+  bookmark->mGuid.Assign(guid);
+  bookmark->mParentGuid.Assign(folderGuid);
+  bookmark->mSource = aSource;
+  bookmark->mIsTagging = fb_media_nvb_bm_is_tagging(grandParentId, tagsRootId);
+#else
   bookmark->mDateAdded = dateAdded / 1000;
   bookmark->mGuid.Assign(guid);
   bookmark->mParentGuid.Assign(folderGuid);
   bookmark->mSource = aSource;
   bookmark->mIsTagging = grandParentId == tagsRootId;
+#endif
 
   nsCOMPtr<mozIStorageStatement> stmt = mDB->GetStatement(
       "SELECT "

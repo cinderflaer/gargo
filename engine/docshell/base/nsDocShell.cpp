@@ -299,8 +299,14 @@ static bool IsTopLevelDoc(BrowsingContext* aBrowsingContext,
   MOZ_ASSERT(aBrowsingContext);
   MOZ_ASSERT(aLoadInfo);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh_not_doc_type(
+          static_cast<uint32_t>(aLoadInfo->GetExternalContentPolicyType()),
+          static_cast<uint32_t>(ExtContentPolicy::TYPE_DOCUMENT))) {
+#else
   if (aLoadInfo->GetExternalContentPolicyType() !=
       ExtContentPolicy::TYPE_DOCUMENT) {
+#endif
     return false;
   }
 
@@ -313,12 +319,21 @@ static bool IsUrgentStart(BrowsingContext* aBrowsingContext,
   MOZ_ASSERT(aBrowsingContext);
   MOZ_ASSERT(aLoadInfo);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh_not_top_level(IsTopLevelDoc(aBrowsingContext, aLoadInfo))) {
+#else
   if (!IsTopLevelDoc(aBrowsingContext, aLoadInfo)) {
+#endif
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh_is_urgent_flag(aLoadType, nsIDocShell::LOAD_CMD_NORMAL,
+                                  nsIDocShell::LOAD_CMD_HISTORY)) {
+#else
   if (aLoadType &
       (nsIDocShell::LOAD_CMD_NORMAL | nsIDocShell::LOAD_CMD_HISTORY)) {
+#endif
     return true;
   }
 
@@ -336,7 +351,12 @@ nsDocShell::nsDocShell(BrowsingContext* aBrowsingContext,
       mCharsetReloadState(eCharsetReloadInit),
       mParentCharsetSource(0),
       mFrameMargins(-1, -1),
+#ifdef MOZ_FIREBLOOD_GECKO
+      mItemType(fb_media_dsh_item_type_pick(aBrowsingContext->IsContent(),
+                                            typeContent, typeChrome)),
+#else
       mItemType(aBrowsingContext->IsContent() ? typeContent : typeChrome),
+#endif
       mPreviousEntryIndex(-1),
       mLoadedEntryIndex(-1),
       mBusyFlags(BUSY_FLAGS_NONE),
@@ -356,7 +376,11 @@ nsDocShell::nsDocShell(BrowsingContext* aBrowsingContext,
       mAllowDNSPrefetch(true),
       mAllowWindowControl(true),
       mCSSErrorReportingEnabled(false),
+#ifdef MOZ_FIREBLOOD_GECKO
+      mAllowAuth(fb_media_dsh_allow_auth_init(mItemType, typeContent)),
+#else
       mAllowAuth(mItemType == typeContent),
+#endif
       mAllowKeywordFixup(false),
       mDisableMetaRefreshWhenInactive(false),
       mWindowDraggingAllowed(false),
@@ -378,7 +402,11 @@ nsDocShell::nsDocShell(BrowsingContext* aBrowsingContext,
       mCheckingSessionHistory(false),
       mNeedToReportActiveAfterLoadingBecomesActive(false) {
   // If no outer window ID was provided, generate a new one.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh_need_window_id(aContentWindowID)) {
+#else
   if (aContentWindowID == 0) {
+#endif
     mContentWindowID = nsContentUtils::GenerateWindowId();
   }
 
@@ -395,7 +423,11 @@ nsDocShell::nsDocShell(BrowsingContext* aBrowsingContext,
 }
 
 void nsDocShell::DestroyDocumentViewer() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_dsh_has_doc_viewer(mDocumentViewer != nullptr)) {
+#else
   if (!mDocumentViewer) {
+#endif
     return;
   }
   mDocumentViewer->Close();
@@ -447,7 +479,11 @@ nsresult nsDocShell::InitWindow(nsIWidget* aParentWidget, int32_t aX,
 
 nsresult nsDocShell::Initialize(nsIOpenWindowInfo* aOpenWindowInfo,
                                 mozilla::dom::WindowGlobalChild* aWindowActor) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh_is_initialized(mInitialized)) {
+#else
   if (mInitialized) {
+#endif
     // We've already been initialized.
     MOZ_ASSERT(!aOpenWindowInfo,
                "Tried to reinitialize with override principal");
@@ -470,9 +506,17 @@ nsresult nsDocShell::Initialize(nsIOpenWindowInfo* aOpenWindowInfo,
 
   nsresult rv = CreateInitialDocumentViewer(aOpenWindowInfo, aWindowActor);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (nsCOMPtr<nsIObserverService> serv = services::GetObserverService();
+      fb_media_dsh_has_obs_svc(serv != nullptr)) {
+    const char* msg = fb_media_dsh_is_content_item(mItemType, typeContent)
+                          ? NS_WEBNAVIGATION_CREATE
+                          : NS_CHROME_WEBNAVIGATION_CREATE;
+#else
   if (nsCOMPtr<nsIObserverService> serv = services::GetObserverService()) {
     const char* msg = mItemType == typeContent ? NS_WEBNAVIGATION_CREATE
                                                : NS_CHROME_WEBNAVIGATION_CREATE;
+#endif
     serv->NotifyWhenScriptSafe(GetAsSupports(this), msg, nullptr);
   }
 
@@ -489,7 +533,11 @@ already_AddRefed<nsDocShell> nsDocShell::Create(
 
   // Initialize the underlying nsDocLoader.
   rv = ds->nsDocLoader::InitWithBrowsingContext(aBrowsingContext);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_media_dsh_init_bc_failed(static_cast<uint32_t>(rv)))) {
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
     return nullptr;
   }
 
@@ -500,7 +548,11 @@ already_AddRefed<nsDocShell> nsDocShell::Create(
   // configurations.
   // Note: This check is duplicated in SharedWorkerInterfaceRequestor's
   // constructor.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh_is_parent_proc(XRE_IsParentProcess())) {
+#else
   if (XRE_IsParentProcess()) {
+#endif
     ds->mInterceptController = MakeRefPtr<ServiceWorkerInterceptController>();
   }
 
@@ -512,7 +564,11 @@ already_AddRefed<nsDocShell> nsDocShell::Create(
   // XXX(nika): We have our BrowsingContext, so we might be able to skip this.
   // It could be nice to directly set up our DocLoader tree?
   rv = nsDocLoader::AddDocLoaderAsChildOfRoot(ds);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_media_dsh_add_root_failed(static_cast<uint32_t>(rv)))) {
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
     return nullptr;
   }
 
@@ -524,32 +580,54 @@ already_AddRefed<nsDocShell> nsDocShell::Create(
   // listeners in the browser UI only cares about total progress on the toplevel
   // context. Aggregation of the total progress is currently handled within
   // `nsDocLoader`, and does not take out-of-process iframes into account.
+#ifdef MOZ_FIREBLOOD_GECKO
+  notifyMask = fb_media_dsh_add_progress_mask(
+      aBrowsingContext->IsTop(), notifyMask, nsIWebProgress::NOTIFY_PROGRESS);
+#else
   if (aBrowsingContext->IsTop()) {
     notifyMask |= nsIWebProgress::NOTIFY_PROGRESS;
   }
+#endif
 
   // Add |ds| as a progress listener to itself.  A little weird, but simpler
   // than reproducing all the listener-notification logic in overrides of the
   // various methods via which nsDocLoader can be notified.   Note that this
   // holds an nsWeakPtr to |ds|, so it's ok.
   rv = ds->AddProgressListener(ds, notifyMask);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_media_dsh_add_prog_failed(static_cast<uint32_t>(rv)))) {
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
     return nullptr;
   }
 
   // If our BrowsingContext has private browsing enabled, update the number of
   // private browsing docshells.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh_use_pb(aBrowsingContext->UsePrivateBrowsing())) {
+#else
   if (aBrowsingContext->UsePrivateBrowsing()) {
+#endif
     ds->NotifyPrivateBrowsingChanged();
   }
 
   // If our parent window is present in this process, set up our parent now.
   RefPtr<WindowContext> parentWC = aBrowsingContext->GetParentWindowContext();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh_parent_in_process(
+          parentWC != nullptr, parentWC ? parentWC->IsInProcess() : false)) {
+#else
   if (parentWC && parentWC->IsInProcess()) {
+#endif
     // If we don't have a parent element anymore, we can't finish this load!
     // How'd we get here?
     RefPtr<Element> parentElement = aBrowsingContext->GetEmbedderElement();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_media_dsh_has_parent_elem(parentElement != nullptr)) {
+#else
     if (!parentElement) {
+#endif
       MOZ_ASSERT_UNREACHABLE("nsDocShell::Create() - !parentElement");
       return nullptr;
     }
@@ -558,7 +636,11 @@ already_AddRefed<nsDocShell> nsDocShell::Create(
     // How'd we get here!
     nsCOMPtr<nsIDocShell> parentShell =
         parentElement->OwnerDoc()->GetDocShell();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_media_dsh_has_parent_shell(parentShell != nullptr)) {
+#else
     if (!parentShell) {
+#endif
       MOZ_ASSERT_UNREACHABLE("nsDocShell::Create() - !parentShell");
       return nullptr;
     }
@@ -579,7 +661,11 @@ void nsDocShell::DestroyChildren() {
     nsCOMPtr<nsIDocShellTreeItem> shell = do_QueryObject(child);
     NS_ASSERTION(shell, "docshell has null child");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh_has_child_shell(shell != nullptr)) {
+#else
     if (shell) {
+#endif
       shell->SetTreeOwner(nullptr);
     }
   }
@@ -617,6 +703,82 @@ nsDocShell::GetInterface(const nsIID& aIID, void** aSink) {
 
   *aSink = nullptr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh_eq_cmd_mgr(aIID.Equals(NS_GET_IID(nsICommandManager)))) {
+    NS_ENSURE_SUCCESS(EnsureCommandHandler(), NS_ERROR_FAILURE);
+    *aSink = static_cast<nsICommandManager*>(mCommandManager.get());
+  } else if (fb_media_dsh_eq_uri_listener(
+                 aIID.Equals(NS_GET_IID(nsIURIContentListener)))) {
+    *aSink = mContentListener;
+  } else if ((aIID.Equals(NS_GET_IID(nsIScriptGlobalObject)) ||
+              aIID.Equals(NS_GET_IID(nsIGlobalObject)) ||
+              aIID.Equals(NS_GET_IID(nsPIDOMWindowOuter)) ||
+              aIID.Equals(NS_GET_IID(mozIDOMWindowProxy)) ||
+              aIID.Equals(NS_GET_IID(nsIDOMWindow))) &&
+             NS_SUCCEEDED(EnsureScriptEnvironment())) {
+    return mScriptGlobal->QueryInterface(aIID, aSink);
+  } else if (fb_media_dsh_eq_doc_and_viewer(
+                 aIID.Equals(NS_GET_IID(Document)),
+                 aIID.Equals(NS_GET_IID(Document)) ? VerifyDocumentViewer()
+                                                   : false)) {
+    RefPtr<Document> doc = mDocumentViewer->GetDocument();
+    doc.forget(aSink);
+    return *aSink ? NS_OK : NS_NOINTERFACE;
+  } else if (fb_media_dsh_eq_prompt_and_env(
+                 aIID.Equals(NS_GET_IID(nsIPrompt)),
+                 aIID.Equals(NS_GET_IID(nsIPrompt))
+                     ? static_cast<uint32_t>(EnsureScriptEnvironment())
+                     : static_cast<uint32_t>(NS_ERROR_FAILURE))) {
+    nsresult rv;
+    nsCOMPtr<nsIWindowWatcher> wwatch =
+        do_GetService(NS_WINDOWWATCHER_CONTRACTID, &rv);
+    NS_ENSURE_SUCCESS(rv, rv);
+
+    // Get the an auth prompter for our window so that the parenting
+    // of the dialogs works as it should when using tabs.
+    nsIPrompt* prompt;
+    rv = wwatch->GetNewPrompter(mScriptGlobal, &prompt);
+    NS_ENSURE_SUCCESS(rv, rv);
+
+    *aSink = prompt;
+    return NS_OK;
+  } else if (fb_media_dsh_is_auth_prompt_iid(
+                 aIID.Equals(NS_GET_IID(nsIAuthPrompt)),
+                 aIID.Equals(NS_GET_IID(nsIAuthPrompt2)))) {
+    return NS_SUCCEEDED(GetAuthPrompt(PROMPT_NORMAL, aIID, aSink))
+               ? NS_OK
+               : NS_NOINTERFACE;
+  } else if (fb_media_dsh_eq_shistory(aIID.Equals(NS_GET_IID(nsISHistory)))) {
+    // This is deprecated, you should instead directly get
+    // ChildSHistory from the browsing context.
+    MOZ_DIAGNOSTIC_ASSERT(
+        false, "Do not try to get a nsISHistory interface from nsIDocShell");
+    return NS_NOINTERFACE;
+  } else if (fb_media_dsh_eq_find(aIID.Equals(NS_GET_IID(nsIWebBrowserFind)))) {
+    nsresult rv = EnsureFind();
+    if (fb_media_dsh_find_failed(static_cast<uint32_t>(rv))) {
+      return rv;
+    }
+
+    *aSink = mFind;
+    NS_ADDREF((nsISupports*)*aSink);
+    return NS_OK;
+  } else if (fb_media_dsh_eq_sel_display(
+                 aIID.Equals(NS_GET_IID(nsISelectionDisplay)))) {
+    if (PresShell* presShell = GetPresShell()) {
+      return presShell->QueryInterface(aIID, aSink);
+    }
+  } else if (fb_media_dsh_eq_tree_owner(
+                 aIID.Equals(NS_GET_IID(nsIDocShellTreeOwner)))) {
+    nsCOMPtr<nsIDocShellTreeOwner> treeOwner;
+    nsresult rv = GetTreeOwner(getter_AddRefs(treeOwner));
+    if (fb_media_dsh_tree_owner_ok(static_cast<uint32_t>(rv),
+                                   treeOwner != nullptr)) {
+      return treeOwner->QueryInterface(aIID, aSink);
+    }
+  } else if (fb_media_dsh_eq_browser_child(
+                 aIID.Equals(NS_GET_IID(nsIBrowserChild)))) {
+#else
   if (aIID.Equals(NS_GET_IID(nsICommandManager))) {
     NS_ENSURE_SUCCESS(EnsureCommandHandler(), NS_ERROR_FAILURE);
     *aSink = static_cast<nsICommandManager*>(mCommandManager.get());
@@ -679,6 +841,7 @@ nsDocShell::GetInterface(const nsIID& aIID, void** aSink) {
       return treeOwner->QueryInterface(aIID, aSink);
     }
   } else if (aIID.Equals(NS_GET_IID(nsIBrowserChild))) {
+#endif
     *aSink = GetBrowserChild().take();
     return *aSink ? NS_OK : NS_ERROR_FAILURE;
   } else {
@@ -2347,7 +2510,11 @@ nsDocShell::HistoryPurged(int32_t aNumEntries) {
 
   for (auto* child : mChildList.ForwardRange()) {
     nsCOMPtr<nsIDocShell> shell = do_QueryObject(child);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh_has_child_shell(shell != nullptr)) {
+#else
     if (shell) {
+#endif
       shell->HistoryPurged(aNumEntries);
     }
   }
@@ -2374,7 +2541,11 @@ nsresult nsDocShell::HistoryEntryRemoved(int32_t aIndex) {
 
   for (auto* child : mChildList.ForwardRange()) {
     nsCOMPtr<nsIDocShell> shell = do_QueryObject(child);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh_has_child_shell(shell != nullptr)) {
+#else
     if (shell) {
+#endif
       static_cast<nsDocShell*>(shell.get())->HistoryEntryRemoved(aIndex);
     }
   }
@@ -5553,7 +5724,11 @@ nsDocShell::SuspendRefreshURIs() {
   // Suspend refresh URIs for our child shells as well.
   for (auto* child : mChildList.ForwardRange()) {
     nsCOMPtr<nsIDocShell> shell = do_QueryObject(child);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh_has_child_shell(shell != nullptr)) {
+#else
     if (shell) {
+#endif
       shell->SuspendRefreshURIs();
     }
   }
@@ -5568,7 +5743,11 @@ nsDocShell::ResumeRefreshURIs() {
   // Resume refresh URIs for our child shells as well.
   for (auto* child : mChildList.ForwardRange()) {
     nsCOMPtr<nsIDocShell> shell = do_QueryObject(child);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh_has_child_shell(shell != nullptr)) {
+#else
     if (shell) {
+#endif
       shell->ResumeRefreshURIs();
     }
   }
