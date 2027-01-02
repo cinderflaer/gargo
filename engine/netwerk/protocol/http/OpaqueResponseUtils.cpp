@@ -56,6 +56,17 @@ static OpaqueResponseMediaException ConfiguredMediaExceptionsStrategy() {
 
 static bool IsOpaqueSafeListedSpecBreakingMIMEType(
     const nsACString& aContentType, bool aNoSniff) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_orb_is_spec_breaking_mime(
+        reinterpret_cast<const uint8_t*>(aContentType.BeginReading()),
+        static_cast<uint64_t>(aContentType.Length()), aNoSniff ? 1u : 0u,
+        static_cast<uint32_t>(ConfiguredMediaExceptionsStrategy()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   // Avoid trouble with DASH/HLS. See bug 1698040.
   if (aContentType.EqualsLiteral(APPLICATION_DASH_XML) ||
       aContentType.EqualsLiteral(APPLICATION_MPEGURL) ||
@@ -94,6 +105,16 @@ static bool IsOpaqueSafeListedSpecBreakingMIMEType(
 }
 
 static bool IsOpaqueBlockListedMIMEType(const nsACString& aContentType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_orb_is_blocklisted_mime(
+        reinterpret_cast<const uint8_t*>(aContentType.BeginReading()),
+        static_cast<uint64_t>(aContentType.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   return aContentType.EqualsLiteral(TEXT_HTML) ||
          StringEndsWith(aContentType, "+json"_ns) ||
          aContentType.EqualsLiteral(APPLICATION_JSON) ||
@@ -105,6 +126,16 @@ static bool IsOpaqueBlockListedMIMEType(const nsACString& aContentType) {
 
 static bool IsOpaqueBlockListedNeverSniffedMIMEType(
     const nsACString& aContentType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_orb_is_never_sniffed_mime(
+        reinterpret_cast<const uint8_t*>(aContentType.BeginReading()),
+        static_cast<uint64_t>(aContentType.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   return aContentType.EqualsLiteral(APPLICATION_GZIP2) ||
          aContentType.EqualsLiteral(APPLICATION_MSEXCEL) ||
          aContentType.EqualsLiteral(APPLICATION_MSPPT) ||

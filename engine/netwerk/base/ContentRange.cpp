@@ -5,6 +5,9 @@
 #include "ContentRange.h"
 
 #include "nsContentUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 mozilla::net::ContentRange::ContentRange(
     const nsContentUtils::ParsedRange& aRangeHeader, uint64_t aSize) {
@@ -18,6 +21,28 @@ mozilla::net::ContentRange::ContentRange(
              *aRangeHeader.Start() <= *aRangeHeader.End());
 
   // https://fetch.spec.whatwg.org/#ref-for-simple-range-header-value%E2%91%A1
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint64_t fbStart = 0;
+    uint64_t fbEnd = 0;
+    uint64_t fbSize = 0;
+    const bool hasStart = aRangeHeader.Start().isSome();
+    const bool hasEnd = aRangeHeader.End().isSome();
+    const int32_t fbRc = fb_net_resolve_content_range(
+        hasStart ? 1u : 0u, hasStart ? *aRangeHeader.Start() : 0u,
+        hasEnd ? 1u : 0u, hasEnd ? *aRangeHeader.End() : 0u, aSize, &fbStart,
+        &fbEnd, &fbSize);
+    if (fbRc == 1) {
+      mStart = fbStart;
+      mEnd = fbEnd;
+      mSize = fbSize;
+      return;
+    }
+    if (fbRc == 0) {
+      return;
+    }
+  }
+#endif
   // If rangeStart is null:
   if (aRangeHeader.Start().isNothing()) {
     // Set rangeStart to fullLength − rangeEnd.

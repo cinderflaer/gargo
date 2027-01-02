@@ -1481,6 +1481,24 @@ bool nsHttpResponseHead::GetContentTypeOptionsHeader(nsACString& aOutput) {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint64_t fbStart = 0;
+    uint64_t fbEnd = 0;
+    if (fb_http_xcto_first_value_bounds(
+            reinterpret_cast<const uint8_t*>(
+                contentTypeOptionsHeader.BeginReading()),
+            static_cast<uint64_t>(contentTypeOptionsHeader.Length()), &fbStart,
+            &fbEnd) == 0 &&
+        fbEnd >= fbStart &&
+        fbEnd <= static_cast<uint64_t>(contentTypeOptionsHeader.Length())) {
+      aOutput.Assign(Substring(contentTypeOptionsHeader,
+                               static_cast<size_t>(fbStart),
+                               static_cast<size_t>(fbEnd - fbStart)));
+      return true;
+    }
+  }
+#endif
   // XCTO header might contain multiple values which are comma separated, so:
   // a) let's skip all subsequent values
   //     e.g. "   NoSniFF   , foo " will be "   NoSniFF   "

@@ -44,6 +44,23 @@ namespace net {
 
 // static
 bool CookieCommons::DomainMatches(Cookie* aCookie, const nsACString& aHost) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const nsACString& rawHost = aCookie->RawHost();
+    const bool isDomain = aCookie->IsDomain();
+    const nsACString& dom = isDomain ? aCookie->Host() : EmptyCString();
+    const int32_t fbRc = fb_cookie_domain_matches(
+        reinterpret_cast<const uint8_t*>(aHost.BeginReading()),
+        static_cast<uint64_t>(aHost.Length()),
+        reinterpret_cast<const uint8_t*>(rawHost.BeginReading()),
+        static_cast<uint64_t>(rawHost.Length()),
+        reinterpret_cast<const uint8_t*>(dom.BeginReading()),
+        static_cast<uint64_t>(dom.Length()), isDomain ? 1u : 0u);
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   // first, check for an exact host or domain cookie match, e.g. "google.com"
   // or ".google.com"; second a subdomain match, e.g.
   // host = "mail.google.com", cookie domain = ".google.com".

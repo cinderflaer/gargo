@@ -1426,6 +1426,35 @@ nsIHttpChannelInternal::ProxyType GetProxyTypeHelper(nsIProxyInfo* aProxyInfo) {
   aProxyInfo->GetFlags(&flags);
   bool proxyResolvesHost =
       flags & nsIProxyInfo::TRANSPARENT_PROXY_RESOLVES_HOST;
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbPt = fb_http_proxy_type(
+        reinterpret_cast<const uint8_t*>(type.BeginReading()),
+        static_cast<uint64_t>(type.Length()), proxyResolvesHost ? 1u : 0u);
+    if (fbPt >= 0 && fbPt <= 8) {
+      switch (fbPt) {
+        case 0:
+          return nsIHttpChannelInternal::PROXY_TYPE_DIRECT;
+        case 1:
+          return nsIHttpChannelInternal::PROXY_TYPE_HTTP;
+        case 2:
+          return nsIHttpChannelInternal::PROXY_TYPE_HTTPS;
+        case 3:
+          return nsIHttpChannelInternal::PROXY_TYPE_SOCKS4;
+        case 4:
+          return nsIHttpChannelInternal::PROXY_TYPE_SOCKS4A;
+        case 5:
+          return nsIHttpChannelInternal::PROXY_TYPE_SOCKS5;
+        case 6:
+          return nsIHttpChannelInternal::PROXY_TYPE_SOCKS5H;
+        case 7:
+          return nsIHttpChannelInternal::PROXY_TYPE_MASQUE;
+        default:
+          return nsIHttpChannelInternal::PROXY_TYPE_UNKNOWN;
+      }
+    }
+  }
+#endif
   if (type.EqualsLiteral("direct")) {
     return nsIHttpChannelInternal::PROXY_TYPE_DIRECT;
   }

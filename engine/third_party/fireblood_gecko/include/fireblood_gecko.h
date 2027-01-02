@@ -10831,6 +10831,54 @@ int32_t fb_url_form_encode(
     uint64_t dst_cap,
     uint64_t *out_len);
 
+int32_t fb_orb_is_blocklisted_mime(
+    const uint8_t *ct_ptr,
+    uint64_t ct_len);
+
+int32_t fb_orb_is_never_sniffed_mime(
+    const uint8_t *ct_ptr,
+    uint64_t ct_len);
+
+int32_t fb_orb_is_spec_breaking_mime(
+    const uint8_t *ct_ptr,
+    uint64_t ct_len,
+    uint8_t nosniff,
+    uint32_t strategy);
+
+int32_t fb_http_xcto_first_value_bounds(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_start,
+    uint64_t *out_end);
+
+int32_t fb_http_proxy_type(
+    const uint8_t *type_ptr,
+    uint64_t type_len,
+    uint8_t resolves_host);
+
+int32_t fb_cookie_domain_matches(
+    const uint8_t *host_ptr,
+    uint64_t host_len,
+    const uint8_t *raw_host_ptr,
+    uint64_t raw_host_len,
+    const uint8_t *domain_ptr,
+    uint64_t domain_len,
+    uint8_t is_domain);
+
+int32_t fb_url_is_escape_kept(
+    uint16_t ch,
+    uint32_t flags);
+
+int32_t fb_net_resolve_content_range(
+    uint8_t has_start,
+    uint64_t start,
+    uint8_t has_end,
+    uint64_t end,
+    uint64_t size,
+    uint64_t *out_start,
+    uint64_t *out_end,
+    uint64_t *out_size);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

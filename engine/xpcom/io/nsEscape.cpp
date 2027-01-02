@@ -381,6 +381,9 @@ enum class EscapeAction : uint8_t {
 // and esc_Spaces force escaping of ':' and ' ' respectively.
 template <typename CharT>
 static MOZ_ALWAYS_INLINE bool EscapeCharIsKept(CharT aChar, uint32_t aFlags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_url_is_escape_kept(static_cast<uint16_t>(aChar), aFlags) == 1;
+#else
   const bool forced = !!(aFlags & esc_Forced);
   const bool ignoreNonAscii = !!(aFlags & esc_OnlyASCII);
   const bool ignoreAscii = !!(aFlags & esc_OnlyNonASCII);
@@ -390,6 +393,7 @@ static MOZ_ALWAYS_INLINE bool EscapeCharIsKept(CharT aChar, uint32_t aFlags) {
           (aChar > 0x7f && ignoreNonAscii) ||
           (aChar >= 0x20 && aChar < 0x7f && ignoreAscii)) &&
          !(aChar == ':' && colon) && !(aChar == ' ' && spaces);
+#endif
 }
 
 // The per-character decision made by the escaping loop, factored out so the
