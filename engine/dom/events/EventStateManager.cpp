@@ -2022,7 +2022,11 @@ void EventStateManager::GetAccessKeyLabelPrefix(Element* aElement,
     return;
   }
   Modifiers modifiers = WidgetKeyboardEvent::AccessKeyModifiers(accessKeyType);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_esm2_is_mod_none(static_cast<uint32_t>(modifiers), static_cast<uint32_t>(MODIFIER_NONE)) != 0u) {
+#else
   if (modifiers == MODIFIER_NONE) {
+#endif
     return;
   }
 
@@ -2062,7 +2066,11 @@ bool EventStateManager::WalkESMTreeToHandleAccessKey(
     return false;
   }
   AccessKeyType accessKeyType = GetAccessKeyTypeFor(docShell);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_esm2_is_ak_none(static_cast<uint32_t>(accessKeyType), static_cast<uint32_t>(AccessKeyType::eNone)) != 0u) {
+#else
   if (accessKeyType == AccessKeyType::eNone) {
+#endif
     return false;
   }
   // Alt or other accesskey modifier is down, we may need to do an accesskey.
@@ -5095,7 +5103,11 @@ static CursorImage ComputeCustomCursor(nsPresContext* aPresContext,
                                        WidgetEvent* aEvent,
                                        const nsIFrame& aFrame,
                                        const nsIFrame::Cursor& aCursor) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_esm2_allow_cursor_no(static_cast<uint32_t>(aCursor.mAllowCustomCursor), static_cast<uint32_t>(nsIFrame::AllowCustomCursorImage::No)) != 0u) {
+#else
   if (aCursor.mAllowCustomCursor == nsIFrame::AllowCustomCursorImage::No) {
+#endif
     return {};
   }
   const ComputedStyle& style =
@@ -7772,7 +7784,11 @@ void EventStateManager::DeltaAccumulator::InitLineOrPageDelta(
   mX += aEvent->mDeltaX;
   mY += aEvent->mDeltaY;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_esm2_is_delta_pixel_1(static_cast<uint32_t>(mHandlingDeltaMode), static_cast<uint32_t>(WheelEvent_Binding::DOM_DELTA_PIXEL)) != 0u) {
+#else
   if (mHandlingDeltaMode == WheelEvent_Binding::DOM_DELTA_PIXEL) {
+#endif
     // Records pixel delta values and init mLineOrPageDeltaX and
     // mLineOrPageDeltaY for wheel events which are caused by pixel only
     // devices.  Ignore mouse wheel transaction for computing this.  The
@@ -7813,7 +7829,11 @@ EventStateManager::DeltaAccumulator::ComputeScrollAmountForDefaultAction(
   DeltaValues acceleratedDelta = WheelTransaction::AccelerateWheelDelta(aEvent);
 
   nsIntPoint result(0, 0);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_esm2_is_delta_pixel_2(static_cast<uint32_t>(aEvent->mDeltaMode), static_cast<uint32_t>(WheelEvent_Binding::DOM_DELTA_PIXEL)) != 0u) {
+#else
   if (aEvent->mDeltaMode == WheelEvent_Binding::DOM_DELTA_PIXEL) {
+#endif
     mPendingScrollAmountX += acceleratedDelta.deltaX;
     mPendingScrollAmountY += acceleratedDelta.deltaY;
   } else {

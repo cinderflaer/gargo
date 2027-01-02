@@ -967,7 +967,11 @@ nsresult HTMLInputElement::InitFilePicker(FilePickerType aType) {
   // Get Loc title
   nsAutoString title;
   nsAutoString okButtonLabel;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi6_is_fp_dir_1(static_cast<uint32_t>(aType), static_cast<uint32_t>(FILE_PICKER_DIRECTORY)) != 0u) {
+#else
   if (aType == FILE_PICKER_DIRECTORY) {
+#endif
     nsContentUtils::GetMaybeLocalizedString(PropertiesFile::FORMS_PROPERTIES,
                                             "DirectoryUpload", doc, title);
 
@@ -985,7 +989,11 @@ nsresult HTMLInputElement::InitFilePicker(FilePickerType aType) {
 
   nsIFilePicker::Mode mode;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi6_is_fp_dir_2(static_cast<uint32_t>(aType), static_cast<uint32_t>(FILE_PICKER_DIRECTORY)) != 0u) {
+#else
   if (aType == FILE_PICKER_DIRECTORY) {
+#endif
     mode = nsIFilePicker::modeGetFolder;
   } else if (HasAttr(nsGkAtoms::multiple)) {
     mode = nsIFilePicker::modeOpenMultiple;
@@ -5084,7 +5092,11 @@ void HTMLInputElement::HandleTypeChange(FormControlType aNewType,
 
   if (aNewType == FormControlType::InputFile ||
       oldType == FormControlType::InputFile) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_hi6_new_is_file(static_cast<uint32_t>(aNewType), static_cast<uint32_t>(FormControlType::InputFile)) != 0u) {
+#else
     if (aNewType == FormControlType::InputFile) {
+#endif
       mFileData = std::make_unique<FileData>();
     } else {
       mFileData->Unlink();
@@ -5098,7 +5110,11 @@ void HTMLInputElement::HandleTypeChange(FormControlType aNewType,
 
   const ValueModeType oldValueMode = GetValueMode();
   nsAutoString oldValue;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi6_old_vm_is_value(static_cast<uint32_t>(oldValueMode), static_cast<uint32_t>(VALUE_MODE_VALUE)) != 0u) {
+#else
   if (oldValueMode == VALUE_MODE_VALUE) {
+#endif
     // Doesn't matter what caller type we pass here, since we know we're not a
     // file input anyway.
     GetValue(oldValue, CallerType::NonSystem);
@@ -5165,7 +5181,11 @@ void HTMLInputElement::HandleTypeChange(FormControlType aNewType,
         options +=
             ValueSetterOption::MoveCursorToBeginSetSelectionDirectionForward;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_hi6_old_vm_not_value(static_cast<uint32_t>(oldValueMode), static_cast<uint32_t>(VALUE_MODE_VALUE)) != 0u) {
+#else
       if (oldValueMode != VALUE_MODE_VALUE) {
+#endif
         // 2. Otherwise, if the previous state of the element's type attribute
         //    put the value IDL attribute in any mode other than the value
         //    mode, and the new state of the element's type attribute puts the
@@ -5249,7 +5269,11 @@ void HTMLInputElement::HandleTypeChange(FormControlType aNewType,
 
   if (oldType == FormControlType::InputImage ||
       mType == FormControlType::InputImage) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_hi6_old_is_image(static_cast<uint32_t>(oldType), static_cast<uint32_t>(FormControlType::InputImage)) != 0u) {
+#else
     if (oldType == FormControlType::InputImage) {
+#endif
       // We're no longer an image input.  Cancel our image requests, if we have
       // any.
       CancelImageRequests(aNotify);
@@ -5297,7 +5321,11 @@ void HTMLInputElement::HandleTypeChange(FormControlType aNewType,
             AddScriptRunnerToNotifyUAWidgetSetupOrChange();
           } else {
             TeardownUAShadowRoot(notifiedOldUAWidget);
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_dom_hi6_notify_ua_yes(static_cast<uint32_t>(notifyNewUAWidget), static_cast<uint32_t>(NotifyUAWidget::Yes)) != 0u) {
+#else
             if (notifyNewUAWidget == NotifyUAWidget::Yes) {
+#endif
               SetupShadowTree(aNotify);
             }
           }
@@ -6534,7 +6562,11 @@ void HTMLInputElement::ShowPicker(ErrorResult& aRv) {
   // user interacts with the control
 
   // Step 6 for color
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi6_is_color(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputColor)) != 0u) {
+#else
   if (mType == FormControlType::InputColor) {
+#endif
     InitColorPicker();
     return;
   }
@@ -7148,7 +7180,11 @@ bool HTMLInputElement::IsHTMLFocusable(IsFocusableFlags aFlags,
     return true;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi6_is_hidden(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputHidden)) != 0u) {
+#else
   if (mType == FormControlType::InputHidden) {
+#endif
     if (aTabIndex) {
       *aTabIndex = -1;
     }
@@ -7671,7 +7707,11 @@ Maybe<int32_t> HTMLInputElement::GetNumberInputCols() const {
     }
   };
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi6_not_number(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputNumber)) != 0u) {
+#else
   if (mType != FormControlType::InputNumber) {
+#endif
     return {};
   }
   Decimal min = GetMinimum();
@@ -7748,7 +7788,11 @@ void HTMLInputElement::OnValueChanged(ValueChangeKind aKind,
                                       bool aNewValueEmpty,
                                       const nsAString* aKnownNewValue) {
   MOZ_ASSERT_IF(aKnownNewValue, aKnownNewValue->IsEmpty() == aNewValueEmpty);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi6_not_vc_internal(static_cast<uint32_t>(aKind), static_cast<uint32_t>(ValueChangeKind::Internal)) != 0u) {
+#else
   if (aKind != ValueChangeKind::Internal) {
+#endif
     mLastValueChangeWasInteractive = aKind == ValueChangeKind::UserInteraction;
 
     if (mLastValueChangeWasInteractive) {

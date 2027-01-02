@@ -8820,7 +8820,11 @@ void Document::SetScriptGlobalObject(
     mGlobalCustomElementRegistry = mWindow->CustomElements();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_doc6_not_rs_complete(static_cast<uint32_t>(mReadyState), static_cast<uint32_t>(READYSTATE_COMPLETE)) != 0u) {
+#else
   if (mReadyState != READYSTATE_COMPLETE) {
+#endif
     if (auto* wgc = GetWindowGlobalChild()) {
       // This gets unset on OnPageShow.
       wgc->BlockBFCacheFor(BFCacheStatus::PAGE_LOADING);
@@ -12610,7 +12614,11 @@ void Document::RetrieveRelevantHeaders(nsIChannel* aChannel) {
     if (NS_SUCCEEDED(rv)) {
       PRTime time;
       PRStatus st = PR_ParseTimeString(tmp.get(), true, &time);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_doc6_is_pr_success(static_cast<int32_t>(st), static_cast<int32_t>(PR_SUCCESS)) != 0u) {
+#else
       if (st == PR_SUCCESS) {
+#endif
         modDate = time;
       }
     }
@@ -13805,7 +13813,11 @@ void Document::NotifyLoading(bool aNewParentIsLoading,
 
 void Document::SetReadyStateInternal(ReadyState aReadyState,
                                      bool aUpdateTimingInformation) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_doc6_is_rs_uninit(static_cast<uint32_t>(aReadyState), static_cast<uint32_t>(READYSTATE_UNINITIALIZED)) != 0u) {
+#else
   if (aReadyState == READYSTATE_UNINITIALIZED) {
+#endif
     // Transition back to uninitialized happens only to keep assertions happy
     // right before readyState transitions to something else. Make this
     // transition undetectable by Web content.
@@ -13814,7 +13826,11 @@ void Document::SetReadyStateInternal(ReadyState aReadyState,
   }
 
   if (IsTopLevelContentDocument()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_doc6_is_rs_loading(static_cast<uint32_t>(aReadyState), static_cast<uint32_t>(READYSTATE_LOADING)) != 0u) {
+#else
     if (aReadyState == READYSTATE_LOADING) {
+#endif
       AddToplevelLoadingDocument(this);
     } else if (aReadyState == READYSTATE_COMPLETE) {
       RemoveToplevelLoadingDocument(this);
@@ -13893,7 +13909,11 @@ void Document::SetReadyStateInternal(ReadyState aReadyState,
     RecordNavigationTiming(aReadyState);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_doc6_not_rs_loading(static_cast<uint32_t>(aReadyState), static_cast<uint32_t>(READYSTATE_LOADING)) != 0u) {
+#else
   if (aReadyState != READYSTATE_LOADING) {
+#endif
     // https://html.spec.whatwg.org/#stop-parsing
     // Step 3 sets the ready state to "interactive", and then step 4 pops all
     // the elements, which processes internal resource links. The parser pops
@@ -14150,7 +14170,11 @@ void Document::MaybePreconnect(nsIURI* aOrigURI, mozilla::CORSMode aCORSMode) {
   // therefore should not be considred duplicates of each other and we
   // normalize the path before putting it in the hash to accomplish that.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_doc6_is_cors_anon(static_cast<uint32_t>(aCORSMode), static_cast<uint32_t>(CORS_ANONYMOUS)) != 0u) {
+#else
   if (aCORSMode == CORS_ANONYMOUS) {
+#endif
     mutator.SetPathQueryRef("/anonymous"_ns);
   } else {
     mutator.SetPathQueryRef("/"_ns);
@@ -21484,7 +21508,11 @@ Document::CreatePermissionGrantPromise(nsPIDOMWindowInner* aInnerWindow,
           using PromptResult = ContentPermissionRequestBase::PromptResult;
           PromptResult pr = sapr->CheckPromptPrefs();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_dom_doc6_is_prompt_pending(static_cast<uint32_t>(pr), static_cast<uint32_t>(PromptResult::Pending)) != 0u) {
+#else
           if (pr == PromptResult::Pending) {
+#endif
             // We're about to show a prompt, record the request attempt
             glean::dom::storage_access_api_ui
                 .EnumGet(glean::dom::StorageAccessApiUiLabel::eRequest)

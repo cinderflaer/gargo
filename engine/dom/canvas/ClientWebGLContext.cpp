@@ -1488,7 +1488,11 @@ ClientWebGLContext::GetInputStream(
   const auto& premultAlpha = notLost->info.options.premultipliedAlpha;
 
   nsRFPService::PotentiallyDumpImage(PrincipalOrNull(), dataSurface);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cwgl2_ext_randomize(static_cast<uint32_t>(extractionBehavior), static_cast<uint32_t>(CanvasUtils::ImageExtraction::Randomize)) != 0u) {
+#else
   if (extractionBehavior == CanvasUtils::ImageExtraction::Randomize) {
+#endif
     return gfxUtils::GetInputStreamWithRandomNoise(
         dataSurface, premultAlpha, mimeType, encoderOptions,
         GetCookieJarSettings(), out_stream);
@@ -1606,7 +1610,11 @@ already_AddRefed<WebGLSyncJS> ClientWebGLContext::FenceSync(
     const GLenum condition, const GLbitfield flags) const {
   const FuncScope funcScope(*this, "fenceSync");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cwgl2_not_sync_complete(static_cast<uint32_t>(condition), static_cast<uint32_t>(LOCAL_GL_SYNC_GPU_COMMANDS_COMPLETE)) != 0u) {
+#else
   if (condition != LOCAL_GL_SYNC_GPU_COMMANDS_COMPLETE) {
+#endif
     EnqueueError_ArgEnum("condition", condition);
     return nullptr;
   }
@@ -2803,7 +2811,11 @@ void ClientWebGLContext::GetFramebufferAttachmentParameter(
     return;
   }
   auto fb = state.mBoundDrawFb;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cwgl2_is_read_fb(static_cast<uint32_t>(target), static_cast<uint32_t>(LOCAL_GL_READ_FRAMEBUFFER)) != 0u) {
+#else
   if (target == LOCAL_GL_READ_FRAMEBUFFER) {
+#endif
     fb = state.mBoundReadFb;
   }
 
@@ -2844,7 +2856,11 @@ void ClientWebGLContext::GetFramebufferAttachmentParameter(
 
     // -
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_cwgl2_is_fb_att_obj_name(static_cast<uint32_t>(pname), static_cast<uint32_t>(LOCAL_GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME)) != 0u) {
+#else
     if (pname == LOCAL_GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME) {
+#endif
       if (attached.rb) {
         (void)ToJSValueOrNull(cx, attached.rb, retval);
       } else {
@@ -2874,7 +2890,11 @@ void ClientWebGLContext::GetRenderbufferParameter(
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cwgl2_not_rb_1(static_cast<uint32_t>(target), static_cast<uint32_t>(LOCAL_GL_RENDERBUFFER)) != 0u) {
+#else
   if (target != LOCAL_GL_RENDERBUFFER) {
+#endif
     EnqueueError_ArgEnum("target", target);
     return;
   }
@@ -3635,7 +3655,11 @@ void ClientWebGLContext::BindBuffer(const GLenum target,
 
   auto& state = State();
   auto* slot = &(state.mBoundVao->mIndexBuffer);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cwgl2_not_elem_arr_buf(static_cast<uint32_t>(target), static_cast<uint32_t>(LOCAL_GL_ELEMENT_ARRAY_BUFFER)) != 0u) {
+#else
   if (target != LOCAL_GL_ELEMENT_ARRAY_BUFFER) {
+#endif
     const auto itr = state.mBoundBufferByTarget.find(target);
     if (itr == state.mBoundBufferByTarget.end()) {
       EnqueueError_ArgEnum("target", target);
@@ -3709,7 +3733,11 @@ void ClientWebGLContext::BindBufferRangeImpl(const GLenum target,
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cwgl2_is_tf_buf(static_cast<uint32_t>(target), static_cast<uint32_t>(LOCAL_GL_TRANSFORM_FEEDBACK_BUFFER)) != 0u) {
+#else
   if (target == LOCAL_GL_TRANSFORM_FEEDBACK_BUFFER) {
+#endif
     if (state.mTfActiveAndNotPaused) {
       EnqueueError(LOCAL_GL_INVALID_OPERATION,
                    "Cannot change TRANSFORM_FEEDBACK_BUFFER while "
@@ -4144,7 +4172,11 @@ void ClientWebGLContext::FramebufferAttach(
     return;
   }
   auto fb = state.mBoundDrawFb;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cwgl2_is_read_fb_2(static_cast<uint32_t>(target), static_cast<uint32_t>(LOCAL_GL_READ_FRAMEBUFFER)) != 0u) {
+#else
   if (target == LOCAL_GL_READ_FRAMEBUFFER) {
+#endif
     fb = state.mBoundReadFb;
   }
   if (!fb) {
@@ -4163,7 +4195,11 @@ void ClientWebGLContext::FramebufferAttach(
   // Multiview-specific validation skipped by Host.
 
   if (tex && numViewLayers) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_cwgl2_not_tex_2d_arr(static_cast<uint32_t>(tex->mTarget), static_cast<uint32_t>(LOCAL_GL_TEXTURE_2D_ARRAY)) != 0u) {
+#else
     if (tex->mTarget != LOCAL_GL_TEXTURE_2D_ARRAY) {
+#endif
       EnqueueError(LOCAL_GL_INVALID_OPERATION,
                    "`tex` must have been bound to target TEXTURE_2D_ARRAY.");
       return;
@@ -4281,7 +4317,11 @@ void ClientWebGLContext::BindRenderbuffer(const GLenum target,
   if (rb && !rb->ValidateUsable(*this, "rb")) return;
   auto& state = State();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cwgl2_not_rb_2(static_cast<uint32_t>(target), static_cast<uint32_t>(LOCAL_GL_RENDERBUFFER)) != 0u) {
+#else
   if (target != LOCAL_GL_RENDERBUFFER) {
+#endif
     EnqueueError_ArgEnum("target", target);
     return;
   }
@@ -4303,7 +4343,11 @@ void ClientWebGLContext::RenderbufferStorageMultisample(GLenum target,
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cwgl2_not_rb_3(static_cast<uint32_t>(target), static_cast<uint32_t>(LOCAL_GL_RENDERBUFFER)) != 0u) {
+#else
   if (target != LOCAL_GL_RENDERBUFFER) {
+#endif
     EnqueueError_ArgEnum("target", target);
     return;
   }
@@ -5401,7 +5445,11 @@ WebGLsizeiptr ClientWebGLContext::GetVertexAttribOffset(GLuint index,
     return 0;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cwgl2_not_va_arr_ptr(static_cast<uint32_t>(pname), static_cast<uint32_t>(LOCAL_GL_VERTEX_ATTRIB_ARRAY_POINTER)) != 0u) {
+#else
   if (pname != LOCAL_GL_VERTEX_ATTRIB_ARRAY_POINTER) {
+#endif
     EnqueueError_ArgEnum("pname", pname);
     return 0;
   }
@@ -5606,7 +5654,11 @@ void ClientWebGLContext::ReadPixels(GLint x, GLint y, GLsizei width,
       } else {
         RecordCanvasUsage(CanvasExtractionAPI::ReadPixels,
                           CSSIntSize(width, height));
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_cwgl2_ext_randomize_2(static_cast<uint32_t>(extraction), static_cast<uint32_t>(CanvasUtils::ImageExtraction::Randomize)) != 0u) {
+#else
         if (extraction == CanvasUtils::ImageExtraction::Randomize) {
+#endif
           const auto pii = webgl::PackingInfoInfo::For(desc.pi);
           // DoReadPixels() requres pii to be Some().
           MOZ_ASSERT(pii.isSome());
@@ -5871,7 +5923,11 @@ bool ClientWebGLContext::ReadPixels_SharedPrecheck(
 // --------------------------------- GL Query ---------------------------------
 
 static inline GLenum QuerySlotTarget(const GLenum specificTarget) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cwgl2_is_any_samples_c(static_cast<uint32_t>(specificTarget), static_cast<uint32_t>(LOCAL_GL_ANY_SAMPLES_PASSED_CONSERVATIVE)) != 0u) {
+#else
   if (specificTarget == LOCAL_GL_ANY_SAMPLES_PASSED_CONSERVATIVE) {
+#endif
     return LOCAL_GL_ANY_SAMPLES_PASSED;
   }
   return specificTarget;
@@ -5890,7 +5946,11 @@ void ClientWebGLContext::GetQuery(JSContext* cx, GLenum specificTarget,
   auto& state = State();
 
   if (IsExtensionEnabled(WebGLExtensionID::EXT_disjoint_timer_query)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_cwgl2_is_q_counter_bits(static_cast<uint32_t>(pname), static_cast<uint32_t>(LOCAL_GL_QUERY_COUNTER_BITS)) != 0u) {
+#else
     if (pname == LOCAL_GL_QUERY_COUNTER_BITS) {
+#endif
       switch (specificTarget) {
         case LOCAL_GL_TIME_ELAPSED_EXT:
           retval.setNumber(limits.queryCounterBitsTimeElapsed);
@@ -5907,7 +5967,11 @@ void ClientWebGLContext::GetQuery(JSContext* cx, GLenum specificTarget,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cwgl2_not_cur_query(static_cast<uint32_t>(pname), static_cast<uint32_t>(LOCAL_GL_CURRENT_QUERY)) != 0u) {
+#else
   if (pname != LOCAL_GL_CURRENT_QUERY) {
+#endif
     EnqueueError_ArgEnum("pname", pname);
     return;
   }
@@ -5953,7 +6017,11 @@ void ClientWebGLContext::GetQueryParameter(
   const bool canBeAvailable =
       (query.mCanBeAvailable || StaticPrefs::webgl_allow_immediate_queries());
   if (!canBeAvailable) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_cwgl2_not_q_res_avail(static_cast<uint32_t>(pname), static_cast<uint32_t>(LOCAL_GL_QUERY_RESULT_AVAILABLE)) != 0u) {
+#else
     if (pname != LOCAL_GL_QUERY_RESULT_AVAILABLE) {
+#endif
       return;
     }
     maybe = Some(0.0);
@@ -5990,7 +6058,11 @@ void ClientWebGLContext::BeginQuery(const GLenum specificTarget,
 
   if (*slot) {
     auto enumStr = EnumString(slotTarget);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_cwgl2_is_any_samples(static_cast<uint32_t>(slotTarget), static_cast<uint32_t>(LOCAL_GL_ANY_SAMPLES_PASSED)) != 0u) {
+#else
     if (slotTarget == LOCAL_GL_ANY_SAMPLES_PASSED) {
+#endif
       enumStr += "/ANY_SAMPLES_PASSED_CONSERVATIVE";
     }
     EnqueueError(LOCAL_GL_INVALID_OPERATION,
@@ -6051,7 +6123,11 @@ void ClientWebGLContext::QueryCounter(WebGLQueryJS& query,
 
   if (!query.ValidateUsable(*this, "query")) return;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cwgl2_not_timestamp(static_cast<uint32_t>(target), static_cast<uint32_t>(LOCAL_GL_TIMESTAMP)) != 0u) {
+#else
   if (target != LOCAL_GL_TIMESTAMP) {
+#endif
     EnqueueError(LOCAL_GL_INVALID_ENUM, "`target` must be TIMESTAMP.");
     return;
   }
@@ -6309,7 +6385,11 @@ void ClientWebGLContext::BindTransformFeedback(
   if (tf && !tf->ValidateUsable(*this, "tf")) return;
   auto& state = State();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cwgl2_not_tf(static_cast<uint32_t>(target), static_cast<uint32_t>(LOCAL_GL_TRANSFORM_FEEDBACK)) != 0u) {
+#else
   if (target != LOCAL_GL_TRANSFORM_FEEDBACK) {
+#endif
     EnqueueError(LOCAL_GL_INVALID_ENUM, "`target` must be TRANSFORM_FEEDBACK.");
     return;
   }
@@ -6513,7 +6593,11 @@ void ClientWebGLContext::RequestExtension(const WebGLExtensionID ext) const {
 
 bool ClientWebGLContext::IsExtensionForbiddenForCaller(
     const WebGLExtensionID ext, const dom::CallerType callerType) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cwgl2_is_sys_caller(static_cast<uint32_t>(callerType), static_cast<uint32_t>(dom::CallerType::System)) != 0u) {
+#else
   if (callerType == dom::CallerType::System) {
+#endif
     return false;
   }
 

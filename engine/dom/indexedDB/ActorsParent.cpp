@@ -13902,7 +13902,11 @@ nsresult Maintenance::DirectoryWork() {
 
     // Don't do any maintenance for private browsing databases, which are only
     // temporary.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_idb3_is_private_1(static_cast<uint32_t>(persistenceType), static_cast<uint32_t>(PERSISTENCE_TYPE_PRIVATE)) != 0u) {
+#else
     if (persistenceType == PERSISTENCE_TYPE_PRIVATE) {
+#endif
       continue;
     }
 
@@ -16088,7 +16092,11 @@ nsresult OpenDatabaseOp::DoDatabaseWork() {
       const auto& dbDirectory,
       ([persistenceType, &quotaManager,
         this]() -> mozilla::Result<nsCOMPtr<nsIFile>, nsresult> {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_idb3_is_persistent_1(static_cast<uint32_t>(persistenceType), static_cast<uint32_t>(PERSISTENCE_TYPE_PERSISTENT)) != 0u) {
+#else
         if (persistenceType == PERSISTENCE_TYPE_PERSISTENT) {
+#endif
           QM_TRY_RETURN(quotaManager->GetOriginDirectory(mOriginMetadata));
         }
 
@@ -17723,7 +17731,11 @@ nsresult GetDatabasesOp::DoDatabaseWork() {
   // XXX Is this really needed ?
   QM_TRY(([&quotaManager,
            this]() -> mozilla::Result<nsCOMPtr<nsIFile>, nsresult> {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_idb3_is_persistent_2(static_cast<uint32_t>(mPersistenceType), static_cast<uint32_t>(PERSISTENCE_TYPE_PERSISTENT)) != 0u) {
+#else
     if (mPersistenceType == PERSISTENCE_TYPE_PERSISTENT) {
+#endif
       QM_TRY_RETURN(quotaManager->GetOriginDirectory(mOriginMetadata));
     }
 
@@ -17745,7 +17757,11 @@ nsresult GetDatabasesOp::DoDatabaseWork() {
       const auto& clientDirectory,
       ([&quotaManager, this]()
            -> mozilla::Result<std::pair<nsCOMPtr<nsIFile>, bool>, nsresult> {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_idb3_is_persistent_3(static_cast<uint32_t>(mPersistenceType), static_cast<uint32_t>(PERSISTENCE_TYPE_PERSISTENT)) != 0u) {
+#else
         if (mPersistenceType == PERSISTENCE_TYPE_PERSISTENT) {
+#endif
           QM_TRY_RETURN(quotaManager->EnsurePersistentClientIsInitialized(
               ClientMetadata{mOriginMetadata, Client::IDB}));
         }

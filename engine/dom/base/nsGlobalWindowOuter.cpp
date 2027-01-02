@@ -3797,7 +3797,11 @@ void nsGlobalWindowOuter::CheckSecurityLeftAndTop(int32_t* aLeft, int32_t* aTop,
 
   // Check security state for use in determing window dimensions
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_gwo2_not_sys_caller_1(static_cast<uint32_t>(aCallerType), static_cast<uint32_t>(CallerType::System)) != 0u) {
+#else
   if (aCallerType != CallerType::System) {
+#endif
     // if attempting to move the window, hide any open popups
     nsContentUtils::HidePopupsInDocument(mDoc);
 
@@ -4703,7 +4707,11 @@ bool nsGlobalWindowOuter::CanMoveResizeWindows(CallerType aCallerType,
   }
 
   // When called from chrome, we can avoid the following checks.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_gwo2_not_sys_caller_2(static_cast<uint32_t>(aCallerType), static_cast<uint32_t>(CallerType::System)) != 0u) {
+#else
   if (aCallerType != CallerType::System) {
+#endif
     // Don't allow scripts to move or resize windows that were not opened by a
     // script.
     if (!mBrowsingContext->GetTopLevelCreatedByWebContent()) {
@@ -4973,7 +4981,11 @@ void nsGlobalWindowOuter::FocusOuter(CallerType aCallerType,
     if (NS_SUCCEEDED(treeOwnerAsWin->GetEnabled(&isEnabled)) && !isEnabled) {
       // A system caller is typically another application handing us an URL.
       // It should bring us to the front.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_gwo2_is_sys_caller(static_cast<uint32_t>(aCallerType), static_cast<uint32_t>(CallerType::System)) != 0u) {
+#else
       if (aCallerType == CallerType::System) {
+#endif
         if (nsCOMPtr<nsIWidget> widget = treeOwnerAsWin->GetMainWidget()) {
           widget->SetFocus(nsIWidget::Raise::Yes, aCallerType);
         }
@@ -5183,7 +5195,11 @@ Nullable<WindowProxyHolder> nsGlobalWindowOuter::Print(
     }
   }
   if (wasStaticDocument) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_gwo2_for_win_print_yes(static_cast<uint32_t>(aForWindowDotPrint), static_cast<uint32_t>(IsForWindowDotPrint::Yes)) != 0u) {
+#else
     if (aForWindowDotPrint == IsForWindowDotPrint::Yes) {
+#endif
       aError.ThrowNotSupportedError(
           "Calling print() from a print preview is unsupported, did you intend "
           "to call printPreview() instead?");
@@ -5322,8 +5338,16 @@ Nullable<WindowProxyHolder> nsGlobalWindowOuter::Print(
   // the parent process (triggered by the OpenInternal call above) calls us
   // again. Only a call from the parent can provide a valid nsPrintSettings
   // object and RemotePrintJobChild object.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_gwo2_for_win_print_no_1(static_cast<uint32_t>(aForWindowDotPrint), static_cast<uint32_t>(IsForWindowDotPrint::No)) != 0u) {
+#else
   if (aForWindowDotPrint == IsForWindowDotPrint::No) {
+#endif
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_gwo2_is_preview_yes(static_cast<uint32_t>(aIsPreview), static_cast<uint32_t>(IsPreview::Yes)) != 0u) {
+#else
     if (aIsPreview == IsPreview::Yes) {
+#endif
       aError = webBrowserPrint->PrintPreview(ps, aListener,
                                              std::move(aPrintPreviewCallback));
       if (aError.Failed()) {
@@ -5338,7 +5362,11 @@ Nullable<WindowProxyHolder> nsGlobalWindowOuter::Print(
   // Check whether we're in a case where we need to block in order for
   // window.print() to function properly:
   const bool shouldBlock = [&] {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_gwo2_for_win_print_no_2(static_cast<uint32_t>(aForWindowDotPrint), static_cast<uint32_t>(IsForWindowDotPrint::No)) != 0u) {
+#else
     if (aForWindowDotPrint == IsForWindowDotPrint::No) {
+#endif
       // We're not doing window.print; no need to block.
       return false;
     }
