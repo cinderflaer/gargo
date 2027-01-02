@@ -24692,6 +24692,48 @@ uint8_t fb_xpcom_obs2_should_filter(uint8_t is_child, uint8_t allowed);
 uint8_t fb_xpcom_obs2_has_suspects(uint64_t count);
 uint8_t fb_xpcom_obs2_is_empty_topic(uint32_t len);
 
+/* --- GARGO Media/Toolkit/Docshell Wave 35 (40 O(1) pure helpers — 501 total!) --- */
+uint32_t fb_media_cubeb_layout_check(uint32_t layout, uint32_t channels, uint32_t undef, uint32_t mono, uint32_t stereo);
+int32_t fb_media_cubeb_even_pair(uint32_t layout, uint32_t pair_mask);
+int32_t fb_media_cubeb_ch_too_many(uint32_t nb_ch, uint32_t max_ch);
+int32_t fb_media_cubeb_has_shared_ch(uint32_t in_l, uint32_t out_l, uint32_t bit);
+uint32_t fb_media_cubeb_unaccounted(uint32_t in_l, uint32_t out_l);
+int32_t fb_media_cubeb_has_ch_bit(uint32_t layout, uint32_t mask);
+int32_t fb_media_cubeb_layout_has_all(uint32_t layout, uint32_t mask);
+int32_t fb_media_cubeb_matrix_oob(uint32_t i, uint32_t j, uint32_t max_i, uint32_t max_j);
+int32_t fb_media_cubeb_is_s16(uint32_t fmt, uint32_t s16_fmt);
+int32_t fb_media_cubeb_s16_abs(int32_t v);
+int32_t fb_media_cubeb_s16_maxsum(int32_t cur, int32_t sum);
+int32_t fb_media_cubeb_will_clip(int32_t maxsum);
+int32_t fb_media_cubeb_can_pad_ch(uint32_t in_ch, uint32_t out_ch);
+int32_t fb_media_cubeb_is_mono_upmix(uint32_t in_ch, uint32_t out_ch);
+int32_t fb_media_cubeb_mix_empty(uint64_t frames, uint32_t out_ch);
+int32_t fb_media_cubeb_in_buf_short(uint64_t cur_len, uint64_t need_len);
+int32_t fb_media_cubeb_trim_in_frames(int64_t count, int64_t out_frames);
+int32_t fb_media_cubeb_need_silence(uint32_t avail, uint32_t need);
+uint32_t fb_media_cubeb_silence_frames(uint32_t avail, uint32_t need);
+int32_t fb_media_cubeb_should_drop(uint32_t avail, uint32_t to_keep);
+uint32_t fb_media_cubeb_drop_frames(uint32_t avail, uint32_t to_keep);
+uint64_t fb_media_cr_concat_len(uint64_t append_len, uint64_t cap);
+int32_t fb_media_cr_fd_invalid(int32_t fd);
+int32_t fb_media_cr_read_eof(int32_t r);
+int32_t fb_media_cr_read_err(int32_t r);
+int32_t fb_media_cr_write_pos(int32_t w);
+int32_t fb_media_cr_not_eintr(int32_t err, int32_t eintr);
+int32_t fb_media_cr_buf_full(uint64_t pos, uint64_t cap);
+int32_t fb_media_cr_buf_has_data(uint64_t pos);
+int32_t fb_media_cr_write_err_i64(int64_t w);
+int32_t fb_media_cr_is_eagain(int32_t err, int32_t eagain);
+int32_t fb_media_cr_is_retry_err(int32_t err, int32_t eagain, int32_t eintr);
+int32_t fb_media_cr_fd_is_m1(int32_t fd);
+int32_t fb_media_cr_meminfo_full(uint64_t len, uint64_t cap);
+int32_t fb_media_cr_bytes_nonzero(int64_t n);
+int32_t fb_media_cr_idx_nonzero(uint64_t i);
+int32_t fb_media_cr_is_dot_u16(uint16_t ch);
+int32_t fb_media_cr_end_or_full(uint8_t ch, uint64_t pos, uint64_t max_pos);
+int32_t fb_media_cr_byte_neq(uint8_t a, uint8_t b);
+int32_t fb_media_cr_has_remaining(uint64_t len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

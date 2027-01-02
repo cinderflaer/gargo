@@ -6,6 +6,10 @@
 #include "nsExceptionHandlerUtils.h"
 #include "ExtraFileParser.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "json/json.h"
 #include "nsIDUtils.h"
 #include "nsIFileStreams.h"
@@ -410,9 +414,15 @@ static time_t GetCurrentTimeForCrashTime() {
 
 static XP_CHAR* Concat(XP_CHAR* str, const XP_CHAR* toAppend, size_t* size) {
   size_t appendLen = XP_STRLEN(toAppend);
+#ifdef MOZ_FIREBLOOD_GECKO
+  appendLen = static_cast<size_t>(
+      fb_media_cr_concat_len(static_cast<uint64_t>(appendLen),
+                             static_cast<uint64_t>(*size)));
+#else
   if (appendLen >= *size) {
     appendLen = *size - 1;
   }
+#endif
 
   memcpy(str, toAppend, appendLen * sizeof(XP_CHAR));
   str += appendLen;
@@ -437,6 +447,40 @@ void AnnotateTexturesSize(size_t size) { gTexturesSize = size; }
 bool copy_file(const char* from, const char* to) {
   const int kBufSize = 4096;
   int fdfrom = sys_open(from, O_RDONLY, 0);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cr_fd_invalid(fdfrom) != 0) {
+    return false;
+  }
+
+  bool ok = false;
+
+  int fdto = sys_open(to, O_WRONLY | O_CREAT, 0666);
+  if (fb_media_cr_fd_invalid(fdto) != 0) {
+    sys_close(fdfrom);
+    return false;
+  }
+
+  char buf[kBufSize];
+  while (true) {
+    int r = sys_read(fdfrom, buf, kBufSize);
+    if (fb_media_cr_read_eof(r) != 0) {
+      ok = true;
+      break;
+    }
+    if (fb_media_cr_read_err(r) != 0) {
+      break;
+    }
+    char* wbuf = buf;
+    while (r) {
+      int w = sys_write(fdto, wbuf, r);
+      if (fb_media_cr_write_pos(w) != 0) {
+        r -= w;
+        wbuf += w;
+      } else if (fb_media_cr_not_eintr(errno, EINTR) != 0) {
+        break;
+      }
+    }
+#else
   if (fdfrom < 0) {
     return false;
   }
@@ -469,6 +513,7 @@ bool copy_file(const char* from, const char* to) {
         break;
       }
     }
+#endif
     if (r) {
       break;
     }
@@ -540,7 +585,12 @@ class PlatformWriter {
 
  private:
   void WriteChar(char aChar) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_cr_buf_full(static_cast<uint64_t>(mPos),
+                             static_cast<uint64_t>(kBufferSize)) != 0) {
+#else
     if (mPos == kBufferSize) {
+#endif
       Flush();
     }
 
@@ -548,10 +598,18 @@ class PlatformWriter {
   }
 
   void Flush() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_cr_buf_has_data(static_cast<uint64_t>(mPos)) != 0) {
+#else
     if (mPos > 0) {
+#endif
       char* buffer = mBuffer;
       size_t length = mPos;
+#ifdef MOZ_FIREBLOOD_GECKO
+      while (fb_media_cr_has_remaining(static_cast<uint64_t>(length)) != 0) {
+#else
       while (length > 0) {
+#endif
 #ifdef XP_WIN
         DWORD written_bytes = 0;
         if (!WriteFile(mFD, buffer, length, &written_bytes, nullptr)) {
@@ -559,6 +617,16 @@ class PlatformWriter {
         }
 #elif defined(XP_UNIX)
         ssize_t written_bytes = sys_write(mFD, buffer, length);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_media_cr_write_err_i64(static_cast<int64_t>(written_bytes)) !=
+            0) {
+          if (fb_media_cr_is_eagain(errno, EAGAIN) != 0) {
+            continue;
+          }
+
+          break;
+        }
+#else
         if (written_bytes < 0) {
           if (errno == EAGAIN) {
             continue;
@@ -566,6 +634,7 @@ class PlatformWriter {
 
           break;
         }
+#endif
 #endif
         buffer += written_bytes;
         length -= written_bytes;
@@ -685,7 +754,11 @@ static void PHCStackTraceToString(char* aBuffer, size_t aBufferLen,
   char addrString[32];
   *aBuffer = 0;
   for (size_t i = 0; i < aStack.mLength; i++) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_cr_idx_nonzero(static_cast<uint64_t>(i)) != 0) {
+#else
     if (i != 0) {
+#endif
       strcat(aBuffer, ",");
     }
     XP_STOA(uintptr_t(aStack.mPcs[i]), addrString);
@@ -764,7 +837,11 @@ static void OpenAPIData(PlatformWriter& aWriter, const XP_CHAR* dump_path,
   } else {
     p = Concat(extraDataPath, dump_path, &size);
     // Skip back past the .dmp extension, if any.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_cr_is_dot_u16(static_cast<uint16_t>(*(p - 4))) != 0) {
+#else
     if (*(p - 4) == XP_TEXT('.')) {
+#endif
       p -= 4;
       size += 4;
     }
@@ -865,7 +942,11 @@ static void AnnotateMemoryStatus(AnnotationWriter& aWriter) {
   {
     // Read and load into memory.
     int fd = sys_open("/proc/meminfo", O_RDONLY, /* chmod */ 0);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_cr_fd_is_m1(fd) != 0) {
+#else
     if (fd == -1) {
+#endif
       // No /proc/meminfo? Well, fail silently.
       return;
     }
@@ -875,7 +956,11 @@ static void AnnotateMemoryStatus(AnnotationWriter& aWriter) {
     do {
       if ((bytesRead = sys_read(fd, buffer + bufferLen,
                                 BUFFER_SIZE_BYTES - bufferLen)) < 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_media_cr_is_retry_err(errno, EAGAIN, EINTR) != 0) {
+#else
         if ((errno == EAGAIN) || (errno == EINTR)) {
+#endif
           continue;
         }
 
@@ -885,11 +970,21 @@ static void AnnotateMemoryStatus(AnnotationWriter& aWriter) {
 
       bufferLen += bytesRead;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_cr_meminfo_full(
+              static_cast<uint64_t>(bufferLen),
+              static_cast<uint64_t>(BUFFER_SIZE_BYTES)) != 0) {
+        // The file is too large, bail out
+        return;
+      }
+    } while (fb_media_cr_bytes_nonzero(static_cast<int64_t>(bytesRead)) != 0);
+#else
       if (bufferLen == BUFFER_SIZE_BYTES) {
         // The file is too large, bail out
         return;
       }
     } while (bytesRead != 0);
+#endif
   }
 
   // Each line of /proc/meminfo looks like
@@ -914,7 +1009,14 @@ static void AnnotateMemoryStatus(AnnotationWriter& aWriter) {
     //
     // In case of error (if c is '\0' or the buffer is full), does nothing.
     void append(char c) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_cr_end_or_full(static_cast<uint8_t>(c),
+                                  static_cast<uint64_t>(pos),
+                                  static_cast<uint64_t>(sizeof(data) - 1)) !=
+          0) {
+#else
       if (c == 0 || pos >= sizeof(data) - 1) {
+#endif
         return;
       }
       data[pos++] = c;
@@ -923,7 +1025,12 @@ static void AnnotateMemoryStatus(AnnotationWriter& aWriter) {
     // Compare the buffer against a nul-terminated string.
     bool operator==(const char* s) const {
       for (size_t i = 0; i < pos; ++i) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_media_cr_byte_neq(static_cast<uint8_t>(s[i]),
+                                 static_cast<uint8_t>(data[i])) != 0) {
+#else
         if (s[i] != data[i]) {
+#endif
           // Note: Since `data` never contains a '0' in positions [0,pos)
           // this will bailout once we have reached the end of `s`.
           return false;

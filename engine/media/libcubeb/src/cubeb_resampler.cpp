@@ -92,7 +92,13 @@ passthrough_resampler<T>::fill(void * input_buffer, long * input_frames_count,
       // happens.
       internal_input_buffer.push(static_cast<T *>(input_buffer),
                                  frames_to_samples(*input_frames_count));
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_cubeb_in_buf_short(
+              static_cast<uint64_t>(internal_input_buffer.length()),
+              static_cast<uint64_t>(frames_to_samples(output_frames))) != 0) {
+#else
       if (internal_input_buffer.length() < frames_to_samples(output_frames)) {
+#endif
         // This is unxpected but it can happen when a glitch occurs. Fill the
         // buffer with silence. First keep the actual number of input samples
         // used without the silence.
@@ -103,7 +109,13 @@ passthrough_resampler<T>::fill(void * input_buffer, long * input_frames_count,
         pop_input_count = frames_to_samples(output_frames);
       }
       in_buf = internal_input_buffer.data();
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_media_cubeb_trim_in_frames(
+                   static_cast<int64_t>(*input_frames_count),
+                   static_cast<int64_t>(output_frames)) != 0) {
+#else
     } else if (*input_frames_count > output_frames) {
+#endif
       // In this case we have more input that we need output and
       // fill the overflowing input into internal_input_buffer
       // Since we have no other pending data, we can nonetheless
@@ -338,12 +350,24 @@ cubeb_resampler_speex<T, InputProcessor, OutputProcessor>::fill_internal_duplex(
       long original_count = *input_frames_count;
       input_queue.push(in_buffer, *input_frames_count * input_channels);
       long available = static_cast<long>(input_queue.length() / input_channels);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_cubeb_need_silence(available,
+                                      output_frames_before_processing) != 0) {
+        /* Capture underrun: pad with silence rather than presenting fewer
+         * frames to the callback, which would shorten the output. */
+        input_queue.push_silence(
+            fb_media_cubeb_silence_frames(available,
+                                          output_frames_before_processing) *
+            input_channels);
+      }
+#else
       if (available < output_frames_before_processing) {
         /* Capture underrun: pad with silence rather than presenting fewer
          * frames to the callback, which would shorten the output. */
         input_queue.push_silence((output_frames_before_processing - available) *
                                  input_channels);
       }
+#endif
       resampled_input = input_queue.data();
       *input_frames_count = original_count;
     }
@@ -371,9 +395,16 @@ cubeb_resampler_speex<T, InputProcessor, OutputProcessor>::fill_internal_duplex(
     uint32_t available =
         static_cast<uint32_t>(input_queue.length() / input_channels);
     uint32_t to_keep = min_buffered_audio_frame(target_rate);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_cubeb_should_drop(available, to_keep) != 0) {
+      input_queue.pop(nullptr, fb_media_cubeb_drop_frames(available, to_keep) *
+                                   input_channels);
+    }
+#else
     if (available > to_keep) {
       input_queue.pop(nullptr, (available - to_keep) * input_channels);
     }
+#endif
   }
 
   if (output_processor) {

@@ -68,6 +68,12 @@
 static cubeb_channel_layout
 cubeb_channel_layout_check(cubeb_channel_layout l, uint32_t c)
 {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<cubeb_channel_layout>(fb_media_cubeb_layout_check(
+      static_cast<uint32_t>(l), c, static_cast<uint32_t>(CUBEB_LAYOUT_UNDEFINED),
+      static_cast<uint32_t>(CUBEB_LAYOUT_MONO),
+      static_cast<uint32_t>(CUBEB_LAYOUT_STEREO)));
+#else
   if (l == CUBEB_LAYOUT_UNDEFINED) {
     switch (c) {
     case 1:
@@ -76,6 +82,7 @@ cubeb_channel_layout_check(cubeb_channel_layout l, uint32_t c)
       return CUBEB_LAYOUT_STEREO;
     }
   }
+#endif
   return l;
 }
 
@@ -148,6 +155,19 @@ struct MixerContext {
     if (!even(layout & (CHANNEL_BACK_LEFT | CHANNEL_BACK_RIGHT))) {
       return false;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_cubeb_even_pair(
+            static_cast<uint32_t>(layout),
+            static_cast<uint32_t>(CHANNEL_FRONT_LEFT_OF_CENTER |
+                                  CHANNEL_FRONT_RIGHT_OF_CENTER)) == 0) {
+      return false;
+    }
+    if (fb_media_cubeb_ch_too_many(
+            static_cast<uint32_t>(cubeb_channel_layout_nb_channels(layout)),
+            static_cast<uint32_t>(CHANNELS_MAX)) != 0) {
+      return false;
+    }
+#else
     if (!even(layout &
               (CHANNEL_FRONT_LEFT_OF_CENTER | CHANNEL_FRONT_RIGHT_OF_CENTER))) {
       return false;
@@ -155,6 +175,7 @@ struct MixerContext {
     if (cubeb_channel_layout_nb_channels(layout) >= CHANNELS_MAX) {
       return false;
     }
+#endif
     return true;
   }
 
@@ -204,12 +225,24 @@ MixerContext::auto_matrix()
   }
 
   for (uint32_t i = 0; i < FF_ARRAY_ELEMS(matrix); i++) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_cubeb_has_shared_ch(static_cast<uint32_t>(in_ch_layout),
+                                     static_cast<uint32_t>(out_ch_layout),
+                                     1U << i) != 0) {
+#else
     if (in_ch_layout & out_ch_layout & (1U << i)) {
+#endif
       matrix[i][i] = 1.0;
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  cubeb_channel_layout unaccounted = static_cast<cubeb_channel_layout>(
+      fb_media_cubeb_unaccounted(static_cast<uint32_t>(in_ch_layout),
+                                 static_cast<uint32_t>(out_ch_layout)));
+#else
   cubeb_channel_layout unaccounted = in_ch_layout & ~out_ch_layout;
+#endif
 
   // Rematrixing is done via a matrix of coefficient that should be applied to
   // all channels. Channels are treated as pair and must be symmetrical (if a
@@ -217,8 +250,17 @@ MixerContext::auto_matrix()
   // output layout has similar layout. Channels are then mixed toward the front
   // center or back center if they exist with a slight bias toward the front.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cubeb_has_ch_bit(static_cast<uint32_t>(unaccounted),
+                                static_cast<uint32_t>(CHANNEL_FRONT_CENTER)) !=
+      0) {
+    if (fb_media_cubeb_layout_has_all(
+            static_cast<uint32_t>(out_ch_layout),
+            static_cast<uint32_t>(CUBEB_LAYOUT_STEREO)) != 0) {
+#else
   if (unaccounted & CHANNEL_FRONT_CENTER) {
     if ((out_ch_layout & CUBEB_LAYOUT_STEREO) == CUBEB_LAYOUT_STEREO) {
+#endif
       if (in_ch_layout & CUBEB_LAYOUT_STEREO) {
         matrix[FRONT_LEFT][FRONT_CENTER] += _center_mix_level;
         matrix[FRONT_RIGHT][FRONT_CENTER] += _center_mix_level;
@@ -325,7 +367,13 @@ MixerContext::auto_matrix()
       if ((in_ch_layout & (1U << j)) == 0) {
         continue;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_cubeb_matrix_oob(
+              i, j, static_cast<uint32_t>(FF_ARRAY_ELEMS(matrix)),
+              static_cast<uint32_t>(FF_ARRAY_ELEMS(matrix[0]))) == 0) {
+#else
       if (i < FF_ARRAY_ELEMS(matrix) && j < FF_ARRAY_ELEMS(matrix[0])) {
+#endif
         _matrix[out_i][in_i] = matrix[i][j];
       } else {
         _matrix[out_i][in_i] =
@@ -393,6 +441,27 @@ MixerContext::init()
   }
 
   // Determine if matrix operation would overflow
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cubeb_is_s16(static_cast<uint32_t>(_format),
+                            static_cast<uint32_t>(CUBEB_SAMPLE_S16NE)) != 0) {
+    int maxsum = 0;
+    for (uint32_t i = 0; i < _out_ch_count; i++) {
+      double rem = 0;
+      int sum = 0;
+
+      for (uint32_t j = 0; j < _in_ch_count; j++) {
+        double target = _matrix[i][j] * 32768 + rem;
+        int value = lrintf(target);
+        rem += target - value;
+        sum += fb_media_cubeb_s16_abs(value);
+      }
+      maxsum = fb_media_cubeb_s16_maxsum(maxsum, sum);
+    }
+    if (fb_media_cubeb_will_clip(maxsum) != 0) {
+      _clipping = true;
+    }
+  }
+#else
   if (_format == CUBEB_SAMPLE_S16NE) {
     int maxsum = 0;
     for (uint32_t i = 0; i < _out_ch_count; i++) {
@@ -411,6 +480,7 @@ MixerContext::init()
       _clipping = true;
     }
   }
+#endif
 
   // FIXME quantize for integers
   for (uint32_t i = 0; i < CHANNELS_MAX; i++) {
@@ -513,9 +583,17 @@ struct cubeb_mixer {
   void copy_and_trunc(size_t frames, const T * input_buffer,
                       T * output_buffer) const
   {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_cubeb_can_pad_ch(_context._in_ch_count,
+                                  _context._out_ch_count) != 0) {
+      // Not enough channels to copy, fill the gaps with silence.
+      if (fb_media_cubeb_is_mono_upmix(_context._in_ch_count,
+                                       _context._out_ch_count) != 0) {
+#else
     if (_context._in_ch_count <= _context._out_ch_count) {
       // Not enough channels to copy, fill the gaps with silence.
       if (_context._in_ch_count == 1 && _context._out_ch_count >= 2) {
+#endif
         // Special case for upmixing mono input to stereo and more. We will
         // duplicate the mono channel to the first two channels. On most system,
         // the first two channels are for left and right. It is commonly
@@ -547,7 +625,12 @@ struct cubeb_mixer {
   int mix(size_t frames, const void * input_buffer, size_t input_buffer_size,
           void * output_buffer, size_t output_buffer_size) const
   {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_cubeb_mix_empty(static_cast<uint64_t>(frames),
+                                 _context._out_ch_count) != 0) {
+#else
     if (frames <= 0 || _context._out_ch_count == 0) {
+#endif
       return 0;
     }
 
