@@ -1271,7 +1271,11 @@ void PaymentRequest::NotifyOwnerDocumentActivityChanged() {
         mAbortPromise = nullptr;
       }
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w78_28_paymentr_1(static_cast<uint32_t>(mState), static_cast<uint32_t>(eCreated)) != 0u) {
+#else
     if (mState == eCreated) {
+#endif
       if (mResultPromise) {
         mResultPromise->MaybeReject(NS_ERROR_DOM_ABORT_ERR);
         mResultPromise = nullptr;

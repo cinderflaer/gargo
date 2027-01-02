@@ -265,7 +265,11 @@ nsresult NS_NewElement(
       } else {
         (*aResult)->SetNullCustomElementRegistry();
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_dom_w78_13_nsnamesp_1(static_cast<uint32_t>(aFromParser), static_cast<uint32_t>(FromParser::NOT_FROM_PARSER)) != 0u) {
+#else
     } else if (aFromParser == FromParser::NOT_FROM_PARSER) {
+#endif
       if (Document* doc = (*aResult)->OwnerDoc()) {
         if (CustomElementRegistry* globalRegistry =
                 doc->GetEffectiveGlobalCustomElementRegistry()) {

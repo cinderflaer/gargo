@@ -299,7 +299,11 @@ void CSSAnimation::QueueEvents(const StickyTimeDuration& aActiveTime) {
                                   const StickyTimeDuration& aElapsedTime,
                                   const TimeStamp& aScheduledEventTimeStamp) {
     double elapsedTime = aElapsedTime.ToSeconds();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w78_7_cssanima_1(static_cast<uint32_t>(aMessage), static_cast<uint32_t>(eAnimationCancel)) != 0u) {
+#else
     if (aMessage == eAnimationCancel) {
+#endif
       // 0 is an inappropriate value for this callsite. What we need to do is
       // use a single random value for all increasing times reportable.
       // That is to say, whenever elapsedTime goes negative (because an

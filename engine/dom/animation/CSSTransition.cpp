@@ -236,7 +236,11 @@ void CSSTransition::QueueEvents(const StickyTimeDuration& aActiveTime) {
 #endif
         appendTransitionEvent(eTransitionStart, intervalEndTime,
                               startTimeStamp);
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_dom_w78_8_csstrans_1(static_cast<uint32_t>(currentPhase), static_cast<uint32_t>(TransitionPhase::Before)) != 0u) {
+#else
       } else if (currentPhase == TransitionPhase::Before) {
+#endif
         appendTransitionEvent(eTransitionStart, intervalEndTime,
                               startTimeStamp);
         appendTransitionEvent(eTransitionEnd, intervalStartTime, endTimeStamp);

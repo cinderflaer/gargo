@@ -545,7 +545,11 @@ void InputToReadableStreamAlgorithms::ErrorPropagation(JSContext* aCx,
   }
 
   // Let's close the stream.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w78_36_underlyi_1(static_cast<uint32_t>(aError), static_cast<uint32_t>(NS_BASE_STREAM_CLOSED)) != 0u) {
+#else
   if (aError == NS_BASE_STREAM_CLOSED) {
+#endif
     CloseAndReleaseObjects(aCx, aStream);
     return;
   }

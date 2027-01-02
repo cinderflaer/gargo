@@ -515,7 +515,11 @@ bool txNodeSet::ensureGrowSize(int32_t aSize) {
       static_cast<txXPathNode*>(moz_xmalloc(newLength * sizeof(txXPathNode)));
 
   txXPathNode* dest = newArr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w78_42_txnodese_1(static_cast<uint32_t>(mDirection), static_cast<uint32_t>(kReversed)) != 0u) {
+#else
   if (mDirection == kReversed) {
+#endif
     dest += newLength - oldSize;
   }
 

@@ -356,7 +356,11 @@ RefPtr<const webgl::LinkedProgramInfo> QueryProgramInfo(WebGLProgram* prog,
       info->fragOutputs.insert({x.loc, x});
     };
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w78_15_webglpro_1(static_cast<uint32_t>(version), static_cast<uint32_t>(300)) != 0u) {
+#else
     if (version == 300) {
+#endif
       for (const auto& cur : compileResults->mOutputVariables) {
         auto loc = cur.location;
         if (loc == -1) loc = 0;

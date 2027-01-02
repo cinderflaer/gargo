@@ -404,7 +404,11 @@ void CacheQuotaClient::OnRepositoryClearCompleted(
     PersistenceType aPersistenceType) {
   AssertIsOnIOThread();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w78_14_quotacli_1(static_cast<uint32_t>(aPersistenceType), static_cast<uint32_t>(quota::PERSISTENCE_TYPE_PRIVATE)) != 0u) {
+#else
   if (aPersistenceType == quota::PERSISTENCE_TYPE_PRIVATE) {
+#endif
     for (const auto& cipherKeyManager : mCipherKeyManagers.Values()) {
       cipherKeyManager->Invalidate();
     }

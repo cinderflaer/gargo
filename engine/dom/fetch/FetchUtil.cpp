@@ -731,7 +731,11 @@ class JSStreamConsumer final : public nsIInputStreamCallback,
     zstream.avail_out = dstBytes.length() - PrefixBytes;
 
     int ret = deflate(&zstream, Z_FINISH);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w78_19_fetchuti_1(static_cast<uint32_t>(ret), static_cast<uint32_t>(Z_MEM_ERROR)) != 0u) {
+#else
     if (ret == Z_MEM_ERROR) {
+#endif
       return;
     }
     MOZ_RELEASE_ASSERT(ret == Z_STREAM_END);

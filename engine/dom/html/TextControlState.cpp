@@ -1916,7 +1916,11 @@ SelectionDirection TextControlState::GetSelectionDirection(ErrorResult& aRv) {
   }
 
   nsDirection direction = sel->GetDirection();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w78_23_textcont_1(static_cast<uint32_t>(direction), static_cast<uint32_t>(eDirNext)) != 0u) {
+#else
   if (direction == eDirNext) {
+#endif
     return SelectionDirection::Forward;
   }
 

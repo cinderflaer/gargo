@@ -219,7 +219,11 @@ static bool AddOrAccumulate(SMILValue& aDest, const SMILValue& aValueToAdd,
     return false;
   }
   // Skip font shorthand since it includes font-size-adjust.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w78_34_smilcssv_1(static_cast<uint32_t>(property), static_cast<uint32_t>(eCSSProperty_font)) != 0u) {
+#else
   if (property == eCSSProperty_font) {
+#endif
     return false;
   }
 

@@ -1266,7 +1266,11 @@ void CompareCache::RejectedCallback(JSContext* aCx,
                                     ErrorResult& aRv) {
   MOZ_ASSERT(NS_IsMainThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w78_2_servicew_1(static_cast<uint32_t>(mState), static_cast<uint32_t>(Finished)) != 0u) {
+#else
   if (mState != Finished) {
+#endif
     Finish(NS_ERROR_FAILURE, false);
     return;
   }
@@ -1467,7 +1471,11 @@ void CompareManager::Fail(nsresult aStatus) {
 void CompareManager::Cleanup() {
   MOZ_ASSERT(NS_IsMainThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w78_2_servicew_2(static_cast<uint32_t>(mState), static_cast<uint32_t>(Finished)) != 0u) {
+#else
   if (mState != Finished) {
+#endif
     mState = Finished;
 
     MOZ_ASSERT(mCallback);

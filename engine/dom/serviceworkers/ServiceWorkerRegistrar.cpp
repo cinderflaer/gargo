@@ -1378,7 +1378,11 @@ void ServiceWorkerRegistrar::DataSaved(uint32_t aFileGeneration) {
   }
 
   // If we got a valid generation, then the save was successful.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w78_1_servicew_1(static_cast<uint32_t>(aFileGeneration), static_cast<uint32_t>(kInvalidGeneration)) != 0u) {
+#else
   if (aFileGeneration != kInvalidGeneration) {
+#endif
     // Update the file generation.  We also check to see if we
     // can reset the generation back to zero if the file and data
     // are now in sync.  This allows us to avoid dealing with wrap
@@ -1422,7 +1426,11 @@ void ServiceWorkerRegistrar::MaybeScheduleShutdownCompleted() {
 
 uint32_t ServiceWorkerRegistrar::GetNextGeneration() {
   uint32_t ret = mDataGeneration + 1;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w78_1_servicew_2(static_cast<uint32_t>(ret), static_cast<uint32_t>(kInvalidGeneration)) != 0u) {
+#else
   if (ret == kInvalidGeneration) {
+#endif
     ret += 1;
   }
   return ret;

@@ -427,7 +427,11 @@ already_AddRefed<gfx::SourceSurface> CanvasContext::GetSurfaceSnapshot(
     if (mGfxFormat == gfx::SurfaceFormat::B8G8R8A8) {
 #endif
       snapshotFormat = gfx::SurfaceFormat::B8G8R8X8;
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_dom_w78_39_canvasco_1(static_cast<uint32_t>(mGfxFormat), static_cast<uint32_t>(gfx::SurfaceFormat::R8G8B8A8)) != 0u) {
+#else
     } else if (mGfxFormat == gfx::SurfaceFormat::R8G8B8A8) {
+#endif
       snapshotFormat = gfx::SurfaceFormat::R8G8B8X8;
     }
   } else {

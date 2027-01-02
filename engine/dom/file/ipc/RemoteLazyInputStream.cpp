@@ -1172,7 +1172,11 @@ NS_IMETHODIMP
 RemoteLazyInputStream::Length(int64_t* aLength) {
   MutexAutoLock lock(mMutex);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w78_20_remotela_1(static_cast<uint32_t>(mState), static_cast<uint32_t>(eClosed)) != 0u) {
+#else
   if (mState == eClosed) {
+#endif
     return NS_BASE_STREAM_CLOSED;
   }
 

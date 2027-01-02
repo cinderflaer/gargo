@@ -510,7 +510,11 @@ nsresult XULBroadcastManager::UpdateListenerHookup(Element* aElement,
   }
 
   NS_ENSURE_ARG(broadcaster && listener);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w78_44_xulbroad_1(static_cast<uint32_t>(aAction), static_cast<uint32_t>(eHookupAdd)) != 0u) {
+#else
   if (aAction == eHookupAdd) {
+#endif
     ErrorResult domRv;
     AddListenerFor(*broadcaster, *listener, attribute, domRv);
     if (domRv.Failed()) {

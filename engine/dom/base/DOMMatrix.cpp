@@ -766,7 +766,11 @@ static void SetDataInMatrix(DOMMatrixReadOnly* aMatrix, const T* aData,
     aMatrix->SetM42(aData[13]);
     aMatrix->SetM43(aData[14]);
     aMatrix->SetM44(aData[15]);
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_w78_11_dommatri_1(static_cast<uint32_t>(aLength), static_cast<uint32_t>(6)) != 0u) {
+#else
   } else if (aLength == 6) {
+#endif
     aMatrix->SetA(aData[0]);
     aMatrix->SetB(aData[1]);
     aMatrix->SetC(aData[2]);

@@ -702,10 +702,18 @@ nsresult nsXMLContentSink::CloseElement(nsIContent* aContent) {
 nsresult nsXMLContentSink::AddContentAsLeaf(nsIContent* aContent) {
   nsresult result = NS_OK;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w78_6_nsxmlcon_1(static_cast<uint32_t>(mState), static_cast<uint32_t>(eXMLContentSinkState_InProlog)) != 0u) {
+#else
   if (mState == eXMLContentSinkState_InProlog) {
+#endif
     NS_ASSERTION(mDocument, "Fragments have no prolog");
     mDocumentChildren.AppendElement(aContent);
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_w78_6_nsxmlcon_2(static_cast<uint32_t>(mState), static_cast<uint32_t>(eXMLContentSinkState_InEpilog)) != 0u) {
+#else
   } else if (mState == eXMLContentSinkState_InEpilog) {
+#endif
     NS_ASSERTION(mDocument, "Fragments have no epilog");
     if (mXSLTProcessor) {
       mDocumentChildren.AppendElement(aContent);

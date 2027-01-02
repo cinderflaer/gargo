@@ -467,7 +467,11 @@ void SupportsDNSPrefetch::TryDNSPrefetch(
 #endif
       HTMLDNSPrefetch::DeferPrefetch(*this, aOwner,
                                      HTMLDNSPrefetch::Priority::Low);
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_dom_w78_21_htmldnsp_1(static_cast<uint32_t>(aSource), static_cast<uint32_t>(HTMLDNSPrefetch::PrefetchSource::LinkDnsPrefetch)) != 0u) {
+#else
     } else if (aSource == HTMLDNSPrefetch::PrefetchSource::LinkDnsPrefetch) {
+#endif
       HTMLDNSPrefetch::SendRequest(
           aOwner, GetDNSFlagsFromElement(aOwner) |
                       HTMLDNSPrefetch::PriorityToDNSServiceFlags(

@@ -1289,7 +1289,11 @@ already_AddRefed<ContentList> NS_GetContentList(nsINode* aRootNode,
     // we have an entry
     RefPtr<nsAtom> xmlAtom = NS_Atomize(aTagname);
     RefPtr<nsAtom> htmlAtom;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w78_10_contentl_1(static_cast<uint32_t>(aMatchNameSpaceId), static_cast<uint32_t>(kNameSpaceID_Unknown)) != 0u) {
+#else
     if (aMatchNameSpaceId == kNameSpaceID_Unknown) {
+#endif
       nsAutoString lowercaseName;
       nsContentUtils::ASCIIToLower(aTagname, lowercaseName);
       htmlAtom = NS_Atomize(lowercaseName);

@@ -166,7 +166,11 @@ nsresult txXSLTNumber::getValueList(Expr* aValueExpr, txPattern* aCountPattern,
   // Generate list of values depending on the value of the level-attribute
 
   // level = "single"
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w78_43_txxsltnu_1(static_cast<uint32_t>(aLevel), static_cast<uint32_t>(eLevelSingle)) != 0u) {
+#else
   if (aLevel == eLevelSingle) {
+#endif
     txXPathTreeWalker walker(currNode);
     do {
       if (aFromPattern && !walker.isOnNode(currNode)) {

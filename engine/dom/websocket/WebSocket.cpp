@@ -867,7 +867,11 @@ nsresult WebSocketImpl::ScheduleConnectionCloseEvents(nsISupports* aContext,
   if (!mOnCloseScheduled) {
     mCloseEventWasClean = NS_SUCCEEDED(aStatusCode);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w78_40_websocke_1(static_cast<uint32_t>(aStatusCode), static_cast<uint32_t>(NS_BASE_STREAM_CLOSED)) != 0u) {
+#else
     if (aStatusCode == NS_BASE_STREAM_CLOSED) {
+#endif
       // don't generate an error event just because of an unclean close
       aStatusCode = NS_OK;
     }

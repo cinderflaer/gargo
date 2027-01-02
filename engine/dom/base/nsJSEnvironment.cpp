@@ -1428,7 +1428,11 @@ void nsJSContext::MaybeRunNextCollectorSlice(nsIDocShell* aDocShell,
                                nsIDocShell::BusyFlags busyFlags =
                                    nsIDocShell::BUSY_FLAGS_NONE;
                                shell->GetBusyFlags(&busyFlags);
+#ifdef MOZ_FIREBLOOD_GECKO
+                               if (fb_dom_w78_12_nsjsenvi_1(static_cast<uint32_t>(busyFlags), static_cast<uint32_t>(nsIDocShell::BUSY_FLAGS_NONE)) != 0u) {
+#else
                                if (busyFlags == nsIDocShell::BUSY_FLAGS_NONE) {
+#endif
                                  return;
                                }
 

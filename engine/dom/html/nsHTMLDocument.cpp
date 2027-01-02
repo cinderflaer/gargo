@@ -742,7 +742,11 @@ bool nsHTMLDocument::WillIgnoreCharsetOverride() {
       mCharacterSet != ISO_2022_JP_ENCODING) {
     return true;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w78_24_nshtmldo_1(static_cast<uint32_t>(mCharacterSet), static_cast<uint32_t>(ISO_2022_JP_ENCODING)) != 0u) {
+#else
   if (mCharacterSet == ISO_2022_JP_ENCODING) {
+#endif
     // This, unfortunately, isn't exactly the same check as in the parser.
     if (GetContentTypeInternal().EqualsLiteral("text/html")) {
       return true;

@@ -192,7 +192,11 @@ void MIDIAccess::MaybeCreateMIDIPort(const MIDIPortInfo& aInfo,
       return;
     }
     mInputMap->Insert(id, port);
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_w78_27_midiacce_1(static_cast<uint32_t>(type), static_cast<uint32_t>(MIDIPortType::Output)) != 0u) {
+#else
   } else if (type == MIDIPortType::Output) {
+#endif
     if (mOutputMap->Has(id) || NS_WARN_IF(aRv.Failed())) {
       // We already have the port in our map.
       return;

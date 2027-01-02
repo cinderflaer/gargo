@@ -204,7 +204,11 @@ nsresult PaymentRequestService::RequestPayment(
   uint32_t type = aAction.type();
 
   RefPtr<payments::PaymentRequest> request;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w78_29_paymentr_1(static_cast<uint32_t>(type), static_cast<uint32_t>(IPCPaymentActionRequest::TIPCPaymentCreateActionRequest)) != 0u) {
+#else
   if (type != IPCPaymentActionRequest::TIPCPaymentCreateActionRequest) {
+#endif
     rv = GetPaymentRequestById(aRequestId, getter_AddRefs(request));
     if (NS_WARN_IF(NS_FAILED(rv))) {
       return rv;

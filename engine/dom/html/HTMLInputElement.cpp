@@ -4489,7 +4489,11 @@ nsresult HTMLInputElement::PostHandleEvent(EventChainPostVisitor& aVisitor) {
                 SetUserInput(EmptyString(),
                              *nsContentUtils::GetSystemPrincipal());
               }
+#ifdef MOZ_FIREBLOOD_GECKO
+            } else if (fb_dom_w78_22_htmlinpu_1(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputPassword)) != 0u) {
+#else
             } else if (mType == FormControlType::InputPassword) {
+#endif
               Element* button = GetTextEditorButton();
               if (IsClickedOn(button)) {
                 SetRevealPassword(!RevealPassword());

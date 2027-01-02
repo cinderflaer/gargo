@@ -935,7 +935,11 @@ CreateStorageConnection(nsIFile& aDBFile, nsIFile& aFMDirectory,
 
   bool journalModeSet = false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w78_25_actorspa_1(static_cast<uint32_t>(schemaVersion), static_cast<uint32_t>(kSQLiteSchemaVersion)) != 0u) {
+#else
   if (schemaVersion != kSQLiteSchemaVersion) {
+#endif
     const bool newDatabase = !schemaVersion;
 
     if (newDatabase) {

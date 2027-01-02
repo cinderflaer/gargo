@@ -801,7 +801,11 @@ void SharedScriptCache::OnContentShutdown(nsISupports* aSubject) {
 
   uint64_t childID = hal::CONTENT_PROCESS_ID_UNKNOWN;
   props->GetPropertyAsUint64(u"childID"_ns, &childID);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w78_31_sharedsc_1(static_cast<uint32_t>(childID), static_cast<uint32_t>(hal::CONTENT_PROCESS_ID_UNKNOWN)) != 0u) {
+#else
   if (childID == hal::CONTENT_PROCESS_ID_UNKNOWN) {
+#endif
     return;
   }
 

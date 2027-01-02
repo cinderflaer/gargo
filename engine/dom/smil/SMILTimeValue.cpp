@@ -37,7 +37,11 @@ int8_t SMILTimeValue::CompareTo(const SMILTimeValue& aOther) const {
     result = (aOther.mState == State::Definite)
                  ? Cmp(mMilliseconds, aOther.mMilliseconds)
                  : -1;
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_w78_35_smiltime_1(static_cast<uint32_t>(mState), static_cast<uint32_t>(State::Indefinite)) != 0u) {
+#else
   } else if (mState == State::Indefinite) {
+#endif
     if (aOther.mState == State::Definite)
       result = 1;
     else if (aOther.mState == State::Indefinite)

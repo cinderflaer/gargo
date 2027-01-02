@@ -32,7 +32,11 @@ class txStringToDouble {
   txStringToDouble() : mState(eWhitestart), mSign(ePositive) {}
 
   void Parse(const nsAString& aSource) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w78_41_txdouble_1(static_cast<uint32_t>(mState), static_cast<uint32_t>(eIllegal)) != 0u) {
+#else
     if (mState == eIllegal) {
+#endif
       return;
     }
     uint32_t i = 0;

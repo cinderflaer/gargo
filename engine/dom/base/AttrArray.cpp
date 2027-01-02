@@ -179,7 +179,11 @@ nsresult AttrArray::SetAndSwapAttr(mozilla::dom::NodeInfo* aName,
                                    mozilla::dom::IsKnownNewAttr aIsKnownNew) {
   int32_t namespaceID = aName->NamespaceID();
   nsAtom* localName = aName->NameAtom();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w78_9_attrarra_1(static_cast<uint32_t>(namespaceID), static_cast<uint32_t>(kNameSpaceID_None)) != 0u) {
+#else
   if (namespaceID == kNameSpaceID_None) {
+#endif
     return SetAndSwapAttr(localName, aValue, aHadValue, aIsKnownNew);
   }
 

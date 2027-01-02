@@ -518,7 +518,11 @@ bool RequestSessionRequest::ResolveSupport(
       default:
         break;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_w78_5_xrsystem_1(static_cast<uint32_t>(mSessionMode), static_cast<uint32_t>(XRSessionMode::Inline)) != 0u) {
+#else
   } else if (mSessionMode != XRSessionMode::Inline) {
+#endif
     // If we don't have a device, we can only support inline sessions
     return false;
   }
@@ -536,7 +540,11 @@ bool RequestSessionRequest::ResolveSupport(
       if (!aDisplay->IsReferenceSpaceTypeSupported(type)) {
         return false;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_dom_w78_5_xrsystem_2(static_cast<uint32_t>(type), static_cast<uint32_t>(XRReferenceSpaceType::Viewer)) != 0u) {
+#else
     } else if (type != XRReferenceSpaceType::Viewer) {
+#endif
       // If we don't have a device, We only support
       // XRReferenceSpaceType::Viewer
       return false;

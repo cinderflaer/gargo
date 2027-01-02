@@ -165,7 +165,11 @@ bool nsHTMLContentSerializer::SerializeHTMLAttributes(Element* aElement,
     if (attrNamespaceID == kNameSpaceID_XML) {
 #endif
       prefix.AssignLiteral(u"xml");
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_dom_w78_33_nshtmlco_1(static_cast<uint32_t>(attrNamespaceID), static_cast<uint32_t>(kNameSpaceID_XLink)) != 0u) {
+#else
     } else if (attrNamespaceID == kNameSpaceID_XLink) {
+#endif
       prefix.AssignLiteral(u"xlink");
     }
 

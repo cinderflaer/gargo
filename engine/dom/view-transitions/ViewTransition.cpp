@@ -185,7 +185,11 @@ struct OldSnapshotData {
 
   void EnsureKey(layers::RenderRootStateManager* aManager,
                  wr::IpcResourceUpdateQueue& aResources) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w78_38_viewtran_1(static_cast<uint32_t>(mImageKey), static_cast<uint32_t>(kNoKey)) != 0u) {
+#else
     if (mImageKey != kNoKey) {
+#endif
       // A cross-document inbound transition reuses the old document's
       // snapshot. Its key belongs to this document's bridge once
       // AdoptOldSnapshots has run.

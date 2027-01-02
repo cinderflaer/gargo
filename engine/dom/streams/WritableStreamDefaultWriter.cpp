@@ -437,7 +437,11 @@ void SetUpWritableStreamDefaultWriter(WritableStreamDefaultWriter* aWriter,
     RefPtr<Promise> closedPromise =
         Promise::CreateInfallible(aWriter->GetParentObject());
     aWriter->SetClosedPromise(closedPromise);
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_w78_4_writable_1(static_cast<uint32_t>(state), static_cast<uint32_t>(WritableStream::WriterState::Erroring)) != 0u) {
+#else
   } else if (state == WritableStream::WriterState::Erroring) {
+#endif
     // Step 6. Otherwise, if state is "erroring",
 
     // Step 6.1. Set writer.[[readyPromise]] to a promise rejected with
@@ -457,7 +461,11 @@ void SetUpWritableStreamDefaultWriter(WritableStreamDefaultWriter* aWriter,
     RefPtr<Promise> closedPromise =
         Promise::CreateInfallible(aWriter->GetParentObject());
     aWriter->SetClosedPromise(closedPromise);
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_w78_4_writable_2(static_cast<uint32_t>(state), static_cast<uint32_t>(WritableStream::WriterState::Closed)) != 0u) {
+#else
   } else if (state == WritableStream::WriterState::Closed) {
+#endif
     // Step 7. Otherwise, if state is "closed",
     // Step 7.1. Set writer.[[readyPromise]] to a promise resolved with
     // undefined.

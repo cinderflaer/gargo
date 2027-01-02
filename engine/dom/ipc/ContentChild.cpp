@@ -5229,7 +5229,11 @@ OpenBSDUnveilPaths(const nsACString& uPath, const nsACString& pledgePath) {
     // Only unveil the pledgePath file if it's not already unveiled, otherwise
     // some containing directory will lose visibility.
     if (stat(PromiseFlatCString(pledgePath).get(), &st) == -1) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w78_26_contentc_1(static_cast<uint32_t>(errno), static_cast<uint32_t>(ENOENT)) != 0u) {
+#else
       if (errno == ENOENT) {
+#endif
         if (unveil(PromiseFlatCString(pledgePath).get(), "r") == -1) {
           err(1, "unveil(%s, r) failed", PromiseFlatCString(pledgePath).get());
         }

@@ -699,7 +699,11 @@ static bool MaybeOpenMarkerFile() {
   // the recording.
   long page_size = sysconf(_SC_PAGESIZE);
   void* mmap_address = mmap(nullptr, page_size, protection, MAP_PRIVATE, fd, 0);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w78_30_performa_1(static_cast<uint32_t>(mmap_address), static_cast<uint32_t>(MAP_FAILED)) != 0u) {
+#else
   if (mmap_address == MAP_FAILED) {
+#endif
     fclose(sMarkerFile);
     sMarkerFile = nullptr;
     return false;

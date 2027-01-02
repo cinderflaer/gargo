@@ -552,7 +552,11 @@ void Event::SetEventType(const nsAString& aEventTypeArg) {
   mEvent->mSpecifiedEventTypeString.Truncate();
   if (mIsMainThreadEvent) {
     EventClassID classID = mEvent->mClass;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w78_17_event_1(static_cast<uint32_t>(classID), static_cast<uint32_t>(eMouseEventClass)) != 0u) {
+#else
     if (classID == eMouseEventClass) {
+#endif
       // Some pointer event types were changed from MouseEvent.  For backward
       // compatibility, we need to handle untrusted events of them created with
       // MouseEvent instance in some places.

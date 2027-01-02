@@ -158,7 +158,11 @@ nsresult TextStreamer::EncodeAndWrite() {
     if (NS_FAILED(rv)) {
       return rv;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w78_32_nsdocume_1(static_cast<uint32_t>(result), static_cast<uint32_t>(kInputEmpty)) != 0u) {
+#else
     if (result == kInputEmpty) {
+#endif
       return NS_OK;
     }
   }

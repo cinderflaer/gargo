@@ -373,7 +373,11 @@ class MainThreadFetchResolver final : public FetchDriverObserver {
 
   void OnResponseEnd(FetchDriverObserver::EndReason aReason,
                      JS::Handle<JS::Value> aReasonDetails) override {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w78_18_fetch_1(static_cast<uint32_t>(aReason), static_cast<uint32_t>(eAborted)) != 0u) {
+#else
     if (aReason == eAborted) {
+#endif
       if (!aReasonDetails.isUndefined()) {
         mPromise->MaybeReject(aReasonDetails);
       } else {

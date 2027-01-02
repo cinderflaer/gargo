@@ -49,7 +49,11 @@ enum ScopeStringPrefixMode { eUseDirectory, eUsePath };
 nsresult GetRequiredScopeStringPrefix(nsIURI* aScriptURI, nsACString& aPrefix,
                                       ScopeStringPrefixMode aPrefixMode) {
   nsresult rv;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w78_3_servicew_1(static_cast<uint32_t>(aPrefixMode), static_cast<uint32_t>(eUseDirectory)) != 0u) {
+#else
   if (aPrefixMode == eUseDirectory) {
+#endif
     nsCOMPtr<nsIURL> scriptURL(do_QueryInterface(aScriptURI));
     if (NS_WARN_IF(!scriptURL)) {
       return NS_ERROR_FAILURE;
@@ -59,7 +63,11 @@ nsresult GetRequiredScopeStringPrefix(nsIURI* aScriptURI, nsACString& aPrefix,
     if (NS_WARN_IF(NS_FAILED(rv))) {
       return rv;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_w78_3_servicew_2(static_cast<uint32_t>(aPrefixMode), static_cast<uint32_t>(eUsePath)) != 0u) {
+#else
   } else if (aPrefixMode == eUsePath) {
+#endif
     rv = aScriptURI->GetPathQueryRef(aPrefix);
     if (NS_WARN_IF(NS_FAILED(rv))) {
       return rv;

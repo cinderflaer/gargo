@@ -1563,7 +1563,11 @@ void SVGElement::DidAnimateLength(uint8_t aAttrEnum) {
 
     // We don't map use element width/height currently. We can remove this
     // test when we do.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w78_37_svgeleme_1(static_cast<uint32_t>(propId), static_cast<uint32_t>(eCSSProperty_UNKNOWN)) != 0u) {
+#else
     if (propId != eCSSProperty_UNKNOWN) {
+#endif
       auto lengthInfo = GetLengthInfo();
       if (lengthInfo.mValues[aAttrEnum].IsAnimated()) {
         SMILOverrideStyle()->SetSMILValue(propId,

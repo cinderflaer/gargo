@@ -1714,7 +1714,11 @@ bool CryptoKey::PublicKeyValid(SECKEYPublicKey* aPubKey) {
   // it is imported into a PKCS#11 module, and returns CK_INVALID_HANDLE
   // if it is invalid.
   CK_OBJECT_HANDLE id = PK11_ImportPublicKey(slot.get(), aPubKey, PR_FALSE);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w78_16_cryptoke_1(static_cast<uint32_t>(id), static_cast<uint32_t>(CK_INVALID_HANDLE)) != 0u) {
+#else
   if (id == CK_INVALID_HANDLE) {
+#endif
     return false;
   }
 
