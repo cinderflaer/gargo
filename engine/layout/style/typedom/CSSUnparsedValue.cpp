@@ -12,6 +12,9 @@
 #include "mozilla/dom/CSSVariableReferenceValue.h"
 #include "nsFmtString.h"
 #include "nsTArray.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -136,12 +139,20 @@ void CSSUnparsedValue::ToCssTextWithProperty(const CSSPropertyId& aPropertyId,
 bool CSSUnparsedValue::ToCssTextWithPropertyInternal(
     const CSSPropertyId& aPropertyId, nsACString& aDest,
     nsTHashSet<const CSSUnparsedValue*>& aValues) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cuvp_already_visited(aValues.EnsureInserted(this) ? 1 : 0)) {
+#else
   if (!aValues.EnsureInserted(this)) {
+#endif
     return false;
   }
 
   for (const auto& token : mTokens) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_cuvp_is_utf8_string(token.IsUTF8String() ? 1 : 0)) {
+#else
     if (token.IsUTF8String()) {
+#endif
       aDest.Append(token.GetAsUTF8String());
       continue;
     }
@@ -152,7 +163,21 @@ bool CSSUnparsedValue::ToCssTextWithPropertyInternal(
 
     aDest.Append(variableReferenceValue->GetVariable());
 
-    if (auto* fallback = variableReferenceValue->GetFallback()) {
+    auto* fallback = variableReferenceValue->GetFallback();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_cuvp_has_fallback(fallback != nullptr ? 1 : 0)) {
+      aDest.Append(",");
+
+      if (fb_gfx_cuvp_fallback_failed(
+              fallback->ToCssTextWithPropertyInternal(aPropertyId, aDest,
+                                                      aValues)
+                  ? 1
+                  : 0)) {
+        return false;
+      }
+    }
+#else
+    if (fallback) {
       aDest.Append(",");
 
       if (!fallback->ToCssTextWithPropertyInternal(aPropertyId, aDest,
@@ -160,6 +185,7 @@ bool CSSUnparsedValue::ToCssTextWithPropertyInternal(
         return false;
       }
     }
+#endif
 
     aDest.Append(")"_ns);
   }

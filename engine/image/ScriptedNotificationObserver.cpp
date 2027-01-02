@@ -8,6 +8,9 @@
 #include "imgIScriptedNotificationObserver.h"
 #include "nsContentUtils.h"  // for nsAutoScriptBlocker
 #include "nsCycleCollectionParticipant.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace image {
@@ -35,6 +38,40 @@ void ScriptedNotificationObserver::Notify(imgIRequest* aRequest, int32_t aType,
   // Notify called directly by imagelib.
   nsAutoScriptBlocker scriptBlocker;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sno_is_size_available(aType, imgINotificationObserver::SIZE_AVAILABLE)) {
+    mInner->SizeAvailable(aRequest);
+    return;
+  }
+  if (fb_gfx_sno_is_frame_update(aType, imgINotificationObserver::FRAME_UPDATE)) {
+    mInner->FrameUpdate(aRequest);
+    return;
+  }
+  if (fb_gfx_sno_is_frame_complete(aType, imgINotificationObserver::FRAME_COMPLETE)) {
+    mInner->FrameComplete(aRequest);
+    return;
+  }
+  if (fb_gfx_sno_is_decode_complete(aType, imgINotificationObserver::DECODE_COMPLETE)) {
+    mInner->DecodeComplete(aRequest);
+    return;
+  }
+  if (fb_gfx_sno_is_load_complete(aType, imgINotificationObserver::LOAD_COMPLETE)) {
+    mInner->LoadComplete(aRequest);
+    return;
+  }
+  if (fb_gfx_sno_is_discard(aType, imgINotificationObserver::DISCARD)) {
+    mInner->Discard(aRequest);
+    return;
+  }
+  if (fb_gfx_sno_is_animated(aType, imgINotificationObserver::IS_ANIMATED)) {
+    mInner->IsAnimated(aRequest);
+    return;
+  }
+  if (fb_gfx_sno_is_has_transparency(aType, imgINotificationObserver::HAS_TRANSPARENCY)) {
+    mInner->HasTransparency(aRequest);
+    return;
+  }
+#else
   if (aType == imgINotificationObserver::SIZE_AVAILABLE) {
     mInner->SizeAvailable(aRequest);
     return;
@@ -67,6 +104,7 @@ void ScriptedNotificationObserver::Notify(imgIRequest* aRequest, int32_t aType,
     mInner->HasTransparency(aRequest);
     return;
   }
+#endif
 }
 
 }  // namespace image

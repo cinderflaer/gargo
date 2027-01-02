@@ -9,6 +9,9 @@
 #include "imgIRequest.h"
 #include "nsIContent.h"
 #include "nsTreeColumns.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using mozilla::dom::XULTreeElement;
 
@@ -46,7 +49,11 @@ void nsTreeImageListener::Notify(imgIRequest* aRequest, int32_t aType,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_til_is_frame_update(aType, imgINotificationObserver::FRAME_UPDATE)) {
+#else
   if (aType == imgINotificationObserver::FRAME_UPDATE) {
+#endif
     Invalidate();
   }
 }
@@ -59,7 +66,13 @@ void nsTreeImageListener::AddCell(int32_t aIndex, nsTreeColumn* aCol) {
     InvalidationArea* currArea;
     for (currArea = mInvalidationArea; currArea;
          currArea = currArea->GetNext()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_til_is_same_col(
+              static_cast<uint64_t>(reinterpret_cast<uintptr_t>(currArea->GetCol())),
+              static_cast<uint64_t>(reinterpret_cast<uintptr_t>(aCol)))) {
+#else
       if (currArea->GetCol() == aCol) {
+#endif
         currArea->AddRow(aIndex);
         break;
       }
@@ -74,7 +87,11 @@ void nsTreeImageListener::AddCell(int32_t aIndex, nsTreeColumn* aCol) {
 }
 
 void nsTreeImageListener::Invalidate() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_til_suppressed(mInvalidationSuppressed ? 1 : 0)) {
+#else
   if (mInvalidationSuppressed) {
+#endif
     return;
   }
   for (InvalidationArea* currArea = mInvalidationArea; currArea;
@@ -85,7 +102,11 @@ void nsTreeImageListener::Invalidate() {
       if (mTreeFrame) {
         RefPtr<XULTreeElement> tree =
             XULTreeElement::FromNodeOrNull(mTreeFrame->GetBaseElement());
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_gfx_til_has_tree(tree != nullptr ? 1 : 0)) {
+#else
         if (tree) {
+#endif
           tree->InvalidateCell(i, currArea->GetCol());
         }
       }
@@ -100,6 +121,16 @@ nsTreeImageListener::InvalidationArea::InvalidationArea(nsTreeColumn* aCol)
       mNext(nullptr) {}
 
 void nsTreeImageListener::InvalidationArea::AddRow(int32_t aIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t mode = fb_gfx_til_row_bound_mode(mMin, mMax, aIndex);
+  if (mode == 0) {
+    mMin = mMax = aIndex;
+  } else if (mode == -1) {
+    mMin = aIndex;
+  } else if (mode == 1) {
+    mMax = aIndex;
+  }
+#else
   if (mMin == -1) {
     mMin = mMax = aIndex;
   } else if (aIndex < mMin) {
@@ -107,4 +138,5 @@ void nsTreeImageListener::InvalidationArea::AddRow(int32_t aIndex) {
   } else if (aIndex > mMax) {
     mMax = aIndex;
   }
+#endif
 }

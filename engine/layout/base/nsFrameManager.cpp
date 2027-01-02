@@ -17,6 +17,9 @@
 #include "nsContentUtils.h"
 #include "nsWindowSizes.h"
 #include "plhash.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -39,7 +42,11 @@ void nsFrameManager::Destroy() {
   // Destroy the frame hierarchy.
   mPresShell->SetIgnoreFrameDestruction(true);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_nfm_can_destroy_root(fb_gfx_nfm_has_root_frame(mRootFrame != nullptr ? 1 : 0))) {
+#else
   if (mRootFrame) {
+#endif
     FrameDestroyContext context(mPresShell);
     mRootFrame->Destroy(context);
     mRootFrame = nullptr;
@@ -52,8 +59,15 @@ void nsFrameManager::Destroy() {
 void nsFrameManager::AppendFrames(nsContainerFrame* aParentFrame,
                                   FrameChildListID aListID,
                                   nsFrameList&& aFrameList) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_nfm_is_abs_container_list(
+          aParentFrame->IsAbsoluteContainer() ? 1 : 0,
+          fb_gfx_nfm_is_abs_list(static_cast<uint32_t>(aListID),
+                                 static_cast<uint32_t>(FrameChildListID::Absolute)))) {
+#else
   if (aParentFrame->IsAbsoluteContainer() &&
       aListID == FrameChildListID::Absolute) {
+#endif
     aParentFrame->GetAbsoluteContainingBlock()->AppendFrames(
         aParentFrame, aListID, std::move(aFrameList));
   } else {
@@ -73,8 +87,15 @@ void nsFrameManager::InsertFrames(nsContainerFrame* aParentFrame,
             !aPrevFrame->HasAnyStateBits(NS_FRAME_IS_OVERFLOW_CONTAINER))),
       "aPrevFrame must be the last continuation in its chain!");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_nfm_is_abs_container_list(
+          aParentFrame->IsAbsoluteContainer() ? 1 : 0,
+          fb_gfx_nfm_is_abs_list(static_cast<uint32_t>(aListID),
+                                 static_cast<uint32_t>(FrameChildListID::Absolute)))) {
+#else
   if (aParentFrame->IsAbsoluteContainer() &&
       aListID == FrameChildListID::Absolute) {
+#endif
     aParentFrame->GetAbsoluteContainingBlock()->InsertFrames(
         aParentFrame, aListID, aPrevFrame, std::move(aFrameList));
   } else {

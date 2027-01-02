@@ -11,6 +11,9 @@
 #include "mozilla/gfx/gfxVars.h"
 #include "mozilla/webrender/RenderThread.h"
 #include "mozilla/widget/CompositorWidget.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::wr {
 
@@ -21,12 +24,21 @@ extern LazyLogModule gRenderThreadLog;
 UniquePtr<RenderCompositor> RenderCompositorOGL::Create(
     const RefPtr<widget::CompositorWidget>& aWidget, nsACString& aError) {
   RefPtr<gl::GLContext> gl = RenderThread::Get()->SingletonGL();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_rcgl_has_gl(gl != nullptr ? 1 : 0)) {
+#else
   if (!gl) {
+#endif
     gl = gl::GLContextProvider::CreateForCompositorWidget(
         aWidget, /* aHardwareWebRender */ true, /* aForceAccelerated */ true);
     RenderThread::MaybeEnableGLDebugMessage(gl);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_rcgl_can_make_current(gl != nullptr ? 1 : 0,
+                                    (gl && gl->MakeCurrent()) ? 1 : 0)) {
+#else
   if (!gl || !gl->MakeCurrent()) {
+#endif
     gfxCriticalNote << "Failed GL context creation for WebRender: "
                     << gfx::hexa(gl.get());
     return nullptr;
@@ -41,13 +53,23 @@ RenderCompositorOGL::RenderCompositorOGL(
   MOZ_ASSERT(mGL);
   LOG("RenderCompositorOGL::RenderCompositorOGL()");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mIsEGL = fb_gfx_rcgl_is_egl_context(
+               static_cast<uint32_t>(aGL->GetContextType()),
+               static_cast<uint32_t>(mozilla::gl::GLContextType::EGL)) != 0;
+#else
   mIsEGL = aGL->GetContextType() == mozilla::gl::GLContextType::EGL;
+#endif
 }
 
 RenderCompositorOGL::~RenderCompositorOGL() {
   LOG("RenderCompositorOGL::~RenderCompositorOGL()");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rcgl_make_current_failed(mGL->MakeCurrent() ? 1 : 0)) {
+#else
   if (!mGL->MakeCurrent()) {
+#endif
     gfxCriticalNote
         << "Failed to make render context current during destroying.";
     // Leak resources!
@@ -56,7 +78,11 @@ RenderCompositorOGL::~RenderCompositorOGL() {
 }
 
 bool RenderCompositorOGL::BeginFrame() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rcgl_make_current_failed(mGL->MakeCurrent() ? 1 : 0)) {
+#else
   if (!mGL->MakeCurrent()) {
+#endif
     gfxCriticalNote << "Failed to make render context current, can't draw.";
     return false;
   }

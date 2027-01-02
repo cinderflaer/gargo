@@ -12,22 +12,36 @@
 #include "MozFramebuffer.h"
 #include "SharedSurface.h"
 #include "mozilla/layers/LayersSurfaces.h"  // for SurfaceDescriptor, etc
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace gl {
 
 static bool HasEglImageExtensions(const GLContextEGL& gl) {
   const auto& egl = *(gl.mEgl);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_sseg_has_egl_image_exts(
+             egl.HasKHRImageBase() ? 1 : 0,
+             egl.IsExtensionSupported(EGLExtension::KHR_gl_texture_2D_image) ? 1 : 0,
+             gl.IsExtensionSupported(GLContext::OES_EGL_image) ? 1 : 0) != 0;
+#else
   return egl.HasKHRImageBase() &&
          egl.IsExtensionSupported(EGLExtension::KHR_gl_texture_2D_image) &&
          gl.IsExtensionSupported(GLContext::OES_EGL_image);
+#endif
 }
 
 /*static*/
 UniquePtr<SurfaceFactory_EGLImage> SurfaceFactory_EGLImage::Create(
     GLContext& gl_) {
   auto& gl = *GLContextEGL::Cast(&gl_);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_sseg_can_create_factory(HasEglImageExtensions(gl) ? 1 : 0)) return nullptr;
+#else
   if (!HasEglImageExtensions(gl)) return nullptr;
+#endif
 
   const auto partialDesc = PartialSharedSurfaceDesc{
       &gl,
@@ -48,12 +62,20 @@ UniquePtr<SharedSurface_EGLImage> SharedSurface_EGLImage::Create(
   const auto& egl = *(gle->mEgl);
 
   auto fb = MozFramebuffer::Create(desc.gl, desc.size, 0, false, false);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_sseg_has_fb(fb != nullptr ? 1 : 0)) return nullptr;
+#else
   if (!fb) return nullptr;
+#endif
 
   const auto buffer = reinterpret_cast<EGLClientBuffer>(fb->ColorTex());
   const auto image =
       egl.fCreateImage(context, LOCAL_EGL_GL_TEXTURE_2D, buffer, nullptr);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_sseg_has_image(image != nullptr ? 1 : 0)) return nullptr;
+#else
   if (!image) return nullptr;
+#endif
 
   return AsUnique(new SharedSurface_EGLImage(desc, std::move(fb), image));
 }

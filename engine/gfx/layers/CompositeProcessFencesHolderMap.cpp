@@ -6,6 +6,9 @@
 
 #include "mozilla/layers/Fence.h"
 #include "nsXULAppAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #if defined(XP_WIN)
 #  include "mozilla/layers/FenceD3D11.h"
@@ -44,14 +47,22 @@ void CompositeProcessFencesHolderMap::Register(
 
 void CompositeProcessFencesHolderMap::RegisterReference(
     const CompositeProcessFencesHolderId aHolderId) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_cpf_is_valid_id(aHolderId.IsValid() ? 1 : 0)) {
+#else
   if (!aHolderId.IsValid()) {
+#endif
     return;
   }
 
   MonitorAutoLock lock(mMonitor);
 
   auto it = mFencesHolderById.find(aHolderId);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cpf_is_missing(it == mFencesHolderById.end() ? 1 : 0)) {
+#else
   if (it == mFencesHolderById.end()) {
+#endif
     MOZ_ASSERT_UNREACHABLE("Map missing FencesHolder for id!");
     return;
   }
@@ -62,20 +73,32 @@ void CompositeProcessFencesHolderMap::RegisterReference(
 
 void CompositeProcessFencesHolderMap::Unregister(
     const CompositeProcessFencesHolderId aHolderId) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_cpf_is_valid_id(aHolderId.IsValid() ? 1 : 0)) {
+#else
   if (!aHolderId.IsValid()) {
+#endif
     return;
   }
 
   MonitorAutoLock lock(mMonitor);
 
   auto it = mFencesHolderById.find(aHolderId);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cpf_is_missing(it == mFencesHolderById.end() ? 1 : 0)) {
+#else
   if (it == mFencesHolderById.end()) {
+#endif
     MOZ_ASSERT_UNREACHABLE("Map missing FencesHolder for id!");
     return;
   }
 
   MOZ_ASSERT(it->second->mOwners > 0);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cpf_is_zero_owners(static_cast<uint64_t>(--it->second->mOwners))) {
+#else
   if (--it->second->mOwners == 0) {
+#endif
     mFencesHolderById.erase(it);
   }
 }
@@ -84,7 +107,11 @@ void CompositeProcessFencesHolderMap::SetWriteFence(
     const CompositeProcessFencesHolderId aHolderId, RefPtr<Fence> aWriteFence) {
   MOZ_ASSERT(aWriteFence);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_cpf_has_fence(aWriteFence != nullptr ? 1 : 0)) {
+#else
   if (!aWriteFence) {
+#endif
     return;
   }
 
@@ -92,7 +119,11 @@ void CompositeProcessFencesHolderMap::SetWriteFence(
 
   MOZ_ASSERT(aHolderId.IsValid());
   auto it = mFencesHolderById.find(aHolderId);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cpf_is_missing(it == mFencesHolderById.end() ? 1 : 0)) {
+#else
   if (it == mFencesHolderById.end()) {
+#endif
     MOZ_ASSERT_UNREACHABLE("unexpected to be called");
     return;
   }
@@ -125,7 +156,11 @@ void CompositeProcessFencesHolderMap::SetReadFence(
 
   MOZ_ASSERT(aHolderId.IsValid());
   auto it = mFencesHolderById.find(aHolderId);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cpf_is_missing(it == mFencesHolderById.end() ? 1 : 0)) {
+#else
   if (it == mFencesHolderById.end()) {
+#endif
     MOZ_ASSERT_UNREACHABLE("unexpected to be called");
     return;
   }
@@ -166,7 +201,11 @@ CompositeProcessFencesHolderMap::TakeAllFencesAndForget(
 
   auto it = mFencesHolderById.find(aHolderId);
   MOZ_ASSERT(it != mFencesHolderById.end());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cpf_is_missing(it == mFencesHolderById.end() ? 1 : 0)) {
+#else
   if (it == mFencesHolderById.end()) {
+#endif
     MOZ_ASSERT_UNREACHABLE("unexpected to be called");
     return fences;
   }
