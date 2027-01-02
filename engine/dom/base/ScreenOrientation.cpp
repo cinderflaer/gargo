@@ -204,7 +204,11 @@ ScreenOrientation::LockOrientationTask::Run() {
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sori2_lock_none(static_cast<uint32_t>(mOrientationLock), static_cast<uint32_t>(hal::ScreenOrientation::None)) != 0u) {
+#else
   if (mOrientationLock == hal::ScreenOrientation::None) {
+#endif
     mScreenOrientation->UnlockDeviceOrientation();
     mPromise->MaybeResolveWithUndefined();
     mDocument->ClearOrientationPendingPromise();
@@ -535,7 +539,11 @@ already_AddRefed<Promise> ScreenOrientation::LockInternal(
   }
 
   if (!CommonSafetyChecks(owner, doc, aRv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_sori2_ori_none_1(static_cast<uint32_t>(aOrientation), static_cast<uint32_t>(hal::ScreenOrientation::None)) != 0u) {
+#else
     if (aOrientation == hal::ScreenOrientation::None) {
+#endif
       // When unlock, throws a DOM exception.
       return nullptr;
     }
@@ -548,7 +556,11 @@ already_AddRefed<Promise> ScreenOrientation::LockInternal(
   // DOMException and abort these steps.
 
   LockPermission perm = GetLockOrientationPermission(owner, doc);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sori2_perm_denied(static_cast<uint32_t>(perm), static_cast<uint32_t>(LOCK_DENIED)) != 0u) {
+#else
   if (perm == LOCK_DENIED) {
+#endif
     p->MaybeReject(NS_ERROR_DOM_SECURITY_ERR);
     return p.forget();
   }
@@ -942,7 +954,11 @@ void ScreenOrientation::MaybeDispatchEventsForOverride(
 
 void ScreenOrientation::UpdateActiveOrientationLock(
     hal::ScreenOrientation aOrientation) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sori2_ori_none_2(static_cast<uint32_t>(aOrientation), static_cast<uint32_t>(hal::ScreenOrientation::None)) != 0u) {
+#else
   if (aOrientation == hal::ScreenOrientation::None) {
+#endif
     hal::UnlockScreenOrientation();
   } else {
     hal::LockScreenOrientation(aOrientation)

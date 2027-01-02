@@ -293,7 +293,11 @@ already_AddRefed<Promise> SerialPort::Open(const SerialOptions& aOptions,
           MOZ_LOG(gWebSerialLog, LogLevel::Info,
                   ("SerialPort[%p] opened successfully for port '%s'",
                    self.get(), NS_ConvertUTF16toUTF8(self->mInfo.id()).get()));
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_dom_ser2_opening_1(static_cast<uint32_t>(self->mState), static_cast<uint32_t>(State::Opening)) != 0u) {
+#else
           if (self->mState == State::Opening) {
+#endif
             // Step 9.3: Set this.[[state]] to "opened".
             self->mState = State::Opened;
             self->mReadFatal = false;
@@ -325,7 +329,11 @@ already_AddRefed<Promise> SerialPort::Open(const SerialOptions& aOptions,
                   ("SerialPort[%p] failed to open port '%s': error 0x%08x",
                    self.get(), NS_ConvertUTF16toUTF8(self->mInfo.id()).get(),
                    static_cast<uint32_t>(aResult)));
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_dom_ser2_opening_2(static_cast<uint32_t>(self->mState), static_cast<uint32_t>(State::Opening)) != 0u) {
+#else
           if (self->mState == State::Opening) {
+#endif
             self->mState = State::Closed;
           }
           if (self->mOpenPromise) {
@@ -344,7 +352,11 @@ already_AddRefed<Promise> SerialPort::Open(const SerialOptions& aOptions,
                  "(reason: %d)",
                  self.get(), NS_ConvertUTF16toUTF8(self->mInfo.id()).get(),
                  static_cast<int>(aReason)));
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_ser2_opening_3(static_cast<uint32_t>(self->mState), static_cast<uint32_t>(State::Opening)) != 0u) {
+#else
         if (self->mState == State::Opening) {
+#endif
           self->mState = State::Closed;
         }
         if (self->mOpenPromise) {
@@ -380,7 +392,11 @@ already_AddRefed<Promise> SerialPort::SetSignals(
     return promise.forget();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ser2_not_opened_1(static_cast<uint32_t>(mState), static_cast<uint32_t>(State::Opened)) != 0u) {
+#else
   if (mState != State::Opened) {
+#endif
     promise->MaybeRejectWithInvalidStateError("Port is not open");
     return promise.forget();
   }
@@ -458,7 +474,11 @@ already_AddRefed<Promise> SerialPort::GetSignals(ErrorResult& aRv) {
     return promise.forget();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ser2_not_opened_2(static_cast<uint32_t>(mState), static_cast<uint32_t>(State::Opened)) != 0u) {
+#else
   if (mState != State::Opened) {
+#endif
     promise->MaybeRejectWithInvalidStateError("Port is not open");
     return promise.forget();
   }
@@ -572,7 +592,11 @@ already_AddRefed<Promise> SerialPort::Close(ErrorResult& aRv) {
           return;
         }
         // Forget()/MarkForgotten() may have transitioned to a terminal state.
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_ser2_closing_1(static_cast<uint32_t>(aSelf->mState), static_cast<uint32_t>(State::Closing)) != 0u) {
+#else
         if (aSelf->mState == State::Closing) {
+#endif
           aSelf->mState = State::Closed;
         }
         aSelf->UpdateWorkerRef();
@@ -706,7 +730,11 @@ ReadableStream* SerialPort::GetReadable() {
 }
 
 WritableStream* SerialPort::GetWritable() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ser2_not_opened_3(static_cast<uint32_t>(mState), static_cast<uint32_t>(State::Opened)) != 0u) {
+#else
   if (mState != State::Opened) {
+#endif
     return nullptr;
   }
   // Per spec, writable becomes null after writer.close() or writer.abort().
@@ -935,7 +963,11 @@ void SerialPort::SettleClosePromise(nsresult aResult) {
   }
   // Set this.[[state]] to "closed", unless Forget()/MarkForgotten() raced
   // ahead and moved us into a terminal state.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ser2_closing_2(static_cast<uint32_t>(mState), static_cast<uint32_t>(State::Closing)) != 0u) {
+#else
   if (mState == State::Closing) {
+#endif
     mState = State::Closed;
   }
   UpdateWorkerRef();

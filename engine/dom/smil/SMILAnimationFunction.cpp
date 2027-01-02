@@ -332,7 +332,11 @@ nsresult SMILAnimationFunction::InterpolateResult(const SMILValueArray& aValues,
     calcMode = SMILCalcMode::Discrete;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_saf2_not_discrete(static_cast<uint32_t>(calcMode), static_cast<uint32_t>(SMILCalcMode::Discrete)) != 0u) {
+#else
   if (calcMode != SMILCalcMode::Discrete) {
+#endif
     // Get the normalised progress between adjacent values
     const SMILValue* from = nullptr;
     const SMILValue* to = nullptr;
@@ -342,7 +346,11 @@ nsresult SMILAnimationFunction::InterpolateResult(const SMILValueArray& aValues,
     if (IsToAnimation()) {
       from = &aBaseValue;
       to = &aValues[0];
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_saf2_is_paced_1(static_cast<uint32_t>(calcMode), static_cast<uint32_t>(SMILCalcMode::Paced)) != 0u) {
+#else
       if (calcMode == SMILCalcMode::Paced) {
+#endif
         // Note: key[Times/Splines/Points] are ignored for calcMode="paced"
         intervalProgress = simpleProgress;
       } else {
@@ -584,7 +592,11 @@ double SMILAnimationFunction::ScaleSimpleProgress(double aProgress,
     for (; i < numTimes - 2 && aProgress >= mKeyTimes[i + 1]; ++i) {
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_saf2_is_discrete(static_cast<uint32_t>(aCalcMode), static_cast<uint32_t>(SMILCalcMode::Discrete)) != 0u) {
+#else
     if (aCalcMode == SMILCalcMode::Discrete) {
+#endif
       // discrete calcMode behaviour differs in that each keyTime defines the
       // time from when the corresponding value is set, and therefore the last
       // value needn't be 1. So check if we're in the last 'interval', that is,
@@ -803,7 +815,11 @@ void SMILAnimationFunction::CheckKeyTimes(uint32_t aNumValues) {
   SMILCalcMode calcMode = GetCalcMode();
 
   // attribute is ignored for calcMode = paced
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_saf2_is_paced_2(static_cast<uint32_t>(calcMode), static_cast<uint32_t>(SMILCalcMode::Paced)) != 0u) {
+#else
   if (calcMode == SMILCalcMode::Paced) {
+#endif
     SetKeyTimesErrorFlag(false);
     return;
   }

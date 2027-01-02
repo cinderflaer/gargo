@@ -283,7 +283,11 @@ void EditContext::SuppressNotifyingIME(IsFromFocus aIsFromFocus) {
   // We want to avoid suppressing NOTIFY_IME_OF_FOCUS for too long, since
   // it may cause text input not to be handled by the IME. So we have a shorter
   // timeout, and don't extend it even if new character bounds are needed.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ectx2_from_focus_yes(static_cast<uint32_t>(aIsFromFocus), static_cast<uint32_t>(IsFromFocus::Yes)) != 0u) {
+#else
   if (aIsFromFocus == IsFromFocus::Yes) {
+#endif
     mIsSuppressingFocusNotification = true;
   } else if (mIsSuppressingFocusNotification) {
     return;
@@ -534,7 +538,11 @@ void EditContext::UpdateTextAndFireEvent(
   if (rv.Failed()) {
     return;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ectx2_prev_set_sel_yes(static_cast<uint32_t>(aPreventSetSelection), static_cast<uint32_t>(PreventSetSelection::Yes)) != 0u) {
+#else
   if (aPreventSetSelection == PreventSetSelection::Yes) {
+#endif
     // Don't move selection to end of replaced text - just
     // fix up the offsets if they are inside/after the replaced text.
     for (uint32_t* offset : {&mSelectionStart, &mSelectionEnd}) {
@@ -1059,7 +1067,11 @@ nsresult EditContext::GetCharacterBounds(
         ToRootRelativeDeviceRect(*presContext, cssRect);
     aRects.AppendElement(deviceRect);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ectx2_not_collapse_none(static_cast<uint32_t>(collapse), static_cast<uint32_t>(CollapseDirection::None)) != 0u) {
+#else
   if (collapse != CollapseDirection::None) {
+#endif
     // collapse should only be set when we just want one rectangle
     MOZ_ASSERT(aRects.Length() == 1);
     if (aRects.IsEmpty()) {
@@ -1068,7 +1080,11 @@ nsresult EditContext::GetCharacterBounds(
     }
     LayoutDeviceIntRect& rect = aRects[0];
     InlineDir dir = WritingMode().GetInlineDir();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_ectx2_collapse_next(static_cast<uint32_t>(collapse), static_cast<uint32_t>(CollapseDirection::Next)) != 0u) {
+#else
     if (collapse == CollapseDirection::Next) {
+#endif
       dir = ReverseInlineDir(dir);
     }
     switch (dir) {

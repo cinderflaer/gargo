@@ -52,7 +52,11 @@ void DocumentOrShadowRoot::AddSizeOfOwnedSheetArrayExcludingThis(
     n += sheet->SizeOfIncludingThis(aSizes.mState.mMallocSizeOf);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_dsr2_kind_shadow_1(static_cast<uint32_t>(mKind), static_cast<uint32_t>(Kind::ShadowRoot)) != 0u) {
+#else
   if (mKind == Kind::ShadowRoot) {
+#endif
     aSizes.mLayoutShadowDomStyleSheetsSize += n;
   } else {
     aSizes.mLayoutStyleSheetsSize += n;
@@ -103,7 +107,11 @@ void DocumentOrShadowRoot::RemoveSheetFromStylesIfApplicable(
   if (!aSheet.IsApplicable()) {
     return;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_dsr2_kind_doc_1(static_cast<uint32_t>(mKind), static_cast<uint32_t>(Kind::Document)) != 0u) {
+#else
   if (mKind == Kind::Document) {
+#endif
     AsNode().AsDocument()->RemoveStyleSheetFromStyleSets(aSheet);
   } else {
     MOZ_ASSERT(AsNode().IsShadowRoot());
@@ -166,7 +174,11 @@ void DocumentOrShadowRoot::OnSetAdoptedStyleSheets(StyleSheet& aSheet,
   }
 
   if (aSheet.IsApplicable()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_dsr2_kind_doc_2(static_cast<uint32_t>(mKind), static_cast<uint32_t>(Kind::Document)) != 0u) {
+#else
     if (mKind == Kind::Document) {
+#endif
       doc.AddStyleSheetToStyleSets(aSheet);
     } else {
       shadow->InsertSheetIntoAuthorData(aIndex, aSheet, mAdoptedStyleSheets);
@@ -196,7 +208,11 @@ void DocumentOrShadowRoot::OnDeleteAdoptedStyleSheets(StyleSheet& aSheet,
   } else if (aSheet.IsApplicable()) {
     // We need to re-insert the sheet at the right (pre-existing) index.
     nsINode& node = AsNode();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_dsr2_kind_doc_3(static_cast<uint32_t>(mKind), static_cast<uint32_t>(Kind::Document)) != 0u) {
+#else
     if (mKind == Kind::Document) {
+#endif
       node.AsDocument()->AddStyleSheetToStyleSets(aSheet);
     } else {
       ShadowRoot::FromNode(node)->InsertSheetIntoAuthorData(
@@ -438,7 +454,11 @@ static void QueryNodesFromRect(DocumentOrShadowRoot& aRoot, const nsRect& aRect,
 
   // Make sure the layout information we get is up-to-date, and
   // ensure we get a root frame (for everything but XUL)
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_dsr2_flush_layout_yes(static_cast<uint32_t>(aShouldFlushLayout), static_cast<uint32_t>(FlushLayout::Yes)) != 0u) {
+#else
   if (aShouldFlushLayout == FlushLayout::Yes) {
+#endif
     doc->FlushPendingNotifications(FlushType::Layout);
   }
 
@@ -503,7 +523,11 @@ static void QueryNodesFromRect(DocumentOrShadowRoot& aRoot, const nsRect& aRect,
 
     if (node && node != aNodes.SafeLastElement(nullptr)) {
       aNodes.AppendElement(CastTo<NodeOrElement>(node));
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_dsr2_multiple_no(static_cast<uint32_t>(aMultiple), static_cast<uint32_t>(Multiple::No)) != 0u) {
+#else
       if (aMultiple == Multiple::No) {
+#endif
         return;
       }
     }
@@ -751,7 +775,11 @@ void DocumentOrShadowRoot::TraverseSheetRefInStylesIfApplicable(
   if (!aSheet.IsApplicable()) {
     return;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_dsr2_kind_shadow_2(static_cast<uint32_t>(mKind), static_cast<uint32_t>(Kind::ShadowRoot)) != 0u) {
+#else
   if (mKind == Kind::ShadowRoot) {
+#endif
     NS_CYCLE_COLLECTION_NOTE_EDGE_NAME(cb, "mServoStyles->sheets[i]");
     cb.NoteXPCOMChild(&aSheet);
   } else if (AsNode().AsDocument()->StyleSetFilled()) {
@@ -813,7 +841,11 @@ void DocumentOrShadowRoot::Unlink(DocumentOrShadowRoot* tmp) {
  */
 CustomElementRegistry* DocumentOrShadowRoot::GetCustomElementRegistry() const {
   // Step 1. If this is a document, then return this's custom element registry.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_dsr2_kind_doc_4(static_cast<uint32_t>(mKind), static_cast<uint32_t>(Kind::Document)) != 0u) {
+#else
   if (mKind == Kind::Document) {
+#endif
     const Document* doc = AsNode().AsDocument();
     if (doc->HasScopedCustomElementRegistry()) {
       if (RefPtr<CustomElementRegistry> registry =

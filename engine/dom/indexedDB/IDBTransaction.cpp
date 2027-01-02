@@ -355,7 +355,11 @@ void IDBTransaction::TransitionToActive() {
   if (!mDeferralActive) {
     MOZ_DIAGNOSTIC_ASSERT(mDeferredRunnables.IsEmpty());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_idbt2_inactive_1(static_cast<uint32_t>(mReadyState), static_cast<uint32_t>(ReadyState::Inactive)) != 0u) {
+#else
     if (mReadyState == ReadyState::Inactive) {
+#endif
       mReadyState = ReadyState::Active;
     }
     return;
@@ -365,7 +369,11 @@ void IDBTransaction::TransitionToActive() {
 
   DrainDeferredResponses();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_idbt2_inactive_2(static_cast<uint32_t>(mReadyState), static_cast<uint32_t>(ReadyState::Inactive)) != 0u) {
+#else
   if (mReadyState == ReadyState::Inactive) {
+#endif
     mReadyState = ReadyState::Active;
   }
 }
@@ -418,7 +426,11 @@ void IDBTransaction::OnRequestFinished(
     }
 
     if (aRequestCompletedSuccessfully) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_idbt2_inactive_3(static_cast<uint32_t>(mReadyState), static_cast<uint32_t>(ReadyState::Inactive)) != 0u) {
+#else
       if (mReadyState == ReadyState::Inactive) {
+#endif
         mReadyState = ReadyState::Committing;
       }
 
@@ -960,7 +972,11 @@ DOMException* IDBTransaction::GetError() const {
 RefPtr<DOMStringList> IDBTransaction::ObjectStoreNames() const {
   AssertIsOnOwningThread();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_idbt2_mode_ver_change(static_cast<uint32_t>(mMode), static_cast<uint32_t>(Mode::VersionChange)) != 0u) {
+#else
   if (mMode == Mode::VersionChange) {
+#endif
     return mDatabase->ObjectStoreNames();
   }
 

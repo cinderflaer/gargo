@@ -195,7 +195,11 @@ void SVGContentUtils::GetStrokeOptions(AutoStrokeOptions* aStrokeOptions,
       DashState dashState =
           GetStrokeDashData(aStrokeOptions, aElement, styleSVG, aContextPaint);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_svgc2_dash_no_stroke(static_cast<uint32_t>(dashState), static_cast<uint32_t>(DashState::NoStroke)) != 0u) {
+#else
       if (dashState == DashState::NoStroke) {
+#endif
         // Hopefully this will shortcircuit any stroke operations:
         aStrokeOptions->mLineWidth = 0;
         return;
@@ -498,7 +502,11 @@ static gfx::Matrix GetCTMInternal(SVGElement* aElement, CTMType aCTMType,
   while (ancestor && ancestor->IsSVGElement() &&
          !ancestor->IsSVGElement(nsGkAtoms::foreignObject)) {
     element = static_cast<SVGElement*>(ancestor);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_svgc2_ctm_non_scaling(static_cast<uint32_t>(aCTMType), static_cast<uint32_t>(CTMType::NonScalingStroke)) != 0u) {
+#else
     if (aCTMType == CTMType::NonScalingStroke) {
+#endif
       if (auto* el = SVGSVGElement::FromNode(element); el && !el->IsInner()) {
         if (SVGOuterSVGFrame* frame =
                 do_QueryFrame(element->GetPrimaryFrame())) {
@@ -512,7 +520,11 @@ static gfx::Matrix GetCTMInternal(SVGElement* aElement, CTMType aCTMType,
       }
     }
     matrix *= getLocalTransformHelper(element, true);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_svgc2_ctm_nearest_vp_1(static_cast<uint32_t>(aCTMType), static_cast<uint32_t>(CTMType::NearestViewport)) != 0u) {
+#else
     if (aCTMType == CTMType::NearestViewport) {
+#endif
       if (element->IsSVGElement(nsGkAtoms::foreignObject)) {
         return {};
       }
@@ -523,7 +535,11 @@ static gfx::Matrix GetCTMInternal(SVGElement* aElement, CTMType aCTMType,
     }
     ancestor = ancestor->GetFlattenedTreeParent();
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_svgc2_ctm_nearest_vp_2(static_cast<uint32_t>(aCTMType), static_cast<uint32_t>(CTMType::NearestViewport)) != 0u) {
+#else
   if (aCTMType == CTMType::NearestViewport) {
+#endif
     // didn't find a nearestViewportElement
     return {};
   }
@@ -978,7 +994,11 @@ float SVGContentUtils::CoordToFloat(const SVGElement* aContent,
   });
   if (aLength.IsCalc()) {
     const auto& calc = aLength.AsCalc();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_svgc2_clamp_nonneg(static_cast<uint32_t>(calc.clamping_mode), static_cast<uint32_t>(StyleAllowedNumericType::NonNegative)) != 0u) {
+#else
     if (calc.clamping_mode == StyleAllowedNumericType::NonNegative) {
+#endif
 #ifdef MOZ_FIREBLOOD_GECKO
       result = fb_dom_svg_calc_nonneg_f32(result);
 #else

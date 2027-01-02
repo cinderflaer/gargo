@@ -433,7 +433,11 @@ bool SMILTimedElement::IsTimingSettled() const {
   if (mIsDisabled) {
     return true;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ste2_not_seeking(static_cast<uint32_t>(mSeekState), static_cast<uint32_t>(SMILSeekState::NotSeeking)) != 0u) {
+#else
   if (mSeekState != SMILSeekState::NotSeeking) {
+#endif
     return false;
   }
   return GetNextMilestone().isNothing();
@@ -556,7 +560,11 @@ void SMILTimedElement::DoSampleAt(SMILTime aContainerTime, bool aEndOnly) {
           if (mClient) {
             mClient->Activate(mCurrentInterval->Begin()->Time().GetMillis());
           }
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_dom_ste2_is_not_seeking_1(static_cast<uint32_t>(mSeekState), static_cast<uint32_t>(SMILSeekState::NotSeeking)) != 0u) {
+#else
           if (mSeekState == SMILSeekState::NotSeeking) {
+#endif
             FireTimeEventAsync(eSMILBeginEvent, 0);
           }
           if (HasPlayed()) {
@@ -590,7 +598,11 @@ void SMILTimedElement::DoSampleAt(SMILTime aContainerTime, bool aEndOnly) {
             mClient->Inactivate(mFillMode == SMILFillMode::Freeze);
           }
           mCurrentInterval->FixEnd();
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_dom_ste2_is_not_seeking_2(static_cast<uint32_t>(mSeekState), static_cast<uint32_t>(SMILSeekState::NotSeeking)) != 0u) {
+#else
           if (mSeekState == SMILSeekState::NotSeeking) {
+#endif
             FireTimeEventAsync(eSMILEndEvent, 0);
           }
           mCurrentRepeatIteration = 0;
@@ -707,7 +719,11 @@ void SMILTimedElement::Rewind() {
   // However, it should currently be impossible to get a rewind in the middle of
   // a forwards seek since forwards seeks are detected and processed within the
   // same (re)sample.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ste2_is_not_seeking_3(static_cast<uint32_t>(mSeekState), static_cast<uint32_t>(SMILSeekState::NotSeeking)) != 0u) {
+#else
   if (mSeekState == SMILSeekState::NotSeeking) {
+#endif
     mSeekState = mElementState == SMILElementState::Active
                      ? SMILSeekState::BackwardFromActive
                      : SMILSeekState::BackwardFromInactive;
@@ -1661,7 +1677,11 @@ bool SMILTimedElement::GetNextInterval(const SMILInterval* aPrevInterval,
       return true;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_ste2_restart_never(static_cast<uint32_t>(mRestartMode), static_cast<uint32_t>(SMILRestartMode::Never)) != 0u) {
+#else
     if (mRestartMode == SMILRestartMode::Never) {
+#endif
       // tempEnd <= 0 so we're going to loop which effectively means restarting
       return false;
     }

@@ -215,7 +215,11 @@ static Directionality GetDirectionFromText(const char* aText,
     unsigned char ch = (unsigned char)*start++;
 
     Directionality dir = GetDirectionFromChar(ch);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_du2_not_unset_1(static_cast<uint32_t>(dir), static_cast<uint32_t>(Directionality::Unset)) != 0u) {
+#else
     if (dir != Directionality::Unset) {
+#endif
       if (aFirstStrong) {
         *aFirstStrong = current;
       }
@@ -275,7 +279,11 @@ Directionality ContainedTextAutoDirectionality(nsINode* aRoot,
     // text node directionality.
     if (auto* text = Text::FromNode(child)) {
       Directionality textNodeDir = GetDirectionFromText(text);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_du2_not_unset_2(static_cast<uint32_t>(textNodeDir), static_cast<uint32_t>(Directionality::Unset)) != 0u) {
+#else
       if (textNodeDir != Directionality::Unset) {
+#endif
         text->SetMaySetDirAuto();
         return textNodeDir;
       }
@@ -304,7 +312,11 @@ Directionality ComputeAutoDirectionFromAssignedNodes(
     // Step 2.1.2. If child is a Text node...
     if (auto* text = Text::FromNode(assignedNode)) {
       childDirection = GetDirectionFromText(text);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_du2_not_unset_3(static_cast<uint32_t>(childDirection), static_cast<uint32_t>(Directionality::Unset)) != 0u) {
+#else
       if (childDirection != Directionality::Unset) {
+#endif
         text->SetMaySetDirAuto();
       }
     } else {
@@ -317,7 +329,11 @@ Directionality ComputeAutoDirectionFromAssignedNodes(
     }
 
     // Step 2.1.4. If childDirection is not null, then return childDirection.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_du2_not_unset_4(static_cast<uint32_t>(childDirection), static_cast<uint32_t>(Directionality::Unset)) != 0u) {
+#else
     if (childDirection != Directionality::Unset) {
+#endif
       return childDirection;
     }
   }
@@ -351,7 +367,11 @@ static Directionality ComputeAutoDirectionality(Element* aElement,
 
   // Step 3. find first text or slot that determines the direction
   Directionality nodeDir = ContainedTextAutoDirectionality(aElement, false);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_du2_not_unset_5(static_cast<uint32_t>(nodeDir), static_cast<uint32_t>(Directionality::Unset)) != 0u) {
+#else
   if (nodeDir != Directionality::Unset) {
+#endif
     return nodeDir;
   }
 
@@ -372,7 +392,11 @@ static Directionality GetParentDirectionality(const Element* aElement) {
       // the directionality is the same as the parent element (but don't
       // propagate the parent directionality if it isn't set yet).
       Directionality parentDir = parent->AsElement()->GetDirectionality();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_du2_not_unset_6(static_cast<uint32_t>(parentDir), static_cast<uint32_t>(Directionality::Unset)) != 0u) {
+#else
       if (parentDir != Directionality::Unset) {
+#endif
         return parentDir;
       }
     }
@@ -487,7 +511,11 @@ void SetDirectionalityOnDescendants(Element* aElement, Directionality aDir,
 static void ResetAutoDirection(Element* aElement, bool aNotify) {
   MOZ_ASSERT(aElement->HasDirAuto());
   Directionality dir = ComputeAutoDirectionality(aElement, aNotify);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_du2_is_unset_1(static_cast<uint32_t>(dir), static_cast<uint32_t>(Directionality::Unset)) != 0u) {
+#else
   if (dir == Directionality::Unset) {
+#endif
     dir = Directionality::Ltr;
   }
   if (dir != aElement->GetDirectionality()) {
@@ -760,7 +788,11 @@ void SetDirectionFromNewTextNodeInternal(Text* aTextNode, nsINode* aParent) {
   }
 
   Directionality dir = GetDirectionFromText(aTextNode);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_du2_not_unset_7(static_cast<uint32_t>(dir), static_cast<uint32_t>(Directionality::Unset)) != 0u) {
+#else
   if (dir != Directionality::Unset) {
+#endif
     SetAncestorDirectionIfAuto(aTextNode, dir);
   }
 }
@@ -791,7 +823,11 @@ void ResetDirectionSetByTextNodeInternal(Text* aTextNode,
   }
 
   Directionality dir = GetDirectionFromText(aTextNode);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_du2_is_unset_2(static_cast<uint32_t>(dir), static_cast<uint32_t>(Directionality::Unset)) != 0u) {
+#else
   if (dir == Directionality::Unset) {
+#endif
     return;
   }
 
@@ -834,7 +870,11 @@ void ResetDirectionSetBySlotHostInternal(HTMLSlotElement* aSlot,
   // Slot provides host direction to dir=auto ancestors. Determine what it was.
   Element* host = aOldContainingShadow->GetHost();
   Directionality dir = host ? host->GetDirectionality() : Directionality::Unset;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_du2_is_unset_3(static_cast<uint32_t>(dir), static_cast<uint32_t>(Directionality::Unset)) != 0u) {
+#else
   if (dir == Directionality::Unset) {
+#endif
     return;
   }
 
@@ -868,7 +908,11 @@ void ResetDirFormAssociatedElementInternal(Element* aElement, bool aNotify,
 
     // https://html.spec.whatwg.org/#the-directionality
     // If auto directionality returns null, then return ltr
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_du2_is_unset_4(static_cast<uint32_t>(dir), static_cast<uint32_t>(Directionality::Unset)) != 0u) {
+#else
     if (dir == Directionality::Unset) {
+#endif
       dir = Directionality::Ltr;
     }
 

@@ -350,14 +350,22 @@ void HTMLButtonElement::ActivationBehavior(EventChainPostVisitor& aVisitor) {
     // 3.1. If element is a submit button, then submit element's form owner from
     // element with userInvolvement set to event's user navigation involvement,
     // and return.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_hbtn2_type_submit(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::ButtonSubmit)) != 0u) {
+#else
     if (mType == FormControlType::ButtonSubmit) {
+#endif
       form->MaybeSubmit(this);
       aVisitor.mEventStatus = nsEventStatus_eConsumeNoDefault;
       return;
     }
     // 3.2. If element's type attribute is in the Reset Button state, then reset
     // element's form owner, and return.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_hbtn2_type_reset(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::ButtonReset)) != 0u) {
+#else
     if (mType == FormControlType::ButtonReset) {
+#endif
       form->MaybeReset(this);
       aVisitor.mEventStatus = nsEventStatus_eConsumeNoDefault;
       return;
@@ -378,7 +386,11 @@ void HTMLButtonElement::ActivationBehavior(EventChainPostVisitor& aVisitor) {
     Element::Command command = GetCommand();
 
     // 5.2. If command is in the Unknown state, then return.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_hbtn2_cmd_invalid_1(static_cast<uint32_t>(command), static_cast<uint32_t>(Command::Invalid)) != 0u) {
+#else
     if (command == Command::Invalid) {
+#endif
       return;
     }
 
@@ -597,10 +609,18 @@ void HTMLButtonElement::UpdateValidityElementStates(bool aNotify) {
 void HTMLButtonElement::GetCommand(nsAString& aCommand) const {
   aCommand.Truncate();
   Element::Command command = GetCommand();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hbtn2_cmd_invalid_2(static_cast<uint32_t>(command), static_cast<uint32_t>(Command::Invalid)) != 0u) {
+#else
   if (command == Command::Invalid) {
+#endif
     return;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hbtn2_cmd_custom(static_cast<uint32_t>(command), static_cast<uint32_t>(Command::Custom)) != 0u) {
+#else
   if (command == Command::Custom) {
+#endif
     const nsAttrValue* attr = GetParsedAttr(nsGkAtoms::command);
     MOZ_ASSERT(attr->Type() == nsAttrValue::eString ||
                attr->Type() == nsAttrValue::eAtom);
