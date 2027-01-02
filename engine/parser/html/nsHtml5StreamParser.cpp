@@ -158,6 +158,25 @@ class nsHtml5ExecutorFlusher : public Runnable {
   NS_IMETHOD Run() override {
     if (!mExecutor->isInList()) {
       Document* doc = mExecutor->GetDocument();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_sp2_is_content_dispatch_ok(
+              XRE_IsContentProcess() ? 1u : 0u,
+              (XRE_IsContentProcess() &&
+               nsContentUtils::
+                   HighPriorityEventPendingForTopLevelDocumentBeforeContentfulPaint(
+                       doc))
+                  ? 1u
+                  : 0u) != 0u) {
+        // Possible early paint pending, reuse the runnable and try to
+        // call RunFlushLoop later.
+        nsCOMPtr<nsIRunnable> flusher = this;
+        if (fb_xpcom_sp2_dispatch_ok(
+                static_cast<uint32_t>(doc->Dispatch(flusher.forget()))) != 0u) {
+          PROFILER_MARKER_UNTYPED("HighPrio blocking parser flushing(1)", DOM);
+          return NS_OK;
+        }
+      }
+#else
       if (XRE_IsContentProcess() &&
           nsContentUtils::
               HighPriorityEventPendingForTopLevelDocumentBeforeContentfulPaint(
@@ -170,6 +189,7 @@ class nsHtml5ExecutorFlusher : public Runnable {
           return NS_OK;
         }
       }
+#endif
       mExecutor->RunFlushLoop();
     }
     return NS_OK;
@@ -186,7 +206,11 @@ class nsHtml5LoadFlusher : public Runnable {
   NS_IMETHOD Run() override {
     // If we're in sync XHR, do nothing. We'll flush the speculative loads
     // after the flush ends.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_sp2_is_flushing(mExecutor->IsFlushing() ? 1u : 0u) != 0u) {
+#else
     if (!mExecutor->IsFlushing()) {
+#endif
       mExecutor->FlushSpeculativeLoads();
     }
     return NS_OK;
@@ -220,12 +244,27 @@ nsHtml5StreamParser::nsHtml5StreamParser(nsHtml5TreeOpExecutor* aExecutor,
       mLastBuffer(nullptr),  // Will be filled when starting
       mExecutor(aExecutor),
       mTreeBuilder(new nsHtml5TreeBuilder(
+#ifdef MOZ_FIREBLOOD_GECKO
+          fb_xpcom_sp2_is_view_src_mode(static_cast<uint32_t>(aMode),
+                                        static_cast<uint32_t>(VIEW_SOURCE_HTML),
+                                        static_cast<uint32_t>(VIEW_SOURCE_XML)) != 0u
+              ? nullptr
+              : mExecutor->GetStage(),
+          mExecutor->GetStage(),
+          fb_xpcom_sp2_is_normal_mode(static_cast<uint32_t>(aMode),
+                                      static_cast<uint32_t>(NORMAL)) != 0u)),
+      mTokenizer(new nsHtml5Tokenizer(
+          mTreeBuilder.get(),
+          fb_xpcom_sp2_is_xml_vs_mode(static_cast<uint32_t>(aMode),
+                                      static_cast<uint32_t>(VIEW_SOURCE_XML)) != 0u)),
+#else
           (aMode == VIEW_SOURCE_HTML || aMode == VIEW_SOURCE_XML)
               ? nullptr
               : mExecutor->GetStage(),
           mExecutor->GetStage(), aMode == NORMAL)),
       mTokenizer(
           new nsHtml5Tokenizer(mTreeBuilder.get(), aMode == VIEW_SOURCE_XML)),
+#endif
       mTokenizerMutex("nsHtml5StreamParser mTokenizerMutex"),
       mOwner(aOwner),
       mLastWasCR(false),
@@ -258,7 +297,13 @@ nsHtml5StreamParser::nsHtml5StreamParser(nsHtml5TreeOpExecutor* aExecutor,
 #endif
   mTokenizer->setInterner(&mAtomTable);
   mTokenizer->setEncodingDeclarationHandler(this);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sp2_enable_pi(static_cast<uint32_t>(aMode),
+                             static_cast<uint32_t>(NORMAL),
+                             static_cast<uint32_t>(VIEW_SOURCE_HTML)) != 0u) {
+#else
   if (aMode == NORMAL || aMode == VIEW_SOURCE_HTML) {
+#endif
     mTokenizer->setProcessingInstructionsEnabled(
         mozilla::StaticPrefs::dom_template_for_enabled());
   }
@@ -293,8 +338,14 @@ nsHtml5StreamParser::~nsHtml5StreamParser() {
 
 nsresult nsHtml5StreamParser::GetChannel(nsIChannel** aChannel) {
   NS_ASSERTION(NS_IsMainThread(), "Wrong thread!");
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_sp2_has_request(mRequest ? 1u : 0u) != 0u
+             ? CallQueryInterface(mRequest, aChannel)
+             : NS_ERROR_NOT_AVAILABLE;
+#else
   return mRequest ? CallQueryInterface(mRequest, aChannel)
                   : NS_ERROR_NOT_AVAILABLE;
+#endif
 }
 
 std::tuple<NotNull<const Encoding*>, nsCharsetSource>
@@ -333,11 +384,23 @@ nsHtml5StreamParser::GuessEncoding(bool aInitial) {
                  : (mDecodingLocalFileWithoutTokenizing
                         ? kCharsetFromFinalAutoDetectionFile
                         : kCharsetFromFinalAutoDetectionWouldNotHaveBeenUTF8Generic));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sp2_is_final_generic(
+          static_cast<uint32_t>(source),
+          static_cast<uint32_t>(
+              kCharsetFromFinalAutoDetectionWouldNotHaveBeenUTF8Generic)) != 0u) {
+    if (fb_xpcom_sp2_is_iso2022jp(encoding == ISO_2022_JP_ENCODING ? 1u : 0u) != 0u) {
+      if (fb_xpcom_sp2_tld_affects_guess(
+              EncodingDetector::TldMayAffectGuess(mTLD) ? 1u : 0u) != 0u) {
+        source = kCharsetFromFinalAutoDetectionWouldNotHaveBeenUTF8Content;
+      }
+#else
   if (source == kCharsetFromFinalAutoDetectionWouldNotHaveBeenUTF8Generic) {
     if (encoding == ISO_2022_JP_ENCODING) {
       if (EncodingDetector::TldMayAffectGuess(mTLD)) {
         source = kCharsetFromFinalAutoDetectionWouldNotHaveBeenUTF8Content;
       }
+#endif
     } else if (!mDetectorHasSeenNonAscii) {
       source = kCharsetFromInitialAutoDetectionASCII;  // deliberately Initial
     } else if (ifHadBeenForced == UTF_8_ENCODING) {

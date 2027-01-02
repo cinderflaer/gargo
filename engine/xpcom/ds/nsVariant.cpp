@@ -173,11 +173,11 @@ nsresult nsDiscriminatedUnion::ToManageableNumber(
 
 void nsDiscriminatedUnion::FreeArray() {
 #ifdef MOZ_FIREBLOOD_GECKO
-  NS_ASSERTION(fb_xpcom_var2_type_is_array(mType, nsIDataType::VTYPE_ARRAY) != 0u,
+  NS_ASSERTION(fb_xpcom_var3_is_array_type(mType, nsIDataType::VTYPE_ARRAY) != 0u,
                "bad FreeArray call");
-  NS_ASSERTION(fb_xpcom_var2_has_array_val(u.array.mArrayValue ? 1u : 0u) != 0u,
+  NS_ASSERTION(fb_xpcom_var3_is_nonnull_ptr(u.array.mArrayValue ? 1u : 0u) != 0u,
                "bad array");
-  NS_ASSERTION(fb_xpcom_var2_has_array_count(u.array.mArrayCount) != 0u,
+  NS_ASSERTION(fb_xpcom_var3_has_non_zero_count(u.array.mArrayCount) != 0u,
                "bad array count");
 #else
   NS_ASSERTION(mType == nsIDataType::VTYPE_ARRAY, "bad FreeArray call");
@@ -266,7 +266,7 @@ static nsresult CloneArray(uint16_t aInType, const nsIID* aInIID,
 #ifdef MOZ_FIREBLOOD_GECKO
   elementSize = static_cast<size_t>(
       fb_xpcom_variant_array_elem_size(aInType, sizeof(void*)));
-  if (elementSize == 0) {
+  if (fb_xpcom_var3_has_elem_size(elementSize) == 0u) {
     NS_ERROR("bad type in array!");
     return NS_ERROR_CANNOT_CONVERT_DATA;
   }
@@ -379,10 +379,18 @@ static nsresult CloneArray(uint16_t aInType, const nsIID* aInIID,
       memcpy(*aOutValue, aInValue, allocSize);
 
       nsISupports** p = (nsISupports**)*aOutValue;
+#ifdef MOZ_FIREBLOOD_GECKO
+      for (i = aInCount; fb_xpcom_var3_is_zero_rem(i) == 0u;
+           ++p, i = fb_xpcom_var3_dec_rem_u32(i))
+        if (*p) {
+          (*p)->AddRef();
+        }
+#else
       for (i = aInCount; i > 0; ++p, --i)
         if (*p) {
           (*p)->AddRef();
         }
+#endif
       break;
     }
 
@@ -392,7 +400,11 @@ static nsresult CloneArray(uint16_t aInType, const nsIID* aInIID,
       nsID** outp = (nsID**)*aOutValue;
       for (i = aInCount; i > 0; --i) {
         nsID* idp = *(inp++);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_xpcom_var3_is_id_ptr_nonnull(idp ? 1u : 0u) != 0u) {
+#else
         if (idp) {
+#endif
           *(outp++) = idp->Clone();
         } else {
           *(outp++) = nullptr;
@@ -406,7 +418,11 @@ static nsresult CloneArray(uint16_t aInType, const nsIID* aInIID,
       char** outp = (char**)*aOutValue;
       for (i = aInCount; i > 0; i--) {
         char* str = *(inp++);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_xpcom_var3_is_str_ptr_nonnull(str ? 1u : 0u) != 0u) {
+#else
         if (str) {
+#endif
           *(outp++) = moz_xstrdup(str);
         } else {
           *(outp++) = nullptr;
@@ -420,7 +436,11 @@ static nsresult CloneArray(uint16_t aInType, const nsIID* aInIID,
       char16_t** outp = (char16_t**)*aOutValue;
       for (i = aInCount; i > 0; i--) {
         char16_t* str = *(inp++);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_xpcom_var3_is_wstr_ptr_nonnull(str ? 1u : 0u) != 0u) {
+#else
         if (str) {
+#endif
           *(outp++) = NS_xstrdup(str);
         } else {
           *(outp++) = nullptr;
@@ -451,24 +471,47 @@ static nsresult CloneArray(uint16_t aInType, const nsIID* aInIID,
 
 /***************************************************************************/
 
-#define TRIVIAL_DATA_CONVERTER(type_, member_, retval_) \
-  if (mType == nsIDataType::type_) {                    \
-    *retval_ = u.member_;                               \
-    return NS_OK;                                       \
-  }
+#ifdef MOZ_FIREBLOOD_GECKO
+#  define TRIVIAL_DATA_CONVERTER(type_, member_, retval_)                \
+    if (fb_xpcom_var3_is_type_eq(mType, nsIDataType::type_) != 0u) {     \
+      *retval_ = u.member_;                                              \
+      return NS_OK;                                                      \
+    }
+#else
+#  define TRIVIAL_DATA_CONVERTER(type_, member_, retval_) \
+    if (mType == nsIDataType::type_) {                    \
+      *retval_ = u.member_;                               \
+      return NS_OK;                                       \
+    }
+#endif
 
-#define NUMERIC_CONVERSION_METHOD_BEGIN(type_, Ctype_, name_)                 \
-  nsresult nsDiscriminatedUnion::ConvertTo##name_(Ctype_* aResult) const {    \
-    TRIVIAL_DATA_CONVERTER(type_, m##name_##Value, aResult)                   \
-    nsDiscriminatedUnion tempData;                                            \
-    nsresult rv = ToManageableNumber(&tempData);                              \
-    /*                                                                     */ \
-    /* NOTE: rv may indicate a success code that we want to preserve       */ \
-    /* For the final return. So all the return cases below should return   */ \
-    /* this rv when indicating success.                                    */ \
-    /*                                                                     */ \
-    if (NS_FAILED(rv)) return rv;                                             \
-    switch (tempData.mType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+#  define NUMERIC_CONVERSION_METHOD_BEGIN(type_, Ctype_, name_)                 \
+    nsresult nsDiscriminatedUnion::ConvertTo##name_(Ctype_* aResult) const {    \
+      TRIVIAL_DATA_CONVERTER(type_, m##name_##Value, aResult)                   \
+      nsDiscriminatedUnion tempData;                                            \
+      nsresult rv = ToManageableNumber(&tempData);                              \
+      /*                                                                     */ \
+      /* NOTE: rv may indicate a success code that we want to preserve       */ \
+      /* For the final return. So all the return cases below should return   */ \
+      /* this rv when indicating success.                                    */ \
+      /*                                                                     */ \
+      if (fb_xpcom_var3_rv_failed(static_cast<uint32_t>(rv)) != 0u) return rv;  \
+      switch (tempData.mType) {
+#else
+#  define NUMERIC_CONVERSION_METHOD_BEGIN(type_, Ctype_, name_)              \
+    nsresult nsDiscriminatedUnion::ConvertTo##name_(Ctype_* aResult) const { \
+      TRIVIAL_DATA_CONVERTER(type_, m##name_##Value, aResult)                \
+      nsDiscriminatedUnion tempData;                                         \
+      nsresult rv = ToManageableNumber(&tempData);                           \
+      /*                                                                  */ \
+      /* NOTE: rv may indicate a success code that we want to preserve    */ \
+      /* For the final return. So all the return cases below should return*/ \
+      /* this rv when indicating success.                                 */ \
+      /*                                                                  */ \
+      if (NS_FAILED(rv)) return rv;                                          \
+      switch (tempData.mType) {
+#endif
 #define CASE__NUMERIC_CONVERSION_INT32_JUST_CAST(Ctype_) \
   case nsIDataType::VTYPE_INT32:                         \
     *aResult = (Ctype_)tempData.u.mInt32Value;           \

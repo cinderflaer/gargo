@@ -726,8 +726,10 @@ class Parser {
     MOZ_ASSERT(*mPos == '&');
     const char16_t* pos = mPos + 1;
 #ifdef MOZ_FIREBLOOD_GECKO
-    if (pos == mEnd ||
-        !(fb_xpcom_frag_is_ascii_alnum_u16(*pos) || *pos == '#')) {
+    if (fb_xpcom_ffp_is_lone_amp(
+            pos == mEnd ? 1u : 0u,
+            (pos != mEnd && fb_xpcom_frag_is_ascii_alnum_u16(*pos)) ? 1u : 0u,
+            (pos != mEnd && fb_xpcom_ffp_is_hash_u16(*pos) != 0u) ? 1u : 0u) != 0u) {
 #else
     if (pos == mEnd || !(IsAsciiAlphanumeric(*pos) || *pos == '#')) {
 #endif
@@ -818,6 +820,44 @@ class Parser {
     // Missing digits, a missing semicolon, and every code point for which the
     // end state reports a parse error, are left to the full parser. So is
     // U+000C FORM FEED, which isn't an error.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ffp_is_hash_u16(*pos) != 0u) {
+      ++pos;
+      const bool hex =
+          pos != mEnd && fb_xpcom_ffp_is_hex_prefix_u16(*pos) != 0u;
+      if (hex) {
+        ++pos;
+      }
+      const char16_t* digits = pos;
+      uint32_t value = 0;
+      const uint32_t radix = fb_xpcom_ffp_charref_radix(hex ? 1u : 0u);
+      for (; pos != mEnd && (hex ? IsAsciiHexDigit(*pos) : IsAsciiDigit(*pos));
+           ++pos) {
+        value = fb_xpcom_ffp_charref_step(
+            value, radix, static_cast<uint32_t>(AsciiAlphanumericToNumber(*pos)));
+        if (fb_xpcom_ffp_charref_overflow(value) != 0u) {
+          return false;
+        }
+      }
+      // Leave out the code points the tokenizer replaces or reports as
+      // errors.
+      const bool supported = fb_xpcom_frag_num_charref_ok(value) != 0;
+      if (fb_xpcom_ffp_is_charref_bad(
+              pos == digits ? 1u : 0u,
+              pos == mEnd ? 1u : 0u,
+              (pos != mEnd && fb_xpcom_ffp_is_semi_u16(*pos) == 0u) ? 1u : 0u,
+              supported ? 0u : 1u) != 0u) {
+        return false;
+      }
+      mPos = pos + 1;
+      return fb_xpcom_ffp_is_in_bmp(value) != 0u
+                 ? mDecodedData.Append(char16_t(value), fallible)
+                 : mDecodedData.Append(
+                       char16_t(fb_xpcom_ffp_high_surrogate(value)), fallible) &&
+                       mDecodedData.Append(
+                           char16_t(fb_xpcom_ffp_low_surrogate(value)), fallible);
+    }
+#else
     if (*pos == '#') {
       ++pos;
       const bool hex = pos != mEnd && (*pos == 'x' || *pos == 'X');
@@ -835,15 +875,11 @@ class Parser {
       }
       // Leave out the code points the tokenizer replaces or reports as
       // errors.
-#ifdef MOZ_FIREBLOOD_GECKO
-      const bool supported = fb_xpcom_frag_num_charref_ok(value) != 0;
-#else
       const bool supported = value == '\t' || value == '\n' ||
                              (value >= 0x20 && value < 0x7F) ||
                              (value >= 0xA0 && value < 0xD800) ||
                              (value >= 0xE000 && value < 0xFDD0) ||
                              (value >= 0xFDF0 && (value & 0xFFFE) != 0xFFFE);
-#endif
       if (pos == digits || pos == mEnd || *pos != ';' || !supported) {
         return false;
       }
@@ -853,6 +889,7 @@ class Parser {
                  : mDecodedData.Append(HighSurrogate(value), fallible) &&
                        mDecodedData.Append(LowSurrogate(value), fallible);
     }
+#endif
     // https://html.spec.whatwg.org/#named-character-reference-state
     //   Consume the maximum number of characters possible, where the consumed
     //   characters are one of the identifiers in the first column of the

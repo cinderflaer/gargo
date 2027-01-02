@@ -182,7 +182,11 @@ nsMultiplexInputStream::Close() {
   nsresult rv = NS_OK;
 
   uint32_t len = streams.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  for (uint32_t i = 0; i < len; i = fb_xpcom_mis_inc_idx(i)) {
+#else
   for (uint32_t i = 0; i < len; ++i) {
+#endif
     nsresult rv2 = streams[i]->Close();
     // We still want to close all streams, but we should return an error
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -219,7 +223,13 @@ nsMultiplexInputStream::Available(uint64_t* aResult) {
   for (uint32_t i = mCurrentStream; i < len; i++) {
     uint64_t streamAvail;
     rv = AvailableMaybeSeek(mStreams[i], &streamAvail);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_mis_is_closed_rv(
+            static_cast<uint32_t>(rv),
+            static_cast<uint32_t>(NS_BASE_STREAM_CLOSED)) != 0u) {
+#else
     if (rv == NS_BASE_STREAM_CLOSED) {
+#endif
       // If a stream is closed, we continue with the next one.
       // If this is the current stream we move to the following stream.
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -234,7 +244,11 @@ nsMultiplexInputStream::Available(uint64_t* aResult) {
       continue;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_mis_status_failed(static_cast<uint32_t>(rv)) != 0u)) {
+#else
     if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
       mStatus = rv;
       return mStatus;
     }
@@ -262,11 +276,19 @@ nsMultiplexInputStream::Available(uint64_t* aResult) {
       continue;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    avail = fb_xpcom_mis_add_avail_u64(avail, streamAvail);
+  }
+
+  // We still have something to read. We don't want to return an error code yet.
+  if (fb_xpcom_mis_has_avail(avail) != 0u) {
+#else
     avail += streamAvail;
   }
 
   // We still have something to read. We don't want to return an error code yet.
   if (avail) {
+#endif
     *aResult = avail;
     return NS_OK;
   }
@@ -301,6 +323,40 @@ nsMultiplexInputStream::Read(char* aBuf, uint32_t aCount, uint32_t* aResult) {
   nsresult rv = NS_OK;
 
   uint32_t len = mStreams.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_xpcom_mis_can_read_more(mCurrentStream, len, aCount) != 0u) {
+    uint32_t read;
+    rv = mStreams[mCurrentStream].mBufferedStream->Read(aBuf, aCount, &read);
+
+    // XXX some streams return NS_BASE_STREAM_CLOSED to indicate EOF.
+    // (This is a bug in those stream implementations)
+    if (fb_xpcom_mis_is_closed_rv(
+            static_cast<uint32_t>(rv),
+            static_cast<uint32_t>(NS_BASE_STREAM_CLOSED)) != 0u) {
+      MOZ_ASSERT_UNREACHABLE(
+          "Input stream's Read method returned "
+          "NS_BASE_STREAM_CLOSED");
+      rv = NS_OK;
+      read = 0;
+    } else if (fb_xpcom_mis_status_failed(static_cast<uint32_t>(rv)) != 0u) {
+      break;
+    }
+
+    if (fb_xpcom_mis_is_eof_read(read) != 0u) {
+      NextStream();
+    } else {
+      NS_ASSERTION(aCount >= read, "Read more than requested");
+      *aResult = fb_xpcom_mis_add_read_u32(*aResult, read);
+      aCount = fb_xpcom_mis_sub_count_u32(aCount, read);
+      aBuf += read;
+      mStreams[mCurrentStream].mCurrentPos =
+          fb_xpcom_mis_add_pos_u64(mStreams[mCurrentStream].mCurrentPos, read);
+    }
+  }
+  return fb_xpcom_mis_has_total_read(*aResult) != 0u
+             ? (fb_xpcom_mis_rv_is_ok(static_cast<uint32_t>(NS_OK)) != 0u ? NS_OK : rv)
+             : rv;
+#else
   while (mCurrentStream < len && aCount) {
     uint32_t read;
     rv = mStreams[mCurrentStream].mBufferedStream->Read(aBuf, aCount, &read);
@@ -328,6 +384,7 @@ nsMultiplexInputStream::Read(char* aBuf, uint32_t aCount, uint32_t* aResult) {
     }
   }
   return *aResult ? NS_OK : rv;
+#endif
 }
 
 NS_IMETHODIMP
@@ -417,7 +474,11 @@ nsMultiplexInputStream::IsNonBlocking(bool* aNonBlocking) {
 
   for (uint32_t i = 0; i < len; ++i) {
     nsresult rv = mStreams[i].mBufferedStream->IsNonBlocking(aNonBlocking);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_mis_status_failed(static_cast<uint32_t>(rv)) != 0u)) {
+#else
     if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
       return rv;
     }
     // If one is blocking the entire stream becomes blocking.
@@ -461,7 +522,11 @@ nsMultiplexInputStream::Seek(int32_t aWhence, int64_t aOffset) {
             (i == oldCurrentStream && mStreams[i].mCurrentPos != 0)) {
 #endif
           rv = stream->Seek(NS_SEEK_SET, 0);
-          if (NS_WARN_IF(NS_FAILED(rv))) {
+      #ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_mis_status_failed(static_cast<uint32_t>(rv)) != 0u)) {
+#else
+    if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
             return rv;
           }
 
@@ -478,7 +543,11 @@ nsMultiplexInputStream::Seek(int32_t aWhence, int64_t aOffset) {
       // See if we need to seek the current stream forward or backward
       if (remaining < streamPos) {
         rv = stream->Seek(NS_SEEK_SET, remaining);
-        if (NS_WARN_IF(NS_FAILED(rv))) {
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_mis_status_failed(static_cast<uint32_t>(rv)) != 0u)) {
+#else
+    if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
           return rv;
         }
 
@@ -494,7 +563,11 @@ nsMultiplexInputStream::Seek(int32_t aWhence, int64_t aOffset) {
         } else {
           uint64_t avail;
           rv = AvailableMaybeSeek(mStreams[i], &avail);
-          if (NS_WARN_IF(NS_FAILED(rv))) {
+      #ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_mis_status_failed(static_cast<uint32_t>(rv)) != 0u)) {
+#else
+    if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
             return rv;
           }
 
@@ -505,7 +578,11 @@ nsMultiplexInputStream::Seek(int32_t aWhence, int64_t aOffset) {
 #endif
 
           rv = stream->Seek(NS_SEEK_SET, newPos);
-          if (NS_WARN_IF(NS_FAILED(rv))) {
+      #ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_mis_status_failed(static_cast<uint32_t>(rv)) != 0u)) {
+#else
+    if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
             return rv;
           }
 
@@ -535,7 +612,11 @@ nsMultiplexInputStream::Seek(int32_t aWhence, int64_t aOffset) {
     for (uint32_t i = mCurrentStream; remaining && i < mStreams.Length(); ++i) {
       uint64_t avail;
       rv = AvailableMaybeSeek(mStreams[i], &avail);
-      if (NS_WARN_IF(NS_FAILED(rv))) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_mis_status_failed(static_cast<uint32_t>(rv)) != 0u)) {
+#else
+    if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
         return rv;
       }
 
@@ -546,7 +627,11 @@ nsMultiplexInputStream::Seek(int32_t aWhence, int64_t aOffset) {
 #endif
 
       rv = mStreams[i].mSeekableStream->Seek(NS_SEEK_CUR, seek);
-      if (NS_WARN_IF(NS_FAILED(rv))) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_mis_status_failed(static_cast<uint32_t>(rv)) != 0u)) {
+#else
+    if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
         return rv;
       }
 
@@ -575,7 +660,11 @@ nsMultiplexInputStream::Seek(int32_t aWhence, int64_t aOffset) {
 #endif
 
       rv = mStreams[i].mSeekableStream->Seek(NS_SEEK_CUR, -seek);
-      if (NS_WARN_IF(NS_FAILED(rv))) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_mis_status_failed(static_cast<uint32_t>(rv)) != 0u)) {
+#else
+    if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
         return rv;
       }
 
@@ -610,7 +699,11 @@ nsMultiplexInputStream::Seek(int32_t aWhence, int64_t aOffset) {
 
       uint64_t avail;
       rv = AvailableMaybeSeek(mStreams[i], &avail);
-      if (NS_WARN_IF(NS_FAILED(rv))) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_mis_status_failed(static_cast<uint32_t>(rv)) != 0u)) {
+#else
+    if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
         return rv;
       }
 
@@ -626,7 +719,11 @@ nsMultiplexInputStream::Seek(int32_t aWhence, int64_t aOffset) {
       if (streamLength >= Abs(remaining)) {
 #endif
         rv = stream->Seek(NS_SEEK_END, remaining);
-        if (NS_WARN_IF(NS_FAILED(rv))) {
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_mis_status_failed(static_cast<uint32_t>(rv)) != 0u)) {
+#else
+    if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
           return rv;
         }
 
@@ -637,7 +734,11 @@ nsMultiplexInputStream::Seek(int32_t aWhence, int64_t aOffset) {
 
       // We are at the beginning of this stream.
       rv = stream->Seek(NS_SEEK_SET, 0);
-      if (NS_WARN_IF(NS_FAILED(rv))) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_mis_status_failed(static_cast<uint32_t>(rv)) != 0u)) {
+#else
+    if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
         return rv;
       }
 
@@ -652,14 +753,22 @@ nsMultiplexInputStream::Seek(int32_t aWhence, int64_t aOffset) {
 
       uint64_t avail;
       rv = AvailableMaybeSeek(mStreams[i], &avail);
-      if (NS_WARN_IF(NS_FAILED(rv))) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_mis_status_failed(static_cast<uint32_t>(rv)) != 0u)) {
+#else
+    if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
         return rv;
       }
 
       int64_t streamLength = avail + mStreams[i].mCurrentPos;
 
       rv = stream->Seek(NS_SEEK_END, 0);
-      if (NS_WARN_IF(NS_FAILED(rv))) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_mis_status_failed(static_cast<uint32_t>(rv)) != 0u)) {
+#else
+    if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
         return rv;
       }
 
@@ -1111,12 +1220,20 @@ nsMultiplexInputStream::Clone(nsIInputStream** aClone) {
 
     nsCOMPtr<nsIInputStream> clonedSubstream;
     rv = substream->Clone(getter_AddRefs(clonedSubstream));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_mis_status_failed(static_cast<uint32_t>(rv)) != 0u)) {
+#else
     if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
       return rv;
     }
 
     rv = clone->AppendStream(clonedSubstream);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_mis_status_failed(static_cast<uint32_t>(rv)) != 0u)) {
+#else
     if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
       return rv;
     }
   }
@@ -1147,7 +1264,11 @@ nsMultiplexInputStream::Length(int64_t* aLength) {
         continue;
       }
 
-      if (NS_WARN_IF(NS_FAILED(rv))) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_mis_status_failed(static_cast<uint32_t>(rv)) != 0u)) {
+#else
+    if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
         mStatus = rv;
         return mStatus;
       }
@@ -1254,7 +1375,11 @@ class nsMultiplexInputStream::AsyncWaitLengthHelper final
         continue;
       }
 
-      if (NS_WARN_IF(NS_FAILED(rv))) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_mis_status_failed(static_cast<uint32_t>(rv)) != 0u)) {
+#else
+    if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
         return rv;
       }
     }
@@ -1356,7 +1481,11 @@ nsMultiplexInputStream::AsyncLengthWait(nsIInputStreamLengthCallback* aCallback,
         continue;
       }
 
-      if (NS_WARN_IF(NS_FAILED(rv))) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_mis_status_failed(static_cast<uint32_t>(rv)) != 0u)) {
+#else
+    if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
         mStatus = rv;
         return mStatus;
       }
@@ -1378,7 +1507,11 @@ nsMultiplexInputStream::AsyncLengthWait(nsIInputStreamLengthCallback* aCallback,
                "A nsILengthInutStream returns NS_BASE_STREAM_WOULD_BLOCK but "
                "it doesn't implement nsIAsyncInputStreamLength.");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_mis_status_failed(static_cast<uint32_t>(rv)) != 0u)) {
+#else
     if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
       return rv;
     }
 
