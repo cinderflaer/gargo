@@ -32,6 +32,9 @@
 #include "mozilla/intl/UnicodeProperties.h"
 #include "mozilla/StaticPrefs_browser.h"
 #include "mozilla/Utf16.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -719,10 +722,18 @@ Text* nsFind::FindBlockStart(Text* aFromNode, State& aState) const {
 // expected for characters with UTF32 > 0xFFFF. Add a check for UTF32 characters
 
 static bool IsSpace(char16_t aChar) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_find_is_space_u32(static_cast<uint32_t>(aChar)) == 1;
+#else
   return nsCRT::IsAsciiSpace(aChar) || aChar == NBSP_CHARCODE;
+#endif
 }
 static bool IsSpace(char32_t aChar) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_find_is_space_u32(static_cast<uint32_t>(aChar)) == 1;
+#else
   return aChar <= 0xffff && IsSpace(char16_t(aChar));
+#endif
 }
 
 #define OVERFLOW_PINDEX (mFindBackward ? pindex < 0 : pindex > patLen)

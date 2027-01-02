@@ -12,6 +12,9 @@
 #include "nsString.h"
 #include "mozilla/Logging.h"
 #include "mozilla/StaticPrefs_browser.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -279,6 +282,11 @@ uint32_t nsUrlClassifierPrefixSet::BinSearch(uint32_t start, uint32_t end,
                                              uint32_t target) const {
   mLock.AssertCurrentThreadOwns();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_uc_bin_search_u32(
+      mIndexPrefixes.Elements(), static_cast<uint64_t>(mIndexPrefixes.Length()),
+      start, end, target);
+#else
   while (start != end && end >= start) {
     uint32_t i = start + ((end - start) >> 1);
     uint32_t value = mIndexPrefixes[i];
@@ -291,6 +299,7 @@ uint32_t nsUrlClassifierPrefixSet::BinSearch(uint32_t start, uint32_t end,
     }
   }
   return end;
+#endif
 }
 
 NS_IMETHODIMP

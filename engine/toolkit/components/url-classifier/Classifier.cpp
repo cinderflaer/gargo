@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "Classifier.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "LookupCacheV4.h"
 #include "LookupCacheV5.h"
 #include "nsIFile.h"
@@ -190,9 +193,17 @@ bool Classifier::IsRealTimeModeEnabled() {
 }
 
 static bool IsV5Table(const nsACString& aTable, const nsACString& aProvider) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_uc_is_v5_table(
+             reinterpret_cast<const uint8_t*>(aTable.BeginReading()),
+             static_cast<uint64_t>(aTable.Length()),
+             reinterpret_cast<const uint8_t*>(aProvider.BeginReading()),
+             static_cast<uint64_t>(aProvider.Length())) == 1;
+#else
   return aProvider.EqualsLiteral("google5") ||
          (aProvider.EqualsLiteral(TESTING_TABLE_PROVIDER_NAME) &&
           FindInReadable("google5"_ns, aTable));
+#endif
 }
 
 Classifier::Classifier()

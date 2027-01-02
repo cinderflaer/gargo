@@ -18,6 +18,9 @@
 #include "nsClassHashtable.h"
 #include "nsComponentManagerUtils.h"
 #include "nsTHashMap.h"
+#if defined(MOZ_FIREBLOOD_GECKO) && defined(IMPL_LIBXUL)
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace safebrowsing {
@@ -80,6 +83,13 @@ struct SafebrowsingHash {
   }
 
   void ToHexString(nsACString& aStr) const {
+#if defined(MOZ_FIREBLOOD_GECKO) && defined(IMPL_LIBXUL)
+    constexpr size_t len = 32;
+    aStr.SetLength(2 * len);
+    fb_media_uc_bytes_to_hex(buf, static_cast<uint64_t>(len),
+                             reinterpret_cast<uint8_t*>(aStr.BeginWriting()),
+                             static_cast<uint64_t>(2 * len));
+#else
     static const char* const lut = "0123456789ABCDEF";
     // 32 bytes is the longest hash
     size_t len = 32;
@@ -90,6 +100,7 @@ struct SafebrowsingHash {
       aStr.Append(lut[(c >> 4) & 0x0F]);
       aStr.Append(lut[c & 15]);
     }
+#endif
   }
 
   uint32_t ToUint32() const {
@@ -103,6 +114,9 @@ struct SafebrowsingHash {
 class PrefixComparator {
  public:
   static int Compare(const uint8_t* a, const uint8_t* b) {
+#if defined(MOZ_FIREBLOOD_GECKO) && defined(IMPL_LIBXUL)
+    return fb_media_uc_prefix_cmp(a, b);
+#else
     uint32_t first;
     memcpy(&first, a, sizeof(uint32_t));
 
@@ -116,6 +130,7 @@ class PrefixComparator {
     } else {
       return -1;
     }
+#endif
   }
 };
 // Use this for 4-byte hashes

@@ -5,6 +5,9 @@
 #include "ChunkSet.h"
 
 #include "nsReadableUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace safebrowsing {
@@ -208,10 +211,32 @@ bool ChunkSet::HasSubrange(const Range& aSubrange) const {
   return false;
 }
 
-uint32_t ChunkSet::Range::Length() const { return mEnd - mBegin + 1; }
+uint32_t ChunkSet::Range::Length() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_uc_chunk_range_len(mBegin, mEnd);
+#else
+  return mEnd - mBegin + 1;
+#endif
+}
 
 nsresult ChunkSet::Range::Remove(const Range& aRange,
                                  ChunkSet& aRemainderSet) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t b1 = 0, e1 = 0, b2 = 0, e2 = 0;
+  const int32_t n = fb_media_uc_chunk_range_remove(
+      mBegin, mEnd, aRange.mBegin, aRange.mEnd, &b1, &e1, &b2, &e2);
+  if (n >= 1) {
+    if (!aRemainderSet.mRanges.AppendElement(Range(b1, e1), fallible)) {
+      return NS_ERROR_OUT_OF_MEMORY;
+    }
+  }
+  if (n >= 2) {
+    if (!aRemainderSet.mRanges.AppendElement(Range(b2, e2), fallible)) {
+      return NS_ERROR_OUT_OF_MEMORY;
+    }
+  }
+  return NS_OK;
+#else
   if (mBegin < aRange.mBegin && aRange.mBegin <= mEnd) {
     // aRange overlaps & follows this range
     Range range(mBegin, aRange.mBegin - 1);
@@ -229,9 +254,19 @@ nsresult ChunkSet::Range::Remove(const Range& aRange,
   }
 
   return NS_OK;
+#endif
 }
 
 bool ChunkSet::Range::FoldLeft(const Range& aRange) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t newEnd = mEnd;
+  if (fb_media_uc_chunk_range_fold_left(mBegin, mEnd, aRange.mBegin,
+                                        aRange.mEnd, &newEnd) == 1) {
+    mEnd = newEnd;
+    return true;
+  }
+  return false;
+#else
   if (Contains(aRange)) {
     return true;
   } else if (Precedes(aRange) ||
@@ -241,6 +276,7 @@ bool ChunkSet::Range::FoldLeft(const Range& aRange) {
   }
 
   return false;
+#endif
 }
 
 }  // namespace safebrowsing

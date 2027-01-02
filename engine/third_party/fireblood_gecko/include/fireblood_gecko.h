@@ -11275,6 +11275,65 @@ int64_t fb_xpcom_crt_atoll(
 uint8_t fb_xpcom_snappy_chunk_type(
     uint8_t byte);
 
+/* GARGO Wave 3 Pure-Blood URL-Classifier / Find / EBML exports */
+uint32_t fb_media_uc_bin_search_u32(
+    const uint32_t *arr_ptr,
+    uint64_t arr_len,
+    uint32_t start_in,
+    uint32_t end_in,
+    uint32_t target);
+
+uint32_t fb_media_uc_chunk_range_len(
+    uint32_t begin,
+    uint32_t end);
+
+int32_t fb_media_uc_chunk_range_fold_left(
+    uint32_t self_begin,
+    uint32_t self_end,
+    uint32_t other_begin,
+    uint32_t other_end,
+    uint32_t *out_end);
+
+int32_t fb_media_uc_chunk_range_remove(
+    uint32_t self_begin,
+    uint32_t self_end,
+    uint32_t rm_begin,
+    uint32_t rm_end,
+    uint32_t *out_b1,
+    uint32_t *out_e1,
+    uint32_t *out_b2,
+    uint32_t *out_e2);
+
+int32_t fb_media_uc_bytes_to_hex(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap);
+
+int32_t fb_media_uc_prefix_cmp(
+    const uint8_t *a_ptr,
+    const uint8_t *b_ptr);
+
+int32_t fb_media_uc_is_v5_table(
+    const uint8_t *table_ptr,
+    uint64_t table_len,
+    const uint8_t *prov_ptr,
+    uint64_t prov_len);
+
+uint8_t fb_media_uc_rice_lowest_bits(
+    uint8_t byte,
+    uint64_t bit_count);
+
+uint8_t fb_media_uc_rice_highest_bits(
+    uint8_t byte,
+    uint64_t bit_count);
+
+int32_t fb_media_find_is_space_u32(
+    uint32_t ch);
+
+int32_t fb_media_ebml_bin_size(
+    uint64_t bin);
+
 int32_t fb_dom_parse_link_types_u16(
     const uint16_t* src_ptr,
     uint64_t src_len,

@@ -132,11 +132,15 @@ void Ebml_SerializeUnsigned(EbmlGlobal *glob, unsigned long class_id, unsigned l
 }
 /* TODO: perhaps this is a poor name for this id serializer helper function */
 void Ebml_SerializeBinary(EbmlGlobal *glob, unsigned long class_id, unsigned long bin) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int size = (int)fb_media_ebml_bin_size((uint64_t)bin);
+#else
   int size;
   for (size = 4; size > 1; size--) {
     if (bin & (unsigned int)0x000000ff << ((size - 1) * 8))
       break;
   }
+#endif
   Ebml_WriteID(glob, class_id);
   Ebml_WriteLen(glob, size);
   Ebml_WriteID(glob, bin);
