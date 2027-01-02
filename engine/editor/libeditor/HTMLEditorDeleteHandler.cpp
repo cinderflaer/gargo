@@ -653,10 +653,12 @@ Result<EditActionResult, nsresult> HTMLEditor::HandleDeleteSelection(
 #ifdef MOZ_FIREBLOOD_GECKO
     uint32_t selectionStart = 0;
     uint32_t selectionEnd = 0;
-    if (fb_widget_editor_clamp_edit_ctx_offsets(
-            editContext->SelectionStart(), editContext->SelectionEnd(),
-            static_cast<uint32_t>(editContext->TextLength()), &selectionStart,
-            &selectionEnd)) {
+    const bool hasSelRange = fb_widget_editor_clamp_edit_ctx_offsets(
+        editContext->SelectionStart(), editContext->SelectionEnd(),
+        static_cast<uint32_t>(editContext->TextLength()), &selectionStart,
+        &selectionEnd);
+    if (hasSelRange &&
+        !fb_widget_hedh_edit_ctx_collapsed(selectionStart, selectionEnd)) {
 #else
     uint32_t selectionStart =
         std::min(editContext->SelectionStart(),
@@ -664,11 +666,7 @@ Result<EditActionResult, nsresult> HTMLEditor::HandleDeleteSelection(
     uint32_t selectionEnd =
         std::min(editContext->SelectionEnd(),
                  static_cast<uint32_t>(editContext->TextLength()));
-#ifdef MOZ_FIREBLOOD_GECKO
-    if (!fb_widget_hedh_edit_ctx_collapsed(selectionStart, selectionEnd)) {
-#else
     if (selectionStart != selectionEnd) {
-#endif
 #endif
       // Selection is not collapsed, so we just delete it
       editContext->UpdateTextAndFireEvent(selectionStart, selectionEnd, u""_ns);
