@@ -12278,7 +12278,13 @@ void Document::FlushPendingNotifications(mozilla::ChangesToFlush aFlush) {
       // style, we need to promote a style flush on ourself to a layout flush on
       // our parent, since we need our container to be the correct size to
       // determine the correct style.
+#ifdef MOZ_FIREBLOOD_GECKO
+      parentFlush.mFlushType = static_cast<FlushType>(
+          fb_dom_doc_max_flush_type(static_cast<uint32_t>(FlushType::Layout),
+                                    static_cast<uint32_t>(flushType)));
+#else
       parentFlush.mFlushType = std::max(FlushType::Layout, flushType);
+#endif
     }
     mParentDocument->FlushPendingNotifications(parentFlush);
   }
@@ -19572,7 +19578,11 @@ void Document::UpdateLastRememberedSizes() {
     if (canUpdateISize) {
       float iSize = 0;
       for (const auto& current : contentSizeList) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        iSize = fb_dom_doc_max_isize(iSize, current.ISize());
+#else
         iSize = std::max(iSize, current.ISize());
+#endif
       }
       element->SetLastRememberedISize(iSize);
     }

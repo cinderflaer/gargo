@@ -211,9 +211,16 @@ ComputedTiming AnimationEffect::GetComputedTimingAt(
   }
 
   // Factor in iteration start offset.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_animeff_progress_finite(overallProgress)) {
+    overallProgress =
+        fb_dom_animeff_add_iter_start(overallProgress, result.mIterationStart);
+  }
+#else
   if (std::isfinite(overallProgress)) {
     overallProgress += result.mIterationStart;
   }
+#endif
 
   // Determine the 0-based index of the current iteration.
   // https://drafts.csswg.org/web-animations/#current-iteration

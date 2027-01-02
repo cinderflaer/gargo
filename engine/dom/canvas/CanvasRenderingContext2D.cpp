@@ -5371,7 +5371,11 @@ UniquePtr<TextMetrics> CanvasRenderingContext2D::DrawOrMeasureText(
     return nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_dom_c2d_text_pt_finite(aX, aY)) {
+#else
   if (!std::isfinite(aX) || !std::isfinite(aY)) {
+#endif
     aError = NS_OK;
     // This may not be correct - what should TextMetrics contain in the case of
     // infinite width or height?
@@ -7762,8 +7766,12 @@ void CanvasPath::ArcTo(double aX1, double aY1, double aX2, double aY2,
 void CanvasPath::Rect(double aX, double aY, double aW, double aH) {
   EnsurePathBuilder();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_dom_c2d_path_rect_finite(aX, aY, aW, aH)) {
+#else
   if (!std::isfinite(aX) || !std::isfinite(aY) || !std::isfinite(aW) ||
       !std::isfinite(aH)) {
+#endif
     return;
   }
 

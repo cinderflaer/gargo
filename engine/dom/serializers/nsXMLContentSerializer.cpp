@@ -140,9 +140,14 @@ nsresult nsXMLContentSerializer::AppendTextData(Text* aText,
   }
 
   int32_t fragLength = characterDataBuffer->GetLength();
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t endoffset = fb_dom_xmlser_end_offset(aEndOffset, fragLength);
+  int32_t length = fb_dom_xmlser_span_len(aStartOffset, endoffset);
+#else
   int32_t endoffset =
       (aEndOffset == -1) ? fragLength : std::min(aEndOffset, fragLength);
   int32_t length = endoffset - aStartOffset;
+#endif
 
   NS_ASSERTION(aStartOffset >= 0, "Negative start offset for text fragment!");
   NS_ASSERTION(aStartOffset <= endoffset,
@@ -305,6 +310,14 @@ nsXMLContentSerializer::AppendComment(Comment* aComment, int32_t aStartOffset,
   aComment->GetData(data);
 
   int32_t dataLength = data.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xmlser_needs_slice(aStartOffset, aEndOffset, dataLength)) {
+    int32_t length = fb_dom_xmlser_data_len(aEndOffset, dataLength);
+    length -= aStartOffset;
+
+    nsAutoString frag;
+    if (fb_dom_xmlser_has_frag(length)) {
+#else
   if (aStartOffset || (aEndOffset != -1 && aEndOffset < dataLength)) {
     int32_t length =
         (aEndOffset == -1) ? dataLength : std::min(aEndOffset, dataLength);
@@ -312,6 +325,7 @@ nsXMLContentSerializer::AppendComment(Comment* aComment, int32_t aStartOffset,
 
     nsAutoString frag;
     if (length > 0) {
+#endif
       data.Mid(frag, aStartOffset, length);
     }
     data.Assign(frag);

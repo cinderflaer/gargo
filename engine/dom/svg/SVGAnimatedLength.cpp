@@ -436,10 +436,18 @@ void SVGAnimatedLength::ConvertToSpecifiedUnits(uint16_t aUnitType,
     float pixelsPerUnit = GetPixelsPerUnit(aSVGElement, aUnitType);
     float valueInPixels =
         mBaseVal * GetPixelsPerUnit(aSVGElement, mBaseUnitType);
+#ifdef MOZ_FIREBLOOD_GECKO
+    valueInSpecifiedUnits =
+        fb_dom_svganimlen_px_to_units(valueInPixels, pixelsPerUnit);
+  }
+
+  if (!fb_dom_svganimlen_spec_finite(valueInSpecifiedUnits)) {
+#else
     valueInSpecifiedUnits = valueInPixels / pixelsPerUnit;
   }
 
   if (!std::isfinite(valueInSpecifiedUnits)) {
+#endif
     aRv.ThrowTypeError<MSG_NOT_FINITE>("value");
     return;
   }
@@ -538,8 +546,14 @@ nsresult SVGAnimatedLength::SetBaseValue(float aValue, SVGElement* aSVGElement,
     return NS_ERROR_ILLEGAL_VALUE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  float valueInSpecifiedUnits =
+      fb_dom_svganimlen_px_to_units(aValue, pixelsPerUnit);
+  if (!fb_dom_svganimlen_base_finite(valueInSpecifiedUnits)) {
+#else
   float valueInSpecifiedUnits = aValue / pixelsPerUnit;
   if (!std::isfinite(valueInSpecifiedUnits)) {
+#endif
     return NS_ERROR_ILLEGAL_VALUE;
   }
 

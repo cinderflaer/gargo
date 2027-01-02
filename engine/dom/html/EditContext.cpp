@@ -972,8 +972,13 @@ nsresult EditContext::GetCharacterBounds(
               mCodepointRectsStartIndex, CodepointRectsEndIndex());
   MOZ_ASSERT(aRects.IsEmpty());
   MOZ_ASSERT(aStart <= aEnd);
+#ifdef MOZ_FIREBLOOD_GECKO
+  aStart = fb_dom_editctx_clamp_bounds_start(aStart, TextLength());
+  aEnd = fb_dom_editctx_clamp_bounds_end(aEnd, TextLength());
+#else
   aStart = std::min(aStart, TextLength());
   aEnd = std::min(aEnd, TextLength());
+#endif
   enum class CollapseDirection {
     // Don't collapse returned rectangle
     None,

@@ -215,8 +215,13 @@ CSSIntSize DocumentPictureInPicture::CalcMaxDimensions(
   // https://wicg.github.io/document-picture-in-picture/#maximum-size
   CSSIntSize size =
       RoundedToInt(aScreen.Size() * gfx::ScaleFactor<CSSPixel, CSSPixel>(0.8));
+#ifdef MOZ_FIREBLOOD_GECKO
+  size.width = fb_dom_pip_max_min_w(size.width, sMinSize.width);
+  size.height = fb_dom_pip_max_min_h(size.height, sMinSize.height);
+#else
   size.width = std::max(size.width, sMinSize.width);
   size.height = std::max(size.height, sMinSize.height);
+#endif
   return size;
 }
 

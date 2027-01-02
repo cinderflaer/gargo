@@ -2148,11 +2148,20 @@ static bool ProcessArguments(JSContext* aCx, const Sequence<JS::Value>& aData,
           }
 
           // nspr returns "nan", but we want to expose it as "NaN"
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_dom_console_val_is_nan(v)) {
+            output.AppendFloat(v);
+          } else {
+            nsCString format;
+            MakeFormatString(format, integer,
+                             fb_dom_console_clamp_mantissa(mantissa), 'f');
+#else
           if (std::isnan(v)) {
             output.AppendFloat(v);
           } else {
             nsCString format;
             MakeFormatString(format, integer, std::min(mantissa, 15), 'f');
+#endif
             output.AppendPrintf(format.get(), v);
           }
         }

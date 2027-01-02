@@ -157,12 +157,17 @@ gfx::Matrix SVGViewportElement::GetViewBoxTransform() const {
     viewportHeight = mViewportSize.height;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_svgvp_dims_invalid(viewportWidth, viewportHeight)) {
+#else
   if (!std::isfinite(viewportWidth) || viewportWidth <= 0.0f ||
       !std::isfinite(viewportHeight) || viewportHeight <= 0.0f) {
+#endif
     return gfx::Matrix(0.0, 0.0, 0.0, 0.0, 0.0, 0.0);  // singular
   }
 
-  SVGViewBox viewBox = GetViewBoxWithSynthesis(viewportWidth, viewportHeight);
+  SVGViewBox viewBox =
+      GetViewBoxWithSynthesis(viewportWidth, viewportHeight);
 
   if (viewBox.IsEmpty() || !viewBox.IsFinite()) {
     return gfx::Matrix(0.0, 0.0, 0.0, 0.0, 0.0, 0.0);  // singular

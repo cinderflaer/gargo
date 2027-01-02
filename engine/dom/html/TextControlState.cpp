@@ -1958,8 +1958,13 @@ void TextControlState::SetSelectionRange(uint32_t aStart, uint32_t aEnd,
     }
 
     uint32_t textLength = text->Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+    aStart = fb_dom_tcs_clamp_start(aStart, textLength);
+    aEnd = fb_dom_tcs_clamp_end(aEnd, textLength);
+#else
     aStart = std::min(aStart, textLength);
     aEnd = std::min(aEnd, textLength);
+#endif
     auto result = selection->SetStartAndEndInLimiter(
         *text, aStart, *text, aEnd, direction, nsISelectionListener::JS_REASON);
     if (result.isErr()) {

@@ -592,10 +592,17 @@ bool DateTimeLocalInputType::ConvertNumberToString(
 
   aResultString.Truncate();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  double value = fb_dom_dtinput_floor_time_val(aValue.toDouble());
+
+  double timeValue = PositiveFmod(value, kMsPerDay);
+  if (!fb_dom_dtinput_time_finite(timeValue)) {
+#else
   double value = std::floor(aValue.toDouble());
 
   double timeValue = PositiveFmod(value, kMsPerDay);
   if (!std::isfinite(timeValue)) {
+#endif
     return false;
   }
 

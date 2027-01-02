@@ -282,8 +282,15 @@ void ImageDocument::ShrinkToFit() {
   // Keep image content alive while changing the attributes.
   RefPtr<HTMLImageElement> image = mImageContent;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t newWidth = fb_dom_imgdoc_min_width(
+      NSToCoordFloor(fb_dom_imgdoc_scaled_dim(GetRatio(), mImageWidth)));
+  uint32_t newHeight = fb_dom_imgdoc_min_height(
+      NSToCoordFloor(fb_dom_imgdoc_scaled_dim(GetRatio(), mImageHeight)));
+#else
   uint32_t newWidth = std::max(1, NSToCoordFloor(GetRatio() * mImageWidth));
   uint32_t newHeight = std::max(1, NSToCoordFloor(GetRatio() * mImageHeight));
+#endif
   image->SetWidth(newWidth, IgnoreErrors());
   image->SetHeight(newHeight, IgnoreErrors());
 

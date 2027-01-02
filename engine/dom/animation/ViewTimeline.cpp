@@ -590,14 +590,22 @@ std::pair<nscoord, nscoord> ViewTimeline::IntervalForTimelineRangeName(
       // Sticking can hold the subject in the view so long that the contain
       // endpoints fall outside the cover range (e.g. a subject that is stuck
       // throughout its entry), hence the clamps here and below.
+#ifdef MOZ_FIREBLOOD_GECKO
+      return {coverStart, fb_dom_vtline_max_entry_end(coverStart, containStart)};
+#else
       return {coverStart, std::max(coverStart, containStart)};
+#endif
 
     case StyleTimelineRangeName::Exit:
       // Represents the range during which the principal box is exiting the view
       // progress visibility range.
       // * 0% is equivalent to 100% of the contain range.
       // * 100% is equivalent to 100% of the cover range.
+#ifdef MOZ_FIREBLOOD_GECKO
+      return {fb_dom_vtline_min_exit_start(coverEnd, containEnd), coverEnd};
+#else
       return {std::min(coverEnd, containEnd), coverEnd};
+#endif
 
     case StyleTimelineRangeName::EntryCrossing:
       // Represents the range during which the principal box crosses the end

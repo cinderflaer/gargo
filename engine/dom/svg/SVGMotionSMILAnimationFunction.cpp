@@ -280,6 +280,16 @@ nsresult SVGMotionSMILAnimationFunction::GenerateValuesForPathAndPoints(
   // If we're using "keyPoints" as our list of input distances, then we need
   // to de-normalize from the [0, 1] scale to the [0, totalPathLen] scale.
   double distanceMultiplier = aIsKeyPoints ? aPath->ComputeLength() : 1.0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_dom_svgmot_mult_finite(distanceMultiplier)) {
+    return NS_ERROR_FAILURE;
+  }
+  for (const auto& pointDistance : aPointDistances) {
+    double curDist = pointDistance * distanceMultiplier;
+    if (!fb_dom_svgmot_cur_dist_finite(curDist)) {
+      return NS_ERROR_FAILURE;
+    }
+#else
   if (!std::isfinite(distanceMultiplier)) {
     return NS_ERROR_FAILURE;
   }
@@ -288,6 +298,7 @@ nsresult SVGMotionSMILAnimationFunction::GenerateValuesForPathAndPoints(
     if (!std::isfinite(curDist)) {
       return NS_ERROR_FAILURE;
     }
+#endif
     if (!aResult.AppendElement(SVGMotionSMILType::ConstructSMILValue(
                                    aPath, curDist, mRotateType, mRotateAngle),
                                fallible)) {

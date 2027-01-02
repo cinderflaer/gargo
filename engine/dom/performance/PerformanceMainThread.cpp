@@ -784,7 +784,11 @@ void PerformanceMainThread::UpdateInteractionTelemetry(
   }
 
   mInteractionTelemetry.inpLongest =
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_dom_perf_max_inp_longest(mInteractionTelemetry.inpLongest, dur);
+#else
       std::max(mInteractionTelemetry.inpLongest, dur);
+#endif
 
   auto& durations = mInteractionTelemetry.interactionEventDurations;
   if (durations.Length() < kMaxInteractionDurations) {

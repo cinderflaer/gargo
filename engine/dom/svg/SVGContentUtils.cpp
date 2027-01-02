@@ -114,7 +114,11 @@ static DashState GetStrokeDashData(
     if (auto* shapeElement = SVGGeometryElement::FromNode(aElement)) {
       pathScale = shapeElement->GetPathLengthScale(
           SVGGeometryElement::PathLengthScaleUsageType::Stroking);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_svgcu_dash_scale_invalid(pathScale)) {
+#else
       if (pathScale <= 0 || !std::isfinite(pathScale)) {
+#endif
         return DashState::ContinuousStroke;
       }
     }
@@ -946,9 +950,13 @@ bool SVGContentUtils::ParseInteger(nsAString::const_iterator& aIter,
   } while (iter != aEnd && mozilla::IsAsciiDigit(*iter));
 
   aIter = iter;
+#ifdef MOZ_FIREBLOOD_GECKO
+  aValue = fb_dom_svgcu_clamp_i32_signed(fb_dom_svgcu_mul_sign(sign, value));
+#else
   aValue = int32_t(std::clamp(sign * value,
                               int64_t(std::numeric_limits<int32_t>::min()),
                               int64_t(std::numeric_limits<int32_t>::max())));
+#endif
   return true;
 }
 
