@@ -722,7 +722,11 @@ TaskController::TaskToRun TaskController::TakeThreadableTaskToRun(
       task = nextTask;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_task2_off_main_idle(static_cast<uint32_t>(task->GetKind()), static_cast<uint32_t>(Task::Kind::MainThreadOnly), task->mInProgress ? 1 : 0) != 0) {
+#else
     if (task->GetKind() != Task::Kind::MainThreadOnly && !task->mInProgress) {
+#endif
       TaskToRun taskToRun{task, rootTask->GetPriority()};
       mThreadableTasks.erase(task->mIterator);
       task->mIterator = mThreadableTasks.end();
@@ -772,7 +776,11 @@ void TaskController::ProcessPendingMTTask(bool aMayWait) {
 
     mMTTaskRunnableProcessedTask = ExecuteNextTaskOnlyMainThreadInternal(lock);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_task2_stop_mt_wait(mMTTaskRunnableProcessedTask ? 1 : 0, aMayWait ? 1 : 0) != 0) {
+#else
     if (mMTTaskRunnableProcessedTask || !aMayWait) {
+#endif
       break;
     }
 
@@ -906,7 +914,11 @@ bool TaskController::HasMainThreadPendingTasks() {
   });
 
   for (bool considerIdle : {false, true}) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_task2_skip_no_idle_mgr(considerIdle ? 1 : 0, mIdleTaskManager ? 1 : 0) != 0) {
+#else
     if (considerIdle && !mIdleTaskManager) {
+#endif
       continue;
     }
 
@@ -1158,7 +1170,11 @@ void CheckMemoryCleanupNeeded(nsITimer* aTimer, void* aClosure) {
       // if something else causes a MayPurgeAll (like
       // jemalloc_free_(excess)_dirty_pages or moz_set_max_dirty_page_modifier)
       // which can happen anytime.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_task2_purge_peek_marker(aTimer ? 1 : 0, sPurgeTaskQueued ? 1 : 0, sMemoryCleanupWantsLaterScheduled ? 1 : 0) != 0) {
+#else
       if (aTimer || sPurgeTaskQueued || sMemoryCleanupWantsLaterScheduled) {
+#endif
         PROFILER_MARKER("LazyPurgePeek", GCCC, MarkerTiming::InstantNow(),
                         LazyPurgePeekMarker,
                         ProfilerString8View::WrapNullTerminatedString(
@@ -1450,7 +1466,11 @@ bool TaskController::DoExecuteNextTaskOnlyMainThreadInternal(
          iter++) {
       Task* task = iter->get();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_task2_mgr_suspended(task->mTaskManager ? 1 : 0, (task->mTaskManager && task->mTaskManager->mCurrentSuspended) ? 1 : 0) != 0) {
+#else
       if (task->mTaskManager && task->mTaskManager->mCurrentSuspended) {
+#endif
         // Even though we may want to run some dependencies of this task, we
         // will run them at their own priority level and not the priority
         // level of their dependents.
@@ -1537,7 +1557,11 @@ bool TaskController::DoExecuteNextTaskOnlyMainThreadInternal(
       }
 
       // Task itself should keep manager alive.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_task2_erase_empty_mgr((manager && result) ? 1 : 0, (manager && result) ? static_cast<uint64_t>(manager->mTaskCount) : 1u) != 0) {
+#else
       if (manager && result && manager->mTaskCount == 0) {
+#endif
         mTaskManagers.erase(manager);
       }
 
@@ -1637,15 +1661,27 @@ void TaskController::MaybeInterruptTask(Task* aTask,
 
     // We could go through the steps above here and interrupt an off main
     // thread task in case it has a lower priority.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_task2_dep_off_main(static_cast<uint32_t>(finalDependency->GetKind()), static_cast<uint32_t>(Task::Kind::OffMainThreadOnly)) != 0) {
+#else
     if (finalDependency->GetKind() == Task::Kind::OffMainThreadOnly) {
+#endif
       return;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_task2_mt_prio_lower(static_cast<int32_t>(mCurrentTasksMT.top()->GetPriority()), static_cast<int32_t>(aTask->GetPriority())) != 0) {
+#else
     if (mCurrentTasksMT.top()->GetPriority() < aTask->GetPriority()) {
+#endif
       mCurrentTasksMT.top()->RequestInterrupt(aTask->GetPriority());
     }
   } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_task2_has_idle_threads(static_cast<uint64_t>(mIdleThreadCount)) != 0) {
+#else
     if (mIdleThreadCount != 0) {
+#endif
       DispatchThreadableTasks(aProofOfLock);
 
       // There was a free thread, no need to interrupt anything.

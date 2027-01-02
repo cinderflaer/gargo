@@ -1095,7 +1095,11 @@ bool nsXPCComponents_Constructor::InnerConstructor(JSContext* cx, unsigned argc,
       !JS_GetPropertyById(cx, callee, initializerProp, &initializer)) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpccm_either_not_obj(classIDv.isObject() ? 1 : 0, interfaceID.isObject() ? 1 : 0) != 0) {
+#else
   if (!classIDv.isObject() || !interfaceID.isObject()) {
+#endif
     XPCThrower::Throw(NS_ERROR_UNEXPECTED, cx);
     return false;
   }
@@ -1220,7 +1224,11 @@ nsresult nsXPCComponents_Constructor::CallOrConstruct(
   }
 
   RootedString ifaceName(cx);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpccm_has_iface_arg(static_cast<uint64_t>(args.length())) != 0) {
+#else
   if (args.length() >= 2) {
+#endif
     ifaceName = ToString(cx, args[1]);
   } else {
     ifaceName = JS_NewStringCopyZ(cx, "nsISupports");
@@ -1537,7 +1545,11 @@ nsXPCComponents_Utils::GetSandboxMetadata(HandleValue sandboxVal, JSContext* cx,
   RootedObject sandbox(cx, &sandboxVal.toObject());
   // We only care about sandboxes here, so CheckedUnwrapStatic is fine.
   sandbox = js::CheckedUnwrapStatic(sandbox);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpccm_not_sandbox_1(sandbox ? 1 : 0, (sandbox && xpc::IsSandbox(sandbox)) ? 1 : 0) != 0) {
+#else
   if (!sandbox || !xpc::IsSandbox(sandbox)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -1555,7 +1567,11 @@ nsXPCComponents_Utils::SetSandboxMetadata(HandleValue sandboxVal,
   RootedObject sandbox(cx, &sandboxVal.toObject());
   // We only care about sandboxes here, so CheckedUnwrapStatic is fine.
   sandbox = js::CheckedUnwrapStatic(sandbox);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpccm_not_sandbox_2(sandbox ? 1 : 0, (sandbox && xpc::IsSandbox(sandbox)) ? 1 : 0) != 0) {
+#else
   if (!sandbox || !xpc::IsSandbox(sandbox)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -1576,7 +1592,11 @@ nsXPCComponents_Utils::SetSandboxLocaleOverride(HandleValue sandboxVal,
   RootedObject sandbox(cx, &sandboxVal.toObject());
   // We only care about sandboxes here, so CheckedUnwrapStatic is fine.
   sandbox = js::CheckedUnwrapStatic(sandbox);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpccm_not_sandbox_3(sandbox ? 1 : 0, (sandbox && xpc::IsSandbox(sandbox)) ? 1 : 0) != 0) {
+#else
   if (!sandbox || !xpc::IsSandbox(sandbox)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -1597,7 +1617,11 @@ nsXPCComponents_Utils::SetSandboxTimezoneOverride(HandleValue sandboxVal,
   RootedObject sandbox(cx, &sandboxVal.toObject());
   // We only care about sandboxes here, so CheckedUnwrapStatic is fine.
   sandbox = js::CheckedUnwrapStatic(sandbox);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpccm_not_sandbox_4(sandbox ? 1 : 0, (sandbox && xpc::IsSandbox(sandbox)) ? 1 : 0) != 0) {
+#else
   if (!sandbox || !xpc::IsSandbox(sandbox)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -1843,7 +1867,11 @@ nsXPCComponents_Utils::CallFunctionWithAsyncStack(HandleValue function,
                                                   MutableHandleValue retval) {
   nsresult rv;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpccm_missing_stack_or_cause(stack ? 1 : 0, asyncCause.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (!stack || asyncCause.IsEmpty()) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -2320,7 +2348,11 @@ bool xpc::CloneInto(JSContext* aCx, HandleValue aValue, HandleValue aScope,
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpccm_bad_opts_arg(aOptions.isUndefined() ? 1 : 0, aOptions.isObject() ? 1 : 0) != 0) {
+#else
   if (!aOptions.isUndefined() && !aOptions.isObject()) {
+#endif
     JS_ReportErrorASCII(aCx, "Invalid argument");
     return false;
   }

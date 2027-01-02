@@ -119,7 +119,11 @@ static bool XPC_WN_Shared_toPrimitive(JSContext* cx, unsigned argc, Value* vp) {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wnjo_hint_is_number(static_cast<uint32_t>(hint), static_cast<uint32_t>(JSTYPE_NUMBER)) != 0) {
+#else
   if (hint == JSTYPE_NUMBER) {
+#endif
     args.rval().set(NaNValue());
     return true;
   }
@@ -129,7 +133,11 @@ static bool XPC_WN_Shared_toPrimitive(JSContext* cx, unsigned argc, Value* vp) {
   ccx.SetArgsAndResultPtr(0, nullptr, args.rval().address());
 
   XPCNativeMember* member = ccx.GetMember();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wnjo_member_is_method(member ? 1 : 0, (member && member->IsMethod()) ? 1 : 0) != 0) {
+#else
   if (member && member->IsMethod()) {
+#endif
     if (!XPCWrappedNative::CallMethod(ccx)) {
       return false;
     }
@@ -893,7 +901,11 @@ bool XPC_WN_Helper_Resolve(JSContext* cx, HandleObject obj, HandleId id,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wnjo_scr_want_resolve(scr ? 1 : 0, (scr && scr->WantResolve()) ? 1 : 0) != 0) {
+#else
   if (scr && scr->WantResolve()) {
+#endif
     mozilla::Maybe<AutoSetResolvingWrapper> asrw;
     if (scr->AllowPropModsDuringResolve()) {
       asrw.emplace(ccx, wrapper);
@@ -945,7 +957,11 @@ bool XPC_WN_NewEnumerate(JSContext* cx, HandleObject obj,
   THROW_AND_RETURN_IF_BAD_WRAPPER(cx, wrapper);
 
   nsCOMPtr<nsIXPCScriptable> scr = wrapper->GetScriptable();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wnjo_no_new_enum(scr ? 1 : 0, (scr && scr->WantNewEnumerate()) ? 1 : 0) != 0) {
+#else
   if (!scr || !scr->WantNewEnumerate()) {
+#endif
     return Throw(NS_ERROR_XPC_BAD_OP_ON_WN_PROTO, cx);
   }
 
@@ -1065,7 +1081,11 @@ bool XPC_WN_GetterSetter(JSContext* cx, unsigned argc, Value* vp) {
     return Throw(NS_ERROR_XPC_CANT_GET_METHOD_INFO, cx);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wnjo_writable_attr_call(static_cast<uint64_t>(args.length()), (args.length() != 0 && member->IsWritableAttribute()) ? 1 : 0) != 0) {
+#else
   if (args.length() != 0 && member->IsWritableAttribute()) {
+#endif
     ccx.SetCallInfo(iface, member, true);
     bool retval = XPCWrappedNative::SetAttribute(ccx);
     if (retval) {

@@ -882,7 +882,11 @@ bool SandboxProxyHandler::getPropertyDescriptorImpl(
   if (desc.hasSetter() && !WrapAccessorFunction(cx, desc.setter(), proxy)) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sbox3_desc_val_is_obj(desc.hasValue() ? 1 : 0, (desc.hasValue() && desc.value().isObject()) ? 1 : 0) != 0) {
+#else
   if (desc.hasValue() && desc.value().isObject()) {
+#endif
     RootedObject val(cx, &desc.value().toObject());
     if (JS::IsCallable(val) &&
         // Don't wrap DOM constructors: they don't care about the "this"
@@ -1432,7 +1436,11 @@ nsresult xpc::CreateSandboxObject(JSContext* cx, MutableHandleValue vp,
     nsGlobalWindowInner* window =
         WindowOrNull(js::UncheckedUnwrap(obj->GetGlobalJSObject(), false));
     // If we have a secure context window inherit from it's parent
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_sbox3_win_secure_ctx(window ? 1 : 0, (window && window->IsSecureContext()) ? 1 : 0) != 0) {
+#else
     if (window && window->IsSecureContext()) {
+#endif
       options.forceSecureContext = true;
     }
   }
@@ -1649,7 +1657,11 @@ nsresult xpc::CreateSandboxObject(JSContext* cx, MutableHandleValue vp,
     }
 
     bool allowComponents = principal->IsSystemPrincipal();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_sbox3_want_and_allow_comp(options.wantComponents ? 1 : 0, allowComponents ? 1 : 0) != 0) {
+#else
     if (options.wantComponents && allowComponents) {
+#endif
       if (!ObjectScope(sandbox)->AttachComponentsObject(cx)) {
         return NS_ERROR_XPC_UNEXPECTED;
       }
@@ -2087,7 +2099,11 @@ bool OptionsBase::ParseOptionalString(const char* name, Maybe<nsString>& prop) {
   bool ok = ParseValue(name, &value, &found);
   NS_ENSURE_TRUE(ok, false);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sbox3_not_found_or_undef(found ? 1 : 0, value.isUndefined() ? 1 : 0) != 0) {
+#else
   if (!found || value.isUndefined()) {
+#endif
     return true;
   }
 
@@ -2208,7 +2224,11 @@ bool SandboxOptions::Parse() {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sbox3_fresh_and_same_zone(freshZone ? 1 : 0, sameZoneAs ? 1 : 0) != 0) {
+#else
   if (freshZone && sameZoneAs) {
+#endif
     JS_ReportErrorASCII(mCx, "Cannot use both sameZoneAs and freshZone");
     return false;
   }
@@ -2267,7 +2287,11 @@ nsresult nsXPCComponents_utils_Sandbox::CallOrConstruct(
   nsresult rv;
   bool ok = false;
   bool calledWithOptions = args.length() > 1;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sbox3_opts_not_object(calledWithOptions ? 1 : 0, (calledWithOptions && args[1].isObject()) ? 1 : 0) != 0) {
+#else
   if (calledWithOptions && !args[1].isObject()) {
+#endif
     return ThrowAndFail(NS_ERROR_INVALID_ARG, cx, _retval);
   }
 

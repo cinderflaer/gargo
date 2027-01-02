@@ -96,7 +96,11 @@ NS_IMPL_CYCLE_COLLECTION_TRAVERSE_BEGIN_INTERNAL(XPCWrappedNative)
 NS_IMPL_CYCLE_COLLECTION_TRAVERSE_END
 
 void XPCWrappedNative::Suspect(nsCycleCollectionNoteRootCallback& cb) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcwn5_invalid_or_expired(IsValid() ? 1 : 0, (IsValid() && IsWrapperExpired()) ? 1 : 0) != 0) {
+#else
   if (!IsValid() || IsWrapperExpired()) {
+#endif
     return;
   }
 
@@ -109,7 +113,11 @@ void XPCWrappedNative::Suspect(nsCycleCollectionNoteRootCallback& cb) {
   // keeps alive other C++ things. This is safe because if the reflector
   // had died the reference from the XPCWN to it would have been cleared.
   JSObject* obj = GetFlatJSObjectPreserveColor();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcwn5_gray_or_all_traces(JS::ObjectIsMarkedGray(obj) ? 1 : 0, (!JS::ObjectIsMarkedGray(obj) && cb.WantAllTraces()) ? 1 : 0) != 0) {
+#else
   if (JS::ObjectIsMarkedGray(obj) || cb.WantAllTraces()) {
+#endif
     cb.NoteJSRoot(obj);
   }
 }
@@ -497,7 +505,11 @@ static nsresult FinishCreate(JSContext* cx, XPCWrappedNativeScope* Scope,
                "This object has a cached wrapper that's different from "
                "the JSObject held by its native wrapper?");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcwn5_cache_no_wrapper(cache ? 1 : 0, (cache && cache->GetWrapperPreserveColor()) ? 1 : 0) != 0) {
+#else
     if (cache && !cache->GetWrapperPreserveColor()) {
+#endif
       cache->SetWrapper(flat);
     }
   }
@@ -550,7 +562,11 @@ void XPCWrappedNative::Destroy() {
 
   if (mIdentity) {
     XPCJSRuntime* rt = GetRuntime();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcwn5_rt_finalizing(rt ? 1 : 0, (rt && rt->GetDoingFinalization()) ? 1 : 0) != 0) {
+#else
     if (rt && rt->GetDoingFinalization()) {
+#endif
       DeferredFinalize(mIdentity.forget().take());
     } else {
       mIdentity = nullptr;
@@ -898,7 +914,11 @@ XPCWrappedNativeTearOff* XPCWrappedNative::FindTearOff(
 #else
     if (to->GetInterface() == aInterface) {
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcwn5_need_tearoff_obj(needJSObject ? 1 : 0, (needJSObject && to->GetJSObjectPreserveColor()) ? 1 : 0) != 0) {
+#else
       if (needJSObject && !to->GetJSObjectPreserveColor()) {
+#endif
         AutoMarkingWrappedNativeTearOffPtr tearoff(cx, to);
         bool ok = InitTearOffJSObject(cx, to);
         // During shutdown, we don't sweep tearoffs.  So make sure
@@ -916,7 +936,11 @@ XPCWrappedNativeTearOff* XPCWrappedNative::FindTearOff(
       }
       return to;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcwn5_take_first_avail(firstAvailable ? 1 : 0, (!firstAvailable && to->IsAvailable()) ? 1 : 0) != 0) {
+#else
     if (!firstAvailable && to->IsAvailable()) {
+#endif
       firstAvailable = to;
     }
   }
@@ -1281,7 +1305,11 @@ bool CallMethodHelper::GetArraySizeFromParam(const nsXPTType& type,
   // |maybeArray|, and give ourselves the chance to infer the length. Once we
   // have it, we stick it in the right slot so that we can find it again when
   // cleaning up the params. from the array.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcwn5_optional_arr_arg(static_cast<uint64_t>(argnum), static_cast<uint64_t>(mArgc), maybeArray.isObject() ? 1 : 0) != 0) {
+#else
   if (argnum >= mArgc && maybeArray.isObject()) {
+#endif
     MOZ_ASSERT(mMethodInfo->Param(argnum).IsOptional());
     RootedObject arrayOrNull(mCallContext, &maybeArray.toObject());
 
@@ -1360,7 +1388,11 @@ bool CallMethodHelper::GetOutParamSource(uint8_t paramIndex,
   const nsXPTParamInfo& paramInfo = mMethodInfo->Param(paramIndex);
   bool isRetval = &paramInfo == mMethodInfo->GetRetval();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcwn5_out_not_retval(paramInfo.IsOut() ? 1 : 0, isRetval ? 1 : 0) != 0) {
+#else
   if (paramInfo.IsOut() && !isRetval) {
+#endif
     MOZ_ASSERT(paramIndex < mArgc || paramInfo.IsOptional(),
                "Expected either enough arguments or an optional argument");
     Value arg = paramIndex < mArgc ? mArgv[paramIndex] : JS::NullValue();
@@ -1790,7 +1822,11 @@ void CallMethodHelper::trace(JSTracer* aTrc) {
   // We need to note each of our initialized parameters which contain jsvals.
   for (nsXPTCVariant& param : mDispatchParams) {
     // We only need to trace parameters which have an innermost JSVAL.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcwn5_tag_not_jsval(static_cast<uint32_t>(param.type.InnermostType().Tag()), static_cast<uint32_t>(nsXPTType::T_JSVAL)) != 0) {
+#else
     if (param.type.InnermostType().Tag() != nsXPTType::T_JSVAL) {
+#endif
       continue;
     }
 
@@ -1953,7 +1989,11 @@ char* XPCWrappedNative::ToString(
 
 #ifdef XPC_CHECK_CLASSINFO_CLAIMS
 static void DEBUG_CheckClassInfoClaims(XPCWrappedNative* wrapper) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcwn5_no_wrap_or_ci(wrapper ? 1 : 0, (wrapper && wrapper->GetClassInfo()) ? 1 : 0) != 0) {
+#else
   if (!wrapper || !wrapper->GetClassInfo()) {
+#endif
     return;
   }
 

@@ -38022,6 +38022,59 @@ int32_t fb_mod_appw3_has_persist_h(int32_t idx);
 int32_t fb_mod_appw3_has_persist_sm(int32_t idx);
 int32_t fb_mod_appw3_has_persist_attr(int32_t idx);
 
+
+/* MILESTONE Wave 102: +50 zero-alloc O(1) fb_mod_* exports (1751 -> 1801) */
+int32_t fb_mod_xpccm_either_not_obj(int32_t cid_obj, int32_t iid_obj);
+int32_t fb_mod_xpccm_has_iface_arg(uint64_t len);
+int32_t fb_mod_xpccm_not_sandbox_1(int32_t has_sb, int32_t is_sb);
+int32_t fb_mod_xpccm_not_sandbox_2(int32_t has_sb, int32_t is_sb);
+int32_t fb_mod_xpccm_not_sandbox_3(int32_t has_sb, int32_t is_sb);
+int32_t fb_mod_xpccm_not_sandbox_4(int32_t has_sb, int32_t is_sb);
+int32_t fb_mod_xpccm_missing_stack_or_cause(int32_t has_stack, int32_t cause_empty);
+int32_t fb_mod_xpccm_bad_opts_arg(int32_t is_undef, int32_t is_obj);
+int32_t fb_mod_xpcwn5_invalid_or_expired(int32_t is_valid, int32_t is_expired);
+int32_t fb_mod_xpcwn5_gray_or_all_traces(int32_t is_gray, int32_t want_all);
+int32_t fb_mod_xpcwn5_cache_no_wrapper(int32_t has_cache, int32_t has_wrap);
+int32_t fb_mod_xpcwn5_rt_finalizing(int32_t has_rt, int32_t finalizing);
+int32_t fb_mod_xpcwn5_need_tearoff_obj(int32_t need_obj, int32_t has_obj);
+int32_t fb_mod_xpcwn5_take_first_avail(int32_t has_first, int32_t is_avail);
+int32_t fb_mod_xpcwn5_optional_arr_arg(uint64_t argnum, uint64_t argc, int32_t is_obj);
+int32_t fb_mod_xpcwn5_out_not_retval(int32_t is_out, int32_t is_retval);
+int32_t fb_mod_xpcwn5_tag_not_jsval(uint32_t tag, uint32_t jsval_tag);
+int32_t fb_mod_xpcwn5_no_wrap_or_ci(int32_t has_wrap, int32_t has_ci);
+int32_t fb_mod_xpcs4_no_loc_has_cwd(int32_t has_loc, int32_t has_cwd);
+int32_t fb_mod_xpcs4_arg1_obj_not_fn(int32_t is_obj, int32_t is_fn);
+int32_t fb_mod_xpcs4_arg0_not_fn(int32_t is_obj, int32_t is_fn);
+int32_t fb_mod_xpcs4_bad_pos_int_arg(int32_t len_ne1, int32_t not_int32, int32_t val);
+int32_t fb_mod_xpcs4_not_erange(int32_t err_val, int32_t erange_val);
+int32_t fb_mod_xpcs4_argc_lt3_a(int32_t argc);
+int32_t fb_mod_xpcs4_argc_lt3_b(int32_t argc);
+int32_t fb_mod_wnjo_hint_is_number(uint32_t hint, uint32_t num_hint);
+int32_t fb_mod_wnjo_member_is_method(int32_t has_member, int32_t is_method);
+int32_t fb_mod_wnjo_scr_want_resolve(int32_t has_scr, int32_t wants);
+int32_t fb_mod_wnjo_no_new_enum(int32_t has_scr, int32_t wants);
+int32_t fb_mod_wnjo_writable_attr_call(uint64_t len, int32_t is_writable);
+int32_t fb_mod_task2_off_main_idle(uint32_t kind, uint32_t mt_kind, int32_t in_prog);
+int32_t fb_mod_task2_stop_mt_wait(int32_t processed, int32_t may_wait);
+int32_t fb_mod_task2_skip_no_idle_mgr(int32_t consider_idle, int32_t has_mgr);
+int32_t fb_mod_task2_purge_peek_marker(int32_t has_timer, int32_t purge_q, int32_t mem_later);
+int32_t fb_mod_task2_mgr_suspended(int32_t has_mgr, int32_t suspended);
+int32_t fb_mod_task2_erase_empty_mgr(int32_t has_mgr_and_res, uint64_t task_count);
+int32_t fb_mod_task2_dep_off_main(uint32_t kind, uint32_t omt_kind);
+int32_t fb_mod_task2_mt_prio_lower(int32_t cur_prio, int32_t new_prio);
+int32_t fb_mod_task2_has_idle_threads(uint64_t count);
+int32_t fb_mod_perm10_strip_pb(int32_t force_strip, int32_t isolate_pb);
+int32_t fb_mod_perm10_strip_uc(int32_t force_strip, int32_t isolate_uc);
+int32_t fb_mod_perm10_failed_or_no_uri(int32_t failed, int32_t has_uri);
+int32_t fb_mod_perm10_is_sys_principal(int32_t has_bp, int32_t is_sys);
+int32_t fb_mod_perm10_is_expanded_prin(int32_t has_bp, int32_t is_exp);
+int32_t fb_mod_sbox3_desc_val_is_obj(int32_t has_val, int32_t is_obj);
+int32_t fb_mod_sbox3_win_secure_ctx(int32_t has_win, int32_t is_sec);
+int32_t fb_mod_sbox3_want_and_allow_comp(int32_t want, int32_t allow);
+int32_t fb_mod_sbox3_not_found_or_undef(int32_t found, int32_t is_undef);
+int32_t fb_mod_sbox3_fresh_and_same_zone(int32_t fresh, int32_t same);
+int32_t fb_mod_sbox3_opts_not_object(int32_t called, int32_t is_obj);
+
 #ifdef __cplusplus
 }
 #endif

@@ -180,7 +180,11 @@ static bool GetLocationProperty(JSContext* cx, unsigned argc, Value* vp) {
     nsCOMPtr<nsIFile> location;
     (void)NS_NewLocalFile(filenameString, getter_AddRefs(location));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcs4_no_loc_has_cwd(location ? 1 : 0, gWorkingDirectory ? 1 : 0) != 0) {
+#else
     if (!location && gWorkingDirectory) {
+#endif
       // could be a relative path, try appending it to the cwd
       // and then normalize
       nsAutoString absolutePath(*gWorkingDirectory);
@@ -490,7 +494,11 @@ static bool SendCommand(JSContext* cx, unsigned argc, Value* vp) {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcs4_arg1_obj_not_fn(args.get(1).isObject() ? 1 : 0, (args.get(1).isObject() && JS_ObjectIsFunction(&args[1].toObject())) ? 1 : 0) != 0) {
+#else
   if (args.get(1).isObject() && !JS_ObjectIsFunction(&args[1].toObject())) {
+#endif
     JS_ReportErrorASCII(cx, "Could not convert argument 2 to function!");
     return false;
   }
@@ -581,7 +589,11 @@ static bool SetInterruptCallback(JSContext* cx, unsigned argc, Value* vp) {
   }
 
   // Otherwise, we should have a function object.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcs4_arg0_not_fn(args[0].isObject() ? 1 : 0, (args[0].isObject() && js::IsFunctionObject(&args[0].toObject())) ? 1 : 0) != 0) {
+#else
   if (!args[0].isObject() || !js::IsFunctionObject(&args[0].toObject())) {
+#endif
     JS_ReportErrorASCII(cx, "Argument must be a function");
     return false;
   }
@@ -594,7 +606,11 @@ static bool SetInterruptCallback(JSContext* cx, unsigned argc, Value* vp) {
 static bool SimulateNoScriptActivity(JSContext* cx, unsigned argc, Value* vp) {
   // Sanity-check args.
   JS::CallArgs args = JS::CallArgsFromVp(argc, vp);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcs4_bad_pos_int_arg((args.length() != 1) ? 1 : 0, (args.length() == 1 && !args[0].isInt32()) ? 1 : 0, (args.length() == 1 && args[0].isInt32()) ? args[0].toInt32() : 0) != 0) {
+#else
   if (args.length() != 1 || !args[0].isInt32() || args[0].toInt32() < 0) {
+#endif
     JS_ReportErrorASCII(cx, "Expected a positive integer argument");
     return false;
   }
@@ -1096,7 +1112,11 @@ static bool GetCurrentWorkingDirectory(nsAString& workingDirectory) {
     cwd.SetLength(bufsize);
     result = getcwd(cwd.BeginWriting(), cwd.Length());
     if (!result) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcs4_not_erange(errno, ERANGE) != 0) {
+#else
       if (errno != ERANGE) {
+#endif
         return false;
       }
       // need to make the buffer bigger
@@ -1273,7 +1293,11 @@ int XRE_XPCShellMain(int argc, char** argv, char** envp,
 #else
     if (argc > 1 && !strcmp(argv[1], "-a")) {
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcs4_argc_lt3_a(argc) != 0) {
+#else
       if (argc < 3) {
+#endif
         return usage();
       }
 
@@ -1299,7 +1323,11 @@ int XRE_XPCShellMain(int argc, char** argv, char** envp,
 #else
     while (argc > 1 && !strcmp(argv[1], "-r")) {
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcs4_argc_lt3_b(argc) != 0) {
+#else
       if (argc < 3) {
+#endif
         return usage();
       }
 

@@ -275,11 +275,19 @@ bool IsExpirablePermission(const nsACString& aType,
 static uint32_t GetOriginAttributesStripFlags(bool aForceStrip) {
   uint32_t flags = 0;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_perm10_strip_pb(aForceStrip ? 1 : 0, (!aForceStrip && StaticPrefs::permissions_isolateBy_privateBrowsing()) ? 1 : 0) != 0) {
+#else
   if (aForceStrip || !StaticPrefs::permissions_isolateBy_privateBrowsing()) {
+#endif
     flags |= OriginAttributes::STRIP_PRIVATE_BROWSING_ID;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_perm10_strip_uc(aForceStrip ? 1 : 0, (!aForceStrip && StaticPrefs::permissions_isolateBy_userContext()) ? 1 : 0) != 0) {
+#else
   if (aForceStrip || !StaticPrefs::permissions_isolateBy_userContext()) {
+#endif
     flags |= OriginAttributes::STRIP_USER_CONTEXT_ID;
   }
 
@@ -474,7 +482,11 @@ already_AddRefed<nsIURI> GetNextSubDomainURI(nsIURI* aURI) {
 
   nsCOMPtr<nsIURI> uri;
   rv = NS_MutateURI(aURI).SetHost(domain).Finalize(uri);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_perm10_failed_or_no_uri(NS_FAILED(rv) ? 1 : 0, uri ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || !uri) {
+#endif
     return nullptr;
   }
 
@@ -5013,7 +5025,11 @@ PermissionManager::CommonPrepareToTestPermission(
     bool aDefaultPermissionIsValid, bool aExactHostMatch,
     bool aIncludingSession) {
   auto* basePrin = BasePrincipal::Cast(aPrincipal);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_perm10_is_sys_principal(basePrin ? 1 : 0, (basePrin && basePrin->IsSystemPrincipal()) ? 1 : 0) != 0) {
+#else
   if (basePrin && basePrin->IsSystemPrincipal()) {
+#endif
     *aPermission = ALLOW_ACTION;
     return AsVariant(NS_OK);
   }
@@ -5043,7 +5059,11 @@ PermissionManager::CommonPrepareToTestPermission(
 
   // For expanded principals, we want to iterate over the allowlist and see
   // if the permission is granted for any of them.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_perm10_is_expanded_prin(basePrin ? 1 : 0, (basePrin && basePrin->Is<ExpandedPrincipal>()) ? 1 : 0) != 0) {
+#else
   if (basePrin && basePrin->Is<ExpandedPrincipal>()) {
+#endif
     auto* ep = basePrin->As<ExpandedPrincipal>();
     for (const auto& prin : ep->AllowList()) {
       uint32_t perm;
