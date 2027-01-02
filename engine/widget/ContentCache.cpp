@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "ContentCache.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include <utility>
 
@@ -2101,6 +2104,16 @@ LayoutDeviceIntRect ContentCache::TextRectArray::GetUnionRectAsFarAsPossible(
       (!aRoundToExistingOffset && !IsOverlappingWith(aOffset, aLength))) {
     return rect;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t startOffset = 0;
+  uint32_t endOffset = 0;
+  if (!fb_widget_content_cache_clamp_range(
+          aOffset, aLength, mStart, EndOffset(),
+          aRoundToExistingOffset ? 1u : 0u, &startOffset, &endOffset)) {
+    NS_WARNING("clamped ContentCache range is inverted");
+    return rect;
+  }
+#else
   uint32_t startOffset = std::max(aOffset, mStart);
   if (aRoundToExistingOffset && startOffset >= EndOffset()) {
     startOffset = EndOffset() - 1;
@@ -2112,6 +2125,7 @@ LayoutDeviceIntRect ContentCache::TextRectArray::GetUnionRectAsFarAsPossible(
   if (NS_WARN_IF(endOffset < startOffset)) {
     return rect;
   }
+#endif
   for (uint32_t i = 0; i < endOffset - startOffset; i++) {
     rect = rect.Union(mRects[startOffset - mStart + i]);
   }

@@ -4,6 +4,9 @@
 
 // for strtod()
 #include "nsLookAndFeel.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include <cairo-gobject.h>
 #include <dlfcn.h>
@@ -193,17 +196,31 @@ bool nsLookAndFeel::RecomputeDBusAppearanceSetting(const nsACString& aKey,
                                                    GVariant* aValue) {
   LOGLNF("RecomputeDBusAppearanceSetting(%s, %s)",
          PromiseFlatCString(aKey).get(), GVariantToString(aValue).get());
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t keyKind = fb_widget_gtk_dbus_setting_key(
+      reinterpret_cast<const uint8_t*>(aKey.BeginReading()), aKey.Length());
+  if (keyKind == 1) {
+#else
   if (aKey.EqualsLiteral("contrast")) {
+#endif
     const bool old = mDBusSettings.mPrefersContrast;
     mDBusSettings.mPrefersContrast = g_variant_get_uint32(aValue) == 1;
     return mDBusSettings.mPrefersContrast != old;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (keyKind == 2) {
+#else
   if (aKey.EqualsLiteral("reduced-motion")) {
+#endif
     const bool old = mDBusSettings.mPrefersReducedMotion;
     mDBusSettings.mPrefersReducedMotion = g_variant_get_uint32(aValue) == 1;
     return mDBusSettings.mPrefersReducedMotion != old;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (keyKind == 3) {
+#else
   if (aKey.EqualsLiteral("color-scheme")) {
+#endif
     const auto old = mDBusSettings.mColorScheme;
     mDBusSettings.mColorScheme = [&] {
       switch (g_variant_get_uint32(aValue)) {
@@ -220,7 +237,11 @@ bool nsLookAndFeel::RecomputeDBusAppearanceSetting(const nsACString& aKey,
     }();
     return mDBusSettings.mColorScheme != old;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (keyKind == 4) {
+#else
   if (aKey.EqualsLiteral("accent-color")) {
+#endif
     auto old = mDBusSettings.mAccentColor;
     mDBusSettings.mAccentColor.mBg = mDBusSettings.mAccentColor.mFg =
         NS_TRANSPARENT;
@@ -1850,6 +1871,23 @@ HeaderBarButtonLayout GetGtkHeaderBarButtonLayout() {
       if (activeButtons == result.mButtons.size()) {
         break;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      switch (fb_widget_gtk_csd_button_kind(
+          reinterpret_cast<const uint8_t*>(button.BeginReading()),
+          button.Length())) {
+        case 1:
+          result.mButtons[activeButtons++] = Type::Close;
+          break;
+        case 2:
+          result.mButtons[activeButtons++] = Type::Minimize;
+          break;
+        case 3:
+          result.mButtons[activeButtons++] = Type::Maximize;
+          break;
+        default:
+          break;
+      }
+#else
       if (button.EqualsLiteral("close")) {
         result.mButtons[activeButtons++] = Type::Close;
       } else if (button.EqualsLiteral("minimize")) {
@@ -1857,6 +1895,7 @@ HeaderBarButtonLayout GetGtkHeaderBarButtonLayout() {
       } else if (button.EqualsLiteral("maximize")) {
         result.mButtons[activeButtons++] = Type::Maximize;
       }
+#endif
     }
   }
 
@@ -1890,9 +1929,14 @@ void nsLookAndFeel::InitializeGlobalSettings() {
 
   if (mCaretBlinkTime) {
     // blink_time * 2 because blink count is a full blink cycle.
+#ifdef MOZ_FIREBLOOD_GECKO
+    mCaretBlinkCount =
+        fb_widget_gtk_caret_blink_count(blink_time, blink_timeout);
+#else
     mCaretBlinkCount =
         std::max(1, int32_t(std::ceil(float(blink_timeout * 1000) /
                                       (float(blink_time) * 2.0f))));
+#endif
   } else {
     mCaretBlinkCount = -1;
   }

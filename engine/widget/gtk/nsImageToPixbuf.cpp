@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsImageToPixbuf.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include <gdk-pixbuf/gdk-pixbuf.h>
 
@@ -18,9 +21,13 @@ using mozilla::gfx::DataSourceSurface;
 using mozilla::gfx::SurfaceFormat;
 
 inline unsigned char unpremultiply(unsigned char color, unsigned char alpha) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_unpremultiply_u8(color, alpha);
+#else
   if (alpha == 0) return 0;
   // plus alpha/2 to round instead of truncate
   return (color * 255 + alpha / 2) / alpha;
+#endif
 }
 
 already_AddRefed<GdkPixbuf> nsImageToPixbuf::ImageToPixbuf(
@@ -118,6 +125,26 @@ already_AddRefed<GdkPixbuf> nsImageToPixbuf::SourceSurfaceToPixbuf(
 
   // Clamp the copy to the source size and clear any remaining pixels.
   const mozilla::gfx::IntSize srcSize = dataSurface->GetSize();
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t copyWidth = 0;
+  int32_t copyHeight = 0;
+  uint8_t needsClear = 0;
+  fb_widget_pixbuf_copy_dims(aWidth, aHeight, srcSize.width, srcSize.height,
+                             &copyWidth, &copyHeight, &needsClear);
+  if (needsClear) {
+    gdk_pixbuf_fill(pixbuf, 0);
+  }
+  const uint8_t isPremul = format == SurfaceFormat::B8G8R8A8 ? 1u : 0u;
+  if (copyWidth > 0) {
+    for (int32_t row = 0; row < copyHeight; ++row) {
+      const uint32_t* srcRow =
+          reinterpret_cast<const uint32_t*>(srcData + row * srcStride);
+      uint8_t* dstRow = destPixels + row * destStride;
+      fb_widget_bgra_row_to_rgba_u8(srcRow, dstRow,
+                                    static_cast<uint32_t>(copyWidth), isPremul);
+    }
+  }
+#else
   const int32_t copyWidth = std::min(aWidth, srcSize.width);
   const int32_t copyHeight = std::min(aHeight, srcSize.height);
   if (copyWidth < aWidth || copyHeight < aHeight) {
@@ -155,6 +182,7 @@ already_AddRefed<GdkPixbuf> nsImageToPixbuf::SourceSurfaceToPixbuf(
       }
     }
   }
+#endif
 
   dataSurface->Unmap();
 

@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "Theme.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include <utility>
 
@@ -1307,8 +1310,12 @@ void Theme::PaintAutoStyleOutline(nsIFrame* aFrame,
     // The goal of this code is getting a 0px inner radius, but 2px outer
     // radius.
     const auto twoPixels = 2 * AppUnitsPerCSSPixel();
+#ifdef MOZ_FIREBLOOD_GECKO
+    const nscoord radius = fb_widget_theme_outline_radius(cssOffset, twoPixels);
+#else
     const nscoord radius =
         cssOffset >= 0 ? twoPixels : std::max(twoPixels + cssOffset, 0);
+#endif
     auto twoDevPixels = CSSCoord(2) * aDpiRatio;
     rect.Inflate(devOffset + twoDevPixels);
     devOffset = -twoDevPixels;

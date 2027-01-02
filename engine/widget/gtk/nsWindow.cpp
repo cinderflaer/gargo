@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsWindow.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #ifdef MOZ_X11
 #  include "nsWindowX11.h"
 #endif
@@ -1207,7 +1210,13 @@ bool nsWindow::WorkspaceManagementDisabled() {
   }
 
   const auto& desktop = GetDesktopEnvironmentIdentifier();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_gtk_wm_is_tiling(
+             reinterpret_cast<const uint8_t*>(desktop.BeginReading()),
+             desktop.Length()) != 0;
+#else
   return desktop.EqualsLiteral("bspwm") || desktop.EqualsLiteral("i3");
+#endif
 }
 
 void nsWindow::SetUserTimeAndStartupTokenForActivatedWindow() {
@@ -1629,9 +1638,14 @@ static GdkCursor* GetCursorForImage(const nsIWidget::Cursor& aCursor,
   // factor and then tell gtk to scale it down. We ensure to scale at least to
   // the GDK scale factor, so that cursors aren't downsized in HiDPI on wayland,
   // see bug 1707533.
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t gtkScale = fb_widget_gtk_scale_factor(
+      aWidgetScaleFactor, aCursor.mResolution.mX, aCursor.mResolution.mY);
+#else
   int32_t gtkScale = std::max(
       aWidgetScaleFactor, int32_t(std::ceil(std::max(aCursor.mResolution.mX,
                                                      aCursor.mResolution.mY))));
+#endif
 
   // Reject cursors greater than 128 pixels in some direction, to prevent
   // spoofing.
@@ -1904,8 +1918,14 @@ void nsWindow::CaptureRollupEvents(bool aDoCapture) {
     // We don't do it for most common desktops, if only because it causes X11
     // crashes like bug 1607713.
     const auto& desktop = GetDesktopEnvironmentIdentifier();
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_gtk_wm_needs_pointer_grab(
+               reinterpret_cast<const uint8_t*>(desktop.BeginReading()),
+               desktop.Length()) != 0;
+#else
     return desktop.EqualsLiteral("twm") || desktop.EqualsLiteral("sawfish") ||
            StringBeginsWith(desktop, "fvwm"_ns);
+#endif
   }();
 
   const bool grabPointer = [] {
@@ -6852,7 +6872,14 @@ GdkRectangle nsWindow::DevicePixelsToGdkRectRoundIn(
   int y = ceil(aRect.y / scale);
   int right = floor((aRect.x + aRect.width) / scale);
   int bottom = floor((aRect.y + aRect.height) / scale);
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t w = 0;
+  int32_t h = 0;
+  fb_widget_gtk_clamp_rect_wh(x, y, right, bottom, &w, &h);
+  return {x, y, w, h};
+#else
   return {x, y, std::max(right - x, 0), std::max(bottom - y, 0)};
+#endif
 }
 
 LayoutDeviceIntPoint nsWindow::GdkEventCoordsToDevicePixels(gdouble aX,

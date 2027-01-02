@@ -12844,6 +12844,70 @@ uint32_t fb_widget_idle_daily_trigger_wait(
     int32_t now_sec,
     int32_t seconds_since_last);
 
+/* Wave 11: GTK ImageToPixbuf/LookAndFeel/nsWindow, ContentCache, Theme (Pure Blood) */
+uint8_t fb_widget_unpremultiply_u8(uint8_t color, uint8_t alpha);
+
+uint8_t fb_widget_pixbuf_copy_dims(
+    int32_t width,
+    int32_t height,
+    int32_t src_width,
+    int32_t src_height,
+    int32_t *out_cw,
+    int32_t *out_ch,
+    uint8_t *out_needs_clear);
+
+uint8_t fb_widget_bgra_row_to_rgba_u8(
+    const uint32_t *src_row,
+    uint8_t *dst_row,
+    uint32_t width,
+    uint8_t is_premultiplied);
+
+uint8_t fb_widget_gtk_dbus_setting_key(
+    const uint8_t *key_ptr,
+    uint64_t len);
+
+uint8_t fb_widget_gtk_csd_button_kind(
+    const uint8_t *btn_ptr,
+    uint64_t len);
+
+int32_t fb_widget_gtk_caret_blink_count(
+    int32_t blink_time_ms,
+    int32_t blink_timeout_s);
+
+uint8_t fb_widget_gtk_wm_is_tiling(
+    const uint8_t *desktop_ptr,
+    uint64_t len);
+
+uint8_t fb_widget_gtk_wm_needs_pointer_grab(
+    const uint8_t *desktop_ptr,
+    uint64_t len);
+
+int32_t fb_widget_gtk_scale_factor(
+    int32_t widget_scale,
+    float res_x,
+    float res_y);
+
+uint8_t fb_widget_gtk_clamp_rect_wh(
+    int32_t x,
+    int32_t y,
+    int32_t right,
+    int32_t bottom,
+    int32_t *out_w,
+    int32_t *out_h);
+
+uint8_t fb_widget_content_cache_clamp_range(
+    uint32_t offset,
+    uint32_t length,
+    uint32_t m_start,
+    uint32_t m_end,
+    uint8_t round_to_existing,
+    uint32_t *out_start,
+    uint32_t *out_end);
+
+int32_t fb_widget_theme_outline_radius(
+    int32_t css_offset,
+    int32_t two_pixels);
+
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(
     const uint8_t *host_ptr,
