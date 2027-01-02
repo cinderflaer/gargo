@@ -101,7 +101,11 @@ static bool IsBlockNode(const nsIContent* aContent) {
   }
 
   nsIFrame* frame = aContent->GetPrimaryFrame();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_fnd_has_frame(frame != nullptr)) {
+#else
   if (!frame) {
+#endif
     return false;
   }
 
@@ -109,11 +113,20 @@ static bool IsBlockNode(const nsIContent* aContent) {
   // We also treat internal table frames as "blocks" for the purpose of
   // locating boundaries for searches (see
   // https://bugzilla.mozilla.org/show_bug.cgi?id=1645990).
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_fnd_is_block_display(disp.IsBlockOutsideStyle(),
+                                       disp.IsInternalTableStyleExceptCell());
+#else
   return disp.IsBlockOutsideStyle() || disp.IsInternalTableStyleExceptCell();
+#endif
 }
 
 static bool IsDisplayedNode(const nsINode* aNode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_fnd_is_content(aNode->IsContent())) {
+#else
   if (!aNode->IsContent()) {
+#endif
     return false;
   }
 
@@ -122,7 +135,13 @@ static bool IsDisplayedNode(const nsINode* aNode) {
   }
 
   // If there's no frame, it's not displayed, unless it's display: contents.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_fnd_is_display_contents(
+      aNode->IsElement(),
+      aNode->IsElement() ? aNode->AsElement()->IsDisplayContents() : false);
+#else
   return aNode->IsElement() && aNode->AsElement()->IsDisplayContents();
+#endif
 }
 
 static bool IsRubyAnnotationNode(const nsINode* aNode) {
@@ -136,12 +155,22 @@ static bool IsRubyAnnotationNode(const nsINode* aNode) {
   }
 
   StyleDisplay display = frame->StyleDisplay()->mDisplay;
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_fnd_is_ruby_display(
+      StyleDisplay::RubyText == display,
+      StyleDisplay::RubyTextContainer == display);
+#else
   return StyleDisplay::RubyText == display ||
          StyleDisplay::RubyTextContainer == display;
+#endif
 }
 
 static bool IsFindableNode(const nsINode* aNode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_fnd_is_displayed(IsDisplayedNode(aNode))) {
+#else
   if (!IsDisplayedNode(aNode)) {
+#endif
     return false;
   }
 
@@ -150,17 +179,32 @@ static bool IsFindableNode(const nsINode* aNode) {
     // display: contents
     return true;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_fnd_frame_inert(frame->StyleUI()->IsInert())) {
+#else
   if (frame->StyleUI()->IsInert()) {
+#endif
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_fnd_frame_visible(frame->StyleVisibility()->IsVisible())) {
+#else
   if (!frame->StyleVisibility()->IsVisible()) {
+#endif
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isContentVisibilityHidden = fb_media_fnd_cv_hidden(
+      frame->HidesContent(nsIFrame::IncludeContentVisibility::Hidden),
+      frame->IsHiddenByContentVisibilityOnAnyAncestor(
+          nsIFrame::IncludeContentVisibility::Hidden));
+#else
   const bool isContentVisibilityHidden =
       frame->HidesContent(nsIFrame::IncludeContentVisibility::Hidden) ||
       frame->IsHiddenByContentVisibilityOnAnyAncestor(
           nsIFrame::IncludeContentVisibility::Hidden);
+#endif
   if (isContentVisibilityHidden) {
     return frame->IsHiddenUntilFoundOrClosedDetails();
   }
@@ -186,7 +230,12 @@ static bool ShouldFindAnonymousContent(const nsIContent& aContent) {
     }
 
     // We want to avoid finding in password inputs anyway, as it is confusing.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_fnd_is_password_ctrl(formControl->ControlType() ==
+                                      FormControlType::InputPassword)) {
+#else
     if (formControl->ControlType() == FormControlType::InputPassword) {
+#endif
       return false;
     }
   }
@@ -198,8 +247,14 @@ static bool SkipNode(const nsIContent* aContent,
                      bool aSkipNativeAnonymousContent) {
   const nsIContent* content = aContent;
   while (content) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_fnd_should_skip_node(
+            !IsDisplayedNode(content), content->IsComment(),
+            content->IsAnyOfHTMLElements(nsGkAtoms::select))) {
+#else
     if (!IsDisplayedNode(content) || content->IsComment() ||
         content->IsAnyOfHTMLElements(nsGkAtoms::select)) {
+#endif
       DEBUG_FIND_PRINTF("Skipping node: ");
       DumpNode(content);
       return true;
@@ -209,23 +264,42 @@ static bool SkipNode(const nsIContent* aContent,
     // have no select (somehow).
     if (const auto* option = HTMLOptionElement::FromNode(content)) {
       const auto* select = option->GetSelect();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_fnd_option_skip(select != nullptr,
+                                   select ? select->IsCombobox() : false)) {
+#else
       if (!select || select->IsCombobox()) {
+#endif
         DEBUG_FIND_PRINTF("Skipping node: ");
         DumpNode(content);
         return true;
       }
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_fnd_ignore_ruby(
+            StaticPrefs::browser_find_ignore_ruby_annotations(),
+            IsRubyAnnotationNode(content))) {
+#else
     if (StaticPrefs::browser_find_ignore_ruby_annotations() &&
         IsRubyAnnotationNode(content)) {
+#endif
       DEBUG_FIND_PRINTF("Skipping node: ");
       DumpNode(content);
       return true;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_fnd_skip_nac(content->IsInNativeAnonymousSubtree(),
+                              aSkipNativeAnonymousContent,
+                              content->IsInNativeAnonymousSubtree()
+                                  ? ShouldFindAnonymousContent(*content)
+                                  : true)) {
+#else
     if (content->IsInNativeAnonymousSubtree() &&
         (aSkipNativeAnonymousContent ||
          !ShouldFindAnonymousContent(*content))) {
+#endif
       DEBUG_FIND_PRINTF("Skipping node: ");
       DumpNode(content);
       return true;
@@ -257,11 +331,21 @@ static bool NonTextNodeForcesBreak(const nsINode& aNode) {
       aNode.IsContent() ? aNode.AsContent()->GetPrimaryFrame() : nullptr;
   // TODO(emilio): Maybe we should treat <br> more like a space instead of a
   // forced break? Unclear...
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_fnd_is_br_frame(frame != nullptr,
+                                  frame ? frame->IsBrFrame() : false);
+#else
   return frame && frame->IsBrFrame();
+#endif
 }
 
 static bool ForceBreakBetweenText(const Text& aPrevious, const Text& aNext) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_fnd_block_parent_diff(GetBlockParent(aPrevious) !=
+                                        GetBlockParent(aNext));
+#else
   return GetBlockParent(aPrevious) != GetBlockParent(aNext);
+#endif
 }
 
 struct nsFind::State final {
@@ -313,7 +397,12 @@ struct nsFind::State final {
                           bool aSkipNativeAnonymousContent,
                           bool* aForcedBreak) {
     if (!aNode.IsText()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      *aForcedBreak = fb_media_fnd_forced_break_or(
+          *aForcedBreak, NonTextNodeForcesBreak(aNode));
+#else
       *aForcedBreak = *aForcedBreak || NonTextNodeForcesBreak(aNode);
+#endif
       return false;
     }
     if (SkipNode(aNode.AsText(), aSkipNativeAnonymousContent)) {

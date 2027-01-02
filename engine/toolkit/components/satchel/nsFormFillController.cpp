@@ -100,11 +100,19 @@ nsFormFillController::nsFormFillController()
 }
 
 nsFormFillController::~nsFormFillController() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ffc_has_list_node(mListNode != nullptr)) {
+#else
   if (mListNode) {
+#endif
     mListNode->RemoveMutationObserver(this);
     mListNode = nullptr;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ffc_has_ctrl_elem(mControlledElement != nullptr)) {
+#else
   if (mControlledElement) {
+#endif
     MaybeRemoveMutationObserver(mControlledElement);
     mControlledElement = nullptr;
   }
@@ -115,7 +123,11 @@ nsFormFillController::~nsFormFillController() {
 /* static */
 already_AddRefed<nsFormFillController> nsFormFillController::GetSingleton() {
   static RefPtr<nsFormFillController> sSingleton;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_ffc_has_singleton(sSingleton != nullptr)) {
+#else
   if (!sSingleton) {
+#endif
     sSingleton = new nsFormFillController();
     ClearOnShutdown(&sSingleton);
   }
@@ -131,9 +143,16 @@ void nsFormFillController::AttributeChanged(mozilla::dom::Element* aElement,
                                             int32_t aNameSpaceID,
                                             nsAtom* aAttribute, AttrModType,
                                             const nsAttrValue* /*aOldValue*/) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ffc_is_watched_attr(aAttribute == nsGkAtoms::type,
+                                   aAttribute == nsGkAtoms::readonly,
+                                   aAttribute == nsGkAtoms::autocomplete,
+                                   aNameSpaceID == kNameSpaceID_None)) {
+#else
   if ((aAttribute == nsGkAtoms::type || aAttribute == nsGkAtoms::readonly ||
        aAttribute == nsGkAtoms::autocomplete) &&
       aNameSpaceID == kNameSpaceID_None) {
+#endif
     RefPtr<Element> controlledElement(mControlledElement);
     // Reset the current state of the controller, unconditionally.
     StopControllingInput();
@@ -152,7 +171,13 @@ void nsFormFillController::AttributeChanged(mozilla::dom::Element* aElement,
     aElement->OwnerDoc()->Dispatch(addrefedRunnable.forget());
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ffc_list_contains(mListNode != nullptr,
+                                 mListNode ? mListNode->Contains(aElement)
+                                           : false)) {
+#else
   if (mListNode && mListNode->Contains(aElement)) {
+#endif
     RevalidateDataList();
   }
 }
@@ -166,7 +191,11 @@ void nsFormFillController::MaybeStartControllingInputScheduled(
 
 MOZ_CAN_RUN_SCRIPT_BOUNDARY
 void nsFormFillController::MaybeCancelAttributeChangeTask() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ffc_has_attr_task(mRestartAfterAttributeChangeTask != nullptr)) {
+#else
   if (mRestartAfterAttributeChangeTask) {
+#endif
     mRestartAfterAttributeChangeTask->Cancel();
     mRestartAfterAttributeChangeTask = nullptr;
   }
@@ -203,18 +232,31 @@ void nsFormFillController::NodeWillBeDestroyed(nsINode* aNode) {
   MOZ_LOG(sLogger, LogLevel::Verbose, ("NodeWillBeDestroyed: %p", aNode));
   mAutoCompleteInputs.Remove(aNode);
   MaybeRemoveMutationObserver(aNode);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ffc_node_is_list(aNode == mListNode)) {
+    mListNode = nullptr;
+    RevalidateDataList();
+  } else if (fb_media_ffc_node_is_ctrl(aNode == mControlledElement)) {
+    mControlledElement = nullptr;
+  }
+#else
   if (aNode == mListNode) {
     mListNode = nullptr;
     RevalidateDataList();
   } else if (aNode == mControlledElement) {
     mControlledElement = nullptr;
   }
+#endif
 }
 
 void nsFormFillController::MaybeRemoveMutationObserver(nsINode* aNode) {
   // Nodes being tracked in mAutoCompleteInputs will have their observers
   // removed when they stop being tracked.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ffc_not_tracked(mAutoCompleteInputs.Get(aNode))) {
+#else
   if (!mAutoCompleteInputs.Get(aNode)) {
+#endif
     aNode->RemoveMutationObserver(this);
   }
 }
@@ -230,21 +272,36 @@ nsFormFillController::MarkAsAutoCompletableField(Element* aElement) {
    */
   NS_ENSURE_STATE(aElement);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_ffc_is_input_or_textarea(
+          aElement->IsAnyOfHTMLElements(nsGkAtoms::input,
+                                        nsGkAtoms::textarea))) {
+#else
   if (!aElement->IsAnyOfHTMLElements(nsGkAtoms::input, nsGkAtoms::textarea)) {
+#endif
     return NS_ERROR_UNEXPECTED;
   }
 
   MOZ_LOG(sLogger, LogLevel::Verbose,
           ("MarkAsAutoCompletableField: aElement = %p", aElement));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ffc_already_tracked(mAutoCompleteInputs.Get(aElement))) {
+#else
   if (mAutoCompleteInputs.Get(aElement)) {
+#endif
     return NS_OK;
   }
 
   mAutoCompleteInputs.InsertOrUpdate(aElement, true);
   aElement->AddMutationObserverUnlessExists(this);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ffc_is_focused(nsFocusManager::GetFocusedElementStatic() ==
+                              aElement)) {
+#else
   if (nsFocusManager::GetFocusedElementStatic() == aElement) {
+#endif
     if (!mControlledElement) {
       MaybeStartControllingInput(aElement);
     } else {
@@ -259,15 +316,27 @@ nsFormFillController::MarkAsAutoCompletableField(Element* aElement) {
 
 NS_IMETHODIMP
 nsFormFillController::SetControlledElement(Element* aElement) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ffc_null_or_not_ctrl(
+          !aElement,
+          aElement ? aElement->IsAnyOfHTMLElements(nsGkAtoms::input,
+                                                   nsGkAtoms::textarea)
+                   : false)) {
+#else
   if (!aElement ||
       !aElement->IsAnyOfHTMLElements(nsGkAtoms::input, nsGkAtoms::textarea)) {
+#endif
     return NS_OK;
   }
 
   MaybeStartControllingInput(aElement);
 
   // Bail if we didn't start controlling the input.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_ffc_has_ctrl_after_start(mControlledElement != nullptr)) {
+#else
   if (!mControlledElement) {
+#endif
     return NS_OK;
   }
 
@@ -309,7 +378,11 @@ nsFormFillController::GetController(nsIAutoCompleteController** aController) {
 
 NS_IMETHODIMP
 nsFormFillController::GetPopupOpen(bool* aPopupOpen) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ffc_has_focused_popup(mFocusedPopup != nullptr)) {
+#else
   if (mFocusedPopup) {
+#endif
     mFocusedPopup->GetPopupOpen(aPopupOpen);
   } else {
     *aPopupOpen = false;

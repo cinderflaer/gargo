@@ -114,7 +114,11 @@ nsXREDirProvider::legacyOrXDGHomeTelemetry gXdgTelemetry =
 // where gAppData is null.
 #if defined(XP_MACOSX) || defined(XP_UNIX)
 static const char* GetAppName() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_xre2_has_app_data(gAppData != nullptr)) {
+#else
   if (gAppData) {
+#endif
     return gAppData->name;
   }
   return nullptr;
@@ -139,7 +143,11 @@ nsXREDirProvider::~nsXREDirProvider() {
 }
 
 already_AddRefed<nsXREDirProvider> nsXREDirProvider::GetSingleton() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_xre2_has_singleton(gDirServiceProvider != nullptr)) {
+#else
   if (!gDirServiceProvider) {
+#endif
     new nsXREDirProvider();  // This sets gDirServiceProvider
   }
   return do_AddRef(gDirServiceProvider);
@@ -177,7 +185,12 @@ nsresult nsXREDirProvider::SetProfile(nsIFile* aDir, nsIFile* aLocalDir) {
   rv = aLocalDir->GetNativePath(localProfilePath);
   NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_xre2_paths_valid_utf8(mozilla::IsUtf8(profilePath),
+                                      mozilla::IsUtf8(localProfilePath))) {
+#else
   if (!mozilla::IsUtf8(profilePath) || !mozilla::IsUtf8(localProfilePath)) {
+#endif
     PR_fprintf(
         PR_STDERR,
         "Error: The profile path is not valid UTF-8. Unable to continue.\n");
@@ -249,7 +262,11 @@ nsresult nsXREDirProvider::GetUserProfilesRootDir(nsIFile** aResult) {
     }
   }
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_xre2_has_file(file != nullptr)) {
+#else
   if (!file) {
+#endif
     rv = GetUserDataDirectory(getter_AddRefs(file), false);
     NS_ENSURE_SUCCESS(rv, rv);
 #if !defined(XP_UNIX) || defined(XP_MACOSX)
@@ -257,7 +274,11 @@ nsresult nsXREDirProvider::GetUserProfilesRootDir(nsIFile** aResult) {
 #endif
     // We must create the profile directory here if it does not exist.
     nsresult tmp = EnsureDirectoryExists(file);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_xre2_rv_failed(static_cast<uint32_t>(tmp))) {
+#else
     if (NS_FAILED(tmp)) {
+#endif
       rv = tmp;
     }
 
@@ -297,13 +318,21 @@ nsresult nsXREDirProvider::GetUserProfilesLocalDir(nsIFile** aResult) {
   nsCOMPtr<nsIFile> file;
   nsresult rv = GetUserDataDirectory(getter_AddRefs(file), true);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_xre2_rv_succeeded(static_cast<uint32_t>(rv))) {
+#else
   if (NS_SUCCEEDED(rv)) {
+#endif
 #if !defined(XP_UNIX) || defined(XP_MACOSX)
     rv = file->AppendNative("Profiles"_ns);
 #endif
     // We must create the profile directory here if it does not exist.
     nsresult tmp = EnsureDirectoryExists(file);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_xre2_local_tmp_failed(static_cast<uint32_t>(tmp))) {
+#else
     if (NS_FAILED(tmp)) {
+#endif
       rv = tmp;
     }
   }
@@ -317,7 +346,11 @@ nsresult nsXREDirProvider::GetBackgroundTasksProfilesRootDir(
   nsCOMPtr<nsIFile> file;
   nsresult rv = GetUserDataDirectory(getter_AddRefs(file), false);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_xre2_bg_rv_succeeded(static_cast<uint32_t>(rv))) {
+#else
   if (NS_SUCCEEDED(rv)) {
+#endif
 #  if !defined(XP_UNIX) || defined(XP_MACOSX)
     // Sibling to regular user "Profiles" directory.
     rv = file->AppendNative("Background Tasks Profiles"_ns);

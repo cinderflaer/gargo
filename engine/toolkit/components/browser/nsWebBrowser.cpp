@@ -211,23 +211,42 @@ nsresult nsWebBrowser::Create(nsIWebBrowserChrome* aContainerWindow,
                 aInitialWindowChild->DocumentPrincipal() ==
                     aOpenWindowInfo->PrincipalToInheritForAboutBlank());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  RefPtr<nsWebBrowser> browser = new nsWebBrowser(fb_media_wb_item_type(
+      aBrowsingContext->IsContent(), typeContentWrapper, typeChromeWrapper));
+#else
   RefPtr<nsWebBrowser> browser = new nsWebBrowser(
       aBrowsingContext->IsContent() ? typeContentWrapper : typeChromeWrapper);
+#endif
 
   browser->SetWebBrowserChrome(aContainerWindow);
   browser->mParentWidget = aParentWidget;
 
   nsCOMPtr<nsIWidget> docShellParentWidget = browser->EnsureWidget();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(!fb_media_wb_has_widget(docShellParentWidget != nullptr))) {
+#else
   if (NS_WARN_IF(!docShellParentWidget)) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t outerWindowId = fb_media_wb_outer_win_id(
+      aInitialWindowChild != nullptr,
+      aInitialWindowChild ? aInitialWindowChild->OuterWindowId() : 0);
+#else
   uint64_t outerWindowId =
       aInitialWindowChild ? aInitialWindowChild->OuterWindowId() : 0;
+#endif
 
   RefPtr<nsDocShell> docShell =
       nsDocShell::Create(aBrowsingContext, outerWindowId);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(!fb_media_wb_has_docshell(docShell != nullptr))) {
+#else
   if (NS_WARN_IF(!docShell)) {
+#endif
     return NS_ERROR_FAILURE;
   }
   browser->SetDocShell(docShell);
@@ -288,34 +307,60 @@ NS_IMETHODIMP
 nsWebBrowser::GetInterface(const nsIID& aIID, void** aSink) {
   NS_ENSURE_ARG_POINTER(aSink);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_wb_qi_succeeded(
+          static_cast<uint32_t>(QueryInterface(aIID, aSink)))) {
+#else
   if (NS_SUCCEEDED(QueryInterface(aIID, aSink))) {
+#endif
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_wb_eq_prompt_iid(aIID.Equals(NS_GET_IID(nsIPrompt)))) {
+#else
   if (aIID.Equals(NS_GET_IID(nsIPrompt))) {
+#endif
     nsCOMPtr<nsIPrompt> prompt;
     EnsurePrompter();
     prompt = mPrompter;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_wb_has_prompt(prompt != nullptr)) {
+#else
     if (prompt) {
+#endif
       prompt.forget(aSink);
       return NS_OK;
     }
     return NS_NOINTERFACE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_wb_eq_auth_iid(aIID.Equals(NS_GET_IID(nsIAuthPrompt)))) {
+#else
   if (aIID.Equals(NS_GET_IID(nsIAuthPrompt))) {
+#endif
     nsCOMPtr<nsIAuthPrompt> prompt;
     EnsureAuthPrompter();
     prompt = mAuthPrompter;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_wb_has_auth_prompt(prompt != nullptr)) {
+#else
     if (prompt) {
+#endif
       prompt.forget(aSink);
       return NS_OK;
     }
     return NS_NOINTERFACE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_wb_has_member_docshell(mDocShell != nullptr)) {
+    if (fb_media_wb_eq_print_iid(aIID.Equals(NS_GET_IID(nsIWebBrowserPrint)))) {
+#else
   if (mDocShell) {
     if (aIID.Equals(NS_GET_IID(nsIWebBrowserPrint))) {
+#endif
       nsCOMPtr<nsIDocumentViewer> viewer;
       mDocShell->GetDocViewer(getter_AddRefs(viewer));
       if (!viewer) {
