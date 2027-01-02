@@ -3,6 +3,10 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "GLContext.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "GLScreenBuffer.h"
 #include "MozFramebuffer.h"
 #include "WebGLBuffer.h"
@@ -30,7 +34,11 @@ void WebGLContext::SetEnabled(const GLenum cap, const Maybe<GLuint> i,
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wgls_is_blend(cap, LOCAL_GL_BLEND)) {
+#else
   if (cap == LOCAL_GL_BLEND) {
+#endif
     if (i) {
       const auto limit = MaxValidDrawBuffers();
       if (*i >= limit) {
@@ -103,10 +111,18 @@ Maybe<double> WebGLContext::GetParameter(const GLenum pname) {
   if (IsContextLost()) return {};
 
   if (IsWebGL2() || IsExtensionEnabled(WebGLExtensionID::WEBGL_draw_buffers)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wgls_is_max_color_att(pname, LOCAL_GL_MAX_COLOR_ATTACHMENTS)) {
+#else
     if (pname == LOCAL_GL_MAX_COLOR_ATTACHMENTS) {
+#endif
       return Some(MaxValidDrawBuffers());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_dom_wgls_is_max_draw_bufs(pname, LOCAL_GL_MAX_DRAW_BUFFERS)) {
+#else
     } else if (pname == LOCAL_GL_MAX_DRAW_BUFFERS) {
+#endif
       return Some(MaxValidDrawBuffers());
 
     } else if (pname >= LOCAL_GL_DRAW_BUFFER0 &&
@@ -159,7 +175,11 @@ Maybe<double> WebGLContext::GetParameter(const GLenum pname) {
 
   if (IsWebGL2() ||
       IsExtensionEnabled(WebGLExtensionID::OES_standard_derivatives)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wgls_is_frag_deriv_hint(pname, LOCAL_GL_FRAGMENT_SHADER_DERIVATIVE_HINT)) {
+#else
     if (pname == LOCAL_GL_FRAGMENT_SHADER_DERIVATIVE_HINT) {
+#endif
       GLint i = 0;
       gl->fGetIntegerv(pname, &i);
       return Some(i);
@@ -167,7 +187,11 @@ Maybe<double> WebGLContext::GetParameter(const GLenum pname) {
   }
 
   if (IsExtensionEnabled(WebGLExtensionID::EXT_clip_control)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wgls_is_clip_origin_or_depth(pname, LOCAL_GL_CLIP_ORIGIN, LOCAL_GL_CLIP_DEPTH_MODE)) {
+#else
     if (pname == LOCAL_GL_CLIP_ORIGIN || pname == LOCAL_GL_CLIP_DEPTH_MODE) {
+#endif
       GLint value = 0;
       gl->fGetIntegerv(pname, &value);
       return Some(value);
@@ -175,7 +199,11 @@ Maybe<double> WebGLContext::GetParameter(const GLenum pname) {
   }
 
   if (IsExtensionEnabled(WebGLExtensionID::EXT_polygon_offset_clamp)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wgls_is_poly_offset_clamp(pname, LOCAL_GL_POLYGON_OFFSET_CLAMP_EXT)) {
+#else
     if (pname == LOCAL_GL_POLYGON_OFFSET_CLAMP_EXT) {
+#endif
       GLfloat f = 0.f;
       gl->fGetFloatv(pname, &f);
       return Some(f);
@@ -183,7 +211,11 @@ Maybe<double> WebGLContext::GetParameter(const GLenum pname) {
   }
 
   if (IsExtensionEnabled(WebGLExtensionID::EXT_texture_filter_anisotropic)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wgls_is_max_aniso(pname, LOCAL_GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT)) {
+#else
     if (pname == LOCAL_GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT) {
+#endif
       GLfloat f = 0.f;
       gl->fGetFloatv(pname, &f);
       return Some(f);
@@ -191,7 +223,11 @@ Maybe<double> WebGLContext::GetParameter(const GLenum pname) {
   }
 
   if (IsExtensionEnabled(WebGLExtensionID::MOZ_debug)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wgls_is_index_validation(pname, dom::MOZ_debug_Binding::DOES_INDEX_VALIDATION)) {
+#else
     if (pname == dom::MOZ_debug_Binding::DOES_INDEX_VALIDATION) {
+#endif
       return Some(mNeedsIndexValidation);
     }
   }
@@ -238,7 +274,11 @@ Maybe<double> WebGLContext::GetParameter(const GLenum pname) {
       const auto implPI = ValidImplementationColorReadPI(usage);
 
       GLenum ret;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_wgls_is_impl_color_read_fmt(pname, LOCAL_GL_IMPLEMENTATION_COLOR_READ_FORMAT)) {
+#else
       if (pname == LOCAL_GL_IMPLEMENTATION_COLOR_READ_FORMAT) {
+#endif
         ret = implPI.format;
       } else {
         ret = implPI.type;
@@ -275,7 +315,11 @@ Maybe<double> WebGLContext::GetParameter(const GLenum pname) {
         DoBindFB(fb, LOCAL_GL_FRAMEBUFFER);
         return Some(gl->GetIntAs<uint32_t>(LOCAL_GL_SAMPLES));
       }();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_wgls_is_sample_buffers(samples, pname, LOCAL_GL_SAMPLE_BUFFERS)) {
+#else
       if (samples && pname == LOCAL_GL_SAMPLE_BUFFERS) {
+#endif
         samples = Some(uint32_t(bool(samples.value())));
       }
       if (!samples) return Nothing();

@@ -4,6 +4,10 @@
 
 #include "nsDOMMutationObserver.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "PseudoStyleType.h"
 #include "mozilla/AnimationTarget.h"
 #include "mozilla/BasePrincipal.h"
@@ -1231,11 +1235,23 @@ void nsAutoAnimationMutationBatch::Done() {
       m->mTarget = target;
 
       for (const Entry& e : *entries) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_mo_is_added(static_cast<uint32_t>(e.mState), static_cast<uint32_t>(eState_Added))) {
+#else
         if (e.mState == eState_Added) {
+#endif
           m->mAddedAnimations.AppendElement(e.mAnimation);
+#ifdef MOZ_FIREBLOOD_GECKO
+        } else if (fb_dom_mo_is_removed(static_cast<uint32_t>(e.mState), static_cast<uint32_t>(eState_Removed))) {
+#else
         } else if (e.mState == eState_Removed) {
+#endif
           m->mRemovedAnimations.AppendElement(e.mAnimation);
+#ifdef MOZ_FIREBLOOD_GECKO
+        } else if (fb_dom_mo_is_remained_changed(static_cast<uint32_t>(e.mState), static_cast<uint32_t>(eState_RemainedPresent), e.mChanged ? 1u : 0u)) {
+#else
         } else if (e.mState == eState_RemainedPresent && e.mChanged) {
+#endif
           m->mChangedAnimations.AppendElement(e.mAnimation);
         }
       }

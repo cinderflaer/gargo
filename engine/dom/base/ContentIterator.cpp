@@ -4,6 +4,10 @@
 
 #include "ContentIterator.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/Assertions.h"
 #include "mozilla/DebugOnly.h"
 #include "mozilla/RangeBoundary.h"
@@ -1520,11 +1524,23 @@ nsresult RangeSubtreeIterator::Init(
 already_AddRefed<nsINode> RangeSubtreeIterator::GetCurrentNode() {
   nsCOMPtr<nsINode> node;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cit_use_start_with_ptr(static_cast<uint32_t>(mIterState), static_cast<uint32_t>(eUseStart), mStart ? 1u : 0u)) {
+#else
   if (mIterState == eUseStart && mStart) {
+#endif
     node = mStart;
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_cit_use_end_with_ptr(static_cast<uint32_t>(mIterState), static_cast<uint32_t>(eUseEnd), mEnd ? 1u : 0u)) {
+#else
   } else if (mIterState == eUseEnd && mEnd) {
+#endif
     node = mEnd;
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_cit_use_iter_with_ptr(static_cast<uint32_t>(mIterState), static_cast<uint32_t>(eUseIterator), mSubtreeIter ? 1u : 0u)) {
+#else
   } else if (mIterState == eUseIterator && mSubtreeIter) {
+#endif
     node = mSubtreeIter->GetCurrentNode();
   }
 
@@ -1560,7 +1576,11 @@ void RangeSubtreeIterator::Last() {
 }
 
 void RangeSubtreeIterator::Next() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cit_is_use_start(static_cast<uint32_t>(mIterState), static_cast<uint32_t>(eUseStart))) {
+#else
   if (mIterState == eUseStart) {
+#endif
     if (mSubtreeIter) {
       mSubtreeIter->First();
 
@@ -1586,7 +1606,11 @@ void RangeSubtreeIterator::Next() {
 }
 
 void RangeSubtreeIterator::Prev() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cit_is_use_end(static_cast<uint32_t>(mIterState), static_cast<uint32_t>(eUseEnd))) {
+#else
   if (mIterState == eUseEnd) {
+#endif
     if (mSubtreeIter) {
       mSubtreeIter->Last();
 

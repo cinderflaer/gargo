@@ -4,6 +4,10 @@
 
 #include "PointerEventHandler.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "EventStateManager.h"
 #include "PointerEvent.h"
 #include "PointerLockManager.h"
@@ -170,7 +174,12 @@ bool PointerEventHandler::ShouldDispatchClickEventOnCapturingElement(
   // `pointerup`.  However, Chrome does not follow treat it as so when the
   // `click` is caused by a tap.  For the compatibility with Chrome, we should
   // stop comforming to the spec until Chrome conforms to that.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_peh_is_touch_class(static_cast<uint32_t>(aSourceEvent->mClass),
+                                  static_cast<uint32_t>(eTouchEventClass))) {
+#else
   if (aSourceEvent->mClass == eTouchEventClass) {
+#endif
     return false;
   }
   const WidgetMouseEvent* const sourceMouseEvent = aSourceEvent->AsMouseEvent();
@@ -216,7 +225,13 @@ void PointerEventHandler::RecordPointerState(
 #ifdef DEBUG
     if (MOZ_LOG_TEST(gLogPointerLocation, LogLevel::Info)) {
       static uint32_t sFrequentMessageCount = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+      const bool isFrequentMessage = fb_dom_peh_is_ptr_move(
+          static_cast<uint32_t>(aMouseEvent.mMessage),
+          static_cast<uint32_t>(ePointerMove));
+#else
       const bool isFrequentMessage = aMouseEvent.mMessage == ePointerMove;
+#endif
       if (!isFrequentMessage ||
           MOZ_LOG_TEST(gLogPointerLocation, LogLevel::Verbose) ||
           !(sFrequentMessageCount % 50)) {
@@ -283,7 +298,14 @@ void PointerEventHandler::RecordMouseState(
   if (MOZ_LOG_TEST(gLogMouseLocation, LogLevel::Info)) {
     static uint32_t sFrequentMessageCount = 0;
     const bool isFrequentMessage =
+#ifdef MOZ_FIREBLOOD_GECKO
+        fb_dom_peh_is_mousemove_or_dragover(
+            static_cast<uint32_t>(aMouseEvent.mMessage),
+            static_cast<uint32_t>(eMouseMove),
+            static_cast<uint32_t>(eDragOver));
+#else
         aMouseEvent.mMessage == eMouseMove || aMouseEvent.mMessage == eDragOver;
+#endif
     if (!isFrequentMessage ||
         MOZ_LOG_TEST(gLogMouseLocation, LogLevel::Verbose) ||
         !(sFrequentMessageCount % 50)) {
@@ -788,8 +810,16 @@ void PointerEventHandler::CheckPointerCaptureState(WidgetPointerEvent* aEvent) {
   // XXX Do we need to check whether there is new pending pointer capture
   // element? But if there is, what should we do?
   if (overrideElement && !pendingElement && aEvent->mWidget &&
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_dom_peh_should_synth_move(
+          static_cast<uint32_t>(aEvent->mMessage),
+          static_cast<uint32_t>(ePointerCancel),
+          static_cast<uint32_t>(ePointerUp),
+          aEvent->InputSourceSupportsHover() ? 1u : 0u)) {
+#else
       aEvent->mMessage != ePointerCancel &&
       (aEvent->mMessage != ePointerUp || aEvent->InputSourceSupportsHover())) {
+#endif
     aEvent->mSynthesizeMoveAfterDispatch = true;
   }
 }
@@ -803,10 +833,21 @@ void PointerEventHandler::SynthesizeMoveToDispatchBoundaryEvents(
   }
   Maybe<WidgetMouseEvent> mouseMoveEvent;
   Maybe<WidgetPointerEvent> pointerMoveEvent;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_peh_is_mouse_class(static_cast<uint32_t>(aEvent->mClass),
+                                  static_cast<uint32_t>(eMouseEventClass))) {
+#else
   if (aEvent->mClass == eMouseEventClass) {
+#endif
     mouseMoveEvent.emplace(true, eMouseMove, aEvent->mWidget,
                            WidgetMouseEvent::eSynthesized);
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_peh_is_ptr_class(
+                 static_cast<uint32_t>(aEvent->mClass),
+                 static_cast<uint32_t>(ePointerEventClass))) {
+#else
   } else if (aEvent->mClass == ePointerEventClass) {
+#endif
     pointerMoveEvent.emplace(true, ePointerMove, aEvent->mWidget);
     pointerMoveEvent->mReason = WidgetMouseEvent::eSynthesized;
 
@@ -862,7 +903,13 @@ void PointerEventHandler::ImplicitlyCapturePointer(nsIFrame* aFrame,
 /* static */
 void PointerEventHandler::ImplicitlyReleasePointerCapture(WidgetEvent* aEvent) {
   MOZ_ASSERT(aEvent);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_peh_not_up_or_cancel(static_cast<uint32_t>(aEvent->mMessage),
+                                  static_cast<uint32_t>(ePointerUp),
+                                  static_cast<uint32_t>(ePointerCancel))) {
+#else
   if (aEvent->mMessage != ePointerUp && aEvent->mMessage != ePointerCancel) {
+#endif
     return;
   }
   WidgetPointerEvent* pointerEvent = aEvent->AsPointerEvent();
@@ -919,7 +966,13 @@ Element* PointerEventHandler::GetPointerCapturingElementInternal(
     CapturingState aCapturingState, const WidgetGUIEvent* aEvent) {
   if ((aEvent->mClass != ePointerEventClass &&
        aEvent->mClass != eMouseEventClass) ||
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_dom_peh_is_ptr_or_mouse_down(static_cast<uint32_t>(aEvent->mMessage),
+                                      static_cast<uint32_t>(ePointerDown),
+                                      static_cast<uint32_t>(eMouseDown))) {
+#else
       aEvent->mMessage == ePointerDown || aEvent->mMessage == eMouseDown) {
+#endif
     // Pointer capture should only be applied to all pointer events and mouse
     // events except ePointerDown and eMouseDown;
     return nullptr;
@@ -980,7 +1033,14 @@ void PointerEventHandler::ReleaseIfCaptureByDescendant(nsIContent* aContent) {
 /* static */
 void PointerEventHandler::PreHandlePointerEventsPreventDefault(
     WidgetPointerEvent* aPointerEvent, WidgetGUIEvent* aMouseOrTouchEvent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_peh_is_non_primary_or_down(
+          aPointerEvent->mIsPrimary ? 1u : 0u,
+          static_cast<uint32_t>(aPointerEvent->mMessage),
+          static_cast<uint32_t>(ePointerDown))) {
+#else
   if (!aPointerEvent->mIsPrimary || aPointerEvent->mMessage == ePointerDown) {
+#endif
     return;
   }
   PointerInfo* pointerInfo = nullptr;
@@ -999,7 +1059,12 @@ void PointerEventHandler::PreHandlePointerEventsPreventDefault(
   }
   aMouseOrTouchEvent->PreventDefault(false);
   aMouseOrTouchEvent->mFlags.mOnlyChromeDispatch = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_peh_is_ptr_up(static_cast<uint32_t>(aPointerEvent->mMessage),
+                           static_cast<uint32_t>(ePointerUp))) {
+#else
   if (aPointerEvent->mMessage == ePointerUp) {
+#endif
     pointerInfo->mPreventMouseEventByContent = false;
   }
 }
@@ -1010,7 +1075,14 @@ void PointerEventHandler::PostHandlePointerEventsPreventDefault(
     WidgetGUIEvent* aMouseOrTouchEvent) {
   MOZ_ASSERT(aPresShell);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_peh_skip_non_primary_down(
+          aPointerEvent->mIsPrimary ? 1u : 0u,
+          static_cast<uint32_t>(aPointerEvent->mMessage),
+          static_cast<uint32_t>(ePointerDown)) ||
+#else
   if (!aPointerEvent->mIsPrimary || aPointerEvent->mMessage != ePointerDown ||
+#endif
       !aPointerEvent->DefaultPreventedByContent()) {
     return;
   }
@@ -1044,7 +1116,13 @@ void PointerEventHandler::InitPointerEventFromMouse(
   aPointerEvent->pointerId = aMouseEvent->pointerId;
   aPointerEvent->mInputSource = aMouseEvent->mInputSource;
   aPointerEvent->mMessage = aMessage;
+#ifdef MOZ_FIREBLOOD_GECKO
+  aPointerEvent->mButton = fb_dom_peh_is_mousemove(
+      static_cast<uint32_t>(aMouseEvent->mMessage),
+      static_cast<uint32_t>(eMouseMove))
+#else
   aPointerEvent->mButton = aMouseEvent->mMessage == eMouseMove
+#endif
                                ? MouseButton::eNotPressed
                                : aMouseEvent->mButton;
 

@@ -4,6 +4,10 @@
 
 #include "IMEContentObserver.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <algorithm>
 #include <utility>
 
@@ -110,11 +114,21 @@ NS_IMPL_CYCLE_COLLECTING_RELEASE(IMEContentObserver)
 void IMEContentObserver::Init(nsIWidget& aWidget, nsPresContext& aPresContext,
                               Element* aElement, EditorBase& aEditorBase) {
   State state = GetState();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_dom_ime_is_observing(static_cast<uint32_t>(state), static_cast<uint32_t>(eState_Observing)))) {
+#else
   if (NS_WARN_IF(state == eState_Observing)) {
+#endif
     return;  // Nothing to do.
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool firstInitialization = fb_dom_ime_is_first_init(
+      static_cast<uint32_t>(state),
+      static_cast<uint32_t>(eState_StoppedObserving));
+#else
   bool firstInitialization = state != eState_StoppedObserving;
+#endif
   if (!firstInitialization) {
     // If this is now trying to initialize with new contents, all observers
     // should be registered again for simpler implementation.
@@ -775,7 +789,14 @@ nsresult IMEContentObserver::HandleQueryContentEvent(
   // change because it looks like that the selection isn't actually changed.
   const bool isSelectionCacheAvailable =
       mSelectionData.IsInitialized() && !mNeedsToNotifyIMEOfSelectionChange;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (isSelectionCacheAvailable &&
+      fb_dom_ime_is_query_selected_text(
+          static_cast<uint32_t>(aEvent->mMessage),
+          static_cast<uint32_t>(eQuerySelectedText)) &&
+#else
   if (isSelectionCacheAvailable && aEvent->mMessage == eQuerySelectedText &&
+#endif
       aEvent->mInput.mSelectionType == SelectionType::eNormal) {
     aEvent->EmplaceReply();
     if (mSelectionData.HasRange()) {
@@ -1603,7 +1624,11 @@ auto IMEContentObserver::IMENotificationSender::GetPreSendingNotificationState(
     }
   } else {
     const State state = aObserver.GetState();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_ime_is_not_observing(static_cast<uint32_t>(state), static_cast<uint32_t>(eState_NotObserving))) [[unlikely]] {
+#else
     if (state == eState_NotObserving) [[unlikely]] {
+#endif
       return LogFailureAndReturnState(PreSendingNotificationState::Abort,
                                       "not observing");
     }
@@ -1613,7 +1638,14 @@ auto IMEContentObserver::IMENotificationSender::GetPreSendingNotificationState(
         return LogFailureAndReturnState(PreSendingNotificationState::Abort,
                                         "already focused");
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (NS_WARN_IF(!fb_dom_ime_is_init_or_observing(
+              static_cast<uint32_t>(state),
+              static_cast<uint32_t>(eState_Initializing),
+              static_cast<uint32_t>(eState_Observing))))
+#else
       if (NS_WARN_IF(state != eState_Initializing && state != eState_Observing))
+#endif
           [[unlikely]] {
         return LogFailureAndReturnState(PreSendingNotificationState::SendLater,
                                         "stopped observing");
@@ -1657,7 +1689,13 @@ auto IMEContentObserver::IMENotificationSender::PrepareToSend(
   // it when we send a NOTIFY_IME_OF_CONTENT_CHANGE for the latest layout
   // change. Otherwise, we may commit composition unexpectedly if the focused
   // text control is temporarily hidden.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ime_is_not_send(
+          static_cast<uint32_t>(state),
+          static_cast<uint32_t>(PreSendingNotificationState::Send)) ||
+#else
   if (state != PreSendingNotificationState::Send ||
+#endif
       aChangeEventType == ChangeEventType::CompositionEventHandled) {
     return state;
   }

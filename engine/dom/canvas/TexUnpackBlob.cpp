@@ -4,6 +4,10 @@
 
 #include "TexUnpackBlob.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "GLBlitHelper.h"
 #include "GLContext.h"
 #include "WebGLBuffer.h"
@@ -175,15 +179,27 @@ static WebGLTexelFormat FormatForPackingInfo(const PackingInfo& pi) {
       break;
 
     case LOCAL_GL_UNSIGNED_SHORT_5_6_5:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_tub_is_rgb_565(pi.format, LOCAL_GL_RGB)) return WebGLTexelFormat::RGB565;
+#else
       if (pi.format == LOCAL_GL_RGB) return WebGLTexelFormat::RGB565;
+#endif
       break;
 
     case LOCAL_GL_UNSIGNED_SHORT_5_5_5_1:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_tub_is_rgba_5551(pi.format, LOCAL_GL_RGBA)) return WebGLTexelFormat::RGBA5551;
+#else
       if (pi.format == LOCAL_GL_RGBA) return WebGLTexelFormat::RGBA5551;
+#endif
       break;
 
     case LOCAL_GL_UNSIGNED_SHORT_4_4_4_4:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_tub_is_rgba_4444(pi.format, LOCAL_GL_RGBA)) return WebGLTexelFormat::RGBA4444;
+#else
       if (pi.format == LOCAL_GL_RGBA) return WebGLTexelFormat::RGBA4444;
+#endif
       break;
 
     case LOCAL_GL_HALF_FLOAT:
@@ -232,7 +248,11 @@ static WebGLTexelFormat FormatForPackingInfo(const PackingInfo& pi) {
       break;
 
     case LOCAL_GL_UNSIGNED_INT_10F_11F_11F_REV:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_tub_is_rgb_11f11f10f(pi.format, LOCAL_GL_RGB)) return WebGLTexelFormat::RGB11F11F10F;
+#else
       if (pi.format == LOCAL_GL_RGB) return WebGLTexelFormat::RGB11F11F10F;
+#endif
       break;
 
     default:

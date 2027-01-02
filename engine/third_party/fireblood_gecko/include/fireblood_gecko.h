@@ -27633,6 +27633,47 @@ uint32_t fb_dom_xpe_is_valid_ctx_node(uint32_t nt, uint32_t doc, uint32_t elem, 
 uint32_t fb_dom_par_is_valid_data_type(uint32_t t, uint32_t gen, uint32_t card);
 uint32_t fb_dom_par_is_accepted(uint32_t st, uint32_t acc);
 uint32_t fb_dom_csn_is_tracked_action(uint32_t a, uint32_t del, uint32_t add, uint32_t chg);
+/* GARGO DOM Milestone Wave 46 (1,065 -> 1,105): */
+uint32_t fb_dom_peh_is_touch_class(uint32_t cls, uint32_t target);
+uint32_t fb_dom_peh_is_ptr_move(uint32_t msg, uint32_t target);
+uint32_t fb_dom_peh_is_mousemove_or_dragover(uint32_t msg, uint32_t mm, uint32_t drag);
+uint32_t fb_dom_peh_should_synth_move(uint32_t msg, uint32_t cancel, uint32_t up, uint32_t hover);
+uint32_t fb_dom_peh_is_mouse_class(uint32_t cls, uint32_t target);
+uint32_t fb_dom_peh_is_ptr_class(uint32_t cls, uint32_t target);
+uint32_t fb_dom_peh_not_up_or_cancel(uint32_t msg, uint32_t up, uint32_t cancel);
+uint32_t fb_dom_peh_is_ptr_or_mouse_down(uint32_t msg, uint32_t pd, uint32_t md);
+uint32_t fb_dom_peh_is_non_primary_or_down(uint32_t primary, uint32_t msg, uint32_t pd);
+uint32_t fb_dom_peh_is_ptr_up(uint32_t msg, uint32_t target);
+uint32_t fb_dom_peh_skip_non_primary_down(uint32_t primary, uint32_t msg, uint32_t pd);
+uint32_t fb_dom_peh_is_mousemove(uint32_t msg, uint32_t target);
+uint32_t fb_dom_wgls_is_blend(uint32_t cap, uint32_t target);
+uint32_t fb_dom_wgls_is_max_color_att(uint32_t pname, uint32_t target);
+uint32_t fb_dom_wgls_is_max_draw_bufs(uint32_t pname, uint32_t target);
+uint32_t fb_dom_wgls_is_frag_deriv_hint(uint32_t pname, uint32_t target);
+uint32_t fb_dom_wgls_is_clip_origin_or_depth(uint32_t pname, uint32_t orig, uint32_t depth);
+uint32_t fb_dom_wgls_is_poly_offset_clamp(uint32_t pname, uint32_t target);
+uint32_t fb_dom_wgls_is_max_aniso(uint32_t pname, uint32_t target);
+uint32_t fb_dom_wgls_is_index_validation(uint32_t pname, uint32_t target);
+uint32_t fb_dom_wgls_is_impl_color_read_fmt(uint32_t pname, uint32_t target);
+uint32_t fb_dom_wgls_is_sample_buffers(uint32_t samples, uint32_t pname, uint32_t target);
+uint32_t fb_dom_ime_is_observing(uint32_t st, uint32_t target);
+uint32_t fb_dom_ime_is_first_init(uint32_t st, uint32_t stopped);
+uint32_t fb_dom_ime_is_query_selected_text(uint32_t msg, uint32_t target);
+uint32_t fb_dom_ime_is_not_observing(uint32_t st, uint32_t target);
+uint32_t fb_dom_ime_is_init_or_observing(uint32_t st, uint32_t init_s, uint32_t obs_s);
+uint32_t fb_dom_ime_is_not_send(uint32_t st, uint32_t send_s);
+uint32_t fb_dom_cit_use_start_with_ptr(uint32_t st, uint32_t target, uint32_t has_ptr);
+uint32_t fb_dom_cit_use_end_with_ptr(uint32_t st, uint32_t target, uint32_t has_ptr);
+uint32_t fb_dom_cit_use_iter_with_ptr(uint32_t st, uint32_t target, uint32_t has_ptr);
+uint32_t fb_dom_cit_is_use_start(uint32_t st, uint32_t target);
+uint32_t fb_dom_cit_is_use_end(uint32_t st, uint32_t target);
+uint32_t fb_dom_tub_is_rgb_565(uint32_t fmt, uint32_t target);
+uint32_t fb_dom_tub_is_rgba_5551(uint32_t fmt, uint32_t target);
+uint32_t fb_dom_tub_is_rgba_4444(uint32_t fmt, uint32_t target);
+uint32_t fb_dom_tub_is_rgb_11f11f10f(uint32_t fmt, uint32_t target);
+uint32_t fb_dom_mo_is_added(uint32_t st, uint32_t target);
+uint32_t fb_dom_mo_is_removed(uint32_t st, uint32_t target);
+uint32_t fb_dom_mo_is_remained_changed(uint32_t st, uint32_t target, uint32_t changed);
 
 /* GARGO Wave 21 (xpcom/base, xpcom/io, intl/locale): */
 uint8_t fb_xpcom_log_level_byte(int32_t level);
