@@ -8,6 +8,9 @@
 #include "mozilla/intl/Locale.h"
 #include "nsTHashMap.h"
 #include "nsPrintfCString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::intl;
@@ -30,7 +33,11 @@ const Quotes* QuotesForLang(const nsAtom* aLang) {
   MOZ_ASSERT(NS_IsMainThread());
 
   // On first use, initialize the hashtable from our CLDR-derived data array.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_quo_missing_table(sQuotesForLang ? 1u : 0u) != 0u) {
+#else
   if (!sQuotesForLang) {
+#endif
     sQuotesForLang = new nsTHashMap<nsCStringHashKey, Quotes>(32);
     ClearOnShutdown(&sQuotesForLang);
     for (const auto& i : sLangQuotes) {
@@ -45,7 +52,11 @@ const Quotes* QuotesForLang(const nsAtom* aLang) {
 
   nsAtomCString langStr(aLang);
   const Quotes* entry = sQuotesForLang->Lookup(langStr).DataPtrOrNull();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_quo_has_entry(entry ? 1u : 0u) != 0u) {
+#else
   if (entry) {
+#endif
     // Found an exact match for the requested lang.
     return entry;
   }
@@ -57,7 +68,11 @@ const Quotes* QuotesForLang(const nsAtom* aLang) {
   // type of subtag.
   Locale loc;
   auto result = LocaleParser::TryParse(langStr, loc);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_quo_parse_err(result.isErr() ? 1u : 0u) != 0u) {
+#else
   if (result.isErr()) {
+#endif
     return nullptr;
   }
   // Extract the primary language tag.
@@ -65,7 +80,11 @@ const Quotes* QuotesForLang(const nsAtom* aLang) {
   nsAutoCString lang(langAsSpan.data(), langAsSpan.size());
   const auto langLen = lang.Length();
   // See if we can match language + region.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_quo_has_region(loc.Region().Present() ? 1u : 0u) != 0u) {
+#else
   if (loc.Region().Present()) {
+#endif
     lang.Append('-');
     lang.Append(loc.Region().Span());
     if ((entry = sQuotesForLang->Lookup(lang).DataPtrOrNull())) {
@@ -74,7 +93,11 @@ const Quotes* QuotesForLang(const nsAtom* aLang) {
     lang.Truncate(langLen);
   }
   // See if we can match language + script.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_quo_has_script(loc.Script().Present() ? 1u : 0u) != 0u) {
+#else
   if (loc.Script().Present()) {
+#endif
     lang.Append('-');
     lang.Append(loc.Script().Span());
     if ((entry = sQuotesForLang->Lookup(lang).DataPtrOrNull())) {
@@ -83,9 +106,16 @@ const Quotes* QuotesForLang(const nsAtom* aLang) {
     lang.Truncate(langLen);
   }
   // OK, just try the primary language tag alone.
+#ifdef MOZ_FIREBLOOD_GECKO
+  entry = sQuotesForLang->Lookup(lang).DataPtrOrNull();
+  if (fb_xpcom_quo_has_fallback(entry ? 1u : 0u) != 0u) {
+    return entry;
+  }
+#else
   if ((entry = sQuotesForLang->Lookup(lang).DataPtrOrNull())) {
     return entry;
   }
+#endif
 
   return nullptr;
 }

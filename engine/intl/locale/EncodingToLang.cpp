@@ -5,6 +5,9 @@
 #include "mozilla/intl/EncodingToLang.h"
 #include "nsGkAtoms.h"
 #include "nsLanguageAtomService.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::intl;
@@ -43,6 +46,20 @@ nsAtom* EncodingToLang::sLangsWithoutLocale[] = {
 // static
 nsAtom* EncodingToLang::Lookup(NotNull<const mozilla::Encoding*> aEncoding,
                                bool aIgnoreLocale) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  nsAtom** langs =
+      (fb_xpcom_e2l_use_no_locale(aIgnoreLocale ? 1u : 0u) != 0u)
+          ? sLangsWithoutLocale
+          : sLangs;
+  // Linear search should be fine, since in the vast, vast majority of cases,
+  // the search stops at the first or second item.
+  unsigned int i = 0;
+  for (; i < std::size(kEncodingsByRoughFrequency); i++) {
+    if (fb_xpcom_e2l_is_same_enc(*kEncodingsByRoughFrequency[i] == aEncoding ? 1u : 0u) != 0u) {
+      return langs[i];
+    }
+  }
+#else
   nsAtom** langs = aIgnoreLocale ? sLangsWithoutLocale : sLangs;
   // Linear search should be fine, since in the vast, vast majority of cases,
   // the search stops at the first or second item.
@@ -52,6 +69,7 @@ nsAtom* EncodingToLang::Lookup(NotNull<const mozilla::Encoding*> aEncoding,
       return langs[i];
     }
   }
+#endif
   MOZ_ASSERT(false, "The encoding is always supposed to be found in the array");
   return langs[0];
 }
@@ -63,14 +81,22 @@ void EncodingToLang::Initialize() {
   // and a non-owning pointer to the rest.
   NS_ADDREF(sLangs[0]);
   for (size_t i = 1; i < std::size(sLangs); ++i) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_e2l_lang_missing(sLangs[i] ? 1u : 0u) != 0u) {
+#else
     if (!sLangs[i]) {
+#endif
       sLangs[i] = sLangs[0];
     }
   }
 
   sLangsWithoutLocale[0] = nsGkAtoms::en_us;
   for (size_t i = 1; i < std::size(sLangsWithoutLocale); ++i) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_e2l_noloc_missing(sLangsWithoutLocale[i] ? 1u : 0u) != 0u) {
+#else
     if (!sLangsWithoutLocale[i]) {
+#endif
       sLangsWithoutLocale[i] = sLangsWithoutLocale[0];
     }
   }

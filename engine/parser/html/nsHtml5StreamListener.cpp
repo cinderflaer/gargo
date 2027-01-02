@@ -5,6 +5,9 @@
 #include "nsHtml5StreamListener.h"
 
 #include "nsHtml5StreamParserReleaser.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 NS_IMPL_ADDREF(nsHtml5StreamListener)
 NS_IMPL_RELEASE(nsHtml5StreamListener)
@@ -33,6 +36,16 @@ void nsHtml5StreamListener::DropDelegate() {
 
 void nsHtml5StreamListener::DropDelegateImpl() {
   mozilla::ReentrantMonitorAutoEnter autoEnter(mDelegateMonitor);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_hsl_has_delegate_drop(mDelegate ? 1u : 0u) != 0u) {
+    nsCOMPtr<nsIRunnable> releaser = new nsHtml5StreamParserReleaser(mDelegate);
+    if (fb_xpcom_hsl_dispatch_failed(
+            static_cast<uint32_t>(mDelegate.load()->DispatchToMain(releaser.forget()))) != 0u) {
+      NS_WARNING("Failed to dispatch releaser event.");
+    }
+    mDelegate = nullptr;
+  }
+#else
   if (mDelegate) {
     nsCOMPtr<nsIRunnable> releaser = new nsHtml5StreamParserReleaser(mDelegate);
     if (NS_FAILED(mDelegate.load()->DispatchToMain(releaser.forget()))) {
@@ -40,6 +53,7 @@ void nsHtml5StreamListener::DropDelegateImpl() {
     }
     mDelegate = nullptr;
   }
+#endif
 }
 
 nsHtml5StreamParser* nsHtml5StreamListener::GetDelegate() {
@@ -53,7 +67,11 @@ nsHtml5StreamParser* nsHtml5StreamListener::GetDelegate() {
 
 NS_IMETHODIMP
 nsHtml5StreamListener::CheckListenerChain() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(fb_xpcom_hsl_check_chain_missing(mDelegate ? 1u : 0u) != 0u)) {
+#else
   if (MOZ_UNLIKELY(!mDelegate)) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   return NS_OK;
@@ -62,7 +80,11 @@ nsHtml5StreamListener::CheckListenerChain() {
 NS_IMETHODIMP
 nsHtml5StreamListener::OnStartRequest(nsIRequest* aRequest) {
   mozilla::ReentrantMonitorAutoEnter autoEnter(mDelegateMonitor);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(fb_xpcom_hsl_start_missing(mDelegate ? 1u : 0u) != 0u)) {
+#else
   if (MOZ_UNLIKELY(!mDelegate)) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   return mDelegate.load()->OnStartRequest(aRequest);
@@ -71,7 +93,11 @@ nsHtml5StreamListener::OnStartRequest(nsIRequest* aRequest) {
 NS_IMETHODIMP
 nsHtml5StreamListener::OnStopRequest(nsIRequest* aRequest, nsresult aStatus) {
   mozilla::ReentrantMonitorAutoEnter autoEnter(mDelegateMonitor);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(fb_xpcom_hsl_stop_missing(mDelegate ? 1u : 0u) != 0u)) {
+#else
   if (MOZ_UNLIKELY(!mDelegate)) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   return mDelegate.load()->OnStopRequest(aRequest, aStatus, autoEnter);
@@ -83,7 +109,11 @@ nsHtml5StreamListener::OnDataAvailable(nsIRequest* aRequest,
                                        uint64_t aSourceOffset,
                                        uint32_t aLength) {
   mozilla::ReentrantMonitorAutoEnter autoEnter(mDelegateMonitor);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(fb_xpcom_hsl_data_missing(mDelegate ? 1u : 0u) != 0u)) {
+#else
   if (MOZ_UNLIKELY(!mDelegate)) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   return mDelegate.load()->OnDataAvailable(aRequest, aInStream, aSourceOffset,
@@ -94,7 +124,11 @@ NS_IMETHODIMP
 nsHtml5StreamListener::OnDataFinished(nsresult aStatus) {
   mozilla::ReentrantMonitorAutoEnter autoEnter(mDelegateMonitor);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(fb_xpcom_hsl_fin_missing(mDelegate ? 1u : 0u) != 0u)) {
+#else
   if (MOZ_UNLIKELY(!mDelegate)) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
 

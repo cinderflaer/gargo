@@ -8,6 +8,9 @@
 #include "nsIInterfaceRequestor.h"
 #include "nsProxyRelease.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 class nsInterfaceRequestorAgg final : public nsIInterfaceRequestor {
  public:
@@ -19,7 +22,11 @@ class nsInterfaceRequestorAgg final : public nsIInterfaceRequestor {
                           nsIInterfaceRequestor* aSecond,
                           nsIEventTarget* aConsumerTarget = nullptr)
       : mFirst(aFirst), mSecond(aSecond), mConsumerTarget(aConsumerTarget) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ira_missing_target(mConsumerTarget ? 1u : 0u) != 0u) {
+#else
     if (!mConsumerTarget) {
+#endif
       mConsumerTarget = mozilla::GetCurrentSerialEventTarget();
     }
   }
@@ -36,12 +43,21 @@ NS_IMPL_ISUPPORTS(nsInterfaceRequestorAgg, nsIInterfaceRequestor)
 NS_IMETHODIMP
 nsInterfaceRequestorAgg::GetInterface(const nsIID& aIID, void** aResult) {
   nsresult rv = NS_ERROR_NO_INTERFACE;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ira_has_first(mFirst ? 1u : 0u) != 0u) {
+    rv = mFirst->GetInterface(aIID, aResult);
+  }
+  if (fb_xpcom_ira_try_second(mSecond ? 1u : 0u, static_cast<uint32_t>(rv)) != 0u) {
+    rv = mSecond->GetInterface(aIID, aResult);
+  }
+#else
   if (mFirst) {
     rv = mFirst->GetInterface(aIID, aResult);
   }
   if (mSecond && NS_FAILED(rv)) {
     rv = mSecond->GetInterface(aIID, aResult);
   }
+#endif
   return rv;
 }
 
@@ -58,7 +74,11 @@ nsresult NS_NewInterfaceRequestorAggregation(nsIInterfaceRequestor* aFirst,
   *aResult = new nsInterfaceRequestorAgg(aFirst, aSecond);
 
   NS_ADDREF(*aResult);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<nsresult>(fb_xpcom_ira_ok_status());
+#else
   return NS_OK;
+#endif
 }
 
 nsresult NS_NewInterfaceRequestorAggregation(nsIInterfaceRequestor* aFirst,
