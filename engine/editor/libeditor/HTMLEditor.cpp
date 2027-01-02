@@ -478,7 +478,11 @@ nsresult HTMLEditor::PostCreate() {
 }
 
 void HTMLEditor::PreDestroy() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed2_predestroy_skip(mDidPreDestroy ? 1 : 0) != 0) {
+#else
   if (mDidPreDestroy) {
+#endif
     return;
   }
 
@@ -495,7 +499,13 @@ void HTMLEditor::PreDestroy() {
   // Clean up after our anonymous content -- we don't want these nodes to
   // stay around (which they would, since the frames have an owning reference).
   PresShell* presShell = GetPresShell();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed2_predestroy_defer(
+          presShell != nullptr ? 1 : 0,
+          presShell && presShell->IsDestroying() ? 1 : 0) != 0) {
+#else
   if (presShell && presShell->IsDestroying()) {
+#endif
     // Just destroying PresShell now.
     // We have to keep UI elements of anonymous content until PresShell
     // is destroyed.
@@ -528,8 +538,14 @@ bool HTMLEditor::IsStyleEditable(const Element* aEditingHost) const {
   if (!editingHost) {
     return true;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_hed2_is_style_editable_host(
+             editingHost->IsContentEditablePlainTextOnly() ? 1 : 0,
+             editingHost->HasFlag(ELEMENT_HAS_EDIT_CONTEXT) ? 1 : 0) != 0;
+#else
   return !editingHost->IsContentEditablePlainTextOnly() &&
          !editingHost->HasFlag(ELEMENT_HAS_EDIT_CONTEXT);
+#endif
 }
 
 NS_IMETHODIMP HTMLEditor::GetDocumentCharacterSet(nsACString& aCharacterSet) {
@@ -563,12 +579,22 @@ NS_IMETHODIMP HTMLEditor::SetDocumentCharacterSet(
   document->SetDocumentCharacterSet(WrapNotNull(encoding));
 
   // Update META charset element.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed2_set_charset_update_meta_ok(
+          UpdateMetaCharsetWithTransaction(*document, aCharacterSet) ? 1 : 0) !=
+      0) {
+#else
   if (UpdateMetaCharsetWithTransaction(*document, aCharacterSet)) {
+#endif
     return NS_OK;
   }
 
   // Set attributes to the created element
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed2_set_charset_empty(aCharacterSet.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (aCharacterSet.IsEmpty()) {
+#endif
     return NS_OK;
   }
 
@@ -638,7 +664,14 @@ bool HTMLEditor::UpdateMetaCharsetWithTransaction(
     metaElement->GetAttr(nsGkAtoms::httpEquiv, currentValue);
 
     // XXX: Should this use AsciiCaseInsensitive?
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hed2_upd_meta_skip_non_ct(
+            CaseInsensitiveFindInReadable(u"content-type"_ns, currentValue)
+                ? 1
+                : 0) != 0) {
+#else
     if (!CaseInsensitiveFindInReadable(u"content-type"_ns, currentValue)) {
+#endif
       continue;
     }
 
@@ -648,9 +681,13 @@ bool HTMLEditor::UpdateMetaCharsetWithTransaction(
     nsAString::const_iterator originalStart, start, end;
     originalStart = currentValue.BeginReading(start);
     currentValue.EndReading(end);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hed2_upd_meta_skip_no_cs(
+            CaseInsensitiveFindInReadable(charsetEquals, start, end) ? 1 : 0) !=
+        0) {
+#else
     if (!CaseInsensitiveFindInReadable(charsetEquals, start, end)) {
-      continue;
-    }
+#endif
 
     // set attribute to <original prefix> charset=text/html
     nsresult rv = SetAttributeWithTransaction(
@@ -669,7 +706,13 @@ NS_IMETHODIMP HTMLEditor::NotifySelectionChanged(Document* aDocument,
                                                  Selection* aSelection,
                                                  int16_t aReason,
                                                  int32_t aAmount) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hed2_notify_sel_invalid(
+                     aDocument != nullptr ? 1 : 0,
+                     aSelection != nullptr ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!aDocument) || NS_WARN_IF(!aSelection)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -686,10 +729,19 @@ NS_IMETHODIMP HTMLEditor::NotifySelectionChanged(Document* aDocument,
     // HTMLEditor::RefreshEditingUI().  The lifetime of the class was
     // exactly same as mPendingStylesToApplyToNewContent.  So, call it only when
     // mPendingStylesToApplyToNewContent is not nullptr.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hed2_notify_sel_refresh(
+            static_cast<uint32_t>(aReason),
+            static_cast<uint32_t>(nsISelectionListener::MOUSEDOWN_REASON |
+                                  nsISelectionListener::KEYPRESS_REASON |
+                                  nsISelectionListener::SELECTALL_REASON),
+            aSelection != nullptr ? 1 : 0) != 0) {
+#else
     if ((aReason & (nsISelectionListener::MOUSEDOWN_REASON |
                     nsISelectionListener::KEYPRESS_REASON |
                     nsISelectionListener::SELECTALL_REASON)) &&
         aSelection) {
+#endif
       // the selection changed and we need to check if we have to
       // hide and/or redisplay resizing handles
       // FYI: This is an XPCOM method.  So, the caller, Selection, guarantees
@@ -733,7 +785,12 @@ void HTMLEditor::UpdateRootElement() {
   // get a root element during initialization.
 
   mRootElement = GetBodyElement();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed2_upd_root_need_fallback(mRootElement != nullptr ? 1 : 0) !=
+      0) {
+#else
   if (!mRootElement) {
+#endif
     RefPtr<Document> doc = GetDocument();
     if (doc) {
       // If there is no HTML body element,
@@ -745,6 +802,20 @@ void HTMLEditor::UpdateRootElement() {
 }
 
 static bool ShouldHandleFocusOn(const nsINode* aNode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isDoc = aNode && aNode->IsDocument();
+  if (fb_widget_hed2_should_focus_node(
+          aNode != nullptr ? 1 : 0, isDoc ? 1 : 0,
+          isDoc && aNode->IsInDesignMode() ? 1 : 0,
+          aNode && aNode->IsContent() ? 1 : 0) == 0) {
+    return false;
+  }
+  if (fb_widget_hed2_focus_is_doc_skip(
+          isDoc ? 1 : 0, isDoc && aNode->IsInDesignMode() ? 1 : 0) != 0) {
+    return false;
+  }
+  return true;
+#else
   if (!aNode) {
     // Don't handle the window level focus event.
     return false;
@@ -757,6 +828,7 @@ static bool ShouldHandleFocusOn(const nsINode* aNode) {
     return false;
   }
   return true;
+#endif
 }
 
 // static
@@ -796,14 +868,27 @@ nsresult HTMLEditor::FocusedElementOrDocumentBecomesEditable(
            aDocument.IsInDesignMode() ? "true" : "false",
            aElement ? (aElement->IsInDesignMode() ? "true" : "false") : "N/A"));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool enteringInDesignMode =
+      fb_widget_hed2_entering_design(
+          aDocument.IsInDesignMode() ? 1 : 0,
+          aElement != nullptr ? 1 : 0,
+          aElement && aElement->IsInDesignMode() ? 1 : 0) != 0;
+#else
   const bool enteringInDesignMode =
       (aDocument.IsInDesignMode() && (!aElement || aElement->IsInDesignMode()));
+#endif
 
   // If we should've already handled focus event, selection limiter should not
   // be set.  However, IMEStateManager is not notified the pseudo focus change
   // in this case. Therefore, we need to notify IMEStateManager of this.
   if (mHasFocus) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hed2_has_focus_reenter_design(enteringInDesignMode ? 1 : 0) !=
+        0) {
+#else
     if (enteringInDesignMode) {
+#endif
       mIsInDesignMode = true;
       return NS_OK;
     }
@@ -820,8 +905,17 @@ nsresult HTMLEditor::FocusedElementOrDocumentBecomesEditable(
       MOZ_ASSERT(focusedElement == aElement);
       TextControlElement* const textControlElement =
           TextControlElement::FromNode(focusedElement);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hed2_has_focus_emulate_blur(
+              textControlElement != nullptr ? 1 : 0,
+              textControlElement &&
+                      textControlElement->IsSingleLineTextControlOrTextArea()
+                  ? 1
+                  : 0) != 0) {
+#else
       if (textControlElement &&
           textControlElement->IsSingleLineTextControlOrTextArea()) {
+#endif
         // Let's emulate blur first.
         mHasFocus = false;
         DebugOnly<nsresult> rv = FinalizeSelection();
@@ -895,7 +989,13 @@ nsresult HTMLEditor::OnFocus(const nsINode& aOriginalEventTargetNode) {
     return rv;
   }
   mIsInDesignMode = aOriginalEventTargetNode.IsInDesignMode();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed2_on_focus_upd_ec(
+          StaticPrefs::dom_editcontext_enabled() ? 1 : 0,
+          EditContext::IsAnyAttached() ? 1 : 0) != 0) {
+#else
   if (StaticPrefs::dom_editcontext_enabled() && EditContext::IsAnyAttached()) {
+#endif
     // Active EditContext may have changed
     RefPtr doc = aOriginalEventTargetNode.OwnerDoc();
     doc->UpdateTextEditContext();
@@ -950,7 +1050,13 @@ nsresult HTMLEditor::FocusedElementOrDocumentBecomesNotEditable(
   nsresult rv = [&]() MOZ_CAN_RUN_SCRIPT {
     // If HTMLEditor has not been created yet, we just need to adjust
     // IMEStateManager.  So, don't return error.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hed2_not_editable_skip_htmled(
+            aHTMLEditor != nullptr ? 1 : 0,
+            aHTMLEditor && aHTMLEditor->HasFocus() ? 1 : 0) != 0) {
+#else
     if (!aHTMLEditor || !aHTMLEditor->HasFocus()) {
+#endif
       return NS_OK;
     }
 
@@ -961,14 +1067,26 @@ nsresult HTMLEditor::FocusedElementOrDocumentBecomesNotEditable(
                          "HTMLEditor::FinalizeSelection() failed");
     aHTMLEditor->mIsInDesignMode = false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hed2_focus_upd_ec_on_blur(
+            StaticPrefs::dom_editcontext_enabled() ? 1 : 0,
+            EditContext::IsAnyAttached() ? 1 : 0) != 0) {
+#else
     if (StaticPrefs::dom_editcontext_enabled() &&
         EditContext::IsAnyAttached()) {
+#endif
       // Active EditContext may have changed
       aDocument.UpdateTextEditContext();
     }
 
     RefPtr<Element> focusedElement = nsFocusManager::GetFocusedElementStatic();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hed2_not_editable_clear_foc(
+            focusedElement != nullptr ? 1 : 0,
+            focusedElement && focusedElement->IsInComposedDoc() ? 1 : 0) != 0) {
+#else
     if (focusedElement && !focusedElement->IsInComposedDoc()) {
+#endif
       // nsFocusManager may keep storing the focused element even after
       // disconnected from the tree, but HTMLEditor cannot work with editable
       // nodes not in a composed document.  Therefore, we should treat no
@@ -977,11 +1095,27 @@ nsresult HTMLEditor::FocusedElementOrDocumentBecomesNotEditable(
     }
     TextControlElement* const focusedTextControlElement =
         TextControlElement::FromNodeOrNull(focusedElement);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hed2_not_editable_refocus_html(
+            focusedElement != nullptr ? 1 : 0,
+            focusedElement && focusedElement->IsEditable() ? 1 : 0,
+            focusedElement &&
+                    focusedElement->OwnerDoc() == aHTMLEditor->GetDocument()
+                ? 1
+                : 0,
+            focusedTextControlElement != nullptr ? 1 : 0,
+            focusedTextControlElement &&
+                    focusedTextControlElement->IsSingleLineTextControlOrTextArea()
+                ? 1
+                : 0,
+            aDocument.IsInDesignMode() ? 1 : 0) != 0) {
+#else
     if ((focusedElement && focusedElement->IsEditable() &&
          focusedElement->OwnerDoc() == aHTMLEditor->GetDocument() &&
          (!focusedTextControlElement ||
           !focusedTextControlElement->IsSingleLineTextControlOrTextArea())) ||
         (!focusedElement && aDocument.IsInDesignMode())) {
+#endif
       // Then, the focused element is still editable, let's emulate focus to
       // make the editor be ready to handle input.
       DebugOnly<nsresult> rvIgnored = aHTMLEditor->OnFocus(
@@ -989,8 +1123,18 @@ nsresult HTMLEditor::FocusedElementOrDocumentBecomesNotEditable(
                          : static_cast<nsINode&>(aDocument));
       NS_WARNING_ASSERTION(NS_SUCCEEDED(rvIgnored),
                            "HTMLEditor::OnFocus() failed, but ignored");
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_widget_hed2_not_editable_refocus_tc(
+                   focusedTextControlElement != nullptr ? 1 : 0,
+                   focusedTextControlElement &&
+                           focusedTextControlElement
+                               ->IsSingleLineTextControlOrTextArea()
+                       ? 1
+                       : 0) != 0) {
+#else
     } else if (focusedTextControlElement &&
                focusedTextControlElement->IsSingleLineTextControlOrTextArea()) {
+#endif
       if (const RefPtr<TextEditor> textEditor =
               focusedTextControlElement->GetExtantTextEditor()) {
         textEditor->OnFocus(*focusedElement);
@@ -1035,7 +1179,13 @@ nsresult HTMLEditor::OnBlur(const EventTarget* aEventTarget) {
   // If another element already has focus, we should not maintain the selection
   // because we may not have the rights doing it.
   const Element* focusedElement = nsFocusManager::GetFocusedElementStatic();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed2_blur_other_focused(
+          focusedElement != nullptr ? 1 : 0,
+          focusedElement == eventTargetAsElement ? 1 : 0) != 0) {
+#else
   if (focusedElement && focusedElement != eventTargetAsElement) {
+#endif
     // XXX If we had focus and new focused element is a text control, we may
     // need to notify focus of its TextEditor...
     mIsInDesignMode = false;
@@ -1046,8 +1196,17 @@ nsresult HTMLEditor::OnBlur(const EventTarget* aEventTarget) {
   // If we're in the designMode and blur occurs, the target must be the document
   // node.  If a blur event is fired and the target is an element, it must be
   // delayed blur event at initializing the `HTMLEditor`.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed2_blur_delayed_design(
+          mIsInDesignMode ? 1 : 0,
+          eventTargetAsElement != nullptr ? 1 : 0,
+          eventTargetAsElement && eventTargetAsElement->IsInComposedDoc()
+              ? 1
+              : 0) != 0) {
+#else
   if (mIsInDesignMode && eventTargetAsElement &&
       eventTargetAsElement->IsInComposedDoc()) {
+#endif
     return NS_OK;
   }
 
@@ -1056,8 +1215,15 @@ nsresult HTMLEditor::OnBlur(const EventTarget* aEventTarget) {
   NS_WARNING_ASSERTION(NS_SUCCEEDED(rv),
                        "EditorBase::FinalizeSelection() failed");
   mIsInDesignMode = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed2_blur_upd_ec(
+          StaticPrefs::dom_editcontext_enabled() ? 1 : 0,
+          EditContext::IsAnyAttached() ? 1 : 0,
+          eventTargetAsElement != nullptr ? 1 : 0) != 0) {
+#else
   if (StaticPrefs::dom_editcontext_enabled() && EditContext::IsAnyAttached() &&
       eventTargetAsElement) {
+#endif
     // Active EditContext may have changed
     RefPtr doc = eventTargetAsElement->OwnerDoc();
     doc->UpdateTextEditContext();
@@ -1082,8 +1248,18 @@ Element* HTMLEditor::FindSelectionRoot(const nsINode& aNode) const {
   if (!content->HasFlag(NODE_IS_EDITABLE)) {
     // If the content is in read-write state but is not editable itself,
     // return it as the selection root.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hed2_find_sel_root_rw(
+            content->IsElement() ? 1 : 0,
+            content->IsElement() &&
+                    content->AsElement()->State().HasState(
+                        ElementState::READWRITE)
+                ? 1
+                : 0) != 0) {
+#else
     if (content->IsElement() &&
         content->AsElement()->State().HasState(ElementState::READWRITE)) {
+#endif
       return content->AsElement();
     }
     return nullptr;
@@ -1096,14 +1272,31 @@ Element* HTMLEditor::FindSelectionRoot(const nsINode& aNode) const {
 
 bool HTMLEditor::EntireDocumentIsEditable() const {
   Document* document = GetDocument();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const Element* de = document ? document->GetDocumentElement() : nullptr;
+  const Element* body = document ? document->GetBody() : nullptr;
+  return fb_widget_hed2_entire_doc_editable(
+             document != nullptr ? 1 : 0,
+             de != nullptr ? 1 : 0,
+             de && de->IsEditable() ? 1 : 0,
+             body != nullptr ? 1 : 0,
+             body && body->IsEditable() ? 1 : 0) != 0;
+#else
   return document && document->GetDocumentElement() &&
          (document->GetDocumentElement()->IsEditable() ||
           (document->GetBody() && document->GetBody()->IsEditable()));
+#endif
 }
 
 dom::EditContext* HTMLEditor::ComputeEditContext() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed2_compute_ec_skip(
+          StaticPrefs::dom_editcontext_enabled() ? 1 : 0,
+          EditContext::IsAnyAttached() ? 1 : 0) != 0) {
+#else
   if (!StaticPrefs::dom_editcontext_enabled() ||
       !EditContext::IsAnyAttached()) {
+#endif
     return nullptr;
   }
   Document* document = GetDocument();
@@ -1115,12 +1308,22 @@ dom::EditContext* HTMLEditor::ComputeEditContext() const {
 
 bool HTMLEditor::IsFiringTextUpdate() const {
   EditContext* editContext = GetEditActionEditContext();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_hed2_is_firing_txt_upd(
+             editContext != nullptr ? 1 : 0,
+             editContext && editContext->IsFiringTextUpdate() ? 1 : 0) != 0;
+#else
   return editContext && editContext->IsFiringTextUpdate();
+#endif
 }
 
 void HTMLEditor::CreateEventListeners() {
   // Don't create the handler twice
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed2_create_ev_skip(mEventListener != nullptr ? 1 : 0) != 0) {
+#else
   if (!mEventListener) {
+#endif
     mEventListener = new HTMLEditorEventListener();
   }
 }
@@ -1130,7 +1333,13 @@ nsresult HTMLEditor::InstallEventListeners() {
   // document or create an event listener.  So, these checks should be
   // MOZ_DIAGNOSTIC_ASSERT instead.
   MOZ_ASSERT(GetDocument());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(fb_widget_hed2_install_ev_invalid(
+                       GetDocument() != nullptr ? 1 : 0,
+                       mEventListener != nullptr ? 1 : 0) != 0)) {
+#else
   if (MOZ_UNLIKELY(!GetDocument()) || NS_WARN_IF(!mEventListener)) {
+#endif
     return NS_ERROR_NOT_INITIALIZED;
   }
 
@@ -1150,7 +1359,12 @@ void HTMLEditor::Detach(
   MOZ_DIAGNOSTIC_ASSERT_IF(
       mComposerCommandsUpdater,
       &aComposerCommandsUpdater == mComposerCommandsUpdater);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed2_detach_match(
+          mComposerCommandsUpdater == &aComposerCommandsUpdater ? 1 : 0) != 0) {
+#else
   if (mComposerCommandsUpdater == &aComposerCommandsUpdater) {
+#endif
     mComposerCommandsUpdater = nullptr;
     if (mTransactionManager) {
       mTransactionManager->Detach(*this);
@@ -1206,10 +1420,18 @@ nsresult HTMLEditor::CollapseSelectionToEndOfLastLeafNodeOfDocument() const {
       return EditorRawDOMPoint::AtEndOf(*bodyOrDocumentElement);
     }
     // TODO: We should put caret into text node if it's visible.
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_hed2_collapse_end_use_end(
+               lastLeafContent->IsText() ? 1 : 0,
+               HTMLEditUtils::IsContainerNode(*lastLeafContent) ? 1 : 0) != 0
+               ? EditorRawDOMPoint::AtEndOf(*lastLeafContent)
+               : EditorRawDOMPoint(lastLeafContent);
+#else
     return lastLeafContent->IsText() ||
                    HTMLEditUtils::IsContainerNode(*lastLeafContent)
                ? EditorRawDOMPoint::AtEndOf(*lastLeafContent)
                : EditorRawDOMPoint(lastLeafContent);
+#endif
   }();
   nsresult rv = CollapseSelectionTo(pointToPutCaret);
   NS_WARNING_ASSERTION(NS_SUCCEEDED(rv),
@@ -1238,10 +1460,21 @@ void HTMLEditor::InitializeSelectionAncestorLimit(
   // Basically, we should try to collapse selection at first editable node
   // in HTMLEditor.
   bool tryToCollapseSelectionAtFirstEditableNode = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (SelectionRef().RangeCount() == 1 && SelectionRef().IsCollapsed()) {
+    Element* editingHost = ComputeEditingHost();
+    const dom::Range* range = SelectionRef().GetRangeAt(0);
+    if (fb_widget_hed2_init_sel_lim_collapsed_start(
+            static_cast<uint32_t>(SelectionRef().RangeCount()),
+            SelectionRef().IsCollapsed() ? 1 : 0,
+            range->GetStartContainer() == editingHost ? 1 : 0,
+            static_cast<uint32_t>(range->StartOffset())) != 0) {
+#else
   if (SelectionRef().RangeCount() == 1 && SelectionRef().IsCollapsed()) {
     Element* editingHost = ComputeEditingHost();
     const dom::Range* range = SelectionRef().GetRangeAt(0);
     if (range->GetStartContainer() == editingHost && !range->StartOffset()) {
+#endif
       // JS or user operation has already collapsed selection at start of
       // the editing host.  So, we don't need to try to change selection
       // in this case.
@@ -1288,9 +1521,18 @@ nsresult HTMLEditor::MaybeCollapseSelectionAtFirstEditableNode(
   // is activated when the editor had focus before inactivated.
   if (aIgnoreIfSelectionInEditingHost && SelectionRef().RangeCount() == 1) {
     const dom::Range* range = SelectionRef().GetRangeAt(0);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hed2_maybe_col_ignore_existing(
+            aIgnoreIfSelectionInEditingHost ? 1 : 0,
+            static_cast<uint32_t>(SelectionRef().RangeCount()),
+            range->Collapsed() ? 1 : 0,
+            range->GetStartContainer() == editingHost.get() ? 1 : 0,
+            static_cast<uint32_t>(range->StartOffset())) != 0) {
+#else
     if (!range->Collapsed() ||
         range->GetStartContainer() != editingHost.get() ||
         range->StartOffset()) {
+#endif
       return NS_OK;
     }
   }
@@ -1332,11 +1574,26 @@ nsresult HTMLEditor::MaybeCollapseSelectionAtFirstEditableNode(
     // then, we should put caret at the <br> element.  So, let's check if found
     // node is an empty inline container element.
     if (Element* leafElement = Element::FromNode(leafContent)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hed2_maybe_col_inline_empty(
+              HTMLEditUtils::IsInlineContent(
+                  *leafElement, BlockInlineCheck::UseComputedDisplayStyle)
+                  ? 1
+                  : 0,
+              HTMLEditUtils::IsNeverElementContentsEditableByUser(*leafElement)
+                  ? 1
+                  : 0,
+              HTMLEditUtils::CanNodeContain(*leafElement,
+                                            *nsGkAtoms::textTagName)
+                  ? 1
+                  : 0) != 0) {
+#else
       if (HTMLEditUtils::IsInlineContent(
               *leafElement, BlockInlineCheck::UseComputedDisplayStyle) &&
           !HTMLEditUtils::IsNeverElementContentsEditableByUser(*leafElement) &&
           HTMLEditUtils::CanNodeContain(*leafElement,
                                         *nsGkAtoms::textTagName)) {
+#endif
         // Chromium collapses selection to start of the editing host when this
         // is the last leaf content.  So, we don't need special handling here.
         leafContent = HTMLEditUtils::GetNextLeafContentOrNextBlockElement(
@@ -1353,9 +1610,16 @@ nsresult HTMLEditor::MaybeCollapseSelectionAtFirstEditableNode(
           WSRunScanner::ScanInclusiveNextVisibleNodeOrBlockBoundary(
               {WSRunScanner::Option::OnlyEditableNodes},
               EditorRawDOMPoint(text, 0));
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hed2_maybe_col_text_hit(
+              scanResultInTextNode.InVisibleOrCollapsibleCharacters() ? 1 : 0,
+              scanResultInTextNode.ReachedPreformattedLineBreak() ? 1 : 0,
+              scanResultInTextNode.TextPtr() == text ? 1 : 0) != 0) {
+#else
       if ((scanResultInTextNode.InVisibleOrCollapsibleCharacters() ||
            scanResultInTextNode.ReachedPreformattedLineBreak()) &&
           scanResultInTextNode.TextPtr() == text) {
+#endif
         nsresult rv = CollapseSelectionTo(
             scanResultInTextNode.PointAtReachedContent<EditorRawDOMPoint>());
         NS_WARNING_ASSERTION(NS_SUCCEEDED(rv),
@@ -1371,8 +1635,19 @@ nsresult HTMLEditor::MaybeCollapseSelectionAtFirstEditableNode(
 
     // If there is editable <br> or something void element like <img>, <input>,
     // <hr> etc, move caret before it.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hed2_maybe_col_void_leaf(
+            HTMLEditUtils::CanNodeContain(*leafContent,
+                                          *nsGkAtoms::textTagName)
+                ? 1
+                : 0,
+            HTMLEditUtils::IsNeverElementContentsEditableByUser(*leafContent)
+                ? 1
+                : 0) != 0) {
+#else
     if (!HTMLEditUtils::CanNodeContain(*leafContent, *nsGkAtoms::textTagName) ||
         HTMLEditUtils::IsNeverElementContentsEditableByUser(*leafContent)) {
+#endif
       MOZ_ASSERT(leafContent->GetParent());
       if (EditorUtils::IsEditableContent(*leafContent, EditorType::HTML)) {
         nsresult rv = CollapseSelectionTo(EditorDOMPoint(leafContent));
@@ -1391,6 +1666,22 @@ nsresult HTMLEditor::MaybeCollapseSelectionAtFirstEditableNode(
     }
 
     // If we meet non-empty block element, we need to scan its child too.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hed2_maybe_col_nonempty_block(
+            HTMLEditUtils::IsBlockElement(
+                *leafContent, BlockInlineCheck::UseComputedDisplayStyle)
+                ? 1
+                : 0,
+            HTMLEditUtils::IsEmptyNode(
+                *leafContent,
+                {EmptyCheckOption::TreatSingleBRElementAsVisible,
+                 EmptyCheckOption::TreatNonEditableContentAsInvisible})
+                ? 1
+                : 0,
+            HTMLEditUtils::IsNeverElementContentsEditableByUser(*leafContent)
+                ? 1
+                : 0) != 0) {
+#else
     if (HTMLEditUtils::IsBlockElement(
             *leafContent, BlockInlineCheck::UseComputedDisplayStyle) &&
         !HTMLEditUtils::IsEmptyNode(
@@ -1398,6 +1689,7 @@ nsresult HTMLEditor::MaybeCollapseSelectionAtFirstEditableNode(
             {EmptyCheckOption::TreatSingleBRElementAsVisible,
              EmptyCheckOption::TreatNonEditableContentAsInvisible}) &&
         !HTMLEditUtils::IsNeverElementContentsEditableByUser(*leafContent)) {
+#endif
       leafContent = HTMLEditUtils::GetFirstLeafContent(
           *leafContent, leafNodeOptions,
           BlockInlineCheck::UseComputedDisplayStyle);
@@ -1503,8 +1795,16 @@ nsresult HTMLEditor::HandleKeyPressEvent(WidgetKeyboardEvent* aKeyboardEvent) {
       // If we're in the plaintext mode, and not tabbable editor, let's
       // insert a horizontal tabulation.
       if (IsPlaintextMailComposer()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_hed2_key_plain_tab_mod(
+                aKeyboardEvent->IsShift() ? 1 : 0,
+                aKeyboardEvent->IsControl() ? 1 : 0,
+                aKeyboardEvent->IsAlt() ? 1 : 0,
+                aKeyboardEvent->IsMeta() ? 1 : 0) != 0) {
+#else
         if (aKeyboardEvent->IsShift() || aKeyboardEvent->IsControl() ||
             aKeyboardEvent->IsAlt() || aKeyboardEvent->IsMeta()) {
+#endif
           return NS_OK;
         }
 
@@ -1518,13 +1818,28 @@ nsresult HTMLEditor::HandleKeyPressEvent(WidgetKeyboardEvent* aKeyboardEvent) {
 
       // Otherwise, e.g., we're an embedding editor in chrome, we can handle
       // "Tab" key as an input.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hed2_key_tab_mod(
+              aKeyboardEvent->IsControl() ? 1 : 0,
+              aKeyboardEvent->IsAlt() ? 1 : 0,
+              aKeyboardEvent->IsMeta() ? 1 : 0) != 0) {
+#else
       if (aKeyboardEvent->IsControl() || aKeyboardEvent->IsAlt() ||
           aKeyboardEvent->IsMeta()) {
+#endif
         return NS_OK;
       }
 
       RefPtr<Selection> selection = GetSelection();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (NS_WARN_IF(fb_widget_hed2_key_tab_bad_sel(
+                         selection != nullptr ? 1 : 0,
+                         selection ? static_cast<uint32_t>(
+                                         selection->RangeCount())
+                                   : 0) != 0)) {
+#else
       if (NS_WARN_IF(!selection) || NS_WARN_IF(!selection->RangeCount())) {
+#endif
         return NS_ERROR_FAILURE;
       }
 
@@ -1552,7 +1867,12 @@ nsresult HTMLEditor::HandleKeyPressEvent(WidgetKeyboardEvent* aKeyboardEvent) {
           NS_WARNING("HTMLEditor::HandleTabKeyPressInTable() failed");
           return EditorBase::ToGenericNSResult(result.unwrapErr());
         }
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_hed2_tab_in_table_not_handled(
+                result.inspect().Handled() ? 1 : 0) != 0) {
+#else
         if (!result.inspect().Handled()) {
+#endif
           return NS_OK;
         }
         nsresult rv = ScrollSelectionFocusIntoView();
@@ -1565,7 +1885,12 @@ nsresult HTMLEditor::HandleKeyPressEvent(WidgetKeyboardEvent* aKeyboardEvent) {
       // If selection is in an list item element, treat it as indent or outdent.
       if (HTMLEditUtils::IsListItemElement(*editableBlockElement)) {
         aKeyboardEvent->PreventDefault();
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_hed2_tab_list_indent(aKeyboardEvent->IsShift() ? 1 : 0) !=
+            0) {
+#else
         if (!aKeyboardEvent->IsShift()) {
+#endif
           nsresult rv = IndentAsAction();
           NS_WARNING_ASSERTION(NS_SUCCEEDED(rv),
                                "HTMLEditor::IndentAsAction() failed");
@@ -1579,7 +1904,12 @@ nsresult HTMLEditor::HandleKeyPressEvent(WidgetKeyboardEvent* aKeyboardEvent) {
 
       // If only "Tab" key is pressed in normal context, just treat it as
       // horizontal tab character input.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hed2_tab_skip_shift(aKeyboardEvent->IsShift() ? 1 : 0) !=
+          0) {
+#else
       if (aKeyboardEvent->IsShift()) {
+#endif
         return NS_OK;
       }
       aKeyboardEvent->PreventDefault();
@@ -1605,8 +1935,14 @@ nsresult HTMLEditor::HandleKeyPressEvent(WidgetKeyboardEvent* aKeyboardEvent) {
       // do so because Chrome does so, but execCommand("insertParagraph") keeps
       // working as contenteditable=true.  So, we cannot redirect in
       // InsertParagraphSeparatorAsAction().
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hed2_key_enter_line_break(
+              aKeyboardEvent->IsShift() ? 1 : 0,
+              editingHost->IsContentEditablePlainTextOnly() ? 1 : 0) != 0) {
+#else
       if (aKeyboardEvent->IsShift() ||
           editingHost->IsContentEditablePlainTextOnly()) {
+#endif
         // Only inserts a <br> element.
         nsresult rv = InsertLineBreakAsAction();
         NS_WARNING_ASSERTION(NS_SUCCEEDED(rv),
@@ -1622,7 +1958,12 @@ nsresult HTMLEditor::HandleKeyPressEvent(WidgetKeyboardEvent* aKeyboardEvent) {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed2_key_input_not_text(
+          aKeyboardEvent->IsInputtingText() ? 1 : 0) != 0) {
+#else
   if (!aKeyboardEvent->IsInputtingText()) {
+#endif
     // we don't PreventDefault() here or keybindings like control-x won't work
     return NS_OK;
   }
@@ -1631,14 +1972,28 @@ nsresult HTMLEditor::HandleKeyPressEvent(WidgetKeyboardEvent* aKeyboardEvent) {
   // first `.key` value to the surrogate pair, the preceding one has it and the
   // other has empty string.  In this case, we should handle only the first one
   // with the key value.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed2_key_skip_surrogate_pair(
+          StaticPrefs::dom_event_keypress_dispatch_once_per_surrogate_pair()
+              ? 1
+              : 0,
+          StaticPrefs::dom_event_keypress_key_allow_lone_surrogate() ? 1 : 0,
+          aKeyboardEvent->mKeyValue.IsEmpty() ? 1 : 0,
+          mozilla::IsSurrogate(aKeyboardEvent->mCharCode) ? 1 : 0) != 0) {
+#else
   if (!StaticPrefs::dom_event_keypress_dispatch_once_per_surrogate_pair() &&
       !StaticPrefs::dom_event_keypress_key_allow_lone_surrogate() &&
       aKeyboardEvent->mKeyValue.IsEmpty() &&
       mozilla::IsSurrogate(aKeyboardEvent->mCharCode)) {
+#endif
     return NS_OK;
   }
   nsAutoString str(aKeyboardEvent->mKeyValue);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed2_key_str_empty(str.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (str.IsEmpty()) {
+#endif
     str.Assign(static_cast<char16_t>(aKeyboardEvent->mCharCode));
   }
   // FYI: DIfferent from TextEditor, we can treat \r (CR) as-is in HTMLEditor.
@@ -1680,7 +2035,13 @@ NS_IMETHODIMP HTMLEditor::UpdateBaseURL() {
 
   // If no base tag, then set baseURL to the document's URL.  This is very
   // important, else relative URLs for links and images are wrong
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed2_upd_base_url_missing(
+          baseElementList != nullptr ? 1 : 0,
+          baseElementList && baseElementList->Item(0) ? 1 : 0) != 0) {
+#else
   if (!baseElementList || !baseElementList->Item(0)) {
+#endif
     document->SetBaseURI(document->GetDocumentURI());
   }
   return NS_OK;
@@ -1732,7 +2093,13 @@ nsresult HTMLEditor::InsertLineBreakAsAction(nsIPrincipal* aPrincipal) {
                        "HTMLEditor::InsertLineBreakAsSubAction() failed");
   // Don't return NS_SUCCESS_DOM_NO_OPERATION for compatibility of `execCommand`
   // result of Chrome.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<nsresult>(fb_widget_hed2_ins_lb_ret(
+      NS_FAILED(rv) ? 1 : 0, static_cast<int32_t>(rv),
+      static_cast<int32_t>(NS_OK)));
+#else
   return NS_FAILED(rv) ? rv : NS_OK;
+#endif
 }
 
 nsresult HTMLEditor::InsertParagraphSeparatorAsAction(
