@@ -47,6 +47,9 @@
 #include "nsNetUtil.h"
 #include "nsQueryObject.h"
 #include "nsServiceManagerUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::ipc;
 
@@ -336,12 +339,22 @@ RefPtr<GenericPromise> CookieServiceChild::TrackCookieLoad(
   // contexts.
   nsCOMPtr<nsICookieJarSettings> cookieJarSettings =
       CookieCommons::GetCookieJarSettings(aChannel);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_cookie_child_is_chips_unpart(
+          StaticPrefs::network_cookie_CHIPS_enabled() ? 1u : 0u,
+          cookieJarSettings->GetBlockingAllContexts() ? 1u : 0u,
+          result.contains(ThirdPartyAnalysis::IsForeign) ? 1u : 0u,
+          result.contains(ThirdPartyAnalysis::IsStorageAccessPermissionGranted)
+              ? 1u
+              : 0u)) {
+#else
   bool isCHIPS = StaticPrefs::network_cookie_CHIPS_enabled() &&
                  !cookieJarSettings->GetBlockingAllContexts();
   bool isUnpartitioned =
       !result.contains(ThirdPartyAnalysis::IsForeign) ||
       result.contains(ThirdPartyAnalysis::IsStorageAccessPermissionGranted);
   if (isCHIPS && isUnpartitioned) {
+#endif
     // Assert that the storage originAttributes is empty. In other words,
     // it's unpartitioned.
     MOZ_ASSERT(storageOriginAttributes.mPartitionKey.IsEmpty());
@@ -434,7 +447,12 @@ void CookieServiceChild::RemoveSingleCookie(const CookieStruct& aCookie,
   // When received by the content process we should not remove
   // the new cookie since we have already updated the content
   // process cookies. So we also check the expiry here.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_cookie_child_should_delete_stale(cookie->ExpiryInMSec(),
+                                          aCookie.expiryInMSec())) {
+#else
   if (cookie->ExpiryInMSec() <= aCookie.expiryInMSec()) {
+#endif
     cookiesList->Remove(result);
     NotifyObservers(cookie, aAttrs, CookieNotificationAction::CookieDeleted,
                     aOperationID);
@@ -523,10 +541,18 @@ IPCResult CookieServiceChild::RecvTrackCookiesLoad(
   }
 
   uint32_t cookieBehavior = cookieJarSettings->GetCookieBehavior();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_cookie_child_is_tp_behavior(
+             cookieBehavior, nsICookieService::BEHAVIOR_REJECT_FOREIGN,
+             nsICookieService::BEHAVIOR_LIMIT_FOREIGN,
+             nsICookieService::BEHAVIOR_REJECT_TRACKER,
+             nsICookieService::BEHAVIOR_PARTITION_FOREIGN) != 0;
+#else
   return cookieBehavior == nsICookieService::BEHAVIOR_REJECT_FOREIGN ||
          cookieBehavior == nsICookieService::BEHAVIOR_LIMIT_FOREIGN ||
          cookieBehavior == nsICookieService::BEHAVIOR_REJECT_TRACKER ||
          cookieBehavior == nsICookieService::BEHAVIOR_PARTITION_FOREIGN;
+#endif
 }
 
 CookieServiceChild::CookieNotificationAction
@@ -562,12 +588,22 @@ CookieServiceChild::RecordDocumentCookie(Cookie* aCookie,
   bool cookieFound = bool(result);
   if (result) {
     Cookie* cookie = result.get();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_cookie_child_is_same_entry(
+            cookie->Value().Equals(aCookie->Value()) ? 1u : 0u,
+            cookie->ExpiryInMSec(), aCookie->ExpiryInMSec(),
+            cookie->IsSecure() ? 1u : 0u, aCookie->IsSecure() ? 1u : 0u,
+            cookie->SameSite(), aCookie->SameSite(),
+            cookie->IsSession() ? 1u : 0u, aCookie->IsSession() ? 1u : 0u,
+            cookie->IsHttpOnly() ? 1u : 0u, aCookie->IsHttpOnly() ? 1u : 0u)) {
+#else
     if (cookie->Value().Equals(aCookie->Value()) &&
         cookie->ExpiryInMSec() == aCookie->ExpiryInMSec() &&
         cookie->IsSecure() == aCookie->IsSecure() &&
         cookie->SameSite() == aCookie->SameSite() &&
         cookie->IsSession() == aCookie->IsSession() &&
         cookie->IsHttpOnly() == aCookie->IsHttpOnly()) {
+#endif
       cookie->SetLastAccessedInUSec(aCookie->LastAccessedInUSec());
       return CookieNotificationAction::NoActionNeeded;
     }
@@ -666,6 +702,14 @@ void CookieServiceChild::AddCookieFromDocument(
     auto result = cookies->Lookup(aCookie);
     if (result) {
       Cookie* existingCookie = result.get();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_cookie_child_should_overwrite_block(
+              existingCookie->IsHttpOnly() ? 1u : 0u,
+              existingCookie->IsSecure() ? 1u : 0u,
+              isPotentiallyTrustworthy ? 1u : 0u)) {
+        return;
+      }
+#else
       // Can't overwrite an httponly cookie from a script context.
       if (existingCookie->IsHttpOnly()) {
         return;
@@ -676,6 +720,7 @@ void CookieServiceChild::AddCookieFromDocument(
       if (existingCookie->IsSecure() && !isPotentiallyTrustworthy) {
         return;
       }
+#endif
     }
   }
 

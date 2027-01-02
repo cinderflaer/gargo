@@ -20,6 +20,9 @@
 #include "nsNetUtil.h"
 #include "nsSocketTransport2.h"
 #include "xpcpublic.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 static mozilla::LazyLogModule gNCSLog("NetworkConnectivityService");
 #undef LOG
@@ -196,9 +199,16 @@ static inline bool NAT64PrefixFromPref(NetAddr* prefix) {
 
 static inline bool NAT64PrefixCompare(const NetAddr& prefix1,
                                       const NetAddr& prefix2) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_ncs_nat64_prefix_eq(prefix1.inet6.ip.u64[0],
+                                    prefix1.inet6.ip.u32[2],
+                                    prefix2.inet6.ip.u64[0],
+                                    prefix2.inet6.ip.u32[2]) != 0;
+#else
   // Compare the first 96 bits as 64 + 32
   return prefix1.inet6.ip.u64[0] == prefix2.inet6.ip.u64[0] &&
          prefix1.inet6.ip.u32[2] == prefix2.inet6.ip.u32[2];
+#endif
 }
 
 void NetworkConnectivityService::PerformChecks() {
@@ -265,6 +275,16 @@ void NetworkConnectivityService::SaveNAT64Prefixes(nsIDNSRecord* aRecord) {
 
   // use port 80 as dummy value for NetAddr
   while (NS_SUCCEEDED(rec->GetNextAddr(80, &addr))) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_net_ncs_is_nat64_well_known(
+            static_cast<uint32_t>(addr.raw.family),
+            static_cast<uint32_t>(AF_INET6), addr.IsIPAddrV4Mapped() ? 1u : 0u,
+            addr.inet6.ip.u8[12], addr.inet6.ip.u8[13], addr.inet6.ip.u8[14],
+            addr.inet6.ip.u8[15])) {
+      continue;
+    }
+    addr.inet6.ip.u8[15] &= ~(uint32_t)1;
+#else
     if (addr.raw.family != AF_INET6 || addr.IsIPAddrV4Mapped()) {
       // These are not the kind of addresses we are looking for.
       continue;
@@ -281,6 +301,7 @@ void NetworkConnectivityService::SaveNAT64Prefixes(nsIDNSRecord* aRecord) {
         (addr.inet6.ip.u8[14] != 0) || (addr.inet6.ip.u8[15] != 170)) {
       continue;
     }
+#endif
 
     mNAT64Prefixes.AppendElement(addr);
   }
@@ -345,8 +366,14 @@ NetworkConnectivityService::OnLookupComplete(nsICancelable* aRequest,
     SaveNAT64Prefixes(aRecord);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ncs_all_dns_done(
+          mDNSv4Request ? 1u : 0u, mDNSv6Request ? 1u : 0u,
+          mDNS_HTTPSRequest ? 1u : 0u, mNAT64Request ? 1u : 0u)) {
+#else
   if (!mDNSv4Request && !mDNSv6Request && !mDNS_HTTPSRequest &&
       !mNAT64Request) {
+#endif
     NotifyObservers("network:connectivity-service:dns-checks-complete");
   }
   return NS_OK;
@@ -406,7 +433,15 @@ NetworkConnectivityService::RecheckDNS() {
 NS_IMETHODIMP
 NetworkConnectivityService::Observe(nsISupports* aSubject, const char* aTopic,
                                     const char16_t* aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fbTopic =
+      aTopic ? fb_net_ncs_observe_topic_kind(
+                   reinterpret_cast<const uint8_t*>(aTopic), strlen(aTopic))
+             : 0;
+  if (fbTopic == 1) {
+#else
   if (!strcmp(aTopic, "network:captive-portal-connectivity")) {
+#endif
     // Captive portal is cleared, so we redo the checks.
     PerformChecks();
   } else if (!strcmp(aTopic, NS_XPCOM_SHUTDOWN_OBSERVER_ID)) {
@@ -439,7 +474,11 @@ NetworkConnectivityService::Observe(nsISupports* aSubject, const char* aTopic,
              !NS_LITERAL_STRING_FROM_CSTRING(NS_NETWORK_LINK_DATA_UNKNOWN)
                   .Equals(aData)) {
     PerformChecks();
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fbTopic == 2) {
+#else
   } else if (!strcmp(aTopic, "browser-idle-startup-tasks-finished")) {
+#endif
     // GeckoView notifies this topic once per window, but we only want to run
     // the checks the first time.
     if (mIdleStartupDone) {

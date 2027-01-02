@@ -31,6 +31,9 @@
 #include "nsWeakReference.h"
 #include "prio.h"
 #include "prprf.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 // Default values used to initialize a nsIncrementalDownload object.
 #define DEFAULT_CHUNK_SIZE (4096 * 16)  // bytes
@@ -81,9 +84,13 @@ static void MakeRangeSpec(const int64_t& size, const int64_t& maxSize,
 
   if (fetchRemaining) return;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int64_t end = fb_net_incdl_range_end(size, maxSize, chunkSize);
+#else
   int64_t end = size + int64_t(chunkSize);
   if (maxSize != int64_t(-1) && end > maxSize) end = maxSize;
   end -= 1;
+#endif
 
   rangeSpec.AppendInt(int64_t(end));
 }
@@ -254,7 +261,11 @@ nsresult nsIncrementalDownload::ProcessTimeout() {
 
   // Don't bother making a range request if we are just going to fetch the
   // entire document.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_incdl_should_fetch_range(mInterval, mCurrentSize)) {
+#else
   if (mInterval || mCurrentSize != int64_t(0)) {
+#endif
     nsAutoCString range;
     MakeRangeSpec(mCurrentSize, mTotalSize, mChunkSize, mInterval == 0, range);
 

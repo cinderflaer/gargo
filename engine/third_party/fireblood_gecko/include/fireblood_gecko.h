@@ -16965,6 +16965,94 @@ int32_t fb_net_dns_q_pick_dequeue(
     uint8_t low_empty,
     uint8_t high_only);
 
+/* Wave 66: NetworkConnectivityService, CookieServiceChild, PKCS11Token, CacheFileContextEvictor, nsIncrementalDownload */
+int32_t fb_net_ncs_is_nat64_well_known(
+    uint32_t family,
+    uint32_t af_inet6,
+    uint8_t is_v4_mapped,
+    uint8_t b12,
+    uint8_t b13,
+    uint8_t b14,
+    uint8_t b15);
+
+int32_t fb_net_ncs_nat64_prefix_eq(
+    uint64_t a0,
+    uint32_t a2,
+    uint64_t b0,
+    uint32_t b2);
+
+int32_t fb_net_ncs_all_dns_done(
+    uint8_t has_v4,
+    uint8_t has_v6,
+    uint8_t has_https,
+    uint8_t has_nat64);
+
+int32_t fb_net_ncs_observe_topic_kind(
+    const uint8_t* ptr,
+    size_t len);
+
+int32_t fb_cookie_child_is_tp_behavior(
+    uint32_t b,
+    uint32_t b_rej_foreign,
+    uint32_t b_lim_foreign,
+    uint32_t b_rej_tracker,
+    uint32_t b_part_foreign);
+
+int32_t fb_cookie_child_should_overwrite_block(
+    uint8_t is_httponly,
+    uint8_t is_secure,
+    uint8_t is_trustworthy);
+
+int32_t fb_cookie_child_is_same_entry(
+    uint8_t val_eq,
+    int64_t exp_a,
+    int64_t exp_b,
+    uint8_t sec_a,
+    uint8_t sec_b,
+    int32_t ss_a,
+    int32_t ss_b,
+    uint8_t sess_a,
+    uint8_t sess_b,
+    uint8_t ho_a,
+    uint8_t ho_b);
+
+int32_t fb_cookie_child_is_chips_unpart(
+    uint8_t chips_enabled,
+    uint8_t blocking_all,
+    uint8_t is_foreign,
+    uint8_t storage_access);
+
+int32_t fb_cookie_child_should_delete_stale(
+    int64_t existing_exp,
+    int64_t msg_exp);
+
+int32_t fb_sec_pkcs11_can_have_password(
+    uint8_t need_login,
+    uint8_t need_user_init);
+
+int32_t fb_sec_pkcs11_has_password(
+    uint8_t need_login,
+    uint8_t need_user_init);
+
+int32_t fb_sec_pkcs11_need_init_pin(
+    uint8_t old_empty,
+    uint8_t need_user_init);
+
+int32_t fb_cache_evictor_index_action(
+    uint8_t has_entries,
+    uint8_t up_to_date,
+    uint8_t was_up_to_date,
+    uint8_t is_evicting);
+
+int64_t fb_net_incdl_range_end(
+    int64_t size,
+    int64_t max_size,
+    int32_t chunk_size);
+
+int32_t fb_net_incdl_should_fetch_range(
+    int32_t interval,
+    int64_t current_size);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

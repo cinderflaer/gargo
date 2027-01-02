@@ -23,6 +23,9 @@
 #include "nsNetUtil.h"
 #include "nsString.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -174,6 +177,31 @@ void CacheFileContextEvictor::CacheIndexStateChanged() {
 
   bool isUpToDate = false;
   CacheIndex::IsUpToDate(&isUpToDate);
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fbAction = fb_cache_evictor_index_action(
+      mEntries.Length() != 0 ? 1u : 0u, isUpToDate ? 1u : 0u,
+      mIndexIsUpToDate ? 1u : 0u, mEvicting ? 1u : 0u);
+  if (fbAction == 0) {
+    mIndexIsUpToDate = isUpToDate;
+    return;
+  }
+  if (fbAction == 1) {
+    return;
+  }
+  if (isUpToDate && mIndexIsUpToDate) {
+    LOG(
+        ("CacheFileContextEvictor::CacheIndexStateChanged() - Index is up to "
+         "date, we have some context to evict but eviction is not running! "
+         "Starting now."));
+  }
+  mIndexIsUpToDate = isUpToDate;
+  if (fbAction == 2) {
+    CreateIterators();
+    StartEvicting();
+  } else {
+    CloseIterators();
+  }
+#else
   if (mEntries.Length() == 0) {
     // Just save the state and exit, since there is nothing to do
     mIndexIsUpToDate = isUpToDate;
@@ -206,6 +234,7 @@ void CacheFileContextEvictor::CacheIndexStateChanged() {
   } else {
     CloseIterators();
   }
+#endif
 }
 
 void CacheFileContextEvictor::WasEvicted(const nsACString& aKey, nsIFile* aFile,

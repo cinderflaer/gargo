@@ -18,6 +18,9 @@
 #include "nsServiceManagerUtils.h"
 #include "prerror.h"
 #include "secerr.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::psm;
@@ -291,7 +294,12 @@ PKCS11Token::Reset(JSContext* aCx, Promise** aPromise) {
 nsresult DoChangePassword(const UniquePK11SlotInfo& slot,
                           const nsACString& oldPassword,
                           const nsACString& newPassword) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_pkcs11_need_init_pin(oldPassword.IsEmpty() ? 1u : 0u,
+                                  PK11_NeedUserInit(slot.get()) ? 1u : 0u)) {
+#else
   if (oldPassword.IsEmpty() && PK11_NeedUserInit(slot.get())) {
+#endif
     return mozilla::MapSECStatus(
         PK11_InitPin(slot.get(), "", PromiseFlatCString(newPassword).get()));
   }
@@ -358,9 +366,15 @@ NS_IMETHODIMP
 PKCS11Token::GetCanHavePassword(bool* canHavePassword) {
   // A token is considered able to have a password if CKF_LOGIN_REQUIRED is set
   // or if CKF_USER_PIN_INITIALIZED is set.
+#ifdef MOZ_FIREBLOOD_GECKO
+  *canHavePassword =
+      fb_sec_pkcs11_can_have_password(
+          PK11_NeedLogin(mSlot.get()) ? 1u : 0u,
+          PK11_NeedUserInit(mSlot.get()) ? 1u : 0u) != 0;
+#else
   *canHavePassword =
       PK11_NeedLogin(mSlot.get()) || !PK11_NeedUserInit(mSlot.get());
-  ;
+#endif
   return NS_OK;
 }
 
@@ -368,7 +382,13 @@ NS_IMETHODIMP
 PKCS11Token::GetHasPassword(bool* hasPassword) {
   // A token has a password if CKF_LOGIN_REQUIRED is set and
   // CKF_USER_PIN_INITIALIZED is set.
+#ifdef MOZ_FIREBLOOD_GECKO
+  *hasPassword =
+      fb_sec_pkcs11_has_password(PK11_NeedLogin(mSlot.get()) ? 1u : 0u,
+                                 PK11_NeedUserInit(mSlot.get()) ? 1u : 0u) != 0;
+#else
   *hasPassword = PK11_NeedLogin(mSlot.get()) && !PK11_NeedUserInit(mSlot.get());
+#endif
   return NS_OK;
 }
 
