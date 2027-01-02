@@ -33,6 +33,9 @@
 #include "mozilla/layers/TextureClientRecycleAllocator.h"
 #include "nsISupportsUtils.h"  // for NS_IF_ADDREF
 #include "nsProxyRelease.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef XP_DARWIN
 #  include "MacIOSurfaceImage.h"
@@ -57,7 +60,12 @@ Atomic<int32_t> Image::sSerialCounter(0);
 Atomic<uint32_t> ImageContainer::sGenerationCounter(0);
 
 static Maybe<IntSize> CheckedPictureRectEnd(const IntRect& aPictureRect) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_imgc_rect_invalid(aPictureRect.IsEmpty() ? 1 : 0, aPictureRect.X(),
+                               aPictureRect.Y()) != 0) {
+#else
   if (aPictureRect.IsEmpty() || aPictureRect.X() < 0 || aPictureRect.Y() < 0) {
+#endif
     return Nothing();
   }
 
@@ -74,8 +82,15 @@ static Maybe<IntSize> CheckedPictureRectEnd(const IntRect& aPictureRect) {
 Maybe<IntSize> Image::GetAddressableSize() const {
   const IntSize size = GetSize();
   const Maybe<IntSize> pictureEnd = CheckedPictureRectEnd(GetPictureRect());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_imgc_addr_size_ok(
+          IsValid() ? 1 : 0, size.IsEmpty() ? 1 : 0, pictureEnd ? 1 : 0,
+          pictureEnd ? pictureEnd->width : 0, size.width,
+          pictureEnd ? pictureEnd->height : 0, size.height) == 0) {
+#else
   if (!IsValid() || size.IsEmpty() || !pictureEnd ||
       pictureEnd->width > size.width || pictureEnd->height > size.height) {
+#endif
     return Nothing();
   }
   return Some(size);
@@ -97,7 +112,12 @@ void BufferRecycleBin::RecycleBuffer(UniquePtr<uint8_t[]> aBuffer,
                                      uint32_t aSize) {
   MutexAutoLock lock(mLock);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_imgc_recycle_mismatch(mRecycledBuffers.IsEmpty() ? 1 : 0, aSize,
+                                   mRecycledBufferSize) != 0) {
+#else
   if (!mRecycledBuffers.IsEmpty() && aSize != mRecycledBufferSize) {
+#endif
     mRecycledBuffers.Clear();
   }
   mRecycledBufferSize = aSize;
@@ -107,7 +127,12 @@ void BufferRecycleBin::RecycleBuffer(UniquePtr<uint8_t[]> aBuffer,
 UniquePtr<uint8_t[]> BufferRecycleBin::GetBuffer(uint32_t aSize) {
   MutexAutoLock lock(mLock);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_imgc_get_buf_miss(mRecycledBuffers.IsEmpty() ? 1 : 0, aSize,
+                               mRecycledBufferSize) != 0) {
+#else
   if (mRecycledBuffers.IsEmpty() || mRecycledBufferSize != aSize) {
+#endif
     return MakeUniqueFallible<uint8_t[]>(aSize);
   }
 
@@ -211,8 +236,17 @@ void ImageContainer::EnsureImageClient() {
 }
 
 bool ImageContainer::HasOpenImageClient() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_imgc_has_open_client(
+             mImageClient ? 1 : 0,
+             (mImageClient &&
+              mImageClient->GetForwarder()->GetLayersIPCActor()->IPCOpen())
+                 ? 1
+                 : 0) != 0;
+#else
   return mImageClient &&
          mImageClient->GetForwarder()->GetLayersIPCActor()->IPCOpen();
+#endif
 }
 
 ImageContainer::ImageContainer(ImageUsageType aUsageType, Mode aFlag)
@@ -251,7 +285,12 @@ ImageContainer::~ImageContainer() {
   Maybe<uint32_t> length =
       ImageDataSerializer::ComputeRGBBufferSize(aSize, aFormat);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_imgc_sdb_invalid(stride.isNothing() ? 1 : 0,
+                              length.isNothing() ? 1 : 0) != 0) {
+#else
   if (stride.isNothing() || length.isNothing()) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 

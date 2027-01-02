@@ -39,6 +39,9 @@
 #include "skia/src/core/SkRasterPipeline.h"
 #include "skia/src/core/SkWriteBuffer.h"
 #include "skia/src/shaders/SkEmptyShader.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef XP_DARWIN
 #  include <CoreGraphics/CGBitmapContext.h>
@@ -82,6 +85,25 @@ class GradientStopsSkia : public GradientStops {
 
     // Skia gradients always require a stop at 0.0 and 1.0, insert these if
     // we don't have them.
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t shift = fb_gfx_dts_grad_shift(aStops[0].offset);
+    mCount = fb_gfx_dts_grad_count(aNumStops, aStops[0].offset,
+                                   aStops[aNumStops - 1].offset);
+    mColors.resize(mCount);
+    mPositions.resize(mCount);
+    if (fb_gfx_dts_need_pre_stop(aStops[0].offset) != 0) {
+      mColors[0] = ColorToSkColor4f(aStops[0].color);
+      mPositions[0] = 0;
+    }
+    for (uint32_t i = 0; i < aNumStops; i++) {
+      mColors[i + shift] = ColorToSkColor4f(aStops[i].color);
+      mPositions[i + shift] = aStops[i].offset;
+    }
+    if (fb_gfx_dts_need_post_stop(aStops[aNumStops - 1].offset) != 0) {
+      mColors[mCount - 1] = ColorToSkColor4f(aStops[aNumStops - 1].color);
+      mPositions[mCount - 1] = 1;
+    }
+#else
     uint32_t shift = 0;
     if (aStops[0].offset != 0) {
       mCount++;
@@ -104,6 +126,7 @@ class GradientStopsSkia : public GradientStops {
       mColors[mCount - 1] = ColorToSkColor4f(aStops[aNumStops - 1].color);
       mPositions[mCount - 1] = 1;
     }
+#endif
   }
 
   BackendType GetBackendType() const override { return BackendType::SKIA; }
@@ -145,7 +168,12 @@ static void ReleaseTemporaryMappedSurface(const void* aPixels, void* aContext) {
 
 static void WriteRGBXFormat(uint8_t* aData, const IntSize& aSize,
                             const int32_t aStride, SurfaceFormat aFormat) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_dts_skip_rgbx_write(aFormat == SurfaceFormat::B8G8R8X8 ? 1 : 0,
+                                 aSize.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (aFormat != SurfaceFormat::B8G8R8X8 || aSize.IsEmpty()) {
+#endif
     return;
   }
 
@@ -262,7 +290,11 @@ static sk_sp<SkImage> GetSkImageForSurface(SourceSurface* aSurface,
                                            Maybe<MutexAutoLock>* aLock,
                                            const Rect* aBounds = nullptr,
                                            const Matrix* aMatrix = nullptr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_dts_has_surf(aSurface ? 1 : 0) == 0) {
+#else
   if (!aSurface) {
+#endif
     gfxDebug() << "Creating null Skia image from null SourceSurface";
     return nullptr;
   }

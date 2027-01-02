@@ -44,6 +44,9 @@
 #include "nsProperties.h"
 #include "prenv.h"
 #include "prsystem.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -90,6 +93,11 @@ RasterImage::~RasterImage() {
 }
 
 nsresult RasterImage::Init(const char* aMimeType, uint32_t aFlags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rimg_init_ok(mInitialized ? 1 : 0, mError ? 1 : 0) == 0) {
+    return mInitialized ? NS_ERROR_ILLEGAL_VALUE : NS_ERROR_FAILURE;
+  }
+#else
   // We don't support re-initialization
   if (mInitialized) {
     return NS_ERROR_ILLEGAL_VALUE;
@@ -99,16 +107,25 @@ nsresult RasterImage::Init(const char* aMimeType, uint32_t aFlags) {
   if (mError) {
     return NS_ERROR_FAILURE;
   }
+#endif
 
   // We want to avoid redecodes for transient images.
   MOZ_ASSERT_IF(aFlags & INIT_FLAG_TRANSIENT,
                 !(aFlags & INIT_FLAG_DISCARDABLE));
 
   // Store initialization data
+#ifdef MOZ_FIREBLOOD_GECKO
+  StoreDiscardable(fb_gfx_rimg_init_flag(aFlags, INIT_FLAG_DISCARDABLE) != 0);
+  StoreWantFullDecode(
+      fb_gfx_rimg_init_flag(aFlags, INIT_FLAG_DECODE_IMMEDIATELY) != 0);
+  StoreTransient(fb_gfx_rimg_init_flag(aFlags, INIT_FLAG_TRANSIENT) != 0);
+  StoreSyncLoad(fb_gfx_rimg_init_flag(aFlags, INIT_FLAG_SYNC_LOAD) != 0);
+#else
   StoreDiscardable(!!(aFlags & INIT_FLAG_DISCARDABLE));
   StoreWantFullDecode(!!(aFlags & INIT_FLAG_DECODE_IMMEDIATELY));
   StoreTransient(!!(aFlags & INIT_FLAG_TRANSIENT));
   StoreSyncLoad(!!(aFlags & INIT_FLAG_SYNC_LOAD));
+#endif
 
   // Use the MIME type to select a decoder type, and make sure there *is* a
   // decoder for this MIME type.
@@ -119,7 +136,11 @@ nsresult RasterImage::Init(const char* aMimeType, uint32_t aFlags) {
   }
 
   // Lock this image's surfaces in the SurfaceCache if we're not discardable.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rimg_should_lock(LoadDiscardable() ? 1 : 0) != 0) {
+#else
   if (!LoadDiscardable()) {
+#endif
     mLockCount++;
     SurfaceCache::LockImage(ImageKey(this));
   }
@@ -158,7 +179,12 @@ RasterImage::RequestRefresh(const TimeStamp& aTime) {
   // Notify listeners that our frame has actually changed, but do this only
   // once for all frames that we've now passed (if AdvanceFrame() was called
   // more than once).
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rimg_need_notify(res.mDirtyRect.IsEmpty() ? 1 : 0,
+                              res.mFrameAdvanced ? 1 : 0) != 0) {
+#else
   if (!res.mDirtyRect.IsEmpty() || res.mFrameAdvanced) {
+#endif
     auto dirtyRect = OrientedIntRect::FromUnknownRect(res.mDirtyRect);
     NotifyProgress(NoProgress, dirtyRect);
   }
@@ -236,6 +262,11 @@ nsresult RasterImage::GetNativeSizes(nsTArray<IntSize>& aNativeSizes) {
 
 //******************************************************************************
 size_t RasterImage::GetNativeSizesLength() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<size_t>(fb_gfx_rimg_native_sizes_len(
+      mError ? 1 : 0, LoadHasSize() ? 1 : 0, mNativeSizes.IsEmpty() ? 1 : 0,
+      mNativeSizes.Length()));
+#else
   if (mError || !LoadHasSize()) {
     return 0;
   }
@@ -245,6 +276,7 @@ size_t RasterImage::GetNativeSizesLength() {
   }
 
   return mNativeSizes.Length();
+#endif
 }
 
 //******************************************************************************
@@ -265,7 +297,11 @@ AspectRatio RasterImage::GetIntrinsicRatio() {
     return {};
   }
   OrientedIntSize size = mSize;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rimg_res_mismatch(mResolution.mX, mResolution.mY) != 0) {
+#else
   if (mResolution.mX != mResolution.mY) {
+#endif
     mResolution.ApplyXTo(size.width);
     mResolution.ApplyYTo(size.height);
   }

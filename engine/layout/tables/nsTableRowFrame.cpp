@@ -29,6 +29,9 @@
 #ifdef ACCESSIBILITY
 #  include "nsAccessibilityService.h"
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -55,18 +58,30 @@ void TableCellReflowInput::FixUp(const LogicalSize& aAvailSpace) {
       "have unconstrained inline-size; this should only result from very large "
       "sizes, not attempts at intrinsic inline size calculation");
   if (NS_UNCONSTRAINEDSIZE != ComputedISize()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    nscoord computedISize = fb_gfx_trf_fixup_size(
+        aAvailSpace.ISize(mWritingMode),
+        ComputedLogicalBorderPadding(mWritingMode).IStartEnd(mWritingMode));
+#else
     nscoord computedISize =
         aAvailSpace.ISize(mWritingMode) -
         ComputedLogicalBorderPadding(mWritingMode).IStartEnd(mWritingMode);
     computedISize = std::max(0, computedISize);
+#endif
     SetComputedISize(computedISize);
   }
   if (NS_UNCONSTRAINEDSIZE != ComputedBSize() &&
       NS_UNCONSTRAINEDSIZE != aAvailSpace.BSize(mWritingMode)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    nscoord computedBSize = fb_gfx_trf_fixup_size(
+        aAvailSpace.BSize(mWritingMode),
+        ComputedLogicalBorderPadding(mWritingMode).BStartEnd(mWritingMode));
+#else
     nscoord computedBSize =
         aAvailSpace.BSize(mWritingMode) -
         ComputedLogicalBorderPadding(mWritingMode).BStartEnd(mWritingMode);
     computedBSize = std::max(0, computedBSize);
+#endif
     SetComputedBSize(computedBSize);
   }
 }
@@ -89,6 +104,15 @@ void nsTableRowFrame::InitChildReflowInput(nsPresContext& aPresContext,
 }
 
 void nsTableRowFrame::SetFixedBSize(nscoord aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  nscoord bsize = fb_gfx_trf_clamp_nonneg(aValue);
+  bool hadFixed = HasFixedBSize();
+  mStyleFixedBSize =
+      fb_gfx_trf_fixed_bsize_upd(hadFixed ? 1 : 0, mStyleFixedBSize, bsize);
+  if (!hadFixed && bsize > 0) {
+    SetHasFixedBSize(true);
+  }
+#else
   nscoord bsize = std::max(0, aValue);
   if (HasFixedBSize()) {
     if (bsize > mStyleFixedBSize) {
@@ -100,9 +124,19 @@ void nsTableRowFrame::SetFixedBSize(nscoord aValue) {
       SetHasFixedBSize(true);
     }
   }
+#endif
 }
 
 void nsTableRowFrame::SetPctBSize(float aPctValue, bool aForce) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  nscoord bsize = fb_gfx_trf_clamp_nonneg(NSToCoordRound(aPctValue * 100.0f));
+  bool hadPct = HasPctBSize();
+  mStylePctBSize = fb_gfx_trf_pct_bsize_upd(hadPct ? 1 : 0, mStylePctBSize,
+                                            bsize, aForce ? 1 : 0);
+  if (!hadPct && bsize > 0) {
+    SetHasPctBSize(true);
+  }
+#else
   nscoord bsize = std::max(0, NSToCoordRound(aPctValue * 100.0f));
   if (HasPctBSize()) {
     if ((bsize > mStylePctBSize) || aForce) {
@@ -114,6 +148,7 @@ void nsTableRowFrame::SetPctBSize(float aPctValue, bool aForce) {
       SetHasPctBSize(true);
     }
   }
+#endif
 }
 
 /* ----------- nsTableRowFrame ---------- */
@@ -220,7 +255,13 @@ void nsTableRowFrame::InsertFrames(ChildListID aListID, nsIFrame* aPrevFrame,
   NS_ASSERTION(aListID == FrameChildListID::Principal, "unexpected child list");
   NS_ASSERTION(!aPrevFrame || aPrevFrame->GetParent() == this,
                "inserting after sibling frame with different parent");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_trf_is_append_insert(
+          mFrames.IsEmpty() ? 1 : 0, aPrevFrame ? 1 : 0,
+          (aPrevFrame && aPrevFrame->GetNextSibling()) ? 1 : 0) != 0) {
+#else
   if (mFrames.IsEmpty() || (aPrevFrame && !aPrevFrame->GetNextSibling())) {
+#endif
     // This is actually an append (though our caller didn't figure that out),
     // and our append codepath is both simpler/faster _and_ less buggy.
     // https://bugzilla.mozilla.org/show_bug.cgi?id=1388898 tracks the bugginess

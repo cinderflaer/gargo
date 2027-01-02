@@ -44,6 +44,9 @@
 #include "nsString.h"
 #include "nsStubDocumentObserver.h"
 #include "nsWindowSizes.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -92,9 +95,20 @@ class SVGRootRenderingObserver final : public SVGRenderingObserver {
     Element* elem = GetReferencedElementWithoutObserving();
     MOZ_ASSERT(elem, "missing root SVG node");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_vimg_honor_inval(mHonoringInvalidations ? 1 : 0,
+                                mDocWrapper->ShouldIgnoreInvalidation() ? 1
+                                                                        : 0) !=
+        0) {
+      nsIFrame* frame = elem->GetPrimaryFrame();
+      if (fb_gfx_vimg_frame_destroying(
+              frame ? 1 : 0,
+              (frame && frame->PresShell()->IsDestroying()) ? 1 : 0) != 0) {
+#else
     if (mHonoringInvalidations && !mDocWrapper->ShouldIgnoreInvalidation()) {
       nsIFrame* frame = elem->GetPrimaryFrame();
       if (!frame || frame->PresShell()->IsDestroying()) {
+#endif
         // We're being destroyed. Bail out.
         return;
       }
@@ -268,19 +282,37 @@ bool SVGDrawingCallback::operator()(gfxContext* aContext,
   }
   aContext->SetMatrixDouble(
       aContext->CurrentMatrixDouble().PreMultiply(matrix).PreScale(
+#ifdef MOZ_FIREBLOOD_GECKO
+          fb_gfx_vimg_scale_ratio(mSize.width, mViewportSize.width),
+          fb_gfx_vimg_scale_ratio(mSize.height, mViewportSize.height)));
+#else
           double(mSize.width) / mViewportSize.width,
           double(mSize.height) / mViewportSize.height));
+#endif
 
   nsRect svgRect(nsPoint(), CSSPixel::ToAppUnits(mViewportSize));
 
   RenderDocumentFlags renderDocFlags =
       RenderDocumentFlags::IgnoreViewportScrolling;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_vimg_need_async((mImageFlags & imgIContainer::FLAG_SYNC_DECODE)
+                                 ? 1
+                                 : 0) != 0) {
+    renderDocFlags |= RenderDocumentFlags::AsyncDecodeImages;
+  }
+  if (fb_gfx_vimg_need_hq(
+          (mImageFlags & imgIContainer::FLAG_HIGH_QUALITY_SCALING) ? 1 : 0) !=
+      0) {
+    renderDocFlags |= RenderDocumentFlags::UseHighQualityScaling;
+  }
+#else
   if (!(mImageFlags & imgIContainer::FLAG_SYNC_DECODE)) {
     renderDocFlags |= RenderDocumentFlags::AsyncDecodeImages;
   }
   if (mImageFlags & imgIContainer::FLAG_HIGH_QUALITY_SCALING) {
     renderDocFlags |= RenderDocumentFlags::UseHighQualityScaling;
   }
+#endif
 
   presShell->RenderDocument(svgRect, renderDocFlags,
                             NS_RGBA(0, 0, 0, 0),  // transparent

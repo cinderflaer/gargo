@@ -55,6 +55,9 @@
 #  include FT_FREETYPE_H
 #endif
 #include "mozilla/StaticPrefs_gfx.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #if defined(MOZ_LOGGING)
 GFX2D_API mozilla::LogModule* GetGFX2DLog() {
@@ -163,7 +166,11 @@ bool Factory::ReasonableSurfaceSize(const IntSize& aSize) {
 }
 
 bool Factory::AllowedSurfaceSize(const IntSize& aSize) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_fac_use_cfg_limits(sConfig ? 1 : 0) != 0) {
+#else
   if (sConfig) {
+#endif
     return Factory::CheckSurfaceSize(aSize, sConfig->mMaxTextureSize,
                                      sConfig->mMaxAllocSize);
   }
@@ -173,6 +180,17 @@ bool Factory::AllowedSurfaceSize(const IntSize& aSize) {
 
 bool Factory::CheckSurfaceSize(const IntSize& sz, int32_t extentLimit,
                                int32_t allocLimit) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_fac_size_nonpos(sz.width, sz.height) != 0) {
+    return false;
+  }
+
+  // reject images with sides bigger than limit
+  if (fb_gfx_fac_exceeds_extent(sz.width, sz.height, extentLimit) != 0) {
+    gfxDebug() << "Surface size too large (exceeds extent limit)!";
+    return false;
+  }
+#else
   if (sz.width <= 0 || sz.height <= 0) {
     return false;
   }
@@ -182,6 +200,7 @@ bool Factory::CheckSurfaceSize(const IntSize& sz, int32_t extentLimit,
     gfxDebug() << "Surface size too large (exceeds extent limit)!";
     return false;
   }
+#endif
 
   // assuming 4 bytes per pixel, make sure the allocation size
   // doesn't overflow a int32_t either
@@ -199,7 +218,11 @@ bool Factory::CheckSurfaceSize(const IntSize& sz, int32_t extentLimit,
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_fac_exceeds_alloc(allocLimit, numBytes.value()) != 0) {
+#else
   if (allocLimit && allocLimit < numBytes.value()) {
+#endif
     gfxDebug() << "Surface size too large (exceeds allocation limit)!";
     return false;
   }
@@ -242,6 +265,16 @@ already_AddRefed<DrawTarget> Factory::CreateDrawTarget(BackendType aBackend,
 
 already_AddRefed<PathBuilder> Factory::CreatePathBuilder(BackendType aBackend,
                                                          FillRule aFillRule) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_fac_can_create_pb(aBackend == BackendType::SKIA ? 1 : 0,
+                               aBackend == BackendType::WEBGL ? 1 : 0,
+                               aBackend == BackendType::RECORDING ? 1 : 0) ==
+      0) {
+    gfxCriticalNote << "Invalid PathBuilder type specified: "
+                    << (int)aBackend;
+    return nullptr;
+  }
+#endif
   switch (aBackend) {
     case BackendType::SKIA:
     case BackendType::WEBGL:

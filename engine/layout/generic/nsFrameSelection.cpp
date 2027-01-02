@@ -74,6 +74,9 @@
 #include "nsIFrameInlines.h"
 #include "nsISelectionController.h"  //for the enums
 #include "nsPIDOMWindow.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -213,7 +216,12 @@ inline int8_t GetIndexFromSelectionType(SelectionType aSelectionType) {
   // The enum value of eInvalid is -1 and the others are sequential value
   // starting from 0.  Therefore, |SelectionType + 1| is the index of
   // kIndexOfSelections.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return kIndexOfSelections[fb_gfx_fsel_idx_offset(
+      static_cast<int8_t>(aSelectionType))];
+#else
   return kIndexOfSelections[static_cast<int8_t>(aSelectionType) + 1];
+#endif
 }
 
 namespace mozilla {
@@ -244,6 +252,21 @@ bool SelectionLimiters::NodeIsInLimiters(const nsINode* aContainerNode) const {
     MOZ_ASSERT(mIndependentSelectionRootElement->GetPseudoElementType() ==
                PseudoStyleType::MozTextControlEditingRoot);
     MOZ_ASSERT(mIndependentSelectionRootElement->IsHTMLElement(nsGkAtoms::div));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_fsel_limiter_match(
+            mIndependentSelectionRootElement == aContainerNode ? 1 : 0,
+            mIndependentSelectionRootElement == aContainerNode->GetParent()
+                ? 1
+                : 0) != 0) {
+      NS_WARNING_ASSERTION(mIndependentSelectionRootElement == aContainerNode ||
+                               aContainerNode->IsText(),
+                           ToString(*aContainerNode).c_str());
+      MOZ_ASSERT(mIndependentSelectionRootElement == aContainerNode ||
+                 aContainerNode->IsText());
+      return true;
+    }
+    return false;
+#else
     if (mIndependentSelectionRootElement == aContainerNode) {
       return true;
     }
@@ -254,13 +277,23 @@ bool SelectionLimiters::NodeIsInLimiters(const nsINode* aContainerNode) const {
       return true;
     }
     return false;
+#endif
   }
 
   // XXX We might need to return `false` if aContainerNode is in a native
   // anonymous subtree, but doing it will make it impossible to select the
   // anonymous subtree text in <details>.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_fsel_in_ancestor(
+             mAncestorLimiter ? 1 : 0,
+             (mAncestorLimiter &&
+              aContainerNode->IsInclusiveDescendantOf(mAncestorLimiter))
+                 ? 1
+                 : 0) != 0;
+#else
   return !mAncestorLimiter ||
          aContainerNode->IsInclusiveDescendantOf(mAncestorLimiter);
+#endif
 }
 
 struct MOZ_RAII AutoPrepareFocusRange {
@@ -269,7 +302,12 @@ struct MOZ_RAII AutoPrepareFocusRange {
     MOZ_ASSERT(aSelection);
     MOZ_ASSERT(aSelection->GetType() == SelectionType::eNormal);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_fsel_single_range_skip(
+            aSelection->mStyledRanges.mRanges.Length()) != 0) {
+#else
     if (aSelection->mStyledRanges.mRanges.Length() <= 1) {
+#endif
       return;
     }
 
@@ -278,7 +316,12 @@ struct MOZ_RAII AutoPrepareFocusRange {
     }
 
     Span ranges = aSelection->mStyledRanges.Ranges();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_fsel_clear_generated(aSelection->mUserInitiated ? 1 : 0,
+                                    aMultiRangeSelection ? 1 : 0) != 0) {
+#else
     if (!aSelection->mUserInitiated || aMultiRangeSelection) {
+#endif
       // Scripted command or the user is starting a new explicit multi-range
       // selection.
       for (const auto& range : ranges) {

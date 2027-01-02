@@ -29,6 +29,9 @@
 #include "nsPrintfCString.h"
 #include "nsServiceManagerUtils.h"
 #include "nsXULAppAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -156,9 +159,17 @@ StyleSheet* GlobalStyleSheetCache::GetBuiltInSheet(BuiltInStyleSheet aSheet) {
   auto& slot = mBuiltIns[aSheet];
   if (!slot) {
     const auto& info = kBuiltInSheetInfo[size_t(aSheet)];
+#ifdef MOZ_FIREBLOOD_GECKO
+    const auto origin =
+        fb_gfx_gssc_is_ua_origin(
+            (info.mFlags & BuiltInStyleSheetFlags::UA) ? 1 : 0) != 0
+            ? StyleOrigin::UserAgent
+            : StyleOrigin::Author;
+#else
     const auto origin = (info.mFlags & BuiltInStyleSheetFlags::UA)
                             ? StyleOrigin::UserAgent
                             : StyleOrigin::Author;
+#endif
     MOZ_ASSERT(info.mFlags & BuiltInStyleSheetFlags::UA ||
                info.mFlags & BuiltInStyleSheetFlags::Author);
     slot = LoadSheetURL(info.mURL, origin, FailureAction::CrashNightly);
@@ -298,7 +309,12 @@ GlobalStyleSheetCache::GlobalStyleSheetCache() {
 
       for (auto kind : MakeEnumeratedRange(BuiltInStyleSheet::Count)) {
         const auto& info = kBuiltInSheetInfo[size_t(kind)];
-        if (info.mFlags & BuiltInStyleSheetFlags::NotShared) {
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_gssc_skip_unshared(
+            (info.mFlags & BuiltInStyleSheetFlags::NotShared) ? 1 : 0) != 0) {
+#else
+    if (info.mFlags & BuiltInStyleSheetFlags::NotShared) {
+#endif
           continue;
         }
         const auto origin = (info.mFlags & BuiltInStyleSheetFlags::UA)
@@ -368,7 +384,12 @@ void GlobalStyleSheetCache::InitSharedSheetsInParent() {
 
   void* address = nullptr;
   if (void* p = ipc::shared_memory::FindFreeAddressSpace(2 * kOffset)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    address = reinterpret_cast<void*>(
+        fb_gfx_gssc_addr_offset(static_cast<uint64_t>(uintptr_t(p)), kOffset));
+#else
     address = reinterpret_cast<void*>(uintptr_t(p) + kOffset);
+#endif
   }
 
   auto mapping = std::move(handle).Map(address);
@@ -405,7 +426,12 @@ void GlobalStyleSheetCache::InitSharedSheetsInParent() {
   for (auto kind : MakeEnumeratedRange(BuiltInStyleSheet::Count)) {
     auto i = size_t(kind);
     const auto& info = kBuiltInSheetInfo[i];
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_gssc_skip_unshared(
+            (info.mFlags & BuiltInStyleSheetFlags::NotShared) ? 1 : 0) != 0) {
+#else
     if (info.mFlags & BuiltInStyleSheetFlags::NotShared) {
+#endif
       continue;
     }
     StyleSheet* sheet = GetBuiltInSheet(kind);
@@ -438,9 +464,14 @@ void GlobalStyleSheetCache::InitSharedSheetsInParent() {
   // shared memory with SEC_RESERVE so that the pages are reserved but not
   // committed.
   size_t pageSize = ipc::shared_memory::SystemPageSize();
+#ifdef MOZ_FIREBLOOD_GECKO
+  sUsedSharedMemory = static_cast<size_t>(fb_gfx_gssc_round_up_page(
+      Servo_SharedMemoryBuilder_GetLength(builder.get()), pageSize));
+#else
   sUsedSharedMemory =
       (Servo_SharedMemoryBuilder_GetLength(builder.get()) + pageSize - 1) &
       ~(pageSize - 1);
+#endif
 
   sSharedMemory = std::move(roMapping).Release();
   sSharedMemoryHandle() = std::move(readOnlyHandle);

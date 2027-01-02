@@ -14,6 +14,9 @@
 #include "nsFontMetrics.h"
 #include "nsStyleConsts.h"
 #include "nsTextFrameUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -181,6 +184,20 @@ static uint32_t MathvarMappingSearch(uint32_t aKey,
 
   int8_t multiplier;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t varCheck = fb_gfx_mml_check_var(
+      static_cast<int32_t>(aMathVar),
+      static_cast<int32_t>(StyleMathVariant::Normal),
+      static_cast<int32_t>(StyleMathVariant::Stretched));
+  if (varCheck == 1) {
+    // nothing to do here
+    return aCh;
+  }
+  if (varCheck == 2) {
+    NS_ASSERTION(false, "Illegal mathvariant value");
+    return aCh;
+  }
+#else
   if (aMathVar <= StyleMathVariant::Normal) {
     // nothing to do here
     return aCh;
@@ -189,6 +206,7 @@ static uint32_t MathvarMappingSearch(uint32_t aKey,
     NS_ASSERTION(false, "Illegal mathvariant value");
     return aCh;
   }
+#endif
 
   // Exceptional characters with at most one possible transformation
   if (aCh == HOLE_GREEK_UPPER_THETA) {
@@ -226,6 +244,29 @@ static uint32_t MathvarMappingSearch(uint32_t aKey,
   // encoded in the Unicode mathematical block, normalised to the first
   // character of that sequence.
   //
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t tmpBase;
+  if ((tmpBase = fb_gfx_mml_ascii_upper_base(aCh)) >= 0) {
+    baseChar = static_cast<uint32_t>(tmpBase);
+    varType = kIsLatin;
+  } else if ((tmpBase = fb_gfx_mml_ascii_lower_base(
+                  aCh, MATH_BOLD_SMALL_A - MATH_BOLD_UPPER_A)) >= 0) {
+    baseChar = static_cast<uint32_t>(tmpBase);
+    varType = kIsLatin;
+  } else if ((tmpBase = fb_gfx_mml_ascii_digit_base(aCh)) >= 0) {
+    baseChar = static_cast<uint32_t>(tmpBase);
+    varType = kIsNumber;
+  } else if ((tmpBase = fb_gfx_mml_greek_upper_base(aCh)) >= 0) {
+    baseChar = static_cast<uint32_t>(tmpBase);
+    varType = kIsGreekish;
+  } else if ((tmpBase = fb_gfx_mml_greek_lower_base(
+                  aCh, MATH_BOLD_SMALL_ALPHA - MATH_BOLD_UPPER_ALPHA)) >= 0) {
+    baseChar = static_cast<uint32_t>(tmpBase);
+    varType = kIsGreekish;
+  } else if (fb_gfx_mml_is_arabic_block(aCh) != 0) {
+    varType = kIsArabic;
+  } else {
+#else
   if ('A' <= aCh && aCh <= 'Z') {
     baseChar = aCh - 'A';
     varType = kIsLatin;
@@ -254,6 +295,7 @@ static uint32_t MathvarMappingSearch(uint32_t aKey,
     // Arabic characters are defined within this range
     varType = kIsArabic;
   } else {
+#endif
     switch (aCh) {
       case GREEK_UPPER_THETA:
         baseChar = MATH_BOLD_UPPER_THETA - MATH_BOLD_UPPER_ALPHA;
@@ -477,6 +519,10 @@ void MathMLTextRunFactory::RebuildTextRun(
           To opt out of this change, add the following to the stylesheet:
           "font-feature-settings: 'ssty' 0"
         */
+#ifdef MOZ_FIREBLOOD_GECKO
+        sstyLevel = fb_gfx_mml_ssty_level(scriptScaling,
+                                          kMathMLDefaultScriptSizeMultiplier);
+#else
         if (scriptScaling <= (kMathMLDefaultScriptSizeMultiplier +
                               (kMathMLDefaultScriptSizeMultiplier *
                                kMathMLDefaultScriptSizeMultiplier)) /
@@ -487,6 +533,7 @@ void MathMLTextRunFactory::RebuildTextRun(
         } else if (scriptScaling <= kMathMLDefaultScriptSizeMultiplier) {
           sstyLevel = 1;
         }
+#endif
         if (sstyLevel) {
           gfxFontFeature settingSSTY;
           settingSSTY.tag = TT_SSTY;
