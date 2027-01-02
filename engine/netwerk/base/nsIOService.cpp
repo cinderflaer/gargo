@@ -239,14 +239,22 @@ static const char* gCallbackPrefs[] = {
 };
 
 nsresult nsIOService::Init() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ios_is_parent_proc(XRE_IsParentProcess() ? 1u : 0u) != 0) {
+#else
   if (XRE_IsParentProcess()) {
+#endif
     SSLTokensCache::Init();
   }
 
   InitializeCaptivePortalService();
 
   // setup our bad port list stuff
+#ifdef MOZ_FIREBLOOD_GECKO
+  for (int i = 0; fb_net_ios_port_nonzero(gBadPortList[i]) != 0; i++) {
+#else
   for (int i = 0; gBadPortList[i]; i++) {
+#endif
     // We can't be accessed by another thread yet
     MOZ_PUSH_IGNORE_THREAD_SAFETY
     mRestrictedPortList.AppendElement(gBadPortList[i]);
@@ -260,7 +268,11 @@ nsresult nsIOService::Init() {
 
   // Register for profile change notifications
   mObserverService = services::GetObserverService();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ios_has_observer_svc(mObserverService ? 1u : 0u) != 0) {
+#else
   if (mObserverService) {
+#endif
     MOZ_ALWAYS_SUCCEEDS(mObserverService->AddObserver(
         this, NS_XPCOM_SHUTDOWN_OBSERVER_ID, true));
 
@@ -338,13 +350,22 @@ bool nsIOService::ShouldAddAdditionalSearchHeaders(nsIURI* aURI,
 #endif
 
 nsresult nsIOService::InitializeCaptivePortalService() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ios_is_default_proc(
+          XRE_GetProcessType() == GeckoProcessType_Default ? 1u : 0u) == 0) {
+#else
   if (XRE_GetProcessType() != GeckoProcessType_Default) {
+#endif
     // We only initalize a captive portal service in the main process
     return NS_OK;
   }
 
   mCaptivePortalService = mozilla::components::CaptivePortal::Service();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ios_has_captive_svc(mCaptivePortalService ? 1u : 0u) != 0) {
+#else
   if (mCaptivePortalService) {
+#endif
     static_cast<CaptivePortalService*>(mCaptivePortalService.get())
         ->Initialize();
   }
@@ -359,14 +380,25 @@ nsresult nsIOService::InitializeCaptivePortalService() {
 nsresult nsIOService::InitializeSocketTransportService() {
   nsresult rv = NS_OK;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ios_abort_sts_for_shutdown(
+          AppShutdown::IsInOrBeyond(ShutdownPhase::AppShutdownConfirmed) ? 1u
+                                                                         : 0u) !=
+      0) {
+#else
   if (AppShutdown::IsInOrBeyond(ShutdownPhase::AppShutdownConfirmed)) {
+#endif
     LOG(
         ("nsIOService aborting InitializeSocketTransportService because of app "
          "shutdown"));
     return NS_ERROR_ILLEGAL_DURING_SHUTDOWN;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ios_need_get_sts(mSocketTransportService ? 1u : 0u) != 0) {
+#else
   if (!mSocketTransportService) {
+#endif
     mSocketTransportService =
         mozilla::components::SocketTransport::Service(&rv);
     if (NS_FAILED(rv)) {
@@ -374,7 +406,11 @@ nsresult nsIOService::InitializeSocketTransportService() {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ios_has_sts_to_init(mSocketTransportService ? 1u : 0u) != 0) {
+#else
   if (mSocketTransportService) {
+#endif
     rv = mSocketTransportService->Init();
     NS_ASSERTION(NS_SUCCEEDED(rv), "socket transport service init failed");
     mSocketTransportService->SetOffline(false);
@@ -386,6 +422,25 @@ nsresult nsIOService::InitializeSocketTransportService() {
 nsresult nsIOService::InitializeNetworkLinkService() {
   nsresult rv = NS_OK;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t linkAct = fb_net_ios_init_link_svc_action(
+      mNetworkLinkServiceInitialized ? 1u : 0u, NS_IsMainThread() ? 1u : 0u,
+      XRE_IsParentProcess() ? 1u : 0u);
+  if (linkAct == 0) return rv;
+  if (linkAct == 1) {
+    NS_WARNING("Network link service should be created on main thread");
+    return NS_ERROR_FAILURE;
+  }
+  if (linkAct == 2) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+
+  mNetworkLinkService = do_GetService(NS_NETWORK_LINK_SERVICE_CONTRACTID, &rv);
+
+  if (fb_net_ios_link_svc_acquired(mNetworkLinkService ? 1u : 0u) != 0) {
+    mNetworkLinkServiceInitialized = true;
+  }
+#else
   if (mNetworkLinkServiceInitialized) return rv;
 
   if (!NS_IsMainThread()) {
@@ -403,6 +458,7 @@ nsresult nsIOService::InitializeNetworkLinkService() {
   if (mNetworkLinkService) {
     mNetworkLinkServiceInitialized = true;
   }
+#endif
 
   // After initializing the networkLinkService, query the connectivity state
   OnNetworkLinkEvent(NS_NETWORK_LINK_DATA_UNKNOWN);

@@ -28194,6 +28194,58 @@ int32_t fb_net_pac2_dns_arg_is_string(uint32_t is_str);
 int32_t fb_net_pac2_main_thread_blocked(uint32_t is_main);
 int32_t fb_net_pac2_ctx_create_ok(uint32_t has_cx);
 
+/* Wave 101: nsProtocolProxyService, nsIOService, InterceptedHttpChannel, nsHttpChannelAuthProvider, TRRService */
+int32_t fb_net_pps_should_strip_proxy_info(uint32_t has_pi, uint32_t has_uri, uint32_t info_ok, uint32_t can_use_proxy);
+int32_t fb_net_pps_flags_match(uint32_t has_pi, uint32_t pi_flags, uint32_t req_flags);
+int32_t fb_net_pps_process_locally_sync(uint32_t is_sync_ok, uint32_t called_async);
+int32_t fb_net_pps_can_dispatch_cb(uint32_t already_dispatched);
+int32_t fb_net_pps_should_update_query_status(uint32_t cur_status_ok);
+int32_t fb_net_pps_pac_unavailable_fallback(uint32_t status_not_avail, uint32_t has_pi);
+int32_t fb_net_pps_docallback_branch(uint32_t rv_ok, uint32_t has_pi, uint32_t pac_empty, uint32_t pac_url_empty);
+int32_t fb_net_pps_has_callback(uint32_t has_cb);
+int32_t fb_net_pps_has_proxy_uri(uint32_t has_ptr);
+int32_t fb_net_pps_should_log_pac_avail(uint32_t pac_avail);
+int32_t fb_net_ios_is_parent_proc(uint32_t is_parent);
+int32_t fb_net_ios_has_observer_svc(uint32_t has_ptr);
+int32_t fb_net_ios_is_default_proc(uint32_t is_default);
+int32_t fb_net_ios_abort_sts_for_shutdown(uint32_t in_shutdown);
+int32_t fb_net_ios_need_get_sts(uint32_t has_sts);
+int32_t fb_net_ios_has_sts_to_init(uint32_t has_sts);
+int32_t fb_net_ios_init_link_svc_action(uint32_t already_inited, uint32_t is_main, uint32_t is_parent);
+int32_t fb_net_ios_link_svc_acquired(uint32_t has_ptr);
+int32_t fb_net_ios_has_captive_svc(uint32_t has_ptr);
+int32_t fb_net_ios_port_nonzero(int32_t port);
+int32_t fb_http_ihc_resume_pos_positive(int64_t pos);
+int32_t fb_http_ihc_has_resumable_iface(uint32_t has_ptr);
+int32_t fb_http_ihc_has_load_group(uint32_t has_ptr);
+int32_t fb_http_ihc_has_body_reader(uint32_t has_ptr);
+int32_t fb_http_ihc_redirect_flag_kind(uint32_t is_permanent);
+int32_t fb_http_ihc_streaming_body_blocked(uint32_t rewrite_to_get, uint32_t is_streaming);
+int32_t fb_http_ihc_preserve_sw_tainting(uint32_t has_redirect_li, uint32_t has_li, uint32_t synthesized);
+int32_t fb_http_ihc_response_redirect_flag(uint32_t response_redirected);
+int32_t fb_http_ihc_open_redirect_action(uint32_t status_failed, uint32_t has_channel);
+int32_t fb_http_ihc_has_controller(uint32_t has_ptr);
+int32_t fb_http_hcap_has_proxy_info(uint32_t has_pi);
+int32_t fb_http_hcap_host_empty_reject(uint32_t is_empty);
+int32_t fb_http_hcap_is_proxy_status(uint32_t http_status);
+int32_t fb_http_hcap_reject_proxy_challenge(uint32_t using_http_proxy, uint32_t using_ssl, uint32_t ssl_connect_failed);
+int32_t fb_http_hcap_is_passthrough_auth_rv(uint32_t is_in_prog, uint32_t is_basic_dis, uint32_t is_scheme_dis);
+int32_t fb_http_hcap_should_send_proxy_creds(uint32_t proxy_host_empty, uint32_t using_http_proxy);
+int32_t fb_http_hcap_skip_www_creds(uint32_t load_anon, uint32_t dont_use_cached);
+int32_t fb_http_hcap_prompt_reason_is_proxy(uint32_t proxy_auth);
+int32_t fb_http_hcap_has_flag_bit(uint32_t flags, uint32_t mask);
+int32_t fb_http_hcap_should_save_identity(uint32_t gen_flags, uint32_t internal_mask);
+uint32_t fb_net_trrs_clamp_mode_idx(uint32_t mode, uint32_t max_mode);
+uint32_t fb_net_trrs_mode_to_row(uint32_t mode);
+int32_t fb_net_trrs_already_inited(uint32_t inited);
+int32_t fb_net_trrs_should_spawn_bg_thread(uint32_t parse_on_socket);
+int32_t fb_net_trrs_detected_uri_allowed(uint32_t uri_pref_empty, uint32_t use_ohttp);
+int32_t fb_net_trrs_uri_changed_should_clear(uint32_t old_empty);
+int32_t fb_net_trrs_should_clear_disabled_cache(uint32_t now_disabled, uint32_t prev_disabled);
+int32_t fb_net_trrs_has_observer_svc(uint32_t has_ptr);
+int32_t fb_net_trrs_has_pref_branch(uint32_t has_ptr);
+int32_t fb_net_trrs_has_link_svc(uint32_t has_ptr);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

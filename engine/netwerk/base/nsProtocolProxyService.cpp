@@ -85,7 +85,11 @@ static nsresult GetProxyURI(nsIChannel* channel, nsIURI** aOut) {
   if (httpChannel) {
     rv = httpChannel->GetProxyURI(getter_AddRefs(proxyURI));
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_pps_has_proxy_uri(proxyURI ? 1u : 0u) == 0) {
+#else
   if (!proxyURI) {
+#endif
     rv = channel->GetURI(getter_AddRefs(proxyURI));
   }
   if (NS_FAILED(rv)) {
@@ -131,6 +135,19 @@ void nsProtocolProxyService::CallOnProxyAvailableCallback(
 
   // This check makes sure that we don't accidentally proxy loopback URLs if
   // one of the proxy filters allows it.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aProxyInfo && channelURI) {
+    nsProtocolInfo info;
+    rv = aService->GetProtocolInfo(channelURI, &info);
+    const uint32_t infoOk = NS_SUCCEEDED(rv) ? 1u : 0u;
+    const uint32_t canUse =
+        infoOk ? (aService->CanUseProxy(channelURI, info.defaultPort) ? 1u : 0u)
+               : 0u;
+    if (fb_net_pps_should_strip_proxy_info(1u, 1u, infoOk, canUse) != 0) {
+      aProxyInfo = nullptr;
+    }
+  }
+#else
   if (aProxyInfo && channelURI) {
     nsProtocolInfo info;
     rv = aService->GetProtocolInfo(channelURI, &info);
@@ -140,6 +157,7 @@ void nsProtocolProxyService::CallOnProxyAvailableCallback(
       aProxyInfo = nullptr;
     }
   }
+#endif
 
   aCallback->OnProxyAvailable(aRequest, aChannel, aProxyInfo, aStatus);
 }
@@ -261,7 +279,12 @@ class nsAsyncResolveRequest final : public nsIRunnable,
 
   void EnsureResolveFlagsMatch() {
     nsCOMPtr<nsProxyInfo> pi = do_QueryInterface(mProxyInfo);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_pps_flags_match(pi ? 1u : 0u, pi ? pi->ResolveFlags() : 0u,
+                               mResolveFlags) != 0) {
+#else
     if (!pi || pi->ResolveFlags() == mResolveFlags) {
+#endif
       return;
     }
 
@@ -280,7 +303,12 @@ class nsAsyncResolveRequest final : public nsIRunnable,
                                            nsIProxyInfo* pi,
                                            bool aCalledAsync) -> nsresult {
       ctx->SetResult(NS_OK, pi);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_pps_process_locally_sync(isSyncOK ? 1u : 0u,
+                                          aCalledAsync ? 1u : 0u) != 0) {
+#else
       if (isSyncOK || aCalledAsync) {
+#endif
         ctx->Run();
         return NS_OK;
       }
@@ -299,7 +327,11 @@ class nsAsyncResolveRequest final : public nsIRunnable,
   }
 
   NS_IMETHOD Run() override {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_pps_has_callback(mCallback ? 1u : 0u) != 0) DoCallback();
+#else
     if (mCallback) DoCallback();
+#endif
     return NS_OK;
   }
 
@@ -318,7 +350,11 @@ class nsAsyncResolveRequest final : public nsIRunnable,
   }
 
   nsresult DispatchCallback() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_pps_can_dispatch_cb(mDispatched ? 1u : 0u) == 0) {
+#else
     if (mDispatched) {  // Only need to dispatch once
+#endif
       return NS_OK;
     }
 
@@ -343,7 +379,12 @@ class nsAsyncResolveRequest final : public nsIRunnable,
     if (!mCallback) return;
 
     // Provided we haven't been canceled...
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_pps_should_update_query_status(mStatus == NS_OK ? 1u : 0u) !=
+        0) {
+#else
     if (mStatus == NS_OK) {
+#endif
       mStatus = status;
       mPACString = pacString;
       mPACURL = newPACURL;
@@ -357,7 +398,13 @@ class nsAsyncResolveRequest final : public nsIRunnable,
 
   void DoCallback() {
     bool pacAvailable = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_pps_pac_unavailable_fallback(
+            mStatus == NS_ERROR_NOT_AVAILABLE ? 1u : 0u,
+            mProxyInfo ? 1u : 0u) != 0) {
+#else
     if (mStatus == NS_ERROR_NOT_AVAILABLE && !mProxyInfo) {
+#endif
       // If the PAC service is not avail (e.g. failed pac load
       // or shutdown) then we will be going direct. Make that
       // mapping now so that any filters are still applied.
@@ -368,7 +415,14 @@ class nsAsyncResolveRequest final : public nsIRunnable,
       pacAvailable = false;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int32_t cbBranch = fb_net_pps_docallback_branch(
+        NS_SUCCEEDED(mStatus) ? 1u : 0u, mProxyInfo ? 1u : 0u,
+        mPACString.IsEmpty() ? 1u : 0u, mPACURL.IsEmpty() ? 1u : 0u);
+    if (cbBranch == 0) {
+#else
     if (NS_SUCCEEDED(mStatus) && !mProxyInfo && !mPACString.IsEmpty()) {
+#endif
       // Generate proxy info from the PAC string if appropriate
       mPPS->ProcessPACString(mPACString, mResolveFlags,
                              getter_AddRefs(mProxyInfo));
@@ -387,7 +441,11 @@ class nsAsyncResolveRequest final : public nsIRunnable,
 
         self->mProxyInfo = pi;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_net_pps_should_log_pac_avail(pacAvailable ? 1u : 0u) != 0) {
+#else
         if (pacAvailable) {
+#endif
           // if !pacAvailable, it was already logged above
           LOG(("pac thread callback %s\n", self->mPACString.get()));
         }
@@ -412,7 +470,11 @@ class nsAsyncResolveRequest final : public nsIRunnable,
       }
 
       consumeFiltersResult(this, nullptr, false);
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (cbBranch == 1) {
+#else
     } else if (NS_SUCCEEDED(mStatus) && !mPACURL.IsEmpty()) {
+#endif
       LOG(("pac thread callback indicates new pac file load\n"));
 
       nsCOMPtr<nsIURI> proxyURI;

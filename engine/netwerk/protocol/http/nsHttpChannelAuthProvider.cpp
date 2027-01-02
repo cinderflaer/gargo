@@ -98,7 +98,11 @@ nsHttpChannelAuthProvider::Init(nsIHttpAuthenticableChannel* channel) {
     rv = proxied->GetProxyInfo(getter_AddRefs(pi));
     if (NS_FAILED(rv)) return rv;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_hcap_has_proxy_info(pi ? 1u : 0u) != 0) {
+#else
     if (pi) {
+#endif
       nsAutoCString proxyType;
       rv = pi->GetType(proxyType);
       if (NS_FAILED(rv)) return rv;
@@ -111,7 +115,12 @@ nsHttpChannelAuthProvider::Init(nsIHttpAuthenticableChannel* channel) {
   if (NS_FAILED(rv)) return rv;
 
   // reject the URL if it doesn't specify a host
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcap_host_empty_reject(mHost.IsEmpty() ? 1u : 0u) != 0)
+    return NS_ERROR_MALFORMED_URI;
+#else
   if (mHost.IsEmpty()) return NS_ERROR_MALFORMED_URI;
+#endif
 
   rv = mURI->GetPort(&mPort);
   if (NS_FAILED(rv)) return rv;
@@ -141,7 +150,11 @@ nsHttpChannelAuthProvider::ProcessAuthentication(uint32_t httpStatus,
   }
 
   nsAutoCString challenges;
+#ifdef MOZ_FIREBLOOD_GECKO
+  mProxyAuth = (fb_http_hcap_is_proxy_status(httpStatus) != 0);
+#else
   mProxyAuth = (httpStatus == 407);
+#endif
 
   rv = PrepareForAuthentication(mProxyAuth);
   if (NS_FAILED(rv)) return rv;
@@ -153,6 +166,19 @@ nsHttpChannelAuthProvider::ProcessAuthentication(uint32_t httpStatus,
     // if we had received a 401 from the server, but why risk flirting
     // with trouble?  IE similarly rejects 407s when a proxy server is
     // not configured, so there's no reason not to do the same.
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int32_t rejProxy = fb_http_hcap_reject_proxy_challenge(
+        UsingHttpProxy() ? 1u : 0u, UsingSSL() ? 1u : 0u,
+        SSLConnectFailed ? 1u : 0u);
+    if (rejProxy == 1) {
+      LOG(("rejecting 407 when proxy server not configured!\n"));
+      return NS_ERROR_UNEXPECTED;
+    }
+    if (rejProxy == 2) {
+      LOG(("rejecting 407 from origin server!\n"));
+      return NS_ERROR_UNEXPECTED;
+    }
+#else
     if (!UsingHttpProxy()) {
       LOG(("rejecting 407 when proxy server not configured!\n"));
       return NS_ERROR_UNEXPECTED;
@@ -164,6 +190,7 @@ nsHttpChannelAuthProvider::ProcessAuthentication(uint32_t httpStatus,
       LOG(("rejecting 407 from origin server!\n"));
       return NS_ERROR_UNEXPECTED;
     }
+#endif
     rv = mAuthChannel->GetProxyChallenges(challenges);
   } else {
     rv = mAuthChannel->GetWWWChallenges(challenges);
@@ -172,8 +199,15 @@ nsHttpChannelAuthProvider::ProcessAuthentication(uint32_t httpStatus,
 
   nsAutoCString creds;
   rv = GetCredentials(challenges, mProxyAuth, creds);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcap_is_passthrough_auth_rv(
+          rv == NS_ERROR_IN_PROGRESS ? 1u : 0u,
+          rv == NS_ERROR_BASIC_HTTP_AUTH_DISABLED ? 1u : 0u,
+          rv == NS_ERROR_HTTP_AUTH_SCHEME_DISABLED ? 1u : 0u) != 0) {
+#else
   if (rv == NS_ERROR_IN_PROGRESS || rv == NS_ERROR_BASIC_HTTP_AUTH_DISABLED ||
       rv == NS_ERROR_HTTP_AUTH_SCHEME_DISABLED) {
+#endif
     return rv;
   }
 
@@ -216,13 +250,25 @@ nsHttpChannelAuthProvider::AddAuthorizationHeaders(
   nsHttpAuthCache* authCache = gHttpHandler->AuthCache(mIsPrivate);
 
   // check if proxy credentials should be sent
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcap_should_send_proxy_creds(
+          ProxyHost().IsEmpty() ? 1u : 0u, UsingHttpProxy() ? 1u : 0u) != 0) {
+#else
   if (!ProxyHost().IsEmpty() && UsingHttpProxy()) {
+#endif
     SetAuthorizationHeader(authCache, nsHttp::Proxy_Authorization, "http"_ns,
                            ProxyHost(), ProxyPort(),
                            ""_ns,  // proxy has no path
                            mProxyIdent);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcap_skip_www_creds(
+          (loadFlags & nsIRequest::LOAD_ANONYMOUS) ? 1u : 0u,
+          aDontUseCachedWWWCreds ? 1u : 0u) != 0) {
+    return NS_OK;
+  }
+#else
   if (loadFlags & nsIRequest::LOAD_ANONYMOUS) {
     LOG(("Skipping Authorization header for anonymous load\n"));
     return NS_OK;
@@ -234,6 +280,7 @@ nsHttpChannelAuthProvider::AddAuthorizationHeaders(
          " skipping adding auth header from cache\n"));
     return NS_OK;
   }
+#endif
 
   // check if server credentials should be sent
   nsAutoCString path, scheme;
@@ -288,11 +335,17 @@ static void GetAuthPrompt(nsIInterfaceRequestor* ifreq, bool proxyAuth,
   if (!ifreq) return;
 
   uint32_t promptReason;
+#ifdef MOZ_FIREBLOOD_GECKO
+  promptReason = fb_http_hcap_prompt_reason_is_proxy(proxyAuth ? 1u : 0u) != 0
+                     ? nsIAuthPromptProvider::PROMPT_PROXY
+                     : nsIAuthPromptProvider::PROMPT_NORMAL;
+#else
   if (proxyAuth) {
     promptReason = nsIAuthPromptProvider::PROMPT_PROXY;
   } else {
     promptReason = nsIAuthPromptProvider::PROMPT_NORMAL;
   }
+#endif
 
   nsCOMPtr<nsIAuthPromptProvider> promptProvider = do_GetInterface(ifreq);
   if (promptProvider) {
@@ -370,6 +423,19 @@ nsresult nsHttpChannelAuthProvider::UpdateCache(
 
   // find out if this authenticator allows reuse of credentials and/or
   // challenge.
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool saveCreds =
+      fb_http_hcap_has_flag_bit(authFlags,
+                                nsIHttpAuthenticator::REUSABLE_CREDENTIALS) !=
+      0;
+  bool saveChallenge =
+      fb_http_hcap_has_flag_bit(authFlags,
+                                nsIHttpAuthenticator::REUSABLE_CHALLENGE) != 0;
+
+  bool saveIdentity = fb_http_hcap_should_save_identity(
+                          generateFlags,
+                          nsIHttpAuthenticator::USING_INTERNAL_IDENTITY) != 0;
+#else
   bool saveCreds =
       0 != (authFlags & nsIHttpAuthenticator::REUSABLE_CREDENTIALS);
   bool saveChallenge =
@@ -377,6 +443,7 @@ nsresult nsHttpChannelAuthProvider::UpdateCache(
 
   bool saveIdentity =
       0 == (generateFlags & nsIHttpAuthenticator::USING_INTERNAL_IDENTITY);
+#endif
 
   // this getter never fails
   nsHttpAuthCache* authCache = gHttpHandler->AuthCache(mIsPrivate);

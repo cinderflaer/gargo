@@ -89,10 +89,18 @@ void TRRService::SetCurrentTRRMode(nsIDNSService::ResolverMode aMode) {
   // When the aMode is 2, we use kTRRDomains[1] as provider keys. When aMode is
   // 3, we use kTRRDomains[2]. Otherwise, we kTRRDomains[0] is used.
   static const uint32_t index[] = {0, 0, 1, 2, 0, 0};
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t clamped = fb_net_trrs_clamp_mode_idx(
+      static_cast<uint32_t>(aMode),
+      static_cast<uint32_t>(nsIDNSService::MODE_TRROFF));
+  (void)index;
+  sCurrentTRRModeIndex = fb_net_trrs_mode_to_row(clamped);
+#else
   if (aMode > nsIDNSService::MODE_TRROFF) {
     aMode = nsIDNSService::MODE_TRROFF;
   }
   sCurrentTRRModeIndex = index[static_cast<size_t>(aMode)];
+#endif
 }
 
 // static
@@ -137,7 +145,11 @@ void TRRService::AddObserver(nsIObserver* aObserver,
     observerService = mozilla::services::GetObserverService();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_trrs_has_observer_svc(observerService ? 1u : 0u) != 0) {
+#else
   if (observerService) {
+#endif
     observerService->AddObserver(aObserver, NS_CAPTIVE_PORTAL_CONNECTIVITY,
                                  true);
     observerService->AddObserver(aObserver, kOpenCaptivePortalLoginEvent, true);
@@ -181,7 +193,11 @@ bool TRRService::CheckCaptivePortalIsPassed() {
 
 nsresult TRRService::Init(bool aNativeHTTPSQueryEnabled) {
   MOZ_ASSERT(NS_IsMainThread(), "wrong thread");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_trrs_already_inited(mInitialized ? 1u : 0u) != 0) {
+#else
   if (mInitialized) {
+#endif
     return NS_OK;
   }
   mInitialized = true;
@@ -190,7 +206,11 @@ nsresult TRRService::Init(bool aNativeHTTPSQueryEnabled) {
 
   nsCOMPtr<nsIPrefBranch> prefBranch;
   GetPrefBranch(getter_AddRefs(prefBranch));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_trrs_has_pref_branch(prefBranch ? 1u : 0u) != 0) {
+#else
   if (prefBranch) {
+#endif
     prefBranch->AddObserver(TRR_PREF_PREFIX, this, true);
     prefBranch->AddObserver(kRolloutURIPref, this, true);
     prefBranch->AddObserver(kRolloutModePref, this, true);
@@ -207,13 +227,22 @@ nsresult TRRService::Init(bool aNativeHTTPSQueryEnabled) {
   mParentalControlEnabled = GetParentalControlsEnabledInternal();
 
   mLinkService = do_GetService(NS_NETWORK_LINK_SERVICE_CONTRACTID);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_trrs_has_link_svc(mLinkService ? 1u : 0u) != 0) {
+#else
   if (mLinkService) {
+#endif
     nsTArray<nsCString> suffixList;
     mLinkService->GetDnsSuffixList(suffixList);
     RebuildSuffixList(std::move(suffixList));
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_trrs_should_spawn_bg_thread(
+          StaticPrefs::network_trr_parse_on_socket_thread() ? 1u : 0u) != 0) {
+#else
   if (!StaticPrefs::network_trr_parse_on_socket_thread()) {
+#endif
     nsCOMPtr<nsIThread> thread;
     if (NS_FAILED(
             NS_NewNamedThread("TRR Background", getter_AddRefs(thread)))) {
@@ -244,6 +273,13 @@ void TRRService::SetDetectedTrrURI(const nsACString& aURI) {
   // If the user has set a custom URI then we don't want to override that.
   // If the URI is set via doh-rollout.uri, mURIPref will be empty
   // (see TRRServiceBase::OnTRRURIChange)
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_trrs_detected_uri_allowed(
+          mURIPref.IsEmpty() ? 1u : 0u,
+          StaticPrefs::network_trr_use_ohttp() ? 1u : 0u) == 0) {
+    return;
+  }
+#else
   if (!mURIPref.IsEmpty()) {
     LOG(("Already has user value. Not setting URI"));
     return;
@@ -253,6 +289,7 @@ void TRRService::SetDetectedTrrURI(const nsACString& aURI) {
     LOG(("No autodetection when using OHTTP"));
     return;
   }
+#endif
 
   mURISetByDetection = MaybeSetPrivateURI(aURI);
 }
@@ -331,7 +368,12 @@ bool TRRService::MaybeSetPrivateURI(const nsACString& aURI) {
       return false;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_trrs_uri_changed_should_clear(mPrivateURI.IsEmpty() ? 1u : 0u) !=
+        0) {
+#else
     if (!mPrivateURI.IsEmpty()) {
+#endif
       LOG(("TRRService clearing blocklist because of change in uri service\n"));
       auto bl = mTRRBLStorage.Lock();
       bl->Clear();
@@ -398,7 +440,13 @@ nsresult TRRService::ReadPrefs(const char* name) {
     // When the TRR service gets disabled we should purge the TRR cache to
     // make sure we don't use any of the cached entries on a network where
     // they are invalid - for example after turning on a VPN.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_trrs_should_clear_disabled_cache(
+            TRR_DISABLED(Mode()) ? 1u : 0u, TRR_DISABLED(prevMode) ? 1u : 0u) !=
+        0) {
+#else
     if (TRR_DISABLED(Mode()) && !TRR_DISABLED(prevMode)) {
+#endif
       clearEntireCache = true;
     }
   }

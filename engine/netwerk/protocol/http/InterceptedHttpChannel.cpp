@@ -58,7 +58,11 @@ InterceptedHttpChannel::InterceptedHttpChannel(
 }
 
 void InterceptedHttpChannel::ReleaseListeners() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ihc_has_load_group(mLoadGroup ? 1u : 0u) != 0) {
+#else
   if (mLoadGroup) {
+#endif
     mLoadGroup->RemoveRequest(this, nullptr, mStatus);
   }
   HttpBaseChannel::ReleaseListeners();
@@ -91,9 +95,15 @@ nsresult InterceptedHttpChannel::SetupReplacementChannel(
 
   // While we can't resume an synthetic response, we can still propagate
   // the resume params across redirects for other channels to handle.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ihc_resume_pos_positive(mResumeStartPos) != 0) {
+    nsCOMPtr<nsIResumableChannel> resumable = do_QueryInterface(aChannel);
+    if (fb_http_ihc_has_resumable_iface(resumable ? 1u : 0u) == 0) {
+#else
   if (mResumeStartPos > 0) {
     nsCOMPtr<nsIResumableChannel> resumable = do_QueryInterface(aChannel);
     if (!resumable) {
+#endif
       return NS_ERROR_NOT_RESUMABLE;
     }
 
@@ -146,7 +156,11 @@ void InterceptedHttpChannel::AsyncOpenInternal() {
   //     we should follow the redirect.
   //  2. We are handling a "fake" redirect for an opaque response.  Here
   //     we should just process the synthetic body.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ihc_has_body_reader(mBodyReader ? 1u : 0u) != 0) {
+#else
   if (mBodyReader) {
+#endif
     // If we fail in this path, then cancel the channel.  We don't want
     // to ResetInterception() after a synthetic result has already been
     // produced by the ServiceWorker.
@@ -185,7 +199,11 @@ void InterceptedHttpChannel::AsyncOpenInternal() {
   nsCOMPtr<nsINetworkInterceptController> controller;
   GetCallback(controller);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_http_ihc_has_controller(controller ? 1u : 0u) == 0)) {
+#else
   if (NS_WARN_IF(!controller)) {
+#endif
     rv = NS_ERROR_DOM_INVALID_STATE_ERR;
     return;
   }
@@ -229,10 +247,18 @@ nsresult InterceptedHttpChannel::FollowSyntheticRedirect() {
                          getter_AddRefs(redirectURI));
   NS_ENSURE_SUCCESS(rv, NS_ERROR_CORRUPTED_CONTENT);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t redirectFlags =
+      fb_http_ihc_redirect_flag_kind(
+          nsHttp::IsPermanentRedirect(mResponseHead->Status()) ? 1u : 0u) != 0
+          ? nsIChannelEventSink::REDIRECT_PERMANENT
+          : nsIChannelEventSink::REDIRECT_TEMPORARY;
+#else
   uint32_t redirectFlags = nsIChannelEventSink::REDIRECT_TEMPORARY;
   if (nsHttp::IsPermanentRedirect(mResponseHead->Status())) {
     redirectFlags = nsIChannelEventSink::REDIRECT_PERMANENT;
   }
+#endif
 
   PropagateReferenceIfNeeded(mURI, redirectURI);
 
@@ -241,7 +267,14 @@ nsresult InterceptedHttpChannel::FollowSyntheticRedirect() {
 
   // A streaming body has no source, so it cannot be resent.
   // https://fetch.spec.whatwg.org/#http-redirect-fetch
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t isStreaming =
+      rewriteToGET ? 0u : (LoadUploadStreamIsStreaming() ? 1u : 0u);
+  if (fb_http_ihc_streaming_body_blocked(rewriteToGET ? 1u : 0u, isStreaming) !=
+      0) {
+#else
   if (!rewriteToGET && LoadUploadStreamIsStreaming()) {
+#endif
     return NS_ERROR_NET_BODY_NOT_REPLAYABLE;
   }
 
@@ -298,8 +331,15 @@ nsresult InterceptedHttpChannel::RedirectForResponseURL(
   // If the response has been redirected, propagate all the URLs to content.
   // Thus, the exact value of the redirect flag does not matter as long as it's
   // not REDIRECT_INTERNAL.
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t flags =
+      fb_http_ihc_response_redirect_flag(aResponseRedirected ? 1u : 0u) != 0
+          ? nsIChannelEventSink::REDIRECT_TEMPORARY
+          : nsIChannelEventSink::REDIRECT_INTERNAL;
+#else
   uint32_t flags = aResponseRedirected ? nsIChannelEventSink::REDIRECT_TEMPORARY
                                        : nsIChannelEventSink::REDIRECT_INTERNAL;
+#endif
 
   nsCOMPtr<nsILoadInfo> redirectLoadInfo =
       CloneLoadInfoForRedirect(aResponseURI, flags);
@@ -315,8 +355,17 @@ nsresult InterceptedHttpChannel::RedirectForResponseURL(
   // redirect, though, we are performing a redirect to communicate the URL of
   // the service worker synthetic response itself.  This redirect still
   // represents the synthetic response, so we must preserve the flag.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ihc_preserve_sw_tainting(
+          redirectLoadInfo ? 1u : 0u, mLoadInfo ? 1u : 0u,
+          (redirectLoadInfo && mLoadInfo &&
+           mLoadInfo->GetServiceWorkerTaintingSynthesized())
+              ? 1u
+              : 0u) != 0) {
+#else
   if (redirectLoadInfo && mLoadInfo &&
       mLoadInfo->GetServiceWorkerTaintingSynthesized()) {
+#endif
     redirectLoadInfo->SynthesizeServiceWorkerTainting(mLoadInfo->GetTainting());
   }
 
@@ -394,6 +443,16 @@ nsresult InterceptedHttpChannel::OpenRedirectChannel() {
        this, mRedirectChannel.get()));
   nsresult rv = NS_OK;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t openAct = fb_http_ihc_open_redirect_action(
+      NS_FAILED(mStatus) ? 1u : 0u, mRedirectChannel ? 1u : 0u);
+  if (openAct == 1) {
+    return mStatus;
+  }
+  if (openAct == 2) {
+    return NS_ERROR_DOM_ABORT_ERR;
+  }
+#else
   if (NS_FAILED(mStatus)) {
     return mStatus;
   }
@@ -401,6 +460,7 @@ nsresult InterceptedHttpChannel::OpenRedirectChannel() {
   if (!mRedirectChannel) {
     return NS_ERROR_DOM_ABORT_ERR;
   }
+#endif
 
   // Make sure to do this after we received redirect veto answer,
   // i.e. after all sinks had been notified
