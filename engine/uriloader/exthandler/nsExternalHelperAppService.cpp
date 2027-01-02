@@ -2821,7 +2821,11 @@ nsExternalAppHandler::OnSaveComplete(nsIBackgroundFileSaver* aSaver,
   // Notify the transfer object that we are done if the user has chosen an
   // action. If the user hasn't chosen an action, the progress listener
   // (nsITransfer) will be notified in CreateTransfer.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha4_is_notify_transfer_on_complete(mTransfer ? 1 : 0)) {
+#else
   if (mTransfer) {
+#endif
     NotifyTransfer(aStatus);
   }
 
@@ -2842,11 +2846,20 @@ void nsExternalAppHandler::NotifyTransfer(nsresult aStatus) {
         nullptr, nullptr, mProgress, mContentLength, mProgress, mContentLength);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  (void)mTransfer->OnStateChange(
+      nullptr, nullptr,
+      fb_media_eha4_stop_state_flags(nsIWebProgressListener::STATE_STOP,
+                                     nsIWebProgressListener::STATE_IS_REQUEST,
+                                     nsIWebProgressListener::STATE_IS_NETWORK),
+      aStatus);
+#else
   (void)mTransfer->OnStateChange(nullptr, nullptr,
                                  nsIWebProgressListener::STATE_STOP |
                                      nsIWebProgressListener::STATE_IS_REQUEST |
                                      nsIWebProgressListener::STATE_IS_NETWORK,
                                  aStatus);
+#endif
 
   // This nsITransfer object holds a reference to us (we are its observer), so
   // we need to release the reference to break a reference cycle (and therefore
@@ -2887,7 +2900,12 @@ nsresult nsExternalAppHandler::CreateTransfer() {
              "The dialog should nullify the dialog progress listener");
   // In case of a non acceptable download, we need to cancel the request and
   // pass a FailedTransfer for the Download UI.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha4_is_dl_unacceptable(mDownloadClassification,
+                                       nsITransfer::DOWNLOAD_ACCEPTABLE)) {
+#else
   if (mDownloadClassification != nsITransfer::DOWNLOAD_ACCEPTABLE) {
+#endif
     mCanceled = true;
     mRequest->Cancel(NS_ERROR_ABORT);
     if (mSaver) {
@@ -2919,11 +2937,22 @@ nsresult nsExternalAppHandler::CreateTransfer() {
   }
 
   if (mBrowsingContext) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    rv = transfer->InitWithBrowsingContext(
+        mSourceUrl, target, u""_ns, mMimeInfo, mTimeDownloadStarted, mTempFile,
+        this,
+        fb_media_eha4_is_use_private_browsing(
+            channel ? 1 : 0, (channel && NS_UsePrivateBrowsing(channel)) ? 1 : 0) != 0,
+        mDownloadClassification, referrerInfo,
+        fb_media_eha4_is_dlg_hidden(mDialogShowing ? 1 : 0) != 0,
+        mBrowsingContext, mHandleInternally, nullptr);
+#else
     rv = transfer->InitWithBrowsingContext(
         mSourceUrl, target, u""_ns, mMimeInfo, mTimeDownloadStarted, mTempFile,
         this, channel && NS_UsePrivateBrowsing(channel),
         mDownloadClassification, referrerInfo, !mDialogShowing,
         mBrowsingContext, mHandleInternally, nullptr);
+#endif
   } else {
     rv = transfer->Init(
         mSourceUrl, nullptr, target, u""_ns, mMimeInfo, mTimeDownloadStarted,
@@ -2941,11 +2970,20 @@ nsresult nsExternalAppHandler::CreateTransfer() {
   if (mCanceled) {
     return NS_OK;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  rv = transfer->OnStateChange(
+      nullptr, mRequest,
+      fb_media_eha4_start_state_flags(nsIWebProgressListener::STATE_START,
+                                      nsIWebProgressListener::STATE_IS_REQUEST,
+                                      nsIWebProgressListener::STATE_IS_NETWORK),
+      NS_OK);
+#else
   rv = transfer->OnStateChange(nullptr, mRequest,
                                nsIWebProgressListener::STATE_START |
                                    nsIWebProgressListener::STATE_IS_REQUEST |
                                    nsIWebProgressListener::STATE_IS_NETWORK,
                                NS_OK);
+#endif
   NS_ENSURE_SUCCESS(rv, rv);
 
   if (mCanceled) {
@@ -2960,7 +2998,13 @@ nsresult nsExternalAppHandler::CreateTransfer() {
   // While we were bringing up the progress dialog, we actually finished
   // processing the url. If that's the case then mStopRequestIssued will be
   // true and OnSaveComplete has been called.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha4_is_notify_after_create(mStopRequestIssued ? 1 : 0,
+                                           mSaver ? 1 : 0,
+                                           mTransfer ? 1 : 0)) {
+#else
   if (mStopRequestIssued && !mSaver && mTransfer) {
+#endif
     NotifyTransfer(NS_OK);
   }
 
@@ -3013,11 +3057,21 @@ nsresult nsExternalAppHandler::CreateFailedTransfer() {
   }
 
   if (mBrowsingContext) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    rv = transfer->InitWithBrowsingContext(
+        mSourceUrl, pseudoTarget, u""_ns, mMimeInfo, mTimeDownloadStarted,
+        mTempFile, this,
+        fb_media_eha4_is_failed_transfer_pb(
+            channel ? 1 : 0, (channel && NS_UsePrivateBrowsing(channel)) ? 1 : 0) != 0,
+        mDownloadClassification, referrerInfo, true, mBrowsingContext,
+        mHandleInternally, httpChannel);
+#else
     rv = transfer->InitWithBrowsingContext(
         mSourceUrl, pseudoTarget, u""_ns, mMimeInfo, mTimeDownloadStarted,
         mTempFile, this, channel && NS_UsePrivateBrowsing(channel),
         mDownloadClassification, referrerInfo, true, mBrowsingContext,
         mHandleInternally, httpChannel);
+#endif
   } else {
     rv = transfer->Init(mSourceUrl, nullptr, pseudoTarget, u""_ns, mMimeInfo,
                         mTimeDownloadStarted, mTempFile, this,
@@ -3086,7 +3140,12 @@ void nsExternalAppHandler::RequestSaveDestination(
 NS_IMETHODIMP nsExternalAppHandler::PromptForSaveDestination() {
   if (mCanceled) return NS_OK;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha4_is_force_save_action(
+          mForceSave ? 1 : 0, mForceSaveInternallyHandled ? 1 : 0)) {
+#else
   if (mForceSave || mForceSaveInternallyHandled) {
+#endif
     mMimeInfo->SetPreferredAction(nsIMIMEInfo::saveToDisk);
   }
 
@@ -3096,7 +3155,14 @@ NS_IMETHODIMP nsExternalAppHandler::PromptForSaveDestination() {
     nsAutoString fileExt;
     int32_t pos = mSuggestedFileName.RFindChar('.');
     if (pos >= 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      mSuggestedFileName.Right(
+          fileExt,
+          fb_media_eha4_ext_len_from_pos(
+              static_cast<int32_t>(mSuggestedFileName.Length()), pos));
+#else
       mSuggestedFileName.Right(fileExt, mSuggestedFileName.Length() - pos);
+#endif
     }
     if (fileExt.IsEmpty()) {
       fileExt = mFileExtension;
@@ -3114,7 +3180,12 @@ nsresult nsExternalAppHandler::ContinueSave(nsIFile* aNewFileLocation) {
 
   int32_t action = nsIMIMEInfo::saveToDisk;
   mMimeInfo->GetPreferredAction(&action);
+#ifdef MOZ_FIREBLOOD_GECKO
+  mHandleInternally =
+      fb_media_eha4_is_handle_internally(action, nsIMIMEInfo::handleInternally) != 0;
+#else
   mHandleInternally = action == nsIMIMEInfo::handleInternally;
+#endif
 
   nsresult rv = NS_OK;
   nsCOMPtr<nsIFile> fileToUse = aNewFileLocation;
@@ -3124,7 +3195,13 @@ nsresult nsExternalAppHandler::ContinueSave(nsIFile* aNewFileLocation) {
   // to it, to indicate that it's unfinished.  Do not call SetTarget on the
   // saver if we are done (Finish has been called) but OnSaverComplete has
   // not been called.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha4_is_move_part_file(mFinalFileDestination ? 1 : 0,
+                                      mSaver ? 1 : 0,
+                                      mStopRequestIssued ? 1 : 0)) {
+#else
   if (mFinalFileDestination && mSaver && !mStopRequestIssued) {
+#endif
     nsCOMPtr<nsIFile> movedFile;
     mFinalFileDestination->Clone(getter_AddRefs(movedFile));
     if (movedFile) {
@@ -3299,7 +3376,12 @@ NS_IMETHODIMP nsExternalAppHandler::Cancel(nsresult aReason) {
     mSaver->Finish(aReason);
     mSaver = nullptr;
   } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_eha4_is_cancel_remove_temp(mStopRequestIssued ? 1 : 0,
+                                            mTempFile ? 1 : 0)) {
+#else
     if (mStopRequestIssued && mTempFile) {
+#endif
       // This branch can only happen when the user cancels the helper app dialog
       // when the request has completed. The temp file has to be removed here,
       // because mSaver has been released at that time with the temp file left.
@@ -3332,7 +3414,11 @@ bool nsExternalAppHandler::GetNeverAskFlagFromPref(const char* prefName,
   // Search the obsolete pref strings.
   nsAutoCString prefCString;
   Preferences::GetCString(prefName, prefCString);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha4_is_pref_empty_default(prefCString.IsEmpty() ? 1 : 0)) {
+#else
   if (prefCString.IsEmpty()) {
+#endif
     // Default is true, if not found in the pref string.
     return true;
   }
@@ -3341,8 +3427,16 @@ bool nsExternalAppHandler::GetNeverAskFlagFromPref(const char* prefName,
   nsACString::const_iterator start, end;
   prefCString.BeginReading(start);
   prefCString.EndReading(end);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_eha4_is_never_ask_result(
+             CaseInsensitiveFindInReadable(nsDependentCString(aContentType),
+                                           start, end)
+                 ? 1
+                 : 0) != 0;
+#else
   return !CaseInsensitiveFindInReadable(nsDependentCString(aContentType), start,
                                         end);
+#endif
 }
 
 NS_IMETHODIMP
@@ -3419,11 +3513,22 @@ NS_IMETHODIMP nsExternalHelperAppService::GetFromTypeAndExtension(
   // real extension.
   if (!typeToUse.Equals(APPLICATION_OCTET_STREAM,
                         nsCaseInsensitiveCStringComparator)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    rv = FillMIMEInfoForMimeTypeFromExtras(
+        typeToUse, fb_media_eha4_is_overwrite_desc(found ? 1 : 0) != 0,
+        *_retval);
+    LOG("Searched extras (by type), rv 0x%08" PRIX32 "\n",
+        static_cast<uint32_t>(rv));
+    trustMIMEType = NS_SUCCEEDED(rv);
+    found = fb_media_eha4_is_mime_found_or(found ? 1 : 0,
+                                           NS_SUCCEEDED(rv) ? 1 : 0) != 0;
+#else
     rv = FillMIMEInfoForMimeTypeFromExtras(typeToUse, !found, *_retval);
     LOG("Searched extras (by type), rv 0x%08" PRIX32 "\n",
         static_cast<uint32_t>(rv));
     trustMIMEType = NS_SUCCEEDED(rv);
     found = found || NS_SUCCEEDED(rv);
+#endif
   }
 
   // Now, let's see if we can find something in our datastore.
@@ -3438,7 +3543,12 @@ NS_IMETHODIMP nsExternalHelperAppService::GetFromTypeAndExtension(
       rv = handlerSvc->FillHandlerInfo(*_retval, ""_ns);
       LOG("Data source: Via type: retval 0x%08" PRIx32 "\n",
           static_cast<uint32_t>(rv));
+#ifdef MOZ_FIREBLOOD_GECKO
+      trustMIMEType = fb_media_eha4_is_mime_trust_update(
+                          trustMIMEType ? 1 : 0, NS_SUCCEEDED(rv) ? 1 : 0) != 0;
+#else
       trustMIMEType = trustMIMEType || NS_SUCCEEDED(rv);
+#endif
     } else {
       rv = NS_ERROR_NOT_AVAILABLE;
     }
@@ -3448,7 +3558,12 @@ NS_IMETHODIMP nsExternalHelperAppService::GetFromTypeAndExtension(
 
   // If we still haven't found anything, try finding a match for
   // an extension in extras first:
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha4_is_check_extras_by_ext(found ? 1 : 0,
+                                           aFileExt.IsEmpty() ? 1 : 0)) {
+#else
   if (!found && !aFileExt.IsEmpty()) {
+#endif
     rv = FillMIMEInfoForExtensionFromExtras(aFileExt, *_retval);
     LOG("Searched extras (by ext), rv 0x%08" PRIX32 "\n",
         static_cast<uint32_t>(rv));
@@ -3457,10 +3572,22 @@ NS_IMETHODIMP nsExternalHelperAppService::GetFromTypeAndExtension(
   // Then check the handler service - but only do so if we really do not know
   // the mimetype. This avoids overwriting good mimetype info with bad file
   // extension info.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha4_is_check_handler_by_ext(found ? 1 : 0,
+                                            trustMIMEType ? 1 : 0,
+                                            handlerSvc ? 1 : 0,
+                                            aFileExt.IsEmpty() ? 1 : 0)) {
+#else
   if ((!found || !trustMIMEType) && handlerSvc && !aFileExt.IsEmpty()) {
+#endif
     nsAutoCString overrideType;
     rv = handlerSvc->GetTypeFromExtension(aFileExt, overrideType);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_eha4_is_handler_override_valid(NS_SUCCEEDED(rv) ? 1 : 0,
+                                                overrideType.IsEmpty() ? 1 : 0)) {
+#else
     if (NS_SUCCEEDED(rv) && !overrideType.IsEmpty()) {
+#endif
       // We can't check handlerSvc->Exists() here, because we have a
       // overideType. That's ok, it just results in some console noise.
       // (If there's no handler for the override type, it throws)
@@ -3473,7 +3600,12 @@ NS_IMETHODIMP nsExternalHelperAppService::GetFromTypeAndExtension(
 
   // If we still don't have a match, at least set the file description
   // to `${aFileExt} File` if it's empty:
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha4_is_fallback_desc(found ? 1 : 0,
+                                     aFileExt.IsEmpty() ? 1 : 0)) {
+#else
   if (!found && !aFileExt.IsEmpty()) {
+#endif
     // XXXzpao This should probably be localized
     nsAutoCString desc(aFileExt);
     desc.AppendLiteral(" File");
@@ -3722,10 +3854,14 @@ NS_IMETHODIMP nsExternalHelperAppService::GetTypeFromURI(
   // find the file extension (if any)
   int32_t extLoc = specStr.RFindChar('.');
   int32_t specLength = specStr.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha4_is_spec_ext_valid(extLoc, specLength)) {
+#else
   if (-1 != extLoc && extLoc != specLength - 1 &&
       // nothing over 20 chars long can be sanely considered an
       // extension.... Dat dere would be just data.
       specLength - extLoc < 20) {
+#endif
     return GetTypeFromExtension(Substring(specStr, extLoc + 1), aContentType);
   }
 
@@ -3806,7 +3942,12 @@ nsresult nsExternalHelperAppService::FillMIMEInfoForMimeTypeFromExtras(
 
       nsAutoString desc;
       aMIMEInfo->GetDescription(desc);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_eha4_is_should_set_desc(aOverwriteDescription ? 1 : 0,
+                                           desc.IsEmpty() ? 1 : 0)) {
+#else
       if (aOverwriteDescription || desc.IsEmpty()) {
+#endif
         aMIMEInfo->SetDescription(NS_ConvertASCIItoUTF16(entry.mDescription));
       }
       return NS_OK;
@@ -3894,8 +4035,14 @@ bool nsExternalHelperAppService::GetMIMETypeFromOSForExtension(
   nsCOMPtr<nsIMIMEInfo> mimeInfo;
   nsresult rv =
       GetMIMEInfoFromOS(""_ns, aExtension, &found, getter_AddRefs(mimeInfo));
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_eha4_is_os_ext_found(NS_SUCCEEDED(rv) ? 1 : 0, found ? 1 : 0,
+                                       mimeInfo ? 1 : 0) != 0 &&
+         NS_SUCCEEDED(mimeInfo->GetMIMEType(aMIMEType));
+#else
   return NS_SUCCEEDED(rv) && found && mimeInfo &&
          NS_SUCCEEDED(mimeInfo->GetMIMEType(aMIMEType));
+#endif
 }
 
 nsresult nsExternalHelperAppService::GetMIMEInfoFromOS(
@@ -3923,13 +4070,22 @@ bool nsExternalHelperAppService::GetFileNameFromChannel(nsIChannel* aChannel,
 
   // Check if we have a POST request, in which case we don't want to use
   // the url's extension
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool allowURLExt =
+      fb_media_eha4_is_allow_url_ext_post(net::ChannelIsPost(aChannel) ? 1 : 0) != 0;
+#else
   bool allowURLExt = !net::ChannelIsPost(aChannel);
+#endif
 
   // Check if we had a query string - we don't want to check the URL
   // extension if a query is present in the URI
   // If we already know we don't want to check the URL extension, don't
   // bother checking the query
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha4_is_check_url_query(url ? 1 : 0, allowURLExt ? 1 : 0)) {
+#else
   if (url && allowURLExt) {
+#endif
     nsAutoCString query;
 
     // We only care about the query for HTTP and HTTPS URLs
@@ -3969,7 +4125,11 @@ nsExternalHelperAppService::ValidateFileNameForSaving(
   nsAutoString fileName(aFileName);
 
   // Just sanitize the filename only.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha4_is_sanitize_only(aFlags, VALIDATE_SANITIZE_ONLY)) {
+#else
   if (aFlags & VALIDATE_SANITIZE_ONLY) {
+#endif
     SanitizeFileName(fileName, aFlags);
   } else {
     nsCOMPtr<nsIMIMEInfo> mimeInfo = ValidateFileNameForSaving(
@@ -4006,7 +4166,13 @@ nsExternalHelperAppService::ValidateFileNameForSaving(
   // that our security checks do "the right thing"
   fileName.Trim(".");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool urlIsFile =
+      fb_media_eha4_is_url_file_scheme(aURI ? 1 : 0,
+                                       (aURI && aURI->SchemeIs("file")) ? 1 : 0) != 0;
+#else
   bool urlIsFile = !!aURI && aURI->SchemeIs("file");
+#endif
 
   // We get the mime service here even though we're the default implementation
   // of it, so it's possible to override only the mime service and not need to
@@ -4030,7 +4196,13 @@ nsExternalHelperAppService::ValidateFileNameForSaving(
         // Only get the extension from the URL if allowed, or if this
         // is a binary type in which case the type might not be valid
         // anyway.
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_media_eha4_is_get_url_ext(aAllowURLExtension ? 1 : 0,
+                                         isBinaryType ? 1 : 0,
+                                         urlIsFile ? 1 : 0)) {
+#else
         if (aAllowURLExtension || isBinaryType || urlIsFile) {
+#endif
           url->GetFileExtension(extension);
         }
       }
@@ -4042,7 +4214,11 @@ nsExternalHelperAppService::ValidateFileNameForSaving(
       }
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_eha4_is_guess_from_ext(aFlags, VALIDATE_GUESS_FROM_EXTENSION)) {
+#else
     if (aFlags & VALIDATE_GUESS_FROM_EXTENSION) {
+#endif
       nsAutoCString mimeType;
       if (!extension.IsEmpty()) {
         mimeService->GetFromTypeAndExtension(EmptyCString(), extension,
@@ -4069,8 +4245,15 @@ nsExternalHelperAppService::ValidateFileNameForSaving(
       // The special case for application/ogg is because that type could
       // actually be used for a video which can better be determined by the
       // extension. This is tested by browser_save_video.js.
+#ifdef MOZ_FIREBLOOD_GECKO
+      bool useExtension =
+          fb_media_eha4_is_use_ext_hint(
+              isBinaryType ? 1 : 0, urlIsFile ? 1 : 0,
+              aMimeType.EqualsLiteral(APPLICATION_OGG) ? 1 : 0) != 0;
+#else
       bool useExtension =
           isBinaryType || urlIsFile || aMimeType.EqualsLiteral(APPLICATION_OGG);
+#endif
       mimeService->GetFromTypeAndExtension(
           aMimeType, useExtension ? extension : EmptyCString(),
           getter_AddRefs(mimeInfo));
@@ -4089,7 +4272,12 @@ nsExternalHelperAppService::ValidateFileNameForSaving(
 
   // If an empty filename is allowed, then return early. It will be saved
   // using the filename of the temporary file that was created for the download.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha4_is_allow_empty_early(aFlags, VALIDATE_ALLOW_EMPTY,
+                                         fileName.IsEmpty() ? 1 : 0)) {
+#else
   if (aFlags & VALIDATE_ALLOW_EMPTY && fileName.IsEmpty()) {
+#endif
     aFileName.Truncate();
     return mimeInfo.forget();
   }
@@ -4098,12 +4286,32 @@ nsExternalHelperAppService::ValidateFileNameForSaving(
   // the given content type.
   if (mimeInfo) {
     bool isValidExtension;
+#ifdef MOZ_FIREBLOOD_GECKO
+    nsresult extRv = NS_OK;
+    if (fb_media_eha4_is_invalid_ext_check(
+            extension.IsEmpty() ? 1 : 0,
+            (!extension.IsEmpty() &&
+             NS_FAILED(extRv = mimeInfo->ExtensionExists(extension,
+                                                         &isValidExtension)))
+                ? 1
+                : 0,
+            (!extension.IsEmpty() && NS_SUCCEEDED(extRv) && isValidExtension)
+                ? 1
+                : 0)) {
+#else
     if (extension.IsEmpty() ||
         NS_FAILED(mimeInfo->ExtensionExists(extension, &isValidExtension)) ||
         !isValidExtension) {
+#endif
       // Skip these checks for text and binary, so we don't append the unneeded
       // .txt or other extension.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_eha4_is_skip_ext_append(
+              aMimeType.EqualsLiteral(TEXT_PLAIN) ? 1 : 0,
+              isBinaryType ? 1 : 0)) {
+#else
       if (aMimeType.EqualsLiteral(TEXT_PLAIN) || isBinaryType) {
+#endif
         extension.Truncate();
       } else {
         nsAutoCString originalExtension(extension);
@@ -4138,9 +4346,17 @@ nsExternalHelperAppService::ValidateFileNameForSaving(
         // If an suitable extension was found, we will append to or replace the
         // existing extension.
         if (!extension.IsEmpty()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+          ModifyExtensionType modify = ShouldModifyExtension(
+              mimeInfo,
+              fb_media_eha4_force_append_flag(aFlags,
+                                              VALIDATE_FORCE_APPEND_EXTENSION),
+              originalExtension);
+#else
           ModifyExtensionType modify = ShouldModifyExtension(
               mimeInfo, aFlags & VALIDATE_FORCE_APPEND_EXTENSION,
               originalExtension);
+#endif
           if (modify == ModifyExtension_Replace) {
             int32_t dotidx = fileName.RFind(u".");
             if (dotidx != -1) {
@@ -4173,8 +4389,15 @@ nsExternalHelperAppService::ValidateFileNameForSaving(
 void nsExternalHelperAppService::CheckDefaultFileName(nsAString& aFileName,
                                                       uint32_t aFlags) {
   // If no filename is present, use a default filename.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha4_is_need_default_name(
+          aFlags, VALIDATE_NO_DEFAULT_FILENAME,
+          static_cast<uint64_t>(aFileName.Length()),
+          aFileName.Length() > 0 ? aFileName.RFind(u".") : -1)) {
+#else
   if (!(aFlags & VALIDATE_NO_DEFAULT_FILENAME) &&
       (aFileName.Length() == 0 || aFileName.RFind(u".") == 0)) {
+#endif
     nsCOMPtr<nsIStringBundleService> stringService =
         mozilla::components::StringBundle::Service();
     if (stringService) {
@@ -4200,7 +4423,12 @@ void nsExternalHelperAppService::SanitizeFileName(nsAString& aFileName,
                                                   uint32_t aFlags) {
   // True if multiple consecutive whitespace characters should be replaced by
   // single space ' '.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool collapseWhitespace =
+      fb_media_eha4_is_collapse_ws(aFlags, VALIDATE_DONT_COLLAPSE_WHITESPACE) != 0;
+#else
   const bool collapseWhitespace = !(aFlags & VALIDATE_DONT_COLLAPSE_WHITESPACE);
+#endif
 
   // Scan the filename in-place, stripping control and separator characters;
   // collapse runs of whitespace if required, and convert formatting chars
@@ -4241,30 +4469,53 @@ void nsExternalHelperAppService::SanitizeFileName(nsAString& aFileName,
 
     // Skip control characters and line/paragraph separators.
     auto unicodeCategory = unicode::GetGeneralCategory(nextChar);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_eha4_is_skip_trunc_ctrl_sep(
+            unicodeCategory == HB_UNICODE_GENERAL_CATEGORY_CONTROL ? 1 : 0,
+            unicodeCategory == HB_UNICODE_GENERAL_CATEGORY_LINE_SEPARATOR ? 1 : 0,
+            unicodeCategory == HB_UNICODE_GENERAL_CATEGORY_PARAGRAPH_SEPARATOR
+                ? 1
+                : 0)) {
+#else
     if (unicodeCategory == HB_UNICODE_GENERAL_CATEGORY_CONTROL ||
         unicodeCategory == HB_UNICODE_GENERAL_CATEGORY_LINE_SEPARATOR ||
         unicodeCategory == HB_UNICODE_GENERAL_CATEGORY_PARAGRAPH_SEPARATOR) {
+#endif
       continue;
     }
 
     // Convert whitespace to ASCII spaces, and handle whitespace collapsing.
     if (unicodeCategory == HB_UNICODE_GENERAL_CATEGORY_SPACE_SEPARATOR ||
         nextChar == u'\ufeff') {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_eha4_is_skip_ws(dest == aFileName.BeginWriting() ? 1 : 0,
+                                   collapseWhitespace ? 1 : 0,
+                                   lastWasWhitespace ? 1 : 0)) {
+#else
       if (dest == aFileName.BeginWriting() ||
           (collapseWhitespace && lastWasWhitespace)) {
+#endif
         continue;
       }
       lastWasWhitespace = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+      nextChar = fb_media_eha4_ws_norm_space(static_cast<uint32_t>(nextChar));
+#else
       if (nextChar != u'\u3000') {
         nextChar = u' ';
       }
+#endif
       *dest++ = nextChar;
       continue;
     } else {
       lastWasWhitespace = false;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_eha4_is_dot_or_mvs(static_cast<uint32_t>(nextChar))) {
+#else
     if ((nextChar == u'.' || nextChar == u'\u180e')) {
+#endif
       // Trim dot and vowel separator at beginning.
       if (dest == aFileName.BeginWriting()) {
         continue;
@@ -4312,13 +4563,22 @@ void nsExternalHelperAppService::SanitizeFileName(nsAString& aFileName,
     aFileName.Truncate(dotidx);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha4_is_strip_ext_ws(aFlags, VALIDATE_ALLOW_DIRECTORY_NAMES)) {
+#else
   if (!(aFlags & VALIDATE_ALLOW_DIRECTORY_NAMES)) {
+#endif
     ext.StripWhitespace();
   }
 
   // Determine if we need to add a ".download" suffix.
   nsAutoString downloadSuffix;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha4_is_check_dl_suffix(aFlags,
+                                       VALIDATE_ALLOW_INVALID_FILENAMES)) {
+#else
   if (!(aFlags & VALIDATE_ALLOW_INVALID_FILENAMES)) {
+#endif
     // If the extension is one these types, we append .download, as these
     // types of files can have significance on Windows or Linux.
     // This happens for any file, not just those with the shortcut mime type.
@@ -4383,15 +4643,29 @@ void nsExternalHelperAppService::SanitizeFileName(nsAString& aFileName,
                                  ? kDefaultMaxFileNameLength / 2
                                  : kDefaultMaxFileNameLength / 3;
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+  safeUtf16Length = fb_media_eha4_safe_utf16_sub_suffix(
+      safeUtf16Length, static_cast<uint32_t>(downloadSuffix.Length()));
+#else
   safeUtf16Length -= downloadSuffix.Length();
+#endif
 
   // Check if the name is short enough that it is guaranteed to fit (or
   // truncation is disabled), without needing to count the exact utf-8 byte
   // length and figure out the preferred truncation position.
   const auto kFiles = u"_files"_ns;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha4_is_short_enough_utf16(
+          aFlags, VALIDATE_DONT_TRUNCATE,
+          static_cast<uint64_t>(aFileName.Length()),
+          static_cast<uint64_t>(ext.Length()),
+          static_cast<uint64_t>(kFiles.Length()),
+          static_cast<uint64_t>(safeUtf16Length))) {
+#else
   if ((aFlags & VALIDATE_DONT_TRUNCATE) ||
       (aFileName.Length() + ext.Length() <= safeUtf16Length &&
        aFileName.Length() + kFiles.Length() <= safeUtf16Length)) {
+#endif
     return;
   }
 
@@ -4400,7 +4674,12 @@ void nsExternalHelperAppService::SanitizeFileName(nsAString& aFileName,
 
   uint32_t byteLimit = kDefaultMaxFileNameLength;
   // downloadSuffix is pure ASCII, so its UTF-8 length == UTF-16 length.
+#ifdef MOZ_FIREBLOOD_GECKO
+  byteLimit = fb_media_eha4_byte_limit_sub_suffix(
+      byteLimit, static_cast<uint32_t>(downloadSuffix.Length()));
+#else
   byteLimit -= downloadSuffix.Length();
+#endif
 
   // Helper to compute the UTF-8 code unit length of a UTF-16 string.
   auto utf8Length = [](const nsAString& aString) -> size_t {
@@ -4424,7 +4703,12 @@ void nsExternalHelperAppService::SanitizeFileName(nsAString& aFileName,
   size_t fileNameBytes = utf8Length(aFileName);
   size_t extBytes = utf8Length(ext);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha4_is_ext_too_long(static_cast<uint64_t>(extBytes),
+                                    static_cast<uint64_t>(byteLimit))) {
+#else
   if (extBytes >= byteLimit) {
+#endif
     // This is extremely unlikely, but if the extension is larger than the
     // maximum size, just get rid of it. In this case, the extension
     // wouldn't have been an ordinary one we would want to preserve (such
@@ -4439,8 +4723,15 @@ void nsExternalHelperAppService::SanitizeFileName(nsAString& aFileName,
     extBytes = 0;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha4_is_fits_byte_limit(
+          static_cast<uint64_t>(fileNameBytes), static_cast<uint64_t>(extBytes),
+          static_cast<uint64_t>(kFiles.Length()),
+          static_cast<uint64_t>(byteLimit))) {
+#else
   if (fileNameBytes + extBytes <= byteLimit &&
       fileNameBytes + kFiles.Length() <= byteLimit) {
+#endif
     return;
   }
 
@@ -4505,10 +4796,14 @@ nsExternalHelperAppService::ShouldModifyExtension(nsIMIMEInfo* aMimeInfo,
 
   // Determine whether the extensions should be appended or replaced depending
   // on the content type.
-  bool canForce = fb_media_ext_is_media_mime_prefix(
-                      reinterpret_cast<const uint8_t*>(MIMEType.BeginReading()),
-                      static_cast<uint64_t>(MIMEType.Length())) != 0 ||
-                  aFileExt.IsEmpty();
+  bool canForce = fb_media_eha4_is_can_force_ext(
+                      fb_media_ext_is_media_mime_prefix(
+                          reinterpret_cast<const uint8_t*>(
+                              MIMEType.BeginReading()),
+                          static_cast<uint64_t>(MIMEType.Length())) != 0
+                          ? 1
+                          : 0,
+                      aFileExt.IsEmpty() ? 1 : 0) != 0;
 
   if (!canForce) {
     if (fb_media_ext_is_forced_mime(
@@ -4572,9 +4867,23 @@ nsExternalHelperAppService::ShouldModifyExtension(nsIMIMEInfo* aMimeInfo,
   bool knownExtension = false;
   // Note that aFileExt is either empty or consists of an extension
   // excluding the dot.
+#ifdef MOZ_FIREBLOOD_GECKO
+  nsresult extRv = NS_OK;
+  if (fb_media_eha4_is_replace_ext(
+          aFileExt.IsEmpty() ? 1 : 0,
+          (!aFileExt.IsEmpty() &&
+           NS_SUCCEEDED(extRv = aMimeInfo->ExtensionExists(aFileExt,
+                                                           &knownExtension)))
+              ? 1
+              : 0,
+          (!aFileExt.IsEmpty() && NS_SUCCEEDED(extRv) && knownExtension)
+              ? 1
+              : 0)) {
+#else
   if (aFileExt.IsEmpty() ||
       (NS_SUCCEEDED(aMimeInfo->ExtensionExists(aFileExt, &knownExtension)) &&
        !knownExtension)) {
+#endif
     return ModifyExtension_Replace;
   }
 
