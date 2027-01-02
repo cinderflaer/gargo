@@ -9154,12 +9154,22 @@ nsresult nsDocShell::CreateAboutBlankDocumentViewer(
      and this sounds like a job for an assertion. */
   NS_ASSERTION(!mCreatingDocument,
                "infinite(?) loop creating document averted");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh10_is_creating_doc(mCreatingDocument ? 1 : 0)) {
+#else
   if (mCreatingDocument) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh10_is_bc_unusable_for_blank(
+          mBrowsingContext->AncestorsAreCurrent() ? 1 : 0,
+          mBrowsingContext->IsInBFCache() ? 1 : 0)) {
+#else
   if (!mBrowsingContext->AncestorsAreCurrent() ||
       mBrowsingContext->IsInBFCache()) {
+#endif
     mBrowsingContext->RemoveRootFromBFCacheSync();
     return NS_ERROR_NOT_AVAILABLE;
   }
@@ -9169,7 +9179,11 @@ nsresult nsDocShell::CreateAboutBlankDocumentViewer(
 
   // Ensure that UsesOriginAgentCluster has been initialized for this
   // BrowsingContextGroup/principal pair before creating the document.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh10_should_init_oac(aPrincipal ? 1 : 0)) {
+#else
   if (aPrincipal) {
+#endif
     mBrowsingContext->Group()->EnsureUsesOriginAgentClusterInitialized(
         aPrincipal);
   }
@@ -9177,8 +9191,16 @@ nsresult nsDocShell::CreateAboutBlankDocumentViewer(
   AutoRestore<bool> creatingDocument(mCreatingDocument);
   mCreatingDocument = true;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh10_should_check_oa_match(
+          aPrincipal ? 1 : 0,
+          (aPrincipal && aPrincipal->IsSystemPrincipal()) ? 1 : 0,
+          static_cast<uint32_t>(mItemType),
+          static_cast<uint32_t>(typeChrome))) {
+#else
   if (aPrincipal && !aPrincipal->IsSystemPrincipal() &&
       mItemType != typeChrome) {
+#endif
     if (GetIsTopLevelContentDocShell()) {
       // Bug 1948216 tracks having a FPD for top-level initial about:blank
       MOZ_ASSERT(aPrincipal->OriginAttributesRef().EqualsIgnoringFPD(
@@ -9210,7 +9232,12 @@ nsresult nsDocShell::CreateAboutBlankDocumentViewer(
         // unload handler destroyed this docshell.
         return NS_ERROR_NOT_AVAILABLE;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_dsh10_is_unload_rejected(NS_SUCCEEDED(rv) ? 1 : 0,
+                                            okToUnload ? 1 : 0)) {
+#else
       if (NS_SUCCEEDED(rv) && !okToUnload) {
+#endif
         // The user chose not to unload the page, interrupt the load.
         MaybeResetInitTiming(toBeReset);
         return NS_ERROR_FAILURE;
@@ -9236,7 +9263,11 @@ nsresult nsDocShell::CreateAboutBlankDocumentViewer(
     //
     (void)FirePageHideNotification();
     // pagehide notification might destroy this docshell.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh10_is_blank_dying_after_hide(mIsBeingDestroyed ? 1 : 0)) {
+#else
     if (mIsBeingDestroyed) {
+#endif
       return NS_ERROR_DOCSHELL_DYING;
     }
   }
@@ -9252,17 +9283,30 @@ nsresult nsDocShell::CreateAboutBlankDocumentViewer(
 
   if (docFactory) {
     nsCOMPtr<nsIPrincipal> principal, partitionedPrincipal;
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t sandboxFlags =
+        fb_media_dsh10_is_blank_loaded_non_init(
+            mBrowsingContext->GetHasLoadedNonInitialDocument() ? 1 : 0)
+            ? mBrowsingContext->GetSandboxFlags()
+            : mBrowsingContext->GetInitialSandboxFlags();
+#else
     const uint32_t sandboxFlags =
         mBrowsingContext->GetHasLoadedNonInitialDocument()
             ? mBrowsingContext->GetSandboxFlags()
             : mBrowsingContext->GetInitialSandboxFlags();
+#endif
     // If we're sandboxed, then create a new null principal. We skip
     // this if we're being created from WindowGlobalChild, since in
     // that case we already have a null principal if required.
     // We can't compare againt the BrowsingContext sandbox flag, since
     // the value was taken when the load initiated and may have since
     // changed.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh10_should_sandbox_null_principal(
+            sandboxFlags, SANDBOXED_ORIGIN, aActor ? 1 : 0)) {
+#else
     if ((sandboxFlags & SANDBOXED_ORIGIN) && !aActor) {
+#endif
       if (aPrincipal) {
         principal = NullPrincipal::CreateWithInheritedAttributes(aPrincipal);
       } else {
@@ -9286,14 +9330,22 @@ nsresult nsDocShell::CreateAboutBlankDocumentViewer(
     // generate (about:blank) document to load
     blankDoc = nsContentDLF::CreateBlankDocument(mLoadGroup, principal,
                                                  partitionedPrincipal, this);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh10_has_blank_doc_created(blankDoc ? 1 : 0)) {
+#else
     if (blankDoc) {
+#endif
       // Hack: manually set the policyContainer for the new document
       // Please create an actual copy of the policyContainer (do not share the
       // same reference) otherwise modifying the new container (such as
       // appending a new policy to CSP) within the new document will be
       // incorrectly propagated to the opening doc.
       RefPtr policyContainerToInherit = MakeRefPtr<PolicyContainer>();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_dsh10_has_policy_container_arg(aPolicyContainer ? 1 : 0)) {
+#else
       if (aPolicyContainer) {
+#endif
         policyContainerToInherit->InitFromOther(
             PolicyContainer::Cast(aPolicyContainer));
       }
@@ -9305,17 +9357,30 @@ nsresult nsDocShell::CreateAboutBlankDocumentViewer(
         if (NS_WARN_IF(NS_FAILED(rv))) {
           return rv;
         }
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_media_dsh10_should_inherit_csp_baseline(
+                blankDoc->NodePrincipal()->IsSystemPrincipal() ? 1 : 0,
+                StaticPrefs::security_chrome_baseline_csp_enabled() ? 1 : 0)) {
+#else
         if (blankDoc->NodePrincipal()->IsSystemPrincipal() &&
             StaticPrefs::security_chrome_baseline_csp_enabled()) {
+#endif
           rv = CSP_AppendCSPFromHeader(
               newCsp, nsContentSecurityUtils::kBaselineSystemCSP, false);
           NS_ENSURE_SUCCESS(rv, rv);
         }
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      blankDoc->SetInitialStatus(
+          fb_media_dsh10_is_blank_initial_status(aIsInitialDocument ? 1 : 0)
+              ? Document::InitialStatus::IsInitialUncommitted
+              : Document::InitialStatus::NeverInitial);
+#else
       blankDoc->SetInitialStatus(
           aIsInitialDocument ? Document::InitialStatus::IsInitialUncommitted
                              : Document::InitialStatus::NeverInitial);
+#endif
 
       blankDoc->SetEmbedderPolicy(aCOEP);
 
@@ -9333,8 +9398,17 @@ nsresult nsDocShell::CreateAboutBlankDocumentViewer(
       GetInProcessSameTypeParent(getter_AddRefs(parentItem));
       if (parentItem) {
         RefPtr<Document> parentDocument = parentItem->GetDocument();
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_media_dsh10_should_inherit_parent_class(
+                parentDocument ? 1 : 0, principal ? 1 : 0,
+                (parentDocument && principal &&
+                 principal->Equals(parentDocument->NodePrincipal()))
+                    ? 1
+                    : 0)) {
+#else
         if (parentDocument && principal &&
             principal->Equals(parentDocument->NodePrincipal())) {
+#endif
           blankDoc->SetClassificationFlags(
               parentDocument->GetClassificationFlags());
         }
@@ -9348,7 +9422,12 @@ nsresult nsDocShell::CreateAboutBlankDocumentViewer(
       // hook 'em up
       if (viewer) {
         viewer->SetContainer(this);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_media_dsh10_should_set_loading_transient(
+                mLoadingEntry ? 1 : 0, mBrowsingContext->IsTop() ? 1 : 0)) {
+#else
         if (mLoadingEntry && mBrowsingContext->IsTop()) {
+#endif
           mLoadingEntry->mInfo.SetTransient();
         }
         const nsCOMPtr<nsIURI> uri = mCurrentURI;
@@ -9359,7 +9438,13 @@ nsresult nsDocShell::CreateAboutBlankDocumentViewer(
                       /* aFireLocationChange */ true,
                       /* aIsInitialAboutBlank */ aIsInitialDocument,
                       /* aLocationFlags */ 0);
+#ifdef MOZ_FIREBLOOD_GECKO
+        rv = fb_media_dsh10_is_blank_embed_dying(mIsBeingDestroyed ? 1 : 0)
+                 ? NS_ERROR_NOT_AVAILABLE
+                 : NS_OK;
+#else
         rv = mIsBeingDestroyed ? NS_ERROR_NOT_AVAILABLE : NS_OK;
+#endif
       }
 
       if (Element* embedderElement = blankDoc->GetEmbedderElement()) {
@@ -9369,8 +9454,14 @@ nsresult nsDocShell::CreateAboutBlankDocumentViewer(
       }
 
       // Perform redacted location.ancestorOrigins algorithm for about:blank
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (BrowsingContext* bc = GetBrowsingContext();
+          fb_media_dsh10_should_run_blank_anc_origins(
+              bc ? 1 : 0, (bc && bc->GetEmbedderElement()) ? 1 : 0)) {
+#else
       if (BrowsingContext* bc = GetBrowsingContext();
           bc && bc->GetEmbedderElement()) {
+#endif
         CreateAboutBlankAncestorOriginsForNonTopLevel(blankDoc);
       }
     }
@@ -9378,7 +9469,11 @@ nsresult nsDocShell::CreateAboutBlankDocumentViewer(
 
   // Clear out our mTiming like we would in EndPageLoad, if we didn't
   // have one before entering this function.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh10_should_clear_blank_timing(hadTiming ? 1 : 0)) {
+#else
   if (!hadTiming) {
+#endif
     mTiming = nullptr;
     mBlankTiming = true;
   }
@@ -9434,7 +9529,12 @@ void nsDocShell::ReportBFCacheComboTelemetry(uint32_t aCombo) {
   // A document whose load event hasn't fired usually also has in-flight
   // requests and other transient blockers, so record it as loading regardless
   // of the other flags.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh10_is_bfcache_page_loading(
+          aCombo, mozilla::dom::BFCacheStatus::PAGE_LOADING)) {
+#else
   if (aCombo & mozilla::dom::BFCacheStatus::PAGE_LOADING) {
+#endif
     glean::bfcache::combo.EnumGet(glean::bfcache::ComboLabel::ePageLoading)
         .Add();
     return;
@@ -9442,16 +9542,27 @@ void nsDocShell::ReportBFCacheComboTelemetry(uint32_t aCombo) {
 
   // Beforeunload is recorded as a blocker only if it is the only one to block
   // bfcache.
+#ifdef MOZ_FIREBLOOD_GECKO
+  aCombo = fb_media_dsh10_mask_bfcache_beforeunload(
+      aCombo, mozilla::dom::BFCacheStatus::BEFOREUNLOAD_LISTENER);
+#else
   if (aCombo != mozilla::dom::BFCacheStatus::BEFOREUNLOAD_LISTENER) {
     aCombo &= ~mozilla::dom::BFCacheStatus::BEFOREUNLOAD_LISTENER;
   }
+#endif
   switch (aCombo) {
     case BFCACHE_SUCCESS:
       glean::bfcache::combo.EnumGet(glean::bfcache::ComboLabel::eBfcacheSuccess)
           .Add();
       break;
     case NOT_ONLY_TOPLEVEL:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_dsh10_is_bfcache_not_only_top_other(
+              StaticPrefs::docshell_shistory_bfcache_require_no_opener() ? 1
+                                                                         : 0)) {
+#else
       if (StaticPrefs::docshell_shistory_bfcache_require_no_opener()) {
+#endif
         glean::bfcache::combo.EnumGet(glean::bfcache::ComboLabel::eOther).Add();
         break;
       }
@@ -9505,7 +9616,13 @@ void nsDocShell::ReportBFCacheComboTelemetry(uint32_t aCombo) {
 };
 
 void nsDocShell::DetachEditorFromWindow() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh10_should_skip_detach_editor(
+          mEditorData ? 1 : 0,
+          (mEditorData && mEditorData->WaitingForLoad()) ? 1 : 0)) {
+#else
   if (!mEditorData || mEditorData->WaitingForLoad()) {
+#endif
     // If there's nothing to detach, or if the editor data is actually set
     // up for the _new_ page that's coming in, don't detach.
     return;
@@ -9514,7 +9631,11 @@ void nsDocShell::DetachEditorFromWindow() {
   nsresult res = mEditorData->DetachFromWindow();
   NS_ASSERTION(NS_SUCCEEDED(res), "Failed to detach editor");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh10_is_detach_editor_ok(NS_SUCCEEDED(res) ? 1 : 0)) {
+#else
   if (NS_SUCCEEDED(res)) {
+#endif
     mEditorData = nullptr;
   }
 
@@ -9549,14 +9670,25 @@ nsresult nsDocShell::CreateDocumentViewer(const nsACString& aContentType,
                                           nsIStreamListener** aContentHandler) {
   *aContentHandler = nullptr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh10_is_create_dv_dying(mTreeOwner ? 1 : 0,
+                                        mIsBeingDestroyed ? 1 : 0)) {
+#else
   if (!mTreeOwner || mIsBeingDestroyed) {
+#endif
     // If we don't have a tree owner, then we're in the process of being
     // destroyed. Rather than continue trying to load something, just give up.
     return NS_ERROR_DOCSHELL_DYING;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh10_is_create_dv_bc_unusable(
+          mBrowsingContext->AncestorsAreCurrent() ? 1 : 0,
+          mBrowsingContext->IsInBFCache() ? 1 : 0)) {
+#else
   if (!mBrowsingContext->AncestorsAreCurrent() ||
       mBrowsingContext->IsInBFCache()) {
+#endif
     mBrowsingContext->RemoveRootFromBFCacheSync();
     return NS_ERROR_NOT_AVAILABLE;
   }
@@ -9595,7 +9727,11 @@ nsresult nsDocShell::CreateDocumentViewer(const nsACString& aContentType,
 
   // A reload's target entry still holds the active document, so the history
   // step doesn't move away from it.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh10_is_not_reload_load_type(mLoadType, LOAD_CMD_RELOAD)) {
+#else
   if (!(mLoadType & LOAD_CMD_RELOAD)) {
+#endif
     ClearNavigationAPIOngoingNavigationForHistoryStep();
   }
 
@@ -9604,9 +9740,16 @@ nsresult nsDocShell::CreateDocumentViewer(const nsACString& aContentType,
   // this navigation.
   const bool alreadyFiredCrossDocPageSwap = mFiredCrossDocPageSwap;
   mFiredCrossDocPageSwap = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh10_should_fire_pageswap(
+          alreadyFiredCrossDocPageSwap ? 1 : 0,
+          StaticPrefs::dom_viewTransitions_cross_document_enabled() ? 1 : 0,
+          mLoadingEntry ? 1 : 0)) {
+#else
   if (!alreadyFiredCrossDocPageSwap &&
       StaticPrefs::dom_viewTransitions_cross_document_enabled() &&
       mLoadingEntry) {
+#endif
     if (Maybe<NavigationType> navType =
             NavigationUtils::NavigationTypeFromLoadType(mLoadType)) {
       RefPtr<Document> oldDoc =
@@ -9624,7 +9767,13 @@ nsresult nsDocShell::CreateDocumentViewer(const nsACString& aContentType,
         // https://html.spec.whatwg.org/#fire-the-pageswap-event step 4
         const bool hasCrossOriginRedirect =
             NavigationUtils::HasCrossOriginRedirect(aOpenedChannel);
+#ifdef MOZ_FIREBLOOD_GECKO
+        const bool canHaveActivation =
+            fb_media_dsh10_pageswap_can_activate(
+                sameOrigin ? 1 : 0, hasCrossOriginRedirect ? 1 : 0) != 0;
+#else
         const bool canHaveActivation = sameOrigin && !hasCrossOriginRedirect;
+#endif
 
         navigation->FirePageSwapEvent(&mLoadingEntry->mInfo, *navType,
                                       canHaveActivation, nullptr);
@@ -9633,7 +9782,11 @@ nsresult nsDocShell::CreateDocumentViewer(const nsACString& aContentType,
   }
 
   FirePageHideNotification();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh10_is_dying_after_pageswap(mIsBeingDestroyed ? 1 : 0)) {
+#else
   if (mIsBeingDestroyed) {
+#endif
     // Force to stop the newly created orphaned viewer.
     viewer->Stop();
     return NS_ERROR_DOCSHELL_DYING;
@@ -9652,9 +9805,17 @@ nsresult nsDocShell::CreateDocumentViewer(const nsACString& aContentType,
   nsCOMPtr<nsIChannel> failedChannel = mFailedChannel;
   nsCOMPtr<nsIURI> failedURI;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (const nsCOMPtr<nsIScriptChannel> scriptChannel =
+          do_QueryInterface(aOpenedChannel);
+      fb_media_dsh10_is_js_url_with_sh(
+          scriptChannel ? 1 : 0,
+          mBrowsingContext->Top()->GetHasSessionHistory() ? 1 : 0)) {
+#else
   if (const nsCOMPtr<nsIScriptChannel> scriptChannel =
           do_QueryInterface(aOpenedChannel);
       scriptChannel && mBrowsingContext->Top()->GetHasSessionHistory()) {
+#endif
     MOZ_ASSERT(mDocumentViewer && mDocumentViewer->GetDocument(),
                "javascript: URLs evaluate in the active document");
     SetLoadingSessionHistoryInfo(
@@ -9675,12 +9836,25 @@ nsresult nsDocShell::CreateDocumentViewer(const nsACString& aContentType,
   // Check that the top BC has session history, as without it the parent doesn't
   // track the active entry and so can't reuse the key, which would leave us out
   // of sync with the contiguous entries it sends.
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool isReplace =
+      fb_media_dsh10_is_replace_nav_entry(
+          mActiveEntry ? 1 : 0, mLoadingEntry ? 1 : 0,
+          mBrowsingContext->Top()->GetHasSessionHistory() ? 1 : 0,
+          (mLoadingEntry &&
+           mLoadingEntry->mTriggeringNavigationType
+               .map([](auto type) { return type == NavigationType::Replace; })
+               .valueOr(false))
+              ? 1
+              : 0) != 0;
+#else
   bool isReplace =
       mActiveEntry && mLoadingEntry &&
       mBrowsingContext->Top()->GetHasSessionHistory() &&
       mLoadingEntry->mTriggeringNavigationType
           .map([](auto type) { return type == NavigationType::Replace; })
           .valueOr(false);
+#endif
   if (isReplace) {
     nsCOMPtr<nsIURI> uri =
         mActiveEntry->GetURIOrInheritedForAboutBlankOrSrcdoc();
@@ -9689,12 +9863,20 @@ nsresult nsDocShell::CreateDocumentViewer(const nsACString& aContentType,
     bool sameOrigin =
         NS_SUCCEEDED(nsContentUtils::GetSecurityManager()->CheckSameOriginURI(
             targetURI, uri, false, false));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh10_is_same_origin_replace_key(sameOrigin ? 1 : 0)) {
+#else
     if (sameOrigin) {
+#endif
       mLoadingEntry->mInfo.NavigationKey() = mActiveEntry->NavigationKey();
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh10_is_dv_error_page_type(mLoadType, LOAD_ERROR_PAGE)) {
+#else
   if (mLoadType == LOAD_ERROR_PAGE) {
+#endif
     // We need to set the SH entry and our current URI here and not
     // at the moment we load the page. We want the same behavior
     // of Stop() as for a normal page load. See bug 514232 for details.
@@ -9721,7 +9903,11 @@ nsresult nsDocShell::CreateDocumentViewer(const nsACString& aContentType,
     if (!failedURI) {
       failedURI = mFailedURI;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh10_is_missing_failed_uri(failedURI ? 1 : 0)) {
+#else
     if (!failedURI) {
+#endif
       // We need a URI object to store a session history entry, so make up a URI
       NS_NewURI(getter_AddRefs(failedURI), "about:blank");
     }
@@ -9734,7 +9920,11 @@ nsresult nsDocShell::CreateDocumentViewer(const nsACString& aContentType,
     mFailedURI = nullptr;
 
     // Create an shistory entry for the old load.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh10_has_failed_uri_for_new_uri(failedURI ? 1 : 0)) {
+#else
     if (failedURI) {
+#endif
       errorOnLocationChangeNeeded = OnNewURI(
           failedURI, failedChannel, triggeringPrincipal, nullptr, false, false);
     }
@@ -9750,7 +9940,11 @@ nsresult nsDocShell::CreateDocumentViewer(const nsACString& aContentType,
   NS_GetFinalChannelURI(aOpenedChannel, getter_AddRefs(finalURI));
 
   bool onLocationChangeNeeded = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh10_has_final_uri_for_new_uri(finalURI ? 1 : 0)) {
+#else
   if (finalURI) {
+#endif
     // Pass false for aCloneSHChildren, since we're loading a new page here.
     onLocationChangeNeeded =
         OnNewURI(finalURI, aOpenedChannel, nullptr, nullptr, true, false);
@@ -9760,7 +9954,13 @@ nsresult nsDocShell::CreateDocumentViewer(const nsACString& aContentType,
   // document is about:blank and the principal matches.
   nsCOMPtr<nsIDocShellTreeItem> parentItem;
   GetInProcessSameTypeParent(getter_AddRefs(parentItem));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh10_should_inherit_about_blank_class(
+          parentItem ? 1 : 0, finalURI ? 1 : 0,
+          (finalURI && NS_IsAboutBlank(finalURI)) ? 1 : 0)) {
+#else
   if (parentItem && finalURI && NS_IsAboutBlank(finalURI)) {
+#endif
     RefPtr<Document> doc = viewer->GetDocument();
     RefPtr<Document> parentDocument = parentItem->GetDocument();
     if (parentDocument && doc &&
@@ -9775,7 +9975,12 @@ nsresult nsDocShell::CreateDocumentViewer(const nsACString& aContentType,
       aOpenedChannel->GetLoadGroup(getter_AddRefs(currentLoadGroup)),
       NS_ERROR_FAILURE);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh10_is_diff_load_group(currentLoadGroup == mLoadGroup ? 1
+                                                                       : 0)) {
+#else
   if (currentLoadGroup != mLoadGroup) {
+#endif
     nsLoadFlags loadFlags = 0;
 
     // Cancel any URIs that are currently loading...
@@ -9793,16 +9998,30 @@ nsresult nsDocShell::CreateDocumentViewer(const nsACString& aContentType,
 
     // Mark the channel as being a document URI...
     aOpenedChannel->GetLoadFlags(&loadFlags);
+#ifdef MOZ_FIREBLOOD_GECKO
+    loadFlags = fb_media_dsh10_or_doc_uri_flag(
+        loadFlags, nsIChannel::LOAD_DOCUMENT_URI);
+    nsCOMPtr<nsILoadInfo> loadInfo = aOpenedChannel->LoadInfo();
+    if (SandboxFlagsImplyCookies(loadInfo->GetSandboxFlags())) {
+      loadFlags = fb_media_dsh10_or_needs_cookie_flag(
+          loadFlags, nsIRequest::LOAD_DOCUMENT_NEEDS_COOKIE);
+    }
+#else
     loadFlags |= nsIChannel::LOAD_DOCUMENT_URI;
     nsCOMPtr<nsILoadInfo> loadInfo = aOpenedChannel->LoadInfo();
     if (SandboxFlagsImplyCookies(loadInfo->GetSandboxFlags())) {
       loadFlags |= nsIRequest::LOAD_DOCUMENT_NEEDS_COOKIE;
     }
+#endif
 
     aOpenedChannel->SetLoadFlags(loadFlags);
 
     mLoadGroup->AddRequest(aRequest, nullptr);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh10_should_remove_old_lg_req(currentLoadGroup ? 1 : 0)) {
+#else
     if (currentLoadGroup) {
+#endif
       currentLoadGroup->RemoveRequest(aRequest, nullptr, NS_BINDING_RETARGETED);
     }
 
@@ -9814,7 +10033,12 @@ nsresult nsDocShell::CreateDocumentViewer(const nsACString& aContentType,
   NS_ENSURE_SUCCESS(Embed(viewer, nullptr, false, aOpenedChannel, previousURI),
                     NS_ERROR_FAILURE);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh10_should_mark_non_initial_doc(
+          mBrowsingContext->GetHasLoadedNonInitialDocument() ? 1 : 0)) {
+#else
   if (!mBrowsingContext->GetHasLoadedNonInitialDocument()) {
+#endif
     MOZ_ALWAYS_SUCCEEDS(mBrowsingContext->SetHasLoadedNonInitialDocument(true));
   }
 
@@ -9824,7 +10048,11 @@ nsresult nsDocShell::CreateDocumentViewer(const nsACString& aContentType,
   // if this document is part of a multipart document,
   // the ID can be used to distinguish it from the other parts.
   nsCOMPtr<nsIMultiPartChannel> multiPartChannel(do_QueryInterface(aRequest));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh10_has_multipart_chan(multiPartChannel ? 1 : 0)) {
+#else
   if (multiPartChannel) {
+#endif
     if (PresShell* presShell = GetPresShell()) {
       if (Document* doc = presShell->GetDocument()) {
         uint32_t partID;
@@ -9834,6 +10062,18 @@ nsresult nsDocShell::CreateDocumentViewer(const nsACString& aContentType,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh10_is_err_loc_change_needed(
+          errorOnLocationChangeNeeded ? 1 : 0)) {
+    FireOnLocationChange(this, failedChannel, failedURI,
+                         LOCATION_CHANGE_ERROR_PAGE);
+  } else if (fb_media_dsh10_is_std_loc_change_needed(
+                 onLocationChangeNeeded ? 1 : 0)) {
+    uint32_t locationFlags = fb_media_dsh10_loc_change_flags_for_load(
+        mLoadType, LOAD_CMD_RELOAD, uint32_t(LOCATION_CHANGE_RELOAD));
+    FireOnLocationChange(this, aRequest, mCurrentURI, locationFlags);
+  }
+#else
   if (errorOnLocationChangeNeeded) {
     FireOnLocationChange(this, failedChannel, failedURI,
                          LOCATION_CHANGE_ERROR_PAGE);
@@ -9842,6 +10082,7 @@ nsresult nsDocShell::CreateDocumentViewer(const nsACString& aContentType,
         (mLoadType & LOAD_CMD_RELOAD) ? uint32_t(LOCATION_CHANGE_RELOAD) : 0;
     FireOnLocationChange(this, aRequest, mCurrentURI, locationFlags);
   }
+#endif
 
   return NS_OK;
 }
@@ -9855,7 +10096,11 @@ nsresult nsDocShell::NewDocumentViewerObj(const nsACString& aContentType,
 
   nsCOMPtr<nsIDocumentLoaderFactory> docLoaderFactory =
       nsContentUtils::FindInternalDocumentViewer(aContentType);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh10_is_missing_doc_loader_factory(docLoaderFactory ? 1 : 0)) {
+#else
   if (!docLoaderFactory) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -9888,7 +10133,12 @@ nsresult nsDocShell::SetupNewViewer(nsIDocumentViewer* aNewViewer,
   bool isUnderHiddenEmbedderElement = false;
   // Ensure that the content viewer is destroyed *after* the GC - bug 71515
   nsCOMPtr<nsIDocumentViewer> viewer = mDocumentViewer;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh10_has_prev_viewer_with_doc(
+          viewer ? 1 : 0, (viewer && viewer->GetDocument()) ? 1 : 0)) {
+#else
   if (viewer && viewer->GetDocument()) {
+#endif
     // Stop any activity that may be happening in the old document before
     // releasing it...
     viewer->Stop();
@@ -9904,7 +10154,12 @@ nsresult nsDocShell::SetupNewViewer(nsIDocumentViewer* aNewViewer,
     aNewViewer->SetPreviousViewer(viewer);
 
     // A load that completed in the meantime takes precedence over this one.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh10_is_viewer_changed_during_close(
+            mDocumentViewer == viewer ? 1 : 0)) {
+#else
     if (mDocumentViewer != viewer) {
+#endif
       aNewViewer->Close();
       aNewViewer->Destroy();
       return NS_ERROR_ABORT;
@@ -9927,16 +10182,29 @@ nsresult nsDocShell::SetupNewViewer(nsIDocumentViewer* aNewViewer,
   // Background loads never reach EndPageLoad. Drop the docshell's reference
   // before Init can synchronously trigger another navigation.
   nsLoadFlags loadFlags = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh10_has_request_for_bg_check(aRequest ? 1 : 0)) {
+#else
   if (aRequest) {
+#endif
     aRequest->GetLoadFlags(&loadFlags);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh10_is_background_load_flag(loadFlags,
+                                             nsIRequest::LOAD_BACKGROUND)) {
+#else
   if (loadFlags & nsIRequest::LOAD_BACKGROUND) {
+#endif
     mTiming = nullptr;
   }
 
   nsresult rv =
       MOZ_KnownLive(mDocumentViewer)->Init(widget, bounds, aWindowActor);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh10_is_viewer_init_failed(NS_FAILED(rv) ? 1 : 0)) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     nsCOMPtr<nsIDocumentViewer> viewer = mDocumentViewer;
     viewer->Close();
     viewer->Destroy();
