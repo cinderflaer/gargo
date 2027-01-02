@@ -9,6 +9,9 @@
 #include "nsIAsyncInputStream.h"
 #include "nsStreamUtils.h"
 #include "snappy/snappy.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -134,8 +137,14 @@ SnappyUncompressInputStream::ReadSegments(nsWriteSegmentFun aWriter,
     // callers writer function.
     if (mUncompressedBytes > 0) {
       MOZ_ASSERT(mUncompressedBuffer);
+#ifdef MOZ_FIREBLOOD_GECKO
+      uint32_t numToWrite = fb_xpcom_snappy_read_amt(
+          static_cast<uint64_t>(mUncompressedBytes),
+          static_cast<uint64_t>(mNextByte), aCount);
+#else
       uint32_t remaining = UncompressedLength();
       uint32_t numToWrite = std::min(aCount, remaining);
+#endif
       uint32_t numWritten;
       rv = aWriter(this, aClosure, &mUncompressedBuffer[mNextByte],
                    *aBytesReadOut, numToWrite, &numWritten);
@@ -297,7 +306,12 @@ nsresult SnappyUncompressInputStream::ParseNextChunk(uint32_t* aBytesReadOut) {
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_snappy_can_prefetch_hdr(
+          avail, readLength, static_cast<uint32_t>(kHeaderLength))) {
+#else
   if (avail >= (readLength + kHeaderLength)) {
+#endif
     readLength += kHeaderLength;
     MOZ_ASSERT(readLength <= CompressedBufferLength());
   }
@@ -381,7 +395,13 @@ nsresult SnappyUncompressInputStream::ReadAll(char* aBuf, uint32_t aCount,
 
 size_t SnappyUncompressInputStream::UncompressedLength() const {
   MOZ_ASSERT(mNextByte <= mUncompressedBytes);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<size_t>(fb_xpcom_snappy_uncomp_len(
+      static_cast<uint64_t>(mUncompressedBytes),
+      static_cast<uint64_t>(mNextByte)));
+#else
   return mUncompressedBytes - mNextByte;
+#endif
 }
 
 }  // namespace mozilla

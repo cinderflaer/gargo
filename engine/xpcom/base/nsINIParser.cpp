@@ -36,6 +36,30 @@ nsresult nsINIParser::InitFromString(const nsCString& aStr,
     *aContainedErrors = false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t fbBom = fb_xpcom_ini_detect_bom(
+      reinterpret_cast<const uint8_t*>(aStr.BeginReading()),
+      static_cast<uint64_t>(aStr.Length()));
+  if (fbBom == 1u) {
+    // Someone set us up the Utf-8 BOM
+    // This case is easy, since we assume that BOM-less
+    // files are Utf-8 anyway.  Just skip the BOM and process as usual.
+    fileContents.Append(aStr);
+    buffer = fileContents.BeginWriting() + 3;
+  } else {
+    if (fbBom == 2u) {
+      // Someone set us up the Utf-16LE BOM
+      nsDependentSubstring str(reinterpret_cast<const char16_t*>(aStr.get()),
+                               aStr.Length() / 2);
+
+      AppendUTF16toUTF8(Substring(str, 1), fileContents);
+    } else {
+      fileContents.Append(aStr);
+    }
+
+    buffer = fileContents.BeginWriting();
+  }
+#else
   if (StringHead(aStr, 3) == "\xEF\xBB\xBF") {
     // Someone set us up the Utf-8 BOM
     // This case is easy, since we assume that BOM-less
@@ -55,11 +79,25 @@ nsresult nsINIParser::InitFromString(const nsCString& aStr,
 
     buffer = fileContents.BeginWriting();
   }
+#endif
 
   char* currSection = nullptr;
 
   // outer loop tokenizes into lines
   while (char* token = NS_strtok(kNL, &buffer)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ini_line_kind(static_cast<uint8_t>(token[0])) == 1u) {
+      continue;
+    }
+
+    token = (char*)NS_strspnp(kWhitespace, token);
+    const uint8_t kind = fb_xpcom_ini_line_kind(static_cast<uint8_t>(*token));
+    if (kind == 2u) {  // empty line
+      continue;
+    }
+
+    if (kind == 3u) {  // section header!
+#else
     if (token[0] == '#' || token[0] == ';') {  // it's a comment
       continue;
     }
@@ -70,6 +108,7 @@ nsresult nsINIParser::InitFromString(const nsCString& aStr,
     }
 
     if (token[0] == '[') {  // section header!
+#endif
       ++token;
       currSection = token;
 

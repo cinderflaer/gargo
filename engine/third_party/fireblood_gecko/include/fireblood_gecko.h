@@ -16278,6 +16278,22 @@ int32_t fb_media_places_is_place_prefix(
     const uint8_t *src_ptr,
     uint64_t src_len);
 
+/* GARGO Wave 13 (xpcom/base, xpcom/io, xpcom/ds): */
+uint8_t fb_xpcom_memwatch_topic_id(const uint8_t* topic, uint64_t len);
+uint32_t fb_xpcom_shutdown_phase_from_pref(int32_t pref_val);
+uint8_t fb_xpcom_shutdown_in_or_beyond(uint32_t cur_phase, uint32_t target_phase);
+uint64_t fb_xpcom_snappy_clamp_block(uint64_t block_size, uint64_t max_block);
+uint32_t fb_xpcom_snappy_write_remaining(uint32_t block_size, uint32_t next_byte);
+uint32_t fb_xpcom_snappy_chunk_to_read(uint32_t remaining, uint32_t count);
+uint32_t fb_xpcom_snappy_read_amt(uint64_t uncomp, uint64_t next_byte, uint32_t count);
+uint8_t fb_xpcom_snappy_can_prefetch_hdr(uint64_t avail, uint32_t read_len, uint32_t hdr_len);
+uint64_t fb_xpcom_snappy_uncomp_len(uint64_t uncomp, uint64_t next_byte);
+uint8_t fb_xpcom_appdir_prop_id(const uint8_t* prop, uint64_t len);
+uint8_t fb_xpcom_ini_detect_bom(const uint8_t* data, uint64_t len);
+uint8_t fb_xpcom_ini_line_kind(uint8_t first_byte);
+int64_t fb_xpcom_usec_to_msec(int64_t usec);
+uint8_t fb_xpcom_observer_has_more(int32_t idx, int32_t count);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

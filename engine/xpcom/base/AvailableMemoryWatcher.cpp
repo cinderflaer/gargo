@@ -14,6 +14,9 @@
 #include "nsExceptionHandler.h"
 #include "nsMemoryPressure.h"
 #include "nsXULAppAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -101,6 +104,24 @@ nsAvailableMemoryWatcherBase::Observe(nsISupports* aSubject, const char* aTopic,
                                       const char16_t* aData) {
   MOZ_ASSERT(NS_IsMainThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t topicId =
+      fb_xpcom_memwatch_topic_id(reinterpret_cast<const uint8_t*>(aTopic),
+                                 static_cast<uint64_t>(strlen(aTopic)));
+  if (topicId == 1u) {
+    Shutdown();
+  } else if (topicId == 2u) {
+    mInteracting = false;
+#  ifdef MOZ_CRASHREPORTER
+    CrashReporter::SetInactiveStateStart();
+#  endif
+  } else if (topicId == 3u) {
+    mInteracting = true;
+#  ifdef MOZ_CRASHREPORTER
+    CrashReporter::ClearInactiveStateStart();
+#  endif
+  }
+#else
   if (strcmp(aTopic, "xpcom-shutdown") == 0) {
     Shutdown();
   } else if (strcmp(aTopic, "user-interaction-inactive") == 0) {
@@ -114,6 +135,7 @@ nsAvailableMemoryWatcherBase::Observe(nsISupports* aSubject, const char* aTopic,
     CrashReporter::ClearInactiveStateStart();
 #endif
   }
+#endif
   return NS_OK;
 }
 

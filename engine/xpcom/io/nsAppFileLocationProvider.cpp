@@ -15,6 +15,9 @@
 #include "nsString.h"
 #include "nsXREDirProvider.h"
 #include "prenv.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #if defined(MOZ_WIDGET_COCOA)
 #  include <Carbon/Carbon.h>
 
@@ -77,6 +80,60 @@ nsAppFileLocationProvider::GetFile(const char* aProp, bool* aPersistent,
   *aResult = nullptr;
   *aPersistent = true;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t propId = fb_xpcom_appdir_prop_id(
+      reinterpret_cast<const uint8_t*>(aProp),
+      static_cast<uint64_t>(strlen(aProp)));
+  switch (propId) {
+    case 1:
+      rv = GetProductDirectory(getter_AddRefs(localFile));
+      break;
+    case 2:
+      rv = GetProductDirectory(getter_AddRefs(localFile));
+      if (NS_SUCCEEDED(rv)) {
+        rv = localFile->AppendNative(APP_REGISTRY_NAME);
+      }
+      break;
+    case 3:
+      rv = CloneMozBinDirectory(getter_AddRefs(localFile));
+      if (NS_SUCCEEDED(rv)) {
+        rv = localFile->AppendRelativeNativePath(DEFAULTS_DIR_NAME);
+      }
+      break;
+    case 4:
+      rv = CloneMozBinDirectory(getter_AddRefs(localFile));
+      if (NS_SUCCEEDED(rv)) {
+        rv = localFile->AppendRelativeNativePath(DEFAULTS_DIR_NAME);
+        if (NS_SUCCEEDED(rv)) {
+          rv = localFile->AppendRelativeNativePath(DEFAULTS_PREF_DIR_NAME);
+        }
+      }
+      break;
+    case 5:
+      rv = GetDefaultUserProfileRoot(getter_AddRefs(localFile));
+      break;
+    case 6:
+      rv = GetDefaultUserProfileRoot(getter_AddRefs(localFile), true);
+      break;
+    case 7:
+      rv = CloneMozBinDirectory(getter_AddRefs(localFile));
+      if (NS_SUCCEEDED(rv)) {
+        rv = localFile->AppendRelativeNativePath(RES_DIR_NAME);
+      }
+      break;
+    case 8:
+      rv = CloneMozBinDirectory(getter_AddRefs(localFile));
+      if (NS_SUCCEEDED(rv)) {
+        rv = localFile->AppendRelativeNativePath(CHROME_DIR_NAME);
+      }
+      break;
+    case 9:
+      rv = CloneMozBinDirectory(getter_AddRefs(localFile));
+      break;
+    default:
+      break;
+  }
+#else
   if (nsCRT::strcmp(aProp, NS_APP_APPLICATION_REGISTRY_DIR) == 0) {
     rv = GetProductDirectory(getter_AddRefs(localFile));
   } else if (nsCRT::strcmp(aProp, NS_APP_APPLICATION_REGISTRY_FILE) == 0) {
@@ -116,6 +173,7 @@ nsAppFileLocationProvider::GetFile(const char* aProp, bool* aPersistent,
     // with their own cleanup dir.  See bugzilla bug #105087
     rv = CloneMozBinDirectory(getter_AddRefs(localFile));
   }
+#endif
 
   if (localFile && NS_SUCCEEDED(rv)) {
     localFile.forget(aResult);

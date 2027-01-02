@@ -8,6 +8,9 @@
 
 #include "nsStreamUtils.h"
 #include "snappy/snappy.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -19,7 +22,15 @@ const size_t SnappyCompressOutputStream::kMaxBlockSize = snappy::kBlockSize;
 SnappyCompressOutputStream::SnappyCompressOutputStream(
     nsIOutputStream* aBaseStream, size_t aBlockSize)
     : mBaseStream(aBaseStream),
-      mBlockSize(std::min(aBlockSize, kMaxBlockSize)),
+      mBlockSize(
+#ifdef MOZ_FIREBLOOD_GECKO
+          static_cast<size_t>(fb_xpcom_snappy_clamp_block(
+              static_cast<uint64_t>(aBlockSize),
+              static_cast<uint64_t>(kMaxBlockSize)))
+#else
+          std::min(aBlockSize, kMaxBlockSize)
+#endif
+      ),
       mNextByte(0),
       mCompressedBufferLength(0),
       mStreamIdentifierWritten(false) {
@@ -115,7 +126,12 @@ SnappyCompressOutputStream::WriteSegments(nsReadSegmentFun aReader,
   while (aCount > 0) {
     // Determine how much space is left in our flat, uncompressed buffer.
     MOZ_ASSERT(mNextByte <= mBlockSize);
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t remaining = fb_xpcom_snappy_write_remaining(
+        static_cast<uint32_t>(mBlockSize), static_cast<uint32_t>(mNextByte));
+#else
     uint32_t remaining = mBlockSize - mNextByte;
+#endif
 
     // If it is full, then compress and flush the data to the base stream.
     if (remaining == 0) {
@@ -129,7 +145,11 @@ SnappyCompressOutputStream::WriteSegments(nsReadSegmentFun aReader,
       remaining = mBlockSize;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t numToRead = fb_xpcom_snappy_chunk_to_read(remaining, aCount);
+#else
     uint32_t numToRead = std::min(remaining, aCount);
+#endif
     uint32_t numRead = 0;
 
     nsresult rv = aReader(this, aClosure, &mBuffer[mNextByte],

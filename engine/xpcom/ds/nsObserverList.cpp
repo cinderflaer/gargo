@@ -7,6 +7,9 @@
 #include "mozilla/Try.h"
 #include "nsCOMArray.h"
 #include "xpcpublic.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 nsresult nsObserverList::AddObserver(nsIObserver* anObserver, bool ownsWeak) {
   NS_ASSERTION(anObserver, "Null input");
@@ -74,7 +77,11 @@ nsObserverEnumerator::nsObserverEnumerator(nsObserverList* aObserverList)
 
 NS_IMETHODIMP
 nsObserverEnumerator::HasMoreElements(bool* aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aResult = fb_xpcom_observer_has_more(mIndex, mObservers.Count()) != 0;
+#else
   *aResult = (mIndex < mObservers.Count());
+#endif
   return NS_OK;
 }
 

@@ -9,6 +9,9 @@
 #include "nsConsoleMessage.h"
 
 #include "jsapi.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 NS_IMPL_ISUPPORTS(nsConsoleMessage, nsIConsoleMessage)
 
@@ -34,7 +37,11 @@ nsConsoleMessage::GetLogLevel(uint32_t* aLogLevel) {
 
 NS_IMETHODIMP
 nsConsoleMessage::GetTimeStamp(int64_t* aTimeStamp) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aTimeStamp = fb_xpcom_usec_to_msec(mMicroSecondTimeStamp);
+#else
   *aTimeStamp = mMicroSecondTimeStamp / 1000;
+#endif
   return NS_OK;
 }
 

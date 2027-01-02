@@ -36,6 +36,9 @@
 #  include "nsTerminator.h"
 #endif
 #include "prenv.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef MOZ_BACKGROUNDTASKS
 #  include "mozilla/BackgroundTasks.h"
@@ -105,6 +108,10 @@ bool AppShutdown::IsShutdownImpending() { return sShutdownImpending; }
 void AppShutdown::SetImpendingShutdown() { sShutdownImpending = true; }
 
 ShutdownPhase GetShutdownPhaseFromPrefValue(int32_t aPrefValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<ShutdownPhase>(
+      fb_xpcom_shutdown_phase_from_pref(aPrefValue));
+#else
   switch (aPrefValue) {
     case 1:
       return ShutdownPhase::CCPostLastCycleCollection;
@@ -117,6 +124,7 @@ ShutdownPhase GetShutdownPhaseFromPrefValue(int32_t aPrefValue) {
       // crashing down if we do a fast shutdown at that point.
   }
   return ShutdownPhase::NotInShutdown;
+#endif
 }
 
 ShutdownPhase AppShutdown::GetCurrentShutdownPhase() {
@@ -124,7 +132,14 @@ ShutdownPhase AppShutdown::GetCurrentShutdownPhase() {
 }
 
 bool AppShutdown::IsInOrBeyond(ShutdownPhase aPhase) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_shutdown_in_or_beyond(
+             static_cast<uint32_t>(
+                 static_cast<ShutdownPhase>(sCurrentShutdownPhase)),
+             static_cast<uint32_t>(aPhase)) != 0;
+#else
   return (sCurrentShutdownPhase >= aPhase);
+#endif
 }
 
 int AppShutdown::GetExitCode() { return sExitCode; }
