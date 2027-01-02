@@ -18,6 +18,9 @@
 #include "nsIFile.h"
 #include "nsNativeCharsetUtils.h"
 #include "prtime.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 // NOTE: This runs on the _file transport_ thread.
 // The problem is that now that we're actually doing something with the data,
@@ -130,6 +133,17 @@ NS_IMETHODIMP
 nsDirectoryIndexStream::Available(uint64_t* aLength) {
   if (NS_FAILED(mStatus)) return mStatus;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t bufRem = fb_net_diridx_avail_buf(
+      mOffset, static_cast<uint32_t>(mBuf.Length()));
+  if (bufRem > 0) {
+    *aLength = bufRem;
+    return NS_OK;
+  }
+
+  // Returning one byte is not ideal, but good enough
+  *aLength = fb_net_diridx_has_more(mPos, mArray.Count()) ? 1 : 0;
+#else
   // If there's data in our buffer, use that
   if (mOffset < (int32_t)mBuf.Length()) {
     *aLength = mBuf.Length() - mOffset;
@@ -138,6 +152,7 @@ nsDirectoryIndexStream::Available(uint64_t* aLength) {
 
   // Returning one byte is not ideal, but good enough
   *aLength = (mPos < mArray.Count()) ? 1 : 0;
+#endif
   return NS_OK;
 }
 
@@ -170,7 +185,11 @@ nsDirectoryIndexStream::Read(char* aBuf, uint32_t aCount,
 
     // Okay, now we'll suck stuff off of our iterator into the mBuf...
     while (uint32_t(mBuf.Length()) < aCount) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      bool more = fb_net_diridx_has_more(mPos, mArray.Count()) != 0;
+#else
       bool more = mPos < mArray.Count();
+#endif
       if (!more) break;
 
       // don't addref, for speed - an addref happened when it

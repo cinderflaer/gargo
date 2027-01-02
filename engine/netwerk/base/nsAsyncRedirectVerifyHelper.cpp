@@ -13,6 +13,9 @@
 #include "nsIOService.h"
 #include "nsNetUtil.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -65,9 +68,17 @@ nsresult nsAsyncRedirectVerifyHelper::Init(
                              ? mainThreadEventTarget
                              : GetCurrentSerialEventTarget();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_redir_skip_dont_follow(
+          flags, static_cast<uint32_t>(
+                     nsIChannelEventSink::REDIRECT_INTERNAL |
+                     nsIChannelEventSink::REDIRECT_STS_UPGRADE |
+                     nsIChannelEventSink::REDIRECT_TRANSPARENT))) {
+#else
   if (!(flags & (nsIChannelEventSink::REDIRECT_INTERNAL |
                  nsIChannelEventSink::REDIRECT_STS_UPGRADE |
                  nsIChannelEventSink::REDIRECT_TRANSPARENT))) {
+#endif
     nsCOMPtr<nsILoadInfo> loadInfo = oldChan->LoadInfo();
     if (loadInfo->GetDontFollowRedirects()) {
       ExplicitCallback(NS_BINDING_ABORTED);
@@ -109,6 +120,23 @@ nsAsyncRedirectVerifyHelper::OnRedirectVerifyCallback(nsresult result) {
     return NS_ERROR_UNEXPECTED;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mExpectedCallbacks = fb_net_redir_dec_expected(mExpectedCallbacks);
+
+  if (NS_FAILED(result)) {
+    mResult = static_cast<nsresult>(fb_net_redir_keep_first_err(
+        NS_SUCCEEDED(mResult) ? 1u : 0u, static_cast<uint32_t>(mResult),
+        static_cast<uint32_t>(result)));
+  }
+
+  int32_t fbCb = fb_net_redir_should_cb_on_fail(
+      mCallbackInitiated ? 1u : 0u, NS_FAILED(result) ? 1u : 0u,
+      mExpectedCallbacks);
+  if (fbCb == 1 || fbCb == 2) {
+    ExplicitCallback(mResult);
+    return NS_OK;
+  }
+#else
   --mExpectedCallbacks;
 
   // If response indicates failure we may call back immediately
@@ -129,6 +157,7 @@ nsAsyncRedirectVerifyHelper::OnRedirectVerifyCallback(nsresult result) {
   if (mCallbackInitiated && mExpectedCallbacks == 0) {
     ExplicitCallback(mResult);
   }
+#endif
 
   return NS_OK;
 }

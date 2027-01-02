@@ -19483,6 +19483,144 @@ int32_t fb_sec_sdr_should_stop_decrypt(
 int32_t fb_http_caparse_is_empty(
     uint64_t data_len);
 
+/* Wave 73: 30 exports across 12 netwerk & security/manager/ssl files */
+int32_t fb_http_ta_create_category(
+    uint8_t is_private,
+    uint8_t is_sys,
+    uint8_t is_third_party,
+    uint32_t cos_kind,
+    uint32_t cos_leader,
+    uint32_t cos_bg,
+    uint32_t cos_other,
+    uint32_t cls_kind,
+    uint32_t cls_none,
+    uint32_t cls_basic,
+    uint32_t cls_content,
+    uint32_t cls_fp);
+
+uint32_t fb_http_ta_total_kb_u32(
+    uint64_t bytes_read,
+    uint64_t bytes_sent);
+
+uint64_t fb_ws_base_pack_serial(
+    uint64_t process_id,
+    uint64_t ws_id);
+
+uint64_t fb_ws_base_next_id(
+    uint64_t cur_id);
+
+uint32_t fb_ws_base_sec_to_ms(
+    uint32_t seconds);
+
+uint32_t fb_ws_base_ms_to_sec(
+    uint32_t ms);
+
+int32_t fb_net_reqproxy_should_cancel(
+    uint8_t failed);
+
+int32_t fb_net_redir_skip_dont_follow(
+    uint32_t flags,
+    uint32_t mask);
+
+uint32_t fb_net_redir_dec_expected(
+    uint32_t expected);
+
+int32_t fb_net_redir_should_cb_on_fail(
+    uint8_t cb_initiated,
+    uint8_t failed,
+    uint32_t expected);
+
+uint32_t fb_net_redir_keep_first_err(
+    uint8_t cur_ok,
+    uint32_t cur_res,
+    uint32_t new_res);
+
+int32_t fb_net_lna_is_worker_client(
+    uint32_t client_type,
+    uint32_t shared_worker,
+    uint32_t service_worker);
+
+int32_t fb_net_lna_is_allowed_perm(
+    uint8_t rv_ok,
+    uint32_t perm,
+    uint32_t allow_action);
+
+uint64_t fb_net_diridx_avail_buf(
+    int32_t offset,
+    uint32_t buf_len);
+
+int32_t fb_net_diridx_has_more(
+    int32_t pos,
+    int32_t count);
+
+int32_t fb_net_sts_is_nonblocking(
+    uint32_t flags,
+    uint32_t open_blocking_flag);
+
+uint32_t fb_net_sts_norm_close_reason(
+    uint8_t succeeded,
+    uint32_t reason,
+    uint32_t closed_status);
+
+uint32_t fb_net_copier_cancel_status(
+    uint8_t succeeded,
+    uint32_t status,
+    uint32_t closed_status);
+
+uint32_t fb_net_copier_chunk_size(
+    uint32_t req_size,
+    uint32_t default_size);
+
+uint32_t fb_net_copier_init_mode(
+    uint8_t source_buffered,
+    uint32_t via_read,
+    uint32_t via_write);
+
+int32_t fb_http_chal_is_delim(
+    uint8_t is_eof,
+    uint8_t is_ws,
+    uint8_t is_eol,
+    uint8_t is_comma);
+
+int32_t fb_http_chal_empty_token(
+    uint8_t is_eq,
+    uint8_t is_empty,
+    uint8_t is_eof);
+
+int32_t fb_http_ohttpsvc_config_action(
+    uint8_t uri_changed,
+    uint64_t cur_len);
+
+int32_t fb_http_ohttpsvc_is_confirm_fail(
+    uint8_t has_data,
+    uint8_t matches);
+
+int32_t fb_http_ice_is_status_200(
+    uint16_t status);
+
+uint32_t fb_http_ice_conn_status(
+    uint8_t succeeded,
+    uint8_t tunnel_open,
+    uint32_t status,
+    uint32_t err_interrupt);
+
+int32_t fb_http_ice_handshake_ready(
+    uint8_t tunnel_open);
+
+int32_t fb_http_ice_should_reset_handle(
+    uint8_t failed,
+    uint8_t using_spdy,
+    uint8_t using_h3);
+
+int32_t fb_sec_pdfsig_valid_input(
+    int32_t sig_type,
+    int32_t adbe_pkcs7,
+    uint64_t pkcs7_len,
+    uint64_t data_len);
+
+uint64_t fb_sec_pdfsig_signing_time_sec(
+    int64_t signing_time_us);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

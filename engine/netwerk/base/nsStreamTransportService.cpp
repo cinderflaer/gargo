@@ -19,6 +19,9 @@
 #include "nsThreadPool.h"
 #include "nsTransportUtils.h"
 #include "nsXPCOMCIDInternal.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -100,7 +103,12 @@ nsInputStreamTransport::OpenInputStream(uint32_t flags, uint32_t segsize,
   //     we'd want to simply return mSource; however, then we would
   //     not be reading mSource on a background thread.  is this ok?
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool nonblocking = fb_net_sts_is_nonblocking(
+      flags, static_cast<uint32_t>(OPEN_BLOCKING)) != 0;
+#else
   bool nonblocking = !(flags & OPEN_BLOCKING);
+#endif
 
   net_ResolveSegmentParams(segsize, segcount);
 
@@ -131,7 +139,13 @@ nsInputStreamTransport::OpenOutputStream(uint32_t flags, uint32_t segsize,
 
 NS_IMETHODIMP
 nsInputStreamTransport::Close(nsresult reason) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  reason = static_cast<nsresult>(fb_net_sts_norm_close_reason(
+      NS_SUCCEEDED(reason) ? 1u : 0u, static_cast<uint32_t>(reason),
+      static_cast<uint32_t>(NS_BASE_STREAM_CLOSED)));
+#else
   if (NS_SUCCEEDED(reason)) reason = NS_BASE_STREAM_CLOSED;
+#endif
 
   return mPipeIn->CloseWithStatus(reason);
 }

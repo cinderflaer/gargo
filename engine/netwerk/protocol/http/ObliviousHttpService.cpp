@@ -12,6 +12,9 @@
 #include "nsIPrefService.h"
 #include "nsNetUtil.h"
 #include "nsPrintfCString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -65,6 +68,16 @@ void ObliviousHttpService::FetchConfigInternal(bool aConfigURIChanged) {
 
   {
     auto trrConfig = mTRRConfig.Lock();
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t fbCfg = fb_http_ohttpsvc_config_action(
+        aConfigURIChanged ? 1u : 0u,
+        static_cast<uint64_t>(trrConfig->mEncodedConfig.Length()));
+    if (fbCfg == 1) {
+      trrConfig->mEncodedConfig.Clear();
+    } else if (fbCfg == 0) {
+      return;
+    }
+#else
     if (aConfigURIChanged) {
       // If the config URI has changed, we need to clear the config.
       trrConfig->mEncodedConfig.Clear();
@@ -72,6 +85,7 @@ void ObliviousHttpService::FetchConfigInternal(bool aConfigURIChanged) {
       // The URI hasn't changed and we already have a config. No need to reload
       return;
     }
+#endif
   }
 
   nsAutoCString configURIString;
@@ -205,8 +219,15 @@ ObliviousHttpService::Observe(nsISupports* subject, const char* topic,
       obs->RemoveObserver(this, "network:trr-confirmation");
     }
   } else if (!strcmp(topic, "network:captive-portal-connectivity-changed") ||
+#ifdef MOZ_FIREBLOOD_GECKO
+             (!strcmp(topic, "network:trr-confirmation") &&
+              fb_http_ohttpsvc_is_confirm_fail(
+                  data ? 1u : 0u,
+                  (data && u"CONFIRM_FAILED"_ns.Equals(data)) ? 1u : 0u))) {
+#else
              (!strcmp(topic, "network:trr-confirmation") && data &&
               u"CONFIRM_FAILED"_ns.Equals(data))) {
+#endif
     FetchConfig(false);
   }
   return NS_OK;

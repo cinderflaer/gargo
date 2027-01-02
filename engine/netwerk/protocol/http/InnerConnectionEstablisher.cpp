@@ -10,6 +10,9 @@
 #include "nsHttpHandler.h"
 #include "nsQueryObject.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -93,7 +96,11 @@ void InnerConnectionEstablisher::OnProxyConnectStatus(uint16_t aStatus) {
   LOG(("InnerConnectionEstablisher::OnProxyConnectStatus %p status=%u", this,
        aStatus));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_http_ice_is_status_200(aStatus)) {
+#else
   if (aStatus != 200) {
+#endif
     Finish(NS_ERROR_PROXY_CONNECTION_REFUSED);
     return;
   }
@@ -119,6 +126,13 @@ void InnerConnectionEstablisher::OnInnerConnected(nsresult aStatus) {
        " tunnelOpen=%d",
        this, static_cast<uint32_t>(aStatus), mTunnelOpen));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  nsresult finalStatus = static_cast<nsresult>(fb_http_ice_conn_status(
+      NS_SUCCEEDED(aStatus) ? 1u : 0u, mTunnelOpen ? 1u : 0u,
+      static_cast<uint32_t>(aStatus),
+      static_cast<uint32_t>(NS_ERROR_NET_INTERRUPT)));
+  Finish(finalStatus);
+#else
   if (NS_SUCCEEDED(aStatus) && !mTunnelOpen) {
     // Closed cleanly with no CONNECT response: the outer connection went away.
     Finish(NS_ERROR_NET_INTERRUPT);
@@ -126,6 +140,7 @@ void InnerConnectionEstablisher::OnInnerConnected(nsresult aStatus) {
   }
 
   Finish(aStatus);
+#endif
 }
 
 void InnerConnectionEstablisher::OnInnerHandshakeDone() {
@@ -133,7 +148,11 @@ void InnerConnectionEstablisher::OnInnerHandshakeDone() {
        this, mTunnelOpen));
 
   mInnerHandshakeDone = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ice_handshake_ready(mTunnelOpen ? 1u : 0u)) {
+#else
   if (mTunnelOpen) {
+#endif
     Finish(NS_OK);
   }
 }
@@ -156,6 +175,23 @@ void InnerConnectionEstablisher::Finish(nsresult aResult, bool aSynchronous) {
     udpConn->SetHandshakeDoneCallback(nullptr);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fbHdl = fb_http_ice_should_reset_handle(
+      NS_FAILED(aResult) ? 1u : 0u,
+      (mResultConn && mResultConn->UsingSpdy()) ? 1u : 0u,
+      (mResultConn && mResultConn->UsingHttp3()) ? 1u : 0u);
+  if (fbHdl == 1) {
+    if (mResultConn) {
+      mResultConn->Close(aResult);
+      mResultConn = nullptr;
+    }
+    if (mHandle) {
+      mHandle->Reset();
+    }
+  } else if (fbHdl == 2 && mHandle && mResultConn) {
+    mHandle->Reset();
+  }
+#else
   if (NS_FAILED(aResult)) {
     // Nobody is taking this one over. Leaving it open leaves a tunnel stream
     // firing its error condition, and leaving the handle set has
@@ -173,6 +209,7 @@ void InnerConnectionEstablisher::Finish(nsresult aResult, bool aSynchronous) {
     // from under the transaction we are handing it to.
     mHandle->Reset();
   }
+#endif
   mHandle = nullptr;
 
   if (!mCallback) {

@@ -13,6 +13,9 @@
 #include "mozpkix/pkixutil.h"
 #include "nsNSSCertificate.h"
 #include "nsNSSCertificateDB.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::pkix;
@@ -110,9 +113,16 @@ void VerifySignature(
     PRTime signingTime;
     if (NSS_CMSSignerInfo_GetSigningTime(signerInfo, &signingTime) ==
         SECSuccess) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      signatureVerificationResults.AppendElement(VerifySignatureResult(
+          rv, signerCertSpan,
+          TimeFromEpochInSeconds(
+              fb_sec_pdfsig_signing_time_sec(signingTime))));
+#else
       signatureVerificationResults.AppendElement(VerifySignatureResult(
           rv, signerCertSpan,
           TimeFromEpochInSeconds((uint64_t)(signingTime / 1000000))));
+#endif
     } else {
       signatureVerificationResults.AppendElement(
           VerifySignatureResult(rv, signerCertSpan, Now()));
@@ -206,6 +216,19 @@ void VerifyPKCS7Object(
     const nsTArray<uint8_t>& pkcs7, const nsTArray<nsTArray<uint8_t>>& data,
     nsIX509CertDB::PDFSignatureAlgorithm signatureType,
     /* out */ nsTArray<RefPtr<PDFVerificationResultImpl>>& pdfVerifResults) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_sec_pdfsig_valid_input(
+          static_cast<int32_t>(signatureType),
+          static_cast<int32_t>(
+              nsIX509CertDB::PDFSignatureAlgorithm::ADBE_PKCS7_DETACHED),
+          static_cast<uint64_t>(pkcs7.Length()),
+          static_cast<uint64_t>(data.Length()))) {
+    pdfVerifResults.AppendElement(new PDFVerificationResultImpl(
+        NS_ERROR_CMS_VERIFY_ERROR_PROCESSING,
+        NS_ERROR_CMS_VERIFY_ERROR_PROCESSING, nullptr));
+    return;
+  }
+#else
   if (signatureType !=
       nsIX509CertDB::PDFSignatureAlgorithm::ADBE_PKCS7_DETACHED) {
     pdfVerifResults.AppendElement(new PDFVerificationResultImpl(
@@ -220,6 +243,7 @@ void VerifyPKCS7Object(
         NS_ERROR_CMS_VERIFY_ERROR_PROCESSING, nullptr));
     return;
   }
+#endif
 
   SECItem certificateItem = {siBuffer, const_cast<uint8_t*>(pkcs7.Elements()),
                              static_cast<unsigned int>(pkcs7.Length())};

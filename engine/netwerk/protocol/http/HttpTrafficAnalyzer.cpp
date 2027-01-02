@@ -8,6 +8,9 @@
 #include "mozilla/StaticPrefs_network.h"
 #include "mozilla/glean/NetwerkProtocolHttpMetrics.h"
 #include "nsSocketTransportService2.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -64,6 +67,24 @@ static constexpr nsLiteralCString gKeyName[] = {
 HttpTrafficCategory HttpTrafficAnalyzer::CreateTrafficCategory(
     bool aIsPrivateMode, bool aIsSystemPrincipal, bool aIsThirdParty,
     ClassOfService aClassOfService, TrackingClassification aClassification) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fbCat = fb_http_ta_create_category(
+      aIsPrivateMode ? 1u : 0u, aIsSystemPrincipal ? 1u : 0u,
+      aIsThirdParty ? 1u : 0u, static_cast<uint32_t>(aClassOfService),
+      static_cast<uint32_t>(ClassOfService::eLeader),
+      static_cast<uint32_t>(ClassOfService::eBackground),
+      static_cast<uint32_t>(ClassOfService::eOther),
+      static_cast<uint32_t>(aClassification),
+      static_cast<uint32_t>(TrackingClassification::eNone),
+      static_cast<uint32_t>(TrackingClassification::eBasic),
+      static_cast<uint32_t>(TrackingClassification::eContent),
+      static_cast<uint32_t>(TrackingClassification::eFingerprinting));
+  if (fbCat < 0) {
+    MOZ_ASSERT(false, "incorrect classification or class of service");
+    return HttpTrafficCategory::eInvalid;
+  }
+  return static_cast<HttpTrafficCategory>(fbCat);
+#else
   uint8_t category = aIsPrivateMode ? 12 : 0;
   if (aIsSystemPrincipal) {
     MOZ_ASSERT_IF(!aIsPrivateMode,
@@ -167,6 +188,7 @@ HttpTrafficCategory HttpTrafficAnalyzer::CreateTrafficCategory(
 
   MOZ_ASSERT(false, "incorrect class of service");
   return HttpTrafficCategory::eInvalid;
+#endif
 }
 
 void HttpTrafficAnalyzer::IncrementHttpTransaction(
@@ -249,7 +271,11 @@ void HttpTrafficAnalyzer::AccumulateHttpTransferredSize(
        gKeyName[aCategory].get(), aBytesRead, aBytesSent, this));
 
   // Telemetry supports uint32_t only, and we send KB here.
+#ifdef MOZ_FIREBLOOD_GECKO
+  auto total = fb_http_ta_total_kb_u32(aBytesRead, aBytesSent);
+#else
   auto total = CLAMP_U32((aBytesRead >> 10) + (aBytesSent >> 10));
+#endif
   if (aBytesRead || aBytesSent) {
     glean::networking::data_transferred_v3_kb.Get(gKeyName[aCategory])
         .Add(total);

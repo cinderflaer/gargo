@@ -5,6 +5,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsHttpChallengeParser.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -109,10 +112,18 @@ static void ReadUnquotedValue(Tokenizer& aTokenizer, nsACString& aValue) {
   aTokenizer.Record();
   Tokenizer::Token token;
   while (aTokenizer.Next(token)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_chal_is_delim(
+            token.Type() == Tokenizer::TOKEN_EOF ? 1u : 0u,
+            token.Type() == Tokenizer::TOKEN_WS ? 1u : 0u,
+            token.Type() == Tokenizer::TOKEN_EOL ? 1u : 0u,
+            token.Equals(Tokenizer::Token::Char(',')) ? 1u : 0u)) {
+#else
     if (token.Type() == Tokenizer::TOKEN_EOF ||
         token.Type() == Tokenizer::TOKEN_WS ||
         token.Type() == Tokenizer::TOKEN_EOL ||
         token.Equals(Tokenizer::Token::Char(','))) {
+#endif
       aTokenizer.Rollback();
       break;
     }
@@ -153,9 +164,18 @@ bool ParseChallengeParams(const nsACString& aChallenge, nsACString& aScheme,
       break;
     }
     t.SkipWhites();
+#ifdef MOZ_FIREBLOOD_GECKO
+    bool isEq = t.CheckChar('=');
+    if (fb_http_chal_empty_token(
+            isEq ? 1u : 0u, aParams.IsEmpty() ? 1u : 0u,
+            (!isEq && aParams.IsEmpty() && t.CheckEOF()) ? 1u : 0u)) {
+      break;
+    }
+#else
     if (t.CheckChar('=') || (aParams.IsEmpty() && t.CheckEOF())) {
       break;
     }
+#endif
 
     ChallengeParam* param = aParams.AppendElement();
     param->mName = name;

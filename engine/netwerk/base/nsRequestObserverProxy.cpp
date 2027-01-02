@@ -9,6 +9,9 @@
 #include "mozilla/Logging.h"
 #include "nsIRequest.h"
 #include "nscore.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -53,7 +56,11 @@ class nsOnStartRequestEvent : public nsARequestObserverEvent {
 
     LOG(("handle startevent=%p\n", this));
     nsresult rv = observer->OnStartRequest(mRequest);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_reqproxy_should_cancel(NS_FAILED(rv) ? 1u : 0u)) {
+#else
     if (NS_FAILED(rv)) {
+#endif
       LOG(("OnStartRequest failed [rv=%" PRIx32 "] canceling request!\n",
            static_cast<uint32_t>(rv)));
       rv = mRequest->Cancel(rv);

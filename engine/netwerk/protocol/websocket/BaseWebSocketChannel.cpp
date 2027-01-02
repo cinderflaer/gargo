@@ -17,6 +17,9 @@
 #include "nsITransportProvider.h"
 #include "nsProxyRelease.h"
 #include "nsStandardURL.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using mozilla::dom::ContentChild;
 
@@ -52,6 +55,10 @@ BaseWebSocketChannel::BaseWebSocketChannel()
     processID = cc->GetID();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  gNextWebSocketID = fb_ws_base_next_id(gNextWebSocketID);
+  mSerial = fb_ws_base_pack_serial(processID, gNextWebSocketID);
+#else
   uint64_t processBits =
       processID & ((uint64_t(1) << kWebSocketIDProcessBits) - 1);
 
@@ -64,6 +71,7 @@ BaseWebSocketChannel::BaseWebSocketChannel()
   uint64_t webSocketBits =
       gNextWebSocketID & ((uint64_t(1) << kWebSocketIDWebSocketBits) - 1);
   mSerial = (processBits << kWebSocketIDWebSocketBits) | webSocketBits;
+#endif
 }
 
 BaseWebSocketChannel::~BaseWebSocketChannel() {
@@ -174,7 +182,11 @@ BaseWebSocketChannel::GetPingInterval(uint32_t* aSeconds) {
   // stored in ms but should only have second resolution
   MOZ_ASSERT(!(mPingInterval % 1000));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aSeconds = fb_ws_base_ms_to_sec(mPingInterval);
+#else
   *aSeconds = mPingInterval / 1000;
+#endif
   return NS_OK;
 }
 
@@ -186,7 +198,11 @@ BaseWebSocketChannel::SetPingInterval(uint32_t aSeconds) {
     return NS_ERROR_IN_PROGRESS;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mPingInterval = fb_ws_base_sec_to_ms(aSeconds);
+#else
   mPingInterval = aSeconds * 1000;
+#endif
   mClientSetPingInterval = 1;
 
   return NS_OK;
@@ -197,7 +213,11 @@ BaseWebSocketChannel::GetPingTimeout(uint32_t* aSeconds) {
   // stored in ms but should only have second resolution
   MOZ_ASSERT(!(mPingResponseTimeout % 1000));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aSeconds = fb_ws_base_ms_to_sec(mPingResponseTimeout);
+#else
   *aSeconds = mPingResponseTimeout / 1000;
+#endif
   return NS_OK;
 }
 
@@ -209,7 +229,11 @@ BaseWebSocketChannel::SetPingTimeout(uint32_t aSeconds) {
     return NS_ERROR_IN_PROGRESS;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mPingResponseTimeout = fb_ws_base_sec_to_ms(aSeconds);
+#else
   mPingResponseTimeout = aSeconds * 1000;
+#endif
   mClientSetPingTimeout = 1;
 
   return NS_OK;

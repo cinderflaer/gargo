@@ -21,6 +21,9 @@
 #include "nsIPermissionManager.h"
 #include "nsPIDOMWindow.h"
 #include "xpcpublic.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -225,6 +228,30 @@ nsresult LNAPermissionRequest::RequestPermission() {
   bool isNotificationIcon = mLoadInfo->InternalContentPolicyType() ==
                             nsIContentPolicy::TYPE_INTERNAL_IMAGE_NOTIFICATION;
   Maybe<dom::ClientInfo> clientInfo = mLoadInfo->GetClientInfo();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (isNotificationIcon ||
+      (clientInfo.isSome() &&
+       fb_net_lna_is_worker_client(
+           static_cast<uint32_t>(clientInfo->Type()),
+           static_cast<uint32_t>(dom::ClientType::Sharedworker),
+           static_cast<uint32_t>(dom::ClientType::Serviceworker)))) {
+    nsCOMPtr<nsIPermissionManager> permMgr =
+        mozilla::components::PermissionManager::Service();
+    if (!permMgr || !mPrincipal) {
+      NS_WARNING(
+          "LNA non-prompting permission check failed: no permission manager or "
+          "principal");
+      return Cancel();
+    }
+    uint32_t permission = nsIPermissionManager::UNKNOWN_ACTION;
+    nsresult rv =
+        permMgr->TestPermissionFromPrincipal(mPrincipal, mType, &permission);
+    if (fb_net_lna_is_allowed_perm(
+            NS_SUCCEEDED(rv) ? 1u : 0u, permission,
+            static_cast<uint32_t>(nsIPermissionManager::ALLOW_ACTION))) {
+      return Allow(JS::UndefinedHandleValue);
+    }
+#else
   if (isNotificationIcon ||
       (clientInfo.isSome() &&
        (clientInfo->Type() == dom::ClientType::Sharedworker ||
@@ -243,6 +270,7 @@ nsresult LNAPermissionRequest::RequestPermission() {
     if (NS_SUCCEEDED(rv) && permission == nsIPermissionManager::ALLOW_ACTION) {
       return Allow(JS::UndefinedHandleValue);
     }
+#endif
     // Log the denial to the browser console so developers can diagnose why
     // these requests are being blocked.
     nsCOMPtr<nsIConsoleService> console =

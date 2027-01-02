@@ -15,6 +15,9 @@
 #include "nsNetUtil.h"
 #include "nsStreamUtils.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::net;
@@ -183,10 +186,19 @@ nsAsyncStreamCopier::Cancel(nsresult status) {
     copierCtx.swap(mCopierCtx);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_SUCCEEDED(status)) {
+    NS_WARNING("cancel with non-failure status code");
+  }
+  status = static_cast<nsresult>(fb_net_copier_cancel_status(
+      NS_SUCCEEDED(status) ? 1u : 0u, static_cast<uint32_t>(status),
+      static_cast<uint32_t>(NS_BASE_STREAM_CLOSED)));
+#else
   if (NS_SUCCEEDED(status)) {
     NS_WARNING("cancel with non-failure status code");
     status = NS_BASE_STREAM_CLOSED;
   }
+#endif
 
   if (copierCtx) NS_CancelAsyncCopy(copierCtx, status);
 
@@ -239,9 +251,14 @@ nsresult nsAsyncStreamCopier::InitInternal(
     uint32_t chunkSize, bool closeSource,
     bool closeSink) MOZ_NO_THREAD_SAFETY_ANALYSIS {
   NS_ASSERTION(!mSource && !mSink, "Init() called more than once");
+#ifdef MOZ_FIREBLOOD_GECKO
+  chunkSize = fb_net_copier_chunk_size(
+      chunkSize, static_cast<uint32_t>(nsIOService::gDefaultSegmentSize));
+#else
   if (chunkSize == 0) {
     chunkSize = nsIOService::gDefaultSegmentSize;
   }
+#endif
   mChunkSize = chunkSize;
 
   mSource = source;
@@ -272,8 +289,15 @@ nsAsyncStreamCopier::Init(nsIInputStream* source, nsIOutputStream* sink,
                           bool closeSource, bool closeSink) {
   NS_ASSERTION(sourceBuffered || sinkBuffered,
                "at least one stream must be buffered");
+#ifdef MOZ_FIREBLOOD_GECKO
+  mMode = fb_net_copier_init_mode(
+      sourceBuffered ? 1u : 0u,
+      static_cast<uint32_t>(NS_ASYNCCOPY_VIA_READSEGMENTS),
+      static_cast<uint32_t>(NS_ASYNCCOPY_VIA_WRITESEGMENTS));
+#else
   mMode = sourceBuffered ? NS_ASYNCCOPY_VIA_READSEGMENTS
                          : NS_ASYNCCOPY_VIA_WRITESEGMENTS;
+#endif
 
   return InitInternal(source, sink, target, chunkSize, closeSource, closeSink);
 }
