@@ -13,6 +13,9 @@
 #include "nsHttpHandler.h"
 #include "nsITLSSocketControl.h"
 #include "nsSocketTransportService2.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #define TLS_EARLY_DATA_NOT_AVAILABLE 0
 #define TLS_EARLY_DATA_AVAILABLE_BUT_NOT_USED 1
@@ -150,7 +153,13 @@ nsresult TlsHandshaker::InitSSLParams(bool connectingToProxy,
   }
 
   // If proxy is use or 0RTT is excluded for a origin, don't use early-data.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_tlshs_disable_early_data(
+          mConnInfo->UsingProxy() ? 1 : 0,
+          gHttpHandler->Is0RttTcpExcluded(mConnInfo) ? 1 : 0) != 0) {
+#else
   if (mConnInfo->UsingProxy() || gHttpHandler->Is0RttTcpExcluded(mConnInfo)) {
+#endif
     ssl->DisableEarlyData();
   }
 
@@ -190,9 +199,17 @@ nsresult TlsHandshaker::SetupNPNList(nsITLSSocketControl* ssl, uint32_t caps,
   // there is no match.
   protocolArray.AppendElement("http/1.1"_ns);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_tlshs_allow_spdy(
+          StaticPrefs::network_http_http2_enabled() ? 1 : 0,
+          connectingToProxy ? 1 : 0, caps,
+          static_cast<uint32_t>(NS_HTTP_DISALLOW_SPDY),
+          static_cast<uint32_t>(NS_HTTP_DISALLOW_HTTP2_PROXY)) != 0) {
+#else
   if (StaticPrefs::network_http_http2_enabled() &&
       (connectingToProxy || !(caps & NS_HTTP_DISALLOW_SPDY)) &&
       !(connectingToProxy && (caps & NS_HTTP_DISALLOW_HTTP2_PROXY))) {
+#endif
     LOG(("nsHttpConnection::SetupSSL Allow SPDY NPN selection"));
     const SpdyInformation* info = gHttpHandler->SpdyInfo();
     if (info->ALPNCallbacks(ssl)) {
@@ -242,7 +259,13 @@ bool TlsHandshaker::EnsureNPNComplete() {
        mOwner.get()));
   ReportSecureConnectionStart();
   nsresult rv = ssl->DriveHandshake();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_tlshs_drive_failed(
+          NS_FAILED(rv) ? 1 : 0, static_cast<uint32_t>(rv),
+          static_cast<uint32_t>(NS_BASE_STREAM_WOULD_BLOCK)) != 0) {
+#else
   if (NS_FAILED(rv) && rv != NS_BASE_STREAM_WOULD_BLOCK) {
+#endif
     FinishNPNSetup(false, true);
     return true;
   }
@@ -252,6 +275,16 @@ bool TlsHandshaker::EnsureNPNComplete() {
 }
 
 void TlsHandshaker::EarlyDataDone() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  mEarlyDataState = static_cast<EarlyData>(fb_http_tlshs_early_data_done(
+      static_cast<int32_t>(mEarlyDataState),
+      static_cast<int32_t>(EarlyData::USED),
+      static_cast<int32_t>(EarlyData::CANNOT_BE_USED),
+      static_cast<int32_t>(EarlyData::NOT_AVAILABLE),
+      static_cast<int32_t>(EarlyData::DONE_USED),
+      static_cast<int32_t>(EarlyData::DONE_CANNOT_BE_USED),
+      static_cast<int32_t>(EarlyData::DONE_NOT_AVAILABLE)));
+#else
   if (mEarlyDataState == EarlyData::USED) {
     mEarlyDataState = EarlyData::DONE_USED;
   } else if (mEarlyDataState == EarlyData::CANNOT_BE_USED) {
@@ -259,6 +292,7 @@ void TlsHandshaker::EarlyDataDone() {
   } else if (mEarlyDataState == EarlyData::NOT_AVAILABLE) {
     mEarlyDataState = EarlyData::DONE_NOT_AVAILABLE;
   }
+#endif
 }
 
 void TlsHandshaker::FinishNPNSetup(bool handshakeSucceeded,
@@ -379,12 +413,26 @@ void TlsHandshaker::EarlyDataTelemetry(int16_t tlsVersion,
                                        int64_t aContentBytesWritten0RTT) {
   // Send the 0RTT telemetry only for tls1.3
   if (tlsVersion > nsITLSSocketControl::TLS_VERSION_1_2) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int32_t bucket = fb_http_tlshs_early_data_telem_bucket(
+        static_cast<int32_t>(mEarlyDataState),
+        static_cast<int32_t>(EarlyData::NOT_AVAILABLE),
+        static_cast<int32_t>(EarlyData::USED), TLS_EARLY_DATA_NOT_AVAILABLE,
+        TLS_EARLY_DATA_AVAILABLE_AND_USED,
+        TLS_EARLY_DATA_AVAILABLE_BUT_NOT_USED);
+    if (bucket == TLS_EARLY_DATA_NOT_AVAILABLE) {  // not possible
+#else
     if (mEarlyDataState == EarlyData::NOT_AVAILABLE) {  // not possible
+#endif
       glean::http::tls_early_data_negotiated.AccumulateSingleSample(
           TLS_EARLY_DATA_NOT_AVAILABLE);
       mozilla::glean::network::tls_early_data_negotiated.Get("not_available"_ns)
           .Add(1);
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (bucket == TLS_EARLY_DATA_AVAILABLE_AND_USED) {
+#else
     } else if (mEarlyDataState == EarlyData::USED) {  // possible and used
+#endif
       glean::http::tls_early_data_negotiated.AccumulateSingleSample(
           TLS_EARLY_DATA_AVAILABLE_AND_USED);
       mozilla::glean::network::tls_early_data_negotiated

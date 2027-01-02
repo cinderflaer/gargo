@@ -41,6 +41,9 @@
 #include "secder.h"
 #include "secerr.h"
 #include "ssl.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifdef XP_WIN
 #  include <winsock.h>  // for htonl
@@ -100,6 +103,34 @@ nsresult nsNSSCertificate::GetCertType(uint32_t* aCertType) {
   // unset.
   (void)CERT_GetCertTrust(cert.get(), &certTrust);
   nsNSSCertTrust trust(&certTrust);
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t kind = fb_sec_nsscert_trust_type(
+      cert->nickname ? 1 : 0, trust.HasAnyUser() ? 1 : 0,
+      trust.HasAnyCA() ? 1 : 0, trust.HasPeer(true, false) ? 1 : 0,
+      trust.HasPeer(false, true) ? 1 : 0, cert->emailAddr ? 1 : 0);
+  if (kind == 4) {
+    kind = fb_sec_nsscert_fallback_type(
+        CERT_IsCACert(cert.get(), nullptr) ? 1 : 0, cert->emailAddr ? 1 : 0);
+  }
+  switch (kind) {
+    case 0:
+      *aCertType = nsIX509Cert::USER_CERT;
+      break;
+    case 1:
+      *aCertType = nsIX509Cert::CA_CERT;
+      break;
+    case 2:
+      *aCertType = nsIX509Cert::SERVER_CERT;
+      break;
+    case 3:
+      *aCertType = nsIX509Cert::EMAIL_CERT;
+      break;
+    default:
+      *aCertType = nsIX509Cert::UNKNOWN_CERT;
+      break;
+  }
+  return NS_OK;
+#else
   if (cert->nickname && trust.HasAnyUser()) {
     *aCertType = nsIX509Cert::USER_CERT;
     return NS_OK;
@@ -126,6 +157,7 @@ nsresult nsNSSCertificate::GetCertType(uint32_t* aCertType) {
   }
   *aCertType = nsIX509Cert::UNKNOWN_CERT;
   return NS_OK;
+#endif
 }
 
 NS_IMETHODIMP

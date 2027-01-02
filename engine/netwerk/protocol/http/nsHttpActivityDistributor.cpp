@@ -13,6 +13,9 @@
 #include "nsNetUtil.h"
 #include "nsQueryObject.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -94,8 +97,12 @@ nsHttpActivityDistributor::ObserveActivityWithArgs(
       nsAutoCString portStr(""_ns);
       int32_t port = args.as<HttpActivity>().port;
       bool endToEndSSL = args.as<HttpActivity>().endToEndSSL;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_http_actdist_is_custom_port(port, endToEndSSL ? 1 : 0) != 0) {
+#else
       if (port != -1 &&
           ((endToEndSSL && port != 443) || (!endToEndSSL && port != 80))) {
+#endif
         portStr.AppendInt(port);
       }
 
@@ -147,7 +154,13 @@ NS_IMETHODIMP
 nsHttpActivityDistributor::GetIsActive(bool* isActive) {
   NS_ENSURE_ARG_POINTER(isActive);
   MutexAutoLock lock(mLock);
+#ifdef MOZ_FIREBLOOD_GECKO
+  *isActive = mActivated =
+      fb_http_actdist_has_observers(static_cast<uint64_t>(mObservers.Length())) !=
+      0;
+#else
   *isActive = mActivated = !!mObservers.Length();
+#endif
   return NS_OK;
 }
 

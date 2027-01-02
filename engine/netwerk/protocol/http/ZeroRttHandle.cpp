@@ -18,6 +18,9 @@
 #include "nsISeekableStream.h"
 #include "nsSocketTransportService2.h"
 #include "nsWeakReference.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 // Log on level :5, instead of default :4.
 #undef LOG
@@ -38,7 +41,13 @@ ZeroRttHandle::~ZeroRttHandle() = default;
 // another attempt. Racing for it or adopting it would put it on a second
 // stream, where one stream can restart it under the other (bug 2095682).
 static bool IsUsableRealTxn(nsHttpTransaction* aRealTxn) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_0rtt_is_usable_txn(
+             aRealTxn ? 1 : 0, (aRealTxn && aRealTxn->Closed()) ? 1 : 0,
+             (aRealTxn && aRealTxn->Connection()) ? 1 : 0) != 0;
+#else
   return aRealTxn && !aRealTxn->Closed() && !aRealTxn->Connection();
+#endif
 }
 
 // Resolve the real nsHttpTransaction through HET. HET's mTransaction
@@ -167,11 +176,20 @@ nsresult ZeroRttHandle::ReadSegments(Maybe<uint64_t>& aOffset,
   rv = stream->ReadSegments(ZeroRttForwardReadSegment, aReader, aCount,
                             aCountRead);
   // Same mapping as nsHttpTransaction::ReadSegments for a short request body.
+#ifdef MOZ_FIREBLOOD_GECKO
+  rv = static_cast<nsresult>(fb_http_0rtt_read_rv(
+      static_cast<uint32_t>(rv),
+      static_cast<uint32_t>(NS_BASE_STREAM_INCOMPLETE),
+      static_cast<uint32_t>(NS_ERROR_NET_PARTIAL_TRANSFER)));
+  if (NS_SUCCEEDED(rv) && *aCountRead > 0) {
+    aOffset = Some(fb_http_0rtt_advance_offset(aOffset.value(), *aCountRead));
+#else
   if (rv == NS_BASE_STREAM_INCOMPLETE) {
     rv = NS_ERROR_NET_PARTIAL_TRANSFER;
   }
   if (NS_SUCCEEDED(rv) && *aCountRead > 0) {
     aOffset = Some(aOffset.value() + *aCountRead);
+#endif
     LOG(("ZeroRttHandle::ReadSegments %p read=%u newOffset=%" PRIu64, this,
          *aCountRead, aOffset.value()));
     // Mirror the EARLY_NONE → EARLY_SENT transition that the non-HE
@@ -240,7 +258,12 @@ nsresult ZeroRttHandle::Finish0RTT(HappyEyeballsTransaction* aCaller,
         isH3 = base->UsingHttp3();
       }
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_0rtt_should_abort_alpn(aRestart ? 1 : 0, aAlpnChanged ? 1 : 0,
+                                       isH3 ? 1 : 0) != 0) {
+#else
     if (!isH3) {
+#endif
       nsHttpTransaction* realTxn = ResolveRealTxn(mHet);
       if (realTxn) {
         realTxn->FinishAdopted0RTT(/*aRestart=*/true);
@@ -332,7 +355,13 @@ nsresult ZeroRttHandle::Finish0RTT(HappyEyeballsTransaction* aCaller,
 
 bool ZeroRttHandle::ShouldDisqualify(
     const HappyEyeballsTransaction* aCaller) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_0rtt_should_disqualify(
+             aCaller->Request0RttStreamOffset().isNothing() ? 1 : 0,
+             mAny0RttStarted ? 1 : 0) != 0;
+#else
   return aCaller->Request0RttStreamOffset().isNothing() && mAny0RttStarted;
+#endif
 }
 
 void ZeroRttHandle::Cleanup() {

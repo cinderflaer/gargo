@@ -20146,6 +20146,174 @@ int32_t fb_net_mimestr_cb_conflict(
     uint8_t has_new,
     uint8_t same_ptr);
 
+/* ---------- GARGO Wave 75: TLSServerSocket / ZeroRtt / ConnectUDP / TlsHandshaker / Activity / WS / PKCS12 / QWAC / NSSCert ---------- */
+
+int32_t fb_net_tlssrv_should_req_cert(
+    uint32_t mode,
+    uint32_t req_never);
+
+int32_t fb_net_tlssrv_req_cert_mode(
+    uint32_t mode,
+    uint32_t req_always,
+    uint32_t req_first,
+    uint32_t require_always,
+    int32_t ssl_no_err,
+    int32_t ssl_first,
+    int32_t ssl_always,
+    int32_t ssl_never);
+
+int32_t fb_net_tlssrv_should_dispatch_hs(
+    int16_t tls_ver,
+    int16_t unknown_ver);
+
+int32_t fb_http_0rtt_is_usable_txn(
+    uint8_t has_txn,
+    uint8_t closed,
+    uint8_t has_conn);
+
+uint32_t fb_http_0rtt_read_rv(
+    uint32_t rv,
+    uint32_t incomplete_status,
+    uint32_t partial_err);
+
+uint64_t fb_http_0rtt_advance_offset(
+    uint64_t cur,
+    uint32_t count_read);
+
+int32_t fb_http_0rtt_should_abort_alpn(
+    uint8_t restart,
+    uint8_t alpn_changed,
+    uint8_t is_h3);
+
+int32_t fb_http_0rtt_should_disqualify(
+    uint8_t is_nothing,
+    uint8_t any_started);
+
+int32_t fb_http_cudp_can_flush(
+    int32_t recv_state,
+    int32_t recv_done,
+    uint8_t is_empty,
+    uint8_t has_listener);
+
+int32_t fb_http_cudp_send_gate(
+    int32_t send_state,
+    int32_t send_done,
+    uint8_t paused,
+    int32_t recv_state,
+    int32_t before_hdr,
+    int32_t read_hdr,
+    int32_t read_interim);
+
+int32_t fb_http_cudp_send_rv_action(
+    uint32_t rv,
+    uint32_t would_block,
+    uint32_t not_avail,
+    uint32_t paused_ok,
+    uint8_t failed);
+
+int32_t fb_http_cudp_is_closed(
+    int32_t send_state,
+    int32_t send_done);
+
+int32_t fb_http_tlshs_disable_early_data(
+    uint8_t using_proxy,
+    uint8_t excluded);
+
+int32_t fb_http_tlshs_allow_spdy(
+    uint8_t h2_enabled,
+    uint8_t to_proxy,
+    uint32_t caps,
+    uint32_t disallow_spdy,
+    uint32_t disallow_h2_proxy);
+
+int32_t fb_http_tlshs_drive_failed(
+    uint8_t failed,
+    uint32_t rv,
+    uint32_t would_block);
+
+int32_t fb_http_tlshs_early_data_done(
+    int32_t state,
+    int32_t used,
+    int32_t cannot,
+    int32_t not_avail,
+    int32_t done_used,
+    int32_t done_cannot,
+    int32_t done_not_avail);
+
+int32_t fb_http_tlshs_early_data_telem_bucket(
+    int32_t state,
+    int32_t not_avail,
+    int32_t used,
+    int32_t b_not_avail,
+    int32_t b_used,
+    int32_t b_unused);
+
+int32_t fb_http_actdist_is_custom_port(
+    int32_t port,
+    uint8_t end_to_end_ssl);
+
+int32_t fb_http_actdist_has_observers(
+    uint64_t len);
+
+int32_t fb_ws_evsvc_is_child(
+    int32_t proc_type,
+    int32_t default_type);
+
+int32_t fb_ws_evsvc_has_listeners(
+    uint32_t count);
+
+uint32_t fb_ws_evsvc_dec_listeners(
+    uint32_t count,
+    uint32_t removed);
+
+uint32_t fb_ws_evsvc_hdr_plus_payload(
+    uint32_t hdr_len,
+    uint32_t payload_len);
+
+int32_t fb_ws_child_rel_action(
+    uint64_t count);
+
+int32_t fb_ws_child_ipc_is_opened(
+    int32_t state,
+    int32_t opened_state);
+
+uint32_t fb_sec_p12_wide_bytes_len(
+    uint32_t uni_len);
+
+int32_t fb_sec_p12_read_done(
+    uint32_t amount,
+    uint32_t buf_size);
+
+uint32_t fb_sec_p12_map_err(
+    int32_t prerr,
+    int32_t err_coll,
+    int32_t err_inv,
+    int32_t err_badpw,
+    int32_t err_badder,
+    int32_t err_pfx,
+    int32_t err_mac,
+    int32_t err_dup,
+    uint32_t out_dup,
+    uint32_t out_pw,
+    uint32_t out_dec,
+    uint32_t out_unk);
+
+int32_t fb_sec_qwacs_both_statements(
+    uint8_t has_compliance,
+    uint8_t has_web_type);
+
+uint32_t fb_sec_nsscert_trust_type(
+    uint8_t has_nick,
+    uint8_t any_user,
+    uint8_t any_ca,
+    uint8_t peer_srv,
+    uint8_t peer_email,
+    uint8_t has_email);
+
+uint32_t fb_sec_nsscert_fallback_type(
+    uint8_t is_ca,
+    uint8_t has_email);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

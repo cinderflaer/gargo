@@ -18,6 +18,9 @@
 #include "nsSocketTransport2.h"
 #include "nsThreadUtils.h"
 #include "ssl.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -171,6 +174,21 @@ TLSServerSocket::SetRequestClientCertificate(uint32_t aMode) {
   if (NS_WARN_IF(HasListener())) {
     return NS_ERROR_IN_PROGRESS;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  SSL_OptionSet(mFD, SSL_REQUEST_CERTIFICATE,
+                fb_net_tlssrv_should_req_cert(
+                    aMode, static_cast<uint32_t>(REQUEST_NEVER)) != 0);
+  SSL_OptionSet(
+      mFD, SSL_REQUIRE_CERTIFICATE,
+      fb_net_tlssrv_req_cert_mode(
+          aMode, static_cast<uint32_t>(REQUEST_ALWAYS),
+          static_cast<uint32_t>(REQUIRE_FIRST_HANDSHAKE),
+          static_cast<uint32_t>(REQUIRE_ALWAYS),
+          static_cast<int32_t>(SSL_REQUIRE_NO_ERROR),
+          static_cast<int32_t>(SSL_REQUIRE_FIRST_HANDSHAKE),
+          static_cast<int32_t>(SSL_REQUIRE_ALWAYS),
+          static_cast<int32_t>(SSL_REQUIRE_NEVER)));
+#else
   SSL_OptionSet(mFD, SSL_REQUEST_CERTIFICATE, aMode != REQUEST_NEVER);
 
   switch (aMode) {
@@ -186,6 +204,7 @@ TLSServerSocket::SetRequestClientCertificate(uint32_t aMode) {
     default:
       SSL_OptionSet(mFD, SSL_REQUIRE_CERTIFICATE, SSL_REQUIRE_NEVER);
   }
+#endif
   return NS_OK;
 }
 
@@ -293,7 +312,12 @@ TLSServerConnectionInfo::SetSecurityObserver(
 
     mSecurityObserver = new TLSServerSecurityObserverProxy(aObserver);
     // Call `OnHandshakeDone` if TLS handshake is already completed.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_tlssrv_should_dispatch_hs(
+            mTlsVersionUsed, static_cast<int16_t>(TLS_VERSION_UNKNOWN)) != 0) {
+#else
     if (mTlsVersionUsed != TLS_VERSION_UNKNOWN) {
+#endif
       nsCOMPtr<nsITLSServerSocket> serverSocket;
       GetServerSocket(getter_AddRefs(serverSocket));
       mSecurityObserver->OnHandshakeDone(serverSocket, this);

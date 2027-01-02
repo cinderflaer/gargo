@@ -15,6 +15,9 @@
 #include "nsNetAddr.h"
 #include "nsProxyInfo.h"
 #include "nsQueryObject.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -73,9 +76,18 @@ void Http3ConnectUDPStream::OnDatagramReceived(nsTArray<uint8_t>&& aData) {
 void Http3ConnectUDPStream::FlushIncomingDatagrams() {
   LOG(("Http3ConnectUDPStream::FlushIncomingDatagrams %p", this));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cudp_can_flush(static_cast<int32_t>(mRecvState),
+                             static_cast<int32_t>(RECV_DONE),
+                             mReceivedData.IsEmpty() ? 1 : 0,
+                             mSyncListener ? 1 : 0) == 0) {
+    return;
+  }
+#else
   if (mRecvState == RECV_DONE || mReceivedData.IsEmpty() || !mSyncListener) {
     return;
   }
+#endif
   mSyncListener->OnPacketReceived(this);
 }
 
@@ -237,6 +249,25 @@ NS_IMETHODIMP Http3ConnectUDPStream::SendWithAddress(
     uint32_t* _retval) {
   LOG(("Http3ConnectUDPStream::SendWithAddress %p mSendState=%d length=%d",
        this, static_cast<uint32_t>(mSendState), length));
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t gate = fb_http_cudp_send_gate(
+      static_cast<int32_t>(mSendState), static_cast<int32_t>(SEND_DONE),
+      mDatagramSendingPaused ? 1 : 0, static_cast<int32_t>(mRecvState),
+      static_cast<int32_t>(BEFORE_HEADERS),
+      static_cast<int32_t>(READING_HEADERS),
+      static_cast<int32_t>(READING_INTERIM_HEADERS));
+  if (gate == 1) {
+    // The tunnel is gone, so nothing can carry the datagram.
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+  if (gate == 2) {
+    return NS_BASE_STREAM_WOULD_BLOCK;
+  }
+  if (gate == 3) {
+    mDatagramSendingPaused = true;
+    return NS_BASE_STREAM_WOULD_BLOCK;
+  }
+#else
   if (mSendState == SEND_DONE) {
     // The tunnel is gone, so nothing can carry the datagram.
     return NS_ERROR_NOT_AVAILABLE;
@@ -253,10 +284,35 @@ NS_IMETHODIMP Http3ConnectUDPStream::SendWithAddress(
     mDatagramSendingPaused = true;
     return NS_BASE_STREAM_WOULD_BLOCK;
   }
+#endif
 
   nsTArray<uint8_t> datagram;
   datagram.AppendElements(data, length);
   nsresult rv = mSession->SendHTTPDatagram(mStreamId, datagram, mTrackingId++);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t action = fb_http_cudp_send_rv_action(
+      static_cast<uint32_t>(rv),
+      static_cast<uint32_t>(NS_BASE_STREAM_WOULD_BLOCK),
+      static_cast<uint32_t>(NS_ERROR_NOT_AVAILABLE),
+      static_cast<uint32_t>(NS_SUCCESS_SENDING_PAUSED), NS_FAILED(rv) ? 1 : 0);
+  if (action == 1) {
+    mDatagramSendingPaused = true;
+    return rv;
+  }
+  if (action == 2) {
+    return NS_OK;
+  }
+  if (action == 3) {
+    return rv;
+  }
+  mByteWriteCount += length;
+  mSession->StreamHasDataToWrite(this);
+  if (action == 4) {
+    mDatagramSendingPaused = true;
+    return NS_OK;
+  }
+  return rv;
+#else
   if (rv == NS_BASE_STREAM_WOULD_BLOCK) {
     mDatagramSendingPaused = true;
     return rv;
@@ -278,6 +334,7 @@ NS_IMETHODIMP Http3ConnectUDPStream::SendWithAddress(
     return NS_OK;
   }
   return rv;
+#endif
 }
 
 NS_IMETHODIMP Http3ConnectUDPStream::SendBinaryStream(const nsACString& host,
@@ -315,7 +372,14 @@ int64_t Http3ConnectUDPStream::GetFileDescriptor() { return -1; }
 
 void Http3ConnectUDPStream::EnableWritePoll() {}
 
-bool Http3ConnectUDPStream::IsSocketClosed() { return mSendState == SEND_DONE; }
+bool Http3ConnectUDPStream::IsSocketClosed() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_cudp_is_closed(static_cast<int32_t>(mSendState),
+                                static_cast<int32_t>(SEND_DONE)) != 0;
+#else
+  return mSendState == SEND_DONE;
+#endif
+}
 
 void Http3ConnectUDPStream::AddOutputBytes(uint32_t aBytes) {}
 

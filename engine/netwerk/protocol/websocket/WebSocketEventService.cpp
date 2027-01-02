@@ -15,6 +15,9 @@
 #include "nsSocketTransportService2.h"
 #include "nsThreadUtils.h"
 #include "nsXULAppAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -24,7 +27,13 @@ namespace {
 StaticRefPtr<WebSocketEventService> gWebSocketEventService;
 
 bool IsChildProcess() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_ws_evsvc_is_child(
+             static_cast<int32_t>(XRE_GetProcessType()),
+             static_cast<int32_t>(GeckoProcessType_Default)) != 0;
+#else
   return XRE_GetProcessType() != GeckoProcessType_Default;
+#endif
 }
 
 }  // anonymous namespace
@@ -465,7 +474,12 @@ WebSocketEventService::Observe(nsISupports* aSubject, const char* aTopic,
     }
 
     MOZ_ASSERT(mCountListeners >= listener->mListeners.Length());
+#ifdef MOZ_FIREBLOOD_GECKO
+    mCountListeners = fb_ws_evsvc_dec_listeners(
+        mCountListeners, static_cast<uint32_t>(listener->mListeners.Length()));
+#else
     mCountListeners -= listener->mListeners.Length();
+#endif
 
     if (IsChildProcess()) {
       ShutdownActorListener(listener);
@@ -493,7 +507,13 @@ void WebSocketEventService::Shutdown() {
   }
 }
 
-bool WebSocketEventService::HasListeners() const { return !!mCountListeners; }
+bool WebSocketEventService::HasListeners() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_ws_evsvc_has_listeners(mCountListeners) != 0;
+#else
+  return !!mCountListeners;
+#endif
+}
 
 void WebSocketEventService::GetListeners(
     uint64_t aInnerWindowID,
@@ -551,7 +571,12 @@ already_AddRefed<WebSocketFrame> WebSocketEventService::CreateFrameIfNeeded(
     return nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t payloadLength =
+      fb_ws_evsvc_hdr_plus_payload(aPayloadInHdrLength, aPayloadLength);
+#else
   uint32_t payloadLength = aPayloadLength + aPayloadInHdrLength;
+#endif
 
   nsAutoCString payload;
   if (NS_WARN_IF(!payload.SetLength(payloadLength, fallible))) {

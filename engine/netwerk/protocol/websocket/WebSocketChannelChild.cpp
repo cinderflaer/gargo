@@ -17,6 +17,9 @@
 #include "nsIBrowserChild.h"
 #include "nsITransportProvider.h"
 #include "nsNetUtil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::ipc;
 using mozilla::dom::ContentChild;
@@ -49,6 +52,20 @@ NS_IMETHODIMP_(MozExternalRefCountType) WebSocketChannelChild::Release() {
   nsrefcnt count = --mRefCnt;
   NS_LOG_RELEASE(this, count, "WebSocketChannelChild");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t relAction =
+      fb_ws_child_rel_action(static_cast<uint64_t>(count));
+  if (relAction == 1) {
+    MaybeReleaseIPCObject();
+    return 1;
+  }
+
+  if (relAction == 2) {
+    mRefCnt = 1; /* stabilize */
+    delete this;
+    return 0;
+  }
+#else
   if (count == 1) {
     MaybeReleaseIPCObject();
     return 1;
@@ -59,6 +76,7 @@ NS_IMETHODIMP_(MozExternalRefCountType) WebSocketChannelChild::Release() {
     delete this;
     return 0;
   }
+#endif
   return count;
 }
 
@@ -117,7 +135,12 @@ void WebSocketChannelChild::MaybeReleaseIPCObject() {
 
   {
     MutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_ws_child_ipc_is_opened(static_cast<int32_t>(mIPCState),
+                                  static_cast<int32_t>(Opened)) == 0) {
+#else
     if (mIPCState != Opened) {
+#endif
       return;
     }
 
@@ -596,7 +619,12 @@ WebSocketChannelChild::Close(uint16_t code, const nsACString& reason) {
 
   {
     MutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_ws_child_ipc_is_opened(static_cast<int32_t>(mIPCState),
+                                  static_cast<int32_t>(Opened)) == 0) {
+#else
     if (mIPCState != Opened) {
+#endif
       return NS_ERROR_UNEXPECTED;
     }
   }
@@ -647,7 +675,12 @@ WebSocketChannelChild::SendMsg(const nsACString& aMsg) {
 
   {
     MutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_ws_child_ipc_is_opened(static_cast<int32_t>(mIPCState),
+                                  static_cast<int32_t>(Opened)) == 0) {
+#else
     if (mIPCState != Opened) {
+#endif
       return NS_ERROR_UNEXPECTED;
     }
   }
@@ -670,7 +703,12 @@ WebSocketChannelChild::SendBinaryMsg(const nsACString& aMsg) {
 
   {
     MutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_ws_child_ipc_is_opened(static_cast<int32_t>(mIPCState),
+                                  static_cast<int32_t>(Opened)) == 0) {
+#else
     if (mIPCState != Opened) {
+#endif
       return NS_ERROR_UNEXPECTED;
     }
   }
@@ -732,7 +770,12 @@ WebSocketChannelChild::SendBinaryStream(nsIInputStream* aStream,
 
   {
     MutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_ws_child_ipc_is_opened(static_cast<int32_t>(mIPCState),
+                                  static_cast<int32_t>(Opened)) == 0) {
+#else
     if (mIPCState != Opened) {
+#endif
       return NS_ERROR_UNEXPECTED;
     }
   }

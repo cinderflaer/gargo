@@ -13,6 +13,9 @@
 #include "nsIX509Cert.h"
 #include "nsIX509CertDB.h"
 #include "nsNSSCertificateDB.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::pkix;
 using namespace mozilla::psm;
@@ -130,7 +133,13 @@ bool CertHasQWACSQCStatements(Input cert) {
   if (!qcStatements.AtEnd()) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_sec_qwacs_both_statements(
+             foundQCComplianceStatement ? 1 : 0,
+             foundQCTypeStatementWithWebType ? 1 : 0) != 0;
+#else
   return foundQCComplianceStatement && foundQCTypeStatementWithWebType;
+#endif
 }
 
 // Helper function to determine if a certificate has a policy from the given

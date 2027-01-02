@@ -22,6 +22,9 @@
 #include "nsThreadUtils.h"
 #include "p12plcy.h"
 #include "secerr.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 extern LazyLogModule gPIPNSSLog;
@@ -217,7 +220,11 @@ UniquePtr<uint8_t[]> nsPKCS12Blob::stringToBigEndianBytes(
   }
 
   uint32_t wideLength = uni.Length() + 1;  // +1 for the null terminator.
+#ifdef MOZ_FIREBLOOD_GECKO
+  bytesLength = fb_sec_p12_wide_bytes_len(static_cast<uint32_t>(uni.Length()));
+#else
   bytesLength = wideLength * 2;
+#endif
   auto buffer = std::make_unique<uint8_t[]>(bytesLength);
 
   // We have to use a cast here because on Windows, uni.get() returns
@@ -254,7 +261,11 @@ nsresult nsPKCS12Blob::inputToDecoder(UniqueSEC_PKCS12DecoderContext& dcx,
       nssError = PR_GetError();
       return NS_OK;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_sec_p12_read_done(amount, PIP_PKCS12_BUFFER_SIZE) != 0) {
+#else
     if (amount < PIP_PKCS12_BUFFER_SIZE) {
+#endif
       break;
     }
   }
@@ -326,6 +337,20 @@ void nsPKCS12Blob::writeExportFile(void* arg, const char* buf,
 // Translate PRErrorCode to nsIX509CertDB error
 uint32_t nsPKCS12Blob::handlePRErrorCode(PRErrorCode aPrerr) {
   MOZ_ASSERT(aPrerr != 0);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_sec_p12_map_err(
+      static_cast<int32_t>(aPrerr),
+      static_cast<int32_t>(SEC_ERROR_PKCS12_CERT_COLLISION),
+      static_cast<int32_t>(SEC_ERROR_INVALID_ARGS),
+      static_cast<int32_t>(SEC_ERROR_BAD_PASSWORD),
+      static_cast<int32_t>(SEC_ERROR_BAD_DER),
+      static_cast<int32_t>(SEC_ERROR_PKCS12_CORRUPT_PFX_STRUCTURE),
+      static_cast<int32_t>(SEC_ERROR_PKCS12_INVALID_MAC),
+      static_cast<int32_t>(SEC_ERROR_PKCS12_DUPLICATE_DATA),
+      nsIX509CertDB::ERROR_PKCS12_DUPLICATE_DATA,
+      nsIX509CertDB::ERROR_BAD_PASSWORD, nsIX509CertDB::ERROR_DECODE_ERROR,
+      nsIX509CertDB::ERROR_UNKNOWN);
+#else
   uint32_t error = nsIX509CertDB::ERROR_UNKNOWN;
   switch (aPrerr) {
     case SEC_ERROR_PKCS12_CERT_COLLISION:
@@ -347,4 +372,5 @@ uint32_t nsPKCS12Blob::handlePRErrorCode(PRErrorCode aPrerr) {
       break;
   }
   return error;
+#endif
 }
