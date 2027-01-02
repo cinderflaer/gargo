@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozilla/ChaosMode.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "mozilla/dom/AutoEntryScript.h"
 #include "mozilla/dom/ScriptSettings.h"
 #include "mozilla/IOInterposer.h"
@@ -786,7 +789,14 @@ static bool ProcessFile(AutoJSAPI& jsapi, const char* filename, FILE* file,
 static bool Process(AutoJSAPI& jsapi, const char* filename, bool forceTTY) {
   FILE* file;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (forceTTY || !filename ||
+      fb_mod_xpcshell_is_stdin_arg(
+          reinterpret_cast<const uint8_t*>(filename),
+          static_cast<uint64_t>(::strlen(filename))) != 0) {
+#else
   if (forceTTY || !filename || strcmp(filename, "-") == 0) {
+#endif
     file = stdin;
   } else {
     file = fopen(filename, "r");
@@ -1086,7 +1096,14 @@ int XRE_XPCShellMain(int argc, char** argv, char** envp,
     dirprovider.SetAppFile(appFile);
 
     nsCOMPtr<nsIFile> greDir;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (argc > 1 && argv[1] &&
+        fb_mod_xpcshell_opt_flag(
+            reinterpret_cast<const uint8_t*>(argv[1]),
+            static_cast<uint64_t>(::strlen(argv[1]))) == 1) {
+#else
     if (argc > 1 && !strcmp(argv[1], "-g")) {
+#endif
       if (argc < 3) {
         return usage();
       }
@@ -1131,7 +1148,14 @@ int XRE_XPCShellMain(int argc, char** argv, char** envp,
 #endif
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (argc > 1 && argv[1] &&
+        fb_mod_xpcshell_opt_flag(
+            reinterpret_cast<const uint8_t*>(argv[1]),
+            static_cast<uint64_t>(::strlen(argv[1]))) == 2) {
+#else
     if (argc > 1 && !strcmp(argv[1], "-a")) {
+#endif
       if (argc < 3) {
         return usage();
       }
@@ -1150,7 +1174,14 @@ int XRE_XPCShellMain(int argc, char** argv, char** envp,
       argv += 2;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    while (argc > 1 && argv[1] &&
+           fb_mod_xpcshell_opt_flag(
+               reinterpret_cast<const uint8_t*>(argv[1]),
+               static_cast<uint64_t>(::strlen(argv[1]))) == 3) {
+#else
     while (argc > 1 && !strcmp(argv[1], "-r")) {
+#endif
       if (argc < 3) {
         return usage();
       }
@@ -1197,7 +1228,14 @@ int XRE_XPCShellMain(int argc, char** argv, char** envp,
       MOZ_ASSERT(CrashReporter::GetEnabled());
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (argc > 1 && argv[1] &&
+        fb_mod_xpcshell_opt_flag(
+            reinterpret_cast<const uint8_t*>(argv[1]),
+            static_cast<uint64_t>(::strlen(argv[1]))) == 4) {
+#else
     if (argc > 1 && !strcmp(argv[1], "--greomni")) {
+#endif
       nsCOMPtr<nsIFile> greOmni;
       XRE_GetFileFromPath(argv[2], getter_AddRefs(greOmni));
       XRE_InitOmnijar(greOmni, greOmni);
@@ -1435,7 +1473,13 @@ void XPCShellDirProvider::SetGREDirs(nsIFile* greDir) {
 #ifdef XP_MACOSX
   nsAutoCString leafName;
   mGREDir->GetNativeLeafName(leafName);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcshell_is_resources_leaf(
+          reinterpret_cast<const uint8_t*>(leafName.BeginReading()),
+          static_cast<uint64_t>(leafName.Length())) != 0) {
+#else
   if (leafName.EqualsLiteral("Resources")) {
+#endif
     mGREBinDir->SetNativeLeafName("MacOS"_ns);
   }
 #endif
@@ -1457,6 +1501,22 @@ NS_IMPL_QUERY_INTERFACE(XPCShellDirProvider, nsIDirectoryServiceProvider,
 NS_IMETHODIMP
 XPCShellDirProvider::GetFile(const char* prop, bool* persistent,
                              nsIFile** result) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fb_dp = prop ? fb_mod_xpcshell_dir_prop(
+                                   reinterpret_cast<const uint8_t*>(prop),
+                                   static_cast<uint64_t>(::strlen(prop)))
+                             : 0;
+  if (mGREDir && fb_dp == 1) {
+    *persistent = true;
+    return mGREDir->Clone(result);
+  } else if (mGREBinDir && fb_dp == 2) {
+    *persistent = true;
+    return mGREBinDir->Clone(result);
+  } else if (mAppFile && fb_dp == 3) {
+    *persistent = true;
+    return mAppFile->Clone(result);
+  } else if (mGREDir && fb_dp == 4) {
+#else
   if (mGREDir && !strcmp(prop, NS_GRE_DIR)) {
     *persistent = true;
     return mGREDir->Clone(result);
@@ -1467,6 +1527,7 @@ XPCShellDirProvider::GetFile(const char* prop, bool* persistent,
     *persistent = true;
     return mAppFile->Clone(result);
   } else if (mGREDir && !strcmp(prop, NS_APP_PREF_DEFAULTS_50_DIR)) {
+#endif
     nsCOMPtr<nsIFile> file;
     *persistent = true;
     if (NS_FAILED(mGREDir->Clone(getter_AddRefs(file))) ||
@@ -1482,7 +1543,15 @@ XPCShellDirProvider::GetFile(const char* prop, bool* persistent,
 
 NS_IMETHODIMP
 XPCShellDirProvider::GetFiles(const char* prop, nsISimpleEnumerator** result) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fb_dp = prop ? fb_mod_xpcshell_dir_prop(
+                                   reinterpret_cast<const uint8_t*>(prop),
+                                   static_cast<uint64_t>(::strlen(prop)))
+                             : 0;
+  if (mGREDir && fb_dp == 5) {
+#else
   if (mGREDir && !strcmp(prop, "ChromeML")) {
+#endif
     nsCOMArray<nsIFile> dirs;
 
     nsCOMPtr<nsIFile> file;
@@ -1497,7 +1566,11 @@ XPCShellDirProvider::GetFiles(const char* prop, nsISimpleEnumerator** result) {
     }
 
     return NS_NewArrayEnumerator(result, dirs, NS_GET_IID(nsIFile));
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dp == 6) {
+#else
   } else if (!strcmp(prop, NS_APP_PREFS_DEFAULTS_DIR_LIST)) {
+#endif
     nsCOMArray<nsIFile> dirs;
     nsCOMPtr<nsIFile> appDir;
     bool exists;

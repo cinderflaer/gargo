@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "HeapSnapshot.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include <google/protobuf/io/coded_stream.h>
 #include <google/protobuf/io/gzip_stream.h>
@@ -938,7 +941,13 @@ struct TwoByteString::HashPolicy {
       auto length = NS_strlen(chars);
       if (NS_strlen(rhsChars) != length) return false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_mod_heap_u16_eq(reinterpret_cast<const uint16_t*>(chars),
+                                reinterpret_cast<const uint16_t*>(rhsChars),
+                                static_cast<uint64_t>(length)) != 0;
+#else
       return memcmp(chars, rhsChars, length * sizeof(char16_t)) == 0;
+#endif
     }
 
     bool operator()(const JS::ubi::EdgeName& ptr) {

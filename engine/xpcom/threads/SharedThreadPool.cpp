@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozilla/SharedThreadPool.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "mozilla/AppShutdown.h"
 #include "mozilla/Logging.h"
@@ -73,7 +76,14 @@ NS_IMETHODIMP
 SharedThreadPoolShutdownObserver::Observe(nsISupports* aSubject,
                                           const char* aTopic,
                                           const char16_t* aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_RELEASE_ASSERT(
+      aTopic && fb_mod_xpcom_is_shutdown_threads(
+                    reinterpret_cast<const uint8_t*>(aTopic),
+                    static_cast<uint64_t>(::strlen(aTopic))) != 0);
+#else
   MOZ_RELEASE_ASSERT(!strcmp(aTopic, "xpcom-shutdown-threads"));
+#endif
 
   // During shutdown we do not allow the creation of new functional
   // SharedThreadPools, but we do allow access to existing ones. This may lead

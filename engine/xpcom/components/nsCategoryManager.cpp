@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsCategoryManager.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "ManifestParser.h"
 #include "mozilla/ArenaAllocatorExtensions.h"
@@ -208,8 +211,17 @@ static nsresult CreateEntryEnumerator(nsTHashtable<CategoryLeaf>& aTable,
   }
 
   entries.Sort([](nsICategoryEntry* aA, nsICategoryEntry* aB) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const char* fb_a = CategoryEntry::Cast(aA)->Key();
+    const char* fb_b = CategoryEntry::Cast(aB)->Key();
+    return fb_mod_pref_cstr_cmp(reinterpret_cast<const uint8_t*>(fb_a),
+                                static_cast<uint64_t>(::strlen(fb_a)),
+                                reinterpret_cast<const uint8_t*>(fb_b),
+                                static_cast<uint64_t>(::strlen(fb_b)));
+#else
     return strcmp(CategoryEntry::Cast(aA)->Key(),
                   CategoryEntry::Cast(aB)->Key());
+#endif
   });
 
   return NS_NewArrayEnumerator(aResult, entries, NS_GET_IID(nsICategoryEntry));

@@ -14,6 +14,9 @@
 //
 
 #include "mozilla/Atomics.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "mozilla/IntegerPrintfMacros.h"
 
 #include "nsCOMPtr.h"
@@ -288,9 +291,17 @@ nsAuthGSSAPI::nsAuthGSSAPI(pType package) : mServiceFlags(REQ_DEFAULT) {
   if (mech_set) {
     for (i = 0; i < mech_set->count; i++) {
       item = &mech_set->elements[i];
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_pref_is_same_cstr(
+              reinterpret_cast<const uint8_t*>(item->elements),
+              static_cast<uint64_t>(item->length),
+              reinterpret_cast<const uint8_t*>(gss_spnego_mech_oid_desc.elements),
+              static_cast<uint64_t>(gss_spnego_mech_oid_desc.length)) != 0) {
+#else
       if (item->length == gss_spnego_mech_oid_desc.length &&
           !memcmp(item->elements, gss_spnego_mech_oid_desc.elements,
                   item->length)) {
+#endif
         // ok, we found it
         mMechOID = &gss_spnego_mech_oid_desc;
         break;

@@ -3307,9 +3307,19 @@ NS_IMETHODIMP PermissionManager::Observe(nsISupports* aSubject,
                !nsCRT::strcmp(aTopic, "contextual-identity-policy-created")) {
 #endif
       NS_ENSURE_ARG(someData);
+#ifdef MOZ_FIREBLOOD_GECKO
+      uint32_t userContextId = 0;
+      nsresult rv = fb_mod_perm_parse_u32_u16(
+                        reinterpret_cast<const uint16_t*>(someData),
+                        static_cast<uint64_t>(::NS_strlen(someData)),
+                        &userContextId) != 0
+                        ? NS_OK
+                        : NS_ERROR_FAILURE;
+#else
       nsresult rv;
       const uint32_t userContextId =
           nsDependentString(someData).ToUnsignedInteger(&rv);
+#endif
       NS_ENSURE_SUCCESS(rv, rv);
       return ImportDefaultsForUserContexts({userContextId});
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -3319,9 +3329,19 @@ NS_IMETHODIMP PermissionManager::Observe(nsISupports* aSubject,
                !nsCRT::strcmp(aTopic, "contextual-identity-policy-deleted")) {
 #endif
       NS_ENSURE_ARG(someData);
+#ifdef MOZ_FIREBLOOD_GECKO
+      uint32_t userContextId = 0;
+      nsresult rv = fb_mod_perm_parse_u32_u16(
+                        reinterpret_cast<const uint16_t*>(someData),
+                        static_cast<uint64_t>(::NS_strlen(someData)),
+                        &userContextId) != 0
+                        ? NS_OK
+                        : NS_ERROR_FAILURE;
+#else
       nsresult rv;
       const uint32_t userContextId =
           nsDependentString(someData).ToUnsignedInteger(&rv);
+#endif
       NS_ENSURE_SUCCESS(rv, rv);
       RemoveDefaultsForUserContext(userContextId);
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -4320,11 +4340,21 @@ void PermissionManager::ConsumeDefaultsInputStream(
       continue;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t fb_perm = 0;
+    if (fb_mod_perm_parse_i32_u8(
+            reinterpret_cast<const uint8_t*>(lineArray[2].BeginReading()),
+            static_cast<uint64_t>(lineArray[2].Length()), &fb_perm) == 0) {
+      continue;
+    }
+    uint32_t permission = static_cast<uint32_t>(fb_perm);
+#else
     nsresult error = NS_OK;
     uint32_t permission = lineArray[2].ToInteger(&error);
     if (NS_FAILED(error)) {
       continue;
     }
+#endif
 
     const nsCString& hostOrOrigin = lineArray[3];
     const nsCString& type = lineArray[1];

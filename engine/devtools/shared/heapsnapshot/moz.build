@@ -43,6 +43,10 @@ SOURCES += [
 # Disable RTTI in google protocol buffer
 DEFINES["GOOGLE_PROTOBUF_NO_RTTI"] = True
 
+LOCAL_INCLUDES += [
+    "/third_party/fireblood_gecko/include",
+]
+
 FINAL_LIBRARY = "xul"
 
 DevToolsModules(

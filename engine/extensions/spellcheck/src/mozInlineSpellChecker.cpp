@@ -29,6 +29,9 @@
  */
 
 #include "mozInlineSpellChecker.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "mozilla/Assertions.h"
 #include "mozilla/Attributes.h"
@@ -973,11 +976,18 @@ nsresult mozInlineSpellChecker::SpellCheckNodesIgnoringWordAtCaret(
   range->SelectNodesInContainer(&aContainer, &aStartContent, &aEndContent);
   // Bound live mutation-observing ranges without scanning unchanged text
   // outside the dirty interval in a potentially large editing host.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (mNumPendingSpellChecks >=
+      fb_mod_spell_coalesce_threshold(
+          StaticPrefs::
+              extensions_spellcheck_inline_dom_mutation_coalescing_threshold())) {
+#else
   if (mNumPendingSpellChecks >=
       std::max(
           0,
           StaticPrefs::
               extensions_spellcheck_inline_dom_mutation_coalescing_threshold())) {
+#endif
     mPendingDOMMutationRange = range;
   }
   const nsresult rv = ScheduleSpellCheck(mozInlineSpellStatus::CreateForRange(

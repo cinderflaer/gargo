@@ -4,6 +4,9 @@
  */
 
 #include "PathUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "mozilla/ClearOnShutdown.h"
 #include "mozilla/DataMutex.h"
@@ -253,9 +256,15 @@ void PathUtils::ToExtendedWindowsPath(const GlobalObject&,
   const nsAString& str1 = Substring(aPath, 1, 1);
   const nsAString& str2 = Substring(aPath, 2, aPath.Length() - 2);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool isUNC = fb_mod_path_is_unc_u16(
+                   reinterpret_cast<const uint16_t*>(aPath.BeginReading()),
+                   static_cast<uint64_t>(aPath.Length())) != 0;
+#else
   bool isUNC = aPath.Length() >= 2 &&
                (aPath.First() == '\\' || aPath.First() == '/') &&
                (str1.EqualsLiteral("\\") || str1.EqualsLiteral("/"));
+#endif
 
   constexpr auto pathPrefix = u"\\\\?\\"_ns;
   const nsAString& uncPath = pathPrefix + u"UNC\\"_ns + str2;

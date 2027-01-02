@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "MainThreadIdlePeriod.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "VRManagerChild.h"
 #include "mozilla/Preferences.h"
@@ -46,8 +49,14 @@ MainThreadIdlePeriod::GetIdlePeriodHint(TimeStamp* aIdleDeadline) {
   // If the idle period is too small, then just return a null time
   // to indicate we are busy. Otherwise return the actual deadline.
   double highRateMultiplier = nsRefreshDriver::HighRateMultiplier();
+#ifdef MOZ_FIREBLOOD_GECKO
+  TimeDuration minIdlePeriod = TimeDuration::FromMilliseconds(
+      fb_mod_idle_min_period_ms(highRateMultiplier,
+                                StaticPrefs::idle_period_min()));
+#else
   TimeDuration minIdlePeriod = TimeDuration::FromMilliseconds(
       std::max(highRateMultiplier * StaticPrefs::idle_period_min(), 1.0));
+#endif
   bool busySoon = currentGuess.IsNull() ||
                   (now >= (currentGuess - minIdlePeriod)) ||
                   currentGuess < mLastIdleDeadline;
@@ -55,9 +64,16 @@ MainThreadIdlePeriod::GetIdlePeriodHint(TimeStamp* aIdleDeadline) {
   // During page load use higher minimum idle period.
   if (!busySoon && XRE_IsContentProcess() &&
       mozilla::dom::Document::HasRecentlyStartedForegroundLoads()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    TimeDuration minIdlePeriod =
+        TimeDuration::FromMilliseconds(fb_mod_idle_min_period_ms(
+            highRateMultiplier,
+            StaticPrefs::idle_period_during_page_load_min()));
+#else
     TimeDuration minIdlePeriod = TimeDuration::FromMilliseconds(std::max(
         highRateMultiplier * StaticPrefs::idle_period_during_page_load_min(),
         1.0));
+#endif
     busySoon = (now >= (currentGuess - minIdlePeriod));
   }
 

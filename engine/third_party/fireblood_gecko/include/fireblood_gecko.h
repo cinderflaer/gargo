@@ -13069,6 +13069,53 @@ int32_t fb_mod_appshell_shutdown_topic(
     const uint8_t *ptr,
     uint64_t len);
 
+/* Wave 65: xpcshell, heapsnapshot, threads, spellcheck, ioutils, permissions */
+int32_t fb_mod_xpcshell_is_stdin_arg(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_xpcshell_opt_flag(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_xpcshell_is_resources_leaf(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_xpcshell_dir_prop(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_heap_u16_eq(
+    const uint16_t *a_ptr,
+    const uint16_t *b_ptr,
+    uint64_t len);
+
+double fb_mod_idle_min_period_ms(
+    double high_rate,
+    double min_ms);
+
+int32_t fb_mod_spell_coalesce_threshold(
+    int32_t pref_val);
+
+int32_t fb_mod_path_is_unc_u16(
+    const uint16_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_xpcom_is_shutdown_threads(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_perm_parse_u32_u16(
+    const uint16_t *ptr,
+    uint64_t len,
+    uint32_t *out_val);
+
+int32_t fb_mod_perm_parse_i32_u8(
+    const uint8_t *ptr,
+    uint64_t len,
+    int32_t *out_val);
+
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 
 #define FB_GFX_MIME_NONE 0
