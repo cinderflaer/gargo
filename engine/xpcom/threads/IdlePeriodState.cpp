@@ -137,7 +137,11 @@ TimeStamp IdlePeriodState::GetLocalIdleDeadline(
       (!idleDeadline || idleDeadline < TimeStamp::Now())) {
     return TimeStamp();
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ips_promised_no_deadline(mHasPendingEventsPromisedIdleEvent ? 1 : 0, idleDeadline ? 1 : 0) != 0) {
+#else
   if (mHasPendingEventsPromisedIdleEvent && !idleDeadline) {
+#endif
     // If HasPendingEvents() has been called and it has returned true, but we're
     // no longer in the idle period, we must return a valid timestamp to pretend
     // that we are still in the idle period.
@@ -175,7 +179,11 @@ void IdlePeriodState::RequestIdleToken(TimeStamp aLocalIdlePeriodHint) {
              "Why are we touching idle state off the main thread?");
   MOZ_ASSERT(!mActive);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ips_need_idle_token(mIdleScheduler ? 1 : 0, (!mIdleScheduler && ShouldGetIdleToken()) ? 1 : 0) != 0) {
+#else
   if (!mIdleScheduler && ShouldGetIdleToken()) {
+#endif
     // For now cross-process idle scheduler is supported only on the main
     // threads of the child processes.
     mIdleScheduler = ipc::IdleSchedulerChild::GetMainThreadIdleScheduler();
@@ -184,9 +192,17 @@ void IdlePeriodState::RequestIdleToken(TimeStamp aLocalIdlePeriodHint) {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ips_sched_no_req(mIdleScheduler ? 1 : 0, static_cast<uint64_t>(mIdleRequestId)) != 0) {
+#else
   if (mIdleScheduler && !mIdleRequestId) {
+#endif
     TimeStamp now = TimeStamp::Now();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ips_hint_le_now((aLocalIdlePeriodHint <= now) ? 1 : 0) != 0) {
+#else
     if (aLocalIdlePeriodHint <= now) {
+#endif
       return;
     }
 
@@ -225,7 +241,11 @@ void IdlePeriodState::SetPaused(const MutexAutoUnlock& /*aProofOfUnlock*/) {
   MOZ_ASSERT(NS_IsMainThread(),
              "Why are we touching idle state off the main thread?");
   MOZ_ASSERT(mActive);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ips_sched_set_paused(mIdleScheduler ? 1 : 0, (mIdleScheduler && mIdleScheduler->SetPaused()) ? 1 : 0) != 0) {
+#else
   if (mIdleScheduler && mIdleScheduler->SetPaused()) {
+#endif
     // We may have gotten a free cpu core for running idle tasks.
     // We don't try to catch the case when there are prioritized processes
     // running.

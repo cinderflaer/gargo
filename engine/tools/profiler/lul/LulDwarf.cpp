@@ -788,7 +788,11 @@ class CallFrameInfo::RuleMapLowLevel {
     // presumably because the reduced amount of searching was not offset by
     // the cost of an extra test per iteration.
     for (size_t i = 0; i < nEnt; i++) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_luld5_reg_eq(static_cast<int64_t>(entries_[i].first), static_cast<int64_t>(reg)) != 0) {
+#else
       if (entries_[i].first == reg) {
+#endif
         CallFrameInfo::Rule ret = entries_[i].second;
         MOZ_ASSERT(ret.isVALID());
         return ret;
@@ -890,7 +894,11 @@ void CallFrameInfo::RuleMap::SetRegisterRule(int reg, Rule rule) {
 bool CallFrameInfo::RuleMap::HandleTransitionTo(
     Handler* handler, uint64 address, const RuleMap& new_rules) const {
   // Transition from cfa_rule_ to new_rules.cfa_rule_.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_luld5_both_cfa_valid(cfa_rule_.isVALID() ? 1 : 0, new_rules.cfa_rule_.isVALID() ? 1 : 0) != 0) {
+#else
   if (cfa_rule_.isVALID() && new_rules.cfa_rule_.isVALID()) {
+#endif
     if (cfa_rule_ != new_rules.cfa_rule_ &&
         !new_rules.cfa_rule_.Handle(handler, address, Handler::kCFARegister)) {
       return false;
@@ -915,7 +923,11 @@ bool CallFrameInfo::RuleMap::HandleTransitionTo(
   while (!old_it.finished() && !new_it.finished()) {
     pair<int, Rule> old_pair = old_it.peek();
     pair<int, Rule> new_pair = new_it.peek();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_luld5_old_pair_lt(static_cast<int64_t>(old_pair.first), static_cast<int64_t>(new_pair.first)) != 0) {
+#else
     if (old_pair.first < new_pair.first) {
+#endif
       // This RuleMap has an entry for old.first, but NEW_RULES doesn't.
       //
       // This isn't really the right thing to do, but since CFI generally
@@ -1439,13 +1451,21 @@ bool CallFrameInfo::State::DoInstruction() {
 
     // Pop the current set of rules off the stack.
     case DW_CFA_restore_state: {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_luld5_saved_rules_empty(saved_rules_ ? 1 : 0, (saved_rules_ && saved_rules_->empty()) ? 1 : 0) != 0) {
+#else
       if (!saved_rules_ || saved_rules_->empty()) {
+#endif
         reporter_->EmptyStateStack(entry_->offset, entry_->kind,
                                    CursorOffset());
         return false;
       }
       const RuleMap& new_rules = saved_rules_->top();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_luld5_cfa_became_invalid(rules_.CFARule().isVALID() ? 1 : 0, new_rules.CFARule().isVALID() ? 1 : 0) != 0) {
+#else
       if (rules_.CFARule().isVALID() && !new_rules.CFARule().isVALID()) {
+#endif
         reporter_->ClearingCFARule(entry_->offset, entry_->kind,
                                    CursorOffset());
         return false;
@@ -2632,7 +2652,11 @@ bool DwarfCFIToModule::Entry(size_t /*offset*/, uint64 address, uint64 length,
 }
 
 const UniqueString* DwarfCFIToModule::RegisterName(int i) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_luld5_idx_neg(static_cast<int64_t>(i)) != 0) {
+#else
   if (i < 0) {
+#endif
     MOZ_ASSERT(i == kCFARegister);
     return usu_->ToUniqueString(".cfa");
   }
@@ -2730,7 +2754,11 @@ bool DwarfCFIToModule::ValExpressionRule(uint64 address, int reg,
   int32_t start_ix =
       parseDwarfExpr(summ_, reader_, expression, debug, true /*pushCfaAtStart*/,
                      false /*!derefAtEnd*/);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_luld5_start_ix_nonneg(static_cast<int64_t>(start_ix)) != 0) {
+#else
   if (start_ix >= 0) {
+#endif
     summ_->Rule(address, reg, PFXEXPR, 0, start_ix);
   } else {
     // Parsing of the Dwarf expression failed.  Treat this as a

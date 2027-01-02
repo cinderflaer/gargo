@@ -387,21 +387,33 @@ bool PageloadEventData::MaybeSetPublicRegistrableDomain(nsCOMPtr<nsIURI> aURI,
 
   nsCOMPtr<nsITransportSecurityInfo> tsi;
   nsresult rv = aChannel->GetSecurityInfo(getter_AddRefs(tsi));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_plg2_fail_or_no_tsi(NS_FAILED(rv) ? 1 : 0, tsi ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || !tsi) {
+#endif
     return false;
   }
 
   // Make sure the cert root is in the builtin list.
   bool rootIsBuiltIn = false;
   rv = tsi->GetIsBuiltCertChainRootBuiltInRoot(&rootIsBuiltIn);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_plg2_fail_or_not_builtin(NS_FAILED(rv) ? 1 : 0, rootIsBuiltIn ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || !rootIsBuiltIn) {
+#endif
     return false;
   }
 
   // Make sure the suffix is on the PSL.
   bool hasKnownPublicSuffix = false;
   rv = tldService->HasKnownPublicSuffix(aURI, &hasKnownPublicSuffix);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_plg2_fail_or_no_psl(NS_FAILED(rv) ? 1 : 0, hasKnownPublicSuffix ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || !hasKnownPublicSuffix) {
+#endif
     return false;
   }
 
@@ -409,7 +421,11 @@ bool PageloadEventData::MaybeSetPublicRegistrableDomain(nsCOMPtr<nsIURI> aURI,
   // than reducing it to the eTLD+1.
   nsAutoCString host;
   rv = aURI->GetAsciiHost(host);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_plg2_ok_and_allowed_host(NS_SUCCEEDED(rv) ? 1 : 0, (NS_SUCCEEDED(rv) && IsAllowedFullHostname(host)) ? 1 : 0) != 0) {
+#else
   if (NS_SUCCEEDED(rv) && IsAllowedFullHostname(host)) {
+#endif
     mDomain = mozilla::Some(host);
     return true;
   }
@@ -417,7 +433,11 @@ bool PageloadEventData::MaybeSetPublicRegistrableDomain(nsCOMPtr<nsIURI> aURI,
   // Get cert for wildcard matching.
   nsCOMPtr<nsIX509Cert> cert;
   rv = tsi->GetServerCert(getter_AddRefs(cert));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_plg2_fail_or_no_cert(NS_FAILED(rv) ? 1 : 0, cert ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || !cert) {
+#endif
     return false;
   }
 
@@ -429,7 +449,11 @@ bool PageloadEventData::MaybeSetPublicRegistrableDomain(nsCOMPtr<nsIURI> aURI,
   // Get ETLD+1 from url, or return on failure.
   nsAutoCString currentBaseDomain;
   rv = tldService->GetBaseDomain(aURI, 0, currentBaseDomain);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_plg2_fail_or_empty_dom(NS_FAILED(rv) ? 1 : 0, currentBaseDomain.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || currentBaseDomain.IsEmpty()) {
+#endif
     return false;
   }
 
@@ -526,7 +550,11 @@ void PageloadEventData::SendAsPageLoadEvent() {
 static mozilla::Maybe<uint32_t> AddMultiplicativeNoise(
     const mozilla::Maybe<uint32_t>& input, double relativeRange = 0.10) {
   mozilla::Maybe<uint64_t> rand = mozilla::RandomUint64();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_plg2_missing_input_or_rand(input ? 1 : 0, rand ? 1 : 0) != 0) {
+#else
   if (!input || !rand) {
+#endif
     return mozilla::Nothing{};
   }
 

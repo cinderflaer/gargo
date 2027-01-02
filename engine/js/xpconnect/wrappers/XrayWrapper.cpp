@@ -189,7 +189,11 @@ bool OpaqueXrayTraits::resolveOwnProperty(
     MutableHandle<Maybe<PropertyDescriptor>> desc) {
   bool ok =
       XrayTraits::resolveOwnProperty(cx, wrapper, target, holder, id, desc);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xray4_fail_or_desc_a(ok ? 1 : 0, desc.isSome() ? 1 : 0) != 0) {
+#else
   if (!ok || desc.isSome()) {
+#endif
     return ok;
   }
 
@@ -545,7 +549,11 @@ bool JSXrayTraits::resolveOwnProperty(
   // Call the common code.
   bool ok =
       XrayTraits::resolveOwnProperty(cx, wrapper, target, holder, id, desc);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xray4_fail_or_desc_b(ok ? 1 : 0, desc.isSome() ? 1 : 0) != 0) {
+#else
   if (!ok || desc.isSome()) {
+#endif
     return ok;
   }
 
@@ -1305,7 +1313,11 @@ JSObject* JSXrayTraits::createHolder(JSContext* cx, JSObject* wrapper) {
 
   // If this is a function, also compute whether it serves as a constructor
   // for a standard class.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xray4_is_fn_proto(static_cast<uint32_t>(key), static_cast<uint32_t>(JSProto_Function)) != 0) {
+#else
   if (key == JSProto_Function) {
+#endif
     v.setNumber(static_cast<uint32_t>(IdentifyStandardConstructor(target)));
     JS::SetReservedSlot(holder, SLOT_CONSTRUCTOR_FOR, v);
   }
@@ -1715,7 +1727,11 @@ bool XrayTraits::resolveOwnProperty(
   }
 
   // Next, check for ES builtins.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xray4_global_no_desc(desc.isSome() ? 1 : 0, (!desc.isSome() && JS_IsGlobalObject(target)) ? 1 : 0) != 0) {
+#else
   if (!desc.isSome() && JS_IsGlobalObject(target)) {
+#endif
     JSProtoKey key = JS_IdToProtoKey(cx, id);
     JSAutoRealm ar(cx, target);
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -1778,7 +1794,11 @@ bool DOMXrayTraits::resolveOwnProperty(
   // Call the common code.
   bool ok =
       XrayTraits::resolveOwnProperty(cx, wrapper, target, holder, id, desc);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xray4_fail_or_desc_c(ok ? 1 : 0, desc.isSome() ? 1 : 0) != 0) {
+#else
   if (!ok || desc.isSome()) {
+#endif
     return ok;
   }
 
@@ -1946,7 +1966,11 @@ bool DOMXrayTraits::construct(JSContext* cx, HandleObject wrapper,
       return false;
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xray4_rval_wrap_fail(args.rval().isObject() ? 1 : 0, (args.rval().isObject() && JS_WrapValue(cx, args.rval())) ? 1 : 0) != 0) {
+#else
   if (!args.rval().isObject() || !JS_WrapValue(cx, args.rval())) {
+#endif
     return false;
   }
   return true;
@@ -2054,7 +2078,11 @@ static bool RecreateLostWaivers(JSContext* cx, const PropertyDescriptor* orig,
     NS_ENSURE_TRUE(rewaived, false);
     wrapped.value().setObject(*rewaived);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xray4_rewaive_getter(getterWasWaived ? 1 : 0, (getterWasWaived && IsCrossCompartmentWrapper(wrapped.getter())) ? 1 : 0) != 0) {
+#else
   if (getterWasWaived && !IsCrossCompartmentWrapper(wrapped.getter())) {
+#endif
     // We can't end up with WindowProxy or Location as getters.
     MOZ_ASSERT(CheckedUnwrapStatic(wrapped.getter()));
     rewaived = WrapperFactory::WaiveXray(cx, wrapped.getter());

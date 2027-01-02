@@ -40544,6 +40544,59 @@ int32_t fb_mod_jarc4_fail_or_no_file(int32_t failed, int32_t has_file);
 int32_t fb_mod_jarc4_no_data_or_fail(int32_t on_data, int32_t failed);
 int32_t fb_mod_jarc4_sink_and_ok(int32_t has_sink, int32_t succeeded);
 
+
+/* Wave 108: +50 zero-alloc O(1) fb_mod_* exports (2051 -> 2101) */
+int32_t fb_mod_lulm5_sp_below_last(uint64_t sp, uint64_t last_sp);
+int32_t fb_mod_lulm5_try_fallback_unwind(int32_t has_ruleset, int32_t frames_used, int32_t ia_valid, int32_t sp_valid);
+int32_t fb_mod_lulm5_x86_regs_valid(int32_t ebp, int32_t eip, int32_t esp);
+int32_t fb_mod_lulm5_x64_regs_valid(int32_t xbp, int32_t xip, int32_t xsp);
+int32_t fb_mod_lulm5_js_pair_valid_a(int32_t ra, int32_t sp);
+int32_t fb_mod_lulm5_js_pair_valid_b(int32_t ra, int32_t sp);
+int32_t fb_mod_luld5_reg_eq(int64_t entry_reg, int64_t reg);
+int32_t fb_mod_luld5_both_cfa_valid(int32_t a_valid, int32_t b_valid);
+int32_t fb_mod_luld5_old_pair_lt(int64_t old_reg, int64_t new_reg);
+int32_t fb_mod_luld5_saved_rules_empty(int32_t has_saved, int32_t is_empty);
+int32_t fb_mod_luld5_cfa_became_invalid(int32_t old_valid, int32_t new_valid);
+int32_t fb_mod_luld5_idx_neg(int64_t idx);
+int32_t fb_mod_luld5_start_ix_nonneg(int64_t ix);
+int32_t fb_mod_ips_promised_no_deadline(int32_t promised, int32_t has_deadline);
+int32_t fb_mod_ips_need_idle_token(int32_t has_sched, int32_t should_get);
+int32_t fb_mod_ips_sched_no_req(int32_t has_sched, uint64_t req_id);
+int32_t fb_mod_ips_hint_le_now(int32_t is_le);
+int32_t fb_mod_ips_sched_set_paused(int32_t has_sched, int32_t paused);
+int32_t fb_mod_itr_may_stop_a(int32_t has_cb, int32_t stop);
+int32_t fb_mod_itr_can_run_idle(int32_t overdue, int32_t fits_budget);
+int32_t fb_mod_itr_should_resched(int32_t has_cb, int32_t repeating, int32_t did_run);
+int32_t fb_mod_itr_may_stop_b(int32_t has_cb, int32_t stop);
+int32_t fb_mod_itr_now_ge_start(int32_t is_ge);
+int32_t fb_mod_itr_now_lt_start(int32_t is_lt);
+int32_t fb_mod_jctx_no_contexts(int32_t active_empty, int32_t inactive_empty);
+int32_t fb_mod_jctx_alive_and_active(int32_t shutting_down, int32_t any_active);
+int32_t fb_mod_jctx_within_half_limit(double limit, double dur);
+int32_t fb_mod_jctx_automation_limit2(int32_t chrome, int32_t limit, int32_t in_auto);
+int32_t fb_mod_jctx_no_exc_or_oom(int32_t pending, int32_t is_oom);
+int32_t fb_mod_jctx_slow_second_e10s(int32_t second_half, int32_t is_e10s);
+int32_t fb_mod_plg2_fail_or_no_tsi(int32_t failed, int32_t has_tsi);
+int32_t fb_mod_plg2_fail_or_not_builtin(int32_t failed, int32_t builtin);
+int32_t fb_mod_plg2_fail_or_no_psl(int32_t failed, int32_t has_psl);
+int32_t fb_mod_plg2_ok_and_allowed_host(int32_t succeeded, int32_t allowed);
+int32_t fb_mod_plg2_fail_or_no_cert(int32_t failed, int32_t has_cert);
+int32_t fb_mod_plg2_fail_or_empty_dom(int32_t failed, int32_t empty);
+int32_t fb_mod_plg2_missing_input_or_rand(int32_t has_in, int32_t has_rand);
+int32_t fb_mod_xpcwn6_want_precreate(int32_t has_scr, int32_t wants);
+int32_t fb_mod_xpcwn6_extend_failed(int32_t has_iface, int32_t extended);
+int32_t fb_mod_xpcwn6_tearoff_init_fail(int32_t need_obj, int32_t init_ok);
+int32_t fb_mod_xpcwn6_dep_convert_fail(int32_t found, int32_t ok);
+int32_t fb_mod_xpcwn6_is_array_obj(int32_t res);
+int32_t fb_mod_xpcwn6_dump_scriptable(int32_t depth, int32_t has_scr);
+int32_t fb_mod_xray4_fail_or_desc_a(int32_t ok, int32_t has_desc);
+int32_t fb_mod_xray4_fail_or_desc_b(int32_t ok, int32_t has_desc);
+int32_t fb_mod_xray4_is_fn_proto(uint32_t key, uint32_t fn_key);
+int32_t fb_mod_xray4_global_no_desc(int32_t has_desc, int32_t is_global);
+int32_t fb_mod_xray4_fail_or_desc_c(int32_t ok, int32_t has_desc);
+int32_t fb_mod_xray4_rval_wrap_fail(int32_t is_obj, int32_t wrap_ok);
+int32_t fb_mod_xray4_rewaive_getter(int32_t was_waived, int32_t is_ccw);
+
 #ifdef __cplusplus
 }
 #endif

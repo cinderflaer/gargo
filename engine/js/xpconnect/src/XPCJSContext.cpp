@@ -372,7 +372,11 @@ class WatchdogManager {
 #ifdef DEBUG
     // If this was the last context, we should have already shut down
     // the watchdog.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_jctx_no_contexts(mActiveContexts.isEmpty() ? 1 : 0, mInactiveContexts.isEmpty() ? 1 : 0) != 0) {
+#else
     if (mActiveContexts.isEmpty() && mInactiveContexts.isEmpty()) {
+#endif
       MOZ_ASSERT(!mWatchdog);
     }
 #endif
@@ -590,7 +594,11 @@ static void WatchdogMain(void* arg) {
     // dialog. If the computer is put to sleep during one of the (timeout/2)
     // periods, the script still has the other (timeout/2) seconds to
     // finish.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_jctx_alive_and_active(self->ShuttingDown() ? 1 : 0, (!self->ShuttingDown() && manager->IsAnyContextActive()) ? 1 : 0) != 0) {
+#else
     if (!self->ShuttingDown() && manager->IsAnyContextActive()) {
+#endif
       bool debuggerAttached = false;
       nsCOMPtr<nsIDebug2> dbg = do_GetService("@mozilla.org/xpcom/debug;1");
       if (dbg) {
@@ -749,7 +757,11 @@ bool XPCJSContext::InterruptCallback(JSContext* cx) {
     return true;
   }
   // If there's no limit, or we're within the limit, let it go.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jctx_within_half_limit(static_cast<double>(limit), duration.ToSeconds()) != 0) {
+#else
   if (limit == 0 || duration.ToSeconds() < limit / 2.0) {
+#endif
     return true;
   }
 
@@ -795,7 +807,11 @@ bool XPCJSContext::InterruptCallback(JSContext* cx) {
 
   // We use a fixed value of 2 from browser_parent_process_hang_telemetry.js
   // to check if the telemetry events work. Do not interrupt it with a dialog.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jctx_automation_limit2(chrome ? 1 : 0, static_cast<int32_t>(limit), (chrome && limit == 2 && xpc::IsInAutomation()) ? 1 : 0) != 0) {
+#else
   if (chrome && limit == 2 && xpc::IsInAutomation()) {
+#endif
     return true;
   }
 
@@ -1538,7 +1554,11 @@ nsresult XPCJSContext::Initialize() {
 
   if (!JS::InitSelfHostedCode(cx, shm.Content(), writer)) {
     // Note: If no exception is pending, failure is due to OOM.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_jctx_no_exc_or_oom(JS_IsExceptionPending(cx) ? 1 : 0, (JS_IsExceptionPending(cx) && JS_IsThrowingOutOfMemory(cx)) ? 1 : 0) != 0) {
+#else
     if (!JS_IsExceptionPending(cx) || JS_IsThrowingOutOfMemory(cx)) {
+#endif
       NS_ABORT_OOM(0);  // Size is unknown.
     }
 
@@ -1609,7 +1629,11 @@ void XPCJSContext::BeforeProcessTask(bool aMightBlock) {
 
 void XPCJSContext::AfterProcessTask(uint32_t aNewRecursionDepth) {
   // Record hangs in the parent process for telemetry.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jctx_slow_second_e10s(mSlowScriptSecondHalf ? 1 : 0, (mSlowScriptSecondHalf && XRE_IsE10sParentProcess()) ? 1 : 0) != 0) {
+#else
   if (mSlowScriptSecondHalf && XRE_IsE10sParentProcess()) {
+#endif
     double hangDuration = (mozilla::TimeStamp::NowLoRes() -
                            mSlowScriptCheckpoint + mSlowScriptActualWait)
                               .ToSeconds();

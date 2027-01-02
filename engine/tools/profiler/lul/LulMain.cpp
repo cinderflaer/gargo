@@ -1720,7 +1720,11 @@ void LUL::Unwind(/*OUT*/ uintptr_t* aFramePCs,
     } else {
       MOZ_ASSERT(last_valid_sp.Valid());
       if (sp.Valid()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_lulm5_sp_below_last(static_cast<uint64_t>(sp.Value()), static_cast<uint64_t>(last_valid_sp.Value())) != 0) {
+#else
         if (sp.Value() < last_valid_sp.Value()) {
+#endif
           // Hmm, SP going in the wrong direction.  Let's stop.
           break;
         }
@@ -1801,7 +1805,11 @@ void LUL::Unwind(/*OUT*/ uintptr_t* aFramePCs,
     // hasn't been rescheduled.  The code below doesn't handle that;
     // it could easily be made to.
     //
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_lulm5_try_fallback_unwind(ruleset ? 1 : 0, static_cast<int32_t>(*aFramesUsed), ia.Valid() ? 1 : 0, sp.Valid() ? 1 : 0) != 0) {
+#else
     if (!ruleset && *aFramesUsed == 1 && ia.Valid() && sp.Valid()) {
+#endif
       uintptr_t insns_min, insns_max;
       uintptr_t eip = ia.Value();
       bool b = mSegArray->getBoundingCodeSegment(&insns_min, &insns_max, eip);
@@ -1817,7 +1825,11 @@ void LUL::Unwind(/*OUT*/ uintptr_t* aFramePCs,
           TaggedUWord new_ebp = DerefTUW(sp_plus_0, aStackImg);
           TaggedUWord new_eip = DerefTUW(sp_plus_12, aStackImg);
           TaggedUWord new_esp = sp_plus_16;
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_mod_lulm5_x86_regs_valid(new_ebp.Valid() ? 1 : 0, new_eip.Valid() ? 1 : 0, new_esp.Valid() ? 1 : 0) != 0) {
+#else
           if (new_ebp.Valid() && new_eip.Valid() && new_esp.Valid()) {
+#endif
             regs.xbp = new_ebp;
             regs.xip = new_eip;
             regs.xsp = new_esp;
@@ -1884,7 +1896,11 @@ void LUL::Unwind(/*OUT*/ uintptr_t* aFramePCs,
           old_xbp.Value() < new_xbp.Value()) {
         TaggedUWord new_xip = DerefTUW(old_xbp_plus1, aStackImg);
         TaggedUWord new_xsp = old_xbp_plus2;
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_lulm5_x64_regs_valid(new_xbp.Valid() ? 1 : 0, new_xip.Valid() ? 1 : 0, new_xsp.Valid() ? 1 : 0) != 0) {
+#else
         if (new_xbp.Valid() && new_xip.Valid() && new_xsp.Valid()) {
+#endif
           regs.xbp = new_xbp;
           regs.xip = new_xip;
           regs.xsp = new_xsp;
@@ -1967,7 +1983,11 @@ void LUL::Unwind(/*OUT*/ uintptr_t* aFramePCs,
         TaggedUWord old_fp_plus1 = old_fp + TaggedUWord(8);
         TaggedUWord js_new_ra = DerefTUW(old_fp_plus1, aStackImg);
         TaggedUWord js_new_sp = old_fp + TaggedUWord(16);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_lulm5_js_pair_valid_a(js_new_ra.Valid() ? 1 : 0, js_new_sp.Valid() ? 1 : 0) != 0) {
+#else
         if (js_new_ra.Valid() && js_new_sp.Valid()) {
+#endif
           regs.fp = js_new_fp;
           regs.ra = js_new_ra;
           regs.sp = js_new_sp;
@@ -2019,7 +2039,11 @@ void LUL::Unwind(/*OUT*/ uintptr_t* aFramePCs,
         TaggedUWord old_fp_plus1 = old_fp + TaggedUWord(8);
         TaggedUWord js_new_ra = DerefTUW(old_fp_plus1, aStackImg);
         TaggedUWord js_new_sp = old_fp + TaggedUWord(16);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_lulm5_js_pair_valid_b(js_new_ra.Valid() ? 1 : 0, js_new_sp.Valid() ? 1 : 0) != 0) {
+#else
         if (js_new_ra.Valid() && js_new_sp.Valid()) {
+#endif
           regs.fp = js_new_fp;
           regs.ra = js_new_ra;
           regs.sp = js_new_sp;

@@ -19,7 +19,11 @@ already_AddRefed<IdleTaskRunner> IdleTaskRunner::Create(
     TimeDuration aMinimumUsefulBudget, bool aRepeating,
     const MayStopProcessingCallbackType& aMayStopProcessing,
     const RequestInterruptCallbackType& aRequestInterrupt) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_itr_may_stop_a(aMayStopProcessing ? 1 : 0, (aMayStopProcessing && aMayStopProcessing()) ? 1 : 0) != 0) {
+#else
   if (aMayStopProcessing && aMayStopProcessing()) {
+#endif
     return nullptr;
   }
 
@@ -122,7 +126,11 @@ void IdleTaskRunner::Run() {
     mTask = nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_itr_can_run_idle(overdueForIdle ? 1 : 0, (!overdueForIdle && ((now + mMinimumUsefulBudget) < mDeadline)) ? 1 : 0) != 0) {
+#else
   if (overdueForIdle || ((now + mMinimumUsefulBudget) < mDeadline)) {
+#endif
     CancelTimer();
     didRun = mCallback(mDeadline);
     // If we didn't do meaningful work, don't schedule using immediate
@@ -133,7 +141,11 @@ void IdleTaskRunner::Run() {
     allowIdleDispatch = true;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_itr_should_resched(mCallback ? 1 : 0, mRepeating ? 1 : 0, didRun ? 1 : 0) != 0) {
+#else
   if (mCallback && (mRepeating || !didRun)) {
+#endif
     Schedule(allowIdleDispatch);
   } else {
     mCallback = nullptr;
@@ -186,7 +198,11 @@ void IdleTaskRunner::Schedule(bool aAllowIdleDispatch) {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_itr_may_stop_b(mMayStopProcessing ? 1 : 0, (mMayStopProcessing && mMayStopProcessing()) ? 1 : 0) != 0) {
+#else
   if (mMayStopProcessing && mMayStopProcessing()) {
+#endif
     Cancel();
     return;
   }
@@ -211,7 +227,11 @@ void IdleTaskRunner::Schedule(bool aAllowIdleDispatch) {
   }
 
   bool useRefreshDriver = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_itr_now_ge_start((now >= mStartTime) ? 1 : 0) != 0) {
+#else
   if (now >= mStartTime) {
+#endif
     // Detect whether the refresh driver is ticking by checking if
     // GetIdleDeadlineHint returns its input parameter.
     useRefreshDriver =
@@ -242,7 +262,11 @@ void IdleTaskRunner::Schedule(bool aAllowIdleDispatch) {
     // We weren't allowed to do idle dispatch immediately, do it after a
     // short timeout. (Or wait for our start time if we haven't started yet.)
     uint32_t waitToSchedule = 16; /* ms */
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_itr_now_lt_start((now < mStartTime) ? 1 : 0) != 0) {
+#else
     if (now < mStartTime) {
+#endif
       // + 1 to round milliseconds up to be sure to wait until after
       // mStartTime.
       waitToSchedule = (mStartTime - now).ToMilliseconds() + 1;

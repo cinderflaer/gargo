@@ -360,7 +360,11 @@ nsresult XPCWrappedNative::GetNewOrUsed(JSContext* cx, xpcObjectHelper& helper,
 
   mozilla::Maybe<JSAutoRealm> ar;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcwn6_want_precreate(scrWrapper ? 1 : 0, (scrWrapper && scrWrapper->WantPreCreate()) ? 1 : 0) != 0) {
+#else
   if (scrWrapper && scrWrapper->WantPreCreate()) {
+#endif
     RootedObject plannedParent(cx, parent);
     nsresult rv = scrWrapper->PreCreate(identity, cx, parent, parent.address());
     if (NS_FAILED(rv)) {
@@ -1067,7 +1071,11 @@ nsresult XPCWrappedNative::InitTearOff(JSContext* cx,
   // because we unlocked and called out in the interim and the result of the
   // previous call might not be correct anymore.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcwn6_extend_failed(mSet->HasInterface(aInterface) ? 1 : 0, (!mSet->HasInterface(aInterface) && ExtendSet(cx, aInterface)) ? 1 : 0) != 0) {
+#else
   if (!mSet->HasInterface(aInterface) && !ExtendSet(cx, aInterface)) {
+#endif
     aTearOff->SetInterface(nullptr);
     return NS_ERROR_NO_INTERFACE;
   }
@@ -1075,7 +1083,11 @@ nsresult XPCWrappedNative::InitTearOff(JSContext* cx,
   aTearOff->SetInterface(aInterface);
   aTearOff->SetNative(qiResult);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcwn6_tearoff_init_fail(needJSObject ? 1 : 0, (needJSObject && InitTearOffJSObject(cx, aTearOff)) ? 1 : 0) != 0) {
+#else
   if (needJSObject && !InitTearOffJSObject(cx, aTearOff)) {
+#endif
     return NS_ERROR_OUT_OF_MEMORY;
   }
 
@@ -1256,7 +1268,11 @@ bool CallMethodHelper::Call() {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcwn6_dep_convert_fail(foundDependentParam ? 1 : 0, (foundDependentParam && ConvertDependentParams()) ? 1 : 0) != 0) {
+#else
   if (foundDependentParam && !ConvertDependentParams()) {
+#endif
     return false;
   }
 
@@ -1315,7 +1331,11 @@ bool CallMethodHelper::GetArraySizeFromParam(const nsXPTType& type,
 
     bool isArray;
     bool ok = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcwn6_is_array_obj(JS::IsArrayObject(mCallContext, maybeArray, &isArray) ? (isArray ? 1 : 0) : -1) != 0) {
+#else
     if (JS::IsArrayObject(mCallContext, maybeArray, &isArray) && isArray) {
+#endif
       ok = JS::GetArrayLength(mCallContext, arrayOrNull, lengthp);
     } else if (JS_IsTypedArrayObject(&maybeArray.toObject())) {
       size_t len = JS_GetTypedArrayLength(&maybeArray.toObject());
@@ -1888,7 +1908,11 @@ nsresult XPCWrappedNative::DebugDump(int16_t depth) {
   XPC_LOG_ALWAYS(("mIdentity of %p", mIdentity.get()));
   XPC_LOG_ALWAYS(("mScriptable @ %p", mScriptable.get()));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcwn6_dump_scriptable(static_cast<int32_t>(depth), mScriptable ? 1 : 0) != 0) {
+#else
   if (depth && mScriptable) {
+#endif
     XPC_LOG_INDENT();
     XPC_LOG_ALWAYS(("mFlags of %x", mScriptable->GetScriptableFlags()));
     XPC_LOG_ALWAYS(("mJSClass @ %p", mScriptable->GetJSClass()));
