@@ -39,6 +39,20 @@ namespace net {
 // Returns the port of an alt-authority, which RFC 7838 limits to digits, or
 // Nothing if it isn't a number that fits in an int32_t.
 static Maybe<int32_t> ParsePort(const nsACString& aPort) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    int32_t fbPort = 0;
+    const int32_t fbRc = fb_altsvc_parse_port(
+        reinterpret_cast<const uint8_t*>(aPort.BeginReading()),
+        static_cast<uint64_t>(aPort.Length()), &fbPort);
+    if (fbRc == 1) {
+      return Some(fbPort);
+    }
+    if (fbRc == 0) {
+      return Nothing();
+    }
+  }
+#endif
   if (!std::all_of(aPort.BeginReading(), aPort.EndReading(),
                    IsAsciiDigit<char>)) {
     return Nothing();
@@ -58,6 +72,21 @@ static Maybe<int32_t> ParsePort(const nsACString& aPort) {
 // check.
 static nsresult SchemeIsHTTPS(const nsACString& originScheme,
                               bool& outIsHTTPS) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_altsvc_scheme_is_https(
+        reinterpret_cast<const uint8_t*>(originScheme.BeginReading()),
+        static_cast<uint64_t>(originScheme.Length()));
+    if (fbRc == 1) {
+      outIsHTTPS = true;
+      return NS_OK;
+    }
+    if (fbRc == 0) {
+      outIsHTTPS = false;
+      return NS_OK;
+    }
+  }
+#endif
   outIsHTTPS = originScheme.EqualsLiteral("https");
 
   if (!outIsHTTPS && !originScheme.EqualsLiteral("http")) {

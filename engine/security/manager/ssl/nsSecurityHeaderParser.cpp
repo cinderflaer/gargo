@@ -5,6 +5,10 @@
 #include "nsSecurityHeaderParser.h"
 
 #include "mozilla/Logging.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include <string.h>
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 // The character classes in this file are informed by [RFC2616], Section 2.2.
 // signed char is a signed data type one byte (8 bits) wide, so its value can
@@ -17,6 +21,9 @@
 // horizontal-tab (32 and 9, respectively).
 // So, this returns true if chr is any octet 33-126 except ()<>@,;:\"/[]?={}
 bool IsTokenSymbol(signed char chr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_sec_is_token_symbol(static_cast<uint8_t>(chr)) == 1;
+#else
   if (chr < 33 || chr == 127 || chr == '(' || chr == ')' || chr == '<' ||
       chr == '>' || chr == '@' || chr == ',' || chr == ';' || chr == ':' ||
       chr == '"' || chr == '/' || chr == '[' || chr == ']' || chr == '?' ||
@@ -24,6 +31,7 @@ bool IsTokenSymbol(signed char chr) {
     return false;
   }
   return true;
+#endif
 }
 
 // A quoted-string consists of a quote (") followed by any amount of
@@ -34,8 +42,12 @@ bool IsTokenSymbol(signed char chr) {
 // So, it turns out, \ can't really be a qdtext symbol for our purposes.
 // This returns true if chr is any octet 9,10,13,32-126 except <"> or "\"
 bool IsQuotedTextSymbol(signed char chr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_sec_is_quoted_text_symbol(static_cast<uint8_t>(chr)) == 1;
+#else
   return ((chr >= 32 && chr != '"' && chr != '\\' && chr != 127) ||
           chr == 0x9 || chr == 0xa || chr == 0xd);
+#endif
 }
 
 // The octet following the "\" in a quoted pair can be anything 0-127.
@@ -185,6 +197,28 @@ void nsSecurityHeaderParser::QuotedText() {
 void nsSecurityHeaderParser::QuotedPair() { Accept(IsQuotedPairSymbol); }
 
 void nsSecurityHeaderParser::LWSMultiple() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const size_t bounded = strnlen(mCursor, 1024);
+    if (bounded < 1024) {
+      uint64_t fbConsumed = 0;
+      const int32_t fbRc = fb_sec_skip_lws(
+          reinterpret_cast<const uint8_t*>(mCursor),
+          static_cast<uint64_t>(bounded), &fbConsumed);
+      if (fbRc == 0 && fbConsumed <= bounded) {
+        if (fbConsumed > 0) {
+          mOutput.Append(mCursor, static_cast<size_t>(fbConsumed));
+          mCursor += fbConsumed;
+        }
+        return;
+      }
+      if (fbRc == -2) {
+        mError = true;
+        return;
+      }
+    }
+  }
+#endif
   while (true) {
     if (Accept('\r')) {
       LWSCRLF();

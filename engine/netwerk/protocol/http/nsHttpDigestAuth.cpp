@@ -476,8 +476,16 @@ nsresult nsHttpDigestAuth::CalculateResponse(
 
 nsresult nsHttpDigestAuth::ExpandToHex(const char* digest, char* result,
                                        uint16_t algorithm) {
-  int16_t index, value;
   const int16_t dlen = DigestLength(algorithm);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_digest_expand_hex(
+          reinterpret_cast<const uint8_t*>(digest), static_cast<uint64_t>(dlen),
+          reinterpret_cast<uint8_t*>(result),
+          static_cast<uint64_t>(dlen) * 2 + 1) == 0) {
+    return NS_OK;
+  }
+#endif
+  int16_t index, value;
 
   for (index = 0; index < dlen; index++) {
     value = (digest[index] >> 4) & 0xf;

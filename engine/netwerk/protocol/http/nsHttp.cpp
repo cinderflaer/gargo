@@ -662,10 +662,14 @@ void EnsureBuffer(UniquePtr<uint8_t[]>& buf, uint32_t newSize,
 }
 
 static bool IsTokenSymbol(signed char chr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_is_token_symbol(static_cast<uint8_t>(chr)) == 1;
+#else
   return !(chr < 33 || chr == 127 || chr == '(' || chr == ')' || chr == '<' ||
            chr == '>' || chr == '@' || chr == ',' || chr == ';' || chr == ':' ||
            chr == '"' || chr == '/' || chr == '[' || chr == ']' || chr == '?' ||
            chr == '=' || chr == '{' || chr == '}' || chr == '\\');
+#endif
 }
 
 ParsedHeaderPair::ParsedHeaderPair(const char* name, int32_t nameLen,

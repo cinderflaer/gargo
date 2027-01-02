@@ -10879,6 +10879,42 @@ int32_t fb_net_resolve_content_range(
     uint64_t *out_end,
     uint64_t *out_size);
 
+int32_t fb_sec_parse_hsts_state(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    int64_t *out_expire_time,
+    uint32_t *out_state,
+    uint8_t *out_include_subdomains);
+
+int32_t fb_sec_is_token_symbol(
+    uint8_t b);
+
+int32_t fb_http_is_token_symbol(
+    uint8_t b);
+
+int32_t fb_sec_is_quoted_text_symbol(
+    uint8_t b);
+
+int32_t fb_sec_skip_lws(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_pos);
+
+int32_t fb_http_digest_expand_hex(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap);
+
+int32_t fb_altsvc_parse_port(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    int32_t *out_port);
+
+int32_t fb_altsvc_scheme_is_https(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

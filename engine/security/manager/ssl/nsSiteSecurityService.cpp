@@ -97,6 +97,26 @@ bool ParseHSTSState(const nsCString& stateString,
                     /*out*/ PRTime& expireTime,
                     /*out*/ SecurityPropertyState& state,
                     /*out*/ bool& includeSubdomains) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    int64_t fbExpire = 0;
+    uint32_t fbState = 0;
+    uint8_t fbSub = 0;
+    const int32_t fbRc = fb_sec_parse_hsts_state(
+        reinterpret_cast<const uint8_t*>(stateString.BeginReading()),
+        static_cast<uint64_t>(stateString.Length()), &fbExpire, &fbState,
+        &fbSub);
+    if (fbRc == 1) {
+      expireTime = fbExpire;
+      state = static_cast<SecurityPropertyState>(fbState);
+      includeSubdomains = fbSub != 0;
+      return true;
+    }
+    if (fbRc == 0) {
+      return false;
+    }
+  }
+#endif
   SSSTokenizer tokenizer(stateString);
   SSSLOG(("Parsing state from %s", stateString.get()));
 
