@@ -305,7 +305,11 @@ void basicFunctionHelper(sqlite3_context* aCtx, int aArgc,
     return;
   }
   int retcode = variantToSQLiteT(aCtx, result);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_stor6_variant_err(retcode, SQLITE_OK) != 0) {
+#else
   if (retcode != SQLITE_OK) {
+#endif
     NS_WARNING("User function returned invalid data type!");
     ::sqlite3_result_error(aCtx, "User function returned invalid data type",
                            -1);
@@ -414,7 +418,11 @@ int WaitForUnlockNotify(sqlite3* aDatabase) {
   int srv =
       ::sqlite3_unlock_notify(aDatabase, UnlockNotifyCallback, &notification);
   MOZ_ASSERT(srv == SQLITE_LOCKED || srv == SQLITE_OK);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_stor6_unlock_notify_ok(srv, SQLITE_OK) != 0) {
+#else
   if (srv == SQLITE_OK) {
+#endif
     notification.Wait();
   }
 
@@ -660,7 +668,12 @@ class AsyncVacuumEvent final : public Runnable {
       if (stmt && NS_SUCCEEDED(stmt->ExecuteStep(&hasResult)) && hasResult) {
         bool isIncrementalVacuum = stmt->AsInt32(0) == 2;
         changeAutoVacuum = isIncrementalVacuum != mUseIncremental;
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_stor6_keep_inc_vac(isIncrementalVacuum ? 1 : 0,
+                                      changeAutoVacuum ? 1 : 0) != 0) {
+#else
         if (isIncrementalVacuum && !changeAutoVacuum) {
+#endif
           needsFullVacuum = false;
         }
       }
@@ -764,7 +777,11 @@ class AsyncBackupDatabaseFile final : public Runnable, public nsITimerCallback {
     path.AppendLiteral(".tmp");
 
     int srv = ::sqlite3_open(NS_ConvertUTF16toUTF8(path).get(), &mBackupFile);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_stor6_backup_open_err(srv, SQLITE_OK) != 0) {
+#else
     if (srv != SQLITE_OK) {
+#endif
       ::sqlite3_close(mBackupFile);
       mBackupFile = nullptr;
       return Dispatch(NS_ERROR_FAILURE, nullptr);
@@ -1316,7 +1333,11 @@ nsresult Connection::initialize(nsIFile* aDatabaseFile) {
       int srv =
           ::sqlite3_open_v2(dbSpec.get(), &mDBConn, mFlags | SQLITE_OPEN_URI,
                             obfsvfs::GetVFSName());
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_stor6_obfs_open_err(srv, SQLITE_OK) != 0) {
+#else
       if (srv != SQLITE_OK) {
+#endif
         ::sqlite3_close(mDBConn);
         mDBConn = nullptr;
         rv = convertResultCode(srv);
@@ -1363,7 +1384,11 @@ nsresult Connection::initialize(nsIFile* aDatabaseFile) {
                               mFlags, basevfs::GetVFSName(false));
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_stor6_base_open_err(srv, SQLITE_OK) != 0) {
+#else
   if (srv != SQLITE_OK) {
+#endif
     ::sqlite3_close(mDBConn);
     mDBConn = nullptr;
     rv = convertResultCode(srv);
@@ -1548,7 +1573,11 @@ nsresult Connection::initialize(nsIFileURL* aFileURL) {
 #endif
 
   int srv = ::sqlite3_open_v2(spec.get(), &mDBConn, mFlags, vfs);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_stor6_uri_open_err(srv, SQLITE_OK) != 0) {
+#else
   if (srv != SQLITE_OK) {
+#endif
     ::sqlite3_close(mDBConn);
     mDBConn = nullptr;
     rv = convertResultCode(srv);
@@ -1589,7 +1618,12 @@ nsresult Connection::initializeInternal() {
   // thread that must stay responsive. Set this before any statement, as the
   // first ones open the database file. Consumers can still change this
   // through PRAGMA busy_timeout.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_stor6_is_async_ops(static_cast<int32_t>(mSupportedOperations),
+                                static_cast<int32_t>(ASYNCHRONOUS)) != 0) {
+#else
   if (mSupportedOperations == ASYNCHRONOUS) {
+#endif
     (void)::sqlite3_busy_timeout(mDBConn, kDefaultAsyncBusyTimeoutMs);
   }
 
@@ -1618,7 +1652,11 @@ nsresult Connection::initializeInternal() {
                               "PRAGMA page_size = ");
   pageSizeQuery.AppendInt(pageSize);
   int srv = executeSql(mDBConn, pageSizeQuery.get());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_stor6_page_size_err(srv, SQLITE_OK) != 0) {
+#else
   if (srv != SQLITE_OK) {
+#endif
     return convertResultCode(srv);
   }
 

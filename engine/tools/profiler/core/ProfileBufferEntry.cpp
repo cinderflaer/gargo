@@ -2367,7 +2367,11 @@ void ProfileBuffer::StreamCountersToJSON(
         }
         double time = e.Get().GetDouble();
         e.Next();
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_pbe4_cnt_time_ok(time, aSinceTime) != 0) {
+#else
         if (time >= aSinceTime) {
+#endif
           if (!e.Has() || !e.Get().IsCount()) {
             ERROR_AND_CONTINUE("expected a Count entry");
           }
@@ -2422,7 +2426,12 @@ void ProfileBuffer::StreamCountersToJSON(
 
       bool hasNumber = false;
       for (size_t i = 0; i < size; i++) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_pbe4_has_sample_num(
+                static_cast<uint64_t>(samples[i].mNumber)) != 0) {
+#else
         if (samples[i].mNumber != 0) {
+#endif
           hasNumber = true;
           break;
         }
@@ -2449,7 +2458,13 @@ void ProfileBuffer::StreamCountersToJSON(
             // Ensure we ouput the first 0 before skipping samples.
             (i >= 2 && (samples[i - 2].mNumber != previousNumber ||
                         samples[i - 2].mCount != previousCount))) {
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_mod_pbe4_time_non_mono(
+                  static_cast<uint64_t>(i), samples[i].mTime,
+                  i != 0 ? samples[i - 1].mTime : 0.0) != 0) {
+#else
           if (i != 0 && samples[i].mTime >= samples[i - 1].mTime) {
+#endif
             MOZ_LOG(sFuzzyfoxLog, mozilla::LogLevel::Error,
                     ("Fuzzyfox Profiler Assertion: %f >= %f", samples[i].mTime,
                      samples[i - 1].mTime));
@@ -2822,7 +2837,11 @@ JSSourceInterner::JSSourceInterner(
     : mJSSourceEntries(aJSSourceEntries) {
   for (size_t i = 0; i < aJSSourceEntries.Length(); ++i) {
     const SourceId sourceId = aJSSourceEntries[i].sourceData.sourceId();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pbe4_has_source_id(static_cast<uint64_t>(sourceId)) != 0) {
+#else
     if (sourceId != 0) {
+#endif
       MOZ_ASSERT(!mEntryForSourceId.Contains(sourceId),
                  "Duplicate sourceId detected! This indicates sourceId "
                  "collision between different sources.");

@@ -3367,7 +3367,13 @@ static inline bool DoSharedSample(
                 jsFramesCount);
 
     // We can't walk the whole native stack, but we can record the top frame.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof4_is_full_capture(
+            static_cast<int32_t>(aCaptureOptions),
+            static_cast<int32_t>(StackCaptureOptions::Full)) != 0) {
+#else
     if (aCaptureOptions == StackCaptureOptions::Full) {
+#endif
       aBuffer.AddEntry(ProfileBufferEntry::NativeLeafAddr((void*)aRegs.mPC));
     }
   }
@@ -3641,7 +3647,11 @@ static PreRecordedMetaInformation PreRecordMetaInformation(
     int minor = 0;
     int bugfix = 0;
     nsCocoaFeatures::GetSystemVersion(major, minor, bugfix);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof4_has_major_ver(major) != 0) {
+#else
     if (major != 0) {
+#endif
       info.mHttpOscpu.AppendLiteral("macOS ");
       info.mHttpOscpu.AppendInt(major);
       info.mHttpOscpu.AppendLiteral(".");
@@ -4053,7 +4063,12 @@ static void CollectJavaThreadProfileData(
   while (true) {
     const auto threadId = java::GeckoJavaSampler::GetThreadId(sampleId);
     double sampleTime = java::GeckoJavaSampler::GetSampleTime(sampleId);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof4_java_sample_done(static_cast<int32_t>(threadId),
+                                      sampleTime) != 0) {
+#else
     if (threadId == 0 || sampleTime == 0.0) {
+#endif
       break;
     }
 
@@ -5709,7 +5724,11 @@ void SamplerThread::Run() {
             break;
           case SpyingState::Spy_Waiting:
             // The Spy is idle, waiting for instructions. Should we delay?
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_mod_prof4_spy_delay_done(--mDelaySpyStart) != 0) {
+#else
             if (--mDelaySpyStart <= 0) {
+#endif
               mDelaySpyStart = 0;
               mSpyingState = SpyingState::SamplerToSpy_Start;
               mSpyingStateMonitor.NotifyAll();
@@ -5736,7 +5755,12 @@ void SamplerThread::Run() {
 
     // Try to sleep until we reach that next scheduled time.
     const TimeStamp beforeSleep = TimeStamp::Now();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof4_sched_after_now(
+            scheduledSampleStart >= beforeSleep ? 1 : 0) != 0) {
+#else
     if (scheduledSampleStart >= beforeSleep) {
+#endif
       // There is still time before the next scheduled sample time.
       const uint32_t sleepTimeUs = static_cast<uint32_t>(
           (scheduledSampleStart - beforeSleep).ToMicroseconds());

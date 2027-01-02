@@ -1799,29 +1799,53 @@ static void ReportZoneStats(const JS::ZoneStats& zStats,
   }
 
   const JS::ShapeInfo& shapeInfo = zStats.shapeInfo;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt6_has_shape_shared(
+          static_cast<uint64_t>(shapeInfo.shapesGCHeapShared)) != 0) {
+#else
   if (shapeInfo.shapesGCHeapShared > 0) {
+#endif
     REPORT_GC_BYTES(pathPrefix + "shapes/gc-heap/shared"_ns,
                     shapeInfo.shapesGCHeapShared, "Shared shapes.");
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt6_has_shape_dict(
+          static_cast<uint64_t>(shapeInfo.shapesGCHeapDict)) != 0) {
+#else
   if (shapeInfo.shapesGCHeapDict > 0) {
+#endif
     REPORT_GC_BYTES(pathPrefix + "shapes/gc-heap/dict"_ns,
                     shapeInfo.shapesGCHeapDict, "Shapes in dictionary mode.");
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt6_has_shape_base(
+          static_cast<uint64_t>(shapeInfo.shapesGCHeapBase)) != 0) {
+#else
   if (shapeInfo.shapesGCHeapBase > 0) {
+#endif
     REPORT_GC_BYTES(pathPrefix + "shapes/gc-heap/base"_ns,
                     shapeInfo.shapesGCHeapBase,
                     "Base shapes, which collate data common to many shapes.");
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt6_has_shape_cache(
+          static_cast<uint64_t>(shapeInfo.shapesMallocHeapCache)) != 0) {
+#else
   if (shapeInfo.shapesMallocHeapCache > 0) {
+#endif
     REPORT_BYTES(pathPrefix + "shapes/malloc-heap/shape-cache"_ns, KIND_HEAP,
                  shapeInfo.shapesMallocHeapCache,
                  "Shape cache hash set for adding properties.");
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt6_has_sund_gc(static_cast<uint64_t>(sundriesGCHeap)) != 0) {
+#else
   if (sundriesGCHeap > 0) {
+#endif
     // We deliberately don't use ZRREPORT_GC_BYTES here.
     REPORT_GC_BYTES(
         pathPrefix + "sundries/gc-heap"_ns, sundriesGCHeap,
@@ -1829,7 +1853,12 @@ static void ReportZoneStats(const JS::ZoneStats& zStats,
         "worth showing individually.");
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt6_has_sund_malloc(
+          static_cast<uint64_t>(sundriesMallocHeap)) != 0) {
+#else
   if (sundriesMallocHeap > 0) {
+#endif
     // We deliberately don't use ZRREPORT_BYTES here.
     REPORT_BYTES(
         pathPrefix + "sundries/malloc-heap"_ns, KIND_HEAP, sundriesMallocHeap,
@@ -1837,7 +1866,12 @@ static void ReportZoneStats(const JS::ZoneStats& zStats,
         "be worth showing individually.");
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt6_has_sund_nonheap(static_cast<uint64_t>(sundriesNonHeap)) !=
+      0) {
+#else
   if (sundriesNonHeap > 0) {
+#endif
     // We deliberately don't use ZRREPORT_NONHEAP_BYTES here.
     REPORT_BYTES(pathPrefix + "sundries/other-heap"_ns, KIND_NONHEAP,
                  sundriesNonHeap,
@@ -1858,23 +1892,45 @@ static void ReportClassStats(const ClassInfo& classInfo, const nsACString& path,
   // We deliberately don't use ZRREPORT_BYTES, so that these per-class values
   // don't go into sundries.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt6_has_obj_gc(static_cast<uint64_t>(classInfo.objectsGCHeap)) !=
+      0) {
+#else
   if (classInfo.objectsGCHeap > 0) {
+#endif
     REPORT_GC_BYTES(path + "objects/gc-heap"_ns, classInfo.objectsGCHeap,
                     "Objects, including fixed slots.");
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt6_has_gcbuf_slots(
+          static_cast<uint64_t>(classInfo.objectsGCBufferSlots)) != 0) {
+#else
   if (classInfo.objectsGCBufferSlots > 0) {
+#endif
     REPORT_BYTES(path + "objects/gc-buffers/slots"_ns, KIND_NONHEAP,
                  classInfo.objectsGCBufferSlots, "Non-fixed object slots.");
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt6_has_gcbuf_elems(
+          static_cast<uint64_t>(classInfo.objectsGCBufferElementsNormal)) !=
+      0) {
+#else
   if (classInfo.objectsGCBufferElementsNormal > 0) {
+#endif
     REPORT_BYTES(path + "objects/gc-buffers/elements/normal"_ns, KIND_NONHEAP,
                  classInfo.objectsGCBufferElementsNormal,
                  "Normal (non-wasm) indexed elements.");
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt6_has_ab_elems(
+          static_cast<uint64_t>(classInfo.objectsMallocHeapElementsArrayBuffer)) !=
+      0) {
+#else
   if (classInfo.objectsMallocHeapElementsArrayBuffer > 0) {
+#endif
     REPORT_BYTES(path + "objects/malloc-heap/elements/array-buffer"_ns,
                  KIND_HEAP, classInfo.objectsMallocHeapElementsArrayBuffer,
                  "JS array buffer elements allocated in the malloc heap.");
@@ -1941,7 +1997,13 @@ static void ReportClassStats(const ClassInfo& classInfo, const nsACString& path,
                  "wasm array buffer elements allocated outside both the "
                  "malloc heap and the GC heap.");
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt6_has_wasm_shared(
+          static_cast<uint64_t>(classInfo.objectsNonHeapElementsWasmShared)) !=
+      0) {
+#else
   if (classInfo.objectsNonHeapElementsWasmShared > 0) {
+#endif
     REPORT_BYTES(
         path + "objects/non-heap/elements/wasm-shared"_ns, KIND_NONHEAP,
         classInfo.objectsNonHeapElementsWasmShared,

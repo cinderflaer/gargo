@@ -2063,7 +2063,13 @@ Result<Ok, IOUtils::IOError> IOUtils::MakeDirectorySync(nsIFile* aFile,
   nsresult rv =
       aFile->Create(nsIFile::DIRECTORY_TYPE, aMode, !aCreateAncestors);
   if (NS_FAILED(rv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_iou4_dir_already_exists(
+            static_cast<uint32_t>(rv),
+            static_cast<uint32_t>(NS_ERROR_FILE_ALREADY_EXISTS)) != 0) {
+#else
     if (rv == NS_ERROR_FILE_ALREADY_EXISTS) {
+#endif
       // NB: We may report a success only if the target is an existing
       // directory. We don't want to silence errors that occur if the target is
       // an existing file, since trying to create a directory where a regular
@@ -2127,7 +2133,13 @@ Result<IOUtils::InternalFileInfo, IOUtils::IOError> IOUtils::StatSync(
   }
 
   int64_t size = -1;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_iou4_is_regular_file(
+          static_cast<int32_t>(info.mType),
+          static_cast<int32_t>(dom::FileType::Regular)) != 0) {
+#else
   if (info.mType == dom::FileType::Regular) {
+#endif
     IOUTILS_TRY_WITH_CONTEXT(aFile->GetFileSize(&size), "Could not stat `%s'",
                              aFile->HumanReadablePath().get());
   }
@@ -2175,7 +2187,11 @@ Result<int64_t, IOUtils::IOError> IOUtils::SetTimeSync(
   //
   // If it ever becomes possible to set a file time to 0, this check should be
   // removed, though this use case seems rare.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_iou4_is_zero_mtime(aNewTime) != 0) {
+#else
   if (aNewTime == 0) {
+#endif
     return Err(IOError(
         NS_ERROR_ILLEGAL_VALUE,
         "Refusing to set modification time of `%s' to 0: to use the current "
@@ -2377,7 +2393,11 @@ Result<nsCString, IOUtils::IOError> IOUtils::ComputeHexDigestSync(
                          "while reading file",
                          aFile->HumanReadablePath().get()));
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_iou4_read_eof(static_cast<uint64_t>(read)) != 0) {
+#else
     if (read == 0) {
+#endif
       break;
     }
 
@@ -2449,7 +2469,13 @@ Result<Ok, IOUtils::IOError> IOUtils::SetWindowsAttributesSync(
   }
 
   auto fileInfo = MOZ_TRY(StatSync(aFile));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_iou4_not_directory(static_cast<int32_t>(fileInfo.mType),
+                                static_cast<int32_t>(FileType::Directory)) !=
+      0) {
+#else
   if (fileInfo.mType != FileType::Directory) {
+#endif
     return Ok{};
   }
 
@@ -2495,7 +2521,13 @@ Result<nsTArray<uint8_t>, IOUtils::IOError> IOUtils::GetMacXAttrSync(
 
   nsTArray<uint8_t> value;
   if (nsresult rv = file->GetXAttr(aAttr, value); NS_FAILED(rv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_iou4_get_xattr_missing(
+            static_cast<uint32_t>(rv),
+            static_cast<uint32_t>(NS_ERROR_NOT_AVAILABLE)) != 0) {
+#else
     if (rv == NS_ERROR_NOT_AVAILABLE) {
+#endif
       return Err(IOError(rv,
                          "Could not get extended attribute `%s' from `%s': the "
                          "file does not have the attribute",
@@ -2534,7 +2566,13 @@ Result<Ok, IOUtils::IOError> IOUtils::DelMacXAttrSync(nsIFile* aFile,
   MOZ_ASSERT(file);
 
   if (nsresult rv = file->DelXAttr(aAttr); NS_FAILED(rv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_iou4_del_xattr_missing(
+            static_cast<uint32_t>(rv),
+            static_cast<uint32_t>(NS_ERROR_NOT_AVAILABLE)) != 0) {
+#else
     if (rv == NS_ERROR_NOT_AVAILABLE) {
+#endif
       return Err(IOError(rv,
                          "Could not delete extended attribute `%s' from "
                          "`%s': the file does not have the attribute",
@@ -2616,11 +2654,23 @@ void IOUtils::GetShutdownClient(GlobalObject& aGlobal,
 /* sstatic */
 Maybe<IOUtils::StateMutex::AutoLock> IOUtils::GetState() {
   auto state = sState.Lock();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_iou4_state_shutdown(
+          static_cast<int32_t>(state->mQueueStatus),
+          static_cast<int32_t>(EventQueueStatus::Shutdown)) != 0) {
+#else
   if (state->mQueueStatus == EventQueueStatus::Shutdown) {
+#endif
     return Nothing{};
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_iou4_state_uninit(
+          static_cast<int32_t>(state->mQueueStatus),
+          static_cast<int32_t>(EventQueueStatus::Uninitialized)) != 0) {
+#else
   if (state->mQueueStatus == EventQueueStatus::Uninitialized) {
+#endif
     MOZ_RELEASE_ASSERT(!state->mEventQueue);
     state->mEventQueue = new EventQueue();
     state->mQueueStatus = EventQueueStatus::Initialized;
@@ -2645,7 +2695,13 @@ IOUtils::EventQueue::EventQueue() {
 }
 
 void IOUtils::State::SetShutdownHooks() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_iou4_blocker_not_uninit(
+          static_cast<int32_t>(mBlockerStatus),
+          static_cast<int32_t>(ShutdownBlockerStatus::Uninitialized)) != 0) {
+#else
   if (mBlockerStatus != ShutdownBlockerStatus::Uninitialized) {
+#endif
     return;
   }
 

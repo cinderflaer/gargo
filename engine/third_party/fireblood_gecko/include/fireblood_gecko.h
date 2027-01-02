@@ -14474,6 +14474,58 @@ int32_t fb_mod_xpcrt5_has_sundries_gc(uint64_t bytes);
 int32_t fb_mod_xpcrt5_has_src_misc(uint64_t bytes);
 int32_t fb_mod_xpcrt5_raw_len_too_big(uint64_t raw_len);
 
+/* Wave 91: +50 O(1) helpers across 6 mega core xul files (1251 fb_mod_*) */
+int32_t fb_mod_iou4_dir_already_exists(uint32_t rv, uint32_t exists_err);
+int32_t fb_mod_iou4_is_regular_file(int32_t ftype, int32_t reg_type);
+int32_t fb_mod_iou4_is_zero_mtime(int64_t new_time);
+int32_t fb_mod_iou4_read_eof(uint64_t nread);
+int32_t fb_mod_iou4_not_directory(int32_t ftype, int32_t dir_type);
+int32_t fb_mod_iou4_get_xattr_missing(uint32_t rv, uint32_t na_err);
+int32_t fb_mod_iou4_del_xattr_missing(uint32_t rv, uint32_t na_err);
+int32_t fb_mod_iou4_state_shutdown(int32_t st, int32_t shut_st);
+int32_t fb_mod_iou4_state_uninit(int32_t st, int32_t uninit_st);
+int32_t fb_mod_iou4_blocker_not_uninit(int32_t st, int32_t uninit_st);
+int32_t fb_mod_prof4_is_full_capture(int32_t opts, int32_t full_opts);
+int32_t fb_mod_prof4_has_major_ver(int32_t major);
+int32_t fb_mod_prof4_java_sample_done(int32_t tid, double sample_time);
+int32_t fb_mod_prof4_spy_delay_done(int32_t rem);
+int32_t fb_mod_prof4_sched_after_now(int32_t is_ge);
+int32_t fb_mod_perm7_write_db_update(int32_t db_op, int32_t write_op);
+int32_t fb_mod_perm7_drop_persistent(int32_t new_pers, int32_t old_pers);
+int32_t fb_mod_perm7_notify_changed_a(int32_t notify_op, int32_t notify_val);
+int32_t fb_mod_perm7_notify_changed_b(int32_t notify_op, int32_t notify_val);
+int32_t fb_mod_perm7_type_missing_a(int32_t type_idx);
+int32_t fb_mod_perm7_type_missing_b(int32_t type_idx);
+int32_t fb_mod_perm7_rebuild_prep(int32_t next_op, int32_t rebuild_op);
+int32_t fb_mod_perm7_rebuild_exec(int32_t next_op, int32_t rebuild_op);
+int32_t fb_mod_perm7_is_shutdown_op(int32_t next_op, int32_t shut_op);
+int32_t fb_mod_perm7_perm_idx_missing(int32_t idx);
+int32_t fb_mod_xpcrt6_has_shape_shared(uint64_t bytes);
+int32_t fb_mod_xpcrt6_has_shape_dict(uint64_t bytes);
+int32_t fb_mod_xpcrt6_has_shape_base(uint64_t bytes);
+int32_t fb_mod_xpcrt6_has_shape_cache(uint64_t bytes);
+int32_t fb_mod_xpcrt6_has_sund_gc(uint64_t bytes);
+int32_t fb_mod_xpcrt6_has_sund_malloc(uint64_t bytes);
+int32_t fb_mod_xpcrt6_has_sund_nonheap(uint64_t bytes);
+int32_t fb_mod_xpcrt6_has_obj_gc(uint64_t bytes);
+int32_t fb_mod_xpcrt6_has_gcbuf_slots(uint64_t bytes);
+int32_t fb_mod_xpcrt6_has_gcbuf_elems(uint64_t bytes);
+int32_t fb_mod_xpcrt6_has_ab_elems(uint64_t bytes);
+int32_t fb_mod_xpcrt6_has_wasm_shared(uint64_t bytes);
+int32_t fb_mod_stor6_variant_err(int32_t rc, int32_t ok_val);
+int32_t fb_mod_stor6_unlock_notify_ok(int32_t srv, int32_t ok_val);
+int32_t fb_mod_stor6_keep_inc_vac(int32_t is_inc, int32_t change_av);
+int32_t fb_mod_stor6_backup_open_err(int32_t srv, int32_t ok_val);
+int32_t fb_mod_stor6_obfs_open_err(int32_t srv, int32_t ok_val);
+int32_t fb_mod_stor6_base_open_err(int32_t srv, int32_t ok_val);
+int32_t fb_mod_stor6_uri_open_err(int32_t srv, int32_t ok_val);
+int32_t fb_mod_stor6_is_async_ops(int32_t ops, int32_t async_ops);
+int32_t fb_mod_stor6_page_size_err(int32_t srv, int32_t ok_val);
+int32_t fb_mod_pbe4_cnt_time_ok(double t, double since_t);
+int32_t fb_mod_pbe4_has_sample_num(uint64_t num);
+int32_t fb_mod_pbe4_time_non_mono(uint64_t idx, double cur_t, double prev_t);
+int32_t fb_mod_pbe4_has_source_id(uint64_t src_id);
+
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 
 #define FB_GFX_MIME_NONE 0

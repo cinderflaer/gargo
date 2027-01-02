@@ -2403,12 +2403,22 @@ nsresult PermissionManager::AddInternal(
       entry->GetPermissions()[index].mExpireTime = aExpireTime;
       entry->GetPermissions()[index].mModificationTime = aModificationTime;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_perm7_write_db_update(static_cast<int32_t>(aDBOperation),
+                                       static_cast<int32_t>(eWriteToDB)) != 0) {
+#else
       if (aDBOperation == eWriteToDB) {
+#endif
         bool newIsPersistentExpire = IsPersistentExpire(aExpireType, aType);
         bool oldIsPersistentExpire =
             IsPersistentExpire(oldPermissionEntry.mExpireType, aType);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_perm7_drop_persistent(newIsPersistentExpire ? 1 : 0,
+                                         oldIsPersistentExpire ? 1 : 0) != 0) {
+#else
         if (!newIsPersistentExpire && oldIsPersistentExpire) {
+#endif
           // Maybe we have to remove the previous permission if that was
           // persistent.
           UpdateDB(eOperationRemoving, id, ""_ns, ""_ns, 0,
@@ -2428,7 +2438,12 @@ nsresult PermissionManager::AddInternal(
         }
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_perm7_notify_changed_a(static_cast<int32_t>(aNotifyOperation),
+                                        static_cast<int32_t>(eNotify)) != 0) {
+#else
       if (aNotifyOperation == eNotify) {
+#endif
         NotifyObserversWithPermission(aPrincipal, mTypeArray[typeIndex],
                                       aPermission, aExpireType, aExpireTime,
                                       aModificationTime, u"changed"_ns);
@@ -2478,7 +2493,12 @@ nsresult PermissionManager::AddInternal(
                  aExpireTime, aModificationTime);
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_perm7_notify_changed_b(static_cast<int32_t>(aNotifyOperation),
+                                        static_cast<int32_t>(eNotify)) != 0) {
+#else
       if (aNotifyOperation == eNotify) {
+#endif
         NotifyObserversWithPermission(aPrincipal, mTypeArray[typeIndex],
                                       aPermission, aExpireType, aExpireTime,
                                       aModificationTime, u"changed"_ns);
@@ -2792,7 +2812,11 @@ PermissionManager::RemoveByType(const nsACString& aType) {
     int32_t typeIndex = GetTypeIndex(aType, false);
     // If type == -1, the type isn't known,
     // so just return NS_OK
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_perm7_type_missing_a(typeIndex) != 0) {
+#else
     if (typeIndex == -1) {
+#endif
       return NS_OK;
     }
 
@@ -2826,7 +2850,11 @@ PermissionManager::RemoveByTypeSince(const nsACString& aType,
     int32_t typeIndex = GetTypeIndex(aType, false);
     // If type == -1, the type isn't known,
     // so just return NS_OK
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_perm7_type_missing_b(typeIndex) != 0) {
+#else
     if (typeIndex == -1) {
+#endif
       return NS_OK;
     }
 
@@ -2871,7 +2899,12 @@ void PermissionManager::CloseDB(CloseDBNextOp aNextOp) {
   mState = eClosed;
 
   nsCOMPtr<nsIInputStream> defaultsInputStream;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_perm7_rebuild_prep(static_cast<int32_t>(aNextOp),
+                                static_cast<int32_t>(eRebuldOnSuccess)) != 0) {
+#else
   if (aNextOp == eRebuldOnSuccess) {
+#endif
     defaultsInputStream = GetDefaultsInputStream();
   }
 
@@ -2889,13 +2922,24 @@ void PermissionManager::CloseDB(CloseDBNextOp aNextOp) {
           MOZ_ASSERT(NS_SUCCEEDED(rv));
           data->mDBConn = nullptr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_mod_perm7_rebuild_exec(
+                  static_cast<int32_t>(aNextOp),
+                  static_cast<int32_t>(eRebuldOnSuccess)) != 0) {
+#else
           if (aNextOp == eRebuldOnSuccess) {
+#endif
             MonitorAutoLock lock{self->mMonitor};
             self->TryInitDB(true, defaultsInputStream, lock);
           }
         }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_perm7_is_shutdown_op(static_cast<int32_t>(aNextOp),
+                                        static_cast<int32_t>(eShutdown)) != 0) {
+#else
         if (aNextOp == eShutdown) {
+#endif
           NS_DispatchToMainThread(
               NS_NewRunnableFunction("PermissionManager::FinishAsyncShutdown",
                                      [self] { self->FinishAsyncShutdown(); }));
@@ -3044,7 +3088,11 @@ PermissionManager::GetPermissionObject(nsIPrincipal* aPrincipal,
   // We don't call GetPermission(typeIndex) because that returns a fake
   // UNKNOWN_ACTION entry if there is no match.
   int32_t idx = entry->GetPermissionIndex(typeIndex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_perm7_perm_idx_missing(idx) != 0) {
+#else
   if (-1 == idx) {
+#endif
     return NS_OK;
   }
 
