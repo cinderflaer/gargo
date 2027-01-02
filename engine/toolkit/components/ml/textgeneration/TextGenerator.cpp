@@ -4,6 +4,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "TextGenerator.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include <algorithm>
 
@@ -364,7 +367,12 @@ already_AddRefed<Promise> TextGenerator::Generate(
 
 bool TextGenerator::IsLost() const {
   AssertIsOnMainThread();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_ml_is_lost(mTerminated ? 1 : 0, mActor->CanSend() ? 1 : 0) !=
+         0;
+#else
   return !mTerminated && !mActor->CanSend();
+#endif
 }
 
 void TextGenerator::OnGenerateSettled() {

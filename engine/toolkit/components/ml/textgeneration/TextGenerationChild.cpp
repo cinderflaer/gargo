@@ -4,6 +4,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "TextGenerationChild.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include <algorithm>
 #include <cstdio>
@@ -139,8 +142,12 @@ static LlamaModelOptions ToLlamaModelOptions(
 
 // The budget is an unsigned long on the surface, but an int32_t in llama.cpp.
 static uint32_t EffectiveMaxTokens(const GenerateRequest& aRequest) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_ml_effective_max_tokens(aRequest.maxTokens());
+#else
   return std::min(aRequest.maxTokens(),
                   static_cast<uint32_t>(std::numeric_limits<int32_t>::max()));
+#endif
 }
 
 static LlamaChatOptions ToLlamaChatOptions(const GenerateRequest& aRequest,

@@ -19843,6 +19843,42 @@ uint8_t fb_xpcom_ver_is_digit_or_sign(uint8_t ch);
 uint8_t fb_xpcom_ospref_valid_style(int32_t style);
 uint8_t fb_xpcom_locale_list_nonempty(uint64_t len);
 
+/* Wave 24: pure numeric/value/bitwise formautofill, ml, sessionstore, docshell, extensions */
+int32_t fb_media_fa_input_not_numbery(
+    int32_t control_type,
+    int32_t t_text,
+    int32_t t_tel,
+    int32_t t_number);
+int32_t fb_media_fa_max_length_eq(int32_t max_len, int32_t target);
+int32_t fb_media_ml_max_gen_tokens(int32_t trained);
+uint32_t fb_media_ml_effective_max_tokens(uint32_t requested);
+int32_t fb_media_ml_is_lost(int32_t terminated, int32_t can_send);
+int32_t fb_media_ss_form_is_empty(int32_t has_data, int32_t children_empty);
+int32_t fb_media_ss_restore_is_empty(
+    int32_t has_uri,
+    int32_t scroll_empty,
+    int32_t html_empty,
+    int32_t entries_empty,
+    int32_t children_empty);
+int32_t fb_media_cbc_is_private_active(uint64_t count);
+int32_t fb_media_cbc_has_history_entry(int32_t non_null, int32_t matches_active);
+int32_t fb_media_cbc_manually_manages_activeness(
+    int32_t has_el,
+    int32_t is_xul,
+    int32_t has_attr);
+int32_t fb_media_ds_editor_is_editable(int32_t make_editable, int32_t has_editor);
+int32_t fb_media_ds_is_owned_by_process(
+    int32_t in_process,
+    int32_t has_docshell,
+    int32_t will_change);
+int32_t fb_media_ext_is_committed_top_parent(
+    int32_t is_top,
+    int32_t is_uncommitted);
+int32_t fb_media_ext_is_committed_top_child(
+    int32_t is_top,
+    int32_t has_doc,
+    int32_t is_uncommitted);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

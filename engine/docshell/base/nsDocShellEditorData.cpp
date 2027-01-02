@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsDocShellEditorData.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include "mozilla/dom/Document.h"
 #include "mozilla/HTMLEditor.h"
@@ -51,7 +54,12 @@ nsresult nsDocShellEditorData::MakeEditable(bool aInWaitForUriLoad) {
 }
 
 bool nsDocShellEditorData::GetEditable() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_ds_editor_is_editable(mMakeEditable ? 1 : 0,
+                                        mHTMLEditor != nullptr ? 1 : 0) != 0;
+#else
   return mMakeEditable || (mHTMLEditor != nullptr);
+#endif
 }
 
 nsEditingSession* nsDocShellEditorData::GetEditingSession() {

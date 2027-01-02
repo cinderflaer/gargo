@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozilla/dom/CanonicalBrowsingContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include <algorithm>
 
@@ -543,7 +546,12 @@ void CanonicalBrowsingContext::SetActiveSessionHistoryEntryFromBFCache(
 
 bool CanonicalBrowsingContext::HasHistoryEntry(SessionHistoryEntry* aEntry) {
   // XXX Should we check also loading entries?
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_cbc_has_history_entry(aEntry ? 1 : 0,
+                                        mActiveEntry == aEntry ? 1 : 0) != 0;
+#else
   return aEntry && mActiveEntry == aEntry;
+#endif
 }
 
 void CanonicalBrowsingContext::SwapHistoryEntries(
@@ -2286,7 +2294,12 @@ uint32_t CanonicalBrowsingContext::CountSiteOrigins(
 
 /* static */
 bool CanonicalBrowsingContext::IsPrivateBrowsingActive() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_cbc_is_private_active(
+             static_cast<uint64_t>(gNumberOfPrivateContexts)) != 0;
+#else
   return gNumberOfPrivateContexts > 0;
+#endif
 }
 
 void CanonicalBrowsingContext::UpdateMediaControlAction(
@@ -2855,7 +2868,15 @@ void CanonicalBrowsingContext::SetCurrentBrowserParent(
 
 bool CanonicalBrowsingContext::ManuallyManagesActiveness() const {
   auto* el = GetEmbedderElement();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t hasEl = el ? 1 : 0;
+  const int32_t isXul = hasEl && el->IsXULElement() ? 1 : 0;
+  const int32_t hasAttr =
+      isXul && el->HasAttr(nsGkAtoms::manualactiveness) ? 1 : 0;
+  return fb_media_cbc_manually_manages_activeness(hasEl, isXul, hasAttr) != 0;
+#else
   return el && el->IsXULElement() && el->HasAttr(nsGkAtoms::manualactiveness);
+#endif
 }
 
 RefPtr<CanonicalBrowsingContext::RemotenessPromise>

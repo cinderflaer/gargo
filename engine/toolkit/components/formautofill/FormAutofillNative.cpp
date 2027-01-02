@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "FormAutofillNative.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include <math.h>
 
@@ -857,9 +860,17 @@ bool FormAutofillImpl::InputTypeNotNumbery(Element& aElement) {
   }
 
   auto type = input->ControlType();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_fa_input_not_numbery(
+             static_cast<int32_t>(type),
+             static_cast<int32_t>(FormControlType::InputText),
+             static_cast<int32_t>(FormControlType::InputTel),
+             static_cast<int32_t>(FormControlType::InputNumber)) != 0;
+#else
   return type != FormControlType::InputText &&
          type != FormControlType::InputTel &&
          type != FormControlType::InputNumber;
+#endif
 }
 
 bool FormAutofillImpl::IsSelectWithCreditCardOptions(Element& aElement) {
@@ -941,7 +952,11 @@ bool FormAutofillImpl::MaxLengthIs(Element& aElement, int32_t aValue) {
   if (!input) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_fa_max_length_eq(input->MaxLength(), aValue) != 0;
+#else
   return input->MaxLength() == aValue;
+#endif
 }
 
 static bool TestOptionElementForInteger(Element* aElement, int32_t aTestValue) {

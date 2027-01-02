@@ -354,8 +354,18 @@ CanonicalBrowsingContext* BrowsingContext::Canonical() {
 }
 
 bool BrowsingContext::IsOwnedByProcess() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t inProc = mIsInProcess ? 1 : 0;
+  const int32_t hasDS = mDocShell ? 1 : 0;
+  const int32_t willChange =
+      (inProc && hasDS && nsDocShell::Cast(mDocShell)->WillChangeProcess())
+          ? 1
+          : 0;
+  return fb_media_ds_is_owned_by_process(inProc, hasDS, willChange) != 0;
+#else
   return mIsInProcess && mDocShell &&
          !nsDocShell::Cast(mDocShell)->WillChangeProcess();
+#endif
 }
 
 bool BrowsingContext::IsScriptClosable() const {

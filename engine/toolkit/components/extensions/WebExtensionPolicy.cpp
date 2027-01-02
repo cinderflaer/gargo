@@ -736,13 +736,27 @@ already_AddRefed<nsIURI> WebExtensionPolicy::GetURLForMatching(
 }
 
 static bool IsCommittedTopLevel(WindowGlobalParent& aWindowGlobal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_ext_is_committed_top_parent(
+             aWindowGlobal.IsTop() ? 1 : 0,
+             aWindowGlobal.IsUncommittedInitialDocument() ? 1 : 0) != 0;
+#else
   return aWindowGlobal.IsTop() && !aWindowGlobal.IsUncommittedInitialDocument();
+#endif
 }
 
 static bool IsCommittedTopLevel(WindowGlobalChild& aWindowGlobal) {
   Document* doc = aWindowGlobal.GetWindowGlobal()->GetExtantDoc();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t isTop = aWindowGlobal.WindowContext()->IsTop() ? 1 : 0;
+  const int32_t hasDoc = doc ? 1 : 0;
+  const int32_t isUncommitted =
+      hasDoc && doc->IsUncommittedInitialDocument() ? 1 : 0;
+  return fb_media_ext_is_committed_top_child(isTop, hasDoc, isUncommitted) != 0;
+#else
   return aWindowGlobal.WindowContext()->IsTop() && doc &&
          !doc->IsUncommittedInitialDocument();
+#endif
 }
 
 template <typename WindowGlobalT>

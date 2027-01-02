@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "LlamaBackend.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include <algorithm>
 #include <cstdint>
@@ -316,7 +319,11 @@ ResultStatus LlamaBackend::Reinitialize(const LlamaModelOptions& aOptions,
 
 int32_t LlamaBackend::MaxGeneratedTokens() const {
   const int32_t trained = mLib->llama_model_n_ctx_train(mModel.get());
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_ml_max_gen_tokens(trained);
+#else
   return trained > 0 ? trained : std::numeric_limits<int32_t>::max();
+#endif
 }
 
 ResultStatus LlamaBackend::CreateThreadpools() {

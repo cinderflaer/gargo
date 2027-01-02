@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozilla/dom/SessionStoreFormData.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include "mozilla/dom/BindingUtils.h"
 #include "mozilla/dom/BrowserSessionStoreBinding.h"
@@ -165,5 +168,10 @@ void SessionStoreFormData::ClearCachedChildren() {
 }
 
 bool SessionStoreFormData::IsEmpty() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_ss_form_is_empty(mHasData ? 1 : 0,
+                                   mChildren.IsEmpty() ? 1 : 0) != 0;
+#else
   return !mHasData && mChildren.IsEmpty();
+#endif
 }

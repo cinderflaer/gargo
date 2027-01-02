@@ -12,13 +12,23 @@
 #include "mozilla/dom/WindowContext.h"
 #include "nsISessionStoreRestoreData.h"
 #include "nsNetUtil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace dom {
 
 bool SessionStoreRestoreData::IsEmpty() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_ss_restore_is_empty(
+             mURI ? 1 : 0, mScroll.IsEmpty() ? 1 : 0,
+             mInnerHTML.IsEmpty() ? 1 : 0, mEntries.IsEmpty() ? 1 : 0,
+             mChildren.IsEmpty() ? 1 : 0) != 0;
+#else
   return (!mURI && mScroll.IsEmpty() && mInnerHTML.IsEmpty() &&
           mEntries.IsEmpty() && mChildren.IsEmpty());
+#endif
 }
 
 SessionStoreRestoreData* SessionStoreRestoreData::FindDataForChild(
