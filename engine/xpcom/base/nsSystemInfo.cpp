@@ -110,18 +110,30 @@ static void SimpleParseKeyValuePairs(
     const std::string& aFilename,
     std::map<nsCString, nsCString>& aKeyValuePairs) {
   std::ifstream input(aFilename.c_str());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sysinfo_file_open(input.is_open() ? 1u : 0u) == 0u) {
+#else
   if (!input.is_open()) {
+#endif
     return;
   }
   for (std::string line; std::getline(input, line);) {
     nsAutoCString key, value;
 
     nsCCharSeparatedTokenizer tokens(nsDependentCString(line.c_str()), ':');
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_sysinfo_has_more(tokens.hasMoreTokens() ? 1u : 0u) != 0u) {
+      key = tokens.nextToken();
+      if (fb_xpcom_sysinfo_has_more(tokens.hasMoreTokens() ? 1u : 0u) != 0u) {
+        value = tokens.nextToken();
+      }
+#else
     if (tokens.hasMoreTokens()) {
       key = tokens.nextToken();
       if (tokens.hasMoreTokens()) {
         value = tokens.nextToken();
       }
+#endif
       // We want the value even if there was just one token, to cover the
       // case where we had the key, and the value was blank (seems to be
       // a valid scenario some files.)

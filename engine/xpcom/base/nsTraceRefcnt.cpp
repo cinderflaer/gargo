@@ -4,6 +4,10 @@
 
 #include "nsTraceRefcnt.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <math.h>
 
 #include "CodeAddressService.h"
@@ -149,8 +153,16 @@ static void WalkTheStackSavingLocations(std::vector<void*>& aLocations,
                                         const void* aFirstFramePC);
 
 struct SerialNumberRecord {
+#ifdef MOZ_FIREBLOOD_GECKO
+  SerialNumberRecord()
+      : serialNumber(static_cast<intptr_t>(
+            gNextSerialNumber = fb_xpcom_trc_next_serial(gNextSerialNumber))),
+        refCount(0),
+        COMPtrCount(0) {}
+#else
   SerialNumberRecord()
       : serialNumber(++gNextSerialNumber), refCount(0), COMPtrCount(0) {}
+#endif
 
   intptr_t serialNumber;
   int32_t refCount;
@@ -163,6 +175,22 @@ struct SerialNumberRecord {
 
   void SaveJSStack() {
     // If this thread isn't running JS, there's nothing to do.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_trc_has_cc_ctx(CycleCollectedJSContext::Get() ? 1u : 0u) ==
+        0u) {
+      return;
+    }
+
+    if (fb_xpcom_trc_is_cu_init(nsContentUtils::IsInitialized() ? 1u : 0u) ==
+        0u) {
+      return;
+    }
+
+    JSContext* cx = nsContentUtils::GetCurrentJSContext();
+    if (fb_xpcom_trc_has_cx(cx ? 1u : 0u) == 0u) {
+      return;
+    }
+#else
     if (!CycleCollectedJSContext::Get()) {
       return;
     }
@@ -175,6 +203,7 @@ struct SerialNumberRecord {
     if (!cx) {
       return;
     }
+#endif
 
     JS::UniqueChars chars = xpc_PrintJSStack(cx,
                                              /*showArgs=*/false,
@@ -190,14 +219,26 @@ struct nsTraceRefcntStats {
   uint64_t mCreates;
   uint64_t mDestroys;
 
-  bool HaveLeaks() const { return mCreates != mDestroys; }
+  bool HaveLeaks() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_xpcom_trc_have_leaks(mCreates, mDestroys) != 0u;
+#else
+    return mCreates != mDestroys;
+#endif
+  }
 
   void Clear() {
     mCreates = 0;
     mDestroys = 0;
   }
 
-  int64_t NumLeaked() const { return (int64_t)(mCreates - mDestroys); }
+  int64_t NumLeaked() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_xpcom_trc_num_leaked(mCreates, mDestroys);
+#else
+    return (int64_t)(mCreates - mDestroys);
+#endif
+  }
 };
 
 #ifdef DEBUG

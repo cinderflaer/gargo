@@ -23622,6 +23622,48 @@ int32_t fb_media_ehap_no_disp(int32_t hdr_empty, uint32_t disp, uint32_t max_u32
 int32_t fb_media_proc_has_fields(int32_t nread, int32_t max_field);
 uint64_t fb_media_proc_rss_bytes(uint64_t resident, uint64_t shared, uint64_t page_size);
 
+/* GARGO Wave 31 (xpcom/base): */
+int32_t fb_xpcom_memrep_max_statm_field(void);
+uint8_t fb_xpcom_memrep_statm_ok(int32_t nread, int32_t max_field);
+uint64_t fb_xpcom_memrep_bytes_from_pages(uint64_t pages, uint64_t page_size);
+int64_t fb_xpcom_memrep_add_i64(int64_t a, int64_t b);
+uint64_t fb_xpcom_memrep_kb_to_bytes(uint64_t clean_kb, uint64_t dirty_kb);
+uint8_t fb_xpcom_memrep_smaps_valid(uint8_t read_failed, uint8_t have_clean, uint8_t have_dirty);
+uint8_t fb_xpcom_memrep_is_self_pid(int32_t pid);
+uint8_t fb_xpcom_memrep_has_file(uint8_t has_f);
+uint64_t fb_xpcom_memrep_mallinfo_total(uint64_t hblkhd, uint64_t uordblks);
+uint8_t fb_xpcom_memrep_scan1_ok(int32_t nread);
+uint8_t fb_xpcom_sysinfo_file_open(uint8_t is_open);
+uint8_t fb_xpcom_sysinfo_has_more(uint8_t has_more);
+uint8_t fb_xpcom_sysinfo_umask_nonzero(uint32_t umask);
+uint8_t fb_xpcom_sysinfo_is_cache_l2(uint32_t level);
+uint8_t fb_xpcom_sysinfo_is_cache_l3(uint32_t level);
+uint32_t fb_xpcom_sysinfo_kb_from_bytes(uint64_t bytes);
+uint32_t fb_xpcom_sysinfo_prefix_len(void);
+uint8_t fb_xpcom_sysinfo_is_backslash_u16(uint16_t ch);
+uint8_t fb_xpcom_sysinfo_is_colon_u8(uint8_t ch);
+uint8_t fb_xpcom_sysinfo_is_valid_handle(uint8_t is_valid);
+int64_t fb_xpcom_ccjsr_slice_millis(void);
+uint8_t fb_xpcom_ccjsr_skip_gray(uint8_t is_gray, uint8_t want_all);
+uint8_t fb_xpcom_ccjsr_is_cc_trace(uint8_t is_cc);
+uint8_t fb_xpcom_ccjsr_skip_weak_entry(uint8_t key_skip, uint8_t val_skip);
+uint8_t fb_xpcom_ccjsr_need_delegate_note(uint8_t traced_any, uint8_t key_gray, uint8_t has_del);
+uint8_t fb_xpcom_ccjsr_is_val_skip(uint8_t has_val, uint8_t val_gray, uint8_t is_str);
+uint8_t fb_xpcom_ccjsr_is_key_skip(uint8_t has_key, uint8_t key_gray, uint8_t want_all);
+uint8_t fb_xpcom_ccjsr_can_trace_val(uint8_t has_val, uint8_t is_str);
+uint8_t fb_xpcom_ccjsr_has_key(uint8_t has_key);
+uint32_t fb_xpcom_ccjsr_def_fin_cap(void);
+uint8_t fb_xpcom_trc_have_leaks(uint64_t creates, uint64_t destroys);
+int64_t fb_xpcom_trc_num_leaked(uint64_t creates, uint64_t destroys);
+uint32_t fb_xpcom_trc_bad_tls_idx(void);
+uint8_t fb_xpcom_trc_has_cc_ctx(uint8_t has_ctx);
+uint8_t fb_xpcom_trc_is_cu_init(uint8_t is_init);
+uint8_t fb_xpcom_trc_has_cx(uint8_t has_cx);
+uint32_t fb_xpcom_trc_log_none(void);
+uint32_t fb_xpcom_trc_log_bloat(void);
+uint32_t fb_xpcom_trc_log_full(void);
+int64_t fb_xpcom_trc_next_serial(int64_t cur);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

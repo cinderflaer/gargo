@@ -74,10 +74,27 @@ using namespace dom;
 [[nodiscard]] static nsresult GetProcSelfStatmField(int aField, int64_t* aN) {
   // There are more than two fields, but we're only interested in the first
   // two.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int MAX_FIELD = fb_xpcom_memrep_max_statm_field();
+  size_t fields[2];
+#else
   static const int MAX_FIELD = 2;
   size_t fields[MAX_FIELD];
+#endif
   MOZ_ASSERT(aField < MAX_FIELD, "bad field number");
   FILE* f = fopen("/proc/self/statm", "r");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_memrep_has_file(f ? 1u : 0u) != 0u) {
+    int nread = fscanf(f, "%zu %zu", &fields[0], &fields[1]);
+    fclose(f);
+    if (fb_xpcom_memrep_statm_ok(nread, MAX_FIELD) != 0u) {
+      *aN = static_cast<int64_t>(fb_xpcom_memrep_bytes_from_pages(
+          static_cast<uint64_t>(fields[aField]),
+          static_cast<uint64_t>(getpagesize())));
+      return NS_OK;
+    }
+  }
+#else
   if (f) {
     int nread = fscanf(f, "%zu %zu", &fields[0], &fields[1]);
     fclose(f);
@@ -86,6 +103,7 @@ using namespace dom;
       return NS_OK;
     }
   }
+#endif
   return NS_ERROR_FAILURE;
 }
 
@@ -101,8 +119,13 @@ using namespace dom;
 
   int64_t amount = 0;
   for (auto& mapping : mappings) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    amount = fb_xpcom_memrep_add_i64(amount, mapping.Private_Clean());
+    amount = fb_xpcom_memrep_add_i64(amount, mapping.Private_Dirty());
+#else
     amount += mapping.Private_Clean();
     amount += mapping.Private_Dirty();
+#endif
   }
   *aN = amount;
   return NS_OK;
@@ -125,7 +148,11 @@ using namespace dom;
 [[nodiscard]] static nsresult ResidentUniqueDistinguishedAmount(
     int64_t* aN, pid_t aPid = 0) {
   FILE* f =
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_xpcom_memrep_is_self_pid(static_cast<int32_t>(aPid)) != 0u
+#else
       aPid == 0
+#endif
           ? fopen("/proc/self/smaps_rollup", "r")
           : fopen(nsPrintfCString("/proc/%d/smaps_rollup", aPid).get(), "r");
   if (!f) {
@@ -139,19 +166,41 @@ using namespace dom;
   bool havePrivateDirty = false;
   char line[256];
   while (fgets(line, sizeof(line), f)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_memrep_scan1_ok(
+            sscanf(line, "Private_Clean: %zu kB", &privateClean)) != 0u) {
+      havePrivateClean = true;
+    } else if (fb_xpcom_memrep_scan1_ok(
+                   sscanf(line, "Private_Dirty: %zu kB", &privateDirty)) !=
+               0u) {
+      havePrivateDirty = true;
+    }
+#else
     if (sscanf(line, "Private_Clean: %zu kB", &privateClean) == 1) {
       havePrivateClean = true;
     } else if (sscanf(line, "Private_Dirty: %zu kB", &privateDirty) == 1) {
       havePrivateDirty = true;
     }
+#endif
   }
   bool readFailed = ferror(f);
   fclose(f);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_memrep_smaps_valid(readFailed ? 1u : 0u,
+                                  havePrivateClean ? 1u : 0u,
+                                  havePrivateDirty ? 1u : 0u) == 0u) {
+    return NS_ERROR_FAILURE;
+  }
+  *aN = static_cast<int64_t>(fb_xpcom_memrep_kb_to_bytes(
+      static_cast<uint64_t>(privateClean),
+      static_cast<uint64_t>(privateDirty)));
+#else
   if (readFailed || !havePrivateClean || !havePrivateDirty) {
     return NS_ERROR_FAILURE;
   }
   *aN = int64_t(privateClean + privateDirty) * 1024;
+#endif
   return NS_OK;
 }
 
@@ -170,7 +219,13 @@ using namespace dom;
   // Linux should usually be zero (so long as jemalloc is enabled) so that
   // shouldn't be a problem. Nonetheless, cast the |int|s to |size_t| before
   // adding them to provide a small amount of extra overflow protection.
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aSizeOut = static_cast<int64_t>(fb_xpcom_memrep_mallinfo_total(
+      static_cast<uint64_t>(size_t(info.hblkhd)),
+      static_cast<uint64_t>(size_t(info.uordblks))));
+#else
   *aSizeOut = size_t(info.hblkhd) + size_t(info.uordblks);
+#endif
   return NS_OK;
 }
 #  endif

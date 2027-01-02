@@ -132,7 +132,11 @@ class IncrementalFinalizeRunnable : public DiscardableRunnable {
   uint32_t mFinalizeFunctionToRun;
   bool mReleasing;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  static inline const PRTime SliceMillis = fb_xpcom_ccjsr_slice_millis();
+#else
   static const PRTime SliceMillis = 5; /* ms */
+#endif
 
  public:
   IncrementalFinalizeRunnable(CycleCollectedJSRuntime* aRt,
@@ -177,13 +181,22 @@ bool NoteWeakMapChildrenTracer::onEdge(T** aThingPtr, const char* aName) {
 
   T* thing = *aThingPtr;
   MOZ_ASSERT(thing);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ccjsr_skip_gray(
+          JS::GCThingIsMarkedGrayInCC(js::gc::ToCell(thing)) ? 1u : 0u,
+          mCb.WantAllTraces() ? 1u : 0u) != 0u) {
+#else
   if (JS::GCThingIsMarkedGrayInCC(js::gc::ToCell(thing)) &&
       !mCb.WantAllTraces()) {
+#endif
     return true;
   }
 
   JS::GCCellPtr cellPtr(thing);
   if constexpr (JS::IsCCTraceKind(JS::MapTypeToTraceKind<T>::kind)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    MOZ_ASSERT(fb_xpcom_ccjsr_is_cc_trace(1u) != 0u);
+#endif
     mCb.NoteWeakMapping(mMap, mKey, mKeyDelegate, cellPtr);
     mTracedAny = true;
   } else {
@@ -205,6 +218,21 @@ struct NoteWeakMapsTracer : public js::WeakMapTracer {
 void NoteWeakMapsTracer::trace(JSObject* aMap, JS::GCCellPtr aKey,
                                JS::GCCellPtr aDelegate, JS::GCCellPtr aValue) {
   // If nothing that could be held alive by this entry is marked gray, return.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool keySkip = fb_xpcom_ccjsr_is_key_skip(
+                           fb_xpcom_ccjsr_has_key(aKey ? 1u : 0u),
+                           (aKey && JS::GCThingIsMarkedGrayInCC(aKey)) ? 1u : 0u,
+                           mCb.WantAllTraces() ? 1u : 0u) != 0u;
+  const bool valSkip =
+      fb_xpcom_ccjsr_is_val_skip(
+          aValue ? 1u : 0u,
+          (aValue && JS::GCThingIsMarkedGrayInCC(aValue)) ? 1u : 0u,
+          aValue.is<JSString>() ? 1u : 0u) != 0u;
+  if (fb_xpcom_ccjsr_skip_weak_entry(keySkip ? 1u : 0u, valSkip ? 1u : 0u) !=
+      0u) {
+    return;
+  }
+#else
   if ((!aKey || !JS::GCThingIsMarkedGrayInCC(aKey)) &&
       MOZ_LIKELY(!mCb.WantAllTraces())) {
     if (!aValue || !JS::GCThingIsMarkedGrayInCC(aValue) ||
@@ -212,6 +240,7 @@ void NoteWeakMapsTracer::trace(JSObject* aMap, JS::GCCellPtr aKey,
       return;
     }
   }
+#endif
 
   // The cycle collector can only properly reason about weak maps if it can
   // reason about the liveness of their keys, which in turn requires that
@@ -234,14 +263,26 @@ void NoteWeakMapsTracer::trace(JSObject* aMap, JS::GCCellPtr aKey,
     mChildTracer.mKey = aKey;
     mChildTracer.mKeyDelegate = aDelegate;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ccjsr_can_trace_val(aValue ? 1u : 0u,
+                                     aValue.is<JSString>() ? 1u : 0u) != 0u) {
+#else
     if (aValue && !aValue.is<JSString>()) {
+#endif
       JS::TraceChildren(&mChildTracer, aValue);
     }
 
     // The delegate could hold alive the key, so report something to the CC
     // if we haven't already.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ccjsr_need_delegate_note(
+            mChildTracer.mTracedAny ? 1u : 0u,
+            (aKey && JS::GCThingIsMarkedGrayInCC(aKey)) ? 1u : 0u,
+            aDelegate ? 1u : 0u) != 0u) {
+#else
     if (!mChildTracer.mTracedAny && aKey && JS::GCThingIsMarkedGrayInCC(aKey) &&
         aDelegate) {
+#endif
       mCb.NoteWeakMapping(aMap, aKey, aDelegate, nullptr);
     }
   }
