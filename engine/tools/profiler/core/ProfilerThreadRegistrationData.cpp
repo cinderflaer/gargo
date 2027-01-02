@@ -185,13 +185,25 @@ struct JsAllocationMarker : public mozilla::BaseMarkerType<JsAllocationMarker> {
       const mozilla::ProfilerString16View& aDescriptiveTypeName,
       const mozilla::ProfilerString8View& aCoarseType, uint64_t aSize,
       bool aInNursery) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ptrd2_has_class_name(static_cast<uint64_t>(aClassName.Length())) != 0) {
+#else
     if (aClassName.Length() != 0) {
+#endif
       aWriter.StringProperty("className", aClassName);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ptrd2_has_type_name(static_cast<uint64_t>(aTypeName.Length())) != 0) {
+#else
     if (aTypeName.Length() != 0) {
+#endif
       aWriter.StringProperty("typeName", NS_ConvertUTF16toUTF8(aTypeName));
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ptrd2_has_desc_name(static_cast<uint64_t>(aDescriptiveTypeName.Length())) != 0) {
+#else
     if (aDescriptiveTypeName.Length() != 0) {
+#endif
       aWriter.StringProperty("descriptiveTypeName",
                              NS_ConvertUTF16toUTF8(aDescriptiveTypeName));
     }
@@ -337,7 +349,11 @@ ThreadRegistrationLockedRWOnThread::TakeJSSamplingChange() {
     // Therefore, the if and else branches here aren't always interleaved.
     // This is ok because the JS engine can handle that.
     //
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ptrd2_is_active_req(static_cast<int32_t>(mJSSampling), static_cast<int32_t>(ACTIVE_REQUESTED)) != 0) {
+#else
     if (mJSSampling == ACTIVE_REQUESTED) {
+#endif
       mJSSampling = ACTIVE;
       change.mAction = JSSamplingChange::Action::Start;
     } else if (mJSSampling == INACTIVE_REQUESTED) {
@@ -351,7 +367,11 @@ ThreadRegistrationLockedRWOnThread::TakeJSSamplingChange() {
 /* static */ void ThreadRegistrationLockedRWOnThread::ApplyJSSamplingChange(
     const JSSamplingChange& aChange) {
   JSContext* cx = aChange.mContext;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ptrd2_is_start_action(static_cast<int32_t>(aChange.mAction), static_cast<int32_t>(JSSamplingChange::Action::Start)) != 0) {
+#else
   if (aChange.mAction == JSSamplingChange::Action::Start) {
+#endif
     js::EnableContextProfilingStack(cx, true);
 
     if (aChange.mAllocationsEnabled) {
@@ -382,7 +402,11 @@ bool ThreadRegistrationUnlockedConstReaderAndAtomicRW::RecordWakeCount(
   baseprofiler::detail::BaseProfilerAutoLock lock(mRecordWakeCountMutex);
 
   aWakeCount = mWakeCount - mAlreadyRecordedWakeCount;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ptrd2_zero_wake_asleep(aWakeCount, static_cast<int32_t>(mSleep), static_cast<int32_t>(AWAKE)) != 0) {
+#else
   if (aWakeCount == 0 && mSleep != AWAKE) {
+#endif
     // If no new wake-up was counted, and the thread is not marked awake,
     // we can be pretty sure there is no CPU activity to record.
     // Threads that are never annotated as asleep/awake (typically rust threads)
@@ -411,7 +435,11 @@ bool ThreadRegistrationUnlockedConstReaderAndAtomicRW::RecordWakeCount(
   // Trim the trailing number of threads that are part of a thread pool.
   for (size_t length = aThreadName.Length(); length > 0; --length) {
     const char c = aThreadName.CharAt(length - 1);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ptrd2_is_non_suffix_char(static_cast<int32_t>(static_cast<unsigned char>(c))) != 0) {
+#else
     if ((c < '0' || c > '9') && c != '#' && c != ' ') {
+#endif
       if (length != aThreadName.Length()) {
         aThreadName.SetLength(length);
       }

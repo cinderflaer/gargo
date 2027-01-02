@@ -418,7 +418,11 @@ void ProfileBufferGlobalController::HandleChildChunkManagerUpdate(
       // Final update in a child process, remove all traces of that process.
       LogUpdate(aProcessId, aUpdate);
       size_t index = mUnreleasedBytesByPid.BinaryIndexOf(aProcessId);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_ppar2_has_pid_idx_1(static_cast<uint64_t>(index), static_cast<uint64_t>(PidAndBytesArray::NoIndex)) != 0) {
+#else
       if (index != PidAndBytesArray::NoIndex) {
+#endif
         // We already have a value for this pid.
         PidAndBytes& pidAndBytes = mUnreleasedBytesByPid[index];
         mUnreleasedTotalBytes -= pidAndBytes.mBytes;
@@ -483,7 +487,11 @@ void ProfileBufferGlobalController::HandleChildChunkManagerUpdate(
   // update callback takes sParentChunkManagerAndPendingUpdate.
   Maybe<TimeStamp> latestParentTimeStamp;
   for (const ChunkToDestroy& chunk : toDestroy) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ppar2_is_parent_pid(static_cast<int32_t>(chunk.mProcessId), static_cast<int32_t>(mParentProcessId)) != 0) {
+#else
     if (chunk.mProcessId == mParentProcessId) {
+#endif
       if (!latestParentTimeStamp || chunk.mTimeStamp > *latestParentTimeStamp) {
         latestParentTimeStamp = Some(chunk.mTimeStamp);
       }
@@ -516,7 +524,11 @@ void ProfileBufferGlobalController::HandleChunkManagerNonFinalUpdate(
   LogUpdate(aProcessId, aUpdate);
 
   size_t index = mUnreleasedBytesByPid.BinaryIndexOf(aProcessId);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ppar2_has_pid_idx_2(static_cast<uint64_t>(index), static_cast<uint64_t>(PidAndBytesArray::NoIndex)) != 0) {
+#else
   if (index != PidAndBytesArray::NoIndex) {
+#endif
     // We already have a value for this pid.
     PidAndBytes& pidAndBytes = mUnreleasedBytesByPid[index];
     mUnreleasedTotalBytes =
@@ -544,7 +556,11 @@ void ProfileBufferGlobalController::HandleChunkManagerNonFinalUpdate(
     while (i != 0) {
       --i;
       const TimeStampAndBytesAndPid& item = mReleasedChunksByTime[i];
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_ppar2_same_proc_id(static_cast<int32_t>(item.mProcessId), static_cast<int32_t>(aProcessId)) != 0) {
+#else
       if (item.mProcessId == aProcessId) {
+#endif
         destroyedReleased += item.mBytes;
         mReleasedChunksByTime.RemoveElementAt(i);
       }
@@ -630,7 +646,11 @@ void ProfilerParentTracker::StartTracking(ProfilerParent* aProfilerParent) {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ppar2_no_ctrl_has_entries(tracker->mMaybeController.isNothing() ? 1 : 0, static_cast<uint64_t>(tracker->mEntries)) != 0) {
+#else
   if (tracker->mMaybeController.isNothing() && tracker->mEntries != 0) {
+#endif
     // There is no controller yet, but the profiler has started.
     // Since we're adding a ProfilerParent, it's a good time to start
     // controlling the global memory usage of the profiler.
@@ -722,7 +742,11 @@ void ProfilerParentTracker::ForChild(base::ProcessId aChildPid,
   }
 
   for (ProfilerParent* profilerParent : tracker->mProfilerParents) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ppar2_child_pid_eq(static_cast<int32_t>(profilerParent->mChildPid), static_cast<int32_t>(aChildPid)) != 0) {
+#else
     if (profilerParent->mChildPid == aChildPid) {
+#endif
       if (!profilerParent->mDestroyed) {
         std::forward<FuncType>(aIterFunc)(profilerParent);
       }
@@ -800,7 +824,11 @@ void ProfilerParent::Init() {
   profiler_get_start_params(&entries, &duration, &interval, &features, &filters,
                             &activeTabID);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ppar2_has_entries(static_cast<uint64_t>(entries)) != 0) {
+#else
   if (entries != 0) {
+#endif
     ProfilerInitParams ipcParams;
     ipcParams.enabled() = true;
     ipcParams.entries() = entries;
@@ -888,7 +916,11 @@ void ProfilerParent::RequestChunkManagerUpdate() {
       GetMainThreadSerialEventTarget(), __func__,
       [self = RefPtr<ProfilerParent>(this)](
           const ProfileBufferChunkManagerUpdate& aUpdate) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_ppar2_is_final_update(static_cast<uint64_t>(aUpdate.unreleasedBytes()), static_cast<uint64_t>(scUpdateUnreleasedBytesFINAL)) != 0) {
+#else
         if (aUpdate.unreleasedBytes() == scUpdateUnreleasedBytesFINAL) {
+#endif
           // Special value meaning it's the final update from that child.
           ProfilerParentTracker::ForwardChildChunkManagerUpdate(
               self->mChildPid,
@@ -997,7 +1029,11 @@ RefPtr<GenericPromise> ProfilerParent::ProfilerStarted(
   ipcParams.enabled() = true;
   aParams->GetEntries(&ipcParams.entries());
   aParams->GetDuration(&duration);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ppar2_dur_positive(duration) != 0) {
+#else
   if (duration > 0.0) {
+#endif
     ipcParams.duration() = Some(duration);
   } else {
     ipcParams.duration() = Nothing();

@@ -39,7 +39,11 @@ nsJSPrincipals::Release() {
   MOZ_ASSERT(0 != refcount, "dup release");
   nsrefcnt count = --refcount;
   NS_LOG_RELEASE(this, count, "nsJSPrincipals");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jsp2_refcnt_zero(static_cast<int32_t>(count)) != 0) {
+#else
   if (count == 0) {
+#endif
     delete this;
   }
 
@@ -82,7 +86,11 @@ void nsJSPrincipals::Destroy(JSPrincipals* jsprin) {
 
 // Defined here so one can do principals->dump() in the debugger
 JS_PUBLIC_API void JSPrincipals::dump() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jsp2_is_debug_token(debugToken, nsJSPrincipals::DEBUG_TOKEN) != 0) {
+#else
   if (debugToken == nsJSPrincipals::DEBUG_TOKEN) {
+#endif
     nsAutoCString str;
     nsresult rv = static_cast<nsJSPrincipals*>(this)->GetScriptLocation(str);
     fprintf(stderr, "nsIPrincipal (%p) = %s\n", static_cast<void*>(this),
@@ -153,7 +161,11 @@ static bool ReadPrincipalInfo(JSStructuredCloneReader* aReader,
   }
 
   MOZ_ASSERT(dummy == 0);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jsp2_dummy_nonzero(dummy) != 0) {
+#else
   if (dummy != 0) {
+#endif
     return false;
   }
 
@@ -171,12 +183,20 @@ static bool ReadPrincipalInfo(JSStructuredCloneReader* aReader,
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jsp2_invalid_bool_u32(baseDomainIsVoid) != 0) {
+#else
   if (baseDomainIsVoid != 0 && baseDomainIsVoid != 1) {
+#endif
     return false;
   }
 
   if (baseDomainIsVoid) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_jsp2_domain_len_nonzero(baseDomainLength) != 0) {
+#else
     if (baseDomainLength != 0) {
+#endif
       return false;
     }
 
@@ -197,7 +217,11 @@ static bool ReadPrincipalInfo(JSStructuredCloneReader* aReader,
 
 static bool ReadPrincipalInfo(JSStructuredCloneReader* aReader, uint32_t aTag,
                               PrincipalInfo& aInfo) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jsp2_is_sys_tag(aTag, SCTAG_DOM_SYSTEM_PRINCIPAL) != 0) {
+#else
   if (aTag == SCTAG_DOM_SYSTEM_PRINCIPAL) {
+#endif
     aInfo = SystemPrincipalInfo();
   } else if (aTag == SCTAG_DOM_NULL_PRINCIPAL) {
     OriginAttributes attrs;
@@ -328,16 +352,28 @@ static bool WritePrincipalInfo(JSStructuredCloneWriter* aWriter,
 /* static */
 bool nsJSPrincipals::WritePrincipalInfo(JSStructuredCloneWriter* aWriter,
                                         const PrincipalInfo& aInfo) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jsp2_is_null_info(static_cast<int32_t>(aInfo.type()), static_cast<int32_t>(PrincipalInfo::TNullPrincipalInfo)) != 0) {
+#else
   if (aInfo.type() == PrincipalInfo::TNullPrincipalInfo) {
+#endif
     const NullPrincipalInfo& nullInfo = aInfo;
     return JS_WriteUint32Pair(aWriter, SCTAG_DOM_NULL_PRINCIPAL, 0) &&
            ::WritePrincipalInfo(aWriter, nullInfo.attrs(), nullInfo.spec(),
                                 ""_ns, ""_ns);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jsp2_is_sys_info(static_cast<int32_t>(aInfo.type()), static_cast<int32_t>(PrincipalInfo::TSystemPrincipalInfo)) != 0) {
+#else
   if (aInfo.type() == PrincipalInfo::TSystemPrincipalInfo) {
+#endif
     return JS_WriteUint32Pair(aWriter, SCTAG_DOM_SYSTEM_PRINCIPAL, 0);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jsp2_is_exp_info(static_cast<int32_t>(aInfo.type()), static_cast<int32_t>(PrincipalInfo::TExpandedPrincipalInfo)) != 0) {
+#else
   if (aInfo.type() == PrincipalInfo::TExpandedPrincipalInfo) {
+#endif
     const ExpandedPrincipalInfo& expanded = aInfo;
     if (!JS_WriteUint32Pair(aWriter, SCTAG_DOM_EXPANDED_PRINCIPAL, 0) ||
         !JS_WriteUint32Pair(aWriter, expanded.allowlist().Length(), 0)) {

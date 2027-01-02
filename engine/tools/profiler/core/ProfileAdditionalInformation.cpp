@@ -157,7 +157,11 @@ void mozilla::ProfileGenerationAdditionalInformation::
     auto existing = indexById.Lookup(entry.id);
     if (existing) {
       JSSourceEntry& retained = uniqueEntries[existing.Data()];
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_pai2_higher_quality(static_cast<int32_t>(quality(entry)), static_cast<int32_t>(quality(retained))) != 0) {
+#else
       if (quality(entry) > quality(retained)) {
+#endif
         retained = std::move(entry);
       }
     } else {
@@ -207,7 +211,11 @@ void mozilla::ProfileGenerationAdditionalInformation::ToJSValue(
         hasData = true;
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_pai2_has_file_path_1(static_cast<uint64_t>(entry.sourceData.filePathLength())) != 0) {
+#else
       if (entry.sourceData.filePathLength() > 0) {
+#endif
         JSString* urlStr = JS_NewStringCopyUTF8N(
             aCx, JS::UTF8Chars(entry.sourceData.filePath(),
                                entry.sourceData.filePathLength()));
@@ -217,7 +225,11 @@ void mozilla::ProfileGenerationAdditionalInformation::ToJSValue(
         }
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_pai2_has_srcmap_url_1(static_cast<uint64_t>(entry.sourceData.sourceMapURLLength())) != 0) {
+#else
       if (entry.sourceData.sourceMapURLLength() > 0) {
+#endif
         JSString* sourceMapURLStr =
             JS_NewUCStringCopyN(aCx, entry.sourceData.sourceMapURL(),
                                 entry.sourceData.sourceMapURLLength());
@@ -286,7 +298,11 @@ static bool ReadSourceBuffer(
     IPC::MessageReader* aReader, size_t aLength,
     mozilla::UniquePtr<CharT[], JS::FreePolicy>* aOut) {
   constexpr size_t kMaxLength = (UINT32_MAX / sizeof(CharT)) - 1;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pai2_len_gt_max(static_cast<uint64_t>(aLength), static_cast<uint64_t>(kMaxLength)) != 0) {
+#else
   if (aLength > kMaxLength) {
+#endif
     return false;
   }
   uint32_t byteLen = static_cast<uint32_t>(aLength * sizeof(CharT));
@@ -319,7 +335,11 @@ static size_t SourceTextCharSize(uint8_t aTypeTag) {
 
 static mozilla::Span<const uint8_t> SourceMapURLBytes(
     const ProfilerJSSourceData& aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pai2_srcmap_empty(static_cast<uint64_t>(aData.sourceMapURLLength())) != 0) {
+#else
   if (aData.sourceMapURLLength() == 0) {
+#endif
     return {};
   }
   return mozilla::Span(reinterpret_cast<const uint8_t*>(aData.sourceMapURL()),
@@ -369,7 +389,11 @@ static void WriteSourceMetadata(MessageWriter* aWriter,
   WriteParam(aWriter, aEntry.id);
   WriteParam(aWriter, source.sourceId());
   WriteParam(aWriter, source.filePathLength());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pai2_has_file_path_2(static_cast<uint64_t>(source.filePathLength())) != 0) {
+#else
   if (source.filePathLength() > 0) {
+#endif
     aWriter->WriteBytes(source.filePath(),
                         source.filePathLength() * sizeof(char));
   }
@@ -523,7 +547,11 @@ void ParamTraits<mozilla::ProfileGenerationAdditionalInformation>::Write(
   // map URLs and the text, and an invalid handle.
   mozilla::ipc::MutableSharedMemoryHandle sourceHandle;
   mozilla::ipc::SharedMemoryMapping sourceMapping;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pai2_has_src_buf(static_cast<uint64_t>(sourceBufferLength)) != 0) {
+#else
   if (sourceBufferLength > 0) {
+#endif
     sourceHandle = mozilla::ipc::shared_memory::Create(sourceBufferLength);
     if (sourceHandle) {
       sourceMapping = sourceHandle.Map();
@@ -595,7 +623,11 @@ bool ParamTraits<mozilla::ProfileGenerationAdditionalInformation>::Read(
     // Keep the sources, without what was in the buffer.
     for (JSSourceEntryMetadata& entryMetadata : metadata) {
       entryMetadata.sourceMapURLLength = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_pai2_has_char_size(static_cast<uint64_t>(SourceTextCharSize(entryMetadata.typeTag))) != 0) {
+#else
       if (SourceTextCharSize(entryMetadata.typeTag) > 0) {
+#endif
         entryMetadata.typeTag = kUnavailableTag;
         entryMetadata.textLength = 0;
       }

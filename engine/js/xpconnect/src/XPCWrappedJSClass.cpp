@@ -181,7 +181,11 @@ JSObject* nsXPCWrappedJS::CallQueryInterfaceOnJSObject(JSContext* cx,
         Exception* e = nullptr;
         UNWRAP_OBJECT(Exception, &exceptionObj, e);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_wjs2_is_nointerface(e ? 1 : 0, e ? static_cast<uint32_t>(e->GetResult()) : 0u, static_cast<uint32_t>(NS_NOINTERFACE)) != 0) {
+#else
         if (e && e->GetResult() == NS_NOINTERFACE) {
+#endif
           JS_ClearPendingException(cx);
         }
       } else if (jsexception.isNumber()) {
@@ -464,7 +468,11 @@ bool nsXPCWrappedJS::GetArraySizeFromParam(const nsXPTMethodInfo* method,
 
   // This should be enforced by the xpidl compiler, but it's not.
   // See bug 695235.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wjs2_not_u32_tag(static_cast<uint32_t>(param.Type().Tag()), static_cast<uint32_t>(nsXPTType::T_U32)) != 0) {
+#else
   if (param.Type().Tag() != nsXPTType::T_U32) {
+#endif
     return false;
   }
 
@@ -486,7 +494,11 @@ bool nsXPCWrappedJS::GetInterfaceTypeFromParam(const nsXPTMethodInfo* method,
   result->Clear();
 
   const nsXPTType& inner = type.InnermostType();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wjs2_is_iface_tag_1(static_cast<uint32_t>(inner.Tag()), static_cast<uint32_t>(nsXPTType::T_INTERFACE)) != 0) {
+#else
   if (inner.Tag() == nsXPTType::T_INTERFACE) {
+#endif
     // Directly get IID from nsXPTInterfaceInfo.
     if (!inner.GetInterface()) {
       return false;
@@ -1042,7 +1054,11 @@ pre_call_clean_up:
 
     RootedValue val(cx);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wjs2_is_retval_1(reinterpret_cast<uintptr_t>(&param), reinterpret_cast<uintptr_t>(info->GetRetval())) != 0) {
+#else
     if (&param == info->GetRetval()) {
+#endif
       val = rval;
     } else if (argv[i].isPrimitive()) {
       break;
@@ -1057,7 +1073,11 @@ pre_call_clean_up:
     // setup allocator and/or iid
 
     const nsXPTType& inner = type.InnermostType();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wjs2_is_iface_tag_2(static_cast<uint32_t>(inner.Tag()), static_cast<uint32_t>(nsXPTType::T_INTERFACE)) != 0) {
+#else
     if (inner.Tag() == nsXPTType::T_INTERFACE) {
+#endif
       if (!inner.GetInterface()) {
         break;
       }
@@ -1071,7 +1091,11 @@ pre_call_clean_up:
   }
 
   // if any params were dependent, then we must iterate again to convert them.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wjs2_has_dep_all_done(foundDependentParam ? 1 : 0, static_cast<uint32_t>(i), static_cast<uint32_t>(paramCount)) != 0) {
+#else
   if (foundDependentParam && i == paramCount) {
+#endif
     for (i = 0; i < paramCount; i++) {
       const nsXPTParamInfo& param = info->Param(i);
       if (!param.IsOut()) {
@@ -1086,7 +1110,11 @@ pre_call_clean_up:
       RootedValue val(cx);
       uint32_t array_count;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_wjs2_is_retval_2(reinterpret_cast<uintptr_t>(&param), reinterpret_cast<uintptr_t>(info->GetRetval())) != 0) {
+#else
       if (&param == info->GetRetval()) {
+#endif
         val = rval;
       } else {
         RootedObject obj(cx, &argv[i].toObject());
@@ -1109,7 +1137,11 @@ pre_call_clean_up:
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wjs2_loop_incomplete(static_cast<uint32_t>(i), static_cast<uint32_t>(paramCount)) != 0) {
+#else
   if (i != paramCount) {
+#endif
     // We didn't manage all the result conversions!
     // We have to cleanup any junk that *did* get converted.
     CleanupOutparams(info, nativeParams, /* inOutOnly = */ false, i);

@@ -317,13 +317,21 @@ nsresult PermissionDelegateHandler::GetPermission(const nsACString& aType,
       (mPermissionManager->*testPermission)(principal, aType, aPermission);
   NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pdh2_unknown_with_bc(*aPermission, nsIPermissionManager::UNKNOWN_ACTION, bc ? 1 : 0) != 0) {
+#else
   if (*aPermission == nsIPermissionManager::UNKNOWN_ACTION && bc) {
+#endif
     uint64_t browserId = bc->Top()->BrowserId();
     if (browserId) {
       uint32_t browserPerm = nsIPermissionManager::UNKNOWN_ACTION;
       mPermissionManager->TestForBrowser(principal, aType, browserId,
                                          &browserPerm);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_pdh2_known_perm_1(browserPerm, nsIPermissionManager::UNKNOWN_ACTION) != 0) {
+#else
       if (browserPerm != nsIPermissionManager::UNKNOWN_ACTION) {
+#endif
         *aPermission = browserPerm;
       }
     }
@@ -363,11 +371,19 @@ void PermissionDelegateHandler::PopulateAllDelegatedPermissions() {
     uint32_t permission = nsIPermissionManager::UNKNOWN_ACTION;
     (void)mPermissionManager->TestPermissionFromPrincipal(mPrincipal, type,
                                                           &permission);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pdh2_unknown_with_bid_1(permission, nsIPermissionManager::UNKNOWN_ACTION, browserId) != 0) {
+#else
     if (permission == nsIPermissionManager::UNKNOWN_ACTION && browserId) {
+#endif
       uint32_t browserPerm = nsIPermissionManager::UNKNOWN_ACTION;
       mPermissionManager->TestForBrowser(mPrincipal, type, browserId,
                                          &browserPerm);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_pdh2_known_perm_2(browserPerm, nsIPermissionManager::UNKNOWN_ACTION) != 0) {
+#else
       if (browserPerm != nsIPermissionManager::UNKNOWN_ACTION) {
+#endif
         permission = browserPerm;
       }
     }
@@ -377,11 +393,19 @@ void PermissionDelegateHandler::PopulateAllDelegatedPermissions() {
     permission = nsIPermissionManager::UNKNOWN_ACTION;
     (void)mPermissionManager->TestExactPermissionFromPrincipal(mPrincipal, type,
                                                                &permission);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pdh2_unknown_with_bid_2(permission, nsIPermissionManager::UNKNOWN_ACTION, browserId) != 0) {
+#else
     if (permission == nsIPermissionManager::UNKNOWN_ACTION && browserId) {
+#endif
       uint32_t browserPerm = nsIPermissionManager::UNKNOWN_ACTION;
       mPermissionManager->TestForBrowser(mPrincipal, type, browserId,
                                          &browserPerm);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_pdh2_known_perm_3(browserPerm, nsIPermissionManager::UNKNOWN_ACTION) != 0) {
+#else
       if (browserPerm != nsIPermissionManager::UNKNOWN_ACTION) {
+#endif
         permission = browserPerm;
       }
     }
@@ -454,7 +478,11 @@ bool PermissionDelegateHandler::UpdateDelegatePermissionInternal(
   uint32_t permission = nsIPermissionManager::UNKNOWN_ACTION;
   (void)(mPermissionManager->*aTestFunc)(mPrincipal, aType, &permission);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pdh2_is_unknown(permission, nsIPermissionManager::UNKNOWN_ACTION) != 0) {
+#else
   if (permission == nsIPermissionManager::UNKNOWN_ACTION) {
+#endif
     RefPtr<BrowsingContext> bc = mDocument->GetBrowsingContext();
     if (bc) {
       uint64_t browserId = bc->Top()->BrowserId();
@@ -462,14 +490,22 @@ bool PermissionDelegateHandler::UpdateDelegatePermissionInternal(
         uint32_t browserPerm = nsIPermissionManager::UNKNOWN_ACTION;
         mPermissionManager->TestForBrowser(mPrincipal, aType, browserId,
                                            &browserPerm);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_pdh2_known_perm_4(browserPerm, nsIPermissionManager::UNKNOWN_ACTION) != 0) {
+#else
         if (browserPerm != nsIPermissionManager::UNKNOWN_ACTION) {
+#endif
           permission = browserPerm;
         }
       }
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pdh2_perm_changed(aList.mPermissions[aIdx], permission) != 0) {
+#else
   if (aList.mPermissions[aIdx] != permission) {
+#endif
     aList.mPermissions[aIdx] = permission;
     return true;
   }
