@@ -11943,6 +11943,55 @@ int32_t fb_mod_storage_vacuum_due(
     int32_t last_sec,
     int32_t interval_sec);
 
+int32_t fb_mod_jar_contains_nul(
+    const uint8_t *ptr,
+    uint64_t len);
+
+uint32_t fb_mod_jar_find_filename_start(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_jar_telemetry_ext_kind(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_jar_is_omnijar_file(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_jar_is_omnijar_res_dtd(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_sqlite_needs_temp_kw(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_sqlite_schema_kind(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_sqlite_uri_param_kind(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_sqlite_find_dot(
+    const uint8_t *ptr,
+    uint64_t len,
+    uint64_t *out_pos);
+
+int32_t fb_mod_ssm_target_scheme_kind(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_ssm_is_null_principal_scheme_ci(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_ssm_is_allaccess_ci_u16(
+    const uint16_t *ptr,
+    uint64_t len);
+
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 
 #define FB_GFX_MIME_NONE 0

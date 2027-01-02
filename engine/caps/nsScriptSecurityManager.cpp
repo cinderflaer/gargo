@@ -721,10 +721,20 @@ nsScriptSecurityManager::CheckLoadURIWithPrincipal(nsIPrincipal* aPrincipal,
   if (NS_FAILED(rv)) return rv;
 
   //-- Some callers do not allow loading javascript:
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fb_target_kind = fb_mod_ssm_target_scheme_kind(
+      reinterpret_cast<const uint8_t*>(targetScheme.get()),
+      static_cast<uint64_t>(targetScheme.Length()));
+  if ((aFlags & nsIScriptSecurityManager::DISALLOW_SCRIPT) &&
+      fb_target_kind == 1) {
+    return NS_ERROR_DOM_BAD_URI;
+  }
+#else
   if ((aFlags & nsIScriptSecurityManager::DISALLOW_SCRIPT) &&
       targetScheme.EqualsLiteral("javascript")) {
     return NS_ERROR_DOM_BAD_URI;
   }
+#endif
 
   // Check for uris that are only loadable by principals that subsume them
   bool targetURIIsLoadableBySubsumers = false;
@@ -753,7 +763,13 @@ nsScriptSecurityManager::CheckLoadURIWithPrincipal(nsIPrincipal* aPrincipal,
   rv = sourceBaseURI->GetScheme(sourceScheme);
   if (NS_FAILED(rv)) return rv;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ssm_is_null_principal_scheme_ci(
+          reinterpret_cast<const uint8_t*>(sourceScheme.get()),
+          static_cast<uint64_t>(sourceScheme.Length())) != 0) {
+#else
   if (sourceScheme.LowerCaseEqualsLiteral(NS_NULLPRINCIPAL_SCHEME)) {
+#endif
     // A null principal can target its own URI.
     if (sourceURI == aTargetURI) {
       return NS_OK;
@@ -982,6 +998,11 @@ nsresult nsScriptSecurityManager::CheckLoadURIFlags(
     // URIs to load as long as they are content accessible and as long
     // they're not loading it as a document.
     if (aFlags & nsIScriptSecurityManager::ALLOW_CHROME) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      int32_t fb_target_kind = fb_mod_ssm_target_scheme_kind(
+          reinterpret_cast<const uint8_t*>(targetScheme.get()),
+          static_cast<uint64_t>(targetScheme.Length()));
+#endif
       bool sourceIsUIResource = false;
       rv = NS_URIChainHasFlags(aSourceBaseURI,
                                nsIProtocolHandler::URI_IS_UI_RESOURCE,
@@ -990,12 +1011,21 @@ nsresult nsScriptSecurityManager::CheckLoadURIFlags(
       if (sourceIsUIResource) {
         // Special case for moz-icon URIs loaded by a local resources like
         // e.g. chrome: or resource:
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_target_kind == 2) {
+          return NS_OK;
+        }
+      }
+
+      if (fb_target_kind == 3) {
+#else
         if (targetScheme.EqualsLiteral("moz-icon")) {
           return NS_OK;
         }
       }
 
       if (targetScheme.EqualsLiteral("resource")) {
+#endif
         if (IsTrustedUISource(aSourceURI, aSourceBaseURI)) {
           return NS_OK;
         }
@@ -1017,7 +1047,11 @@ nsresult nsScriptSecurityManager::CheckLoadURIFlags(
         if (accessAllowed) {
           return NS_OK;
         }
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_target_kind == 4) {
+#else
       } else if (targetScheme.EqualsLiteral("chrome")) {
+#endif
         // ai: documents render AITab content with the template engine and
         // the components it is built on, which are shipped as chrome: files.
         if (IsTrustedUISource(aSourceURI, aSourceBaseURI) ||
@@ -1034,10 +1068,14 @@ nsresult nsScriptSecurityManager::CheckLoadURIFlags(
             return NS_OK;
           }
         }
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_target_kind == 5) {
+#else
       } else if (targetScheme.EqualsLiteral("moz-page-thumb") ||
                  targetScheme.EqualsLiteral("page-icon") ||
                  targetScheme.EqualsLiteral("moz-newtab-wallpaper") ||
                  targetScheme.EqualsLiteral("moz-newtab-remote-renderer")) {
+#endif
         if (XRE_IsParentProcess()) {
           return NS_OK;
         }
@@ -1818,7 +1856,14 @@ nsScriptSecurityManager::EnsureFileURIAllowlist() {
         "capability.policy."_ns + policyName + ".checkloaduri.enabled"_ns;
     nsAutoString value;
     nsresult rv = Preferences::GetString(checkLoadURIPrefName.get(), value);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_FAILED(rv) ||
+        fb_mod_ssm_is_allaccess_ci_u16(
+            reinterpret_cast<const uint16_t*>(value.get()),
+            static_cast<uint64_t>(value.Length())) == 0) {
+#else
     if (NS_FAILED(rv) || !value.LowerCaseEqualsLiteral("allaccess")) {
+#endif
       continue;
     }
 

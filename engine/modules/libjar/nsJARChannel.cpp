@@ -300,9 +300,17 @@ nsresult nsJARChannel::LookupFile() {
   // have e.g. spaces in their filenames.
   NS_UnescapeURL(mJarEntry);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jar_contains_nul(
+          reinterpret_cast<const uint8_t*>(mJarEntry.get()),
+          static_cast<uint64_t>(mJarEntry.Length())) != 0) {
+    return NS_ERROR_MALFORMED_URI;
+  }
+#else
   if (mJarEntry.FindChar('\0') != -1) {
     return NS_ERROR_MALFORMED_URI;
   }
+#endif
 
   if (mJarFileOverride) {
     mJarFile = mJarFileOverride;
@@ -894,6 +902,11 @@ static void RecordZeroLengthEvent(bool aIsSync, const nsCString& aSpec,
   // The Legacy Telemetry event can only hold 80 characters.
   // We only save the file name and path inside the jar.
   auto findFilenameStart = [](const nsCString& aSpec) -> uint32_t {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_mod_jar_find_filename_start(
+        reinterpret_cast<const uint8_t*>(aSpec.get()),
+        static_cast<uint64_t>(aSpec.Length()));
+#else
     int32_t pos = aSpec.Find("!/");
     if (pos == kNotFound) {
       MOZ_ASSERT(false, "This should not happen");
@@ -907,6 +920,7 @@ static void RecordZeroLengthEvent(bool aIsSync, const nsCString& aSpec,
     // Skip over the slash
     from++;
     return from;
+#endif
   };
 
   // If for some reason we are unable to extract the filename we report the
@@ -921,9 +935,19 @@ static void RecordZeroLengthEvent(bool aIsSync, const nsCString& aSpec,
   // To test this telemetry we use a zip file and we want to make
   // sure don't filter it out.
   bool isTest = fileName.Find("test_empty_file.zip!") != -1;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t* fb_fn_ptr =
+      reinterpret_cast<const uint8_t*>(fileName.BeginReading());
+  uint64_t fb_fn_len = static_cast<uint64_t>(fileName.Length());
+  bool isOmniJa = fb_mod_jar_is_omnijar_file(fb_fn_ptr, fb_fn_len) != 0;
+  int32_t fb_ext_kind = fb_mod_jar_telemetry_ext_kind(fb_fn_ptr, fb_fn_len);
+
+  if (fb_ext_kind == 1) {
+#else
   bool isOmniJa = StringBeginsWith(fileName, "omni.ja!"_ns);
 
   if (StringEndsWith(fileName, ".ftl"_ns)) {
+#endif
     // FTL uses I/O to test for file presence, so we get
     // a high volume of events from it, but it is not erronous.
     // Also, Fluent is resilient to empty loads, so even if any
@@ -941,12 +965,21 @@ static void RecordZeroLengthEvent(bool aIsSync, const nsCString& aSpec,
         .sync = Some(aIsSync),
     };
     glean::zero_byte_load::load_ftl.Record(Some(extra));
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_ext_kind == 2) {
+    // We're going to skip reporting telemetry on res DTDs.
+    // See Bug 1693711 for investigation into those empty loads.
+    if (!isTest && fb_mod_jar_is_omnijar_res_dtd(fb_fn_ptr, fb_fn_len) != 0) {
+      return;
+    }
+#else
   } else if (StringEndsWith(fileName, ".dtd"_ns)) {
     // We're going to skip reporting telemetry on res DTDs.
     // See Bug 1693711 for investigation into those empty loads.
     if (!isTest && StringBeginsWith(fileName, "omni.ja!/res/dtd"_ns)) {
       return;
     }
+#endif
 
     glean::zero_byte_load::LoadDtdExtra extra = {
         .cancelReason = Some(aCanceledReason),
@@ -956,7 +989,11 @@ static void RecordZeroLengthEvent(bool aIsSync, const nsCString& aSpec,
         .sync = Some(aIsSync),
     };
     glean::zero_byte_load::load_dtd.Record(Some(extra));
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_ext_kind == 3) {
+#else
   } else if (StringEndsWith(fileName, ".properties"_ns)) {
+#endif
     glean::zero_byte_load::LoadPropertiesExtra extra = {
         .cancelReason = Some(aCanceledReason),
         .cancelled = Some(aCanceled),
@@ -965,8 +1002,12 @@ static void RecordZeroLengthEvent(bool aIsSync, const nsCString& aSpec,
         .sync = Some(aIsSync),
     };
     glean::zero_byte_load::load_properties.Record(Some(extra));
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_ext_kind == 4) {
+#else
   } else if (StringEndsWith(fileName, ".js"_ns) ||
              StringEndsWith(fileName, ".mjs"_ns)) {
+#endif
     // We're going to skip reporting telemetry on JS loads
     // coming not from omni.ja.
     // See Bug 1693711 for investigation into those empty loads.
@@ -982,7 +1023,11 @@ static void RecordZeroLengthEvent(bool aIsSync, const nsCString& aSpec,
         .sync = Some(aIsSync),
     };
     glean::zero_byte_load::load_js.Record(Some(extra));
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_ext_kind == 5) {
+#else
   } else if (StringEndsWith(fileName, ".xml"_ns)) {
+#endif
     glean::zero_byte_load::LoadXmlExtra extra = {
         .cancelReason = Some(aCanceledReason),
         .cancelled = Some(aCanceled),
@@ -991,7 +1036,11 @@ static void RecordZeroLengthEvent(bool aIsSync, const nsCString& aSpec,
         .sync = Some(aIsSync),
     };
     glean::zero_byte_load::load_xml.Record(Some(extra));
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_ext_kind == 6) {
+#else
   } else if (StringEndsWith(fileName, ".xhtml"_ns)) {
+#endif
     // This error seems to be very common and is not strongly
     // correlated to YSOD.
     if (aStatus == NS_ERROR_PARSED_DATA_CACHED) {
@@ -1011,7 +1060,11 @@ static void RecordZeroLengthEvent(bool aIsSync, const nsCString& aSpec,
         .sync = Some(aIsSync),
     };
     glean::zero_byte_load::load_xhtml.Record(Some(extra));
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_ext_kind == 7) {
+#else
   } else if (StringEndsWith(fileName, ".css"_ns)) {
+#endif
     // Bug 1702937: Filter out svg+'css'+'png'/NS_BINDING_ABORTED combo.
     if (aStatus == NS_BINDING_ABORTED) {
       return;
@@ -1031,7 +1084,11 @@ static void RecordZeroLengthEvent(bool aIsSync, const nsCString& aSpec,
         .sync = Some(aIsSync),
     };
     glean::zero_byte_load::load_css.Record(Some(extra));
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_ext_kind == 8) {
+#else
   } else if (StringEndsWith(fileName, ".json"_ns)) {
+#endif
     // FTL uses I/O to test for file presence, so we get
     // a high volume of events from it, but it is not erronous.
     // Also, Fluent is resilient to empty loads, so even if any
@@ -1049,7 +1106,11 @@ static void RecordZeroLengthEvent(bool aIsSync, const nsCString& aSpec,
         .sync = Some(aIsSync),
     };
     glean::zero_byte_load::load_json.Record(Some(extra));
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_ext_kind == 9) {
+#else
   } else if (StringEndsWith(fileName, ".html"_ns)) {
+#endif
     // See bug 1695560. Filter out non-omni.ja HTML.
     if (!isOmniJa) {
       return;
@@ -1071,7 +1132,11 @@ static void RecordZeroLengthEvent(bool aIsSync, const nsCString& aSpec,
         .sync = Some(aIsSync),
     };
     glean::zero_byte_load::load_html.Record(Some(extra));
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_ext_kind == 10) {
+#else
   } else if (StringEndsWith(fileName, ".png"_ns)) {
+#endif
     // See bug 1695560.
     // Bug 1702937: Filter out svg+'css'+'png'/NS_BINDING_ABORTED combo.
     if (!isOmniJa || aStatus == NS_BINDING_ABORTED) {
@@ -1086,7 +1151,11 @@ static void RecordZeroLengthEvent(bool aIsSync, const nsCString& aSpec,
         .sync = Some(aIsSync),
     };
     glean::zero_byte_load::load_png.Record(Some(extra));
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_ext_kind == 11) {
+#else
   } else if (StringEndsWith(fileName, ".svg"_ns)) {
+#endif
     // See bug 1695560.
     // Bug 1702937: Filter out svg+'css'+'png'/NS_BINDING_ABORTED combo.
     if (!isOmniJa || aStatus == NS_BINDING_ABORTED) {
@@ -1104,8 +1173,13 @@ static void RecordZeroLengthEvent(bool aIsSync, const nsCString& aSpec,
     // We're going to, for now, filter out `other` category.
     // See Bug 1693711 for investigation into those empty loads.
     // Bug 1702937: Filter other/*.ico/NS_BINDING_ABORTED.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!isTest &&
+        (!isOmniJa || (aStatus == NS_BINDING_ABORTED && fb_ext_kind == 12))) {
+#else
     if (!isTest && (!isOmniJa || (aStatus == NS_BINDING_ABORTED &&
                                   StringEndsWith(fileName, ".ico"_ns)))) {
+#endif
       return;
     }
 

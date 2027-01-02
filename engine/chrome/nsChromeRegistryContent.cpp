@@ -9,6 +9,9 @@
 #include "nsNetUtil.h"
 
 #include <memory>
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 nsChromeRegistryContent::nsChromeRegistryContent() = default;
 
@@ -115,6 +118,20 @@ nsIURI* nsChromeRegistryContent::GetBaseURIFromPackage(
     return nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_mod_chrome_default_ext_kind(
+      reinterpret_cast<const uint8_t*>(aProvider.get()),
+      static_cast<uint64_t>(aProvider.Length()))) {
+    case 2:
+      return entry->localeBaseURI;
+    case 3:
+      return entry->skinBaseURI;
+    case 1:
+      return entry->contentBaseURI;
+    default:
+      return nullptr;
+  }
+#else
   if (aProvider.EqualsLiteral("locale")) {
     return entry->localeBaseURI;
   }
@@ -128,6 +145,7 @@ nsIURI* nsChromeRegistryContent::GetBaseURIFromPackage(
   }
 
   return nullptr;
+#endif
 }
 
 nsresult nsChromeRegistryContent::GetFlagsFromPackage(const nsCString& aPackage,

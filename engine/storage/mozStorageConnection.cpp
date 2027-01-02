@@ -582,7 +582,14 @@ class AsyncVacuumEvent final : public Runnable {
     while (stmt && NS_SUCCEEDED(stmt->ExecuteStep(&hasResult)) && hasResult) {
       nsAutoCString name;
       rv = stmt->GetUTF8String(1, name);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (NS_SUCCEEDED(rv) &&
+          fb_mod_sqlite_schema_kind(reinterpret_cast<const uint8_t*>(name.get()),
+                                    static_cast<uint64_t>(name.Length())) !=
+              2) {
+#else
       if (NS_SUCCEEDED(rv) && !name.EqualsLiteral("temp")) {
+#endif
         schemaNames.AppendElement(name);
       }
     }
@@ -642,7 +649,14 @@ class AsyncVacuumEvent final : public Runnable {
         }
       }
       // Changing auto_vacuum is only supported on the main schema.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_sqlite_schema_kind(
+              reinterpret_cast<const uint8_t*>(aSchemaName.BeginReading()),
+              static_cast<uint64_t>(aSchemaName.Length())) == 1 &&
+          changeAutoVacuum) {
+#else
       if (aSchemaName.EqualsLiteral("main") && changeAutoVacuum) {
+#endif
         nsAutoCString query(MOZ_STORAGE_UNIQUIFY_QUERY_STR "PRAGMA ");
         query.Append(aSchemaName);
         query.AppendLiteral(".auto_vacuum = ");
@@ -1341,6 +1355,19 @@ nsresult Connection::initialize(nsIFileURL* aFileURL) {
       query, true,
       [&hasKey, &hasDirectoryLockId](const nsACString& aName,
                                      const nsACString& /*aValue*/) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        int32_t fb_pk = fb_mod_sqlite_uri_param_kind(
+            reinterpret_cast<const uint8_t*>(aName.BeginReading()),
+            static_cast<uint64_t>(aName.Length()));
+        if (fb_pk == 1) {
+          hasKey = true;
+          return true;
+        }
+        if (fb_pk == 2) {
+          hasDirectoryLockId = true;
+          return true;
+        }
+#else
         if (aName.EqualsLiteral("key")) {
           hasKey = true;
           return true;
@@ -1349,6 +1376,7 @@ nsresult Connection::initialize(nsIFileURL* aFileURL) {
           hasDirectoryLockId = true;
           return true;
         }
+#endif
         return true;
       }));
 
@@ -1586,7 +1614,17 @@ nsresult Connection::databaseElementExists(
   // sample.test
   nsCString query("SELECT name FROM (SELECT * FROM ");
   nsDependentCSubstring element;
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t fb_dot_pos = 0;
+  int32_t ind = fb_mod_sqlite_find_dot(
+                    reinterpret_cast<const uint8_t*>(aElementName.BeginReading()),
+                    static_cast<uint64_t>(aElementName.Length()),
+                    &fb_dot_pos) != 0
+                    ? static_cast<int32_t>(fb_dot_pos)
+                    : kNotFound;
+#else
   int32_t ind = aElementName.FindChar('.');
+#endif
   if (ind == kNotFound) {
     element.Assign(aElementName);
   } else {
@@ -2255,8 +2293,15 @@ nsresult Connection::initializeClone(Connection* aClone, bool aReadOnly) {
     while (stmt && NS_SUCCEEDED(stmt->ExecuteStep(&hasResult)) && hasResult) {
       nsAutoCString name;
       rv = stmt->GetUTF8String(1, name);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (NS_SUCCEEDED(rv) &&
+          fb_mod_sqlite_schema_kind(reinterpret_cast<const uint8_t*>(name.get()),
+                                    static_cast<uint64_t>(name.Length())) ==
+              0) {
+#else
       if (NS_SUCCEEDED(rv) && !name.EqualsLiteral("main") &&
           !name.EqualsLiteral("temp")) {
+#endif
         nsCString path;
         rv = stmt->GetUTF8String(2, path);
         if (NS_SUCCEEDED(rv) && !path.IsEmpty()) {
@@ -2364,9 +2409,15 @@ nsresult Connection::initializeClone(Connection* aClone, bool aReadOnly) {
       // keyword. We need to add it back, or we'll recreate temporary entities
       // as persistent ones. `sqlite_temp_master` also holds `CREATE INDEX`
       // statements, but those don't need `TEMP` keywords.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_sqlite_needs_temp_kw(
+              reinterpret_cast<const uint8_t*>(query.get()),
+              static_cast<uint64_t>(query.Length())) != 0) {
+#else
       if (StringBeginsWith(query, "CREATE TABLE "_ns) ||
           StringBeginsWith(query, "CREATE TRIGGER "_ns) ||
           StringBeginsWith(query, "CREATE VIEW "_ns)) {
+#endif
         query.Replace(0, 6, "CREATE TEMP");
       }
 
