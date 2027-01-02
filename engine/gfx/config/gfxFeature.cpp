@@ -7,15 +7,30 @@
 #include "mozilla/Preferences.h"
 #include "mozilla/Sprintf.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace gfx {
 
 bool FeatureState::IsEnabled() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_feat_is_enabled(
+             IsInitialized() ? 1 : 0,
+             IsFeatureStatusSuccess(GetValue()) ? 1 : 0) != 0;
+#endif
   return IsInitialized() && IsFeatureStatusSuccess(GetValue());
 }
 
 FeatureStatus FeatureState::GetValue() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<FeatureStatus>(fb_gfx_feat_get_value(
+      IsInitialized() ? 1 : 0, int32_t(mRuntime.mStatus),
+      int32_t(mUser.mStatus), int32_t(mEnvironment.mStatus),
+      int32_t(mDefault.mStatus), int32_t(FeatureStatus::Unused),
+      int32_t(FeatureStatus::ForceEnabled)));
+#endif
   if (!IsInitialized()) {
     return FeatureStatus::Unused;
   }
@@ -126,6 +141,13 @@ void FeatureState::SetFailed(FeatureStatus aStatus, const char* aMessage,
 bool FeatureState::MaybeSetFailed(bool aEnable, FeatureStatus aStatus,
                                   const char* aMessage,
                                   const nsACString& aFailureId) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_feat_maybe_failed(aEnable ? 1 : 0)) {
+    SetFailed(aStatus, aMessage, aFailureId);
+    return false;
+  }
+  return true;
+#endif
   if (!aEnable) {
     SetFailed(aStatus, aMessage, aFailureId);
     return false;
@@ -140,11 +162,19 @@ bool FeatureState::MaybeSetFailed(FeatureStatus aStatus, const char* aMessage,
 }
 
 bool FeatureState::DisabledByDefault() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_feat_disabled_by_default(int32_t(mDefault.mStatus),
+                                         int32_t(FeatureStatus::Available)) != 0;
+#endif
   return mDefault.mStatus != FeatureStatus::Available;
 }
 
 bool FeatureState::IsForcedOnByUser() const {
   AssertInitialized();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_feat_is_forced_on(int32_t(mUser.mStatus),
+                                  int32_t(FeatureStatus::ForceEnabled)) != 0;
+#endif
   return mUser.mStatus == FeatureStatus::ForceEnabled;
 }
 

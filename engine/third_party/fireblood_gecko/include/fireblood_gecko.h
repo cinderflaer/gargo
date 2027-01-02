@@ -14439,6 +14439,47 @@ int32_t fb_gfx_brs_float_margin_isize(int32_t computed_isize,
 int32_t fb_gfx_subdoc_pointer_events(int32_t pe_none,
                                      int32_t in_obj_or_embed,
                                      int32_t is_synth_img);
+
+/* Milestone Wave 20 gfx/image zero-alloc Pure-Blood replacements (267..281) */
+int32_t fb_gfx_png_enc_is_hdr(uint32_t fmt);
+
+int32_t fb_gfx_png_enc_has_alpha(uint32_t fmt);
+
+int32_t fb_gfx_png_enc_is_valid(uint32_t fmt);
+
+uint32_t fb_gfx_png_enc_bpp(uint32_t fmt);
+
+uint32_t fb_gfx_gl_upload_data_offset(int32_t px, int32_t py,
+                                      int32_t stride, int32_t bpp);
+
+int32_t fb_gfx_gl_upload_bounds_ok(int32_t dst_w, int32_t dst_h,
+                                   int32_t src_w, int32_t src_h,
+                                   int32_t off_x, int32_t off_y);
+
+int32_t fb_gfx_gl_addr_alignment(uint64_t addr);
+
+float fb_gfx_color_tf_from_linear(int32_t tf_type,
+                                  float a, float b, float g, float k,
+                                  float ref_white, float linear);
+
+float fb_gfx_color_linear_from_tf(int32_t tf_type,
+                                  float a, float b, float g, float k,
+                                  float ref_white, float tf);
+
+int32_t fb_gfx_color_cie_xyz_from_xyy(float x, float y, float lum_y,
+                                      float* ox, float* oy, float* oz);
+
+int32_t fb_gfx_feat_get_value(int32_t init, int32_t rt, int32_t user,
+                              int32_t env, int32_t def_s,
+                              int32_t unused_s, int32_t force_s);
+
+int32_t fb_gfx_feat_is_enabled(int32_t init, int32_t status_ok);
+
+int32_t fb_gfx_feat_disabled_by_default(int32_t def_s, int32_t avail_s);
+
+int32_t fb_gfx_feat_is_forced_on(int32_t user_s, int32_t force_s);
+
+int32_t fb_gfx_feat_maybe_failed(int32_t ok);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,

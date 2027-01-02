@@ -13,6 +13,9 @@
 #include "mozilla/gfx/Logging.h"
 #include "mozilla/gfx/Tools.h"  // For BytesPerPixel
 #include "nsRegion.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -22,6 +25,10 @@ namespace gl {
 
 static unsigned int DataOffset(const IntPoint& aPoint, int32_t aStride,
                                SurfaceFormat aFormat) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gl_upload_data_offset(aPoint.x, aPoint.y, aStride,
+                                      int32_t(BytesPerPixel(aFormat)));
+#endif
   unsigned int data = aPoint.y * aStride;
   data += aPoint.x * BytesPerPixel(aFormat);
   return data;
@@ -29,6 +36,12 @@ static unsigned int DataOffset(const IntPoint& aPoint, int32_t aStride,
 
 static bool CheckUploadBounds(const IntSize& aDst, const IntSize& aSrc,
                               const IntPoint& aOffset) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool ok = fb_gfx_gl_upload_bounds_ok(aDst.width, aDst.height, aSrc.width,
+                                       aSrc.height, aOffset.x, aOffset.y) != 0;
+  MOZ_ASSERT(ok, "Upload bounds check failed");
+  return ok;
+#endif
   if (aOffset.x < 0 || aOffset.y < 0 || aOffset.x >= aSrc.width ||
       aOffset.y >= aSrc.height) {
     MOZ_ASSERT_UNREACHABLE("Offset outside source bounds");
@@ -43,6 +56,9 @@ static bool CheckUploadBounds(const IntSize& aDst, const IntSize& aSrc,
 }
 
 static GLint GetAddressAlignment(ptrdiff_t aAddress) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gl_addr_alignment(uint64_t(uintptr_t(aAddress)));
+#endif
   if (!(aAddress & 0x7)) {
     return 8;
   } else if (!(aAddress & 0x3)) {

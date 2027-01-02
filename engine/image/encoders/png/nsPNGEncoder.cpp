@@ -18,6 +18,9 @@
 using namespace mozilla;
 
 #include "mozilla/gfx/Swizzle.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 static LazyLogModule sPNGEncoderLog("PNGEncoder");
 
@@ -25,6 +28,9 @@ NS_IMPL_ISUPPORTS(nsPNGEncoder, imgIEncoder, nsIInputStream,
                   nsIAsyncInputStream)
 
 static bool IsHDRFormat(uint32_t aFormat) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_png_enc_is_hdr(aFormat) != 0;
+#endif
   return aFormat == imgIEncoder::INPUT_FORMAT_R10G10B10A2 ||
          aFormat == imgIEncoder::INPUT_FORMAT_RGBA_U10 ||
          aFormat == imgIEncoder::INPUT_FORMAT_RGBA_U12 ||
@@ -33,16 +39,25 @@ static bool IsHDRFormat(uint32_t aFormat) {
 }
 
 static bool HasAlpha(uint32_t aFormat) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_png_enc_has_alpha(aFormat) != 0;
+#endif
   return aFormat != imgIEncoder::INPUT_FORMAT_RGB;
 }
 
 static bool IsValidFormat(uint32_t aFormat) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_png_enc_is_valid(aFormat) != 0;
+#endif
   return aFormat == imgIEncoder::INPUT_FORMAT_RGB ||
          aFormat == imgIEncoder::INPUT_FORMAT_RGBA ||
          aFormat == imgIEncoder::INPUT_FORMAT_HOSTARGB || IsHDRFormat(aFormat);
 }
 
 static uint32_t BytesPerPixel(uint32_t aFormat) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_png_enc_bpp(aFormat);
+#endif
   if (aFormat == imgIEncoder::INPUT_FORMAT_RGB) {
     return 3;
   }

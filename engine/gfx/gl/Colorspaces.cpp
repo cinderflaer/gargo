@@ -9,10 +9,23 @@
 
 #include "nsDebug.h"
 #include "qcms.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::color {
 
 float TfFromLinear(const TransferFunctionDesc& desc, const float linear) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t kind = 0;
+  if (desc.tfType == TransferFunctionDescType::HLG) {
+    kind = 1;
+  } else if (desc.tfType == TransferFunctionDescType::PQ) {
+    kind = 2;
+  }
+  return fb_gfx_color_tf_from_linear(kind, desc.a, desc.b, desc.g, desc.k,
+                                     Rec2100ReferenceDisplayWhite, linear);
+#endif
   float sign = linear < 0.0f ? -1.0f : 1.0f;
   float l = std::abs(linear);
   float ret;
@@ -52,6 +65,16 @@ float TfFromLinear(const TransferFunctionDesc& desc, const float linear) {
 }
 
 float LinearFromTf(const TransferFunctionDesc& desc, const float tf) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t kind = 0;
+  if (desc.tfType == TransferFunctionDescType::HLG) {
+    kind = 1;
+  } else if (desc.tfType == TransferFunctionDescType::PQ) {
+    kind = 2;
+  }
+  return fb_gfx_color_linear_from_tf(kind, desc.a, desc.b, desc.g, desc.k,
+                                     Rec2100ReferenceDisplayWhite, tf);
+#endif
   float sign = tf < 0.0f ? -1.0f : 1.0f;
   float t = std::abs(tf);
   float ret;
@@ -134,6 +157,12 @@ mat4 YuvFromYcbcr(const YcbcrDesc& d) {
 }
 
 inline vec3 CIEXYZ_from_CIExyY(const vec2 xy, const float Y = 1) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  float ox = 0.0f, oy = 0.0f, oz = 0.0f;
+  if (fb_gfx_color_cie_xyz_from_xyy(xy.x(), xy.y(), Y, &ox, &oy, &oz)) {
+    return vec3(ox, oy, oz);
+  }
+#endif
   const auto xyz = vec3(xy, 1 - xy.x() - xy.y());
   const auto XYZ = xyz * (Y / xy.y());
   return XYZ;
