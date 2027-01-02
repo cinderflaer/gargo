@@ -159,9 +159,16 @@ bool gfxFontEntry::SetSkrifaFont(SkrifaFontRef* aSkrifaFont,
 
 bool gfxFontEntry::SetSkrifaFont(SkrifaFontRef* aSkrifaFont) {
   // If we lose a race to set the Skrifa font, just discard it.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gfnt2_set_skrifa_won_race(
+          mSkrifaFontFace.compareExchange(nullptr, aSkrifaFont) ? 1 : 0) != 0) {
+    return true;
+  }
+#else
   if (mSkrifaFontFace.compareExchange(nullptr, aSkrifaFont)) {
     return true;
   }
+#endif
   skrifa_font_delete(aSkrifaFont);
   return false;
 }
@@ -377,7 +384,12 @@ uint16_t gfxFontEntry::UnitsPerEm() {
 bool gfxFontEntry::HasSVGGlyph(uint32_t aGlyphId) {
   MOZ_ASSERT(mSVGInitialized,
              "SVG data has not yet been loaded. TryGetSVGData() first.");
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gfnt2_has_svg_glyph(
+             GetSVGGlyphs()->HasSVGGlyph(aGlyphId) ? 1 : 0) != 0;
+#else
   return GetSVGGlyphs()->HasSVGGlyph(aGlyphId);
+#endif
 }
 
 bool gfxFontEntry::GetSVGGlyphExtents(DrawTarget* aDrawTarget,
@@ -401,9 +413,16 @@ void gfxFontEntry::RenderSVGGlyph(gfxContext* aContext, uint32_t aGlyphId,
 }
 
 bool gfxFontEntry::TryGetSVGData(const gfxFont* aFont) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gfnt2_try_svg_data_disabled(
+          gfxPlatform::GetPlatform()->OpenTypeSVGEnabled() ? 1 : 0) != 0) {
+    return false;
+  }
+#else
   if (!gfxPlatform::GetPlatform()->OpenTypeSVGEnabled()) {
     return false;
   }
+#endif
 
   // We don't support SVG-in-OT glyphs in offscreen-canvas worker threads.
   if (!NS_IsMainThread()) {
@@ -1210,7 +1229,12 @@ gfxFloat gfxFontEntry::TrackingForCSSPx(gfxFloat aSize) const {
 bool gfxFontEntry::HasVariations() {
 #if MOZ_FONTATIONS
   if (const auto* skf = GetSkrifaFont()) {
+#  ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_gfnt2_has_variations_axes(
+               static_cast<uint32_t>(skrifa_font_axes_count(skf))) != 0;
+#  else
     return skrifa_font_axes_count(skf) > 0;
+#  endif
   }
 #endif
   return HasVariationsInternal();
@@ -1373,21 +1397,39 @@ bool gfxFontEntry::HasItalicVariation() {
   MOZ_ASSERT(!mIsUserFontContainer,
              "should not be called for user-font containers!");
   CheckForVariationAxes();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gfnt2_has_italic_variation(
+             static_cast<uint32_t>(mRangeFlags),
+             static_cast<uint32_t>(RangeFlags::eItalicVariation)) != 0;
+#else
   return bool(mRangeFlags & RangeFlags::eItalicVariation);
+#endif
 }
 
 bool gfxFontEntry::HasSlantVariation() {
   MOZ_ASSERT(!mIsUserFontContainer,
              "should not be called for user-font containers!");
   CheckForVariationAxes();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gfnt2_has_slant_variation(
+             static_cast<uint32_t>(mRangeFlags),
+             static_cast<uint32_t>(RangeFlags::eSlantVariation)) != 0;
+#else
   return bool(mRangeFlags & RangeFlags::eSlantVariation);
+#endif
 }
 
 bool gfxFontEntry::HasOpticalSize() {
   MOZ_ASSERT(!mIsUserFontContainer,
              "should not be called for user-font containers!");
   CheckForVariationAxes();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gfnt2_has_optical_size(
+             static_cast<uint32_t>(mRangeFlags),
+             static_cast<uint32_t>(RangeFlags::eOpticalSize)) != 0;
+#else
   return bool(mRangeFlags & RangeFlags::eOpticalSize);
+#endif
 }
 
 void gfxFontEntry::GetVariationsForStyle(nsTArray<gfxFontVariation>& aResult,
@@ -1807,7 +1849,11 @@ bool gfxFontFamily::ContainsFace(gfxFontEntry* aFontEntry) {
   uint32_t i, numFonts = mAvailableFonts.Length();
   for (i = 0; i < numFonts; i++) {
     if (mAvailableFonts[i] == aFontEntry) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_gfnt2_contains_face_match(1) != 0;
+#else
       return true;
+#endif
     }
     // userfonts contain the actual real font entry
     if (mAvailableFonts[i] && mAvailableFonts[i]->mIsUserFontContainer) {
@@ -2077,10 +2123,17 @@ static bool LookForLegacyFamilyName(const nsACString& aCanonicalName,
 
 bool gfxFontFamily::CheckForLegacyFamilyNames(gfxPlatformFontList* aFontList) {
   aFontList->mLock.AssertCurrentThreadIn();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gfnt2_legacy_names_skip(mCheckedForLegacyFamilyNames ? 1 : 0) !=
+      0) {
+    return false;
+  }
+#else
   if (mCheckedForLegacyFamilyNames) {
     // we already did this, so there's nothing more to add
     return false;
   }
+#endif
   mCheckedForLegacyFamilyNames = true;
   bool added = false;
   const uint32_t kNAME = TRUETYPE_TAG('n', 'a', 'm', 'e');

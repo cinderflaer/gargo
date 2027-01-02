@@ -479,7 +479,12 @@ static ShowScrollbar ShouldShowScrollbar(StyleOverflow aOverflow) {
 
 static bool IsSingleLineTextInput(const nsIFrame* aFrame) {
   const nsTextControlFrame* tcf = do_QueryFrame(aFrame);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_scrl2_single_line_input(
+             tcf ? 1 : 0, tcf ? (tcf->IsTextArea() ? 1 : 0) : 0) != 0;
+#else
   return tcf && !tcf->IsTextArea();
+#endif
 }
 
 struct MOZ_STACK_CLASS ScrollReflowInput {
@@ -1330,7 +1335,14 @@ nsMargin ScrollContainerFrame::ComputeStableScrollbarGutter(
 
 // Legacy, this sucks!
 static bool IsMarqueeScrollbox(const nsIFrame& aScrollFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_scrl2_is_marquee_scrollbox(
+             HTMLMarqueeElement::FromNodeOrNull(aScrollFrame.GetContent()) ? 1
+                                                                           : 0) !=
+         0;
+#else
   return HTMLMarqueeElement::FromNodeOrNull(aScrollFrame.GetContent());
+#endif
 }
 
 nscoord ScrollContainerFrame::IntrinsicISize(const IntrinsicSizeInput& aInput,
@@ -2391,6 +2403,13 @@ void ScrollContainerFrame::AsyncScrollCallback(ScrollContainerFrame* aInstance,
 }
 
 bool ScrollContainerFrame::SliderFrameInClickAndHold() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  nsSliderFrame* vSlider = GetSliderFrame(mVScrollbarBox);
+  const bool vActive = vSlider && vSlider->ClickAndHoldActive();
+  nsSliderFrame* hSlider = vActive ? nullptr : GetSliderFrame(mHScrollbarBox);
+  const bool hActive = hSlider && hSlider->ClickAndHoldActive();
+  return fb_gfx_scrl2_slider_click_hold(vActive ? 1 : 0, hActive ? 1 : 0) != 0;
+#else
   if (nsSliderFrame* sliderFrame = GetSliderFrame(mVScrollbarBox)) {
     if (sliderFrame->ClickAndHoldActive()) {
       return true;
@@ -2402,6 +2421,7 @@ bool ScrollContainerFrame::SliderFrameInClickAndHold() const {
   }
 
   return false;
+#endif
 }
 
 void ScrollContainerFrame::SetTransformingByAPZ(bool aTransforming) {
@@ -2470,7 +2490,11 @@ void ScrollContainerFrame::CompleteAsyncScroll(
 
 bool ScrollContainerFrame::HasBgAttachmentLocal() const {
   const nsStyleBackground* bg = StyleBackground();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_scrl2_has_bg_local(bg->HasLocalBackground() ? 1 : 0) != 0;
+#else
   return bg->HasLocalBackground();
+#endif
 }
 
 void ScrollContainerFrame::ScrollToInternal(
@@ -2733,9 +2757,16 @@ void ScrollContainerFrame::InvalidateScrollbars() const {
 }
 
 bool ScrollContainerFrame::IsAlwaysActive() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_scrl2_always_active_forced(
+          nsDisplayItem::ForceActiveLayers() ? 1 : 0) != 0) {
+    return true;
+  }
+#else
   if (nsDisplayItem::ForceActiveLayers()) {
     return true;
   }
+#endif
 
   // Unless this is the root scrollframe for a non-chrome document
   // which is the direct child of a chrome document, we default to not
@@ -2863,9 +2894,15 @@ void ScrollContainerFrame::ResetDisplayPortExpiryTimer() {
 }
 
 bool ScrollContainerFrame::AllowDisplayPortExpiration() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_scrl2_allow_dp_expire_skip(IsAlwaysActive() ? 1 : 0) != 0) {
+    return false;
+  }
+#else
   if (IsAlwaysActive()) {
     return false;
   }
+#endif
 
   if (mIsRoot && PresContext()->IsRoot()) {
     return false;
@@ -6546,9 +6583,16 @@ void ScrollContainerFrame::UpdateMinimumScaleSize(
 }
 
 static bool HasFixedPosChildPaintedWithoutFixedPosItem(nsIFrame* aViewport) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_scrl2_fixed_child_no_abs(
+          aViewport->IsAbsoluteContainer() ? 1 : 0) != 0) {
+    return false;
+  }
+#else
   if (!aViewport->IsAbsoluteContainer()) {
     return false;
   }
+#endif
   for (nsIFrame* child :
        aViewport->GetAbsoluteContainingBlock()->GetChildList()) {
     if (child->HasDisplayItems() &&
@@ -7709,9 +7753,15 @@ Maybe<ScrollState> ScrollContainerFrame::SaveState() {
 }
 
 static bool GetStateKey(nsIContent* aContent, nsACString& aKey) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_scrl2_get_state_key_no_content(aContent ? 1 : 0) != 0) {
+    return false;
+  }
+#else
   if (!aContent) {
     return false;
   }
+#endif
   nsContentUtils::GenerateStateKey(aContent, aContent->GetUncomposedDoc(),
                                    aKey);
   return !aKey.IsEmpty();
@@ -8261,7 +8311,12 @@ Maybe<SnapDestination> ScrollContainerFrame::GetSnapPointForResnap() {
 }
 
 bool ScrollContainerFrame::NeedsResnap() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_scrl2_needs_resnap(GetSnapPointForResnap().isSome() ? 1 : 0) !=
+         0;
+#else
   return GetSnapPointForResnap().isSome();
+#endif
 }
 
 void ScrollContainerFrame::SetLastSnapTargetIds(
@@ -8296,9 +8351,15 @@ bool ScrollContainerFrame::IsLastSnappedTarget(const nsIFrame* aFrame) const {
   MOZ_ASSERT(id != ScrollSnapTargetId::None,
              "This function is supposed to be called for contents");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_scrl2_last_snapped_no_ids(mLastSnapTargetIds ? 1 : 0) != 0) {
+    return false;
+  }
+#else
   if (!mLastSnapTargetIds) {
     return false;
   }
+#endif
 
   return mLastSnapTargetIds->mIdsOnX.Contains(id) ||
          mLastSnapTargetIds->mIdsOnY.Contains(id);
@@ -8408,9 +8469,16 @@ ScrollContainerFrame::GetScrollSnapAlignFor(const nsIFrame* aFrame) const {
 }
 
 bool ScrollContainerFrame::UseOverlayScrollbars() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_scrl2_overlay_scrollbars_skip(
+          PresContext()->UseOverlayScrollbars() ? 1 : 0) != 0) {
+    return false;
+  }
+#else
   if (!PresContext()->UseOverlayScrollbars()) {
     return false;
   }
+#endif
   return !mForceDisableOverlayScrollbars;
 }
 
@@ -8667,9 +8735,16 @@ bool ScrollContainerFrame::SmoothScrollVisual(
 }
 
 bool ScrollContainerFrame::IsSmoothScroll(dom::ScrollBehavior aBehavior) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_scrl2_smooth_scroll_instant(
+          aBehavior == dom::ScrollBehavior::Instant ? 1 : 0) != 0) {
+    return false;
+  }
+#else
   if (aBehavior == dom::ScrollBehavior::Instant) {
     return false;
   }
+#endif
 
   // The user smooth scrolling preference should be honored for any requested
   // smooth scrolls. A requested smooth scroll when smooth scrolling is

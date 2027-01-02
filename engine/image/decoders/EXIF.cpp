@@ -44,7 +44,12 @@ static const char* EXIFHeader = "Exif\0\0";
 static const uint32_t EXIFHeaderLength = 6;
 
 uint32_t EXIFParser::TIFFHeaderStart() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_exif2_tiff_header_start(mExpectExifIdCode ? 1 : 0,
+                                        EXIFHeaderLength);
+#else
   return mExpectExifIdCode ? EXIFHeaderLength : 0;
+#endif
 }
 
 struct ParsedEXIFData {
@@ -188,7 +193,12 @@ EXIFData EXIFParser::ParseEXIF(const uint8_t* aData, const uint32_t aLength,
 // Parse the EXIF header. (Section 4.7.2, Figure 30)
 /////////////////////////////////////////////////////////
 bool EXIFParser::ParseEXIFHeader() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_exif2_parse_exif_header(
+             MatchString(EXIFHeader, EXIFHeaderLength) ? 1 : 0) != 0;
+#else
   return MatchString(EXIFHeader, EXIFHeaderLength);
+#endif
 }
 
 /////////////////////////////////////////////////////////
@@ -445,9 +455,15 @@ bool EXIFParser::ParseOrientation(uint16_t aType, uint32_t aCount,
 }
 
 bool EXIFParser::Initialize(const uint8_t* aData, const uint32_t aLength) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_exif2_init_null_check(aData != nullptr ? 1 : 0) != 0) {
+    return false;
+  }
+#else
   if (aData == nullptr) {
     return false;
   }
+#endif
 
   // An APP1 segment larger than 64k violates the JPEG standard.
   if (aLength > 64 * 1024) {
@@ -481,9 +497,15 @@ void EXIFParser::JumpTo(const uint32_t aOffset) {
 }
 
 bool EXIFParser::MatchString(const char* aString, const uint32_t aLength) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_exif2_match_string_len_ok(mRemainingLength, aLength)) {
+    return false;
+  }
+#else
   if (mRemainingLength < aLength) {
     return false;
   }
+#endif
 
   for (uint32_t i = 0; i < aLength; ++i) {
     if (mCurrent[i] != aString[i]) {
@@ -496,9 +518,15 @@ bool EXIFParser::MatchString(const char* aString, const uint32_t aLength) {
 }
 
 bool EXIFParser::MatchUInt16(const uint16_t aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_exif2_match_u16_len_ok(mRemainingLength)) {
+    return false;
+  }
+#else
   if (mRemainingLength < 2) {
     return false;
   }
+#endif
 
   bool matched;
   switch (mByteOrder) {
@@ -521,9 +549,15 @@ bool EXIFParser::MatchUInt16(const uint16_t aValue) {
 }
 
 bool EXIFParser::ReadUInt16(uint16_t& aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_exif2_read_u16_len_ok(mRemainingLength)) {
+    return false;
+  }
+#else
   if (mRemainingLength < 2) {
     return false;
   }
+#endif
 
   bool matched = true;
   switch (mByteOrder) {
@@ -546,9 +580,15 @@ bool EXIFParser::ReadUInt16(uint16_t& aValue) {
 }
 
 bool EXIFParser::ReadUInt32(uint32_t& aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_exif2_read_u32_len_ok(mRemainingLength)) {
+    return false;
+  }
+#else
   if (mRemainingLength < 4) {
     return false;
   }
+#endif
 
   bool matched = true;
   switch (mByteOrder) {

@@ -618,14 +618,22 @@ uint32_t imgFrame::GetImageBytesPerRow() const {
   mMonitor.AssertCurrentThreadOwns();
 
   if (mRawSurface) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_imgf2_bytes_per_row(mImageSize.width, BytesPerPixel(mFormat));
+#else
     return mImageSize.width * BytesPerPixel(mFormat);
+#endif
   }
 
   return 0;
 }
 
 uint32_t imgFrame::GetImageDataLength() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_imgf2_image_data_len(GetImageBytesPerRow(), mImageSize.height);
+#else
   return GetImageBytesPerRow() * mImageSize.height;
+#endif
 }
 
 void imgFrame::FinalizeSurface() {
@@ -705,6 +713,25 @@ Atomic<bool, Relaxed> sFbSurfPrefRead{false};
 constexpr size_t kFbSurfMinBytes = 32 * 1024;
 
 bool SurfaceFormatToFb(gfx::SurfaceFormat aFormat, uint32_t* aOutFbFmt) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isBgra =
+      aFormat == gfx::SurfaceFormat::B8G8R8A8 ||
+      aFormat == gfx::SurfaceFormat::B8G8R8X8;
+  const bool isRgba =
+      !isBgra && (aFormat == gfx::SurfaceFormat::R8G8B8A8 ||
+                  aFormat == gfx::SurfaceFormat::R8G8B8X8);
+  const int32_t fmt =
+      fb_gfx_imgf2_surface_fmt_to_fb(isBgra ? 1 : 0, isRgba ? 1 : 0);
+  if (fmt == 1) {
+    *aOutFbFmt = FB_FMT_BGRA8;
+    return true;
+  }
+  if (fmt == 2) {
+    *aOutFbFmt = FB_FMT_RGBA8;
+    return true;
+  }
+  return false;
+#else
   if (aFormat == gfx::SurfaceFormat::B8G8R8A8 ||
       aFormat == gfx::SurfaceFormat::B8G8R8X8) {
     *aOutFbFmt = FB_FMT_BGRA8;
@@ -716,6 +743,7 @@ bool SurfaceFormatToFb(gfx::SurfaceFormat aFormat, uint32_t* aOutFbFmt) {
     return true;
   }
   return false;
+#endif
 }
 }  // namespace
 
@@ -874,12 +902,20 @@ void imgFrame::TryCompressOffThread() {
 
 bool imgFrame::IsAborted() const {
   MonitorAutoLock lock(mMonitor);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_imgf2_is_aborted(mAborted ? 1 : 0) != 0;
+#else
   return mAborted;
+#endif
 }
 
 bool imgFrame::IsFinished() const {
   MonitorAutoLock lock(mMonitor);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_imgf2_is_finished(mFinished ? 1 : 0) != 0;
+#else
   return mFinished;
+#endif
 }
 
 void imgFrame::WaitUntilFinished() const {
@@ -898,7 +934,12 @@ void imgFrame::WaitUntilFinished() const {
 
 bool imgFrame::AreAllPixelsWritten() const {
   mMonitor.AssertCurrentThreadOwns();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_imgf2_all_pixels_written(
+             mDecoded.IsEqualInterior(GetRect()) ? 1 : 0) != 0;
+#else
   return mDecoded.IsEqualInterior(GetRect());
+#endif
 }
 
 void imgFrame::AddSizeOfExcludingThis(MallocSizeOf aMallocSizeOf,

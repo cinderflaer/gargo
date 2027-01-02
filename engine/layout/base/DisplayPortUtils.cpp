@@ -376,9 +376,16 @@ static bool GetWasDisplayPortPainted(nsIContent* aContent) {
   DisplayPortPropertyData* rectData = nullptr;
   DisplayPortMarginsPropertyData* marginsData = nullptr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_dpru2_was_dp_painted_gate(
+          GetDisplayPortData(aContent, &rectData, &marginsData) ? 1 : 0) != 0) {
+    return false;
+  }
+#else
   if (!GetDisplayPortData(aContent, &rectData, &marginsData)) {
     return false;
   }
+#endif
 
   return rectData ? rectData->mPainted : marginsData->mPainted;
 }
@@ -387,11 +394,20 @@ bool DisplayPortUtils::IsMissingDisplayPortBaseRect(nsIContent* aContent) {
   DisplayPortPropertyData* rectData = nullptr;
   DisplayPortMarginsPropertyData* marginsData = nullptr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool gotData = GetDisplayPortData(aContent, &rectData, &marginsData);
+  const bool hasMargins = gotData && marginsData != nullptr;
+  const bool hasBase =
+      hasMargins && aContent->GetProperty(nsGkAtoms::DisplayPortBase) != nullptr;
+  return fb_gfx_dpru2_missing_base_rect(gotData ? 1 : 0, hasMargins ? 1 : 0,
+                                        hasBase ? 1 : 0) != 0;
+#else
   if (GetDisplayPortData(aContent, &rectData, &marginsData) && marginsData) {
     return !aContent->GetProperty(nsGkAtoms::DisplayPortBase);
   }
 
   return false;
+#endif
 }
 
 static void TranslateFromScrollPortToScrollContainerFrame(nsIContent* aContent,
@@ -476,13 +492,24 @@ bool DisplayPortUtils::GetDisplayPort(nsIContent* aContent, nsRect* aResult,
 }
 
 bool DisplayPortUtils::HasDisplayPort(nsIContent* aContent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_dpru2_has_dp(GetDisplayPort(aContent, nullptr) ? 1 : 0) != 0;
+#else
   return GetDisplayPort(aContent, nullptr);
+#endif
 }
 
 bool DisplayPortUtils::HasPaintedDisplayPort(nsIContent* aContent) {
   DisplayPortPropertyData* rectData = nullptr;
   DisplayPortMarginsPropertyData* marginsData = nullptr;
   GetDisplayPortData(aContent, &rectData, &marginsData);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_dpru2_has_painted_dp(
+             rectData ? 1 : 0,
+             rectData ? (rectData->mPainted ? 1 : 0) : 0,
+             marginsData ? 1 : 0,
+             marginsData ? (marginsData->mPainted ? 1 : 0) : 0) != 0;
+#else
   if (rectData) {
     return rectData->mPainted;
   }
@@ -490,6 +517,7 @@ bool DisplayPortUtils::HasPaintedDisplayPort(nsIContent* aContent) {
     return marginsData->mPainted;
   }
   return false;
+#endif
 }
 
 void DisplayPortUtils::MarkDisplayPortAsPainted(nsIContent* aContent) {
@@ -508,11 +536,30 @@ void DisplayPortUtils::MarkDisplayPortAsPainted(nsIContent* aContent) {
 }
 
 bool DisplayPortUtils::HasNonMinimalDisplayPort(nsIContent* aContent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasMin =
+      aContent->GetProperty(nsGkAtoms::MinimalDisplayPort) != nullptr;
+  return fb_gfx_dpru2_has_non_min_dp(
+             hasMin ? 1 : 0, hasMin ? 0 : (HasDisplayPort(aContent) ? 1 : 0)) !=
+         0;
+#else
   return !aContent->GetProperty(nsGkAtoms::MinimalDisplayPort) &&
          HasDisplayPort(aContent);
+#endif
 }
 
 bool DisplayPortUtils::HasNonMinimalNonZeroDisplayPort(nsIContent* aContent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasMin =
+      aContent->GetProperty(nsGkAtoms::MinimalDisplayPort) != nullptr;
+  DisplayPortPropertyData* rectData = nullptr;
+  DisplayPortMarginsPropertyData* marginsData = nullptr;
+  const bool gotData =
+      !hasMin && GetDisplayPortData(aContent, &rectData, &marginsData);
+  if (fb_gfx_dpru2_has_non_min_nz_early(hasMin ? 1 : 0, gotData ? 1 : 0) != 0) {
+    return false;
+  }
+#else
   if (aContent->GetProperty(nsGkAtoms::MinimalDisplayPort)) {
     return false;
   }
@@ -522,6 +569,7 @@ bool DisplayPortUtils::HasNonMinimalNonZeroDisplayPort(nsIContent* aContent) {
   if (!GetDisplayPortData(aContent, &rectData, &marginsData)) {
     return false;
   }
+#endif
 
   if (!marginsData) {
     // We have a display port, so if we don't have margin data we must have rect
@@ -796,8 +844,17 @@ void DisplayPortUtils::SetMinimalDisplayPortDuringPainting(
 bool DisplayPortUtils::ViewportHasDisplayPort(nsPresContext* aPresContext) {
   nsIFrame* rootScrollContainerFrame =
       aPresContext->PresShell()->GetRootScrollContainerFrame();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_dpru2_viewport_has_dp(
+             rootScrollContainerFrame ? 1 : 0,
+             rootScrollContainerFrame
+                 ? (HasDisplayPort(rootScrollContainerFrame->GetContent()) ? 1
+                                                                           : 0)
+                 : 0) != 0;
+#else
   return rootScrollContainerFrame &&
          HasDisplayPort(rootScrollContainerFrame->GetContent());
+#endif
 }
 
 bool DisplayPortUtils::IsFixedPosFrameInDisplayPort(const nsIFrame* aFrame) {
@@ -1065,9 +1122,15 @@ nsRect DisplayPortUtils::GetDisplayportBase(nsIFrame* aFrame) {
 bool DisplayPortUtils::WillUseEmptyDisplayPortMargins(nsIContent* aContent) {
   MOZ_ASSERT(HasDisplayPort(aContent));
   nsIFrame* frame = aContent->GetPrimaryFrame();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_dpru2_empty_dp_margins_no_frame(frame ? 1 : 0) != 0) {
+    return false;
+  }
+#else
   if (!frame) {
     return false;
   }
+#endif
 
   // Note these conditions should be in sync with the conditions where we use
   // empty margins to calculate display port in GetDisplayPortImpl

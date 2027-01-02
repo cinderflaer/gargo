@@ -101,16 +101,30 @@ static nsSize GetDeviceSize(const Document& aDocument) {
 }
 
 bool Gecko_MediaFeatures_IsResourceDocument(const Document* aDocument) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_mfea2_is_resource_doc(aDocument->IsResourceDoc() ? 1 : 0) != 0;
+#else
   return aDocument->IsResourceDoc();
+#endif
 }
 
 bool Gecko_MediaFeatures_InAndroidPipMode(const Document* aDocument) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_mfea2_in_android_pip(aDocument->InAndroidPipMode() ? 1 : 0) !=
+         0;
+#else
   return aDocument->InAndroidPipMode();
+#endif
 }
 
 bool Gecko_MediaFeatures_UseOverlayScrollbars(const Document* aDocument) {
   nsPresContext* pc = aDocument->GetPresContext();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_mfea2_use_overlay_scrollbars(
+             pc ? 1 : 0, pc ? (pc->UseOverlayScrollbars() ? 1 : 0) : 0) != 0;
+#else
   return pc && pc->UseOverlayScrollbars();
+#endif
 }
 
 static nsDeviceContext* GetDeviceContextFor(const Document* aDocument) {
@@ -169,10 +183,17 @@ StyleColorGamut Gecko_MediaFeatures_ColorGamut(const Document* aDocument) {
 }
 
 int32_t Gecko_MediaFeatures_GetColorDepth(const Document* aDocument) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_mfea2_color_depth_mono_zero(
+          Gecko_MediaFeatures_GetMonochromeBitsPerPixel(aDocument)) != 0) {
+    return 0;
+  }
+#else
   if (Gecko_MediaFeatures_GetMonochromeBitsPerPixel(aDocument) != 0) {
     // If we're a monochrome device, then the color depth is zero.
     return 0;
   }
+#endif
 
   // Use depth of 24 when resisting fingerprinting, or when we're not being
   // rendered.
@@ -281,10 +302,20 @@ bool Gecko_MediaFeatures_MatchesPlatform(StylePlatform aPlatform) {
 }
 
 bool Gecko_MediaFeatures_PrefersReducedMotion(const Document* aDocument) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_mfea2_reduced_motion_rfp(
+          aDocument->ShouldResistFingerprinting(
+              RFPTarget::CSSPrefersReducedMotion)
+              ? 1
+              : 0) != 0) {
+    return false;
+  }
+#else
   if (aDocument->ShouldResistFingerprinting(
           RFPTarget::CSSPrefersReducedMotion)) {
     return false;
   }
+#endif
 
   // Check for DevTools override first
   if (dom::BrowsingContext* bc = aDocument->GetBrowsingContext()) {
@@ -303,12 +334,22 @@ bool Gecko_MediaFeatures_PrefersReducedMotion(const Document* aDocument) {
 }
 
 bool Gecko_MediaFeatures_PrefersReducedTransparency(const Document* aDocument) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool rfp = aDocument->ShouldResistFingerprinting(
+      RFPTarget::CSSPrefersReducedTransparency);
+  const int32_t laf =
+      rfp ? 0
+          : LookAndFeel::GetInt(LookAndFeel::IntID::PrefersReducedTransparency,
+                                0);
+  return fb_gfx_mfea2_reduced_transparency(rfp ? 1 : 0, laf) != 0;
+#else
   if (aDocument->ShouldResistFingerprinting(
           RFPTarget::CSSPrefersReducedTransparency)) {
     return false;
   }
   return LookAndFeel::GetInt(LookAndFeel::IntID::PrefersReducedTransparency,
                              0) == 1;
+#endif
 }
 
 StylePrefersColorScheme Gecko_MediaFeatures_PrefersColorScheme(
@@ -321,7 +362,13 @@ StylePrefersColorScheme Gecko_MediaFeatures_PrefersColorScheme(
 
 bool Gecko_MediaFeatures_MacRTL(const Document* aDocument) {
   auto* widget = nsContentUtils::WidgetForDocument(aDocument);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_mfea2_mac_rtl(
+             widget ? 1 : 0,
+             widget ? (widget->IsMacTitlebarDirectionRTL() ? 1 : 0) : 0) != 0;
+#else
   return widget && widget->IsMacTitlebarDirectionRTL();
+#endif
 }
 
 // Neither Linux, Windows, nor Mac have a way to indicate that low contrast is
@@ -380,10 +427,18 @@ StylePrefersContrast Gecko_MediaFeatures_PrefersContrast(
 }
 
 bool Gecko_MediaFeatures_InvertedColors(const Document* aDocument) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool rfp =
+      aDocument->ShouldResistFingerprinting(RFPTarget::CSSInvertedColors);
+  const int32_t laf =
+      rfp ? 0 : LookAndFeel::GetInt(LookAndFeel::IntID::InvertedColors, 0);
+  return fb_gfx_mfea2_inverted_colors(rfp ? 1 : 0, laf) != 0;
+#else
   if (aDocument->ShouldResistFingerprinting(RFPTarget::CSSInvertedColors)) {
     return false;
   }
   return LookAndFeel::GetInt(LookAndFeel::IntID::InvertedColors, 0) == 1;
+#endif
 }
 
 StyleScripting Gecko_MediaFeatures_Scripting(const Document* aDocument) {
