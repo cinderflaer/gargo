@@ -219,6 +219,8 @@ static void SuspectUsingNurseryPurpleBuffer(
              0u);
   if (fb_xpcom_cc_nursery_full(gNurseryPurpleBufferEntryCount,
                                fb_xpcom_cc_nursery_cap()) != 0u) {
+    MOZ_ASSERT(fb_xpcom_cc2_nursery_has_room(gNurseryPurpleBufferEntryCount,
+                                             fb_xpcom_cc_nursery_cap()) == 0u);
     ClearNurseryPurpleBuffer();
   }
 
@@ -308,8 +310,13 @@ struct nsCycleCollectorParams {
   int32_t mLogShutdownSkip = 0;
 
   nsCycleCollectorParams()
+#ifdef MOZ_FIREBLOOD_GECKO
+      : mLogAll(fb_xpcom_cc2_is_env_set(PR_GetEnv("MOZ_CC_LOG_ALL") ? 1u : 0u) != 0u),
+        mLogShutdown(fb_xpcom_cc2_is_env_set(PR_GetEnv("MOZ_CC_LOG_SHUTDOWN") ? 1u : 0u) != 0u),
+#else
       : mLogAll(PR_GetEnv("MOZ_CC_LOG_ALL") != nullptr),
         mLogShutdown(PR_GetEnv("MOZ_CC_LOG_SHUTDOWN") != nullptr),
+#endif
         mAllTracesAll(false),
         mAllTracesShutdown(false),
         mLogGC(!PR_GetEnv("MOZ_CC_DISABLE_GC_LOG")),
@@ -319,7 +326,11 @@ struct nsCycleCollectorParams {
       nsDependentCString lssString(lssEnv);
       nsresult rv;
       int32_t lss = lssString.ToInteger(&rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_cc2_lss_valid(static_cast<uint32_t>(rv), lss) != 0u) {
+#else
       if (NS_SUCCEEDED(rv) && lss >= 0) {
+#endif
         mLogShutdownSkip = lss;
       }
     }
@@ -336,7 +347,12 @@ struct nsCycleCollectorParams {
 
     const char* logProcessEnv = PR_GetEnv("MOZ_CC_LOG_PROCESS");
     bool processLogging = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (logProcessEnv &&
+        fb_xpcom_cc2_is_log_all_proc(strcmp(logProcessEnv, "all")) != 0u) {
+#else
     if (logProcessEnv && !!strcmp(logProcessEnv, "all")) {
+#endif
       switch (XRE_GetProcessType()) {
         case GeckoProcessType_Default:
           processLogging = !strcmp(logProcessEnv, "main");
@@ -349,7 +365,13 @@ struct nsCycleCollectorParams {
           break;
       }
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    mLogThisThread =
+        fb_xpcom_cc2_log_this_thread(threadLogging ? 1u : 0u,
+                                     processLogging ? 1u : 0u) != 0u;
+#else
     mLogThisThread = threadLogging && processLogging;
+#endif
 
     const char* allTracesEnv = PR_GetEnv("MOZ_CC_ALL_TRACES");
     if (allTracesEnv) {
@@ -366,11 +388,31 @@ struct nsCycleCollectorParams {
   // For the first shutdown CC, we'll pass in 1.
   bool LogThisCC(int32_t aShutdownCount) {
 #ifdef DEBUG
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cc2_need_win_log_skip(
+            mLogWindowOnly ? 1u : 0u,
+            NS_IsMainThread() ? 1u : 0u,
+            NS_IsMainThread()
+                ? static_cast<uint32_t>(
+                      nsContentUtils::GetCurrentInnerOrOuterWindowCount())
+                : 1u) != 0u) {
+      return false;
+    }
+#else
     if (mLogWindowOnly && NS_IsMainThread() &&
         nsContentUtils::GetCurrentInnerOrOuterWindowCount() == 0) {
       return false;
     }
 #endif
+#endif
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_xpcom_cc2_log_this_cc(
+               mLogAll ? 1u : 0u,
+               mLogThisThread ? 1u : 0u,
+               aShutdownCount,
+               mLogShutdown ? 1u : 0u,
+               mLogShutdownSkip) != 0u;
+#else
     if (mLogAll) {
       return mLogThisThread;
     }
@@ -381,10 +423,18 @@ struct nsCycleCollectorParams {
       return false;
     }
     return mLogThisThread;
+#endif
   }
 
   bool AllTracesThisCC(bool aIsShutdown) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_xpcom_cc2_all_traces(
+               mAllTracesAll ? 1u : 0u,
+               aIsShutdown ? 1u : 0u,
+               mAllTracesShutdown ? 1u : 0u) != 0u;
+#else
     return mAllTracesAll || (aIsShutdown && mAllTracesShutdown);
+#endif
   }
 
   bool LogThisGC() const { return mLogGC; }
@@ -398,7 +448,11 @@ class TimeLog {
   void Checkpoint(const char* aEvent) {
     TimeStamp now = TimeStamp::Now();
     double dur = (now - mLastCheckpoint).ToMilliseconds();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cc2_is_slow_checkpoint(dur) != 0u) {
+#else
     if (dur >= 0.5) {
+#endif
       printf("cc: %s took %.1fms\n", aEvent, dur);
     }
     mLastCheckpoint = now;

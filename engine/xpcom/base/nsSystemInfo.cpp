@@ -1322,6 +1322,16 @@ nsresult CollectProcessInfo(ProcessInfo& info) {
         // core). We don't want to end the loop now, though, because
         // we also want to track all the bits we're seeing, in case
         // subsequent masks have new bits as well.
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_xpcom_si2_is_new_core(mask, m) != 0u) {
+          unknown_core = true;
+        }
+        mask = fb_xpcom_si2_merge_mask(mask, m);
+      }
+      if (unknown_core) {
+        cores = fb_xpcom_si2_inc_cores(cores);
+      }
+#else
         if ((mask & m) != m) {
           unknown_core = true;
         }
@@ -1330,6 +1340,7 @@ nsresult CollectProcessInfo(ProcessInfo& info) {
       if (unknown_core) {
         cores++;
       }
+#endif
     }
     return cores;
   }();
@@ -1359,6 +1370,12 @@ nsresult CollectProcessInfo(ProcessInfo& info) {
     info.cpuECount = 0;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  info.cpuSpeed = fb_xpcom_si2_valid_speed(cpuSpeed);
+  if (fb_xpcom_si2_has_nonneg_i32(cpuSpeed) != 0u && XRE_IsParentProcess()) {
+    glean::system_cpu::speed.Set(cpuSpeed);
+  }
+#else
   if (cpuSpeed >= 0) {
     info.cpuSpeed = cpuSpeed;
     if (XRE_IsParentProcess()) {
@@ -1367,6 +1384,7 @@ nsresult CollectProcessInfo(ProcessInfo& info) {
   } else {
     info.cpuSpeed = 0;
   }
+#endif
   if (!cpuVendor.IsEmpty()) {
     info.cpuVendor = cpuVendor;
     if (XRE_IsParentProcess()) {
@@ -1480,6 +1498,20 @@ static int LibStdCxxVersionCallback(struct dl_phdr_info* aInfo, size_t aSize,
         }
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_si2_elf_dyn_valid(static_cast<uint64_t>(verdef_ptr),
+                                     static_cast<uint64_t>(verdefnum),
+                                     static_cast<uint64_t>(strtab_ptr)) == 0u) {
+        return 0;
+      }
+
+      const ElfW(Verdef)* verdef = reinterpret_cast<const ElfW(Verdef)*>(
+          fb_xpcom_si2_resolve_elf_addr(static_cast<uint64_t>(verdef_ptr),
+                                        static_cast<uint64_t>(aInfo->dlpi_addr)));
+      const char* strtab = reinterpret_cast<const char*>(
+          fb_xpcom_si2_resolve_elf_addr(static_cast<uint64_t>(strtab_ptr),
+                                        static_cast<uint64_t>(aInfo->dlpi_addr)));
+#else
       if (!verdef_ptr || !verdefnum || !strtab_ptr) {
         return 0;
       }
@@ -1490,10 +1522,15 @@ static int LibStdCxxVersionCallback(struct dl_phdr_info* aInfo, size_t aSize,
       const char* strtab = reinterpret_cast<const char*>(
           strtab_ptr < aInfo->dlpi_addr ? aInfo->dlpi_addr + strtab_ptr
                                         : strtab_ptr);
+#endif
 
       const char* highestVersion = nullptr;
       for (size_t j = 0; j < verdefnum; ++j) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_xpcom_si2_has_verdef_cnt(static_cast<uint16_t>(verdef->vd_cnt)) != 0u) {
+#else
         if (verdef->vd_cnt > 0) {
+#endif
           const auto* verdaux = reinterpret_cast<const ElfW(Verdaux)*>(
               reinterpret_cast<const char*>(verdef) + verdef->vd_aux);
           const char* verName = strtab + verdaux->vda_name;
@@ -1501,9 +1538,17 @@ static int LibStdCxxVersionCallback(struct dl_phdr_info* aInfo, size_t aSize,
 #ifdef MOZ_FIREBLOOD_GECKO
           if (fb_xpcom_sysinfo_is_glibcxx_prefix(
                   reinterpret_cast<const uint8_t*>(verName), strlen(verName))) {
+            int cmpVer = highestVersion
+                             ? CompareGlibcxxVersions(
+                                   verName + kGlibcxxPrefixLen,
+                                   highestVersion + kGlibcxxPrefixLen)
+                             : 0;
+            if (fb_xpcom_si2_is_better_ver(highestVersion ? 1u : 0u, cmpVer) != 0u) {
+              highestVersion = verName;
+            }
+          }
 #else
           if (strncmp(verName, kGlibcxxPrefix, kGlibcxxPrefixLen) == 0) {
-#endif
             if (!highestVersion ||
                 CompareGlibcxxVersions(verName + kGlibcxxPrefixLen,
                                        highestVersion + kGlibcxxPrefixLen) >
@@ -1511,6 +1556,7 @@ static int LibStdCxxVersionCallback(struct dl_phdr_info* aInfo, size_t aSize,
               highestVersion = verName;
             }
           }
+#endif
         }
 
         if (verdef->vd_next == 0) {

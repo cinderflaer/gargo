@@ -208,15 +208,29 @@ nsHtml5TreeOpExecutor::nsHtml5TreeOpExecutor()
       mAlreadyComplainedAboutDeepTree(false) {}
 
 nsHtml5TreeOpExecutor::~nsHtml5TreeOpExecutor() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_toe_has_bg_list_node(gBackgroundFlushList ? 1u : 0u,
+                                    isInList() ? 1u : 0u) != 0u) {
+#else
   if (gBackgroundFlushList && isInList()) {
+#endif
     ClearOpQueue();
     removeFrom(*gBackgroundFlushList);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_toe_should_cancel_bg_runner(
+            gBackgroundFlushList->isEmpty() ? 1u : 0u,
+            gBackgroundFlushRunner ? 1u : 0u) != 0u) {
+      gBackgroundFlushRunner->Cancel();
+      gBackgroundFlushRunner = nullptr;
+    }
+#else
     if (gBackgroundFlushList->isEmpty()) {
       if (gBackgroundFlushRunner) {
         gBackgroundFlushRunner->Cancel();
         gBackgroundFlushRunner = nullptr;
       }
     }
+#endif
   }
   MOZ_ASSERT(NS_FAILED(mBroken) || mOpQueue.IsEmpty(),
              "Somehow there's stuff in the op queue.");
@@ -233,7 +247,14 @@ NS_IMETHODIMP
 nsHtml5TreeOpExecutor::WillBuildModel() {
   WillBuildModelImpl();
   GetDocument()->BeginLoad();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_toe_need_state_err(
+          mDocShell ? 1u : 0u,
+          (mDocShell && GetDocument()->GetWindow()) ? 1u : 0u,
+          IsExternalViewSource() ? 1u : 0u) != 0u) {
+#else
   if (mDocShell && !GetDocument()->GetWindow() && !IsExternalViewSource()) {
+#endif
     // Not loading as data but script global object not ready
     return MarkAsBroken(NS_ERROR_DOM_INVALID_STATE_ERR);
   }
@@ -252,7 +273,13 @@ nsHtml5TreeOpExecutor::DidBuildModel(bool aTerminated) {
 
   RefPtr<nsHtml5TreeOpExecutor> pin(this);
   auto queueClearer = MakeScopeExit([&] {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_toe_should_clear_ops(
+            aTerminated ? 1u : 0u,
+            static_cast<uint32_t>(mFlushState)) != 0u) {
+#else
     if (aTerminated && (mFlushState == eNotFlushing)) {
+#endif
       ClearOpQueue();  // clear in order to be able to assert in destructor
     }
   });
@@ -260,7 +287,14 @@ nsHtml5TreeOpExecutor::DidBuildModel(bool aTerminated) {
   // This comes from nsXMLContentSink and the old (now removed)
   // nsHTMLContentSink. If this parser has been marked as broken, treat the end
   // of parse as forced termination.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool terminated =
+      fb_xpcom_toe_is_broken_or_term(
+          aTerminated ? 1u : 0u,
+          static_cast<uint32_t>(IsBroken())) != 0u;
+#else
   const bool terminated = aTerminated || NS_FAILED(IsBroken());
+#endif
   DidBuildModelImpl(terminated);
 
   bool destroying = true;
@@ -271,7 +305,13 @@ nsHtml5TreeOpExecutor::DidBuildModel(bool aTerminated) {
   if (!destroying) {
     mDocument->OnParsingCompleted();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_toe_should_start_layout(
+            destroying ? 1u : 0u,
+            mLayoutStarted ? 1u : 0u) != 0u) {
+#else
     if (!mLayoutStarted) {
+#endif
       // We never saw the body, and layout never got started. Force
       // layout *now*, to get an initial reflow.
 
@@ -472,7 +512,13 @@ void nsHtml5TreeOpExecutor::InitialTranslationCompleted() {
 }
 
 void nsHtml5TreeOpExecutor::FlushPendingNotifications(FlushType aType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_toe_is_init_flush(
+          static_cast<uint32_t>(aType),
+          static_cast<uint32_t>(FlushType::EnsurePresShellInitAndFrames)) != 0u) {
+#else
   if (aType >= FlushType::EnsurePresShellInitAndFrames) {
+#endif
     // Bug 577508 / 253951
     nsContentSink::StartLayout(true);
   }
@@ -491,7 +537,12 @@ nsresult nsHtml5TreeOpExecutor::MarkAsBroken(nsresult aReason) {
   // We are under memory pressure, but let's hope the following allocation
   // works out so that we get to terminate and clean up the parser from
   // a safer point.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_toe_can_dispatch_term(mParser ? 1u : 0u,
+                                     mDocument ? 1u : 0u) != 0u) {
+#else
   if (mParser && mDocument) {  // can mParser ever be null here?
+#endif
     nsCOMPtr<nsIRunnable> terminator = NewRunnableMethod(
         "nsHtml5Parser::Terminate", GetParser(), &nsHtml5Parser::Terminate);
     if (NS_FAILED(mDocument->Dispatch(terminator.forget()))) {
@@ -521,7 +572,13 @@ void nsHtml5TreeOpExecutor::ContinueInterruptedParsingAsync() {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_toe_need_bg_flush(
+          mDocument ? 1u : 0u,
+          (mDocument && mDocument->IsInBackgroundWindow()) ? 1u : 0u) == 0u) {
+#else
   if (mDocument && !mDocument->IsInBackgroundWindow()) {
+#endif
     nsCOMPtr<nsIRunnable> flusher = new nsHtml5ExecutorReflusher(this);
     if (NS_FAILED(mDocument->Dispatch(flusher.forget()))) {
       NS_WARNING("failed to dispatch executor flush event");

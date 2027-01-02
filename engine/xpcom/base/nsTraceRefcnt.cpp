@@ -291,8 +291,15 @@ class BloatEntry {
   void Dtor() { mStats.mDestroys++; }
 
   void Total(BloatEntry* aTotal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    aTotal->mStats.mCreates =
+        fb_xpcom_tr2_add_stat_count(aTotal->mStats.mCreates, mStats.mCreates);
+    aTotal->mStats.mDestroys =
+        fb_xpcom_tr2_add_stat_count(aTotal->mStats.mDestroys, mStats.mDestroys);
+#else
     aTotal->mStats.mCreates += mStats.mCreates;
     aTotal->mStats.mDestroys += mStats.mDestroys;
+#endif
     aTotal->mClassSize +=
         mClassSize * mStats.mCreates;  // adjust for average in DumpTotal
     aTotal->mTotalLeaked += mClassSize * mStats.NumLeaked();
@@ -306,7 +313,13 @@ class BloatEntry {
   bool PrintDumpHeader(FILE* aOut, const char* aMsg) {
     fprintf(aOut, "\n== BloatView: %s, %s process %d\n", aMsg,
             XRE_GetProcessTypeString(), getpid());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_tr2_skip_dump_header(
+            gLogLeaksOnly ? 1u : 0u,
+            mStats.HaveLeaks() ? 1u : 0u) != 0u) {
+#else
     if (gLogLeaksOnly && !mStats.HaveLeaks()) {
+#endif
       return false;
     }
 
@@ -323,6 +336,27 @@ class BloatEntry {
   }
 
   void Dump(int aIndex, FILE* aOut) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_tr2_skip_dump_header(
+            gLogLeaksOnly ? 1u : 0u,
+            mStats.HaveLeaks() ? 1u : 0u) != 0u) {
+      return;
+    }
+
+    if (fb_xpcom_tr2_should_dump_entry(
+            mStats.HaveLeaks() ? 1u : 0u,
+            mStats.mCreates) != 0u) {
+      fprintf(aOut,
+              "%4d |%-38.38s| %8d %8" PRId64 "|%8" PRIu64 " %8" PRId64 "|\n",
+              aIndex + 1, mClassName, GetClassSize(),
+              fb_xpcom_tr2_total_leaked_bytes(
+                  nsCRT::strcmp(mClassName, "TOTAL") == 0 ? 1u : 0u,
+                  mTotalLeaked,
+                  mStats.NumLeaked(),
+                  GetClassSize()),
+              mStats.mCreates, mStats.NumLeaked());
+    }
+#else
     if (gLogLeaksOnly && !mStats.HaveLeaks()) {
       return;
     }
@@ -336,6 +370,7 @@ class BloatEntry {
                   : mTotalLeaked,
               mStats.mCreates, mStats.NumLeaked());
     }
+#endif
   }
 
  protected:
@@ -358,7 +393,11 @@ static BloatEntry* GetBloatEntry(const char* aTypeName,
                                  uint32_t aInstanceSize) {
   EnsureBloatView();
   BloatEntry* entry = gBloatView->Get(aTypeName);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_tr2_need_new_bloat(entry ? 1u : 0u, aInstanceSize) != 0u) {
+#else
   if (!entry && aInstanceSize > 0) {
+#endif
     entry = gBloatView
                 ->InsertOrUpdate(aTypeName, std::make_unique<BloatEntry>(
                                                 aTypeName, aInstanceSize))
@@ -435,7 +474,11 @@ class nsDefaultComparator<BloatEntry*, BloatEntry*> {
 };
 
 nsresult nsTraceRefcnt::DumpStatistics() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_tr2_dump_missing(gBloatLog ? 1u : 0u, gBloatView ? 1u : 0u) != 0u) {
+#else
   if (!gBloatLog || !gBloatView) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -454,7 +497,12 @@ nsresult nsTraceRefcnt::DumpStatistics() {
 
   BloatEntry total("TOTAL", 0);
   for (const auto& data : gBloatView->Values()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_tr2_is_not_total(
+            nsCRT::strcmp(data->GetClassName(), "TOTAL")) != 0u) {
+#else
     if (nsCRT::strcmp(data->GetClassName(), "TOTAL") != 0) {
+#endif
       data->Total(&total);
     }
   }
@@ -474,7 +522,12 @@ nsresult nsTraceRefcnt::DumpStatistics() {
 
   const uint32_t count = entries.Length();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_tr2_should_dump_sorted(gLogLeaksOnly ? 1u : 0u,
+                                      leaked ? 1u : 0u) != 0u) {
+#else
   if (!gLogLeaksOnly || leaked) {
+#endif
     // Sort the entries alphabetically by classname.
     entries.Sort();
 
@@ -489,8 +542,16 @@ nsresult nsTraceRefcnt::DumpStatistics() {
   fprintf(gBloatLog, "nsTraceRefcnt::DumpStatistics: %d entries\n", count);
 
   if (gSerialNumbers) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    bool onlyLoggingStringBuffers =
+        fb_xpcom_tr2_only_string_buf(
+            gTypesToLog ? 1u : 0u,
+            gTypesToLog ? static_cast<uint32_t>(gTypesToLog->Count()) : 0u,
+            (gTypesToLog && gTypesToLog->Contains("StringBuffer")) ? 1u : 0u) != 0u;
+#else
     bool onlyLoggingStringBuffers = gTypesToLog && gTypesToLog->Count() == 1 &&
                                     gTypesToLog->Contains("StringBuffer");
+#endif
 
     fprintf(gBloatLog, "\nSerial Numbers of Leaked Objects:\n");
     for (auto iter = gSerialNumbers->ConstIter(); !iter.Done(); iter.Next()) {

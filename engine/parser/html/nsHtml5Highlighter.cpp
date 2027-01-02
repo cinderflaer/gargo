@@ -570,25 +570,29 @@ void nsHtml5Highlighter::FinishTag() {
 }
 
 void nsHtml5Highlighter::FlushChars() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_hl2_has_pending_chars(mCStart, mPos) != 0u) {
+#else
   if (mCStart < mPos) {
+#endif
     char16_t* buf = mBuffer->getBuffer();
     int32_t i = mCStart;
     while (i < mPos) {
       char16_t c = buf[i];
 #ifdef MOZ_FIREBLOOD_GECKO
       if (fb_xpcom_hl_is_line_break_u16(static_cast<uint16_t>(c)) != 0u) {
-        if (c == '\r') {
+        if (fb_xpcom_hl2_is_cr_u16(static_cast<uint16_t>(c)) != 0u) {
           buf[i] = '\n';
         }
-        ++i;
-        if (mCStart < i) {
-          int32_t len = i - mCStart;
+        i = fb_xpcom_hl2_next_char_idx(i);
+        if (fb_xpcom_hl2_has_pending_chars(mCStart, i) != 0u) {
+          int32_t len = fb_xpcom_hl2_char_run_len(i, mCStart);
           AppendCharacters(buf, mCStart, len);
           mCStart = i;
         }
         NewLine();
       } else {
-        ++i;
+        i = fb_xpcom_hl2_next_char_idx(i);
       }
 #else
       switch (c) {
@@ -633,7 +637,11 @@ void nsHtml5Highlighter::PushCurrentLineContainer() {
 // NOTE(emilio): It's important that nothing here ends up calling FlushChars(),
 // since we're in the middle of a flush.
 void nsHtml5Highlighter::NewLine() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  mLineNumber = fb_xpcom_hl2_next_line_num(mLineNumber);
+#else
   ++mLineNumber;
+#endif
   AutoTArray<nsIContent**, 8> handleStack;
   const bool wasInCharacters = mInCharacters;
   if (mInCharacters) {
@@ -678,7 +686,11 @@ bool nsHtml5Highlighter::ShouldFlushOps() {
 }
 
 mozilla::Result<bool, nsresult> nsHtml5Highlighter::FlushOps() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool hasOps = fb_xpcom_hl2_need_flush_ops(mOpQueue.IsEmpty() ? 1u : 0u) != 0u;
+#else
   bool hasOps = !mOpQueue.IsEmpty();
+#endif
   if (hasOps) {
     if (!mOpSink->MoveOpsFrom(mOpQueue)) {
       return Err(NS_ERROR_OUT_OF_MEMORY);
@@ -721,7 +733,14 @@ nsIContent** nsHtml5Highlighter::AllocateContentHandle() {
 #ifdef DEBUG
   mHandles[mHandlesUsed] = reinterpret_cast<nsIContent*>(uintptr_t(0xC0DEDBAD));
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t prevUsed = static_cast<uint32_t>(mHandlesUsed);
+  mHandlesUsed = static_cast<decltype(mHandlesUsed)>(
+      fb_xpcom_hl2_next_handle_idx(prevUsed));
+  return &mHandles[prevUsed];
+#else
   return &mHandles[mHandlesUsed++];
+#endif
 }
 
 nsIContent** nsHtml5Highlighter::CreateElement(
@@ -763,7 +782,12 @@ void nsHtml5Highlighter::AppendCharacters(const char16_t* aBuffer,
   MOZ_ASSERT(aBuffer, "Null buffer");
 
   char16_t* bufferCopy = new char16_t[aLength];
+#ifdef MOZ_FIREBLOOD_GECKO
+  memcpy(bufferCopy, aBuffer + aStart,
+         static_cast<size_t>(fb_xpcom_hl2_buf_copy_len(aLength)));
+#else
   memcpy(bufferCopy, aBuffer + aStart, aLength * sizeof(char16_t));
+#endif
 
   opAppendText operation(CurrentNode(), bufferCopy, aLength);
   mOpQueue.AppendElement()->Init(mozilla::AsVariant(operation));
@@ -784,7 +808,11 @@ void nsHtml5Highlighter::AddViewSourceHref(nsHtml5String aValue) {
 }
 
 void nsHtml5Highlighter::AddBase(nsHtml5String aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_hl2_should_add_base(mSeenBase ? 1u : 0u) == 0u) {
+#else
   if (mSeenBase) {
+#endif
     return;
   }
   mSeenBase = true;
