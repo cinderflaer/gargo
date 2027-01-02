@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "FileLocation.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "nsURLHelper.h"
 #include "nsZipArchive.h"
@@ -42,12 +45,19 @@ FileLocation::FileLocation(const FileLocation& aFile, const nsACString& aPath) {
       Init(aFile.mBaseZip, aFile.mPath);
     }
     if (aPath.Length()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      uint64_t truncLen = fb_mod_fileloc_trunc_len(
+          reinterpret_cast<const uint8_t*>(mPath.BeginReading()),
+          static_cast<uint64_t>(mPath.Length()));
+      mPath.Truncate(static_cast<uint32_t>(truncLen));
+#else
       int32_t i = mPath.RFindChar('/');
       if (kNotFound == i) {
         mPath.Truncate(0);
       } else {
         mPath.Truncate(i + 1);
       }
+#endif
       mPath += aPath;
     }
   } else {

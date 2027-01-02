@@ -3,6 +3,9 @@
  * You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "Hal.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "base/process_util.h"
 #include "mozilla/FOGIPC.h"
 #include "mozilla/HalWakeLock.h"
@@ -203,8 +206,14 @@ void ModifyWakeLockWithChildID(const nsAString& aTopic,
 
   if (ComputeWakeLockState(totalCount.numLocks + aLockAdjust,
                            totalCount.numHidden + aHiddenAdjust) != oldState &&
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_mod_hal_is_media_wakelock_u16(
+          reinterpret_cast<const uint16_t*>(aTopic.BeginReading()),
+          static_cast<uint64_t>(aTopic.Length())) != 0) {
+#else
       (aTopic.Equals(u"video-playing"_ns) ||
        aTopic.Equals(u"audio-playing"_ns))) {
+#endif
     glean::RecordPowerMetrics();
   }
 

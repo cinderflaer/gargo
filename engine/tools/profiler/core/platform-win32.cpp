@@ -27,6 +27,9 @@
 // SUCH DAMAGE.
 
 #include <windows.h>
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include <mmsystem.h>
 #include <process.h>
 
@@ -314,7 +317,11 @@ SamplerThread::SamplerThread(PSLockRef aLock, uint32_t aActivityGeneration,
     : mSampler(aLock),
       mActivityGeneration(aActivityGeneration),
       mIntervalMicroseconds(
+#ifdef MOZ_FIREBLOOD_GECKO
+          fb_mod_prof_interval_us_min1(aIntervalMilliseconds)),
+#else
           std::max(1, int(floor(aIntervalMilliseconds * 1000 + 0.5)))),
+#endif
       mWinSystemTickSampling(
           ProfilerFeature::HasWinSystemTickSampling(aFeatures)),
       mHiResTimer(
@@ -457,7 +464,11 @@ void SamplerThread::SleepMicro(uint32_t aMicroseconds) {
     // smaller-than-usual sleeps after an overshoot, unless the user has
     // explicitly opted into a sub-millisecond profiler interval.
     if (mIntervalMicroseconds >= 1000) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      ::Sleep(fb_mod_prof_sleep_ms_min1(aMicroseconds));
+#else
       ::Sleep(std::max(1u, aMicroseconds / 1000));
+#endif
     } else {
       TimeStamp start = TimeStamp::Now();
       TimeStamp end = start + TimeDuration::FromMicroseconds(aMicroseconds);

@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "PowerCounters.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "nsXULAppAPI.h"  // for XRE_IsParentProcess
 #include "nsString.h"
 
@@ -28,6 +31,38 @@ class PowerMeterChannel final : public BaseProfilerCount {
         mPreviousValue(aInitialValue),
         mPreviousTime(aInitialTime),
         mIsSampleNew(true) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t fb_rapl_kind = fb_mod_rapl_channel_kind(
+        reinterpret_cast<const uint8_t*>(mChannelName.BeginReading()),
+        static_cast<uint64_t>(mChannelName.Length()));
+    if (fb_rapl_kind == 1) {
+      mLabel = "Power: CPU package";
+      mDescription = mChannelName.get();
+    } else if (fb_rapl_kind == 2) {
+      mLabel = "Power: CPU cores";
+      mDescription = mChannelName.get();
+    } else if (fb_rapl_kind == 3) {
+      mLabel = "Power: iGPU";
+      mDescription = mChannelName.get();
+    } else if (fb_rapl_kind == 4) {
+      mLabel = "Power: DRAM";
+      mDescription = mChannelName.get();
+    } else {
+      unsigned int coreId;
+      if (fb_mod_rapl_is_core_prefix(
+              reinterpret_cast<const uint8_t*>(mChannelName.BeginReading()),
+              static_cast<uint64_t>(mChannelName.Length())) != 0 &&
+          sscanf(mChannelName.get(), "RAPL_Package0_Core%u_CORE", &coreId) ==
+              1) {
+        mLabelString = "Power: CPU core ";
+        mLabelString.AppendInt(coreId);
+        mLabel = mLabelString.get();
+        mDescription = mChannelName.get();
+      } else {
+        mLabel = mChannelName.get();
+      }
+    }
+#else
     if (mChannelName.Equals("RAPL_Package0_PKG")) {
       mLabel = "Power: CPU package";
       mDescription = mChannelName.get();
@@ -52,6 +87,7 @@ class PowerMeterChannel final : public BaseProfilerCount {
         mLabel = mChannelName.get();
       }
     }
+#endif
   }
 
   CountSample Sample() override {

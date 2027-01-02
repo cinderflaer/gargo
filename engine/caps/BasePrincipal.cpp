@@ -195,8 +195,10 @@ bool ContainerPrincipalJSONHandler<HandlerTypesT>::propertyName(
           mState = State::SystemPrincipal_Key;
           break;
         case 4:
-          mState = State::ExpandedPrincipal_Inner;
-          mInnerHandler.emplace(VariantType<ExpandedPrincipalJSONHandler>());
+          if constexpr (CanContainExpandedPrincipal) {
+            mState = State::ExpandedPrincipal_Inner;
+            mInnerHandler.emplace(VariantType<ExpandedPrincipalJSONHandler>());
+          }
           break;
         default:
           NS_WARNING(

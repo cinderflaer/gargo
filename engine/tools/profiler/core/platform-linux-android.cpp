@@ -29,6 +29,9 @@
 // This file is used for both Linux and Android as well as FreeBSD.
 
 #include <stdio.h>
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include <math.h>
 
 #include <pthread.h>
@@ -517,7 +520,11 @@ SamplerThread::SamplerThread(PSLockRef aLock, uint32_t aActivityGeneration,
     : mSampler(aLock),
       mActivityGeneration(aActivityGeneration),
       mIntervalMicroseconds(
+#ifdef MOZ_FIREBLOOD_GECKO
+          fb_mod_prof_interval_us_min1(aIntervalMilliseconds)) {
+#else
           std::max(1, int(floor(aIntervalMilliseconds * 1000 + 0.5)))) {
+#endif
 #if defined(USE_LUL_STACKWALK)
   lul::LUL* lul = CorePS::Lul();
   if (!lul && ProfilerFeature::HasStackWalk(aFeatures)) {

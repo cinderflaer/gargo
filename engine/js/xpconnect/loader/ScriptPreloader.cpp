@@ -987,15 +987,31 @@ void ScriptPreloader::NoteStencil(const nsCString& url,
 
   // Don't bother trying to cache any URLs with cache-busting query
   // parameters.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_find_char_u8(
+          reinterpret_cast<const uint8_t*>(cachePath.BeginReading()),
+          static_cast<uint64_t>(cachePath.Length()), '?') >= 0) {
+    return;
+  }
+#else
   if (cachePath.FindChar('?') >= 0) {
     return;
   }
+#endif
 
   // Don't bother caching files that belong to the mochitest harness.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpc_is_mochikit_url(
+          reinterpret_cast<const uint8_t*>(url.BeginReading()),
+          static_cast<uint64_t>(url.Length())) != 0) {
+    return;
+  }
+#else
   constexpr auto mochikitPrefix = "chrome://mochikit/"_ns;
   if (StringHead(url, mochikitPrefix.Length()) == mochikitPrefix) {
     return;
   }
+#endif
 
   auto* script =
       mScripts.GetOrInsertNew(cachePath, *this, url, cachePath, stencil);
@@ -1103,9 +1119,16 @@ already_AddRefed<JS::Stencil> ScriptPreloader::GetCachedStencil(
 #ifdef DEBUG
   // All callers should have already checked that the script is from omni.ja
   // (Gre or App resource type) before calling GetCachedStencil.
+#  ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_xpc_is_omni_res_path(
+                 reinterpret_cast<const uint8_t*>(path.BeginReading()),
+                 static_cast<uint64_t>(path.Length())) != 0,
+             "GetCachedStencil should only be called for omni.ja scripts");
+#  else
   MOZ_ASSERT(path.Find("/resource/gre/"_ns) != kNotFound ||
                  path.Find("/resource/app/"_ns) != kNotFound,
              "GetCachedStencil should only be called for omni.ja scripts");
+#  endif
 #endif
 
   // If a script is used by both the parent and the child, it's stored only

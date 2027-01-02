@@ -3247,7 +3247,12 @@ int32_t Connection::RemovablePagesInFreeList(const nsACString& aSchemaName) {
       return 0;
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_mod_storage_free_pages_to_shrink(freeListPagesCount,
+                                             mGrowthChunkSize, pageSize);
+#else
   return std::max(0, freeListPagesCount - (mGrowthChunkSize / pageSize));
+#endif
 }
 
 NS_IMETHODIMP

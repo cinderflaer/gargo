@@ -3061,7 +3061,16 @@ NS_IMETHODIMP PermissionManager::GetAllWithTypePrefix(
   MonitorAutoLock lock{mMonitor};
   return GetPermissionEntries(
       [&](const PermissionEntry& aPermEntry) MOZ_REQUIRES(mMonitor) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        const nsCString& permType = mTypeArray[aPermEntry.mType];
+        return fb_mod_starts_with_bytes(
+                   reinterpret_cast<const uint8_t*>(permType.BeginReading()),
+                   static_cast<uint64_t>(permType.Length()),
+                   reinterpret_cast<const uint8_t*>(aPrefix.BeginReading()),
+                   static_cast<uint64_t>(aPrefix.Length())) != 0;
+#else
         return StringBeginsWith(mTypeArray[aPermEntry.mType], aPrefix);
+#endif
       },
       aResult);
 }
@@ -4097,10 +4106,18 @@ nsresult PermissionManager::GetKeyForOrigin(const nsACString& aOrigin,
   // scheme in the case where they are one of these interesting URIs. We don't
   // want to actually parse the URL here however, because this can be called on
   // hot paths.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_perm_is_http_origin(
+          reinterpret_cast<const uint8_t*>(aOrigin.BeginReading()),
+          static_cast<uint64_t>(aOrigin.Length())) == 0) {
+    return NS_OK;
+  }
+#else
   if (!StringBeginsWith(aOrigin, "http:"_ns) &&
       !StringBeginsWith(aOrigin, "https:"_ns)) {
     return NS_OK;
   }
+#endif
 
   // We need to look at the originAttributes if they are present, to make sure
   // to remove any which we don't want. We put the rest of the origin, not

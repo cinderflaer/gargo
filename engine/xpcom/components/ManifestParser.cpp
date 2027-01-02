@@ -171,9 +171,19 @@ void LogMessageWithContext(FileLocation& aFile, uint32_t aLineNumber,
  */
 static bool CheckFlag(const nsAString& aFlag, const nsAString& aData,
                       bool& aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_starts_with_u16(
+          reinterpret_cast<const uint16_t*>(aData.BeginReading()),
+          static_cast<uint64_t>(aData.Length()),
+          reinterpret_cast<const uint16_t*>(aFlag.BeginReading()),
+          static_cast<uint64_t>(aFlag.Length())) == 0) {
+    return false;
+  }
+#else
   if (!StringBeginsWith(aData, aFlag)) {
     return false;
   }
+#endif
 
   if (aFlag.Length() == aData.Length()) {
     // the data is simply "flag", which is the same as "flag=yes"
@@ -228,9 +238,19 @@ static bool CheckStringFlag(const nsAString& aFlag, const nsAString& aData,
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_starts_with_u16(
+          reinterpret_cast<const uint16_t*>(aData.BeginReading()),
+          static_cast<uint64_t>(aData.Length()),
+          reinterpret_cast<const uint16_t*>(aFlag.BeginReading()),
+          static_cast<uint64_t>(aFlag.Length())) == 0) {
+    return false;
+  }
+#else
   if (!StringBeginsWith(aData, aFlag)) {
     return false;
   }
+#endif
 
   bool comparison = true;
   if (aData[aFlag.Length()] != '=') {
@@ -293,9 +313,19 @@ static bool CheckVersionFlag(const nsString& aFlag, const nsString& aData,
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_starts_with_u16(
+          reinterpret_cast<const uint16_t*>(aData.BeginReading()),
+          static_cast<uint64_t>(aData.Length()),
+          reinterpret_cast<const uint16_t*>(aFlag.BeginReading()),
+          static_cast<uint64_t>(aFlag.Length())) == 0) {
+    return false;
+  }
+#else
   if (!StringBeginsWith(aData, aFlag)) {
     return false;
   }
+#endif
 
   if (aValue.Length() == 0) {
     if (aResult != eOK) {

@@ -13255,6 +13255,129 @@ int32_t fb_mod_prof_is_started_stopped_topic(
     const uint8_t *ptr,
     uint64_t len);
 
+/* Wave 68 (30 exports -> 301 fb_mod_*) */
+int32_t fb_mod_rapl_channel_kind(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_rapl_is_core_prefix(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_appwin_parse_i32_u16(
+    const uint16_t *ptr,
+    uint64_t len,
+    int32_t *out_val);
+
+int32_t fb_mod_appwin_within_slop(
+    int32_t x1,
+    int32_t y1,
+    int32_t x2,
+    int32_t y2,
+    int32_t slop);
+
+int32_t fb_mod_xpc_is_ignored_addon_uri(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_perm_is_http_origin(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_timer_is_nonfn_js(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_timer_is_anon_prefix(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_storage_free_pages_to_shrink(
+    int32_t free_list,
+    int32_t chunk_size,
+    int32_t page_size);
+
+int32_t fb_mod_xpc_is_chrome_js_category(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_xpc_is_mochikit_url(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_xpc_is_omni_res_path(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_hal_is_media_wakelock_u16(
+    const uint16_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_oa_validate_u32_range(
+    int64_t val);
+
+int32_t fb_mod_oa_fits_u32_max(
+    int64_t val);
+
+uint64_t fb_mod_io_list_chunk_len(
+    uint64_t chunk_len,
+    uint64_t remaining);
+
+uint64_t fb_mod_fileloc_trunc_len(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int64_t fb_mod_lul_find_nul_len(
+    const uint8_t *ptr,
+    uint64_t max_len);
+
+int32_t fb_mod_prof_is_star_prefix(
+    const uint8_t *ptr,
+    uint64_t len);
+
+uint64_t fb_mod_skip_ascii_digits(
+    const uint8_t *ptr,
+    uint64_t max_len);
+
+double fb_mod_prof_pct_f64(
+    double v);
+
+int32_t fb_mod_prof_interval_us_min1(
+    double ms);
+
+uint32_t fb_mod_prof_sleep_ms_min1(
+    uint32_t us);
+
+int32_t fb_mod_prof_clamp_args(
+    int32_t num_args,
+    int32_t max_args);
+
+int32_t fb_mod_pref_starts_with_dot(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_pref_ends_with_dot(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_starts_with_u16(
+    const uint16_t *hay_ptr,
+    uint64_t hay_len,
+    const uint16_t *ndl_ptr,
+    uint64_t ndl_len);
+
+int32_t fb_mod_auth_host_is_short_name(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_auth_is_negotiate_ci(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_task_parse_threadcount(
+    const uint8_t *ptr,
+    uint64_t len);
+
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 
 #define FB_GFX_MIME_NONE 0

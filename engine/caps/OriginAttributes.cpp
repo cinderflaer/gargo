@@ -431,18 +431,38 @@ bool OriginAttributes::PopulateFromSuffix(const nsACString& aStr) {
             // strings don't cause failures.
             return true;
           case 5: {
+#ifdef MOZ_FIREBLOOD_GECKO
+            int64_t val = 0;
+            NS_ENSURE_TRUE(
+                fb_mod_quota_parse_i64(
+                    reinterpret_cast<const uint8_t*>(aValue.BeginReading()),
+                    static_cast<uint64_t>(aValue.Length()), &val) != 0,
+                false);
+            NS_ENSURE_TRUE(fb_mod_oa_fits_u32_max(val) != 0, false);
+#else
             nsresult rv;
             int64_t val = aValue.ToInteger64(&rv);
             NS_ENSURE_SUCCESS(rv, false);
             NS_ENSURE_TRUE(val <= UINT32_MAX, false);
+#endif
             mUserContextId = static_cast<uint32_t>(val);
             return true;
           }
           case 6: {
+#ifdef MOZ_FIREBLOOD_GECKO
+            int64_t val = 0;
+            NS_ENSURE_TRUE(
+                fb_mod_quota_parse_i64(
+                    reinterpret_cast<const uint8_t*>(aValue.BeginReading()),
+                    static_cast<uint64_t>(aValue.Length()), &val) != 0,
+                false);
+            NS_ENSURE_TRUE(fb_mod_oa_validate_u32_range(val) != 0, false);
+#else
             nsresult rv;
             int64_t val = aValue.ToInteger64(&rv);
             NS_ENSURE_SUCCESS(rv, false);
             NS_ENSURE_TRUE(val >= 0 && val <= UINT32_MAX, false);
+#endif
             mPrivateBrowsingId = static_cast<uint32_t>(val);
             return true;
           }

@@ -4,6 +4,7 @@
 
 #include "TaskController.h"
 #ifdef MOZ_FIREBLOOD_GECKO
+#  include <cstring>
 #  include "fireblood_gecko.h"
 #endif
 
@@ -58,8 +59,15 @@ struct PoolThread {
 
 /* static */
 int32_t TaskController::GetPoolThreadCount() {
-  if (PR_GetEnv("MOZ_TASKCONTROLLER_THREADCOUNT")) {
-    return strtol(PR_GetEnv("MOZ_TASKCONTROLLER_THREADCOUNT"), nullptr, 0);
+  if (const char* threadCountEnv =
+          PR_GetEnv("MOZ_TASKCONTROLLER_THREADCOUNT")) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_mod_task_parse_threadcount(
+        reinterpret_cast<const uint8_t*>(threadCountEnv),
+        static_cast<uint64_t>(strlen(threadCountEnv)));
+#else
+    return strtol(threadCountEnv, nullptr, 0);
+#endif
   }
 
   int32_t numCores = 0;

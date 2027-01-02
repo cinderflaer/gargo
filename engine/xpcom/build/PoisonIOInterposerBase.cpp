@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include <algorithm>
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "PoisonIOInterposer.h"
 #include "mozilla/Atomics.h"
@@ -145,7 +148,12 @@ class ChunkedList {
     size_t length = mLength;
     do {
       size_t list_length = ListChunk::kLength;
+#ifdef MOZ_FIREBLOOD_GECKO
+      list_length = static_cast<size_t>(fb_mod_io_list_chunk_len(
+          static_cast<uint64_t>(list_length), static_cast<uint64_t>(length)));
+#else
       list_length = std::min(list_length, length);
+#endif
       for (size_t position = 0; position < list_length; position++) {
         if (aValue == list->mElements[position]) {
           return true;

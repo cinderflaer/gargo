@@ -908,14 +908,27 @@ nsresult TimerThread::AddTimer(nsTimerImpl* aTimer,
   }
 
   if (profiler_thread_is_being_profiled_for_markers(mProfilerThreadId)) {
+#ifndef MOZ_FIREBLOOD_GECKO
     nsLiteralCString prefix("Anonymous_");
+#endif
     profiler_add_marker(
         "AddTimer", geckoprofiler::category::OTHER,
         MarkerOptions(
             MarkerThreadId(mProfilerThreadId),
             MarkerStack::MaybeCapture(
+#ifdef MOZ_FIREBLOOD_GECKO
+                fb_mod_timer_is_nonfn_js(
+                    reinterpret_cast<const uint8_t*>(
+                        aTimer->mName.BeginReading()),
+                    static_cast<uint64_t>(aTimer->mName.Length())) != 0 ||
+                fb_mod_timer_is_anon_prefix(
+                    reinterpret_cast<const uint8_t*>(
+                        aTimer->mName.BeginReading()),
+                    static_cast<uint64_t>(aTimer->mName.Length())) != 0)),
+#else
                 aTimer->mName.Equals("nonfunction:JS") ||
                 StringHead(aTimer->mName, prefix.Length()) == prefix)),
+#endif
         AddRemoveTimerMarker{}, aTimer->mName, aTimer->mDelay,
         MarkerThreadId::CurrentThread());
   }
@@ -951,15 +964,28 @@ nsresult TimerThread::RemoveTimer(nsTimerImpl* aTimer,
   // pending timer, and will restart its wait until the following real timeout.
 
   if (profiler_thread_is_being_profiled_for_markers(mProfilerThreadId)) {
+#ifndef MOZ_FIREBLOOD_GECKO
     nsLiteralCString prefix("Anonymous_");
+#endif
     // This marker is meant to help understand the behavior of the timer thread.
     profiler_add_marker(
         "RemoveTimer", geckoprofiler::category::OTHER,
         MarkerOptions(
             MarkerThreadId(mProfilerThreadId),
             MarkerStack::MaybeCapture(
+#ifdef MOZ_FIREBLOOD_GECKO
+                fb_mod_timer_is_nonfn_js(
+                    reinterpret_cast<const uint8_t*>(
+                        aTimer->mName.BeginReading()),
+                    static_cast<uint64_t>(aTimer->mName.Length())) != 0 ||
+                fb_mod_timer_is_anon_prefix(
+                    reinterpret_cast<const uint8_t*>(
+                        aTimer->mName.BeginReading()),
+                    static_cast<uint64_t>(aTimer->mName.Length())) != 0)),
+#else
                 aTimer->mName.Equals("nonfunction:JS") ||
                 StringHead(aTimer->mName, prefix.Length()) == prefix)),
+#endif
         AddRemoveTimerMarker{}, aTimer->mName, aTimer->mDelay,
         MarkerThreadId::CurrentThread());
     // This adds a marker with the timer name as the marker name, to make it

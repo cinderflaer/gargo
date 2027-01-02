@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include <unistd.h>
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include <sys/mman.h>
 #include <mach/mach_init.h>
 #include <mach-o/getsect.h>
@@ -242,7 +245,11 @@ SamplerThread::SamplerThread(PSLockRef aLock, uint32_t aActivityGeneration,
     : mSampler(aLock),
       mActivityGeneration(aActivityGeneration),
       mIntervalMicroseconds(
+#ifdef MOZ_FIREBLOOD_GECKO
+          fb_mod_prof_interval_us_min1(aIntervalMilliseconds)),
+#else
           std::max(1, int(floor(aIntervalMilliseconds * 1000 + 0.5)))),
+#endif
       mThread{nullptr} {
   pthread_attr_t* attr_ptr = nullptr;
   if (pthread_create(&mThread, attr_ptr, ThreadEntry, this) != 0) {

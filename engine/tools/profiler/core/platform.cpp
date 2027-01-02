@@ -3945,12 +3945,22 @@ locked_profiler_stream_json_for_this_process(
       }
     }
   }
-#  define SLOW_DOWN_FOR_TESTING()                                        \
-    if (slowWithSleeps != 0) {                                           \
-      DEBUG_LOG("progress=%.0f%%, sleep...",                             \
-                aProgressLogger.GetGlobalProgress().ToDouble() * 100.0); \
-      PR_Sleep(slowWithSleeps);                                          \
-    }
+#  ifdef MOZ_FIREBLOOD_GECKO
+#    define SLOW_DOWN_FOR_TESTING()                                      \
+      if (slowWithSleeps != 0) {                                         \
+        DEBUG_LOG("progress=%.0f%%, sleep...",                           \
+                  fb_mod_prof_pct_f64(                                   \
+                      aProgressLogger.GetGlobalProgress().ToDouble()));  \
+        PR_Sleep(slowWithSleeps);                                        \
+      }
+#  else
+#    define SLOW_DOWN_FOR_TESTING()                                      \
+      if (slowWithSleeps != 0) {                                         \
+        DEBUG_LOG("progress=%.0f%%, sleep...",                           \
+                  aProgressLogger.GetGlobalProgress().ToDouble() * 100.0); \
+        PR_Sleep(slowWithSleeps);                                        \
+      }
+#  endif
 #else                             // #ifdef DEBUG
 #  define SLOW_DOWN_FOR_TESTING() /* No slow-downs */
 #endif                            // #ifdef DEBUG #else
@@ -6055,9 +6065,22 @@ void profiler_init_threadmanager() {
 static const char* get_size_suffix(const char* str) {
   const char* ptr = str;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (ptr) {
+    while (true) {
+      uint64_t step = fb_mod_skip_ascii_digits(
+          reinterpret_cast<const uint8_t*>(ptr), 64);
+      ptr += step;
+      if (step < 64) {
+        break;
+      }
+    }
+  }
+#else
   while (isdigit(*ptr)) {
     ptr++;
   }
+#endif
 
   return ptr;
 }

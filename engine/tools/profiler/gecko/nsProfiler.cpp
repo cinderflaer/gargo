@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsProfiler.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include <fstream>
 #include <limits>
@@ -1346,7 +1349,14 @@ RefPtr<nsProfiler::GatheringPromise> nsProfiler::StartGathering(
               });
               const nsDependentCSubstring profileString(
                   profileMapping.DataAs<char>(), profileMapping.Size() - 1);
+#ifdef MOZ_FIREBLOOD_GECKO
+              if (fb_mod_prof_is_star_prefix(
+                      reinterpret_cast<const uint8_t*>(
+                          profileString.BeginReading()),
+                      static_cast<uint64_t>(profileString.Length())) == 0) {
+#else
               if (profileString.IsEmpty() || profileString[0] != '*') {
+#endif
                 self->GatheredOOPProfile(
                     childPid, profileString,
                     std::move(aResult.additionalInformation()));

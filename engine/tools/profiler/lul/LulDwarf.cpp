@@ -39,6 +39,9 @@
 //   src/common/dwarf_cfi_to_module.cc
 
 #include <stdint.h>
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -1592,8 +1595,20 @@ bool CallFrameInfo::ReadCIEFields(CIE* cie) {
   }
 
   const char* augmentation_start = cursor;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const void* augmentation_end = nullptr;
+  if (cie->end >= augmentation_start) {
+    int64_t nulOff = fb_mod_lul_find_nul_len(
+        reinterpret_cast<const uint8_t*>(augmentation_start),
+        static_cast<uint64_t>(cie->end - augmentation_start));
+    if (nulOff >= 0) {
+      augmentation_end = augmentation_start + nulOff;
+    }
+  }
+#else
   const void* augmentation_end =
       memchr(augmentation_start, '\0', cie->end - augmentation_start);
+#endif
   if (!augmentation_end) return ReportIncomplete(cie);
   cursor = static_cast<const char*>(augmentation_end);
   cie->augmentation = string(augmentation_start, cursor - augmentation_start);

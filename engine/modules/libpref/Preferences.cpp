@@ -1877,10 +1877,21 @@ struct CallbackTrieNode {
 class CallbackTrie {
  public:
   void Register(CallbackNode* aNode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    MOZ_DIAGNOSTIC_ASSERT(
+        !aNode->Domain().is<nsCString>() ||
+            fb_mod_pref_starts_with_dot(
+                reinterpret_cast<const uint8_t*>(
+                    aNode->Domain().as<nsCString>().BeginReading()),
+                static_cast<uint64_t>(
+                    aNode->Domain().as<nsCString>().Length())) == 0,
+        "Pref callback domain must not start with '.'");
+#else
     MOZ_DIAGNOSTIC_ASSERT(
         !aNode->Domain().is<nsCString>() ||
             !StringBeginsWith(aNode->Domain().as<nsCString>(), "."_ns),
         "Pref callback domain must not start with '.'");
+#endif
     if (aNode->Domain().is<nsCString>()) {
       // Domain is already stripped of trailing dot by CallbackNode ctor.
       NodeFor(aNode->Domain().as<nsCString>()).mCallbacks.AppendElement(aNode);
@@ -1921,8 +1932,15 @@ class CallbackTrie {
   // registration first).
   void CollectMatchingForNotify(const nsCString& aPrefName,
                                 nsTArray<RefPtr<CallbackNode>>& aOut) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool prefHasTrailingDot =
+        fb_mod_pref_ends_with_dot(
+            reinterpret_cast<const uint8_t*>(aPrefName.BeginReading()),
+            static_cast<uint64_t>(aPrefName.Length())) != 0;
+#else
     const bool prefHasTrailingDot =
         !aPrefName.IsEmpty() && aPrefName.Last() == '.';
+#endif
     mRoot.AppendPrefix(aOut);
     Walk(aPrefName,
          [&aOut, &aPrefName, prefHasTrailingDot](

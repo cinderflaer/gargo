@@ -1063,9 +1063,18 @@ static Maybe<int32_t> ReadIntAttribute(const Element& aElement,
     return Nothing();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t ret = 0;
+  return fb_mod_appwin_parse_i32_u16(
+             reinterpret_cast<const uint16_t*>(attrString.BeginReading()),
+             static_cast<uint64_t>(attrString.Length()), &ret) != 0
+             ? Some(ret)
+             : Nothing();
+#else
   nsresult res = NS_OK;
   int32_t ret = attrString.ToInteger(&res);
   return NS_SUCCEEDED(res) ? Some(ret) : Nothing();
+#endif
 }
 
 // If aSpecWidth and/or aSpecHeight are > 0, we will use these CSS px sizes
@@ -1382,8 +1391,13 @@ void AppWindow::StaggerPosition(int32_t& aRequestedX, int32_t& aRequestedY,
           listY = NSToIntRound(listY / scale);
         }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_appwin_within_slop(listX, listY, aRequestedX, aRequestedY,
+                                      kSlop) != 0) {
+#else
         if (Abs(listX - aRequestedX) <= kSlop &&
             Abs(listY - aRequestedY) <= kSlop) {
+#endif
           // collision! offset and start over
           if (bouncedX & 0x1)
             aRequestedX -= kOffset;
@@ -1517,11 +1531,20 @@ static void ConvertWindowSize(nsIAppWindow* aWin, const nsAtom* aAttr,
   MOZ_ASSERT(aWin);
   MOZ_ASSERT(aAttr == nsGkAtoms::width || aAttr == nsGkAtoms::height);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t size = 0;
+  if (fb_mod_appwin_parse_i32_u16(
+          reinterpret_cast<const uint16_t*>(aInOutString.BeginReading()),
+          static_cast<uint64_t>(aInOutString.Length()), &size) == 0) {
+    return;
+  }
+#else
   nsresult rv;
   int32_t size = aInOutString.ToInteger(&rv);
   if (NS_FAILED(rv)) {
     return;
   }
+#endif
 
   int32_t sizeDiff = aAttr == nsGkAtoms::width
                          ? aWin->GetOuterToInnerWidthDifferenceInCSSPixels()

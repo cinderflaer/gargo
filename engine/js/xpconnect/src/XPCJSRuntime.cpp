@@ -279,11 +279,20 @@ static nsCOMPtr<nsIObserverService> GetObserverService() {
 static bool TryParseLocationURICandidate(
     const nsACString& uristr, RealmPrivate::LocationHint aLocationHint,
     nsIURI** aURI) {
+#ifndef MOZ_FIREBLOOD_GECKO
   static constexpr auto kGRE = "resource://gre/"_ns;
   static constexpr auto kToolkit = "chrome://global/"_ns;
   static constexpr auto kBrowser = "chrome://browser/"_ns;
+#endif
 
   if (aLocationHint == RealmPrivate::LocationHintAddon) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpc_is_ignored_addon_uri(
+            reinterpret_cast<const uint8_t*>(uristr.BeginReading()),
+            static_cast<uint64_t>(uristr.Length())) != 0) {
+      return false;
+    }
+#else
     // Blacklist some known locations which are clearly not add-on related.
     if (StringBeginsWith(uristr, kGRE) || StringBeginsWith(uristr, kToolkit) ||
         StringBeginsWith(uristr, kBrowser)) {
@@ -300,6 +309,7 @@ static bool TryParseLocationURICandidate(
     if (StringBeginsWith(uristr, "xb"_ns)) {
       return false;
     }
+#endif
   }
 
   nsCOMPtr<nsIURI> uri;

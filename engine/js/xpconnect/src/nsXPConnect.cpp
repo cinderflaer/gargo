@@ -6,6 +6,7 @@
 
 #include "mozilla/Assertions.h"
 #ifdef MOZ_FIREBLOOD_GECKO
+#  include <cstring>
 #  include "fireblood_gecko.h"
 #endif
 #include "mozilla/Base64.h"
@@ -384,7 +385,13 @@ void xpc::ErrorReport::LogToConsoleWithStack(
       mIsWarning ? nsIScriptError::warningFlag : nsIScriptError::errorFlag;
   nsresult rv = errorObject->InitWithWindowID(
       mErrorMsg, mFileName, mLineNumber, mColumn, flags, mCategory, mWindowID,
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_mod_xpc_is_chrome_js_category(
+          reinterpret_cast<const uint8_t*>(mCategory.BeginReading()),
+          static_cast<uint64_t>(mCategory.Length())) != 0);
+#else
       mCategory.Equals("chrome javascript"_ns));
+#endif
   NS_ENSURE_SUCCESS_VOID(rv);
 
   rv = errorObject->InitSourceId(mSourceId);
@@ -697,7 +704,20 @@ nsCString GetFunctionName(JSContext* cx, HandleObject obj) {
   RootedString funName(cx, JS_GetMaybePartialFunctionDisplayId(fun));
   RootedScript script(cx, JS_GetFunctionScript(cx, fun));
   const char* filename = script ? JS_GetScriptFilename(script) : "anonymous";
+#ifdef MOZ_FIREBLOOD_GECKO
+  const char* filenameSuffix = nullptr;
+  if (filename) {
+    size_t fnameLen = strlen(filename);
+    int32_t slashIdx = fb_mod_rfind_char_u8(
+        reinterpret_cast<const uint8_t*>(filename),
+        static_cast<uint64_t>(fnameLen), '/');
+    if (slashIdx >= 0) {
+      filenameSuffix = filename + slashIdx;
+    }
+  }
+#else
   const char* filenameSuffix = strrchr(filename, '/');
+#endif
 
   if (filenameSuffix) {
     filenameSuffix++;

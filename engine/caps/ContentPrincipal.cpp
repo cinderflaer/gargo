@@ -453,6 +453,8 @@ ContentPrincipal::GetSiteOriginNoSuffix(nsACString& aSiteOrigin) {
           static_cast<uint64_t>(aSiteOrigin.Length())) == 0) {
     return NS_OK;
   }
+  int32_t schemeEnd =
+      (aSiteOrigin.Length() >= 5 && aSiteOrigin[4] == 's') ? 5 : 4;
 #else
   int32_t schemeEnd = aSiteOrigin.Find("://");
   if (schemeEnd == kNotFound) {

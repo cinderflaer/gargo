@@ -13,6 +13,9 @@
 //
 
 #include <stdlib.h>
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "nsAuth.h"
 #include "nsHttpNegotiateAuth.h"
@@ -630,8 +633,15 @@ static nsresult GenerateCredentialsInternal(
        PromiseFlatCString(aChallenge).get()));
 
 #ifdef DEBUG
+#  ifdef MOZ_FIREBLOOD_GECKO
+  bool isGssapiAuth =
+      fb_mod_auth_is_negotiate_ci(
+          reinterpret_cast<const uint8_t*>(aChallenge.BeginReading()),
+          static_cast<uint64_t>(aChallenge.Length())) != 0;
+#  else
   bool isGssapiAuth = StringBeginsWith(aChallenge, "Negotiate"_ns,
                                        nsCaseInsensitiveCStringComparator);
+#  endif
   NS_ASSERTION(isGssapiAuth, "Unexpected challenge");
 #endif
 
@@ -736,6 +746,13 @@ bool nsHttpNegotiateAuth::TestNonFqdn(nsIURI* uri) {
   }
 
   // return true if host does not contain a dot and is not an ip address
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_mod_auth_host_is_short_name(
+             reinterpret_cast<const uint8_t*>(host.BeginReading()),
+             static_cast<uint64_t>(host.Length())) != 0 &&
+         !mozilla::net::HostIsIPLiteral(host);
+#else
   return !host.IsEmpty() && !host.Contains('.') &&
          !mozilla::net::HostIsIPLiteral(host);
+#endif
 }

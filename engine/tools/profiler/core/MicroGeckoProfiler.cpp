@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "GeckoProfiler.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "ProfilerStackWalk.h"
 
 #include "mozilla/Maybe.h"
@@ -198,7 +201,11 @@ void uprofiler_simple_event_marker_internal(
       &std::get<0>(tuple), &std::get<1>(tuple), &std::get<2>(tuple),
       &std::get<3>(tuple), &std::get<4>(tuple), &std::get<5>(tuple)};
   nsCString strValueContainers[TraceMarker::MAX_NUM_ARGS];
+#ifdef MOZ_FIREBLOOD_GECKO
+  for (int i = 0; i < fb_mod_prof_clamp_args(num_args, TraceMarker::MAX_NUM_ARGS); ++i) {
+#else
   for (int i = 0; i < std::min(num_args, TraceMarker::MAX_NUM_ARGS); ++i) {
+#endif
     auto& arg = *args[i];
     arg.mPassed = true;
     arg.mName = ProfilerString8View::WrapNullTerminatedString(arg_names[i]);
