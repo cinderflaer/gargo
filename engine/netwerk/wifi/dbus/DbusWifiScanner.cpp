@@ -11,6 +11,9 @@
 #include "mozilla/RefPtr.h"
 #include "nsAppShell.h"
 #include "nsWifiAccessPoint.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -25,9 +28,15 @@ nsresult WifiScannerImpl::GetAccessPointsFromWLAN(
       G_BUS_TYPE_SYSTEM, G_DBUS_PROXY_FLAGS_NONE, nullptr,
       "org.freedesktop.NetworkManager", "/org/freedesktop/NetworkManager",
       "org.freedesktop.NetworkManager", nullptr, nullptr));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_dbusw_has_proxy(proxy ? 1u : 0u)) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (!proxy) {
     return NS_ERROR_FAILURE;
   }
+#endif
 
   RefPtr<GVariant> result =
       dont_AddRef(g_dbus_proxy_get_cached_property(proxy, "Devices"));
@@ -68,10 +77,17 @@ bool WifiScannerImpl::AddDevice(const char* aDevicePath,
   // http://projects.gnome.org/NetworkManager/developers/api/07/spec-07.html
   // Refer to NM_DEVICE_TYPE_WIFI under NM_DEVICE_TYPE.
   const uint32_t NM_DEVICE_TYPE_WIFI = 2;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_dbusw_is_wifi_dev(g_variant_get_uint32(deviceType),
+                                NM_DEVICE_TYPE_WIFI)) {
+    return true;
+  }
+#else
   if (g_variant_get_uint32(deviceType) != NM_DEVICE_TYPE_WIFI) {
     // Don't probe non-wifi devices
     return true;
   }
+#endif
 
   nsAppShell::DBusConnectionCheck();
   proxy = dont_AddRef(g_dbus_proxy_new_for_bus_sync(
@@ -122,7 +138,13 @@ bool WifiScannerImpl::AddAPProperties(const char* aApPath,
   gsize len = 0;
   const char* ssidString = static_cast<const char*>(
       g_variant_get_fixed_array(ssid, &len, sizeof(guint8)));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (ssidString &&
+      fb_net_dbusw_ssid_len_ok(static_cast<uint64_t>(len),
+                               static_cast<uint64_t>(MAX_SSID_LEN))) {
+#else
   if (ssidString && len && len <= MAX_SSID_LEN) {
+#endif
     ap->setSSID(ssidString, len);
   }
 
@@ -141,7 +163,11 @@ bool WifiScannerImpl::AddAPProperties(const char* aApPath,
   }
 
   uint8_t strength = g_variant_get_byte(st);   // in %
+#ifdef MOZ_FIREBLOOD_GECKO
+  int signal_strength = fb_net_dbusw_signal_dbm(static_cast<uint32_t>(strength));
+#else
   int signal_strength = (strength / 2) - 100;  // strength to dB
+#endif
   ap->setSignal(signal_strength);
 
   aAccessPoints.AppendElement(ap);
@@ -155,9 +181,15 @@ bool WifiScannerImpl::SetMac(char* aHwAddress, nsWifiAccessPoint* aAp) {
   char* savedPtr = nullptr;
   char* token = strtok_r(aHwAddress, ":", &savedPtr);
   for (unsigned char& macAddres : macAddress) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_net_dbusw_mac_tok_ok(token ? 1u : 0u)) {
+      return false;
+    }
+#else
     if (!token) {
       return false;
     }
+#endif
     macAddres = strtoul(token, nullptr, 16);
     token = strtok_r(nullptr, ":", &savedPtr);
   }

@@ -24,6 +24,9 @@
 #endif
 
 #include "nsNetCID.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #if defined(XP_MACOSX) || defined(XP_WIN) || defined(XP_LINUX)
 #  define BUILD_NETWORK_INFO_SERVICE 1
@@ -64,9 +67,15 @@ NS_IMPL_COMPONENT_FACTORY(net::nsHttpHandler) {
 NS_IMPL_COMPONENT_FACTORY(net::nsHttpsHandler) {
   auto handler = MakeRefPtr<net::nsHttpsHandler>();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_nmod_https_init_ok(NS_FAILED(handler->Init()) ? 1u : 0u)) {
+    return nullptr;
+  }
+#else
   if (NS_FAILED(handler->Init())) {
     return nullptr;
   }
+#endif
   return handler.forget().downcast<nsIHttpProtocolHandler>();
 }
 
@@ -91,6 +100,21 @@ nsresult NS_NewHTTPCompressConv(mozilla::net::nsHTTPCompressConv** result);
 nsresult NS_NewStreamConv(nsStreamConverterService** aStreamConv);
 
 nsresult CreateNewStreamConvServiceFactory(REFNSIID aIID, void** aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_nmod_out_ptr_ok(aResult ? 1u : 0u)) {
+    return NS_ERROR_INVALID_POINTER;
+  }
+  RefPtr<nsStreamConverterService> inst;
+  nsresult rv = NS_NewStreamConv(getter_AddRefs(inst));
+  if (!fb_net_nmod_create_ok(NS_FAILED(rv) ? 1u : 0u)) {
+    *aResult = nullptr;
+    return rv;
+  }
+  rv = inst->QueryInterface(aIID, aResult);
+  if (fb_net_nmod_qi_failed(NS_FAILED(rv) ? 1u : 0u)) {
+    *aResult = nullptr;
+  }
+#else
   if (!aResult) {
     return NS_ERROR_INVALID_POINTER;
   }
@@ -104,6 +128,7 @@ nsresult CreateNewStreamConvServiceFactory(REFNSIID aIID, void** aResult) {
   if (NS_FAILED(rv)) {
     *aResult = nullptr;
   }
+#endif
   return rv;
 }
 

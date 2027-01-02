@@ -11,6 +11,9 @@
 #include "mozpkix/Result.h"
 #include "nsCRT.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef MOZ_WIDGET_ANDROID
 #  include "mozilla/java/EnterpriseRootsWrappers.h"
@@ -40,9 +43,35 @@ pkix::Result EnterpriseCert::GetInput(pkix::Input& input) const {
   return input.Init(mDER.Elements(), mDER.Length());
 }
 
-bool EnterpriseCert::GetIsRoot() const { return mIsRoot; }
+bool EnterpriseCert::GetIsRoot() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_sec_eroots_is_root_flag(mIsRoot ? 1u : 0u) != 0;
+#else
+  return mIsRoot;
+#endif
+}
 
 bool EnterpriseCert::IsKnownRoot(UniqueSECMODModule& rootsModule) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_sec_eroots_has_module(rootsModule ? 1u : 0u)) {
+    return false;
+  }
+
+  SECItem certItem = {siBuffer, mDER.Elements(),
+                      static_cast<unsigned int>(mDER.Length())};
+  AutoSECMODListReadLock lock;
+  const int32_t slotCount =
+      fb_sec_eroots_valid_slot_count(static_cast<int32_t>(rootsModule->slotCount));
+  for (int32_t i = 0; i < slotCount; i++) {
+    PK11SlotInfo* slot = rootsModule->slots[i];
+    if (fb_sec_eroots_cert_found(
+            static_cast<uint64_t>(
+                PK11_FindEncodedCertInSlot(slot, &certItem, nullptr)),
+            static_cast<uint64_t>(CK_INVALID_HANDLE))) {
+      return true;
+    }
+  }
+#else
   if (!rootsModule) {
     return false;
   }
@@ -57,6 +86,7 @@ bool EnterpriseCert::IsKnownRoot(UniqueSECMODModule& rootsModule) {
       return true;
     }
   }
+#endif
   return false;
 }
 
@@ -497,9 +527,15 @@ void GatherEnterpriseCertsAndroid(nsTArray<EnterpriseCert>& certs,
 
 nsresult GatherEnterpriseCerts(nsTArray<EnterpriseCert>& certs) {
   MOZ_ASSERT(!NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_sec_eroots_off_main_ok(NS_IsMainThread() ? 1u : 0u)) {
+    return NS_ERROR_NOT_SAME_THREAD;
+  }
+#else
   if (NS_IsMainThread()) {
     return NS_ERROR_NOT_SAME_THREAD;
   }
+#endif
 
   certs.Clear();
   UniqueSECMODModule rootsModule(SECMOD_FindModule(kRootModuleName.get()));

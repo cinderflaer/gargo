@@ -8,6 +8,9 @@
 #include "nsContentUtils.h"
 #include "nsIScriptSecurityManager.h"
 #include "nsIStreamListener.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -38,7 +41,11 @@ NullHttpChannel::NullHttpChannel(nsIHttpChannel* chan)
   mAsyncOpenTime = TimeStamp::Now();
 
   nsCOMPtr<nsITimedChannel> timedChanel(do_QueryInterface(chan));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_nullc_has_timed_iface(timedChanel ? 1u : 0u)) {
+#else
   if (timedChanel) {
+#endif
     timedChanel->GetInitiatorType(mInitiatorType);
   }
 }
@@ -371,7 +378,13 @@ NullHttpChannel::Open(nsIInputStream** aStream) {
   nsCOMPtr<nsIStreamListener> listener;
   nsresult rv =
       nsContentSecurityManager::doContentSecurityCheck(this, listener);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_http_nullc_csec_ok(NS_FAILED(rv) ? 1u : 0u)) {
+    return rv;
+  }
+#else
   NS_ENSURE_SUCCESS(rv, rv);
+#endif
 
   return NS_ERROR_NOT_IMPLEMENTED;
 }
@@ -381,7 +394,13 @@ NullHttpChannel::AsyncOpen(nsIStreamListener* aListener) {
   nsCOMPtr<nsIStreamListener> listener = aListener;
   nsresult rv =
       nsContentSecurityManager::doContentSecurityCheck(this, listener);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_http_nullc_csec_ok(NS_FAILED(rv) ? 1u : 0u)) {
+    return rv;
+  }
+#else
   NS_ENSURE_SUCCESS(rv, rv);
+#endif
   return NS_ERROR_NOT_IMPLEMENTED;
 }
 
@@ -897,20 +916,37 @@ NullHttpChannel::SetDecompressDictionary(
   return NS_OK;
 }
 
-#define IMPL_TIMING_ATTR(name)                                           \
-  NS_IMETHODIMP                                                          \
-  NullHttpChannel::Get##name##Time(PRTime* _retval) {                    \
-    TimeStamp stamp;                                                     \
-    Get##name(&stamp);                                                   \
-    if (stamp.IsNull()) {                                                \
-      *_retval = 0;                                                      \
-      return NS_OK;                                                      \
-    }                                                                    \
-    *_retval =                                                           \
-        mChannelCreationTime +                                           \
-        (PRTime)((stamp - mChannelCreationTimestamp).ToSeconds() * 1e6); \
-    return NS_OK;                                                        \
-  }
+#ifdef MOZ_FIREBLOOD_GECKO
+#  define IMPL_TIMING_ATTR(name)                                           \
+    NS_IMETHODIMP                                                          \
+    NullHttpChannel::Get##name##Time(PRTime* _retval) {                    \
+      TimeStamp stamp;                                                     \
+      Get##name(&stamp);                                                   \
+      if (fb_http_nullc_stamp_is_null(stamp.IsNull() ? 1u : 0u)) {         \
+        *_retval = 0;                                                      \
+        return NS_OK;                                                      \
+      }                                                                    \
+      *_retval = static_cast<PRTime>(fb_http_nullc_time_usec(              \
+          static_cast<int64_t>(mChannelCreationTime),                      \
+          (stamp - mChannelCreationTimestamp).ToSeconds()));               \
+      return NS_OK;                                                        \
+    }
+#else
+#  define IMPL_TIMING_ATTR(name)                                           \
+    NS_IMETHODIMP                                                          \
+    NullHttpChannel::Get##name##Time(PRTime* _retval) {                    \
+      TimeStamp stamp;                                                     \
+      Get##name(&stamp);                                                   \
+      if (stamp.IsNull()) {                                                \
+        *_retval = 0;                                                      \
+        return NS_OK;                                                      \
+      }                                                                    \
+      *_retval =                                                           \
+          mChannelCreationTime +                                           \
+          (PRTime)((stamp - mChannelCreationTimestamp).ToSeconds() * 1e6); \
+      return NS_OK;                                                        \
+    }
+#endif
 
 IMPL_TIMING_ATTR(ChannelCreation)
 IMPL_TIMING_ATTR(AsyncOpen)

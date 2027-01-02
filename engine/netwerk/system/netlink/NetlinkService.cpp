@@ -26,6 +26,9 @@
 #include "nsPrintfCString.h"
 #include "nsString.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef MOZ_ENTERPRISE
 #  include "nsNetworkInterface_linux.h"
@@ -112,15 +115,48 @@ class NetlinkAddress {
       // the same interface, so we need to check prefixlen too.
       return false;
     }
-    size_t addrSize = (mIfam.ifa_family == AF_INET) ? sizeof(mAddr.addr4)
-                                                    : sizeof(mAddr.addr6);
+    size_t addrSize =
+#ifdef MOZ_FIREBLOOD_GECKO
+        fb_net_nls2_addr_size(static_cast<uint32_t>(mIfam.ifa_family),
+                              static_cast<uint32_t>(AF_INET),
+                              static_cast<uint32_t>(sizeof(mAddr.addr4)),
+                              static_cast<uint32_t>(sizeof(mAddr.addr6)));
+#else
+        (mIfam.ifa_family == AF_INET) ? sizeof(mAddr.addr4)
+                                      : sizeof(mAddr.addr6);
+#endif
     return memcmp(&mAddr, aOther.GetAddrPtr(), addrSize) == 0;
   }
 
   bool ContainsAddr(const in_common_addr* aAddr) {
-    int32_t addrSize = (mIfam.ifa_family == AF_INET)
-                           ? (int32_t)sizeof(mAddr.addr4)
-                           : (int32_t)sizeof(mAddr.addr6);
+    int32_t addrSize =
+#ifdef MOZ_FIREBLOOD_GECKO
+        static_cast<int32_t>(fb_net_nls2_addr_size(
+            static_cast<uint32_t>(mIfam.ifa_family),
+            static_cast<uint32_t>(AF_INET),
+            static_cast<uint32_t>(sizeof(mAddr.addr4)),
+            static_cast<uint32_t>(sizeof(mAddr.addr6))));
+    int32_t bits = mIfam.ifa_prefixlen;
+    if (!fb_net_nls2_prefix_in_range(bits, addrSize)) {
+      MOZ_ASSERT(false, "Unexpected prefix length!");
+      LOG(("Unexpected prefix length %d, maximum for this family is %d", bits,
+           addrSize * 8));
+      return false;
+    }
+    for (int32_t i = 0; i < addrSize; i++) {
+      uint8_t mask = fb_net_nls2_prefix_mask(bits);
+      if ((((unsigned char*)aAddr)[i] & mask) !=
+          (((unsigned char*)(&mAddr))[i] & mask)) {
+        return false;
+      }
+      bits -= 8;
+      if (bits <= 0) {
+        return true;
+      }
+    }
+#else
+        (mIfam.ifa_family == AF_INET) ? (int32_t)sizeof(mAddr.addr4)
+                                      : (int32_t)sizeof(mAddr.addr6);
     uint8_t maskit[] = {0x00, 0x80, 0xc0, 0xe0, 0xf0, 0xf8, 0xfc, 0xfe};
     int32_t bits = mIfam.ifa_prefixlen;
     if (bits > addrSize * 8) {
@@ -140,6 +176,7 @@ class NetlinkAddress {
         return true;
       }
     }
+#endif
     return true;
   }
 
@@ -151,9 +188,17 @@ class NetlinkAddress {
     ifam = (ifaddrmsg*)NLMSG_DATA(aNlh);
     len = IFA_PAYLOAD(aNlh);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_net_nls2_addr_family_ok(static_cast<uint32_t>(ifam->ifa_family),
+                                    static_cast<uint32_t>(AF_INET),
+                                    static_cast<uint32_t>(AF_INET6))) {
+      return false;
+    }
+#else
     if (ifam->ifa_family != AF_INET && ifam->ifa_family != AF_INET6) {
       return false;
     }
+#endif
 
     bool hasAddr = false;
     for (attr = IFA_RTA(ifam); RTA_OK(attr, len); attr = RTA_NEXT(attr, len)) {
@@ -170,9 +215,15 @@ class NetlinkAddress {
       }
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_net_nls2_addr_init_ok(hasAddr ? 1u : 0u)) {
+      return false;
+    }
+#else
     if (!hasAddr) {
       return false;
     }
+#endif
 
     memcpy(&mIfam, (ifaddrmsg*)NLMSG_DATA(aNlh), sizeof(mIfam));
     return true;
@@ -219,9 +270,17 @@ class NetlinkNeighbor {
     neigh = (ndmsg*)NLMSG_DATA(aNlh);
     len = aNlh->nlmsg_len - NLMSG_LENGTH(sizeof(*neigh));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_net_nls2_addr_family_ok(static_cast<uint32_t>(neigh->ndm_family),
+                                    static_cast<uint32_t>(AF_INET),
+                                    static_cast<uint32_t>(AF_INET6))) {
+      return false;
+    }
+#else
     if (neigh->ndm_family != AF_INET && neigh->ndm_family != AF_INET6) {
       return false;
     }
+#endif
 
     bool hasDST = false;
     for (attr = RTM_RTA(neigh); RTA_OK(attr, len); attr = RTA_NEXT(attr, len)) {
@@ -238,9 +297,15 @@ class NetlinkNeighbor {
       }
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_net_nls2_neigh_init_ok(hasDST ? 1u : 0u)) {
+      return false;
+    }
+#else
     if (!hasDST) {
       return false;
     }
+#endif
 
     memcpy(&mNeigh, (ndmsg*)NLMSG_DATA(aNlh), sizeof(mNeigh));
     return true;
@@ -258,8 +323,14 @@ class NetlinkLink {
   NetlinkLink() = default;
 
   bool IsUp() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_net_nls2_link_is_up(static_cast<uint32_t>(mIface.ifi_flags),
+                                  static_cast<uint32_t>(IFF_RUNNING),
+                                  static_cast<uint32_t>(IFF_LOOPBACK)) != 0;
+#else
     return (mIface.ifi_flags & IFF_RUNNING) &&
            !(mIface.ifi_flags & IFF_LOOPBACK);
+#endif
   }
 
   void GetName(nsACString& _retval) const { _retval = mName; }
@@ -285,8 +356,15 @@ class NetlinkLink {
         mName.Assign((char*)RTA_DATA(attr));
         hasName = true;
       } else if (attr->rta_type == IFLA_ADDRESS) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        memcpy(mMAC, RTA_DATA(attr),
+               static_cast<size_t>(fb_net_nls2_mac_copy_len(
+                   static_cast<uint64_t>(RTA_PAYLOAD(attr)),
+                   static_cast<uint64_t>(ETH_ALEN))));
+#else
         memcpy(mMAC, RTA_DATA(attr),
                std::min<size_t>(RTA_PAYLOAD(attr), ETH_ALEN));
+#endif
         hasMAC = true;
       }
 
@@ -295,9 +373,15 @@ class NetlinkLink {
       }
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_net_nls2_link_init_ok(hasName ? 1u : 0u)) {
+      return false;
+    }
+#else
     if (!hasName) {
       return false;
     }
+#endif
 
     memcpy(&mIface, (ifinfomsg*)NLMSG_DATA(aNlh), sizeof(mIface));
     return true;
@@ -319,7 +403,15 @@ class NetlinkRoute {
         mHasPrio(false) {}
 
   bool IsUnicast() const { return mRtm.rtm_type == RTN_UNICAST; }
-  bool ScopeIsUniverse() const { return mRtm.rtm_scope == RT_SCOPE_UNIVERSE; }
+  bool ScopeIsUniverse() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_net_nls2_is_scope_universe(
+               static_cast<uint32_t>(mRtm.rtm_scope),
+               static_cast<uint32_t>(RT_SCOPE_UNIVERSE)) != 0;
+#else
+    return mRtm.rtm_scope == RT_SCOPE_UNIVERSE;
+#endif
+  }
   bool IsDefault() const { return mRtm.rtm_dst_len == 0; }
   bool HasOif() const { return mHasOif; }
   uint8_t Oif() const { return mOif; }
@@ -361,36 +453,60 @@ class NetlinkRoute {
   }
 
   bool GatewayEquals(const NetlinkNeighbor& aNeigh) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_net_nls2_route_gw_match(mHasGWAddr ? 1u : 0u,
+                                    static_cast<uint32_t>(aNeigh.Family()),
+                                    static_cast<uint32_t>(mRtm.rtm_family))) {
+      return false;
+    }
+#else
     if (!mHasGWAddr) {
       return false;
     }
     if (aNeigh.Family() != mRtm.rtm_family) {
       return false;
     }
+#endif
     size_t addrSize = (mRtm.rtm_family == AF_INET) ? sizeof(mGWAddr.addr4)
                                                    : sizeof(mGWAddr.addr6);
     return memcmp(&mGWAddr, aNeigh.GetAddrPtr(), addrSize) == 0;
   }
 
   bool GatewayEquals(const NetlinkRoute* aRoute) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_net_nls2_route_gw_match((mHasGWAddr && aRoute->mHasGWAddr) ? 1u : 0u,
+                                    static_cast<uint32_t>(mRtm.rtm_family),
+                                    static_cast<uint32_t>(aRoute->mRtm.rtm_family))) {
+      return false;
+    }
+#else
     if (!mHasGWAddr || !aRoute->mHasGWAddr) {
       return false;
     }
     if (mRtm.rtm_family != aRoute->mRtm.rtm_family) {
       return false;
     }
+#endif
     size_t addrSize = (mRtm.rtm_family == AF_INET) ? sizeof(mGWAddr.addr4)
                                                    : sizeof(mGWAddr.addr6);
     return memcmp(&mGWAddr, &(aRoute->mGWAddr), addrSize) == 0;
   }
 
   bool PrefSrcAddrEquals(const NetlinkAddress& aAddress) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_net_nls2_route_src_match(mHasPrefSrcAddr ? 1u : 0u,
+                                     static_cast<uint32_t>(mRtm.rtm_family),
+                                     static_cast<uint32_t>(aAddress.Family()))) {
+      return false;
+    }
+#else
     if (!mHasPrefSrcAddr) {
       return false;
     }
     if (mRtm.rtm_family != aAddress.Family()) {
       return false;
     }
+#endif
     size_t addrSize = (mRtm.rtm_family == AF_INET) ? sizeof(mPrefSrcAddr.addr4)
                                                    : sizeof(mPrefSrcAddr.addr6);
     return memcmp(&mPrefSrcAddr, aAddress.GetAddrPtr(), addrSize) == 0;

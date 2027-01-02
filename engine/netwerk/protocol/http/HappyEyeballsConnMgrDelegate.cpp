@@ -12,6 +12,9 @@
 #include "nsHttpHandler.h"
 #include "nsHttpTransaction.h"
 #include "nsQueryObject.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -44,10 +47,18 @@ void DefaultHappyEyeballsConnMgrDelegate::AddTransaction(
 void DefaultHappyEyeballsConnMgrDelegate::ReportSpdyConnection(
     HttpConnectionBase* aConn, bool aUsingSpdy, bool aDisallowHttp3,
     ConnectionEntry* aEntry) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  RefPtr<nsHttpConnection> h1 = do_QueryObject(aConn);
+  if (fb_http_hecmd_has_h1(h1 ? 1u : 0u)) {
+    gHttpHandler->ConnMgr()->ReportSpdyConnection(h1, aUsingSpdy,
+                                                  aDisallowHttp3, aEntry);
+  }
+#else
   if (RefPtr<nsHttpConnection> h1 = do_QueryObject(aConn)) {
     gHttpHandler->ConnMgr()->ReportSpdyConnection(h1, aUsingSpdy,
                                                   aDisallowHttp3, aEntry);
   }
+#endif
 }
 
 void DefaultHappyEyeballsConnMgrDelegate::ReportHttp3Connection(

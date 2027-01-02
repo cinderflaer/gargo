@@ -28,6 +28,9 @@
 #include "nsThreadUtils.h"
 #include "secport.h"
 #include "xpcpublic.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::security::lockstore {
 
@@ -51,6 +54,25 @@ LockstoreService::~LockstoreService() {
 }
 
 nsresult LockstoreService::Init() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t isMain = NS_IsMainThread() ? 1u : 0u;
+  const uint32_t pastShut =
+      isMain ? (AppShutdown::IsInOrBeyond(ShutdownPhase::XPCOMWillShutdown) ? 1u : 0u) : 0u;
+  const uint32_t nssOk =
+      (isMain && !pastShut) ? (EnsureNSSInitializedChromeOrContent() ? 1u : 0u) : 0u;
+  const int32_t initAct = fb_sec_lks_init_gate(isMain, pastShut, nssOk);
+  if (initAct == 1) {
+    return NS_ERROR_NOT_SAME_THREAD;
+  }
+  if (initAct == 2) {
+    RecursiveMutexAutoLock lock(mMutex);
+    mShutdown = true;
+    return NS_OK;
+  }
+  if (initAct == 3) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   // Initialization is main-thread only. Fail instead, so that no service is
   // created and a later main-thread request creates it.
   if (!NS_IsMainThread()) {
@@ -72,6 +94,7 @@ nsresult LockstoreService::Init() {
   if (!EnsureNSSInitializedChromeOrContent()) {
     return NS_ERROR_FAILURE;
   }
+#endif
 
   nsCOMPtr<nsIObserverService> os = services::GetObserverService();
   if (os) {
@@ -99,21 +122,35 @@ void LockstoreService::CacheProfilePathOnMainThread() {
   MOZ_ASSERT(NS_IsMainThread());
   {
     RecursiveMutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_sec_lks_has_profile(mProfilePath.IsEmpty() ? 1u : 0u)) {
+      return;
+    }
+#else
     if (!mProfilePath.IsEmpty()) {
       // profile-do-change fires once, but stay idempotent.
       return;
     }
+#endif
   }
   // Resolve outside the lock: `nsIDirectoryService::Get` is main-thread only,
   // and holding mMutex across it would block any off-main `Do*` waiting on the
   // mutex behind the directory lookup.
   nsCOMPtr<nsIFile> profileDir;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const nsresult dirRv = NS_GetSpecialDirectory(NS_APP_USER_PROFILE_50_DIR,
+                                                getter_AddRefs(profileDir));
+  if (!fb_sec_lks_dir_ok(NS_FAILED(dirRv) ? 1u : 0u, profileDir ? 1u : 0u)) {
+    return;
+  }
+#else
   if (NS_FAILED(NS_GetSpecialDirectory(NS_APP_USER_PROFILE_50_DIR,
                                        getter_AddRefs(profileDir))) ||
       !profileDir) {
     // Profile not selected yet; resolved later on profile-do-change.
     return;
   }
+#endif
   nsAutoString widePath;
   if (NS_FAILED(profileDir->GetPath(widePath))) {
     return;
@@ -126,9 +163,15 @@ void LockstoreService::CacheProfilePathOnMainThread() {
 already_AddRefed<LockstoreService> LockstoreService::GetSingleton() {
   nsCOMPtr<nsILockstore> svc =
       do_GetService("@mozilla.org/security/lockstore;1");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_sec_lks_has_singleton(svc ? 1u : 0u)) {
+    return nullptr;
+  }
+#else
   if (!svc) {
     return nullptr;
   }
+#endif
   // The component is registered as a singleton in components.conf and
   // LockstoreService is the only implementer of nsILockstore in tree, so
   // a downcast is safe.
@@ -138,6 +181,16 @@ already_AddRefed<LockstoreService> LockstoreService::GetSingleton() {
 
 nsresult LockstoreService::EnsureOpenLocked() {
   mMutex.AssertCurrentThreadIn();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t openSt = fb_sec_lks_open_state(
+      mShutdown ? 1u : 0u, mKeystore ? 1u : 0u, mProfilePath.IsEmpty() ? 1u : 0u);
+  if (openSt == 1 || openSt == 2) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+  if (openSt == 0) {
+    return NS_OK;
+  }
+#else
   if (mShutdown) {
     return NS_ERROR_NOT_AVAILABLE;
   }
@@ -151,6 +204,7 @@ nsresult LockstoreService::EnsureOpenLocked() {
     // caller may retry once the profile is selected.
     return NS_ERROR_NOT_AVAILABLE;
   }
+#endif
   return keystore_open(&mProfilePath, &mKeystore);
 }
 
@@ -175,6 +229,16 @@ LockstoreService::Observe(nsISupports* aSubject, const char* aTopic,
   // finishes; a runnable that hasn't yet started will see mShutdown ==
   // true and fail via `EnsureOpenLocked`.
   RecursiveMutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_sec_lks_should_shutdown(mShutdown ? 1u : 0u)) {
+    return NS_OK;
+  }
+  mShutdown = true;
+  if (fb_sec_lks_has_keystore(mKeystore ? 1u : 0u)) {
+    keystore_close(mKeystore);
+    mKeystore = nullptr;
+  }
+#else
   if (mShutdown) {
     return NS_OK;
   }
@@ -183,6 +247,7 @@ LockstoreService::Observe(nsISupports* aSubject, const char* aTopic,
     keystore_close(mKeystore);
     mKeystore = nullptr;
   }
+#endif
   return NS_OK;
 }
 
@@ -230,9 +295,15 @@ class ZeroizingCString {
 
  private:
   void Wipe() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_sec_lks_should_wipe(static_cast<uint64_t>(mStr.Length()))) {
+      PORT_SafeZero(mStr.BeginWriting(), mStr.Length());
+    }
+#else
     if (mStr.Length() > 0) {
       PORT_SafeZero(mStr.BeginWriting(), mStr.Length());
     }
+#endif
   }
 
   nsCString mStr;
@@ -330,11 +401,17 @@ nsresult ImplXpcomMethod(LockstoreService* aLockstore, JSContext* aCx,
             }));
       }));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_sec_lks_promise_ok(NS_FAILED(rv) ? 1u : 0u)) {
+    domPromise->MaybeReject(rv);
+  }
+#else
   if (NS_FAILED(rv)) {
     // Dispatch failed; surface the failure to JS rather than leaving
     // the promise pending forever.
     domPromise->MaybeReject(rv);
   }
+#endif
   domPromise.forget(aPromise);
   return NS_OK;
 }
@@ -460,9 +537,16 @@ nsresult LockstoreService::DoMigrateDeksAndDeleteKek(
   MOZ_TRY(keystore_migrate_deks(mKeystore, &aFromKekRef, &aToKekRef));
   // Callers act on whether the DEKs moved, and by now they have. Reporting a
   // failed delete would make them treat the migration as not having happened.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_lks_migrate_warn(
+          NS_FAILED(keystore_delete_kek(mKeystore, &aFromKekRef)) ? 1u : 0u)) {
+    NS_WARNING("Failed to delete the migrated KEK");
+  }
+#else
   if (NS_FAILED(keystore_delete_kek(mKeystore, &aFromKekRef))) {
     NS_WARNING("Failed to delete the migrated KEK");
   }
+#endif
   return NS_OK;
 }
 

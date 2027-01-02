@@ -25676,6 +25676,55 @@ int32_t fb_net_fsc_out_ok(uint32_t has_ptr);
 int32_t fb_net_fsc_has_callback(uint32_t has_ptr);
 uint32_t fb_http_mha_merge_auth_flags(uint32_t cur_flags, uint32_t conn_based_flag);
 
+/* ---------- Wave 91: netwerk/ & security/ zero-alloc O(1) (47 exports) ---------- */
+int32_t fb_net_nls2_addr_family_ok(uint32_t family, uint32_t af_inet, uint32_t af_inet6);
+uint32_t fb_net_nls2_addr_size(uint32_t family, uint32_t af_inet, uint32_t sz4, uint32_t sz6);
+int32_t fb_net_nls2_prefix_in_range(int32_t bits, int32_t addr_size);
+uint8_t fb_net_nls2_prefix_mask(int32_t bits);
+int32_t fb_net_nls2_neigh_init_ok(uint32_t has_dst);
+int32_t fb_net_nls2_addr_init_ok(uint32_t has_addr);
+int32_t fb_net_nls2_link_is_up(uint32_t flags, uint32_t running_flag, uint32_t loopback_flag);
+int32_t fb_net_nls2_link_init_ok(uint32_t has_name);
+uint64_t fb_net_nls2_mac_copy_len(uint64_t payload_len, uint64_t eth_alen);
+int32_t fb_net_nls2_route_gw_match(uint32_t has_gw, uint32_t fam_a, uint32_t fam_b);
+int32_t fb_net_nls2_route_src_match(uint32_t has_src, uint32_t fam_a, uint32_t fam_b);
+int32_t fb_net_nls2_is_scope_universe(uint32_t scope, uint32_t universe_flag);
+int32_t fb_sec_lks_init_gate(uint32_t is_main, uint32_t past_shutdown, uint32_t nss_ok);
+int32_t fb_sec_lks_open_state(uint32_t is_shutdown, uint32_t has_keystore, uint32_t path_empty);
+int32_t fb_sec_lks_has_profile(uint32_t is_empty);
+int32_t fb_sec_lks_has_singleton(uint32_t has_ptr);
+int32_t fb_sec_lks_should_shutdown(uint32_t is_shutdown);
+int32_t fb_sec_lks_has_keystore(uint32_t has_ptr);
+int32_t fb_sec_lks_should_wipe(uint64_t len);
+int32_t fb_sec_lks_promise_ok(uint32_t rv_failed);
+int32_t fb_sec_lks_migrate_warn(uint32_t rv_failed);
+int32_t fb_sec_lks_dir_ok(uint32_t rv_failed, uint32_t has_dir);
+int32_t fb_sec_osr_cx_ok(uint32_t has_cx);
+int32_t fb_sec_osr_promise_ok(uint32_t rv_failed);
+int32_t fb_sec_osr_has_target(uint32_t has_ptr);
+int32_t fb_sec_osr_dispatch_failed(uint32_t rv_failed);
+int32_t fb_sec_osr_should_reject(uint32_t rv_failed);
+int32_t fb_sec_osr_has_last_changed_hi(uint64_t len);
+int32_t fb_sec_eroots_has_module(uint32_t has_ptr);
+int32_t fb_sec_eroots_off_main_ok(uint32_t is_main_thread);
+int32_t fb_sec_eroots_cert_found(uint64_t handle, uint64_t invalid_handle);
+int32_t fb_sec_eroots_is_root_flag(uint32_t is_root);
+int32_t fb_sec_eroots_valid_slot_count(int32_t count);
+int32_t fb_net_nmod_out_ptr_ok(uint32_t has_ptr);
+int32_t fb_net_nmod_create_ok(uint32_t rv_failed);
+int32_t fb_net_nmod_qi_failed(uint32_t rv_failed);
+int32_t fb_net_nmod_https_init_ok(uint32_t rv_failed);
+int32_t fb_net_dbusw_is_wifi_dev(uint32_t dev_type, uint32_t wifi_type);
+int32_t fb_net_dbusw_ssid_len_ok(uint64_t len, uint64_t max_len);
+int32_t fb_net_dbusw_signal_dbm(uint32_t strength_pct);
+int32_t fb_net_dbusw_has_proxy(uint32_t has_ptr);
+int32_t fb_net_dbusw_mac_tok_ok(uint32_t has_tok);
+int32_t fb_http_nullc_has_timed_iface(uint32_t has_ptr);
+int32_t fb_http_nullc_csec_ok(uint32_t rv_failed);
+int32_t fb_http_nullc_stamp_is_null(uint32_t is_null);
+int64_t fb_http_nullc_time_usec(int64_t creation_usec, double delta_sec);
+int32_t fb_http_hecmd_has_h1(uint32_t has_ptr);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

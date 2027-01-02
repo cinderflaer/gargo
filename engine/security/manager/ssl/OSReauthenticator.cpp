@@ -21,6 +21,9 @@
 #include "nsPIDOMWindowInlines.h"
 #include "nsServiceManagerUtils.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 NS_IMPL_ISUPPORTS(OSReauthenticator, nsIOSReauthenticator)
 
@@ -454,6 +457,20 @@ static void BackgroundReauthenticateUser(RefPtr<Promise>& aPromise,
       [rv, results = std::move(results),
        prefLastChangedUpdates = std::move(prefLastChangedUpdates),
        aPromise = std::move(aPromise)]() {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_sec_osr_should_reject(NS_FAILED(rv) ? 1u : 0u)) {
+          aPromise->MaybeReject(rv);
+        } else {
+          aPromise->MaybeResolve(results);
+        }
+
+        nsresult rv = Preferences::SetBool(PREF_BLANK_PASSWORD, results[1]);
+        if (NS_FAILED(rv)) {
+          return;
+        }
+        if (fb_sec_osr_has_last_changed_hi(
+                static_cast<uint64_t>(prefLastChangedUpdates.Length()))) {
+#else
         if (NS_FAILED(rv)) {
           aPromise->MaybeReject(rv);
         } else {
@@ -465,6 +482,7 @@ static void BackgroundReauthenticateUser(RefPtr<Promise>& aPromise,
           return;
         }
         if (prefLastChangedUpdates.Length() > 1) {
+#endif
           rv = Preferences::SetInt(PREF_PASSWORD_LAST_CHANGED_HI,
                                    prefLastChangedUpdates[0]);
           if (NS_FAILED(rv)) {
@@ -483,6 +501,17 @@ OSReauthenticator::AsyncReauthenticateUser(const nsAString& aMessageText,
                                            mozIDOMWindow* aParentWindow,
                                            JSContext* aCx,
                                            Promise** promiseOut) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_sec_osr_cx_ok(aCx ? 1u : 0u)) {
+    return NS_ERROR_INVALID_ARG;
+  }
+
+  RefPtr<Promise> promiseHandle;
+  nsresult rv = GetPromise(aCx, promiseHandle);
+  if (!fb_sec_osr_promise_ok(NS_FAILED(rv) ? 1u : 0u)) {
+    return rv;
+  }
+#else
   NS_ENSURE_ARG_POINTER(aCx);
 
   RefPtr<Promise> promiseHandle;
@@ -490,6 +519,7 @@ OSReauthenticator::AsyncReauthenticateUser(const nsAString& aMessageText,
   if (NS_FAILED(rv)) {
     return rv;
   }
+#endif
 
   WindowsHandle hwndParent = 0;
   if (aParentWindow) {
@@ -542,6 +572,15 @@ OSReauthenticator::AsyncReauthenticateUser(const nsAString& aMessageText,
 
   nsCOMPtr<nsIEventTarget> target(
       do_GetService(NS_STREAMTRANSPORTSERVICE_CONTRACTID));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_sec_osr_has_target(target ? 1u : 0u)) {
+    return NS_ERROR_FAILURE;
+  }
+  rv = target->Dispatch(runnable, NS_DISPATCH_NORMAL);
+  if (fb_sec_osr_dispatch_failed(NS_FAILED(rv) ? 1u : 0u)) {
+    return rv;
+  }
+#else
   if (!target) {
     return NS_ERROR_FAILURE;
   }
@@ -549,6 +588,7 @@ OSReauthenticator::AsyncReauthenticateUser(const nsAString& aMessageText,
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#endif
 
   promiseHandle.forget(promiseOut);
   return NS_OK;
