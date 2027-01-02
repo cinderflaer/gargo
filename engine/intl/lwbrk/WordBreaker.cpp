@@ -7,6 +7,9 @@
 #include "icu4x/WordSegmenter.hpp"
 #include "mozilla/CheckedInt.h"
 #include "nsUnicharUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using mozilla::intl::WordBreaker;
 using mozilla::intl::WordRange;
@@ -16,7 +19,11 @@ WordRange WordBreaker::FindWord(const nsAString& aText, uint32_t aPos,
   const CheckedInt<uint32_t> len = aText.Length();
   MOZ_RELEASE_ASSERT(len.isValid());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_xpcom_wordbrk_in_bounds(aPos, len.value())) {
+#else
   if (aPos >= len.value()) {
+#endif
     return {len.value(), len.value()};
   }
 

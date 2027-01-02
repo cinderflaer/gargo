@@ -12,6 +12,9 @@
 #include "nsString.h"
 #include "nsXULAppAPI.h"
 #include "prenv.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 static const char kLoggingPrefPrefix[] = "logging.";
 static const char kLoggingConfigPrefPrefix[] = "logging.config";
@@ -58,6 +61,34 @@ static void LoadPrefValue(const char* aName) {
   int32_t prefLevel = 0;
   nsAutoCString prefValue;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t cfgId = fb_xpcom_log_config_pref_id(
+      reinterpret_cast<const uint8_t*>(aName), strlen(aName));
+  if (cfgId == 1) {
+    rv = Preferences::GetCString(aName, prefValue);
+    // The pref was reset. Clear the user file.
+    if (NS_FAILED(rv) || prefValue.IsEmpty()) {
+      LogModule::SetLogFile(nullptr);
+      return;
+    }
+
+    // If the pref value doesn't have a PID placeholder, append it to the end.
+    if (!strstr(prefValue.get(), MOZ_LOG_PID_TOKEN)) {
+      prefValue.AppendLiteral(MOZ_LOG_PID_TOKEN);
+    }
+
+    LogModule::SetLogFile(prefValue.get());
+  } else if (cfgId == 2) {
+    bool addTimestamp = Preferences::GetBool(aName, false);
+    LogModule::SetAddTimestamp(addTimestamp);
+  } else if (cfgId == 3) {
+    bool sync = Preferences::GetBool(aName, false);
+    LogModule::SetIsSync(sync);
+  } else if (cfgId == 4) {
+    bool captureStacks = Preferences::GetBool(aName, false);
+    LogModule::SetCaptureStacks(captureStacks);
+  }
+#else
   if (strncmp(aName, kLoggingConfigPrefPrefix, kLoggingConfigPrefixLen) == 0) {
     nsAutoCString prefName(aName);
 
@@ -86,10 +117,16 @@ static void LoadPrefValue(const char* aName) {
       LogModule::SetCaptureStacks(captureStacks);
     }
   }
+#endif
 
   if (Preferences::GetInt(aName, &prefLevel) == NS_OK) {
     logLevel = ToLogLevel(prefLevel);
   } else if (Preferences::GetCString(aName, prefValue) == NS_OK) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    logLevel = static_cast<LogLevel>(fb_xpcom_log_pref_level_id(
+        reinterpret_cast<const uint8_t*>(prefValue.BeginReading()),
+        prefValue.Length()));
+#else
     if (prefValue.LowerCaseEqualsLiteral("error")) {
       logLevel = LogLevel::Error;
     } else if (prefValue.LowerCaseEqualsLiteral("warning")) {
@@ -101,6 +138,7 @@ static void LoadPrefValue(const char* aName) {
     } else if (prefValue.LowerCaseEqualsLiteral("verbose")) {
       logLevel = LogLevel::Verbose;
     }
+#endif
   }
 
   const char* moduleName = aName + strlen(kLoggingPrefPrefix);

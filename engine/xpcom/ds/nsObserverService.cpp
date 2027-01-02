@@ -26,6 +26,9 @@
 #include "nsString.h"
 #include "nsThreadUtils.h"
 #include "xpcpublic.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 // Log module for nsObserverService logging...
 //
@@ -182,12 +185,18 @@ nsresult nsObserverService::EnsureValidCall() const {
 nsresult nsObserverService::FilterHttpOnTopics(const char* aTopic) {
   // Specifically allow some http-on-* observer notifications in the child
   // process.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (mozilla::net::IsNeckoChild() &&
+      !fb_xpcom_obs_http_on_allowed(reinterpret_cast<const uint8_t*>(aTopic),
+                                    strlen(aTopic))) {
+#else
   if (mozilla::net::IsNeckoChild() && !strncmp(aTopic, "http-on-", 8) &&
       strcmp(aTopic, "http-on-before-stop-request") &&
       strcmp(aTopic, "http-on-failed-opening-request") &&
       strcmp(aTopic, "http-on-resource-cache-response") &&
       strcmp(aTopic, "http-on-opening-request") &&
       strcmp(aTopic, "http-on-stop-request")) {
+#endif
     nsCOMPtr<nsIConsoleService> console(
         do_GetService(NS_CONSOLESERVICE_CONTRACTID));
     nsCOMPtr<nsIScriptError> error(

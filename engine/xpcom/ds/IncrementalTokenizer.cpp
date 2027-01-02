@@ -9,6 +9,9 @@
 #include "IncrementalTokenizer.h"
 #include "mozilla/AutoRestore.h"
 #include "nsIInputStream.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -46,8 +49,12 @@ nsresult IncrementalTokenizer::FeedInput(nsIInputStream* aInput,
   nsresult rv = NS_OK;
   while (NS_SUCCEEDED(rv) && aCount) {
     nsCString::index_type remainder = mInput.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+    nsCString::index_type load = fb_xpcom_tok_load_bytes(aCount, remainder);
+#else
     nsCString::index_type load =
         std::min<nsCString::index_type>(aCount, PR_UINT32_MAX - remainder);
+#endif
 
     if (!load) {
       NS_ERROR("IncrementalTokenizer consumer not reading data?");

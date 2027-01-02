@@ -48,6 +48,9 @@
 #include "nsNetUtil.h"
 #include "xpcpublic.h"
 #include "mozilla/Components.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -306,8 +309,15 @@ nsHtml5TreeOpExecutor::DidBuildModel(bool aTerminated) {
     // etc. being viewed as text.)
     nsAutoString contentType;
     mDocument->GetContentType(contentType);
+#ifdef MOZ_FIREBLOOD_GECKO
+    bool htmlOrPlain =
+        fb_xpcom_html5_is_html_or_plain_u16(
+            reinterpret_cast<const uint16_t*>(contentType.BeginReading()),
+            contentType.Length()) != 0;
+#else
     bool htmlOrPlain = contentType.EqualsLiteral(u"text/html") ||
                        contentType.EqualsLiteral(u"text/plain");
+#endif
 
     // Log outcome only for HTTP status code 200 in order to exclude
     // error pages.
@@ -1071,9 +1081,14 @@ void nsHtml5TreeOpExecutor::MaybeComplainAboutCharset(const char* aMsgId,
                                                       bool aError,
                                                       uint32_t aLineNumber) {
   // Encoding errors don't count towards already complaining
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_xpcom_html5_is_encoding_err_msg(
+          reinterpret_cast<const uint8_t*>(aMsgId), strlen(aMsgId))) {
+#else
   if (!(!strcmp(aMsgId, "html-parser-encoding-error") ||
         !strcmp(aMsgId, "html-parser-encoding-error-frame") ||
         !strcmp(aMsgId, "html-parser-encoding-error-frame-plain"))) {
+#endif
     if (mAlreadyComplainedAboutCharset) {
       return;
     }

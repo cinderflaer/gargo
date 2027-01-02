@@ -64,6 +64,9 @@
 #include "nsTPromiseFlatString.h"
 #include "nsThreadUtils.h"
 #include "nsXULAppAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 extern "C" {
 // Defined in intl/encoding_glue/src/lib.rs
@@ -548,6 +551,14 @@ nsresult nsHtml5StreamParser::SniffStreamBytes(Span<const uint8_t> aFromSegment,
       case BOM_SNIFFING_NOT_STARTED:
         MOZ_ASSERT(i == 0, "Bad BOM sniffing state.");
         MOZ_ASSERT(!aEof, "Should have checked for aEof above!");
+#ifdef MOZ_FIREBLOOD_GECKO
+        mBomState = static_cast<eBomState>(fb_xpcom_html5_bom_first_byte(
+            aFromSegment[0],
+            (mCharsetSource < kCharsetFromXmlDeclarationUtf16 &&
+             mCharsetSource != kCharsetFromChannel)
+                ? 1
+                : 0));
+#else
         switch (aFromSegment[0]) {
           case 0xEF:
             mBomState = SEEN_UTF_8_FIRST_BYTE;
@@ -578,6 +589,7 @@ nsresult nsHtml5StreamParser::SniffStreamBytes(Span<const uint8_t> aFromSegment,
             mBomState = BOM_SNIFFING_OVER;
             break;
         }
+#endif
         break;
       case SEEN_UTF_16_LE_FIRST_BYTE:
         if (!aEof && aFromSegment[i] == 0xFE) {

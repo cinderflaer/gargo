@@ -14,6 +14,9 @@
 #include "nsIInputStreamTee.h"
 #include "nsIOutputStream.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -104,7 +107,11 @@ class nsInputStreamTeeWriteEvent : public Runnable {
       }
       totalBytesWritten += bytesWritten;
       NS_ASSERTION(bytesWritten <= mCount, "wrote too much");
+#ifdef MOZ_FIREBLOOD_GECKO
+      mCount = fb_xpcom_tee_bytes_left(mCount, bytesWritten);
+#else
       mCount -= bytesWritten;
+#endif
     }
     return NS_OK;
   }
@@ -171,7 +178,11 @@ nsresult nsInputStreamTee::TeeSegment(const char* aBuf, uint32_t aCount) {
       }
       totalBytesWritten += bytesWritten;
       NS_ASSERTION(bytesWritten <= aCount, "wrote too much");
+#ifdef MOZ_FIREBLOOD_GECKO
+      aCount = fb_xpcom_tee_bytes_left(aCount, bytesWritten);
+#else
       aCount -= bytesWritten;
+#endif
     }
     return NS_OK;
   }

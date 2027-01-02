@@ -17112,6 +17112,23 @@ int32_t fb_media_xre_ends_with_bin_suffix(
     const uint8_t *src_ptr,
     uint64_t src_len);
 
+/* GARGO Wave 15 (xpcom/ds, xpcom/base, xpcom/io, parser/html, intl/lwbrk): */
+uint8_t fb_xpcom_obs_http_on_allowed(const uint8_t* topic, uint64_t len);
+int32_t fb_xpcom_log_pref_level_id(const uint8_t* val, uint64_t len);
+uint32_t fb_xpcom_log_config_pref_id(const uint8_t* name, uint64_t len);
+uint32_t fb_xpcom_html5_bom_first_byte(uint8_t byte, uint8_t allow_xml_utf16);
+uint8_t fb_xpcom_html5_is_html_or_plain_u16(const uint16_t* ptr, uint64_t len);
+uint8_t fb_xpcom_html5_is_encoding_err_msg(const uint8_t* msg, uint64_t len);
+uint32_t fb_xpcom_html5_pack_line(uint32_t high, uint32_t low);
+uint32_t fb_xpcom_tok_load_bytes(uint32_t count, uint32_t remainder);
+uint8_t fb_xpcom_comarr_range_valid(uint32_t index, uint32_t count, uint32_t length);
+uint8_t fb_xpcom_comarr_can_insert(uint32_t index, uint32_t length);
+uint64_t fb_xpcom_sliced_clamp_start(uint64_t start, uint64_t max_pos);
+uint64_t fb_xpcom_sliced_clamp_len(uint64_t len, uint64_t start, uint64_t max_pos);
+uint8_t fb_xpcom_wordbrk_in_bounds(uint32_t pos, uint32_t len);
+uint32_t fb_xpcom_seek_pos_clamp(uint32_t cur, uint32_t target, uint8_t forward);
+uint32_t fb_xpcom_tee_bytes_left(uint32_t remaining, uint32_t written);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

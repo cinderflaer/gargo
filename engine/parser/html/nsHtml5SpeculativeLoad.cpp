@@ -5,6 +5,9 @@
 #include "nsHtml5SpeculativeLoad.h"
 #include "mozilla/Encoding.h"
 #include "nsHtml5TreeOpExecutor.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -133,7 +136,11 @@ void nsHtml5SpeculativeLoad::Perform(nsHtml5TreeOpExecutor* aExecutor) {
           (uint32_t)
               mTypeOrCharsetSourceOrDocumentModeOrMetaCSPOrSizesOrIntegrity
                   .CharAt(1);
+#ifdef MOZ_FIREBLOOD_GECKO
+      uint32_t line = fb_xpcom_html5_pack_line(high, low);
+#else
       uint32_t line = (high << 16) | low;
+#endif
       aExecutor->MaybeComplainAboutCharset(mMsgId, mIsError, (int32_t)line);
     } break;
     default:

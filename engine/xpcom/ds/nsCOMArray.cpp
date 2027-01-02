@@ -6,6 +6,9 @@
 
 #include "mozilla/OperatorNewExtensions.h"
 #include "nsCOMPtr.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 // This specialization is private to nsCOMArray.
 // It exists solely to automatically zero-out newly created array elements.
@@ -92,7 +95,12 @@ bool nsCOMArray_base::EnumerateBackwards(nsBaseArrayEnumFunc aFunc,
 }
 
 bool nsCOMArray_base::InsertObjectAt(nsISupports* aObject, int32_t aIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_xpcom_comarr_can_insert((uint32_t)aIndex,
+                                  static_cast<uint32_t>(mArray.Length()))) {
+#else
   if ((uint32_t)aIndex > mArray.Length()) {
+#endif
     return false;
   }
 
@@ -114,7 +122,12 @@ void nsCOMArray_base::InsertElementAt(uint32_t aIndex,
 
 bool nsCOMArray_base::InsertObjectsAt(const nsCOMArray_base& aObjects,
                                       int32_t aIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_xpcom_comarr_can_insert((uint32_t)aIndex,
+                                  static_cast<uint32_t>(mArray.Length()))) {
+#else
   if ((uint32_t)aIndex > mArray.Length()) {
+#endif
     return false;
   }
 
@@ -186,7 +199,12 @@ void nsCOMArray_base::RemoveElementAt(uint32_t aIndex) {
 }
 
 bool nsCOMArray_base::RemoveObjectsAt(int32_t aIndex, int32_t aCount) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_comarr_range_valid(uint32_t(aIndex), uint32_t(aCount),
+                                  static_cast<uint32_t>(mArray.Length()))) {
+#else
   if (uint32_t(aIndex) + uint32_t(aCount) <= mArray.Length()) {
+#endif
     nsTArray<nsISupports*> elementsToDestroy(aCount);
     elementsToDestroy.AppendElements(mArray.Elements() + aIndex, aCount);
     mArray.RemoveElementsAt(aIndex, aCount);

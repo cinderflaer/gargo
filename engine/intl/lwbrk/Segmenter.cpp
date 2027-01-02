@@ -14,6 +14,9 @@
 #include "nsUnicodeProperties.h"
 #include "mozilla/Utf16.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include <mutex>
 
@@ -26,9 +29,13 @@ SegmentIteratorUtf16::SegmentIteratorUtf16(Span<const char16_t> aText)
     : mText(aText) {}
 
 Maybe<uint32_t> SegmentIteratorUtf16::Seek(uint32_t aPos) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  mPos = fb_xpcom_seek_pos_clamp(mPos, aPos, 1);
+#else
   if (mPos < aPos) {
     mPos = aPos;
   }
+#endif
   return Next();
 }
 
@@ -242,9 +249,13 @@ Maybe<uint32_t> GraphemeClusterBreakReverseIteratorUtf16::Next() {
 }
 
 Maybe<uint32_t> GraphemeClusterBreakReverseIteratorUtf16::Seek(uint32_t aPos) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  mPos = fb_xpcom_seek_pos_clamp(mPos, aPos, 0);
+#else
   if (mPos > aPos) {
     mPos = aPos;
   }
+#endif
   return Next();
 }
 

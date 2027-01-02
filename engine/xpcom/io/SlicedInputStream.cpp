@@ -65,8 +65,13 @@ SlicedInputStream::SlicedInputStream(
       mWeakAsyncInputStream(nullptr),
       mWeakInputStreamLength(nullptr),
       mWeakAsyncInputStreamLength(nullptr),
+#ifdef MOZ_FIREBLOOD_GECKO
+      mStart(fb_xpcom_sliced_clamp_start(aStart, kMaxStreamPos)),
+      mLength(fb_xpcom_sliced_clamp_len(aLength, mStart, kMaxStreamPos)),
+#else
       mStart(std::clamp<uint64_t>(aStart, 0, kMaxStreamPos)),
       mLength(std::clamp<uint64_t>(aLength, 0, kMaxStreamPos - mStart)),
+#endif
       mExactLength(aExactLength),
       mCurPos(0),
       mClosed(false),
