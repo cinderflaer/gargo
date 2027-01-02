@@ -1018,7 +1018,11 @@ void mozInlineSpellWordUtil::SoftText::AdjustBeginAndBuildText(
   int32_t checkBeforeOffset = mBegin.mOffset;
   while (node) {
     if (ContainsDOMWordSeparator(node, checkBeforeOffset, &firstOffsetInNode)) {
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_iswu_is_begin_node(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(node)), static_cast<uint64_t>(reinterpret_cast<uintptr_t>(mBegin.mNode))) != 0) {
+      #else
       if (node == mBegin.mNode) {
+      #endif
         // If we find a word separator on the first node, look at the preceding
         // word on the text node as well.
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -1085,7 +1089,11 @@ void mozInlineSpellWordUtil::SoftText::AdjustBeginAndBuildText(
   // Leave this outside the loop so large heap string allocations can be reused
   // across iterations
   while (node) {
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_iswu_is_end_node(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(node)), static_cast<uint64_t>(reinterpret_cast<uintptr_t>(mEnd.mNode))) != 0) {
+    #else
     if (node == mEnd.mNode) {
+    #endif
       seenSoftEnd = true;
     }
 
@@ -1135,7 +1143,11 @@ void mozInlineSpellWordUtil::SoftText::AdjustBeginAndBuildText(
 
     CheckLeavingBreakElementClosure closure = {false};
     node = FindNextNode(node, aRootNode, CheckLeavingBreakElement, &closure);
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_iswu_left_or_break(closure.mLeftBreakElement ? 1 : ((node && IsBreakElement(node)) ? 2 : 0)) != 0) {
+    #else
     if (closure.mLeftBreakElement || (node && IsBreakElement(node))) {
+    #endif
       // We left, or are entering, a break element (e.g., block). Maybe we can
       // stop now.
       if (seenSoftEnd) break;
@@ -1207,7 +1219,11 @@ int32_t mozInlineSpellWordUtil::MapDOMPositionToSoftTextOffset(
 
   for (int32_t i = 0; i < int32_t(mSoftText.GetDOMMapping().Length()); ++i) {
     const DOMTextMapping& map = mSoftText.GetDOMMapping()[i];
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_iswu_same_map_node(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(map.mNodeOffset.mNode)), static_cast<uint64_t>(reinterpret_cast<uintptr_t>(aNodeOffset.mNode))) != 0) {
+    #else
     if (map.mNodeOffset.mNode == aNodeOffset.mNode) {
+    #endif
       // Allow offsets at either end of the string, in particular, allow the
       // offset that's at the end of the contributed string
       int32_t offsetInContributedString =

@@ -50,7 +50,11 @@ bool mozEnglishWordUtils::FindNextWord(const nsAString& aWord, uint32_t offset,
   // XXX These loops should be modified to handle non-BMP characters.
   // if previous character is a word character, need to advance out of the
   // word
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ewu_prev_is_alpha(offset > 0 ? (ucIsAlpha(*(p - 1)) ? 2 : 1) : 0) != 0) {
+  #else
   if (offset > 0 && ucIsAlpha(*(p - 1))) {
+  #endif
     while (p < endbuf && ucIsAlpha(*p)) {
       p++;
     }
@@ -83,7 +87,11 @@ bool mozEnglishWordUtils::FindNextWord(const nsAString& aWord, uint32_t offset,
 
       // ok, if we got a url, adjust the array bounds, skip the current url
       // text and find the next word again
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_ewu_both_pos_valid(static_cast<int32_t>(startPos), static_cast<int32_t>(endPos)) != 0) {
+      #else
       if (startPos != -1 && endPos != -1) {
+      #endif
         startWord = p + endPos + 1;  // skip over the url
 
         // now recursively call FindNextWord to search for the next word now
@@ -97,7 +105,11 @@ bool mozEnglishWordUtils::FindNextWord(const nsAString& aWord, uint32_t offset,
     p--;
   }
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ewu_at_endbuf(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(startWord)), static_cast<uint64_t>(reinterpret_cast<uintptr_t>(endbuf))) != 0) {
+  #else
   if (startWord == endbuf) {
+  #endif
     *begin = -1;
     *end = -1;
     return false;

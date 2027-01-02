@@ -559,7 +559,11 @@ nsresult nsThreadManager::DispatchToBackgroundThread(
   RefPtr<BackgroundEventTarget> backgroundTarget;
   {
     OffTheBooksMutexAutoLock lock(mMutex);
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_tmgr3_disallow_or_no_bg_a(AllowNewXPCOMThreadsLocked() ? (mBackgroundEventTarget ? 2 : 1) : 0) != 0) {
+    #else
     if (!AllowNewXPCOMThreadsLocked() || !mBackgroundEventTarget) {
+    #endif
       return NS_ERROR_FAILURE;
     }
     backgroundTarget = mBackgroundEventTarget;
@@ -573,7 +577,11 @@ already_AddRefed<TaskQueue> nsThreadManager::CreateBackgroundTaskQueue(
   RefPtr<BackgroundEventTarget> backgroundTarget;
   {
     OffTheBooksMutexAutoLock lock(mMutex);
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_tmgr3_disallow_or_no_bg_b(AllowNewXPCOMThreadsLocked() ? (mBackgroundEventTarget ? 2 : 1) : 0) != 0) {
+    #else
     if (!AllowNewXPCOMThreadsLocked() || !mBackgroundEventTarget) {
+    #endif
       return nullptr;
     }
     backgroundTarget = mBackgroundEventTarget;
@@ -591,7 +599,11 @@ nsThread* nsThreadManager::GetCurrentThread() {
 
   // Keep this function working early during startup or late during shutdown on
   // the main thread.
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_tmgr3_disallow_or_main(!AllowNewXPCOMThreads() ? 1 : (NS_IsMainThread() ? 2 : 0)) != 0) {
+  #else
   if (!AllowNewXPCOMThreads() || NS_IsMainThread()) {
+  #endif
     return nullptr;
   }
 

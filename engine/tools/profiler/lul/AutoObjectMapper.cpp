@@ -59,7 +59,11 @@ bool AutoObjectMapperPOSIX::Map(/*OUT*/ void** start, /*OUT*/ size_t* length,
   MOZ_ASSERT(!mIsMapped);
 
   int fd = open(fileName.c_str(), O_RDONLY);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_aom_fd_invalid(static_cast<int32_t>(fd)) != 0) {
+  #else
   if (fd == -1) {
+  #endif
     failedToMessage(mLog, "open", fileName);
     return false;
   }
@@ -67,7 +71,11 @@ bool AutoObjectMapperPOSIX::Map(/*OUT*/ void** start, /*OUT*/ size_t* length,
   struct stat st;
   int err = fstat(fd, &st);
   size_t sz = (err == 0) ? st.st_size : 0;
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_aom_bad_stat_range(static_cast<int32_t>(err), static_cast<uint64_t>(sz), static_cast<uint64_t>(offset)) != 0) {
+  #else
   if (err != 0 || sz == 0 || offset >= sz) {
+  #endif
     failedToMessage(mLog, "fstat", fileName);
     close(fd);
     return false;
@@ -75,7 +83,11 @@ bool AutoObjectMapperPOSIX::Map(/*OUT*/ void** start, /*OUT*/ size_t* length,
 
   size_t mapSize = sz - offset;
   void* image = mmap(nullptr, mapSize, PROT_READ, MAP_SHARED, fd, offset);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_aom_map_failed(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(image)), static_cast<uint64_t>(reinterpret_cast<uintptr_t>(MAP_FAILED))) != 0) {
+  #else
   if (image == MAP_FAILED) {
+  #endif
     failedToMessage(mLog, "mmap", fileName);
     close(fd);
     return false;

@@ -301,7 +301,11 @@ void ThreadEventQueue::SetObserver(nsIThreadObserver* aObserver) {
 nsresult ThreadEventQueue::RegisterShutdownTask(nsITargetShutdownTask* aTask) {
   NS_ENSURE_ARG(aTask);
   MutexAutoLock lock(mLock);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_teq3_doomed_or_shut_a(mEventsAreDoomed ? 1 : 0, mShutdownTasksRun ? 1 : 0) != 0) {
+  #else
   if (mEventsAreDoomed || mShutdownTasksRun) {
+  #endif
     return NS_ERROR_UNEXPECTED;
   }
   return mShutdownTasks.AddTask(aTask);
@@ -311,7 +315,11 @@ nsresult ThreadEventQueue::UnregisterShutdownTask(
     nsITargetShutdownTask* aTask) {
   NS_ENSURE_ARG(aTask);
   MutexAutoLock lock(mLock);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_teq3_doomed_or_shut_b(mEventsAreDoomed ? 1 : 0, mShutdownTasksRun ? 1 : 0) != 0) {
+  #else
   if (mEventsAreDoomed || mShutdownTasksRun) {
+  #endif
     return NS_ERROR_UNEXPECTED;
   }
   return mShutdownTasks.RemoveTask(aTask);

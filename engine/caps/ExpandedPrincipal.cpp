@@ -181,7 +181,11 @@ nsIPrincipal* ExpandedPrincipal::PrincipalToInherit(nsIURI* aRequestedURI) {
 nsresult ExpandedPrincipal::GetScriptLocation(nsACString& aStr) {
   aStr.AssignLiteral("[Expanded Principal [");
   for (size_t i = 0; i < mPrincipals.Length(); ++i) {
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_exprin_idx_nonzero(static_cast<uint64_t>(i)) != 0) {
+    #else
     if (i != 0) {
+    #endif
       aStr.AppendLiteral(", ");
     }
 
@@ -208,7 +212,11 @@ NS_IMETHODIMP
 ExpandedPrincipal::Deserializer::Read(nsIObjectInputStream* aStream) {
   uint32_t version;
   nsresult rv = aStream->Read32(&version);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_exprin_ver_mismatch(static_cast<uint32_t>(version), static_cast<uint32_t>(kSerializationVersion)) != 0) {
+  #else
   if (version != kSerializationVersion) {
+  #endif
     MOZ_ASSERT(false,
                "We really need to add handling of the old(?) version here");
     return NS_ERROR_UNEXPECTED;
@@ -281,7 +289,11 @@ nsresult ExpandedPrincipal::WriteJSONInnerProperties(JSONWriter& aWriter) {
 
   nsAutoCString suffix;
   OriginAttributesRef().CreateSuffix(suffix);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_exprin_has_suffix(static_cast<uint64_t>(suffix.Length())) != 0) {
+  #else
   if (suffix.Length() > 0) {
+  #endif
     WriteJSONProperty<eSuffix>(aWriter, suffix);
   }
 

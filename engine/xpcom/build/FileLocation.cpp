@@ -118,7 +118,11 @@ void FileLocation::GetURIString(nsACString& aResult) const {
 }
 
 already_AddRefed<nsIFile> FileLocation::GetBaseFile() {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_floc_is_zip_with_base(IsZip() ? (mBaseZip ? 2 : 1) : 0) != 0) {
+  #else
   if (IsZip() && mBaseZip) {
+  #endif
     RefPtr<nsZipHandle> handler = mBaseZip->GetFD();
     if (handler) {
       return handler->mFile.GetBaseFile();
@@ -131,11 +135,19 @@ already_AddRefed<nsIFile> FileLocation::GetBaseFile() {
 }
 
 bool FileLocation::Equals(const FileLocation& aFile) const {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_floc_path_mismatch(mPath != aFile.mPath ? 1 : 0) != 0) {
+  #else
   if (mPath != aFile.mPath) {
+  #endif
     return false;
   }
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_floc_both_base_files(mBaseFile ? 1 : 0, aFile.mBaseFile ? 1 : 0) != 0) {
+  #else
   if (mBaseFile && aFile.mBaseFile) {
+  #endif
     bool eq;
     return NS_SUCCEEDED(mBaseFile->Equals(aFile.mBaseFile, &eq)) && eq;
   }

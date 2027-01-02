@@ -23,7 +23,11 @@
 #  include <io.h>
 inline mozilla::Maybe<platform_handle_t> FileDescriptorToHandle(int aFd) {
   intptr_t handle = _get_osfhandle(aFd);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pioib_invalid_handle(static_cast<int64_t>(handle)) != 0) {
+  #else
   if ((handle == -1) || (handle == -2)) {
+  #endif
     // -1: Invalid handle. -2: stdin/out/err not associated with a stream.
     return mozilla::Nothing();
   }
@@ -207,7 +211,11 @@ void MozillaRegisterDebugFD(int aFd) {
 
 void MozillaRegisterDebugFILE(FILE* aFile) {
   int fd = fileno(aFile);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pioib_is_std_fd_a(static_cast<int32_t>(fd)) != 0) {
+  #else
   if (fd == 1 || fd == 2) {
+  #endif
     return;
   }
   MozillaRegisterDebugFD(fd);
@@ -230,7 +238,11 @@ void MozillaUnRegisterDebugFD(int aFd) {
 
 void MozillaUnRegisterDebugFILE(FILE* aFile) {
   int fd = fileno(aFile);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pioib_is_std_fd_b(static_cast<int32_t>(fd)) != 0) {
+  #else
   if (fd == 1 || fd == 2) {
+  #endif
     return;
   }
   fflush(aFile);

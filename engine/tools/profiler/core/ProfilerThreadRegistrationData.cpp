@@ -73,7 +73,11 @@ namespace mozilla::profiler {
 #if defined(XP_LINUX) && !defined(ANDROID)
 static const void* pthread_get_stacktop_linux(const void* aStackTop) {
   pthread_attr_t attr;
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ptrd_getattr_fail(static_cast<int32_t>(pthread_getattr_np(pthread_self(), &attr))) != 0) {
+  #else
   if (pthread_getattr_np(pthread_self(), &attr) != 0) {
+  #endif
     return aStackTop;
   }
   auto attrGuard = MakeScopeExit([&]() { pthread_attr_destroy(&attr); });
@@ -426,7 +430,11 @@ bool ThreadRegistrationUnlockedConstReaderAndAtomicRW::RecordWakeCount(
                    ? cpuTimeMs - mAlreadyRecordedCpuTimeInMs
                    : 0;
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ptrd_no_wake_or_cpu(static_cast<uint64_t>(aWakeCount), static_cast<uint64_t>(aCpuTimeMs)) != 0) {
+  #else
   if (!aWakeCount && !aCpuTimeMs) {
+  #endif
     // Nothing to report, avoid computing the Glean friendly thread name.
     return false;
   }
@@ -440,7 +448,11 @@ bool ThreadRegistrationUnlockedConstReaderAndAtomicRW::RecordWakeCount(
 #else
     if ((c < '0' || c > '9') && c != '#' && c != ' ') {
 #endif
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_ptrd_len_mismatch(static_cast<uint64_t>(length), static_cast<uint64_t>(aThreadName.Length())) != 0) {
+      #else
       if (length != aThreadName.Length()) {
+      #endif
         aThreadName.SetLength(length);
       }
       break;

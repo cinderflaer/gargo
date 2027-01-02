@@ -94,7 +94,11 @@ CategoryEnumerator::HasMoreElements(bool* aResult) {
 
 NS_IMETHODIMP
 CategoryEnumerator::GetNext(nsISupports** aResult) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_catm_simple_done(static_cast<uint64_t>(mSimpleCurItem), static_cast<uint64_t>(mCount)) != 0) {
+  #else
   if (mSimpleCurItem >= mCount) {
+  #endif
     return NS_ERROR_FAILURE;
   }
 
@@ -114,7 +118,11 @@ CategoryEnumerator::HasMore(bool* aResult) {
 
 NS_IMETHODIMP
 CategoryEnumerator::GetNext(nsACString& aResult) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_catm_string_done(static_cast<uint64_t>(mStringCurItem), static_cast<uint64_t>(mCount)) != 0) {
+  #else
   if (mStringCurItem >= mCount) {
+  #endif
     return NS_ERROR_FAILURE;
   }
 

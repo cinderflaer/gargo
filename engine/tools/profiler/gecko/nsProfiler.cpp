@@ -1000,7 +1000,11 @@ bool nsProfiler::SendProgressRequest(PendingProfile& aPendingProfile) {
     return;
   }
   nsProfiler* self = static_cast<nsProfiler*>(profiler.get());
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_nprof2_self_mismatch(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(self)), static_cast<uint64_t>(reinterpret_cast<uintptr_t>(aClosure))) != 0) {
+  #else
   if (self != aClosure) {
+  #endif
     // Different service object!?
     return;
   }
@@ -1121,7 +1125,11 @@ void nsProfiler::RestartGatheringTimer() {
 nsProfiler::PendingProfile* nsProfiler::GetPendingProfile(
     base::ProcessId aChildPid) {
   for (PendingProfile& pendingProfile : mPendingProfiles) {
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_nprof2_child_pid_match(static_cast<int64_t>(pendingProfile.childPid), static_cast<int64_t>(aChildPid)) != 0) {
+    #else
     if (pendingProfile.childPid == aChildPid) {
+    #endif
       return &pendingProfile;
     }
   }
@@ -1199,7 +1207,11 @@ nsProfiler::GetProfileDataAsGzippedArrayBufferAndroid(double aSinceTime) {
           [](const mozilla::ProfileAndAdditionalInformation& aResult) {
             FallibleTArray<uint8_t> outBuff;
             nsresult result = CompressString(aResult.mProfile, outBuff);
+            #ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_mod_nprof2_result_not_ok(static_cast<uint32_t>(result), static_cast<uint32_t>(NS_OK)) != 0) {
+            #else
             if (result != NS_OK) {
+            #endif
               return GatheringPromiseAndroid::CreateAndReject(result, __func__);
             }
             return GatheringPromiseAndroid::CreateAndResolve(std::move(outBuff),

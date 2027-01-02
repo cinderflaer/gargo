@@ -152,14 +152,22 @@ void LateWriteObserver::Observe(
 
   // http://support.microsoft.com/kb/139640
   int fd = _open_osfhandle((intptr_t)hFile, _O_APPEND);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_lwc_fd_invalid_win(static_cast<int32_t>(fd)) != 0) {
+  #else
   if (fd == -1) {
+  #endif
     MOZ_CRASH("Um, how did we get here?");
   }
 
   stream = _fdopen(fd, "w");
 #else
   int fd = mkstemp(name);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_lwc_fd_invalid_posix(static_cast<int32_t>(fd)) != 0) {
+  #else
   if (fd == -1) {
+  #endif
     MOZ_CRASH("mkstemp failed");
   }
   stream = fdopen(fd, "w");

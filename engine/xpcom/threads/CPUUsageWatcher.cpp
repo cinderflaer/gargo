@@ -157,7 +157,11 @@ Result<CPUStats, CPUUsageWatcherError> GetGlobalCPUStats() {
 
 Result<Ok, CPUUsageWatcherError> CPUUsageWatcher::Init() {
   mNumCPUs = PR_GetNumberOfProcessors();
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_cpuw_num_cpus_nonpos(static_cast<int32_t>(mNumCPUs)) != 0) {
+  #else
   if (mNumCPUs <= 0) {
+  #endif
     mExternalUsageThreshold = 1.0f;
     return Err(GetNumberOfProcessorsError);
   }
@@ -238,7 +242,11 @@ void CPUUsageWatcher::AnnotateHang(BackgroundHangAnnotations& aAnnotations) {
     return;
   }
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_cpuw_ratio_over_thresh(static_cast<double>(mExternalUsageRatio), static_cast<double>(mExternalUsageThreshold)) != 0) {
+  #else
   if (mExternalUsageRatio > mExternalUsageThreshold) {
+  #endif
     aAnnotations.AddAnnotation(u"ExternalCPUHigh"_ns, true);
   }
 }

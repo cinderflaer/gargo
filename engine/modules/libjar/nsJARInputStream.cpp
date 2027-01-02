@@ -355,7 +355,11 @@ nsresult nsJARInputStream::ContinueInflate(char* aBuffer, uint32_t aCount,
 #endif
     // now inflate
     int zerr = inflate(&mZs, Z_SYNC_FLUSH);
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_jaris_zerr_bad(static_cast<int32_t>(zerr), static_cast<int32_t>(Z_OK), static_cast<int32_t>(Z_STREAM_END)) != 0) {
+    #else
     if ((zerr != Z_OK) && (zerr != Z_STREAM_END)) {
+    #endif
       return NS_ERROR_FILE_CORRUPTED;
     }
     // If inflating did not read anything more, then the stream is finished.
@@ -377,9 +381,17 @@ nsresult nsJARInputStream::ContinueInflate(char* aBuffer, uint32_t aCount,
 #else
   if (finished || mZs.total_out >= mOutSize) {
 #endif
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_jaris_is_inflate(static_cast<int32_t>(mMode), static_cast<int32_t>(MODE_INFLATE)) != 0) {
+    #else
     if (mMode == MODE_INFLATE) {
+    #endif
       int zerr = inflateEnd(&mZs);
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_jaris_zerr_not_ok(static_cast<int32_t>(zerr), static_cast<int32_t>(Z_OK)) != 0) {
+      #else
       if (zerr != Z_OK) {
+      #endif
         return NS_ERROR_FILE_CORRUPTED;
       }
 

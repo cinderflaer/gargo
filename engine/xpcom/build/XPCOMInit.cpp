@@ -137,7 +137,11 @@ class ICUReporter final : public nsIMemoryReporter,
 
   static void* Alloc(const void*, size_t aSize) {
     void* result = CountingMalloc(aSize);
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcin_result_null_a(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(result))) != 0) {
+    #else
     if (result == nullptr) {
+    #endif
       MOZ_CRASH("Ran out of memory while allocating for ICU");
     }
     return result;
@@ -145,7 +149,11 @@ class ICUReporter final : public nsIMemoryReporter,
 
   static void* Realloc(const void*, void* aPtr, size_t aSize) {
     void* result = CountingRealloc(aPtr, aSize);
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcin_result_null_b(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(result))) != 0) {
+    #else
     if (result == nullptr) {
+    #endif
       MOZ_CRASH("Ran out of memory while reallocating for ICU");
     }
     return result;
@@ -708,7 +716,11 @@ nsresult ShutdownXPCOM(nsIServiceManager* aServMgr) {
   // have been released, so we can safely shut down NSS.
   if (NSS_IsInitialized()) {
     SSL_ClearSessionCache();
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcin_nss_shutdown_fail(static_cast<int32_t>(NSS_Shutdown()), static_cast<int32_t>(SECSuccess)) != 0) {
+    #else
     if (NSS_Shutdown() != SECSuccess) {
+    #endif
       // If you're seeing this crash and/or warning, some NSS resources are
       // still in use (see bugs 1417680 and 1230312). Set the environment
       // variable 'MOZ_IGNORE_NSS_SHUTDOWN_LEAKS' to some value to ignore this.

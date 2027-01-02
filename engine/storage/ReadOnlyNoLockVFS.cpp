@@ -35,14 +35,22 @@ namespace {
 
 static int vfsOpen(sqlite3_vfs* vfs, const char* zName, sqlite3_file* pFile,
                    int flags, int* pOutFlags) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ronl_not_readonly(static_cast<uint32_t>(flags), static_cast<uint32_t>(SQLITE_OPEN_READONLY)) != 0) {
+  #else
   if ((flags & SQLITE_OPEN_READONLY) == 0) {
+  #endif
     // This is not done to be used in readwrite connections.
     return SQLITE_CANTOPEN;
   }
 
   sqlite3_vfs* pOrigVfs = ORIGVFS(vfs);
   int rc = pOrigVfs->xOpen(pOrigVfs, zName, pFile, flags, pOutFlags);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ronl_rc_not_ok(static_cast<int32_t>(rc), static_cast<int32_t>(SQLITE_OK)) != 0) {
+  #else
   if (rc != SQLITE_OK) {
+  #endif
     return rc;
   }
 
@@ -93,7 +101,11 @@ static int vfsOpen(sqlite3_vfs* vfs, const char* zName, sqlite3_file* pFile,
 namespace mozilla::storage {
 
 UniquePtr<sqlite3_vfs> ConstructReadOnlyNoLockVFS() {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ronl_vfs_found(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(sqlite3_vfs_find(VFS_NAME)))) != 0) {
+  #else
   if (sqlite3_vfs_find(VFS_NAME) != nullptr) {
+  #endif
     return nullptr;
   }
   sqlite3_vfs* pOrigVfs = sqlite3_vfs_find(BASE_VFS);

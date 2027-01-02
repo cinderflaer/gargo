@@ -266,7 +266,11 @@ void WrapperFactory::PrepareForWrapping(JSContext* cx, HandleObject scope,
   // those objects in a security wrapper, then we need to hand back the
   // wrapper for the new scope instead. Also, global objects don't move
   // between scopes so for those we also want to return the wrapper. So...
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wfct_not_wn_or_global(IsWrappedNativeReflector(obj) ? (JS_IsGlobalObject(obj) ? 2 : 1) : 0) != 0) {
+  #else
   if (!IsWrappedNativeReflector(obj) || JS_IsGlobalObject(obj)) {
+  #endif
     retObj.set(waive ? WaiveXray(cx, obj) : obj);
     return;
   }
@@ -515,7 +519,11 @@ JSObject* WrapperFactory::Rewrap(JSContext* cx, HandleObject existing,
   //
 
   // Special handling for chrome objects being exposed to content.
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wfct_chrome_to_content(originIsChrome ? 1 : 0, targetIsChrome ? 1 : 0) != 0) {
+  #else
   if (originIsChrome && !targetIsChrome) {
+  #endif
     // If this is a chrome function being exposed to content, we need to allow
     // call (but nothing else).
     JSProtoKey key = IdentifyStandardInstance(obj);
@@ -603,7 +611,11 @@ JSObject* WrapperFactory::Rewrap(JSContext* cx, HandleObject existing,
     wrapper = SelectWrapper(securityWrapper, xrayType, waiveXrays, obj);
   }
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wfct_no_subsume_no_dd(targetSubsumesOrigin ? 1 : 0, isTransparentWrapperDueToDocumentDomain ? 1 : 0) != 0) {
+  #else
   if (!targetSubsumesOrigin && !isTransparentWrapperDueToDocumentDomain) {
+  #endif
     // Do a belt-and-suspenders check against exposing eval()/Function() to
     // non-subsuming content.
     if (JSFunction* fun = JS_GetObjectFunction(obj)) {

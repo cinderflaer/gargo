@@ -1178,14 +1178,22 @@ class Canary {
   // XXX ToDo: support nested loops
  public:
   Canary() {
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_thr4_canary_pos_imp(sCanaryOutputFD > 0 ? (EventLatencyIsImportant() ? 2 : 1) : 0) != 0) {
+    #else
     if (sCanaryOutputFD > 0 && EventLatencyIsImportant()) {
+    #endif
       signal(SIGALRM, canary_alarm_handler);
       ualarm(15000, 0);
     }
   }
 
   ~Canary() {
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_thr4_canary_nz_imp(sCanaryOutputFD != 0 ? (EventLatencyIsImportant() ? 2 : 1) : 0) != 0) {
+    #else
     if (sCanaryOutputFD != 0 && EventLatencyIsImportant()) {
+    #endif
       ualarm(0, 0);
     }
   }
