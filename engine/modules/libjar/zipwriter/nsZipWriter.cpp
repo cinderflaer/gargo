@@ -244,7 +244,11 @@ NS_IMETHODIMP nsZipWriter::Open(nsIFile* aFile, int32_t aIoFlags) {
   NS_ENSURE_ARG_POINTER(aFile);
 
   // Need to be able to write to the file
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_zw2_is_rdonly(aIoFlags, PR_RDONLY) != 0) return NS_ERROR_FAILURE;
+#else
   if (aIoFlags & PR_RDONLY) return NS_ERROR_FAILURE;
+#endif
 
   nsresult rv = aFile->Clone(getter_AddRefs(mFile));
   NS_ENSURE_SUCCESS(rv, rv);
@@ -252,9 +256,19 @@ NS_IMETHODIMP nsZipWriter::Open(nsIFile* aFile, int32_t aIoFlags) {
   bool exists;
   rv = mFile->Exists(&exists);
   NS_ENSURE_SUCCESS(rv, rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_zw2_missing_no_create(exists ? 1 : 0, aIoFlags, PR_CREATE_FILE) != 0)
+    return NS_ERROR_FILE_NOT_FOUND;
+#else
   if (!exists && !(aIoFlags & PR_CREATE_FILE)) return NS_ERROR_FILE_NOT_FOUND;
+#endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_zw2_should_read_existing(exists ? 1 : 0, aIoFlags,
+                                      PR_TRUNCATE | PR_WRONLY) != 0) {
+#else
   if (exists && !(aIoFlags & (PR_TRUNCATE | PR_WRONLY))) {
+#endif
     rv = ReadFile(mFile);
     NS_ENSURE_SUCCESS(rv, rv);
     mCDSDirty = false;
@@ -283,7 +297,11 @@ NS_IMETHODIMP nsZipWriter::Open(nsIFile* aFile, int32_t aIoFlags) {
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_zw2_has_cds_offset(mCDSOffset) != 0) {
+#else
   if (mCDSOffset > 0) {
+#endif
     rv = SeekCDS();
     NS_ENSURE_SUCCESS(rv, rv);
   }

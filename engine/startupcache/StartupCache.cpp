@@ -211,7 +211,14 @@ nsresult StartupCache::Init() {
 
     // Try to create the directory if it's not there yet
     rv = file->Create(nsIFile::DIRECTORY_TYPE, 0777);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_scache_mkdir_fatal(
+            NS_FAILED(rv) ? 1 : 0, static_cast<uint32_t>(rv),
+            static_cast<uint32_t>(NS_ERROR_FILE_ALREADY_EXISTS)) != 0)
+      return rv;
+#else
     if (NS_FAILED(rv) && rv != NS_ERROR_FILE_ALREADY_EXISTS) return rv;
+#endif
 
     rv = file->AppendNative(nsLiteralCString(STARTUP_CACHE_NAME));
     NS_ENSURE_SUCCESS(rv, rv);
@@ -252,7 +259,14 @@ nsresult StartupCache::Init() {
 
   // Sometimes we don't have a cache yet, that's ok.
   // If it's corrupted, just remove it and start over.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_scache_should_reset(
+          gIgnoreDiskCache ? 1 : 0, NS_FAILED(rv) ? 1 : 0,
+          static_cast<uint32_t>(rv),
+          static_cast<uint32_t>(NS_ERROR_FILE_NOT_FOUND)) != 0) {
+#else
   if (gIgnoreDiskCache || (NS_FAILED(rv) && rv != NS_ERROR_FILE_NOT_FOUND)) {
+#endif
     NS_WARNING("Failed to load startupcache file correctly, removing!");
     InvalidateCache();
   }
@@ -556,11 +570,19 @@ struct WriteDataComparator {
   using Value = StartupCacheEntryWriteData;
 
   bool Equals(const Value& a, const Value& b) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_mod_scache_order_eq(a.mRequestedOrder, b.mRequestedOrder) != 0;
+#else
     return a.mRequestedOrder == b.mRequestedOrder;
+#endif
   }
 
   bool LessThan(const Value& a, const Value& b) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_mod_scache_order_lt(a.mRequestedOrder, b.mRequestedOrder) != 0;
+#else
     return a.mRequestedOrder < b.mRequestedOrder;
+#endif
   }
 };
 
@@ -571,7 +593,12 @@ Result<Ok, nsresult> StartupCache::WriteToDisk(WriteType aWriteType) {
 
 Result<Ok, nsresult> StartupCache::WriteToDiskLocked(WriteType aWriteType) {
   mIOLock.AssertCurrentThreadOwns();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_scache_skip_write(mTableDirty ? 1 : 0,
+                               mRegularWriteDone ? 1 : 0) != 0) {
+#else
   if (!mTableDirty || mRegularWriteDone) {
+#endif
     return Ok();
   }
   nsTArray<StartupCacheEntryWriteData> entries;

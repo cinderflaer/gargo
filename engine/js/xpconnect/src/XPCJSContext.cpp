@@ -388,7 +388,12 @@ class WatchdogManager {
 
     // The watchdog may be hibernating, waiting for the context to go
     // active. Wake it up if necessary.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcctx_should_wake(active ? 1 : 0, mWatchdog ? 1 : 0,
+                                  (mWatchdog && mWatchdog->Hibernating()) ? 1 : 0) != 0) {
+#else
     if (active && mWatchdog && mWatchdog->Hibernating()) {
+#endif
       mWatchdog->WakeUp();
     }
   }
@@ -432,7 +437,11 @@ class WatchdogManager {
 
   void RefreshWatchdog() {
     bool wantWatchdog = Preferences::GetBool("dom.use_watchdog", true);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcctx_wd_mismatch(wantWatchdog ? 1 : 0, mWatchdog ? 1 : 0) != 0) {
+#else
     if (wantWatchdog != !!mWatchdog) {
+#endif
       if (wantWatchdog) {
         StartWatchdog();
       } else {
@@ -442,9 +451,13 @@ class WatchdogManager {
 
     if (mWatchdog) {
       int32_t contentTime = StaticPrefs::dom_max_script_run_time();
+#ifdef MOZ_FIREBLOOD_GECKO
+      contentTime = fb_mod_xpcctx_content_time(contentTime, INT32_MAX);
+#else
       if (contentTime <= 0) {
         contentTime = INT32_MAX;
       }
+#endif
       int32_t chromeTime = StaticPrefs::dom_max_chrome_script_run_time();
 #ifdef MOZ_FIREBLOOD_GECKO
       chromeTime = fb_mod_xpc_pos_or_intmax(chromeTime);
@@ -586,7 +599,12 @@ static void WatchdogMain(void* arg) {
       manager->ForAllActiveContexts([usecs, manager,
                                      &lock](XPCJSContext* aContext) -> bool {
         auto timediff = PR_Now() - manager->GetContextTimestamp(aContext, lock);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_xpcctx_timed_out(static_cast<int64_t>(timediff),
+                                    static_cast<int64_t>(usecs)) != 0) {
+#else
         if (timediff > usecs) {
+#endif
           JS_RequestInterruptCallback(aContext->Context());
           return true;
         }
@@ -601,9 +619,17 @@ static void WatchdogMain(void* arg) {
 
 PRTime XPCJSContext::GetWatchdogTimestamp(WatchdogTimestampCategory aCategory) {
   AutoLockWatchdog lock(mWatchdogManager->GetWatchdog());
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_mod_xpcctx_is_state_cat(
+             static_cast<int32_t>(aCategory),
+             static_cast<int32_t>(TimestampContextStateChange)) != 0
+             ? mWatchdogManager->GetContextTimestamp(this, lock)
+             : mWatchdogManager->GetTimestamp(aCategory, lock);
+#else
   return aCategory == TimestampContextStateChange
              ? mWatchdogManager->GetContextTimestamp(this, lock)
              : mWatchdogManager->GetTimestamp(aCategory, lock);
+#endif
 }
 
 // static
@@ -619,7 +645,11 @@ bool XPCJSContext::RecordScriptActivity(bool aActive) {
   }
 
   bool oldValue = xpccx->SetHasScriptActivity(aActive);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcctx_activity_unchanged(aActive ? 1 : 0, oldValue ? 1 : 0) != 0) {
+#else
   if (aActive == oldValue) {
+#endif
     // Nothing to do.
     return oldValue;
   }

@@ -125,15 +125,27 @@ using security::lockstore::LockstoreService;
  * @see nsLocalFileUnix.cpp
  */
 static bool IsFileNotFound(nsresult aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_mod_iou_is_not_found(static_cast<uint32_t>(aResult),
+                                 static_cast<uint32_t>(NS_ERROR_FILE_NOT_FOUND)) != 0;
+#else
   return aResult == NS_ERROR_FILE_NOT_FOUND;
+#endif
 }
 /**
  * Like |IsFileNotFound|, but checks for known results that suggest a file
  * is not a directory.
  */
 static bool IsNotDirectory(nsresult aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_mod_iou_is_not_dir(
+             static_cast<uint32_t>(aResult),
+             static_cast<uint32_t>(NS_ERROR_FILE_DESTINATION_NOT_DIR),
+             static_cast<uint32_t>(NS_ERROR_FILE_NOT_DIRECTORY)) != 0;
+#else
   return aResult == NS_ERROR_FILE_DESTINATION_NOT_DIR ||
          aResult == NS_ERROR_FILE_NOT_DIRECTORY;
+#endif
 }
 
 /**
@@ -381,7 +393,11 @@ already_AddRefed<Promise> IOUtils::Read(GlobalObject& aGlobal,
             return;
           }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_mod_iou_max_bytes_zero(aOptions.mMaxBytes.Value()) != 0) {
+#else
           if (aOptions.mMaxBytes.Value() == 0) {
+#endif
             // Resolve with an empty buffer.
             nsTArray<uint8_t> arr(0);
             promise->MaybeResolve(TypedArrayCreator<Uint8Array>(arr));
@@ -391,7 +407,12 @@ already_AddRefed<Promise> IOUtils::Read(GlobalObject& aGlobal,
         }
 
         if (!aOptions.mDecrypt.IsEmpty() &&
+#ifdef MOZ_FIREBLOOD_GECKO
+            fb_mod_iou_reject_decrypt(!aOptions.mMaxBytes.IsNull() ? 1 : 0,
+                                      static_cast<uint64_t>(aOptions.mOffset)) != 0) {
+#else
             (!aOptions.mMaxBytes.IsNull() || aOptions.mOffset != 0)) {
+#endif
           RejectJSPromise(
               promise, IOError(NS_ERROR_ILLEGAL_INPUT,
                                "Could not read `%s': the `decrypt' option is "
@@ -1544,7 +1565,12 @@ Result<uint32_t, IOUtils::IOError> IOUtils::WriteSync(
     writeFile = tempFile;
 
     // We must copy the file so that we can append it before copying it back.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_iou_is_append(static_cast<int32_t>(aOptions.mMode),
+                               static_cast<int32_t>(WriteMode::Append)) != 0) {
+#else
     if (aOptions.mMode == WriteMode::Append) {
+#endif
       if (auto result = CopySync(aFile, tempFile, /* aNoOverwrite = */ false,
                                  /* aRecursive = */ false);
           result.isErr()) {
@@ -1558,6 +1584,28 @@ Result<uint32_t, IOUtils::IOError> IOUtils::WriteSync(
     writeFile = aFile;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t modeKind = 0;
+  switch (aOptions.mMode) {
+    case WriteMode::Overwrite:
+      modeKind = 0;
+      break;
+    case WriteMode::Append:
+      modeKind = 1;
+      break;
+    case WriteMode::AppendOrCreate:
+      modeKind = 2;
+      break;
+    case WriteMode::Create:
+      modeKind = 3;
+      break;
+    default:
+      MOZ_CRASH("IOUtils: unknown write mode");
+  }
+  int32_t flags = fb_mod_iou_write_flags(
+      PR_WRONLY, modeKind, PR_SYNC, PR_TRUNCATE, PR_CREATE_FILE, PR_APPEND,
+      PR_EXCL, aOptions.mFlush ? 1 : 0);
+#else
   int32_t flags = PR_WRONLY;
 
   switch (aOptions.mMode) {
@@ -1584,6 +1632,7 @@ Result<uint32_t, IOUtils::IOError> IOUtils::WriteSync(
   if (aOptions.mFlush) {
     flags |= PR_SYNC;
   }
+#endif
 
   // Try to perform the write and ensure that the file is closed before
   // continuing.
@@ -1628,7 +1677,13 @@ Result<uint32_t, IOUtils::IOError> IOUtils::WriteSync(
     if (nsresult rv = stream->Init(writeFile, flags, 0666, 0); NS_FAILED(rv)) {
       // Normalize platform-specific errors for opening a directory to an access
       // denied error.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_iou_is_dir_err(
+              static_cast<uint32_t>(rv),
+              static_cast<uint32_t>(nsresult::NS_ERROR_FILE_IS_DIRECTORY)) != 0) {
+#else
       if (rv == nsresult::NS_ERROR_FILE_IS_DIRECTORY) {
+#endif
         rv = NS_ERROR_FILE_ACCESS_DENIED;
       }
       return Err(IOError(
@@ -2895,9 +2950,16 @@ Result<IOUtils::JsBuffer, IOUtils::IOError> BufferFromBytes(
 
 /* static */
 bool IOUtils::Encryption::IsEncrypted(Span<const uint8_t> aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_mod_iou_min_magic_len(static_cast<uint64_t>(aData.Length()),
+                                  static_cast<uint64_t>(MAGIC_NUMBER.size())) != 0 &&
+         std::equal(MAGIC_NUMBER.begin(), MAGIC_NUMBER.begin() + VERSION_OFFSET,
+                    aData.begin());
+#else
   return aData.Length() >= MAGIC_NUMBER.size() &&
          std::equal(MAGIC_NUMBER.begin(), MAGIC_NUMBER.begin() + VERSION_OFFSET,
                     aData.begin());
+#endif
 }
 
 /* static */

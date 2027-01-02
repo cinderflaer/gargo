@@ -13910,6 +13910,53 @@ int32_t fb_mod_hs_can_recurse(int32_t has_parent, uint32_t depth, uint32_t max_d
 int32_t fb_mod_hs_is_empty(uint64_t len);
 int32_t fb_mod_chr_pick_fallback(int32_t found, int32_t type_val, int32_t exact_val);
 int32_t fb_mod_chr_is_zero_len(uint64_t len);
+/* Wave 80: 9 core xul files, zero moz.build edits (+46 exports -> 701 total!) */
+int32_t fb_mod_iou_is_not_found(uint32_t rv, uint32_t not_found_rv);
+int32_t fb_mod_iou_is_not_dir(uint32_t rv, uint32_t dest_not_dir, uint32_t not_dir);
+int32_t fb_mod_iou_max_bytes_zero(uint32_t max_bytes);
+int32_t fb_mod_iou_reject_decrypt(int32_t has_max_bytes, uint64_t offset);
+int32_t fb_mod_iou_is_append(int32_t mode, int32_t append_mode);
+int32_t fb_mod_iou_write_flags(int32_t base_flags, int32_t mode_kind, int32_t flush_flag, int32_t trunc_flag, int32_t create_flag, int32_t append_flag, int32_t excl_flag, int32_t do_flush);
+int32_t fb_mod_iou_is_dir_err(uint32_t rv, uint32_t is_dir_rv);
+int32_t fb_mod_iou_min_magic_len(uint64_t data_len, uint64_t magic_len);
+int32_t fb_mod_isc_token_eq(uint32_t tok_a, uint32_t tok_b);
+int32_t fb_mod_isc_has_pending_dict(int32_t count);
+int32_t fb_mod_isc_has_pending_checks(int32_t count);
+int32_t fb_mod_isc_can_dec_words(int32_t num_words);
+int32_t fb_mod_isc_dec_words(int32_t num_words);
+int32_t fb_mod_xpcctx_should_wake(int32_t active, int32_t has_wd, int32_t hibernating);
+int32_t fb_mod_xpcctx_wd_mismatch(int32_t want_wd, int32_t has_wd);
+int32_t fb_mod_xpcctx_content_time(int32_t content_time, int32_t fallback);
+int32_t fb_mod_xpcctx_timed_out(int64_t timediff, int64_t usecs);
+int32_t fb_mod_xpcctx_is_state_cat(int32_t cat, int32_t state_cat);
+int32_t fb_mod_xpcctx_activity_unchanged(int32_t active, int32_t old_val);
+int32_t fb_mod_sprel_save_busy(int32_t save_complete, int32_t has_thread);
+int32_t fb_mod_sprel_should_restart_save(int32_t save_complete, int32_t has_thread, int32_t has_child);
+int32_t fb_mod_sprel_will_write(int32_t data_prepared, int32_t is_parent, int32_t has_child_actor);
+int32_t fb_mod_sprel_range_overflow(uint64_t cur_addr, uint64_t size, uint64_t end_addr);
+int32_t fb_mod_sprel_crc_mismatch(uint32_t expected_crc, uint32_t actual_crc);
+int32_t fb_mod_sprel_offset_mismatch(uint64_t script_offset, uint64_t expected_offset);
+int32_t fb_mod_jsml_is_failed_rv(int32_t is_failed);
+int32_t fb_mod_jsml_short_read(uint64_t bytes_read, uint64_t want_len);
+int32_t fb_mod_jsml_need_cache_load(int32_t has_stencil, int32_t has_cache);
+int32_t fb_mod_jsml_is_not_found(uint32_t rv, uint32_t not_found_rv);
+int32_t fb_mod_ovfs_bad_reserved(uint8_t actual, uint8_t expected);
+int32_t fb_mod_ovfs_has_partner(uint64_t partner_ptr);
+int32_t fb_mod_ovfs_is_sqlite_ok(int32_t rc, int32_t ok_code);
+int32_t fb_mod_ovfs_should_encode(int32_t amt, int32_t pgsz, int32_t in_ckpt);
+int32_t fb_mod_scache_mkdir_fatal(int32_t failed, uint32_t rv, uint32_t exists_rv);
+int32_t fb_mod_scache_should_reset(int32_t ignore_disk, int32_t failed, uint32_t rv, uint32_t not_found_rv);
+int32_t fb_mod_scache_order_eq(int32_t a, int32_t b);
+int32_t fb_mod_scache_order_lt(int32_t a, int32_t b);
+int32_t fb_mod_scache_skip_write(int32_t table_dirty, int32_t reg_done);
+int32_t fb_mod_ssm2_is_mv2_addon(int32_t has_policy, uint32_t version);
+int32_t fb_mod_ssm2_is_insuff_levels(uint32_t rv, uint32_t insuff_rv);
+int32_t fb_mod_ssm2_is_system_ptr(uint64_t principal_ptr, uint64_t sys_ptr);
+int32_t fb_mod_ssm2_same_uri_ptr(uint64_t src_ptr, uint64_t dst_ptr);
+int32_t fb_mod_zw2_is_rdonly(int32_t io_flags, int32_t rdonly_flag);
+int32_t fb_mod_zw2_missing_no_create(int32_t exists, int32_t io_flags, int32_t create_flag);
+int32_t fb_mod_zw2_should_read_existing(int32_t exists, int32_t io_flags, int32_t trunc_or_wronly);
+int32_t fb_mod_zw2_has_cds_offset(uint32_t cds_offset);
 
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 

@@ -592,7 +592,11 @@ nsresult mozJSModuleLoader::ReadScriptOnMainThread(JSContext* aCx,
 
   syncLoop.Run();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jsml_is_failed_rv(NS_FAILED(runnable->Result()) ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(runnable->Result())) {
+#endif
     return runnable->Result();
   }
 
@@ -858,7 +862,12 @@ static mozilla::Result<nsCString, nsresult> ReadScript(
 
   /* read the file in one swoop */
   MOZ_TRY(scriptStream->Read(str.BeginWriting(), len, &bytesRead));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jsml_short_read(static_cast<uint64_t>(bytesRead),
+                             static_cast<uint64_t>(len)) != 0) {
+#else
   if (bytesRead != len) {
+#endif
     return Err(NS_BASE_STREAM_OSERROR);
   }
 
@@ -917,7 +926,11 @@ nsresult mozJSModuleLoader::GetScriptForLocation(
     stencil = ScriptPreloader::GetSingleton().GetCachedStencil(
         aCx, decodeOptions, cachePath);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_jsml_need_cache_load(stencil ? 1 : 0, cache ? 1 : 0) != 0) {
+#else
     if (!stencil && cache) {
+#endif
       ReadCachedStencil(cache, cachePath, aCx, decodeOptions,
                         getter_AddRefs(stencil));
       if (!stencil) {
@@ -952,7 +965,13 @@ nsresult mozJSModuleLoader::GetScriptForLocation(
       auto result = map.init(aModuleFile);
       if (result.isErr()) {
         rv = result.propagateErr();
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_jsml_is_not_found(
+                static_cast<uint32_t>(rv),
+                static_cast<uint32_t>(NS_ERROR_FILE_NOT_FOUND)) != 0) {
+#else
         if (rv == NS_ERROR_FILE_NOT_FOUND) {
+#endif
           // In local builds, files are read from the disk instead of omni.ja,
           // which causes aUseMemMap to be true. To be consistent with packaged
           // builds, call CheckForBrokenChromeURL() here. For context, see:

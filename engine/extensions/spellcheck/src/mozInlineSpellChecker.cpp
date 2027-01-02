@@ -531,8 +531,14 @@ class mozInlineSpellResume : public Runnable {
   NS_IMETHOD Run() override {
     // Discard the resumption if the spell checker was disabled after the
     // resumption was scheduled.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_isc_token_eq(
+            mDisabledAsyncToken,
+            mStatus->mSpellChecker->GetDisabledAsyncToken()) != 0) {
+#else
     if (mDisabledAsyncToken ==
         mStatus->mSpellChecker->GetDisabledAsyncToken()) {
+#endif
       mStatus->mSpellChecker->ResumeCheck(std::move(mStatus));
     }
     return NS_OK;
@@ -661,13 +667,21 @@ mozInlineSpellChecker::Cleanup(bool aDestroyingFrames) {
   // scheduled spell checks are discarded when they finish.
   mDisabledAsyncToken++;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_isc_has_pending_dict(mNumPendingUpdateCurrentDictionary) != 0) {
+#else
   if (mNumPendingUpdateCurrentDictionary > 0) {
+#endif
     // Account for pending UpdateCurrentDictionary calls.
     ChangeNumPendingSpellChecks(-mNumPendingUpdateCurrentDictionary,
                                 editorBase);
     mNumPendingUpdateCurrentDictionary = 0;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_isc_has_pending_checks(mNumPendingSpellChecks) != 0) {
+#else
   if (mNumPendingSpellChecks > 0) {
+#endif
     // If mNumPendingSpellChecks is still > 0 at this point, the remainder is
     // pending scheduled spell checks.
     ChangeNumPendingSpellChecks(-mNumPendingSpellChecks, editorBase);
@@ -1872,9 +1886,16 @@ nsresult mozInlineSpellChecker::RemoveRange(Selection* aSpellCheckSelection,
   RefPtr<Selection> selection{aSpellCheckSelection};
   selection->RemoveRangeAndUnselectFramesAndNotifyListeners(*range, rv);
   if (!rv.Failed()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_isc_can_dec_words(mNumWordsInSpellSelection) != 0) {
+      mNumWordsInSpellSelection =
+          fb_mod_isc_dec_words(mNumWordsInSpellSelection);
+    }
+#else
     if (mNumWordsInSpellSelection) {
       mNumWordsInSpellSelection--;
     }
+#endif
   }
 
   return rv.StealNSResult();

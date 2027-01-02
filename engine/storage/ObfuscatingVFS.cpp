@@ -264,7 +264,11 @@ static void* obfsEncode(ObfsFile* p, /* File containing page to be obfuscated */
   if (memcmp(a, "SQLite format 3", 16) == 0) {
 #endif
     i = kClearTextPrefixBytesOnFirstPage;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ovfs_bad_reserved(a[20], static_cast<uint8_t>(kReservedBytes)) != 0) {
+#else
     if (a[20] != kReservedBytes) {
+#endif
       NS_WARNING(nsPrintfCString("obfuscated database must have reserved-bytes"
                                  " set to %d",
                                  kReservedBytes)
@@ -337,7 +341,12 @@ static void obfsDecode(ObfsFile* p, /* File containing page to be obfuscated */
 */
 static int obfsClose(sqlite3_file* pFile) {
   ObfsFile* p = (ObfsFile*)pFile;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ovfs_has_partner(
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(p->pPartner))) != 0) {
+#else
   if (p->pPartner) {
+#endif
     MOZ_ASSERT(p->pPartner->pPartner == p);
     p->pPartner->pPartner = nullptr;
     p->pPartner = nullptr;
@@ -408,7 +417,11 @@ static int obfsRead(sqlite3_file* pFile, void* zBuf, int iAmt,
 #endif
 
   rc = pFile->pMethods->xRead(pFile, zBuf, iAmt, iOfst);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ovfs_is_sqlite_ok(rc, SQLITE_OK) != 0) {
+#else
   if (rc == SQLITE_OK) {
+#endif
 #ifdef MOZ_FIREBLOOD_GECKO
     if (fb_mod_obfs_should_decode_amt(iAmt, OBFS_PGSZ, WAL_FRAMEHDRSIZE,
                                       p->inCkpt ? 1 : 0) != 0) {
@@ -454,7 +467,11 @@ static int obfsWrite(sqlite3_file* pFile, const void* zBuf, int iAmt,
                      sqlite_int64 iOfst) {
   ObfsFile* p = (ObfsFile*)pFile;
   pFile = ORIGFILE(pFile);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ovfs_should_encode(iAmt, OBFS_PGSZ, p->inCkpt ? 1 : 0) != 0) {
+#else
   if (iAmt == OBFS_PGSZ && !p->inCkpt) {
+#endif
     zBuf = obfsEncode(p, (u8*)zBuf, iAmt);
     if (zBuf == nullptr) {
       return SQLITE_IOERR;

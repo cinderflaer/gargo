@@ -489,7 +489,14 @@ bool nsScriptSecurityManager::ContentSecurityPolicyPermitsJSAction(
       // 'wasm-unsafe-eval' violations for MV2 extensions.
       // TODO bug 1770909: remove this exception.
       auto* addonPolicy = BasePrincipal::Cast(subjectPrincipal)->AddonPolicy();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_ssm2_is_mv2_addon(
+              addonPolicy ? 1 : 0,
+              addonPolicy ? static_cast<uint32_t>(addonPolicy->ManifestVersion())
+                          : 0u) != 0) {
+#else
       if (addonPolicy && addonPolicy->ManifestVersion() == 2) {
+#endif
         reportViolation = true;
         evalOK = true;
       }
@@ -601,7 +608,13 @@ static bool EqualOrSubdomain(nsIURI* aProbeArg, nsIURI* aBase) {
     NS_ENSURE_SUCCESS(rv, false);
 
     rv = tldService->GetNextSubDomain(host, newHost);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ssm2_is_insuff_levels(
+            static_cast<uint32_t>(rv),
+            static_cast<uint32_t>(NS_ERROR_INSUFFICIENT_DOMAIN_LEVELS)) != 0) {
+#else
     if (rv == NS_ERROR_INSUFFICIENT_DOMAIN_LEVELS) {
+#endif
       return false;
     }
     NS_ENSURE_SUCCESS(rv, false);
@@ -640,7 +653,13 @@ nsScriptSecurityManager::CheckLoadURIWithPrincipal(nsIPrincipal* aPrincipal,
     NS_ENSURE_SUCCESS(rv, rv);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ssm2_is_system_ptr(
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(aPrincipal)),
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(mSystemPrincipal.get()))) != 0) {
+#else
   if (aPrincipal == mSystemPrincipal) {
+#endif
     // Allow access
     return NS_OK;
   }
@@ -771,7 +790,13 @@ nsScriptSecurityManager::CheckLoadURIWithPrincipal(nsIPrincipal* aPrincipal,
   if (sourceScheme.LowerCaseEqualsLiteral(NS_NULLPRINCIPAL_SCHEME)) {
 #endif
     // A null principal can target its own URI.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ssm2_same_uri_ptr(
+            static_cast<uint64_t>(reinterpret_cast<uintptr_t>(sourceURI.get())),
+            static_cast<uint64_t>(reinterpret_cast<uintptr_t>(aTargetURI))) != 0) {
+#else
     if (sourceURI == aTargetURI) {
+#endif
       return NS_OK;
     }
 #ifdef MOZ_FIREBLOOD_GECKO

@@ -288,7 +288,11 @@ void ScriptPreloader::StartCacheWriteIfReady() {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sprel_save_busy(mSaveComplete ? 1 : 0, mSaveThread ? 1 : 0) != 0) {
+#else
   if (mSaveComplete || mSaveThread) {
+#endif
     // We've already written the cache or are in the process of doing so.
     return;
   }
@@ -340,7 +344,13 @@ void ScriptPreloader::InvalidateCache() {
     // of any cache file we've already written out this session, which will
     // prevent us from falling back to the current session's cache file on the
     // next startup.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_sprel_should_restart_save(mSaveComplete ? 1 : 0,
+                                         mSaveThread ? 1 : 0,
+                                         mChildCache ? 1 : 0) != 0) {
+#else
     if (mSaveComplete && !mSaveThread && mChildCache) {
+#endif
       mSaveComplete = false;
 
       StartCacheWrite();
@@ -477,7 +487,13 @@ void ScriptPreloader::FinishContentStartup() {
 }
 
 bool ScriptPreloader::WillWriteScripts() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_mod_sprel_will_write(mDataPrepared ? 1 : 0,
+                                 XRE_IsParentProcess() ? 1 : 0,
+                                 mChildActor ? 1 : 0) != 0;
+#else
   return !mDataPrepared && (XRE_IsParentProcess() || mChildActor);
+#endif
 }
 
 bool ScriptPreloader::Active() const {
@@ -652,11 +668,22 @@ Result<Ok, nsresult> ScriptPreloader::InitCacheInternal(
   crc = LittleEndian::readUint32(data.get());
   data += sizeof(crc);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sprel_range_overflow(
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(data.get())),
+          static_cast<uint64_t>(headerSize),
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(end.get()))) != 0) {
+#else
   if (data + headerSize > end) {
+#endif
     return Err(NS_ERROR_UNEXPECTED);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sprel_crc_mismatch(crc, ComputeCrc32c(~0, data.get(), headerSize)) != 0) {
+#else
   if (crc != ComputeCrc32c(~0, data.get(), headerSize)) {
+#endif
     return Err(NS_ERROR_UNEXPECTED);
   }
 
@@ -684,13 +711,25 @@ Result<Ok, nsresult> ScriptPreloader::InitCacheInternal(
         return Err(NS_ERROR_UNEXPECTED);
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_sprel_range_overflow(
+              static_cast<uint64_t>(reinterpret_cast<uintptr_t>(scriptData.get())),
+              static_cast<uint64_t>(script->mSize),
+              static_cast<uint64_t>(reinterpret_cast<uintptr_t>(end.get()))) != 0) {
+#else
       if (scriptData + script->mSize > end) {
+#endif
         return Err(NS_ERROR_UNEXPECTED);
       }
 
       // Make sure offsets match what we'd expect based on script ordering and
       // size, as a basic sanity check.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_sprel_offset_mismatch(static_cast<uint64_t>(script->mOffset),
+                                       static_cast<uint64_t>(offset)) != 0) {
+#else
       if (script->mOffset != offset) {
+#endif
         return Err(NS_ERROR_UNEXPECTED);
       }
       offset += script->mSize;
