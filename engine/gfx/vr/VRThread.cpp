@@ -9,6 +9,10 @@
 #include "nsThreadManager.h"
 #include "nsThreadUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 
 namespace gfx {
@@ -24,6 +28,27 @@ VRThread::VRThread(const nsCString& aName)
 VRThread::~VRThread() { Shutdown(); }
 
 void VRThread::Start() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_vrth_need_start_thread(mThread ? 1 : 0)) {
+    nsresult rv = NS_NewNamedThread(mName, getter_AddRefs(mThread));
+    MOZ_RELEASE_ASSERT(mThread);
+
+    if (fb_gfx_vrth_rv_failed(NS_FAILED(rv) ? 1 : 0)) {
+      MOZ_RELEASE_ASSERT(false, "Failed to create a vr thread.");
+    }
+    RefPtr<Runnable> runnable =
+        NewRunnableMethod<TimeStamp>("gfx::VRThread::CheckLife", this,
+                                     &VRThread::CheckLife, TimeStamp::Now());
+    // Post it to the main thread for tracking the lifetime.
+    nsCOMPtr<nsIThread> mainThread;
+    rv = NS_GetMainThread(getter_AddRefs(mainThread));
+    if (fb_gfx_vrth_rv_failed(NS_FAILED(rv) ? 1 : 0)) {
+      NS_WARNING("VRThread::Start() could not get Main thread");
+      return;
+    }
+    mainThread->DelayedDispatch(runnable.forget(), kDelayPostTaskTime);
+  }
+#else
   if (!mThread) {
     nsresult rv = NS_NewNamedThread(mName, getter_AddRefs(mThread));
     MOZ_RELEASE_ASSERT(mThread);
@@ -43,11 +68,25 @@ void VRThread::Start() {
     }
     mainThread->DelayedDispatch(runnable.forget(), kDelayPostTaskTime);
   }
+#endif
   mStarted = true;
   mLastActiveTime = TimeStamp::Now();
 }
 
 void VRThread::Shutdown() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_vrth_has_thread(mThread ? 1 : 0)) {
+    if (fb_gfx_vrth_is_ns_thread(nsThreadManager::get().IsNSThread() ? 1 : 0)) {
+      mThread->Shutdown();
+    } else {
+      NS_WARNING(
+          "VRThread::Shutdown() may only be called from an XPCOM thread");
+      NS_DispatchToMainThread(NS_NewRunnableFunction(
+          "VRThread::Shutdown", [thread = mThread]() { thread->Shutdown(); }));
+    }
+    mThread = nullptr;
+  }
+#else
   if (mThread) {
     if (nsThreadManager::get().IsNSThread()) {
       mThread->Shutdown();
@@ -59,6 +98,7 @@ void VRThread::Shutdown() {
     }
     mThread = nullptr;
   }
+#endif
   mStarted = false;
 }
 
@@ -74,7 +114,11 @@ void VRThread::PostDelayedTask(already_AddRefed<Runnable> aTask,
   MOZ_RELEASE_ASSERT(mThread);
   mLastActiveTime = TimeStamp::Now();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_vrth_delay_is_zero(aTime)) {
+#else
   if (!aTime) {
+#endif
     mThread->Dispatch(std::move(aTask), NS_DISPATCH_NORMAL);
   } else {
     mThread->DelayedDispatch(std::move(aTask), aTime);
@@ -83,6 +127,16 @@ void VRThread::PostDelayedTask(already_AddRefed<Runnable> aTask,
 
 void VRThread::CheckLife(TimeStamp aCheckTimestamp) {
   // VR system is going to shutdown.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_vrth_not_started(mStarted ? 1 : 0)) {
+    Shutdown();
+    return;
+  }
+
+  const TimeDuration timeout = TimeDuration::FromSeconds(mLifeTime);
+  if (fb_gfx_vrth_timed_out(
+          ((aCheckTimestamp - mLastActiveTime) > timeout) ? 1 : 0)) {
+#else
   if (!mStarted) {
     Shutdown();
     return;
@@ -90,6 +144,7 @@ void VRThread::CheckLife(TimeStamp aCheckTimestamp) {
 
   const TimeDuration timeout = TimeDuration::FromSeconds(mLifeTime);
   if ((aCheckTimestamp - mLastActiveTime) > timeout) {
+#endif
     Shutdown();
   } else {
     RefPtr<Runnable> runnable =

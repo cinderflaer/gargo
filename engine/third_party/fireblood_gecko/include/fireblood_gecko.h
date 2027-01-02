@@ -18114,6 +18114,58 @@ int32_t fb_gfx_cmxs_values_empty(int32_t is_empty);
 int32_t fb_gfx_cmxs_rv_failed(int32_t failed);
 int32_t fb_gfx_cmxs_wrap_parens(int32_t is_parenless);
 int32_t fb_gfx_cmxs_is_nested_negate(int32_t is_math, int32_t is_negate);
+
+/* Wave 57 gfx/image/layout zero-alloc Pure-Blood helpers (1852..1901 -> 1,901 fb_gfx_*) */
+int32_t fb_gfx_rsgr_is_enabled(int32_t prof_enabled, int32_t ensure_ok);
+int32_t fb_gfx_rsgr_has_profiler_shots(int32_t has_shots);
+int32_t fb_gfx_rsgr_readback_format(int32_t supports_bgra, int32_t bgra_fmt, int32_t rgba_fmt);
+int32_t fb_gfx_rsgr_dest_buffer_len(int32_t stride, int32_t height);
+int32_t fb_gfx_rsgr_has_current_item(int32_t has_item);
+int32_t fb_gfx_rsgr_should_destroy(int32_t is_enabled, int32_t has_shots);
+int32_t fb_gfx_rsgr_need_alloc_shots(int32_t has_shots);
+int32_t fb_gfx_rcsn_has_apz(int32_t has_apz);
+int32_t fb_gfx_rcsn_send_apz_failed(int32_t sent_ok);
+int32_t fb_gfx_rcsn_has_bridge_child(int32_t has_child);
+int32_t fb_gfx_ipcs_has_child(int32_t has_child);
+int32_t fb_gfx_ipcs_has_bridge_to_destroy(int32_t has_bridge);
+int32_t fb_gfx_sfbs_need_create_typeface(int32_t has_tf);
+int32_t fb_gfx_sfbs_should_unref_typeface(int32_t cas_ok);
+int32_t fb_gfx_sfbs_has_glyph_path(int32_t has_path);
+int32_t fb_gfx_sfbs_is_skia_backend(int32_t backend, int32_t skia);
+int32_t fb_gfx_vrth_need_start_thread(int32_t has_thread);
+int32_t fb_gfx_vrth_rv_failed(int32_t failed);
+int32_t fb_gfx_vrth_has_thread(int32_t has_thread);
+int32_t fb_gfx_vrth_is_ns_thread(int32_t is_ns);
+int32_t fb_gfx_vrth_delay_is_zero(uint32_t delay_ms);
+int32_t fb_gfx_vrth_not_started(int32_t started);
+int32_t fb_gfx_vrth_timed_out(int32_t elapsed_gt_timeout);
+uint64_t fb_gfx_wrtp_next_window_id(uint64_t cur);
+int32_t fb_gfx_wrtp_border_style_code(int32_t s, int32_t c_none, int32_t c_solid, int32_t c_double, int32_t c_dotted, int32_t c_dashed, int32_t c_hidden, int32_t c_groove, int32_t c_ridge, int32_t c_inset, int32_t c_outset);
+int32_t fb_gfx_wrtp_repeat_mode_code(int32_t r, int32_t c_stretch, int32_t c_repeat, int32_t c_round, int32_t c_space);
+int32_t fb_gfx_wrtp_image_rendering_pixelated(int32_t r, int32_t c_crisp, int32_t c_optspeed, int32_t c_pixelated);
+int32_t fb_gfx_rpts_need_instance(int32_t has_inst);
+int32_t fb_gfx_rpts_has_timer(int32_t has_timer);
+int32_t fb_gfx_rpts_callback_mismatch(int32_t same_cb, int32_t same_data);
+int32_t fb_gfx_rpts_has_service(int32_t has_rs);
+int32_t fb_gfx_rpts_has_callback(int32_t has_cb);
+int32_t fb_gfx_ccsr_is_readonly(int32_t is_ro);
+int32_t fb_gfx_ccsr_has_sheet(int32_t has_sheet);
+int32_t fb_gfx_ccsr_should_notify_change(int32_t cb_ok, int32_t has_sheet);
+int32_t fb_gfx_cmxp_values_empty(int32_t is_empty);
+int32_t fb_gfx_cmxp_rv_failed(int32_t failed);
+int32_t fb_gfx_cmxp_wrap_parens(int32_t is_parenless);
+int32_t fb_gfx_cmxp_is_nested_invert(int32_t is_math, int32_t is_invert);
+int32_t fb_gfx_cir_has_child_sheet(int32_t has_child);
+int32_t fb_gfx_cir_has_owner_sheet(int32_t has_sheet);
+int32_t fb_gfx_cir_should_note_twice(int32_t has_child, int32_t is_owner);
+int32_t fb_gfx_cir_has_media_sheet(int32_t has_sheet);
+int32_t fb_gfx_cir_should_drop_child(int32_t has_child);
+int32_t fb_gfx_sesn_has_pseudo_state(int32_t has_state);
+int32_t fb_gfx_sesn_attr_already_changed(int32_t changed);
+int32_t fb_gfx_sesn_should_record_attr_name(int32_t contains);
+int32_t fb_gfx_sesn_has_attrs(int32_t has_attrs);
+int32_t fb_gfx_sesn_has_id(int32_t has_id);
+int32_t fb_gfx_sesn_has_custom_state(uint32_t flags, uint32_t custom_bit);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,
@@ -28452,6 +28504,58 @@ int32_t fb_net_trrs_should_clear_disabled_cache(uint32_t now_disabled, uint32_t 
 int32_t fb_net_trrs_has_observer_svc(uint32_t has_ptr);
 int32_t fb_net_trrs_has_pref_branch(uint32_t has_ptr);
 int32_t fb_net_trrs_has_link_svc(uint32_t has_ptr);
+
+/* Wave 102: Http2StreamBase, mozTXTToHTMLConv, nsLoadGroup, nsPACMan, EarlyHintPreloader */
+int32_t fb_http_h2sb_should_dispatch_release(uint32_t on_socket);
+int32_t fb_http_h2sb_release_is_zero(uint64_t count);
+int32_t fb_http_h2sb_map_priority(int32_t prio, int32_t lowest, int32_t highest, int32_t worst, int32_t best, int32_t normal);
+uint32_t fb_http_h2sb_align_chunk_count(uint32_t count, uint32_t chunk_size);
+int32_t fb_http_h2sb_is_blocked_on_read(uint32_t is_would_block, uint32_t frame_used);
+int32_t fb_http_h2sb_can_close_send_stream(uint32_t blocked_rwin, uint32_t open_gen, uint32_t frame_used, uint32_t rv_ok, uint32_t count_read, uint32_t close_when_done);
+int64_t fb_http_h2sb_retire_unknown_body_len(int64_t rem);
+uint32_t fb_http_h2sb_clamp_buf_count(uint32_t page_size, uint32_t count);
+int32_t fb_http_h2sb_defer_cleanup(uint32_t status_ok, uint64_t avail);
+int32_t fb_http_h2sb_should_force_on_read_seg(uint32_t is_gen_hdrs, uint32_t rv_ok, uint32_t is_would_block);
+int32_t fb_net_txt2h_escape_kind(uint32_t ch, uint32_t in_attr);
+int32_t fb_net_txt2h_complete_pos_valid(uint32_t pos, int32_t in_len);
+int32_t fb_net_txt2h_min_match_len(int32_t need, int32_t total_len, int32_t rem);
+int32_t fb_net_txt2h_is_url_term_char(uint32_t ch, uint32_t seen_paren, uint32_t seen_bracket);
+int32_t fb_net_txt2h_is_url_trailing_punct(uint32_t ch);
+int32_t fb_net_txt2h_is_email_stop_char(uint32_t ch);
+int32_t fb_net_txt2h_is_url_start_delim(uint32_t ch);
+int32_t fb_net_txt2h_is_scheme_char(uint32_t ch);
+int32_t fb_net_txt2h_has_io_svc(uint32_t has_ptr);
+int32_t fb_net_txt2h_external_app_ok(uint32_t rv_ok, uint32_t exists);
+int32_t fb_net_lg_should_remove_ctx(uint32_t has_ctx, uint32_t is_external);
+int32_t fb_net_lg_should_send_remove_ctx(uint32_t is_child, uint32_t has_child, uint32_t can_send);
+int32_t fb_net_lg_is_pending(uint32_t fg_count);
+int32_t fb_net_lg_should_delegate_status(uint32_t status_ok, uint32_t has_default);
+int32_t fb_net_lg_should_record_first_err(uint32_t rv_failed, uint32_t first_ok);
+int32_t fb_net_lg_should_skip_missing_req(uint32_t contains);
+uint32_t fb_net_lg_inherit_load_flags(uint32_t flags, uint32_t mask);
+int32_t fb_net_lg_is_default_or_empty(uint32_t is_same, uint32_t no_default);
+int32_t fb_net_lg_is_foreground_req(uint32_t flags, uint32_t bg_mask);
+int32_t fb_net_lg_abort_add_for_cancel(uint32_t is_canceling);
+int32_t fb_net_pacm_need_read_extra_heap(int32_t extra_size);
+int32_t fb_net_pacm_should_update_extra_heap(uint32_t has_prefs, uint32_t get_ok);
+int32_t fb_net_pacm_has_prefs_svc(uint32_t has_ptr);
+int32_t fb_net_pacm_thread_action(uint32_t is_cancel, uint32_t is_setup, uint32_t is_wpad);
+int32_t fb_net_pacm_has_callback(uint32_t has_cb);
+int32_t fb_net_pacm_dispatch_on_main(uint32_t main_only);
+int32_t fb_net_pacm_need_shutdown_thread(uint32_t has_thread);
+int32_t fb_net_pacm_already_shutdown(uint32_t is_sd);
+int32_t fb_net_pacm_need_tls_setup(uint32_t already_setup);
+int32_t fb_net_pacm_has_http_channel(uint32_t has_ptr);
+int32_t fb_http_ehp2_can_add_preload(uint32_t already_contains);
+int32_t fb_http_ehp2_should_register_link(uint32_t reg_ok);
+int32_t fb_http_ehp2_has_timer(uint32_t has_ptr);
+int32_t fb_http_ehp2_skip_invalid_dest(uint32_t is_invalid, uint32_t is_mod_preload);
+int32_t fb_http_ehp2_skip_font_preload(uint32_t is_font, uint32_t fonts_enabled);
+int32_t fb_http_ehp2_skip_img_srcset(uint32_t is_img, uint32_t srcset_empty);
+int32_t fb_http_ehp2_pick_referrer_override(uint32_t link_is_empty);
+int32_t fb_http_ehp2_should_build_policy_container(uint32_t csp_empty, uint32_t allowlist_empty);
+int32_t fb_http_ehp2_content_policy_ok(uint32_t rv_failed, uint32_t cp_rejected);
+int32_t fb_http_ehp2_has_hash_key(uint32_t has_key);
 
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 

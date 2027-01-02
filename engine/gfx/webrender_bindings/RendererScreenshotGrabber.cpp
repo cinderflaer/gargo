@@ -7,6 +7,10 @@
 #include "RendererOGL.h"
 #include "mozilla/gfx/2D.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 using mozilla::layers::ProfilerScreenshots;
 
 namespace mozilla {
@@ -18,6 +22,26 @@ RendererScreenshotGrabber::RendererScreenshotGrabber() {
 
 void RendererScreenshotGrabber::MaybeGrabScreenshot(
     RendererOGL* aRendererOGL, const gfx::IntSize& aWindowSize) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool isEnabled =
+      fb_gfx_rsgr_is_enabled(
+          ProfilerScreenshots::IsEnabled() ? 1 : 0,
+          (ProfilerScreenshots::IsEnabled() &&
+           aRendererOGL->EnsureAsyncScreenshot())
+              ? 1
+              : 0) != 0;
+
+  if (isEnabled) {
+    if (fb_gfx_rsgr_need_alloc_shots(mProfilerScreenshots ? 1 : 0)) {
+      mProfilerScreenshots = new ProfilerScreenshots();
+    }
+
+    GrabScreenshot(aRendererOGL->GetRenderer(), aWindowSize);
+  } else if (fb_gfx_rsgr_should_destroy(isEnabled ? 1 : 0,
+                                        mProfilerScreenshots ? 1 : 0)) {
+    Destroy(aRendererOGL->GetRenderer());
+  }
+#else
   bool isEnabled =
       ProfilerScreenshots::IsEnabled() && aRendererOGL->EnsureAsyncScreenshot();
 
@@ -30,9 +54,30 @@ void RendererScreenshotGrabber::MaybeGrabScreenshot(
   } else if (mProfilerScreenshots) {
     Destroy(aRendererOGL->GetRenderer());
   }
+#endif
 }
 
 void RendererScreenshotGrabber::MaybeProcessQueue(RendererOGL* aRendererOGL) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool isEnabled =
+      fb_gfx_rsgr_is_enabled(
+          ProfilerScreenshots::IsEnabled() ? 1 : 0,
+          (ProfilerScreenshots::IsEnabled() &&
+           aRendererOGL->EnsureAsyncScreenshot())
+              ? 1
+              : 0) != 0;
+
+  if (isEnabled) {
+    if (fb_gfx_rsgr_need_alloc_shots(mProfilerScreenshots ? 1 : 0)) {
+      mProfilerScreenshots = new ProfilerScreenshots();
+    }
+
+    ProcessQueue(aRendererOGL->GetRenderer());
+  } else if (fb_gfx_rsgr_should_destroy(isEnabled ? 1 : 0,
+                                        mProfilerScreenshots ? 1 : 0)) {
+    Destroy(aRendererOGL->GetRenderer());
+  }
+#else
   bool isEnabled =
       ProfilerScreenshots::IsEnabled() && aRendererOGL->EnsureAsyncScreenshot();
 
@@ -45,6 +90,7 @@ void RendererScreenshotGrabber::MaybeProcessQueue(RendererOGL* aRendererOGL) {
   } else if (mProfilerScreenshots) {
     Destroy(aRendererOGL->GetRenderer());
   }
+#endif
 }
 
 void RendererScreenshotGrabber::Destroy(Renderer* aRenderer) {
@@ -62,9 +108,17 @@ void RendererScreenshotGrabber::GrabScreenshot(
   // Some GLES drivers cannot read back BGRA directly (they lack
   // GL_EXT_read_format_bgra). On those we read RGBA and let ProcessQueue() swap
   // the channels into the BGRA8 profiler surface.
+#ifdef MOZ_FIREBLOOD_GECKO
+  ImageFormat readbackFormat = static_cast<ImageFormat>(
+      fb_gfx_rsgr_readback_format(
+          wr_renderer_supports_bgra_readback(aRenderer) ? 1 : 0,
+          static_cast<int32_t>(ImageFormat::BGRA8),
+          static_cast<int32_t>(ImageFormat::RGBA8)));
+#else
   ImageFormat readbackFormat = wr_renderer_supports_bgra_readback(aRenderer)
                                    ? ImageFormat::BGRA8
                                    : ImageFormat::RGBA8;
+#endif
 
   AsyncScreenshotHandle handle = wr_renderer_get_screenshot_async(
       aRenderer, 0, 0, aWindowSize.width, aWindowSize.height,
@@ -90,10 +144,21 @@ void RendererScreenshotGrabber::ProcessQueue(Renderer* aRenderer) {
 
           // The profiler surface is always BGRA8; map_and_recycle_screenshot
           // swizzles if the data was read back in a different format.
+#ifdef MOZ_FIREBLOOD_GECKO
+          const int32_t destLen = fb_gfx_rsgr_dest_buffer_len(
+              destStride, aTargetSurface->GetSize().height);
+          if (destLen <= 0) {
+            return false;
+          }
+          bool success = wr_renderer_map_and_recycle_screenshot(
+              aRenderer, item.mHandle, map.GetData(),
+              destLen, destStride, ImageFormat::BGRA8);
+#else
           bool success = wr_renderer_map_and_recycle_screenshot(
               aRenderer, item.mHandle, map.GetData(),
               destStride * aTargetSurface->GetSize().height, destStride,
               ImageFormat::BGRA8);
+#endif
 
           return success;
         });
@@ -101,7 +166,12 @@ void RendererScreenshotGrabber::ProcessQueue(Renderer* aRenderer) {
 
   mQueue.Clear();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rsgr_has_profiler_shots(mProfilerScreenshots ? 1 : 0) &&
+      fb_gfx_rsgr_has_current_item(mCurrentFrameQueueItem ? 1 : 0)) {
+#else
   if (mCurrentFrameQueueItem) {
+#endif
     mQueue.AppendElement(*mCurrentFrameQueueItem);
     mCurrentFrameQueueItem = Nothing();
   }

@@ -9,6 +9,10 @@
 #include "nsContentUtils.h"
 #include "nsIContentInlines.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 
 ServoElementSnapshot::ServoElementSnapshot(const Element& aElement)
@@ -25,7 +29,11 @@ ServoElementSnapshot::ServoElementSnapshot(const Element& aElement)
 }
 
 void ServoElementSnapshot::AddOtherPseudoClassState(const Element& aElement) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sesn_has_pseudo_state(HasOtherPseudoClassState() ? 1 : 0)) {
+#else
   if (HasOtherPseudoClassState()) {
+#endif
     return;
   }
 
@@ -39,23 +47,40 @@ void ServoElementSnapshot::AddAttrs(const Element& aElement,
                                     int32_t aNameSpaceID, nsAtom* aAttribute) {
   if (aNameSpaceID == kNameSpaceID_None) {
     if (aAttribute == nsGkAtoms::_class) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_sesn_attr_already_changed(mClassAttributeChanged ? 1 : 0)) {
+#else
       if (mClassAttributeChanged) {
+#endif
         return;
       }
       mClassAttributeChanged = true;
     } else if (aAttribute == nsGkAtoms::id) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_sesn_attr_already_changed(mIdAttributeChanged ? 1 : 0)) {
+#else
       if (mIdAttributeChanged) {
+#endif
         return;
       }
       mIdAttributeChanged = true;
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sesn_should_record_attr_name(
+          mChangedAttrNames.Contains(aAttribute) ? 1 : 0)) {
+#else
   if (!mChangedAttrNames.Contains(aAttribute)) {
+#endif
     mChangedAttrNames.AppendElement(aAttribute);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sesn_has_attrs(HasAttrs() ? 1 : 0)) {
+#else
   if (HasAttrs()) {
+#endif
     return;
   }
 
@@ -68,7 +93,11 @@ void ServoElementSnapshot::AddAttrs(const Element& aElement,
   }
 
   mContains |= Flags::Attributes;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sesn_has_id(aElement.HasID() ? 1 : 0)) {
+#else
   if (aElement.HasID()) {
+#endif
     mContains |= Flags::Id;
   }
 
@@ -82,7 +111,12 @@ void ServoElementSnapshot::AddAttrs(const Element& aElement,
 }
 
 void ServoElementSnapshot::AddCustomStates(Element& aElement) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sesn_has_custom_state(static_cast<uint32_t>(mContains),
+                                   static_cast<uint32_t>(Flags::CustomState))) {
+#else
   if (mContains & Flags::CustomState) {
+#endif
     return;
   }
   mCustomStates = aElement.EnsureCustomStates().Clone();

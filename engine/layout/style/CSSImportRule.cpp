@@ -9,6 +9,10 @@
 #include "mozilla/dom/CSSImportRuleBinding.h"
 #include "mozilla/dom/MediaList.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace dom {
 
@@ -19,13 +23,21 @@ CSSImportRule::CSSImportRule(RefPtr<StyleLockedImportRule> aRawRule,
       mRawRule(std::move(aRawRule)) {
   const auto* sheet = Servo_ImportRule_GetSheet(mRawRule.get());
   mChildSheet = const_cast<StyleSheet*>(sheet);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cir_has_child_sheet(mChildSheet ? 1 : 0)) {
+#else
   if (mChildSheet) {
+#endif
     mChildSheet->AddReferencingRule(*this);
   }
 }
 
 CSSImportRule::~CSSImportRule() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cir_has_child_sheet(mChildSheet ? 1 : 0)) {
+#else
   if (mChildSheet) {
+#endif
     mChildSheet->RemoveReferencingRule(*this);
   }
 }
@@ -46,7 +58,13 @@ NS_IMPL_CYCLE_COLLECTION_TRAVERSE_BEGIN_INHERITED(CSSImportRule, css::Rule)
                 Servo_ImportRule_GetSheet(tmp->mRawRule) == tmp->mChildSheet);
   // Note the child sheet twice, since the Servo rule also holds a strong
   // reference to it, but only if we're the "primary" rule reference.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cir_should_note_twice(
+          tmp->mChildSheet ? 1 : 0,
+          (tmp->mChildSheet && tmp->mChildSheet->GetOwnerRule() == tmp) ? 1 : 0)) {
+#else
   if (tmp->mChildSheet && tmp->mChildSheet->GetOwnerRule() == tmp) {
+#endif
     NS_CYCLE_COLLECTION_NOTE_EDGE_NAME(cb, "mRawRule.stylesheet");
     cb.NoteXPCOMChild(tmp->mChildSheet);
   }
@@ -89,6 +107,13 @@ void CSSImportRule::SetRawAfterClone(RefPtr<StyleLockedImportRule> aRaw) {
 }
 
 StyleSheet* CSSImportRule::GetStyleSheetForBindings() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cir_has_child_sheet(mChildSheet ? 1 : 0)) {
+    if (fb_gfx_cir_has_owner_sheet(mSheet ? 1 : 0)) {
+      mSheet->EnsureUniqueInner();
+    }
+  }
+#else
   if (mChildSheet) {
     // FIXME(emilio): This is needed to make sure we don't expose shared sheets
     // to the OM (see wpt /css/cssom/cssimportrule-sheet-identity.html for
@@ -100,16 +125,25 @@ StyleSheet* CSSImportRule::GetStyleSheetForBindings() {
       mSheet->EnsureUniqueInner();
     }
   }
+#endif
   return mChildSheet;
 }
 
 dom::MediaList* CSSImportRule::GetMedia() {
   auto* sheet = GetStyleSheetForBindings();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cir_has_media_sheet(sheet ? 1 : 0) ? sheet->Media() : nullptr;
+#else
   return sheet ? sheet->Media() : nullptr;
+#endif
 }
 
 void CSSImportRule::DropSheetReference() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cir_should_drop_child(mChildSheet ? 1 : 0)) {
+#else
   if (mChildSheet) {
+#endif
     mChildSheet->RemoveFromParent();
   }
   Rule::DropSheetReference();

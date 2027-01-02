@@ -9,6 +9,10 @@
 #include "mozilla/dom/CSSCounterStyleRuleBinding.h"
 #include "nsStyleUtil.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace dom {
 
@@ -47,6 +51,20 @@ void CSSCounterStyleRule::GetName(nsAString& aName) {
 
 template <typename Func>
 void CSSCounterStyleRule::ModifyRule(Func aCallback) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ccsr_is_readonly(IsReadOnly() ? 1 : 0)) {
+    return;
+  }
+
+  StyleSheet* sheet = GetStyleSheet();
+  if (fb_gfx_ccsr_has_sheet(sheet ? 1 : 0)) {
+    sheet->WillDirty();
+  }
+
+  if (fb_gfx_ccsr_should_notify_change(aCallback() ? 1 : 0, sheet ? 1 : 0)) {
+    sheet->RuleChanged(this, StyleRuleChangeKind::Generic);
+  }
+#else
   if (IsReadOnly()) {
     return;
   }
@@ -59,6 +77,7 @@ void CSSCounterStyleRule::ModifyRule(Func aCallback) {
   if (aCallback() && sheet) {
     sheet->RuleChanged(this, StyleRuleChangeKind::Generic);
   }
+#endif
 }
 
 void CSSCounterStyleRule::SetName(const nsAString& aName) {

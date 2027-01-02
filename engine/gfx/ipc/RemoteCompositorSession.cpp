@@ -11,6 +11,10 @@
 #include "mozilla/layers/CompositorBridgeChild.h"
 #include "mozilla/layers/GeckoContentController.h"
 #include "nsIWidget.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #if defined(MOZ_WIDGET_ANDROID)
 #  include "mozilla/layers/UiCompositorControllerChild.h"
 #endif  // defined(MOZ_WIDGET_ANDROID)
@@ -28,7 +32,11 @@ RemoteCompositorSession::RemoteCompositorSession(
     : CompositorSession(aWidget, aWidgetDelegate, aChild, aRootLayerTreeId),
       mAPZ(std::move(aAPZ)) {
   GPUProcessManager::Get()->RegisterRemoteProcessSession(this);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rcsn_has_apz(mAPZ ? 1 : 0)) {
+#else
   if (mAPZ) {
+#endif
     mAPZ->SetCompositorSession(this);
   }
 }
@@ -66,7 +74,12 @@ void RemoteCompositorSession::SetContentController(
   // that no message can arrive before the controller is set. See the comment
   // on APZChild in APZChild.h for why the controller cannot be supplied at
   // creation time.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rcsn_send_apz_failed(
+          mCompositorBridgeChild->SendPAPZConstructor(mAPZ, LayersId{0}) ? 1 : 0)) {
+#else
   if (!mCompositorBridgeChild->SendPAPZConstructor(mAPZ, LayersId{0})) {
+#endif
     // Break the reference cycle formed by SetController() above explicitly,
     // because the call to APZChild::ActorDestroy() which breaks the cycle will
     // only happen if SendPAPZConstructor() succeeds.
@@ -86,6 +99,16 @@ RefPtr<IAPZCTreeManager> RemoteCompositorSession::GetAPZCTreeManager() const {
 
 void RemoteCompositorSession::Shutdown() {
   mContentController = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rcsn_has_apz(mAPZ ? 1 : 0)) {
+    mAPZ->SetCompositorSession(nullptr);
+    mAPZ->Destroy();
+  }
+  if (fb_gfx_rcsn_has_bridge_child(mCompositorBridgeChild ? 1 : 0)) {
+    mCompositorBridgeChild->Destroy();
+    mCompositorBridgeChild = nullptr;
+  }
+#else
   if (mAPZ) {
     mAPZ->SetCompositorSession(nullptr);
     mAPZ->Destroy();
@@ -94,6 +117,7 @@ void RemoteCompositorSession::Shutdown() {
     mCompositorBridgeChild->Destroy();
     mCompositorBridgeChild = nullptr;
   }
+#endif
   mCompositorWidgetDelegate = nullptr;
   mWidget = nullptr;
 #if defined(MOZ_WIDGET_ANDROID)

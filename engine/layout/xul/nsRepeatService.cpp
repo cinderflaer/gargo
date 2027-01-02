@@ -14,6 +14,10 @@
 #include "mozilla/StaticPtr.h"
 #include "mozilla/dom/Document.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 
 static StaticAutoPtr<nsRepeatService> gRepeatService;
@@ -28,7 +32,11 @@ nsRepeatService::~nsRepeatService() {
 
 /* static */
 nsRepeatService* nsRepeatService::GetInstance() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rpts_need_instance(gRepeatService ? 1 : 0)) {
+#else
   if (!gRepeatService) {
+#endif
     gRepeatService = new nsRepeatService();
   }
   return gRepeatService;
@@ -49,12 +57,28 @@ void nsRepeatService::Start(Callback aCallback, void* aCallbackData,
 
   mRepeatTimer = NS_NewTimer(GetMainThreadSerialEventTarget());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rpts_has_timer(mRepeatTimer ? 1 : 0)) {
+#else
   if (mRepeatTimer) {
+#endif
     InitTimerCallback(aInitialDelay);
   }
 }
 
 void nsRepeatService::Stop(Callback aCallback, void* aCallbackData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rpts_callback_mismatch(mCallback == aCallback ? 1 : 0,
+                                    mCallbackData == aCallbackData ? 1 : 0)) {
+    return;
+  }
+
+  // printf("Stopping repeat timer\n");
+  if (fb_gfx_rpts_has_timer(mRepeatTimer ? 1 : 0)) {
+    mRepeatTimer->Cancel();
+    mRepeatTimer = nullptr;
+  }
+#else
   if (mCallback != aCallback || mCallbackData != aCallbackData) {
     return;
   }
@@ -64,12 +88,17 @@ void nsRepeatService::Stop(Callback aCallback, void* aCallbackData) {
     mRepeatTimer->Cancel();
     mRepeatTimer = nullptr;
   }
+#endif
   mCallback = nullptr;
   mCallbackData = nullptr;
 }
 
 void nsRepeatService::InitTimerCallback(uint32_t aInitialDelay) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_rpts_has_timer(mRepeatTimer ? 1 : 0)) {
+#else
   if (!mRepeatTimer) {
+#endif
     return;
   }
 
@@ -80,6 +109,15 @@ void nsRepeatService::InitTimerCallback(uint32_t aInitialDelay) {
         // instance for us, if we happen to get invoked after
         // nsRepeatService::Shutdown() has nulled out gRepeatService).
         nsRepeatService* rs = gRepeatService;
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (!fb_gfx_rpts_has_service(rs ? 1 : 0)) {
+          return;
+        }
+
+        if (fb_gfx_rpts_has_callback(rs->mCallback ? 1 : 0)) {
+          rs->mCallback(rs->mCallbackData);
+        }
+#else
         if (!rs) {
           return;
         }
@@ -87,6 +125,7 @@ void nsRepeatService::InitTimerCallback(uint32_t aInitialDelay) {
         if (rs->mCallback) {
           rs->mCallback(rs->mCallbackData);
         }
+#endif
 
         rs->InitTimerCallback(REPEAT_DELAY);
       },

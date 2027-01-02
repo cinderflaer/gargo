@@ -18,6 +18,10 @@
 #include "nsString.h"
 #include "nsTArray.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla::dom {
 
 CSSMathProduct::CSSMathProduct(
@@ -82,6 +86,19 @@ already_AddRefed<CSSMathProduct> CSSMathProduct::Constructor(
 
   // Step 2.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cmxp_values_empty(values.IsEmpty() ? 1 : 0)) {
+    aRv.ThrowSyntaxError("Arguments can't be empty");
+    return nullptr;
+  }
+
+  // Step 3.
+
+  auto numericType = MultiplyTypes(values, aRv);
+  if (fb_gfx_cmxp_rv_failed(aRv.Failed() ? 1 : 0)) {
+    return nullptr;
+  }
+#else
   if (values.IsEmpty()) {
     aRv.ThrowSyntaxError("Arguments can't be empty");
     return nullptr;
@@ -93,6 +110,7 @@ already_AddRefed<CSSMathProduct> CSSMathProduct::Constructor(
   if (aRv.Failed()) {
     return nullptr;
   }
+#endif
 
   // Step 4.
 
@@ -109,9 +127,17 @@ CSSNumericArray* CSSMathProduct::Values() const { return mValues; }
 void CSSMathProduct::ToCssTextWithProperty(const CSSPropertyId& aPropertyId,
                                            const SerializationContext& aContext,
                                            nsACString& aDest) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool wrapParens =
+      fb_gfx_cmxp_wrap_parens(aContext.IsParenLess() ? 1 : 0) != 0;
+  if (wrapParens) {
+    aDest.Append(aContext.IsNested() ? "("_ns : "calc("_ns);
+  }
+#else
   if (!aContext.IsParenLess()) {
     aDest.Append(aContext.IsNested() ? "("_ns : "calc("_ns);
   }
+#endif
 
   const auto& values = mValues->GetValues();
   MOZ_DIAGNOSTIC_ASSERT(!values.IsEmpty());
@@ -122,6 +148,22 @@ void CSSMathProduct::ToCssTextWithProperty(const CSSPropertyId& aPropertyId,
   for (size_t index = 1; index < values.Length(); ++index) {
     const RefPtr<CSSNumericValue>& value = values[index];
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_cmxp_is_nested_invert(
+            value->IsCSSMathValue() ? 1 : 0,
+            (value->IsCSSMathValue() &&
+             value->GetAsCSSMathValue().IsCSSMathInvert())
+                ? 1
+                : 0)) {
+      CSSMathInvert& mathInvert =
+          value->GetAsCSSMathValue().GetAsCSSMathInvert();
+
+      aDest.Append(" / "_ns);
+      mathInvert.Value()->ToCssTextWithProperty(
+          aPropertyId, SerializationContext(Nested{}), aDest);
+      continue;
+    }
+#else
     if (value->IsCSSMathValue()) {
       CSSMathValue& mathValue = value->GetAsCSSMathValue();
       if (mathValue.IsCSSMathInvert()) {
@@ -133,15 +175,22 @@ void CSSMathProduct::ToCssTextWithProperty(const CSSPropertyId& aPropertyId,
         continue;
       }
     }
+#endif
 
     aDest.Append(" * "_ns);
     value->ToCssTextWithProperty(aPropertyId, SerializationContext(Nested{}),
                                  aDest);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (wrapParens) {
+    aDest.Append(")"_ns);
+  }
+#else
   if (!aContext.IsParenLess()) {
     aDest.Append(")"_ns);
   }
+#endif
 }
 
 StyleMathProduct CSSMathProduct::ToStyleMathProduct() const {

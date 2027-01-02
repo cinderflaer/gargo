@@ -14,6 +14,10 @@
 #include "mozilla/widget/PlatformWidgetTypes.h"
 #include "nsIWidget.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace layers {
 
@@ -49,7 +53,11 @@ RefPtr<InProcessCompositorSession> InProcessCompositorSession::Create(
       CompositorManagerChild::CreateSameProcessWidgetCompositorBridge(
           aNamespace);
   MOZ_ASSERT(child);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_ipcs_has_child(child ? 1 : 0)) {
+#else
   if (!child) {
+#endif
     gfxCriticalNote << "Failed to create CompositorBridgeChild";
     return nullptr;
   }
@@ -92,7 +100,11 @@ void InProcessCompositorSession::Shutdown() {
     mUiCompositorControllerChild = nullptr;
   }
 #endif  // defined(MOZ_WIDGET_ANDROID)
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ipcs_has_bridge_to_destroy(mCompositorBridgeChild ? 1 : 0)) {
+#else
   if (mCompositorBridgeChild) {
+#endif
     mCompositorBridgeChild->Destroy();
     mCompositorBridgeChild = nullptr;
   }
