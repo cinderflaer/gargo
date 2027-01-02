@@ -1940,7 +1940,11 @@ nsresult EventListenerManager::GetListenerInfo(
       nsAutoString eventType;
       if (listener.mAllEvents) {
         eventType.SetIsVoid(true);
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_dom_elm7_no_listener(static_cast<uint32_t>(listener.mListenerType), static_cast<uint32_t>(Listener::eNoListener)) != 0u) {
+#else
       } else if (listener.mListenerType == Listener::eNoListener) {
+#endif
         continue;
       } else {
         eventType.Assign(Substring(nsDependentAtomString(entry.mTypeAtom), 2));
@@ -1959,7 +1963,11 @@ nsresult EventListenerManager::GetListenerInfo(
             continue;
           }
         }
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_dom_elm7_webidl_1(static_cast<uint32_t>(listener.mListenerType), static_cast<uint32_t>(Listener::eWebIDLListener)) != 0u) {
+#else
       } else if (listener.mListenerType == Listener::eWebIDLListener) {
+#endif
         EventListener* listenerCallback =
             listener.mListener.GetWebIDLCallback();
         callback = listenerCallback->CallbackOrNull();
@@ -2197,7 +2205,11 @@ void EventListenerManager::MarkForCC() {
         if (typedHandler.HasEventHandler()) {
           typedHandler.Ptr()->MarkForCC();
         }
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_dom_elm7_webidl_2(static_cast<uint32_t>(listener.mListenerType), static_cast<uint32_t>(Listener::eWebIDLListener)) != 0u) {
+#else
       } else if (listener.mListenerType == Listener::eWebIDLListener) {
+#endif
         listener.mListener.GetWebIDLCallback()->MarkForCC();
       }
     }
@@ -2217,7 +2229,11 @@ void EventListenerManager::TraceListeners(JSTracer* aTrc) {
         if (typedHandler.HasEventHandler()) {
           mozilla::TraceScriptHolder(typedHandler.Ptr(), aTrc);
         }
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_dom_elm7_webidl_3(static_cast<uint32_t>(listener.mListenerType), static_cast<uint32_t>(Listener::eWebIDLListener)) != 0u) {
+#else
       } else if (listener.mListenerType == Listener::eWebIDLListener) {
+#endif
         mozilla::TraceScriptHolder(listener.mListener.GetWebIDLCallback(),
                                    aTrc);
       }

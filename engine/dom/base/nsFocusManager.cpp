@@ -3703,7 +3703,11 @@ nsresult nsFocusManager::DetermineElementToMoveFocus(
       nsCOMPtr<nsPIDOMWindowOuter> focusedWindow;
       startContent = GetFocusedDescendant(aWindow, eIncludeAllDescendants,
                                           getter_AddRefs(focusedWindow));
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_dom_fm7_not_last_doc(static_cast<uint32_t>(aType), static_cast<uint32_t>(MOVEFOCUS_LASTDOC)) != 0u) {
+#else
     } else if (aType != MOVEFOCUS_LASTDOC) {
+#endif
       // Otherwise, start at the focused node. If MOVEFOCUS_LASTDOC is used,
       // then we are document-navigating backwards from chrome to the content
       // process, and we don't want to use this so that we start from the end

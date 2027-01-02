@@ -7208,7 +7208,11 @@ nsresult CanvasRenderingContext2D::GetImageDataArray(
       // service) after we call JS_GetUint8ClampedArrayData, we will
       // pre-generate the randomness required for GeneratePlaceholderCanvasData.
       randomData = TryToGenerateRandomDataForPlaceholderCanvasData();
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_dom_c2d7_ext_randomize(static_cast<uint32_t>(extractionBehavior), static_cast<uint32_t>(CanvasUtils::ImageExtraction::Randomize)) != 0u) {
+#else
     } else if (extractionBehavior == CanvasUtils::ImageExtraction::Randomize) {
+#endif
       // Apply the random noises if canvan randomization is enabled. We don't
       // need to calculate random noises if we are going to use the place
       // holder.

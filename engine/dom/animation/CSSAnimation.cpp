@@ -336,7 +336,11 @@ void CSSAnimation::QueueEvents(const StickyTimeDuration& aActiveTime) {
 #endif
         appendAnimationEvent(eAnimationStart, intervalStartTime,
                              startTimeStamp);
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_dom_cssa7_after_1(static_cast<uint32_t>(currentPhase), static_cast<uint32_t>(AnimationPhase::After)) != 0u) {
+#else
       } else if (currentPhase == AnimationPhase::After) {
+#endif
         appendAnimationEvent(eAnimationStart, intervalStartTime,
                              startTimeStamp);
         appendAnimationEvent(eAnimationEnd, intervalEndTime, endTimeStamp);
@@ -349,13 +353,21 @@ void CSSAnimation::QueueEvents(const StickyTimeDuration& aActiveTime) {
       if (currentPhase == AnimationPhase::Before) {
 #endif
         appendAnimationEvent(eAnimationEnd, intervalStartTime, startTimeStamp);
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_dom_cssa7_active_1(static_cast<uint32_t>(currentPhase), static_cast<uint32_t>(AnimationPhase::Active)) != 0u) {
+#else
       } else if (currentPhase == AnimationPhase::Active) {
+#endif
         // The currentIteration must have changed or element we would have
         // returned early above.
         MOZ_ASSERT(currentIteration != mPreviousIteration);
         appendAnimationEvent(eAnimationIteration, iterationStartTime,
                              iterationTimeStamp);
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_dom_cssa7_after_2(static_cast<uint32_t>(currentPhase), static_cast<uint32_t>(AnimationPhase::After)) != 0u) {
+#else
       } else if (currentPhase == AnimationPhase::After) {
+#endif
         appendAnimationEvent(eAnimationEnd, intervalEndTime, endTimeStamp);
       }
       break;
@@ -367,7 +379,11 @@ void CSSAnimation::QueueEvents(const StickyTimeDuration& aActiveTime) {
 #endif
         appendAnimationEvent(eAnimationStart, intervalEndTime, startTimeStamp);
         appendAnimationEvent(eAnimationEnd, intervalStartTime, endTimeStamp);
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_dom_cssa7_active_2(static_cast<uint32_t>(currentPhase), static_cast<uint32_t>(AnimationPhase::Active)) != 0u) {
+#else
       } else if (currentPhase == AnimationPhase::Active) {
+#endif
         appendAnimationEvent(eAnimationStart, intervalEndTime, endTimeStamp);
       }
       break;

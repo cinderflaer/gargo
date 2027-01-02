@@ -464,7 +464,11 @@ Maybe<double> WebGLFBAttachPoint::GetParameter(WebGLContext* webgl,
               MOZ_ASSERT(false, "no matched DS format");
               break;
           }
+#ifdef MOZ_FIREBLOOD_GECKO
+        } else if (fb_dom_wglf7_stencil_att(static_cast<uint32_t>(attachment), static_cast<uint32_t>(LOCAL_GL_STENCIL_ATTACHMENT)) != 0u) {
+#else
         } else if (attachment == LOCAL_GL_STENCIL_ATTACHMENT) {
+#endif
           switch (format->effectiveFormat) {
             case webgl::EffectiveFormat::DEPTH24_STENCIL8:
             case webgl::EffectiveFormat::DEPTH32F_STENCIL8:
@@ -1207,7 +1211,11 @@ void WebGLFramebuffer::DrawBuffers(const std::vector<GLenum>& buffers) {
       const auto& attach = mColorAttachments[i];
       newColorDrawBuffers.push_back(&attach);
       mDrawBufferEnabled[i] = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_dom_wglf7_cur_not_none(static_cast<uint32_t>(cur), static_cast<uint32_t>(LOCAL_GL_NONE)) != 0u) {
+#else
     } else if (cur != LOCAL_GL_NONE) {
+#endif
       const bool isColorEnum = (cur >= LOCAL_GL_COLOR_ATTACHMENT0 &&
                                 cur < mContext->LastColorAttachmentEnum());
       if (cur != LOCAL_GL_BACK && !isColorEnum) {

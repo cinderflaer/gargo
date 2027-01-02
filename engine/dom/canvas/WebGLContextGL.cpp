@@ -535,7 +535,11 @@ Maybe<double> WebGLContext::GetFramebufferAttachmentParameter(
         }
         ErrorInvalidOperation(
             "The default framebuffer doesn't contain an stencil buffer");
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_dom_wglgl7_depth_1(static_cast<uint32_t>(attachment), static_cast<uint32_t>(LOCAL_GL_DEPTH)) != 0u) {
+#else
       } else if (attachment == LOCAL_GL_DEPTH) {
+#endif
         if (mOptions.depth) {
           return Some(LOCAL_GL_UNSIGNED_NORMALIZED);
         }
@@ -557,7 +561,11 @@ Maybe<double> WebGLContext::GetFramebufferAttachmentParameter(
               "The default framebuffer doesn't contain an stencil buffer");
           return Nothing();
         }
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_dom_wglgl7_depth_2(static_cast<uint32_t>(attachment), static_cast<uint32_t>(LOCAL_GL_DEPTH)) != 0u) {
+#else
       } else if (attachment == LOCAL_GL_DEPTH) {
+#endif
         if (!mOptions.depth) {
           ErrorInvalidOperation(
               "The default framebuffer doesn't contain an depth buffer");

@@ -2076,7 +2076,11 @@ nsresult WebSocket::CreateAndDispatchMessageEvent(const nsACString& aData,
         return NS_ERROR_FAILURE;
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_dom_ws7_bin_arraybuf(static_cast<uint32_t>(mBinaryType), static_cast<uint32_t>(dom::BinaryType::Arraybuffer)) != 0u) {
+#else
     } else if (mBinaryType == dom::BinaryType::Arraybuffer) {
+#endif
       messageType = nsIWebSocketEventListener::TYPE_ARRAYBUFFER;
 
       ErrorResult rv;

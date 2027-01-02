@@ -433,7 +433,11 @@ nsresult txEXSLTFunctionCall::evaluate(txIEvalContext* aContext,
       if (mParams.Length() == 2) {
         rv = mParams[1]->evaluateToString(aContext, pattern);
         NS_ENSURE_SUCCESS(rv, rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_dom_exslt7_split_1(static_cast<uint32_t>(mType), static_cast<uint32_t>(txEXSLTType::SPLIT)) != 0u) {
+#else
       } else if (mType == txEXSLTType::SPLIT) {
+#endif
         pattern.Assign(' ');
       } else {
         pattern.AssignLiteral("\t\r\n ");
@@ -464,7 +468,11 @@ nsresult txEXSLTFunctionCall::evaluate(txIEvalContext* aContext,
         }
 
         tailIndex = string.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_dom_exslt7_split_2(static_cast<uint32_t>(mType), static_cast<uint32_t>(txEXSLTType::SPLIT)) != 0u) {
+#else
       } else if (mType == txEXSLTType::SPLIT) {
+#endif
         nsAString::const_iterator strStart, strEnd;
         string.BeginReading(strStart);
         string.EndReading(strEnd);

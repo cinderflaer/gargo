@@ -434,9 +434,17 @@ nsresult GetModuleSecFlags(bool aIsTopLevel, nsIPrincipal* principal,
   if (aCredentials == RequestCredentials::Include) {
 #endif
     secFlags |= nsILoadInfo::nsILoadInfo::SEC_COOKIES_INCLUDE;
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_wsl7_creds_same_orig(static_cast<uint32_t>(aCredentials), static_cast<uint32_t>(RequestCredentials::Same_origin)) != 0u) {
+#else
   } else if (aCredentials == RequestCredentials::Same_origin) {
+#endif
     secFlags |= nsILoadInfo::nsILoadInfo::SEC_COOKIES_SAME_ORIGIN;
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_wsl7_creds_omit(static_cast<uint32_t>(aCredentials), static_cast<uint32_t>(RequestCredentials::Omit)) != 0u) {
+#else
   } else if (aCredentials == RequestCredentials::Omit) {
+#endif
     secFlags |= nsILoadInfo::nsILoadInfo::SEC_COOKIES_OMIT;
   }
 

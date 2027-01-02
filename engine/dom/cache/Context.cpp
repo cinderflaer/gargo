@@ -1114,7 +1114,11 @@ void Context::CancelAll() {
     // In INIT state we have dispatched the runnable, but not received the
     // async completion yet.  Cancel the runnable, but don't forget about it
     // until we get OnQuotaInit() callback.
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_cctx7_state_init(static_cast<uint32_t>(mState), static_cast<uint32_t>(STATE_CONTEXT_INIT)) != 0u) {
+#else
   } else if (mState == STATE_CONTEXT_INIT) {
+#endif
     mInitRunnable->Cancel();
   }
 

@@ -770,7 +770,11 @@ void Animation::UpdatePlaybackRate(double aPlaybackRate) {
     if (IsRelevant()) {
       MutationObservers::NotifyAnimationChanged(this);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_anim7_play_finished(static_cast<uint32_t>(playState), static_cast<uint32_t>(AnimationPlayState::Finished)) != 0u) {
+#else
   } else if (playState == AnimationPlayState::Finished) {
+#endif
     MOZ_ASSERT(mTimeline && !mTimeline->GetCurrentTimeAsDuration().IsNull(),
                "If we have no active timeline, we should be idle or paused");
     if (aPlaybackRate != 0) {

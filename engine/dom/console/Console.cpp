@@ -1741,7 +1741,11 @@ bool Console::PopulateConsoleNotificationInTheTargetScope(
 #endif
     event.mID.Value().SetAsString() = aData->mOuterIDString;
     event.mInnerID.Value().SetAsString() = aData->mInnerIDString;
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_con7_id_number(static_cast<uint32_t>(aData->mIDType), static_cast<uint32_t>(ConsoleCallData::eNumber)) != 0u) {
+#else
   } else if (aData->mIDType == ConsoleCallData::eNumber) {
+#endif
     event.mID.Value().SetAsUnsignedLongLong() = aData->mOuterIDNumber;
     event.mInnerID.Value().SetAsUnsignedLongLong() = aData->mInnerIDNumber;
   } else {

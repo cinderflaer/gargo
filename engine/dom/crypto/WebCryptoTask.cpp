@@ -3032,7 +3032,11 @@ class ExportKeyTask : public WebCryptoTask {
         }
         mJwk.mK.Construct(k);
         mJwk.mKty = NS_LITERAL_STRING_FROM_CSTRING(JWK_TYPE_SYMMETRIC);
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_dom_wct7_key_public(static_cast<uint32_t>(mKeyType), static_cast<uint32_t>(CryptoKey::PUBLIC)) != 0u) {
+#else
       } else if (mKeyType == CryptoKey::PUBLIC) {
+#endif
         if (!mPublicKey) {
           return NS_ERROR_DOM_UNKNOWN_ERR;
         }
@@ -3041,7 +3045,11 @@ class ExportKeyTask : public WebCryptoTask {
         if (NS_FAILED(rv)) {
           return rv;
         }
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_dom_wct7_key_private(static_cast<uint32_t>(mKeyType), static_cast<uint32_t>(CryptoKey::PRIVATE)) != 0u) {
+#else
       } else if (mKeyType == CryptoKey::PRIVATE) {
+#endif
         if (!mPrivateKey) {
           return NS_ERROR_DOM_UNKNOWN_ERR;
         }

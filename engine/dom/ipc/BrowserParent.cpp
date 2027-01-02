@@ -3848,9 +3848,17 @@ bool BrowserParent::CanCancelContentJS(
   if (aNavigationType == nsIRemoteTab::NAVIGATE_BACK) {
 #endif
     aNavigationIndex = current - 1;
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_bp7_nav_forward(static_cast<uint32_t>(aNavigationType), static_cast<uint32_t>(nsIRemoteTab::NAVIGATE_FORWARD)) != 0u) {
+#else
   } else if (aNavigationType == nsIRemoteTab::NAVIGATE_FORWARD) {
+#endif
     aNavigationIndex = current + 1;
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_bp7_nav_url(static_cast<uint32_t>(aNavigationType), static_cast<uint32_t>(nsIRemoteTab::NAVIGATE_URL)) != 0u) {
+#else
   } else if (aNavigationType == nsIRemoteTab::NAVIGATE_URL) {
+#endif
     if (!aNavigationURI) {
       return false;
     }

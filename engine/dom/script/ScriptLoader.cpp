@@ -1644,7 +1644,11 @@ bool ScriptLoader::ProcessExternalScript(nsIScriptElement* aElement,
     nsAutoString integrity;
     if (aScriptContent->AsElement()->GetAttr(nsGkAtoms::integrity, integrity)) {
       GetSRIMetadata(integrity, &sriMetadata);
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_dom_sl7_is_module(static_cast<uint32_t>(aScriptKind), static_cast<uint32_t>(ScriptKind::eModule)) != 0u) {
+#else
     } else if (aScriptKind == ScriptKind::eModule) {
+#endif
       mModuleLoader->GetImportMapSRI(scriptURI,
                                      mDocument->GetDocumentURIAsReferrer(),
                                      mReporter, &sriMetadata);

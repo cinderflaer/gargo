@@ -969,7 +969,11 @@ nsresult IMEStateManager::OnChangeFocusInternal(nsPresContext* aPresContext,
         NotifyIME(REQUEST_TO_COMMIT_COMPOSITION, oldWidget,
                   sFocusedIMEBrowserParent);
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_dom_ism7_focus_not_chg(static_cast<uint32_t>(aAction.mFocusChange), static_cast<uint32_t>(InputContextAction::FOCUS_NOT_CHANGED)) != 0u) {
+#else
     } else if (aAction.mFocusChange == InputContextAction::FOCUS_NOT_CHANGED) {
+#endif
       // If aElement isn't null or aElement is null but editable, somebody gets
       // focus.
       bool gotFocus = aElement || (newState.mEnabled == IMEEnabled::Enabled);

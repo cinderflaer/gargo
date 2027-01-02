@@ -3587,7 +3587,11 @@ nsINode* nsINode::ReplaceOrInsertBefore(
         }
       }
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_ino7_docfrag(static_cast<uint32_t>(nodeType), static_cast<uint32_t>(DOCUMENT_FRAGMENT_NODE)) != 0u) {
+#else
   } else if (nodeType == DOCUMENT_FRAGMENT_NODE) {
+#endif
     // Make sure to remove all the fragment's kids.  We need to do this before
     // we start inserting anything, so we will run out XBL destructors and
     // binding teardown (GOD, I HATE THESE THINGS) before we insert anything

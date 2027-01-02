@@ -3848,7 +3848,11 @@ void ClientWebGLContext::GetBufferSubData(GLenum target, GLintptr srcByteOffset,
 #endif
         dom::GeneratePlaceholderCanvasData(destView->size_bytes(),
                                            destView->Elements());
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_dom_cwgl7_ext_randomize(static_cast<uint32_t>(extraction), static_cast<uint32_t>(CanvasUtils::ImageExtraction::Randomize)) != 0u) {
+#else
       } else if (extraction == CanvasUtils::ImageExtraction::Randomize) {
+#endif
         // We have no idea what's in the buffer. So, we randomize it as if each
         // elemSize bytes is a single element.
         uint8_t elementsPerGroup = 1,

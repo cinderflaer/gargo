@@ -13832,7 +13832,11 @@ void Document::SetReadyStateInternal(ReadyState aReadyState,
     if (aReadyState == READYSTATE_LOADING) {
 #endif
       AddToplevelLoadingDocument(this);
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_dom_doc7_rs_complete(static_cast<uint32_t>(aReadyState), static_cast<uint32_t>(READYSTATE_COMPLETE)) != 0u) {
+#else
     } else if (aReadyState == READYSTATE_COMPLETE) {
+#endif
       RemoveToplevelLoadingDocument(this);
     }
   }
@@ -22447,7 +22451,11 @@ void Document::SetInitialStatus(InitialStatus aStatus) {
     mReadyState = READYSTATE_COMPLETE;
     mSetCompleteAfterDOMContentLoaded = false;
     mSynchronousDOMContentLoaded = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_doc7_init_explicit_open(static_cast<uint32_t>(aStatus), static_cast<uint32_t>(InitialStatus::IsInitialButExplicitlyOpened)) != 0u) {
+#else
   } else if (aStatus == InitialStatus::IsInitialButExplicitlyOpened) {
+#endif
     mSynchronousDOMContentLoaded = false;
   }
 

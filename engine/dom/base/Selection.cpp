@@ -3283,7 +3283,11 @@ void Selection::GetDirection(nsAString& aDirection) const {
                            mFrameSelection->IsTripleClickSelection()))) {
     // Empty range and double/triple clicks result a directionless selection.
     aDirection.AssignLiteral("none");
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_sel7_dir_next(static_cast<uint32_t>(mDirection), static_cast<uint32_t>(nsDirection::eDirNext)) != 0u) {
+#else
   } else if (mDirection == nsDirection::eDirNext) {
+#endif
     // This is the default direction. It could be that the direction
     // is really "forward", or the direction is "none" if the selection
     // is collapsed.

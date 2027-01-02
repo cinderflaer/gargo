@@ -909,7 +909,11 @@ JSObject* ReadFormData(JSContext* aCx, nsIGlobalObject* aGlobal,
           return nullptr;
         }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_dom_sch7_tag_dir(static_cast<uint32_t>(tag), static_cast<uint32_t>(SCTAG_DOM_DIRECTORY)) != 0u) {
+#else
       } else if (tag == SCTAG_DOM_DIRECTORY) {
+#endif
         RefPtr<Directory> directory = ReadDirectoryInternal(
             aGlobal, aReader, indexOrLengthOfString, aHolder);
         if (!directory) {

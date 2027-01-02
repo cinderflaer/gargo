@@ -3711,7 +3711,11 @@ void HTMLInputElement::LegacyPreActivationBehavior(
     if (aVisitor.mEventStatus != nsEventStatus_eConsumeNoDefault) {
       aVisitor.mEventStatus = nsEventStatus_eConsumeDoDefault;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_hi7_is_radio(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputRadio)) != 0u) {
+#else
   } else if (mType == FormControlType::InputRadio) {
+#endif
     HTMLInputElement* selectedRadioButton = GetSelectedRadioButton();
     aVisitor.mItemData = static_cast<Element*>(selectedRadioButton);
 
@@ -4644,7 +4648,11 @@ void HTMLInputElement::LegacyCanceledActivationBehavior(
         DoSetChecked(/* aValue */ false, /* aNotify */ true,
                      /* aSetValueChanged */ true);
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_dom_hi7_old_is_checkbox(static_cast<uint32_t>(oldType), static_cast<uint32_t>(FormControlType::InputCheckbox)) != 0u) {
+#else
     } else if (oldType == FormControlType::InputCheckbox) {
+#endif
       bool originalIndeterminateValue =
           !!(aVisitor.mItemFlags & NS_ORIGINAL_INDETERMINATE_VALUE);
       SetIndeterminateInternal(originalIndeterminateValue, false);

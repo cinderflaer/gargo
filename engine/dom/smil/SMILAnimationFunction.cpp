@@ -358,7 +358,11 @@ nsresult SMILAnimationFunction::InterpolateResult(const SMILValueArray& aValues,
             ScaleSimpleProgress(simpleProgress, calcMode, 1.0);
         intervalProgress = ScaleIntervalProgress(scaledSimpleProgress, 0);
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_dom_saf7_mode_paced(static_cast<uint32_t>(calcMode), static_cast<uint32_t>(SMILCalcMode::Paced)) != 0u) {
+#else
     } else if (calcMode == SMILCalcMode::Paced) {
+#endif
       rv = ComputePacedPosition(aValues, simpleProgress, intervalProgress, from,
                                 to);
       // Note: If the above call fails, we'll skip the "from->Interpolate"

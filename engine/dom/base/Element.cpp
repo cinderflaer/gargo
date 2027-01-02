@@ -947,7 +947,11 @@ void Element::ScrollIntoView(const ScrollIntoViewOptions& aOptions) {
   if (aOptions.mBehavior == ScrollBehavior::Smooth) {
 #endif
     scrollFlags |= ScrollFlags::ScrollSmooth;
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_el7_scroll_auto(static_cast<uint32_t>(aOptions.mBehavior), static_cast<uint32_t>(ScrollBehavior::Auto)) != 0u) {
+#else
   } else if (aOptions.mBehavior == ScrollBehavior::Auto) {
+#endif
     scrollFlags |= ScrollFlags::ScrollSmoothAuto;
   }
 

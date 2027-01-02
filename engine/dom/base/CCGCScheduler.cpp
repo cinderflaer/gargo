@@ -510,7 +510,11 @@ void CCGCScheduler::PokeGC(JS::GCReason aReason, JSObject* aObj,
   if (aObj) {
     JS::Zone* zone = JS::GetObjectZone(aObj);
     CycleCollectedJSRuntime::Get()->AddZoneWaitingForGC(zone);
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_ccgc7_not_cc_fin(static_cast<uint32_t>(aReason), static_cast<uint32_t>(JS::GCReason::CC_FINISHED)) != 0u) {
+#else
   } else if (aReason != JS::GCReason::CC_FINISHED) {
+#endif
     SetNeedsFullGC();
   }
 
