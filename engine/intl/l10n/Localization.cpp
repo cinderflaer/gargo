@@ -245,7 +245,8 @@ already_AddRefed<Localization> Localization::Constructor(
       locales.ptrOr(nullptr), getter_AddRefs(raw));
 
 #ifdef MOZ_FIREBLOOD_GECKO
-  if (fb_xpcom_loc3_ctor_ok(result ? 1u : 0u) == 0u) {
+  if (fb_xpcom_l10n3_init_ok(
+          fb_xpcom_loc3_ctor_ok(result ? 1u : 0u)) == 0u) {
 #else
   if (!result) {
 #endif
@@ -270,8 +271,11 @@ NS_IMETHODIMP
 Localization::Observe(nsISupports* aSubject, const char* aTopic,
                       const char16_t* aData) {
 #ifdef MOZ_FIREBLOOD_GECKO
-  if (fb_xpcom_l10n_is_locales_changed_topic(
-          reinterpret_cast<const uint8_t*>(aTopic), strlen(aTopic))) {
+  if (fb_xpcom_l10n3_obs_topic_is_changed(
+          fb_xpcom_l10n_is_locales_changed_topic(
+              reinterpret_cast<const uint8_t*>(aTopic), strlen(aTopic))
+              ? 1u
+              : 0u) != 0u) {
 #else
   if (!strcmp(aTopic, INTL_APP_LOCALES_CHANGED)) {
 #endif
@@ -280,9 +284,12 @@ Localization::Observe(nsISupports* aSubject, const char* aTopic,
     MOZ_ASSERT(!strcmp("nsPref:changed", aTopic));
     nsDependentString pref(aData);
 #ifdef MOZ_FIREBLOOD_GECKO
-    if (fb_xpcom_l10n_is_pseudo_pref_u16(
-            reinterpret_cast<const uint16_t*>(pref.BeginReading()),
-            pref.Length())) {
+    if (fb_xpcom_l10n3_pseudo_pref_eq(
+            fb_xpcom_l10n_is_pseudo_pref_u16(
+                reinterpret_cast<const uint16_t*>(pref.BeginReading()),
+                pref.Length())
+                ? 1u
+                : 0u) != 0u) {
 #else
     if (pref.EqualsLiteral(L10N_PSEUDO_PREF)) {
 #endif
@@ -389,7 +396,11 @@ already_AddRefed<Promise> Localization::FormatValueInternal(
     const nsACString& aId, const nsTArray<ffi::L10nArg>& aArgs,
     ErrorResult& aRv) {
   RefPtr<Promise> promise = Promise::Create(mGlobal, aRv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_l10n3_fmt_val_failed(aRv.Failed() ? 1u : 0u) != 0u) {
+#else
   if (aRv.Failed()) {
+#endif
     return nullptr;
   }
 
@@ -400,8 +411,16 @@ already_AddRefed<Promise> Localization::FormatValueInternal(
         RefPtr promise = dont_AddRef(static_cast<Promise*>(aPromise));
 
         ErrorResult rv;
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_xpcom_l10n3_fmt_val_has_err(
+                MaybeReportErrorsToGecko(*aErrors, rv,
+                                         promise->GetParentObject())
+                    ? 1u
+                    : 0u) != 0u) {
+#else
         if (MaybeReportErrorsToGecko(*aErrors, rv,
                                      promise->GetParentObject())) {
+#endif
           promise->MaybeReject(std::move(rv));
         } else {
           promise->MaybeResolve(aValue);
@@ -421,7 +440,11 @@ already_AddRefed<Promise> Localization::FormatValues(
   nsTArray<ffi::L10nKey> l10nKeys = ConvertFromL10nKeys(aKeys);
 
   RefPtr<Promise> promise = Promise::Create(mGlobal, aRv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_l10n3_fmt_vals_failed(aRv.Failed() ? 1u : 0u) != 0u) {
+#else
   if (aRv.Failed()) {
+#endif
     return nullptr;
   }
 
@@ -434,8 +457,16 @@ already_AddRefed<Promise> Localization::FormatValues(
         RefPtr promise = dont_AddRef(static_cast<Promise*>(aPromise));
 
         ErrorResult rv;
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_xpcom_l10n3_fmt_vals_has_err(
+                MaybeReportErrorsToGecko(*aErrors, rv,
+                                         promise->GetParentObject())
+                    ? 1u
+                    : 0u) != 0u) {
+#else
         if (MaybeReportErrorsToGecko(*aErrors, rv,
                                      promise->GetParentObject())) {
+#endif
           promise->MaybeReject(std::move(rv));
         } else {
           promise->MaybeResolve(*aValues);
@@ -450,7 +481,11 @@ already_AddRefed<Promise> Localization::FormatMessages(
   auto l10nKeys = ConvertFromL10nKeys(aKeys);
 
   RefPtr<Promise> promise = Promise::Create(mGlobal, aRv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_l10n3_fmt_msgs_failed(aRv.Failed() ? 1u : 0u) != 0u) {
+#else
   if (aRv.Failed()) {
+#endif
     return nullptr;
   }
 
@@ -463,12 +498,25 @@ already_AddRefed<Promise> Localization::FormatMessages(
         RefPtr promise = dont_AddRef(static_cast<Promise*>(aPromise));
 
         ErrorResult rv;
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_xpcom_l10n3_fmt_msgs_has_err(
+                MaybeReportErrorsToGecko(*aErrors, rv,
+                                         promise->GetParentObject())
+                    ? 1u
+                    : 0u) != 0u) {
+#else
         if (MaybeReportErrorsToGecko(*aErrors, rv,
                                      promise->GetParentObject())) {
+#endif
           promise->MaybeReject(std::move(rv));
         } else {
           nsTArray<Nullable<L10nMessage>> messages;
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_xpcom_l10n3_convert_msgs_ok(
+                  ConvertToL10nMessages(*aRaw, messages) ? 1u : 0u) == 0u) {
+#else
           if (!ConvertToL10nMessages(*aRaw, messages)) {
+#endif
             promise->MaybeReject(NS_ERROR_OUT_OF_MEMORY);
           } else {
             promise->MaybeSafeResolve(std::move(messages));
@@ -484,7 +532,11 @@ void Localization::FormatValueSync(const nsACString& aId,
                                    nsACString& aRetVal, ErrorResult& aRv) {
   nsTArray<ffi::L10nArg> l10nArgs;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_l10n3_sync_args_passed(aArgs.WasPassed() ? 1u : 0u) != 0u) {
+#else
   if (aArgs.WasPassed()) {
+#endif
     const L10nArgs& args = aArgs.Value();
     FluentBundle::ConvertArgs(args, l10nArgs);
   }
@@ -530,7 +582,11 @@ void Localization::FormatValuesSync(
   nsTArray<nsCString> errors;
 
   for (const auto& entry : aKeys) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_l10n3_sync_entry_utf8(entry.IsUTF8String() ? 1u : 0u) != 0u) {
+#else
     if (entry.IsUTF8String()) {
+#endif
       const auto& id = entry.GetAsUTF8String();
       nsTArray<ffi::L10nArg> l10nArgs;
       ffi::L10nKey* key = l10nKeys.AppendElement();
@@ -540,7 +596,11 @@ void Localization::FormatValuesSync(
       nsTArray<ffi::L10nArg> l10nArgs;
       ffi::L10nKey* key = l10nKeys.AppendElement();
       key->id = &e.mId;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_l10n3_sync_args_not_null(e.mArgs.IsNull() ? 1u : 0u) != 0u) {
+#else
       if (!e.mArgs.IsNull()) {
+#endif
         FluentBundle::ConvertArgs(e.mArgs.Value(), key->args);
       }
     }
@@ -549,7 +609,11 @@ void Localization::FormatValuesSync(
   bool rv = ffi::localization_format_values_sync(mRaw.get(), &l10nKeys,
                                                  &aRetVal, &errors);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_l10n3_sync_vals_ok(rv ? 1u : 0u) != 0u) {
+#else
   if (rv) {
+#endif
     MaybeReportErrorsToGecko(errors, aRv, GetParentObject());
   } else {
     aRv.ThrowInvalidStateError(
@@ -564,7 +628,11 @@ void Localization::FormatMessagesSync(
   nsTArray<nsCString> errors;
 
   for (const auto& entry : aKeys) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_l10n3_sync_msgs_utf8(entry.IsUTF8String() ? 1u : 0u) != 0u) {
+#else
     if (entry.IsUTF8String()) {
+#endif
       const auto& id = entry.GetAsUTF8String();
       nsTArray<ffi::L10nArg> l10nArgs;
       ffi::L10nKey* key = l10nKeys.AppendElement();
@@ -574,7 +642,11 @@ void Localization::FormatMessagesSync(
       nsTArray<ffi::L10nArg> l10nArgs;
       ffi::L10nKey* key = l10nKeys.AppendElement();
       key->id = &e.mId;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_l10n3_sync_msgs_args_nn(e.mArgs.IsNull() ? 1u : 0u) != 0u) {
+#else
       if (!e.mArgs.IsNull()) {
+#endif
         FluentBundle::ConvertArgs(e.mArgs.Value(), key->args);
       }
     }
@@ -585,15 +657,28 @@ void Localization::FormatMessagesSync(
   bool rv = ffi::localization_format_messages_sync(mRaw.get(), &l10nKeys,
                                                    &result, &errors);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_l10n3_sync_msgs_ok(rv ? 1u : 0u) == 0u) {
+#else
   if (!rv) {
+#endif
     return aRv.ThrowInvalidStateError(
         "Can't use formatMessagesSync when state is async.");
   }
   MaybeReportErrorsToGecko(errors, aRv, GetParentObject());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_l10n3_sync_msgs_rv_fail(aRv.Failed() ? 1u : 0u) != 0u) {
+#else
   if (aRv.Failed()) {
+#endif
     return;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_l10n3_sync_msgs_conv_ok(
+          ConvertToL10nMessages(result, aRetVal) ? 1u : 0u) == 0u) {
+#else
   if (!ConvertToL10nMessages(result, aRetVal)) {
+#endif
     return aRv.Throw(NS_ERROR_OUT_OF_MEMORY);
   }
 }
@@ -669,7 +754,12 @@ already_AddRefed<Promise> Localization::MaybeWrapPromise(
 
   IgnoredErrorResult result;
   RefPtr<Promise> docPromise = Promise::Create(mGlobal, result);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_l10n3_wrap_create_failed(result.Failed() ? 1u : 0u) !=
+                 0u)) {
+#else
   if (NS_WARN_IF(result.Failed())) {
+#endif
     return nullptr;
   }
 

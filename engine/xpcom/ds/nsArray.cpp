@@ -52,7 +52,11 @@ NS_IMETHODIMP
 nsArrayBase::QueryElementAt(uint32_t aIndex, const nsIID& aIID,
                             void** aResult) {
   nsISupports* obj = mArray.SafeObjectAt(aIndex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_arr3_has_elem(obj ? 1u : 0u) == 0u) {
+#else
   if (!obj) {
+#endif
     return NS_ERROR_ILLEGAL_VALUE;
   }
 
@@ -113,13 +117,25 @@ nsArrayBase::AppendElement(nsISupports* aElement) {
 NS_IMETHODIMP
 nsArrayBase::RemoveElementAt(uint32_t aIndex) {
   bool result = mArray.RemoveObjectAt(aIndex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<nsresult>(fb_xpcom_arr3_remove_rv(
+      result ? 1u : 0u, static_cast<uint32_t>(NS_OK),
+      static_cast<uint32_t>(NS_ERROR_FAILURE)));
+#else
   return result ? NS_OK : NS_ERROR_FAILURE;
+#endif
 }
 
 NS_IMETHODIMP
 nsArrayBase::InsertElementAt(nsISupports* aElement, uint32_t aIndex) {
   bool result = mArray.InsertObjectAt(aElement, aIndex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<nsresult>(fb_xpcom_arr3_insert_rv(
+      result ? 1u : 0u, static_cast<uint32_t>(NS_OK),
+      static_cast<uint32_t>(NS_ERROR_FAILURE)));
+#else
   return result ? NS_OK : NS_ERROR_FAILURE;
+#endif
 }
 
 NS_IMETHODIMP
