@@ -12,6 +12,9 @@
 #include "mozilla/UniquePtrExtensions.h"
 #include "mozilla/dom/ScriptSettings.h"
 #include "nsStreamUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using mozilla::dom::RootingCx;
 
@@ -32,6 +35,15 @@ ArrayBufferInputStream::SetDataFromJS(JS::Handle<JS::Value> aBuffer,
   }
 
   uint64_t buflen = JS::GetArrayBufferByteLength(arrayBuffer);
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t offset = fb_net_abstream_slice_offset(buflen, aByteOffset);
+  uint64_t bufferLength = fb_net_abstream_slice_len(buflen, offset, aLength);
+
+  // Prevent truncation.
+  if (fb_net_abstream_len_too_large(bufferLength)) {
+    return NS_ERROR_INVALID_ARG;
+  }
+#else
   uint64_t offset = std::min(buflen, aByteOffset);
   uint64_t bufferLength = std::min(buflen - offset, aLength);
 
@@ -39,6 +51,7 @@ ArrayBufferInputStream::SetDataFromJS(JS::Handle<JS::Value> aBuffer,
   if (bufferLength > UINT32_MAX) {
     return NS_ERROR_INVALID_ARG;
   }
+#endif
 
   mArrayBuffer = mozilla::MakeUniqueFallible<uint8_t[]>(bufferLength);
   if (!mArrayBuffer) {
@@ -72,11 +85,16 @@ ArrayBufferInputStream::Available(uint64_t* aCount) {
   if (mClosed) {
     return NS_BASE_STREAM_CLOSED;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aCount = fb_net_abstream_available(mArrayBuffer ? 1u : 0u, mBufferLength,
+                                      mPos);
+#else
   if (mArrayBuffer) {
     *aCount = mBufferLength ? mBufferLength - mPos : 0;
   } else {
     *aCount = 0;
   }
+#endif
   return NS_OK;
 }
 
@@ -109,7 +127,11 @@ ArrayBufferInputStream::ReadSegments(nsWriteSegmentFun writer, void* closure,
     uint32_t remaining = mBufferLength - mPos;
     MOZ_ASSERT(mArrayBuffer);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t count = fb_net_abstream_chunk_len(aCount, remaining);
+#else
     uint32_t count = std::min(aCount, remaining);
+#endif
     if (count == 0) {
       break;
     }

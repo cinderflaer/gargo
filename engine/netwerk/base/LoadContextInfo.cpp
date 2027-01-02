@@ -11,6 +11,9 @@
 #include "nsILoadContext.h"
 #include "nsIWebNavigation.h"
 #include "nsNetUtil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 namespace mozilla {
@@ -116,7 +119,12 @@ already_AddRefed<LoadContextInfo> GetLoadContextInfo(nsIChannel* aChannel) {
   nsLoadFlags loadFlags;
   rv = aChannel->GetLoadFlags(&loadFlags);
   if (NS_SUCCEEDED(rv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    anon = fb_net_lci_is_anon(static_cast<uint32_t>(loadFlags),
+                              static_cast<uint32_t>(nsIChannel::LOAD_ANONYMOUS)) != 0;
+#else
     anon = !!(loadFlags & nsIChannel::LOAD_ANONYMOUS);
+#endif
   }
 
   OriginAttributes oa;

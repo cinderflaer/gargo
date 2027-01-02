@@ -15,6 +15,9 @@
 #include "nsIHttpActivityObserver.h"
 #include "nsNetUtil.h"
 #include "nsQueryObject.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -45,7 +48,12 @@ NullHttpTransaction::NullHttpTransaction(nsHttpConnectionInfo* ci,
 
   bool activityDistributorActive;
   rv = mActivityDistributor->GetIsActive(&activityDistributorActive);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_nulltx_distributor_active(NS_SUCCEEDED(rv) ? 1u : 0u,
+                                        activityDistributorActive ? 1u : 0u)) {
+#else
   if (NS_SUCCEEDED(rv) && activityDistributorActive) {
+#endif
     // There are some observers registered at activity distributor.
     LOG(
         ("NulHttpTransaction::NullHttpTransaction() "
@@ -64,9 +72,15 @@ NullHttpTransaction::~NullHttpTransaction() {
 }
 
 bool NullHttpTransaction::Claim() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_http_nulltx_try_claim(mClaimed ? 1u : 0u)) {
+    return false;
+  }
+#else
   if (mClaimed) {
     return false;
   }
+#endif
   mClaimed = true;
   return true;
 }
@@ -88,6 +102,52 @@ void NullHttpTransaction::GetSecurityCallbacks(nsIInterfaceRequestor** outCB) {
 
 void NullHttpTransaction::OnTransportStatus(nsITransport* transport,
                                             nsresult status, int64_t progress) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_http_nulltx_status_kind(
+      static_cast<uint32_t>(status),
+      static_cast<uint32_t>(NS_NET_STATUS_RESOLVING_HOST),
+      static_cast<uint32_t>(NS_NET_STATUS_RESOLVED_HOST),
+      static_cast<uint32_t>(NS_NET_STATUS_CONNECTING_TO),
+      static_cast<uint32_t>(NS_NET_STATUS_CONNECTED_TO),
+      static_cast<uint32_t>(NS_NET_STATUS_TLS_HANDSHAKE_STARTING),
+      static_cast<uint32_t>(NS_NET_STATUS_TLS_HANDSHAKE_ENDED))) {
+    case 1:
+      if (mTimings.domainLookupStart.IsNull()) {
+        mTimings.domainLookupStart = TimeStamp::Now();
+      }
+      break;
+    case 2:
+      if (mTimings.domainLookupEnd.IsNull()) {
+        mTimings.domainLookupEnd = TimeStamp::Now();
+      }
+      break;
+    case 3:
+      if (mTimings.connectStart.IsNull()) {
+        mTimings.connectStart = TimeStamp::Now();
+      }
+      break;
+    case 4: {
+      TimeStamp tnow = TimeStamp::Now();
+      if (mTimings.connectEnd.IsNull()) {
+        mTimings.connectEnd = tnow;
+      }
+      if (mTimings.tcpConnectEnd.IsNull()) {
+        mTimings.tcpConnectEnd = tnow;
+      }
+      break;
+    }
+    case 5:
+      if (mTimings.secureConnectionStart.IsNull()) {
+        mTimings.secureConnectionStart = TimeStamp::Now();
+      }
+      break;
+    case 6:
+      mTimings.connectEnd = TimeStamp::Now();
+      break;
+    default:
+      break;
+  }
+#else
   if (status == NS_NET_STATUS_RESOLVING_HOST) {
     if (mTimings.domainLookupStart.IsNull()) {
       mTimings.domainLookupStart = TimeStamp::Now();
@@ -116,6 +176,7 @@ void NullHttpTransaction::OnTransportStatus(nsITransport* transport,
     mTimings.connectEnd = TimeStamp::Now();
     ;
   }
+#endif
 
   if (mActivityDistributor) {
     (void)mActivityDistributor->ObserveActivityWithArgs(

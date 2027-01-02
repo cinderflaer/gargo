@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsInputStreamChannel.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 //-----------------------------------------------------------------------------
 // nsInputStreamChannel
@@ -18,6 +21,22 @@ nsresult nsInputStreamChannel::OpenContentStream(bool async,
   // If content length is unknown, then we must guess.  In this case, we assume
   // the stream can tell us.  If the stream is a pipe, then this will not work.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ischan_need_avail(mContentLength)) {
+    uint64_t avail;
+    nsresult rv = mContentStream->Available(&avail);
+    int32_t fbAct = fb_net_ischan_avail_action(
+        static_cast<uint32_t>(rv),
+        static_cast<uint32_t>(NS_BASE_STREAM_CLOSED), NS_FAILED(rv) ? 1u : 0u);
+    if (fbAct == 0) {
+      // This just means there's nothing in the stream
+      avail = 0;
+    } else if (fbAct == 1) {
+      return rv;
+    }
+    mContentLength = avail;
+  }
+#else
   if (mContentLength < 0) {
     uint64_t avail;
     nsresult rv = mContentStream->Available(&avail);
@@ -29,6 +48,7 @@ nsresult nsInputStreamChannel::OpenContentStream(bool async,
     }
     mContentLength = avail;
   }
+#endif
 
   EnableSynthesizedProgressEvents(true);
 

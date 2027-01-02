@@ -14,6 +14,9 @@
 #include "nsThreadUtils.h"
 #include "ssl.h"
 #include "sslt.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -32,7 +35,11 @@ QuicSocketControl::QuicSocketControl(
 void QuicSocketControl::SetCertVerificationResult(PRErrorCode errorCode) {
   COMMON_SOCKET_CONTROL_ASSERT_ON_OWNING_THREAD();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_quic_should_cancel(errorCode)) {
+#else
   if (errorCode) {
+#endif
     mFailedVerification = true;
     SetCanceled(errorCode);
   }
@@ -67,6 +74,17 @@ QuicSocketControl::NoteHandshakeTimeout() {
 
 void QuicSocketControl::HandshakeCompleted() {
   COMMON_SOCKET_CONTROL_ASSERT_ON_OWNING_THREAD();
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t state = fb_http_quic_sec_state(
+      nsIWebProgressListener::STATE_IS_SECURE,
+      nsIWebProgressListener::STATE_CERT_USER_OVERRIDDEN,
+      mOverridableErrorCategory.isSome() ? 1u : 0u,
+      mOverridableErrorCategory.isSome()
+          ? static_cast<uint32_t>(*mOverridableErrorCategory)
+          : 0u,
+      static_cast<uint32_t>(
+          nsITransportSecurityInfo::OverridableErrorCategory::ERROR_UNSET));
+#else
   uint32_t state = nsIWebProgressListener::STATE_IS_SECURE;
 
   // If we're here, the TLS handshake has succeeded. If the overridable error
@@ -77,6 +95,7 @@ void QuicSocketControl::HandshakeCompleted() {
           nsITransportSecurityInfo::OverridableErrorCategory::ERROR_UNSET) {
     state |= nsIWebProgressListener::STATE_CERT_USER_OVERRIDDEN;
   }
+#endif
 
   SetSecurityState(state);
   mHandshakeCompleted = true;
@@ -97,7 +116,11 @@ void QuicSocketControl::SetInfo(uint16_t aCipherSuite,
   if (SSL_GetCipherSuiteInfo(aCipherSuite, &cipherInfo, sizeof cipherInfo) ==
       SECSuccess) {
     mCipherSuite.emplace(aCipherSuite);
+#ifdef MOZ_FIREBLOOD_GECKO
+    mProtocolVersion.emplace(fb_http_quic_proto_byte(aProtocolVersion));
+#else
     mProtocolVersion.emplace(aProtocolVersion & 0xFF);
+#endif
     mKeaGroupName.emplace(getKeaGroupName(aKeaGroupName));
     mSignatureSchemeName.emplace(
         SignatureSchemeToName((SSLSignatureScheme)aSignatureScheme));

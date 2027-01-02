@@ -25,6 +25,9 @@
 #include "nsISocketTransport.h"
 #include "nsITLSSocketControl.h"
 #include "xpcpublic.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -74,6 +77,16 @@ void HttpConnectionBase::HandOffConnectPhase(nsAHttpTransaction* aTrans) {
   // Whatever connect timings aTrans collected so far describe some other
   // connection: our own connect events only reach it once it is activated, so
   // nothing of ours is lost by overwriting them here.
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fbHandoff = fb_http_connbase_handoff_action(
+      mConnectPhaseHandedOff ? 1u : 0u,
+      mBootstrappedTimings.connectStart.IsNull() ? 0u : 1u);
+  if (fbHandoff == 1) {
+    hTrans->BootstrapTimings(TimingStruct());
+  } else if (fbHandoff == 2) {
+    hTrans->BootstrapTimings(mBootstrappedTimings);
+  }
+#else
   if (mConnectPhaseHandedOff) {
     // Our connect phase belongs to the transaction we were established for.
     // aTrans reused this connection and reports no connect phase, rather than
@@ -82,6 +95,7 @@ void HttpConnectionBase::HandOffConnectPhase(nsAHttpTransaction* aTrans) {
   } else if (!mBootstrappedTimings.connectStart.IsNull()) {
     hTrans->BootstrapTimings(mBootstrappedTimings);
   }
+#endif
   // Connections without a connect phase of their own (a tunnel, whose connect
   // phase is the one of the connection carrying it) leave aTrans its timings.
 
@@ -114,9 +128,16 @@ void HttpConnectionBase::ChangeConnectionState(ConnectionState aState) {
        static_cast<uint32_t>(mConnectionState), static_cast<uint32_t>(aState)));
 
   // The state can't move backward.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_http_connbase_can_change_state(static_cast<uint32_t>(aState),
+                                         static_cast<uint32_t>(mConnectionState))) {
+    return;
+  }
+#else
   if (aState <= mConnectionState) {
     return;
   }
+#endif
 
   mConnectionState = aState;
 }
@@ -133,6 +154,15 @@ void HttpConnectionBase::RecordConnectionAddressType() {
   NetAddr addr;
   GetPeerAddr(&addr);
   // We allow recording this metric in the test environment.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_connbase_should_skip_addr_metric(
+          addr.GetIpAddressSpace() == nsILoadInfo::IPAddressSpace::Public ? 1u
+                                                                          : 0u,
+          xpc::AreNonLocalConnectionsDisabled() ? 1u : 0u,
+          mConnInfo->UsingProxy() ? 1u : 0u)) {
+    return;
+  }
+#else
   if (addr.GetIpAddressSpace() != nsILoadInfo::IPAddressSpace::Public &&
       !xpc::AreNonLocalConnectionsDisabled()) {
     return;
@@ -141,6 +171,7 @@ void HttpConnectionBase::RecordConnectionAddressType() {
   if (mConnInfo->UsingProxy()) {
     return;
   }
+#endif
 
   nsAutoCString key(HttpVersionToTelemetryLabel(Version()));
 
@@ -162,6 +193,29 @@ void HttpConnectionBase::ChangeState(HttpConnectionState newState) {
 
 nsresult HttpConnectionBase::CheckTunnelIsNeeded(
     nsAHttpTransaction* aTransaction) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fbTun = fb_http_connbase_tunnel_action(
+      static_cast<uint32_t>(mState),
+      static_cast<uint32_t>(HttpConnectionState::UNINITIALIZED),
+      static_cast<uint32_t>(HttpConnectionState::SETTING_UP_TUNNEL),
+      static_cast<uint32_t>(HttpConnectionState::REQUEST),
+      aTransaction->ConnectionInfo()->UsingConnect() ? 1u : 0u);
+  if (fbTun == 1) {
+    ChangeState(HttpConnectionState::REQUEST);
+    return NS_OK;
+  }
+  if (fbTun == 2) {
+    ChangeState(HttpConnectionState::SETTING_UP_TUNNEL);
+  }
+  if (fbTun == 2 || fbTun == 3) {
+    nsresult rv = SetupProxyConnectStream();
+    if (NS_FAILED(rv)) {
+      ChangeState(HttpConnectionState::UNINITIALIZED);
+    }
+    return rv;
+  }
+  return NS_OK;
+#else
   switch (mState) {
     case HttpConnectionState::UNINITIALIZED: {
       // This is is called first time. Check if we need a tunnel.
@@ -186,6 +240,7 @@ nsresult HttpConnectionBase::CheckTunnelIsNeeded(
       return NS_OK;
   }
   return NS_OK;
+#endif
 }
 
 void HttpConnectionBase::SetOwner(ConnectionEntry* aEntry) {

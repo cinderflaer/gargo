@@ -8,6 +8,9 @@
 
 #include "nsIRunnable.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -39,7 +42,11 @@ nsPreloadedStream::Available(uint64_t* _retval) {
 
   nsresult rv = mStream->Available(&avail);
   if (NS_FAILED(rv)) return rv;
+#ifdef MOZ_FIREBLOOD_GECKO
+  *_retval = fb_net_prestream_available(avail, mLen);
+#else
   *_retval = avail + mLen;
+#endif
   return NS_OK;
 }
 
@@ -50,7 +57,11 @@ NS_IMETHODIMP
 nsPreloadedStream::Read(char* aBuf, uint32_t aCount, uint32_t* _retval) {
   if (!mLen) return mStream->Read(aBuf, aCount, _retval);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t toRead = fb_net_prestream_read_len(mLen, aCount);
+#else
   uint32_t toRead = std::min(mLen, aCount);
+#endif
   memcpy(aBuf, mBuf + mOffset, toRead);
   mOffset += toRead;
   mLen -= toRead;
@@ -65,7 +76,11 @@ nsPreloadedStream::ReadSegments(nsWriteSegmentFun aWriter, void* aClosure,
 
   *result = 0;
   while (mLen > 0 && aCount > 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t toRead = fb_net_prestream_read_len(mLen, aCount);
+#else
     uint32_t toRead = std::min(mLen, aCount);
+#endif
     uint32_t didRead = 0;
     nsresult rv;
 
@@ -114,6 +129,20 @@ NS_IMETHODIMP
 nsPreloadedStream::AsyncWait(nsIInputStreamCallback* aCallback, uint32_t aFlags,
                              uint32_t aRequestedCount,
                              nsIEventTarget* aEventTarget) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fbMode = fb_net_prestream_async_wait_mode(
+      mLen, aCallback ? 1u : 0u, aEventTarget ? 1u : 0u);
+  if (fbMode == 0) {
+    {
+      auto lock = mCallback.Lock();
+      *lock = aCallback;
+    }
+    return mStream->AsyncWait(aCallback ? this : nullptr, aFlags,
+                              aRequestedCount, aEventTarget);
+  }
+  if (fbMode == 1) return NS_OK;
+  if (fbMode == 2) return aCallback->OnInputStreamReady(this);
+#else
   if (!mLen) {
     {
       auto lock = mCallback.Lock();
@@ -126,6 +155,7 @@ nsPreloadedStream::AsyncWait(nsIInputStreamCallback* aCallback, uint32_t aFlags,
   if (!aCallback) return NS_OK;
 
   if (!aEventTarget) return aCallback->OnInputStreamReady(this);
+#endif
 
   nsCOMPtr<nsIRunnable> event = new RunOnThread(this, aCallback);
   return aEventTarget->Dispatch(event, nsIEventTarget::DISPATCH_NORMAL);

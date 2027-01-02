@@ -5,6 +5,9 @@
 #include "nsBaseContentStream.h"
 
 #include "nsStreamUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 //-----------------------------------------------------------------------------
 
@@ -45,7 +48,13 @@ NS_INTERFACE_MAP_END
 
 NS_IMETHODIMP
 nsBaseContentStream::Close() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_bcs_close_action(IsClosed() ? 1u : 0u) == 0
+             ? NS_OK
+             : CloseWithStatus(NS_BASE_STREAM_CLOSED);
+#else
   return IsClosed() ? NS_OK : CloseWithStatus(NS_BASE_STREAM_CLOSED);
+#endif
 }
 
 NS_IMETHODIMP
@@ -67,12 +76,22 @@ nsBaseContentStream::ReadSegments(nsWriteSegmentFun fun, void* closure,
                                   uint32_t count, uint32_t* result) {
   *result = 0;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fbAct = fb_net_bcs_read_action(
+      static_cast<uint32_t>(mStatus),
+      static_cast<uint32_t>(NS_BASE_STREAM_CLOSED), IsClosed() ? 1u : 0u,
+      IsNonBlocking() ? 1u : 0u);
+  if (fbAct == 0) return NS_OK;
+  if (fbAct == 1) return NS_BASE_STREAM_WOULD_BLOCK;
+  return mStatus;
+#else
   if (mStatus == NS_BASE_STREAM_CLOSED) return NS_OK;
 
   // No data yet
   if (!IsClosed() && IsNonBlocking()) return NS_BASE_STREAM_WOULD_BLOCK;
 
   return mStatus;
+#endif
 }
 
 NS_IMETHODIMP
@@ -114,6 +133,15 @@ nsBaseContentStream::AsyncWait(nsIInputStreamCallback* callback, uint32_t flags,
   mCallback = callback;
   mCallbackTarget = target;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fbWait = fb_net_bcs_async_wait_action(mCallback ? 1u : 0u,
+                                                IsClosed() ? 1u : 0u);
+  if (fbWait == 0) return NS_OK;
+  if (fbWait == 1) {
+    DispatchCallback();
+    return NS_OK;
+  }
+#else
   if (!mCallback) return NS_OK;
 
   // If we're already closed, then dispatch this callback immediately.
@@ -121,6 +149,7 @@ nsBaseContentStream::AsyncWait(nsIInputStreamCallback* callback, uint32_t flags,
     DispatchCallback();
     return NS_OK;
   }
+#endif
 
   OnCallbackPending();
   return NS_OK;

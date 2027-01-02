@@ -8,6 +8,9 @@
 #include "mozpkix/pkixnss.h"
 #include "mozpkix/pkixutil.h"
 #include "qwac_trust_anchors/qwac_trust_anchors_ffi_generated.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::pkix;
 
@@ -117,6 +120,21 @@ pkix::Result QWACTrustDomain::CheckSignatureDigestAlgorithm(
   // ETSI TS 119 312 V2.1.1 mandates support for SHA-256, SHA-384, and SHA-512.
   // SHA-1 has not been recommended since ETSI TS 102 176-1 V2.1.1, published
   // in 2011.
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fbDig = fb_sec_qwac_digest_action(
+      static_cast<uint32_t>(digestAlg),
+      static_cast<uint32_t>(DigestAlgorithm::sha256),
+      static_cast<uint32_t>(DigestAlgorithm::sha384),
+      static_cast<uint32_t>(DigestAlgorithm::sha512),
+      static_cast<uint32_t>(DigestAlgorithm::sha1));
+  if (fbDig == 0) {
+    return Success;
+  }
+  if (fbDig == 1) {
+    return Result::ERROR_CERT_SIGNATURE_ALGORITHM_DISABLED;
+  }
+  return Result::FATAL_ERROR_LIBRARY_FAILURE;
+#else
   switch (digestAlg) {
     case DigestAlgorithm::sha256:  // fall through
     case DigestAlgorithm::sha384:  // fall through
@@ -126,6 +144,7 @@ pkix::Result QWACTrustDomain::CheckSignatureDigestAlgorithm(
       return Result::ERROR_CERT_SIGNATURE_ALGORITHM_DISABLED;
   }
   return Result::FATAL_ERROR_LIBRARY_FAILURE;
+#endif
 }
 
 // ETSI TS 119 312 V2.1.1 mandates that RSA keys smaller than 3000 bits not be
@@ -136,9 +155,15 @@ const unsigned int kETSIMinRSABits = 1900;
 
 pkix::Result QWACTrustDomain::CheckRSAPublicKeyModulusSizeInBits(
     EndEntityOrCA /*endEntityOrCA*/, unsigned int modulusSizeInBits) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_sec_qwac_rsa_bits_ok(modulusSizeInBits)) {
+    return Result::ERROR_INADEQUATE_KEY_SIZE;
+  }
+#else
   if (modulusSizeInBits < kETSIMinRSABits) {
     return Result::ERROR_INADEQUATE_KEY_SIZE;
   }
+#endif
   return Success;
 }
 
