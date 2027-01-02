@@ -2181,8 +2181,19 @@ Result<EditActionResult, nsresult> HTMLEditor::HandleTabKeyPressInTable(
 
     const RefPtr<Element> element =
         Element::FromNodeOrNull(postOrderIter.GetCurrentNode());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hed3_tab_cell_hit(
+            element != nullptr ? 1 : 0,
+            element && HTMLEditUtils::IsTableCellElement(*element) ? 1 : 0,
+            element &&
+                    HTMLEditUtils::GetClosestAncestorTableElement(*element) ==
+                        table
+                ? 1
+                : 0) != 0) {
+#else
     if (element && HTMLEditUtils::IsTableCellElement(*element) &&
         HTMLEditUtils::GetClosestAncestorTableElement(*element) == table) {
+#endif
       aKeyboardEvent->PreventDefault();
       CollapseSelectionToDeepestNonTableFirstChild(element);
       if (NS_WARN_IF(Destroyed())) {
@@ -2192,7 +2203,11 @@ Result<EditActionResult, nsresult> HTMLEditor::HandleTabKeyPressInTable(
     }
   } while (!postOrderIter.IsDone());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed3_tab_shift_end(aKeyboardEvent->IsShift() ? 1 : 0) != 0) {
+#else
   if (aKeyboardEvent->IsShift()) {
+#endif
     return EditActionResult::IgnoredResult();
   }
 
@@ -2272,8 +2287,14 @@ void HTMLEditor::CollapseSelectionToDeepestNonTableFirstChild(nsINode* aNode) {
   for (nsIContent* child = node->GetFirstChild(); child;
        child = child->GetFirstChild()) {
     // Stop if we find a table, don't want to go into nested tables
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hed3_deep_child_stop(
+            child->IsHTMLElement(nsGkAtoms::table) ? 1 : 0,
+            HTMLEditUtils::IsContainerNode(*child) ? 1 : 0) != 0) {
+#else
     if (child->IsHTMLElement(nsGkAtoms::table) ||
         !HTMLEditUtils::IsContainerNode(*child)) {
+#endif
       break;
     }
     node = child;
@@ -2288,7 +2309,11 @@ void HTMLEditor::CollapseSelectionToDeepestNonTableFirstChild(nsINode* aNode) {
 NS_IMETHODIMP HTMLEditor::InsertElementAtSelection(Element* aElement,
                                                    bool aDeleteSelection) {
   InsertElementOptions options;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed3_ins_elem_opts_del(aDeleteSelection ? 1 : 0) != 0) {
+#else
   if (aDeleteSelection) {
+#endif
     options += InsertElementOption::DeleteSelection;
   }
   nsresult rv = InsertElementAtSelectionAsAction(aElement, options);
@@ -2304,7 +2329,11 @@ nsresult HTMLEditor::InsertElementAtSelectionAsAction(
     return NS_ERROR_INVALID_ARG;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed3_ins_elem_action_ro(IsReadonly() ? 1 : 0) != 0) {
+#else
   if (IsReadonly()) {
+#endif
     return NS_OK;
   }
 
@@ -2360,7 +2389,13 @@ nsresult HTMLEditor::InsertElementAtSelectionAsAction(
                        "EditorBase::EnsureNoPaddingBRElementForEmptyEditor() "
                        "failed, but ignored");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed3_ins_elem_caret_adj(
+          NS_SUCCEEDED(rv) ? 1 : 0,
+          SelectionRef().IsCollapsed() ? 1 : 0) != 0) {
+#else
   if (NS_SUCCEEDED(rv) && SelectionRef().IsCollapsed()) {
+#endif
     nsresult rv = EnsureCaretNotAfterInvisibleBRElement(*editingHost);
     if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
       return EditorBase::ToGenericNSResult(NS_ERROR_EDITOR_DESTROYED);
@@ -2379,8 +2414,14 @@ nsresult HTMLEditor::InsertElementAtSelectionAsAction(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed3_ins_elem_del_sel(
+          aOptions.contains(InsertElementOption::DeleteSelection) ? 1 : 0,
+          SelectionRef().IsCollapsed() ? 1 : 0) != 0) {
+#else
   if (aOptions.contains(InsertElementOption::DeleteSelection) &&
       !SelectionRef().IsCollapsed()) {
+#endif
     if (!HTMLEditUtils::IsBlockElement(
             *aElement, BlockInlineCheck::UseComputedDisplayOutsideStyle)) {
       // E.g., inserting an image.  In this case we don't need to delete any
@@ -2430,7 +2471,12 @@ nsresult HTMLEditor::InsertElementAtSelectionAsAction(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed3_ins_elem_no_anchor(
+          SelectionRef().GetAnchorNode() != nullptr ? 1 : 0) != 0) {
+#else
   if (!SelectionRef().GetAnchorNode()) {
+#endif
     return NS_OK;
   }
   if (NS_WARN_IF(!SelectionRef().GetAnchorNode()->IsInclusiveDescendantOf(
@@ -2495,7 +2541,12 @@ nsresult HTMLEditor::InsertElementAtSelectionAsAction(
           "SplitAtEdges::eAllowToCreateEmptyContainer) failed");
       return EditorBase::ToGenericNSResult(insertElementResult.unwrapErr());
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (MOZ_LIKELY(fb_widget_hed3_ins_elem_after_in_doc(
+                       aElement->IsInComposedDoc() ? 1 : 0) != 0)) {
+#else
     if (MOZ_LIKELY(aElement->IsInComposedDoc())) {
+#endif
       const auto afterElement = EditorDOMPoint::After(*aElement);
       if (MOZ_LIKELY(afterElement.IsInContentNode())) {
         nsresult rv = EnsureNoFollowingUnnecessaryLineBreak(
@@ -2529,10 +2580,21 @@ nsresult HTMLEditor::InsertElementAtSelectionAsAction(
 
   // check for inserting a whole table at the end of a block. If so insert
   // a br after it.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed3_ins_elem_table_br_skip(
+          aElement->IsHTMLElement(nsGkAtoms::table) ? 1 : 0,
+          aElement->IsHTMLElement(nsGkAtoms::table) &&
+                  HTMLEditUtils::IsLastChild(
+                      *aElement, {LeafNodeOption::IgnoreNonEditableNode},
+                      BlockInlineCheck::UseComputedDisplayOutsideStyle)
+              ? 1
+              : 0) != 0) {
+#else
   if (!aElement->IsHTMLElement(nsGkAtoms::table) ||
       !HTMLEditUtils::IsLastChild(
           *aElement, {LeafNodeOption::IgnoreNonEditableNode},
           BlockInlineCheck::UseComputedDisplayOutsideStyle)) {
+#endif
     return NS_OK;
   }
 
@@ -2568,8 +2630,15 @@ HTMLEditor::InsertNodeIntoProperAncestorWithTransaction(
   }
   MOZ_ASSERT(aPointToInsert.IsSetAndValid());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed3_ins_proper_ignore_type(
+          static_cast<uint32_t>(aContentToInsert.NodeType()),
+          static_cast<uint32_t>(nsINode::DOCUMENT_TYPE_NODE),
+          static_cast<uint32_t>(nsINode::PROCESSING_INSTRUCTION_NODE)) != 0) {
+#else
   if (aContentToInsert.NodeType() == nsINode::DOCUMENT_TYPE_NODE ||
       aContentToInsert.NodeType() == nsINode::PROCESSING_INSTRUCTION_NODE) {
+#endif
     return CreateNodeResultBase<NodeType>::NotHandled();
   }
 
@@ -2580,9 +2649,19 @@ HTMLEditor::InsertNodeIntoProperAncestorWithTransaction(
                                         aContentToInsert)) {
     // If the current parent is a root (body or table element)
     // then go no further - we can't insert.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (MOZ_UNLIKELY(
+            fb_widget_hed3_ins_proper_root_stop(
+                pointToInsert.IsContainerHTMLElement(nsGkAtoms::body) ? 1 : 0,
+                HTMLEditUtils::IsAnyTableElementExceptColumnElement(
+                    *pointToInsert.ContainerAs<nsIContent>())
+                    ? 1
+                    : 0) != 0)) {
+#else
     if (MOZ_UNLIKELY(pointToInsert.IsContainerHTMLElement(nsGkAtoms::body) ||
                      HTMLEditUtils::IsAnyTableElementExceptColumnElement(
                          *pointToInsert.ContainerAs<nsIContent>()))) {
+#endif
       NS_WARNING(
           "There was no proper container element to insert the content node in "
           "the document");
@@ -2592,10 +2671,22 @@ HTMLEditor::InsertNodeIntoProperAncestorWithTransaction(
     // Get the next point.
     pointToInsert = pointToInsert.ParentPoint();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (MOZ_UNLIKELY(
+            fb_widget_hed3_ins_proper_not_editable(
+                pointToInsert.IsInContentNode() ? 1 : 0,
+                pointToInsert.IsInContentNode() &&
+                        EditorUtils::IsEditableContent(
+                            *pointToInsert.ContainerAs<nsIContent>(),
+                            EditorType::HTML)
+                    ? 1
+                    : 0) != 0)) {
+#else
     if (MOZ_UNLIKELY(
             !pointToInsert.IsInContentNode() ||
             !EditorUtils::IsEditableContent(
                 *pointToInsert.ContainerAs<nsIContent>(), EditorType::HTML))) {
+#endif
       NS_WARNING(
           "There was no proper container element to insert the content node in "
           "the editing host");
@@ -2624,10 +2715,20 @@ HTMLEditor::InsertNodeIntoProperAncestorWithTransaction(
   // Now we can insert the new node.
   Result<CreateNodeResultBase<NodeType>, nsresult> insertContentNodeResult =
       InsertNodeWithTransaction<NodeType>(aContentToInsert, pointToInsert);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(fb_widget_hed3_ins_proper_bad_parent(
+                       insertContentNodeResult.isOk() ? 1 : 0,
+                       aContentToInsert.GetParentNode() != nullptr ? 1 : 0,
+                       aContentToInsert.GetParentNode() ==
+                               pointToInsert.GetContainer()
+                           ? 1
+                           : 0) != 0)) {
+#else
   if (MOZ_LIKELY(insertContentNodeResult.isOk()) &&
       MOZ_UNLIKELY(NS_WARN_IF(!aContentToInsert.GetParentNode()) ||
                    NS_WARN_IF(aContentToInsert.GetParentNode() !=
                               pointToInsert.GetContainer()))) {
+#endif
     NS_WARNING(
         "EditorBase::InsertNodeWithTransaction() succeeded, but the inserted "
         "node was moved or removed by the web app");
@@ -2660,8 +2761,18 @@ nsresult HTMLEditor::SelectContentInternal(nsIContent& aContentToSelect) {
 
   // Must be sure that element is contained in the editing host
   const RefPtr<Element> editingHost = ComputeEditingHost();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hed3_sel_content_outside(
+                     editingHost != nullptr ? 1 : 0,
+                     editingHost &&
+                             aContentToSelect.IsInclusiveDescendantOf(
+                                 editingHost)
+                         ? 1
+                         : 0) != 0)) {
+#else
   if (NS_WARN_IF(!editingHost) ||
       NS_WARN_IF(!aContentToSelect.IsInclusiveDescendantOf(editingHost))) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -2736,7 +2847,13 @@ nsresult HTMLEditor::FormatBlockAsAction(const nsAString& aParagraphFormat,
 
   const RefPtr<Element> editingHost =
       ComputeEditingHost(LimitInBodyElement::No);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed3_fmt_block_no_edit(
+          editingHost != nullptr ? 1 : 0,
+          editingHost && IsStyleEditable(editingHost) ? 1 : 0) != 0) {
+#else
   if (!editingHost || !IsStyleEditable(editingHost)) {
+#endif
     return NS_SUCCESS_DOM_NO_OPERATION;
   }
 
@@ -2749,13 +2866,29 @@ nsresult HTMLEditor::FormatBlockAsAction(const nsAString& aParagraphFormat,
 
   RefPtr<nsAtom> tagName = NS_Atomize(aParagraphFormat);
   MOZ_ASSERT(tagName);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hed3_fmt_block_bad_tag(
+                     tagName->IsStatic() ? 1 : 0,
+                     tagName->IsStatic() &&
+                             HTMLEditUtils::IsFormatTagForFormatBlockCommand(
+                                 *tagName->AsStatic())
+                         ? 1
+                         : 0) != 0)) {
+#else
   if (NS_WARN_IF(!tagName->IsStatic()) ||
       NS_WARN_IF(!HTMLEditUtils::IsFormatTagForFormatBlockCommand(
           *tagName->AsStatic()))) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed3_fmt_block_is_def_list(
+          tagName == nsGkAtoms::dd ? 1 : 0,
+          tagName == nsGkAtoms::dt ? 1 : 0) != 0) {
+#else
   if (tagName == nsGkAtoms::dd || tagName == nsGkAtoms::dt) {
+#endif
     // MOZ_KnownLive(tagName->AsStatic()) because nsStaticAtom instances live
     // while the process is running.
     Result<EditActionResult, nsresult> result =
@@ -2789,7 +2922,13 @@ nsresult HTMLEditor::SetParagraphStateAsAction(
 
   const RefPtr<Element> editingHost =
       ComputeEditingHost(LimitInBodyElement::No);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed3_set_para_no_edit(
+          editingHost != nullptr ? 1 : 0,
+          editingHost && IsStyleEditable(editingHost) ? 1 : 0) != 0) {
+#else
   if (!editingHost || !IsStyleEditable(editingHost)) {
+#endif
     return NS_SUCCESS_DOM_NO_OPERATION;
   }
 
@@ -2813,7 +2952,13 @@ nsresult HTMLEditor::SetParagraphStateAsAction(
   if (NS_WARN_IF(!tagName->IsStatic())) {
     return NS_ERROR_INVALID_ARG;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed3_set_para_is_def_list(
+          tagName == nsGkAtoms::dd ? 1 : 0,
+          tagName == nsGkAtoms::dt ? 1 : 0) != 0) {
+#else
   if (tagName == nsGkAtoms::dd || tagName == nsGkAtoms::dt) {
+#endif
     // MOZ_KnownLive(tagName->AsStatic()) because nsStaticAtom instances live
     // while the process is running.
     Result<EditActionResult, nsresult> result =
@@ -2841,6 +2986,26 @@ nsresult HTMLEditor::SetParagraphStateAsAction(
 bool HTMLEditor::IsFormatElement(FormatBlockMode aFormatBlockMode,
                                  const nsIContent& aContent) {
   // FYI: Optimize for HTML command because it may run too many times.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isHtmlMode =
+      aFormatBlockMode == FormatBlockMode::HTMLFormatBlockCommand;
+  return fb_widget_hed3_is_fmt_elem_html(
+             isHtmlMode ? 1 : 0,
+             isHtmlMode &&
+                     HTMLEditUtils::IsFormatElementForFormatBlockCommand(
+                         aContent)
+                 ? 1
+                 : 0,
+             !isHtmlMode &&
+                     HTMLEditUtils::IsFormatElementForParagraphStateCommand(
+                         aContent)
+                 ? 1
+                 : 0,
+             aContent.IsAnyOfHTMLElements(nsGkAtoms::dd, nsGkAtoms::dl,
+                                          nsGkAtoms::dt)
+                 ? 1
+                 : 0) != 0;
+#else
   return MOZ_LIKELY(aFormatBlockMode == FormatBlockMode::HTMLFormatBlockCommand)
              ? HTMLEditUtils::IsFormatElementForFormatBlockCommand(aContent)
              : (HTMLEditUtils::IsFormatElementForParagraphStateCommand(
@@ -2850,6 +3015,7 @@ bool HTMLEditor::IsFormatElement(FormatBlockMode aFormatBlockMode,
                 // node.  Therefore, we keep the traditional behavior here.
                 !aContent.IsAnyOfHTMLElements(nsGkAtoms::dd, nsGkAtoms::dl,
                                               nsGkAtoms::dt));
+#endif
 }
 
 NS_IMETHODIMP HTMLEditor::GetParagraphState(bool* aMixed,
@@ -2857,7 +3023,11 @@ NS_IMETHODIMP HTMLEditor::GetParagraphState(bool* aMixed,
   if (NS_WARN_IF(!aMixed)) {
     return NS_ERROR_INVALID_ARG;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed3_get_para_not_init(mInitSucceeded ? 1 : 0) != 0) {
+#else
   if (!mInitSucceeded) {
+#endif
     return NS_ERROR_NOT_INITIALIZED;
   }
 
@@ -2891,7 +3061,11 @@ nsresult HTMLEditor::GetBackgroundColorState(bool* aMixed,
     return NS_ERROR_NOT_INITIALIZED;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed3_get_bg_use_css(IsCSSEnabled() ? 1 : 0) != 0) {
+#else
   if (IsCSSEnabled()) {
+#endif
     // if we are in CSS mode, we have to check if the containing block defines
     // a background color
     nsresult rv = GetCSSBackgroundColorState(
@@ -2918,7 +3092,12 @@ NS_IMETHODIMP HTMLEditor::GetHighlightColorState(bool* aMixed,
 
   *aMixed = false;
   aOutColor.AssignLiteral("transparent");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed3_get_hl_skip_mail(IsCSSEnabled() ? 1 : 0,
+                                      IsMailEditor() ? 1 : 0) != 0) {
+#else
   if (!IsCSSEnabled() && IsMailEditor()) {
+#endif
     return NS_OK;
   }
 
@@ -2959,13 +3138,26 @@ nsresult HTMLEditor::GetCSSBackgroundColorState(
   }
 
   nsCOMPtr<nsINode> startContainer = firstRange->GetStartContainer();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hed3_get_css_bg_bad_start(
+                     startContainer != nullptr ? 1 : 0,
+                     startContainer && startContainer->IsContent() ? 1 : 0) !=
+                 0)) {
+#else
   if (NS_WARN_IF(!startContainer) || NS_WARN_IF(!startContainer->IsContent())) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
   // is the selection collapsed?
   nsIContent* contentToExamine;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed3_css_bg_use_start(
+          SelectionRef().IsCollapsed() ? 1 : 0,
+          startContainer->IsText() ? 1 : 0) != 0) {
+#else
   if (SelectionRef().IsCollapsed() || startContainer->IsText()) {
+#endif
     if (NS_WARN_IF(!startContainer->IsContent())) {
       return NS_ERROR_FAILURE;
     }
@@ -3020,17 +3212,34 @@ nsresult HTMLEditor::GetCSSBackgroundColorState(
       if (!HTMLEditUtils::IsTransparentCSSColor(aOutColor)) {
         return NS_OK;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hed3_css_bg_block_stop(
+              aOptions.contains(
+                  RetrievingBackgroundColorOption::StopAtInclusiveAncestorBlock)
+                  ? 1
+                  : 0) != 0) {
+#else
       if (aOptions.contains(
               RetrievingBackgroundColorOption::StopAtInclusiveAncestorBlock)) {
+#endif
         aOutColor.AssignLiteral("transparent");
         return NS_OK;
       }
       blockElement = std::move(nextBlockElement);
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hed3_css_bg_block_default(
+            aOptions.contains(RetrievingBackgroundColorOption::
+                                  DefaultColorIfNoSpecificBackgroundColor)
+                ? 1
+                : 0,
+            HTMLEditUtils::IsTransparentCSSColor(aOutColor) ? 1 : 0) != 0) {
+#else
     if (aOptions.contains(RetrievingBackgroundColorOption::
                               DefaultColorIfNoSpecificBackgroundColor) &&
         HTMLEditUtils::IsTransparentCSSColor(aOutColor)) {
+#endif
       CSSEditUtils::GetDefaultBackgroundColor(aOutColor);
     }
     return NS_OK;
@@ -3049,10 +3258,22 @@ nsresult HTMLEditor::GetCSSBackgroundColorState(
   for (RefPtr<Element> element :
        contentToExamine->InclusiveAncestorsOfType<Element>()) {
     // is the node to examine a block ?
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hed3_css_bg_text_stop_block(
+            aOptions.contains(
+                RetrievingBackgroundColorOption::StopAtInclusiveAncestorBlock)
+                ? 1
+                : 0,
+            HTMLEditUtils::IsBlockElement(
+                *element, BlockInlineCheck::UseComputedDisplayOutsideStyle)
+                ? 1
+                : 0) != 0) {
+#else
     if (aOptions.contains(
             RetrievingBackgroundColorOption::StopAtInclusiveAncestorBlock) &&
         HTMLEditUtils::IsBlockElement(
             *element, BlockInlineCheck::UseComputedDisplayOutsideStyle)) {
+#endif
       // yes it is a block; in that case, the text background color is
       // transparent
       aOutColor.AssignLiteral("transparent");
@@ -3067,7 +3288,12 @@ nsresult HTMLEditor::GetCSSBackgroundColorState(
     if (NS_WARN_IF(Destroyed())) {
       return NS_ERROR_EDITOR_DESTROYED;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_widget_hed3_css_bg_text_parent_changed(
+                       parentNode == element->GetParentNode() ? 1 : 0) != 0)) {
+#else
     if (NS_WARN_IF(parentNode != element->GetParentNode())) {
+#endif
       return NS_ERROR_EDITOR_UNEXPECTED_DOM_TREE;
     }
     NS_WARNING_ASSERTION(NS_SUCCEEDED(rvIgnored),
@@ -3079,9 +3305,18 @@ nsresult HTMLEditor::GetCSSBackgroundColorState(
       return NS_OK;
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed3_css_bg_text_default(
+          aOptions.contains(RetrievingBackgroundColorOption::
+                                DefaultColorIfNoSpecificBackgroundColor)
+              ? 1
+              : 0,
+          HTMLEditUtils::IsTransparentCSSColor(aOutColor) ? 1 : 0) != 0) {
+#else
   if (aOptions.contains(RetrievingBackgroundColorOption::
                             DefaultColorIfNoSpecificBackgroundColor) &&
       HTMLEditUtils::IsTransparentCSSColor(aOutColor)) {
+#endif
     CSSEditUtils::GetDefaultBackgroundColor(aOutColor);
   }
   return NS_OK;
@@ -3112,7 +3347,11 @@ nsresult HTMLEditor::GetHTMLBackgroundColorState(bool* aMixed,
     element->GetAttr(nsGkAtoms::bgcolor, aOutColor);
 
     // Done if we have a color explicitly set
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hed3_html_bg_has_color(aOutColor.IsEmpty() ? 1 : 0) != 0) {
+#else
     if (!aOutColor.IsEmpty()) {
+#endif
       return NS_OK;
     }
 
@@ -3138,8 +3377,14 @@ nsresult HTMLEditor::GetHTMLBackgroundColorState(bool* aMixed,
 
 NS_IMETHODIMP HTMLEditor::GetListState(bool* aMixed, bool* aOL, bool* aUL,
                                        bool* aDL) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hed3_get_list_invalid(
+                     aMixed != nullptr ? 1 : 0, aOL != nullptr ? 1 : 0,
+                     aUL != nullptr ? 1 : 0, aDL != nullptr ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!aMixed) || NS_WARN_IF(!aOL) || NS_WARN_IF(!aUL) ||
       NS_WARN_IF(!aDL)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
   if (!mInitSucceeded) {
@@ -3162,8 +3407,14 @@ NS_IMETHODIMP HTMLEditor::GetListState(bool* aMixed, bool* aOL, bool* aUL,
 
 NS_IMETHODIMP HTMLEditor::GetListItemState(bool* aMixed, bool* aLI, bool* aDT,
                                            bool* aDD) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hed3_get_li_invalid(
+                     aMixed != nullptr ? 1 : 0, aLI != nullptr ? 1 : 0,
+                     aDT != nullptr ? 1 : 0, aDD != nullptr ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!aMixed) || NS_WARN_IF(!aLI) || NS_WARN_IF(!aDT) ||
       NS_WARN_IF(!aDD)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
   if (!mInitSucceeded) {
@@ -3187,7 +3438,13 @@ NS_IMETHODIMP HTMLEditor::GetListItemState(bool* aMixed, bool* aLI, bool* aDT,
 
 NS_IMETHODIMP HTMLEditor::GetAlignment(bool* aMixed,
                                        nsIHTMLEditor::EAlignment* aAlign) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hed3_get_align_invalid(
+                     aMixed != nullptr ? 1 : 0,
+                     aAlign != nullptr ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!aMixed) || NS_WARN_IF(!aAlign)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
   if (!mInitSucceeded) {
@@ -3210,7 +3467,13 @@ NS_IMETHODIMP HTMLEditor::MakeOrChangeList(const nsAString& aListType,
                                            bool aEntireList,
                                            const nsAString& aBulletType) {
   RefPtr<nsAtom> listTagName = NS_Atomize(aListType);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hed3_make_list_bad_tag(
+                     listTagName != nullptr ? 1 : 0,
+                     listTagName && listTagName->IsStatic() ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!listTagName) || NS_WARN_IF(!listTagName->IsStatic())) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
   // MOZ_KnownLive(listTagName->AsStatic()) because nsStaticAtom instances live
@@ -3239,7 +3502,13 @@ nsresult HTMLEditor::MakeOrChangeListAsAction(
 
   const RefPtr<Element> editingHost =
       ComputeEditingHost(LimitInBodyElement::No);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed3_make_list_no_edit(
+          editingHost != nullptr ? 1 : 0,
+          editingHost && IsStyleEditable(editingHost) ? 1 : 0) != 0) {
+#else
   if (!editingHost || !IsStyleEditable(editingHost)) {
+#endif
     return NS_SUCCESS_DOM_NO_OPERATION;
   }
 
@@ -3270,7 +3539,12 @@ NS_IMETHODIMP HTMLEditor::RemoveList(const nsAString& aListType) {
 
 nsresult HTMLEditor::RemoveListAsAction(const nsAString& aListType,
                                         nsIPrincipal* aPrincipal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hed3_rm_list_not_init(mInitSucceeded ? 1 : 0) !=
+                 0)) {
+#else
   if (NS_WARN_IF(!mInitSucceeded)) {
+#endif
     return NS_ERROR_NOT_INITIALIZED;
   }
 
@@ -3415,8 +3689,14 @@ nsresult HTMLEditor::FormatBlockContainerAsSubAction(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed3_fmt_sub_no_caret(
+          suggestBlockElementToPutCaretOrError.inspect() != nullptr ? 1 : 0,
+          selectionRanges.IsCollapsed() ? 1 : 0) != 0) {
+#else
   if (!suggestBlockElementToPutCaretOrError.inspect() ||
       !selectionRanges.IsCollapsed()) {
+#endif
     nsresult rv = selectionRanges.ApplyTo(SelectionRef());
     if (NS_WARN_IF(Destroyed())) {
       return NS_ERROR_EDITOR_DESTROYED;
@@ -3475,7 +3755,13 @@ nsresult HTMLEditor::IndentAsAction(nsIPrincipal* aPrincipal) {
 
   const RefPtr<Element> editingHost =
       ComputeEditingHost(LimitInBodyElement::No);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed3_indent_no_edit(
+          editingHost != nullptr ? 1 : 0,
+          editingHost && IsStyleEditable(editingHost) ? 1 : 0) != 0) {
+#else
   if (!editingHost || !IsStyleEditable(editingHost)) {
+#endif
     return NS_SUCCESS_DOM_NO_OPERATION;
   }
 
@@ -3507,7 +3793,13 @@ nsresult HTMLEditor::OutdentAsAction(nsIPrincipal* aPrincipal) {
 
   const RefPtr<Element> editingHost =
       ComputeEditingHost(LimitInBodyElement::No);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed3_outdent_no_edit(
+          editingHost != nullptr ? 1 : 0,
+          editingHost && IsStyleEditable(editingHost) ? 1 : 0) != 0) {
+#else
   if (!editingHost || !IsStyleEditable(editingHost)) {
+#endif
     return NS_SUCCESS_DOM_NO_OPERATION;
   }
 
@@ -3538,7 +3830,13 @@ nsresult HTMLEditor::AlignAsAction(const nsAString& aAlignType,
 
   const RefPtr<Element> editingHost =
       ComputeEditingHost(LimitInBodyElement::No);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed3_align_no_edit(
+          editingHost != nullptr ? 1 : 0,
+          editingHost && IsStyleEditable(editingHost) ? 1 : 0) != 0) {
+#else
   if (!editingHost || !IsStyleEditable(editingHost)) {
+#endif
     return NS_SUCCESS_DOM_NO_OPERATION;
   }
 
@@ -3583,8 +3881,14 @@ Element* HTMLEditor::GetInclusiveAncestorByTagNameAtSelection(
 
   // Try to get the actual selected node
   nsIContent* content = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed3_anc_sel_has_child(
+          atAnchor.GetContainer()->HasChildNodes() ? 1 : 0,
+          atAnchor.ContainerAs<nsIContent>() != nullptr ? 1 : 0) != 0) {
+#else
   if (atAnchor.GetContainer()->HasChildNodes() &&
       atAnchor.ContainerAs<nsIContent>()) {
+#endif
     content = atAnchor.GetChild();
   }
   // Anchor node is probably a text node - just use that
@@ -3647,7 +3951,13 @@ Element* HTMLEditor::GetInclusiveAncestorByTagNameInternal(
 NS_IMETHODIMP HTMLEditor::GetElementOrParentByTagName(const nsAString& aTagName,
                                                       nsINode* aNode,
                                                       Element** aReturn) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hed3_elem_parent_bad_arg(
+                     aTagName.IsEmpty() ? 1 : 0,
+                     aReturn != nullptr ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(aTagName.IsEmpty()) || NS_WARN_IF(!aReturn)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -3674,7 +3984,13 @@ NS_IMETHODIMP HTMLEditor::GetElementOrParentByTagName(const nsAString& aTagName,
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed3_elem_parent_bad_node(
+          aNode->IsContent() ? 1 : 0,
+          aNode->GetAsElementOrParentElement() != nullptr ? 1 : 0) != 0) {
+#else
   if (!aNode->IsContent() || !aNode->GetAsElementOrParentElement()) {
+#endif
     return NS_SUCCESS_EDITOR_ELEMENT_NOT_FOUND;
   }
 
@@ -3701,7 +4017,13 @@ NS_IMETHODIMP HTMLEditor::GetSelectedElement(const nsAString& aTagName,
 
   ErrorResult error;
   nsStaticAtom* tagName = EditorUtils::GetTagNameAtom(aTagName);
+  nsStaticAtom* tagName = EditorUtils::GetTagNameAtom(aTagName);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed3_get_sel_skip_custom(
+          aTagName.IsEmpty() ? 1 : 0, tagName != nullptr ? 1 : 0) != 0) {
+#else
   if (!aTagName.IsEmpty() && !tagName) {
+#endif
     // We don't need to support custom elements becaus of internal API.
     return NS_OK;
   }
@@ -3720,7 +4042,12 @@ already_AddRefed<Element> HTMLEditor::GetSelectedElement(const nsAtom* aTagName,
 
   // If there is no Selection or two or more selection ranges, that means that
   // not only one element is selected so that return nullptr.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed3_get_sel_not_single(
+          static_cast<uint32_t>(SelectionRef().RangeCount())) != 0) {
+#else
   if (SelectionRef().RangeCount() != 1) {
+#endif
     return nullptr;
   }
 
@@ -3742,6 +4069,35 @@ already_AddRefed<Element> HTMLEditor::GetSelectedElement(const nsAtom* aTagName,
   }
 
   // Optimization for a single selected element
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hed3_get_sel_same_container(
+          startRef.GetContainer() == endRef.GetContainer() ? 1 : 0) != 0) {
+    nsIContent* const startContent = startRef.GetChildAtOffset();
+    nsIContent* const endContent = endRef.GetChildAtOffset();
+    if (fb_widget_hed3_get_sel_adj_siblings(
+            startContent != nullptr ? 1 : 0, endContent != nullptr ? 1 : 0,
+            startContent && startContent->GetNextSibling() == endContent
+                ? 1
+                : 0) != 0) {
+      if (!aTagName) {
+        if (!startContent->IsElement()) {
+          // This means only a text node or something is selected.  We should
+          // return nullptr in this case since no other elements are selected.
+          return nullptr;
+        }
+        return do_AddRef(startContent->AsElement());
+      }
+      // Test for appropriate node type requested
+      if (fb_widget_hed3_get_sel_match_tag(
+              aTagName == startContent->NodeInfo()->NameAtom() ? 1 : 0,
+              isLinkTag && HTMLEditUtils::IsHyperlinkElement(*startContent)
+                  ? 1
+                  : 0,
+              isNamedAnchorTag &&
+                      HTMLEditUtils::IsNamedAnchorElement(*startContent)
+                  ? 1
+                  : 0) != 0) {
+#else
   if (startRef.GetContainer() == endRef.GetContainer()) {
     nsIContent* const startContent = startRef.GetChildAtOffset();
     nsIContent* const endContent = endRef.GetChildAtOffset();
@@ -3760,6 +4116,7 @@ already_AddRefed<Element> HTMLEditor::GetSelectedElement(const nsAtom* aTagName,
           (isLinkTag && HTMLEditUtils::IsHyperlinkElement(*startContent)) ||
           (isNamedAnchorTag &&
            HTMLEditUtils::IsNamedAnchorElement(*startContent))) {
+#endif
         MOZ_ASSERT(startContent->IsElement());
         return do_AddRef(startContent->AsElement());
       }
