@@ -6,7 +6,7 @@
 #include "mozilla/Casting.h"
 #include "mozilla/intl/ICU4CGlue.h"
 
-#ifdef MOZ_FIREBLOOD_GECKO
+#if defined(MOZ_FIREBLOOD_GECKO) && defined(IMPL_LIBXUL)
 #  include "fireblood_gecko/fireblood_gecko.h"
 #endif
 
@@ -88,7 +88,7 @@ Bidi::ParagraphDirection Bidi::GetParagraphDirection() const {
 /* static */
 void Bidi::ReorderVisual(const BidiEmbeddingLevel* aLevels, int32_t aLength,
                          int32_t* aIndexMap) {
-#ifdef MOZ_FIREBLOOD_GECKO
+#if defined(MOZ_FIREBLOOD_GECKO) && defined(IMPL_LIBXUL)
   if (aLength >= 0 &&
       fb_bidi_reorder_visual(reinterpret_cast<const uint8_t*>(aLevels),
                              static_cast<uint64_t>(aLength),
@@ -107,7 +107,7 @@ void Bidi::ReorderVisual(const BidiEmbeddingLevel* aLevels, int32_t aLength,
 
 /* static */
 Bidi::BaseDirection Bidi::GetBaseDirection(Span<const char16_t> aText) {
-#ifdef MOZ_FIREBLOOD_GECKO
+#if defined(MOZ_FIREBLOOD_GECKO) && defined(IMPL_LIBXUL)
   const int32_t fbDir = fb_bidi_base_direction_utf16(
       reinterpret_cast<const uint16_t*>(aText.Elements()),
       static_cast<uint64_t>(aText.Length()));
