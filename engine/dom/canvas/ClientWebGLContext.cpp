@@ -353,7 +353,7 @@ void ClientWebGLContext::Event_webglcontextlost() const {
 
   // If we lost the remote canvas, OnRemoteCanvasRestored will restore us.
 #ifdef MOZ_FIREBLOOD_GECKO
-  if (fb_dom_wglc_is_lost_local(static_cast<uint32_t>(mLossStatus), static_cast<uint32_t>(webgl::LossStatus::Lost), mRemoteCanvasLost ? 1u : 0u)) {
+  if (fb_dom_wglc_is_lost_local(static_cast<uint32_t>(mLossStatus), static_cast<uint32_t>(webgl::LossStatus::Lost), mRemoteCanvasLost ? 1u : 0u) && !fb_dom_wglc2_is_lost_and_remote(static_cast<uint32_t>(mLossStatus), static_cast<uint32_t>(webgl::LossStatus::Lost), mRemoteCanvasLost ? 1u : 0u)) {
 #else
   if (mLossStatus == webgl::LossStatus::Lost && !mRemoteCanvasLost) {
 #endif
@@ -898,7 +898,7 @@ ClientWebGLContext::SetDimensions(const int32_t signedWidth,
   MOZ_ASSERT(mDeferContextCreationError.empty());
 
 #ifdef MOZ_FIREBLOOD_GECKO
-  if (fb_dom_wglc_not_ready(static_cast<uint32_t>(mLossStatus), static_cast<uint32_t>(webgl::LossStatus::Ready))) {
+  if (!fb_dom_wglc2_is_ready(static_cast<uint32_t>(mLossStatus), static_cast<uint32_t>(webgl::LossStatus::Ready))) {
 #else
   if (mLossStatus != webgl::LossStatus::Ready) {
 #endif
@@ -1457,7 +1457,11 @@ UniquePtr<uint8_t[]> ClientWebGLContext::GetImageBuffer(
   *out_imageSize = dataSurface->GetSize();
 
   nsRFPService::PotentiallyDumpImage(PrincipalOrNull(), dataSurface);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wglc2_is_randomize(static_cast<uint32_t>(aExtractionBehavior), static_cast<uint32_t>(CanvasUtils::ImageExtraction::Randomize))) {
+#else
   if (aExtractionBehavior == CanvasUtils::ImageExtraction::Randomize) {
+#endif
     return gfxUtils::GetImageBufferWithRandomNoise(
         dataSurface, premultAlpha, GetCookieJarSettings(), out_format);
   }
@@ -4872,7 +4876,11 @@ void ClientWebGLContext::TexImage(uint8_t funcDims, GLenum imageTarget,
         case layers::SurfaceDescriptor::TSurfaceDescriptorBuffer: {
           const auto& sdb = sd.get_SurfaceDescriptorBuffer();
           const auto& data = sdb.data();
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_dom_wglc2_is_shmem(static_cast<uint32_t>(data.type()), static_cast<uint32_t>(layers::MemoryOrShmem::TShmem))) {
+#else
           if (data.type() == layers::MemoryOrShmem::TShmem) {
+#endif
             pShmem = &data.get_Shmem();
           } else {
             return Some(
@@ -4889,7 +4897,11 @@ void ClientWebGLContext::TexImage(uint8_t funcDims, GLenum imageTarget,
                 "SurfaceDescriptorGPUVideo does not contain RemoteDecoder."});
           }
           const auto& sdrd = sdv.get_SurfaceDescriptorRemoteDecoder();
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_dom_wglc2_is_video_none(static_cast<uint32_t>(sdrd.videoType()), static_cast<uint32_t>(layers::RemoteDecoderVideoType::TypeNone))) {
+#else
           if (sdrd.videoType() == layers::RemoteDecoderVideoType::TypeNone) {
+#endif
             return Some(
                 std::string{"SurfaceDescriptorRemoteDecoder type is none."});
           }
@@ -5555,7 +5567,11 @@ void ClientWebGLContext::ReadPixels(GLint x, GLint y, GLsizei width,
   }
 
   auto viewElemType = dstData.Type();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wglc2_is_uint8_clamped(static_cast<uint32_t>(viewElemType), static_cast<uint32_t>(js::Scalar::Uint8Clamped))) {
+#else
   if (viewElemType == js::Scalar::Uint8Clamped) {
+#endif
     viewElemType = js::Scalar::Uint8;
   }
   if (viewElemType != reqScalarType) {

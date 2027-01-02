@@ -1660,7 +1660,11 @@ void HTMLInputElement::AfterClearForm(bool aUnbindOrDelete) {
 }
 
 void HTMLInputElement::ResultForDialogSubmit(nsAString& aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi3_is_image(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputImage))) {
+#else
   if (mType == FormControlType::InputImage) {
+#endif
     // Get a property set by the frame to find out where it was clicked.
     const auto* lastClickedPoint =
         static_cast<CSSIntPoint*>(GetProperty(nsGkAtoms::imageClickedPoint));
@@ -1754,7 +1758,11 @@ void HTMLInputElement::GetType(nsAString& aValue) const {
 int32_t HTMLInputElement::TabIndexDefault() { return 0; }
 
 uint32_t HTMLInputElement::Height() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi3_not_image(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputImage))) {
+#else
   if (mType != FormControlType::InputImage) {
+#endif
     return 0;
   }
   return GetWidthHeightForImage().height;
@@ -1763,7 +1771,11 @@ uint32_t HTMLInputElement::Height() {
 void HTMLInputElement::SetIndeterminateInternal(bool aValue,
                                                 bool aShouldInvalidate) {
   mIndeterminate = aValue;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi3_not_checkbox(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputCheckbox))) {
+#else
   if (mType != FormControlType::InputCheckbox) {
+#endif
     return;
   }
 
@@ -1782,7 +1794,11 @@ void HTMLInputElement::SetIndeterminate(bool aValue) {
 }
 
 uint32_t HTMLInputElement::Width() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi3_not_image(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputImage))) {
+#else
   if (mType != FormControlType::InputImage) {
+#endif
     return 0;
   }
   return GetWidthHeightForImage().width;
@@ -1808,12 +1824,20 @@ void HTMLInputElement::GetValue(nsAString& aValue, CallerType aCallerType) {
 
 void HTMLInputElement::GetValueInternal(nsAString& aValue,
                                         CallerType aCallerType) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi3_not_file(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputFile))) {
+#else
   if (mType != FormControlType::InputFile) {
+#endif
     GetNonFileValueInternal(aValue);
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi3_is_system_caller(static_cast<uint32_t>(aCallerType), static_cast<uint32_t>(CallerType::System))) {
+#else
   if (aCallerType == CallerType::System) {
+#endif
     aValue.Assign(mFileData->mFirstFilePath);
     return;
   }
@@ -1904,9 +1928,17 @@ void HTMLInputElement::SetValue(const nsAString& aValue, CallerType aCallerType,
                                 ErrorResult& aRv) {
   // check security.  Note that setting the value to the empty string is always
   // OK and gives pages a way to clear a file input if necessary.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi3_is_file(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputFile))) {
+#else
   if (mType == FormControlType::InputFile) {
+#endif
     if (!aValue.IsEmpty()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_hi3_not_system_caller(static_cast<uint32_t>(aCallerType), static_cast<uint32_t>(CallerType::System))) {
+#else
       if (aCallerType != CallerType::System) {
+#endif
         // setting the value of a "FILE" input widget requires
         // chrome privilege
         aRv.Throw(NS_ERROR_DOM_INVALID_STATE_ERR);
@@ -2117,7 +2149,11 @@ void HTMLInputElement::SetValueAsDate(JSContext* aCx,
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi3_not_month(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputMonth))) {
+#else
   if (mType != FormControlType::InputMonth) {
+#endif
     SetValue(Decimal::fromDouble(milliseconds), CallerType::NonSystem);
     return;
   }
@@ -2233,7 +2269,11 @@ Decimal HTMLInputElement::GetStepBase() const {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi3_is_week(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputWeek))) {
+#else
   if (mType == FormControlType::InputWeek) {
+#endif
     return kDefaultStepBaseWeek;
   }
 
@@ -2267,7 +2307,11 @@ MOZ_CAN_RUN_SCRIPT_BOUNDARY void HTMLInputElement::UpdateColor() {
   // agent must run update a color well control color given the element.
   // (But it involves setting value, which will run sanitization, which will
   // call the same function. So we just call Get/SetValue here.)
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi3_not_color(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputColor))) {
+#else
   if (mType != FormControlType::InputColor) {
+#endif
     // This is only needed for color, basically no-op for others.
     return;
   }
@@ -2314,7 +2358,11 @@ Decimal HTMLInputElement::GetValueIfStepped(int32_t aStep,
   Decimal stepBase = GetStepBase();
   Decimal step = GetStep();
   if (step == kStepAny) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_hi3_not_user_step(static_cast<uint32_t>(aCallerType), static_cast<uint32_t>(StepCallerType::ForUserEvent))) {
+#else
     if (aCallerType != StepCallerType::ForUserEvent) {
+#endif
       aRv.ThrowInvalidStateError("Can't step an input with step=\"any\"");
       return kNaN;
     }
@@ -2639,7 +2687,11 @@ void HTMLInputElement::SetUserInput(const nsAString& aValue,
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi3_is_file(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputFile))) {
+#else
   if (mType == FormControlType::InputFile) {
+#endif
     Sequence<nsString> list;
     if (!list.AppendElement(aValue, fallible)) {
       return;
@@ -2911,7 +2963,11 @@ void HTMLInputElement::FireChangeEventIfNeeded() {
 }
 
 FileList* HTMLInputElement::GetFiles() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi3_not_file(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputFile))) {
+#else
   if (mType != FormControlType::InputFile) {
+#endif
     return nullptr;
   }
 
@@ -3835,7 +3891,11 @@ bool HTMLInputElement::ShouldPreventDOMActivateDispatch(
    *    DOMActivate event.
    */
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi3_not_file(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputFile))) {
+#else
   if (mType != FormControlType::InputFile) {
+#endif
     return false;
   }
 
@@ -3859,7 +3919,11 @@ nsresult HTMLInputElement::MaybeInitPickers(EventChainPostVisitor& aVisitor) {
   if (!(mouseEvent && mouseEvent->IsLeftClickEvent())) {
     return NS_OK;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi3_is_file(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputFile))) {
+#else
   if (mType == FormControlType::InputFile) {
+#endif
     // If the user clicked on the "Choose folder..." button we open the
     // directory picker, else we open the file picker.
     FilePickerType type = FILE_PICKER_FILE;
@@ -4635,7 +4699,11 @@ nsresult HTMLInputElement::BindToTree(BindContext& aContext, nsINode& aParent) {
 
   nsImageLoadingContent::BindToTree(aContext, aParent);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi3_is_image(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputImage))) {
+#else
   if (mType == FormControlType::InputImage) {
+#endif
     // Our base URI may have changed; claim that our URI changed, and the
     // nsImageLoadingContent will decide whether a new image load is warranted.
     if (HasAttr(nsGkAtoms::src)) {
@@ -4736,7 +4804,11 @@ void HTMLInputElement::MaybeDispatchLoginManagerEvents(HTMLFormElement* aForm) {
   nsString eventType;
   EventTarget* target = nullptr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi3_is_password(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputPassword))) {
+#else
   if (mType == FormControlType::InputPassword) {
+#endif
     // Don't fire another event if we have a pending event.
     if (aForm && aForm->mHasPendingPasswordEvent) {
       return;
@@ -4799,7 +4871,11 @@ void HTMLInputElement::MaybeDispatchLoginManagerEvents(HTMLFormElement* aForm) {
 }
 
 void HTMLInputElement::UnbindFromTree(UnbindContext& aContext) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi3_is_password(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputPassword))) {
+#else
   if (mType == FormControlType::InputPassword) {
+#endif
     MaybeFireInputPasswordRemoved();
   }
 
@@ -5992,7 +6068,11 @@ nsMapRuleToAttributesFunc HTMLInputElement::GetAttributeMappingFunction()
   // reframe, and we update the mapping function in our mapped attrs when our
   // type changes, so it's safe to condition our attribute mapping function on
   // mType.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi3_is_image(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputImage))) {
+#else
   if (mType == FormControlType::InputImage) {
+#endif
     return &ImageInputMapAttributesIntoRule;
   }
 
@@ -6003,7 +6083,11 @@ nsMapRuleToAttributesFunc HTMLInputElement::GetAttributeMappingFunction()
 
 already_AddRefed<Promise> HTMLInputElement::GetFilesAndDirectories(
     ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi3_not_file(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputFile))) {
+#else
   if (mType != FormControlType::InputFile) {
+#endif
     aRv.Throw(NS_ERROR_DOM_INVALID_STATE_ERR);
     return nullptr;
   }
@@ -6295,7 +6379,11 @@ void HTMLInputElement::ShowPicker(ErrorResult& aRv) {
 
   // Step 5. If element's type attribute is in the File Upload state, then run
   // these steps in parallel:
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi3_is_file(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputFile))) {
+#else
   if (mType == FormControlType::InputFile) {
+#endif
     FilePickerType type = FILE_PICKER_FILE;
     if (StaticPrefs::dom_webkitBlink_dirPicker_enabled() &&
         HasAttr(nsGkAtoms::webkitdirectory)) {
@@ -6428,7 +6516,11 @@ HTMLInputElement::SubmitNamesValues(FormData* aFormData) {
   GetAttr(nsGkAtoms::name, name);
 
   // Submit .x, .y for input type=image
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi3_is_image(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputImage))) {
+#else
   if (mType == FormControlType::InputImage) {
+#endif
     // Get a property set by the frame to find out where it was clicked.
     const auto* lastClickedPoint =
         static_cast<CSSIntPoint*>(GetProperty(nsGkAtoms::imageClickedPoint));
@@ -6466,7 +6558,11 @@ HTMLInputElement::SubmitNamesValues(FormData* aFormData) {
   //
   // Submit file if its input type=file and this encoding method accepts files
   //
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi3_is_file(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputFile))) {
+#else
   if (mType == FormControlType::InputFile) {
+#endif
     // Submit files
 
     const nsTArray<OwningFileOrDirectory>& files =
@@ -7168,7 +7264,11 @@ Decimal HTMLInputElement::GetStep() const {
   }
 
   // For input type=date, we round the step value to have a rounded day.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi3_is_date(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputDate)) ||
+#else
   if (mType == FormControlType::InputDate ||
+#endif
       mType == FormControlType::InputMonth ||
       mType == FormControlType::InputWeek) {
     step = std::max(step.round(), Decimal(1));

@@ -10554,7 +10554,11 @@ bool nsContentUtils::PrefetchPreloadEnabled(nsIDocShell* aDocShell) {
 
   do {
     auto appType = docshell->GetAppType();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_cu3_is_mail_app(static_cast<uint32_t>(appType), static_cast<uint32_t>(nsIDocShell::APP_TYPE_MAIL))) {
+#else
     if (appType == nsIDocShell::APP_TYPE_MAIL) {
+#endif
       return false;  // do not prefetch, preload, preconnect from mailnews
     }
 
@@ -10710,7 +10714,11 @@ CallState nsContentUtils::CallOnAllRemoteChildren(
       nsFrameLoader* fl = static_cast<nsFrameLoader*>(cb);
       BrowserParent* remote = BrowserParent::GetFrom(fl);
       if (remote && aCallback) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_cu3_is_call_stop(static_cast<uint32_t>(aCallback(remote)), static_cast<uint32_t>(CallState::Stop))) {
+#else
         if (aCallback(remote) == CallState::Stop) {
+#endif
           return CallState::Stop;
         }
       }
@@ -12029,7 +12037,11 @@ class StringBuilder {
    public:
     Unit() : mAtom(nullptr) { MOZ_COUNT_CTOR(StringBuilder::Unit); }
     ~Unit() {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_cu3_is_string_type(static_cast<uint32_t>(mType), static_cast<uint32_t>(Type::String), static_cast<uint32_t>(Type::StringWithEncode))) {
+#else
       if (mType == Type::String || mType == Type::StringWithEncode) {
+#endif
         mString.~nsString();
       }
       MOZ_COUNT_DTOR(StringBuilder::Unit);
@@ -12701,7 +12713,11 @@ static bool StartSerializingShadowDOM(
 
   // 6. If shadow's slot assignment is "manual", then append "
   // shadowrootslotassignment="manual"".
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cu3_is_manual_slot(static_cast<uint32_t>(shadow->SlotAssignment()), static_cast<uint32_t>(SlotAssignmentMode::Manual))) {
+#else
   if (shadow->SlotAssignment() == SlotAssignmentMode::Manual) {
+#endif
     aBuilder.Append(u" shadowrootslotassignment=\"manual\"");
   }
 
@@ -12855,7 +12871,11 @@ static void SerializeNodeToMarkupInternal(
     }
 
     while (true) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_cu3_is_nonvoid_elem(isVoid ? 1u : 0u, static_cast<uint32_t>(current->NodeType()), static_cast<uint32_t>(nsINode::ELEMENT_NODE))) {
+#else
       if (!isVoid && current->NodeType() == nsINode::ELEMENT_NODE) {
+#endif
         aBuilder.Append(u"</");
         nsIContent* elem = static_cast<nsIContent*>(current);
         if (elem->IsHTMLElement() || elem->IsSVGElement() ||
@@ -13323,7 +13343,11 @@ nsresult nsContentUtils::NewXULOrHTMLElement(
     // use entry global in those places that are called from JS APIs and use
     // the node document's global object if it is called from parser.
     nsIGlobalObject* global;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_cu3_is_not_from_parser(static_cast<uint32_t>(aFromParser), static_cast<uint32_t>(dom::NOT_FROM_PARSER))) {
+#else
     if (aFromParser == dom::NOT_FROM_PARSER) {
+#endif
       global = GetEntryGlobal();
 
       // Documents created from the PrototypeDocumentSink always use
@@ -13541,7 +13565,11 @@ Maybe<RefPtr<CustomElementRegistry>> nsContentUtils::GetCustomElementRegistry(
     // 4. Return null.
     return Nothing();
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cu3_is_global_cer(static_cast<uint32_t>(state), static_cast<uint32_t>(CustomElementRegistryState::Global))) {
+#else
   if (state == CustomElementRegistryState::Global) {
+#endif
     return Nothing();
   }
   RefPtr<CustomElementRegistry> registry;
@@ -14020,7 +14048,11 @@ static bool HtmlObjectContentSupportsDocument(const nsCString& aMimeType) {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cu3_is_supported(static_cast<uint32_t>(supported), static_cast<uint32_t>(nsIWebNavigationInfo::UNSUPPORTED))) {
+#else
   if (supported != nsIWebNavigationInfo::UNSUPPORTED) {
+#endif
     return true;
   }
 
@@ -14794,7 +14826,11 @@ nsresult nsContentUtils::AnonymizeId(nsAString& aId,
 
   nsresult rv;
   nsCString rawKey;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cu3_is_base64_fmt(static_cast<uint32_t>(aFormat), static_cast<uint32_t>(OriginFormat::Base64))) {
+#else
   if (aFormat == OriginFormat::Base64) {
+#endif
     rv = Base64Decode(aOriginKey, rawKey);
     NS_ENSURE_SUCCESS(rv, rv);
   } else {

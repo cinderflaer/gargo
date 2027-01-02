@@ -6874,7 +6874,11 @@ nsresult Document::EditingStateChanged() {
     nsContentUtils::RemoveScriptBlocker();
     // If mEditingState is overwritten by another call and already disabled
     // the editing, we shouldn't keep making window editable.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_doc3_is_editing_off(static_cast<uint32_t>(mEditingState), static_cast<uint32_t>(EditingState::eOff))) {
+#else
     if (mEditingState == EditingState::eOff) {
+#endif
       return NS_OK;
     }
   }
@@ -7136,7 +7140,11 @@ void Document::DeactivateEditContextAndEndComposition() {
 void Document::MaybeDispatchCheckKeyPressEventModelEvent() {
   // Currently, we need to check only when we're becoming editable for
   // contenteditable.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_doc3_not_content_editable(static_cast<uint32_t>(mEditingState), static_cast<uint32_t>(EditingState::eContentEditable))) {
+#else
   if (mEditingState != EditingState::eContentEditable) {
+#endif
     return;
   }
 
@@ -9622,7 +9630,11 @@ already_AddRefed<Element> Document::CreateElement(
                  mDefaultElementType, is, std::move(customElementRegistry));
 
   // ChromeOnly 'pseudo' option.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_doc3_is_pseudo(static_cast<uint32_t>(pseudoType), static_cast<uint32_t>(PseudoStyleType::NotPseudo))) {
+#else
   if (pseudoType != PseudoStyleType::NotPseudo) {
+#endif
     elem->SetPseudoElementType(pseudoType);
   }
 
@@ -11399,7 +11411,11 @@ nsresult Document::GetURL(nsString& aURL) const { return GetDocumentURI(aURL); }
 void Document::GetDocumentURIFromJS(nsString& aDocumentURI,
                                     CallerType aCallerType,
                                     ErrorResult& aRv) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_doc3_not_system_xhr(mChromeXHRDocURI ? 1u : 0u, static_cast<uint32_t>(aCallerType), static_cast<uint32_t>(CallerType::System))) {
+#else
   if (!mChromeXHRDocURI || aCallerType != CallerType::System) {
+#endif
     aRv = GetDocumentURI(aDocumentURI);
     return;
   }
@@ -11948,7 +11964,11 @@ nsViewportInfo Document::GetViewportInfo(const ScreenIntSize& aDisplaySize) {
       // Chrome does, in order to maintain web compatibility. Since the
       // default size has a complicated calculation, we fixup the maxWidth
       // value after setting it, above.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_doc3_vp_auto_invalid_scale(maxWidth, nsViewportInfo::kAuto, mValidScaleFloat ? 1u : 0u)) {
+#else
       if (maxWidth == nsViewportInfo::kAuto && !mValidScaleFloat) {
+#endif
         maxWidth = StaticPrefs::browser_viewport_desktopWidth();
         // Divide by fullZoom to stretch CSS pixel size of viewport in order
         // to keep device pixel size unchanged after full zoom applied.
@@ -11973,14 +11993,26 @@ nsViewportInfo Document::GetViewportInfo(const ScreenIntSize& aDisplaySize) {
       }
 
       // Resolve device-width and device-height first.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_doc3_vp_is_device_size(maxWidth, nsViewportInfo::kDeviceSize)) {
+#else
       if (maxWidth == nsViewportInfo::kDeviceSize) {
+#endif
         maxWidth = displaySize.width;
       }
       if (maxHeight == nsViewportInfo::kDeviceSize) {
         maxHeight = displaySize.height;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_doc3_vp_is_auto(extendZoom, nsViewportInfo::kAuto)) {
+#else
       if (extendZoom == nsViewportInfo::kAuto) {
+#endif
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_doc3_vp_is_extend_to_zoom(maxWidth, nsViewportInfo::kExtendToZoom)) {
+#else
         if (maxWidth == nsViewportInfo::kExtendToZoom) {
+#endif
           maxWidth = nsViewportInfo::kAuto;
         }
         if (maxHeight == nsViewportInfo::kExtendToZoom) {
@@ -11994,7 +12026,11 @@ nsViewportInfo Document::GetViewportInfo(const ScreenIntSize& aDisplaySize) {
         }
       } else {
         CSSSize extendSize = displaySize / extendZoom;
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_doc3_vp_is_extend_to_zoom(maxWidth, nsViewportInfo::kExtendToZoom)) {
+#else
         if (maxWidth == nsViewportInfo::kExtendToZoom) {
+#endif
           maxWidth = extendSize.width;
         }
         if (maxHeight == nsViewportInfo::kExtendToZoom) {

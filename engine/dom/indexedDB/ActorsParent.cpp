@@ -6159,7 +6159,11 @@ void IncreaseBusyCount() {
     gLoggingInfoHashtable = new DatabaseLoggingInfoHashtable();
 
 #ifdef DEBUG
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_idba2_diff_normal_prio(static_cast<int32_t>(kDEBUGThreadPriority), static_cast<int32_t>(nsISupportsPriority::PRIORITY_NORMAL))) {
+#else
     if (kDEBUGThreadPriority != nsISupportsPriority::PRIORITY_NORMAL) {
+#endif
       NS_WARNING(
           "PBackground thread debugging enabled, priority has been "
           "modified!");
@@ -6206,7 +6210,11 @@ void DecreaseBusyCount() {
     gFactoryOps = nullptr;
 
 #ifdef DEBUG
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_idba2_diff_normal_prio(static_cast<int32_t>(kDEBUGThreadPriority), static_cast<int32_t>(nsISupportsPriority::PRIORITY_NORMAL))) {
+#else
     if (kDEBUGThreadPriority != nsISupportsPriority::PRIORITY_NORMAL) {
+#endif
       nsCOMPtr<nsISupportsPriority> thread =
           do_QueryInterface(NS_GetCurrentThread());
       MOZ_ASSERT(thread);
@@ -7866,7 +7874,11 @@ nsresult DatabaseConnection::UpdateRefcountFunction::ProcessValue(
   QM_TRY_INSPECT(const int32_t& type,
                  MOZ_TO_RESULT_INVOKE_MEMBER(aValues, GetTypeOfIndex, aIndex));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_idba2_is_value_null(static_cast<int32_t>(type), static_cast<int32_t>(mozIStorageValueArray::VALUE_TYPE_NULL))) {
+#else
   if (type == mozIStorageValueArray::VALUE_TYPE_NULL) {
+#endif
     return NS_OK;
   }
 
@@ -9499,7 +9511,11 @@ Factory::AllocPBackgroundIDBFactoryRequestParent(
   Maybe<ContentParentId> contentParentId = GetContentParentId();
 
   auto actor = [&]() -> RefPtr<FactoryRequestOp> {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_idba2_is_open_db(static_cast<uint32_t>(aParams.type()), static_cast<uint32_t>(FactoryRequestParams::TOpenDatabaseRequestParams))) {
+#else
     if (aParams.type() == FactoryRequestParams::TOpenDatabaseRequestParams) {
+#endif
       return MakeRefPtr<OpenDatabaseOp>(SafeRefPtrFromThis(), contentParentId,
                                         *commonParams);
     } else {
@@ -14277,7 +14293,11 @@ Maintenance::Run() {
   MOZ_ASSERT(mState != State::Complete);
 
   const auto handleError = [this](const nsresult rv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_idba2_not_finishing(static_cast<uint32_t>(mState), static_cast<uint32_t>(State::Finishing))) {
+#else
     if (mState != State::Finishing) {
+#endif
       if (NS_SUCCEEDED(mResultCode)) {
         mResultCode = rv;
       }
@@ -15864,7 +15884,11 @@ bool FactoryOp::MustWaitFor(const FactoryOp& aExistingOp) {
 NS_IMETHODIMP
 FactoryOp::Run() {
   const auto handleError = [this](const nsresult rv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_idba2_not_sending_results(static_cast<uint32_t>(mState), static_cast<uint32_t>(State::SendingResults))) {
+#else
     if (mState != State::SendingResults) {
+#endif
       SetFailureCodeIfUnset(rv);
 
       // Must set mState before dispatching otherwise we will race with the

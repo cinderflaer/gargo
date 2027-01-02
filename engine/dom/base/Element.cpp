@@ -3525,7 +3525,11 @@ StyleLockedDeclarationBlock* Element::GetInlineStyleDeclaration() const {
     return nullptr;
   }
   const nsAttrValue* attrVal = mAttrs.GetAttr(nsGkAtoms::style);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_el3_not_css_decl(attrVal ? 1u : 0u, attrVal ? static_cast<uint32_t>(attrVal->Type()) : 0u, static_cast<uint32_t>(nsAttrValue::eCSSDeclaration))) {
+#else
   if (!attrVal || attrVal->Type() != nsAttrValue::eCSSDeclaration) {
+#endif
     return nullptr;
   }
   return attrVal->GetCSSDeclarationValue()->Raw();
@@ -3933,7 +3937,11 @@ nsresult Element::SetAttrInternal(int32_t aNamespaceID, nsAtom* aName,
   nsAttrValue oldValue;
   bool oldValueSet = false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_el3_is_known_new(static_cast<uint32_t>(aIsKnownNew), static_cast<uint32_t>(IsKnownNewAttr::Yes))) {
+#else
   if (aIsKnownNew == IsKnownNewAttr::Yes) {
+#endif
     MOZ_ASSERT(mAttrs.IndexOfAttr(aName, aNamespaceID) == -1,
                "Caller asserted attribute is new but it already exists");
     modType = AttrModType::Addition;
@@ -3978,7 +3986,11 @@ nsresult Element::SetParsedAttr(int32_t aNamespaceID, nsAtom* aName,
   nsAttrValue oldValue;
   bool oldValueSet = false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_el3_is_known_new(static_cast<uint32_t>(aIsKnownNew), static_cast<uint32_t>(IsKnownNewAttr::Yes))) {
+#else
   if (aIsKnownNew == IsKnownNewAttr::Yes) {
+#endif
     MOZ_ASSERT(mAttrs.IndexOfAttr(aName, aNamespaceID) == -1,
                "Caller asserted attribute is new but it already exists");
     modType = AttrModType::Addition;
@@ -4256,14 +4268,22 @@ nsresult Element::SetAttrAndNotify(
   }
 
   const CustomElementData* data = GetCustomElementData();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_el3_is_custom_state(data ? 1u : 0u, data ? static_cast<uint32_t>(data->mState) : 0u, static_cast<uint32_t>(CustomElementData::State::eCustom))) {
+#else
   if (data && data->mState == CustomElementData::State::eCustom) {
+#endif
     CustomElementDefinition* definition = data->GetCustomElementDefinition();
     MOZ_ASSERT(definition, "Should have a valid CustomElementDefinition");
 
     if (definition->IsInObservedAttributeList(aName)) {
       LifecycleCallbackArgs args;
       args.mName = aName;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_el3_is_addition_mod(static_cast<uint32_t>(aModType), static_cast<uint32_t>(AttrModType::Addition))) {
+#else
       if (aModType == AttrModType::Addition) {
+#endif
         args.mOldValue = VoidString();
       } else {
         if (oldValue) {
@@ -4448,7 +4468,11 @@ void Element::OnAttrSetButNotChanged(int32_t aNamespaceID, nsAtom* aName,
                                      const nsAttrValueOrString& aValue,
                                      bool aNotify) {
   const CustomElementData* data = GetCustomElementData();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_el3_is_custom_state(data ? 1u : 0u, data ? static_cast<uint32_t>(data->mState) : 0u, static_cast<uint32_t>(CustomElementData::State::eCustom))) {
+#else
   if (data && data->mState == CustomElementData::State::eCustom) {
+#endif
     CustomElementDefinition* definition = data->GetCustomElementDefinition();
     MOZ_ASSERT(definition, "Should have a valid CustomElementDefinition");
 
@@ -4630,7 +4654,11 @@ nsresult Element::UnsetAttr(int32_t aNameSpaceID, nsAtom* aName, bool aNotify,
   MOZ_TRY(mAttrs.RemoveAttrAt(index, oldValue));
 
   const CustomElementData* data = GetCustomElementData();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_el3_is_custom_state(data ? 1u : 0u, data ? static_cast<uint32_t>(data->mState) : 0u, static_cast<uint32_t>(CustomElementData::State::eCustom))) {
+#else
   if (data && data->mState == CustomElementData::State::eCustom) {
+#endif
     CustomElementDefinition* definition = data->GetCustomElementDefinition();
     MOZ_ASSERT(definition, "Should have a valid CustomElementDefinition");
     if (definition->IsInObservedAttributeList(aName)) {
@@ -4772,7 +4800,11 @@ void Element::Describe(nsAString& aOutDescription,
 
   uint32_t index, count = mAttrs.AttrCount();
   for (index = 0; index < count; index++) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_el3_not_all_attrs(static_cast<uint32_t>(aKind), static_cast<uint32_t>(DescriptionKind::AllAttributes))) {
+#else
     if (aKind != DescriptionKind::AllAttributes) {
+#endif
       bool includeClass = (aKind == DescriptionKind::IdAndClass);
       const nsAttrName* name = mAttrs.AttrNameAt(index);
       if (!name->Equals(nsGkAtoms::id) &&
@@ -4952,7 +4984,11 @@ nsresult Element::PostHandleEventForLinks(EventChainPostVisitor& aVisitor) {
           mouseEvent->mButton == MouseButton::ePrimary ||
           mouseEvent->mButton == MouseButton::eMiddle;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_el3_is_primary_btn(static_cast<int32_t>(mouseEvent->mButton), static_cast<int32_t>(MouseButton::ePrimary))) {
+#else
       if (mouseEvent->mButton == MouseButton::ePrimary) {
+#endif
         // For avoiding focus popup opened by clicking this link to get blurred,
         // we need this to get focused now.  However, if the mousedown occurs
         // in editable element in this link, we should not do this because its
@@ -5127,7 +5163,11 @@ nsresult Element::CopyInnerTo(Element* aDst) {
     BorrowedAttrInfo info = mAttrs.AttrInfoAt(i);
     const nsAttrName* name = info.mName;
     const nsAttrValue* value = info.mValue;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_el3_is_css_decl(static_cast<uint32_t>(value->Type()), static_cast<uint32_t>(nsAttrValue::eCSSDeclaration))) {
+#else
     if (value->Type() == nsAttrValue::eCSSDeclaration) {
+#endif
       // We always clone CSS attributes, see
       // https://github.com/w3c/webappsec-csp/issues/212
       // Mark it as immutable, so that it gets deduplicated by CSSOM if needed.
@@ -5168,7 +5208,11 @@ nsresult Element::CopyInnerTo(Element* aDst) {
     }
     // Propagate pseudo-element if needed.
     auto pseudo = GetPseudoElementType();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_el3_is_pseudo(static_cast<uint32_t>(pseudo), static_cast<uint32_t>(PseudoStyleType::NotPseudo))) {
+#else
     if (pseudo != PseudoStyleType::NotPseudo) {
+#endif
       aDst->SetPseudoElementType(pseudo);
     }
   }
@@ -5271,7 +5315,11 @@ static const char* GetFullscreenError(CallerType aCallerType,
   MOZ_ASSERT(aDocument);
 
   // Privileged callers can always request fullscreen
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_el3_is_system_caller(static_cast<uint32_t>(aCallerType), static_cast<uint32_t>(CallerType::System))) {
+#else
   if (aCallerType == CallerType::System) {
+#endif
     return nullptr;
   }
 
