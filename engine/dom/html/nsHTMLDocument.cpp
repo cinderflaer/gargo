@@ -4,6 +4,10 @@
 
 #include "nsHTMLDocument.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "DocumentInlines.h"
 #include "mozilla/PresShell.h"
 #include "mozilla/StaticPrefs_intl.h"
@@ -304,9 +308,17 @@ nsresult nsHTMLDocument::StartDocumentLoad(
     return NS_ERROR_INVALID_ARG;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t mimeKind = fb_dom_html_doc_mime_kind_u8(
+      reinterpret_cast<const uint8_t*>(contentType.BeginReading()),
+      contentType.Length());
+  bool html = mimeKind == 1;
+  bool xhtml = mimeKind == 2 || mimeKind == 3;
+#else
   bool html = contentType.EqualsLiteral(TEXT_HTML);
   bool xhtml = !html && (contentType.EqualsLiteral(APPLICATION_XHTML_XML) ||
                          contentType.EqualsLiteral(APPLICATION_WAPXHTML_XML));
+#endif
   mIsPlainText =
       !html && !xhtml && nsContentUtils::IsPlainTextType(contentType);
   if (!(html || xhtml || mIsPlainText || mViewSource)) {

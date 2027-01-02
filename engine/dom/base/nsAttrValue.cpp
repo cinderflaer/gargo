@@ -1759,6 +1759,22 @@ bool nsAttrValue::ParseIntWithBounds(const nsAString& aString, int32_t aMin,
 
   nsContentUtils::ParseHTMLIntegerResultFlags result;
   int32_t originalVal = nsContentUtils::ParseHTMLInteger(aString, &result);
+#ifdef MOZ_FIREBLOOD_GECKO
+  static_assert(nsContentUtils::eParseHTMLInteger_NonStandard == (1 << 0));
+  static_assert(nsContentUtils::eParseHTMLInteger_DidNotConsumeAllInput ==
+                (1 << 1));
+  static_assert(nsContentUtils::eParseHTMLInteger_Error == (1 << 2));
+  static_assert(nsContentUtils::eParseHTMLInteger_ErrorOverflow == (1 << 4));
+  static_assert(nsContentUtils::eParseHTMLInteger_Negative == (1 << 5));
+  int32_t val = 0;
+  int32_t rc = fb_dom_attr_clamp_int_bounds(
+      originalVal, static_cast<uint32_t>(result), aMin, aMax, &val);
+  if (rc < 0) {
+    return false;
+  }
+  SetIntValueAndType(val, eInteger, rc > 0 ? &aString : nullptr);
+  return true;
+#else
   if (result & nsContentUtils::eParseHTMLInteger_Error) {
     return false;
   }
@@ -1773,6 +1789,7 @@ bool nsAttrValue::ParseIntWithBounds(const nsAString& aString, int32_t aMin,
   SetIntValueAndType(val, eInteger, nonStrict ? &aString : nullptr);
 
   return true;
+#endif
 }
 
 void nsAttrValue::ParseIntWithFallback(const nsAString& aString,
@@ -1781,6 +1798,12 @@ void nsAttrValue::ParseIntWithFallback(const nsAString& aString,
 
   nsContentUtils::ParseHTMLIntegerResultFlags result;
   int32_t val = nsContentUtils::ParseHTMLInteger(aString, &result);
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t outVal = aDefault;
+  int32_t rc = fb_dom_attr_clamp_int_fallback(
+      val, static_cast<uint32_t>(result), aDefault, aMax, &outVal);
+  SetIntValueAndType(outVal, eInteger, rc > 0 ? &aString : nullptr);
+#else
   bool nonStrict = false;
   if ((result & nsContentUtils::eParseHTMLInteger_Error) || val < 1) {
     val = aDefault;
@@ -1798,6 +1821,7 @@ void nsAttrValue::ParseIntWithFallback(const nsAString& aString,
   }
 
   SetIntValueAndType(val, eInteger, nonStrict ? &aString : nullptr);
+#endif
 }
 
 void nsAttrValue::ParseClampedNonNegativeInt(const nsAString& aString,
@@ -1807,6 +1831,12 @@ void nsAttrValue::ParseClampedNonNegativeInt(const nsAString& aString,
 
   nsContentUtils::ParseHTMLIntegerResultFlags result;
   int32_t val = nsContentUtils::ParseHTMLInteger(aString, &result);
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t outVal = aDefault;
+  int32_t rc = fb_dom_attr_clamp_nonneg_int(
+      val, static_cast<uint32_t>(result), aDefault, aMin, aMax, &outVal);
+  SetIntValueAndType(outVal, eInteger, rc > 0 ? &aString : nullptr);
+#else
   bool nonStrict =
       (result & nsContentUtils::eParseHTMLInteger_NonStandard) ||
       (result & nsContentUtils::eParseHTMLInteger_DidNotConsumeAllInput);
@@ -1830,6 +1860,7 @@ void nsAttrValue::ParseClampedNonNegativeInt(const nsAString& aString,
   }
 
   SetIntValueAndType(val, eInteger, nonStrict ? &aString : nullptr);
+#endif
 }
 
 bool nsAttrValue::ParseNonNegativeIntValue(const nsAString& aString) {
@@ -1837,6 +1868,15 @@ bool nsAttrValue::ParseNonNegativeIntValue(const nsAString& aString) {
 
   nsContentUtils::ParseHTMLIntegerResultFlags result;
   int32_t originalVal = nsContentUtils::ParseHTMLInteger(aString, &result);
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t rc = fb_dom_attr_is_valid_nonneg_int(
+      originalVal, static_cast<uint32_t>(result));
+  if (rc < 0) {
+    return false;
+  }
+  SetIntValueAndType(originalVal, eInteger, rc > 0 ? &aString : nullptr);
+  return true;
+#else
   if ((result & nsContentUtils::eParseHTMLInteger_Error) || originalVal < 0) {
     return false;
   }
@@ -1848,6 +1888,7 @@ bool nsAttrValue::ParseNonNegativeIntValue(const nsAString& aString) {
   SetIntValueAndType(originalVal, eInteger, nonStrict ? &aString : nullptr);
 
   return true;
+#endif
 }
 
 bool nsAttrValue::ParsePositiveIntValue(const nsAString& aString) {
@@ -1855,6 +1896,15 @@ bool nsAttrValue::ParsePositiveIntValue(const nsAString& aString) {
 
   nsContentUtils::ParseHTMLIntegerResultFlags result;
   int32_t originalVal = nsContentUtils::ParseHTMLInteger(aString, &result);
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t rc = fb_dom_attr_is_valid_pos_int(originalVal,
+                                            static_cast<uint32_t>(result));
+  if (rc < 0) {
+    return false;
+  }
+  SetIntValueAndType(originalVal, eInteger, rc > 0 ? &aString : nullptr);
+  return true;
+#else
   if ((result & nsContentUtils::eParseHTMLInteger_Error) || originalVal <= 0) {
     return false;
   }
@@ -1866,6 +1916,7 @@ bool nsAttrValue::ParsePositiveIntValue(const nsAString& aString) {
   SetIntValueAndType(originalVal, eInteger, nonStrict ? &aString : nullptr);
 
   return true;
+#endif
 }
 
 bool nsAttrValue::SetColorValue(nscolor aColor, const nsAString& aString) {

@@ -4,6 +4,10 @@
 
 #include "EventStateManager.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "ContentEventHandler.h"
 #include "IMEContentObserver.h"
 #include "RemoteDragStartData.h"
@@ -170,8 +174,12 @@ static int32_t gTypingInteractionKeyPresses = 0;
 constinit static dom::InteractionData gTypingInteraction = {};
 
 static inline int32_t RoundDown(double aDouble) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_esm_round_down(aDouble);
+#else
   return (aDouble > 0) ? static_cast<int32_t>(floor(aDouble))
                        : static_cast<int32_t>(ceil(aDouble));
+#endif
 }
 
 static bool IsSelectingLink(nsIFrame* aTargetFrame) {
@@ -2818,8 +2826,14 @@ bool EventStateManager::IsOutsideDragThreshold(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_esm_outside_drag_threshold(aDistance.x, aDistance.y,
+                                           sPixelThresholdX,
+                                           sPixelThresholdY) != 0;
+#else
   return Abs(aDistance.x) > sPixelThresholdX ||
          Abs(aDistance.y) > sPixelThresholdY;
+#endif
 }
 
 //

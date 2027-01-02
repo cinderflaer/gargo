@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/HTMLScriptElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "mozilla/StaticPrefs_dom.h"
 #include "mozilla/dom/Document.h"
 #include "mozilla/dom/FetchPriority.h"
@@ -359,12 +363,19 @@ bool HTMLScriptElement::HasExternalScriptContent() {
 /* static */
 bool HTMLScriptElement::Supports(const GlobalObject& aGlobal,
                                  const nsAString& aType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_script_supports_u16(
+             reinterpret_cast<const uint16_t*>(aType.BeginReading()),
+             aType.Length(),
+             StaticPrefs::dom_speculation_rules_enabled() ? 1u : 0u) != 0;
+#else
   nsAutoString type(aType);
   return aType.EqualsLiteral("classic") || aType.EqualsLiteral("module") ||
 
          aType.EqualsLiteral("importmap") ||
          (StaticPrefs::dom_speculation_rules_enabled() &&
           aType.EqualsLiteral("speculationrules"));
+#endif
 }
 
 nsDOMTokenList* HTMLScriptElement::Blocking() {

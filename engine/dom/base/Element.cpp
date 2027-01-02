@@ -10,6 +10,10 @@
 
 #include "Element.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <inttypes.h>
 
 #include <cstddef>
@@ -5857,6 +5861,27 @@ void Element::InsertAdjacentHTML(
   // 2. "Let context be null."
   // 3. "Use the first matching item from this list:"
   nsAdjacentPosition position;
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_dom_element_adjacent_pos_u16(
+      reinterpret_cast<const uint16_t*>(aPosition.BeginReading()),
+      aPosition.Length())) {
+    case 1:
+      position = eBeforeBegin;
+      break;
+    case 2:
+      position = eAfterBegin;
+      break;
+    case 3:
+      position = eBeforeEnd;
+      break;
+    case 4:
+      position = eAfterEnd;
+      break;
+    default:
+      aError.Throw(NS_ERROR_DOM_SYNTAX_ERR);
+      return;
+  }
+#else
   if (aPosition.LowerCaseEqualsLiteral("beforebegin")) {
     position = eBeforeBegin;
   } else if (aPosition.LowerCaseEqualsLiteral("afterbegin")) {
@@ -5870,6 +5895,7 @@ void Element::InsertAdjacentHTML(
     aError.Throw(NS_ERROR_DOM_SYNTAX_ERR);
     return;
   }
+#endif
 
   nsCOMPtr<nsIContent> destination;
   if (position == eBeforeBegin || position == eAfterEnd) {
@@ -5979,6 +6005,33 @@ void Element::InsertAdjacentHTML(
 
 nsINode* Element::InsertAdjacent(const nsAString& aWhere, nsINode* aNode,
                                  ErrorResult& aError) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t adj = fb_dom_element_adjacent_pos_u16(
+      reinterpret_cast<const uint16_t*>(aWhere.BeginReading()),
+      aWhere.Length());
+  if (adj == 1) {
+    nsCOMPtr<nsINode> parent = GetParentNode();
+    if (!parent) {
+      return nullptr;
+    }
+    parent->InsertBefore(*aNode, this, aError);
+  } else if (adj == 2) {
+    nsCOMPtr<nsINode> refNode = GetFirstChild();
+    static_cast<nsINode*>(this)->InsertBefore(*aNode, refNode, aError);
+  } else if (adj == 3) {
+    static_cast<nsINode*>(this)->AppendChild(*aNode, aError);
+  } else if (adj == 4) {
+    nsCOMPtr<nsINode> parent = GetParentNode();
+    if (!parent) {
+      return nullptr;
+    }
+    nsCOMPtr<nsINode> refNode = GetNextSibling();
+    parent->InsertBefore(*aNode, refNode, aError);
+  } else {
+    aError.Throw(NS_ERROR_DOM_SYNTAX_ERR);
+    return nullptr;
+  }
+#else
   if (aWhere.LowerCaseEqualsLiteral("beforebegin")) {
     nsCOMPtr<nsINode> parent = GetParentNode();
     if (!parent) {
@@ -6001,6 +6054,7 @@ nsINode* Element::InsertAdjacent(const nsAString& aWhere, nsINode* aNode,
     aError.Throw(NS_ERROR_DOM_SYNTAX_ERR);
     return nullptr;
   }
+#endif
 
   return aError.Failed() ? nullptr : aNode;
 }

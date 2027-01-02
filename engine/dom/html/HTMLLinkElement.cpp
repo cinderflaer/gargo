@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/HTMLLinkElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "DecoderDoctorDiagnostics.h"
 #include "DecoderTraits.h"
 #include "MediaContainerType.h"
@@ -811,7 +815,13 @@ bool HTMLLinkElement::IsCSSMimeTypeAttributeForLinkElement(
   nsAutoString notUsed;
   aSelf.GetAttr(nsGkAtoms::type, type);
   nsContentUtils::SplitMimeType(type, mimeType, notUsed);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_link_is_css_mime_u16(
+             reinterpret_cast<const uint16_t*>(mimeType.BeginReading()),
+             mimeType.Length()) != 0;
+#else
   return mimeType.IsEmpty() || mimeType.LowerCaseEqualsLiteral("text/css");
+#endif
 }
 
 nsDOMTokenList* HTMLLinkElement::Blocking() {

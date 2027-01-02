@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/HTMLTextAreaElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "mozAutoDocUpdate.h"
 #include "mozilla/AsyncEventDispatcher.h"
 #include "mozilla/EventDispatcher.h"
@@ -904,6 +908,12 @@ bool HTMLTextAreaElement::IsTooLong() {
 
   int32_t maxLength = MaxLength();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (maxLength == -1) {
+    return false;
+  }
+  return fb_dom_textarea_is_too_long(maxLength, GetTextLength()) != 0;
+#else
   // Maxlength of -1 means parsing error.
   if (maxLength == -1) {
     return false;
@@ -912,6 +922,7 @@ bool HTMLTextAreaElement::IsTooLong() {
   int32_t textLength = GetTextLength();
 
   return textLength > maxLength;
+#endif
 }
 
 bool HTMLTextAreaElement::IsTooShort() {
@@ -922,6 +933,12 @@ bool HTMLTextAreaElement::IsTooShort() {
 
   int32_t minLength = MinLength();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (minLength == -1) {
+    return false;
+  }
+  return fb_dom_textarea_is_too_short(minLength, GetTextLength()) != 0;
+#else
   // Minlength of -1 means parsing error.
   if (minLength == -1) {
     return false;
@@ -930,6 +947,7 @@ bool HTMLTextAreaElement::IsTooShort() {
   int32_t textLength = GetTextLength();
 
   return textLength && textLength < minLength;
+#endif
 }
 
 bool HTMLTextAreaElement::IsValueMissing() const {
@@ -1009,12 +1027,19 @@ int32_t HTMLTextAreaElement::GetWrapCols() {
 
 int32_t HTMLTextAreaElement::GetRows() {
   const nsAttrValue* attr = GetParsedAttr(nsGkAtoms::rows);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasInt = attr && attr->Type() == nsAttrValue::eInteger;
+  return fb_dom_textarea_clamp_rows(hasInt ? 1u : 0u,
+                                    hasInt ? attr->GetIntegerValue() : 0,
+                                    DEFAULT_ROWS_TEXTAREA);
+#else
   if (attr && attr->Type() == nsAttrValue::eInteger) {
     int32_t rows = attr->GetIntegerValue();
     return (rows <= 0) ? DEFAULT_ROWS_TEXTAREA : rows;
   }
 
   return DEFAULT_ROWS_TEXTAREA;
+#endif
 }
 
 void HTMLTextAreaElement::GetDefaultValueFromContent(nsAString& aValue, bool) {

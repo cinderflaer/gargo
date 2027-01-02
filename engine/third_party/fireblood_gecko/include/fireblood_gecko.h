@@ -15592,6 +15592,82 @@ int32_t fb_media_at_is_inactive_status(
     const uint8_t *src_ptr,
     uint64_t src_len);
 
+/* Wave 11: dom/base/{nsAttrValue,Element}, dom/html/{HTMLScriptElement,
+ *          HTMLTextAreaElement,nsHTMLDocument,HTMLLinkElement,HTMLInputElement},
+ *          dom/events/EventStateManager */
+int32_t fb_dom_attr_clamp_int_bounds(
+    int32_t val,
+    uint32_t flags,
+    int32_t min_v,
+    int32_t max_v,
+    int32_t *out_val);
+
+int32_t fb_dom_attr_clamp_int_fallback(
+    int32_t val,
+    uint32_t flags,
+    int32_t def_v,
+    int32_t max_v,
+    int32_t *out_val);
+
+int32_t fb_dom_attr_clamp_nonneg_int(
+    int32_t val,
+    uint32_t flags,
+    int32_t def_v,
+    int32_t min_v,
+    int32_t max_v,
+    int32_t *out_val);
+
+int32_t fb_dom_attr_is_valid_nonneg_int(
+    int32_t val,
+    uint32_t flags);
+
+int32_t fb_dom_attr_is_valid_pos_int(
+    int32_t val,
+    uint32_t flags);
+
+uint32_t fb_dom_element_adjacent_pos_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_script_supports_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len,
+    uint32_t spec_rules_enabled);
+
+int32_t fb_dom_textarea_clamp_rows(
+    uint32_t has_int_attr,
+    int32_t attr_rows,
+    int32_t default_rows);
+
+int32_t fb_dom_textarea_is_too_long(
+    int32_t max_len,
+    int32_t text_len);
+
+int32_t fb_dom_textarea_is_too_short(
+    int32_t min_len,
+    int32_t text_len);
+
+uint32_t fb_dom_html_doc_mime_kind_u8(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_link_is_css_mime_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+uint32_t fb_dom_input_accept_filter_kind_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_esm_round_down(
+    double val);
+
+int32_t fb_dom_esm_outside_drag_threshold(
+    int32_t dx,
+    int32_t dy,
+    int32_t thresh_x,
+    int32_t thresh_y);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

@@ -7529,6 +7529,21 @@ void HTMLInputElement::SetFilePickerFiltersFromAccept(
     nsString extensionListStr;
 
     // First, check for image/audio/video filters...
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t acceptKind = fb_dom_input_accept_filter_kind_u16(
+        reinterpret_cast<const uint16_t*>(token.BeginReading()),
+        token.Length());
+    if (acceptKind == 1) {
+      filterMask = nsIFilePicker::filterImages;
+      filterBundle->GetStringFromName("imageFilter", extensionListStr);
+    } else if (acceptKind == 2) {
+      filterMask = nsIFilePicker::filterAudio;
+      filterBundle->GetStringFromName("audioFilter", extensionListStr);
+    } else if (acceptKind == 3) {
+      filterMask = nsIFilePicker::filterVideo;
+      filterBundle->GetStringFromName("videoFilter", extensionListStr);
+    } else if (token.First() == '.') {
+#else
     if (token.EqualsLiteral("image/*")) {
       filterMask = nsIFilePicker::filterImages;
       filterBundle->GetStringFromName("imageFilter", extensionListStr);
@@ -7539,6 +7554,7 @@ void HTMLInputElement::SetFilePickerFiltersFromAccept(
       filterMask = nsIFilePicker::filterVideo;
       filterBundle->GetStringFromName("videoFilter", extensionListStr);
     } else if (token.First() == '.') {
+#endif
       if (token.Contains(';') || token.Contains('*')) {
         // Ignore this filter as it contains reserved characters
         continue;
