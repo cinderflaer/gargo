@@ -1924,7 +1924,13 @@ class ActivePS {
     auto& registeredPages = CorePS::RegisteredPages(aLock);
     for (size_t i = 0; i < registeredPages.length(); i++) {
       RefPtr<PageInformation>& page = registeredPages[i];
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_prof6_inner_win_eq(
+              static_cast<uint64_t>(page->InnerWindowID()),
+              static_cast<uint64_t>(aRegisteredInnerWindowID)) != 0) {
+#else
       if (page->InnerWindowID() == aRegisteredInnerWindowID) {
+#endif
         page->NotifyUnregistered(sInstance->mProfileBuffer.BufferRangeEnd());
         MOZ_RELEASE_ASSERT(
             sInstance->mDeadProfiledPages.append(std::move(page)));
@@ -2213,7 +2219,11 @@ void profiler_add_state_change_callback(
 #ifdef DEBUG
   // Check if a non-zero id is not already used. Bug forgive it in non-DEBUG
   // builds; in the worst case they may get removed too early.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_prof6_has_uid(static_cast<uint64_t>(aUniqueIdentifier)) != 0) {
+#else
   if (aUniqueIdentifier != 0) {
+#endif
     for (const IdentifiedProfilingStateChangeCallbackUPtr& idedCallback :
          mIdentifiedProfilingStateChangeCallbacks) {
       MOZ_ASSERT(idedCallback->mUniqueIdentifier != aUniqueIdentifier);
@@ -3024,7 +3034,13 @@ static void DoMozStackWalkBacktrace(
       StackWalkCallback(/* frameNum */ aNativeStack.mCount, pc, sp,
                         &aNativeStack);
       ++aNativeStack.mCount;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_prof6_stack_full(
+              static_cast<uint64_t>(aNativeStack.mCount),
+              static_cast<uint64_t>(MAX_NATIVE_FRAMES)) != 0) {
+#else
       if (aNativeStack.mCount >= MAX_NATIVE_FRAMES) {
+#endif
         break;
       }
       // Prepare context to resume stack walking.
@@ -3295,7 +3311,13 @@ void DoNativeBacktraceDirect(const void* stackTop, NativeStack& aNativeStack,
       StackWalkCallback(/* frameNum */ aNativeStack.mCount, pc, sp,
                         &aNativeStack);
       ++aNativeStack.mCount;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_prof6_stack_full2(
+              static_cast<uint64_t>(aNativeStack.mCount),
+              static_cast<uint64_t>(MAX_NATIVE_FRAMES)) != 0) {
+#else
       if (aNativeStack.mCount >= MAX_NATIVE_FRAMES) {
+#endif
         break;
       }
       previousResumeSp = sp;
@@ -4466,7 +4488,11 @@ locked_profiler_stream_json_for_this_process(
   buffer.AddEntry(ProfileBufferEntry::CollectionEnd(collectionEndMs));
 
 #ifdef DEBUG
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_prof6_had_slow_sleeps(static_cast<uint64_t>(slowWithSleeps)) != 0) {
+#else
   if (slowWithSleeps != 0) {
+#endif
     LOG("locked_profiler_stream_json_for_this_process done");
   }
 #endif  // DEBUG
@@ -4535,21 +4561,33 @@ profiler_stream_json_for_this_process(SpliceableJSONWriter& aWriter,
 ////////////////////////////////////////////////////////////////////////
 
 static char FeatureCategory(uint32_t aFeature) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_prof6_feat_default(aFeature, DefaultFeatures()) != 0) {
+#else
   if (aFeature & DefaultFeatures()) {
+#endif
     if (aFeature & AvailableFeatures()) {
       return 'D';
     }
     return 'd';
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_prof6_feat_startup_extra(aFeature, StartupExtraDefaultFeatures()) != 0) {
+#else
   if (aFeature & StartupExtraDefaultFeatures()) {
+#endif
     if (aFeature & AvailableFeatures()) {
       return 'S';
     }
     return 's';
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_prof6_feat_available(aFeature, AvailableFeatures()) != 0) {
+#else
   if (aFeature & AvailableFeatures()) {
+#endif
     return '-';
   }
   return 'x';
@@ -5193,7 +5231,13 @@ void SamplerThread::Run() {
       // At this point profiler_stop() might have been called, and
       // profiler_start() might have been called on another thread. If this
       // happens the generation won't match.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_prof6_gen_changed(
+              static_cast<uint32_t>(ActivePS::Generation(lock)),
+              static_cast<uint32_t>(mActivityGeneration)) != 0) {
+#else
       if (ActivePS::Generation(lock) != mActivityGeneration) {
+#endif
         samplingState = SamplingState::JustStopped;
         // Exit the `while` loop, including the lock scope, before invoking
         // callbacks and returning.
@@ -5212,7 +5256,13 @@ void SamplerThread::Run() {
 
       TimeStamp expiredMarkersCleaned = TimeStamp::Now();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_prof6_should_sample(
+              static_cast<int32_t>(gSkipSampling.load()),
+              ActivePS::IsSamplingPaused(lock) ? 1 : 0) != 0) {
+#else
       if (gSkipSampling.load() <= 0 && !ActivePS::IsSamplingPaused(lock)) {
+#endif
         double sampleStartDeltaMs =
             (sampleStart - CorePS::ProcessStartTime()).ToMilliseconds();
         ProfileBuffer& buffer = ActivePS::Buffer(lock);
@@ -5848,7 +5898,11 @@ struct UnregisteredThreadLifetimeMarker
                                    const ProfilerString8View& aEndEvent) {
     StreamJSONMarkerDataImpl(aWriter, static_cast<int64_t>(aThreadId),
                              ThreadName(aName));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof6_has_end_event(static_cast<uint64_t>(aEndEvent.Length())) != 0) {
+#else
     if (aEndEvent.Length() != 0) {
+#endif
       aWriter.StringProperty("endEvent", aEndEvent);
     }
   }
@@ -6426,7 +6480,11 @@ static void profiler_start_signal_handler(int /*signal*/, siginfo_t* /*info*/,
   // Note that `write` is async-signal safe (see signal-safety(7)):
   // https://www.man7.org/linux/man-pages/man7/signal-safety.7.html
   // This means that it's safe for us to call within a signal handler.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_prof6_has_sig_fd_start(sAsyncSignalControlWriteFd) != 0) {
+#else
   if (sAsyncSignalControlWriteFd != -1) {
+#endif
     char signalControlCharacter = sAsyncSignalControlCharStart;
     [[maybe_unused]] ssize_t _ =
         write(sAsyncSignalControlWriteFd, &signalControlCharacter,
@@ -6443,7 +6501,11 @@ static void profiler_stop_signal_handler(int /*signal*/, siginfo_t* /*info*/,
   // stop the profiler. We use the same mechanism of writing to a pipe/file
   // descriptor, but with a different control character. Note that `write` is
   // signal safe.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_prof6_has_sig_fd_stop(sAsyncSignalControlWriteFd) != 0) {
+#else
   if (sAsyncSignalControlWriteFd != -1) {
+#endif
     char signalControlCharacter = sAsyncSignalControlCharStop;
     [[maybe_unused]] ssize_t _ =
         write(sAsyncSignalControlWriteFd, &signalControlCharacter,
@@ -6823,11 +6885,21 @@ void profiler_init(void* aStackTop) {
     }
 
     const char* startupDuration = getenv("MOZ_PROFILER_STARTUP_DURATION");
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof6_has_startup_dur(
+            startupDuration ? 1 : 0,
+            startupDuration ? static_cast<int32_t>(static_cast<unsigned char>(startupDuration[0])) : 0) != 0) {
+#else
     if (startupDuration && startupDuration[0] != '\0') {
+#endif
       errno = 0;
       double durationVal = PR_strtod(startupDuration, nullptr);
       if (errno == 0 && durationVal >= 0.0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_prof6_dur_pos(durationVal) != 0) {
+#else
         if (durationVal > 0.0) {
+#endif
           duration = Some(durationVal);
         }
         LOG("- MOZ_PROFILER_STARTUP_DURATION = %f", durationVal);
@@ -6840,7 +6912,13 @@ void profiler_init(void* aStackTop) {
     }
 
     const char* startupInterval = getenv("MOZ_PROFILER_STARTUP_INTERVAL");
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof6_has_startup_iv(
+            startupInterval ? 1 : 0,
+            startupInterval ? static_cast<int32_t>(static_cast<unsigned char>(startupInterval[0])) : 0) != 0) {
+#else
     if (startupInterval && startupInterval[0] != '\0') {
+#endif
       errno = 0;
       interval = PR_strtod(startupInterval, nullptr);
       if (errno == 0 && interval > 0.0 && interval <= PROFILER_MAX_INTERVAL) {
@@ -6897,7 +6975,13 @@ void profiler_init(void* aStackTop) {
     }
 
     const char* startupFilters = getenv("MOZ_PROFILER_STARTUP_FILTERS");
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof6_has_startup_filt(
+            startupFilters ? 1 : 0,
+            startupFilters ? static_cast<int32_t>(static_cast<unsigned char>(startupFilters[0])) : 0) != 0) {
+#else
     if (startupFilters && startupFilters[0] != '\0') {
+#endif
       filters = SplitAtCommas(startupFilters, filterStorage);
       LOG("- MOZ_PROFILER_STARTUP_FILTERS = %s", startupFilters);
 
@@ -6909,7 +6993,13 @@ void profiler_init(void* aStackTop) {
 
     const char* startupActiveTabID =
         getenv("MOZ_PROFILER_STARTUP_ACTIVE_TAB_ID");
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof6_has_active_tab(
+            startupActiveTabID ? 1 : 0,
+            startupActiveTabID ? static_cast<int32_t>(static_cast<unsigned char>(startupActiveTabID[0])) : 0) != 0) {
+#else
     if (startupActiveTabID && startupActiveTabID[0] != '\0') {
+#endif
       std::istringstream iss(startupActiveTabID);
       iss >> activeTabID;
       if (!iss.fail()) {
@@ -6974,7 +7064,13 @@ void profiler_shutdown(IsFastShutdown aIsFastShutdown) {
   // the lock. We only need it if MOZ_PROFILER_SHUTDOWN is set and not empty.
   const char* filename = getenv("MOZ_PROFILER_SHUTDOWN");
   PreRecordedMetaInformation preRecordedMetaInformation = {};
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_prof6_has_save_file(
+          filename ? 1 : 0,
+          filename ? static_cast<int32_t>(static_cast<unsigned char>(filename[0])) : 0) != 0) {
+#else
   if (filename && filename[0] != '\0') {
+#endif
     preRecordedMetaInformation = PreRecordMetaInformation(/* aShutdown */ true);
   }
 
@@ -6988,12 +7084,24 @@ void profiler_shutdown(IsFastShutdown aIsFastShutdown) {
 
     // Save the profile on shutdown if requested.
     if (ActivePS::Exists(lock)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_prof6_has_save_file_inner(
+              filename ? 1 : 0,
+              filename ? static_cast<int32_t>(static_cast<unsigned char>(filename[0])) : 0) != 0) {
+#else
       if (filename && filename[0] != '\0') {
+#endif
         locked_profiler_save_profile_to_file(lock, filename,
                                              preRecordedMetaInformation,
                                              /* aIsShuttingDown */ true);
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_prof6_is_fast_shutdown(
+              static_cast<int32_t>(aIsFastShutdown),
+              static_cast<int32_t>(IsFastShutdown::Yes)) != 0) {
+#else
       if (aIsFastShutdown == IsFastShutdown::Yes) {
+#endif
         return;
       }
 
@@ -7155,7 +7263,14 @@ Maybe<uint32_t> profiler_get_controlled_chunk_manager_session() {
 
 static ProfileBufferControlledChunkManager* LockedControlledChunkManager(
     PSLockRef aLock, uint32_t aSession) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_prof6_session_stale(
+          ActivePS::Exists(aLock) ? 1 : 0,
+          ActivePS::Exists(aLock) ? static_cast<uint32_t>(ActivePS::Generation(aLock)) : 0u,
+          static_cast<uint32_t>(aSession)) != 0) {
+#else
   if (!ActivePS::Exists(aLock) || ActivePS::Generation(aLock) != aSession) {
+#endif
     return nullptr;
   }
   return &ActivePS::ControlledChunkManager(aLock);
@@ -7235,7 +7350,11 @@ void GetProfilerEnvVarsForChildProcess(
   std::string filtersString;
   const Vector<std::string>& filters = ActivePS::Filters(lock);
   for (uint32_t i = 0; i < filters.length(); ++i) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof6_needs_comma(static_cast<uint64_t>(i)) != 0) {
+#else
     if (i != 0) {
+#endif
       filtersString += ",";
     }
     filtersString += filters[i];
@@ -7275,7 +7394,13 @@ static void locked_profiler_save_profile_to_file(
     bool aIsShuttingDown, RefPtr<ProgressLogger::SharedProgress> aProgress) {
   nsAutoCString processedFilename(aFilename);
   const auto processInsertionIndex = processedFilename.Find("%p");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_prof6_has_insert_pos(
+          static_cast<uint64_t>(processInsertionIndex),
+          static_cast<uint64_t>(kNotFound)) != 0) {
+#else
   if (processInsertionIndex != kNotFound) {
+#endif
     // Replace "%p" with the process id.
     nsAutoCString process;
     process.AppendInt(profiler_current_process_id().ToNumber());
@@ -7542,7 +7667,12 @@ static void locked_profiler_start(PSLockRef aLock, PowerOfTwo32 aCapacity,
           : PROFILER_DEFAULT_ENTRIES;
   Maybe<double> duration = aDuration;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_prof6_nonpos_dur(aDuration ? 1 : 0,
+                              aDuration ? *aDuration : 0.0) != 0) {
+#else
   if (aDuration && *aDuration <= 0) {
+#endif
     duration = Nothing();
   }
 
@@ -7566,7 +7696,13 @@ static void locked_profiler_start(PSLockRef aLock, PowerOfTwo32 aCapacity,
 
     ThreadProfilingFeatures threadProfilingFeatures =
         ActivePS::ProfilingFeaturesForThread(aLock, info);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof6_is_profiled_feat(
+            static_cast<int32_t>(threadProfilingFeatures),
+            static_cast<int32_t>(ThreadProfilingFeatures::NotProfiled)) != 0) {
+#else
     if (threadProfilingFeatures != ThreadProfilingFeatures::NotProfiled) {
+#endif
       ThreadRegistry::OffThreadRef::RWFromAnyThreadWithLock lockedThreadData =
           offThreadRef.GetLockedRWFromAnyThread();
       ProfiledThreadData* profiledThreadData = ActivePS::AddLiveProfiledThread(
@@ -7605,9 +7741,13 @@ static void locked_profiler_start(PSLockRef aLock, PowerOfTwo32 aCapacity,
     int javaInterval = interval;
     // Java sampling doesn't accurately keep up with the sampling rate that is
     // lower than 1ms.
+#ifdef MOZ_FIREBLOOD_GECKO
+    javaInterval = fb_mod_prof6_clamp_java_interval(javaInterval);
+#else
     if (javaInterval < 1) {
       javaInterval = 1;
     }
+#endif
 
     JNIEnv* env = jni::GetEnvForThread();
     const auto& filters = ActivePS::Filters(aLock);
@@ -7946,7 +8086,13 @@ void profiler_lookup_async_signal_dump_directory() {
   // we're running in CI.
   LOG("Checking if MOZ_UPLOAD_DIR exists");
   const char* mozUploadDir = getenv("MOZ_UPLOAD_DIR");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_prof6_has_upload_dir(
+          mozUploadDir ? 1 : 0,
+          mozUploadDir ? static_cast<int32_t>(static_cast<unsigned char>(mozUploadDir[0])) : 0) != 0) {
+#else
   if (mozUploadDir && mozUploadDir[0] != '\0') {
+#endif
     LOG("Found MOZ_UPLOAD_DIR at: %s", mozUploadDir);
     // We want to do the right thing, and turn this into an nsIFile. Go through
     // the motions here:

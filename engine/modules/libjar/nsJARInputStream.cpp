@@ -247,13 +247,22 @@ nsJARInputStream::Read(char* aBuffer, uint32_t aCount, uint32_t* aBytesRead) {
       return ReadDirectory(aBuffer, aCount, aBytesRead);
 
     case MODE_INFLATE:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_jris_more_to_inflate(static_cast<uint64_t>(mZs.total_out),
+                                      static_cast<uint64_t>(mOutSize)) != 0) {
+#else
       if (mZs.total_out < mOutSize) {
+#endif
         rv = ContinueInflate(aBuffer, aCount, aBytesRead);
       }
       // be aggressive about releasing the file!
       // note that sometimes, we will release  mFd before we've finished
       // deflating - this is because zlib buffers the input
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_jris_no_avail_in(static_cast<uint32_t>(mZs.avail_in)) != 0) {
+#else
       if (mZs.avail_in == 0) {
+#endif
         mFd = nullptr;
       }
       break;
@@ -277,7 +286,12 @@ nsJARInputStream::Read(char* aBuffer, uint32_t aCount, uint32_t* aBytesRead) {
       }
       // be aggressive about releasing the file!
       // note that sometimes, we will release mFd before we've finished copying.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_jris_inflate_done(static_cast<uint64_t>(mZs.total_out),
+                                   static_cast<uint64_t>(mOutSize)) != 0) {
+#else
       if (mZs.total_out >= mOutSize) {
+#endif
         mFd = nullptr;
       }
       break;
@@ -301,7 +315,12 @@ nsJARInputStream::IsNonBlocking(bool* aNonBlocking) {
 
 NS_IMETHODIMP
 nsJARInputStream::Close() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jris_is_inflate_mode(static_cast<int32_t>(mMode),
+                                    static_cast<int32_t>(MODE_INFLATE)) != 0) {
+#else
   if (mMode == MODE_INFLATE) {
+#endif
     inflateEnd(&mZs);
   }
   mMode = MODE_CLOSED;
@@ -328,7 +347,12 @@ nsresult nsJARInputStream::ContinueInflate(char* aBuffer, uint32_t aCount,
 #endif
   mZs.next_out = (unsigned char*)aBuffer;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jris_is_inflate_read(static_cast<int32_t>(mMode),
+                                    static_cast<int32_t>(MODE_INFLATE)) != 0) {
+#else
   if (mMode == MODE_INFLATE) {
+#endif
     // now inflate
     int zerr = inflate(&mZs, Z_SYNC_FLUSH);
     if ((zerr != Z_OK) && (zerr != Z_STREAM_END)) {
@@ -346,7 +370,13 @@ nsresult nsJARInputStream::ContinueInflate(char* aBuffer, uint32_t aCount,
 
   // be aggressive about ending the inflation
   // for some reason we don't always get Z_STREAM_END
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jris_eof_or_full(finished ? 1 : 0,
+                              static_cast<uint64_t>(mZs.total_out),
+                              static_cast<uint64_t>(mOutSize)) != 0) {
+#else
   if (finished || mZs.total_out >= mOutSize) {
+#endif
     if (mMode == MODE_INFLATE) {
       int zerr = inflateEnd(&mZs);
       if (zerr != Z_OK) {
@@ -355,13 +385,23 @@ nsresult nsJARInputStream::ContinueInflate(char* aBuffer, uint32_t aCount,
 
       // Stream is finished but has a different size from what
       // we expected.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_jris_out_size_mismatch(static_cast<uint64_t>(mZs.total_out),
+                                        static_cast<uint64_t>(mOutSize)) != 0) {
+#else
       if (mZs.total_out != mOutSize) {
+#endif
         return NS_ERROR_FILE_CORRUPTED;
       }
     }
 
     // stop returning valid data as soon as we know we have a bad CRC
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_jris_crc_mismatch(static_cast<uint32_t>(mOutCrc),
+                                 static_cast<uint32_t>(mInCrc)) != 0) {
+#else
     if (mOutCrc != mInCrc) {
+#endif
       return NS_ERROR_FILE_CORRUPTED;
     }
   }
@@ -378,7 +418,11 @@ nsresult nsJARInputStream::ReadDirectory(char* aBuffer, uint32_t aCount,
   // If the buffer contains data, copy what's there up to the desired amount
   uint32_t numRead = CopyDataToBuffer(aBuffer, aCount);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jris_has_count(aCount) != 0) {
+#else
   if (aCount > 0) {
+#endif
     mozilla::RecursiveMutexAutoLock lock(mJar->mLock);
     // empty the buffer and start writing directory entry lines to it
     mBuffer.Truncate();
@@ -438,7 +482,11 @@ uint32_t nsJARInputStream::CopyDataToBuffer(char*& aBuffer, uint32_t& aCount) {
       std::min<uint32_t>(aCount, mBuffer.Length() - mCurPos);
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jris_has_write_len(static_cast<uint64_t>(writeLength)) != 0) {
+#else
   if (writeLength > 0) {
+#endif
     std::copy(mBuffer.get() + mCurPos, mBuffer.get() + mCurPos + writeLength,
               aBuffer);
     mCurPos += writeLength;

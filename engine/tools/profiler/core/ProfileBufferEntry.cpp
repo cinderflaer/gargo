@@ -1319,10 +1319,18 @@ void ProfileBuffer::MaybeStreamExecutionTraceToJSON(
       } else {
         MOZ_ASSERT(event.kind == JS::ExecutionTrace::EventKind::LabelLeave ||
                    event.kind == JS::ExecutionTrace::EventKind::FunctionLeave);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_pbe6_can_pop_frame(static_cast<uint64_t>(frameStack.length())) != 0) {
+#else
         if (frameStack.length() > 0) {
+#endif
           frameStack.popBack();
         }
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_pbe6_has_parent_frame(static_cast<uint64_t>(frameStack.length())) != 0) {
+#else
         if (frameStack.length() > 0) {
+#endif
           stack = frameStack[frameStack.length() - 1];
         } else {
           maybeStack =
@@ -1561,7 +1569,13 @@ ProfilerThreadId ProfileBuffer::DoStreamSamplesAndMarkersToJSON(
 #else
             if (label[0] != '\0' && hasDynamicString) {
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+              if (fb_mod_pbe6_is_tmpl_method(
+                      frameFlags,
+                      uint32_t(FrameFlags::STRING_TEMPLATE_METHOD)) != 0) {
+#else
               if (frameFlags & uint32_t(FrameFlags::STRING_TEMPLATE_METHOD)) {
+#endif
                 frameLabel.AppendPrintf("%s.%s", label, dynStrBuf.get());
               } else if (frameFlags &
                          uint32_t(FrameFlags::STRING_TEMPLATE_GETTER)) {
@@ -1840,7 +1854,13 @@ ProfilerThreadId ProfileBuffer::DoStreamSamplesAndMarkersToJSON(
               er.ReadObject<ProfileBufferEntry::Kind>();
 
           // There may be running times before the SameSample.
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_mod_pbe6_is_running_times(
+                  static_cast<int32_t>(kind),
+                  static_cast<int32_t>(ProfileBufferEntry::Kind::RunningTimes)) != 0) {
+#else
           if (kind == ProfileBufferEntry::Kind::RunningTimes) {
+#endif
             er.ReadIntoObject(sample.mRunningTimes);
             continue;
           }
@@ -2735,7 +2755,13 @@ bool ProfileBuffer::DuplicateLastSample(ProfilerThreadId aThreadId,
                 static_cast<ProfileBufferEntry::KindUnderlyingType>(kind) <
                 static_cast<ProfileBufferEntry::KindUnderlyingType>(
                     ProfileBufferEntry::Kind::MODERN_LIMIT));
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_mod_pbe6_is_compact_stack(
+                    static_cast<int32_t>(kind),
+                    static_cast<int32_t>(ProfileBufferEntry::Kind::CompactStack)) != 0) {
+#else
             if (kind == ProfileBufferEntry::Kind::CompactStack) {
+#endif
               // Found our CompactStack, just make a copy of the whole entry.
               er = *it;
               auto bytes = er.RemainingBytes();

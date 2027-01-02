@@ -291,10 +291,22 @@ static uint32_t GetOriginAttributesStripFlags(bool aForceStrip) {
 static void MaybeStripOriginAttributesPattern(OriginAttributesPattern& aPattern,
                                               bool aForceStrip) {
   uint32_t flags = GetOriginAttributesStripFlags(aForceStrip);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_perm9_strip_pb_id(
+          static_cast<uint32_t>(flags),
+          static_cast<uint32_t>(OriginAttributes::STRIP_PRIVATE_BROWSING_ID)) != 0) {
+#else
   if (flags & OriginAttributes::STRIP_PRIVATE_BROWSING_ID) {
+#endif
     aPattern.mPrivateBrowsingId.Reset();
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_perm9_strip_uc_id(
+          static_cast<uint32_t>(flags),
+          static_cast<uint32_t>(OriginAttributes::STRIP_USER_CONTEXT_ID)) != 0) {
+#else
   if (flags & OriginAttributes::STRIP_USER_CONTEXT_ID) {
+#endif
     aPattern.mUserContextId.Reset();
   }
 }
@@ -2373,7 +2385,13 @@ nsresult PermissionManager::AddInternal(
 
       // If the existing type is EXPIRE_POLICY, we need to reject attempts to
       // change the permission.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_perm9_is_policy_expire(
+              static_cast<uint32_t>(entry->GetPermissions()[index].mExpireType),
+              static_cast<uint32_t>(EXPIRE_POLICY)) != 0) {
+#else
       if (entry->GetPermissions()[index].mExpireType == EXPIRE_POLICY) {
+#endif
         NS_WARNING("Attempting to modify EXPIRE_POLICY permission");
         break;
       }
@@ -3746,7 +3764,13 @@ nsresult PermissionManager::GetStripPermsForPrincipal(
     // As of time of writing, this never happens when aSiteScopePermissions
     // is true because there is no common permission between kStripOAPermissions
     // and kSiteScopedPermissions
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_perm9_site_scope_mismatch(
+            aSiteScopePermissions ? 1 : 0,
+            IsSiteScopedPermission(permType) ? 1 : 0) != 0) {
+#else
     if (aSiteScopePermissions != IsSiteScopedPermission(permType)) {
+#endif
       continue;
     }
     int32_t index = GetTypeIndex(permType, false);

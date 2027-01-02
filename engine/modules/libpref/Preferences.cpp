@@ -5001,7 +5001,13 @@ static const char kChannelPref[] = "app.update.channel";
 static Maybe<bool> TelemetryPrefValue() {
   // Leave it unchanged if it's already set.
   // XXX: how could it already be set?
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pref7_not_invalid_type(
+          static_cast<int32_t>(Preferences::GetType(kTelemetryPref)),
+          static_cast<int32_t>(nsIPrefBranch::PREF_INVALID)) != 0) {
+#else
   if (Preferences::GetType(kTelemetryPref) != nsIPrefBranch::PREF_INVALID) {
+#endif
     return Nothing();
   }
 
@@ -6395,7 +6401,11 @@ static nsresult pref_LoadPrefsInDir(nsIFile* aDir) {
 #endif
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pref7_no_pref_files(prefFiles.Count()) != 0) {
+#else
   if (prefFiles.Count() == 0) {
+#endif
     NS_WARNING("No default pref files found.");
     if (NS_SUCCEEDED(rv)) {
       rv = NS_SUCCESS_FILE_DIRECTORY_EMPTY;
@@ -7005,7 +7015,13 @@ nsresult Preferences::SetCString(const char* aPrefName,
   ENSURE_PARENT_PROCESS("SetCString", aPrefName);
   NS_ENSURE_TRUE(InitStaticMembers(), NS_ERROR_NOT_AVAILABLE);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pref7_value_too_long(
+          static_cast<uint64_t>(aValue.Length()),
+          static_cast<uint64_t>(MAX_PREF_LENGTH)) != 0) {
+#else
   if (aValue.Length() > MAX_PREF_LENGTH) {
+#endif
     return NS_ERROR_ILLEGAL_VALUE;
   }
 
