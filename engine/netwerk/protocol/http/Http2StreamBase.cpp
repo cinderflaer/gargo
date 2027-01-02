@@ -309,11 +309,14 @@ uint64_t Http2StreamBase::LocalUnAcked() {
   // reduce unacked by the amount of undelivered data
   // to help assert flow control
   uint64_t undelivered = mSimpleBuffer.Available();
-
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_h2_local_unacked(mLocalUnacked, undelivered);
+#else
   if (undelivered > mLocalUnacked) {
     return 0;
   }
   return mLocalUnacked - undelivered;
+#endif
 }
 
 nsresult Http2StreamBase::BufferInput(uint32_t count, uint32_t* countWritten) {

@@ -5001,6 +5001,11 @@ void HttpBaseChannel::PropagateReferenceIfNeeded(
 
 bool HttpBaseChannel::ShouldRewriteRedirectToGET(
     uint32_t httpStatus, nsHttpRequestHead::ParsedMethodType method) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_should_rewrite_redirect_to_get(
+             httpStatus, method == nsHttpRequestHead::kMethod_Post ? 1u : 0u,
+             method == nsHttpRequestHead::kMethod_Head ? 1u : 0u) == 1;
+#else
   // for 301 and 302, only rewrite POST
   if (httpStatus == 301 || httpStatus == 302) {
     return method == nsHttpRequestHead::kMethod_Post;
@@ -5011,6 +5016,7 @@ bool HttpBaseChannel::ShouldRewriteRedirectToGET(
 
   // otherwise, such as for 307, do not rewrite
   return false;
+#endif
 }
 
 NS_IMETHODIMP

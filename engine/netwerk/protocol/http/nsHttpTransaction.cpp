@@ -136,10 +136,17 @@ void nsHttpTransaction::ResumeReading() {
 }
 
 bool nsHttpTransaction::EligibleForThrottling() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_tx_eligible_for_throttling(
+             mClassOfServiceFlags, nsIClassOfService::Throttleable,
+             nsIClassOfService::DontThrottle | nsIClassOfService::Leader |
+                 nsIClassOfService::Unblocked) == 1;
+#else
   return (mClassOfServiceFlags &
           (nsIClassOfService::Throttleable | nsIClassOfService::DontThrottle |
            nsIClassOfService::Leader | nsIClassOfService::Unblocked)) ==
          nsIClassOfService::Throttleable;
+#endif
 }
 
 void nsHttpTransaction::SetClassOfService(ClassOfService cos) {
@@ -3860,10 +3867,19 @@ bool nsHttpTransaction::IsWebsocketUpgrade() {
   bool result = false;
   if (mRequestHead) {
     nsAutoCString upgradeHeader;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_SUCCEEDED(mRequestHead->GetHeader(nsHttp::Upgrade, upgradeHeader)) &&
+        fb_http_is_websocket_upgrade_hdr(
+            reinterpret_cast<const uint8_t*>(upgradeHeader.BeginReading()),
+            upgradeHeader.Length()) == 1) {
+      result = true;
+    }
+#else
     if (NS_SUCCEEDED(mRequestHead->GetHeader(nsHttp::Upgrade, upgradeHeader)) &&
         upgradeHeader.LowerCaseEqualsLiteral("websocket")) {
       result = true;
     }
+#endif
   }
   mIsWebsocketUpgrade = Some(result);
   return result;

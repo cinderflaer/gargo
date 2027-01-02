@@ -14150,6 +14150,80 @@ uint64_t fb_cookie_check_domain_prefix_strip(
     const uint8_t *src_ptr,
     uint64_t src_len);
 
+/* Wave 55: HPACK, Redirect/Range/ORB/WS, ConnMgr, URL SegmentIs & H2 Flow (Pure Blood) */
+uint8_t fb_http_hpack_extract_byte(
+    uint8_t bits_left,
+    uint8_t prev_byte,
+    uint8_t cur_byte);
+
+int32_t fb_http_has_conn_based_auth(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_http_should_rewrite_redirect_to_get(
+    uint32_t status,
+    uint8_t is_post,
+    uint8_t is_head);
+
+uint64_t fb_http_wt_dgram_remaining_bytes(
+    uint64_t queued_bytes,
+    uint64_t max_bytes);
+
+int32_t fb_http_is_resumable_range(
+    int64_t partial_len,
+    int64_t content_len,
+    uint8_t ignore_missing,
+    uint8_t has_ce,
+    uint8_t has_weak_etag,
+    uint8_t head_resumable,
+    uint8_t custom_cond,
+    uint8_t no_store);
+
+int32_t fb_http_is_weak_etag(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+uint32_t fb_http_max_persist_conns(
+    uint8_t using_http_proxy,
+    uint8_t using_connect,
+    uint32_t max_per_proxy,
+    uint32_t max_per_host);
+
+int32_t fb_http_be_conservative_proxy(
+    uint8_t pref_conservative,
+    uint8_t has_proxy,
+    uint8_t proxy_host_empty);
+
+int32_t fb_http_tx_eligible_for_throttling(
+    uint32_t cos_flags,
+    uint32_t throttleable_bit,
+    uint32_t exclude_mask);
+
+int32_t fb_http_is_websocket_upgrade_hdr(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+uint64_t fb_http_h2_local_unacked(
+    uint64_t local_unacked,
+    uint64_t undelivered);
+
+int32_t fb_http_is_opaque_safelisted_exact(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_url_segment_eq(
+    const uint8_t *a_ptr,
+    uint32_t a_pos,
+    int32_t a_len,
+    const uint8_t *b_ptr,
+    uint32_t b_pos,
+    int32_t b_len,
+    uint8_t ignore_case);
+
+uint16_t fb_net_ws_result_to_close_code(
+    uint8_t succeeded,
+    uint8_t err_kind);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

@@ -30,10 +30,18 @@ static mozilla::LazyLogModule gORBLog("ORB");
 namespace mozilla::net {
 
 static bool IsOpaqueSafeListedMIMEType(const nsACString& aContentType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_is_opaque_safelisted_exact(
+          reinterpret_cast<const uint8_t*>(aContentType.BeginReading()),
+          aContentType.Length()) == 1) {
+    return true;
+  }
+#else
   if (aContentType.EqualsLiteral(TEXT_CSS) ||
       aContentType.EqualsLiteral(IMAGE_SVG_XML)) {
     return true;
   }
+#endif
 
   NS_ConvertUTF8toUTF16 typeString(aContentType);
   return nsContentUtils::IsJavascriptMIMEType(typeString);

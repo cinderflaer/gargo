@@ -928,6 +928,12 @@ bool nsStandardURL::SegmentIs(const URLSegment& seg, const char* val,
     return false;
   }
   size_t vlen = strlen(val);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_url_segment_eq(
+             reinterpret_cast<const uint8_t*>(mSpec.get()), seg.mPos, seg.mLen,
+             reinterpret_cast<const uint8_t*>(val), 0u,
+             static_cast<int32_t>(vlen), ignoreCase ? 1u : 0u) == 1;
+#else
   if (static_cast<uint32_t>(seg.mLen) != vlen) {
     return false;
   }
@@ -935,6 +941,7 @@ bool nsStandardURL::SegmentIs(const URLSegment& seg, const char* val,
     return !nsCRT::strncasecmp(mSpec.get() + seg.mPos, val, vlen);
   }
   return !strncmp(mSpec.get() + seg.mPos, val, vlen);
+#endif
 }
 
 bool nsStandardURL::SegmentIs(const char* spec, const URLSegment& seg,
@@ -947,6 +954,12 @@ bool nsStandardURL::SegmentIs(const char* spec, const URLSegment& seg,
     return false;
   }
   size_t vlen = strlen(val);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_url_segment_eq(
+             reinterpret_cast<const uint8_t*>(spec), seg.mPos, seg.mLen,
+             reinterpret_cast<const uint8_t*>(val), 0u,
+             static_cast<int32_t>(vlen), ignoreCase ? 1u : 0u) == 1;
+#else
   if (static_cast<uint32_t>(seg.mLen) != vlen) {
     return false;
   }
@@ -954,6 +967,7 @@ bool nsStandardURL::SegmentIs(const char* spec, const URLSegment& seg,
     return !nsCRT::strncasecmp(spec + seg.mPos, val, vlen);
   }
   return !strncmp(spec + seg.mPos, val, vlen);
+#endif
 }
 
 bool nsStandardURL::SegmentIs(const URLSegment& seg1, const char* val,
@@ -967,12 +981,19 @@ bool nsStandardURL::SegmentIs(const URLSegment& seg1, const char* val,
   if (!val) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_url_segment_eq(
+             reinterpret_cast<const uint8_t*>(mSpec.get()), seg1.mPos,
+             seg1.mLen, reinterpret_cast<const uint8_t*>(val), seg2.mPos,
+             seg2.mLen, ignoreCase ? 1u : 0u) == 1;
+#else
   if (ignoreCase) {
     return !nsCRT::strncasecmp(mSpec.get() + seg1.mPos, val + seg2.mPos,
                                seg1.mLen);
   }
 
   return !strncmp(mSpec.get() + seg1.mPos, val + seg2.mPos, seg1.mLen);
+#endif
 }
 
 int32_t nsStandardURL::ReplaceSegment(uint32_t pos, uint32_t len,

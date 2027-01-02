@@ -4575,12 +4575,24 @@ bool nsHttpChannel::IsResumable(int64_t partialLen, int64_t contentLength,
 
   nsAutoCString etag;
   (void)mCachedResponseHead->GetHeader(nsHttp::ETag, etag);
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool hasWeakEtag =
+      fb_http_is_weak_etag(reinterpret_cast<const uint8_t*>(etag.BeginReading()),
+                           etag.Length()) == 1;
+  return fb_http_is_resumable_range(
+             partialLen, contentLength, ignoreMissingPartialLen ? 1u : 0u,
+             hasContentEncoding ? 1u : 0u, hasWeakEtag ? 1u : 0u,
+             mCachedResponseHead->IsResumable() ? 1u : 0u,
+             LoadCustomConditionalRequest() ? 1u : 0u,
+             mCachedResponseHead->NoStore() ? 1u : 0u) == 1;
+#else
   bool hasWeakEtag = !etag.IsEmpty() && StringBeginsWith(etag, "W/"_ns);
 
   return (partialLen < contentLength) &&
          (partialLen > 0 || ignoreMissingPartialLen) && !hasContentEncoding &&
          !hasWeakEtag && mCachedResponseHead->IsResumable() &&
          !LoadCustomConditionalRequest() && !mCachedResponseHead->NoStore();
+#endif
 }
 
 nsresult nsHttpChannel::MaybeSetupByteRangeRequest(

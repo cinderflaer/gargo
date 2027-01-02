@@ -33,6 +33,9 @@
 #include "nsHttpHandler.h"
 #include "nsIClassOfService.h"
 #include "nsIDNSByTypeRecord.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsIDNSListener.h"
 #include "nsIDNSRecord.h"
 #include "nsIDNSService.h"
@@ -1224,11 +1227,19 @@ bool nsHttpConnectionMgr::DispatchPendingQ(
 
 uint32_t nsHttpConnectionMgr::MaxPersistConnections(
     ConnectionEntry* ent) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_max_persist_conns(
+      ent->mConnInfo->UsingHttpProxy() ? 1u : 0u,
+      ent->mConnInfo->UsingConnect() ? 1u : 0u,
+      static_cast<uint32_t>(mMaxPersistConnsPerProxy),
+      static_cast<uint32_t>(mMaxPersistConnsPerHost));
+#else
   if (ent->mConnInfo->UsingHttpProxy() && !ent->mConnInfo->UsingConnect()) {
     return static_cast<uint32_t>(mMaxPersistConnsPerProxy);
   }
 
   return static_cast<uint32_t>(mMaxPersistConnsPerHost);
+#endif
 }
 
 void nsHttpConnectionMgr::PreparePendingQForDispatching(
@@ -4110,6 +4121,17 @@ void nsHttpConnectionMgr::OnMsgSpeculativeConnect(int32_t, ARefBase* param) {
 
 bool nsHttpConnectionMgr::BeConservativeIfProxied(nsIProxyInfo* proxy) {
   MOZ_ASSERT(OnSocketThread(), "not on socket thread");
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool hostEmpty = true;
+  if (proxy) {
+    nsAutoCString proxyHost;
+    proxy->GetHost(proxyHost);
+    hostEmpty = proxyHost.IsEmpty();
+  }
+  return fb_http_be_conservative_proxy(mBeConservativeForProxy ? 1u : 0u,
+                                       proxy ? 1u : 0u,
+                                       hostEmpty ? 1u : 0u) == 1;
+#else
   if (mBeConservativeForProxy) {
     // The pref says to be conservative for proxies.
     return true;
@@ -4125,6 +4147,7 @@ bool nsHttpConnectionMgr::BeConservativeIfProxied(nsIProxyInfo* proxy) {
   nsAutoCString proxyHost;
   proxy->GetHost(proxyHost);
   return proxyHost.IsEmpty();
+#endif
 }
 
 // register a connection to receive CanJoinConnection() for particular

@@ -17,6 +17,9 @@
 #include "nsHttp.h"
 #include "nsIOService.h"
 #include "nsIWebTransport.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -177,8 +180,14 @@ static constexpr size_t kMaxQueuedDatagramBytes = 256 * 1024;
 bool Http2WebTransportSessionImpl::GetDatagramQueueCapacity(
     size_t* aRemainingBytes, size_t* aQueuedDatagrams,
     size_t* aMaxQueuedBytes) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aRemainingBytes = static_cast<size_t>(
+      fb_http_wt_dgram_remaining_bytes(mQueuedDatagramBytes,
+                                       kMaxQueuedDatagramBytes));
+#else
   *aRemainingBytes = kMaxQueuedDatagramBytes -
                      std::min(mQueuedDatagramBytes, kMaxQueuedDatagramBytes);
+#endif
   *aQueuedDatagrams = mQueuedDatagrams;
   *aMaxQueuedBytes = kMaxQueuedDatagramBytes;
   return true;

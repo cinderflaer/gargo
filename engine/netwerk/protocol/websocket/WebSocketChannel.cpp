@@ -2038,6 +2038,26 @@ void WebSocketChannel::EnqueueOutgoingMessage(nsDeque<OutboundMessage>& aQueue,
 }
 
 uint16_t WebSocketChannel::ResultToCloseCode(nsresult resultCode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint8_t kind = 0;
+  switch (resultCode) {
+    case NS_ERROR_FILE_TOO_BIG:
+    case NS_ERROR_OUT_OF_MEMORY:
+      kind = 1;
+      break;
+    case NS_ERROR_CANNOT_CONVERT_DATA:
+      kind = 2;
+      break;
+    case NS_ERROR_UNEXPECTED:
+      kind = 3;
+      break;
+    default:
+      kind = 0;
+      break;
+  }
+  return fb_net_ws_result_to_close_code(NS_SUCCEEDED(resultCode) ? 1u : 0u,
+                                        kind);
+#else
   if (NS_SUCCEEDED(resultCode)) return CLOSE_NORMAL;
 
   switch (resultCode) {
@@ -2051,6 +2071,7 @@ uint16_t WebSocketChannel::ResultToCloseCode(nsresult resultCode) {
     default:
       return CLOSE_PROTOCOL_ERROR;
   }
+#endif
 }
 
 void WebSocketChannel::PrimeNewOutgoingMessage() {

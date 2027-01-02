@@ -54,6 +54,7 @@ FINAL_LIBRARY = "xul"
 LOCAL_INCLUDES += [
     "/dom/base",
     "/netwerk/base",
+    "/third_party/fireblood_gecko/include",
 ]
 
 include("/tools/fuzzing/libfuzzer-config.mozbuild")

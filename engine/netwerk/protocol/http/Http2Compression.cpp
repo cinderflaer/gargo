@@ -494,6 +494,11 @@ nsresult Http2Decompressor::DecodeInteger(uint32_t prefixLen, uint32_t& accum) {
 }
 
 static bool HasConnectionBasedAuth(const nsACString& headerValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_has_conn_based_auth(
+             reinterpret_cast<const uint8_t*>(headerValue.BeginReading()),
+             headerValue.Length()) == 1;
+#else
   for (const nsACString& authMethod :
        nsCCharSeparatedTokenizer(headerValue, '\n').ToRange()) {
     if (authMethod.LowerCaseEqualsLiteral("ntlm")) {
@@ -505,6 +510,7 @@ static bool HasConnectionBasedAuth(const nsACString& headerValue) {
   }
 
   return false;
+#endif
 }
 
 nsresult Http2Decompressor::OutputHeader(const nsACString& name,
@@ -739,6 +745,10 @@ uint8_t Http2Decompressor::ExtractByte(uint8_t bitsLeft,
   MOZ_DIAGNOSTIC_ASSERT(mOffset < mDataLen);
   uint8_t rv;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  rv = fb_http_hpack_extract_byte(
+      bitsLeft, bitsLeft ? mData[mOffset - 1] : 0u, mData[mOffset]);
+#else
   if (bitsLeft) {
     // Need to extract bitsLeft bits from the previous byte, and 8 - bitsLeft
     // bits from the current byte
@@ -748,6 +758,7 @@ uint8_t Http2Decompressor::ExtractByte(uint8_t bitsLeft,
   } else {
     rv = mData[mOffset];
   }
+#endif
 
   // We always update these here, under the assumption that all 8 bits we got
   // here will be used. These may be re-adjusted later in the case that we don't
