@@ -2716,7 +2716,13 @@ static Maybe<nsCString> GetSimpleBookmarksQueryParent(
 //    try to input quotes expecting them to do something and get no results
 //    back.
 
-inline bool isQueryWhitespace(char16_t ch) { return ch == ' '; }
+inline bool isQueryWhitespace(char16_t ch) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_places_is_query_ws(static_cast<uint16_t>(ch)) != 0;
+#else
+  return ch == ' ';
+#endif
+}
 
 void ParseSearchTermsFromQuery(const RefPtr<nsNavHistoryQuery>& aQuery,
                                nsTArray<nsString>* aTerms) {

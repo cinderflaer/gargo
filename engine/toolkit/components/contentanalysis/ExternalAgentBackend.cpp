@@ -19,6 +19,10 @@
 #include "nsString.h"
 #include "nsThreadPool.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <sstream>
 
 #ifdef XP_WIN
@@ -430,10 +434,18 @@ ExternalAgentBackend::ExternalAgentBackend()
   MOZ_ALWAYS_SUCCEEDS(
       mThreadPool->SetName(nsAutoCString("ContentAnalysisAgentIO")));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  unsigned long threadLimit = static_cast<unsigned long>(
+      fb_media_ca_thread_limit(
+          static_cast<uint64_t>(
+              StaticPrefs::browser_contentanalysis_max_connections()),
+          static_cast<uint64_t>(kMaxContentAnalysisAgentThreads)));
+#else
   unsigned long threadLimit =
       std::min(static_cast<unsigned long>(
                    StaticPrefs::browser_contentanalysis_max_connections()),
                kMaxContentAnalysisAgentThreads);
+#endif
   MOZ_ALWAYS_SUCCEEDS(mThreadPool->SetThreadLimit(threadLimit));
 
   MOZ_ALWAYS_SUCCEEDS(
@@ -449,10 +461,18 @@ void ExternalAgentBackend::OnMaxConnectionsPrefChanged() {
   if (!mThreadPool) {
     return;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  unsigned long threadLimit = static_cast<unsigned long>(
+      fb_media_ca_thread_limit(
+          static_cast<uint64_t>(
+              StaticPrefs::browser_contentanalysis_max_connections()),
+          static_cast<uint64_t>(kMaxContentAnalysisAgentThreads)));
+#else
   unsigned long threadLimit =
       std::min(static_cast<unsigned long>(
                    StaticPrefs::browser_contentanalysis_max_connections()),
                kMaxContentAnalysisAgentThreads);
+#endif
   MOZ_ALWAYS_SUCCEEDS(mThreadPool->SetThreadLimit(threadLimit));
 }
 

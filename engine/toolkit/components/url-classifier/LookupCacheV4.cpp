@@ -235,8 +235,13 @@ nsresult LookupCacheV4::LoadLegacyFile() {
     return NS_ERROR_FAILURE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t bufferSize = fb_media_uc_buf_size_u32(
+      static_cast<uint32_t>(fileSize), static_cast<uint32_t>(MAX_BUFFER_SIZE));
+#else
   uint32_t bufferSize =
       std::min<uint32_t>(static_cast<uint32_t>(fileSize), MAX_BUFFER_SIZE);
+#endif
 
   // Convert to buffered stream
   nsCOMPtr<nsIInputStream> in;

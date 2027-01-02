@@ -10,6 +10,10 @@
 #include "nsIPropertyBag2.h"
 #include "nsNetUtil.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace dom {
 
@@ -29,7 +33,11 @@ ExternalHelperAppChild::OnDataAvailable(nsIRequest* request,
   if (NS_FAILED(mStatus)) return mStatus;
 
   static uint32_t const kCopyChunkSize = 128 * 1024;
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t toRead = fb_media_uri_copy_chunk(count, kCopyChunkSize);
+#else
   uint32_t toRead = std::min<uint32_t>(count, kCopyChunkSize);
+#endif
 
   nsCString data;
 
@@ -45,7 +53,11 @@ ExternalHelperAppChild::OnDataAvailable(nsIRequest* request,
 
     count -= toRead;
     offset += toRead;
+#ifdef MOZ_FIREBLOOD_GECKO
+    toRead = fb_media_uri_copy_chunk(count, kCopyChunkSize);
+#else
     toRead = std::min<uint32_t>(count, kCopyChunkSize);
+#endif
   }
 
   return NS_OK;

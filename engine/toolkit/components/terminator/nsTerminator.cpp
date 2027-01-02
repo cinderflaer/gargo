@@ -30,6 +30,10 @@
 #include "nsThreadUtils.h"
 #include "nsXULAppAPI.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #if defined(XP_WIN)
 #  include <windows.h>
 #else
@@ -389,7 +393,12 @@ void nsTerminator::StartWatchdog() {
 #endif
 
   // Guarantee that gCrashAfterTicks is non-zero
+#ifdef MOZ_FIREBLOOD_GECKO
+  gCrashAfterTicks =
+      fb_media_term_crash_ticks(crashAfterMS, HEARTBEAT_INTERVAL_MS);
+#else
   gCrashAfterTicks = std::max(1, crashAfterMS / HEARTBEAT_INTERVAL_MS);
+#endif
 
   DebugOnly<PRThread*> watchdogThread =
       CreateSystemThread(RunWatchdog, nullptr);

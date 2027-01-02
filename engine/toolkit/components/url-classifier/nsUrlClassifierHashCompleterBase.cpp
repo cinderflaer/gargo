@@ -17,6 +17,10 @@
 #include "nsUrlClassifierUtils.h"
 #include "prtime.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <algorithm>
 
 using namespace mozilla;
@@ -200,10 +204,16 @@ nsUrlClassifierHashCompleterBase::CompletionV5(
     RefPtr<CacheResultV4> result = new CacheResultV4();
     result->table = aTableName;
     result->prefix = prefix;
+#ifdef MOZ_FIREBLOOD_GECKO
+    result->response.negativeCacheExpirySec = fb_media_uc_neg_cache_expiry(
+        PR_Now() / PR_USEC_PER_SEC, response.mCacheDurationSec,
+        MAXIMUM_NEGATIVE_CACHE_DURATION_SEC);
+#else
     result->response.negativeCacheExpirySec =
         PR_Now() / PR_USEC_PER_SEC +
         std::min<int64_t>(response.mCacheDurationSec,
                           MAXIMUM_NEGATIVE_CACHE_DURATION_SEC);
+#endif
     return ProcessComplete(result);
   }
 

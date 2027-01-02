@@ -248,8 +248,14 @@ ContentAnalysisBackend::ConvertResponseFromProtobuf(
     }
     // The action values increase with severity, so the max is the most severe.
     for (const auto& rule : result.triggered_rules()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      action = static_cast<ContentAnalysisResponse::Action>(
+          fb_media_ca_max_action(static_cast<uint32_t>(action),
+                                 static_cast<uint32_t>(rule.action())));
+#else
       action = static_cast<ContentAnalysisResponse::Action>(std::max(
           static_cast<uint32_t>(action), static_cast<uint32_t>(rule.action())));
+#endif
     }
   }
 

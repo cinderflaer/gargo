@@ -28,6 +28,10 @@
 #include "TelemetryEventData.h"
 #include "TelemetryScalar.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 using mozilla::Maybe;
 using mozilla::StaticAutoPtr;
 using mozilla::StaticMutex;
@@ -390,7 +394,13 @@ bool CanRecordEvent(const StaticMutexAutoLock& lock, const EventKey& eventKey,
   return true;
 }
 
-bool IsExpired(const EventKey& key) { return key.id == kExpiredEventId; }
+bool IsExpired(const EventKey& key) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_tel_is_expired_event(key.id, kExpiredEventId) != 0;
+#else
+  return key.id == kExpiredEventId;
+#endif
+}
 
 EventRecordArray* GetEventRecordsForProcess(const StaticMutexAutoLock& lock,
                                             ProcessID processType) {

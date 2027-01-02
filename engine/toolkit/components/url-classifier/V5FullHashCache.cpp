@@ -100,15 +100,25 @@ void V5FullHashCache::Store(const nsTArray<Prefix>& aQueriedPrefixes,
   }
 
   int64_t nowSec = NowSec();
+#ifdef MOZ_FIREBLOOD_GECKO
+  int64_t expirySec = fb_media_uc_neg_cache_expiry(
+      nowSec, aResponse.mCacheDurationSec, MAXIMUM_NEGATIVE_CACHE_DURATION_SEC);
+#else
   int64_t expirySec =
       nowSec + std::min<int64_t>(aResponse.mCacheDurationSec,
                                  MAXIMUM_NEGATIVE_CACHE_DURATION_SEC);
+#endif
 
   for (const Prefix& prefix : aQueriedPrefixes) {
     CachedFullHashResponse* response =
         mResponses.GetOrInsertNew(prefix.ToUint32());
+#ifdef MOZ_FIREBLOOD_GECKO
+    response->negativeCacheExpirySec =
+        fb_media_uc_max_expiry(response->negativeCacheExpirySec, expirySec);
+#else
     response->negativeCacheExpirySec =
         std::max(response->negativeCacheExpirySec, expirySec);
+#endif
     RemoveExpiredFullHashes(*response, nowSec);
 
     for (const V5FullHash& fullHash : aResponse.mFullHashes) {

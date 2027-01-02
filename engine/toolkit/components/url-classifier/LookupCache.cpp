@@ -574,8 +574,15 @@ nsresult LookupCache::StoreToFile(nsCOMPtr<nsIFile>& aFile) {
   }
 
   nsCOMPtr<nsIOutputStream> out;
+#ifdef MOZ_FIREBLOOD_GECKO
+  rv = NS_NewCrc32OutputStream(
+      getter_AddRefs(out), localOutFile.forget(),
+      fb_media_uc_buf_size_u32(static_cast<uint32_t>(fileSize),
+                               static_cast<uint32_t>(MAX_BUFFER_SIZE)));
+#else
   rv = NS_NewCrc32OutputStream(getter_AddRefs(out), localOutFile.forget(),
                                std::min(fileSize, MAX_BUFFER_SIZE));
+#endif
 
   // Write header
   Header header;
@@ -636,8 +643,13 @@ nsresult LookupCache::LoadFromFile(nsCOMPtr<nsIFile>& aFile) {
     return NS_ERROR_FAILURE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t bufferSize = fb_media_uc_buf_size_u32(
+      static_cast<uint32_t>(fileSize), static_cast<uint32_t>(MAX_BUFFER_SIZE));
+#else
   uint32_t bufferSize =
       std::min<uint32_t>(static_cast<uint32_t>(fileSize), MAX_BUFFER_SIZE);
+#endif
 
   // Convert to buffered stream
   nsCOMPtr<nsIInputStream> in;
@@ -712,8 +724,13 @@ bool LookupCache::MaybeVerifyCRC32() {
   rv = psFile->GetFileSize(&fileSize);
   NS_ENSURE_SUCCESS(rv, false);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t bufferSize = fb_media_uc_buf_size_u32(
+      static_cast<uint32_t>(fileSize), static_cast<uint32_t>(MAX_BUFFER_SIZE));
+#else
   uint32_t bufferSize =
       std::min<uint32_t>(static_cast<uint32_t>(fileSize), MAX_BUFFER_SIZE);
+#endif
 
   nsCOMPtr<nsIInputStream> in;
   rv = NS_NewBufferedInputStream(getter_AddRefs(in), fileIn.forget(),

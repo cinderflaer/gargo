@@ -22182,6 +22182,26 @@ uint8_t fb_xpcom_supp_has_target(uint8_t has_target);
 uint8_t fb_xpcom_supp_should_run_inline(uint8_t on_current);
 uint8_t fb_xpcom_supp_is_main_inline(uint8_t is_main);
 
+/* --- GARGO Media/Toolkit/Docshell Wave 29 (18 O(1) pure helpers) --- */
+uint32_t fb_media_uc_buf_size_u32(uint32_t file_size, uint32_t max_buf);
+int64_t fb_media_uc_neg_cache_expiry(int64_t now_sec, int64_t dur_sec, int64_t max_dur_sec);
+int64_t fb_media_uc_max_expiry(int64_t cur, int64_t next);
+int32_t fb_media_uc_first_prefix_count(int32_t num_prefixes);
+int32_t fb_media_uc_last_prefix_start(int32_t num_prefixes);
+uint64_t fb_media_ca_thread_limit(uint64_t max_conn, uint64_t k_max);
+uint32_t fb_media_ca_max_action(uint32_t cur, uint32_t next);
+double fb_media_ml_nonneg_ms(double ms);
+int32_t fb_media_rfp_clamp_font_vis(int32_t level, int32_t lo, int32_t hi);
+int32_t fb_media_rfp_max_ver(int32_t user_val, int32_t default_val);
+uint8_t fb_media_rfp_clamp_noise_count(uint8_t rnd3);
+int32_t fb_media_term_crash_ticks(int32_t crash_after_ms, int32_t interval_ms);
+int32_t fb_media_cr_dec_point_floor(int32_t point);
+uint32_t fb_media_uri_copy_chunk(uint32_t count, uint32_t chunk_size);
+int32_t fb_media_uri_leaf_remaining(int32_t rem);
+uint64_t fb_media_uri_max_ext_bytes(uint64_t ext_bytes, uint64_t k_files_len);
+int32_t fb_media_places_is_query_ws(uint16_t ch);
+int32_t fb_media_tel_is_expired_event(uint32_t id, uint32_t expired_id);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

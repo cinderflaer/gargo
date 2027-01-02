@@ -12,6 +12,10 @@
 #include "nsPresContext.h"
 #include "nsRFPService.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "mozilla/StaticPrefs_layout.h"
 #include "mozilla/ContentBlockingAllowList.h"
 
@@ -107,8 +111,13 @@ FontVisibility FontVisibilityProvider::ComputeFontVisibility() const {
   }
 
   // Clamp result to the valid range of levels.
+#ifdef MOZ_FIREBLOOD_GECKO
+  level = fb_media_rfp_clamp_font_vis(level, int32_t(FontVisibility::Base),
+                                      int32_t(FontVisibility::User));
+#else
   level = std::clamp(level, int32_t(FontVisibility::Base),
                      int32_t(FontVisibility::User));
+#endif
 
   return FontVisibility(level);
 }

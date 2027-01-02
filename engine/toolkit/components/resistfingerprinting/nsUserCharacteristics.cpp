@@ -11,6 +11,10 @@
 #include "nsIUUIDGenerator.h"
 #include "nsIUserCharacteristicsPageService.h"
 #include "nsReadableUtils.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsServiceManagerUtils.h"
 
 #include "mozilla/Logging.h"
@@ -1333,7 +1337,11 @@ int32_t GetCurrentVersion() {
   auto defaultValue =
       Preferences::GetInt(kCurrentVersionPref, 0, PrefValueKind::Default);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_rfp_max_ver(userValue, defaultValue);
+#else
   return std::max(userValue, defaultValue);
+#endif
 }
 
 }  // anonymous namespace

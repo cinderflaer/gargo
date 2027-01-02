@@ -2719,7 +2719,11 @@ nsresult nsExternalAppHandler::ContinueSave(nsIFile* aNewFileLocation) {
         } else if (fullPathLength.value() > MAX_PATH) {
           int32_t leafNameRemaining =
               (int32_t)leafName.Length() - (fullPathLength.value() - MAX_PATH);
+#ifdef MOZ_FIREBLOOD_GECKO
+          leafName.Truncate(fb_media_uri_leaf_remaining(leafNameRemaining));
+#else
           leafName.Truncate(std::max(leafNameRemaining, 0));
+#endif
         }
 #endif
         leafName.Append(suffix);
@@ -3998,7 +4002,15 @@ void nsExternalHelperAppService::SanitizeFileName(nsAString& aFileName,
   // Convert to UTF-8 and truncate at the byte-length limit. This may leave
   // an incomplete UTF-8 sequence at the end of the string.
   NS_ConvertUTF16toUTF8 truncated(aFileName);
+#ifdef MOZ_FIREBLOOD_GECKO
+  truncated.Truncate(
+      byteLimit -
+      static_cast<size_t>(fb_media_uri_max_ext_bytes(
+          static_cast<uint64_t>(extBytes),
+          static_cast<uint64_t>(kFiles.Length()))));
+#else
   truncated.Truncate(byteLimit - std::max(extBytes, kFiles.Length()));
+#endif
 
   // Convert back to UTF-16, discarding any trailing incomplete character.
   aFileName.Truncate();

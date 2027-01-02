@@ -2042,7 +2042,11 @@ nsresult nsRFPService::RandomizeElements(
       *reinterpret_cast<uint64_t*>(canvasKey.Elements() + 24));
 
   // Ensure at least 20 random changes may occur.
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint8_t numNoises = fb_media_rfp_clamp_noise_count(rnd3);
+#else
   uint8_t numNoises = std::clamp<uint8_t>(rnd3, 20, 255);
+#endif
 
   // (This is for pixel randomization)
   // For canvas 2d randomization, we are always dealing with 4 channels.

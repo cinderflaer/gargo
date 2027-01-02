@@ -60,7 +60,12 @@ static void MarkGeneratorCreate(TimeStamp aStart, double aBackendInitMs,
   PROFILER_MARKER(ML_TEXT_GENERATION_TRACK, ML_SETUP,
                   MarkerTiming::IntervalUntilNowFrom(aStart),
                   MLGeneratorCreateMarker, aBackendInitMs,
-                  std::max(0.0, wallMs - aBackendInitMs), aFeatureId, aDevice);
+#ifdef MOZ_FIREBLOOD_GECKO
+                  fb_media_ml_nonneg_ms(wallMs - aBackendInitMs),
+#else
+                  std::max(0.0, wallMs - aBackendInitMs),
+#endif
+                  aFeatureId, aDevice);
 }
 
 static void MarkFailed(TimeStamp aStart, const nsCString& aPhase,
@@ -209,7 +214,11 @@ static void MarkGeneratorRun(TimeStamp aStart, const GenerateResult& aResult,
       ml::TokensPerSecond(usage.promptTokens(), usage.timings().prefillMs()),
       ml::TokensPerSecond(usage.generatedTokens(), usage.timings().decodeMs()),
       computeMs, aStats.mDeliverMs,
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_ml_nonneg_ms(wallMs - computeMs - aStats.mDeliverMs),
+#else
       std::max(0.0, wallMs - computeMs - aStats.mDeliverMs),
+#endif
       dom::GetEnumString(aResult.reason()), aFeatureId, aDevice);
 }
 

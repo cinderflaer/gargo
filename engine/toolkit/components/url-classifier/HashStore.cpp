@@ -163,13 +163,24 @@ void TableUpdateV4::NewPrefixes(int32_t aSize, const nsACString& aPrefixes) {
 
     // Dump the first/last 10 fixed-length prefixes for debugging.
     LOG(("* The first 10 (maximum) fixed-length prefixes: "));
-    for (int i = 0; i < std::min(10, numOfPrefixes); i++) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int firstPrefixLimit =
+        fb_media_uc_first_prefix_count(numOfPrefixes);
+#else
+    const int firstPrefixLimit = std::min(10, numOfPrefixes);
+#endif
+    for (int i = 0; i < firstPrefixLimit; i++) {
       const uint8_t* c = reinterpret_cast<const uint8_t*>(&p[i]);
       LOG(("%.2X%.2X%.2X%.2X", c[0], c[1], c[2], c[3]));
     }
 
     LOG(("* The last 10 (maximum) fixed-length prefixes: "));
-    for (int i = std::max(0, numOfPrefixes - 10); i < numOfPrefixes; i++) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int lastPrefixStart = fb_media_uc_last_prefix_start(numOfPrefixes);
+#else
+    const int lastPrefixStart = std::max(0, numOfPrefixes - 10);
+#endif
+    for (int i = lastPrefixStart; i < numOfPrefixes; i++) {
       const uint8_t* c = reinterpret_cast<const uint8_t*>(&p[i]);
       LOG(("%.2X%.2X%.2X%.2X", c[0], c[1], c[2], c[3]));
     }
