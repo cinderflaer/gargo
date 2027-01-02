@@ -19,6 +19,10 @@
 #include "nsISupports.h"
 #include "nsString.h"
 #include "nsTArray.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include <type_traits>
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 // It's not worthwhile to reallocate the buffer and memcpy the
 // contents over when the size difference isn't large. With
@@ -966,6 +970,29 @@ void nsTSubstring<T>::StripChar(char_type aChar) {
     AllocFailed(this->mLength);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint64_t fbNewLen = 0;
+    int32_t fbRc = -1;
+    if constexpr (std::is_same_v<T, char>) {
+      fbRc = fb_str_strip_char_inplace(
+          reinterpret_cast<uint8_t*>(this->mData),
+          static_cast<uint64_t>(this->mLength), static_cast<uint8_t>(aChar),
+          &fbNewLen);
+    } else if constexpr (std::is_same_v<T, char16_t>) {
+      fbRc = fb_str_strip_char_inplace_u16(
+          reinterpret_cast<uint16_t*>(this->mData),
+          static_cast<uint64_t>(this->mLength), static_cast<uint16_t>(aChar),
+          &fbNewLen);
+    }
+    if (fbRc == 0 && fbNewLen <= static_cast<uint64_t>(this->mLength)) {
+      this->mData[fbNewLen] = char_type(0);
+      this->mLength = static_cast<size_type>(fbNewLen);
+      return;
+    }
+  }
+#endif
+
   // XXX(darin): this code should defer writing until necessary.
 
   char_type* to = this->mData;
@@ -1509,6 +1536,25 @@ void nsTSubstring<T>::ReplaceChar(char_type aOldChar, char_type aNewChar) {
   if (!this->EnsureMutable()) {
     this->AllocFailed(this->mLength);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    int32_t fbRc = -1;
+    if constexpr (std::is_same_v<T, char>) {
+      fbRc = fb_str_replace_char_inplace(
+          reinterpret_cast<uint8_t*>(this->mData + i),
+          static_cast<uint64_t>(this->mLength - i),
+          static_cast<uint8_t>(aOldChar), static_cast<uint8_t>(aNewChar));
+    } else if constexpr (std::is_same_v<T, char16_t>) {
+      fbRc = fb_str_replace_char_inplace_u16(
+          reinterpret_cast<uint16_t*>(this->mData + i),
+          static_cast<uint64_t>(this->mLength - i),
+          static_cast<uint16_t>(aOldChar), static_cast<uint16_t>(aNewChar));
+    }
+    if (fbRc == 0) {
+      return;
+    }
+  }
+#endif
   for (; i != kNotFound; i = this->FindChar(aOldChar, i + 1)) {
     this->mData[i] = aNewChar;
   }
@@ -1730,6 +1776,29 @@ void nsTSubstring<T>::CompressWhitespace(bool aTrimLeading,
   if (!this->EnsureMutable()) {
     this->AllocFailed(this->mLength);
   }
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint64_t fbNewLen = 0;
+    int32_t fbRc = -1;
+    if constexpr (std::is_same_v<T, char>) {
+      fbRc = fb_str_compress_ws_inplace(
+          reinterpret_cast<uint8_t*>(this->mData),
+          static_cast<uint64_t>(this->mLength), aTrimLeading ? 1 : 0,
+          aTrimTrailing ? 1 : 0, &fbNewLen);
+    } else if constexpr (std::is_same_v<T, char16_t>) {
+      fbRc = fb_str_compress_ws_inplace_u16(
+          reinterpret_cast<uint16_t*>(this->mData),
+          static_cast<uint64_t>(this->mLength), aTrimLeading ? 1 : 0,
+          aTrimTrailing ? 1 : 0, &fbNewLen);
+    }
+    if (fbRc == 0 && fbNewLen <= static_cast<uint64_t>(this->mLength)) {
+      this->mData[fbNewLen] = char_type(0);
+      this->mLength = static_cast<size_type>(fbNewLen);
+      return;
+    }
+  }
+#endif
 
   const ASCIIMaskArray& mask = mozilla::ASCIIMask::MaskWhitespace();
 
