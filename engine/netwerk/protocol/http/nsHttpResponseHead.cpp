@@ -662,6 +662,16 @@ nsresult nsHttpResponseHead::ComputeCurrentAge(uint32_t now,
     dateValue = now;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const bool hasAge = NS_SUCCEEDED(GetAgeValue_locked(&ageValue));
+    *result = fb_http_compute_current_age(now, requestTime, dateValue, 1,
+                                          hasAge ? ageValue : 0,
+                                          hasAge ? 1 : 0);
+    return NS_OK;
+  }
+#endif
+
   // Compute apparent age
   if (now > dateValue) *result = now - dateValue;
 
@@ -1007,6 +1017,18 @@ nsresult nsHttpResponseHead::GetAgeValue_locked(uint32_t* result) const {
   const char* val = mHeaders.PeekHeader(nsHttp::Age);
   if (!val) return NS_ERROR_NOT_AVAILABLE;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint32_t fbAge = 0;
+    if (fb_http_parse_age_value(reinterpret_cast<const uint8_t*>(val),
+                                static_cast<uint64_t>(strlen(val)),
+                                &fbAge) == 0) {
+      *result = fbAge;
+      return NS_OK;
+    }
+  }
+#endif
+
   *result = (uint32_t)atoi(val);
   return NS_OK;
 }
@@ -1094,6 +1116,24 @@ int64_t nsHttpResponseHead::TotalEntitySize() {
   RecursiveMutexAutoLock monitor(mRecursiveMutex);
   const char* contentRange = mHeaders.PeekHeader(nsHttp::Content_Range);
   if (!contentRange) return mContentLength;
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    int64_t fbTotal = 0;
+    const int32_t fbRc = fb_http_content_range_total(
+        reinterpret_cast<const uint8_t*>(contentRange),
+        static_cast<uint64_t>(strlen(contentRange)), &fbTotal);
+    if (fbRc == 0) {
+      return -1;
+    }
+    if (fbRc == 1) {
+      return fbTotal;
+    }
+    if (fbRc == 2) {
+      return UINT64_MAX;
+    }
+  }
+#endif
 
   // Total length is after a slash
   const char* slash = strrchr(contentRange, '/');

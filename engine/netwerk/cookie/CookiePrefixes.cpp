@@ -63,6 +63,25 @@ MOZ_RUNINIT CookiePrefix gCookiePrefixes[] = {
 
 // static
 bool CookiePrefixes::Has(Prefix aPrefix, const nsAString& aString) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbKind = fb_cookie_prefix_kind_u16(
+        reinterpret_cast<const uint16_t*>(aString.BeginReading()),
+        static_cast<uint64_t>(aString.Length()));
+    if (fbKind >= 0) {
+      switch (aPrefix) {
+        case eHostHttp:
+          return fbKind == 1;
+        case eHost:
+          return fbKind == 1 || fbKind == 2;
+        case eHttp:
+          return fbKind == 3;
+        case eSecure:
+          return fbKind == 4;
+      }
+    }
+  }
+#endif
   for (CookiePrefix& prefix : gCookiePrefixes) {
     if (prefix.mPrefix == aPrefix) {
       return StringBeginsWith(aString, prefix.mPrefixString,

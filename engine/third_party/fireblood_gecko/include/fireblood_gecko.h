@@ -10737,6 +10737,52 @@ int32_t fb_str_lower_equals_ascii_cstr_u16(
     const uint8_t *cstr_ptr,
     uint64_t cstr_max);
 
+/* ---------- Wave 40: nsWildCard, CookiePrefixes u16, nsHttpResponseHead Age/ContentRange ---------- */
+
+int32_t fb_str_wildcard_valid(
+    const uint8_t *expr_ptr,
+    uint64_t expr_len);
+
+int32_t fb_str_wildcard_valid_u16(
+    const uint16_t *expr_ptr,
+    uint64_t expr_len);
+
+int32_t fb_str_wildcard_scan_stop(
+    const uint8_t *expr_ptr,
+    uint64_t expr_len,
+    uint8_t stop1,
+    uint8_t stop2,
+    uint64_t *out_pos);
+
+int32_t fb_str_wildcard_scan_stop_u16(
+    const uint16_t *expr_ptr,
+    uint64_t expr_len,
+    uint16_t stop1,
+    uint16_t stop2,
+    uint64_t *out_pos);
+
+int32_t fb_cookie_prefix_kind_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_http_content_range_total(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    int64_t *out_total);
+
+int32_t fb_http_parse_age_value(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_age);
+
+uint32_t fb_http_compute_current_age(
+    uint32_t now_secs,
+    uint32_t request_time,
+    uint32_t date_value,
+    uint8_t has_date,
+    uint32_t age_value,
+    uint8_t has_age);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

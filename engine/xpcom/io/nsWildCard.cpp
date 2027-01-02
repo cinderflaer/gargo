@@ -19,6 +19,10 @@
 #include "nsCRTGlue.h"
 #include "nsCharTraits.h"
 #include "nsXPCOM.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include <type_traits>
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 /* -------------------- ASCII-specific character methods ------------------- */
 
@@ -132,6 +136,28 @@ static int _valid_subexp(const T* aExpr, T aStop1, T aStop2) {
 
 template <class T>
 int NS_WildCardValid_(const T* aExpr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aExpr) {
+    const size_t len = nsCharTraits<T>::length(aExpr);
+    int32_t fbRc = -1;
+    if constexpr (std::is_same_v<T, char>) {
+      fbRc = fb_str_wildcard_valid(reinterpret_cast<const uint8_t*>(aExpr),
+                                   static_cast<uint64_t>(len));
+    } else if constexpr (std::is_same_v<T, char16_t>) {
+      fbRc = fb_str_wildcard_valid_u16(reinterpret_cast<const uint16_t*>(aExpr),
+                                       static_cast<uint64_t>(len));
+    }
+    if (fbRc == 1) {
+      return VALID_SXP;
+    }
+    if (fbRc == 0) {
+      return NON_SXP;
+    }
+    if (fbRc == 2) {
+      return INVALID_SXP;
+    }
+  }
+#endif
   int x = ::_valid_subexp(aExpr, T('\0'), T('\0'));
   return (x < 0 ? x : VALID_SXP);
 }
@@ -161,6 +187,33 @@ static int _shexp_match(const T* aStr, const T* aExpr, bool aCaseInsensitive,
  */
 template <class T>
 static int _scan_and_copy(const T* aExpr, T aStop1, T aStop2, T* aDest) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aExpr) {
+    const size_t len = nsCharTraits<T>::length(aExpr);
+    uint64_t fbPos = 0;
+    int32_t fbRc = -1;
+    if constexpr (std::is_same_v<T, char>) {
+      fbRc = fb_str_wildcard_scan_stop(reinterpret_cast<const uint8_t*>(aExpr),
+                                       static_cast<uint64_t>(len),
+                                       static_cast<uint8_t>(aStop1),
+                                       static_cast<uint8_t>(aStop2), &fbPos);
+    } else if constexpr (std::is_same_v<T, char16_t>) {
+      fbRc = fb_str_wildcard_scan_stop_u16(
+          reinterpret_cast<const uint16_t*>(aExpr), static_cast<uint64_t>(len),
+          static_cast<uint16_t>(aStop1), static_cast<uint16_t>(aStop2), &fbPos);
+    }
+    if (fbRc == 0) {
+      return ABORTED;
+    }
+    if (fbRc == 1 && fbPos < static_cast<uint64_t>(len)) {
+      if (aDest && fbPos > 0) {
+        memcpy(aDest, aExpr, static_cast<size_t>(fbPos) * sizeof(T));
+        aDest[fbPos] = 0;
+      }
+      return static_cast<int>(fbPos);
+    }
+  }
+#endif
   int sx; /* source index */
   T cc;
 
