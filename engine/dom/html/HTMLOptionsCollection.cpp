@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/HTMLOptionsCollection.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/dom/HTMLOptionElement.h"
 #include "mozilla/dom/HTMLOptionsCollectionBinding.h"
 #include "mozilla/dom/HTMLSelectElement.h"
@@ -49,9 +53,18 @@ nsresult HTMLOptionsCollection::GetOptionIndex(Element* aOption,
   int32_t index;
 
   // Make the common case fast
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hoc_is_start_forward(static_cast<int32_t>(aStartIndex),
+                                  aForward ? 1u : 0u)) {
+#else
   if (aStartIndex == 0 && aForward) {
+#endif
     index = mElements.IndexOf(aOption);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_hoc_is_not_found(static_cast<int32_t>(index))) {
+#else
     if (index == -1) {
+#endif
       return NS_ERROR_FAILURE;
     }
 
@@ -63,7 +76,12 @@ nsresult HTMLOptionsCollection::GetOptionIndex(Element* aOption,
   int32_t step = aForward ? 1 : -1;
 
   for (index = aStartIndex; index < high && index > -1; index += step) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_hoc_same_elem(reinterpret_cast<uintptr_t>(mElements[index]),
+                             reinterpret_cast<uintptr_t>(aOption))) {
+#else
     if (mElements[index] == aOption) {
+#endif
       *aIndex = index;
       return NS_OK;
     }
@@ -107,7 +125,12 @@ void HTMLOptionsCollection::IndexedSetter(uint32_t aIndex,
 
   NS_ASSERTION(aIndex <= mElements.Length(), "SetLength lied");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hoc_is_end_index(static_cast<uint64_t>(aIndex),
+                              static_cast<uint64_t>(mElements.Length()))) {
+#else
   if (aIndex == mElements.Length()) {
+#endif
     select->AppendChild(*aOption, aError);
     return;
   }

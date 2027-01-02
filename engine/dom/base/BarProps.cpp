@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/BarProps.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/dom/BarPropBinding.h"
 #include "nsContentUtils.h"
 #include "nsDocShell.h"
@@ -36,7 +40,12 @@ NS_INTERFACE_MAP_BEGIN_CYCLE_COLLECTION(BarProp)
 NS_INTERFACE_MAP_END
 
 void BarProp::SetVisible(bool, CallerType aCallerType, ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_bpr_is_system_caller(static_cast<uint32_t>(aCallerType),
+                                  static_cast<uint32_t>(CallerType::System))) {
+#else
   if (aCallerType == CallerType::System) {
+#endif
     aRv.ThrowNotAllowedError("BarProps are readonly, effectively");
   }
 }
@@ -58,7 +67,12 @@ bool BarProp::GetVisibleByIsPopup() {
 
 bool BarProp::GetVisibleByFlag(uint32_t aChromeFlag, CallerType aCallerType,
                                ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_bpr_not_system_caller(static_cast<uint32_t>(aCallerType),
+                                   static_cast<uint32_t>(CallerType::System))) {
+#else
   if (aCallerType != CallerType::System) {
+#endif
     return GetVisibleByIsPopup();
   }
 
@@ -129,7 +143,12 @@ LocationbarProp::LocationbarProp(nsGlobalWindowInner* aWindow)
 LocationbarProp::~LocationbarProp() = default;
 
 bool LocationbarProp::GetVisible(CallerType aCallerType, ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_bpr_not_system_caller(static_cast<uint32_t>(aCallerType),
+                                   static_cast<uint32_t>(CallerType::System))) {
+#else
   if (aCallerType != CallerType::System) {
+#endif
     return GetVisibleByIsPopup();
   }
   return true;
@@ -171,7 +190,12 @@ ScrollbarsProp::ScrollbarsProp(nsGlobalWindowInner* aWindow)
 ScrollbarsProp::~ScrollbarsProp() = default;
 
 bool ScrollbarsProp::GetVisible(CallerType aCallerType, ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_bpr_not_system_caller(static_cast<uint32_t>(aCallerType),
+                                   static_cast<uint32_t>(CallerType::System))) {
+#else
   if (aCallerType != CallerType::System) {
+#endif
     return BarProp::GetVisibleByIsPopup();
   }
 

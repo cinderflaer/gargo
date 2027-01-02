@@ -4,6 +4,10 @@
 
 #include "nsXULPrototypeDocument.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "jsapi.h"
 #include "jsfriendapi.h"
 #include "mozilla/BasePrincipal.h"
@@ -166,7 +170,12 @@ nsXULPrototypeDocument::Read(nsIObjectInputStream* aStream) {
       break;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_xpd_is_pi_type(static_cast<uint32_t>(type),
+                              static_cast<uint32_t>(nsXULPrototypeNode::eType_PI))) {
+#else
     if ((nsXULPrototypeNode::Type)type == nsXULPrototypeNode::eType_PI) {
+#endif
       RefPtr<nsXULPrototypePI> pi = new nsXULPrototypePI();
 
       rv = pi->Deserialize(aStream, this, mURI, &nodeInfos);
@@ -217,7 +226,13 @@ static void GetNodeInfos(nsXULPrototypeElement* aPrototype,
 
   // Search children
   for (nsXULPrototypeNode* child : aPrototype->mChildren) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_xpd_is_element_type(
+            static_cast<uint32_t>(child->mType),
+            static_cast<uint32_t>(nsXULPrototypeNode::eType_Element))) {
+#else
     if (child->mType == nsXULPrototypeNode::eType_Element) {
+#endif
       GetNodeInfos(static_cast<nsXULPrototypeElement*>(child), aArray);
     }
   }
@@ -425,7 +440,13 @@ void nsXULPrototypeDocument::RebuildPrototypeFromElement(
       protoAttr->mName.SetTo(newNodeInfo);
     }
     protoAttr->mValue.SetTo(*attr.mValue);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_xpd_is_css_decl_attr(
+            static_cast<uint32_t>(protoAttr->mValue.Type()),
+            static_cast<uint32_t>(nsAttrValue::eCSSDeclaration))) {
+#else
     if (protoAttr->mValue.Type() == nsAttrValue::eCSSDeclaration) {
+#endif
       // Ensure declarations get copied-on-write if needed.
       protoAttr->mValue.GetCSSDeclarationValue()->SetImmutable();
     }

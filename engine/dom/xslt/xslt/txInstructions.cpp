@@ -4,6 +4,10 @@
 
 #include "txInstructions.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <utility>
 
 #include "nsError.h"
@@ -191,7 +195,13 @@ nsresult txComment::execute(txExecutionState& aEs) {
   int32_t pos = 0;
   while ((pos = handler->mValue.FindChar('-', (uint32_t)pos)) != kNotFound) {
     ++pos;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_txi_end_or_dash(static_cast<uint32_t>(pos),
+                               static_cast<uint32_t>(length),
+                               static_cast<uint16_t>(handler->mValue.CharAt(pos)))) {
+#else
     if ((uint32_t)pos == length || handler->mValue.CharAt(pos) == '-') {
+#endif
       handler->mValue.Insert(char16_t(' '), pos++);
       ++length;
     }
@@ -519,7 +529,12 @@ nsresult txPushNewContext::execute(txExecutionState& aEs) {
       mSelect->evaluate(aEs.getEvalContext(), getter_AddRefs(exprRes));
   NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_txi_not_nodeset(static_cast<uint32_t>(exprRes->getResultType()),
+                             static_cast<uint32_t>(txAExprResult::NODESET))) {
+#else
   if (exprRes->getResultType() != txAExprResult::NODESET) {
+#endif
     // XXX ErrorReport: nodeset expected
     return NS_ERROR_XSLT_NODESET_EXPECTED;
   }
@@ -695,7 +710,12 @@ nsresult txStartElement::execute(txExecutionState& aEs) {
 
   bool success = true;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_txi_known_ns(static_cast<int32_t>(nsId),
+                          static_cast<int32_t>(kNameSpaceID_Unknown))) {
+#else
   if (nsId != kNameSpaceID_Unknown) {
+#endif
     rv = aEs.mResultHandler->startElement(prefix, Substring(name, lnameStart),
                                           nsId);
   } else {

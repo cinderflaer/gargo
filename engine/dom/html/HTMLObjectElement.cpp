@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/HTMLObjectElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/dom/BindContext.h"
 #include "mozilla/dom/Document.h"
 #include "mozilla/dom/ElementInlines.h"
@@ -160,7 +164,13 @@ bool HTMLObjectElement::IsHTMLFocusable(IsFocusableFlags aFlags,
 
   // This method doesn't call nsGenericHTMLFormControlElement intentionally.
   // TODO: It should probably be changed when bug 597242 will be fixed.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (IsEditingHost() ||
+      fb_dom_hobj_is_doc_type(static_cast<uint32_t>(Type()),
+                              static_cast<uint32_t>(ObjectType::Document))) {
+#else
   if (IsEditingHost() || Type() == ObjectType::Document) {
+#endif
     if (aTabIndex) {
       *aTabIndex = isFocusable ? attrVal->GetIntegerValue() : 0;
     }

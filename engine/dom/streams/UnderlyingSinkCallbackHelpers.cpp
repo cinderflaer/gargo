@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/UnderlyingSinkCallbackHelpers.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "StreamUtils.h"
 #include "mozilla/dom/BufferSourceBinding.h"
 #include "mozilla/dom/BufferSourceBindingFwd.h"
@@ -169,7 +173,14 @@ WritableStreamToOutputAlgorithms::OnOutputStreamReady(
   nsresult rv = mOutput->Write(
       reinterpret_cast<const char*>(mData->Elements() + mWritten),
       mData->Length() - mWritten, &written);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_FAILED(rv) &&
+      fb_dom_usch_not_would_block(
+          static_cast<uint32_t>(rv),
+          static_cast<uint32_t>(NS_BASE_STREAM_WOULD_BLOCK))) {
+#else
   if (NS_FAILED(rv) && rv != NS_BASE_STREAM_WOULD_BLOCK) {
+#endif
     mPromise->MaybeRejectWithAbortError("Error writing to stream"_ns);
     ClearData();
     // XXX should we add mErrored and fail future calls immediately?
@@ -229,12 +240,24 @@ already_AddRefed<Promise> WritableStreamToOutputAlgorithms::WriteCallbackImpl(
     Span<uint8_t> dataSpan = aData;
     nsresult rv = mOutput->Write(mozilla::AsChars(dataSpan).Elements(),
                                  dataSpan.Length(), &written);
-    if (NS_FAILED(rv) && rv != NS_BASE_STREAM_WOULD_BLOCK) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_FAILED(rv) &&
+      fb_dom_usch_not_would_block(
+          static_cast<uint32_t>(rv),
+          static_cast<uint32_t>(NS_BASE_STREAM_WOULD_BLOCK))) {
+#else
+  if (NS_FAILED(rv) && rv != NS_BASE_STREAM_WOULD_BLOCK) {
+#endif
       promise->MaybeRejectWithAbortError("error writing data"_ns);
       return;
     }
     if (NS_SUCCEEDED(rv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_usch_full_write(static_cast<uint64_t>(written),
+                                 static_cast<uint64_t>(dataSpan.Length()))) {
+#else
       if (written == dataSpan.Length()) {
+#endif
         promise->MaybeResolveWithUndefined();
         return;
       }
@@ -249,7 +272,13 @@ already_AddRefed<Promise> WritableStreamToOutputAlgorithms::WriteCallbackImpl(
     mData = std::move(buffer);
   });
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_usch_not_pending(
+          static_cast<uint32_t>(promise->State()),
+          static_cast<uint32_t>(Promise::PromiseState::Pending))) {
+#else
   if (promise->State() != Promise::PromiseState::Pending) {
+#endif
     return promise.forget();
   }
 

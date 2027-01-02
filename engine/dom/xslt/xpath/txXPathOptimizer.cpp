@@ -4,6 +4,10 @@
 
 #include "txXPathOptimizer.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/Assertions.h"
 #include "nsAtom.h"
 #include "nsGkAtoms.h"
@@ -103,7 +107,13 @@ void txXPathOptimizer::optimize(Expr* aInExpr, Expr** aOutExpr) {
 void txXPathOptimizer::optimizeStep(Expr* aInExpr, Expr** aOutExpr) {
   LocationStep* step = static_cast<LocationStep*>(aInExpr);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_txxo_is_attr_axis(
+          static_cast<uint32_t>(step->getAxisIdentifier()),
+          static_cast<uint32_t>(LocationStep::ATTRIBUTE_AXIS))) {
+#else
   if (step->getAxisIdentifier() == LocationStep::ATTRIBUTE_AXIS) {
+#endif
     // Test for @foo type steps.
     txNameTest* nameTest = nullptr;
     if (!step->getSubExprAt(0) &&
@@ -139,7 +149,13 @@ void txXPathOptimizer::optimizePath(Expr* aInExpr, Expr** aOutExpr) {
         subExpr->getType() == Expr::LOCATIONSTEP_EXPR &&
         !subExpr->getSubExprAt(0)) {
       LocationStep* step = static_cast<LocationStep*>(subExpr);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_txxo_is_child_axis(
+              static_cast<uint32_t>(step->getAxisIdentifier()),
+              static_cast<uint32_t>(LocationStep::CHILD_AXIS))) {
+#else
       if (step->getAxisIdentifier() == LocationStep::CHILD_AXIS) {
+#endif
         step->setAxisIdentifier(LocationStep::DESCENDANT_AXIS);
         path->setPathOpAt(i, PathExpr::RELATIVE_OP);
       } else if (step->getAxisIdentifier() == LocationStep::SELF_AXIS) {
@@ -208,7 +224,13 @@ void txXPathOptimizer::optimizeUnion(Expr* aInExpr, Expr** aOutExpr) {
       }
 
       LocationStep* step = static_cast<LocationStep*>(subExpr);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_txxo_axis_mismatch(
+              static_cast<uint32_t>(step->getAxisIdentifier()),
+              static_cast<uint32_t>(axis))) {
+#else
       if (step->getAxisIdentifier() != axis) {
+#endif
         continue;
       }
 

@@ -3,6 +3,10 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "ClientWebGLContext.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "GLContext.h"
 #include "WebGL2Context.h"
 #include "WebGLBuffer.h"
@@ -45,7 +49,12 @@ void WebGL2Context::CopyBufferSubData(GLenum readTarget, GLenum writeTarget,
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wgl2b_same_buf(reinterpret_cast<uintptr_t>(readBuffer.get()),
+                            reinterpret_cast<uintptr_t>(writeBuffer.get()))) {
+#else
   if (readBuffer == writeBuffer) {
+#endif
     const bool separate =
         (readOffset + size <= writeOffset || writeOffset + size <= readOffset);
     if (!separate) {
@@ -60,7 +69,12 @@ void WebGL2Context::CopyBufferSubData(GLenum readTarget, GLenum writeTarget,
   const auto& writeType = writeBuffer->Content();
   MOZ_ASSERT(readType != WebGLBuffer::Kind::Undefined);
   MOZ_ASSERT(writeType != WebGLBuffer::Kind::Undefined);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wgl2b_diff_type(static_cast<uint32_t>(writeType),
+                             static_cast<uint32_t>(readType))) {
+#else
   if (writeType != readType) {
+#endif
     ErrorInvalidOperation(
         "Can't copy %s data to %s data.",
         (readType == WebGLBuffer::Kind::OtherData) ? "other" : "element",
@@ -166,7 +180,15 @@ bool WebGL2Context::GetBufferSubData(GLenum target, uint64_t srcByteOffset,
   bool success = false;
   if (mappedBytes != nullptr) {
     success = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wgl2b_stride_mismatch(
+            static_cast<uint32_t>(numRows),
+            static_cast<uint32_t>(destStride),
+            static_cast<uint32_t>(srcStride),
+            static_cast<uint32_t>(rowDataWidth))) {
+#else
     if (numRows > 0 && (destStride != srcStride || rowDataWidth != srcStride)) {
+#endif
       const uint8_t* srcRow = (const uint8_t*)mappedBytes;
       uint8_t* destRow = dest.begin().get();
       while (numRows > 0) {

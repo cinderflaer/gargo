@@ -4,6 +4,10 @@
 
 #include "WebGLShader.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "GLContext.h"
 #include "GLSLANG/ShaderLang.h"
 #include "WebGLContext.h"
@@ -125,7 +129,14 @@ size_t WebGLShader::CalcNumSamplerUniforms() const {
   size_t accum = 0;
   for (const auto& cur : mCompileResults->mUniforms) {
     const auto& type = cur.type;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wgls_is_sampler_2d_or_cube(
+            static_cast<uint32_t>(type),
+            static_cast<uint32_t>(LOCAL_GL_SAMPLER_2D),
+            static_cast<uint32_t>(LOCAL_GL_SAMPLER_CUBE))) {
+#else
     if (type == LOCAL_GL_SAMPLER_2D || type == LOCAL_GL_SAMPLER_CUBE) {
+#endif
       accum += cur.getArraySizeProduct();
     }
   }
@@ -141,7 +152,11 @@ size_t WebGLShader::CalculateAttributeMaxLocationIndex() const {
   size_t accumulatedLocationSpace = 0;
   for (const auto& attribute : mCompileResults->mAttributes) {
     // don't count inactive attributes, they are not used by the shader
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wgls_is_inactive(attribute.active ? 1u : 0u)) {
+#else
     if (attribute.active == false) {
+#endif
       continue;
     }
 

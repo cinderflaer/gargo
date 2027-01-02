@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/SVGLineElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/dom/SVGLengthBinding.h"
 #include "mozilla/dom/SVGLineElementBinding.h"
 #include "mozilla/gfx/2D.h"
@@ -39,13 +43,22 @@ SVGLineElement::SVGLineElement(
 
 void SVGLineElement::MaybeAdjustForZeroLength(float aX1, float aY1, float& aX2,
                                               float aY2) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_svgl_is_degenerate(aX1, aX2, aY1, aY2)) {
+#else
   if (aX1 == aX2 && aY1 == aY2) {
+#endif
     SVGContentUtils::AutoStrokeOptions strokeOptions;
     SVGContentUtils::GetStrokeOptions(
         &strokeOptions, this, nullptr, nullptr,
         SVGContentUtils::StrokeOptionFlag::IgnoreStrokeDashing);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_svgl_not_butt_cap(static_cast<uint32_t>(strokeOptions.mLineCap),
+                                 static_cast<uint32_t>(CapStyle::BUTT))) {
+#else
     if (strokeOptions.mLineCap != CapStyle::BUTT) {
+#endif
       float tinyLength =
           strokeOptions.mLineWidth / SVG_ZERO_LENGTH_PATH_FIX_FACTOR;
       aX2 += tinyLength;
@@ -139,7 +152,12 @@ Maybe<Rect> SVGLineElement::GetGeometryBounds(
     nonScalingToBounds = nonScalingToUser * aToBoundsSpace;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_svgl_is_round_cap(static_cast<uint32_t>(aStrokeOptions.mLineCap),
+                               static_cast<uint32_t>(CapStyle::ROUND))) {
+#else
   if (aStrokeOptions.mLineCap == CapStyle::ROUND) {
+#endif
     if (!aToBoundsSpace.IsRectilinear() ||
         (aToNonScalingStrokeSpace &&
          !aToNonScalingStrokeSpace->IsRectilinear())) {
@@ -179,8 +197,17 @@ Maybe<Rect> SVGLineElement::GetGeometryBounds(
   Float yDelta;
   Point points[4];
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_svgl_is_butt_cap(static_cast<uint32_t>(aStrokeOptions.mLineCap),
+                              static_cast<uint32_t>(CapStyle::BUTT))) {
+#else
   if (aStrokeOptions.mLineCap == CapStyle::BUTT) {
+#endif
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_svgl_is_zero_len(length)) {
+#else
     if (length == 0.f) {
+#endif
       xDelta = yDelta = 0.f;
     } else {
       Float ratio = aStrokeOptions.mLineWidth / 2.f / length;
@@ -193,7 +220,11 @@ Maybe<Rect> SVGLineElement::GetGeometryBounds(
     points[3] = Point(x2 - xDelta, y2 + yDelta);
   } else {
     MOZ_ASSERT(aStrokeOptions.mLineCap == CapStyle::SQUARE);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_svgl_is_zero_len(length)) {
+#else
     if (length == 0.f) {
+#endif
       xDelta = yDelta = aStrokeOptions.mLineWidth / 2.f;
       points[0] = Point(x1 - xDelta, y1 + yDelta);
       points[1] = Point(x1 - xDelta, y1 - yDelta);

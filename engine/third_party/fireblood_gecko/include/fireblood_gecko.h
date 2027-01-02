@@ -29577,6 +29577,47 @@ uint32_t fb_dom_dam_diff_owner(uint64_t a, uint64_t b);
 uint32_t fb_dom_dam_same_attr(uint64_t a, uint64_t b);
 uint32_t fb_dom_dam_unknown_ns(int32_t ns_id, int32_t unk);
 
+/* GARGO DOM Wave 53 (1,343 -> 1,382): */
+uint32_t fb_dom_wgl2b_same_buf(uint64_t a, uint64_t b);
+uint32_t fb_dom_wgl2b_diff_type(uint32_t a, uint32_t b);
+uint32_t fb_dom_wgl2b_stride_mismatch(uint32_t num_rows, uint32_t dest_s, uint32_t src_s, uint32_t row_w);
+uint32_t fb_dom_wgls_is_sampler_2d_or_cube(uint32_t ty, uint32_t s2d, uint32_t scube);
+uint32_t fb_dom_wgls_is_inactive(uint32_t active);
+uint32_t fb_dom_txi_end_or_dash(uint32_t pos, uint32_t len, uint16_t ch);
+uint32_t fb_dom_txi_not_nodeset(uint32_t ty, uint32_t ns);
+uint32_t fb_dom_txi_known_ns(int32_t ns_id, int32_t unk);
+uint32_t fb_dom_txxo_is_attr_axis(uint32_t ax, uint32_t attr);
+uint32_t fb_dom_txxo_is_child_axis(uint32_t ax, uint32_t ch);
+uint32_t fb_dom_txxo_axis_mismatch(uint32_t a, uint32_t b);
+uint32_t fb_dom_smilc_known_prop(int32_t id, int32_t unk);
+uint32_t fb_dom_smilc_has_ns(int32_t ns_id, int32_t none_ns);
+uint32_t fb_dom_smilc_unknown_prop(int32_t id, int32_t unk);
+uint32_t fb_dom_wet_is_debugger_only(uint32_t b, uint32_t dbg);
+uint32_t fb_dom_wet_is_hybrid(uint32_t b, uint32_t hyb);
+uint32_t fb_dom_usch_not_would_block(uint32_t rv, uint32_t wb);
+uint32_t fb_dom_usch_full_write(uint64_t written, uint64_t len);
+uint32_t fb_dom_usch_not_pending(uint32_t st, uint32_t pend);
+uint32_t fb_dom_vvp_is_visual_event(uint32_t msg, uint32_t sc, uint32_t rz);
+uint32_t fb_dom_vvp_same_scroll_gen(uint64_t a, uint64_t b);
+uint32_t fb_dom_bpr_is_system_caller(uint32_t ct, uint32_t sys_ct);
+uint32_t fb_dom_bpr_not_system_caller(uint32_t ct, uint32_t sys_ct);
+uint32_t fb_dom_xpd_is_pi_type(uint32_t ty, uint32_t pi);
+uint32_t fb_dom_xpd_is_element_type(uint32_t ty, uint32_t el);
+uint32_t fb_dom_xpd_is_css_decl_attr(uint32_t ty, uint32_t css);
+uint32_t fb_dom_hoc_is_start_forward(int32_t start_idx, uint32_t fwd);
+uint32_t fb_dom_hoc_is_not_found(int32_t idx);
+uint32_t fb_dom_hoc_same_elem(uint64_t a, uint64_t b);
+uint32_t fb_dom_hoc_is_end_index(uint64_t idx, uint64_t len);
+uint32_t fb_dom_svgl_is_degenerate(float x1, float x2, float y1, float y2);
+uint32_t fb_dom_svgl_not_butt_cap(uint32_t cap, uint32_t butt);
+uint32_t fb_dom_svgl_is_round_cap(uint32_t cap, uint32_t round);
+uint32_t fb_dom_svgl_is_butt_cap(uint32_t cap, uint32_t butt);
+uint32_t fb_dom_svgl_is_zero_len(float len);
+uint32_t fb_dom_htsec_is_unset_idx(int32_t val);
+uint32_t fb_dom_htsec_is_int_attr(uint32_t ty, uint32_t int_ty);
+uint32_t fb_dom_htcell_same_ptr(uint64_t a, uint64_t b);
+uint32_t fb_dom_hobj_is_doc_type(uint32_t ty, uint32_t doc_ty);
+
 /* GARGO Wave 21 (xpcom/base, xpcom/io, intl/locale): */
 uint8_t fb_xpcom_log_level_byte(int32_t level);
 uint8_t fb_xpcom_log_need_timestamp(uint8_t add_ts, int32_t rotate);

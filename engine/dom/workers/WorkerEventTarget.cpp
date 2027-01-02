@@ -4,6 +4,10 @@
 
 #include "WorkerEventTarget.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "WorkerPrivate.h"
 #include "WorkerRunnable.h"
 #include "mozilla/Logging.h"
@@ -170,7 +174,12 @@ WorkerEventTarget::Dispatch(already_AddRefed<nsIRunnable> aRunnable,
     return NS_ERROR_FAILURE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wet_is_debugger_only(static_cast<uint32_t>(mBehavior),
+                                  static_cast<uint32_t>(Behavior::DebuggerOnly))) {
+#else
   if (mBehavior == Behavior::DebuggerOnly) {
+#endif
     RefPtr<WorkerDebuggerRunnable> r =
         new WrappedDebuggerRunnable(mWorkerPrivate, std::move(runnable));
     LOGV(
@@ -187,7 +196,12 @@ WorkerEventTarget::Dispatch(already_AddRefed<nsIRunnable> aRunnable,
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wet_is_hybrid(static_cast<uint32_t>(mBehavior),
+                           static_cast<uint32_t>(Behavior::Hybrid))) {
+#else
   if (mBehavior == Behavior::Hybrid) {
+#endif
     LOGV(("WorkerEventTarget::Dispatch [%p] Dispatch as normal runnable(%p)",
           this, runnable.get()));
 
@@ -239,7 +253,12 @@ WorkerEventTarget::RegisterShutdownTask(nsITargetShutdownTask* aTask) {
   // The debugger-only target backs the RemoteWorkerDebugger's MessageChannel.
   // Track its shutdown tasks separately so they don't keep the worker
   // ineligible for CC (bug 1944240); they still run on worker shutdown.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wet_is_debugger_only(static_cast<uint32_t>(mBehavior),
+                                  static_cast<uint32_t>(Behavior::DebuggerOnly))) {
+#else
   if (mBehavior == Behavior::DebuggerOnly) {
+#endif
     return mWorkerPrivate->RegisterDebuggerShutdownTask(aTask);
   }
 
@@ -256,7 +275,12 @@ WorkerEventTarget::UnregisterShutdownTask(nsITargetShutdownTask* aTask) {
     return NS_ERROR_UNEXPECTED;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wet_is_debugger_only(static_cast<uint32_t>(mBehavior),
+                                  static_cast<uint32_t>(Behavior::DebuggerOnly))) {
+#else
   if (mBehavior == Behavior::DebuggerOnly) {
+#endif
     return mWorkerPrivate->UnregisterDebuggerShutdownTask(aTask);
   }
 

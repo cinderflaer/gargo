@@ -4,6 +4,10 @@
 
 #include "VisualViewport.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "DocumentInlines.h"
 #include "mozilla/EventDispatcher.h"
 #include "mozilla/PresShell.h"
@@ -73,7 +77,13 @@ void VisualViewport::GetEventTargetParent(EventChainPreVisitor& aVisitor) {
   EventTarget* parentTarget = nullptr;
   // Only our special internal events are allowed to escape the
   // Visual Viewport and be dispatched further up the DOM tree.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_vvp_is_visual_event(static_cast<uint32_t>(msg),
+                                 static_cast<uint32_t>(eMozVisualScroll),
+                                 static_cast<uint32_t>(eMozVisualResize))) {
+#else
   if (msg == eMozVisualScroll || msg == eMozVisualResize) {
+#endif
     if (nsPIDOMWindowInner* win = GetOwnerWindow()) {
       if (Document* doc = win->GetExtantDoc()) {
         parentTarget = doc;
@@ -214,7 +224,12 @@ void VisualViewport::PostScrollEvent(const nsPoint& aPrevVisualOffset,
     return;
   }
   auto* ps = pc->PresShell();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_vvp_same_scroll_gen(static_cast<uint64_t>(mScrollEventGeneration),
+                                 static_cast<uint64_t>(ps->GetScrollEventGeneration()))) {
+#else
   if (mScrollEventGeneration == ps->GetScrollEventGeneration()) {
+#endif
     return;
   }
   RefPtr event =

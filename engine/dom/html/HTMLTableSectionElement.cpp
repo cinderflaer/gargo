@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/HTMLTableSectionElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/MappedDeclarationsBuilder.h"
 #include "mozilla/dom/BindingUtils.h"
 #include "mozilla/dom/HTMLTableSectionElementBinding.h"
@@ -87,7 +91,11 @@ void HTMLTableSectionElement::DeleteRow(int32_t aValue, ErrorResult& aError) {
   HTMLCollection* rows = Rows();
 
   uint32_t refIndex;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_htsec_is_unset_idx(aValue)) {
+#else
   if (aValue == -1) {
+#endif
     refIndex = rows->Length();
     if (refIndex == 0) {
       return;
@@ -143,7 +151,12 @@ void HTMLTableSectionElement::MapAttributesIntoRule(
   // height: value
   if (!aBuilder.PropertyIsSet(eCSSProperty_height)) {
     const nsAttrValue* value = aBuilder.GetAttr(nsGkAtoms::height);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (value && fb_dom_htsec_is_int_attr(static_cast<uint32_t>(value->Type()),
+                                          static_cast<uint32_t>(nsAttrValue::eInteger))) {
+#else
     if (value && value->Type() == nsAttrValue::eInteger) {
+#endif
       aBuilder.SetPixelValue(eCSSProperty_height,
                              (float)value->GetIntegerValue());
     }

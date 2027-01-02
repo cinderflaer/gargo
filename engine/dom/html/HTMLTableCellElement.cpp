@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/HTMLTableCellElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "celldata.h"
 #include "mozilla/MappedDeclarationsBuilder.h"
 #include "mozilla/dom/Document.h"
@@ -74,7 +78,12 @@ int32_t HTMLTableCellElement::CellIndex() const {
 
   uint32_t numCells = cells->Length();
   for (uint32_t i = 0; i < numCells; i++) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_htcell_same_ptr(reinterpret_cast<uintptr_t>(cells->Item(i)),
+                               reinterpret_cast<uintptr_t>(this))) {
+#else
     if (cells->Item(i) == this) {
+#endif
       return i;
     }
   }

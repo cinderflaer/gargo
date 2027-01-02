@@ -4,6 +4,10 @@
 
 #include "SMILCompositor.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "SMILCSSProperty.h"
 #include "mozilla/dom/SVGSVGElement.h"
 #include "nsCSSProps.h"
@@ -134,7 +138,12 @@ std::unique_ptr<SMILAttr> SMILCompositor::CreateSMILAttr(
     const ComputedStyle* aBaseComputedStyle) {
   NonCustomCSSPropertyId propId = GetCSSPropertyToAnimate();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_smilc_known_prop(static_cast<int32_t>(propId),
+                              static_cast<int32_t>(eCSSProperty_UNKNOWN))) {
+#else
   if (propId != eCSSProperty_UNKNOWN) {
+#endif
     return std::make_unique<SMILCSSProperty>(propId, mKey.mElement.get(),
                                              aBaseComputedStyle);
   }
@@ -144,7 +153,12 @@ std::unique_ptr<SMILAttr> SMILCompositor::CreateSMILAttr(
 }
 
 NonCustomCSSPropertyId SMILCompositor::GetCSSPropertyToAnimate() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_smilc_has_ns(static_cast<int32_t>(mKey.mAttributeNamespaceID),
+                          static_cast<int32_t>(kNameSpaceID_None))) {
+#else
   if (mKey.mAttributeNamespaceID != kNameSpaceID_None) {
+#endif
     return eCSSProperty_UNKNOWN;
   }
 
@@ -178,7 +192,13 @@ NonCustomCSSPropertyId SMILCompositor::GetCSSPropertyToAnimate() const {
 }
 
 bool SMILCompositor::MightNeedBaseStyle() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_smilc_unknown_prop(
+          static_cast<int32_t>(GetCSSPropertyToAnimate()),
+          static_cast<int32_t>(eCSSProperty_UNKNOWN))) {
+#else
   if (GetCSSPropertyToAnimate() == eCSSProperty_UNKNOWN) {
+#endif
     return false;
   }
 
