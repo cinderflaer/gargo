@@ -93,11 +93,19 @@ PageloadEventType GetPageloadEventType() {
   if (rand.isSome()) {
     uint64_t result =
         static_cast<uint64_t>(rand.value() % kDomainSamplingInterval);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_plg_res_zero_a(static_cast<int32_t>(result)) != 0) {
+#else
     if (result == 0) {
+#endif
       return PageloadEventType::kDomain;
     }
     result = static_cast<uint64_t>(rand.value() % kNormalSamplingInterval);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_plg_res_zero_b(static_cast<int32_t>(result)) != 0) {
+#else
     if (result == 0) {
+#endif
       return PageloadEventType::kNormal;
     }
   }
@@ -214,7 +222,11 @@ static bool IsActiveClientFromPlaces() {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_plg_history_empty(static_cast<uint64_t>(CountHistoryResults(history, query, options).valueOr(0))) != 0) {
+#else
   if (CountHistoryResults(history, query, options).valueOr(0) == 0) {
+#endif
     return false;
   }
 
@@ -313,7 +325,11 @@ static bool DomainMatchesWildcard(char* cn, const char* hn,
 
   // Check if the wildcard suffix matches the hn suffix.
   // If true, return the wildcard suffix.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_plg_suffix_eq(static_cast<int32_t>(PORT_Strcasecmp(cn_suffix, hn_suffix))) != 0) {
+#else
   if (PORT_Strcasecmp(cn_suffix, hn_suffix) == 0) {
+#endif
     newDomainOut.Assign(cn_suffix);
     return true;
   }
@@ -361,7 +377,11 @@ bool PageloadEventData::MaybeSetPublicRegistrableDomain(nsCOMPtr<nsIURI> aURI,
 
   // Make sure the IP address range of the host is public.
   nsCOMPtr<nsILoadInfo> loadInfo = aChannel->LoadInfo();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_plg_not_public_ip(static_cast<uint32_t>(loadInfo->GetIpAddressSpace()), static_cast<uint32_t>(nsILoadInfo::IPAddressSpace::Public)) != 0) {
+#else
   if (loadInfo->GetIpAddressSpace() != nsILoadInfo::IPAddressSpace::Public) {
+#endif
     return false;
   }
 
@@ -432,7 +452,11 @@ bool PageloadEventData::MaybeSetPublicRegistrableDomain(nsCOMPtr<nsIURI> aURI,
 
   secrv = CERT_FindCertExtension(nssCert.get(), SEC_OID_X509_SUBJECT_ALT_NAME,
                                  &subAltName);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_plg_secrv_err_a(static_cast<int32_t>(secrv), static_cast<int32_t>(SECSuccess)) != 0) {
+#else
   if (secrv != SECSuccess) {
+#endif
     return false;
   }
 
@@ -448,12 +472,20 @@ bool PageloadEventData::MaybeSetPublicRegistrableDomain(nsCOMPtr<nsIURI> aURI,
   CERTGeneralName* current = nameList;
   const char* hn = currentBaseDomain.get();
   do {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_plg_is_dns_name(static_cast<uint32_t>(current->type), static_cast<uint32_t>(certDNSName)) != 0) {
+#else
     if (current->type == certDNSName) {
+#endif
       // EscapeAndQuote will copy and add a null terminator.
       secrv = CERT_RFC1485_EscapeAndQuote(cnBuf, cnBufLen,
                                           (char*)current->name.other.data,
                                           current->name.other.len);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_plg_secrv_err_b(static_cast<int32_t>(secrv), static_cast<int32_t>(SECSuccess)) != 0) {
+#else
       if (secrv != SECSuccess) {
+#endif
         return false;
       }
 

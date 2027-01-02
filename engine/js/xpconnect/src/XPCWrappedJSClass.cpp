@@ -61,7 +61,11 @@ bool AutoScriptEvaluate::StartEvaluating(HandleObject scope) {
 }
 
 AutoScriptEvaluate::~AutoScriptEvaluate() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wjsc3_no_ctx_or_eval(mJSContext ? 1 : 0, mEvaluated ? 1 : 0) != 0) {
+#else
   if (!mJSContext || !mEvaluated) {
+#endif
     return;
   }
   mState->restore();
@@ -104,7 +108,11 @@ class MOZ_STACK_CLASS AutoSavePendingResult {
 // static
 const nsXPTInterfaceInfo* nsXPCWrappedJS::GetInterfaceInfo(REFNSIID aIID) {
   const nsXPTInterfaceInfo* info = nsXPTInterfaceInfo::ByIID(aIID);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wjsc3_no_info_or_builtin_a(info ? 1 : 0, (info && info->IsBuiltinClass()) ? 1 : 0) != 0) {
+#else
   if (!info || info->IsBuiltinClass()) {
+#endif
     return nullptr;
   }
 
@@ -263,7 +271,11 @@ nsresult nsXPCWrappedJS::DelegatedQueryInterface(REFNSIID aIID,
   // it a _lot_.
   if (!aIID.Equals(NS_GET_IID(nsISupports))) {
     const nsXPTInterfaceInfo* info = nsXPTInterfaceInfo::ByIID(aIID);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wjsc3_no_info_or_builtin_b(info ? 1 : 0, (info && info->IsBuiltinClass()) ? 1 : 0) != 0) {
+#else
     if (!info || info->IsBuiltinClass()) {
+#endif
       MOZ_ASSERT(!aIID.Equals(NS_GET_IID(nsISupportsWeakReference)),
                  "Later code for nsISupportsWeakReference is being skipped");
       MOZ_ASSERT(!aIID.Equals(NS_GET_IID(nsISimpleEnumerator)),
@@ -561,7 +573,11 @@ void nsXPCWrappedJS::CleanupOutparams(const nsXPTMethodInfo* info,
     //
     // We skip non-complex 'out' parameters before the call, as they may
     // contain random junk.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wjsc3_trace_param(param.Type().IsComplex() ? 1 : 0, param.IsIn() ? 1 : 0, inOutOnly ? 1 : 0) != 0) {
+#else
     if (param.Type().IsComplex() || param.IsIn() || !inOutOnly) {
+#endif
       uint32_t arrayLen = 0;
       if (!GetArraySizeFromParam(info, param.Type(), nativeParams, &arrayLen)) {
         continue;
@@ -881,7 +897,11 @@ nsXPCWrappedJS::CallMethod(uint16_t methodIndex, const nsXPTMethodInfo* info,
   // setup stack
 
   // if this isn't a function call then we don't need to push extra stuff
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wjsc3_not_accessor(info->IsSetter() ? 1 : 0, info->IsGetter() ? 1 : 0) != 0) {
+#else
   if (!(info->IsSetter() || info->IsGetter())) {
+#endif
     // We get fval before allocating the stack to avoid gc badness that can
     // happen if the GetProperty call leaves our request and the gc runs
     // while the stack we allocate contains garbage.
@@ -937,7 +957,11 @@ nsXPCWrappedJS::CallMethod(uint16_t methodIndex, const nsXPTMethodInfo* info,
     RootedValue val(cx, NullValue());
 
     // Verify that null was not passed for a non-optional 'out' param.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wjsc3_missing_out_ptr(param.IsOut() ? 1 : 0, (param.IsOut() && nativeParams[i].val.p) ? 1 : 0, param.IsOptional() ? 1 : 0) != 0) {
+#else
     if (param.IsOut() && !nativeParams[i].val.p && !param.IsOptional()) {
+#endif
       retval = NS_ERROR_INVALID_ARG;
       goto pre_call_clean_up;
     }
@@ -1042,7 +1066,11 @@ pre_call_clean_up:
   for (i = 0; i < paramCount; i++) {
     const nsXPTParamInfo& param = info->Param(i);
     MOZ_ASSERT(!param.IsShared(), "[shared] implies [noscript]!");
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wjsc3_skip_out_param(param.IsOut() ? 1 : 0, (param.IsOut() && nativeParams[i].val.p) ? 1 : 0) != 0) {
+#else
     if (!param.IsOut() || !nativeParams[i].val.p) {
+#endif
       continue;
     }
 
@@ -1185,7 +1213,11 @@ void nsXPCWrappedJS::DebugDumpInterfaceInfo(const nsXPTInterfaceInfo* aInfo,
     XPC_LOG_OUTDENT();
   }
   XPC_LOG_ALWAYS(("method count = %d", methodCount));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wjsc3_dump_methods(static_cast<int32_t>(depth), static_cast<uint64_t>(methodCount)) != 0) {
+#else
   if (depth && methodCount) {
+#endif
     depth--;
     XPC_LOG_INDENT();
     for (uint16_t i = 0; i < methodCount; i++) {

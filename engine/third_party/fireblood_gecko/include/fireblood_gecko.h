@@ -38692,6 +38692,59 @@ int32_t fb_mod_sbox3_not_found_or_undef(int32_t found, int32_t is_undef);
 int32_t fb_mod_sbox3_fresh_and_same_zone(int32_t fresh, int32_t same);
 int32_t fb_mod_sbox3_opts_not_object(int32_t called, int32_t is_obj);
 
+
+/* Wave 103: +50 zero-alloc O(1) fb_mod_* exports (1801 -> 1851) */
+int32_t fb_mod_plg_res_zero_a(int32_t res);
+int32_t fb_mod_plg_res_zero_b(int32_t res);
+int32_t fb_mod_plg_history_empty(uint64_t count);
+int32_t fb_mod_plg_suffix_eq(int32_t cmp);
+int32_t fb_mod_plg_not_public_ip(uint32_t space, uint32_t pub_space);
+int32_t fb_mod_plg_secrv_err_a(int32_t secrv, int32_t ok_val);
+int32_t fb_mod_plg_is_dns_name(uint32_t cur_type, uint32_t dns_type);
+int32_t fb_mod_plg_secrv_err_b(int32_t secrv, int32_t ok_val);
+int32_t fb_mod_wjsc3_no_ctx_or_eval(int32_t has_ctx, int32_t is_eval);
+int32_t fb_mod_wjsc3_no_info_or_builtin_a(int32_t has_info, int32_t is_builtin);
+int32_t fb_mod_wjsc3_no_info_or_builtin_b(int32_t has_info, int32_t is_builtin);
+int32_t fb_mod_wjsc3_trace_param(int32_t is_complex, int32_t is_in, int32_t in_out_only);
+int32_t fb_mod_wjsc3_not_accessor(int32_t is_setter, int32_t is_getter);
+int32_t fb_mod_wjsc3_missing_out_ptr(int32_t is_out, int32_t has_ptr, int32_t is_opt);
+int32_t fb_mod_wjsc3_skip_out_param(int32_t is_out, int32_t has_ptr);
+int32_t fb_mod_wjsc3_dump_methods(int32_t depth, uint64_t count);
+int32_t fb_mod_jsrt_about_allow_script(int32_t succeeded, uint32_t flags, uint32_t mask);
+int32_t fb_mod_jsrt_not_sandbox_proto(int32_t has_proto, int32_t is_sb_proto);
+int32_t fb_mod_jsrt_gray_or_all_traces(int32_t is_gray, int32_t want_all);
+int32_t fb_mod_jsrt_anon_non_system(int32_t anon_id, int32_t is_sys);
+int32_t fb_mod_jsrt_loc_ne_name(int32_t loc_empty, int32_t loc_eq);
+int32_t fb_mod_jsrt_name_overflow(uint64_t name_len, uint64_t bufsize);
+int32_t fb_mod_jsrt_dump_wrapped_js(int32_t depth, int64_t count);
+int32_t fb_mod_sub_should_store_cache(int32_t has_script, int32_t startup, int32_t preload);
+int32_t fb_mod_sub_len_gt_i32_max(int64_t len, int64_t max_val);
+int32_t fb_mod_sub_len_neg(int64_t len);
+int32_t fb_mod_sub_allow_unsafe_load(int32_t allow_arg, int32_t pref_val);
+int32_t fb_mod_sub_is_file_or_jar(int32_t is_file, int32_t is_jar);
+int32_t fb_mod_sub_no_target_or_scope(int32_t has_target, int32_t has_scope);
+int32_t fb_mod_sub_non_sys_content_prin(int32_t is_sys, int32_t is_content);
+int32_t fb_mod_isc3_sel_collapsed(int32_t has_sel_and_range, int32_t is_collapsed);
+int32_t fb_mod_isc3_missing_nodes(int32_t has_start, int32_t has_end);
+int32_t fb_mod_isc3_is_text_control(int32_t has_node, int32_t is_tc);
+int32_t fb_mod_isc3_editor_gone(int32_t has_ed, int32_t destroyed);
+int32_t fb_mod_isc3_tok_mismatch_a(uint64_t tok, uint64_t cur_tok);
+int32_t fb_mod_isc3_tok_mismatch_b(uint64_t tok, uint64_t cur_tok);
+int32_t fb_mod_mconn_encrypted_check(uint32_t status, uint32_t enc_val, int32_t read_only, int32_t exists);
+int32_t fb_mod_mconn_is_slow_sql(double dur_ms, double thresh_ms);
+int32_t fb_mod_mconn_sync_disallowed(int32_t is_main, int32_t sync_ok);
+int32_t fb_mod_ssm4_check_sandboxed(int32_t ignore_sb, int32_t loading_sb);
+int32_t fb_mod_ssm4_fail_or_inherits(int32_t failed, int32_t inherits);
+int32_t fb_mod_ssm4_ok_and_accessible(int32_t succeeded, int32_t accessible);
+int32_t fb_mod_ssm4_empty_spec(int32_t src_empty, int32_t dst_empty);
+int32_t fb_mod_ssm4_is_bad_uri(uint32_t rv, uint32_t bad_uri);
+int32_t fb_mod_iou6_ok_and_dest_dir(int32_t succeeded, int32_t dest_dir);
+int32_t fb_mod_iou6_ignore_absent_a(int32_t ignore, int32_t not_found);
+int32_t fb_mod_iou6_ignore_absent_b(int32_t ignore, int32_t not_found);
+int32_t fb_mod_iou6_ignore_absent_c(int32_t ignore, int32_t not_found);
+int32_t fb_mod_iou6_has_utf8_bom(uint64_t len, int32_t is_bom);
+int32_t fb_mod_iou6_range_overflow(int64_t range_end, int64_t size);
+
 #ifdef __cplusplus
 }
 #endif

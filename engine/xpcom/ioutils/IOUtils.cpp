@@ -1898,7 +1898,11 @@ Result<Ok, IOUtils::IOError> IOUtils::CopyOrMoveSync(CopyOrMoveFn aMethod,
   bool destExists = true;
 
   nsresult rv = aDest->IsDirectory(&destIsDir);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_iou6_ok_and_dest_dir(NS_SUCCEEDED(rv) ? 1 : 0, destIsDir ? 1 : 0) != 0) {
+#else
   if (NS_SUCCEEDED(rv) && destIsDir) {
+#endif
     rv = (aSource->*aMethod)(aDest, u""_ns);
     if (NS_FAILED(rv)) {
       return Err(IOError(rv, "Could not %s `%s' to `%s'", aMethodName,
@@ -1995,7 +1999,11 @@ Result<Ok, IOUtils::IOError> IOUtils::RemoveSync(nsIFile* aFile,
   (void)aRetryReadonly;
 
   nsresult rv = aFile->Remove(aRecursive);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_iou6_ignore_absent_a(aIgnoreAbsent ? 1 : 0, (aIgnoreAbsent && IsFileNotFound(rv)) ? 1 : 0) != 0) {
+#else
   if (aIgnoreAbsent && IsFileNotFound(rv)) {
+#endif
     return Ok();
   }
   if (NS_FAILED(rv)) {
@@ -2235,7 +2243,11 @@ Result<bool, IOUtils::IOError> IOUtils::HasChildrenSync(nsIFile* aFile,
 
   nsCOMPtr<nsIDirectoryEnumerator> iter;
   nsresult rv = aFile->GetDirectoryEntries(getter_AddRefs(iter));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_iou6_ignore_absent_b(aIgnoreAbsent ? 1 : 0, (aIgnoreAbsent && IsFileNotFound(rv)) ? 1 : 0) != 0) {
+#else
   if (aIgnoreAbsent && IsFileNotFound(rv)) {
+#endif
     return false;
   }
   if (NS_FAILED(rv)) {
@@ -2270,7 +2282,11 @@ Result<nsTArray<nsString>, IOUtils::IOError> IOUtils::GetChildrenSync(
   nsTArray<nsString> children;
   nsCOMPtr<nsIDirectoryEnumerator> iter;
   nsresult rv = aFile->GetDirectoryEntries(getter_AddRefs(iter));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_iou6_ignore_absent_c(aIgnoreAbsent ? 1 : 0, (aIgnoreAbsent && IsFileNotFound(rv)) ? 1 : 0) != 0) {
+#else
   if (aIgnoreAbsent && IsFileNotFound(rv)) {
+#endif
     return children;
   }
   if (NS_FAILED(rv)) {
@@ -3473,7 +3489,11 @@ JSString* IOUtils::JsBuffer::IntoString(JSContext* aCx, JsBuffer aBuffer) {
   size_t length = aBuffer.mLength;
 
   // Strip off a leading UTF-8 byte order marker (BOM) if found.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_iou6_has_utf8_bom(static_cast<uint64_t>(length), (length >= 3 && Substring(ptr, 3) == "\xEF\xBB\xBF"_ns) ? 1 : 0) != 0) {
+#else
   if (length >= 3 && Substring(ptr, 3) == "\xEF\xBB\xBF"_ns) {
+#endif
     ptr += 3;
     length -= 3;
   }
@@ -3575,7 +3595,11 @@ void SyncReadFile::ReadBytesInto(const Uint8Array& aDestArray,
       return aRv.ThrowOperationError("Requested range overflows i64");
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_iou6_range_overflow(static_cast<int64_t>(rangeEnd.value()), static_cast<int64_t>(mSize)) != 0) {
+#else
     if (rangeEnd.value() > mSize) {
+#endif
       return aRv.ThrowOperationError(
           "Requested range overflows SyncReadFile size");
     }

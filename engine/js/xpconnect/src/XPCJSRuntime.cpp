@@ -467,7 +467,11 @@ static bool PrincipalImmuneToScriptPolicy(nsIPrincipal* aPrincipal) {
   if (aPrincipal->SchemeIs("about")) {
     uint32_t flags;
     nsresult rv = aPrincipal->GetAboutModuleFlags(&flags);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_jsrt_about_allow_script(NS_SUCCEEDED(rv) ? 1 : 0, static_cast<uint32_t>(flags), static_cast<uint32_t>(nsIAboutModule::ALLOW_SCRIPT)) != 0) {
+#else
     if (NS_SUCCEEDED(rv) && (flags & nsIAboutModule::ALLOW_SCRIPT)) {
+#endif
       return true;
     }
   }
@@ -688,7 +692,11 @@ JSObject* SandboxPrototypeOrNull(JSContext* aCx, JSObject* aObj) {
 
   // Sandbox can't be a Proxy so it must have a static prototype.
   JSObject* proto = GetStaticPrototype(aObj);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jsrt_not_sandbox_proto(proto ? 1 : 0, (proto && IsSandboxPrototypeProxy(proto)) ? 1 : 0) != 0) {
+#else
   if (!proto || !IsSandboxPrototypeProxy(proto)) {
+#endif
     return nullptr;
   }
 
@@ -822,7 +830,11 @@ void XPCJSRuntime::TraverseAdditionalNativeRoots(
     auto& map = RemoteProxyMapForScope(scope);
     for (auto iter = map.iter(); !iter.done(); iter.next()) {
       JSObject* proxy = iter.get().value().unbarrieredGet();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_jsrt_gray_or_all_traces(JS::ObjectIsMarkedGray(proxy) ? 1 : 0, (!JS::ObjectIsMarkedGray(proxy) && cb.WantAllTraces()) ? 1 : 0) != 0) {
+#else
       if (JS::ObjectIsMarkedGray(proxy) || cb.WantAllTraces()) {
+#endif
         cb.NoteJSRoot(proxy);
       }
     }
@@ -1231,7 +1243,11 @@ XPCJSRuntime::~XPCJSRuntime() {
 // be anonymized.
 static void GetRealmName(JS::Realm* realm, nsCString& name, int* anonymizeID,
                          bool replaceSlashes) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jsrt_anon_non_system((*anonymizeID) ? 1 : 0, (*anonymizeID && js::IsSystemRealm(realm)) ? 1 : 0) != 0) {
+#else
   if (*anonymizeID && !js::IsSystemRealm(realm)) {
+#endif
     name.AppendPrintf("<anonymized-%d>", *anonymizeID);
     *anonymizeID += 1;
   } else if (JSPrincipals* principals = JS::GetRealmPrincipals(realm)) {
@@ -1247,7 +1263,11 @@ static void GetRealmName(JS::Realm* realm, nsCString& name, int* anonymizeID,
     RealmPrivate* realmPrivate = RealmPrivate::Get(realm);
     if (realmPrivate) {
       const nsACString& location = realmPrivate->GetLocation();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_jsrt_loc_ne_name(location.IsEmpty() ? 1 : 0, (!location.IsEmpty() && location.Equals(name)) ? 1 : 0) != 0) {
+#else
       if (!location.IsEmpty() && !location.Equals(name)) {
+#endif
         name.AppendLiteral(", ");
         name.Append(location);
       }
@@ -3301,7 +3321,11 @@ static void GetRealmNameCallback(JSContext* cx, Realm* realm, char* buf,
   // we don't need to anonymize realm names.
   int anonymizeID = 0;
   GetRealmName(realm, name, &anonymizeID, /* replaceSlashes = */ false);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jsrt_name_overflow(static_cast<uint64_t>(name.Length()), static_cast<uint64_t>(bufsize)) != 0) {
+#else
   if (name.Length() >= bufsize) {
+#endif
     name.Truncate(bufsize - 1);
   }
   memcpy(buf, name.get(), name.Length() + 1);
@@ -3745,7 +3769,11 @@ void XPCJSRuntime::DebugDump(int16_t depth) {
   // iterate wrappers...
   XPC_LOG_ALWAYS(("mWrappedJSMap @ %p with %d wrappers(s)", mWrappedJSMap.get(),
                   mWrappedJSMap->Count()));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jsrt_dump_wrapped_js(static_cast<int32_t>(depth), static_cast<int64_t>(mWrappedJSMap->Count())) != 0) {
+#else
   if (depth && mWrappedJSMap->Count()) {
+#endif
     XPC_LOG_INDENT();
     mWrappedJSMap->Dump(depth);
     XPC_LOG_OUTDENT();

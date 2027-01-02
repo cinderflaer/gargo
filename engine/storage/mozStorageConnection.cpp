@@ -1313,7 +1313,11 @@ nsresult Connection::initialize(nsIFile* aDatabaseFile) {
     // A read-only open of a database that does not exist has nothing to
     // decrypt and cannot mint a key; fall through to the base open, which
     // fails with the natural file error rather than a key-lookup failure.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_mconn_encrypted_check(static_cast<uint32_t>(encStatus), static_cast<uint32_t>(EncryptionStatus::Encrypted), readOnly ? 1 : 0, exists ? 1 : 0) != 0) {
+#else
     if (encStatus == EncryptionStatus::Encrypted && !(readOnly && !exists)) {
+#endif
       if (!EnsureNSSInitializedChromeOrContent()) {
         return NS_ERROR_FAILURE;
       }
@@ -2147,7 +2151,11 @@ int Connection::stepStatement(sqlite3* aNativeConnection,
   const uint32_t threshold = NS_IsMainThread()
                                  ? Service::kSlowSQLThresholdForMainThread
                                  : Service::kSlowSQLThresholdForHelperThreads;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_mconn_is_slow_sql(duration.ToMilliseconds(), static_cast<double>(threshold)) != 0) {
+#else
   if (duration.ToMilliseconds() >= threshold) {
+#endif
     mStorageService->RecordSlowStatement(aStatement, duration,
                                          mTelemetryFilename);
   }
@@ -3608,7 +3616,11 @@ Connection::LoadExtension(const nsACString& aExtensionName,
         }
       });
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_mconn_sync_disallowed(NS_IsMainThread() ? 1 : 0, (NS_IsMainThread() && operationSupported(Connection::SYNCHRONOUS)) ? 1 : 0) != 0) {
+#else
   if (NS_IsMainThread() && !operationSupported(Connection::SYNCHRONOUS)) {
+#endif
     // This is a main-thread call to an async-only connection, thus we should
     // load the library in the helper thread.
     nsIEventTarget* helperThread = getAsyncExecutionTarget();

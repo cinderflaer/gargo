@@ -191,7 +191,11 @@ static bool EvalStencil(JSContext* cx, HandleObject targetObj,
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sub_should_store_cache(script ? 1 : 0, storeIntoStartupCache ? 1 : 0, storeIntoPreloadCache ? 1 : 0) != 0) {
+#else
   if (script && (storeIntoStartupCache || storeIntoPreloadCache)) {
+#endif
     nsAutoCString cachePath;
     scache::ResourceType resourceType;
     SubscriptCachePath(cx, uri, targetObj, cachePath, &resourceType);
@@ -247,7 +251,11 @@ bool mozJSSubScriptLoader::ReadStencil(
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sub_len_gt_i32_max(static_cast<int64_t>(len), static_cast<int64_t>(INT32_MAX)) != 0) {
+#else
   if (len > INT32_MAX) {
+#endif
     ReportError(cx, LOAD_ERROR_CONTENTTOOBIG, uri);
     return false;
   }
@@ -256,7 +264,11 @@ bool mozJSSubScriptLoader::ReadStencil(
   rv = NS_ReadInputStreamToString(instream, buf, len);
   NS_ENSURE_SUCCESS(rv, false);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sub_len_neg(static_cast<int64_t>(len)) != 0) {
+#else
   if (len < 0) {
+#endif
     len = buf.Length();
   }
 
@@ -327,9 +339,17 @@ static bool CheckAllowedURI(JSContext* aCx, bool aAllowUnsafe, nsIURI* aURI) {
     return true;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sub_allow_unsafe_load(aAllowUnsafe ? 1 : 0, (!aAllowUnsafe && StaticPrefs::security_allow_unsafe_subscript_loads()) ? 1 : 0) != 0) {
+#else
   if (aAllowUnsafe || StaticPrefs::security_allow_unsafe_subscript_loads()) {
+#endif
     // TODO(Bug 2091786) Tighten or remove the file: and jar: exceptions.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_sub_is_file_or_jar(aURI->SchemeIs("file") ? 1 : 0, (!aURI->SchemeIs("file") && aURI->SchemeIs("jar")) ? 1 : 0) != 0) {
+#else
     if (aURI->SchemeIs("file") || aURI->SchemeIs("jar")) {
+#endif
       return true;
     }
 
@@ -359,7 +379,11 @@ nsresult mozJSSubScriptLoader::DoLoadSubScriptWithOptions(
   }
 
   targetObj = JS_FindCompilationScope(cx, targetObj);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sub_no_target_or_scope(targetObj ? 1 : 0, loadScope ? 1 : 0) != 0) {
+#else
   if (!targetObj || !loadScope) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -429,7 +453,11 @@ nsresult mozJSSubScriptLoader::DoLoadSubScriptWithOptions(
   bool useCompilationScope = false;
   auto* principal = BasePrincipal::Cast(GetObjectPrincipal(targetObj));
   bool isSystem = principal->Is<SystemPrincipal>();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sub_non_sys_content_prin(isSystem ? 1 : 0, (!isSystem && principal->Is<ContentPrincipal>()) ? 1 : 0) != 0) {
+#else
   if (!isSystem && principal->Is<ContentPrincipal>()) {
+#endif
     nsAutoCString scheme;
     principal->GetScheme(scheme);
 

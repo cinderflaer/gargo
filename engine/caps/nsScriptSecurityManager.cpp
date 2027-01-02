@@ -270,7 +270,11 @@ nsresult nsScriptSecurityManager::GetChannelResultPrincipal(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ssm4_check_sandboxed(aIgnoreSandboxing ? 1 : 0, (!aIgnoreSandboxing && loadInfo->GetLoadingSandboxed()) ? 1 : 0) != 0) {
+#else
   if (!aIgnoreSandboxing && loadInfo->GetLoadingSandboxed()) {
+#endif
     // Determine the unsandboxed result principal to use as this null
     // principal's precursor. Ignore errors here, as the precursor isn't
     // required.
@@ -377,7 +381,11 @@ nsScriptSecurityManager::GetChannelURIPrincipal(nsIChannel* aChannel,
   rv = NS_URIChainHasFlags(uri,
                            nsIProtocolHandler::URI_INHERITS_SECURITY_CONTEXT,
                            &inheritsPrincipal);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ssm4_fail_or_inherits(NS_FAILED(rv) ? 1 : 0, inheritsPrincipal ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || inheritsPrincipal) {
+#endif
     // Find a precursor principal to credit for the load. This won't impact
     // security checks, but makes tracking the source of related loads easier.
     nsCOMPtr<nsIPrincipal> precursorPrincipal =
@@ -1080,7 +1088,11 @@ nsresult nsScriptSecurityManager::CheckLoadURIFlags(
     bool isAccessible = false;
     rv = ExtensionPolicyService::GetSingleton().SourceMayLoadExtensionURI(
         aSourceURI, aTargetURI, aFromPrivateWindow, &isAccessible);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ssm4_ok_and_accessible(NS_SUCCEEDED(rv) ? 1 : 0, isAccessible ? 1 : 0) != 0) {
+#else
     if (NS_SUCCEEDED(rv) && isAccessible) {
+#endif
       return NS_OK;
     }
     if (reportErrors) {
@@ -1255,7 +1267,11 @@ nsresult nsScriptSecurityManager::ReportError(const nsACString& aL10nId,
                                               const nsACString& aTargetSpec,
                                               bool aFromPrivateWindow,
                                               uint64_t aInnerWindowID) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ssm4_empty_spec(aSourceSpec.IsEmpty() ? 1 : 0, aTargetSpec.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (aSourceSpec.IsEmpty() || aTargetSpec.IsEmpty()) {
+#endif
     return NS_OK;
   }
 
@@ -1358,7 +1374,11 @@ nsScriptSecurityManager::CheckLoadURIStrWithPrincipal(
     NS_ENSURE_SUCCESS(rv, rv);
 
     rv = CheckLoadURIWithPrincipal(aPrincipal, target, aFlags, 0);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ssm4_is_bad_uri(static_cast<uint32_t>(rv), static_cast<uint32_t>(NS_ERROR_DOM_BAD_URI)) != 0) {
+#else
     if (rv == NS_ERROR_DOM_BAD_URI) {
+#endif
       // Don't warn because NS_ERROR_DOM_BAD_URI is one of the expected
       // return values.
       return rv;

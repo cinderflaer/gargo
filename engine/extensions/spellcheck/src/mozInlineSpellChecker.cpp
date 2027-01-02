@@ -365,7 +365,11 @@ nsresult mozInlineSpellStatus::FinishInitOnEvent(
     MOZ_ASSERT(!mAnchorRange);
     if (Document* doc = GetDocument()) {
       Selection* selection = doc->GetSelection(IgnoreErrors());
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_isc3_sel_collapsed((selection && selection->RangeCount()) ? 1 : 0, (selection && selection->RangeCount() && selection->IsCollapsed()) ? 1 : 0) != 0) {
+#else
       if (selection && selection->RangeCount() && selection->IsCollapsed()) {
+#endif
         mAnchorRange = selection->GetRangeAt(0);
         mSpellChecker->mNeedsCheckAfterNavigation = true;
         mSpellChecker->SaveCurrentSelectionPosition();
@@ -1184,7 +1188,11 @@ nsresult mozInlineSpellChecker::MakeSpellCheckRange(nsINode* aStartNode,
   RefPtr<dom::Range> range = dom::Range::Create(doc);
 
   // possibly use full range of the editor
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_isc3_missing_nodes(aStartNode ? 1 : 0, aEndNode ? 1 : 0) != 0) {
+#else
   if (!aStartNode || !aEndNode) {
+#endif
     Element* domRootElement = mEditorBase->GetRoot();
     if (NS_WARN_IF(!domRootElement)) {
       return NS_ERROR_FAILURE;
@@ -1298,7 +1306,11 @@ bool mozInlineSpellChecker::ShouldSpellCheckNode(EditorBase* aEditorBase,
     if (content->IsInNativeAnonymousSubtree()) {
       nsIContent* node =
           content->GetClosestNativeAnonymousSubtreeRootParentOrHost();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_isc3_is_text_control(node ? 1 : 0, (node && node->IsTextControlElement()) ? 1 : 0) != 0) {
+#else
       if (node && node->IsTextControlElement()) {
+#endif
         return true;
       }
     }
@@ -1543,7 +1555,11 @@ nsresult mozInlineSpellChecker::SpellCheckerSlice::Execute() {
   // get the editor for ShouldSpellCheckNode, this may fail in reasonable
   // circumstances since the editor could have gone away
   RefPtr<EditorBase> editorBase = mInlineSpellChecker.mEditorBase;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_isc3_editor_gone(editorBase ? 1 : 0, (editorBase && editorBase->Destroyed()) ? 1 : 0) != 0) {
+#else
   if (!editorBase || editorBase->Destroyed()) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -1751,7 +1767,11 @@ void mozInlineSpellChecker::SpellCheckerSlice::
        nodeOffsetRangesForWords = std::move(aNodeOffsetRangesForWords),
        oldRangesForSomeWords = std::move(aOldRangesForSomeWords),
        token](const nsTArray<bool>& aIsMisspelled) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_isc3_tok_mismatch_a(static_cast<uint64_t>(token), static_cast<uint64_t>(inlineSpellChecker->GetDisabledAsyncToken())) != 0) {
+#else
         if (token != inlineSpellChecker->GetDisabledAsyncToken()) {
+#endif
           // This result is never used
           return;
         }
@@ -1777,7 +1797,11 @@ void mozInlineSpellChecker::SpellCheckerSlice::
           return;
         }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_isc3_tok_mismatch_b(static_cast<uint64_t>(token), static_cast<uint64_t>(inlineSpellChecker->GetDisabledAsyncToken())) != 0) {
+#else
         if (token != inlineSpellChecker->GetDisabledAsyncToken()) {
+#endif
           // This result is never used
           return;
         }
