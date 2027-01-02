@@ -1262,7 +1262,12 @@ bool nsMultiplexInputStream::Deserialize(const InputStreamParams& aParams) {
       return false;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_mis4_append_failed(static_cast<uint32_t>(AppendStream(stream))) !=
+        0u) {
+#else
     if (NS_FAILED(AppendStream(stream))) {
+#endif
       NS_WARNING("AppendStream failed!");
       return false;
     }
@@ -1289,7 +1294,13 @@ nsMultiplexInputStream::GetCloneable(bool* aCloneable) {
   for (uint32_t i = 0; i < len; ++i) {
     nsCOMPtr<nsICloneableInputStream> cis =
         do_QueryInterface(mStreams[i].mBufferedStream);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_mis4_not_cloneable(cis ? 1u : 0u,
+                                    (cis && cis->GetCloneable()) ? 1u : 0u) !=
+        0u) {
+#else
     if (!cis || !cis->GetCloneable()) {
+#endif
       *aCloneable = false;
       return NS_OK;
     }
@@ -1320,7 +1331,11 @@ nsMultiplexInputStream::Clone(nsIInputStream** aClone) {
   for (uint32_t i = 0; i < len; ++i) {
     nsCOMPtr<nsICloneableInputStream> substream =
         do_QueryInterface(mStreams[i].mBufferedStream);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_mis4_has_substream(substream ? 1u : 0u) == 0u)) {
+#else
     if (NS_WARN_IF(!substream)) {
+#endif
       return NS_ERROR_FAILURE;
     }
 
@@ -1366,11 +1381,21 @@ nsMultiplexInputStream::Length(int64_t* aLength) {
   for (uint32_t i = 0, len = mStreams.Length(); i < len; ++i) {
     nsCOMPtr<nsIInputStreamLength> substream =
         do_QueryInterface(mStreams[i].mBufferedStream);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_mis4_len_no_sub(substream ? 1u : 0u) != 0u) {
+#else
     if (!substream) {
+#endif
       // Let's use available as fallback.
       uint64_t streamAvail = 0;
       nsresult rv = AvailableMaybeSeek(mStreams[i], &streamAvail);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_mis4_avail_closed(
+              static_cast<uint32_t>(rv),
+              static_cast<uint32_t>(NS_BASE_STREAM_CLOSED)) != 0u) {
+#else
       if (rv == NS_BASE_STREAM_CLOSED) {
+#endif
         continue;
       }
 
@@ -1384,7 +1409,11 @@ nsMultiplexInputStream::Length(int64_t* aLength) {
       }
 
       length += streamAvail;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_mis4_len_invalid(length.isValid() ? 1u : 0u) != 0u) {
+#else
       if (!length.isValid()) {
+#endif
         return NS_ERROR_OUT_OF_MEMORY;
       }
 
@@ -1393,7 +1422,13 @@ nsMultiplexInputStream::Length(int64_t* aLength) {
 
     int64_t size = 0;
     nsresult rv = substream->Length(&size);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_mis4_sub_len_closed(
+            static_cast<uint32_t>(rv),
+            static_cast<uint32_t>(NS_BASE_STREAM_CLOSED)) != 0u) {
+#else
     if (rv == NS_BASE_STREAM_CLOSED) {
+#endif
       continue;
     }
 
@@ -1442,7 +1477,11 @@ nsMultiplexInputStream::Length(int64_t* aLength) {
     }
 
     length += size;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_mis4_sum_invalid(length.isValid() ? 1u : 0u) != 0u) {
+#else
     if (!length.isValid()) {
+#endif
       return NS_ERROR_OUT_OF_MEMORY;
     }
   }
@@ -1551,11 +1590,19 @@ class nsMultiplexInputStream::AsyncWaitLengthHelper final
       return NS_OK;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_mis4_is_neg_len(aLength) != 0u) {
+#else
     if (aLength == -1) {
+#endif
       mNegativeSize = true;
     } else {
       mLength += aLength;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_mis4_add_len_invalid(mLength.isValid() ? 1u : 0u) != 0u) {
+#else
       if (!mLength.isValid()) {
+#endif
         mNegativeSize = true;
       }
     }
@@ -1642,7 +1689,12 @@ nsMultiplexInputStream::AsyncLengthWait(nsIInputStreamLengthCallback* aCallback,
 #else
     if (asyncStream) {
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (NS_WARN_IF(fb_xpcom_mis4_add_stream_fail(
+                         helper->AddStream(asyncStream) ? 1u : 0u) != 0u)) {
+#else
       if (NS_WARN_IF(!helper->AddStream(asyncStream))) {
+#endif
         return NS_ERROR_OUT_OF_MEMORY;
       }
       continue;
@@ -1658,7 +1710,13 @@ nsMultiplexInputStream::AsyncLengthWait(nsIInputStreamLengthCallback* aCallback,
       // Let's use available as fallback.
       uint64_t streamAvail = 0;
       nsresult rv = AvailableMaybeSeek(mStreams[i], &streamAvail);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_mis4_fb_avail_closed(
+              static_cast<uint32_t>(rv),
+              static_cast<uint32_t>(NS_BASE_STREAM_CLOSED)) != 0u) {
+#else
       if (rv == NS_BASE_STREAM_CLOSED) {
+#endif
         continue;
       }
 
@@ -1671,7 +1729,12 @@ nsMultiplexInputStream::AsyncLengthWait(nsIInputStreamLengthCallback* aCallback,
         return mStatus;
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (NS_WARN_IF(fb_xpcom_mis4_add_size_fail(
+                         helper->AddSize(streamAvail) ? 1u : 0u) != 0u)) {
+#else
       if (NS_WARN_IF(!helper->AddSize(streamAvail))) {
+#endif
         return NS_ERROR_OUT_OF_MEMORY;
       }
 
@@ -1680,7 +1743,13 @@ nsMultiplexInputStream::AsyncLengthWait(nsIInputStreamLengthCallback* aCallback,
 
     int64_t size = 0;
     nsresult rv = stream->Length(&size);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_mis4_len_stream_closed(
+            static_cast<uint32_t>(rv),
+            static_cast<uint32_t>(NS_BASE_STREAM_CLOSED)) != 0u) {
+#else
     if (rv == NS_BASE_STREAM_CLOSED) {
+#endif
       continue;
     }
 
@@ -1696,18 +1765,32 @@ nsMultiplexInputStream::AsyncLengthWait(nsIInputStreamLengthCallback* aCallback,
       return rv;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_mis4_size_is_neg(size) != 0u) {
+#else
     if (size == -1) {
+#endif
       helper->NegativeSize();
       break;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_mis4_size_add_fail(
+                       helper->AddSize(size) ? 1u : 0u) != 0u)) {
+#else
     if (NS_WARN_IF(!helper->AddSize(size))) {
+#endif
       return NS_ERROR_OUT_OF_MEMORY;
     }
   }
 
   nsresult rv = helper->Proceed(this, aEventTarget, lock);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_mis4_proceed_failed(static_cast<uint32_t>(rv)) !=
+                 0u)) {
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
     return rv;
   }
 
@@ -1726,7 +1809,11 @@ void nsMultiplexInputStream::AsyncWaitCompleted(
   mAsyncWaitLengthHelper = nullptr;
 
   // Already canceled.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_mis4_no_callback(callback ? 1u : 0u) != 0u) {
+#else
   if (!callback) {
+#endif
     return;
   }
 
@@ -1765,9 +1852,21 @@ void nsMultiplexInputStream::UpdateQIMap(StreamData& aStream) {
   mIsSeekableStream = (mSeekableStreams == length);
 #endif
   MAYBE_UPDATE_VALUE(mIPCSerializableStreams, nsIIPCSerializableInputStream)
+#ifdef MOZ_FIREBLOOD_GECKO
+  mIsIPCSerializableStream =
+      fb_xpcom_mis4_ipc_all_eq(static_cast<uint64_t>(mIPCSerializableStreams),
+                               static_cast<uint64_t>(length)) != 0u;
+#else
   mIsIPCSerializableStream = (mIPCSerializableStreams == length);
+#endif
   MAYBE_UPDATE_VALUE(mCloneableStreams, nsICloneableInputStream)
+#ifdef MOZ_FIREBLOOD_GECKO
+  mIsCloneableStream =
+      fb_xpcom_mis4_clone_all_eq(static_cast<uint64_t>(mCloneableStreams),
+                                 static_cast<uint64_t>(length)) != 0u;
+#else
   mIsCloneableStream = (mCloneableStreams == length);
+#endif
   // nsMultiplexInputStream is nsIAsyncInputStream if at least 1 of the
   // substream implements that interface
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -1796,10 +1895,20 @@ bool nsMultiplexInputStream::IsSeekable() const {
 }
 
 bool nsMultiplexInputStream::IsIPCSerializable() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_mis4_is_ipc_ser(mIsIPCSerializableStream ? 1u : 0u) != 0u;
+#else
   return mIsIPCSerializableStream;
+#endif
 }
 
-bool nsMultiplexInputStream::IsCloneable() const { return mIsCloneableStream; }
+bool nsMultiplexInputStream::IsCloneable() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_mis4_is_cloneable(mIsCloneableStream ? 1u : 0u) != 0u;
+#else
+  return mIsCloneableStream;
+#endif
+}
 
 bool nsMultiplexInputStream::IsAsyncInputStream() const {
   // nsMultiplexInputStream is nsIAsyncInputStream if at least 1 of the

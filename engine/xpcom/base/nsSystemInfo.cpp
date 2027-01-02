@@ -2190,15 +2190,39 @@ JSObject* GetJSObjForProcessInfo(JSContext* aCx, const ProcessInfo& info) {
   JS_SetProperty(aCx, jsInfo, "cores", valCoreInfo);
 
   JS::Rooted<JS::Value> valPCountInfo(
-      aCx, info.cpuCores ? JS::Int32Value(info.cpuPCount) : JS::NullValue());
+      aCx,
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_xpcom_sys4_has_pcount(info.cpuCores) != 0u
+          ? JS::Int32Value(info.cpuPCount)
+          : JS::NullValue()
+#else
+      info.cpuCores ? JS::Int32Value(info.cpuPCount) : JS::NullValue()
+#endif
+  );
   JS_SetProperty(aCx, jsInfo, "pcount", valPCountInfo);
 
   JS::Rooted<JS::Value> valMCountInfo(
-      aCx, info.cpuCores ? JS::Int32Value(info.cpuMCount) : JS::NullValue());
+      aCx,
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_xpcom_sys4_has_mcount(info.cpuCores) != 0u
+          ? JS::Int32Value(info.cpuMCount)
+          : JS::NullValue()
+#else
+      info.cpuCores ? JS::Int32Value(info.cpuMCount) : JS::NullValue()
+#endif
+  );
   JS_SetProperty(aCx, jsInfo, "mcount", valMCountInfo);
 
   JS::Rooted<JS::Value> valECountInfo(
-      aCx, info.cpuCores ? JS::Int32Value(info.cpuECount) : JS::NullValue());
+      aCx,
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_xpcom_sys4_has_ecount(info.cpuCores) != 0u
+          ? JS::Int32Value(info.cpuECount)
+          : JS::NullValue()
+#else
+      info.cpuCores ? JS::Int32Value(info.cpuECount) : JS::NullValue()
+#endif
+  );
   JS_SetProperty(aCx, jsInfo, "ecount", valECountInfo);
 
   JSString* strVendor =
@@ -2248,7 +2272,11 @@ NS_IMETHODIMP
 nsSystemInfo::GetOsInfo(JSContext* aCx, Promise** aResult) {
   NS_ENSURE_ARG_POINTER(aResult);
   *aResult = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sys4_osinfo_parent(XRE_IsParentProcess() ? 1u : 0u) == 0u) {
+#else
   if (!XRE_IsParentProcess()) {
+#endif
     return NS_ERROR_FAILURE;
   }
 #if defined(XP_WIN)
@@ -2313,7 +2341,11 @@ NS_IMETHODIMP
 nsSystemInfo::GetDiskInfo(JSContext* aCx, Promise** aResult) {
   NS_ENSURE_ARG_POINTER(aResult);
   *aResult = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sys4_diskinfo_parent(XRE_IsParentProcess() ? 1u : 0u) == 0u) {
+#else
   if (!XRE_IsParentProcess()) {
+#endif
     return NS_ERROR_FAILURE;
   }
 #ifdef XP_WIN

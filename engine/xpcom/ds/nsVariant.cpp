@@ -1888,7 +1888,11 @@ nsVariantBase::SetAsInt32(int32_t aValue) {
 
 NS_IMETHODIMP
 nsVariantBase::SetAsInt64(int64_t aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var6_w_i64(mWritable ? 1u : 0u) == 0u) {
+#else
   if (!mWritable) {
+#endif
     return NS_ERROR_OBJECT_IS_IMMUTABLE;
   }
   mData.SetFromInt64(aValue);
@@ -1897,7 +1901,11 @@ nsVariantBase::SetAsInt64(int64_t aValue) {
 
 NS_IMETHODIMP
 nsVariantBase::SetAsUint8(uint8_t aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var6_w_u8(mWritable ? 1u : 0u) == 0u) {
+#else
   if (!mWritable) {
+#endif
     return NS_ERROR_OBJECT_IS_IMMUTABLE;
   }
   mData.SetFromUint8(aValue);
@@ -1906,7 +1914,11 @@ nsVariantBase::SetAsUint8(uint8_t aValue) {
 
 NS_IMETHODIMP
 nsVariantBase::SetAsUint16(uint16_t aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var6_w_u16(mWritable ? 1u : 0u) == 0u) {
+#else
   if (!mWritable) {
+#endif
     return NS_ERROR_OBJECT_IS_IMMUTABLE;
   }
   mData.SetFromUint16(aValue);
@@ -1915,7 +1927,11 @@ nsVariantBase::SetAsUint16(uint16_t aValue) {
 
 NS_IMETHODIMP
 nsVariantBase::SetAsUint32(uint32_t aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var6_w_u32(mWritable ? 1u : 0u) == 0u) {
+#else
   if (!mWritable) {
+#endif
     return NS_ERROR_OBJECT_IS_IMMUTABLE;
   }
   mData.SetFromUint32(aValue);
@@ -1924,7 +1940,11 @@ nsVariantBase::SetAsUint32(uint32_t aValue) {
 
 NS_IMETHODIMP
 nsVariantBase::SetAsUint64(uint64_t aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var6_w_u64(mWritable ? 1u : 0u) == 0u) {
+#else
   if (!mWritable) {
+#endif
     return NS_ERROR_OBJECT_IS_IMMUTABLE;
   }
   mData.SetFromUint64(aValue);
@@ -1933,7 +1953,11 @@ nsVariantBase::SetAsUint64(uint64_t aValue) {
 
 NS_IMETHODIMP
 nsVariantBase::SetAsFloat(float aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var6_w_f32(mWritable ? 1u : 0u) == 0u) {
+#else
   if (!mWritable) {
+#endif
     return NS_ERROR_OBJECT_IS_IMMUTABLE;
   }
   mData.SetFromFloat(aValue);
@@ -1942,7 +1966,11 @@ nsVariantBase::SetAsFloat(float aValue) {
 
 NS_IMETHODIMP
 nsVariantBase::SetAsDouble(double aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var6_w_f64(mWritable ? 1u : 0u) == 0u) {
+#else
   if (!mWritable) {
+#endif
     return NS_ERROR_OBJECT_IS_IMMUTABLE;
   }
   mData.SetFromDouble(aValue);
@@ -1951,7 +1979,11 @@ nsVariantBase::SetAsDouble(double aValue) {
 
 NS_IMETHODIMP
 nsVariantBase::SetAsBool(bool aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var6_w_bool(mWritable ? 1u : 0u) == 0u) {
+#else
   if (!mWritable) {
+#endif
     return NS_ERROR_OBJECT_IS_IMMUTABLE;
   }
   mData.SetFromBool(aValue);
@@ -1960,7 +1992,11 @@ nsVariantBase::SetAsBool(bool aValue) {
 
 NS_IMETHODIMP
 nsVariantBase::SetAsChar(char aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var6_w_char(mWritable ? 1u : 0u) == 0u) {
+#else
   if (!mWritable) {
+#endif
     return NS_ERROR_OBJECT_IS_IMMUTABLE;
   }
   mData.SetFromChar(aValue);
@@ -1969,7 +2005,11 @@ nsVariantBase::SetAsChar(char aValue) {
 
 NS_IMETHODIMP
 nsVariantBase::SetAsWChar(char16_t aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var6_w_wchar(mWritable ? 1u : 0u) == 0u) {
+#else
   if (!mWritable) {
+#endif
     return NS_ERROR_OBJECT_IS_IMMUTABLE;
   }
   mData.SetFromWChar(aValue);
@@ -1978,7 +2018,11 @@ nsVariantBase::SetAsWChar(char16_t aValue) {
 
 NS_IMETHODIMP
 nsVariantBase::SetAsID(const nsID& aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var6_w_id(mWritable ? 1u : 0u) == 0u) {
+#else
   if (!mWritable) {
+#endif
     return NS_ERROR_OBJECT_IS_IMMUTABLE;
   }
   mData.SetFromID(aValue);
@@ -1987,7 +2031,11 @@ nsVariantBase::SetAsID(const nsID& aValue) {
 
 NS_IMETHODIMP
 nsVariantBase::SetAsAString(const nsAString& aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var6_w_astr(mWritable ? 1u : 0u) == 0u) {
+#else
   if (!mWritable) {
+#endif
     return NS_ERROR_OBJECT_IS_IMMUTABLE;
   }
   mData.SetFromAString(aValue);
@@ -1996,7 +2044,11 @@ nsVariantBase::SetAsAString(const nsAString& aValue) {
 
 NS_IMETHODIMP
 nsVariantBase::SetAsACString(const nsACString& aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var6_w_cstr(mWritable ? 1u : 0u) == 0u) {
+#else
   if (!mWritable) {
+#endif
     return NS_ERROR_OBJECT_IS_IMMUTABLE;
   }
   mData.SetFromACString(aValue);
@@ -2005,7 +2057,11 @@ nsVariantBase::SetAsACString(const nsACString& aValue) {
 
 NS_IMETHODIMP
 nsVariantBase::SetAsAUTF8String(const nsAUTF8String& aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var6_w_utf8(mWritable ? 1u : 0u) == 0u) {
+#else
   if (!mWritable) {
+#endif
     return NS_ERROR_OBJECT_IS_IMMUTABLE;
   }
   mData.SetFromAUTF8String(aValue);
@@ -2014,7 +2070,11 @@ nsVariantBase::SetAsAUTF8String(const nsAUTF8String& aValue) {
 
 NS_IMETHODIMP
 nsVariantBase::SetAsString(const char* aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var6_w_str(mWritable ? 1u : 0u) == 0u) {
+#else
   if (!mWritable) {
+#endif
     return NS_ERROR_OBJECT_IS_IMMUTABLE;
   }
   return mData.SetFromString(aValue);
@@ -2022,7 +2082,11 @@ nsVariantBase::SetAsString(const char* aValue) {
 
 NS_IMETHODIMP
 nsVariantBase::SetAsWString(const char16_t* aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var6_w_wstr(mWritable ? 1u : 0u) == 0u) {
+#else
   if (!mWritable) {
+#endif
     return NS_ERROR_OBJECT_IS_IMMUTABLE;
   }
   return mData.SetFromWString(aValue);
@@ -2030,7 +2094,11 @@ nsVariantBase::SetAsWString(const char16_t* aValue) {
 
 NS_IMETHODIMP
 nsVariantBase::SetAsISupports(nsISupports* aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var6_w_isup(mWritable ? 1u : 0u) == 0u) {
+#else
   if (!mWritable) {
+#endif
     return NS_ERROR_OBJECT_IS_IMMUTABLE;
   }
   mData.SetFromISupports(aValue);
@@ -2039,7 +2107,11 @@ nsVariantBase::SetAsISupports(nsISupports* aValue) {
 
 NS_IMETHODIMP
 nsVariantBase::SetAsInterface(const nsIID& aIID, void* aInterface) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var6_w_iface(mWritable ? 1u : 0u) == 0u) {
+#else
   if (!mWritable) {
+#endif
     return NS_ERROR_OBJECT_IS_IMMUTABLE;
   }
   mData.SetFromInterface(aIID, (nsISupports*)aInterface);
@@ -2049,7 +2121,11 @@ nsVariantBase::SetAsInterface(const nsIID& aIID, void* aInterface) {
 NS_IMETHODIMP
 nsVariantBase::SetAsArray(uint16_t aType, const nsIID* aIID, uint32_t aCount,
                           void* aPtr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var6_w_arr(mWritable ? 1u : 0u) == 0u) {
+#else
   if (!mWritable) {
+#endif
     return NS_ERROR_OBJECT_IS_IMMUTABLE;
   }
   return mData.SetFromArray(aType, aIID, aCount, aPtr);
@@ -2057,7 +2133,11 @@ nsVariantBase::SetAsArray(uint16_t aType, const nsIID* aIID, uint32_t aCount,
 
 NS_IMETHODIMP
 nsVariantBase::SetAsStringWithSize(uint32_t aSize, const char* aStr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var6_w_strsz(mWritable ? 1u : 0u) == 0u) {
+#else
   if (!mWritable) {
+#endif
     return NS_ERROR_OBJECT_IS_IMMUTABLE;
   }
   return mData.SetFromStringWithSize(aSize, aStr);
@@ -2065,7 +2145,11 @@ nsVariantBase::SetAsStringWithSize(uint32_t aSize, const char* aStr) {
 
 NS_IMETHODIMP
 nsVariantBase::SetAsWStringWithSize(uint32_t aSize, const char16_t* aStr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var6_w_wstrsz(mWritable ? 1u : 0u) == 0u) {
+#else
   if (!mWritable) {
+#endif
     return NS_ERROR_OBJECT_IS_IMMUTABLE;
   }
   return mData.SetFromWStringWithSize(aSize, aStr);
@@ -2073,7 +2157,11 @@ nsVariantBase::SetAsWStringWithSize(uint32_t aSize, const char16_t* aStr) {
 
 NS_IMETHODIMP
 nsVariantBase::SetAsVoid() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var6_w_void(mWritable ? 1u : 0u) == 0u) {
+#else
   if (!mWritable) {
+#endif
     return NS_ERROR_OBJECT_IS_IMMUTABLE;
   }
   mData.SetToVoid();
@@ -2082,9 +2170,11 @@ nsVariantBase::SetAsVoid() {
 
 NS_IMETHODIMP
 nsVariantBase::SetAsEmpty() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var6_w_empty(mWritable ? 1u : 0u) == 0u) {
+#else
   if (!mWritable) {
-    return NS_ERROR_OBJECT_IS_IMMUTABLE;
-  }
+#endif
   mData.SetToEmpty();
   return NS_OK;
 }
