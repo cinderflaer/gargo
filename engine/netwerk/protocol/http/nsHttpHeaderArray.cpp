@@ -9,6 +9,9 @@
 #include "nsHttpHandler.h"
 #include "nsIHttpHeaderVisitor.h"
 #include "nsURLHelper.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -371,6 +374,37 @@ nsresult nsHttpHeaderArray::ParseHeaderLine(const nsACString& line,
 
   // We skip over mal-formed headers in the hope that we'll still be able to
   // do something useful with the response.
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint64_t fbNameLen = 0;
+    uint64_t fbValOff = 0;
+    uint64_t fbValLen = 0;
+    const int32_t fbRc = fb_http_split_header_line(
+        reinterpret_cast<const uint8_t*>(line.BeginReading()),
+        static_cast<uint64_t>(line.Length()), &fbNameLen, &fbValOff,
+        &fbValLen);
+    if (fbRc == 0) {
+      LOG(("malformed header (%zu bytes)\n", line.Length()));
+      return NS_ERROR_FAILURE;
+    }
+    if (fbRc == 1) {
+      const nsDependentCSubstring sub(line, 0,
+                                      static_cast<size_t>(fbNameLen));
+      nsHttpAtom atom = nsHttp::ResolveAtom(sub);
+      if (!atom) {
+        LOG(("failed to resolve atom [%s]\n", PromiseFlatCString(sub).get()));
+        return NS_ERROR_FAILURE;
+      }
+      if (hdr) *hdr = atom;
+      if (val) {
+        val->Assign(line.BeginReading() + fbValOff,
+                    static_cast<size_t>(fbValLen));
+      }
+      if (headerName) headerName->Assign(sub);
+      return NS_OK;
+    }
+  }
+#endif
   int32_t split = line.FindChar(':');
 
   if (split == kNotFound) {

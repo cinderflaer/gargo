@@ -921,6 +921,23 @@ bool net_IsValidDNSHost(const nsACString& host) {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_url_is_valid_dns_host(
+        reinterpret_cast<const uint8_t*>(host.BeginReading()),
+        static_cast<uint64_t>(host.Length()));
+    if (fbRc == 1) {
+      return true;
+    }
+    if (fbRc == 0) {
+      return false;
+    }
+    if (fbRc == 2) {
+      return mozilla::net::HostIsIPLiteral(host);
+    }
+  }
+#endif
+
   const char* end = host.EndReading();
   // Use explicit whitelists to select which characters we are
   // willing to send to lower-level DNS logic. This is more

@@ -59,6 +59,18 @@ bool CookieCommons::PathMatches(Cookie* aCookie, const nsACString& aPath) {
 // static
 bool CookieCommons::PathMatches(const nsACString& aCookiePath,
                                 const nsACString& aPath) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_cookie_path_matches(
+        reinterpret_cast<const uint8_t*>(aCookiePath.BeginReading()),
+        static_cast<uint64_t>(aCookiePath.Length()),
+        reinterpret_cast<const uint8_t*>(aPath.BeginReading()),
+        static_cast<uint64_t>(aPath.Length()));
+    if (fbRc >= 0) {
+      return fbRc == 1;
+    }
+  }
+#endif
   // if our cookie path is empty we can't really perform our prefix check, and
   // also we can't check the last character of the cookie path, so we would
   // never return a successful match.
@@ -815,6 +827,17 @@ bool CookieCommons::IsSchemeSupported(nsIURI* aURI) {
 
 // static
 bool CookieCommons::IsSchemeSupported(const nsACString& aScheme) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_cookie_is_scheme_supported(
+        reinterpret_cast<const uint8_t*>(aScheme.BeginReading()),
+        static_cast<uint64_t>(aScheme.Length()),
+        StaticPrefs::network_cookie_blockFileScheme() ? 0u : 1u);
+    if (fbRc >= 0) {
+      return fbRc == 1;
+    }
+  }
+#endif
   return aScheme.Equals("https") || aScheme.Equals("http") ||
          (aScheme.Equals("file") &&
           !StaticPrefs::network_cookie_blockFileScheme());
@@ -1036,6 +1059,18 @@ int64_t CookieCommons::MaybeCapMaxAge(int64_t aCurrentTimeInMSec,
 
 // static
 bool CookieCommons::IsSubdomainOf(const nsACString& a, const nsACString& b) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_cookie_is_subdomain(
+        reinterpret_cast<const uint8_t*>(a.BeginReading()),
+        static_cast<uint64_t>(a.Length()),
+        reinterpret_cast<const uint8_t*>(b.BeginReading()),
+        static_cast<uint64_t>(b.Length()));
+    if (fbRc >= 0) {
+      return fbRc == 1;
+    }
+  }
+#endif
   if (a == b) {
     return true;
   }

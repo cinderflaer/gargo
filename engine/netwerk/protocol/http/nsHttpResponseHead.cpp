@@ -1118,6 +1118,28 @@ void nsHttpResponseHead::ParseVersion(const char* str) {
 
   LOG(("nsHttpResponseHead::ParseVersion [version=%s]\n", str));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint32_t fbVer = 0;
+    if (fb_http_parse_version(reinterpret_cast<const uint8_t*>(str),
+                              static_cast<uint64_t>(strnlen(str, 64)),
+                              &fbVer) == 1) {
+      if (fbVer == 30u) {
+        mVersion = HttpVersion::v3_0;
+      } else if (fbVer == 20u) {
+        mVersion = HttpVersion::v2_0;
+      } else if (fbVer == 11u) {
+        mVersion = HttpVersion::v1_1;
+      } else if (fbVer == 10u) {
+        mVersion = HttpVersion::v1_0;
+      } else {
+        mVersion = HttpVersion::v0_9;
+      }
+      return;
+    }
+  }
+#endif
+
   Tokenizer t(str, nullptr, "");
   // make sure we have HTTP at the beginning
   if (!t.CheckWord("HTTP")) {
