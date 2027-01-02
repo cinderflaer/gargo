@@ -19,6 +19,10 @@
 #include "nsDebug.h"
 #include "nsThreadUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 
 using namespace dom;
@@ -373,7 +377,15 @@ MouseInput::MouseInput(const WidgetMouseEvent& aMouseEvent)
       PixelCastJustification::LayoutDeviceIsScreenForUntransformedEvent));
 }
 
-bool MouseInput::IsLeftButton() const { return mButtonType == PRIMARY_BUTTON; }
+bool MouseInput::IsLeftButton() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_input_mouse_is_left(static_cast<uint8_t>(mButtonType),
+                                       static_cast<uint8_t>(PRIMARY_BUTTON)) !=
+         0u;
+#else
+  return mButtonType == PRIMARY_BUTTON;
+#endif
+}
 
 bool MouseInput::TransformToLocal(
     const ScreenToParentLayerMatrix4x4& aTransform) {
@@ -387,7 +399,13 @@ bool MouseInput::TransformToLocal(
 }
 
 bool MouseInput::IsPointerEventType() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_input_mouse_is_pointer(
+             static_cast<uint8_t>(mType),
+             static_cast<uint8_t>(MOUSE_CONTEXTMENU)) != 0u;
+#else
   return mType == MOUSE_CONTEXTMENU;
+#endif
 }
 
 template <class WidgetMouseOrPointerEvent>
@@ -544,7 +562,13 @@ PanGestureInput::PanGestureInput(PanGestureType aType, TimeStamp aTimeStamp,
                                  IsEligibleForSwipe aIsEligibleForSwipe)
     : PanGestureInput(aType, aTimeStamp, aPanStartPoint, aPanDisplacement,
                       aModifiers) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  mMayTriggerSwipe = fb_widget_input_pan_may_swipe(
+                         mMayTriggerSwipe ? 1u : 0u,
+                         bool(aIsEligibleForSwipe) ? 1u : 0u) != 0u;
+#else
   mMayTriggerSwipe &= bool(aIsEligibleForSwipe);
+#endif
 }
 
 void PanGestureInput::SetLineOrPageDeltas(int32_t aLineOrPageDeltaX,
@@ -555,6 +579,14 @@ void PanGestureInput::SetLineOrPageDeltas(int32_t aLineOrPageDeltaX,
 }
 
 bool PanGestureInput::IsMomentum() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_input_pan_is_momentum(
+             static_cast<uint8_t>(mType),
+             static_cast<uint8_t>(PanGestureInput::PANGESTURE_MOMENTUMSTART),
+             static_cast<uint8_t>(PanGestureInput::PANGESTURE_MOMENTUMPAN),
+             static_cast<uint8_t>(PanGestureInput::PANGESTURE_MOMENTUMEND)) !=
+         0u;
+#else
   switch (mType) {
     case PanGestureInput::PANGESTURE_MOMENTUMSTART:
     case PanGestureInput::PANGESTURE_MOMENTUMPAN:
@@ -563,9 +595,20 @@ bool PanGestureInput::IsMomentum() const {
     default:
       return false;
   }
+#endif
 }
 
 bool PanGestureInput::ShouldDispatchToContentAfterAPZ() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_input_pan_should_dispatch(
+             mPanDisplacement != ScreenPoint() ? 1u : 0u,
+             static_cast<uint8_t>(mType),
+             static_cast<uint8_t>(PanGestureInput::PANGESTURE_START),
+             static_cast<uint8_t>(PanGestureInput::PANGESTURE_PAN),
+             static_cast<uint8_t>(PanGestureInput::PANGESTURE_MOMENTUMSTART),
+             static_cast<uint8_t>(PanGestureInput::PANGESTURE_MOMENTUMPAN)) !=
+         0u;
+#else
   if (mPanDisplacement != ScreenPoint()) {
     return true;
   }
@@ -578,6 +621,7 @@ bool PanGestureInput::ShouldDispatchToContentAfterAPZ() const {
     default:
       return true;
   }
+#endif
 }
 
 WidgetWheelEvent PanGestureInput::ToWidgetEvent(nsIWidget* aWidget) const {

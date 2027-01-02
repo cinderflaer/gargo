@@ -26,6 +26,10 @@
 #include "nsAppRunner.h"
 #include "nsContentUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #ifdef XP_WIN
 #  include "mozilla/dom/WindowsUtilsParent.h"
 #  include "mozilla/widget/filedialog/WinFileDialogParent.h"
@@ -80,14 +84,24 @@ static void AddMFCDMStoreRoot(geckoargs::ChildProcessArgs& aExtraArgs) {
 
 bool UtilityProcessManager::IsShutdown() const {
   MOZ_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_ipc_utilmgr_is_shutdown(IsPastLaunchDeadline() ? 1u : 0u,
+                                           sSingleton ? 1u : 0u) != 0u;
+#else
   return IsPastLaunchDeadline() || !sSingleton;
+#endif
 }
 
 RefPtr<UtilityProcessManager> UtilityProcessManager::GetSingleton() {
   MOZ_ASSERT(XRE_IsParentProcess());
   MOZ_ASSERT(NS_IsMainThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_ipc_utilmgr_should_create(IsPastLaunchDeadline() ? 1u : 0u,
+                                          sSingleton ? 1u : 0u)) {
+#else
   if (!IsPastLaunchDeadline() && sSingleton == nullptr) {
+#endif
     sSingleton = new UtilityProcessManager();
     sSingleton->Init();
   }
@@ -212,9 +226,16 @@ void UtilityProcessManager::OnXPCOMWillShutdown() {
 
   // Nothing to wait for; otherwise OnProcessShutdownComplete removes the
   // blocker once every host is done.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_ipc_utilmgr_remove_blocker(mShutdownBlocker ? 1u : 0u,
+                                           mPendingShutdowns)) {
+    RemoveShutdownBlocker();
+  }
+#else
   if (mPendingShutdowns == 0) {
     RemoveShutdownBlocker();
   }
+#endif
 }
 
 void UtilityProcessManager::OnXPCOMShutdown() {
@@ -235,6 +256,14 @@ void UtilityProcessManager::OnProcessShutdownComplete() {
   MOZ_DIAGNOSTIC_ASSERT(mPendingShutdowns > 0);
 
   --mPendingShutdowns;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_ipc_utilmgr_complete_action(
+          mPendingShutdowns, mBlockingShutdownPhase ? 1u : 0u) == 1u) {
+    MOZ_ASSERT(mProcesses.IsEmpty(),
+               "How was a process launched during shutdown?");
+    RemoveShutdownBlocker();
+  }
+#else
   if (mPendingShutdowns > 0) {
     return;
   }
@@ -246,6 +275,7 @@ void UtilityProcessManager::OnProcessShutdownComplete() {
                "How was a process launched during shutdown?");
     RemoveShutdownBlocker();
   }
+#endif
 }
 
 void UtilityProcessManager::OnPreferenceChange(const char16_t* aData) {

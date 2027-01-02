@@ -40,6 +40,10 @@
 #include "nsIWebBrowserChrome.h"
 #include "nsPIDOMWindow.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 using namespace mozilla::a11y;
 using namespace mozilla::dom;
@@ -67,7 +71,13 @@ ENameValueFlag RootAccessible::DirectName(nsString& aName) const {
 
   if (ARIARoleMap()) {
     LocalAccessible::DirectName(aName);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_a11y_root_direct_name_ok(1u, aName.IsEmpty() ? 1u : 0u)) {
+      return eNameOK;
+    }
+#else
     if (!aName.IsEmpty()) return eNameOK;
+#endif
   }
 
   mDocumentNode->GetTitle(aName);
@@ -98,6 +108,12 @@ uint64_t RootAccessible::NativeState() const {
   if (state & states::DEFUNCT) return state;
 
   uint32_t chromeFlags = GetChromeFlags();
+#ifdef MOZ_FIREBLOOD_GECKO
+  state = fb_widget_a11y_root_chrome_state(
+      state, chromeFlags, nsIWebBrowserChrome::CHROME_WINDOW_RESIZE,
+      nsIWebBrowserChrome::CHROME_TITLEBAR, nsIWebBrowserChrome::CHROME_MODAL,
+      states::SIZEABLE, states::MOVEABLE, states::MODAL);
+#else
   if (chromeFlags & nsIWebBrowserChrome::CHROME_WINDOW_RESIZE) {
     state |= states::SIZEABLE;
   }
@@ -108,11 +124,19 @@ uint64_t RootAccessible::NativeState() const {
     state |= states::MOVEABLE;
   }
   if (chromeFlags & nsIWebBrowserChrome::CHROME_MODAL) state |= states::MODAL;
+#endif
 
   nsFocusManager* fm = nsFocusManager::GetFocusManager();
+#ifdef MOZ_FIREBLOOD_GECKO
+  state = fb_widget_a11y_root_active_state(
+      state, fm ? 1u : 0u,
+      (fm && fm->GetActiveWindow() == mDocumentNode->GetWindow()) ? 1u : 0u,
+      states::ACTIVE);
+#else
   if (fm && fm->GetActiveWindow() == mDocumentNode->GetWindow()) {
     state |= states::ACTIVE;
   }
+#endif
 
   return state;
 }

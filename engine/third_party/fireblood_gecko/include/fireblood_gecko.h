@@ -16733,6 +16733,120 @@ uint8_t fb_widget_sound_should_play(
     uint8_t has_lib,
     uint8_t enabled);
 
+/* Wave 29: Filters, ApplicationAccessible, RootAccessible, FileDescriptor,
+ * FileDescriptorUtils, UtilityProcessManager, BackgroundUtils, InputData,
+ * nsBaseColorPicker, AutoSelectionRestorer & EditorCommands. */
+uint32_t fb_widget_a11y_filter_selected(
+    uint64_t state,
+    uint64_t selected_bit,
+    uint32_t match_skip,
+    uint32_t skip);
+uint32_t fb_widget_a11y_filter_selectable(
+    uint64_t state,
+    uint64_t selectable_bit,
+    uint32_t match_skip,
+    uint32_t skip);
+uint64_t fb_widget_a11y_app_state(
+    uint8_t is_defunct,
+    uint64_t defunct_bit);
+uint8_t fb_widget_a11y_app_focused_child_ok(
+    uint8_t has_focus,
+    uint8_t same_parent);
+uint64_t fb_widget_a11y_root_chrome_state(
+    uint64_t base_state,
+    uint32_t chrome_flags,
+    uint32_t resize_flag,
+    uint32_t titlebar_flag,
+    uint32_t modal_flag,
+    uint64_t sizeable_bit,
+    uint64_t moveable_bit,
+    uint64_t modal_bit);
+uint64_t fb_widget_a11y_root_active_state(
+    uint64_t state,
+    uint8_t has_fm,
+    uint8_t is_active_win,
+    uint64_t active_bit);
+uint8_t fb_widget_a11y_root_direct_name_ok(
+    uint8_t has_aria_role,
+    uint8_t is_empty);
+uint8_t fb_widget_ipc_fd_should_assign(
+    uint8_t self_eq);
+uint8_t fb_widget_ipc_fd_is_valid(
+    uint8_t has_handle);
+uint8_t fb_widget_ipc_fd_to_file_ok(
+    uint8_t is_valid);
+uint8_t fb_widget_ipc_file_to_fd_ok(
+    uint8_t has_stream);
+uint8_t fb_widget_ipc_utilmgr_is_shutdown(
+    uint8_t past_deadline,
+    uint8_t has_singleton);
+uint8_t fb_widget_ipc_utilmgr_should_create(
+    uint8_t past_deadline,
+    uint8_t has_singleton);
+uint8_t fb_widget_ipc_utilmgr_remove_blocker(
+    uint8_t has_blocker,
+    uint32_t pending_shutdowns);
+uint8_t fb_widget_ipc_utilmgr_complete_action(
+    uint32_t pending_after,
+    uint8_t blocking_shutdown);
+uint8_t fb_widget_ipc_bg_storage_eq_mode(
+    uint8_t left_type,
+    uint8_t right_type,
+    uint8_t content_type);
+uint8_t fb_widget_ipc_bg_csp_has_self_uri(
+    uint8_t has_doc,
+    uint8_t is_empty);
+uint8_t fb_widget_input_mouse_is_left(
+    uint8_t button_type,
+    uint8_t primary_button);
+uint8_t fb_widget_input_mouse_is_pointer(
+    uint8_t mouse_type,
+    uint8_t contextmenu_type);
+uint8_t fb_widget_input_pan_is_momentum(
+    uint8_t pan_type,
+    uint8_t m_start,
+    uint8_t m_pan,
+    uint8_t m_end);
+uint8_t fb_widget_input_pan_should_dispatch(
+    uint8_t has_disp,
+    uint8_t pan_type,
+    uint8_t p_start,
+    uint8_t p_pan,
+    uint8_t m_start,
+    uint8_t m_pan);
+uint8_t fb_widget_input_pan_may_swipe(
+    uint8_t can_trigger,
+    uint8_t is_eligible);
+uint8_t fb_widget_colorpicker_can_open(
+    uint8_t blocked,
+    uint8_t has_cb);
+uint8_t fb_widget_colorpicker_should_block(
+    uint8_t can_open_modal,
+    uint8_t has_cb);
+uint8_t fb_widget_editor_selrest_should_save(
+    uint8_t has_editor,
+    uint8_t preserving);
+uint8_t fb_widget_editor_selrest_should_restore(
+    uint8_t has_editor,
+    uint8_t preserving);
+uint8_t fb_widget_editor_cmd_can_undo(
+    uint8_t has_editor,
+    uint8_t modifiable,
+    uint8_t sel_editable,
+    uint8_t can_undo);
+uint8_t fb_widget_editor_cmd_can_redo(
+    uint8_t has_editor,
+    uint8_t modifiable,
+    uint8_t sel_editable,
+    uint8_t can_redo);
+uint8_t fb_widget_editor_cmd_can_cut(
+    uint8_t has_editor,
+    uint8_t sel_editable,
+    uint8_t cut_enabled);
+uint8_t fb_widget_editor_cmd_cut_or_del(
+    uint8_t has_sel,
+    uint8_t is_collapsed);
+
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(
     const uint8_t *host_ptr,

@@ -7,6 +7,10 @@
 #include "mozilla/ipc/ProtocolMessageUtils.h"
 #include "nsDebug.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #ifdef XP_WIN
 #  include <windows.h>
 #  include "ProtocolUtils.h"
@@ -36,20 +40,38 @@ FileDescriptor::FileDescriptor(UniquePlatformHandle&& aHandle)
     : mHandle(std::move(aHandle)) {}
 
 FileDescriptor& FileDescriptor::operator=(const FileDescriptor& aOther) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_ipc_fd_should_assign(this == &aOther ? 1u : 0u)) {
+    mHandle = aOther.ClonePlatformHandle();
+  }
+#else
   if (this != &aOther) {
     mHandle = aOther.ClonePlatformHandle();
   }
+#endif
   return *this;
 }
 
 FileDescriptor& FileDescriptor::operator=(FileDescriptor&& aOther) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_ipc_fd_should_assign(this == &aOther ? 1u : 0u)) {
+    mHandle = std::move(aOther.mHandle);
+  }
+#else
   if (this != &aOther) {
     mHandle = std::move(aOther.mHandle);
   }
+#endif
   return *this;
 }
 
-bool FileDescriptor::IsValid() const { return mHandle != nullptr; }
+bool FileDescriptor::IsValid() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_ipc_fd_is_valid(mHandle != nullptr ? 1u : 0u) != 0u;
+#else
+  return mHandle != nullptr;
+#endif
+}
 
 FileDescriptor::UniquePlatformHandle FileDescriptor::ClonePlatformHandle()
     const {

@@ -23,6 +23,10 @@
 #include "nsString.h"
 #include "nsAString.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 class nsISupports;
 
 #define STATE_ENABLED "state_enabled"
@@ -233,11 +237,19 @@ StaticRefPtr<UndoCommand> UndoCommand::sInstance;
 
 bool UndoCommand::IsCommandEnabled(Command /*aCommand*/,
                                    EditorBase* aEditorBase) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_editor_cmd_can_undo(
+             aEditorBase ? 1u : 0u,
+             (aEditorBase && aEditorBase->IsModifiable()) ? 1u : 0u,
+             (aEditorBase && aEditorBase->IsSelectionEditable()) ? 1u : 0u,
+             (aEditorBase && aEditorBase->CanUndo()) ? 1u : 0u) != 0u;
+#else
   if (!aEditorBase) {
     return false;
   }
   return aEditorBase->IsModifiable() && aEditorBase->IsSelectionEditable() &&
          aEditorBase->CanUndo();
+#endif
 }
 
 nsresult UndoCommand::DoCommand(Command /*aCommand*/, EditorBase& aEditorBase,
@@ -262,11 +274,19 @@ StaticRefPtr<RedoCommand> RedoCommand::sInstance;
 
 bool RedoCommand::IsCommandEnabled(Command /*aCommand*/,
                                    EditorBase* aEditorBase) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_editor_cmd_can_redo(
+             aEditorBase ? 1u : 0u,
+             (aEditorBase && aEditorBase->IsModifiable()) ? 1u : 0u,
+             (aEditorBase && aEditorBase->IsSelectionEditable()) ? 1u : 0u,
+             (aEditorBase && aEditorBase->CanRedo()) ? 1u : 0u) != 0u;
+#else
   if (!aEditorBase) {
     return false;
   }
   return aEditorBase->IsModifiable() && aEditorBase->IsSelectionEditable() &&
          aEditorBase->CanRedo();
+#endif
 }
 
 nsresult RedoCommand::DoCommand(Command /*aCommand*/, EditorBase& aEditorBase,
@@ -291,11 +311,19 @@ StaticRefPtr<CutCommand> CutCommand::sInstance;
 
 bool CutCommand::IsCommandEnabled(Command /*aCommand*/,
                                   EditorBase* aEditorBase) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_editor_cmd_can_cut(
+             aEditorBase ? 1u : 0u,
+             (aEditorBase && aEditorBase->IsSelectionEditable()) ? 1u : 0u,
+             (aEditorBase && aEditorBase->IsCutCommandEnabled()) ? 1u : 0u) !=
+         0u;
+#else
   if (!aEditorBase) {
     return false;
   }
   return aEditorBase->IsSelectionEditable() &&
          aEditorBase->IsCutCommandEnabled();
+#endif
 }
 
 nsresult CutCommand::DoCommand(Command /*aCommand*/, EditorBase& aEditorBase,
@@ -330,7 +358,13 @@ nsresult CutOrDeleteCommand::DoCommand(Command /*aCommand*/,
                                        EditorBase& aEditorBase,
                                        nsIPrincipal* aPrincipal) const {
   dom::Selection* selection = aEditorBase.GetSelection();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_editor_cmd_cut_or_del(
+          selection ? 1u : 0u,
+          (selection && selection->IsCollapsed()) ? 1u : 0u)) {
+#else
   if (selection && selection->IsCollapsed()) {
+#endif
     nsresult rv = aEditorBase.DeleteSelectionAsAction(
         nsIEditor::eNext, nsIEditor::eStrip, aPrincipal);
     NS_WARNING_ASSERTION(NS_SUCCEEDED(rv),

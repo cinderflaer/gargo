@@ -35,6 +35,10 @@
 #include "mozilla/dom/Document.h"
 #include "mozilla/dom/PolicyContainer.h"
 #include "mozilla/dom/WindowGlobalParent.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "mozilla/LoadInfo.h"
 
 using namespace mozilla::dom;
@@ -165,6 +169,24 @@ bool StorageKeysEqual(const PrincipalInfo& aLeft, const PrincipalInfo& aRight) {
   MOZ_RELEASE_ASSERT(aRight.type() == PrincipalInfo::TContentPrincipalInfo ||
                      aRight.type() == PrincipalInfo::TSystemPrincipalInfo);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint8_t eqMode = fb_widget_ipc_bg_storage_eq_mode(
+      static_cast<uint8_t>(aLeft.type()), static_cast<uint8_t>(aRight.type()),
+      static_cast<uint8_t>(PrincipalInfo::TContentPrincipalInfo));
+  if (eqMode == 0u) {
+    return false;
+  }
+  if (eqMode == 2u) {
+    const ContentPrincipalInfo& leftContent = aLeft.get_ContentPrincipalInfo();
+    const ContentPrincipalInfo& rightContent =
+        aRight.get_ContentPrincipalInfo();
+
+    return leftContent.attrs() == rightContent.attrs() &&
+           leftContent.originNoSuffix() == rightContent.originNoSuffix();
+  }
+  // Storage keys for the System principal always equal.
+  return true;
+#else
   if (aLeft.type() != aRight.type()) {
     return false;
   }
@@ -180,6 +202,7 @@ bool StorageKeysEqual(const PrincipalInfo& aLeft, const PrincipalInfo& aRight) {
 
   // Storage keys for the System principal always equal.
   return true;
+#endif
 }
 
 Result<already_AddRefed<nsIContentSecurityPolicy>, nsresult> CSPInfoToCSP(
@@ -195,9 +218,17 @@ Result<already_AddRefed<nsIContentSecurityPolicy>, nsresult> CSPInfoToCSP(
         MOZ_TRY(PrincipalInfoToPrincipal(aCSPInfo.requestPrincipalInfo()));
 
     nsCOMPtr<nsIURI> selfURI;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_ipc_bg_csp_has_self_uri(
+            aRequestingDoc ? 1u : 0u,
+            aCSPInfo.selfURISpec().IsEmpty() ? 1u : 0u)) {
+      MOZ_TRY(NS_NewURI(getter_AddRefs(selfURI), aCSPInfo.selfURISpec()));
+    }
+#else
     if (!aCSPInfo.selfURISpec().IsEmpty()) {
       MOZ_TRY(NS_NewURI(getter_AddRefs(selfURI), aCSPInfo.selfURISpec()));
     }
+#endif
 
     MOZ_TRY(csp->SetRequestContextWithPrincipal(
         principal, selfURI, aCSPInfo.referrer(), aCSPInfo.innerWindowID()));

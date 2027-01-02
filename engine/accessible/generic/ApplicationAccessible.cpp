@@ -16,6 +16,10 @@
 #include "nsPIDOMWindowInlines.h"
 #include "nsServiceManagerUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using namespace mozilla::a11y;
 
 ApplicationAccessible::ApplicationAccessible()
@@ -62,7 +66,11 @@ EDescriptionValueFlag ApplicationAccessible::Description(
 void ApplicationAccessible::Value(nsString& aValue) const { aValue.Truncate(); }
 
 uint64_t ApplicationAccessible::State() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_a11y_app_state(IsDefunct() ? 1u : 0u, states::DEFUNCT);
+#else
   return IsDefunct() ? states::DEFUNCT : 0;
+#endif
 }
 
 already_AddRefed<AccAttributes> ApplicationAccessible::NativeAttributes() {
@@ -79,9 +87,16 @@ LocalAccessible* ApplicationAccessible::LocalChildAtPoint(
 
 Accessible* ApplicationAccessible::FocusedChild() {
   LocalAccessible* focus = FocusMgr()->FocusedLocalAccessible();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_a11y_app_focused_child_ok(
+          focus ? 1u : 0u, (focus && focus->LocalParent() == this) ? 1u : 0u)) {
+    return focus;
+  }
+#else
   if (focus && focus->LocalParent() == this) {
     return focus;
   }
+#endif
 
   return nullptr;
 }

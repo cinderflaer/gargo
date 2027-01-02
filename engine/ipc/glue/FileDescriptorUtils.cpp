@@ -13,6 +13,10 @@
 #include "prio.h"
 #include "private/pprio.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <errno.h>
 #ifdef XP_WIN
 #  include <io.h>
@@ -64,10 +68,17 @@ namespace mozilla {
 namespace ipc {
 
 FILE* FileDescriptorToFILE(const FileDescriptor& aDesc, const char* aOpenMode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_ipc_fd_to_file_ok(aDesc.IsValid() ? 1u : 0u)) {
+    errno = EBADF;
+    return nullptr;
+  }
+#else
   if (!aDesc.IsValid()) {
     errno = EBADF;
     return nullptr;
   }
+#endif
   auto handle = aDesc.ClonePlatformHandle();
 #ifdef XP_WIN
   int fd = _open_osfhandle(static_cast<intptr_t>(handle.get()), 0);
@@ -88,10 +99,17 @@ FILE* FileDescriptorToFILE(const FileDescriptor& aDesc, const char* aOpenMode) {
 }
 
 FileDescriptor FILEToFileDescriptor(FILE* aStream) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_ipc_file_to_fd_ok(aStream ? 1u : 0u)) {
+    errno = EBADF;
+    return FileDescriptor();
+  }
+#else
   if (!aStream) {
     errno = EBADF;
     return FileDescriptor();
   }
+#endif
 #ifdef XP_WIN
   int fd = _fileno(aStream);
   if (fd == -1) {
