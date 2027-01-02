@@ -227,6 +227,16 @@ bool nsMixedContentBlocker::IsPotentiallyTrustworthyLoopbackHost(
     return true;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    if (fb_url_is_loopback_ip(
+            reinterpret_cast<const uint8_t*>(aAsciiHost.BeginReading()),
+            static_cast<uint64_t>(aAsciiHost.Length())) == 1) {
+      return true;
+    }
+  }
+#endif
+
   using namespace mozilla::net;
   NetAddr addr;
   if (NS_FAILED(addr.InitFromString(aAsciiHost))) {

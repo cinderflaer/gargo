@@ -1265,6 +1265,24 @@ nsresult nsHttpResponseHead::ParseResponseContentLength(
     return NS_ERROR_NOT_AVAILABLE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_http_parse_content_length(
+        reinterpret_cast<const uint8_t*>(aHeaderStr.BeginReading()),
+        static_cast<uint64_t>(aHeaderStr.Length()), &contentLength);
+    if (fbRc == 1) {
+      mContentLength = contentLength;
+      return NS_OK;
+    }
+    if (fbRc == -2) {
+      return NS_ERROR_ILLEGAL_VALUE;
+    }
+    if (fbRc == 0) {
+      return NS_ERROR_NOT_AVAILABLE;
+    }
+  }
+#endif
+
   // Step 3 Let candidateValue be null.
   Maybe<nsAutoCString> candidateValue;
   // Step 4 For each value of values

@@ -13,6 +13,9 @@
 #include "nsIOService.h"
 #include "nsPrintfCString.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef XP_WIN
 #  include "ws2tcpip.h"
@@ -261,6 +264,17 @@ bool IsLoopbackHostname(const nsACString& aAsciiHost) {
       !StaticPrefs::network_proxy_testing_localhost_is_secure_when_hijacked()) {
     return false;
   }
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_url_is_loopback_hostname(
+        reinterpret_cast<const uint8_t*>(aAsciiHost.BeginReading()),
+        static_cast<uint64_t>(aAsciiHost.Length()));
+    if (fbRc >= 0) {
+      return fbRc == 1;
+    }
+  }
+#endif
 
   nsAutoCString host;
   nsContentUtils::ASCIIToLower(aAsciiHost, host);

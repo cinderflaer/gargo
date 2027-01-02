@@ -622,6 +622,19 @@ bool IsSameSiteSchemeEqual(const nsACString& aFirstScheme,
     return true;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_cookie_samesite_scheme_equal(
+        reinterpret_cast<const uint8_t*>(aFirstScheme.BeginReading()),
+        static_cast<uint64_t>(aFirstScheme.Length()),
+        reinterpret_cast<const uint8_t*>(aSecondScheme.BeginReading()),
+        static_cast<uint64_t>(aSecondScheme.Length()));
+    if (fbRc >= 0) {
+      return fbRc == 1;
+    }
+  }
+#endif
+
   auto isSchemeHttpOrHttps = [](const nsACString& scheme) -> bool {
     return scheme.EqualsLiteral("http") || scheme.EqualsLiteral("https");
   };

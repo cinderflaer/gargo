@@ -576,6 +576,24 @@ nsCSPNonceSrc* nsCSPParser::nonceSource() {
                 NS_ConvertUTF16toUTF8(mCurToken).get(),
                 NS_ConvertUTF16toUTF8(mCurValue).get()));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint64_t fbOff = 0;
+    uint64_t fbLen = 0;
+    const int32_t fbRc = fb_csp_parse_nonce_u16(
+        reinterpret_cast<const uint16_t*>(mCurToken.BeginReading()),
+        static_cast<uint64_t>(mCurToken.Length()), &fbOff, &fbLen);
+    if (fbRc == 1) {
+      mHasHashOrNonce = true;
+      return new nsCSPNonceSrc(Substring(mCurToken, static_cast<size_t>(fbOff),
+                                         static_cast<size_t>(fbLen)));
+    }
+    if (fbRc == 0) {
+      return nullptr;
+    }
+  }
+#endif
+
   // Check if mCurToken begins with "'nonce-" and ends with "'"
   if (!StringBeginsWith(mCurToken, kCSPNonceSourcePrefix,
                         nsASCIICaseInsensitiveStringComparator) ||

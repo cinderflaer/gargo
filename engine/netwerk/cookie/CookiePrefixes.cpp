@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "CookiePrefixes.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -72,6 +75,16 @@ bool CookiePrefixes::Has(Prefix aPrefix, const nsAString& aString) {
 
 // static
 bool CookiePrefixes::Has(const nsACString& aString) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbKind = fb_cookie_prefix_kind(
+        reinterpret_cast<const uint8_t*>(aString.BeginReading()),
+        static_cast<uint64_t>(aString.Length()));
+    if (fbKind >= 0) {
+      return fbKind != 0;
+    }
+  }
+#endif
   for (CookiePrefix& prefix : gCookiePrefixes) {
     if (StringBeginsWith(aString, prefix.mPrefixCString,
                          nsCaseInsensitiveCStringComparator)) {
@@ -85,6 +98,33 @@ bool CookiePrefixes::Has(const nsACString& aString) {
 // static
 bool CookiePrefixes::Check(const CookieStruct& aCookieData,
                            bool aSecureRequest) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbKind = fb_cookie_prefix_kind(
+        reinterpret_cast<const uint8_t*>(aCookieData.name().BeginReading()),
+        static_cast<uint64_t>(aCookieData.name().Length()));
+    if (fbKind == 0) {
+      return true;
+    }
+    if (fbKind == 1) {
+      return aSecureRequest && aCookieData.isSecure() &&
+             aCookieData.isHttpOnly() && aCookieData.host()[0] != '.' &&
+             aCookieData.path().EqualsLiteral("/");
+    }
+    if (fbKind == 2) {
+      return aSecureRequest && aCookieData.isSecure() &&
+             aCookieData.host()[0] != '.' &&
+             aCookieData.path().EqualsLiteral("/");
+    }
+    if (fbKind == 3) {
+      return aSecureRequest && aCookieData.isSecure() &&
+             aCookieData.isHttpOnly();
+    }
+    if (fbKind == 4) {
+      return aSecureRequest && aCookieData.isSecure();
+    }
+  }
+#endif
   // RFC 6265bis §5.4 requires UAs to match prefixes case-insensitively.
   // This prevents servers that process cookie names case-insensitively from
   // inadvertently accepting miscapitalized prefixes without their guarantees.
