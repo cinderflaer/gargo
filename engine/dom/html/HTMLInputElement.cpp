@@ -3684,7 +3684,11 @@ void HTMLInputElement::LegacyPreActivationBehavior(
   bool originalCheckedValue = false;
   mCheckedIsToggled = false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi5_is_checkbox(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputCheckbox))) {
+#else
   if (mType == FormControlType::InputCheckbox) {
+#endif
     if (mIndeterminate) {
       // indeterminate is always set to FALSE when the checkbox is toggled
       SetIndeterminateInternal(false, false);
@@ -3820,7 +3824,11 @@ void HTMLInputElement::StartRangeThumbDrag(WidgetGUIEvent* aEvent) {
 void HTMLInputElement::FinishRangeThumbDrag(WidgetGUIEvent* aEvent) {
   MOZ_ASSERT(mIsDraggingRange);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi5_is_capturing(reinterpret_cast<uintptr_t>(PresShell::GetCapturingContent()), reinterpret_cast<uintptr_t>(this))) {
+#else
   if (PresShell::GetCapturingContent() == this) {
+#endif
     PresShell::ReleaseCapturingContent();
   }
   if (aEvent) {
@@ -3867,7 +3875,11 @@ void HTMLInputElement::CancelRangeThumbDrag(bool aIsForUserEvent) {
 void HTMLInputElement::SetValueOfRangeForUserEvent(
     Decimal aValue, SnapToTickMarks aSnapToTickMarks) {
   MOZ_ASSERT(aValue.isFinite());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi5_is_snap_tick(static_cast<uint32_t>(aSnapToTickMarks), static_cast<uint32_t>(SnapToTickMarks::Yes))) {
+#else
   if (aSnapToTickMarks == SnapToTickMarks::Yes) {
+#endif
     MaybeSnapToTickMark(aValue);
   }
 
@@ -4012,7 +4024,11 @@ nsresult HTMLInputElement::MaybeInitPickers(EventChainPostVisitor& aVisitor) {
     }
     return InitFilePicker(type);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi5_is_color(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputColor))) {
+#else
   if (mType == FormControlType::InputColor) {
+#endif
     return InitColorPicker();
   }
 
@@ -4040,7 +4056,11 @@ static bool IgnoreInputEventWithModifier(const WidgetInputEvent& aEvent,
 
 bool HTMLInputElement::StepsInputValue(
     const WidgetKeyboardEvent& aEvent) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi5_not_number(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputNumber))) {
+#else
   if (mType != FormControlType::InputNumber) {
+#endif
     return false;
   }
   if (aEvent.mMessage != eKeyPress) {
@@ -4443,7 +4463,11 @@ nsresult HTMLInputElement::PostHandleEvent(EventChainPostVisitor& aVisitor) {
                      mouseUpContent->AsElement()->GetPseudoElementType();
             };
             // TODO(emilio): Handling this should ideally not move focus.
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_dom_hi5_is_search(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputSearch))) {
+#else
             if (mType == FormControlType::InputSearch) {
+#endif
               Element* button = GetTextEditorButton();
               if (IsClickedOn(button)) {
                 SetUserInput(EmptyString(),
@@ -4487,7 +4511,11 @@ nsresult HTMLInputElement::PostHandleEvent(EventChainPostVisitor& aVisitor) {
     }
   }  // if
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_SUCCEEDED(rv) && fb_dom_hi5_is_range(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputRange))) {
+#else
   if (NS_SUCCEEDED(rv) && mType == FormControlType::InputRange) {
+#endif
     PostHandleEventForRangeThumb(aVisitor);
   }
 
@@ -4552,7 +4580,11 @@ void HTMLInputElement::ActivationBehavior(EventChainPostVisitor& aVisitor) {
       if (mForm) {
         // Hold a strong ref while dispatching
         RefPtr<HTMLFormElement> form(mForm);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_hi5_is_reset(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputReset))) {
+#else
         if (mType == FormControlType::InputReset) {
+#endif
           form->MaybeReset(this);
         } else {
           form->MaybeSubmit(this);
@@ -4582,7 +4614,11 @@ void HTMLInputElement::LegacyCanceledActivationBehavior(
     // if it was canceled and a radio button, then set the old
     // selected btn to TRUE. if it is a checkbox then set it to its
     // original value (legacy-canceled-activation)
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_hi5_old_is_radio(static_cast<uint32_t>(oldType), static_cast<uint32_t>(FormControlType::InputRadio))) {
+#else
     if (oldType == FormControlType::InputRadio) {
+#endif
       nsCOMPtr<nsIContent> content = do_QueryInterface(aVisitor.mItemData);
       HTMLInputElement* selectedRadioButton =
           HTMLInputElement::FromNodeOrNull(content);
@@ -4592,7 +4628,11 @@ void HTMLInputElement::LegacyCanceledActivationBehavior(
       // If there was no checked radio button or this one is no longer a
       // radio button we must reset it back to false to cancel the action.
       // See how the web of hack grows?
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_hi5_no_sel_or_not_radio(selectedRadioButton ? 1u : 0u, static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputRadio))) {
+#else
       if (!selectedRadioButton || mType != FormControlType::InputRadio) {
+#endif
         DoSetChecked(/* aValue */ false, /* aNotify */ true,
                      /* aSetValueChanged */ true);
       }
@@ -4627,7 +4667,11 @@ nsresult HTMLInputElement::MaybeHandleRadioButtonNavigation(
     }
     return RadioButtonMove::None;
   }();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi5_is_move_none(static_cast<uint32_t>(move), static_cast<uint32_t>(RadioButtonMove::None))) {
+#else
   if (move == RadioButtonMove::None) {
+#endif
     return NS_OK;
   }
   // Arrow key pressed, focus+select prev/next radio button
@@ -4708,7 +4752,11 @@ void HTMLInputElement::PostHandleEventForRangeThumb(
       if (!mIsDraggingRange) {
         break;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_hi5_not_capturing(reinterpret_cast<uintptr_t>(PresShell::GetCapturingContent()), reinterpret_cast<uintptr_t>(this))) {
+#else
       if (PresShell::GetCapturingContent() != this) {
+#endif
         // Someone else grabbed capture.
         CancelRangeThumbDrag();
         break;
@@ -4765,7 +4813,11 @@ void HTMLInputElement::MaybeLoadImage() {
 nsresult HTMLInputElement::BindToTree(BindContext& aContext, nsINode& aParent) {
   // If we are currently bound to a disconnected subtree root, remove
   // ourselves from it first.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi5_no_form_is_radio(mForm ? 1u : 0u, static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputRadio))) {
+#else
   if (!mForm && mType == FormControlType::InputRadio) {
+#endif
     RemoveFromRadioGroup();
   }
 
@@ -4833,7 +4885,11 @@ void HTMLInputElement::SetupShadowTree(bool aNotify) {
                            uaWidget == NotifyUAWidget::Yes ? DelegatesFocus::Yes
                                                            : DelegatesFocus::No,
                            CustomSlotDispatch::No, aNotify);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi5_notify_ua_yes(static_cast<uint32_t>(uaWidget), static_cast<uint32_t>(NotifyUAWidget::Yes))) {
+#else
   if (uaWidget == NotifyUAWidget::Yes) {
+#endif
     // The UA widget system takes care of this.
     return;
   }
@@ -4852,7 +4908,11 @@ ShadowRoot* HTMLInputElement::CreateShadowTreeBeforeLayoutIfNeeded(
     return nullptr;
   }
   if (HasChildren() && IsInComposedDoc()) [[unlikely]] {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_hi5_from_frame_ctor(static_cast<uint32_t>(aFromFrameConstruction), static_cast<uint32_t>(FromFrameConstruction::Yes))) {
+#else
     if (aFromFrameConstruction == FromFrameConstruction::Yes) {
+#endif
       // In the unlikely case we have any child, they are guaranteed to not have
       // frames if we're running from frame construction, but they might still
       // be styled and about to go out of the flat tree, so need to clear their

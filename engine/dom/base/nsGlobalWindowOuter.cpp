@@ -2562,7 +2562,11 @@ nsresult nsGlobalWindowOuter::SetNewDocument(Document* aDocument,
       }
 
       RefPtr<BrowsingContext> bc = mDocShell->GetBrowsingContext();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_gwo_not_chrome_bc(bc ? 1u : 0u, bc ? static_cast<uint32_t>(bc->GetType()) : 0u, static_cast<uint32_t>(BrowsingContext::Type::Chrome))) {
+#else
       if (!bc || bc->GetType() != BrowsingContext::Type::Chrome) {
+#endif
         return false;
       }
 
@@ -3314,7 +3318,11 @@ already_AddRefed<BrowsingContext> nsGlobalWindowOuter::GetContentInternal(
   // We return `nullptr` if the current primary content frame is out-of-process,
   // rather than a remote window proxy, as that is the existing behaviour as of
   // bug 1597437.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_gwo_parent_sys_caller(XRE_IsParentProcess() ? 1u : 0u, static_cast<uint32_t>(aCallerType), static_cast<uint32_t>(CallerType::System))) {
+#else
   if (XRE_IsParentProcess() && aCallerType == CallerType::System) {
+#endif
     nsCOMPtr<nsIDocShellTreeOwner> treeOwner = GetTreeOwner();
     if (!treeOwner) {
       aError.Throw(NS_ERROR_FAILURE);
@@ -3501,13 +3509,21 @@ nsresult nsGlobalWindowOuter::GetInnerSize(CSSSize& aSize,
   }
 
   nsSize innerSize = presShell->GetInnerSize();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_gwo_toolbar_collapsed(static_cast<uint32_t>(pc->GetDynamicToolbarState()), static_cast<uint32_t>(DynamicToolbarState::Collapsed))) {
+#else
   if (pc->GetDynamicToolbarState() == DynamicToolbarState::Collapsed) {
+#endif
     innerSize = nsLayoutUtils::ExpandHeightForViewportUnits(pc, innerSize);
   }
 
   aSize = CSSPixel::FromAppUnits(innerSize);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_gwo_is_system_caller(static_cast<uint32_t>(aCallerType), static_cast<uint32_t>(dom::CallerType::System))) {
+#else
   if (aCallerType == dom::CallerType::System) {
+#endif
     return NS_OK;
   }
 
@@ -3727,7 +3743,11 @@ int32_t nsGlobalWindowOuter::GetScreenYOuter(CallerType aCallerType,
 void nsGlobalWindowOuter::CheckSecurityWidthAndHeight(int32_t* aWidth,
                                                       int32_t* aHeight,
                                                       CallerType aCallerType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_gwo_not_system_caller(static_cast<uint32_t>(aCallerType), static_cast<uint32_t>(CallerType::System))) {
+#else
   if (aCallerType != CallerType::System) {
+#endif
     // if attempting to resize the window, hide any open popups
     nsContentUtils::HidePopupsInDocument(mDoc);
   }
@@ -3736,7 +3756,11 @@ void nsGlobalWindowOuter::CheckSecurityWidthAndHeight(int32_t* aWidth,
   if ((aWidth && *aWidth < 100) || (aHeight && *aHeight < 100)) {
     // Check security state for use in determing window dimensions
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_gwo_ne_u32(static_cast<uint32_t>(aCallerType), static_cast<uint32_t>(CallerType::System))) {
+#else
     if (aCallerType != CallerType::System) {
+#endif
       // sec check failed
       if (aWidth && *aWidth < 100) {
         *aWidth = 100;
@@ -3887,7 +3911,11 @@ bool nsGlobalWindowOuter::DispatchCustomEvent(
     const nsAString& aEventName, ChromeOnlyDispatch aChromeOnlyDispatch) {
   bool defaultActionEnabled = true;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_gwo_is_chrome_dispatch(static_cast<uint32_t>(aChromeOnlyDispatch), static_cast<uint32_t>(ChromeOnlyDispatch::eYes))) {
+#else
   if (aChromeOnlyDispatch == ChromeOnlyDispatch::eYes) {
+#endif
     nsContentUtils::DispatchEventOnlyToChrome(this, this, aEventName,
                                               CanBubble::eYes, Cancelable::eYes,
                                               &defaultActionEnabled);
@@ -4207,7 +4235,11 @@ MOZ_CAN_RUN_SCRIPT static bool MakeWidgetFullscreen(
   FullscreenTransitionDuration duration;
   bool performTransition = false;
   nsCOMPtr<nsISupports> transitionData;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_gwo_is_fs_api(static_cast<uint32_t>(aReason), static_cast<uint32_t>(FullscreenReason::ForFullscreenAPI))) {
+#else
   if (aReason == FullscreenReason::ForFullscreenAPI) {
+#endif
     GetFullscreenTransitionDuration(aFullscreen, &duration);
     if (!duration.IsSuppressed()) {
       performTransition = widget->PrepareForFullscreenTransition(
@@ -4294,7 +4326,11 @@ nsresult nsGlobalWindowOuter::SetFullscreenInternal(FullscreenReason aReason,
 
   // make sure we don't try to set full screen on a non-chrome window,
   // which might happen in embedding world
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_gwo_not_chrome_item(static_cast<int32_t>(mDocShell->ItemType()), static_cast<int32_t>(nsIDocShellTreeItem::typeChrome)))
+#else
   if (mDocShell->ItemType() != nsIDocShellTreeItem::typeChrome)
+#endif
     return NS_ERROR_FAILURE;
 
   // FullscreenReason::ForForceExitFullscreen can only be used with exiting
@@ -4334,7 +4370,11 @@ nsresult nsGlobalWindowOuter::SetFullscreenInternal(FullscreenReason aReason,
   // Note that although entering DOM fullscreen could also cause
   // consequential calls to this method, those calls will be skipped
   // at the condition above.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_gwo_is_fs_mode(static_cast<uint32_t>(aReason), static_cast<uint32_t>(FullscreenReason::ForFullscreenMode))) {
+#else
   if (aReason == FullscreenReason::ForFullscreenMode) {
+#endif
     if (!aFullscreen && mFullscreen &&
         mFullscreen.value() == FullscreenReason::ForFullscreenAPI) {
       // If we are exiting fullscreen mode, but we actually didn't

@@ -545,7 +545,11 @@ void OverOutElementsWrapper::DidDispatchOverAndEnterEvent(
   // `pointerleave` target.  Therefore, we don't need the special handling for
   // `pointerout` event target if the last `pointerover` target is temporarily
   // removed from the tree.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_esm_is_pointer_boundary(static_cast<uint32_t>(mType), static_cast<uint32_t>(OverOutElementsWrapper::BoundaryEventType::Pointer))) {
+#else
   if (mType == OverOutElementsWrapper::BoundaryEventType::Pointer) {
+#endif
     return;
   }
 
@@ -602,7 +606,11 @@ void OverOutElementsWrapper::UpdateDeepestEnterEventTarget(
 
   if (LastOverEventTargetIsOutEventTarget()) {
     MOZ_ASSERT(mDeepestEnterEventTarget);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_esm_is_pointer_type(static_cast<uint32_t>(mType), static_cast<uint32_t>(BoundaryEventType::Pointer))) {
+#else
     if (mType == BoundaryEventType::Pointer) {
+#endif
       // The spec of Pointer Events defines that once the `pointerover` event
       // target is removed from the tree, `pointerout` should not be fired on
       // that and the closest connected ancestor at the target removal should be
@@ -1295,7 +1303,11 @@ nsresult EventStateManager::PreHandleEvent(nsPresContext* aPresContext,
                                                       aTargetContent);
         PointerEventHandler::ImplicitlyCapturePointer(aTargetFrame, *aEvent);
         // https://html.spec.whatwg.org/multipage/interaction.html#activation-triggering-input-event
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_esm_is_mouse_src(static_cast<uint16_t>(mouseEvent->mInputSource), static_cast<uint16_t>(MouseEvent_Binding::MOZ_SOURCE_MOUSE))) {
+#else
         if (mouseEvent->mInputSource == MouseEvent_Binding::MOZ_SOURCE_MOUSE) {
+#endif
           NotifyTargetUserActivation(aEvent, aTargetContent);
         }
 
@@ -1348,7 +1360,11 @@ nsresult EventStateManager::PreHandleEvent(nsPresContext* aPresContext,
       LightDismissOpenPopovers(aEvent, aTargetContent);
       LightDismissOpenDialogs(aEvent, aTargetContent);
       GenerateMouseEnterExit(mouseEvent);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_esm_not_mouse_src(static_cast<uint16_t>(mouseEvent->mInputSource), static_cast<uint16_t>(MouseEvent_Binding::MOZ_SOURCE_MOUSE))) {
+#else
       if (mouseEvent->mInputSource != MouseEvent_Binding::MOZ_SOURCE_MOUSE) {
+#endif
         NotifyTargetUserActivation(aEvent, aTargetContent);
       }
       if (NeedsActiveContentChange(mouseEvent)) {
@@ -1628,7 +1644,11 @@ void EventStateManager::NotifyTargetUserActivation(WidgetEvent* aEvent,
 
       WidgetMouseEvent* mouseEvent = inputEvent->AsMouseEvent();
       if (mouseEvent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_esm_is_middle_btn(static_cast<int32_t>(mouseEvent->mButton), static_cast<int32_t>(MouseButton::eMiddle))) {
+#else
         if (mouseEvent->mButton == MouseButton::eMiddle) {
+#endif
           modifiers.SetMiddleMouse();
         }
       }
@@ -1994,7 +2014,11 @@ void EventStateManager::GetAccessKeyLabelPrefix(Element* aElement,
 
   AccessKeyType accessKeyType =
       GetAccessKeyTypeFor(aElement->OwnerDoc()->GetDocShell());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_esm_is_ak_none(static_cast<uint32_t>(accessKeyType), static_cast<uint32_t>(AccessKeyType::eNone))) {
+#else
   if (accessKeyType == AccessKeyType::eNone) {
+#endif
     return;
   }
   Modifiers modifiers = WidgetKeyboardEvent::AccessKeyModifiers(accessKeyType);
@@ -3233,7 +3257,11 @@ bool EventStateManager::DoDefaultDragStart(
   // check which drag effect should initially be used. If the effect was not
   // set, just use all actions, otherwise Windows won't allow a drop.
   uint32_t action = aDataTransfer->EffectAllowedInt();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_esm_is_drag_uninit(static_cast<uint32_t>(action), static_cast<uint32_t>(nsIDragService::DRAGDROP_ACTION_UNINITIALIZED))) {
+#else
   if (action == nsIDragService::DRAGDROP_ACTION_UNINITIALIZED) {
+#endif
     action = nsIDragService::DRAGDROP_ACTION_COPY |
              nsIDragService::DRAGDROP_ACTION_MOVE |
              nsIDragService::DRAGDROP_ACTION_LINK;
@@ -3795,10 +3823,18 @@ void EventStateManager::DoScrollText(
 
   // Don't scroll around the axis whose overflow style is hidden.
   ScrollStyles overflowStyle = aScrollContainerFrame->GetScrollStyles();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_esm_is_ovf_hidden_h(static_cast<uint32_t>(overflowStyle.mHorizontal), static_cast<uint32_t>(StyleOverflow::Hidden))) {
+#else
   if (overflowStyle.mHorizontal == StyleOverflow::Hidden) {
+#endif
     actualDevPixelScrollAmount.x = 0;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_esm_is_ovf_hidden_v(static_cast<uint32_t>(overflowStyle.mVertical), static_cast<uint32_t>(StyleOverflow::Hidden))) {
+#else
   if (overflowStyle.mVertical == StyleOverflow::Hidden) {
+#endif
     actualDevPixelScrollAmount.y = 0;
   }
 
@@ -3972,7 +4008,11 @@ void EventStateManager::DecideGestureEvent(WidgetGestureNotifyEvent* aEvent,
     LayoutFrameType currentFrameType = current->Type();
 
     // Scrollbars should always be draggable
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_esm_is_scrollbar_frame(static_cast<uint32_t>(currentFrameType), static_cast<uint32_t>(LayoutFrameType::Scrollbar))) {
+#else
     if (currentFrameType == LayoutFrameType::Scrollbar) {
+#endif
       panDirection = WidgetGestureNotifyEvent::ePanNone;
       break;
     }
@@ -4367,7 +4407,11 @@ nsresult EventStateManager::PostHandleEvent(nsPresContext* aPresContext,
         }
 
         // The rest is left button-specific.
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_esm_not_primary_btn(static_cast<int32_t>(mouseEvent->mButton), static_cast<int32_t>(MouseButton::ePrimary))) {
+#else
         if (mouseEvent->mButton != MouseButton::ePrimary) {
+#endif
           break;
         }
       } else {

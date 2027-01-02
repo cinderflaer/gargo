@@ -16468,7 +16468,11 @@ class PendingFullscreenChangeList {
     }
     void SkipToNextMatch() {
       while (mCurrent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_doc5_is_type(static_cast<uint32_t>(mCurrent->Type()), static_cast<uint32_t>(T::kType))) {
+#else
         if (mCurrent->Type() == T::kType) {
+#endif
           BrowsingContext* bc = mCurrent->Document()->GetBrowsingContext();
           if (!bc) {
             // Always automatically drop fullscreen changes which are
@@ -16668,7 +16672,11 @@ static CallState ResetFullscreen(Document& aDocument,
   if (Element* fsElement = aDocument.GetUnretargetedFullscreenElement()) {
     aDocument.CleanupFullscreenState();
     NS_ASSERTION(!aDocument.Fullscreen(), "Should reset fullscreen");
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_doc5_dispatch_fs(static_cast<uint32_t>(aDispatchEvent), static_cast<uint32_t>(DispatchFullscreenChangeEvent::Yes))) {
+#else
     if (aDispatchEvent == DispatchFullscreenChangeEvent::Yes) {
+#endif
       DispatchFullscreenChange(aDocument, fsElement);
     }
     aDocument.EnumerateSubDocuments([aDispatchEvent](Document& aSubDoc) {
@@ -16963,7 +16971,11 @@ bool Document::PopFullscreenElement(UpdateViewport aUpdateViewport) {
   if (auto* iframe = HTMLIFrameElement::FromNode(removedElement)) {
     iframe->SetFullscreenFlag(false);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_doc5_update_vp(static_cast<uint32_t>(aUpdateViewport), static_cast<uint32_t>(UpdateViewport::Yes))) {
+#else
   if (aUpdateViewport == UpdateViewport::Yes) {
+#endif
     UpdateViewportScrollbarOverrideForFullscreen(this);
   }
   return true;
@@ -17217,7 +17229,11 @@ void Document::GetWireframeWithoutFlushing(bool aIncludeNodes,
       return {0, WireframeRectType::Unknown};
     }();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_doc5_rect_unknown(static_cast<uint32_t>(rectType), static_cast<uint32_t>(WireframeRectType::Unknown))) {
+#else
     if (rectType == WireframeRectType::Unknown) {
+#endif
       continue;
     }
 
@@ -17686,7 +17702,11 @@ const char* Document::GetFullscreenError(CallerType aCallerType) {
     return "dom-fullscreen-denied-pip";
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_doc5_is_system_caller(static_cast<uint32_t>(aCallerType), static_cast<uint32_t>(CallerType::System))) {
+#else
   if (aCallerType == CallerType::System) {
+#endif
     // Chrome code can always use the fullscreen API, provided it's not
     // explicitly disabled.
     return nullptr;
@@ -18281,7 +18301,11 @@ void Document::UpdateVisibilityState(DispatchVisibilityChange aDispatchEvent) {
   }
   // 2. Set document's visibility state to visibilityState.
   mVisibilityState = visibilityState;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_doc5_dispatch_vis(static_cast<uint32_t>(aDispatchEvent), static_cast<uint32_t>(DispatchVisibilityChange::Yes))) {
+#else
   if (aDispatchEvent == DispatchVisibilityChange::Yes) {
+#endif
     // 3. Fire an event named visibilitychange at document, with its bubbles
     // attribute initialized to true.
     nsContentUtils::DispatchTrustedEvent(this, this, u"visibilitychange"_ns,
@@ -20787,7 +20811,11 @@ Maybe<nsTArray<RefPtr<nsAtom>>> Document::ResolveViewTransitionRule() {
   // Step 4. Skip if navigation: none;
   const StyleNavigationType nav =
       Servo_ViewTransitionRule_GetNavigationDescriptor(matchingRule);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_doc5_nav_none(static_cast<uint32_t>(nav), static_cast<uint32_t>(StyleNavigationType::None))) {
+#else
   if (nav == StyleNavigationType::None) {
+#endif
     return Nothing();
   }
 
@@ -21400,11 +21428,19 @@ Document::CreatePermissionGrantPromise(nsPIDOMWindowInner* aInnerWindow,
         GetCurrentSerialEventTarget(), __func__,
         [self, p, inner, principal, aHasUserInteraction,
          aRequireUserInteraction, aFrameOnly](uint32_t aAction) {
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_dom_doc5_perm_allow(static_cast<uint32_t>(aAction), static_cast<uint32_t>(nsIPermissionManager::ALLOW_ACTION))) {
+#else
           if (aAction == nsIPermissionManager::ALLOW_ACTION) {
+#endif
             p->Resolve(StorageAccessAPIHelper::eAllow, __func__);
             return;
           }
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_dom_doc5_perm_deny(static_cast<uint32_t>(aAction), static_cast<uint32_t>(nsIPermissionManager::DENY_ACTION))) {
+#else
           if (aAction == nsIPermissionManager::DENY_ACTION) {
+#endif
             p->Reject(false, __func__);
             return;
           }
@@ -21490,10 +21526,18 @@ Document::CreatePermissionGrantPromise(nsPIDOMWindowInner* aInnerWindow,
                     }
 
                     // If we can complete the permission request, do so.
+#ifdef MOZ_FIREBLOOD_GECKO
+                    if (fb_dom_doc5_not_pending(static_cast<uint32_t>(pr2), static_cast<uint32_t>(PromptResult::Pending))) {
+#else
                     if (pr2 != PromptResult::Pending) {
+#endif
                       MOZ_ASSERT_IF(pr2 != PromptResult::Granted,
                                     pr2 == PromptResult::Denied);
+#ifdef MOZ_FIREBLOOD_GECKO
+                      if (fb_dom_doc5_is_granted(static_cast<uint32_t>(pr2), static_cast<uint32_t>(PromptResult::Granted))) {
+#else
                       if (pr2 == PromptResult::Granted) {
+#endif
                         StorageAccessAPIHelper::StorageAccessPromptChoices
                             choice = StorageAccessAPIHelper::eAllow;
                         if (autoGrant) {
@@ -22366,7 +22410,11 @@ nsIPrincipal* Document::GetPrincipalForPrefBasedHacks() const {
 void Document::SetInitialStatus(InitialStatus aStatus) {
   mInitialStatus = aStatus;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_gwo_is_initial_uncomm(static_cast<uint32_t>(aStatus), static_cast<uint32_t>(InitialStatus::IsInitialUncommitted))) {
+#else
   if (aStatus == InitialStatus::IsInitialUncommitted) {
+#endif
     // Set readyState to complete silently.
     mReadyState = READYSTATE_COMPLETE;
     mSetCompleteAfterDOMContentLoaded = false;
