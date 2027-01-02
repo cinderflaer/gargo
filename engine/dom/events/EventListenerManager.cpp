@@ -1400,16 +1400,32 @@ bool EventListenerManager::HandleEventSingleListener(
 /* static */ EventMessage EventListenerManager::GetLegacyEventMessage(
     EventMessage aEventMessage) {
   // webkit-prefixed legacy events:
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_elm9_trans_end(static_cast<uint32_t>(aEventMessage), static_cast<uint32_t>(eTransitionEnd)) != 0u) {
+#else
   if (aEventMessage == eTransitionEnd) {
+#endif
     return eWebkitTransitionEnd;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_elm9_anim_start(static_cast<uint32_t>(aEventMessage), static_cast<uint32_t>(eAnimationStart)) != 0u) {
+#else
   if (aEventMessage == eAnimationStart) {
+#endif
     return eWebkitAnimationStart;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_elm9_anim_end(static_cast<uint32_t>(aEventMessage), static_cast<uint32_t>(eAnimationEnd)) != 0u) {
+#else
   if (aEventMessage == eAnimationEnd) {
+#endif
     return eWebkitAnimationEnd;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_elm9_anim_iter(static_cast<uint32_t>(aEventMessage), static_cast<uint32_t>(eAnimationIteration)) != 0u) {
+#else
   if (aEventMessage == eAnimationIteration) {
+#endif
     return eWebkitAnimationIteration;
   }
 

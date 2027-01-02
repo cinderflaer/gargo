@@ -898,7 +898,11 @@ CompareNetwork::OnStreamComplete(nsIStreamLoader* aLoader,
                                  uint32_t aLen, const uint8_t* aString) {
   MOZ_ASSERT(NS_IsMainThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_swsc9_fin_1(static_cast<uint32_t>(mState), static_cast<uint32_t>(Finished)) != 0u) {
+#else
   if (mState == Finished) {
+#endif
     return NS_OK;
   }
 
@@ -1178,7 +1182,11 @@ nsresult CompareCache::Initialize(Cache* const aCache, const nsACString& aURL) {
 }
 
 void CompareCache::Finish(nsresult aStatus, bool aInCache) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_swsc9_ne_fin_1(static_cast<uint32_t>(mState), static_cast<uint32_t>(Finished)) != 0u) {
+#else
   if (mState != Finished) {
+#endif
     mState = Finished;
     mInCache = aInCache;
     mCN->CacheFinish(aStatus);
@@ -1188,7 +1196,11 @@ void CompareCache::Finish(nsresult aStatus, bool aInCache) {
 void CompareCache::Abort() {
   MOZ_ASSERT(NS_IsMainThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_swsc9_ne_fin_2(static_cast<uint32_t>(mState), static_cast<uint32_t>(Finished)) != 0u) {
+#else
   if (mState != Finished) {
+#endif
     mState = Finished;
 
     if (mPump) {
@@ -1204,7 +1216,11 @@ CompareCache::OnStreamComplete(nsIStreamLoader* aLoader, nsISupports* aContext,
                                const uint8_t* aString) {
   MOZ_ASSERT(NS_IsMainThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_swsc9_fin_2(static_cast<uint32_t>(mState), static_cast<uint32_t>(Finished)) != 0u) {
+#else
   if (mState == Finished) {
+#endif
     return aStatus;
   }
 

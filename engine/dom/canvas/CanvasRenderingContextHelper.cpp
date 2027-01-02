@@ -247,11 +247,19 @@ bool CanvasRenderingContextHelper::GetOrCreateContext(
       glean::canvas::webgl_success
           .EnumGet(glean::canvas::WebglSuccessLabel::eFalse)
           .Add();
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_dom_crch9_webgl2_1(static_cast<uint32_t>(aContextType), static_cast<uint32_t>(CanvasContextType::WebGL2)) != 0u) {
+#else
     } else if (aContextType == CanvasContextType::WebGL2) {
+#endif
       glean::canvas::webgl2_success
           .EnumGet(glean::canvas::Webgl2SuccessLabel::eFalse)
           .Add();
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_dom_crch9_webgpu_1(static_cast<uint32_t>(aContextType), static_cast<uint32_t>(CanvasContextType::WebGPU)) != 0u) {
+#else
     } else if (aContextType == CanvasContextType::WebGPU) {
+#endif
       // Telemetry::Accumulate(Telemetry::CANVAS_WEBGPU_SUCCESS, 0);
     }
 
@@ -267,11 +275,19 @@ bool CanvasRenderingContextHelper::GetOrCreateContext(
     glean::canvas::webgl_success
         .EnumGet(glean::canvas::WebglSuccessLabel::eTrue)
         .Add();
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_crch9_webgl2_2(static_cast<uint32_t>(aContextType), static_cast<uint32_t>(CanvasContextType::WebGL2)) != 0u) {
+#else
   } else if (aContextType == CanvasContextType::WebGL2) {
+#endif
     glean::canvas::webgl2_success
         .EnumGet(glean::canvas::Webgl2SuccessLabel::eTrue)
         .Add();
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_crch9_webgpu_2(static_cast<uint32_t>(aContextType), static_cast<uint32_t>(CanvasContextType::WebGPU)) != 0u) {
+#else
   } else if (aContextType == CanvasContextType::WebGPU) {
+#endif
     // Telemetry::Accumulate(Telemetry::CANVAS_WEBGPU_SUCCESS, 1);
   }
 

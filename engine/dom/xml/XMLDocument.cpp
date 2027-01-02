@@ -84,10 +84,18 @@ nsresult NS_NewDOMDocument(Document** aInstancePtrResult,
     rv = NS_NewHTMLDocument(getter_AddRefs(d), aPrincipal, aPrincipal,
                             aLoadedAsData);
     isHTML = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_xmld9_flavor_xml(static_cast<uint32_t>(aFlavor), static_cast<uint32_t>(DocumentFlavor::XML)) != 0u) {
+#else
   } else if (aFlavor == DocumentFlavor::XML) {
+#endif
     rv = NS_NewXMLDocument(getter_AddRefs(d), aPrincipal, aPrincipal,
                            aLoadedAsData);
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_xmld9_flavor_plain(static_cast<uint32_t>(aFlavor), static_cast<uint32_t>(DocumentFlavor::Plain)) != 0u) {
+#else
   } else if (aFlavor == DocumentFlavor::Plain) {
+#endif
     rv = NS_NewXMLDocument(getter_AddRefs(d), aPrincipal, aPrincipal,
                            aLoadedAsData, true);
   } else if (aDoctype) {

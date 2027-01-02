@@ -4123,7 +4123,11 @@ FullscreenTransitionTask::Run() {
     mWindow->mIsInFullScreenTransition = false;
     return NS_OK;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_gwo9_before_toggle(static_cast<uint32_t>(stage), static_cast<uint32_t>(eBeforeToggle)) != 0u) {
+#else
   if (stage == eBeforeToggle) {
+#endif
     PROFILER_MARKER_UNTYPED("Fullscreen transition start", DOM);
 
     mWindow->mIsInFullScreenTransition = true;
@@ -4135,7 +4139,11 @@ FullscreenTransitionTask::Run() {
     mWidget->PerformFullscreenTransition(nsIWidget::eBeforeFullscreenToggle,
                                          mDuration.mFadeIn, mTransitionData,
                                          this);
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_gwo9_toggle_fs(static_cast<uint32_t>(stage), static_cast<uint32_t>(eToggleFullscreen)) != 0u) {
+#else
   } else if (stage == eToggleFullscreen) {
+#endif
     PROFILER_MARKER_UNTYPED("Fullscreen toggle start", DOM);
     mFullscreenChangeStartTime = TimeStamp::Now();
     // Toggle the fullscreen state on the widget. If the widget refuses,
@@ -4164,13 +4172,21 @@ FullscreenTransitionTask::Run() {
         Preferences::GetUint("full-screen-api.transition.timeout", 1000);
     NS_NewTimerWithObserver(getter_AddRefs(mTimer), observer, timeout,
                             nsITimer::TYPE_ONE_SHOT);
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_gwo9_after_toggle(static_cast<uint32_t>(stage), static_cast<uint32_t>(eAfterToggle)) != 0u) {
+#else
   } else if (stage == eAfterToggle) {
+#endif
     glean::dom::fullscreen_transition_black.AccumulateRawDuration(
         TimeStamp::Now() - mFullscreenChangeStartTime);
     mWidget->PerformFullscreenTransition(nsIWidget::eAfterFullscreenToggle,
                                          mDuration.mFadeOut, mTransitionData,
                                          this);
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_gwo9_stage_end(static_cast<uint32_t>(stage), static_cast<uint32_t>(eEnd)) != 0u) {
+#else
   } else if (stage == eEnd) {
+#endif
     PROFILER_MARKER_UNTYPED("Fullscreen transition end", DOM);
 
     mWindow->mIsInFullScreenTransition = false;

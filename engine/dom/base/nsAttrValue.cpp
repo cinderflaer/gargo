@@ -1152,7 +1152,11 @@ bool nsAttrValue::Equals(const nsAtom* aValue,
         }
         const char16_t* strData = static_cast<char16_t*>(str->Data());
         const char16_t* valData = aValue->GetUTF16String();
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_av9_case_1(static_cast<uint32_t>(aCaseSensitive), static_cast<uint32_t>(eCaseMatters)) != 0u) {
+#else
         if (aCaseSensitive == eCaseMatters) {
+#endif
           // Avoid string construction / destruction for the easy case.
           return ArrayEqual(strData, valData, strLen);
         }
@@ -1178,7 +1182,11 @@ struct HasPrefixFn {
   static bool Check(const char16_t* aAttrValue, size_t aAttrLen,
                     const nsAString& aSearchValue,
                     nsCaseTreatment aCaseSensitive) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_av9_case_2(static_cast<uint32_t>(aCaseSensitive), static_cast<uint32_t>(eCaseMatters)) != 0u) {
+#else
     if (aCaseSensitive == eCaseMatters) {
+#endif
       if (aSearchValue.Length() > aAttrLen) {
         return false;
       }
@@ -1195,7 +1203,11 @@ struct HasSuffixFn {
   static bool Check(const char16_t* aAttrValue, size_t aAttrLen,
                     const nsAString& aSearchValue,
                     nsCaseTreatment aCaseSensitive) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_av9_case_3(static_cast<uint32_t>(aCaseSensitive), static_cast<uint32_t>(eCaseMatters)) != 0u) {
+#else
     if (aCaseSensitive == eCaseMatters) {
+#endif
       if (aSearchValue.Length() > aAttrLen) {
         return false;
       }
@@ -1212,7 +1224,11 @@ struct HasSubstringFn {
   static bool Check(const char16_t* aAttrValue, size_t aAttrLen,
                     const nsAString& aSearchValue,
                     nsCaseTreatment aCaseSensitive) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_av9_case_4(static_cast<uint32_t>(aCaseSensitive), static_cast<uint32_t>(eCaseMatters)) != 0u) {
+#else
     if (aCaseSensitive == eCaseMatters) {
+#endif
       if (aSearchValue.IsEmpty()) {
         return true;
       }

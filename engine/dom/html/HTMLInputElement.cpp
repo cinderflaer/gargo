@@ -3939,7 +3939,11 @@ void HTMLInputElement::StopNumberControlSpinnerSpin(SpinnerStopState aState) {
 
   mNumberControlSpinnerIsSpinning = false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi9_allow_disp(static_cast<uint32_t>(aState), static_cast<uint32_t>(eAllowDispatchingEvents)) != 0u) {
+#else
   if (aState == eAllowDispatchingEvents) {
+#endif
     FireChangeEventIfNeeded();
   }
 }

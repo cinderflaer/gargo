@@ -1067,7 +1067,11 @@ nsImageLoadingContent::FrameDestroyed(nsIFrame* aFrame) {
 /* static */
 nsContentPolicyType nsImageLoadingContent::PolicyTypeForLoad(
     ImageLoadType aImageLoadType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ilc9_imageset_1(static_cast<uint32_t>(aImageLoadType), static_cast<uint32_t>(eImageLoadType_Imageset)) != 0u) {
+#else
   if (aImageLoadType == eImageLoadType_Imageset) {
+#endif
     return nsIContentPolicy::TYPE_IMAGESET;
   }
 
@@ -1242,7 +1246,11 @@ nsresult nsImageLoadingContent::LoadImage(nsIURI* aNewURI, bool aForce,
   if (!aNewURI) {
     // Cancel image requests and then fire only error event per spec.
     CancelImageRequests(aNotify);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_ilc9_normal(static_cast<uint32_t>(aImageLoadType), static_cast<uint32_t>(eImageLoadType_Normal)) != 0u) {
+#else
     if (aImageLoadType == eImageLoadType_Normal) {
+#endif
       // Mark error event as cancelable only for src="" case, since only this
       // error causes site compat problem (bug 1308069) for now.
       FireEvent(u"error"_ns, true);
@@ -1759,7 +1767,11 @@ RefPtr<imgRequestProxy>& nsImageLoadingContent::PrepareCurrentRequest(
   // Get rid of anything that was there previously.
   ClearCurrentRequest(NS_BINDING_ABORTED, Some(OnNonvisible::DiscardImages));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ilc9_imageset_2(static_cast<uint32_t>(aImageLoadType), static_cast<uint32_t>(eImageLoadType_Imageset)) != 0u) {
+#else
   if (aImageLoadType == eImageLoadType_Imageset) {
+#endif
 #ifdef MOZ_FIREBLOOD_GECKO
     loadData.mCurrentRequestFlags = fb_dom_ilc_set_cur_imageset(
         loadData.mCurrentRequestFlags, REQUEST_IS_IMAGESET);
@@ -1778,7 +1790,11 @@ RefPtr<imgRequestProxy>& nsImageLoadingContent::PreparePendingRequest(
   // Get rid of anything that was there previously.
   ClearPendingRequest(NS_BINDING_ABORTED, Some(OnNonvisible::DiscardImages));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ilc9_imageset_3(static_cast<uint32_t>(aImageLoadType), static_cast<uint32_t>(eImageLoadType_Imageset)) != 0u) {
+#else
   if (aImageLoadType == eImageLoadType_Imageset) {
+#endif
 #ifdef MOZ_FIREBLOOD_GECKO
     loadData.mPendingRequestFlags = fb_dom_ilc_set_pend_imageset(
         loadData.mPendingRequestFlags, REQUEST_IS_IMAGESET);

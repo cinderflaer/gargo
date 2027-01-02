@@ -930,7 +930,11 @@ void PaymentRequest::UpdatePayment(JSContext* aCx,
                                    const PaymentDetailsUpdate& aDetails,
                                    ErrorResult& aRv) {
   MOZ_ASSERT(aCx);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_pr9_ne_inter_1(static_cast<uint32_t>(mState), static_cast<uint32_t>(eInteractive)) != 0u) {
+#else
   if (mState != eInteractive) {
+#endif
     aRv.ThrowInvalidStateError(
         "The PaymentRequest state should be 'Interactive'");
     return;
@@ -954,7 +958,11 @@ void PaymentRequest::AbortUpdate(ErrorResult& aReason) {
 
   // Completely ignoring the call when the PaymentRequest state is not
   // eInteractive.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_pr9_ne_inter_2(static_cast<uint32_t>(mState), static_cast<uint32_t>(eInteractive)) != 0u) {
+#else
   if (mState != eInteractive) {
+#endif
     aReason.SuppressException();
     return;
   }
@@ -981,7 +989,11 @@ void PaymentRequest::AbortUpdate(ErrorResult& aReason) {
 void PaymentRequest::RetryPayment(JSContext* aCx,
                                   const PaymentValidationErrors& aErrors,
                                   ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_pr9_eq_inter_1(static_cast<uint32_t>(mState), static_cast<uint32_t>(eInteractive)) != 0u) {
+#else
   if (mState == eInteractive) {
+#endif
     aRv.ThrowInvalidStateError(
         "Call Retry() when the PaymentReqeust state is 'Interactive'");
     return;
@@ -1240,7 +1252,11 @@ void PaymentRequest::NotifyOwnerDocumentActivityChanged() {
   NS_ENSURE_TRUE_VOID(doc);
 
   if (!InFullyActiveDocument()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_pr9_eq_inter_2(static_cast<uint32_t>(mState), static_cast<uint32_t>(eInteractive)) != 0u) {
+#else
     if (mState == eInteractive) {
+#endif
       if (mAcceptPromise) {
         mAcceptPromise->MaybeReject(NS_ERROR_DOM_ABORT_ERR);
         mAcceptPromise = nullptr;

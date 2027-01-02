@@ -5207,7 +5207,11 @@ void EventStateManager::UpdateCursor(nsPresContext* aPresContext,
 
   if (mHidingCursorWhileTyping) {
     cursor = StyleCursorKind::None;
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_esm9_lock_cursor(static_cast<uint32_t>(mLockCursor), static_cast<uint32_t>(kInvalidCursorKind)) != 0u) {
+#else
   } else if (mLockCursor != kInvalidCursorKind) {
+#endif
     // If cursor is locked just use the locked one
     cursor = mLockCursor;
   } else if (aTargetFrame) {
@@ -5596,7 +5600,11 @@ EventStateManager::DispatchMouseOrPointerBoundaryEvent(
     // If we are entering/leaving remote content, dispatch a mouse enter/exit
     // event to the remote frame.
     if (IsTopLevelRemoteTarget(targetContent)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_esm9_mouse_out(static_cast<uint32_t>(aMessage), static_cast<uint32_t>(eMouseOut)) != 0u) {
+#else
       if (aMessage == eMouseOut) {
+#endif
         // For remote content, send a puppet widget mouse exit event.
         UniquePtr<WidgetMouseEvent> remoteEvent =
             CreateMouseOrPointerWidgetEvent(aMouseEvent, eMouseExitFromWidget,
@@ -5610,7 +5618,11 @@ EventStateManager::DispatchMouseOrPointerBoundaryEvent(
         mCurrentTarget =
             mPresContext->GetPrimaryOrAreaImageFrameFor(targetContent);
         HandleCrossProcessEvent(remoteEvent.get(), &status);
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_dom_esm9_mouse_over(static_cast<uint32_t>(aMessage), static_cast<uint32_t>(eMouseOver)) != 0u) {
+#else
       } else if (aMessage == eMouseOver) {
+#endif
         UniquePtr<WidgetMouseEvent> remoteEvent =
             CreateMouseOrPointerWidgetEvent(aMouseEvent, eMouseEnterIntoWidget,
                                             relatedContent);

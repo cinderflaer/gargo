@@ -5093,7 +5093,11 @@ nsresult QuotaManager::InitializeRepository(PersistenceType aPersistenceType,
                QM_TRY(MOZ_TO_RESULT(
                    info.mOriginDirectory->RenameTo(nullptr, originDirName)));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+               if (fb_dom_qap9_ne_persist_1(static_cast<uint32_t>(aPersistenceType), static_cast<uint32_t>(PERSISTENCE_TYPE_PERSISTENT)) != 0u) {
+#else
                if (aPersistenceType != PERSISTENCE_TYPE_PERSISTENT) {
+#endif
                  AddTemporaryOrigin(metadata);
                }
 
@@ -5103,7 +5107,11 @@ nsresult QuotaManager::InitializeRepository(PersistenceType aPersistenceType,
                    targetDirectory, metadata, /* aForGroup */ false, cacheMap,
                    /* aDeriveAccessTimeFromDisk */ true, computedAccessTime)));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+               if (fb_dom_qap9_ne_persist_2(static_cast<uint32_t>(aPersistenceType), static_cast<uint32_t>(PERSISTENCE_TYPE_PERSISTENT)) != 0u) {
+#else
                if (aPersistenceType != PERSISTENCE_TYPE_PERSISTENT) {
+#endif
                  auto updatedMetadata = metadata;
                  updatedMetadata.mLastAccessTime = computedAccessTime;
                  std::forward<OriginFunc>(aOriginFunc)(updatedMetadata);

@@ -181,7 +181,11 @@ Maybe<uint64_t> PerformanceInteractionMetrics::ComputeInteractionId(
   }
 
   // Step 9. If type is compositionstart:
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_pim9_comp_start(static_cast<uint32_t>(eventType), static_cast<uint32_t>(eCompositionStart)) != 0u) {
+#else
   if (eventType == eCompositionStart) {
+#endif
     MOZ_LOG(gEventTimingLog, mozilla::LogLevel::Debug,
             ("PendingKeyDowns: compositionstart clearing %u pending keydowns",
              mPendingKeyDowns.Count()));
@@ -199,7 +203,11 @@ Maybe<uint64_t> PerformanceInteractionMetrics::ComputeInteractionId(
   }
 
   // Step 10. If type is input:
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_pim9_editor_input(static_cast<uint32_t>(eventType), static_cast<uint32_t>(eEditorInput)) != 0u) {
+#else
   if (eventType == eEditorInput) {
+#endif
     // Step 10.1. If event is not an instance of InputEvent, return 0.
     const auto* inputEvent = aEvent->AsEditorInputEvent();
     if (!inputEvent) {
@@ -225,8 +233,16 @@ Maybe<uint64_t> PerformanceInteractionMetrics::ComputeInteractionId(
   auto pointerId = mouseEvent->pointerId;
 
   // Step 11.2. If type is click:
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_pim9_ptr_click(static_cast<uint32_t>(eventType), static_cast<uint32_t>(ePointerClick)) != 0u) {
+#else
   if (eventType == ePointerClick) {
+#endif
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_pim9_non_ptr_id(static_cast<uint32_t>(pointerId), static_cast<uint32_t>(kNonPointerId)) != 0u) {
+#else
     if (pointerId == kNonPointerId) {
+#endif
       // -1 pointerId is a reserved value to indicate events that were generated
       // by something other than a pointer device, like keydown.
       // Return the interaction value of the keydown event instead.

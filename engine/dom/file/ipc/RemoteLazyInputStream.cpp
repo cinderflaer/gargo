@@ -442,7 +442,11 @@ RemoteLazyInputStream::ReadSegments(nsWriteSegmentFun aWriter, void* aClosure,
       return NS_BASE_STREAM_WOULD_BLOCK;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_rlis9_closed_1(static_cast<uint32_t>(mState), static_cast<uint32_t>(eClosed)) != 0u) {
+#else
     if (mState == eClosed) {
+#endif
       return NS_BASE_STREAM_CLOSED;
     }
 
@@ -511,7 +515,11 @@ RemoteLazyInputStream::Close() {
 
   {
     MutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_rlis9_closed_2(static_cast<uint32_t>(mState), static_cast<uint32_t>(eClosed)) != 0u) {
+#else
     if (mState == eClosed) {
+#endif
       return NS_OK;
     }
 
@@ -581,7 +589,11 @@ RemoteLazyInputStream::CloneWithRange(uint64_t aStart, uint64_t aLength,
   nsresult rv;
 
   RefPtr<RemoteLazyInputStream> stream;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_rlis9_closed_3(static_cast<uint32_t>(mState), static_cast<uint32_t>(eClosed)) != 0u) {
+#else
   if (mState == eClosed) {
+#endif
     MOZ_LOG(gRemoteLazyStreamLog, LogLevel::Verbose, ("Cloning closed stream"));
     stream = new RemoteLazyInputStream();
     stream.forget(aResult);
@@ -905,7 +917,11 @@ RemoteLazyInputStream::OnInputStreamReady(nsIAsyncInputStream* aStream) {
             ("OnInputStreamReady %s", Describe().get()));
 
     // We have been closed in the meantime.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_rlis9_closed_4(static_cast<uint32_t>(mState), static_cast<uint32_t>(eClosed)) != 0u) {
+#else
     if (mState == eClosed) {
+#endif
       return NS_OK;
     }
 

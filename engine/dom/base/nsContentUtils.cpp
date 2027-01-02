@@ -1631,7 +1631,11 @@ nsContentUtils::SerializeAutocompleteAttribute(
   mozilla::dom::AutocompleteInfo info;
   AutocompleteAttrState state =
       InternalSerializeAutocompleteAttribute(aAttr, info);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ncu9_ac_valid(static_cast<uint32_t>(state), static_cast<uint32_t>(eAutocompleteAttrState_Valid)) != 0u) {
+#else
   if (state == eAutocompleteAttrState_Valid) {
+#endif
     // Concatenate the info fields.
     aResult = info.mSection;
 
@@ -1823,7 +1827,11 @@ nsContentUtils::InternalSerializeAutocompleteAttribute(
   --index;
   tokenString = nsDependentAtomString(aAttrVal->AtomAt(index));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ncu9_ac_contact(static_cast<uint32_t>(category), static_cast<uint32_t>(eAutocompleteCategory_CONTACT)) != 0u) {
+#else
   if (category == eAutocompleteCategory_CONTACT) {
+#endif
     if (!aGrantAllValidValue) {
       unsupported = enumValue.ParseEnumValue(
           tokenString, kAutocompleteUnsupportedContactFieldHintTable, false);
@@ -7894,7 +7902,11 @@ uint32_t ComputeSanitizationFlags(nsIPrincipal* aPrincipal, int32_t aFlags) {
              aFlags >= 0);
 
   if (aPrincipal->IsSystemPrincipal() || aPrincipal->SchemeIs("about")) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_ncu9_parse_priv_1(static_cast<uint32_t>(aFlags), static_cast<uint32_t>(nsContentUtils::kParseFragmentPrivilegedDefaultSanitization)) != 0u) {
+#else
     if (aFlags == nsContentUtils::kParseFragmentPrivilegedDefaultSanitization) {
+#endif
       // If this is a chrome-privileged document and no explicit flags
       // were passed, then use these sanitization flags.
       return nsIParserUtils::SanitizerAllowStyle |
@@ -7956,7 +7968,11 @@ nsresult nsContentUtils::ParseFragmentHTML(
   //
   // For SetHTML the flag is kParseFragmentNoSanitization, because that function
   // already sanitizes.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ncu9_parse_priv_2(static_cast<uint32_t>(aFlags), static_cast<uint32_t>(kParseFragmentPrivilegedDefaultSanitization)) != 0u) {
+#else
   if (aFlags == kParseFragmentPrivilegedDefaultSanitization) {
+#endif
     DOMSecurityMonitor::AuditParsingOfHTMLXMLFragments(nodePrincipal,
                                                        aSourceBuffer);
   }

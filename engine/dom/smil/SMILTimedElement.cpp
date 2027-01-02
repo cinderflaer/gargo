@@ -1110,7 +1110,11 @@ void SMILTimedElement::BindToTree(Element& aContextElement) {
 
   // If we were already active then clear all our timing information and start
   // afresh
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_smil9_ne_startup_1(static_cast<uint32_t>(mElementState), static_cast<uint32_t>(SMILElementState::Startup)) != 0u) {
+#else
   if (mElementState != SMILElementState::Startup) {
+#endif
     mSeekState = SMILSeekState::NotSeeking;
     Rewind();
   }
@@ -1246,7 +1250,11 @@ void SMILTimedElement::ClearSpecs(TimeValueSpecList& aSpecs,
 }
 
 void SMILTimedElement::ClearIntervals() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_smil9_ne_startup_2(static_cast<uint32_t>(mElementState), static_cast<uint32_t>(SMILElementState::Startup)) != 0u) {
+#else
   if (mElementState != SMILElementState::Startup) {
+#endif
     mElementState = SMILElementState::PostActive;
   }
   mCurrentRepeatIteration = 0;
@@ -1393,14 +1401,22 @@ void SMILTimedElement::DoPostSeek() {
   switch (mSeekState) {
     case SMILSeekState::ForwardFromActive:
     case SMILSeekState::BackwardFromActive:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_smil9_ne_active(static_cast<uint32_t>(mElementState), static_cast<uint32_t>(SMILElementState::Active)) != 0u) {
+#else
       if (mElementState != SMILElementState::Active) {
+#endif
         FireTimeEventAsync(eSMILEndEvent, 0);
       }
       break;
 
     case SMILSeekState::ForwardFromInactive:
     case SMILSeekState::BackwardFromInactive:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_smil9_eq_active(static_cast<uint32_t>(mElementState), static_cast<uint32_t>(SMILElementState::Active)) != 0u) {
+#else
       if (mElementState == SMILElementState::Active) {
+#endif
         FireTimeEventAsync(eSMILBeginEvent, 0);
       }
       break;
