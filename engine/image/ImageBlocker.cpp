@@ -9,6 +9,10 @@
 #include "nsIPermissionManager.h"
 #include "nsNetUtil.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 using namespace mozilla::image;
 
@@ -19,6 +23,28 @@ ImageBlocker::ShouldLoad(nsIURI* aContentLocation, nsILoadInfo* aLoadInfo,
                          int16_t* aShouldLoad) {
   *aShouldLoad = nsIContentPolicy::ACCEPT;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_imbl_has_location(aContentLocation ? 1 : 0)) {
+    // Bug 1720280: Ideally we should block the load, but to avoid a potential
+    // null pointer deref, we return early in this case. Please note that
+    // the ImageBlocker only applies about http/https loads anyway.
+    return NS_OK;
+  }
+
+  if (!fb_gfx_imbl_is_image_type(
+          nsContentUtils::IsImageType(aLoadInfo->GetExternalContentPolicyType())
+              ? 1
+              : 0)) {
+    return NS_OK;
+  }
+
+  if (fb_gfx_imbl_should_block(
+          ImageBlocker::ShouldBlock(aContentLocation) ? 1 : 0)) {
+    NS_SetRequestBlockingReason(
+        aLoadInfo, nsILoadInfo::BLOCKING_REASON_CONTENT_POLICY_CONTENT_BLOCKED);
+    *aShouldLoad = nsIContentPolicy::REJECT_TYPE;
+  }
+#else
   if (!aContentLocation) {
     // Bug 1720280: Ideally we should block the load, but to avoid a potential
     // null pointer deref, we return early in this case. Please note that
@@ -35,6 +61,7 @@ ImageBlocker::ShouldLoad(nsIURI* aContentLocation, nsILoadInfo* aLoadInfo,
         aLoadInfo, nsILoadInfo::BLOCKING_REASON_CONTENT_POLICY_CONTENT_BLOCKED);
     *aShouldLoad = nsIContentPolicy::REJECT_TYPE;
   }
+#endif
 
   return NS_OK;
 }
@@ -51,8 +78,14 @@ ImageBlocker::ShouldProcess(nsIURI* /*aContentLocation*/,
 /* static */
 bool ImageBlocker::ShouldBlock(nsIURI* aContentLocation) {
   // Block loading images depending on the permissions.default.image pref.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_imbl_pref_denies_image(
+          static_cast<int32_t>(StaticPrefs::permissions_default_image()),
+          static_cast<int32_t>(nsIPermissionManager::DENY_ACTION))) {
+#else
   if (StaticPrefs::permissions_default_image() !=
       nsIPermissionManager::DENY_ACTION) {
+#endif
     return false;
   }
 

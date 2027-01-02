@@ -12,6 +12,10 @@
 #include "nsIconURI.h"
 #include "nsNetCID.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 ///////////////////////////////////////////////////////////////////////////////
 
 nsIconProtocolHandler::nsIconProtocolHandler() = default;
@@ -41,6 +45,26 @@ nsIconProtocolHandler::AllowPort(int32_t /*port*/, const char* /*scheme*/,
 NS_IMETHODIMP
 nsIconProtocolHandler::NewChannel(nsIURI* aUrl, nsILoadInfo* aLoadInfo,
                                   nsIChannel** result) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_icph_is_image_type(
+          nsContentUtils::IsImageType(aLoadInfo->GetExternalContentPolicyType())
+              ? 1
+              : 0)) {
+    return NS_ERROR_CONTENT_BLOCKED;
+  }
+
+  nsIconChannel* channel = new nsIconChannel;
+  if (!fb_gfx_icph_has_channel(channel ? 1 : 0)) {
+    return NS_ERROR_OUT_OF_MEMORY;
+  }
+  NS_ADDREF(channel);
+
+  nsresult rv = channel->Init(aUrl, aLoadInfo);
+  if (fb_gfx_icph_init_failed(NS_FAILED(rv) ? 1 : 0)) {
+    NS_RELEASE(channel);
+    return rv;
+  }
+#else
   if (!nsContentUtils::IsImageType(aLoadInfo->GetExternalContentPolicyType())) {
     return NS_ERROR_CONTENT_BLOCKED;
   }
@@ -56,6 +80,7 @@ nsIconProtocolHandler::NewChannel(nsIURI* aUrl, nsILoadInfo* aLoadInfo,
     NS_RELEASE(channel);
     return rv;
   }
+#endif
 
   *result = channel;
   return NS_OK;

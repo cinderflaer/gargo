@@ -7,6 +7,10 @@
 #include "mozilla/ServoBindings.h"
 #include "mozilla/dom/CSSPropertyRuleBinding.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla::dom {
 
 bool CSSPropertyRule::IsCCLeaf() const { return Rule::IsCCLeaf(); }
@@ -63,7 +67,11 @@ bool CSSPropertyRule::Inherits() const {
 
 void CSSPropertyRule::GetInitialValue(nsACString& aInitialValueStr) const {
   bool found = Servo_PropertyRule_GetInitialValue(mRawRule, &aInitialValueStr);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cprl_missing_initial_val(found ? 1 : 0)) {
+#else
   if (!found) {
+#endif
     aInitialValueStr.SetIsVoid(true);
   }
 }

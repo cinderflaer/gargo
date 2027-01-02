@@ -7,6 +7,10 @@
 #include "mozilla/Likely.h"
 #include "nsPresContext.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 
 ManagedPostRefreshObserver::ManagedPostRefreshObserver(nsPresContext* aPc,
@@ -24,13 +28,36 @@ void ManagedPostRefreshObserver::Cancel() {
   // Caller holds a strong reference, so no need to reference stuff from here.
   auto action = std::move(mAction);
   mAction = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rfob_has_action(action ? 1 : 0)) {
+#else
   if (action) {
+#endif
     action(true);
   }
   mPresContext = nullptr;
 }
 
 void ManagedPostRefreshObserver::DidRefresh() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(fb_gfx_rfob_no_action(mAction ? 1 : 0))) {
+    return;
+  }
+
+  RefPtr<ManagedPostRefreshObserver> thisObject = this;
+  auto action = std::move(mAction);
+  mAction = nullptr;
+  Unregister unregister = action(false);
+  if (fb_gfx_rfob_should_unregister(static_cast<int32_t>(unregister),
+                                    static_cast<int32_t>(Unregister::Yes))) {
+    RefPtr<nsPresContext> pc = std::move(mPresContext);
+    if (fb_gfx_rfob_has_pc(pc ? 1 : 0)) {
+      pc->UnregisterManagedPostRefreshObserver(this);
+    }
+  } else {
+    mAction = std::move(action);
+  }
+#else
   if (MOZ_UNLIKELY(!mAction)) {
     return;
   }
@@ -50,6 +77,7 @@ void ManagedPostRefreshObserver::DidRefresh() {
   } else {
     mAction = std::move(action);
   }
+#endif
 }
 
 }  // namespace mozilla

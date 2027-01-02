@@ -16,6 +16,10 @@
 #include "nsICategoryManager.h"
 #include "nsServiceManagerUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 using namespace mozilla::image;
 
 #ifdef MOZ_JXL
@@ -60,7 +64,11 @@ static bool sInitialized = false;
 nsresult mozilla::image::EnsureModuleInitialized() {
   MOZ_ASSERT(NS_IsMainThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_immd_already_init(sInitialized ? 1 : 0)) {
+#else
   if (sInitialized) {
+#endif
     return NS_OK;
   }
 
@@ -82,7 +90,11 @@ nsresult mozilla::image::EnsureModuleInitialized() {
 }
 
 void mozilla::image::ShutdownModule() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_immd_not_init(sInitialized ? 1 : 0)) {
+#else
   if (!sInitialized) {
+#endif
     return;
   }
   imgLoader::Shutdown();

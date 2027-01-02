@@ -7,6 +7,10 @@
 #include "mozilla/layers/CompositorBridgeParent.h"
 #include "mozilla/layers/CompositorThread.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 using mozilla::layers::CompositorBridgeParent;
 using mozilla::layers::CompositorThreadHolder;
 
@@ -33,7 +37,11 @@ VsyncBridgeParent::VsyncBridgeParent() : mOpen(false) {
 VsyncBridgeParent::~VsyncBridgeParent() { MOZ_COUNT_DTOR(VsyncBridgeParent); }
 
 void VsyncBridgeParent::Open(Endpoint<PVsyncBridgeParent>&& aEndpoint) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_vbpr_bind_failed(aEndpoint.Bind(this) ? 1 : 0)) {
+#else
   if (!aEndpoint.Bind(this)) {
+#endif
     // We can't recover from this.
     MOZ_CRASH("Failed to bind VsyncBridgeParent to endpoint");
   }
@@ -47,7 +55,12 @@ mozilla::ipc::IPCResult VsyncBridgeParent::RecvNotifyVsync(
 }
 
 void VsyncBridgeParent::Shutdown() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_vbpr_need_dispatch_shutdown(
+          CompositorThreadHolder::IsInCompositorThread() ? 1 : 0)) {
+#else
   if (!CompositorThreadHolder::IsInCompositorThread()) {
+#endif
     layers::CompositorThread()->Dispatch(
         NewRunnableMethod("gfx::VsyncBridgeParent::ShutdownImpl", this,
                           &VsyncBridgeParent::ShutdownImpl));
@@ -58,7 +71,11 @@ void VsyncBridgeParent::Shutdown() {
 }
 
 void VsyncBridgeParent::ShutdownImpl() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_vbpr_is_open(mOpen ? 1 : 0)) {
+#else
   if (mOpen) {
+#endif
     Close();
     mOpen = false;
   }

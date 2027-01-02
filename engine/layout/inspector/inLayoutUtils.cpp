@@ -12,6 +12,10 @@
 #include "nsPIDOMWindow.h"
 #include "nsPresContext.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 using namespace mozilla::dom;
 
@@ -20,7 +24,11 @@ using namespace mozilla::dom;
 EventStateManager* inLayoutUtils::GetEventStateManagerFor(Element& aElement) {
   Document* doc = aElement.OwnerDoc();
   nsPresContext* presContext = doc->GetPresContext();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_inlu_has_pres_context(presContext ? 1 : 0)) {
+#else
   if (!presContext) {
+#endif
     return nullptr;
   }
 
@@ -29,12 +37,21 @@ EventStateManager* inLayoutUtils::GetEventStateManagerFor(Element& aElement) {
 
 Document* inLayoutUtils::GetSubDocumentFor(nsINode* aNode) {
   nsCOMPtr<nsIContent> content = do_QueryInterface(aNode);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_inlu_has_content(content ? 1 : 0)) {
+    nsCOMPtr<Document> doc = content->GetComposedDoc();
+    if (fb_gfx_inlu_has_composed_doc(doc ? 1 : 0)) {
+      return doc->GetSubDocumentFor(content);
+    }
+  }
+#else
   if (content) {
     nsCOMPtr<Document> doc = content->GetComposedDoc();
     if (doc) {
       return doc->GetSubDocumentFor(content);
     }
   }
+#endif
 
   return nullptr;
 }

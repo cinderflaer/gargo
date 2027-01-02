@@ -9,6 +9,10 @@
 #include "nsContainerFrame.h"
 #include "nsIFrame.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 nsIFrame* NS_NewSVGFEUnstyledLeafFrame(mozilla::PresShell* aPresShell,
                                        mozilla::ComputedStyle* aStyle);
 
@@ -63,7 +67,12 @@ nsresult SVGFEUnstyledLeafFrame::AttributeChanged(int32_t aNameSpaceID,
                                                   AttrModType aModType) {
   auto* element =
       static_cast<mozilla::dom::SVGFilterPrimitiveChildElement*>(GetContent());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sfeu_affects_rendering(
+          element->AttributeAffectsRendering(aNameSpaceID, aAttribute) ? 1 : 0)) {
+#else
   if (element->AttributeAffectsRendering(aNameSpaceID, aAttribute)) {
+#endif
     MOZ_ASSERT(
         GetParent()->GetParent()->IsSVGFilterFrame(),
         "Observers observe the filter, so that's what we must invalidate");
