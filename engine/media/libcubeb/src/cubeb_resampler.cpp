@@ -276,7 +276,11 @@ cubeb_resampler_speex<T, InputProcessor, OutputProcessor>::fill_internal_input(
 
   long got = data_callback(stream, user_ptr, resampled_input, nullptr,
                            resampled_frame_count);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_resamp_got_neg(static_cast<int64_t>(got)) != 0) {
+#else
   if (got < 0) {
+#endif
     input_processor->drop_audio_if_needed();
     *input_frames_count = original_count;
     return got;
@@ -376,7 +380,13 @@ cubeb_resampler_speex<T, InputProcessor, OutputProcessor>::fill_internal_duplex(
   got = data_callback(stream, user_ptr, resampled_input, out_unprocessed,
                       output_frames_before_processing);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_resamp_got_draining(
+          static_cast<int64_t>(got),
+          static_cast<int64_t>(output_frames_before_processing)) != 0) {
+#else
   if (got < output_frames_before_processing) {
+#endif
     draining = true;
 
     if (got < 0) {

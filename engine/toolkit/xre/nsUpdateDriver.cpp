@@ -217,7 +217,11 @@ static bool GetStatusFileContents(nsIFile* statusFile, char (&buf)[Size]) {
   const int32_t n = PR_Read(fd, buf, Size);
   PR_Close(fd);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_upd_status_read_ok(n) != 0;
+#else
   return (n >= 0);
+#endif
 }
 
 static nsresult WriteFile(nsIFile* file, nsACString& toWrite) {
@@ -230,7 +234,13 @@ static nsresult WriteFile(nsIFile* file, nsACString& toWrite) {
       PR_Write(fd, PromiseFlatCString(toWrite).get(), toWrite.Length());
   PR_Close(fd);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_upd_write_complete((uint64_t)n, (uint64_t)toWrite.Length()) != 0
+             ? NS_OK
+             : NS_ERROR_FAILURE;
+#else
   return (unsigned long)n == toWrite.Length() ? NS_OK : NS_ERROR_FAILURE;
+#endif
 }
 
 enum UpdateStatus {
@@ -261,6 +271,28 @@ static UpdateStatus GetUpdateStatus(nsIFile* dir,
       const char kPendingElevate[] = "pending-elevate";
       const char kApplied[] = "applied";
       const char kAppliedService[] = "applied-service";
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_upd_prefix_match(
+              strncmp(buf, kPendingElevate, sizeof(kPendingElevate) - 1)) != 0) {
+        return ePendingElevate;
+      }
+      if (fb_media_upd_prefix_match(
+              strncmp(buf, kPendingService, sizeof(kPendingService) - 1)) != 0) {
+        return ePendingService;
+      }
+      if (fb_media_upd_prefix_match(
+              strncmp(buf, kPending, sizeof(kPending) - 1)) != 0) {
+        return ePendingUpdate;
+      }
+      if (fb_media_upd_prefix_match(
+              strncmp(buf, kAppliedService, sizeof(kAppliedService) - 1)) != 0) {
+        return eAppliedService;
+      }
+      if (fb_media_upd_prefix_match(
+              strncmp(buf, kApplied, sizeof(kApplied) - 1)) != 0) {
+        return eAppliedUpdate;
+      }
+#else
       if (!strncmp(buf, kPendingElevate, sizeof(kPendingElevate) - 1)) {
         return ePendingElevate;
       }
@@ -276,6 +308,7 @@ static UpdateStatus GetUpdateStatus(nsIFile* dir,
       if (!strncmp(buf, kApplied, sizeof(kApplied) - 1)) {
         return eAppliedUpdate;
       }
+#endif
     }
   }
   return eNoUpdateAction;
@@ -309,14 +342,23 @@ static bool IsOlderVersion(nsIFile* versionFile, const char* appVersion) {
   buf[n] = '\0';
 
   // Trim off the trailing newline
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_upd_has_lf((int32_t)buf[n - 1], (int32_t)'\n') != 0 &&
+      fb_media_upd_is_nul(0) != 0) {
+#else
   if (buf[n - 1] == '\n') {
+#endif
     buf[n - 1] = '\0';
   }
 
   // If the update xml doesn't provide the application version the file will
   // contain the string "null" and it is assumed that the update is not older.
   const char kNull[] = "null";
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_upd_str_eq_zero(strncmp(buf, kNull, sizeof(kNull) - 1)) != 0) {
+#else
   if (strncmp(buf, kNull, sizeof(kNull) - 1) == 0) {
+#endif
     return false;
   }
 

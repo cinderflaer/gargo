@@ -24,10 +24,10 @@
 
 void Ebml_WriteLen(EbmlGlobal *glob, int64_t val) {
 #ifdef MOZ_FIREBLOOD_GECKO
-  uint32_t size = 0;
+  uint32_t fb_size = 0;
   uint64_t encoded = 0;
-  if (fb_media_ebml_encode_len(val, &size, &encoded) == 0) {
-    Ebml_Serialize(glob, (void *)&encoded, sizeof(encoded), size);
+  if (fb_media_ebml_encode_len(val, &fb_size, &encoded) == 0) {
+    Ebml_Serialize(glob, (void *)&encoded, sizeof(encoded), fb_size);
     return;
   }
 #endif

@@ -141,7 +141,14 @@ struct MixerContext {
 
   static bool sane_layout(cubeb_channel_layout layout)
   {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_mix_no_front(static_cast<uint32_t>(layout),
+                              static_cast<uint32_t>(CUBEB_LAYOUT_3F)) != 0 ||
+        fb_media_mix_has_front(static_cast<uint32_t>(layout),
+                               static_cast<uint32_t>(CUBEB_LAYOUT_3F)) == 0) {
+#else
     if (!(layout & CUBEB_LAYOUT_3F)) { // at least 1 front speaker
+#endif
       return false;
     }
     if (!even(layout & (CHANNEL_FRONT_LEFT |
@@ -261,6 +268,129 @@ MixerContext::auto_matrix()
   if (unaccounted & CHANNEL_FRONT_CENTER) {
     if ((out_ch_layout & CUBEB_LAYOUT_STEREO) == CUBEB_LAYOUT_STEREO) {
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_mix_in_has_stereo(static_cast<uint32_t>(in_ch_layout),
+                                     static_cast<uint32_t>(CUBEB_LAYOUT_STEREO)) != 0) {
+#else
+      if (in_ch_layout & CUBEB_LAYOUT_STEREO) {
+#endif
+        matrix[FRONT_LEFT][FRONT_CENTER] += _center_mix_level;
+        matrix[FRONT_RIGHT][FRONT_CENTER] += _center_mix_level;
+      } else {
+        matrix[FRONT_LEFT][FRONT_CENTER] += M_SQRT1_2;
+        matrix[FRONT_RIGHT][FRONT_CENTER] += M_SQRT1_2;
+      }
+    }
+  }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_mix_unacc_stereo(static_cast<uint32_t>(unaccounted),
+                                static_cast<uint32_t>(CUBEB_LAYOUT_STEREO)) != 0) {
+    if (fb_media_mix_out_has_fc(static_cast<uint32_t>(out_ch_layout),
+                                static_cast<uint32_t>(CHANNEL_FRONT_CENTER)) != 0) {
+      matrix[FRONT_CENTER][FRONT_LEFT] += M_SQRT1_2;
+      matrix[FRONT_CENTER][FRONT_RIGHT] += M_SQRT1_2;
+      if (fb_media_mix_in_has_fc(static_cast<uint32_t>(in_ch_layout),
+                                 static_cast<uint32_t>(CHANNEL_FRONT_CENTER)) != 0)
+        matrix[FRONT_CENTER][FRONT_CENTER] = _center_mix_level * M_SQRT2;
+    }
+  }
+
+  if (fb_media_mix_unacc_bc(static_cast<uint32_t>(unaccounted),
+                            static_cast<uint32_t>(CHANNEL_BACK_CENTER)) != 0) {
+    if (fb_media_mix_out_has_bl(static_cast<uint32_t>(out_ch_layout),
+                                static_cast<uint32_t>(CHANNEL_BACK_LEFT)) != 0) {
+      matrix[BACK_LEFT][BACK_CENTER] += M_SQRT1_2;
+      matrix[BACK_RIGHT][BACK_CENTER] += M_SQRT1_2;
+    } else if (fb_media_mix_out_has_sl(static_cast<uint32_t>(out_ch_layout),
+                                       static_cast<uint32_t>(CHANNEL_SIDE_LEFT)) != 0) {
+      matrix[SIDE_LEFT][BACK_CENTER] += M_SQRT1_2;
+      matrix[SIDE_RIGHT][BACK_CENTER] += M_SQRT1_2;
+    } else if (fb_media_mix_out_has_fl(static_cast<uint32_t>(out_ch_layout),
+                                       static_cast<uint32_t>(CHANNEL_FRONT_LEFT)) != 0) {
+      matrix[FRONT_LEFT][BACK_CENTER] += _surround_mix_level * M_SQRT1_2;
+      matrix[FRONT_RIGHT][BACK_CENTER] += _surround_mix_level * M_SQRT1_2;
+    } else if (out_ch_layout & CHANNEL_FRONT_CENTER) {
+      matrix[FRONT_CENTER][BACK_CENTER] += _surround_mix_level * M_SQRT1_2;
+    }
+  }
+  if (fb_media_mix_unacc_bl(static_cast<uint32_t>(unaccounted),
+                            static_cast<uint32_t>(CHANNEL_BACK_LEFT)) != 0) {
+    if (fb_media_mix_out_has_bc(static_cast<uint32_t>(out_ch_layout),
+                                static_cast<uint32_t>(CHANNEL_BACK_CENTER)) != 0) {
+      matrix[BACK_CENTER][BACK_LEFT] += M_SQRT1_2;
+      matrix[BACK_CENTER][BACK_RIGHT] += M_SQRT1_2;
+    } else if (out_ch_layout & CHANNEL_SIDE_LEFT) {
+      if (fb_media_mix_in_has_sl(static_cast<uint32_t>(in_ch_layout),
+                                 static_cast<uint32_t>(CHANNEL_SIDE_LEFT)) != 0) {
+        matrix[SIDE_LEFT][BACK_LEFT] += M_SQRT1_2;
+        matrix[SIDE_RIGHT][BACK_RIGHT] += M_SQRT1_2;
+      } else {
+        matrix[SIDE_LEFT][BACK_LEFT] += 1.0;
+        matrix[SIDE_RIGHT][BACK_RIGHT] += 1.0;
+      }
+    } else if (fb_media_mix_out_fl_bl(static_cast<uint32_t>(out_ch_layout),
+                                      static_cast<uint32_t>(CHANNEL_FRONT_LEFT)) != 0) {
+      matrix[FRONT_LEFT][BACK_LEFT] += _surround_mix_level;
+      matrix[FRONT_RIGHT][BACK_RIGHT] += _surround_mix_level;
+    } else if (out_ch_layout & CHANNEL_FRONT_CENTER) {
+      matrix[FRONT_CENTER][BACK_LEFT] += _surround_mix_level * M_SQRT1_2;
+      matrix[FRONT_CENTER][BACK_RIGHT] += _surround_mix_level * M_SQRT1_2;
+    }
+  }
+
+  if (fb_media_mix_unacc_sl(static_cast<uint32_t>(unaccounted),
+                            static_cast<uint32_t>(CHANNEL_SIDE_LEFT)) != 0) {
+    if (out_ch_layout & CHANNEL_BACK_LEFT) {
+      /* if back channels do not exist in the input, just copy side
+         channels to back channels, otherwise mix side into back */
+      if (fb_media_mix_in_has_bl(static_cast<uint32_t>(in_ch_layout),
+                                 static_cast<uint32_t>(CHANNEL_BACK_LEFT)) != 0) {
+        matrix[BACK_LEFT][SIDE_LEFT] += M_SQRT1_2;
+        matrix[BACK_RIGHT][SIDE_RIGHT] += M_SQRT1_2;
+      } else {
+        matrix[BACK_LEFT][SIDE_LEFT] += 1.0;
+        matrix[BACK_RIGHT][SIDE_RIGHT] += 1.0;
+      }
+    } else if (fb_media_mix_out_bc_sl(static_cast<uint32_t>(out_ch_layout),
+                                      static_cast<uint32_t>(CHANNEL_BACK_CENTER)) != 0) {
+      matrix[BACK_CENTER][SIDE_LEFT] += M_SQRT1_2;
+      matrix[BACK_CENTER][SIDE_RIGHT] += M_SQRT1_2;
+    } else if (fb_media_mix_out_fl_sl(static_cast<uint32_t>(out_ch_layout),
+                                      static_cast<uint32_t>(CHANNEL_FRONT_LEFT)) != 0) {
+      matrix[FRONT_LEFT][SIDE_LEFT] += _surround_mix_level;
+      matrix[FRONT_RIGHT][SIDE_RIGHT] += _surround_mix_level;
+    } else if (fb_media_mix_out_fc_sl(static_cast<uint32_t>(out_ch_layout),
+                                      static_cast<uint32_t>(CHANNEL_FRONT_CENTER)) != 0) {
+      matrix[FRONT_CENTER][SIDE_LEFT] += _surround_mix_level * M_SQRT1_2;
+      matrix[FRONT_CENTER][SIDE_RIGHT] += _surround_mix_level * M_SQRT1_2;
+    }
+  }
+
+  if (fb_media_mix_unacc_flc(static_cast<uint32_t>(unaccounted),
+                             static_cast<uint32_t>(CHANNEL_FRONT_LEFT_OF_CENTER)) != 0) {
+    if (fb_media_mix_out_fl_flc(static_cast<uint32_t>(out_ch_layout),
+                                static_cast<uint32_t>(CHANNEL_FRONT_LEFT)) != 0) {
+      matrix[FRONT_LEFT][FRONT_LEFT_OF_CENTER] += 1.0;
+      matrix[FRONT_RIGHT][FRONT_RIGHT_OF_CENTER] += 1.0;
+    } else if (fb_media_mix_out_fc_flc(static_cast<uint32_t>(out_ch_layout),
+                                       static_cast<uint32_t>(CHANNEL_FRONT_CENTER)) != 0) {
+      matrix[FRONT_CENTER][FRONT_LEFT_OF_CENTER] += M_SQRT1_2;
+      matrix[FRONT_CENTER][FRONT_RIGHT_OF_CENTER] += M_SQRT1_2;
+    }
+  }
+  /* mix LFE into front left/right or center */
+  if (fb_media_mix_unacc_lfe(static_cast<uint32_t>(unaccounted),
+                             static_cast<uint32_t>(CHANNEL_LOW_FREQUENCY)) != 0) {
+    if (fb_media_mix_out_fc_lfe(static_cast<uint32_t>(out_ch_layout),
+                                static_cast<uint32_t>(CHANNEL_FRONT_CENTER)) != 0) {
+      matrix[FRONT_CENTER][LOW_FREQUENCY] += _lfe_mix_level;
+    } else if (fb_media_mix_out_fl_lfe(static_cast<uint32_t>(out_ch_layout),
+                                       static_cast<uint32_t>(CHANNEL_FRONT_LEFT)) != 0) {
+      matrix[FRONT_LEFT][LOW_FREQUENCY] += _lfe_mix_level * M_SQRT1_2;
+      matrix[FRONT_RIGHT][LOW_FREQUENCY] += _lfe_mix_level * M_SQRT1_2;
+    }
+  }
+#else
       if (in_ch_layout & CUBEB_LAYOUT_STEREO) {
         matrix[FRONT_LEFT][FRONT_CENTER] += _center_mix_level;
         matrix[FRONT_RIGHT][FRONT_CENTER] += _center_mix_level;
@@ -355,16 +485,29 @@ MixerContext::auto_matrix()
       matrix[FRONT_RIGHT][LOW_FREQUENCY] += _lfe_mix_level * M_SQRT1_2;
     }
   }
+#endif
 
   // Normalize the conversion matrix.
   for (uint32_t out_i = 0, i = 0; i < CHANNELS_MAX; i++) {
     double sum = 0;
     int in_i = 0;
-    if ((out_ch_layout & (1U << i)) == 0) {
+    if (
+#ifdef MOZ_FIREBLOOD_GECKO
+        fb_media_mix_out_bit_zero(static_cast<uint32_t>(out_ch_layout), i) != 0
+#else
+        (out_ch_layout & (1U << i)) == 0
+#endif
+    ) {
       continue;
     }
     for (uint32_t j = 0; j < CHANNELS_MAX; j++) {
-      if ((in_ch_layout & (1U << j)) == 0) {
+      if (
+#ifdef MOZ_FIREBLOOD_GECKO
+          fb_media_mix_in_bit_zero(static_cast<uint32_t>(in_ch_layout), j) != 0
+#else
+          (in_ch_layout & (1U << j)) == 0
+#endif
+      ) {
         continue;
       }
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -436,7 +579,13 @@ int
 MixerContext::init()
 {
   int r = auto_matrix();
-  if (r) {
+  if (
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_mix_init_failed(r) != 0
+#else
+      r
+#endif
+  ) {
     return r;
   }
 

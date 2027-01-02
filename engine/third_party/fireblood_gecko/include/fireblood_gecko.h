@@ -26119,6 +26119,45 @@ uint8_t fb_xpcom_dbg2_has_mp_desc(uint8_t has);
 uint8_t fb_xpcom_dbg2_is_not_warn(uint32_t sev, uint32_t warn_sev);
 uint8_t fb_xpcom_dbg2_is_beh_init(uint32_t beh, uint32_t uninit);
 
+
+/* === GARGO Media/Toolkit/Docshell Wave 38 (fb_media_*, 36 exports) === */
+int32_t fb_media_mix_has_front(uint32_t layout, uint32_t front_mask);
+int32_t fb_media_mix_no_front(uint32_t layout, uint32_t front_mask);
+int32_t fb_media_mix_in_has_stereo(uint32_t in_layout, uint32_t stereo_mask);
+int32_t fb_media_mix_unacc_stereo(uint32_t unacc, uint32_t stereo_mask);
+int32_t fb_media_mix_out_has_fc(uint32_t out_layout, uint32_t fc_bit);
+int32_t fb_media_mix_in_has_fc(uint32_t in_layout, uint32_t fc_bit);
+int32_t fb_media_mix_unacc_bc(uint32_t unacc, uint32_t bc_bit);
+int32_t fb_media_mix_out_has_bl(uint32_t out_layout, uint32_t bl_bit);
+int32_t fb_media_mix_out_has_sl(uint32_t out_layout, uint32_t sl_bit);
+int32_t fb_media_mix_out_has_fl(uint32_t out_layout, uint32_t fl_bit);
+int32_t fb_media_mix_unacc_bl(uint32_t unacc, uint32_t bl_bit);
+int32_t fb_media_mix_out_has_bc(uint32_t out_layout, uint32_t bc_bit);
+int32_t fb_media_mix_in_has_sl(uint32_t in_layout, uint32_t sl_bit);
+int32_t fb_media_mix_out_fl_bl(uint32_t out_layout, uint32_t fl_bit);
+int32_t fb_media_mix_unacc_sl(uint32_t unacc, uint32_t sl_bit);
+int32_t fb_media_mix_in_has_bl(uint32_t in_layout, uint32_t bl_bit);
+int32_t fb_media_mix_out_bc_sl(uint32_t out_layout, uint32_t bc_bit);
+int32_t fb_media_mix_out_fl_sl(uint32_t out_layout, uint32_t fl_bit);
+int32_t fb_media_mix_out_fc_sl(uint32_t out_layout, uint32_t fc_bit);
+int32_t fb_media_mix_unacc_flc(uint32_t unacc, uint32_t flc_bit);
+int32_t fb_media_mix_out_fl_flc(uint32_t out_layout, uint32_t fl_bit);
+int32_t fb_media_mix_out_fc_flc(uint32_t out_layout, uint32_t fc_bit);
+int32_t fb_media_mix_unacc_lfe(uint32_t unacc, uint32_t lfe_bit);
+int32_t fb_media_mix_out_fc_lfe(uint32_t out_layout, uint32_t fc_bit);
+int32_t fb_media_mix_out_fl_lfe(uint32_t out_layout, uint32_t fl_bit);
+int32_t fb_media_mix_out_bit_zero(uint32_t out_layout, uint32_t idx);
+int32_t fb_media_mix_in_bit_zero(uint32_t in_layout, uint32_t idx);
+int32_t fb_media_mix_init_failed(int32_t r);
+int32_t fb_media_upd_status_read_ok(int32_t n);
+int32_t fb_media_upd_write_complete(uint64_t n, uint64_t expected);
+int32_t fb_media_upd_prefix_match(int32_t cmp);
+int32_t fb_media_upd_has_lf(int32_t ch, int32_t lf);
+int32_t fb_media_upd_str_eq_zero(int32_t cmp);
+int32_t fb_media_upd_is_nul(int32_t ch);
+int32_t fb_media_resamp_got_neg(int64_t got);
+int32_t fb_media_resamp_got_draining(int64_t got, int64_t needed);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
