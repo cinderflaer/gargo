@@ -9,6 +9,9 @@
 #include "mozilla/HashFunctions.h"  // for HashGeneric
 #include "mozilla/IntegerPrintfMacros.h"
 #include "nsPrintfCString.h"  // for nsPrintfCString
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace layers {
@@ -19,8 +22,14 @@ ScrollableLayerGuid::ScrollableLayerGuid(LayersId aLayersId,
     : mLayersId(aLayersId), mPresShellId(aPresShellId), mScrollId(aScrollId) {}
 
 bool ScrollableLayerGuid::operator==(const ScrollableLayerGuid& other) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_slg_eq(uint64_t(mLayersId), mPresShellId, mScrollId,
+                       uint64_t(other.mLayersId), other.mPresShellId,
+                       other.mScrollId) != 0;
+#else
   return mLayersId == other.mLayersId && mPresShellId == other.mPresShellId &&
          mScrollId == other.mScrollId;
+#endif
 }
 
 bool ScrollableLayerGuid::operator!=(const ScrollableLayerGuid& other) const {
@@ -28,6 +37,11 @@ bool ScrollableLayerGuid::operator!=(const ScrollableLayerGuid& other) const {
 }
 
 bool ScrollableLayerGuid::operator<(const ScrollableLayerGuid& other) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_slg_lt(uint64_t(mLayersId), mPresShellId, mScrollId,
+                       uint64_t(other.mLayersId), other.mPresShellId,
+                       other.mScrollId) != 0;
+#else
   if (mLayersId < other.mLayersId) {
     return true;
   }
@@ -40,6 +54,7 @@ bool ScrollableLayerGuid::operator<(const ScrollableLayerGuid& other) const {
     }
   }
   return false;
+#endif
 }
 
 std::ostream& operator<<(std::ostream& aOut, const ScrollableLayerGuid& aGuid) {
@@ -51,7 +66,12 @@ std::ostream& operator<<(std::ostream& aOut, const ScrollableLayerGuid& aGuid) {
 
 bool ScrollableLayerGuid::EqualsIgnoringPresShell(
     const ScrollableLayerGuid& aA, const ScrollableLayerGuid& aB) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_slg_eq_ignore_ps(uint64_t(aA.mLayersId), aA.mScrollId,
+                                 uint64_t(aB.mLayersId), aB.mScrollId) != 0;
+#else
   return aA.mLayersId == aB.mLayersId && aA.mScrollId == aB.mScrollId;
+#endif
 }
 
 std::size_t ScrollableLayerGuid::HashFn::operator()(

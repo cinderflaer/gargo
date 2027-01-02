@@ -12,6 +12,9 @@
 #include "nsILayoutHistoryState.h"
 #include "nsTHashMap.h"
 #include "nsWeakReference.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -61,9 +64,17 @@ nsLayoutHistoryState::GetPresState(const nsACString& aKey, float* aScrollX,
                                    float* aRes) {
   PresState* state = GetState(nsCString(aKey));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!state) {
+    return static_cast<nsresult>(fb_gfx_lhs_get_rv(
+        0, static_cast<uint32_t>(NS_OK),
+        static_cast<uint32_t>(NS_ERROR_FAILURE)));
+  }
+#else
   if (!state) {
     return NS_ERROR_FAILURE;
   }
+#endif
 
   *aScrollX = state->scrollState().x;
   *aScrollY = state->scrollState().y;
@@ -119,7 +130,12 @@ UniquePtr<PresState> nsLayoutHistoryState::TakeState(const nsCString& aKey) {
     state = std::move(*entry);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_lhs_should_strip_state(state ? 1 : 0, mScrollPositionOnly ? 1 : 0) !=
+      0) {
+#else
   if (state && mScrollPositionOnly) {
+#endif
     // Ensure any state that shouldn't be restored is removed
     state->contentData() = void_t();
     state->disabledSet() = false;
@@ -128,7 +144,13 @@ UniquePtr<PresState> nsLayoutHistoryState::TakeState(const nsCString& aKey) {
   return state;
 }
 
-bool nsLayoutHistoryState::HasStates() { return mStates.Count() != 0; }
+bool nsLayoutHistoryState::HasStates() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_lhs_has_states(mStates.Count()) != 0;
+#else
+  return mStates.Count() != 0;
+#endif
+}
 
 void nsLayoutHistoryState::SetScrollPositionOnly(const bool aFlag) {
   mScrollPositionOnly = aFlag;

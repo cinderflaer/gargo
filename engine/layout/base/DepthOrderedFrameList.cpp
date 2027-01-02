@@ -6,6 +6,9 @@
 
 #include "nsContainerFrame.h"
 #include "nsIFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -19,7 +22,11 @@ void DepthOrderedFrameList::Add(nsIFrame* aFrame) {
     if (!mFrames.add(p, aFrame, aFrame->GetDepthInFrameTree())) {
       NS_WARNING("failed to add frame to DepthOrderedFrameList");
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_dofl_single_frame(mFrames.count()) != 0) {
+#else
     if (mFrames.count() == 1) {
+#endif
       // We just added the first frame, so can directly set up mSortedFrames.
       // (Lists that only contain a single frame are common.)
       MOZ_ASSERT(mSortedFrames.IsEmpty());
@@ -57,7 +64,11 @@ bool DepthOrderedFrameList::FrameIsAncestorOfAnyElement(
   for (auto iter = mFrames.iter(); !iter.done(); iter.next()) {
     nsIFrame* f = iter.get().key();
     do {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_dofl_is_match(f == aFrame ? 1 : 0) != 0) {
+#else
       if (f == aFrame) {
+#endif
         return true;
       }
       f = f->GetParent();

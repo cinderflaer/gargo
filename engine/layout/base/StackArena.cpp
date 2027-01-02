@@ -6,6 +6,9 @@
 
 #include "mozilla/gfx/NumericTools.h"
 #include "nsDebug.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -80,7 +83,12 @@ void StackArena::Push() {
   // mark array is not fatal; we just won't free to that mark.  This
   // allows callers not to worry about error checking.
   if (mStackTop >= mMarkLength) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t newLength =
+        fb_gfx_sarena_new_mark_len(mStackTop, STACK_ARENA_MARK_INCREMENT);
+#else
     uint32_t newLength = mStackTop + STACK_ARENA_MARK_INCREMENT;
+#endif
     StackMark* newMarks = new StackMark[newLength];
     if (newMarks) {
       if (mMarkLength) {
@@ -113,10 +121,19 @@ void* StackArena::Allocate(size_t aSize) {
   NS_ASSERTION(mStackTop > 0, "Allocate called without Push");
 
   // Align to a multiple of 8.
+#ifdef MOZ_FIREBLOOD_GECKO
+  aSize = static_cast<size_t>(fb_gfx_sarena_align8(static_cast<uint64_t>(aSize)));
+
+  // On stack overflow, grab another block.
+  if (fb_gfx_sarena_need_next_block(
+          static_cast<uint64_t>(mPos), static_cast<uint64_t>(aSize),
+          static_cast<uint64_t>(StackBlock::MAX_USABLE_SIZE)) != 0) {
+#else
   aSize = RoundUpToMultiple(aSize, 8);
 
   // On stack overflow, grab another block.
   if (mPos + aSize >= StackBlock::MAX_USABLE_SIZE) {
+#endif
     NS_ASSERTION(aSize <= StackBlock::MAX_USABLE_SIZE,
                  "Requested memory is greater that our block size!!");
     if (mCurBlock->mNext == nullptr) {
@@ -139,6 +156,20 @@ void StackArena::Pop() {
   NS_ASSERTION(mStackTop > 0, "unmatched pop");
   mStackTop--;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t popAct = fb_gfx_sarena_pop_action(mStackTop, mMarkLength);
+  if (popAct != 0) {
+    // We couldn't allocate the marks array at the time of the push, so
+    // we don't know where we're freeing to.
+    MOZ_ASSERT_UNREACHABLE("out of memory");
+    if (popAct == 1) {
+      // But we do know if we've completely pushed the stack.
+      mCurBlock = mBlocks;
+      mPos = 0;
+    }
+    return;
+  }
+#else
   if (mStackTop >= mMarkLength) {
     // We couldn't allocate the marks array at the time of the push, so
     // we don't know where we're freeing to.
@@ -150,6 +181,7 @@ void StackArena::Pop() {
     }
     return;
   }
+#endif
 
 #ifdef DEBUG
   // Mark the "freed" memory with 0xdd to help with debugging of memory

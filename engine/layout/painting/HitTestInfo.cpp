@@ -9,6 +9,9 @@
 #include "mozilla/webrender/WebRenderAPI.h"
 #include "nsDisplayList.h"
 #include "nsIFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::gfx;
 
@@ -30,6 +33,22 @@ using ViewID = layers::ScrollableLayerGuid::ViewID;
 
 ViewID HitTestInfo::GetViewId(wr::DisplayListBuilder& aBuilder,
                               const ActiveScrolledRoot* aASR) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  Maybe<ViewID> fixedTarget =
+      mScrollTarget ? Nothing() : aBuilder.GetContainingFixedPosScrollTarget(aASR);
+  int32_t src = fb_gfx_hti_view_id_src(mScrollTarget ? 1 : 0,
+                                       fixedTarget ? 1 : 0, aASR ? 1 : 0);
+  if (src == 1) {
+    return *mScrollTarget;
+  }
+  if (src == 2) {
+    return *fixedTarget;
+  }
+  if (src == 3) {
+    return aASR->GetNearestScrollASRViewId();
+  }
+  return layers::ScrollableLayerGuid::NULL_SCROLL_ID;
+#else
   if (mScrollTarget) {
     return *mScrollTarget;
   }
@@ -47,9 +66,24 @@ ViewID HitTestInfo::GetViewId(wr::DisplayListBuilder& aBuilder,
   }
 
   return layers::ScrollableLayerGuid::NULL_SCROLL_ID;
+#endif
 }
 
 void HitTestInfo::Initialize(nsDisplayListBuilder* aBuilder, nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_hti_should_init(aBuilder->BuildCompositorHitTestInfo() ? 1 : 0) ==
+      0) {
+    return;
+  }
+
+  mInfo = aFrame->GetCompositorHitTestInfo(aBuilder);
+  if (fb_gfx_hti_is_visible(mInfo != gfx::CompositorHitTestInvisibleToHit ? 1
+                                                                          : 0) !=
+      0) {
+    mArea = aFrame->GetCompositorHitTestArea(aBuilder);
+    InitializeScrollTarget(aBuilder);
+  }
+#else
   if (!aBuilder->BuildCompositorHitTestInfo()) {
     return;
   }
@@ -59,6 +93,7 @@ void HitTestInfo::Initialize(nsDisplayListBuilder* aBuilder, nsIFrame* aFrame) {
     mArea = aFrame->GetCompositorHitTestArea(aBuilder);
     InitializeScrollTarget(aBuilder);
   }
+#endif
 }
 
 void HitTestInfo::InitializeScrollTarget(nsDisplayListBuilder* aBuilder) {

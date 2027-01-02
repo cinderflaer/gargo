@@ -7,6 +7,9 @@
 #include <ostream>
 
 #include "mozilla/Assertions.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -64,7 +67,12 @@ ScrollPositionUpdate ScrollPositionUpdate::NewSmoothScroll(
     ViewportType aViewportToScroll) {
   MOZ_ASSERT(aOrigin != ScrollOrigin::NotSpecified);
   MOZ_ASSERT(aOrigin != ScrollOrigin::None);
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_gfx_spu_is_smooth(aMode == ScrollMode::Smooth ? 1 : 0,
+                                  aMode == ScrollMode::SmoothMsd ? 1 : 0) != 0);
+#else
   MOZ_ASSERT(aMode == ScrollMode::Smooth || aMode == ScrollMode::SmoothMsd);
+#endif
 
   ScrollPositionUpdate ret;
   ret.mScrollGeneration = sGenerationCounter.NewMainThreadGeneration();
@@ -118,7 +126,13 @@ bool ScrollPositionUpdate::operator==(
     const ScrollPositionUpdate& aOther) const {
   // instances are immutable, and all the fields are set when the generation
   // is set. So if the generation matches, these instances are identical.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_spu_gen_eq(mScrollGeneration == aOther.mScrollGeneration ? 1
+                                                                         : 0) !=
+         0;
+#else
   return mScrollGeneration == aOther.mScrollGeneration;
+#endif
 }
 
 MainThreadScrollGeneration ScrollPositionUpdate::GetGeneration() const {
@@ -132,8 +146,14 @@ ScrollMode ScrollPositionUpdate::GetMode() const { return mScrollMode; }
 ScrollOrigin ScrollPositionUpdate::GetOrigin() const { return mScrollOrigin; }
 
 CSSPoint ScrollPositionUpdate::GetDestination() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_gfx_spu_has_dest(mType == ScrollUpdateType::Absolute ? 1 : 0,
+                                 mType == ScrollUpdateType::Relative ? 1 : 0) !=
+             0);
+#else
   MOZ_ASSERT(mType == ScrollUpdateType::Absolute ||
              mType == ScrollUpdateType::Relative);
+#endif
   return mDestination;
 }
 

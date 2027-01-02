@@ -5,6 +5,9 @@
 #include "AxisPhysicsMSDModel.h"
 
 #include <math.h>  // for sqrt and fabs
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace layers {
@@ -34,19 +37,27 @@ AxisPhysicsMSDModel::AxisPhysicsMSDModel(double aInitialPosition,
     : AxisPhysicsModel(aInitialPosition, aInitialVelocity),
       mDestination(aInitialDestination),
       mSpringConstant(aSpringConstant),
+#ifdef MOZ_FIREBLOOD_GECKO
+      mSpringConstantSqrtXTwo(fb_gfx_apmsd_spring_sqrt_2(mSpringConstant)),
+#else
       mSpringConstantSqrtXTwo(sqrt(mSpringConstant) * 2.0),
+#endif
       mDampingRatio(aDampingRatio) {}
 
 AxisPhysicsMSDModel::~AxisPhysicsMSDModel() = default;
 
 double AxisPhysicsMSDModel::Acceleration(const State& aState) {
   // Simulate a Mass-Damper-Spring Model; assume a unit mass
-
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_apmsd_accel(mDestination, aState.p, aState.v, mSpringConstant,
+                            mDampingRatio, mSpringConstantSqrtXTwo);
+#else
   // Hooke’s Law: http://en.wikipedia.org/wiki/Hooke%27s_law
   double spring_force = (mDestination - aState.p) * mSpringConstant;
   double damp_force = -aState.v * mDampingRatio * mSpringConstantSqrtXTwo;
 
   return spring_force + damp_force;
+#endif
 }
 
 double AxisPhysicsMSDModel::GetDestination() const { return mDestination; }
@@ -67,10 +78,18 @@ bool AxisPhysicsMSDModel::IsFinished(double aSmallestVisibleIncrement) const {
   // to overshoot the destination in an under-damped system.
   // aSmallestVisibleIncrement * 2 was selected through experimentation that
   // revealed that a critically damped system will terminate within 100ms.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const double finishVelocity =
+      fb_gfx_apmsd_finish_vel(aSmallestVisibleIncrement);
+  return fb_gfx_apmsd_is_finished(mDestination, GetPosition(), GetVelocity(),
+                                  aSmallestVisibleIncrement, finishVelocity) !=
+         0;
+#else
   const double finishVelocity = aSmallestVisibleIncrement * 2;
 
   return fabs(mDestination - GetPosition()) < aSmallestVisibleIncrement &&
          fabs(GetVelocity()) <= finishVelocity;
+#endif
 }
 
 }  // namespace layers

@@ -10,6 +10,9 @@
 #include "nsContainerFrame.h"
 #include "nsGkAtoms.h"
 #include "nsIFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 // This is a very simple frame whose only purpose is to capture style change
 // events and propagate them to the parent.  Most of the heavy lifting is done
@@ -73,7 +76,13 @@ void SVGStopFrame::Init(nsIContent* aContent, nsContainerFrame* aParent,
 nsresult SVGStopFrame::AttributeChanged(int32_t aNameSpaceID,
                                         nsAtom* aAttribute,
                                         AttrModType aModType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_svgsf_is_offset_attr(aNameSpaceID == kNameSpaceID_None ? 1 : 0,
+                                  aAttribute == nsGkAtoms::offset ? 1 : 0) !=
+      0) {
+#else
   if (aNameSpaceID == kNameSpaceID_None && aAttribute == nsGkAtoms::offset) {
+#endif
     MOZ_ASSERT(
         static_cast<SVGGradientFrame*>(do_QueryFrame(GetParent())),
         "Observers observe the gradient, so that's what we must invalidate");

@@ -9,6 +9,9 @@
 #include "mozilla/css/GroupRule.h"
 #include "mozilla/dom/CSSContainerRuleBinding.h"
 #include "mozilla/dom/DocumentInlines.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::css;
 
@@ -60,14 +63,22 @@ void CSSContainerRule::GetCssText(nsACString& aCssText) const {
 
 void CSSContainerRule::GetContainerName(nsACString& aName) const {
   const size_t n = Servo_ContainerRule_GetConditionsLength(mRawRule);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_crule_is_single_cond(static_cast<uint64_t>(n)) != 0) {
+#else
   if (n == 1) {
+#endif
     Servo_ContainerRule_GetContainerName(mRawRule, 0, &aName);
   }
 }
 
 void CSSContainerRule::GetContainerQuery(nsACString& aQuery) const {
   const size_t n = Servo_ContainerRule_GetConditionsLength(mRawRule);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_crule_is_single_cond(static_cast<uint64_t>(n)) != 0) {
+#else
   if (n == 1) {
+#endif
     Servo_ContainerRule_GetContainerQuery(mRawRule, 0, &aQuery);
   }
 }
@@ -92,7 +103,11 @@ Element* CSSContainerRule::QueryContainerFor(const Element& aElement,
 bool CSSContainerRule::QueryConditionMatchesElement(
     const Element& aElement, size_t aConditionIndex) const {
   RefPtr<Document> doc = aElement.GetComposedDoc();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_crule_can_query(doc ? 1 : 0) == 0) {
+#else
   if (!doc) {
+#endif
     return false;
   }
   doc->FlushPendingNotifications(FlushType::Layout);

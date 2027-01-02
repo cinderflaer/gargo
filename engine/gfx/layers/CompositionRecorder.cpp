@@ -21,6 +21,9 @@
 
 #  include "sys/stat.h"
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::gfx;
 
@@ -55,7 +58,11 @@ Maybe<FrameRecording> CompositionRecorder::GetRecording() {
 
     uint64_t bufSize64;
     rv = imgStream->Available(&bufSize64);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_crec_avail_ok(NS_SUCCEEDED(rv) ? 1 : 0, bufSize64) == 0) {
+#else
     if (NS_FAILED(rv) || bufSize64 > UINT32_MAX) {
+#endif
       return Nothing();
     }
 
@@ -70,7 +77,11 @@ Maybe<FrameRecording> CompositionRecorder::GetRecording() {
       uint32_t bytesRead = 0;
       rv = imgStream->Read(reinterpret_cast<char*>(bytePtr), bytesLeft,
                            &bytesRead);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_crec_read_ok(NS_SUCCEEDED(rv) ? 1 : 0, bytesRead) == 0) {
+#else
       if (NS_FAILED(rv) || bytesRead == 0) {
+#endif
         return Nothing();
       }
 

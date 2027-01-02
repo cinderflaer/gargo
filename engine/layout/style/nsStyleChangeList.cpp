@@ -13,6 +13,9 @@
 #include "nsCSSFrameConstructor.h"
 #include "nsIContent.h"
 #include "nsIFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 void nsStyleChangeList::AppendChange(nsIFrame* aFrame, nsIContent* aContent,
                                      nsChangeHint aHint) {
@@ -41,10 +44,21 @@ void nsStyleChangeList::AppendChange(nsIFrame* aFrame, nsIContent* aContent,
                  (aHint & nsChangeHint_NeedReflow),
              "Reflow hint bits set without actually asking for a reflow");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_scl_can_coalesce(
+          !IsEmpty() ? 1 : 0, aFrame ? 1 : 0,
+          (!IsEmpty() && aFrame == LastElement().mFrame) ? 1 : 0) != 0) {
+    LastElement().mHint = static_cast<nsChangeHint>(fb_gfx_scl_merge_hint(
+        static_cast<uint32_t>(LastElement().mHint),
+        static_cast<uint32_t>(aHint)));
+    return;
+  }
+#else
   if (!IsEmpty() && aFrame && aFrame == LastElement().mFrame) {
     LastElement().mHint |= aHint;
     return;
   }
+#endif
 
   if (aHint & nsChangeHint_ReconstructFrame) {
     // If Servo fires reconstruct at a node, it is the only change hint fired at

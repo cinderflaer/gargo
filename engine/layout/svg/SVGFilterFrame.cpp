@@ -15,6 +15,9 @@
 #include "mozilla/dom/SVGFilterElement.h"
 #include "nsContentUtils.h"
 #include "nsGkAtoms.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -124,7 +127,13 @@ SVGFilterFrame* SVGFilterFrame::GetReferencedFilter() {
   };
 
   nsIFrame* tframe = SVGObserverUtils::GetAndObserveTemplate(this, GetHref);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_svgff_use_template(
+          tframe ? 1 : 0, (tframe && tframe->IsSVGFilterFrame()) ? 1 : 0) !=
+      0) {
+#else
   if (tframe && tframe->IsSVGFilterFrame()) {
+#endif
     return static_cast<SVGFilterFrame*>(tframe);
   }
   // We don't call SVGObserverUtils::RemoveTemplateObserver and set
@@ -137,6 +146,23 @@ SVGFilterFrame* SVGFilterFrame::GetReferencedFilter() {
 nsresult SVGFilterFrame::AttributeChanged(int32_t aNameSpaceID,
                                           nsAtom* aAttribute,
                                           AttrModType aModType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_svgff_is_geometry_attr(
+          aNameSpaceID == kNameSpaceID_None ? 1 : 0,
+          (aAttribute == nsGkAtoms::x || aAttribute == nsGkAtoms::y ||
+           aAttribute == nsGkAtoms::width || aAttribute == nsGkAtoms::height ||
+           aAttribute == nsGkAtoms::filterUnits ||
+           aAttribute == nsGkAtoms::primitiveUnits)
+              ? 1
+              : 0) != 0) {
+    SVGObserverUtils::InvalidateRenderingObservers(this);
+  } else if (fb_gfx_svgff_is_href_attr(
+                 (aNameSpaceID == kNameSpaceID_XLink ||
+                  aNameSpaceID == kNameSpaceID_None)
+                     ? 1
+                     : 0,
+                 aAttribute == nsGkAtoms::href ? 1 : 0) != 0) {
+#else
   if (aNameSpaceID == kNameSpaceID_None &&
       (aAttribute == nsGkAtoms::x || aAttribute == nsGkAtoms::y ||
        aAttribute == nsGkAtoms::width || aAttribute == nsGkAtoms::height ||
@@ -146,6 +172,7 @@ nsresult SVGFilterFrame::AttributeChanged(int32_t aNameSpaceID,
   } else if ((aNameSpaceID == kNameSpaceID_XLink ||
               aNameSpaceID == kNameSpaceID_None) &&
              aAttribute == nsGkAtoms::href) {
+#endif
     // Blow away our reference, if any
     SVGObserverUtils::RemoveTemplateObserver(this);
     mNoHRefURI = false;

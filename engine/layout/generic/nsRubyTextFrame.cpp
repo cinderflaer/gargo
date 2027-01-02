@@ -11,6 +11,9 @@
 #include "mozilla/WritingModes.h"
 #include "nsLineLayout.h"
 #include "nsPresContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -70,8 +73,15 @@ void nsRubyTextFrame::Reflow(nsPresContext* aPresContext,
   if (IsCollapsed()) {
     // Reset the ISize. The BSize is not changed so that it won't
     // affect vertical positioning in unexpected way.
+#ifdef MOZ_FIREBLOOD_GECKO
+    WritingMode lineWM = aReflowInput.mLineLayout->GetWritingMode();
+    aDesiredSize.ISize(lineWM) =
+        fb_gfx_rtf_collapsed_isize(1, aDesiredSize.ISize(lineWM));
+    aDesiredSize.SetOverflowAreasToDesiredBounds();
+#else
     WritingMode lineWM = aReflowInput.mLineLayout->GetWritingMode();
     aDesiredSize.ISize(lineWM) = 0;
     aDesiredSize.SetOverflowAreasToDesiredBounds();
+#endif
   }
 }

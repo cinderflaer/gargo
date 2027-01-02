@@ -15485,6 +15485,98 @@ int32_t fb_gfx_svgvf_should_notify(int32_t match_attr, int32_t is_overridden);
 
 int32_t fb_gfx_ccf_should_update_color(int32_t is_color_ctrl, int32_t ns_none,
                                        int32_t is_value_attr);
+
+/* Wave 28 gfx/image/layout zero-alloc O(1) Pure-Blood replacements (502..541) */
+double fb_gfx_apmsd_spring_sqrt_2(double k);
+
+double fb_gfx_apmsd_accel(double dest, double pos, double vel, double k,
+                          double damp, double sqrt_k2);
+
+double fb_gfx_apmsd_finish_vel(double inc);
+
+int32_t fb_gfx_apmsd_is_finished(double dest, double pos, double vel,
+                                 double inc, double finish_vel);
+
+int32_t fb_gfx_slg_eq(uint64_t l1, uint32_t p1, uint64_t s1, uint64_t l2,
+                      uint32_t p2, uint64_t s2);
+
+int32_t fb_gfx_slg_lt(uint64_t l1, uint32_t p1, uint64_t s1, uint64_t l2,
+                      uint32_t p2, uint64_t s2);
+
+int32_t fb_gfx_slg_eq_ignore_ps(uint64_t l1, uint64_t s1, uint64_t l2,
+                                uint64_t s2);
+
+int32_t fb_gfx_lff_contains(int32_t start, int32_t end, int32_t pos);
+
+int32_t fb_gfx_lff_edge_flags(int32_t is_rev, int32_t has_start,
+                              int32_t has_end);
+
+int32_t fb_gfx_lff_pick_between(int32_t pos, int32_t start_end,
+                                int32_t end_start);
+
+int32_t fb_gfx_lff_pick_null(int32_t same_ptr, int32_t has_start,
+                             int32_t has_end);
+
+int32_t fb_gfx_coafi_cmp_i32(int32_t o1, int32_t o2, int32_t rev);
+
+int32_t fb_gfx_coafi_cmp_u32(uint32_t o1, uint32_t o2, int32_t rev);
+
+int32_t fb_gfx_coafi_can_use(int32_t is_flex_grid, int32_t is_xul_tree);
+
+uint64_t fb_gfx_sarena_align8(uint64_t sz);
+
+int32_t fb_gfx_sarena_need_next_block(uint64_t pos, uint64_t sz,
+                                      uint64_t max_usable);
+
+uint32_t fb_gfx_sarena_new_mark_len(uint32_t top, uint32_t inc);
+
+int32_t fb_gfx_sarena_pop_action(uint32_t top, uint32_t mark_len);
+
+int32_t fb_gfx_scl_can_coalesce(int32_t non_empty, int32_t has_frame,
+                                int32_t same_frame);
+
+uint32_t fb_gfx_scl_merge_hint(uint32_t prev, uint32_t next);
+
+int32_t fb_gfx_hti_view_id_src(int32_t has_scroll_target, int32_t has_fixed,
+                               int32_t has_asr);
+
+int32_t fb_gfx_hti_is_visible(int32_t not_invisible);
+
+int32_t fb_gfx_hti_should_init(int32_t build_flag);
+
+int32_t fb_gfx_svgff_is_geometry_attr(int32_t ns_none, int32_t is_geom);
+
+int32_t fb_gfx_svgff_is_href_attr(int32_t ns_ok, int32_t is_href);
+
+int32_t fb_gfx_svgff_use_template(int32_t has_frame, int32_t is_filter);
+
+int32_t fb_gfx_svgsf_is_offset_attr(int32_t ns_none, int32_t is_offset);
+
+int32_t fb_gfx_spu_gen_eq(int32_t eq);
+
+int32_t fb_gfx_spu_has_dest(int32_t is_abs, int32_t is_rel);
+
+int32_t fb_gfx_spu_is_smooth(int32_t is_sm, int32_t is_msd);
+
+int32_t fb_gfx_lhs_has_states(uint32_t count);
+
+int32_t fb_gfx_lhs_should_strip_state(int32_t has_state, int32_t scroll_only);
+
+uint32_t fb_gfx_lhs_get_rv(int32_t found, uint32_t ok_rv, uint32_t fail_rv);
+
+int32_t fb_gfx_crec_avail_ok(int32_t ok, uint64_t sz64);
+
+int32_t fb_gfx_crec_read_ok(int32_t ok, uint32_t bytes_read);
+
+int32_t fb_gfx_crule_is_single_cond(uint64_t n);
+
+int32_t fb_gfx_crule_can_query(int32_t has_doc);
+
+int32_t fb_gfx_dofl_single_frame(uint32_t count);
+
+int32_t fb_gfx_dofl_is_match(int32_t same_ptr);
+
+int32_t fb_gfx_rtf_collapsed_isize(int32_t is_collapsed, int32_t isize);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,

@@ -7,11 +7,24 @@
 #include "CSSOrderAwareFrameIterator.h"
 
 #include "nsIFrameInlines.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 static bool CanUse(const nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_coafi_can_use(
+             aFrame->IsFlexOrGridContainer() ? 1 : 0,
+             (aFrame->GetContent() && aFrame->GetContent()->IsAnyOfXULElements(
+                                          nsGkAtoms::treecols,
+                                          nsGkAtoms::treecol))
+                 ? 1
+                 : 0) != 0;
+#else
   return aFrame->IsFlexOrGridContainer() ||
          (aFrame->GetContent() && aFrame->GetContent()->IsAnyOfXULElements(
                                       nsGkAtoms::treecols, nsGkAtoms::treecol));
+#endif
 }
 
 namespace mozilla {
@@ -31,7 +44,11 @@ int CSSOrderAwareFrameIterator::CSSOrderComparator(nsIFrame* const& a,
                                                    nsIFrame* const& b) {
   const auto o1 = a->StylePosition()->mOrder;
   const auto o2 = b->StylePosition()->mOrder;
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_coafi_cmp_i32(o1, o2, 0);
+#else
   return (o1 > o2) - (o1 < o2);
+#endif
 }
 
 template <>
@@ -39,7 +56,11 @@ int CSSOrderAwareFrameIterator::CSSBoxOrdinalGroupComparator(
     nsIFrame* const& a, nsIFrame* const& b) {
   const auto o1 = a->StyleXUL()->mBoxOrdinal;
   const auto o2 = b->StyleXUL()->mBoxOrdinal;
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_coafi_cmp_u32(o1, o2, 0);
+#else
   return (o1 > o2) - (o1 < o2);
+#endif
 }
 
 template <>
@@ -64,7 +85,11 @@ int ReverseCSSOrderAwareFrameIterator::CSSOrderComparator(nsIFrame* const& a,
                                                           nsIFrame* const& b) {
   const auto o1 = a->StylePosition()->mOrder;
   const auto o2 = b->StylePosition()->mOrder;
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_coafi_cmp_i32(o1, o2, 1);
+#else
   return (o2 > o1) - (o2 < o1);
+#endif
 }
 
 template <>
@@ -72,7 +97,11 @@ int ReverseCSSOrderAwareFrameIterator::CSSBoxOrdinalGroupComparator(
     nsIFrame* const& a, nsIFrame* const& b) {
   const auto o1 = a->StyleXUL()->mBoxOrdinal;
   const auto o2 = b->StyleXUL()->mBoxOrdinal;
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_coafi_cmp_u32(o1, o2, 1);
+#else
   return (o2 > o1) - (o2 < o1);
+#endif
 }
 
 template <>
