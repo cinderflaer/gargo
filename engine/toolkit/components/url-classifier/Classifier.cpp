@@ -1639,12 +1639,24 @@ RefPtr<LookupCache> Classifier::GetLookupCache(const nsACString& aTable,
   // Safe Mode, ignore tables provided by Google to ensure we don't show
   // outdated warnings.
   if (nsUrlClassifierUtils::IsInSafeMode()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_uc_is_google_or_google4(
+            reinterpret_cast<const uint8_t*>(provider.BeginReading()),
+            static_cast<uint64_t>(provider.Length()))) {
+#else
     if (provider.EqualsASCII("google") || provider.EqualsASCII("google4")) {
+#endif
       return nullptr;
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_uc_is_proto_table(
+          reinterpret_cast<const uint8_t*>(aTable.BeginReading()),
+          static_cast<uint64_t>(aTable.Length()))) {
+#else
   if (!StringEndsWith(aTable, "-proto"_ns)) {
+#endif
     cache = new LookupCacheV2(aTable, provider, rootStoreDirectory);
   } else if (IsV5Table(aTable, provider) && ThreatTypeBitForTable(aTable)) {
     cache = new LookupCacheV5(aTable, provider, rootStoreDirectory,

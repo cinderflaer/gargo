@@ -17,6 +17,9 @@
 #include "nsStreamUtils.h"
 #include "nsStringStream.h"
 #include "nsUrlClassifierStreamUpdater.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/ErrorNames.h"
 #include "mozilla/Logging.h"
 #include "nsIInterfaceRequestor.h"
@@ -377,14 +380,26 @@ nsUrlClassifierStreamUpdater::UpdateUrlRequested(const nsACString& aUrl,
   }
 
   // Allow data: and file: urls for unit testing purposes, otherwise assume http
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_uc_is_local_update_url(
+          reinterpret_cast<const uint8_t*>(aUrl.BeginReading()),
+          static_cast<uint64_t>(aUrl.Length()))) {
+#else
   if (StringBeginsWith(aUrl, "data:"_ns) ||
       StringBeginsWith(aUrl, "file:"_ns)) {
+#endif
     update->mUrl = aUrl;
   } else {
     // For unittesting update urls to localhost should use http, not https
     // (otherwise the connection will fail silently, since there will be no
     // cert available).
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_media_uc_is_localhost_prefix(
+            reinterpret_cast<const uint8_t*>(aUrl.BeginReading()),
+            static_cast<uint64_t>(aUrl.Length()))) {
+#else
     if (!StringBeginsWith(aUrl, "localhost"_ns)) {
+#endif
       update->mUrl = "https://"_ns + aUrl;
     } else {
       update->mUrl = "http://"_ns + aUrl;

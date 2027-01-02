@@ -47,6 +47,9 @@
 #include "mozJSModuleLoader.h"
 
 #include "nsAppRunner.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/XREAppData.h"
 #include "mozilla/Bootstrap.h"
 #if defined(MOZ_UPDATER) && !defined(MOZ_WIDGET_ANDROID)
@@ -2409,6 +2412,28 @@ static void ReflectSkeletonUIPrefToRegistry(const char* aPref, void* aData) {
   if (shouldBeEnabled && Preferences::HasUserValue(kPrefThemeId)) {
     nsCString themeId;
     Preferences::GetCString(kPrefThemeId, themeId);
+#ifdef MOZ_FIREBLOOD_GECKO
+    switch (fb_media_xre_skeleton_theme_kind(
+        reinterpret_cast<const uint8_t*>(themeId.BeginReading()),
+        static_cast<uint64_t>(themeId.Length()))) {
+      case 1:
+        (void)SetPreXULSkeletonUIThemeId(ThemeMode::Default);
+        break;
+      case 2:
+        (void)SetPreXULSkeletonUIThemeId(ThemeMode::Dark);
+        break;
+      case 3:
+        (void)SetPreXULSkeletonUIThemeId(ThemeMode::Light);
+        break;
+      default:
+        SKELETON_LOG(
+            "ReflectSkeletonUIPrefToRegistry: clearing shouldBeEnabled "
+            "because of bad themeId %s",
+            themeId.get());
+        shouldBeEnabled = false;
+        break;
+    }
+#else
     if (themeId.EqualsLiteral("default-theme@mozilla.org")) {
       (void)SetPreXULSkeletonUIThemeId(ThemeMode::Default);
     } else if (themeId.EqualsLiteral("firefox-compact-dark@mozilla.org")) {
@@ -2422,6 +2447,7 @@ static void ReflectSkeletonUIPrefToRegistry(const char* aPref, void* aData) {
           themeId.get());
       shouldBeEnabled = false;
     }
+#endif
   } else if (shouldBeEnabled) {
     (void)SetPreXULSkeletonUIThemeId(ThemeMode::Default);
   }
@@ -4009,7 +4035,13 @@ int32_t CompareCompatVersions(const nsACString& aOldCompatVersion,
   // Hardcode the case where the last run was in safe mode (Bug 1556612). We
   // cannot tell if this is a downgrade or not so just assume it isn't and let
   // the user proceed.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_xre_is_safe_mode_version(
+          reinterpret_cast<const uint8_t*>(aOldCompatVersion.BeginReading()),
+          static_cast<uint64_t>(aOldCompatVersion.Length()))) {
+#else
   if (aOldCompatVersion.EqualsLiteral("Safe Mode")) {
+#endif
     return -1;
   }
 

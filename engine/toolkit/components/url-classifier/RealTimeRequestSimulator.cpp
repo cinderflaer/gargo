@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "RealTimeRequestSimulator.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/ClearOnShutdown.h"
 #include "mozilla/Maybe.h"
 #include "mozilla/Preferences.h"
@@ -308,9 +311,15 @@ void RealTimeRequestSimulator::NotifyResult(bool aWouldSendRequest,
           const nsCString& etpCategory = ContentBlockingCategory();
           if (!etpCategory.IsEmpty()) {
             nsAutoCString label;
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_media_uc_is_known_etp_category(
+                    reinterpret_cast<const uint8_t*>(etpCategory.BeginReading()),
+                    static_cast<uint64_t>(etpCategory.Length()))) {
+#else
             if (etpCategory.EqualsLiteral("standard") ||
                 etpCategory.EqualsLiteral("strict") ||
                 etpCategory.EqualsLiteral("custom")) {
+#endif
               label = etpCategory;
             } else {
               label = "other"_ns;

@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsNativeAppSupportBase.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsComponentManagerUtils.h"
 #include "nsCOMPtr.h"
 #include "nsXPCOM.h"
@@ -628,7 +631,14 @@ nsNativeAppSupportXSMP::Start(bool* aRetVal) {
       // is what Breakpad does
       nsAutoCString leafName;
       rv = executablePath->GetNativeLeafName(leafName);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (NS_SUCCEEDED(rv) &&
+          fb_media_xre_ends_with_bin_suffix(
+              reinterpret_cast<const uint8_t*>(leafName.BeginReading()),
+              static_cast<uint64_t>(leafName.Length()))) {
+#else
       if (NS_SUCCEEDED(rv) && StringEndsWith(leafName, "-bin"_ns)) {
+#endif
         leafName.SetLength(leafName.Length() - strlen("-bin"));
         executablePath->SetNativeLeafName(leafName);
       }

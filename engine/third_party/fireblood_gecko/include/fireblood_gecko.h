@@ -17056,6 +17056,62 @@ uint32_t fb_dom_svg_path_seg_is_move_or_arc_u16(
     const uint16_t *src_ptr,
     uint64_t src_len);
 
+int32_t fb_media_preload_as_kind(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_preload_is_compression_dict_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_preload_is_modulepreload_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_preload_is_module_type_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_uc_is_mozilla_provider(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_uc_moztest_simple_kind(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_uc_is_google_or_google4(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_uc_is_local_update_url(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_uc_is_localhost_prefix(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_xre_skeleton_theme_kind(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_xre_is_safe_mode_version(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_xre_is_wayland_crash_msg(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_xre_is_x_error_detail_line(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_xre_ends_with_bin_suffix(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

@@ -897,7 +897,13 @@ nsresult LookupCacheV2::SanityCheck(const Header& aHeader) {
 nsresult LookupCacheV2::LoadLegacyFile() {
   // Because mozilla Safe Browsing v2 server only includes completions
   // in the update, we can simplify this function by only loading .sbtore
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_uc_is_mozilla_provider(
+          reinterpret_cast<const uint8_t*>(mProvider.BeginReading()),
+          static_cast<uint64_t>(mProvider.Length()))) {
+#else
   if (!mProvider.EqualsLiteral("mozilla")) {
+#endif
     return NS_OK;
   }
 
@@ -964,6 +970,37 @@ nsresult LookupCacheV2::LoadMozEntries() {
 
   nsTArray<nsLiteralCString> entries;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_media_uc_moztest_simple_kind(
+      reinterpret_cast<const uint8_t*>(mTableName.BeginReading()),
+      static_cast<uint64_t>(mTableName.Length()))) {
+    case 1:
+      entries.AppendElement("itisatrap.org/firefox/its-a-trap.html"_ns);
+      break;
+    case 2:
+      entries.AppendElement("itisatrap.org/firefox/its-an-attack.html"_ns);
+      break;
+    case 3:
+      entries.AppendElement("itisatrap.org/firefox/unwanted.html"_ns);
+      break;
+    case 4:
+      entries.AppendElement("itisatrap.org/firefox/harmful.html"_ns);
+      break;
+    case 5:
+      entries.AppendElement("trackertest.org/"_ns);
+      entries.AppendElement("itisatracker.org/"_ns);
+      break;
+    case 6:
+      entries.AppendElement("itisatrap.org/?resource=itisatracker.org"_ns);
+      break;
+    case 7:
+      entries.AppendElement("itisatrap.org/firefox/blocked.html"_ns);
+      break;
+    default:
+      MOZ_ASSERT_UNREACHABLE();
+      break;
+  }
+#else
   if (mTableName.EqualsLiteral("moztest-phish-simple")) {
     // Entries for phishing table
     entries.AppendElement("itisatrap.org/firefox/its-a-trap.html"_ns);
@@ -989,6 +1026,7 @@ nsresult LookupCacheV2::LoadMozEntries() {
   } else {
     MOZ_ASSERT_UNREACHABLE();
   }
+#endif
 
   AddPrefixArray prefix;
   AddCompleteArray completes;

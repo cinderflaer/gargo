@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "PreloadService.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include "FetchPreloader.h"
 #include "PreloaderBase.h"
@@ -93,8 +96,15 @@ already_AddRefed<PreloaderBase> PreloadService::PreloadLinkElement(
 
   // rel=compression-dictionary fetches default to "anonymous" if no
   // crossorigin=foo parameter is given
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_preload_is_compression_dict_u16(
+          reinterpret_cast<const uint16_t*>(rel.BeginReading()),
+          static_cast<uint64_t>(rel.Length())) &&
+      crossOrigin.IsEmpty()) {
+#else
   if (rel.LowerCaseEqualsASCII("compression-dictionary") &&
       crossOrigin.IsEmpty()) {
+#endif
     crossOrigin = u"anonymous"_ns;
   }
 
@@ -104,7 +114,13 @@ already_AddRefed<PreloaderBase> PreloadService::PreloadLinkElement(
     nonce = *cspNonce;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_preload_is_modulepreload_u16(
+          reinterpret_cast<const uint16_t*>(rel.BeginReading()),
+          static_cast<uint64_t>(rel.Length()))) {
+#else
   if (rel.LowerCaseEqualsASCII("modulepreload")) {
+#endif
     as = u"script"_ns;
     type = u"module"_ns;
   } else {
@@ -144,7 +160,14 @@ void PreloadService::PreloadLinkHeader(
   PreloadOrCoalesce(
       aURI, aURL, aPolicyType, aAs, aRel, aType, u""_ns, aSrcset, aSizes,
       aNonce, aIntegrity,
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_preload_is_compression_dict_u16(
+          reinterpret_cast<const uint16_t*>(aRel.BeginReading()),
+          static_cast<uint64_t>(aRel.Length())) &&
+              aCORS.IsEmpty()
+#else
       aRel.LowerCaseEqualsASCII("compression-dictionary") && aCORS.IsEmpty()
+#endif
           ? u"anonymous"_ns
           : aCORS,
       aReferrerPolicy, aFetchPriority,
@@ -195,6 +218,78 @@ PreloadService::PreloadOrCoalesceResult PreloadService::PreloadOrCoalesce(
   PreloadHashKey preloadKey;
   nsCOMPtr<nsIURI> uri = aURI;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fbAsKind = fb_media_preload_as_kind(
+      reinterpret_cast<const uint16_t*>(aAs.BeginReading()),
+      static_cast<uint64_t>(aAs.Length()));
+  const bool fbIsCompDict =
+      fbAsKind == 0 &&
+      fb_media_preload_is_compression_dict_u16(
+          reinterpret_cast<const uint16_t*>(aRel.BeginReading()),
+          static_cast<uint64_t>(aRel.Length())) != 0;
+  if (fbAsKind == 1) {
+    preloadKey = PreloadHashKey::CreateAsScript(uri, aCORS, aType);
+  } else if (fbAsKind == 2) {
+    preloadKey = PreloadHashKey::CreateAsStyle(
+        uri, mDocument->NodePrincipal(), dom::Element::StringToCORSMode(aCORS));
+  } else if (fbAsKind == 3) {
+    uri = mDocument->ResolvePreloadImage(BaseURIForPreload(), aURL, aSrcset,
+                                         aSizes, &isImgSet);
+    if (!uri) {
+      return {nullptr, false};
+    }
+
+    preloadKey = PreloadHashKey::CreateAsImage(
+        uri, mDocument->NodePrincipal(), dom::Element::StringToCORSMode(aCORS));
+  } else if (fbAsKind == 4) {
+    preloadKey = PreloadHashKey::CreateAsFont(
+        uri, dom::Element::StringToCORSMode(aCORS));
+  } else if (fbAsKind == 5 || fbIsCompDict) {
+    preloadKey = PreloadHashKey::CreateAsFetch(
+        uri, dom::Element::StringToCORSMode(aCORS));
+  } else {
+    return {nullptr, false};
+  }
+
+  if (RefPtr<PreloaderBase> preload = LookupPreload(preloadKey)) {
+    return {std::move(preload), false};
+  }
+
+  if (fbAsKind == 1) {
+    PreloadScript(uri, aType, aCharset, aCORS, aReferrerPolicy, aNonce,
+                  aFetchPriority, aIntegrity, true /* isInHead - TODO */,
+                  aEarlyHintPreloaderId);
+  } else if (fbAsKind == 2) {
+    const auto preloadKind = [&] {
+      if (aEarlyHintPreloaderId) {
+        MOZ_ASSERT(aFromHeader);
+        return css::StylePreloadKind::FromEarlyHintsHeader;
+      }
+      return aFromHeader ? css::StylePreloadKind::FromLinkRelPreloadHeader
+                         : css::StylePreloadKind::FromLinkRelPreloadElement;
+    }();
+    auto status = mDocument->PreloadStyle(
+        aURI, Encoding::ForLabel(aCharset), aCORS,
+        PreloadReferrerPolicy(aReferrerPolicy), aNonce, aIntegrity, preloadKind,
+        aEarlyHintPreloaderId, aFetchPriority);
+    switch (status) {
+      case dom::SheetPreloadStatus::AlreadyComplete:
+        return {nullptr, /* already_complete = */ true};
+      case dom::SheetPreloadStatus::Errored:
+      case dom::SheetPreloadStatus::InProgress:
+        break;
+    }
+  } else if (fbAsKind == 3) {
+    PreloadImage(uri, aCORS, aReferrerPolicy, isImgSet, aEarlyHintPreloaderId,
+                 aFetchPriority);
+  } else if (fbAsKind == 4) {
+    PreloadFont(uri, aCORS, aReferrerPolicy, aEarlyHintPreloaderId,
+                aFetchPriority);
+  } else if (fbAsKind == 5 || fbIsCompDict) {
+    PreloadFetch(uri, aCORS, aReferrerPolicy, aEarlyHintPreloaderId,
+                 aFetchPriority);
+  }
+#else
   if (aAs.LowerCaseEqualsASCII("script")) {
     preloadKey = PreloadHashKey::CreateAsScript(uri, aCORS, aType);
   } else if (aAs.LowerCaseEqualsASCII("style")) {
@@ -262,6 +357,7 @@ PreloadService::PreloadOrCoalesceResult PreloadService::PreloadOrCoalesce(
     PreloadFetch(uri, aCORS, aReferrerPolicy, aEarlyHintPreloaderId,
                  aFetchPriority);
   }
+#endif
 
   RefPtr<PreloaderBase> preload = LookupPreload(preloadKey);
   if (preload && aEarlyHintPreloaderId) {

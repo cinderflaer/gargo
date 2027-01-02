@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "PreloadHashKey.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include "mozilla/dom/Element.h"  // StringToCORSMode
 #include "mozilla/css/SheetLoadData.h"
@@ -81,7 +84,13 @@ PreloadHashKey PreloadHashKey::CreateAsScript(nsIURI* aURI,
                                               const nsAString& aCrossOrigin,
                                               const nsAString& aType) {
   JS::loader::ScriptKind scriptKind = JS::loader::ScriptKind::eClassic;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_preload_is_module_type_u16(
+          reinterpret_cast<const uint16_t*>(aType.BeginReading()),
+          static_cast<uint64_t>(aType.Length()))) {
+#else
   if (aType.LowerCaseEqualsASCII("module")) {
+#endif
     scriptKind = JS::loader::ScriptKind::eModule;
   }
   CORSMode crossOrigin = dom::Element::StringToCORSMode(aCrossOrigin);

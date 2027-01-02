@@ -8,6 +8,9 @@
  */
 
 #include "nsSigHandlers.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef XP_UNIX
 
@@ -157,6 +160,13 @@ static GLogWriterOutput glib_log_writer_func(GLogLevelFlags, const GLogField*,
 // GDK sometimes avoids calling exit handlers, but we still want to know when we
 // crash, see https://gitlab.gnome.org/GNOME/gtk/-/issues/4514 and bug 1743144.
 static bool IsCrashyGtkMessage(const nsACString& aMessage) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_xre_is_wayland_crash_msg(
+          reinterpret_cast<const uint8_t*>(aMessage.BeginReading()),
+          static_cast<uint64_t>(aMessage.Length()))) {
+    return true;
+  }
+#else
   if (aMessage.EqualsLiteral("Lost connection to Wayland compositor.")) {
     // https://gitlab.gnome.org/GNOME/gtk/-/blob/gtk-3-24/gdk/wayland/gdkeventsource.c#L210
     return true;
@@ -174,6 +184,7 @@ static bool IsCrashyGtkMessage(const nsACString& aMessage) {
     // https://gitlab.gnome.org/GNOME/gtk/-/blob/gtk-3-24/gdk/wayland/gdkeventsource.c#L205
     return true;
   }
+#endif
   if (aMessage.Contains("received an X Window System error"_ns)) {
     // https://gitlab.gnome.org/GNOME/gtk/-/blob/gtk-3-24/gdk/x11/gdkdisplay-x11.c#L2746
     return true;
@@ -194,8 +205,14 @@ static bool SummarizeXErrorMessage(const nsACString& aMessage,
   for (const auto& line : aMessage.Split('\n')) {
     nsAutoCString candidate(line);
     candidate.CompressWhitespace();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_xre_is_x_error_detail_line(
+            reinterpret_cast<const uint8_t*>(candidate.BeginReading()),
+            static_cast<uint64_t>(candidate.Length()))) {
+#else
     if (StringBeginsWith(candidate, "The error was "_ns) ||
         StringBeginsWith(candidate, "(Details: "_ns)) {
+#endif
       if (!summary.IsEmpty()) {
         summary.Append(' ');
       }
