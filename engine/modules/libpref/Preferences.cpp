@@ -9,6 +9,10 @@
 #include <string.h>
 
 #include "SharedPrefMap.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include <cstring>
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include "base/basictypes.h"
 #include "MainThreadUtils.h"
@@ -1434,16 +1438,32 @@ void Pref::FromWrapper(PrefWrapper& aWrapper) {
 }
 
 static nsCString CopyStrippingTrailingDot(const nsACString& aDomain) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t fb_len = fb_mod_pref_strip_trailing_dot_len(
+      reinterpret_cast<const uint8_t*>(aDomain.BeginReading()),
+      static_cast<uint64_t>(aDomain.Length()));
+  if (fb_len < static_cast<uint64_t>(aDomain.Length())) {
+    return nsCString(Substring(aDomain, 0, static_cast<uint32_t>(fb_len)));
+  }
+  return nsCString(aDomain);
+#else
   if (!aDomain.IsEmpty() && aDomain.Last() == '.') {
     return nsCString(Substring(aDomain, 0, aDomain.Length() - 1));
   }
   return nsCString(aDomain);
+#endif
 }
 
 // A single trailing dot is normalized away; more than one is rejected since
 // only one would be stripped, leaving an empty trailing segment.
 static bool DomainEndsWithMultipleDots(const nsACString& aDomain) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_mod_pref_domain_has_multi_dot(
+             reinterpret_cast<const uint8_t*>(aDomain.BeginReading()),
+             static_cast<uint64_t>(aDomain.Length())) != 0;
+#else
   return StringEndsWith(aDomain, ".."_ns);
+#endif
 }
 
 static bool HasInvalidCallbackDomains(const nsACString& aDomain) {
@@ -1565,10 +1585,16 @@ class CallbackNode : public CallbackData {
       return false;
     }
     // mDomain is already stripped of any trailing dot at construction time.
+#ifdef MOZ_FIREBLOOD_GECKO
+    auto len = static_cast<uint32_t>(fb_mod_pref_strip_trailing_dot_len(
+        reinterpret_cast<const uint8_t*>(aDomain.BeginReading()),
+        static_cast<uint64_t>(aDomain.Length())));
+#else
     auto len = aDomain.Length();
     if (len > 0 && aDomain.Last() == '.') {
       --len;
     }
+#endif
     return mDomain.as<nsCString>() == Substring(aDomain, 0, len);
   }
 
@@ -3406,9 +3432,17 @@ nsresult nsPrefBranch::ClearBranch(const char* aStartingAt,
   nsAutoCString branchName(pref.get());
 
   // Add a trailing '.' if it doesn't already have one.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pref_needs_trailing_dot(
+          reinterpret_cast<const uint8_t*>(branchName.get()),
+          static_cast<uint64_t>(branchName.Length())) != 0) {
+    branchName += '.';
+  }
+#else
   if (branchName.Length() > 1 && !StringEndsWith(branchName, "."_ns)) {
     branchName += '.';
   }
+#endif
 
   const nsACString& branchNameNoDot =
       Substring(branchName, 0, branchName.Length() - 1);
@@ -3420,10 +3454,21 @@ nsresult nsPrefBranch::ClearBranch(const char* aStartingAt,
     // For inputs ending with "..", this matches the node without the trailing
     // dot and all children with the double dot prefix.
     // For other inputs, this matches both the node itself and all children.
+#ifdef MOZ_FIREBLOOD_GECKO
+    const nsACString& ns = pref->NameString();
+    if (fb_mod_pref_branch_matches(
+            reinterpret_cast<const uint8_t*>(ns.BeginReading()),
+            static_cast<uint64_t>(ns.Length()),
+            reinterpret_cast<const uint8_t*>(branchName.get()),
+            static_cast<uint64_t>(branchName.Length())) != 0) {
+      prefNames.AppendElement(pref->Name());
+    }
+#else
     if (StringBeginsWith(pref->NameString(), branchName) ||
         pref->NameString() == branchNameNoDot) {
       prefNames.AppendElement(pref->Name());
     }
+#endif
   }
 
   // Remove the listed preferences.
@@ -4630,6 +4675,30 @@ static bool TelemetryPrefValue() {
   constexpr auto channel = MOZ_STRINGIFY(MOZ_UPDATE_CHANNEL) ""_ns;
 
   // Easy cases: Nightly, Aurora, Beta.
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fb_chan_kind = fb_mod_pref_channel_telemetry_kind(
+      reinterpret_cast<const uint8_t*>(channel.get()),
+      static_cast<uint64_t>(channel.Length()));
+  if (fb_chan_kind == 1) {
+    return true;
+  }
+#  ifndef MOZILLA_OFFICIAL
+  // Local developer builds: non-official builds on the "default" channel.
+  if (fb_chan_kind == 2) {
+    return true;
+  }
+#  endif
+  // Release Candidate builds: builds that think they are release builds, but
+  // are shipped to beta users.
+  if (fb_chan_kind == 3) {
+    nsAutoCString channelPrefValue;
+    (void)Preferences::GetCString(kChannelPref, channelPrefValue,
+                                  PrefValueKind::Default);
+    if (channelPrefValue.EqualsLiteral("beta")) {
+      return true;
+    }
+  }
+#else
   if (channel.EqualsLiteral("nightly") || channel.EqualsLiteral("aurora") ||
       channel.EqualsLiteral("beta")) {
     return true;
@@ -4652,6 +4721,7 @@ static bool TelemetryPrefValue() {
       return true;
     }
   }
+#endif
 
   return false;
 }
@@ -5860,10 +5930,18 @@ static nsresult pref_LoadPrefsInDir(nsIFile* aDir) {
         "Failure in default prefs: directory enumerator returned empty file?");
 
     // Skip non-js files.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pref_is_js_leaf_ci(
+            reinterpret_cast<const uint8_t*>(leafName.get()),
+            static_cast<uint64_t>(leafName.Length())) != 0) {
+      prefFiles.AppendObject(prefFile);
+    }
+#else
     if (StringEndsWith(leafName, ".js"_ns,
                        nsCaseInsensitiveCStringComparator)) {
       prefFiles.AppendObject(prefFile);
     }
+#endif
   }
 
   if (prefFiles.Count() == 0) {
@@ -7428,9 +7506,17 @@ static bool ShouldSanitizePreference(const Pref* const aPref) {
   // from Static Prefs. It should* not be in the above list and while it looks
   // like a dnyamically named pref, it is not.
   // * nothing enforces this
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pref_is_static_magic(
+          reinterpret_cast<const uint8_t*>(prefName),
+          static_cast<uint64_t>(std::strlen(prefName))) != 0) {
+    return false;
+  }
+#else
   if (strncmp(prefName, "$$$", 3) == 0) {
     return false;
   }
+#endif
 
   // First check against the denylist.
   // The services pref is an annoying one - it's much easier to blocklist
@@ -7492,9 +7578,17 @@ namespace mozilla {
 bool IsPreferenceSanitized(const char* aPrefName) {
   // Perform this comparison (see notes above) early to avoid a lookup
   // if we can avoid it.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pref_is_static_magic(
+          reinterpret_cast<const uint8_t*>(aPrefName),
+          static_cast<uint64_t>(std::strlen(aPrefName))) != 0) {
+    return false;
+  }
+#else
   if (strncmp(aPrefName, "$$$", 3) == 0) {
     return false;
   }
+#endif
 
   if (!gContentProcessPrefsAreInited) {
     return false;

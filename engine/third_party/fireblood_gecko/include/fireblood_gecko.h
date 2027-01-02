@@ -11767,6 +11767,49 @@ int32_t fb_mod_sqlite_like_ascii_u16(
     uint64_t str_len,
     uint16_t escape_ch);
 
+int32_t fb_mod_pref_domain_has_multi_dot(
+    const uint8_t *ptr,
+    uint64_t len);
+
+uint64_t fb_mod_pref_strip_trailing_dot_len(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_pref_is_static_magic(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_pref_is_js_leaf_ci(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_pref_channel_telemetry_kind(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_pref_branch_matches(
+    const uint8_t *name_ptr,
+    uint64_t name_len,
+    const uint8_t *branch_ptr,
+    uint64_t branch_len);
+
+int32_t fb_mod_pref_needs_trailing_dot(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_scache_validate_header(
+    const uint8_t *ptr,
+    uint64_t total_size,
+    uint32_t *out_header_size);
+
+int32_t fb_mod_bp_is_onion_host(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_bp_is_allowlist_scheme(
+    const uint8_t *ptr,
+    uint64_t len);
+
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 
 #define FB_GFX_MIME_NONE 0

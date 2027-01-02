@@ -33,6 +33,9 @@
 #include "nsIEffectiveTLDService.h"
 #include "nsIOService.h"
 #include "nsIURIFixup.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsIURIMutator.h"
 #include "nsIURIWithSpecialOrigin.h"
 #include "nsIURL.h"
@@ -1013,7 +1016,13 @@ NS_IMETHODIMP BasePrincipal::GetIsOnion(bool* aIsOnion) {
   if (NS_FAILED(rv)) {
     return NS_OK;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aIsOnion =
+      fb_mod_bp_is_onion_host(reinterpret_cast<const uint8_t*>(host.get()),
+                              static_cast<uint64_t>(host.Length())) != 0;
+#else
   *aIsOnion = StringEndsWith(host, ".onion"_ns);
+#endif
   return NS_OK;
 }
 
@@ -1177,10 +1186,19 @@ BasePrincipal::GetIsSecureContextAllowlistedHost(bool* aRes) {
   // nsMixedContentBlocker::IsPotentiallyTrustworthyOrigin. An https principal
   // is trustworthy on its own merits and must not be treated as allowlisted.
   nsAutoCString scheme;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_FAILED(GetScheme(scheme)) ||
+      fb_mod_bp_is_allowlist_scheme(
+          reinterpret_cast<const uint8_t*>(scheme.get()),
+          static_cast<uint64_t>(scheme.Length())) == 0) {
+    return NS_OK;
+  }
+#else
   if (NS_FAILED(GetScheme(scheme)) ||
       (!scheme.EqualsLiteral("http") && !scheme.EqualsLiteral("ws"))) {
     return NS_OK;
   }
+#endif
 
   nsAutoCString host;
   // Swallow potential failure as this method is infallible.

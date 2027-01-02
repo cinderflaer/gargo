@@ -35,6 +35,9 @@
 #include "GeckoProfiler.h"
 #include "nsAppRunner.h"
 #include "xpcpublic.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #ifdef MOZ_BACKGROUNDTASKS
 #  include "mozilla/BackgroundTasks.h"
 #endif
@@ -293,6 +296,18 @@ Result<Ok, nsresult> StartupCache::LoadArchive() {
 
   MMAP_FAULT_HANDLER_BEGIN_BUFFER(data.get(), size)
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fb_sc_rc = fb_mod_scache_validate_header(
+      data.get(), static_cast<uint64_t>(size), &headerSize);
+  if (fb_sc_rc == 0) {
+    return Err(NS_ERROR_UNEXPECTED);
+  }
+  if (fb_sc_rc < 0) {
+    MOZ_ASSERT(false, "StartupCache file is corrupt.");
+    return Err(NS_ERROR_UNEXPECTED);
+  }
+  data += sizeof(MAGIC) + sizeof(headerSize);
+#else
   if (memcmp(MAGIC, data.get(), sizeof(MAGIC))) {
     return Err(NS_ERROR_UNEXPECTED);
   }
@@ -305,6 +320,7 @@ Result<Ok, nsresult> StartupCache::LoadArchive() {
     MOZ_ASSERT(false, "StartupCache file is corrupt.");
     return Err(NS_ERROR_UNEXPECTED);
   }
+#endif
 
   Range<const uint8_t> header(data, data + headerSize);
   data += headerSize;
