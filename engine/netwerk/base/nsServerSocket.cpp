@@ -39,7 +39,13 @@ using nsServerSocketFunc = void (nsServerSocket::*)();
 
 static nsresult PostEvent(nsServerSocket* s, nsServerSocketFunc func) {
   nsCOMPtr<nsIRunnable> ev = NewRunnableMethod("net::PostEvent", s, func);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_svrs_can_post_event(gSocketTransportService ? 1u : 0u)) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (!gSocketTransportService) return NS_ERROR_FAILURE;
+#endif
 
   return gSocketTransportService->Dispatch(ev, NS_DISPATCH_NORMAL);
 }
@@ -71,6 +77,17 @@ nsServerSocket::~nsServerSocket() {
 void nsServerSocket::OnMsgClose() {
   SOCKET_LOG(("nsServerSocket::OnMsgClose [this=%p]\n", this));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t closeAction = fb_net_svrs_msg_close_action(
+      NS_FAILED(mCondition) ? 1u : 0u, mAttached ? 1u : 0u);
+  if (closeAction == 0) {
+    return;
+  }
+  mCondition = NS_BINDING_ABORTED;
+  if (closeAction == 1) {
+    OnSocketDetached(mFD);
+  }
+#else
   if (NS_FAILED(mCondition)) return;
 
   // tear down socket.  this signals the STS to detach our socket handler.
@@ -79,6 +96,7 @@ void nsServerSocket::OnMsgClose() {
   // if we are attached, then we'll close the socket in our OnSocketDetached.
   // otherwise, call OnSocketDetached from here.
   if (!mAttached) OnSocketDetached(mFD);
+#endif
 }
 
 void nsServerSocket::OnMsgAttach() {
@@ -151,7 +169,11 @@ void nsServerSocket::CreateClientTransport(PRFileDesc* aClientFD,
   }
 
   nsCOMPtr<nsIServerSocketListener> listener = GetListener();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_svrs_has_listener(listener ? 1u : 0u)) {
+#else
   if (listener) {
+#endif
     listener->OnSocketAccepted(this, trans);
   }
 }
@@ -165,7 +187,14 @@ void nsServerSocket::OnSocketReady(PRFileDesc* fd, int16_t outFlags) {
   NS_ASSERTION(mFD == fd, "wrong file descriptor");
   NS_ASSERTION(outFlags != -1, "unexpected timeout condition reached");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_svrs_poll_error(static_cast<uint32_t>(outFlags),
+                             static_cast<uint32_t>(PR_POLL_ERR),
+                             static_cast<uint32_t>(PR_POLL_HUP),
+                             static_cast<uint32_t>(PR_POLL_NVAL))) {
+#else
   if (outFlags & (PR_POLL_ERR | PR_POLL_HUP | PR_POLL_NVAL)) {
+#endif
     NS_WARNING("error polling on listening socket");
     mCondition = NS_ERROR_UNEXPECTED;
     return;
@@ -196,9 +225,17 @@ void nsServerSocket::OnSocketReady(PRFileDesc* fd, int16_t outFlags) {
 
 void nsServerSocket::OnSocketDetached(PRFileDesc* fd) {
   // force a failure condition if none set; maybe the STS is shutting down :-/
+#ifdef MOZ_FIREBLOOD_GECKO
+  mCondition = static_cast<nsresult>(fb_net_svrs_detach_abort_cond(
+      NS_SUCCEEDED(mCondition) ? 1u : 0u, static_cast<int32_t>(mCondition),
+      static_cast<int32_t>(NS_ERROR_ABORT)));
+
+  if (fb_net_svrs_has_fd(mFD ? 1u : 0u)) {
+#else
   if (NS_SUCCEEDED(mCondition)) mCondition = NS_ERROR_ABORT;
 
   if (mFD) {
+#endif
     NS_ASSERTION(mFD == fd, "wrong file descriptor");
     PR_Close(mFD);
     mFD = nullptr;
@@ -210,7 +247,11 @@ void nsServerSocket::OnSocketDetached(PRFileDesc* fd) {
     listener = ToRefPtr(std::move(mListener));
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_svrs_has_listener(listener ? 1u : 0u)) {
+#else
   if (listener) {
+#endif
     listener->OnStopListening(this, mCondition);
 
     // XXX we need to proxy the release to the listener's target thread to work
@@ -270,9 +311,13 @@ nsServerSocket::InitIPv6(int32_t aPort, bool aLoopbackOnly, int32_t aBackLog) {
   PRNetAddrValue val;
   PRNetAddr addr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  aPort = fb_net_svrs_clamp_port(aPort);
+#else
   if (aPort < 0) {
     aPort = 0;
   }
+#endif
   if (aLoopbackOnly) {
     val = PR_IpAddrLoopback;
   } else {
@@ -286,9 +331,13 @@ nsServerSocket::InitIPv6(int32_t aPort, bool aLoopbackOnly, int32_t aBackLog) {
 
 NS_IMETHODIMP
 nsServerSocket::InitDualStack(int32_t aPort, int32_t aBackLog) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  aPort = fb_net_svrs_clamp_port(aPort);
+#else
   if (aPort < 0) {
     aPort = 0;
   }
+#endif
   PRNetAddr addr;
   PR_SetNetAddr(PR_IpAddrAny, PR_AF_INET6, aPort, &addr);
   return InitWithAddressInternal(&addr, aBackLog, true);
@@ -306,7 +355,12 @@ nsServerSocket::InitWithFilename(nsIFile* aPath, uint32_t aPermissions,
 
   // Create a Unix domain PRNetAddr referring to the given path.
   PRNetAddr addr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_svrs_unix_path_fits(static_cast<uint64_t>(path.Length()),
+                                  static_cast<uint64_t>(sizeof(addr.local.path)))) {
+#else
   if (path.Length() > sizeof(addr.local.path) - 1) {
+#endif
     return NS_ERROR_FILE_NAME_TOO_LONG;
   }
   addr.local.family = PR_AF_LOCAL;

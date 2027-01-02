@@ -53,6 +53,23 @@ nsresult nsHttpHeaderArray::SetHeader(
 
   // If an empty value is received and we aren't merging headers discard it,
   // unless we're overriding
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hdra_empty_discard(value.IsEmpty() ? 1u : 0u,
+                                 header != nsHttp::X_Frame_Options ? 1u : 0u,
+                                 variety != eVarietyResponseOverride ? 1u : 0u)) {
+    if (!merge && entry) {
+      if (fb_http_hdra_is_net_orig_and_resp(
+              static_cast<int32_t>(entry->variety),
+              static_cast<int32_t>(eVarietyResponseNetOriginalAndResponse))) {
+        MOZ_ASSERT(variety == eVarietyResponse);
+        entry->variety = eVarietyResponseNetOriginal;
+      } else {
+        mHeaders.RemoveElementAt(index);
+      }
+    }
+    return NS_OK;
+  }
+#else
   if (value.IsEmpty() && header != nsHttp::X_Frame_Options &&
       variety != eVarietyResponseOverride) {
     if (!merge && entry) {
@@ -65,6 +82,7 @@ nsresult nsHttpHeaderArray::SetHeader(
     }
     return NS_OK;
   }
+#endif
 
   MOZ_ASSERT((variety == eVarietyRequestEnforceDefault) ||
                  (!entry || variety != eVarietyRequestDefault),
@@ -77,7 +95,12 @@ nsresult nsHttpHeaderArray::SetHeader(
   if (!entry) {
     return SetHeader_internal(header, headerName, value, variety);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hdra_should_merge(
+          merge ? 1u : 0u, (merge && IsSingletonHeader(header)) ? 1u : 0u)) {
+#else
   if (merge && !IsSingletonHeader(header)) {
+#endif
     return MergeHeader(header, entry, value, variety);
   }
   if (!IsIgnoreMultipleHeader(header)) {
@@ -105,7 +128,12 @@ nsresult nsHttpHeaderArray::SetHeader_internal(
   entry->header = header;
   // Only save original form of a header if it is different than the header
   // atom string.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hdra_should_save_orig_name(
+          headerName.Equals(header.get()) ? 1u : 0u)) {
+#else
   if (!headerName.Equals(header.get())) {
+#endif
     entry->headerNameOriginal = headerName;
   }
   entry->value = value;
@@ -151,17 +179,32 @@ nsresult nsHttpHeaderArray::SetHeaderFromNet(
   LookupEntry(header, &entry);
 
   if (!entry) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    HeaderVariety variety = static_cast<HeaderVariety>(
+        fb_http_hdra_set_from_net_variety(
+            response ? 1u : 0u,
+            static_cast<int32_t>(eVarietyResponseNetOriginalAndResponse),
+            static_cast<int32_t>(eVarietyRequestOverride)));
+#else
     HeaderVariety variety = eVarietyRequestOverride;
     if (response) {
       variety = eVarietyResponseNetOriginalAndResponse;
     }
+#endif
     return SetHeader_internal(header, headerNameOriginal, value, variety);
   }
   if (!IsSingletonHeader(header)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    HeaderVariety variety = static_cast<HeaderVariety>(
+        fb_http_hdra_set_from_net_variety(
+            response ? 1u : 0u, static_cast<int32_t>(eVarietyResponse),
+            static_cast<int32_t>(eVarietyRequestOverride)));
+#else
     HeaderVariety variety = eVarietyRequestOverride;
     if (response) {
       variety = eVarietyResponse;
     }
+#endif
     nsresult rv = MergeHeader(header, entry, value, variety);
     if (NS_FAILED(rv)) {
       return rv;
@@ -188,6 +231,18 @@ nsresult nsHttpHeaderArray::SetHeaderFromNet(
 
       nsAutoCString entryValue;
       RemoveDuplicateHeaderValues(entry->value, entryValue);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_http_hdra_cl_conflict(entryValue == headerValue ? 1u : 0u)) {
+        // reply may be corrupt/hacked (ex: CLRF injection attacks)
+        return NS_ERROR_CORRUPTED_CONTENT;
+      }
+    } else if (fb_http_hdra_cl_conflict(entry->value.Equals(value) ? 1u : 0u)) {
+      if (fb_http_hdra_dup_conflict(0u, IsSuspectDuplicateHeader(header) ? 1u
+                                                                         : 0u)) {
+        // reply may be corrupt/hacked (ex: CLRF injection attacks)
+        return NS_ERROR_CORRUPTED_CONTENT;
+      }
+#else
       if (entryValue != headerValue) {
         // reply may be corrupt/hacked (ex: CLRF injection attacks)
         return NS_ERROR_CORRUPTED_CONTENT;
@@ -197,6 +252,7 @@ nsresult nsHttpHeaderArray::SetHeaderFromNet(
         // reply may be corrupt/hacked (ex: CLRF injection attacks)
         return NS_ERROR_CORRUPTED_CONTENT;
       }  // else silently drop value: keep value from 1st header seen
+#endif
       LOG(("Header %s silently dropped as non mergeable header\n",
            header.get()));
     }
@@ -289,8 +345,15 @@ nsresult nsHttpHeaderArray::GetOriginalHeader(const nsHttpAtom& aHeader,
                      (entry.variety == eVarietyResponseOverride),
                  "This must be a response header.");
       index++;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_http_hdra_should_skip_orig(
+              static_cast<int32_t>(entry.variety),
+              static_cast<int32_t>(eVarietyResponse),
+              static_cast<int32_t>(eVarietyResponseOverride))) {
+#else
       if (entry.variety == eVarietyResponse ||
           entry.variety == eVarietyResponseOverride) {
+#endif
         continue;
       }
 

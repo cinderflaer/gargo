@@ -41,7 +41,11 @@ CacheFileInputStream::Release() {
   CacheFileAutoLock lock(mFile);
   count = --mRefCnt;
   NS_LOG_RELEASE(this, count, "CacheFileInputStream");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cfis_should_remove_input(static_cast<uint32_t>(count))) {
+#else
   if (count == 1) {
+#endif
     mFile->RemoveInput(this, mStatus);
   }
 
@@ -98,7 +102,13 @@ CacheFileInputStream::Available(uint64_t* _retval) {
         ("CacheFileInputStream::Available() - Stream is closed. [this=%p, "
          "status=0x%08" PRIx32 "]",
          this, static_cast<uint32_t>(mStatus)));
+#ifdef MOZ_FIREBLOOD_GECKO
+    return static_cast<nsresult>(fb_net_cfis_closed_status(
+        NS_FAILED(mStatus) ? 1u : 0u, static_cast<int32_t>(mStatus),
+        static_cast<int32_t>(NS_BASE_STREAM_CLOSED)));
+#else
     return NS_FAILED(mStatus) ? mStatus : NS_BASE_STREAM_CLOSED;
+#endif
   }
 
   EnsureCorrectChunk(false);
@@ -115,6 +125,18 @@ CacheFileInputStream::Available(uint64_t* _retval) {
 
   if (mChunk) {
     int64_t canRead = mFile->BytesFromChunk(mChunk->Index(), mAlternativeData);
+#ifdef MOZ_FIREBLOOD_GECKO
+    canRead = fb_net_cfis_can_read_chunk_bytes(
+        canRead, static_cast<int64_t>(mPos % kChunkSize));
+    const uint32_t outExists =
+        (canRead == 0 && mFile->OutputStreamExists(mAlternativeData)) ? 1u : 0u;
+    const int32_t avState = fb_net_cfis_available_state(canRead, outExists);
+    if (avState == 0) {
+      *_retval = canRead;
+    } else if (avState == 1) {
+      rv = NS_BASE_STREAM_CLOSED;
+    }
+#else
     canRead -= (mPos % kChunkSize);
 
     if (canRead > 0) {
@@ -122,6 +144,7 @@ CacheFileInputStream::Available(uint64_t* _retval) {
     } else if (canRead == 0 && !mFile->OutputStreamExists(mAlternativeData)) {
       rv = NS_BASE_STREAM_CLOSED;
     }
+#endif
   }
 
   LOG(("CacheFileInputStream::Available() [this=%p, retval=%" PRIu64
@@ -140,7 +163,13 @@ CacheFileInputStream::StreamStatus() {
         ("CacheFileInputStream::StreamStatus() - Stream is closed. [this=%p, "
          "status=0x%08" PRIx32 "]",
          this, static_cast<uint32_t>(mStatus)));
+#ifdef MOZ_FIREBLOOD_GECKO
+    return static_cast<nsresult>(fb_net_cfis_closed_status(
+        NS_FAILED(mStatus) ? 1u : 0u, static_cast<int32_t>(mStatus),
+        static_cast<int32_t>(NS_BASE_STREAM_CLOSED)));
+#else
     return NS_FAILED(mStatus) ? mStatus : NS_BASE_STREAM_CLOSED;
+#endif
   }
 
   return NS_OK;
@@ -164,6 +193,20 @@ CacheFileInputStream::ReadSegments(nsWriteSegmentFun aWriter, void* aClosure,
 
   *_retval = 0;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t entryGuard = fb_net_cfis_read_seg_entry_guard(
+      mInReadSegments ? 1u : 0u, mClosed ? 1u : 0u,
+      NS_FAILED(mStatus) ? 1u : 0u, aCount);
+  if (entryGuard == 0) {
+    return NS_ERROR_UNEXPECTED;
+  }
+  if (entryGuard == 1) {
+    return mStatus;
+  }
+  if (entryGuard == 2 || entryGuard == 3) {
+    return NS_OK;
+  }
+#else
   if (mInReadSegments) {
     LOG(
         ("CacheFileInputStream::ReadSegments() - Cannot be called while the "
@@ -187,6 +230,7 @@ CacheFileInputStream::ReadSegments(nsWriteSegmentFun aWriter, void* aClosure,
   if (aCount == 0) {
     return NS_OK;
   }
+#endif
 
   EnsureCorrectChunk(false);
 
@@ -194,10 +238,17 @@ CacheFileInputStream::ReadSegments(nsWriteSegmentFun aWriter, void* aClosure,
     if (NS_FAILED(mStatus)) return mStatus;
 
     if (!mChunk) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_cfis_no_chunk_action(mListeningForChunk) == 0) {
+        return NS_OK;
+      }
+      return NS_BASE_STREAM_WOULD_BLOCK;
+#else
       if (mListeningForChunk == -1) {
         return NS_OK;
       }
       return NS_BASE_STREAM_WOULD_BLOCK;
+#endif
     }
 
     CacheFileChunkReadHandle hnd = mChunk->GetReadHandle();
@@ -211,7 +262,12 @@ CacheFileInputStream::ReadSegments(nsWriteSegmentFun aWriter, void* aClosure,
       MOZ_ASSERT(false, "SetEOF is currenty not implemented?!");
       rv = NS_OK;
     } else if (canRead > 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      uint32_t toRead =
+          fb_net_cfis_clamp_read(static_cast<uint32_t>(canRead), aCount);
+#else
       uint32_t toRead = std::min(static_cast<uint32_t>(canRead), aCount);
+#endif
       uint32_t read;
       const char* buf = hnd.Buf() + (mPos - hnd.Offset());
 
@@ -249,7 +305,14 @@ CacheFileInputStream::ReadSegments(nsWriteSegmentFun aWriter, void* aClosure,
 
       rv = NS_OK;
     } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+      const uint32_t outExists =
+          (*_retval == 0 && mFile->OutputStreamExists(mAlternativeData)) ? 1u
+                                                                         : 0u;
+      if (fb_net_cfis_after_zero_read(*_retval, outExists)) {
+#else
       if (*_retval == 0 && mFile->OutputStreamExists(mAlternativeData)) {
+#endif
         rv = NS_BASE_STREAM_WOULD_BLOCK;
       } else {
         rv = NS_OK;
@@ -301,7 +364,13 @@ void CacheFileInputStream::CloseWithStatusLocked(nsresult aStatus) {
   }
 
   mClosed = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+  mStatus = static_cast<nsresult>(fb_net_cfis_close_status(
+      NS_FAILED(aStatus) ? 1u : 0u, static_cast<int32_t>(aStatus),
+      static_cast<int32_t>(NS_BASE_STREAM_CLOSED)));
+#else
   mStatus = NS_FAILED(aStatus) ? aStatus : NS_BASE_STREAM_CLOSED;
+#endif
 
   if (!mInReadSegments) {
     CleanUp();

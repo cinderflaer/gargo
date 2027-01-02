@@ -45,7 +45,13 @@ CommonSocketControl::CommonSocketControl(const nsCString& aHostName,
       mServerCert(nullptr),
       mCertificateTransparencyStatus(0),
       mMadeOCSPRequests(false),
+#ifdef MOZ_FIREBLOOD_GECKO
+      mUsedPrivateDNS(
+          fb_sec_csc_used_private_dns(providerFlags,
+                                      nsISocketProvider::USED_PRIVATE_DNS) != 0),
+#else
       mUsedPrivateDNS(aProviderFlags & nsISocketProvider::USED_PRIVATE_DNS),
+#endif
       mNPNCompleted(false),
       mResumed(false),
       mIsBuiltCertChainRootBuiltInRoot(false) {
@@ -76,7 +82,13 @@ void CommonSocketControl::SetServerCert(
     mozilla::psm::EVStatus aEVStatus) {
   COMMON_SOCKET_CONTROL_ASSERT_ON_OWNING_THREAD();
   mServerCert = aServerCert;
+#ifdef MOZ_FIREBLOOD_GECKO
+  mIsEV = Some(fb_sec_csc_is_ev(static_cast<int32_t>(aEVStatus),
+                                static_cast<int32_t>(mozilla::psm::EVStatus::EV)) !=
+               0);
+#else
   mIsEV = Some(aEVStatus == mozilla::psm::EVStatus::EV);
+#endif
 }
 
 void CommonSocketControl::SetSucceededCertChain(
@@ -94,9 +106,15 @@ void CommonSocketControl::SetHandshakeCertificates(
 void CommonSocketControl::SetCanceled(PRErrorCode errorCode) {
   COMMON_SOCKET_CONTROL_ASSERT_ON_OWNING_THREAD();
   MOZ_ASSERT(errorCode != 0);
+#ifdef MOZ_FIREBLOOD_GECKO
+  errorCode = static_cast<PRErrorCode>(fb_sec_csc_normalize_err(
+      static_cast<int32_t>(errorCode),
+      static_cast<int32_t>(SEC_ERROR_LIBRARY_FAILURE)));
+#else
   if (errorCode == 0) {
     errorCode = SEC_ERROR_LIBRARY_FAILURE;
   }
+#endif
 
   mErrorCode = errorCode;
   mCanceled = true;
@@ -168,7 +186,12 @@ CommonSocketControl::JoinConnection(const nsACString& npnProtocol,
                                     bool* _retval) {
   COMMON_SOCKET_CONTROL_ASSERT_ON_OWNING_THREAD();
   nsresult rv = TestJoinConnection(npnProtocol, hostname, port, _retval);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_csc_join_succeeded(NS_SUCCEEDED(rv) ? 1u : 0u,
+                                (NS_SUCCEEDED(rv) && *_retval) ? 1u : 0u)) {
+#else
   if (NS_SUCCEEDED(rv) && *_retval) {
+#endif
     // All tests pass - this is joinable
     mJoined = true;
   }
@@ -183,12 +206,25 @@ CommonSocketControl::TestJoinConnection(const nsACString& npnProtocol,
   *_retval = false;
 
   // Different ports may not be joined together
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_sec_csc_port_matches(port, GetPort())) {
+    return NS_OK;
+  }
+
+  // Make sure NPN has been completed and matches requested npnProtocol
+  if (!fb_sec_csc_npn_matches(
+          mNPNCompleted ? 1u : 0u,
+          (mNPNCompleted && mNegotiatedNPN.Equals(npnProtocol)) ? 1u : 0u)) {
+    return NS_OK;
+  }
+#else
   if (port != GetPort()) return NS_OK;
 
   // Make sure NPN has been completed and matches requested npnProtocol
   if (!mNPNCompleted || !mNegotiatedNPN.Equals(npnProtocol)) {
     return NS_OK;
   }
+#endif
 
   IsAcceptableForHost(hostname, _retval);  // sets _retval
   return NS_OK;
@@ -211,7 +247,13 @@ CommonSocketControl::IsAcceptableForHost(const nsACString& hostname,
 
   // Before checking the server certificate we need to make sure the
   // handshake has completed.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_sec_csc_can_check_cert(
+          mHandshakeCompleted ? 1u : 0u,
+          (mHandshakeCompleted && HasServerCert()) ? 1u : 0u)) {
+#else
   if (!mHandshakeCompleted || !HasServerCert()) {
+#endif
     return NS_OK;
   }
 
@@ -230,14 +272,21 @@ CommonSocketControl::IsAcceptableForHost(const nsACString& hostname,
   }
 
   // If the cert has error bits (e.g. it is untrusted) then do not join.
+  // If the connection is using client certificates then do not join
+  // because the user decides on whether to send client certs to hosts on a
+  // per-domain basis.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_csc_cert_policy_blocked(mOverridableErrorCategory.isSome() ? 1u : 0u,
+                                     mSentClientCert ? 1u : 0u)) {
+    return NS_OK;
+  }
+#else
   if (mOverridableErrorCategory.isSome()) {
     return NS_OK;
   }
 
-  // If the connection is using client certificates then do not join
-  // because the user decides on whether to send client certs to hosts on a
-  // per-domain basis.
   if (mSentClientCert) return NS_OK;
+#endif
 
   // Ensure that the server certificate covers the hostname that would
   // like to join this connection

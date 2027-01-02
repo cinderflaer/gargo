@@ -27230,6 +27230,58 @@ int32_t fb_http_ica_should_inject_connect(uint32_t caps, uint32_t connect_only_c
 int32_t fb_http_ica_use_spec_activate(uint32_t using_spdy, uint32_t using_h3);
 int32_t fb_http_ica_connect_err_or_abort(uint32_t rv_failed, int32_t rv, int32_t refused_err);
 
+/* Wave 96: CacheFileInputStream, nsHttpConnectionInfo, nsServerSocket, CommonSocketControl, nsHttpHeaderArray, Http3Stream */
+int32_t fb_net_cfis_closed_status(uint32_t status_failed, int32_t status, int32_t closed_err);
+int32_t fb_net_cfis_available_state(int64_t can_read, uint32_t out_stream_exists);
+int64_t fb_net_cfis_can_read_chunk_bytes(int64_t bytes_from_chunk, int64_t pos_in_chunk);
+int32_t fb_net_cfis_read_seg_entry_guard(uint32_t in_read_seg, uint32_t is_closed, uint32_t status_failed, uint32_t count);
+uint32_t fb_net_cfis_clamp_read(uint32_t can_read, uint32_t count);
+int32_t fb_net_cfis_after_zero_read(uint32_t retval, uint32_t out_stream_exists);
+int32_t fb_net_cfis_no_chunk_action(int32_t listening_idx);
+int32_t fb_net_cfis_close_status(uint32_t status_failed, int32_t status, int32_t closed_err);
+int32_t fb_net_cfis_should_remove_input(uint32_t new_refcnt);
+int32_t fb_http_hci_default_routed_port(int32_t routed_port, int32_t default_port);
+int32_t fb_http_hci_set_routed_host(uint32_t host_eq, uint32_t port_eq, uint32_t is_h3);
+int32_t fb_http_hci_using_http_proxy(uint32_t https_proxy, uint32_t http_proxy);
+int32_t fb_http_hci_using_connect(uint32_t e2e_ssl, uint32_t h3_proxy);
+int32_t fb_http_hci_always_tunnel(uint32_t rv_succeeded, uint32_t resolve_flags, uint32_t tunnel_flag);
+int32_t fb_http_hci_use_proxy_as_key(uint32_t using_http_proxy, uint32_t using_connect);
+int32_t fb_http_hci_append_proxy_info(uint32_t using_http_proxy, uint32_t has_proxy_host, uint32_t using_connect);
+int32_t fb_http_hci_h3_tag_kind(uint32_t h3_disabled, uint32_t h3_only);
+int32_t fb_net_svrs_can_post_event(uint32_t has_sts);
+int32_t fb_net_svrs_msg_close_action(uint32_t cond_failed, uint32_t attached);
+int32_t fb_net_svrs_poll_error(uint32_t out_flags, uint32_t err_flag, uint32_t hup_flag, uint32_t nval_flag);
+int32_t fb_net_svrs_detach_abort_cond(uint32_t cond_succeeded, int32_t cond, int32_t abort_err);
+int32_t fb_net_svrs_clamp_port(int32_t port);
+int32_t fb_net_svrs_unix_path_fits(uint64_t path_len, uint64_t buf_size);
+int32_t fb_net_svrs_has_fd(uint32_t has_fd);
+int32_t fb_net_svrs_has_listener(uint32_t has_listener);
+int32_t fb_sec_csc_normalize_err(int32_t error_code, int32_t fallback_err);
+int32_t fb_sec_csc_is_ev(int32_t ev_status, int32_t ev_val);
+int32_t fb_sec_csc_join_succeeded(uint32_t rv_succeeded, uint32_t retval);
+int32_t fb_sec_csc_port_matches(int32_t port, int32_t target_port);
+int32_t fb_sec_csc_npn_matches(uint32_t npn_done, uint32_t npn_eq);
+int32_t fb_sec_csc_can_check_cert(uint32_t handshake_done, uint32_t has_cert);
+int32_t fb_sec_csc_cert_policy_blocked(uint32_t has_override_err, uint32_t sent_client_cert);
+int32_t fb_sec_csc_used_private_dns(uint32_t provider_flags, uint32_t priv_dns_flag);
+int32_t fb_http_hdra_empty_discard(uint32_t val_empty, uint32_t not_xfo, uint32_t not_resp_override);
+int32_t fb_http_hdra_should_merge(uint32_t should_merge, uint32_t is_singleton);
+int32_t fb_http_hdra_is_net_orig_and_resp(int32_t variety, int32_t target_variety);
+int32_t fb_http_hdra_set_from_net_variety(uint32_t is_response, int32_t resp_var, int32_t req_var);
+int32_t fb_http_hdra_should_skip_orig(int32_t variety, int32_t resp_var, int32_t resp_ovr_var);
+int32_t fb_http_hdra_should_save_orig_name(uint32_t name_eq);
+int32_t fb_http_hdra_cl_conflict(uint32_t eq);
+int32_t fb_http_hdra_dup_conflict(uint32_t eq, uint32_t is_suspect);
+int32_t fb_http_h3s_focus_changed(uint32_t prev_focused, uint32_t now_focused, uint32_t pref_enabled);
+int32_t fb_http_h3s_activate_wb_rv(uint32_t count_read, int32_t ok_rv, int32_t wb_rv);
+int32_t fb_http_h3s_stop_sending_transition(int32_t send_state, int32_t sending_body, int32_t early_resp);
+uint32_t fb_http_h3s_clamp_header_write(uint32_t avail, uint32_t max_count);
+int32_t fb_http_h3s_after_header_drain(uint32_t remaining, int32_t recv_state, int32_t reading_interim, int32_t before_headers, uint32_t fin, int32_t received_fin, int32_t reading_data);
+int32_t fb_http_h3s_data_eof_action(uint32_t bytes_written, uint32_t fin);
+int32_t fb_http_h3s_set_resp_state(uint32_t interim, int32_t reading_interim, int32_t reading_headers);
+int32_t fb_http_h3s_is_would_block(uint32_t rv_is_wb);
+uint64_t fb_http_h3s_total_sent_add(uint64_t total_sent, uint64_t delta);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

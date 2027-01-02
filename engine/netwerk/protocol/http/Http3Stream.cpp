@@ -144,9 +144,17 @@ void Http3Stream::CurrentBrowserIdChanged(uint64_t id) {
   mCurrentBrowserId = id;
   bool nowFocused = (mCurrentBrowserId == mTransactionBrowserId);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_http_h3s_focus_changed(
+          previouslyFocused ? 1u : 0u, nowFocused ? 1u : 0u,
+          StaticPrefs::network_http_http3_send_background_tabs_deprioritization()
+              ? 1u
+              : 0u)) {
+#else
   if (!StaticPrefs::
           network_http_http3_send_background_tabs_deprioritization() ||
       previouslyFocused == nowFocused) {
+#endif
     return;
   }
 
@@ -168,7 +176,13 @@ nsresult Http3Stream::OnReadSegment(const char* buf, uint32_t count,
       bool done = GetHeadersString(buf, count, countRead);
 
       if (*countRead) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        mTotalSent = fb_http_h3s_total_sent_add(
+            static_cast<uint64_t>(mTotalSent),
+            static_cast<uint64_t>(*countRead));
+#else
         mTotalSent += *countRead;
+#endif
       }
 
       if (!done) {
@@ -179,12 +193,24 @@ nsresult Http3Stream::OnReadSegment(const char* buf, uint32_t count,
       [[fallthrough]];
     case WAITING_TO_ACTIVATE:
       rv = TryActivating();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_http_h3s_is_would_block(rv == NS_BASE_STREAM_WOULD_BLOCK ? 1u
+                                                                      : 0u)) {
+        LOG3(("Http3Stream::OnReadSegment %p cannot activate now. queued.\n",
+              this));
+        rv = static_cast<nsresult>(fb_http_h3s_activate_wb_rv(
+            *countRead, static_cast<int32_t>(NS_OK),
+            static_cast<int32_t>(NS_BASE_STREAM_WOULD_BLOCK)));
+        break;
+      }
+#else
       if (rv == NS_BASE_STREAM_WOULD_BLOCK) {
         LOG3(("Http3Stream::OnReadSegment %p cannot activate now. queued.\n",
               this));
         rv = *countRead ? NS_OK : NS_BASE_STREAM_WOULD_BLOCK;
         break;
       }
+#endif
       if (NS_FAILED(rv)) {
         LOG3(("Http3Stream::OnReadSegment %p cannot activate error=0x%" PRIx32
               ".",
@@ -243,16 +269,29 @@ void Http3Stream::SetResponseHeaders(nsTArray<uint8_t>& aResponseHeaders,
   MOZ_ASSERT(mRecvState == BEFORE_HEADERS ||
              mRecvState == READING_INTERIM_HEADERS);
   mFlatResponseHeaders.AppendElements(aResponseHeaders);
+#ifdef MOZ_FIREBLOOD_GECKO
+  mRecvState = static_cast<decltype(mRecvState)>(fb_http_h3s_set_resp_state(
+      interim ? 1u : 0u, static_cast<int32_t>(READING_INTERIM_HEADERS),
+      static_cast<int32_t>(READING_HEADERS)));
+#else
   mRecvState = (interim) ? READING_INTERIM_HEADERS : READING_HEADERS;
+#endif
   mDataReceived = true;
   mFin = aFin;
 }
 
 void Http3Stream::StopSending() {
   MOZ_ASSERT((mSendState == SENDING_BODY) || (mSendState == SEND_DONE));
+#ifdef MOZ_FIREBLOOD_GECKO
+  mSendState = static_cast<decltype(mSendState)>(
+      fb_http_h3s_stop_sending_transition(static_cast<int32_t>(mSendState),
+                                          static_cast<int32_t>(SENDING_BODY),
+                                          static_cast<int32_t>(EARLY_RESPONSE)));
+#else
   if (mSendState == SENDING_BODY) {
     mSendState = EARLY_RESPONSE;
   }
+#endif
 }
 
 nsresult Http3Stream::OnWriteSegment(char* buf, uint32_t count,
@@ -270,6 +309,21 @@ nsresult Http3Stream::OnWriteSegment(char* buf, uint32_t count,
     case READING_INTERIM_HEADERS: {
       // SetResponseHeaders should have been previously called.
       MOZ_ASSERT(!mFlatResponseHeaders.IsEmpty(), "Headers empty!");
+#ifdef MOZ_FIREBLOOD_GECKO
+      *countWritten = fb_http_h3s_clamp_header_write(
+          static_cast<uint32_t>(mFlatResponseHeaders.Length()), count);
+      memcpy(buf, mFlatResponseHeaders.Elements(), *countWritten);
+
+      mFlatResponseHeaders.RemoveElementsAt(0, *countWritten);
+      mRecvState = static_cast<decltype(mRecvState)>(
+          fb_http_h3s_after_header_drain(
+              static_cast<uint32_t>(mFlatResponseHeaders.Length()),
+              static_cast<int32_t>(mRecvState),
+              static_cast<int32_t>(READING_INTERIM_HEADERS),
+              static_cast<int32_t>(BEFORE_HEADERS), mFin ? 1u : 0u,
+              static_cast<int32_t>(RECEIVED_FIN),
+              static_cast<int32_t>(READING_DATA)));
+#else
       *countWritten = (mFlatResponseHeaders.Length() > count)
                           ? count
                           : mFlatResponseHeaders.Length();
@@ -286,6 +340,7 @@ nsresult Http3Stream::OnWriteSegment(char* buf, uint32_t count,
           mRecvState = mFin ? RECEIVED_FIN : READING_DATA;
         }
       }
+#endif
 
       if (*countWritten == 0) {
         rv = NS_BASE_STREAM_WOULD_BLOCK;
@@ -301,6 +356,24 @@ nsresult Http3Stream::OnWriteSegment(char* buf, uint32_t count,
       if (NS_FAILED(rv)) {
         break;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      const int32_t eofAct =
+          fb_http_h3s_data_eof_action(*countWritten, mFin ? 1u : 0u);
+      if (eofAct == 1) {
+        mRecvState = RECV_DONE;
+        rv = NS_BASE_STREAM_CLOSED;
+      } else if (eofAct == 2) {
+        rv = NS_BASE_STREAM_WOULD_BLOCK;
+      } else {
+        mTotalRead += *countWritten;
+        mTransaction->OnTransportStatus(nullptr, NS_NET_STATUS_RECEIVING_FROM,
+                                        mTotalRead);
+
+        if (mFin) {
+          mRecvState = RECEIVED_FIN;
+        }
+      }
+#else
       if (*countWritten == 0) {
         if (mFin) {
           mRecvState = RECV_DONE;
@@ -317,6 +390,7 @@ nsresult Http3Stream::OnWriteSegment(char* buf, uint32_t count,
           mRecvState = RECEIVED_FIN;
         }
       }
+#endif
     } break;
     case RECEIVED_FIN:
       rv = NS_BASE_STREAM_CLOSED;

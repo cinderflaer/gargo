@@ -63,10 +63,17 @@ nsHttpConnectionInfo::nsHttpConnectionInfo(
     bool aWebTransport)
     : mLessThanTls13(false) {
   mEndToEndSSL = true;  // so DefaultPort() works
+#ifdef MOZ_FIREBLOOD_GECKO
+  mRoutedPort = fb_http_hci_default_routed_port(routedPort, DefaultPort());
+  if (fb_http_hci_set_routed_host(originHost.Equals(routedHost) ? 1u : 0u,
+                                  originPort == routedPort ? 1u : 0u,
+                                  aIsHttp3 ? 1u : 0u)) {
+#else
   mRoutedPort = routedPort == -1 ? DefaultPort() : routedPort;
 
   if (!originHost.Equals(routedHost) || (originPort != routedPort) ||
       aIsHttp3) {
+#endif
     mRoutedHost = routedHost;
   }
   Init(originHost, originPort, npnToken, username, proxyInfo, originAttributes,
@@ -109,6 +116,28 @@ void nsHttpConnectionInfo::Init(const nsACString& host, int32_t port,
   mIsWildCard = host.Equals("*"_ns);
 
   mUsingHttpsProxy = (proxyInfo && proxyInfo->IsHTTPS());
+#ifdef MOZ_FIREBLOOD_GECKO
+  mUsingHttpProxy = fb_http_hci_using_http_proxy(
+                        mUsingHttpsProxy ? 1u : 0u,
+                        (!mUsingHttpsProxy && proxyInfo && proxyInfo->IsHTTP())
+                            ? 1u
+                            : 0u) != 0;
+
+  if (mUsingHttpProxy) {
+    mUsingConnect = fb_http_hci_using_connect(
+                        e2eSSL ? 1u : 0u,
+                        (!e2eSSL && proxyInfo->IsHttp3Proxy()) ? 1u : 0u) != 0;
+    if (!mUsingConnect) {
+      uint32_t resolveFlags = 0;
+      nsresult rrv = mProxyInfo->GetResolveFlags(&resolveFlags);
+      if (fb_http_hci_always_tunnel(
+              NS_SUCCEEDED(rrv) ? 1u : 0u, resolveFlags,
+              nsIProtocolProxyService::RESOLVE_ALWAYS_TUNNEL)) {
+        mUsingConnect = true;
+      }
+    }
+  }
+#else
   mUsingHttpProxy = mUsingHttpsProxy || (proxyInfo && proxyInfo->IsHTTP());
 
   if (mUsingHttpProxy) {
@@ -121,6 +150,7 @@ void nsHttpConnectionInfo::Init(const nsACString& host, int32_t port,
       }
     }
   }
+#endif
 
   if (mUsingHttpsProxy) {
     mIsHttp3ProxyConnection = "masque"_ns.Equals(proxyInfo->Type());
@@ -146,7 +176,12 @@ void nsHttpConnectionInfo::BuildHashKey() {
   const char* keyHost;
   int32_t keyPort;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hci_use_proxy_as_key(mUsingHttpProxy ? 1u : 0u,
+                                   mUsingConnect ? 1u : 0u)) {
+#else
   if (mUsingHttpProxy && !mUsingConnect) {
+#endif
     keyHost = ProxyHost();
     keyPort = ProxyPort();
   } else {
@@ -211,7 +246,13 @@ void nsHttpConnectionInfo::BuildHashKey() {
   // domain, keep-alive connections are not reused by resources bound to
   // different URL bar domains as the respective hash keys are not matching.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hci_append_proxy_info(mUsingHttpProxy ? 1u : 0u,
+                                    ProxyHost() ? 1u : 0u,
+                                    mUsingConnect ? 1u : 0u)) {
+#else
   if ((!mUsingHttpProxy && ProxyHost()) || (mUsingHttpProxy && mUsingConnect)) {
+#endif
     mHashKey.AppendLiteral(" (");
     mHashKey.Append(ProxyType());
     mHashKey.Append(':');
@@ -267,11 +308,22 @@ void nsHttpConnectionInfo::BuildHashKey() {
     mHashKey.AppendLiteral("[!v6]");
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t h3Dis = GetHttp3Disabled() ? 1u : 0u;
+  const uint32_t h3Only = (!h3Dis && GetHttp3Only()) ? 1u : 0u;
+  const int32_t h3Tag = fb_http_hci_h3_tag_kind(h3Dis, h3Only);
+  if (h3Tag == 1) {
+    mHashKey.AppendLiteral("[!h3]");
+  } else if (h3Tag == 2) {
+    mHashKey.AppendLiteral("[h3only]");
+  }
+#else
   if (GetHttp3Disabled()) {
     mHashKey.AppendLiteral("[!h3]");
   } else if (GetHttp3Only()) {
     mHashKey.AppendLiteral("[h3only]");
   }
+#endif
 
   if (mProxyInfo) {
     const nsCString& connectionIsolationKey =
