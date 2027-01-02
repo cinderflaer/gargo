@@ -4,6 +4,10 @@
 
 #include "URL.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "MainThreadUtils.h"
 #include "URLMainThread.h"
 #include "URLWorker.h"
@@ -276,7 +280,11 @@ void URL::SetPort(const nsACString& aPort) {
   if (!portStr.IsEmpty()) {
     // To be valid, the port must start with an ASCII digit.
     // (nsACString::ToInteger ignores leading junk, so check before calling.)
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_dom_url_is_ascii_digit(static_cast<uint32_t>(portStr[0]))) {
+#else
     if (!IsAsciiDigit(portStr[0])) {
+#endif
       return;
     }
     port = portStr.ToInteger(&rv);

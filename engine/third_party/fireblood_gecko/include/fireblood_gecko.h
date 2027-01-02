@@ -25694,6 +25694,39 @@ uint32_t fb_dom_qcer_is_rect_avail(uint32_t msg, uint32_t e1, uint32_t e2, uint3
 uint32_t fb_dom_elm_is_default_passive_root(uint32_t msg, uint32_t e1, uint32_t e2, uint32_t e3, uint32_t e4, uint32_t e5);
 uint32_t fb_dom_svggp_is_nonneg_prop(uint32_t prop, uint32_t r, uint32_t rx, uint32_t ry, uint32_t width, uint32_t height);
 uint32_t fb_dom_txmo_max_u32(uint32_t a, uint32_t b);
+/* GARGO DOM Wave 39 (841 -> 873): */
+float fb_dom_gpr_normalize_touch(int64_t val, int64_t min_v, int64_t max_v);
+int8_t fb_dom_smiltv_cmp_i64(int64_t a, int64_t b);
+int64_t fb_dom_smiltv_copysign_one(double val);
+uint32_t fb_dom_midi_is_realtime(uint8_t b, uint8_t mask);
+uint32_t fb_dom_midi_is_command(uint8_t b, uint8_t mask);
+uint32_t fb_dom_wts_is_normal_or_high(uint32_t p, uint32_t p1, uint32_t p2);
+uint32_t fb_dom_qc_is_idb_prefix(uint8_t data, uint8_t expected);
+uint32_t fb_dom_qc_is_cache_prefix(uint8_t data, uint8_t expected);
+uint32_t fb_dom_qc_is_sdb_prefix(uint8_t data, uint8_t expected);
+uint32_t fb_dom_qc_is_fs_prefix(uint8_t data, uint8_t expected);
+uint32_t fb_dom_qc_is_ls_prefix(uint8_t data, uint8_t expected);
+uint32_t fb_dom_qpt_is_persistent(int32_t v);
+uint32_t fb_dom_qpt_is_temporary(int32_t v);
+uint32_t fb_dom_qpt_is_default(int32_t v);
+uint32_t fb_dom_qpt_is_private(int32_t v);
+uint32_t fb_dom_qaf_is_enabled(uint32_t cats, uint32_t cat);
+uint64_t fb_dom_qas_clamp_nonneg_i64_to_u64(int64_t v);
+uint32_t fb_dom_qas_is_pow2_minus_1(uint32_t counter);
+uint32_t fb_dom_l10n_is_overlay_ident_char(uint32_t ch);
+uint32_t fb_dom_ser_is_uuid_dash_pos(uint32_t i);
+uint32_t fb_dom_ser_is_lower_hex_char(uint32_t ch);
+uint32_t fb_dom_txt_is_latin1_letter(uint32_t ch);
+uint32_t fb_dom_blob_to_ascii_lower(uint32_t ch);
+uint32_t fb_dom_svgtlp_is_ascii_alpha(uint32_t ch);
+double fb_dom_svgvb_l2_dist4(double d0, double d1, double d2, double d3);
+double fb_dom_smilcss_sqrt(double v);
+uint32_t fb_dom_url_is_ascii_digit(uint32_t ch);
+uint32_t fb_dom_keh_is_u_key(uint32_t ch);
+uint32_t fb_dom_kbe_select_upper_if_lower(uint32_t ch, uint32_t lower_ch, uint32_t upper_ch);
+uint32_t fb_dom_txep_is_brace(uint32_t ch);
+uint32_t fb_dom_wl_is_screen(uint32_t t, uint32_t screen_t);
+uint32_t fb_dom_svgu_at_clone_limit(uint32_t count, uint32_t limit);
 
 /* GARGO Wave 21 (xpcom/base, xpcom/io, intl/locale): */
 uint8_t fb_xpcom_log_level_byte(int32_t level);

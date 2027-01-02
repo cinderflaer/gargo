@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/SVGUseElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "SVGGeometryProperty.h"
 #include "mozilla/ErrorResult.h"
 #include "mozilla/SVGObserverUtils.h"
@@ -284,7 +288,12 @@ static bool IsTooMuchRecursion(uint32_t aCount) {
       }
       break;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_svgu_at_clone_limit(
+      aCount, StaticPrefs::svg_use_element_recursive_clone_limit());
+#else
   return aCount >= StaticPrefs::svg_use_element_recursive_clone_limit();
+#endif
 }
 
 // Circular loop detection, plus detection of whether this shadow tree is

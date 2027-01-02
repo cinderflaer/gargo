@@ -4,6 +4,10 @@
 
 #include "WebTaskScheduler.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "WebTaskSchedulerMainThread.h"
 #include "WebTaskSchedulerWorker.h"
 #include "mozilla/dom/TimeoutManager.h"
@@ -23,8 +27,15 @@ static Atomic<uint64_t> gWebTaskEnqueueOrder(0);
 // https://github.com/WICG/scheduling-apis/issues/113#issuecomment-2596102676,
 // tasks with User_blocking or User_visible needs to run before timers.
 static bool IsNormalOrHighPriority(TaskPriority aPriority) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_wts_is_normal_or_high(
+      static_cast<uint32_t>(aPriority),
+      static_cast<uint32_t>(TaskPriority::User_blocking),
+      static_cast<uint32_t>(TaskPriority::User_visible));
+#else
   return aPriority == TaskPriority::User_blocking ||
          aPriority == TaskPriority::User_visible;
+#endif
 }
 
 inline void ImplCycleCollectionTraverse(

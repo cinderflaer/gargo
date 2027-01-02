@@ -4,6 +4,10 @@
 
 #include "Client.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 // Global includes
 #include "mozilla/Assertions.h"
 #include "mozilla/dom/quota/QuotaManager.h"
@@ -39,7 +43,14 @@ struct ClientTypeTraits<Client::Type::IDB> {
     return aData.EqualsLiteral(IDB_DIRECTORY_NAME);
   }
 
-  static bool From(char aData) { return aData == kIDBPrefix; }
+  static bool From(char aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_dom_qc_is_idb_prefix(static_cast<uint8_t>(aData),
+                                   static_cast<uint8_t>(kIDBPrefix));
+#else
+    return aData == kIDBPrefix;
+#endif
+  }
 };
 
 template <>
@@ -56,7 +67,14 @@ struct ClientTypeTraits<Client::Type::DOMCACHE> {
     return aData.EqualsLiteral(DOMCACHE_DIRECTORY_NAME);
   }
 
-  static bool From(char aData) { return aData == kDOMCachePrefix; }
+  static bool From(char aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_dom_qc_is_cache_prefix(static_cast<uint8_t>(aData),
+                                     static_cast<uint8_t>(kDOMCachePrefix));
+#else
+    return aData == kDOMCachePrefix;
+#endif
+  }
 };
 
 template <>
@@ -73,7 +91,14 @@ struct ClientTypeTraits<Client::Type::SDB> {
     return aData.EqualsLiteral(SDB_DIRECTORY_NAME);
   }
 
-  static bool From(char aData) { return aData == kSDBPrefix; }
+  static bool From(char aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_dom_qc_is_sdb_prefix(static_cast<uint8_t>(aData),
+                                   static_cast<uint8_t>(kSDBPrefix));
+#else
+    return aData == kSDBPrefix;
+#endif
+  }
 };
 
 template <>
@@ -90,7 +115,14 @@ struct ClientTypeTraits<Client::Type::FILESYSTEM> {
     return aData.EqualsLiteral(FILESYSTEM_DIRECTORY_NAME);
   }
 
-  static bool From(char aData) { return aData == kFILESYSTEMPrefix; }
+  static bool From(char aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_dom_qc_is_fs_prefix(static_cast<uint8_t>(aData),
+                                  static_cast<uint8_t>(kFILESYSTEMPrefix));
+#else
+    return aData == kFILESYSTEMPrefix;
+#endif
+  }
 };
 
 template <>
@@ -107,7 +139,14 @@ struct ClientTypeTraits<Client::Type::LS> {
     return aData.EqualsLiteral(LS_DIRECTORY_NAME);
   }
 
-  static bool From(char aData) { return aData == kLSPrefix; }
+  static bool From(char aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_dom_qc_is_ls_prefix(static_cast<uint8_t>(aData),
+                                  static_cast<uint8_t>(kLSPrefix));
+#else
+    return aData == kLSPrefix;
+#endif
+  }
 };
 
 template <typename T>

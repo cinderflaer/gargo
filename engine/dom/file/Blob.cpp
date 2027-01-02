@@ -4,6 +4,10 @@
 
 #include "Blob.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "EmptyBlobImpl.h"
 #include "File.h"
 #include "MemoryBlobImpl.h"
@@ -62,9 +66,14 @@ void Blob::MakeValidBlobType(nsAString& aType) {
       return;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    *iter = static_cast<decltype(c)>(
+        fb_dom_blob_to_ascii_lower(static_cast<uint32_t>(c)));
+#else
     if (c >= 'A' && c <= 'Z') {
       *iter = c + ('a' - 'A');
     }
+#endif
   }
 }
 

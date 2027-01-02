@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/quota/ArtificialFailure.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/Result.h"
 #include "mozilla/StaticPrefs_dom.h"
 
@@ -13,8 +17,14 @@ Result<Ok, nsresult> ArtificialFailure(
     nsIQuotaArtificialFailure::Category aCategory) {
   MOZ_ASSERT(aCategory != 0 && ((aCategory & (aCategory - 1)) == 0));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_dom_qaf_is_enabled(
+          StaticPrefs::dom_quotaManager_artificialFailure_categories(),
+          static_cast<uint32_t>(aCategory))) {
+#else
   if ((StaticPrefs::dom_quotaManager_artificialFailure_categories() &
        aCategory) == 0) {
+#endif
     return Ok{};
   }
 

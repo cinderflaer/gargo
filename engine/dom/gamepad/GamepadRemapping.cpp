@@ -11,6 +11,10 @@
 
 #include "mozilla/dom/GamepadRemapping.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <unordered_map>
 #include <vector>
 
@@ -19,7 +23,13 @@
 namespace mozilla::dom {
 
 float NormalizeTouch(long aValue, long aMin, long aMax) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_gpr_normalize_touch(static_cast<int64_t>(aValue),
+                                    static_cast<int64_t>(aMin),
+                                    static_cast<int64_t>(aMax));
+#else
   return (2.f * (aValue - aMin) / static_cast<float>(aMax - aMin)) - 1.f;
+#endif
 }
 
 void FetchDpadFromAxis(GamepadHandle aHandle, double dir) {

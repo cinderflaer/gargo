@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/Serial.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "Navigator.h"
 #include "SerialLogging.h"
 #include "mozilla/Preferences.h"
@@ -666,12 +670,20 @@ bool Serial::IsValidBluetoothUUID(const nsAString& aString) {
   }
   const char16_t* data = aString.BeginReading();
   for (uint32_t i = 0; i < 36; i++) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_ser_is_uuid_dash_pos(i)) {
+#else
     if (i == 8 || i == 13 || i == 18 || i == 23) {
+#endif
       if (data[i] != '-') {
         return false;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (!fb_dom_ser_is_lower_hex_char(static_cast<uint32_t>(data[i]))) {
+#else
     } else if (!((data[i] >= '0' && data[i] <= '9') ||
                  (data[i] >= 'a' && data[i] <= 'f'))) {
+#endif
       return false;
     }
   }

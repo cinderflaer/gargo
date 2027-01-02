@@ -19,6 +19,7 @@ UNIFIED_SOURCES += [
 
 LOCAL_INCLUDES += [
     "/netwerk/base",
+    "/third_party/fireblood_gecko/include",
 ]
 
 MOCHITEST_MANIFESTS += ["tests/mochitest.toml"]

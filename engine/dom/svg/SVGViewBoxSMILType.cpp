@@ -4,6 +4,10 @@
 
 #include "SVGViewBoxSMILType.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <math.h>
 
 #include "SVGAnimatedViewBox.h"
@@ -94,8 +98,12 @@ nsresult SVGViewBoxSMILType::ComputeDistance(const SMILValue& aFrom,
   double dRight = (to->x + to->width) - (from->x + from->width);
   double dBottom = (to->y + to->height) - (from->y + from->height);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  aDistance = fb_dom_svgvb_l2_dist4(dLeft, dTop, dRight, dBottom);
+#else
   aDistance = std::sqrt(dLeft * dLeft + dTop * dTop + dRight * dRight +
                         dBottom * dBottom);
+#endif
 
   return NS_OK;
 }

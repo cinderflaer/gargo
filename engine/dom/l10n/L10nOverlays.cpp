@@ -4,6 +4,10 @@
 
 #include "L10nOverlays.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "HTMLSplitOnSpacesTokenizer.h"
 #include "mozilla/dom/Document.h"
 #include "mozilla/dom/DocumentFragment.h"
@@ -475,8 +479,12 @@ bool L10nOverlays::ContainsMarkup(const nsACString& aStr) {
 
     if (c == '&' && start != end) {
       c = *start;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_l10n_is_overlay_ident_char(static_cast<uint32_t>(c))) {
+#else
       if (c == '#' || (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') ||
           (c >= 'A' && c <= 'Z')) {
+#endif
         return true;
       }
       ++start;

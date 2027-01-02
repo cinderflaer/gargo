@@ -75,6 +75,7 @@ if CONFIG["MOZ_WEBMIDI_MIDIR_IMPL"]:
 FINAL_LIBRARY = "xul"
 LOCAL_INCLUDES += [
     "/dom/base",
+    "/third_party/fireblood_gecko/include",
 ]
 
 MOCHITEST_MANIFESTS += ["tests/mochitest.toml"]

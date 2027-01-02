@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/MIDIUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/UniquePtr.h"
 #include "mozilla/dom/MIDITypes.h"
 
@@ -25,11 +29,19 @@ static const uint8_t kReservedStatuses[] = {0xf4, 0xf5, 0xf9, 0xfd};
 namespace mozilla::dom::MIDIUtils {
 
 static bool IsSystemRealtimeMessage(uint8_t aByte) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_midi_is_realtime(aByte, kSystemRealtimeMessage);
+#else
   return (aByte & kSystemRealtimeMessage) == kSystemRealtimeMessage;
+#endif
 }
 
 static bool IsCommandByte(uint8_t aByte) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_midi_is_command(aByte, kCommandByte);
+#else
   return (aByte & kCommandByte) == kCommandByte;
+#endif
 }
 
 static bool IsReservedStatus(uint8_t aByte) {

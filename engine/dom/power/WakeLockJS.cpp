@@ -4,6 +4,10 @@
 
 #include "WakeLockJS.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "ErrorList.h"
 #include "WakeLock.h"
 #include "WakeLockSentinel.h"
@@ -94,7 +98,12 @@ static bool IsWakeLockApplicable(WakeLockType aType) {
   }
 
   // only currently supported wake lock type
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_wl_is_screen(static_cast<uint32_t>(aType),
+                             static_cast<uint32_t>(WakeLockType::Screen));
+#else
   return aType == WakeLockType::Screen;
+#endif
 }
 
 // https://w3c.github.io/screen-wake-lock/#dfn-release-a-wake-lock

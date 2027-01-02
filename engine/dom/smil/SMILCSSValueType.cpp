@@ -6,6 +6,10 @@
 
 #include "SMILCSSValueType.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/PresShell.h"
 #include "mozilla/PresShellInlines.h"
 #include "mozilla/SMILParserUtils.h"
@@ -320,7 +324,11 @@ nsresult SMILCSSValueType::ComputeDistance(const SMILValue& aFrom,
     squareDistance += distance * distance;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  aDistance = fb_dom_smilcss_sqrt(squareDistance);
+#else
   aDistance = sqrt(squareDistance);
+#endif
 
   return NS_OK;
 }

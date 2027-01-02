@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/Text.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozAutoDocUpdate.h"
 #include "mozilla/dom/DirectionalityUtils.h"
 #include "nsTextNode.h"
@@ -162,8 +166,12 @@ bool Text::HasTextForTranslation() {
 
     // These are the characters that are letters
     // in the first 256 UTF-8 codepoints.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_txt_is_latin1_letter(static_cast<uint32_t>(ch))) {
+#else
     if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
         (ch >= 192 && ch <= 214) || (ch >= 216 && ch <= 246) || (ch >= 248)) {
+#endif
       return true;
     }
   }

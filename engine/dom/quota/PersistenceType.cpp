@@ -4,6 +4,10 @@
 
 #include "PersistenceType.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "nsIFile.h"
 #include "nsLiteralString.h"
 #include "nsString.h"
@@ -41,7 +45,13 @@ struct PersistenceTypeTraits<PERSISTENCE_TYPE_PERSISTENT> {
     return aString == kPersistentCString;
   }
 
-  static bool From(const int32_t aInt32) { return aInt32 == 0; }
+  static bool From(const int32_t aInt32) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_dom_qpt_is_persistent(aInt32);
+#else
+    return aInt32 == 0;
+#endif
+  }
 
   static bool From(nsIFile& aFile) {
     nsAutoString leafName;
@@ -65,7 +75,13 @@ struct PersistenceTypeTraits<PERSISTENCE_TYPE_TEMPORARY> {
     return aString == kTemporaryCString;
   }
 
-  static bool From(const int32_t aInt32) { return aInt32 == 1; }
+  static bool From(const int32_t aInt32) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_dom_qpt_is_temporary(aInt32);
+#else
+    return aInt32 == 1;
+#endif
+  }
 
   static bool From(nsIFile& aFile) {
     nsAutoString leafName;
@@ -89,7 +105,13 @@ struct PersistenceTypeTraits<PERSISTENCE_TYPE_DEFAULT> {
     return aString == kDefaultCString;
   }
 
-  static bool From(const int32_t aInt32) { return aInt32 == 2; }
+  static bool From(const int32_t aInt32) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_dom_qpt_is_default(aInt32);
+#else
+    return aInt32 == 2;
+#endif
+  }
 
   static bool From(nsIFile& aFile) {
     nsAutoString leafName;
@@ -113,7 +135,13 @@ struct PersistenceTypeTraits<PERSISTENCE_TYPE_PRIVATE> {
     return aString == kPrivateCString;
   }
 
-  static bool From(const int32_t aInt32) { return aInt32 == 3; }
+  static bool From(const int32_t aInt32) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_dom_qpt_is_private(aInt32);
+#else
+    return aInt32 == 3;
+#endif
+  }
 
   static bool From(nsIFile& aFile) {
     nsAutoString leafName;

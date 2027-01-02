@@ -4,6 +4,10 @@
 
 #include "Assertions.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/Assertions.h"
 #include "mozilla/DataMutex.h"
 #include "mozilla/dom/quota/AssertionsImpl.h"
@@ -15,14 +19,22 @@ namespace mozilla::dom::quota {
 
 uint64_t ClampToZero(int64_t aValue, const nsACString& aContext) {
   AssertNotNegative(aValue, aContext);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_qas_clamp_nonneg_i64_to_u64(aValue);
+#else
   return aValue < 0 ? 0 : static_cast<uint64_t>(aValue);
+#endif
 }
 
 bool ThrottleCounter(uint32_t& aCounter) {
   // To not flood the product maintenance diagnostics, this predicate qualifies
   // an error by returning true only when counter and 1 + counter bits are like
   // 0111... and 1000..., i.e. when counter is one less than a power of two.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool result = fb_dom_qas_is_pow2_minus_1(aCounter);
+#else
   const bool result = 0u == (aCounter & (1u + aCounter));
+#endif
   ++aCounter;
   return result;
 }

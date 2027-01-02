@@ -10,6 +10,10 @@
 
 #include "txExprParser.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <memory>
 #include <utility>
 
@@ -54,7 +58,11 @@ nsresult txExprParser::createAVT(const nsAString& aAttrValue,
       literalString.Truncate();
       while (iter != end) {
         char16_t q = *iter;
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_txep_is_brace(static_cast<uint32_t>(q))) {
+#else
         if (q == '{' || q == '}') {
+#endif
           // Store what we've found so far and set a new |start| to
           // skip the (first) brace
           literalString.Append(Substring(start, iter));

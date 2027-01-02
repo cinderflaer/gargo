@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/KeyboardEvent.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/BasicEvents.h"
 #include "mozilla/LookAndFeel.h"
 #include "mozilla/StaticPrefs_dom.h"
@@ -151,7 +155,11 @@ static uint32_t ConvertCharCodeToUpperCaseIfSafe(uint32_t aCharCode) {
     return aCharCode;
   }
   const uint32_t lowerCh = ToLowerCase(upperCh);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_kbe_select_upper_if_lower(aCharCode, lowerCh, upperCh);
+#else
   return lowerCh == aCharCode ? upperCh : aCharCode;
+#endif
 }
 
 void KeyboardEvent::GetRegisterableShortcutKeys(

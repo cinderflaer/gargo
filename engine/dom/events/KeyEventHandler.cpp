@@ -4,6 +4,10 @@
 
 #include "KeyEventHandler.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "ErrorList.h"
 #include "mozilla/BasicEvents.h"
 #include "mozilla/JSEventHandler.h"
@@ -599,7 +603,11 @@ void KeyEventHandler::ConstructPrototype(dom::Element* aKeyElement,
     const uint8_t GTK2Modifiers = cShift | cControl | cShiftMask | cControlMask;
     if (mIsXULKey && (mKeyMask & GTK2Modifiers) == GTK2Modifiers &&
         modifiers.First() != char16_t(',') &&
+#ifdef MOZ_FIREBLOOD_GECKO
+        fb_dom_keh_is_u_key(static_cast<uint32_t>(mDetail))) {
+#else
         (mDetail == 'u' || mDetail == 'U')) {
+#endif
       ReportKeyConflict(key.get(), modifiers.get(), aKeyElement,
                         "GTK2Conflict2");
     }

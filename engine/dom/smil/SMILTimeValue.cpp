@@ -4,6 +4,10 @@
 
 #include "SMILTimeValue.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "nsMathUtils.h"
 
 namespace mozilla {
@@ -15,7 +19,11 @@ const SMILTime SMILTimeValue::kUnresolvedMillis =
 // SMILTimeValue methods:
 
 static inline int8_t Cmp(int64_t aA, int64_t aB) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_smiltv_cmp_i64(aA, aB);
+#else
   return aA == aB ? 0 : (aA > aB ? 1 : -1);
+#endif
 }
 
 int8_t SMILTimeValue::CompareTo(const SMILTimeValue& aOther) const {
@@ -44,7 +52,11 @@ void SMILTimeValue::SetMillis(double aMillis, Rounding aRounding) {
   mMilliseconds = NS_round(aMillis);
   if (aRounding == Rounding::EnsureNonZero && !mMilliseconds && aMillis) {
     // Ensure we don't round small values to zero.
+#ifdef MOZ_FIREBLOOD_GECKO
+    mMilliseconds = fb_dom_smiltv_copysign_one(aMillis);
+#else
     mMilliseconds = std::copysign(1.0, aMillis);
+#endif
   }
 }
 

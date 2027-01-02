@@ -4,6 +4,10 @@
 
 #include "SVGTransformListParser.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "SVGContentUtils.h"
 #include "SVGTransform.h"
 #include "nsAtom.h"
@@ -49,7 +53,11 @@ bool SVGTransformListParser::ParseTransforms() {
 
 bool SVGTransformListParser::ParseTransform() {
   nsAString::const_iterator start(mIter);
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_dom_svgtlp_is_ascii_alpha(static_cast<uint32_t>(*mIter))) {
+#else
   while (IsAsciiAlpha(*mIter)) {
+#endif
     ++mIter;
     if (mIter == mEnd) {
       return false;
