@@ -336,9 +336,15 @@ static bool HaveSpecifiedSize(const nsStylePosition* aStylePosition,
 template <typename SizeOrMaxSize>
 static bool DependsOnIntrinsicSize(const SizeOrMaxSize& aMinOrMaxSize) {
   auto length = nsIFrame::ToExtremumLength(aMinOrMaxSize);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_imfr2_depends_intrinsic_no_len(length ? 1 : 0) != 0) {
+    return false;
+  }
+#else
   if (!length) {
     return false;
   }
+#endif
   switch (*length) {
     case nsIFrame::ExtremumLength::MinContent:
     case nsIFrame::ExtremumLength::MaxContent:
@@ -425,9 +431,16 @@ bool nsImageFrame::ShouldShowBrokenImageIcon() const {
   // NOTE(emilio, https://github.com/w3c/csswg-drafts/issues/2832): WebKit and
   // Blink behave differently here for content: url(..), for now adapt to
   // Blink's behavior.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_imfr2_show_broken_kind_ok(
+          mKind == Kind::ImageLoadingContent ? 1 : 0)) {
+    return false;
+  }
+#else
   if (mKind != Kind::ImageLoadingContent) {
     return false;
   }
+#endif
 
   if (!StaticPrefs::browser_display_show_image_placeholders()) {
     return false;
@@ -627,9 +640,15 @@ void nsImageFrame::DidSetComputedStyle(ComputedStyle* aOldStyle) {
 }
 
 static bool SizeIsAvailable(imgIRequest* aRequest) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_imfr2_size_available_no_req(aRequest ? 1 : 0) != 0) {
+    return false;
+  }
+#else
   if (!aRequest) {
     return false;
   }
+#endif
 
   uint32_t imageStatus = 0;
   nsresult rv = aRequest->GetImageStatus(&imageStatus);
@@ -968,7 +987,12 @@ bool nsImageFrame::ShouldUseMappedAspectRatio() const {
 bool nsImageFrame::UpdateIntrinsicSize() {
   IntrinsicSize oldIntrinsicSize = mIntrinsicSize;
   mIntrinsicSize = ComputeIntrinsicSize();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_imfr2_update_size_changed(
+             mIntrinsicSize != oldIntrinsicSize ? 1 : 0) != 0;
+#else
   return mIntrinsicSize != oldIntrinsicSize;
+#endif
 }
 
 nsAtom* nsImageFrame::GetViewTransitionName() const {
@@ -1047,7 +1071,12 @@ AspectRatio nsImageFrame::ComputeIntrinsicRatioForImage(
 bool nsImageFrame::UpdateIntrinsicRatio() {
   AspectRatio oldIntrinsicRatio = mIntrinsicRatio;
   mIntrinsicRatio = ComputeIntrinsicRatioForImage(mImage);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_imfr2_update_ratio_changed(
+             mIntrinsicRatio != oldIntrinsicRatio ? 1 : 0) != 0;
+#else
   return mIntrinsicRatio != oldIntrinsicRatio;
+#endif
 }
 
 bool nsImageFrame::GetSourceToDestTransform(nsTransform2D& aTransform) {
@@ -2843,7 +2872,12 @@ nsImageMap* nsImageFrame::GetImageMap() {
 }
 
 bool nsImageFrame::IsServerImageMap() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_imfr2_is_server_image_map(
+             mContent->AsElement()->HasAttr(nsGkAtoms::ismap) ? 1 : 0) != 0;
+#else
   return mContent->AsElement()->HasAttr(nsGkAtoms::ismap);
+#endif
 }
 
 CSSIntPoint nsImageFrame::TranslateEventCoords(const nsPoint& aPoint) const {

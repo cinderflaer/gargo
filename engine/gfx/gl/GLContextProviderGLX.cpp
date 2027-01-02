@@ -268,9 +268,16 @@ bool GLXLibrary::EnsureInitialized(Display* aDisplay) {
 }
 
 bool GLXLibrary::SupportsVideoSync(Display* aDisplay) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_glx2_supports_vsync_uninit(
+          EnsureInitialized(aDisplay) ? 1 : 0) != 0) {
+    return false;
+  }
+#else
   if (!EnsureInitialized(aDisplay)) {
     return false;
   }
+#endif
 
   return mHasVideoSync;
 }
@@ -492,9 +499,15 @@ GLContextGLX::~GLContextGLX() {
 }
 
 bool GLContextGLX::Init() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_glx2_init_base_failed(GLContext::Init() ? 1 : 0) != 0) {
+    return false;
+  }
+#else
   if (!GLContext::Init()) {
     return false;
   }
+#endif
 
   // EXT_framebuffer_object is not supported on Core contexts
   // so we'll also check for ARB_framebuffer_object
@@ -530,7 +543,13 @@ bool GLContextGLX::MakeCurrentImpl() const {
 }
 
 bool GLContextGLX::IsCurrentImpl() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_glx2_is_current(mGLX->fGetCurrentContext() == mContext ? 1
+                                                                       : 0) !=
+         0;
+#else
   return mGLX->fGetCurrentContext() == mContext;
+#endif
 }
 
 Maybe<SymbolLoader> GLContextGLX::GetSymbolLoader() const {
@@ -541,7 +560,11 @@ Maybe<SymbolLoader> GLContextGLX::GetSymbolLoader() const {
 bool GLContextGLX::IsDoubleBuffered() const { return mDoubleBuffered; }
 
 bool GLContextGLX::SwapBuffers() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_glx2_swap_buffers_ok(mDoubleBuffered ? 1 : 0)) return false;
+#else
   if (!mDoubleBuffered) return false;
+#endif
   mGLX->fSwapBuffers(*mDisplay, mDrawable);
   return true;
 }
@@ -581,7 +604,12 @@ void GLContextGLX::GetWSIInfo(nsCString* const out) const {
 }
 
 bool GLContextGLX::OverrideDrawable(GLXDrawable drawable) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_glx2_make_current_result(
+             mGLX->fMakeCurrent(*mDisplay, drawable, mContext) ? 1 : 0) != 0;
+#else
   return mGLX->fMakeCurrent(*mDisplay, drawable, mContext);
+#endif
 }
 
 bool GLContextGLX::RestoreDrawable() {
@@ -601,9 +629,15 @@ GLContextGLX::GLContextGLX(const GLContextDesc& desc,
       mGLX(&sGLXLibrary) {}
 
 static bool AreCompatibleVisuals(Visual* one, Visual* two) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_glx2_compat_visuals_class(one->c_class == two->c_class ? 1 : 0)) {
+    return false;
+  }
+#else
   if (one->c_class != two->c_class) {
     return false;
   }
+#endif
 
   if (one->red_mask != two->red_mask || one->green_mask != two->green_mask ||
       one->blue_mask != two->blue_mask) {

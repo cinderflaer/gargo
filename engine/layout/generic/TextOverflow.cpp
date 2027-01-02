@@ -56,7 +56,11 @@ static bool IsAtomicElement(nsIFrame* aFrame, LayoutFrameType aFrameType) {
              "unexpected block frame");
   MOZ_ASSERT(aFrameType != LayoutFrameType::Placeholder,
              "unexpected placeholder frame");
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_txov2_is_atomic_elem(aFrame->IsLineParticipant() ? 1 : 0) != 0;
+#else
   return !aFrame->IsLineParticipant();
+#endif
 }
 
 static bool IsFullyClipped(nsTextFrame* aFrame, nscoord aLeft, nscoord aRight,
@@ -826,11 +830,23 @@ auto TextOverflow::ProcessLine(nsLineBox* aLine, uint32_t aLineNumber)
 }
 
 bool TextOverflow::IsHidden(const LineResult& aResult, nsIFrame* aFrame) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_txov2_is_hidden(
+             IsFrameDescendantOfAny(aFrame, aResult.mFramesToHide, mBlock)
+                 ? 1
+                 : 0) != 0;
+#else
   return IsFrameDescendantOfAny(aFrame, aResult.mFramesToHide, mBlock);
+#endif
 }
 
 bool TextOverflow::NearestBlockIsTextOverflowFrame(nsIFrame* aFrame) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_txov2_nearest_block_match(
+             GetSelfOrNearestBlock(aFrame) == mBlock ? 1 : 0) != 0;
+#else
   return GetSelfOrNearestBlock(aFrame) == mBlock;
+#endif
 }
 
 std::pair<nscoord, nscoord> TextOverflow::GetTextVisEdges(
@@ -882,14 +898,27 @@ void TextOverflow::PruneDisplayListContents(nsDisplayListBuilder* aBuilder,
 /* static */
 bool TextOverflow::HasClippedTextOverflow(nsIFrame* aBlockFrame) {
   const nsStyleTextReset* style = aBlockFrame->StyleTextReset();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool firstClip = style->mTextOverflow.first.IsClip();
+  return fb_gfx_txov2_has_clipped_overflow(
+             firstClip ? 1 : 0,
+             firstClip ? (style->mTextOverflow.second.IsClip() ? 1 : 0) : 0) !=
+         0;
+#else
   return style->mTextOverflow.first.IsClip() &&
          style->mTextOverflow.second.IsClip();
+#endif
 }
 
 /* static */
 bool TextOverflow::HasBlockEllipsis(nsIFrame* aBlockFrame) {
   nsBlockFrame* f = do_QueryFrame(aBlockFrame);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_txov2_has_block_ellipsis(
+             f ? 1 : 0, f ? (f->HasLineClampEllipsis() ? 1 : 0) : 0) != 0;
+#else
   return f && f->HasLineClampEllipsis();
+#endif
 }
 
 static bool BlockCanHaveLineClampEllipsis(nsBlockFrame* aBlockFrame,
@@ -901,10 +930,22 @@ static bool BlockCanHaveLineClampEllipsis(nsBlockFrame* aBlockFrame,
 }
 
 static bool IsTextInputScrolledContent(nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasFrame = aFrame != nullptr;
+  const bool isScrolled =
+      hasFrame && aFrame->Style()->GetPseudoType() ==
+                      PseudoStyleType::MozScrolledContent;
+  const bool parentTi =
+      isScrolled && aFrame->GetParent()->IsTextInputFrame();
+  return fb_gfx_txov2_is_text_input_scrolled(hasFrame ? 1 : 0,
+                                             isScrolled ? 1 : 0,
+                                             parentTi ? 1 : 0) != 0;
+#else
   return aFrame &&
          aFrame->Style()->GetPseudoType() ==
              PseudoStyleType::MozScrolledContent &&
          aFrame->GetParent()->IsTextInputFrame();
+#endif
 }
 
 /* static */

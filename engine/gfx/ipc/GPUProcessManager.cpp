@@ -422,11 +422,20 @@ bool GPUProcessManager::MaybeDisableGPUProcess(const char* aMessage,
 
 bool GPUProcessManager::IsGPUReady() const {
   // If we have disabled the GPU process, then we know we are always ready.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gpum2_is_ready_disabled(
+          gfxConfig::IsEnabled(Feature::GPU_PROCESS) ? 1 : 0) != 0) {
+    MOZ_ASSERT(!mProcess);
+    MOZ_ASSERT(!mGPUChild);
+    return true;
+  }
+#else
   if (!gfxConfig::IsEnabled(Feature::GPU_PROCESS)) {
     MOZ_ASSERT(!mProcess);
     MOZ_ASSERT(!mGPUChild);
     return true;
   }
+#endif
 
   // If we have a GPUChild, then we know the process has finished launching.
   if (mGPUChild) {
@@ -511,16 +520,30 @@ nsresult GPUProcessManager::EnsureGPUReady() {
 }
 
 bool GPUProcessManager::EnsureProtocolsReady() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool cm = EnsureCompositorManagerChild();
+  const bool ib = cm && EnsureImageBridgeChild();
+  const bool vr = ib && EnsureVRManager();
+  return fb_gfx_gpum2_protocols_ready(cm ? 1 : 0, ib ? 1 : 0, vr ? 1 : 0) != 0;
+#else
   return EnsureCompositorManagerChild() && EnsureImageBridgeChild() &&
          EnsureVRManager();
+#endif
 }
 
 bool GPUProcessManager::EnsureCompositorManagerChild() {
   MOZ_DIAGNOSTIC_ASSERT(IsGPUReady());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gpum2_ensure_cm_init(
+          CompositorManagerChild::IsInitialized(mProcessToken) ? 1 : 0) != 0) {
+    return true;
+  }
+#else
   if (CompositorManagerChild::IsInitialized(mProcessToken)) {
     return true;
   }
+#endif
 
   if (!mGPUChild) {
     CompositorManagerChild::InitSameProcess(AllocateNamespace(), mProcessToken);
@@ -547,9 +570,16 @@ bool GPUProcessManager::EnsureCompositorManagerChild() {
 bool GPUProcessManager::EnsureImageBridgeChild() {
   MOZ_DIAGNOSTIC_ASSERT(IsGPUReady());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gpum2_ensure_ib_init(
+          ImageBridgeChild::GetSingleton() ? 1 : 0) != 0) {
+    return true;
+  }
+#else
   if (ImageBridgeChild::GetSingleton()) {
     return true;
   }
+#endif
 
   if (!mGPUChild) {
     ImageBridgeChild::InitSameProcess(AllocateNamespace());
@@ -575,9 +605,15 @@ bool GPUProcessManager::EnsureImageBridgeChild() {
 bool GPUProcessManager::EnsureVRManager() {
   MOZ_DIAGNOSTIC_ASSERT(IsGPUReady());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gpum2_ensure_vr_init(VRManagerChild::IsCreated() ? 1 : 0) != 0) {
+    return true;
+  }
+#else
   if (VRManagerChild::IsCreated()) {
     return true;
   }
+#endif
 
   if (!mGPUChild) {
     VRManagerChild::InitSameProcess(AllocateNamespace());
@@ -952,9 +988,15 @@ void GPUProcessManager::NotifyDeviceReset(DeviceResetReason aReason,
 
 bool GPUProcessManager::OnDeviceReset(bool aTrackThreshold) {
   // Ignore resets for thresholding if requested.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gpum2_on_device_reset_skip(aTrackThreshold ? 1 : 0) != 0) {
+    return false;
+  }
+#else
   if (!aTrackThreshold) {
     return false;
   }
+#endif
 
   // Detect whether the device is resetting too quickly or too much
   // indicating that we should give up and use software
@@ -1886,10 +1928,17 @@ void GPUProcessManager::RemoveListener(GPUProcessListener* aListener) {
 }
 
 bool GPUProcessManager::FlushActiveCheckerboardReports() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gpum2_flush_checkerboard(mGPUChild ? 1 : 0) != 0) {
+    mGPUChild->SendFlushActiveCheckerboardReports();
+    return true;
+  }
+#else
   if (mGPUChild) {
     mGPUChild->SendFlushActiveCheckerboardReports();
     return true;
   }
+#endif
 
   if (!gfxConfig::IsEnabled(Feature::GPU_PROCESS)) {
     nsCOMPtr<nsIObserverService> obsSvc =

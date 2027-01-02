@@ -76,7 +76,15 @@ using namespace dom;
 
 #ifdef DEBUG
 bool ServoStyleSet::IsCurrentThreadInServoTraversal() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool inTrav = sInServoTraversal;
+  const bool isMain = inTrav && NS_IsMainThread();
+  const bool isWorker = (inTrav && !isMain) && Servo_IsWorkerThread();
+  return fb_gfx_sset2_in_servo_traversal(inTrav ? 1 : 0, isMain ? 1 : 0,
+                                         isWorker ? 1 : 0) != 0;
+#else
   return sInServoTraversal && (NS_IsMainThread() || Servo_IsWorkerThread());
+#endif
 }
 #endif
 
@@ -848,9 +856,16 @@ bool ServoStyleSet::StyleDocument(ServoTraversalFlags aFlags) {
   AUTO_PROFILER_LABEL_CATEGORY_PAIR_RELEVANT_FOR_JS(LAYOUT_StyleComputation);
   MOZ_ASSERT(GetPresContext(), "Styling a document without a shell?");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sset2_style_doc_no_root(
+          mDocument->GetServoRestyleRoot() ? 1 : 0) != 0) {
+    return false;
+  }
+#else
   if (!mDocument->GetServoRestyleRoot()) {
     return false;
   }
+#endif
 
   PreTraverse(aFlags);
   const SnapshotTable& snapshots = Snapshots();
@@ -1239,11 +1254,21 @@ already_AddRefed<StyleAnimationValue> ServoStyleSet::ComputeAnimationValue(
 }
 
 bool ServoStyleSet::UsesFontMetrics() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_sset2_uses_font_metrics(
+             Servo_StyleSet_UsesFontMetrics(mRawData.get()) ? 1 : 0) != 0;
+#else
   return Servo_StyleSet_UsesFontMetrics(mRawData.get());
+#endif
 }
 
 bool ServoStyleSet::UsesRootFontMetrics() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_sset2_uses_root_font_metrics(
+             Servo_StyleSet_UsesRootFontMetrics(mRawData.get()) ? 1 : 0) != 0;
+#else
   return Servo_StyleSet_UsesRootFontMetrics(mRawData.get());
+#endif
 }
 
 bool ServoStyleSet::EnsureUniqueInnerOnCSSSheets() {
@@ -1453,9 +1478,15 @@ void ServoStyleSet::MaybeGCRuleTree() {
 bool ServoStyleSet::MayTraverseFrom(const Element* aElement) {
   MOZ_ASSERT(aElement->IsInComposedDoc());
   nsINode* parent = aElement->GetFlattenedTreeParentNodeForStyle();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sset2_may_traverse_no_parent(parent ? 1 : 0) != 0) {
+    return false;
+  }
+#else
   if (!parent) {
     return false;
   }
+#endif
 
   if (!parent->IsElement()) {
     MOZ_ASSERT(parent->IsDocument());
@@ -1471,9 +1502,16 @@ bool ServoStyleSet::MayTraverseFrom(const Element* aElement) {
 
 bool ServoStyleSet::ShouldTraverseInParallel() const {
   MOZ_ASSERT(mDocument->GetPresShell(), "Styling a document without a shell?");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sset2_traverse_parallel_inactive(
+          mDocument->GetPresShell()->IsActive() ? 1 : 0) != 0) {
+    return false;
+  }
+#else
   if (!mDocument->GetPresShell()->IsActive()) {
     return false;
   }
+#endif
   if (profiler_feature_active(ProfilerFeature::SequentialStyle)) {
     return false;
   }
@@ -1523,8 +1561,17 @@ bool ServoStyleSet::MightHaveNthOfIDDependency(const Element& aElement,
 }
 
 bool ServoStyleSet::MightHaveNthOfClassDependency(const Element& aElement) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_sset2_nth_of_class_dep(
+             Servo_StyleSet_MightHaveNthOfClassDependency(mRawData.get(),
+                                                          &aElement,
+                                                          &Snapshots())
+                 ? 1
+                 : 0) != 0;
+#else
   return Servo_StyleSet_MightHaveNthOfClassDependency(mRawData.get(), &aElement,
                                                       &Snapshots());
+#endif
 }
 
 void ServoStyleSet::MaybeInvalidateRelativeSelectorIDDependency(

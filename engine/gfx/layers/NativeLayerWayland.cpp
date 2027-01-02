@@ -807,7 +807,14 @@ NativeLayerWayland::~NativeLayerWayland() {
 bool NativeLayerWayland::IsMapped() { return mSurface->IsMapped(); }
 
 bool NativeLayerWayland::IsVisible() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool mapped = mSurface->IsMapped();
+  return fb_gfx_nlwy2_is_visible(
+             mapped ? 1 : 0,
+             mapped ? (mSurface->HasBufferAttached() ? 1 : 0) : 0) != 0;
+#else
   return mSurface->IsMapped() && mSurface->HasBufferAttached();
+#endif
 }
 
 void NativeLayerWayland::SetSurfaceIsFlipped(bool aIsFlipped) {
@@ -820,7 +827,11 @@ void NativeLayerWayland::SetSurfaceIsFlipped(bool aIsFlipped) {
 
 bool NativeLayerWayland::SurfaceIsFlipped() {
   WaylandSurfaceLock lock(mSurface);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_nlwy2_surface_is_flipped(mSurfaceIsFlipped ? 1 : 0) != 0;
+#else
   return mSurfaceIsFlipped;
+#endif
 }
 
 IntSize NativeLayerWayland::GetSize() {
@@ -892,7 +903,11 @@ IntRect NativeLayerWayland::GetRect() {
 // TODO: remove lock?
 bool NativeLayerWayland::IsOpaque() {
   WaylandSurfaceLock lock(mSurface);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_nlwy2_is_opaque(mIsOpaque ? 1 : 0) != 0;
+#else
   return mIsOpaque;
+#endif
 }
 
 void NativeLayerWayland::SetClipRect(const Maybe<IntRect>& aClipRect) {
@@ -1078,10 +1093,18 @@ void NativeLayerWayland::RenderLayer(double aScale) {
 bool NativeLayerWayland::Map(WaylandSurfaceLock& aParentWaylandSurfaceLock) {
   WaylandSurfaceLock surfaceLock(mSurface);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_nlwy2_map_pending_unmap(
+          mNeedsMainThreadUpdate == MainThreadUpdate::Unmap ? 1 : 0) != 0) {
+    LOG("NativeLayerWayland::Map() waiting to MainThreadUpdate::Unmap");
+    return false;
+  }
+#else
   if (mNeedsMainThreadUpdate == MainThreadUpdate::Unmap) {
     LOG("NativeLayerWayland::Map() waiting to MainThreadUpdate::Unmap");
     return false;
   }
+#endif
 
   LOG("NativeLayerWayland::Map() parent %p", mRootLayer.get());
 
@@ -1291,7 +1314,15 @@ void NativeLayerWaylandRender::AttachExternalImage(
 }
 
 bool NativeLayerWaylandRender::IsFrontBufferChanged() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool mutated = mState.mMutatedFrontBuffer;
+  return fb_gfx_nlwy2_render_fb_changed(
+             mutated ? 1 : 0,
+             mutated ? (mSurfaceHandler.IsFrontBufferChanged() ? 1 : 0) : 0) !=
+         0;
+#else
   return mState.mMutatedFrontBuffer && mSurfaceHandler.IsFrontBufferChanged();
+#endif
 }
 
 RefPtr<DrawTarget> NativeLayerWaylandRender::NextSurfaceAsDrawTarget(
@@ -1555,7 +1586,11 @@ Maybe<GLuint> NativeLayerWaylandExternal::NextSurfaceAsFramebuffer(
 }
 
 bool NativeLayerWaylandExternal::IsFrontBufferChanged() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_nlwy2_ext_fb_changed(mState.mMutatedFrontBuffer ? 1 : 0) != 0;
+#else
   return mState.mMutatedFrontBuffer;
+#endif
 }
 
 bool NativeLayerWaylandExternal::CommitFrontBufferToScreenLocked(
@@ -1644,7 +1679,11 @@ Maybe<GLuint> NativeLayerWaylandPresentation::NextSurfaceAsFramebuffer(
 }
 
 bool NativeLayerWaylandPresentation::IsFrontBufferChanged() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_nlwy2_pres_fb_changed(mState.mMutatedFrontBuffer ? 1 : 0) != 0;
+#else
   return mState.mMutatedFrontBuffer;
+#endif
 }
 
 bool NativeLayerWaylandPresentation::CommitFrontBufferToScreenLocked(

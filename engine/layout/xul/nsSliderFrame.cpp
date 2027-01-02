@@ -709,7 +709,13 @@ nsresult nsSliderFrame::HandleEvent(nsPresContext* aPresContext,
 // caching this, users expect to be able to change the system preference
 // and see the browser change its behavior immediately.
 bool nsSliderFrame::GetScrollToClick() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_sldr2_scroll_to_click(
+             LookAndFeel::GetInt(LookAndFeel::IntID::ScrollToClick, false)) !=
+         0;
+#else
   return LookAndFeel::GetInt(LookAndFeel::IntID::ScrollToClick, false);
+#endif
 }
 
 nsScrollbarFrame* nsSliderFrame::Scrollbar() const {
@@ -999,7 +1005,12 @@ nsresult nsSliderFrame::StopDrag() {
 }
 
 bool nsSliderFrame::ClickAndHoldActive() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_sldr2_click_hold_active(
+             mCurrentClickHoldDestination.isSome() ? 1 : 0) != 0;
+#else
   return mCurrentClickHoldDestination.isSome();
+#endif
 }
 
 void nsSliderFrame::DragThumb(bool aGrabMouseEvents) {
@@ -1018,7 +1029,12 @@ void nsSliderFrame::DragThumb(bool aGrabMouseEvents) {
 }
 
 bool nsSliderFrame::IsDraggingThumb() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_sldr2_is_dragging_thumb(
+             PresShell::GetCapturingContent() == GetContent() ? 1 : 0) != 0;
+#else
   return PresShell::GetCapturingContent() == GetContent();
+#endif
 }
 
 void nsSliderFrame::AddListener() {
@@ -1074,9 +1090,16 @@ bool nsSliderFrame::ShouldScrollForEvent(WidgetGUIEvent* aEvent) {
 }
 
 bool nsSliderFrame::ShouldScrollToClickForEvent(WidgetGUIEvent* aEvent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sldr2_scroll_for_event_skip(
+          ShouldScrollForEvent(aEvent) ? 1 : 0) != 0) {
+    return false;
+  }
+#else
   if (!ShouldScrollForEvent(aEvent)) {
     return false;
   }
+#endif
 
   if (aEvent->mMessage != eMouseDown && aEvent->mMessage != eTouchStart) {
     return false;
@@ -1115,9 +1138,15 @@ bool nsSliderFrame::ShouldScrollToClickForEvent(WidgetGUIEvent* aEvent) {
 
 bool nsSliderFrame::IsEventOverThumb(WidgetGUIEvent* aEvent) {
   nsIFrame* thumbFrame = mFrames.FirstChild();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sldr2_over_thumb_no_frame(thumbFrame ? 1 : 0) != 0) {
+    return false;
+  }
+#else
   if (!thumbFrame) {
     return false;
   }
+#endif
 
   nsPoint eventPoint;
   if (!GetEventPoint(aEvent, eventPoint)) {

@@ -88,7 +88,12 @@ float GeckoMVMContext::GetResolution() const {
 
 bool GeckoMVMContext::SubjectMatchesDocument(nsISupports* aSubject) const {
   MOZ_ASSERT(mDocument);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gmvm2_subject_matches_doc(
+             SameCOMIdentity(aSubject, ToSupports(mDocument)) ? 1 : 0) != 0;
+#else
   return SameCOMIdentity(aSubject, ToSupports(mDocument));
+#endif
 }
 
 Maybe<CSSRect> GeckoMVMContext::CalculateScrollableRectForRSF() const {
@@ -104,7 +109,12 @@ Maybe<CSSRect> GeckoMVMContext::CalculateScrollableRectForRSF() const {
 
 bool GeckoMVMContext::IsResolutionUpdatedByApz() const {
   MOZ_ASSERT(mPresShell);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gmvm2_res_updated_by_apz(
+             mPresShell->IsResolutionUpdatedByApz() ? 1 : 0) != 0;
+#else
   return mPresShell->IsResolutionUpdatedByApz();
+#endif
 }
 
 LayoutDeviceMargin
@@ -128,27 +138,50 @@ Maybe<LayoutDeviceIntSize> GeckoMVMContext::GetDocumentViewerSize() const {
 
 bool GeckoMVMContext::AllowZoomingForDocument() const {
   MOZ_ASSERT(mDocument);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gmvm2_allow_zooming_doc(
+             nsLayoutUtils::AllowZoomingForDocument(mDocument) ? 1 : 0) != 0;
+#else
   return nsLayoutUtils::AllowZoomingForDocument(mDocument);
+#endif
 }
 
 bool GeckoMVMContext::IsInReaderMode() const {
   MOZ_ASSERT(mDocument);
   nsString uri;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gmvm2_reader_mode_failed(
+          NS_FAILED(mDocument->GetDocumentURI(uri)) ? 1 : 0) != 0) {
+    return false;
+  }
+#else
   if (NS_FAILED(mDocument->GetDocumentURI(uri))) {
     return false;
   }
+#endif
   static auto readerModeUriPrefix = u"about:reader"_ns;
   return StringBeginsWith(uri, readerModeUriPrefix);
 }
 
 bool GeckoMVMContext::IsDocumentLoading() const {
   MOZ_ASSERT(mDocument);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gmvm2_doc_loading(
+             mDocument->GetReadyStateEnum() == dom::Document::READYSTATE_LOADING
+                 ? 1
+                 : 0) != 0;
+#else
   return mDocument->GetReadyStateEnum() == dom::Document::READYSTATE_LOADING;
+#endif
 }
 
 bool GeckoMVMContext::IsDocumentFullscreen() const {
   MOZ_ASSERT(mDocument);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gmvm2_doc_fullscreen(mDocument->Fullscreen() ? 1 : 0) != 0;
+#else
   return mDocument->Fullscreen();
+#endif
 }
 
 void GeckoMVMContext::SetResolutionAndScaleTo(float aResolution,
