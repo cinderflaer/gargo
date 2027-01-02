@@ -200,7 +200,11 @@ nsresult nsIXPConnectWrappedJS::AggregatedQueryInterface(REFNSIID aIID,
 
 NS_IMETHODIMP
 nsXPCWrappedJS::QueryInterface(REFNSIID aIID, void** aInstancePtr) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcwjs_inst_null(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(aInstancePtr))) != 0) {
+  #else
   if (nullptr == aInstancePtr) {
+  #endif
     MOZ_ASSERT(false, "null pointer");
     return NS_ERROR_NULL_POINTER;
   }
@@ -301,7 +305,11 @@ MozExternalRefCountType nsXPCWrappedJS::Release(void) {
   nsrefcnt cnt = mRefCnt.decr(base, &shouldDelete);
   NS_LOG_RELEASE(this, cnt, "nsXPCWrappedJS");
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcwjs_cnt_zero(static_cast<uint64_t>(cnt)) != 0) {
+  #else
   if (0 == cnt) {
+  #endif
     if (MOZ_UNLIKELY(shouldDelete)) {
       mRefCnt.stabilizeForDeletion();
       DeleteCycleCollectable();
@@ -310,7 +318,11 @@ MozExternalRefCountType nsXPCWrappedJS::Release(void) {
       Destroy();
       mRefCnt.decr(base);
     }
+  #ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_mod_xpcwjs_cnt_one(static_cast<uint64_t>(cnt)) != 0) {
+  #else
   } else if (1 == cnt) {
+  #endif
     // If we are not a root wrapper being used from a weak reference,
     // then the extra ref is not needed and we can let ourselves be
     // deleted.
@@ -393,7 +405,11 @@ nsresult nsXPCWrappedJS::GetNewOrUsed(JSContext* cx, JS::HandleObject jsObj,
       wrapper.forget(wrapperResult);
       return NS_OK;
     }
+  #ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_mod_xpcwjs_root_ne_obj(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(rootJSObj)), static_cast<uint64_t>(reinterpret_cast<uintptr_t>(jsObj))) != 0) {
+  #else
   } else if (rootJSObj != jsObj) {
+  #endif
     // Make a new root wrapper, because there is no existing
     // root wrapper, and the wrapper we are trying to make isn't
     // a root.

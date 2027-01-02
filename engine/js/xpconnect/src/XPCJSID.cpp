@@ -153,11 +153,23 @@ static JSObject* GetIDPrototype(JSContext* aCx, const JSClass* aClass) {
     scope->mCIDProto = cidProto;
   }
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jsid3_is_id_cls(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(aClass)), static_cast<uint64_t>(reinterpret_cast<uintptr_t>(&sID_Class))) != 0) {
+  #else
   if (aClass == &sID_Class) {
+  #endif
     return scope->mIDProto;
+  #ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_mod_jsid3_is_iid_cls(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(aClass)), static_cast<uint64_t>(reinterpret_cast<uintptr_t>(&sIID_Class))) != 0) {
+  #else
   } else if (aClass == &sIID_Class) {
+  #endif
     return scope->mIIDProto;
+  #ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_mod_jsid3_is_cid_cls(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(aClass)), static_cast<uint64_t>(reinterpret_cast<uintptr_t>(&sCID_Class))) != 0) {
+  #else
   } else if (aClass == &sCID_Class) {
+  #endif
     return scope->mCIDProto;
   }
 

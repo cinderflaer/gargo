@@ -94,7 +94,11 @@ int Connect(sqlite3* aDB, void* aAux, int aArgc, const char* const* aArgv,
       ")";
 
   int rc = sqlite3_declare_vtab(aDB, virtualTableSchema);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_fsm_rc_not_ok(static_cast<int32_t>(rc), static_cast<int32_t>(SQLITE_OK)) != 0) {
+  #else
   if (rc != SQLITE_OK) {
+  #endif
     return rc;
   }
 
@@ -179,7 +183,11 @@ int Filter(sqlite3_vtab_cursor* aCursor, int aIdxNum, const char* aIdxStr,
            int aArgc, sqlite3_value** aArgv) {
   VirtualTableCursor* cursor = reinterpret_cast<VirtualTableCursor*>(aCursor);
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_fsm_argc_nonpos(static_cast<int32_t>(aArgc)) != 0) {
+  #else
   if (aArgc <= 0) {
+  #endif
     return SQLITE_OK;
   }
 

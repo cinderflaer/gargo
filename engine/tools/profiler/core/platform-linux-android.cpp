@@ -315,7 +315,11 @@ bool GetCpuTimeSinceThreadStartInNs(
   }
 
   timespec t;
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_plin_gettime_fail(static_cast<int32_t>(clock_gettime(*maybeCid, &t))) != 0) {
+  #else
   if (clock_gettime(*maybeCid, &t) != 0) {
+  #endif
     return false;
   }
 
@@ -438,7 +442,11 @@ void Sampler::SuspendAndSampleAndResumeThread(
   // signalling at it.
   // This could fail if the thread doesn't exist anymore.
   int r = tgkill(mMyPid.ToNumber(), sampleeTid.ToNumber(), SIGPROF);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_plin_res_zero(static_cast<int64_t>(r)) != 0) {
+  #else
   if (r == 0) {
+  #endif
     // Wait for message 2 from the samplee, indicating that the context
     // is available and that the thread is suspended.
     while (true) {

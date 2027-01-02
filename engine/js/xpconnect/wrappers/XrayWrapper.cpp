@@ -622,7 +622,11 @@ bool JSXrayTraits::resolveOwnProperty(
             "Components.utils.cloneInto().");
         return false;
       }
+    #ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_mod_xray5_is_proto_fn_a(static_cast<uint32_t>(key), static_cast<uint32_t>(JSProto_Function)) != 0) {
+    #else
     } else if (key == JSProto_Function) {
+    #endif
       if (id == GetJSIDByIndex(cx, XPCJSContext::IDX_LENGTH)) {
         uint16_t length;
         RootedFunction fun(cx, JS_GetObjectFunction(target));
@@ -763,11 +767,19 @@ bool JSXrayTraits::resolveOwnProperty(
           id == GetJSIDByIndex(cx, XPCJSContext::IDX_ERRORS)) {
         return getOwnPropertyFromWrapperIfSafe(cx, wrapper, id, desc);
       }
+    #ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_mod_xray5_is_proto_re_a(static_cast<uint32_t>(key), static_cast<uint32_t>(JSProto_RegExp)) != 0) {
+    #else
     } else if (key == JSProto_RegExp) {
+    #endif
       if (id == GetJSIDByIndex(cx, XPCJSContext::IDX_LASTINDEX)) {
         return getOwnPropertyFromWrapperIfSafe(cx, wrapper, id, desc);
       }
+    #ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_mod_xray5_is_proto_bfn_a(static_cast<uint32_t>(key), static_cast<uint32_t>(JSProto_BoundFunction)) != 0) {
+    #else
     } else if (key == JSProto_BoundFunction) {
+    #endif
       // Bound functions have configurable .name and .length own data
       // properties. Only support string values for .name and number values for
       // .length.
@@ -1098,7 +1110,11 @@ bool JSXrayTraits::enumerateNames(JSContext* cx, HandleObject wrapper,
       for (int32_t i = 0; i < int32_t(length); ++i) {
         props.infallibleAppend(PropertyKey::Int(i));
       }
+    #ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_mod_xray5_is_proto_fn_b(static_cast<uint32_t>(key), static_cast<uint32_t>(JSProto_Function)) != 0) {
+    #else
     } else if (key == JSProto_Function) {
+    #endif
       if (!props.append(GetJSIDByIndex(cx, XPCJSContext::IDX_LENGTH))) {
         return false;
       }
@@ -1140,11 +1156,19 @@ bool JSXrayTraits::enumerateNames(JSContext* cx, HandleObject wrapper,
           !props.append(GetJSIDByIndex(cx, XPCJSContext::IDX_MESSAGE))) {
         return false;
       }
+    #ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_mod_xray5_is_proto_re_b(static_cast<uint32_t>(key), static_cast<uint32_t>(JSProto_RegExp)) != 0) {
+    #else
     } else if (key == JSProto_RegExp) {
+    #endif
       if (!props.append(GetJSIDByIndex(cx, XPCJSContext::IDX_LASTINDEX))) {
         return false;
       }
+    #ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_mod_xray5_is_proto_bfn_b(static_cast<uint32_t>(key), static_cast<uint32_t>(JSProto_BoundFunction)) != 0) {
+    #else
     } else if (key == JSProto_BoundFunction) {
+    #endif
       if (!props.append(GetJSIDByIndex(cx, XPCJSContext::IDX_LENGTH)) ||
           !props.append(GetJSIDByIndex(cx, XPCJSContext::IDX_NAME))) {
         return false;
@@ -2089,7 +2113,11 @@ static bool RecreateLostWaivers(JSContext* cx, const PropertyDescriptor* orig,
     NS_ENSURE_TRUE(rewaived, false);
     wrapped.setGetter(rewaived);
   }
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xray5_waived_non_ccw(setterWasWaived ? (!IsCrossCompartmentWrapper(wrapped.setter()) ? 1 : 2) : 0) != 0) {
+  #else
   if (setterWasWaived && !IsCrossCompartmentWrapper(wrapped.setter())) {
+  #endif
     // We can't end up with WindowProxy or Location as setters.
     MOZ_ASSERT(CheckedUnwrapStatic(wrapped.setter()));
     rewaived = WrapperFactory::WaiveXray(cx, wrapped.setter());

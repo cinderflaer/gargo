@@ -18,7 +18,11 @@ static char* SearchSymbolTable(SymbolTable& aTable, uint32_t aOffset) {
   bool exact =
       BinarySearch(aTable.mAddrs, 0, aTable.mAddrs.Length(), aOffset, &index);
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pcas_zero_inexact(static_cast<uint64_t>(index), exact ? 1 : 0) != 0) {
+  #else
   if (index == 0 && !exact) {
+  #endif
     // Our offset is before the first symbol in the table; no result.
     return nullptr;
   }
@@ -60,7 +64,11 @@ bool ProfilerCodeAddressService::GetFunction(const void* aPc,
 
   // SymbolTable currently assumes library offsets will not be larger than
   // 4 GiB.
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pcas_u32_no_fn(static_cast<uint64_t>(entry.mLOffset), entry.mFunction ? 1 : 0) != 0) {
+  #else
   if (entry.mLOffset <= 0xFFFFFFFF && !entry.mFunction) {
+  #endif
     auto p = mSymbolTables.lookupForAdd(entry.mLibrary);
     if (!p) {
       if (!mSymbolTables.add(p, entry.mLibrary, SymbolTable())) {

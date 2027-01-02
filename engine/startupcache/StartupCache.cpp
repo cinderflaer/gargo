@@ -195,7 +195,11 @@ nsresult StartupCache::Init() {
   // which is useful from xpcshell, when there is no ProfLDS directory to keep
   // cache in.
   char* env = PR_GetEnv("MOZ_STARTUP_CACHE");
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sc3_env_nonempty(env ? (*env ? 2 : 1) : 0) != 0) {
+  #else
   if (env && *env) {
+  #endif
     MOZ_TRY(
         NS_NewNativeLocalFile(nsDependentCString(env), getter_AddRefs(mFile)));
   } else {

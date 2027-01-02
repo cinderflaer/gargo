@@ -8876,7 +8876,11 @@ void profiler_mark_thread_awake() {
   unsigned int eax, ebx, ecx, edx;
   __cpuid_count(1, 0, eax, ebx, ecx, edx);
   // Check if we have an APIC.
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_prof12_has_apic_bit(static_cast<uint32_t>(edx)) != 0) {
+  #else
   if ((edx & (1 << 9))) {
+  #endif
     // APIC ID is bits 24-31 of EBX
     cpuId = ebx >> 24;
   }
@@ -9273,7 +9277,11 @@ void profiler_suspend_and_sample_thread(ProfilerThreadId aThreadId,
                                         uint32_t aFeatures,
                                         ProfilerStackCollector& aCollector,
                                         bool aSampleNative /* = true */) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_prof12_unspec_or_curr(!aThreadId.IsSpecified() ? 1 : (aThreadId == profiler_current_thread_id() ? 2 : 0)) != 0) {
+  #else
   if (!aThreadId.IsSpecified() || aThreadId == profiler_current_thread_id()) {
+  #endif
     // Sampling the current thread. Get its information from the TLS (no locking
     // required.)
     ThreadRegistration::WithOnThreadRef(

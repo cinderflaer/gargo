@@ -2453,7 +2453,11 @@ nsresult PermissionManager::AddInternal(
           // persistent.
           UpdateDB(eOperationRemoving, id, ""_ns, ""_ns, 0,
                    nsIPermissionManager::EXPIRE_NEVER, 0, 0);
+        #ifdef MOZ_FIREBLOOD_GECKO
+        } else if (fb_mod_perm12_new_persist_only(newIsPersistentExpire ? 1 : 0, oldIsPersistentExpire ? 1 : 0) != 0) {
+        #else
         } else if (newIsPersistentExpire && !oldIsPersistentExpire) {
+        #endif
           // It could also be that the previous permission was session-only but
           // this needs to be written into the DB. In this case, we have to run
           // an Adding operation.
@@ -2795,7 +2799,11 @@ nsresult PermissionManager::RemovePermissionEntries(
         continue;
       }
 
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_perm12_compute_cond_fail(aComputePrincipalForCondition ? (!aCondition(permEntry, principal) ? 1 : 2) : 0) != 0) {
+      #else
       if (aComputePrincipalForCondition && !aCondition(permEntry, principal)) {
+      #endif
         continue;
       }
 
@@ -5861,7 +5869,11 @@ void PermissionManager::ExpireUnusedPermissions() {
     }
 
     auto lookup = interactionTimesOAStripped.Lookup(strippedOrigin);
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_perm12_lookup_older(!lookup ? 1 : (lookup.Data() < interactionTime ? 2 : 0)) != 0) {
+    #else
     if (!lookup || lookup.Data() < interactionTime) {
+    #endif
       interactionTimesOAStripped.InsertOrUpdate(strippedOrigin,
                                                 interactionTime);
     }

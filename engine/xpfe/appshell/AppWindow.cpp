@@ -332,7 +332,11 @@ AppWindow::RemoteTabAdded(nsIRemoteTab* aTab, bool aPrimary) {
   if (aPrimary) {
     mPrimaryBrowserParent = aTab;
     mPrimaryContentShell = nullptr;
+  #ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_mod_appw6_is_primary_parent(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(mPrimaryBrowserParent)), static_cast<uint64_t>(reinterpret_cast<uintptr_t>(aTab))) != 0) {
+  #else
   } else if (mPrimaryBrowserParent == aTab) {
+  #endif
     mPrimaryBrowserParent = nullptr;
   }
 
@@ -2118,7 +2122,11 @@ void AppWindow::MaybeSavePersistentMiscAttributes(
     if (sizeMode == nsSizeMode_Maximized) {
 #endif
       sizeString.Assign(SIZEMODE_MAXIMIZED);
+    #ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_mod_appw6_is_fullscreen(static_cast<int32_t>(sizeMode), static_cast<int32_t>(nsSizeMode_Fullscreen)) != 0) {
+    #else
     } else if (sizeMode == nsSizeMode_Fullscreen) {
+    #endif
       sizeString.Assign(SIZEMODE_FULLSCREEN);
     } else {
       sizeString.Assign(SIZEMODE_NORMAL);
@@ -2193,7 +2201,11 @@ nsresult AppWindow::ContentShellAdded(nsIDocShellTreeItem* aContentShell,
   if (aPrimary) {
     mPrimaryContentShell = aContentShell;
     mPrimaryBrowserParent = nullptr;
+  #ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_mod_appw6_is_primary_shell(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(mPrimaryContentShell.get())), static_cast<uint64_t>(reinterpret_cast<uintptr_t>(aContentShell))) != 0) {
+  #else
   } else if (mPrimaryContentShell == aContentShell) {
+  #endif
     mPrimaryContentShell = nullptr;
   }
 
@@ -2608,7 +2620,11 @@ void AppWindow::SizeShell() {
     SetSpecifiedSize(CSSIntSize(specWidth, specHeight));
   } else if (mIntrinsicallySized) {
     IntrinsicallySizeShell(windowDiff, specWidth, specHeight);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_mod_appw6_client_sized_win(IsClientSizedWindow() ? (mWindow ? 2 : 1) : 0) != 0) {
+  #else
   } else if (IsClientSizedWindow() && mWindow) {
+  #endif
     // Make sure we have our requested client size.
     const auto requestedDevSize = LayoutDeviceIntSize::Round(
         mRequestedClientSize * mWindow->GetDesktopToDeviceScale());

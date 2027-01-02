@@ -42191,6 +42191,58 @@ int32_t fb_mod_cpuw_ratio_over_thresh(double ratio, double thresh);
 int32_t fb_mod_lwc_fd_invalid_win(int32_t fd);
 int32_t fb_mod_lwc_fd_invalid_posix(int32_t fd);
 
+/* Wave 112: +50 fb_mod_* exports (2251 -> 2301) */
+int32_t fb_mod_xray5_is_proto_fn_a(uint32_t key, uint32_t target);
+int32_t fb_mod_xray5_is_proto_re_a(uint32_t key, uint32_t target);
+int32_t fb_mod_xray5_is_proto_bfn_a(uint32_t key, uint32_t target);
+int32_t fb_mod_xray5_is_proto_fn_b(uint32_t key, uint32_t target);
+int32_t fb_mod_xray5_is_proto_re_b(uint32_t key, uint32_t target);
+int32_t fb_mod_xray5_is_proto_bfn_b(uint32_t key, uint32_t target);
+int32_t fb_mod_xray5_waived_non_ccw(int32_t code);
+int32_t fb_mod_lule_no_cfi_regs(int32_t ok);
+int32_t fb_mod_lule_map_failed(uint64_t obj, uint64_t failed);
+int32_t fb_mod_lule_is_elf64_a(uint32_t cls, uint32_t c64);
+int32_t fb_mod_lule_is_elf64_b(uint32_t cls, uint32_t c64);
+int32_t fb_mod_lule_is_elf64_c(uint32_t cls, uint32_t c64);
+int32_t fb_mod_appw6_is_primary_parent(uint64_t a, uint64_t b);
+int32_t fb_mod_appw6_is_fullscreen(int32_t mode, int32_t fs);
+int32_t fb_mod_appw6_is_primary_shell(uint64_t a, uint64_t b);
+int32_t fb_mod_appw6_client_sized_win(int32_t code);
+int32_t fb_mod_xpcwjs_inst_null(uint64_t ptr);
+int32_t fb_mod_xpcwjs_cnt_zero(uint64_t cnt);
+int32_t fb_mod_xpcwjs_cnt_one(uint64_t cnt);
+int32_t fb_mod_xpcwjs_root_ne_obj(uint64_t a, uint64_t b);
+int32_t fb_mod_jsid3_is_id_cls(uint64_t a, uint64_t b);
+int32_t fb_mod_jsid3_is_iid_cls(uint64_t a, uint64_t b);
+int32_t fb_mod_jsid3_is_cid_cls(uint64_t a, uint64_t b);
+int32_t fb_mod_hwl_total_zero(uint32_t n);
+int32_t fb_mod_hwl_num_zero(uint32_t n);
+int32_t fb_mod_hwl_all_hidden(uint32_t n, uint32_t h);
+int32_t fb_mod_perm12_new_persist_only(int32_t is_new, int32_t is_old);
+int32_t fb_mod_perm12_compute_cond_fail(int32_t code);
+int32_t fb_mod_perm12_lookup_older(int32_t code);
+int32_t fb_mod_jsp_is_null_prin(uint32_t tag, uint32_t exp);
+int32_t fb_mod_jsp_is_expanded_prin(uint32_t tag, uint32_t exp);
+int32_t fb_mod_jsp_is_content_prin(uint32_t tag, uint32_t exp);
+int32_t fb_mod_oattr2_is_field_1(uint32_t idx);
+int32_t fb_mod_oattr2_is_field_2(uint32_t idx);
+int32_t fb_mod_oattr2_is_field_3(uint32_t idx);
+int32_t fb_mod_prof12_has_apic_bit(uint32_t edx);
+int32_t fb_mod_prof12_unspec_or_curr(int32_t code);
+int32_t fb_mod_plin_gettime_fail(int32_t rc);
+int32_t fb_mod_plin_res_zero(int64_t r);
+int32_t fb_mod_pcas_zero_inexact(uint64_t idx, int32_t exact);
+int32_t fb_mod_pcas_u32_no_fn(uint64_t off, int32_t has_fn);
+int32_t fb_mod_sqlf_unesc_escape(int32_t code);
+int32_t fb_mod_sqlf_is_nomem(int32_t st, int32_t nomem);
+int32_t fb_mod_qvfs_rc_not_ok(int32_t rc, int32_t ok);
+int32_t fb_mod_qvfs_vfs_found(uint64_t ptr);
+int32_t fb_mod_obfs4_short_read_hdr(int32_t rc, int32_t sr, int64_t off, int32_t amt);
+int32_t fb_mod_obfs4_is_ckpt_op(int32_t op, int32_t start_op, int32_t done_op);
+int32_t fb_mod_fsm_rc_not_ok(int32_t rc, int32_t ok);
+int32_t fb_mod_fsm_argc_nonpos(int32_t argc);
+int32_t fb_mod_sc3_env_nonempty(int32_t code);
+
 #ifdef __cplusplus
 }
 #endif

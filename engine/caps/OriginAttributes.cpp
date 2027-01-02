@@ -691,9 +691,17 @@ bool OriginAttributes::ParsePartitionKey(const nsAString& aPartitionKey,
     if (fieldIndex == 0) {
 #endif
       outScheme.Assign(field);
+    #ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_mod_oattr2_is_field_1(static_cast<uint32_t>(fieldIndex)) != 0) {
+    #else
     } else if (fieldIndex == 1) {
+    #endif
       outBaseDomain.Assign(field);
+    #ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_mod_oattr2_is_field_2(static_cast<uint32_t>(fieldIndex)) != 0) {
+    #else
     } else if (fieldIndex == 2) {
+    #endif
       // The first optional argument is either "f" or a port number
 #ifdef MOZ_FIREBLOOD_GECKO
       if (fb_mod_oa_is_foreign_flag_u16(
@@ -725,7 +733,11 @@ bool OriginAttributes::ParsePartitionKey(const nsAString& aPartitionKey,
         outPort = static_cast<int32_t>(port);
       }
 #endif
+    #ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_mod_oattr2_is_field_3(static_cast<uint32_t>(fieldIndex)) != 0) {
+    #else
     } else if (fieldIndex == 3) {
+    #endif
       // The second optional argument, if it exists, is "f" and the first
       // optional argument was a port
 #ifdef MOZ_FIREBLOOD_GECKO

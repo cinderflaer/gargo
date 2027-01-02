@@ -223,7 +223,11 @@ static bool ReadPrincipalInfo(JSStructuredCloneReader* aReader, uint32_t aTag,
   if (aTag == SCTAG_DOM_SYSTEM_PRINCIPAL) {
 #endif
     aInfo = SystemPrincipalInfo();
+  #ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_mod_jsp_is_null_prin(static_cast<uint32_t>(aTag), static_cast<uint32_t>(SCTAG_DOM_NULL_PRINCIPAL)) != 0) {
+  #else
   } else if (aTag == SCTAG_DOM_NULL_PRINCIPAL) {
+  #endif
     OriginAttributes attrs;
     nsAutoCString spec;
     nsAutoCString originNoSuffix;
@@ -233,7 +237,11 @@ static bool ReadPrincipalInfo(JSStructuredCloneReader* aReader, uint32_t aTag,
       return false;
     }
     aInfo = NullPrincipalInfo(attrs, spec);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_mod_jsp_is_expanded_prin(static_cast<uint32_t>(aTag), static_cast<uint32_t>(SCTAG_DOM_EXPANDED_PRINCIPAL)) != 0) {
+  #else
   } else if (aTag == SCTAG_DOM_EXPANDED_PRINCIPAL) {
+  #endif
     uint32_t length, unused;
     if (!JS_ReadUint32Pair(aReader, &length, &unused)) {
       return false;
@@ -255,7 +263,11 @@ static bool ReadPrincipalInfo(JSStructuredCloneReader* aReader, uint32_t aTag,
     }
 
     aInfo = expanded;
+  #ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_mod_jsp_is_content_prin(static_cast<uint32_t>(aTag), static_cast<uint32_t>(SCTAG_DOM_CONTENT_PRINCIPAL)) != 0) {
+  #else
   } else if (aTag == SCTAG_DOM_CONTENT_PRINCIPAL) {
+  #endif
     OriginAttributes attrs;
     nsAutoCString spec;
     nsAutoCString originNoSuffix;

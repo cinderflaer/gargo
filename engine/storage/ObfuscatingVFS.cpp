@@ -439,7 +439,11 @@ static int obfsRead(sqlite3_file* pFile, void* zBuf, int iAmt,
 #endif
       obfsDecode(p, ((u8*)zBuf) + iAmt - OBFS_PGSZ, OBFS_PGSZ);
     }
+  #ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_mod_obfs4_short_read_hdr(static_cast<int32_t>(rc), static_cast<int32_t>(SQLITE_IOERR_SHORT_READ), static_cast<int64_t>(iOfst), static_cast<int32_t>(iAmt)) != 0) {
+  #else
   } else if (rc == SQLITE_IOERR_SHORT_READ && iOfst == 0 && iAmt >= 100) {
+  #endif
 #ifdef MOZ_FIREBLOOD_GECKO
     if (fb_mod_obfs_init_empty_db_page(static_cast<uint8_t*>(zBuf),
                                        static_cast<uint64_t>(iAmt),
@@ -566,7 +570,11 @@ static int obfsFileControl(sqlite3_file* pFile, int op, void* pArg) {
       /* Do not allow page size changes on an obfuscated database */
       return SQLITE_OK;
     }
+  #ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_mod_obfs4_is_ckpt_op(static_cast<int32_t>(op), static_cast<int32_t>(SQLITE_FCNTL_CKPT_START), static_cast<int32_t>(SQLITE_FCNTL_CKPT_DONE)) != 0) {
+  #else
   } else if (op == SQLITE_FCNTL_CKPT_START || op == SQLITE_FCNTL_CKPT_DONE) {
+  #endif
     p->inCkpt = op == SQLITE_FCNTL_CKPT_START;
     if (p->pPartner) {
       p->pPartner->inCkpt = p->inCkpt;

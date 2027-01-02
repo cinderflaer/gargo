@@ -114,7 +114,11 @@ int likeCompare(nsAString::const_iterator aPatternItr,
       }
       aStringItr++;
       lastWasEscape = false;
+    #ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_mod_sqlf_unesc_escape(!lastWasEscape ? (*aPatternItr == aEscapeChar ? 2 : 1) : 0) != 0) {
+    #else
     } else if (!lastWasEscape && *aPatternItr == aEscapeChar) {
+    #endif
       // CASE 3
       lastWasEscape = true;
     } else {
@@ -445,7 +449,11 @@ void levenshteinDistanceFunction(sqlite3_context* aCtx, int aArgc,
   if (status == SQLITE_OK) {
 #endif
     ::sqlite3_result_int(aCtx, distance);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_mod_sqlf_is_nomem(static_cast<int32_t>(status), static_cast<int32_t>(SQLITE_NOMEM)) != 0) {
+  #else
   } else if (status == SQLITE_NOMEM) {
+  #endif
     ::sqlite3_result_error_nomem(aCtx);
   } else {
     ::sqlite3_result_error(aCtx, "User function returned error code", -1);

@@ -220,7 +220,11 @@ bool LoadDwarfCFI(const string& dwarf_filename,
   // Find the appropriate set of register names for this file's
   // architecture.
   unsigned int num_dw_regs = 0;
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_lule_no_cfi_regs(DwarfCFIRegisterNames<ElfClass>(elf_header, &num_dw_regs) ? 1 : 0) != 0) {
+  #else
   if (!DwarfCFIRegisterNames<ElfClass>(elf_header, &num_dw_regs)) {
+  #endif
     fprintf(stderr,
             "%s: unrecognized ELF machine architecture '%d';"
             " cannot convert DWARF call frame information\n",
@@ -289,7 +293,11 @@ bool LoadELF(const string& obj_file, MmapWrapper* map_wrapper,
   // read-write confuses Valgrind's debuginfo acquire/discard
   // heuristics, making it hard to profile the profiler.
   void* obj_base = mmap(nullptr, st.st_size, PROT_READ, MAP_PRIVATE, obj_fd, 0);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_lule_map_failed(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(obj_base)), static_cast<uint64_t>(reinterpret_cast<uintptr_t>(MAP_FAILED))) != 0) {
+  #else
   if (obj_base == MAP_FAILED) {
+  #endif
     fprintf(stderr, "Failed to mmap ELF file '%s': %s\n", obj_file.c_str(),
             strerror(errno));
     return false;
@@ -799,7 +807,11 @@ bool FindElfSection(const void* elf_mapped_base, const char* section_name,
     FindElfClassSection<ElfClass32>(elf_base, section_name, section_type,
                                     section_start, section_size);
     return *section_start != nullptr;
+  #ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_mod_lule_is_elf64_a(static_cast<uint32_t>(cls), static_cast<uint32_t>(ELFCLASS64)) != 0) {
+  #else
   } else if (cls == ELFCLASS64) {
+  #endif
     FindElfClassSection<ElfClass64>(elf_base, section_name, section_type,
                                     section_start, section_size);
     return *section_start != nullptr;
@@ -835,7 +847,11 @@ bool FindElfSegment(const void* elf_mapped_base, uint32_t segment_type,
     FindElfClassSegment<ElfClass32>(elf_base, segment_type, segment_start,
                                     segment_size);
     return *segment_start != nullptr;
+  #ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_mod_lule_is_elf64_b(static_cast<uint32_t>(cls), static_cast<uint32_t>(ELFCLASS64)) != 0) {
+  #else
   } else if (cls == ELFCLASS64) {
+  #endif
     FindElfClassSegment<ElfClass64>(elf_base, segment_type, segment_start,
                                     segment_size);
     return *segment_start != nullptr;
@@ -914,7 +930,11 @@ static bool FindElfBuildIDNote(const void* elf_mapped_base,
 #endif
     return ElfClassBuildIDNoteIdentifier<ElfClass32>(note_section, note_size,
                                                      identifier);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_mod_lule_is_elf64_c(static_cast<uint32_t>(elfclass), static_cast<uint32_t>(ELFCLASS64)) != 0) {
+  #else
   } else if (elfclass == ELFCLASS64) {
+  #endif
     return ElfClassBuildIDNoteIdentifier<ElfClass64>(note_section, note_size,
                                                      identifier);
   }

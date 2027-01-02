@@ -298,7 +298,11 @@ int QuotaFileControl(sqlite3_file* pFile, int op, void* pArg) {
     if (hintSize > currentSize) {
 #endif
       rc = QuotaTruncate(pFile, hintSize);
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_qvfs_rc_not_ok(static_cast<int32_t>(rc), static_cast<int32_t>(SQLITE_OK)) != 0) {
+      #else
       if (rc != SQLITE_OK) {
+      #endif
         return rc;
       }
     }
@@ -666,7 +670,11 @@ const char* GetVFSName() { return "quotavfs"; }
 UniquePtr<sqlite3_vfs> ConstructVFS(const char* aBaseVFSName) {
   MOZ_ASSERT(aBaseVFSName);
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_qvfs_vfs_found(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(sqlite3_vfs_find(GetVFSName())))) != 0) {
+  #else
   if (sqlite3_vfs_find(GetVFSName()) != nullptr) {
+  #endif
     return nullptr;
   }
   sqlite3_vfs* vfs = sqlite3_vfs_find(aBaseVFSName);

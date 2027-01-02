@@ -141,7 +141,11 @@ CleanupOnContentShutdown::Observe(nsISupports* aSubject, const char* aTopic,
               WakeLockInfoFromLockCount(iter.Key(), totalCount));
         }
 
+        #ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_hwl_total_zero(static_cast<uint32_t>(totalCount.numLocks)) != 0) {
+        #else
         if (totalCount.numLocks == 0) {
+        #endif
           iter.Remove();
         }
       }
@@ -170,9 +174,17 @@ void WakeLockInit() {
 }
 
 WakeLockState ComputeWakeLockState(int aNumLocks, int aNumHidden) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_hwl_num_zero(static_cast<uint32_t>(aNumLocks)) != 0) {
+  #else
   if (aNumLocks == 0) {
+  #endif
     return WAKE_LOCK_STATE_UNLOCKED;
+  #ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_mod_hwl_all_hidden(static_cast<uint32_t>(aNumLocks), static_cast<uint32_t>(aNumHidden)) != 0) {
+  #else
   } else if (aNumLocks == aNumHidden) {
+  #endif
     return WAKE_LOCK_STATE_HIDDEN;
   } else {
     return WAKE_LOCK_STATE_VISIBLE;
