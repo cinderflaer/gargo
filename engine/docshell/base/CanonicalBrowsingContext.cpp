@@ -345,7 +345,11 @@ void CanonicalBrowsingContext::SetOwnerProcessId(uint64_t aProcessId) {
 }
 
 nsISecureBrowserUI* CanonicalBrowsingContext::GetSecureBrowserUI() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cbc2_is_top_parent_none(IsTop() ? 1 : 0)) {
+#else
   if (!IsTop()) {
+#endif
     return nullptr;
   }
   if (!mSecureBrowserUI) {
@@ -416,15 +420,28 @@ void CanonicalBrowsingContext::ReplacedBy(
   // Propagate the WatchedByDevTools state so that cross-group navigations can
   // be tracked by DevTools. Never set the flag if DevTools are not open, would
   // trigger a crash (bug 2073442).
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool watched =
+      fb_media_cbc2_is_watched_dt_copy(
+          GetWatchedByDevToolsInternal() ? 1 : 0,
+          ChromeUtils::IsDevToolsOpened() ? 1 : 0) != 0;
+#else
   bool watched =
       GetWatchedByDevToolsInternal() && ChromeUtils::IsDevToolsOpened();
+#endif
   txn.SetWatchedByDevToolsInternal(watched);
 
   // When using site-specific zoom, we let the frontend manage the zoom level
   // of BFCache'd contexts. Overriding those zoom levels can cause weirdness
   // like bug 1846141. We always copy to new contexts to avoid bug 1914149.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cbc2_should_copy_zoom(
+          aNewContext->EverAttached() ? 1 : 0,
+          StaticPrefs::browser_zoom_siteSpecific() ? 1 : 0)) {
+#else
   if (!aNewContext->EverAttached() ||
       !StaticPrefs::browser_zoom_siteSpecific()) {
+#endif
     txn.SetFullZoom(GetFullZoom());
     txn.SetTextZoom(GetTextZoom());
   }
@@ -550,8 +567,14 @@ already_AddRefed<nsIBrowserDOMWindow>
 CanonicalBrowsingContext::GetBrowserDOMWindow() {
   RefPtr<CanonicalBrowsingContext> chromeTop = TopCrossChromeBoundary();
   nsGlobalWindowOuter* topWin;
+#ifdef MOZ_FIREBLOOD_GECKO
+  topWin = nsGlobalWindowOuter::Cast(chromeTop->GetDOMWindow());
+  if (fb_media_cbc2_is_chrome_win_top(
+          topWin ? 1 : 0, (topWin && topWin->IsChromeWindow()) ? 1 : 0)) {
+#else
   if ((topWin = nsGlobalWindowOuter::Cast(chromeTop->GetDOMWindow())) &&
       topWin->IsChromeWindow()) {
+#endif
     return do_AddRef(topWin->GetBrowserDOMWindow());
   }
   return nullptr;
@@ -597,7 +620,12 @@ nsISHistory* CanonicalBrowsingContext::GetSessionHistory() {
 
   // Check GetChildSessionHistory() to make sure that this BrowsingContext has
   // session history enabled.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cbc2_is_get_sh_create(mSessionHistory ? 1 : 0,
+                                     GetChildSessionHistory() ? 1 : 0)) {
+#else
   if (!mSessionHistory && GetChildSessionHistory()) {
+#endif
     mSessionHistory = MakeRefPtr<nsSHistory>(this);
   }
 
@@ -651,7 +679,12 @@ void CanonicalBrowsingContext::AddLoadingSessionHistoryEntry(
 already_AddRefed<SessionHistoryEntry> CanonicalBrowsingContext::GetChildSHEntry(
     SessionHistoryEntry** aParentEntry) {
   nsISHistory* shistory = GetSessionHistory();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cbc2_is_get_child_sh_skip(shistory ? 1 : 0,
+                                         GetParent() ? 1 : 0)) {
+#else
   if (!shistory || !GetParent()) {
+#endif
     return nullptr;
   }
 
@@ -695,11 +728,22 @@ static bool MayRestoreSubframes(SessionHistoryEntry* aParentEntry) {
   // Never restore subframes for shift-reload or refresh.
   // Also don't reload the child frame from history if the parent frame has
   // expired from cache.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_cbc2_may_restore_subframes(
+             IsForceReloadType(loadType) ? 1 : 0,
+             loadType == LOAD_REFRESH ? 1 : 0, dynamicallyAddedChild ? 1 : 0,
+             loadType == LOAD_RELOAD_NORMAL ? 1 : 0,
+             aParentEntry->SharedInfo()->mExpired ? 1 : 0,
+             StaticPrefs::docshell_shistory_restoreSubframesOnReload() ? 1
+                                                                       : 0) !=
+         0;
+#else
   return !IsForceReloadType(loadType) && loadType != LOAD_REFRESH &&
          !dynamicallyAddedChild &&
          (loadType != LOAD_RELOAD_NORMAL ||
           (!aParentEntry->SharedInfo()->mExpired &&
            StaticPrefs::docshell_shistory_restoreSubframesOnReload()));
+#endif
 }
 
 void CanonicalBrowsingContext::InitHasPlannedNavigationForWebDriver(
@@ -710,14 +754,27 @@ void CanonicalBrowsingContext::InitHasPlannedNavigationForWebDriver(
   // A parser-created frame whose parent is being loaded from session history
   // loads its own entry rather than its original src, see
   // nsDocShell::MaybeHandleSubframeHistory.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cbc2_is_init_wd_subframe(GetParent() ? 1 : 0,
+                                        CreatedDynamically() ? 1 : 0)) {
+#else
   if (GetParent() && !CreatedDynamically()) {
+#endif
     RefPtr<SessionHistoryEntry> parentSHE;
     RefPtr<SessionHistoryEntry> entry =
         GetChildSHEntry(getter_AddRefs(parentSHE));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_cbc2_is_init_wd_restore_match(
+            entry ? 1 : 0, parentSHE->Info().LoadType(),
+            static_cast<uint32_t>(nsIDocShell::LOAD_CMD_HISTORY |
+                                  nsIDocShell::LOAD_CMD_RELOAD),
+            (entry && MayRestoreSubframes(parentSHE)) ? 1 : 0)) {
+#else
     if (entry &&
         (parentSHE->Info().LoadType() &
          (nsIDocShell::LOAD_CMD_HISTORY | nsIDocShell::LOAD_CMD_RELOAD)) &&
         MayRestoreSubframes(parentSHE)) {
+#endif
       uri = entry->Info().GetURI();
       checkForRecursion = false;
     }
@@ -729,9 +786,20 @@ void CanonicalBrowsingContext::InitHasPlannedNavigationForWebDriver(
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mHasPlannedNavigationForWebDriver =
+      fb_media_cbc2_is_init_wd_planned(
+          checkForRecursion ? 1 : 0,
+          (checkForRecursion &&
+           net::DocumentLoadListener::IsRecursiveFrameLoad(
+               uri, GetParentWindowContext()))
+              ? 1
+              : 0) != 0;
+#else
   mHasPlannedNavigationForWebDriver =
       !checkForRecursion || !net::DocumentLoadListener::IsRecursiveFrameLoad(
                                 uri, GetParentWindowContext());
+#endif
 }
 
 void CanonicalBrowsingContext::AdoptChildSHEntry(
@@ -793,14 +861,30 @@ CanonicalBrowsingContext::CreateLoadingSessionHistoryEntryForLoad(
     aLoadState->SetLoadingSessionHistoryInfo(std::move(lshi));
     existingLoadingInfo = aLoadState->GetLoadingSessionHistoryInfo();
     (void)SetHistoryEntryCount(entry->BCHistoryLength());
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_media_cbc2_is_create_lshi_refresh_reuse(
+                 aLoadState->LoadType() == LOAD_REFRESH ? 1 : 0,
+                 ShouldAddEntryForRefresh(aLoadState->URI(),
+                                          aLoadState->PostDataStream())
+                     ? 1
+                     : 0,
+                 mActiveEntry ? 1 : 0)) {
+#else
   } else if (aLoadState->LoadType() == LOAD_REFRESH &&
              !ShouldAddEntryForRefresh(aLoadState->URI(),
                                        aLoadState->PostDataStream()) &&
              mActiveEntry) {
+#endif
     entry = mActiveEntry;
   } else {
     entry = MakeRefPtr<SessionHistoryEntry>(aLoadState, aChannel);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_cbc2_is_create_lshi_subframe(
+            IsTop() ? 1 : 0, mActiveEntry ? 1 : 0,
+            mLoadingEntries.IsEmpty() ? 1 : 0)) {
+#else
     if (!IsTop() && (mActiveEntry || !mLoadingEntries.IsEmpty())) {
+#endif
       entry->SetIsSubFrame(true);
     }
     entry->SetDocshellID(GetHistoryID());
@@ -857,8 +941,17 @@ CanonicalBrowsingContext::CreateLoadingSessionHistoryEntryForLoad(
                      })
                      .ptrOr(nullptr)));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_cbc2_is_create_lshi_set_trig(
+            existingLoadingInfo ? 1 : 0,
+            (existingLoadingInfo &&
+             existingLoadingInfo->mTriggeringNavigationType)
+                ? 1
+                : 0)) {
+#else
     if (!existingLoadingInfo ||
         !existingLoadingInfo->mTriggeringNavigationType) {
+#endif
       loadingInfo->mTriggeringNavigationType = navigationType;
     }
 
@@ -930,8 +1023,17 @@ CanonicalBrowsingContext::ReplaceLoadingSessionHistoryEntryForLoad(
       loadingEntry->SetDocshellID(GetHistoryID());
       loadingEntry->SetIsDynamicallyAdded(CreatedDynamically());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_cbc2_is_replace_lshi_reuse_key(
+              aInfo->mTriggeringNavigationType ? 1 : 0,
+              (aInfo->mTriggeringNavigationType &&
+               *aInfo->mTriggeringNavigationType == NavigationType::Replace)
+                  ? 1
+                  : 0)) {
+#else
       if (aInfo->mTriggeringNavigationType &&
           *aInfo->mTriggeringNavigationType == NavigationType::Replace) {
+#endif
         MaybeReuseNavigationKeyFromActiveEntry(loadingEntry);
       }
 
@@ -988,14 +1090,28 @@ CanonicalBrowsingContext::RetargetLoadingSessionHistoryEntry(
 
   // A refresh can reuse the active entry of aSource, whose data belongs to the
   // document left behind: only carry over what was given to this load.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cbc2_is_retarget_carry_over(
+          sourceEntry ? 1 : 0,
+          (sourceEntry && sourceEntry->mWasActiveEntry) ? 1 : 0)) {
+#else
   if (sourceEntry && !sourceEntry->mWasActiveEntry) {
+#endif
     nsCOMPtr<nsIInputStream> postData = aInfo.mInfo.GetPostData();
     newInfo.SetPostData(postData);
     newInfo.SetNavigationAPIState(aInfo.mInfo.GetNavigationAPIState());
   }
 
-  if (nsCOMPtr<nsIHttpChannel> httpChannel = do_QueryInterface(aChannel);
-      httpChannel && nsDocShell::ShouldDiscardLayoutState(httpChannel)) {
+  nsCOMPtr<nsIHttpChannel> httpChannel = do_QueryInterface(aChannel);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cbc2_is_retarget_no_save_layout(
+          httpChannel ? 1 : 0,
+          (httpChannel && nsDocShell::ShouldDiscardLayoutState(httpChannel))
+              ? 1
+              : 0)) {
+#else
+  if (httpChannel && nsDocShell::ShouldDiscardLayoutState(httpChannel)) {
+#endif
     newInfo.SetSaveLayoutStateFlag(false);
   }
 
@@ -1036,7 +1152,12 @@ void CanonicalBrowsingContext::GetContiguousEntriesForLoad(
       aLoadingInfo.mTriggeringNavigationType.valueOr(NavigationType::Push);
   bool found = false;
   bool replaced = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cbc2_is_contig_enter(sameOrigin ? 1 : 0,
+                                    aEntry->ForInitialLoad() ? 1 : 0)) {
+#else
   if (sameOrigin || !aEntry->ForInitialLoad()) {
+#endif
     RefPtr<SessionHistoryEntry> entry =
         !aEntry->ForInitialLoad() ? aEntry : mActiveEntry;
 
@@ -1067,8 +1188,15 @@ void CanonicalBrowsingContext::GetContiguousEntriesForLoad(
                      entry->GetID() == activeEntry->GetID());
           });
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_cbc2_is_contig_break(
+              found ? 1 : 0, mActiveEntry ? 1 : 0,
+              (mActiveEntry && entry->GetID() == mActiveEntry->GetID()) ? 1 : 0,
+              sameOrigin ? 1 : 0)) {
+#else
       if (found || !mActiveEntry || entry->GetID() == mActiveEntry->GetID() ||
           !sameOrigin) {
+#endif
         break;
       }
 
@@ -1076,7 +1204,13 @@ void CanonicalBrowsingContext::GetContiguousEntriesForLoad(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cbc2_is_contig_append_tail(replaced ? 1 : 0,
+                                          aEntry->ForInitialLoad() ? 1 : 0,
+                                          found ? 1 : 0)) {
+#else
   if (!replaced && (aEntry->ForInitialLoad() || !found)) {
+#endif
     aLoadingInfo.mContiguousEntries.AppendElement(aEntry->Info());
   }
 }
@@ -1124,8 +1258,16 @@ class PrintListenerAdapter final : public nsIWebProgressListener {
                            nsIRequest* /*aRequest*/, uint32_t aStateFlags,
                            nsresult /*aStatus*/) override {
     MOZ_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_cbc2_is_print_state_done(
+            aStateFlags,
+            static_cast<uint32_t>(nsIWebProgressListener::STATE_STOP),
+            static_cast<uint32_t>(nsIWebProgressListener::STATE_IS_DOCUMENT),
+            mPromise ? 1 : 0)) {
+#else
     if (aStateFlags & nsIWebProgressListener::STATE_STOP &&
         aStateFlags & nsIWebProgressListener::STATE_IS_DOCUMENT && mPromise) {
+#endif
       mPrintJobFinished = true;
       if (mHaveSetBrowsingContext) {
         mPromise->Resolve(mClonedStaticBrowsingContext, __func__);
@@ -1137,7 +1279,12 @@ class PrintListenerAdapter final : public nsIWebProgressListener {
   NS_IMETHOD OnStatusChange(nsIWebProgress* /*aWebProgress*/,
                             nsIRequest* /*aRequest*/, nsresult aStatus,
                             const char16_t* /*aMessage*/) override {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_cbc2_is_print_status_reject(aStatus == NS_OK ? 1 : 0,
+                                             mPromise ? 1 : 0)) {
+#else
     if (aStatus != NS_OK && mPromise) {
+#endif
       mPromise->Reject(aStatus, __func__);
       mPromise = nullptr;
     }
@@ -1172,7 +1319,12 @@ class PrintListenerAdapter final : public nsIWebProgressListener {
     MOZ_ASSERT(NS_IsMainThread());
     mClonedStaticBrowsingContext = std::move(aClonedStaticBrowsingContext);
     mHaveSetBrowsingContext = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_cbc2_is_print_static_resolve(mPrintJobFinished ? 1 : 0,
+                                              mPromise ? 1 : 0)) {
+#else
     if (mPrintJobFinished && mPromise) {
+#endif
       mPromise->Resolve(mClonedStaticBrowsingContext, __func__);
       mPromise = nullptr;
     }
@@ -1398,8 +1550,15 @@ void CanonicalBrowsingContext::CallOnTopDescendants(
             return true;
           }
           // If we've reached aKind's stop condition, break out early.
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_media_cbc2_is_top_desc_stop(
+                  aKind == TopDescendantKind::ChildrenOnly ? 1 : 0,
+                  aKind == TopDescendantKind::NonNested ? 1 : 0,
+                  parent->IsTop() ? 1 : 0)) {
+#else
           if (aKind == TopDescendantKind::ChildrenOnly ||
               (aKind == TopDescendantKind::NonNested && parent->IsTop())) {
+#endif
             return false;
           }
           current = parent;
@@ -1427,7 +1586,12 @@ void CanonicalBrowsingContext::SessionHistoryCommit(
   MOZ_ASSERT(aLoadId != UINT64_MAX,
              "Must not send special about:blank loadinfo to parent.");
   for (size_t i = 0; i < mLoadingEntries.Length(); ++i) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_cbc2_is_sh_commit_id_match(mLoadingEntries[i].mLoadId,
+                                            aLoadId)) {
+#else
     if (mLoadingEntries[i].mLoadId == aLoadId) {
+#endif
       nsSHistory* shistory = static_cast<nsSHistory*>(GetSessionHistory());
       if (!shistory) {
         SessionHistoryEntry::RemoveLoadId(aLoadId);
@@ -1438,10 +1602,20 @@ void CanonicalBrowsingContext::SessionHistoryCommit(
       RefPtr<SessionHistoryEntry> newActiveEntry = mLoadingEntries[i].mEntry;
 
       uint64_t innerWindowId = 0;
-      if (WindowGlobalParent* wgp = GetCurrentWindowGlobal();
-          wgp && (newActiveEntry->SharedInfo()->InnerWindowId() ==
+      WindowGlobalParent* wgp = GetCurrentWindowGlobal();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_cbc2_is_sh_commit_inner_match(
+              wgp ? 1 : 0,
+              (wgp && newActiveEntry->SharedInfo()->InnerWindowId() ==
+                          wgp->InnerWindowId())
+                  ? 1
+                  : 0,
+              (wgp && wgp->DocumentHistoryLoadId() == aLoadId) ? 1 : 0)) {
+#else
+      if (wgp && (newActiveEntry->SharedInfo()->InnerWindowId() ==
                       wgp->InnerWindowId() ||
                   wgp->DocumentHistoryLoadId() == aLoadId)) {
+#endif
         innerWindowId = wgp->InnerWindowId();
       }
       newActiveEntry->SharedInfo()->SetInnerWindowId(innerWindowId);
@@ -1491,7 +1665,13 @@ void CanonicalBrowsingContext::SessionHistoryCommit(
 
       bool addEntry = ShouldUpdateSessionHistory(aLoadType);
       if (IsTop()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_media_cbc2_is_sh_commit_clear_dyn(
+                mActiveEntry ? 1 : 0,
+                (mActiveEntry && mActiveEntry->GetFrameLoader()) ? 1 : 0)) {
+#else
         if (mActiveEntry && !mActiveEntry->GetFrameLoader()) {
+#endif
           bool sharesDocument = true;
           mActiveEntry->SharesDocumentWith(newActiveEntry, &sharesDocument);
           if (!sharesDocument) {
@@ -1508,7 +1688,11 @@ void CanonicalBrowsingContext::SessionHistoryCommit(
 
           // If we're trying to replace an inexistant shistory entry then we
           // should append instead.
+#ifdef MOZ_FIREBLOOD_GECKO
+          addEntry = fb_media_cbc2_is_sh_commit_add_neg(index) != 0;
+#else
           addEntry = index < 0;
+#endif
           MOZ_LOG_FMT(gSHLog, LogLevel::Verbose,
                       "IsTop: Replacing history with addEntry={}", addEntry);
 
@@ -1516,9 +1700,19 @@ void CanonicalBrowsingContext::SessionHistoryCommit(
             shistory->ReplaceEntry(index, newActiveEntry);
           }
           mActiveEntry = newActiveEntry;
+#ifdef MOZ_FIREBLOOD_GECKO
+        } else if (fb_media_cbc2_is_sh_commit_refresh_skip(
+                       LOAD_TYPE_HAS_FLAGS(
+                           aLoadType, nsIWebNavigation::LOAD_FLAGS_IS_REFRESH)
+                           ? 1
+                           : 0,
+                       ShouldAddEntryForRefresh(newActiveEntry) ? 1 : 0,
+                       mActiveEntry ? 1 : 0)) {
+#else
         } else if (LOAD_TYPE_HAS_FLAGS(
                        aLoadType, nsIWebNavigation::LOAD_FLAGS_IS_REFRESH) &&
                    !ShouldAddEntryForRefresh(newActiveEntry) && mActiveEntry) {
+#endif
           MOZ_LOG_FMT(gSHLog, LogLevel::Verbose,
                       "IsTop: Refresh without adding entry");
           addEntry = false;
@@ -1604,7 +1798,13 @@ void CanonicalBrowsingContext::SessionHistoryCommit(
               //       right, but aUseRemoteSubframes should be going away.
               parentEntry->AddChild(
                   mActiveEntry,
+#ifdef MOZ_FIREBLOOD_GECKO
+                  fb_media_cbc2_is_sh_commit_child_off(
+                      CreatedDynamically() ? 1 : 0,
+                      CreatedDynamically() ? 0 : GetParent()->IndexOf(this)),
+#else
                   CreatedDynamically() ? -1 : GetParent()->IndexOf(this),
+#endif
                   IsInProcess());
             }
           }
@@ -1697,7 +1897,13 @@ static already_AddRefed<nsIPrincipal> GetPrincipalOrPrecursor(
 static bool ReloadWouldInheritDocumentPrincipal(
     WindowGlobalParent* aWgp, const SessionHistoryInfo* aInfo) {
   nsIURI* uri = aInfo->GetURI();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cbc2_is_reload_inherit_skip(
+          NS_IsAboutBlankOrSrcdoc(uri) ? 1 : 0,
+          uri->SchemeIs("data") ? 1 : 0)) {
+#else
   if (!NS_IsAboutBlankOrSrcdoc(uri) && !uri->SchemeIs("data")) {
+#endif
     return true;
   }
 
@@ -1731,7 +1937,12 @@ bool CanonicalBrowsingContext::CreateSharedState(
 
   // The request must name the entry's own state.
   if (SHEntrySharedParentState::Lookup(aNewState.mId)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_media_cbc2_is_shared_state_id_eq(aInfo->SharedId(),
+                                               aNewState.mId) != 0;
+#else
     return aInfo->SharedId() == aNewState.mId;
+#endif
   }
 
   // The state gets the document's own principals, so it lets content do
@@ -1758,7 +1969,12 @@ bool CanonicalBrowsingContext::CreateSharedState(
 bool CanonicalBrowsingContext::ValidateSessionHistoryInfo(
     SessionHistoryInfo* aInfo) {
   WindowGlobalParent* wgp = GetCurrentWindowGlobal();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cbc2_is_val_sh_wgp_bad(
+          wgp ? 1 : 0, (wgp && wgp->DocumentPrincipal()) ? 1 : 0)) {
+#else
   if (!wgp || !wgp->DocumentPrincipal()) {
+#endif
     return false;
   }
 
@@ -1767,7 +1983,15 @@ bool CanonicalBrowsingContext::ValidateSessionHistoryInfo(
   // state the deserializer gave an id the parent didn't know.
   SHEntrySharedParentState* sharedState =
       SHEntrySharedParentState::Lookup(aInfo->SharedId());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cbc2_is_val_sh_state_bad(
+          sharedState ? 1 : 0,
+          (sharedState && sharedState->InnerWindowId() == wgp->InnerWindowId())
+              ? 1
+              : 0)) {
+#else
   if (!sharedState || sharedState->InnerWindowId() != wgp->InnerWindowId()) {
+#endif
     return false;
   }
   // If aInfo is bound to a session history, it must be ours.
@@ -1784,9 +2008,19 @@ bool CanonicalBrowsingContext::ValidateSessionHistoryInfo(
   // principal (about:blank, about:srcdoc, data:) are kept from inheriting
   // another origin's by InheritDocumentPrincipalIfNeeded.
   ContentParent* contentParent = wgp->GetContentParent();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cbc2_is_val_sh_uri_bad(
+          aInfo->GetURI() ? 1 : 0, contentParent ? 1 : 0,
+          (aInfo->GetURI() && contentParent &&
+           ContentTriggeredURILoadIsAllowed(aInfo->GetURI(),
+                                            contentParent->GetRemoteType()))
+              ? 1
+              : 0)) {
+#else
   if (!aInfo->GetURI() || !contentParent ||
       !ContentTriggeredURILoadIsAllowed(aInfo->GetURI(),
                                         contentParent->GetRemoteType())) {
+#endif
     return false;
   }
 
@@ -1810,8 +2044,14 @@ bool CanonicalBrowsingContext::ValidateSessionHistoryInfo(
 
   // srcdoc content is only ever loaded into a subframe, under an about:srcdoc
   // URI.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cbc2_is_val_sh_srcdoc_bad(
+          aInfo->GetSrcdocData().isSome() ? 1 : 0,
+          NS_IsAboutSrcdoc(aInfo->GetURI()) ? 1 : 0, IsTopContent() ? 1 : 0)) {
+#else
   if (aInfo->GetSrcdocData().isSome() &&
       (!NS_IsAboutSrcdoc(aInfo->GetURI()) || IsTopContent())) {
+#endif
     return false;
   }
 
@@ -1820,7 +2060,11 @@ bool CanonicalBrowsingContext::ValidateSessionHistoryInfo(
 
 void CanonicalBrowsingContext::InheritDocumentPrincipalIfNeeded() {
   WindowGlobalParent* wgp = GetCurrentWindowGlobal();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cbc2_is_inherit_doc_skip(wgp ? 1 : 0, mActiveEntry ? 1 : 0)) {
+#else
   if (!wgp || !mActiveEntry) {
+#endif
     return;
   }
 
@@ -1849,11 +2093,23 @@ void CanonicalBrowsingContext::InheritDocumentPrincipalIfNeeded() {
 void CanonicalBrowsingContext::MaybeRebindActiveEntry(
     WindowGlobalParent* aPrevious, WindowGlobalParent* aCurrent) {
   const uint64_t loadId = aCurrent->DocumentHistoryLoadId();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cbc2_is_rebind_skip(
+          mActiveEntry ? 1 : 0, loadId, aPrevious->DocumentHistoryLoadId(),
+          (mActiveEntry && mActiveEntry->SharedInfo()->InnerWindowId() ==
+                               aPrevious->InnerWindowId())
+              ? 1
+              : 0,
+          aPrevious->DocumentPrincipal()->Equals(aCurrent->DocumentPrincipal())
+              ? 1
+              : 0)) {
+#else
   if (!mActiveEntry || loadId == 0 ||
       loadId != aPrevious->DocumentHistoryLoadId() ||
       mActiveEntry->SharedInfo()->InnerWindowId() !=
           aPrevious->InnerWindowId() ||
       !aPrevious->DocumentPrincipal()->Equals(aCurrent->DocumentPrincipal())) {
+#endif
     return;
   }
   mActiveEntry->SharedInfo()->SetInnerWindowId(aCurrent->InnerWindowId());
@@ -1879,9 +2135,18 @@ void CanonicalBrowsingContext::SetActiveSessionHistoryEntry(
   // Entries of the same document share its state. The old entry can belong to
   // another document, e.g. one a javascript: URL replaced, whose state must not
   // replace the one aInfo was validated with.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cbc2_is_set_active_adopt(
+          oldActiveEntry ? 1 : 0, aKeepSharedState ? 1 : 0,
+          (oldActiveEntry && oldActiveEntry->SharedInfo()->InnerWindowId() ==
+                                 mActiveEntry->SharedInfo()->InnerWindowId())
+              ? 1
+              : 0)) {
+#else
   if (oldActiveEntry && !aKeepSharedState &&
       oldActiveEntry->SharedInfo()->InnerWindowId() ==
           mActiveEntry->SharedInfo()->InnerWindowId()) {
+#endif
     mActiveEntry->AdoptBFCacheEntry(oldActiveEntry);
   }
   if (aUpdatedCacheKey != 0) {
@@ -1896,7 +2161,13 @@ void CanonicalBrowsingContext::SetActiveSessionHistoryEntry(
   } else {
     if (oldActiveEntry) {
       shistory->AddNestedSHEntry(oldActiveEntry, mActiveEntry, Top(), true);
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_media_cbc2_is_set_active_parent_pair(
+                   GetParent() ? 1 : 0,
+                   (GetParent() && GetParent()->mActiveEntry) ? 1 : 0)) {
+#else
     } else if (GetParent() && GetParent()->mActiveEntry) {
+#endif
       GetParent()->mActiveEntry->AddChild(
           mActiveEntry, CreatedDynamically() ? -1 : GetParent()->IndexOf(this),
           UseRemoteSubframes());
@@ -1989,7 +2260,12 @@ Maybe<int32_t> CanonicalBrowsingContext::HistoryGo(
     bool aUserActivation, bool aCheckForCancelation,
     Maybe<ContentParentId> aContentId,
     std::function<void(nsresult)>&& aResolver) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cbc2_is_hist_go_bad_req(aRequireUserInteraction ? 1 : 0,
+                                       aOffset)) {
+#else
   if (aRequireUserInteraction && aOffset != -1 && aOffset != 1) {
+#endif
     NS_ERROR(
         "aRequireUserInteraction may only be used with an offset of -1 or 1");
     return Nothing();
@@ -2016,9 +2292,16 @@ Maybe<int32_t> CanonicalBrowsingContext::HistoryGo(
     // Check for user interaction if desired, except for the first and last
     // history entries. We compare with >= to account for the case where
     // aOffset >= length.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_cbc2_is_hist_go_break(
+            StaticPrefs::browser_navigation_requireUserInteraction() ? 1 : 0,
+            aRequireUserInteraction ? 1 : 0, index.value(),
+            shistory->Length())) {
+#else
     if (!StaticPrefs::browser_navigation_requireUserInteraction() ||
         !aRequireUserInteraction || index.value() >= shistory->Length() - 1 ||
         index.value() <= 0) {
+#endif
       break;
     }
     if (shistory->HasUserInteractionAtIndex(index.value())) {
@@ -2034,7 +2317,12 @@ Maybe<int32_t> CanonicalBrowsingContext::HistoryGo(
   Maybe<ContentParentId> id;
   shistory->GetEpoch(epoch, id);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cbc2_is_hist_go_same_epoch(aContentId == id ? 1 : 0, epoch,
+                                          aHistoryEpoch)) {
+#else
   if (aContentId == id && epoch >= aHistoryEpoch) {
+#endif
     sameEpoch = true;
     MOZ_LOG(gSHLog, LogLevel::Debug, ("Same epoch/id"));
   }
@@ -2065,7 +2353,12 @@ Maybe<int32_t> CanonicalBrowsingContext::HistoryGo(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cbc2_is_hist_go_set_epoch(epoch, aHistoryEpoch,
+                                         aContentId == id ? 1 : 0)) {
+#else
   if (epoch < aHistoryEpoch || aContentId != id) {
+#endif
     MOZ_LOG(gSHLog, LogLevel::Debug, ("Set epoch"));
     shistory->SetEpoch(aHistoryEpoch, aContentId);
   }
@@ -2085,7 +2378,11 @@ void CanonicalBrowsingContext::NavigationTraverse(
   MOZ_LOG_FMT(gNavigationAPILog, LogLevel::Debug, "Traverse navigation to {}",
               aKey.ToString().get());
   nsSHistory* shistory = static_cast<nsSHistory*>(GetSessionHistory());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cbc2_is_nav_trav_skip(shistory ? 1 : 0, mActiveEntry ? 1 : 0)) {
+#else
   if (!shistory || !mActiveEntry) {
+#endif
     return aResolver(NS_ERROR_DOM_INVALID_STATE_ERR);
   }
   RefPtr<SessionHistoryEntry> targetEntry;
@@ -2120,7 +2417,11 @@ void CanonicalBrowsingContext::NavigationTraverse(
 
   int32_t targetIndex = shistory->GetIndexOfEntry(targetRoot);
   int32_t activeIndex = shistory->GetIndexOfEntry(activeRoot);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cbc2_is_nav_trav_bad_idx(targetIndex, activeIndex)) {
+#else
   if (targetIndex == -1 || activeIndex == -1) {
+#endif
     return aResolver(NS_ERROR_DOM_INVALID_STATE_ERR);
   }
 
@@ -2193,13 +2494,24 @@ void CanonicalBrowsingContext::CanonicalDiscard() {
 
   CancelSessionStoreUpdate();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cbc2_is_discard_pb_dec(UsePrivateBrowsing() ? 1 : 0,
+                                      EverAttached() ? 1 : 0,
+                                      IsContent() ? 1 : 0)) {
+#else
   if (UsePrivateBrowsing() && EverAttached() && IsContent()) {
+#endif
     DecreasePrivateCount();
   }
 }
 
 void CanonicalBrowsingContext::CanonicalAttach() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cbc2_is_attach_pb_inc(UsePrivateBrowsing() ? 1 : 0,
+                                     IsContent() ? 1 : 0)) {
+#else
   if (UsePrivateBrowsing() && IsContent()) {
+#endif
     IncreasePrivateCount();
   }
 }
@@ -2233,7 +2545,12 @@ void CanonicalBrowsingContext::SetForceAppWindowActive(bool aForceActive,
                                                        ErrorResult& aRv) {
   MOZ_DIAGNOSTIC_ASSERT(IsChrome());
   MOZ_DIAGNOSTIC_ASSERT(IsTop());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cbc2_is_set_force_app_bad(IsChrome() ? 1 : 0,
+                                         IsTop() ? 1 : 0)) {
+#else
   if (!IsChrome() || !IsTop()) {
+#endif
     return aRv.ThrowNotAllowedError(
         "You shouldn't need to force this BrowsingContext to be active, use "
         ".isActive instead");
@@ -2267,7 +2584,11 @@ void CanonicalBrowsingContext::DecrementDocumentPiPWindowCount() {
 
   mDocumentPiPWindowCount--;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cbc2_is_pip_cnt_zero(mDocumentPiPWindowCount)) {
+#else
   if (mDocumentPiPWindowCount == 0) {
+#endif
     RecomputeAppWindowVisibility();
   }
 }
@@ -2284,10 +2605,18 @@ void CanonicalBrowsingContext::RecomputeAppWindowVisibility() {
   }
 
   (void)NS_WARN_IF(!widget);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isNowActive =
+      fb_media_cbc2_is_app_win_active(
+          ForceAppWindowActive() ? 1 : 0, mDocumentPiPWindowCount,
+          widget ? 1 : 0, (widget && widget->IsFullyOccluded()) ? 1 : 0,
+          (widget && widget->SizeMode() == nsSizeMode_Minimized) ? 1 : 0) != 0;
+#else
   const bool isNowActive = ForceAppWindowActive() ||
                            mDocumentPiPWindowCount > 0 ||
                            (widget && !widget->IsFullyOccluded() &&
                             widget->SizeMode() != nsSizeMode_Minimized);
+#endif
 
   if (isNowActive == wasAlreadyActive) {
     return;
@@ -2302,7 +2631,13 @@ void CanonicalBrowsingContext::RecomputeAppWindowVisibility() {
 
 void CanonicalBrowsingContext::AdjustPrivateBrowsingCount(
     bool aPrivateBrowsing) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cbc2_is_adj_pb_skip(IsDiscarded() ? 1 : 0,
+                                   EverAttached() ? 1 : 0,
+                                   IsChrome() ? 1 : 0)) {
+#else
   if (IsDiscarded() || !EverAttached() || IsChrome()) {
+#endif
     return;
   }
 
