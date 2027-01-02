@@ -525,8 +525,9 @@ typedef enum {
 static void MaybeMoveToMidPoint(Point& aP0, Point& aP1,
                                 const Point& aMidPoint) {
 #ifdef MOZ_FIREBLOOD_GECKO
-  if (fb_gfx_border_maybe_move_midpoint(aP0.x, aP0.y, &aP1.x, &aP1.y,
-                                        aMidPoint.x, aMidPoint.y) == 0) {
+  if (fb_gfx_border_maybe_move_midpoint(aP0.x, aP0.y, &aP1.x.value,
+                                        &aP1.y.value, aMidPoint.x,
+                                        aMidPoint.y) == 0) {
     return;
   }
 #endif

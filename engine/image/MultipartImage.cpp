@@ -5,6 +5,9 @@
 #include "MultipartImage.h"
 
 #include "imgINotificationObserver.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -52,7 +55,12 @@ class NextPartObserver : public IProgressObserver {
     // ready.
     if (image->GetType() == imgIContainer::TYPE_VECTOR) {
       RefPtr<ProgressTracker> tracker = image->GetProgressTracker();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_mpimg_skip_vector_frame(
+              1, (tracker->GetProgress() & FLAG_LOAD_COMPLETE) ? 1 : 0) != 0) {
+#else
       if (!(tracker->GetProgress() & FLAG_LOAD_COMPLETE)) {
+#endif
         DetachFromImage();
         RefPtr<MultipartImage> owner = mOwner;
         owner->DropNextPart();
@@ -90,7 +98,13 @@ class NextPartObserver : public IProgressObserver {
 
     if (mImage && mImage->GetType() == imgIContainer::TYPE_VECTOR) {
       RefPtr<ProgressTracker> tracker = mImage->GetProgressTracker();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (tracker &&
+          fb_gfx_mpimg_skip_vector_frame(
+              1, (tracker->GetProgress() & FLAG_LOAD_COMPLETE) ? 1 : 0) != 0) {
+#else
       if (tracker && !(tracker->GetProgress() & FLAG_LOAD_COMPLETE)) {
+#endif
         // Vector images can send frame complete during loading (any mutation in
         // the underlying svg doc will call OnRenderingChange which sends frame
         // complete). Whereas raster images can only send frame complete before
@@ -227,7 +241,13 @@ static Progress FilterProgress(Progress aProgress) {
   // onload for multipart images.
   // Filter out errors, since we don't want errors in one part to error out
   // the whole stream.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<Progress>(
+      fb_gfx_mpimg_filter_progress(static_cast<uint32_t>(aProgress),
+                                   static_cast<uint32_t>(FLAG_HAS_ERROR)));
+#else
   return aProgress & ~FLAG_HAS_ERROR;
+#endif
 }
 
 void MultipartImage::FinishTransition() {
@@ -351,10 +371,16 @@ void MultipartImage::Notify(int32_t aType,
 }
 
 void MultipartImage::OnLoadComplete(bool aLastPart) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  Progress progress = static_cast<Progress>(fb_gfx_mpimg_add_last_part(
+      static_cast<uint32_t>(FLAG_LOAD_COMPLETE), aLastPart ? 1 : 0,
+      static_cast<uint32_t>(FLAG_LAST_PART_COMPLETE)));
+#else
   Progress progress = FLAG_LOAD_COMPLETE;
   if (aLastPart) {
     progress |= FLAG_LAST_PART_COMPLETE;
   }
+#endif
   mTracker->SyncNotifyProgress(progress);
 }
 

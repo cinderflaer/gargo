@@ -12,6 +12,9 @@
 #include "mozilla/StaticPrefs_mathml.h"
 #include "nsLayoutUtils.h"
 #include "nsPresContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -132,8 +135,15 @@ void nsMathMLmrootFrame::GetRadicalXOffsets(nscoord aIndexWidth,
 
   // Clamp radical kern degrees according to spec:
   // https://w3c.github.io/mathml-core/#root-with-index
+#ifdef MOZ_FIREBLOOD_GECKO
+  radicalKernBeforeDegree =
+      fb_gfx_mroot_clamp_kern_before(radicalKernBeforeDegree);
+  radicalKernAfterDegree =
+      fb_gfx_mroot_clamp_kern_after(aIndexWidth, radicalKernAfterDegree);
+#else
   radicalKernBeforeDegree = std::max(0, radicalKernBeforeDegree);
   radicalKernAfterDegree = std::max(-aIndexWidth, radicalKernAfterDegree);
+#endif
 
   dxIndex = radicalKernBeforeDegree;
   dxSqr = radicalKernBeforeDegree + aIndexWidth + radicalKernAfterDegree;
@@ -201,6 +211,13 @@ void nsMathMLmrootFrame::Place(DrawTarget* aDrawTarget,
 
   // make sure that the rule appears on on screen
   nscoord onePixel = nsPresContext::CSSPixelsToAppUnits(1);
+#ifdef MOZ_FIREBLOOD_GECKO
+  ruleThickness = fb_gfx_mroot_min_rule(ruleThickness, onePixel);
+
+  // adjust clearance psi to get an exact number of pixels -- this
+  // gives a nicer & uniform look on stacked radicals (bug 130282)
+  psi = fb_gfx_mroot_round_psi(psi, onePixel);
+#else
   if (ruleThickness < onePixel) {
     ruleThickness = onePixel;
   }
@@ -211,6 +228,7 @@ void nsMathMLmrootFrame::Place(DrawTarget* aDrawTarget,
   if (delta) {
     psi += onePixel - delta;  // round up
   }
+#endif
 
   // Stretch the radical symbol to the appropriate height if it is not big
   // enough.

@@ -56,19 +56,21 @@ int32_t nsDeviceContext::ComputeAppUnitsPerDevPixelForWidgetScale(
     CSSToLayoutDeviceScale aScale) {
 #ifdef MOZ_FIREBLOOD_GECKO
   return fb_gfx_dc_apd_for_scale(aScale.scale, AppUnitsPerCSSPixel());
-#endif
+#else
   return std::max(1, NS_lround(AppUnitsPerCSSPixel() / aScale.scale));
+#endif
 }
 
 int32_t nsDeviceContext::ApplyFullZoomToAPD(int32_t aUnzoomedAppUnits,
                                             float aFullZoom) {
 #ifdef MOZ_FIREBLOOD_GECKO
   return fb_gfx_dc_apply_full_zoom_apd(aUnzoomedAppUnits, aFullZoom);
-#endif
+#else
   if (aFullZoom == 1.0f) {
     return aUnzoomedAppUnits;
   }
   return std::max(1, NSToIntRound(float(aUnzoomedAppUnits) / aFullZoom));
+#endif
 }
 
 void nsDeviceContext::SetDPI() {

@@ -14,6 +14,9 @@
 #include "mozilla/dom/Document.h"
 #include "mozilla/extensions/WebExtensionPolicy.h"
 #include "mozilla/gfx/2D.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::gfx;
 using namespace mozilla::image;
@@ -157,7 +160,12 @@ SVGContextPaint::SVGContextPaint(const DrawTarget* aDrawTarget,
   const nsStyleSVG* style = aFrame->StyleSVG();
 
   // fill:
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_svgcp_should_zero_opacity(style->mFill.kind.IsNone() ? 1 : 0) !=
+      0) {
+#else
   if (style->mFill.kind.IsNone()) {
+#endif
     mOpacity[Tag::Fill] = 0.0f;
   } else {
     float opacity =
@@ -173,7 +181,12 @@ SVGContextPaint::SVGContextPaint(const DrawTarget* aDrawTarget,
   }
 
   // stroke:
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_svgcp_should_zero_opacity(style->mStroke.kind.IsNone() ? 1 : 0) !=
+      0) {
+#else
   if (style->mStroke.kind.IsNone()) {
+#endif
     mOpacity[Tag::Stroke] = 0.0f;
   } else {
     float opacity =
@@ -200,6 +213,16 @@ SVGContextPaint::SVGContextPaint(gfxContext* aContext) {
 
 void SVGContextPaint::InitStrokeGeometry(gfxContext* aContext,
                                          float devUnitsPerSVGUnit) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  mStrokeWidth =
+      fb_gfx_svgcp_inv_unit(aContext->CurrentLineWidth(), devUnitsPerSVGUnit);
+  aContext->CurrentDash(mDashes, &mDashOffset);
+  std::transform(mDashes.begin(), mDashes.end(), mDashes.begin(),
+                 [&devUnitsPerSVGUnit](Float aDash) -> Float {
+                   return fb_gfx_svgcp_inv_unit(aDash, devUnitsPerSVGUnit);
+                 });
+  mDashOffset = fb_gfx_svgcp_inv_unit(mDashOffset, devUnitsPerSVGUnit);
+#else
   mStrokeWidth = aContext->CurrentLineWidth() / devUnitsPerSVGUnit;
   aContext->CurrentDash(mDashes, &mDashOffset);
   std::transform(mDashes.begin(), mDashes.end(), mDashes.begin(),
@@ -207,6 +230,7 @@ void SVGContextPaint::InitStrokeGeometry(gfxContext* aContext,
                    return aDash / devUnitsPerSVGUnit;
                  });
   mDashOffset /= devUnitsPerSVGUnit;
+#endif
 }
 
 SVGContextPaint* SVGContextPaint::GetContextPaint(nsIContent* aContent) {
@@ -264,7 +288,11 @@ already_AddRefed<gfxPattern> SVGContextPaint::Paint::GetPattern(
       return nullptr;
     case Tag::Color: {
       DeviceColor color = ToDeviceColor(mPaintDefinition.mColor);
+#ifdef MOZ_FIREBLOOD_GECKO
+      color.a = fb_gfx_svgcp_scale_alpha(color.a, aOpacity);
+#else
       color.a *= aOpacity;
+#endif
       pattern = new gfxPattern(color);
       mPatternMatrix = gfxMatrix();
       break;

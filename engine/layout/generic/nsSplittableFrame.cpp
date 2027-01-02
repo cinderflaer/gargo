@@ -13,6 +13,9 @@
 #include "nsContainerFrame.h"
 #include "nsFieldSetFrame.h"
 #include "nsIFrameInlines.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -327,26 +330,29 @@ nscoord nsSplittableFrame::CalcAndCacheConsumedBSize() {
 nscoord nsSplittableFrame::GetEffectiveComputedBSize(
     const ReflowInput& aReflowInput, nscoord aConsumedBSize) const {
   nscoord bSize = aReflowInput.ComputedBSize();
-  if (bSize == NS_UNCONSTRAINEDSIZE) {
-    return NS_UNCONSTRAINEDSIZE;
-  }
-
-  bSize -= aConsumedBSize;
+  nscoord totalConsumed = aConsumedBSize;
 
   // nsFieldSetFrame's inner frames are special since some of their content-box
   // BSize may be consumed by positioning it below the legend.  So we always
   // report zero for true overflow containers here.
   // XXXmats: hmm, can we fix this so that the sizes actually adds up instead?
-  if (IsTrueOverflowContainer() &&
+  if (bSize != NS_UNCONSTRAINEDSIZE && IsTrueOverflowContainer() &&
       Style()->GetPseudoType() == PseudoStyleType::MozFieldsetContent) {
     for (nsFieldSetFrame* fieldset = do_QueryFrame(GetParent()); fieldset;
          fieldset = static_cast<nsFieldSetFrame*>(fieldset->GetPrevInFlow())) {
-      bSize -= fieldset->LegendSpace();
+      totalConsumed += fieldset->LegendSpace();
     }
   }
 
   // We may have stretched the frame beyond its computed height. Oh well.
-  return std::max(0, bSize);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_splitf_clamp_bsize(bSize, totalConsumed, NS_UNCONSTRAINEDSIZE);
+#else
+  if (bSize == NS_UNCONSTRAINEDSIZE) {
+    return NS_UNCONSTRAINEDSIZE;
+  }
+  return std::max(0, bSize - totalConsumed);
+#endif
 }
 
 LogicalSides nsSplittableFrame::GetBlockLevelLogicalSkipSides(
@@ -362,6 +368,21 @@ LogicalSides nsSplittableFrame::GetBlockLevelLogicalSkipSides(
     return skip;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_splitf_should_skip_bstart(GetPrevContinuation() ? 1 : 0) != 0) {
+    skip += LogicalSide::BStart;
+  }
+
+  // Always skip block-end side if we have a *later* sibling across column-span
+  // split.
+  const bool hasSpanSib = HasColumnSpanSiblings();
+  nsIFrame* nif = aAfterReflow ? GetNextContinuation() : nullptr;
+  const bool hasNifNonOvf = nif && !nif->IsTrueOverflowContainer();
+  if (fb_gfx_splitf_should_skip_bend(hasSpanSib ? 1 : 0, aAfterReflow ? 1 : 0,
+                                     hasNifNonOvf ? 1 : 0) != 0) {
+    skip += LogicalSide::BEnd;
+  }
+#else
   if (GetPrevContinuation()) {
     skip += LogicalSide::BStart;
   }
@@ -378,6 +399,7 @@ LogicalSides nsSplittableFrame::GetBlockLevelLogicalSkipSides(
       skip += LogicalSide::BEnd;
     }
   }
+#endif
 
   return skip;
 }

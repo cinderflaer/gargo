@@ -15821,6 +15821,47 @@ int32_t fb_gfx_scrl_can_mutate(int32_t has_raw, int32_t is_ro);
 int32_t fb_gfx_cswf_is_min_type(int32_t is_min);
 
 uint32_t fb_gfx_cswf_col_count(int32_t is_auto, uint32_t count);
+/* Wave 31 gfx/image/layout zero-alloc O(1) Pure-Blood exports (622..661 -> 661 total) */
+uint32_t fb_gfx_ids_ycbcr_buf_len(uint32_t y_sz, uint32_t cbcr_sz);
+int32_t fb_gfx_ids_plane_ends_ok(uint32_t y_off, uint32_t y_len, uint32_t cb_off, uint32_t cb_len, uint32_t cr_off, uint32_t cr_len, uint32_t min_len);
+int32_t fb_gfx_ids_min_stride_ok(int32_t bpp, int32_t w, int32_t stride);
+uint32_t fb_gfx_ids_offset_u16(uint32_t off_bytes);
+int32_t fb_gfx_ftls_alloc_unassigned(int32_t space, float share);
+int32_t fb_gfx_ftls_span_col_isize(int32_t cell_sz, int32_t spacing, int32_t col_span);
+int32_t fb_gfx_ftls_clamp_nonneg(int32_t v);
+int32_t fb_gfx_ftls_should_reduce_pct(int32_t unassigned, float pct_total);
+int32_t fb_gfx_mroot_clamp_kern_before(int32_t k);
+int32_t fb_gfx_mroot_clamp_kern_after(int32_t idx_w, int32_t k);
+int32_t fb_gfx_mroot_round_psi(int32_t psi, int32_t one_px);
+int32_t fb_gfx_mroot_min_rule(int32_t t, int32_t one_px);
+int32_t fb_gfx_mfrac_clamp_thickness(int32_t t, int32_t min_t);
+int32_t fb_gfx_mfrac_half_gap(int32_t min_c, int32_t actual_c);
+int32_t fb_gfx_mfrac_min_clearance(int32_t display_style, int32_t def_t, int32_t one_px);
+int32_t fb_gfx_mfrac_clearance_shift(int32_t min_c, int32_t actual_c);
+int32_t fb_gfx_mpad_apply_sign(int32_t sign, int32_t cur, int32_t amt);
+int32_t fb_gfx_mpad_clamp_nonneg(int32_t v);
+float fb_gfx_mpad_pct_val(float pct);
+int32_t fb_gfx_fid_text_threshold(int32_t nca_isize, uint32_t line_thresh);
+int32_t fb_gfx_fid_need_rescan(int32_t old_thresh, int32_t text_amt, int32_t new_thresh);
+int32_t fb_gfx_fid_usable_isize(int32_t iframe_sz, int32_t nca_sz);
+int32_t fb_gfx_psf_should_swap_orient(int32_t sheet_port, int32_t page_port, int32_t ortho_pps);
+int32_t fb_gfx_psf_should_push_cont(uint32_t num_pages, uint32_t desired_pages, int32_t skipped);
+uint32_t fb_gfx_psf_track_cols(int32_t portrait, uint32_t smaller, uint32_t larger);
+uint32_t fb_gfx_psf_track_rows(int32_t portrait, uint32_t smaller, uint32_t larger);
+int32_t fb_gfx_svgcp_should_zero_opacity(int32_t is_none);
+float fb_gfx_svgcp_scale_alpha(float a, float opacity);
+float fb_gfx_svgcp_inv_unit(float val, float dev_per_svg);
+int32_t fb_gfx_svgdw_is_animated(int32_t has_css_anim, int32_t has_smil_ctrl, int32_t has_smil_anim);
+int32_t fb_gfx_svgdw_time_changed(float cur_t, float new_t);
+int32_t fb_gfx_svgdw_can_flush(int32_t changed);
+uint32_t fb_gfx_mpimg_filter_progress(uint32_t progress, uint32_t err_bit);
+uint32_t fb_gfx_mpimg_add_last_part(uint32_t base, int32_t last_part, uint32_t last_bit);
+int32_t fb_gfx_mpimg_skip_vector_frame(int32_t is_vec, int32_t has_load);
+int32_t fb_gfx_splitf_clamp_bsize(int32_t bsize, int32_t consumed, int32_t unconstrained);
+int32_t fb_gfx_splitf_should_skip_bstart(int32_t has_prev);
+int32_t fb_gfx_splitf_should_skip_bend(int32_t has_span_sib, int32_t after_reflow, int32_t has_nif_non_ovf);
+int32_t fb_gfx_ckfs_is_oob(uint32_t idx, uint32_t len);
+int32_t fb_gfx_ckfs_is_leaf(int32_t base_leaf, int32_t has_list);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,

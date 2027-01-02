@@ -13,6 +13,9 @@
 #include "mozilla/gfx/Tools.h"    // for GetAlignedStride, etc
 #include "mozilla/gfx/Types.h"
 #include "mozilla/mozalloc.h"  // for operator delete, etc
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace layers {
@@ -62,9 +65,14 @@ Maybe<uint32_t> ComputeRGBBufferSize(IntSize aSize, SurfaceFormat aFormat) {
 static bool CheckYCbCrStride(const gfx::IntSize& aSize, int32_t aStride,
                              gfx::ColorDepth aDepth) {
   gfx::SurfaceFormat format = gfx::SurfaceFormatForColorDepth(aDepth);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ids_min_stride_ok(int32_t(gfx::BytesPerPixel(format)),
+                                  aSize.width, aStride) != 0;
+#else
   CheckedInt32 minStride =
       CheckedInt32(gfx::BytesPerPixel(format)) * aSize.width;
   return minStride.isValid() && aStride >= minStride.value();
+#endif
 }
 
 // Minimum required shmem size in bytes
@@ -93,12 +101,21 @@ Maybe<uint32_t> ComputeYCbCrBufferSize(
   if (ySize.isNothing() || cbcrSize.isNothing()) {
     return Nothing();
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t bufLenVal = fb_gfx_ids_ycbcr_buf_len(uint32_t(ySize.value()),
+                                                uint32_t(cbcrSize.value()));
+  if (bufLenVal == 0) {
+    return Nothing();
+  }
+  return Some(bufLenVal);
+#else
   auto bufLen = CheckedInt<uint32_t>(ySize.value()) +
                 CheckedInt<uint32_t>(cbcrSize.value()) * 2;
   if (!bufLen.isValid() || bufLen.value() <= 0) {
     return Nothing();
   }
   return Some(bufLen.value());
+#endif
 }
 
 Maybe<uint32_t> ComputeYCbCrBufferSize(
@@ -118,6 +135,17 @@ Maybe<uint32_t> ComputeYCbCrBufferSize(
     return Nothing();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ids_plane_ends_ok(aYOffset, uint32_t(yLength.value()), aCbOffset,
+                               uint32_t(cbCrLength.value()), aCrOffset,
+                               uint32_t(cbCrLength.value()),
+                               minBufLen.value()) == 0) {
+    return Nothing();
+  }
+  uint32_t crEndVal = aCrOffset + uint32_t(cbCrLength.value());
+  MOZ_ASSERT(crEndVal > 0);
+  return Some(crEndVal);
+#else
   CheckedInt<uint32_t> yEnd = aYOffset;
   yEnd += yLength.value();
   CheckedInt<uint32_t> cbEnd = aCbOffset;
@@ -133,6 +161,7 @@ Maybe<uint32_t> ComputeYCbCrBufferSize(
 
   MOZ_ASSERT(crEnd.value() > 0);
   return Some(crEnd.value());
+#endif
 }
 
 void ComputeYCbCrOffsets(int32_t yStride, int32_t yHeight, int32_t cbCrStride,
@@ -326,15 +355,27 @@ uint8_t* GetCrChannel(uint8_t* aBuffer, const YCbCrDescriptor& aDescriptor) {
 }
 
 uint16_t* GetYChannel(uint16_t* aBuffer, const YCbCrDescriptor& aDescriptor) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return aBuffer + fb_gfx_ids_offset_u16(aDescriptor.yOffset());
+#else
   return aBuffer + aDescriptor.yOffset() / 2;
+#endif
 }
 
 uint16_t* GetCbChannel(uint16_t* aBuffer, const YCbCrDescriptor& aDescriptor) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return aBuffer + fb_gfx_ids_offset_u16(aDescriptor.cbOffset());
+#else
   return aBuffer + aDescriptor.cbOffset() / 2;
+#endif
 }
 
 uint16_t* GetCrChannel(uint16_t* aBuffer, const YCbCrDescriptor& aDescriptor) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return aBuffer + fb_gfx_ids_offset_u16(aDescriptor.crOffset());
+#else
   return aBuffer + aDescriptor.crOffset() / 2;
+#endif
 }
 
 already_AddRefed<DataSourceSurface> DataSourceSurfaceFromYCbCrDescriptor(

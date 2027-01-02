@@ -16,7 +16,7 @@ Point GetBezierPoint(const Bezier& aBezier, Float t) {
 #ifdef MOZ_FIREBLOOD_GECKO
   float ox = 0.0f;
   float oy = 0.0f;
-  fb_gfx_bezier_point(&aBezier.mPoints[0].x, t, &ox, &oy);
+  fb_gfx_bezier_point(&aBezier.mPoints[0].x.value, t, &ox, &oy);
   return Point(ox, oy);
 #endif
   Float s = 1.0f - t;
@@ -35,7 +35,7 @@ Point GetBezierDifferential(const Bezier& aBezier, Float t) {
 #ifdef MOZ_FIREBLOOD_GECKO
   float ox = 0.0f;
   float oy = 0.0f;
-  fb_gfx_bezier_diff(&aBezier.mPoints[0].x, t, &ox, &oy);
+  fb_gfx_bezier_diff(&aBezier.mPoints[0].x.value, t, &ox, &oy);
   return Point(ox, oy);
 #endif
   // Return P'(t).
@@ -55,7 +55,7 @@ Point GetBezierDifferential2(const Bezier& aBezier, Float t) {
 #ifdef MOZ_FIREBLOOD_GECKO
   float ox = 0.0f;
   float oy = 0.0f;
-  fb_gfx_bezier_diff2(&aBezier.mPoints[0].x, t, &ox, &oy);
+  fb_gfx_bezier_diff2(&aBezier.mPoints[0].x.value, t, &ox, &oy);
   return Point(ox, oy);
 #endif
   // Return P''(t).
@@ -72,7 +72,7 @@ Point GetBezierDifferential2(const Bezier& aBezier, Float t) {
 
 Float GetBezierLength(const Bezier& aBezier, Float a, Float b) {
 #ifdef MOZ_FIREBLOOD_GECKO
-  return fb_gfx_bezier_length(&aBezier.mPoints[0].x, a, b);
+  return fb_gfx_bezier_length(&aBezier.mPoints[0].x.value, a, b);
 #endif
   if (a < 0.5f && b > 0.5f) {
     // To increase the accuracy, split into two parts.
@@ -140,7 +140,8 @@ static void SplitBezierB(Bezier* aSubBezier, const Bezier& aBezier, Float t) {
 void GetSubBezier(Bezier* aSubBezier, const Bezier& aBezier, Float t1,
                   Float t2) {
 #ifdef MOZ_FIREBLOOD_GECKO
-  fb_gfx_sub_bezier(&aBezier.mPoints[0].x, t1, t2, &aSubBezier->mPoints[0].x);
+  fb_gfx_sub_bezier(&aBezier.mPoints[0].x.value, t1, t2,
+                    &aSubBezier->mPoints[0].x.value);
   return;
 #endif
   Bezier tmp;
@@ -252,7 +253,7 @@ void GetBezierPointsForCorner(Bezier* aBezier, Corner aCorner,
   fb_gfx_bezier_points_for_corner(static_cast<uint8_t>(aCorner),
                                   aCornerPoint.x, aCornerPoint.y,
                                   aCornerSize.width, aCornerSize.height,
-                                  &aBezier->mPoints[0].x);
+                                  &aBezier->mPoints[0].x.value);
   return;
 #endif
   // Calculate bezier control points for elliptic arc.

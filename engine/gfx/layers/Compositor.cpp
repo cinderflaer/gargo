@@ -95,13 +95,10 @@ nsTArray<TexturedVertex> TexturedTrianglesToVertexArray(
   return vertices;
 }
 
+#ifndef MOZ_FIREBLOOD_GECKO
 static float WrapTexCoord(float v) {
-#ifdef MOZ_FIREBLOOD_GECKO
-  return fb_gfx_comp_wrap_tex_coord(v);
-#else
   // This should return values in range [0, 1.0)
   return v - floorf(v);
-#endif
 }
 
 static void SetRects(size_t n, decomposedRectArrayT* aLayerRects,
@@ -114,6 +111,7 @@ static void SetRects(size_t n, decomposedRectArrayT* aLayerRects,
   (*aLayerRects)[n] = gfx::Rect(x0, y0, x1 - x0, y1 - y0);
   (*aTextureRects)[n] = gfx::Rect(tx0, ty0, tx1 - tx0, ty1 - ty0);
 }
+#endif
 
 #ifdef DEBUG
 static inline bool FuzzyEqual(float a, float b) {

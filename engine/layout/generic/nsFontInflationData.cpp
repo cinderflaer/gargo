@@ -15,6 +15,9 @@
 #include "nsListControlFrame.h"
 #include "nsTextControlFrame.h"
 #include "nsTextFrameUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::layout;
@@ -199,9 +202,17 @@ void nsFontInflationData::UpdateISize(const ReflowInput& aReflowInput) {
   // modules/libpref/src/init/StaticPrefList.yaml .
   PresShell* presShell = bfc->PresShell();
   uint32_t lineThreshold = presShell->FontSizeInflationLineThreshold();
+#ifdef MOZ_FIREBLOOD_GECKO
+  nscoord newTextThreshold =
+      fb_gfx_fid_text_threshold(newNCAISize, lineThreshold);
+
+  if (fb_gfx_fid_need_rescan(mTextThreshold, mTextAmount, newTextThreshold) !=
+      0) {
+#else
   nscoord newTextThreshold = (newNCAISize * lineThreshold) / 100;
 
   if (mTextThreshold <= mTextAmount && mTextAmount < newTextThreshold) {
+#endif
     // Because we truncate our scan when we hit sufficient text, we now
     // need to rescan.
     mTextDirty = true;
@@ -223,7 +234,11 @@ void nsFontInflationData::UpdateISize(const ReflowInput& aReflowInput) {
   nscoord iFrameISize = bfc->GetWritingMode().IsVertical()
                             ? presContext->GetVisibleArea().height
                             : presContext->GetVisibleArea().width;
+#ifdef MOZ_FIREBLOOD_GECKO
+  mUsableISize = fb_gfx_fid_usable_isize(iFrameISize, newNCAISize);
+#else
   mUsableISize = std::min(iFrameISize, newNCAISize);
+#endif
   mTextThreshold = newTextThreshold;
   mInflationEnabled = mTextAmount >= mTextThreshold;
 }

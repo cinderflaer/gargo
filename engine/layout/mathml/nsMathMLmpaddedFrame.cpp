@@ -11,6 +11,9 @@
 #include "mozilla/dom/MathMLElement.h"
 #include "mozilla/gfx/2D.h"
 #include "nsLayoutUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -158,7 +161,11 @@ bool nsMathMLmpaddedFrame::ParseAttribute(nsString& aString,
   if (unit.IsEmpty()) {
     if (gotPercent) {
       // case ["+"|"-"] unsigned-number "%"
+#ifdef MOZ_FIREBLOOD_GECKO
+      aAttribute.mValue.SetPercentValue(fb_gfx_mpad_pct_val(floatValue));
+#else
       aAttribute.mValue.SetPercentValue(floatValue / 100.0f);
+#endif
       aAttribute.mPseudoUnit = Attribute::PseudoUnit::ItSelf;
       aAttribute.mState = Attribute::ParsingState::Valid;
       return true;
@@ -208,7 +215,11 @@ bool nsMathMLmpaddedFrame::ParseAttribute(nsString& aString,
   // pseudo-unit
   if (aAttribute.mPseudoUnit != Attribute::PseudoUnit::Unspecified) {
     if (gotPercent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      aAttribute.mValue.SetPercentValue(fb_gfx_mpad_pct_val(floatValue));
+#else
       aAttribute.mValue.SetPercentValue(floatValue / 100.0f);
+#endif
     } else {
       aAttribute.mValue.SetFloatValue(floatValue, eCSSUnit_Number);
     }
@@ -270,6 +281,15 @@ void nsMathMLmpaddedFrame::UpdateValue(const Attribute& aAttribute,
       amount = CalcLength(aAttribute.mValue, aFontSizeInflation, this);
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t signCode = 0;
+    if (aAttribute.mSign == Attribute::Sign::Plus) {
+      signCode = 1;
+    } else if (aAttribute.mSign == Attribute::Sign::Minus) {
+      signCode = 2;
+    }
+    aValueToUpdate = fb_gfx_mpad_apply_sign(signCode, aValueToUpdate, amount);
+#else
     switch (aAttribute.mSign) {
       case Attribute::Sign::Plus:
         aValueToUpdate += amount;
@@ -281,6 +301,7 @@ void nsMathMLmpaddedFrame::UpdateValue(const Attribute& aAttribute,
         aValueToUpdate = amount;
         break;
     }
+#endif
   }
 }
 
@@ -331,19 +352,31 @@ void nsMathMLmpaddedFrame::Place(DrawTarget* aDrawTarget,
   ParseAttribute(nsGkAtoms::width, mWidth);
   UpdateValue(mWidth, Attribute::PseudoUnit::Width, aDesiredSize, width,
               fontSizeInflation);
+#ifdef MOZ_FIREBLOOD_GECKO
+  width = fb_gfx_mpad_clamp_nonneg(width);
+#else
   width = std::max(0, width);
+#endif
 
   // update "height" (this is the ascent in the terminology of the REC)
   ParseAttribute(nsGkAtoms::height, mHeight);
   UpdateValue(mHeight, Attribute::PseudoUnit::Height, aDesiredSize, height,
               fontSizeInflation);
+#ifdef MOZ_FIREBLOOD_GECKO
+  height = fb_gfx_mpad_clamp_nonneg(height);
+#else
   height = std::max(0, height);
+#endif
 
   // update "depth" (this is the descent in the terminology of the REC)
   ParseAttribute(nsGkAtoms::depth, mDepth);
   UpdateValue(mDepth, Attribute::PseudoUnit::Depth, aDesiredSize, depth,
               fontSizeInflation);
+#ifdef MOZ_FIREBLOOD_GECKO
+  depth = fb_gfx_mpad_clamp_nonneg(depth);
+#else
   depth = std::max(0, depth);
+#endif
 
   // update lspace
   ParseAttribute(nsGkAtoms::lspace, mLeadingSpace);

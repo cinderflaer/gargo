@@ -29,6 +29,9 @@
 #include "nsMimeTypes.h"
 #include "nsNetCID.h"
 #include "nsRefreshDriver.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -111,7 +114,11 @@ void SVGDocumentWrapper::UpdateViewportBounds(const CSSSize& aViewportSize) {
   }
 
   // If the bounds have changed, we need to do a layout flush.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_svgdw_can_flush(changed ? 1 : 0) != 0) {
+#else
   if (changed) {
+#endif
     FlushLayout();
   }
 
@@ -143,6 +150,14 @@ bool SVGDocumentWrapper::IsAnimated() const {
   if (!doc) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasCssAnim = doc->Timeline()->HasAnimations();
+  const bool hasSmilCtrl = !hasCssAnim && doc->HasAnimationController();
+  const bool hasSmilAnim =
+      hasSmilCtrl && doc->GetAnimationController()->HasRegisteredAnimations();
+  return fb_gfx_svgdw_is_animated(hasCssAnim ? 1 : 0, hasSmilCtrl ? 1 : 0,
+                                  hasSmilAnim ? 1 : 0) != 0;
+#else
   if (doc->Timeline()->HasAnimations()) {
     // CSS animations (technically HasAnimations() also checks for CSS
     // transitions and Web animations but since SVG-as-an-image doesn't run
@@ -155,6 +170,7 @@ bool SVGDocumentWrapper::IsAnimated() const {
     return true;
   }
   return false;
+#endif
 }
 
 void SVGDocumentWrapper::StartAnimation() {
@@ -206,7 +222,12 @@ float SVGDocumentWrapper::GetCurrentTimeAsFloat() const {
 
 void SVGDocumentWrapper::SetCurrentTime(float aTime) {
   SVGSVGElement* svgElem = GetSVGRootElement();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (svgElem &&
+      fb_gfx_svgdw_time_changed(svgElem->GetCurrentTimeAsFloat(), aTime) != 0) {
+#else
   if (svgElem && svgElem->GetCurrentTimeAsFloat() != aTime) {
+#endif
     svgElem->SetCurrentTime(aTime);
   }
 }

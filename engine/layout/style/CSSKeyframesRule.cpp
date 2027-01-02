@@ -10,6 +10,9 @@
 #include "mozilla/dom/CSSKeyframesRuleBinding.h"
 #include "mozilla/dom/CSSRuleList.h"
 #include "nsCOMArray.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -72,7 +75,12 @@ class CSSKeyframeList : public dom::CSSRuleList {
   }
 
   CSSKeyframeRule* IndexedGetter(uint32_t aIndex, bool& aFound) final {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_ckfs_is_oob(aIndex, static_cast<uint32_t>(mRules.Length())) !=
+        0) {
+#else
     if (aIndex >= mRules.Length()) {
+#endif
       aFound = false;
       return nullptr;
     }
@@ -88,7 +96,12 @@ class CSSKeyframeList : public dom::CSSRuleList {
   void RemoveRule(uint32_t aIndex) {
     MOZ_ASSERT(!mParentRule->IsReadOnly());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_ckfs_is_oob(aIndex, static_cast<uint32_t>(mRules.Length())) !=
+        0) {
+#else
     if (aIndex >= mRules.Length()) {
+#endif
       return;
     }
     if (css::Rule* child = mRules[aIndex]) {
@@ -201,7 +214,12 @@ NS_IMPL_CYCLE_COLLECTION_TRAVERSE_END
 /* virtual */
 bool CSSKeyframesRule::IsCCLeaf() const {
   // If we don't have rule list constructed, we are a leaf.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ckfs_is_leaf(Rule::IsCCLeaf() ? 1 : 0,
+                             mKeyframeList ? 1 : 0) != 0;
+#else
   return Rule::IsCCLeaf() && !mKeyframeList;
+#endif
 }
 
 StyleCssRuleType CSSKeyframesRule::Type() const {

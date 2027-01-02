@@ -18,6 +18,9 @@
 #include "nsTableCellFrame.h"
 #include "nsTableColFrame.h"
 #include "nsTableFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -93,7 +96,11 @@ nscoord FixedTableLayoutStrategy::GetMinISize(gfxContext* aRenderingContext) {
             // the space evenly.  (XXX This isn't quite right if some of
             // the columns it's in have specified inline sizes.  Should
             // we care?)
+#ifdef MOZ_FIREBLOOD_GECKO
+            cellISize = fb_gfx_ftls_span_col_isize(cellISize, spacing, colSpan);
+#else
             cellISize = ((cellISize + spacing) / colSpan) - spacing;
+#endif
           }
           result += cellISize;
         } else if (styleISize->ConvertsToPercentage()) {
@@ -131,6 +138,9 @@ void FixedTableLayoutStrategy::MarkIntrinsicISizesDirty() {
 
 static inline nscoord AllocateUnassigned(nscoord aUnassignedSpace,
                                          float aShare) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ftls_alloc_unassigned(aUnassignedSpace, aShare);
+#else
   if (aShare == 1.0f) {
     // This happens when the numbers we're dividing to get aShare are
     // equal.  We want to return unassignedSpace exactly, even if it
@@ -138,6 +148,7 @@ static inline nscoord AllocateUnassigned(nscoord aUnassignedSpace,
     return aUnassignedSpace;
   }
   return NSToCoordRound(float(aUnassignedSpace) * aShare);
+#endif
 }
 
 /* virtual */
@@ -256,10 +267,15 @@ void FixedTableLayoutStrategy::ComputeColumnISizes(
             // the columns it's in have specified iSizes.  Should we
             // care?)
             nscoord spacing = mTableFrame->GetColSpacing(col);
+#ifdef MOZ_FIREBLOOD_GECKO
+            colISize = fb_gfx_ftls_clamp_nonneg(
+                fb_gfx_ftls_span_col_isize(colISize, spacing, colSpan));
+#else
             colISize = ((colISize + spacing) / colSpan) - spacing;
             if (colISize < 0) {
               colISize = 0;
             }
+#endif
           }
           if (!styleISize->ConvertsToPercentage()) {
             specTotal += colISize;
@@ -280,7 +296,11 @@ void FixedTableLayoutStrategy::ComputeColumnISizes(
   }
 
   if (unassignedSpace < 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_ftls_should_reduce_pct(unassignedSpace, pctTotal) != 0) {
+#else
     if (pctTotal > 0) {
+#endif
       // If the columns took up too much space, reduce those that had
       // percentage inline sizes.  The spec doesn't say to do this, but
       // we've always done it in the past, and so does WinIE6.
@@ -295,9 +315,13 @@ void FixedTableLayoutStrategy::ComputeColumnISizes(
         }
         nscoord colISize = colFrame->GetFinalISize();
         colISize -= NSToCoordFloor(colFrame->GetPrefPercent() * reduceRatio);
+#ifdef MOZ_FIREBLOOD_GECKO
+        colISize = fb_gfx_ftls_clamp_nonneg(colISize);
+#else
         if (colISize < 0) {
           colISize = 0;
         }
+#endif
         colFrame->SetFinalISize(colISize);
       }
     }

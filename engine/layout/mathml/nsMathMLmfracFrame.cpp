@@ -19,6 +19,9 @@
 #include "nsDisplayList.h"
 #include "nsLayoutUtils.h"
 #include "nsPresContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::gfx;
@@ -90,12 +93,16 @@ nscoord nsMathMLmfracFrame::CalcLineThickness(nsString& aThicknessAttribute,
       lineThickness = 0;
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_mfrac_clamp_thickness(lineThickness, minimumThickness);
+#else
   // use minimum if the lineThickness is a non-zero value less than minimun
   if (lineThickness && lineThickness < minimumThickness) {
     lineThickness = minimumThickness;
   }
 
   return lineThickness;
+#endif
 }
 
 void nsMathMLmfracFrame::BuildDisplayList(nsDisplayListBuilder* aBuilder,
@@ -271,11 +278,17 @@ void nsMathMLmfracFrame::Place(DrawTarget* aDrawTarget,
     nscoord actualClearance = (numShift - bmNum.descent - numMargin.bottom) -
                               (bmDen.ascent + denMargin.top - denShift);
     // actualClearance should be >= minClearance
+#ifdef MOZ_FIREBLOOD_GECKO
+    nscoord halfGap = fb_gfx_mfrac_half_gap(minClearance, actualClearance);
+    numShift += halfGap;
+    denShift += halfGap;
+#else
     if (actualClearance < minClearance) {
       nscoord halfGap = (minClearance - actualClearance) / 2;
       numShift += halfGap;
       denShift += halfGap;
     }
+#endif
   } else {
     // Rule 15d, App. G, TeXbook
 
@@ -290,8 +303,13 @@ void nsMathMLmfracFrame::Place(DrawTarget* aDrawTarget,
     // instead of the value coming from the linethickness attribute, i.e., we
     // recover what TeX does if the user hasn't set linethickness. But when
     // the linethickness is set, we avoid the wide gap problem.
+#ifdef MOZ_FIREBLOOD_GECKO
+    nscoord minClearanceNum = fb_gfx_mfrac_min_clearance(
+        displayStyle ? 1 : 0, defaultRuleThickness, onePixel);
+#else
     nscoord minClearanceNum = displayStyle ? 3 * defaultRuleThickness
                                            : defaultRuleThickness + onePixel;
+#endif
     nscoord minClearanceDen = minClearanceNum;
     if (mathFont) {
       minClearanceNum = mathFont->MathTable()->Constant(
@@ -307,15 +325,25 @@ void nsMathMLmfracFrame::Place(DrawTarget* aDrawTarget,
     // adjust numShift to maintain minClearanceNum if needed
     nscoord actualClearanceNum = (numShift - bmNum.descent - numMargin.bottom) -
                                  (axisHeight + actualRuleThickness / 2);
+#ifdef MOZ_FIREBLOOD_GECKO
+    numShift +=
+        fb_gfx_mfrac_clearance_shift(minClearanceNum, actualClearanceNum);
+#else
     if (actualClearanceNum < minClearanceNum) {
       numShift += (minClearanceNum - actualClearanceNum);
     }
+#endif
     // adjust denShift to maintain minClearanceDen if needed
     nscoord actualClearanceDen = (axisHeight - actualRuleThickness / 2) -
                                  (bmDen.ascent + denMargin.top - denShift);
+#ifdef MOZ_FIREBLOOD_GECKO
+    denShift +=
+        fb_gfx_mfrac_clearance_shift(minClearanceDen, actualClearanceDen);
+#else
     if (actualClearanceDen < minClearanceDen) {
       denShift += (minClearanceDen - actualClearanceDen);
     }
+#endif
   }
 
   //////////////////

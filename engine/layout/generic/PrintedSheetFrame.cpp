@@ -13,6 +13,9 @@
 #include "nsPageContentFrame.h"
 #include "nsPageFrame.h"
 #include "nsPageSequenceFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -204,8 +207,13 @@ void PrintedSheetFrame::Reflow(nsPresContext* aPresContext,
       // to our overflow list so that it'll go onto a subsequent sheet.
       // Otherwise we leave it on this sheet. This ensures we *only* generate
       // another sheet IFF there's a displayable page that will end up on it.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_psf_should_push_cont(numPagesOnThisSheet, desiredPagesPerSheet,
+                                      isContinuingPageSkipped ? 1 : 0) != 0) {
+#else
       if (numPagesOnThisSheet >= desiredPagesPerSheet &&
           !isContinuingPageSkipped) {
+#endif
         PushChildrenToOverflow(continuingPage, pageFrame);
         aStatus.SetIncomplete();
       }
@@ -312,8 +320,14 @@ nsSize PrintedSheetFrame::ComputeSheetSize(const nsPresContext* aPresContext) {
   // if we need to switch it because the number of pages-per-sheet demands
   // orthogonal sheet layout, but not if both are true since then we'd
   // actually need to double switch.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_psf_should_swap_orient(
+          sheetIsPortrait ? 1 : 0, pageIsPortrait ? 1 : 0,
+          mPD->mPrintSettings->HasOrthogonalPagesPerSheet() ? 1 : 0) != 0) {
+#else
   if ((sheetIsPortrait != pageIsPortrait) !=
       mPD->mPrintSettings->HasOrthogonalPagesPerSheet()) {
+#endif
     std::swap(sheetSize.width, sheetSize.height);
   }
 
@@ -375,10 +389,17 @@ void PrintedSheetFrame::ComputePagesPerSheetGridMetrics(
   const auto* ppsInfo = mPD->PagesPerSheetInfo();
   uint32_t smallerNumTracks = ppsInfo->mNumPages / ppsInfo->mLargerNumTracks;
   bool sheetIsPortraitLike = aSheetSize.width < aSheetSize.height;
+#ifdef MOZ_FIREBLOOD_GECKO
+  auto numCols = fb_gfx_psf_track_cols(
+      sheetIsPortraitLike ? 1 : 0, smallerNumTracks, ppsInfo->mLargerNumTracks);
+  auto numRows = fb_gfx_psf_track_rows(
+      sheetIsPortraitLike ? 1 : 0, smallerNumTracks, ppsInfo->mLargerNumTracks);
+#else
   auto numCols =
       sheetIsPortraitLike ? smallerNumTracks : ppsInfo->mLargerNumTracks;
   auto numRows =
       sheetIsPortraitLike ? ppsInfo->mLargerNumTracks : smallerNumTracks;
+#endif
 
   mGridOrigin = nsPoint(uwm.left, uwm.top);
   mGridNumCols = numCols;
