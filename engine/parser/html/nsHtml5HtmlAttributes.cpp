@@ -46,6 +46,9 @@
 #include "nsHtml5UTF16Buffer.h"
 
 #include "nsHtml5HtmlAttributes.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 nsHtml5HtmlAttributes* nsHtml5HtmlAttributes::EMPTY_ATTRIBUTES = nullptr;
 
@@ -110,9 +113,17 @@ nsHtml5HtmlAttributes* nsHtml5HtmlAttributes::cloneAttributes() {
 
 bool nsHtml5HtmlAttributes::equalsAnother(nsHtml5HtmlAttributes* aOther) {
   MOZ_ASSERT(!mMovedFrom);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_xpcom_html5_attrs_same_len(
+          static_cast<uint64_t>(mStorage.Length()),
+          static_cast<uint64_t>(aOther->mStorage.Length()))) {
+    return false;
+  }
+#else
   if (mStorage.Length() != aOther->mStorage.Length()) {
     return false;
   }
+#endif
   for (nsHtml5AttributeEntry& entry : *this) {
     // Need a flag, since C++ can't `continue` outer
     // iterator loop from within an inner loop.

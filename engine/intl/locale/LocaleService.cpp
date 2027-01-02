@@ -547,9 +547,15 @@ LocaleService::NegotiateLanguages(const nsTArray<nsCString>& aRequested,
                                   const nsACString& aDefaultLocale,
                                   int32_t aStrategy,
                                   nsTArray<nsCString>& aRetVal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_xpcom_langneg_strategy_valid(aStrategy)) {
+    return NS_ERROR_INVALID_ARG;
+  }
+#else
   if (aStrategy < 0 || aStrategy > 2) {
     return NS_ERROR_INVALID_ARG;
   }
+#endif
 
 #ifdef DEBUG
   Locale parsedLocale;
@@ -844,7 +850,11 @@ LocaleService::GetAcceptLanguages(nsTArray<nsCString>& aRetVal) {
       // Trim any quality values, if the pref has been set with a full
       // Accept-Language header value.
       int32_t qualityStart = locale.FindChar(';');
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_locale_quality_pos(qualityStart)) {
+#else
       if (qualityStart > 0) {
+#endif
         locale.Truncate(qualityStart);
         locale.Trim(" \t", false, true);
       }

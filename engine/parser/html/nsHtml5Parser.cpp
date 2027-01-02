@@ -17,6 +17,9 @@
 #include "nsHtml5Tokenizer.h"
 #include "nsHtml5TreeBuilder.h"
 #include "nsNetUtil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -164,7 +167,13 @@ nsHtml5Parser::ContinueInterruptedParsingAsync() {
 }
 
 NS_IMETHODIMP_(bool)
-nsHtml5Parser::IsParserEnabled() { return !mBlocked; }
+nsHtml5Parser::IsParserEnabled() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_html5_is_enabled(mBlocked) != 0;
+#else
+  return !mBlocked;
+#endif
+}
 
 NS_IMETHODIMP_(bool)
 nsHtml5Parser::IsParserClosed() { return mDocumentClosed; }
@@ -198,9 +207,16 @@ nsresult nsHtml5Parser::Parse(const nsAString& aSourceBuffer, void* aKey,
   if (NS_FAILED(rv = mExecutor->IsBroken())) {
     return rv;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_xpcom_html5_buf_len_ok(
+          static_cast<uint64_t>(aSourceBuffer.Length()))) {
+    return mExecutor->MarkAsBroken(NS_ERROR_OUT_OF_MEMORY);
+  }
+#else
   if (aSourceBuffer.Length() > INT32_MAX) {
     return mExecutor->MarkAsBroken(NS_ERROR_OUT_OF_MEMORY);
   }
+#endif
 
   // Maintain a reference to ourselves so we don't go away
   // till we're completely done. The old parser grips itself in this method.

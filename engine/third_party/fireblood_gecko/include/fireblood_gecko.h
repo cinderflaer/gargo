@@ -16658,6 +16658,20 @@ int32_t fb_media_ext_is_single_slash(
 int32_t fb_media_wep_is_about_blank_u16(
     const uint16_t *src_ptr,
     uint64_t src_len);
+/* GARGO Wave 14 (parser, intl/uconv, intl/locale, xpcom/base): */
+uint32_t fb_xpcom_parser_mime_doctype(const uint8_t* mime, uint64_t len);
+uint32_t fb_xpcom_uconv_read_avail(uint32_t data_len, uint32_t offset);
+uint32_t fb_xpcom_uconv_clamp_read(uint32_t avail, uint32_t count);
+uint32_t fb_xpcom_uconv_init_buf_size(int32_t buf_size, uint32_t default_size);
+uint8_t fb_xpcom_uconv_is_fatal(uint16_t replacement_char);
+uint8_t fb_xpcom_uconv_write_ok(uint64_t expected, uint32_t actual);
+uint8_t fb_xpcom_html5_attrs_same_len(uint64_t len_a, uint64_t len_b);
+uint8_t fb_xpcom_html5_buf_len_ok(uint64_t len);
+uint8_t fb_xpcom_html5_is_enabled(uint32_t blocked);
+uint8_t fb_xpcom_memtel_events_ready(uint64_t num_events, uint32_t threshold);
+uint8_t fb_xpcom_mem_flush_due(uint64_t delta_usec, uint64_t min_usec);
+uint8_t fb_xpcom_langneg_strategy_valid(int32_t strategy);
+uint8_t fb_xpcom_locale_quality_pos(int32_t pos);
 
 /* Wave 14: dom/base/Selection, dom/events/Event,
  *          dom/canvas/{CanvasUtils,CanvasRenderingContextHelper,OffscreenCanvas,CanvasRenderingContext2D},

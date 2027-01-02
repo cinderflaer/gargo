@@ -6,6 +6,9 @@
 #include "nsIInputStream.h"
 #include "nsReadLine.h"
 #include "nsStreamUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include <tuple>
 
@@ -45,7 +48,12 @@ nsConverterInputStream::Init(nsIInputStream* aStream, const char* aCharset,
 
   size_t outputBufferSize;
   if (aBufferSize <= 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    aBufferSize = static_cast<int32_t>(
+        fb_xpcom_uconv_init_buf_size(aBufferSize, CONVERTER_BUFFER_SIZE));
+#else
     aBufferSize = CONVERTER_BUFFER_SIZE;
+#endif
     outputBufferSize = CONVERTER_BUFFER_SIZE;
   } else {
     // NetUtil.sys.mjs assumes that if buffer size equals
@@ -68,7 +76,12 @@ nsConverterInputStream::Init(nsIInputStream* aStream, const char* aCharset,
   }
 
   mInput = aStream;
+#ifdef MOZ_FIREBLOOD_GECKO
+  mErrorsAreFatal =
+      fb_xpcom_uconv_is_fatal(static_cast<uint16_t>(aReplacementChar)) != 0;
+#else
   mErrorsAreFatal = !aReplacementChar;
+#endif
   return NS_OK;
 }
 
@@ -87,7 +100,12 @@ NS_IMETHODIMP
 nsConverterInputStream::Read(char16_t* aBuf, uint32_t aCount,
                              uint32_t* aReadCount) {
   NS_ASSERTION(mUnicharDataLength >= mUnicharDataOffset, "unsigned madness");
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t readCount =
+      fb_xpcom_uconv_read_avail(mUnicharDataLength, mUnicharDataOffset);
+#else
   uint32_t readCount = mUnicharDataLength - mUnicharDataOffset;
+#endif
   if (0 == readCount) {
     // Fill the unichar buffer
     readCount = Fill(&mLastErrorCode);
@@ -96,9 +114,13 @@ nsConverterInputStream::Read(char16_t* aBuf, uint32_t aCount,
       return mLastErrorCode;
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  readCount = fb_xpcom_uconv_clamp_read(readCount, aCount);
+#else
   if (readCount > aCount) {
     readCount = aCount;
   }
+#endif
   memcpy(aBuf, mUnicharData.Elements() + mUnicharDataOffset,
          readCount * sizeof(char16_t));
   mUnicharDataOffset += readCount;
@@ -111,7 +133,12 @@ nsConverterInputStream::ReadSegments(nsWriteUnicharSegmentFun aWriter,
                                      void* aClosure, uint32_t aCount,
                                      uint32_t* aReadCount) {
   NS_ASSERTION(mUnicharDataLength >= mUnicharDataOffset, "unsigned madness");
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t codeUnitsToWrite =
+      fb_xpcom_uconv_read_avail(mUnicharDataLength, mUnicharDataOffset);
+#else
   uint32_t codeUnitsToWrite = mUnicharDataLength - mUnicharDataOffset;
+#endif
   if (0 == codeUnitsToWrite) {
     // Fill the unichar buffer
     codeUnitsToWrite = Fill(&mLastErrorCode);
@@ -121,9 +148,13 @@ nsConverterInputStream::ReadSegments(nsWriteUnicharSegmentFun aWriter,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  codeUnitsToWrite = fb_xpcom_uconv_clamp_read(codeUnitsToWrite, aCount);
+#else
   if (codeUnitsToWrite > aCount) {
     codeUnitsToWrite = aCount;
   }
+#endif
 
   uint32_t codeUnitsWritten;
   uint32_t totalCodeUnitsWritten = 0;
@@ -151,7 +182,12 @@ NS_IMETHODIMP
 nsConverterInputStream::ReadString(uint32_t aCount, nsAString& aString,
                                    uint32_t* aReadCount) {
   NS_ASSERTION(mUnicharDataLength >= mUnicharDataOffset, "unsigned madness");
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t readCount =
+      fb_xpcom_uconv_read_avail(mUnicharDataLength, mUnicharDataOffset);
+#else
   uint32_t readCount = mUnicharDataLength - mUnicharDataOffset;
+#endif
   if (0 == readCount) {
     // Fill the unichar buffer
     readCount = Fill(&mLastErrorCode);
@@ -160,9 +196,13 @@ nsConverterInputStream::ReadString(uint32_t aCount, nsAString& aString,
       return mLastErrorCode;
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  readCount = fb_xpcom_uconv_clamp_read(readCount, aCount);
+#else
   if (readCount > aCount) {
     readCount = aCount;
   }
+#endif
   const char16_t* buf = mUnicharData.Elements() + mUnicharDataOffset;
   aString.Assign(buf, readCount);
   mUnicharDataOffset += readCount;

@@ -6,6 +6,9 @@
 #include "CParserContext.h"
 #include "prenv.h"
 #include "nsMimeTypes.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 CParserContext::CParserContext(nsIURI* aURI, eParserCommands aCommand)
     : mScanner(aURI),
@@ -39,6 +42,11 @@ CParserContext::~CParserContext() {
 void CParserContext::SetMimeType(const nsACString& aMimeType) {
   mMimeType.Assign(aMimeType);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mDocType = static_cast<eParserDocType>(fb_xpcom_parser_mime_doctype(
+      reinterpret_cast<const uint8_t*>(mMimeType.BeginReading()),
+      static_cast<uint64_t>(mMimeType.Length())));
+#else
   mDocType = eUnknown;
 
   if (mMimeType.EqualsLiteral(TEXT_HTML))
@@ -52,4 +60,5 @@ void CParserContext::SetMimeType(const nsACString& aMimeType) {
            mMimeType.EqualsLiteral(APPLICATION_WAPXHTML_XML) ||
            mMimeType.EqualsLiteral(TEXT_RDF))
     mDocType = eXML;
+#endif
 }

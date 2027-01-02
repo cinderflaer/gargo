@@ -7,6 +7,9 @@
 #include "nsString.h"
 #include "nsConverterOutputStream.h"
 #include "mozilla/Encoding.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -59,7 +62,13 @@ nsConverterOutputStream::Write(uint32_t aCount, const char16_t* aChars,
     uint32_t streamWritten;
     nsresult rv = mOutStream->Write(reinterpret_cast<char*>(dst.Elements()),
                                     written, &streamWritten);
+#ifdef MOZ_FIREBLOOD_GECKO
+    *aSuccess = NS_SUCCEEDED(rv) &&
+                fb_xpcom_uconv_write_ok(static_cast<uint64_t>(written),
+                                        streamWritten) != 0;
+#else
     *aSuccess = NS_SUCCEEDED(rv) && written == streamWritten;
+#endif
     if (!(*aSuccess)) {
       return rv;
     }

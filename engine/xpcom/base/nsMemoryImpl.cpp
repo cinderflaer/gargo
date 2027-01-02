@@ -12,6 +12,9 @@
 #include "nsISimpleEnumerator.h"
 #include "nsMemory.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef ANDROID
 #  include <stdio.h>
@@ -111,7 +114,13 @@ static nsresult FlushMemory(const char16_t* aReason, bool aImmediate) {
     RunFlushers(aReason);
   } else {
     // Don't broadcast more than once every 1000ms to avoid being noisy
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_mem_flush_due(
+            static_cast<uint64_t>(PR_IntervalToMicroseconds(now - sLastFlushTime)),
+            1000u)) {
+#else
     if (PR_IntervalToMicroseconds(now - sLastFlushTime) > 1000) {
+#endif
       nsCOMPtr<nsIRunnable> runnable(NS_NewRunnableFunction(
           "FlushMemory",
           [reason = aReason]() -> void { RunFlushers(reason); }));

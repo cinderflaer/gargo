@@ -34,6 +34,9 @@
 #include "nsThreadUtils.h"
 #include "nsXULAppAPI.h"
 #include "xpcpublic.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -191,9 +194,17 @@ void MemoryTelemetry::Poke() {
     mPokeWindow = std::make_unique<TimeStampWindow>();
   }
   mPokeWindow->push(now);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_xpcom_memtel_events_ready(
+          static_cast<uint64_t>(mPokeWindow->numEvents()),
+          kPokeWindowEvents)) {
+    return;
+  }
+#else
   if (mPokeWindow->numEvents() < kPokeWindowEvents) {
     return;
   }
+#endif
   mPokeWindow = nullptr;
 
   mLastPoke = now;
