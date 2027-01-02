@@ -274,7 +274,11 @@ class CompareManager final : public PromiseNativeHandler {
   void ComparisonFinished(nsresult aStatus, bool aIsMainScript, bool aIsEqual,
                           const nsACString& aMaxScope, nsLoadFlags aLoadFlags) {
     MOZ_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_swsc8_finished_1(static_cast<uint32_t>(mState), static_cast<uint32_t>(Finished)) != 0u) {
+#else
     if (mState == Finished) {
+#endif
       return;
     }
 
@@ -757,7 +761,11 @@ nsresult CompareNetwork::Initialize(nsIPrincipal* aPrincipal,
 }
 
 void CompareNetwork::Finish() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_swsc8_finished_2(static_cast<uint32_t>(mState), static_cast<uint32_t>(Finished)) != 0u) {
+#else
   if (mState == Finished) {
+#endif
     return;
   }
 
@@ -821,7 +829,11 @@ void CompareNetwork::CacheFinish(nsresult aRv) {
 void CompareNetwork::Abort() {
   MOZ_ASSERT(NS_IsMainThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_swsc8_not_finished(static_cast<uint32_t>(mState), static_cast<uint32_t>(Finished)) != 0u) {
+#else
   if (mState != Finished) {
+#endif
     mState = Finished;
 
     MOZ_ASSERT(mChannel);
@@ -839,7 +851,11 @@ NS_IMETHODIMP
 CompareNetwork::OnStartRequest(nsIRequest* aRequest) {
   MOZ_ASSERT(NS_IsMainThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_swsc8_finished_3(static_cast<uint32_t>(mState), static_cast<uint32_t>(Finished)) != 0u) {
+#else
   if (mState == Finished) {
+#endif
     return NS_OK;
   }
 

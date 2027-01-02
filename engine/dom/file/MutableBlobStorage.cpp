@@ -327,14 +327,22 @@ void MutableBlobStorage::GetBlobImplWhenReady(
   MutexAutoLock lock(mMutex);
 
   // GetBlob can be called just once.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_mbs8_closed_1(static_cast<uint32_t>(mStorageState), static_cast<uint32_t>(eClosed)) != 0u) {
+#else
   if (mStorageState == eClosed) {
+#endif
     MOZ_ASSERT(false);
     return;
   }
   StorageState previousState = mStorageState;
   mStorageState = eClosed;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_mbs8_prev_temp(static_cast<uint32_t>(previousState), static_cast<uint32_t>(eInTemporaryFile)) != 0u) {
+#else
   if (previousState == eInTemporaryFile) {
+#endif
     if (NS_FAILED(mErrorResult)) {
       MOZ_ASSERT(!mActor);
 
@@ -357,7 +365,11 @@ void MutableBlobStorage::GetBlobImplWhenReady(
   }
 
   // If we are waiting for the temporary file, it's better to wait...
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_mbs8_prev_wait_temp(static_cast<uint32_t>(previousState), static_cast<uint32_t>(eWaitingForTemporaryFile)) != 0u) {
+#else
   if (previousState == eWaitingForTemporaryFile) {
+#endif
     mPendingContentType = aContentType;
     mPendingCallback = aCallback;
     return;
@@ -390,7 +402,11 @@ nsresult MutableBlobStorage::Append(const void* aData, uint32_t aLength) {
   // This method can be called on any thread.
 
   MutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_mbs8_closed_2(static_cast<uint32_t>(mStorageState), static_cast<uint32_t>(eClosed)) != 0u) {
+#else
   if (mStorageState == eClosed) {
+#endif
     MOZ_ASSERT(false);
     return NS_ERROR_NOT_AVAILABLE;
   }

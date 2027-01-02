@@ -304,7 +304,11 @@ nsresult txNodeSet::append(txXPathNode&& aNode) {
     return NS_ERROR_OUT_OF_MEMORY;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_txns8_fwd_1(static_cast<uint32_t>(mDirection), static_cast<uint32_t>(kForward)) != 0u) {
+#else
   if (mDirection == kForward) {
+#endif
     new (mEnd) txXPathNode(std::move(aNode));
     ++mEnd;
 
@@ -343,7 +347,11 @@ nsresult txNodeSet::mark(int32_t aIndex) {
     mMarks = new bool[length];
     memset(mMarks, 0, length * sizeof(bool));
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_txns8_fwd_2(static_cast<uint32_t>(mDirection), static_cast<uint32_t>(kForward)) != 0u) {
+#else
   if (mDirection == kForward) {
+#endif
     mMarks[aIndex] = true;
   } else {
     mMarks[size() - aIndex - 1] = true;
@@ -423,7 +431,11 @@ int32_t txNodeSet::indexOf(const txXPathNode& aNode, uint32_t aStart) const {
 }
 
 const txXPathNode& txNodeSet::get(int32_t aIndex) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_txns8_fwd_3(static_cast<uint32_t>(mDirection), static_cast<uint32_t>(kForward)) != 0u) {
+#else
   if (mDirection == kForward) {
+#endif
     return mStart[aIndex];
   }
 
@@ -468,7 +480,11 @@ bool txNodeSet::ensureGrowSize(int32_t aSize) {
   if (ensureSize <= oldLength) {
     // just move the buffer
     txXPathNode* dest = mStartBuffer;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_txns8_rev(static_cast<uint32_t>(mDirection), static_cast<uint32_t>(kReversed)) != 0u) {
+#else
     if (mDirection == kReversed) {
+#endif
       dest = mEndBuffer - oldSize;
     }
     LOG_CHUNK_MOVE(mStart, dest, oldSize);

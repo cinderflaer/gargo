@@ -585,7 +585,11 @@ Result<CacheSetupInfo, nsresult> MaybeCreateOrUpgradeCache(
   }
 
   const bool newCache = !cacheVersion;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_qap8_ver_ne_cur(static_cast<uint32_t>(cacheVersion), static_cast<uint32_t>(kCacheVersion)) != 0u) {
+#else
   if (cacheVersion != kCacheVersion) {
+#endif
     mozStorageTransaction transaction(
         &aConnection, false, mozIStorageConnection::TRANSACTION_IMMEDIATE);
 
@@ -640,16 +644,28 @@ Result<CacheSetupInfo, nsresult> MaybeCreateOrUpgradeCache(
         if (cacheVersion == 1) {
           QM_TRY(MOZ_TO_RESULT(UpgradeCacheFrom1To2(aConnection)));
           cacheInfo.NoteExistingRowsUnusable();
+#ifdef MOZ_FIREBLOOD_GECKO
+        } else if (fb_dom_qap8_ver_eq_2(static_cast<uint32_t>(cacheVersion), static_cast<uint32_t>(2)) != 0u) {
+#else
         } else if (cacheVersion == 2) {
+#endif
           QM_TRY(MOZ_TO_RESULT(UpgradeCacheFrom2To3(aConnection)));
           cacheInfo.NoteExistingRowsUnusable();
+#ifdef MOZ_FIREBLOOD_GECKO
+        } else if (fb_dom_qap8_ver_eq_3(static_cast<uint32_t>(cacheVersion), static_cast<uint32_t>(3)) != 0u) {
+#else
         } else if (cacheVersion == 3) {
+#endif
           QM_TRY_UNWRAP(const bool lastShutdownFailed,
                         UpgradeCacheFrom3To4(aConnection));
           if (lastShutdownFailed) {
             cacheInfo.NoteExistingRowsUnusable();
           }
+#ifdef MOZ_FIREBLOOD_GECKO
+        } else if (fb_dom_qap8_ver_eq_4(static_cast<uint32_t>(cacheVersion), static_cast<uint32_t>(4)) != 0u) {
+#else
         } else if (cacheVersion == 4) {
+#endif
           QM_TRY(MOZ_TO_RESULT(UpgradeCacheFrom4To5(aConnection)));
         } else {
           QM_FAIL(Err(NS_ERROR_FAILURE), []() {

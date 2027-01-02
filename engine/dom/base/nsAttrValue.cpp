@@ -876,11 +876,19 @@ UniquePtr<AttrAtomArray> AttrAtomArray::CreateDeduplicatedCopyIfDifferentImpl()
 uint32_t nsAttrValue::GetAtomCount() const {
   ValueType type = Type();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_av8_is_atom(static_cast<uint32_t>(type), static_cast<uint32_t>(eAtom)) != 0u) {
+#else
   if (type == eAtom) {
+#endif
     return 1;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_av8_is_atom_arr(static_cast<uint32_t>(type), static_cast<uint32_t>(eAtomArray)) != 0u) {
+#else
   if (type == eAtomArray) {
+#endif
     return GetAtomArrayValue()->Array().Length();
   }
 
@@ -1094,7 +1102,11 @@ bool nsAttrValue::Equals(const nsAString& aValue,
     }
     case eAtomBase: {
       auto* atom = static_cast<nsAtom*>(GetPtr());
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_av8_case_matters_1(static_cast<uint32_t>(aCaseSensitive), static_cast<uint32_t>(eCaseMatters)) != 0u) {
+#else
       if (aCaseSensitive == eCaseMatters) {
+#endif
         return atom->Equals(aValue);
       }
       return nsContentUtils::EqualsIgnoreASCIICase(nsDependentAtomString(atom),
@@ -1119,7 +1131,11 @@ bool nsAttrValue::Equals(const nsAtom* aValue,
       if (atom == aValue) {
         return true;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_av8_case_matters_2(static_cast<uint32_t>(aCaseSensitive), static_cast<uint32_t>(eCaseMatters)) != 0u) {
+#else
       if (aCaseSensitive == eCaseMatters) {
+#endif
         return false;
       }
       if (atom->IsAsciiLowercase() && aValue->IsAsciiLowercase()) {

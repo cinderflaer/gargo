@@ -239,7 +239,11 @@ NS_IMETHODIMP RemoteLazyInputStream::TakeInternalStream(
     if (mState == eInit || mState == ePending) {
       return NS_BASE_STREAM_WOULD_BLOCK;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_rlis8_closed_1(static_cast<uint32_t>(mState), static_cast<uint32_t>(eClosed)) != 0u) {
+#else
     if (mState == eClosed) {
+#endif
       return NS_BASE_STREAM_CLOSED;
     }
     if (mInputStreamCallback) {
@@ -315,7 +319,11 @@ RemoteLazyInputStream::Available(uint64_t* aLength) {
       return NS_OK;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_rlis8_closed_2(static_cast<uint32_t>(mState), static_cast<uint32_t>(eClosed)) != 0u) {
+#else
     if (mState == eClosed) {
+#endif
       return NS_BASE_STREAM_CLOSED;
     }
 
@@ -345,7 +353,11 @@ RemoteLazyInputStream::StreamStatus() {
       return NS_OK;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_rlis8_closed_3(static_cast<uint32_t>(mState), static_cast<uint32_t>(eClosed)) != 0u) {
+#else
     if (mState == eClosed) {
+#endif
       return NS_BASE_STREAM_CLOSED;
     }
 
@@ -379,7 +391,11 @@ RemoteLazyInputStream::Read(char* aBuffer, uint32_t aCount,
       return NS_BASE_STREAM_WOULD_BLOCK;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_rlis8_closed_4(static_cast<uint32_t>(mState), static_cast<uint32_t>(eClosed)) != 0u) {
+#else
     if (mState == eClosed) {
+#endif
       return NS_BASE_STREAM_CLOSED;
     }
 

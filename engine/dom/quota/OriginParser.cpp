@@ -83,7 +83,11 @@ auto OriginParser::Parse(nsACString& aSpec) -> ResultType {
 
   nsAutoCString spec(mScheme);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_op8_is_file(static_cast<uint32_t>(mSchemeType), static_cast<uint32_t>(eFile)) != 0u) {
+#else
   if (mSchemeType == eFile) {
+#endif
     spec.AppendLiteral("://");
 
     if (mUniversalFileOrigin) {
@@ -103,7 +107,11 @@ auto OriginParser::Parse(nsACString& aSpec) -> ResultType {
     return ValidOrigin;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_op8_is_about(static_cast<uint32_t>(mSchemeType), static_cast<uint32_t>(eAbout)) != 0u) {
+#else
   if (mSchemeType == eAbout) {
+#endif
     // "moz-safe-about+home" is retired, and can be safely removed.
 #ifdef MOZ_FIREBLOOD_GECKO
     if (fb_dom_quota_origin_scheme_kind_u8(
@@ -115,7 +123,11 @@ auto OriginParser::Parse(nsACString& aSpec) -> ResultType {
       return ObsoleteOrigin;
     }
     spec.Append(':');
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_op8_not_chrome(static_cast<uint32_t>(mSchemeType), static_cast<uint32_t>(eChrome)) != 0u) {
+#else
   } else if (mSchemeType != eChrome) {
+#endif
     spec.AppendLiteral("://");
   }
 

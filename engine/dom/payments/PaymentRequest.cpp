@@ -697,7 +697,11 @@ already_AddRefed<Promise> PaymentRequest::CanMakePayment(ErrorResult& aRv) {
     return nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_pr8_not_created_1(static_cast<uint32_t>(mState), static_cast<uint32_t>(eCreated)) != 0u) {
+#else
   if (mState != eCreated) {
+#endif
     aRv.ThrowInvalidStateError(
         "The PaymentRequest's state should be 'Created'");
     return nullptr;
@@ -754,7 +758,11 @@ already_AddRefed<Promise> PaymentRequest::Show(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_pr8_not_created_2(static_cast<uint32_t>(mState), static_cast<uint32_t>(eCreated)) != 0u) {
+#else
   if (mState != eCreated) {
+#endif
     aRv.ThrowInvalidStateError(
         "The PaymentRequest's state should be 'Created'");
     return nullptr;
@@ -845,7 +853,11 @@ already_AddRefed<Promise> PaymentRequest::Abort(ErrorResult& aRv) {
     return nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_pr8_not_interactive_1(static_cast<uint32_t>(mState), static_cast<uint32_t>(eInteractive)) != 0u) {
+#else
   if (mState != eInteractive) {
+#endif
     aRv.ThrowSecurityError(
         "The PaymentRequest's state should be 'Interactive'");
     return nullptr;
@@ -892,7 +904,11 @@ void PaymentRequest::RespondAbortPayment(bool aSuccess) {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_pr8_not_interactive_2(static_cast<uint32_t>(mState), static_cast<uint32_t>(eInteractive)) != 0u) {
+#else
   if (mState != eInteractive) {
+#endif
     return;
   }
 

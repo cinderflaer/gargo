@@ -1682,7 +1682,11 @@ nsresult WorkerPrivate::DispatchLockHeld(
     // Append this WorkerThreadRunnable to WorkerPrivate::mPreStartRunnables,
     // such that this WorkerThreadRunnable can get the correct value of
     // mCleanPreStartDispatching in WorkerPrivate::RunLoopNeverRan().
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wp8_pending(static_cast<uint32_t>(mStatus), static_cast<uint32_t>(Pending)) != 0u) {
+#else
     if (mStatus == Pending) {
+#endif
       LOGV(
           ("WorkerPrivate::DispatchLockHeld [%p] runnable %p is append in "
            "mPreStartRunnables",
@@ -2025,7 +2029,11 @@ nsresult WorkerPrivate::DispatchControlRunnable(
   {
     MutexAutoLock lock(mMutex);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wp8_dead_1(static_cast<uint32_t>(mStatus), static_cast<uint32_t>(Dead)) != 0u) {
+#else
     if (mStatus == Dead) {
+#endif
       return NS_ERROR_UNEXPECTED;
     }
 
@@ -2107,7 +2115,11 @@ nsresult WorkerPrivate::DispatchDebuggerRunnable(
     oldTimer.swap(timer);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wp8_dead_2(static_cast<uint32_t>(mStatus), static_cast<uint32_t>(Dead)) != 0u) {
+#else
   if (mStatus == Dead) {
+#endif
     NS_WARNING(
         "A debugger runnable was posted to a worker that is already "
         "shutting down!");
@@ -2156,7 +2168,11 @@ bool WorkerPrivate::Start() {
     MutexAutoLock lock(mMutex);
     NS_ASSERTION(mParentStatus != Running, "How can this be?!");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wp8_parent_pending(static_cast<uint32_t>(mParentStatus), static_cast<uint32_t>(Pending)) != 0u) {
+#else
     if (mParentStatus == Pending) {
+#endif
       mParentStatus = Running;
       return true;
     }

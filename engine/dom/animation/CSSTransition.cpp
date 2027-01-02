@@ -170,11 +170,19 @@ void CSSTransition::QueueEvents(const StickyTimeDuration& aActiveTime) {
                               zeroTimeStamp.IsNull()
                                   ? GetTimelineCurrentTimeAsTimeStamp()
                                   : zeroTimeStamp);
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_dom_ct8_phase_active(static_cast<uint32_t>(currentPhase), static_cast<uint32_t>(TransitionPhase::Active)) != 0u) {
+#else
       } else if (currentPhase == TransitionPhase::Active) {
+#endif
         appendTransitionEvent(eTransitionRun, intervalStartTime, zeroTimeStamp);
         appendTransitionEvent(eTransitionStart, intervalStartTime,
                               startTimeStamp);
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_dom_ct8_phase_after_1(static_cast<uint32_t>(currentPhase), static_cast<uint32_t>(TransitionPhase::After)) != 0u) {
+#else
       } else if (currentPhase == TransitionPhase::After) {
+#endif
         appendTransitionEvent(eTransitionRun, intervalStartTime, zeroTimeStamp);
         appendTransitionEvent(eTransitionStart, intervalStartTime,
                               startTimeStamp);
@@ -191,7 +199,11 @@ void CSSTransition::QueueEvents(const StickyTimeDuration& aActiveTime) {
 #endif
         appendTransitionEvent(eTransitionStart, intervalStartTime,
                               startTimeStamp);
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_dom_ct8_phase_after_2(static_cast<uint32_t>(currentPhase), static_cast<uint32_t>(TransitionPhase::After)) != 0u) {
+#else
       } else if (currentPhase == TransitionPhase::After) {
+#endif
         appendTransitionEvent(eTransitionStart, intervalStartTime,
                               startTimeStamp);
         appendTransitionEvent(eTransitionEnd, intervalEndTime, endTimeStamp);
@@ -206,7 +218,11 @@ void CSSTransition::QueueEvents(const StickyTimeDuration& aActiveTime) {
       if (currentPhase == TransitionPhase::After) {
 #endif
         appendTransitionEvent(eTransitionEnd, intervalEndTime, endTimeStamp);
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_dom_ct8_phase_before(static_cast<uint32_t>(currentPhase), static_cast<uint32_t>(TransitionPhase::Before)) != 0u) {
+#else
       } else if (currentPhase == TransitionPhase::Before) {
+#endif
         appendTransitionEvent(eTransitionEnd, intervalStartTime,
                               startTimeStamp);
       }

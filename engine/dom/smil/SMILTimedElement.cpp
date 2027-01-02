@@ -294,7 +294,11 @@ SMILTimeValue SMILTimedElement::GetStartTime() const {
 SMILTimeValue SMILTimedElement::GetHyperlinkTime() const {
   SMILTimeValue hyperlinkTime;  // Default ctor creates unresolved time
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_smil8_state_active_1(static_cast<uint32_t>(mElementState), static_cast<uint32_t>(SMILElementState::Active)) != 0u) {
+#else
   if (mElementState == SMILElementState::Active) {
+#endif
     hyperlinkTime = mCurrentInterval->Begin()->Time();
   } else if (!mBeginInstances.IsEmpty()) {
     hyperlinkTime = mBeginInstances[0]->Time();
@@ -547,7 +551,11 @@ void SMILTimedElement::DoSampleAt(SMILTime aContainerTime, bool aEndOnly) {
                 ? SMILElementState::Waiting
                 : SMILElementState::PostActive;
         stateChanged = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_smil8_state_waiting_1(static_cast<uint32_t>(mElementState), static_cast<uint32_t>(SMILElementState::Waiting)) != 0u) {
+#else
         if (mElementState == SMILElementState::Waiting) {
+#endif
           mCurrentInterval = std::make_unique<SMILInterval>(firstInterval);
           NotifyNewInterval();
         }
@@ -608,7 +616,11 @@ void SMILTimedElement::DoSampleAt(SMILTime aContainerTime, bool aEndOnly) {
           mCurrentRepeatIteration = 0;
           mOldIntervals.AppendElement(std::move(mCurrentInterval));
           SampleFillValue();
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_dom_smil8_state_waiting_2(static_cast<uint32_t>(mElementState), static_cast<uint32_t>(SMILElementState::Waiting)) != 0u) {
+#else
           if (mElementState == SMILElementState::Waiting) {
+#endif
             mCurrentInterval = std::make_unique<SMILInterval>(newInterval);
           }
           // We are now in a consistent state to dispatch notifications
@@ -616,7 +628,11 @@ void SMILTimedElement::DoSampleAt(SMILTime aContainerTime, bool aEndOnly) {
             NotifyChangedInterval(mOldIntervals.LastElement().get(), false,
                                   true);
           }
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_dom_smil8_state_waiting_3(static_cast<uint32_t>(mElementState), static_cast<uint32_t>(SMILElementState::Waiting)) != 0u) {
+#else
           if (mElementState == SMILElementState::Waiting) {
+#endif
             NotifyNewInterval();
           }
           FilterHistory();

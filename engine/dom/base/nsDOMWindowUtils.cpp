@@ -2492,7 +2492,11 @@ nsDOMWindowUtils::SendQueryContentEvent(uint32_t aType, int64_t aOffset,
     return NS_ERROR_INVALID_ARG;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_dwu8_query_char(static_cast<uint32_t>(message), static_cast<uint32_t>(eQueryCharacterAtPoint)) != 0u) {
+#else
   if (message == eQueryCharacterAtPoint) {
+#endif
     // Looking for the widget at the point.
     nsIFrame* popupFrame = nsLayoutUtils::GetPopupFrameForPoint(
         presContext->GetRootPresContext(), widget, pt);
@@ -2600,9 +2604,17 @@ nsDOMWindowUtils::SendContentCommandEvent(const nsAString& aType,
   }
 
   WidgetContentCommandEvent event(true, msg, widget);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_dwu8_insert_text(static_cast<uint32_t>(msg), static_cast<uint32_t>(eContentCommandInsertText)) != 0u) {
+#else
   if (msg == eContentCommandInsertText) {
+#endif
     event.mString.emplace(aString);
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_dwu8_replace_text(static_cast<uint32_t>(msg), static_cast<uint32_t>(eContentCommandReplaceText)) != 0u) {
+#else
   } else if (msg == eContentCommandReplaceText) {
+#endif
     event.mString.emplace(aString);
     event.mSelection.mReplaceSrcString = aReplaceSrcString;
     event.mSelection.mOffset = aOffset;
@@ -2610,7 +2622,11 @@ nsDOMWindowUtils::SendContentCommandEvent(const nsAString& aType,
         aAdditionalFlags & CONTENT_COMMAND_FLAG_PREVENT_SET_SELECTION
             ? PreventSetSelection::Yes
             : PreventSetSelection::No;
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_dwu8_paste_xfer(static_cast<uint32_t>(msg), static_cast<uint32_t>(eContentCommandPasteTransferable)) != 0u) {
+#else
   } else if (msg == eContentCommandPasteTransferable) {
+#endif
     event.mTransferable = aTransferable;
   }
 

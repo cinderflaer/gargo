@@ -208,11 +208,19 @@ nsresult NS_NewElement(
     Maybe<RefPtr<CustomElementRegistry>> aCustomElementRegistry) {
   RefPtr<mozilla::dom::NodeInfo> ni = aNodeInfo;
   int32_t ns = ni->NamespaceID();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_nsm8_is_xhtml(static_cast<uint32_t>(ns), static_cast<uint32_t>(kNameSpaceID_XHTML)) != 0u) {
+#else
   if (ns == kNameSpaceID_XHTML) {
+#endif
     return NS_NewHTMLElement(aResult, ni.forget(), aFromParser, aIsAtom,
                              aDefinition, std::move(aCustomElementRegistry));
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_nsm8_is_xul(static_cast<uint32_t>(ns), static_cast<uint32_t>(kNameSpaceID_XUL)) != 0u) {
+#else
   if (ns == kNameSpaceID_XUL) {
+#endif
     return NS_NewXULElement(aResult, ni.forget(), aFromParser, aIsAtom,
                             aDefinition, std::move(aCustomElementRegistry));
   }
@@ -230,9 +238,17 @@ nsresult NS_NewElement(
   }
 
   nsresult rv;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_nsm8_is_mathml(static_cast<uint32_t>(ns), static_cast<uint32_t>(kNameSpaceID_MathML)) != 0u) {
+#else
   if (ns == kNameSpaceID_MathML) {
+#endif
     rv = NS_NewMathMLElement(aResult, ni.forget());
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_nsm8_is_svg(static_cast<uint32_t>(ns), static_cast<uint32_t>(kNameSpaceID_SVG)) != 0u) {
+#else
   } else if (ns == kNameSpaceID_SVG) {
+#endif
     rv = NS_NewSVGElement(aResult, ni.forget(), aFromParser);
   } else {
     rv = NS_NewXMLElement(aResult, ni.forget());
