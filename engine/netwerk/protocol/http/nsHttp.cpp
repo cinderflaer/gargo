@@ -1398,6 +1398,18 @@ void DisallowHTTPSRR(uint32_t& aCaps) {
 
 // Convert HttpVersion enum to Telemetry label string
 nsLiteralCString HttpVersionToTelemetryLabel(HttpVersion version) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_http_version_telemetry_kind(static_cast<uint32_t>(version))) {
+    case 1:
+      return "http_1"_ns;
+    case 2:
+      return "http_2"_ns;
+    case 3:
+      return "http_3"_ns;
+    default:
+      return "unknown"_ns;
+  }
+#else
   switch (version) {
     case HttpVersion::v0_9:
     case HttpVersion::v1_0:
@@ -1411,6 +1423,7 @@ nsLiteralCString HttpVersionToTelemetryLabel(HttpVersion version) {
       break;
   }
   return "unknown"_ns;
+#endif
 }
 
 nsIHttpChannelInternal::ProxyDNSStrategy GetProxyDNSStrategyHelper(

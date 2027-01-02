@@ -307,10 +307,14 @@ static int64_t ExpireTimeFromMaxAge(uint64_t maxAge) {
 }
 
 inline uint64_t AbsoluteDifference(int64_t a, int64_t b) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_sec_abs_diff_i64(a, b);
+#else
   if (a <= b) {
     return b - a;
   }
   return a - b;
+#endif
 }
 
 const uint64_t sOneDayInMilliseconds = 24 * 60 * 60 * 1000;

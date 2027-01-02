@@ -103,6 +103,27 @@ bool nsTStringRepr<T>::Equals(const char_type* aData,
 
 template <typename T>
 bool nsTStringRepr<T>::EqualsASCII(const char* aData, size_type aLen) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    int32_t fbRc = -1;
+    if constexpr (std::is_same_v<T, char>) {
+      fbRc = fb_str_equals_ascii_u8(
+          reinterpret_cast<const uint8_t*>(this->mData),
+          static_cast<uint64_t>(this->mLength),
+          reinterpret_cast<const uint8_t*>(aData),
+          static_cast<uint64_t>(aLen));
+    } else if constexpr (std::is_same_v<T, char16_t>) {
+      fbRc = fb_str_equals_ascii_u16(
+          reinterpret_cast<const uint16_t*>(this->mData),
+          static_cast<uint64_t>(this->mLength),
+          reinterpret_cast<const uint8_t*>(aData),
+          static_cast<uint64_t>(aLen));
+    }
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   return this->mLength == aLen &&
          char_traits::compareASCII(this->mData, aData, aLen) == 0;
 }

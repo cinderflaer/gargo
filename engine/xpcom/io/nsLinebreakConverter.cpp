@@ -195,6 +195,25 @@ static T* ConvertBreaks(const T* aInSrc, int32_t& aIoLen, const char* aSrcBreak,
 template <class T>
 static void ConvertBreaksInSitu(T* aInSrc, int32_t aInLen, char aSrcBreak,
                                 char aDestBreak) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aInSrc && aInLen >= 0) {
+    if constexpr (std::is_same_v<T, char>) {
+      if (fb_str_convert_breaks_inplace_u8(
+              reinterpret_cast<uint8_t*>(aInSrc), static_cast<uint64_t>(aInLen),
+              static_cast<uint8_t>(aSrcBreak),
+              static_cast<uint8_t>(aDestBreak)) == 0) {
+        return;
+      }
+    } else if constexpr (std::is_same_v<T, char16_t>) {
+      if (fb_str_convert_breaks_inplace_u16(
+              reinterpret_cast<uint16_t*>(aInSrc),
+              static_cast<uint64_t>(aInLen), static_cast<uint8_t>(aSrcBreak),
+              static_cast<uint8_t>(aDestBreak)) == 0) {
+        return;
+      }
+    }
+  }
+#endif
   T* src = aInSrc;
   T* srcEnd = aInSrc + aInLen;
 
@@ -222,6 +241,51 @@ static T* ConvertUnknownBreaks(const T* aInSrc, int32_t& aIoLen,
 
   int32_t destBreakLen = strlen(aDestBreak);
   int32_t finalLen = 0;
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aInSrc && aIoLen >= 0 && destBreakLen <= 2) {
+    uint64_t fbFinal = 0;
+    int32_t fbLenRc = -1;
+    if constexpr (std::is_same_v<T, char>) {
+      fbLenRc = fb_str_convert_breaks_len_u8(
+          reinterpret_cast<const uint8_t*>(aInSrc),
+          static_cast<uint64_t>(aIoLen), static_cast<uint64_t>(destBreakLen),
+          &fbFinal);
+    } else if constexpr (std::is_same_v<T, char16_t>) {
+      fbLenRc = fb_str_convert_breaks_len_u16(
+          reinterpret_cast<const uint16_t*>(aInSrc),
+          static_cast<uint64_t>(aIoLen), static_cast<uint64_t>(destBreakLen),
+          &fbFinal);
+    }
+    if (fbLenRc == 0 && fbFinal <= static_cast<uint64_t>(INT32_MAX)) {
+      finalLen = static_cast<int32_t>(fbFinal);
+      T* fbOut = (T*)malloc(sizeof(T) * finalLen);
+      if (!fbOut) {
+        return nullptr;
+      }
+      uint64_t fbWritten = 0;
+      const uint8_t d0 = static_cast<uint8_t>(aDestBreak[0]);
+      const uint8_t d1 = destBreakLen == 2 ? static_cast<uint8_t>(aDestBreak[1]) : 0;
+      int32_t fbWriteRc = -1;
+      if constexpr (std::is_same_v<T, char>) {
+        fbWriteRc = fb_str_convert_unknown_breaks_u8(
+            reinterpret_cast<const uint8_t*>(aInSrc),
+            static_cast<uint64_t>(aIoLen), reinterpret_cast<uint8_t*>(fbOut),
+            static_cast<uint64_t>(finalLen), d0, d1, &fbWritten);
+      } else if constexpr (std::is_same_v<T, char16_t>) {
+        fbWriteRc = fb_str_convert_unknown_breaks_u16(
+            reinterpret_cast<const uint16_t*>(aInSrc),
+            static_cast<uint64_t>(aIoLen), reinterpret_cast<uint16_t*>(fbOut),
+            static_cast<uint64_t>(finalLen), d0, d1, &fbWritten);
+      }
+      if (fbWriteRc == 0 && fbWritten == fbFinal) {
+        aIoLen = finalLen;
+        return fbOut;
+      }
+      free(fbOut);
+    }
+  }
+#endif
 
   while (src < srcEnd) {
     if (*src == nsCRT::CR) {

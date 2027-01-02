@@ -10953,6 +10953,67 @@ int32_t fb_str_equals_u16(
     const uint16_t *b_ptr,
     uint64_t b_len);
 
+int32_t fb_str_equals_ascii_u8(
+    const uint8_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *b_ptr,
+    uint64_t b_len);
+
+int32_t fb_str_equals_ascii_u16(
+    const uint16_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *b_ptr,
+    uint64_t b_len);
+
+int32_t fb_str_convert_breaks_len_u8(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t dest_break_len,
+    uint64_t *out_len);
+
+int32_t fb_str_convert_breaks_len_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len,
+    uint64_t dest_break_len,
+    uint64_t *out_len);
+
+int32_t fb_str_convert_breaks_inplace_u8(
+    uint8_t *buf_ptr,
+    uint64_t len,
+    uint8_t src_ch,
+    uint8_t dst_ch);
+
+int32_t fb_str_convert_breaks_inplace_u16(
+    uint16_t *buf_ptr,
+    uint64_t len,
+    uint8_t src_ch,
+    uint8_t dst_ch);
+
+int32_t fb_str_convert_unknown_breaks_u8(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint8_t d0,
+    uint8_t d1,
+    uint64_t *out_len);
+
+int32_t fb_str_convert_unknown_breaks_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len,
+    uint16_t *dst_ptr,
+    uint64_t dst_cap,
+    uint8_t d0,
+    uint8_t d1,
+    uint64_t *out_len);
+
+int32_t fb_http_version_telemetry_kind(
+    uint32_t version_code);
+
+uint64_t fb_sec_abs_diff_i64(
+    int64_t a,
+    int64_t b);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
