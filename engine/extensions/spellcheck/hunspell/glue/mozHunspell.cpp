@@ -178,7 +178,11 @@ mozHunspell::SetDictionaries(const nsTArray<nsCString>& aDictionaries) {
     NS_ENSURE_SUCCESS(rv, rv);
 
     if (auto entry = mHunspells.Lookup(dictionary)) {
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_hun2_affix_match(entry.Data().mAffixFileName == affFileName ? 1 : 0) != 0) {
+      #else
       if (entry.Data().mAffixFileName == affFileName) {
+      #endif
         entry.Data().mEnabled = true;
         continue;
       }
@@ -518,7 +522,11 @@ mozHunspell::Check(const nsAString& aWord, bool* aResult) {
     }
   }
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_hun2_no_res_with_dict(*aResult ? 1 : 0, mPersonalDictionary ? 1 : 0) != 0) {
+  #else
   if (!*aResult && mPersonalDictionary) {
+  #endif
     return mPersonalDictionary->Check(aWord, aResult);
   }
 

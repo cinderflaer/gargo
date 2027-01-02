@@ -589,7 +589,11 @@ EHTable::EHTable(const void* aELF, size_t aSize, const std::string& aName)
     if (phdr.p_type == PT_ARM_EXIDX) {
     #endif
       exidxHdr = &phdr;
+    #ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_mod_ehab3_phdr_is_load(static_cast<uint32_t>(phdr.p_type), static_cast<uint32_t>(PT_LOAD)) != 0) {
+    #else
     } else if (phdr.p_type == PT_LOAD) {
+    #endif
       #ifdef MOZ_FIREBLOOD_GECKO
       if (fb_mod_ehab2_phdr_offset_zero(static_cast<uint64_t>(phdr.p_offset)) != 0) {
       #else

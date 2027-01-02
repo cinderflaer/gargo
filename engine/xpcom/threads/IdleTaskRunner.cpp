@@ -137,7 +137,11 @@ void IdleTaskRunner::Run() {
     // idle dispatch, since that could lead to a loop until the idle
     // period ends.
     allowIdleDispatch = didRun;
+  #ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_mod_itr2_now_ge_dl((now >= mDeadline) ? 1 : 0) != 0) {
+  #else
   } else if (now >= mDeadline) {
+  #endif
     allowIdleDispatch = true;
   }
 

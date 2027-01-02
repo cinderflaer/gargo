@@ -70,7 +70,11 @@ MozExternalRefCountType nsJAR::Release(void) {
 
   count = --mRefCnt;  // don't access any member variable after this line
   NS_LOG_RELEASE(this, count, "nsJAR");
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jar2_count_zero(static_cast<uint64_t>(count)) != 0) {
+  #else
   if (0 == count) {
+  #endif
     mRefCnt = 1; /* stabilize */
     /* enable this to find non-threadsafe destructors: */
     /* NS_ASSERT_OWNINGTHREAD(nsJAR); */
@@ -811,7 +815,11 @@ nsresult nsZipReaderCache::ReleaseZip(nsJAR* zip) {
 
   bool found = false;
   for (const auto& current : mZips.Values()) {
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_jar2_zip_is_cur(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(zip)), static_cast<uint64_t>(reinterpret_cast<uintptr_t>(current))) != 0) {
+    #else
     if (zip == current) {
+    #endif
       found = true;
       break;
     }

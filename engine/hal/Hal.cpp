@@ -151,7 +151,11 @@ class ObserversManager {
   void AddObserver(Observer<InfoType>* aObserver) {
     mObservers.AddObserver(aObserver);
 
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_hal2_obs_is_one(static_cast<uint64_t>(mObservers.Length())) != 0) {
+    #else
     if (mObservers.Length() == 1) {
+    #endif
       EnableNotifications();
     }
   }
@@ -162,7 +166,11 @@ class ObserversManager {
       return;
     }
 
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_hal2_obs_is_zero(static_cast<uint64_t>(mObservers.Length())) != 0) {
+    #else
     if (mObservers.Length() == 0) {
+    #endif
       DisableNotifications();
       OnNotificationsDisabled();
     }

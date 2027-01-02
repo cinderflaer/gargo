@@ -692,13 +692,21 @@ uint64_t TimerThread::FireDueTimers(TimeDuration aAllowedEarlyFiring) {
     Entry& frontEntry = mTimers[0];
     MOZ_ASSERT(frontEntry.IsTimerInThreadAndUnchanged());
 
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_tmrt_early_lt_front_a((lastNow + aAllowedEarlyFiring < frontEntry.mTimeout) ? 1 : 0) != 0) {
+    #else
     if (lastNow + aAllowedEarlyFiring < frontEntry.mTimeout) {
+    #endif
       // This timer is not ready to execute yet, and we need to preserve the
       // order of timers, so we might have to stop here. First let's
       // re-evaluate 'now' though, because some time might have passed since
       // we last got it.
       lastNow = TimeStamp::Now();
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_tmrt_early_lt_front_b((lastNow + aAllowedEarlyFiring < frontEntry.mTimeout) ? 1 : 0) != 0) {
+      #else
       if (lastNow + aAllowedEarlyFiring < frontEntry.mTimeout) {
+      #endif
         break;
       }
     }

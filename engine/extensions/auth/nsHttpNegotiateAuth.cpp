@@ -535,10 +535,18 @@ class GetNextTokenRunnable final : public mozilla::Runnable,
     // cannot be used on multiple threads (one example is nsAuthSSPI.)
     // This ensures state objects will be destroyed on the main thread
     // when not changed by GenerateCredentials.
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_nego2_sess_ne(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(mSessionState)), static_cast<uint64_t>(reinterpret_cast<uintptr_t>(sessionState))) != 0) {
+    #else
     if (mSessionState != sessionState) {
+    #endif
       mSessionState = sessionState;
     }
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_nego2_cont_ne(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(mContinuationState)), static_cast<uint64_t>(reinterpret_cast<uintptr_t>(continuationState))) != 0) {
+    #else
     if (mContinuationState != continuationState) {
+    #endif
       mContinuationState = continuationState;
     }
     return rv;

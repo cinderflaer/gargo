@@ -454,7 +454,11 @@ nsresult AsyncExecuteStatements::notifyErrorOnCallingThread(
   // mCallback, we still have a valid/strong reference that won't be freed until
   // we exit.
   nsCOMPtr<mozIStorageStatementCallback> callback = mCallback;
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sase_notify_and_cb_a(shouldNotify() ? (callback ? 2 : 1) : 0) != 0) {
+  #else
   if (shouldNotify() && callback) {
+  #endif
     (void)callback->HandleError(aError);
   }
   return NS_OK;
@@ -489,7 +493,11 @@ nsresult AsyncExecuteStatements::notifyResultsOnCallingThread(
   // mCallback, we still have a valid/strong reference that won't be freed until
   // we exit.
   nsCOMPtr<mozIStorageStatementCallback> callback = mCallback;
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sase_notify_and_cb_b(shouldNotify() ? (callback ? 2 : 1) : 0) != 0) {
+  #else
   if (shouldNotify() && callback) {
+  #endif
     (void)callback->HandleResult(aResultSet);
   }
   return NS_OK;

@@ -265,7 +265,11 @@ bool ContentPrincipal::SubsumesInternal(
 
     // If either has .domain set, we have equality i.f.f. the domains match.
     // Otherwise, we fall through to the non-document-domain-considering case.
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_cpri_either_domain(thisDomain ? 1 : 0, otherDomain ? 1 : 0) != 0) {
+    #else
     if (thisDomain || otherDomain) {
+    #endif
       bool isMatch =
           nsScriptSecurityManager::SecurityCompareURIs(thisDomain, otherDomain);
 #ifdef DEBUG
@@ -523,7 +527,11 @@ ContentPrincipal::GetSiteOriginNoSuffix(nsACString& aSiteOrigin) {
   }
 
   // Replace the host in aSiteOrigin with baseDomain.
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_cpri_base_ne_host(baseDomain != host ? 1 : 0) != 0) {
+  #else
   if (baseDomain != host) {
+  #endif
     aSiteOrigin.Replace(hostStart, aSiteOrigin.Length() - hostStart,
                         baseDomain);
   }

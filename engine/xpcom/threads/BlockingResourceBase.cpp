@@ -170,7 +170,11 @@ BlockingResourceBase::BlockingResourceBase(
   MOZ_ASSERT(mName, "Name must be nonnull");
   // PR_CallOnce guaranatees that InitStatics is called in a
   // thread-safe way
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_brb_callonce_fail(static_cast<int32_t>(PR_CallOnce(&sCallOnce, InitStatics)), static_cast<int32_t>(PR_SUCCESS)) != 0) {
+  #else
   if (PR_SUCCESS != PR_CallOnce(&sCallOnce, InitStatics)) {
+  #endif
     MOZ_CRASH("can't initialize blocking resource static members");
   }
 

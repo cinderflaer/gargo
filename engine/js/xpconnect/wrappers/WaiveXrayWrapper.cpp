@@ -38,14 +38,22 @@ bool WaiveXrayWrapper::getOwnPropertyDescriptor(
       return false;
     }
   }
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wxw_has_getter_ptr(desc_.hasGetter() ? (desc_.getter() ? 2 : 1) : 0) != 0) {
+  #else
   if (desc_.hasGetter() && desc_.getter()) {
+  #endif
     RootedValue v(cx, JS::ObjectValue(*desc_.getter()));
     if (!WrapperFactory::WaiveXrayAndWrap(cx, &v)) {
       return false;
     }
     desc_.setGetter(&v.toObject());
   }
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wxw_has_setter_ptr(desc_.hasSetter() ? (desc_.setter() ? 2 : 1) : 0) != 0) {
+  #else
   if (desc_.hasSetter() && desc_.setter()) {
+  #endif
     RootedValue v(cx, JS::ObjectValue(*desc_.setter()));
     if (!WrapperFactory::WaiveXrayAndWrap(cx, &v)) {
       return false;

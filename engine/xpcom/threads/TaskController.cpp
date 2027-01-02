@@ -1496,7 +1496,11 @@ bool TaskController::DoExecuteNextTaskOnlyMainThreadInternal(
         MutexAutoUnlock unlock(mGraphMutex);
         if (manager) {
           manager->WillRunTask();
+          #ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_mod_tct_mgr_ne_idle(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(manager)), static_cast<uint64_t>(reinterpret_cast<uintptr_t>(mIdleTaskManager.get()))) != 0) {
+          #else
           if (manager != mIdleTaskManager) {
+          #endif
             // Notify the idle period state that we're running a non-idle task.
             // This needs to happen while our mutex is not locked!
             mIdleTaskManager->State().FlagNotIdle();

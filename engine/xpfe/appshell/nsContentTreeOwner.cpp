@@ -454,7 +454,11 @@ nsContentTreeOwner::Blur() {
     if (!appWindow) appWindow = nextAppWindow;
 
     // look for us
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_cto_next_is_appwin(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(nextAppWindow.get())), static_cast<uint64_t>(reinterpret_cast<uintptr_t>(mAppWindow))) != 0) {
+    #else
     if (nextAppWindow == mAppWindow) {
+    #endif
       foundUs = true;
     }
 

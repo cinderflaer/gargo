@@ -327,7 +327,11 @@ nsresult TaskQueue::Runner::Run() {
   }
 
   // If mTasks is exhausted, check to see if new tasks have been dispatched.
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_tqu2_next_ge_len(static_cast<uint64_t>(mNextTask), static_cast<uint64_t>(mTasks.Length())) != 0) {
+  #else
   if (mNextTask >= mTasks.Length()) {
+  #endif
     MonitorAutoLock mon(mQueue->mQueueMonitor);
     MOZ_ASSERT(mQueue->mIsRunning);
 

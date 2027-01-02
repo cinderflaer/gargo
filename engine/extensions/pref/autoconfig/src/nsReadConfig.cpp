@@ -185,7 +185,11 @@ nsresult nsReadConfig::readConfigFile() {
 
   for (size_t index = 0, len = std::size(gBlockedConfigs); index < len;
        ++index) {
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_rcfg_blocked_match(lockFileName == gBlockedConfigs[index] ? 1 : 0) != 0) {
+    #else
     if (lockFileName == gBlockedConfigs[index]) {
+    #endif
       // This is NS_OK because we don't want to show an error to the user
       return rv;
     }
@@ -311,7 +315,11 @@ nsresult nsReadConfig::openAndEvaluateJSFile(const char* aFileName,
   rv = inStr->Read(buf, (uint32_t)fs, &amt);
   NS_ASSERTION((amt == fs), "failed to read the entire configuration file!!");
   if (NS_SUCCEEDED(rv)) {
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_rcfg_obscure_pos(static_cast<int32_t>(obscureValue)) != 0) {
+    #else
     if (obscureValue > 0) {
+    #endif
       // Unobscure file by subtracting some value from every char.
       for (uint32_t i = 0; i < amt; i++) buf[i] -= obscureValue;
     }

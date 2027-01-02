@@ -129,7 +129,11 @@ uint32_t mozHunspellCallbacks::GetFreshId() {
   for (uint64_t i = sCurrentFreshId; i < std::numeric_limits<uint32_t>::max();
        i++) {
     auto it = sFileMgrMap.find(i);
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_hrlb_it_is_end(it == sFileMgrMap.end() ? 1 : 0) != 0) {
+    #else
     if (it == sFileMgrMap.end()) {
+    #endif
       // set sCurrentFreshId to the next (possibly) available id
 #ifdef MOZ_FIREBLOOD_GECKO
       sCurrentFreshId = fb_mod_rlhost_next_id(i);
@@ -173,7 +177,11 @@ tainted_hunspell<bool> mozHunspellCallbacks::GetLine(
 #endif
     tainted_hunspell<char*> t_line = aSandbox.malloc_in_sandbox<char>(size);
 
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_hrlb_tline_null(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(t_line))) != 0) {
+    #else
     if (t_line == nullptr) {
+    #endif
       // If malloc fails, we should go to "graceful" failure path
       ok = false;
     } else {
@@ -202,7 +210,11 @@ void mozHunspellCallbacks::DestructFilemgr(rlbox_sandbox_hunspell& /*aSandbox*/,
   uint32_t aFd = t_aFd.copy_and_verify([](uint32_t aFd) { return aFd; });
 
   auto iter = sFileMgrMap.find(aFd);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_hrlb_iter_not_end(iter != sFileMgrMap.end() ? 1 : 0) != 0) {
+  #else
   if (iter != sFileMgrMap.end()) {
+  #endif
     sFileMgrMap.erase(iter);
   }
 }

@@ -723,7 +723,11 @@ already_AddRefed<XPCNativeSet> XPCNativeSet::NewInstance(
   uint16_t slots = array.Length() + 1;
 
   for (auto key = array.begin(); key != array.end(); key++) {
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wni4_key_eq_isup(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(*key)), static_cast<uint64_t>(reinterpret_cast<uintptr_t>(isup))) != 0) {
+    #else
     if (*key == isup) {
+    #endif
       slots--;
     }
   }
@@ -748,7 +752,11 @@ already_AddRefed<XPCNativeSet> XPCNativeSet::NewInstance(
 
   for (auto key = array.begin(); key != array.end(); key++) {
     RefPtr<XPCNativeInterface> cur = std::move(*key);
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wni4_isup_eq_cur(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(isup)), static_cast<uint64_t>(reinterpret_cast<uintptr_t>(cur))) != 0) {
+    #else
     if (isup == cur) {
+    #endif
       continue;
     }
     *(outp++) = cur.forget().take();

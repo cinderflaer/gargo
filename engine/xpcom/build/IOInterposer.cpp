@@ -540,7 +540,11 @@ bool IOInterposer::IsObservedOperation(IOInterposeObserver::Operation aOp) {
 void IOInterposer::Register(IOInterposeObserver::Operation aOp,
                             IOInterposeObserver* aStaticObserver) {
   MOZ_ASSERT(aStaticObserver);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ioi2_no_src_or_obs(sSourceList ? 1 : 0, aStaticObserver ? 1 : 0) != 0) {
+  #else
   if (!sSourceList || !aStaticObserver) {
+  #endif
     return;
   }
 

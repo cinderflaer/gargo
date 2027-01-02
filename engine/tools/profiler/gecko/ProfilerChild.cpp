@@ -440,7 +440,11 @@ void ProfilerChild::GatherProfileThreadFunction(
                                   shmemSuccess = false;
                                   return nullptr;
                                 });
+                    #ifdef MOZ_FIREBLOOD_GECKO
+                    if (fb_mod_pchi_shmem_or_copy_fail(shmemSuccess ? 1 : 0, copySuccess ? 1 : 0) != 0) {
+                    #else
                     if (!shmemSuccess || !copySuccess) {
+                    #endif
                       profileHandle = MakeNullTerminatedHandle(nsPrintfCString(
                           (!shmemSuccess)
                               ? "*Could not create shmem for profile from pid "

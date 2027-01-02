@@ -150,7 +150,11 @@ class ZipArchiveLogger {
     StaticMutexAutoLock lock(sLock);
 
     MOZ_ASSERT(mRefCnt > 0);
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_za5_last_ref_and_fd((0 == --mRefCnt) ? (mFd ? 2 : 1) : 0) != 0) {
+    #else
     if ((0 == --mRefCnt) && mFd) {
+    #endif
       PR_Close(mFd);
       mFd = nullptr;
     }
@@ -530,7 +534,11 @@ nsZipItem* nsZipArchive::GetItem(const nsACString& aEntryName) {
 #endif
         // Successful GetItem() is a good indicator that the file is about to be
         // read
+        #ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_za5_log_and_uri(mUseZipLog ? 1 : 0, static_cast<uint64_t>(mURI.Length())) != 0) {
+        #else
         if (mUseZipLog && mURI.Length()) {
+        #endif
           zipLog.Write(mURI, PromiseFlatCString(aEntryName).get());
         }
         return item;  //-- found it

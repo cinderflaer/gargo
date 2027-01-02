@@ -844,7 +844,11 @@ nsAppShellService::UnregisterTopLevelWindow(nsIAppWindow* aWindow) {
 
   NS_ENSURE_ARG_POINTER(aWindow);
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ass_is_hidden_win(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(aWindow)), static_cast<uint64_t>(reinterpret_cast<uintptr_t>(mHiddenWindow.get()))) != 0) {
+  #else
   if (aWindow == mHiddenWindow) {
+  #endif
     // CreateHiddenWindow() does not register the window, so we're done.
     return NS_OK;
   }

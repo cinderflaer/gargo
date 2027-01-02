@@ -164,7 +164,11 @@ TimeStamp IdlePeriodState::GetIdleToken(
 
   if (mIdleToken) {
     TimeStamp now = TimeStamp::Now();
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ips2_tok_lt_now((mIdleToken < now) ? 1 : 0) != 0) {
+    #else
     if (mIdleToken < now) {
+    #endif
       ClearIdleToken();
       return mIdleToken;
     }

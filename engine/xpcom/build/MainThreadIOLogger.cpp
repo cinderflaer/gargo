@@ -188,7 +188,11 @@ void MainThreadIOLoggerImpl::IOThreadFunc() {
 }
 
 void MainThreadIOLoggerImpl::Observe(Observation& aObservation) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_mtio_no_file_or_not_main(mFileName ? (IsMainThread() ? 2 : 1) : 0) != 0) {
+  #else
   if (!mFileName || !IsMainThread()) {
+  #endif
     return;
   }
   mozilla::IOInterposer::MonitorAutoLock lock(mMonitor);

@@ -105,7 +105,11 @@ void read_procmaps(lul::LUL* aLUL) {
     void* image = nullptr;
     size_t size = 0;
     bool ok = mapper.Map(&image, &size, nativePath, fileOffset);
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_plul_ok_img_pos(ok ? 1 : 0, image ? 1 : 0, static_cast<uint64_t>(size)) != 0) {
+    #else
     if (ok && image && size > 0) {
+    #endif
       aLUL->NotifyAfterMap(lib.GetStart(), lib.GetEnd() - lib.GetStart(),
                            nativePath.c_str(), image);
     } else if (!ok && (lib.GetDebugName().empty() || isApkEmbedded)) {

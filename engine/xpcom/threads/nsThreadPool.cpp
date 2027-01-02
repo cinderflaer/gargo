@@ -388,7 +388,11 @@ nsThreadPool::Run() {
             idleEntry.mIdleSince = now;
             wasIdle = true;
             mMRUIdleThreads.insertFront(&idleEntry);
+          #ifdef MOZ_FIREBLOOD_GECKO
+          } else if (fb_mod_thpl_idle_lt_timeout(((now - idleEntry.mIdleSince) < currentTimeout) ? 1 : 0) != 0) {
+          #else
           } else if ((now - idleEntry.mIdleSince) < currentTimeout) {
+          #endif
             // Continue to stay idle without touching mIdleSince.
             if (!idleEntry.isInList()) {
               mMRUIdleThreads.insertFront(&idleEntry);
@@ -774,7 +778,11 @@ nsThreadPool::SetIdleThreadMaximumTimeout(uint32_t aValue) {
   MOZ_ASSERT(mIdleThreadGraceTimeout <= mIdleThreadMaxTimeout);
 
   // Do we need to notify any idle threads that their sleep time has shortened?
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_thpl_max_lt_old((mIdleThreadMaxTimeout < oldTimeout) ? 1 : 0) != 0) {
+  #else
   if (mIdleThreadMaxTimeout < oldTimeout) {
+  #endif
     NotifyChangeToAllIdleThreads();
   }
   return NS_OK;

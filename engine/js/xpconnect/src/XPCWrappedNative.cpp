@@ -1473,7 +1473,11 @@ bool CallMethodHelper::GatherAndConvertResults() {
     if (&paramInfo == mMethodInfo->GetRetval()) {
 #endif
       mCallContext.SetRetVal(v);
+    #ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_mod_wn4_idx_lt_argc(static_cast<uint64_t>(i), static_cast<uint64_t>(mArgc)) != 0) {
+    #else
     } else if (i < mArgc) {
+    #endif
       // we actually assured this before doing the invoke
       MOZ_ASSERT(mArgv[i].isObject(), "out var is not object");
       RootedObject obj(mCallContext, &mArgv[i].toObject());
@@ -1598,7 +1602,11 @@ bool CallMethodHelper::InitializeDispatchParams() {
       // Fill in the JSContext argument
       dp.type = nsXPTType::T_VOID;
       dp.val.p = mCallContext;
+    #ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_mod_wn4_idx_eq_opt(static_cast<uint64_t>(i), static_cast<uint64_t>(mOptArgcIndex)) != 0) {
+    #else
     } else if (i == mOptArgcIndex) {
+    #endif
       // Fill in the optional_argc argument
       dp.type = nsXPTType::T_U8;
       dp.val.u8 = std::min<uint32_t>(mArgc, paramCount) - requiredArgs;

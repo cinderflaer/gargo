@@ -201,7 +201,11 @@ RefPtr<mozilla::SuggestionsPromise> mozSpellChecker::Suggest(
     if (NS_FAILED(rv)) {
       return mozilla::SuggestionsPromise::CreateAndReject(rv, __func__);
     }
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_spck_over_max_cnt(static_cast<uint64_t>(suggestions.Length()), static_cast<uint64_t>(aMaxCount)) != 0) {
+    #else
     if (suggestions.Length() > aMaxCount) {
+    #endif
       suggestions.TruncateLength(aMaxCount);
     }
   }
@@ -260,7 +264,11 @@ nsresult mozSpellChecker::Replace(const nsAString& aOldWord,
       if (aOldWord.Equals(Substring(str, begin, end - begin))) {
         // if we are before the current selection point but in the same
         // block move the selection point forwards
+        #ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_spck_same_blk_before(currentBlock == startBlock ? 1 : 0, static_cast<uint64_t>(begin), static_cast<uint64_t>(selOffset)) != 0) {
+        #else
         if (currentBlock == startBlock && begin < selOffset) {
+        #endif
 #ifdef MOZ_FIREBLOOD_GECKO
           selOffset =
               fb_mod_spell_adjust_sel(selOffset, begin, wordLengthDifference);

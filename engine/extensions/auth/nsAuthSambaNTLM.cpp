@@ -32,7 +32,11 @@ void nsAuthSambaNTLM::Shutdown() {
   mFromChildFD = nullptr;
   mToChildFD = nullptr;
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_samb_pid_valid(static_cast<int64_t>(mChildPID)) != 0) {
+  #else
   if (mChildPID != -1) {
+  #endif
     // Kill and wait for the process to exit.
     kill(mChildPID, SIGKILL);
 
@@ -51,7 +55,11 @@ NS_IMPL_ISUPPORTS(nsAuthSambaNTLM, nsIAuthModule)
 [[nodiscard]] static bool CreatePipe(mozilla::UniqueFileHandle* aReadPipe,
                                      mozilla::UniqueFileHandle* aWritePipe) {
   int fds[2];
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_samb_pipe_fail(static_cast<int32_t>(pipe(fds))) != 0) {
+  #else
   if (pipe(fds) == -1) {
+  #endif
     return false;
   }
 

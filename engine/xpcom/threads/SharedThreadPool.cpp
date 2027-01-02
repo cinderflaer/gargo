@@ -173,7 +173,11 @@ nsresult SharedThreadPool::EnsureThreadLimitIsAtLeast(uint32_t aThreadLimit) {
 
   rv = mPool->GetThreadLimit(&existingLimit);
   NS_ENSURE_SUCCESS(rv, rv);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_stp_limit_gt_exist(static_cast<uint32_t>(aThreadLimit), static_cast<uint32_t>(existingLimit)) != 0) {
+  #else
   if (aThreadLimit > existingLimit) {
+  #endif
     rv = mPool->SetThreadLimit(aThreadLimit);
     NS_ENSURE_SUCCESS(rv, rv);
   }

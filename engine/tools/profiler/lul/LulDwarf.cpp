@@ -938,7 +938,11 @@ bool CallFrameInfo::RuleMap::HandleTransitionTo(
         return false;
       }
       old_it.step();
+    #ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_mod_luld6_old_gt_new(static_cast<uint64_t>(old_pair.first), static_cast<uint64_t>(new_pair.first)) != 0) {
+    #else
     } else if (old_pair.first > new_pair.first) {
+    #endif
       // NEW_RULES has an entry for new_pair.first, but this RuleMap
       // doesn't. This shouldn't be possible: NEW_RULES is some prior
       // state, and there's no way to remove entries.

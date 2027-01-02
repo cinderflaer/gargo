@@ -83,7 +83,11 @@ class XPCOMThreadWrapper final : public AbstractThread,
 
     while (true) {
       uint32_t count = mUsageCount;
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_at2_cnt_zero(static_cast<uint64_t>(count)) != 0) {
+      #else
       if (count == 0) {
+      #endif
         // Unregistered.
         return NS_ERROR_FAILURE;
       }

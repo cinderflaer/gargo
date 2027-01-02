@@ -226,7 +226,11 @@ bool PermissionDelegateHandler::HasPermissionDelegated(
 
   const DelegateInfo* info =
       GetPermissionDelegateInfo(NS_ConvertUTF8toUTF16(aType));
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pdh_no_info_or_denied_a(info ? (HasPermissionsPolicyAllowed(info) ? 2 : 1) : 0) != 0) {
+  #else
   if (!info || !HasPermissionsPolicyAllowed(info)) {
+  #endif
     return false;
   }
 
@@ -256,7 +260,11 @@ nsresult PermissionDelegateHandler::GetPermission(const nsACString& aType,
 
   const DelegateInfo* info =
       GetPermissionDelegateInfo(NS_ConvertUTF8toUTF16(aType));
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pdh_no_info_or_denied_b(info ? (HasPermissionsPolicyAllowed(info) ? 2 : 1) : 0) != 0) {
+  #else
   if (!info || !HasPermissionsPolicyAllowed(info)) {
+  #endif
     *aPermission = nsIPermissionManager::DENY_ACTION;
     return NS_OK;
   }
