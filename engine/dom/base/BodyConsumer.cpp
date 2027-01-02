@@ -4,6 +4,10 @@
 
 #include "BodyConsumer.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/ScopeExit.h"
 #include "mozilla/TaskQueue.h"
 #include "mozilla/dom/BlobBinding.h"
@@ -471,7 +475,12 @@ void BodyConsumer::BeginConsumeBodyMainThread(ThreadSafeWorkerRef* aWorkerRef) {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_bcon_is_blob(static_cast<uint32_t>(mConsumeType),
+                          static_cast<uint32_t>(ConsumeType::Blob))) {
+#else
   if (mConsumeType == ConsumeType::Blob) {
+#endif
     nsresult rv;
 
     // If we're trying to consume a blob, and the request was for a blob URI,
@@ -515,7 +524,12 @@ void BodyConsumer::BeginConsumeBodyMainThread(ThreadSafeWorkerRef* aWorkerRef) {
       new ConsumeBodyDoneObserver(this, aWorkerRef);
 
   nsCOMPtr<nsIStreamListener> listener;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_bcon_is_blob(static_cast<uint32_t>(mConsumeType),
+                          static_cast<uint32_t>(ConsumeType::Blob))) {
+#else
   if (mConsumeType == ConsumeType::Blob) {
+#endif
     listener = new MutableBlobStreamListener(mBlobStorageType, mBodyMimeType, p,
                                              mMainThreadEventTarget);
   } else {
@@ -642,7 +656,13 @@ void BodyConsumer::ContinueConsumeBody(nsresult aStatus, uint32_t aResultLength,
     // Per
     // https://streams.spec.whatwg.org/#readablestreamdefaultreader-read-all-bytes
     // Decoding errors should reject with a TypeError
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_bcon_is_bad_encoding(
+            static_cast<uint32_t>(aStatus),
+            static_cast<uint32_t>(NS_ERROR_INVALID_CONTENT_ENCODING))) {
+#else
     if (aStatus == NS_ERROR_INVALID_CONTENT_ENCODING) {
+#endif
       localPromise->MaybeRejectWithTypeError<MSG_DOM_DECODING_FAILED>();
     } else if (aStatus == NS_ERROR_DOM_WRONG_TYPE_ERR) {
       localPromise->MaybeRejectWithTypeError<MSG_FETCH_BODY_WRONG_TYPE>();
@@ -709,7 +729,12 @@ void BodyConsumer::ContinueConsumeBody(nsresult aStatus, uint32_t aResultLength,
       nsString decoded;
       if (NS_SUCCEEDED(
               BodyUtil::ConsumeText(aResultLength, resultPtr.get(), decoded))) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_bcon_is_text(static_cast<uint32_t>(mConsumeType),
+                                static_cast<uint32_t>(ConsumeType::Text))) {
+#else
         if (mConsumeType == ConsumeType::Text) {
+#endif
           localPromise->MaybeResolve(decoded);
         } else {
           JS::Rooted<JS::Value> json(cx);

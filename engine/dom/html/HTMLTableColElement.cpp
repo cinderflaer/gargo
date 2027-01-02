@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/HTMLTableColElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/MappedDeclarationsBuilder.h"
 #include "mozilla/dom/HTMLTableColElementBinding.h"
 #include "nsAttrValueInlines.h"
@@ -60,7 +64,12 @@ void HTMLTableColElement::MapAttributesIntoRule(
   if (!aBuilder.PropertyIsSet(eCSSProperty__x_span)) {
     // span: int
     const nsAttrValue* value = aBuilder.GetAttr(nsGkAtoms::span);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (value && fb_dom_htcol_is_int_attr(static_cast<uint32_t>(value->Type()),
+                                          static_cast<uint32_t>(nsAttrValue::eInteger))) {
+#else
     if (value && value->Type() == nsAttrValue::eInteger) {
+#endif
       int32_t val = value->GetIntegerValue();
       // Note: Do NOT use this code for table cells!  The value "0"
       // means something special for colspan and rowspan, but for <col

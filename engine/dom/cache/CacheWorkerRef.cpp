@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/cache/CacheWorkerRef.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/dom/WorkerPrivate.h"
 #include "mozilla/dom/WorkerRef.h"
 #include "mozilla/dom/cache/ActorChild.h"
@@ -20,7 +24,12 @@ SafeRefPtr<CacheWorkerRef> CacheWorkerRef::Create(WorkerPrivate* aWorkerPrivate,
   auto workerRef =
       MakeSafeRefPtr<CacheWorkerRef>(aBehavior, ConstructorGuard{});
   auto notify = [workerRef = workerRef.clonePtr()] { workerRef->Notify(); };
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cwr_is_strong(static_cast<uint32_t>(aBehavior),
+                           static_cast<uint32_t>(eStrongWorkerRef))) {
+#else
   if (aBehavior == eStrongWorkerRef) {
+#endif
     workerRef->mStrongWorkerRef = StrongWorkerRef::Create(
         aWorkerPrivate, "CacheWorkerRef-Strong", std::move(notify));
   } else {
@@ -44,7 +53,12 @@ SafeRefPtr<CacheWorkerRef> CacheWorkerRef::PreferBehavior(
   }
 
   SafeRefPtr<CacheWorkerRef> orig = std::move(aCurrentRef);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cwr_same_behavior(static_cast<uint32_t>(orig->mBehavior),
+                               static_cast<uint32_t>(aBehavior))) {
+#else
   if (orig->mBehavior == aBehavior) {
+#endif
     return orig;
   }
 
@@ -67,7 +81,12 @@ void CacheWorkerRef::AddActor(ActorChild& aActor) {
   MOZ_ASSERT(!mActorList.Contains(&aActor));
 
   mActorList.AppendElement(WrapNotNullUnchecked(&aActor));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cwr_is_ipc(static_cast<uint32_t>(mBehavior),
+                        static_cast<uint32_t>(eIPCWorkerRef))) {
+#else
   if (mBehavior == eIPCWorkerRef) {
+#endif
     MOZ_ASSERT(mIPCWorkerRef);
     mIPCWorkerRef->SetActorCount(mActorList.Length());
   }
@@ -92,7 +111,12 @@ void CacheWorkerRef::RemoveActor(ActorChild& aActor) {
 
   MOZ_ASSERT(!mActorList.Contains(&aActor));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cwr_is_ipc(static_cast<uint32_t>(mBehavior),
+                        static_cast<uint32_t>(eIPCWorkerRef))) {
+#else
   if (mBehavior == eIPCWorkerRef) {
+#endif
     MOZ_ASSERT(mIPCWorkerRef);
     mIPCWorkerRef->SetActorCount(mActorList.Length());
   }

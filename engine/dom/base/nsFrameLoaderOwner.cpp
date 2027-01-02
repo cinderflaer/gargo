@@ -4,6 +4,10 @@
 
 #include "nsFrameLoaderOwner.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/AsyncEventDispatcher.h"
 #include "mozilla/EventStateManager.h"
 #include "mozilla/Logging.h"
@@ -156,7 +160,13 @@ void nsFrameLoaderOwner::ChangeRemotenessCommon(
       }
 
       if (mFrameLoader) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_flwo_is_preserve(
+                static_cast<uint32_t>(aContextType),
+                static_cast<uint32_t>(ChangeRemotenessContextType::PRESERVE))) {
+#else
         if (aContextType == ChangeRemotenessContextType::PRESERVE) {
+#endif
           mFrameLoader->SetWillChangeProcess();
         }
 
@@ -306,7 +316,12 @@ void nsFrameLoaderOwner::UpdateFocusAndMouseEnterStateAfterFrameLoaderChange(
   // If the element is focused, or the current mouse over target then
   // we need to update that state for the new BrowserParent too.
   if (RefPtr<nsFocusManager> fm = nsFocusManager::GetFocusManager()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_flwo_is_focused(reinterpret_cast<uintptr_t>(fm->GetFocusedElement()),
+                               reinterpret_cast<uintptr_t>(aOwner))) {
+#else
     if (fm->GetFocusedElement() == aOwner) {
+#endif
       fm->FixUpFocusAfterFrameLoaderChange(*aOwner);
     }
   }
@@ -460,11 +475,21 @@ void nsFrameLoaderOwner::DetachFrameLoader(nsFrameLoader* aFrameLoader) {
 
 void nsFrameLoaderOwner::FrameLoaderDestroying(nsFrameLoader* aFrameLoader,
                                                bool aDestroyBFCached) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_flwo_same_loader(reinterpret_cast<uintptr_t>(aFrameLoader),
+                              reinterpret_cast<uintptr_t>(mFrameLoader.get()))) {
+#else
   if (aFrameLoader == mFrameLoader) {
+#endif
     if (aDestroyBFCached) {
       while (!mFrameLoaderList.isEmpty()) {
         RefPtr<nsFrameLoader> loader = mFrameLoaderList.popFirst();
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_flwo_diff_loader(reinterpret_cast<uintptr_t>(loader.get()),
+                                    reinterpret_cast<uintptr_t>(mFrameLoader.get()))) {
+#else
         if (loader != mFrameLoader) {
+#endif
           loader->Destroy();
         }
       }

@@ -3,6 +3,10 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "WritableStreamDefaultControllerAbstract.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "js/Exception.h"
 #include "js/TypeDecls.h"
 #include "js/Value.h"
@@ -79,7 +83,13 @@ void WritableStreamDefaultController::Error(JSContext* aCx,
                                             ErrorResult& aRv) {
   // Step 1. Let state be this.[[stream]].[[state]].
   // Step 2. If state is not "writable", return.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wsdc_not_writable(
+          static_cast<uint32_t>(mStream->State()),
+          static_cast<uint32_t>(WritableStream::WriterState::Writable))) {
+#else
   if (mStream->State() != WritableStream::WriterState::Writable) {
+#endif
     return;
   }
   // Step 3. Perform ! WritableStreamDefaultControllerError(this, e).
@@ -364,7 +374,13 @@ MOZ_CAN_RUN_SCRIPT static void WritableStreamDefaultControllerProcessWrite(
 
             // Step 5.1. If stream.[[state]] is "writable", perform !
             // WritableStreamDefaultControllerClearAlgorithms(controller).
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_dom_wsdc_is_writable(
+                    static_cast<uint32_t>(stream->State()),
+                    static_cast<uint32_t>(WritableStream::WriterState::Writable))) {
+#else
             if (stream->State() == WritableStream::WriterState::Writable) {
+#endif
               aController->ClearAlgorithms();
             }
 
@@ -406,7 +422,13 @@ static void WritableStreamDefaultControllerAdvanceQueueIfNeeded(
              state != WritableStream::WriterState::Errored);
 
   // Step 6. If state is "erroring",
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wsdc_is_erroring(
+          static_cast<uint32_t>(state),
+          static_cast<uint32_t>(WritableStream::WriterState::Erroring))) {
+#else
   if (state == WritableStream::WriterState::Erroring) {
+#endif
     // Step 6.1. Perform ! WritableStreamFinishErroring(stream).
     stream->FinishErroring(aCx, aRv);
 

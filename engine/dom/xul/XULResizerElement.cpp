@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/XULResizerElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <memory>
 
 #include "mozilla/EventDispatcher.h"
@@ -120,7 +124,13 @@ Maybe<nsSize> XULResizerElement::GetCurrentSize() const {
 }
 
 nsresult XULResizerElement::PostHandleEvent(EventChainPostVisitor& aVisitor) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xres_is_consumed(
+          static_cast<uint32_t>(aVisitor.mEventStatus),
+          static_cast<uint32_t>(nsEventStatus_eConsumeNoDefault))) {
+#else
   if (aVisitor.mEventStatus == nsEventStatus_eConsumeNoDefault) {
+#endif
     return NS_OK;
   }
 
@@ -218,10 +228,20 @@ nsresult XULResizerElement::PostHandleEvent(EventChainPostVisitor& aVisitor) {
         // current size.
         if (auto currentSize = GetCurrentSize()) {
           auto newAuSize = CSSIntSize::ToAppUnits(newSize);
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_dom_xres_same_width(static_cast<int32_t>(newAuSize.width),
+                                     static_cast<int32_t>(currentSize->width))) {
+#else
           if (newAuSize.width == currentSize->width) {
+#endif
             direction.mHorizontal = 0;
           }
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_dom_xres_same_height(static_cast<int32_t>(newAuSize.height),
+                                      static_cast<int32_t>(currentSize->height))) {
+#else
           if (newAuSize.height == currentSize->height) {
+#endif
             direction.mVertical = 0;
           }
         }
@@ -259,7 +279,13 @@ nsresult XULResizerElement::PostHandleEvent(EventChainPostVisitor& aVisitor) {
     } break;
 
     case eMouseDoubleClick: {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_xres_is_primary_btn(
+              static_cast<int32_t>(event.AsMouseEvent()->mButton),
+              static_cast<int32_t>(MouseButton::ePrimary))) {
+#else
       if (event.AsMouseEvent()->mButton == MouseButton::ePrimary) {
+#endif
         if (nsIContent* contentToResize = GetContentToResize()) {
           RestoreOriginalSize(contentToResize);
         }

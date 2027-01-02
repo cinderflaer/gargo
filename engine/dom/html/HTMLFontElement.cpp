@@ -4,6 +4,10 @@
 
 #include "HTMLFontElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/MappedDeclarationsBuilder.h"
 #include "mozilla/dom/Document.h"
 #include "mozilla/dom/HTMLFontElementBinding.h"
@@ -62,7 +66,12 @@ void HTMLFontElement::MapAttributesIntoRule(
   // size: int
   if (!aBuilder.PropertyIsSet(eCSSProperty_font_size)) {
     const nsAttrValue* value = aBuilder.GetAttr(nsGkAtoms::size);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (value && fb_dom_hfont_is_int_attr(static_cast<uint32_t>(value->Type()),
+                                          static_cast<uint32_t>(nsAttrValue::eInteger))) {
+#else
     if (value && value->Type() == nsAttrValue::eInteger) {
+#endif
       aBuilder.SetKeywordValue(eCSSProperty_font_size,
                                value->GetIntegerValue());
     }
@@ -75,7 +84,13 @@ void HTMLFontElement::MapAttributesIntoRule(
       aBuilder.SetColorValue(eCSSProperty_color, color);
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hfont_is_quirks_mode(
+          static_cast<uint32_t>(aBuilder.Document().GetCompatibilityMode()),
+          static_cast<uint32_t>(eCompatibility_NavQuirks))) {
+#else
   if (aBuilder.Document().GetCompatibilityMode() == eCompatibility_NavQuirks) {
+#endif
     // Make <a><font color="red">text</font></a> give the text a red underline
     // in quirks mode.  The StyleTextDecorationLine_COLOR_OVERRIDE flag only
     // affects quirks mode rendering.

@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/HTMLSharedListElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/MappedDeclarationsBuilder.h"
 #include "mozilla/dom/HTMLDListElementBinding.h"
 #include "mozilla/dom/HTMLLIElement.h"
@@ -54,7 +58,12 @@ void HTMLSharedListElement::MapAttributesIntoRule(
     MappedDeclarationsBuilder& aBuilder) {
   if (!aBuilder.PropertyIsSet(eCSSProperty_list_style_type)) {
     const nsAttrValue* value = aBuilder.GetAttr(nsGkAtoms::type);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (value && fb_dom_hsl_is_enum_attr(static_cast<uint32_t>(value->Type()),
+                                         static_cast<uint32_t>(nsAttrValue::eEnum))) {
+#else
     if (value && value->Type() == nsAttrValue::eEnum) {
+#endif
       aBuilder.SetKeywordValue(eCSSProperty_list_style_type,
                                value->GetEnumValue());
     }

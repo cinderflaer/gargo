@@ -29820,6 +29820,48 @@ uint32_t fb_dom_htsec_is_int_attr(uint32_t ty, uint32_t int_ty);
 uint32_t fb_dom_htcell_same_ptr(uint64_t a, uint64_t b);
 uint32_t fb_dom_hobj_is_doc_type(uint32_t ty, uint32_t doc_ty);
 
+/* GARGO DOM Milestone Wave 54 (1,382 -> 1,422): */
+uint32_t fb_dom_smilv_diff_type(uint64_t a, uint64_t b);
+uint32_t fb_dom_cwr_is_strong(uint32_t b, uint32_t strong);
+uint32_t fb_dom_cwr_same_behavior(uint32_t a, uint32_t b);
+uint32_t fb_dom_cwr_is_ipc(uint32_t b, uint32_t ipc);
+uint32_t fb_dom_htcol_is_int_attr(uint32_t ty, uint32_t int_ty);
+uint32_t fb_dom_hfont_is_int_attr(uint32_t ty, uint32_t int_ty);
+uint32_t fb_dom_hfont_is_quirks_mode(uint32_t mode, uint32_t quirks);
+uint32_t fb_dom_hsl_is_enum_attr(uint32_t ty, uint32_t enum_ty);
+uint32_t fb_dom_swi_is_unknown_fetch(uint32_t hf, uint32_t unk);
+uint32_t fb_dom_swi_not_redundant(uint32_t st, uint32_t red);
+uint32_t fb_dom_swi_state_changed(uint32_t a, uint32_t b);
+uint32_t fb_dom_swi_is_redundant(uint32_t st, uint32_t red);
+uint32_t fb_dom_xres_is_consumed(uint32_t st, uint32_t cons);
+uint32_t fb_dom_xres_same_width(int32_t a, int32_t b);
+uint32_t fb_dom_xres_same_height(int32_t a, int32_t b);
+uint32_t fb_dom_xres_is_primary_btn(int32_t btn, int32_t prim);
+uint32_t fb_dom_ienc_is_bgra8(uint32_t fmt, uint32_t bgra);
+uint32_t fb_dom_ienc_is_randomize(uint32_t b, uint32_t rnd);
+uint32_t fb_dom_ienc_is_planar_ycbcr(uint32_t fmt, uint32_t py);
+uint32_t fb_dom_citer_is_npos(uint64_t idx, uint64_t npos);
+uint32_t fb_dom_citer_same_node(uint64_t a, uint64_t b);
+uint32_t fb_dom_citer_is_flat_tree_kids(uint32_t ph, uint32_t ftk);
+uint32_t fb_dom_citer_next_is_target(uint64_t next_p, uint64_t target_p);
+uint32_t fb_dom_wsdc_not_writable(uint32_t st, uint32_t wr);
+uint32_t fb_dom_wsdc_is_writable(uint32_t st, uint32_t wr);
+uint32_t fb_dom_wsdc_is_erroring(uint32_t st, uint32_t er);
+uint32_t fb_dom_rsdc_is_close(uint32_t op, uint32_t cls);
+uint32_t fb_dom_rsdc_is_errored(uint32_t st, uint32_t er);
+uint32_t fb_dom_rsdc_is_closed(uint32_t st, uint32_t cl);
+uint32_t fb_dom_rsdc_not_readable(uint32_t st, uint32_t rd);
+uint32_t fb_dom_bcon_is_blob(uint32_t ct, uint32_t bl);
+uint32_t fb_dom_bcon_is_bad_encoding(uint32_t st, uint32_t bad);
+uint32_t fb_dom_bcon_is_text(uint32_t ct, uint32_t txt);
+uint32_t fb_dom_crst_not_open(uint32_t st, uint32_t op);
+uint32_t fb_dom_crst_is_closed(uint32_t st, uint32_t cl);
+uint32_t fb_dom_flwo_is_preserve(uint32_t ct, uint32_t pres);
+uint32_t fb_dom_flwo_is_focused(uint64_t a, uint64_t b);
+uint32_t fb_dom_flwo_same_loader(uint64_t a, uint64_t b);
+uint32_t fb_dom_flwo_diff_loader(uint64_t a, uint64_t b);
+uint32_t fb_dom_hout_is_default_mode(uint32_t m, uint32_t def_m);
+
 /* GARGO Wave 21 (xpcom/base, xpcom/io, intl/locale): */
 uint8_t fb_xpcom_log_level_byte(int32_t level);
 uint8_t fb_xpcom_log_need_timestamp(uint8_t add_ts, int32_t rotate);

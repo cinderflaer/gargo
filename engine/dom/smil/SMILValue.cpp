@@ -4,6 +4,10 @@
 
 #include "SMILValue.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "nsDebug.h"
 
 namespace mozilla {
@@ -29,7 +33,12 @@ SMILValue::SMILValue(const SMILValue& aVal) : mType(SMILNullType::Singleton()) {
 const SMILValue& SMILValue::operator=(const SMILValue& aVal) {
   if (&aVal == this) return *this;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_smilv_diff_type(reinterpret_cast<uintptr_t>(mType),
+                             reinterpret_cast<uintptr_t>(aVal.mType))) {
+#else
   if (mType != aVal.mType) {
+#endif
     DestroyAndReinit(aVal.mType);
   }
 

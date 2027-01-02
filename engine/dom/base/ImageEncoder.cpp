@@ -4,6 +4,10 @@
 
 #include "ImageEncoder.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "YCbCrUtils.h"
 #include "gfxUtils.h"
 #include "mozilla/RefPtr.h"
@@ -38,7 +42,13 @@ class SurfaceHelper : public Runnable {
   NS_IMETHOD Run() override {
     RefPtr<gfx::SourceSurface> surface = mImage->GetAsSourceSurface();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_ienc_is_bgra8(
+            static_cast<uint32_t>(surface->GetFormat()),
+            static_cast<uint32_t>(gfx::SurfaceFormat::B8G8R8A8))) {
+#else
     if (surface->GetFormat() == gfx::SurfaceFormat::B8G8R8A8) {
+#endif
       mDataSourceSurface = surface->GetDataSurface();
     } else {
       mDataSourceSurface = gfxUtils::CopySurfaceToDataSourceSurfaceWithFormat(
@@ -388,7 +398,13 @@ nsresult ImageEncoder::ExtractDataInternal(
       return NS_ERROR_INVALID_ARG;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_ienc_is_randomize(
+            static_cast<uint32_t>(aExtractionBehavior),
+            static_cast<uint32_t>(CanvasUtils::ImageExtraction::Randomize))) {
+#else
     if (aExtractionBehavior == CanvasUtils::ImageExtraction::Randomize) {
+#endif
       UniquePtr<uint8_t[]> imageBuffer = gfx::SurfaceToPackedBGRA(data);
       if (!imageBuffer) {
         return NS_ERROR_OUT_OF_MEMORY;
@@ -418,7 +434,13 @@ nsresult ImageEncoder::ExtractDataInternal(
     // Other image formats could have problem to convert format off-main-thread.
     // So here it uses a help function GetBRGADataSourceSurfaceSync() to convert
     // format on main thread.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_ienc_is_planar_ycbcr(
+            static_cast<uint32_t>(aImage->GetFormat()),
+            static_cast<uint32_t>(ImageFormat::PLANAR_YCBCR))) {
+#else
     if (aImage->GetFormat() == ImageFormat::PLANAR_YCBCR) {
+#endif
       nsTArray<uint8_t> data;
       layers::PlanarYCbCrImage* ycbcrImage =
           static_cast<layers::PlanarYCbCrImage*>(aImage);

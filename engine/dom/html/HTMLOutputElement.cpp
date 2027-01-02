@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/HTMLOutputElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozAutoDocUpdate.h"
 #include "mozilla/dom/HTMLFormElement.h"
 #include "mozilla/dom/HTMLOutputElementBinding.h"
@@ -86,7 +90,12 @@ void HTMLOutputElement::SetValue(const nsAString& aValue, ErrorResult& aRv) {
 void HTMLOutputElement::SetDefaultValue(const nsAString& aDefaultValue,
                                         ErrorResult& aRv) {
   mDefaultValue = aDefaultValue;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hout_is_default_mode(static_cast<uint32_t>(mValueModeFlag),
+                                  static_cast<uint32_t>(eModeDefault))) {
+#else
   if (mValueModeFlag == eModeDefault) {
+#endif
     // We can't pass mDefaultValue, because it'll be truncated when
     // the element's descendants are changed.
     aRv = nsContentUtils::SetNodeTextContent(this, aDefaultValue, true);

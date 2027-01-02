@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/cache/ReadStream.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/SnappyUncompressInputStream.h"
 #include "mozilla/dom/cache/CacheStreamControlChild.h"
 #include "mozilla/dom/cache/CacheStreamControlParent.h"
@@ -195,7 +199,12 @@ void ReadStream::Inner::Serialize(CacheReadStream* aReadStreamOut,
   MOZ_ASSERT(mOwningEventTarget->IsOnCurrentThread());
   MOZ_DIAGNOSTIC_ASSERT(aReadStreamOut);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_crst_not_open(static_cast<uint32_t>(mState),
+                           static_cast<uint32_t>(Open))) {
+#else
   if (mState != Open) {
+#endif
     aRv.ThrowTypeError(
         "Response body is a cache file stream that has already been closed.");
     return;
@@ -350,7 +359,12 @@ ReadStream::Inner::~Inner() {
 
 void ReadStream::Inner::NoteClosed() {
   // Any thread
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_crst_is_closed(static_cast<uint32_t>(mState),
+                            static_cast<uint32_t>(Closed))) {
+#else
   if (mState == Closed) {
+#endif
     return;
   }
 
@@ -366,7 +380,12 @@ void ReadStream::Inner::NoteClosed() {
 
 void ReadStream::Inner::Forget() {
   // Any thread
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_crst_is_closed(static_cast<uint32_t>(mState),
+                            static_cast<uint32_t>(Closed))) {
+#else
   if (mState == Closed) {
+#endif
     return;
   }
 

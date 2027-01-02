@@ -3,6 +3,10 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "ReadableStreamAbstract.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "ReadableStreamDefaultControllerAbstract.h"
 #include "js/Exception.h"
 #include "js/TypeDecls.h"
@@ -123,7 +127,12 @@ bool ReadableStreamDefaultControllerCanCloseOrEnqueueAndThrow(
   ReadableStream::ReaderState state = aController->Stream()->State();
 
   nsCString prefix;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_rsdc_is_close(static_cast<uint32_t>(aCloseOrEnqueue),
+                           static_cast<uint32_t>(CloseOrEnqueue::Close))) {
+#else
   if (aCloseOrEnqueue == CloseOrEnqueue::Close) {
+#endif
     prefix = "Cannot close a stream that "_ns;
   } else {
     prefix = "Cannot enqueue into a stream that "_ns;
@@ -161,11 +170,23 @@ bool ReadableStreamDefaultControllerCanCloseOrEnqueueAndThrow(
 Nullable<double> ReadableStreamDefaultControllerGetDesiredSize(
     ReadableStreamDefaultController* aController) {
   ReadableStream::ReaderState state = aController->Stream()->State();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_rsdc_is_errored(
+          static_cast<uint32_t>(state),
+          static_cast<uint32_t>(ReadableStream::ReaderState::Errored))) {
+#else
   if (state == ReadableStream::ReaderState::Errored) {
+#endif
     return nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_rsdc_is_closed(
+          static_cast<uint32_t>(state),
+          static_cast<uint32_t>(ReadableStream::ReaderState::Closed))) {
+#else
   if (state == ReadableStream::ReaderState::Closed) {
+#endif
     return 0.0;
   }
 
@@ -414,7 +435,13 @@ void ReadableStreamDefaultControllerError(
   ReadableStream* stream = aController->Stream();
 
   // Step 2.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_rsdc_not_readable(
+          static_cast<uint32_t>(stream->State()),
+          static_cast<uint32_t>(ReadableStream::ReaderState::Readable))) {
+#else
   if (stream->State() != ReadableStream::ReaderState::Readable) {
+#endif
     return;
   }
 

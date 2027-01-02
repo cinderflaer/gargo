@@ -4,6 +4,10 @@
 
 #include "ChildIterator.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/dom/Document.h"
 #include "mozilla/dom/HTMLSlotElement.h"
 #include "mozilla/dom/ShadowRoot.h"
@@ -97,7 +101,12 @@ Maybe<uint32_t> ChildIteratorBase<aKind>::GetIndexOf(
       const Span assigned = slot->AssignedNodes();
       MOZ_ASSERT(!assigned.IsEmpty());
       const auto index = assigned.IndexOf(aPossibleChild);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_citer_is_npos(static_cast<uint64_t>(index),
+                               static_cast<uint64_t>(decltype(assigned)::npos))) {
+#else
       if (index == decltype(assigned)::npos) {
+#endif
         return Nothing();
       }
       return Some(index);
@@ -193,7 +202,12 @@ bool ChildIteratorBase<aKind>::Seek(const nsIContent* aChildToFind) {
   // we might not find aChildToFind when called from ContentInserted
   // if first-letter frames are about.
   while (nsIContent* child = GetNextChild()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_citer_same_node(reinterpret_cast<uintptr_t>(child),
+                               reinterpret_cast<uintptr_t>(aChildToFind))) {
+#else
     if (child == aChildToFind) {
+#endif
       return true;
     }
   }
@@ -340,13 +354,24 @@ nsIContent* AllChildrenIterator::Get() const {
 
 bool AllChildrenIterator::Seek(const nsIContent* aChildToFind) {
   while (mPhase != Phase::AtEnd) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_citer_is_flat_tree_kids(
+            static_cast<uint32_t>(mPhase),
+            static_cast<uint32_t>(Phase::AtFlatTreeKids))) {
+#else
     if (mPhase == Phase::AtFlatTreeKids) {
+#endif
       if (FlattenedChildIterator::Seek(aChildToFind)) {
         return true;
       }
       mPhase = Phase::AtAnonKids;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_citer_next_is_target(reinterpret_cast<uintptr_t>(GetNextChild()),
+                                    reinterpret_cast<uintptr_t>(aChildToFind))) {
+#else
     if (GetNextChild() == aChildToFind) {
+#endif
       return true;
     }
   }

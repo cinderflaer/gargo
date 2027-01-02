@@ -4,6 +4,10 @@
 
 #include "ServiceWorkerInfo.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "ServiceWorkerManager.h"
 #include "ServiceWorkerPrivate.h"
 #include "ServiceWorkerScriptCache.h"
@@ -100,7 +104,12 @@ ServiceWorkerInfo::GetHandlesFetchEvents(bool* aValue) {
   MOZ_ASSERT(aValue);
   MOZ_ASSERT(NS_IsMainThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_swi_is_unknown_fetch(static_cast<uint32_t>(mHandlesFetch),
+                                  static_cast<uint32_t>(Unknown))) {
+#else
   if (mHandlesFetch == Unknown) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -204,7 +213,13 @@ void ServiceWorkerInfo::UpdateState(ServiceWorkerState aState) {
 #ifdef DEBUG
   // Any state can directly transition to redundant, but everything else is
   // ordered.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_swi_not_redundant(
+          static_cast<uint32_t>(aState),
+          static_cast<uint32_t>(ServiceWorkerState::Redundant))) {
+#else
   if (aState != ServiceWorkerState::Redundant) {
+#endif
     MOZ_ASSERT_IF(State() == ServiceWorkerState::Installing,
                   aState == ServiceWorkerState::Installed);
     MOZ_ASSERT_IF(State() == ServiceWorkerState::Installed,
@@ -220,11 +235,22 @@ void ServiceWorkerInfo::UpdateState(ServiceWorkerState aState) {
   // the activated state.
   // TODO: Do we care that these events will race with the propagation of the
   //       state change?
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_swi_state_changed(static_cast<uint32_t>(State()),
+                               static_cast<uint32_t>(aState))) {
+#else
   if (State() != aState) {
+#endif
     mServiceWorkerPrivate->UpdateState(aState);
   }
   mDescriptor.SetState(aState);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_swi_is_redundant(
+          static_cast<uint32_t>(State()),
+          static_cast<uint32_t>(ServiceWorkerState::Redundant))) {
+#else
   if (State() == ServiceWorkerState::Redundant) {
+#endif
     serviceWorkerScriptCache::PurgeCache(mPrincipal, mCacheName);
     mServiceWorkerPrivate->NoteDeadServiceWorkerInfo();
   }
