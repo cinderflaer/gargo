@@ -237,10 +237,17 @@ nsresult txFormatNumberFunctionCall::evaluate(txIEvalContext* aContext,
    * now build the result string
    */
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  value = fb_dom_xslt_fmt_abs_mul(value, multiplier);
+
+  // Make sure the multiplier didn't push value to infinity.
+  if (fb_dom_xslt_fmt_is_pos_inf(value)) {
+#else
   value = fabs(value) * multiplier;
 
   // Make sure the multiplier didn't push value to infinity.
   if (value == mozilla::PositiveInfinity<double>()) {
+#endif
     return aContext->recycler()->getStringResult(format->mInfinity, aResult);
   }
 

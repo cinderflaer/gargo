@@ -2171,7 +2171,12 @@ mozilla::dom::BrowsingContext* nsFocusManager::GetCommonAncestor(
     uint32_t pos2 = parents2.Length();
     nsIDocShellTreeItem* parent = nullptr;
     uint32_t len;
+#ifdef MOZ_FIREBLOOD_GECKO
+    for (len = fb_dom_fm_min_doc_depth(pos1, pos2);
+         fb_dom_fm_has_parent_step(len); --len) {
+#else
     for (len = std::min(pos1, pos2); len > 0; --len) {
+#endif
       nsIDocShellTreeItem* child1 = parents1.ElementAt(--pos1);
       nsIDocShellTreeItem* child2 = parents2.ElementAt(--pos2);
       if (child1 != child2) {
@@ -2202,7 +2207,12 @@ mozilla::dom::BrowsingContext* nsFocusManager::GetCommonAncestor(
   uint32_t pos2 = parents2.Length();
   BrowsingContext* parent = nullptr;
   uint32_t len;
+#ifdef MOZ_FIREBLOOD_GECKO
+  for (len = fb_dom_fm_min_bc_depth(pos1, pos2);
+       fb_dom_fm_has_parent_step(len); --len) {
+#else
   for (len = std::min(pos1, pos2); len > 0; --len) {
+#endif
     BrowsingContext* child1 = parents1.ElementAt(--pos1);
     BrowsingContext* child2 = parents2.ElementAt(--pos2);
     if (child1 != child2) {

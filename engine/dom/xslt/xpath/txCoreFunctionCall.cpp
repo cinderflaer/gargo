@@ -533,12 +533,16 @@ nsresult txCoreFunctionCall::evaluate(txIEvalContext* aContext,
       rv = evaluateToNumber(mParams[0], aContext, &dbl);
       NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      dbl = fb_dom_xpath_ceil_f64(dbl);
+#else
       if (std::isfinite(dbl)) {
         if (mozilla::IsNegative(dbl) && dbl > -1)
           dbl *= 0;
         else
           dbl = ceil(dbl);
       }
+#endif
 
       return aContext->recycler()->getNumberResult(dbl, aResult);
     }

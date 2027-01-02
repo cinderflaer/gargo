@@ -365,9 +365,15 @@ float SVGGeometryElement::GetPathLengthScale(PathLengthScaleUsageType aFor) {
              "Unknown enum");
   if (mPathLength.IsExplicitlySet()) {
     float zoom = UserSpaceMetrics::GetZoom(this);
+#ifdef MOZ_FIREBLOOD_GECKO
+    float authorsPathLengthEstimate =
+        fb_dom_svggeom_path_est_scaled(mPathLength.GetAnimValue(), zoom);
+    if (fb_dom_svggeom_path_est_valid(authorsPathLengthEstimate)) {
+#else
     float authorsPathLengthEstimate = mPathLength.GetAnimValue() * zoom;
     if (std::isfinite(authorsPathLengthEstimate) &&
         authorsPathLengthEstimate >= 0) {
+#endif
       RefPtr<Path> path = GetOrBuildPathForMeasuring();
       if (!path) {
         // The path is empty or invalid so its length must be zero and

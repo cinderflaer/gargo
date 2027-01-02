@@ -1858,6 +1858,15 @@ bool ReadableByteStreamControllerFillPullIntoDescriptorFromQueue(
 
     // Step 11.2. Let bytesToCopy be min(totalBytesToCopyRemaining,
     // headOfQueue’s byte length).
+#ifdef MOZ_FIREBLOOD_GECKO
+    size_t bytesToCopy = fb_dom_rbsc_bytes_to_copy(totalBytesToCopyRemaining,
+                                                   headOfQueue->ByteLength());
+
+    // Step 11.3. Let destStart be pullIntoDescriptor’s byte offset +
+    // pullIntoDescriptor’s bytes filled.
+    size_t destStart = fb_dom_rbsc_dest_start(
+        aPullIntoDescriptor->ByteOffset(), aPullIntoDescriptor->BytesFilled());
+#else
     size_t bytesToCopy =
         std::min(totalBytesToCopyRemaining, headOfQueue->ByteLength());
 
@@ -1865,6 +1874,7 @@ bool ReadableByteStreamControllerFillPullIntoDescriptorFromQueue(
     // pullIntoDescriptor’s bytes filled.
     size_t destStart =
         aPullIntoDescriptor->ByteOffset() + aPullIntoDescriptor->BytesFilled();
+#endif
 
     // Step 11.4. Let descriptorBuffer be pullIntoDescriptor’s buffer.
     JS::Rooted<JSObject*> descriptorBuffer(aCx, aPullIntoDescriptor->Buffer());

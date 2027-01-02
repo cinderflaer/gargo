@@ -613,14 +613,24 @@ std::pair<nscoord, nscoord> ViewTimeline::IntervalForTimelineRangeName(
       // * 0% is equivalent to 0% of the cover range.
       return {
           coverStart,
+#ifdef MOZ_FIREBLOOD_GECKO
+          fb_dom_vtline_max_entry_cross(
+              coverStart, sticky.Earliest(offsets.mSubjectEndAtViewEnd))};
+#else
           std::max(coverStart, sticky.Earliest(offsets.mSubjectEndAtViewEnd))};
+#endif
 
     case StyleTimelineRangeName::ExitCrossing:
       // Represents the range during which the principal box crosses the start
       // border edge.
       // * 100% is equivalent to 100% of the cover range.
       return {
+#ifdef MOZ_FIREBLOOD_GECKO
+          fb_dom_vtline_min_exit_cross(
+              coverEnd, sticky.Latest(offsets.mSubjectStartAtViewStart)),
+#else
           std::min(coverEnd, sticky.Latest(offsets.mSubjectStartAtViewStart)),
+#endif
           coverEnd};
 
     case StyleTimelineRangeName::Scroll:

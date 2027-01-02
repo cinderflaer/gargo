@@ -1193,7 +1193,11 @@ WebTransportParent::OnIncomingBidirectionalStreamAvailable(
     // unless the page set an explicit outgoingMaxAge, age the datagram from
     // its arrival here.
     TimeStamp timestamp =
+#ifdef MOZ_FIREBLOOD_GECKO
+        fb_dom_wtp_age_finite(mDatagramMaxAge) ? datagram.timestamp() : now;
+#else
         std::isfinite(mDatagramMaxAge) ? datagram.timestamp() : now;
+#endif
 
     // neqo's queue requires a session's timestamps to be non-decreasing.
     // Writes from several writables, flushed one writable at a time at

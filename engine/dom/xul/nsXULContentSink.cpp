@@ -842,7 +842,12 @@ nsresult XULContentSinkImpl::AddText(Span<const char16_t> aNewText) {
       continue;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    size_t numCharsToCopy =
+        fb_dom_xulsink_copy_chars(spaceRemaining, aNewText.Length());
+#else
     size_t numCharsToCopy = std::min(spaceRemaining, aNewText.Length());
+#endif
     const auto [newText1, newText2] = aNewText.SplitAt(numCharsToCopy);
     mText.AppendElements(newText1);
     aNewText = newText2;

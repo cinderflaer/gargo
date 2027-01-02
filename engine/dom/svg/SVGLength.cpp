@@ -162,7 +162,11 @@ float SVGLength::GetValueInSpecifiedUnit(uint16_t aUnit,
 
   // userUnitsPerCurrentUnit could be infinity, or userUnitsPerNewUnit could
   // be zero.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_svglen_conv_finite(value)) {
+#else
   if (std::isfinite(value)) {
+#endif
     return value;
   }
   return std::numeric_limits<float>::quiet_NaN();

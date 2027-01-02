@@ -2849,8 +2849,13 @@ nsDOMWindowUtils::StartFrameTimeRecording(uint32_t* startIndex) {
   const uint32_t kRecordingMaxSize = 60 * 60 * 60;  // One hour
   uint32_t bufferSize =
       Preferences::GetUint("toolkit.framesRecording.bufferSize", uint32_t(0));
+#ifdef MOZ_FIREBLOOD_GECKO
+  bufferSize =
+      fb_dom_dwu_clamp_rec_buf(bufferSize, kRecordingMinSize, kRecordingMaxSize);
+#else
   bufferSize = std::min(bufferSize, kRecordingMaxSize);
   bufferSize = std::max(bufferSize, kRecordingMinSize);
+#endif
   *startIndex = renderer->StartFrameTimeRecording(bufferSize);
 
   return NS_OK;

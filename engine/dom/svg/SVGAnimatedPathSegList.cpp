@@ -93,7 +93,11 @@ class MOZ_STACK_CLASS SVGPathSegmentInitWrapper final {
       return false;
     }
     for (const auto& value : mInit.mValues) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_svgpathseg_val_invalid(value)) {
+#else
       if (!std::isfinite(value)) {
+#endif
         return false;
       }
     }

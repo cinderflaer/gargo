@@ -240,7 +240,11 @@ ComputedTiming AnimationEffect::GetComputedTimingAt(
   // Convert the overall progress to a fraction of a single iteration--the
   // simply iteration progress.
   // https://drafts.csswg.org/web-animations/#simple-iteration-progress
+#ifdef MOZ_FIREBLOOD_GECKO
+  double progress = fb_dom_animeff_overall_finite(overallProgress)
+#else
   double progress = std::isfinite(overallProgress)
+#endif
                         ? fmod(overallProgress, 1.0)
                         : fmod(result.mIterationStart, 1.0);
 

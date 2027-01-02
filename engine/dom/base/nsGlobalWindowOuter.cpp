@@ -3513,12 +3513,22 @@ nsresult nsGlobalWindowOuter::GetInnerSize(CSSSize& aSize,
 
   switch (StaticPrefs::dom_innerSize_rounding()) {
     case 1:
+#ifdef MOZ_FIREBLOOD_GECKO
+      aSize.width = fb_dom_gwo_round_width(aSize.width);
+      aSize.height = fb_dom_gwo_round_height(aSize.height);
+#else
       aSize.width = std::roundf(aSize.width);
       aSize.height = std::roundf(aSize.height);
+#endif
       break;
     case 2:
+#ifdef MOZ_FIREBLOOD_GECKO
+      aSize.width = fb_dom_gwo_trunc_width(aSize.width);
+      aSize.height = fb_dom_gwo_trunc_height(aSize.height);
+#else
       aSize.width = std::truncf(aSize.width);
       aSize.height = std::truncf(aSize.height);
+#endif
       break;
     default:
       break;

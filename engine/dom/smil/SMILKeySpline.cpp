@@ -128,7 +128,11 @@ double SMILKeySpline::BinarySubdivide(double aX, double aA, double aB) const {
     } else {
       aA = currentT;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+  } while (fb_dom_smil_ks_continue(currentX, SUBDIVISION_PRECISION) &&
+#else
   } while (std::abs(currentX) > SUBDIVISION_PRECISION &&
+#endif
            ++i < SUBDIVISION_MAX_ITERATIONS);
 
   return currentT;

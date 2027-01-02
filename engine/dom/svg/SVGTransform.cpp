@@ -247,7 +247,11 @@ nsresult SVGTransformSMILData::Distance(const SVGTransformSMILData& aOther,
     case SVG_TRANSFORM_ROTATE:
     case SVG_TRANSFORM_SKEWX:
     case SVG_TRANSFORM_SKEWY: {
+#ifdef MOZ_FIREBLOOD_GECKO
+      aDistance = fb_dom_svgxform_param_dist(mParams[0], aOther.mParams[0]);
+#else
       aDistance = std::abs(mParams[0] - aOther.mParams[0]);
+#endif
     } break;
 
     default:

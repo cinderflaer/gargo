@@ -1247,7 +1247,12 @@ void nsJSContext::EndCycleCollectionCallback(
 
   sCCStats->SendTelemetry(ccNowDuration, prevCCEnd);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t cleanups =
+      fb_dom_jsenv_min_cleanups(sCCStats->mForgetSkippableBeforeCC);
+#else
   uint32_t cleanups = std::max(sCCStats->mForgetSkippableBeforeCC, 1u);
+#endif
 
   MaybeLogStats(aResults, cleanups);
 

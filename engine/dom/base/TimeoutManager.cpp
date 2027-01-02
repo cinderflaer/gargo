@@ -50,12 +50,19 @@ double GetRegenerationFactor(bool aIsBackground) {
   // equal to time passed. At this rate we regenerate 1ms/ms. If it is
   // 0.01 the amount regenerated is 1% of time passed. At this rate we
   // regenerate 1ms/100ms, etc.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_timeout_regen_rate(
+      aIsBackground
+          ? StaticPrefs::dom_timeout_background_budget_regeneration_rate()
+          : StaticPrefs::dom_timeout_foreground_budget_regeneration_rate());
+#else
   double denominator = std::max(
       aIsBackground
           ? StaticPrefs::dom_timeout_background_budget_regeneration_rate()
           : StaticPrefs::dom_timeout_foreground_budget_regeneration_rate(),
       1);
   return 1.0 / denominator;
+#endif
 }
 
 TimeDuration GetMaxBudget(bool aIsBackground) {
@@ -79,12 +86,20 @@ TimeDuration GetMinBudget(bool aIsBackground) {
   // that budget using the regeneration factor. This number is
   // expected to be negative.
   return TimeDuration::FromMilliseconds(
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_dom_timeout_throttle_delay(
+          StaticPrefs::dom_timeout_budget_throttling_max_delay(),
+          aIsBackground
+              ? StaticPrefs::dom_timeout_background_budget_regeneration_rate()
+              : StaticPrefs::dom_timeout_foreground_budget_regeneration_rate()));
+#else
       -StaticPrefs::dom_timeout_budget_throttling_max_delay() /
       std::max(
           aIsBackground
               ? StaticPrefs::dom_timeout_background_budget_regeneration_rate()
               : StaticPrefs::dom_timeout_foreground_budget_regeneration_rate(),
           1));
+#endif
 }
 }  // namespace
 

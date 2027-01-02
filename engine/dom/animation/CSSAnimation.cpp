@@ -721,7 +721,11 @@ bool CSSAnimationKeyframeEffect::GetComputedKeyframes(
       rangeKeyframes.AppendElement(keyframe);
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_cssanim_kf_offset_nan(keyframe.mComputedOffset)) {
+#else
     if (std::isnan(keyframe.mComputedOffset)) {
+#endif
       continue;
     }
 
