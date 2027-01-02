@@ -13,6 +13,8 @@ Fireblood exports (excluding engine/third_party/ and engine/.claude/):
      every `fb_*` call with `defined(IMPL_LIBXUL)`.
   6. Every `fb_*` symbol called inside a Fireblood guard or `Fireblood*.cpp`
      is declared in `engine/third_party/fireblood_gecko/include/fireblood_gecko.h`.
+  7. Zero duplicate `fb_*` declarations in `fireblood_gecko.h`.
+  8. Optional `--octopus-header <path>` byte-identical parity check.
 
 Works in shallow clones and CI (walks `engine/` directly with zero git history
 requirements). Exits non-zero if any violation is detected.
@@ -55,12 +57,12 @@ def strip_comments_preserve_lines(text: str) -> str:
     return LINE_COMMENT_RE.sub("", no_block)
 
 
-def parse_header_exports(header_path: str) -> set[str]:
+def parse_header_exports(header_path: str) -> tuple[set[str], list[str]]:
     if not os.path.isfile(header_path):
         raise SystemExit(f"error: Fireblood header not found: {header_path}")
     raw = open(header_path, "r", encoding="utf-8", errors="replace").read()
     clean = strip_comments_preserve_lines(raw)
-    exports: set[str] = set()
+    counts: dict[str, int] = {}
     for m in DECL_FB_RE.finditer(clean):
         name = m.group(1)
         # Skip C preprocessor macro uses inside the header (e.g. #define/#ifdef).
@@ -68,8 +70,9 @@ def parse_header_exports(header_path: str) -> set[str]:
         prefix = clean[line_start : m.start()].lstrip()
         if prefix.startswith("#"):
             continue
-        exports.add(name)
-    return exports
+        counts[name] = counts.get(name, 0) + 1
+    dups = sorted(f"{k} (x{v})" for k, v in counts.items() if v > 1)
+    return set(counts), dups
 
 
 def find_mozbuild_final_library(engine_root: str, file_path: str) -> tuple[list[str], str | None]:
@@ -113,14 +116,14 @@ def is_fireblood_unit_gated(file_path: str) -> bool:
     return False
 
 
-def audit_repo(repo_root: str) -> int:
+def audit_repo(repo_root: str, octopus_header: str | None = None) -> int:
     engine_root = os.path.join(repo_root, "engine")
     if not os.path.isdir(engine_root):
         print(f"error: engine directory not found: {engine_root}", file=sys.stderr)
         return 1
 
     header_path = os.path.join(repo_root, HEADER_REL)
-    declared_exports = parse_header_exports(header_path)
+    declared_exports, dup_decls = parse_header_exports(header_path)
     if not declared_exports:
         print(f"error: no fb_* exports parsed from {HEADER_REL}", file=sys.stderr)
         return 1
@@ -137,7 +140,18 @@ def audit_repo(repo_root: str) -> int:
         "non_xul_missing_impl_libxul": [],
         "undeclared_fb_export": [],
         "ungated_fireblood_unit": [],
+        "duplicate_header_decl": dup_decls,
+        "header_parity_mismatch": [],
     }
+    if octopus_header is not None:
+        if not os.path.isfile(octopus_header):
+            violations["header_parity_mismatch"].append(
+                f"octopus header not found: {octopus_header}"
+            )
+        elif open(header_path, "rb").read() != open(octopus_header, "rb").read():
+            violations["header_parity_mismatch"].append(
+                f"{HEADER_REL} differs byte-for-byte from {octopus_header}"
+            )
 
     for dirpath, dirnames, filenames in os.walk(engine_root):
         dirnames[:] = sorted(
@@ -279,8 +293,13 @@ def main() -> int:
         default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
         help="Path to the gargo repository root",
     )
+    ap.add_argument(
+        "--octopus-header",
+        default=None,
+        help="Optional path to octopus/include/fireblood_gecko.h to verify byte-identical parity",
+    )
     args = ap.parse_args()
-    return audit_repo(os.path.abspath(args.root))
+    return audit_repo(os.path.abspath(args.root), octopus_header=args.octopus_header)
 
 
 if __name__ == "__main__":

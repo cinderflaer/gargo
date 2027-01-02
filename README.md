@@ -101,11 +101,11 @@ Quiet 3-run headless comparison using isolated temp profiles on Linux `x86_64` (
 ## Repository Layout
 
 ```text
-config/    mozconfig.gargo (zlib-ng, x86-64-v3, ThinLTO, MOZ_FIREBLOOD_GECKO=1)
+config/    mozconfig.gargo*, audit_gargo_hooks.py, and offline pgo-corpus/
 docs/      cleanup inventory and README SVG assets
 engine/    stripped Gecko 164.0a1 source tree (mach, Cargo, moz.build, C++/Rust)
 flake.nix  reproducible NixOS devShell
-Makefile   thin wrapper delegating configure/build/package into engine/
+Makefile   configure, build, package, pgo-build, pgo-clean, and audit-hooks targets
 ```
 
 ## Build from Source
@@ -122,9 +122,15 @@ nix develop
 # Configure (detects zlib-ng 2.3.3 compat and MOZ_FIREBLOOD_GECKO=1)
 make configure
 
+# Audit Pure-Blood C++ engine hooks (zero mach build)
+make audit-hooks
+
 # Build with 8 jobs (ThinLTO jobs capped at 4 for 30 GiB hosts) and package
 make build
 make package
+
+# Optional 2-pass offline LLVM PGO build (defaults: PGO_SECONDS=60, auto-probes llvm-profdata*)
+make pgo-build PGO_SECONDS=60 LLVM_PROFDATA=llvm-profdata-20
 ```
 
 `make package` writes `engine/obj-gargo/dist/gargo-<ver>-linux-x86_64.tar.xz` (`93 MiB`). Prebuilt portable releases are published under [Octopus releases](https://github.com/cinderflaer/octopus/releases).

@@ -2958,7 +2958,7 @@ pref("signon.formlessCapture.enabled",      true);
 pref("signon.formRemovalCapture.enabled",   true);
 pref("signon.generation.available",               true);
 pref("signon.improvedPasswordRules.enabled", true);
-pref("signon.backup.enabled",               true);
+pref("signon.backup.enabled",               false);
 pref("signon.generation.confidenceThreshold",     "0.75");
 pref("signon.generation.enabled",                 true);
 pref("signon.passwordEditCapture.enabled",        false);
@@ -4066,7 +4066,7 @@ pref("extensions.formautofill.useml.nativeOnnxAvailable", false);
 // Use the two-engine (encoder + fusion head) field classifier instead of the
 // single text-classification model. Controlled by the form-autofill-ml Nimbus
 // feature.
-pref("extensions.formautofill.useml.twoHead", true);
+pref("extensions.formautofill.useml.twoHead", false);
 // How long an idle ML autofill engine is kept alive, in milliseconds. -1 means
 // never time out. Controlled by the form-autofill-ml Nimbus feature.
 pref("extensions.formautofill.useml.timeoutMS", 120000);

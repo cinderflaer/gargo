@@ -4364,6 +4364,14 @@ pref("browser.smartwindow.autoTabGrouping.preloadModels", false);
 pref("browser.smartwindow.smartformfill.enabled", false);
 pref("browser.smartwindow.aitab.enabled", false);
 pref("browser.smartwindow.aitab.menus", false);
+pref("places.semanticHistory.featureGate", false);
+pref("browser.smartwindow.memories.generateFromHistory", false);
+pref("browser.smartwindow.memories.generateFromConversation", false);
+pref("browser.smartwindow.agent.enabled", false);
+pref("browser.smartwindow.agent.toolbar.enabled", false);
+pref("browser.smartwindow.agent.suggestions.enabled", false);
+pref("browser.contentblocking.cfr-milestone.enabled", false);
+pref("nimbus.validation.enabled", false);
 // Hardware WebGPU across Linux (RADV/Vulkan), Windows (DX12), and macOS (Metal)
 pref("dom.webgpu.enabled", true);
 pref("dom.webgpu.service-workers.enabled", true);
