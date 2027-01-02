@@ -219,7 +219,11 @@ nsresult nsConsoleService::MaybeForwardScriptError(nsIConsoleMessage* aMessage,
   }
 
   mozilla::dom::ContentParent* contentParent = browserParent->Manager();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_cs3_has_cp(contentParent ? 1u : 0u) == 0u) {
+#else
   if (!contentParent) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -281,7 +285,12 @@ LogMessageRunnable::Run() {
 
   mService->SetIsDelivering();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  for (int32_t i = 0;
+       fb_xpcom_cs3_idx_lt_count(i, listeners.Count()) != 0u; ++i) {
+#else
   for (int32_t i = 0; i < listeners.Count(); ++i) {
+#endif
     listeners[i]->Observe(mMessage);
   }
 
@@ -309,7 +318,11 @@ nsresult nsConsoleService::LogMessageWithMode(
     return NS_ERROR_INVALID_ARG;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_cs3_logging_enabled(gLoggingEnabled ? 1u : 0u) == 0u) {
+#else
   if (!gLoggingEnabled) {
+#endif
     return NS_OK;
   }
 
@@ -331,14 +344,23 @@ nsresult nsConsoleService::LogMessageWithMode(
     return NS_ERROR_FAILURE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_cs3_is_parent_main(XRE_IsParentProcess() ? 1u : 0u,
+                                  NS_IsMainThread() ? 1u : 0u) != 0u) {
+#else
   if (XRE_IsParentProcess() && NS_IsMainThread()) {
+#endif
     // If mMessage is a scriptError with an innerWindowId set,
     // forward it to the matching ContentParent
     // This enables logging from parent to content process
     bool sent;
     nsresult rv = MaybeForwardScriptError(aMessage, &sent);
     NS_ENSURE_SUCCESS(rv, rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cs3_was_sent(sent ? 1u : 0u) != 0u) {
+#else
     if (sent) {
+#endif
       return NS_OK;
     }
   }
@@ -399,7 +421,11 @@ nsresult nsConsoleService::LogMessageWithMode(
     }
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cs3_is_buffered(gLoggingBuffered ? 1u : 0u) != 0u) {
+#else
     if (gLoggingBuffered) {
+#endif
       MessageElement* e = new MessageElement(aMessage);
       mMessages.insertBack(e);
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -407,7 +433,11 @@ nsresult nsConsoleService::LogMessageWithMode(
 #else
       if (mCurrentSize != mMaximumSize) {
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+        mCurrentSize = fb_xpcom_cs3_log_size_inc(mCurrentSize);
+#else
         mCurrentSize++;
+#endif
       } else {
         MessageElement* p = mMessages.popFirst();
         MOZ_ASSERT(p);
@@ -427,7 +457,12 @@ nsresult nsConsoleService::LogMessageWithMode(
 
     // Avoid MOG_LOG-ing messages sent from the content process,
     // where ContentParent will pass SuppressLog output mode.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cs3_is_output_log(static_cast<uint32_t>(aOutputMode),
+                                   static_cast<uint32_t>(OutputToLog)) != 0u) {
+#else
     if (aOutputMode == OutputToLog) {
+#endif
       uint32_t logLevel = 0;
       aMessage->GetLogLevel(&logLevel);
 
@@ -478,7 +513,11 @@ nsresult nsConsoleService::LogMessageWithMode(
 #endif
     // avoid failing in XPCShell tests
     nsCOMPtr<nsIThread> mainThread = do_GetMainThread();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cs3_has_main_thread(mainThread ? 1u : 0u) != 0u) {
+#else
     if (mainThread) {
+#endif
       SchedulerGroup::Dispatch(r.forget());
     }
   }
@@ -498,12 +537,22 @@ void nsConsoleService::CollectCurrentListeners(
 
 NS_IMETHODIMP
 nsConsoleService::LogStringMessage(const char16_t* aMessage) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_cs3_str_logging_enabled(gLoggingEnabled ? 1u : 0u) == 0u) {
+#else
   if (!gLoggingEnabled) {
+#endif
     return NS_OK;
   }
 
   RefPtr<nsConsoleMessage> msg(new nsConsoleMessage(
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_xpcom_cs3_has_msg_ptr(aMessage ? 1u : 0u) != 0u
+          ? nsDependentString(aMessage)
+          : EmptyString()));
+#else
       aMessage ? nsDependentString(aMessage) : EmptyString()));
+#endif
   return LogMessage(msg);
 }
 
@@ -525,8 +574,14 @@ nsConsoleService::GetMessageArray(
   MOZ_ASSERT(mCurrentSize <= mMaximumSize);
   aMessages.SetCapacity(mCurrentSize);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  for (MessageElement* e = mMessages.getFirst();
+       fb_xpcom_cs3_is_not_null_elem(e != nullptr ? 1u : 0u) != 0u;
+       e = e->getNext()) {
+#else
   for (MessageElement* e = mMessages.getFirst(); e != nullptr;
        e = e->getNext()) {
+#endif
     aMessages.AppendElement(e->Get());
   }
 
@@ -535,7 +590,11 @@ nsConsoleService::GetMessageArray(
 
 NS_IMETHODIMP
 nsConsoleService::RegisterListener(nsIConsoleListener* aListener) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_cs3_is_main_thread(NS_IsMainThread() ? 1u : 0u) == 0u) {
+#else
   if (!NS_IsMainThread()) {
+#endif
     NS_ERROR("nsConsoleService::RegisterListener is main thread only.");
     return NS_ERROR_NOT_SAME_THREAD;
   }
@@ -560,7 +619,11 @@ nsConsoleService::RegisterListener(nsIConsoleListener* aListener) {
 
 NS_IMETHODIMP
 nsConsoleService::UnregisterListener(nsIConsoleListener* aListener) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_cs3_unreg_is_main(NS_IsMainThread() ? 1u : 0u) == 0u) {
+#else
   if (!NS_IsMainThread()) {
+#endif
     NS_ERROR("nsConsoleService::UnregisterListener is main thread only.");
     return NS_ERROR_NOT_SAME_THREAD;
   }
@@ -569,10 +632,16 @@ nsConsoleService::UnregisterListener(nsIConsoleListener* aListener) {
 
   MutexAutoLock lock(mLock);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<nsresult>(fb_xpcom_cs3_remove_rv(
+      mListeners.Remove(canonical) ? 1u : 0u, static_cast<uint32_t>(NS_OK),
+      static_cast<uint32_t>(NS_ERROR_FAILURE)));
+#else
   return mListeners.Remove(canonical)
              ? NS_OK
              // Unregistering a listener that was never registered?
              : NS_ERROR_FAILURE;
+#endif
 }
 
 NS_IMETHODIMP
@@ -602,7 +671,7 @@ nsConsoleService::Observe(nsISupports* aSubject, const char* aTopic,
 #ifdef MOZ_FIREBLOOD_GECKO
   uint8_t topicId = fb_xpcom_console_topic_id(
       reinterpret_cast<const uint8_t*>(aTopic), strlen(aTopic));
-  if (topicId == 1) {
+  if (fb_xpcom_cs3_is_topic_shutdown(topicId) != 0u) {
 #else
   if (!strcmp(aTopic, NS_XPCOM_SHUTDOWN_OBSERVER_ID)) {
 #endif
@@ -611,7 +680,7 @@ nsConsoleService::Observe(nsISupports* aSubject, const char* aTopic,
     // We could remove ourselves from the observer service, but it is about to
     // drop all observers anyways, so why bother.
 #ifdef MOZ_FIREBLOOD_GECKO
-  } else if (topicId == 2) {
+  } else if (fb_xpcom_cs3_is_topic_win_destroy(topicId) != 0u) {
 #else
   } else if (!strcmp(aTopic, "inner-window-destroyed")) {
 #endif

@@ -134,7 +134,14 @@ nsObserverService::CollectReports(nsIHandleReportCallback* aHandleReport,
   }
 
   // These aren't privacy-sensitive and so don't need anonymizing.
+#ifdef MOZ_FIREBLOOD_GECKO
+  for (uint32_t i = 0;
+       fb_xpcom_obs3_idx_lt_suspect(
+           i, static_cast<uint32_t>(suspectObservers.Length())) != 0u;
+       i++) {
+#else
   for (uint32_t i = 0; i < suspectObservers.Length(); i++) {
+#endif
     SuspectObserver& suspect = suspectObservers[i];
     nsPrintfCString suspectPath("observer-service-suspect/referent(topic=%s)",
                                 suspect.mTopic);
@@ -181,7 +188,11 @@ void nsObserverService::RegisterReporter() { RegisterWeakMemoryReporter(this); }
 void nsObserverService::Shutdown() {
   AssertIsOnMainThread();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_obs3_is_shutting_down(mShuttingDown ? 1u : 0u) != 0u) {
+#else
   if (mShuttingDown) {
+#endif
     return;
   }
 
@@ -265,14 +276,23 @@ nsObserverService::AddObserver(nsIObserver* aObserver, const char* aTopic,
        aOwnsWeak ? "weak" : "strong"));
 
   MOZ_TRY(EnsureValidCall());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_obs3_is_null_arg(NS_WARN_IF(!aObserver) ? 0u : 1u,
+                                NS_WARN_IF(!aTopic) ? 0u : 1u) != 0u) {
+#else
   if (NS_WARN_IF(!aObserver) || NS_WARN_IF(!aTopic)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
   MOZ_TRY(FilterHttpOnTopics(aTopic));
 
   nsObserverList* observerList = mObserverTopicTable.PutEntry(aTopic);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_obs3_has_list(observerList ? 1u : 0u) == 0u) {
+#else
   if (!observerList) {
+#endif
     return NS_ERROR_OUT_OF_MEMORY;
   }
 
@@ -284,17 +304,30 @@ nsObserverService::RemoveObserver(nsIObserver* aObserver, const char* aTopic) {
   LOG(("nsObserverService::RemoveObserver(%p: %s)", (void*)aObserver, aTopic));
 
   ReleaseAssertIsOnMainThread();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_obs3_rem_shutting_down(mShuttingDown ? 1u : 0u) != 0u) {
+#else
   if (mShuttingDown) {
+#endif
     // The service is shutting down. Let's ignore this call.
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_obs3_rem_null_arg(NS_WARN_IF(!aObserver) ? 0u : 1u,
+                                 NS_WARN_IF(!aTopic) ? 0u : 1u) != 0u) {
+#else
   if (NS_WARN_IF(!aObserver) || NS_WARN_IF(!aTopic)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
   nsObserverList* observerList = mObserverTopicTable.GetEntry(aTopic);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_obs3_rem_has_list(observerList ? 1u : 0u) == 0u) {
+#else
   if (!observerList) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -307,12 +340,21 @@ nsObserverService::EnumerateObservers(const char* aTopic,
   LOG(("nsObserverService::EnumerateObservers(%s)", aTopic));
 
   MOZ_TRY(EnsureValidCall());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_obs3_enum_null_arg(NS_WARN_IF(!anEnumerator) ? 0u : 1u,
+                                  NS_WARN_IF(!aTopic) ? 0u : 1u) != 0u) {
+#else
   if (NS_WARN_IF(!anEnumerator) || NS_WARN_IF(!aTopic)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
   nsObserverList* observerList = mObserverTopicTable.GetEntry(aTopic);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_obs3_enum_has_list(observerList ? 1u : 0u) == 0u) {
+#else
   if (!observerList) {
+#endif
     return NS_NewEmptyEnumerator(anEnumerator);
   }
 
@@ -327,7 +369,11 @@ NS_IMETHODIMP nsObserverService::NotifyObservers(nsISupports* aSubject,
   LOG(("nsObserverService::NotifyObservers(%s)", aTopic));
 
   MOZ_TRY(EnsureValidCall());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_obs3_notify_has_topic(NS_WARN_IF(!aTopic) ? 0u : 1u) == 0u) {
+#else
   if (NS_WARN_IF(!aTopic)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -346,7 +392,11 @@ NS_IMETHODIMP nsObserverService::NotifyObservers(nsISupports* aSubject,
       "nsObserverService::NotifyObservers", OTHER, aTopic);
 
   nsObserverList* observerList = mObserverTopicTable.GetEntry(aTopic);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_obs3_notify_has_list(observerList ? 1u : 0u) != 0u) {
+#else
   if (observerList) {
+#endif
     observerList->NotifyObservers(aSubject, aTopic, aSomeData);
   }
 
@@ -358,14 +408,30 @@ nsObserverService::UnmarkGrayStrongObservers() {
   MOZ_TRY(EnsureValidCall());
 
   nsCOMArray<nsIObserver> strongObservers;
+#ifdef MOZ_FIREBLOOD_GECKO
+  for (auto iter = mObserverTopicTable.Iter();
+       fb_xpcom_obs3_not_done_iter(iter.Done() ? 1u : 0u) != 0u; iter.Next()) {
+#else
   for (auto iter = mObserverTopicTable.Iter(); !iter.Done(); iter.Next()) {
+#endif
     nsObserverList* aObserverList = iter.Get();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_obs3_unmark_has_list(aObserverList ? 1u : 0u) != 0u) {
+#else
     if (aObserverList) {
+#endif
       aObserverList->AppendStrongObservers(strongObservers);
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  for (uint32_t i = 0;
+       fb_xpcom_obs3_idx_lt_strong(
+           i, static_cast<uint32_t>(strongObservers.Length())) != 0u;
+       ++i) {
+#else
   for (uint32_t i = 0; i < strongObservers.Length(); ++i) {
+#endif
     xpc_TryUnmarkWrappedGrayObject(strongObservers[i]);
   }
 
@@ -387,7 +453,11 @@ class NotifyWhenScriptSafeRunnable : public mozilla::Runnable {
         mObs(aObs),
         mSubject(aSubject),
         mTopic(aTopic) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_obs3_has_data_ptr(aData ? 1u : 0u) != 0u) {
+#else
     if (aData) {
+#endif
       mData.Assign(aData);
     } else {
       mData.SetIsVoid(true);
@@ -395,7 +465,14 @@ class NotifyWhenScriptSafeRunnable : public mozilla::Runnable {
   }
 
   NS_IMETHOD Run() override {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const char16_t* data =
+        fb_xpcom_obs3_data_is_void(mData.IsVoid() ? 1u : 0u) != 0u
+            ? nullptr
+            : mData.get();
+#else
     const char16_t* data = mData.IsVoid() ? nullptr : mData.get();
+#endif
     return mObs->NotifyObservers(mSubject, mTopic.get(), data);
   }
 
@@ -426,7 +503,13 @@ nsresult nsIObserverService::NotifyWhenScriptSafe(nsISupports* aSubject,
         this, aSubject, aTopic, aData));
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_obs3_not_safe_script(nsContentUtils::IsSafeToRunScript() ? 1u
+                                                                        : 0u) !=
+      0u) {
+#else
   if (!nsContentUtils::IsSafeToRunScript()) {
+#endif
     nsContentUtils::AddScriptRunner(MakeAndAddRef<NotifyWhenScriptSafeRunnable>(
         this, aSubject, aTopic, aData));
     return NS_OK;
