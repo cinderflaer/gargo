@@ -357,7 +357,12 @@ static Result<nsCOMPtr<nsIFile>, nsresult> GetOsTmpDownloadDirectory() {
  */
 static nsresult EnsureDirectoryExists(nsIFile* aDir) {
   nsresult const rv = aDir->Create(nsIFile::DIRECTORY_TYPE, 0755);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha3_is_ensure_dir_ok(rv == NS_ERROR_FILE_ALREADY_EXISTS ? 1 : 0,
+                                     NS_SUCCEEDED(rv) ? 1 : 0)) {
+#else
   if (rv == NS_ERROR_FILE_ALREADY_EXISTS || NS_SUCCEEDED(rv)) {
+#endif
     return NS_OK;
   }
   return rv;
@@ -395,7 +400,14 @@ static Result<nsCOMPtr<nsIFile>, nsresult> GetPreferredDownloadsDirectory(
       if (!dir) break;
 
       // Check for availability if requested.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_eha3_is_custom_dir_skip(
+              aSkipChecks ? 1 : 0,
+              (!aSkipChecks && NS_FAILED(EnsureDirectoryExists(dir))) ? 1
+                                                                      : 0)) {
+#else
       if (!aSkipChecks && NS_FAILED(EnsureDirectoryExists(dir))) {
+#endif
         break;
       }
 
@@ -515,8 +527,13 @@ nsresult GenerateRandomName(nsACString& result) {
 
   nsresult rv;
   const uint32_t wantedFileNameLength = 8;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t requiredBytesLength =
+      fb_media_eha3_is_random_req_bytes(wantedFileNameLength);
+#else
   const uint32_t requiredBytesLength =
       static_cast<uint32_t>((wantedFileNameLength + 1) / 4 * 3);
+#endif
 
   uint8_t buffer[requiredBytesLength];
   if (!mozilla::GenerateRandomBytesFromOS(buffer, requiredBytesLength)) {
@@ -854,9 +871,19 @@ NS_IMETHODIMP nsExternalHelperAppService::CreateListener(
 
   uint32_t contentDisposition = -1;
   aChannel->GetContentDisposition(&contentDisposition);
+#ifdef MOZ_FIREBLOOD_GECKO
+  reason = static_cast<nsIHelperAppLauncherDialog::reason>(
+      fb_media_eha3_is_init_listener_reason(
+          contentDisposition,
+          static_cast<uint32_t>(nsIChannel::DISPOSITION_ATTACHMENT),
+          static_cast<int32_t>(nsIHelperAppLauncherDialog::REASON_CANTHANDLE),
+          static_cast<int32_t>(
+              nsIHelperAppLauncherDialog::REASON_SERVERREQUEST)));
+#else
   if (contentDisposition == nsIChannel::DISPOSITION_ATTACHMENT) {
     reason = nsIHelperAppLauncherDialog::REASON_SERVERREQUEST;
   }
+#endif
 
   *aStreamListener = nullptr;
 
@@ -866,10 +893,20 @@ NS_IMETHODIMP nsExternalHelperAppService::CreateListener(
       GetFileNameFromChannel(aChannel, fileName, getter_AddRefs(uri));
 
   uint32_t flags = VALIDATE_ALLOW_EMPTY;
+#ifdef MOZ_FIREBLOOD_GECKO
+  flags = fb_media_eha3_is_guess_or_flag(
+      flags,
+      aMimeContentType.Equals(APPLICATION_GUESS_FROM_EXT,
+                              nsCaseInsensitiveCStringComparator)
+          ? 1
+          : 0,
+      static_cast<uint32_t>(VALIDATE_GUESS_FROM_EXTENSION));
+#else
   if (aMimeContentType.Equals(APPLICATION_GUESS_FROM_EXT,
                               nsCaseInsensitiveCStringComparator)) {
     flags |= VALIDATE_GUESS_FROM_EXTENSION;
   }
+#endif
 
   nsCOMPtr<nsIMIMEInfo> mimeInfo = ValidateFileNameForSaving(
       fileName, aMimeContentType, uri, nullptr, flags, allowURLExtension);
@@ -881,15 +918,29 @@ NS_IMETHODIMP nsExternalHelperAppService::CreateListener(
     return NS_ERROR_OUT_OF_MEMORY;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha3_is_has_flag(
+          flags, static_cast<uint32_t>(VALIDATE_GUESS_FROM_EXTENSION))) {
+#else
   if (flags & VALIDATE_GUESS_FROM_EXTENSION) {
+#endif
     // Replace the content type with what was guessed.
     nsAutoCString mimeType;
     mimeInfo->GetMIMEType(mimeType);
     aChannel->SetContentType(mimeType);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    reason = static_cast<nsIHelperAppLauncherDialog::reason>(
+        fb_media_eha3_is_guess_sniff_reason(
+            static_cast<int32_t>(reason),
+            static_cast<int32_t>(nsIHelperAppLauncherDialog::REASON_CANTHANDLE),
+            static_cast<int32_t>(
+                nsIHelperAppLauncherDialog::REASON_TYPESNIFFED)));
+#else
     if (reason == nsIHelperAppLauncherDialog::REASON_CANTHANDLE) {
       reason = nsIHelperAppLauncherDialog::REASON_TYPESNIFFED;
     }
+#endif
   }
 
   nsAutoString extension;
@@ -984,7 +1035,12 @@ nsresult nsExternalHelperAppService::GetFileTokenForPath(
   if (NS_SUCCEEDED(rv)) {
     *aFile = localFile;
     bool exists;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_eha3_is_file_not_exists(
+            NS_FAILED((*aFile)->Exists(&exists)) ? 1 : 0, exists ? 1 : 0)) {
+#else
     if (NS_FAILED((*aFile)->Exists(&exists)) || !exists) {
+#endif
       NS_RELEASE(*aFile);
       return NS_ERROR_FILE_NOT_FOUND;
     }
@@ -998,7 +1054,14 @@ nsresult nsExternalHelperAppService::GetFileTokenForPath(
     if (NS_SUCCEEDED(rv)) {
       bool exists = false;
       rv = (*aFile)->Exists(&exists);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_eha3_is_file_ok_exists(NS_SUCCEEDED(rv) ? 1 : 0,
+                                          exists ? 1 : 0)) {
+        return NS_OK;
+      }
+#else
       if (NS_SUCCEEDED(rv) && exists) return NS_OK;
+#endif
     }
     NS_RELEASE(*aFile);
   }
@@ -1070,9 +1133,21 @@ bool nsExternalHelperAppService::SchemeRequiresUserActivationToLaunch(
   // in nsContentDispatchChooser._hasProtocolHandlerPermission, so that we never
   // consume an activation for a load that isn't going to be gated. Both
   // allowlist privileged principals; everything else is gated.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha3_is_scheme_ua_gated_prin(
+          aTriggeringPrincipal ? 1 : 0,
+          (aTriggeringPrincipal && aTriggeringPrincipal->IsSystemPrincipal())
+              ? 1
+              : 0,
+          (aTriggeringPrincipal &&
+           aTriggeringPrincipal->GetIsAddonOrExpandedAddonPrincipal())
+              ? 1
+              : 0)) {
+#else
   if (aTriggeringPrincipal &&
       (aTriggeringPrincipal->IsSystemPrincipal() ||
        aTriggeringPrincipal->GetIsAddonOrExpandedAddonPrincipal())) {
+#endif
     return false;
   }
 
@@ -1095,8 +1170,17 @@ void nsExternalHelperAppService::MaybeConsumeUserActivationForExternalScheme(
   // the context; an out-of-process context would silently no-op and let a
   // single gesture chain multiple launches.
   MOZ_DIAGNOSTIC_ASSERT(!aWindowContext || aWindowContext->IsInProcess());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha3_is_consume_ua_pair(
+          aWindowContext ? 1 : 0,
+          (aWindowContext &&
+           SchemeRequiresUserActivationToLaunch(aTriggeringPrincipal, aScheme))
+              ? 1
+              : 0)) {
+#else
   if (aWindowContext &&
       SchemeRequiresUserActivationToLaunch(aTriggeringPrincipal, aScheme)) {
+#endif
     aWindowContext->ConsumeTransientUserGestureActivation();
   }
 }
@@ -1123,6 +1207,22 @@ nsresult nsExternalHelperAppService::EscapeURI(nsIURI* aURI, nsIURI** aResult) {
 bool nsExternalHelperAppService::ExternalProtocolIsBlockedBySandbox(
     BrowsingContext* aBrowsingContext,
     const bool aHasValidUserGestureActivation) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha3_is_ext_sandbox_skip_bc(
+          aBrowsingContext ? 1 : 0,
+          (aBrowsingContext && aBrowsingContext->IsTop()) ? 1 : 0)) {
+    return false;
+  }
+  return fb_media_eha3_is_ext_sandbox_blocked(
+             aBrowsingContext->GetSandboxFlags(),
+             static_cast<uint32_t>(SANDBOXED_AUXILIARY_NAVIGATION),
+             static_cast<uint32_t>(SANDBOXED_TOPLEVEL_NAVIGATION),
+             static_cast<uint32_t>(
+                 SANDBOXED_TOPLEVEL_NAVIGATION_CUSTOM_PROTOCOLS),
+             static_cast<uint32_t>(
+                 SANDBOXED_TOPLEVEL_NAVIGATION_USER_ACTIVATION),
+             aHasValidUserGestureActivation ? 1 : 0) != 0;
+#else
   if (!aBrowsingContext || aBrowsingContext->IsTop()) {
     return false;
   }
@@ -1151,6 +1251,7 @@ bool nsExternalHelperAppService::ExternalProtocolIsBlockedBySandbox(
   }
 
   return true;
+#endif
 }
 
 NS_IMETHODIMP
@@ -1236,11 +1337,18 @@ nsExternalHelperAppService::LoadURI(nsIURI* aURI,
   // links can always navigate everywhere, so this is a minor additional
   // restriction, only aiming to prevent some types of spoofing attacks
   // from otherwise disjoint browsingcontext trees.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha3_is_load_uri_priv_ok(
+          aBrowsingContext ? 1 : 0,
+          BasePrincipal::Cast(aTriggeringPrincipal)->AddonPolicy() ? 1 : 0,
+          aTriggeringPrincipal->IsSystemPrincipal() ? 1 : 0)) {
+#else
   if (aBrowsingContext &&
       // Add-on principals are always allowed:
       !BasePrincipal::Cast(aTriggeringPrincipal)->AddonPolicy() &&
       // As is chrome code:
       !aTriggeringPrincipal->IsSystemPrincipal()) {
+#endif
     RefPtr<BrowsingContext> bc = aBrowsingContext;
     WindowGlobalParent* wgp = bc->Canonical()->GetCurrentWindowGlobal();
     bool foundAccessibleFrame = false;
@@ -1257,8 +1365,14 @@ nsExternalHelperAppService::LoadURI(nsIURI* aURI,
     // NOTE: This catches cases like shift-clicking a link which do not set
     // `newWindowTarget`, but do open a link in a new window on behalf of web
     // content.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_eha3_is_load_uri_top_blank_chk(
+            foundAccessibleFrame ? 1 : 0, bc->IsTop() ? 1 : 0,
+            bc->GetTopLevelCreatedByWebContent() ? 1 : 0, wgp ? 1 : 0)) {
+#else
     if (!foundAccessibleFrame && bc->IsTop() &&
         !bc->GetTopLevelCreatedByWebContent() && wgp) {
+#endif
       nsIURI* uri = wgp->GetDocumentURI();
       foundAccessibleFrame = uri && NS_IsAboutBlank(uri);
     }
@@ -1284,7 +1398,16 @@ nsExternalHelperAppService::LoadURI(nsIURI* aURI,
       aBrowsingContext->GetAllBrowsingContextsInSubtree(contexts);
       for (const auto& kid : contexts) {
         wgp = kid->Canonical()->GetCurrentWindowGlobal();
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_media_eha3_is_load_uri_kid_subsumes(
+                wgp ? 1 : 0,
+                (wgp &&
+                 aTriggeringPrincipal->Subsumes(wgp->DocumentPrincipal()))
+                    ? 1
+                    : 0)) {
+#else
         if (wgp && aTriggeringPrincipal->Subsumes(wgp->DocumentPrincipal())) {
+#endif
           foundAccessibleFrame = true;
           break;
         }
@@ -1375,8 +1498,14 @@ void nsExternalHelperAppService::ExpungeTemporaryPrivateFiles() {
 }
 
 void nsExternalHelperAppService::OnPrivateBrowsingSessionEnd() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha3_is_pb_end_expunge(
+          StaticPrefs::browser_download_enableDeletePrivate() ? 1 : 0,
+          StaticPrefs::browser_download_deletePrivate() ? 1 : 0)) {
+#else
   if (StaticPrefs::browser_download_enableDeletePrivate() &&
       StaticPrefs::browser_download_deletePrivate()) {
+#endif
     ExpungePrivateFiles();
   }
   ExpungeTemporaryPrivateFiles();
@@ -1521,7 +1650,15 @@ nsExternalAppHandler::nsExternalAppHandler(
       mRequest(nullptr),
       mExtProtSvc(aExtProtSvc) {
   // make sure the extention includes the '.'
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha3_is_ext_dot_needed(
+          aFileExtension.IsEmpty() ? 1 : 0,
+          aFileExtension.IsEmpty() ? 0u
+                                   : static_cast<uint32_t>(
+                                         aFileExtension.First()))) {
+#else
   if (!aFileExtension.IsEmpty() && aFileExtension.First() != '.') {
+#endif
     mFileExtension = char16_t('.');
   }
   mFileExtension.Append(aFileExtension);
@@ -1578,7 +1715,12 @@ NS_IMETHODIMP nsExternalAppHandler::GetContentLength(int64_t* aContentLength) {
 
 NS_IMETHODIMP nsExternalAppHandler::GetBrowsingContextId(
     uint64_t* aBrowsingContextId) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aBrowsingContextId = fb_media_eha3_is_bc_id_or_zero(
+      mBrowsingContext ? 1 : 0, mBrowsingContext ? mBrowsingContext->Id() : 0ULL);
+#else
   *aBrowsingContextId = mBrowsingContext ? mBrowsingContext->Id() : 0;
+#endif
   return NS_OK;
 }
 
@@ -1735,10 +1877,19 @@ void nsExternalAppHandler::MaybeApplyDecodingForExtension(
       if (encEnum) {
         bool hasMore;
         nsresult rv = encEnum->HasMore(&hasMore);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_media_eha3_is_enc_has_more(NS_SUCCEEDED(rv) ? 1 : 0,
+                                          hasMore ? 1 : 0)) {
+          nsAutoCString encType;
+          rv = encEnum->GetNext(encType);
+          if (fb_media_eha3_is_enc_non_empty(NS_SUCCEEDED(rv) ? 1 : 0,
+                                             encType.IsEmpty() ? 1 : 0)) {
+#else
         if (NS_SUCCEEDED(rv) && hasMore) {
           nsAutoCString encType;
           rv = encEnum->GetNext(encType);
           if (NS_SUCCEEDED(rv) && !encType.IsEmpty()) {
+#endif
             MOZ_ASSERT(mExtProtSvc);
             mExtProtSvc->ApplyDecodingForExtension(extension, encType,
                                                    &applyConversion);
@@ -1755,10 +1906,20 @@ already_AddRefed<nsIInterfaceRequestor>
 nsExternalAppHandler::GetDialogParent() {
   nsCOMPtr<nsIInterfaceRequestor> dialogParent = mWindowContext;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha3_is_dlg_parent_bc(dialogParent ? 1 : 0,
+                                     mBrowsingContext ? 1 : 0)) {
+    dialogParent = do_QueryInterface(mBrowsingContext->GetDOMWindow());
+  }
+  if (fb_media_eha3_is_dlg_parent_top(dialogParent ? 1 : 0,
+                                      mBrowsingContext ? 1 : 0,
+                                      XRE_IsParentProcess() ? 1 : 0)) {
+#else
   if (!dialogParent && mBrowsingContext) {
     dialogParent = do_QueryInterface(mBrowsingContext->GetDOMWindow());
   }
   if (!dialogParent && mBrowsingContext && XRE_IsParentProcess()) {
+#endif
     RefPtr<Element> element = mBrowsingContext->Top()->GetEmbedderElement();
     if (element) {
       dialogParent = do_QueryInterface(element->OwnerDoc()->GetWindow());
@@ -1790,22 +1951,46 @@ NS_IMETHODIMP nsExternalAppHandler::OnStartRequest(nsIRequest* request) {
     // the download is in progress we set that flag so that timeout counter
     // measures do not kick in.
     nsCOMPtr<nsILoadInfo> loadInfo = aChannel->LoadInfo();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_eha3_is_https_upgrade_or(
+            static_cast<int32_t>(nsHTTPSOnlyUtils::GetUpgradeMode(loadInfo)),
+            static_cast<int32_t>(nsHTTPSOnlyUtils::NO_UPGRADE_MODE))) {
+      uint32_t httpsOnlyStatus = fb_media_eha3_https_set_flag(
+          loadInfo->GetHttpsOnlyStatus(),
+          static_cast<uint32_t>(nsILoadInfo::HTTPS_ONLY_DOWNLOAD_IN_PROGRESS));
+      loadInfo->SetHttpsOnlyStatus(httpsOnlyStatus);
+    }
+#else
     if (nsHTTPSOnlyUtils::GetUpgradeMode(loadInfo) !=
         nsHTTPSOnlyUtils::NO_UPGRADE_MODE) {
       uint32_t httpsOnlyStatus = loadInfo->GetHttpsOnlyStatus();
       httpsOnlyStatus |= nsILoadInfo::HTTPS_ONLY_DOWNLOAD_IN_PROGRESS;
       loadInfo->SetHttpsOnlyStatus(httpsOnlyStatus);
     }
+#endif
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha3_is_spam_check(
+          mForceSave ? 1 : 0,
+          StaticPrefs::browser_download_enable_spam_prevention() ? 1 : 0) &&
+      IsDownloadSpam(aChannel)) {
+#else
   if (!mForceSave && StaticPrefs::browser_download_enable_spam_prevention() &&
       IsDownloadSpam(aChannel)) {
+#endif
     return NS_OK;
   }
 
   mDownloadClassification = nsContentSecurityUtils::ClassifyDownload(aChannel);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha3_is_dl_forbidden(
+          mDownloadClassification,
+          static_cast<uint32_t>(nsITransfer::DOWNLOAD_FORBIDDEN))) {
+#else
   if (mDownloadClassification == nsITransfer::DOWNLOAD_FORBIDDEN) {
+#endif
     // If the download is rated as forbidden,
     // cancel the request so no ui knows about this.
     mCanceled = true;
@@ -1821,7 +2006,14 @@ NS_IMETHODIMP nsExternalAppHandler::OnStartRequest(nsIRequest* request) {
     // mSourceUrl will be an nsIFileURL anyway.
     nsCOMPtr<dom::nsIExternalHelperAppParent> parent(
         do_QueryInterface(request));
+#ifdef MOZ_FIREBLOOD_GECKO
+    mIsFileChannel =
+        fb_media_eha3_is_parent_file_chan(
+            parent ? 1 : 0,
+            (parent && parent->WasFileChannel()) ? 1 : 0) != 0;
+#else
     mIsFileChannel = parent && parent->WasFileChannel();
+#endif
   }
 
   // Get content length
@@ -1848,7 +2040,12 @@ NS_IMETHODIMP nsExternalAppHandler::OnStartRequest(nsIRequest* request) {
   // download. We don't run this in the content process, since we have
   // an instance running in the parent as well, which will handle this
   // if needed.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha3_is_close_win_parent(XRE_IsContentProcess() ? 1 : 0,
+                                        mMaybeCloseWindowHelper ? 1 : 0)) {
+#else
   if (!XRE_IsContentProcess() && mMaybeCloseWindowHelper) {
+#endif
     mBrowsingContext = mMaybeCloseWindowHelper->MaybeCloseWindow();
   }
 
@@ -1941,7 +2138,12 @@ NS_IMETHODIMP nsExternalAppHandler::OnStartRequest(nsIRequest* request) {
     if (handlerSvc) {
       handlerSvc->Exists(mMimeInfo, &mimeTypeIsInDatastore);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_eha3_is_no_datastore(handlerSvc ? 1 : 0,
+                                      mimeTypeIsInDatastore ? 1 : 0)) {
+#else
     if (!handlerSvc || !mimeTypeIsInDatastore) {
+#endif
       if (!GetNeverAskFlagFromPref(NEVER_ASK_FOR_SAVE_TO_DISK_PREF,
                                    MIMEType.get())) {
         // Don't need to ask after all.
@@ -1980,6 +2182,111 @@ NS_IMETHODIMP nsExternalAppHandler::OnStartRequest(nsIRequest* request) {
   int32_t action = nsIMIMEInfo::saveToDisk;
   mMimeInfo->GetPreferredAction(&action);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool forcePrompt =
+      fb_media_eha3_is_is_eq_i32(
+          static_cast<int32_t>(mReason),
+          static_cast<int32_t>(nsIHelperAppLauncherDialog::REASON_TYPESNIFFED)) !=
+      0;
+
+  // OK, now check why we're here
+  alwaysAsk =
+      fb_media_eha3_is_force_prompt_ask(
+          alwaysAsk ? 1 : 0, forcePrompt ? 1 : 0, action,
+          static_cast<int32_t>(nsIMIMEInfo::saveToDisk)) != 0;
+
+  bool shouldAutomaticallyHandleInternally =
+      fb_media_eha3_is_handle_int_eq(
+          action, static_cast<int32_t>(nsIMIMEInfo::handleInternally)) != 0;
+
+  // The built-in viewer is the only way to handle a PDF internally, so when it
+  // is disabled the user has to be asked instead: launching the file would fail
+  // because nsIMIMEInfo::handleInternally has no application to launch.
+  if (fb_media_eha3_is_pdf_internal_block(
+          shouldAutomaticallyHandleInternally ? 1 : 0,
+          MIMEType.EqualsLiteral(APPLICATION_PDF) ? 1 : 0,
+          nsContentUtils::IsPDFJSEnabled() ? 1 : 0)) {
+    shouldAutomaticallyHandleInternally = false;
+    alwaysAsk = true;
+  }
+
+  if (aChannel) {
+    uint32_t disposition = -1;
+    aChannel->GetContentDisposition(&disposition);
+    mForceSaveInternallyHandled =
+        fb_media_eha3_is_force_save_int_att(
+            shouldAutomaticallyHandleInternally ? 1 : 0, disposition,
+            static_cast<uint32_t>(nsIChannel::DISPOSITION_ATTACHMENT),
+            mozilla::StaticPrefs::
+                    browser_download_force_save_internally_handled_attachments()
+                ? 1
+                : 0) != 0;
+  }
+
+  // If we're not asking, check we actually know what to do:
+  if (!alwaysAsk) {
+    alwaysAsk =
+        fb_media_eha3_is_unknown_action_ask(
+            action, static_cast<int32_t>(nsIMIMEInfo::saveToDisk),
+            static_cast<int32_t>(nsIMIMEInfo::useHelperApp),
+            static_cast<int32_t>(nsIMIMEInfo::useSystemDefault),
+            shouldAutomaticallyHandleInternally ? 1 : 0) != 0;
+  }
+
+  // If we're handling with the OS default and we are that default, force
+  // asking, so we don't end up in an infinite loop:
+  if (fb_media_eha3_is_os_default_loop(
+          alwaysAsk ? 1 : 0, action,
+          static_cast<int32_t>(nsIMIMEInfo::useSystemDefault))) {
+    bool areOSDefault = false;
+    alwaysAsk =
+        fb_media_eha3_is_are_os_def_ask(
+            NS_SUCCEEDED(mMimeInfo->IsCurrentAppOSDefault(&areOSDefault)) ? 1
+                                                                          : 0,
+            areOSDefault ? 1 : 0) != 0;
+  } else if (fb_media_eha3_is_helper_app_check(
+                 alwaysAsk ? 1 : 0, action,
+                 static_cast<int32_t>(nsIMIMEInfo::useHelperApp))) {
+    nsCOMPtr<nsIHandlerApp> preferredApp;
+    mMimeInfo->GetPreferredApplicationHandler(getter_AddRefs(preferredApp));
+    nsCOMPtr<nsILocalHandlerApp> handlerApp = do_QueryInterface(preferredApp);
+    if (handlerApp) {
+      nsCOMPtr<nsIFile> executable;
+      handlerApp->GetExecutable(getter_AddRefs(executable));
+      nsCOMPtr<nsIFile> ourselves;
+      if (executable &&
+          // Despite the name, this really just fetches an nsIFile...
+          NS_SUCCEEDED(NS_GetSpecialDirectory(XRE_EXECUTABLE_FILE,
+                                              getter_AddRefs(ourselves)))) {
+        ourselves = nsMIMEInfoBase::GetCanonicalExecutable(ourselves);
+        executable = nsMIMEInfoBase::GetCanonicalExecutable(executable);
+        bool isSameApp = false;
+        alwaysAsk = fb_media_eha3_is_same_app_ask(
+                        NS_FAILED(executable->Equals(ourselves, &isSameApp))
+                            ? 1
+                            : 0,
+                        isSameApp ? 1 : 0) != 0;
+      }
+    }
+  }
+
+  // if we were told that we _must_ save to disk without asking, all the stuff
+  // before this is irrelevant; override it
+  if (fb_media_eha3_is_force_save_override(
+          mForceSave ? 1 : 0, mForceSaveInternallyHandled ? 1 : 0)) {
+    alwaysAsk = false;
+    action = nsIMIMEInfo::saveToDisk;
+    shouldAutomaticallyHandleInternally = false;
+  }
+  // Additionally, if we are asked by the OS to open a local file,
+  // automatically downloading it to create a second copy of that file doesn't
+  // really make sense. We should ask the user what they want to do.
+  if (fb_media_eha3_is_local_file_save_ask(
+          mSourceUrl->SchemeIs("file") ? 1 : 0, alwaysAsk ? 1 : 0, action,
+          static_cast<int32_t>(nsIMIMEInfo::saveToDisk))) {
+    alwaysAsk = true;
+  }
+#else
   bool forcePrompt = mReason == nsIHelperAppLauncherDialog::REASON_TYPESNIFFED;
 
   // OK, now check why we're here
@@ -2061,6 +2368,7 @@ NS_IMETHODIMP nsExternalAppHandler::OnStartRequest(nsIRequest* request) {
       action == nsIMIMEInfo::saveToDisk) {
     alwaysAsk = true;
   }
+#endif
 
   // If adding new checks, make sure this is the last check before telemetry
   // and going ahead with opening the file!
@@ -2070,8 +2378,15 @@ NS_IMETHODIMP nsExternalAppHandler::OnStartRequest(nsIRequest* request) {
    * We can skip this check, though, if we have a setting to open in a
    * helper app.
    */
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha3_is_win_exec_check_skip(
+          alwaysAsk ? 1 : 0, action,
+          static_cast<int32_t>(nsIMIMEInfo::saveToDisk),
+          shouldAutomaticallyHandleInternally ? 1 : 0)) {
+#else
   if (!alwaysAsk && action != nsIMIMEInfo::saveToDisk &&
       !shouldAutomaticallyHandleInternally) {
+#endif
     nsCOMPtr<nsIHandlerApp> prefApp;
     mMimeInfo->GetPreferredApplicationHandler(getter_AddRefs(prefApp));
     if (action != nsIMIMEInfo::useHelperApp || !prefApp) {
@@ -2112,9 +2427,16 @@ NS_IMETHODIMP nsExternalAppHandler::OnStartRequest(nsIRequest* request) {
     // abort the load....
   } else {
     // We need to do the save/open immediately, then.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_eha3_is_launch_action_kind(
+            action, static_cast<int32_t>(nsIMIMEInfo::useHelperApp),
+            static_cast<int32_t>(nsIMIMEInfo::useSystemDefault),
+            shouldAutomaticallyHandleInternally ? 1 : 0)) {
+#else
     if (action == nsIMIMEInfo::useHelperApp ||
         action == nsIMIMEInfo::useSystemDefault ||
         shouldAutomaticallyHandleInternally) {
+#endif
       // Check if the file is local, in which case just launch it from where it
       // is. Otherwise, set the file to launch once it's finished downloading.
       rv = mIsFileChannel ? LaunchLocalFile()
@@ -2142,17 +2464,35 @@ bool nsExternalAppHandler::IsDownloadSpam(nsIChannel* aChannel) {
   if (permission) {
     uint32_t capability;
     permission->GetCapability(&capability);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_eha3_is_cap_match(
+            capability,
+            static_cast<uint32_t>(nsIPermissionManager::DENY_ACTION))) {
+#else
     if (capability == nsIPermissionManager::DENY_ACTION) {
+#endif
       mCanceled = true;
       aChannel->Cancel(NS_ERROR_ABORT);
       return true;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_eha3_is_cap_match(
+            capability,
+            static_cast<uint32_t>(nsIPermissionManager::ALLOW_ACTION))) {
+#else
     if (capability == nsIPermissionManager::ALLOW_ACTION) {
+#endif
       return false;
     }
     // If no action is set (i.e: null), we set PROMPT_ACTION by default,
     // which will notify the Downloads UI to open the panel on the next request.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_eha3_is_cap_match(
+            capability,
+            static_cast<uint32_t>(nsIPermissionManager::PROMPT_ACTION))) {
+#else
     if (capability == nsIPermissionManager::PROMPT_ACTION) {
+#endif
       nsCOMPtr<nsIObserverService> observerService =
           mozilla::services::GetObserverService();
       RefPtr<BrowsingContext> browsingContext;
@@ -2300,7 +2640,13 @@ void nsExternalAppHandler::SendStatusChange(ErrorType type, nsresult rv,
           // instead, get it's docshell and use it to alert the user.
           if (!prompter) {
             nsCOMPtr<nsPIDOMWindowOuter> window(do_GetInterface(dialogParent));
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_media_eha3_is_no_prompter_pair(
+                    window ? 1 : 0,
+                    (window && window->GetDocShell()) ? 1 : 0)) {
+#else
             if (!window || !window->GetDocShell()) {
+#endif
               return;
             }
 
@@ -2336,14 +2682,24 @@ nsExternalAppHandler::OnDataAvailable(nsIRequest* request,
                                       uint64_t sourceOffset, uint32_t count) {
   nsresult rv = NS_OK;
   // first, check to see if we've been canceled....
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha3_is_data_avail_abort(mCanceled ? 1 : 0, mSaver ? 1 : 0)) {
+#else
   if (mCanceled || !mSaver) {
+#endif
     // then go cancel our underlying channel too
     return request->Cancel(NS_BINDING_ABORTED);
   }
 
   // read the data out of the stream and write it to the temp file.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha3_is_is_nz_u32(count)) {
+    mProgress = fb_media_eha3_is_progress_add(
+        static_cast<uint64_t>(mProgress), static_cast<uint64_t>(count));
+#else
   if (count > 0) {
     mProgress += count;
+#endif
 
     nsCOMPtr<nsIStreamListener> saver = do_QueryInterface(mSaver);
     rv = saver->OnDataAvailable(request, inStr, sourceOffset, count);
@@ -2378,7 +2734,12 @@ NS_IMETHODIMP nsExternalAppHandler::OnStopRequest(nsIRequest* request,
   mStopRequestIssued = true;
 
   // Cancel if the request did not complete successfully.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha3_is_stop_req_error(mCanceled ? 1 : 0,
+                                      NS_FAILED(aStatus) ? 1 : 0)) {
+#else
   if (!mCanceled && NS_FAILED(aStatus)) {
+#endif
     // Send error notification.
     nsAutoString tempFilePath;
     if (mTempFile) mTempFile->GetPath(tempFilePath);
@@ -2388,7 +2749,11 @@ NS_IMETHODIMP nsExternalAppHandler::OnStopRequest(nsIRequest* request,
   }
 
   // first, check to see if we've been canceled....
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha3_is_stop_req_skip(mCanceled ? 1 : 0, mSaver ? 1 : 0)) {
+#else
   if (mCanceled || !mSaver) {
+#endif
     return NS_OK;
   }
 
