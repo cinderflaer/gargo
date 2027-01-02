@@ -89,7 +89,12 @@ HTMLEditor::DeleteTextAndTextNodesWithTransaction(
  */
 static bool NodeIsInvisibleOrLineBreakFollowedByBlockBoundary(
     const nsINode& aNode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(fb_widget_hedh_node_inv_early(aNode.IsText() ? 1 : 0,
+                                                 aNode.IsElement() ? 1 : 0))) {
+#else
   if (MOZ_UNLIKELY(!aNode.IsText() && !aNode.IsElement())) {
+#endif
     return true;  // nodes not `Text` nor an element are invisible.
   }
   if (const Text* const text = Text::FromNode(aNode)) {
@@ -112,11 +117,23 @@ static bool NodeIsInvisibleOrLineBreakFollowedByBlockBoundary(
       const Maybe<EditorRawLineBreak> preformattedLineBreak =
           EditorRawLineBreak::CreateIfTextHasOnlyOneAndNoOtherVisibleCharacters(
               *visibleLeaf->AsText());
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (!fb_widget_hedh_leaf_pre_lb_inv(
+              preformattedLineBreak.isSome() ? 1 : 0,
+              (preformattedLineBreak.isSome() &&
+               HTMLEditUtils::IsPreformattedLineBreakFollowedByBlockBoundary(
+                   preformattedLineBreak->To<EditorRawDOMPoint>(),
+                   HTMLEditUtils::SkipWhiteSpaceStyleCheck::Yes, nullptr,
+                   &followingBlockBoundaryElement))
+                  ? 1
+                  : 0)) {
+#else
       if (!preformattedLineBreak ||
           !HTMLEditUtils::IsPreformattedLineBreakFollowedByBlockBoundary(
               preformattedLineBreak->To<EditorRawDOMPoint>(),
               HTMLEditUtils::SkipWhiteSpaceStyleCheck::Yes, nullptr,
               &followingBlockBoundaryElement)) {
+#endif
         return false;  // Visible `Text`.
       }
     } else {
@@ -140,21 +157,41 @@ static bool NodeIsInvisibleOrLineBreakFollowedByBlockBoundary(
 bool HTMLEditor::AutoDeleteRangesHandler::
     CanFallbackToDeleteRangeWithTransaction(
         const dom::Range& aRangeToDelete) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_hedh_can_fallback_one(
+      IsHandlingRecursively() ? 1 : 0, aRangeToDelete.Collapsed() ? 1 : 0,
+      EditorBase::HowToHandleCollapsedRangeFor(mOriginalDirectionAndAmount) ==
+              EditorBase::HowToHandleCollapsedRange::Ignore
+          ? 1
+          : 0);
+#else
   return !IsHandlingRecursively() &&
          (!aRangeToDelete.Collapsed() ||
           EditorBase::HowToHandleCollapsedRangeFor(
               mOriginalDirectionAndAmount) !=
               EditorBase::HowToHandleCollapsedRange::Ignore);
+#endif
 }
 
 bool HTMLEditor::AutoDeleteRangesHandler::
     CanFallbackToDeleteRangesWithTransaction(
         const AutoClonedSelectionRangeArray& aRangesToDelete) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_hedh_can_fallback_many(
+      IsHandlingRecursively() ? 1 : 0,
+      aRangesToDelete.Ranges().IsEmpty() ? 1 : 0,
+      aRangesToDelete.IsCollapsed() ? 1 : 0,
+      EditorBase::HowToHandleCollapsedRangeFor(mOriginalDirectionAndAmount) ==
+              EditorBase::HowToHandleCollapsedRange::Ignore
+          ? 1
+          : 0);
+#else
   return !IsHandlingRecursively() && !aRangesToDelete.Ranges().IsEmpty() &&
          (!aRangesToDelete.IsCollapsed() ||
           EditorBase::HowToHandleCollapsedRangeFor(
               mOriginalDirectionAndAmount) !=
               EditorBase::HowToHandleCollapsedRange::Ignore);
+#endif
 }
 
 Result<CaretPoint, nsresult>
@@ -165,11 +202,20 @@ HTMLEditor::AutoDeleteRangesHandler::FallbackToDeleteRangesWithTransaction(
   MOZ_ASSERT(CanFallbackToDeleteRangesWithTransaction(aRangesToDelete));
 
   const auto stripWrappers = [&]() -> nsIEditor::EStripWrappers {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return static_cast<nsIEditor::EStripWrappers>(
+        fb_widget_hedh_effective_strip(
+            static_cast<int32_t>(mOriginalStripWrappers),
+            static_cast<int32_t>(nsIEditor::eStrip),
+            static_cast<int32_t>(nsIEditor::eNoStrip),
+            aEditingHost.IsContentEditablePlainTextOnly() ? 1 : 0));
+#else
     if (mOriginalStripWrappers == nsIEditor::eStrip &&
         aEditingHost.IsContentEditablePlainTextOnly()) {
       return nsIEditor::eNoStrip;
     }
     return mOriginalStripWrappers;
+#endif
   }();
 
   {
@@ -177,7 +223,12 @@ HTMLEditor::AutoDeleteRangesHandler::FallbackToDeleteRangesWithTransaction(
                                         &aRangesToDelete.FirstRangeRef());
     for (OwningNonNull<dom::Range>& range :
          Reversed(aRangesToDelete.Ranges())) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (MOZ_UNLIKELY(fb_widget_hedh_skip_range_norm(
+              range->IsPositioned() ? 1 : 0, range->Collapsed() ? 1 : 0))) {
+#else
       if (MOZ_UNLIKELY(!range->IsPositioned() || range->Collapsed())) {
+#endif
         continue;
       }
       Maybe<AutoTrackDOMRange> trackRange;
@@ -229,18 +280,36 @@ HTMLEditor::AutoDeleteRangesHandler::ComputeRangesToDeleteRangesWithTransaction(
   MOZ_ASSERT(!aRangesToDelete.Ranges().IsEmpty());
   const EditorBase::HowToHandleCollapsedRange howToHandleCollapsedRange =
       EditorBase::HowToHandleCollapsedRangeFor(aDirectionAndAmount);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hedh_collapsed_ignored(
+          aRangesToDelete.IsCollapsed() ? 1 : 0,
+          howToHandleCollapsedRange ==
+                  EditorBase::HowToHandleCollapsedRange::Ignore
+              ? 1
+              : 0))) {
+#else
   if (NS_WARN_IF(aRangesToDelete.IsCollapsed() &&
                  howToHandleCollapsedRange ==
                      EditorBase::HowToHandleCollapsedRange::Ignore)) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
   const auto stripWrappers = [&]() -> nsIEditor::EStripWrappers {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return static_cast<nsIEditor::EStripWrappers>(
+        fb_widget_hedh_effective_strip(
+            static_cast<int32_t>(mOriginalStripWrappers),
+            static_cast<int32_t>(nsIEditor::eStrip),
+            static_cast<int32_t>(nsIEditor::eNoStrip),
+            aEditingHost.IsContentEditablePlainTextOnly() ? 1 : 0));
+#else
     if (mOriginalStripWrappers == nsIEditor::eStrip &&
         aEditingHost.IsContentEditablePlainTextOnly()) {
       return nsIEditor::eNoStrip;
     }
     return mOriginalStripWrappers;
+#endif
   }();
 
   aRangesToDelete.ExtendRangeToContainSurroundingInvisibleWhiteSpaces(
@@ -272,46 +341,71 @@ HTMLEditor::AutoDeleteRangesHandler::AutoBlockElementsJoiner::Run(
     HTMLEditor& aHTMLEditor, nsIEditor::EDirection aDirectionAndAmount,
     nsIEditor::EStripWrappers aStripWrappers, const EditorDOMPoint& aCaretPoint,
     dom::Range& aRangeToDelete, const Element& aEditingHost) {
-  switch (mMode) {
-    case Mode::JoinCurrentBlock: {
-      Result<EditActionResult, nsresult> result =
-          HandleDeleteAtCurrentBlockBoundary(aHTMLEditor, aDirectionAndAmount,
-                                             aCaretPoint, aEditingHost);
-      NS_WARNING_ASSERTION(result.isOk(),
-                           "AutoBlockElementsJoiner::"
-                           "HandleDeleteAtCurrentBlockBoundary() failed");
-      return result;
-    }
-    case Mode::JoinOtherBlock: {
-      Result<EditActionResult, nsresult> result =
-          HandleDeleteAtOtherBlockBoundary(aHTMLEditor, aDirectionAndAmount,
-                                           aStripWrappers, aCaretPoint,
-                                           aRangeToDelete, aEditingHost);
-      NS_WARNING_ASSERTION(
-          result.isOk(),
-          "AutoBlockElementsJoiner::HandleDeleteAtOtherBlockBoundary() failed");
-      return result;
-    }
-    case Mode::DeleteBRElement:
-    case Mode::DeletePrecedingBRElementOfBlock:
-    case Mode::DeletePrecedingPreformattedLineBreak: {
-      Result<EditActionResult, nsresult> result = HandleDeleteLineBreak(
-          aHTMLEditor, aDirectionAndAmount, aCaretPoint, aEditingHost);
-      NS_WARNING_ASSERTION(
-          result.isOk(),
-          "AutoBlockElementsJoiner::HandleDeleteLineBreak() failed");
-      return result;
-    }
-    case Mode::JoinBlocksInSameParent:
-    case Mode::DeleteContentInRange:
-    case Mode::DeleteNonCollapsedRange:
-    case Mode::DeletePrecedingLinesAndContentInRange:
-      MOZ_ASSERT_UNREACHABLE("This mode should be handled in the other Run()");
-      return Err(NS_ERROR_UNEXPECTED);
-    case Mode::NotInitialized:
-      return EditActionResult::IgnoredResult();
+  if (
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_widget_hedh_mode_is_join_cur(static_cast<int32_t>(mMode),
+                                      static_cast<int32_t>(Mode::JoinCurrentBlock))
+#else
+      mMode == Mode::JoinCurrentBlock
+#endif
+  ) {
+    Result<EditActionResult, nsresult> result =
+        HandleDeleteAtCurrentBlockBoundary(aHTMLEditor, aDirectionAndAmount,
+                                           aCaretPoint, aEditingHost);
+    NS_WARNING_ASSERTION(result.isOk(),
+                         "AutoBlockElementsJoiner::"
+                         "HandleDeleteAtCurrentBlockBoundary() failed");
+    return result;
   }
-  return Err(NS_ERROR_NOT_INITIALIZED);
+  if (
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_widget_hedh_mode_is_join_other(static_cast<int32_t>(mMode),
+                                        static_cast<int32_t>(Mode::JoinOtherBlock))
+#else
+      mMode == Mode::JoinOtherBlock
+#endif
+  ) {
+    Result<EditActionResult, nsresult> result =
+        HandleDeleteAtOtherBlockBoundary(aHTMLEditor, aDirectionAndAmount,
+                                         aStripWrappers, aCaretPoint,
+                                         aRangeToDelete, aEditingHost);
+    NS_WARNING_ASSERTION(
+        result.isOk(),
+        "AutoBlockElementsJoiner::HandleDeleteAtOtherBlockBoundary() failed");
+    return result;
+  }
+  if (
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_widget_hedh_mode_is_del_lb(
+          static_cast<int32_t>(mMode),
+          static_cast<int32_t>(Mode::DeleteBRElement),
+          static_cast<int32_t>(Mode::DeletePrecedingBRElementOfBlock),
+          static_cast<int32_t>(Mode::DeletePrecedingPreformattedLineBreak))
+#else
+      mMode == Mode::DeleteBRElement ||
+      mMode == Mode::DeletePrecedingBRElementOfBlock ||
+      mMode == Mode::DeletePrecedingPreformattedLineBreak
+#endif
+  ) {
+    Result<EditActionResult, nsresult> result = HandleDeleteLineBreak(
+        aHTMLEditor, aDirectionAndAmount, aCaretPoint, aEditingHost);
+    NS_WARNING_ASSERTION(
+        result.isOk(),
+        "AutoBlockElementsJoiner::HandleDeleteLineBreak() failed");
+    return result;
+  }
+  if (
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_widget_hedh_mode_is_not_init(static_cast<int32_t>(mMode),
+                                      static_cast<int32_t>(Mode::NotInitialized))
+#else
+      mMode == Mode::NotInitialized
+#endif
+  ) {
+    return EditActionResult::IgnoredResult();
+  }
+  MOZ_ASSERT_UNREACHABLE("This mode should be handled in the other Run()");
+  return Err(NS_ERROR_UNEXPECTED);
 }
 
 nsresult HTMLEditor::AutoDeleteRangesHandler::AutoBlockElementsJoiner::
@@ -480,17 +574,29 @@ nsresult HTMLEditor::ComputeTargetRanges(
   if (scanner.IsInTableCellSelectionMode()) {
     // If it's in table cell selection mode, we'll delete all childen in
     // the all selected table cell elements,
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hedh_table_sel_all(
+            static_cast<uint32_t>(scanner.ElementsRef().Length()),
+            static_cast<uint32_t>(aRangesToDelete.Ranges().Length()))) {
+#else
     if (scanner.ElementsRef().Length() == aRangesToDelete.Ranges().Length()) {
+#endif
       return NS_OK;
     }
     // but will ignore all ranges which does not select a table cell.
     size_t removedRanges = 0;
     for (size_t i = 1; i < scanner.ElementsRef().Length(); i++) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      const size_t idx = fb_widget_hedh_table_idx_sub(
+          static_cast<uint32_t>(i), static_cast<uint32_t>(removedRanges));
+#else
+      const size_t idx = i - removedRanges;
+#endif
       if (HTMLEditUtils::GetTableCellElementIfOnlyOneSelected(
-              aRangesToDelete.Ranges()[i - removedRanges]) !=
+              aRangesToDelete.Ranges()[idx]) !=
           scanner.ElementsRef()[i]) {
         // XXX Need to manage anchor-focus range too!
-        aRangesToDelete.Ranges().RemoveElementAt(i - removedRanges);
+        aRangesToDelete.Ranges().RemoveElementAt(idx);
         removedRanges++;
       }
     }
@@ -506,10 +612,20 @@ nsresult HTMLEditor::ComputeTargetRanges(
   // Delete each range if completely in a replaced element or a void element
   // because collapsing the range outside may cause the surrounding content
   // which is outside the selection range will be deleted.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hedh_adjust_removed_all(
+          aRangesToDelete.AdjustRangesNotInReplacedNorVoidElements(
+              AutoClonedRangeArray::RangeInReplacedOrVoidElement::Delete,
+              *editingHost)
+              ? 1
+              : 0,
+          aRangesToDelete.Ranges().IsEmpty() ? 1 : 0)) {
+#else
   if (aRangesToDelete.AdjustRangesNotInReplacedNorVoidElements(
           AutoClonedRangeArray::RangeInReplacedOrVoidElement::Delete,
           *editingHost) &&
       !aRangesToDelete.Ranges().Length()) {
+#endif
     return NS_ERROR_EDITOR_NO_EDITABLE_RANGE;
   }
   AutoDeleteRangesHandler deleteHandler;
@@ -548,7 +664,11 @@ Result<EditActionResult, nsresult> HTMLEditor::HandleDeleteSelection(
     uint32_t selectionEnd =
         std::min(editContext->SelectionEnd(),
                  static_cast<uint32_t>(editContext->TextLength()));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_widget_hedh_edit_ctx_collapsed(selectionStart, selectionEnd)) {
+#else
     if (selectionStart != selectionEnd) {
+#endif
 #endif
       // Selection is not collapsed, so we just delete it
       editContext->UpdateTextAndFireEvent(selectionStart, selectionEnd, u""_ns);
@@ -619,19 +739,39 @@ Result<EditActionResult, nsresult> HTMLEditor::HandleDeleteSelection(
     // However, we don't want to do this if the textupdate handler
     // changed the text next to the caret, since then this may not be a simple
     // deletion.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hedh_can_update_bidi(
+            frameSelection ? 1 : 0,
+            editContext->WasTextNextToCaretChangedByTextUpdateHandler() ? 1
+                                                                        : 0)) {
+      bidiLevelManager.MaybeUpdateCaretBidiLevel(*this);
+      frameSelection->SetHint(
+          fb_widget_hedh_edit_ctx_hint_before(
+              DirectionIsBackspace(aDirectionAndAmount) ? 1 : 0)
+              ? CaretAssociationHint::Before
+              : CaretAssociationHint::After);
+#else
     if (frameSelection &&
         !editContext->WasTextNextToCaretChangedByTextUpdateHandler()) {
       bidiLevelManager.MaybeUpdateCaretBidiLevel(*this);
       frameSelection->SetHint(DirectionIsBackspace(aDirectionAndAmount)
                                   ? CaretAssociationHint::Before
                                   : CaretAssociationHint::After);
+#endif
       // Otherwise DeleteSelectionAsSubAction will overwrite this.
       TopLevelEditSubActionDataRef().mDidExplicitlySetInterLine = true;
     }
     return EditActionResult::HandledResult();
   }
 
-  if (MOZ_UNLIKELY(!SelectionRef().RangeCount())) {
+  if (MOZ_UNLIKELY(
+#ifdef MOZ_FIREBLOOD_GECKO
+          fb_widget_hedh_range_empty_check(
+              static_cast<uint32_t>(SelectionRef().RangeCount()))
+#else
+          !SelectionRef().RangeCount()
+#endif
+              )) {
     return Err(NS_ERROR_EDITOR_NO_EDITABLE_RANGE);
   }
 
@@ -667,7 +807,12 @@ Result<EditActionResult, nsresult> HTMLEditor::HandleDeleteSelection(
   // NodeIsInLimiters() to extend the range for deletion.  But if focus event
   // doesn't receive yet, ancestor hasn't been set yet.  So we need to set
   // ancestor limiter to editing host, <body> or something else in such case.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hedh_need_set_ancestor_lim(
+          rangesToDelete.GetAncestorLimiter() ? 1 : 0)) {
+#else
   if (!rangesToDelete.GetAncestorLimiter()) {
+#endif
     rangesToDelete.SetAncestorLimiter(FindSelectionRoot(*editingHost));
   }
   if (MOZ_UNLIKELY(rangesToDelete.Ranges().IsEmpty())) {
@@ -685,7 +830,14 @@ Result<EditActionResult, nsresult> HTMLEditor::HandleDeleteSelection(
       rangesToDelete.Ranges().IsEmpty()) {
     // Collapse Selection to the first editable range to avoid the toplevel edit
     // subaction handler to be confused at non-selection ranges.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hedh_need_collapse_non_del(
+            GetTopLevelEditSubAction() == EditSubAction::eDeleteSelectedContent
+                ? 1
+                : 0)) {
+#else
     if (GetTopLevelEditSubAction() != EditSubAction::eDeleteSelectedContent) {
+#endif
       AutoClonedSelectionRangeArray editableSelectionRanges(SelectionRef());
       editableSelectionRanges.EnsureOnlyEditableRanges(*editingHost);
       if (!editableSelectionRanges.GetAncestorLimiter()) {
@@ -712,7 +864,13 @@ Result<EditActionResult, nsresult> HTMLEditor::HandleDeleteSelection(
   AutoDeleteRangesHandler deleteHandler;
   Result<EditActionResult, nsresult> result = deleteHandler.Run(
       *this, aDirectionAndAmount, aStripWrappers, rangesToDelete, *editingHost);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(fb_widget_hedh_run_canceled(
+          result.isErr() ? 1 : 0,
+          (result.isOk() && result.inspect().Canceled()) ? 1 : 0))) {
+#else
   if (MOZ_UNLIKELY(result.isErr()) || result.inspect().Canceled()) {
+#endif
     NS_WARNING_ASSERTION(result.isOk(),
                          "AutoDeleteRangesHandler::Run() failed");
     return result;
@@ -728,12 +886,24 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::DeleteLineBreakWithTransaction(
   MOZ_ASSERT_IF(aLineBreak.IsPreformattedLineBreak(),
                 aLineBreak.CharAtOffsetIsLineBreak());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hedh_lb_is_whole_node(
+          aLineBreak.IsHTMLBRElement() ? 1 : 0,
+          aLineBreak.TextIsOnlyPreformattedLineBreak() ? 1 : 0)) {
+    const OwningNonNull<nsIContent> nodeToDelete = [&]() -> nsIContent& {
+      if (!fb_widget_hedh_lb_strip_inlines(
+              static_cast<int32_t>(aDeleteEmptyInlines),
+              static_cast<int32_t>(nsIEditor::eNoStrip))) {
+        return aLineBreak.ContentRef();
+      }
+#else
   if (aLineBreak.IsHTMLBRElement() ||
       aLineBreak.TextIsOnlyPreformattedLineBreak()) {
     const OwningNonNull<nsIContent> nodeToDelete = [&]() -> nsIContent& {
       if (aDeleteEmptyInlines == nsIEditor::eNoStrip) {
         return aLineBreak.ContentRef();
       }
+#endif
       Element* const newEmptyInlineElement =
           HTMLEditUtils::GetMostDistantAncestorEditableEmptyInlineElement(
               aLineBreak.ContentRef(),
@@ -751,8 +921,15 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::DeleteLineBreakWithTransaction(
       NS_WARNING("EditorBase::DeleteNodeWithTransaction() failed");
       return Err(rv);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_widget_hedh_lb_after_del_invalid(
+            nextSibling ? 1 : 0,
+            (nextSibling && nextSibling->GetParentNode() == parentNode) ? 1 : 0,
+            parentNode->IsInComposedDoc() ? 1 : 0))) {
+#else
     if (NS_WARN_IF(nextSibling && nextSibling->GetParentNode() != parentNode) ||
         NS_WARN_IF(!parentNode->IsInComposedDoc())) {
+#endif
       return Err(NS_ERROR_EDITOR_UNEXPECTED_DOM_TREE);
     }
     return nextSibling ? EditorDOMPoint(nextSibling)
@@ -794,8 +971,14 @@ Result<CaretPoint, nsresult> HTMLEditor::DeleteRangesWithTransaction(
     return result;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isDeleteSelection = fb_widget_hedh_is_delete_sel_action(
+      static_cast<int32_t>(GetTopLevelEditSubAction()),
+      static_cast<int32_t>(EditSubAction::eDeleteSelectedContent));
+#else
   const bool isDeleteSelection =
       GetTopLevelEditSubAction() == EditSubAction::eDeleteSelectedContent;
+#endif
   EditorDOMPoint pointToPutCaret = result.unwrap().UnwrapCaretPoint();
   MOZ_ASSERT_IF(pointToPutCaret.IsSet(), HTMLEditUtils::IsSimplyEditableNode(
                                              *pointToPutCaret.GetContainer()));
@@ -805,14 +988,27 @@ Result<CaretPoint, nsresult> HTMLEditor::DeleteRangesWithTransaction(
       // Refer the start boundary of the range because it should be end of the
       // preceding content, but the end boundary may be in an ancestor when an
       // ancestor element of end boundary has already been deleted.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (MOZ_UNLIKELY(fb_widget_hedh_del_range_skip(
+              range->IsPositioned() ? 1 : 0,
+              (range->IsPositioned() && range->GetStartContainer()->IsContent())
+                  ? 1
+                  : 0))) {
+#else
       if (MOZ_UNLIKELY(!range->IsPositioned() ||
                        !range->GetStartContainer()->IsContent())) {
+#endif
         continue;
       }
       EditorDOMPoint pointToInsertLineBreak(range->StartRef());
       // Don't remove empty inline elements in the plaintext-only mode because
       // nobody can restore the style again.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hedh_is_strip_mode(static_cast<int32_t>(aStripWrappers),
+                                       static_cast<int32_t>(nsIEditor::eStrip))) {
+#else
       if (aStripWrappers == nsIEditor::eStrip) {
+#endif
         const OwningNonNull<nsIContent> maybeEmptyContent =
             *pointToInsertLineBreak.ContainerAs<nsIContent>();
         if (MOZ_UNLIKELY(
@@ -822,8 +1018,17 @@ Result<CaretPoint, nsresult> HTMLEditor::DeleteRangesWithTransaction(
         // If the `Text` becomes invisible but has collapsible white-spaces, we
         // shouldn't delete it because the deletion deletes only before or after
         // the white-space to keep the white-space visible.
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_hedh_del_range_strip_empty(
+                maybeEmptyContent->IsText() ? 1 : 0,
+                maybeEmptyContent->IsText()
+                    ? static_cast<uint32_t>(
+                          maybeEmptyContent->AsText()->TextDataLength())
+                    : 0u)) {
+#else
         if (!maybeEmptyContent->IsText() ||
             !maybeEmptyContent->AsText()->TextDataLength()) {
+#endif
           Result<CaretPoint, nsresult> caretPointOrError =
               DeleteEmptyInclusiveAncestorInlineElements(maybeEmptyContent,
                                                          *editingHost);
@@ -850,8 +1055,14 @@ Result<CaretPoint, nsresult> HTMLEditor::DeleteRangesWithTransaction(
         }
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hedh_mail_cite_needed(
+              IsMailEditor() ? 1 : 0, IsPlaintextMailComposer() ? 1 : 0,
+              pointToInsertLineBreak.IsInContentNode() ? 1 : 0)) {
+#else
       if ((IsMailEditor() || IsPlaintextMailComposer()) &&
           MOZ_LIKELY(pointToInsertLineBreak.IsInContentNode())) {
+#endif
         AutoTrackDOMPoint trackPointToInsertLineBreak(RangeUpdaterRef(),
                                                       &pointToInsertLineBreak);
         nsresult rv = DeleteMostAncestorMailCiteElementIfEmpty(
@@ -890,9 +1101,17 @@ Result<CaretPoint, nsresult> HTMLEditor::DeleteRangesWithTransaction(
         Result<CreateLineBreakResult, nsresult> insertPaddingBRElementOrError =
             InsertPaddingBRElementIfNeeded(
                 pointToInsertLineBreak,
+#ifdef MOZ_FIREBLOOD_GECKO
+                static_cast<nsIEditor::EStripWrappers>(
+                    fb_widget_hedh_pad_strip_mode(
+                        editingHost->IsContentEditablePlainTextOnly() ? 1 : 0,
+                        static_cast<int32_t>(nsIEditor::eNoStrip),
+                        static_cast<int32_t>(nsIEditor::eStrip))),
+#else
                 editingHost->IsContentEditablePlainTextOnly()
                     ? nsIEditor::eNoStrip
                     : nsIEditor::eStrip,
+#endif
                 *editingHost);
         if (MOZ_UNLIKELY(insertPaddingBRElementOrError.isErr())) {
           NS_WARNING("HTMLEditor::InsertPaddingBRElementIfNeeded() failed");
@@ -930,9 +1149,16 @@ nsresult HTMLEditor::AutoDeleteRangesHandler::ComputeRangesToDelete(
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  SelectionWasCollapsed selectionWasCollapsed =
+      fb_widget_hedh_sel_was_collapsed(aRangesToDelete.IsCollapsed() ? 1 : 0)
+          ? SelectionWasCollapsed::Yes
+          : SelectionWasCollapsed::No;
+#else
   SelectionWasCollapsed selectionWasCollapsed = aRangesToDelete.IsCollapsed()
                                                     ? SelectionWasCollapsed::Yes
                                                     : SelectionWasCollapsed::No;
+#endif
   if (selectionWasCollapsed == SelectionWasCollapsed::Yes) {
     const auto startPoint =
         aRangesToDelete.GetFirstRangeStartPoint<EditorDOMPoint>();
@@ -990,11 +1216,22 @@ nsresult HTMLEditor::AutoDeleteRangesHandler::ComputeRangesToDelete(
       return shrunkenResult.unwrapErr();
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hedh_shrunk_update_dir(shrunkenResult.inspect() ? 1 : 0,
+                                         aRangesToDelete.IsCollapsed() ? 1
+                                                                       : 0)) {
+      aDirectionAndAmount = extendResult.unwrap();
+    }
+
+    if (fb_widget_hedh_dir_is_none(static_cast<int32_t>(aDirectionAndAmount),
+                                   static_cast<int32_t>(nsIEditor::eNone))) {
+#else
     if (!shrunkenResult.inspect() || !aRangesToDelete.IsCollapsed()) {
       aDirectionAndAmount = extendResult.unwrap();
     }
 
     if (aDirectionAndAmount == nsIEditor::eNone) {
+#endif
       MOZ_ASSERT(aRangesToDelete.Ranges().Length() == 1);
       if (!CanFallbackToDeleteRangesWithTransaction(aRangesToDelete)) {
         // XXX In this case, do we need to modify the range again?
@@ -1021,12 +1258,22 @@ nsresult HTMLEditor::AutoDeleteRangesHandler::ComputeRangesToDelete(
       }
       const WSRunScanner wsRunScannerAtCaret(
           {WSRunScanner::Option::OnlyEditableNodes}, caretPoint);
+#ifdef MOZ_FIREBLOOD_GECKO
+      const WSScanResult scanFromCaretPointResult =
+          fb_widget_hedh_dir_is_next(static_cast<int32_t>(aDirectionAndAmount),
+                                     static_cast<int32_t>(nsIEditor::eNext))
+              ? wsRunScannerAtCaret
+                    .ScanInclusiveNextVisibleNodeOrBlockBoundaryFrom(caretPoint)
+              : wsRunScannerAtCaret.ScanPreviousVisibleNodeOrBlockBoundaryFrom(
+                    caretPoint);
+#else
       const WSScanResult scanFromCaretPointResult =
           aDirectionAndAmount == nsIEditor::eNext
               ? wsRunScannerAtCaret
                     .ScanInclusiveNextVisibleNodeOrBlockBoundaryFrom(caretPoint)
               : wsRunScannerAtCaret.ScanPreviousVisibleNodeOrBlockBoundaryFrom(
                     caretPoint);
+#endif
       if (scanFromCaretPointResult.Failed()) {
         NS_WARNING(
             "WSRunScanner::Scan(Next|Previous)VisibleNodeOrBlockBoundaryFrom() "
@@ -1037,12 +1284,24 @@ nsresult HTMLEditor::AutoDeleteRangesHandler::ComputeRangesToDelete(
 
       // FIXME: Handle preformatted linefeed too.
       if (scanFromCaretPointResult.ReachedBRElement()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_hedh_inv_br_is_host(
+                scanFromCaretPointResult.BRElementPtr() == &aEditingHost ? 1
+                                                                         : 0)) {
+          return NS_OK;
+        }
+        if (!fb_widget_hedh_inv_br_editable(
+                scanFromCaretPointResult.ContentIsEditable() ? 1 : 0)) {
+          return NS_SUCCESS_DOM_NO_OPERATION;
+        }
+#else
         if (scanFromCaretPointResult.BRElementPtr() == &aEditingHost) {
           return NS_OK;
         }
         if (!scanFromCaretPointResult.ContentIsEditable()) {
           return NS_SUCCESS_DOM_NO_OPERATION;
         }
+#endif
         if (scanFromCaretPointResult
                 .ReachedBRElementFollowedByBlockBoundary()) {
           EditorDOMPoint newCaretPosition =
@@ -1124,7 +1383,12 @@ nsresult HTMLEditor::AutoDeleteRangesHandler::ComputeRangesToDelete(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hedh_need_extend_adj_ws(
+          selectionWasCollapsed == SelectionWasCollapsed::Yes ? 1 : 0)) {
+#else
   if (selectionWasCollapsed == SelectionWasCollapsed::No) {
+#endif
     aRangesToDelete.MaybeExtendAnchorFocusRangeToDeleteAdjacentWhiteSpace(
         aHTMLEditor);
   }
@@ -1163,9 +1427,16 @@ Result<EditActionResult, nsresult> HTMLEditor::AutoDeleteRangesHandler::Run(
   // of a block element, in which case
   // AutoClonedSelectionRangeArray::ExtendAnchorFocusRangeFor() would always
   // make the selection not collapsed.
+#ifdef MOZ_FIREBLOOD_GECKO
+  SelectionWasCollapsed selectionWasCollapsed =
+      fb_widget_hedh_sel_was_collapsed(aRangesToDelete.IsCollapsed() ? 1 : 0)
+          ? SelectionWasCollapsed::Yes
+          : SelectionWasCollapsed::No;
+#else
   SelectionWasCollapsed selectionWasCollapsed = aRangesToDelete.IsCollapsed()
                                                     ? SelectionWasCollapsed::Yes
                                                     : SelectionWasCollapsed::No;
+#endif
 
   if (selectionWasCollapsed == SelectionWasCollapsed::Yes) {
     const auto startPoint =
@@ -1224,7 +1495,13 @@ Result<EditActionResult, nsresult> HTMLEditor::AutoDeleteRangesHandler::Run(
     // be important to put caret after deletion so that let's cache the
     // original position.
     Maybe<EditorDOMPoint> caretPoint;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hedh_caret_cache_needed(
+            aRangesToDelete.IsCollapsed() ? 1 : 0,
+            aRangesToDelete.Ranges().IsEmpty() ? 1 : 0)) {
+#else
     if (aRangesToDelete.IsCollapsed() && !aRangesToDelete.Ranges().IsEmpty()) {
+#endif
       caretPoint =
           Some(aRangesToDelete.GetFirstRangeStartPoint<EditorDOMPoint>());
       if (NS_WARN_IF(!caretPoint.ref().IsInContentNode())) {
@@ -1241,8 +1518,15 @@ Result<EditActionResult, nsresult> HTMLEditor::AutoDeleteRangesHandler::Run(
       // end of the editing host or a table cell/caption element.
       return EditActionResult::HandledResult();
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (MOZ_UNLIKELY(fb_widget_hedh_caret_invalid_after_ext(
+            caretPoint.isSome() ? 1 : 0,
+            (caretPoint.isSome() && caretPoint.ref().IsSetAndValid()) ? 1
+                                                                      : 0))) {
+#else
     if (caretPoint.isSome() &&
         MOZ_UNLIKELY(!caretPoint.ref().IsSetAndValid())) {
+#endif
       NS_WARNING("The caret position became invalid");
       return Err(NS_ERROR_EDITOR_UNEXPECTED_DOM_TREE);
     }
@@ -1263,11 +1547,22 @@ Result<EditActionResult, nsresult> HTMLEditor::AutoDeleteRangesHandler::Run(
       return shrunkenResult.propagateErr();
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hedh_shrunk_update_dir(shrunkenResult.inspect() ? 1 : 0,
+                                         aRangesToDelete.IsCollapsed() ? 1
+                                                                       : 0)) {
+      aDirectionAndAmount = extendResult.unwrap();
+    }
+
+    if (fb_widget_hedh_dir_is_none(static_cast<int32_t>(aDirectionAndAmount),
+                                   static_cast<int32_t>(nsIEditor::eNone))) {
+#else
     if (!shrunkenResult.inspect() || !aRangesToDelete.IsCollapsed()) {
       aDirectionAndAmount = extendResult.unwrap();
     }
 
     if (aDirectionAndAmount == nsIEditor::eNone) {
+#endif
       MOZ_ASSERT(aRangesToDelete.Ranges().Length() == 1);
       if (!CanFallbackToDeleteRangesWithTransaction(aRangesToDelete)) {
         return EditActionResult::IgnoredResult();
@@ -1360,7 +1655,12 @@ Result<EditActionResult, nsresult> HTMLEditor::AutoDeleteRangesHandler::Run(
           if (NS_WARN_IF(rangesToDelete.Ranges().IsEmpty())) {
             return Err(NS_ERROR_FAILURE);
           }
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_widget_hedh_check_devtools_loop(
+                  aHTMLEditor.MaybeNodeRemovalsObservedByDevTools() ? 1 : 0)) {
+#else
           if (aHTMLEditor.MaybeNodeRemovalsObservedByDevTools()) {
+#endif
             // Let's check whether there is new invisible `<br>` element
             // for avoiding infinite recursive calls.
             const WSRunScanner wsRunScannerAtCaret(
@@ -1405,7 +1705,12 @@ Result<EditActionResult, nsresult> HTMLEditor::AutoDeleteRangesHandler::Run(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hedh_need_extend_adj_ws(
+          selectionWasCollapsed == SelectionWasCollapsed::Yes ? 1 : 0)) {
+#else
   if (selectionWasCollapsed == SelectionWasCollapsed::No) {
+#endif
     aRangesToDelete.MaybeExtendAnchorFocusRangeToDeleteAdjacentWhiteSpace(
         aHTMLEditor);
   }
@@ -1425,9 +1730,16 @@ HTMLEditor::AutoDeleteRangesHandler::ComputeRangesToDeleteAroundCollapsedRanges(
     const WSRunScanner& aWSRunScannerAtCaret,
     const WSScanResult& aScanFromCaretPointResult,
     const Element& aEditingHost) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hedh_scan_is_text_like(
+          aScanFromCaretPointResult.InCollapsibleWhiteSpaces() ? 1 : 0,
+          aScanFromCaretPointResult.InNonCollapsibleCharacters() ? 1 : 0,
+          aScanFromCaretPointResult.ReachedPreformattedLineBreak() ? 1 : 0)) {
+#else
   if (aScanFromCaretPointResult.InCollapsibleWhiteSpaces() ||
       aScanFromCaretPointResult.InNonCollapsibleCharacters() ||
       aScanFromCaretPointResult.ReachedPreformattedLineBreak()) {
+#endif
     // This means that if aDirectionAndAmount == nsIEditor::eNext, collapse
     // selection at the found character.  Otherwise, collapse selection after
     // the found character.
@@ -1446,11 +1758,23 @@ HTMLEditor::AutoDeleteRangesHandler::ComputeRangesToDeleteAroundCollapsedRanges(
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hedh_scan_is_atomic(
+          aScanFromCaretPointResult.ReachedSpecialContent() ? 1 : 0,
+          aScanFromCaretPointResult.ReachedEmptyInlineContainerElement() ? 1
+                                                                         : 0,
+          aScanFromCaretPointResult.ReachedBRElement() ? 1 : 0,
+          aScanFromCaretPointResult.ReachedHRElement() ? 1 : 0,
+          aScanFromCaretPointResult.ReachedNonEditableOtherBlockElement()
+              ? 1
+              : 0)) {
+#else
   if (aScanFromCaretPointResult.ReachedSpecialContent() ||
       aScanFromCaretPointResult.ReachedEmptyInlineContainerElement() ||
       aScanFromCaretPointResult.ReachedBRElement() ||
       aScanFromCaretPointResult.ReachedHRElement() ||
       aScanFromCaretPointResult.ReachedNonEditableOtherBlockElement()) {
+#endif
     if (aScanFromCaretPointResult.GetContent() == &aEditingHost) {
       return NS_OK;
     }
@@ -1474,7 +1798,13 @@ HTMLEditor::AutoDeleteRangesHandler::ComputeRangesToDeleteAroundCollapsedRanges(
       [&](const EditorRawDOMPoint& aAtBlockBoundary,
           const OwningNonNull<dom::Range>& aOutRange) MOZ_NEVER_INLINE_DEBUG {
         // If the range is collapsed, we don't need to delete anything.
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_hedh_same_node_ptr(
+                aAtBlockBoundary == aWSRunScannerAtCaret.ScanStartRef() ? 1
+                                                                        : 0)) {
+#else
         if (aAtBlockBoundary == aWSRunScannerAtCaret.ScanStartRef()) {
+#endif
           return NS_SUCCESS_DOM_NO_OPERATION;
         }
         // If the range contains only invisible whitespaces, we don't need
@@ -1509,7 +1839,13 @@ HTMLEditor::AutoDeleteRangesHandler::ComputeRangesToDeleteAroundCollapsedRanges(
               "ComputeRangesToDeleteNonCollapsedRanges() failed");
           return rv;
         }
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_hedh_rv_is_noop(
+                static_cast<int32_t>(rv),
+                static_cast<int32_t>(NS_SUCCESS_DOM_NO_OPERATION))) {
+#else
         if (rv == NS_SUCCESS_DOM_NO_OPERATION) {
+#endif
           return NS_SUCCESS_DOM_NO_OPERATION;
         }
         MOZ_ASSERT(rangesToDelete.Ranges().Length() == 1);
@@ -1538,18 +1874,32 @@ HTMLEditor::AutoDeleteRangesHandler::ComputeRangesToDeleteAroundCollapsedRanges(
         // Even if we cannot join current line and the first/last line of the
         // other block, there may be empty nodes which may be either visible or
         // invisible. We need to delete them for the compatibility.
+#ifdef MOZ_FIREBLOOD_GECKO
+        const EditorRawDOMPoint atOtherBlockBoundary =
+            fb_widget_hedh_bb_boundary_after(
+                nsIEditor::DirectionIsBackspace(aDirectionAndAmount) ? 1 : 0)
+                ? EditorRawDOMPoint::After(
+                      *aScanFromCaretPointResult.ElementPtr())
+                : EditorRawDOMPoint(aScanFromCaretPointResult.ElementPtr());
+#else
         const EditorRawDOMPoint atOtherBlockBoundary =
             nsIEditor::DirectionIsBackspace(aDirectionAndAmount)
                 ? EditorRawDOMPoint::After(
                       *aScanFromCaretPointResult.ElementPtr())
                 : EditorRawDOMPoint(aScanFromCaretPointResult.ElementPtr());
+#endif
         nsresult rv = MaybeComputeRangeBetweenCaretAndBlockBoundary(
             atOtherBlockBoundary, range);
         if (NS_FAILED(rv)) {
           NS_WARNING("MaybeComputeRangeBetweenCaretAndBlockBoundary() failed");
           return rv;
         }
+#ifdef MOZ_FIREBLOOD_GECKO
+        handled |= fb_widget_hedh_rv_is_ok(static_cast<int32_t>(rv),
+                                           static_cast<int32_t>(NS_OK));
+#else
         handled |= rv == NS_OK;
+#endif
         continue;
       }
       handled = true;
@@ -1563,11 +1913,24 @@ HTMLEditor::AutoDeleteRangesHandler::ComputeRangesToDeleteAroundCollapsedRanges(
         return rv;
       }
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_hedh_del_res_ret(handled ? 1 : 0)
+               ? NS_OK
+               : NS_SUCCESS_DOM_NO_OPERATION;
+#else
     return handled ? NS_OK : NS_SUCCESS_DOM_NO_OPERATION;
+#endif
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hedh_scan_is_cur_or_host_bb(
+          aScanFromCaretPointResult.ReachedCurrentBlockBoundary() ? 1 : 0,
+          aScanFromCaretPointResult.ReachedInlineEditingHostBoundary() ? 1
+                                                                       : 0)) {
+#else
   if (aScanFromCaretPointResult.ReachedCurrentBlockBoundary() ||
       aScanFromCaretPointResult.ReachedInlineEditingHostBoundary()) {
+#endif
     MOZ_ASSERT(aScanFromCaretPointResult.ContentIsElement());
     MOZ_ASSERT(!aRangesToDelete.Ranges().IsEmpty());
     bool handled = false;
@@ -1581,18 +1944,32 @@ HTMLEditor::AutoDeleteRangesHandler::ComputeRangesToDeleteAroundCollapsedRanges(
         // before/after the current block, there may be empty nodes which may be
         // either visible or invisible. We need to delete them for the
         // compatibility.
+#ifdef MOZ_FIREBLOOD_GECKO
+        const EditorRawDOMPoint atCurrentBlockBoundary =
+            fb_widget_hedh_cur_bb_at_start(
+                nsIEditor::DirectionIsBackspace(aDirectionAndAmount) ? 1 : 0)
+                ? EditorRawDOMPoint(aScanFromCaretPointResult.ElementPtr(), 0u)
+                : EditorRawDOMPoint::AtEndOf(
+                      *aScanFromCaretPointResult.ElementPtr());
+#else
         const EditorRawDOMPoint atCurrentBlockBoundary =
             nsIEditor::DirectionIsBackspace(aDirectionAndAmount)
                 ? EditorRawDOMPoint(aScanFromCaretPointResult.ElementPtr(), 0u)
                 : EditorRawDOMPoint::AtEndOf(
                       *aScanFromCaretPointResult.ElementPtr());
+#endif
         nsresult rv = MaybeComputeRangeBetweenCaretAndBlockBoundary(
             atCurrentBlockBoundary, range);
         if (NS_FAILED(rv)) {
           NS_WARNING("MaybeComputeRangeBetweenCaretAndBlockBoundary() failed");
           return rv;
         }
+#ifdef MOZ_FIREBLOOD_GECKO
+        handled |= fb_widget_hedh_rv_is_ok(static_cast<int32_t>(rv),
+                                           static_cast<int32_t>(NS_OK));
+#else
         handled |= rv == NS_OK;
+#endif
         continue;
       }
       handled = true;
@@ -1606,7 +1983,13 @@ HTMLEditor::AutoDeleteRangesHandler::ComputeRangesToDeleteAroundCollapsedRanges(
         return rv;
       }
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_hedh_del_res_ret(handled ? 1 : 0)
+               ? NS_OK
+               : NS_SUCCESS_DOM_NO_OPERATION;
+#else
     return handled ? NS_OK : NS_SUCCESS_DOM_NO_OPERATION;
+#endif
   }
 
   return NS_OK;
@@ -1628,9 +2011,16 @@ HTMLEditor::AutoDeleteRangesHandler::HandleDeleteAroundCollapsedRanges(
       *aWSRunScannerAtCaret.ScanStartRef().ContainerAs<nsIContent>(),
       EditorType::HTML));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hedh_scan_is_text_like(
+          aScanFromCaretPointResult.InCollapsibleWhiteSpaces() ? 1 : 0,
+          aScanFromCaretPointResult.InNonCollapsibleCharacters() ? 1 : 0,
+          aScanFromCaretPointResult.ReachedPreformattedLineBreak() ? 1 : 0)) {
+#else
   if (aScanFromCaretPointResult.InCollapsibleWhiteSpaces() ||
       aScanFromCaretPointResult.InNonCollapsibleCharacters() ||
       aScanFromCaretPointResult.ReachedPreformattedLineBreak()) {
+#endif
     // This means that if aDirectionAndAmount == nsIEditor::eNext, collapse
     // selection at the found character.  Otherwise, collapse selection after
     // the found character.
@@ -1662,11 +2052,23 @@ HTMLEditor::AutoDeleteRangesHandler::HandleDeleteAroundCollapsedRanges(
     return EditActionResult::HandledResult();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hedh_scan_is_atomic(
+          aScanFromCaretPointResult.ReachedSpecialContent() ? 1 : 0,
+          aScanFromCaretPointResult.ReachedEmptyInlineContainerElement() ? 1
+                                                                         : 0,
+          aScanFromCaretPointResult.ReachedBRElement() ? 1 : 0,
+          aScanFromCaretPointResult.ReachedHRElement() ? 1 : 0,
+          aScanFromCaretPointResult.ReachedNonEditableOtherBlockElement()
+              ? 1
+              : 0)) {
+#else
   if (aScanFromCaretPointResult.ReachedSpecialContent() ||
       aScanFromCaretPointResult.ReachedEmptyInlineContainerElement() ||
       aScanFromCaretPointResult.ReachedBRElement() ||
       aScanFromCaretPointResult.ReachedHRElement() ||
       aScanFromCaretPointResult.ReachedNonEditableOtherBlockElement()) {
+#endif
     if (aScanFromCaretPointResult.GetContent() == &aEditingHost) {
       return EditActionResult::HandledResult();
     }
@@ -1752,11 +2154,20 @@ HTMLEditor::AutoDeleteRangesHandler::HandleDeleteAroundCollapsedRanges(
         // Even if we cannot join current line and the first/last line of the
         // other block, there may be empty nodes which may be either visible or
         // invisible. We need to delete them for the compatibility.
+#ifdef MOZ_FIREBLOOD_GECKO
+        const EditorRawDOMPoint atOtherBlockBoundary =
+            fb_widget_hedh_bb_boundary_after(
+                nsIEditor::DirectionIsBackspace(aDirectionAndAmount) ? 1 : 0)
+                ? EditorRawDOMPoint::After(
+                      *aScanFromCaretPointResult.ElementPtr())
+                : EditorRawDOMPoint(aScanFromCaretPointResult.ElementPtr());
+#else
         const EditorRawDOMPoint atOtherBlockBoundary =
             nsIEditor::DirectionIsBackspace(aDirectionAndAmount)
                 ? EditorRawDOMPoint::After(
                       *aScanFromCaretPointResult.ElementPtr())
                 : EditorRawDOMPoint(aScanFromCaretPointResult.ElementPtr());
+#endif
         Result<EditActionResult, nsresult> result =
             MaybeDeleteContentBetweenCaretAndBlockBoundary(
                 atOtherBlockBoundary);
@@ -1779,12 +2190,25 @@ HTMLEditor::AutoDeleteRangesHandler::HandleDeleteAroundCollapsedRanges(
       }
       ret |= result.inspect();
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_hedh_all_not_handled(allRangesNotHandled ? 1 : 0)
+               ? EditActionResult::CanceledResult()
+               : std::move(ret);
+#else
     return allRangesNotHandled ? EditActionResult::CanceledResult()
                                : std::move(ret);
+#endif
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hedh_scan_is_cur_or_host_bb(
+          aScanFromCaretPointResult.ReachedCurrentBlockBoundary() ? 1 : 0,
+          aScanFromCaretPointResult.ReachedInlineEditingHostBoundary() ? 1
+                                                                       : 0)) {
+#else
   if (aScanFromCaretPointResult.ReachedCurrentBlockBoundary() ||
       aScanFromCaretPointResult.ReachedInlineEditingHostBoundary()) {
+#endif
     MOZ_ASSERT(aScanFromCaretPointResult.ContentIsElement());
     MOZ_ASSERT(!aRangesToDelete.Ranges().IsEmpty());
     bool allRangesNotHandled = true;
@@ -1800,11 +2224,20 @@ HTMLEditor::AutoDeleteRangesHandler::HandleDeleteAroundCollapsedRanges(
         // either visible or invisible. We need to delete them for the
         // compatibility.
         // FYI: This is expected by /custom-elements/reactions/Document.html
+#ifdef MOZ_FIREBLOOD_GECKO
+        const EditorRawDOMPoint atCurrentBlockBoundary =
+            fb_widget_hedh_cur_bb_at_start(
+                nsIEditor::DirectionIsBackspace(aDirectionAndAmount) ? 1 : 0)
+                ? EditorRawDOMPoint(aScanFromCaretPointResult.ElementPtr(), 0u)
+                : EditorRawDOMPoint::AtEndOf(
+                      *aScanFromCaretPointResult.ElementPtr());
+#else
         const EditorRawDOMPoint atCurrentBlockBoundary =
             nsIEditor::DirectionIsBackspace(aDirectionAndAmount)
                 ? EditorRawDOMPoint(aScanFromCaretPointResult.ElementPtr(), 0u)
                 : EditorRawDOMPoint::AtEndOf(
                       *aScanFromCaretPointResult.ElementPtr());
+#endif
         Result<EditActionResult, nsresult> result =
             MaybeDeleteContentBetweenCaretAndBlockBoundary(
                 atCurrentBlockBoundary);
@@ -1827,8 +2260,14 @@ HTMLEditor::AutoDeleteRangesHandler::HandleDeleteAroundCollapsedRanges(
       }
       ret |= result.inspect();
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_hedh_all_not_handled(allRangesNotHandled ? 1 : 0)
+               ? EditActionResult::CanceledResult()
+               : std::move(ret);
+#else
     return allRangesNotHandled ? EditActionResult::CanceledResult()
                                : std::move(ret);
+#endif
   }
 
   MOZ_ASSERT_UNREACHABLE("New type of reached content hasn't been handled yet");
@@ -3401,7 +3840,12 @@ HTMLEditor::AutoDeleteRangesHandler::HandleDeleteNonCollapsedRanges(
                                           &aRangesToDelete.FirstRangeRef());
       for (OwningNonNull<dom::Range>& range :
            Reversed(aRangesToDelete.Ranges())) {
-        if (MOZ_UNLIKELY(!range->IsPositioned() || range->Collapsed())) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+      if (MOZ_UNLIKELY(fb_widget_hedh_skip_range_norm(
+              range->IsPositioned() ? 1 : 0, range->Collapsed() ? 1 : 0))) {
+#else
+      if (MOZ_UNLIKELY(!range->IsPositioned() || range->Collapsed())) {
+#endif
           continue;
         }
         Maybe<AutoTrackDOMRange> trackRange;
