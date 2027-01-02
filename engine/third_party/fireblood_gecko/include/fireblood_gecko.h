@@ -20121,6 +20121,109 @@ uint8_t fb_widget_esc_pref_mismatch(
     uint8_t matches);
 uint8_t fb_widget_esc_is_parent_proc(
     uint8_t is_parent);
+uint8_t fb_widget_racc_is_ref_zero(
+    int32_t refcnt);
+uint8_t fb_widget_racc_has_xpc_doc(
+    uint8_t has_doc);
+uint8_t fb_widget_racc_is_table_any(
+    uint8_t is_tbl,
+    uint8_t is_row,
+    uint8_t is_cell);
+uint8_t fb_widget_racc_not_outer_doc(
+    uint8_t is_outer);
+uint8_t fb_widget_racc_too_many_docs(
+    uint32_t cnt);
+uint8_t fb_widget_racc_single_child(
+    uint32_t cnt);
+uint8_t fb_widget_racc_is_embedded(
+    uint8_t emb);
+uint8_t fb_widget_racc_idx_eq(
+    uint64_t idx,
+    uint64_t target);
+uint8_t fb_widget_racc_no_parent(
+    uint8_t has_p);
+uint8_t fb_widget_racc_no_fields(
+    uint8_t has_f);
+uint8_t fb_widget_racc_has_invalid_key(
+    uint8_t has_ht,
+    uint8_t has_gi);
+uint8_t fb_widget_racc_is_initial_update(
+    int32_t upd,
+    int32_t init_val);
+uint8_t fb_widget_racc_has_ht_parent(
+    uint8_t has_p,
+    uint8_t is_ht);
+uint8_t fb_widget_racc_need_domain_or_no_fields(
+    uint8_t need,
+    uint8_t has_f);
+uint8_t fb_widget_racc_is_non_empty_str(
+    uint8_t is_empty);
+uint8_t fb_widget_racc_has_cached_fields(
+    uint8_t has_f);
+uint8_t fb_widget_racc_is_not_nan_flag(
+    uint8_t is_nan);
+uint8_t fb_widget_racc_cannot_change_val(
+    uint8_t has_num,
+    uint8_t is_prog);
+uint8_t fb_widget_racc_is_val_locked(
+    uint64_t state,
+    uint64_t mask);
+uint8_t fb_widget_racc_below_min_val(
+    uint8_t is_nan,
+    double a_val,
+    double min_val);
+uint8_t fb_widget_racc_above_max_val(
+    uint8_t is_nan,
+    double a_val,
+    double max_val);
+uint8_t fb_widget_racc_no_lines(
+    uint8_t has_lines);
+uint8_t fb_widget_racc_is_single_line(
+    uint32_t len,
+    int32_t first_line);
+uint8_t fb_widget_racc_has_next_line(
+    uint32_t idx,
+    uint32_t len);
+uint8_t fb_widget_racc_is_line_end_gt(
+    int32_t line_end,
+    int32_t line_start);
+uint8_t fb_widget_racc_need_prev_char_rect(
+    uint8_t is_empty,
+    int32_t line_end,
+    int32_t line_start);
+uint8_t fb_widget_racc_no_children_cnt(
+    uint32_t cnt);
+uint8_t fb_widget_racc_is_text_container(
+    uint32_t role,
+    uint32_t tc_role);
+uint8_t fb_widget_racc_is_text_leaf_hit(
+    uint8_t is_leaf);
+uint8_t fb_widget_racc_no_continue_search(
+    uint8_t cont);
+uint8_t fb_widget_racc_is_outer_direct(
+    uint8_t is_outer,
+    int32_t which,
+    int32_t direct_val);
+uint8_t fb_widget_racc_is_outer_deepest(
+    uint8_t is_outer,
+    int32_t which,
+    int32_t deep_val);
+uint8_t fb_widget_racc_no_acc_ptr(
+    uint8_t has_acc);
+uint8_t fb_widget_racc_is_inner_doc(
+    uint8_t has_doc);
+uint8_t fb_widget_trec_no_surface(
+    uint8_t has_s);
+uint8_t fb_widget_trec_no_data_surface(
+    uint8_t has_ds);
+uint8_t fb_widget_trec_not_supported(
+    uint8_t sup);
+uint8_t fb_widget_trec_is_content_proc(
+    uint8_t is_content);
+uint8_t fb_widget_trec_no_ipc_image(
+    uint8_t has_img);
+uint8_t fb_widget_trec_is_supported_plat(
+    uint8_t is_mac);
 
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(

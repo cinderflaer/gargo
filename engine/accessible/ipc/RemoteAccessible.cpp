@@ -26,6 +26,9 @@
 #include "nsFocusManager.h"
 #include "nsTextEquivUtils.h"
 #include "xpcAccessibleDocument.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifdef A11Y_LOG
 #  include "Logging.h"
@@ -84,7 +87,11 @@ NS_IMETHODIMP_(MozExternalRefCountType) RemoteAccessible::Release(void) {
   AssertActiveThread();
   --mRefCnt;
   NS_LOG_RELEASE(this, mRefCnt, "RemoteAccessible");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_is_ref_zero(static_cast<int32_t>(mRefCnt)) != 0) {
+#else
   if (mRefCnt == 0) {
+#endif
     mRefCnt = 1; /* stabilize */
     delete this;
     return 0;
@@ -96,11 +103,20 @@ void RemoteAccessible::Shutdown() {
   MOZ_DIAGNOSTIC_ASSERT(!IsDoc());
   xpcAccessibleDocument* xpcDoc =
       GetAccService()->GetCachedXPCDocument(Document());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_has_xpc_doc(xpcDoc ? 1 : 0) != 0) {
+#else
   if (xpcDoc) {
+#endif
     xpcDoc->NotifyOfShutdown(static_cast<RemoteAccessible*>(this));
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_is_table_any(IsTable() ? 1 : 0, IsTableRow() ? 1 : 0,
+                                  IsTableCell() ? 1 : 0) != 0) {
+#else
   if (IsTable() || IsTableRow() || IsTableCell()) {
+#endif
     CachedTableAccessible::Invalidate(this);
   }
 
@@ -113,7 +129,11 @@ void RemoteAccessible::Shutdown() {
   // XXX Ideally  this wouldn't be necessary, but it seems OuterDoc
   // accessibles can be destroyed before the doc they own.
   uint32_t childCount = mChildren.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_not_outer_doc(IsOuterDoc() ? 1 : 0) != 0) {
+#else
   if (!IsOuterDoc()) {
+#endif
     for (uint32_t idx = 0; idx < childCount; idx++) {
       RemoteAccessible* child = mChildren[idx].get();
       // Drop our reference before recursing so the refcount assertion below
@@ -122,9 +142,15 @@ void RemoteAccessible::Shutdown() {
       child->Shutdown();
     }
   } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_racc_too_many_docs(childCount) != 0) {
+      MOZ_CRASH("outer doc has too many documents!");
+    } else if (fb_widget_racc_single_child(childCount) != 0) {
+#else
     if (childCount > 1) {
       MOZ_CRASH("outer doc has too many documents!");
     } else if (childCount == 1) {
+#endif
       mChildren[0]->AsDoc()->Unbind();
     }
   }
@@ -166,7 +192,12 @@ void RemoteAccessible::ClearChildDoc(DocAccessibleParent* aChildDoc) {
 uint32_t RemoteAccessible::EmbeddedChildCount() {
   size_t count = 0, kids = mChildren.Length();
   for (size_t i = 0; i < kids; i++) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_racc_is_embedded(mChildren[i]->IsEmbeddedObject() ? 1 : 0) !=
+        0) {
+#else
     if (mChildren[i]->IsEmbeddedObject()) {
+#endif
       count++;
     }
   }
@@ -196,7 +227,11 @@ Accessible* RemoteAccessible::EmbeddedChildAt(uint32_t aChildIdx) {
       continue;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_racc_idx_eq(index, aChildIdx) != 0) {
+#else
     if (index == aChildIdx) {
+#endif
       return mChildren[i];
     }
 
@@ -228,7 +263,11 @@ void RemoteAccessible::SetParent(RemoteAccessible* aParent) {
   MOZ_ASSERT(!IsDoc() || !aParent || aParent->IsOuterDoc(),
              "Doc's parent must be OuterDoc");
   mParent = aParent;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_no_parent(aParent ? 1 : 0) != 0) {
+#else
   if (!aParent) {
+#endif
     mIndexInParent = -1;
   }
 }
@@ -245,12 +284,22 @@ RemoteAccessible* RemoteAccessible::RemoteParent() const {
 
 bool RemoteAccessible::ApplyCache(CacheUpdateType aUpdateType,
                                   AccAttributes* aFields) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_no_fields(aFields ? 1 : 0) != 0) {
+#else
   if (!aFields) {
+#endif
     MOZ_ASSERT_UNREACHABLE("ApplyCache called with aFields == null");
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_has_invalid_key(
+          aFields->HasAttribute(CacheKey::HyperTextOffsets) ? 1 : 0,
+          aFields->HasAttribute(CacheKey::GroupInfo) ? 1 : 0) != 0) {
+#else
   if (aFields->HasAttribute(CacheKey::HyperTextOffsets) ||
       aFields->HasAttribute(CacheKey::GroupInfo)) {
+#endif
     MOZ_ASSERT_UNREACHABLE("Received invalid cache key");
     return false;
   }
@@ -297,7 +346,13 @@ bool RemoteAccessible::ApplyCache(CacheUpdateType aUpdateType,
 #endif
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_is_initial_update(
+          static_cast<int32_t>(aUpdateType),
+          static_cast<int32_t>(CacheUpdateType::Initial)) != 0) {
+#else
   if (aUpdateType == CacheUpdateType::Initial) {
+#endif
     mCachedFields = aFields;
   } else {
     if (!mCachedFields) {
@@ -312,7 +367,12 @@ bool RemoteAccessible::ApplyCache(CacheUpdateType aUpdateType,
 
   if (IsText()) {
     RemoteAccessible* parent = RemoteParent();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_racc_has_ht_parent(
+            parent ? 1 : 0, (parent && parent->IsHyperText()) ? 1 : 0) != 0) {
+#else
     if (parent && parent->IsHyperText()) {
+#endif
       parent->InvalidateCachedHyperTextOffsets();
     }
   }
@@ -322,10 +382,20 @@ bool RemoteAccessible::ApplyCache(CacheUpdateType aUpdateType,
 }
 
 ENameValueFlag RemoteAccessible::Name(nsString& aName) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_need_domain_or_no_fields(
+          mDoc->RequestDomainsIfInactive(CacheDomain::NameAndDescription |
+                                         CacheDomain::Text |
+                                         CacheDomain::Relations)
+              ? 1
+              : 0,
+          mCachedFields ? 1 : 0) != 0) {
+#else
   if (mDoc->RequestDomainsIfInactive(CacheDomain::NameAndDescription |
                                      CacheDomain::Text |
                                      CacheDomain::Relations) ||
       !mCachedFields) {
+#endif
     aName.SetIsVoid(true);
     return eNameOK;
   }
@@ -347,7 +417,11 @@ ENameValueFlag RemoteAccessible::Name(nsString& aName) const {
     aName.CompressWhitespace();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_is_non_empty_str(aName.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (!aName.IsEmpty()) {
+#endif
     return eNameFromRelations;
   }
 
@@ -430,7 +504,11 @@ void RemoteAccessible::Value(nsString& aValue) const {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_has_cached_fields(mCachedFields ? 1 : 0) != 0) {
+#else
   if (mCachedFields) {
+#endif
     if (mCachedFields->HasAttribute(CacheKey::TextValue)) {
       mCachedFields->GetAttribute(CacheKey::TextValue, aValue);
       VERIFY_CACHE(CacheDomain::Value);
@@ -439,7 +517,11 @@ void RemoteAccessible::Value(nsString& aValue) const {
 
     if (HasNumericValue()) {
       double checkValue = CurValue();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_racc_is_not_nan_flag(std::isnan(checkValue) ? 1 : 0) != 0) {
+#else
       if (!std::isnan(checkValue)) {
+#endif
         aValue.AppendFloat(checkValue);
       }
       return;
@@ -549,22 +631,41 @@ bool RemoteAccessible::SetCurValue(double aValue) {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_cannot_change_val(HasNumericValue() ? 1 : 0,
+                                       IsProgress() ? 1 : 0) != 0) {
+#else
   if (!HasNumericValue() || IsProgress()) {
+#endif
     return false;
   }
 
   const uint32_t kValueCannotChange = states::READONLY | states::UNAVAILABLE;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_is_val_locked(State(), kValueCannotChange) != 0) {
+#else
   if (State() & kValueCannotChange) {
+#endif
     return false;
   }
 
   double checkValue = MinValue();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_below_min_val(std::isnan(checkValue) ? 1 : 0, aValue,
+                                   checkValue) != 0) {
+#else
   if (!std::isnan(checkValue) && aValue < checkValue) {
+#endif
     return false;
   }
 
   checkValue = MaxValue();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_above_max_val(std::isnan(checkValue) ? 1 : 0, aValue,
+                                   checkValue) != 0) {
+#else
   if (!std::isnan(checkValue) && aValue > checkValue) {
+#endif
     return false;
   }
 
@@ -610,7 +711,11 @@ bool RemoteAccessible::ContainsPoint(int32_t aX, int32_t aY) {
   // text begins in the middle of the first line and wraps on to the second,
   // the rect will cover the start of the first line and the end of the second.
   auto lines = GetCachedTextLines();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_no_lines(lines ? 1 : 0) != 0) {
+#else
   if (!lines) {
+#endif
     // This means the text is empty or occupies a single line (but does not
     // begin the line). In that case, the Bounds check above is sufficient,
     // since there's only one rect.
@@ -619,7 +724,12 @@ bool RemoteAccessible::ContainsPoint(int32_t aX, int32_t aY) {
   uint32_t length = lines->Length();
   MOZ_ASSERT(length > 0,
              "Line starts shouldn't be in cache if there aren't any");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_is_single_line(length,
+                                    length == 1 ? (*lines)[0] : 0) != 0) {
+#else
   if (length == 0 || (length == 1 && (*lines)[0] == 0)) {
+#endif
     // This means the text begins and occupies a single line. Again, the Bounds
     // check above is sufficient.
     return true;
@@ -630,7 +740,11 @@ bool RemoteAccessible::ContainsPoint(int32_t aX, int32_t aY) {
   int32_t lineStart = 0;
   for (uint32_t index = 0; index <= length; ++index) {
     int32_t lineEnd;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_racc_has_next_line(index, length) != 0) {
+#else
     if (index < length) {
+#endif
       int32_t nextLineStart = (*lines)[index];
       if (nextLineStart == 0) {
         // This Accessible starts at the beginning of a line. Here, we always
@@ -645,9 +759,16 @@ bool RemoteAccessible::ContainsPoint(int32_t aX, int32_t aY) {
     }
     MOZ_ASSERT(lineEnd >= lineStart);
     nsRect lineRect = GetCachedCharRect(lineStart);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_racc_is_line_end_gt(lineEnd, lineStart) != 0) {
+      nsRect lineEndRect = GetCachedCharRect(lineEnd);
+      if (fb_widget_racc_need_prev_char_rect(lineEndRect.IsEmpty() ? 1 : 0,
+                                             lineEnd, lineStart) != 0) {
+#else
     if (lineEnd > lineStart) {
       nsRect lineEndRect = GetCachedCharRect(lineEnd);
       if (lineEndRect.IsEmpty() && lineEnd - 1 > lineStart) {
+#endif
         // The line feed character at the end of a line in pre-formatted text
         // doesn't have a useful rect. Use the previous character. Otherwise,
         // lineRect won't span the line of text and we'll miss characters.
@@ -667,7 +788,11 @@ RemoteAccessible* RemoteAccessible::DoFuzzyHittesting() {
   ASSERT_DOMAINS_ACTIVE(CacheDomain::Bounds, this);
 
   uint32_t childCount = ChildCount();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_no_children_cnt(childCount) != 0) {
+#else
   if (!childCount) {
+#endif
     return nullptr;
   }
   // Check if this match has a clipped child.
@@ -677,7 +802,13 @@ RemoteAccessible* RemoteAccessible::DoFuzzyHittesting() {
   RemoteAccessible* clippedContainer = nullptr;
   for (uint32_t i = 0; i < childCount; i++) {
     RemoteAccessible* child = RemoteChildAt(i);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_racc_is_text_container(static_cast<uint32_t>(child->Role()),
+                                         static_cast<uint32_t>(roles::TEXT_CONTAINER)) !=
+        0) {
+#else
     if (child->Role() == roles::TEXT_CONTAINER) {
+#endif
       if (child->IsClipped()) {
         clippedContainer = child;
         break;
@@ -699,7 +830,11 @@ RemoteAccessible* RemoteAccessible::DoFuzzyHittesting() {
         continueSearch = true;
         break;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_racc_is_text_leaf_hit(child->IsTextLeaf() ? 1 : 0) != 0) {
+#else
       if (child->IsTextLeaf()) {
+#endif
         textLeaf = child;
         // Don't break here -- it's possible a text container
         // exists as another sibling, and we should descend as
@@ -709,7 +844,11 @@ RemoteAccessible* RemoteAccessible::DoFuzzyHittesting() {
     if (textLeaf) {
       return textLeaf;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_racc_no_continue_search(continueSearch ? 1 : 0) != 0) {
+#else
     if (!continueSearch) {
+#endif
       // We didn't find anything useful in this set of siblings.
       // Don't keep searching
       break;
@@ -733,7 +872,13 @@ Accessible* RemoteAccessible::ChildAtPoint(
   // bounds calculation functions to indicate that we're hittesting.
   const bool hitTesting = true;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_is_outer_direct(
+          IsOuterDoc() ? 1 : 0, static_cast<int32_t>(aWhichChild),
+          static_cast<int32_t>(EWhichChildAtPoint::DirectChild)) != 0) {
+#else
   if (IsOuterDoc() && aWhichChild == EWhichChildAtPoint::DirectChild) {
+#endif
     // This is an iframe, which is as deep as the viewport cache goes. The
     // caller wants a direct child, which can only be the embedded document.
     if (BoundsWithOffset(Nothing(), hitTesting).Contains(aX, aY)) {
@@ -763,19 +908,33 @@ Accessible* RemoteAccessible::ChildAtPoint(
 
       for (auto id : viewportCache) {
         RemoteAccessible* acc = doc->GetAccessible(id);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_racc_no_acc_ptr(acc ? 1 : 0) != 0) {
+#else
         if (!acc) {
+#endif
           // This can happen if the acc died in between
           // pushing the viewport cache and doing this hittest
           continue;
         }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_racc_is_outer_deepest(
+                acc->IsOuterDoc() ? 1 : 0, static_cast<int32_t>(aWhichChild),
+                static_cast<int32_t>(EWhichChildAtPoint::DeepestChild)) != 0 &&
+#else
         if (acc->IsOuterDoc() &&
             aWhichChild == EWhichChildAtPoint::DeepestChild &&
+#endif
             acc->BoundsWithOffset(Nothing(), hitTesting).Contains(aX, aY)) {
           // acc is an iframe, which is as deep as the viewport cache goes. This
           // iframe contains the requested point.
           RemoteAccessible* innerDoc = acc->RemoteFirstChild();
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_widget_racc_is_inner_doc(innerDoc ? 1 : 0) != 0) {
+#else
           if (innerDoc) {
+#endif
             MOZ_ASSERT(innerDoc->IsDoc());
             // Search the embedded document's viewport cache so we return the
             // deepest descendant in that embedded document.

@@ -10,6 +10,9 @@
 #include "mozilla/dom/Promise.h"
 #include "mozilla/dom/ShadowRoot.h"
 #include "nsTextNode.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 
@@ -22,11 +25,19 @@ auto TextRecognition::FindText(imgIContainer& aImage,
   RefPtr<gfx::SourceSurface> surface = aImage.GetFrame(
       imgIContainer::FRAME_CURRENT,
       imgIContainer::FLAG_SYNC_DECODE | imgIContainer::FLAG_ASYNC_NOTIFY);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_trec_no_surface(surface ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!surface)) {
+#endif
     return NativePromise::CreateAndReject("Failed to get surface"_ns, __func__);
   }
   RefPtr<gfx::DataSourceSurface> dataSurface = surface->GetDataSurface();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_trec_no_data_surface(dataSurface ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!dataSurface)) {
+#endif
     return NativePromise::CreateAndReject("Failed to get data surface"_ns,
                                           __func__);
   }
@@ -36,15 +47,27 @@ auto TextRecognition::FindText(imgIContainer& aImage,
 auto TextRecognition::FindText(gfx::DataSourceSurface& aSurface,
                                const nsTArray<nsCString>& aLanguages)
     -> RefPtr<NativePromise> {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_trec_not_supported(IsSupported() ? 1 : 0) != 0) {
+#else
   if (!IsSupported()) {
+#endif
     return NativePromise::CreateAndReject("Text recognition not available"_ns,
                                           __func__);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_trec_is_content_proc(XRE_IsContentProcess() ? 1 : 0) != 0) {
+#else
   if (XRE_IsContentProcess()) {
+#endif
     auto* contentChild = ContentChild::GetSingleton();
     auto image = nsContentUtils::SurfaceToIPCImage(aSurface);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_trec_no_ipc_image(image ? 1 : 0) != 0) {
+#else
     if (!image) {
+#endif
       return NativePromise::CreateAndReject("Failed to share data surface"_ns,
                                             __func__);
     }
@@ -87,9 +110,17 @@ auto TextRecognition::DoFindText(gfx::DataSourceSurface&,
 
 bool TextRecognition::IsSupported() {
 #ifdef XP_MACOSX
+#  ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_trec_is_supported_plat(1) != 0;
+#  else
   return true;
+#  endif
 #else
+#  ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_trec_is_supported_plat(0) != 0;
+#  else
   return false;
+#  endif
 #endif
 }
 
