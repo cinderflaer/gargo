@@ -636,7 +636,13 @@ void CycleCollectedJSContext::BeforeProcessTask(bool aMightBlock) {
   // If ProcessNextEvent was called during a microtask callback, we
   // must process any pending microtasks before blocking in the event loop,
   // otherwise we may deadlock until an event enters the queue later.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ccj3_should_dummy_evt(
+          aMightBlock ? 1u : 0u,
+          (aMightBlock && PerformMicroTaskCheckPoint()) ? 1u : 0u) != 0u) {
+#else
   if (aMightBlock && PerformMicroTaskCheckPoint()) {
+#endif
     // If any microtask was processed, we post a dummy event in order to
     // force the ProcessNextEvent call not to block.  This is required
     // to support nested event loops implemented using a pattern like
@@ -669,7 +675,12 @@ void CycleCollectedJSContext::AfterProcessMicrotasks() {
   MOZ_ASSERT(mJSContext);
   // Notify unhandled promise rejections:
   // https://html.spec.whatwg.org/multipage/webappapis.html#notify-about-rejected-promises
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ccj3_has_rejected(
+          mAboutToBeNotifiedRejectedPromises.Length()) != 0u) {
+#else
   if (mAboutToBeNotifiedRejectedPromises.Length()) {
+#endif
     RefPtr runnable = MakeRefPtr<NotifyUnhandledRejections>(
         std::move(mAboutToBeNotifiedRejectedPromises));
     NS_DispatchToCurrentThread(runnable);
@@ -700,14 +711,23 @@ void CycleCollectedJSContext::MaybePokeGC() {
 
     NS_IMETHOD Run() override {
       CycleCollectedJSRuntime* ccrt = CycleCollectedJSRuntime::Get();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_ccj3_has_ccrt(ccrt ? 1u : 0u) != 0u) {
+#else
       if (ccrt) {
+#endif
         ccrt->RunIdleTimeGCTask();
       }
       return NS_OK;
     }
   };
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ccj3_need_idle_gc(
+          Runtime()->IsIdleGCTaskNeeded() ? 1u : 0u) != 0u) {
+#else
   if (Runtime()->IsIdleGCTaskNeeded()) {
+#endif
     nsCOMPtr<nsIRunnable> gc_task = new IdleTimeGCTaskRunnable();
     NS_DispatchToCurrentThreadQueue(gc_task.forget(), EventQueuePriority::Idle);
     Runtime()->SetPendingIdleGCTask();
@@ -718,7 +738,12 @@ uint32_t CycleCollectedJSContext::RecursionDepth() const {
   // Debugger interruptions are included in the recursion depth so that debugger
   // microtask checkpoints do not run IDB transactions which were initiated
   // before the interruption.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_ccj3_total_rec_depth(mOwningThread->RecursionDepth(),
+                                       mDebuggerRecursionDepth);
+#else
   return mOwningThread->RecursionDepth() + mDebuggerRecursionDepth;
+#endif
 }
 
 void CycleCollectedJSContext::RunInStableState(
@@ -742,14 +767,26 @@ void CycleCollectedJSContext::AddPendingIDBTransaction(
 
   // There must be an event running to get here.
 #ifndef MOZ_WIDGET_COCOA
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_xpcom_ccj3_is_depth_above(data.mRecursionDepth,
+                                          mBaseRecursionDepth) != 0u);
+#else
   MOZ_ASSERT(data.mRecursionDepth > mBaseRecursionDepth);
+#endif
 #else
   // XXX bug 1261143
   // Recursion depth should be greater than mBaseRecursionDepth,
   // or the runnable will stay in the queue forever.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ccj3_depth_at_or_below(data.mRecursionDepth,
+                                      mBaseRecursionDepth) != 0u) {
+    data.mRecursionDepth = fb_xpcom_ccj3_clamp_depth_inc(mBaseRecursionDepth);
+  }
+#else
   if (data.mRecursionDepth <= mBaseRecursionDepth) {
     data.mRecursionDepth = mBaseRecursionDepth + 1;
   }
+#endif
 #endif
 
   mPendingIDBTransactions.AppendElement(std::move(data));
@@ -769,7 +806,11 @@ void CycleCollectedJSContext::AddPendingIDBTransaction(
 JS::MicroTask RunnableToMicroTask(
     already_AddRefed<MicroTaskRunnable>& aRunnable) {
   auto* r = aRunnable.take();
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_xpcom_ccj3_is_not_null_run(r ? 1u : 0u) != 0u);
+#else
   MOZ_ASSERT(r);
+#endif
   return JS::MicroTask::FromEmbedderPtr(r);
 }
 
@@ -793,7 +834,12 @@ void CycleCollectedJSContext::DispatchToMicroTask(
                             Flow::FromPointer(runnable.get()));
 
   LogMicroTaskRunnable::LogDispatch(runnable.get());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ccj3_enqueue_failed(
+          EnqueueMicroTask(Context(), runnable.forget()) ? 1u : 0u) != 0u) {
+#else
   if (!EnqueueMicroTask(Context(), runnable.forget())) {
+#endif
     NS_ABORT_OOM(0);
   }
 }
@@ -807,7 +853,11 @@ class AsyncMutationHandler final : public mozilla::Runnable {
   MOZ_CAN_RUN_SCRIPT_BOUNDARY
   NS_IMETHOD Run() override {
     CycleCollectedJSContext* ccjs = CycleCollectedJSContext::Get();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ccj3_has_ccjs(ccjs ? 1u : 0u) != 0u) {
+#else
     if (ccjs) {
+#endif
       ccjs->PerformMicroTaskCheckPoint();
     }
     return NS_OK;

@@ -628,14 +628,22 @@ static bool InitLog(const EnvCharType* aEnvVar, const char* aMsg,
       nsTString<EnvCharType> extension;
       extension.AssignLiteral(".log");
       bool hasLogExtension = StringEndsWith(fname, extension);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_tr3_has_log_ext(hasLogExtension ? 1u : 0u) != 0u) {
+#else
       if (hasLogExtension) {
+#endif
         fname.Cut(fname.Length() - 4, 4);
       }
       fname.Append('_');
       fname.AppendASCII(aProcType);
       fname.AppendLiteral("_pid");
       fname.AppendInt((uint32_t)getpid());
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_tr3_has_log_ext(hasLogExtension ? 1u : 0u) != 0u) {
+#else
       if (hasLogExtension) {
+#endif
         fname.AppendLiteral(".log");
       }
     }
@@ -646,7 +654,11 @@ static bool InitLog(const EnvCharType* aEnvVar, const char* aMsg,
     FILE* stream = ::fopen(fname.get(), "w");
     const char* fp = fname.get();
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_tr3_has_stream(stream ? 1u : 0u) != 0u) {
+#else
     if (stream) {
+#endif
       MozillaRegisterDebugFD(fileno(stream));
       *aResult = stream;
       fprintf(stderr,
@@ -669,7 +681,11 @@ static bool InitLog(const EnvCharType* aEnvVar, const char* aMsg,
 }
 
 static void maybeUnregisterAndCloseFile(FILE*& aFile) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_tr3_need_close(aFile ? 1u : 0u) == 0u) {
+#else
   if (!aFile) {
+#endif
     return;
   }
 
@@ -687,11 +703,20 @@ static void DoInitTraceLog(const char* aProcType) {
 
   bool defined = InitLog(ENVVAR("XPCOM_MEM_BLOAT_LOG"), "bloat/leaks",
                          &gBloatLog, aProcType);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_tr3_is_leaks_only(defined ? 1u : 0u) != 0u) {
+    gLogLeaksOnly =
+        InitLog(ENVVAR("XPCOM_MEM_LEAK_LOG"), "leaks", &gBloatLog, aProcType);
+  }
+  if (fb_xpcom_tr3_ensure_bloat(defined ? 1u : 0u,
+                                gLogLeaksOnly ? 1u : 0u) != 0u) {
+#else
   if (!defined) {
     gLogLeaksOnly =
         InitLog(ENVVAR("XPCOM_MEM_LEAK_LOG"), "leaks", &gBloatLog, aProcType);
   }
   if (defined || gLogLeaksOnly) {
+#endif
     // Use the same bloat view, if there is one, to keep it consistent
     // between the fork server and content processes.
     EnsureBloatView();
@@ -726,6 +751,38 @@ static void DoInitTraceLog(const char* aProcType) {
 
 #undef ENVVAR
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_tr3_has_classes_env(classes ? 1u : 0u) != 0u) {
+    // if XPCOM_MEM_LOG_CLASSES was set to some value, the value is interpreted
+    // as a list of class names to track
+    //
+    // Use the same |gTypesToLog| and |gSerialNumbers| to keep them
+    // consistent through the fork server and content processes.
+    // Without this, counters will be incorrect.
+    if (!gTypesToLog) {
+      gTypesToLog = new CharPtrSet(256);
+    }
+
+    fprintf(stdout,
+            "### XPCOM_MEM_LOG_CLASSES defined -- "
+            "only logging these classes: ");
+    const char* cp = classes;
+    for (;;) {
+      char* cm = (char*)strchr(cp, ',');
+      if (fb_xpcom_tr3_has_comma(cm ? 1u : 0u) != 0u) {
+        *cm = '\0';
+      }
+      if (fb_xpcom_tr3_no_types_entry(gTypesToLog->Contains(cp) ? 1u : 0u) != 0u) {
+        gTypesToLog->PutEntry(cp);
+      }
+      fprintf(stdout, "%s ", cp);
+      if (fb_xpcom_tr3_has_comma(cm ? 1u : 0u) == 0u) {
+        break;
+      }
+      *cm = ',';
+      cp = cm + 1;
+    }
+#else
   if (classes) {
     // if XPCOM_MEM_LOG_CLASSES was set to some value, the value is interpreted
     // as a list of class names to track
@@ -756,6 +813,7 @@ static void DoInitTraceLog(const char* aProcType) {
       *cm = ',';
       cp = cm + 1;
     }
+#endif
     fprintf(stdout, "\n");
 
     if (!gSerialNumbers) {
@@ -770,7 +828,13 @@ static void DoInitTraceLog(const char* aProcType) {
   if (objects) {
     gObjectsToLog = new IntPtrSet(256);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_tr3_has_any_log(gRefcntsLog ? 1u : 0u,
+                                 gAllocLog ? 1u : 0u,
+                                 gCOMPtrLog ? 1u : 0u) == 0u) {
+#else
     if (!(gRefcntsLog || gAllocLog || gCOMPtrLog)) {
+#endif
       fprintf(stdout,
               "### XPCOM_MEM_LOG_OBJECTS defined -- "
               "but none of XPCOM_MEM_(REFCNT|ALLOC|COMPTR)_LOG is defined\n");
@@ -787,6 +851,17 @@ static void DoInitTraceLog(const char* aProcType) {
         intptr_t top = 0;
         intptr_t bottom = 0;
         while (*cp) {
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_xpcom_tr3_is_dash_char(static_cast<uint8_t>(*cp)) != 0u) {
+            bottom = top;
+            top = 0;
+            ++cp;
+          }
+          top = static_cast<intptr_t>(
+              fb_xpcom_tr3_range_step(static_cast<int64_t>(top),
+                                      static_cast<uint8_t>(*cp)));
+          ++cp;
+#else
           if (*cp == '-') {
             bottom = top;
             top = 0;
@@ -795,6 +870,7 @@ static void DoInitTraceLog(const char* aProcType) {
           top *= 10;
           top += *cp - '0';
           ++cp;
+#endif
         }
         if (!bottom) {
           bottom = top;

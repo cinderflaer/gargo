@@ -412,6 +412,23 @@ enum class GCColor {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isB = MatchLiteral(aBuf, &currChar, " B"_ns);
+  const bool isG = !isB && MatchLiteral(aBuf, &currChar, " G"_ns);
+  const bool isW = !isB && !isG && MatchLiteral(aBuf, &currChar, " W"_ns);
+  const uint8_t colorTag =
+      fb_xpcom_cla2_gc_color_from_match(isB ? 1u : 0u, isG ? 1u : 0u,
+                                        isW ? 1u : 0u);
+  if (colorTag == 1u) {
+    *aColor = GCColor::Black;
+  } else if (colorTag == 2u) {
+    *aColor = GCColor::Gray;
+  } else if (colorTag == 3u) {
+    *aColor = GCColor::White;
+  } else {
+    return false;
+  }
+#else
   if (MatchLiteral(aBuf, &currChar, " B"_ns)) {
     *aColor = GCColor::Black;
   } else if (MatchLiteral(aBuf, &currChar, " G"_ns)) {
@@ -421,6 +438,7 @@ enum class GCColor {
   } else {
     return false;
   }
+#endif
 
   SkipTabsAndSpaces(aBuf, &currChar);
 
@@ -445,6 +463,24 @@ enum class GCColor {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_cla2_is_weak_match(
+          MatchLiteral(aBuf, &currChar, " [weak]"_ns) ? 1u : 0u) != 0u) {
+    *aWeak = true;
+  }
+
+  if (fb_xpcom_cla2_is_nesting_match(
+          MatchLiteral(aBuf, &currChar, " [nesting="_ns) ? 1u : 0u) != 0u) {
+    if (fb_xpcom_cla2_is_match_ok(
+            ParseDecimal(aBuf, &currChar, aNesting) ? 1u : 0u) == 0u) {
+      return false;
+    }
+    if (fb_xpcom_cla2_is_match_ok(
+            MatchLiteral(aBuf, &currChar, "]"_ns) ? 1u : 0u) == 0u) {
+      return false;
+    }
+  }
+#else
   if (MatchLiteral(aBuf, &currChar, " [weak]"_ns)) {
     *aWeak = true;
   }
@@ -457,6 +493,7 @@ enum class GCColor {
       return false;
     }
   }
+#endif
 
   SkipTabsAndSpaces(aBuf, &currChar);
 
@@ -481,11 +518,21 @@ enum class GCColor {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool edgeB = MatchLiteral(aBuf, &currChar, " B"_ns);
+  const bool edgeG = !edgeB && MatchLiteral(aBuf, &currChar, " G"_ns);
+  const bool edgeW = !edgeB && !edgeG && MatchLiteral(aBuf, &currChar, " W"_ns);
+  if (fb_xpcom_cla2_is_gc_edge_tag(edgeB ? 1u : 0u, edgeG ? 1u : 0u,
+                                   edgeW ? 1u : 0u) == 0u) {
+    return false;
+  }
+#else
   if (!MatchLiteral(aBuf, &currChar, " B"_ns) &&
       !MatchLiteral(aBuf, &currChar, " G"_ns) &&
       !MatchLiteral(aBuf, &currChar, " W"_ns)) {
     return false;
   }
+#endif
 
   if (MatchLiteral(aBuf, &currChar, " [weak]"_ns)) {
     *aWeak = true;
@@ -506,7 +553,12 @@ enum class GCColor {
                                                uint64_t* aPtr) {
   size_t currChar = *aCurrChar;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_cla2_is_inc_root(
+          MatchLiteral(aBuf, &currChar, "IncrementalRoot "_ns) ? 1u : 0u) == 0u) {
+#else
   if (!MatchLiteral(aBuf, &currChar, "IncrementalRoot "_ns)) {
+#endif
     return false;
   }
 
@@ -527,6 +579,39 @@ enum class GCColor {
                                             WeakMapEntry* aEntry) {
   size_t currChar = *aCurrChar;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_cla2_is_wm_prefix(
+          MatchLiteral(aBuf, &currChar, "WeakMapEntry map="_ns) ? 1u : 0u) == 0u) {
+    return false;
+  }
+
+  if (!ParsePointer(aBuf, &currChar, &aEntry->mMap)) {
+    return false;
+  }
+
+  if (fb_xpcom_cla2_is_wm_key(
+          MatchLiteral(aBuf, &currChar, " key="_ns) ? 1u : 0u) == 0u) {
+    return false;
+  }
+
+  if (!ParsePointer(aBuf, &currChar, &aEntry->mKey)) {
+    return false;
+  }
+
+  if (fb_xpcom_cla2_is_wm_del(
+          MatchLiteral(aBuf, &currChar, " keyDelegate="_ns) ? 1u : 0u) == 0u) {
+    return false;
+  }
+
+  if (!ParsePointer(aBuf, &currChar, &aEntry->mKeyDelegate)) {
+    return false;
+  }
+
+  if (fb_xpcom_cla2_is_wm_val(
+          MatchLiteral(aBuf, &currChar, " value="_ns) ? 1u : 0u) == 0u) {
+    return false;
+  }
+#else
   if (!MatchLiteral(aBuf, &currChar, "WeakMapEntry map="_ns)) {
     return false;
   }
@@ -554,6 +639,7 @@ enum class GCColor {
   if (!MatchLiteral(aBuf, &currChar, " value="_ns)) {
     return false;
   }
+#endif
 
   if (!ParsePointer(aBuf, &currChar, &aEntry->mValue)) {
     return false;
@@ -575,9 +661,17 @@ enum class GCColor {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_cla2_is_garbage_res(
+          MatchLiteral(aBuf, &currChar, " [garbage]"_ns) ? 1u : 0u) != 0u) {
+    *aKnown = -1;
+  } else if (fb_xpcom_cla2_is_known_res(
+                 MatchLiteral(aBuf, &currChar, " [known="_ns) ? 1u : 0u) != 0u) {
+#else
   if (MatchLiteral(aBuf, &currChar, " [garbage]"_ns)) {
     *aKnown = -1;
   } else if (MatchLiteral(aBuf, &currChar, " [known="_ns)) {
+#endif
     if (!ParseDecimal(aBuf, &currChar, aKnown)) {
       return false;
     }

@@ -1579,7 +1579,11 @@ static int LibStdCxxVersionCallback(struct dl_phdr_info* aInfo, size_t aSize,
 
 static bool GetLibStdCxxVersion(nsCString& aVersion) {
   dl_iterate_phdr(LibStdCxxVersionCallback, &aVersion);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_si3_has_ver_empty(aVersion.IsEmpty() ? 1u : 0u) != 0u;
+#else
   return !aVersion.IsEmpty();
+#endif
 }
 #endif
 
@@ -1599,6 +1603,18 @@ nsresult nsSystemInfo::Init() {
 
   for (auto item : items) {
     char buf[SYS_INFO_BUFFER_LENGTH];
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_si3_is_pr_success(PR_GetSystemInfo(item.cmd, buf, sizeof(buf)),
+                                   PR_SUCCESS) != 0u) {
+      rv = SetPropertyAsACString(NS_ConvertASCIItoUTF16(item.name),
+                                 nsDependentCString(buf));
+      if (NS_WARN_IF(fb_xpcom_si3_rv_failed(static_cast<uint32_t>(rv)) != 0u)) {
+        return rv;
+      }
+    } else {
+      NS_WARNING("PR_GetSystemInfo failed");
+    }
+#else
     if (PR_GetSystemInfo(item.cmd, buf, sizeof(buf)) == PR_SUCCESS) {
       rv = SetPropertyAsACString(NS_ConvertASCIItoUTF16(item.name),
                                  nsDependentCString(buf));
@@ -1608,6 +1624,7 @@ nsresult nsSystemInfo::Init() {
     } else {
       NS_WARNING("PR_GetSystemInfo failed");
     }
+#endif
   }
 
   SetPropertyAsBool(u"isPackagedApp"_ns, false);
@@ -1635,7 +1652,13 @@ nsresult nsSystemInfo::Init() {
     virtualMem = memStat.ullTotalVirtual;
   }
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_si3_has_virt_mem(virtualMem) != 0u) {
+    SetUint64Property(u"virtualmemsize"_ns, virtualMem);
+  }
+#else
   if (virtualMem) SetUint64Property(u"virtualmemsize"_ns, virtualMem);
+#endif
 
   for (auto cpuPropItem : cpuPropItems) {
     rv = SetPropertyAsBool(NS_ConvertASCIItoUTF16(cpuPropItem.name),
@@ -1775,6 +1798,50 @@ nsresult nsSystemInfo::Init() {
   char gtkver[64];
   ssize_t gtkver_len = 0;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_si3_is_gtk_len_neg(static_cast<int64_t>(gtkver_len)) != 0u) {
+    gtkver_len = SprintfLiteral(gtkver, "GTK %u.%u.%u", gtk_major_version,
+                                gtk_minor_version, gtk_micro_version);
+  }
+
+  nsAutoCString secondaryLibrary;
+  if (fb_xpcom_si3_is_gtk_len_valid(static_cast<int64_t>(gtkver_len),
+                                    sizeof(gtkver)) != 0u) {
+    secondaryLibrary.Append(nsDependentCSubstring(gtkver, gtkver_len));
+  }
+
+#  ifndef MOZ_TSAN
+  // With TSan, avoid loading libpulse here because we cannot unload it
+  // afterwards due to restrictions from TSan about unloading libraries
+  // matched by the suppression list.
+  void* libpulse = dlopen("libpulse.so.0", RTLD_LAZY);
+  const char* libpulseVersion = "not-available";
+  if (fb_xpcom_si3_has_lib(libpulse ? 1u : 0u) != 0u) {
+    auto pa_get_library_version = reinterpret_cast<const char* (*)()>(
+        dlsym(libpulse, "pa_get_library_version"));
+
+    if (fb_xpcom_si3_has_sym(pa_get_library_version ? 1u : 0u) != 0u) {
+      libpulseVersion = pa_get_library_version();
+    }
+  }
+
+  secondaryLibrary.AppendPrintf(",libpulse %s", libpulseVersion);
+
+  if (fb_xpcom_si3_has_lib(libpulse ? 1u : 0u) != 0u) {
+    dlclose(libpulse);
+  }
+#  endif
+
+  rv = SetPropertyAsACString(u"secondaryLibrary"_ns, secondaryLibrary);
+  if (NS_WARN_IF(NS_FAILED(rv))) {
+    return rv;
+  }
+  rv = SetPropertyAsBool(
+      u"isPackagedApp"_ns,
+      fb_xpcom_si3_is_packaged(
+          widget::IsRunningUnderFlatpakOrSnap() ? 1u : 0u,
+          widget::IsPackagedAppFileExists() ? 1u : 0u) != 0u);
+#else
   if (gtkver_len <= 0) {
     gtkver_len = SprintfLiteral(gtkver, "GTK %u.%u.%u", gtk_major_version,
                                 gtk_minor_version, gtk_micro_version);
@@ -1814,6 +1881,7 @@ nsresult nsSystemInfo::Init() {
   rv = SetPropertyAsBool(u"isPackagedApp"_ns,
                          widget::IsRunningUnderFlatpakOrSnap() ||
                              widget::IsPackagedAppFileExists());
+#endif
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
@@ -1827,6 +1895,16 @@ nsresult nsSystemInfo::Init() {
 
 #if defined(XP_LINUX) && !defined(ANDROID)
   nsCString dist, desc, release, codename;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_si3_is_lsb_ok(
+          widget::lsb::GetLSBRelease(dist, desc, release, codename) ? 1u : 0u) != 0u) {
+    SetPropertyAsACString(u"distro"_ns, dist);
+    SetPropertyAsACString(u"distroDesc"_ns, desc);
+    SetPropertyAsACString(u"distroVersion"_ns, release);
+  }
+
+  if (fb_xpcom_si3_is_parent_proc(XRE_IsParentProcess() ? 1u : 0u) != 0u) {
+#else
   if (widget::lsb::GetLSBRelease(dist, desc, release, codename)) {
     SetPropertyAsACString(u"distro"_ns, dist);
     SetPropertyAsACString(u"distroDesc"_ns, desc);
@@ -1834,6 +1912,7 @@ nsresult nsSystemInfo::Init() {
   }
 
   if (XRE_IsParentProcess()) {
+#endif
     nsCString libstdcxxVersion;
     glean::system_os::libstdcxx_version.Set(
         GetLibStdCxxVersion(libstdcxxVersion) ? libstdcxxVersion
