@@ -4,6 +4,10 @@
 
 #include "txMozillaXSLTProcessor.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <memory>
 
 #include "XPathResult.h"
@@ -251,7 +255,11 @@ inline void ImplCycleCollectionTraverse(
     nsCycleCollectionTraversalCallback& aCallback,
     txOwningExpandedNameMap<txIGlobalParameter>& aMap, const char* aName,
     uint32_t aFlags = 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  aFlags = fb_dom_txmp_add_cc_flag(aFlags, CycleCollectionEdgeNameArrayFlag);
+#else
   aFlags |= CycleCollectionEdgeNameArrayFlag;
+#endif
   txOwningExpandedNameMap<txIGlobalParameter>::iterator iter(aMap);
   while (iter.next()) {
     ImplCycleCollectionTraverse(

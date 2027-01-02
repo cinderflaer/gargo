@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/ShadowRoot.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "ChildIterator.h"
 #include "mozilla/DeclarationBlock.h"
 #include "mozilla/EventDispatcher.h"
@@ -88,6 +92,15 @@ ShadowRoot::ShadowRoot(Element* aElement, ShadowRootMode aMode,
   SetHost(aElement);
 
   uint32_t flags = NODE_IS_IN_SHADOW_TREE;
+#ifdef MOZ_FIREBLOOD_GECKO
+  flags = fb_dom_sr_flag_closed(flags, aMode == ShadowRootMode::Closed, SHADOW_ROOT_MODE_CLOSED);
+  flags = fb_dom_sr_flag_delegates_focus(flags, aDelegatesFocus == Element::DelegatesFocus::Yes, SHADOW_ROOT_DELEGATES_FOCUS);
+  flags = fb_dom_sr_flag_manual_slot(flags, aSlotAssignment == SlotAssignmentMode::Manual, SHADOW_ROOT_SLOT_ASSIGNMENT_MANUAL);
+  flags = fb_dom_sr_flag_declarative(flags, aDeclarative == Declarative::Yes, SHADOW_ROOT_IS_DECLARATIVE);
+  flags = fb_dom_sr_flag_clonable(flags, aIsClonable == IsClonable::Yes, SHADOW_ROOT_IS_CLONABLE);
+  flags = fb_dom_sr_flag_serializable(flags, aIsSerializable == IsSerializable::Yes, SHADOW_ROOT_IS_SERIALIZABLE);
+  flags = fb_dom_sr_flag_custom_slot(flags, aCustomSlotDispatch == CustomSlotDispatch::Yes, SHADOW_ROOT_HAS_CUSTOM_SLOT_DISPATCH);
+#else
   if (aMode == ShadowRootMode::Closed) {
     flags |= SHADOW_ROOT_MODE_CLOSED;
   }
@@ -109,6 +122,7 @@ ShadowRoot::ShadowRoot(Element* aElement, ShadowRootMode aMode,
   if (aCustomSlotDispatch == CustomSlotDispatch::Yes) {
     flags |= SHADOW_ROOT_HAS_CUSTOM_SLOT_DISPATCH;
   }
+#endif
   SetFlags(flags);
   if (StaticPrefs::dom_scoped_custom_element_registries_enabled() &&
       aRegistry.isSome()) {

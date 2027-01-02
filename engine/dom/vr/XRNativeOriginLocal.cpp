@@ -4,6 +4,10 @@
 
 #include "XRNativeOriginLocal.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "VRDisplayClient.h"
 
 namespace mozilla::dom {
@@ -20,9 +24,16 @@ gfx::PointDouble3D XRNativeOriginLocal::GetPosition() {
   if (!mInitialPositionValid) {
     const gfx::VRHMDSensorState& sensorState = mDisplay->GetSensorState();
     gfx::PointDouble3D origin;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_xrnol_has_pos_or_emulated(
+            static_cast<uint32_t>(sensorState.flags),
+            static_cast<uint32_t>(gfx::VRDisplayCapabilityFlags::Cap_Position),
+            static_cast<uint32_t>(gfx::VRDisplayCapabilityFlags::Cap_PositionEmulated))) {
+#else
     if (sensorState.flags & gfx::VRDisplayCapabilityFlags::Cap_Position ||
         sensorState.flags &
             gfx::VRDisplayCapabilityFlags::Cap_PositionEmulated) {
+#endif
       mInitialPosition.x = sensorState.pose.position[0];
       mInitialPosition.y = sensorState.pose.position[1];
       mInitialPosition.z = sensorState.pose.position[2];

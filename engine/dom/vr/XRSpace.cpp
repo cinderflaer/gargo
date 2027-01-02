@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/XRSpace.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "VRDisplayClient.h"
 #include "mozilla/dom/XRRigidTransform.h"
 
@@ -63,8 +67,14 @@ bool XRSpace::IsPositionEmulated() const {
   }
   const gfx::VRHMDSensorState& sensorState = display->GetSensorState();
   // When positional tracking is lost, the position is considered emulated.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_xrsp_is_pos_missing(
+      static_cast<uint32_t>(sensorState.flags),
+      static_cast<uint32_t>(gfx::VRDisplayCapabilityFlags::Cap_Position));
+#else
   return ((sensorState.flags & gfx::VRDisplayCapabilityFlags::Cap_Position) ==
           gfx::VRDisplayCapabilityFlags::Cap_None);
+#endif
 }
 
 }  // namespace mozilla::dom

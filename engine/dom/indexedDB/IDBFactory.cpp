@@ -4,6 +4,10 @@
 
 #include "IDBFactory.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "BackgroundChildImpl.h"
 #include "ErrorList.h"
 #include "IDBRequest.h"
@@ -319,7 +323,11 @@ nsresult IDBFactory::AllowedForWindowInternal(
   if (principal->SchemeIs("about")) {
     uint32_t flags;
     if (NS_SUCCEEDED(principal->GetAboutModuleFlags(&flags))) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (!fb_dom_idbf_indexeddb_enabled(flags, nsIAboutModule::ENABLE_INDEXED_DB)) {
+#else
       if (!(flags & nsIAboutModule::ENABLE_INDEXED_DB)) {
+#endif
         return NS_ERROR_DOM_NOT_SUPPORTED_ERR;
       }
     } else {

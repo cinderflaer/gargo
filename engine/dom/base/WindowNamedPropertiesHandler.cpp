@@ -4,6 +4,10 @@
 
 #include "WindowNamedPropertiesHandler.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/StaticPrefs_dom.h"
 #include "mozilla/dom/EventTargetBinding.h"
 #include "mozilla/dom/ProxyHandlerUtils.h"
@@ -177,7 +181,11 @@ bool WindowNamedPropertiesHandler::defineProperty(
 bool WindowNamedPropertiesHandler::ownPropNames(
     JSContext* aCx, JS::Handle<JSObject*> aProxy, unsigned flags,
     JS::MutableHandleVector<jsid> aProps) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_dom_wnph_has_iter_hidden(flags, JSITER_HIDDEN)) {
+#else
   if (!(flags & JSITER_HIDDEN)) {
+#endif
     // None of our named properties are enumerable.
     return true;
   }

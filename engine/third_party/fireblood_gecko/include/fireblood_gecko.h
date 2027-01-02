@@ -26695,6 +26695,45 @@ uint32_t fb_dom_xul_disabled_blocked(uint32_t disabled, uint32_t flags, uint32_t
 uint32_t fb_dom_btn_focus_allowed(uint32_t flags, uint32_t ignore_mask, uint32_t disabled);
 uint32_t fb_dom_pref_is_internal_redirect(uint32_t flags, uint32_t mask);
 uint32_t fb_dom_cch_not_internal_redirect(uint32_t flags, uint32_t mask);
+/* GARGO DOM Wave 42 (941 -> 979): */
+uint32_t fb_dom_sr_flag_closed(uint32_t flags, uint32_t on, uint32_t mask);
+uint32_t fb_dom_sr_flag_delegates_focus(uint32_t flags, uint32_t on, uint32_t mask);
+uint32_t fb_dom_sr_flag_manual_slot(uint32_t flags, uint32_t on, uint32_t mask);
+uint32_t fb_dom_sr_flag_declarative(uint32_t flags, uint32_t on, uint32_t mask);
+uint32_t fb_dom_sr_flag_clonable(uint32_t flags, uint32_t on, uint32_t mask);
+uint32_t fb_dom_sr_flag_serializable(uint32_t flags, uint32_t on, uint32_t mask);
+uint32_t fb_dom_sr_flag_custom_slot(uint32_t flags, uint32_t on, uint32_t mask);
+uint32_t fb_dom_ocdh_flag_opaque(uint32_t flags, uint32_t mask);
+uint32_t fb_dom_ocdh_flag_non_premult(uint32_t flags, uint32_t mask);
+uint32_t fb_dom_ocdh_flag_origin_bl(uint32_t flags, uint32_t mask);
+uint32_t fb_dom_pi_must_ext_proc(uint32_t flags, uint32_t mask);
+uint32_t fb_dom_pi_must_child(uint32_t flags, uint32_t mask);
+uint32_t fb_dom_pi_can_priv_about(uint32_t flags, uint32_t mask);
+uint32_t fb_dom_pi_is_error_page(uint32_t flags, uint32_t mask);
+uint32_t fb_dom_tpu_force_allow(uint32_t flags, uint32_t mask);
+uint32_t fb_dom_wnph_has_iter_hidden(uint32_t flags, uint32_t mask);
+uint32_t fb_dom_uie_has_modifier(uint32_t mods, uint32_t mask);
+uint32_t fb_dom_uie_set_ctrl(uint32_t bits, uint32_t on, uint32_t mask);
+uint32_t fb_dom_uie_set_shift(uint32_t bits, uint32_t on, uint32_t mask);
+uint32_t fb_dom_uie_set_alt(uint32_t bits, uint32_t on, uint32_t mask);
+uint32_t fb_dom_uie_set_meta(uint32_t bits, uint32_t on, uint32_t mask);
+uint32_t fb_dom_uie_set_altgraph(uint32_t bits, uint32_t on, uint32_t mask);
+uint32_t fb_dom_uie_set_capslock(uint32_t bits, uint32_t on, uint32_t mask);
+uint32_t fb_dom_uie_set_fn(uint32_t bits, uint32_t on, uint32_t mask);
+uint32_t fb_dom_uie_set_fnlock(uint32_t bits, uint32_t on, uint32_t mask);
+uint32_t fb_dom_uie_set_numlock(uint32_t bits, uint32_t on, uint32_t mask);
+uint32_t fb_dom_uie_set_scrolllock(uint32_t bits, uint32_t on, uint32_t mask);
+uint32_t fb_dom_uie_set_symbol(uint32_t bits, uint32_t on, uint32_t mask);
+uint32_t fb_dom_uie_set_symbollock(uint32_t bits, uint32_t on, uint32_t mask);
+uint32_t fb_dom_idbf_indexeddb_enabled(uint32_t flags, uint32_t mask);
+uint32_t fb_dom_bc_add_noscroll(uint32_t flags, uint32_t add, uint32_t mask);
+uint32_t fb_dom_swuj_validate_always(uint32_t flags, uint32_t mask);
+uint32_t fb_dom_xris_has_grip_pos(uint32_t flags, uint32_t mask);
+uint32_t fb_dom_xrisp_is_pos_emulated(uint32_t flags, uint32_t mask);
+uint32_t fb_dom_xrnol_has_pos_or_emulated(uint32_t flags, uint32_t pos_mask, uint32_t emul_mask);
+uint32_t fb_dom_xrsp_is_pos_missing(uint32_t flags, uint32_t mask);
+uint32_t fb_dom_ec_flush_throttled(uint32_t flags, uint32_t mask);
+uint32_t fb_dom_txmp_add_cc_flag(uint32_t flags, uint32_t mask);
 
 /* GARGO Wave 21 (xpcom/base, xpcom/io, intl/locale): */
 uint8_t fb_xpcom_log_level_byte(int32_t level);

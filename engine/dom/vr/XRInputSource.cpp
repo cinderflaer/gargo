@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/XRInputSource.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "VRDisplayClient.h"
 #include "XRInputSpace.h"
 #include "XRNativeOriginTracker.h"
@@ -385,7 +389,13 @@ void XRInputSource::CreateGripSpace(
   MOZ_ASSERT(!mGripSpace);
   MOZ_ASSERT(aSession && mIndex >= 0 && mGamepad);
   if (mTargetRayMode == XRTargetRayMode::Tracked_pointer &&
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_dom_xris_has_grip_pos(
+          static_cast<uint32_t>(controllerState.flags),
+          static_cast<uint32_t>(GamepadCapabilityFlags::Cap_GripSpacePosition))) {
+#else
       controllerState.flags & GamepadCapabilityFlags::Cap_GripSpacePosition) {
+#endif
     RefPtr<XRNativeOrigin> nativeOriginGrip = nullptr;
     nativeOriginGrip = new XRNativeOriginTracker(&controllerState.pose);
     mGripSpace = new XRInputSpace(aSession->GetParentObject(), aSession,

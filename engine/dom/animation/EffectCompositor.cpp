@@ -4,6 +4,10 @@
 
 #include "EffectCompositor.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/AnimationComparator.h"
 #include "mozilla/AnimationPerformanceWarning.h"
 #include "mozilla/AnimationTarget.h"
@@ -818,7 +822,13 @@ bool EffectCompositor::PreTraverseInSubtree(ServoTraversalFlags aFlags,
   // if we are currently flushing all throttled animation restyles.
   bool flushThrottledRestyles =
       (aRoot && aRoot->HasDirtyDescendantsForServo()) ||
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_dom_ec_flush_throttled(
+          static_cast<uint32_t>(aFlags),
+          static_cast<uint32_t>(ServoTraversalFlags::FlushThrottledAnimations));
+#else
       (aFlags & ServoTraversalFlags::FlushThrottledAnimations);
+#endif
 
   using ElementsToRestyleIterType =
       nsTHashMap<PseudoElementHashEntry, bool>::ConstIterator;

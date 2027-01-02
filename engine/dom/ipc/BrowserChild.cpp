@@ -4,6 +4,10 @@
 
 #include "BrowserChild.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #ifdef ACCESSIBILITY
 #  include "nsAccessibilityService.h"
 #endif
@@ -3155,9 +3159,15 @@ mozilla::ipc::IPCResult BrowserChild::RecvNavigateByKey(
                    ? static_cast<uint32_t>(nsIFocusManager::MOVEFOCUS_LASTDOC)
                    : static_cast<uint32_t>(nsIFocusManager::MOVEFOCUS_LAST));
     uint32_t flags = nsIFocusManager::FLAG_BYKEY;
+#ifdef MOZ_FIREBLOOD_GECKO
+    flags = fb_dom_bc_add_noscroll(
+        flags, (aForward || aForDocumentNavigation) ? 1u : 0u,
+        nsIFocusManager::FLAG_NOSCROLL);
+#else
     if (aForward || aForDocumentNavigation) {
       flags |= nsIFocusManager::FLAG_NOSCROLL;
     }
+#endif
     fm->MoveFocus(window, nullptr, type, flags, getter_AddRefs(result));
   }
 

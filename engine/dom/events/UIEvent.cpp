@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/UIEvent.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "base/basictypes.h"
 #include "ipc/IPCMessageUtils.h"
 #include "ipc/IPCMessageUtilsSpecializations.h"
@@ -260,7 +264,13 @@ Modifiers UIEvent::ComputeModifierState(const nsAString& aModifiersList) {
 bool UIEvent::GetModifierStateInternal(const nsAString& aKey) {
   WidgetInputEvent* inputEvent = mEvent->AsInputEvent();
   MOZ_ASSERT(inputEvent, "mEvent must be WidgetInputEvent or derived class");
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_uie_has_modifier(
+      static_cast<uint32_t>(inputEvent->mModifiers),
+      static_cast<uint32_t>(WidgetInputEvent::GetModifier(aKey)));
+#else
   return ((inputEvent->mModifiers & WidgetInputEvent::GetModifier(aKey)) != 0);
+#endif
 }
 
 static Modifiers ConvertToModifiers(const EventModifierInit& aParam) {
@@ -268,6 +278,20 @@ static Modifiers ConvertToModifiers(const EventModifierInit& aParam) {
 
 #define SET_MODIFIER(aName, aValue) bits |= aParam.m##aName ? (aValue) : 0;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bits = fb_dom_uie_set_ctrl(bits, aParam.mCtrlKey, MODIFIER_CONTROL);
+  bits = fb_dom_uie_set_shift(bits, aParam.mShiftKey, MODIFIER_SHIFT);
+  bits = fb_dom_uie_set_alt(bits, aParam.mAltKey, MODIFIER_ALT);
+  bits = fb_dom_uie_set_meta(bits, aParam.mMetaKey, MODIFIER_META);
+  bits = fb_dom_uie_set_altgraph(bits, aParam.mModifierAltGraph, MODIFIER_ALTGRAPH);
+  bits = fb_dom_uie_set_capslock(bits, aParam.mModifierCapsLock, MODIFIER_CAPSLOCK);
+  bits = fb_dom_uie_set_fn(bits, aParam.mModifierFn, MODIFIER_FN);
+  bits = fb_dom_uie_set_fnlock(bits, aParam.mModifierFnLock, MODIFIER_FNLOCK);
+  bits = fb_dom_uie_set_numlock(bits, aParam.mModifierNumLock, MODIFIER_NUMLOCK);
+  bits = fb_dom_uie_set_scrolllock(bits, aParam.mModifierScrollLock, MODIFIER_SCROLLLOCK);
+  bits = fb_dom_uie_set_symbol(bits, aParam.mModifierSymbol, MODIFIER_SYMBOL);
+  bits = fb_dom_uie_set_symbollock(bits, aParam.mModifierSymbolLock, MODIFIER_SYMBOLLOCK);
+#else
   SET_MODIFIER(CtrlKey, MODIFIER_CONTROL)
   SET_MODIFIER(ShiftKey, MODIFIER_SHIFT)
   SET_MODIFIER(AltKey, MODIFIER_ALT)
@@ -280,6 +304,7 @@ static Modifiers ConvertToModifiers(const EventModifierInit& aParam) {
   SET_MODIFIER(ModifierScrollLock, MODIFIER_SCROLLLOCK)
   SET_MODIFIER(ModifierSymbol, MODIFIER_SYMBOL)
   SET_MODIFIER(ModifierSymbolLock, MODIFIER_SYMBOLLOCK)
+#endif
 
 #undef SET_MODIFIER
 

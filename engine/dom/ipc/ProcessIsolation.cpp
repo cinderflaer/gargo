@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/ProcessIsolation.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/AppShutdown.h"
 #include "mozilla/Assertions.h"
 #include "mozilla/BasePrincipal.h"
@@ -314,6 +318,20 @@ static IsolationBehavior IsolationBehaviorForURI(nsIURI* aURI,
       return IsolationBehavior::Error;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_pi_must_ext_proc(flags, nsIAboutModule::URI_MUST_LOAD_IN_EXTENSION_PROCESS)) {
+      return IsolationBehavior::Extension;
+    }
+
+    if (fb_dom_pi_must_child(flags, nsIAboutModule::URI_MUST_LOAD_IN_CHILD)) {
+      if (fb_dom_pi_can_priv_about(flags, nsIAboutModule::URI_CAN_LOAD_IN_PRIVILEGEDABOUT_PROCESS)) {
+        return IsolationBehavior::PrivilegedAbout;
+      }
+      return IsolationBehavior::ForceWebRemoteType;
+    }
+
+    if (fb_dom_pi_is_error_page(flags, nsIAboutModule::URI_IS_ERROR_PAGE)) {
+#else
     if (flags & nsIAboutModule::URI_MUST_LOAD_IN_EXTENSION_PROCESS) {
       return IsolationBehavior::Extension;
     }
@@ -326,6 +344,7 @@ static IsolationBehavior IsolationBehaviorForURI(nsIURI* aURI,
     }
 
     if (flags & nsIAboutModule::URI_IS_ERROR_PAGE) {
+#endif
       // The ErrorPage behavior only applies to directly loaded URLs.
       // Other URLs with an error page principal are not valid error pages.
       return aForChannelCreationURI ? IsolationBehavior::ErrorPage

@@ -4,6 +4,10 @@
 
 #include "XRInputSpace.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "VRDisplayClient.h"
 #include "mozilla/dom/GamepadPoseState.h"
 
@@ -25,9 +29,15 @@ bool XRInputSpace::IsPositionEmulated() const {
       displayInfo.mControllerState[mIndex];
   MOZ_ASSERT(controllerState.controllerName[0] != '\0');
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_xrisp_is_pos_emulated(
+      static_cast<uint32_t>(controllerState.flags),
+      static_cast<uint32_t>(GamepadCapabilityFlags::Cap_PositionEmulated));
+#else
   return (
       (controllerState.flags & GamepadCapabilityFlags::Cap_PositionEmulated) !=
       GamepadCapabilityFlags::Cap_None);
+#endif
 }
 
 }  // namespace mozilla::dom

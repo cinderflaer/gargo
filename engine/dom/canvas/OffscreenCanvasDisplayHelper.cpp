@@ -4,6 +4,10 @@
 
 #include "OffscreenCanvasDisplayHelper.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/SVGObserverUtils.h"
 #include "mozilla/StaticPrefs_gfx.h"
 #include "mozilla/dom/Document.h"
@@ -318,15 +322,33 @@ bool OffscreenCanvasDisplayHelper::CommitFrameToCompositor(
   }
 
   if (mData.mIsOpaque) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    flags = static_cast<decltype(flags)>(fb_dom_ocdh_flag_opaque(
+        static_cast<uint32_t>(flags),
+        static_cast<uint32_t>(layers::TextureFlags::IS_OPAQUE)));
+#else
     flags |= layers::TextureFlags::IS_OPAQUE;
+#endif
     format = gfx::SurfaceFormat::B8G8R8X8;
   } else if (!mData.mIsAlphaPremult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    flags = static_cast<decltype(flags)>(fb_dom_ocdh_flag_non_premult(
+        static_cast<uint32_t>(flags),
+        static_cast<uint32_t>(layers::TextureFlags::NON_PREMULTIPLIED)));
+#else
     flags |= layers::TextureFlags::NON_PREMULTIPLIED;
+#endif
   }
 
   switch (mData.mOriginPos) {
     case gl::OriginPos::BottomLeft:
+#ifdef MOZ_FIREBLOOD_GECKO
+      flags = static_cast<decltype(flags)>(fb_dom_ocdh_flag_origin_bl(
+          static_cast<uint32_t>(flags),
+          static_cast<uint32_t>(layers::TextureFlags::ORIGIN_BOTTOM_LEFT)));
+#else
       flags |= layers::TextureFlags::ORIGIN_BOTTOM_LEFT;
+#endif
       break;
     case gl::OriginPos::TopLeft:
       break;

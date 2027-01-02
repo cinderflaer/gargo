@@ -4,6 +4,10 @@
 
 #include "ServiceWorkerUpdateJob.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "ServiceWorkerManager.h"
 #include "ServiceWorkerPrivate.h"
 #include "ServiceWorkerRegistrationInfo.h"
@@ -412,7 +416,11 @@ void ServiceWorkerUpdateJob::ComparisonResult(nsresult aStatus,
   // Begin step 7 of the Update algorithm to evaluate the new script.
   nsLoadFlags flags = aLoadFlags;
   if (GetUpdateViaCache() == ServiceWorkerUpdateViaCache::None) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    flags = fb_dom_swuj_validate_always(flags, nsIRequest::VALIDATE_ALWAYS);
+#else
     flags |= nsIRequest::VALIDATE_ALWAYS;
+#endif
   }
 
   RefPtr<ServiceWorkerInfo> sw = new ServiceWorkerInfo(

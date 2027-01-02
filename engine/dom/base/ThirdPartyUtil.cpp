@@ -4,6 +4,10 @@
 
 #include "ThirdPartyUtil.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <cstdint>
 
 #include "MainThreadUtils.h"
@@ -290,7 +294,12 @@ ThirdPartyUtil::IsThirdPartyChannel(nsIChannel* aChannel, nsIURI* aURI,
     // may return NS_ERROR_NOT_IMPLEMENTED.
     (void)httpChannelInternal->GetThirdPartyFlags(&flags);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    doForce = fb_dom_tpu_force_allow(
+        flags, nsIHttpChannelInternal::THIRD_PARTY_FORCE_ALLOW);
+#else
     doForce = (flags & nsIHttpChannelInternal::THIRD_PARTY_FORCE_ALLOW);
+#endif
 
     // If aURI was not supplied, and we're forcing, then we're by definition
     // not foreign. If aURI was supplied, we still want to check whether it's
