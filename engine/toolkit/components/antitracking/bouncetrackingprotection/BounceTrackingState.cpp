@@ -26,6 +26,10 @@
 #include "nsICookieService.h"
 #include "nsIURI.h"
 #include "nsIWebProgressListener.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsIPrincipal.h"
 #include "mozilla/BasePrincipal.h"
 #include "mozilla/dom/WindowGlobalParent.h"
@@ -550,10 +554,17 @@ BounceTrackingState::OnStateChange(nsIWebProgress* aWebProgress,
   }
 
   // Filter for window loads.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_btp_is_win_stop(aStateFlags, nsIWebProgressListener::STATE_STOP,
+                               nsIWebProgressListener::STATE_IS_WINDOW) == 0) {
+    return NS_OK;
+  }
+#else
   if (!(aStateFlags & nsIWebProgressListener::STATE_STOP) ||
       !(aStateFlags & nsIWebProgressListener::STATE_IS_WINDOW)) {
     return NS_OK;
   }
+#endif
 
   MOZ_LOG_FMT(gBounceTrackingProtectionLog, LogLevel::Verbose,
               "{}: Top level window load: aStateFlags: {}, aStatus: {:#x}",
@@ -598,9 +609,16 @@ BounceTrackingState::OnStateChange(nsIWebProgress* aWebProgress,
   // OnBFCacheRestored already handled the restore synchronously with the swap.
   // This notification arrives later, possibly after the restored page started
   // another navigation, whose record it must not overwrite the final host of.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_btp_is_restoring(aStateFlags,
+                                nsIWebProgressListener::STATE_RESTORING) != 0) {
+    return NS_OK;
+  }
+#else
   if (aStateFlags & nsIWebProgressListener::STATE_RESTORING) {
     return NS_OK;
   }
+#endif
 
   return OnDocumentLoaded(documentPrincipal);
 }

@@ -32,6 +32,10 @@
 #include <deque>
 #include "mozilla/gfx/2D.h"
 #include "imgIContainer.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "ImageOps.h"
 #include "imgIEncoder.h"
 
@@ -395,7 +399,12 @@ nsresult FetchMostFrecentSubPageIcon(const UniquePtr<ConnectionAdapter>& aConn,
 nsresult FetchIconInfo(const UniquePtr<ConnectionAdapter>& aConn,
                        const nsCOMPtr<nsIURI>& aPageURI,
                        uint16_t aPreferredWidth, IconData& _icon) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_fav_is_cached(static_cast<uint32_t>(_icon.status),
+                             static_cast<uint32_t>(ICON_STATUS_CACHED)) != 0) {
+#else
   if (_icon.status & ICON_STATUS_CACHED) {
+#endif
     // The icon data has already been set by ReplaceFaviconData.
     MOZ_ASSERT(_icon.spec.Length(), "Must have a non-empty spec!");
     return NS_OK;
@@ -789,7 +798,14 @@ AsyncAssociateIconToPage::Run() {
       return rv;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    mIcon.status = fb_media_fav_mark_saved(
+        static_cast<uint32_t>(mIcon.status),
+        static_cast<uint32_t>(ICON_STATUS_CACHED),
+        static_cast<uint32_t>(ICON_STATUS_SAVED));
+#else
     mIcon.status = (mIcon.status & ~(ICON_STATUS_CACHED)) | ICON_STATUS_SAVED;
+#endif
   }
 
   // If the page does not have an id, don't try to insert a new one, cause we
@@ -884,7 +900,13 @@ AsyncAssociateIconToPage::Run() {
   rv = RemoveOrphanIcons(DB, expiredIconIds);
   NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mIcon.status =
+      fb_media_fav_mark_assoc(static_cast<uint32_t>(mIcon.status),
+                              static_cast<uint32_t>(ICON_STATUS_ASSOCIATED));
+#else
   mIcon.status |= ICON_STATUS_ASSOCIATED;
+#endif
 
   rv = transaction.Commit();
   NS_ENSURE_SUCCESS(rv, rv);

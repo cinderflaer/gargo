@@ -17,6 +17,10 @@
 #include "nsString.h"
 #include "nsThreadUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla::net {
 
 namespace {
@@ -104,7 +108,11 @@ bool ParseRuleLine(FILE* aFp, char* aLine, size_t aLineCap, char* aOutOp,
 }
 
 bool IsCapacityError(int32_t aRc) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_uc_is_cap_err(aRc, FB_ERR_FULL, FB_ERR_NOMEM) != 0;
+#else
   return aRc == FB_ERR_FULL || aRc == FB_ERR_NOMEM;
+#endif
 }
 
 bool LoadRulesFile(FirebloodUrlFilter* aFilter, const char* aPath) {

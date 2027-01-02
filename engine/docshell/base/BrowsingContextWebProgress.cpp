@@ -10,6 +10,10 @@
 #include "mozilla/Logging.h"
 #include "nsCOMPtr.h"
 #include "nsIWebProgressListener.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsString.h"
 #include "nsPrintfCString.h"
 #include "nsIChannel.h"
@@ -242,7 +246,11 @@ BrowsingContextWebProgress::OnStateChange(nsIWebProgress* aWebProgress,
                                    nsIWebProgressListener::STATE_IS_WINDOW;
     constexpr uint32_t redirectFlags =
         nsIWebProgressListener::STATE_IS_REDIRECTED_DOCUMENT;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_bcwp_is_start_doc(aStateFlags, startFlags) != 0) {
+#else
     if ((aStateFlags & startFlags) == startFlags) {
+#endif
       if (mIsLoadingDocument) {
         // We received a duplicate `STATE_START` notification, silence this
         // notification until we receive the matching `STATE_STOP` to not fire
@@ -256,13 +264,22 @@ BrowsingContextWebProgress::OnStateChange(nsIWebProgress* aWebProgress,
       // `STATE_STOP` notification if the BrowsingContext is discarded before
       // the notification arrives.
       mLoadingDocumentRequest = aRequest;
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_media_bcwp_is_stop_win(aStateFlags, stopFlags) != 0) {
+#else
     } else if ((aStateFlags & stopFlags) == stopFlags) {
+#endif
       // We've received a `STATE_STOP` notification targeting this web progress,
       // clear our loading document flag.
       mIsLoadingDocument = false;
       mLoadingDocumentRequest = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (mIsLoadingDocument &&
+               fb_media_bcwp_is_redirect(aStateFlags, redirectFlags) != 0) {
+#else
     } else if (mIsLoadingDocument &&
                (aStateFlags & redirectFlags) == redirectFlags) {
+#endif
       // If we see a redirected document load, update the loading request which
       // we'll emit the synthetic STATE_STOP notification with.
       mLoadingDocumentRequest = aRequest;

@@ -22571,6 +22571,32 @@ uint8_t fb_xpcom_lfile_has_arg(uint8_t has_file);
 uint8_t fb_xpcom_lfile_is_empty(uint8_t is_empty);
 uint8_t fb_xpcom_lfile_is_dot_char(uint8_t ch);
 
+/* --- GARGO Media/Toolkit/Docshell Wave 30 (24 O(1) pure helpers) --- */
+int32_t fb_media_bcwp_is_start_doc(uint32_t flags, uint32_t start_mask);
+int32_t fb_media_bcwp_is_stop_win(uint32_t flags, uint32_t stop_mask);
+int32_t fb_media_bcwp_is_redirect(uint32_t flags, uint32_t redir_mask);
+int32_t fb_media_prefetch_doc_action(uint32_t flags, uint32_t doc_mask, uint32_t stop_mask, uint32_t start_mask);
+int32_t fb_media_prefetch_need_len(int64_t bytes_read, uint32_t status, uint32_t ok_status);
+int32_t fb_media_statf_is_start_doc(uint32_t flags, uint32_t start_mask, uint32_t doc_mask);
+int32_t fb_media_statf_should_reset(int32_t is_loading_doc, int32_t is_top_level);
+int32_t fb_media_statf_should_notify(int32_t disable_filters, uint32_t flags, uint32_t net_mask, uint32_t redir_mask);
+int32_t fb_media_statf_state_kind(uint32_t flags, uint32_t start_mask, uint32_t stop_mask);
+int32_t fb_media_statf_progress_invalid(int64_t cur, int64_t max_val);
+int32_t fb_media_statf_progress_pct(int64_t cur, int64_t max_val);
+int32_t fb_media_statf_pct_advanced(int32_t pct, int32_t cur_pct);
+int32_t fb_media_btp_is_win_stop(uint32_t flags, uint32_t stop_mask, uint32_t win_mask);
+int32_t fb_media_btp_is_restoring(uint32_t flags, uint32_t restore_mask);
+int32_t fb_media_fav_is_cached(uint32_t status, uint32_t cached_mask);
+uint32_t fb_media_fav_mark_saved(uint32_t status, uint32_t cached_mask, uint32_t saved_mask);
+uint32_t fb_media_fav_mark_assoc(uint32_t status, uint32_t assoc_mask);
+int32_t fb_media_sf_can_suspend(uint32_t state, uint32_t xfer_state);
+int32_t fb_media_sf_can_resume(uint32_t state, uint32_t susp_state);
+int32_t fb_media_sf_disc_action(uint32_t state, uint32_t susp_state, uint32_t xfer_state);
+int32_t fb_media_sf_is_not_closed(uint32_t state, uint32_t closed_state);
+int32_t fb_media_sf_need_emit_stop(int32_t received_stop, int32_t sent_stop);
+int32_t fb_media_sf_need_rm_req(int32_t has_lg, int32_t disconnected);
+int32_t fb_media_uc_is_cap_err(int32_t rc, int32_t err_full, int32_t err_nomem);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

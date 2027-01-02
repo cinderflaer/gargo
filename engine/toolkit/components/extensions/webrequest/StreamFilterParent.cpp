@@ -21,6 +21,10 @@
 #include "mozilla/net/DocumentChannelChild.h"
 #include "nsIViewSourceChannel.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace extensions {
 
@@ -319,7 +323,13 @@ IPCResult StreamFilterParent::RecvDestroy() {
 IPCResult StreamFilterParent::RecvSuspend() {
   AssertIsActorThread();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_sf_can_suspend(static_cast<uint32_t>(mState),
+                              static_cast<uint32_t>(State::TransferringData)) !=
+      0) {
+#else
   if (mState == State::TransferringData) {
+#endif
     RefPtr<StreamFilterParent> self(this);
     RunOnMainThread(FUNC, [=] {
       self->mChannel->Suspend();
@@ -338,7 +348,12 @@ IPCResult StreamFilterParent::RecvSuspend() {
 IPCResult StreamFilterParent::RecvResume() {
   AssertIsActorThread();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_sf_can_resume(static_cast<uint32_t>(mState),
+                             static_cast<uint32_t>(State::Suspended)) != 0) {
+#else
   if (mState == State::Suspended) {
+#endif
     // Change state before resuming so incoming data is handled correctly
     // immediately after resuming.
     mState = State::TransferringData;
@@ -359,12 +374,24 @@ IPCResult StreamFilterParent::RecvResume() {
 IPCResult StreamFilterParent::RecvDisconnect() {
   AssertIsActorThread();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t discAction = fb_media_sf_disc_action(
+      static_cast<uint32_t>(mState), static_cast<uint32_t>(State::Suspended),
+      static_cast<uint32_t>(State::TransferringData));
+  if (discAction == 1) {
+    RefPtr<StreamFilterParent> self(this);
+    RunOnMainThread(FUNC, [=] { self->mChannel->Resume(); });
+  } else if (discAction != 2) {
+    return IPC_OK();
+  }
+#else
   if (mState == State::Suspended) {
     RefPtr<StreamFilterParent> self(this);
     RunOnMainThread(FUNC, [=] { self->mChannel->Resume(); });
   } else if (mState != State::TransferringData) {
     return IPC_OK();
   }
+#endif
 
   // TODO bug 1965711: If SendFlushData() fails or if the child never sends
   // SendFlushData(), we stay stuck in Disconnecting forever!
@@ -407,7 +434,13 @@ void StreamFilterParent::FinishDisconnect() {
     self->FlushBufferedData();
 
     self->RunOnActorThread(FUNC, [=] {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_sf_is_not_closed(static_cast<uint32_t>(self->mState),
+                                    static_cast<uint32_t>(State::Closed)) !=
+          0) {
+#else
       if (self->mState != State::Closed) {
+#endif
         self->mState = State::Disconnected;
       }
       // Despite having flushed buffers before, the buffer may be non-empty
@@ -421,12 +454,23 @@ void StreamFilterParent::FinishDisconnect() {
         }
       });
       self->RunOnMainThread(FUNC, [=] {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_media_sf_need_emit_stop(self->mReceivedStop ? 1 : 0,
+                                       self->mSentStop ? 1 : 0) != 0) {
+          nsresult rv = self->EmitStopRequest(NS_OK);
+          (void)NS_WARN_IF(NS_FAILED(rv));
+        } else if (fb_media_sf_need_rm_req(self->mLoadGroup ? 1 : 0,
+                                           self->mDisconnected ? 1 : 0) != 0) {
+          (void)self->mLoadGroup->RemoveRequest(self, nullptr, NS_OK);
+        }
+#else
         if (self->mReceivedStop && !self->mSentStop) {
           nsresult rv = self->EmitStopRequest(NS_OK);
           (void)NS_WARN_IF(NS_FAILED(rv));
         } else if (self->mLoadGroup && !self->mDisconnected) {
           (void)self->mLoadGroup->RemoveRequest(self, nullptr, NS_OK);
         }
+#endif
         self->mDisconnected = true;
       });
     });
@@ -718,7 +762,13 @@ nsresult StreamFilterParent::EmitStopRequest(nsresult aStatusCode) {
 void StreamFilterParent::DoSendData(Data&& aData) {
   AssertIsActorThread();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_sf_can_suspend(static_cast<uint32_t>(mState),
+                              static_cast<uint32_t>(State::TransferringData)) !=
+      0) {
+#else
   if (mState == State::TransferringData) {
+#endif
     CheckResult(SendData(aData));
     // TODO bug 1965710: If SendData(aData) fails, this chunk is dropped, but
     // any later data may be forwarded to the listener. This can result in

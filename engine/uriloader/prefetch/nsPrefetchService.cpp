@@ -15,6 +15,10 @@
 
 #include "nsIObserverService.h"
 #include "nsIWebProgress.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsICacheInfoChannel.h"
 #include "nsIHttpChannel.h"
 #include "nsIHttpProtocolHandler.h"
@@ -254,7 +258,13 @@ nsPrefetchNode::OnStopRequest(nsIRequest* aRequest, nsresult aStatus) {
   LOG(("done prefetching [status=%" PRIx32 "]\n",
        static_cast<uint32_t>(aStatus)));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_prefetch_need_len(mBytesRead, static_cast<uint32_t>(aStatus),
+                                 static_cast<uint32_t>(NS_OK)) != 0 &&
+      mChannel) {
+#else
   if (mBytesRead == 0 && aStatus == NS_OK && mChannel) {
+#endif
     // we didn't need to read (because LOAD_ONLY_IF_MODIFIED was
     // specified), but the object should report loadedSize as if it
     // did.
@@ -772,12 +782,21 @@ nsPrefetchService::OnStateChange(nsIWebProgress* aWebProgress,
                                  nsIRequest* aRequest,
                                  uint32_t progressStateFlags,
                                  nsresult aStatus) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t action = fb_media_prefetch_doc_action(
+      progressStateFlags, STATE_IS_DOCUMENT, STATE_STOP, STATE_START);
+  if (action > 0)
+    StartPrefetching();
+  else if (action < 0)
+    StopPrefetching();
+#else
   if (progressStateFlags & STATE_IS_DOCUMENT) {
     if (progressStateFlags & STATE_STOP)
       StartPrefetching();
     else if (progressStateFlags & STATE_START)
       StopPrefetching();
   }
+#endif
 
   return NS_OK;
 }

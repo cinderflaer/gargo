@@ -7,6 +7,10 @@
 #include "nsString.h"
 #include "nsThreadUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 
 //-----------------------------------------------------------------------------
@@ -130,6 +134,26 @@ nsBrowserStatusFilter::OnStateChange(nsIWebProgress* aWebProgress,
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t stateKind =
+      fb_media_statf_state_kind(aStateFlags, STATE_START, STATE_STOP);
+  if (stateKind == 1) {
+    // Reset members on beginning of document loading, but we don't want
+    // subframe document loading followed by the root document loading
+    // resets members accidentally, so for non-toplevel load we check if
+    // there hasn't been a document load started.
+    if (fb_media_statf_is_start_doc(aStateFlags, STATE_START,
+                                    STATE_IS_DOCUMENT) != 0) {
+      bool isTopLevel = false;
+      aWebProgress->GetIsTopLevel(&isTopLevel);
+      if (fb_media_statf_should_reset(mIsLoadingDocument ? 1 : 0,
+                                      isTopLevel ? 1 : 0) != 0) {
+        ResetMembers();
+      }
+      mIsLoadingDocument = true;
+    }
+  } else if (stateKind == 2) {
+#else
   if (aStateFlags & STATE_START) {
     // Reset members on beginning of document loading, but we don't want
     // subframe document loading followed by the root document loading
@@ -144,6 +168,7 @@ nsBrowserStatusFilter::OnStateChange(nsIWebProgress* aWebProgress,
       mIsLoadingDocument = true;
     }
   } else if (aStateFlags & STATE_STOP) {
+#endif
     // Flush pending status / progress update during document loading.
     if (mIsLoadingDocument) {
       bool isLoadingDocument = true;
@@ -169,8 +194,14 @@ nsBrowserStatusFilter::OnStateChange(nsIWebProgress* aWebProgress,
 
   // Only notify listener for STATE_IS_NETWORK or STATE_IS_REDIRECTED_DOCUMENT
   // unless mDisableStateChangeFilters is set.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_statf_should_notify(mDisableStateChangeFilters ? 1 : 0,
+                                   aStateFlags, STATE_IS_NETWORK,
+                                   STATE_IS_REDIRECTED_DOCUMENT) != 0) {
+#else
   if (mDisableStateChangeFilters || aStateFlags & STATE_IS_NETWORK ||
       aStateFlags & STATE_IS_REDIRECTED_DOCUMENT) {
+#endif
     nsCOMPtr<nsIWebProgressListener> listener = mListener;
     return listener->OnStateChange(aWebProgress, aRequest, aStateFlags,
                                    aStatus);
@@ -321,6 +352,17 @@ void nsBrowserStatusFilter::ResetMembers() {
 }
 
 void nsBrowserStatusFilter::MaybeSendProgress() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_statf_progress_invalid(mCurProgress, mMaxProgress) != 0) {
+    return;
+  }
+
+  // check our percentage
+  int32_t percentage = fb_media_statf_progress_pct(mCurProgress, mMaxProgress);
+
+  // The progress meter only updates for increases greater than 3 percent
+  if (fb_media_statf_pct_advanced(percentage, mCurrentPercentage) != 0) {
+#else
   if (mCurProgress > mMaxProgress || mCurProgress <= 0) {
     return;
   }
@@ -330,6 +372,7 @@ void nsBrowserStatusFilter::MaybeSendProgress() {
 
   // The progress meter only updates for increases greater than 3 percent
   if (percentage > (mCurrentPercentage + 3)) {
+#endif
     mCurrentPercentage = percentage;
     // XXX truncates 64-bit to 32-bit
     nsCOMPtr<nsIWebProgressListener> listener = mListener;
