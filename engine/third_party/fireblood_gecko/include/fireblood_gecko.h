@@ -10682,6 +10682,61 @@ int32_t fb_str_rfind_char_in_set_u16(
     int32_t offset,
     uint64_t *out_pos);
 
+/* ---------- Wave 39: Hex, LinebreakConverter & EqualsASCII cstr ---------- */
+
+int32_t fb_str_hex_encode(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t upper,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_str_hex_decode(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_str_count_linebreaks(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t b0,
+    uint8_t b1,
+    uint64_t *out_count);
+
+int32_t fb_str_count_linebreaks_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len,
+    uint8_t b0,
+    uint8_t b1,
+    uint64_t *out_count);
+
+int32_t fb_str_equals_ascii_cstr(
+    const uint8_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *cstr_ptr,
+    uint64_t cstr_max);
+
+int32_t fb_str_equals_ascii_cstr_u16(
+    const uint16_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *cstr_ptr,
+    uint64_t cstr_max);
+
+int32_t fb_str_lower_equals_ascii_cstr(
+    const uint8_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *cstr_ptr,
+    uint64_t cstr_max);
+
+int32_t fb_str_lower_equals_ascii_cstr_u16(
+    const uint16_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *cstr_ptr,
+    uint64_t cstr_max);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

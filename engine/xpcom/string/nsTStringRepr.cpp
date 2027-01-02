@@ -88,6 +88,27 @@ bool nsTStringRepr<T>::EqualsASCII(const char* aData, size_type aLen) const {
 
 template <typename T>
 bool nsTStringRepr<T>::EqualsASCII(const char* aData) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aData) {
+    int32_t fbRc = -1;
+    if constexpr (std::is_same_v<T, char>) {
+      fbRc = fb_str_equals_ascii_cstr(
+          reinterpret_cast<const uint8_t*>(this->mData),
+          static_cast<uint64_t>(this->mLength),
+          reinterpret_cast<const uint8_t*>(aData),
+          static_cast<uint64_t>(this->mLength) + 1);
+    } else if constexpr (std::is_same_v<T, char16_t>) {
+      fbRc = fb_str_equals_ascii_cstr_u16(
+          reinterpret_cast<const uint16_t*>(this->mData),
+          static_cast<uint64_t>(this->mLength),
+          reinterpret_cast<const uint8_t*>(aData),
+          static_cast<uint64_t>(this->mLength) + 1);
+    }
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   return char_traits::compareASCIINullTerminated(this->mData, this->mLength,
                                                  aData) == 0;
 }
@@ -141,6 +162,27 @@ bool nsTStringRepr<T>::LowerCaseEqualsASCII(const char* aData,
 
 template <typename T>
 bool nsTStringRepr<T>::LowerCaseEqualsASCII(const char* aData) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aData) {
+    int32_t fbRc = -1;
+    if constexpr (std::is_same_v<T, char>) {
+      fbRc = fb_str_lower_equals_ascii_cstr(
+          reinterpret_cast<const uint8_t*>(this->mData),
+          static_cast<uint64_t>(this->mLength),
+          reinterpret_cast<const uint8_t*>(aData),
+          static_cast<uint64_t>(this->mLength) + 1);
+    } else if constexpr (std::is_same_v<T, char16_t>) {
+      fbRc = fb_str_lower_equals_ascii_cstr_u16(
+          reinterpret_cast<const uint16_t*>(this->mData),
+          static_cast<uint64_t>(this->mLength),
+          reinterpret_cast<const uint8_t*>(aData),
+          static_cast<uint64_t>(this->mLength) + 1);
+    }
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   return char_traits::compareLowerCaseToASCIINullTerminated(
              this->mData, this->mLength, aData) == 0;
 }

@@ -5,6 +5,10 @@
 #include "nsLinebreakConverter.h"
 
 #include "nsCRT.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include <type_traits>
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 /*----------------------------------------------------------------------------
   GetLinebreakString
@@ -47,6 +51,26 @@ void AppendLinebreak(T*& aIoDest, const char* aLineBreakStr) {
 ----------------------------------------------------------------------------*/
 template <class T>
 int32_t CountLinebreaks(const T* aSrc, int32_t aInLen, const char* aBreakStr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aBreakStr && aBreakStr[0] != '\0' && aInLen >= 0) {
+    uint64_t fbCount = 0;
+    int32_t fbRc = -1;
+    if constexpr (std::is_same_v<T, char>) {
+      fbRc = fb_str_count_linebreaks(
+          reinterpret_cast<const uint8_t*>(aSrc), static_cast<uint64_t>(aInLen),
+          static_cast<uint8_t>(aBreakStr[0]),
+          static_cast<uint8_t>(aBreakStr[1]), &fbCount);
+    } else if constexpr (std::is_same_v<T, char16_t>) {
+      fbRc = fb_str_count_linebreaks_u16(
+          reinterpret_cast<const uint16_t*>(aSrc),
+          static_cast<uint64_t>(aInLen), static_cast<uint8_t>(aBreakStr[0]),
+          static_cast<uint8_t>(aBreakStr[1]), &fbCount);
+    }
+    if (fbRc == 0) {
+      return static_cast<int32_t>(fbCount);
+    }
+  }
+#endif
   const T* src = aSrc;
   const T* srcEnd = aSrc + aInLen;
   int32_t theCount = 0;
