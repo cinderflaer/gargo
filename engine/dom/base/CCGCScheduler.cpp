@@ -12,6 +12,9 @@
 #include "mozilla/dom/ScriptSettings.h"
 #include "mozilla/glean/DomMetrics.h"
 #include "nsRefreshDriver.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 /* Globally initialized constants
  */
@@ -698,7 +701,14 @@ JS::SliceBudget CCGCScheduler::ComputeCCSliceBudget(
 
   TimeDuration baseBudget = aDeadline.IsNull()
                                 ? kICCSliceBudget
+#ifdef MOZ_FIREBLOOD_GECKO
+                                : TimeDuration::FromMilliseconds(
+                                      fb_dom_ccgc_clamp_budget(
+                                          (aDeadline - aNow).ToMilliseconds(),
+                                          kMinSliceBudget.ToMilliseconds()));
+#else
                                 : std::max(aDeadline - aNow, kMinSliceBudget);
+#endif
 
   if (aPrevSliceEndTime.IsNull()) {
     // The first slice gets the standard slice time.
@@ -724,15 +734,27 @@ JS::SliceBudget CCGCScheduler::ComputeCCSliceBudget(
 
   // Increase slice budgets up to |maxSlice| as we approach
   // half way through the ICC, to avoid large sync CCs.
+#ifdef MOZ_FIREBLOOD_GECKO
+  double percentToHalfDone = fb_dom_ccgc_pct_half_done(
+      runningTime.ToMilliseconds(), kMaxICCDuration.ToMilliseconds());
+#else
   double percentToHalfDone =
       std::min(2.0 * (runningTime / kMaxICCDuration), 1.0);
+#endif
   TimeDuration laterSliceBudget = maxSlice.MultDouble(percentToHalfDone);
 
   // Note: We may have already overshot the deadline, in which case
   // baseBudget is kMinSliceBudget and we will usually end up returning
   // laterSliceBudget.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return JS::SliceBudget(TimeDuration::FromMilliseconds(
+      fb_dom_ccgc_budget_max3(delaySliceBudget.ToMilliseconds(),
+                              laterSliceBudget.ToMilliseconds(),
+                              baseBudget.ToMilliseconds())));
+#else
   return JS::SliceBudget(
       std::max({delaySliceBudget, laterSliceBudget, baseBudget}));
+#endif
 }
 
 JS::SliceBudget CCGCScheduler::ComputeInterSliceGCBudget(TimeStamp aDeadline,
@@ -743,15 +765,27 @@ JS::SliceBudget CCGCScheduler::ComputeInterSliceGCBudget(TimeStamp aDeadline,
   // in a very long one.
   TimeDuration budget = aDeadline.IsNull()
                             ? mActiveIntersliceGCBudget * 2
+#ifdef MOZ_FIREBLOOD_GECKO
+                            : TimeDuration::FromMilliseconds(
+                                  fb_dom_ccgc_clamp_budget(
+                                      (aDeadline - aNow).ToMilliseconds(),
+                                      kMinSliceBudget.ToMilliseconds()));
+#else
                             : std::max(aDeadline - aNow, kMinSliceBudget);
+#endif
   if (!mCCBlockStart) {
     return CreateGCSliceBudget(budget, !aDeadline.IsNull(), false);
   }
 
   TimeDuration blockedTime = aNow - mCCBlockStart;
   TimeDuration maxSliceGCBudget = mActiveIntersliceGCBudget * 10;
+#ifdef MOZ_FIREBLOOD_GECKO
+  double percentOfBlockedTime = fb_dom_ccgc_pct_blocked(
+      blockedTime.ToMilliseconds(), kMaxCCLockedoutTime.ToMilliseconds());
+#else
   double percentOfBlockedTime =
       std::min(blockedTime / kMaxCCLockedoutTime, 1.0);
+#endif
   TimeDuration extendedBudget =
       maxSliceGCBudget.MultDouble(percentOfBlockedTime);
   if (budget >= extendedBudget) {

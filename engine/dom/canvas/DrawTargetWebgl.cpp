@@ -1519,7 +1519,12 @@ void SharedContextWebgl::RemoveSnapshotPBO(
   if (mSnapshotPBOs.empty()) {
     mUsedSnapshotPBOMemory = 0;
   } else if (bufSize) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    mUsedSnapshotPBOMemory =
+        fb_dom_dt_webgl_sub_pbo_mem(mUsedSnapshotPBOMemory, bufSize);
+#else
     mUsedSnapshotPBOMemory -= std::min(mUsedSnapshotPBOMemory, bufSize);
+#endif
   }
 }
 
@@ -2459,6 +2464,19 @@ bool SharedContextWebgl::SupportsPattern(const Pattern& aPattern) {
         // The maximum size a surface can be before triggering a fallback to
         // software. Bound the maximum surface size by the actual texture size
         // limit.
+#ifdef MOZ_FIREBLOOD_GECKO
+        int32_t maxSize = fb_dom_dt_webgl_max_surface_dim(
+            int32_t(StaticPrefs::gfx_canvas_accelerated_max_surface_size()),
+            int32_t(mMaxTextureSize));
+        // Check if either of the surface dimensions or the sampling rect,
+        // if supplied, exceed the maximum.
+        if (fb_dom_dt_webgl_dim_exceeds(size.width, size.height, maxSize) !=
+                0 &&
+            (surfacePattern.mSamplingRect.IsEmpty() ||
+             fb_dom_dt_webgl_dim_exceeds(surfacePattern.mSamplingRect.width,
+                                         surfacePattern.mSamplingRect.height,
+                                         maxSize) != 0)) {
+#else
         int32_t maxSize = int32_t(
             std::min(StaticPrefs::gfx_canvas_accelerated_max_surface_size(),
                      mMaxTextureSize));
@@ -2468,6 +2486,7 @@ bool SharedContextWebgl::SupportsPattern(const Pattern& aPattern) {
             (surfacePattern.mSamplingRect.IsEmpty() ||
              std::max(surfacePattern.mSamplingRect.width,
                       surfacePattern.mSamplingRect.height) > maxSize)) {
+#endif
           return false;
         }
       }
@@ -4212,8 +4231,13 @@ bool DrawTargetWebgl::BlurSurface(float aSigma, SourceSurface* aSurface,
     // For large blurs, attempt to downscale the input texture so that
     // the blur radius can also be reduced to help performance.
     if (aSigma >= BLUR_ACCEL_DOWNSCALE_SIGMA &&
+#ifdef MOZ_FIREBLOOD_GECKO
+        fb_dom_dt_webgl_rect_oversize(sourceRect.width, sourceRect.height,
+                                      BLUR_ACCEL_DOWNSCALE_SIZE) != 0) {
+#else
         std::max(sourceRect.width, sourceRect.height) >=
             BLUR_ACCEL_DOWNSCALE_SIZE) {
+#endif
       if (RefPtr<SourceSurface> scaleSurf = mSharedContext->DownscaleBlurInput(
               aSurface, sourceRect, BLUR_ACCEL_DOWNSCALE_ITERS)) {
         // Approximate the large blur with a smaller blur that scales the sigma

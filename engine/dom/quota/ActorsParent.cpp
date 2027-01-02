@@ -2962,7 +2962,11 @@ void QuotaManager::ResetUsageForClient(const ClientMetadata& aClientMetadata) {
     metadata.mClientUsages[aClientMetadata.mClientType].reset();
     metadata.mOriginUsage -= size;
     QM_ASSERT_NOT_NEGATIVE(metadata.mOriginUsage);
+#ifdef MOZ_FIREBLOOD_GECKO
+    metadata.mOriginUsage = fb_dom_quota_nonneg_i64(metadata.mOriginUsage);
+#else
     metadata.mOriginUsage = std::max<int64_t>(metadata.mOriginUsage, 0);
+#endif
 
     metadata.mAccessed = true;
     metadata.mDirty = true;
@@ -3654,7 +3658,12 @@ Result<Ok, nsresult> QuotaManager::PopulateCacheAfterScan() {
 
   for (uint32_t batchStart = 0; batchStart < totalEntries;
        batchStart += batchSize) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t batchEnd =
+        fb_dom_quota_batch_end(batchStart, batchSize, totalEntries);
+#else
     const uint32_t batchEnd = std::min(batchStart + batchSize, totalEntries);
+#endif
 
     QM_TRY(StartCacheTransaction());
 
@@ -9290,11 +9299,15 @@ int64_t QuotaManager::GetGroupLimitForLimit(int64_t aLimit) {
   // can use to 20% resp. a fifth. To prevent individual sites from using
   // exorbitant amounts of storage where there is a lot of free space, cap the
   // group limit to 10GB.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_quota_group_limit(aLimit);
+#else
   const auto x = std::min<int64_t>(aLimit / 5, 10 GB);
 
   // In low-storage situations, make an exception (while not exceeding the total
   // storage limit).
   return std::min<int64_t>(aLimit, std::max<int64_t>(x, 10 MB));
+#endif
 }
 
 int64_t QuotaManager::GetGroupLimit() const {

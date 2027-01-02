@@ -7330,8 +7330,15 @@ Maybe<int32_t> HTMLInputElement::GetNumberInputCols() const {
     uint32_t mAfterDecimal = 0;
 
     RenderSize Max(const RenderSize& aOther) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return {fb_dom_html_input_max_digits(mBeforeDecimal,
+                                           aOther.mBeforeDecimal),
+              fb_dom_html_input_max_digits(mAfterDecimal,
+                                           aOther.mAfterDecimal)};
+#else
       return {std::max(mBeforeDecimal, aOther.mBeforeDecimal),
               std::max(mAfterDecimal, aOther.mAfterDecimal)};
+#endif
     }
 
     static RenderSize From(const Decimal& aValue) {

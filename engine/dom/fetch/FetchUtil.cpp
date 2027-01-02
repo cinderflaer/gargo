@@ -504,8 +504,14 @@ class JSStreamConsumer final : public nsIInputStreamCallback,
         // mOptimizedEncodingBytes is used as temporary storage until we have
         // the full prefix.
         MOZ_ASSERT(self->mOptimizedEncodingBytes.length() < PrefixBytes);
+#ifdef MOZ_FIREBLOOD_GECKO
+        uint32_t consume = fb_dom_fetch_prefix_consume(
+            PrefixBytes, uint32_t(self->mOptimizedEncodingBytes.length()),
+            aCount);
+#else
         uint32_t remain = PrefixBytes - self->mOptimizedEncodingBytes.length();
         uint32_t consume = std::min(remain, aCount);
+#endif
 
         if (!self->mOptimizedEncodingBytes.append(aFromSegment, consume)) {
           return NS_ERROR_UNEXPECTED;

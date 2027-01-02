@@ -559,7 +559,11 @@ void ServiceWorkerManager::RecordTelemetry(uint32_t aNumber, uint32_t aFetch) {
         // Don't allocate infinitely huge arrays if someone visits a SW site
         // after a few months running. 1 month is about 500K repeats @ 5s
         // sampling
+#ifdef MOZ_FIREBLOOD_GECKO
+        uint32_t num_repeats = fb_dom_sw_cap_repeats(repeats);  // 4MB max
+#else
         uint32_t num_repeats = std::min(repeats, 1000000U);  // 4MB max
+#endif
         nsTArray<uint64_t> values;
 
         uint64_t* array = values.AppendElements(num_repeats);

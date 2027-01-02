@@ -22,6 +22,9 @@
 #include "nsServiceManagerUtils.h"
 #include "nsStreamUtils.h"
 #include "nscore.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom::quota {
 
@@ -115,8 +118,13 @@ NS_IMETHODIMP EncryptedRandomAccessStreamBase::ReadSegments(
       return NS_ERROR_CORRUPTED_CONTENT;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t bytesToWrite = fb_dom_enc_read_chunk(
+        aCount, mCurrentBlockTextLength, offsetInBlock);
+#else
     uint32_t bytesToWrite =
         std::min(aCount, mCurrentBlockTextLength - offsetInBlock);
+#endif
     // A zero-length segment here would mean that the logical size and the
     // decoded block length disagree somehow. Never call a writer with an empty
     // segment.
@@ -265,7 +273,12 @@ NS_IMETHODIMP EncryptedRandomAccessStreamBase::WriteSegments(
       }
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t bytesToWrite =
+        fb_dom_enc_write_chunk(aCount, sMaxTextLength, offsetInBlock);
+#else
     uint32_t bytesToWrite = std::min(aCount, sMaxTextLength - offsetInBlock);
+#endif
     uint32_t bytesWritten = 0;
     auto rv = aReader(this, aClosure,
                       reinterpret_cast<char*>(&mPlainBuffer[offsetInBlock]),
@@ -284,11 +297,19 @@ NS_IMETHODIMP EncryptedRandomAccessStreamBase::WriteSegments(
       break;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    mCurrentBlockTextLength = static_cast<TextLengthType>(
+        fb_dom_enc_new_logical_pos(offsetInBlock, bytesWritten,
+                                   mCurrentBlockTextLength));
+    mLogicalPosition += bytesWritten;
+    mLogicalSize = fb_dom_enc_new_logical_size(mLogicalSize, mLogicalPosition);
+#else
     mCurrentBlockTextLength =
         std::max(static_cast<TextLengthType>(offsetInBlock + bytesWritten),
                  mCurrentBlockTextLength);
     mLogicalPosition += bytesWritten;
     mLogicalSize = std::max(mLogicalSize, mLogicalPosition);
+#endif
 
     aCount -= bytesWritten;
     *aWrittenBytes += bytesWritten;

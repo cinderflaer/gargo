@@ -1811,8 +1811,13 @@ nsresult XMLHttpRequestMainThread::StreamReaderFunc(
     // get the initial capacity to something reasonable to avoid a bunch of
     // reallocs right at the start
     if (xmlHttpRequest->mArrayBufferBuilder->Capacity() == 0)
+#ifdef MOZ_FIREBLOOD_GECKO
+      xmlHttpRequest->mArrayBufferBuilder->SetCapacity(fb_dom_xhr_init_capacity(
+          count, XML_HTTP_REQUEST_ARRAYBUFFER_MIN_SIZE));
+#else
       xmlHttpRequest->mArrayBufferBuilder->SetCapacity(
           std::max(count, XML_HTTP_REQUEST_ARRAYBUFFER_MIN_SIZE));
+#endif
 
     if (NS_WARN_IF(!xmlHttpRequest->mArrayBufferBuilder->Append(
             reinterpret_cast<const uint8_t*>(fromRawSegment), count,

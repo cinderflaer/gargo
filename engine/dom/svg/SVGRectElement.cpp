@@ -138,12 +138,18 @@ Maybe<Rect> SVGRectElement::GetGeometryBounds(
 
   if (!aToBoundsSpace.IsRectilinear()) {
     // We can't ignore the radii in this case if we want tight bounds
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_svg_rect_nonneg_radii_nonzero(rx, ry) != 0) {
+      return Nothing();
+    }
+#else
     rx = std::max(rx, 0.0f);
     ry = std::max(ry, 0.0f);
 
     if (rx != 0 || ry != 0) {
       return Nothing();
     }
+#endif
   }
 
   if (aStrokeOptions.mLineWidth > 0.f) {

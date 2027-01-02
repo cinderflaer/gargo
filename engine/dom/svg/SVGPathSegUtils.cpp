@@ -268,10 +268,16 @@ static Maybe<EdgeDir> GetDirection(const Point& v) {
 
   // We may be dealing with very small rects scaled up so make
   // adjust the threshold based on the magnitude of the sides.
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t axisMask = fb_dom_svg_path_axis_active(v.x, v.y);
+  bool x = (axisMask & 1u) != 0;
+  bool y = (axisMask & 2u) != 0;
+#else
   float threshold = std::min((std::abs(v.x) + std::abs(v.y)) * 0.00001, 0.001);
 
   bool x = std::abs(v.x) > threshold;
   bool y = std::abs(v.y) > threshold;
+#endif
   if (x && y) {
     return Nothing();
   }
@@ -343,10 +349,17 @@ struct IsRectHelper {
       currentDir = dir;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    min.x = fb_dom_svg_clamp_min_bbox(min.x, to.x);
+    min.y = fb_dom_svg_clamp_min_bbox(min.y, to.y);
+    max.x = fb_dom_svg_clamp_max_bbox(max.x, to.x);
+    max.y = fb_dom_svg_clamp_max_bbox(max.y, to.y);
+#else
     min.x = std::min(min.x, to.x);
     min.y = std::min(min.y, to.y);
     max.x = std::max(max.x, to.x);
     max.y = std::max(max.y, to.y);
+#endif
 
     return true;
   }

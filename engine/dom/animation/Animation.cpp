@@ -2117,7 +2117,13 @@ void Animation::UpdateFinishedState(SeekFlag aSeekFlag,
       if (aSeekFlag == SeekFlag::DidSeek) {
         mHoldTime = unconstrainedCurrentTime;
       } else if (!mPreviousCurrentTime.IsNull()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        mHoldTime.SetValue(TimeDuration::FromMilliseconds(
+            fb_dom_anim_hold_after(mPreviousCurrentTime.Value().ToMilliseconds(),
+                                   effectEnd.ToMilliseconds())));
+#else
         mHoldTime.SetValue(std::max(mPreviousCurrentTime.Value(), effectEnd));
+#endif
       } else {
         mHoldTime.SetValue(effectEnd);
       }
@@ -2126,8 +2132,14 @@ void Animation::UpdateFinishedState(SeekFlag aSeekFlag,
       if (aSeekFlag == SeekFlag::DidSeek) {
         mHoldTime = unconstrainedCurrentTime;
       } else if (!mPreviousCurrentTime.IsNull()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        mHoldTime.SetValue(TimeDuration::FromMilliseconds(
+            fb_dom_anim_hold_before(
+                mPreviousCurrentTime.Value().ToMilliseconds())));
+#else
         mHoldTime.SetValue(
             std::min(mPreviousCurrentTime.Value(), TimeDuration()));
+#endif
       } else {
         mHoldTime.SetValue(TimeDuration());
       }

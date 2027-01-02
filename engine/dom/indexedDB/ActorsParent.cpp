@@ -16331,9 +16331,8 @@ nsresult OpenDatabaseOp::LoadDatabaseInformation(
                      Err(NS_ERROR_OUT_OF_MEMORY));
 
 #ifdef MOZ_FIREBLOOD_GECKO
-              lastObjectStoreId = fb_dom_max_u64(
-                  static_cast<uint64_t>(lastObjectStoreId),
-                  static_cast<uint64_t>(objectStoreId));
+              lastObjectStoreId =
+                  fb_dom_idb_max_store_id(lastObjectStoreId, objectStoreId);
 #else
               lastObjectStoreId = std::max(lastObjectStoreId, objectStoreId);
 #endif
@@ -16465,7 +16464,11 @@ nsresult OpenDatabaseOp::LoadDatabaseInformation(
                                   indexId, std::move(indexMetadata), fallible)),
                      Err(NS_ERROR_OUT_OF_MEMORY));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+              lastIndexId = fb_dom_idb_max_index_id(lastIndexId, indexId);
+#else
               lastIndexId = std::max(lastIndexId, indexId);
+#endif
 
               return Ok{};
             }));
@@ -20101,7 +20104,12 @@ ObjectStoreAddOrPutRequestOp::SCInputStream::ReadSegments(
   *_retval = 0;
 
   while (aCount) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t count =
+        fb_dom_idb_seg_read_count(uint32_t(mIter.RemainingInSegment()), aCount);
+#else
     uint32_t count = std::min(uint32_t(mIter.RemainingInSegment()), aCount);
+#endif
     if (!count) {
       // We've run out of data in the last segment.
       break;

@@ -287,7 +287,11 @@ void InternalHeaders::Set(const nsACString& aName, const nsACString& aValue,
   // remove in reverse order to minimize copying
   for (int32_t i = mList.Length() - 1; i >= 0; --i) {
     if (mList[i].mName.EqualsIgnoreCase(lowerName.get())) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      firstIndex = fb_dom_headers_min_idx(firstIndex, i);
+#else
       firstIndex = std::min(firstIndex, i);
+#endif
       mList.RemoveElementAt(i);
     }
   }

@@ -865,7 +865,12 @@ void ContentEventHandler::AppendFontRanges(FontRangeArray& aFontRanges,
     uint32_t frameXPStart = std::max(
         static_cast<uint32_t>(curr->GetContentOffset()), aXPStartOffset);
     uint32_t frameXPEnd =
+#ifdef MOZ_FIREBLOOD_GECKO
+        fb_dom_ceh_clamp_xp_end(static_cast<uint32_t>(curr->GetContentEnd()),
+                                aXPEndOffset);
+#else
         std::min(static_cast<uint32_t>(curr->GetContentEnd()), aXPEndOffset);
+#endif
     if (frameXPStart >= frameXPEnd) {
       curr = curr->GetNextContinuation();
       continue;
@@ -878,8 +883,13 @@ void ContentEventHandler::AppendFontRanges(FontRangeArray& aFontRanges,
     if (frameXPEnd < aXPEndOffset) {
       next = curr->GetNextContinuation();
       while (next && next->GetTextRun(nsTextFrame::eInflated) == textRun) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        frameXPEnd = fb_dom_ceh_clamp_xp_end(
+            static_cast<uint32_t>(next->GetContentEnd()), aXPEndOffset);
+#else
         frameXPEnd = std::min(static_cast<uint32_t>(next->GetContentEnd()),
                               aXPEndOffset);
+#endif
         next =
             frameXPEnd < aXPEndOffset ? next->GetNextContinuation() : nullptr;
       }
@@ -926,7 +936,11 @@ void ContentEventHandler::AppendFontRanges(FontRangeArray& aFontRanges,
       // The converted original offset may exceed the range,
       // hence we need to clamp it.
       uint32_t endXPOffset = iter.ConvertSkippedToOriginal(runIter.StringEnd());
+#ifdef MOZ_FIREBLOOD_GECKO
+      endXPOffset = fb_dom_ceh_clamp_end_offset(frameXPEnd, endXPOffset);
+#else
       endXPOffset = std::min(frameXPEnd, endXPOffset);
+#endif
       baseOffset += endXPOffset - startXPOffset;
       lastXPEndOffset = endXPOffset;
     }
@@ -2018,7 +2032,11 @@ nsresult ContentEventHandler::OnQueryTextRectArray(
   if (EditContext* editContext = GetEditContext()) {
     MOZ_ASSERT(offset <= kEndOffset);
     // Let's not overflow if somehow offset > kEndOffset
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t endOffset = fb_dom_ceh_max_end_offset(kEndOffset, offset);
+#else
     const uint32_t endOffset = std::max(kEndOffset, offset);
+#endif
     // Get rectangles from EditContext character bounds
     nsTArray<LayoutDeviceIntRect>& rects = aEvent->mReply->mRectArray;
     Maybe<LayoutDeviceIntRect> selectionBounds =

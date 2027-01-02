@@ -39,9 +39,15 @@ uint32_t LocalStorageManager::GetOriginQuota() {
 
 // static
 uint32_t LocalStorageManager::GetSiteQuota() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_storage_site_quota_bytes(
+      StaticPrefs::dom_storage_default_quota(),
+      StaticPrefs::dom_storage_default_site_quota());
+#else
   return std::max(StaticPrefs::dom_storage_default_quota(),
                   StaticPrefs::dom_storage_default_site_quota()) *
          1024;  // pref is in kBs
+#endif
 }
 
 NS_IMPL_ISUPPORTS(LocalStorageManager, nsIDOMStorageManager,

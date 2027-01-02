@@ -440,9 +440,15 @@ void EditContext::UpdateTextInternal(uint32_t aRangeStart, uint32_t aRangeEnd,
   }
   const uint32_t prevSelectionStart = SelectionStartClamped();
   const uint32_t prevSelectionEnd = SelectionEndClamped();
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t start = fb_dom_editctx_range_start(aRangeStart, aRangeEnd);
+  start = std::min(start, TextLength());
+  uint32_t end = fb_dom_editctx_range_end(aRangeStart, aRangeEnd);
+#else
   uint32_t start = std::min(aRangeStart, aRangeEnd);
   start = std::min(start, TextLength());
   uint32_t end = std::max(aRangeStart, aRangeEnd);
+#endif
   end = std::min(end, TextLength());
   if (mSelectionStart == mSelectionEnd && start <= mSelectionStart &&
       end >= mSelectionStart) {
