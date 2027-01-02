@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "ProfiledThreadData.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "platform.h"
 #include "ProfileBuffer.h"
@@ -449,9 +452,20 @@ ProcessStreamingContext::~ProcessStreamingContext() {
   if (mFailureLatch.Failed()) {
     return;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_prof_ctx_lens_match(
+                 static_cast<uint64_t>(mThreadIds.length()),
+                 static_cast<uint64_t>(mThreadStreamingContextList.length())) !=
+             0);
+  MOZ_ASSERT(fb_mod_prof_ctx_exact_cap(
+                 static_cast<uint64_t>(mThreadIds.length()),
+                 static_cast<uint64_t>(mThreadIds.capacity())) != 0,
+             "Didn't pre-allocate exactly right");
+#else
   MOZ_ASSERT(mThreadIds.length() == mThreadStreamingContextList.length());
   MOZ_ASSERT(mThreadIds.length() == mThreadIds.capacity(),
              "Didn't pre-allocate exactly right");
+#endif
 }
 
 void ProcessStreamingContext::AddThreadStreamingContext(
@@ -462,9 +476,20 @@ void ProcessStreamingContext::AddThreadStreamingContext(
   if (mFailureLatch.Failed()) {
     return;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_prof_ctx_lens_match(
+                 static_cast<uint64_t>(mThreadIds.length()),
+                 static_cast<uint64_t>(mThreadStreamingContextList.length())) !=
+             0);
+  MOZ_ASSERT(fb_mod_prof_ctx_has_room(
+                 static_cast<uint64_t>(mThreadIds.length()),
+                 static_cast<uint64_t>(mThreadIds.capacity())) != 0,
+             "Didn't pre-allocate enough");
+#else
   MOZ_ASSERT(mThreadIds.length() == mThreadStreamingContextList.length());
   MOZ_ASSERT(mThreadIds.length() < mThreadIds.capacity(),
              "Didn't pre-allocate enough");
+#endif
   mThreadIds.infallibleAppend(
       ThreadStreamingId{aProfiledThreadData.Info().ThreadId(),
                         aProfiledThreadData.BufferPositionWhenUnregistered()});

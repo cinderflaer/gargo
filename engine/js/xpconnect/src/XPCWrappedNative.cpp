@@ -5,6 +5,9 @@
 /* Wrapper object for reflecting native xpcom objects into JavaScript. */
 
 #include "mozilla/DeferredFinalize.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "mozilla/dom/BindingUtils.h"
 #include "mozilla/Likely.h"
 #include "mozilla/ProfilerLabels.h"
@@ -174,7 +177,13 @@ nsresult XPCWrappedNative::WrapNewGlobal(JSContext* cx,
 
   // Finally, we get to the JSClass.
   const JSClass* clasp = scrWrapper->GetJSClass();
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_xpcwn_is_global_flag(static_cast<uint32_t>(clasp->flags),
+                                         static_cast<uint32_t>(JSCLASS_IS_GLOBAL)) !=
+             0);
+#else
   MOZ_ASSERT(clasp->flags & JSCLASS_IS_GLOBAL);
+#endif
 
   // Create the global.
   aOptions.creationOptions().setTrace(XPCWrappedNative::Trace);

@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozilla/devtools/FileDescriptorOutputStream.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "private/pprio.h"
 
 namespace mozilla {
@@ -36,7 +39,13 @@ FileDescriptorOutputStream::Close() {
 
 NS_IMETHODIMP
 FileDescriptorOutputStream::StreamStatus() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<nsresult>(fb_mod_fdout_status_rv(
+      fd ? 1 : 0, static_cast<uint32_t>(NS_OK),
+      static_cast<uint32_t>(NS_ERROR_FAILURE)));
+#else
   return fd ? NS_OK : NS_ERROR_FAILURE;
+#endif
 }
 
 NS_IMETHODIMP
@@ -45,7 +54,13 @@ FileDescriptorOutputStream::Write(const char* buf, uint32_t count,
   if (NS_WARN_IF(!fd)) return NS_ERROR_FAILURE;
 
   auto written = PR_Write(fd, buf, count);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_fdout_write_ok(static_cast<int64_t>(written)) == 0) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (written < 0) return NS_ERROR_FAILURE;
+#endif
   *retval = written;
   return NS_OK;
 }
@@ -54,7 +69,13 @@ NS_IMETHODIMP
 FileDescriptorOutputStream::Flush() {
   if (NS_WARN_IF(!fd)) return NS_ERROR_FAILURE;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<nsresult>(fb_mod_fdout_sync_rv(
+      PR_Sync(fd) == PR_SUCCESS ? 1 : 0, static_cast<uint32_t>(NS_OK),
+      static_cast<uint32_t>(NS_ERROR_FAILURE)));
+#else
   return PR_Sync(fd) == PR_SUCCESS ? NS_OK : NS_ERROR_FAILURE;
+#endif
 }
 
 NS_IMETHODIMP

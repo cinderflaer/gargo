@@ -5,6 +5,9 @@
 /* Call context. */
 
 #include "jsfriendapi.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "nsContentUtils.h"
 #include "xpcprivate.h"
 
@@ -181,7 +184,13 @@ nsresult XPCCallContext::CanCallNow() {
     mTearOff = mWrapper->FindTearOff(mJSContext, mInterface, false, &rv);
     if (!mTearOff || mTearOff->GetInterface() != mInterface) {
       mTearOff = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+      return static_cast<nsresult>(fb_mod_xpcccx_tearoff_err(
+          NS_FAILED(rv) ? 1 : 0, static_cast<uint32_t>(rv),
+          static_cast<uint32_t>(NS_ERROR_UNEXPECTED)));
+#else
       return NS_FAILED(rv) ? rv : NS_ERROR_UNEXPECTED;
+#endif
     }
   }
 

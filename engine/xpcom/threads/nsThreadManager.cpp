@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsThreadManager.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "TaskController.h"
 #include "ThreadEventTarget.h"
@@ -383,7 +386,14 @@ void nsThreadManager::ShutdownNonMainThreads() {
   RefPtr<BackgroundEventTarget> backgroundEventTarget;
   {
     OffTheBooksMutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+    MOZ_ASSERT(fb_mod_tmgr_is_active_state(static_cast<int32_t>(mState),
+                                           static_cast<int32_t>(State::eActive)) !=
+                   0,
+               "shutdown called multiple times");
+#else
     MOZ_ASSERT(mState == State::eActive, "shutdown called multiple times");
+#endif
     backgroundEventTarget = mBackgroundEventTarget;
   }
 

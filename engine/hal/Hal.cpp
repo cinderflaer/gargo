@@ -3,6 +3,9 @@
  * You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "Hal.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "HalImpl.h"
 #include "HalLog.h"
@@ -259,7 +262,13 @@ StaticAutoPtr<SensorObserverList> sSensorObservers[NUM_SENSOR_TYPE];
 
 static SensorObserverList* GetSensorObservers(SensorType sensor_type) {
   AssertMainThread();
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_hal_sensor_in_bounds(static_cast<int32_t>(sensor_type),
+                                         static_cast<int32_t>(NUM_SENSOR_TYPE)) !=
+             0);
+#else
   MOZ_ASSERT(sensor_type < NUM_SENSOR_TYPE);
+#endif
 
   if (!sSensorObservers[sensor_type]) {
     sSensorObservers[sensor_type] = new SensorObserverList();

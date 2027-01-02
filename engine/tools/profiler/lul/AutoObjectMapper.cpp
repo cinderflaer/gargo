@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include <sys/mman.h>
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include <unistd.h>
 #include <sys/types.h>
 #include <sys/stat.h>
@@ -32,10 +35,18 @@ AutoObjectMapperPOSIX::~AutoObjectMapperPOSIX() {
   if (!mIsMapped) {
     // There's nothing to do.
     MOZ_ASSERT(!mImage);
+#ifdef MOZ_FIREBLOOD_GECKO
+    MOZ_ASSERT(fb_mod_lul_unmapped_size_ok(static_cast<uint64_t>(mSize)) != 0);
+#else
     MOZ_ASSERT(mSize == 0);
+#endif
     return;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_lul_mapped_size_ok(static_cast<uint64_t>(mSize)) != 0);
+#else
   MOZ_ASSERT(mSize > 0);
+#endif
   // The following assertion doesn't necessarily have to be true,
   // but we assume (reasonably enough) that no mmap facility would
   // be crazy enough to map anything at page zero.

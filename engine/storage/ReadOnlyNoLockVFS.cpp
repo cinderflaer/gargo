@@ -14,6 +14,9 @@
  */
 
 #include "nsDebug.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "sqlite3.h"
 
 #include "mozilla/UniquePtr.h"
@@ -48,7 +51,11 @@ static int vfsOpen(sqlite3_vfs* vfs, const char* zName, sqlite3_file* pFile,
   // If the IO version is higher than the last known one, you should update
   // this IO adding appropriate methods for any methods added in the version
   // change.
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_sqlite_vfs_ver_ok(pOrigMethods->iVersion) != 0);
+#else
   MOZ_ASSERT(pOrigMethods->iVersion <= 3);
+#endif
 
   static const sqlite3_io_methods vfs_io_methods = {
       pOrigMethods->iVersion,           /* iVersion */
@@ -97,7 +104,11 @@ UniquePtr<sqlite3_vfs> ConstructReadOnlyNoLockVFS() {
   // If the VFS version is higher than the last known one, you should update
   // this VFS adding appropriate methods for any methods added in the version
   // change.
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_sqlite_vfs_ver_ok(pOrigVfs->iVersion) != 0);
+#else
   MOZ_ASSERT(pOrigVfs->iVersion <= 3);
+#endif
 
   static const sqlite3_vfs vfs = {
       pOrigVfs->iVersion,          /* iVersion  */

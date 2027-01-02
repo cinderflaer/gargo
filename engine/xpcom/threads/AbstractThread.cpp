@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozilla/AbstractThread.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include <memory>
 
@@ -195,7 +198,12 @@ class XPCOMThreadWrapper final : public AbstractThread,
   Atomic<uint32_t, Relaxed> mUsageCount{0};
 
   ~XPCOMThreadWrapper() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    MOZ_ASSERT(fb_mod_absthread_usage_is_zero(static_cast<uint32_t>(mUsageCount)) != 0,
+               "Wrappers are unregistered before they go");
+#else
     MOZ_ASSERT(mUsageCount == 0, "Wrappers are unregistered before they go");
+#endif
   }
 
   void MaybeFireTailDispatcher() {

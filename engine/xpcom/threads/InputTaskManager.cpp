@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "InputTaskManager.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "VsyncTaskManager.h"
 #include "nsRefreshDriver.h"
@@ -13,28 +16,59 @@ StaticRefPtr<InputTaskManager> InputTaskManager::gInputTaskManager;
 
 void InputTaskManager::EnableInputEventPrioritization() {
   MOZ_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_inputtm_can_enable(static_cast<int32_t>(mInputQueueState),
+                                       static_cast<int32_t>(STATE_DISABLED)) !=
+             0);
+#else
   MOZ_ASSERT(mInputQueueState == STATE_DISABLED);
+#endif
   mInputQueueState = STATE_ENABLED;
 }
 
 void InputTaskManager::FlushInputEventPrioritization() {
   MOZ_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_inputtm_can_flush(static_cast<int32_t>(mInputQueueState),
+                                      static_cast<int32_t>(STATE_ENABLED),
+                                      static_cast<int32_t>(STATE_SUSPEND)) !=
+             0);
+  mInputQueueState = static_cast<InputQueueState>(fb_mod_inputtm_next_flush_state(
+      static_cast<int32_t>(mInputQueueState),
+      static_cast<int32_t>(STATE_ENABLED),
+      static_cast<int32_t>(STATE_FLUSHING),
+      static_cast<int32_t>(STATE_SUSPEND)));
+#else
   MOZ_ASSERT(mInputQueueState == STATE_ENABLED ||
              mInputQueueState == STATE_SUSPEND);
   mInputQueueState =
       mInputQueueState == STATE_ENABLED ? STATE_FLUSHING : STATE_SUSPEND;
+#endif
 }
 
 void InputTaskManager::SuspendInputEventPrioritization() {
   MOZ_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_inputtm_can_suspend(static_cast<int32_t>(mInputQueueState),
+                                        static_cast<int32_t>(STATE_ENABLED),
+                                        static_cast<int32_t>(STATE_FLUSHING)) !=
+             0);
+#else
   MOZ_ASSERT(mInputQueueState == STATE_ENABLED ||
              mInputQueueState == STATE_FLUSHING);
+#endif
   mInputQueueState = STATE_SUSPEND;
 }
 
 void InputTaskManager::ResumeInputEventPrioritization() {
   MOZ_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_inputtm_can_resume(static_cast<int32_t>(mInputQueueState),
+                                       static_cast<int32_t>(STATE_SUSPEND)) !=
+             0);
+#else
   MOZ_ASSERT(mInputQueueState == STATE_SUSPEND);
+#endif
   mInputQueueState = STATE_ENABLED;
 }
 

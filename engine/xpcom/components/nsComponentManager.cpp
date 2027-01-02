@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsComponentManager.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include <stdlib.h>
 
@@ -271,7 +274,13 @@ nsresult nsComponentManagerImpl::Init() {
             ProcessSelector::ALLOW_IN_GPU_RDD_VR_UTILITY_AND_GMPLUGIN_PROCESS);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_compmgr_status_eq(static_cast<int32_t>(mStatus),
+                                      static_cast<int32_t>(NOT_INITIALIZED)) !=
+             0);
+#else
   MOZ_ASSERT(NOT_INITIALIZED == mStatus);
+#endif
 
   nsCOMPtr<nsIFile> greDir = GetLocationFromDirectoryService(NS_GRE_DIR);
   nsCOMPtr<nsIFile> appDir =
@@ -443,7 +452,12 @@ void nsComponentManagerImpl::RereadChromeManifests(bool aChromeOnly) {
 }
 
 nsresult nsComponentManagerImpl::Shutdown(void) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_compmgr_status_eq(static_cast<int32_t>(mStatus),
+                                      static_cast<int32_t>(NORMAL)) != 0);
+#else
   MOZ_ASSERT(NORMAL == mStatus);
+#endif
 
   mStatus = SHUTDOWN_IN_PROGRESS;
 

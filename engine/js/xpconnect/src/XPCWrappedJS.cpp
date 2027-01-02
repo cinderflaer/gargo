@@ -5,6 +5,9 @@
 /* Class that wraps JS objects to appear as XPCOM objects. */
 
 #include "mozilla/DeferredFinalize.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "mozilla/HoldDropJSObjects.h"
 #include "mozilla/Sprintf.h"
 
@@ -253,13 +256,23 @@ MozExternalRefCountType nsXPCWrappedJS::AddRef(void) {
   MOZ_RELEASE_ASSERT(NS_IsMainThread(),
                      "nsXPCWrappedJS::AddRef called off main thread");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_wjs_refcnt_nonneg(static_cast<uint32_t>(mRefCnt)) != 0,
+             "illegal refcnt");
+#else
   MOZ_ASSERT(int32_t(mRefCnt) >= 0, "illegal refcnt");
+#endif
   nsISupports* base =
       NS_CYCLE_COLLECTION_CLASSNAME(nsXPCWrappedJS)::Upcast(this);
   nsrefcnt cnt = mRefCnt.incr(base);
   NS_LOG_ADDREF(this, cnt, "nsXPCWrappedJS", sizeof(*this));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wjs_should_unmark_gray(static_cast<uint32_t>(cnt),
+                                    IsValid() ? 1 : 0) != 0) {
+#else
   if (2 == cnt && IsValid()) {
+#endif
     GetJSObject();  // Unmark gray JSObject.
 
     // This WJS is no longer subject to finalization.
@@ -274,7 +287,12 @@ MozExternalRefCountType nsXPCWrappedJS::AddRef(void) {
 MozExternalRefCountType nsXPCWrappedJS::Release(void) {
   MOZ_RELEASE_ASSERT(NS_IsMainThread(),
                      "nsXPCWrappedJS::Release called off main thread");
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_wjs_refcnt_pos(static_cast<uint32_t>(mRefCnt)) != 0,
+             "dup release");
+#else
   MOZ_ASSERT(int32_t(mRefCnt) > 0, "dup release");
+#endif
   NS_ASSERT_OWNINGTHREAD(nsXPCWrappedJS);
 
   bool shouldDelete = false;
@@ -493,7 +511,12 @@ void XPCJSRuntime::AssertInvalidWrappedJSNotInTable(
 }
 
 void nsXPCWrappedJS::Destroy() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_wjs_is_stabilized(static_cast<uint32_t>(mRefCnt)) != 0,
+             "should be stabilized for deletion");
+#else
   MOZ_ASSERT(1 == int32_t(mRefCnt), "should be stabilized for deletion");
+#endif
 
   if (IsRootWrapper()) {
     nsXPConnect::GetRuntimeInstance()->RemoveWrappedJS(this);

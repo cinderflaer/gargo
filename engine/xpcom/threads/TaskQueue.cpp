@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozilla/TaskQueue.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "mozilla/FlowMarkers.h"
 #include "mozilla/ProfilerRunnable.h"
@@ -285,7 +288,14 @@ void TaskQueue::SetObserver(Observer* aObserver) {
 }
 
 nsresult TaskQueue::Runner::Run() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_tqueue_has_pending(static_cast<uint64_t>(mNextTask),
+                                       static_cast<uint64_t>(mTasks.Length())) !=
+                 0,
+             "No tasks to do?");
+#else
   MOZ_ASSERT(mNextTask < mTasks.Length(), "No tasks to do?");
+#endif
 
   // Process mTasks[mNextTask] with an AutoTaskGuard on the stack.
   {
@@ -332,10 +342,20 @@ nsresult TaskQueue::Runner::Run() {
   // ensure it runs again. Note that we don't just run in a loop here. This
   // keeps the ratio of Runnables dispatched to the TaskQueue and the underlying
   // EventTarget as 1:1, hopefully avoiding flooding.
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_tqueue_has_pending(static_cast<uint64_t>(mNextTask),
+                                       static_cast<uint64_t>(mTasks.Length())) !=
+             0);
+  nsresult rv = mTarget->Dispatch(
+      this, fb_mod_tqueue_dispatch_flags(
+                mTasks[mNextTask].flags, NS_DISPATCH_AT_END,
+                NS_DISPATCH_FALLIBLE));
+#else
   MOZ_ASSERT(mNextTask < mTasks.Length());
   nsresult rv =
       mTarget->Dispatch(this, mTasks[mNextTask].flags | NS_DISPATCH_AT_END |
                                   NS_DISPATCH_FALLIBLE);
+#endif
   if (NS_FAILED(rv)) {
     NS_WARNING("Underlying EventTarget for TaskQueue not accepting new tasks");
 

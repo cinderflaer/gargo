@@ -13596,6 +13596,38 @@ int32_t fb_mod_pref_is_slash_delim(
 int32_t fb_mod_xpc_chaos_is_nonzero(
     int64_t v);
 
+/* Wave 71 (30 O(1) exports -> 382 fb_mod_*) */
+int32_t fb_mod_tpool_valid_grace_timeout(uint32_t val);
+int32_t fb_mod_tpool_should_notify_shorter(int32_t new_lt_old);
+int32_t fb_mod_tqueue_has_pending(uint64_t next_idx, uint64_t total);
+uint32_t fb_mod_tqueue_dispatch_flags(uint32_t flags, uint32_t at_end, uint32_t fallible);
+int32_t fb_mod_tmgr_is_active_state(int32_t cur_state, int32_t active_state);
+int32_t fb_mod_inputtm_can_enable(int32_t cur_state, int32_t disabled_state);
+int32_t fb_mod_inputtm_can_flush(int32_t cur_state, int32_t enabled_state, int32_t suspend_state);
+int32_t fb_mod_inputtm_next_flush_state(int32_t cur_state, int32_t enabled_state, int32_t flushing_state, int32_t suspend_state);
+int32_t fb_mod_inputtm_can_suspend(int32_t cur_state, int32_t enabled_state, int32_t flushing_state);
+int32_t fb_mod_inputtm_can_resume(int32_t cur_state, int32_t suspend_state);
+int32_t fb_mod_absthread_usage_is_zero(uint32_t count);
+int32_t fb_mod_prof_ctx_exact_cap(uint64_t len, uint64_t cap);
+int32_t fb_mod_prof_ctx_has_room(uint64_t len, uint64_t cap);
+int32_t fb_mod_prof_ctx_lens_match(uint64_t a, uint64_t b);
+int32_t fb_mod_wjs_refcnt_nonneg(uint32_t rc);
+int32_t fb_mod_wjs_refcnt_pos(uint32_t rc);
+int32_t fb_mod_wjs_should_unmark_gray(uint32_t cnt, int32_t valid);
+int32_t fb_mod_wjs_is_stabilized(uint32_t rc);
+int32_t fb_mod_xpcscope_map_empty(uint32_t cnt);
+uint32_t fb_mod_xpcccx_tearoff_err(int32_t failed, uint32_t rv, uint32_t fallback_rv);
+int32_t fb_mod_sqlite_vfs_ver_ok(int32_t ver);
+int32_t fb_mod_hal_sensor_in_bounds(int32_t sensor_type, int32_t num_types);
+uint32_t fb_mod_fdout_status_rv(int32_t has_fd, uint32_t ok_rv, uint32_t err_rv);
+int32_t fb_mod_fdout_write_ok(int64_t written);
+uint32_t fb_mod_fdout_sync_rv(int32_t synced_ok, uint32_t ok_rv, uint32_t err_rv);
+double fb_mod_treeowner_scale_or_one(int32_t has_win, double scale);
+int32_t fb_mod_lul_unmapped_size_ok(uint64_t size);
+int32_t fb_mod_lul_mapped_size_ok(uint64_t size);
+int32_t fb_mod_compmgr_status_eq(int32_t cur, int32_t expected);
+int32_t fb_mod_xpcwn_is_global_flag(uint32_t flags, uint32_t global_bit);
+
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 
 #define FB_GFX_MIME_NONE 0

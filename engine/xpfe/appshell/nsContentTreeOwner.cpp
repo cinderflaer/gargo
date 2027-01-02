@@ -5,6 +5,9 @@
 
 // Local Includes
 #include "nsContentTreeOwner.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "AppWindow.h"
 
 // Interfaces needed to be included
@@ -202,7 +205,13 @@ NS_IMETHODIMP nsContentTreeOwner::Destroy() {
 }
 
 double nsContentTreeOwner::GetWidgetCSSToDeviceScale() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_mod_treeowner_scale_or_one(
+      mAppWindow ? 1 : 0,
+      mAppWindow ? mAppWindow->GetWidgetCSSToDeviceScale() : 1.0);
+#else
   return mAppWindow ? mAppWindow->GetWidgetCSSToDeviceScale() : 1.0;
+#endif
 }
 
 NS_IMETHODIMP nsContentTreeOwner::GetDevicePixelsPerDesktopPixel(

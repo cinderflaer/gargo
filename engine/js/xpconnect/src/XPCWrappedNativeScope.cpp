@@ -5,6 +5,9 @@
 /* Class used to manage the wrapped native objects within a JS scope. */
 
 #include "mozilla/BasePrincipal.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "mozilla/dom/BindingUtils.h"
 #include "mozilla/Preferences.h"
 
@@ -222,9 +225,19 @@ XPCWrappedNativeScope::~XPCWrappedNativeScope() {
 
   // We can do additional cleanup assertions here...
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_xpcscope_map_empty(
+                 static_cast<uint32_t>(mWrappedNativeMap->Count())) != 0,
+             "scope has non-empty map");
+
+  MOZ_ASSERT(fb_mod_xpcscope_map_empty(
+                 static_cast<uint32_t>(mWrappedNativeProtoMap->Count())) != 0,
+             "scope has non-empty map");
+#else
   MOZ_ASSERT(0 == mWrappedNativeMap->Count(), "scope has non-empty map");
 
   MOZ_ASSERT(0 == mWrappedNativeProtoMap->Count(), "scope has non-empty map");
+#endif
 
   // This should not be necessary, since the Components object should die
   // with the scope but just in case.

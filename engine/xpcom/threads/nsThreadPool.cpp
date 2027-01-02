@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsThreadPool.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "ThreadDelay.h"
 #include "mozilla/Logging.h"
@@ -680,7 +683,11 @@ nsThreadPool::GetIdleThreadGraceTimeout(uint32_t* aValue) {
 NS_IMETHODIMP
 nsThreadPool::SetIdleThreadGraceTimeout(uint32_t aValue) {
   // We do not want to support forever here.
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_tpool_valid_grace_timeout(aValue) != 0);
+#else
   MOZ_ASSERT(aValue != UINT32_MAX);
+#endif
 
   MutexAutoLock lock(mMutex);
   TimeDuration oldTimeout = mIdleThreadGraceTimeout;
@@ -691,7 +698,12 @@ nsThreadPool::SetIdleThreadGraceTimeout(uint32_t aValue) {
   MOZ_ASSERT(mIdleThreadGraceTimeout <= mIdleThreadMaxTimeout);
 
   // Do we need to notify any idle threads that their sleep time has shortened?
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_tpool_should_notify_shorter(
+          mIdleThreadGraceTimeout < oldTimeout ? 1 : 0) != 0) {
+#else
   if (mIdleThreadGraceTimeout < oldTimeout) {
+#endif
     NotifyChangeToAllIdleThreads();
   }
   return NS_OK;
