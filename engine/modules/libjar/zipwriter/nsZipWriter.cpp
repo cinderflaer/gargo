@@ -110,10 +110,14 @@ nsresult nsZipWriter::ReadFile(nsIFile* aFile) {
   nsCOMPtr<nsISeekableStream> seekable = do_QueryInterface(inputStream);
 
   while (true) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    fb_mod_zip_clamp_seek_window(seek, length, &seek, &length);
+#else
     if (seek < 0) {
       length += (int32_t)seek;
       seek = 0;
     }
+#endif
 
     rv = seekable->Seek(nsISeekableStream::NS_SEEK_SET, seek);
     if (NS_FAILED(rv)) {

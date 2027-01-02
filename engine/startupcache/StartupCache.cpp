@@ -350,6 +350,21 @@ Result<Ok, nsresult> StartupCache::LoadArchive() {
       buf.codeUint32(uncompressedSize);
       buf.codeString(key);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      int32_t fb_eb = fb_mod_scache_entry_bounds_ok(
+          offset, compressedSize, currentOffset, static_cast<uint64_t>(end - data));
+      if (fb_eb < 0) {
+        MOZ_ASSERT(false, "StartupCache file is corrupt.");
+        return Err(NS_ERROR_UNEXPECTED);
+      }
+      if (fb_eb == 0) {
+        return Err(NS_ERROR_UNEXPECTED);
+      }
+      if (fb_mod_scache_next_offset(currentOffset, compressedSize,
+                                    &currentOffset) == 0) {
+        return Err(NS_ERROR_UNEXPECTED);
+      }
+#else
       if (offset + compressedSize > end - data) {
         MOZ_ASSERT(false, "StartupCache file is corrupt.");
         return Err(NS_ERROR_UNEXPECTED);
@@ -361,6 +376,7 @@ Result<Ok, nsresult> StartupCache::LoadArchive() {
         return Err(NS_ERROR_UNEXPECTED);
       }
       currentOffset += compressedSize;
+#endif
 
       // We could use mTable.putNew if we knew the file we're loading weren't
       // corrupt. However, we don't know that, so check if the key already
@@ -628,7 +644,13 @@ Result<Ok, nsresult> StartupCache::WriteToDiskLocked(WriteType aWriteType) {
     offset += result.Length();
 
     for (size_t i = 0; i < value->mUncompressedSize; i += chunkSize) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      size_t size = static_cast<size_t>(fb_mod_scache_chunk_len(
+          static_cast<uint64_t>(value->mUncompressedSize),
+          static_cast<uint64_t>(i), static_cast<uint64_t>(chunkSize)));
+#else
       size_t size = std::min(chunkSize, value->mUncompressedSize - i);
+#endif
       char* uncompressed = value->mData.get() + i;
       result = MOZ_TRY(ctx.ContinueCompressing(Span(uncompressed, size))
                            .mapErr(MapLZ4ErrorToNsresult));
@@ -639,16 +661,28 @@ Result<Ok, nsresult> StartupCache::WriteToDiskLocked(WriteType aWriteType) {
     result = MOZ_TRY(ctx.EndCompressing().mapErr(MapLZ4ErrorToNsresult));
     MOZ_TRY(Write(fd, result.Elements(), result.Length()));
     offset += result.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+    value->mCompressedSize = fb_mod_scache_compressed_delta(
+        static_cast<uint64_t>(offset), static_cast<uint64_t>(value->mOffset));
+#else
     value->mCompressedSize = offset - value->mOffset;
+#endif
     MOZ_TRY(Seek(fd, dataStart + offset));
   }
 
   for (auto& e : entries) {
     auto& value = e.value;
     uint8_t* headerEntry = buf.Get() + e.mHeaderOffsetInFile;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_scache_encode_entry_hdr(headerEntry, 8, value->mOffset,
+                                       value->mCompressedSize) == 0) {
+      return Err(NS_ERROR_UNEXPECTED);
+    }
+#else
     LittleEndian::writeUint32(headerEntry, value->mOffset);
     LittleEndian::writeUint32(headerEntry + sizeof(value->mOffset),
                               value->mCompressedSize);
+#endif
   }
   MOZ_TRY(Seek(fd, headerStart));
   MOZ_TRY(Write(fd, buf.Get(), buf.cursor()));

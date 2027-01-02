@@ -381,6 +381,20 @@ static int obfsRead(sqlite3_file* pFile, void* zBuf, int iAmt,
   // bytes 24..27 lives in the cleartext prefix). Fall through to the raw read
   // when page 1 is not yet a valid SQLite header (e.g. an empty file), which
   // is the behaviour the pager already expects.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_obfs_is_change_counter_read(
+          p->inCkpt ? 1 : 0, static_cast<int64_t>(iOfst), iAmt,
+          kChangeCounterOffset, kChangeCounterBytes) != 0) {
+    u8 aPage1[OBFS_PGSZ];
+    rc = pFile->pMethods->xRead(pFile, aPage1, OBFS_PGSZ, 0);
+    if (rc == SQLITE_OK &&
+        fb_mod_obfs_is_sqlite_magic(aPage1, OBFS_PGSZ) != 0) {
+      obfsDecode(p, aPage1, OBFS_PGSZ);
+      memcpy(zBuf, aPage1 + kChangeCounterOffset, kChangeCounterBytes);
+      return SQLITE_OK;
+    }
+  }
+#else
   if (!p->inCkpt && iOfst == kChangeCounterOffset &&
       iAmt == kChangeCounterBytes) {
     u8 aPage1[OBFS_PGSZ];
@@ -391,14 +405,27 @@ static int obfsRead(sqlite3_file* pFile, void* zBuf, int iAmt,
       return SQLITE_OK;
     }
   }
+#endif
 
   rc = pFile->pMethods->xRead(pFile, zBuf, iAmt, iOfst);
   if (rc == SQLITE_OK) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_obfs_should_decode_amt(iAmt, OBFS_PGSZ, WAL_FRAMEHDRSIZE,
+                                      p->inCkpt ? 1 : 0) != 0) {
+#else
     if ((iAmt == OBFS_PGSZ || iAmt == OBFS_PGSZ + WAL_FRAMEHDRSIZE) &&
         !p->inCkpt) {
+#endif
       obfsDecode(p, ((u8*)zBuf) + iAmt - OBFS_PGSZ, OBFS_PGSZ);
     }
   } else if (rc == SQLITE_IOERR_SHORT_READ && iOfst == 0 && iAmt >= 100) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_obfs_init_empty_db_page(static_cast<uint8_t*>(zBuf),
+                                       static_cast<uint64_t>(iAmt),
+                                       kReservedBytes) != 0) {
+      rc = SQLITE_OK;
+    }
+#else
     static const unsigned char aEmptyDb[] = {
         // Offset 0, Size 16, The header string: "SQLite format 3\000"
         0x53, 0x51, 0x4c, 0x69, 0x74, 0x65, 0x20, 0x66, 0x6f, 0x72, 0x6d, 0x61,
@@ -415,6 +442,7 @@ static int obfsRead(sqlite3_file* pFile, void* zBuf, int iAmt,
     memcpy(zBuf, aEmptyDb, sizeof(aEmptyDb));
     memset(((u8*)zBuf) + sizeof(aEmptyDb), 0, iAmt - sizeof(aEmptyDb));
     rc = SQLITE_OK;
+#endif
   }
   return rc;
 }
@@ -494,7 +522,14 @@ static int obfsFileControl(sqlite3_file* pFile, int op, void* pArg) {
   if (op == SQLITE_FCNTL_PRAGMA) {
     char** azArg = (char**)pArg;
     MOZ_ASSERT(azArg[1] != nullptr);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (azArg[2] != nullptr &&
+        fb_mod_obfs_is_page_size_pragma_ci(
+            reinterpret_cast<const uint8_t*>(azArg[1]),
+            static_cast<uint64_t>(::strlen(azArg[1]))) != 0) {
+#else
     if (azArg[2] != nullptr && sqlite3_stricmp(azArg[1], "page_size") == 0) {
+#endif
       /* Do not allow page size changes on an obfuscated database */
       return SQLITE_OK;
     }
@@ -882,6 +917,17 @@ static int obfsOpen(sqlite3_vfs* pVfs, const char* zName, sqlite3_file* pFile,
     return pSubVfs->xOpen(pSubVfs, zName, pFile, flags, pOutFlags);
   }
   if (!keyReady) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_obfs_decode_hex_key(
+            reinterpret_cast<const uint8_t*>(zKey),
+            static_cast<uint64_t>(::strlen(zKey)), aKey, kKeyBytes) == 0) {
+      NS_WARNING(
+          nsPrintfCString("invalid query parameter on %s: key=%s", zName, zKey)
+              .get());
+      return SQLITE_CANTOPEN;
+    }
+    i = kKeyBytes;
+#else
     for (i = 0;
          i < kKeyBytes && isxdigit(zKey[i * 2]) && isxdigit(zKey[i * 2 + 1]);
          i++) {
@@ -894,6 +940,7 @@ static int obfsOpen(sqlite3_vfs* pVfs, const char* zName, sqlite3_file* pFile,
               .get());
       return SQLITE_CANTOPEN;
     }
+#endif
   }
   p = (ObfsFile*)pFile;
   memset(p, 0, sizeof(*p));

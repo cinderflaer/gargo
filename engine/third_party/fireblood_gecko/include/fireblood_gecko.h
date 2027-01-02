@@ -12779,6 +12779,67 @@ int32_t fb_mod_obfs_payload_len(
     int32_t reserved,
     int32_t prefix_len);
 
+/* Wave 60: StartupCache bounds/headers, ObfuscatingVFS hex/page1, ZipWriter seek */
+int32_t fb_mod_scache_entry_bounds_ok(
+    uint32_t offset,
+    uint32_t comp_size,
+    uint32_t cur_off,
+    uint64_t data_len);
+
+int32_t fb_mod_scache_next_offset(
+    uint32_t cur_off,
+    uint32_t comp_size,
+    uint32_t *out_next);
+
+uint64_t fb_mod_scache_chunk_len(
+    uint64_t total,
+    uint64_t pos,
+    uint64_t chunk_size);
+
+uint32_t fb_mod_scache_compressed_delta(
+    uint64_t end_off,
+    uint64_t start_off);
+
+int32_t fb_mod_scache_encode_entry_hdr(
+    uint8_t *buf,
+    uint64_t buf_len,
+    uint32_t offset,
+    uint32_t comp_size);
+
+int32_t fb_mod_obfs_is_change_counter_read(
+    int32_t in_ckpt,
+    int64_t offset,
+    int32_t amt,
+    int64_t cc_off,
+    int32_t cc_len);
+
+int32_t fb_mod_obfs_should_decode_amt(
+    int32_t amt,
+    int32_t pgsz,
+    int32_t wal_hdr,
+    int32_t in_ckpt);
+
+int32_t fb_mod_obfs_init_empty_db_page(
+    uint8_t *buf,
+    uint64_t buf_len,
+    uint8_t reserved);
+
+int32_t fb_mod_obfs_is_page_size_pragma_ci(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_obfs_decode_hex_key(
+    const uint8_t *hex_ptr,
+    uint64_t hex_len,
+    uint8_t *out_ptr,
+    uint64_t out_len);
+
+int32_t fb_mod_zip_clamp_seek_window(
+    int64_t seek,
+    uint32_t length,
+    int64_t *out_seek,
+    uint32_t *out_len);
+
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 
 #define FB_GFX_MIME_NONE 0
