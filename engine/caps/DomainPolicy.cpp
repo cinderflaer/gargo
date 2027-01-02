@@ -8,6 +8,9 @@
 #include "mozilla/ipc/URIUtils.h"
 #include "nsIURIMutator.h"
 #include "nsScriptSecurityManager.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -202,8 +205,15 @@ DomainSet::ContainsSuperDomain(nsIURI* aDomain, bool* aContains) {
 
     // Chop off everything before the first dot, or break if there are no
     // dots left.
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t index = fb_mod_dp_next_dot_pos(
+        reinterpret_cast<const uint8_t*>(domain.get()),
+        static_cast<uint64_t>(domain.Length()));
+    if (index < 0) break;
+#else
     int32_t index = domain.Find(".");
     if (index == kNotFound) break;
+#endif
     domain.Assign(Substring(domain, index + 1));
     rv = NS_MutateURI(clone).SetHost(domain).Finalize(clone);
     NS_ENSURE_SUCCESS(rv, rv);

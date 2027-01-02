@@ -1608,7 +1608,14 @@ class CallbackNode : public CallbackData {
       : CallbackData(aFunc, aData),
         mDomain(AsVariant(CopyStrippingTrailingDot(aDomain))),
         mIsPrefix(aIsPrefix),
+#ifdef MOZ_FIREBLOOD_GECKO
+        mSingleDomainHadTrailingDot(
+            fb_mod_pref_has_trailing_dot(
+                reinterpret_cast<const uint8_t*>(aDomain.BeginReading()),
+                static_cast<uint64_t>(aDomain.Length())) != 0) {
+#else
         mSingleDomainHadTrailingDot(StringEndsWith(aDomain, "."_ns)) {
+#endif
 #ifdef DEBUG
     mRawDomain = aDomain;
 #endif

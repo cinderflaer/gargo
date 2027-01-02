@@ -2396,8 +2396,15 @@ nsresult Connection::initializeClone(Connection* aClone, bool aReadOnly) {
                                   "synchronous",  "wal_autocheckpoint"};
   for (auto& pragma : pragmas) {
     // Read-only connections just need cache_size and temp_store pragmas.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (aReadOnly &&
+        fb_mod_sqlite_is_ro_pragma(reinterpret_cast<const uint8_t*>(pragma),
+                                   static_cast<uint64_t>(::strlen(pragma))) ==
+            0) {
+#else
     if (aReadOnly && ::strcmp(pragma, "cache_size") != 0 &&
         ::strcmp(pragma, "temp_store") != 0) {
+#endif
       continue;
     }
 

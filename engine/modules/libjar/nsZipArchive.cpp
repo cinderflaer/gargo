@@ -477,15 +477,29 @@ nsZipItem* nsZipArchive::GetItem(const nsACString& aEntryName) {
     //-- If the request is for a directory, make sure that synthetic entries
     //-- are created for the directories without their own entry.
     if (!mBuiltSynthetics) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_zip_is_dir_entry_name(
+              reinterpret_cast<const uint8_t*>(aEntryName.BeginReading()),
+              static_cast<uint64_t>(len)) != 0) {
+#else
       if ((len > 0) && (aEntryName[len - 1] == '/')) {
+#endif
         if (BuildSynthetics() != NS_OK) return nullptr;
       }
     }
     MMAP_FAULT_HANDLER_BEGIN_HANDLE(mFd)
     nsZipItem* item = mFiles[HashName(aEntryName.BeginReading(), len)];
     while (item) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_zip_entry_eq(
+              reinterpret_cast<const uint8_t*>(aEntryName.BeginReading()),
+              static_cast<uint64_t>(len),
+              reinterpret_cast<const uint8_t*>(item->Name()),
+              static_cast<uint64_t>(item->nameLength)) != 0) {
+#else
       if ((len == item->nameLength) &&
           (!memcmp(aEntryName.BeginReading(), item->Name(), len))) {
+#endif
         // Successful GetItem() is a good indicator that the file is about to be
         // read
         if (mUseZipLog && mURI.Length()) {
@@ -630,8 +644,16 @@ nsresult nsZipFind::FindNext(const char** aResult, uint16_t* aNameLen) {
       buf[mItem->nameLength] = '\0';
       found = (NS_WildCardMatch(buf, mPattern, false) == MATCH);
     } else
+#ifdef MOZ_FIREBLOOD_GECKO
+      found = fb_mod_zip_entry_eq(
+                  reinterpret_cast<const uint8_t*>(mItem->Name()),
+                  static_cast<uint64_t>(mItem->nameLength),
+                  reinterpret_cast<const uint8_t*>(mPattern),
+                  static_cast<uint64_t>(::strlen(mPattern))) != 0;
+#else
       found = ((mItem->nameLength == strlen(mPattern)) &&
                (memcmp(mItem->Name(), mPattern, mItem->nameLength) == 0));
+#endif
     if (found) {
       // Need also to return the name length, as it is NOT zero-terminatdd...
       *aResult = mItem->Name();
@@ -814,19 +836,37 @@ nsresult nsZipArchive::BuildSynthetics() {
       MOZ_ASSERT(namelen > 0,
                  "Attempt to build synthetic for zero-length entry name!");
       const char* name = item->Name();
+#ifdef MOZ_FIREBLOOD_GECKO
+      uint16_t cur_dirlen = namelen > 0 ? namelen - 1 : 0;
+      while (cur_dirlen > 0) {
+        uint16_t dirlen = fb_mod_zip_prev_dir_end(
+            reinterpret_cast<const uint8_t*>(name),
+            static_cast<uint64_t>(namelen), cur_dirlen);
+        if (dirlen == 0) break;
+        cur_dirlen = dirlen - 1;
+#else
       for (uint16_t dirlen = namelen - 1; dirlen > 0; dirlen--) {
         if (name[dirlen - 1] != '/') continue;
 
         // The character before this is '/', so if this is also '/' then we
         // have an empty path component. Skip it.
         if (name[dirlen] == '/') continue;
+#endif
 
         // Is the directory already in the file table?
         uint32_t hash = HashName(item->Name(), dirlen);
         bool found = false;
         for (nsZipItem* zi = mFiles[hash]; zi != nullptr; zi = zi->next) {
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_mod_zip_entry_eq(
+                  reinterpret_cast<const uint8_t*>(item->Name()),
+                  static_cast<uint64_t>(dirlen),
+                  reinterpret_cast<const uint8_t*>(zi->Name()),
+                  static_cast<uint64_t>(zi->nameLength)) != 0) {
+#else
           if ((dirlen == zi->nameLength) &&
               (0 == memcmp(item->Name(), zi->Name(), dirlen))) {
+#endif
             // we've already added this dir and all its parents
             found = true;
             break;
@@ -1269,6 +1309,35 @@ uint8_t* nsZipCursor::ReadOrCopy(uint32_t* aBytesRead, bool aCopy) {
 
   if (!mZs.next_in) return nullptr;
   MMAP_FAULT_HANDLER_BEGIN_BUFFER(mZs.next_in, mZs.avail_in)
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_mod_jar_is_stored_or_deflated(mItem->Compression())) {
+    case 1:
+      *aBytesRead = fb_mod_jar_copy_chunk_len(mZs.avail_in, mBufSize,
+                                              aCopy ? 1 : 0);
+      if (!aCopy) {
+        buf = mZs.next_in;
+      } else {
+        memcpy(mBuf, mZs.next_in, *aBytesRead);
+        buf = mBuf;
+      }
+      mZs.avail_in -= *aBytesRead;
+      mZs.next_in += *aBytesRead;
+      break;
+    case 2:
+      buf = mBuf;
+      mZs.next_out = buf;
+      mZs.avail_out = mBufSize;
+
+      zerr = inflate(&mZs, Z_PARTIAL_FLUSH);
+      if (zerr != Z_OK && zerr != Z_STREAM_END) return nullptr;
+
+      *aBytesRead = mZs.next_out - buf;
+      verifyCRC = (zerr == Z_STREAM_END);
+      break;
+    default:
+      return nullptr;
+  }
+#else
   switch (mItem->Compression()) {
     case STORED:
       if (!aCopy) {
@@ -1298,6 +1367,7 @@ uint8_t* nsZipCursor::ReadOrCopy(uint32_t* aBytesRead, bool aCopy) {
     default:
       return nullptr;
   }
+#endif
 
   if (mDoCRC) {
     mCRC = crc32(mCRC, (const unsigned char*)buf, *aBytesRead);

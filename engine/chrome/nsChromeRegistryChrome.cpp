@@ -157,7 +157,13 @@ nsChromeRegistryChrome::IsLocaleRTL(const nsACString& package, bool* aResult) {
 nsresult nsChromeRegistryChrome::GetSelectedLocale(const nsACString& aPackage,
                                                    nsACString& aLocale) {
   nsAutoCString reqLocale;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_chrome_is_global_pkg(
+          reinterpret_cast<const uint8_t*>(aPackage.BeginReading()),
+          static_cast<uint64_t>(aPackage.Length())) != 0) {
+#else
   if (aPackage.EqualsLiteral("global")) {
+#endif
     LocaleService::GetInstance()->GetAppLocale(reqLocale);
   } else {
     AutoTArray<nsCString, 10> requestedLocales;
@@ -196,6 +202,23 @@ nsChromeRegistryChrome::Observe(nsISupports* aSubject, const char* aTopic,
                                 const char16_t* someData) {
   nsresult rv = NS_OK;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_mod_chrome_observe_topic(
+      reinterpret_cast<const uint8_t*>(aTopic),
+      static_cast<uint64_t>(::strlen(aTopic)))) {
+    case 1:
+      mProfileLoaded = true;
+      break;
+    case 2:
+      if (mProfileLoaded) {
+        FlushAllCaches();
+      }
+      break;
+    default:
+      NS_ERROR("Unexpected observer topic!");
+      break;
+  }
+#else
   if (!strcmp("profile-initial-state", aTopic)) {
     mProfileLoaded = true;
   } else if (!strcmp("intl:app-locales-changed", aTopic)) {
@@ -205,6 +228,7 @@ nsChromeRegistryChrome::Observe(nsISupports* aSubject, const char* aTopic,
   } else {
     NS_ERROR("Unexpected observer topic!");
   }
+#endif
 
   return rv;
 }

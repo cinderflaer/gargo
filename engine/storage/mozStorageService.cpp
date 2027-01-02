@@ -427,7 +427,13 @@ NS_IMETHODIMP
 Service::OpenSpecialDatabase(const nsACString& aStorageKey,
                              const nsACString& aName, uint32_t aConnectionFlags,
                              mozIStorageConnection** _connection) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sqlite_is_memory_key(
+          reinterpret_cast<const uint8_t*>(aStorageKey.BeginReading()),
+          static_cast<uint64_t>(aStorageKey.Length())) == 0) {
+#else
   if (!aStorageKey.Equals(kMozStorageMemoryStorageKey)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -553,7 +559,14 @@ Service::OpenAsyncDatabase(nsIVariant* aDatabaseStore, uint32_t aOpenFlags,
     // Sometimes, however, it's a special database name.
     nsAutoCString keyString;
     rv = aDatabaseStore->GetAsACString(keyString);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_FAILED(rv) ||
+        fb_mod_sqlite_is_memory_key(
+            reinterpret_cast<const uint8_t*>(keyString.get()),
+            static_cast<uint64_t>(keyString.Length())) == 0) {
+#else
     if (NS_FAILED(rv) || !keyString.Equals(kMozStorageMemoryStorageKey)) {
+#endif
       return NS_ERROR_INVALID_ARG;
     }
 

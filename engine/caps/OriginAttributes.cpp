@@ -389,9 +389,17 @@ bool OriginAttributes::PopulateFromSuffix(const nsACString& aStr) {
             // Ignore the added jit status
             return true;
           case 2:
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_mod_oa_is_unit_flag(
+                    reinterpret_cast<const uint8_t*>(aValue.BeginReading()),
+                    static_cast<uint64_t>(aValue.Length())) == 0) {
+              return false;
+            }
+#else
             if (!aValue.EqualsLiteral("1")) {
               return false;
             }
+#endif
             return true;
           case 3:
           case 4:

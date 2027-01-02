@@ -176,11 +176,19 @@ nsresult nsZipHeader::Init(const nsACString& aPath, PRTime aDate,
   if (!mExtraField) {
     mFieldLength = 0;
   } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_zip_ext_ts_encode(mExtraField.get(), mFieldLength,
+                                 static_cast<uint32_t>(aDate / PR_USEC_PER_SEC)) ==
+        0) {
+      return NS_ERROR_FAILURE;
+    }
+#else
     uint32_t pos = 0;
     WRITE16(mExtraField.get(), &pos, ZIP_EXTENDED_TIMESTAMP_FIELD);
     WRITE16(mExtraField.get(), &pos, 5);
     WRITE8(mExtraField.get(), &pos, ZIP_EXTENDED_TIMESTAMP_MODTIME);
     WRITE32(mExtraField.get(), &pos, aDate / PR_USEC_PER_SEC);
+#endif
 
     // Fill local extra field
     mLocalExtraField = std::make_unique<uint8_t[]>(mFieldLength);

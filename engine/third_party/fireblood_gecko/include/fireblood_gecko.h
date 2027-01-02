@@ -12472,6 +12472,59 @@ int32_t fb_mod_jar_default_charset_utf8(
     const uint8_t *ptr,
     uint64_t len);
 
+/* Wave 55: caps, chrome, storage, libjar, libpref, zipwriter */
+int32_t fb_mod_dp_next_dot_pos(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_chrome_is_global_pkg(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_chrome_observe_topic(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_sqlite_is_ro_pragma(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_sqlite_is_memory_key(
+    const uint8_t *ptr,
+    uint64_t len);
+
+uint16_t fb_mod_zip_prev_dir_end(
+    const uint8_t *ptr,
+    uint64_t len,
+    uint16_t cur_dirlen);
+
+int32_t fb_mod_zip_entry_eq(
+    const uint8_t *p1,
+    uint64_t l1,
+    const uint8_t *p2,
+    uint64_t l2);
+
+int32_t fb_mod_jar_is_stored_or_deflated(
+    uint16_t method);
+
+uint32_t fb_mod_jar_copy_chunk_len(
+    uint32_t avail,
+    uint32_t buf_size,
+    int32_t do_copy);
+
+int32_t fb_mod_pref_has_trailing_dot(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_oa_is_unit_flag(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_zip_ext_ts_encode(
+    uint8_t *buf,
+    uint64_t buf_len,
+    uint32_t epoch_sec);
+
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 
 #define FB_GFX_MIME_NONE 0
