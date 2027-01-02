@@ -1651,30 +1651,36 @@ bool CacheIndex::HasEntryChanged(
     CacheIndexEntry* aEntry, const uint32_t* aFrecency, const bool* aHasAltData,
     const uint32_t* aLastFetched, const uint32_t* aFetchCount,
     const uint8_t* aContentType, const uint32_t* aSize) {
-  if (aFrecency && *aFrecency != aEntry->GetFrecency()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cidx_entry_changed(
+          aFrecency ? 1u : 0u, aFrecency ? *aFrecency : 0u,
+          aEntry->GetFrecency(), aHasAltData ? 1u : 0u,
+          (aHasAltData && *aHasAltData) ? 1u : 0u,
+          aEntry->GetHasAltData() ? 1u : 0u, aLastFetched ? 1u : 0u,
+          aLastFetched ? *aLastFetched : 0u, aEntry->GetLastFetched(),
+          aFetchCount ? 1u : 0u, aFetchCount ? *aFetchCount : 0u,
+          aEntry->GetFetchCount()) != 0) {
     return true;
   }
-
-  if (aHasAltData && *aHasAltData != aEntry->GetHasAltData()) {
-    return true;
-  }
-
-  if (aLastFetched && *aLastFetched != aEntry->GetLastFetched()) {
-    return true;
-  }
-
-  if (aFetchCount && *aFetchCount != aEntry->GetFetchCount()) {
-    return true;
-  }
-
   if (aContentType && *aContentType != aEntry->GetContentType()) {
     return true;
   }
-
+  if (fb_net_cidx_entry_size_changed(
+          aSize ? 1u : 0u, aSize ? *aSize : 0u, CacheIndexEntry::kFileSizeMask,
+          aEntry->GetFileSize()) != 0) {
+    return true;
+  }
+#else
+  if (aFrecency && *aFrecency != aEntry->GetFrecency()) return true;
+  if (aHasAltData && *aHasAltData != aEntry->GetHasAltData()) return true;
+  if (aLastFetched && *aLastFetched != aEntry->GetLastFetched()) return true;
+  if (aFetchCount && *aFetchCount != aEntry->GetFetchCount()) return true;
+  if (aContentType && *aContentType != aEntry->GetContentType()) return true;
   if (aSize &&
       (*aSize & CacheIndexEntry::kFileSizeMask) != aEntry->GetFileSize()) {
     return true;
   }
+#endif
 
   return false;
 }
@@ -1698,14 +1704,25 @@ void CacheIndex::ProcessPendingOperations(
       emng.DoNotSearchInUpdates();
 
       if (update->IsRemoved()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        const uint32_t rmAct = fb_net_cidx_pending_remove_action(
+            entry ? 1u : 0u, (entry && entry->IsRemoved()) ? 1u : 0u,
+            (entry && entry->IsDirty()) ? 1u : 0u,
+            (entry && entry->IsFileEmpty()) ? 1u : 0u);
+        if (rmAct == 1u) {
+          mIndex.RemoveEntry(entry);
+          entry = nullptr;
+        } else if (rmAct == 2u) {
+          entry->MarkRemoved();
+          entry->MarkDirty();
+          entry->MarkFresh();
+        }
+#else
         if (entry) {
           if (entry->IsRemoved()) {
             MOZ_ASSERT(entry->IsFresh());
             MOZ_ASSERT(entry->IsDirty());
           } else if (!entry->IsDirty() && entry->IsFileEmpty()) {
-            // Entries with empty file are not stored in index on disk. Just
-            // remove the entry, but only in case the entry is not dirty, i.e.
-            // the entry file was empty when we wrote the index.
             mIndex.RemoveEntry(entry);
             entry = nullptr;
           } else {
@@ -1714,6 +1731,7 @@ void CacheIndex::ProcessPendingOperations(
             entry->MarkFresh();
           }
         }
+#endif
       } else if (entry) {
         // Some information in mIndex can be newer than in mPendingUpdates (see
         // bug 1074832). This will copy just those values that were really
@@ -1737,34 +1755,44 @@ void CacheIndex::ProcessPendingOperations(
 bool CacheIndex::WriteIndexToDiskIfNeeded(
     const StaticMutexAutoLock& aProofOfLock) {
   sLock.AssertCurrentThreadOwns();
-  if (mState != READY || mShuttingDown || mRWPending) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cidx_should_write_state(
+          (mState == READY) ? 1u : 0u, mShuttingDown ? 1u : 0u,
+          mRWPending ? 1u : 0u, mIndexStats.Dirty()) == 0) {
     return false;
   }
-
-  if (mIndexStats.Dirty() == 0) {
-    return false;
-  }
-
   double sinceLastDump =
       mLastDumpTime.IsNull()
           ? std::numeric_limits<double>::infinity()
           : (TimeStamp::NowLoRes() - mLastDumpTime).ToMilliseconds();
-
+  if (fb_net_cidx_should_write_timing(
+          sinceLastDump,
+          StaticPrefs::browser_cache_disk_index_min_dump_interval_ms(),
+          mIndexStats.Dirty(),
+          StaticPrefs::browser_cache_disk_index_min_unwritten_changes(),
+          StaticPrefs::browser_cache_disk_index_max_dump_interval_ms()) == 0) {
+    return false;
+  }
+#else
+  if (mState != READY || mShuttingDown || mRWPending ||
+      mIndexStats.Dirty() == 0) {
+    return false;
+  }
+  double sinceLastDump =
+      mLastDumpTime.IsNull()
+          ? std::numeric_limits<double>::infinity()
+          : (TimeStamp::NowLoRes() - mLastDumpTime).ToMilliseconds();
   if (sinceLastDump <
       StaticPrefs::browser_cache_disk_index_min_dump_interval_ms()) {
     return false;
   }
-
-  // Write either once enough changes have accumulated, or once the maximum
-  // interval has elapsed with any dirty entry. The latter is a safety net so
-  // that recently-updated frecency is not lost on a crash or process kill under
-  // light browsing, where the dirty-count threshold may never be reached.
   if (mIndexStats.Dirty() <
           StaticPrefs::browser_cache_disk_index_min_unwritten_changes() &&
       sinceLastDump <
           StaticPrefs::browser_cache_disk_index_max_dump_interval_ms()) {
     return false;
   }
+#endif
 
   WriteIndexToDisk(aProofOfLock);
   return true;
@@ -1788,7 +1816,13 @@ void CacheIndex::WriteIndexToDisk(const StaticMutexAutoLock& aProofOfLock) {
   mRWEntries.SetCapacity(mIndexStats.ActiveEntriesCount());
   for (auto iter = mIndex.Iter(); !iter.Done(); iter.Next()) {
     CacheIndexEntry* entry = iter.Get();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_cidx_write_skip_entry(entry->IsRemoved() ? 1u : 0u,
+                                     entry->IsInitialized() ? 1u : 0u,
+                                     entry->IsFileEmpty() ? 1u : 0u) != 0) {
+#else
     if (entry->IsRemoved() || !entry->IsInitialized() || entry->IsFileEmpty()) {
+#endif
       continue;
     }
     mRWEntries.AppendElement(entry);
@@ -1865,7 +1899,12 @@ void CacheIndex::WriteRecords(const StaticMutexAutoLock& aProofOfLock) {
   uint32_t hashOffset = mRWBufPos;
 
   char* buf = mRWBuf + mRWBufPos;
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t processMax = fb_net_cidx_write_process_max(
+      mRWBufSize, mRWBufPos, static_cast<uint32_t>(sizeof(CacheIndexRecord)));
+#else
   uint32_t processMax = (mRWBufSize - mRWBufPos) / sizeof(CacheIndexRecord);
+#endif
   MOZ_ASSERT(processMax != 0 ||
              mProcessEntries ==
                  0);  // TODO make sure we can write an empty index
@@ -1891,7 +1930,11 @@ void CacheIndex::WriteRecords(const StaticMutexAutoLock& aProofOfLock) {
 
   mRWHash->Update(mRWBuf + hashOffset, mRWBufPos - hashOffset);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cidx_write_done_all(mSkipEntries, mProcessEntries) != 0) {
+#else
   if (mSkipEntries == mProcessEntries) {
+#endif
     MOZ_ASSERT(!hasMore);
 
     // We've processed all records
@@ -2007,7 +2050,13 @@ void CacheIndex::RemoveFile(const nsACString& aName) {
   NS_ENSURE_SUCCESS_VOID(rv);
 
   rv = file->Remove(false);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cidx_remove_file_should_log(
+          NS_FAILED(rv) ? 1u : 0u,
+          (rv == NS_ERROR_FILE_NOT_FOUND) ? 1u : 0u) != 0) {
+#else
   if (NS_FAILED(rv) && rv != NS_ERROR_FILE_NOT_FOUND) {
+#endif
     LOG(
         ("CacheIndex::RemoveFile() - Cannot remove old entry file from disk "
          "[rv=0x%08" PRIx32 ", name=%s]",
@@ -2135,7 +2184,12 @@ nsresult CacheIndex::WriteLogToDisk() {
   WriteLogHelper wlh(fd);
   for (auto iter = mIndex.Iter(); !iter.Done(); iter.Next()) {
     CacheIndexEntry* entry = iter.Get();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_cidx_write_log_should_add(entry->IsRemoved() ? 1u : 0u,
+                                         entry->IsDirty() ? 1u : 0u) != 0) {
+#else
     if (entry->IsRemoved() || entry->IsDirty()) {
+#endif
       rv = wlh.AddEntry(entry);
       if (NS_WARN_IF(NS_FAILED(rv))) {
         return rv;

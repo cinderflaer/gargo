@@ -30134,6 +30134,57 @@ int32_t fb_net_trrs3_excl_trr_only(uint32_t req_mode, uint32_t req_only, uint32_
 int32_t fb_net_trrs3_excl_check_dns_suffix(uint32_t trr_only, uint32_t pref_excl_in_only);
 uint32_t fb_net_trrs3_status_char(uint32_t chan_ok, uint32_t lookup_ok, uint32_t has_conn, uint32_t is_timeout, uint32_t is_unknown_host, uint32_t is_net_mod);
 uint32_t fb_net_trrs3_record_status_reset(uint32_t is_succeeded, uint32_t is_trr_first);
+/* ---------- Wave 111: CacheFileIOManager / CacheIndex / WebSocketChannel2 / nsNSSComponent / nsNSSIOLayer2 (50 exports) ---------- */
+int32_t fb_net_cfio_trunc_unavailable(uint32_t is_closed, uint32_t cb_killed);
+int32_t fb_net_cfio_handle_skip_index(uint32_t is_closed, uint32_t is_doomed);
+int32_t fb_net_cfio_shutdown_remove_entry(uint32_t is_special, uint32_t is_doomed, uint32_t file_exists, uint32_t past_lag);
+int32_t fb_net_cfio_init_has_inst(uint32_t has_inst);
+int32_t fb_net_cfio_shutdown_has_inst(uint32_t has_inst);
+int32_t fb_net_cfio_delayed_startup_skip(uint32_t clear_on_shutdown, uint32_t purge_pref, uint32_t in_bg_task);
+int32_t fb_net_cfio_update_has_field(uint32_t has_ptr);
+int32_t fb_net_cfio_rename_is_closed(uint32_t is_closed);
+uint32_t fb_net_cfio_md_sched_mode(uint32_t mode, uint32_t sched_val, uint32_t unsched_val, uint32_t shutdown_val);
+int32_t fb_net_cfio_handle_is_special(uint32_t is_special);
+int32_t fb_net_cidx_entry_changed(uint32_t has_frec, uint32_t f1, uint32_t f2, uint32_t has_alt, uint32_t a1, uint32_t a2, uint32_t has_lf, uint32_t lf1, uint32_t lf2, uint32_t has_fc, uint32_t fc1, uint32_t fc2);
+int32_t fb_net_cidx_entry_size_changed(uint32_t has_size, uint32_t raw_size, uint32_t size_mask, uint32_t entry_size);
+int32_t fb_net_cidx_should_write_state(uint32_t is_ready, uint32_t shutting_down, uint32_t rw_pending, uint32_t dirty_count);
+int32_t fb_net_cidx_should_write_timing(double since_ms, double min_ms, uint32_t dirty_count, uint32_t min_changes, double max_ms);
+int32_t fb_net_cidx_write_skip_entry(uint32_t is_removed, uint32_t is_init, uint32_t is_empty);
+uint32_t fb_net_cidx_pending_remove_action(uint32_t has_entry, uint32_t is_removed, uint32_t is_dirty, uint32_t is_empty);
+uint32_t fb_net_cidx_write_process_max(uint32_t buf_size, uint32_t buf_pos, uint32_t rec_size);
+int32_t fb_net_cidx_write_done_all(uint32_t skip_entries, uint32_t proc_entries);
+int32_t fb_net_cidx_write_log_should_add(uint32_t is_removed, uint32_t is_dirty);
+int32_t fb_net_cidx_remove_file_should_log(uint32_t failed, uint32_t is_not_found);
+uint32_t fb_net_wsc2_payload_hdr_kind(uint64_t payload_len);
+uint32_t fb_net_wsc2_hdr_len_for_payload(uint64_t payload_len, uint32_t mask_size);
+int32_t fb_net_wsc2_should_coalesce(int32_t payload_len, int32_t copy_break);
+uint32_t fb_net_wsc2_mask_bit(uint32_t is_server_side, uint32_t mask_bit);
+uint32_t fb_net_wsc2_mask_size(uint32_t is_server_side);
+int32_t fb_net_wsc2_decrement_session_ok(uint32_t incremented, uint32_t decremented);
+int32_t fb_net_wsc2_linger_close_ok(uint32_t tcp_closed, uint32_t has_transport, int32_t session_count, int32_t threshold);
+int32_t fb_net_wsc2_abort_send_fin(uint32_t has_transport, uint32_t is_closed_err, uint32_t req_close, uint32_t cli_closed, uint32_t srv_closed, uint32_t data_started);
+int32_t fb_net_wsc2_drain_should_mark_closed(uint32_t is_would_block, uint32_t failed, uint32_t count);
+int32_t fb_net_wsc2_drain_continue(uint32_t succeeded, uint32_t count, uint32_t total, uint32_t limit);
+int32_t fb_sec_nssc_crlite_mode_valid(uint32_t mode, uint32_t disabled_val, uint32_t telem_val, uint32_t enforce_val);
+uint32_t fb_sec_nssc_tls_min_with_deprecated(uint32_t enable_dep, uint32_t min_pref, uint32_t dep_ver);
+int32_t fb_sec_nssc_nocertdb_mode(uint32_t nocertdb, uint32_t path_empty);
+int32_t fb_sec_nssc_fips_retry_err(uint32_t safe_mode, int32_t err1, int32_t err2, int32_t legacy_err, int32_t dev_err);
+int32_t fb_sec_nssc_dep_tls_enabled(uint32_t enable_dep, uint32_t cipher_pref);
+int32_t fb_sec_nssc_nss_ok(int32_t srv, int32_t sec_success);
+int32_t fb_sec_nssc_kyber_skip(uint32_t has_pref, uint32_t is_kyber, uint32_t is_mlkem, uint32_t is_mldsa);
+int32_t fb_sec_nssc_is_tls_ver_pref(uint32_t is_min, uint32_t is_max, uint32_t is_dep);
+int32_t fb_sec_nssc_update_has_verifier(uint32_t has_verifier);
+uint32_t fb_sec_nssc_observer_is_pref_topic(uint32_t is_pref, uint32_t is_shutdown);
+int32_t fb_sec_ssl2_intolerance_is_inappropriate(int32_t err, int32_t inapp_err, int32_t malform_err);
+int32_t fb_sec_ssl2_starttls_skip_fallback(int32_t err, int32_t reset_err, int32_t eof_err, uint32_t for_starttls);
+int32_t fb_sec_ssl2_check_hs_is_would_block(int32_t bytes_tx, int32_t err, int32_t wb_err);
+int32_t fb_sec_ssl2_check_hs_zero_err(uint32_t was_reading, int32_t eof_err, int32_t lib_fail_err);
+uint32_t fb_sec_ssl2_privacy_bits(uint32_t used_tls13, uint32_t made_ocsp, uint32_t used_priv_dns, uint32_t used_ech);
+int32_t fb_sec_ssl2_recv_flags_valid(int32_t flags, int32_t peek_flag);
+int32_t fb_sec_ssl2_send_flags_valid(int32_t flags);
+int32_t fb_sec_ssl2_is_short_write(uint32_t hs_done, int32_t amount, int32_t bytes_written);
+int32_t fb_sec_ssl2_short_write_flushed(uint32_t pending, int32_t bytes_written);
+int32_t fb_sec_ssl2_retry_grease(uint32_t disable_pref, uint32_t is_grease);
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

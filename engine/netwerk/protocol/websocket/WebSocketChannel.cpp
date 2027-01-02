@@ -2109,8 +2109,15 @@ void WebSocketChannel::PrimeNewOutgoingMessage() {
   mCurrentOutSent = 0;
   mHdrOut = mOutHeader;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint8_t maskBit = static_cast<uint8_t>(
+      fb_net_wsc2_mask_bit(mIsServerSide ? 1u : 0u, kMaskBit));
+  uint8_t maskSize =
+      static_cast<uint8_t>(fb_net_wsc2_mask_size(mIsServerSide ? 1u : 0u));
+#else
   uint8_t maskBit = mIsServerSide ? 0 : kMaskBit;
   uint8_t maskSize = mIsServerSide ? 0 : 4;
+#endif
 
   uint8_t* payload = nullptr;
 
@@ -2223,6 +2230,21 @@ void WebSocketChannel::PrimeNewOutgoingMessage() {
       }
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint64_t plen = static_cast<uint64_t>(mCurrentOut->Length());
+    const uint32_t kind = fb_net_wsc2_payload_hdr_kind(plen);
+    mHdrOutToSend = fb_net_wsc2_hdr_len_for_payload(plen, maskSize);
+    if (kind == 0u) {
+      mOutHeader[1] = mCurrentOut->Length() | maskBit;
+    } else if (kind == 1u) {
+      mOutHeader[1] = 126 | maskBit;
+      NetworkEndian::writeUint16(mOutHeader + sizeof(uint16_t),
+                                 mCurrentOut->Length());
+    } else {
+      mOutHeader[1] = 127 | maskBit;
+      NetworkEndian::writeUint64(mOutHeader + 2, mCurrentOut->Length());
+    }
+#else
     if (mCurrentOut->Length() < 126) {
       mOutHeader[1] = mCurrentOut->Length() | maskBit;
       mHdrOutToSend = 2 + maskSize;
@@ -2236,6 +2258,7 @@ void WebSocketChannel::PrimeNewOutgoingMessage() {
       NetworkEndian::writeUint64(mOutHeader + 2, mCurrentOut->Length());
       mHdrOutToSend = 10 + maskSize;
     }
+#endif
     payload = mOutHeader + mHdrOutToSend;
   }
 
@@ -2296,7 +2319,11 @@ void WebSocketChannel::PrimeNewOutgoingMessage() {
   int32_t len = mCurrentOut->Length();
 
   // for small frames, copy it all together for a contiguous write
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wsc2_should_coalesce(len, kCopyBreak) != 0) {
+#else
   if (len && len <= kCopyBreak) {
+#endif
     memcpy(mOutHeader + mHdrOutToSend, mCurrentOut->BeginWriting(), len);
     mHdrOutToSend += len;
     mCurrentOutSent = len;
@@ -2477,17 +2504,33 @@ void WebSocketChannel::DoStopSession(nsresult reason) {
       do {
         total += count;
         rv = mSocketIn->Read(buffer, 512, &count);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_net_wsc2_drain_should_mark_closed(
+                (rv == NS_BASE_STREAM_WOULD_BLOCK) ? 1u : 0u,
+                NS_FAILED(rv) ? 1u : 0u, count) != 0) {
+          mTCPClosed = true;
+        }
+      } while (fb_net_wsc2_drain_continue(NS_SUCCEEDED(rv) ? 1u : 0u, count,
+                                          total, 32000u) != 0);
+#else
         if (rv != NS_BASE_STREAM_WOULD_BLOCK && (NS_FAILED(rv) || count == 0)) {
           mTCPClosed = true;
         }
       } while (NS_SUCCEEDED(rv) && count > 0 && total < 32000);
+#endif
     }
   }
 
   int32_t sessionCount = kLingeringCloseThreshold;
   nsWSAdmissionManager::GetSessionCount(sessionCount);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wsc2_linger_close_ok(mTCPClosed ? 1u : 0u, mTransport ? 1u : 0u,
+                                  sessionCount,
+                                  kLingeringCloseThreshold) != 0) {
+#else
   if (!mTCPClosed && mTransport && sessionCount < kLingeringCloseThreshold) {
+#endif
     // 7.1.1 says that the client SHOULD wait for the server to close the TCP
     // connection. This is so we can reuse port numbers before 2 MSL expires,
     // which is not really as much of a concern for us as the amount of state
@@ -2565,8 +2608,15 @@ void WebSocketChannel::AbortSession(nsresult reason) {
       return;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_wsc2_abort_send_fin(
+            mTransport ? 1u : 0u, (reason == NS_BASE_STREAM_CLOSED) ? 1u : 0u,
+            mRequestedClose ? 1u : 0u, mClientClosed ? 1u : 0u,
+            mServerClosed ? 1u : 0u, mDataStarted ? 1u : 0u) != 0) {
+#else
     if (mTransport && reason != NS_BASE_STREAM_CLOSED && !mRequestedClose &&
         !mClientClosed && !mServerClosed && mDataStarted) {
+#endif
       mRequestedClose = true;
       mStopOnClose = reason;
       mIOThread->Dispatch(
@@ -2603,7 +2653,13 @@ void WebSocketChannel::DecrementSessionCount() {
   // it. This code is thread-safe: sWebSocketAdmissions->DecrementSessionCount
   // is atomic, and mIncrementedSessionCount/mDecrementedSessionCount are set at
   // times when they'll never be a race condition for checking/setting them.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wsc2_decrement_session_ok(mIncrementedSessionCount ? 1u : 0u,
+                                       mDecrementedSessionCount ? 1u : 0u) !=
+      0) {
+#else
   if (mIncrementedSessionCount && !mDecrementedSessionCount) {
+#endif
     nsWSAdmissionManager::DecrementSessionCount();
     mDecrementedSessionCount = true;
   }

@@ -921,9 +921,18 @@ bool HandleTLSPrefChange(const nsCString& prefName) {
   // Note that the code in this function should be kept in sync with
   // gCallbackSecurityPrefs in nsIOService.cpp.
   bool prefFound = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_nssc_is_tls_ver_pref(
+          prefName.EqualsLiteral("security.tls.version.min") ? 1u : 0u,
+          prefName.EqualsLiteral("security.tls.version.max") ? 1u : 0u,
+          prefName.EqualsLiteral("security.tls.version.enable-deprecated")
+              ? 1u
+              : 0u) != 0) {
+#else
   if (prefName.EqualsLiteral("security.tls.version.min") ||
       prefName.EqualsLiteral("security.tls.version.max") ||
       prefName.EqualsLiteral("security.tls.version.enable-deprecated")) {
+#endif
     (void)nsNSSComponent::SetEnabledTLSVersions();
   } else if (prefName.EqualsLiteral("security.tls.hello_downgrade_check")) {
     SSL_OptionSetDefault(SSL_ENABLE_HELLO_DOWNGRADE_CHECK,
@@ -1025,16 +1034,34 @@ bool SetDeprecatedTLS1CipherPrefs(const char* aPref = nullptr) {
   }
   bool enabled = StaticPrefs::security_tls_version_enable_deprecated();
   for (const auto& cipherPref : sDeprecatedTLS1CipherPrefs) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    SSL_CipherPrefSetDefault(
+        cipherPref.id,
+        fb_sec_nssc_dep_tls_enabled(enabled ? 1u : 0u,
+                                    cipherPref.prefGetter() ? 1u : 0u) != 0);
+#else
     SSL_CipherPrefSetDefault(cipherPref.id, enabled && cipherPref.prefGetter());
+#endif
   }
   return true;
 }
 
 // static
 bool SetKyberPolicy(const char* aPref = nullptr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_nssc_kyber_skip(
+          (aPref != nullptr) ? 1u : 0u,
+          (aPref && strcmp(aPref, "security.tls.enable_kyber") == 0) ? 1u : 0u,
+          (aPref && strcmp(aPref, "security.tls.enable_mlkem1024") == 0) ? 1u
+                                                                         : 0u,
+          (aPref && strcmp(aPref, "security.tls.enable_mldsa") == 0) ? 1u
+                                                                     : 0u) !=
+      0) {
+#else
   if (aPref != nullptr && strcmp(aPref, "security.tls.enable_kyber") != 0 &&
       strcmp(aPref, "security.tls.enable_mlkem1024") != 0 &&
       strcmp(aPref, "security.tls.enable_mldsa") != 0) {
+#endif
     return false;
   }
   if (StaticPrefs::security_tls_enable_kyber()) {
@@ -1065,7 +1092,14 @@ nsresult CipherSuiteChangeObserver::Observe(nsISupports* /*aSubject*/,
   MOZ_ASSERT(NS_IsMainThread(),
              "CipherSuiteChangeObserver::Observe can only be accessed on main "
              "thread");
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t obsKind = fb_sec_nssc_observer_is_pref_topic(
+      (nsCRT::strcmp(aTopic, NS_PREFBRANCH_PREFCHANGE_TOPIC_ID) == 0) ? 1u : 0u,
+      (nsCRT::strcmp(aTopic, NS_XPCOM_SHUTDOWN_OBSERVER_ID) == 0) ? 1u : 0u);
+  if (obsKind == 1u) {
+#else
   if (nsCRT::strcmp(aTopic, NS_PREFBRANCH_PREFCHANGE_TOPIC_ID) == 0) {
+#endif
     NS_ConvertUTF16toUTF8 prefName(someData);
     // Look through the cipher table and set according to pref setting
     bool cipherConfigChanged = false;
@@ -1128,6 +1162,15 @@ void nsNSSComponent::setValidationOptions(
   CRLiteMode defaultCRLiteMode = CRLiteMode::Enforce;
   CRLiteMode crliteMode =
       static_cast<CRLiteMode>(StaticPrefs::security_pki_crlite_mode());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_nssc_crlite_mode_valid(
+          static_cast<uint32_t>(crliteMode),
+          static_cast<uint32_t>(CRLiteMode::Disabled),
+          static_cast<uint32_t>(CRLiteMode::TelemetryOnly),
+          static_cast<uint32_t>(CRLiteMode::Enforce)) == 0) {
+    crliteMode = defaultCRLiteMode;
+  }
+#else
   switch (crliteMode) {
     case CRLiteMode::Disabled:
     case CRLiteMode::TelemetryOnly:
@@ -1137,6 +1180,7 @@ void nsNSSComponent::setValidationOptions(
       crliteMode = defaultCRLiteMode;
       break;
   }
+#endif
 
   CertVerifier::OcspDownloadConfig odc;
   CertVerifier::OcspStrictConfig osc;
@@ -1154,7 +1198,11 @@ void nsNSSComponent::setValidationOptions(
 
 void nsNSSComponent::UpdateCertVerifierWithEnterpriseRoots() {
   MutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_nssc_update_has_verifier(mDefaultCertVerifier ? 1u : 0u) == 0) {
+#else
   if (!mDefaultCertVerifier) {
+#endif
     return;
   }
 
@@ -1187,9 +1235,14 @@ nsresult nsNSSComponent::SetEnabledTLSVersions() {
   // This override should be removed some time after
   // PSM_DEFAULT_MIN_TLS_VERSION is increased to 3.
   bool enableDeprecated = StaticPrefs::security_tls_version_enable_deprecated();
+#ifdef MOZ_FIREBLOOD_GECKO
+  minFromPrefs = fb_sec_nssc_tls_min_with_deprecated(
+      enableDeprecated ? 1u : 0u, minFromPrefs, PSM_DEPRECATED_TLS_VERSION);
+#else
   if (enableDeprecated) {
     minFromPrefs = std::min(minFromPrefs, PSM_DEPRECATED_TLS_VERSION);
   }
+#endif
 
   SSLVersionRange defaults = {
       SSL_LIBRARY_VERSION_3_0 + PSM_DEFAULT_MIN_TLS_VERSION,
@@ -1199,7 +1252,11 @@ nsresult nsNSSComponent::SetEnabledTLSVersions() {
 
   SECStatus srv =
       SSL_VersionRangeSetDefault(ssl_variant_stream, &filledInRange);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_nssc_nss_ok(srv, SECSuccess) == 0) {
+#else
   if (srv != SECSuccess) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -1367,7 +1424,12 @@ static nsresult AttemptToRenamePKCS11ModuleDB(const nsACString& profilePath) {
 // |profilePath| is encoded in UTF-8.
 static nsresult InitializeNSSWithFallbacks(const nsACString& profilePath,
                                            bool nocertdb, bool safeMode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_nssc_nocertdb_mode(nocertdb ? 1u : 0u,
+                                profilePath.IsEmpty() ? 1u : 0u) != 0) {
+#else
   if (nocertdb || profilePath.IsEmpty()) {
+#endif
     MOZ_LOG(gPIPNSSLog, LogLevel::Debug,
             ("nocertdb mode or empty profile path -> NSS_NoDB_Init"));
     SECStatus srv = NSS_NoDB_Init(nullptr);
@@ -1416,10 +1478,16 @@ static nsresult InitializeNSSWithFallbacks(const nsACString& profilePath,
   // That failed as well. Maybe we're trying to load a PKCS#11 module DB that is
   // in FIPS mode, but we don't support FIPS? Test load NSS without PKCS#11
   // modules. If that succeeds, that's probably what's going on.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_nssc_fips_retry_err(safeMode ? 1u : 0u, savedPRErrorCode1,
+                                 savedPRErrorCode2, SEC_ERROR_LEGACY_DATABASE,
+                                 SEC_ERROR_PKCS11_DEVICE_ERROR) != 0) {
+#else
   if (!safeMode && (savedPRErrorCode1 == SEC_ERROR_LEGACY_DATABASE ||
                     savedPRErrorCode2 == SEC_ERROR_LEGACY_DATABASE ||
                     savedPRErrorCode1 == SEC_ERROR_PKCS11_DEVICE_ERROR ||
                     savedPRErrorCode2 == SEC_ERROR_PKCS11_DEVICE_ERROR)) {
+#endif
     MOZ_LOG(gPIPNSSLog, LogLevel::Debug, ("attempting no-module db init"));
     // It would make sense to initialize NSS in read-only mode here since this
     // is just a test to see if the PKCS#11 module DB being in FIPS mode is the

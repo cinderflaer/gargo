@@ -1021,7 +1021,13 @@ class TruncateSeekSetEOFEvent : public Runnable {
     GUARD_ASYNC_WRITE();
     nsresult rv;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_cfio_trunc_unavailable(
+            mHandle->IsClosed() ? 1u : 0u,
+            (mCallback && mCallback->IsKilled()) ? 1u : 0u) != 0) {
+#else
     if (mHandle->IsClosed() || (mCallback && mCallback->IsKilled())) {
+#endif
       rv = NS_ERROR_NOT_INITIALIZED;
     } else {
       rv = CacheFileIOManager::gInstance->TruncateSeekSetEOFInternal(
@@ -1059,7 +1065,11 @@ class RenameFileEvent : public Runnable {
     GUARD_ASYNC_WRITE();
     nsresult rv;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_cfio_rename_is_closed(mHandle->IsClosed() ? 1u : 0u) != 0) {
+#else
     if (mHandle->IsClosed()) {
+#endif
       rv = NS_ERROR_NOT_INITIALIZED;
     } else {
       rv = CacheFileIOManager::gInstance->RenameFileInternal(mHandle, mNewName);
@@ -1094,7 +1104,12 @@ class InitIndexEntryEvent : public Runnable {
 
  public:
   NS_IMETHOD Run() override {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_cfio_handle_skip_index(mHandle->IsClosed() ? 1u : 0u,
+                                      mHandle->IsDoomed() ? 1u : 0u) != 0) {
+#else
     if (mHandle->IsClosed() || mHandle->IsDoomed()) {
+#endif
       return NS_OK;
     }
 
@@ -1137,7 +1152,11 @@ class UpdateIndexEntryEvent : public Runnable {
         mLastFetched(0),
         mFetchCount(0),
         mContentType(nsICacheEntry::CONTENT_TYPE_UNKNOWN) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_cfio_update_has_field(aFrecency ? 1u : 0u) != 0) {
+#else
     if (aFrecency) {
+#endif
       mHasFrecency = true;
       mFrecency = *aFrecency;
     }
@@ -1210,6 +1229,18 @@ class MetadataWriteScheduleEvent : public Runnable {
   virtual ~MetadataWriteScheduleEvent() = default;
 
   NS_IMETHOD Run() override {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t sm = fb_net_cfio_md_sched_mode(
+        static_cast<uint32_t>(mMode), static_cast<uint32_t>(SCHEDULE),
+        static_cast<uint32_t>(UNSCHEDULE), static_cast<uint32_t>(SHUTDOWN));
+    if (sm == 1u) {
+      mIOMan->ScheduleMetadataWriteInternal(mFile);
+    } else if (sm == 2u) {
+      mIOMan->UnscheduleMetadataWriteInternal(mFile);
+    } else if (sm == 3u) {
+      mIOMan->ShutdownMetadataWriteSchedulingInternal();
+    }
+#else
     switch (mMode) {
       case SCHEDULE:
         mIOMan->ScheduleMetadataWriteInternal(mFile);
@@ -1221,6 +1252,7 @@ class MetadataWriteScheduleEvent : public Runnable {
         mIOMan->ShutdownMetadataWriteSchedulingInternal();
         break;
     }
+#endif
     return NS_OK;
   }
 };
@@ -1253,7 +1285,11 @@ nsresult CacheFileIOManager::Init() {
 
   MOZ_ASSERT(NS_IsMainThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cfio_init_has_inst(gInstance ? 1u : 0u) != 0) {
+#else
   if (gInstance) {
+#endif
     return NS_ERROR_ALREADY_INITIALIZED;
   }
 
@@ -1295,7 +1331,11 @@ nsresult CacheFileIOManager::Shutdown() {
 
   MOZ_ASSERT(NS_IsMainThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cfio_shutdown_has_inst(gInstance ? 1u : 0u) == 0) {
+#else
   if (!gInstance) {
+#endif
     return NS_ERROR_NOT_INITIALIZED;
   }
 
@@ -1379,13 +1419,21 @@ void CacheFileIOManager::ShutdownInternal() {
     // Past the shutdown I/O lag the index is no longer written to disk, so
     // this bookkeeping would be thrown away. The next startup rescans the
     // entries directory and drops the stale entries anyway.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_cfio_shutdown_remove_entry(
+            h->IsSpecialFile() ? 1u : 0u, h->mIsDoomed ? 1u : 0u,
+            h->mFileExists ? 1u : 0u,
+            CacheObserver::IsPastShutdownIOLag() ? 1u : 0u) != 0) {
+      CacheIndex::RemoveEntry(h->Hash(), h->Key());
+    }
+    if (fb_net_cfio_handle_is_special(h->IsSpecialFile() ? 1u : 0u) != 0) {
+#else
     if (!h->IsSpecialFile() && !h->mIsDoomed && !h->mFileExists &&
         !CacheObserver::IsPastShutdownIOLag()) {
       CacheIndex::RemoveEntry(h->Hash(), h->Key());
     }
-
-    // Remove the handle from mHandles/mSpecialHandles
     if (h->IsSpecialFile()) {
+#endif
       mSpecialHandles.RemoveElement(h);
     } else {
       mHandles.RemoveHandle(h);
@@ -1520,18 +1568,21 @@ nsresult CacheFileIOManager::OnDelayedStartupFinished() {
   // If we don't clear the cache at shutdown, or we don't use a
   // background task then there's no need to dispatch a cleanup task
   // at startup
-  if (!CacheObserver::ClearCacheOnShutdown()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cfio_delayed_startup_skip(
+          CacheObserver::ClearCacheOnShutdown() ? 1u : 0u,
+          StaticPrefs::network_cache_shutdown_purge_in_background_task() ? 1u
+                                                                       : 0u,
+          inBackgroundTask() ? 1u : 0u) != 0) {
     return NS_OK;
   }
-  if (!StaticPrefs::network_cache_shutdown_purge_in_background_task()) {
+#else
+  if (!CacheObserver::ClearCacheOnShutdown() ||
+      !StaticPrefs::network_cache_shutdown_purge_in_background_task() ||
+      inBackgroundTask()) {
     return NS_OK;
   }
-
-  // If this is a background task already, there's no need to
-  // dispatch another one.
-  if (inBackgroundTask()) {
-    return NS_OK;
-  }
+#endif
 
   RefPtr<CacheFileIOManager> ioMan = GetInstance();
   nsCOMPtr<nsIEventTarget> target = IOTarget();

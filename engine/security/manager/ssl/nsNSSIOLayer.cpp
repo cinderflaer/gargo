@@ -469,8 +469,16 @@ bool retryDueToTLSIntolerance(PRErrorCode err, NSSSocketControl* socketInfo) {
   // be used to conclude server is TLS intolerant.
   // Note this only happens during the initial SSL handshake.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_ssl2_retry_grease(
+          StaticPrefs::security_tls_ech_disable_grease_on_fallback() ? 1u : 0u,
+          (socketInfo->GetEchExtensionStatus() == EchExtensionStatus::kGREASE)
+              ? 1u
+              : 0u) != 0) {
+#else
   if (StaticPrefs::security_tls_ech_disable_grease_on_fallback() &&
       socketInfo->GetEchExtensionStatus() == EchExtensionStatus::kGREASE) {
+#endif
     // Don't record any intolerances if we used ECH GREASE but force a retry.
     return true;
   }
@@ -485,8 +493,14 @@ bool retryDueToTLSIntolerance(PRErrorCode err, NSSSocketControl* socketInfo) {
 
   // NSS will return SSL_ERROR_RX_MALFORMED_SERVER_HELLO if anti-downgrade
   // detected the downgrade.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_ssl2_intolerance_is_inappropriate(
+          err, SSL_ERROR_INAPPROPRIATE_FALLBACK_ALERT,
+          SSL_ERROR_RX_MALFORMED_SERVER_HELLO) != 0) {
+#else
   if (err == SSL_ERROR_INAPPROPRIATE_FALLBACK_ALERT ||
       err == SSL_ERROR_RX_MALFORMED_SERVER_HELLO) {
+#endif
     // This is a clear signal that we've fallen back too many versions.  Treat
     // this as a hard failure, but forget any intolerance so that later attempts
     // don't use this version (i.e., range.max) and trigger the error again.
@@ -508,8 +522,14 @@ bool retryDueToTLSIntolerance(PRErrorCode err, NSSSocketControl* socketInfo) {
 
   // Don't allow STARTTLS connections to fall back on connection resets or
   // EOF.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_ssl2_starttls_skip_fallback(
+          err, PR_CONNECT_RESET_ERROR, PR_END_OF_FILE_ERROR,
+          socketInfo->GetForSTARTTLS() ? 1u : 0u) != 0) {
+#else
   if ((err == PR_CONNECT_RESET_ERROR || err == PR_END_OF_FILE_ERROR) &&
       socketInfo->GetForSTARTTLS()) {
+#endif
     return false;
   }
 
@@ -638,11 +658,17 @@ static void reportHandshakeResult(int32_t bytesTransferred, bool wasReading,
     // and so TransportSecurityInfo should be populated. However, this isn't
     // happening in all cases, see Bug 1789458.
     if (success) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      uint8_t TLSPrivacyResult = static_cast<uint8_t>(fb_sec_ssl2_privacy_bits(
+          usedTLS13 ? 1u : 0u, madeOCSPRequest ? 1u : 0u,
+          usedPrivateDNS ? 1u : 0u, usedECH ? 1u : 0u));
+#else
       uint8_t TLSPrivacyResult = 0;
       TLSPrivacyResult |= usedTLS13 << 0;
       TLSPrivacyResult |= !madeOCSPRequest << 1;
       TLSPrivacyResult |= usedPrivateDNS << 2;
       TLSPrivacyResult |= usedECH << 3;
+#endif
 
       glean::tls_handshake::privacy
           .EnumGet(
@@ -662,7 +688,12 @@ int32_t checkHandshake(int32_t bytesTransferred, bool wasReading,
   const PRErrorCode originalError = PR_GetError();
 
   // If the connection would block, return early.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_ssl2_check_hs_is_would_block(bytesTransferred, originalError,
+                                          PR_WOULD_BLOCK_ERROR) != 0) {
+#else
   if (bytesTransferred < 0 && originalError == PR_WOULD_BLOCK_ERROR) {
+#endif
     PR_SetError(PR_WOULD_BLOCK_ERROR, 0);
     return bytesTransferred;
   }
@@ -706,11 +737,16 @@ int32_t checkHandshake(int32_t bytesTransferred, bool wasReading,
   PRErrorCode errorToUse = originalError;
   // Turn zero-length reads into errors and handle zero-length write errors.
   if (bytesTransferred == 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    errorToUse = fb_sec_ssl2_check_hs_zero_err(
+        wasReading ? 1u : 0u, PR_END_OF_FILE_ERROR, SEC_ERROR_LIBRARY_FAILURE);
+#else
     if (wasReading) {
       errorToUse = PR_END_OF_FILE_ERROR;
     } else {
       errorToUse = SEC_ERROR_LIBRARY_FAILURE;
     }
+#endif
     bytesTransferred = -1;
   }
   bool wantRetry = retryDueToTLSIntolerance(errorToUse, socketInfo);
@@ -833,7 +869,11 @@ static int32_t PSMRecv(PRFileDesc* fd, void* buf, int32_t amount, int flags,
   NSSSocketControl* socketInfo = getSocketInfoIfRunning(fd, reading);
   if (!socketInfo) return -1;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_ssl2_recv_flags_valid(flags, PR_MSG_PEEK) == 0) {
+#else
   if (flags != PR_MSG_PEEK && flags != 0) {
+#endif
     PR_SetError(PR_INVALID_ARGUMENT_ERROR, 0);
     return -1;
   }
@@ -858,7 +898,11 @@ static int32_t PSMSend(PRFileDesc* fd, const void* buf, int32_t amount,
     return -1;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_ssl2_send_flags_valid(flags) == 0) {
+#else
   if (flags != 0) {
+#endif
     PR_SetError(PR_INVALID_ARGUMENT_ERROR, 0);
     return -1;
   }
@@ -906,20 +950,24 @@ static int32_t PSMSend(PRFileDesc* fd, const void* buf, int32_t amount,
   // It's in a private header, though, filed bug 1394822 to expose it.
   static const int32_t kShortWrite16k = 16383;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_ssl2_is_short_write(socketInfo->IsHandshakeCompleted() ? 1u : 0u,
+                                 amount, bytesWritten) != 0) {
+    socketInfo->SetShortWritePending(buf, bytesWritten + 1);
+    bytesWritten = -1;
+    PR_SetError(PR_WOULD_BLOCK_ERROR, 0);
+  } else if (fb_sec_ssl2_short_write_flushed(
+                 socketInfo->IsShortWritePending() ? 1u : 0u,
+                 bytesWritten) != 0) {
+#else
   if (socketInfo->IsHandshakeCompleted() &&
       ((amount > 1 && bytesWritten == (amount - 1)) ||
        (amount > kShortWrite16k && bytesWritten == kShortWrite16k))) {
-    // This indicates a "short write", so block to force a retry.
     socketInfo->SetShortWritePending(buf, bytesWritten + 1);
-
-    MOZ_LOG(
-        gPIPNSSLog, LogLevel::Verbose,
-        ("[%p] indicated SSL short write for %d bytes (written just %d bytes)",
-         fd, amount, bytesWritten));
-
     bytesWritten = -1;
     PR_SetError(PR_WOULD_BLOCK_ERROR, 0);
   } else if (socketInfo->IsShortWritePending() && bytesWritten == 1) {
+#endif
     // We have now flushed all pending data in the SSL socket after the
     // indicated short write. Tell the upper layer it has sent all the data
     // from that write now.
