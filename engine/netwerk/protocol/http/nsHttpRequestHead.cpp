@@ -8,6 +8,9 @@
 #include "HttpLog.h"
 #include "mozilla/net/Dictionary.h"
 #include "nsIHttpHeaderVisitor.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 //-----------------------------------------------------------------------------
 // nsHttpRequestHead
@@ -310,6 +313,44 @@ void nsHttpRequestHead::SetMethod(const nsACString& method) {
 // static
 void nsHttpRequestHead::ParseMethod(const nsCString& aRawMethod,
                                     ParsedMethodType& aParsedMethod) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbM = fb_http_parse_method(
+        reinterpret_cast<const uint8_t*>(aRawMethod.BeginReading()),
+        static_cast<uint64_t>(aRawMethod.Length()));
+    if (fbM >= 0) {
+      switch (fbM) {
+        case 1:
+          aParsedMethod = kMethod_Get;
+          return;
+        case 2:
+          aParsedMethod = kMethod_Post;
+          return;
+        case 3:
+          aParsedMethod = kMethod_Patch;
+          return;
+        case 4:
+          aParsedMethod = kMethod_Options;
+          return;
+        case 5:
+          aParsedMethod = kMethod_Connect;
+          return;
+        case 6:
+          aParsedMethod = kMethod_Head;
+          return;
+        case 7:
+          aParsedMethod = kMethod_Put;
+          return;
+        case 8:
+          aParsedMethod = kMethod_Trace;
+          return;
+        default:
+          aParsedMethod = kMethod_Custom;
+          return;
+      }
+    }
+  }
+#endif
   aParsedMethod = kMethod_Custom;
   if (!strcmp(aRawMethod.get(), "GET")) {
     aParsedMethod = kMethod_Get;

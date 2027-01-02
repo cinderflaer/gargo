@@ -28,6 +28,9 @@
 #include "PLDHashTable.h"
 #include "ReferrerInfo.h"
 #include "ScopedNSSTypes.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "ThirdPartyUtil.h"
 #include "Units.h"
 #include "chrome/common/ipc_message.h"
@@ -9775,6 +9778,16 @@ bool nsContentUtils::IsForbiddenRequestHeader(const nsACString& aHeader,
 
 // static
 bool nsContentUtils::IsForbiddenSystemRequestHeader(const nsACString& aHeader) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_http_is_forbidden_system_req_header(
+        reinterpret_cast<const uint8_t*>(aHeader.BeginReading()),
+        static_cast<uint64_t>(aHeader.Length()));
+    if (fbRc >= 0) {
+      return fbRc == 1;
+    }
+  }
+#endif
   static const char* kInvalidHeaders[] = {"accept-charset",
                                           "accept-encoding",
                                           "access-control-request-headers",
@@ -9819,6 +9832,16 @@ bool nsContentUtils::IsOverrideMethodHeader(const nsACString& headerName) {
 
 // static
 bool nsContentUtils::ContainsForbiddenMethod(const nsACString& headerValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_http_contains_forbidden_method(
+        reinterpret_cast<const uint8_t*>(headerValue.BeginReading()),
+        static_cast<uint64_t>(headerValue.Length()));
+    if (fbRc >= 0) {
+      return fbRc == 1;
+    }
+  }
+#endif
   bool hasInsecureMethod = false;
   nsCCharSeparatedTokenizer tokenizer(headerValue, ',');
 

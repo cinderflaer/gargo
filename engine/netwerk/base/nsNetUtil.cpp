@@ -2719,6 +2719,17 @@ bool NS_GetForceLoadAtTopFromHeader(const nsACString& aHeader) {
  * @param aDispToken the disposition token from the content-disposition header
  */
 uint32_t NS_GetContentDispositionFromToken(const nsAString& aDispToken) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_http_disposition_token_is_inline_u16(
+        reinterpret_cast<const uint16_t*>(aDispToken.BeginReading()),
+        static_cast<uint64_t>(aDispToken.Length()));
+    if (fbRc >= 0) {
+      return fbRc == 1 ? nsIChannel::DISPOSITION_INLINE
+                       : nsIChannel::DISPOSITION_ATTACHMENT;
+    }
+  }
+#endif
   // RFC 2183, section 2.8 says that an unknown disposition
   // value should be treated as "attachment"
   // If all of these tests eval to false, then we have a content-disposition of

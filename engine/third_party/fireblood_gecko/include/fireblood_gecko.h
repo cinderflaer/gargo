@@ -2188,6 +2188,30 @@ int32_t fb_http_chunk_line_valid(
     uint64_t src_len,
     uint8_t strict);
 
+int32_t fb_http_parse_method(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_http_is_no_cors_safelisted_header(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_http_is_revalidation_header(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_http_is_forbidden_system_req_header(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_http_contains_forbidden_method(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_http_disposition_token_is_inline_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
 int32_t fb_srtp_parse_rtp_header(
     const uint8_t *src_ptr,
     uint64_t src_len,

@@ -13,6 +13,9 @@
 #include "nsIHttpHeaderVisitor.h"
 #include "nsNetUtil.h"
 #include "nsReadableUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -319,6 +322,16 @@ InternalHeaders::~InternalHeaders() = default;
 // static
 bool InternalHeaders::IsNoCorsSafelistedRequestHeaderName(
     const nsCString& aName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_http_is_no_cors_safelisted_header(
+        reinterpret_cast<const uint8_t*>(aName.BeginReading()),
+        static_cast<uint64_t>(aName.Length()));
+    if (fbRc >= 0) {
+      return fbRc == 1;
+    }
+  }
+#endif
   return aName.EqualsIgnoreCase("accept") ||
          aName.EqualsIgnoreCase("accept-language") ||
          aName.EqualsIgnoreCase("content-language") ||
@@ -333,6 +346,16 @@ bool InternalHeaders::IsPrivilegedNoCorsRequestHeaderName(
 
 // static
 bool InternalHeaders::IsRevalidationHeader(const nsCString& aName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_http_is_revalidation_header(
+        reinterpret_cast<const uint8_t*>(aName.BeginReading()),
+        static_cast<uint64_t>(aName.Length()));
+    if (fbRc >= 0) {
+      return fbRc == 1;
+    }
+  }
+#endif
   return aName.EqualsIgnoreCase("if-modified-since") ||
          aName.EqualsIgnoreCase("if-none-match") ||
          aName.EqualsIgnoreCase("if-unmodified-since") ||
