@@ -16,6 +16,9 @@
 #include "mozilla/dom/HTMLLabelElement.h"
 #include "mozilla/dom/TreeOrderedArrayInlines.h"
 #include "nsAccUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::a11y;
@@ -50,12 +53,24 @@ LocalAccessible* AccIterator::Next() {
     }
 
     uint32_t result = mFilterFunc(child);
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint8_t act = fb_widget_a11y_iter_filter_action(
+        result, filters::eMatch, filters::eSkipSubtree);
+    if (act == 1) {
+      return child;
+    }
+    if (act == 2) {
+      IteratorState* childState = new IteratorState(child, mState);
+      mState = childState;
+    }
+#else
     if (result & filters::eMatch) return child;
 
     if (!(result & filters::eSkipSubtree)) {
       IteratorState* childState = new IteratorState(child, mState);
       mState = childState;
     }
+#endif
   }
 
   return nullptr;
@@ -86,14 +101,27 @@ RelatedAccIterator::RelatedAccIterator(DocAccessible* aDocument,
 
 DocAccessible::AttrRelProviders* RelatedAccIterator::GetIdRelProvidersFor(
     nsIContent* aContent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_a11y_reliter_can_walk_id(aContent->IsElement() ? 1 : 0,
+                                          aContent->HasID() ? 1 : 0)) {
+    return nullptr;
+  }
+#else
   if (!aContent->IsElement() || !aContent->HasID()) {
     return nullptr;
   }
+#endif
   return mDocument->GetRelProviders(aContent->AsElement(), aContent->GetID());
 }
 
 LocalAccessible* RelatedAccIterator::Next() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_a11y_reliter_has_providers(
+          mProviders ? 1 : 0, static_cast<uint64_t>(mIndex),
+          mProviders ? static_cast<uint64_t>(mProviders->Length()) : 0)) {
+#else
   if (!mProviders || mIndex == mProviders->Length()) {
+#endif
     mIndex = 0;
     mProviders = nullptr;
     if (!mIsWalkingDependentElements) {

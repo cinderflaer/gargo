@@ -13,6 +13,9 @@
 #include "nsIDUtils.h"
 #include "nsXULAppAPI.h"
 #include "nsIFile.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #if defined(XP_LINUX) && defined(MOZ_CRASHREPORTER)
 #  include "mozilla/toolkit/crashreporter/DirectAuxvDumpInfo.h"
@@ -113,7 +116,12 @@ void CrashReporterHost::FinalizeCrashReport() {
 }
 
 void CrashReporterHost::DeleteCrashReport() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_ipc_crash_can_delete(mFinalized ? 1 : 0,
+                                     HasMinidump() ? 1 : 0)) {
+#else
   if (mFinalized && HasMinidump()) {
+#endif
     CrashReporter::DeleteMinidumpFilesForID(mDumpID, Some(u"browser"_ns));
   }
 }
@@ -191,6 +199,15 @@ void CrashReporterHost::NotifyCrashService(GeckoProcessType aProcessType,
 
   int32_t processType;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_ipc_crash_proc_valid(
+          aProcessType == GeckoProcessType_IPDLUnitTest ? 1 : 0,
+          aProcessType == GeckoProcessType_Default ? 1 : 0)) {
+    NS_ERROR("unknown process type");
+    return;
+  }
+  processType = (int)aProcessType;
+#else
   switch (aProcessType) {
     case GeckoProcessType_IPDLUnitTest:
     case GeckoProcessType_Default:
@@ -200,6 +217,7 @@ void CrashReporterHost::NotifyCrashService(GeckoProcessType aProcessType,
       processType = (int)aProcessType;
       break;
   }
+#endif
 
   RefPtr<dom::Promise> promise;
   crashService->AddCrash(processType, aCrashType, aChildDumpID,

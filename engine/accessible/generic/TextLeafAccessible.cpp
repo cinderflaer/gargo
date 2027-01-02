@@ -6,6 +6,9 @@
 
 #include "mozilla/a11y/Role.h"
 #include "nsCoreUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::a11y;
 
@@ -25,10 +28,18 @@ TextLeafAccessible::~TextLeafAccessible() = default;
 
 role TextLeafAccessible::NativeRole() const {
   nsIFrame* frame = GetFrame();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_a11y_textleaf_is_static(
+          (frame && frame->IsGeneratedContentFrame()) ? 1 : 0,
+          nsCoreUtils::IsPseudoElement(GetContent()) ? 1 : 0)) {
+    return roles::STATICTEXT;
+  }
+#else
   if ((frame && frame->IsGeneratedContentFrame()) ||
       nsCoreUtils::IsPseudoElement(GetContent())) {
     return roles::STATICTEXT;
   }
+#endif
 
   return roles::TEXT_LEAF;
 }

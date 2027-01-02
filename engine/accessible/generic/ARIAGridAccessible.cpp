@@ -15,6 +15,9 @@
 #include "nsAccUtils.h"
 #include "nsAccessibilityService.h"
 #include "nsGkAtoms.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::a11y;
@@ -43,6 +46,22 @@ void ARIAGridCellAccessible::ApplyARIAState(uint64_t* aState) const {
 
   // Check aria-selected="true" on the row.
   LocalAccessible* row = LocalParent();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isRowRole = row && row->Role() == roles::ROW;
+  nsIContent* rowContent = isRowRole ? row->GetContent() : nullptr;
+  const bool hasToken =
+      rowContent &&
+      nsAccUtils::HasDefinedARIAToken(rowContent, nsGkAtoms::aria_selected);
+  const bool isFalse =
+      hasToken &&
+      nsAccUtils::ARIAAttrValueIs(rowContent->AsElement(),
+                                  nsGkAtoms::aria_selected, nsGkAtoms::_false,
+                                  eCaseMatters);
+  if (fb_widget_a11y_gridcell_row_selected(row ? 1 : 0, isRowRole ? 1 : 0,
+                                           hasToken ? 1 : 0, isFalse ? 1 : 0)) {
+    *aState |= states::SELECTABLE | states::SELECTED;
+  }
+#else
   if (!row || row->Role() != roles::ROW) return;
 
   nsIContent* rowContent = row->GetContent();
@@ -52,6 +71,7 @@ void ARIAGridCellAccessible::ApplyARIAState(uint64_t* aState) const {
                                    eCaseMatters)) {
     *aState |= states::SELECTABLE | states::SELECTED;
   }
+#endif
 }
 
 already_AddRefed<AccAttributes> ARIAGridCellAccessible::NativeAttributes() {
@@ -67,9 +87,15 @@ already_AddRefed<AccAttributes> ARIAGridCellAccessible::NativeAttributes() {
       const uint32_t row = cell->RowIdx();
       const uint32_t col = cell->ColIdx();
       const int32_t cellIdx = table->CellIndexAt(row, col);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_a11y_gridcell_set_idx(0, cellIdx)) {
+        attributes->SetAttribute(nsGkAtoms::tableCellIndex, cellIdx);
+      }
+#else
       if (cellIdx != -1) {
         attributes->SetAttribute(nsGkAtoms::tableCellIndex, cellIdx);
       }
+#endif
     }
   }
 

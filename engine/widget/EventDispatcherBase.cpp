@@ -8,6 +8,9 @@
 #include "mozilla/ProfilerMarkers.h"
 #include "mozilla/dom/ScriptSettings.h"
 #include "nsJSUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::widget {
 
@@ -97,7 +100,11 @@ EventDispatcherBase::Dispatch(JS::Handle<JS::Value> aEvent,
   // If a finalizer is provided, use FinalizingCallbackDelegate to wrap the
   // type.
   nsCOMPtr<nsIGeckoViewEventCallback> callback =
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_widget_evdisp_wrap_cb(aCallback ? 1 : 0, aFinalizer ? 1 : 0)
+#else
       (aCallback && aFinalizer)
+#endif
           ? new FinalizingCallbackDelegate(aCallback, aFinalizer)
           : aCallback;
 
@@ -233,7 +240,12 @@ bool EventDispatcherBase::HasGeckoListener(const nsAString& aEvent) {
   mLock.NoteLockHeld();
 
   ListenersList* list = mListenersMap.Get(aEvent);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_evdisp_has_listeners(list ? 1 : 0,
+                                        (list && list->IsEmpty()) ? 1 : 0) != 0;
+#else
   return list && !list->IsEmpty();
+#endif
 }
 
 nsresult EventDispatcherBase::DispatchToGecko(
@@ -243,7 +255,12 @@ nsresult EventDispatcherBase::DispatchToGecko(
 
   // If there are no Gecko listeners for this event, abort early.
   ListenersList* list = mListenersMap.Get(aEvent);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_evdisp_has_listeners(list ? 1 : 0,
+                                      (list && list->IsEmpty()) ? 1 : 0)) {
+#else
   if (!list || list->IsEmpty()) {
+#endif
     return NS_OK;
   }
 

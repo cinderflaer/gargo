@@ -16119,6 +16119,125 @@ uint8_t fb_widget_clip_should_analyze(
     uint8_t has_window_ctx,
     uint8_t pref_enabled);
 
+/* Wave 27: DimensionRequest, Clipboard, EventDispatcher, GfxDriverInfo,
+   BigBuffer, CrashReporterHost, DocManager, AccIterator,
+   FormControl/ARIAGrid/TextLeaf & EditorUtils */
+uint8_t fb_widget_dimreq_needs_axis(
+    uint8_t has_a,
+    uint8_t has_b);
+
+uint8_t fb_widget_dimreq_should_supplement(
+    uint8_t needs_pos,
+    uint8_t needs_size);
+
+uint8_t fb_widget_dimreq_apply_mode(
+    uint8_t have_pos,
+    uint8_t have_size);
+
+uint8_t fb_widget_cliphelp_type_ok(
+    uint8_t is_sel,
+    uint8_t sel_ok,
+    uint8_t is_find,
+    uint8_t find_ok);
+
+uint8_t fb_widget_clipca_win_valid(
+    uint8_t has_win,
+    uint8_t discarded,
+    uint64_t req_child_id,
+    uint64_t win_child_id);
+
+uint8_t fb_widget_evdisp_wrap_cb(
+    uint8_t has_cb,
+    uint8_t has_fin);
+
+uint8_t fb_widget_evdisp_has_listeners(
+    uint8_t has_list,
+    uint8_t is_empty);
+
+uint8_t fb_widget_gfxdrv_in_range(
+    int32_t dev_id,
+    int32_t begin,
+    int32_t end);
+
+uint8_t fb_widget_ipc_bigbuf_use_shmem(
+    uint64_t size,
+    uint64_t threshold);
+
+uint8_t fb_widget_ipc_bigbuf_size_ok(
+    uint64_t size,
+    uint64_t mapped_size);
+
+uint8_t fb_widget_ipc_bigbuf_map_ok(
+    uint8_t has_mapping,
+    uint64_t mapped_size,
+    uint64_t expected_size);
+
+uint8_t fb_widget_ipc_crash_can_delete(
+    uint8_t finalized,
+    uint8_t has_minidump);
+
+uint8_t fb_widget_ipc_crash_proc_valid(
+    uint8_t is_ipdl_test,
+    uint8_t is_default);
+
+uint8_t fb_widget_a11y_docmgr_print_action(
+    uint8_t pref_on,
+    uint8_t has_svc,
+    uint8_t has_existing);
+
+uint8_t fb_widget_a11y_docmgr_xpc_shutdown(
+    uint8_t has_cached,
+    uint64_t remaining);
+
+uint8_t fb_widget_a11y_iter_filter_action(
+    uint32_t filter_res,
+    uint32_t match_bit,
+    uint32_t skip_bit);
+
+uint8_t fb_widget_a11y_reliter_has_providers(
+    uint8_t has_ptr,
+    uint64_t idx,
+    uint64_t len);
+
+uint8_t fb_widget_a11y_reliter_can_walk_id(
+    uint8_t is_element,
+    uint8_t has_id);
+
+uint8_t fb_widget_a11y_checkbox_action(
+    uint64_t state,
+    uint64_t checked_bit,
+    uint64_t mixed_bit);
+
+uint64_t fb_widget_a11y_checkbox_state(
+    uint64_t base_state,
+    uint64_t checkable_bit,
+    uint8_t is_indet,
+    uint64_t mixed_bit,
+    uint8_t is_checked,
+    uint64_t checked_bit);
+
+uint8_t fb_widget_a11y_gridcell_row_selected(
+    uint8_t has_row,
+    uint8_t is_row_role,
+    uint8_t has_token,
+    uint8_t is_false);
+
+uint8_t fb_widget_a11y_gridcell_set_idx(
+    uint8_t ipc_active,
+    int32_t cell_idx);
+
+uint8_t fb_widget_a11y_textleaf_is_static(
+    uint8_t has_gen_frame,
+    uint8_t is_pseudo);
+
+uint8_t fb_widget_editor_utils_desc_step(
+    uint8_t same_node,
+    uint8_t same_parent);
+
+uint8_t fb_widget_editor_utils_has_ws_target(
+    uint8_t is_elem,
+    uint8_t has_parent_elem);
+
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(
     const uint8_t *host_ptr,

@@ -17,6 +17,9 @@
 #include "nsIClipboard.h"
 #include "nsITransferable.h"
 #include "nsReadableUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 NS_IMPL_ISUPPORTS(nsClipboardHelper, nsIClipboardHelper)
 
@@ -45,6 +48,23 @@ nsClipboardHelper::CopyStringToClipboard(
   NS_ENSURE_SUCCESS(rv, rv);
   NS_ENSURE_TRUE(clipboard, NS_ERROR_FAILURE);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isSel = nsIClipboard::kSelectionClipboard == aClipboardID;
+  const bool isFind = nsIClipboard::kFindClipboard == aClipboardID;
+  if (!fb_widget_cliphelp_type_ok(
+          isSel ? 1 : 0,
+          isSel && clipboard->IsClipboardTypeSupported(
+                       nsIClipboard::kSelectionClipboard)
+              ? 1
+              : 0,
+          isFind ? 1 : 0,
+          isFind && clipboard->IsClipboardTypeSupported(
+                        nsIClipboard::kFindClipboard)
+              ? 1
+              : 0)) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   // don't go any further if they're asking for the selection
   // clipboard on a platform which doesn't support it (i.e., unix)
   if (nsIClipboard::kSelectionClipboard == aClipboardID &&
@@ -58,6 +78,7 @@ nsClipboardHelper::CopyStringToClipboard(
       !clipboard->IsClipboardTypeSupported(nsIClipboard::kFindClipboard)) {
     return NS_ERROR_FAILURE;
   }
+#endif
 
   // create a transferable for putting data on the clipboard
   nsCOMPtr<nsITransferable> trans(

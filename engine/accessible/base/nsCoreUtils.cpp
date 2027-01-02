@@ -297,7 +297,7 @@ void nsCoreUtils::ConvertScrollTypeToPercents(uint32_t aScrollType,
 #ifdef MOZ_FIREBLOOD_GECKO
   uint8_t wy = 0, ny = 0, wx = 0, nx = 0;
   if (fb_widget_a11y_scroll_type_map(aScrollType, &wy, &ny, &wx, &nx)) {
-    auto mapWhere = [](uint8_t v) {
+    auto mapWhere = [](uint8_t v) -> WhereToScroll {
       switch (v) {
         case 0:
           return WhereToScroll::Start;
@@ -309,7 +309,7 @@ void nsCoreUtils::ConvertScrollTypeToPercents(uint32_t aScrollType,
           return WhereToScroll::Center;
       }
     };
-    auto mapWhen = [](uint8_t v) {
+    auto mapWhen = [](uint8_t v) -> WhenToScroll {
       return v == 0 ? WhenToScroll::Always : WhenToScroll::IfNotFullyVisible;
     };
     *aVertical = AxisScrollParams(mapWhere(wy), mapWhen(ny));

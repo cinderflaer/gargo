@@ -26,6 +26,9 @@
 #include "nsITransferable.h"          // for nsITransferable
 #include "nsStyleConsts.h"            // for StyleWhiteSpace
 #include "nsStyleStruct.h"            // for nsStyleText, etc
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -46,7 +49,12 @@ bool EditorUtils::IsDescendantOf(const nsINode& aNode, const nsINode& aParent,
   }
 
   for (const nsINode* node = &aNode; node; node = node->GetParentNode()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_editor_utils_desc_step(
+            0, node->GetParentNode() == &aParent ? 1 : 0) == 1) {
+#else
     if (node->GetParentNode() == &aParent) {
+#endif
       if (aOutPoint) {
         MOZ_ASSERT(node->IsContent());
         aOutPoint->Set(node->AsContent());
@@ -67,7 +75,12 @@ bool EditorUtils::IsDescendantOf(const nsINode& aNode, const nsINode& aParent,
   }
 
   for (const nsINode* node = &aNode; node; node = node->GetParentNode()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_editor_utils_desc_step(
+            0, node->GetParentNode() == &aParent ? 1 : 0) == 1) {
+#else
     if (node->GetParentNode() == &aParent) {
+#endif
       MOZ_ASSERT(node->IsContent());
       aOutPoint->Set(node->AsContent());
       return true;
@@ -80,7 +93,13 @@ bool EditorUtils::IsDescendantOf(const nsINode& aNode, const nsINode& aParent,
 // static
 Maybe<std::pair<StyleWhiteSpaceCollapse, StyleTextWrapMode>>
 EditorUtils::GetComputedWhiteSpaceStyles(const nsIContent& aContent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_editor_utils_has_ws_target(
+          aContent.IsElement() ? 1 : 0,
+          aContent.GetParentElement() ? 1 : 0)) {
+#else
   if (MOZ_UNLIKELY(!aContent.IsElement() && !aContent.GetParentElement())) {
+#endif
     return Nothing();
   }
   RefPtr<const ComputedStyle> elementStyle =

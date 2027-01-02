@@ -7,6 +7,9 @@
 #include "nsIGfxInfo.h"
 #include "nsTArray.h"
 #include "nsUnicharUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::widget;
 
@@ -99,7 +102,11 @@ nsresult GfxDeviceFamily::Contains(nsAString& aDeviceId) const {
   }
 
   for (const auto& range : mRanges) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_gfxdrv_in_range(deviceId, range.mBegin, range.mEnd)) {
+#else
     if (deviceId >= range.mBegin && deviceId <= range.mEnd) {
+#endif
       return NS_OK;
     }
   }

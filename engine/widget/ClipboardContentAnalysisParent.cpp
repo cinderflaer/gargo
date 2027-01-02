@@ -16,6 +16,9 @@
 #include "nsID.h"
 #include "nsITransferable.h"
 #include "nsQueryObject.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace {
@@ -45,6 +48,14 @@ static RefPtr<ClipboardResultPromise> GetClipboardImpl(
   // active) There may be some cases when a window is closing, etc.,
   // in which case returning no clipboard content should not be a
   // problem.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_clipca_win_valid(
+          window ? 1 : 0, (window && window->IsDiscarded()) ? 1 : 0,
+          static_cast<uint64_t>(aRequestingContentParent->ChildID()),
+          window ? static_cast<uint64_t>(window->ContentParentId()) : 0)) {
+    return ClipboardResultPromise::CreateAndReject(NS_ERROR_FAILURE, __func__);
+  }
+#else
   if (!window) {
     return ClipboardResultPromise::CreateAndReject(NS_ERROR_FAILURE, __func__);
   }
@@ -61,6 +72,7 @@ static RefPtr<ClipboardResultPromise> GetClipboardImpl(
     NS_WARNING("incorrect content process passing window to GetClipboard");
     return ClipboardResultPromise::CreateAndReject(NS_ERROR_FAILURE, __func__);
   }
+#endif
 
   // Retrieve clipboard
   RefPtr<nsBaseClipboard> baseClipboard = GetBaseClipboard();
@@ -158,6 +170,14 @@ static RefPtr<ClipboardResultPromise> GetClipboardDataIfSmallerThanImpl(
 
   RefPtr<dom::WindowGlobalParent> window =
       dom::WindowGlobalParent::GetByInnerWindowId(aRequestingWindowContextId);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_clipca_win_valid(
+          window ? 1 : 0, (window && window->IsDiscarded()) ? 1 : 0,
+          static_cast<uint64_t>(aRequestingContentParent->ChildID()),
+          window ? static_cast<uint64_t>(window->ContentParentId()) : 0)) {
+    return ClipboardResultPromise::CreateAndReject(NS_ERROR_FAILURE, __func__);
+  }
+#else
   if (!window) {
     return ClipboardResultPromise::CreateAndReject(NS_ERROR_FAILURE, __func__);
   }
@@ -174,6 +194,7 @@ static RefPtr<ClipboardResultPromise> GetClipboardDataIfSmallerThanImpl(
         "GetClipboardIfSmallerThan");
     return ClipboardResultPromise::CreateAndReject(NS_ERROR_FAILURE, __func__);
   }
+#endif
 
   nsCOMPtr<nsIClipboard> clipboard =
       do_GetService("@mozilla.org/widget/clipboard;1");

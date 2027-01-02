@@ -6,6 +6,9 @@
 
 #include "chrome/common/ipc_message_utils.h"
 #include "nsDebug.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::ipc {
 
@@ -13,8 +16,14 @@ BigBuffer::BigBuffer(Adopt, SharedMemoryMappingWithHandle&& aSharedMemory,
                      size_t aSize)
     : mSize(aSize), mData(AsVariant(std::move(aSharedMemory))) {
   MOZ_RELEASE_ASSERT(mData.as<1>(), "shared memory must be valid");
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_RELEASE_ASSERT(fb_widget_ipc_bigbuf_size_ok(
+      static_cast<uint64_t>(mSize),
+      static_cast<uint64_t>(mData.as<1>().Size())));
+#else
   MOZ_RELEASE_ASSERT(mSize <= mData.as<1>().Size(),
                      "shared memory region isn't large enough");
+#endif
 }
 
 BigBuffer::BigBuffer(Adopt, uint8_t* aData, size_t aSize)
@@ -29,7 +38,12 @@ const uint8_t* BigBuffer::Data() const {
 }
 
 auto BigBuffer::TryAllocBuffer(size_t aSize) -> Maybe<Storage> {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_ipc_bigbuf_use_shmem(static_cast<uint64_t>(aSize),
+                                      static_cast<uint64_t>(kShmemThreshold))) {
+#else
   if (aSize <= kShmemThreshold) {
+#endif
     auto mem = UniqueFreePtr<uint8_t[]>{
         reinterpret_cast<uint8_t*>(malloc(aSize))};  // Fallible!
     if (!mem) return {};
@@ -86,7 +100,13 @@ bool IPC::ParamTraits<mozilla::ipc::BigBuffer>::Read(MessageReader* aReader,
       return false;
     }
     auto mapping = std::move(handle).MapWithHandle();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_widget_ipc_bigbuf_map_ok(
+            mapping ? 1 : 0, mapping ? static_cast<uint64_t>(mapping.Size()) : 0,
+            static_cast<uint64_t>(expected_size))) {
+#else
     if (!mapping || mapping.Size() != expected_size) {
+#endif
       aReader->FatalError("Failed to map data shmem");
       return false;
     }

@@ -31,6 +31,9 @@
 #include "nsIWebNavigation.h"
 #include "nsIWebProgress.h"
 #include "xpcAccessibleDocument.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #if defined(ANDROID)
 #  include "mozilla/Monitor.h"
@@ -145,7 +148,15 @@ void DocManager::RemoveFromRemoteXPCDocumentCache(DocAccessibleParent* aDoc) {
   }
   doc->Shutdown();
   sRemoteXPCDocumentCache->Remove(aDoc);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_a11y_docmgr_xpc_shutdown(
+          sRemoteXPCDocumentCache ? 1 : 0,
+          sRemoteXPCDocumentCache
+              ? static_cast<uint64_t>(sRemoteXPCDocumentCache->Count())
+              : 0)) {
+#else
   if (sRemoteXPCDocumentCache && sRemoteXPCDocumentCache->Count() == 0) {
+#endif
     MaybeShutdownAccService(nsAccessibilityService::eXPCOM, /* aAsync */ true);
   }
 }
@@ -198,6 +209,17 @@ bool DocManager::IsProcessingRefreshDriverNotification() const {
 
 /* static */
 void DocManager::NotifyOfPrintDocument(dom::Document* aDoc) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool prefOn = StaticPrefs::accessibility_tagged_pdf_output_enabled();
+  nsAccessibilityService* serv =
+      prefOn ? GetOrCreateAccService(nsAccessibilityService::ePdfOutput)
+             : nullptr;
+  const bool hasExisting = serv && GetExistingDocAccessible(aDoc) != nullptr;
+  if (!fb_widget_a11y_docmgr_print_action(prefOn ? 1 : 0, serv ? 1 : 0,
+                                          hasExisting ? 1 : 0)) {
+    return;
+  }
+#else
   if (!StaticPrefs::accessibility_tagged_pdf_output_enabled()) {
     return;
   }
@@ -215,6 +237,7 @@ void DocManager::NotifyOfPrintDocument(dom::Document* aDoc) {
     MOZ_ASSERT_UNREACHABLE("Print DocAccessible shouldn't already exist!");
     return;
   }
+#endif
   // Normally, we don't create DocAccessibles for static documents. Print
   // documents are static clones, so we force creation here.
   DocAccessible* topDocAcc =
