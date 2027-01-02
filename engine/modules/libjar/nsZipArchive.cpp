@@ -1023,7 +1023,10 @@ nsZipFind::~nsZipFind() {
 MOZ_NO_SANITIZE_UNSIGNED_OVERFLOW
 static uint32_t HashName(const char* aName, uint16_t len) {
   MOZ_ASSERT(aName != nullptr);
-
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_mod_zip_hash_name(reinterpret_cast<const uint8_t*>(aName),
+                              static_cast<uint64_t>(len));
+#else
   const uint8_t* p = (const uint8_t*)aName;
   const uint8_t* endp = p + len;
   uint32_t val = 0;
@@ -1032,6 +1035,7 @@ static uint32_t HashName(const char* aName, uint16_t len) {
   }
 
   return (val % ZIP_TABSIZE);
+#endif
 }
 
 /*
@@ -1041,7 +1045,11 @@ static uint32_t HashName(const char* aName, uint16_t len) {
  *  to our platform's integer.
  */
 static uint16_t xtoint(const uint8_t* ii) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_mod_zip_read_le16(ii, 2);
+#else
   return (uint16_t)((ii[0]) | (ii[1] << 8));
+#endif
 }
 
 /*
@@ -1051,8 +1059,12 @@ static uint16_t xtoint(const uint8_t* ii) {
  *  to our platform's integer.
  */
 static uint32_t xtolong(const uint8_t* ll) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_mod_zip_read_le32(ll, 4);
+#else
   return (uint32_t)((ll[0] << 0) | (ll[1] << 8) | (ll[2] << 16) |
                     (ll[3] << 24));
+#endif
 }
 
 /*

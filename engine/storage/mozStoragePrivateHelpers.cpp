@@ -18,6 +18,9 @@
 #include "Variant.h"
 #include "mozStoragePrivateHelpers.h"
 #include "mozIStorageCompletionCallback.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include "mozilla/Logging.h"
 extern mozilla::LazyLogModule gStorageLog;
@@ -26,13 +29,56 @@ namespace mozilla {
 namespace storage {
 
 bool isErrorCode(int aSQLiteResultCode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_mod_sqlite_is_error(aSQLiteResultCode) != 0;
+#else
   // Drop off the extended result bits of the result code.
   int rc = aSQLiteResultCode & 0xFF;
 
   return rc != SQLITE_OK && rc != SQLITE_ROW && rc != SQLITE_DONE;
+#endif
 }
 
 nsresult convertResultCode(int aSQLiteResultCode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_mod_sqlite_result_tag(aSQLiteResultCode)) {
+    case 0:
+      return NS_OK;
+    case 1:
+      return NS_ERROR_FILE_CORRUPTED;
+    case 2:
+      return NS_ERROR_FILE_ACCESS_DENIED;
+    case 3:
+      return NS_ERROR_STORAGE_BUSY;
+    case 4:
+      return NS_ERROR_FILE_IS_LOCKED;
+    case 5:
+      return NS_ERROR_FILE_READ_ONLY;
+    case 6:
+      return NS_ERROR_STORAGE_IOERR;
+    case 7:
+      return NS_ERROR_FILE_NO_DEVICE_SPACE;
+    case 8:
+      return NS_ERROR_OUT_OF_MEMORY;
+    case 9:
+      return NS_ERROR_UNEXPECTED;
+    case 10:
+      return NS_ERROR_ABORT;
+    case 11:
+      return NS_ERROR_STORAGE_CONSTRAINT;
+    default:
+      break;
+  }
+#  ifdef DEBUG
+  int rc = aSQLiteResultCode & 0xFF;
+  nsAutoCString message;
+  message.AppendLiteral("SQLite returned error code ");
+  message.AppendInt(rc);
+  message.AppendLiteral(" , Storage will convert it to NS_ERROR_FAILURE");
+  NS_WARNING_ASSERTION(rc == SQLITE_ERROR, message.get());
+#  endif
+  return NS_ERROR_FAILURE;
+#else
   // Drop off the extended result bits of the result code.
   int rc = aSQLiteResultCode & 0xFF;
 
@@ -82,6 +128,7 @@ nsresult convertResultCode(int aSQLiteResultCode) {
   NS_WARNING_ASSERTION(rc == SQLITE_ERROR, message.get());
 #endif
   return NS_ERROR_FAILURE;
+#endif
 }
 
 void checkAndLogStatementPerformance(sqlite3_stmt* aStatement) {

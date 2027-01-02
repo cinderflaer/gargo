@@ -14,6 +14,9 @@
 #include "mozilla/scache/StartupCache.h"
 #include "mozilla/Components.h"
 #include "mozilla/Omnijar.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace scache {
@@ -106,6 +109,17 @@ static inline bool canonicalizeBase(nsAutoCString& spec, nsACString& out,
   rv = mozilla::Omnijar::GetURIString(mozilla::Omnijar::APP, appBase);
   if (NS_FAILED(rv)) return false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fb_pick = fb_mod_scache_pick_base(
+      reinterpret_cast<const uint8_t*>(spec.get()),
+      static_cast<uint64_t>(spec.Length()),
+      reinterpret_cast<const uint8_t*>(greBase.get()),
+      static_cast<uint64_t>(greBase.Length()),
+      reinterpret_cast<const uint8_t*>(appBase.get()),
+      static_cast<uint64_t>(appBase.Length()));
+  if (fb_pick == 0) return false;
+  bool underGre = (fb_pick == 1);
+#else
   bool underGre = StringBeginsWith(spec, greBase);
   bool underApp = appBase.Length() && StringBeginsWith(spec, appBase);
 
@@ -123,6 +137,7 @@ static inline bool canonicalizeBase(nsAutoCString& spec, nsACString& out,
    */
   if (underGre && underApp && greBase.Length() < appBase.Length())
     underGre = false;
+#endif
 
   aResourceType = underGre ? ResourceType::Gre : ResourceType::App;
 

@@ -24,6 +24,9 @@
 #include "nsIURL.h"
 #include "nsString.h"
 #include "nsStandardURL.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -147,10 +150,18 @@ nsChromeProtocolHandler::NewChannel(nsIURI* aURI, nsILoadInfo* aLoadInfo,
   // to other chrome:// URIs.
   nsAutoCString path;
   aURI->GetPathQueryRef(path);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_chrome_is_system_path(
+          reinterpret_cast<const uint8_t*>(path.get()),
+          static_cast<uint64_t>(path.Length())) != 0) {
+    result->SetOwner(nsContentUtils::GetSystemPrincipal());
+  }
+#else
   if (StringBeginsWith(path, "/content/"_ns) ||
       StringBeginsWith(path, "/skin/"_ns)) {
     result->SetOwner(nsContentUtils::GetSystemPrincipal());
   }
+#endif
 
   // XXX Removed dependency-tracking code from here, because we're not
   // tracking them anyways (with fastload we checked only in DEBUG

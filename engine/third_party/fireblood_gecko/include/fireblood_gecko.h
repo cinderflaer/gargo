@@ -11163,6 +11163,63 @@ int32_t fb_dom_svg_skip_comma_wsp_u16(
     uint64_t src_len,
     uint64_t* out_consumed);
 
+uint32_t fb_mod_zip_hash_name(
+    const uint8_t *ptr,
+    uint64_t len);
+
+uint16_t fb_mod_zip_read_le16(
+    const uint8_t *ptr,
+    uint64_t len);
+
+uint32_t fb_mod_zip_read_le32(
+    const uint8_t *ptr,
+    uint64_t len);
+
+uint64_t fb_mod_pref_align_offset(
+    uint64_t offset,
+    uint64_t align);
+
+int32_t fb_mod_sqlite_is_error(
+    int32_t rc);
+
+int32_t fb_mod_sqlite_result_tag(
+    int32_t rc);
+
+int32_t fb_mod_chrome_is_system_path(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_chrome_default_ext_kind(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_chrome_validate_path(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_scache_pick_base(
+    const uint8_t *spec_ptr,
+    uint64_t spec_len,
+    const uint8_t *gre_ptr,
+    uint64_t gre_len,
+    const uint8_t *app_ptr,
+    uint64_t app_len);
+
+int32_t fb_mod_oa_find_suffix(
+    const uint8_t *ptr,
+    uint64_t len,
+    uint64_t *out_pos);
+
+int32_t fb_mod_oa_parse_partition_key_u16(
+    const uint16_t *ptr,
+    uint64_t len,
+    uint64_t *scheme_off,
+    uint64_t *scheme_len,
+    uint64_t *host_off,
+    uint64_t *host_len,
+    int32_t *out_port,
+    int32_t *out_foreign);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

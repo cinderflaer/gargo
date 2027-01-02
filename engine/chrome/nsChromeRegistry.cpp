@@ -27,6 +27,9 @@
 #include "mozilla/StyleSheet.h"
 #include "mozilla/StyleSheetInlines.h"
 #include "mozilla/dom/Location.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 nsChromeRegistry* nsChromeRegistry::gChromeRegistry;
 
@@ -186,6 +189,23 @@ nsresult nsChromeRegistry::Canonify(nsCOMPtr<nsIURI>& aChromeURL) {
 
     // we re-use the "path" local string to build a new URL path
     path.Assign(kSlash + provider + kSlash + package);
+#ifdef MOZ_FIREBLOOD_GECKO
+    switch (fb_mod_chrome_default_ext_kind(
+        reinterpret_cast<const uint8_t*>(provider.get()),
+        static_cast<uint64_t>(provider.Length()))) {
+      case 1:
+        path.AppendLiteral(".xul");
+        break;
+      case 2:
+        path.AppendLiteral(".dtd");
+        break;
+      case 3:
+        path.AppendLiteral(".css");
+        break;
+      default:
+        return NS_ERROR_INVALID_ARG;
+    }
+#else
     if (provider.EqualsLiteral("content")) {
       path.AppendLiteral(".xul");
     } else if (provider.EqualsLiteral("locale")) {
@@ -195,10 +215,18 @@ nsresult nsChromeRegistry::Canonify(nsCOMPtr<nsIURI>& aChromeURL) {
     } else {
       return NS_ERROR_INVALID_ARG;
     }
+#endif
     return NS_MutateURI(aChromeURL).SetPathQueryRef(path).Finalize(aChromeURL);
   }
 
   // path is already unescaped.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_chrome_validate_path(
+          reinterpret_cast<const uint8_t*>(path.get()),
+          static_cast<uint64_t>(path.Length())) == 0) {
+    return NS_ERROR_DOM_BAD_URI;
+  }
+#else
   const char* pos = path.BeginReading();
   const char* end = path.EndReading();
   // Must start with [a-zA-Z0-9].
@@ -237,6 +265,7 @@ nsresult nsChromeRegistry::Canonify(nsCOMPtr<nsIURI>& aChromeURL) {
     }
     ++pos;
   }
+#endif
 
   return NS_OK;
 }
@@ -300,7 +329,15 @@ nsChromeRegistry::AllowScriptsForPackage(nsIURI* aChromeURI, bool* aResult) {
   rv = GetProviderAndPath(url, provider, file);
   NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_chrome_default_ext_kind(
+          reinterpret_cast<const uint8_t*>(provider.get()),
+          static_cast<uint64_t>(provider.Length())) != 3) {
+    *aResult = true;
+  }
+#else
   if (!provider.EqualsLiteral("skin")) *aResult = true;
+#endif
 
   return NS_OK;
 }

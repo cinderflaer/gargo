@@ -15,6 +15,9 @@
 #include "nsNetUtil.h"
 #include "nsString.h"
 #include "nsURLHelper.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 static const char kSourceChar = ':';
 static const char kSanitizedChar = '+';
@@ -398,6 +401,18 @@ bool OriginAttributes::PopulateFromSuffix(const nsACString& aStr) {
 
 bool OriginAttributes::PopulateFromOrigin(const nsACString& aOrigin,
                                           nsACString& aOriginNoSuffix) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t fb_pos = 0;
+  if (fb_mod_oa_find_suffix(
+          reinterpret_cast<const uint8_t*>(aOrigin.BeginReading()),
+          static_cast<uint64_t>(aOrigin.Length()), &fb_pos) == 0) {
+    aOriginNoSuffix = aOrigin;
+    return true;
+  }
+  aOriginNoSuffix = Substring(aOrigin, 0, static_cast<uint32_t>(fb_pos));
+  return PopulateFromSuffix(
+      Substring(aOrigin, static_cast<uint32_t>(fb_pos)));
+#else
   // RFindChar is only available on nsCString.
   nsCString origin(aOrigin);
   int32_t pos = origin.RFindChar('^');
@@ -409,6 +424,7 @@ bool OriginAttributes::PopulateFromOrigin(const nsACString& aOrigin,
 
   aOriginNoSuffix = Substring(origin, 0, pos);
   return PopulateFromSuffix(Substring(origin, pos));
+#endif
 }
 
 void OriginAttributes::SyncAttributesWithPrivateBrowsing(
@@ -455,6 +471,28 @@ bool OriginAttributes::ParsePartitionKey(const nsAString& aPartitionKey,
     outBaseDomain = aPartitionKey;
     return true;
   }
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t fb_so = 0, fb_sl = 0, fb_ho = 0, fb_hl = 0;
+  int32_t fb_port = -1, fb_foreign = 0;
+  int32_t fb_rc = fb_mod_oa_parse_partition_key_u16(
+      reinterpret_cast<const uint16_t*>(aPartitionKey.BeginReading()),
+      static_cast<uint64_t>(aPartitionKey.Length()), &fb_so, &fb_sl, &fb_ho,
+      &fb_hl, &fb_port, &fb_foreign);
+  if (fb_rc == 0) {
+    return false;
+  }
+  if (fb_rc == 1) {
+    outScheme.Assign(Substring(aPartitionKey, static_cast<uint32_t>(fb_so),
+                               static_cast<uint32_t>(fb_sl)));
+    outBaseDomain.Assign(Substring(aPartitionKey,
+                                   static_cast<uint32_t>(fb_ho),
+                                   static_cast<uint32_t>(fb_hl)));
+    outPort = fb_port;
+    outForeignByAncestorContext = (fb_foreign != 0);
+    return true;
+  }
+#endif
 
   // Smallest possible partitionKey is "(x,x)". Scheme and base domain are
   // mandatory.
