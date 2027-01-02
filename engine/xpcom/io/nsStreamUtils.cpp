@@ -24,6 +24,9 @@
 #include "nsServiceManagerUtils.h"
 #include "nsString.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -666,6 +669,20 @@ nsresult DoConsumeStream(nsIInputStream* aStream, uint32_t aMaxCount,
       break;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t avail = fb_xpcom_consume_avail(avail64, aMaxCount);
+
+    // resize aResult buffer
+    uint32_t length = aResult.Length();
+    uint32_t newLengthVal = 0;
+    if (!fb_xpcom_checked_add_u32(length, avail, &newLengthVal)) {
+      return NS_ERROR_FILE_TOO_BIG;
+    }
+
+    if (!aResult.SetLength(newLengthVal, fallible)) {
+      return NS_ERROR_OUT_OF_MEMORY;
+    }
+#else
     uint32_t avail = (uint32_t)XPCOM_MIN<uint64_t>(avail64, aMaxCount);
 
     // resize aResult buffer
@@ -678,6 +695,7 @@ nsresult DoConsumeStream(nsIInputStream* aStream, uint32_t aMaxCount,
     if (!aResult.SetLength(newLength.value(), fallible)) {
       return NS_ERROR_OUT_OF_MEMORY;
     }
+#endif
     char* buf = ResultTraits<T>::GetStorage(aResult) + length;
 
     uint32_t n;

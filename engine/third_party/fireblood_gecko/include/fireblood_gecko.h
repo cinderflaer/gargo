@@ -15959,6 +15959,22 @@ int32_t fb_media_rep_scheme_kind(
     const uint8_t *src_ptr,
     uint64_t src_len);
 
+/* GARGO Wave 12 (xpcom/base, xpcom/ds, xpcom/io): */
+int32_t fb_xpcom_vmflag_index(uint8_t c0, uint8_t c1);
+int32_t fb_xpcom_smaps_field_index(const uint8_t* name, uint64_t len);
+uint32_t fb_xpcom_smaps_perms_bits(uint8_t r, uint8_t w, uint8_t x, uint8_t ps);
+int32_t fb_xpcom_log_mb_to_bytes(int32_t megabytes);
+int32_t fb_xpcom_log_rotate_bytes(int32_t megabytes, uint32_t num_files);
+uint8_t fb_xpcom_log_option_id(const uint8_t* name, uint64_t len);
+uint64_t fb_xpcom_atom_short_sig_u8(const uint8_t* s, uint64_t len);
+uint64_t fb_xpcom_atom_short_sig_u16(const uint16_t* s, uint64_t len);
+uint64_t fb_xpcom_atom_short_index(uint64_t sig, uint32_t log_sets);
+uint8_t fb_xpcom_atom_next_way(uint8_t cur, uint32_t ways);
+uint32_t fb_xpcom_consume_avail(uint64_t avail64, uint32_t max_count);
+uint8_t fb_xpcom_checked_add_u32(uint32_t a, uint32_t b, uint32_t* out);
+uint8_t fb_xpcom_mem_pct_is_low(uint64_t avail, uint64_t total, uint32_t thresh_pct, uint64_t thresh_mb);
+uint8_t fb_xpcom_psi_avg_valid(uint64_t avg10, uint64_t avg60, uint64_t avg300);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

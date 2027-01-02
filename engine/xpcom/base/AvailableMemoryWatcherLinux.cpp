@@ -19,6 +19,9 @@
 #include "nsITimer.h"
 #include "nsMemoryPressure.h"
 #include "nsPrintfCString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #if !defined(ANDROID)
 #  include "mozilla/glean/XpcomMetrics.h"
 #  include "nsIPSIProvider.h"
@@ -82,10 +85,18 @@ static nsresult ReadPSIFile(const char* aPSIPath, PSIInfo& aResult) {
   }
 
   // Check PSI percentage values are in reasonable range (0-100)
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_xpcom_psi_avg_valid(static_cast<uint64_t>(aResult.some_avg10),
+                              static_cast<uint64_t>(aResult.some_avg60),
+                              static_cast<uint64_t>(aResult.some_avg300))) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (aResult.some_avg10 > 100UL || aResult.some_avg60 > 100UL ||
       aResult.some_avg300 > 100UL) {
     return NS_ERROR_FAILURE;
   }
+#endif
 
   aResult.psi_available = true;
 
@@ -293,6 +304,15 @@ bool nsAvailableMemoryWatcher::IsMemoryLow() {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_mem_pct_is_low(
+             static_cast<uint64_t>(memInfo.memAvailable),
+             static_cast<uint64_t>(memInfo.memTotal),
+             static_cast<uint32_t>(
+                 StaticPrefs::browser_low_commit_space_threshold_percent()),
+             static_cast<uint64_t>(
+                 StaticPrefs::browser_low_commit_space_threshold_mb())) != 0;
+#else
   unsigned long memoryAsPercentage =
       (memInfo.memAvailable * 100) / memInfo.memTotal;
 
@@ -300,6 +320,7 @@ bool nsAvailableMemoryWatcher::IsMemoryLow() {
              StaticPrefs::browser_low_commit_space_threshold_percent() ||
          memInfo.memAvailable <
              StaticPrefs::browser_low_commit_space_threshold_mb() * 1024;
+#endif
 }
 
 void nsAvailableMemoryWatcher::ShutDown() {

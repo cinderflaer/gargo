@@ -26,6 +26,9 @@
 #include "nsPrintfCString.h"
 #include "nsXULAppAPI.h"
 #include "prenv.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #ifdef XP_WIN
 #  include <fcntl.h>
 #  include <process.h>
@@ -293,15 +296,27 @@ static int32_t MegabytesToLogSize(const char* aOption, int32_t aMegabytes) {
     NS_WARNING(nsPrintfCString("MOZ_LOG: negative %s %d MB (ignoring %s)",
                                aOption, aMegabytes, aOption)
                    .get());
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_xpcom_log_mb_to_bytes(aMegabytes);
+#else
     return 0;
+#endif
   }
   if (aMegabytes > kMaxMegabytes) {
     NS_WARNING(nsPrintfCString("MOZ_LOG: clamping %s %d MB to %d MB", aOption,
                                aMegabytes, kMaxMegabytes)
                    .get());
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_xpcom_log_mb_to_bytes(aMegabytes);
+#else
     return kMaxMegabytes << 20;
+#endif
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_log_mb_to_bytes(aMegabytes);
+#else
   return aMegabytes << 20;
+#endif
 }
 
 int32_t MaxSizeOptionToBytes(int32_t aMegabytes) {
@@ -310,8 +325,12 @@ int32_t MaxSizeOptionToBytes(int32_t aMegabytes) {
 
 // Returns the size of each of the kRotateFilesNumber rotated files.
 int32_t RotateOptionToBytes(int32_t aMegabytes) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_log_rotate_bytes(aMegabytes, kRotateFilesNumber);
+#else
   return MegabytesToLogSize("rotate", aMegabytes) /
          static_cast<int32_t>(kRotateFilesNumber);
+#endif
 }
 
 }  // namespace detail
@@ -443,6 +462,43 @@ class LogModuleManager {
         [this, &shouldAppend, &addTimestamp, &isSync, &isRaw, &rotate, &maxSize,
          &prependHeader, &captureProfilerStacks, &logJSStacks](
             const char* aName, LogLevel aLevel, int32_t aValue) mutable {
+#ifdef MOZ_FIREBLOOD_GECKO
+          const uint8_t optId = fb_xpcom_log_option_id(
+              reinterpret_cast<const uint8_t*>(aName),
+              static_cast<uint64_t>(strlen(aName)));
+          switch (optId) {
+            case 1:
+              shouldAppend = true;
+              break;
+            case 2:
+              addTimestamp = true;
+              break;
+            case 3:
+              isSync = true;
+              break;
+            case 4:
+              isRaw = true;
+              break;
+            case 5:
+              rotate = detail::RotateOptionToBytes(aValue);
+              break;
+            case 6:
+              maxSize = detail::MaxSizeOptionToBytes(aValue);
+              break;
+            case 7:
+              prependHeader = true;
+              break;
+            case 8:
+              captureProfilerStacks = true;
+              break;
+            case 9:
+              logJSStacks = true;
+              break;
+            default:
+              this->CreateOrGetModule(aName)->SetLevel(aLevel);
+              break;
+          }
+#else
           if (strcmp(aName, "append") == 0) {
             shouldAppend = true;
           } else if (strcmp(aName, "timestamp") == 0) {
@@ -464,6 +520,7 @@ class LogModuleManager {
           } else {
             this->CreateOrGetModule(aName)->SetLevel(aLevel);
           }
+#endif
         });
 
     // Rotate implies timestamp to make the files readable

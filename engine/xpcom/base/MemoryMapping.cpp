@@ -10,6 +10,9 @@
 
 #include "mozilla/BinarySearch.h"
 #include "mozilla/FileUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -87,6 +90,7 @@ const MemoryMapping::Field MemoryMapping::sFields[] = {
     // clang-format on
 };
 
+#ifndef MOZ_FIREBLOOD_GECKO
 template <typename T, int n>
 const T* FindEntry(const char* aName, const T (&aEntries)[n]) {
   size_t index;
@@ -98,6 +102,7 @@ const T* FindEntry(const char* aName, const T (&aEntries)[n]) {
   }
   return nullptr;
 }
+#endif
 
 using Perm = MemoryMapping::Perm;
 using PermSet = MemoryMapping::PermSet;
@@ -132,6 +137,25 @@ nsresult GetMemoryMappings(nsTArray<MemoryMapping>& aMappings, pid_t aPid) {
     if (sscanf(line.c_str(), "%zx-%zx %4c %zx %*u:%*u %*u %511s\n", &start,
                &end, flags, &offset, name) >= 4) {
       PermSet perms;
+#ifdef MOZ_FIREBLOOD_GECKO
+      const uint32_t permBits = fb_xpcom_smaps_perms_bits(
+          static_cast<uint8_t>(flags[0]), static_cast<uint8_t>(flags[1]),
+          static_cast<uint8_t>(flags[2]), static_cast<uint8_t>(flags[3]));
+      if (permBits & 1u) {
+        perms += Perm::Read;
+      }
+      if (permBits & 2u) {
+        perms += Perm::Write;
+      }
+      if (permBits & 4u) {
+        perms += Perm::Execute;
+      }
+      if (permBits & 16u) {
+        perms += Perm::Private;
+      } else if (permBits & 8u) {
+        perms += Perm::Shared;
+      }
+#else
       if (flags[0] == 'r') {
         perms += Perm::Read;
       }
@@ -146,6 +170,7 @@ nsresult GetMemoryMappings(nsTArray<MemoryMapping>& aMappings, pid_t aPid) {
       } else if (flags[3] == 's') {
         perms += Perm::Shared;
       }
+#endif
 
       current = aMappings.AppendElement(
           MemoryMapping{start, end, perms, offset, name});
@@ -160,14 +185,31 @@ nsresult GetMemoryMappings(nsTArray<MemoryMapping>& aMappings, pid_t aPid) {
     if (!fieldName) {
       continue;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int32_t fieldIdx = fb_xpcom_smaps_field_index(
+        reinterpret_cast<const uint8_t*>(fieldName),
+        static_cast<uint64_t>(strlen(fieldName)));
+    auto* field = (fieldIdx >= 0) ? &MemoryMapping::sFields[fieldIdx] : nullptr;
+#else
     auto* field = FindEntry(fieldName, MemoryMapping::sFields);
+#endif
     if (!field) {
       continue;
     }
 
     if (field->mOffset == kVMFlags) {
       while (char* flagName = strtok_r(nullptr, " \n", &savePtr)) {
-        if (auto* flag = FindEntry(flagName, sVMFlagStrings)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        const int32_t flagIdx =
+            (flagName[0] && flagName[1] && !flagName[2])
+                ? fb_xpcom_vmflag_index(static_cast<uint8_t>(flagName[0]),
+                                        static_cast<uint8_t>(flagName[1]))
+                : -1;
+        auto* flag = (flagIdx >= 0) ? &sVMFlagStrings[flagIdx] : nullptr;
+#else
+        auto* flag = FindEntry(flagName, sVMFlagStrings);
+#endif
+        if (flag) {
           current->mFlags += flag->mFlag;
         }
       }

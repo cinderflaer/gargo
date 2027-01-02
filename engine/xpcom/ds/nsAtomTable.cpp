@@ -26,6 +26,9 @@
 #include "nsThreadUtils.h"
 #include "nsUnicharUtils.h"
 #include "prenv.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 // There are two kinds of atoms handled by this module.
 //
@@ -241,6 +244,16 @@ struct ShortAtomCache {
   // a multi-byte sequence that would need decoding first.
   template <typename CharT>
   static Signature TryMakeSignature(const CharT* aStr, size_t aLength) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if constexpr (sizeof(CharT) == 1) {
+      return fb_xpcom_atom_short_sig_u8(reinterpret_cast<const uint8_t*>(aStr),
+                                        static_cast<uint64_t>(aLength));
+    } else {
+      return fb_xpcom_atom_short_sig_u16(
+          reinterpret_cast<const uint16_t*>(aStr),
+          static_cast<uint64_t>(aLength));
+    }
+#else
     static_assert(sizeof(Signature) >= kMaxLength + 1);
     constexpr uint32_t kMaxChar = sizeof(CharT) == 1 ? 0x7f : 0xff;
     if (aLength == 0 || aLength > kMaxLength) {
@@ -255,12 +268,17 @@ struct ShortAtomCache {
       signature = (signature << 8) | static_cast<uint8_t>(c);
     }
     return signature;
+#endif
   }
 
   // Index of the Set this signature falls into
   static size_t Index(Signature aSig) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return static_cast<size_t>(fb_xpcom_atom_short_index(aSig, kLogSets));
+#else
     static constexpr uint64_t kGoldenRatio64 = 0x9e3779b97f4a7c15ull;
     return static_cast<size_t>((aSig * kGoldenRatio64) >> (64 - kLogSets));
+#endif
   }
 
   nsAtom* Lookup(Signature aSig) const {
@@ -285,7 +303,11 @@ struct ShortAtomCache {
     }
     if (way == kWays) {
       way = mNextWay;
+#ifdef MOZ_FIREBLOOD_GECKO
+      mNextWay = fb_xpcom_atom_next_way(mNextWay, kWays);
+#else
       mNextWay = (mNextWay + 1) & (kWays - 1);
+#endif
     }
 
     set.mSigs[way] = aSig;
