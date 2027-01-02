@@ -55,6 +55,9 @@
 #include "nsStyleUtil.h"
 #include "nsWrapperCacheInlines.h"
 #include "prtime.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -71,7 +74,13 @@ already_AddRefed<nsComputedDOMStyle> NS_NewComputedDOMStyle(
       aPseudoElt, aElement->OwnerDoc()->DefaultStyleAttrURLData());
   auto returnEmpty = nsComputedDOMStyle::AlwaysReturnEmptyStyle::No;
   if (!request) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_cds_is_colon_pseudo(
+            aPseudoElt.IsEmpty() ? 1 : 0,
+            aPseudoElt.IsEmpty() ? 0u : static_cast<uint32_t>(aPseudoElt.First()))) {
+#else
     if (!aPseudoElt.IsEmpty() && aPseudoElt.First() == u':') {
+#endif
       returnEmpty = nsComputedDOMStyle::AlwaysReturnEmptyStyle::Yes;
     }
     request.emplace(PseudoStyleRequest());
@@ -173,12 +182,27 @@ struct ComputedStyleMap {
     ComputeMethod mGetter = nullptr;
 
     bool IsEnumerable() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_cds_is_enumerable(
+                 IsEnabled() ? 1 : 0,
+                 nsCSSProps::IsShorthand(mProperty) ? 1 : 0) != 0;
+#else
       return IsEnabled() && !nsCSSProps::IsShorthand(mProperty);
+#endif
     }
 
     bool IsEnabled() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_cds_is_enabled(
+                 mCanBeExposed ? 1 : 0,
+                 (mCanBeExposed &&
+                  nsCSSProps::IsEnabled(mProperty, CSSEnabledState::ForAllContent))
+                     ? 1
+                     : 0) != 0;
+#else
       return mCanBeExposed &&
              nsCSSProps::IsEnabled(mProperty, CSSEnabledState::ForAllContent);
+#endif
     }
   };
 
@@ -211,7 +235,12 @@ struct ComputedStyleMap {
    * or is currently disabled.
    */
   const Entry* FindEntryForProperty(NonCustomCSSPropertyId aPropId) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_gfx_cds_prop_id_valid(static_cast<uint64_t>(size_t(aPropId)),
+                                  static_cast<uint64_t>(std::size(kEntryIndices)))) {
+#else
     if (size_t(aPropId) >= std::size(kEntryIndices)) {
+#endif
       MOZ_ASSERT(aPropId == eCSSProperty_UNKNOWN);
       return nullptr;
     }
@@ -429,7 +458,13 @@ void nsComputedDOMStyle::GetPropertyValue(
   MOZ_ASSERT(aReturn.IsEmpty());
 
   const ComputedStyleMap::Entry* entry = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cds_is_non_variable_prop(
+          static_cast<uint32_t>(aPropId),
+          static_cast<uint32_t>(eCSSPropertyExtra_variable))) {
+#else
   if (aPropId != eCSSPropertyExtra_variable) {
+#endif
     entry = GetComputedStyleMap()->FindEntryForProperty(aPropId);
     if (!entry) {
       return;

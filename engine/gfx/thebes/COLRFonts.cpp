@@ -14,6 +14,9 @@
 #include "mozilla/ScopeExit.h"
 #include "mozilla/gfx/Helpers.h"
 #include "nsHashtablesFwd.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::gfx;
@@ -177,7 +180,12 @@ constexpr uint32_t kPaintRecursionLimit = 256;
 
 DeviceColor PaintState::GetColor(uint16_t aPaletteIndex, float aAlpha) const {
   sRGBColor color;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_clr_in_palette(static_cast<uint32_t>(aPaletteIndex),
+                            static_cast<uint32_t>(mNumColors))) {
+#else
   if (aPaletteIndex < mNumColors) {
+#endif
     hb_color_t c = mPalette[uint16_t(aPaletteIndex)];
     // Explicitly get the components from the hb_color_t, rather than assuming
     // anything about its packing.
@@ -232,10 +240,14 @@ struct F2DOT14 {
 
 // Saturating addition used for variation indexes to avoid wrap-around.
 static uint32_t SatAdd(uint32_t a, uint32_t b) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_clr_sat_add(a, b);
+#else
   if (a <= std::numeric_limits<uint32_t>::max() - b) {
     return a + b;
   }
   return std::numeric_limits<uint32_t>::max();
+#endif
 }
 
 struct RegionAxisCoordinates {
@@ -262,7 +274,12 @@ struct VariationRegionList {
     return uint16_t(axisCount) * sizeof(RegionAxisCoordinates);
   }
   const VariationRegion* getRegion(uint16_t i) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_gfx_clr_region_valid(static_cast<uint32_t>(i),
+                                 static_cast<uint32_t>(uint16_t(regionCount)))) {
+#else
     if (i >= uint16_t(regionCount)) {
+#endif
       return nullptr;
     }
     return reinterpret_cast<const VariationRegion*>(variationRegionsBase() +
@@ -322,9 +339,13 @@ struct DeltaSetIndexMap {
     if (!mapCount) {
       return aIndex;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    aIndex = fb_gfx_clr_clamp_map_index(aIndex, mapCount);
+#else
     if (aIndex >= mapCount) {
       aIndex = mapCount - 1;
     }
+#endif
     const uint8_t* entryData = mapData + aIndex * entrySize();
     uint32_t entry = 0;
     for (uint32_t i = 0; i < entrySize(); ++i) {
@@ -381,7 +402,11 @@ struct ItemVariationStore {
 
 static int32_t ApplyVariation(const PaintState& aState, int32_t aValue,
                               uint32_t aIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_clr_var_index_valid(aIndex)) {
+#else
   if (aIndex == 0xffffffff) {
+#endif
     return aValue;
   }
   const auto* store = aState.mHeader.v1->itemVariationStore();

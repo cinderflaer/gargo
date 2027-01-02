@@ -42,6 +42,9 @@
 #include "nsPrintfCString.h"
 #include "nsRect.h"
 #include "nsStyleConsts.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -68,7 +71,13 @@ void nsContainerFrame::SetInitialChildList(ChildListID aListID,
     MOZ_ASSERT(f->GetParent() == this, "Unexpected parent");
   }
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ncf_is_principal_list(
+          static_cast<uint32_t>(aListID),
+          static_cast<uint32_t>(FrameChildListID::Principal))) {
+#else
   if (aListID == FrameChildListID::Principal) {
+#endif
     MOZ_ASSERT(mFrames.IsEmpty(),
                "unexpected second call to SetInitialChildList");
     mFrames = std::move(aChildList);
@@ -78,8 +87,14 @@ void nsContainerFrame::SetInitialChildList(ChildListID aListID,
 }
 
 static bool IsNonFloatPlaceholder(const nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ncf_is_non_float_placeholder(
+             aFrame->IsPlaceholderFrame() ? 1 : 0,
+             aFrame->HasAnyStateBits(PLACEHOLDER_FOR_FLOAT) ? 1 : 0) != 0;
+#else
   return aFrame->IsPlaceholderFrame() &&
          !aFrame->HasAnyStateBits(PLACEHOLDER_FOR_FLOAT);
+#endif
 }
 
 /**
@@ -95,7 +110,13 @@ static bool IsNonFloatPlaceholder(const nsIFrame* aFrame) {
  */
 static bool ChildChangeKeepsIntrinsicSizes(const nsContainerFrame* aParent,
                                            bool aIsNonFloatPlaceholder) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ncf_keeps_intrinsic_sizes(
+             aIsNonFloatPlaceholder ? 1 : 0,
+             aParent->IsLineParticipant() ? 1 : 0) != 0;
+#else
   return aIsNonFloatPlaceholder && !aParent->IsLineParticipant();
+#endif
 }
 
 /**
@@ -127,7 +148,13 @@ void nsContainerFrame::AppendFrames(ChildListID aListID,
   DrainSelfOverflowList();  // ensure the last frame is in mFrames
   mFrames.AppendFrames(this, std::move(aFrameList));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ncf_needs_reflow_for_list(
+          static_cast<uint32_t>(aListID),
+          static_cast<uint32_t>(FrameChildListID::NoReflowPrincipal))) {
+#else
   if (aListID != FrameChildListID::NoReflowPrincipal) {
+#endif
     PresShell()->FrameNeedsReflow(this, intrinsicDirty,
                                   NS_FRAME_HAS_DIRTY_CHILDREN);
   }
@@ -151,7 +178,13 @@ void nsContainerFrame::InsertFrames(ChildListID aListID, nsIFrame* aPrevFrame,
   DrainSelfOverflowList();  // ensure aPrevFrame is in mFrames
   mFrames.InsertFrames(this, aPrevFrame, std::move(aFrameList));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ncf_needs_reflow_for_list(
+          static_cast<uint32_t>(aListID),
+          static_cast<uint32_t>(FrameChildListID::NoReflowPrincipal))) {
+#else
   if (aListID != FrameChildListID::NoReflowPrincipal) {
+#endif
     PresShell()->FrameNeedsReflow(this, intrinsicDirty,
                                   NS_FRAME_HAS_DIRTY_CHILDREN);
   }
@@ -363,7 +396,12 @@ void nsContainerFrame::BuildDisplayListForNonBlockChildren(
     nsDisplayListBuilder* aBuilder, const nsDisplayListSet& aLists,
     DisplayChildFlags aFlags) {
   nsIFrame* kid = mFrames.FirstChild();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ncf_should_skip_display_list(kid != nullptr ? 1 : 0,
+                                          HidesContent() ? 1 : 0)) {
+#else
   if (!kid || HidesContent()) {
+#endif
     return;
   }
   // Put each child's background directly onto the content list

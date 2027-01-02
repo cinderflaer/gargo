@@ -13,6 +13,9 @@
 #include "nsTableFrame.h"
 #include "nsTableRowFrame.h"
 #include "nsTableRowGroupFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -84,7 +87,11 @@ BCData* nsTableCellMap::GetIEndMostBorder(int32_t aRowIndex) {
   if (!mBCInfo) ABORT1(nullptr);
 
   int32_t numRows = mBCInfo->mIEndBorders.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ncm_index_in_bounds(aRowIndex, numRows)) {
+#else
   if (aRowIndex < numRows) {
+#endif
     return &mBCInfo->mIEndBorders.ElementAt(aRowIndex);
   }
 
@@ -97,7 +104,11 @@ BCData* nsTableCellMap::GetBEndMostBorder(int32_t aColIndex) {
   if (!mBCInfo) ABORT1(nullptr);
 
   int32_t numCols = mBCInfo->mBEndBorders.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ncm_index_in_bounds(aColIndex, numCols)) {
+#else
   if (aColIndex < numCols) {
+#endif
     return &mBCInfo->mBEndBorders.ElementAt(aColIndex);
   }
 
@@ -198,19 +209,39 @@ nsCellMap* nsTableCellMap::GetMapFor(const nsTableRowGroupFrame* aRowGroup,
   // nevertheless have been _repeated_ from an earlier fragment.
   auto isTableHeaderFooterGroup = [](const nsTableRowGroupFrame* aRG) -> bool {
     const auto display = aRG->StyleDisplay()->mDisplay;
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_ncm_is_header_or_footer(
+               static_cast<uint32_t>(display),
+               static_cast<uint32_t>(StyleDisplay::TableHeaderGroup),
+               static_cast<uint32_t>(StyleDisplay::TableFooterGroup)) != 0;
+#else
     return display == StyleDisplay::TableHeaderGroup ||
            display == StyleDisplay::TableFooterGroup;
+#endif
   };
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ncm_should_check_repeat(
+          aRowGroup->IsRepeatable() ? 1 : 0,
+          aRowGroup->GetNextInFlow() != nullptr ? 1 : 0,
+          isTableHeaderFooterGroup(aRowGroup) ? 1 : 0)) {
+#else
   if (aRowGroup->IsRepeatable() ||
       (aRowGroup->GetNextInFlow() && isTableHeaderFooterGroup(aRowGroup))) {
+#endif
     auto findOtherRowGroupOfType =
         [aRowGroup](nsTableFrame* aTable) -> nsTableRowGroupFrame* {
       const auto display = aRowGroup->StyleDisplay()->mDisplay;
       auto* table = aTable->FirstContinuation();
       for (; table; table = table->GetNextContinuation()) {
         for (auto* child : table->PrincipalChildList()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_gfx_ncm_is_other_matching_child(
+                  child->StyleDisplay()->mDisplay == display ? 1 : 0,
+                  child == aRowGroup ? 1 : 0)) {
+#else
           if (child->StyleDisplay()->mDisplay == display &&
               child != aRowGroup) {
+#endif
             return static_cast<nsTableRowGroupFrame*>(child);
           }
         }
@@ -272,7 +303,11 @@ bool nsTableCellMap::HasMoreThanOneCell(int32_t aRowIndex) const {
   int32_t rowIndex = aRowIndex;
   nsCellMap* map = mFirstMap;
   while (map) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_ncm_has_row_in_map(map->GetRowCount(), rowIndex)) {
+#else
     if (map->GetRowCount() > rowIndex) {
+#endif
       return map->HasMoreThanOneCell(rowIndex);
     }
     rowIndex -= map->GetRowCount();
@@ -285,7 +320,11 @@ int32_t nsTableCellMap::GetNumCellsOriginatingInRow(int32_t aRowIndex) const {
   int32_t rowIndex = aRowIndex;
   nsCellMap* map = mFirstMap;
   while (map) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_ncm_has_row_in_map(map->GetRowCount(), rowIndex)) {
+#else
     if (map->GetRowCount() > rowIndex) {
+#endif
       return map->GetNumCellsOriginatingInRow(rowIndex);
     }
     rowIndex -= map->GetRowCount();
@@ -298,7 +337,11 @@ int32_t nsTableCellMap::GetEffectiveRowSpan(int32_t aRowIndex,
   int32_t rowIndex = aRowIndex;
   nsCellMap* map = mFirstMap;
   while (map) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_ncm_has_row_in_map(map->GetRowCount(), rowIndex)) {
+#else
     if (map->GetRowCount() > rowIndex) {
+#endif
       return map->GetRowSpan(rowIndex, aColIndex, true);
     }
     rowIndex -= map->GetRowCount();
@@ -313,7 +356,11 @@ int32_t nsTableCellMap::GetEffectiveColSpan(int32_t aRowIndex,
   int32_t rowIndex = aRowIndex;
   nsCellMap* map = mFirstMap;
   while (map) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_ncm_has_row_in_map(map->GetRowCount(), rowIndex)) {
+#else
     if (map->GetRowCount() > rowIndex) {
+#endif
       return map->GetEffectiveColSpan(*this, rowIndex, aColIndex);
     }
     rowIndex -= map->GetRowCount();
@@ -330,7 +377,11 @@ nsTableCellFrame* nsTableCellMap::GetCellFrame(int32_t aRowIndex,
   int32_t rowIndex = aRowIndex;
   nsCellMap* map = mFirstMap;
   while (map) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_ncm_has_row_in_map(map->GetRowCount(), rowIndex)) {
+#else
     if (map->GetRowCount() > rowIndex) {
+#endif
       return map->GetCellFrame(rowIndex, aColIndex, aData, aUseRowIfOverlap);
     }
     rowIndex -= map->GetRowCount();
@@ -362,7 +413,11 @@ CellData* nsTableCellMap::GetDataAt(int32_t aRowIndex,
   int32_t rowIndex = aRowIndex;
   nsCellMap* map = mFirstMap;
   while (map) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_ncm_has_row_in_map(map->GetRowCount(), rowIndex)) {
+#else
     if (map->GetRowCount() > rowIndex) {
+#endif
       return map->GetDataAt(rowIndex, aColIndex);
     }
     rowIndex -= map->GetRowCount();

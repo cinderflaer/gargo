@@ -28,6 +28,9 @@
 #include "nsPlaceholderFrame.h"
 #include "nsPresContext.h"
 #include "nsPresContextInlines.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef DEBUG
 #  include "fmt/format.h"
@@ -284,8 +287,17 @@ void AbsoluteContainingBlock::DrainPushedChildList(
        iter != mPushedAbsoluteFrames.end();) {
     // Advance the iterator first, so it's safe to move |child|.
     nsIFrame* const child = *iter++;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_acb_should_unpush(
+            child->GetPrevInFlow() != nullptr ? 1 : 0,
+            (child->GetPrevInFlow() != nullptr &&
+             child->GetPrevInFlow()->GetParent() == aDelegatingFrame)
+                ? 1
+                : 0)) {
+#else
     if (!child->GetPrevInFlow() ||
         child->GetPrevInFlow()->GetParent() != aDelegatingFrame) {
+#endif
       mPushedAbsoluteFrames.RemoveFrame(child);
       mAbsoluteFrames.AppendFrame(nullptr, child);
       if (!child->GetPrevInFlow()) {
@@ -310,11 +322,26 @@ void AbsoluteContainingBlock::PullAbsoluteFramesFrom(
     // Advance the iterator first, so it's safe to move |child|.
     nsIFrame* const child = *iter++;
     nsIFrame* const childPrevInFlow = child->GetPrevInFlow();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_acb_skip_non_first_in_flow(
+            aPullKind == PullKind::FirstInFlows ? 1 : 0,
+            childPrevInFlow != nullptr ? 1 : 0)) {
+#else
     if (aPullKind == PullKind::FirstInFlows && childPrevInFlow) {
+#endif
       continue;
     }
     absCB->StealFrame(child);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_acb_has_same_parent(
+            childPrevInFlow != nullptr ? 1 : 0,
+            (childPrevInFlow != nullptr &&
+             childPrevInFlow->GetParent() == aDelegatingFrame)
+                ? 1
+                : 0)) {
+#else
     if (childPrevInFlow && childPrevInFlow->GetParent() == aDelegatingFrame) {
+#endif
       // We already hold child's prev-in-flow, so child should be appended
       // into our pushed child list to keep the continuations in order.
       mPushedAbsoluteFrames.AppendFrame(aDelegatingFrame, child);
@@ -329,7 +356,12 @@ void AbsoluteContainingBlock::PullAbsoluteFramesFrom(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_acb_is_pull_all(static_cast<uint32_t>(aPullKind),
+                             static_cast<uint32_t>(PullKind::All))) {
+#else
   if (aPullKind == PullKind::All) {
+#endif
     // We are told to pull every frame from aContinuation. Move aContinuation's
     // pushed child list by appending into our pushed child list.
     nsFrameList pushedFrames = absCB->StealPushedChildList();
@@ -386,8 +418,17 @@ bool AbsoluteContainingBlock::PrepareAbsoluteFrames(
         // Skip IB-split block siblings.
         continue;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_acb_should_stop_at_frag(
+              stopAtFragmentainerBoundary ? 1 : 0,
+              (stopAtFragmentainerBoundary &&
+               nsLayoutUtils::FindNearestBlockAncestor(next) == myBlock)
+                  ? 1
+                  : 0)) {
+#else
       if (stopAtFragmentainerBoundary &&
           nsLayoutUtils::FindNearestBlockAncestor(next) != myBlock) {
+#endif
         // Reached a continuation in a later fragmentainer.
         break;
       }

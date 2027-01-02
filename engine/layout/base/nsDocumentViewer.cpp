@@ -130,6 +130,9 @@ using PrintPreviewResolver =
 // LOGGING
 #include "LayoutLogging.h"
 #include "mozilla/Logging.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 extern mozilla::LazyLogModule gPageCacheLog;
 
@@ -488,7 +491,12 @@ nsDocumentViewer::~nsDocumentViewer() {
   MOZ_RELEASE_ASSERT(mDestroyBlockedCount == 0);
   NS_ASSERTION(!mPresShell && !mPresContext,
                "User did not call nsIDocumentViewer::Destroy");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ndv_need_destroy(mPresShell != nullptr ? 1 : 0,
+                              mPresContext != nullptr ? 1 : 0)) {
+#else
   if (mPresShell || mPresContext) {
+#endif
     Destroy();
   }
 
@@ -523,7 +531,12 @@ nsresult nsDocumentViewer::SyncParentSubDocMap() {
   }
 
   nsCOMPtr<nsPIDOMWindowOuter> pwin(docShell->GetWindow());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_ndv_has_doc_and_win(mDocument != nullptr ? 1 : 0,
+                                  pwin != nullptr ? 1 : 0)) {
+#else
   if (!mDocument || !pwin) {
+#endif
     return NS_OK;
   }
 
@@ -732,7 +745,12 @@ nsresult nsDocumentViewer::InitInternal(nsIWidget* aParentWidget,
 
     if (window) {
       nsCOMPtr<Document> curDoc = window->GetExtantDoc();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_ndv_should_set_new_doc(aForceSetNewDocument ? 1 : 0,
+                                        curDoc == mDocument ? 1 : 0)) {
+#else
       if (aForceSetNewDocument || curDoc != mDocument) {
+#endif
         const RefPtr<Document> doc = mDocument.get();
         nsresult rv = window->SetNewDocument(doc, nullptr, false, aActor);
         if (NS_FAILED(rv)) {
@@ -743,7 +761,12 @@ nsresult nsDocumentViewer::InitInternal(nsIWidget* aParentWidget,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ndv_should_init_pres(aDoCreation ? 1 : 0,
+                                  mPresContext != nullptr ? 1 : 0)) {
+#else
   if (aDoCreation && mPresContext) {
+#endif
     return InitPresentationStuff(!makeCX);
   }
 
@@ -777,7 +800,12 @@ nsDocumentViewer::LoadComplete(nsresult aStatus) {
   // Flush out layout so it's up-to-date by the time onload is called.
   // Note that this could destroy the window, so do this before
   // checking for our mDocument and its window.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ndv_should_flush_layout(mPresShell != nullptr ? 1 : 0,
+                                     mStopped ? 1 : 0)) {
+#else
   if (mPresShell && !mStopped) {
+#endif
     // Hold strong ref because this could conceivably run script
     RefPtr<PresShell> presShell = mPresShell;
     presShell->FlushPendingNotifications(FlushType::Layout);

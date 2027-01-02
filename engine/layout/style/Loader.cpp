@@ -70,6 +70,9 @@
 #include "nsSyncLoadService.h"
 #include "nsThreadUtils.h"
 #include "nsXULPrototypeCache.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 using namespace mozilla::net;
@@ -106,7 +109,13 @@ mozilla::LazyLogModule sCssLoaderLog("nsCSSLoader");
 static mozilla::LazyLogModule gSriPRLog("SRI");
 
 static bool IsPrivilegedURI(nsIURI* aURI) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ldr_is_privileged_scheme(
+             aURI->SchemeIs("chrome") ? 1 : 0,
+             aURI->SchemeIs("resource") ? 1 : 0) != 0;
+#else
   return aURI->SchemeIs("chrome") || aURI->SchemeIs("resource");
+#endif
 }
 
 #define LOG_ERROR(args) MOZ_LOG(sCssLoaderLog, mozilla::LogLevel::Error, args)
@@ -163,7 +172,12 @@ bool SheetLoadDataHashKey::KeyEquals(const SheetLoadDataHashKey& aKey) const {
 
   LOG_URI("KeyEquals(%s)\n", mURI);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_ldr_origin_matches(static_cast<uint32_t>(mOrigin),
+                                 static_cast<uint32_t>(aKey.mOrigin))) {
+#else
   if (mOrigin != aKey.mOrigin) {
+#endif
     LOG((" > Cascade origin mismatch\n"));
     return false;
   }
@@ -178,12 +192,22 @@ bool SheetLoadDataHashKey::KeyEquals(const SheetLoadDataHashKey& aKey) const {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_ldr_cors_matches(static_cast<uint32_t>(mCORSMode),
+                               static_cast<uint32_t>(aKey.mCORSMode))) {
+#else
   if (mCORSMode != aKey.mCORSMode) {
+#endif
     LOG((" > CORS mismatch\n"));
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_ldr_compat_matches(static_cast<uint32_t>(mCompatMode),
+                                 static_cast<uint32_t>(aKey.mCompatMode))) {
+#else
   if (mCompatMode != aKey.mCompatMode) {
+#endif
     LOG((" > Quirks mismatch\n"));
     return false;
   }
@@ -198,7 +222,12 @@ bool SheetLoadDataHashKey::KeyEquals(const SheetLoadDataHashKey& aKey) const {
   // TODO(emilio): When the encoding is determined from the request (either
   // BOM or Content-Length or @charset), we could do a bit better,
   // theoretically.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_ldr_encoding_matches(static_cast<uint32_t>(mEncodingGuess),
+                                   static_cast<uint32_t>(aKey.mEncodingGuess))) {
+#else
   if (mEncodingGuess != aKey.mEncodingGuess) {
+#endif
     LOG((" > Encoding guess mismatch\n"));
     return false;
   }

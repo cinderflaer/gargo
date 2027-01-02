@@ -53,6 +53,9 @@
 #include "nsTransitionManager.h"
 #include "nsUnicharUtils.h"
 #include "nsXULPopupManager.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::widget;
@@ -122,7 +125,13 @@ nsMenuPopupFrame::~nsMenuPopupFrame() = default;
 static bool IsMouseTransparent(const ComputedStyle& aStyle) {
   // If pointer-events: none; is set on the popup, then the widget should
   // ignore mouse events, passing them through to the content behind.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_nmp_is_mouse_transparent(
+             static_cast<uint32_t>(aStyle.PointerEvents()),
+             static_cast<uint32_t>(StylePointerEvents::None)) != 0;
+#else
   return aStyle.PointerEvents() == StylePointerEvents::None;
+#endif
 }
 
 static nsIWidget::InputRegion ComputeInputRegion(const ComputedStyle& aStyle,
@@ -134,9 +143,21 @@ static nsIWidget::InputRegion ComputeInputRegion(const ComputedStyle& aStyle,
 }
 
 bool nsMenuPopupFrame::IsDragPopup() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_nmp_is_panel_in_chrome(
+             mInContentShell ? 1 : 0,
+             mPopupType == PopupType::Panel ? 1 : 0,
+             (!mInContentShell && mPopupType == PopupType::Panel &&
+              mContent->AsElement()->AttrValueIs(kNameSpaceID_None,
+                                                 nsGkAtoms::type,
+                                                 nsGkAtoms::drag, eIgnoreCase))
+                 ? 1
+                 : 0) != 0;
+#else
   return !mInContentShell && mPopupType == PopupType::Panel &&
          mContent->AsElement()->AttrValueIs(kNameSpaceID_None, nsGkAtoms::type,
                                             nsGkAtoms::drag, eIgnoreCase);
+#endif
 }
 
 bool nsMenuPopupFrame::ShouldHaveWidgetWhenHidden() const {
@@ -177,7 +198,13 @@ void nsMenuPopupFrame::Init(nsIContent* aContent, nsContainerFrame* aParent,
 
   // To improve performance, create the widget for the popup if needed. Popups
   // such as menus will create their widgets later when the popup opens.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_nmp_should_create_hidden_widget(
+          mWidget != nullptr ? 1 : 0,
+          (mWidget == nullptr && ShouldHaveWidgetWhenHidden()) ? 1 : 0)) {
+#else
   if (!mWidget && ShouldHaveWidgetWhenHidden()) {
+#endif
     CreateWidget();
   }
 
@@ -198,7 +225,12 @@ bool nsMenuPopupFrame::IsNoAutoHide() const {
 }
 
 widget::PopupLevel nsMenuPopupFrame::GetPopupLevel() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_nmp_is_panel_type(static_cast<uint32_t>(mPopupType),
+                                static_cast<uint32_t>(PopupType::Panel))) {
+#else
   if (mPopupType != PopupType::Panel) {
+#endif
     // If this is not a panel, this is always a top-most popup.
     return PopupLevel::Top;
   }
@@ -359,7 +391,13 @@ bool nsMenuPopupFrame::IsMouseTransparent() const {
 
 WindowShadow nsMenuPopupFrame::GetShadowStyle() const {
   StyleWindowShadow shadow = StyleUIReset()->mWindowShadow;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_nmp_has_explicit_shadow(
+          static_cast<uint32_t>(shadow),
+          static_cast<uint32_t>(StyleWindowShadow::Auto))) {
+#else
   if (shadow != StyleWindowShadow::Auto) {
+#endif
     MOZ_ASSERT(shadow == StyleWindowShadow::None);
     return WindowShadow::None;
   }

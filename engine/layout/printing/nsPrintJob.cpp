@@ -94,6 +94,9 @@ using namespace mozilla::dom;
 //-----------------------------------------------------
 // PR LOGGING
 #include "mozilla/Logging.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef DEBUG
 // PR_LOGGING is force to always be on (even in release builds)
@@ -201,7 +204,13 @@ void nsPrintJob::BuildNestedPrintObjects(
     // hasn't happened / finished yet. In that case, just skip them, the same
     // way we do for remote frames above.
     MOZ_DIAGNOSTIC_ASSERT(doc->IsStaticDocument() || doc->IsInitialDocument());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_gfx_npj_is_static_doc(
+            doc != nullptr ? 1 : 0,
+            (doc != nullptr && doc->IsStaticDocument()) ? 1 : 0)) {
+#else
     if (!doc || !doc->IsStaticDocument()) {
+#endif
       continue;
     }
 
@@ -339,7 +348,13 @@ nsresult nsPrintJob::CommonPrint(bool aIsPrintPreview,
     } else {
       SetIsPrinting(false);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_npj_should_fire_error(static_cast<uint32_t>(rv),
+                                     static_cast<uint32_t>(NS_ERROR_ABORT),
+                                     static_cast<uint32_t>(NS_ERROR_OUT_OF_MEMORY))) {
+#else
     if (rv != NS_ERROR_ABORT && rv != NS_ERROR_OUT_OF_MEMORY) {
+#endif
       FirePrintingErrorEvent(rv);
     }
     DestroyPrintingData();
@@ -408,7 +423,16 @@ nsresult nsPrintJob::DoCommonPrint(bool aIsPrintPreview,
   }
 
   // XXX This isn't really correct...
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_npj_has_doc_and_root(
+          mPrintObject->mDocument != nullptr ? 1 : 0,
+          (mPrintObject->mDocument != nullptr &&
+           mPrintObject->mDocument->GetRootElement() != nullptr)
+              ? 1
+              : 0)) {
+#else
   if (!mPrintObject->mDocument || !mPrintObject->mDocument->GetRootElement()) {
+#endif
     return NS_ERROR_GFX_PRINTER_STARTDOC;
   }
 
@@ -428,7 +452,12 @@ nsresult nsPrintJob::DoCommonPrint(bool aIsPrintPreview,
     printSilently = true;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_npj_is_silent_print(mIsDoingPrinting ? 1 : 0,
+                                 printSilently ? 1 : 0)) {
+#else
   if (mIsDoingPrinting && printSilently) {
+#endif
     glean::printing::silent_print.Add(1);
   }
 
@@ -680,7 +709,12 @@ nsresult nsPrintJob::ReconstructAndReflow() {
   // reference & use that instead of using mPrt directly.
   RefPtr<nsPrintData> printData = mPrt;
   for (nsPrintObject* po : mPrintDocList) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_npj_skip_print_obj(po->PrintingIsEnabled() ? 1 : 0,
+                                  po->mInvisible ? 1 : 0)) {
+#else
     if (!po->PrintingIsEnabled() || po->mInvisible) {
+#endif
       continue;
     }
 

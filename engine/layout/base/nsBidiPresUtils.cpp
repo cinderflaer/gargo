@@ -37,6 +37,9 @@
 #include "nsStyleStructInlines.h"
 #include "nsTextFrame.h"
 #include "nsUnicodeProperties.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #undef NOISY_BIDI
 #undef REALLY_NOISY_BIDI
@@ -75,7 +78,11 @@ static const char16_t kSeparators[] = {
 enum class BidiControlFrameType { Value };
 
 static bool IsIsolateControl(char16_t aChar) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_nbp_is_isolate_control(static_cast<uint32_t>(aChar)) != 0;
+#else
   return aChar == kLRI || aChar == kRLI || aChar == kFSI;
+#endif
 }
 
 // Given a ComputedStyle, return any bidi control character necessary to
@@ -86,17 +93,33 @@ static bool IsIsolateControl(char16_t aChar) {
 // Returns 0 if no override control character is implied by this style.
 static char16_t GetBidiOverride(ComputedStyle* aComputedStyle) {
   const nsStyleVisibility* vis = aComputedStyle->StyleVisibility();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_nbp_is_upright_vertical(
+          vis->mWritingMode == StyleWritingModeProperty::VerticalRl ? 1 : 0,
+          vis->mWritingMode == StyleWritingModeProperty::VerticalLr ? 1 : 0,
+          vis->mTextOrientation == StyleTextOrientation::Upright ? 1 : 0)) {
+#else
   if ((vis->mWritingMode == StyleWritingModeProperty::VerticalRl ||
        vis->mWritingMode == StyleWritingModeProperty::VerticalLr) &&
       vis->mTextOrientation == StyleTextOrientation::Upright) {
+#endif
     return kLRO;
   }
   const nsStyleTextReset* text = aComputedStyle->StyleTextReset();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<char16_t>(fb_gfx_nbp_override_char(
+      (text->mUnicodeBidi == StyleUnicodeBidi::BidiOverride ||
+       text->mUnicodeBidi == StyleUnicodeBidi::IsolateOverride)
+          ? 1
+          : 0,
+      StyleDirection::Rtl == vis->mDirection ? 1 : 0));
+#else
   if (text->mUnicodeBidi == StyleUnicodeBidi::BidiOverride ||
       text->mUnicodeBidi == StyleUnicodeBidi::IsolateOverride) {
     return StyleDirection::Rtl == vis->mDirection ? kRLO : kLRO;
   }
   return 0;
+#endif
 }
 
 // Given a ComputedStyle, return any bidi control character necessary to
@@ -114,11 +137,21 @@ static char16_t GetBidiControl(ComputedStyle* aComputedStyle) {
   const nsStyleTextReset* text = aComputedStyle->StyleTextReset();
   switch (text->mUnicodeBidi) {
     case StyleUnicodeBidi::Embed:
+#ifdef MOZ_FIREBLOOD_GECKO
+      return static_cast<char16_t>(
+          fb_gfx_nbp_embed_char(StyleDirection::Rtl == vis->mDirection ? 1 : 0));
+#else
       return StyleDirection::Rtl == vis->mDirection ? kRLE : kLRE;
+#endif
     case StyleUnicodeBidi::Isolate:
       // <bdi> element already has its directionality set from content so
       // we never need to return kFSI.
+#ifdef MOZ_FIREBLOOD_GECKO
+      return static_cast<char16_t>(fb_gfx_nbp_isolate_char(
+          StyleDirection::Rtl == vis->mDirection ? 1 : 0));
+#else
       return StyleDirection::Rtl == vis->mDirection ? kRLI : kLRI;
+#endif
     case StyleUnicodeBidi::IsolateOverride:
     case StyleUnicodeBidi::Plaintext:
       return kFSI;
