@@ -21910,6 +21910,116 @@ uint8_t fb_widget_clpp_is_type_supported(
     uint8_t cap_cache);
 uint8_t fb_widget_clpp_res_is_err(
     uint8_t is_err);
+uint8_t fb_widget_dmgr_no_doc(
+    uint8_t has_d);
+uint8_t fb_widget_dmgr_no_ps(
+    uint8_t has_ps);
+uint8_t fb_widget_dmgr_no_xpc(
+    uint8_t has_x);
+uint8_t fb_widget_dmgr_no_top_acc(
+    uint8_t has_a);
+uint8_t fb_widget_dmgr_no_progress(
+    uint8_t has_p);
+uint8_t fb_widget_dmgr_state_skip(
+    uint8_t is_sd,
+    uint8_t has_wp,
+    uint32_t flags,
+    uint32_t mask);
+uint32_t fb_widget_dmgr_load_event(
+    uint8_t succeeded,
+    uint8_t is_content_doc,
+    uint32_t complete_ev,
+    uint32_t stopped_ev);
+uint8_t fb_widget_dmgr_is_retargeted(
+    uint32_t load_flags,
+    uint32_t retarget_flag);
+uint8_t fb_widget_dmgr_is_reload_type(
+    uint32_t lt,
+    uint32_t r1,
+    uint32_t r2,
+    uint32_t r3,
+    uint32_t r4);
+uint8_t fb_widget_dmgr_no_ev_doc(
+    uint8_t has_d);
+uint8_t fb_widget_dmgr_no_rm_win_or_tgt(
+    uint8_t has_p);
+uint8_t fb_widget_dmgr_pdf_only_skip(
+    uint8_t allow_static,
+    uint8_t pdf_only);
+uint8_t fb_widget_dmgr_doc_ineligible(
+    uint8_t visible,
+    uint8_t is_res,
+    uint8_t allow_static,
+    uint8_t is_static,
+    uint8_t is_active,
+    uint8_t is_cur);
+uint8_t fb_widget_dmgr_uncommitted_print(
+    uint8_t allow_static,
+    uint8_t is_uncomm,
+    uint8_t is_printing);
+uint8_t fb_widget_dmgr_xul_embed_skip(
+    uint8_t has_owner,
+    uint8_t is_xul);
+uint8_t fb_widget_dmgr_bad_docshell(
+    uint8_t has_ds,
+    uint8_t is_invis);
+uint8_t fb_widget_dmgr_bad_ps(
+    uint8_t has_ps,
+    uint8_t is_destr);
+uint8_t fb_widget_dmgr_bad_widget(
+    uint8_t allow_static,
+    uint8_t has_w,
+    uint8_t is_invis);
+uint8_t fb_widget_dmgr_allow_no_parent(
+    uint8_t allow_static,
+    uint8_t is_parent_proc,
+    uint8_t pdf_only);
+uint8_t fb_widget_dmgr_need_parent_fail(
+    uint8_t has_p,
+    uint8_t allow_no_p);
+uint8_t fb_widget_dmgr_no_remote_docs(
+    uint8_t has_rd);
+uint8_t fb_widget_dmgr_should_proxy_remote(
+    uint8_t is_print);
+uint8_t fb_widget_dmgr_no_outer_for_remote(
+    uint8_t has_o);
+uint8_t fb_widget_dmgr_has_existing_xpc(
+    uint8_t has_x);
+uint8_t fb_widget_dmgr_no_doc_for_xpc(
+    uint8_t has_d);
+uint8_t fb_widget_upch_is_shutdown_phase(
+    uint8_t in_sd);
+uint8_t fb_widget_upch_no_singleton(
+    uint8_t has_s);
+uint8_t fb_widget_upch_tm_init_fail(
+    uint8_t failed);
+uint8_t fb_widget_upch_ep_bind_fail(
+    uint8_t ok);
+uint8_t fb_widget_upch_xpcom_init_fail(
+    uint8_t failed);
+uint8_t fb_widget_upch_is_generic_sandbox(
+    uint64_t kind,
+    uint64_t generic_kind);
+uint8_t fb_widget_upch_js_init_fail(
+    uint8_t ok);
+uint8_t fb_widget_upch_should_send_init_done(
+    uint8_t skip_pref);
+uint8_t fb_widget_upch_no_media_svc(
+    uint8_t has_m);
+uint8_t fb_widget_upch_no_js_oracle(
+    uint8_t has_j);
+uint8_t fb_widget_upch_has_profiler(
+    uint8_t has_p);
+uint8_t fb_widget_upch_profile_too_big(
+    uint64_t len,
+    uint64_t max_len);
+uint8_t fb_widget_upch_is_abnormal_sd(
+    uint32_t why,
+    uint32_t abnormal_why);
+uint32_t fb_widget_upch_media_timeout_ms(
+    uint8_t has_m);
+uint8_t fb_widget_upch_no_sandbox_test(
+    uint8_t ok);
 
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(

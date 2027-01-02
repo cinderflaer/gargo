@@ -58,7 +58,11 @@ DocManager::DocManager() : mDocAccessibleCache(2), mXPCDocumentCache(0) {}
 // DocManager public
 
 DocAccessible* DocManager::GetDocAccessible(Document* aDocument) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dmgr_no_doc(aDocument ? 1 : 0) != 0) return nullptr;
+#else
   if (!aDocument) return nullptr;
+#endif
 
   DocAccessible* docAcc = GetExistingDocAccessible(aDocument);
   if (docAcc) return docAcc;
@@ -67,7 +71,11 @@ DocAccessible* DocManager::GetDocAccessible(Document* aDocument) {
 }
 
 DocAccessible* DocManager::GetDocAccessible(const PresShell* aPresShell) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dmgr_no_ps(aPresShell ? 1 : 0) != 0) {
+#else
   if (!aPresShell) {
+#endif
     return nullptr;
   }
 
@@ -96,7 +104,11 @@ LocalAccessible* DocManager::FindAccessibleInCache(nsINode* aNode) const {
 
 void DocManager::RemoveFromXPCDocumentCache(DocAccessible* aDocument) {
   xpcAccessibleDocument* xpcDoc = mXPCDocumentCache.GetWeak(aDocument);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dmgr_no_xpc(xpcDoc ? 1 : 0) != 0) {
+#else
   if (!xpcDoc) {
+#endif
     return;
   }
   xpcDoc->Shutdown();
@@ -166,14 +178,22 @@ void DocManager::NotifyOfRemoteDocShutdown(DocAccessibleParent* aDoc) {
 }
 
 xpcAccessibleDocument* DocManager::GetXPCDocument(DocAccessible* aDocument) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dmgr_no_doc_for_xpc(aDocument ? 1 : 0) != 0) return nullptr;
+#else
   if (!aDocument) return nullptr;
+#endif
 
   return mXPCDocumentCache.GetOrInsertNew(aDocument, aDocument);
 }
 
 xpcAccessibleDocument* DocManager::GetXPCDocument(DocAccessibleParent* aDoc) {
   xpcAccessibleDocument* doc = GetCachedXPCDocument(aDoc);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dmgr_has_existing_xpc(doc ? 1 : 0) != 0) {
+#else
   if (doc) {
+#endif
     return doc;
   }
 
@@ -242,7 +262,11 @@ void DocManager::NotifyOfPrintDocument(dom::Document* aDoc) {
   // documents are static clones, so we force creation here.
   DocAccessible* topDocAcc =
       serv->CreateDocOrRootAccessible(aDoc, /* aAllowStatic */ true);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dmgr_no_top_acc(topDocAcc ? 1 : 0) != 0) {
+#else
   if (!topDocAcc) {
+#endif
     return;
   }
   // The accessibility refresh driver won't run for this document. We don't
@@ -281,7 +305,11 @@ void DocManager::NotifyOfPrintDocument(dom::Document* aDoc) {
 bool DocManager::Init() {
   nsCOMPtr<nsIWebProgress> progress = components::DocLoader::Service();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dmgr_no_progress(progress ? 1 : 0) != 0) return false;
+#else
   if (!progress) return false;
+#endif
 
   progress->AddProgressListener(static_cast<nsIWebProgressListener*>(this),
                                 nsIWebProgress::NOTIFY_STATE_DOCUMENT);
@@ -326,8 +354,14 @@ DocManager::OnStateChange(nsIWebProgress* aWebProgress, nsIRequest* aRequest,
                           uint32_t aStateFlags, nsresult aStatus) {
   NS_ASSERTION(aStateFlags & STATE_IS_DOCUMENT, "Other notifications excluded");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dmgr_state_skip(nsAccessibilityService::IsShutdown() ? 1 : 0,
+                                aWebProgress ? 1 : 0, aStateFlags,
+                                STATE_START | STATE_STOP) != 0) {
+#else
   if (nsAccessibilityService::IsShutdown() || !aWebProgress ||
       (aStateFlags & (STATE_START | STATE_STOP)) == 0) {
+#endif
     return NS_OK;
   }
 
@@ -350,6 +384,12 @@ DocManager::OnStateChange(nsIWebProgress* aWebProgress, nsIRequest* aRequest,
 #endif
 
     // Figure out an event type to notify the document has been loaded.
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t eventType = fb_widget_dmgr_load_event(
+        NS_SUCCEEDED(aStatus) ? 1 : 0, document->IsContentDocument() ? 1 : 0,
+        nsIAccessibleEvent::EVENT_DOCUMENT_LOAD_COMPLETE,
+        nsIAccessibleEvent::EVENT_DOCUMENT_LOAD_STOPPED);
+#else
     uint32_t eventType = nsIAccessibleEvent::EVENT_DOCUMENT_LOAD_STOPPED;
 
     // Some XUL documents get start state and then stop state with failure
@@ -358,6 +398,7 @@ DocManager::OnStateChange(nsIWebProgress* aWebProgress, nsIRequest* aRequest,
     if (NS_SUCCEEDED(aStatus) || !document->IsContentDocument()) {
       eventType = nsIAccessibleEvent::EVENT_DOCUMENT_LOAD_COMPLETE;
     }
+#endif
 
     // If end consumer has been retargeted for loaded content then do not fire
     // any event because it means no new document has been loaded, for example,
@@ -365,7 +406,13 @@ DocManager::OnStateChange(nsIWebProgress* aWebProgress, nsIRequest* aRequest,
     if (aRequest) {
       uint32_t loadFlags = 0;
       aRequest->GetLoadFlags(&loadFlags);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_dmgr_is_retargeted(
+              loadFlags, nsIChannel::LOAD_RETARGETED_DOCUMENT_URI) != 0)
+        eventType = 0;
+#else
       if (loadFlags & nsIChannel::LOAD_RETARGETED_DOCUMENT_URI) eventType = 0;
+#endif
     }
 
     HandleDOMDocumentLoad(document, eventType);
@@ -390,11 +437,18 @@ DocManager::OnStateChange(nsIWebProgress* aWebProgress, nsIRequest* aRequest,
   bool isReloading = false;
   uint32_t loadType;
   docShell->GetLoadType(&loadType);
+#ifdef MOZ_FIREBLOOD_GECKO
+  isReloading =
+      fb_widget_dmgr_is_reload_type(
+          loadType, LOAD_RELOAD_NORMAL, LOAD_RELOAD_BYPASS_CACHE,
+          LOAD_RELOAD_BYPASS_PROXY, LOAD_RELOAD_BYPASS_PROXY_AND_CACHE) != 0;
+#else
   if (loadType == LOAD_RELOAD_NORMAL || loadType == LOAD_RELOAD_BYPASS_CACHE ||
       loadType == LOAD_RELOAD_BYPASS_PROXY ||
       loadType == LOAD_RELOAD_BYPASS_PROXY_AND_CACHE) {
     isReloading = true;
   }
+#endif
 
   docAcc->NotifyOfLoading(isReloading);
   return NS_OK;
@@ -452,7 +506,11 @@ DocManager::HandleEvent(Event* aEvent) {
 
   nsCOMPtr<Document> document = do_QueryInterface(aEvent->GetTarget());
   NS_ASSERTION(document, "pagehide or DOMContentLoaded for non document!");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dmgr_no_ev_doc(document ? 1 : 0) != 0) return NS_OK;
+#else
   if (!document) return NS_OK;
+#endif
 
   if (type.EqualsLiteral("pagehide")) {
     // 'pagehide' event is registered on every DOM document we create an
@@ -536,7 +594,11 @@ void DocManager::AddListeners(Document* aDocument,
 
 void DocManager::RemoveListeners(Document* aDocument) {
   nsPIDOMWindowOuter* window = aDocument->GetWindow();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dmgr_no_rm_win_or_tgt(window ? 1 : 0) != 0) return;
+#else
   if (!window) return;
+#endif
 
   EventTarget* target = window->GetChromeEventHandler();
   if (!target) return;
@@ -557,7 +619,13 @@ DocAccessible* DocManager::CreateDocOrRootAccessible(Document* aDocument,
   // (DOM load notifications, GetDocAccessible, etc.) defaults to false.
   // Suppress those other cases here so unrelated documents loaded while a
   // tagged PDF is being generated don't get DocAccessibles.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dmgr_pdf_only_skip(
+          aAllowStatic ? 1 : 0,
+          nsAccessibilityService::IsOnlyForPdfOutput() ? 1 : 0) != 0) {
+#else
   if (!aAllowStatic && nsAccessibilityService::IsOnlyForPdfOutput()) {
+#endif
     return nullptr;
   }
 
@@ -565,10 +633,20 @@ DocAccessible* DocManager::CreateDocOrRootAccessible(Document* aDocument,
   // (printing) documents, documents without a docshell, and documents that
   // are no longer current for their WindowGlobal (e.g. the initial about:blank
   // after its WindowGlobal has been reused for a new document).
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dmgr_doc_ineligible(
+          nsCoreUtils::IsDocumentVisibleConsideringInProcessAncestors(aDocument)
+              ? 1
+              : 0,
+          aDocument->IsResourceDoc() ? 1 : 0, aAllowStatic ? 1 : 0,
+          aDocument->IsStaticDocument() ? 1 : 0, aDocument->IsActive() ? 1 : 0,
+          aDocument->IsCurrentActiveDocument() ? 1 : 0) != 0) {
+#else
   if (!nsCoreUtils::IsDocumentVisibleConsideringInProcessAncestors(aDocument) ||
       aDocument->IsResourceDoc() ||
       (!aAllowStatic && aDocument->IsStaticDocument()) ||
       !aDocument->IsActive() || !aDocument->IsCurrentActiveDocument()) {
+#endif
     return nullptr;
   }
 
@@ -577,14 +655,27 @@ DocAccessible* DocManager::CreateDocOrRootAccessible(Document* aDocument,
   // above).
   if (!aAllowStatic && aDocument->IsUncommittedInitialDocument()) {
     dom::BrowsingContext* bc = aDocument->GetBrowsingContext();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_dmgr_uncommitted_print(
+            aAllowStatic ? 1 : 0,
+            aDocument->IsUncommittedInitialDocument() ? 1 : 0,
+            (bc && bc->Top()->GetIsPrinting()) ? 1 : 0) != 0) {
+#else
     if (bc && bc->Top()->GetIsPrinting()) {
+#endif
       return nullptr;
     }
   }
 
   if (IPCAccessibilityActive()) {
     nsIContent* ownerContent = aDocument->GetEmbedderElement();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_dmgr_xul_embed_skip(
+            ownerContent ? 1 : 0,
+            (ownerContent && ownerContent->IsXULElement()) ? 1 : 0) != 0) {
+#else
     if (ownerContent && ownerContent->IsXULElement()) {
+#endif
       // Don't create accessibles for embedded XUL documents in content process,
       // since they are not used and we don't want to waste resources on them.
       // We can get here when a XUL document is loaded in a <browser>, <editor>
@@ -594,7 +685,13 @@ DocAccessible* DocManager::CreateDocOrRootAccessible(Document* aDocument,
   }
 
   nsIDocShell* docShell = aDocument->GetDocShell();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dmgr_bad_docshell(
+          docShell ? 1 : 0, (docShell && docShell->IsInvisible()) ? 1 : 0) !=
+      0) {
+#else
   if (!docShell || docShell->IsInvisible()) {
+#endif
     return nullptr;
   }
 
@@ -602,13 +699,27 @@ DocAccessible* DocManager::CreateDocOrRootAccessible(Document* aDocument,
   // root frame because DOM focus can hit such documents and ignoring them would
   // prevent a11y focus.
   PresShell* presShell = aDocument->GetPresShell();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dmgr_bad_ps(
+          presShell ? 1 : 0, (presShell && presShell->IsDestroying()) ? 1 : 0) !=
+      0) {
+#else
   if (!presShell || presShell->IsDestroying()) {
+#endif
     return nullptr;
   }
 
   nsIWidget* widget = presShell->GetRootWidget();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dmgr_bad_widget(
+          aAllowStatic ? 1 : 0, widget ? 1 : 0,
+          (widget && widget->GetWindowType() == widget::WindowType::Invisible)
+              ? 1
+              : 0) != 0) {
+#else
   if (!aAllowStatic &&
       (!widget || widget->GetWindowType() == widget::WindowType::Invisible)) {
+#endif
     return nullptr;
   }
 
@@ -626,9 +737,16 @@ DocAccessible* DocManager::CreateDocOrRootAccessible(Document* aDocument,
     // 2. When this is a printing document and the accessibility service is in
     // PDF output only mode. In this case, we should still return the document,
     // just without a parent.
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool shouldAllowNoParent =
+        fb_widget_dmgr_allow_no_parent(
+            aAllowStatic ? 1 : 0, XRE_IsParentProcess() ? 1 : 0,
+            nsAccessibilityService::IsOnlyForPdfOutput() ? 1 : 0) != 0;
+#else
     const bool shouldAllowNoParent =
         aAllowStatic && XRE_IsParentProcess() &&
         nsAccessibilityService::IsOnlyForPdfOutput();
+#endif
     NS_ASSERTION(
         parentDocAcc ||
             (BasePrincipal::Cast(aDocument->GetPrincipal())->AddonPolicy() &&
@@ -639,7 +757,12 @@ DocAccessible* DocManager::CreateDocOrRootAccessible(Document* aDocument,
                  ->IsInvisible()) ||
             shouldAllowNoParent,
         "Can't create an accessible for the document!");
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_dmgr_need_parent_fail(parentDocAcc ? 1 : 0,
+                                        shouldAllowNoParent ? 1 : 0) != 0) {
+#else
     if (!parentDocAcc && !shouldAllowNoParent) {
+#endif
       return nullptr;
     }
   }
@@ -721,7 +844,11 @@ void DocManager::ClearDocCache() {
 
 void DocManager::RemoteDocAdded(DocAccessibleParent* aDoc) {
   MOZ_ASSERT(aDoc->IsTopLevel());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dmgr_no_remote_docs(sRemoteDocuments ? 1 : 0) != 0) {
+#else
   if (!sRemoteDocuments) {
+#endif
     sRemoteDocuments = new nsTArray<DocAccessibleParent*>;
     ClearOnShutdown(&sRemoteDocuments);
   }
@@ -729,10 +856,19 @@ void DocManager::RemoteDocAdded(DocAccessibleParent* aDoc) {
   MOZ_ASSERT(!sRemoteDocuments->Contains(aDoc),
              "How did we already have the doc!");
   sRemoteDocuments->AppendElement(aDoc);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dmgr_should_proxy_remote(aDoc->IsPrintDoc() ? 1 : 0) != 0) {
+#else
   if (!aDoc->IsPrintDoc()) {
+#endif
     ProxyCreated(aDoc);
     // Fire a reorder event on the OuterDocAccessible.
-    if (LocalAccessible* outerDoc = aDoc->OuterDocOfRemoteBrowser()) {
+    LocalAccessible* outerDoc = aDoc->OuterDocOfRemoteBrowser();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_dmgr_no_outer_for_remote(outerDoc ? 1 : 0) == 0) {
+#else
+    if (outerDoc) {
+#endif
       MOZ_ASSERT(outerDoc->Document());
       auto reorder = MakeRefPtr<AccReorderEvent>(outerDoc);
       outerDoc->Document()->FireDelayedEvent(reorder);

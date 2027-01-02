@@ -72,11 +72,22 @@ UtilityProcessChild::~UtilityProcessChild() = default;
 /* static */
 RefPtr<UtilityProcessChild> UtilityProcessChild::GetSingleton() {
   MOZ_ASSERT(XRE_IsUtilityProcess());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_upch_is_shutdown_phase(
+          AppShutdown::IsInOrBeyond(ShutdownPhase::XPCOMShutdownFinal) ? 1
+                                                                       : 0) !=
+      0) {
+#else
   if (AppShutdown::IsInOrBeyond(ShutdownPhase::XPCOMShutdownFinal)) {
+#endif
     return nullptr;
   }
   StaticMutexAutoLock lock(sUtilityProcessChildMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_upch_no_singleton(sUtilityProcessChild ? 1 : 0) != 0) {
+#else
   if (!sUtilityProcessChild) {
+#endif
     sUtilityProcessChild = new UtilityProcessChild();
   }
   return sUtilityProcessChild;
@@ -95,12 +106,22 @@ bool UtilityProcessChild::Init(mozilla::ipc::UntypedEndpoint&& aEndpoint,
 
   // Initialize the thread manager before starting IPC. Otherwise, messages
   // may be posted to the main thread and we won't be able to process them.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_upch_tm_init_fail(
+          NS_FAILED(nsThreadManager::get().Init()) ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(NS_FAILED(nsThreadManager::get().Init()))) {
+#endif
     return false;
   }
 
   // Now it's safe to start IPC.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_upch_ep_bind_fail(aEndpoint.Bind(this) ? 1 : 0) !=
+                 0)) {
+#else
   if (NS_WARN_IF(!aEndpoint.Bind(this))) {
+#endif
     return false;
   }
 
@@ -125,7 +146,12 @@ bool UtilityProcessChild::Init(mozilla::ipc::UntypedEndpoint&& aEndpoint,
   // Init crash reporter support.
   ipc::CrashReporterClient::InitSingleton(this);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_upch_xpcom_init_fail(NS_FAILED(NS_InitMinimalXPCOM()) ? 1 : 0) !=
+      0) {
+#else
   if (NS_FAILED(NS_InitMinimalXPCOM())) {
+#endif
     return false;
   }
 
@@ -133,8 +159,15 @@ bool UtilityProcessChild::Init(mozilla::ipc::UntypedEndpoint&& aEndpoint,
 
   // At the moment, only ORB uses JSContext in the
   // Utility Process and ORB uses GENERIC_UTILITY
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_upch_is_generic_sandbox(
+          static_cast<uint64_t>(mSandbox),
+          static_cast<uint64_t>(SandboxingKind::GENERIC_UTILITY)) != 0) {
+    if (fb_widget_upch_js_init_fail(JS_FrontendOnlyInit() ? 1 : 0) != 0) {
+#else
   if (mSandbox == SandboxingKind::GENERIC_UTILITY) {
     if (!JS_FrontendOnlyInit()) {
+#endif
       return false;
     }
 #if defined(__OpenBSD__) && defined(MOZ_SANDBOX)
@@ -149,7 +182,14 @@ bool UtilityProcessChild::Init(mozilla::ipc::UntypedEndpoint&& aEndpoint,
 
   // Notify the parent process that we have finished our init and that it can
   // now resolve the pending promise of process startup
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_upch_should_send_init_done(
+          StaticPrefs::dom_ipc_utilityProcess_testing_skipInitCompleted()
+              ? 1
+              : 0) != 0) {
+#else
   if (!StaticPrefs::dom_ipc_utilityProcess_testing_skipInitCompleted()) {
+#endif
     SendInitCompleted();
 
     PROFILER_MARKER_UNTYPED(
@@ -272,7 +312,12 @@ IPCResult UtilityProcessChild::RecvStartPKCS11ModuleService(
 #if defined(MOZ_SANDBOX) && defined(MOZ_DEBUG) && defined(ENABLE_TESTS)
 mozilla::ipc::IPCResult UtilityProcessChild::RecvInitSandboxTesting(
     Endpoint<PSandboxTestingChild>&& aEndpoint) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_upch_no_sandbox_test(
+          SandboxTestingChild::Initialize(std::move(aEndpoint)) ? 1 : 0) != 0) {
+#else
   if (!SandboxTestingChild::Initialize(std::move(aEndpoint))) {
+#endif
     return IPC_FAIL(
         this, "InitSandboxTesting failed to initialise the child process.");
   }
@@ -309,7 +354,11 @@ mozilla::ipc::IPCResult UtilityProcessChild::RecvStartUtilityMediaService(
       MarkerOptions(MarkerTiming::IntervalUntilNowFrom(mChildStartTime)));
   mUtilityMediaServiceInstance =
       new UtilityMediaServiceParent(std::move(aUpdates));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_upch_no_media_svc(mUtilityMediaServiceInstance ? 1 : 0) != 0) {
+#else
   if (!mUtilityMediaServiceInstance) {
+#endif
     return IPC_FAIL(this, "Failed to create UtilityMediaServiceParent");
   }
 
@@ -323,7 +372,11 @@ mozilla::ipc::IPCResult UtilityProcessChild::RecvStartJSOracleService(
       "UtilityProcessChild::RecvStartJSOracleService", JS,
       MarkerOptions(MarkerTiming::IntervalUntilNowFrom(mChildStartTime)));
   mJSOracleInstance = new mozilla::dom::JSOracleChild();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_upch_no_js_oracle(mJSOracleInstance ? 1 : 0) != 0) {
+#else
   if (!mJSOracleInstance) {
+#endif
     return IPC_FAIL(this, "Failed to create JSOracleParent");
   }
 
@@ -406,14 +459,24 @@ mozilla::ipc::IPCResult UtilityProcessChild::RecvShutdown() {
   glean::FlushFOGData(
       [](ByteBuf&& aBuf) { glean::SendFOGData(std::move(aBuf)); });
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_upch_has_profiler(mProfilerController ? 1 : 0) != 0) {
+#else
   if (mProfilerController) {
+#endif
     ProfileAndAdditionalInformation shutdownProfileAndAdditionalInformation =
         mProfilerController->GrabShutdownProfileAndShutdown();
     mProfilerController = nullptr;
 
-    if (const size_t len =
-            shutdownProfileAndAdditionalInformation.InlineIPCSize();
-        len >= size_t(IPC::Channel::kMaximumMessageSize)) {
+    const size_t len =
+        shutdownProfileAndAdditionalInformation.InlineIPCSize();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_upch_profile_too_big(
+            static_cast<uint64_t>(len),
+            static_cast<uint64_t>(IPC::Channel::kMaximumMessageSize)) != 0) {
+#else
+    if (len >= size_t(IPC::Channel::kMaximumMessageSize)) {
+#endif
       shutdownProfileAndAdditionalInformation.mProfile = nsPrintfCString(
           "*Profile from pid %u bigger (%zu) than IPC max (%zu)",
           unsigned(profiler_current_process_id().ToNumber()), len,
@@ -443,7 +506,13 @@ void UtilityProcessChild::ActorDestroy(ActorDestroyReason aWhy) {
   DestroySandboxProfiler();
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_upch_is_abnormal_sd(static_cast<uint32_t>(aWhy),
+                                    static_cast<uint32_t>(AbnormalShutdown)) !=
+      0) {
+#else
   if (AbnormalShutdown == aWhy) {
+#endif
     NS_WARNING("Shutting down Utility process early due to a crash!");
     ipc::ProcessChild::QuickExit();
   }
@@ -459,11 +528,19 @@ void UtilityProcessChild::ActorDestroy(ActorDestroyReason aWhy) {
     mProfilerController = nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t timeout =
+      fb_widget_upch_media_timeout_ms(mUtilityMediaServiceInstance ? 1 : 0);
+  if (mUtilityMediaServiceInstance) {
+    mUtilityMediaServiceInstance = nullptr;
+  }
+#else
   uint32_t timeout = 0;
   if (mUtilityMediaServiceInstance) {
     mUtilityMediaServiceInstance = nullptr;
     timeout = 10 * 1000;
   }
+#endif
 
   mJSOracleInstance = nullptr;
 
