@@ -1347,10 +1347,19 @@ void CycleCollectedJSRuntime::GCSliceCallback(JSContext* aContext,
         NS_FAILED(DebuggerOnGCRunnable::Enqueue(aContext, aDesc)) &&
         reason != JS::GCReason::SHUTDOWN_CC &&
         reason != JS::GCReason::DESTROY_RUNTIME &&
+#ifdef MOZ_FIREBLOOD_GECKO
+        fb_xpcom_ccjr3_not_shutdown_reason(
+            reason == JS::GCReason::XPCONNECT_SHUTDOWN ? 1u : 0u) != 0u);
+  }
+
+  if (fb_xpcom_ccjr3_has_prev_slice_cb(self->mPrevGCSliceCallback ? 1u : 0u) !=
+      0u) {
+#else
         reason != JS::GCReason::XPCONNECT_SHUTDOWN);
   }
 
   if (self->mPrevGCSliceCallback) {
+#endif
     self->mPrevGCSliceCallback(aContext, aProgress, aDesc);
   }
 }
@@ -1380,7 +1389,12 @@ struct GCMinorMarker : public BaseMarkerType<GCMinorMarker> {
   static void StreamJSONMarkerData(
       mozilla::baseprofiler::SpliceableJSONWriter& aWriter,
       const mozilla::ProfilerString8View& aTimingJSON) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ccjr3_has_timing_json(
+            static_cast<uint64_t>(aTimingJSON.Length())) != 0u) {
+#else
     if (aTimingJSON.Length() != 0) {
+#endif
       aWriter.SplicedJSONProperty("nursery", aTimingJSON);
     } else {
       aWriter.NullProperty("nursery");
@@ -1396,6 +1410,27 @@ void CycleCollectedJSRuntime::GCNurseryCollectionCallback(
   MOZ_ASSERT(self->GetContext()->Context() == aContext);
 
   TimeStamp now = TimeStamp::Now();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ccjr3_is_nursery_start(
+          static_cast<uint32_t>(aProgress),
+          static_cast<uint32_t>(
+              JS::GCNurseryProgress::GC_NURSERY_COLLECTION_START)) != 0u) {
+    self->mLatestNurseryCollectionStart = now;
+  } else if (fb_xpcom_ccjr3_is_nursery_end(
+                 static_cast<uint32_t>(aProgress),
+                 static_cast<uint32_t>(
+                     JS::GCNurseryProgress::GC_NURSERY_COLLECTION_END)) != 0u) {
+    PerfStats::RecordMeasurement(PerfStats::Metric::MinorGC,
+                                 now - self->mLatestNurseryCollectionStart);
+  }
+
+  if (fb_xpcom_ccjr3_should_mark_minor_gc(
+          fb_xpcom_ccjr3_is_nursery_end(
+              static_cast<uint32_t>(aProgress),
+              static_cast<uint32_t>(
+                  JS::GCNurseryProgress::GC_NURSERY_COLLECTION_END)),
+          profiler_thread_is_being_profiled_for_markers() ? 1u : 0u) != 0u) {
+#else
   if (aProgress == JS::GCNurseryProgress::GC_NURSERY_COLLECTION_START) {
     self->mLatestNurseryCollectionStart = now;
   } else if (aProgress == JS::GCNurseryProgress::GC_NURSERY_COLLECTION_END) {
@@ -1405,6 +1440,7 @@ void CycleCollectedJSRuntime::GCNurseryCollectionCallback(
 
   if (aProgress == JS::GCNurseryProgress::GC_NURSERY_COLLECTION_END &&
       profiler_thread_is_being_profiled_for_markers()) {
+#endif
     profiler_add_marker(
         "GCMinor", baseprofiler::category::GCCC,
         MarkerTiming::Interval(self->mLatestNurseryCollectionStart, now),
@@ -1427,7 +1463,11 @@ void CycleCollectedJSRuntime::OutOfMemoryCallback(JSContext* aContext,
 
 /* static */
 void* CycleCollectedJSRuntime::BeforeWaitCallback(uint8_t* aMemory) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_xpcom_ccjr3_has_mem_cookie(aMemory ? 1u : 0u) != 0u);
+#else
   MOZ_ASSERT(aMemory);
+#endif
 
   // aMemory is stack allocated memory to contain our RAII object. This allows
   // for us to avoid allocations on the heap during this callback.
@@ -1436,13 +1476,22 @@ void* CycleCollectedJSRuntime::BeforeWaitCallback(uint8_t* aMemory) {
 
 /* static */
 void CycleCollectedJSRuntime::AfterWaitCallback(void* aCookie) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_xpcom_ccjr3_has_after_cookie(aCookie ? 1u : 0u) != 0u);
+#else
   MOZ_ASSERT(aCookie);
+#endif
   static_cast<dom::AutoYieldJSThreadExecution*>(aCookie)
       ->~AutoYieldJSThreadExecution();
 }
 
 void CycleCollectedJSRuntime::TraceNativeBlackRoots(JSTracer* aTracer) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  CycleCollectedJSContext* context = GetContext();
+  if (fb_xpcom_ccjr3_has_ctx(context ? 1u : 0u) != 0u) {
+#else
   if (CycleCollectedJSContext* context = GetContext()) {
+#endif
     context->TraceMicroTasks(aTracer);
   }
   TraceAdditionalNativeBlackRoots(aTracer);
@@ -1505,6 +1554,21 @@ struct CheckZoneTracer : public TraceCallbacks {
       : mClassName(aClassName), mZone(aZone) {}
 
   void checkZone(JS::Zone* aZone, const char* aName) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ccjr3_is_atoms_zone(JS::IsAtomsZone(aZone) ? 1u : 0u) != 0u) {
+      // Any holder may contain pointers into the atoms zone.
+      return;
+    }
+
+    if (fb_xpcom_ccjr3_missing_zone(mZone ? 1u : 0u) != 0u) {
+      mZone = aZone;
+      return;
+    }
+
+    if (fb_xpcom_ccjr3_zone_eq(aZone == mZone ? 1u : 0u) != 0u) {
+      return;
+    }
+#else
     if (JS::IsAtomsZone(aZone)) {
       // Any holder may contain pointers into the atoms zone.
       return;
@@ -1518,6 +1582,7 @@ struct CheckZoneTracer : public TraceCallbacks {
     if (aZone == mZone) {
       return;
     }
+#endif
 
     // Most JS holders only contain pointers to GC things in a single zone. We
     // group holders by referent zone where possible, allowing us to improve GC
@@ -1537,35 +1602,55 @@ struct CheckZoneTracer : public TraceCallbacks {
   virtual void Trace(JS::Heap<JS::Value>* aPtr, const char* aName,
                      void* aClosure) const override {
     JS::Value value = aPtr->unbarrieredGet();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ccjr3_is_gc_thing(value.isGCThing() ? 1u : 0u) != 0u) {
+#else
     if (value.isGCThing()) {
+#endif
       checkZone(JS::GetGCThingZone(value.toGCCellPtr()), aName);
     }
   }
   virtual void Trace(JS::Heap<jsid>* aPtr, const char* aName,
                      void* aClosure) const override {
     jsid id = aPtr->unbarrieredGet();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ccjr3_id_is_gc_thing(id.isGCThing() ? 1u : 0u) != 0u) {
+#else
     if (id.isGCThing()) {
+#endif
       MOZ_ASSERT(JS::IsAtomsZone(JS::GetTenuredGCThingZone(id.toGCCellPtr())));
     }
   }
   virtual void Trace(JS::Heap<JSObject*>* aPtr, const char* aName,
                      void* aClosure) const override {
     JSObject* obj = aPtr->unbarrieredGet();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ccjr3_has_obj(obj ? 1u : 0u) != 0u) {
+#else
     if (obj) {
+#endif
       checkZone(js::GetObjectZoneFromAnyThread(obj), aName);
     }
   }
   virtual void Trace(nsWrapperCache* aPtr, const char* aName,
                      void* aClosure) const override {
     JSObject* obj = aPtr->GetWrapperPreserveColor();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ccjr3_has_wrapper(obj ? 1u : 0u) != 0u) {
+#else
     if (obj) {
+#endif
       checkZone(js::GetObjectZoneFromAnyThread(obj), aName);
     }
   }
   virtual void Trace(JS::TenuredHeap<JSObject*>* aPtr, const char* aName,
                      void* aClosure) const override {
     JSObject* obj = aPtr->unbarrieredGetPtr();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ccjr3_has_tenured_ptr(obj ? 1u : 0u) != 0u) {
+#else
     if (obj) {
+#endif
       checkZone(js::GetObjectZoneFromAnyThread(obj), aName);
     }
   }

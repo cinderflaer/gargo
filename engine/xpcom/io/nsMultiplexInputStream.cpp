@@ -952,6 +952,53 @@ nsMultiplexInputStream::OnInputStreamReady(nsIAsyncInputStream* aStream) {
       // Only check `Available()` if `aStream` is actually the current stream,
       // otherwise we'll always want to re-poll, as we got the callback for the
       // wrong stream.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_mis2_is_cur_async(
+              static_cast<uint64_t>(mCurrentStream),
+              static_cast<uint64_t>(mStreams.Length()),
+              (mCurrentStream < mStreams.Length() &&
+               aStream == mStreams[mCurrentStream].mAsyncStream)
+                  ? 1u
+                  : 0u) != 0u) {
+        rv = aStream->Available(&avail);
+      }
+      if (fb_xpcom_mis2_need_advance_or_wait(
+              static_cast<uint32_t>(rv),
+              static_cast<uint32_t>(NS_BASE_STREAM_CLOSED), avail) != 0u) {
+        if (fb_xpcom_mis2_rv_failed(static_cast<uint32_t>(rv)) != 0u) {
+          NextStream();
+        }
+
+        // Unlock and invoke AsyncWaitInternal to wait again.  If this succeeds,
+        // we'll be called again, otherwise fall through and notify.
+        MutexAutoUnlock unlock(mLock);
+        if (fb_xpcom_mis2_rv_succeeded(
+                static_cast<uint32_t>(AsyncWaitInternal())) != 0u) {
+          return NS_OK;
+        }
+      }
+    }
+
+    mAsyncWaitCallback.swap(callback);
+    mAsyncWaitEventTarget = nullptr;
+  }
+
+  return fb_xpcom_mis2_has_callback(callback ? 1u : 0u) != 0u
+             ? callback->OnInputStreamReady(this)
+             : NS_OK;
+}
+
+void nsMultiplexInputStream::AsyncWaitCompleted() {
+  nsCOMPtr<nsIInputStreamCallback> callback;
+
+  {
+    MutexAutoLock lock(mLock);
+
+    // The callback has been nullified in the meantime.
+    if (fb_xpcom_mis2_is_cb_null(mAsyncWaitCallback ? 1u : 0u) != 0u) {
+      return;
+    }
+#else
       if (mCurrentStream < mStreams.Length() &&
           aStream == mStreams[mCurrentStream].mAsyncStream) {
         rv = aStream->Available(&avail);
@@ -994,6 +1041,7 @@ void nsMultiplexInputStream::AsyncWaitCompleted() {
     if (!mAsyncWaitCallback) {
       return;
     }
+#endif
 
     mAsyncWaitCallback.swap(callback);
     mAsyncWaitEventTarget = nullptr;
@@ -1025,7 +1073,11 @@ void nsMultiplexInputStream::SerializedComplexityInternal(
     uint32_t* aTransferables, bool* aSerializeAsPipe) {
   mLock.AssertCurrentThreadOwns();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_mis2_started_reading(HasStartedReading() ? 1u : 0u) != 0u) {
+#else
   if (HasStartedReading()) {
+#endif
     NS_WARNING("Serializing partially-consumed multiplex stream as a pipe");
     *aSerializeAsPipe = true;
     *aSizeUsed = 0;
@@ -1049,7 +1101,11 @@ void nsMultiplexInputStream::SerializedComplexityInternal(
                                             maxSize.value(), &sizeUsed, &pipes,
                                             &transferables);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    MOZ_ASSERT(fb_xpcom_mis2_size_ge(maxSize.value(), sizeUsed) != 0u);
+#else
     MOZ_ASSERT(maxSize.value() >= sizeUsed);
+#endif
 
     maxSize -= sizeUsed;
     MOZ_DIAGNOSTIC_ASSERT(maxSize.isValid());
@@ -1064,6 +1120,28 @@ void nsMultiplexInputStream::SerializedComplexityInternal(
   // If the combination of all streams when serialized independently is
   // sufficiently complex, we may choose to serialize it as a pipe to limit the
   // complexity of the payload.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_mis2_no_transferables(totalTransferables.value()) != 0u) {
+    // If there are no transferables within our serialization, and it would
+    // contain at least one pipe, serialize the entire payload as a pipe for
+    // simplicity.
+    *aSerializeAsPipe =
+        fb_xpcom_mis2_pipe_simple(totalSizeUsed.value(), totalPipes.value()) !=
+        0u;
+  } else {
+    // Otherwise, we may want to still serialize in segments to take advantage
+    // of the efficiency of serializing transferables. We'll only serialize as a
+    // pipe if the total attachment count exceeds kMaxAttachmentThreshold.
+    CheckedUint32 totalAttachments = totalPipes + totalTransferables;
+    MOZ_ASSERT(fb_xpcom_mis2_max_attachments() == 8u);
+    *aSerializeAsPipe =
+        fb_xpcom_mis2_attachments_over_cap(
+            totalAttachments.isValid() ? 1u : 0u,
+            totalAttachments.isValid() ? totalAttachments.value() : 0u) != 0u;
+  }
+
+  if (fb_xpcom_mis2_serialize_as_pipe(*aSerializeAsPipe ? 1u : 0u) != 0u) {
+#else
   if (totalTransferables.value() == 0) {
     // If there are no transferables within our serialization, and it would
     // contain at least one pipe, serialize the entire payload as a pipe for
@@ -1080,6 +1158,7 @@ void nsMultiplexInputStream::SerializedComplexityInternal(
   }
 
   if (*aSerializeAsPipe) {
+#endif
     NS_WARNING(
         nsPrintfCString("Choosing to serialize multiplex stream as a pipe "
                         "(would be %u bytes, %u pipes, %u transferables)",
@@ -1118,7 +1197,11 @@ void nsMultiplexInputStream::Serialize(InputStreamParams& aParams,
   CheckedUint32 maxSize = aMaxSize;
 
   uint32_t streamCount = mStreams.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_mis2_has_streams(streamCount) != 0u) {
+#else
   if (streamCount) {
+#endif
     nsTArray<InputStreamParams>& streams = params.streams();
 
     streams.SetCapacity(streamCount);
@@ -1140,12 +1223,23 @@ void nsMultiplexInputStream::Serialize(InputStreamParams& aParams,
 
   aParams = std::move(params);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_xpcom_mis2_has_size_out(aSizeUsed ? 1u : 0u) != 0u);
+#else
   MOZ_ASSERT(aSizeUsed);
+#endif
   *aSizeUsed = totalSizeUsed.value();
 }
 
 bool nsMultiplexInputStream::Deserialize(const InputStreamParams& aParams) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_mis2_bad_params_type(
+          static_cast<uint32_t>(aParams.type()),
+          static_cast<uint32_t>(
+              InputStreamParams::TMultiplexInputStreamParams)) != 0u) {
+#else
   if (aParams.type() != InputStreamParams::TMultiplexInputStreamParams) {
+#endif
     NS_ERROR("Received unknown parameters from the other process!");
     return false;
   }
@@ -1159,7 +1253,11 @@ bool nsMultiplexInputStream::Deserialize(const InputStreamParams& aParams) {
   for (uint32_t index = 0; index < streamCount; index++) {
     nsCOMPtr<nsIInputStream> stream =
         InputStreamHelper::DeserializeInputStream(streams[index]);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_mis2_has_deser_stream(stream ? 1u : 0u) == 0u) {
+#else
     if (!stream) {
+#endif
       NS_WARNING("Deserialize failed!");
       return false;
     }
@@ -1178,7 +1276,11 @@ nsMultiplexInputStream::GetCloneable(bool* aCloneable) {
   MutexAutoLock lock(mLock);
   // XXXnsm Cloning a multiplex stream which has started reading is not
   // permitted right now.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_mis2_started_reading(HasStartedReading() ? 1u : 0u) != 0u) {
+#else
   if (HasStartedReading()) {
+#endif
     *aCloneable = false;
     return NS_OK;
   }
@@ -1203,7 +1305,11 @@ nsMultiplexInputStream::Clone(nsIInputStream** aClone) {
 
   // XXXnsm Cloning a multiplex stream which has started reading is not
   // permitted right now.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_mis2_started_reading(HasStartedReading() ? 1u : 0u) != 0u) {
+#else
   if (HasStartedReading()) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -1246,7 +1352,11 @@ NS_IMETHODIMP
 nsMultiplexInputStream::Length(int64_t* aLength) {
   MutexAutoLock lock(mLock);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_mis2_started_reading(HasStartedReading() ? 1u : 0u) != 0u) {
+#else
   if (HasStartedReading()) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
 
@@ -1444,7 +1554,11 @@ nsMultiplexInputStream::AsyncLengthWait(nsIInputStreamLengthCallback* aCallback,
 
   MutexAutoLock lock(mLock);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_mis2_started_reading(HasStartedReading() ? 1u : 0u) != 0u) {
+#else
   if (HasStartedReading()) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
 

@@ -493,19 +493,35 @@ int32_t nsHtml5Highlighter::Transition(int32_t aState, bool aReconsume,
       break;
   }
   nsHtml5TreeOperation* treeOp = mOpQueue.AppendElement();
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ASSERTION(fb_xpcom_hl3_has_tree_op(treeOp ? 1u : 0u) != 0u,
+               "Tree op allocation failed.");
+#else
   NS_ASSERTION(treeOp, "Tree op allocation failed.");
+#endif
   treeOp->Init(mozilla::AsVariant(opStreamEnded()));
   return FlushOps().isOk();
 }
 
 void nsHtml5Highlighter::SetBuffer(nsHtml5UTF16Buffer* aBuffer) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_xpcom_hl3_no_old_buf(mBuffer ? 1u : 0u) != 0u,
+             "Old buffer still here!");
+#else
   MOZ_ASSERT(!mBuffer, "Old buffer still here!");
+#endif
   mBuffer = aBuffer;
   mCStart = aBuffer->getStart();
 }
 
 void nsHtml5Highlighter::DropBuffer(int32_t aPos) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_xpcom_hl3_has_buf(mBuffer ? 1u : 0u) != 0u,
+             "No buffer to drop!");
+  MOZ_ASSERT(fb_xpcom_hl3_is_pos_valid(aPos) != 0u);
+#else
   MOZ_ASSERT(mBuffer, "No buffer to drop!");
+#endif
   mPos = aPos;
   FlushChars();
   mBuffer = nullptr;
@@ -514,7 +530,11 @@ void nsHtml5Highlighter::DropBuffer(int32_t aPos) {
 void nsHtml5Highlighter::StartSpan() {
   FlushChars();
   Push(nsGkAtoms::span, nullptr, NS_NewHTMLSpanElement);
+#ifdef MOZ_FIREBLOOD_GECKO
+  mInlinesOpen = fb_xpcom_hl3_inc_inlines(mInlinesOpen);
+#else
   ++mInlinesOpen;
+#endif
 }
 
 void nsHtml5Highlighter::StartSpan(const char16_t* aClass) {
@@ -525,17 +545,30 @@ void nsHtml5Highlighter::StartSpan(const char16_t* aClass) {
 void nsHtml5Highlighter::EndSpanOrA() {
   FlushChars();
   Pop();
+#ifdef MOZ_FIREBLOOD_GECKO
+  mInlinesOpen = fb_xpcom_hl3_dec_inlines(mInlinesOpen);
+#else
   --mInlinesOpen;
+#endif
 }
 
 void nsHtml5Highlighter::StartBodyContents() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_xpcom_hl3_is_line_one(mLineNumber) != 0u);
+#else
   MOZ_ASSERT(mLineNumber == 1);
+#endif
   PushCurrentLineContainer();
   StartCharacters();
 }
 
 void nsHtml5Highlighter::StartCharacters() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_xpcom_hl3_not_in_chars(mInCharacters ? 1u : 0u) != 0u,
+             "Already in characters!");
+#else
   MOZ_ASSERT(!mInCharacters, "Already in characters!");
+#endif
   FlushChars();
   Push(nsGkAtoms::span, nullptr, NS_NewHTMLSpanElement);
   mCurrentRun = CurrentNode();
@@ -543,7 +576,12 @@ void nsHtml5Highlighter::StartCharacters() {
 }
 
 void nsHtml5Highlighter::EndCharactersAndStartMarkupRun() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_xpcom_hl3_in_chars(mInCharacters ? 1u : 0u) != 0u,
+             "Not in characters!");
+#else
   MOZ_ASSERT(mInCharacters, "Not in characters!");
+#endif
   FlushChars();
   Pop();
   mInCharacters = false;
@@ -556,16 +594,30 @@ void nsHtml5Highlighter::StartA() {
   FlushChars();
   Push(nsGkAtoms::a, nullptr, NS_NewHTMLAnchorElement);
   AddClass(u"attribute-value");
+#ifdef MOZ_FIREBLOOD_GECKO
+  mInlinesOpen = fb_xpcom_hl3_inc_inlines(mInlinesOpen);
+#else
   ++mInlinesOpen;
+#endif
 }
 
 void nsHtml5Highlighter::FinishTag() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_xpcom_hl3_more_inlines(mInlinesOpen) != 0u) {
+    EndSpanOrA();
+  }
+  FlushCurrent();  // >
+  EndSpanOrA();    // DATA
+  NS_ASSERTION(fb_xpcom_hl3_inlines_zero(mInlinesOpen) != 0u,
+               "mInlinesOpen got out of sync!");
+#else
   while (mInlinesOpen > 1) {
     EndSpanOrA();
   }
   FlushCurrent();  // >
   EndSpanOrA();    // DATA
   NS_ASSERTION(!mInlinesOpen, "mInlinesOpen got out of sync!");
+#endif
   StartCharacters();
 }
 
@@ -620,11 +672,20 @@ void nsHtml5Highlighter::FlushChars() {
       }
 #endif
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_hl3_has_pending_tail(mCStart, mPos) != 0u) {
+      int32_t len = fb_xpcom_hl3_tail_len(mPos, mCStart);
+      MOZ_ASSERT(fb_xpcom_hl3_end_class_id(1) == 1u);
+      AppendCharacters(buf, mCStart, len);
+      mCStart = mPos;
+    }
+#else
     if (mCStart < mPos) {
       int32_t len = mPos - mCStart;
       AppendCharacters(buf, mCStart, len);
       mCStart = mPos;
     }
+#endif
   }
 }
 
@@ -644,6 +705,27 @@ void nsHtml5Highlighter::NewLine() {
 #endif
   AutoTArray<nsIContent**, 8> handleStack;
   const bool wasInCharacters = mInCharacters;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_hl3_in_chars(mInCharacters ? 1u : 0u) != 0u) {
+    Pop();
+    mInCharacters = false;
+  }
+  while (fb_xpcom_hl3_has_open_inlines(mInlinesOpen) != 0u) {
+    handleStack.AppendElement(CurrentNode());
+    Pop();
+    mInlinesOpen = fb_xpcom_hl3_dec_inlines(mInlinesOpen);
+  }
+  Pop();  // Pop the existing container.
+  PushCurrentLineContainer();
+  for (nsIContent** handle : Reversed(handleStack)) {
+    nsIContent** dest = AllocateContentHandle();
+    mOpQueue.AppendElement()->Init(mozilla::AsVariant(opShallowCloneInto(
+        handle, dest, CurrentNode(), mozilla::dom::FROM_PARSER_NETWORK)));
+    mStack.AppendElement(dest);
+    mInlinesOpen = fb_xpcom_hl3_inc_inlines(mInlinesOpen);
+  }
+  if (fb_xpcom_hl3_was_in_chars(wasInCharacters ? 1u : 0u) != 0u) {
+#else
   if (mInCharacters) {
     Pop();
     mInCharacters = false;
@@ -663,6 +745,7 @@ void nsHtml5Highlighter::NewLine() {
     ++mInlinesOpen;
   }
   if (wasInCharacters) {
+#endif
     Push(nsGkAtoms::span, nullptr, NS_NewHTMLSpanElement);
     mCurrentRun = CurrentNode();
     mInCharacters = true;
