@@ -11519,6 +11519,48 @@ int32_t fb_dom_ws_is_valid_protocol_u16(
     const uint16_t* src_ptr,
     uint64_t src_len);
 
+uint32_t fb_dom_mp3_layer(
+    uint8_t raw_layer);
+
+uint32_t fb_dom_mp3_sample_rate(
+    uint8_t raw_ver,
+    uint8_t raw_srate);
+
+uint32_t fb_dom_mp3_samples_per_frame(
+    uint8_t raw_ver,
+    uint8_t raw_layer);
+
+uint32_t fb_dom_mp3_bitrate(
+    uint8_t raw_ver,
+    uint8_t raw_layer,
+    uint8_t raw_br);
+
+uint32_t fb_dom_mp3_slot_size(
+    uint8_t raw_layer);
+
+int32_t fb_dom_mp3_is_frame_header_byte_valid(
+    int32_t pos,
+    uint8_t byte_val);
+
+int32_t fb_dom_ogg_is_valid_vorbis_tag_name_u8(
+    const uint8_t* src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_ogg_read_varint_u8(
+    const uint8_t* src_ptr,
+    uint64_t src_len,
+    int64_t* out_val,
+    uint64_t* out_consumed);
+
+int32_t fb_dom_ogg_is_opus_header_u8(
+    const uint8_t* src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_ogg_is_skeleton_header_u8(
+    const uint8_t* src_ptr,
+    uint64_t src_len,
+    int32_t kind);
+
 uint32_t fb_mod_zip_hash_name(
     const uint8_t *ptr,
     uint64_t len);

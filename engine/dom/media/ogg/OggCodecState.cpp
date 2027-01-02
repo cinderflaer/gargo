@@ -4,6 +4,10 @@
 
 #include "OggCodecState.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <opus/opus.h>
 #include <opus/opus_multistream.h>
 #include <stdint.h>
@@ -122,6 +126,16 @@ bool OggCodecState::InternalInit() {
 }
 
 bool OggCodecState::IsValidVorbisTagName(nsCString& aName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_dom_ogg_is_valid_vorbis_tag_name_u8(
+        reinterpret_cast<const uint8_t*>(aName.Data()),
+        static_cast<uint64_t>(aName.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   // Tag names must consist of ASCII 0x20 through 0x7D,
   // excluding 0x3D '=' which is the separator.
   uint32_t length = aName.Length();
@@ -813,6 +827,16 @@ TimeUnit OpusState::Time(int aPreSkip, int64_t aGranulepos) {
 }
 
 bool OpusState::IsHeader(ogg_packet* aPacket) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aPacket->bytes >= 16 && aPacket->packet) {
+    const int32_t fbRc = fb_dom_ogg_is_opus_header_u8(
+        reinterpret_cast<const uint8_t*>(aPacket->packet),
+        static_cast<uint64_t>(aPacket->bytes));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   return aPacket->bytes >= 16 && (!memcmp(aPacket->packet, "OpusHead", 8) ||
                                   !memcmp(aPacket->packet, "OpusTags", 8));
 }
@@ -1163,6 +1187,16 @@ static const size_t FISBONE_SERIALNO_OFFSET = 12;
 static bool IsSkeletonBOS(ogg_packet* aPacket) {
   static_assert(SKELETON_MIN_HEADER_LEN >= 8,
                 "Minimum length of skeleton BOS header incorrect");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aPacket->bytes >= SKELETON_MIN_HEADER_LEN && aPacket->packet) {
+    const int32_t fbRc = fb_dom_ogg_is_skeleton_header_u8(
+        reinterpret_cast<const uint8_t*>(aPacket->packet),
+        static_cast<uint64_t>(aPacket->bytes), 0);
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   return aPacket->bytes >= SKELETON_MIN_HEADER_LEN &&
          memcmp(reinterpret_cast<char*>(aPacket->packet), "fishead", 8) == 0;
 }
@@ -1170,6 +1204,16 @@ static bool IsSkeletonBOS(ogg_packet* aPacket) {
 static bool IsSkeletonIndex(ogg_packet* aPacket) {
   static_assert(SKELETON_4_0_MIN_INDEX_LEN >= 5,
                 "Minimum length of skeleton index header incorrect");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aPacket->bytes >= SKELETON_4_0_MIN_INDEX_LEN && aPacket->packet) {
+    const int32_t fbRc = fb_dom_ogg_is_skeleton_header_u8(
+        reinterpret_cast<const uint8_t*>(aPacket->packet),
+        static_cast<uint64_t>(aPacket->bytes), 1);
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   return aPacket->bytes >= SKELETON_4_0_MIN_INDEX_LEN &&
          memcmp(reinterpret_cast<char*>(aPacket->packet), "index", 5) == 0;
 }
@@ -1177,6 +1221,16 @@ static bool IsSkeletonIndex(ogg_packet* aPacket) {
 static bool IsSkeletonFisbone(ogg_packet* aPacket) {
   static_assert(SKELETON_MIN_FISBONE_LEN >= 8,
                 "Minimum length of skeleton fisbone header incorrect");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aPacket->bytes >= SKELETON_MIN_FISBONE_LEN && aPacket->packet) {
+    const int32_t fbRc = fb_dom_ogg_is_skeleton_header_u8(
+        reinterpret_cast<const uint8_t*>(aPacket->packet),
+        static_cast<uint64_t>(aPacket->bytes), 2);
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   return aPacket->bytes >= SKELETON_MIN_FISBONE_LEN &&
          memcmp(reinterpret_cast<char*>(aPacket->packet), "fisbone", 8) == 0;
 }
@@ -1186,6 +1240,18 @@ static bool IsSkeletonFisbone(ogg_packet* aPacket) {
 static const unsigned char* ReadVariableLengthInt(const unsigned char* p,
                                                   const unsigned char* aLimit,
                                                   int64_t& n) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (p && aLimit && p <= aLimit) {
+    int64_t fbVal = 0;
+    uint64_t fbConsumed = 0;
+    if (fb_dom_ogg_read_varint_u8(reinterpret_cast<const uint8_t*>(p),
+                                  static_cast<uint64_t>(aLimit - p), &fbVal,
+                                  &fbConsumed) == FB_OK) {
+      n = fbVal;
+      return p + fbConsumed;
+    }
+  }
+#endif
   int shift = 0;
   int64_t byte = 0;
   n = 0;

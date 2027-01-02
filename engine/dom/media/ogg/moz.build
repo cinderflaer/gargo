@@ -22,7 +22,10 @@ UNIFIED_SOURCES += [
     "OpusParser.cpp",
 ]
 
-LOCAL_INCLUDES += ["!/security/rlbox"]
+LOCAL_INCLUDES += [
+    "!/security/rlbox",
+    "/third_party/fireblood_gecko/include",
+]
 
 FINAL_LIBRARY = "xul"
 

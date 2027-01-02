@@ -4,6 +4,10 @@
 
 #include "MP3FrameParser.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <stdint.h>
 
 #include <algorithm>
@@ -185,12 +189,19 @@ uint8_t FrameParser::FrameHeader::RawChannelMode() const {
 }
 
 uint32_t FrameParser::FrameHeader::Layer() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_mp3_layer(RawLayer());
+#else
   static const uint8_t LAYERS[4] = {0, 3, 2, 1};
 
   return LAYERS[RawLayer()];
+#endif
 }
 
 uint32_t FrameParser::FrameHeader::SampleRate() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_mp3_sample_rate(RawVersion(), RawSampleRate());
+#else
   // Sample rates - use [version][srate]
   static const uint16_t SAMPLE_RATE[4][4] = {
       // clang-format off
@@ -202,6 +213,7 @@ uint32_t FrameParser::FrameHeader::SampleRate() const {
   };
 
   return SAMPLE_RATE[RawVersion()][RawSampleRate()];
+#endif
 }
 
 uint32_t FrameParser::FrameHeader::Channels() const {
@@ -211,6 +223,9 @@ uint32_t FrameParser::FrameHeader::Channels() const {
 }
 
 uint32_t FrameParser::FrameHeader::SamplesPerFrame() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_mp3_samples_per_frame(RawVersion(), RawLayer());
+#else
   // Samples per frame - use [version][layer]
   static const uint16_t FRAME_SAMPLE[4][4] = {
       // clang-format off
@@ -223,9 +238,13 @@ uint32_t FrameParser::FrameHeader::SamplesPerFrame() const {
   };
 
   return FRAME_SAMPLE[RawVersion()][RawLayer()];
+#endif
 }
 
 uint32_t FrameParser::FrameHeader::Bitrate() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_mp3_bitrate(RawVersion(), RawLayer(), RawBitrate());
+#else
   // Bitrates - use [version][layer][bitrate]
   static const uint16_t BITRATE[4][4][16] = {
       // clang-format off
@@ -257,13 +276,18 @@ uint32_t FrameParser::FrameHeader::Bitrate() const {
   };
 
   return 1000 * BITRATE[RawVersion()][RawLayer()][RawBitrate()];
+#endif
 }
 
 uint32_t FrameParser::FrameHeader::SlotSize() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_mp3_slot_size(RawLayer());
+#else
   // Slot size (MPEG unit of measurement) - use [layer]
   static const uint8_t SLOT_SIZE[4] = {0, 1, 1, 4};  // Rsvd, 3, 2, 1
 
   return SLOT_SIZE[RawLayer()];
+#endif
 }
 
 bool FrameParser::FrameHeader::ParseNext(uint8_t c) {
@@ -282,6 +306,9 @@ bool FrameParser::FrameHeader::IsValid(int aPos) const {
   if (aPos >= SIZE) {
     return true;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return aPos < 0 || fb_dom_mp3_is_frame_header_byte_valid(aPos, mRaw[aPos]) == 1;
+#else
   if (aPos == frame_header::SYNC1) {
     return Sync1() == 0xFF;
   }
@@ -292,6 +319,7 @@ bool FrameParser::FrameHeader::IsValid(int aPos) const {
     return RawBitrate() != 0xF && RawBitrate() != 0 && RawSampleRate() != 3;
   }
   return true;
+#endif
 }
 
 bool FrameParser::FrameHeader::IsValid() const { return mPos >= SIZE; }
