@@ -8,6 +8,10 @@
 #include "mozilla/StaticPrefs_dom.h"
 #include "nsString.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #if defined(XP_WIN)
 #  include <d3d11.h>
 
@@ -26,6 +30,27 @@ PuppetSession::~PuppetSession() { Shutdown(); }
 
 bool PuppetSession::Initialize(mozilla::gfx::VRSystemState& aSystemState,
                                bool aDetectRuntimesOnly) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_ppst_vr_enabled(StaticPrefs::dom_vr_webxr_enabled() ? 1 : 0,
+                              StaticPrefs::dom_vr_puppet_enabled() ? 1 : 0)) {
+    return false;
+  }
+  if (!fb_gfx_ppst_cmdbuf_ready(VRPuppetCommandBuffer::IsCreated() ? 1 : 0)) {
+    // We only want to initialize VRPuppetCommandBuffer on the main thread.
+    // We can assume if it is not initialized, that the puppet display
+    // would not be enumerated.
+    return false;
+  }
+  if (fb_gfx_ppst_detect_only(aDetectRuntimesOnly ? 1 : 0)) {
+    aSystemState.displayState.capabilityFlags |=
+        VRDisplayCapabilityFlags::Cap_ImmersiveVR;
+    return false;
+  }
+  VRPuppetCommandBuffer::Get().Run(aSystemState);
+  if (!fb_gfx_ppst_is_connected(aSystemState.displayState.isConnected ? 1 : 0)) {
+    return false;
+  }
+#else
   if (!StaticPrefs::dom_vr_webxr_enabled() ||
       !StaticPrefs::dom_vr_puppet_enabled()) {
     return false;
@@ -45,6 +70,7 @@ bool PuppetSession::Initialize(mozilla::gfx::VRSystemState& aSystemState,
   if (!aSystemState.displayState.isConnected) {
     return false;
   }
+#endif
 #if defined(XP_WIN)
   if (!CreateD3DObjects()) {
     Shutdown();
@@ -78,7 +104,11 @@ void PuppetSession::StartFrame(mozilla::gfx::VRSystemState& aSystemState) {
 void PuppetSession::ProcessEvents(mozilla::gfx::VRSystemState& aSystemState) {
   VRPuppetCommandBuffer& puppet = VRPuppetCommandBuffer::Get();
   puppet.Run(aSystemState);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ppst_should_quit(aSystemState.displayState.isConnected ? 1 : 0)) {
+#else
   if (!aSystemState.displayState.isConnected) {
+#endif
     mShouldQuit = true;
   }
 }

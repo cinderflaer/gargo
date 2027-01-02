@@ -11,6 +11,10 @@
 #include "mozilla/dom/BindingDeclarations.h"
 #include "mozilla/dom/CSSKeywordValueBinding.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla::dom {
 
 CSSKeywordValue::CSSKeywordValue(nsCOMPtr<nsISupports> aParent,
@@ -29,7 +33,11 @@ RefPtr<CSSKeywordValue> CSSKeywordValue::Create(nsCOMPtr<nsISupports> aParent,
 // static
 RefPtr<CSSKeywordValue> CSSKeywordValue::Create(
     nsCOMPtr<nsISupports> aParent, const CSSKeywordish& aKeywordish) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ckwv_is_keyword_value(aKeywordish.IsCSSKeywordValue() ? 1 : 0)) {
+#else
   if (aKeywordish.IsCSSKeywordValue()) {
+#endif
     return &aKeywordish.GetAsCSSKeywordValue();
   }
 
@@ -57,7 +65,11 @@ already_AddRefed<CSSKeywordValue> CSSKeywordValue::Constructor(
     const GlobalObject& aGlobal, const nsACString& aValue, ErrorResult& aRv) {
   // Step 1.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ckwv_is_empty(aValue.IsEmpty() ? 1 : 0)) {
+#else
   if (aValue.IsEmpty()) {
+#endif
     aRv.ThrowTypeError("CSSKeywordValue does not support empty strings");
     return nullptr;
   }
@@ -73,7 +85,11 @@ void CSSKeywordValue::GetValue(nsCString& aRetVal) const { aRetVal = mValue; }
 void CSSKeywordValue::SetValue(const nsACString& aArg, ErrorResult& aRv) {
   // Step 1.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ckwv_is_empty(aArg.IsEmpty() ? 1 : 0)) {
+#else
   if (aArg.IsEmpty()) {
+#endif
     aRv.ThrowTypeError("CSSKeywordValue does not support empty strings");
     return;
   }

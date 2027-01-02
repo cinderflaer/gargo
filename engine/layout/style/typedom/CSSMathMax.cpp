@@ -17,6 +17,10 @@
 #include "nsString.h"
 #include "nsTArray.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla::dom {
 
 CSSMathMax::CSSMathMax(nsCOMPtr<nsISupports> aParent,
@@ -81,6 +85,19 @@ already_AddRefed<CSSMathMax> CSSMathMax::Constructor(
 
   // Step 2.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cmxx_values_empty(values.IsEmpty() ? 1 : 0)) {
+    aRv.ThrowSyntaxError("Arguments can't be empty");
+    return nullptr;
+  }
+
+  // Step 3.
+
+  auto numericType = AddTypes(values, aRv);
+  if (fb_gfx_cmxx_rv_failed(aRv.Failed() ? 1 : 0)) {
+    return nullptr;
+  }
+#else
   if (values.IsEmpty()) {
     aRv.ThrowSyntaxError("Arguments can't be empty");
     return nullptr;
@@ -92,6 +109,7 @@ already_AddRefed<CSSMathMax> CSSMathMax::Constructor(
   if (aRv.Failed()) {
     return nullptr;
   }
+#endif
 
   // Step 4.
 
@@ -112,7 +130,11 @@ void CSSMathMax::ToCssTextWithProperty(const CSSPropertyId& aPropertyId,
 
   bool first = true;
   for (const RefPtr<CSSNumericValue>& value : mValues->GetValues()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_cmxx_need_comma(first ? 1 : 0)) {
+#else
     if (!first) {
+#endif
       aDest.Append(", "_ns);
     }
 

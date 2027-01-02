@@ -18217,6 +18217,58 @@ int32_t fb_gfx_sesn_should_record_attr_name(int32_t contains);
 int32_t fb_gfx_sesn_has_attrs(int32_t has_attrs);
 int32_t fb_gfx_sesn_has_id(int32_t has_id);
 int32_t fb_gfx_sesn_has_custom_state(uint32_t flags, uint32_t custom_bit);
+
+/* Wave 58 gfx/image/layout zero-alloc Pure-Blood helpers (1902..1951 -> 1,951 fb_gfx_*) */
+float fb_gfx_gvr_handedness_scale(int32_t right_handed);
+float fb_gfx_gvr_proj_scale(float tan_a, float tan_b);
+float fb_gfx_gvr_proj_offset(float tan_a, float tan_b, float scale);
+float fb_gfx_gvr_proj_m20(float pxoffset, float hscale);
+float fb_gfx_gvr_proj_m21(float pyoffset, float hscale);
+float fb_gfx_gvr_proj_m22(float z_near, float z_far, float hscale);
+float fb_gfx_gvr_proj_m32(float z_near, float z_far);
+int32_t fb_gfx_gvr_has_orientation(uint32_t flags, uint32_t orient_bit);
+uint32_t fb_gfx_trsc_transition_hash(uint32_t state, uint32_t sym_ptr_u32);
+int32_t fb_gfx_trsc_need_transition_table(int32_t has_table);
+int32_t fb_gfx_trsc_state_miss(uint32_t curr_state);
+uint32_t fb_gfx_trsc_next_state(uint32_t cur);
+int32_t fb_gfx_trsc_has_cache(int32_t has_cache);
+int32_t fb_gfx_trsc_result_miss(int32_t has_result);
+int32_t fb_gfx_npo_is_root(int32_t has_parent);
+int32_t fb_gfx_npo_has_document(int32_t has_doc);
+int32_t fb_gfx_npo_has_presshell(int32_t has_ps);
+int32_t fb_gfx_npo_has_selection(int32_t has_doc, int32_t has_prop);
+int32_t fb_gfx_npo_enable_flag(int32_t enable);
+int32_t fb_gfx_prss_need_sheet(int32_t has_sheet);
+int32_t fb_gfx_prss_load_failed(int32_t failed);
+int32_t fb_gfx_prss_result_is_err(int32_t is_err);
+int32_t fb_gfx_prss_should_resolve(int32_t failed);
+int32_t fb_gfx_ancl_post_restyle_mode(int32_t called_destroy, int32_t if_needed, int32_t never);
+int32_t fb_gfx_ancl_has_data(int32_t has_data);
+int32_t fb_gfx_ancl_has_target(int32_t has_target);
+int32_t fb_gfx_ancl_has_more_anims(uint64_t idx);
+int32_t fb_gfx_cmxn_values_empty(int32_t is_empty);
+int32_t fb_gfx_cmxn_rv_failed(int32_t failed);
+int32_t fb_gfx_cmxn_need_comma(int32_t first);
+int32_t fb_gfx_cmxx_values_empty(int32_t is_empty);
+int32_t fb_gfx_cmxx_rv_failed(int32_t failed);
+int32_t fb_gfx_cmxx_need_comma(int32_t first);
+int32_t fb_gfx_cmng_wrap_parens(int32_t is_parenless);
+int32_t fb_gfx_cmng_is_nested(int32_t is_nested);
+int32_t fb_gfx_cmiv_wrap_parens(int32_t is_parenless);
+int32_t fb_gfx_cmiv_is_nested(int32_t is_nested);
+int32_t fb_gfx_ckwv_is_keyword_value(int32_t is_kw);
+int32_t fb_gfx_ckwv_is_empty(int32_t is_empty);
+int32_t fb_gfx_glll_has_sym_name(int32_t has_name);
+int32_t fb_gfx_glll_found_proc(int32_t has_proc);
+int32_t fb_gfx_glll_should_warn_missing(int32_t has_sym, int32_t warn);
+int32_t fb_gfx_glll_need_lib_lookup(int32_t has_ret, int32_t has_lib);
+int32_t fb_gfx_glll_need_pfn_lookup(int32_t has_ret, int32_t has_pfn);
+int32_t fb_gfx_cffv_is_readonly(int32_t is_ro);
+int32_t fb_gfx_ppst_vr_enabled(int32_t webxr, int32_t puppet);
+int32_t fb_gfx_ppst_cmdbuf_ready(int32_t created);
+int32_t fb_gfx_ppst_detect_only(int32_t detect);
+int32_t fb_gfx_ppst_is_connected(int32_t connected);
+int32_t fb_gfx_ppst_should_quit(int32_t connected);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,

@@ -9,6 +9,10 @@
 #include "mozilla/dom/Element.h"
 #include "nsPresContextInlines.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 
 nsTreeStyleCache::Transition::Transition(DFAState aState, nsAtom* aSymbol)
@@ -17,9 +21,14 @@ nsTreeStyleCache::Transition::Transition(DFAState aState, nsAtom* aSymbol)
 uint32_t nsTreeStyleCache::Transition::Hash() const {
   // Make a 32-bit integer that combines the low-order 16 bits of the state and
   // the input symbol.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_trsc_transition_hash(static_cast<uint32_t>(mState),
+                                     NS_PTR_TO_UINT32(mInputSymbol.get()));
+#else
   uint32_t hb = mState << 16;
   uint32_t lb = (NS_PTR_TO_UINT32(mInputSymbol.get()) << 16) >> 16;
   return hb + lb;
+#endif
 }
 
 // The ComputedStyle cache impl
@@ -31,7 +40,11 @@ ComputedStyle* nsTreeStyleCache::GetComputedStyle(nsPresContext* aPresContext,
   uint32_t count = aInputWord.Length();
 
   // Go ahead and init the transition table.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_trsc_need_transition_table(mTransitionTable ? 1 : 0)) {
+#else
   if (!mTransitionTable) {
+#endif
     // Automatic miss. Build the table
     mTransitionTable = std::make_unique<TransitionTable>();
   }
@@ -41,6 +54,36 @@ ComputedStyle* nsTreeStyleCache::GetComputedStyle(nsPresContext* aPresContext,
   Transition transition(0, const_cast<nsStaticAtom*>(pseudoAtom));
   DFAState currState = mTransitionTable->Get(transition);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_trsc_state_miss(static_cast<uint32_t>(currState))) {
+    // We had a miss. Make a new state and add it to our hash.
+    currState = mNextState;
+    mNextState = static_cast<DFAState>(
+        fb_gfx_trsc_next_state(static_cast<uint32_t>(mNextState)));
+    mTransitionTable->InsertOrUpdate(transition, currState);
+  }
+
+  for (uint32_t i = 0; i < count; i++) {
+    Transition transition(currState, aInputWord[i]);
+    currState = mTransitionTable->Get(transition);
+
+    if (fb_gfx_trsc_state_miss(static_cast<uint32_t>(currState))) {
+      // We had a miss. Make a new state and add it to our hash.
+      currState = mNextState;
+      mNextState = static_cast<DFAState>(
+          fb_gfx_trsc_next_state(static_cast<uint32_t>(mNextState)));
+      mTransitionTable->InsertOrUpdate(transition, currState);
+    }
+  }
+
+  // We're in a final state.
+  // Look up our ComputedStyle for this state.
+  ComputedStyle* result = nullptr;
+  if (fb_gfx_trsc_has_cache(mCache ? 1 : 0)) {
+    result = mCache->GetWeak(currState);
+  }
+  if (fb_gfx_trsc_result_miss(result ? 1 : 0)) {
+#else
   if (!currState) {
     // We had a miss. Make a new state and add it to our hash.
     currState = mNextState;
@@ -67,6 +110,7 @@ ComputedStyle* nsTreeStyleCache::GetComputedStyle(nsPresContext* aPresContext,
     result = mCache->GetWeak(currState);
   }
   if (!result) {
+#endif
     // We missed the cache. Resolve this pseudo-style.
     RefPtr<ComputedStyle> newResult =
         aPresContext->StyleSet()->ResolveXULTreePseudoStyle(

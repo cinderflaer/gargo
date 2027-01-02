@@ -15,6 +15,10 @@
 #include "mozilla/dom/CSSNumericValueBinding.h"
 #include "nsString.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla::dom {
 
 CSSMathInvert::CSSMathInvert(
@@ -82,6 +86,23 @@ CSSNumericValue* CSSMathInvert::Value() const { return mValue; }
 void CSSMathInvert::ToCssTextWithProperty(const CSSPropertyId& aPropertyId,
                                           const SerializationContext& aContext,
                                           nsACString& aDest) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool wrapParens =
+      fb_gfx_cmiv_wrap_parens(aContext.IsParenLess() ? 1 : 0) != 0;
+  if (wrapParens) {
+    aDest.Append(
+        fb_gfx_cmiv_is_nested(aContext.IsNested() ? 1 : 0) ? "("_ns : "calc("_ns);
+  }
+
+  aDest.Append("1 / "_ns);
+
+  mValue->ToCssTextWithProperty(aPropertyId, SerializationContext(Nested{}),
+                                aDest);
+
+  if (wrapParens) {
+    aDest.Append(")"_ns);
+  }
+#else
   if (!aContext.IsParenLess()) {
     aDest.Append(aContext.IsNested() ? "("_ns : "calc("_ns);
   }
@@ -94,6 +115,7 @@ void CSSMathInvert::ToCssTextWithProperty(const CSSPropertyId& aPropertyId,
   if (!aContext.IsParenLess()) {
     aDest.Append(")"_ns);
   }
+#endif
 }
 
 StyleMathInvert CSSMathInvert::ToStyleMathInvert() const {

@@ -12,12 +12,32 @@
 #include "mozilla/dom/CSSTransition.h"  // For dom::CSSTransition
 #include "nsDOMMutationObserver.h"      // For nsAutoAnimationMutationBatch
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 
 template <class AnimationType>
 AnimationCollection<AnimationType>::~AnimationCollection() {
   MOZ_COUNT_DTOR(AnimationCollection);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const PostRestyleMode postRestyle = static_cast<PostRestyleMode>(
+      fb_gfx_ancl_post_restyle_mode(
+          mCalledDestroy ? 1 : 0,
+          static_cast<int32_t>(PostRestyleMode::IfNeeded),
+          static_cast<int32_t>(PostRestyleMode::Never)));
+  {
+    nsAutoAnimationMutationBatch mb(mElement.OwnerDoc());
+
+    for (size_t animIdx = mAnimations.Length();
+         fb_gfx_ancl_has_more_anims(static_cast<uint64_t>(animIdx));) {
+      --animIdx;
+      mAnimations[animIdx]->CancelFromStyle(postRestyle);
+    }
+  }
+#else
   const PostRestyleMode postRestyle =
       mCalledDestroy ? PostRestyleMode::IfNeeded : PostRestyleMode::Never;
   {
@@ -27,6 +47,7 @@ AnimationCollection<AnimationType>::~AnimationCollection() {
       mAnimations[animIdx]->CancelFromStyle(postRestyle);
     }
   }
+#endif
   LinkedListElement<SelfType>::remove();
 }
 
@@ -51,7 +72,11 @@ template <class AnimationType>
 AnimationCollection<AnimationType>* AnimationCollection<AnimationType>::Get(
     const dom::Element* aElement, const PseudoStyleRequest& aRequest) {
   auto* data = aElement->GetAnimationData();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_ancl_has_data(data ? 1 : 0)) {
+#else
   if (!data) {
+#endif
     return nullptr;
   }
   if constexpr (std::is_same_v<AnimationType, dom::CSSAnimation>) {
@@ -66,7 +91,11 @@ template <class AnimationType>
 AnimationCollection<AnimationType>::Get(const nsIFrame* aFrame) {
   Maybe<NonOwningAnimationTarget> target =
       EffectCompositor::GetAnimationElementAndPseudoForFrame(aFrame);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_ancl_has_target(target ? 1 : 0)) {
+#else
   if (!target) {
+#endif
     return nullptr;
   }
 

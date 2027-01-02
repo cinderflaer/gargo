@@ -18,6 +18,10 @@
 #include "nsPIDOMWindow.h"
 #include "nsPresContext.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 using mozilla::dom::BrowsingContext;
 using mozilla::dom::Document;
@@ -33,7 +37,11 @@ nsPrintObject::nsPrintObject(nsIDocShell& aDocShell, Document& aDoc,
   MOZ_COUNT_CTOR(nsPrintObject);
   MOZ_ASSERT(aDoc.IsStaticDocument());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_npo_is_root(aParent ? 1 : 0)) {
+#else
   if (!aParent) {
+#endif
     // We are a root nsPrintObject.
     // Ensure the document has no presentation.
     DestroyPresentation();
@@ -55,6 +63,18 @@ nsPrintObject::~nsPrintObject() {
 //------------------------------------------------------------------
 // Resets PO by destroying the presentation
 void nsPrintObject::DestroyPresentation() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_npo_has_document(mDocument ? 1 : 0)) {
+    RefPtr<PresShell> ps = mDocument->GetPresShell();
+    if (fb_gfx_npo_has_presshell(ps ? 1 : 0)) {
+      MOZ_DIAGNOSTIC_ASSERT(!mPresShell || ps == mPresShell);
+      mPresShell = nullptr;
+      nsAutoScriptBlocker scriptBlocker;
+      ps->EndObservingDocument();
+      ps->Destroy();
+    }
+  }
+#else
   if (mDocument) {
     if (RefPtr<PresShell> ps = mDocument->GetPresShell()) {
       MOZ_DIAGNOSTIC_ASSERT(!mPresShell || ps == mPresShell);
@@ -64,12 +84,17 @@ void nsPrintObject::DestroyPresentation() {
       ps->Destroy();
     }
   }
+#endif
   mPresShell = nullptr;
   mPresContext = nullptr;
 }
 
 void nsPrintObject::EnablePrinting(bool aEnable) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  mPrintingIsEnabled = fb_gfx_npo_enable_flag(aEnable ? 1 : 0) != 0;
+#else
   mPrintingIsEnabled = aEnable;
+#endif
 
   for (const UniquePtr<nsPrintObject>& kid : mKids) {
     kid->EnablePrinting(aEnable);
@@ -77,7 +102,15 @@ void nsPrintObject::EnablePrinting(bool aEnable) {
 }
 
 bool nsPrintObject::HasSelection() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_npo_has_selection(
+             mDocument ? 1 : 0,
+             (mDocument && mDocument->GetProperty(nsGkAtoms::printselectionranges))
+                 ? 1
+                 : 0) != 0;
+#else
   return mDocument && mDocument->GetProperty(nsGkAtoms::printselectionranges);
+#endif
 }
 
 void nsPrintObject::EnablePrintingSelectionOnly() {

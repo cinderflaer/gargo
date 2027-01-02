@@ -7,6 +7,10 @@
 #include "mozilla/ServoBindings.h"
 #include "mozilla/dom/CSSFontFeatureValuesRuleBinding.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla::dom {
 
 size_t CSSFontFeatureValuesRule::SizeOfIncludingThis(
@@ -53,7 +57,11 @@ void CSSFontFeatureValuesRule::GetValueText(nsACString& aValueText) {
 
 void CSSFontFeatureValuesRule::SetFontFamily(const nsACString& aFontFamily,
                                              ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cffv_is_readonly(IsReadOnly() ? 1 : 0)) {
+#else
   if (IsReadOnly()) {
+#endif
     return;
   }
 
@@ -62,7 +70,11 @@ void CSSFontFeatureValuesRule::SetFontFamily(const nsACString& aFontFamily,
 
 void CSSFontFeatureValuesRule::SetValueText(const nsACString& aValueText,
                                             ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cffv_is_readonly(IsReadOnly() ? 1 : 0)) {
+#else
   if (IsReadOnly()) {
+#endif
     return;
   }
 

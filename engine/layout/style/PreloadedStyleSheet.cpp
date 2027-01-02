@@ -11,6 +11,10 @@
 #include "mozilla/dom/Promise.h"
 #include "nsICSSLoaderObserver.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 
 PreloadedStyleSheet::PreloadedStyleSheet(nsIURI* aURI, StyleOrigin aOrigin)
@@ -29,7 +33,11 @@ NS_IMPL_CYCLE_COLLECTION(PreloadedStyleSheet, mSheet)
 Result<StyleSheet*, nsresult> PreloadedStyleSheet::GetSheet() {
   MOZ_DIAGNOSTIC_ASSERT(mLoaded);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_prss_need_sheet(mSheet ? 1 : 0)) {
+#else
   if (!mSheet) {
+#endif
     auto loader = MakeRefPtr<css::Loader>();
     mSheet = MOZ_TRY(loader->LoadSheetSync(
         mURI, mOrigin, css::Loader::UseSystemPrincipal::Yes));
@@ -53,11 +61,19 @@ PreloadedStyleSheet::StylesheetPreloadObserver::StyleSheetLoaded(
   MOZ_DIAGNOSTIC_ASSERT(!mPreloadedSheet->mLoaded);
   mPreloadedSheet->mLoaded = true;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_prss_load_failed(NS_FAILED(aStatus) ? 1 : 0)) {
+    mPromise->MaybeReject(aStatus);
+  } else if (fb_gfx_prss_should_resolve(NS_FAILED(aStatus) ? 1 : 0)) {
+    mPromise->MaybeResolve(mPreloadedSheet);
+  }
+#else
   if (NS_FAILED(aStatus)) {
     mPromise->MaybeReject(aStatus);
   } else {
     mPromise->MaybeResolve(mPreloadedSheet);
   }
+#endif
 
   return NS_OK;
 }
@@ -71,7 +87,11 @@ nsresult PreloadedStyleSheet::PreloadAsync(NotNull<dom::Promise*> aPromise) {
   auto obs = MakeRefPtr<StylesheetPreloadObserver>(aPromise, this);
   auto result = loader->LoadSheet(mURI, mOrigin,
                                   css::Loader::UseSystemPrincipal::No, obs);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_prss_result_is_err(result.isErr() ? 1 : 0)) {
+#else
   if (result.isErr()) {
+#endif
     return result.unwrapErr();
   }
   mSheet = result.unwrap();

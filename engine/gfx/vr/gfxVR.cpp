@@ -6,6 +6,10 @@
 
 #include <math.h>
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 using namespace mozilla::gfx;
 
@@ -16,6 +20,26 @@ Matrix4x4 VRFieldOfView::ConstructProjectionMatrix(float zNear, float zFar,
   float leftTan = tan(leftDegrees * kRadPerDegree);
   float rightTan = tan(rightDegrees * kRadPerDegree);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  float handednessScale = fb_gfx_gvr_handedness_scale(rightHanded ? 1 : 0);
+
+  float pxscale = fb_gfx_gvr_proj_scale(leftTan, rightTan);
+  float pxoffset = fb_gfx_gvr_proj_offset(leftTan, rightTan, pxscale);
+  float pyscale = fb_gfx_gvr_proj_scale(upTan, downTan);
+  float pyoffset = fb_gfx_gvr_proj_offset(upTan, downTan, pyscale);
+
+  Matrix4x4 mobj;
+  float* m = &mobj._11;
+
+  m[0 * 4 + 0] = pxscale;
+  m[2 * 4 + 0] = fb_gfx_gvr_proj_m20(pxoffset, handednessScale);
+
+  m[1 * 4 + 1] = pyscale;
+  m[2 * 4 + 1] = fb_gfx_gvr_proj_m21(pyoffset, handednessScale);
+
+  m[2 * 4 + 2] = fb_gfx_gvr_proj_m22(zNear, zFar, handednessScale);
+  m[3 * 4 + 2] = fb_gfx_gvr_proj_m32(zNear, zFar);
+#else
   float handednessScale = rightHanded ? -1.0 : 1.0;
 
   float pxscale = 2.0f / (leftTan + rightTan);
@@ -34,6 +58,7 @@ Matrix4x4 VRFieldOfView::ConstructProjectionMatrix(float zNear, float zFar,
 
   m[2 * 4 + 2] = zFar / (zNear - zFar) * -handednessScale;
   m[3 * 4 + 2] = (zFar * zNear) / (zNear - zFar);
+#endif
 
   m[2 * 4 + 3] = handednessScale;
   m[3 * 4 + 3] = 0.0f;
@@ -44,7 +69,13 @@ Matrix4x4 VRFieldOfView::ConstructProjectionMatrix(float zNear, float zFar,
 void VRHMDSensorState::CalcViewMatrices(
     const gfx::Matrix4x4* aHeadToEyeTransforms) {
   gfx::Matrix4x4 matHead;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gvr_has_orientation(
+          static_cast<uint32_t>(flags),
+          static_cast<uint32_t>(VRDisplayCapabilityFlags::Cap_Orientation))) {
+#else
   if (flags & VRDisplayCapabilityFlags::Cap_Orientation) {
+#endif
     matHead.SetRotationFromQuaternion(
         gfx::Quaternion(-pose.orientation[0], -pose.orientation[1],
                         -pose.orientation[2], pose.orientation[3]));
