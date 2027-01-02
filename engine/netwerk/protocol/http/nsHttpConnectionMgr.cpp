@@ -1459,8 +1459,15 @@ bool nsHttpConnectionMgr::DispatchPendingQ(
     // The transaction could be closed after calling TryDispatchTransaction
     rv = TryDispatchTransaction(ent, alreadyDnsAndConnectSocketOrWaitingForTLS,
                                 pendingTransInfo);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_cmgr3_dispatch_should_remove(
+            NS_SUCCEEDED(rv) ? 1u : 0u,
+            rv == NS_ERROR_NOT_AVAILABLE ? 1u : 0u,
+            pendingTransInfo->Transaction()->Closed() ? 1u : 0u) != 0) {
+#else
     if (NS_SUCCEEDED(rv) || (rv != NS_ERROR_NOT_AVAILABLE) ||
         pendingTransInfo->Transaction()->Closed()) {
+#endif
       if (NS_SUCCEEDED(rv)) {
         LOG(("  dispatching pending transaction...\n"));
       } else {
@@ -1493,7 +1500,14 @@ bool nsHttpConnectionMgr::DispatchPendingQ(
       LOG(("  transaction not found in pending queue\n"));
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_cmgr3_dispatch_should_stop(dispatchedSuccessfully ? 1u : 0u,
+                                           considerAll ? 1u : 0u) != 0) {
+      break;
+    }
+#else
     if (dispatchedSuccessfully && !considerAll) break;
+#endif
 
     ++i;
   }
@@ -1526,8 +1540,13 @@ void nsHttpConnectionMgr::PreparePendingQForDispatching(
 
   uint32_t totalCount = ent->TotalActiveConnections();
   uint32_t maxPersistConns = MaxPersistConnections(ent);
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t availableConnections =
+      fb_http_cmgr3_avail_conns(maxPersistConns, totalCount);
+#else
   uint32_t availableConnections =
       maxPersistConns > totalCount ? maxPersistConns - totalCount : 0;
+#endif
 
   // No need to try dispatching if we reach the active connection limit.
   if (!availableConnections) {
@@ -1544,9 +1563,14 @@ void nsHttpConnectionMgr::PreparePendingQForDispatching(
       availableConnections * gHttpHandler->FocusedWindowTransactionRatio();
   MOZ_ASSERT(maxFocusedWindowConnections < availableConnections);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  maxFocusedWindowConnections =
+      fb_http_cmgr3_clamp_min_one(maxFocusedWindowConnections);
+#else
   if (!maxFocusedWindowConnections) {
     maxFocusedWindowConnections = 1;
   }
+#endif
 
   // Only need to dispatch transactions for either focused or
   // non-focused window because considerAll is false.
@@ -1561,8 +1585,13 @@ void nsHttpConnectionMgr::PreparePendingQForDispatching(
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t maxNonFocusedWindowConnections = fb_http_cmgr3_non_focused_budget(
+      availableConnections, maxFocusedWindowConnections);
+#else
   uint32_t maxNonFocusedWindowConnections =
       availableConnections - maxFocusedWindowConnections;
+#endif
   nsTArray<RefPtr<PendingTransactionInfo>> remainingPendingQ;
 
   ent->AppendPendingQForFocusedWindow(mCurrentBrowserId, pendingQ,
@@ -1576,6 +1605,20 @@ void nsHttpConnectionMgr::PreparePendingQForDispatching(
   // If the slots for either focused or non-focused window are not filled up
   // to the availability, try to use the remaining available connections
   // for the other slot (with preference for the focused window).
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cmgr3_should_fill_non_focused(remainingPendingQ.Length(),
+                                            maxNonFocusedWindowConnections) !=
+      0) {
+    ent->AppendPendingQForFocusedWindow(
+        mCurrentBrowserId, pendingQ,
+        maxNonFocusedWindowConnections - remainingPendingQ.Length());
+  } else if (fb_http_cmgr3_should_fill_focused(
+                 pendingQ.Length(), maxFocusedWindowConnections) != 0) {
+    ent->AppendPendingQForNonFocusedWindows(
+        mCurrentBrowserId, remainingPendingQ,
+        maxFocusedWindowConnections - pendingQ.Length());
+  }
+#else
   if (remainingPendingQ.Length() < maxNonFocusedWindowConnections) {
     ent->AppendPendingQForFocusedWindow(
         mCurrentBrowserId, pendingQ,
@@ -1585,6 +1628,7 @@ void nsHttpConnectionMgr::PreparePendingQForDispatching(
         mCurrentBrowserId, remainingPendingQ,
         maxFocusedWindowConnections - pendingQ.Length());
   }
+#endif
 
   MOZ_ASSERT(pendingQ.Length() + remainingPendingQ.Length() <=
              availableConnections);
@@ -1617,7 +1661,13 @@ bool nsHttpConnectionMgr::ProcessPendingQForEntry(ConnectionEntry* ent,
     ent->LogConnections();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cmgr3_queues_both_empty(
+          ent->PendingQueueIsEmpty() ? 1u : 0u,
+          ent->UrgentStartQueueIsEmpty() ? 1u : 0u) != 0) {
+#else
   if (ent->PendingQueueIsEmpty() && ent->UrgentStartQueueIsEmpty()) {
+#endif
     return false;
   }
 
@@ -1638,7 +1688,12 @@ bool nsHttpConnectionMgr::ProcessPendingQForEntry(ConnectionEntry* ent,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cmgr3_urgent_done_early(dispatchedSuccessfully ? 1u : 0u,
+                                      considerAll ? 1u : 0u) != 0) {
+#else
   if (dispatchedSuccessfully && !considerAll) {
+#endif
     return dispatchedSuccessfully;
   }
 
@@ -1694,11 +1749,19 @@ bool nsHttpConnectionMgr::AtActiveConnectionLimit(ConnectionEntry* ent,
 
   // Enforce a single active HTTP/3 connection per entry, except when we're
   // dispatching a new inner connection through an HTTP/3 proxy.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cmgr3_limit_h3_block(
+          ci->IsHttp3ProxyConnection() ? 1u : 0u, forInnerConn ? 1u : 0u,
+          ent->HasActiveH3Connection() ? 1u : 0u) != 0) {
+    return true;
+  }
+#else
   if (!(ci->IsHttp3ProxyConnection() && forInnerConn)) {
     if (ent->HasActiveH3Connection()) {
       return true;
     }
   }
+#endif
 
   uint32_t totalCount = ent->TotalActiveConnections();
   uint32_t maxPersistConns = MaxPersistConnections(ent);
@@ -1709,7 +1772,12 @@ bool nsHttpConnectionMgr::AtActiveConnectionLimit(ConnectionEntry* ent,
        ci->HashKey().get(), caps, totalCount, maxPersistConns));
 
   if (caps & NS_HTTP_URGENT_START) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_cmgr3_limit_urgent(totalCount, mMaxUrgentExcessiveConns,
+                                   maxPersistConns) != 0) {
+#else
     if (totalCount >= (mMaxUrgentExcessiveConns + maxPersistConns)) {
+#endif
       LOG((
           "The number of total connections are greater than or equal to sum of "
           "max urgent-start queue length and the number of max persistent "
@@ -1723,6 +1791,22 @@ bool nsHttpConnectionMgr::AtActiveConnectionLimit(ConnectionEntry* ent,
   // this requires a dynamic reduction in the max socket count to a point
   // lower than the max-connections pref.
   uint32_t maxSocketCount = gHttpHandler->MaxSocketCount();
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t nextMaxConns = fb_http_cmgr3_clamp_max_conns(mMaxConns, maxSocketCount);
+  if (nextMaxConns != mMaxConns) {
+    mMaxConns = nextMaxConns;
+    LOG(("nsHttpConnectionMgr %p mMaxConns dynamically reduced to %u", this,
+         mMaxConns));
+  }
+
+  if (fb_http_cmgr3_limit_global_hit(mNumActiveConns, mMaxConns) != 0) {
+    LOG(("  num active conns == max conns\n"));
+    return true;
+  }
+
+  bool result =
+      fb_http_cmgr3_limit_per_host_hit(totalCount, maxPersistConns) != 0;
+#else
   if (mMaxConns > maxSocketCount) {
     mMaxConns = maxSocketCount;
     LOG(("nsHttpConnectionMgr %p mMaxConns dynamically reduced to %u", this,
@@ -1737,6 +1821,7 @@ bool nsHttpConnectionMgr::AtActiveConnectionLimit(ConnectionEntry* ent,
   }
 
   bool result = (totalCount >= maxPersistConns);
+#endif
   LOG(("AtActiveConnectionLimit result: %s", result ? "true" : "false"));
   return result;
 }
@@ -1760,8 +1845,15 @@ nsresult nsHttpConnectionMgr::MakeNewConnection(
   // If this host is trying to negotiate a SPDY session right now,
   // don't create any new connections until the result of the
   // negotiation is known.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cmgr3_restrict_conn_block(
+          (trans->Caps() & NS_HTTP_DISALLOW_SPDY) ? 1u : 0u,
+          (trans->Caps() & NS_HTTP_ALLOW_KEEPALIVE) ? 1u : 0u,
+          ent->RestrictConnections() ? 1u : 0u) != 0) {
+#else
   if (!(trans->Caps() & NS_HTTP_DISALLOW_SPDY) &&
       (trans->Caps() & NS_HTTP_ALLOW_KEEPALIVE) && ent->RestrictConnections()) {
+#endif
     LOG(
         ("nsHttpConnectionMgr::MakeNewConnection [ci = %s] "
          "Not Available Due to RestrictConnections()\n",
@@ -1789,7 +1881,13 @@ nsresult nsHttpConnectionMgr::MakeNewConnection(
         active, idle, maxConns, origin);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cmgr3_global_at_cap(mNumIdleConns, mNumActiveConns, mMaxConns) !=
+          0 &&
+      mNumIdleConns) {
+#else
   if ((mNumIdleConns + mNumActiveConns + 1 >= mMaxConns) && mNumIdleConns) {
+#endif
     // If the global number of connections is preventing the opening of new
     // connections to a host without idle connections, then close them
     // regardless of their TTL.

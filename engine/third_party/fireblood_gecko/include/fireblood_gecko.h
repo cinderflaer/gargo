@@ -27939,6 +27939,58 @@ int32_t fb_http_cmgr2_handoff_origin_ok(uint32_t has_origin, uint32_t same_ent, 
 int32_t fb_http_cmgr2_report_h3_skip(uint32_t has_ci, uint32_t has_ent, uint32_t is_racing);
 int32_t fb_http_cmgr2_coalesce_usable_addr(uint32_t aggressive, uint32_t addr_ok, uint32_t contains_addr);
 
+/* Wave 99: NSSErrorsService, PendingTransactionQueue, Cookie, WebTransportCertificateVerifier, nsHttpConnectionMgr */
+int32_t fb_sec_nerrs_is_nss_code(uint32_t is_sec, uint32_t is_ssl, uint32_t is_psm);
+int32_t fb_sec_nerrs_out_arg_ok(uint32_t has_ptr);
+int32_t fb_sec_nerrs_xpcom_module_ok(uint32_t module_eq_sec, uint32_t sev_eq_err);
+int32_t fb_sec_nerrs_negate_err_code(uint32_t code_u16);
+int32_t fb_sec_nerrs_can_format_msg(uint32_t pr_ok, uint32_t is_main_thread);
+int32_t fb_sec_nerrs_has_error_name(uint32_t has_str);
+int32_t fb_sec_nerrs_msg_valid(uint32_t err_failed, uint32_t msg_void);
+int32_t fb_sec_nerrs_should_init_l10n(uint32_t has_l10n);
+int32_t fb_sec_nerrs_has_fluent_msg(uint32_t found);
+int32_t fb_sec_nerrs_is_valid_override(uint32_t has_override);
+uint64_t fb_http_ptq_tab_id_for_queue(uint32_t active_tab_prio, uint64_t browser_id);
+int32_t fb_http_ptq_insert_is_urgent(uint32_t is_urgent);
+uint64_t fb_http_ptq_clamp_append_count(uint32_t max_count, uint64_t arr_len);
+int32_t fb_http_ptq_should_skip_focused_win(uint64_t window_id, uint64_t entry_key);
+int32_t fb_http_ptq_hit_non_focused_cap(uint32_t max_count, uint32_t total_count);
+int32_t fb_http_ptq_should_notify_active_tab_opt(uint32_t max_count, uint32_t total_count, uint64_t remaining_len);
+int32_t fb_http_ptq_can_resched(int32_t index);
+uint64_t fb_http_ptq_pending_len_for_win(uint32_t has_queue, uint64_t arr_len);
+int32_t fb_http_ptq_should_remove_empty(uint32_t is_empty);
+int32_t fb_http_ptq_should_break_same_prio(uint32_t prio_eq);
+int64_t fb_net_cook2_next_creation_time(int64_t proposed, int64_t old_max);
+int32_t fb_net_cook2_should_bump_max_creation(int64_t creation, int64_t old_max);
+int32_t fb_net_cook2_enforce_session(uint32_t should_enforce, uint32_t cur_is_session);
+int32_t fb_net_cook2_should_fixup_on_load(uint32_t pref_enabled);
+int32_t fb_net_cook2_ts_in_future(int64_t ts, int64_t now);
+uint64_t fb_net_cook2_ts_fixup_diff_sec(int64_t ts, int64_t now, int64_t usec_per_sec);
+int32_t fb_net_cook2_is_stale(int64_t now, int64_t last_access, int64_t threshold_usec);
+uint64_t fb_net_cook2_legacy_expires(uint32_t is_session, int64_t expiry_ms);
+int32_t fb_net_cook2_to_js_ok(uint32_t ok);
+int32_t fb_http_wtcv_cert_duration_ok(uint64_t duration_sec, uint64_t max_sec);
+int32_t fb_http_wtcv_pkix_step_ok(uint32_t is_success);
+int32_t fb_http_wtcv_alg_is_sha256(uint32_t get_ok, uint32_t is_sha256);
+int32_t fb_http_wtcv_hash_value_ok(uint32_t get_ok);
+int32_t fb_http_wtcv_hash_matches(uint32_t eq);
+int32_t fb_http_cmgr3_dispatch_should_remove(uint32_t rv_ok, uint32_t rv_not_avail, uint32_t tx_closed);
+int32_t fb_http_cmgr3_dispatch_should_stop(uint32_t dispatched, uint32_t consider_all);
+uint32_t fb_http_cmgr3_avail_conns(uint32_t max_persist, uint32_t total_active);
+uint32_t fb_http_cmgr3_clamp_min_one(uint32_t val);
+uint32_t fb_http_cmgr3_non_focused_budget(uint32_t avail, uint32_t focused);
+int32_t fb_http_cmgr3_should_fill_non_focused(uint64_t rem_len, uint32_t max_non_focused);
+int32_t fb_http_cmgr3_should_fill_focused(uint64_t pq_len, uint32_t max_focused);
+int32_t fb_http_cmgr3_queues_both_empty(uint32_t pending_empty, uint32_t urgent_empty);
+int32_t fb_http_cmgr3_urgent_done_early(uint32_t dispatched, uint32_t consider_all);
+int32_t fb_http_cmgr3_limit_h3_block(uint32_t is_h3_proxy, uint32_t for_inner, uint32_t has_active_h3);
+int32_t fb_http_cmgr3_limit_urgent(uint32_t total_count, uint32_t max_urgent_excess, uint32_t max_persist);
+uint32_t fb_http_cmgr3_clamp_max_conns(uint32_t max_conns, uint32_t max_socket);
+int32_t fb_http_cmgr3_limit_global_hit(uint32_t num_active, uint32_t max_conns);
+int32_t fb_http_cmgr3_limit_per_host_hit(uint32_t total_count, uint32_t max_persist);
+int32_t fb_http_cmgr3_restrict_conn_block(uint32_t disallow_spdy, uint32_t allow_keepalive, uint32_t restrict_conns);
+int32_t fb_http_cmgr3_global_at_cap(uint32_t num_idle, uint32_t num_active, uint32_t max_conns);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

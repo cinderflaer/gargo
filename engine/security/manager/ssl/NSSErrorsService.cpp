@@ -70,7 +70,13 @@ NSSErrorsService::~NSSErrorsService() = default;
 #endif
 
 bool IsNSSErrorCode(PRErrorCode code) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_sec_nerrs_is_nss_code(IS_SEC_ERROR(code) ? 1u : 0u,
+                                  IS_SSL_ERROR(code) ? 1u : 0u,
+                                  IsPSMError(code) ? 1u : 0u) != 0;
+#else
   return IS_SEC_ERROR(code) || IS_SSL_ERROR(code) || IsPSMError(code);
+#endif
 }
 
 nsresult GetXPCOMFromNSSError(PRErrorCode code) {
@@ -86,7 +92,11 @@ nsresult GetXPCOMFromNSSError(PRErrorCode code) {
 
 NS_IMETHODIMP
 NSSErrorsService::IsNSSErrorCode(int32_t aNSPRCode, bool* _retval) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_nerrs_out_arg_ok(_retval ? 1u : 0u) == 0) {
+#else
   if (!_retval) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -228,12 +238,26 @@ static const char* getOverrideErrorStringName(PRErrorCode aErrorCode) {
 
 mozilla::Result<PRErrorCode, nsresult> NSResultToPRErrorCode(
     nsresult aXPCOMErrorCode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_nerrs_xpcom_module_ok(
+          NS_ERROR_GET_MODULE(aXPCOMErrorCode) == NS_ERROR_MODULE_SECURITY ? 1u
+                                                                           : 0u,
+          NS_ERROR_GET_SEVERITY(aXPCOMErrorCode) == NS_ERROR_SEVERITY_ERROR
+              ? 1u
+              : 0u) == 0) {
+    return Err(NS_ERROR_FAILURE);
+  }
+
+  PRErrorCode nsprCode = fb_sec_nerrs_negate_err_code(
+      static_cast<uint32_t>(NS_ERROR_GET_CODE(aXPCOMErrorCode)));
+#else
   if (NS_ERROR_GET_MODULE(aXPCOMErrorCode) != NS_ERROR_MODULE_SECURITY ||
       NS_ERROR_GET_SEVERITY(aXPCOMErrorCode) != NS_ERROR_SEVERITY_ERROR) {
     return Err(NS_ERROR_FAILURE);
   }
 
   PRErrorCode nsprCode = -1 * NS_ERROR_GET_CODE(aXPCOMErrorCode);
+#endif
 
   if (!mozilla::psm::IsNSSErrorCode(nsprCode)) {
     return Err(NS_ERROR_FAILURE);
@@ -246,6 +270,20 @@ NS_IMETHODIMP
 NSSErrorsService::GetErrorMessage(nsresult aXPCOMErrorCode,
                                   nsAString& aErrorMessage) {
   auto prErrorCode = NSResultToPRErrorCode(aXPCOMErrorCode);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fmtAct = fb_sec_nerrs_can_format_msg(
+      prErrorCode.isOk() ? 1u : 0u, NS_IsMainThread() ? 1u : 0u);
+  if (fmtAct == 1) {
+    return prErrorCode.unwrapErr();
+  }
+  if (fmtAct == 2) {
+    NS_WARNING(nsPrintfCString("Trying to GetErrorMessage for %" PRIx32
+                               " off main thread",
+                               static_cast<uint32_t>(aXPCOMErrorCode))
+                   .get());
+    return NS_ERROR_NOT_SAME_THREAD;
+  }
+#else
   if (!prErrorCode.isOk()) {
     return prErrorCode.unwrapErr();
   }
@@ -257,10 +295,44 @@ NSSErrorsService::GetErrorMessage(nsresult aXPCOMErrorCode,
                    .get());
     return NS_ERROR_NOT_SAME_THREAD;
   }
+#endif
 
   nsAutoCString l10nId;
-  if (const char* overrideId =
-          getOverrideErrorStringName(prErrorCode.unwrap())) {
+  const char* overrideId = getOverrideErrorStringName(prErrorCode.unwrap());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_nerrs_is_valid_override(overrideId ? 1u : 0u) != 0) {
+    l10nId.Assign(overrideId);
+  } else {
+    const char* errorName = PR_ErrorToName(prErrorCode.unwrap());
+    if (fb_sec_nerrs_has_error_name(errorName ? 1u : 0u) == 0) {
+      return NS_ERROR_FAILURE;
+    }
+    l10nId.Assign(errorName);
+    ToLowerCase(l10nId);
+    l10nId.ReplaceChar('_', '-');
+  }
+
+  if (fb_sec_nerrs_has_fluent_msg(HasFluentMessage(l10nId) ? 1u : 0u) == 0) {
+    return NS_ERROR_FAILURE;
+  }
+
+  if (fb_sec_nerrs_should_init_l10n(mL10n ? 1u : 0u) != 0) {
+    nsTArray<nsCString> resIds = {"toolkit/neterror/nsserrors.ftl"_ns};
+    mL10n = intl::Localization::Create(resIds, true);
+  }
+
+  nsAutoCString msg;
+  ErrorResult error;
+  mL10n->FormatValueSync(l10nId, msg, error);
+  if (fb_sec_nerrs_msg_valid(error.Failed() ? 1u : 0u,
+                             msg.IsVoid() ? 1u : 0u) == 0) {
+    if (error.Failed()) {
+      return error.StealNSResult();
+    }
+    return NS_ERROR_FAILURE;
+  }
+#else
+  if (overrideId) {
     l10nId.Assign(overrideId);
   } else {
     const char* errorName = PR_ErrorToName(prErrorCode.unwrap());
@@ -290,6 +362,7 @@ NSSErrorsService::GetErrorMessage(nsresult aXPCOMErrorCode,
   if (msg.IsVoid()) {
     return NS_ERROR_FAILURE;
   }
+#endif
 
   CopyUTF8toUTF16(msg, aErrorMessage);
   return NS_OK;

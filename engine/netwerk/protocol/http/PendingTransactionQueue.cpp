@@ -23,9 +23,16 @@ namespace mozilla {
 namespace net {
 
 static uint64_t TabIdForQueuing(nsAHttpTransaction* transaction) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t activePrio =
+      StaticPrefs::network_http_active_tab_priority() ? 1u : 0u;
+  return fb_http_ptq_tab_id_for_queue(
+      activePrio, activePrio ? transaction->BrowserId() : 0u);
+#else
   return StaticPrefs::network_http_active_tab_priority()
              ? transaction->BrowserId()
              : 0;
+#endif
 }
 
 // This function decides the transaction's order in the pending queue.
@@ -94,8 +101,17 @@ void PendingTransactionQueue::InsertTransactionSorted(
         int32_t samePriorityCount;
         for (samePriorityCount = 0; i - samePriorityCount >= 0;
              ++samePriorityCount) {
+#ifdef MOZ_FIREBLOOD_GECKO
+          const uint32_t prioEq =
+              pendingQ[i - samePriorityCount]->Transaction()->Priority() ==
+                      trans->Priority()
+                  ? 1u
+                  : 0u;
+          if (fb_http_ptq_should_break_same_prio(prioEq) != 0) {
+#else
           if (pendingQ[i - samePriorityCount]->Transaction()->Priority() !=
               trans->Priority()) {
+#endif
             break;
           }
         }
@@ -116,7 +132,14 @@ void PendingTransactionQueue::InsertTransactionSorted(
 void PendingTransactionQueue::InsertTransaction(
     PendingTransactionInfo* pendingTransInfo,
     bool aInsertAsFirstForTheSamePriority /* = false */) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ptq_insert_is_urgent(
+          (pendingTransInfo->Transaction()->Caps() & NS_HTTP_URGENT_START) ? 1u
+                                                                           : 0u) !=
+      0) {
+#else
   if (pendingTransInfo->Transaction()->Caps() & NS_HTTP_URGENT_START) {
+#endif
     LOG(
         ("  adding transaction to pending queue "
          "[trans=%p urgent-start-count=%zu]\n",
@@ -161,10 +184,15 @@ void PendingTransactionQueue::AppendPendingQForFocusedWindow(
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t countToAppend = static_cast<uint32_t>(
+      fb_http_ptq_clamp_append_count(maxCount, infoArray->Length()));
+#else
   uint32_t countToAppend = maxCount;
   countToAppend = countToAppend > infoArray->Length() || countToAppend == 0
                       ? infoArray->Length()
                       : countToAppend;
+#endif
 
   result.InsertElementsAt(result.Length(), infoArray->Elements(),
                           countToAppend);
@@ -185,13 +213,21 @@ void PendingTransactionQueue::AppendPendingQForNonFocusedWindows(
   // XXX Adjust the order of transactions in a smarter manner.
   uint32_t totalCount = 0;
   for (const auto& entry : mPendingTransactionTable) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_ptq_should_skip_focused_win(windowId, entry.GetKey()) != 0) {
+#else
     if (windowId && entry.GetKey() == windowId) {
+#endif
       continue;
     }
 
     uint32_t count = 0;
     for (; count < entry.GetRawPtr()->Length(); ++count) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_http_ptq_hit_non_focused_cap(maxCount, totalCount) != 0) {
+#else
       if (maxCount && totalCount == maxCount) {
+#endif
         break;
       }
 
@@ -204,6 +240,15 @@ void PendingTransactionQueue::AppendPendingQForNonFocusedWindows(
     MOZ_ASSERT(mPendingQueueLength >= count);
     mPendingQueueLength -= count;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_ptq_hit_non_focused_cap(maxCount, totalCount) != 0) {
+      if (fb_http_ptq_should_notify_active_tab_opt(
+              maxCount, totalCount, entry.GetRawPtr()->Length()) != 0) {
+        nsHttp::NotifyActiveTabLoadOptimization();
+      }
+      break;
+    }
+#else
     if (maxCount && totalCount == maxCount) {
       if (entry.GetRawPtr()->Length()) {
         // There are still some pending transactions for background
@@ -213,6 +258,7 @@ void PendingTransactionQueue::AppendPendingQForNonFocusedWindows(
       }
       break;
     }
+#endif
   }
 }
 
@@ -222,7 +268,11 @@ void PendingTransactionQueue::ReschedTransaction(nsHttpTransaction* aTrans) {
 
   int32_t index =
       pendingQ ? pendingQ->IndexOf(aTrans, 0, PendingComparator()) : -1;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ptq_can_resched(index) != 0) {
+#else
   if (index >= 0) {
+#endif
     RefPtr<PendingTransactionInfo> pendingTransInfo = (*pendingQ)[index];
     pendingQ->RemoveElementAt(index);
     InsertTransactionSorted(*pendingQ, pendingTransInfo);
@@ -231,7 +281,12 @@ void PendingTransactionQueue::ReschedTransaction(nsHttpTransaction* aTrans) {
 
 void PendingTransactionQueue::RemoveEmptyPendingQ() {
   for (auto it = mPendingTransactionTable.Iter(); !it.Done(); it.Next()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_ptq_should_remove_empty(it.UserData()->IsEmpty() ? 1u : 0u) !=
+        0) {
+#else
     if (it.UserData()->IsEmpty()) {
+#endif
       it.Remove();
     }
   }
@@ -255,7 +310,12 @@ void PendingTransactionQueue::OnPendingTransactionRemovedFromTable() {
 size_t PendingTransactionQueue::PendingQueueLengthForWindow(
     uint64_t windowId) const {
   auto* pendingQ = mPendingTransactionTable.Get(windowId);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<size_t>(fb_http_ptq_pending_len_for_win(
+      pendingQ ? 1u : 0u, pendingQ ? pendingQ->Length() : 0u));
+#else
   return (pendingQ) ? pendingQ->Length() : 0;
+#endif
 }
 
 void PendingTransactionQueue::PrintPendingQ() {

@@ -246,13 +246,23 @@ mozilla::pkix::Result AuthCertificateWithServerCertificateHashes(
   }
   // now we check that validity is not greater than 14 days
   Duration certDuration(notBefore, notAfter);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_wtcv_cert_duration_ok(static_cast<uint64_t>(certDuration),
+                                    static_cast<uint64_t>(60 * 60 * 24 * 14)) ==
+      0) {
+#else
   if (certDuration > Duration(60 * 60 * 24 * 14)) {
+#endif
     return mozilla::pkix::Result::ERROR_VALIDITY_TOO_LONG;
   }
   Time now = Now();
   // and if the certificate is actually valid?
   rv = CheckValidity(now, notBefore, notAfter);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_wtcv_pkix_step_ok(rv == Success ? 1u : 0u) == 0) {
+#else
   if (rv != Success) {
+#endif
     return rv;
   }
 
@@ -282,6 +292,24 @@ mozilla::pkix::Result AuthCertificateWithServerCertificateHashes(
   // https://w3c.github.io/webtransport/#verify-a-certificate-hash
   for (const auto& hash : aServerCertHashes) {
     nsCString algorithm;
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t algOk = NS_SUCCEEDED(hash->GetAlgorithm(algorithm)) ? 1u : 0u;
+    if (fb_http_wtcv_alg_is_sha256(
+            algOk, (algOk && algorithm == "sha-256") ? 1u : 0u) == 0) {
+      continue;
+    }
+
+    nsTArray<uint8_t> value;
+    if (fb_http_wtcv_hash_value_ok(NS_SUCCEEDED(hash->GetValue(value)) ? 1u
+                                                                       : 0u) ==
+        0) {
+      continue;
+    }
+
+    if (fb_http_wtcv_hash_matches(certHash == value ? 1u : 0u) != 0) {
+      return Success;
+    }
+#else
     if (NS_FAILED(hash->GetAlgorithm(algorithm)) || algorithm != "sha-256") {
       continue;
     }
@@ -294,6 +322,7 @@ mozilla::pkix::Result AuthCertificateWithServerCertificateHashes(
     if (certHash == value) {
       return Success;
     }
+#endif
   }
   return mozilla::pkix::Result::ERROR_UNTRUSTED_CERT;
 }

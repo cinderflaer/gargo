@@ -60,8 +60,12 @@ int64_t Cookie::GenerateUniqueCreationTimeInUSec(int64_t aCreationTimeInUSec) {
   // raced ahead of us).
   int64_t old = gLastCreationTimeInUSec;
   while (true) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    int64_t desired = fb_net_cook2_next_creation_time(aCreationTimeInUSec, old);
+#else
     int64_t desired =
         (aCreationTimeInUSec > old) ? aCreationTimeInUSec : old + 1;
+#endif
     if (gLastCreationTimeInUSec.compareExchange(old, desired)) {
       return desired;
     }
@@ -79,7 +83,11 @@ already_AddRefed<Cookie> Cookie::Create(
   // update our maximum.
   int64_t creation = cookie->mData.creationTimeInUSec();
   int64_t old = gLastCreationTimeInUSec;
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_net_cook2_should_bump_max_creation(creation, old) != 0) {
+#else
   while (creation > old) {
+#endif
     if (gLastCreationTimeInUSec.compareExchange(old, creation)) break;
     old = gLastCreationTimeInUSec;
   }
@@ -112,8 +120,17 @@ already_AddRefed<Cookie> Cookie::FromCookieStruct(
 #endif
 
   // Enforce session cookie if the partition is session-only.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cook2_enforce_session(
+          CookieCommons::ShouldEnforceSessionForOriginAttributes(
+              aOriginAttributes)
+              ? 1u
+              : 0u,
+          cookie->mData.isSession() ? 1u : 0u) != 0) {
+#else
   if (CookieCommons::ShouldEnforceSessionForOriginAttributes(
           aOriginAttributes)) {
+#endif
     cookie->mData.isSession() = true;
   }
 
@@ -123,7 +140,12 @@ already_AddRefed<Cookie> Cookie::FromCookieStruct(
 already_AddRefed<Cookie> Cookie::CreateValidated(
     const CookieStruct& aCookieData,
     const OriginAttributes& aOriginAttributes) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cook2_should_fixup_on_load(
+          StaticPrefs::network_cookie_fixup_on_db_load() ? 1u : 0u) == 0) {
+#else
   if (!StaticPrefs::network_cookie_fixup_on_db_load()) {
+#endif
     return Cookie::Create(aCookieData, aOriginAttributes);
   }
 
@@ -140,10 +162,17 @@ already_AddRefed<Cookie> Cookie::CreateValidated(
 
   // If the creationTimeInUSec given to us is higher than the current time then
   // update the creation time to now.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cook2_ts_in_future(cookie->mData.creationTimeInUSec(),
+                                currentTimeInUsec) != 0) {
+    uint64_t diffInSeconds = fb_net_cook2_ts_fixup_diff_sec(
+        cookie->mData.creationTimeInUSec(), currentTimeInUsec, PR_USEC_PER_SEC);
+#else
   if (cookie->mData.creationTimeInUSec() > currentTimeInUsec) {
     uint64_t diffInSeconds =
         (cookie->mData.creationTimeInUSec() - currentTimeInUsec) /
         PR_USEC_PER_SEC;
+#endif
     mozilla::glean::networking::cookie_creation_fixup_diff
         .AccumulateSingleSample(diffInSeconds);
     glean::networking::cookie_timestamp_fixed_count.Get("creationTime"_ns)
@@ -153,10 +182,17 @@ already_AddRefed<Cookie> Cookie::CreateValidated(
         GenerateUniqueCreationTimeInUSec(currentTimeInUsec);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cook2_ts_in_future(cookie->mData.lastAccessedInUSec(),
+                                currentTimeInUsec) != 0) {
+    uint64_t diffInSeconds = fb_net_cook2_ts_fixup_diff_sec(
+        cookie->mData.lastAccessedInUSec(), currentTimeInUsec, PR_USEC_PER_SEC);
+#else
   if (cookie->mData.lastAccessedInUSec() > currentTimeInUsec) {
     uint64_t diffInSeconds =
         (cookie->mData.lastAccessedInUSec() - currentTimeInUsec) /
         PR_USEC_PER_SEC;
+#endif
     mozilla::glean::networking::cookie_access_fixup_diff.AccumulateSingleSample(
         diffInSeconds);
     glean::networking::cookie_timestamp_fixed_count.Get("lastAccessed"_ns)
@@ -165,10 +201,17 @@ already_AddRefed<Cookie> Cookie::CreateValidated(
     cookie->mData.lastAccessedInUSec() = currentTimeInUsec;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cook2_ts_in_future(cookie->mData.updateTimeInUSec(),
+                                currentTimeInUsec) != 0) {
+    uint64_t diffInSeconds = fb_net_cook2_ts_fixup_diff_sec(
+        cookie->mData.updateTimeInUSec(), currentTimeInUsec, PR_USEC_PER_SEC);
+#else
   if (cookie->mData.updateTimeInUSec() > currentTimeInUsec) {
     uint64_t diffInSeconds =
         (cookie->mData.updateTimeInUSec() - currentTimeInUsec) /
         PR_USEC_PER_SEC;
+#endif
     mozilla::glean::networking::cookie_access_fixup_diff.AccumulateSingleSample(
         diffInSeconds);
     glean::networking::cookie_timestamp_fixed_count.Get("updateTime"_ns).Add(1);
@@ -194,8 +237,15 @@ bool Cookie::IsExpired() const {
 bool Cookie::IsStale() const {
   int64_t currentTimeInUsec = PR_Now();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_cook2_is_stale(
+             currentTimeInUsec, LastAccessedInUSec(),
+             static_cast<int64_t>(StaticPrefs::network_cookie_staleThreshold()) *
+                 PR_USEC_PER_SEC) != 0;
+#else
   return currentTimeInUsec - LastAccessedInUSec() >
          StaticPrefs::network_cookie_staleThreshold() * PR_USEC_PER_SEC;
+#endif
 }
 
 /******************************************************************************
@@ -271,7 +321,12 @@ NS_IMETHODIMP Cookie::GetSchemeMap(nsICookie::schemeType* aSchemeMap) {
 
 NS_IMETHODIMP
 Cookie::GetOriginAttributes(JSContext* aCx, JS::MutableHandle<JS::Value> aVal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_net_cook2_to_js_ok(
+                     ToJSValue(aCx, mOriginAttributes, aVal) ? 1u : 0u) == 0)) {
+#else
   if (NS_WARN_IF(!ToJSValue(aCx, mOriginAttributes, aVal))) {
+#endif
     return NS_ERROR_FAILURE;
   }
   return NS_OK;
@@ -287,11 +342,15 @@ const Cookie& Cookie::AsCookie() { return *this; }
 // here, expires == 0 denotes a session cookie.
 NS_IMETHODIMP
 Cookie::GetExpires(uint64_t* aExpires) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aExpires = fb_net_cook2_legacy_expires(IsSession() ? 1u : 0u, ExpiryInMSec());
+#else
   if (IsSession()) {
     *aExpires = 0;
   } else {
     *aExpires = ExpiryInMSec() > 0 ? ExpiryInMSec() : 1;
   }
+#endif
   return NS_OK;
 }
 
