@@ -11,6 +11,9 @@
 #include "mozilla/dom/ContentParent.h"
 #include "nsReadableUtils.h"
 #include "prerror.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #define LOG_FONTLIST(args) \
   MOZ_LOG(gfxPlatform::GetLog(eGfxLog_fontlist), LogLevel::Debug, args)
@@ -50,9 +53,15 @@ void* Pointer::ToPtr(FontList* aFontList,
   // rewrite can't tear the two apart.
   uint32_t blockAndOffset = mBlockAndOffset;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sfl_is_null_ptr(blockAndOffset, kNullValue)) {
+    return result;
+  }
+#else
   if (blockAndOffset == kNullValue) {
     return result;
   }
+#endif
 
   // Ensure the list doesn't get replaced out from under us. Font-list rebuild
   // happens on the main thread, so only non-main-thread callers need to lock
@@ -104,9 +113,17 @@ void* Pointer::ToPtr(FontList* aFontList,
   {
     // Don't create a pointer that's outside what the block has allocated!
     const auto& block = blocks[blockIndex];
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (MOZ_LIKELY(fb_gfx_sfl_ptr_in_bounds(
+            offset, static_cast<uint64_t>(aSize),
+            static_cast<uint64_t>(block->Allocated())))) {
+      result = static_cast<char*>(block->Memory()) + offset;
+    }
+#else
     if (MOZ_LIKELY(offset + aSize <= block->Allocated())) {
       result = static_cast<char*>(block->Memory()) + offset;
     }
+#endif
   }
 
 cleanup:
@@ -219,7 +236,11 @@ void Family::AddFaces(FontList* aList, const nsTArray<Face::InitData>& aFaces) {
   // bold, italic, and bold-italic face; in this case, they are stored at known
   // positions in the mFaces array.
   const Face::InitData* slots[4] = {nullptr, nullptr, nullptr, nullptr};
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sfl_simple_face_count_ok(count)) {
+#else
   if (count >= 2 && count <= 4) {
+#endif
     // Check if this can be treated as a "simple" family
     isSimple = true;
     for (const auto& f : aFaces) {
@@ -341,8 +362,14 @@ bool Family::FindAllFacesForStyleInternal(FontList* aList,
     // present.
     bool wantBold = aStyle.weight.PreferBold();
     bool wantItalic = !aStyle.style.IsNormal();
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint8_t faceIndex = fb_gfx_sfl_simple_slot(
+        wantBold, wantItalic, static_cast<uint8_t>(kBoldMask),
+        static_cast<uint8_t>(kItalicMask));
+#else
     uint8_t faceIndex =
         (wantItalic ? kItalicMask : 0) | (wantBold ? kBoldMask : 0);
+#endif
 
     // If the desired style is available, use it directly.
     auto* face = facePtrs[faceIndex].ToPtr<Face>(aList);
@@ -409,6 +436,16 @@ bool Family::FindAllFacesForStyleInternal(FontList* aList,
     if (face) {
       // weight/style/width priority: width >> style >> weight
       double distance = WSSDistance(face, aStyle);
+#ifdef MOZ_FIREBLOOD_GECKO
+      const int32_t distOrd = fb_gfx_sfl_dist_order(distance, minDistance);
+      if (distOrd > 0) {
+        matched = face;
+        if (!aFaceList.IsEmpty()) {
+          aFaceList.Clear();
+        }
+        minDistance = distance;
+      } else if (distOrd == 0) {
+#else
       if (distance < minDistance) {
         matched = face;
         if (!aFaceList.IsEmpty()) {
@@ -416,6 +453,7 @@ bool Family::FindAllFacesForStyleInternal(FontList* aList,
         }
         minDistance = distance;
       } else if (distance == minDistance) {
+#endif
         if (matched) {
           aFaceList.AppendElement(matched);
 #ifdef MOZ_WIDGET_GTK

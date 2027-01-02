@@ -58,6 +58,9 @@
 #include "nsExceptionHandler.h"
 #include "nsIWidget.h"
 #include "nsPrintfCString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef MOZ_WMF_MEDIA_ENGINE
 #  include "mozilla/ipc/UtilityMediaServiceChild.h"
@@ -194,9 +197,16 @@ void GPUProcessManager::BatteryObserver::Shutdown() {
 }
 
 void GPUProcessManager::OnPreferenceChange(const char16_t* aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gpm_skip_pref_change(mGPUChild != nullptr,
+                                  IsGPUProcessLaunching())) {
+    return;
+  }
+#else
   if (!mGPUChild && !IsGPUProcessLaunching()) {
     return;
   }
+#endif
 
   // We know prefs are ASCII here.
   NS_LossyConvertUTF16toASCII strData(aData);
@@ -252,6 +262,16 @@ void GPUProcessManager::ResetProcessStable() {
 }
 
 bool GPUProcessManager::IsProcessStable(const TimeStamp& aNow) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t delta =
+      mTotalProcessAttempts > 0
+          ? static_cast<int32_t>((aNow - mProcessAttemptLastTime).ToMilliseconds())
+          : 0;
+  return fb_gfx_gpm_process_stable(
+             mTotalProcessAttempts, delta,
+             StaticPrefs::layers_gpu_process_stable_min_uptime_ms(),
+             mProcessStable) != 0;
+#else
   if (mTotalProcessAttempts > 0) {
     auto delta = (int32_t)(aNow - mProcessAttemptLastTime).ToMilliseconds();
     if (delta < StaticPrefs::layers_gpu_process_stable_min_uptime_ms()) {
@@ -259,6 +279,7 @@ bool GPUProcessManager::IsProcessStable(const TimeStamp& aNow) {
     }
   }
   return mProcessStable;
+#endif
 }
 
 nsresult GPUProcessManager::LaunchGPUProcess() {
@@ -302,7 +323,11 @@ nsresult GPUProcessManager::LaunchGPUProcess() {
 
 bool GPUProcessManager::IsGPUProcessLaunching() {
   MOZ_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gpm_is_launching(mProcess != nullptr, mGPUChild != nullptr) != 0;
+#else
   return !!mProcess && !mGPUChild;
+#endif
 }
 
 void GPUProcessManager::DisableGPUProcess(const char* aMessage) {
@@ -336,10 +361,17 @@ bool GPUProcessManager::MaybeDisableGPUProcess(const char* aMessage,
           FeatureStatus::Unavailable, aMessage,
           "FEATURE_FAILURE_GPU_PROCESS_ERROR"_ns);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_gpm_keep_gpu_with_restart(aAllowRestart, wantRestart)) {
+      // The fallback method can make use of the GPU process.
+      return false;
+    }
+#else
     if (aAllowRestart && wantRestart) {
       // The fallback method can make use of the GPU process.
       return false;
     }
+#endif
 
     if (aAllowRestart) {
       gfxConfig::SetFailed(Feature::GPU_PROCESS, FeatureStatus::Failed,
@@ -408,10 +440,20 @@ nsresult GPUProcessManager::EnsureGPUReady() {
   MOZ_ASSERT(NS_IsMainThread());
 
   // Common case is we already have a GPU process.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasProc = mProcess != nullptr;
+  const bool isConnected = hasProc && mProcess->IsConnected();
+  if (fb_gfx_gpm_already_connected(hasProc, isConnected,
+                                   mGPUChild != nullptr)) {
+    MOZ_DIAGNOSTIC_ASSERT(mGPUChild->IsGPUReady());
+    return NS_OK;
+  }
+#else
   if (mProcess && mProcess->IsConnected() && mGPUChild) {
     MOZ_DIAGNOSTIC_ASSERT(mGPUChild->IsGPUReady());
     return NS_OK;
   }
+#endif
 
   // Next most common case is that we are compositing in the parent process.
   if (!gfxConfig::IsEnabled(Feature::GPU_PROCESS)) {

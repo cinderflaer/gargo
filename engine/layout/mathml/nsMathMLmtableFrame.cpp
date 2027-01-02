@@ -22,6 +22,9 @@
 #include "nsStyleConsts.h"
 #include "nsTArray.h"
 #include "nsTableFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::image;
@@ -103,7 +106,12 @@ static nsTArray<int8_t>* ExtractStyleValues(const nsAString& aString,
 
       // We want to return a null array if an attribute gives multiple values,
       // but multiple values aren't allowed.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_mtb_reject_multi(static_cast<uint64_t>(styleArray->Length()),
+                                  aAllowMultiValues)) {
+#else
       if (styleArray->Length() > 1 && !aAllowMultiValues) {
+#endif
         delete styleArray;
         return nullptr;
       }
@@ -172,7 +180,11 @@ static nsTArray<int8_t>* FindCellProperty(
     propertyData = currentFrame->GetProperty(aFrameProperty);
     bool frameIsTable = (currentFrame->IsTableFrame());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_mtb_stop_prop_search(propertyData != nullptr, frameIsTable)) {
+#else
     if (propertyData || frameIsTable) {
+#endif
       currentFrame = nullptr;  // A null frame pointer exits the loop
     } else {
       currentFrame = currentFrame->GetParent();  // Go to the parent frame
@@ -197,6 +209,25 @@ static void ApplyBorderToStyle(const nsMathMLmtdFrame* aFrame,
   const auto a2d = aFrame->PresContext()->AppUnitsPerDevPixel();
 
   // We don't place a row line on top of the first row
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_mtb_apply_line(rowIndex, rowLinesList != nullptr)) {
+    uint32_t listLength = rowLinesList->Length();
+    uint32_t lineIdx = fb_gfx_mtb_line_style_index(rowIndex, listLength);
+    aStyleBorder.SetBorderStyle(
+        eSideTop, static_cast<StyleBorderStyle>(rowLinesList->ElementAt(lineIdx)));
+    aStyleBorder.SetBorderWidth(eSideTop, borderWidth, a2d);
+  }
+
+  // We don't place a column line on the left of the first column.
+  if (fb_gfx_mtb_apply_line(columnIndex, columnLinesList != nullptr)) {
+    uint32_t listLength = columnLinesList->Length();
+    uint32_t lineIdx = fb_gfx_mtb_line_style_index(columnIndex, listLength);
+    aStyleBorder.SetBorderStyle(
+        eSideLeft,
+        static_cast<StyleBorderStyle>(columnLinesList->ElementAt(lineIdx)));
+    aStyleBorder.SetBorderWidth(eSideLeft, borderWidth, a2d);
+  }
+#else
   if (rowIndex > 0 && rowLinesList) {
     // If the row number is greater than the number of provided rowline
     // values, we simply repeat the last value.
@@ -229,6 +260,7 @@ static void ApplyBorderToStyle(const nsMathMLmtdFrame* aFrame,
     }
     aStyleBorder.SetBorderWidth(eSideLeft, borderWidth, a2d);
   }
+#endif
 }
 
 static nsMargin ComputeBorderOverflow(nsMathMLmtdFrame* aFrame,
@@ -238,6 +270,32 @@ static nsMargin ComputeBorderOverflow(nsMathMLmtdFrame* aFrame,
   int32_t columnIndex;
   nsTableFrame* table = aFrame->GetTableFrame();
   aFrame->GetCellIndexes(rowIndex, columnIndex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t colPos =
+      fb_gfx_mtb_spacing_pos(columnIndex, table->GetColCount());
+  if (colPos < 0) {
+    overflow.left = table->GetColSpacing(-1);
+    overflow.right = table->GetColSpacing(0) / 2;
+  } else if (colPos > 0) {
+    overflow.left = table->GetColSpacing(columnIndex - 1) / 2;
+    overflow.right = table->GetColSpacing(columnIndex + 1);
+  } else {
+    overflow.left = table->GetColSpacing(columnIndex - 1) / 2;
+    overflow.right = table->GetColSpacing(columnIndex) / 2;
+  }
+  const int32_t rowPos =
+      fb_gfx_mtb_spacing_pos(rowIndex, table->GetRowCount());
+  if (rowPos < 0) {
+    overflow.top = table->GetRowSpacing(-1);
+    overflow.bottom = table->GetRowSpacing(0) / 2;
+  } else if (rowPos > 0) {
+    overflow.top = table->GetRowSpacing(rowIndex - 1) / 2;
+    overflow.bottom = table->GetRowSpacing(rowIndex + 1);
+  } else {
+    overflow.top = table->GetRowSpacing(rowIndex - 1) / 2;
+    overflow.bottom = table->GetRowSpacing(rowIndex) / 2;
+  }
+#else
   if (!columnIndex) {
     overflow.left = table->GetColSpacing(-1);
     overflow.right = table->GetColSpacing(0) / 2;
@@ -258,6 +316,7 @@ static nsMargin ComputeBorderOverflow(nsMathMLmtdFrame* aFrame,
     overflow.top = table->GetRowSpacing(rowIndex - 1) / 2;
     overflow.bottom = table->GetRowSpacing(rowIndex) / 2;
   }
+#endif
   return overflow;
 }
 

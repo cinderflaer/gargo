@@ -20,6 +20,9 @@
 #include "nsTArray.h"
 #include "nsTHashtable.h"
 #include "nsUnicodeProperties.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -63,21 +66,37 @@ static size_t SymbolLength(const StyleSymbol& aSymbol) {
 static bool GetCyclicCounterText(CounterValue aOrdinal, nsAString& aResult,
                                  Span<const StyleSymbol> aSymbols) {
   MOZ_ASSERT(aSymbols.Length() >= 1, "No symbol available for cyclic counter.");
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint64_t idx =
+      fb_gfx_csm_cyclic_index(aOrdinal, static_cast<uint64_t>(aSymbols.Length()));
+  SymbolToString(aSymbols[static_cast<size_t>(idx)], aResult);
+#else
   auto n = CounterValue(aSymbols.Length());
   CounterValue index = (aOrdinal - 1) % n;
   SymbolToString(aSymbols[index >= 0 ? index : index + n], aResult);
+#endif
   return true;
 }
 
 static bool GetFixedCounterText(CounterValue aOrdinal, nsAString& aResult,
                                 CounterValue aStart,
                                 Span<const StyleSymbol> aSymbols) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int64_t index = fb_gfx_csm_fixed_index(
+      aOrdinal, aStart, static_cast<uint64_t>(aSymbols.Length()));
+  if (index >= 0) {
+    SymbolToString(aSymbols[static_cast<size_t>(index)], aResult);
+    return true;
+  }
+  return false;
+#else
   CounterValue index = aOrdinal - aStart;
   if (index >= 0 && index < CounterValue(aSymbols.Length())) {
     SymbolToString(aSymbols[index], aResult);
     return true;
   }
   return false;
+#endif
 }
 
 static bool GetSymbolicCounterText(CounterValue aOrdinal, nsAString& aResult,
@@ -95,10 +114,17 @@ static bool GetSymbolicCounterText(CounterValue aOrdinal, nsAString& aResult,
   size_t len = (aOrdinal + n - 1) / n;
   auto symbolLength = SymbolLength(symbol);
   if (symbolLength > 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_csm_symbolic_exceeds_limit(static_cast<uint64_t>(len),
+                                          static_cast<uint64_t>(symbolLength))) {
+      return false;
+    }
+#else
     if (len > LENGTH_LIMIT || symbolLength > LENGTH_LIMIT ||
         len * symbolLength > LENGTH_LIMIT) {
       return false;
     }
+#endif
     nsAutoString str;
     SymbolToString(symbol, str);
     for (size_t i = 0; i < len; ++i) {
@@ -380,9 +406,15 @@ static const char16_t gHebrewDigit[22] = {
     0x05E7, 0x05E8, 0x05E9, 0x05EA};
 
 static bool HebrewToText(CounterValue aOrdinal, nsAString& aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_csm_hebrew_in_range(aOrdinal)) {
+    return false;
+  }
+#else
   if (aOrdinal < 1 || aOrdinal > 999999) {
     return false;
   }
+#endif
 
   bool outputSep = false;
   nsAutoString allText, thousandsGroup;
@@ -403,7 +435,11 @@ static bool HebrewToText(CounterValue aOrdinal, nsAString& aResult) {
     int32_t n2;
     if (n3 >= 10) {
       // Special process for 15 and 16
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_csm_hebrew_special_tens(n3)) {
+#else
       if ((15 == n3) || (16 == n3)) {
+#endif
         // Special rule for religious reason...
         // 15 is represented by 9 and 6, not 10 and 5
         // 16 is represented by 9 and 7, not 10 and 6

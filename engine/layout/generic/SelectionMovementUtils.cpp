@@ -27,6 +27,9 @@
 #include "nsLayoutUtils.h"
 #include "nsPresContext.h"
 #include "nsTextFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 using namespace dom;
@@ -178,6 +181,15 @@ nsPrevNextBidiLevels SelectionMovementUtils::GetPrevNextBidiLevels(
 
   auto [frameStart, frameEnd] = currentFrameAndOffset->GetOffsets();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t bidiSide = fb_gfx_smu_bidi_dir_side(
+      frameStart, frameEnd, currentFrameAndOffset.mOffsetInFrameContent);
+  if (bidiSide == 0) {
+    direction = eDirPrevious;
+  } else if (bidiSide == 1) {
+    direction = eDirNext;
+  } else {
+#else
   if (0 == frameStart && 0 == frameEnd) {
     direction = eDirPrevious;
   } else if (static_cast<uint32_t>(frameStart) ==
@@ -187,6 +199,7 @@ nsPrevNextBidiLevels SelectionMovementUtils::GetPrevNextBidiLevels(
              currentFrameAndOffset.mOffsetInFrameContent) {
     direction = eDirNext;
   } else {
+#endif
     // we are neither at the beginning nor at the end of the frame, so we have
     // no worries
     intl::BidiEmbeddingLevel currentLevel =
@@ -318,6 +331,17 @@ static bool IsDisplayContents(const nsIContent* aContent) {
 // static
 FrameAndOffset SelectionMovementUtils::GetFrameForNodeOffset(
     const nsIContent* aNode, uint32_t aOffset, CaretAssociationHint aHint) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_smu_invalid_node_offset(aNode != nullptr, aOffset)) {
+    return {};
+  }
+
+  const bool hasPrimary = aNode->GetPrimaryFrame() != nullptr;
+  const bool isDC = !hasPrimary && IsDisplayContents(aNode);
+  if (fb_gfx_smu_no_primary_or_contents(hasPrimary, isDC)) {
+    return {};
+  }
+#else
   if (!aNode) {
     return {};
   }
@@ -329,6 +353,7 @@ FrameAndOffset SelectionMovementUtils::GetFrameForNodeOffset(
   if (!aNode->GetPrimaryFrame() && !IsDisplayContents(aNode)) {
     return {};
   }
+#endif
 
   nsIFrame *returnFrame = nullptr, *lastFrame = aNode->GetPrimaryFrame();
   const nsIContent* theNode = nullptr;
@@ -344,8 +369,14 @@ FrameAndOffset SelectionMovementUtils::GetFrameForNodeOffset(
     theNode = aNode;
 
     if (aNode->IsElement()) {
-      uint32_t childIndex = 0;
       uint32_t numChildren = theNode->GetChildCount();
+#ifdef MOZ_FIREBLOOD_GECKO
+      MOZ_ASSERT(aHint == CaretAssociationHint::Before ||
+                 aHint == CaretAssociationHint::After);
+      uint32_t childIndex = fb_gfx_smu_child_index(
+          aOffset, numChildren, aHint == CaretAssociationHint::Before);
+#else
+      uint32_t childIndex = 0;
 
       if (aHint == CaretAssociationHint::Before) {
         if (aOffset > 0) {
@@ -365,6 +396,7 @@ FrameAndOffset SelectionMovementUtils::GetFrameForNodeOffset(
           childIndex = aOffset;
         }
       }
+#endif
 
       if (childIndex > 0 || numChildren > 0) {
         nsCOMPtr<nsIContent> childNode =
@@ -379,8 +411,16 @@ FrameAndOffset SelectionMovementUtils::GetFrameForNodeOffset(
 
       // Now that we have the child node, check if it too
       // can contain children. If so, descend into child.
+#ifdef MOZ_FIREBLOOD_GECKO
+      const bool isElem = theNode->IsElement();
+      const uint32_t cc = isElem ? theNode->GetChildCount() : 0u;
+      const bool indepSel =
+          (isElem && cc > 0u) && theNode->HasIndependentSelection();
+      if (fb_gfx_smu_should_descend(isElem, cc, indepSel)) {
+#else
       if (theNode->IsElement() && theNode->GetChildCount() &&
           !theNode->HasIndependentSelection()) {
+#endif
         aNode = theNode;
         aOffset = aOffset > childIndex ? theNode->GetChildCount() : 0;
         continue;

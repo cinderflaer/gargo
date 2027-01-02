@@ -19,6 +19,9 @@
 #include "mozilla/intl/UnicodeScriptCodes.h"
 #include "nsString.h"
 #include "nsUnicodeProperties.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 extern "C" {
 hb_unicode_funcs_t* mozilla_harfbuzz_glue_set_up_unicode_funcs();
@@ -29,8 +32,13 @@ hb_unicode_funcs_t* mozilla_harfbuzz_glue_set_up_unicode_funcs();
 // Right shifts of negative (signed) integers are undefined, as are overflows
 // when converting unsigned to negative signed integers.
 // (If speed were an issue we could make some 2's complement assumptions.)
-#define FixedToIntRound(f) \
-  ((f) > 0 ? ((32768 + (f)) >> 16) : -((32767 - (f)) >> 16))
+#ifdef MOZ_FIREBLOOD_GECKO
+#  define FixedToIntRound(f) \
+    fb_gfx_hbs_fixed_to_int_round(static_cast<int32_t>(f))
+#else
+#  define FixedToIntRound(f) \
+    ((f) > 0 ? ((32768 + (f)) >> 16) : -((32767 - (f)) >> 16))
+#endif
 
 using namespace mozilla;           // for AutoSwap_* types
 using namespace mozilla::unicode;  // for Unicode property lookup
@@ -79,11 +87,19 @@ hb_codepoint_t gfxHarfBuzzShaper::GetGlyphUncached(
 
     switch (mCmapFormat) {
       case 4:
+#ifdef MOZ_FIREBLOOD_GECKO
+        gid = fb_gfx_hbs_is_bmp_codepoint(unicode)
+                  ? gfxFontUtils::MapCharToGlyphFormat4(
+                        data + mSubtableOffset, length - mSubtableOffset,
+                        unicode)
+                  : 0;
+#else
         gid =
             unicode < UNICODE_BMP_LIMIT
                 ? gfxFontUtils::MapCharToGlyphFormat4(
                       data + mSubtableOffset, length - mSubtableOffset, unicode)
                 : 0;
+#endif
         break;
       case 10:
         gid = gfxFontUtils::MapCharToGlyphFormat10(data + mSubtableOffset,
@@ -117,6 +133,14 @@ hb_codepoint_t gfxHarfBuzzShaper::GetGlyphUncached(
         gid = mFont->GetSpaceGlyph();
         break;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      default: {
+        if (fb_gfx_hbs_is_hyphen_fallback(unicode)) {
+          gid = GetGlyphUncached('-');
+        }
+        break;
+      }
+#else
       case 0x2010:
       case 0x2011: {
         // For Unicode HYPHEN and NON-BREAKING HYPHEN, fall back to the ASCII
@@ -124,6 +148,7 @@ hb_codepoint_t gfxHarfBuzzShaper::GetGlyphUncached(
         gid = GetGlyphUncached('-');
         break;
       }
+#endif
     }
   }
 
@@ -228,7 +253,12 @@ hb_codepoint_t gfxHarfBuzzShaper::GetVariationGlyph(
 }
 
 static int VertFormsGlyphCompare(const void* aKey, const void* aElem) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_hbs_vert_cmp(*((const hb_codepoint_t*)aKey),
+                             *((const uint16_t*)aElem));
+#else
   return int(*((hb_codepoint_t*)(aKey))) - int(*((uint16_t*)(aElem)));
+#endif
 }
 
 // Return a vertical presentation-form codepoint corresponding to the
@@ -362,6 +392,14 @@ hb_position_t gfxHarfBuzzShaper::GetGlyphHAdvanceUncached(
   NS_ASSERTION((mNumLongHMetrics > 0) && mHmtxTable != nullptr,
                "font is lacking metrics, we shouldn't be here");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int64_t clampedGlyph = fb_gfx_hbs_clamp_hmetric_glyph(
+      glyph, uint32_t(mNumLongHMetrics), mNumGlyphs);
+  if (clampedGlyph < 0) {
+    return 0;
+  }
+  glyph = static_cast<hb_codepoint_t>(clampedGlyph);
+#else
   if (glyph >= uint32_t(mNumLongHMetrics)) {
     if (glyph >= mNumGlyphs) {
       // Return 0 for out-of-range glyph ID. In particular, AAT shaping uses
@@ -370,6 +408,7 @@ hb_position_t gfxHarfBuzzShaper::GetGlyphHAdvanceUncached(
     }
     glyph = mNumLongHMetrics - 1;
   }
+#endif
 
   // glyph must be valid now, because we checked during initialization
   // that mNumLongHMetrics is > 0, and that the metrics table is large enough

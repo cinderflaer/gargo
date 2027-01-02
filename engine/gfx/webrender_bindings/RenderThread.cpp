@@ -34,6 +34,9 @@
 #include "nsThread.h"
 #include "nsThreadUtils.h"
 #include "transport/runnable_utils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef XP_WIN
 #  include "GLContextEGL.h"
@@ -110,7 +113,11 @@ RenderThread::RenderThread(RefPtr<nsIThread> aThread)
   // across the process.
   uint32_t poolSize =
       StaticPrefs::gfx_webrender_render_backend_thread_count_AtStartup();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rth_should_create_pool(poolSize)) {
+#else
   if (poolSize >= 1) {
+#endif
     mRenderBackendPool =
         wr_render_backend_pool_new(poolSize, &WebRenderPoolMallocSizeOf,
                                    &WebRenderPoolMallocEnclosingSizeOf);
@@ -128,9 +135,15 @@ RenderThread::~RenderThread() {
 }
 
 void RenderThread::DestroyRenderBackendPool() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rth_pool_destroy_noop(mRenderBackendPool != nullptr)) {
+    return;
+  }
+#else
   if (!mRenderBackendPool) {
     return;
   }
+#endif
 
   // This waits for the pool's threads to exit. They register themselves with
   // the profiler, which lazily creates an nsThread wrapper that is only
@@ -170,9 +183,14 @@ void RenderThread::Start(uint32_t aNamespace) {
   //
   // Note: we only override it if it's limited already.
   uint32_t stackSize = nsIThreadManager::DEFAULT_STACK_SIZE;
+#ifdef MOZ_FIREBLOOD_GECKO
+  stackSize = fb_gfx_rth_big_stack_size(
+      stackSize, gfx::gfxVars::SupportsThreadsafeGL());
+#else
   if (stackSize && !gfx::gfxVars::SupportsThreadsafeGL()) {
     stackSize = std::max(stackSize, 4096U << 10);
   }
+#endif
 #if !defined(__OPTIMIZE__)
   // swgl's draw_quad_spans will allocate ~1.5MB in no-opt builds
   // and the default thread stack size on macOS is 512KB
@@ -312,7 +330,13 @@ void RenderThread::ShutDownTask() {
 
 // static
 bool RenderThread::IsInRenderThread() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasRT = sRenderThread != nullptr;
+  const bool same = hasRT && sRenderThread->mThread == NS_GetCurrentThread();
+  return fb_gfx_rth_is_same_thread(hasRT, same) != 0;
+#else
   return sRenderThread && sRenderThread->mThread == NS_GetCurrentThread();
+#endif
 }
 
 // static
@@ -402,9 +426,15 @@ void RenderThread::AddRenderer(wr::WindowId aWindowId,
   MOZ_RELEASE_ASSERT(IsInRenderThread());
   LOG("RenderThread::AddRenderer() aWindowId %" PRIx64 "", AsUint64(aWindowId));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rth_add_renderer_skip(mHasShutdown)) {
+    return;
+  }
+#else
   if (mHasShutdown) {
     return;
   }
+#endif
 
   mRenderers[aWindowId] = std::move(aRenderer);
   sRendererCount = mRenderers.size();
@@ -420,9 +450,15 @@ void RenderThread::RemoveRenderer(wr::WindowId aWindowId) {
   LOG("RenderThread::RemoveRenderer() aWindowId %" PRIx64 "",
       AsUint64(aWindowId));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rth_add_renderer_skip(mHasShutdown)) {
+    return;
+  }
+#else
   if (mHasShutdown) {
     return;
   }
+#endif
 
   mRenderers.erase(aWindowId);
   sRendererCount = mRenderers.size();
@@ -666,9 +702,15 @@ void RenderThread::HandleFrameOneDoc(wr::WindowId aWindowId,
                                      Maybe<FramePublishId> aPublishId) {
   MOZ_RELEASE_ASSERT(IsInRenderThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rth_add_renderer_skip(mHasShutdown)) {
+    return;
+  }
+#else
   if (mHasShutdown) {
     return;
   }
+#endif
 
   HandleFrameOneDocInner(aWindowId, aParams, aPublishId);
 
@@ -743,9 +785,15 @@ void RenderThread::HandleFrameOneDocInner(wr::WindowId aWindowId,
 }
 
 void RenderThread::SetClearColor(wr::WindowId aWindowId, wr::ColorF aColor) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rth_add_renderer_skip(mHasShutdown)) {
+    return;
+  }
+#else
   if (mHasShutdown) {
     return;
   }
+#endif
 
   if (!IsInRenderThread()) {
     PostRunnable(NewRunnableMethod<wr::WindowId, wr::ColorF>(
@@ -767,9 +815,15 @@ void RenderThread::SetClearColor(wr::WindowId aWindowId, wr::ColorF aColor) {
 
 void RenderThread::SetProfilerUI(wr::WindowId aWindowId,
                                  const nsACString& aUI) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rth_add_renderer_skip(mHasShutdown)) {
+    return;
+  }
+#else
   if (mHasShutdown) {
     return;
   }
+#endif
 
   if (!IsInRenderThread()) {
     PostRunnable(NewRunnableMethod<wr::WindowId, nsCString>(
@@ -1117,9 +1171,15 @@ void RenderThread::RegisterExternalImage(
     already_AddRefed<RenderTextureHost> aTexture) {
   MutexAutoLock lock(mRenderTextureMapLock);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rth_add_renderer_skip(mHasShutdown)) {
+    return;
+  }
+#else
   if (mHasShutdown) {
     return;
   }
+#endif
   MOZ_ASSERT(mRenderTextures.find(aExternalImageId) == mRenderTextures.end());
   RefPtr<RenderTextureHost> texture = aTexture;
   if (texture->SyncObjectNeeded()) {
@@ -1147,9 +1207,15 @@ void RenderThread::RegisterExternalImage(
 void RenderThread::UnregisterExternalImage(
     const wr::ExternalImageId& aExternalImageId) {
   MutexAutoLock lock(mRenderTextureMapLock);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rth_add_renderer_skip(mHasShutdown)) {
+    return;
+  }
+#else
   if (mHasShutdown) {
     return;
   }
+#endif
   auto it = mRenderTextures.find(aExternalImageId);
   if (it == mRenderTextures.end()) {
     return;

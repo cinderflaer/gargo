@@ -23,6 +23,9 @@
 #include "nsDisplayList.h"
 #include "nsThreadUtils.h"
 #include "source-repo.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef MOZ_WIDGET_ANDROID
 #  include "mozilla/layers/AndroidHardwareBuffer.h"
@@ -163,8 +166,13 @@ void TransactionBuilder::SetDocumentView(
   wr::DeviceIntRect wrDocRect;
   wrDocRect.min.x = aDocumentRect.x;
   wrDocRect.min.y = aDocumentRect.y;
+#ifdef MOZ_FIREBLOOD_GECKO
+  wrDocRect.max.x = fb_gfx_wra_rect_max(aDocumentRect.x, aDocumentRect.width);
+  wrDocRect.max.y = fb_gfx_wra_rect_max(aDocumentRect.y, aDocumentRect.height);
+#else
   wrDocRect.max.x = aDocumentRect.x + aDocumentRect.width;
   wrDocRect.max.y = aDocumentRect.y + aDocumentRect.height;
+#endif
   wr_transaction_set_document_view(mTxn, &wrDocRect);
 }
 
@@ -250,9 +258,16 @@ RefPtr<WebRenderAPI::CreatePromise> WebRenderAPI::Create(
 
         const bool isMainWindow = true;  // TODO!
         const bool supportLowPriorityTransactions = isMainWindow;
+#ifdef MOZ_FIREBLOOD_GECKO
+        const bool supportLowPriorityThreadpool =
+            fb_gfx_wra_low_prio_pool(
+                supportLowPriorityTransactions,
+                StaticPrefs::gfx_webrender_enable_low_priority_pool()) != 0;
+#else
         const bool supportLowPriorityThreadpool =
             supportLowPriorityTransactions &&
             StaticPrefs::gfx_webrender_enable_low_priority_pool();
+#endif
         wr::Renderer* wrRenderer = nullptr;
         char* errorMessage = nullptr;
         const int picTileWidth =
@@ -260,6 +275,32 @@ RefPtr<WebRenderAPI::CreatePromise> WebRenderAPI::Create(
         const int picTileHeight =
             StaticPrefs::gfx_webrender_picture_tile_height();
         auto* const swgl = compositor->swgl();
+#ifdef MOZ_FIREBLOOD_GECKO
+        auto* const gl = fb_gfx_wra_use_gl_ctx(compositor->gl() != nullptr,
+                                               swgl != nullptr)
+                             ? compositor->gl()
+                             : nullptr;
+        RenderThread* const renderThread = RenderThread::Get();
+        auto* const progCache =
+            fb_gfx_wra_use_cached_gl_obj(
+                renderThread->GetProgramCache() != nullptr, swgl != nullptr)
+                ? renderThread->GetProgramCache()->Raw()
+                : nullptr;
+        auto* const shaders =
+            fb_gfx_wra_use_cached_gl_obj(renderThread->GetShaders() != nullptr,
+                                         swgl != nullptr)
+                ? renderThread->GetShaders()->RawShaders()
+                : nullptr;
+
+        // Check That if we are not using SWGL, we have at least a GL or
+        // GLES 3.0 context.
+        if (gl && !swgl) {
+          bool versionCheck =
+              fb_gfx_wra_gl_version_ok(
+                  gl->IsAtLeast(gl::ContextProfile::OpenGLCore, 300),
+                  gl->IsAtLeast(gl::ContextProfile::OpenGLCompatibility, 300),
+                  gl->IsAtLeast(gl::ContextProfile::OpenGLES, 300)) != 0;
+#else
         auto* const gl =
             (compositor->gl() && !swgl) ? compositor->gl() : nullptr;
         RenderThread* const renderThread = RenderThread::Get();
@@ -277,6 +318,7 @@ RefPtr<WebRenderAPI::CreatePromise> WebRenderAPI::Create(
               gl->IsAtLeast(gl::ContextProfile::OpenGLCore, 300) ||
               gl->IsAtLeast(gl::ContextProfile::OpenGLCompatibility, 300) ||
               gl->IsAtLeast(gl::ContextProfile::OpenGLES, 300);
+#endif
 
           if (!versionCheck) {
             gfxCriticalNote << "GL context version (" << gl->Version()

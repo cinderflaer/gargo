@@ -37,6 +37,9 @@
 #include "nsNetUtil.h"
 #include "nsTHashtable.h"
 #include "nsURIHashKey.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 
@@ -100,7 +103,11 @@ bool SVGReference::operator==(const SVGReference& aRHS) const {
   bool uriEqual = false, referrerEqual = false;
   mURI->Equals(aRHS.mURI, &uriEqual);
   mReferrerInfo->Equals(aRHS.mReferrerInfo, &referrerEqual);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_sou_uri_ref_equal(uriEqual, referrerEqual) != 0;
+#else
   return uriEqual && referrerEqual;
+#endif
 }
 
 class SVGReferenceHashKey : public PLDHashEntryHdr {
@@ -259,7 +266,11 @@ Element* SVGRenderingObserver::GetAndObserveReferencedElement() {
   DebugObserverSet();
 #endif
   Element* referencedElement = GetReferencedElementWithoutObserving();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sou_observe_needed(referencedElement != nullptr, mInObserverSet)) {
+#else
   if (referencedElement && !mInObserverSet) {
+#endif
     SVGObserverUtils::AddRenderingObserver(referencedElement, this);
     mInObserverSet = true;
   }
@@ -274,7 +285,12 @@ nsIFrame* SVGRenderingObserver::GetAndObserveReferencedFrame() {
 nsIFrame* SVGRenderingObserver::GetAndObserveReferencedFrame(
     LayoutFrameType aFrameType, bool* aOK) {
   if (nsIFrame* frame = GetAndObserveReferencedFrame()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_sou_frame_type_matches(static_cast<uint32_t>(frame->Type()),
+                                      static_cast<uint32_t>(aFrameType))) {
+#else
     if (frame->Type() == aFrameType) {
+#endif
       return frame;
     }
     if (aOK) {
@@ -331,9 +347,17 @@ void SVGRenderingObserver::ContentInserted(nsIContent* aChild,
 
 void SVGRenderingObserver::ContentWillBeRemoved(
     nsIContent* aChild, const ContentRemoveInfo& aInfo) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasBatch = aInfo.mBatchRemovalState != nullptr;
+  const bool isFirst = hasBatch && aInfo.mBatchRemovalState->mIsFirst;
+  if (fb_gfx_sou_skip_batch_remove(hasBatch, isFirst)) {
+    return;
+  }
+#else
   if (aInfo.mBatchRemovalState && !aInfo.mBatchRemovalState->mIsFirst) {
     return;
   }
+#endif
   OnRenderingChange();
 }
 
@@ -380,11 +404,22 @@ class SVGIDRenderingObserver : public SVGRenderingObserver {
       //
       // TODO(emilio): Should we allow content observing its own descendants?
       // That seems potentially-bad as well.
+#ifdef MOZ_FIREBLOOD_GECKO
+      const bool sameDoc =
+          observed->OwnerDoc() == mObservingElement->OwnerDoc();
+      const bool isDesc =
+          sameDoc && nsContentUtils::ContentIsHostIncludingDescendantOf(
+                         mObservingElement, observed);
+      if (fb_gfx_sou_self_descendant_invalid(sameDoc, isDesc)) {
+        return false;
+      }
+#else
       if (observed->OwnerDoc() == mObservingElement->OwnerDoc() &&
           nsContentUtils::ContentIsHostIncludingDescendantOf(mObservingElement,
                                                              observed)) {
         return false;
       }
+#endif
       if (mTargetIsValidCallback) {
         return mTargetIsValidCallback(*observed);
       }

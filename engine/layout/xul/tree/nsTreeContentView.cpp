@@ -18,6 +18,9 @@
 #include "nsTreeColumns.h"
 #include "nsTreeUtils.h"
 #include "nsXULSortService.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -40,24 +43,72 @@ class Row {
   ~Row() = default;
 
   void SetContainer(bool aContainer) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    mFlags = static_cast<int8_t>(fb_gfx_tcv_set_flag(
+        static_cast<uint8_t>(mFlags), ROW_FLAG_CONTAINER, aContainer));
+#else
     aContainer ? mFlags |= ROW_FLAG_CONTAINER : mFlags &= ~ROW_FLAG_CONTAINER;
+#endif
   }
-  bool IsContainer() { return mFlags & ROW_FLAG_CONTAINER; }
+  bool IsContainer() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_tcv_has_flag(static_cast<uint8_t>(mFlags),
+                               ROW_FLAG_CONTAINER) != 0;
+#else
+    return mFlags & ROW_FLAG_CONTAINER;
+#endif
+  }
 
   void SetOpen(bool aOpen) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    mFlags = static_cast<int8_t>(fb_gfx_tcv_set_flag(
+        static_cast<uint8_t>(mFlags), ROW_FLAG_OPEN, aOpen));
+#else
     aOpen ? mFlags |= ROW_FLAG_OPEN : mFlags &= ~ROW_FLAG_OPEN;
+#endif
   }
-  bool IsOpen() { return !!(mFlags & ROW_FLAG_OPEN); }
+  bool IsOpen() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_tcv_has_flag(static_cast<uint8_t>(mFlags), ROW_FLAG_OPEN) !=
+           0;
+#else
+    return !!(mFlags & ROW_FLAG_OPEN);
+#endif
+  }
 
   void SetEmpty(bool aEmpty) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    mFlags = static_cast<int8_t>(fb_gfx_tcv_set_flag(
+        static_cast<uint8_t>(mFlags), ROW_FLAG_EMPTY, aEmpty));
+#else
     aEmpty ? mFlags |= ROW_FLAG_EMPTY : mFlags &= ~ROW_FLAG_EMPTY;
+#endif
   }
-  bool IsEmpty() { return !!(mFlags & ROW_FLAG_EMPTY); }
+  bool IsEmpty() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_tcv_has_flag(static_cast<uint8_t>(mFlags), ROW_FLAG_EMPTY) !=
+           0;
+#else
+    return !!(mFlags & ROW_FLAG_EMPTY);
+#endif
+  }
 
   void SetSeparator(bool aSeparator) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    mFlags = static_cast<int8_t>(fb_gfx_tcv_set_flag(
+        static_cast<uint8_t>(mFlags), ROW_FLAG_SEPARATOR, aSeparator));
+#else
     aSeparator ? mFlags |= ROW_FLAG_SEPARATOR : mFlags &= ~ROW_FLAG_SEPARATOR;
+#endif
   }
-  bool IsSeparator() { return !!(mFlags & ROW_FLAG_SEPARATOR); }
+  bool IsSeparator() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_tcv_has_flag(static_cast<uint8_t>(mFlags),
+                               ROW_FLAG_SEPARATOR) != 0;
+#else
+    return !!(mFlags & ROW_FLAG_SEPARATOR);
+#endif
+  }
 
   // Weak reference to a content item.
   Element* mContent;
@@ -372,7 +423,12 @@ bool nsTreeContentView::HasNextSibling(int32_t aRow, int32_t aAfterIndex,
   // We have a next sibling if the row is not the last in the subtree.
   int32_t parentIndex = mRows[aRow]->mParentIndex;
   if (parentIndex < 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_tcv_top_has_next_sibling(
+               aRow, static_cast<uint64_t>(mRows.Length())) != 0;
+#else
     return uint32_t(aRow) < mRows.Length() - 1;
+#endif
   }
 
   // Compute the last index in this subtree.
@@ -383,7 +439,11 @@ bool nsTreeContentView::HasNextSibling(int32_t aRow, int32_t aAfterIndex,
     row = mRows[lastIndex].get();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_tcv_child_has_next_sibling(aRow, lastIndex) != 0;
+#else
   return aRow < lastIndex;
+#endif
 }
 
 NS_IMETHODIMP
@@ -402,7 +462,11 @@ int32_t nsTreeContentView::GetLevel(int32_t aRow, ErrorResult& aError) {
 
   int32_t level = 0;
   Row* row = mRows[aRow].get();
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_gfx_tcv_parent_valid(row->mParentIndex)) {
+#else
   while (row->mParentIndex >= 0) {
+#endif
     level++;
     row = mRows[row->mParentIndex].get();
   }
