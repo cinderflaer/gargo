@@ -1680,8 +1680,17 @@ nsresult SSLTokensCache::Put(const nsACString& aKey, const uint8_t* aToken,
     if (result.isErr()) return result.unwrapErr();
     handshakeCertificatesBytes.emplace(result.unwrap());
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_stkc4_put_server_cert_ok(
+          handshakeCertificatesBytes ? 1u : 0u,
+          (handshakeCertificatesBytes &&
+           (*handshakeCertificatesBytes)[0] == certBytes)
+              ? 1u
+              : 0u) == 0) {
+#else
   if (!handshakeCertificatesBytes ||
       (*handshakeCertificatesBytes)[0] != certBytes) {
+#endif
     LOG(("SSLTokensCache::Put: server cert isn't the first handshake cert"));
     return NS_ERROR_FAILURE;
   }
@@ -1705,9 +1714,21 @@ nsresult SSLTokensCache::Put(const nsACString& aKey, const uint8_t* aToken,
 
   // Apply the size limit to the decoded record, including shared certificate
   // bytes.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool plEmpty = payload.IsEmpty();
+  const uint64_t decSz =
+      plEmpty ? 0u
+              : static_cast<uint64_t>(
+                    DecodedRecordSize(payload.Length() + removedServerCertLen,
+                                      certs));
+  if (fb_net_stkc4_put_record_valid(plEmpty ? 1u : 0u, decSz,
+                                    static_cast<uint64_t>(kMaxPayloadSize)) ==
+      0) {
+#else
   if (payload.IsEmpty() ||
       DecodedRecordSize(payload.Length() + removedServerCertLen, certs) >
           kMaxPayloadSize) {
+#endif
     LOG(("SSLTokensCache::Put: serialization failed or record too large"));
     return NS_ERROR_FAILURE;
   }
@@ -1733,8 +1754,17 @@ nsresult SSLTokensCache::Put(const nsACString& aKey, const uint8_t* aToken,
         aKey, aExpirationTime, static_cast<uint8_t>(overridableErrorCategory),
         /* aRestored */ false, aPlaintextSecret, std::move(succeededHashes),
         std::move(handshakeHashes), std::move(payload));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_stkc4_put_wrapped_telemetry(
+            StaticPrefs::network_ssl_tokens_cache_persistence() ? 1u : 0u,
+            aPlaintextSecret ? 1u : 0u,
+            (!aPlaintextSecret && ShouldPersistIgnoringPlaintext(*rec, PR_Now()))
+                ? 1u
+                : 0u) != 0) {
+#else
     if (StaticPrefs::network_ssl_tokens_cache_persistence() &&
         !aPlaintextSecret && ShouldPersistIgnoringPlaintext(*rec, PR_Now())) {
+#endif
       mozilla::glean::network::ssl_token_cache_wrapped_not_persisted.Add(1);
     }
     gInstance->InsertRecordLocked(std::move(rec));
@@ -1756,7 +1786,12 @@ nsresult SSLTokensCache::Get(const nsACString& aKey, nsTArray<uint8_t>& aToken,
     LOG(("  service not initialized"));
     return NS_ERROR_NOT_INITIALIZED;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_stkc4_get_is_early(gInstance->mLoadComplete ? 1u : 0u,
+                                gInstance->mDBActive ? 1u : 0u) != 0) {
+#else
   if (!gInstance->mLoadComplete && gInstance->mDBActive) {
+#endif
     LOG(("SSLTokensCache::Get: connection before load complete"));
     mozilla::glean::network::ssl_token_cache_early_connections.Add(1);
   }
@@ -1804,7 +1839,13 @@ UniquePtr<SSLTokensCache::TokenCacheRecord> SSLTokensCache::GetRecordLocked(
     while (cacheEntry->RecordCount() > 0) {
       const UniquePtr<TokenCacheRecord>& rec = cacheEntry->Get();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_stkc4_get_record_expired(
+              static_cast<int64_t>(rec->mExpirationTime),
+              static_cast<int64_t>(now)) == 0) {
+#else
       if (rec->mExpirationTime > now) {
+#endif
         uint64_t id = rec->mId;
         uint32_t size = rec->Size();
         UniquePtr<TokenCacheRecord> owned = cacheEntry->RemoveWithId(id);
@@ -1922,6 +1963,26 @@ void SSLTokensCache::OnRecordDestroyed(TokenCacheRecord* aRec) {
 void SSLTokensCache::EvictIfNecessary() {
   sLock.AssertCurrentThreadOwns();
   // kilobytes to bytes
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t capacity =
+      fb_net_stkc4_capacity_bytes(StaticPrefs::network_ssl_tokens_cache_capacity());
+  if (fb_net_stkc4_evict_needed(mCacheSize, capacity) == 0) {
+    return;
+  }
+
+  LOG(("SSLTokensCache::EvictIfNecessary: evicting"));
+
+  mExpirationArray.Sort(ExpirationComparator());
+
+  PRTime now = PR_Now();
+  while (fb_net_stkc4_evict_loop_continue(
+             mCacheSize, capacity,
+             static_cast<uint32_t>(mExpirationArray.Length())) != 0) {
+    auto* rec = mExpirationArray[0];
+    if (fb_net_stkc4_evict_count_valid(
+            static_cast<int64_t>(rec->mExpirationTime),
+            static_cast<int64_t>(now)) != 0) {
+#else
   uint32_t capacity = StaticPrefs::network_ssl_tokens_cache_capacity() << 10;
   if (mCacheSize <= capacity) {
     return;
@@ -1934,10 +1995,8 @@ void SSLTokensCache::EvictIfNecessary() {
   PRTime now = PR_Now();
   while (mCacheSize > capacity && mExpirationArray.Length() > 0) {
     auto* rec = mExpirationArray[0];
-    // Only count evictions of tokens that are still valid; already-expired
-    // tokens would be discarded on lookup anyway and are tracked separately
-    // by ssl_token_cache_expired.
     if (rec->mExpirationTime > now) {
+#endif
       mozilla::glean::network::ssl_token_cache_evictions.Add(1);
     }
     DebugOnly<nsresult> rv = RemoveLocked(rec->mKey, rec->mId);
@@ -2010,8 +2069,15 @@ void SSLTokensCache::ClearPrivateBrowsing() {
   }
   gInstance->RemoveMatchingLocked([](const nsACString& aKey) {
     // Non-PBM keys have no '^' OA suffix at all — skip full deserialization.
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool hasCaret = aKey.Contains('^');
+    return fb_net_stkc4_clear_pb_has_caret(
+               hasCaret ? 1u : 0u,
+               hasCaret ? OAFromPeerId(aKey).mPrivateBrowsingId : 0u) != 0;
+#else
     if (!aKey.Contains('^')) return false;
     return OAFromPeerId(aKey).mPrivateBrowsingId != 0;
+#endif
   });
 }
 

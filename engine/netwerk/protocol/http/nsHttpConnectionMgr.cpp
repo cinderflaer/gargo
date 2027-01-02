@@ -2976,8 +2976,15 @@ void nsHttpConnectionMgr::ProcessSpdyPendingQ(ConnectionEntry* ent) {
   // and we may need an alternative.
   HttpConnectionBase* connH3 = GetH2orH3ActiveConn(ent, true, false);
   HttpConnectionBase* connH2 = GetH2orH3ActiveConn(ent, false, true);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cmgr6_spdy_q_active_ok(
+          connH3 ? 1u : 0u, (connH3 && connH3->CanDirectlyActivate()) ? 1u : 0u,
+          connH2 ? 1u : 0u,
+          (connH2 && connH2->CanDirectlyActivate()) ? 1u : 0u) == 0) {
+#else
   if ((!connH3 || !connH3->CanDirectlyActivate()) &&
       (!connH2 || !connH2->CanDirectlyActivate())) {
+#endif
     return;
   }
 
@@ -3124,13 +3131,17 @@ void nsHttpConnectionMgr::OnMsgShutdown(int32_t, ARefBase* param) {
 
   mCoalescingHash.Clear();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t priority = fb_http_cmgr6_shutdown_prio(
+      StaticPrefs::network_trr_high_priority_events() ? 1u : 0u,
+      nsIRunnablePriority::PRIORITY_NORMAL,
+      nsIRunnablePriority::PRIORITY_MEDIUMHIGH);
+#else
   uint32_t priority = nsIRunnablePriority::PRIORITY_NORMAL;
   if (StaticPrefs::network_trr_high_priority_events()) {
-    // This doesn't technically need to be under the TRR pref
-    // but it's safer to be under some pref in case the reordering
-    // causes any regressions. Can be removed after a few months on release.
     priority = nsIRunnablePriority::PRIORITY_MEDIUMHIGH;
   }
+#endif
 
   // signal shutdown complete
   nsCOMPtr<nsIRunnable> runnable = new ConnEvent(
@@ -3174,7 +3185,12 @@ void nsHttpConnectionMgr::OnMsgNewTransactionWithStickyConn(int32_t priority,
   data->mTrans->SetPriority(data->mPriority);
 
   RefPtr<nsAHttpConnection> conn = data->mTransWithStickyConn->Connection();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cmgr6_sticky_reuse_ok(
+          conn ? 1u : 0u, (conn && conn->IsPersistent()) ? 1u : 0u) != 0) {
+#else
   if (conn && conn->IsPersistent()) {
+#endif
     // This is so far a workaround to only reuse persistent
     // connection for authentication retry. See bug 459620 comment 4
     // for details.
@@ -3221,8 +3237,14 @@ void nsHttpConnectionMgr::OnMsgUpdateClassOfServiceOnTransaction(
   trans->SetClassOfService(cos);
 
   // incremental change alone will not trigger a reschedule
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cmgr6_cos_triggers_resched(
+          previous.Flags(), cos.Flags(),
+          NS_HTTP_LOAD_AS_BLOCKING | NS_HTTP_LOAD_UNBLOCKED) != 0) {
+#else
   if ((previous.Flags() ^ cos.Flags()) &
       (NS_HTTP_LOAD_AS_BLOCKING | NS_HTTP_LOAD_UNBLOCKED)) {
+#endif
     (void)RescheduleTransaction(trans, trans->Priority());
   }
 }
@@ -3243,7 +3265,12 @@ void nsHttpConnectionMgr::OnMsgCancelTransaction(int32_t reason,
   // transaction directly (removing it from the pending queue first).
   //
   RefPtr<nsAHttpConnection> conn(trans->Connection());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cmgr6_cancel_close_conn(conn ? 1u : 0u,
+                                      trans->IsDone() ? 1u : 0u) != 0) {
+#else
   if (conn && !trans->IsDone()) {
+#endif
     conn->CloseTransaction(trans, closeCode);
   } else {
     ConnectionEntry* ent = nullptr;
@@ -3295,7 +3322,13 @@ void nsHttpConnectionMgr::OnMsgProcessPendingQ(int32_t, ARefBase* param) {
 
   // start by processing the queue identified by the given connection info.
   ConnectionEntry* ent = mCT.GetWeak(ci->HashKey());
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool dispatchedEnt = ent && ProcessPendingQForEntry(ent, false);
+  if (fb_http_cmgr6_process_pending_fallback(
+          ent ? 1u : 0u, dispatchedEnt ? 1u : 0u) != 0) {
+#else
   if (!(ent && ProcessPendingQForEntry(ent, false))) {
+#endif
     // if we reach here, it means that we couldn't dispatch a transaction
     // for the specified connection info.  walk the connection table...
     for (const auto& entry : mCT.Values()) {
@@ -3336,9 +3369,16 @@ void nsHttpConnectionMgr::OnMsgPruneDeadConnections(int32_t, ARefBase*) {
 
   // Prune dead connections from entries that have idle or active connections.
   // Empty entries are always removed regardless of table size.
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool shouldPrune =
+      fb_http_cmgr6_should_prune_dead(
+          mNumIdleConns, mNumActiveConns,
+          StaticPrefs::network_http_http2_enabled() ? 1u : 0u) != 0;
+#else
   bool shouldPrune =
       mNumIdleConns ||
       (mNumActiveConns && StaticPrefs::network_http_http2_enabled());
+#endif
 
   for (auto iter = mCT.Iter(); !iter.Done(); iter.Next()) {
     RefPtr<ConnectionEntry> ent = iter.Data();
@@ -3359,7 +3399,12 @@ void nsHttpConnectionMgr::OnMsgPruneDeadConnections(int32_t, ARefBase*) {
         // happen or time found for next connection to expire is is
         // before mTimeOfNextWakeUp, we need to schedule the pruning to
         // happen after timeToNextExpire.
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_http_cmgr6_prune_reschedule_timer(
+                mTimer ? 1u : 0u, timeOfNextExpire, mTimeOfNextWakeUp) != 0) {
+#else
         if (!mTimer || timeOfNextExpire < mTimeOfNextWakeUp) {
+#endif
           PruneDeadConnectionsAfter(timeToNextExpire);
         }
       } else {
@@ -3369,7 +3414,11 @@ void nsHttpConnectionMgr::OnMsgPruneDeadConnections(int32_t, ARefBase*) {
 
     ent->RemoveEmptyPendingQ();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_cmgr6_remove_empty_entry(ent->IsEmpty() ? 1u : 0u) != 0) {
+#else
     if (ent->IsEmpty()) {
+#endif
       LOG(("    removing empty connection entry\n"));
       mPendingQEntries.Remove(ent.get());
       iter.Remove();
@@ -3399,7 +3448,11 @@ void nsHttpConnectionMgr::OnMsgVerifyTraffic(int32_t, ARefBase*) {
   MOZ_ASSERT(OnSocketThread(), "not on socket thread");
   LOG(("nsHttpConnectionMgr::OnMsgVerifyTraffic\n"));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cmgr6_verify_traffic_skip(mPruningNoTraffic ? 1u : 0u) != 0) {
+#else
   if (mPruningNoTraffic) {
+#endif
     // Called in the time gap when the timeout to prune notraffic
     // connections has triggered but the pruning hasn't happened yet.
     return;

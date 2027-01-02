@@ -1796,7 +1796,12 @@ nsProtocolProxyService::ReloadPAC() {
   if (type == PROXYCONFIG_PAC) {
     prefs->GetCharPref(PROXY_PREF("autoconfig_url"), pacSpec);
   } else if (type == PROXYCONFIG_SYSTEM) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_pps4_reload_pac_use_system(mSystemProxySettings ? 1u : 0u) !=
+        0) {
+#else
     if (mSystemProxySettings) {
+#endif
       AsyncConfigureWPADOrFromPAC(true, true,
                                   StaticPrefs::network_proxy_system_wpad());
     } else {
@@ -1804,7 +1809,13 @@ nsProtocolProxyService::ReloadPAC() {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_pps4_reload_pac_load_uri(pacSpec.IsEmpty() ? 1u : 0u,
+                                      (type == PROXYCONFIG_WPAD) ? 1u : 0u) !=
+      0) {
+#else
   if (!pacSpec.IsEmpty() || type == PROXYCONFIG_WPAD) {
+#endif
     ConfigureFromPAC(pacSpec, true);
   }
   return NS_OK;
@@ -1857,10 +1868,19 @@ nsresult nsProtocolProxyService::AsyncResolveInternal(
       Resolve_Internal(channel, info, flags, &usePACThread, getter_AddRefs(pi));
   if (NS_FAILED(rv)) return rv;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_pps4_async_resolve_local(usePACThread ? 1u : 0u,
+                                      mPACMan ? 1u : 0u) != 0) {
+    // we can do it locally
+    rv = ctx->ProcessLocally(info, pi, isSyncOK);
+    if (fb_net_pps4_sync_ok_forget(NS_SUCCEEDED(rv) ? 1u : 0u,
+                                   isSyncOK ? 1u : 0u) != 0) {
+#else
   if (!usePACThread || !mPACMan) {
     // we can do it locally
     rv = ctx->ProcessLocally(info, pi, isSyncOK);
     if (NS_SUCCEEDED(rv) && !isSyncOK) {
+#endif
       ctx.forget(result);
     }
     return rv;
@@ -1946,9 +1966,16 @@ nsProtocolProxyService::NewProxyInfoWithAuth(
   NS_ENSURE_TRUE(type, NS_ERROR_INVALID_ARG);
 
   // We have only implemented username/password for SOCKS proxies.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_pps4_new_proxy_auth_allowed(
+          aUsername.IsEmpty() ? 1u : 0u, aPassword.IsEmpty() ? 1u : 0u,
+          aType.LowerCaseEqualsASCII(kProxyType_SOCKS) ? 1u : 0u,
+          aType.LowerCaseEqualsASCII(kProxyType_SOCKS4) ? 1u : 0u) == 0) {
+#else
   if ((!aUsername.IsEmpty() || !aPassword.IsEmpty()) &&
       !aType.LowerCaseEqualsASCII(kProxyType_SOCKS) &&
       !aType.LowerCaseEqualsASCII(kProxyType_SOCKS4)) {
+#endif
     return NS_ERROR_NOT_IMPLEMENTED;
   }
 
@@ -1992,7 +2019,12 @@ nsProtocolProxyService::GetFailoverForProxy(nsIProxyInfo* aProxy, nsIURI* aURI,
 
   // Remember that this proxy is down.  If the user has manually configured some
   // proxies we do not want to disable them.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_pps4_failover_should_disable(mProxyConfig, PROXYCONFIG_MANUAL) !=
+      0) {
+#else
   if (mProxyConfig != PROXYCONFIG_MANUAL) {
+#endif
     DisableProxy(pi);
   }
 
@@ -2038,7 +2070,11 @@ class ProxyFilterObjectComparator {
 nsresult nsProtocolProxyService::InsertFilterLink(RefPtr<FilterLink>&& link) {
   LOG(("nsProtocolProxyService::InsertFilterLink filter=%p", link.get()));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_pps4_insert_filter_allowed(mIsShutdown ? 1u : 0u) == 0) {
+#else
   if (mIsShutdown) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -2053,7 +2089,11 @@ nsresult nsProtocolProxyService::InsertFilterLink(RefPtr<FilterLink>&& link) {
 
 NS_IMETHODIMP
 nsProtocolProxyService::GetHasProxyFilterRegistered(bool* aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aResult = fb_net_pps4_has_filters(mFilters.IsEmpty() ? 1u : 0u) != 0;
+#else
   *aResult = !mFilters.IsEmpty();
+#endif
   return NS_OK;
 }
 
@@ -2112,22 +2152,29 @@ nsProtocolProxyService::GetProxyConfigType(uint32_t* aProxyConfigType) {
 }
 
 void nsProtocolProxyService::LoadHostFilters(const nsACString& aFilters) {
-  if (mIsShutdown) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_pps4_load_filters_skip(mIsShutdown ? 1u : 0u, 0u) != 0) {
     return;
   }
-
-  // check to see the owners flag? /!?/ TODO
   if (mHostFiltersArray.Length() > 0) {
     mHostFiltersArray.Clear();
   }
-
-  // Reset mFilterLocalHosts - will be set to true if "<local>" is in pref
-  // string
   mFilterLocalHosts = false;
-
+  if (fb_net_pps4_load_filters_skip(0u, aFilters.IsEmpty() ? 1u : 0u) != 0) {
+    return;
+  }
+#else
+  if (mIsShutdown) {
+    return;
+  }
+  if (mHostFiltersArray.Length() > 0) {
+    mHostFiltersArray.Clear();
+  }
+  mFilterLocalHosts = false;
   if (aFilters.IsEmpty()) {
     return;
   }
+#endif
 
   //
   // filter  = ( host | domain | ipaddr ["/" mask] ) [":" port]
@@ -2191,6 +2238,17 @@ void nsProtocolProxyService::LoadHostFilters(const nsACString& aFilters) {
         continue;
       }
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t claimKind =
+        fb_net_pps4_claim_kind(parsingPort ? 1u : 0u, parsingMask ? 1u : 0u);
+    if (claimKind == 0u) {
+      t.Claim(hostStr);
+    } else if (claimKind == 1u) {
+      t.Claim(portStr);
+    } else {
+      t.Claim(maskStr);
+    }
+#else
     if (!parsingPort && !parsingMask) {
       t.Claim(hostStr);
     } else if (parsingPort) {
@@ -2201,6 +2259,7 @@ void nsProtocolProxyService::LoadHostFilters(const nsACString& aFilters) {
       NS_WARNING("Could not parse this rule");
       continue;
     }
+#endif
 
     if (hostStr.IsEmpty()) {
       continue;

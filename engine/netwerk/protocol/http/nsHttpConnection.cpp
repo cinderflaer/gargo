@@ -1694,7 +1694,13 @@ uint32_t nsHttpConnection::ReadTimeoutTick(PRIntervalTime now) {
     return mSpdySession->ReadTimeoutTick(now);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcon4_read_tmo_early_exit(
+          mResponseTimeoutEnabled ? 1u : 0u,
+          mTlsHandshaker->NPNComplete() ? 1u : 0u) != 0) {
+#else
   if (!mResponseTimeoutEnabled && mTlsHandshaker->NPNComplete()) {
+#endif
     return UINT32_MAX;
   }
 
@@ -1719,9 +1725,15 @@ uint32_t nsHttpConnection::ReadTimeoutTick(PRIntervalTime now) {
       CloseTransaction(mTransaction, NS_ERROR_NET_TIMEOUT);
       return UINT32_MAX;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    nextTickAfter = fb_http_hcon4_next_tick_sec(
+        static_cast<uint32_t>(responseTimeout.ToSeconds()),
+        static_cast<uint32_t>(elapsed.ToSeconds()));
+#else
     nextTickAfter = static_cast<uint32_t>(responseTimeout.ToSeconds()) -
                     static_cast<uint32_t>(elapsed.ToSeconds());
     nextTickAfter = std::max(nextTickAfter, 1U);
+#endif
   }
 
   if (!mTlsHandshaker->NPNComplete()) {
@@ -1753,6 +1765,13 @@ void nsHttpConnection::UpdateTCPKeepalive(nsITimer* aTimer, void* aClosure) {
 
   nsHttpConnection* self = static_cast<nsHttpConnection*>(aClosure);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcon4_keepalive_skip_update(
+          (self->mUsingSpdyVersion == SpdyVersion::NONE) ? 1u : 0u,
+          self->mIdleMonitoring ? 1u : 0u) != 0) {
+    return;
+  }
+#else
   if (NS_WARN_IF(self->mUsingSpdyVersion != SpdyVersion::NONE)) {
     return;
   }
@@ -1761,6 +1780,7 @@ void nsHttpConnection::UpdateTCPKeepalive(nsITimer* aTimer, void* aClosure) {
   if (self->mIdleMonitoring) {
     return;
   }
+#endif
 
   nsresult rv = self->StartLongLivedTCPKeepalives();
   if (NS_FAILED(rv)) {
@@ -1839,9 +1859,19 @@ NS_IMPL_ISUPPORTS_INHERITED(HttpConnectionForceIO, Runnable,
 
 NS_IMETHODIMP
 HttpConnectionForceIO::GetPriority(uint32_t* aPriority) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcon4_force_io_high_prio(
+          StaticPrefs::network_trr_high_priority_events() ? 1u : 0u,
+          mConn->ConnectionInfo() ? 1u : 0u,
+          (mConn->ConnectionInfo() &&
+           mConn->ConnectionInfo()->GetIsTrrServiceChannel())
+              ? 1u
+              : 0u) != 0) {
+#else
   if (StaticPrefs::network_trr_high_priority_events() &&
       mConn->ConnectionInfo() &&
       mConn->ConnectionInfo()->GetIsTrrServiceChannel()) {
+#endif
     *aPriority = nsIRunnablePriority::PRIORITY_MEDIUMHIGH;
   } else {
     *aPriority = nsIRunnablePriority::PRIORITY_NORMAL;
@@ -1966,7 +1996,12 @@ void nsHttpConnection::EndIdleMonitoring() {
 }
 
 HttpVersion nsHttpConnection::Version() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcon4_version_is_h2(
+          (mUsingSpdyVersion != SpdyVersion::NONE) ? 1u : 0u) != 0) {
+#else
   if (mUsingSpdyVersion != SpdyVersion::NONE) {
+#endif
     return HttpVersion::v2_0;
   }
   return mLastHttpResponseVersion;
@@ -1986,10 +2021,16 @@ void nsHttpConnection::CloseTransaction(nsAHttpTransaction* trans,
 
   MOZ_ASSERT(OnSocketThread(), "not on socket thread");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mMaxBytesRead = fb_http_hcon4_max_bytes_read(mCurrentBytesRead, mMaxBytesRead);
+  if (fb_http_hcon4_close_tx_mask_reason(
+          (reason == NS_BASE_STREAM_CLOSED) ? 1u : 0u) != 0) {
+    reason = NS_OK;
+  }
+#else
   if (mCurrentBytesRead > mMaxBytesRead) mMaxBytesRead = mCurrentBytesRead;
-
-  // mask this error code because its not a real error.
   if (reason == NS_BASE_STREAM_CLOSED) reason = NS_OK;
+#endif
 
   if (mUsingSpdyVersion != SpdyVersion::NONE) {
     DontReuse();
@@ -1999,9 +2040,20 @@ void nsHttpConnection::CloseTransaction(nsAHttpTransaction* trans,
     mSpdySession = nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcon4_close_tx_save_trr(
+          NS_SUCCEEDED(reason) ? 1u : 0u,
+          (NS_BASE_STREAM_CLOSED == reason) ? 1u : 0u,
+          trans->ConnectionInfo() ? 1u : 0u,
+          (trans->ConnectionInfo() &&
+           trans->ConnectionInfo()->GetIsTrrServiceChannel())
+              ? 1u
+              : 0u) != 0) {
+#else
   if ((NS_SUCCEEDED(reason) || NS_BASE_STREAM_CLOSED == reason) &&
       trans->ConnectionInfo() &&
       trans->ConnectionInfo()->GetIsTrrServiceChannel()) {
+#endif
     // save time of last successful response
     mLastTRRResponseTime = TimeStamp::Now();
   }
@@ -2021,7 +2073,13 @@ void nsHttpConnection::CloseTransaction(nsAHttpTransaction* trans,
     mCallbacks = nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcon4_close_tx_should_close(
+          NS_FAILED(reason) ? 1u : 0u,
+          (reason == NS_BINDING_RETARGETED) ? 1u : 0u) != 0) {
+#else
   if (NS_FAILED(reason) && (reason != NS_BINDING_RETARGETED)) {
+#endif
     Close(reason, aIsShutdown);
   }
 
@@ -2087,8 +2145,14 @@ nsresult nsHttpConnection::OnReadSegment(const char* buf, uint32_t count,
   nsresult rv = mSocketOut->Write(buf, count, countRead);
   if (NS_FAILED(rv)) {
     mSocketOutCondition = rv;
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_http_hcon4_early_data_limit_hit(
+                 *countRead, mTlsHandshaker->EarlyDataUsed() ? 1u : 0u,
+                 mTlsHandshaker->NPNComplete() ? 1u : 0u) != 0) {
+#else
   } else if (*countRead == 0 && mTlsHandshaker->EarlyDataUsed() &&
              !mTlsHandshaker->NPNComplete()) {
+#endif
     // NSS accepts no more early data once the allowance of the session ticket
     // is used up. The rest is sent after the handshake completes.
     LOG(

@@ -29374,6 +29374,57 @@ uint32_t fb_net_pps3_setup_pac_can_proceed(uint32_t is_shutdown, uint32_t has_pa
 int32_t fb_net_pps3_configure_pac_skip(uint32_t force_reload, uint32_t autodetect, uint32_t is_pac_uri, uint32_t is_wpad);
 int32_t fb_net_pps3_should_drop_https_proxy(uint32_t is_https_type, uint32_t proxy_over_tls);
 int32_t fb_net_pps3_prefs_need_pac_section(int32_t cfg, int32_t pac, int32_t wpad, int32_t sys);
+/* ---------- Wave 106: HttpConnMgr6 / Http2Session4 / HttpConn4 / SSLTokensCache4 / ProtocolProxyService4 (50 exports) ---------- */
+int32_t fb_http_cmgr6_cos_triggers_resched(uint32_t prev_flags, uint32_t new_flags, uint32_t mask);
+int32_t fb_http_cmgr6_cancel_close_conn(uint32_t has_conn, uint32_t is_done);
+int32_t fb_http_cmgr6_sticky_reuse_ok(uint32_t has_conn, uint32_t is_persistent);
+int32_t fb_http_cmgr6_should_prune_dead(uint32_t idle_conns, uint32_t active_conns, uint32_t h2_enabled);
+int32_t fb_http_cmgr6_prune_reschedule_timer(uint32_t has_timer, uint64_t next_exp, uint64_t next_wakeup);
+uint32_t fb_http_cmgr6_shutdown_prio(uint32_t high_prio_pref, uint32_t normal_prio, uint32_t medhigh_prio);
+int32_t fb_http_cmgr6_process_pending_fallback(uint32_t has_ent, uint32_t dispatched);
+int32_t fb_http_cmgr6_verify_traffic_skip(uint32_t pruning_no_traffic);
+int32_t fb_http_cmgr6_spdy_q_active_ok(uint32_t has_h3, uint32_t h3_can, uint32_t has_h2, uint32_t h2_can);
+int32_t fb_http_cmgr6_remove_empty_entry(uint32_t is_empty);
+int32_t fb_http_h2s4_cleanup_should_rst(uint32_t recvd_fin, uint32_t recvd_rst, uint32_t stream_id, uint32_t input_final, uint32_t same_stream);
+int32_t fb_http_h2s4_cleanup_should_close_sess(uint32_t should_goaway, uint32_t is_done);
+int32_t fb_http_h2s4_close_save_trr_time(uint32_t res_ok, uint32_t is_closed, uint32_t has_ci, uint32_t is_trr);
+int32_t fb_http_h2s4_padding_valid(uint32_t pad_len, uint32_t pad_ctrl, uint32_t frame_data_sz);
+int32_t fb_http_h2s4_hdr_lens_valid(uint32_t pad_ctrl, uint32_t prio_len, uint32_t pad_len, uint32_t frame_data_sz);
+int32_t fb_http_h2s4_hdr_size_overflow(uint32_t agg_size, uint32_t frame_size, uint32_t max_hdr_size);
+int32_t fb_http_h2s4_extra_hdr_illegal(uint32_t all_headers_recvd, uint32_t input_final);
+int32_t fb_http_h2s4_unknown_stream_should_rst(uint32_t input_id, uint32_t next_id);
+uint32_t fb_http_h2s4_resp_hdr_err_act(uint32_t is_illegal_val, uint32_t failed);
+uint32_t fb_http_h2s4_conv_hdr_is_reset(uint32_t is_net_reset, uint32_t failed);
+int32_t fb_http_hcon4_read_tmo_early_exit(uint32_t resp_tmo_enabled, uint32_t npn_complete);
+uint32_t fb_http_hcon4_next_tick_sec(uint32_t timeout_sec, uint32_t elapsed_sec);
+int32_t fb_http_hcon4_keepalive_skip_update(uint32_t is_h1, uint32_t idle_monitoring);
+int32_t fb_http_hcon4_force_io_high_prio(uint32_t high_prio_pref, uint32_t has_ci, uint32_t is_trr);
+int32_t fb_http_hcon4_close_tx_mask_reason(uint32_t is_base_closed);
+int32_t fb_http_hcon4_close_tx_save_trr(uint32_t reason_ok, uint32_t is_base_closed, uint32_t has_ci, uint32_t is_trr);
+int32_t fb_http_hcon4_close_tx_should_close(uint32_t failed, uint32_t is_retargeted);
+int32_t fb_http_hcon4_early_data_limit_hit(uint32_t count_read, uint32_t early_data_used, uint32_t npn_complete);
+int32_t fb_http_hcon4_version_is_h2(uint32_t using_spdy_non_none);
+uint64_t fb_http_hcon4_max_bytes_read(uint64_t cur_bytes, uint64_t max_bytes);
+int32_t fb_net_stkc4_put_server_cert_ok(uint32_t has_hs_certs, uint32_t first_eq_server);
+int32_t fb_net_stkc4_put_record_valid(uint32_t payload_empty, uint64_t decoded_sz, uint64_t max_payload_sz);
+int32_t fb_net_stkc4_put_wrapped_telemetry(uint32_t persist_pref, uint32_t plaintext_secret, uint32_t should_persist);
+int32_t fb_net_stkc4_get_is_early(uint32_t load_complete, uint32_t db_active);
+int32_t fb_net_stkc4_get_record_expired(int64_t exp_time, int64_t now);
+uint32_t fb_net_stkc4_capacity_bytes(uint32_t capacity_kb);
+int32_t fb_net_stkc4_evict_needed(uint32_t cache_size, uint32_t capacity);
+int32_t fb_net_stkc4_evict_loop_continue(uint32_t cache_size, uint32_t capacity, uint32_t exp_len);
+int32_t fb_net_stkc4_evict_count_valid(int64_t exp_time, int64_t now);
+int32_t fb_net_stkc4_clear_pb_has_caret(uint32_t has_caret, uint32_t pb_id);
+int32_t fb_net_pps4_reload_pac_use_system(uint32_t has_sys_settings);
+int32_t fb_net_pps4_reload_pac_load_uri(uint32_t spec_empty, uint32_t is_wpad);
+int32_t fb_net_pps4_async_resolve_local(uint32_t use_pac_thread, uint32_t has_pacman);
+int32_t fb_net_pps4_sync_ok_forget(uint32_t rv_ok, uint32_t is_sync_ok);
+int32_t fb_net_pps4_new_proxy_auth_allowed(uint32_t user_empty, uint32_t pass_empty, uint32_t is_socks, uint32_t is_socks4);
+int32_t fb_net_pps4_failover_should_disable(int32_t proxy_cfg, int32_t manual_cfg);
+int32_t fb_net_pps4_insert_filter_allowed(uint32_t is_shutdown);
+int32_t fb_net_pps4_has_filters(uint32_t is_empty);
+int32_t fb_net_pps4_load_filters_skip(uint32_t is_shutdown, uint32_t is_empty);
+uint32_t fb_net_pps4_claim_kind(uint32_t parsing_port, uint32_t parsing_mask);
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

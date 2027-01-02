@@ -1679,9 +1679,16 @@ void Http2Session::CleanupStream(Http2StreamBase* aStream, nsresult aResult,
   RefPtr<Http2Session> self(this);
 
   // don't reset a stream that has recevied a fin or rst
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2s4_cleanup_should_rst(
+          aStream->RecvdFin() ? 1u : 0u, aStream->RecvdReset() ? 1u : 0u,
+          aStream->StreamID(), mInputFrameFinal ? 1u : 0u,
+          (aStream == mInputFrameDataStream) ? 1u : 0u) != 0) {
+#else
   if (!aStream->RecvdFin() && !aStream->RecvdReset() && aStream->StreamID() &&
       !(mInputFrameFinal &&
-        (aStream == mInputFrameDataStream))) {  // !(recvdfin with mark pending)
+        (aStream == mInputFrameDataStream))) {
+#endif  // !(recvdfin with mark pending)
     LOG3(("Stream 0x%X had not processed recv FIN, sending RST code %X\n",
           aStream->StreamID(), aResetCode));
     GenerateRstStream(aResetCode, aStream->StreamID());
@@ -1698,7 +1705,13 @@ void Http2Session::CleanupStream(Http2StreamBase* aStream, nsresult aResult,
     mNeedsCleanup = nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2s4_cleanup_should_close_sess(
+          mShouldGoAway ? 1u : 0u,
+          (mShouldGoAway && IsDone()) ? 1u : 0u) != 0) {
+#else
   if (mShouldGoAway && IsDone()) {
+#endif
     Close(NS_OK);
   }
 }
@@ -1750,8 +1763,15 @@ void Http2Session::CloseStream(Http2StreamBase* aStream, nsresult aResult,
   }
 
   RefPtr<nsHttpConnectionInfo> ci(aStream->ConnectionInfo());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2s4_close_save_trr_time(
+          NS_SUCCEEDED(aResult) ? 1u : 0u,
+          (NS_BASE_STREAM_CLOSED == aResult) ? 1u : 0u, ci ? 1u : 0u,
+          (ci && ci->GetIsTrrServiceChannel()) ? 1u : 0u) != 0) {
+#else
   if ((NS_SUCCEEDED(aResult) || NS_BASE_STREAM_CLOSED == aResult) && ci &&
       ci->GetIsTrrServiceChannel()) {
+#endif
     // save time of last successful response
     mLastTRRResponseTime = TimeStamp::Now();
   }
@@ -1781,8 +1801,13 @@ nsresult Http2Session::ParsePadding(uint8_t& paddingControlBytes,
     paddingControlBytes = 0;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2s4_padding_valid(paddingLength, paddingControlBytes,
+                                 mInputFrameDataSize) == 0) {
+#else
   if (static_cast<uint32_t>(paddingLength + paddingControlBytes) >
       mInputFrameDataSize) {
+#endif
     // This is fatal to the session
     LOG3(
         ("Http2Session::ParsePadding %p stream 0x%x PROTOCOL_ERROR "
@@ -1848,16 +1873,28 @@ nsresult Http2Session::RecvHeaders(Http2Session* self) {
       self->mInputFrameFlags & kFlag_PRIORITY, paddingLength,
       self->mInputFrameFlags & kFlag_PADDED));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2s4_hdr_lens_valid(paddingControlBytes, priorityLen,
+                                  paddingLength,
+                                  self->mInputFrameDataSize) == 0) {
+#else
   if ((paddingControlBytes + priorityLen + paddingLength) >
       self->mInputFrameDataSize) {
+#endif
     // This is fatal to the session
     return self->SessionError(PROTOCOL_ERROR);
   }
 
   uint32_t frameSize = self->mInputFrameDataSize - paddingControlBytes -
                        priorityLen - paddingLength;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2s4_hdr_size_overflow(
+          self->mAggregatedHeaderSize, frameSize,
+          StaticPrefs::network_http_max_response_header_size()) != 0) {
+#else
   if (self->mAggregatedHeaderSize + frameSize >
       StaticPrefs::network_http_max_response_header_size()) {
+#endif
     LOG(("Http2Session %p header exceeds the limit\n", self));
     return self->SessionError(PROTOCOL_ERROR);
   }
@@ -1870,7 +1907,12 @@ nsresult Http2Session::RecvHeaders(Http2Session* self) {
          "0x%X failed. NextStreamID = 0x%X\n",
          self, self->mInputFrameID, self->mNextStreamID));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_h2s4_unknown_stream_should_rst(self->mInputFrameID,
+                                               self->mNextStreamID) != 0) {
+#else
     if (self->mInputFrameID >= self->mNextStreamID) {
+#endif
       self->GenerateRstStream(PROTOCOL_ERROR, self->mInputFrameID);
     }
 
@@ -1894,8 +1936,14 @@ nsresult Http2Session::RecvHeaders(Http2Session* self) {
   }
 
   // make sure this is either the first headers or a trailer
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2s4_extra_hdr_illegal(
+          self->mInputFrameDataStream->AllHeadersReceived() ? 1u : 0u,
+          self->mInputFrameFinal ? 1u : 0u) != 0) {
+#else
   if (self->mInputFrameDataStream->AllHeadersReceived() &&
       !self->mInputFrameFinal) {
+#endif
     // Any header block after the first that does *not* end the stream is
     // illegal.
     LOG3(("Http2Session::Illegal Extra HeaderBlock %p 0x%X\n", self,
@@ -1931,6 +1979,19 @@ nsresult Http2Session::RecvHeaders(Http2Session* self) {
   }
 
   rv = self->ResponseHeadersComplete();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t hdrErrAct = fb_http_h2s4_resp_hdr_err_act(
+      (rv == NS_ERROR_ILLEGAL_VALUE) ? 1u : 0u, NS_FAILED(rv) ? 1u : 0u);
+  if (hdrErrAct == 1u) {
+    LOG3(("Http2Session::RecvHeaders %p PROTOCOL_ERROR detected stream 0x%X\n",
+          self, self->mInputFrameID));
+    self->CleanupStream(self->mInputFrameDataStream, rv, PROTOCOL_ERROR);
+    self->ResetDownstreamState();
+    rv = NS_OK;
+  } else if (hdrErrAct == 2u) {
+    self->mGoAwayReason = COMPRESSION_ERROR;
+  }
+#else
   if (rv == NS_ERROR_ILLEGAL_VALUE) {
     LOG3(("Http2Session::RecvHeaders %p PROTOCOL_ERROR detected stream 0x%X\n",
           self, self->mInputFrameID));
@@ -1938,9 +1999,9 @@ nsresult Http2Session::RecvHeaders(Http2Session* self) {
     self->ResetDownstreamState();
     rv = NS_OK;
   } else if (NS_FAILED(rv)) {
-    // This is fatal to the session.
     self->mGoAwayReason = COMPRESSION_ERROR;
   }
+#endif
   return rv;
 }
 
@@ -1996,13 +2057,28 @@ nsresult Http2Session::ResponseHeadersComplete() {
   rv = mInputFrameDataStream->ConvertResponseHeaders(
       &mDecompressor, mDecompressBuffer, mFlatHTTPResponseHeaders,
       httpResponseCode);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t convAct = fb_http_h2s4_conv_hdr_is_reset(
+      (rv == NS_ERROR_NET_RESET) ? 1u : 0u, NS_FAILED(rv) ? 1u : 0u);
+  if (convAct == 1u) {
+    LOG(
+        ("Http2Session::ResponseHeadersComplete %p ConvertResponseHeaders "
+         "reset\n",
+         this));
+    mInputFrameDataStream->DisableSpdy();
+    CleanupStream(mInputFrameDataStream, NS_ERROR_NET_RESET, CANCEL_ERROR);
+    ResetDownstreamState();
+    return NS_OK;
+  }
+  if (convAct == 2u) {
+    return rv;
+  }
+#else
   if (rv == NS_ERROR_NET_RESET) {
     LOG(
         ("Http2Session::ResponseHeadersComplete %p ConvertResponseHeaders "
          "reset\n",
          this));
-    // This means the stream found connection-oriented auth. Treat this like we
-    // got a reset with HTTP_1_1_REQUIRED.
     mInputFrameDataStream->DisableSpdy();
     CleanupStream(mInputFrameDataStream, NS_ERROR_NET_RESET, CANCEL_ERROR);
     ResetDownstreamState();
@@ -2011,6 +2087,7 @@ nsresult Http2Session::ResponseHeadersComplete() {
   if (NS_FAILED(rv)) {
     return rv;
   }
+#endif
 
   // allow more headers in the case of 1xx
   if (didFirstSetAllRecvd) {
