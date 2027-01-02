@@ -27740,6 +27740,58 @@ int32_t fb_sec_csv_pkix_ok(uint32_t res_ok);
 int32_t fb_sec_csv_token_empty(uint32_t is_empty);
 uint32_t fb_sec_csv_default_err_code(void);
 
+/* Wave 98: TRRServiceBase, HttpBackgroundChannelChild, QWACs, nsHttpAuthCache, nsHttpConnectionMgr */
+int32_t fb_net_trrsb_uri_empty_skip(uint32_t is_empty);
+int32_t fb_net_trrsb_uri_pick_source(uint32_t use_ohttp, uint32_t ohttp_empty, uint32_t uri_empty, uint32_t rollout_empty);
+int32_t fb_net_trrsb_mode_needs_rollout(uint32_t mode_from_pref);
+int32_t fb_net_trrsb_should_read_etc_hosts(uint32_t mode, uint32_t native_https, uint32_t already_read);
+int32_t fb_net_trrsb_h3_first_enabled(uint32_t force_h3_first, uint32_t allow_default_h3, uint32_t server_h3_first);
+int32_t fb_net_trrsb_alt_svc_allowed(uint32_t h2_allowed, uint32_t h3_allowed, uint32_t proxy_ok, uint32_t is_http_or_https);
+int32_t fb_net_trrsb_init_conn_info_skip(uint32_t inited, uint32_t force_reinit);
+int32_t fb_net_trrsb_lookup_is_stale(uint32_t callback_gen, uint32_t current_gen);
+int32_t fb_net_trrsb_happy_eyeballs_enabled(uint32_t pref_enabled, uint32_t has_proxy);
+int32_t fb_net_trrsb_mode_changed(uint32_t new_mode, uint32_t old_mode);
+int32_t fb_http_hbgcc_init_ok(uint32_t created);
+int32_t fb_http_hbgcc_final_queue_state(uint32_t is_empty);
+int32_t fb_http_hbgcc_has_channel_child(uint32_t has_child);
+int32_t fb_http_hbgcc_should_queue_oda(uint32_t waiting_on_start);
+int32_t fb_http_hbgcc_should_queue_stop(uint32_t waiting_on_start);
+int32_t fb_http_hbgcc_oda_should_forward(uint32_t has_child, uint32_t status_ok);
+int32_t fb_http_hbgcc_actor_destroy_notify(uint32_t has_child);
+int32_t fb_http_hbgcc_has_actor_child(uint32_t has_actor);
+int32_t fb_http_hbgcc_send_ctor_ok(uint32_t sent);
+int32_t fb_http_hbgcc_can_dispatch_now(uint32_t has_child, uint32_t waiting_on_start);
+int32_t fb_sec_qw2_pkix_ok(uint32_t is_success);
+int32_t fb_sec_qw2_has_ext_ptr(uint32_t has_ptr);
+int32_t fb_sec_qw2_eku_match_action(uint32_t matched_tls_binding);
+int32_t fb_sec_qw2_type_action(uint32_t is_one, uint32_t is_two);
+int32_t fb_sec_qw2_two_qwac_ok(uint32_t has_policy, uint32_t has_eku);
+int32_t fb_sec_qw2_policy_found_ok(uint32_t rv_ok, uint32_t at_end, uint32_t found);
+int32_t fb_sec_qw2_qc_end_ok(uint32_t rv_ok, uint32_t at_end);
+int32_t fb_sec_qw2_callback_reject(uint32_t rv_failed);
+int32_t fb_http_authc_node_empty_after_remove(uint64_t entry_count);
+int32_t fb_http_authc_entry_found(uint32_t has_entry);
+int32_t fb_http_authc_has_node(uint32_t has_node_ptr);
+int32_t fb_http_authc_should_init_ident(uint32_t has_ident, uint32_t ident_empty);
+int32_t fb_http_authc_path_match_kind(uint32_t entry_path_empty, uint32_t query_path_empty);
+int32_t fb_http_authc_ident_all_equal(uint32_t user_eq, uint32_t pass_eq, uint32_t domain_eq);
+int32_t fb_http_authc_should_insert_new_entry(uint32_t has_existing);
+int32_t fb_http_authc_should_remove_origin(uint32_t matches);
+int32_t fb_http_authc_pattern_init_ok(uint32_t init_ok);
+int32_t fb_http_authc_ptr_eq_match(uint32_t is_same);
+int32_t fb_http_cmgr2_remove_idle_guard(uint32_t has_ci, uint32_t has_ent, uint32_t remove_ok);
+int32_t fb_http_cmgr2_coalesce_swap_last(uint32_t idx, uint32_t list_len);
+int32_t fb_http_cmgr2_coalesce_skip_proto(uint32_t no_h3, uint32_t using_h3, uint32_t no_h2, uint32_t using_spdy);
+int32_t fb_http_cmgr2_coalesce_list_empty(uint32_t list_len);
+int32_t fb_http_cmgr2_coalesce_webtransport_skip(uint32_t is_wt);
+int32_t fb_http_cmgr2_coalesce_new_action(uint32_t new_h3, uint32_t new_spdy, uint32_t ex_h3, uint32_t ex_spdy, uint32_t ex_tcp_non_ws, uint32_t new_tcp_non_ws, uint32_t no_h3);
+int32_t fb_http_cmgr2_report_spdy_skip(uint32_t has_ci, uint32_t is_racing, uint32_t has_ent, uint32_t using_spdy);
+int32_t fb_http_cmgr2_report_spdy_reschedule_timer(uint32_t has_timer, uint64_t time_of_expire, uint64_t next_wakeup);
+int32_t fb_http_cmgr2_handoff_h3_guard(uint32_t has_conn, uint32_t has_ci, uint32_t has_from);
+int32_t fb_http_cmgr2_handoff_origin_ok(uint32_t has_origin, uint32_t same_ent, uint32_t has_usable_h3);
+int32_t fb_http_cmgr2_report_h3_skip(uint32_t has_ci, uint32_t has_ent, uint32_t is_racing);
+int32_t fb_http_cmgr2_coalesce_usable_addr(uint32_t aggressive, uint32_t addr_ok, uint32_t contains_addr);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

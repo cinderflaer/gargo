@@ -43,7 +43,11 @@ TRRServiceBase::~TRRServiceBase() {
 
 void TRRServiceBase::ProcessURITemplate(nsACString& aURI) {
   // URI Template, RFC 6570.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_trrsb_uri_empty_skip(aURI.IsEmpty() ? 1u : 0u) != 0) {
+#else
   if (aURI.IsEmpty()) {
+#endif
     return;
   }
   nsAutoCString scheme;
@@ -93,6 +97,26 @@ void TRRServiceBase::ProcessURITemplate(nsACString& aURI) {
 void TRRServiceBase::CheckURIPrefs() {
   mURISetByDetection = false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t src = fb_net_trrsb_uri_pick_source(
+      StaticPrefs::network_trr_use_ohttp() ? 1u : 0u,
+      mOHTTPURIPref.IsEmpty() ? 1u : 0u,
+      mURIPref.IsEmpty() ? 1u : 0u,
+      mRolloutURIPref.IsEmpty() ? 1u : 0u);
+  if (src == 0) {
+    MaybeSetPrivateURI(mOHTTPURIPref);
+    return;
+  }
+  if (src == 1) {
+    MaybeSetPrivateURI(mURIPref);
+    return;
+  }
+  if (src == 2) {
+    MaybeSetPrivateURI(mRolloutURIPref);
+    return;
+  }
+  MaybeSetPrivateURI(mDefaultURIPref);
+#else
   if (StaticPrefs::network_trr_use_ohttp() && !mOHTTPURIPref.IsEmpty()) {
     MaybeSetPrivateURI(mOHTTPURIPref);
     return;
@@ -112,6 +136,7 @@ void TRRServiceBase::CheckURIPrefs() {
 
   // Otherwise just use the default value.
   MaybeSetPrivateURI(mDefaultURIPref);
+#endif
 }
 
 // static
@@ -141,7 +166,12 @@ nsIDNSService::ResolverMode ModeFromPrefs(
   nsIDNSService::ResolverMode modeFromPref = processPrefValue(tmp);
   aTRRModePrefValue = modeFromPref;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_trrsb_mode_needs_rollout(static_cast<uint32_t>(modeFromPref)) ==
+      0) {
+#else
   if (modeFromPref != nsIDNSService::MODE_NATIVEONLY) {
+#endif
     return modeFromPref;
   }
 
@@ -158,7 +188,11 @@ void TRRServiceBase::OnTRRModeChange() {
   // This is the value of the pref "network.trr.mode"
   nsIDNSService::ResolverMode trrModePrefValue;
   mMode = ModeFromPrefs(trrModePrefValue);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_trrsb_mode_changed(mMode, oldMode) != 0) {
+#else
   if (mMode != oldMode) {
+#endif
     LOG(("TRR Mode changed from %d to %d", oldMode, int(mMode)));
     nsCOMPtr<nsIObserverService> obs = mozilla::services::GetObserverService();
     if (obs) {
@@ -170,9 +204,15 @@ void TRRServiceBase::OnTRRModeChange() {
 
   static bool readHosts = false;
   // When native HTTPS query is enabled, we need to read etc/hosts.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_trrsb_should_read_etc_hosts(
+          mMode, mNativeHTTPSQueryEnabled ? 1u : 0u,
+          readHosts ? 1u : 0u) != 0) {
+#else
   if ((mMode == nsIDNSService::MODE_TRRFIRST ||
        mMode == nsIDNSService::MODE_TRRONLY || mNativeHTTPSQueryEnabled) &&
       !readHosts) {
+#endif
     readHosts = true;
     ReadEtcHostsFile();
   }
@@ -228,6 +268,25 @@ already_AddRefed<nsHttpConnectionInfo> TRRServiceBase::CreateConnInfoHelper(
   bool http3Allowed = proxyInfo ? proxyInfo->IsDirect() : true;
 
   RefPtr<AltSvcMapping> mapping;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isHttpOrHttps =
+      scheme.EqualsLiteral("http") || scheme.EqualsLiteral("https");
+  const bool altSvcOk =
+      fb_net_trrsb_alt_svc_allowed(
+          http2Allowed ? 1u : 0u, http3Allowed ? 1u : 0u,
+          AltSvcMapping::AcceptableProxy(proxyInfo) ? 1u : 0u,
+          isHttpOrHttps ? 1u : 0u) != 0;
+  const bool h3First =
+      altSvcOk &&
+      fb_net_trrsb_h3_first_enabled(
+          StaticPrefs::network_trr_force_http3_first() ? 1u : 0u,
+          StaticPrefs::network_trr_allow_default_http3_first() ? 1u : 0u,
+          GetHttp3FirstForServer(host) ? 1u : 0u) != 0;
+  if (altSvcOk &&
+      (mapping = gHttpHandler->GetAltServiceMapping(
+           scheme, host, port, false, OriginAttributes(), http2Allowed,
+           http3Allowed, h3First))) {
+#else
   if ((http2Allowed || http3Allowed) &&
       AltSvcMapping::AcceptableProxy(proxyInfo) &&
       (scheme.EqualsLiteral("http") || scheme.EqualsLiteral("https")) &&
@@ -237,6 +296,7 @@ already_AddRefed<nsHttpConnectionInfo> TRRServiceBase::CreateConnInfoHelper(
            StaticPrefs::network_trr_force_http3_first() ||
                (StaticPrefs::network_trr_allow_default_http3_first() &&
                 GetHttp3FirstForServer(host))))) {
+#endif
     mapping->GetConnectionInfo(getter_AddRefs(connInfo), proxyInfo,
                                OriginAttributes());
   }
@@ -246,12 +306,24 @@ already_AddRefed<nsHttpConnectionInfo> TRRServiceBase::CreateConnInfoHelper(
       .SetIsTrrServiceChannel(true)
       .SetTRRMode(nsIRequest::TRR_DISABLED_MODE)
       .SetHappyEyeballsEnabled(
-          StaticPrefs::network_http_happy_eyeballs_enabled() && !proxyInfo)
+#ifdef MOZ_FIREBLOOD_GECKO
+          fb_net_trrsb_happy_eyeballs_enabled(
+              StaticPrefs::network_http_happy_eyeballs_enabled() ? 1u : 0u,
+              proxyInfo ? 1u : 0u) != 0
+#else
+          StaticPrefs::network_http_happy_eyeballs_enabled() && !proxyInfo
+#endif
+      )
       .Finalize();
 }
 
 void TRRServiceBase::InitTRRConnectionInfo(bool aForceReinit) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_trrsb_init_conn_info_skip(mTRRConnectionInfoInited ? 1u : 0u,
+                                       aForceReinit ? 1u : 0u) != 0) {
+#else
   if (mTRRConnectionInfoInited && !aForceReinit) {
+#endif
     return;
   }
 
@@ -301,7 +373,12 @@ void TRRServiceBase::AsyncCreateTRRConnectionInfoInternal(
   rv = ProxyConfigLookup::Create(
       [self = RefPtr{this}, uri(dnsURI), generation](nsIProxyInfo* aProxyInfo,
                                                      nsresult aStatus) mutable {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_net_trrsb_lookup_is_stale(
+                generation, self->mTRRConnectionInfoGeneration) != 0) {
+#else
         if (generation != self->mTRRConnectionInfoGeneration) {
+#endif
           // A newer lookup has been started since; ignore this stale result.
           return;
         }

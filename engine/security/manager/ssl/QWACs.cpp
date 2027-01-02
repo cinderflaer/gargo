@@ -78,7 +78,11 @@ bool CertHasQWACSQCStatements(Input cert) {
     return false;
   }
   const Input* qcStatementsInput(backCert.GetQCStatements());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_qw2_has_ext_ptr(qcStatementsInput ? 1u : 0u) == 0) {
+#else
   if (!qcStatementsInput) {
+#endif
     return false;
   }
   Reader qcStatements(*qcStatementsInput);
@@ -127,12 +131,19 @@ bool CertHasQWACSQCStatements(Input cert) {
                  qcStatementContents.SkipToEnd();
                  return Success;
                });
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_qw2_qc_end_ok(rv == Success ? 1u : 0u,
+                           qcStatements.AtEnd() ? 1u : 0u) == 0) {
+    return false;
+  }
+#else
   if (rv != Success) {
     return false;
   }
   if (!qcStatements.AtEnd()) {
     return false;
   }
+#endif
 #ifdef MOZ_FIREBLOOD_GECKO
   return fb_sec_qwacs_both_statements(
              foundQCComplianceStatement ? 1 : 0,
@@ -191,6 +202,11 @@ bool CertHasPolicyFrom(Input cert, const nsTArray<Input>& policies) {
 
                  return Success;
                });
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_sec_qw2_policy_found_ok(rv == Success ? 1u : 0u,
+                                    certificatePolicies.AtEnd() ? 1u : 0u,
+                                    foundPolicy ? 1u : 0u) != 0;
+#else
   if (rv != Success) {
     return false;
   }
@@ -198,6 +214,7 @@ bool CertHasPolicyFrom(Input cert, const nsTArray<Input>& policies) {
     return false;
   }
   return foundPolicy;
+#endif
 }
 
 // For 1-QWACs, ETSI TS 119 411-5 V2.1.1 clause 6.1.2 ("Validation of QWACs")
@@ -271,12 +288,21 @@ bool CertOnlyHasTLSBindingEKU(Input cert) {
   // identifies a key purpose. However, for 2-QWACs, the EKU must consist of
   // exactly one key purpose ID of id-kp-tls-binding.
   mozilla::pkix::Result rv = Nested(eku, SEQUENCE, OIDTag, [&](Reader& r) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_sec_qw2_eku_match_action(r.MatchRest(id_kp_tls_binding) ? 1u : 0u) ==
+        0) {
+#else
     if (r.MatchRest(id_kp_tls_binding)) {
+#endif
       return Success;
     }
     return mozilla::pkix::Result::ERROR_INADEQUATE_CERT_TYPE;
   });
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_qw2_pkix_ok(rv == Success ? 1u : 0u) == 0) {
+#else
   if (rv != Success) {
+#endif
     return false;
   }
   return eku.AtEnd();
@@ -296,6 +322,26 @@ nsresult VerifyQWACTask::CalculateResult() {
   if (!CertHasQWACSQCStatements(cert)) {
     return NS_OK;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t qwacAction = fb_sec_qw2_type_action(
+      mType == nsIX509CertDB::QWACType::OneQWAC ? 1u : 0u,
+      mType == nsIX509CertDB::QWACType::TwoQWAC ? 1u : 0u);
+  if (qwacAction == 0) {
+    if (!CertHas1QWACPolicy(cert)) {
+      return NS_OK;
+    }
+  } else if (qwacAction == 1) {
+    const uint32_t hasPolicy = CertHas2QWACPolicy(cert) ? 1u : 0u;
+    const uint32_t hasEku =
+        hasPolicy ? (CertOnlyHasTLSBindingEKU(cert) ? 1u : 0u) : 0u;
+    if (fb_sec_qw2_two_qwac_ok(hasPolicy, hasEku) == 0) {
+      return NS_OK;
+    }
+  } else {
+    MOZ_ASSERT_UNREACHABLE("unhandled QWAC type");
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (mType == nsIX509CertDB::QWACType::OneQWAC) {
     if (!CertHas1QWACPolicy(cert)) {
       return NS_OK;
@@ -311,6 +357,7 @@ nsresult VerifyQWACTask::CalculateResult() {
     MOZ_ASSERT_UNREACHABLE("unhandled QWAC type");
     return NS_ERROR_FAILURE;
   }
+#endif
 
   if (BuildCertChain(trustDomain, cert, Now(), EndEntityOrCA::MustBeEndEntity,
                      KeyUsage::noParticularKeyUsageRequired,
@@ -344,7 +391,11 @@ nsresult VerifyQWACTask::CalculateResult() {
 }
 
 void VerifyQWACTask::CallCallback(nsresult rv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_qw2_callback_reject(NS_FAILED(rv) ? 1u : 0u) != 0) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     mPromise->MaybeReject(rv);
   } else {
     mPromise->MaybeResolve(mVerified);

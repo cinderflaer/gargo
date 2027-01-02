@@ -61,9 +61,15 @@ nsHttpAuthCache::ClearEntry(nsIHttpAuthEntry* aEntry) {
     nsHttpAuthNode* node = iter.Data().get();
 
     for (auto& entry : node->mList) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_http_authc_ptr_eq_match(entry.get() == aEntry ? 1u : 0u) != 0) {
+        node->mList.RemoveElement(entry);
+        if (fb_http_authc_node_empty_after_remove(node->EntryCount()) != 0) {
+#else
       if (entry.get() == aEntry) {
         node->mList.RemoveElement(entry);
         if (node->EntryCount() == 0) {
+#endif
           iter.Remove();
         }
         return NS_OK;
@@ -106,11 +112,21 @@ nsresult nsHttpAuthCache::GetAuthEntryForPath(const nsACString& scheme,
 
   nsAutoCString key;
   nsHttpAuthNode* node = LookupAuthNode(scheme, host, port, originSuffix, key);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_authc_has_node(node ? 1u : 0u) == 0) return NS_ERROR_NOT_AVAILABLE;
+
+  entry = node->LookupEntryByPath(path);
+  LOG(("  returning %p", entry.get()));
+  return fb_http_authc_entry_found(entry ? 1u : 0u) != 0
+             ? NS_OK
+             : NS_ERROR_NOT_AVAILABLE;
+#else
   if (!node) return NS_ERROR_NOT_AVAILABLE;
 
   entry = node->LookupEntryByPath(path);
   LOG(("  returning %p", entry.get()));
   return entry ? NS_OK : NS_ERROR_NOT_AVAILABLE;
+#endif
 }
 
 nsresult nsHttpAuthCache::GetAuthEntryForDomain(const nsACString& scheme,
@@ -199,7 +215,12 @@ NS_IMETHODIMP
 nsHttpAuthCache::Observe(nsISupports* subject, const char* topic,
                          const char16_t* data_unicode) {
   OriginAttributesPattern pattern;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_authc_pattern_init_ok(
+          pattern.Init(nsDependentString(data_unicode)) ? 1u : 0u) == 0) {
+#else
   if (!pattern.Init(nsDependentString(data_unicode))) {
+#endif
     NS_ERROR("Cannot parse origin attributes pattern");
     return NS_ERROR_FAILURE;
   }
@@ -225,7 +246,12 @@ void nsHttpAuthCache::ClearOriginData(OriginAttributesPattern const& pattern) {
     MOZ_ASSERT(rv);
 
     // ...and match it against the given pattern.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_authc_should_remove_origin(pattern.Matches(oa) ? 1u : 0u) !=
+        0) {
+#else
     if (pattern.Matches(oa)) {
+#endif
       iter.Remove();
     }
   }
@@ -247,8 +273,14 @@ void nsHttpAuthIdentity::Clear() {
 
 bool nsHttpAuthIdentity::Equals(const nsHttpAuthIdentity& ident) const {
   // we could probably optimize this with a single loop, but why bother?
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_authc_ident_all_equal(mUser == ident.mUser ? 1u : 0u,
+                                       mPass == ident.mPass ? 1u : 0u,
+                                       mDomain == ident.mDomain ? 1u : 0u) != 0;
+#else
   return mUser == ident.mUser && mPass == ident.mPass &&
          mDomain == ident.mDomain;
+#endif
 }
 
 NS_IMPL_ISUPPORTS(AuthIdentity, nsIHttpAuthIdentity)
@@ -345,6 +377,15 @@ nsresult nsHttpAuthEntry::Set(const nsACString& path, const nsACString& realm,
                               const nsACString& creds, const nsACString& chall,
                               const nsHttpAuthIdentity* ident,
                               nsISupports* metadata) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t identAct = fb_http_authc_should_init_ident(
+      ident ? 1u : 0u, mIdent.IsEmpty() ? 1u : 0u);
+  if (identAct == 0) {
+    mIdent = *ident;
+  } else if (identAct == 1) {
+    mIdent.Clear();
+  }
+#else
   if (ident) {
     mIdent = *ident;
   } else if (mIdent.IsEmpty()) {
@@ -354,6 +395,7 @@ nsresult nsHttpAuthEntry::Set(const nsACString& path, const nsACString& realm,
     // that mIdent is initialized after this function returns.
     mIdent.Clear();
   }
+#endif
 
   nsresult rv = AddPath(path);
   if (NS_FAILED(rv)) {
@@ -392,6 +434,15 @@ nsHttpAuthEntry* nsHttpAuthNode::LookupEntryByPath(const nsACString& aPath) {
     for (const auto& entryPath : entry->mPaths) {
       // proxy auth entries have no path, so require exact match on
       // empty path string.
+#ifdef MOZ_FIREBLOOD_GECKO
+      const int32_t matchKind = fb_http_authc_path_match_kind(
+          entryPath.IsEmpty() ? 1u : 0u, aPath.IsEmpty() ? 1u : 0u);
+      if (matchKind == 0) {
+        return entry.get();
+      } else if (matchKind == 1 && StringBeginsWith(aPath, entryPath)) {
+        return entry.get();
+      }
+#else
       if (entryPath.IsEmpty()) {
         if (aPath.IsEmpty()) {
           return entry.get();
@@ -399,6 +450,7 @@ nsHttpAuthEntry* nsHttpAuthNode::LookupEntryByPath(const nsACString& aPath) {
       } else if (StringBeginsWith(aPath, entryPath)) {
         return entry.get();
       }
+#endif
     }
   }
   return nullptr;
@@ -428,7 +480,11 @@ nsresult nsHttpAuthNode::SetAuthEntry(const nsACString& path,
                                       nsISupports* metadata) {
   // look for an entry with a matching realm
   RefPtr<nsHttpAuthEntry> entry = LookupEntryByRealm(realm);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_authc_should_insert_new_entry(entry ? 1u : 0u) != 0) {
+#else
   if (!entry) {
+#endif
     // We want the latest identity be at the begining of the list so that
     // the newest working credentials are sent first on new requests.
     // Changing a realm is sometimes used to "timeout" authrozization.

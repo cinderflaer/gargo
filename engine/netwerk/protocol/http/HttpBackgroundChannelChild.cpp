@@ -37,7 +37,12 @@ nsresult HttpBackgroundChannelChild::Init(HttpChannelChild* aChannelChild) {
 
   mChannelChild = aChannelChild;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_http_hbgcc_init_ok(CreateBackgroundChannel() ? 1u : 0u) ==
+                 0)) {
+#else
   if (NS_WARN_IF(!CreateBackgroundChannel())) {
+#endif
 #ifdef MOZ_DIAGNOSTIC_ASSERT_ENABLED
     // mChannelChild may be nulled already. Use aChannelChild
     aChannelChild->mCreateBackgroundChannelFailed = true;
@@ -55,9 +60,17 @@ void HttpBackgroundChannelChild::OnChannelClosed() {
 
 #ifdef MOZ_DIAGNOSTIC_ASSERT_ENABLED
   if (mChannelChild) {
+#  ifdef MOZ_FIREBLOOD_GECKO
+    mChannelChild->mBackgroundChildQueueFinalState =
+        fb_http_hbgcc_final_queue_state(mQueuedRunnables.IsEmpty() ? 1u : 0u) ==
+                0
+            ? HttpChannelChild::BCKCHILD_EMPTY
+            : HttpChannelChild::BCKCHILD_NON_EMPTY;
+#  else
     mChannelChild->mBackgroundChildQueueFinalState =
         mQueuedRunnables.IsEmpty() ? HttpChannelChild::BCKCHILD_EMPTY
                                    : HttpChannelChild::BCKCHILD_NON_EMPTY;
+#  endif
   }
 #endif
 
@@ -96,12 +109,23 @@ bool HttpBackgroundChannelChild::CreateBackgroundChannel() {
   MOZ_ASSERT(mChannelChild);
 
   PBackgroundChild* actorChild = BackgroundChild::GetOrCreateForCurrentThread();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_http_hbgcc_has_actor_child(actorChild ? 1u : 0u) == 0)) {
+#else
   if (NS_WARN_IF(!actorChild)) {
+#endif
     return false;
   }
 
   const uint64_t channelId = mChannelChild->ChannelId();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hbgcc_send_ctor_ok(
+          actorChild->SendPHttpBackgroundChannelConstructor(this, channelId)
+              ? 1u
+              : 0u) == 0) {
+#else
   if (!actorChild->SendPHttpBackgroundChannelConstructor(this, channelId)) {
+#endif
     return false;
   }
 
@@ -114,7 +138,12 @@ IPCResult HttpBackgroundChannelChild::RecvOnAfterLastPart(
   LOG(("HttpBackgroundChannelChild::RecvOnAfterLastPart [this=%p]\n", this));
   MOZ_ASSERT(OnSocketThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_http_hbgcc_has_channel_child(mChannelChild ? 1u : 0u) ==
+                 0)) {
+#else
   if (NS_WARN_IF(!mChannelChild)) {
+#endif
     return IPC_OK();
   }
 
@@ -198,6 +227,21 @@ IPCResult HttpBackgroundChannelChild::RecvOnTransportAndData(
              self.get()));
         MOZ_ASSERT(OnSocketThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (NS_WARN_IF(fb_http_hbgcc_oda_should_forward(
+                           self->mChannelChild ? 1u : 0u, 1u) == 0)) {
+          return;
+        }
+
+        // The request may have been cancelled or failed due to the IPC delay.
+        // In this case, we should not forward ODA to HttpChannelChild.
+        nsresult channelStatus;
+        self->mChannelChild->GetStatus(&channelStatus);
+        if (fb_http_hbgcc_oda_should_forward(
+                1u, NS_SUCCEEDED(channelStatus) ? 1u : 0u) == 0) {
+          return;
+        }
+#else
         if (NS_WARN_IF(!self->mChannelChild)) {
           return;
         }
@@ -209,13 +253,19 @@ IPCResult HttpBackgroundChannelChild::RecvOnTransportAndData(
         if (NS_FAILED(channelStatus)) {
           return;
         }
+#endif
 
         self->mChannelChild->ProcessOnTransportAndData(
             aChannelStatus, aTransportStatus, aOffset, data,
             aOnDataAvailableStart);
       };
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hbgcc_should_queue_oda(IsWaitingOnStartRequest() ? 1u : 0u) !=
+      0) {
+#else
   if (IsWaitingOnStartRequest()) {
+#endif
     LOG(("  > pending until OnStartRequest [offset=%" PRIu64 " count=%zu]\n",
          aOffset, aData.Length()));
 
@@ -245,11 +295,21 @@ IPCResult HttpBackgroundChannelChild::RecvOnStopRequest(
   // OnStopRequest.
   nsHttp::SetLastActiveTabLoadOptimizationHit(aLastActiveTabOptHit);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_http_hbgcc_can_dispatch_now(mChannelChild ? 1u : 0u, 0u) ==
+                 0)) {
+    return IPC_OK();
+  }
+
+  if (fb_http_hbgcc_should_queue_stop(IsWaitingOnStartRequest() ? 1u : 0u) !=
+      0) {
+#else
   if (NS_WARN_IF(!mChannelChild)) {
     return IPC_OK();
   }
 
   if (IsWaitingOnStartRequest()) {
+#endif
     LOG(("  > pending until OnStartRequest [status=%" PRIx32 "]\n",
          static_cast<uint32_t>(aChannelStatus)));
 
@@ -374,7 +434,11 @@ void HttpBackgroundChannelChild::ActorDestroy(ActorDestroyReason aWhy) {
   // the actor (and everything it transitively owns) is kept alive forever.
   mQueuedRunnables.Clear();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hbgcc_actor_destroy_notify(mChannelChild ? 1u : 0u) != 0) {
+#else
   if (mChannelChild) {
+#endif
     RefPtr<HttpChannelChild> channelChild = std::move(mChannelChild);
 
     channelChild->OnBackgroundChildDestroyed(this);

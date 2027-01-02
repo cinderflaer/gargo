@@ -900,6 +900,17 @@ nsresult nsHttpConnectionMgr::RemoveIdleConnection(nsHttpConnection* conn) {
 
   LOG(("nsHttpConnectionMgr::RemoveIdleConnection %p conn=%p", this, conn));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t hasCI = conn->ConnectionInfo() ? 1u : 0u;
+  ConnectionEntry* ent =
+      hasCI ? mCT.GetWeak(conn->ConnectionInfo()->HashKey()) : nullptr;
+  const uint32_t hasEnt = ent ? 1u : 0u;
+  const uint32_t removeOk =
+      (hasEnt && NS_SUCCEEDED(ent->RemoveIdleConnection(conn))) ? 1u : 0u;
+  if (fb_http_cmgr2_remove_idle_guard(hasCI, hasEnt, removeOk) == 0) {
+    return NS_ERROR_UNEXPECTED;
+  }
+#else
   if (!conn->ConnectionInfo()) {
     return NS_ERROR_UNEXPECTED;
   }
@@ -909,6 +920,7 @@ nsresult nsHttpConnectionMgr::RemoveIdleConnection(nsHttpConnection* conn) {
   if (!ent || NS_FAILED(ent->RemoveIdleConnection(conn))) {
     return NS_ERROR_UNEXPECTED;
   }
+#endif
 
   return NS_OK;
 }
@@ -937,7 +949,11 @@ HttpConnectionBase* nsHttpConnectionMgr::FindCoalescableConnectionByHashKey(
           ("FindCoalescableConnectionByHashKey() found old conn %p that has "
            "null weak ptr - removing\n",
            listOfWeakConns->ElementAt(j).mConn.get()));
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_http_cmgr2_coalesce_swap_last(j, listLen) != 0) {
+#else
       if (j != listLen - 1) {
+#endif
         listOfWeakConns->Elements()[j] =
             listOfWeakConns->Elements()[listLen - 1];
       }
@@ -947,6 +963,14 @@ HttpConnectionBase* nsHttpConnectionMgr::FindCoalescableConnectionByHashKey(
       continue;  // without adjusting iterator
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_cmgr2_coalesce_skip_proto(
+            aNoHttp3 ? 1u : 0u, potentialMatch->UsingHttp3() ? 1u : 0u,
+            aNoHttp2 ? 1u : 0u, potentialMatch->UsingSpdy() ? 1u : 0u) != 0) {
+      j++;
+      continue;
+    }
+#else
     if (aNoHttp3 && potentialMatch->UsingHttp3()) {
       j++;
       continue;
@@ -955,6 +979,7 @@ HttpConnectionBase* nsHttpConnectionMgr::FindCoalescableConnectionByHashKey(
       j++;
       continue;
     }
+#endif
 
     // Check this is a match and not a hash collision.
     const nsCString& matchKey = listOfWeakConns->ElementAt(j).mKey;
@@ -990,7 +1015,11 @@ HttpConnectionBase* nsHttpConnectionMgr::FindCoalescableConnectionByHashKey(
     ++j;  // bypassed by continue when weakptr fails
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cmgr2_coalesce_list_empty(listLen) != 0) {
+#else
   if (!listLen) {  // shrunk to 0 while iterating
+#endif
     LOG(("FindCoalescableConnectionByHashKey() removing empty list element\n"));
     mCoalescingHash.Remove(key.mHash);
   }
@@ -1005,7 +1034,13 @@ HttpConnectionBase* nsHttpConnectionMgr::FindCoalescableConnection(
   nsHttpConnectionInfo* ci = ent->mConnInfo;
   LOG(("FindCoalescableConnection %s\n", ci->HashKey().get()));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cmgr2_coalesce_webtransport_skip(ci->GetWebTransport() ? 1u
+                                                                     : 0u) !=
+      0) {
+#else
   if (ci->GetWebTransport()) {
+#endif
     LOG(("Don't coalesce a WebTransport conn "));
     return nullptr;
   }
@@ -1028,6 +1063,22 @@ HttpConnectionBase* nsHttpConnectionMgr::FindCoalescableConnection(
     auto usableEntry = [&](HttpConnectionBase* conn) {
       // This is allowed by the spec, but other browsers don't coalesce
       // so agressively, which surprises developers. See bug 1420777.
+#ifdef MOZ_FIREBLOOD_GECKO
+      const uint32_t aggressive =
+          StaticPrefs::network_http_http2_aggressive_coalescing() ? 1u : 0u;
+      if (fb_http_cmgr2_coalesce_usable_addr(aggressive, 0u, 0u) != 0) {
+        return true;
+      }
+
+      NetAddr addr;
+      nsresult rv = conn->GetPeerAddr(&addr);
+      if (NS_FAILED(rv)) {
+        return false;
+      }
+      addr.inet.port = 0;
+      return fb_http_cmgr2_coalesce_usable_addr(
+                 0u, 1u, ent->mAddresses.Contains(addr) ? 1u : 0u) != 0;
+#else
       if (StaticPrefs::network_http_http2_aggressive_coalescing()) {
         return true;
       }
@@ -1043,6 +1094,7 @@ HttpConnectionBase* nsHttpConnectionMgr::FindCoalescableConnection(
       // We don't care about remote port when matching entries.
       addr.inet.port = 0;
       return ent->mAddresses.Contains(addr);
+#endif
     };
 
     if (conn) {
@@ -1081,6 +1133,43 @@ void nsHttpConnectionMgr::UpdateCoalescingForNewConn(
   if (existingConn) {
     // Prefer http3 connection, but allow an HTTP/2 connection if it is used for
     // WebSocket.
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t newH3 = newConn->UsingHttp3() ? 1u : 0u;
+    const uint32_t newSpdy = newConn->UsingSpdy() ? 1u : 0u;
+    const uint32_t exH3 = existingConn->UsingHttp3() ? 1u : 0u;
+    const uint32_t exSpdy = existingConn->UsingSpdy() ? 1u : 0u;
+    uint32_t exTcpNonWs = 0u;
+    uint32_t newTcpNonWs = 0u;
+    if (newH3 && exSpdy) {
+      RefPtr<nsHttpConnection> connTCP = do_QueryObject(existingConn);
+      exTcpNonWs = (connTCP && !connTCP->IsForWebSocket()) ? 1u : 0u;
+    } else if (exH3 && newSpdy) {
+      RefPtr<nsHttpConnection> connTCP = do_QueryObject(newConn);
+      newTcpNonWs = (connTCP && !connTCP->IsForWebSocket()) ? 1u : 0u;
+    }
+    const int32_t action = fb_http_cmgr2_coalesce_new_action(
+        newH3, newSpdy, exH3, exSpdy, exTcpNonWs, newTcpNonWs,
+        aNoHttp3 ? 1u : 0u);
+    if (action == 1) {
+      LOG(
+          ("UpdateCoalescingForNewConn() found existing active H2 conn that "
+           "could have served newConn, but new connection is H3, therefore "
+           "close the H2 conncetion"));
+      existingConn->SetCloseReason(
+          ConnectionCloseReason::CLOSE_EXISTING_CONN_FOR_COALESCING);
+      existingConn->DontReuse();
+    } else if (action == 2) {
+      LOG(
+          ("UpdateCoalescingForNewConn() found existing active conn that could "
+           "have served newConn "
+           "graceful close of newConn=%p to migrate to existingConn %p\n",
+           newConn, existingConn));
+      newConn->SetCloseReason(
+          ConnectionCloseReason::CLOSE_NEW_CONN_FOR_COALESCING);
+      newConn->DontReuse();
+      return;
+    }
+#else
     if (newConn->UsingHttp3() && existingConn->UsingSpdy()) {
       RefPtr<nsHttpConnection> connTCP = do_QueryObject(existingConn);
       if (connTCP && !connTCP->IsForWebSocket()) {
@@ -1116,6 +1205,7 @@ void nsHttpConnectionMgr::UpdateCoalescingForNewConn(
       newConn->DontReuse();
       return;
     }
+#endif
   }
 
   // This connection might go into the mCoalescingHash for new transactions to
@@ -1167,6 +1257,18 @@ void nsHttpConnectionMgr::ReportSpdyConnection(nsHttpConnection* conn,
                                                bool disallowHttp3,
                                                ConnectionEntry* entry) {
   MOZ_ASSERT(OnSocketThread(), "not on socket thread");
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t hasCI = conn->ConnectionInfo() ? 1u : 0u;
+  const uint32_t isRacing = hasCI ? (conn->IsRacing() ? 1u : 0u) : 0u;
+  ConnectionEntry* ent =
+      (hasCI && !isRacing)
+          ? (entry ? entry : mCT.GetWeak(conn->ConnectionInfo()->HashKey()))
+          : nullptr;
+  if (fb_http_cmgr2_report_spdy_skip(hasCI, isRacing, ent ? 1u : 0u,
+                                     usingSpdy ? 1u : 0u) != 0) {
+    return;
+  }
+#else
   if (!conn->ConnectionInfo()) {
     return;
   }
@@ -1179,6 +1281,7 @@ void nsHttpConnectionMgr::ReportSpdyConnection(nsHttpConnection* conn,
   if (!ent || !usingSpdy) {
     return;
   }
+#endif
 
   ent->mUsingSpdy = true;
   mNumSpdyHttp3ActiveConns++;
@@ -1186,7 +1289,12 @@ void nsHttpConnectionMgr::ReportSpdyConnection(nsHttpConnection* conn,
   // adjust timeout timer
   uint32_t ttl = conn->TimeToLive();
   uint64_t timeOfExpire = NowInSeconds() + ttl;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cmgr2_report_spdy_reschedule_timer(
+          mTimer ? 1u : 0u, timeOfExpire, mTimeOfNextWakeUp) != 0) {
+#else
   if (!mTimer || timeOfExpire < mTimeOfNextWakeUp) {
+#endif
     PruneDeadConnectionsAfter(ttl);
   }
 
@@ -1212,7 +1320,13 @@ already_AddRefed<ConnectionEntry>
 nsHttpConnectionMgr::HandOffHttp3OnlyConnection(HttpConnectionBase* aConn,
                                                 ConnectionEntry* aFromEnt) {
   MOZ_ASSERT(OnSocketThread(), "not on socket thread");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cmgr2_handoff_h3_guard(
+          aConn ? 1u : 0u, (aConn && aConn->ConnectionInfo()) ? 1u : 0u,
+          aFromEnt ? 1u : 0u) == 0) {
+#else
   if (!aConn || !aConn->ConnectionInfo() || !aFromEnt) {
+#endif
     return nullptr;
   }
 
@@ -1230,9 +1344,17 @@ nsHttpConnectionMgr::HandOffHttp3OnlyConnection(HttpConnectionBase* aConn,
   bool unused = false;
   RefPtr<ConnectionEntry> originEnt =
       GetOrCreateConnectionEntry(allowedCI, true, false, false, &unused);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t hasOrigin = originEnt ? 1u : 0u;
+  const uint32_t sameEnt = (hasOrigin && originEnt == aFromEnt) ? 1u : 0u;
+  if (fb_http_cmgr2_handoff_origin_ok(hasOrigin, sameEnt, 0u) == 0) {
+    return nullptr;
+  }
+#else
   if (!originEnt || originEnt == aFromEnt) {
     return nullptr;
   }
+#endif
 
   // The origin can already have its own h3 connection, because its Happy
   // Eyeballs race runs an h3 leg too. Handing this one over would only add a
@@ -1241,7 +1363,12 @@ nsHttpConnectionMgr::HandOffHttp3OnlyConnection(HttpConnectionBase* aConn,
   // connections for nothing. Leave it here to be reclaimed instead. A merely
   // in-flight h3 attempt is not a reason to bail: this connection is already
   // established, and that attempt may still fail.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cmgr2_handoff_origin_ok(
+          1u, 0u, originEnt->HasUsableH3Connection() ? 1u : 0u) == 0) {
+#else
   if (originEnt->HasUsableH3Connection()) {
+#endif
     LOG(
         ("nsHttpConnectionMgr::HandOffHttp3OnlyConnection conn %p not handed "
          "off, ent %p already has a usable h3 connection\n",
@@ -1267,6 +1394,16 @@ void nsHttpConnectionMgr::ReportHttp3Connection(HttpConnectionBase* conn,
                                                 ConnectionEntry* entry) {
   LOG(("nsHttpConnectionMgr::ReportHttp3Connection conn=%p", conn));
   MOZ_ASSERT(OnSocketThread(), "not on socket thread");
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t hasCI = conn->ConnectionInfo() ? 1u : 0u;
+  ConnectionEntry* ent =
+      hasCI ? (entry ? entry : mCT.GetWeak(conn->ConnectionInfo()->HashKey()))
+            : nullptr;
+  const uint32_t isRacing = (hasCI && ent) ? (conn->IsRacing() ? 1u : 0u) : 0u;
+  if (fb_http_cmgr2_report_h3_skip(hasCI, ent ? 1u : 0u, isRacing) != 0) {
+    return;
+  }
+#else
   if (!conn->ConnectionInfo()) {
     return;
   }
@@ -1279,6 +1416,7 @@ void nsHttpConnectionMgr::ReportHttp3Connection(HttpConnectionBase* conn,
     // We are not sure if this connection will be used or not. Don't report it.
     return;
   }
+#endif
 
   mNumSpdyHttp3ActiveConns++;
 
