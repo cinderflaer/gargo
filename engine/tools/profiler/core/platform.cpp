@@ -1210,6 +1210,20 @@ class ActivePS {
   static uint32_t AdjustFeatures(uint32_t aFeatures,
                                  uint32_t /*aFilterCount*/) {
     // Filter out any features unavailable in this platform/configuration.
+#ifdef MOZ_FIREBLOOD_GECKO
+    aFeatures = fb_mod_prof_mask_features(aFeatures, AvailableFeatures());
+    aFeatures = fb_mod_prof_adj_io(aFeatures, ProfilerFeature::FileIOAll,
+                                   ProfilerFeature::MainThreadIO,
+                                   ProfilerFeature::FileIO);
+    if (fb_mod_prof_has_feature(aFeatures, ProfilerFeature::Tracing)) {
+      aFeatures = fb_mod_prof_clear_feature(aFeatures, ProfilerFeature::Memory);
+      aFeatures =
+          fb_mod_prof_or_feature(aFeatures, ProfilerFeature::NoStackSampling);
+      aFeatures = fb_mod_prof_adj_tracing(
+          aFeatures, ProfilerFeature::Tracing, ProfilerFeature::Memory,
+          ProfilerFeature::NoStackSampling, ProfilerFeature::JS);
+    }
+#else
     aFeatures &= AvailableFeatures();
 
     // Some features imply others.
@@ -1224,14 +1238,22 @@ class ActivePS {
       aFeatures |= ProfilerFeature::NoStackSampling;
       aFeatures |= ProfilerFeature::JS;
     }
+#endif
 
     return aFeatures;
   }
 
   bool ShouldInterposeIOs() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_mod_prof_should_interpose(
+               ProfilerFeature::HasMainThreadIO(mFeatures) ? 1 : 0,
+               ProfilerFeature::HasFileIO(mFeatures) ? 1 : 0,
+               ProfilerFeature::HasFileIOAll(mFeatures) ? 1 : 0) != 0;
+#else
     return ProfilerFeature::HasMainThreadIO(mFeatures) ||
            ProfilerFeature::HasFileIO(mFeatures) ||
            ProfilerFeature::HasFileIOAll(mFeatures);
+#endif
   }
 
   ActivePS(

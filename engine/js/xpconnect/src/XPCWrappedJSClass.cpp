@@ -195,7 +195,14 @@ JSObject* nsXPCWrappedJS::CallQueryInterfaceOnJSObject(JSContext* cx,
         else
           rv = (nsresult)(jsexception.toInt32());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_wjsc_is_no_iface(static_cast<uint32_t>(rv),
+                                    static_cast<uint32_t>(NS_NOINTERFACE))) {
+          JS_ClearPendingException(cx);
+        }
+#else
         if (rv == NS_NOINTERFACE) JS_ClearPendingException(cx);
+#endif
       }
     }
   } else if (!success) {
@@ -610,14 +617,28 @@ nsresult nsXPCWrappedJS::CheckForException(XPCCallContext& ccx,
       }
 
       // More special case, see bug 877760.
+#ifdef MOZ_FIREBLOOD_GECKO
+      reportable = fb_mod_wjsc_clear_reportable(
+                       fb_mod_wjsc_no_fn_named(
+                           static_cast<uint32_t>(e_result),
+                           static_cast<uint32_t>(
+                               NS_ERROR_XPC_JSOBJECT_HAS_NO_FUNCTION_NAMED)),
+                       reportable ? 1 : 0) != 0;
+#else
       if (e_result == NS_ERROR_XPC_JSOBJECT_HAS_NO_FUNCTION_NAMED) {
         reportable = false;
       }
+#endif
     }
 
     // Try to use the error reporter set on the context to handle this
     // error if it came from a JS exception.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wjsc_should_report_exn(reportable ? 1 : 0,
+                                      is_js_exception ? 1 : 0)) {
+#else
     if (reportable && is_js_exception) {
+#endif
       // Note that we cleared the exception above, so we need to set it again,
       // just so that we can tell the JS engine to pass it back to us via the
       // error reporting callback. This is all very dumb.

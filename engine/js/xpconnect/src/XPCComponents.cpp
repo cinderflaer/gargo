@@ -2463,10 +2463,22 @@ nsXPCComponents_Utils::GetModuleImportStack(const nsACString& aLocation,
   nsresult rv =
       mozJSModuleLoader::Get()->GetModuleImportStack(aLocation, aRetval);
   // Fallback the query to the DevTools loader if not found in the shared loader
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcc_should_fallback_dt(
+          static_cast<uint32_t>(rv), static_cast<uint32_t>(NS_ERROR_FAILURE),
+          mozJSModuleLoader::GetDevToolsLoader() ? 1 : 0)) {
+    nsresult dtRv = mozJSModuleLoader::GetDevToolsLoader()->GetModuleImportStack(
+        aLocation, aRetval);
+    return static_cast<nsresult>(fb_mod_xpcc_select_rv(
+        fb_mod_xpcc_is_fail_rv(NS_FAILED(dtRv) ? 1 : 0) == 0 ? 1 : 0,
+        static_cast<uint32_t>(dtRv), static_cast<uint32_t>(rv)));
+  }
+#else
   if (rv == NS_ERROR_FAILURE && mozJSModuleLoader::GetDevToolsLoader()) {
     return mozJSModuleLoader::GetDevToolsLoader()->GetModuleImportStack(
         aLocation, aRetval);
   }
+#endif
   return rv;
 }
 
@@ -2476,7 +2488,13 @@ nsXPCComponents_Utils::GetModuleImportStack(const nsACString& aLocation,
 
 nsXPCComponents::nsXPCComponents(XPCWrappedNativeScope* aScope)
     : mScope(aScope) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_xpcc_has_scope(
+                 static_cast<uint64_t>(reinterpret_cast<uintptr_t>(aScope))),
+             "aScope must not be null");
+#else
   MOZ_ASSERT(aScope, "aScope must not be null");
+#endif
 }
 
 nsXPCComponents::~nsXPCComponents() = default;

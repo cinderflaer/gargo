@@ -13828,6 +13828,47 @@ int32_t fb_mod_pbe_is_empty(uint64_t len);
 int32_t fb_mod_pbe_is_done(int32_t done);
 int32_t fb_mod_timer_is_slack_or_low(int32_t is_slack, int32_t is_low);
 int32_t fb_mod_thread_qos_enabled(int32_t enabled);
+/* Wave 78: 8 mega core xul files, zero moz.build edits (+40 exports -> 615 total!) */
+uint32_t fb_mod_prof_adj_io(uint32_t features, uint32_t all_bit, uint32_t mt_bit, uint32_t file_bit);
+uint32_t fb_mod_prof_adj_tracing(uint32_t features, uint32_t trace_bit, uint32_t mem_bit, uint32_t noss_bit, uint32_t js_bit);
+int32_t fb_mod_prof_should_interpose(int32_t mt, int32_t file_io, int32_t file_all);
+int32_t fb_mod_prof_has_feature(uint32_t features, uint32_t bit);
+uint32_t fb_mod_prof_clear_feature(uint32_t features, uint32_t bit);
+uint32_t fb_mod_prof_or_feature(uint32_t features, uint32_t bit);
+uint32_t fb_mod_prof_mask_features(uint32_t features, uint32_t avail);
+int32_t fb_mod_conn_is_ready(int32_t ready);
+int32_t fb_mod_conn_limit_neg(int32_t limit);
+int32_t fb_mod_conn_mask_base_rc(int32_t srv);
+int32_t fb_mod_conn_empty_ok(int32_t rc, int32_t ok_rc, int32_t stmt_null);
+int32_t fb_mod_conn_no_shrink(int32_t chunk, int32_t free_pages);
+int32_t fb_mod_conn_has_step_row(int32_t ok, int32_t has_res);
+int32_t fb_mod_conn_exec_rv(int32_t ready, int32_t misuse_rc);
+int32_t fb_mod_pref_type_eq(uint32_t a, uint32_t b);
+int32_t fb_mod_pref_want_default(int32_t is_def_kind, int32_t is_locked, int32_t has_user);
+int32_t fb_mod_pref_has_default(int32_t has_def);
+int32_t fb_mod_pref_pick_kind(int32_t want_def, int32_t def_kind, int32_t user_kind);
+int32_t fb_mod_pref_is_pref_ptr(int32_t is_ptr);
+int32_t fb_mod_tc_max1(int32_t n);
+int32_t fb_mod_tc_clamp_threads(int32_t n, int32_t lo, int32_t hi);
+int32_t fb_mod_tc_prio_eq(uint32_t a, uint32_t b);
+int32_t fb_mod_tc_big_med_minus1(int32_t big, int32_t med);
+int32_t fb_mod_wnops_should_throw(int32_t failed, uint32_t rv, uint32_t no_iface);
+int32_t fb_mod_wnops_is_dom_global(uint32_t flags, uint32_t bit);
+int32_t fb_mod_wnops_is_helper(int32_t htype, int32_t helper_val);
+uint32_t fb_mod_wnops_mask_no_enum(uint32_t flags, uint32_t enum_bit);
+int32_t fb_mod_wnops_has_wrapper(uint64_t ptr);
+int32_t fb_mod_wjsc_is_no_iface(uint32_t rv, uint32_t no_iface);
+int32_t fb_mod_wjsc_no_fn_named(uint32_t rv, uint32_t target);
+int32_t fb_mod_wjsc_should_report_exn(int32_t reportable, int32_t is_js_exn);
+int32_t fb_mod_wjsc_clear_reportable(int32_t is_match, int32_t cur);
+int32_t fb_mod_xpcc_should_fallback_dt(uint32_t rv, uint32_t fail_rv, int32_t has_dt);
+int32_t fb_mod_xpcc_has_scope(uint64_t ptr);
+int32_t fb_mod_xpcc_is_fail_rv(int32_t failed);
+uint32_t fb_mod_xpcc_select_rv(int32_t ok, uint32_t ok_rv, uint32_t fail_rv);
+int32_t fb_mod_plalin_retry_eintr(int32_t rv, int32_t err, int32_t eintr);
+uint64_t fb_mod_plalin_usec_to_nsec(uint64_t us);
+int32_t fb_mod_plalin_is_sub_sec(uint64_t us);
+int32_t fb_mod_plalin_is_zero(int32_t rv);
 
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 

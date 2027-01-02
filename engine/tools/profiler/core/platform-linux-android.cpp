@@ -575,7 +575,11 @@ SamplerThread::~SamplerThread() {
 }
 
 void SamplerThread::SleepMicro(uint32_t aMicroseconds) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_mod_plalin_is_sub_sec(static_cast<uint64_t>(aMicroseconds))) {
+#else
   if (aMicroseconds >= 1000000) {
+#endif
     // Use usleep for larger intervals, because the nanosleep
     // code below only supports intervals < 1 second.
     MOZ_ALWAYS_TRUE(!::usleep(aMicroseconds));
@@ -584,6 +588,20 @@ void SamplerThread::SleepMicro(uint32_t aMicroseconds) {
 
   struct timespec ts;
   ts.tv_sec = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  ts.tv_nsec = static_cast<long>(
+      fb_mod_plalin_usec_to_nsec(static_cast<uint64_t>(aMicroseconds)));
+
+  int rv = ::nanosleep(&ts, &ts);
+
+  while (fb_mod_plalin_retry_eintr(rv, errno, EINTR)) {
+    // Keep waiting in case of interrupt.
+    // nanosleep puts the remaining time back into ts.
+    rv = ::nanosleep(&ts, &ts);
+  }
+
+  MOZ_ASSERT(fb_mod_plalin_is_zero(rv), "nanosleep call failed");
+#else
   ts.tv_nsec = aMicroseconds * 1000UL;
 
   int rv = ::nanosleep(&ts, &ts);
@@ -595,6 +613,7 @@ void SamplerThread::SleepMicro(uint32_t aMicroseconds) {
   }
 
   MOZ_ASSERT(!rv, "nanosleep call failed");
+#endif
 }
 
 void SamplerThread::Stop(PSLockRef aLock) {

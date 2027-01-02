@@ -74,15 +74,29 @@ int32_t TaskController::GetPoolThreadCount() {
 #if defined(XP_MACOSX) && defined(__aarch64__)
   if (const auto& cpuInfo = hal::GetHeterogeneousCpuInfo()) {
     // -1 because of the main thread.
+#  ifdef MOZ_FIREBLOOD_GECKO
+    numCores = fb_mod_tc_big_med_minus1(cpuInfo->mBigCpus.Count(),
+                                        cpuInfo->mMediumCpus.Count());
+#  else
     numCores = cpuInfo->mBigCpus.Count() + cpuInfo->mMediumCpus.Count() - 1;
+#  endif
   } else
 #endif
   {
+#ifdef MOZ_FIREBLOOD_GECKO
+    numCores = fb_mod_tc_max1(PR_GetNumberOfProcessors());
+#else
     numCores = std::max<int32_t>(1, PR_GetNumberOfProcessors());
+#endif
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_mod_tc_clamp_threads(numCores, kMinimumPoolThreadCount,
+                                 kMaximumPoolThreadCount);
+#else
   return std::clamp<int32_t>(numCores, kMinimumPoolThreadCount,
                              kMaximumPoolThreadCount);
+#endif
 }
 
 #if defined(MOZ_COLLECTING_RUNNABLE_TELEMETRY)
@@ -141,10 +155,18 @@ struct TaskMarker : BaseMarkerType<TaskMarker> {
     aWriter.StringProperty("name", aName);
     aWriter.IntProperty("priority", aPriority);
 
-#  define EVENT_PRIORITY(NAME, VALUE)                \
-    if (aPriority == (VALUE)) {                      \
-      aWriter.StringProperty("priorityName", #NAME); \
-    } else
+#  ifdef MOZ_FIREBLOOD_GECKO
+#    define EVENT_PRIORITY(NAME, VALUE)                               \
+      if (fb_mod_tc_prio_eq(static_cast<uint32_t>(aPriority),         \
+                            static_cast<uint32_t>(VALUE))) {          \
+        aWriter.StringProperty("priorityName", #NAME);                \
+      } else
+#  else
+#    define EVENT_PRIORITY(NAME, VALUE)              \
+      if (aPriority == (VALUE)) {                    \
+        aWriter.StringProperty("priorityName", #NAME); \
+      } else
+#  endif
     EVENT_QUEUE_PRIORITY_LIST(EVENT_PRIORITY)
 #  undef EVENT_PRIORITY
     {
@@ -204,10 +226,18 @@ struct IncompleteTaskMarker : BaseMarkerType<IncompleteTaskMarker> {
     aWriter.StringProperty("name", aName);
     aWriter.IntProperty("priority", aPriority);
 
-#  define EVENT_PRIORITY(NAME, VALUE)                \
-    if (aPriority == (VALUE)) {                      \
-      aWriter.StringProperty("priorityName", #NAME); \
-    } else
+#  ifdef MOZ_FIREBLOOD_GECKO
+#    define EVENT_PRIORITY(NAME, VALUE)                               \
+      if (fb_mod_tc_prio_eq(static_cast<uint32_t>(aPriority),         \
+                            static_cast<uint32_t>(VALUE))) {          \
+        aWriter.StringProperty("priorityName", #NAME);                \
+      } else
+#  else
+#    define EVENT_PRIORITY(NAME, VALUE)              \
+      if (aPriority == (VALUE)) {                    \
+        aWriter.StringProperty("priorityName", #NAME); \
+      } else
+#  endif
     EVENT_QUEUE_PRIORITY_LIST(EVENT_PRIORITY)
 #  undef EVENT_PRIORITY
     {

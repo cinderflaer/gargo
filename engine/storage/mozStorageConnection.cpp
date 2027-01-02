@@ -2034,6 +2034,12 @@ int Connection::prepareStatement(sqlite3* aNativeConnection,
 
   (void)::sqlite3_extended_result_codes(aNativeConnection, 0);
   // Drop off the extended result bits of the result code.
+#ifdef MOZ_FIREBLOOD_GECKO
+  int rc = fb_mod_conn_mask_base_rc(srv);
+  if (fb_mod_conn_empty_ok(rc, SQLITE_OK, *_stmt == nullptr ? 1 : 0)) {
+    return SQLITE_MISUSE;
+  }
+#else
   int rc = srv & 0xFF;
   // sqlite will return OK on a comment only string and set _stmt to nullptr.
   // The callers of this function are used to only checking the return value,
@@ -2041,12 +2047,19 @@ int Connection::prepareStatement(sqlite3* aNativeConnection,
   if (rc == SQLITE_OK && *_stmt == nullptr) {
     return SQLITE_MISUSE;
   }
+#endif
 
   return rc;
 }
 
 int Connection::executeSql(sqlite3* aNativeConnection, const char* aSqlString) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int err = fb_mod_conn_exec_rv(isConnectionReadyOnThisThread() ? 1 : 0,
+                                SQLITE_MISUSE);
+  if (err != 0) return err;
+#else
   if (!isConnectionReadyOnThisThread()) return SQLITE_MISUSE;
+#endif
 
   AUTO_PROFILER_LABEL_DYNAMIC_CSTR("Connection::executeSql", OTHER, aSqlString);
 
@@ -2893,6 +2906,15 @@ Connection::SetDefaultTransactionType(int32_t aType) {
 
 NS_IMETHODIMP
 Connection::GetVariableLimit(int32_t* _limit) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_mod_conn_is_ready(connectionReady() ? 1 : 0)) {
+    return NS_ERROR_NOT_INITIALIZED;
+  }
+  int limit = ::sqlite3_limit(mDBConn, SQLITE_LIMIT_VARIABLE_NUMBER, -1);
+  if (fb_mod_conn_limit_neg(limit)) {
+    return NS_ERROR_UNEXPECTED;
+  }
+#else
   if (!connectionReady()) {
     return NS_ERROR_NOT_INITIALIZED;
   }
@@ -2900,12 +2922,22 @@ Connection::GetVariableLimit(int32_t* _limit) {
   if (limit < 0) {
     return NS_ERROR_UNEXPECTED;
   }
+#endif
   *_limit = limit;
   return NS_OK;
 }
 
 NS_IMETHODIMP
 Connection::SetVariableLimit(int32_t limit) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_mod_conn_is_ready(connectionReady() ? 1 : 0)) {
+    return NS_ERROR_NOT_INITIALIZED;
+  }
+  int oldLimit = ::sqlite3_limit(mDBConn, SQLITE_LIMIT_VARIABLE_NUMBER, limit);
+  if (fb_mod_conn_limit_neg(oldLimit)) {
+    return NS_ERROR_UNEXPECTED;
+  }
+#else
   if (!connectionReady()) {
     return NS_ERROR_NOT_INITIALIZED;
   }
@@ -2913,6 +2945,7 @@ Connection::SetVariableLimit(int32_t limit) {
   if (oldLimit < 0) {
     return NS_ERROR_UNEXPECTED;
   }
+#endif
   return NS_OK;
 }
 
@@ -3228,7 +3261,11 @@ int32_t Connection::RemovablePagesInFreeList(const nsACString& aSchemaName) {
     }
   }
   // If there's no chunk size set, any page is good to be removed.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_conn_no_shrink(mGrowthChunkSize, freeListPagesCount)) {
+#else
   if (mGrowthChunkSize == 0 || freeListPagesCount == 0) {
+#endif
     return freeListPagesCount;
   }
   int32_t pageSize;
@@ -3240,7 +3277,14 @@ int32_t Connection::RemovablePagesInFreeList(const nsACString& aSchemaName) {
     DebugOnly<nsresult> rv = CreateStatement(query, getter_AddRefs(stmt));
     MOZ_ASSERT(NS_SUCCEEDED(rv));
     bool hasResult = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (stmt &&
+        fb_mod_conn_has_step_row(
+            NS_SUCCEEDED(stmt->ExecuteStep(&hasResult)) ? 1 : 0,
+            hasResult ? 1 : 0)) {
+#else
     if (stmt && NS_SUCCEEDED(stmt->ExecuteStep(&hasResult)) && hasResult) {
+#endif
       pageSize = stmt->AsInt32(0);
     } else {
       MOZ_ASSERT(false, "Couldn't get page_size");

@@ -1402,7 +1402,11 @@ class MOZ_STACK_CLASS PrefWrapper : public PrefWrapperBase {
             "Should not access the preference '%s' in the Content Processes",
             Name());
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (!fb_mod_pref_is_pref_ptr(this->is<Pref*>() ? 1 : 0)) {
+#else
     } else if (!this->is<Pref*>()) {
+#endif
       // While we could use Name() above, and avoid the Variant checks, it
       // would less efficient than needed and we can instead do a debug-only
       // assert here to limit the inefficientcy
@@ -1410,6 +1414,22 @@ class MOZ_STACK_CLASS PrefWrapper : public PrefWrapperBase {
                  "We should never have a sanitized SharedPrefMap::Pref.");
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_mod_pref_type_eq(static_cast<uint32_t>(Type()),
+                             static_cast<uint32_t>(aType))) {
+      return Err(NS_ERROR_UNEXPECTED);
+    }
+
+    int32_t wantDef = fb_mod_pref_want_default(
+        aKind == PrefValueKind::Default ? 1 : 0, IsLocked() ? 1 : 0,
+        HasUserValue() ? 1 : 0);
+    if (wantDef && !fb_mod_pref_has_default(HasDefaultValue() ? 1 : 0)) {
+      return Err(NS_ERROR_UNEXPECTED);
+    }
+    return static_cast<PrefValueKind>(fb_mod_pref_pick_kind(
+        wantDef, static_cast<int32_t>(PrefValueKind::Default),
+        static_cast<int32_t>(PrefValueKind::User)));
+#else
     if (Type() != aType) {
       return Err(NS_ERROR_UNEXPECTED);
     }
@@ -1421,6 +1441,7 @@ class MOZ_STACK_CLASS PrefWrapper : public PrefWrapperBase {
       return PrefValueKind::Default;
     }
     return PrefValueKind::User;
+#endif
   }
 
   nsresult GetValue(PrefValueKind aKind, bool* aResult) const {

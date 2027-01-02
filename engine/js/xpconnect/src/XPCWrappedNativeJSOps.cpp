@@ -384,11 +384,22 @@ static bool DefinePropertyIfFound(
         if (resolved) {
           *resolved = true;
         }
+#ifdef MOZ_FIREBLOOD_GECKO
+        return JS_DefinePropertyById(
+            ccx, obj, id, jso,
+            fb_mod_wnops_mask_no_enum(propFlags, JSPROP_ENUMERATE));
+      } else if (fb_mod_wnops_should_throw(
+                     NS_FAILED(rv) ? 1 : 0, static_cast<uint32_t>(rv),
+                     static_cast<uint32_t>(NS_ERROR_NO_INTERFACE))) {
+        return Throw(rv, ccx);
+      }
+#else
         return JS_DefinePropertyById(ccx, obj, id, jso,
                                      propFlags & ~JSPROP_ENUMERATE);
       } else if (NS_FAILED(rv) && rv != NS_ERROR_NO_INTERFACE) {
         return Throw(rv, ccx);
       }
+#endif
     }
 
     // This *might* be a double wrapped JSObject
@@ -576,6 +587,21 @@ enum WNHelperType { WN_NOHELPER, WN_HELPER };
 static void WrappedNativeFinalize(JS::GCContext* gcx, JSObject* obj,
                                   WNHelperType helperType) {
   const JSClass* clazz = JS::GetClass(obj);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wnops_is_dom_global(clazz->flags, JSCLASS_DOM_GLOBAL)) {
+    mozilla::dom::DestroyProtoAndIfaceCache(obj);
+  }
+  XPCWrappedNative* wrapper = JS::GetObjectISupports<XPCWrappedNative>(obj);
+  if (!fb_mod_wnops_has_wrapper(
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(wrapper)))) {
+    return;
+  }
+
+  if (fb_mod_wnops_is_helper(static_cast<int32_t>(helperType),
+                             static_cast<int32_t>(WN_HELPER))) {
+    wrapper->GetScriptable()->Finalize(wrapper, gcx, obj);
+  }
+#else
   if (clazz->flags & JSCLASS_DOM_GLOBAL) {
     mozilla::dom::DestroyProtoAndIfaceCache(obj);
   }
@@ -587,6 +613,7 @@ static void WrappedNativeFinalize(JS::GCContext* gcx, JSObject* obj,
   if (helperType == WN_HELPER) {
     wrapper->GetScriptable()->Finalize(wrapper, gcx, obj);
   }
+#endif
   wrapper->FlatJSObjectFinalized();
 }
 
