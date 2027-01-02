@@ -10008,6 +10008,34 @@ int32_t fb_http_is_valid_attr_local_name_u16(
     const uint16_t *src_ptr,
     uint64_t len_u16);
 
+/* ---------- Wave 22: DOM/HTML/MIME Zero-Alloc Validators ---------- */
+
+int32_t fb_http_is_valid_namespace_prefix_u16(
+    const uint16_t *src_ptr,
+    uint64_t len_u16);
+
+int32_t fb_http_is_valid_doctype_name_u16(
+    const uint16_t *src_ptr,
+    uint64_t len_u16);
+
+int32_t fb_http_parse_qualified_name_relaxed_u16(
+    const uint16_t *src_ptr,
+    uint64_t len_u16,
+    int32_t is_attr,
+    uint64_t *out_colon);
+
+int32_t fb_http_is_valid_sandbox_flag_u16(
+    const uint16_t *src_ptr,
+    uint64_t len_u16);
+
+int32_t fb_http_is_js_mime_type_u16(
+    const uint16_t *src_ptr,
+    uint64_t len_u16);
+
+int32_t fb_http_is_special_window_name_u16(
+    const uint16_t *src_ptr,
+    uint64_t len_u16);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

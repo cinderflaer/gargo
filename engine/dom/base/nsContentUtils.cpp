@@ -2370,6 +2370,16 @@ uint32_t nsContentUtils::ParseSandboxAttributeToFlags(
  * @return        true if the flag is a sandbox flag.
  */
 bool nsContentUtils::IsValidSandboxFlag(const nsAString& aFlag) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_http_is_valid_sandbox_flag_u16(
+        reinterpret_cast<const uint16_t*>(aFlag.BeginReading()),
+        static_cast<uint64_t>(aFlag.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
 #define SANDBOX_KEYWORD(string, atom, flags)                                  \
   if (EqualsIgnoreASCIICase(nsDependentAtomString(nsGkAtoms::atom), aFlag)) { \
     return true;                                                              \
@@ -5349,6 +5359,16 @@ bool nsContentUtils::IsValidAttributeLocalName(const nsAString& aName) {
 // static
 // https://dom.spec.whatwg.org/#valid-namespace-prefix
 bool nsContentUtils::IsValidNamespacePrefix(const nsAString& aPrefix) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_http_is_valid_namespace_prefix_u16(
+        reinterpret_cast<const uint16_t*>(aPrefix.BeginReading()),
+        static_cast<uint64_t>(aPrefix.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   // Empty prefix is valid (means no prefix).
   if (aPrefix.IsEmpty()) {
     return true;
@@ -5366,6 +5386,16 @@ bool nsContentUtils::IsValidNamespacePrefix(const nsAString& aPrefix) {
 // static
 // https://dom.spec.whatwg.org/#valid-doctype-name
 bool nsContentUtils::IsValidDoctypeName(const nsAString& aName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_http_is_valid_doctype_name_u16(
+        reinterpret_cast<const uint16_t*>(aName.BeginReading()),
+        static_cast<uint64_t>(aName.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   // Empty doctype name is valid per spec (it just can't contain bad chars).
   for (const char16_t* ptr = aName.BeginReading(); ptr < aName.EndReading();
        ptr++) {
@@ -5391,6 +5421,31 @@ nsresult nsContentUtils::ParseQualifiedNameRelaxed(
   if (aLocalNameEnd) {
     *aLocalNameEnd = nullptr;
   }
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint64_t fbColon = UINT64_MAX;
+    const uint64_t qlen = static_cast<uint64_t>(aQualifiedName.Length());
+    const int32_t fbRc = fb_http_parse_qualified_name_relaxed_u16(
+        reinterpret_cast<const uint16_t*>(aQualifiedName.BeginReading()), qlen,
+        aNodeType == nsINode::ATTRIBUTE_NODE ? 1 : 0, &fbColon);
+    if (fbRc == 0) {
+      return NS_ERROR_DOM_INVALID_CHARACTER_ERR;
+    }
+    if (fbRc == 1) {
+      if (fbColon != UINT64_MAX && fbColon < qlen) {
+        const char16_t* qbegin = aQualifiedName.BeginReading();
+        if (aColon) {
+          *aColon = qbegin + fbColon;
+        }
+        if (aLocalNameEnd) {
+          *aLocalNameEnd = qbegin + qlen;
+        }
+      }
+      return NS_OK;
+    }
+  }
+#endif
 
   if (aQualifiedName.IsEmpty()) {
     return NS_ERROR_DOM_INVALID_CHARACTER_ERR;
@@ -10222,6 +10277,16 @@ static constexpr std::string_view kJavascriptMIMETypes[] = {
     "text/x-javascript"};
 
 bool nsContentUtils::IsJavascriptMIMEType(const nsAString& aMIMEType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_http_is_js_mime_type_u16(
+        reinterpret_cast<const uint16_t*>(aMIMEType.BeginReading()),
+        static_cast<uint64_t>(aMIMEType.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   for (std::string_view type : kJavascriptMIMETypes) {
     if (aMIMEType.LowerCaseEqualsASCII(type.data(), type.length())) {
       return true;
@@ -14000,6 +14065,16 @@ NS_IMPL_ISUPPORTS(nsContentUtils::UserInteractionObserver, nsIObserver)
 
 /* static */
 bool nsContentUtils::IsSpecialName(const nsAString& aName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_http_is_special_window_name_u16(
+        reinterpret_cast<const uint16_t*>(aName.BeginReading()),
+        static_cast<uint64_t>(aName.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   return aName.LowerCaseEqualsLiteral("_blank") ||
          aName.LowerCaseEqualsLiteral("_top") ||
          aName.LowerCaseEqualsLiteral("_parent") ||
