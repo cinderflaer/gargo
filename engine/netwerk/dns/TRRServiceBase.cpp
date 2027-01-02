@@ -19,6 +19,9 @@
 #include "nsNetUtil.h"
 // Put DNSLogging.h at the end to avoid LOG being overwritten by other headers.
 #include "DNSLogging.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #if defined(XP_WIN)
 #  include <shlobj.h>  // for SHGetSpecialFolderPathA
@@ -118,12 +121,17 @@ nsIDNSService::ResolverMode ModeFromPrefs(
   // 5 - explicit off
 
   auto processPrefValue = [](uint32_t value) -> nsIDNSService::ResolverMode {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return static_cast<nsIDNSService::ResolverMode>(
+        fb_net_trr_clamp_mode(value));
+#else
     if (value == nsIDNSService::MODE_RESERVED1 ||
         value == nsIDNSService::MODE_RESERVED4 ||
         value > nsIDNSService::MODE_TRROFF) {
       return nsIDNSService::MODE_TRROFF;
     }
     return static_cast<nsIDNSService::ResolverMode>(value);
+#endif
   };
 
   uint32_t tmp;

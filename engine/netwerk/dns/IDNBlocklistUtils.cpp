@@ -5,6 +5,9 @@
 #include "IDNBlocklistUtils.h"
 
 #include "nsStringFwd.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -22,6 +25,27 @@ void RemoveCharFromBlocklist(char16_t aChar,
 
   auto& pair = aBlocklist[pos];
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t kind = fb_net_idn_blocklist_split_kind(
+      static_cast<uint16_t>(aChar), static_cast<uint16_t>(pair.first),
+      static_cast<uint16_t>(pair.second));
+  if (kind == 0) {
+    aBlocklist.RemoveElementAt(pos);
+    return;
+  }
+  if (kind == 1) {
+    pair.first = pair.first + 1;
+    return;
+  }
+  if (kind == 2) {
+    pair.second = pair.second - 1;
+    return;
+  }
+  char16_t lastElement = pair.second;
+  pair.second = aChar - 1;
+  aBlocklist.InsertElementAt(pos + 1,
+                             std::make_pair(char16_t(aChar + 1), lastElement));
+#else
   // If the matched range has a length of one, we can just remove it
   if (pair.second == pair.first) {
     aBlocklist.RemoveElementAt(pos);
@@ -48,6 +72,7 @@ void RemoveCharFromBlocklist(char16_t aChar,
   pair.second = aChar - 1;
   aBlocklist.InsertElementAt(pos + 1,
                              std::make_pair(char16_t(aChar + 1), lastElement));
+#endif
 }
 
 void InitializeBlocklist(nsTArray<BlocklistRange>& aBlocklist) {

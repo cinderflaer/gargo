@@ -9,16 +9,33 @@
 // Put DNSLogging.h at the end to avoid LOG being overwritten by other headers.
 #include "DNSLogging.h"
 #include "nsIInputStream.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
 
 static uint16_t get16bit(const unsigned char* aData, unsigned int index) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint16_t fbVal = 0;
+  if (fb_net_dns_get_be16(aData, static_cast<uint64_t>(index) + 2u, index,
+                          &fbVal) == 1) {
+    return fbVal;
+  }
+#endif
   return (static_cast<uint16_t>(aData[index]) << 8) |
          static_cast<uint16_t>(aData[index + 1]);
 }
 
 static uint32_t get32bit(const unsigned char* aData, unsigned int index) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t fbVal = 0;
+  if (fb_net_dns_get_be32(aData, static_cast<uint64_t>(index) + 4u, index,
+                          &fbVal) == 1) {
+    return fbVal;
+  }
+#endif
   return (static_cast<uint32_t>(aData[index]) << 24) |
          (static_cast<uint32_t>(aData[index + 1]) << 16) |
          (static_cast<uint32_t>(aData[index + 2]) << 8) |
@@ -29,6 +46,9 @@ static uint32_t get32bit(const unsigned char* aData, unsigned int index) {
 // This is a list of errors for which we should not fallback to Do53.
 // These are normally explicit filtering performed by the recursive resolver.
 bool hardFail(uint16_t code) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_dns_ede_hard_fail(code) == 1;
+#else
   const uint16_t noFallbackErrors[] = {
       4,   // Forged answer (malware filtering)
       17,  // Filtered
@@ -40,6 +60,7 @@ bool hardFail(uint16_t code) {
     }
   }
   return false;
+#endif
 }
 
 nsresult DNSPacket::FillBuffer(

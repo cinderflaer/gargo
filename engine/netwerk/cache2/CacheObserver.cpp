@@ -23,6 +23,9 @@
 #include "nsIUserIdleService.h"
 #include "nsServiceManagerUtils.h"
 #include "prsystem.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -89,10 +92,15 @@ void CacheObserver::AttachToPreferences() {
       "browser.cache.disk.parent_directory", NS_GET_IID(nsIFile),
       getter_AddRefs(mCacheParentDirectoryOverride));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  sHalfLifeHours = fb_cache_half_life_clamp(mozilla::Preferences::GetFloat(
+      "browser.cache.frecency_half_life_hours", kDefaultHalfLifeHours));
+#else
   sHalfLifeHours = std::max(
       0.01F, std::min(1440.0F, mozilla::Preferences::GetFloat(
                                    "browser.cache.frecency_half_life_hours",
                                    kDefaultHalfLifeHours)));
+#endif
 }
 
 // static

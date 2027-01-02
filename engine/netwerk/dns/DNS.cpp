@@ -210,7 +210,11 @@ void NetAddr::ToAddrPortString(nsACString& aOutput) const {
 }
 
 static bool isLoopbackIPv4(uint32_t networkEndianIP) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_dns_is_ipv4_loopback(ntohl(networkEndianIP)) == 1;
+#else
   return (ntohl(networkEndianIP) >> 24) == 127;
+#endif
 }
 
 bool NetAddr::IsLoopbackAddr() const {
@@ -235,13 +239,22 @@ bool NetAddr::IsLoopbackAddr() const {
 bool NetAddr::IsBenchMarkingAddress() const {
   // check for 198.18.0.0/15
   if (this->raw.family == AF_INET) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_net_dns_is_ipv4_benchmark(ntohl(this->inet.ip)) == 1;
+#else
     uint32_t addr = ntohl(this->inet.ip) >> 17;
     return addr == (0xC612 >> 1);
+#endif
   }
 
   if (this->raw.family == AF_INET6 && IPv6ADDR_IS_V4MAPPED(&this->inet6.ip)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_net_dns_is_ipv4_benchmark(
+               ntohl(IPv6ADDR_V4MAPPED_TO_IPADDR(&this->inet6.ip))) == 1;
+#else
     uint32_t addr = ntohl(IPv6ADDR_V4MAPPED_TO_IPADDR(&this->inet6.ip)) >> 17;
     return addr == (0xC612 >> 1);
+#endif
   }
 
   return false;
@@ -366,12 +379,16 @@ bool NetAddr::IsIPAddrV4Mapped() const {
 }
 
 static bool isLocalIPv4(uint32_t networkEndianIP) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_dns_is_ipv4_local(ntohl(networkEndianIP)) == 1;
+#else
   uint32_t addr32 = ntohl(networkEndianIP);
   return addr32 >> 24 == 0x00 ||    // 0/8 prefix (RFC 1122).
          addr32 >> 24 == 0x0A ||    // 10/8 prefix (RFC 1918).
          addr32 >> 20 == 0x0AC1 ||  // 172.16/12 prefix (RFC 1918).
          addr32 >> 16 == 0xC0A8 ||  // 192.168/16 prefix (RFC 1918).
          addr32 >> 16 == 0xA9FE;    // 169.254/16 prefix (Link Local).
+#endif
 }
 
 bool NetAddr::IsIPAddrLocal() const {
@@ -390,10 +407,16 @@ bool NetAddr::IsIPAddrLocal() const {
   // or mapped IPv4 addresses
   if (addr->raw.family == AF_INET6) {
     uint16_t addr16 = ntohs(addr->inet6.ip.u16[0]);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_dns_is_ipv6_local_prefix(addr16) == 1) {
+      return true;
+    }
+#else
     if (addr16 >> 9 == 0xfc >> 1 ||    // fc00::/7 Unique Local Address.
         addr16 >> 6 == 0xfe80 >> 6) {  // fe80::/10 Link Local Address.
       return true;
     }
+#endif
     if (IPv6ADDR_IS_V4MAPPED(&addr->inet6.ip)) {
       return isLocalIPv4(IPv6ADDR_V4MAPPED_TO_IPADDR(&addr->inet6.ip));
     }
@@ -417,8 +440,12 @@ bool NetAddr::IsIPAddrShared() const {
   }
 
   // IPv4 RFC6598.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_dns_is_ipv4_shared(ntohl(networkEndianIP)) == 1;
+#else
   uint32_t addr32 = ntohl(networkEndianIP);
   return addr32 >> 22 == 0x644 >> 2;  // 100.64/10 prefix (RFC 6598).
+#endif
 }
 
 nsresult NetAddr::GetPort(uint16_t* aResult) const {

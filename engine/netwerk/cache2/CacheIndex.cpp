@@ -25,6 +25,9 @@
 #include "nsPrintfCString.h"
 #include "nsThreadUtils.h"
 #include "prinrval.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #define kMaxBufSize 16384
 #define kIndexVersion 0x0000000D
@@ -42,14 +45,25 @@ class FrecencyComparator {
  public:
   bool Equals(const RefPtr<CacheIndexRecordWrapper>& a,
               const RefPtr<CacheIndexRecordWrapper>& b) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_cache_frecency_eq(a ? 0u : 1u, b ? 0u : 1u,
+                                a ? a->Get()->mFrecency : 0u,
+                                b ? b->Get()->mFrecency : 0u) == 1;
+#else
     if (!a || !b) {
       return false;
     }
 
     return a->Get()->mFrecency == b->Get()->mFrecency;
+#endif
   }
   bool LessThan(const RefPtr<CacheIndexRecordWrapper>& a,
                 const RefPtr<CacheIndexRecordWrapper>& b) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_cache_frecency_less(a ? 0u : 1u, b ? 0u : 1u,
+                                  a ? a->Get()->mFrecency : 0u,
+                                  b ? b->Get()->mFrecency : 0u) == 1;
+#else
     // Removed (=null) entries must be at the end of the array.
     if (!a) {
       return false;
@@ -67,6 +81,7 @@ class FrecencyComparator {
     }
 
     return a->Get()->mFrecency < b->Get()->mFrecency;
+#endif
   }
 };
 

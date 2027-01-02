@@ -12719,6 +12719,60 @@ uint32_t fb_net_proxy_resolve_flags(
 int64_t fb_net_file_modtime_ms(
     int64_t mod_usec);
 
+/* Wave 51: DNS Packet/IPv4/IPv6/TRR, IDN Blocklist & Cache2 Frecency/Observer (Pure Blood) */
+int32_t fb_net_dns_get_be16(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t idx,
+    uint16_t *out_val);
+
+int32_t fb_net_dns_get_be32(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t idx,
+    uint32_t *out_val);
+
+int32_t fb_net_dns_ede_hard_fail(
+    uint16_t code);
+
+int32_t fb_net_dns_is_ipv4_loopback(
+    uint32_t host_ip);
+
+int32_t fb_net_dns_is_ipv4_local(
+    uint32_t host_ip);
+
+int32_t fb_net_dns_is_ipv4_shared(
+    uint32_t host_ip);
+
+int32_t fb_net_dns_is_ipv4_benchmark(
+    uint32_t host_ip);
+
+int32_t fb_net_dns_is_ipv6_local_prefix(
+    uint16_t host_u16_0);
+
+uint32_t fb_net_trr_clamp_mode(
+    uint32_t val);
+
+int32_t fb_cache_frecency_less(
+    uint8_t a_null,
+    uint8_t b_null,
+    uint32_t a_frec,
+    uint32_t b_frec);
+
+int32_t fb_cache_frecency_eq(
+    uint8_t a_null,
+    uint8_t b_null,
+    uint32_t a_frec,
+    uint32_t b_frec);
+
+float fb_cache_half_life_clamp(
+    float hours);
+
+int32_t fb_net_idn_blocklist_split_kind(
+    uint16_t ch,
+    uint16_t first,
+    uint16_t last);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 
