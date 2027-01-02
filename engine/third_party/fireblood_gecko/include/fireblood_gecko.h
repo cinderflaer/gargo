@@ -12979,6 +12979,78 @@ int32_t fb_gfx_dashed_perfect_count_len(
     float dash_len,
     uint64_t *out_count,
     float *out_dash_len);
+
+/* Wave 8 gfx/image/layout zero-alloc Pure-Blood replacements */
+int32_t fb_gfx_swizzle_collapse_size(
+    int32_t w,
+    int32_t h,
+    int32_t src_gap,
+    int32_t dst_gap,
+    int32_t *out_w,
+    int32_t *out_h);
+
+int32_t fb_gfx_swizzle_stride_gap(
+    int32_t width,
+    int32_t bpp,
+    int32_t stride);
+
+int32_t fb_gfx_border_is_zero_size(
+    float w,
+    float h);
+
+uint8_t fb_gfx_border_horiz_side(
+    uint8_t corner);
+
+uint8_t fb_gfx_border_vert_side(
+    uint8_t corner);
+
+uint8_t fb_gfx_border_cw_corner(
+    uint8_t side);
+
+int32_t fb_gfx_border_is_single_side(
+    uint32_t side_bits);
+
+int32_t fb_gfx_border_is_horiz_side(
+    uint8_t side);
+
+float fb_gfx_border_length(
+    uint8_t side,
+    float sx,
+    float sy,
+    float ex,
+    float ey);
+
+int32_t fb_gfx_border_intersect_radius(
+    float cx,
+    float cy,
+    float rw,
+    float rh,
+    float ix,
+    float iy,
+    float dx,
+    float dy,
+    float *out_x,
+    float *out_y);
+
+int32_t fb_gfx_border_corner_skirt_size(
+    float alpha1,
+    float alpha2,
+    float slope_y_in,
+    float slope_x_in,
+    float *out_size,
+    float *out_slope);
+
+int32_t fb_gfx_border_maybe_move_midpoint(
+    float p0x,
+    float p0y,
+    float *p1x,
+    float *p1y,
+    float mx,
+    float my);
+
+int32_t fb_gfx_avif_dims_valid(
+    uint32_t width,
+    uint32_t height);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,

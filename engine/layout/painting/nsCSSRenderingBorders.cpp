@@ -35,6 +35,9 @@
 #include "nsPresContext.h"
 #include "nsStyleConsts.h"
 #include "nsStyleStruct.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::gfx;
@@ -93,6 +96,9 @@ static sRGBColor ComputeColorForLine(uint32_t aLineIndex,
                                      nscolor aBorderColor);
 
 static bool IsZeroSize(const Size& sz) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_border_is_zero_size(sz.width, sz.height) != 0;
+#endif
   return sz.width == 0.0 || sz.height == 0.0;
 }
 
@@ -102,25 +108,48 @@ bool nsCSSBorderRenderer::AllCornersZeroSize(const RectCornerRadii& corners) {
 }
 
 static mozilla::Side GetHorizontalSide(Corner aCorner) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  static_assert(C_TL == 0 && C_TR == 1 && C_BR == 2 && C_BL == 3 &&
+                eSideTop == 0 && eSideBottom == 2);
+  return mozilla::Side(
+      fb_gfx_border_horiz_side(static_cast<uint8_t>(aCorner)));
+#endif
   return (aCorner == C_TL || aCorner == C_TR) ? eSideTop : eSideBottom;
 }
 
 static mozilla::Side GetVerticalSide(Corner aCorner) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  static_assert(eSideRight == 1 && eSideLeft == 3);
+  return mozilla::Side(fb_gfx_border_vert_side(static_cast<uint8_t>(aCorner)));
+#endif
   return (aCorner == C_TL || aCorner == C_BL) ? eSideLeft : eSideRight;
 }
 
 static Corner GetCWCorner(mozilla::Side aSide) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return Corner(fb_gfx_border_cw_corner(static_cast<uint8_t>(aSide)));
+#endif
   return Corner(NEXT_SIDE(aSide));
 }
 
 static Corner GetCCWCorner(mozilla::Side aSide) { return Corner(aSide); }
 
 static bool IsSingleSide(mozilla::SideBits aSides) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  static_assert(static_cast<uint32_t>(SideBits::eTop) == 1 &&
+                static_cast<uint32_t>(SideBits::eRight) == 2 &&
+                static_cast<uint32_t>(SideBits::eBottom) == 4 &&
+                static_cast<uint32_t>(SideBits::eLeft) == 8);
+  return fb_gfx_border_is_single_side(static_cast<uint32_t>(aSides)) != 0;
+#endif
   return aSides == SideBits::eTop || aSides == SideBits::eRight ||
          aSides == SideBits::eBottom || aSides == SideBits::eLeft;
 }
 
 static bool IsHorizontalSide(mozilla::Side aSide) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_border_is_horiz_side(static_cast<uint8_t>(aSide)) != 0;
+#endif
   return aSide == eSideTop || aSide == eSideBottom;
 }
 
@@ -495,6 +524,12 @@ typedef enum {
 // boxes with asymmetric radii.
 static void MaybeMoveToMidPoint(Point& aP0, Point& aP1,
                                 const Point& aMidPoint) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_border_maybe_move_midpoint(aP0.x, aP0.y, &aP1.x, &aP1.y,
+                                        aMidPoint.x, aMidPoint.y) == 0) {
+    return;
+  }
+#endif
   Point ps = aP1 - aP0;
 
   if (ps.x == 0.0) {
@@ -1665,6 +1700,10 @@ void nsCSSBorderRenderer::SetupDashedOptions(StrokeOptions* aStrokeOptions,
 
 static Float GetBorderLength(mozilla::Side aSide, const Point& aStart,
                              const Point& aEnd) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_border_length(static_cast<uint8_t>(aSide), aStart.x, aStart.y,
+                              aEnd.x, aEnd.y);
+#endif
   if (aSide == eSideTop) {
     return aEnd.x - aStart.x;
   }
@@ -2552,6 +2591,16 @@ void nsCSSBorderRenderer::DrawSingleWidthSolidBorder() {
 static Point IntersectBorderRadius(const Point& aCenter, const Size& aRadius,
                                    const Point& aInnerCorner,
                                    const Point& aCornerDirection) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  float ox = 0.0f;
+  float oy = 0.0f;
+  if (fb_gfx_border_intersect_radius(
+          aCenter.x, aCenter.y, aRadius.width, aRadius.height, aInnerCorner.x,
+          aInnerCorner.y, aCornerDirection.x, aCornerDirection.y, &ox,
+          &oy) == 0) {
+    return Point(ox, oy);
+  }
+#endif
   Point toCorner = aCornerDirection;
   // transform to-corner ray to unit-circle space
   toCorner.x /= aRadius.width;
@@ -2605,6 +2654,12 @@ static inline void SplitBorderRadius(const Point& aCenter, const Size& aRadius,
 static void ComputeCornerSkirtSize(Float aAlpha1, Float aAlpha2, Float aSlopeY,
                                    Float aSlopeX, Float& aSizeResult,
                                    Float& aSlopeResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_border_corner_skirt_size(aAlpha1, aAlpha2, aSlopeY, aSlopeX,
+                                      &aSizeResult, &aSlopeResult) >= 0) {
+    return;
+  }
+#endif
   // If either side is (almost) invisible or there is no diagonal edge,
   // then don't try to render a skirt.
   if (aAlpha1 < 0.01f || aAlpha2 < 0.01f) {

@@ -16,6 +16,9 @@
 #include "mozilla/UniquePtrExtensions.h"
 #include "mozilla/glean/ImageDecodersMetrics.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::gfx;
 
@@ -31,12 +34,19 @@ static Maybe<IntSize> GetImageSize(const Mp4parseAvifInfo& aInfo) {
 
   if (ispe) {
     // Decoder::PostSize takes int32_t, but ispe contains uint32_t
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_avif_dims_valid(ispe->image_width, ispe->image_height) != 0) {
+      return Some(IntSize{static_cast<int32_t>(ispe->image_width),
+                          static_cast<int32_t>(ispe->image_height)});
+    }
+#else
     CheckedInt<int32_t> width = ispe->image_width;
     CheckedInt<int32_t> height = ispe->image_height;
 
     if (width.isValid() && height.isValid()) {
       return Some(IntSize{width.value(), height.value()});
     }
+#endif
   }
 
   return Nothing();

@@ -11,6 +11,9 @@
 #include "mozilla/CheckedInt.h"
 #include "mozilla/EndianUtils.h"
 #include "mozilla/UniquePtr.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "src/core/SkVx.h"
 
 #ifdef USE_SSE2
@@ -363,6 +366,14 @@ static void PremultiplyFallback(const uint8_t* aSrc, int32_t aSrcGap,
 // a single row.
 static inline IntSize CollapseSize(const IntSize& aSize, int32_t aSrcStrideGap,
                                    int32_t aDstStrideGap) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t cw = aSize.width;
+  int32_t ch = aSize.height;
+  if (fb_gfx_swizzle_collapse_size(aSize.width, aSize.height, aSrcStrideGap,
+                                   aDstStrideGap, &cw, &ch) == 0) {
+    return IntSize(cw, ch);
+  }
+#endif
   if (!aSrcStrideGap && !aDstStrideGap) {
     CheckedInt32 area = CheckedInt32(aSize.width) * CheckedInt32(aSize.height);
     if (area.isValid()) {
@@ -374,6 +385,9 @@ static inline IntSize CollapseSize(const IntSize& aSize, int32_t aSrcStrideGap,
 
 static inline int32_t GetStrideGap(int32_t aWidth, SurfaceFormat aFormat,
                                    int32_t aStride) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_swizzle_stride_gap(aWidth, BytesPerPixel(aFormat), aStride);
+#endif
   CheckedInt32 used = CheckedInt32(aWidth) * BytesPerPixel(aFormat);
   if (!used.isValid() || used.value() < 0) {
     return -1;
