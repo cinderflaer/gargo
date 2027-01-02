@@ -42,6 +42,9 @@
 #include "nsNodeInfoManager.h"
 #include "nsString.h"
 #include "nsTextNode.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -382,7 +385,12 @@ constexpr size_t kMaxPresizedLength = 16 * 1024;
 constexpr ptrdiff_t kScanAttributeValueAfter = 16;
 
 char16_t ToLower(char16_t aChar) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<char16_t>(
+      fb_xpcom_frag_to_lower_u16(static_cast<uint16_t>(aChar)));
+#else
   return IsAsciiUppercaseAlpha(aChar) ? char16_t(aChar + ('a' - 'A')) : aChar;
+#endif
 }
 
 struct Token {
@@ -429,7 +437,12 @@ class Parser {
     // Markup rarely has more than one token per 16 characters, or one attribute
     // per 32, so this usually saves growing them. Up to a limit, because input
     // rejected late would waste the memory.
+#ifdef MOZ_FIREBLOOD_GECKO
+    const size_t length =
+        fb_xpcom_frag_presize_len(size_t(mEnd - mStart), kMaxPresizedLength);
+#else
     const size_t length = std::min(size_t(mEnd - mStart), kMaxPresizedLength);
+#endif
     // Stopping before the end means an end tag without a matching start tag.
     return mTokens.reserve(length / 16) && mAttributes.reserve(length / 32) &&
            ParseChildren(ContentModel::Flow) && AtEnd();
@@ -817,11 +830,15 @@ class Parser {
       }
       // Leave out the code points the tokenizer replaces or reports as
       // errors.
+#ifdef MOZ_FIREBLOOD_GECKO
+      const bool supported = fb_xpcom_frag_num_charref_ok(value) != 0;
+#else
       const bool supported = value == '\t' || value == '\n' ||
                              (value >= 0x20 && value < 0x7F) ||
                              (value >= 0xA0 && value < 0xD800) ||
                              (value >= 0xE000 && value < 0xFDD0) ||
                              (value >= 0xFDF0 && (value & 0xFFFE) != 0xFFFE);
+#endif
       if (pos == digits || pos == mEnd || *pos != ';' || !supported) {
         return false;
       }
@@ -876,6 +893,16 @@ class Parser {
     // with a semicolon, so the historical rule keeps the "&" and what follows
     // literal, as does the ambiguous ampersand state if there is no match.
     // Everything else is left to the full parser.
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint64_t matchedLen = 0;
+    uint16_t decoded = fb_xpcom_frag_named_entity_u16(
+        reinterpret_cast<const uint16_t*>(pos), size_t(mEnd - pos),
+        &matchedLen);
+    if (decoded != 0) {
+      mPos = pos + matchedLen;
+      return mDecodedData.Append(char16_t(decoded), fallible);
+    }
+#else
     static constexpr struct {
       std::u16string_view mName;
       char16_t mValue;
@@ -889,6 +916,7 @@ class Parser {
         return mDecodedData.Append(named.mValue, fallible);
       }
     }
+#endif
     if (aInAttributeValue) {
       while (pos != mEnd && IsAsciiAlphanumeric(*pos)) {
         ++pos;
@@ -1182,7 +1210,11 @@ class Parser {
 
   // Tokenizes an element whose "<" was consumed.
   bool ParseElement(ContentModel aModel) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_xpcom_frag_depth_ok(++mDepth, kMaxDepth)) {
+#else
     if (++mDepth > kMaxDepth) {
+#endif
       return false;
     }
     // https://html.spec.whatwg.org/#tag-name-state
@@ -1218,8 +1250,12 @@ class Parser {
            (IsAsciiAlpha(*mPos) || (length && IsAsciiDigit(*mPos)))) {
       name[length++] = ToLower(*mPos++);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (AtEnd() || !fb_xpcom_frag_is_tag_end_u16(*mPos)) {
+#else
     if (AtEnd() ||
         !(IsAsciiWhitespace(*mPos) || *mPos == '>' || *mPos == '/')) {
+#endif
       return false;
     }
     const uint8_t tagIndex = LookupTagIndex(mTables, name, length);
@@ -1429,7 +1465,11 @@ class Parser {
       }
     }
     mPos += length;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_xpcom_frag_is_ws_or_gt_u16(*mPos)) {
+#else
     if (!IsAsciiWhitespace(*mPos) && *mPos != '>') {
+#endif
       return false;
     }
     SkipWhitespace();
@@ -1578,16 +1618,24 @@ class Parser {
         const char16_t c = *mPos;
         // The tokenizer also accepts quotes and "<" in names, but reports
         // them as errors, and replaces U+0000.
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_xpcom_frag_is_attr_name_stop_u16(c)) {
+#else
         if (IsAsciiWhitespace(c) || c == '/' || c == '>' || c == '=' ||
             c == '"' || c == '\'' || c == '<' || !c) {
+#endif
           break;
         }
         name[length++] = ToLower(c);
         ++mPos;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (!length || AtEnd() || !fb_xpcom_frag_is_attr_name_end_u16(*mPos)) {
+#else
       if (!length || AtEnd() ||
           !(IsAsciiWhitespace(*mPos) || *mPos == '=' || *mPos == '>' ||
             *mPos == '/')) {
+#endif
         return false;
       }
       // "is" and "customelementregistry" change how elements are created.
@@ -1596,8 +1644,14 @@ class Parser {
       //   8. Let is be the value of the "is" attribute in token, if such an
       //      attribute exists; otherwise null.
       const nsDependentSubstring nameString(name, length);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_frag_is_reserved_attr_u16(
+              reinterpret_cast<const uint16_t*>(nameString.BeginReading()),
+              nameString.Length())) {
+#else
       if (nameString.EqualsLiteral("is") ||
           nameString.EqualsLiteral("customelementregistry")) {
+#endif
         return false;
       }
       nsHtml5AttributeName* const known =
@@ -1750,13 +1804,21 @@ class Parser {
     // or that the tokenizer reports as errors or replaces.
     while (mPos != mEnd) {
       const char16_t c = *mPos;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_frag_is_unquoted_val_stop_u16(c)) {
+#else
       if (IsAsciiWhitespace(c) || c == '>' || c == '&' || c == '"' ||
           c == '\'' || c == '<' || c == '=' || c == '`' || !c) {
+#endif
         break;
       }
       ++mPos;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (AtEnd() || !fb_xpcom_frag_is_ws_or_gt_u16(*mPos)) {
+#else
     if (AtEnd() || !(IsAsciiWhitespace(*mPos) || *mPos == '>')) {
+#endif
       return false;
     }
     aAttribute.mValueOffset = Offset(value);

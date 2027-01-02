@@ -10,6 +10,9 @@
 #include "mozilla/Services.h"
 #include "mozilla/dom/Document.h"
 #include "mozilla/dom/PromiseNativeHandler.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #define INTL_APP_LOCALES_CHANGED "intl:app-locales-changed"
 #define L10N_PSEUDO_PREF "intl.l10n.pseudo"
@@ -221,12 +224,23 @@ Localization::~Localization() = default;
 NS_IMETHODIMP
 Localization::Observe(nsISupports* aSubject, const char* aTopic,
                       const char16_t* aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_l10n_is_locales_changed_topic(
+          reinterpret_cast<const uint8_t*>(aTopic), strlen(aTopic))) {
+#else
   if (!strcmp(aTopic, INTL_APP_LOCALES_CHANGED)) {
+#endif
     OnChange();
   } else {
     MOZ_ASSERT(!strcmp("nsPref:changed", aTopic));
     nsDependentString pref(aData);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_l10n_is_pseudo_pref_u16(
+            reinterpret_cast<const uint16_t*>(pref.BeginReading()),
+            pref.Length())) {
+#else
     if (pref.EqualsLiteral(L10N_PSEUDO_PREF)) {
+#endif
       OnChange();
     }
   }

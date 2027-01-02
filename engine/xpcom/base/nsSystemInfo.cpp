@@ -20,6 +20,9 @@
 #include "nsAppRunner.h"
 #include "prio.h"
 #include "prsystem.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef XP_WIN
 #  include <comutil.h>
@@ -1423,9 +1426,14 @@ static int CompareGlibcxxVersions(const char* a, const char* b) {
   sscanf(a, "%d.%d.%d", &aMajor, &aMinor, &aPatch);
   sscanf(b, "%d.%d.%d", &bMajor, &bMinor, &bPatch);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_sysinfo_cmp_semver(aMajor, aMinor, aPatch, bMajor, bMinor,
+                                     bPatch);
+#else
   if (aMajor != bMajor) return aMajor - bMajor;
   if (aMinor != bMinor) return aMinor - bMinor;
   return aPatch - bPatch;
+#endif
 }
 
 static int LibStdCxxVersionCallback(struct dl_phdr_info* aInfo, size_t aSize,
@@ -1478,7 +1486,12 @@ static int LibStdCxxVersionCallback(struct dl_phdr_info* aInfo, size_t aSize,
               reinterpret_cast<const char*>(verdef) + verdef->vd_aux);
           const char* verName = strtab + verdaux->vda_name;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_xpcom_sysinfo_is_glibcxx_prefix(
+                  reinterpret_cast<const uint8_t*>(verName), strlen(verName))) {
+#else
           if (strncmp(verName, kGlibcxxPrefix, kGlibcxxPrefixLen) == 0) {
+#endif
             if (!highestVersion ||
                 CompareGlibcxxVersions(verName + kGlibcxxPrefixLen,
                                        highestVersion + kGlibcxxPrefixLen) >

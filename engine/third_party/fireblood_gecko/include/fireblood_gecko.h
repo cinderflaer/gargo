@@ -17905,6 +17905,23 @@ int32_t fb_media_proxy_mask_ipv6(
     uint8_t *addr_ptr,
     uint16_t mask_len);
 
+/* GARGO Wave 17 (parser/html/nsHtml5FragmentFastPath, intl/l10n, xpcom/base/nsSystemInfo): */
+uint64_t fb_xpcom_frag_presize_len(uint64_t span_len, uint64_t max_presized);
+uint8_t fb_xpcom_frag_num_charref_ok(uint32_t val);
+uint16_t fb_xpcom_frag_named_entity_u16(const uint16_t* ptr, uint64_t rem, uint64_t* out_len);
+uint16_t fb_xpcom_frag_to_lower_u16(uint16_t ch);
+uint8_t fb_xpcom_frag_is_attr_name_stop_u16(uint16_t c);
+uint8_t fb_xpcom_frag_is_attr_name_end_u16(uint16_t c);
+uint8_t fb_xpcom_frag_is_unquoted_val_stop_u16(uint16_t c);
+uint8_t fb_xpcom_frag_is_reserved_attr_u16(const uint16_t* ptr, uint64_t len);
+uint8_t fb_xpcom_frag_is_tag_end_u16(uint16_t c);
+uint8_t fb_xpcom_frag_is_ws_or_gt_u16(uint16_t c);
+uint8_t fb_xpcom_frag_depth_ok(uint32_t depth, uint32_t max_depth);
+uint8_t fb_xpcom_l10n_is_locales_changed_topic(const uint8_t* topic, uint64_t len);
+uint8_t fb_xpcom_l10n_is_pseudo_pref_u16(const uint16_t* pref, uint64_t len);
+uint8_t fb_xpcom_sysinfo_is_glibcxx_prefix(const uint8_t* name, uint64_t len);
+int32_t fb_xpcom_sysinfo_cmp_semver(int32_t a_maj, int32_t a_min, int32_t a_pat, int32_t b_maj, int32_t b_min, int32_t b_pat);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
