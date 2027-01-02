@@ -977,7 +977,11 @@ class CorePS {
           return aPage->InnerWindowID() == aInnerWindowID;
         });
 
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof13_page_found(foundPageIter != sInstance->mRegisteredPages.end() ? 1 : 0) != 0) {
+    #else
     if (foundPageIter != sInstance->mRegisteredPages.end()) {
+    #endif
 #ifdef MOZ_FIREBLOOD_GECKO
       if (fb_mod_prof_is_about_blank(
               reinterpret_cast<const uint8_t*>(
@@ -1480,7 +1484,11 @@ class ActivePS {
       sInstance->mMaybeProcessCPUCounter = nullptr;
     }
 
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof13_has_pwr_cnt(sInstance->mMaybePowerCounters ? 1 : 0) != 0) {
+    #else
     if (sInstance->mMaybePowerCounters) {
+    #endif
       for (const auto& powerCounter :
            sInstance->mMaybePowerCounters->GetCounters()) {
         locked_profiler_remove_sampled_counter(aLock, powerCounter.get());
@@ -1489,13 +1497,21 @@ class ActivePS {
       sInstance->mMaybePowerCounters = nullptr;
     }
 
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof13_has_cpufreq(sInstance->mMaybeCPUFreq ? 1 : 0) != 0) {
+    #else
     if (sInstance->mMaybeCPUFreq) {
+    #endif
       delete sInstance->mMaybeCPUFreq;
       sInstance->mMaybeCPUFreq = nullptr;
     }
 
 #if defined(MOZ_MEMORY) && defined(MOZ_PROFILER_MEMORY)
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof13_has_mem_cnt(sInstance->mMemoryCounter ? 1 : 0) != 0) {
+    #else
     if (sInstance->mMemoryCounter) {
+    #endif
       locked_profiler_remove_sampled_counter(aLock,
                                              sInstance->mMemoryCounter.get());
       sInstance->mMemoryCounter = nullptr;
@@ -1585,7 +1601,11 @@ class ActivePS {
   static ThreadProfilingFeatures ProfilingFeaturesForThread(
       PSLockRef aLock, const ThreadRegistrationInfo& aInfo) {
     MOZ_ASSERT(sInstance);
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof13_thr_selected(sInstance->ThreadSelected(aInfo.Name()) ? 1 : 0) != 0) {
+    #else
     if (sInstance->ThreadSelected(aInfo.Name())) {
+    #endif
       // This thread was selected by the user, record everything.
       return ThreadProfilingFeatures::Any;
     }
@@ -1648,7 +1668,11 @@ class ActivePS {
       // The interval is also available on profile.meta.interval
       aWriter.DoubleProperty("interval", sInstance->mInterval);
       aWriter.IntProperty("capacity", sInstance->mCapacity.Value());
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_prof13_has_duration(sInstance->mDuration ? 1 : 0) != 0) {
+      #else
       if (sInstance->mDuration) {
+      #endif
         aWriter.DoubleProperty("duration", sInstance->mDuration.value());
       }
       // Here, we are converting uint64_t to double. Tab IDs are
@@ -1714,7 +1738,11 @@ class ActivePS {
 
   static void FulfillChunkRequests(PSLockRef) {
     MOZ_ASSERT(sInstance);
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof13_has_chunk_mgr(sInstance->mProfileBufferChunkManager ? 1 : 0) != 0) {
+    #else
     if (sInstance->mProfileBufferChunkManager) {
+    #endif
       sInstance->mProfileBufferChunkManager->FulfillChunkRequests();
     }
   }

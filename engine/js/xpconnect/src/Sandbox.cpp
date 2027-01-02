@@ -970,7 +970,11 @@ bool SandboxProxyHandler::get(JSContext* cx, JS::Handle<JSObject*> proxy,
   }
 
   // Everything after here follows [[Get]] for ordinary objects.
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sbox6_is_data_desc(desc->isDataDescriptor() ? 1 : 0) != 0) {
+  #else
   if (desc->isDataDescriptor()) {
+  #endif
     vp.set(desc->value());
     return true;
   }
@@ -1714,11 +1718,19 @@ nsresult xpc::CreateSandboxObject(JSContext* cx, MutableHandleValue vp,
 #else
     if (options.wantComponents && allowComponents) {
 #endif
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_sbox6_attach_comp_fail(ObjectScope(sandbox)->AttachComponentsObject(cx) ? 1 : 0) != 0) {
+      #else
       if (!ObjectScope(sandbox)->AttachComponentsObject(cx)) {
+      #endif
         return NS_ERROR_XPC_UNEXPECTED;
       }
 
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_sbox6_attach_svc_fail(ObjectScope(sandbox)->AttachJSServices(cx) ? 1 : 0) != 0) {
+      #else
       if (!ObjectScope(sandbox)->AttachJSServices(cx)) {
+      #endif
         return NS_ERROR_XPC_UNEXPECTED;
       }
     }
@@ -1748,7 +1760,11 @@ nsresult xpc::CreateSandboxObject(JSContext* cx, MutableHandleValue vp,
   // We handle the case where the context isn't in a compartment for the
   // benefit of UnprivilegedJunkScope().
   vp.setObject(*sandbox);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sbox6_comp_wrap_fail(js::GetContextCompartment(cx) ? (!JS_WrapValue(cx, vp) ? 1 : 2) : 0) != 0) {
+  #else
   if (js::GetContextCompartment(cx) && !JS_WrapValue(cx, vp)) {
+  #endif
     return NS_ERROR_UNEXPECTED;
   }
 
@@ -1873,7 +1889,11 @@ static bool GetExpandedPrincipal(JSContext* cx, HandleObject arrayObj,
   if (options.originAttributes) {
     attrs.emplace();
     JS::RootedValue val(cx, JS::ObjectValue(*options.originAttributes));
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_sbox6_attrs_init_fail(attrs->Init(cx, val) ? 1 : 0) != 0) {
+    #else
     if (!attrs->Init(cx, val)) {
+    #endif
       // The originAttributes option, if specified, must be valid!
       JS_ReportErrorASCII(cx, "Expected a valid OriginAttributes object");
       return false;

@@ -217,7 +217,11 @@ nsScriptSecurityManager::GetChannelResultStoragePrincipal(
     return rv;
   }
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ssm6_not_content_a(principal->GetIsContentPrincipal() ? 1 : 0) != 0) {
+  #else
   if (!(principal->GetIsContentPrincipal())) {
+  #endif
     // If for some reason we don't have a content principal here, just reuse our
     // principal for the storage principal too, since attempting to create a
     // storage principal would fail anyway.
@@ -239,7 +243,11 @@ nsScriptSecurityManager::GetChannelResultPrincipals(
     return rv;
   }
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ssm6_not_content_b((*aPrincipal)->GetIsContentPrincipal() ? 1 : 0) != 0) {
+  #else
   if (!(*aPrincipal)->GetIsContentPrincipal()) {
+  #endif
     // If for some reason we don't have a content principal here, just reuse our
     // principal for the storage principal too, since attempting to create a
     // storage principal would fail anyway.
@@ -258,7 +266,11 @@ nsresult nsScriptSecurityManager::GetChannelResultPrincipal(
 
   // Check whether we have an nsILoadInfo that says what we should do.
   nsCOMPtr<nsILoadInfo> loadInfo = aChannel->LoadInfo();
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ssm6_force_inherit(loadInfo->GetForceInheritPrincipalOverruleOwner() ? 1 : 0) != 0) {
+  #else
   if (loadInfo->GetForceInheritPrincipalOverruleOwner()) {
+  #endif
     nsCOMPtr<nsIPrincipal> principalToInherit =
         loadInfo->FindPrincipalToInherit(aChannel);
     principalToInherit.forget(aPrincipal);
@@ -1367,7 +1379,11 @@ nsScriptSecurityManager::CheckLoadURIStrWithPrincipal(
   uint32_t flags[] = {nsIURIFixup::FIXUP_FLAG_NONE,
                       nsIURIFixup::FIXUP_FLAG_FIX_SCHEME_TYPOS};
   for (unsigned int fixupFlags : flags) {
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ssm6_is_priv_browsing(aPrincipal->OriginAttributesRef().IsPrivateBrowsing() ? 1 : 0) != 0) {
+    #else
     if (aPrincipal->OriginAttributesRef().IsPrivateBrowsing()) {
+    #endif
       fixupFlags |= nsIURIFixup::FIXUP_FLAG_PRIVATE_CONTEXT;
     }
     nsCOMPtr<nsIURIFixupInfo> fixupInfo;

@@ -434,7 +434,11 @@ nsresult mozInlineSpellStatus::FinishNavigationEvent(
 
   MOZ_ASSERT(mAnchorRange, "No anchor for navigation!");
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_isc5_old_anchor_unpos(mOldNavigationAnchorRange->IsPositioned() ? 1 : 0) != 0) {
+  #else
   if (!mOldNavigationAnchorRange->IsPositioned()) {
+  #endif
     return NS_ERROR_NOT_INITIALIZED;
   }
 
@@ -453,7 +457,11 @@ nsresult mozInlineSpellStatus::FinishNavigationEvent(
 
   // aWordUtil.GetRangeForWord flushes pending notifications, check editor
   // again.
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_isc5_no_editor_a(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(mSpellChecker->mEditorBase))) != 0) {
+  #else
   if (!mSpellChecker->mEditorBase) {
+  #endif
     return NS_ERROR_FAILURE;  // editor is gone
   }
 
@@ -497,7 +505,11 @@ nsresult mozInlineSpellStatus::FillNoCheckRangeFromAnchor(
     mozInlineSpellWordUtil& aWordUtil) {
   MOZ_LOG(sInlineSpellCheckerLog, LogLevel::Verbose, ("%s", __FUNCTION__));
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_isc5_anchor_unpos(mAnchorRange->IsPositioned() ? 1 : 0) != 0) {
+  #else
   if (!mAnchorRange->IsPositioned()) {
+  #endif
     return NS_ERROR_NOT_INITIALIZED;
   }
   nsCOMPtr<nsINode> anchorNode = mAnchorRange->GetStartContainer();
@@ -513,7 +525,11 @@ nsresult mozInlineSpellStatus::FillNoCheckRangeFromAnchor(
 //    current spellchecker.
 
 Document* mozInlineSpellStatus::GetDocument() const {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_isc5_no_editor_b(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(mSpellChecker->mEditorBase))) != 0) {
+  #else
   if (!mSpellChecker->mEditorBase) {
+  #endif
     return nullptr;
   }
 
@@ -902,7 +918,11 @@ void mozInlineSpellChecker::ChangeNumPendingSpellChecks(
   if (oldNumPending == 0 && mNumPendingSpellChecks > 0) {
 #endif
     NotifyObservers(INLINESPELL_STARTED_TOPIC, aEditorBase);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_mod_isc5_pending_drained(static_cast<int64_t>(oldNumPending), static_cast<int64_t>(mNumPendingSpellChecks)) != 0) {
+  #else
   } else if (oldNumPending > 0 && mNumPendingSpellChecks == 0) {
+  #endif
     NotifyObservers(INLINESPELL_ENDED_TOPIC, aEditorBase);
   }
 }
@@ -1099,7 +1119,11 @@ mozInlineSpellChecker::ReplaceWord(nsINode* aNode, uint32_t aOffset,
   // they may include and we need to avoid `HTMLTextAreaElement.value` returns
   // \r.  Therefore, we need to handle it here.
   nsString newWord(aNewWord);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_isc5_is_text_editor(mEditorBase->IsTextEditor() ? 1 : 0) != 0) {
+  #else
   if (mEditorBase->IsTextEditor()) {
+  #endif
     nsContentUtils::PlatformToDOMLineBreaks(newWord);
   }
 
@@ -1282,7 +1306,11 @@ bool mozInlineSpellChecker::ShouldSpellCheckNode(EditorBase* aEditorBase,
 
   nsIContent* content = aNode->AsContent();
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_isc5_is_mail_editor(aEditorBase->IsMailEditor() ? 1 : 0) != 0) {
+  #else
   if (aEditorBase->IsMailEditor()) {
+  #endif
     nsIContent* parent = content->GetParent();
     while (parent) {
       if (parent->IsHTMLElement(nsGkAtoms::blockquote) &&
@@ -1308,7 +1336,11 @@ bool mozInlineSpellChecker::ShouldSpellCheckNode(EditorBase* aEditorBase,
   } else {
     // Check spelling only if the node is editable, and GetSpellcheck() is true
     // on the nearest HTMLElement ancestor.
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_isc5_not_editable(content->IsEditable() ? 1 : 0) != 0) {
+    #else
     if (!content->IsEditable()) {
+    #endif
       return false;
     }
 

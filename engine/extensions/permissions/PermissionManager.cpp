@@ -768,7 +768,11 @@ nsresult NotifySecondaryKeyPermissionUpdateInContentProcess(
           if (!cp) {
             continue;
           }
+          #ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_mod_perm13_needs_sec_upd(cp->NeedsSecondaryKeyPermissionsUpdate(aSecondaryKey) ? 1 : 0) != 0) {
+          #else
           if (cp->NeedsSecondaryKeyPermissionsUpdate(aSecondaryKey)) {
+          #endif
             WindowGlobalParent* wgp = cbc->GetCurrentWindowGlobal();
             if (!wgp) {
               continue;
@@ -1068,7 +1072,11 @@ nsresult PermissionManager::TryInitDB(bool aRemoveFile,
   auto data = mThreadBoundData.Access();
 
   auto raiiFailure = MakeScopeExit([&]() {
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_perm13_has_dbconn_a(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(data->mDBConn.get()))) != 0) {
+    #else
     if (data->mDBConn) {
+    #endif
       DebugOnly<nsresult> rv = data->mDBConn->Close();
       MOZ_ASSERT(NS_SUCCEEDED(rv));
       data->mDBConn = nullptr;
@@ -2188,7 +2196,11 @@ nsresult PermissionManager::AddInternal(
     ContentParent::GetAll(cplist);
     for (uint32_t i = 0; i < cplist.Length(); ++i) {
       ContentParent* cp = cplist[i];
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_perm13_needs_perm_upd(cp->NeedsPermissionsUpdate(permissionKey) ? 1 : 0) != 0) {
+      #else
       if (cp->NeedsPermissionsUpdate(permissionKey)) {
+      #endif
         (void)cp->SendAddPermission(permission);
       }
     }
@@ -2212,7 +2224,11 @@ nsresult PermissionManager::AddInternal(
 
   PermissionHashKey* entry = mPermissionTable.PutEntry(key);
   if (!entry) return NS_ERROR_FAILURE;
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_perm13_no_entry_key(entry->GetKey() ? 1 : 0) != 0) {
+  #else
   if (!entry->GetKey()) {
+  #endif
     mPermissionTable.RemoveEntry(entry);
     return NS_ERROR_OUT_OF_MEMORY;
   }
@@ -2255,7 +2271,11 @@ nsresult PermissionManager::AddInternal(
       // We are adding a default permission but a "real" permission already
       // exists. This means we don't have to do anything here.
       op = eOperationNone;
+    #ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_mod_perm13_is_unknown_act(static_cast<uint32_t>(aPermission), static_cast<uint32_t>(nsIPermissionManager::UNKNOWN_ACTION)) != 0) {
+    #else
     } else if (aPermission == nsIPermissionManager::UNKNOWN_ACTION) {
+    #endif
       // At this point, both the old and new permission are either both default
       // permissions, or both not default permissions. Now we only need to check
       // wether to change or remove the old permission.
@@ -2340,7 +2360,11 @@ nsresult PermissionManager::AddInternal(
       entry->GetPermissions().RemoveElementAt(index);
 
       // If there are no more permissions stored for that entry, clear it.
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_perm13_perms_empty(entry->GetPermissions().IsEmpty() ? 1 : 0) != 0) {
+      #else
       if (entry->GetPermissions().IsEmpty()) {
+      #endif
         mPermissionTable.RemoveEntry(entry);
       }
       entry = nullptr;
@@ -2422,7 +2446,11 @@ nsresult PermissionManager::AddInternal(
             entry->GetPermissions()[index].mExpireType;
         entry->GetPermissions()[index].mNonSessionExpireTime =
             entry->GetPermissions()[index].mExpireTime;
+      #ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_mod_perm13_not_exp_sess(static_cast<uint32_t>(aExpireType), static_cast<uint32_t>(nsIPermissionManager::EXPIRE_SESSION)) != 0) {
+      #else
       } else if (aExpireType != nsIPermissionManager::EXPIRE_SESSION) {
+      #endif
         entry->GetPermissions()[index].mNonSessionPermission = aPermission;
         entry->GetPermissions()[index].mNonSessionExpireType = aExpireType;
         entry->GetPermissions()[index].mNonSessionExpireTime = aExpireTime;
@@ -2584,7 +2612,11 @@ nsresult PermissionManager::RemoveFromPrincipalInternal(
   NS_ENSURE_ARG_POINTER(aPrincipal);
 
   // System principals are never added to the database, no need to remove them.
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_perm13_is_sys_prin(aPrincipal->IsSystemPrincipal() ? 1 : 0) != 0) {
+  #else
   if (aPrincipal->IsSystemPrincipal()) {
+  #endif
     return NS_OK;
   }
 
@@ -2955,7 +2987,11 @@ void PermissionManager::CloseDB(CloseDBNextOp aNextOp) {
         data->mStmtDelete = nullptr;
         data->mStmtUpdate = nullptr;
         data->mStmtInsertInteraction = nullptr;
+        #ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_perm13_has_dbconn_b(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(data->mDBConn.get()))) != 0) {
+        #else
         if (data->mDBConn) {
+        #endif
           DebugOnly<nsresult> rv = data->mDBConn->Close();
           MOZ_ASSERT(NS_SUCCEEDED(rv));
           data->mDBConn = nullptr;

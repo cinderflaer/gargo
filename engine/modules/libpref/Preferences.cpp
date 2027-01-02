@@ -1553,7 +1553,11 @@ class MOZ_STACK_CLASS PrefWrapper : public PrefWrapperBase {
         auto& overrideMap =
             static_cast<const nsPrefOverrideMap*>(aPrefOverrideMap)->Ref();
         if (auto it = overrideMap.lookup(NameString())) {
+          #ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_mod_pref11_it_nothing(it->value().isNothing() ? 1 : 0) != 0) {
+          #else
           if (it->value().isNothing()) {
+          #endif
             // Don't save pref if pref was not defined before Nimbus set it.
             return Err(false);
           }
@@ -2189,7 +2193,11 @@ class CallbackTrie {
       const bool isLast = !q;
       if (isLast) q = end;
       size_t idx;
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_pref11_no_child_idx(node->FindChildIndex(nsDependentCSubstring(p, q), idx) ? 1 : 0) != 0) {
+      #else
       if (!node->FindChildIndex(nsDependentCSubstring(p, q), idx)) {
+      #endif
         return;  // Path absent; nothing to remove.
       }
       path.AppendElement(std::make_pair(node, idx));
@@ -2870,7 +2878,11 @@ static nsresult pref_SetPref(const nsCString& aPrefName, PrefType aType,
     if (!p) {
       pref = new Pref(aPrefName);
       pref->SetType(aType);
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_pref11_ht_add_fail(HashTable()->add(p, pref) ? 1 : 0) != 0) {
+      #else
       if (!HashTable()->add(p, pref)) {
+      #endif
         delete pref;
         return NS_ERROR_OUT_OF_MEMORY;
       }
@@ -3067,7 +3079,11 @@ class PrefCallback : public PLDHashEntryHdr {
     uint32_t hash = HashString(aKey->mDomain);
     // For weak callbacks, use the weak reference proxy as identity
     // (each observer gets a unique proxy that outlives the observer).
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pref11_key_is_weak(aKey->IsWeak() ? 1 : 0) != 0) {
+    #else
     if (aKey->IsWeak()) {
+    #endif
       return AddToHash(hash, aKey->mWeakRef.get());
     }
     return AddToHash(hash, aKey->mStrongRef.get());
@@ -3105,7 +3121,11 @@ class PrefCallback : public PLDHashEntryHdr {
   MOZ_COUNTED_DTOR(PrefCallback)
 
   bool KeyEquals(const PrefCallback* aKey) const {
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pref11_domain_ne(mDomain.Equals(aKey->mDomain) ? 1 : 0) != 0) {
+    #else
     if (!mDomain.Equals(aKey->mDomain)) {
+    #endif
       return false;
     }
     // For weak callbacks, compare the weak reference proxy objects.
@@ -4203,11 +4223,23 @@ nsPrefBranch::PrefName nsPrefBranch::GetPrefName(
 void nsPrefBranch::ReapAndCompactCallbacks() {
   // Mirror callbacks are never pref-branch observers, so only the trie is swept
   // and compacted here.
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pref11_sweep_weak(sPImpl->mShouldSweepWeakObservers ? 1 : 0) != 0) {
+  #else
   if (sPImpl->mShouldSweepWeakObservers) {
+  #endif
     sPImpl->mCallbacks.ForEachCallback([&](CallbackNode* aNode) {
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_pref11_is_notify_obs(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(aNode->Func())), static_cast<uint64_t>(reinterpret_cast<uintptr_t>(&nsPrefBranch::NotifyObserver))) != 0) {
+      #else
       if (aNode->Func() == nsPrefBranch::NotifyObserver) {
+      #endif
         auto* pCallback = static_cast<PrefCallback*>(aNode->Data());
+        #ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_pref11_cb_expired(pCallback->IsExpired() ? 1 : 0) != 0) {
+        #else
         if (pCallback->IsExpired()) {
+        #endif
           pCallback->GetPrefBranch()->mObservers.Remove(pCallback);
           // MarkDead is idempotent, so the repeated visits of an array-
           // registered node do their work only once.
@@ -4219,7 +4251,11 @@ void nsPrefBranch::ReapAndCompactCallbacks() {
     sPImpl->mShouldSweepWeakObservers = false;
   }
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pref11_cleanup_dead(sPImpl->mShouldCleanupDeadNodes ? 1 : 0) != 0) {
+  #else
   if (sPImpl->mShouldCleanupDeadNodes) {
+  #endif
     sPImpl->mCallbacks.Compact();
     sPImpl->mShouldCleanupDeadNodes = false;
   }

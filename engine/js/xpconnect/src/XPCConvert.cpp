@@ -237,7 +237,11 @@ bool XPCConvert::NativeData2JS(JSContext* cx, MutableHandleValue d,
         return true;
       }
 
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcc6_utf8_empty(utf8String->IsEmpty() ? 1 : 0) != 0) {
+      #else
       if (utf8String->IsEmpty()) {
+      #endif
         d.set(JS_GetEmptyStringValue(cx));
         return true;
       }
@@ -329,7 +333,11 @@ bool XPCConvert::NativeData2JS(JSContext* cx, MutableHandleValue d,
         return true;
       }
 
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcc6_is_variant_a(iid->Equals(NS_GET_IID(nsIVariant)) ? 1 : 0) != 0) {
+      #else
       if (iid->Equals(NS_GET_IID(nsIVariant))) {
+      #endif
         nsCOMPtr<nsIVariant> variant = do_QueryInterface(iface);
         if (!variant) {
           return false;
@@ -808,7 +816,11 @@ bool XPCConvert::JSData2Native(JSContext* cx, void* d, HandleValue s,
     case nsXPTType::T_INTERFACE_IS: {
       MOZ_ASSERT(iid, "can't do interface conversions without iid");
 
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcc6_is_variant_b(iid->Equals(NS_GET_IID(nsIVariant)) ? 1 : 0) != 0) {
+      #else
       if (iid->Equals(NS_GET_IID(nsIVariant))) {
+      #endif
         nsCOMPtr<nsIVariant> variant = XPCVariant::newVariant(cx, s);
         if (!variant) {
           return false;

@@ -43069,6 +43069,58 @@ int32_t fb_mod_luld6_old_gt_new(uint64_t a, uint64_t b);
 int32_t fb_mod_pchi_shmem_or_copy_fail(int32_t s_ok, int32_t c_ok);
 int32_t fb_mod_ehab3_phdr_is_load(uint32_t pt, uint32_t exp);
 
+/* Wave 114: +50 fb_mod_* exports (2351 -> 2401) */
+int32_t fb_mod_pref11_it_nothing(int32_t is_none);
+int32_t fb_mod_pref11_no_child_idx(int32_t found);
+int32_t fb_mod_pref11_ht_add_fail(int32_t ok);
+int32_t fb_mod_pref11_key_is_weak(int32_t weak);
+int32_t fb_mod_pref11_domain_ne(int32_t eq);
+int32_t fb_mod_pref11_sweep_weak(int32_t flag);
+int32_t fb_mod_pref11_is_notify_obs(uint64_t a, uint64_t b);
+int32_t fb_mod_pref11_cb_expired(int32_t exp);
+int32_t fb_mod_pref11_cleanup_dead(int32_t flag);
+int32_t fb_mod_perm13_needs_sec_upd(int32_t flag);
+int32_t fb_mod_perm13_has_dbconn_a(uint64_t ptr);
+int32_t fb_mod_perm13_needs_perm_upd(int32_t flag);
+int32_t fb_mod_perm13_no_entry_key(int32_t has_k);
+int32_t fb_mod_perm13_is_unknown_act(uint32_t act, uint32_t unk);
+int32_t fb_mod_perm13_perms_empty(int32_t empty);
+int32_t fb_mod_perm13_not_exp_sess(uint32_t exp_t, uint32_t sess);
+int32_t fb_mod_perm13_is_sys_prin(int32_t is_sys);
+int32_t fb_mod_perm13_has_dbconn_b(uint64_t ptr);
+int32_t fb_mod_isc5_old_anchor_unpos(int32_t pos);
+int32_t fb_mod_isc5_no_editor_a(uint64_t ptr);
+int32_t fb_mod_isc5_anchor_unpos(int32_t pos);
+int32_t fb_mod_isc5_no_editor_b(uint64_t ptr);
+int32_t fb_mod_isc5_pending_drained(int64_t old_n, int64_t cur_n);
+int32_t fb_mod_isc5_is_text_editor(int32_t flag);
+int32_t fb_mod_isc5_is_mail_editor(int32_t flag);
+int32_t fb_mod_isc5_not_editable(int32_t flag);
+int32_t fb_mod_prof13_page_found(int32_t ne);
+int32_t fb_mod_prof13_has_pwr_cnt(int32_t flag);
+int32_t fb_mod_prof13_has_cpufreq(int32_t flag);
+int32_t fb_mod_prof13_has_mem_cnt(int32_t flag);
+int32_t fb_mod_prof13_thr_selected(int32_t flag);
+int32_t fb_mod_prof13_has_duration(int32_t flag);
+int32_t fb_mod_prof13_has_chunk_mgr(int32_t flag);
+int32_t fb_mod_sbox6_is_data_desc(int32_t flag);
+int32_t fb_mod_sbox6_attach_comp_fail(int32_t ok);
+int32_t fb_mod_sbox6_attach_svc_fail(int32_t ok);
+int32_t fb_mod_sbox6_comp_wrap_fail(int32_t code);
+int32_t fb_mod_sbox6_attrs_init_fail(int32_t ok);
+int32_t fb_mod_thr5_name_nonempty(int32_t empty);
+int32_t fb_mod_thr5_shutdown_idle(int32_t flag);
+int32_t fb_mod_thr5_put_norm_fail(int32_t ok);
+int32_t fb_mod_thr5_entries_empty(int32_t empty);
+int32_t fb_mod_thr5_is_qos_low(int32_t prio, int32_t low);
+int32_t fb_mod_ssm6_not_content_a(int32_t flag);
+int32_t fb_mod_ssm6_not_content_b(int32_t flag);
+int32_t fb_mod_ssm6_force_inherit(int32_t flag);
+int32_t fb_mod_ssm6_is_priv_browsing(int32_t flag);
+int32_t fb_mod_xpcc6_utf8_empty(int32_t empty);
+int32_t fb_mod_xpcc6_is_variant_a(int32_t eq);
+int32_t fb_mod_xpcc6_is_variant_b(int32_t eq);
+
 #ifdef __cplusplus
 }
 #endif

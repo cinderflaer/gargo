@@ -397,7 +397,11 @@ void nsThread::ThreadFunc(void* aArg) {
   self->mEventTarget->SetCurrentThread(self->mThread);
   SetupCurrentThreadForChaosMode();
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_thr5_name_nonempty(initData->name.IsEmpty() ? 1 : 0) != 0) {
+  #else
   if (!initData->name.IsEmpty()) {
+  #endif
     NS_SetCurrentThreadName(initData->name.get());
   }
 
@@ -455,7 +459,11 @@ void nsThread::ThreadFunc(void* aArg) {
       // Check and see if we're waiting on any threads.
       self->WaitForAllAsynchronousShutdowns();
 
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_thr5_shutdown_idle(self->mEvents->ShutdownIfNoPendingEvents() ? 1 : 0) != 0) {
+      #else
       if (self->mEvents->ShutdownIfNoPendingEvents()) {
+      #endif
         break;
       }
       NS_ProcessPendingEvents(self);
@@ -947,7 +955,11 @@ nsThread::BeginShutdown(nsIThreadShutdown** aShutdown) {
   // events to process.
   RefPtr<nsIRunnable> event = MakeRefPtr<nsThreadShutdownEvent>(
       WrapNotNull(this), WrapNotNull(context));
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_thr5_put_norm_fail(mEvents->PutEvent(event, EventQueuePriority::Normal) ? 1 : 0) != 0) {
+  #else
   if (!mEvents->PutEvent(event, EventQueuePriority::Normal)) {
+  #endif
     // We do not expect this to happen. Let's collect some diagnostics.
     nsAutoCString threadName;
     GetThreadName(threadName);
@@ -1062,7 +1074,11 @@ nsThread::CollectShutdownHandshakes() {
         CrashReporter::Annotation::ShuttingDownThreads, json);
     return;
   }
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_thr5_entries_empty(entries->IsEmpty() ? 1 : 0) != 0) {
+  #else
   if (entries->IsEmpty()) {
+  #endif
     CrashReporter::UnrecordAnnotation(
         CrashReporter::Annotation::ShuttingDownThreads);
     return;
@@ -1156,7 +1172,11 @@ NS_IMETHODIMP nsThread::SetThreadQoS(nsIThread::QoSPriority aPriority) {
   // Only arm64 macs may possess heterogeneous cores. On these, we can tell
   // a thread to set its own QoS status. On intel macs things should behave
   // normally, and the OS will ignore the QoS state of the thread.
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_thr5_is_qos_low(static_cast<int32_t>(aPriority), static_cast<int32_t>(nsIThread::QOS_PRIORITY_LOW)) != 0) {
+  #else
   if (aPriority == nsIThread::QOS_PRIORITY_LOW) {
+  #endif
     pthread_set_qos_class_self_np(QOS_CLASS_BACKGROUND, 0);
   } else if (NS_IsMainThread()) {
     // MacOS documentation specifies that a main thread should be initialized at
