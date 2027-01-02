@@ -1019,7 +1019,11 @@ class MOZ_STACK_CLASS CommonAncestors final {
     // Find where the parent chain differs
     size_t depth1 = mInclusiveAncestors1.Length();
     size_t depth2 = mInclusiveAncestors2.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+    const size_t shorterLength = fb_dom_cutils_shorter_depth(depth1, depth2);
+#else
     const size_t shorterLength = std::min(depth1, depth2);
+#endif
     NodeType** const inclusiveAncestors1 = mInclusiveAncestors1.Elements();
     NodeType** const inclusiveAncestors2 = mInclusiveAncestors2.Elements();
     for ([[maybe_unused]] const size_t unused : IntegerRange(shorterLength)) {
@@ -3507,6 +3511,19 @@ void nsContentUtils::CalcRoundedWindowSizeForResistingFingerprinting(
   int32_t availContentWidth = 0;
   int32_t availContentHeight = 0;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  availContentWidth = fb_dom_cutils_avail_width(
+      StaticPrefs::privacy_window_maxInnerWidth(), aScreenWidth, aChromeWidth);
+#ifdef MOZ_WIDGET_GTK
+  availContentHeight = fb_dom_cutils_avail_height(
+      StaticPrefs::privacy_window_maxInnerHeight(), aScreenHeight,
+      aChromeHeight, 40);
+#else
+  availContentHeight = fb_dom_cutils_avail_height(
+      StaticPrefs::privacy_window_maxInnerHeight(), aScreenHeight,
+      aChromeHeight, 0);
+#endif
+#else
   availContentWidth = std::min(StaticPrefs::privacy_window_maxInnerWidth(),
                                aScreenWidth - aChromeWidth);
 #ifdef MOZ_WIDGET_GTK
@@ -3520,6 +3537,7 @@ void nsContentUtils::CalcRoundedWindowSizeForResistingFingerprinting(
 #else
   availContentHeight = std::min(StaticPrefs::privacy_window_maxInnerHeight(),
                                 aScreenHeight - aChromeHeight);
+#endif
 #endif
 
   // Ideally, we'd like to round window size to 1000x1000, but the
@@ -8476,10 +8494,18 @@ const nsDependentString nsContentUtils::GetLocalizedEllipsis() {
       nsAutoString tmp;
       intl::LocaleService::GetInstance()->GetEllipsis(tmp);
       uint32_t len =
+#ifdef MOZ_FIREBLOOD_GECKO
+          fb_dom_cutils_ellipsis_len(uint32_t(tmp.Length()),
+                                     uint32_t(std::size(sBuf) - 1));
+      CopyUnicodeTo(tmp, 0, sBuf, len);
+    }
+    if (fb_dom_cutils_is_empty_buf(sBuf[0])) {
+#else
           std::min(uint32_t(tmp.Length()), uint32_t(std::size(sBuf) - 1));
       CopyUnicodeTo(tmp, 0, sBuf, len);
     }
     if (!sBuf[0]) {
+#endif
       sBuf[0] = char16_t(0x2026);
     }
   }
@@ -14711,7 +14737,11 @@ nsCString nsContentUtils::TruncatedURLForDisplay(nsIURI* aURL, size_t aMaxLen) {
   nsCString spec;
   if (aURL) {
     aURL->GetSpec(spec);
+#ifdef MOZ_FIREBLOOD_GECKO
+    spec.Truncate(fb_dom_cutils_trunc_url_len(aMaxLen, spec.Length()));
+#else
     spec.Truncate(std::min(aMaxLen, spec.Length()));
+#endif
   }
   return spec;
 }

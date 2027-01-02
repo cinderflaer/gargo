@@ -3915,7 +3915,11 @@ void CanvasRenderingContext2D::ArcTo(double aX1, double aY1, double aX2,
   Point p1(aX1, aY1);
   Point p2(aX2, aY2);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!p1.IsFinite() || !p2.IsFinite() || !fb_dom_c2d_arcto_finite(aRadius)) {
+#else
   if (!p1.IsFinite() || !p2.IsFinite() || !std::isfinite(aRadius)) {
+#endif
     return;
   }
 
@@ -3995,8 +3999,12 @@ void CanvasRenderingContext2D::Rect(double aX, double aY, double aW,
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_dom_c2d_rect_finite(aX, aY, aW, aH)) {
+#else
   if (!std::isfinite(aX) || !std::isfinite(aY) || !std::isfinite(aW) ||
       !std::isfinite(aH)) {
+#endif
     return;
   }
 
@@ -4019,8 +4027,12 @@ static void RoundRectImpl(
         aRadii,
     ErrorResult& aError) {
   // Step 1. If any of x, y, w, or h are infinite or NaN, then return.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_dom_c2d_roundrect_args_finite(aX, aY, aW, aH)) {
+#else
   if (!std::isfinite(aX) || !std::isfinite(aY) || !std::isfinite(aW) ||
       !std::isfinite(aH)) {
+#endif
     return;
   }
 
@@ -4052,7 +4064,11 @@ static void RoundRectImpl(
       const DOMPointInit& point = radius.GetAsDOMPointInit();
       // Step 5.1.1. If radius["x"] or radius["y"] is infinite or NaN, then
       // return.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (!fb_dom_c2d_roundrect_pt_finite(point.mX, point.mY)) {
+#else
       if (!std::isfinite(point.mX) || !std::isfinite(point.mY)) {
+#endif
         return;
       }
 
@@ -4073,7 +4089,11 @@ static void RoundRectImpl(
     // Step 5.2. If radius is a unrestricted double:
     double r = radius.GetAsUnrestrictedDouble();
     // Step 5.2.1. If radius is infinite or NaN, then return.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_dom_c2d_roundrect_r_finite(r)) {
+#else
     if (!std::isfinite(r)) {
+#endif
       return;
     }
 
@@ -5287,7 +5307,11 @@ UniquePtr<TextMetrics> CanvasRenderingContext2D::DrawOrMeasureText(
   // According to spec, the API should return an empty array if maxWidth was
   // provided but is less than or equal to zero or equal to NaN.
   if (aMaxWidth.WasPassed() &&
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_dom_c2d_max_width_empty(aMaxWidth.Value())) {
+#else
       (aMaxWidth.Value() <= 0 || std::isnan(aMaxWidth.Value()))) {
+#endif
     textToDraw.Truncate();
   }
 
@@ -7678,7 +7702,11 @@ void CanvasPath::ArcTo(double aX1, double aY1, double aX2, double aY2,
   Point p1(aX1, aY1);
   Point p2(aX2, aY2);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!p1.IsFinite() || !p2.IsFinite() || !fb_dom_c2d_arcto_finite(aRadius)) {
+#else
   if (!p1.IsFinite() || !p2.IsFinite() || !std::isfinite(aRadius)) {
+#endif
     return;
   }
 

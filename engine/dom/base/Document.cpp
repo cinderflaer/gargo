@@ -2039,8 +2039,13 @@ void Document::GetFailedCertSecurityInfo(FailedCertSecurityInfo& aInfo,
       }
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    notBefore = fb_dom_doc_clamp_not_before(minValidity, notBefore);
+    notAfter = fb_dom_doc_clamp_not_after(maxValidity, notAfter);
+#else
     notBefore = std::max(minValidity, notBefore);
     notAfter = std::min(maxValidity, notAfter);
+#endif
     nsTArray<uint8_t> certArray;
     rv = certificate->GetRawDER(certArray);
     if (NS_WARN_IF(NS_FAILED(rv))) {
@@ -11568,8 +11573,14 @@ static Maybe<LayoutDeviceToScreenScale> ParseScaleString(
   if (scale < 0) {
     return Nothing();
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return Some(LayoutDeviceToScreenScale(
+      fb_dom_doc_clamp_scale(scale, ViewportMinScale().scale,
+                             ViewportMaxScale().scale)));
+#else
   return Some(std::clamp(LayoutDeviceToScreenScale(scale), ViewportMinScale(),
                          ViewportMaxScale()));
+#endif
 }
 
 void Document::ParseScalesInViewportMetaData(
@@ -11594,7 +11605,11 @@ void Document::ParseScalesInViewportMetaData(
   // Resolve min-zoom and max-zoom values.
   // https://drafts.csswg.org/css-device-adapt/#constraining-min-max-zoom
   if (mValidMaxScale && mValidMinScale) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    mScaleMaxFloat = fb_dom_doc_max_scale_float(mScaleMinFloat, mScaleMaxFloat);
+#else
     mScaleMaxFloat = std::max(mScaleMinFloat, mScaleMaxFloat);
+#endif
   }
 }
 
@@ -11855,7 +11870,12 @@ nsViewportInfo Document::GetViewportInfo(const ScreenIntSize& aDisplaySize) {
       // Returns extend-zoom value which is MIN(mScaleFloat, mScaleMaxFloat).
       auto ComputeExtendZoom = [&]() -> float {
         if (mValidScaleFloat && effectiveValidMaxScale) {
+#ifdef MOZ_FIREBLOOD_GECKO
+          return fb_dom_doc_extend_zoom(mScaleFloat.scale,
+                                        effectiveMaxScale.scale);
+#else
           return std::min(mScaleFloat.scale, effectiveMaxScale.scale);
+#endif
         }
         if (mValidScaleFloat) {
           return mScaleFloat.scale;
@@ -12061,12 +12081,21 @@ nsViewportInfo Document::GetViewportInfo(const ScreenIntSize& aDisplaySize) {
       if (mValidScaleFloat && scaleFloat >= scaleMinFloat &&
           scaleFloat <= scaleMaxFloat) {
         CSSSize displaySize = ScreenSize(aDisplaySize) / scaleFloat;
+#ifdef MOZ_FIREBLOOD_GECKO
+        size.width = fb_dom_doc_max_css_dim(size.width, displaySize.width);
+        size.height = fb_dom_doc_max_css_dim(size.height, displaySize.height);
+      } else if (effectiveValidMaxScale) {
+        CSSSize displaySize = ScreenSize(aDisplaySize) / scaleMaxFloat;
+        size.width = fb_dom_doc_max_css_dim(size.width, displaySize.width);
+        size.height = fb_dom_doc_max_css_dim(size.height, displaySize.height);
+#else
         size.width = std::max(size.width, displaySize.width);
         size.height = std::max(size.height, displaySize.height);
       } else if (effectiveValidMaxScale) {
         CSSSize displaySize = ScreenSize(aDisplaySize) / scaleMaxFloat;
         size.width = std::max(size.width, displaySize.width);
         size.height = std::max(size.height, displaySize.height);
+#endif
       }
 
       return nsViewportInfo(

@@ -243,8 +243,13 @@ already_AddRefed<Path> SVGRectElement::BuildPath(PathBuilder* aBuilder) {
     AppendRectToPath(aBuilder, Rect(x, y, width, height));
   } else {
     // Clamp rx and ry to half the rect's width and height respectively:
+#ifdef MOZ_FIREBLOOD_GECKO
+    rx = fb_dom_svg_rect_clamp_rx(rx, width);
+    ry = fb_dom_svg_rect_clamp_ry(ry, height);
+#else
     rx = std::min(rx, width / 2);
     ry = std::min(ry, height / 2);
+#endif
 
     RectCornerRadii radii(rx, ry);
     AppendRoundedRectToPath(aBuilder, Rect(x, y, width, height), radii);

@@ -462,8 +462,13 @@ bool DrawTargetWebgl::Init(const IntSize& size, const SurfaceFormat format,
 
   mContentId = aContentId;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_dtw_exceeds_max_tex(size.width, size.height,
+                                 mSharedContext->mMaxTextureSize)) {
+#else
   if (size_t(std::max(size.width, size.height)) >
       mSharedContext->mMaxTextureSize) {
+#endif
     return false;
   }
 
@@ -1706,7 +1711,12 @@ void SharedContextWebgl::ResetPathVertexBuffer() {
     mWebgl->BindBuffer(LOCAL_GL_ARRAY_BUFFER, mPathVertexBuffer.get());
     mWebgl->UninitializedBufferData_SizeOnly(
         LOCAL_GL_ARRAY_BUFFER,
+#ifdef MOZ_FIREBLOOD_GECKO
+        fb_dom_dtw_path_vbuf_cap(size_t(mPathVertexCapacity),
+                                 sizeof(kRectVertexData)),
+#else
         std::max(size_t(mPathVertexCapacity), sizeof(kRectVertexData)),
+#endif
         LOCAL_GL_DYNAMIC_DRAW);
     mWebgl->BufferSubData(LOCAL_GL_ARRAY_BUFFER, 0, sizeof(kRectVertexData),
                           (const uint8_t*)kRectVertexData);
@@ -2903,7 +2913,11 @@ already_AddRefed<TextureHandle> SharedContextWebgl::AllocateTextureHandle(
     DrawTargetWebgl* aDT, SurfaceFormat aFormat, const IntSize& aSize,
     bool aAllowShared, bool aRenderable, const WebGLTexture* aAvoid) {
   // Don't allow allocating textures bigger than the reported limit.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_dtw_exceeds_max_tex(aSize.width, aSize.height, mMaxTextureSize)) {
+#else
   if (size_t(std::max(aSize.width, aSize.height)) > mMaxTextureSize) {
+#endif
     return nullptr;
   }
   RefPtr<TextureHandle> handle;
@@ -2913,8 +2927,13 @@ already_AddRefed<TextureHandle> SharedContextWebgl::AllocateTextureHandle(
   size_t usedBytes = BackingTexture::UsedBytes(aFormat, aSize);
   PruneTextureMemory(usedBytes, false);
   // The requested page size for shared textures.
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t pageSize = fb_dom_dtw_shared_page_size(
+      StaticPrefs::gfx_canvas_accelerated_shared_page_size(), mMaxTextureSize);
+#else
   int32_t pageSize = int32_t(std::min(
       StaticPrefs::gfx_canvas_accelerated_shared_page_size(), mMaxTextureSize));
+#endif
   if (aAllowShared && aDT &&
 #ifdef MOZ_FIREBLOOD_GECKO
       fb_dom_dt_webgl_fits_shared_page(aSize.width, aSize.height, pageSize) !=
@@ -4096,7 +4115,11 @@ bool SharedContextWebgl::BlurRectAccel(
 // where scaling won't significantly impact resultant blur quality.
 already_AddRefed<SourceSurface> SharedContextWebgl::DownscaleBlurInput(
     SourceSurface* aSurface, const IntRect& aSourceRect, int aIters) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_dtw_blur_is_tiny(aSourceRect.width, aSourceRect.height)) {
+#else
   if (std::max(aSourceRect.width, aSourceRect.height) <= 1) {
+#endif
     return nullptr;
   }
   RefPtr<TextureHandle> fullHandle;
@@ -4317,8 +4340,13 @@ already_AddRefed<TextureHandle> SharedContextWebgl::ResolveFilterInputAccel(
   // Round size to account for potential mipping from blur filters.
   int roundFactor = 2 << BLUR_ACCEL_DOWNSCALE_ITERS;
   IntSize roundSize =
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_dom_dtw_blur_needs_round(aSourceRect.width, aSourceRect.height,
+                                  BLUR_ACCEL_DOWNSCALE_SIZE)
+#else
       std::max(aSourceRect.width, aSourceRect.height) >=
               BLUR_ACCEL_DOWNSCALE_SIZE
+#endif
           ? IntSize(RoundToFactor(aSourceRect.width, roundFactor),
                     RoundToFactor(aSourceRect.height, roundFactor))
           : aSourceRect.Size();
@@ -4978,8 +5006,12 @@ static Maybe<AAStroke::VertexBuffer> GenerateStrokeVertexBuffer(
                                  ToAAStrokeLineCap(aStrokeOptions->mLineCap),
                                  ToAAStrokeLineJoin(aStrokeOptions->mLineJoin),
                                  aStrokeOptions->mMiterLimit};
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_dtw_stroke_style_invalid(style.width, style.miter_limit)) {
+#else
   if (style.width <= 0.0f || !std::isfinite(style.width) ||
       style.miter_limit <= 0.0f || !std::isfinite(style.miter_limit)) {
+#endif
     return Nothing();
   }
   AAStroke::Stroker* s = AAStroke::aa_stroke_new(

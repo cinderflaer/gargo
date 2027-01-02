@@ -3022,6 +3022,15 @@ nsresult ContentEventHandler::OnQueryCharacterAtPoint(
     AutoTArray<LayoutDeviceIntRect, 8> rects;
     // The character bounds offset/length can be set to anything,
     // so we have to be careful and clamp to the text length.
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t start = fb_dom_ceh_clamp_ec_start(
+        editContext->TextLength(), editContext->CharacterBoundsRangeStart());
+    const CheckedUint32 checkedEnd =
+        CheckedUint32(start) + editContext->CharacterBoundsLength();
+    const uint32_t end = fb_dom_ceh_clamp_ec_end(
+        checkedEnd.isValid() ? checkedEnd.value() : UINT32_MAX,
+        editContext->TextLength());
+#else
     const uint32_t start = std::min(editContext->TextLength(),
                                     editContext->CharacterBoundsRangeStart());
     const CheckedUint32 checkedEnd =
@@ -3029,6 +3038,7 @@ nsresult ContentEventHandler::OnQueryCharacterAtPoint(
     const uint32_t end =
         std::min(checkedEnd.isValid() ? checkedEnd.value() : UINT32_MAX,
                  editContext->TextLength());
+#endif
     rv = editContext->GetCharacterBounds(start, end, rects);
     if (NS_SUCCEEDED(rv)) {
       for (uint32_t i : IntegerRange(start, end)) {
@@ -3296,8 +3306,14 @@ Result<uint32_t, nsresult> ContentEventHandler::GetFlatTextLengthInRange(
     }
     if (const Text* textNode = Text::FromNode(content)) {
       length += content == endPosition.GetContainer()
+#ifdef MOZ_FIREBLOOD_GECKO
+                    ? fb_dom_ceh_clamp_text_offset(
+                          textNode->TextDataLength(),
+                          endPosition.ValidOrInvalidOffset())
+#else
                     ? std::min(textNode->TextDataLength(),
                                endPosition.ValidOrInvalidOffset())
+#endif
                     : textNode->TextDataLength();
     } else if (ShouldBreakLineBefore(*content, aRootElement)) {
       // If the start position is start of this node but doesn't include the

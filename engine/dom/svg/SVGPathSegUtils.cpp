@@ -202,7 +202,11 @@ void SVGPathSegUtils::TraversePathSegment(const StylePathCommand& aCommand,
       Point to(aCommand.h_line.x.IsToPosition() ? x : aState.pos.x + x,
                aState.pos.y);
       if (aState.ShouldUpdateLengthAndControlPoints()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        aState.length += fb_dom_svg_seg_hline_len(to.x, aState.pos.x);
+#else
         aState.length += std::abs(to.x - aState.pos.x);
+#endif
         aState.cp1 = aState.cp2 = to;
       }
       aState.pos = to;
@@ -213,7 +217,11 @@ void SVGPathSegUtils::TraversePathSegment(const StylePathCommand& aCommand,
       Point to(aState.pos.x,
                aCommand.v_line.y.IsToPosition() ? y : aState.pos.y + y);
       if (aState.ShouldUpdateLengthAndControlPoints()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        aState.length += fb_dom_svg_seg_vline_len(to.y, aState.pos.y);
+#else
         aState.length += std::abs(to.y - aState.pos.y);
+#endif
         aState.cp1 = aState.cp2 = to;
       }
       aState.pos = to;

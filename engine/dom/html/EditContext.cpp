@@ -449,7 +449,11 @@ void EditContext::UpdateTextInternal(uint32_t aRangeStart, uint32_t aRangeEnd,
   start = std::min(start, TextLength());
   uint32_t end = std::max(aRangeStart, aRangeEnd);
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+  end = fb_dom_editctx_clamp_end(end, TextLength());
+#else
   end = std::min(end, TextLength());
+#endif
   if (mSelectionStart == mSelectionEnd && start <= mSelectionStart &&
       end >= mSelectionStart) {
     // The character before or after the caret has changed.
@@ -506,8 +510,13 @@ void EditContext::UpdateSelectionBounds(const DOMRect& aSelectionBounds) {
 void EditContext::UpdateTextAndFireEvent(
     uint32_t aStart, uint32_t aEnd, const nsAString& aString,
     PreventSetSelection aPreventSetSelection) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  aStart = fb_dom_editctx_clamp_start(aStart, TextLength());
+  aEnd = fb_dom_editctx_clamp_end(aEnd, TextLength());
+#else
   aStart = std::min(aStart, TextLength());
   aEnd = std::min(aEnd, TextLength());
+#endif
   if (aStart == aEnd && aString.IsEmpty()) {
     // Edit doesn't change anything
     return;
@@ -582,8 +591,15 @@ void EditContext::DoSetSelection(WidgetSelectionEvent& aEvent) {
               static_cast<void*>(this), __func__, aEvent.mOffset,
               aEvent.mLength, aEvent.mDirection,
               aEvent.mExpandToClusterBoundary);
+#ifdef MOZ_FIREBLOOD_GECKO
+  TextRange range(
+      fb_dom_editctx_clamp_evt_offset(aEvent.mOffset, TextLength()),
+      fb_dom_editctx_clamp_evt_end(aEvent.mOffset, aEvent.mLength,
+                                   TextLength()));
+#else
   TextRange range(std::min(aEvent.mOffset, TextLength()),
                   std::min(aEvent.mOffset + aEvent.mLength, TextLength()));
+#endif
   if (aEvent.ShouldExpandToClusterBoundary()) {
     range = ExpandRangeToClusterBoundaries(range);
   }
@@ -814,8 +830,15 @@ auto EditContext::ExpandRangeToClusterBoundaries(TextRange aRange) const
 #else
     uint32_t startTextOffset = std::max(start, kContext) - kContext;
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+    GetTextSubstring(startTextOffset,
+                     fb_dom_editctx_clamp_ctx_end(start, kContext,
+                                                  TextLength()),
+                     startText);
+#else
     GetTextSubstring(startTextOffset, std::min(start + kContext, TextLength()),
                      startText);
+#endif
     intl::GraphemeClusterBreakIteratorUtf16 iter(startText);
     // find first grapheme cluster break before or equal to aStart
     while (Maybe<uint32_t> i = iter.Next()) {
@@ -833,8 +856,14 @@ auto EditContext::ExpandRangeToClusterBoundaries(TextRange aRange) const
 #else
     uint32_t endTextOffset = std::max(end, kContext) - kContext;
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+    GetTextSubstring(endTextOffset,
+                     fb_dom_editctx_clamp_ctx_end(end, kContext, TextLength()),
+                     endText);
+#else
     GetTextSubstring(endTextOffset, std::min(end + kContext, TextLength()),
                      endText);
+#endif
     // find first grapheme cluster break after or equal to aEnd
     intl::GraphemeClusterBreakIteratorUtf16 iter(endText);
     while (Maybe<uint32_t> i = iter.Next()) {

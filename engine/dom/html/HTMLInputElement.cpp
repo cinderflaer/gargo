@@ -2068,7 +2068,11 @@ void HTMLInputElement::SetValueAsDate(JSContext* aCx,
   // At this point we know we're not a file input, so we can just pass "not
   // system" as the caller type, since the caller type only matters in the file
   // input case.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_input_ms_is_nan(milliseconds)) {
+#else
   if (std::isnan(milliseconds)) {
+#endif
     SetValue(u""_ns, CallerType::NonSystem, aRv);
     return;
   }
@@ -2082,7 +2086,11 @@ void HTMLInputElement::SetValueAsDate(JSContext* aCx,
   double year = JS::YearFromTime(milliseconds);
   double month = JS::MonthFromTime(milliseconds);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_input_year_month_nan(year, month)) {
+#else
   if (std::isnan(year) || std::isnan(month)) {
+#endif
     SetValue(u""_ns, CallerType::NonSystem, aRv);
     return;
   }
@@ -2093,7 +2101,11 @@ void HTMLInputElement::SetValueAsDate(JSContext* aCx,
 
 void HTMLInputElement::SetValueAsNumber(double aValueAsNumber,
                                         ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_input_val_is_inf(aValueAsNumber)) {
+#else
   if (std::isinf(aValueAsNumber)) {
+#endif
     aRv.ThrowTypeError("Value being assigned is infinite.");
     return;
   }
