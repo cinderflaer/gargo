@@ -190,7 +190,11 @@ void CCGCScheduler::NoteGCEnd() {
 }
 
 void CCGCScheduler::NoteGCSliceEnd(TimeStamp aStart, TimeStamp aEnd) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ccgc2_major_no_reason(static_cast<uint32_t>(mMajorGCReason), static_cast<uint32_t>(JS::GCReason::NO_REASON)) != 0u) {
+#else
   if (mMajorGCReason == JS::GCReason::NO_REASON) {
+#endif
     // Internally-triggered GCs do not wait for the parent's permission to
     // proceed. This flag won't be checked during an incremental GC anyway,
     // but it better reflects reality.
@@ -666,7 +670,11 @@ void CCGCScheduler::MaybePokeCC(TimeStamp aNow, uint32_t aSuspectedCCObjects) {
   }
 
   CCReason reason = ShouldScheduleCC(aNow, aSuspectedCCObjects);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ccgc2_not_cc_no_reason(static_cast<uint32_t>(reason), static_cast<uint32_t>(CCReason::NO_REASON)) != 0u) {
+#else
   if (reason != CCReason::NO_REASON) {
+#endif
     // We can kill some objects before running forgetSkippable.
     nsCycleCollector_dispatchDeferredDeletion();
 
@@ -860,7 +868,11 @@ CCRunnerStep CCGCScheduler::AdvanceCCRunner(TimeStamp aDeadline, TimeStamp aNow,
     return {CCRunnerAction::StopRunning, Yield};
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ccgc2_runner_canceled(static_cast<uint32_t>(mCCRunnerState), static_cast<uint32_t>(CCRunnerState::Canceled)) != 0u) {
+#else
   if (mCCRunnerState == CCRunnerState::Canceled) {
+#endif
     // When we cancel a cycle, there may have been a final ForgetSkippable.
     return {CCRunnerAction::StopRunning, Yield};
   }
@@ -880,7 +892,11 @@ CCRunnerStep CCGCScheduler::AdvanceCCRunner(TimeStamp aDeadline, TimeStamp aNow,
       // The kMaxCCLockedoutTime limit guarantees that we end up calling
       // forgetSkippable and CycleCollectNow eventually.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_ccgc2_not_collecting(static_cast<uint32_t>(mCCRunnerState), static_cast<uint32_t>(CCRunnerState::CycleCollecting)) != 0u) {
+#else
       if (mCCRunnerState != CCRunnerState::CycleCollecting) {
+#endif
         mCCRunnerState = CCRunnerState::ReducePurple;
         mCCRunnerEarlyFireCount = 0;
         mCCDelay = kCCDelay / int64_t(3);
@@ -1023,7 +1039,11 @@ GCRunnerStep CCGCScheduler::GetNextGCRunnerAction(TimeStamp aDeadline) const {
   }
 
   // Service a non-eager GC request first, even if it requires waiting.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ccgc2_not_major_none(static_cast<uint32_t>(mMajorGCReason), static_cast<uint32_t>(JS::GCReason::NO_REASON)) != 0u) {
+#else
   if (mMajorGCReason != JS::GCReason::NO_REASON) {
+#endif
     return {mReadyForMajorGC ? GCRunnerAction::StartMajorGC
                              : GCRunnerAction::WaitToMajorGC,
             mMajorGCReason};
@@ -1031,13 +1051,21 @@ GCRunnerStep CCGCScheduler::GetNextGCRunnerAction(TimeStamp aDeadline) const {
 
   // Now for eager requests, which are ignored unless we're idle.
   if (!aDeadline.IsNull()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_ccgc2_not_eager_maj_none(static_cast<uint32_t>(mEagerMajorGCReason), static_cast<uint32_t>(JS::GCReason::NO_REASON)) != 0u) {
+#else
     if (mEagerMajorGCReason != JS::GCReason::NO_REASON) {
+#endif
       return {mReadyForMajorGC ? GCRunnerAction::StartMajorGC
                                : GCRunnerAction::WaitToMajorGC,
               mEagerMajorGCReason};
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_ccgc2_not_eager_min_none(static_cast<uint32_t>(mEagerMinorGCReason), static_cast<uint32_t>(JS::GCReason::NO_REASON)) != 0u) {
+#else
     if (mEagerMinorGCReason != JS::GCReason::NO_REASON) {
+#endif
       return {GCRunnerAction::MinorGC, mEagerMinorGCReason};
     }
   }

@@ -196,7 +196,11 @@ nsresult ContentIteratorBase<NodeType>::Init(nsINode* aRoot) {
     return NS_ERROR_NULL_POINTER;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cit2_order_pre_1(static_cast<uint32_t>(mOrder), static_cast<uint32_t>(Order::Pre)) != 0u) {
+#else
   if (mOrder == Order::Pre) {
+#endif
     mFirst = aRoot;
     mLast = ContentIteratorBase::GetDeepLastInclusiveDescendant<TreeKind::DOM>(
         aRoot);
@@ -397,7 +401,11 @@ nsINode* ContentIteratorBase<NodeType>::Initializer::DetermineFirstNode()
   if (!cChild) {
     // No children (possibly a <br> or text node), or index is after last child.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_cit2_order_pre_2(static_cast<uint32_t>(mIterator.mOrder), static_cast<uint32_t>(Order::Pre)) != 0u) {
+#else
     if (mIterator.mOrder == Order::Pre) {
+#endif
       // XXX: In the future, if start offset is after the last
       //      character in the cdata node, should we set mFirst to
       //      the next sibling?
@@ -437,7 +445,11 @@ nsINode* ContentIteratorBase<NodeType>::Initializer::DetermineFirstNode()
     return mStart.GetContainer()->AsContent();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cit2_order_pre_3(static_cast<uint32_t>(mIterator.mOrder), static_cast<uint32_t>(Order::Pre)) != 0u) {
+#else
   if (mIterator.mOrder == Order::Pre) {
+#endif
     return cChild;
   }
 
@@ -464,7 +476,11 @@ ContentIteratorBase<NodeType>::Initializer::DetermineLastNode() const {
 
   if (endIsCharacterData || !mEnd.GetContainer()->HasChildren() ||
       mEnd.IsStartOfContainer()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_cit2_order_pre_4(static_cast<uint32_t>(mIterator.mOrder), static_cast<uint32_t>(Order::Pre)) != 0u) {
+#else
     if (mIterator.mOrder == Order::Pre) {
+#endif
       if (NS_WARN_IF(!mEnd.GetContainer()->IsContent())) {
         // Not much else to do here...
         return nullptr;
@@ -521,7 +537,11 @@ ContentIteratorBase<NodeType>::Initializer::DetermineLastNode() const {
     return Err(NS_ERROR_FAILURE);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cit2_order_pre_5(static_cast<uint32_t>(mIterator.mOrder), static_cast<uint32_t>(Order::Pre)) != 0u) {
+#else
   if (mIterator.mOrder == Order::Pre) {
+#endif
     nsINode* const result =
         ContentIteratorBase::GetDeepLastInclusiveDescendant<TreeKind::DOM>(
             cChild);
@@ -735,7 +755,11 @@ nsINode* ContentIteratorBase<NodeType>::NextNode(nsINode* aNode) {
   nsINode* node = aNode;
 
   // if we are a Pre-order iterator, use pre-order
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cit2_order_pre_6(static_cast<uint32_t>(mOrder), static_cast<uint32_t>(Order::Pre)) != 0u) {
+#else
   if (mOrder == Order::Pre) {
+#endif
     // if it has children then next node is first child
     if (nsIContent* const firstChild = node->GetFirstChild<aKind>()) {
       return firstChild;
@@ -775,7 +799,11 @@ nsINode* ContentIteratorBase<NodeType>::PrevNode(nsINode* aNode) {
   nsINode* node = aNode;
 
   // if we are a Pre-order iterator, use pre-order
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cit2_order_pre_7(static_cast<uint32_t>(mOrder), static_cast<uint32_t>(Order::Pre)) != 0u) {
+#else
   if (mOrder == Order::Pre) {
+#endif
     nsINode* parent = node->GetParentNode<aKind>();
     if (NS_WARN_IF(!parent)) {
       MOZ_ASSERT(parent, "The node is the root node but not the first node");
@@ -894,7 +922,11 @@ nsresult ContentIteratorBase<NodeType>::PositionAt(nsINode* aCurNode) {
   RawRangeBoundary last(mLast, 0u);
 
   if (mFirst && mLast) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_cit2_order_pre_8(static_cast<uint32_t>(mOrder), static_cast<uint32_t>(Order::Pre)) != 0u) {
+#else
     if (mOrder == Order::Pre) {
+#endif
       // In pre we want to record the point immediately before mFirst, which is
       // the point immediately after mFirst's previous sibling.
       first = {mFirst->GetParentNode(), mFirst->GetPreviousSibling()};

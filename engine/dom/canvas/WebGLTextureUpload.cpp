@@ -136,7 +136,11 @@ Maybe<webgl::TexUnpackBlobDesc> FromDomElem(const ClientWebGLContext& webgl,
 
   uint32_t flags = kDefaultSurfaceFromElementFlags;
   const auto& unpacking = webgl.State().mPixelUnpackState;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wgltu2_cs_conv_none(static_cast<uint32_t>(unpacking.colorspaceConversion), static_cast<uint32_t>(LOCAL_GL_NONE)) != 0u) {
+#else
   if (unpacking.colorspaceConversion == LOCAL_GL_NONE) {
+#endif
     flags |= nsLayoutUtils::SFE_NO_COLORSPACE_CONVERSION;
   } else if (gfx::gfxVars::WaylandWideGamutOutput() &&
              !(webgl.GetChild() && gfx::gfxVars::GPUProcessEnabled())) {
@@ -572,7 +576,11 @@ class UploadInitMemTracker {
   bool EnsureImageDataZeroedBeforePartialUpload(WebGLTexture* tex,
                                                 TexImageTarget target,
                                                 uint32_t level) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wgltu2_not_needs_partial(static_cast<uint32_t>(uploadInitState), static_cast<uint32_t>(UploadMem::NeedsPartial)) != 0u) {
+#else
     if (uploadInitState != UploadMem::NeedsPartial) {
+#endif
       return true;
     }
 
@@ -599,7 +607,11 @@ class UploadInitMemTracker {
   // Marks slices associated to a full upload as initialized, clearing
   // uninitialized slices if all slices are initialized.
   void ClearSliceUninitAfterFullUpload() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wgltu2_not_needs_full(static_cast<uint32_t>(uploadInitState), static_cast<uint32_t>(UploadMem::NeedsFull)) != 0u) {
+#else
     if (uploadInitState != UploadMem::NeedsFull) {
+#endif
       return;
     }
 
@@ -842,7 +854,11 @@ static bool ValidateFormatAndSize(const WebGLContext* webgl,
   // meaningful error message.
   auto baseImageSize = CheckedInt<uint64_t>(format->estimatedBytesPerPixel) *
                        (uint32_t)size.x * (uint32_t)size.y * (uint32_t)size.z;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wgltu2_is_cubemap(static_cast<uint32_t>(target), static_cast<uint32_t>(LOCAL_GL_TEXTURE_CUBE_MAP)) != 0u) {
+#else
   if (target == LOCAL_GL_TEXTURE_CUBE_MAP) {
+#endif
     baseImageSize *= 6;
   }
   if (!baseImageSize.isValid() ||
@@ -944,7 +960,11 @@ void WebGLTexture::TexStorage(TexTarget target, uint32_t levels,
     // If these are all zero, then some earlier level was the final 1x1(x1)
     // level.
     bool ok = lastLevelWidth || lastLevelHeight;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wgltu2_is_tex_3d(static_cast<uint32_t>(target), static_cast<uint32_t>(LOCAL_GL_TEXTURE_3D)) != 0u) {
+#else
     if (target == LOCAL_GL_TEXTURE_3D) {
+#endif
       const auto lastLevelDepth = uint32_t(size.z) >> lastLevel;
       ok |= bool(lastLevelDepth);
     }
@@ -967,7 +987,11 @@ void WebGLTexture::TexStorage(TexTarget target, uint32_t levels,
 
   mContext->OnDataAllocCall();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wgltu2_is_oom_1(static_cast<uint32_t>(error), static_cast<uint32_t>(LOCAL_GL_OUT_OF_MEMORY)) != 0u) {
+#else
   if (error == LOCAL_GL_OUT_OF_MEMORY) {
+#endif
     mContext->ErrorOutOfMemory("Ran out of memory during texture allocation.");
     Truncate();
     return;
@@ -1171,7 +1195,11 @@ void WebGLTexture::TexImage(uint32_t level, GLenum respecFormat,
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wgltu2_is_oom_2(static_cast<uint32_t>(glError), static_cast<uint32_t>(LOCAL_GL_OUT_OF_MEMORY)) != 0u) {
+#else
   if (glError == LOCAL_GL_OUT_OF_MEMORY) {
+#endif
     mContext->ErrorOutOfMemory("Driver ran out of memory during upload.");
     Truncate();
     return;
@@ -1385,7 +1413,11 @@ void WebGLTexture::CompressedTexImage(bool sub, GLenum imageTarget,
                                     offset.y, offset.z, size.x, size.y, size.z,
                                     formatEnum, imageSize, ptr);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wgltu2_is_oom_3(static_cast<uint32_t>(error), static_cast<uint32_t>(LOCAL_GL_OUT_OF_MEMORY)) != 0u) {
+#else
   if (error == LOCAL_GL_OUT_OF_MEMORY) {
+#endif
     mContext->ErrorOutOfMemory("Ran out of memory during upload.");
     Truncate();
     return;
@@ -1440,7 +1472,11 @@ static bool ValidateCopyTexImageFormats(WebGLContext* webgl,
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wgltu2_is_rgb9_e5(static_cast<uint32_t>(dstFormat->effectiveFormat), static_cast<uint32_t>(webgl::EffectiveFormat::RGB9_E5)) != 0u) {
+#else
   if (dstFormat->effectiveFormat == webgl::EffectiveFormat::RGB9_E5) {
+#endif
     webgl->ErrorInvalidOperation(
         "RGB9_E5 is an invalid destination for"
         " CopyTex(Sub)Image. (GLES 3.0.4 p145)");
@@ -1579,7 +1615,11 @@ ScopedCopyTexImageSource::ScopedCopyTexImageSource(
                                  LOCAL_GL_RENDERBUFFER, rgbaRB);
 
     const GLenum status = gl->fCheckFramebufferStatus(LOCAL_GL_FRAMEBUFFER);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wgltu2_not_fb_complete(static_cast<uint32_t>(status), static_cast<uint32_t>(LOCAL_GL_FRAMEBUFFER_COMPLETE)) != 0u) {
+#else
     if (status != LOCAL_GL_FRAMEBUFFER_COMPLETE) {
+#endif
       MOZ_CRASH("GFX: Temp framebuffer is not complete.");
     }
   }
@@ -1891,7 +1931,11 @@ static bool DoCopyTexOrSubImage(WebGLContext* webgl, bool isSubImage,
     return true;
   } while (false);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wgltu2_is_oom_4(static_cast<uint32_t>(error), static_cast<uint32_t>(LOCAL_GL_OUT_OF_MEMORY)) != 0u) {
+#else
   if (error == LOCAL_GL_OUT_OF_MEMORY) {
+#endif
     webgl->ErrorOutOfMemory("Ran out of memory during texture copy.");
     tex->Truncate();
     return false;

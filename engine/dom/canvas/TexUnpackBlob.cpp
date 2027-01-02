@@ -389,7 +389,11 @@ std::unique_ptr<TexUnpackBlob> TexUnpackBlob::Create(
       return new TexUnpackSurface(desc);
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_tub2_not_non_premul(static_cast<uint32_t>(desc.srcAlphaType), static_cast<uint32_t>(gfxAlphaType::NonPremult)) != 0u) {
+#else
     if (desc.srcAlphaType != gfxAlphaType::NonPremult) {
+#endif
       MOZ_ASSERT(false);
       return nullptr;
     }
@@ -769,7 +773,11 @@ const char* BlitPreventReason(
     return "non-zero UNPACK_SKIP_* not yet supported";
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_tub2_not_opaque_1(static_cast<uint32_t>(desc.srcAlphaType), static_cast<uint32_t>(gfxAlphaType::Opaque)) != 0u) {
+#else
   if (desc.srcAlphaType != gfxAlphaType::Opaque) {
+#endif
     const bool srcIsPremult = (desc.srcAlphaType == gfxAlphaType::Premult);
     const auto& dstIsPremult = unpacking.premultiplyAlpha;
     if (srcIsPremult != dstIsPremult && !allowConversion) {
@@ -783,7 +791,11 @@ const char* BlitPreventReason(
   }
 
   const auto formatReason = [&]() -> const char* {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_tub2_not_ubyte(static_cast<uint32_t>(pi.type), static_cast<uint32_t>(LOCAL_GL_UNSIGNED_BYTE)) != 0u) {
+#else
     if (pi.type != LOCAL_GL_UNSIGNED_BYTE) {
+#endif
       return "`unpackType` must be `UNSIGNED_BYTE`";
     }
 
@@ -1006,7 +1018,11 @@ bool TexUnpackSurface::BlitSd(
     }
 
     const GLenum status = gl->fCheckFramebufferStatus(LOCAL_GL_FRAMEBUFFER);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_tub2_not_fb_complete(static_cast<uint32_t>(status), static_cast<uint32_t>(LOCAL_GL_FRAMEBUFFER_COMPLETE)) != 0u) {
+#else
     if (status != LOCAL_GL_FRAMEBUFFER_COMPLETE) {
+#endif
       if (allowFallback) {
         return false;
       }
@@ -1021,7 +1037,11 @@ bool TexUnpackSurface::BlitSd(
       fbSize = gfx::IntSize(imageInfo.mWidth, imageInfo.mHeight);
     }
     Maybe<gfxAlphaType> convertAlpha;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_tub2_not_opaque_2(static_cast<uint32_t>(mDesc.srcAlphaType), static_cast<uint32_t>(gfxAlphaType::Opaque)) != 0u) {
+#else
     if (mDesc.srcAlphaType != gfxAlphaType::Opaque) {
+#endif
       const bool srcIsPremult = mDesc.srcAlphaType == gfxAlphaType::Premult;
       const bool dstIsPremult = unpacking.premultiplyAlpha;
       if (srcIsPremult != dstIsPremult) {

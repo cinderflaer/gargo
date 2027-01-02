@@ -522,7 +522,11 @@ void txMozillaXSLTProcessor::ImportStylesheet(nsINode& aStyle,
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xslt2_not_none_1(static_cast<uint32_t>(mState), static_cast<uint32_t>(State::None)) != 0u) {
+#else
   if (mState != State::None) {
+#endif
     aRv.ThrowInvalidStateError("Invalid call.");
     return;
   }
@@ -572,7 +576,11 @@ already_AddRefed<Document> txMozillaXSLTProcessor::TransformToDocument(
     return nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xslt2_not_none_2(static_cast<uint32_t>(mState), static_cast<uint32_t>(State::None)) != 0u) {
+#else
   if (mState != State::None) {
+#endif
     aRv.ThrowInvalidStateError("Invalid call.");
     return nullptr;
   }
@@ -771,7 +779,11 @@ already_AddRefed<DocumentFragment> txMozillaXSLTProcessor::TransformToFragment(
     return nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xslt2_not_none_3(static_cast<uint32_t>(mState), static_cast<uint32_t>(State::None)) != 0u) {
+#else
   if (mState != State::None) {
+#endif
     aRv.ThrowInvalidStateError("Invalid call.");
     return nullptr;
   }
@@ -824,7 +836,11 @@ void txMozillaXSLTProcessor::SetParameter(const nsAString& aNamespaceURI,
                                           const nsAString& aLocalName,
                                           const XSLTParameterValue& aValue,
                                           ErrorResult& aError) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xslt2_not_none_4(static_cast<uint32_t>(mState), static_cast<uint32_t>(State::None)) != 0u) {
+#else
   if (mState != State::None) {
+#endif
     aError.ThrowInvalidStateError("Invalid call.");
     return;
   }
@@ -917,7 +933,11 @@ void txMozillaXSLTProcessor::GetParameter(
 void txMozillaXSLTProcessor::RemoveParameter(const nsAString& aNamespaceURI,
                                              const nsAString& aLocalName,
                                              ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xslt2_not_none_5(static_cast<uint32_t>(mState), static_cast<uint32_t>(State::None)) != 0u) {
+#else
   if (mState != State::None) {
+#endif
     aRv.ThrowInvalidStateError("Invalid call.");
     return;
   }
@@ -936,7 +956,11 @@ void txMozillaXSLTProcessor::RemoveParameter(const nsAString& aNamespaceURI,
 }
 
 void txMozillaXSLTProcessor::ClearParameters(ErrorResult& aError) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xslt2_not_none_6(static_cast<uint32_t>(mState), static_cast<uint32_t>(State::None)) != 0u) {
+#else
   if (mState != State::None) {
+#endif
     aError.ThrowInvalidStateError("Invalid call.");
     return;
   }
@@ -945,7 +969,11 @@ void txMozillaXSLTProcessor::ClearParameters(ErrorResult& aError) {
 }
 
 void txMozillaXSLTProcessor::Reset(ErrorResult& aError) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xslt2_not_none_7(static_cast<uint32_t>(mState), static_cast<uint32_t>(State::None)) != 0u) {
+#else
   if (mState != State::None) {
+#endif
     aError.ThrowInvalidStateError("Invalid call.");
     return;
   }
@@ -1191,7 +1219,11 @@ void txMozillaXSLTProcessor::notifyError() {
 }
 
 nsresult txMozillaXSLTProcessor::ensureStylesheet() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xslt2_not_none_8(static_cast<uint32_t>(mState), static_cast<uint32_t>(State::None)) != 0u) {
+#else
   if (mState != State::None) {
+#endif
     return NS_ERROR_FAILURE;
   }
   mozilla::AutoRestore<State> restore(mState);

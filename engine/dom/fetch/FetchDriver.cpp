@@ -246,13 +246,21 @@ AlternativeDataStreamListener::OnDataAvailable(nsIRequest* aRequest,
                                                uint32_t aCount) {
   FETCH_LOG(
       ("FetchDriver::OnDataAvailable this=%p, request=%p", this, aRequest));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_fd2_alt_loading(static_cast<uint32_t>(mStatus), static_cast<uint32_t>(AlternativeDataStreamListener::LOADING)) != 0u) {
+#else
   if (mStatus == AlternativeDataStreamListener::LOADING) {
+#endif
     MOZ_ASSERT(mPipeAlternativeOutputStream);
     uint32_t read = 0;
     return aInputStream->ReadSegments(
         NS_CopySegmentToStream, mPipeAlternativeOutputStream, aCount, &read);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_fd2_alt_fallback_1(static_cast<uint32_t>(mStatus), static_cast<uint32_t>(AlternativeDataStreamListener::FALLBACK)) != 0u) {
+#else
   if (mStatus == AlternativeDataStreamListener::FALLBACK) {
+#endif
     MOZ_ASSERT(mFetchDriver);
     RefPtr<FetchDriver> fetchDriver = mFetchDriver;
     return fetchDriver->OnDataAvailable(aRequest, aInputStream, aOffset,
@@ -270,12 +278,20 @@ AlternativeDataStreamListener::OnStopRequest(
   // here by taking the ownership to a loacl variable.
   RefPtr<FetchDriver> fetchDriver = std::move(mFetchDriver);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_fd2_alt_canceled(static_cast<uint32_t>(mStatus), static_cast<uint32_t>(AlternativeDataStreamListener::CANCELED)) != 0u) {
+#else
   if (mStatus == AlternativeDataStreamListener::CANCELED) {
+#endif
     // do nothing
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_fd2_alt_fallback_2(static_cast<uint32_t>(mStatus), static_cast<uint32_t>(AlternativeDataStreamListener::FALLBACK)) != 0u) {
+#else
   if (mStatus == AlternativeDataStreamListener::FALLBACK) {
+#endif
     MOZ_ASSERT(fetchDriver);
     return fetchDriver->OnStopRequest(aRequest, aStatusCode);
   }
@@ -743,7 +759,11 @@ nsresult FetchDriver::HttpFetch(
     // deadlock where the server generates the CSS/JS only after a fetch.
     // Other destinations, for example an image that a service worker fetches
     // for an intercepted request, keep their class of service.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_fd2_dest_empty(static_cast<uint32_t>(destination), static_cast<uint32_t>(RequestDestination::_empty)) != 0u) {
+#else
     if (destination == RequestDestination::_empty) {
+#endif
       cos->AddClassFlags(nsIClassOfService::Unblocked);
     }
 

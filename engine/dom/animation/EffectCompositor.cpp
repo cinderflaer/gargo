@@ -125,7 +125,11 @@ bool FindAnimationsForCompositor(
   AnimationPerformanceWarning::Type warning =
       AnimationPerformanceWarning::Type::None;
   if (!EffectCompositor::AllowCompositorAnimationsOnFrame(aFrame, warning)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_ecmp2_not_warn_none_1(static_cast<uint32_t>(warning), static_cast<uint32_t>(AnimationPerformanceWarning::Type::None)) != 0u) {
+#else
     if (warning != AnimationPerformanceWarning::Type::None) {
+#endif
       EffectCompositor::SetPerformanceWarning(
           aFrame, aPropertySet, AnimationPerformanceWarning(warning));
     }
@@ -154,7 +158,11 @@ bool FindAnimationsForCompositor(
     KeyframeEffect::MatchForCompositor matchResult =
         effect->IsMatchForCompositor(aPropertySet, aFrame, *effects,
                                      effectWarning);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_ecmp2_not_warn_none_2(static_cast<uint32_t>(effectWarning), static_cast<uint32_t>(AnimationPerformanceWarning::Type::None)) != 0u) {
+#else
     if (effectWarning != AnimationPerformanceWarning::Type::None) {
+#endif
       EffectCompositor::SetPerformanceWarning(
           aFrame, aPropertySet, AnimationPerformanceWarning(effectWarning));
     }
@@ -170,7 +178,11 @@ bool FindAnimationsForCompositor(
       return false;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_ecmp2_match_comp_no(static_cast<uint32_t>(matchResult), static_cast<uint32_t>(KeyframeEffect::MatchForCompositor::No)) != 0u) {
+#else
     if (matchResult == KeyframeEffect::MatchForCompositor::No) {
+#endif
       continue;
     }
 
@@ -178,7 +190,11 @@ bool FindAnimationsForCompositor(
       aMatches->AppendElement(effect->GetAnimation());
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_ecmp2_match_comp_yes(static_cast<uint32_t>(matchResult), static_cast<uint32_t>(KeyframeEffect::MatchForCompositor::Yes)) != 0u) {
+#else
     if (matchResult == KeyframeEffect::MatchForCompositor::Yes) {
+#endif
       foundRunningAnimations = true;
     }
   }
@@ -218,7 +234,11 @@ void EffectCompositor::RequestRestyle(dom::Element* aElement,
   PseudoElementHashEntry::KeyType key = {aElement, aPseudoRequest};
 
   bool& restyleEntry = elementsToRestyle.LookupOrInsert(key, false);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ecmp2_restyle_throttled(static_cast<uint32_t>(aRestyleType), static_cast<uint32_t>(RestyleType::Throttled)) != 0u) {
+#else
   if (aRestyleType == RestyleType::Throttled) {
+#endif
     mPresContext->PresShell()->SetNeedThrottledAnimationFlush();
   } else {
     // Update hashtable first in case PostRestyleForAnimation mutates it
@@ -230,7 +250,11 @@ void EffectCompositor::RequestRestyle(dom::Element* aElement,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ecmp2_restyle_layer(static_cast<uint32_t>(aRestyleType), static_cast<uint32_t>(RestyleType::Layer)) != 0u) {
+#else
   if (aRestyleType == RestyleType::Layer) {
+#endif
     mPresContext->RestyleManager()->IncrementAnimationGeneration();
     if (auto* effectSet = EffectSet::Get(aElement, aPseudoRequest)) {
       effectSet->UpdateAnimationGeneration(mPresContext);

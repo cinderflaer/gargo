@@ -309,7 +309,11 @@ nsresult TCPSocket::InitWithTransport(nsISocketTransport* aTransport) {
 }
 
 void TCPSocket::UpgradeToSecure(mozilla::ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_tcp2_not_open_1(static_cast<uint32_t>(mReadyState), static_cast<uint32_t>(TCPReadyState::Open)) != 0u) {
+#else
   if (mReadyState != TCPReadyState::Open) {
+#endif
     aRv.Throw(NS_ERROR_FAILURE);
     return;
   }
@@ -457,7 +461,11 @@ void TCPSocket::NotifyCopyComplete(nsresult aStatus) {
     FireEvent(u"drain"_ns);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_tcp2_is_closing(static_cast<uint32_t>(mReadyState), static_cast<uint32_t>(TCPReadyState::Closing)) != 0u) {
+#else
   if (mReadyState == TCPReadyState::Closing) {
+#endif
     if (mSocketOutputStream) {
       mSocketOutputStream->Close();
       mSocketOutputStream = nullptr;
@@ -653,7 +661,11 @@ void TCPSocket::Resume(mozilla::ErrorResult& aRv) {
 nsresult TCPSocket::MaybeReportErrorAndCloseIfOpen(nsresult status) {
   // If we're closed, we've already reported the error or just don't need to
   // report the error.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_tcp2_is_closed(static_cast<uint32_t>(mReadyState), static_cast<uint32_t>(TCPReadyState::Closed)) != 0u) {
+#else
   if (mReadyState == TCPReadyState::Closed) {
+#endif
     return NS_OK;
   }
 
@@ -814,7 +826,11 @@ void TCPSocket::CloseHelper(bool waitForUnsentData) {
 }
 
 bool TCPSocket::Send(const nsACString& aData, mozilla::ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_tcp2_not_open_2(static_cast<uint32_t>(mReadyState), static_cast<uint32_t>(TCPReadyState::Open)) != 0u) {
+#else
   if (mReadyState != TCPReadyState::Open) {
+#endif
     aRv.Throw(NS_ERROR_FAILURE);
     return false;
   }
@@ -842,7 +858,11 @@ bool TCPSocket::Send(const nsACString& aData, mozilla::ErrorResult& aRv) {
 bool TCPSocket::Send(const ArrayBuffer& aData, uint32_t aByteOffset,
                      const Optional<uint32_t>& aByteLength,
                      mozilla::ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_tcp2_not_open_3(static_cast<uint32_t>(mReadyState), static_cast<uint32_t>(TCPReadyState::Open)) != 0u) {
+#else
   if (mReadyState != TCPReadyState::Open) {
+#endif
     aRv.Throw(NS_ERROR_FAILURE);
     return false;
   }
@@ -1067,7 +1087,11 @@ TCPSocket::OnTransportStatus(nsITransport* aTransport, nsresult aStatus,
   // STATUS_CONNECTED_TO is delivered asynchronously, so the socket may already
   // have been closed. Registering the handshake listener or going to "open"
   // now would undo CloseHelper().
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_tcp2_not_connecting_1(static_cast<uint32_t>(mReadyState), static_cast<uint32_t>(TCPReadyState::Connecting)) != 0u) {
+#else
   if (mReadyState != TCPReadyState::Connecting) {
+#endif
     return NS_OK;
   }
 
@@ -1186,7 +1210,11 @@ void TCPSocket::ClearHandshakeCallbackListener() {
 }
 
 void TCPSocket::HandshakeDoneOnMainThread() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_tcp2_not_connecting_2(static_cast<uint32_t>(mReadyState), static_cast<uint32_t>(TCPReadyState::Connecting)) != 0u) {
+#else
   if (mReadyState != TCPReadyState::Connecting) {
+#endif
     return;
   }
 
