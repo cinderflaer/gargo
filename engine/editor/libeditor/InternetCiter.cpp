@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "InternetCiter.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "mozilla/IntegerRange.h"
 #include "mozilla/intl/Segmenter.h"
@@ -32,6 +35,23 @@ void InternetCiter::GetCiteString(const nsAString& aInString,
 
   // Strip trailing new lines which will otherwise turn up
   // as ugly quoted empty lines.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const nsPromiseFlatString flatIn(aInString);
+  const uint64_t trimLen = fb_widget_trim_trailing_crlf_u16(
+      reinterpret_cast<const uint16_t*>(flatIn.get()), flatIn.Length());
+  const char16_t* cur = flatIn.get();
+  const char16_t* stop = cur + trimLen;
+  while (cur != stop) {
+    if (uch == HTMLEditUtils::kNewLine) {
+      aOutString.Append(HTMLEditUtils::kGreaterThan);
+      if (*cur != HTMLEditUtils::kGreaterThan) {
+        aOutString.Append(HTMLEditUtils::kSpace);
+      }
+    }
+    uch = *cur++;
+    aOutString += uch;
+  }
+#else
   nsReadingIterator<char16_t> beginIter, endIter;
   aInString.BeginReading(beginIter);
   aInString.EndReading(endIter);
@@ -55,6 +75,7 @@ void InternetCiter::GetCiteString(const nsAString& aInString,
 
     aOutString += uch;
   }
+#endif
 
   if (uch != HTMLEditUtils::kNewLine) {
     aOutString += HTMLEditUtils::kNewLine;
@@ -62,7 +83,11 @@ void InternetCiter::GetCiteString(const nsAString& aInString,
 }
 
 uint32_t InternetCiter::QuotePrefixLength(uint32_t aQuoteLevel) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_cite_quote_prefix_len(aQuoteLevel);
+#else
   return aQuoteLevel ? aQuoteLevel + 1 : 0;
+#endif
 }
 
 void InternetCiter::AppendQuoteMarkers(nsAString& aOutString,
@@ -78,12 +103,21 @@ void InternetCiter::AppendQuoteMarkers(nsAString& aOutString,
 }
 
 bool InternetCiter::IsSpace(char16_t aChar) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_cite_is_space_u16(static_cast<uint16_t>(aChar)) != 0;
+#else
   return nsCRT::IsAsciiSpace(aChar) || aChar == HTMLEditUtils::kNBSP;
+#endif
 }
 
 bool InternetCiter::IsBodyBoundarySpace(char16_t aChar) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_cite_is_boundary_space_u16(static_cast<uint16_t>(aChar)) !=
+         0;
+#else
   return nsCRT::IsAsciiSpace(aChar) && aChar != HTMLEditUtils::kNewLine &&
          aChar != HTMLEditUtils::kCarriageReturn;
+#endif
 }
 
 struct InternetCiter::BodyRange {
@@ -114,6 +148,20 @@ InternetCiter::PhysicalLine InternetCiter::PhysicalLine::FromString(
     const nsPromiseFlatString& aString, uint32_t aLineStart) {
   const uint32_t length = aString.Length();
   PhysicalLine line;
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t lvl = 0;
+  uint64_t bStart = 0, bEnd = 0;
+  uint8_t endedNl = 0;
+  if (fb_widget_cite_parse_line_u16(
+          reinterpret_cast<const uint16_t*>(aString.get()), length, aLineStart,
+          &lvl, &bStart, &bEnd, &endedNl)) {
+    line.mQuoteLevel = lvl;
+    line.mBodyStart = static_cast<uint32_t>(bStart);
+    line.mBodyEnd = static_cast<uint32_t>(bEnd);
+    line.mEndedWithNewLine = endedNl != 0;
+    return line;
+  }
+#endif
   uint32_t offset = aLineStart;
 
   while (offset < length && aString[offset] == HTMLEditUtils::kGreaterThan) {
@@ -136,6 +184,14 @@ InternetCiter::PhysicalLine InternetCiter::PhysicalLine::FromString(
 InternetCiter::BodyRange InternetCiter::PhysicalLine::GetTrimmedBody(
     const nsPromiseFlatString& aString) const {
   BodyRange range{mBodyStart, mBodyEnd};
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t outS = range.mStart, outE = range.mEnd;
+  if (fb_widget_cite_trim_body_u16(
+          reinterpret_cast<const uint16_t*>(aString.get()), aString.Length(),
+          range.mStart, range.mEnd, &outS, &outE)) {
+    return BodyRange{static_cast<uint32_t>(outS), static_cast<uint32_t>(outE)};
+  }
+#endif
   while (range.mStart < range.mEnd &&
          InternetCiter::IsBodyBoundarySpace(aString[range.mStart])) {
     ++range.mStart;

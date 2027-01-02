@@ -4,6 +4,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "LSBUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include <unistd.h>
 
@@ -25,6 +28,16 @@ static const char gUsrOsReleasePath[] = "/usr/lib/os-release";
 
 // See https://www.freedesktop.org/software/systemd/man/latest/os-release.html
 bool ExtractAndSetValue(nsACString& aContainer, std::string_view& aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t off = 0, rlen = aValue.size();
+  if (fb_widget_lsb_strip_quotes_u8(
+          reinterpret_cast<const uint8_t*>(aValue.data()), aValue.size(), &off,
+          &rlen)) {
+    aValue = aValue.substr(off, rlen);
+    aContainer.Assign(aValue.data(), aValue.size());
+    return !aValue.empty();
+  }
+#endif
   // We assume the value is well formed and doesn't contain escape characters.
   if (aValue.size() > 1 && (aValue.front() == '"' || aValue.front() == '\'')) {
     // We assume the quote is properly balanced.
@@ -49,7 +62,16 @@ bool GetOSRelease(nsACString& aDistributor, nsACString& aDescription,
   nsAutoCString build_id;
   while (std::getline(stream, rawline)) {
     std::string_view line(rawline);
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint64_t eqPos = 0;
+    size_t pos = fb_widget_lsb_split_kv_u8(
+                     reinterpret_cast<const uint8_t*>(line.data()), line.size(),
+                     &eqPos)
+                     ? static_cast<size_t>(eqPos)
+                     : std::string_view::npos;
+#else
     size_t pos = line.find('=');
+#endif
     if (pos != std::string_view::npos) {
       auto key = line.substr(0, pos);
       auto value = line.substr(pos + 1);
@@ -59,9 +81,14 @@ bool GetOSRelease(nsACString& aDistributor, nsACString& aDescription,
           // lsb_release does on Debian and derivatives. On RH derivatives,
           // ID tends to be capitalized already.
           char* c = aDistributor.BeginWriting();
+#ifdef MOZ_FIREBLOOD_GECKO
+          *c = static_cast<char>(
+              fb_widget_ascii_cap_first_u8(static_cast<uint8_t>(*c)));
+#else
           if (*c >= 'a' && *c <= 'z') {
             *c -= ('a' - 'A');
           }
+#endif
           seen_id = true;
         }
       } else if (key == "NAME") {

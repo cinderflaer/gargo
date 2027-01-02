@@ -12201,6 +12201,49 @@ uint8_t fb_widget_format_hex_rgb_u8(
     uint8_t *out_ptr,
     uint64_t out_cap);
 
+/* Wave 8 editor/libeditor & widget zero-alloc Pure-Blood replacements */
+uint32_t fb_widget_cite_quote_prefix_len(uint32_t level);
+
+uint8_t fb_widget_cite_is_space_u16(uint16_t ch);
+
+uint8_t fb_widget_cite_is_boundary_space_u16(uint16_t ch);
+
+uint8_t fb_widget_cite_parse_line_u16(
+    const uint16_t *s_ptr,
+    uint64_t len,
+    uint64_t line_start,
+    uint32_t *out_level,
+    uint64_t *out_body_start,
+    uint64_t *out_body_end,
+    uint8_t *out_ended_nl);
+
+uint8_t fb_widget_cite_trim_body_u16(
+    const uint16_t *s_ptr,
+    uint64_t len,
+    uint64_t start,
+    uint64_t end,
+    uint64_t *out_start,
+    uint64_t *out_end);
+
+uint64_t fb_widget_trim_trailing_crlf_u16(
+    const uint16_t *s_ptr,
+    uint64_t len);
+
+uint8_t fb_widget_lsb_strip_quotes_u8(
+    const uint8_t *s_ptr,
+    uint64_t len,
+    uint64_t *out_off,
+    uint64_t *out_len);
+
+uint8_t fb_widget_lsb_split_kv_u8(
+    const uint8_t *s_ptr,
+    uint64_t len,
+    uint64_t *out_eq);
+
+uint8_t fb_widget_ascii_cap_first_u8(uint8_t ch);
+
+uint8_t fb_widget_chars_ci_eq_ascii(uint32_t c1, uint32_t c2);
+
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(
     const uint8_t *host_ptr,

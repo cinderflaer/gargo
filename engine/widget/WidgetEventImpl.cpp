@@ -1441,9 +1441,19 @@ static bool HasASCIIDigit(const ShortcutKeyCandidateArray& aCandidates) {
 }
 
 static bool CharsCaseInsensitiveEqual(uint32_t aChar1, uint32_t aChar2) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint8_t r = fb_widget_chars_ci_eq_ascii(aChar1, aChar2);
+  if (r != 0) {
+    return r == 2;
+  }
+  return IsInBMP(aChar1) && IsInBMP(aChar2) &&
+         ToLowerCase(static_cast<char16_t>(aChar1)) ==
+             ToLowerCase(static_cast<char16_t>(aChar2));
+#else
   return aChar1 == aChar2 || (IsInBMP(aChar1) && IsInBMP(aChar2) &&
                               ToLowerCase(static_cast<char16_t>(aChar1)) ==
                                   ToLowerCase(static_cast<char16_t>(aChar2)));
+#endif
 }
 
 static bool IsCaseChangeableChar(uint32_t aChar) {
