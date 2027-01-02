@@ -282,7 +282,11 @@ nsresult LocalStorageCache::GetKey(const LocalStorage* aStorage,
 
   aRetval.SetIsVoid(true);
   for (auto iter = DataSet(aStorage).mKeys.Iter(); !iter.Done(); iter.Next()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w83_34_localsto_1(static_cast<int64_t>(aIndex), static_cast<int64_t>(0)) != 0u) {
+#else
     if (aIndex == 0) {
+#endif
       aRetval = iter.Key();
       break;
     }

@@ -389,7 +389,11 @@ nsresult txEXSLTFunctionCall::evaluate(txIEvalContext* aContext,
       NS_ENSURE_SUCCESS(rv, rv);
 
       int32_t end = nodes1->indexOf(nodes2->get(0));
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w83_45_txexsltf_1(static_cast<int64_t>(end), static_cast<int64_t>(0)) != 0u) {
+#else
       if (end >= 0) {
+#endif
         int32_t i = 0;
 #ifdef MOZ_FIREBLOOD_GECKO
         if (fb_dom_exslt3_trailing(static_cast<uint32_t>(mType), static_cast<uint32_t>(txEXSLTType::TRAILING)) != 0u) {

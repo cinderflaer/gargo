@@ -316,7 +316,11 @@ nsresult SMILAnimationFunction::InterpolateResult(const SMILValueArray& aValues,
       return NS_ERROR_FAILURE;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w83_31_smilanim_1(static_cast<int64_t>(dur), static_cast<int64_t>(0)) != 0u) {
+#else
     if (dur > 0) {
+#endif
       simpleProgress = (double)mSampleTime / dur;
     }  // else leave simpleProgress at 0.0 (e.g. if mSampleTime == dur == 0)
   }

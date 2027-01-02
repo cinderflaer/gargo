@@ -153,7 +153,11 @@ nsresult nsXMLContentSerializer::AppendTextData(Text* aText,
   NS_ASSERTION(aStartOffset <= endoffset,
                "A start offset is beyond the end of the text fragment!");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w83_29_nsxmlcon_1(static_cast<int64_t>(length), static_cast<int64_t>(0)) != 0u) {
+#else
   if (length <= 0) {
+#endif
     // XXX Zero is a legal value, maybe non-zero values should be an
     // error.
     return NS_OK;

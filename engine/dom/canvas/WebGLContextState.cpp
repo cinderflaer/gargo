@@ -130,7 +130,11 @@ Maybe<double> WebGLContext::GetParameter(const GLenum pname) {
       const auto slotId = pname - LOCAL_GL_DRAW_BUFFER0;
       GLenum ret = LOCAL_GL_NONE;
       if (!mBoundDrawFramebuffer) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_w83_8_webglcon_1(static_cast<int64_t>(slotId), static_cast<int64_t>(0)) != 0u) {
+#else
         if (slotId == 0) {
+#endif
           ret = mDefaultFB_DrawBuffer0;
         }
       } else {

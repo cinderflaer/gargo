@@ -6316,7 +6316,11 @@ nsresult QuotaManager::MaybeCreateOrUpgradeStorage(
                     "Upgrade function needed due to storage version increase.");
 
       while (storageVersion != kStorageVersion) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_w83_26_actorspa_1(static_cast<int64_t>(storageVersion), static_cast<int64_t>(0)) != 0u) {
+#else
         if (storageVersion == 0) {
+#endif
           QM_TRY(MOZ_TO_RESULT(UpgradeStorageFrom0_0To1_0(&aConnection)));
         } else if (storageVersion == MakeStorageVersion(1, 0)) {
           QM_TRY(MOZ_TO_RESULT(UpgradeStorageFrom1_0To2_0(&aConnection)));

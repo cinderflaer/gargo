@@ -440,7 +440,11 @@ mozilla::ipc::IPCResult FetchChild::RecvOnNotifyNetworkMonitorAlternateStack(
           }
         }
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w83_9_fetchchi_1(static_cast<int64_t>(browsingContextID), static_cast<int64_t>(0)) != 0u) {
+#else
       if (browsingContextID == 0) {
+#endif
         FETCH_LOG(
             ("FetchChild::RecvOnNotifyNetworkMonitorAlternateStack: unable to "
              "get browsingContextID for main-thread fetch, channelID=%" PRIu64,

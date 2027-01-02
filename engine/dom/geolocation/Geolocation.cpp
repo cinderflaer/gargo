@@ -1134,7 +1134,11 @@ int32_t Geolocation::WatchPosition(GeoPositionCallback aCallback,
 }
 
 void Geolocation::ClearWatch(int32_t aWatchId) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w83_14_geolocat_1(static_cast<int64_t>(aWatchId), static_cast<int64_t>(1)) != 0u) {
+#else
   if (aWatchId < 1) {
+#endif
     return;
   }
 

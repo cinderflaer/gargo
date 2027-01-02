@@ -3661,7 +3661,11 @@ mozilla::ipc::IPCResult BrowserChild::RecvUIResolutionChanged(
     const float& aDpi, const int32_t& aRounding, const double& aScale,
     const double& aDesktopToDeviceScale) {
   const LayoutDeviceIntSize oldInnerSize = GetInnerSize();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w83_20_browserc_1(static_cast<int64_t>(aDpi), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aDpi > 0) {
+#endif
     mPuppetWidget->UpdateBackingScaleCache(aDpi, aRounding, aScale,
                                            aDesktopToDeviceScale);
   }

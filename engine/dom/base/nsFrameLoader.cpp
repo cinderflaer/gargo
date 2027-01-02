@@ -2743,7 +2743,11 @@ bool nsFrameLoader::TryRemoteBrowserInternal() {
     nextRemoteBrowser->SetOwnerElement(ownerElement);
   } else {
     RefPtr<ContentParent> contentParent;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w83_6_nsframel_1(static_cast<int64_t>(mChildID), static_cast<int64_t>(0)) != 0u) {
+#else
     if (mChildID != 0) {
+#endif
       ContentProcessManager* cpm = ContentProcessManager::GetSingleton();
       if (!cpm) {
         return false;

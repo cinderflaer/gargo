@@ -577,7 +577,11 @@ WebAuthnService::SetHasAttestationConsent(uint64_t aTransactionId,
 NS_IMETHODIMP
 WebAuthnService::PinCallback(uint64_t aTransactionId, const nsACString& aPin) {
   MOZ_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w83_38_webauthn_1(static_cast<int64_t>(aTransactionId), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aTransactionId == 0) {
+#endif
     // about:webauthn PIN callback
     return AuthrsService()->PinCallback(aTransactionId, aPin);
   }

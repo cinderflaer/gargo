@@ -280,7 +280,11 @@ nsresult ReadCompressedIndexDataValuesFromBlob(
         ReadCompressedNumber(remainderAfterKeyBuffer));
 
     remainder = remainderAfterSortKeyBufferLength;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w83_19_actorspa_1(static_cast<int64_t>(sortKeyBufferLength), static_cast<int64_t>(0)) != 0u) {
+#else
     if (sortKeyBufferLength > 0) {
+#endif
       QM_TRY(OkIf(!remainder.IsEmpty()), NS_ERROR_FILE_CORRUPTED,
              IDB_REPORT_INTERNAL_ERR_LAMBDA);
 

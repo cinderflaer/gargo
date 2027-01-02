@@ -700,7 +700,11 @@ void WebGLContext::DrawArraysInstanced(const GLenum mode, const GLint first,
 
   if (IsWebGL2() && !gl->IsSupported(gl::GLFeature::prim_restart_fixed)) {
     MOZ_ASSERT(gl->IsSupported(gl::GLFeature::prim_restart));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w83_7_webglcon_1(static_cast<int64_t>(mPrimRestartTypeBytes), static_cast<int64_t>(0)) != 0u) {
+#else
     if (mPrimRestartTypeBytes != 0) {
+#endif
       mPrimRestartTypeBytes = 0;
 
       // OSX appears to have severe perf issues with leaving this enabled.

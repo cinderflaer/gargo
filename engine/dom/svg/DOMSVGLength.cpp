@@ -237,7 +237,11 @@ void DOMSVGLength::SetValue(float aUserUnitValue, ErrorResult& aRv) {
     }
     float uuPerUnit = internalItem.GetPixelsPerUnit(
         SVGElementMetrics(lengthList->Element()), lengthList->Axis());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w83_35_domsvgle_1(static_cast<int64_t>(uuPerUnit), static_cast<int64_t>(0)) != 0u) {
+#else
     if (uuPerUnit > 0) {
+#endif
       float newValue = aUserUnitValue / uuPerUnit;
 #ifdef MOZ_FIREBLOOD_GECKO
       if (!fb_dom_svglen_new_val_finite(newValue)) {

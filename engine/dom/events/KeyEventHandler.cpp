@@ -589,7 +589,11 @@ void KeyEventHandler::ConstructPrototype(dom::Element* aKeyElement,
   }
 
   if (!key.IsEmpty()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w83_3_keyevent_1(static_cast<int64_t>(mKeyMask), static_cast<int64_t>(0)) != 0u) {
+#else
     if (mKeyMask == 0) {
+#endif
       mKeyMask = cAllModifiers;
     }
     ToLowerCase(key);
@@ -626,7 +630,11 @@ void KeyEventHandler::ConstructPrototype(dom::Element* aKeyElement,
     }
 
     if (!key.IsEmpty()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w83_3_keyevent_2(static_cast<int64_t>(mKeyMask), static_cast<int64_t>(0)) != 0u) {
+#else
       if (mKeyMask == 0) {
+#endif
         mKeyMask = cAllModifiers;
       }
       mDetail = GetMatchingKeyCode(key);

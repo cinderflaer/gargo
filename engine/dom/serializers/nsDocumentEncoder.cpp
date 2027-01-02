@@ -1025,7 +1025,11 @@ nsresult nsDocumentEncoder::NodeSerializer::SerializeToStringRecursive(
       }
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w83_28_nsdocume_1(static_cast<int64_t>(counter), static_cast<int64_t>(0)) != 0u) {
+#else
     if (counter == 0) {
+#endif
       return node->GetFirstChildOfTemplateOrNode();
     }
     // counter isn't really used for non-slot cases.

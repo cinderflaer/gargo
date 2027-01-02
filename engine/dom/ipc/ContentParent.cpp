@@ -1389,7 +1389,11 @@ already_AddRefed<RemoteBrowser> ContentParent::CreateBrowser(
     chromeFlags |= nsIWebBrowserChrome::CHROME_FISSION_WINDOW;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w83_22_contentp_1(static_cast<int64_t>(tabId), static_cast<int64_t>(0)) != 0u) {
+#else
   if (tabId == 0) {
+#endif
     return nullptr;
   }
 

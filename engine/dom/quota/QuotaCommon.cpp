@@ -115,7 +115,11 @@ void AnonymizeOriginString(nsACString& aOriginString) {
   }
 
   int32_t start = aOriginString.FindChar(':');
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w83_27_quotacom_1(static_cast<int64_t>(start), static_cast<int64_t>(0)) != 0u) {
+#else
   if (start < 0) {
+#endif
     start = 0;
   }
 

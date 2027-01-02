@@ -65,7 +65,11 @@ void MultipartBlobImpl::CreateInputStream(nsIInputStream** aStream,
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w83_12_multipar_1(static_cast<int64_t>(length), static_cast<int64_t>(1)) != 0u) {
+#else
   if (length == 1) {
+#endif
     BlobImpl* blobImpl = mBlobImpls.ElementAt(0);
     blobImpl->CreateInputStream(aStream, aRv);
     return;

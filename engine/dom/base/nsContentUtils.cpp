@@ -2203,7 +2203,11 @@ bool nsContentUtils::GetPseudoAttributeValue(const nsString& aSource,
               reinterpret_cast<const char*>(chunkEnd),
               reinterpret_cast<const char*>(iter),
               reinterpret_cast<const char**>(&afterEntity), result);
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_dom_w83_2_nsconten_1(static_cast<int64_t>(count), static_cast<int64_t>(0)) != 0u) {
+#else
           if (count == 0) {
+#endif
             aValue.Truncate();
 
             return false;
@@ -2393,7 +2397,11 @@ bool nsContentUtils::ParseProcessingInstructionAttributes(
             reinterpret_cast<const char*>(pos),
             reinterpret_cast<const char*>(end),
             reinterpret_cast<const char**>(&afterEntity), result);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_w83_2_nsconten_2(static_cast<int64_t>(count), static_cast<int64_t>(0)) != 0u) {
+#else
         if (count == 0) {
+#endif
           return false;
         }
         value.Append(result, count);

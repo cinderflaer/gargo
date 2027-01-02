@@ -154,7 +154,11 @@ void FileReaderSync::ReadAsText(Blob& aBlob,
   }
 
   // No data, we don't need to continue.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w83_11_fileread_1(static_cast<int64_t>(numRead), static_cast<int64_t>(0)) != 0u) {
+#else
   if (numRead == 0) {
+#endif
     aResult.Truncate();
     return;
   }

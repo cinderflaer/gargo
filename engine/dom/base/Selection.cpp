@@ -3220,7 +3220,11 @@ void Selection::CollapseToEnd(ErrorResult& aRv) {
   }
 
   uint32_t cnt = RangeCount();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w83_5_selectio_1(static_cast<int64_t>(cnt), static_cast<int64_t>(0)) != 0u) {
+#else
   if (cnt == 0) {
+#endif
     aRv.ThrowInvalidStateError(kNoRangeExistsError);
     return;
   }

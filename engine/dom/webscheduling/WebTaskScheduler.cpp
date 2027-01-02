@@ -376,7 +376,11 @@ already_AddRefed<Promise> WebTaskScheduler::PostTask(
   // 13. If delay is greater than 0, then run steps after a timeout given
   // scheduler’s relevant global object, "scheduler-postTask", delay, and the
   // following steps...
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w83_40_webtasks_1(static_cast<int64_t>(delay), static_cast<int64_t>(0)) != 0u) {
+#else
   if (delay > 0) {
+#endif
     nsresult rv = SetTimeoutForDelayedTask(task, delay);
     if (NS_FAILED(rv)) {
       promise->MaybeRejectWithUnknownError(

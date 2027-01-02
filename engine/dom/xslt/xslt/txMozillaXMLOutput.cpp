@@ -868,7 +868,11 @@ txTransformNotifier::ScriptEvaluated(nsresult aResult,
 NS_IMETHODIMP
 txTransformNotifier::StyleSheetLoaded(StyleSheet* aSheet, bool aWasDeferred,
                                       nsresult aStatus) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w83_46_txmozill_1(static_cast<int64_t>(mPendingStylesheetCount), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mPendingStylesheetCount == 0) {
+#endif
     // We weren't waiting on this stylesheet anyway.  This can happen if
     // SignalTransformEnd got called with an error aResult.  See
     // http://bugzilla.mozilla.org/show_bug.cgi?id=215465.

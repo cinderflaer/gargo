@@ -208,7 +208,11 @@ void L10nOverlays::OverlayAttributes(Element* aFromElement, Element* aToElement,
   Nullable<Sequence<AttributeNameValue>> attributes;
   uint32_t attrCount = aFromElement->GetAttrCount();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w83_24_l10nover_1(static_cast<int64_t>(attrCount), static_cast<int64_t>(0)) != 0u) {
+#else
   if (attrCount == 0) {
+#endif
     attributes.SetNull();
   } else {
     Sequence<AttributeNameValue> sequence;

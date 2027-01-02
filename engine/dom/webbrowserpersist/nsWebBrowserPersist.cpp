@@ -2087,7 +2087,11 @@ nsresult nsWebBrowserPersist::CalculateUniqueFilename(
     if (base.Length() > (uint32_t)needToChop) {
       newBaseLength = LengthAtCharBoundary(base, base.Length() - needToChop);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w83_39_nswebbro_1(static_cast<int64_t>(newBaseLength), static_cast<int64_t>(0)) != 0u) {
+#else
     if (newBaseLength == 0) {
+#endif
       newBaseLength = FirstCharLength(base);
       needToChop -= base.Length() - newBaseLength;
       if (ext.Length() > (uint32_t)needToChop) {

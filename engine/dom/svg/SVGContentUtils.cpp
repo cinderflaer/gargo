@@ -159,7 +159,11 @@ static DashState GetStrokeDashData(
   // stroke to essentially be continuous or to be nonexistent in which case
   // we can avoid expensive stroking operations (the underlying platform
   // graphics libraries don't seem to optimize for this).
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w83_37_svgconte_1(static_cast<int64_t>(totalLengthOfGaps), static_cast<int64_t>(0)) != 0u) {
+#else
   if (totalLengthOfGaps <= 0) {
+#endif
     return DashState::ContinuousStroke;
   }
   // We can only return DashState::NoStroke if the value of stroke-linecap isn't

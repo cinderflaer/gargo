@@ -113,7 +113,11 @@ already_AddRefed<XPathResult> XPathExpression::EvaluateWithContext(
     MOZ_ASSERT(textNode);
 
     uint32_t textLength = textNode->Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w83_43_xpathexp_1(static_cast<int64_t>(textLength), static_cast<int64_t>(0)) != 0u) {
+#else
     if (textLength == 0) {
+#endif
       aRv.Throw(NS_ERROR_DOM_NOT_SUPPORTED_ERR);
       return nullptr;
     }

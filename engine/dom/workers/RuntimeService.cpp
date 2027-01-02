@@ -2162,7 +2162,11 @@ uint32_t RuntimeService::ClampedHardwareConcurrency(bool aRFPHardcoded,
       numberOfProcessors = nsMacUtilsImpl::GetPhysicalCPUCount();
     }
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w83_42_runtimes_1(static_cast<int64_t>(numberOfProcessors), static_cast<int64_t>(0)) != 0u) {
+#else
     if (numberOfProcessors == 0) {
+#endif
       numberOfProcessors = PR_GetNumberOfProcessors();
     }
 #ifdef MOZ_FIREBLOOD_GECKO

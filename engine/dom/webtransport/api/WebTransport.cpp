@@ -607,7 +607,11 @@ void WebTransport::ResolveWaitingConnection(
   // Release queued datagrams with the correct max datagram size.
   mDatagrams->SetChild(mChild);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w83_4_webtrans_1(static_cast<int64_t>(mInnerWindowID), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mInnerWindowID != 0) {
+#endif
     // Get the http chanel created for the web transport session;
     mChild->SendGetHttpChannelID()->Then(
         GetCurrentSerialEventTarget(), __func__,
@@ -1729,7 +1733,11 @@ void WebTransport::NotifyBFCacheOnMainThread(nsPIDOMWindowInner* aInner,
     if (aCreated && count == 1) {
       // The first WebTransport is active.
       child->BlockBFCacheFor(BFCacheStatus::ACTIVE_WEBTRANSPORT);
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_dom_w83_4_webtrans_2(static_cast<int64_t>(count), static_cast<int64_t>(0)) != 0u) {
+#else
     } else if (count == 0) {
+#endif
       child->UnblockBFCacheFor(BFCacheStatus::ACTIVE_WEBTRANSPORT);
     }
   }

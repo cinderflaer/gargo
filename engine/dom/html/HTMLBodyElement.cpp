@@ -159,7 +159,11 @@ void HTMLBodyElement::MapAttributesIntoRule(
   if (value && value->Type() == nsAttrValue::eInteger) {
 #endif
       bodyLeftMargin = value->GetIntegerValue();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w83_15_htmlbody_1(static_cast<int64_t>(bodyLeftMargin), static_cast<int64_t>(0)) != 0u) {
+#else
       if (bodyLeftMargin < 0) {
+#endif
         bodyLeftMargin = 0;
       }
       aBuilder.SetPixelValueIfUnset(eCSSProperty_margin_left,

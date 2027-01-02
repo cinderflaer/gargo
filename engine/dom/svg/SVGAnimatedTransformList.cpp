@@ -262,7 +262,11 @@ void SVGAnimatedTransformList::SMILAnimatedTransformList::ParseValue(
     case SVG_TRANSFORM_SKEWX:
     case SVG_TRANSFORM_SKEWY:
       // x-angle or y-angle
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w83_36_svganima_1(static_cast<int64_t>(numParsed), static_cast<int64_t>(1)) != 0u) {
+#else
       if (numParsed != 1) {
+#endif
         return;
       }
       break;

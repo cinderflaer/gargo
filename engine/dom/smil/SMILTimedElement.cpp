@@ -1908,7 +1908,11 @@ void SMILTimedElement::UpdateCurrentInterval(bool aForceChangeNotice) {
   // In order to provide consistent behavior in such cases, we detect two
   // deletes in a row and then refuse to create any further intervals. That is,
   // we say the configuration is invalid.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w83_33_smiltime_1(static_cast<int64_t>(mDeleteCount), static_cast<int64_t>(1)) != 0u) {
+#else
   if (mDeleteCount > 1) {
+#endif
     // When we update the delete count we also set the state to post active, so
     // if we're not post active here then something other than
     // UpdateCurrentInterval has updated the element state in between and all

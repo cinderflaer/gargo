@@ -312,7 +312,11 @@ void PaymentRequest::IsValidPaymentMethodIdentifier(
   }
 
   // PMI is valid when hostnameLen is larger than 0
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w83_25_paymentr_1(static_cast<int64_t>(hostnameLen), static_cast<int64_t>(0)) != 0u) {
+#else
   if (hostnameLen <= 0) {
+#endif
     nsAutoCString error;
     error.AssignLiteral("'");
     error.Append(NS_ConvertUTF16toUTF8(aIdentifier));

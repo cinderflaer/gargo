@@ -826,7 +826,11 @@ void FetchService::DecrementKeepAliveRequestCount(const nsACString& aOrigin) {
   MOZ_ASSERT(count > 0);
   if (count) {
     --count;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w83_10_fetchser_1(static_cast<int64_t>(count), static_cast<int64_t>(0)) != 0u) {
+#else
     if (count == 0) {
+#endif
       mPendingKeepAliveRequestsPerOrigin.Remove(aOrigin);
     } else {
       mPendingKeepAliveRequestsPerOrigin.InsertOrUpdate(aOrigin, count);

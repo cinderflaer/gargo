@@ -1265,7 +1265,11 @@ RemoteLazyInputStream::AsyncLengthWait(nsIInputStreamLengthCallback* aCallback,
                     MOZ_LOG(gRemoteLazyStreamLog, LogLevel::Verbose,
                             ("AsyncLengthWait resolve %" PRId64, aLength));
                     int64_t length = -1;
+#ifdef MOZ_FIREBLOOD_GECKO
+                    if (fb_dom_w83_13_remotela_1(static_cast<int64_t>(aLength), static_cast<int64_t>(0)) != 0u) {
+#else
                     if (aLength > 0) {
+#endif
                       uint64_t sourceLength =
                           aLength - std::min<uint64_t>(aLength, self->mStart);
                       length = int64_t(

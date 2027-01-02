@@ -97,7 +97,11 @@ void HTMLTableSectionElement::DeleteRow(int32_t aValue, ErrorResult& aError) {
   if (aValue == -1) {
 #endif
     refIndex = rows->Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w83_18_htmltabl_1(static_cast<int64_t>(refIndex), static_cast<int64_t>(0)) != 0u) {
+#else
     if (refIndex == 0) {
+#endif
       return;
     }
 

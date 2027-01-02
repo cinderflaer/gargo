@@ -200,7 +200,11 @@ nsresult StorageDBThread::GetProfilePath(nsString& aProfilePath) {
 nsresult StorageDBThread::Init(const nsString& aProfilePath) {
   ::mozilla::ipc::AssertIsOnBackgroundThread();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w83_1_storaged_1(static_cast<int64_t>(mPrivateBrowsingId), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mPrivateBrowsingId == 0) {
+#endif
     nsresult rv;
 
     nsString profilePath;
@@ -519,7 +523,11 @@ nsresult StorageDBThread::OpenDatabaseConnection() {
       do_GetService(MOZ_STORAGE_SERVICE_CONTRACTID, &rv);
   NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w83_1_storaged_2(static_cast<int64_t>(mPrivateBrowsingId), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mPrivateBrowsingId == 0) {
+#endif
     MOZ_ASSERT(mDatabaseFile);
 
     rv = service->OpenUnsharedDatabase(mDatabaseFile,
@@ -556,7 +564,11 @@ nsresult StorageDBThread::OpenAndUpdateDatabase() {
   NS_ENSURE_SUCCESS(rv, rv);
 
   // SQLite doesn't support WAL journals for in-memory databases.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w83_1_storaged_3(static_cast<int64_t>(mPrivateBrowsingId), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mPrivateBrowsingId == 0) {
+#endif
     rv = TryJournalMode();
     NS_ENSURE_SUCCESS(rv, rv);
   }
@@ -575,7 +587,11 @@ nsresult StorageDBThread::InitDatabase() {
 
   rv = StorageDBUpdater::Update(mWorkerConnection);
   if (NS_FAILED(rv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w83_1_storaged_4(static_cast<int64_t>(mPrivateBrowsingId), static_cast<int64_t>(0)) != 0u) {
+#else
     if (mPrivateBrowsingId == 0) {
+#endif
       // Update has failed, rather throw the database away and try
       // opening and setting it up again.
       rv = mWorkerConnection->Close();

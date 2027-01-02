@@ -1617,7 +1617,11 @@ mozilla::ipc::IPCResult WindowGlobalParent::RecvRequestRestoreTabContent() {
 }
 
 nsCString BFCacheStatusToString(uint32_t aFlags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w83_23_windowgl_1(static_cast<int64_t>(aFlags), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aFlags == 0) {
+#endif
     return "0"_ns;
   }
 

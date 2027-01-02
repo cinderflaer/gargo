@@ -74,7 +74,11 @@ WebTransportIncomingStreamsAlgorithms::PullCallbackImpl(
   auto length = (mUnidirectional == StreamType::Unidirectional)
                     ? mTransport->mUnidirectionalStreams.Length()
                     : mTransport->mBidirectionalStreams.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w83_41_webtrans_1(static_cast<int64_t>(length), static_cast<int64_t>(0)) != 0u) {
+#else
   if (length == 0) {
+#endif
     // We need to wait.
     // Per
     // https://streams.spec.whatwg.org/#readablestreamdefaultcontroller-pulling

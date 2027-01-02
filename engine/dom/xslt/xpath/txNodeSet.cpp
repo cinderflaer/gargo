@@ -591,7 +591,11 @@ txXPathNode* txNodeSet::findPosition(const txXPathNode& aNode,
     return midpos;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w83_44_txnodese_1(static_cast<int64_t>(cmp), static_cast<int64_t>(0)) != 0u) {
+#else
   if (cmp > 0) {
+#endif
     return findPosition(aNode, midpos + 1, aLast, aDupe);
   }
 

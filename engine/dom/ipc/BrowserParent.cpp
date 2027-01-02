@@ -3641,7 +3641,11 @@ already_AddRefed<nsFrameLoader> BrowserParent::GetFrameLoader(
 }
 
 void BrowserParent::TryCacheDPIAndScale() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w83_21_browserp_1(static_cast<int64_t>(mDPI), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mDPI > 0) {
+#endif
     return;
   }
 

@@ -1132,7 +1132,11 @@ ServiceWorkerManager::SendPushEvent(const nsACString& aOriginAttributes,
                                     const nsACString& aScope,
                                     const nsTArray<uint8_t>& aDataBytes,
                                     uint8_t optional_argc) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w83_30_servicew_1(static_cast<int64_t>(optional_argc), static_cast<int64_t>(1)) != 0u) {
+#else
   if (optional_argc == 1) {
+#endif
     // This does one copy here (while constructing the Maybe) and another when
     // we end up copying into the SendPushEventRunnable.  We could fix that to
     // only do one copy by making things between here and there take
