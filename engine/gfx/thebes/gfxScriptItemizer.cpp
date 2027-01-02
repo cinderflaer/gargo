@@ -53,17 +53,31 @@
 #include "mozilla/intl/UnicodeProperties.h"
 #include "nsCharTraits.h"
 #include "nsUnicodeProperties.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::intl;
 using namespace mozilla::unicode;
 
-#define MOD(sp) ((sp) % PAREN_STACK_DEPTH)
-#define LIMIT_INC(sp) \
-  (((sp) < PAREN_STACK_DEPTH) ? (sp) + 1 : PAREN_STACK_DEPTH)
-#define INC(sp, count) (MOD((sp) + (count)))
-#define INC1(sp) (INC(sp, 1))
-#define DEC(sp, count) (MOD((sp) + PAREN_STACK_DEPTH - (count)))
-#define DEC1(sp) (DEC(sp, 1))
+#ifdef MOZ_FIREBLOOD_GECKO
+#  define MOD(sp) fb_gfx_script_stack_inc((sp), 0, PAREN_STACK_DEPTH)
+#  define LIMIT_INC(sp) fb_gfx_script_limit_inc((sp), PAREN_STACK_DEPTH)
+#  define INC(sp, count) \
+    fb_gfx_script_stack_inc((sp), (count), PAREN_STACK_DEPTH)
+#  define INC1(sp) (INC(sp, 1))
+#  define DEC(sp, count) \
+    fb_gfx_script_stack_dec((sp), (count), PAREN_STACK_DEPTH)
+#  define DEC1(sp) (DEC(sp, 1))
+#else
+#  define MOD(sp) ((sp) % PAREN_STACK_DEPTH)
+#  define LIMIT_INC(sp) \
+    (((sp) < PAREN_STACK_DEPTH) ? (sp) + 1 : PAREN_STACK_DEPTH)
+#  define INC(sp, count) (MOD((sp) + (count)))
+#  define INC1(sp) (INC(sp, 1))
+#  define DEC(sp, count) (MOD((sp) + PAREN_STACK_DEPTH - (count)))
+#  define DEC1(sp) (DEC(sp, 1))
+#endif
 #define STACK_IS_EMPTY() (pushCount <= 0)
 #define STACK_IS_NOT_EMPTY() (!STACK_IS_EMPTY())
 #define TOP() (parenStack[parenSP])
@@ -108,7 +122,13 @@ void gfxScriptItemizer::fixup(Script newScriptCode) {
 }
 
 static inline bool CanMergeWithContext(Script aScript) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_script_can_merge(static_cast<int32_t>(aScript),
+                                 static_cast<int32_t>(Script::INHERITED),
+                                 static_cast<int32_t>(Script::UNKNOWN)) != 0;
+#else
   return aScript <= Script::INHERITED || aScript == Script::UNKNOWN;
+#endif
 }
 
 // We regard the current char as having the same script as the in-progress run
@@ -168,11 +188,20 @@ gfxScriptItemizer::Run gfxScriptItemizer::Next() {
         // Avoid calling GetGeneralCategory() for common Latin-script cases:
         // there are only 3 pairs of open/close punctuation in the early blocks
         // of Unicode, and those are the only categories we care about.
+#ifdef MOZ_FIREBLOOD_GECKO
+        int32_t punct = fb_gfx_script_latin_punct_kind(ch);
+        if (punct == 1) {
+          gc = HB_UNICODE_GENERAL_CATEGORY_OPEN_PUNCTUATION;
+        } else if (punct == 2) {
+          gc = HB_UNICODE_GENERAL_CATEGORY_CLOSE_PUNCTUATION;
+        }
+#else
         if (ch == '(' || ch == '[' || ch == '{') {
           gc = HB_UNICODE_GENERAL_CATEGORY_OPEN_PUNCTUATION;
         } else if (ch == ')' || ch == ']' || ch == '}') {
           gc = HB_UNICODE_GENERAL_CATEGORY_CLOSE_PUNCTUATION;
         }
+#endif
       } else {
         gc = GetGeneralCategory(ch);
       }

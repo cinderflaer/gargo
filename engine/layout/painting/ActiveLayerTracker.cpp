@@ -24,6 +24,9 @@
 #include "nsRefreshDriver.h"
 #include "nsStyleTransformMatrix.h"
 #include "nsTransitionManager.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -180,7 +183,11 @@ static LayerActivity* GetLayerActivityForUpdate(nsIFrame* aFrame) {
 }
 
 static void IncrementMutationCount(uint8_t* aCount) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aCount = fb_gfx_layer_inc_mutation_count(*aCount);
+#else
   *aCount = uint8_t(std::min(0xFF, *aCount + 1));
+#endif
 }
 
 /* static */
@@ -334,6 +341,18 @@ static bool IsStyleAnimated(nsIFrame* aFrame,
   if (LayerActivity* layerActivity = GetLayerActivity(aFrame)) {
     LayerActivity::ActivityIndex activityIndex =
         LayerActivity::GetActivityIndexForPropertySet(aPropertySet);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_layer_is_style_animated_counts(
+            layerActivity->mRestyleCounts[activityIndex],
+            layerActivity->mRestyleCounts
+                [LayerActivity::ACTIVITY_TRIGGERED_REPAINT],
+            (aPropertySet.Intersects(transformSet) &&
+             ActiveLayerTracker::IsScaleSubjectToAnimation(aFrame))
+                ? 1
+                : 0)) {
+      return true;
+    }
+#else
     if (layerActivity->mRestyleCounts[activityIndex] >= 2) {
       // If the frame needs to be repainted frequently, we probably don't get
       // much from treating the property as animated, *unless* this frame's
@@ -348,6 +367,7 @@ static bool IsStyleAnimated(nsIFrame* aFrame,
         return true;
       }
     }
+#endif
   }
 
   if (nsLayoutUtils::HasEffectiveAnimation(aFrame, aPropertySet)) {

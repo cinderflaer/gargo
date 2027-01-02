@@ -22,6 +22,9 @@
 #include "nsIObserverService.h"
 #include "nsIRequest.h"
 #include "nsMimeTypes.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace image {
@@ -174,6 +177,9 @@ already_AddRefed<MultipartImage> ImageFactory::CreateMultipartImage(
 }
 
 int32_t SaturateToInt32(int64_t val) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_img_saturate_i32(val);
+#else
   if (val > INT_MAX) {
     return INT_MAX;
   }
@@ -182,6 +188,7 @@ int32_t SaturateToInt32(int64_t val) {
   }
 
   return static_cast<int32_t>(val);
+#endif
 }
 
 uint32_t GetContentSize(nsIRequest* aRequest) {
@@ -190,7 +197,11 @@ uint32_t GetContentSize(nsIRequest* aRequest) {
     int64_t size;
     nsresult rv = channel->GetContentLength(&size);
     if (NS_SUCCEEDED(rv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_img_content_size_hint(size);
+#else
       return std::max(SaturateToInt32(size), 0);
+#endif
     }
   }
 
@@ -203,7 +214,11 @@ uint32_t GetContentSize(nsIRequest* aRequest) {
       int64_t filesize;
       rv = file->GetFileSize(&filesize);
       if (NS_SUCCEEDED(rv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        return fb_gfx_img_content_size_hint(filesize);
+#else
         return std::max(SaturateToInt32(filesize), 0);
+#endif
       }
     }
   }

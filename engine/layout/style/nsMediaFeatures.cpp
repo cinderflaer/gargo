@@ -28,6 +28,9 @@
 #include "nsIWidget.h"
 #include "nsPresContext.h"
 #include "nsStyleConsts.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using mozilla::dom::DisplayMode;
@@ -184,7 +187,11 @@ int32_t Gecko_MediaFeatures_GetColorDepth(const Document* aDocument) {
   // The spec says to use bits *per color component*, so divide by 3,
   // and round down, since the spec says to use the smallest when the
   // color components differ.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_media_color_depth(0, depth);
+#else
   return depth / 3;
+#endif
 }
 
 float Gecko_MediaFeatures_GetResolution(const Document* aDocument) {
@@ -350,6 +357,16 @@ StylePrefersContrast Gecko_MediaFeatures_PrefersContrast(
   const auto& colors = prefs.ColorsFor(ColorScheme::Light);
   float ratio = RelativeLuminanceUtils::ContrastRatio(colors.mDefaultBackground,
                                                       colors.mDefault);
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t pref = fb_gfx_media_contrast_pref(ratio);
+  if (pref == 1) {
+    return StylePrefersContrast::Less;
+  }
+  if (pref == 2) {
+    return StylePrefersContrast::More;
+  }
+  return StylePrefersContrast::Custom;
+#else
   // https://www.w3.org/TR/WCAG21/#contrast-minimum
   if (ratio < 4.5f) {
     return StylePrefersContrast::Less;
@@ -359,6 +376,7 @@ StylePrefersContrast Gecko_MediaFeatures_PrefersContrast(
     return StylePrefersContrast::More;
   }
   return StylePrefersContrast::Custom;
+#endif
 }
 
 bool Gecko_MediaFeatures_InvertedColors(const Document* aDocument) {

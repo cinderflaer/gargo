@@ -13685,6 +13685,52 @@ int32_t fb_gfx_apz_fuzzy_equals_coord(
     float v2,
     float add_eps,
     float mul_eps);
+
+/* Wave 13 gfx/image/layout zero-alloc Pure-Blood replacements */
+int32_t fb_gfx_import_rule_kind_u16(const uint16_t *src, uint64_t len);
+
+int32_t fb_gfx_import_url_step(uint64_t cur_len, uint16_t ch);
+
+int32_t fb_gfx_media_contrast_pref(float ratio);
+
+int32_t fb_gfx_media_color_depth(int32_t is_mono, int32_t depth);
+
+double fb_gfx_pet_dist_from_rect(
+    int32_t px,
+    int32_t py,
+    int32_t rx,
+    int32_t ry,
+    int32_t rw,
+    int32_t rh);
+
+int32_t fb_gfx_pet_should_subtract_region(
+    uint32_t new_rects,
+    uint64_t new_area,
+    uint64_t old_area);
+
+uint8_t fb_gfx_layer_inc_mutation_count(uint8_t count);
+
+int32_t fb_gfx_layer_is_style_animated_counts(
+    uint8_t restyle_count,
+    uint8_t repaint_count,
+    int32_t has_scale_anim);
+
+int32_t fb_gfx_img_saturate_i32(int64_t val);
+
+uint32_t fb_gfx_img_content_size_hint(int64_t val);
+
+int32_t fb_gfx_script_latin_punct_kind(uint32_t ch);
+
+int32_t fb_gfx_script_stack_inc(int32_t sp, int32_t count, int32_t depth);
+
+int32_t fb_gfx_script_stack_dec(int32_t sp, int32_t count, int32_t depth);
+
+int32_t fb_gfx_script_limit_inc(int32_t sp, int32_t depth);
+
+int32_t fb_gfx_script_can_merge(
+    int32_t script_code,
+    int32_t inherited_code,
+    int32_t unknown_code);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,

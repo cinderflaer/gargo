@@ -36,6 +36,9 @@
 #include "nsPrintfCString.h"
 #include "nsRect.h"
 #include "nsRegion.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -446,11 +449,16 @@ static nsRect GetTargetRect(RelativeTo aRootFrame,
 
 static double ComputeDistanceFromRect(const nsPoint& aPoint,
                                       const nsRect& aRect) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_pet_dist_from_rect(aPoint.x, aPoint.y, aRect.x, aRect.y,
+                                   aRect.width, aRect.height);
+#else
   nscoord dx =
       std::max(0, std::max(aRect.x - aPoint.x, aPoint.x - aRect.XMost()));
   nscoord dy =
       std::max(0, std::max(aRect.y - aPoint.y, aPoint.y - aRect.YMost()));
   return NS_hypot(dx, dy);
+#endif
 }
 
 static double ComputeDistanceFromRegion(const nsPoint& aPoint,
@@ -483,9 +491,16 @@ static void SubtractFromExposedRegion(nsRegion* aExposedRegion,
   // Don't let *aExposedRegion get too complex, but don't let it fluff out to
   // its bounds either. Do let aExposedRegion get more complex if by doing so
   // we reduce its area by at least half.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_pet_should_subtract_region(tmp.GetNumRects(), tmp.Area(),
+                                        aExposedRegion->Area())) {
+    *aExposedRegion = std::move(tmp);
+  }
+#else
   if (tmp.GetNumRects() <= 15 || tmp.Area() <= aExposedRegion->Area() / 2) {
     *aExposedRegion = std::move(tmp);
   }
+#endif
 }
 
 /**

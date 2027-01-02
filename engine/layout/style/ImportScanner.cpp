@@ -6,6 +6,9 @@
 
 #include "mozilla/ServoBindings.h"
 #include "nsContentUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -122,6 +125,20 @@ auto ImportScanner::Scan(char16_t aChar) -> State {
         return mState;
       }
       if (IsWhitespace(aChar)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        int32_t kind = fb_gfx_import_rule_kind_u16(
+            reinterpret_cast<const uint16_t*>(mRuleName.BeginReading()),
+            mRuleName.Length());
+        mInImportRule = (kind == 1);
+        if (mInImportRule) {
+          return State::AtRuleValue;
+        }
+        // Ignorable rules, we skip until the next semi-colon for these.
+        if (kind == 2) {
+          MOZ_ASSERT(mRuleValue.IsEmpty());
+          return State::AfterRuleValue;
+        }
+#else
         mInImportRule = mRuleName.LowerCaseEqualsLiteral("import");
         if (mInImportRule) {
           return State::AtRuleValue;
@@ -132,6 +149,7 @@ auto ImportScanner::Scan(char16_t aChar) -> State {
           MOZ_ASSERT(mRuleValue.IsEmpty());
           return State::AfterRuleValue;
         }
+#endif
       }
       return State::Done;
     }
@@ -145,12 +163,44 @@ auto ImportScanner::Scan(char16_t aChar) -> State {
           mUrlValueDelimiterClosingChar = aChar;
           return State::AtRuleValueDelimited;
         }
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_gfx_import_url_step(0, aChar) == 1) {
+          mRuleValue.Append('u');
+          return mState;
+        }
+#else
         if (aChar == 'u' || aChar == 'U') {
           mRuleValue.Append('u');
           return mState;
         }
+#endif
         return State::Done;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (mRuleValue.Length() >= 1 && mRuleValue.Length() <= 3) {
+        int32_t step = fb_gfx_import_url_step(mRuleValue.Length(), aChar);
+        if (step == 1) {
+          MOZ_ASSERT(mRuleValue.EqualsLiteral("u"));
+          mRuleValue.Append('r');
+          return mState;
+        }
+        if (step == 3) {
+          MOZ_ASSERT(mRuleValue.EqualsLiteral("ur"));
+          mRuleValue.Append('l');
+          return mState;
+        }
+        if (step == 2) {
+          MOZ_ASSERT(mRuleValue.EqualsLiteral("url"));
+          mUrlValueDelimiterClosingChar = ')';
+          mRuleValue.Truncate(0);
+          return State::AtRuleValueDelimited;
+        }
+        if (mRuleValue.Length() == 2) {
+          return mState;
+        }
+        return State::Done;
+      }
+#else
       if (mRuleValue.Length() == 1) {
         MOZ_ASSERT(mRuleValue.EqualsLiteral("u"));
         if (aChar == 'r' || aChar == 'R') {
@@ -175,6 +225,7 @@ auto ImportScanner::Scan(char16_t aChar) -> State {
         }
         return State::Done;
       }
+#endif
       MOZ_ASSERT_UNREACHABLE(
           "How? We should find a paren or a string delimiter");
       return State::Done;
