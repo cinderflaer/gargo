@@ -12,6 +12,9 @@
 #include "nsIObserverService.h"
 #include "nsNetAddr.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -24,9 +27,15 @@ nsNetworkLinkService::nsNetworkLinkService() : mStatusIsKnown(false) {}
 
 NS_IMETHODIMP
 nsNetworkLinkService::GetIsLinkUp(bool* aIsUp) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_nls_has_netlink(mNetlinkSvc ? 1u : 0u) == 0) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+#else
   if (!mNetlinkSvc) {
     return NS_ERROR_NOT_AVAILABLE;
   }
+#endif
 
   mNetlinkSvc->GetIsLinkUp(aIsUp);
   return NS_OK;
@@ -34,7 +43,11 @@ nsNetworkLinkService::GetIsLinkUp(bool* aIsUp) {
 
 NS_IMETHODIMP
 nsNetworkLinkService::GetLinkStatusKnown(bool* aIsKnown) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aIsKnown = fb_net_nls_status_known(mStatusIsKnown ? 1u : 0u) != 0;
+#else
   *aIsKnown = mStatusIsKnown;
+#endif
   return NS_OK;
 }
 
@@ -43,15 +56,26 @@ nsNetworkLinkService::GetLinkType(uint32_t* aLinkType) {
   NS_ENSURE_ARG_POINTER(aLinkType);
 
   // XXX This function has not yet been implemented for this platform
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aLinkType = fb_net_nls_unknown_link_type(
+      nsINetworkLinkService::LINK_TYPE_UNKNOWN);
+#else
   *aLinkType = nsINetworkLinkService::LINK_TYPE_UNKNOWN;
+#endif
   return NS_OK;
 }
 
 NS_IMETHODIMP
 nsNetworkLinkService::GetNetworkID(nsACString& aNetworkID) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_nls_has_netlink(mNetlinkSvc ? 1u : 0u) == 0) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+#else
   if (!mNetlinkSvc) {
     return NS_ERROR_NOT_AVAILABLE;
   }
+#endif
 
   mNetlinkSvc->GetNetworkID(aNetworkID);
   return NS_OK;
@@ -117,9 +141,16 @@ nsNetworkLinkService::GetPlatformDNSIndications(
 NS_IMETHODIMP
 nsNetworkLinkService::Observe(nsISupports* subject, const char* topic,
                               const char16_t* data) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_nls_is_shutdown_topic(
+          !strcmp("xpcom-shutdown-threads", topic) ? 1u : 0u) != 0) {
+    Shutdown();
+  }
+#else
   if (!strcmp("xpcom-shutdown-threads", topic)) {
     Shutdown();
   }
+#endif
 
   return NS_OK;
 }
@@ -127,9 +158,15 @@ nsNetworkLinkService::Observe(nsISupports* subject, const char* topic,
 nsresult nsNetworkLinkService::Init() {
   nsCOMPtr<nsIObserverService> observerService =
       mozilla::services::GetObserverService();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_nls_has_obs(observerService ? 1u : 0u) == 0) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (!observerService) {
     return NS_ERROR_FAILURE;
   }
+#endif
 
   nsresult rv;
   rv = observerService->AddObserver(this, "xpcom-shutdown-threads", false);
@@ -165,7 +202,12 @@ nsresult nsNetworkLinkService::Shutdown() {
 }
 
 void nsNetworkLinkService::OnNetworkChanged() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_nls_should_notify_change(
+          StaticPrefs::network_notify_changed() ? 1u : 0u) != 0) {
+#else
   if (StaticPrefs::network_notify_changed()) {
+#endif
     RefPtr<nsNetworkLinkService> self = this;
     NS_DispatchToMainThread(NS_NewRunnableFunction(
         "nsNetworkLinkService::OnNetworkChanged", [self]() {
@@ -222,11 +264,21 @@ void nsNetworkLinkService::NotifyObservers(const char* aTopic,
   nsCOMPtr<nsIObserverService> observerService =
       mozilla::services::GetObserverService();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_nls_has_obs(observerService ? 1u : 0u) != 0) {
+    observerService->NotifyObservers(
+        static_cast<nsINetworkLinkService*>(this), aTopic,
+        fb_net_nls_has_data(aData ? 1u : 0u) != 0
+            ? NS_ConvertASCIItoUTF16(aData).get()
+            : nullptr);
+  }
+#else
   if (observerService) {
     observerService->NotifyObservers(
         static_cast<nsINetworkLinkService*>(this), aTopic,
         aData ? NS_ConvertASCIItoUTF16(aData).get() : nullptr);
   }
+#endif
 }
 
 // static

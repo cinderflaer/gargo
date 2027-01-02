@@ -7,6 +7,9 @@
 #include "nsNetUtil.h"
 #include "nsSimpleNestedURI.h"
 #include "nsViewSourceChannel.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #define VIEW_SOURCE "view-source"
 
@@ -34,9 +37,15 @@ NS_IMETHODIMP
 nsViewSourceHandler::GetFlagsForURI(nsIURI* aURI, uint32_t* result) {
   *result = DEFAULT_FLAGS;
   nsCOMPtr<nsINestedURI> nestedURI(do_QueryInterface(aURI));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_vsh_has_nested(nestedURI ? 1u : 0u) == 0) {
+    return NS_OK;
+  }
+#else
   if (!nestedURI) {
     return NS_OK;
   }
+#endif
 
   nsCOMPtr<nsIURI> innerURI;
   nsresult rv = nestedURI->GetInnermostURI(getter_AddRefs(innerURI));
@@ -47,9 +56,14 @@ nsViewSourceHandler::GetFlagsForURI(nsIURI* aURI, uint32_t* result) {
   bool isLoadable = false;
   rv = netUtil->ProtocolHasFlags(innerURI, URI_LOADABLE_BY_ANYONE, &isLoadable);
   NS_ENSURE_SUCCESS(rv, rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  *result = fb_net_vsh_merge_ext_flag(*result, isLoadable ? 1u : 0u,
+                                      URI_LOADABLE_BY_EXTENSIONS);
+#else
   if (isLoadable) {
     *result |= URI_LOADABLE_BY_EXTENSIONS;
   }
+#endif
   return NS_OK;
 }
 
@@ -63,11 +77,20 @@ nsresult nsViewSourceHandler::CreateNewURI(const nsACString& aSpec,
   // support IDN in cases like "view-source:http://www.szalagavató.hu/"
 
   int32_t colon = aSpec.FindChar(':');
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_vsh_no_colon(colon) != 0) return NS_ERROR_MALFORMED_URI;
+
+  nsCOMPtr<nsIURI> innerURI;
+  nsresult rv = NS_NewURI(getter_AddRefs(innerURI),
+                          Substring(aSpec, fb_net_vsh_inner_start(colon)),
+                          aCharset, aBaseURI);
+#else
   if (colon == kNotFound) return NS_ERROR_MALFORMED_URI;
 
   nsCOMPtr<nsIURI> innerURI;
   nsresult rv = NS_NewURI(getter_AddRefs(innerURI), Substring(aSpec, colon + 1),
                           aCharset, aBaseURI);
+#endif
   if (NS_FAILED(rv)) return rv;
 
   nsAutoCString asciiSpec;
@@ -136,7 +159,14 @@ nsViewSourceHandler::~nsViewSourceHandler() { gInstance = nullptr; }
 
 nsViewSourceHandler* nsViewSourceHandler::gInstance = nullptr;
 
-nsViewSourceHandler* nsViewSourceHandler::GetInstance() { return gInstance; }
+nsViewSourceHandler* nsViewSourceHandler::GetInstance() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_vsh_has_instance(gInstance ? 1u : 0u) != 0 ? gInstance
+                                                           : nullptr;
+#else
+  return gInstance;
+#endif
+}
 
 }  // namespace net
 }  // namespace mozilla

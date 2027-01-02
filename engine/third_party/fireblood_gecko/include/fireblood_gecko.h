@@ -24227,6 +24227,165 @@ int32_t fb_net_neckoc_has_dns(
 int32_t fb_net_neckoc_is_child(
     uint32_t is_child);
 
+/* ---------- GARGO Wave 86: WebSocketFrame, RemoteStreamGetter, DocumentChannelParent, nsViewSourceHandler, UrlClassifierFeature{Tracking,SocialTracking,Fingerprinting,Cryptomining}Annotation, UrlClassifierFeaturePhishingProtection, nsNetworkLinkService ---------- */
+
+int32_t fb_net_wsf_null_out(
+    uint32_t has_ptr);
+
+int32_t fb_net_wsf_ipc_read_ok(
+    uint32_t has_ts,
+    uint32_t has_fin,
+    uint32_t has_rsv1,
+    uint32_t has_rsv2,
+    uint32_t has_rsv3,
+    uint32_t has_mask_bit);
+
+int32_t fb_net_wsf_ipc_tail_ok(
+    uint32_t op_ok,
+    uint32_t mask_ok,
+    uint32_t payload_ok);
+
+int32_t fb_net_rsg_already_canceled(
+    uint32_t is_canceled);
+
+int32_t fb_net_rsg_has_pump(
+    uint32_t has_pump);
+
+int32_t fb_net_rsg_no_stream(
+    uint32_t is_nothing);
+
+int32_t fb_net_rsg_stream_null(
+    uint32_t has_stream);
+
+int32_t fb_net_rsg_is_canceled(
+    uint32_t is_canceled);
+
+int32_t fb_net_dcp_stale_epoch(
+    uint64_t arg_epoch,
+    uint64_t ctx_epoch);
+
+int32_t fb_net_dcp_has_speculative(
+    uint32_t has_listener);
+
+int32_t fb_net_dcp_is_doc_load(
+    uint32_t arg_type,
+    uint32_t doc_type);
+
+int32_t fb_net_dcp_has_client_info(
+    uint32_t is_some);
+
+int32_t fb_net_dcp_upgrade_failed(
+    uint32_t is_resolve,
+    uint32_t is_null_or_discarded);
+
+int32_t fb_net_dcp_can_send(
+    uint32_t can_send);
+
+int32_t fb_net_vsh_has_nested(
+    uint32_t has_ptr);
+
+uint32_t fb_net_vsh_merge_ext_flag(
+    uint32_t base_flags,
+    uint32_t is_loadable,
+    uint32_t ext_flag);
+
+int32_t fb_net_vsh_no_colon(
+    int32_t colon_idx);
+
+int32_t fb_net_vsh_inner_start(
+    int32_t colon_idx);
+
+int32_t fb_net_vsh_has_instance(
+    uint32_t has_ptr);
+
+int32_t fb_net_ucta_skip_create(
+    uint32_t pref_on);
+
+int32_t fb_net_ucta_is_content_level2(
+    uint32_t flags,
+    uint32_t content_mask);
+
+uint32_t fb_net_ucta_pick_notification(
+    uint32_t flags,
+    uint32_t content_mask,
+    uint32_t lv2_evt,
+    uint32_t lv1_evt);
+
+int32_t fb_net_ucta_is_blocklist(
+    uint32_t list_type,
+    uint32_t blocklist_type);
+
+int32_t fb_net_ucta_has_singleton(
+    uint32_t has_ptr);
+
+int32_t fb_net_ucsta_is_blocklist(
+    uint32_t list_type,
+    uint32_t blocklist_type);
+
+int32_t fb_net_ucsta_has_singleton(
+    uint32_t has_ptr);
+
+int32_t fb_net_ucsta_name_matches(
+    uint32_t is_eq);
+
+int32_t fb_net_ucfpa_skip_passive(
+    uint32_t is_passive);
+
+int32_t fb_net_ucfpa_is_blocklist(
+    uint32_t list_type,
+    uint32_t blocklist_type);
+
+int32_t fb_net_ucfpa_has_singleton(
+    uint32_t has_ptr);
+
+int32_t fb_net_ucfpa_name_matches(
+    uint32_t is_eq);
+
+int32_t fb_net_uccma2_is_blocklist(
+    uint32_t list_type,
+    uint32_t blocklist_type);
+
+int32_t fb_net_uccma2_has_singleton(
+    uint32_t has_ptr);
+
+int32_t fb_net_uccma2_name_matches(
+    uint32_t is_eq);
+
+int32_t fb_net_ucpp_should_init(
+    uint32_t has_feat,
+    uint32_t pref_on);
+
+int32_t fb_net_ucpp_should_shutdown(
+    uint32_t has_feat);
+
+int32_t fb_net_ucpp_include_feature(
+    uint32_t pref_on);
+
+int32_t fb_net_ucpp_name_matches(
+    uint32_t pref_on,
+    uint32_t is_eq);
+
+int32_t fb_net_nls_has_netlink(
+    uint32_t has_ptr);
+
+int32_t fb_net_nls_should_notify_change(
+    uint32_t pref_on);
+
+int32_t fb_net_nls_has_obs(
+    uint32_t has_ptr);
+
+int32_t fb_net_nls_is_shutdown_topic(
+    uint32_t is_eq);
+
+uint32_t fb_net_nls_unknown_link_type(
+    uint32_t unknown_const);
+
+int32_t fb_net_nls_has_data(
+    uint32_t has_ptr);
+
+int32_t fb_net_nls_status_known(
+    uint32_t is_known);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

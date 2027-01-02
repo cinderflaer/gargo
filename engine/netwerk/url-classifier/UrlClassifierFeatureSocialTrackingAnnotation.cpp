@@ -12,6 +12,9 @@
 #include "nsIClassifiedChannel.h"
 #include "nsIWebProgressListener.h"
 #include "nsNetUtil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -75,7 +78,12 @@ void UrlClassifierFeatureSocialTrackingAnnotation::MaybeInitialize() {
 void UrlClassifierFeatureSocialTrackingAnnotation::MaybeShutdown() {
   UC_LOG_LEAK(("UrlClassifierFeatureSocialTrackingAnnotation::MaybeShutdown"));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucsta_has_singleton(gFeatureSocialTrackingAnnotation ? 1u : 0u) !=
+      0) {
+#else
   if (gFeatureSocialTrackingAnnotation) {
+#endif
     gFeatureSocialTrackingAnnotation->ShutdownPreferences();
     gFeatureSocialTrackingAnnotation = nullptr;
   }
@@ -103,7 +111,14 @@ UrlClassifierFeatureSocialTrackingAnnotation::MaybeCreate(
 already_AddRefed<nsIUrlClassifierFeature>
 UrlClassifierFeatureSocialTrackingAnnotation::GetIfNameMatches(
     const nsACString& aName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucsta_name_matches(
+          aName.EqualsLiteral(SOCIALTRACKING_ANNOTATION_FEATURE_NAME) ? 1u
+                                                                      : 0u) ==
+      0) {
+#else
   if (!aName.EqualsLiteral(SOCIALTRACKING_ANNOTATION_FEATURE_NAME)) {
+#endif
     return nullptr;
   }
 
@@ -162,7 +177,13 @@ UrlClassifierFeatureSocialTrackingAnnotation::GetURIByListType(
   NS_ENSURE_ARG_POINTER(aURIType);
   NS_ENSURE_ARG_POINTER(aURI);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucsta_is_blocklist(
+          static_cast<uint32_t>(aListType),
+          static_cast<uint32_t>(nsIUrlClassifierFeature::blocklist)) != 0) {
+#else
   if (aListType == nsIUrlClassifierFeature::blocklist) {
+#endif
     *aURIType = nsIUrlClassifierFeature::blocklistURI;
     return aChannel->GetURI(aURI);
   }

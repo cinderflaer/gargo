@@ -9,6 +9,9 @@
 #include "mozilla/net/NeckoChild.h"
 #include "nsContentUtils.h"
 #include "nsIInputStreamPump.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -72,6 +75,19 @@ RequestOrReason RemoteStreamGetter::GetAsync(nsIStreamListener* aListener,
 // Called to cancel the ongoing async request.
 NS_IMETHODIMP
 RemoteStreamGetter::Cancel(nsresult aStatus) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_rsg_already_canceled(mCanceled ? 1u : 0u) != 0) {
+    return NS_OK;
+  }
+
+  mCanceled = true;
+  mStatus = aStatus;
+
+  if (fb_net_rsg_has_pump(mPump ? 1u : 0u) != 0) {
+    mPump->Cancel(aStatus);
+    mPump = nullptr;
+  }
+#else
   if (mCanceled) {
     return NS_OK;
   }
@@ -83,6 +99,7 @@ RemoteStreamGetter::Cancel(nsresult aStatus) {
     mPump->Cancel(aStatus);
     mPump = nullptr;
   }
+#endif
 
   return NS_OK;
 }
@@ -111,6 +128,26 @@ void RemoteStreamGetter::OnStream(const Maybe<RemoteStreamInfo>& aStreamInfo,
   // to AsyncRead.
   nsCOMPtr<nsIStreamListener> listener = mListener.forget();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_rsg_no_stream(aStreamInfo.isNothing() ? 1u : 0u) != 0) {
+    // The parent didn't send us back a stream.
+    CancelRequest(listener, channel, aNoStreamResult);
+    return;
+  }
+
+  if (fb_net_rsg_is_canceled(mCanceled ? 1u : 0u) != 0) {
+    // The channel that has created this stream getter has been canceled.
+    CancelRequest(listener, channel, mStatus);
+    return;
+  }
+
+  nsCOMPtr<nsIInputStream> stream = std::move(aStreamInfo.ref().inputStream());
+  if (fb_net_rsg_stream_null(stream ? 1u : 0u) != 0) {
+    // We somehow failed to get a stream, so just cancel the request.
+    CancelRequest(listener, channel, mStatus);
+    return;
+  }
+#else
   if (aStreamInfo.isNothing()) {
     // The parent didn't send us back a stream.
     CancelRequest(listener, channel, aNoStreamResult);
@@ -129,6 +166,7 @@ void RemoteStreamGetter::OnStream(const Maybe<RemoteStreamInfo>& aStreamInfo,
     CancelRequest(listener, channel, mStatus);
     return;
   }
+#endif
 
   nsCOMPtr<nsIInputStreamPump> pump;
   nsresult rv =

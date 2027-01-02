@@ -14,6 +14,9 @@
 #include "nsIChannel.h"
 #include "nsIClassifiedChannel.h"
 #include "nsIWebProgressListener.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -69,7 +72,11 @@ void UrlClassifierFeatureTrackingAnnotation::MaybeInitialize() {
 void UrlClassifierFeatureTrackingAnnotation::MaybeShutdown() {
   UC_LOG_LEAK(("UrlClassifierFeatureTrackingAnnotation::MaybeShutdown"));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucta_has_singleton(gFeatureTrackingAnnotation ? 1u : 0u) != 0) {
+#else
   if (gFeatureTrackingAnnotation) {
+#endif
     gFeatureTrackingAnnotation->ShutdownPreferences();
     gFeatureTrackingAnnotation = nullptr;
   }
@@ -84,9 +91,18 @@ UrlClassifierFeatureTrackingAnnotation::MaybeCreate(nsIChannel* aChannel) {
       ("UrlClassifierFeatureTrackingAnnotation::MaybeCreate - channel %p",
        aChannel));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucta_skip_create(
+          StaticPrefs::privacy_trackingprotection_annotate_channels() ? 1u
+                                                                      : 0u) !=
+      0) {
+    return nullptr;
+  }
+#else
   if (!StaticPrefs::privacy_trackingprotection_annotate_channels()) {
     return nullptr;
   }
+#endif
 
   MaybeInitialize();
   MOZ_ASSERT(gFeatureTrackingAnnotation);
@@ -145,11 +161,25 @@ UrlClassifierFeatureTrackingAnnotation::ProcessChannel(
 
   UrlClassifierCommon::SetTrackingInfo(aChannel, aList, aHashes);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t notification = fb_net_ucta_pick_notification(
+      flags,
+      nsIClassifiedChannel::ClassificationFlags::CLASSIFIED_TRACKING_CONTENT,
+      nsIWebProgressListener::STATE_LOADED_LEVEL_2_TRACKING_CONTENT,
+      nsIWebProgressListener::STATE_LOADED_LEVEL_1_TRACKING_CONTENT);
+  if (fb_net_ucta_is_content_level2(
+          flags,
+          nsIClassifiedChannel::ClassificationFlags::
+              CLASSIFIED_TRACKING_CONTENT) == 0) {
+    notification = nsIWebProgressListener::STATE_LOADED_LEVEL_1_TRACKING_CONTENT;
+  }
+#else
   uint32_t notification =
       ((flags & nsIClassifiedChannel::ClassificationFlags::
                     CLASSIFIED_TRACKING_CONTENT) != 0)
           ? nsIWebProgressListener::STATE_LOADED_LEVEL_2_TRACKING_CONTENT
           : nsIWebProgressListener::STATE_LOADED_LEVEL_1_TRACKING_CONTENT;
+#endif
 
   ChannelClassifierUtils::AnnotateChannel(aChannel, flags, notification);
 
@@ -164,7 +194,13 @@ UrlClassifierFeatureTrackingAnnotation::GetURIByListType(
   NS_ENSURE_ARG_POINTER(aURIType);
   NS_ENSURE_ARG_POINTER(aURI);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucta_is_blocklist(
+          static_cast<uint32_t>(aListType),
+          static_cast<uint32_t>(nsIUrlClassifierFeature::blocklist)) != 0) {
+#else
   if (aListType == nsIUrlClassifierFeature::blocklist) {
+#endif
     *aURIType = nsIUrlClassifierFeature::blocklistURI;
     return aChannel->GetURI(aURI);
   }

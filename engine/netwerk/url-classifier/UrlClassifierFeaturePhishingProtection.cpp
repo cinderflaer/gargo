@@ -7,6 +7,9 @@
 #include "mozilla/StaticPrefs_browser.h"
 #include "mozilla/StaticPtr.h"
 #include "nsCOMPtr.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -52,7 +55,11 @@ void UrlClassifierFeaturePhishingProtection::GetFeatureNames(
     nsTArray<nsCString>& aArray) {
   for (const PhishingProtectionFeature& feature :
        sPhishingProtectionFeaturesMap) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_ucpp_include_feature(feature.mPref() ? 1u : 0u) != 0) {
+#else
     if (feature.mPref()) {
+#endif
       aArray.AppendElement(nsDependentCString(feature.mName));
     }
   }
@@ -61,7 +68,12 @@ void UrlClassifierFeaturePhishingProtection::GetFeatureNames(
 /* static */
 void UrlClassifierFeaturePhishingProtection::MaybeInitialize() {
   for (PhishingProtectionFeature& feature : sPhishingProtectionFeaturesMap) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_ucpp_should_init(feature.mFeature ? 1u : 0u,
+                                feature.mPref() ? 1u : 0u) != 0) {
+#else
     if (!feature.mFeature && feature.mPref()) {
+#endif
       feature.mFeature = new UrlClassifierFeaturePhishingProtection(feature);
       feature.mFeature->InitializePreferences();
     }
@@ -71,7 +83,11 @@ void UrlClassifierFeaturePhishingProtection::MaybeInitialize() {
 /* static */
 void UrlClassifierFeaturePhishingProtection::MaybeShutdown() {
   for (PhishingProtectionFeature& feature : sPhishingProtectionFeaturesMap) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_ucpp_should_shutdown(feature.mFeature ? 1u : 0u) != 0) {
+#else
     if (feature.mFeature) {
+#endif
       feature.mFeature->ShutdownPreferences();
       feature.mFeature = nullptr;
     }
@@ -85,7 +101,11 @@ void UrlClassifierFeaturePhishingProtection::MaybeCreate(
 
   for (const PhishingProtectionFeature& feature :
        sPhishingProtectionFeaturesMap) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_ucpp_include_feature(feature.mPref() ? 1u : 0u) != 0) {
+#else
     if (feature.mPref()) {
+#endif
       MOZ_ASSERT(feature.mFeature);
       aFeatures.AppendElement(feature.mFeature);
     }
@@ -100,7 +120,13 @@ UrlClassifierFeaturePhishingProtection::GetIfNameMatches(
 
   for (const PhishingProtectionFeature& feature :
        sPhishingProtectionFeaturesMap) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool prefOn = feature.mPref();
+    const bool isEq = prefOn && aName.Equals(feature.mName);
+    if (fb_net_ucpp_name_matches(prefOn ? 1u : 0u, isEq ? 1u : 0u) != 0) {
+#else
     if (feature.mPref() && aName.Equals(feature.mName)) {
+#endif
       MOZ_ASSERT(feature.mFeature);
       nsCOMPtr<nsIUrlClassifierFeature> self = feature.mFeature.get();
       return self.forget();

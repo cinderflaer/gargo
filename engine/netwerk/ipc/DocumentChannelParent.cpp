@@ -10,6 +10,9 @@
 #include "mozilla/dom/ContentParent.h"
 #include "mozilla/net/NeckoChannelParams.h"
 #include "nsDocShellLoadState.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 extern mozilla::LazyLogModule gDocumentChannelLog;
 #define LOG(fmt) MOZ_LOG(gDocumentChannelLog, mozilla::LogLevel::Verbose, fmt)
@@ -32,27 +35,54 @@ bool DocumentChannelParent::Init(dom::CanonicalBrowsingContext* aContext,
   RefPtr<nsDocShellLoadState> loadState = aArgs.loadState();
   LOG(("DocumentChannelParent Init [this=%p, uri=%s]", this,
        loadState->URI()->GetSpecOrDefault().get()));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_dcp_stale_epoch(
+          aArgs.parentInitiatedNavigationEpoch(),
+          aContext->GetParentInitiatedNavigationEpoch()) != 0) {
+    nsresult rv = NS_BINDING_ABORTED;
+    return SendFailedAsyncOpen(rv);
+  }
+#else
   if (aArgs.parentInitiatedNavigationEpoch() <
       aContext->GetParentInitiatedNavigationEpoch()) {
     nsresult rv = NS_BINDING_ABORTED;
     return SendFailedAsyncOpen(rv);
   }
+#endif
 
   ContentParent* contentParent =
       mozilla::ipc::ActorCast<ContentParent>(Manager()->Manager());
 
   RefPtr<DocumentLoadListener::OpenPromise> promise;
   mDocumentLoadListener = loadState->TakeSpeculativeListener();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_dcp_has_speculative(mDocumentLoadListener ? 1u : 0u) != 0) {
+#else
   if (mDocumentLoadListener) {
+#endif
     promise = mDocumentLoadListener->ClaimParentLoad();
   } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+    bool isDocumentLoad =
+        fb_net_dcp_is_doc_load(
+            static_cast<uint32_t>(aArgs.elementCreationArgs().type()),
+            static_cast<uint32_t>(
+                DocumentChannelElementCreationArgs::TDocumentCreationArgs)) !=
+        0;
+#else
     bool isDocumentLoad =
         aArgs.elementCreationArgs().type() ==
         DocumentChannelElementCreationArgs::TDocumentCreationArgs;
+#endif
     mDocumentLoadListener = new DocumentLoadListener(aContext, isDocumentLoad);
 
     Maybe<ClientInfo> clientInfo;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_dcp_has_client_info(
+            aArgs.initialClientInfo().isSome() ? 1u : 0u) != 0) {
+#else
     if (aArgs.initialClientInfo().isSome()) {
+#endif
       clientInfo.emplace(ClientInfo(aArgs.initialClientInfo().ref()));
     }
 
@@ -115,7 +145,15 @@ auto DocumentChannelParent::UpgradeObjectLoad()
   return SendUpgradeObjectLoad()->Then(
       GetCurrentSerialEventTarget(), __func__,
       [](const UpgradeObjectLoadPromise::ResolveOrRejectValue& aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        const bool isResolve = aValue.IsResolve();
+        const bool isNullOrDiscarded =
+            isResolve && aValue.ResolveValue().IsNullOrDiscarded();
+        if (fb_net_dcp_upgrade_failed(isResolve ? 1u : 0u,
+                                      isNullOrDiscarded ? 1u : 0u) != 0) {
+#else
         if (!aValue.IsResolve() || aValue.ResolveValue().IsNullOrDiscarded()) {
+#endif
           LOG(("DocumentChannelParent object load upgrade failed"));
           return ObjectUpgradePromise::CreateAndReject(NS_ERROR_FAILURE,
                                                        __func__);
@@ -131,7 +169,11 @@ DocumentChannelParent::RedirectToRealChannel(
     nsTArray<ipc::Endpoint<extensions::PStreamFilterParent>>&&
         aStreamFilterEndpoints,
     uint32_t aRedirectFlags, uint32_t aLoadFlags, uint32_t aEarlyHintLinkType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_dcp_can_send(CanSend() ? 1u : 0u) == 0) {
+#else
   if (!CanSend()) {
+#endif
     return PDocumentChannelParent::RedirectToRealChannelPromise::
         CreateAndReject(ResponseRejectReason::ChannelClosed, __func__);
   }

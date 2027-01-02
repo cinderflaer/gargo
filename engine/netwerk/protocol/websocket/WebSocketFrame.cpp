@@ -13,6 +13,9 @@
 #include "nsSocketTransportService2.h"
 #include "nscore.h"
 #include "prtime.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -36,16 +39,29 @@ WebSocketFrame::WebSocketFrame(bool aFinBit, bool aRsvBit1, bool aRsvBit2,
   mData.mTimeStamp = PR_Now();
 }
 
-#define WSF_GETTER(method, value, type)  \
-  NS_IMETHODIMP                          \
-  WebSocketFrame::method(type* aValue) { \
-    MOZ_ASSERT(NS_IsMainThread());       \
-    if (!aValue) {                       \
-      return NS_ERROR_FAILURE;           \
-    }                                    \
-    *aValue = value;                     \
-    return NS_OK;                        \
-  }
+#ifdef MOZ_FIREBLOOD_GECKO
+#  define WSF_GETTER(method, value, type)                        \
+    NS_IMETHODIMP                                                \
+    WebSocketFrame::method(type* aValue) {                       \
+      MOZ_ASSERT(NS_IsMainThread());                             \
+      if (fb_net_wsf_null_out(aValue ? 1u : 0u) != 0) {          \
+        return NS_ERROR_FAILURE;                                 \
+      }                                                          \
+      *aValue = value;                                           \
+      return NS_OK;                                              \
+    }
+#else
+#  define WSF_GETTER(method, value, type)  \
+    NS_IMETHODIMP                          \
+    WebSocketFrame::method(type* aValue) { \
+      MOZ_ASSERT(NS_IsMainThread());       \
+      if (!aValue) {                       \
+        return NS_ERROR_FAILURE;           \
+      }                                    \
+      *aValue = value;                     \
+      return NS_OK;                        \
+    }
+#endif
 
 WSF_GETTER(GetTimeStamp, mData.mTimeStamp, DOMHighResTimeStamp);
 WSF_GETTER(GetFinBit, mData.mFinBit, bool);
@@ -101,6 +117,30 @@ void WebSocketFrameData::WriteIPCParams(IPC::MessageWriter* aWriter) const {
 }
 
 bool WebSocketFrameData::ReadIPCParams(IPC::MessageReader* aReader) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool tsOk = ReadParam(aReader, &mTimeStamp);
+  bool fin = false, rsv1 = false, rsv2 = false, rsv3 = false, maskBit = false;
+  const bool finOk = tsOk && ReadParam(aReader, &fin);
+  const bool rsv1Ok = finOk && ReadParam(aReader, &rsv1);
+  const bool rsv2Ok = rsv1Ok && ReadParam(aReader, &rsv2);
+  const bool rsv3Ok = rsv2Ok && ReadParam(aReader, &rsv3);
+  const bool maskBitOk = rsv3Ok && ReadParam(aReader, &maskBit);
+  if (fb_net_wsf_ipc_read_ok(tsOk ? 1u : 0u, finOk ? 1u : 0u,
+                             rsv1Ok ? 1u : 0u, rsv2Ok ? 1u : 0u,
+                             rsv3Ok ? 1u : 0u, maskBitOk ? 1u : 0u) == 0) {
+    return false;
+  }
+  mFinBit = fin;
+  mRsvBit1 = rsv1;
+  mRsvBit2 = rsv2;
+  mRsvBit3 = rsv3;
+  mMaskBit = maskBit;
+  const bool opOk = ReadParam(aReader, &mOpCode);
+  const bool maskOk = opOk && ReadParam(aReader, &mMask);
+  const bool payloadOk = maskOk && ReadParam(aReader, &mPayload);
+  return fb_net_wsf_ipc_tail_ok(opOk ? 1u : 0u, maskOk ? 1u : 0u,
+                                payloadOk ? 1u : 0u) != 0;
+#else
   if (!ReadParam(aReader, &mTimeStamp)) {
     return false;
   }
@@ -124,6 +164,7 @@ bool WebSocketFrameData::ReadIPCParams(IPC::MessageReader* aReader) {
 
   return ReadParam(aReader, &mOpCode) && ReadParam(aReader, &mMask) &&
          ReadParam(aReader, &mPayload);
+#endif
 }
 
 }  // namespace net

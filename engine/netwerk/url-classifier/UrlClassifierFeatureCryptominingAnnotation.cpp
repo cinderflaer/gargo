@@ -12,6 +12,9 @@
 #include "nsIClassifiedChannel.h"
 #include "nsIWebProgressListener.h"
 #include "nsNetUtil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -73,7 +76,12 @@ void UrlClassifierFeatureCryptominingAnnotation::MaybeInitialize() {
 void UrlClassifierFeatureCryptominingAnnotation::MaybeShutdown() {
   UC_LOG_LEAK(("UrlClassifierFeatureCryptominingAnnotation::MaybeShutdown"));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_uccma2_has_singleton(gFeatureCryptominingAnnotation ? 1u : 0u) !=
+      0) {
+#else
   if (gFeatureCryptominingAnnotation) {
+#endif
     gFeatureCryptominingAnnotation->ShutdownPreferences();
     gFeatureCryptominingAnnotation = nullptr;
   }
@@ -100,7 +108,14 @@ UrlClassifierFeatureCryptominingAnnotation::MaybeCreate(nsIChannel* aChannel) {
 already_AddRefed<nsIUrlClassifierFeature>
 UrlClassifierFeatureCryptominingAnnotation::GetIfNameMatches(
     const nsACString& aName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_uccma2_name_matches(
+          aName.EqualsLiteral(CRYPTOMINING_ANNOTATION_FEATURE_NAME) ? 1u
+                                                                    : 0u) ==
+      0) {
+#else
   if (!aName.EqualsLiteral(CRYPTOMINING_ANNOTATION_FEATURE_NAME)) {
+#endif
     return nullptr;
   }
 
@@ -154,7 +169,13 @@ UrlClassifierFeatureCryptominingAnnotation::GetURIByListType(
   NS_ENSURE_ARG_POINTER(aURIType);
   NS_ENSURE_ARG_POINTER(aURI);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_uccma2_is_blocklist(
+          static_cast<uint32_t>(aListType),
+          static_cast<uint32_t>(nsIUrlClassifierFeature::blocklist)) != 0) {
+#else
   if (aListType == nsIUrlClassifierFeature::blocklist) {
+#endif
     *aURIType = nsIUrlClassifierFeature::blocklistURI;
     return aChannel->GetURI(aURI);
   }

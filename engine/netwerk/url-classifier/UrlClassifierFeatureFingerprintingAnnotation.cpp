@@ -12,6 +12,9 @@
 #include "nsIClassifiedChannel.h"
 #include "nsIWebProgressListener.h"
 #include "nsNetUtil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -75,7 +78,12 @@ void UrlClassifierFeatureFingerprintingAnnotation::MaybeInitialize() {
 void UrlClassifierFeatureFingerprintingAnnotation::MaybeShutdown() {
   UC_LOG_LEAK(("UrlClassifierFeatureFingerprintingAnnotation::MaybeShutdown"));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucfpa_has_singleton(gFeatureFingerprintingAnnotation ? 1u : 0u) !=
+      0) {
+#else
   if (gFeatureFingerprintingAnnotation) {
+#endif
     gFeatureFingerprintingAnnotation->ShutdownPreferences();
     gFeatureFingerprintingAnnotation = nullptr;
   }
@@ -91,9 +99,16 @@ UrlClassifierFeatureFingerprintingAnnotation::MaybeCreate(
       ("UrlClassifierFeatureFingerprintingAnnotation::MaybeCreate - channel %p",
        aChannel));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucfpa_skip_passive(
+          ChannelClassifierUtils::IsPassiveContent(aChannel) ? 1u : 0u) != 0) {
+    return nullptr;
+  }
+#else
   if (ChannelClassifierUtils::IsPassiveContent(aChannel)) {
     return nullptr;
   }
+#endif
 
   MaybeInitialize();
   MOZ_ASSERT(gFeatureFingerprintingAnnotation);
@@ -107,7 +122,14 @@ UrlClassifierFeatureFingerprintingAnnotation::MaybeCreate(
 already_AddRefed<nsIUrlClassifierFeature>
 UrlClassifierFeatureFingerprintingAnnotation::GetIfNameMatches(
     const nsACString& aName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucfpa_name_matches(
+          aName.EqualsLiteral(FINGERPRINTING_ANNOTATION_FEATURE_NAME) ? 1u
+                                                                      : 0u) ==
+      0) {
+#else
   if (!aName.EqualsLiteral(FINGERPRINTING_ANNOTATION_FEATURE_NAME)) {
+#endif
     return nullptr;
   }
 
@@ -162,7 +184,13 @@ UrlClassifierFeatureFingerprintingAnnotation::GetURIByListType(
   NS_ENSURE_ARG_POINTER(aURIType);
   NS_ENSURE_ARG_POINTER(aURI);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucfpa_is_blocklist(
+          static_cast<uint32_t>(aListType),
+          static_cast<uint32_t>(nsIUrlClassifierFeature::blocklist)) != 0) {
+#else
   if (aListType == nsIUrlClassifierFeature::blocklist) {
+#endif
     *aURIType = nsIUrlClassifierFeature::blocklistURI;
     return aChannel->GetURI(aURI);
   }
