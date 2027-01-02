@@ -1361,6 +1361,13 @@ nsScriptSecurityManager::CreateContentPrincipal(
 NS_IMETHODIMP
 nsScriptSecurityManager::CreateContentPrincipalFromOrigin(
     const nsACString& aOrigin, nsIPrincipal** aPrincipal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ssm_is_invalid_origin_prefix(
+          reinterpret_cast<const uint8_t*>(aOrigin.BeginReading()),
+          static_cast<uint64_t>(aOrigin.Length())) != 0) {
+    return NS_ERROR_INVALID_ARG;
+  }
+#else
   if (StringBeginsWith(aOrigin, "["_ns)) {
     return NS_ERROR_INVALID_ARG;
   }
@@ -1369,6 +1376,7 @@ nsScriptSecurityManager::CreateContentPrincipalFromOrigin(
                        nsLiteralCString(NS_NULLPRINCIPAL_SCHEME ":"))) {
     return NS_ERROR_INVALID_ARG;
   }
+#endif
 
   nsCOMPtr<nsIPrincipal> prin = BasePrincipal::CreateContentPrincipal(aOrigin);
   prin.forget(aPrincipal);

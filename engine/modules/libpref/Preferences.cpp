@@ -3676,7 +3676,15 @@ nsPrefBranch::GetChildList(const char* aStartingAt,
   const PrefName& parent = GetPrefName(aStartingAt);
   size_t parentLen = parent.Length();
   for (auto& pref : PrefsIter(HashTable(), gSharedMap)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pref_has_prefix(
+            reinterpret_cast<const uint8_t*>(pref->Name()),
+            static_cast<uint64_t>(::strlen(pref->Name())),
+            reinterpret_cast<const uint8_t*>(parent.get()),
+            static_cast<uint64_t>(parentLen)) != 0) {
+#else
     if (strncmp(pref->Name(), parent.get(), parentLen) == 0) {
+#endif
       prefArray.AppendElement(pref->NameString());
     }
   }
@@ -3825,7 +3833,13 @@ nsPrefBranch::Observe(nsISupports* aSubject, const char* aTopic,
                       const char16_t* aData) {
   // Watch for xpcom shutdown and free our observers to eliminate any cyclic
   // references.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aTopic && fb_mod_pref_is_xpcom_shutdown(
+                    reinterpret_cast<const uint8_t*>(aTopic),
+                    static_cast<uint64_t>(::strlen(aTopic))) != 0) {
+#else
   if (!nsCRT::strcmp(aTopic, NS_XPCOM_SHUTDOWN_OBSERVER_ID)) {
+#endif
     FreeObserverList();
   }
   return NS_OK;
@@ -4785,7 +4799,13 @@ static Maybe<bool> TelemetryPrefValue() {
   nsAutoCString channelPrefValue;
   (void)Preferences::GetCString(kChannelPref, channelPrefValue,
                                 PrefValueKind::Default);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return Some(fb_mod_pref_is_beta_channel(
+                  reinterpret_cast<const uint8_t*>(channelPrefValue.get()),
+                  static_cast<uint64_t>(channelPrefValue.Length())) != 0);
+#else
   return Some(channelPrefValue.EqualsLiteral("beta"));
+#endif
 #  endif
 }
 
@@ -4829,7 +4849,9 @@ static bool TelemetryPrefValue() {
     nsAutoCString channelPrefValue;
     (void)Preferences::GetCString(kChannelPref, channelPrefValue,
                                   PrefValueKind::Default);
-    if (channelPrefValue.EqualsLiteral("beta")) {
+    if (fb_mod_pref_is_beta_channel(
+            reinterpret_cast<const uint8_t*>(channelPrefValue.get()),
+            static_cast<uint64_t>(channelPrefValue.Length())) != 0) {
       return true;
     }
   }
@@ -5313,7 +5335,16 @@ Preferences::Observe(nsISupports* aSubject, const char* aTopic,
 
   nsresult rv = NS_OK;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fb_topic =
+      aTopic ? fb_mod_pref_observe_topic(
+                   reinterpret_cast<const uint8_t*>(aTopic),
+                   static_cast<uint64_t>(::strlen(aTopic)))
+             : 0;
+  if (fb_topic == 1) {
+#else
   if (!nsCRT::strcmp(aTopic, "profile-before-change")) {
+#endif
     // Normally prefs aren't written after this point, and so we kick off
     // an asynchronous pref save so that I/O can be done in parallel with
     // other shutdown.
@@ -5321,7 +5352,11 @@ Preferences::Observe(nsISupports* aSubject, const char* aTopic,
       SavePrefFile(nullptr);
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_topic == 2) {
+#else
   } else if (!nsCRT::strcmp(aTopic, "profile-before-change-telemetry")) {
+#endif
     // It's possible that a profile-before-change observer after ours
     // set a pref. A blocking save here re-saves if necessary and also waits
     // for any pending saves to complete.
@@ -5329,7 +5364,11 @@ Preferences::Observe(nsISupports* aSubject, const char* aTopic,
     MOZ_ASSERT(!sPImpl->mDirty, "Preferences should not be dirty");
     sPImpl->mProfileShutdown = true;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_topic == 3) {
+#else
   } else if (!nsCRT::strcmp(aTopic, "suspend_process_notification")) {
+#endif
     // Our process is being suspended. The OS may wake our process later,
     // or it may kill the process. In case our process is going to be killed
     // from the suspended state, we save preferences before suspending.
@@ -7658,6 +7697,24 @@ static bool ShouldSanitizePreference(const Pref* const aPref) {
   // the whole branch and then add this one check to let this one annoying
   // pref through.
   for (const auto& entry : sRestrictFromWebContentProcesses) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pref_has_prefix(
+            reinterpret_cast<const uint8_t*>(prefName),
+            static_cast<uint64_t>(std::strlen(prefName)),
+            reinterpret_cast<const uint8_t*>(entry.mPrefBranch),
+            static_cast<uint64_t>(entry.mLen)) != 0) {
+      for (const auto& pasEnt : sOverrideRestrictionsList) {
+        if (fb_mod_pref_has_prefix(
+                reinterpret_cast<const uint8_t*>(prefName),
+                static_cast<uint64_t>(std::strlen(prefName)),
+                reinterpret_cast<const uint8_t*>(pasEnt.mPrefBranch),
+                static_cast<uint64_t>(pasEnt.mLen)) != 0) {
+          return false;
+        }
+      }
+      return true;
+    }
+#else
     if (strncmp(entry.mPrefBranch, prefName, entry.mLen) == 0) {
       for (const auto& pasEnt : sOverrideRestrictionsList) {
         if (strncmp(pasEnt.mPrefBranch, prefName, pasEnt.mLen) == 0) {
@@ -7666,13 +7723,22 @@ static bool ShouldSanitizePreference(const Pref* const aPref) {
       }
       return true;
     }
+#endif
   }
 
   // Then check if it's a dynamically named string preference and not
   // in the override list
   if (aPref->Type() == PrefType::String && !aPref->HasDefaultValue()) {
     for (const auto& entry : sDynamicPrefOverrideList) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_pref_has_prefix(
+              reinterpret_cast<const uint8_t*>(prefName),
+              static_cast<uint64_t>(std::strlen(prefName)),
+              reinterpret_cast<const uint8_t*>(entry.mPrefBranch),
+              static_cast<uint64_t>(entry.mLen)) != 0) {
+#else
       if (strncmp(entry.mPrefBranch, prefName, entry.mLen) == 0) {
+#endif
         return false;
       }
     }

@@ -139,6 +139,13 @@ void checkAndLogStatementPerformance(sqlite3_stmt* aStatement) {
 
   const char* sql = ::sqlite3_sql(aStatement);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (sql && fb_mod_storage_should_skip_sort_warn(
+                 reinterpret_cast<const uint8_t*>(sql),
+                 static_cast<uint64_t>(::strlen(sql))) != 0) {
+    return;
+  }
+#else
   // Check to see if this is marked to not warn
   if (::strstr(sql, "/* do not warn (bug ")) return;
 
@@ -147,6 +154,7 @@ void checkAndLogStatementPerformance(sqlite3_stmt* aStatement) {
   if (::strstr(sql, "CREATE INDEX") || ::strstr(sql, "CREATE UNIQUE INDEX")) {
     return;
   }
+#endif
 
 #define STORAGE_WARNINGS_URL \
   "https://source.firefox.dev/docs/storage/warnings.html"

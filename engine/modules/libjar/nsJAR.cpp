@@ -853,7 +853,16 @@ nsresult nsZipReaderCache::ReleaseZip(nsJAR* zip) {
 NS_IMETHODIMP
 nsZipReaderCache::Observe(nsISupports* aSubject, const char* aTopic,
                           const char16_t* aSomeData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fb_topic =
+      aTopic ? fb_mod_jar_cache_observe_topic(
+                   reinterpret_cast<const uint8_t*>(aTopic),
+                   static_cast<uint64_t>(::strlen(aTopic)))
+             : 0;
+  if (fb_topic == 1) {
+#else
   if (strcmp(aTopic, "memory-pressure") == 0) {
+#endif
     MutexAutoLock lock(mLock);
     for (auto iter = mZips.Iter(); !iter.Done(); iter.Next()) {
       RefPtr<nsJAR>& current = iter.Data();
@@ -862,13 +871,21 @@ nsZipReaderCache::Observe(nsISupports* aSubject, const char* aTopic,
         iter.Remove();
       }
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_topic == 2) {
+#else
   } else if (strcmp(aTopic, "chrome-flush-caches") == 0) {
+#endif
     MutexAutoLock lock(mLock);
     for (const auto& current : mZips.Values()) {
       current->SetZipReaderCache(nullptr);
     }
     mZips.Clear();
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_topic == 3) {
+#else
   } else if (strcmp(aTopic, "flush-cache-entry") == 0) {
+#endif
     nsCOMPtr<nsIFile> file;
     if (aSubject) {
       file = do_QueryInterface(aSubject);

@@ -45,6 +45,26 @@ nsresult nsJARInputStream::InitFile(nsZipHandle* aFd, const uint8_t* aData,
   // Mark it as closed, in case something fails in initialisation
   mMode = MODE_CLOSED;
   //-- prepare for the compression type
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_mod_jar_is_stored_or_deflated(aItem->Compression())) {
+    case 1:
+      mMode = MODE_COPY;
+      break;
+
+    case 2:
+      rv = gZlibInit(&mZs);
+      NS_ENSURE_SUCCESS(rv, rv);
+
+      mMode = MODE_INFLATE;
+      mInCrc = aItem->CRC32();
+      mOutCrc = crc32(0L, Z_NULL, 0);
+      break;
+
+    default:
+      mFd = aFd;
+      return NS_ERROR_NOT_IMPLEMENTED;
+  }
+#else
   switch (aItem->Compression()) {
     case STORED:
       mMode = MODE_COPY;
@@ -63,6 +83,7 @@ nsresult nsJARInputStream::InitFile(nsZipHandle* aFd, const uint8_t* aData,
       mFd = aFd;
       return NS_ERROR_NOT_IMPLEMENTED;
   }
+#endif
 
   // Must keep handle to filepointer and mmap structure as long as we need
   // access to the mmapped data
@@ -184,10 +205,17 @@ nsJARInputStream::Available(uint64_t* _retval) {
     case MODE_INFLATE:
     case MODE_COPY:
       maxAvailableSize = mozilla::StaticPrefs::network_jar_max_available_size();
+#ifdef MOZ_FIREBLOOD_GECKO
+      *_retval = fb_mod_jar_clamp_available(
+          static_cast<uint64_t>(mOutSize),
+          static_cast<uint64_t>(mZs.total_out),
+          static_cast<uint64_t>(maxAvailableSize));
+#else
       if (!maxAvailableSize) {
         maxAvailableSize = std::numeric_limits<uint64_t>::max();
       }
       *_retval = std::min<uint64_t>(mOutSize - mZs.total_out, maxAvailableSize);
+#endif
       break;
   }
 
@@ -234,7 +262,12 @@ nsJARInputStream::Read(char* aBuffer, uint32_t aCount, uint32_t* aBytesRead) {
       if (mFd) {
         MOZ_DIAGNOSTIC_ASSERT(mOutSize >= mZs.total_out,
                               "Did we read more than expected?");
+#ifdef MOZ_FIREBLOOD_GECKO
+        uint32_t count = fb_mod_jar_copy_read_len(
+            aCount, mOutSize, static_cast<uint32_t>(mZs.total_out));
+#else
         uint32_t count = std::min(aCount, mOutSize - uint32_t(mZs.total_out));
+#endif
         if (count) {
           std::copy(mZs.next_in + mZs.total_out,
                     mZs.next_in + mZs.total_out + count, aBuffer);
@@ -288,7 +321,11 @@ nsresult nsJARInputStream::ContinueInflate(char* aBuffer, uint32_t aCount,
   const uint32_t oldTotalOut = mZs.total_out;
 
   // make sure we aren't reading too much
+#ifdef MOZ_FIREBLOOD_GECKO
+  mZs.avail_out = fb_mod_jar_copy_read_len(aCount, mOutSize, oldTotalOut);
+#else
   mZs.avail_out = std::min(aCount, (mOutSize - oldTotalOut));
+#endif
   mZs.next_out = (unsigned char*)aBuffer;
 
   if (mMode == MODE_INFLATE) {
@@ -393,8 +430,13 @@ nsresult nsJARInputStream::ReadDirectory(char* aBuffer, uint32_t aCount,
 }
 
 uint32_t nsJARInputStream::CopyDataToBuffer(char*& aBuffer, uint32_t& aCount) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t writeLength = fb_mod_jar_copy_read_len(
+      aCount, static_cast<uint32_t>(mBuffer.Length()), mCurPos);
+#else
   const uint32_t writeLength =
       std::min<uint32_t>(aCount, mBuffer.Length() - mCurPos);
+#endif
 
   if (writeLength > 0) {
     std::copy(mBuffer.get() + mCurPos, mBuffer.get() + mCurPos + writeLength,

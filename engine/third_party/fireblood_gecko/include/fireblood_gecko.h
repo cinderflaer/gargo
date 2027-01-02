@@ -12595,6 +12595,65 @@ int32_t fb_mod_bp_is_file_scheme(
     const uint8_t *ptr,
     uint64_t len);
 
+/* Wave 57: libjar, caps, libpref, storage */
+int32_t fb_mod_jar_cache_observe_topic(
+    const uint8_t *ptr,
+    uint64_t len);
+
+uint64_t fb_mod_jar_clamp_available(
+    uint64_t out_size,
+    uint64_t total_out,
+    uint64_t max_avail);
+
+uint32_t fb_mod_jar_copy_read_len(
+    uint32_t req,
+    uint32_t out_size,
+    uint32_t total_out);
+
+int32_t fb_mod_ssm_is_invalid_origin_prefix(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_pref_is_beta_channel(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_pref_observe_topic(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_pref_has_prefix(
+    const uint8_t *pref_ptr,
+    uint64_t pref_len,
+    const uint8_t *branch_ptr,
+    uint64_t branch_len);
+
+int32_t fb_mod_pref_is_xpcom_shutdown(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_storage_is_idle_daily(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_storage_wrap_start_index(
+    int32_t start_idx,
+    int32_t count);
+
+uint64_t fb_mod_storage_like_escaped_len_u8(
+    const uint8_t *ptr,
+    uint64_t len,
+    uint8_t esc);
+
+uint64_t fb_mod_storage_like_escaped_len_u16(
+    const uint16_t *ptr,
+    uint64_t len,
+    uint16_t esc);
+
+int32_t fb_mod_storage_should_skip_sort_warn(
+    const uint8_t *ptr,
+    uint64_t len);
+
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 
 #define FB_GFX_MIME_NONE 0

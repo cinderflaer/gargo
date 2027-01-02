@@ -9,6 +9,9 @@
 #include "mozStorageBindingParamsArray.h"
 #include "mozStorageStatementData.h"
 #include "mozStorageAsyncStatementExecution.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace storage {
@@ -201,6 +204,17 @@ NS_IMETHODIMP
 StorageBaseStatementInternal::EscapeStringForLIKE(const nsAString& aValue,
                                                   const char16_t aEscapeChar,
                                                   nsAString& _escapedString) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t fb_esc_len = fb_mod_storage_like_escaped_len_u16(
+      reinterpret_cast<const uint16_t*>(aValue.BeginReading()),
+      static_cast<uint64_t>(aValue.Length()),
+      static_cast<uint16_t>(aEscapeChar));
+  if (fb_esc_len == static_cast<uint64_t>(aValue.Length())) {
+    _escapedString.Assign(aValue);
+    return NS_OK;
+  }
+  _escapedString.SetCapacity(static_cast<uint32_t>(fb_esc_len));
+#endif
   EscapeStringForLIKEInternal(aValue, aEscapeChar, _escapedString);
 
   return NS_OK;
@@ -210,6 +224,17 @@ NS_IMETHODIMP
 StorageBaseStatementInternal::EscapeUTF8StringForLIKE(
     const nsACString& aValue, const char aEscapeChar,
     nsACString& _escapedString) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t fb_esc_len = fb_mod_storage_like_escaped_len_u8(
+      reinterpret_cast<const uint8_t*>(aValue.BeginReading()),
+      static_cast<uint64_t>(aValue.Length()),
+      static_cast<uint8_t>(aEscapeChar));
+  if (fb_esc_len == static_cast<uint64_t>(aValue.Length())) {
+    _escapedString.Assign(aValue);
+    return NS_OK;
+  }
+  _escapedString.SetCapacity(static_cast<uint32_t>(fb_esc_len));
+#endif
   EscapeStringForLIKEInternal(aValue, aEscapeChar, _escapedString);
 
   return NS_OK;

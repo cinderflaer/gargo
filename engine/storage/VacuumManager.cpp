@@ -258,7 +258,13 @@ VacuumManager::~VacuumManager() {
 NS_IMETHODIMP
 VacuumManager::Observe(nsISupports* aSubject, const char* aTopic,
                        const char16_t* aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aTopic && fb_mod_storage_is_idle_daily(
+                    reinterpret_cast<const uint8_t*>(aTopic),
+                    static_cast<uint64_t>(::strlen(aTopic))) != 0) {
+#else
   if (strcmp(aTopic, OBSERVER_TOPIC_IDLE_DAILY) == 0) {
+#endif
     // Try to run vacuum on all registered entries.  Will stop at the first
     // successful one.
     nsCOMArray<mozIStorageVacuumParticipant> entries;
@@ -267,9 +273,14 @@ VacuumManager::Observe(nsISupports* aSubject, const char* aTopic,
     // skipping some, since we run daily.  So we use a starting index.
     static const char* kPrefName = PREF_VACUUM_BRANCH "index";
     int32_t startIndex = Preferences::GetInt(kPrefName, 0);
+#ifdef MOZ_FIREBLOOD_GECKO
+    startIndex = fb_mod_storage_wrap_start_index(
+        startIndex, static_cast<int32_t>(entries.Count()));
+#else
     if (startIndex >= entries.Count()) {
       startIndex = 0;
     }
+#endif
     int32_t index;
     for (index = startIndex; index < entries.Count(); ++index) {
       auto vacuum = MakeRefPtr<Vacuumer>(entries[index]);
