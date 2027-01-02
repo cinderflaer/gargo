@@ -16,6 +16,10 @@
 #include <time.h>
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 std::atomic<cubeb_log_level> g_cubeb_log_level;
 std::atomic<cubeb_log_callback> g_cubeb_log_callback;
 
@@ -44,10 +48,21 @@ public:
   {
     size_t length = strlen(str);
     /* paranoia against malformed message */
+#ifdef MOZ_FIREBLOOD_GECKO
+    assert(fb_media_cblog_msg_fits(
+               static_cast<uint64_t>(length),
+               static_cast<uint64_t>(CUBEB_LOG_MESSAGE_MAX_SIZE)) != 0);
+    if (fb_media_cblog_msg_too_long(
+            static_cast<uint64_t>(length),
+            static_cast<uint64_t>(CUBEB_LOG_MESSAGE_MAX_SIZE)) != 0) {
+      return;
+    }
+#else
     assert(length < CUBEB_LOG_MESSAGE_MAX_SIZE);
     if (length > CUBEB_LOG_MESSAGE_MAX_SIZE - 1) {
       return;
     }
+#endif
     PodCopy(storage, str, length);
     storage[length] = '\0';
   }
@@ -73,10 +88,21 @@ public:
     auto * owned_queue = msg_queue.load();
     // Check if the queue is being deallocated. If not, grab ownership. If yes,
     // return, the message won't be logged.
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool hasQueue =
+        fb_media_cblog_has_queue(owned_queue != nullptr ? 1 : 0) != 0;
+    const bool casOk =
+        hasQueue ? msg_queue.compare_exchange_strong(owned_queue, nullptr)
+                 : false;
+    if (fb_media_cblog_can_push(hasQueue ? 1 : 0, casOk ? 1 : 0) == 0) {
+      return;
+    }
+#else
     if (!owned_queue ||
         !msg_queue.compare_exchange_strong(owned_queue, nullptr)) {
       return;
     }
+#endif
     owned_queue->enqueue(msg);
     // Return ownership.
     msg_queue.store(owned_queue);
@@ -86,7 +112,11 @@ public:
     assert(logging_thread.get_id() == std::thread::id());
     logging_thread = std::thread([this]() {
       CUBEB_REGISTER_THREAD("cubeb_log");
+#ifdef MOZ_FIREBLOOD_GECKO
+      while (fb_media_cblog_should_run(shutdown_thread ? 1 : 0) != 0) {
+#else
       while (!shutdown_thread) {
+#endif
         cubeb_log_message msg;
         while (msg_queue_consumer.load()->dequeue(&msg, 1)) {
           cubeb_log_internal_no_format(msg.get());
@@ -116,11 +146,20 @@ public:
   }
   void stop()
   {
+#ifdef MOZ_FIREBLOOD_GECKO
+    assert(((g_cubeb_log_callback == cubeb_noop_log_callback) ||
+            fb_media_cblog_has_callback(g_cubeb_log_callback ? 1 : 0) == 0) &&
+           "Only call stop after logging has been disabled.");
+    shutdown_thread = true;
+    if (fb_media_cblog_thread_active(
+            logging_thread.get_id() != std::thread::id() ? 1 : 0) != 0) {
+#else
     assert(((g_cubeb_log_callback == cubeb_noop_log_callback) ||
             !g_cubeb_log_callback) &&
            "Only call stop after logging has been disabled.");
     shutdown_thread = true;
     if (logging_thread.get_id() != std::thread::id()) {
+#endif
       logging_thread.join();
       logging_thread = std::thread();
       auto * owned_queue = msg_queue.load();

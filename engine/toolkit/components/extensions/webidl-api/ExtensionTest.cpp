@@ -14,6 +14,10 @@
 #include "mozilla/dom/WorkerScope.h"
 #include "prenv.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace extensions {
 
@@ -38,38 +42,78 @@ NS_IMPL_WEBEXT_EVENTMGR(ExtensionTest, u"onMessage"_ns, OnMessage)
 ExtensionTest::ExtensionTest(nsIGlobalObject* aGlobal,
                              ExtensionBrowser* aExtensionBrowser)
     : mGlobal(aGlobal), mExtensionBrowser(aExtensionBrowser) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_DIAGNOSTIC_ASSERT(fb_media_etst_has_global(mGlobal != nullptr ? 1 : 0) !=
+                        0);
+  MOZ_DIAGNOSTIC_ASSERT(
+      fb_media_etst_has_browser(mExtensionBrowser != nullptr ? 1 : 0) != 0);
+#else
   MOZ_DIAGNOSTIC_ASSERT(mGlobal);
   MOZ_DIAGNOSTIC_ASSERT(mExtensionBrowser);
+#endif
 }
 
 /* static */
 bool ExtensionTest::IsAllowed(JSContext* aCx, JSObject* aGlobal) {
   // Allow browser.test API namespace while running in xpcshell tests.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_etst_has_xpcshell_env(
+          PR_GetEnv("XPCSHELL_TEST_PROFILE_DIR") != nullptr ? 1 : 0) != 0) {
+    return true;
+  }
+#else
   if (PR_GetEnv("XPCSHELL_TEST_PROFILE_DIR")) {
     return true;
   }
+#endif
 
   return IsInAutomation(aCx, aGlobal);
 }
 
 JSObject* ExtensionTest::WrapObject(JSContext* aCx,
                                     JS::Handle<JSObject*> aGivenProto) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  JSObject* wrapper = dom::ExtensionTest_Binding::Wrap(aCx, this, aGivenProto);
+  return fb_media_etst_has_wrapper(wrapper != nullptr ? 1 : 0) != 0 ? wrapper
+                                                                    : nullptr;
+#else
   return dom::ExtensionTest_Binding::Wrap(aCx, this, aGivenProto);
+#endif
 }
 
-nsIGlobalObject* ExtensionTest::GetParentObject() const { return mGlobal; }
+nsIGlobalObject* ExtensionTest::GetParentObject() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_etst_has_parent(mGlobal != nullptr ? 1 : 0) != 0
+             ? mGlobal.get()
+             : nullptr;
+#else
+  return mGlobal;
+#endif
+}
 
 void ExtensionTest::CallWebExtMethodAssertEq(
     JSContext* aCx, const nsAString& aApiMethod,
     const dom::Sequence<JS::Value>& aArgs, ErrorResult& aRv) {
   uint32_t argsCount = aArgs.Length();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  JS::Rooted<JS::Value> expectedVal(
+      aCx, fb_media_etst_has_arg(argsCount, 0u) != 0 ? aArgs[0]
+                                                     : JS::UndefinedValue());
+  JS::Rooted<JS::Value> actualVal(
+      aCx, fb_media_etst_has_arg(argsCount, 1u) != 0 ? aArgs[1]
+                                                     : JS::UndefinedValue());
+  JS::Rooted<JS::Value> messageVal(
+      aCx, fb_media_etst_has_arg(argsCount, 2u) != 0 ? aArgs[2]
+                                                     : JS::UndefinedValue());
+#else
   JS::Rooted<JS::Value> expectedVal(
       aCx, argsCount > 0 ? aArgs[0] : JS::UndefinedValue());
   JS::Rooted<JS::Value> actualVal(
       aCx, argsCount > 1 ? aArgs[1] : JS::UndefinedValue());
   JS::Rooted<JS::Value> messageVal(
       aCx, argsCount > 2 ? aArgs[2] : JS::UndefinedValue());
+#endif
 
   bool isEqual;
   if (NS_WARN_IF(!JS::StrictlyEqual(aCx, actualVal, expectedVal, &isEqual))) {
@@ -92,9 +136,16 @@ void ExtensionTest::CallWebExtMethodAssertEq(
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_etst_needs_diff_suffix(isEqual ? 1 : 0,
+                                      actual.Equals(expected) ? 1 : 0) != 0) {
+    actual.AppendLiteral(" (different)");
+  }
+#else
   if (!isEqual && actual.Equals(expected)) {
     actual.AppendLiteral(" (different)");
   }
+#endif
 
   if (NS_WARN_IF(!dom::ToJSValue(aCx, expected, &expectedVal) ||
                  !dom::ToJSValue(aCx, actual, &actualVal) ||
@@ -131,7 +182,12 @@ MOZ_CAN_RUN_SCRIPT bool ExtensionTest::AssertMatchInternal(
 
   bool matched = false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_etst_is_object_val(aExpectedMatchValue.isObject() ? 1 : 0) !=
+      0) {
+#else
   if (aExpectedMatchValue.isObject()) {
+#endif
     JS::Rooted<JSObject*> expectedMatchObj(aCx,
                                            &aExpectedMatchValue.toObject());
 

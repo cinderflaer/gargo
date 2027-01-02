@@ -9,6 +9,10 @@
 #include "nsCommandLine.h"
 #include "nsIFile.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 // Set desktop startup ID to the passed ID, if there is one, so that any created
 // windows get created with the right window manager metadata, and any windows
 // that get new tabs and are activated also get the right WM metadata.
@@ -18,6 +22,15 @@
 void nsUnixRemoteServer::SetStartupTokenOrTimestamp(
     const nsACString& aStartupToken, uint32_t aTimestamp) {
   nsGTKToolkit* toolkit = nsGTKToolkit::GetToolkit();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_unxr_has_toolkit(toolkit != nullptr ? 1 : 0) == 0) {
+    return;
+  }
+
+  if (fb_media_unxr_has_token(aStartupToken.IsEmpty() ? 1 : 0) != 0) {
+    toolkit->SetActivationToken(aStartupToken);
+  }
+#else
   if (!toolkit) {
     return;
   }
@@ -25,6 +38,7 @@ void nsUnixRemoteServer::SetStartupTokenOrTimestamp(
   if (!aStartupToken.IsEmpty()) {
     toolkit->SetActivationToken(aStartupToken);
   }
+#endif
 
   toolkit->SetFocusTimestamp(aTimestamp);
 }
@@ -65,24 +79,54 @@ const char* nsUnixRemoteServer::HandleCommandLine(
   //
   // [argc][offsetargv0][offsetargv1...]<workingdir>\0<argv[0]>\0argv[1]...\0
   // (offset is from the beginning of the buffer)
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t lastByte =
+      aBuffer.size() > 0 ? static_cast<uint8_t>(aBuffer[aBuffer.size() - 1])
+                         : 1u;
+  if (fb_media_unxr_header_valid(static_cast<uint64_t>(aBuffer.size()),
+                                 static_cast<uint64_t>(sizeof(uint32_t)),
+                                 lastByte) == 0) {
+    return "500 command not parseable";
+  }
+#else
   if (aBuffer.size() < sizeof(uint32_t) ||
       aBuffer[aBuffer.size() - 1] != '\0') {
     return "500 command not parseable";
   }
+#endif
 
   uint32_t argc =
       TO_LITTLE_ENDIAN32(*reinterpret_cast<const uint32_t*>(aBuffer.data()));
 
   mozilla::CheckedInt<uint32_t> offsetFilelist =
       ((mozilla::CheckedInt<uint32_t>(argc) + 1) * sizeof(uint32_t));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_unxr_filelist_valid(
+          offsetFilelist.isValid() ? 1 : 0,
+          offsetFilelist.isValid() ? offsetFilelist.value() : 0u,
+          static_cast<uint64_t>(aBuffer.size())) == 0) {
+    return "500 command not parseable";
+  }
+#else
   if (!offsetFilelist.isValid() || offsetFilelist.value() >= aBuffer.size()) {
     return "500 command not parseable";
   }
+#endif
   const char* workingDir = aBuffer.data() + offsetFilelist.value();
 
   nsCOMPtr<nsIFile> lf;
   nsresult rv =
       NS_NewNativeLocalFile(nsDependentCString(workingDir), getter_AddRefs(lf));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_unxr_rv_failed(NS_FAILED(rv) ? 1 : 0) != 0) {
+    return "509 internal error";
+  }
+
+  const char** argv = (const char**)malloc(sizeof(char*) * argc);
+  if (fb_media_unxr_has_argv(argv != nullptr ? 1 : 0) == 0) {
+    return "509 internal error";
+  }
+#else
   if (NS_FAILED(rv)) {
     return "509 internal error";
   }
@@ -91,6 +135,7 @@ const char* nsUnixRemoteServer::HandleCommandLine(
   if (!argv) {
     return "509 internal error";
   }
+#endif
 
   const uint32_t* offset =
       reinterpret_cast<const uint32_t*>(aBuffer.data()) + 1;
@@ -98,6 +143,21 @@ const char* nsUnixRemoteServer::HandleCommandLine(
 
   for (unsigned int i = 0; i < argc; ++i) {
     uint32_t argvOffset = TO_LITTLE_ENDIAN32(offset[i]);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_unxr_argv_offset_valid(
+            argvOffset, static_cast<uint64_t>(aBuffer.size())) == 0) {
+      free(argv);
+      return "500 command not parseable";
+    }
+
+    argv[i] = aBuffer.data() + argvOffset;
+
+    if (fb_media_unxr_is_first_arg(static_cast<uint32_t>(i)) != 0) {
+      nsDependentCString cmd(argv[0]);
+      FindExtensionParameterInCommand("STARTUP_TOKEN", cmd, ' ',
+                                      &desktopStartupID);
+    }
+#else
     if (argvOffset >= aBuffer.size()) {
       return "500 command not parseable";
     }
@@ -109,11 +169,29 @@ const char* nsUnixRemoteServer::HandleCommandLine(
       FindExtensionParameterInCommand("STARTUP_TOKEN", cmd, ' ',
                                       &desktopStartupID);
     }
+#endif
   }
 
   rv = cmdline->Init(argc, argv, lf, nsICommandLine::STATE_REMOTE_AUTO);
 
   free(argv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_unxr_rv_failed(NS_FAILED(rv) ? 1 : 0) != 0) {
+    return "509 internal error";
+  }
+
+  SetStartupTokenOrTimestamp(desktopStartupID, aTimestamp);
+
+  rv = cmdline->Run();
+
+  if (fb_media_unxr_is_abort(NS_ERROR_ABORT == rv ? 1 : 0) != 0) {
+    return "500 command not parseable";
+  }
+
+  if (fb_media_unxr_rv_failed(NS_FAILED(rv) ? 1 : 0) != 0) {
+    return "509 internal error";
+  }
+#else
   if (NS_FAILED(rv)) {
     return "509 internal error";
   }
@@ -129,6 +207,7 @@ const char* nsUnixRemoteServer::HandleCommandLine(
   if (NS_FAILED(rv)) {
     return "509 internal error";
   }
+#endif
 
   return "200 executed command";
 }

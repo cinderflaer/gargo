@@ -27,6 +27,10 @@
 #  include "nsILocalFileMac.h"
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 
 bool GetMultiInstanceLockFileName(const char* nameToken,
@@ -91,9 +95,17 @@ bool GetMultiInstanceLockFileName(const char* nameToken,
 
 #else
   mozilla::UniquePtr<NS_tchar[]> pathHash;
+#  ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_mil_has_install_hash(GetInstallHash(installPath, pathHash) ? 1
+                                                                          : 0) ==
+      0) {
+    return false;
+  }
+#  else
   if (!GetInstallHash(installPath, pathHash)) {
     return false;
   }
+#  endif
 
   // On POSIX platforms the base path is /tmp/[vendor][nameToken]-[pathHash].
   filePath = nsPrintfCString("/tmp/%s%s-%s", MOZ_APP_VENDOR, nameToken,
@@ -107,9 +119,18 @@ bool GetMultiInstanceLockFileName(const char* nameToken,
 MultiInstLockHandle OpenMultiInstanceLock(const char* nameToken,
                                           const char16_t* installPath) {
   nsCString filePath;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_mil_got_filename(
+          GetMultiInstanceLockFileName(nameToken, installPath, filePath) ? 1
+                                                                         : 0) ==
+      0) {
+    return MULTI_INSTANCE_LOCK_HANDLE_ERROR;
+  }
+#else
   if (!GetMultiInstanceLockFileName(nameToken, installPath, filePath)) {
     return MULTI_INSTANCE_LOCK_HANDLE_ERROR;
   }
+#endif
 
   // Open a file handle with full privileges and sharing, and then attempt to
   // take a shared (nonexclusive, read-only) lock on it.
@@ -134,7 +155,11 @@ MultiInstLockHandle OpenMultiInstanceLock(const char* nameToken,
   int fd = ::open(PromiseFlatCString(filePath).get(),
                   O_CLOEXEC | O_CREAT | O_NOFOLLOW,
                   S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP | S_IROTH | S_IWOTH);
+#  ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_mil_fd_valid(fd) != 0) {
+#  else
   if (fd != -1) {
+#  endif
     // We would like to ensure that the lock file is deleted when we are done
     // with it. The normal way to do that would be to call unlink on it right
     // now, but that would immediately delete the name from the file system, and
@@ -146,7 +171,11 @@ MultiInstLockHandle OpenMultiInstanceLock(const char* nameToken,
     l.l_start = 0;
     l.l_len = 0;
     l.l_type = F_RDLCK;
+#  ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_mil_fcntl_failed(::fcntl(fd, F_SETLK, &l)) != 0) {
+#  else
     if (::fcntl(fd, F_SETLK, &l)) {
+#  endif
       ::close(fd);
       fd = -1;
     }
@@ -157,7 +186,13 @@ MultiInstLockHandle OpenMultiInstanceLock(const char* nameToken,
 }
 
 void ReleaseMultiInstanceLock(MultiInstLockHandle lock) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_mil_lock_valid(static_cast<int32_t>(lock),
+                              static_cast<int32_t>(
+                                  MULTI_INSTANCE_LOCK_HANDLE_ERROR)) != 0) {
+#else
   if (lock != MULTI_INSTANCE_LOCK_HANDLE_ERROR) {
+#endif
 #ifdef XP_WIN
     OVERLAPPED o = {0};
     ::UnlockFileEx(lock, 0, 1, 0, &o);
@@ -170,7 +205,13 @@ void ReleaseMultiInstanceLock(MultiInstLockHandle lock) {
     // way to avoid that without skipping deleting the file at all, so we accept
     // that risk.
     bool otherInstance = true;
+#  ifdef MOZ_FIREBLOOD_GECKO
+    const bool checkedOk = IsOtherInstanceRunning(lock, &otherInstance);
+    if (fb_media_mil_should_unlink(checkedOk ? 1 : 0, otherInstance ? 1 : 0) !=
+        0) {
+#  else
     if (IsOtherInstanceRunning(lock, &otherInstance) && !otherInstance) {
+#  endif
       // Recover the file's path so we can unlink it.
       // There's no error checking in here because we're content to let the file
       // hang around if any of this fails (which can happen if for example we're

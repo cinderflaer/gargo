@@ -19,6 +19,10 @@
 
 #include "prlink.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 static mozilla::LazyLogModule gNativeMessagingProxyLog("NativeMessagingProxy");
 
 #ifdef MOZ_LOGGING
@@ -49,15 +53,27 @@ static gint _g_unix_fd_list_get(GUnixFDList* list, gint index_,
   if (!gioInitialized) {
     gioInitialized = true;
     gioLib = PR_LoadLibrary("libgio-2.0.so.0");
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_nmp_has_lib(gioLib != nullptr ? 1 : 0) == 0) {
+      return -1;
+    }
+#else
     if (!gioLib) {
       return -1;
     }
+#endif
     GET_FUNC(g_unix_fd_list_get, gioLib);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nmp_has_fn(g_unix_fd_list_get_fn != nullptr ? 1 : 0) == 0) {
+    return -1;
+  }
+#else
   if (!g_unix_fd_list_get_fn) {
     return -1;
   }
+#endif
 
   return g_unix_fd_list_get_fn(list, index_, error);
 }
@@ -70,7 +86,12 @@ NS_IMPL_ISUPPORTS(NativeMessagingProxy, nsINativeMessagingProxy)
 already_AddRefed<NativeMessagingProxy> NativeMessagingProxy::GetSingleton() {
   static StaticRefPtr<NativeMessagingProxy> sInstance;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(fb_media_nmp_has_singleton(sInstance != nullptr ? 1 : 0) ==
+                   0)) {
+#else
   if (MOZ_UNLIKELY(!sInstance)) {
+#endif
     sInstance = new NativeMessagingProxy();
     ClearOnShutdown(&sInstance);
     // KillClearOnShutdown is LIFO, so this runs first, cancelling pending D-Bus
@@ -97,10 +118,17 @@ NativeMessagingProxy::NativeMessagingProxy() {
 NativeMessagingProxy::~NativeMessagingProxy() {
   LOG_NMPROXY("NativeMessagingProxy::~NativeMessagingProxy()");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nmp_has_proxy(mProxy != nullptr ? 1 : 0) == 0) {
+    LOG_NMPROXY("failed to get a D-Bus proxy");
+    return;
+  }
+#else
   if (!mProxy) {
     LOG_NMPROXY("failed to get a D-Bus proxy");
     return;
   }
+#endif
 
   for (const auto& handle : mSessions) {
     GUniquePtr<GError> error;
@@ -129,7 +157,11 @@ NativeMessagingProxy::GetAvailable(JSContext* aCx, dom::Promise** aPromise) {
   MOZ_ASSERT(aCx);
   MOZ_ASSERT(aPromise);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nmp_has_promise(mAvailablePromise != nullptr ? 1 : 0) == 0) {
+#else
   if (!mAvailablePromise) {
+#endif
     auto holder = MakeRefPtr<GenericNonExclusivePromise::Private>(__func__);
 
     widget::CreateDBusProxyForBus(
@@ -144,6 +176,28 @@ NativeMessagingProxy::GetAvailable(JSContext* aCx, dom::Promise** aPromise) {
               bool available = false;
               RefPtr<GVariant> version = dont_AddRef(
                   g_dbus_proxy_get_cached_property(mProxy, "version"));
+#ifdef MOZ_FIREBLOOD_GECKO
+              const bool hasVer = version != nullptr;
+              const bool isU32 =
+                  hasVer ? (g_variant_is_of_type(version,
+                                                 G_VARIANT_TYPE_UINT32) != 0)
+                         : false;
+              if (fb_media_nmp_version_valid(hasVer ? 1 : 0, isU32 ? 1 : 0) ==
+                  0) {
+                LOG_NMPROXY(
+                    "failed to get version for "
+                    "org.freedesktop.NativeMessagingProxy");
+                mProxy = nullptr;
+                holder->Resolve(false, __func__);
+                return;
+              }
+              if (fb_media_nmp_version_supported(
+                      g_variant_get_uint32(version)) != 0) {
+                available = true;
+              } else {
+                mProxy = nullptr;
+              }
+#else
               if (!version ||
                   !g_variant_is_of_type(version, G_VARIANT_TYPE_UINT32)) {
                 LOG_NMPROXY(
@@ -158,6 +212,7 @@ NativeMessagingProxy::GetAvailable(JSContext* aCx, dom::Promise** aPromise) {
               } else {
                 mProxy = nullptr;
               }
+#endif
               LOG_NMPROXY("is %savailable", available ? "" : "not ");
               holder->Resolve(available, __func__);
             },
@@ -172,9 +227,16 @@ NativeMessagingProxy::GetAvailable(JSContext* aCx, dom::Promise** aPromise) {
   }
 
   nsIGlobalObject* globalObject = xpc::CurrentNativeGlobal(aCx);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_media_nmp_has_global(globalObject != nullptr ? 1 : 0) ==
+                 0)) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (NS_WARN_IF(!globalObject)) {
     return NS_ERROR_FAILURE;
   }
+#endif
 
   ErrorResult result;
   RefPtr<dom::Promise> retPromise = dom::Promise::Create(globalObject, result);

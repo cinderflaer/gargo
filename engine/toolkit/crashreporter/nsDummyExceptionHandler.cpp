@@ -13,6 +13,10 @@
 #  include <mach/mach.h>  // For mach_thread_self()
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace CrashReporter {
 
 void AnnotateOOMAllocationSize(size_t size) {}
@@ -33,9 +37,21 @@ nsresult SetExceptionHandler(nsIFile* aXREDirectory, bool force /*=false*/) {
   return NS_ERROR_NOT_IMPLEMENTED;
 }
 
-bool GetEnabled() { return false; }
+bool GetEnabled() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_dehd_enabled() != 0;
+#else
+  return false;
+#endif
+}
 
-bool GetMinidumpPath(nsAString& aPath) { return false; }
+bool GetMinidumpPath(nsAString& aPath) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_dehd_has_minidump_path() != 0;
+#else
+  return false;
+#endif
+}
 
 nsresult SetMinidumpPath(const nsAString& aPath) {
   return NS_ERROR_NOT_IMPLEMENTED;
@@ -47,7 +63,13 @@ nsresult SetupExtraData(nsIFile* aAppDataDirectory, nsIFile* aXreDirectory) {
 
 nsresult UnsetExceptionHandler() { return NS_ERROR_NOT_IMPLEMENTED; }
 
-uint32_t GetCrashHelperPid() { return 0; }
+uint32_t GetCrashHelperPid() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_dehd_helper_pid();
+#else
+  return 0;
+#endif
+}
 
 const bool* RegisterAnnotationBool(Annotation aKey, const bool* aData) {
   return nullptr;
@@ -134,11 +156,23 @@ nsresult RecordPlatformAnnotations() { return NS_ERROR_NOT_IMPLEMENTED; }
 
 nsresult RecordXPCOMPlatformAnnotations() { return NS_ERROR_NOT_IMPLEMENTED; }
 
-bool GetAnnotation(const nsACString& key, nsACString& data) { return false; }
+bool GetAnnotation(const nsACString& key, nsACString& data) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_dehd_has_annotation() != 0;
+#else
+  return false;
+#endif
+}
 
 void SetIncludeContextHeap(bool aValue) {}
 
-bool GetServerURL(nsACString& aServerURL) { return false; }
+bool GetServerURL(nsACString& aServerURL) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_dehd_has_server_url() != 0;
+#else
+  return false;
+#endif
+}
 
 nsresult SetServerURL(const nsACString& aServerURL) {
   return NS_ERROR_NOT_IMPLEMENTED;
