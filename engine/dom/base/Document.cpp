@@ -11447,7 +11447,11 @@ void Document::GetCompatMode(nsString& aCompatMode) const {
                    mCompatMode == eCompatibility_FullStandards,
                "mCompatMode is neither quirks nor strict for this document");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w77_7_document_1(static_cast<uint32_t>(mCompatMode), static_cast<uint32_t>(eCompatibility_NavQuirks)) != 0u) {
+#else
   if (mCompatMode == eCompatibility_NavQuirks) {
+#endif
     aCompatMode.AssignLiteral("BackCompat");
   } else {
     aCompatMode.AssignLiteral("CSS1Compat");
@@ -16457,7 +16461,11 @@ class PendingFullscreenChangeList {
       if (mCurrent) {
         if (aDoc->GetBrowsingContext()) {
           mRootBCForIteration = aDoc->GetBrowsingContext();
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_dom_w77_7_document_2(static_cast<uint32_t>(aOption), static_cast<uint32_t>(eDocumentsWithSameRoot)) != 0u) {
+#else
           if (aOption == eDocumentsWithSameRoot) {
+#endif
             BrowsingContext* bc =
                 GetParentIgnoreChromeBoundary(mRootBCForIteration);
             while (bc) {

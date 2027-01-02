@@ -518,7 +518,11 @@ nsresult CreateOrMigrateSchema(nsIFile& aDBDir, mozIStorageConnection& aConn) {
 
   QM_TRY_UNWRAP(int32_t schemaVersion, GetEffectiveSchemaVersion(aConn));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w77_13_dbschema_1(static_cast<uint32_t>(schemaVersion), static_cast<uint32_t>(kLatestSchemaVersion)) != 0u) {
+#else
   if (schemaVersion == kLatestSchemaVersion) {
+#endif
     // We already have the correct schema version.  Validate it matches
     // our expected schema and then proceed.
     QM_TRY(MOZ_TO_RESULT(Validate(aConn)));
@@ -2620,7 +2624,11 @@ Result<int32_t, nsresult> GetEffectiveSchemaVersion(
   QM_TRY_INSPECT(const int32_t& schemaVersion,
                  MOZ_TO_RESULT_INVOKE_MEMBER(aConn, GetSchemaVersion));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w77_13_dbschema_2(static_cast<uint32_t>(schemaVersion), static_cast<uint32_t>(kHackyDowngradeSchemaVersion)) != 0u) {
+#else
   if (schemaVersion == kHackyDowngradeSchemaVersion) {
+#endif
     // This is the special case.  Check for the existence of the
     // "response_padding_size" colum in table "entries".
     //

@@ -486,7 +486,11 @@ nsresult ContentEventHandler::InitCommon(EventMessage aEventMessage,
       return NS_OK;
     }
     // Let's return no-range case if we're handling a selection range.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w77_14_contente_1(static_cast<uint32_t>(aEventMessage), static_cast<uint32_t>(eQuerySelectedText)) != 0u) {
+#else
     if (aEventMessage == eQuerySelectedText) {
+#endif
       return NS_OK;
     }
   } else {
@@ -2410,7 +2414,11 @@ nsresult ContentEventHandler::OnQueryTextRectArray(
 
       // If it's already reached the end of query range, we don't need to do
       // anymore.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w77_14_contente_2(static_cast<uint32_t>(offset), static_cast<uint32_t>(kEndOffset)) != 0u) {
+#else
       if (offset == kEndOffset) {
+#endif
         break;
       }
 

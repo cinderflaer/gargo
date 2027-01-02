@@ -73,7 +73,11 @@ bool IsValidMessage(const MIDIMessage* aMsg) {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w77_2_midiutil_1(static_cast<uint32_t>(cmd), static_cast<uint32_t>(kSysexMessageStart)) != 0u) {
+#else
   if (cmd == kSysexMessageStart) {
+#endif
     // All we can do with sysex is make sure it starts and ends with the
     // correct command bytes and that it does not contain other command bytes.
     if (aMsg->data()[aMsg->data().Length() - 1] != kSysexMessageEnd) {
@@ -132,7 +136,11 @@ bool ParseMessages(const nsTArray<uint8_t>& aByteBuffer,
       continue;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w77_2_midiutil_2(static_cast<uint32_t>(byte), static_cast<uint32_t>(kSysexMessageEnd)) != 0u) {
+#else
     if (byte == kSysexMessageEnd) {
+#endif
       if (!inSysexMessage) {
         NS_WARNING(
             "Got sysex message end with no sysex message being processed!");
@@ -159,7 +167,11 @@ bool ParseMessages(const nsTArray<uint8_t>& aByteBuffer,
 
     currentMsg->data().AppendElement(byte);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w77_2_midiutil_3(static_cast<uint32_t>(byte), static_cast<uint32_t>(kSysexMessageStart)) != 0u) {
+#else
     if (byte == kSysexMessageStart) {
+#endif
       inSysexMessage = true;
     }
   }

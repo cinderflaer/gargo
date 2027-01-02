@@ -1593,7 +1593,11 @@ nsresult UpgradeSchemaFrom17_0To18_0Helper::UpgradeKeyFunction::
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w77_18_schemaup_1(static_cast<uint32_t>(sourceTag), static_cast<uint32_t>(kOldStringTag)) != 0u) {
+#else
   if (sourceTag == kOldStringTag) {
+#endif
     // Write the new tag.
     *aDestination++ = Key::eString + (aTagOffset * Key::eMaxType);
     aSource++;
@@ -2926,7 +2930,11 @@ UpgradeFileIdsFunction::OnFunctionCall(mozIStorageValueArray* aArguments,
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w77_18_schemaup_2(static_cast<uint32_t>(argc), static_cast<uint32_t>(2)) != 0u) {
+#else
   if (argc != 2) {
+#endif
     NS_WARNING("Don't call me with the wrong number of arguments!");
     return NS_ERROR_UNEXPECTED;
   }

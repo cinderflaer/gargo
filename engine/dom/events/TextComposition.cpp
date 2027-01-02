@@ -246,7 +246,11 @@ BaseEventFlags TextComposition::CloneAndDispatchAs(
 
   nsEventStatus dummyStatus = nsEventStatus_eConsumeNoDefault;
   nsEventStatus* status = aStatus ? aStatus : &dummyStatus;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w77_15_textcomp_1(static_cast<uint32_t>(aMessage), static_cast<uint32_t>(eCompositionUpdate)) != 0u) {
+#else
   if (aMessage == eCompositionUpdate) {
+#endif
     mLastData = compositionEvent.mData;
     mLastRanges = aCompositionEvent->mRanges;
   }
@@ -1055,7 +1059,11 @@ TextComposition::CompositionEventDispatcher::Run() {
     case eCompositionCommit: {
       WidgetCompositionEvent compEvent(true, mEventMessage, widget);
       compEvent.mNativeIMEContext = mTextComposition->mNativeContext;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w77_15_textcomp_2(static_cast<uint32_t>(mEventMessage), static_cast<uint32_t>(eCompositionCommitAsIs)) != 0u) {
+#else
       if (mEventMessage != eCompositionCommitAsIs) {
+#endif
         compEvent.mData = mData;
       }
       compEvent.mFlags.mIsSynthesizedForTests =

@@ -301,7 +301,11 @@ void OriginParser::HandleToken(const nsDependentCSubstring& aToken) {
         return;
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w77_22_originpa_1(static_cast<uint32_t>(mSchemeType), static_cast<uint32_t>(eFile)) != 0u) {
+#else
       if (mSchemeType == eFile) {
+#endif
         mState = eExpectingEmptyTokenOrUniversalFileOrigin;
       } else {
         mState = eExpectingHost;
@@ -366,7 +370,11 @@ void OriginParser::HandleToken(const nsDependentCSubstring& aToken) {
       }
 
       if (mTokenizer.hasMoreTokens()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_w77_22_originpa_2(static_cast<uint32_t>(mSchemeType), static_cast<uint32_t>(eAbout)) != 0u) {
+#else
         if (mSchemeType == eAbout) {
+#endif
           QM_WARNING("Expected an empty string after host!");
 
           mError = true;

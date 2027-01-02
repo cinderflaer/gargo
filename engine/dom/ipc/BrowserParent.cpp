@@ -877,7 +877,11 @@ void BrowserParent::ActorDestroy(ActorDestroyReason why) {
   // case of a crash.
   Deactivated();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w77_19_browserp_1(static_cast<uint32_t>(why), static_cast<uint32_t>(AbnormalShutdown)) != 0u) {
+#else
   if (why == AbnormalShutdown) {
+#endif
     // dom_reporting_header must also be enabled for the report to be sent.
     if (StaticPrefs::dom_reporting_crash_enabled()) {
       nsCOMPtr<nsIPrincipal> principal = GetContentPrincipal();
@@ -907,7 +911,11 @@ void BrowserParent::ActorDestroy(ActorDestroyReason why) {
     }
 
     // If this was a crash, tell our nsFrameLoader to fire crash events.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w77_19_browserp_2(static_cast<uint32_t>(why), static_cast<uint32_t>(AbnormalShutdown)) != 0u) {
+#else
     if (why == AbnormalShutdown) {
+#endif
       frameLoader->MaybeNotifyCrashed(mBrowsingContext, Manager()->ChildID(),
                                       GetIPCChannel());
     } else if (why == ManagedEndpointDropped) {

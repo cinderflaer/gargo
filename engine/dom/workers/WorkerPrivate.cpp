@@ -4074,7 +4074,11 @@ void WorkerPrivate::DoRunLoop(JSContext* aCx) {
       }
 
       // If we're supposed to die then we should exit the loop.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w77_5_workerpr_1(static_cast<uint32_t>(currentStatus), static_cast<uint32_t>(Killing)) != 0u) {
+#else
       if (currentStatus == Killing) {
+#endif
         // Unfortunately WorkerRunnable/WorkerControlRunnable could be
         // dispatched between the duration after processing ControlRunnables and
         // before transistioning the Worker to "Killing." Generally, these
@@ -6121,7 +6125,11 @@ bool WorkerPrivate::NotifyInternal(WorkerStatus aStatus) {
 
     // Mark parent status as closing immediately to avoid new events being
     // dispatched after we clear the queue below.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w77_5_workerpr_2(static_cast<uint32_t>(aStatus), static_cast<uint32_t>(Closing)) != 0u) {
+#else
     if (aStatus == Closing) {
+#endif
       Close();
     }
 
@@ -6179,7 +6187,11 @@ bool WorkerPrivate::NotifyInternal(WorkerStatus aStatus) {
 
   // Don't abort the script now, but we dispatch a runnable to do it when the
   // current JS frame is executed.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w77_5_workerpr_3(static_cast<uint32_t>(aStatus), static_cast<uint32_t>(Closing)) != 0u) {
+#else
   if (aStatus == Closing) {
+#endif
     if (!mSyncLoopStack.IsEmpty()) {
       LOG(WorkerLog(), ("WorkerPrivate::NotifyInternal [%p] request to "
                         "dispatch canceling runnables...",

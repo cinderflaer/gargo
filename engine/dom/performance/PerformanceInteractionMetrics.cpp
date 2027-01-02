@@ -273,7 +273,11 @@ Maybe<uint64_t> PerformanceInteractionMetrics::ComputeInteractionId(
     // This is the case where we have seen a pointerup before a contextmenu
     // event. We return the same interactionId for the contextmenu.
     // See https://github.com/w3c/event-timing/issues/155.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w77_3_performa_1(static_cast<uint32_t>(eventType), static_cast<uint32_t>(eContextMenu)) != 0u) {
+#else
     if (eventType == eContextMenu) {
+#endif
       return Some(mCurrentInteractionValue);
     }
 
@@ -307,12 +311,20 @@ Maybe<uint64_t> PerformanceInteractionMetrics::ComputeInteractionId(
   // Step 11.9. Remove pendingPointerDowns[pointerId].
   mPendingPointerDowns.Remove(pointerId);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w77_3_performa_2(static_cast<uint32_t>(eventType), static_cast<uint32_t>(eContextMenu)) != 0u) {
+#else
   if (eventType == eContextMenu) {
+#endif
     mContextMenuTriggered = true;
   }
 
   // Step 11.10. If type is pointercancel, return 0.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w77_3_performa_3(static_cast<uint32_t>(eventType), static_cast<uint32_t>(ePointerCancel)) != 0u) {
+#else
   if (eventType == ePointerCancel) {
+#endif
     return Some(0);
   }
 

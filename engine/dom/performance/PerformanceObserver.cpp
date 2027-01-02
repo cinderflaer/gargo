@@ -339,13 +339,21 @@ void PerformanceObserver::Observe(const PerformanceObserverInit& aOptions,
     }
 
     if (StaticPrefs::dom_enable_largest_contentful_paint()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w77_20_performa_1(static_cast<uint32_t>(type), static_cast<uint32_t>(kLargestContentfulPaintName)) != 0u) {
+#else
       if (type == kLargestContentfulPaintName) {
+#endif
         typeValid = true;
       }
     }
 
     if (StaticPrefs::dom_enable_container_timing()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w77_20_performa_2(static_cast<uint32_t>(type), static_cast<uint32_t>(kContainerTimingName)) != 0u) {
+#else
       if (type == kContainerTimingName) {
+#endif
         typeValid = true;
       }
     }

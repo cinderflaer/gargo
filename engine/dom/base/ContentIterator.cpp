@@ -1622,7 +1622,11 @@ void RangeSubtreeIterator::Next() {
     } else {
       mIterState = eDone;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_w77_6_contenti_1(static_cast<uint32_t>(mIterState), static_cast<uint32_t>(eUseIterator)) != 0u) {
+#else
   } else if (mIterState == eUseIterator) {
+#endif
     mSubtreeIter->Next();
 
     if (mSubtreeIter->IsDone()) {
@@ -1652,7 +1656,11 @@ void RangeSubtreeIterator::Prev() {
     } else {
       mIterState = eDone;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_w77_6_contenti_2(static_cast<uint32_t>(mIterState), static_cast<uint32_t>(eUseIterator)) != 0u) {
+#else
   } else if (mIterState == eUseIterator) {
+#endif
     mSubtreeIter->Prev();
 
     if (mSubtreeIter->IsDone()) {

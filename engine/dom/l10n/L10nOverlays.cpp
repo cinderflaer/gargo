@@ -43,7 +43,11 @@ static bool IsAttrNameLocalizable(
   nsAtom* elemName = aElement->NodeInfo()->NameAtom();
   uint32_t nameSpace = aElement->NodeInfo()->NamespaceID();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w77_1_l10nover_1(static_cast<uint32_t>(nameSpace), static_cast<uint32_t>(kNameSpaceID_XHTML)) != 0u) {
+#else
   if (nameSpace == kNameSpaceID_XHTML) {
+#endif
     // Is it a globally safe attribute?
     if (aAttrName == nsGkAtoms::title || aAttrName == nsGkAtoms::aria_label ||
         aAttrName == nsGkAtoms::aria_description) {
@@ -97,7 +101,11 @@ static bool IsAttrNameLocalizable(
       return aAttrName == nsGkAtoms::abbr;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_w77_1_l10nover_2(static_cast<uint32_t>(nameSpace), static_cast<uint32_t>(kNameSpaceID_XUL)) != 0u) {
+#else
   } else if (nameSpace == kNameSpaceID_XUL) {
+#endif
     // Is it a globally safe attribute?
     if (aAttrName == nsGkAtoms::accesskey ||
         aAttrName == nsGkAtoms::aria_label || aAttrName == nsGkAtoms::label ||
@@ -308,7 +316,11 @@ already_AddRefed<nsINode> L10nOverlays::GetNodeForNamedElement(
 
 bool L10nOverlays::IsElementAllowed(Element* aElement) {
   uint32_t nameSpace = aElement->NodeInfo()->NamespaceID();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w77_1_l10nover_3(static_cast<uint32_t>(nameSpace), static_cast<uint32_t>(kNameSpaceID_XHTML)) != 0u) {
+#else
   if (nameSpace != kNameSpaceID_XHTML) {
+#endif
     return false;
   }
 

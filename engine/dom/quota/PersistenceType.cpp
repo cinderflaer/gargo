@@ -272,11 +272,19 @@ std::array<PersistenceType, 2> ComplementaryPersistenceTypes(
              aPersistenceType == PERSISTENCE_TYPE_TEMPORARY ||
              aPersistenceType == PERSISTENCE_TYPE_PRIVATE);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w77_23_persiste_1(static_cast<uint32_t>(aPersistenceType), static_cast<uint32_t>(PERSISTENCE_TYPE_TEMPORARY)) != 0u) {
+#else
   if (aPersistenceType == PERSISTENCE_TYPE_TEMPORARY) {
+#endif
     return {PERSISTENCE_TYPE_DEFAULT, PERSISTENCE_TYPE_PRIVATE};
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w77_23_persiste_2(static_cast<uint32_t>(aPersistenceType), static_cast<uint32_t>(PERSISTENCE_TYPE_DEFAULT)) != 0u) {
+#else
   if (aPersistenceType == PERSISTENCE_TYPE_DEFAULT) {
+#endif
     return {PERSISTENCE_TYPE_TEMPORARY, PERSISTENCE_TYPE_PRIVATE};
   }
 

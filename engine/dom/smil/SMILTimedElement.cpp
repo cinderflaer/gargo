@@ -1938,7 +1938,11 @@ void SMILTimedElement::UpdateCurrentInterval(bool aForceChangeNotice) {
   SMILInterval updatedInterval;
   if (GetNextInterval(GetPreviousInterval(), mCurrentInterval.get(), beginTime,
                       updatedInterval)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w77_4_smiltime_1(static_cast<uint32_t>(mElementState), static_cast<uint32_t>(SMILElementState::PostActive)) != 0u) {
+#else
     if (mElementState == SMILElementState::PostActive) {
+#endif
       MOZ_ASSERT(!mCurrentInterval,
                  "In postactive state but the interval has been set");
       mCurrentInterval = std::make_unique<SMILInterval>(updatedInterval);
@@ -1970,7 +1974,11 @@ void SMILTimedElement::UpdateCurrentInterval(bool aForceChangeNotice) {
     // container
     RegisterMilestone();
   } else {  // GetNextInterval failed: Current interval is no longer valid
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w77_4_smiltime_2(static_cast<uint32_t>(mElementState), static_cast<uint32_t>(SMILElementState::Active)) != 0u) {
+#else
     if (mElementState == SMILElementState::Active) {
+#endif
       // The interval is active so we can't just delete it, instead trim it so
       // that begin==end.
       if (!mCurrentInterval->End()->SameTimeAndBase(
@@ -1981,7 +1989,11 @@ void SMILTimedElement::UpdateCurrentInterval(bool aForceChangeNotice) {
       // The transition to the postactive state will take place on the next
       // sample (along with firing end events, clearing intervals etc.)
       RegisterMilestone();
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_dom_w77_4_smiltime_3(static_cast<uint32_t>(mElementState), static_cast<uint32_t>(SMILElementState::Waiting)) != 0u) {
+#else
     } else if (mElementState == SMILElementState::Waiting) {
+#endif
       AutoRestore<uint8_t> deleteCountRestorer(mDeleteCount);
       ++mDeleteCount;
       mElementState = SMILElementState::PostActive;

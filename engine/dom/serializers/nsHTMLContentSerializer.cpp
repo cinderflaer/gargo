@@ -159,7 +159,11 @@ bool nsHTMLContentSerializer::SerializeHTMLAttributes(Element* aElement,
     }
 
     nsAutoString prefix;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w77_24_nshtmlco_1(static_cast<uint32_t>(attrNamespaceID), static_cast<uint32_t>(kNameSpaceID_XML)) != 0u) {
+#else
     if (attrNamespaceID == kNameSpaceID_XML) {
+#endif
       prefix.AssignLiteral(u"xml");
     } else if (attrNamespaceID == kNameSpaceID_XLink) {
       prefix.AssignLiteral(u"xlink");

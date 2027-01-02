@@ -1314,7 +1314,11 @@ bool nsAttrValue::Contains(nsAtom* aValue,
   switch (BaseType()) {
     case eAtomBase: {
       nsAtom* atom = GetAtomValue();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w77_10_nsattrva_1(static_cast<uint32_t>(aCaseSensitive), static_cast<uint32_t>(eCaseMatters)) != 0u) {
+#else
       if (aCaseSensitive == eCaseMatters) {
+#endif
         return aValue == atom;
       }
 
@@ -1325,7 +1329,11 @@ bool nsAttrValue::Contains(nsAtom* aValue,
     default: {
       if (Type() == eAtomArray) {
         const AttrAtomArray* array = GetAtomArrayValue();
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_w77_10_nsattrva_2(static_cast<uint32_t>(aCaseSensitive), static_cast<uint32_t>(eCaseMatters)) != 0u) {
+#else
         if (aCaseSensitive == eCaseMatters) {
+#endif
           return array->MayContain(aValue) && array->Array().Contains(aValue);
         }
 

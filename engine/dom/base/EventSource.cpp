@@ -663,7 +663,11 @@ EventSourceImpl::OnStartRequest(nsIRequest* aRequest) {
   rv = httpChannel->GetResponseStatus(&httpStatus);
   NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w77_8_eventsou_1(static_cast<uint32_t>(httpStatus), static_cast<uint32_t>(200)) != 0u) {
+#else
   if (httpStatus != 200) {
+#endif
     DispatchFailConnection();
     return NS_ERROR_ABORT;
   }
@@ -752,7 +756,11 @@ void EventSourceImpl::ParseSegment(const char* aBuffer, uint32_t aLength) {
       nsresult rv = ParseCharacter(c);
       NS_ENSURE_SUCCESS_VOID(rv);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w77_8_eventsou_2(static_cast<uint32_t>(result), static_cast<uint32_t>(kInputEmpty)) != 0u) {
+#else
     if (result == kInputEmpty) {
+#endif
       return;
     }
     src = src.From(read);

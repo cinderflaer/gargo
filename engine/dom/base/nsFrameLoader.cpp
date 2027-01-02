@@ -3569,7 +3569,11 @@ void nsFrameLoader::MaybeUpdatePrimaryBrowserParent(
   }
 
   parentTreeOwner->RemoteTabRemoved(browserHost);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w77_12_nsframel_1(static_cast<uint32_t>(aChange), static_cast<uint32_t>(eBrowserParentChanged)) != 0u) {
+#else
   if (aChange == eBrowserParentChanged) {
+#endif
     bool isPrimary = mOwnerContent->GetBoolAttr(nsGkAtoms::primary);
     parentTreeOwner->RemoteTabAdded(browserHost, isPrimary);
   }
@@ -3607,7 +3611,11 @@ nsresult nsFrameLoader::PopulateOriginContextIdsFromAttributes(
     OriginAttributes& aAttr) {
   // Only XUL are allowed to set context IDs
   uint32_t namespaceID = mOwnerContent->GetNameSpaceID();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w77_12_nsframel_2(static_cast<uint32_t>(namespaceID), static_cast<uint32_t>(kNameSpaceID_XUL)) != 0u) {
+#else
   if (namespaceID != kNameSpaceID_XUL) {
+#endif
     return NS_OK;
   }
 

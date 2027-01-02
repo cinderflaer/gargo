@@ -342,7 +342,11 @@ Element* nsFocusManager::GetFocusedDescendant(
       break;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w77_11_nsfocusm_1(static_cast<uint32_t>(aSearchRange), static_cast<uint32_t>(eIncludeAllDescendants)) != 0u) {
+#else
     if (aSearchRange == eIncludeAllDescendants) {
+#endif
       continue;
     }
 
@@ -3217,7 +3221,11 @@ void nsFocusManager::FireFocusOrBlurEvent(EventMessage aEventMessage,
 #ifdef ACCESSIBILITY
   nsAccessibilityService* accService = GetAccService();
   if (accService) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w77_11_nsfocusm_2(static_cast<uint32_t>(aEventMessage), static_cast<uint32_t>(eFocus)) != 0u) {
+#else
     if (aEventMessage == eFocus) {
+#endif
       accService->NotifyOfDOMFocus(aTarget);
     } else {
       accService->NotifyOfDOMBlur(aTarget);

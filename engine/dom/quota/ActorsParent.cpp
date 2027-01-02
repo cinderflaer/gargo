@@ -6243,7 +6243,11 @@ nsresult QuotaManager::MaybeCreateOrUpgradeStorage(
 
   // Hacky downgrade logic!
   // If we see major.minor of 3.0, downgrade it to be 2.1.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w77_21_actorspa_1(static_cast<uint32_t>(storageVersion), static_cast<uint32_t>(kHackyPreDowngradeStorageVersion)) != 0u) {
+#else
   if (storageVersion == kHackyPreDowngradeStorageVersion) {
+#endif
     storageVersion = kHackyPostDowngradeStorageVersion;
     QM_TRY(MOZ_TO_RESULT(aConnection.SetSchemaVersion(storageVersion)),
            QM_PROPAGATE,
@@ -6408,7 +6412,11 @@ Result<Ok, nsresult> QuotaManager::MaybeCreateOrUpgradeLocalStorageArchive(
     QM_TRY_UNWRAP(version, LoadLocalStorageArchiveVersion(*connection));
 
     MOZ_ASSERT(version == kLocalStorageArchiveVersion);
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_w77_21_actorspa_2(static_cast<uint32_t>(version), static_cast<uint32_t>(kLocalStorageArchiveVersion)) != 0u) {
+#else
   } else if (version != kLocalStorageArchiveVersion) {
+#endif
     // The version can be zero either when the archive didn't exist or it did
     // exist, but the archive was created without any version information.
     // We don't need to do any upgrades only if it didn't exist because existing

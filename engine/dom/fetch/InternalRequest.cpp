@@ -533,9 +533,17 @@ RequestCredentials InternalRequest::MapChannelToRequestCredentials(
   if (cookiePolicy == nsILoadInfo::SEC_COOKIES_INCLUDE) {
 #endif
     return RequestCredentials::Include;
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_w77_16_internal_1(static_cast<uint32_t>(cookiePolicy), static_cast<uint32_t>(nsILoadInfo::SEC_COOKIES_OMIT)) != 0u) {
+#else
   } else if (cookiePolicy == nsILoadInfo::SEC_COOKIES_OMIT) {
+#endif
     return RequestCredentials::Omit;
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_w77_16_internal_2(static_cast<uint32_t>(cookiePolicy), static_cast<uint32_t>(nsILoadInfo::SEC_COOKIES_SAME_ORIGIN)) != 0u) {
+#else
   } else if (cookiePolicy == nsILoadInfo::SEC_COOKIES_SAME_ORIGIN) {
+#endif
     return RequestCredentials::Same_origin;
   }
 

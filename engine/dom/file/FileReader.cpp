@@ -629,7 +629,11 @@ nsresult FileReader::DispatchProgressEvent(const nsAString& aType) {
   init.mCancelable = false;
   init.mLoaded = mTransferred;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w77_17_fileread_1(static_cast<uint32_t>(mTotal), static_cast<uint32_t>(kUnknownSize)) != 0u) {
+#else
   if (mTotal != kUnknownSize) {
+#endif
     init.mLengthComputable = true;
     init.mTotal = mTotal;
   } else {
@@ -753,7 +757,11 @@ void FileReader::OnLoadEnd(nsresult aStatus) {
   if (mDataFormat == FILE_AS_DATAURL) {
 #endif
     rv = GetAsDataURL(mBlob, mFileData, mDataLen, mResult);
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_w77_17_fileread_2(static_cast<uint32_t>(mDataFormat), static_cast<uint32_t>(FILE_AS_TEXT)) != 0u) {
+#else
   } else if (mDataFormat == FILE_AS_TEXT) {
+#endif
     if (!mFileData && mDataLen) {
       rv = NS_ERROR_OUT_OF_MEMORY;
     } else if (!mFileData) {

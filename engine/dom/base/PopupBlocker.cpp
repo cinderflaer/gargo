@@ -234,7 +234,11 @@ PopupBlocker::PopupControlState PopupBlocker::GetEventPopupControlState(
         switch (aEvent->mMessage) {
           case eKeyPress:
             // return key on focused button. see note at ePointerClick.
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_dom_w77_9_popupblo_1(static_cast<uint32_t>(key), static_cast<uint32_t>(NS_VK_RETURN)) != 0u) {
+#else
             if (key == NS_VK_RETURN) {
+#endif
               abuse = PopupBlocker::openAllowed;
             } else if (PopupAllowedForEvent("keypress")) {
               abuse = PopupBlocker::openControlled;
@@ -242,7 +246,11 @@ PopupBlocker::PopupControlState PopupBlocker::GetEventPopupControlState(
             break;
           case eKeyUp:
             // space key on focused button. see note at ePointerClick.
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_dom_w77_9_popupblo_2(static_cast<uint32_t>(key), static_cast<uint32_t>(NS_VK_SPACE)) != 0u) {
+#else
             if (key == NS_VK_SPACE) {
+#endif
               abuse = PopupBlocker::openAllowed;
             } else if (PopupAllowedForEvent("keyup")) {
               abuse = PopupBlocker::openControlled;
