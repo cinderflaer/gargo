@@ -6668,8 +6668,18 @@ nsresult EditorBase::HandleDropEvent(DragEvent* aDropEvent) {
     // If focus is changed to different element and we're handling drop in
     // contenteditable, we cannot handle it without focus.  So, we should give
     // it up.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_edb4_drop_abort_focus_changed(
+            IsHTMLEditor() ? 1 : 0,
+            IsHTMLEditor() && AsHTMLEditor()->IsInDesignMode() ? 1 : 0,
+            IsHTMLEditor() &&
+                    newFocusedElement == AsHTMLEditor()->ComputeEditingHost()
+                ? 1
+                : 0) != 0) {
+#else
     if (IsHTMLEditor() && !AsHTMLEditor()->IsInDesignMode() &&
         NS_WARN_IF(newFocusedElement != AsHTMLEditor()->ComputeEditingHost())) {
+#endif
       editActionData.Abort();
       return NS_OK;
     }
@@ -6677,8 +6687,15 @@ nsresult EditorBase::HandleDropEvent(DragEvent* aDropEvent) {
 
   nsresult rv = InsertDroppedDataTransferAsAction(editActionData, *dataTransfer,
                                                   droppedAt, sourcePrincipal);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb4_drop_ins_fatal(
+          static_cast<int32_t>(rv),
+          static_cast<int32_t>(NS_ERROR_EDITOR_DESTROYED),
+          static_cast<int32_t>(NS_ERROR_EDITOR_ACTION_CANCELED)) != 0) {
+#else
   if (rv == NS_ERROR_EDITOR_DESTROYED ||
       rv == NS_ERROR_EDITOR_ACTION_CANCELED) {
+#endif
     return EditorBase::ToGenericNSResult(rv);
   }
   NS_WARNING_ASSERTION(
@@ -6698,7 +6715,14 @@ nsresult EditorBase::DeleteSelectionByDragAsAction(bool aDispatchInputEvent) {
   // Even if we're handling "deleteByDrag" in same editor as "insertFromDrop",
   // we need to recreate edit action data here because
   // `AutoEditActionDataSetter` needs to manage event state separately.
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool requestedByAnotherEditor =
+      fb_widget_edb4_del_drag_other_ed(
+          static_cast<int32_t>(GetEditAction()),
+          static_cast<int32_t>(EditAction::eDrop)) != 0;
+#else
   bool requestedByAnotherEditor = GetEditAction() != EditAction::eDrop;
+#endif
   AutoEditActionDataSetter editActionData(*this, EditAction::eDeleteByDrag);
   MOZ_ASSERT(!SelectionRef().IsCollapsed());
   nsresult rv = editActionData.CanHandleAndMaybeDispatchBeforeInputEvent();
@@ -6731,7 +6755,11 @@ nsresult EditorBase::DeleteSelectionByDragAsAction(bool aDispatchInputEvent) {
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb4_del_drag_skip_input(mDispatchInputEvent ? 1 : 0) != 0) {
+#else
   if (!mDispatchInputEvent) {
+#endif
     return NS_OK;
   }
 
@@ -6767,9 +6795,17 @@ Result<CaretPoint, nsresult> EditorBase::DeleteRangeWithTransaction(
 
   HowToHandleCollapsedRange howToHandleCollapsedRange =
       EditorBase::HowToHandleCollapsedRangeFor(aDirectionAndAmount);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(fb_widget_edb4_del_range_ignore(
+                       aRangeToDelete.Collapsed() ? 1 : 0,
+                       static_cast<int32_t>(howToHandleCollapsedRange),
+                       static_cast<int32_t>(
+                           HowToHandleCollapsedRange::Ignore)) != 0)) {
+#else
   if (MOZ_UNLIKELY(aRangeToDelete.Collapsed() &&
                    howToHandleCollapsedRange ==
                        HowToHandleCollapsedRange::Ignore)) {
+#endif
     return CaretPoint(EditorDOMPoint(aRangeToDelete.StartRef()));
   }
 
@@ -6792,9 +6828,17 @@ Result<CaretPoint, nsresult> EditorBase::DeleteRangesWithTransaction(
 
   HowToHandleCollapsedRange howToHandleCollapsedRange =
       EditorBase::HowToHandleCollapsedRangeFor(aDirectionAndAmount);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_edb4_del_ranges_ignore(
+                     aRangesToDelete.IsCollapsed() ? 1 : 0,
+                     static_cast<int32_t>(howToHandleCollapsedRange),
+                     static_cast<int32_t>(HowToHandleCollapsedRange::Ignore)) !=
+                 0)) {
+#else
   if (NS_WARN_IF(aRangesToDelete.IsCollapsed() &&
                  howToHandleCollapsedRange ==
                      HowToHandleCollapsedRange::Ignore)) {
+#endif
     NS_ASSERTION(
         false,
         "For avoiding to throw incompatible exception for `execCommand`, fix "
@@ -6898,14 +6942,27 @@ Result<CaretPoint, nsresult> EditorBase::DeleteRangesWithTransaction(
   NS_WARNING_ASSERTION(destroyedByTransaction || NS_SUCCEEDED(rv),
                        "EditorBase::DoTransactionInternal() failed");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb4_del_ranges_did_del_txt(
+          IsHTMLEditor() ? 1 : 0, deleteCharData != nullptr ? 1 : 0) != 0) {
+#else
   if (IsHTMLEditor() && deleteCharData) {
+#endif
     MOZ_ASSERT(deleteContent);
     TopLevelEditSubActionDataRef().DidDeleteText(
         *this, EditorRawDOMPoint(deleteContent));
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb4_del_ranges_notify_tsd(
+          mTextServicesDocument != nullptr ? 1 : 0,
+          NS_SUCCEEDED(rv) ? 1 : 0,
+          deleteContent != nullptr ? 1 : 0,
+          deleteCharData != nullptr ? 1 : 0) != 0) {
+#else
   if (mTextServicesDocument && NS_SUCCEEDED(rv) && deleteContent &&
       !deleteCharData) {
+#endif
     RefPtr<TextServicesDocument> textServicesDocument = mTextServicesDocument;
     textServicesDocument->DidDeleteContent(*deleteContent);
     MOZ_ASSERT(
@@ -6913,7 +6970,14 @@ Result<CaretPoint, nsresult> EditorBase::DeleteRangesWithTransaction(
         "TextServicesDocument::DidDeleteContent() must not destroy the editor");
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb4_del_ranges_notify_list(
+          static_cast<uint32_t>(mActionListeners.Length()),
+          deleteContent != nullptr ? 1 : 0,
+          deleteCharData != nullptr ? 1 : 0) != 0) {
+#else
   if (!mActionListeners.IsEmpty() && deleteContent && !deleteCharData) {
+#endif
     for (auto& listener : mActionListeners.Clone()) {
       DebugOnly<nsresult> rvIgnored =
           listener->DidDeleteNode(deleteContent, rv);
@@ -6947,7 +7011,12 @@ already_AddRefed<Element> EditorBase::CreateHTMLContent(
 
   // XXX Wallpaper over editor bug (editor tries to create elements with an
   //     empty nodename).
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb4_create_elem_is_empty_tag(
+          aTag == nsGkAtoms::_empty ? 1 : 0) != 0) {
+#else
   if (aTag == nsGkAtoms::_empty) {
+#endif
     NS_ERROR(
         "Don't pass an empty tag to EditorBase::CreateHTMLContent, "
         "check caller.");
@@ -7063,8 +7132,15 @@ nsresult EditorBase::HandleKeyPressEvent(WidgetKeyboardEvent* aKeyboardEvent) {
       return NS_ERROR_UNEXPECTED;
 
     case NS_VK_BACK: {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_edb4_key_back_has_mod(
+              aKeyboardEvent->IsControl() ? 1 : 0,
+              aKeyboardEvent->IsAlt() ? 1 : 0,
+              aKeyboardEvent->IsMeta() ? 1 : 0) != 0) {
+#else
       if (aKeyboardEvent->IsControl() || aKeyboardEvent->IsAlt() ||
           aKeyboardEvent->IsMeta()) {
+#endif
         return NS_OK;
       }
       DebugOnly<nsresult> rvIgnored =
@@ -7079,8 +7155,16 @@ nsresult EditorBase::HandleKeyPressEvent(WidgetKeyboardEvent* aKeyboardEvent) {
       // on certain platforms (such as windows) the shift key
       // modifies what delete does (cmd_cut in this case).
       // bailing here to allow the keybindings to do the cut.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_edb4_key_del_has_mod(
+              aKeyboardEvent->IsShift() ? 1 : 0,
+              aKeyboardEvent->IsControl() ? 1 : 0,
+              aKeyboardEvent->IsAlt() ? 1 : 0,
+              aKeyboardEvent->IsMeta() ? 1 : 0) != 0) {
+#else
       if (aKeyboardEvent->IsShift() || aKeyboardEvent->IsControl() ||
           aKeyboardEvent->IsAlt() || aKeyboardEvent->IsMeta()) {
+#endif
         return NS_OK;
       }
       DebugOnly<nsresult> rvIgnored =
@@ -7167,7 +7251,14 @@ nsresult EditorBase::ReplaceTextAsAction(
                          "Range::Create() failed");
     return range.forget();
   }();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_edb4_rep_txt_bad_target(
+                     targetRange != nullptr ? 1 : 0,
+                     targetRange && targetRange->IsPositioned() ? 1 : 0) !=
+                 0)) {
+#else
   if (NS_WARN_IF(!targetRange) || NS_WARN_IF(!targetRange->IsPositioned())) {
+#endif
     return NS_ERROR_FAILURE;
   }
   if (IsTextEditor()) {
@@ -7193,8 +7284,17 @@ nsresult EditorBase::ReplaceTextAsAction(
   // Before dispatching eEditorBeforeInput, we should set `Selection` as the
   // target range.  Then, we can expose the target range with
   // .selectionStart and .selectionEnd, etc even on TextEditor too.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb4_rep_txt_sel_differs(
+          static_cast<uint32_t>(SelectionRef().RangeCount()),
+          SelectionRef().RangeCount() == 1u &&
+                  targetRange->HasEqualBoundaries(*SelectionRef().GetRangeAt(0u))
+              ? 1
+              : 0) != 0) {
+#else
   if (SelectionRef().RangeCount() != 1u ||
       !targetRange->HasEqualBoundaries(*SelectionRef().GetRangeAt(0u))) {
+#endif
     IgnoredErrorResult error;
     SelectionRef().RemoveAllRanges(error);
     if (MOZ_UNLIKELY(error.Failed())) {
@@ -7222,8 +7322,17 @@ nsresult EditorBase::ReplaceTextAsAction(
   // If a `beforeinput` event listener changed the `Selection`, we should should
   // not restore the original one because restoring Selection may confuse the
   // web app.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb4_rep_txt_abort_restore(
+          static_cast<uint32_t>(SelectionRef().RangeCount()),
+          SelectionRef().RangeCount() == 1u &&
+                  targetRange->HasEqualBoundaries(*SelectionRef().GetRangeAt(0u))
+              ? 1
+              : 0) != 0) {
+#else
   if (SelectionRef().RangeCount() != 1u ||
       !targetRange->HasEqualBoundaries(*SelectionRef().GetRangeAt(0u))) {
+#endif
     restorer.Abort();
   }
 
@@ -7264,7 +7373,12 @@ nsresult EditorBase::ReplaceTextAsAction(
     return EditorBase::ToGenericNSResult(rv);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb4_rep_txt_empty_both(
+          aString.IsEmpty() ? 1 : 0, aReplaceRange->Collapsed() ? 1 : 0) != 0) {
+#else
   if (aString.IsEmpty() && aReplaceRange->Collapsed()) {
+#endif
     restorer.Abort();  // XXX Is this intended?
 
     NS_WARNING("Setting value was empty and replaced range was empty");
@@ -7279,7 +7393,11 @@ nsresult EditorBase::ReplaceTextAsAction(
 }
 
 nsresult EditorBase::ReplaceSelectionAsSubAction(const nsAString& aString) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb4_rep_sel_empty(aString.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (aString.IsEmpty()) {
+#endif
     nsresult rv = DeleteSelectionAsSubAction(
         nsIEditor::eNone,
         IsTextEditor() ? nsIEditor::eNoStrip : nsIEditor::eStrip);
@@ -7355,9 +7473,16 @@ nsresult EditorBase::InitializeSelection(
   NS_WARNING_ASSERTION(
       NS_SUCCEEDED(rvIgnored),
       "nsISelectionController::SetCaretReadOnly() failed, but ignored");
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isCanvasEditContext =
+      fb_widget_edb4_init_sel_is_canvas_ec(
+          selectionRootContent->HasFlag(ELEMENT_HAS_EDIT_CONTEXT) ? 1 : 0,
+          selectionRootContent->IsHTMLElement(nsGkAtoms::canvas) ? 1 : 0) != 0;
+#else
   const bool isCanvasEditContext =
       selectionRootContent->HasFlag(ELEMENT_HAS_EDIT_CONTEXT) &&
       selectionRootContent->IsHTMLElement(nsGkAtoms::canvas);
+#endif
   // <canvas>-based EditContext shouldn't enable the caret, even in
   // caret browsing mode, since it's the web app's responsibility to
   // render it, and the arrow keys should be interacting with the text
@@ -7380,7 +7505,12 @@ nsresult EditorBase::InitializeSelection(
   // there is not limitation of the selection, then, we must set nullptr.
   // NOTE: If we set a root element to the ancestor limit, some selection
   // methods don't work fine.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb4_init_sel_has_parent(
+          selectionRootContent->GetParent() != nullptr ? 1 : 0) != 0) {
+#else
   if (selectionRootContent->GetParent()) {
+#endif
     InitializeSelectionAncestorLimit(*selectionRootContent);
   } else {
     SelectionRef().SetAncestorLimiter(nullptr);
@@ -7392,7 +7522,13 @@ nsresult EditorBase::InitializeSelection(
   // Note that if this is an HTMLEditor, updating composition makes the new
   // composition string appear around IME or normal selection.  Therefore,
   // we don't need to do nothing here.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb4_init_sel_restore_ime(
+          IsTextEditor() ? 1 : 0, mComposition != nullptr ? 1 : 0,
+          mComposition && mComposition->IsMovingToNewTextNode() ? 1 : 0) != 0) {
+#else
   if (IsTextEditor() && mComposition && mComposition->IsMovingToNewTextNode()) {
+#endif
     // We need to look for the new text node from current selection.
     // XXX If selection is changed during reframe, this doesn't work well!
     const auto atStartOfFirstRange =
@@ -7455,8 +7591,16 @@ nsresult EditorBase::FinalizeSelection() {
   //       should do this asynchronously.
   focusManager->UpdateCaretForCaretBrowsingMode();
   if (Element* rootElement = GetExposedRoot()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_edb4_fin_sel_unfocused(
+            rootElement->OwnerDoc()->GetUnretargetedFocusedContent() ==
+                    rootElement
+                ? 1
+                : 0) != 0) {
+#else
     if (rootElement->OwnerDoc()->GetUnretargetedFocusedContent() !=
         rootElement) {
+#endif
       selectionController->SelectionWillLoseFocus();
     } else {
       // We leave this selection as the focused one. When the focus returns, it
@@ -7469,7 +7613,14 @@ nsresult EditorBase::FinalizeSelection() {
 
 Element* EditorBase::GetExposedRoot() const {
   Element* rootElement = GetRoot();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb4_exposed_root_direct(
+          rootElement != nullptr ? 1 : 0,
+          rootElement && rootElement->IsInNativeAnonymousSubtree() ? 1 : 0) !=
+      0) {
+#else
   if (!rootElement || !rootElement->IsInNativeAnonymousSubtree()) {
+#endif
     return rootElement;
   }
   return Element::FromNodeOrNull(
@@ -7485,7 +7636,12 @@ nsresult EditorBase::DetermineCurrentDirection() {
 
   // If we don't have an explicit direction, determine our direction
   // from the content's direction
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb4_det_dir_unset(IsRightToLeft() ? 1 : 0,
+                                   IsLeftToRight() ? 1 : 0) != 0) {
+#else
   if (!IsRightToLeft() && !IsLeftToRight()) {
+#endif
     nsIFrame* frameForRootElement = rootElement->GetPrimaryFrame();
     if (NS_WARN_IF(!frameForRootElement)) {
       return NS_ERROR_FAILURE;
@@ -7493,8 +7649,16 @@ nsresult EditorBase::DetermineCurrentDirection() {
 
     // Set the flag here, to enable us to use the same code path below.
     // It will be flipped before returning from the function.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_edb4_det_dir_set_rtl(
+            frameForRootElement->StyleVisibility()->mDirection ==
+                    StyleDirection::Rtl
+                ? 1
+                : 0) != 0) {
+#else
     if (frameForRootElement->StyleVisibility()->mDirection ==
         StyleDirection::Rtl) {
+#endif
       mFlags |= nsIEditor::eEditorRightToLeft;
     } else {
       mFlags |= nsIEditor::eEditorLeftToRight;
@@ -7575,8 +7739,17 @@ void EditorBase::SwitchTextDirectionTo(TextDirection aTextDirection) {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb4_switch_dir_needed(
+          static_cast<int32_t>(aTextDirection),
+          static_cast<int32_t>(TextDirection::eLTR),
+          static_cast<int32_t>(TextDirection::eRTL),
+          IsRightToLeft() ? 1 : 0,
+          IsLeftToRight() ? 1 : 0) != 0) {
+#else
   if ((aTextDirection == TextDirection::eLTR && IsRightToLeft()) ||
       (aTextDirection == TextDirection::eRTL && IsLeftToRight())) {
+#endif
     // Do it only when the direction is still different from the original
     // new direction.  Note that "beforeinput" event listener may have already
     // changed the direction here, but they may not cancel the event.
@@ -7604,7 +7777,13 @@ nsresult EditorBase::SetTextDirectionTo(TextDirection aTextDirection) {
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb4_set_dir_is_ltr(
+          static_cast<int32_t>(aTextDirection),
+          static_cast<int32_t>(TextDirection::eLTR)) != 0) {
+#else
   if (aTextDirection == TextDirection::eLTR) {
+#endif
     NS_ASSERTION(!IsLeftToRight(), "Unexpected mutually exclusive flag");
     mFlags &= ~nsIEditor::eEditorRightToLeft;
     mFlags |= nsIEditor::eEditorLeftToRight;
@@ -7616,7 +7795,13 @@ nsresult EditorBase::SetTextDirectionTo(TextDirection aTextDirection) {
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb4_set_dir_is_rtl(
+          static_cast<int32_t>(aTextDirection),
+          static_cast<int32_t>(TextDirection::eRTL)) != 0) {
+#else
   if (aTextDirection == TextDirection::eRTL) {
+#endif
     NS_ASSERTION(!IsRightToLeft(), "Unexpected mutually exclusive flag");
     mFlags |= nsIEditor::eEditorRightToLeft;
     mFlags &= ~nsIEditor::eEditorLeftToRight;
@@ -7641,7 +7826,14 @@ Element* EditorBase::GetFocusedElement() const {
   MOZ_ASSERT((focusedElement == eventTarget) ==
              SameCOMIdentity(focusedElement, eventTarget));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_edb4_focused_elem_match(
+             focusedElement == eventTarget ? 1 : 0) != 0
+             ? focusedElement
+             : nullptr;
+#else
   return (focusedElement == eventTarget) ? focusedElement : nullptr;
+#endif
 }
 
 bool EditorBase::IsActiveInDOMWindow() const {
@@ -7674,7 +7866,13 @@ bool EditorBase::IsAcceptableInputEvent(WidgetGUIEvent* aGUIEvent) const {
 
   // If this is dispatched by using cordinates but this editor doesn't have
   // focus, we shouldn't handle it.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb4_accept_coord_no_focus(
+          aGUIEvent->IsUsingCoordinates() ? 1 : 0,
+          GetFocusedElement() != nullptr ? 1 : 0) != 0) {
+#else
   if (aGUIEvent->IsUsingCoordinates() && !GetFocusedElement()) {
+#endif
     return false;
   }
 
@@ -7704,7 +7902,12 @@ bool EditorBase::IsAcceptableInputEvent(WidgetGUIEvent* aGUIEvent) const {
     default:
       break;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb4_accept_needs_widget(
+          needsWidget ? 1 : 0, aGUIEvent->mWidget != nullptr ? 1 : 0) != 0) {
+#else
   if (needsWidget && !aGUIEvent->mWidget) {
+#endif
     return false;
   }
 
@@ -7727,7 +7930,11 @@ bool EditorBase::IsAcceptableInputEvent(WidgetGUIEvent* aGUIEvent) const {
 nsresult EditorBase::FlushPendingSpellCheck() {
   // If the spell check skip flag is still enabled from creation time,
   // disable it because focused editors are allowed to spell check.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb4_flush_spell_skip(ShouldSkipSpellCheck() ? 1 : 0) != 0) {
+#else
   if (!ShouldSkipSpellCheck()) {
+#endif
     return NS_OK;
   }
   MOZ_ASSERT(!IsHTMLEditor(), "HTMLEditor should not has pending spell checks");
@@ -7743,7 +7950,13 @@ nsresult EditorBase::FlushPendingSpellCheck() {
 
 bool EditorBase::CanKeepHandlingFocusEvent(
     const nsINode& aOriginalEventTargetNode) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(fb_widget_edb4_can_keep_focus_dead(
+                       IsListeningToEvents() ? 1 : 0,
+                       Destroyed() ? 1 : 0) != 0)) {
+#else
   if (MOZ_UNLIKELY(!IsListeningToEvents() || Destroyed())) {
+#endif
     return false;
   }
 
@@ -7751,7 +7964,13 @@ bool EditorBase::CanKeepHandlingFocusEvent(
   // event when the document is still in designMode.  Otherwise, the
   // mode has been disabled by somebody while we're handling the focus event.
   if (aOriginalEventTargetNode.IsDocument()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_edb4_can_keep_focus_doc(
+               IsHTMLEditor() ? 1 : 0,
+               aOriginalEventTargetNode.IsInDesignMode() ? 1 : 0) != 0;
+#else
     return IsHTMLEditor() && aOriginalEventTargetNode.IsInDesignMode();
+#endif
   }
   MOZ_ASSERT(aOriginalEventTargetNode.IsContent());
 
@@ -7764,7 +7983,13 @@ bool EditorBase::CanKeepHandlingFocusEvent(
     return false;
   }
   // If focused element is not editable, don't focus the HTML editor.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb4_can_keep_focus_not_edit(
+          IsHTMLEditor() ? 1 : 0,
+          focusedElement->IsEditable() ? 1 : 0) != 0) {
+#else
   if (IsHTMLEditor() && !focusedElement->IsEditable()) {
+#endif
     return false;
   }
 
@@ -7775,7 +8000,13 @@ bool EditorBase::CanKeepHandlingFocusEvent(
     const HTMLEditor* precedentHTMLEditor =
         aOriginalEventTargetNode.OwnerDoc()->GetHTMLEditor();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_edb4_can_keep_focus_other_ed(
+            precedentHTMLEditor != nullptr ? 1 : 0,
+            precedentHTMLEditor == this ? 1 : 0) != 0) {
+#else
     if (precedentHTMLEditor && precedentHTMLEditor != this) {
+#endif
       return false;
     }
   }
@@ -7785,8 +8016,15 @@ bool EditorBase::CanKeepHandlingFocusEvent(
           ->FindFirstNonChromeOnlyAccessContent();
   const nsIContent* exposedFocusedContent =
       focusedElement->FindFirstNonChromeOnlyAccessContent();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_edb4_can_keep_focus_match(
+             exposedTargetContent != nullptr ? 1 : 0,
+             exposedFocusedContent != nullptr ? 1 : 0,
+             exposedTargetContent == exposedFocusedContent ? 1 : 0) != 0;
+#else
   return exposedTargetContent && exposedFocusedContent &&
          exposedTargetContent == exposedFocusedContent;
+#endif
 }
 
 nsresult EditorBase::OnFocus(const nsINode& aOriginalEventTargetNode) {
@@ -7804,7 +8042,13 @@ void EditorBase::PostHandleFocusEvent(const nsINode& aFocusEventTargetNode) {
   }
 
   mSpellCheckerDictionaryUpdated = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb4_post_focus_update_dict(
+          mInlineSpellChecker != nullptr ? 1 : 0,
+          CanEnableSpellCheck() ? 1 : 0) != 0) {
+#else
   if (mInlineSpellChecker && CanEnableSpellCheck()) {
+#endif
     DebugOnly<nsresult> rvIgnored =
         mInlineSpellChecker->UpdateCurrentDictionary();
     NS_WARNING_ASSERTION(
@@ -7828,7 +8072,12 @@ void EditorBase::PostHandleFocusEvent(const nsINode& aFocusEventTargetNode) {
 }
 
 void EditorBase::HideCaret(bool aHide) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb4_hide_caret_unchanged(mHidingCaret ? 1 : 0,
+                                          aHide ? 1 : 0) != 0) {
+#else
   if (mHidingCaret == aHide) {
+#endif
     return;
   }
 
@@ -7850,9 +8099,15 @@ NS_IMETHODIMP EditorBase::Unmask(uint32_t aStart, int64_t aEnd,
   if (NS_WARN_IF(!IsPasswordEditor())) {
     return NS_ERROR_NOT_AVAILABLE;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_edb4_unmask_bad_args(
+                     aArgc, aStart, UINT32_MAX,
+                     static_cast<int64_t>(aStart), aEnd) != 0)) {
+#else
   if (NS_WARN_IF(aArgc >= 1 && aStart == UINT32_MAX) ||
       NS_WARN_IF(aArgc >= 2 && aEnd == 0) ||
       NS_WARN_IF(aArgc >= 2 && aEnd > 0 && aStart >= aEnd)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -7861,9 +8116,17 @@ NS_IMETHODIMP EditorBase::Unmask(uint32_t aStart, int64_t aEnd,
     return NS_ERROR_NOT_INITIALIZED;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t start = fb_widget_edb4_unmask_start(aArgc, aStart);
+  uint32_t length = fb_widget_edb4_unmask_len(
+      aArgc, aEnd >= 0 ? static_cast<uint32_t>(aEnd - start) : 0,
+      aEnd < 0 ? 1 : 0, UINT32_MAX);
+  uint32_t timeout = fb_widget_edb4_unmask_timeout(aArgc, aTimeout);
+#else
   uint32_t start = aArgc < 1 ? 0 : aStart;
   uint32_t length = aArgc < 2 || aEnd < 0 ? UINT32_MAX : aEnd - start;
   uint32_t timeout = aArgc < 3 ? 0 : aTimeout;
+#endif
   nsresult rv = MOZ_KnownLive(AsTextEditor())
                     ->SetUnmaskRangeAndNotify(start, length, timeout);
   if (NS_FAILED(rv)) {
@@ -8000,20 +8263,41 @@ void EditorBase::AutoCaretBidiLevelManager::Init(
       frameSelection->GetCaretBidiLevel();
 
   mozilla::intl::BidiEmbeddingLevel levelOfDeletion;
+#ifdef MOZ_FIREBLOOD_GECKO
+  levelOfDeletion = fb_widget_edb4_bidi_is_next(
+                        static_cast<int32_t>(aDirectionAndAmount),
+                        static_cast<int32_t>(nsIEditor::eNext),
+                        static_cast<int32_t>(nsIEditor::eNextWord)) != 0
+                        ? levelAfter
+                        : levelBefore;
+
+  if (fb_widget_edb4_bidi_del_level_match(
+          static_cast<uint32_t>(currentCaretLevel),
+          static_cast<uint32_t>(levelOfDeletion)) != 0) {
+#else
   levelOfDeletion = (nsIEditor::eNext == aDirectionAndAmount ||
                      nsIEditor::eNextWord == aDirectionAndAmount)
                         ? levelAfter
                         : levelBefore;
 
   if (currentCaretLevel == levelOfDeletion) {
+#endif
     return;  // Perform the deletion
   }
 
   // Set the bidi level of the caret to that of the
   // character that will be (or would have been) deleted
   mNewCaretBidiLevel = Some(levelOfDeletion);
+#ifdef MOZ_FIREBLOOD_GECKO
+  mCanceled =
+      fb_widget_edb4_bidi_cancel_del(
+          StaticPrefs::bidi_edit_delete_immediately() ? 1 : 0,
+          static_cast<uint32_t>(levelBefore),
+          static_cast<uint32_t>(levelAfter)) != 0;
+#else
   mCanceled =
       !StaticPrefs::bidi_edit_delete_immediately() && levelBefore != levelAfter;
+#endif
 }
 
 void EditorBase::AutoCaretBidiLevelManager::MaybeUpdateCaretBidiLevel(
@@ -8083,10 +8367,25 @@ bool EditorBase::IsSelectionRangeContainerNotContent() const {
     MOZ_ASSERT(SelectionRef().RangeCount() == rangeCount);
     const dom::Range* range = SelectionRef().GetRangeAt(i);
     MOZ_ASSERT(range);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (MOZ_UNLIKELY(fb_widget_edb4_sel_not_content(
+                         range != nullptr ? 1 : 0,
+                         range && range->GetStartContainer() ? 1 : 0,
+                         range && range->GetStartContainer() &&
+                                 range->GetStartContainer()->IsContent()
+                             ? 1
+                             : 0,
+                         range && range->GetEndContainer() ? 1 : 0,
+                         range && range->GetEndContainer() &&
+                                 range->GetEndContainer()->IsContent()
+                             ? 1
+                             : 0) != 0)) {
+#else
     if (MOZ_UNLIKELY(!range) || MOZ_UNLIKELY(!range->GetStartContainer()) ||
         MOZ_UNLIKELY(!range->GetStartContainer()->IsContent()) ||
         MOZ_UNLIKELY(!range->GetEndContainer()) ||
         MOZ_UNLIKELY(!range->GetEndContainer()->IsContent())) {
+#endif
       return true;
     }
   }
@@ -8149,17 +8448,35 @@ nsresult EditorBase::InsertTextAsSubAction(const nsAString& aStringToInsert,
                     aPurpose == InsertTextFor::CompositionStartAndEnd,
                 mComposition);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_edb4_ins_txt_sub_not_init(
+                     mInitSucceeded ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!mInitSucceeded)) {
+#endif
     return NS_ERROR_NOT_INITIALIZED;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_edb4_ins_txt_sub_destroyed(
+                     Destroyed() ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(Destroyed())) {
+#endif
     return NS_ERROR_EDITOR_DESTROYED;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  EditSubAction editSubAction = static_cast<EditSubAction>(
+      fb_widget_edb4_ins_txt_sub_action(
+          ShouldHandleIMEComposition() ? 1 : 0,
+          static_cast<int32_t>(EditSubAction::eInsertTextComingFromIME),
+          static_cast<int32_t>(EditSubAction::eInsertText)));
+#else
   EditSubAction editSubAction = ShouldHandleIMEComposition()
                                     ? EditSubAction::eInsertTextComingFromIME
                                     : EditSubAction::eInsertText;
+#endif
 
   IgnoredErrorResult ignoredError;
   AutoEditSubActionNotifier startToHandleEditSubAction(
@@ -8242,10 +8559,19 @@ EditorBase::AutoEditActionDataSetter::AutoEditActionDataSetter(
     // cached Text.  Additionally, this may be called for initializing
     // aEditorBase too.  Therefore, we need to avoid the assertions in
     // GetTextNode() so that we need to check whether the editor is initialized.
+#ifdef MOZ_FIREBLOOD_GECKO
+    mTextNode = fb_widget_edb4_edit_action_cached_txt(
+                    mEditorBase.IsTextEditor() ? 1 : 0,
+                    mEditorBase.mInitSucceeded ? 1 : 0) != 0
+                    ? mEditorBase.AsTextEditor()->GetTextNode(
+                          TextEditor::IgnoreTextNodeCache::Yes)
+                    : nullptr;
+#else
     mTextNode = mEditorBase.IsTextEditor() && mEditorBase.mInitSucceeded
                     ? mEditorBase.AsTextEditor()->GetTextNode(
                           TextEditor::IgnoreTextNodeCache::Yes)
                     : nullptr;
+#endif
 
     MOZ_ASSERT(mSelection->GetType() == SelectionType::eNormal);
 
