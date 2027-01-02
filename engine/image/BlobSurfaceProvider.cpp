@@ -13,6 +13,9 @@
 #include "mozilla/layers/IpcResourceUpdateQueue.h"
 #include "mozilla/layers/WebRenderBridgeChild.h"
 #include "mozilla/layers/WebRenderDrawEventRecorder.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::gfx;
 using namespace mozilla::layers;
@@ -80,7 +83,11 @@ nsresult BlobSurfaceProvider::UpdateKey(
       MOZ_ASSERT(wrBridge);
 
       bool ownsKey = wrBridge->MatchesNamespace(entry.mBlobKey);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_bsp_reuse_key(ownsKey ? 1 : 0, entry.mDirty ? 1 : 0) != 0) {
+#else
       if (ownsKey && !entry.mDirty) {
+#endif
         key.emplace(entry.mBlobKey);
         continue;
       }
@@ -229,8 +236,13 @@ Maybe<BlobImageKeyData> BlobSurfaceProvider::RecordDrawing(
     nsRect svgRect;
     auto auPerDevPixel = presContext->AppUnitsPerDevPixel();
     if (viewportSize != CSSSize(size.width, size.height)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      auto scaleX = fb_gfx_bsp_scale_ratio(size.width, viewportSize.width);
+      auto scaleY = fb_gfx_bsp_scale_ratio(size.height, viewportSize.height);
+#else
       auto scaleX = double(size.width) / viewportSize.width;
       auto scaleY = double(size.height) / viewportSize.height;
+#endif
       ctx.SetMatrix(Matrix::Scaling(float(scaleX), float(scaleY)));
 
       auto scaledVisibleRect = IntRectToRect(imageRect);
@@ -247,6 +259,15 @@ Maybe<BlobImageKeyData> BlobSurfaceProvider::RecordDrawing(
                       scaledVisibleRect.width, scaledVisibleRect.height);
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    RenderDocumentFlags renderDocFlags =
+        static_cast<RenderDocumentFlags>(fb_gfx_bsp_render_flags(
+            mImageFlags, imgIContainer::FLAG_SYNC_DECODE,
+            imgIContainer::FLAG_HIGH_QUALITY_SCALING,
+            static_cast<uint32_t>(RenderDocumentFlags::IgnoreViewportScrolling),
+            static_cast<uint32_t>(RenderDocumentFlags::AsyncDecodeImages),
+            static_cast<uint32_t>(RenderDocumentFlags::UseHighQualityScaling)));
+#else
     RenderDocumentFlags renderDocFlags =
         RenderDocumentFlags::IgnoreViewportScrolling;
     if (!(mImageFlags & imgIContainer::FLAG_SYNC_DECODE)) {
@@ -255,6 +276,7 @@ Maybe<BlobImageKeyData> BlobSurfaceProvider::RecordDrawing(
     if (mImageFlags & imgIContainer::FLAG_HIGH_QUALITY_SCALING) {
       renderDocFlags |= RenderDocumentFlags::UseHighQualityScaling;
     }
+#endif
 
     presShell->RenderDocument(svgRect, renderDocFlags,
                               NS_RGBA(0, 0, 0, 0),  // transparent

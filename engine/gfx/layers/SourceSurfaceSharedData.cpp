@@ -12,6 +12,9 @@
 #include "mozilla/layers/SharedSurfacesParent.h"
 #include "nsDebug.h"  // for NS_ABORT_OOM
 #include "nsXULAppAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef DEBUG
 /**
@@ -77,6 +80,14 @@ void SourceSurfaceSharedDataWrapper::Init(SourceSurfaceSharedData* aSurface) {
 bool SourceSurfaceSharedDataWrapper::EnsureMapped() {
   MOZ_ASSERT(!GetData());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sssd_dims_valid(mSize.width, mSize.height, mStride,
+                             BytesPerPixel(mFormat)) == 0 ||
+      !image::SurfaceCache::IsLegalSize(mSize) ||
+      mBufHandle.Size() < GetAlignedDataLength()) {
+    return false;
+  }
+#else
   auto computedStride =
       CheckedInt<int32_t>(mSize.width) * BytesPerPixel(mFormat);
   auto computedLength = CheckedInt<int32_t>(mSize.height) * mStride;
@@ -87,6 +98,7 @@ bool SourceSurfaceSharedDataWrapper::EnsureMapped() {
       mBufHandle.Size() < GetAlignedDataLength()) {
     return false;
   }
+#endif
 
   auto mapping = mBufHandle.Map();
   while (!mapping) {
@@ -109,7 +121,11 @@ bool SourceSurfaceSharedDataWrapper::Map(MapType aMapType,
                                          MappedSurface* aMappedSurface) {
   uint8_t* dataPtr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sssd_can_map_read(aMapType == MapType::READ ? 1 : 0) == 0) {
+#else
   if (aMapType != MapType::READ) {
+#endif
     // The data may be write-protected
     return false;
   }
@@ -143,7 +159,11 @@ bool SourceSurfaceSharedDataWrapper::Map(MapType aMapType,
 void SourceSurfaceSharedDataWrapper::Unmap() {
   if (mHandleLock) {
     MutexAutoLock lock(*mHandleLock);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_sssd_should_track_unmap(--mMapCount, mConsumers) != 0) {
+#else
     if (--mMapCount == 0 && mConsumers > 0) {
+#endif
       SharedSurfacesParent::AddTracking(this);
     }
   } else {
@@ -275,7 +295,11 @@ bool SourceSurfaceSharedData::ReallocHandle() {
                                    ipc::shared_memory::AccessRead);
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sssd_can_keep_old_buf(mMapCount, mOldBuf ? 1 : 0) != 0) {
+#else
   if (mMapCount > 0 && !mOldBuf) {
+#endif
     mOldBuf = std::move(mBuf);
   }
   mBufHandle = std::move(handle);

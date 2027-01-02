@@ -14,6 +14,9 @@
 #include "nsISupports.h"
 #include "nsUnicharUtils.h"
 #include "nscore.h"  // for char16_t
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -127,6 +130,21 @@ static void AddFontFeaturesBitmask(T aValue, T aMin, T aMax,
 }
 
 static uint32_t FontFeatureTagForVariantWidth(uint32_t aVariantWidth) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t code = 0;
+  if (aVariantWidth == NS_FONT_VARIANT_WIDTH_FULL) {
+    code = 1;
+  } else if (aVariantWidth == NS_FONT_VARIANT_WIDTH_HALF) {
+    code = 2;
+  } else if (aVariantWidth == NS_FONT_VARIANT_WIDTH_THIRD) {
+    code = 3;
+  } else if (aVariantWidth == NS_FONT_VARIANT_WIDTH_QUARTER) {
+    code = 4;
+  }
+  return fb_gfx_nsfont_variant_width_tag(
+      code, TRUETYPE_TAG('f', 'w', 'i', 'd'), TRUETYPE_TAG('h', 'w', 'i', 'd'),
+      TRUETYPE_TAG('t', 'w', 'i', 'd'), TRUETYPE_TAG('q', 'w', 'i', 'd'));
+#else
   switch (aVariantWidth) {
     case NS_FONT_VARIANT_WIDTH_FULL:
       return TRUETYPE_TAG('f', 'w', 'i', 'd');
@@ -139,6 +157,7 @@ static uint32_t FontFeatureTagForVariantWidth(uint32_t aVariantWidth) {
     default:
       return 0;
   }
+#endif
 }
 
 void nsFont::AddFontFeaturesToStyle(gfxFontStyle* aStyle,
@@ -149,6 +168,15 @@ void nsFont::AddFontFeaturesToStyle(gfxFontStyle* aStyle,
   // -- kerning
   setting.tag = aVertical ? TRUETYPE_TAG('v', 'k', 'r', 'n')
                           : TRUETYPE_TAG('k', 'e', 'r', 'n');
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t kVal = fb_gfx_nsfont_kerning_val(
+      kerning == StyleFontKerning::None ? 1 : 0,
+      kerning == StyleFontKerning::Normal ? 1 : 0);
+  if (kVal >= 0) {
+    setting.value = static_cast<uint32_t>(kVal);
+    aStyle->featureSettings.AppendElement(setting);
+  }
+#else
   switch (kerning) {
     case StyleFontKerning::None:
       setting.value = 0;
@@ -162,6 +190,7 @@ void nsFont::AddFontFeaturesToStyle(gfxFontStyle* aStyle,
       // auto case implies use user agent default
       break;
   }
+#endif
 
   // -- alternates
   //
@@ -241,16 +270,29 @@ void nsFont::AddFontFeaturesToStyle(gfxFontStyle* aStyle,
 
   // indicate common-path case when neither variantCaps or variantSubSuper are
   // set
+#ifdef MOZ_FIREBLOOD_GECKO
+  aStyle->noFallbackVariantFeatures =
+      fb_gfx_nsfont_no_fallback_variant(
+          aStyle->variantCaps == StyleFontVariantCaps::Normal ? 1 : 0,
+          variantPosition == StyleFontVariantPosition::Normal ? 1 : 0) != 0;
+#else
   aStyle->noFallbackVariantFeatures =
       (aStyle->variantCaps == StyleFontVariantCaps::Normal) &&
       (variantPosition == StyleFontVariantPosition::Normal);
+#endif
 
   // If the feature list is not empty, we insert a "fake" feature with tag=0
   // as delimiter between the above "high-level" features from font-variant-*
   // etc and those coming from the low-level font-feature-settings property.
   // This will allow us to distinguish high- and low-level settings when it
   // comes to potentially disabling ligatures because of letter-spacing.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_nsfont_need_delimiter(!aStyle->featureSettings.IsEmpty() ? 1 : 0,
+                                   !fontFeatureSettings.IsEmpty() ? 1 : 0) !=
+      0) {
+#else
   if (!aStyle->featureSettings.IsEmpty() || !fontFeatureSettings.IsEmpty()) {
+#endif
     aStyle->featureSettings.AppendElement(gfxFontFeature{0, 0});
   }
 

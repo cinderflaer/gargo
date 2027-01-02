@@ -25,6 +25,9 @@
 #include "nsServiceManagerUtils.h"
 #include "nsStyleUtil.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::css;
@@ -120,7 +123,13 @@ ErrorReporter::~ErrorReporter() {
   // Schedule deferred cleanup for cached data. We want to strike a
   // balance between performance and memory usage, so we only allow
   // short-term caching.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_errr_should_schedule_cleanup(
+          sSpecCache ? 1 : 0, (sSpecCache && sSpecCache->IsInUse()) ? 1 : 0,
+          (sSpecCache && sSpecCache->IsPending()) ? 1 : 0) != 0) {
+#else
   if (sSpecCache && sSpecCache->IsInUse() && !sSpecCache->IsPending()) {
+#endif
     nsCOMPtr<nsIRunnable> runnable(sSpecCache);
     nsresult rv = SchedulerGroup::Dispatch(runnable.forget());
     if (NS_FAILED(rv)) {
@@ -151,6 +160,18 @@ bool ErrorReporter::ShouldReportErrors(const StyleSheet* aSheet,
                                        const Loader* aLoader) {
   MOZ_ASSERT(NS_IsMainThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool sheetOk = false;
+  if (aSheet) {
+    nsINode* owner = SheetOwner(*aSheet);
+    sheetOk = owner && ShouldReportErrors(*owner->OwnerDoc());
+  }
+  bool loaderOk = aLoader && aLoader->GetDocument() &&
+                  ShouldReportErrors(*aLoader->GetDocument());
+  return fb_gfx_errr_should_report(
+             StaticPrefs::layout_css_report_errors() ? 1 : 0, sheetOk ? 1 : 0,
+             loaderOk ? 1 : 0) != 0;
+#else
   if (!StaticPrefs::layout_css_report_errors()) {
     return false;
   }
@@ -168,6 +189,7 @@ bool ErrorReporter::ShouldReportErrors(const StyleSheet* aSheet,
   }
 
   return false;
+#endif
 }
 
 void ErrorReporter::OutputError(const nsACString& aSelectors,
@@ -178,7 +200,11 @@ void ErrorReporter::OutputError(const nsACString& aSelectors,
     selectors.Truncate();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_errr_is_empty(mError.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (mError.IsEmpty()) {
+#endif
     return;
   }
 
@@ -212,7 +238,11 @@ void ErrorReporter::OutputError(const nsACString& aSelectors,
 }
 
 void ErrorReporter::AddToError(const nsString& aErrorText) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_errr_is_empty(mError.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (mError.IsEmpty()) {
+#endif
     mError = aErrorText;
   } else {
     mError.AppendLiteral("  ");

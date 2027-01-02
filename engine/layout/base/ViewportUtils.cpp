@@ -17,6 +17,9 @@
 #include "nsLayoutUtils.h"
 #include "nsQueryFrame.h"
 #include "nsStyleStruct.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -63,9 +66,15 @@ ViewportUtils::GetVisualToLayoutTransform(nsIContent* aContent) {
         aContent->GetPrimaryFrame()->PresContext()->CSSToDevPixelScale();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  float invRes = fb_gfx_vputil_inv_scale(resolution);
+  return gfx::Matrix4x4TypedFlagged<Units, Units>::Scaling(invRes, invRes, 1)
+      .PostTranslate(transform.x, transform.y, 0);
+#else
   return gfx::Matrix4x4TypedFlagged<Units, Units>::Scaling(1 / resolution,
                                                            1 / resolution, 1)
       .PostTranslate(transform.x, transform.y, 0);
+#endif
 }
 
 CSSToCSSMatrix4x4Flagged GetVisualToLayoutTransform(PresShell* aContext) {
@@ -101,7 +110,12 @@ nsRect ViewportUtils::VisualToLayout(const nsRect& aRect, PresShell* aContext) {
   // can be zero app units, which will fail to Intersect() with anything, and
   // therefore cause hit testing to fail. To avoid this, we expand the output
   // rect to one app units.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_vputil_expand_empty_hit(aRect.IsEmpty() ? 1 : 0,
+                                     result.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (!aRect.IsEmpty() && result.IsEmpty()) {
+#endif
     result.width = 1;
     result.height = 1;
   }
@@ -204,7 +218,12 @@ LDPointOrRect ConvertToScreenRelativeVisual(const LDPointOrRect& aInput,
   // be computed and added separately.
   Scale2D enclosingResolution =
       ViewportUtils::TryInferEnclosingResolution(rootCtx->GetPresShell());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_vputil_need_enclosing_scale(enclosingResolution.xScale,
+                                         enclosingResolution.yScale) != 0) {
+#else
   if (enclosingResolution != Scale2D{1.0f, 1.0f}) {
+#endif
     layoutToVisual = TransformPointOrRect(
         LayoutDeviceToLayoutDeviceMatrix4x4::Scaling(
             enclosingResolution.xScale, enclosingResolution.yScale, 1.0f),

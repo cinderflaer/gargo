@@ -15727,6 +15727,100 @@ int32_t fb_gfx_ckf_is_dirty_op(int32_t is_read, int32_t has_rule);
 int32_t fb_gfx_cff_is_leaf(int32_t base_leaf, int32_t preserving);
 
 int32_t fb_gfx_cff_can_mutate(int32_t is_readonly);
+
+/* Milestone Wave 30 gfx/image/layout zero-alloc O(1) exports (582..621) */
+float fb_gfx_fmet_scroll_range_dim(float scroll_dim, float port_dim);
+
+float fb_gfx_fmet_composited_dim(float bound_dim, float zoom);
+
+int32_t fb_gfx_fmet_dyn_tb_visible(int32_t has_tb, float bottom_margin);
+
+float fb_gfx_fmet_axis_shift(float lv_start, float lv_end, float vv_start,
+                             float vv_end, int32_t lv_smaller);
+
+int32_t fb_gfx_fmet_should_use_no_tb(int32_t tb_vis, int32_t kbd_vis,
+                                     int32_t resizes_visual);
+
+float fb_gfx_cfilt_clamp_factor(float f);
+
+float fb_gfx_cfilt_contrast_intercept(float v);
+
+float fb_gfx_cfilt_clamp_std_dev(float r, float max_std);
+
+int32_t fb_gfx_cfilt_last_result_idx(uint32_t n, int32_t src_graphic_idx);
+
+float fb_gfx_cfilt_invert_compl(float v);
+
+int32_t fb_gfx_nsfont_no_fallback_variant(int32_t caps_normal,
+                                          int32_t pos_normal);
+
+int32_t fb_gfx_nsfont_kerning_val(int32_t is_none, int32_t is_normal);
+
+uint32_t fb_gfx_nsfont_variant_width_tag(uint32_t vw, uint32_t tag_full,
+                                         uint32_t tag_half, uint32_t tag_third,
+                                         uint32_t tag_quarter);
+
+int32_t fb_gfx_nsfont_need_delimiter(int32_t has_feat, int32_t has_font_feat);
+
+uint32_t fb_gfx_gcache_norm_float_bits(float f, uint32_t bits);
+
+int32_t fb_gfx_gcache_should_evict(uint32_t count, uint32_t max_entries,
+                                   int32_t removing);
+
+int32_t fb_gfx_gcache_evict_no_progress(uint32_t after_count,
+                                        uint32_t before_count);
+
+int32_t fb_gfx_brf_should_size_line(int32_t line_empty, int32_t full_std);
+
+int32_t fb_gfx_brf_peek_no_amount(int32_t forward, int32_t offset);
+
+int32_t fb_gfx_brf_skip_baseline(int32_t is_last);
+
+int32_t fb_gfx_vputil_expand_empty_hit(int32_t in_empty, int32_t out_empty);
+
+float fb_gfx_vputil_inv_scale(float res);
+
+int32_t fb_gfx_vputil_need_enclosing_scale(float sx, float sy);
+
+int32_t fb_gfx_zcc_allow_zoom(int32_t vp_allow, int32_t doc_allow);
+
+int32_t fb_gfx_zcc_allow_dt_zoom(int32_t allow_zoom, int32_t pref_dt);
+
+int32_t fb_gfx_zcc_disable_dt_for_width(float vp_w, float scale,
+                                        int32_t screen_w);
+
+int32_t fb_gfx_sssd_dims_valid(int32_t w, int32_t h, int32_t stride,
+                               int32_t bpp);
+
+int32_t fb_gfx_sssd_can_map_read(int32_t is_read);
+
+int32_t fb_gfx_sssd_should_track_unmap(int32_t map_count, int32_t consumers);
+
+int32_t fb_gfx_sssd_can_keep_old_buf(int32_t map_count, int32_t has_old);
+
+uint32_t fb_gfx_bsp_render_flags(uint32_t img_flags, uint32_t sync_bit,
+                                 uint32_t hq_bit, uint32_t base_flag,
+                                 uint32_t async_out, uint32_t hq_out);
+
+double fb_gfx_bsp_scale_ratio(int32_t sz, float vp_sz);
+
+int32_t fb_gfx_bsp_reuse_key(int32_t owns_key, int32_t dirty);
+
+int32_t fb_gfx_errr_should_report(int32_t pref_on, int32_t sheet_ok,
+                                  int32_t loader_ok);
+
+int32_t fb_gfx_errr_should_schedule_cleanup(int32_t has_cache, int32_t in_use,
+                                            int32_t pending);
+
+int32_t fb_gfx_errr_is_empty(int32_t empty);
+
+int32_t fb_gfx_scrl_is_oob(uint32_t idx, uint32_t len);
+
+int32_t fb_gfx_scrl_can_mutate(int32_t has_raw, int32_t is_ro);
+
+int32_t fb_gfx_cswf_is_min_type(int32_t is_min);
+
+uint32_t fb_gfx_cswf_col_count(int32_t is_auto, uint32_t count);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,

@@ -33,6 +33,9 @@
 #include "mozilla/dom/CSSSupportsRule.h"
 #include "mozilla/dom/CSSViewTransitionRule.h"
 #include "mozilla/dom/Document.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 
@@ -125,7 +128,11 @@ css::Rule* ServoCSSRuleList::GetRule(uint32_t aIndex) {
 }
 
 css::Rule* ServoCSSRuleList::IndexedGetter(uint32_t aIndex, bool& aFound) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_scrl_is_oob(aIndex, static_cast<uint32_t>(mRules.Length())) != 0) {
+#else
   if (aIndex >= mRules.Length()) {
+#endif
     aFound = false;
     return nullptr;
   }
@@ -197,7 +204,11 @@ nsresult ServoCSSRuleList::InsertRule(const nsACString& aRule,
              "Caller must ensure that "
              "the list is not unlinked from stylesheet");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_scrl_can_mutate(mRawRules ? 1 : 0, IsReadOnly() ? 1 : 0) == 0) {
+#else
   if (!mRawRules || IsReadOnly()) {
+#endif
     return NS_OK;
   }
 
@@ -229,7 +240,11 @@ nsresult ServoCSSRuleList::InsertRule(const nsACString& aRule,
 }
 
 nsresult ServoCSSRuleList::DeleteRule(uint32_t aIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_scrl_can_mutate(mRawRules ? 1 : 0, IsReadOnly() ? 1 : 0) == 0) {
+#else
   if (!mRawRules || IsReadOnly()) {
+#endif
     return NS_OK;
   }
 

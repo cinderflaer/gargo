@@ -13,6 +13,9 @@
 #include "nsClassHashtable.h"
 #include "nsExpirationTracker.h"
 #include "nsTArray.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace gfx {
@@ -53,7 +56,11 @@ struct GradientCacheKey : public PLDHashEntryHdr {
       // Use the float bits as hash, except for the cases of 0.0 and -0.0 which
       // both map to 0
       convert.f = aKey->mStops[i].offset;
+#ifdef MOZ_FIREBLOOD_GECKO
+      hash = AddToHash(hash, fb_gfx_gcache_norm_float_bits(convert.f, convert.u));
+#else
       hash = AddToHash(hash, convert.f ? convert.u : 0);
+#endif
     }
     return hash;
   }
@@ -170,8 +177,15 @@ class GradientCache final
         return stops.forget();
       }
       sInstance->mHashEntries.InsertOrUpdate(aKey, std::move(data));
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_gcache_should_evict(sInstance->mHashEntries.Count(),
+                                     MAX_ENTRIES,
+                                     sInstance->mRemovingEntries ? 1 : 0) !=
+          0) {
+#else
       if (sInstance->mHashEntries.Count() > MAX_ENTRIES &&
           !sInstance->mRemovingEntries) {
+#endif
         sInstance->mRemovingEntries = true;
         onMaxEntriesBreached = true;
       }
@@ -192,7 +206,12 @@ class GradientCache final
             while (true) {
               uint32_t remainingEntries = sInstance->mHashEntries.Count();
               sInstance->AgeOneGenerationLocked(lock);
+#ifdef MOZ_FIREBLOOD_GECKO
+              if (fb_gfx_gcache_evict_no_progress(
+                      sInstance->mHashEntries.Count(), remainingEntries) != 0) {
+#else
               if (sInstance->mHashEntries.Count() >= remainingEntries) {
+#endif
                 // Stop if there is no progress.
                 break;
               }

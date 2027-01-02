@@ -26,6 +26,9 @@
 
 // FOR SELECTION
 #include "nsIContent.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 // END INCLUDES FOR SELECTION
 
 using namespace mozilla;
@@ -115,8 +118,16 @@ void BRFrame::Reflow(nsPresContext* aPresContext, ReflowOutput& aMetrics,
   if (ll) {
     // Note that the compatibility mode check excludes AlmostStandards
     // mode, since this is the inline box model.  See bug 161691.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_brf_should_size_line(
+            ll->LineIsEmpty() ? 1 : 0,
+            aPresContext->CompatibilityMode() == eCompatibility_FullStandards
+                ? 1
+                : 0) != 0) {
+#else
     if (ll->LineIsEmpty() ||
         aPresContext->CompatibilityMode() == eCompatibility_FullStandards) {
+#endif
       // The line is logically empty; any whitespace is trimmed away.
       //
       // If this frame is going to terminate the line we know
@@ -175,7 +186,13 @@ void BRFrame::AddInlinePrefISize(const IntrinsicSizeInput& aInput,
 Maybe<nscoord> BRFrame::GetNaturalBaselineBOffset(
     WritingMode aWM, BaselineSharingGroup aBaselineGroup,
     BaselineExportContext) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_brf_skip_baseline(aBaselineGroup == BaselineSharingGroup::Last
+                                   ? 1
+                                   : 0) != 0) {
+#else
   if (aBaselineGroup == BaselineSharingGroup::Last) {
+#endif
     return Nothing{};
   }
   return Some(mAscent);
@@ -197,6 +214,14 @@ nsIFrame::FrameSearchResult BRFrame::PeekOffsetNoAmount(bool aForward,
                                                         int32_t* aOffset) {
   NS_ASSERTION(aOffset && *aOffset <= 1, "aOffset out of range");
   int32_t startOffset = *aOffset;
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t res = fb_gfx_brf_peek_no_amount(aForward ? 1 : 0, startOffset);
+  if (res == 1) {
+    *aOffset = 0;
+    return FOUND;
+  }
+  return res == 0 ? FOUND : CONTINUE;
+#else
   // If we hit the end of a BR going backwards, go to its beginning and stay
   // there.
   if (!aForward && startOffset != 0) {
@@ -206,6 +231,7 @@ nsIFrame::FrameSearchResult BRFrame::PeekOffsetNoAmount(bool aForward,
   // Otherwise, stop if we hit the beginning, continue (forward) if we hit the
   // end.
   return (startOffset == 0) ? FOUND : CONTINUE;
+#endif
 }
 
 nsIFrame::FrameSearchResult BRFrame::PeekOffsetCharacter(

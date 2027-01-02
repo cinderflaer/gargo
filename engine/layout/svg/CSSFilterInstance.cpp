@@ -12,12 +12,18 @@
 #include "nsIFrame.h"
 #include "nsStyleStruct.h"
 #include "nsTArray.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::gfx;
 
 namespace mozilla {
 
 static float ClampFactor(float aFactor) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cfilt_clamp_factor(aFactor);
+#else
   if (aFactor > 1) {
     return 1;
   }
@@ -27,6 +33,7 @@ static float ClampFactor(float aFactor) {
   }
 
   return aFactor;
+#endif
 }
 
 CSSFilterInstance::CSSFilterInstance(
@@ -143,7 +150,11 @@ nsresult CSSFilterInstance::SetAttributesForBrightness(
 nsresult CSSFilterInstance::SetAttributesForContrast(
     FilterPrimitiveDescription& aDescr) {
   float value = mFilter.AsContrast();
+#ifdef MOZ_FIREBLOOD_GECKO
+  float intercept = fb_gfx_cfilt_contrast_intercept(value);
+#else
   float intercept = -(0.5 * value) + 0.5;
+#endif
   ComponentTransferAttributes atts;
 
   // Set transfer functions for RGB.
@@ -191,7 +202,12 @@ nsresult CSSFilterInstance::SetAttributesForGrayscale(
   atts.mType = SVGFEColorMatrixType::Saturate;
 
   // Set color matrix value.
+#ifdef MOZ_FIREBLOOD_GECKO
+  atts.mValues.AppendElement(
+      fb_gfx_cfilt_invert_compl(ClampFactor(mFilter.AsGrayscale())));
+#else
   atts.mValues.AppendElement(1 - ClampFactor(mFilter.AsGrayscale()));
+#endif
 
   aDescr.Attributes() = AsVariant(std::move(atts));
   return NS_OK;
@@ -290,10 +306,17 @@ Size CSSFilterInstance::BlurRadiusToFilterSpace(nscoord aRadiusInFrameSpace) {
   }
 
   Float maxStdDeviation = (Float)kMaxStdDeviation;
+#ifdef MOZ_FIREBLOOD_GECKO
+  radiusInFilterSpace.width =
+      fb_gfx_cfilt_clamp_std_dev(radiusInFilterSpace.width, maxStdDeviation);
+  radiusInFilterSpace.height =
+      fb_gfx_cfilt_clamp_std_dev(radiusInFilterSpace.height, maxStdDeviation);
+#else
   radiusInFilterSpace.width =
       std::min(radiusInFilterSpace.width, maxStdDeviation);
   radiusInFilterSpace.height =
       std::min(radiusInFilterSpace.height, maxStdDeviation);
+#endif
 
   return radiusInFilterSpace;
 }
@@ -317,9 +340,15 @@ IntPoint CSSFilterInstance::OffsetToFilterSpace(nscoord aXOffsetInFrameSpace,
 int32_t CSSFilterInstance::GetLastResultIndex(
     const nsTArray<FilterPrimitiveDescription>& aPrimitiveDescrs) {
   uint32_t numPrimitiveDescrs = aPrimitiveDescrs.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cfilt_last_result_idx(
+      numPrimitiveDescrs,
+      FilterPrimitiveDescription::kPrimitiveIndexSourceGraphic);
+#else
   return !numPrimitiveDescrs
              ? FilterPrimitiveDescription::kPrimitiveIndexSourceGraphic
              : numPrimitiveDescrs - 1;
+#endif
 }
 
 void CSSFilterInstance::SetBounds(

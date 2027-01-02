@@ -9,6 +9,9 @@
 #include "nsContentUtils.h"
 #include "nsIFrame.h"
 #include "nsIFrameInlines.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -142,8 +145,16 @@ void ColumnSetWrapperFrame::MarkIntrinsicISizesDirty() {
 nscoord ColumnSetWrapperFrame::IntrinsicISize(const IntrinsicSizeInput& aInput,
                                               IntrinsicISizeType aType) {
   return mCachedIntrinsics.GetOrSet(*this, aType, aInput, [&] {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_cswf_is_min_type(aType == IntrinsicISizeType::MinISize ? 1
+                                                                         : 0) !=
+                   0
+               ? MinISize(aInput)
+               : PrefISize(aInput);
+#else
     return aType == IntrinsicISizeType::MinISize ? MinISize(aInput)
                                                  : PrefISize(aInput);
+#endif
   });
 }
 
@@ -212,9 +223,16 @@ nscoord ColumnSetWrapperFrame::PrefISize(const IntrinsicSizeInput& aInput) {
     }
 
     // If column-count is auto, assume one column.
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t numColumns = fb_gfx_cswf_col_count(
+        colStyle->mColumnCount.IsAuto() ? 1 : 0,
+        colStyle->mColumnCount.IsAuto() ? 0u
+                                        : colStyle->mColumnCount.AsInteger());
+#else
     const uint32_t numColumns = colStyle->mColumnCount.IsAuto()
                                     ? 1
                                     : colStyle->mColumnCount.AsInteger();
+#endif
     const nscoord colGap =
         ColumnUtils::GetColumnGap(this, NS_UNCONSTRAINEDSIZE);
     iSize = ColumnUtils::IntrinsicISize(numColumns, colGap, colISize);

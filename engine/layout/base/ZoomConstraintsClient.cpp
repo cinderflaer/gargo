@@ -21,6 +21,9 @@
 #include "nsLayoutUtils.h"
 #include "nsPoint.h"
 #include "nsViewportInfo.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 static mozilla::LazyLogModule sApzZoomLog("apz.zoom");
 #define ZCC_LOG(...) MOZ_LOG(sApzZoomLog, LogLevel::Debug, (__VA_ARGS__))
@@ -183,10 +186,21 @@ void ZoomConstraintsClient::ScreenSizeChanged() {
 static mozilla::layers::ZoomConstraints ComputeZoomConstraintsFromViewportInfo(
     const nsViewportInfo& aViewportInfo, Document* aDocument) {
   mozilla::layers::ZoomConstraints constraints;
+#ifdef MOZ_FIREBLOOD_GECKO
+  constraints.mAllowZoom =
+      fb_gfx_zcc_allow_zoom(
+          aViewportInfo.IsZoomAllowed() ? 1 : 0,
+          nsLayoutUtils::AllowZoomingForDocument(aDocument) ? 1 : 0) != 0;
+  constraints.mAllowDoubleTapZoom =
+      fb_gfx_zcc_allow_dt_zoom(
+          constraints.mAllowZoom ? 1 : 0,
+          StaticPrefs::apz_allow_double_tap_zooming() ? 1 : 0) != 0;
+#else
   constraints.mAllowZoom = aViewportInfo.IsZoomAllowed() &&
                            nsLayoutUtils::AllowZoomingForDocument(aDocument);
   constraints.mAllowDoubleTapZoom =
       constraints.mAllowZoom && StaticPrefs::apz_allow_double_tap_zooming();
+#endif
   if (constraints.mAllowZoom) {
     constraints.mMinZoom.scale = aViewportInfo.GetMinZoom().scale;
     constraints.mMaxZoom.scale = aViewportInfo.GetMaxZoom().scale;
@@ -263,7 +277,12 @@ void ZoomConstraintsClient::RefreshZoomConstraints() {
     // device-width) then we disable double-tap-to-zoom behaviour.
     CSSToLayoutDeviceScale scale =
         mPresShell->GetPresContext()->CSSToDevPixelScale();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_zcc_disable_dt_for_width(viewportInfo.GetSize().width,
+                                        scale.scale, screenSize.width) != 0) {
+#else
     if ((viewportInfo.GetSize() * scale).width <= screenSize.width) {
+#endif
       mZoomConstraints.mAllowDoubleTapZoom = false;
     }
   }

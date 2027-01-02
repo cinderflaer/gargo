@@ -9,6 +9,9 @@
 #include "gfxUtils.h"
 #include "mozilla/gfx/Types.h"
 #include "nsStyleConsts.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace layers {
@@ -52,7 +55,12 @@ CSSRect FrameMetrics::GetVisualViewportForLayoutViewportContainment(
   // In the case where the toolbar is dynamic if `aFixedLayerBottomMargin`
   // is zero, it means the dynamic toolbar is fully visible.
   const bool isDynamicToolbarFullyVisible =
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_gfx_fmet_dyn_tb_visible(hasDynamicToolbar ? 1 : 0,
+                                 aFixedLayerBottomMargin) != 0;
+#else
       hasDynamicToolbar && aFixedLayerBottomMargin == 0;
+#endif
 
   return CSSRect(
       GetVisualScrollOffset(),
@@ -66,8 +74,17 @@ CSSRect FrameMetrics::GetVisualViewportForLayoutViewportContainment(
       // TODO Bug 2003420: This restriction will be dropped in one of the bugs
       // blocking bug 2003420. As of now it's unclear what kind of test
       // cases need to drop this restction as user visible issues.
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_gfx_fmet_should_use_no_tb(
+          isDynamicToolbarFullyVisible ? 1 : 0,
+          IsSoftwareKeyboardVisible() ? 1 : 0,
+          GetInteractiveWidget() == dom::InteractiveWidget::ResizesVisual
+              ? 1
+              : 0) != 0
+#else
       isDynamicToolbarFullyVisible && IsSoftwareKeyboardVisible() &&
               GetInteractiveWidget() == dom::InteractiveWidget::ResizesVisual
+#endif
           ? CalculateCompositedSizeInCssPixels(
                 ParentLayerRect(ParentLayerPoint(),
                                 mCompositionSizeWithoutDynamicToolbar),
@@ -112,6 +129,31 @@ void FrameMetrics::KeepLayoutViewportEnclosingVisualViewport(
   // layout viewport such that it remains inside the visual viewport. Otherwise,
   // move the layout viewport such that the visual viewport is contained
   // inside the layout viewport.
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t lvSmaller =
+      ((aLayoutViewport.Width() < aVisualViewport.Width() &&
+        !FuzzyEqualsMultiplicative(aLayoutViewport.Width(),
+                                   aVisualViewport.Width())) ||
+       (aLayoutViewport.Height() < aVisualViewport.Height() &&
+        !FuzzyEqualsMultiplicative(aLayoutViewport.Height(),
+                                   aVisualViewport.Height())))
+          ? 1
+          : 0;
+  float dx = fb_gfx_fmet_axis_shift(aLayoutViewport.X(),
+                                    aLayoutViewport.XMost(),
+                                    aVisualViewport.X(),
+                                    aVisualViewport.XMost(), lvSmaller);
+  if (dx != 0.0f) {
+    aLayoutViewport.MoveByX(dx);
+  }
+  float dy = fb_gfx_fmet_axis_shift(aLayoutViewport.Y(),
+                                    aLayoutViewport.YMost(),
+                                    aVisualViewport.Y(),
+                                    aVisualViewport.YMost(), lvSmaller);
+  if (dy != 0.0f) {
+    aLayoutViewport.MoveByY(dy);
+  }
+#else
   if ((aLayoutViewport.Width() < aVisualViewport.Width() &&
        !FuzzyEqualsMultiplicative(aLayoutViewport.Width(),
                                   aVisualViewport.Width())) ||
@@ -148,6 +190,7 @@ void FrameMetrics::KeepLayoutViewportEnclosingVisualViewport(
                               aLayoutViewport.YMost());
     }
   }
+#endif
 
   // Regardless of any adjustment above, the layout viewport is not allowed
   // to go outside the scrollable rect.
@@ -161,10 +204,17 @@ CSSRect FrameMetrics::CalculateScrollRange(
   CSSSize scrollPortSize =
       CalculateCompositedSizeInCssPixels(aCompositionBounds, aZoom);
   CSSRect scrollRange = aScrollableRect;
+#ifdef MOZ_FIREBLOOD_GECKO
+  scrollRange.SetWidth(
+      fb_gfx_fmet_scroll_range_dim(scrollRange.Width(), scrollPortSize.width));
+  scrollRange.SetHeight(fb_gfx_fmet_scroll_range_dim(scrollRange.Height(),
+                                                     scrollPortSize.height));
+#else
   scrollRange.SetWidth(
       std::max(scrollRange.Width() - scrollPortSize.width, 0.0f));
   scrollRange.SetHeight(
       std::max(scrollRange.Height() - scrollPortSize.height, 0.0f));
+#endif
   return scrollRange;
 }
 
@@ -172,10 +222,17 @@ CSSRect FrameMetrics::CalculateScrollRange(
 CSSSize FrameMetrics::CalculateCompositedSizeInCssPixels(
     const ParentLayerRect& aCompositionBounds,
     const CSSToParentLayerScale& aZoom) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return CSSSize(fb_gfx_fmet_composited_dim(aCompositionBounds.Width(),
+                                            aZoom.scale),
+                 fb_gfx_fmet_composited_dim(aCompositionBounds.Height(),
+                                            aZoom.scale));
+#else
   if (aZoom == CSSToParentLayerScale(0)) {
     return CSSSize();  // avoid division by zero
   }
   return aCompositionBounds.Size() / aZoom;
+#endif
 }
 
 bool FrameMetrics::ApplyScrollUpdateFrom(const ScrollPositionUpdate& aUpdate) {
