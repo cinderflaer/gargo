@@ -40956,6 +40956,59 @@ int32_t fb_mod_xray4_fail_or_desc_c(int32_t ok, int32_t has_desc);
 int32_t fb_mod_xray4_rval_wrap_fail(int32_t is_obj, int32_t wrap_ok);
 int32_t fb_mod_xray4_rewaive_getter(int32_t was_waived, int32_t is_ccw);
 
+
+/* Wave 109: +50 zero-alloc O(1) fb_mod_* exports (2101 -> 2151) */
+int32_t fb_mod_sbox4_id_or_wrap_fail(int32_t code);
+int32_t fb_mod_sbox4_opts_parse_fail(int32_t called, int32_t ok);
+int32_t fb_mod_sbox4_is_global_this(int32_t eq);
+int32_t fb_mod_sbox4_wrap_getter_fail(int32_t has_get, int32_t ok);
+int32_t fb_mod_sbox4_wrap_setter_fail(int32_t has_set, int32_t ok);
+int32_t fb_mod_sbox4_msg_port_fail(int32_t enabled, int32_t ok);
+int32_t fb_mod_sbox4_caches_fail(int32_t enabled, int32_t ok);
+int32_t fb_mod_sbox4_crypto_fail(int32_t enabled, int32_t ok);
+int32_t fb_mod_sbox4_fetch_fail(int32_t enabled, int32_t ok);
+int32_t fb_mod_sbox4_storage_fail(int32_t enabled, int32_t ok);
+int32_t fb_mod_sbox4_clone_fail(int32_t enabled, int32_t ok);
+int32_t fb_mod_sbox4_locks_fail(int32_t enabled, int32_t ok);
+int32_t fb_mod_xpccm2_str_contract_ok(int32_t is_str, int32_t ok);
+int32_t fb_mod_xpccm2_ifaces_get_bad(int32_t code);
+int32_t fb_mod_xpccm2_str_to_id_fail(int32_t has_str, int32_t ok);
+int32_t fb_mod_xpccm2_classes_get_bad(int32_t code);
+int32_t fb_mod_xpccm2_ok_stack_obj(int32_t succeeded, int32_t is_obj);
+int32_t fb_mod_xpccm2_err_from_exc(int32_t has_err, int32_t ok);
+int32_t fb_mod_xpccm2_val_to_sb_fail(int32_t code);
+int32_t fb_mod_xpccm2_vopts_parse_fail(int32_t is_obj, int32_t ok);
+int32_t fb_mod_xpccm2_not_callable_wrap(int32_t is_wrap, int32_t is_call);
+int32_t fb_mod_xpccm2_aopts_parse_fail(int32_t is_obj, int32_t ok);
+int32_t fb_mod_wnjo2_get_non_prim(int32_t code);
+int32_t fb_mod_wnjo2_is_to_string_id(int32_t eq);
+int32_t fb_mod_wnjo2_wrap_resolve_fail_a(int32_t code);
+int32_t fb_mod_wnjo2_found_local_member(int32_t code);
+int32_t fb_mod_wnjo2_wrap_resolve_fail_b(int32_t code);
+int32_t fb_mod_wnjo2_wrap_resolve_fail_c(int32_t code);
+int32_t fb_mod_xpcs5_has_caller_file(int32_t code);
+int32_t fb_mod_xpcs5_no_str_or_line(int32_t has_str, int32_t ok);
+int32_t fb_mod_xpcs5_no_str_or_def_el(int32_t has_str, int32_t ok);
+int32_t fb_mod_xpcs5_ok_and_sec_mgr(int32_t succeeded, int32_t has_mgr);
+int32_t fb_mod_perm11_def_invalid_has_pref(int32_t valid, int32_t has_pref);
+int32_t fb_mod_perm11_fail_or_no_key(int32_t failed, int32_t has_key);
+int32_t fb_mod_perm11_no_prin_or_origin_fail(int32_t has_prin, int32_t failed);
+int32_t fb_mod_perm11_action_match(uint32_t perm, uint32_t flt);
+int32_t fb_mod_perm11_fail_or_no_prin(int32_t failed, int32_t has_prin);
+int32_t fb_mod_xpcc5_wrap_native_fail(int32_t allow, int32_t ok);
+int32_t fb_mod_xpcc5_qi_succeeded(int32_t has_iface, int32_t ok);
+int32_t fb_mod_xpcc5_no_exc_msg(int32_t code);
+int32_t fb_mod_xpcc5_buf_non_arith(int32_t has_buf, int32_t is_arith);
+int32_t fb_mod_ssm5_fail_or_no_prin(int32_t failed, int32_t has_prin);
+int32_t fb_mod_ssm5_bad_oa_a(int32_t is_obj, int32_t ok);
+int32_t fb_mod_ssm5_bad_oa_b(int32_t is_obj, int32_t ok);
+int32_t fb_mod_ssm5_bad_oa_c(int32_t is_obj, int32_t ok);
+int32_t fb_mod_isc4_missing_anchor_prev(int32_t has_a, int32_t has_p);
+int32_t fb_mod_isc4_fail_same_range(int32_t failed, int32_t eq);
+int32_t fb_mod_isc4_no_editor_or_empty(int32_t has_ed, int32_t empty);
+int32_t fb_mod_prof10_parent_has_speeds(int32_t is_parent, uint64_t len);
+int32_t fb_mod_prof10_no_rw_main_thr(int32_t has_rw, int32_t is_main);
+
 #ifdef __cplusplus
 }
 #endif

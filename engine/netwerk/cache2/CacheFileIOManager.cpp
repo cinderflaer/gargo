@@ -4261,6 +4261,12 @@ nsresult CacheFileIOManager::CacheIndexStateChanged() {
 }
 
 void CacheFileIOManager::CacheIndexStateChangedInternal() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cfio6_idx_state_changed_skip(
+          mShuttingDown ? 1u : 0u, mContextEvictor ? 1u : 0u) != 0) {
+    return;
+  }
+#else
   if (mShuttingDown) {
     // ignore notification during shutdown
     return;
@@ -4269,6 +4275,7 @@ void CacheFileIOManager::CacheIndexStateChangedInternal() {
   if (!mContextEvictor) {
     return;
   }
+#endif
 
   mContextEvictor->CacheIndexStateChanged();
 }
@@ -4327,7 +4334,13 @@ nsresult CacheFileIOManager::TrashDirectory(nsIFile* aFile) {
     NS_ENSURE_SUCCESS(rv, rv);
 
     bool exists;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_cfio6_trash_remove_exists_ok(
+            NS_SUCCEEDED(trash->Exists(&exists)) ? 1u : 0u,
+            exists ? 1u : 0u) != 0) {
+#else
     if (NS_SUCCEEDED(trash->Exists(&exists)) && !exists) {
+#endif
       break;
     }
 
@@ -4336,7 +4349,11 @@ nsresult CacheFileIOManager::TrashDirectory(nsIFile* aFile) {
          "exists [leaf=%s]",
          leaf.get()));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_cfio6_trash_tries_exhausted(triesCount, kMaxTries) != 0) {
+#else
     if (triesCount == kMaxTries) {
+#endif
       LOG(
           ("CacheFileIOManager::TrashDirectory() - Could not find unused trash "
            "directory in %d tries.",
@@ -4377,6 +4394,20 @@ nsresult CacheFileIOManager::StartRemovingTrash() {
 
   MOZ_ASSERT(mIOThread->IsCurrentThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t trGuard = fb_net_cfio6_trash_start_guard(
+      mShuttingDown ? 1u : 0u, mCacheDirectory ? 1u : 0u,
+      mTrashTimer ? 1u : 0u, mRemovingTrashDirs ? 1u : 0u);
+  if (trGuard == 1u) {
+    return NS_ERROR_NOT_INITIALIZED;
+  }
+  if (trGuard == 2u) {
+    return NS_ERROR_FILE_INVALID_PATH;
+  }
+  if (trGuard == 3u) {
+    return NS_OK;
+  }
+#else
   if (mShuttingDown) {
     return NS_ERROR_NOT_INITIALIZED;
   }
@@ -4396,9 +4427,14 @@ nsresult CacheFileIOManager::StartRemovingTrash() {
          "progress."));
     return NS_OK;
   }
+#endif
 
   uint32_t elapsed = (TimeStamp::NowLoRes() - mStartTime).ToMilliseconds();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cfio6_trash_should_delay(elapsed, kRemoveTrashStartDelay) != 0) {
+#else
   if (elapsed < kRemoveTrashStartDelay) {
+#endif
     nsCOMPtr<nsIEventTarget> ioTarget = IOTarget();
     MOZ_ASSERT(ioTarget);
 
@@ -4461,7 +4497,13 @@ nsresult CacheFileIOManager::RemoveTrashInternal() {
       MOZ_ASSERT(!mTrashDirEnumerator);
 
       rv = FindTrashDirToRemove();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_cfio6_trash_is_not_avail(
+              static_cast<uint32_t>(rv),
+              static_cast<uint32_t>(NS_ERROR_NOT_AVAILABLE)) != 0) {
+#else
       if (rv == NS_ERROR_NOT_AVAILABLE) {
+#endif
         LOG(
             ("CacheFileIOManager::RemoveTrashInternal() - No trash directory "
              "found."));
@@ -4556,7 +4598,13 @@ nsresult CacheFileIOManager::FindTrashDirToRemove() {
       continue;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_cfio6_trash_leaf_prefix_len_ok(
+            static_cast<uint64_t>(leafName.Length()),
+            static_cast<uint64_t>(strlen(TRASH_DIR))) == 0) {
+#else
     if (leafName.Length() < strlen(TRASH_DIR)) {
+#endif
       continue;
     }
 
@@ -4592,6 +4640,16 @@ nsresult CacheFileIOManager::InitIndexEntry(CacheFileHandle* aHandle,
        "anonymous=%d, pinning=%d]",
        aHandle, aOriginAttrsHash, aAnonymous, aPinning));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t initIdxGuard = fb_net_cfio6_init_idx_guard(
+      aHandle->IsClosed() ? 1u : 0u, aHandle->IsSpecialFile() ? 1u : 0u);
+  if (initIdxGuard == 1u) {
+    return NS_ERROR_NOT_INITIALIZED;
+  }
+  if (initIdxGuard == 2u) {
+    return NS_ERROR_UNEXPECTED;
+  }
+#else
   if (aHandle->IsClosed()) {
     return NS_ERROR_NOT_INITIALIZED;
   }
@@ -4599,6 +4657,7 @@ nsresult CacheFileIOManager::InitIndexEntry(CacheFileHandle* aHandle,
   if (aHandle->IsSpecialFile()) {
     return NS_ERROR_UNEXPECTED;
   }
+#endif
 
   nsresult rv;
   RefPtr<CacheFileIOManager> ioMan = GetInstance();
@@ -4632,6 +4691,16 @@ nsresult CacheFileIOManager::UpdateIndexEntry(CacheFileHandle* aHandle,
        aFetchCount ? nsPrintfCString("%u", *aFetchCount).get() : "",
        aContentType ? nsPrintfCString("%u", *aContentType).get() : ""));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t updIdxGuard = fb_net_cfio6_update_idx_guard(
+      aHandle->IsClosed() ? 1u : 0u, aHandle->IsSpecialFile() ? 1u : 0u);
+  if (updIdxGuard == 1u) {
+    return NS_ERROR_NOT_INITIALIZED;
+  }
+  if (updIdxGuard == 2u) {
+    return NS_ERROR_UNEXPECTED;
+  }
+#else
   if (aHandle->IsClosed()) {
     return NS_ERROR_NOT_INITIALIZED;
   }
@@ -4639,6 +4708,7 @@ nsresult CacheFileIOManager::UpdateIndexEntry(CacheFileHandle* aHandle,
   if (aHandle->IsSpecialFile()) {
     return NS_ERROR_UNEXPECTED;
   }
+#endif
 
   nsresult rv;
   RefPtr<CacheFileIOManager> ioMan = GetInstance();
@@ -4671,7 +4741,13 @@ nsresult CacheFileIOManager::CreateFile(CacheFileHandle* aHandle) {
     aHandle->mFile.swap(file);
   } else {
     bool exists;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_cfio6_create_file_warn_exists(
+            NS_SUCCEEDED(aHandle->mFile->Exists(&exists)) ? 1u : 0u,
+            exists ? 1u : 0u) != 0) {
+#else
     if (NS_SUCCEEDED(aHandle->mFile->Exists(&exists)) && exists) {
+#endif
       NS_WARNING("Found a file that should not exist!");
     }
   }

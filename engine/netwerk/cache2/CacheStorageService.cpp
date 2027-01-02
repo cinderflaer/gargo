@@ -149,7 +149,11 @@ CacheStorageService::~CacheStorageService() {
 void CacheStorageService::Shutdown() {
   StaticMutexAutoLock lock(sLock);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_css2_shutdown_skip(mShutdown ? 1u : 0u) != 0) return;
+#else
   if (mShutdown) return;
+#endif
 
   LOG(("CacheStorageService::Shutdown - start"));
 
@@ -270,13 +274,26 @@ class WalkMemoryCacheRunnable : public WalkCacheRunnable {
 
       StaticMutexAutoLock lock(CacheStorageService::sLock);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_css2_walk_mem_is_running(
+              CacheStorageService::IsRunning() ? 1u : 0u) == 0) {
+        return NS_ERROR_NOT_INITIALIZED;
+      }
+#else
       if (!CacheStorageService::IsRunning()) return NS_ERROR_NOT_INITIALIZED;
+#endif
 
       // Count the entries to allocate the array memory all at once.
       size_t numEntries = 0;
       for (const auto& entries :
            CacheStorageService::sGlobalEntryTables->Values()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_net_css2_walk_mem_not_memory_only(
+                static_cast<uint32_t>(entries->Type()),
+                static_cast<uint32_t>(CacheEntryTable::MEMORY_ONLY)) != 0) {
+#else
         if (entries->Type() != CacheEntryTable::MEMORY_ONLY) {
+#endif
           continue;
         }
         numEntries += entries->Values().Count();
@@ -320,7 +337,14 @@ class WalkMemoryCacheRunnable : public WalkCacheRunnable {
         // Second, notify overall storage info
         mCallback->OnCacheStorageInfo(mEntryArray.Length(), mSize, capacity,
                                       nullptr);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_net_css2_walk_mem_visit_entries(
+                LoadVisitEntries() ? 1u : 0u) == 0) {
+          return NS_OK;
+        }
+#else
         if (!LoadVisitEntries()) return NS_OK;  // done
+#endif
 
         StoreNotifyStorage(false);
 
@@ -487,7 +511,12 @@ class WalkDiskCacheRunnable : public WalkCacheRunnable {
           // Invoke onCacheStorageInfo with valid information.
           NS_DispatchToMainThread(this);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_net_css2_walk_disk_visit_entries(
+                  LoadVisitEntries() ? 1u : 0u) == 0) {
+#else
           if (!LoadVisitEntries()) {
+#endif
             return NS_OK;  // done
           }
 
@@ -512,7 +541,14 @@ class WalkDiskCacheRunnable : public WalkCacheRunnable {
 #else
           while (!mCancel && !CacheObserver::ShuttingDown()) {
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_net_css2_walk_disk_yield(
+                    CacheIOThread::YieldAndRerun() ? 1u : 0u) != 0) {
+              return NS_OK;
+            }
+#else
             if (CacheIOThread::YieldAndRerun()) return NS_OK;
+#endif
 
             SHA1Sum::Hash hash;
             rv = mIter->GetNextHash(&hash);
@@ -592,7 +628,12 @@ void CacheStorageService::DropPrivateBrowsingEntries() {
   nsTArray<nsCString> keys;
   for (const nsACString& key : sGlobalEntryTables->Keys()) {
     nsCOMPtr<nsILoadContextInfo> info = CacheFileUtils::ParseKey(key);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_css2_drop_pb_is_private(
+            info ? 1u : 0u, (info && info->IsPrivate()) ? 1u : 0u) != 0) {
+#else
     if (info && info->IsPrivate()) {
+#endif
       keys.AppendElement(key);
     }
   }
@@ -607,10 +648,18 @@ void CacheStorageService::DropPrivateBrowsingEntries() {
 // static
 bool CacheStorageService::IsOnManagementThread() {
   RefPtr<CacheStorageService> service = Self();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_css2_mgmt_has_service(service ? 1u : 0u) == 0) return false;
+#else
   if (!service) return false;
+#endif
 
   nsCOMPtr<nsIEventTarget> target = service->Thread();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_css2_mgmt_has_target(target ? 1u : 0u) == 0) return false;
+#else
   if (!target) return false;
+#endif
 
   bool currentThread;
   nsresult rv = target->IsOnCurrentThread(&currentThread);
@@ -630,7 +679,13 @@ already_AddRefed<nsIEventTarget> CacheStorageService::Thread() const {
 
 nsresult CacheStorageService::Dispatch(nsIRunnable* aEvent) {
   RefPtr<CacheIOThread> cacheIOThread = CacheFileIOManager::IOThread();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_css2_dispatch_has_thread(cacheIOThread ? 1u : 0u) == 0) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+#else
   if (!cacheIOThread) return NS_ERROR_NOT_AVAILABLE;
+#endif
 
   return cacheIOThread->Dispatch(aEvent, CacheIOThread::MANAGEMENT);
 }

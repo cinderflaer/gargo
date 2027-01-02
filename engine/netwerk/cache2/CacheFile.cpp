@@ -1408,7 +1408,12 @@ nsresult CacheFile::SetFrecency(uint32_t aFrecency) {
   // No PostWriteTimer() here: frecency is persisted via the index update below,
   // not by rewriting the entry file on every hit. See CacheFileMetadata::
   // SetFrecency().
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cf3_frecency_update_idx(
+          mHandle ? 1u : 0u, (mHandle && mHandle->IsDoomed()) ? 1u : 0u) != 0) {
+#else
   if (mHandle && !mHandle->IsDoomed()) {
+#endif
     CacheFileIOManager::UpdateIndexEntry(mHandle, &aFrecency, nullptr, nullptr,
                                          nullptr, nullptr);
   }
@@ -1507,7 +1512,12 @@ nsresult CacheFile::SetContentType(uint8_t aContentType) {
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cf3_ctype_update_idx(
+          mHandle ? 1u : 0u, (mHandle && mHandle->IsDoomed()) ? 1u : 0u) != 0) {
+#else
   if (mHandle && !mHandle->IsDoomed()) {
+#endif
     CacheFileIOManager::UpdateIndexEntry(mHandle, nullptr, nullptr, nullptr,
                                          nullptr, &aContentType);
   }
@@ -1538,7 +1548,12 @@ nsresult CacheFile::SetAltMetadata(const char* aAltMetadata) {
     hasAltData = false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cf3_alt_meta_update_idx(
+          mHandle ? 1u : 0u, (mHandle && mHandle->IsDoomed()) ? 1u : 0u) != 0) {
+#else
   if (mHandle && !mHandle->IsDoomed()) {
+#endif
     CacheFileIOManager::UpdateIndexEntry(mHandle, nullptr, &hasAltData, nullptr,
                                          nullptr, nullptr);
   }
@@ -1573,7 +1588,11 @@ nsresult CacheFile::GetFetchCount(uint32_t* _retval) {
 
 nsresult CacheFile::GetDiskStorageSizeInKB(uint32_t* aDiskStorageSize) {
   CacheFileAutoLock lock(this);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cf3_disk_size_has_handle(mHandle ? 1u : 0u) == 0) {
+#else
   if (!mHandle) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
 
@@ -1594,7 +1613,12 @@ nsresult CacheFile::OnFetched() {
   // instead.
   mMetadata->OnFetched();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cf3_fetched_update_idx(
+          mHandle ? 1u : 0u, (mHandle && mHandle->IsDoomed()) ? 1u : 0u) != 0) {
+#else
   if (mHandle && !mHandle->IsDoomed()) {
+#endif
     uint32_t lastFetched = mMetadata->GetLastFetched();
     uint32_t fetchCount = mMetadata->GetFetchCount();
     CacheFileIOManager::UpdateIndexEntry(mHandle, nullptr, nullptr,
@@ -1625,7 +1649,12 @@ nsresult CacheFile::GetChunkLocked(uint32_t aIndex, ECallerType aCaller,
 
   // Preload chunks from disk when this is disk backed entry and the listener
   // is reader.
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool preload = fb_net_cf3_chunk_preload_eligible(
+                     mMemoryOnly ? 1u : 0u, aCaller == READER ? 1u : 0u) != 0;
+#else
   bool preload = !mMemoryOnly && (aCaller == READER);
+#endif
 
   nsresult rv;
 
@@ -1649,7 +1678,12 @@ nsresult CacheFile::GetChunkLocked(uint32_t aIndex, ECallerType aCaller,
       return rv;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_cf3_chunk_ready_or_writer(
+            chunk->IsReady() ? 1u : 0u, aCaller == WRITER ? 1u : 0u) != 0) {
+#else
     if (chunk->IsReady() || aCaller == WRITER) {
+#endif
       chunk.swap(*_retval);
     } else {
       QueueChunkListener(aIndex, aCallback);
@@ -1716,8 +1750,13 @@ nsresult CacheFile::GetChunkLocked(uint32_t aIndex, ECallerType aCaller,
       chunk->SetEncrypted();
     }
     rv = chunk->Read(mHandle,
+#ifdef MOZ_FIREBLOOD_GECKO
+                     static_cast<uint32_t>(fb_net_cf3_chunk_read_len_min(
+                         mDataSize - off, static_cast<int64_t>(kChunkSize))),
+#else
                      std::min(static_cast<uint32_t>(mDataSize - off),
                               static_cast<uint32_t>(kChunkSize)),
+#endif
                      mMetadata->GetHash(aIndex), this);
     if (NS_WARN_IF(NS_FAILED(rv))) {
       RemoveChunkInternal(chunk, false);
@@ -1833,12 +1872,21 @@ void CacheFile::PreloadChunks(uint32_t aIndex) {
   for (uint32_t i = aIndex; i < limit; ++i) {
     int64_t off = i * static_cast<int64_t>(kChunkSize);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_cf3_chunk_past_eof(off, mDataSize) != 0) {
+#else
     if (off >= mDataSize) {
+#endif
       // This chunk is beyond EOF.
       return;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_cf3_chunk_is_loaded(mChunks.GetWeak(i) ? 1u : 0u,
+                                   mCachedChunks.GetWeak(i) ? 1u : 0u) != 0) {
+#else
     if (mChunks.GetWeak(i) || mCachedChunks.GetWeak(i)) {
+#endif
       // This chunk is already in memory or is being read right now.
       continue;
     }

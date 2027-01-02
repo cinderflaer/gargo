@@ -1660,14 +1660,39 @@ nsresult HttpBaseChannel::DoApplyContentConversionsInternal(
     nsAutoCString contentEncoding;
     nsresult rv =
         mResponseHead->GetHeader(nsHttp::Content_Encoding, contentEncoding);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_hbc2_conv_dcb_dcz_invalid(
+            NS_SUCCEEDED(rv) ? 1u : 0u,
+            contentEncoding.LowerCaseEqualsLiteral("dcb") ? 1u : 0u,
+            contentEncoding.LowerCaseEqualsLiteral("dcz") ? 1u : 0u) != 0) {
+#else
     if (NS_SUCCEEDED(rv) && (contentEncoding.LowerCaseEqualsLiteral("dcb") ||
                              contentEncoding.LowerCaseEqualsLiteral("dcz"))) {
+#endif
       MOZ_DIAGNOSTIC_ASSERT(
           false, "dcb/dcz Content-Encoding reached the content process");
       return NS_ERROR_INVALID_CONTENT_ENCODING;
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t convSkip = fb_net_hbc2_conv_skip_state(
+      LoadApplyConversion() ? 1u : 0u, LoadHasAppliedConversion() ? 1u : 0u,
+      LoadDeliveringAltData() ? 1u : 0u);
+  if (convSkip == 1u) {
+    LOG(("not applying conversion per ApplyConversion\n"));
+    return NS_OK;
+  }
+  if (convSkip == 2u) {
+    LOG(("not applying conversion because HasAppliedConversion is true\n"));
+    return NS_OK;
+  }
+  if (convSkip == 3u) {
+    MOZ_ASSERT(!mAvailableCachedAltDataType.IsEmpty());
+    LOG(("not applying conversion because delivering alt-data\n"));
+    return NS_OK;
+  }
+#else
   if (!LoadApplyConversion()) {
     LOG(("not applying conversion per ApplyConversion\n"));
     return NS_OK;
@@ -1683,11 +1708,19 @@ nsresult HttpBaseChannel::DoApplyContentConversionsInternal(
     LOG(("not applying conversion because delivering alt-data\n"));
     return NS_OK;
   }
+#endif
 
   nsAutoCString contentEncoding;
   nsresult rv =
       mResponseHead->GetHeader(nsHttp::Content_Encoding, contentEncoding);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc2_enc_skip_empty(
+          NS_FAILED(rv) ? 1u : 0u, contentEncoding.IsEmpty() ? 1u : 0u) != 0) {
+    return NS_OK;
+  }
+#else
   if (NS_FAILED(rv) || contentEncoding.IsEmpty()) return NS_OK;
+#endif
 
   nsCOMPtr<nsIStreamListener> nextListener =
       new InterceptFailedOnStop(aNextListener, this);
@@ -1701,7 +1734,11 @@ nsresult HttpBaseChannel::DoApplyContentConversionsInternal(
   char* cePtr = contentEncoding.BeginWriting();
   uint32_t count = 0;
   while (char* val = nsCRT::strtok(cePtr, HTTP_LWS ",", &cePtr)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_hbc2_conv_too_many(++count, 16u) != 0) {
+#else
     if (++count > 16) {
+#endif
       // For compatibility with old code, we will just carry on without
       // removing the encodings
       LOG(("Too many Content-Encodings. Ignoring remainder.\n"));
@@ -1722,6 +1759,18 @@ nsresult HttpBaseChannel::DoApplyContentConversionsInternal(
 
       LOG(("Adding converter for content-encoding '%s'", val));
       if (Telemetry::CanRecordPrereleaseData()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        int mode = static_cast<int>(fb_net_hbc2_enc_telemetry_mode(
+            (from.EqualsLiteral("gzip") || from.EqualsLiteral("x-gzip")) ? 1u
+                                                                         : 0u,
+            (from.EqualsLiteral("deflate") || from.EqualsLiteral("x-deflate"))
+                ? 1u
+                : 0u,
+            from.EqualsLiteral("br") ? 1u : 0u,
+            from.EqualsLiteral("zstd") ? 1u : 0u,
+            from.EqualsLiteral("dcb") ? 1u : 0u,
+            from.EqualsLiteral("dcz") ? 1u : 0u));
+#else
         int mode = 0;
         if (from.EqualsLiteral("gzip") || from.EqualsLiteral("x-gzip")) {
           mode = 1;
@@ -1737,6 +1786,7 @@ nsresult HttpBaseChannel::DoApplyContentConversionsInternal(
         } else if (from.EqualsLiteral("dcz")) {
           mode = 6;
         }
+#endif
         glean::http::content_encoding.AccumulateSingleSample(mode);
       }
 #ifdef MOZ_DIAGNOSTIC_ASSERT_ENABLED
@@ -1778,7 +1828,11 @@ nsresult HttpBaseChannel::DoApplyContentConversionsInternal(
 
 NS_IMETHODIMP
 HttpBaseChannel::GetContentEncodings(nsIUTF8StringEnumerator** aEncodings) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc2_enc_has_response(mResponseHead ? 1u : 0u) == 0) {
+#else
   if (!mResponseHead) {
+#endif
     *aEncodings = nullptr;
     return NS_OK;
   }
@@ -1920,7 +1974,13 @@ nsresult HttpBaseChannel::nsContentEncodings::PrepareForNext(void) {
          !nsCRT::IsAsciiSpace(*mCurStart)) {
     --mCurStart;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc2_enc_is_delim(
+          static_cast<uint32_t>(static_cast<unsigned char>(*mCurStart)),
+          nsCRT::IsAsciiSpace(*mCurStart) ? 1u : 0u) != 0) {
+#else
   if (*mCurStart == ',' || nsCRT::IsAsciiSpace(*mCurStart)) {
+#endif
     ++mCurStart;  // we stopped because of a weird char, so move up one
   }
 
@@ -1954,7 +2014,11 @@ HttpBaseChannel::SetChannelId(uint64_t aChannelId) {
 }
 
 NS_IMETHODIMP HttpBaseChannel::GetTopLevelContentWindowId(uint64_t* aWindowId) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc2_win_id_cached(mContentWindowId) == 0) {
+#else
   if (!mContentWindowId) {
+#endif
     nsCOMPtr<nsILoadContext> loadContext;
     GetCallback(loadContext);
     if (loadContext) {
@@ -2011,11 +2075,16 @@ HttpBaseChannel::IsThirdPartySocialTrackingResource(
 
 NS_IMETHODIMP
 HttpBaseChannel::GetClassificationFlags(uint32_t* aFlags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aFlags = fb_net_hbc2_class_flags_select(mThirdPartyClassificationFlags,
+                                           mFirstPartyClassificationFlags);
+#else
   if (mThirdPartyClassificationFlags) {
     *aFlags = mThirdPartyClassificationFlags;
   } else {
     *aFlags = mFirstPartyClassificationFlags;
   }
+#endif
   return NS_OK;
 }
 
@@ -2114,7 +2183,11 @@ nsresult HttpBaseChannel::SetReferrerInfoInternal(
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc2_referrer_has_info(mReferrerInfo ? 1u : 0u) == 0) {
+#else
   if (!mReferrerInfo) {
+#endif
     return NS_OK;
   }
 

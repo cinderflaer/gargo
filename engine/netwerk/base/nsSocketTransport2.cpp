@@ -1898,9 +1898,18 @@ bool nsSocketTransport::RecoverFromError() {
   if (mNetAddrIsSet && mNetAddr.raw.family == AF_LOCAL) return false;
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_st3_recover_ip_hint(
+          mConnectionFlags, nsSocketTransport::USE_IP_HINT_ADDRESS,
+          mCondition == NS_ERROR_UNKNOWN_HOST ? 1u : 0u,
+          (mState == MSG_DNS_LOOKUP_COMPLETE || mState == MSG_ENSURE_CONNECT)
+              ? 1u
+              : 0u) != 0) {
+#else
   if ((mConnectionFlags & nsSocketTransport::USE_IP_HINT_ADDRESS) &&
       mCondition == NS_ERROR_UNKNOWN_HOST &&
       (mState == MSG_DNS_LOOKUP_COMPLETE || mState == MSG_ENSURE_CONNECT)) {
+#endif
     SOCKET_LOG(("  try again without USE_IP_HINT_ADDRESS"));
     mConnectionFlags &= ~nsSocketTransport::USE_IP_HINT_ADDRESS;
     mState = STATE_CLOSED;
@@ -1908,7 +1917,12 @@ bool nsSocketTransport::RecoverFromError() {
   }
 
   // can only recover from errors in these states
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_st3_recover_state_ok(mState == STATE_RESOLVING ? 1u : 0u,
+                                  mState == STATE_CONNECTING ? 1u : 0u) == 0) {
+#else
   if (mState != STATE_RESOLVING && mState != STATE_CONNECTING) {
+#endif
     SOCKET_LOG(("  not in a recoverable state"));
     return false;
   }
@@ -1926,8 +1940,14 @@ bool nsSocketTransport::RecoverFromError() {
   // time we will use a different address if available.
   // NS_BASE_STREAM_CLOSED is not an actual connection failure, so don't report
   // to DNS.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_st3_recover_report_dns(
+          mState == STATE_CONNECTING ? 1u : 0u, mDNSRecord ? 1u : 0u,
+          mCondition != NS_BASE_STREAM_CLOSED ? 1u : 0u) != 0) {
+#else
   if (mState == STATE_CONNECTING && mDNSRecord &&
       mCondition != NS_BASE_STREAM_CLOSED) {
+#endif
     mDNSRecord->ReportUnusable(SocketPort());
   }
 
@@ -1957,9 +1977,17 @@ bool nsSocketTransport::RecoverFromError() {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_st3_recover_retry_family(
+          (mConnectionFlags & RETRY_WITH_DIFFERENT_IP_FAMILY) ? 1u : 0u,
+          mCondition == NS_ERROR_UNKNOWN_HOST ? 1u : 0u,
+          mState == STATE_RESOLVING ? 1u : 0u,
+          mProxyTransparentResolvesHost ? 1u : 0u) != 0) {
+#else
   if (mConnectionFlags & RETRY_WITH_DIFFERENT_IP_FAMILY &&
       mCondition == NS_ERROR_UNKNOWN_HOST && mState == STATE_RESOLVING &&
       !mProxyTransparentResolvesHost) {
+#endif
     SOCKET_LOG(("  trying lookup again with opposite ip family\n"));
     mConnectionFlags ^= (DISABLE_IPV6 | DISABLE_IPV4);
     mConnectionFlags &= ~RETRY_WITH_DIFFERENT_IP_FAMILY;
@@ -1992,10 +2020,22 @@ bool nsSocketTransport::RecoverFromError() {
       mDNSRecord->IsTRR(&trrEnabled);
       // Bug 1648147 - If the server responded with `0.0.0.0` or `::` then we
       // should intentionally not fallback to regular DNS.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_st3_trr_zero_addr_block(
+              trrEnabled ? 1u : 0u,
+              StaticPrefs::network_trr_fallback_on_zero_response() ? 1u : 0u,
+              ((mNetAddr.raw.family == AF_INET && mNetAddr.inet.ip == 0) ||
+               (mNetAddr.raw.family == AF_INET6 &&
+                mNetAddr.inet6.ip.u64[0] == 0 &&
+                mNetAddr.inet6.ip.u64[1] == 0))
+                  ? 1u
+                  : 0u) != 0) {
+#else
       if (trrEnabled && !StaticPrefs::network_trr_fallback_on_zero_response() &&
           ((mNetAddr.raw.family == AF_INET && mNetAddr.inet.ip == 0) ||
            (mNetAddr.raw.family == AF_INET6 && mNetAddr.inet6.ip.u64[0] == 0 &&
             mNetAddr.inet6.ip.u64[1] == 0))) {
+#endif
         SOCKET_LOG(("  TRR returned 0.0.0.0 and there are no other IPs"));
         mRetryDnsIfPossible = false;
       }
@@ -2066,6 +2106,19 @@ void nsSocketTransport::OnMsgInputClosed(nsresult reason) {
   MOZ_ASSERT(OnSocketThread(), "not on socket thread");
 
   mInputClosed = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t inCloseAct = fb_net_st3_msg_closed_action(
+      NS_FAILED(reason) ? 1u : 0u, reason == NS_BASE_STREAM_CLOSED ? 1u : 0u,
+      mOutputClosed ? 1u : 0u);
+  if (inCloseAct == 1u) {
+    mCondition = reason;
+  } else if (inCloseAct == 2u) {
+    mCondition = NS_BASE_STREAM_CLOSED;
+  } else {
+    if (mState == STATE_TRANSFERRING) mPollFlags &= ~PR_POLL_READ;
+    mInput->OnSocketReady(reason);
+  }
+#else
   // check if event should affect entire transport
   if (NS_FAILED(reason) && (reason != NS_BASE_STREAM_CLOSED)) {
     mCondition = reason;  // XXX except if NS_FAILED(mCondition), right??
@@ -2076,6 +2129,7 @@ void nsSocketTransport::OnMsgInputClosed(nsresult reason) {
     if (mState == STATE_TRANSFERRING) mPollFlags &= ~PR_POLL_READ;
     mInput->OnSocketReady(reason);
   }
+#endif
 }
 
 // called on the socket thread only
@@ -2189,9 +2243,18 @@ void nsSocketTransport::ReleaseFD_Locked(PRFileDesc* fd) {
   NS_ASSERTION(mFD == fd, "wrong fd");
 
   if (--mFDref == 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_st3_release_fd_should_leak(
+            gIOService->IsNetTearingDown() ? 1u : 0u,
+            static_cast<uint32_t>(PR_IntervalNow() -
+                                  gIOService->NetTearingDownStarted()),
+            static_cast<uint32_t>(
+                gSocketTransportService->MaxTimeForPrClosePref())) != 0) {
+#else
     if (gIOService->IsNetTearingDown() &&
         ((PR_IntervalNow() - gIOService->NetTearingDownStarted()) >
          gSocketTransportService->MaxTimeForPrClosePref())) {
+#endif
       // If shutdown last to long, let the socket leak and do not close it.
       SOCKET_LOG(("Intentional leak"));
     } else {
@@ -2305,8 +2368,15 @@ void nsSocketTransport::OnSocketEvent(uint32_t type, nsresult status,
         // For SOCKS proxies (mProxyTransparent == true), the socket
         // transport resolves the real host here, so there's no fixup
         // (see bug 226943).
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_net_st3_dns_unknown_proxy_fixup(
+                status == NS_ERROR_UNKNOWN_HOST ? 1u : 0u,
+                mProxyTransparent ? 1u : 0u,
+                mProxyHost.IsEmpty() ? 1u : 0u) != 0) {
+#else
         if ((status == NS_ERROR_UNKNOWN_HOST) && !mProxyTransparent &&
             !mProxyHost.IsEmpty()) {
+#endif
           mCondition = NS_ERROR_UNKNOWN_PROXY_HOST;
         } else {
           mCondition = status;
@@ -2358,7 +2428,11 @@ void nsSocketTransport::OnSocketEvent(uint32_t type, nsresult status,
     if (!mAttached) {  // need to process this error ourselves...
       OnSocketDetached(nullptr);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_net_st3_event_clear_except(mPollFlags, PR_POLL_EXCEPT) != 0) {
+#else
   } else if (mPollFlags == PR_POLL_EXCEPT) {
+#endif
     mPollFlags = 0;  // make idle
   }
 }
@@ -2377,7 +2451,11 @@ void nsSocketTransport::OnSocketReady(PRFileDesc* fd, int16_t outFlags) {
   SOCKET_LOG1(("nsSocketTransport::OnSocketReady [this=%p outFlags=%hd]\n",
                this, outFlags));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_st3_ready_is_timeout(static_cast<int32_t>(outFlags)) != 0) {
+#else
   if (outFlags == -1) {
+#endif
     SOCKET_LOG(("socket timeout expired\n"));
     mCondition = NS_ERROR_NET_TIMEOUT;
 #if defined(MOZ_WIDGET_ANDROID)
