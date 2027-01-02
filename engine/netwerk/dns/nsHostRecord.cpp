@@ -10,6 +10,9 @@
 #include "TRRService.h"
 #include "mozilla/ProfilerMarkers.h"
 #include "mozilla/StaticPrefs_network.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/glean/NetwerkDnsMetrics.h"
 #include "prio.h"
 
@@ -167,10 +170,14 @@ nsHostRecord::ExpirationStatus nsHostRecord::CheckExpiration(
 void nsHostRecord::SetExpiration(const mozilla::TimeStamp& now,
                                  unsigned int valid, unsigned int grace) {
   mValidStart = now;
+#ifdef MOZ_FIREBLOOD_GECKO
+  grace = fb_net_dns_clamp_grace(valid, grace);
+#else
   if ((valid + grace) < 60) {
     grace = 60 - valid;
     LOG(("SetExpiration: artificially bumped grace to %d\n", grace));
   }
+#endif
   mGraceStart = now + TimeDuration::FromSeconds(valid);
   mValidEnd = now + TimeDuration::FromSeconds(valid + grace);
   mTtl = valid;
@@ -297,6 +304,16 @@ bool AddrHostRecord::HasUsableResultInternal(
   // rate. When HE is enabled, reuse the negative result instead; a background
   // refresh still runs, so a host that gains the missing family is picked up on
   // a later lookup.
+#ifdef MOZ_FIREBLOOD_GECKO
+  MutexAutoLock lock(addr_info_lock);
+  return fb_net_dns_addr_usable_check(
+             negative ? 1u : 0u, IsHighPriority(queryFlags) ? 1u : 0u,
+             StaticPrefs::network_http_happy_eyeballs_enabled() ? 1u : 0u,
+             (queryFlags & nsIDNSService::RESOLVE_REFRESH_NEGATIVE_CACHE) ? 1u
+                                                                          : 0u,
+             (CheckExpiration(now) == EXP_EXPIRED) ? 1u : 0u,
+             (addr_info || addr) ? 1u : 0u) == 1;
+#else
   if (negative && IsHighPriority(queryFlags) &&
       !StaticPrefs::network_http_happy_eyeballs_enabled()) {
     return false;
@@ -319,6 +336,7 @@ bool AddrHostRecord::HasUsableResultInternal(
 
   MutexAutoLock lock(addr_info_lock);
   return addr_info || addr;
+#endif
 }
 
 // Returns true if the entry can be removed, or false if it should be left.
@@ -326,6 +344,17 @@ bool AddrHostRecord::HasUsableResultInternal(
 bool AddrHostRecord::RemoveOrRefresh(bool aTrrToo) {
   // no need to flush TRRed names, they're not resolved "locally"
   MutexAutoLock lock(addr_info_lock);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t dec = fb_net_dns_addr_remove_decision(
+      addr_info ? 1u : 0u, aTrrToo ? 1u : 0u,
+      (addr_info && addr_info->IsTRR()) ? 1u : 0u, LoadNative() ? 1u : 0u,
+      onQueue() ? 1u : 0u);
+  if (dec == 1) {
+    StoreResolveAgain(true);
+    return false;
+  }
+  return dec == 2;
+#else
   if (addr_info && !aTrrToo && addr_info->IsTRR()) {
     return false;
   }
@@ -342,6 +371,7 @@ bool AddrHostRecord::RemoveOrRefresh(bool aTrrToo) {
   }
   // Already resolved; not in a pending state; remove from cache
   return true;
+#endif
 }
 
 void AddrHostRecord::NotifyRetryingTrr() {
@@ -545,6 +575,15 @@ TypeHostRecord::~TypeHostRecord() { mCallbacks.clear(); }
 
 bool TypeHostRecord::HasUsableResultInternal(
     const mozilla::TimeStamp& now, nsIDNSService::DNSFlags queryFlags) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MutexAutoLock lock(mResultsLock);
+  return fb_net_dns_type_usable_check(
+             negative ? 1u : 0u,
+             (queryFlags & nsIDNSService::RESOLVE_REFRESH_NEGATIVE_CACHE) ? 1u
+                                                                          : 0u,
+             (CheckExpiration(now) == EXP_EXPIRED) ? 1u : 0u,
+             !mResults.is<Nothing>() ? 1u : 0u) == 1;
+#else
   // The caller explicitly refuses a cached negative so a transient negative
   // can't stick (see AddrHostRecord::HasUsableResultInternal).
   if (negative &&
@@ -562,6 +601,7 @@ bool TypeHostRecord::HasUsableResultInternal(
 
   MutexAutoLock lock(mResultsLock);
   return !mResults.is<Nothing>();
+#endif
 }
 
 bool TypeHostRecord::RefreshForNegativeResponse() const { return false; }

@@ -5,6 +5,9 @@
 #include "HTTPSSVC.h"
 
 #include "mozilla/StaticPrefs_network.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/glean/NetwerkProtocolHttpMetrics.h"
 #include "mozilla/net/DNS.h"
 #include "nsHttp.h"
@@ -295,12 +298,23 @@ NS_IMETHODIMP SVCBRecord::GetHasIPHintAddress(bool* aHasIPHintAddress) {
 
 static bool CheckRecordIsUsableWithCname(const SVCB& aRecord,
                                          const nsACString& aCname) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_dns_svcb_cname_usable(
+             StaticPrefs::network_dns_https_rr_check_record_with_cname() ? 1u
+                                                                         : 0u,
+             reinterpret_cast<const uint8_t*>(aCname.BeginReading()),
+             static_cast<uint64_t>(aCname.Length()),
+             reinterpret_cast<const uint8_t*>(
+                 aRecord.mSvcDomainName.BeginReading()),
+             static_cast<uint64_t>(aRecord.mSvcDomainName.Length())) == 1;
+#else
   if (StaticPrefs::network_dns_https_rr_check_record_with_cname() &&
       !aCname.IsEmpty() && !aRecord.mSvcDomainName.Equals(aCname)) {
     return false;
   }
 
   return true;
+#endif
 }
 
 static bool CheckRecordIsUsable(const SVCB& aRecord, nsIDNSService* aDNSService,
@@ -318,10 +332,17 @@ static bool CheckRecordIsUsable(const SVCB& aRecord, nsIDNSService* aDNSService,
   }
 
   Maybe<uint16_t> port = aRecord.GetPort();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_dns_svcb_port_usable(port.isSome() ? 1u : 0u,
+                                  port.isSome() ? *port : 0u) == 0) {
+    return false;
+  }
+#else
   if (port && *port == 0) {
     // Found an unsafe port, skip this record.
     return false;
   }
+#endif
 
   return true;
 }
@@ -330,6 +351,22 @@ static bool CheckAlpnIsUsable(SupportedAlpnRank aAlpnType, bool aNoHttp2,
                               bool aNoHttp3, bool aCheckHttp3ExcludedList,
                               const nsACString& aTargetName,
                               uint32_t& aExcludedCount) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isH3 = IsHttp3(aAlpnType);
+  const int32_t rc = fb_net_dns_svcb_alpn_usable(
+      (aAlpnType == SupportedAlpnRank::NOT_SUPPORTED) ? 1u : 0u,
+      (aAlpnType == SupportedAlpnRank::HTTP_2) ? 1u : 0u, isH3 ? 1u : 0u,
+      aNoHttp2 ? 1u : 0u, aNoHttp3 ? 1u : 0u,
+      (isH3 && aCheckHttp3ExcludedList &&
+       gHttpHandler->IsHttp3Excluded(aTargetName))
+          ? 1u
+          : 0u);
+  if (rc == -1) {
+    aExcludedCount++;
+    return false;
+  }
+  return rc == 1;
+#else
   // Skip if this alpn is not supported.
   if (aAlpnType == SupportedAlpnRank::NOT_SUPPORTED) {
     return false;
@@ -352,6 +389,7 @@ static bool CheckAlpnIsUsable(SupportedAlpnRank aAlpnType, bool aNoHttp2,
   }
 
   return true;
+#endif
 }
 
 static nsTArray<SVCBWrapper> FlattenRecords(const nsACString& aHost,

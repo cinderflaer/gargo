@@ -15979,6 +15979,82 @@ int32_t fb_http_ehp_matches_policy_mode(
     uint8_t policy_eq,
     uint8_t mode_eq);
 
+/* Wave 62: RFC 9842 Dictionary, RFC 9460 HTTPSVC, nsHostRecord & ConnectionInfo (Pure Blood) */
+uint64_t fb_cache_dict_escaped_len(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_cache_dict_escape_meta(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
+int32_t fb_cache_dict_can_match(
+    uint8_t has_hash,
+    uint8_t not_cached,
+    uint32_t expiration,
+    uint32_t now,
+    uint32_t pat_len,
+    uint32_t longest);
+
+int32_t fb_cache_dict_is_reading(
+    uint32_t users,
+    uint8_t waiting_nonempty);
+
+int32_t fb_cache_dict_meta_version_ok(
+    uint32_t version,
+    uint32_t expected);
+
+int32_t fb_net_dns_svcb_cname_usable(
+    uint8_t check_enabled,
+    const uint8_t *cname_ptr,
+    uint64_t cname_len,
+    const uint8_t *svc_ptr,
+    uint64_t svc_len);
+
+int32_t fb_net_dns_svcb_port_usable(
+    uint8_t has_port,
+    uint16_t port);
+
+int32_t fb_net_dns_svcb_alpn_usable(
+    uint8_t is_not_supported,
+    uint8_t is_h2,
+    uint8_t is_h3,
+    uint8_t no_h2,
+    uint8_t no_h3,
+    uint8_t h3_excluded);
+
+int32_t fb_net_dns_addr_usable_check(
+    uint8_t negative,
+    uint8_t high_prio,
+    uint8_t he_enabled,
+    uint8_t refresh_neg,
+    uint8_t expired,
+    uint8_t has_addr);
+
+int32_t fb_net_dns_type_usable_check(
+    uint8_t negative,
+    uint8_t refresh_neg,
+    uint8_t expired,
+    uint8_t has_results);
+
+int32_t fb_net_dns_addr_remove_decision(
+    uint8_t has_info,
+    uint8_t trr_too,
+    uint8_t is_trr,
+    uint8_t load_native,
+    uint8_t on_queue);
+
+uint32_t fb_net_dns_clamp_grace(
+    uint32_t valid,
+    uint32_t grace);
+
+int32_t fb_http_ci_using_proxy(
+    uint8_t has_proxy,
+    uint8_t is_direct);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

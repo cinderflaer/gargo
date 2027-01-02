@@ -16,6 +16,9 @@
 #include "mozilla/net/NeckoChannelParams.h"
 #include "nsComponentManagerUtils.h"
 #include "nsHttpConnectionInfo.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsHttpHandler.h"
 #include "nsICryptoHash.h"
 #include "nsIDNSByTypeRecord.h"
@@ -602,8 +605,14 @@ void nsHttpConnectionInfo::SetTlsFlags(uint32_t aTlsFlags) {
 }
 
 bool nsHttpConnectionInfo::UsingProxy() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_ci_using_proxy(
+             mProxyInfo ? 1u : 0u,
+             (mProxyInfo && mProxyInfo->IsDirect()) ? 1u : 0u) == 1;
+#else
   if (!mProxyInfo) return false;
   return !mProxyInfo->IsDirect();
+#endif
 }
 
 bool nsHttpConnectionInfo::HostIsLocalIPLiteral() const {

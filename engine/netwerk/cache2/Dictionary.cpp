@@ -11,6 +11,9 @@
 #include "ReferrerInfo.h"
 #include "SerializedLoadContext.h"
 #include "mozilla/ClearOnShutdown.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/Components.h"
 #include "mozilla/FlowMarkers.h"
 #include "mozilla/Logging.h"
@@ -172,6 +175,11 @@ bool DictionaryCacheEntry::Match(const nsACString& aFilePath,
                                  ExtContentPolicyType aType, uint32_t aNow,
                                  uint32_t& aLongest) {
   MOZ_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_cache_dict_can_match(
+          !mHash.IsEmpty() ? 1u : 0u, mNotCached ? 1u : 0u, mExpiration, aNow,
+          static_cast<uint32_t>(mPattern.Length()), aLongest) == 1) {
+#else
   if (mHash.IsEmpty()) {
     // We don't have the file yet
     return false;
@@ -184,6 +192,7 @@ bool DictionaryCacheEntry::Match(const nsACString& aFilePath,
   // Not worth checking if we wouldn't use it
   if ((mExpiration == 0 || aNow < mExpiration) &&
       mPattern.Length() > aLongest) {
+#endif
     // RFC 9842 2.2.2: "If DEST is not an empty list and if REQUEST_DEST is
     // not in the DEST list of destinations, return FALSE."  The empty
     // destination "" is a valid RequestDestination and only matches requests
@@ -261,7 +270,12 @@ void DictionaryCacheEntry::SetHash(const nsACString& aHash) {
 
 bool DictionaryCacheEntry::IsReading() const {
   MOZ_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_cache_dict_is_reading(static_cast<uint32_t>(mUsers),
+                                  !mWaitingPrefetch.empty() ? 1u : 0u) == 1;
+#else
   return mUsers > 0 && !mWaitingPrefetch.empty();
+#endif
 }
 
 void DictionaryCacheEntry::CallbackOnCacheRead(
@@ -506,6 +520,27 @@ static const uint32_t METADATA_VERSION = 2;
 
 // Escape the string and append to aOutput
 static void EscapeMetadataString(const nsACString& aInput, nsCString& aOutput) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint64_t srcLen = static_cast<uint64_t>(aInput.Length());
+  const uint64_t need = fb_cache_dict_escaped_len(
+      reinterpret_cast<const uint8_t*>(aInput.BeginReading()), srcLen);
+  if (need > 0) {
+    const size_t baseLen = aOutput.Length();
+    aOutput.SetLength(baseLen + static_cast<size_t>(need));
+    uint64_t written = 0;
+    if (fb_cache_dict_escape_meta(
+            reinterpret_cast<const uint8_t*>(aInput.BeginReading()), srcLen,
+            reinterpret_cast<uint8_t*>(aOutput.BeginWriting()) + baseLen, need,
+            &written) == 0 &&
+        written <= need) {
+      if (written < need) {
+        aOutput.Truncate(baseLen + static_cast<size_t>(written));
+      }
+      return;
+    }
+    aOutput.Truncate(baseLen);
+  }
+#endif
   // First calculate how much we'll need to append.  Means we'll walk the source
   // twice, but avoids any potential multiple reallocations
   size_t len = 1;  // for initial |
@@ -596,9 +631,15 @@ bool DictionaryCacheEntry::ParseMetadata(const char* aSrc) {
   aSrc = GetEncodedString(aSrc, mHash);
   const char* tmp = mHash.get();
   uint32_t version = atoi(tmp);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_cache_dict_meta_version_ok(version, METADATA_VERSION) == 0) {
+    return false;
+  }
+#else
   if (version != METADATA_VERSION) {
     return false;
   }
+#endif
   aSrc = GetEncodedString(aSrc, mHash);
   aSrc = GetEncodedString(aSrc, mPattern);
   aSrc = GetEncodedString(aSrc, mId);
