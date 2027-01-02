@@ -2790,7 +2790,11 @@ void XMLHttpRequestMainThread::ChangeStateToDoneInternal() {
   // This is used by the password manager as a hint to observe DOM mutations.
   // Call this prior to changing state to DONE to ensure we set up the
   // observer before mutations occur.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xhr3_is_err_ok(static_cast<uint32_t>(mErrorLoad), static_cast<uint32_t>(ErrorType::eOK)) != 0u) {
+#else
   if (mErrorLoad == ErrorType::eOK) {
+#endif
     if (const RefPtr<Document> doc = GetDocumentIfCurrent()) {
       doc->NotifyFetchOrXHRSuccess();
     }
@@ -2807,13 +2811,21 @@ void XMLHttpRequestMainThread::ChangeStateToDoneInternal() {
 
   // Per spec, fire download's load/error and loadend events after
   // readystatechange=4/done (and of course all upload events).
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xhr3_not_err_ok_1(static_cast<uint32_t>(mErrorLoad), static_cast<uint32_t>(ErrorType::eOK)) != 0u) {
+#else
   if (mErrorLoad != ErrorType::eOK) {
+#endif
     DispatchProgressEvent(this, Events::error, 0, -1);
   } else {
     DispatchProgressEvent(this, Events::load, mLoadTransferred, mLoadTotal);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xhr3_not_err_ok_2(static_cast<uint32_t>(mErrorLoad), static_cast<uint32_t>(ErrorType::eOK)) != 0u) {
+#else
   if (mErrorLoad != ErrorType::eOK) {
+#endif
     // By nulling out channel here we make it so that Send() can test
     // for that and throw. Also calling the various status
     // methods/members will not throw.
@@ -3295,7 +3307,11 @@ bool XMLHttpRequestMainThread::CanSend(ErrorResult& aRv) {
   }
 
   // Step 1
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xhr3_not_opened_1(static_cast<uint32_t>(mState), static_cast<uint32_t>(XMLHttpRequest_Binding::OPENED)) != 0u) {
+#else
   if (mState != XMLHttpRequest_Binding::OPENED) {
+#endif
     aRv.ThrowInvalidStateError("XMLHttpRequest state must be OPENED.");
     return false;
   }
@@ -3363,7 +3379,11 @@ void XMLHttpRequestMainThread::SendInternal(const BodyExtractorBase* aBody,
   // requests, only to browsing contexts.
   // Exception: when responseType is "document", XHR needs the content type
   // to parse the response as HTML/XML, so allow sniffing as a fallback.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xhr3_not_rt_doc(static_cast<uint32_t>(mResponseType), static_cast<uint32_t>(XMLHttpRequestResponseType::Document)) != 0u) {
+#else
   if (mResponseType != XMLHttpRequestResponseType::Document) {
+#endif
     nsCOMPtr<nsILoadInfo> loadInfo = mChannel->LoadInfo();
     loadInfo->SetSkipContentSniffing(true);
   }
@@ -3582,7 +3602,11 @@ void XMLHttpRequestMainThread::SetRequestHeader(const nsACString& aName,
   NOT_CALLABLE_IN_SYNC_SEND_RV
 
   // Step 1
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xhr3_not_opened_2(static_cast<uint32_t>(mState), static_cast<uint32_t>(XMLHttpRequest_Binding::OPENED)) != 0u) {
+#else
   if (mState != XMLHttpRequest_Binding::OPENED) {
+#endif
     aRv.ThrowInvalidStateError("XMLHttpRequest state must be OPENED.");
     return;
   }
@@ -3668,7 +3692,11 @@ void XMLHttpRequestMainThread::StartTimeoutTimer() {
   MOZ_ASSERT(
       mRequestSentTime,
       "StartTimeoutTimer mustn't be called before the request was sent!");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xhr3_is_done_1(static_cast<uint32_t>(mState), static_cast<uint32_t>(XMLHttpRequest_Binding::DONE)) != 0u) {
+#else
   if (mState == XMLHttpRequest_Binding::DONE) {
+#endif
     // do nothing!
     return;
   }
@@ -3722,7 +3750,11 @@ void XMLHttpRequestMainThread::SetMozBackgroundRequestExternal(
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xhr3_not_unsent_1(static_cast<uint32_t>(mState), static_cast<uint32_t>(XMLHttpRequest_Binding::UNSENT)) != 0u) {
+#else
   if (mState != XMLHttpRequest_Binding::UNSENT) {
+#endif
     // Can't change this while we're in the middle of something.
     aRv.ThrowInvalidStateError("XMLHttpRequest must not be sending.");
     return;
@@ -4005,7 +4037,11 @@ bool XMLHttpRequestMainThread::MozSystem() const { return IsSystemXHR(); }
 
 void XMLHttpRequestMainThread::HandleTimeoutCallback() {
   DEBUG_WORKERREFS;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xhr3_is_done_2(static_cast<uint32_t>(mState), static_cast<uint32_t>(XMLHttpRequest_Binding::DONE)) != 0u) {
+#else
   if (mState == XMLHttpRequest_Binding::DONE) {
+#endif
     MOZ_ASSERT_UNREACHABLE(
         "XMLHttpRequestMainThread::HandleTimeoutCallback "
         "with completed request");
@@ -4072,7 +4108,11 @@ void XMLHttpRequestMainThread::HandleProgressTimerCallback() {
     // called and changed the state to UNSENT, but this timer callback was
     // already queued. Per spec, readystatechange doesn't fire when changing to
     // UNSENT, and progress events only fire during data transmission.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_xhr3_not_unsent_2(static_cast<uint32_t>(mState), static_cast<uint32_t>(XMLHttpRequest_Binding::UNSENT)) != 0u) {
+#else
     if (mState != XMLHttpRequest_Binding::UNSENT) {
+#endif
       FireReadystatechangeEvent();
       DispatchProgressEvent(this, Events::progress, mLoadTransferred,
                             mLoadTotal);
@@ -4082,7 +4122,11 @@ void XMLHttpRequestMainThread::HandleProgressTimerCallback() {
   mProgressSinceLastProgressEvent = false;
 
   // Don't restart the timer if we're in UNSENT state.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xhr3_not_unsent_3(static_cast<uint32_t>(mState), static_cast<uint32_t>(XMLHttpRequest_Binding::UNSENT)) != 0u) {
+#else
   if (mState != XMLHttpRequest_Binding::UNSENT) {
+#endif
     StartProgressEventTimer();
   }
 }

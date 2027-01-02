@@ -1659,7 +1659,11 @@ bool ContentParent::ShutDownProcess(ShutDownMethod aMethod) {
   // Shutting down by sending a shutdown message works differently than the
   // other methods. We first call Shutdown() in the child. After the child is
   // ready, it calls FinishShutdown() on us. Then we close the channel.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cp2_send_shutdown(static_cast<uint32_t>(aMethod), static_cast<uint32_t>(SEND_SHUTDOWN_MESSAGE)) != 0u) {
+#else
   if (aMethod == SEND_SHUTDOWN_MESSAGE) {
+#endif
     if (!mShutdownPending) {
       if (CanSend()) {
         // Stop sending input events with input priority when shutting down.
@@ -1711,7 +1715,11 @@ bool ContentParent::ShutDownProcess(ShutDownMethod aMethod) {
     qms->AbortOperationsForProcess(mChildID);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cp2_close_channel(static_cast<uint32_t>(aMethod), static_cast<uint32_t>(CLOSE_CHANNEL)) != 0u) {
+#else
   if (aMethod == CLOSE_CHANNEL) {
+#endif
     if (!mCalledClose) {
       MaybeLogBlockShutdownDiagnostics(
           this, "ShutDownProcess: Closing channel.", __FILE__, __LINE__);
@@ -4037,7 +4045,11 @@ ContentParent::Observe(nsISupports* aSubject, const char* aTopic,
     auto* cs = static_cast<CookieServiceParent*>(csParent);
     MOZ_ASSERT(mCookieInContentListCache.IsEmpty());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_cp2_cookies_batch_del(static_cast<uint32_t>(action), static_cast<uint32_t>(nsICookieNotification::COOKIES_BATCH_DELETED)) != 0u) {
+#else
     if (action == nsICookieNotification::COOKIES_BATCH_DELETED) {
+#endif
       nsCOMPtr<nsIArray> cookieList;
       DebugOnly<nsresult> rv =
           notification->GetBatchDeletedCookies(getter_AddRefs(cookieList));
@@ -4046,7 +4058,11 @@ ContentParent::Observe(nsISupports* aSubject, const char* aTopic,
       return NS_OK;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_cp2_cookies_all_clr(static_cast<uint32_t>(action), static_cast<uint32_t>(nsICookieNotification::ALL_COOKIES_CLEARED)) != 0u) {
+#else
     if (action == nsICookieNotification::ALL_COOKIES_CLEARED) {
+#endif
       cs->RemoveAll();
       return NS_OK;
     }
@@ -4071,7 +4087,11 @@ ContentParent::Observe(nsISupports* aSubject, const char* aTopic,
 
     Maybe<nsID> operationID = notification->OperationID();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_cp2_cookie_deleted(static_cast<uint32_t>(action), static_cast<uint32_t>(nsICookieNotification::COOKIE_DELETED)) != 0u) {
+#else
     if (action == nsICookieNotification::COOKIE_DELETED) {
+#endif
       cs->RemoveCookie(cookie, operationID);
     } else if (action == nsICookieNotification::COOKIE_ADDED ||
                action == nsICookieNotification::COOKIE_CHANGED) {
@@ -5543,7 +5563,11 @@ mozilla::ipc::IPCResult ContentParent::CommonCreateWindow(
 
     // If we didn't retarget our window open into a new window, we should return
     // now.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_cp2_not_open_newwin(static_cast<uint32_t>(aOpenLocation), static_cast<uint32_t>(nsIBrowserDOMWindow::OPEN_NEWWINDOW)) != 0u) {
+#else
     if (aOpenLocation != nsIBrowserDOMWindow::OPEN_NEWWINDOW) {
+#endif
       return IPC_OK();
     }
   }

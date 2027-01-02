@@ -339,7 +339,11 @@ void WebGLContext::FramebufferAttach(const GLenum target,
   if (!ValidateFramebufferTarget(target)) return;
 
   auto fb = mBoundDrawFramebuffer;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wglgl2_is_read_fb(static_cast<uint32_t>(target), static_cast<uint32_t>(LOCAL_GL_READ_FRAMEBUFFER)) != 0u) {
+#else
   if (target == LOCAL_GL_READ_FRAMEBUFFER) {
+#endif
     fb = mBoundReadFramebuffer;
   }
   if (!fb) return;
@@ -476,7 +480,11 @@ Maybe<double> WebGLContext::GetFramebufferAttachmentParameter(
       return Some(0);
 
     case LOCAL_GL_FRAMEBUFFER_ATTACHMENT_ALPHA_SIZE:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_wglgl2_is_back(static_cast<uint32_t>(attachment), static_cast<uint32_t>(LOCAL_GL_BACK)) != 0u) {
+#else
       if (attachment == LOCAL_GL_BACK) {
+#endif
         if (mOptions.alpha) {
           return Some(8);
         }
@@ -487,7 +495,11 @@ Maybe<double> WebGLContext::GetFramebufferAttachmentParameter(
       return Some(0);
 
     case LOCAL_GL_FRAMEBUFFER_ATTACHMENT_DEPTH_SIZE:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_wglgl2_is_depth(static_cast<uint32_t>(attachment), static_cast<uint32_t>(LOCAL_GL_DEPTH)) != 0u) {
+#else
       if (attachment == LOCAL_GL_DEPTH) {
+#endif
         if (mOptions.depth) {
           return Some(24);
         }
@@ -498,7 +510,11 @@ Maybe<double> WebGLContext::GetFramebufferAttachmentParameter(
       return Some(0);
 
     case LOCAL_GL_FRAMEBUFFER_ATTACHMENT_STENCIL_SIZE:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_wglgl2_is_stencil_1(static_cast<uint32_t>(attachment), static_cast<uint32_t>(LOCAL_GL_STENCIL)) != 0u) {
+#else
       if (attachment == LOCAL_GL_STENCIL) {
+#endif
         if (mOptions.stencil) {
           return Some(8);
         }
@@ -509,7 +525,11 @@ Maybe<double> WebGLContext::GetFramebufferAttachmentParameter(
       return Some(0);
 
     case LOCAL_GL_FRAMEBUFFER_ATTACHMENT_COMPONENT_TYPE:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_wglgl2_is_stencil_2(static_cast<uint32_t>(attachment), static_cast<uint32_t>(LOCAL_GL_STENCIL)) != 0u) {
+#else
       if (attachment == LOCAL_GL_STENCIL) {
+#endif
         if (mOptions.stencil) {
           return Some(LOCAL_GL_UNSIGNED_INT);
         }
@@ -527,7 +547,11 @@ Maybe<double> WebGLContext::GetFramebufferAttachmentParameter(
       return Nothing();
 
     case LOCAL_GL_FRAMEBUFFER_ATTACHMENT_COLOR_ENCODING:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_wglgl2_is_stencil_3(static_cast<uint32_t>(attachment), static_cast<uint32_t>(LOCAL_GL_STENCIL)) != 0u) {
+#else
       if (attachment == LOCAL_GL_STENCIL) {
+#endif
         if (!mOptions.stencil) {
           ErrorInvalidOperation(
               "The default framebuffer doesn't contain an stencil buffer");
@@ -1046,7 +1070,11 @@ webgl::PackingInfo WebGLContext::ValidImplementationColorReadPI(
       }
     }
     // Normalize HALF_FLOAT_OES to HALF_FLOAT internally.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wglgl2_is_half_float(static_cast<uint32_t>(implPI.type), static_cast<uint32_t>(LOCAL_GL_HALF_FLOAT_OES)) != 0u) {
+#else
     if (implPI.type == LOCAL_GL_HALF_FLOAT_OES) {
+#endif
       implPI.type = LOCAL_GL_HALF_FLOAT;
     }
     if (!ArePossiblePackEnums(implPI)) return defaultPI;
@@ -1076,7 +1104,11 @@ static bool ValidateReadPixelsFormatAndType(
   // RGB10_A2, a third combination of format RGBA and type
   // UNSIGNED_INT_2_10_10_10_REV is accepted.
   std::optional<webgl::PackingInfo> bonusValidPi;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wglgl2_is_rgb10_a2(static_cast<uint32_t>(srcUsage->format->effectiveFormat), static_cast<uint32_t>(webgl::EffectiveFormat::RGB10_A2)) != 0u) {
+#else
   if (srcUsage->format->effectiveFormat == webgl::EffectiveFormat::RGB10_A2) {
+#endif
     bonusValidPi =
         webgl::PackingInfo{LOCAL_GL_RGBA, LOCAL_GL_UNSIGNED_INT_2_10_10_10_REV};
   }

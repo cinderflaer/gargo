@@ -151,7 +151,11 @@ bool SharedTexture::Free(SharedTextureHandle& aHandle) {
   if (aHandle.mTexture != this) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_dtw2_not_inv_alloc(static_cast<uint32_t>(aHandle.mAllocationId), static_cast<uint32_t>(Etagere::INVALID_ALLOCATION_ID)) != 0u) {
+#else
   if (aHandle.mAllocationId != Etagere::INVALID_ALLOCATION_ID) {
+#endif
     if (mAtlasAllocator) {
       Etagere::etagere_atlas_allocator_deallocate(mAtlasAllocator,
                                                   aHandle.mAllocationId);
@@ -3268,7 +3272,11 @@ bool SharedContextWebgl::DrawRectAccel(
             if (!intRect->Contains(mClipRect)) {
               EnableScissor(intRect->Intersect(mClipRect));
             }
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_dom_dtw2_is_op_clear(static_cast<uint32_t>(aOptions.mCompositionOp), static_cast<uint32_t>(CompositionOp::OP_CLEAR)) != 0u) {
+#else
             if (aOptions.mCompositionOp == CompositionOp::OP_CLEAR) {
+#endif
               color =
                   PremultiplyColor(mCurrentTarget->GetClearPattern().mColor);
             }
@@ -5259,7 +5267,11 @@ bool SharedContextWebgl::DrawWGRPath(
           mRasterizationTruncates, outputBuffer, outputBufferCapacity);
     }
   } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_dtw2_not_aa_unsupp(static_cast<uint32_t>(aAAStrokeMode), static_cast<uint32_t>(AAStrokeMode::Unsupported)) != 0u) {
+#else
     if (aAAStrokeMode != AAStrokeMode::Unsupported) {
+#endif
       auto scaleFactors = currentTransform.ScaleFactors();
       if (scaleFactors.AreScalesSame()) {
         strokeVB = GenerateStrokeVertexBuffer(aEntry->GetPath(), aStrokeOptions,
@@ -5958,7 +5970,11 @@ bool DrawTargetWebgl::StrokeLineAccel(const Point& aStart, const Point& aEnd,
       // Make the scale map to a single unit length.
       scale /= dirLen;
       dirY = Point(-dirX.y, dirX.x) * scale;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_dtw2_is_cap_square(static_cast<uint32_t>(capStyle), static_cast<uint32_t>(CapStyle::SQUARE)) != 0u) {
+#else
       if (capStyle == CapStyle::SQUARE) {
+#endif
         // Offset the start by half a unit.
         start -= (dirX * scale) * 0.5f;
         // Ensure the extent also accounts for the start and end cap.
@@ -6046,7 +6062,11 @@ void DrawTargetWebgl::StrokeCircle(const Point& aOrigin, float aRadius,
 bool DrawTargetWebgl::ShouldUseSubpixelAA(ScaledFont* aFont,
                                           const DrawOptions& aOptions) {
   AntialiasMode aaMode = aFont->GetDefaultAAMode();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_dtw2_not_aa_default(static_cast<uint32_t>(aOptions.mAntialiasMode), static_cast<uint32_t>(AntialiasMode::DEFAULT)) != 0u) {
+#else
   if (aOptions.mAntialiasMode != AntialiasMode::DEFAULT) {
+#endif
     aaMode = aOptions.mAntialiasMode;
   }
   return GetPermitSubpixelAA() &&

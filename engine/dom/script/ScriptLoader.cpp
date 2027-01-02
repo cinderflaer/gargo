@@ -462,7 +462,11 @@ static void AddMemoryCacheRefCountTelemetry(
 // <script for=... event=...> element.
 
 static bool IsScriptEventHandler(ScriptKind kind, nsIContent* aScriptElement) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sl2_not_classic(static_cast<uint32_t>(kind), static_cast<uint32_t>(ScriptKind::eClassic)) != 0u) {
+#else
   if (kind != ScriptKind::eClassic) {
+#endif
     return false;
   }
 
@@ -1297,7 +1301,11 @@ already_AddRefed<ScriptLoadRequest> ScriptLoader::CreateLoadRequest(
   RefPtr<ScriptLoadContext> context =
       new ScriptLoadContext(aElement, aScriptContent);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sl2_is_module_1(static_cast<uint32_t>(aKind), static_cast<uint32_t>(ScriptKind::eModule)) != 0u) {
+#else
   if (aKind == ScriptKind::eModule) {
+#endif
     RefPtr<ModuleLoadRequest> request = mModuleLoader->CreateTopLevel(
         aURI, aElement, aReferrerPolicy, fetchOptions, aIntegrity, referrer,
         context, aRequestType);
@@ -1310,8 +1318,16 @@ already_AddRefed<ScriptLoadRequest> ScriptLoader::CreateLoadRequest(
               aKind == ScriptKind::eSpeculationRules));
 
   const Encoding* classicScriptHintEncoding = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sl2_is_classic(static_cast<uint32_t>(aKind), static_cast<uint32_t>(ScriptKind::eClassic)) != 0u) {
+#else
   if (aKind == ScriptKind::eClassic) {
+#endif
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_sl2_is_preload(static_cast<uint32_t>(aRequestType), static_cast<uint32_t>(ScriptLoadRequestType::Preload)) != 0u) {
+#else
     if (aRequestType == ScriptLoadRequestType::Preload) {
+#endif
       classicScriptHintEncoding = aClassicScriptPreloadHintEncoding;
     } else {
       MOZ_ASSERT(aClassicScriptPreloadHintEncoding == nullptr);
@@ -1342,7 +1358,11 @@ void ScriptLoader::TryUseCache(ReferrerPolicy aReferrerPolicy,
                                nsIScriptElement* aElement,
                                const nsAString& aNonce,
                                ScriptLoadRequestType aRequestType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sl2_is_inline(static_cast<uint32_t>(aRequestType), static_cast<uint32_t>(ScriptLoadRequestType::Inline)) != 0u) {
+#else
   if (aRequestType == ScriptLoadRequestType::Inline) {
+#endif
     aRequest->NoCacheEntryFound(aReferrerPolicy, aFetchOptions, aURI);
     LOG(
         ("ScriptLoader (%p): Created LoadedScript (%p) for "
@@ -1456,7 +1476,11 @@ void ScriptLoader::TryUseCache(ReferrerPolicy aReferrerPolicy,
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sl2_is_external(static_cast<uint32_t>(aRequestType), static_cast<uint32_t>(ScriptLoadRequestType::External)) != 0u) {
+#else
   if (aRequestType == ScriptLoadRequestType::External) {
+#endif
     // NOTE: The preload case checks the same after the
     //       LookupPreloadRequest call.
     if (NS_FAILED(CheckContentPolicy(aElement, aNonce, aRequest, aFetchOptions,
@@ -1911,7 +1935,11 @@ bool ScriptLoader::ProcessInlineScript(nsIScriptElement* aElement,
 
   // Check if adding an import map script is allowed. If not, we bail out
   // early to prevent creating a load request.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sl2_is_import_map(static_cast<uint32_t>(aScriptKind), static_cast<uint32_t>(ScriptKind::eImportMap)) != 0u) {
+#else
   if (aScriptKind == ScriptKind::eImportMap) {
+#endif
     // https://html.spec.whatwg.org/multipage/scripting.html#prepare-the-script-element
     // Step 31.2 type is "importmap":
     //   Step 1. If el's relevant global object's import maps allowed is false,
@@ -1935,13 +1963,21 @@ bool ScriptLoader::ProcessInlineScript(nsIScriptElement* aElement,
   // https://html.spec.whatwg.org/#prepare-the-script-element
   // Step 34.2, the "module" case, step 2: if el is potentially
   // render-blocking, block rendering on el.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sl2_is_module_2(static_cast<uint32_t>(aScriptKind), static_cast<uint32_t>(ScriptKind::eModule)) != 0u) {
+#else
   if (aScriptKind == ScriptKind::eModule) {
+#endif
     mDocument->MaybeBlockRendering(*element);
   }
 
   // Inline classic scripts ignore their CORS mode and are always CORS_NONE.
   CORSMode corsMode = CORS_NONE;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sl2_is_module_3(static_cast<uint32_t>(aScriptKind), static_cast<uint32_t>(ScriptKind::eModule)) != 0u) {
+#else
   if (aScriptKind == ScriptKind::eModule) {
+#endif
     corsMode = aElement->GetCORSMode();
   }
   // <https://html.spec.whatwg.org/multipage/scripting.html#prepare-the-script-element>
@@ -2279,7 +2315,11 @@ void ScriptLoader::GetSRIMetadata(const nsAString& aIntegrityAttr,
 
 ReferrerPolicy ScriptLoader::GetReferrerPolicy(nsIScriptElement* aElement) {
   ReferrerPolicy scriptReferrerPolicy = aElement->GetReferrerPolicy();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sl2_not_refpol_empty(static_cast<uint32_t>(scriptReferrerPolicy), static_cast<uint32_t>(ReferrerPolicy::_empty)) != 0u) {
+#else
   if (scriptReferrerPolicy != ReferrerPolicy::_empty) {
+#endif
     return scriptReferrerPolicy;
   }
   return mDocument->GetReferrerPolicy();
@@ -3393,7 +3433,11 @@ void ScriptLoader::CalculateCacheFlag(ScriptLoadRequest* aRequest) {
 
   if (aRequest->IsModuleRequest()) {
     ModuleLoadRequest* moduleLoadRequest = aRequest->AsModuleRequest();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_sl2_is_js_or_wasm(static_cast<uint32_t>(moduleLoadRequest->mModuleType), static_cast<uint32_t>(JS::ModuleType::JavaScriptOrWasm)) != 0u) {
+#else
     if (moduleLoadRequest->mModuleType == JS::ModuleType::JavaScriptOrWasm) {
+#endif
 #ifdef NIGHTLY_BUILD
       // See https://bugzilla.mozilla.org/show_bug.cgi?id=1998240
       // For now, we don't support caching wasm modules.
@@ -3795,7 +3839,11 @@ void ScriptLoader::Decode(JSContext* aCx, JS::CompileOptions& aCompileOptions,
   // decoding phase, and which are the only reasons why you might want to
   // fallback on decoding failures.
   MOZ_ASSERT(tr != JS::TranscodeResult::Failure_BadBuildId);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sl2_not_transcode_ok(static_cast<uint32_t>(tr), static_cast<uint32_t>(JS::TranscodeResult::Ok)) != 0u) {
+#else
   if (tr != JS::TranscodeResult::Ok) {
+#endif
     aRv = NS_ERROR_DOM_JS_DECODING_ERROR;
     return;
   }

@@ -1392,7 +1392,11 @@ int64_t GetLastModifiedTime(PersistenceType aPersistenceType, nsIFile& aFile) {
     }
   };
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_qm2_is_persistent_1(static_cast<uint32_t>(aPersistenceType), static_cast<uint32_t>(PERSISTENCE_TYPE_PERSISTENT)) != 0u) {
+#else
   if (aPersistenceType == PERSISTENCE_TYPE_PERSISTENT) {
+#endif
     return PR_Now();
   }
 
@@ -3831,7 +3835,11 @@ already_AddRefed<QuotaObject> QuotaManager::GetQuotaObject(
     *aFileSizeOut = 0;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_qm2_is_persistent_2(static_cast<uint32_t>(aPersistenceType), static_cast<uint32_t>(PERSISTENCE_TYPE_PERSISTENT)) != 0u) {
+#else
   if (aPersistenceType == PERSISTENCE_TYPE_PERSISTENT) {
+#endif
     return nullptr;
   }
 
@@ -3985,7 +3993,11 @@ Nullable<bool> QuotaManager::OriginPersisted(
 }
 
 bool QuotaManager::IsOriginEncrypted(const OriginMetadata& aOriginMetadata) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_qm2_is_persistent_3(static_cast<uint32_t>(aOriginMetadata.mPersistenceType), static_cast<uint32_t>(PERSISTENCE_TYPE_PERSISTENT)) != 0u) {
+#else
   if (aOriginMetadata.mPersistenceType == PERSISTENCE_TYPE_PERSISTENT) {
+#endif
     return false;
   }
 
@@ -4842,7 +4854,11 @@ Result<Ok, nsresult> QuotaManager::InitializeOriginDirectory(
     // they won't be accessed after initialization.
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_qm2_not_persistent_1(static_cast<uint32_t>(aPersistenceType), static_cast<uint32_t>(PERSISTENCE_TYPE_PERSISTENT)) != 0u) {
+#else
   if (aPersistenceType != PERSISTENCE_TYPE_PERSISTENT) {
+#endif
     AddTemporaryOrigin(metadata);
     QM_LOG(("Temporary origin added: %s, accessed: %d", metadata.mOrigin.get(),
             metadata.mAccessed));
@@ -4873,7 +4889,11 @@ Result<Ok, nsresult> QuotaManager::InitializeOriginDirectory(
         return Ok{};
       })));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_qm2_not_persistent_2(static_cast<uint32_t>(aPersistenceType), static_cast<uint32_t>(PERSISTENCE_TYPE_PERSISTENT)) != 0u) {
+#else
   if (aPersistenceType != PERSISTENCE_TYPE_PERSISTENT) {
+#endif
     metadata.mLastAccessTime = computedAccessTime;
     std::forward<OriginFunc>(aOriginFunc)(metadata);
   }
@@ -9147,7 +9167,11 @@ void QuotaManager::CleanupToBeRemovedDirectory() {
 
   QM_TRY_INSPECT(const auto& dirEntryKind, GetDirEntryKind(*directory),
                  QM_VOID);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_qm2_not_dir_kind(static_cast<uint32_t>(dirEntryKind), static_cast<uint32_t>(nsIFileKind::ExistsAsDirectory)) != 0u) {
+#else
   if (dirEntryKind != nsIFileKind::ExistsAsDirectory) {
+#endif
     return;
   }
 
@@ -9233,7 +9257,11 @@ void QuotaManager::OriginClearCompleted(
   MOZ_ASSERT(aClientStorageScope.IsClient() || aClientStorageScope.IsNull());
 
   if (aClientStorageScope.IsNull()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_qm2_is_persistent_4(static_cast<uint32_t>(aOriginMetadata.mPersistenceType), static_cast<uint32_t>(PERSISTENCE_TYPE_PERSISTENT)) != 0u) {
+#else
     if (aOriginMetadata.mPersistenceType == PERSISTENCE_TYPE_PERSISTENT) {
+#endif
       mInitializedOriginsInternal.RemoveElement(aOriginMetadata.mOrigin);
     } else {
       RemoveTemporaryOrigin(aOriginMetadata);
@@ -9251,7 +9279,11 @@ void QuotaManager::OriginClearCompleted(
 void QuotaManager::RepositoryClearCompleted(PersistenceType aPersistenceType) {
   AssertIsOnIOThread();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_qm2_is_persistent_5(static_cast<uint32_t>(aPersistenceType), static_cast<uint32_t>(PERSISTENCE_TYPE_PERSISTENT)) != 0u) {
+#else
   if (aPersistenceType == PERSISTENCE_TYPE_PERSISTENT) {
+#endif
     mInitializedOriginsInternal.Clear();
   } else {
     RemoveTemporaryOrigins(aPersistenceType);
@@ -9462,7 +9494,11 @@ std::pair<uint64_t, uint64_t> QuotaManager::GetGroupUsageAndLimitForEstimate(
           continue;
         }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_qm2_is_default(static_cast<uint32_t>(type), static_cast<uint32_t>(PERSISTENCE_TYPE_DEFAULT)) != 0u) {
+#else
         if (type == PERSISTENCE_TYPE_DEFAULT) {
+#endif
           RefPtr<OriginInfo> originInfo =
               groupInfo->LockedGetOriginInfo(aOriginMetadata.mOrigin);
 
@@ -11208,7 +11244,11 @@ nsresult StorageOperationBase::ProcessOriginDirectories() {
   // Don't try to upgrade obsolete origins, remove them right after we detect
   // them.
   for (const auto& originProps : mOriginProps) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_qm2_is_obsolete(static_cast<uint32_t>(originProps.mType), static_cast<uint32_t>(OriginProps::eObsolete)) != 0u) {
+#else
     if (originProps.mType == OriginProps::eObsolete) {
+#endif
       MOZ_ASSERT(originProps.mOriginMetadata.mSuffix.IsEmpty());
       MOZ_ASSERT(originProps.mOriginMetadata.mGroup.IsEmpty());
       MOZ_ASSERT(originProps.mOriginMetadata.mOrigin.IsEmpty());

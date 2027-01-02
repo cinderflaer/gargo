@@ -3745,7 +3745,11 @@ nsresult nsFocusManager::DetermineElementToMoveFocus(
   RefPtr<PresShell> presShell = doc->GetPresShell();
   NS_ENSURE_TRUE(presShell, NS_OK);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_fm2_is_mf_first(static_cast<uint32_t>(aType), static_cast<uint32_t>(MOVEFOCUS_FIRST)) != 0u) {
+#else
   if (aType == MOVEFOCUS_FIRST) {
+#endif
     if (!aStartContent) {
       startContent = rootElement;
     }
@@ -3753,7 +3757,11 @@ nsresult nsFocusManager::DetermineElementToMoveFocus(
                                   startContent, true, 1, false, false,
                                   aNavigateByKey, false, aNextContent);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_fm2_is_mf_last(static_cast<uint32_t>(aType), static_cast<uint32_t>(MOVEFOCUS_LAST)) != 0u) {
+#else
   if (aType == MOVEFOCUS_LAST) {
+#endif
     if (!aStartContent) {
       startContent = rootElement;
     }
@@ -3845,7 +3853,11 @@ nsresult nsFocusManager::DetermineElementToMoveFocus(
       }
     }
   } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_fm2_not_mf_caret(static_cast<uint32_t>(aType), static_cast<uint32_t>(MOVEFOCUS_CARET)) != 0u) {
+#else
     if (aType != MOVEFOCUS_CARET) {
+#endif
       // if there is no focus, yet a panel is open, focus the first item in
       // the panel
       nsXULPopupManager* pm = nsXULPopupManager::GetInstance();
@@ -3894,7 +3906,11 @@ nsresult nsFocusManager::DetermineElementToMoveFocus(
           startContent = nullptr;
         }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_fm2_is_mf_caret(static_cast<uint32_t>(aType), static_cast<uint32_t>(MOVEFOCUS_CARET)) != 0u) {
+#else
         if (aType == MOVEFOCUS_CARET) {
+#endif
           // GetFocusInSelection finds a focusable link near the caret.
           // If there is no start content though, don't do this to avoid
           // focusing something unexpected.
