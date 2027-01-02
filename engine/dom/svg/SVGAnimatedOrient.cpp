@@ -4,6 +4,10 @@
 
 #include "SVGAnimatedOrient.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <utility>
 
 #include "DOMSVGAngle.h"
@@ -95,6 +99,24 @@ static void GetAngleUnitString(nsAString& aUnit, uint16_t aUnitType) {
 }
 
 static uint16_t GetAngleUnitTypeForString(const nsAString& aUnit) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_dom_svg_angle_unit_type_u16(
+      reinterpret_cast<const uint16_t*>(aUnit.BeginReading()),
+      aUnit.Length())) {
+    case 1:
+      return SVG_ANGLETYPE_UNSPECIFIED;
+    case 2:
+      return SVG_ANGLETYPE_DEG;
+    case 3:
+      return SVG_ANGLETYPE_RAD;
+    case 4:
+      return SVG_ANGLETYPE_GRAD;
+    case 5:
+      return SVG_ANGLETYPE_TURN;
+    default:
+      return SVG_ANGLETYPE_UNKNOWN;
+  }
+#else
   if (aUnit.IsEmpty()) {
     return SVG_ANGLETYPE_UNSPECIFIED;
   }
@@ -111,6 +133,7 @@ static uint16_t GetAngleUnitTypeForString(const nsAString& aUnit) {
     return SVG_ANGLETYPE_TURN;
   }
   return SVG_ANGLETYPE_UNKNOWN;
+#endif
 }
 
 static void GetAngleValueString(nsAString& aValueAsString, float aValue,
@@ -127,7 +150,11 @@ static void GetAngleValueString(nsAString& aValueAsString, float aValue,
 
 /*static*/
 bool SVGAnimatedOrient::IsValidUnitType(uint16_t aUnitType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_svg_angle_is_valid_unit(aUnitType) != 0;
+#else
   return aUnitType > SVG_ANGLETYPE_UNKNOWN && aUnitType <= SVG_ANGLETYPE_GRAD;
+#endif
 }
 
 static bool GetValueFromString(const nsAString& aString, float& aValue,
@@ -154,6 +181,13 @@ static bool GetValueFromString(const nsAString& aString, float& aValue,
 
 /* static */
 float SVGAnimatedOrient::GetDegreesPerUnit(uint16_t aUnit) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(aUnit == SVG_ANGLETYPE_UNSPECIFIED ||
+                 aUnit == SVG_ANGLETYPE_DEG || aUnit == SVG_ANGLETYPE_RAD ||
+                 aUnit == SVG_ANGLETYPE_GRAD || aUnit == SVG_ANGLETYPE_TURN,
+             "Unknown unit type");
+  return fb_dom_svg_angle_deg_per_unit(aUnit);
+#else
   switch (aUnit) {
     case SVG_ANGLETYPE_UNSPECIFIED:
     case SVG_ANGLETYPE_DEG:
@@ -168,6 +202,7 @@ float SVGAnimatedOrient::GetDegreesPerUnit(uint16_t aUnit) {
       MOZ_ASSERT_UNREACHABLE("Unknown unit type");
       return 0;
   }
+#endif
 }
 
 void SVGAnimatedOrient::SetBaseValueInSpecifiedUnits(float aValue,

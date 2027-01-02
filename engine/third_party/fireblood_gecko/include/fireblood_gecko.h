@@ -15024,6 +15024,69 @@ int32_t fb_xpcom_props_is_multiline_char(
 uint16_t fb_xpcom_props_hex_step(
     uint16_t cur,
     int32_t digit);
+/* Wave 10: dom/svg/{SVGAnimatedOrient,SVGAnimatedViewBox,SVGContentUtils,SVGPathSegUtils},
+ *          dom/canvas/CanvasRenderingContext2D */
+uint16_t fb_dom_svg_angle_unit_type_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_svg_angle_is_valid_unit(
+    uint16_t unit);
+
+float fb_dom_svg_angle_deg_per_unit(
+    uint16_t unit);
+
+int32_t fb_dom_svg_viewbox_is_none_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+double fb_dom_svg_norm_hypot(
+    double width,
+    double height);
+
+double fb_dom_svg_axis_length(
+    double width,
+    double height,
+    uint32_t axis);
+
+float fb_dom_svg_angle_bisect(
+    float a1,
+    float a2);
+
+double fb_dom_svg_calc_dist_f32(
+    float x1,
+    float y1,
+    float x2,
+    float y2);
+
+double fb_dom_svg_quad_bezier_length(
+    float x0,
+    float y0,
+    float x1,
+    float y1,
+    float x2,
+    float y2);
+
+double fb_dom_svg_cubic_bezier_length(
+    float x0,
+    float y0,
+    float x1,
+    float y1,
+    float x2,
+    float y2,
+    float x3,
+    float y3);
+
+int32_t fb_dom_canvas_validate_rect(
+    double x,
+    double y,
+    double w,
+    double h,
+    uint32_t zero_ok,
+    double *out_xywh);
+
+float fb_dom_canvas_quantize_font_size(
+    float size);
 
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");

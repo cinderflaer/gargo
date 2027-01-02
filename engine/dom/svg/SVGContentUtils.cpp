@@ -670,11 +670,19 @@ Rect SVGContentUtils::RectilinearGetStrokeBounds(
 
 double SVGContentUtils::ComputeNormalizedHypotenuse(double aWidth,
                                                     double aHeight) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_svg_norm_hypot(aWidth, aHeight);
+#else
   return NS_hypot(aWidth, aHeight) / M_SQRT2;
+#endif
 }
 
 double SVGContentUtils::AxisLength(const gfxSize& aAxisSize,
                                    SVGLength::Axis aAxis) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_svg_axis_length(aAxisSize.width, aAxisSize.height,
+                                static_cast<uint32_t>(aAxis));
+#else
   switch (aAxis) {
     case SVGLength::Axis::X:
       return aAxisSize.width;
@@ -686,9 +694,13 @@ double SVGContentUtils::AxisLength(const gfxSize& aAxisSize,
       MOZ_ASSERT_UNREACHABLE("Unknown value for SVGLength::Axis");
       return 1;
   }
+#endif
 }
 
 float SVGContentUtils::AngleBisect(float a1, float a2) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_svg_angle_bisect(a1, a2);
+#else
   float delta = std::fmod(a2 - a1, static_cast<float>(2 * M_PI));
   if (delta < 0) {
     delta += static_cast<float>(2 * M_PI);
@@ -700,6 +712,7 @@ float SVGContentUtils::AngleBisect(float a1, float a2) {
     r += std::numbers::pi_v<float>;
   }
   return r;
+#endif
 }
 
 gfx::Matrix SVGContentUtils::GetViewBoxTransform(

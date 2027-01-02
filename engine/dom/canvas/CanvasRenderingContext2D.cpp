@@ -4,6 +4,10 @@
 
 #include "CanvasRenderingContext2D.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <algorithm>
 #include <numbers>
 
@@ -3371,6 +3375,18 @@ void CanvasRenderingContext2D::UpdateFilter(bool aFlushIfNeeded) {
 
 static bool ValidateRect(double& aX, double& aY, double& aWidth,
                          double& aHeight, bool aIsZeroSizeValid) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  double out[4];
+  if (fb_dom_canvas_validate_rect(aX, aY, aWidth, aHeight,
+                                  aIsZeroSizeValid ? 1u : 0u, out) == 0) {
+    return false;
+  }
+  aX = out[0];
+  aY = out[1];
+  aWidth = out[2];
+  aHeight = out[3];
+  return true;
+#else
   if (!aIsZeroSizeValid && (aWidth == 0.0 || aHeight == 0.0)) {
     return false;
   }
@@ -3398,6 +3414,7 @@ static bool ValidateRect(double& aX, double& aY, double& aWidth,
     aY -= aHeight;
   }
   return true;
+#endif
 }
 
 void CanvasRenderingContext2D::ClearRect(double aX, double aY, double aW,
@@ -4299,6 +4316,9 @@ void CanvasRenderingContext2D::SetFont(const nsACString& aFont,
 }
 
 static float QuantizeFontSize(float aSize) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_canvas_quantize_font_size(aSize);
+#else
   // Based on the Veltkamp-Dekker float-splitting algorithm, see e.g.
   // https://indico.cern.ch/event/313684/contributions/1687773/attachments/600513/826490/FPArith-Part2.pdf
   // A 32-bit float has 24 bits of precision (23 stored, plus an implicit 1 bit
@@ -4308,6 +4328,7 @@ static float QuantizeFontSize(float aSize) {
   float d = aSize * (scale + 1);
   float t = d - aSize;
   return d - t;
+#endif
 }
 
 bool CanvasRenderingContext2D::SetFontInternal(const nsACString& aFont,

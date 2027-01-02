@@ -4,6 +4,10 @@
 
 #include "SVGPathSegUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "SVGArcConverter.h"
 #include "gfx2DGlue.h"
 #include "mozilla/ServoStyleConsts.h"  // StylePathCommand
@@ -14,16 +18,25 @@ using namespace mozilla::gfx;
 
 namespace mozilla {
 
+#ifndef MOZ_FIREBLOOD_GECKO
 static constexpr double PATH_SEG_LENGTH_TOLERANCE = 0.0000001;
 static constexpr uint32_t MAX_RECURSION = 10;
+#endif
 
 static double CalcDistanceBetweenPoints(const Point& aP1, const Point& aP2) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_svg_calc_dist_f32(aP1.x, aP1.y, aP2.x, aP2.y);
+#else
   return NS_hypot(aP2.x - aP1.x, aP2.y - aP1.y);
+#endif
 }
 
 template <std::size_t N>
 using PointArray = std::array<Point, N>;
 
+using CubicBezierArray = PointArray<4>;
+
+#ifndef MOZ_FIREBLOOD_GECKO
 using QuadraticBezierArray = PointArray<3>;
 
 static void SplitQuadraticBezier(const QuadraticBezierArray& aCurve,
@@ -35,8 +48,6 @@ static void SplitQuadraticBezier(const QuadraticBezierArray& aCurve,
   aRight[1] = (aCurve[1] + aCurve[2]) / 2;
   aLeft[2] = aRight[0] = (aLeft[1] + aRight[1]) / 2;
 }
-
-using CubicBezierArray = PointArray<4>;
 
 static void SplitCubicBezier(const CubicBezierArray& aCurve,
                              CubicBezierArray& aLeft,
@@ -70,20 +81,31 @@ static double CalcBezLengthHelper(
   }
   return length;
 }
+#endif
 
 static inline double CalcLengthOfCubicBezier(const Point& aPos,
                                              const Point& aCP1,
                                              const Point& aCP2,
                                              const Point& aTo) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_svg_cubic_bezier_length(aPos.x, aPos.y, aCP1.x, aCP1.y,
+                                        aCP2.x, aCP2.y, aTo.x, aTo.y);
+#else
   CubicBezierArray curve = {aPos, aCP1, aCP2, aTo};
   return CalcBezLengthHelper(curve, 0, SplitCubicBezier);
+#endif
 }
 
 static inline double CalcLengthOfQuadraticBezier(const Point& aPos,
                                                  const Point& aCP,
                                                  const Point& aTo) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_svg_quad_bezier_length(aPos.x, aPos.y, aCP.x, aCP.y, aTo.x,
+                                       aTo.y);
+#else
   QuadraticBezierArray curve = {aPos, aCP, aTo};
   return CalcBezLengthHelper(curve, 0, SplitQuadraticBezier);
+#endif
 }
 
 /* static */
@@ -164,7 +186,8 @@ void SVGPathSegUtils::TraversePathSegment(const StylePathCommand& aCommand,
           SVGArcConverter converter(aState.pos, to, radii, arc.rotate,
                                     largeArcFlag, sweepFlag);
           while (converter.GetNextSegment(&bez[1], &bez[2], &bez[3])) {
-            dist += (float)CalcBezLengthHelper(bez, 0, SplitCubicBezier);
+            dist += (float)CalcLengthOfCubicBezier(bez[0], bez[1], bez[2],
+                                                   bez[3]);
             bez[0] = bez[3];
           }
         }

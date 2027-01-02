@@ -4,6 +4,10 @@
 
 #include "SVGAnimatedViewBox.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <utility>
 
 #include "SVGViewBoxSMILType.h"
@@ -33,10 +37,19 @@ bool SVGViewBox::operator==(const SVGViewBox& aOther) const {
 
 /* static */
 nsresult SVGViewBox::FromString(const nsAString& aStr, SVGViewBox* aViewBox) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_svg_viewbox_is_none_u16(
+          reinterpret_cast<const uint16_t*>(aStr.BeginReading()),
+          aStr.Length()) != 0) {
+    aViewBox->none = true;
+    return NS_OK;
+  }
+#else
   if (aStr.EqualsLiteral("none")) {
     aViewBox->none = true;
     return NS_OK;
   }
+#endif
 
   nsCharSeparatedTokenizerTemplate<nsContentUtils::IsHTMLWhitespace,
                                    nsTokenizerFlags::SeparatorOptional>
