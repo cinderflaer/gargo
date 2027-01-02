@@ -1951,7 +1951,11 @@ nsMemoryReporterManager::GetReportsExtended(
 
   // Memory reporters are not necessarily threadsafe, so this function must
   // be called from the main thread.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_mrm2_is_main_thread(NS_IsMainThread() ? 1u : 0u) == 0u) {
+#else
   if (!NS_IsMainThread()) {
+#endif
     MOZ_CRASH();
   }
 
@@ -2146,7 +2150,11 @@ nsMemoryReporterManager::GetReportsForThisProcessExtended(
     nsISupports* aFinishReportingData) {
   // Memory reporters are not necessarily threadsafe, so this function must
   // be called from the main thread.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_mrm2_is_main_thread(NS_IsMainThread() ? 1u : 0u) == 0u) {
+#else
   if (!NS_IsMainThread()) {
+#endif
     MOZ_CRASH();
   }
 
@@ -2185,7 +2193,11 @@ nsMemoryReporterManager::GetReportsForThisProcessExtended(
     }
     // Process our self-reporting (not in any array/table). Note that when
     // we test, we expect to execute only reporters in the swapped-in tables.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_mrm2_is_reg_open(mIsRegistrationBlocked ? 1u : 0u) != 0u) {
+#else
     if (!mIsRegistrationBlocked) {
+#endif
       DispatchReporter(this, false, aHandleReport, aHandleReportData,
                        aAnonymize);
     }
@@ -2209,6 +2221,19 @@ nsMemoryReporterManager::GetReportsForThisProcessExtended(
 // MainThread only
 NS_IMETHODIMP
 nsMemoryReporterManager::EndReport() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  mPendingReportersState->mReportsPending =
+      fb_xpcom_mrm2_dec_reports_pending(
+          mPendingReportersState->mReportsPending);
+  if (fb_xpcom_mrm2_no_reports_pending(
+          mPendingReportersState->mReportsPending) != 0u) {
+#ifdef MOZ_DMD
+    if (mPendingReportersState->mDMDFile) {
+      nsMemoryInfoDumper::DumpDMDToFile(mPendingReportersState->mDMDFile);
+    }
+#endif
+    if (fb_xpcom_mrm2_has_pending_proc(mPendingProcessesState ? 1u : 0u) != 0u) {
+#else
   if (--mPendingReportersState->mReportsPending == 0) {
 #ifdef MOZ_DMD
     if (mPendingReportersState->mDMDFile) {
@@ -2216,6 +2241,7 @@ nsMemoryReporterManager::EndReport() {
     }
 #endif
     if (mPendingProcessesState) {
+#endif
       // This is the parent process.
       EndProcessReport(mPendingProcessesState->mGeneration, true);
     } else {
@@ -2237,6 +2263,25 @@ nsMemoryReporterManager::GetStateForGeneration(uint32_t aGeneration) {
 
   PendingProcessesState* s = mPendingProcessesState;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_mrm2_has_state(s ? 1u : 0u) == 0u) {
+    // If we reach here, then:
+    //
+    // - A child process reported back too late, and no subsequent request
+    //   is in flight.
+    //
+    // So there's nothing to be done.  Just ignore it.
+    MEMORY_REPORTING_LOG("HandleChildReports: no request in flight (aGen=%u)\n",
+                         aGeneration);
+    return nullptr;
+  }
+
+  if (fb_xpcom_mrm2_gen_mismatch(aGeneration, s->mGeneration) != 0u) {
+    // If we reach here, a child process must have reported back, too late,
+    // while a subsequent (higher-numbered) request is in flight.  Again,
+    // ignore it.
+    MOZ_ASSERT(fb_xpcom_mrm2_gen_lt(aGeneration, s->mGeneration) != 0u);
+#else
   if (!s) {
     // If we reach here, then:
     //
@@ -2254,6 +2299,7 @@ nsMemoryReporterManager::GetStateForGeneration(uint32_t aGeneration) {
     // while a subsequent (higher-numbered) request is in flight.  Again,
     // ignore it.
     MOZ_ASSERT(aGeneration < s->mGeneration);
+#endif
     MEMORY_REPORTING_LOG(
         "HandleChildReports: gen mismatch (aGen=%u, s->gen=%u)\n", aGeneration,
         s->mGeneration);
@@ -2274,7 +2320,12 @@ void nsMemoryReporterManager::HandleChildReport(
   }
 
   // Child reports should have a non-empty process.
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_xpcom_mrm2_is_empty_proc(
+                 aChildReport.process().IsEmpty() ? 1u : 0u) == 0u);
+#else
   MOZ_ASSERT(!aChildReport.process().IsEmpty());
+#endif
 
   // If the call fails, ignore and continue.
   s->mHandleReport->Callback(aChildReport.process(), aChildReport.path(),
@@ -2287,7 +2338,11 @@ void nsMemoryReporterManager::HandleChildReport(
 bool nsMemoryReporterManager::StartChildReport(
     mozilla::MemoryReportingProcess* aChild,
     const PendingProcessesState* aState) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_mrm2_child_alive(aChild->IsAlive() ? 1u : 0u) == 0u) {
+#else
   if (!aChild->IsAlive()) {
+#endif
     MEMORY_REPORTING_LOG(
         "StartChildReports (gen=%u): child exited before"
         " its report was started\n",
@@ -2323,6 +2378,22 @@ void nsMemoryReporterManager::EndProcessReport(uint32_t aGeneration,
   }
 
   MOZ_ASSERT(s->mNumProcessesRunning > 0);
+#ifdef MOZ_FIREBLOOD_GECKO
+  s->mNumProcessesRunning = fb_xpcom_mrm2_dec_running(s->mNumProcessesRunning);
+  s->mNumProcessesCompleted =
+      fb_xpcom_mrm2_inc_completed(s->mNumProcessesCompleted);
+  MEMORY_REPORTING_LOG(
+      "HandleChildReports (aGen=%u): process %u %s"
+      " (%u running, %u pending)\n",
+      aGeneration, s->mNumProcessesCompleted,
+      aSuccess ? "completed" : "exited during report", s->mNumProcessesRunning,
+      static_cast<unsigned>(s->mChildrenPending.Length()));
+
+  // Start pending children up to the concurrency limit.
+  while (fb_xpcom_mrm2_can_start_child(
+             s->mNumProcessesRunning, s->mConcurrencyLimit,
+             s->mChildrenPending.IsEmpty() ? 1u : 0u) != 0u) {
+#else
   s->mNumProcessesRunning--;
   s->mNumProcessesCompleted++;
   MEMORY_REPORTING_LOG(
@@ -2335,6 +2406,7 @@ void nsMemoryReporterManager::EndProcessReport(uint32_t aGeneration,
   // Start pending children up to the concurrency limit.
   while (s->mNumProcessesRunning < s->mConcurrencyLimit &&
          !s->mChildrenPending.IsEmpty()) {
+#endif
     // Pop last element from s->mChildrenPending
     const RefPtr<MemoryReportingProcess> nextChild =
         s->mChildrenPending.PopLastElement();

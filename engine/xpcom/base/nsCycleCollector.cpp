@@ -791,7 +791,11 @@ class NodePool {
 
   void Clear() {
     NodeBlock* b = mBlocks;
+#ifdef MOZ_FIREBLOOD_GECKO
+    while (fb_xpcom_cc4_has_node_block(b ? 1u : 0u) != 0u) {
+#else
     while (b) {
+#endif
       NodeBlock* n = b->mNext;
       free(b);
       b = n;
@@ -801,7 +805,13 @@ class NodePool {
     mLast = nullptr;
   }
 
-  bool IsEmpty() { return !mBlocks && !mLast; }
+  bool IsEmpty() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_xpcom_cc4_pool_is_empty(mBlocks ? 1u : 0u, mLast ? 1u : 0u) != 0u;
+#else
+    return !mBlocks && !mLast;
+#endif
+  }
 
   class Builder;
   friend class Builder;
@@ -812,11 +822,19 @@ class NodePool {
       MOZ_ASSERT(!aPool.mBlocks && !aPool.mLast, "pool not empty");
     }
     PtrInfo* Add(void* aPointer, nsCycleCollectionParticipant* aParticipant) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_cc4_block_at_end(mNext == mBlockEnd ? 1u : 0u) != 0u) {
+        NodeBlock* block = static_cast<NodeBlock*>(malloc(sizeof(NodeBlock)));
+        if (fb_xpcom_cc4_alloc_failed(block ? 1u : 0u) != 0u) {
+          return nullptr;
+        }
+#else
       if (mNext == mBlockEnd) {
         NodeBlock* block = static_cast<NodeBlock*>(malloc(sizeof(NodeBlock)));
         if (!block) {
           return nullptr;
         }
+#endif
 
         *mNextBlock = block;
         mNext = block->mEntries;
@@ -845,6 +863,22 @@ class NodePool {
           mBlockEnd(nullptr),
           mLast(aPool.mLast) {}
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    bool IsDone() const { return fb_xpcom_cc4_enum_done(mNext == mLast ? 1u : 0u) != 0u; }
+
+    bool AtBlockEnd() const {
+      return fb_xpcom_cc4_block_at_end(mNext == mBlockEnd ? 1u : 0u) != 0u;
+    }
+
+    PtrInfo* GetNext() {
+      MOZ_ASSERT(!IsDone(), "calling GetNext when done");
+      MOZ_ASSERT(fb_xpcom_cc4_node_block_size() == NodeBlockSize);
+      if (fb_xpcom_cc4_block_at_end(mNext == mBlockEnd ? 1u : 0u) != 0u) {
+        NodeBlock* nextBlock =
+            fb_xpcom_cc4_has_cur_block(mCurBlock ? 1u : 0u) != 0u
+                ? mCurBlock->mNext
+                : mFirstBlock;
+#else
     bool IsDone() const { return mNext == mLast; }
 
     bool AtBlockEnd() const { return mNext == mBlockEnd; }
@@ -853,6 +887,7 @@ class NodePool {
       MOZ_ASSERT(!IsDone(), "calling GetNext when done");
       if (mNext == mBlockEnd) {
         NodeBlock* nextBlock = mCurBlock ? mCurBlock->mNext : mFirstBlock;
+#endif
         mNext = nextBlock->mEntries;
         mBlockEnd = mNext + NodeBlockSize;
         mCurBlock = nextBlock;
@@ -877,10 +912,18 @@ class NodePool {
     // pointers are non-owning.
     size_t n = 0;
     NodeBlock* b = mBlocks;
+#ifdef MOZ_FIREBLOOD_GECKO
+    while (fb_xpcom_cc4_has_node_block(b ? 1u : 0u) != 0u) {
+      n = static_cast<size_t>(
+          fb_xpcom_cc4_add_node_sz(n, aMallocSizeOf(b)));
+      b = b->mNext;
+    }
+#else
     while (b) {
       n += aMallocSizeOf(b);
       b = b->mNext;
     }
+#endif
     return n;
   }
 
@@ -898,7 +941,11 @@ struct PtrToNodeHashPolicy {
   }
 
   static bool match(const Key& aKey, const Lookup& aLookup) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_xpcom_cc4_ptr_eq(aKey->mPointer == aLookup ? 1u : 0u) != 0u;
+#else
     return aKey->mPointer == aLookup;
+#endif
   }
 };
 
@@ -952,8 +999,17 @@ struct CCGraph {
   }
 
   bool IsEmpty() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    MOZ_ASSERT(fb_xpcom_cc4_init_map_len() == kInitialMapLength);
+    MOZ_ASSERT(fb_xpcom_cc4_is_zero_roots(0u) != 0u);
+    return fb_xpcom_cc4_graph_is_empty(
+               mNodes.IsEmpty() ? 1u : 0u, mEdges.IsEmpty() ? 1u : 0u,
+               mWeakMaps.IsEmpty() ? 1u : 0u, mRootCount,
+               mPtrInfoMap.empty() ? 1u : 0u) != 0u;
+#else
     return mNodes.IsEmpty() && mEdges.IsEmpty() && mWeakMaps.IsEmpty() &&
            mRootCount == 0 && mPtrInfoMap.empty();
+#endif
   }
 
   PtrInfo* FindNode(void* aPtr);
@@ -964,6 +1020,20 @@ struct CCGraph {
   size_t SizeOfExcludingThis(MallocSizeOf aMallocSizeOf) const {
     size_t n = 0;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    n = static_cast<size_t>(
+        fb_xpcom_cc4_add_graph_sz(n, mNodes.SizeOfExcludingThis(aMallocSizeOf)));
+    n = static_cast<size_t>(
+        fb_xpcom_cc4_add_graph_sz(n, mEdges.SizeOfExcludingThis(aMallocSizeOf)));
+
+    // We don't measure what the WeakMappings point to, because the
+    // pointers are non-owning.
+    n = static_cast<size_t>(fb_xpcom_cc4_add_graph_sz(
+        n, mWeakMaps.ShallowSizeOfExcludingThis(aMallocSizeOf)));
+
+    n = static_cast<size_t>(fb_xpcom_cc4_add_graph_sz(
+        n, mPtrInfoMap.shallowSizeOfExcludingThis(aMallocSizeOf)));
+#else
     n += mNodes.SizeOfExcludingThis(aMallocSizeOf);
     n += mEdges.SizeOfExcludingThis(aMallocSizeOf);
 
@@ -972,6 +1042,7 @@ struct CCGraph {
     n += mWeakMaps.ShallowSizeOfExcludingThis(aMallocSizeOf);
 
     n += mPtrInfoMap.shallowSizeOfExcludingThis(aMallocSizeOf);
+#endif
 
     return n;
   }

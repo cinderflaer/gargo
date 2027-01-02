@@ -485,6 +485,19 @@ JSHolderMap::Entry::Entry(void* aHolder, nsScriptObjectTracer* aTracer,
 }
 
 void JSHolderMap::EntryVectorIter::Settle() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ccjr2_is_done(Done() ? 1u : 0u) != 0u) {
+    return;
+  }
+
+  Entry* entry = &mIter.Get();
+
+  // If the entry has been cleared, remove it and shrink the vector.
+  if (fb_xpcom_ccjr2_should_remove_entry(
+          entry->mHolder ? 1u : 0u,
+          (!entry->mHolder && mHolderMap.RemoveEntry(mVector, entry)) ? 1u
+                                                                     : 0u) != 0u) {
+#else
   if (Done()) {
     return;
   }
@@ -493,6 +506,7 @@ void JSHolderMap::EntryVectorIter::Settle() {
 
   // If the entry has been cleared, remove it and shrink the vector.
   if (!entry->mHolder && !mHolderMap.RemoveEntry(mVector, entry)) {
+#endif
     // We removed the last entry, so reset the iterator to an empty one.
     mIter = EntryVector().Iter();
     MOZ_ASSERT(Done());
@@ -507,7 +521,13 @@ JSHolderMap::Iter::Iter(JSHolderMap& aMap, WhichJSHolders aWhich)
   // Populate vector of zones to iterate after the any-zone holders.
   for (auto i = aMap.mPerZoneJSHolders.iter(); !i.done(); i.next()) {
     JS::Zone* zone = i.get().key();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ccjr2_want_zone_iter(
+            aWhich == AllJSHolders ? 1u : 0u,
+            JS::NeedGrayRootsForZone(i.get().key()) ? 1u : 0u) != 0u) {
+#else
     if (aWhich == AllJSHolders || JS::NeedGrayRootsForZone(i.get().key())) {
+#endif
       MOZ_ALWAYS_TRUE(mZones.append(zone));
     }
   }
@@ -516,6 +536,19 @@ JSHolderMap::Iter::Iter(JSHolderMap& aMap, WhichJSHolders aWhich)
 }
 
 void JSHolderMap::Iter::Settle() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_xpcom_ccjr2_is_done(mIter.Done() ? 1u : 0u) != 0u) {
+    if (fb_xpcom_ccjr2_can_remove_zone(
+            mZone ? 1u : 0u,
+            (mZone && mIter.Vector().IsEmpty()) ? 1u : 0u) != 0u) {
+      mHolderMap.mPerZoneJSHolders.remove(mZone);
+    }
+
+    mZone = nullptr;
+    if (fb_xpcom_ccjr2_zones_empty(mZones.empty() ? 1u : 0u) != 0u) {
+      break;
+    }
+#else
   while (mIter.Done()) {
     if (mZone && mIter.Vector().IsEmpty()) {
       mHolderMap.mPerZoneJSHolders.remove(mZone);
@@ -525,6 +558,7 @@ void JSHolderMap::Iter::Settle() {
     if (mZones.empty()) {
       break;
     }
+#endif
 
     mZone = mZones.popCopy();
     EntryVector& vector = *mHolderMap.mPerZoneJSHolders.lookup(mZone)->value();
@@ -542,6 +576,18 @@ bool JSHolderMap::RemoveEntry(EntryVector& aJSHolders, Entry* aEntry) {
   MOZ_ASSERT(!aEntry->mHolder);
 
   // Remove all dead entries from the end of the vector.
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_xpcom_ccjr2_can_pop_dead_end(
+             aJSHolders.GetLast().mHolder ? 1u : 0u,
+             &aJSHolders.GetLast() != aEntry ? 1u : 0u) != 0u) {
+    aJSHolders.PopLast();
+  }
+
+  // Swap the element we want to remove with the last one and update the hash
+  // table.
+  Entry* lastEntry = &aJSHolders.GetLast();
+  if (fb_xpcom_ccjr2_not_last_entry(aEntry != lastEntry ? 1u : 0u) != 0u) {
+#else
   while (!aJSHolders.GetLast().mHolder && &aJSHolders.GetLast() != aEntry) {
     aJSHolders.PopLast();
   }
@@ -550,6 +596,7 @@ bool JSHolderMap::RemoveEntry(EntryVector& aJSHolders, Entry* aEntry) {
   // table.
   Entry* lastEntry = &aJSHolders.GetLast();
   if (aEntry != lastEntry) {
+#endif
     MOZ_ASSERT(lastEntry->mHolder);
     *aEntry = *lastEntry;
     MOZ_ASSERT(mJSHolderMap.has(aEntry->mHolder));
@@ -566,12 +613,21 @@ bool JSHolderMap::Has(void* aHolder) const { return mJSHolderMap.has(aHolder); }
 
 nsScriptObjectTracer* JSHolderMap::Get(void* aHolder) const {
   auto ptr = mJSHolderMap.lookup(aHolder);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ccjr2_has_lookup_ptr(ptr ? 1u : 0u) == 0u) {
+    return nullptr;
+  }
+
+  Entry* entry = ptr->value();
+  MOZ_ASSERT(fb_xpcom_ccjr2_holder_match(entry->mHolder == aHolder ? 1u : 0u) != 0u);
+#else
   if (!ptr) {
     return nullptr;
   }
 
   Entry* entry = ptr->value();
   MOZ_ASSERT(entry->mHolder == aHolder);
+#endif
   return entry->mTracer;
 }
 
@@ -602,18 +658,32 @@ void JSHolderMap::Put(void* aHolder, nsScriptObjectTracer* aTracer,
   MOZ_ASSERT(aTracer);
 
   // Don't associate multi-zone holders with a zone, even if one is supplied.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ccjr2_is_multi_zone(
+          aTracer->IsSingleZoneJSHolder() ? 1u : 0u) != 0u) {
+    aZone = nullptr;
+  }
+
+  auto ptr = mJSHolderMap.lookupForAdd(aHolder);
+  if (fb_xpcom_ccjr2_entry_exists(ptr ? 1u : 0u) != 0u) {
+#else
   if (!aTracer->IsSingleZoneJSHolder()) {
     aZone = nullptr;
   }
 
   auto ptr = mJSHolderMap.lookupForAdd(aHolder);
   if (ptr) {
+#endif
     Entry* entry = ptr->value();
 #ifdef DEBUG
     MOZ_ASSERT(entry->mHolder == aHolder);
     MOZ_ASSERT(entry->mTracer == aTracer,
                "Don't call HoldJSObjects in superclass ctors");
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ccjr2_has_zone_ptr(aZone ? 1u : 0u) != 0u) {
+#else
     if (aZone) {
+#endif
       if (entry->mZone) {
         MOZ_ASSERT(entry->mZone == aZone);
       } else {

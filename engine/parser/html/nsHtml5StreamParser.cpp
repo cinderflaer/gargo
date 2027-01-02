@@ -424,6 +424,36 @@ nsHtml5StreamParser::GuessEncoding(bool aInitial) {
       } else {
         source = kCharsetFromFinalAutoDetectionWouldNotHaveBeenUTF8Content;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_xpcom_sp3_is_init_ascii(
+                   static_cast<uint32_t>(mCharsetSource),
+                   static_cast<uint32_t>(kCharsetFromInitialAutoDetectionASCII)) != 0u) {
+      source =
+          kCharsetFromFinalAutoDetectionWouldNotHaveBeenUTF8GenericInitialWasASCII;
+    }
+  } else if (fb_xpcom_sp3_is_init_generic(
+                 static_cast<uint32_t>(source),
+                 static_cast<uint32_t>(
+                     kCharsetFromInitialAutoDetectionWouldNotHaveBeenUTF8Generic)) != 0u) {
+    if (fb_xpcom_sp3_is_iso_tld(
+            encoding == ISO_2022_JP_ENCODING ? 1u : 0u,
+            (encoding == ISO_2022_JP_ENCODING &&
+             EncodingDetector::TldMayAffectGuess(mTLD))
+                ? 1u
+                : 0u) != 0u) {
+      source = kCharsetFromInitialAutoDetectionWouldNotHaveBeenUTF8Content;
+    } else if (fb_xpcom_sp3_seen_non_ascii(mDetectorHasSeenNonAscii ? 1u : 0u) != 0u) {
+      source = kCharsetFromInitialAutoDetectionASCII;
+    } else if (fb_xpcom_sp3_is_forced_utf8(ifHadBeenForced == UTF_8_ENCODING ? 1u : 0u) != 0u) {
+      source = kCharsetFromInitialAutoDetectionWouldHaveBeenUTF8;
+    } else if (fb_xpcom_sp3_enc_differs(encoding == ifHadBeenForced ? 1u : 0u) != 0u) {
+      source =
+          kCharsetFromInitialAutoDetectionWouldNotHaveBeenUTF8DependedOnTLD;
+    } else if (EncodingDetector::TldMayAffectGuess(mTLD)) {
+      source = kCharsetFromInitialAutoDetectionWouldNotHaveBeenUTF8Content;
+    }
+  }
+#else
     } else if (mCharsetSource == kCharsetFromInitialAutoDetectionASCII) {
       source =
           kCharsetFromFinalAutoDetectionWouldNotHaveBeenUTF8GenericInitialWasASCII;
@@ -445,6 +475,7 @@ nsHtml5StreamParser::GuessEncoding(bool aInitial) {
       source = kCharsetFromInitialAutoDetectionWouldNotHaveBeenUTF8Content;
     }
   }
+#endif
   return {encoding, source};
 }
 
@@ -460,7 +491,11 @@ void nsHtml5StreamParser::DetectorEof() {
 #ifdef DEBUG
   mStartedFeedingDetector = true;
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sp3_already_eof(mChardetEof ? 1u : 0u) != 0u) {
+#else
   if (mChardetEof) {
+#endif
     return;
   }
   mChardetEof = true;
@@ -472,6 +507,25 @@ void nsHtml5StreamParser::SetViewSourceTitle(nsIURI* aURL) {
 
   BrowsingContext* browsingContext =
       mExecutor->GetDocument()->GetBrowsingContext();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sp3_has_bc_watched(
+          browsingContext ? 1u : 0u,
+          (browsingContext && browsingContext->WatchedByDevTools()) ? 1u : 0u) != 0u) {
+    mURIToSendToDevtools = aURL;
+
+    nsID uuid;
+    nsresult rv = nsID::GenerateUUIDInPlace(uuid);
+    if (fb_xpcom_sp3_rv_succeeded(static_cast<uint32_t>(rv)) != 0u) {
+      char buffer[NSID_LENGTH];
+      uuid.ToProvidedString(buffer);
+      mUUIDForDevtools = NS_ConvertASCIItoUTF16(buffer);
+    }
+    mBrowserIdForDevtools = browsingContext->BrowserId();
+    mBrowsingContextIDForDevtools = browsingContext->Id();
+  }
+
+  if (fb_xpcom_sp3_has_url(aURL ? 1u : 0u) != 0u) {
+#else
   if (browsingContext && browsingContext->WatchedByDevTools()) {
     mURIToSendToDevtools = aURL;
 
@@ -487,6 +541,7 @@ void nsHtml5StreamParser::SetViewSourceTitle(nsIURI* aURL) {
   }
 
   if (aURL) {
+#endif
     nsCOMPtr<nsIURI> temp;
     if (aURL->SchemeIs("view-source")) {
       nsCOMPtr<nsINestedURI> nested = do_QueryInterface(aURL);
@@ -560,7 +615,11 @@ void nsHtml5StreamParser::SetupDecodingFromUtf16BogoXml(
 
 size_t nsHtml5StreamParser::LengthOfLtContainingPrefixInSecondBuffer() {
   MOZ_ASSERT(mBufferedBytes.Length() <= 2);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sp3_is_lt_prefix_short(mBufferedBytes.Length()) != 0u) {
+#else
   if (mBufferedBytes.Length() < 2) {
+#endif
     return 0;
   }
   Buffer<uint8_t>& second = mBufferedBytes[1];
@@ -603,7 +662,13 @@ nsresult nsHtml5StreamParser::SniffStreamBytes(Span<const uint8_t> aFromSegment,
   // let's keep the changes to a minimum.
   const uint8_t* prefix = utf8;
   size_t prefixLength = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sp3_is_bom_eof_init(
+          aEof ? 1u : 0u, static_cast<uint32_t>(mBomState),
+          static_cast<uint32_t>(BOM_SNIFFING_NOT_STARTED)) != 0u) {
+#else
   if (aEof && mBomState == BOM_SNIFFING_NOT_STARTED) {
+#endif
     // Avoid handling aEof in the BOM_SNIFFING_NOT_STARTED state below.
     mBomState = BOM_SNIFFING_OVER;
   }

@@ -34167,6 +34167,58 @@ int32_t fb_media_acc2_cleared_autofill(int32_t rep, uint64_t new_len, uint64_t p
 int32_t fb_media_acc2_should_skip_search(int32_t handling_commit, uint64_t new_len, int32_t rep);
 int32_t fb_media_acc2_has_retval(int32_t has_ptr);
 
+/* GARGO Wave 57 (xpcom/base, parser/html): */
+uint8_t fb_xpcom_cc4_has_node_block(uint8_t non_null);
+uint8_t fb_xpcom_cc4_pool_is_empty(uint8_t has_blocks, uint8_t has_last);
+uint8_t fb_xpcom_cc4_block_at_end(uint8_t eq);
+uint8_t fb_xpcom_cc4_enum_done(uint8_t eq);
+uint64_t fb_xpcom_cc4_add_node_sz(uint64_t total, uint64_t sz);
+uint8_t fb_xpcom_cc4_ptr_eq(uint8_t eq);
+uint8_t fb_xpcom_cc4_graph_is_empty(uint8_t n, uint8_t e, uint8_t w, uint32_t roots, uint8_t m);
+uint64_t fb_xpcom_cc4_add_graph_sz(uint64_t a, uint64_t b);
+uint8_t fb_xpcom_cc4_has_cur_block(uint8_t non_null);
+uint8_t fb_xpcom_cc4_alloc_failed(uint8_t non_null);
+uint32_t fb_xpcom_cc4_init_map_len(void);
+uint32_t fb_xpcom_cc4_node_block_size(void);
+uint8_t fb_xpcom_cc4_is_zero_roots(uint32_t roots);
+uint8_t fb_xpcom_mrm2_is_main_thread(uint8_t is_main);
+uint8_t fb_xpcom_mrm2_is_reg_open(uint8_t blocked);
+uint32_t fb_xpcom_mrm2_dec_reports_pending(uint32_t p);
+uint8_t fb_xpcom_mrm2_no_reports_pending(uint32_t p);
+uint8_t fb_xpcom_mrm2_has_pending_proc(uint8_t non_null);
+uint8_t fb_xpcom_mrm2_has_state(uint8_t non_null);
+uint8_t fb_xpcom_mrm2_gen_mismatch(uint32_t a_gen, uint32_t s_gen);
+uint8_t fb_xpcom_mrm2_child_alive(uint8_t alive);
+uint32_t fb_xpcom_mrm2_dec_running(uint32_t r);
+uint32_t fb_xpcom_mrm2_inc_completed(uint32_t c);
+uint8_t fb_xpcom_mrm2_can_start_child(uint32_t running, uint32_t limit, uint8_t is_empty);
+uint8_t fb_xpcom_mrm2_gen_lt(uint32_t a_gen, uint32_t s_gen);
+uint8_t fb_xpcom_mrm2_is_empty_proc(uint8_t is_empty);
+uint8_t fb_xpcom_sp3_is_init_ascii(uint32_t cur, uint32_t target);
+uint8_t fb_xpcom_sp3_is_init_generic(uint32_t cur, uint32_t target);
+uint8_t fb_xpcom_sp3_is_iso_tld(uint8_t is_iso, uint8_t affects);
+uint8_t fb_xpcom_sp3_seen_non_ascii(uint8_t seen);
+uint8_t fb_xpcom_sp3_is_forced_utf8(uint8_t is_utf8);
+uint8_t fb_xpcom_sp3_enc_differs(uint8_t eq);
+uint8_t fb_xpcom_sp3_already_eof(uint8_t eof);
+uint8_t fb_xpcom_sp3_has_bc_watched(uint8_t has_bc, uint8_t watched);
+uint8_t fb_xpcom_sp3_rv_succeeded(uint32_t rv);
+uint8_t fb_xpcom_sp3_has_url(uint8_t non_null);
+uint8_t fb_xpcom_sp3_is_lt_prefix_short(uint64_t len);
+uint8_t fb_xpcom_sp3_is_bom_eof_init(uint8_t eof, uint32_t cur, uint32_t init);
+uint8_t fb_xpcom_ccjr2_is_done(uint8_t done);
+uint8_t fb_xpcom_ccjr2_should_remove_entry(uint8_t has_holder, uint8_t removed);
+uint8_t fb_xpcom_ccjr2_want_zone_iter(uint8_t all_holders, uint8_t need_gray);
+uint8_t fb_xpcom_ccjr2_can_remove_zone(uint8_t has_zone, uint8_t is_empty);
+uint8_t fb_xpcom_ccjr2_zones_empty(uint8_t is_empty);
+uint8_t fb_xpcom_ccjr2_can_pop_dead_end(uint8_t has_holder, uint8_t diff_ptr);
+uint8_t fb_xpcom_ccjr2_not_last_entry(uint8_t diff_ptr);
+uint8_t fb_xpcom_ccjr2_has_lookup_ptr(uint8_t found);
+uint8_t fb_xpcom_ccjr2_is_multi_zone(uint8_t single);
+uint8_t fb_xpcom_ccjr2_entry_exists(uint8_t found);
+uint8_t fb_xpcom_ccjr2_holder_match(uint8_t eq);
+uint8_t fb_xpcom_ccjr2_has_zone_ptr(uint8_t non_null);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
