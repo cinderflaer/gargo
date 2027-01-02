@@ -5,6 +5,9 @@
 #include "UrlClassifierFeatureCustomTables.h"
 
 #include "nsIUrlClassifierExceptionList.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -34,6 +37,21 @@ UrlClassifierFeatureCustomTables::GetName(nsACString& aName) {
 NS_IMETHODIMP
 UrlClassifierFeatureCustomTables::GetTables(
     nsIUrlClassifierFeature::listType aListType, nsTArray<nsCString>& aTables) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t kind = fb_net_ucct_list_kind(
+      static_cast<uint32_t>(aListType),
+      static_cast<uint32_t>(nsIUrlClassifierFeature::blocklist),
+      static_cast<uint32_t>(nsIUrlClassifierFeature::entitylist));
+  if (kind == 1) {
+    aTables = mBlocklistTables.Clone();
+    return NS_OK;
+  }
+  if (kind == 2) {
+    aTables = mEntitylistTables.Clone();
+    return NS_OK;
+  }
+  return NS_ERROR_FAILURE;
+#else
   if (aListType == nsIUrlClassifierFeature::blocklist) {
     aTables = mBlocklistTables.Clone();
     return NS_OK;
@@ -45,18 +63,31 @@ UrlClassifierFeatureCustomTables::GetTables(
   }
 
   return NS_ERROR_FAILURE;
+#endif
 }
 
 NS_IMETHODIMP
 UrlClassifierFeatureCustomTables::HasTable(
     const nsACString& aTable, nsIUrlClassifierFeature::listType aListType,
     bool* aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucct_has_out(aResult ? 1u : 0u) == 0) {
+    return NS_ERROR_INVALID_POINTER;
+  }
+  if (fb_net_ucct_is_blocklist(
+          static_cast<uint32_t>(aListType),
+          static_cast<uint32_t>(nsIUrlClassifierFeature::blocklist)) != 0) {
+    *aResult = mBlocklistTables.Contains(aTable);
+    return NS_OK;
+  }
+#else
   NS_ENSURE_ARG_POINTER(aResult);
 
   if (aListType == nsIUrlClassifierFeature::blocklist) {
     *aResult = mBlocklistTables.Contains(aTable);
     return NS_OK;
   }
+#endif
 
   if (aListType == nsIUrlClassifierFeature::entitylist) {
     *aResult = mEntitylistTables.Contains(aTable);

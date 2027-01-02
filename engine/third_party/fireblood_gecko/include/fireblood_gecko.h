@@ -24591,6 +24591,144 @@ int32_t fb_net_nls_has_data(
 int32_t fb_net_nls_status_known(
     uint32_t is_known);
 
+/* ---------- GARGO Wave 87: WebSocketEventListener{Parent,Child}, UrlClassifierFeatureCustomTables, ParentChannelWrapper, ProxyConfigLookup, UrlClassifierFeatureGlobalCache, nsSOCKSSocketProvider, ConnectionHandle, MozSrcProtocolHandler, DNSUtils, DataStorageManager ---------- */
+
+int32_t fb_net_wselp_has_service(
+    uint32_t has_ptr);
+
+int32_t fb_net_wselp_frame_null(
+    uint32_t has_ptr);
+
+int32_t fb_net_wselp_should_unregister(
+    uint32_t has_ptr);
+
+int32_t fb_net_wselc_has_service(
+    uint32_t has_ptr);
+
+int32_t fb_net_wselc_can_dispatch(
+    uint32_t has_service);
+
+int32_t fb_net_ucct_list_kind(
+    uint32_t list_type,
+    uint32_t blocklist,
+    uint32_t entitylist);
+
+int32_t fb_net_ucct_has_out(
+    uint32_t has_ptr);
+
+int32_t fb_net_ucct_is_blocklist(
+    uint32_t list_type,
+    uint32_t blocklist);
+
+int32_t fb_net_pcw_has_registrar(
+    uint32_t has_ptr);
+
+int32_t fb_net_pcw_has_classified(
+    uint32_t has_ptr);
+
+int32_t fb_net_pcw_should_split_list(
+    uint32_t has_classified);
+
+int32_t fb_net_pcl_is_trr_channel(
+    uint32_t is_trr);
+
+int32_t fb_net_pcl_has_http_internal(
+    uint32_t has_ptr);
+
+int32_t fb_net_pcl_use_pps2(
+    uint32_t has_pps2);
+
+int32_t fb_net_pcl_has_out_cancel(
+    uint32_t has_ptr);
+
+int32_t fb_net_ucgc_skip_create(
+    uint32_t pref_on);
+
+int32_t fb_net_ucgc_has_singleton(
+    uint32_t has_ptr);
+
+int32_t fb_net_ucgc_name_matches(
+    uint32_t is_eq);
+
+int32_t fb_net_ucgc_need_init(
+    uint32_t has_ptr);
+
+int32_t fb_net_socks_pick_family(
+    int32_t req_family,
+    uint32_t is_file_uri,
+    int32_t af_local);
+
+int32_t fb_net_socks_is_file_prefix(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_net_socks_sock_null(
+    uint32_t has_ptr);
+
+int32_t fb_net_socks_layer_ok(
+    uint32_t rv_succeeded);
+
+int32_t fb_net_socks_add_failed(
+    uint32_t rv_failed);
+
+int32_t fb_http_chdl_has_conn(
+    uint32_t has_ptr);
+
+int32_t fb_http_chdl_reclaim_failed(
+    uint32_t rv_failed);
+
+int32_t fb_http_chdl_is_persistent(
+    uint32_t is_pers);
+
+int32_t fb_net_msrc_has_singleton(
+    uint32_t has_ptr);
+
+int32_t fb_net_msrc_run_on_main(
+    uint32_t is_main);
+
+int32_t fb_net_msrc_resolve_ok(
+    uint32_t has_gre);
+
+int32_t fb_net_msrc_subst_ok(
+    uint32_t resolve_ok);
+
+int32_t fb_net_dnsu_is_main_thread(
+    uint32_t is_main);
+
+int32_t fb_net_dnsu_need_handler_init(
+    uint32_t has_handler);
+
+int32_t fb_net_dnsu_has_main_target(
+    uint32_t has_ptr);
+
+int32_t fb_net_dnsu_has_handler(
+    uint32_t has_ptr);
+
+int32_t fb_sec_dsm_not_main_thread(
+    uint32_t is_main);
+
+uint64_t fb_sec_dsm_value_len(
+    uint32_t storage_kind,
+    uint32_t hsts_kind);
+
+int32_t fb_sec_dsm_already_created(
+    uint32_t created_flag);
+
+int32_t fb_sec_dsm_alt_svc_slot(
+    uint32_t storage_kind,
+    uint32_t expected);
+
+int32_t fb_sec_dsm_valid_kind(
+    uint32_t storage_kind,
+    uint32_t k0,
+    uint32_t k1,
+    uint32_t k2,
+    uint32_t k3);
+
+int32_t fb_sec_dsm_is_hsts(
+    uint32_t storage_kind,
+    uint32_t hsts_kind);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

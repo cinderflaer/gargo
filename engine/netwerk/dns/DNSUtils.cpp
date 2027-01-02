@@ -12,6 +12,9 @@
 #include "nsIHttpChannel.h"
 #include "nsIHttpChannelInternal.h"
 #include "nsIIOService.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -34,7 +37,11 @@ static void InitHttpHandler() {
 nsresult DNSUtils::CreateChannelHelper(nsIURI* aUri, nsIChannel** aResult) {
   *aResult = nullptr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_dnsu_is_main_thread(NS_IsMainThread() ? 1u : 0u) != 0) {
+#else
   if (NS_IsMainThread()) {
+#endif
     nsresult rv;
     nsCOMPtr<nsIIOService> ios(do_GetIOService(&rv));
     NS_ENSURE_SUCCESS(rv, rv);
@@ -51,6 +58,21 @@ nsresult DNSUtils::CreateChannelHelper(nsIURI* aUri, nsIChannel** aResult) {
   }
 
   // Unfortunately, we can only initialize gHttpHandler on main thread.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_dnsu_need_handler_init(gHttpHandler ? 1u : 0u) != 0) {
+    nsCOMPtr<nsIEventTarget> main = GetMainThreadSerialEventTarget();
+    if (fb_net_dnsu_has_main_target(main ? 1u : 0u) != 0) {
+      // Forward to the main thread synchronously.
+      SyncRunnable::DispatchToThread(
+          main, NS_NewRunnableFunction("InitHttpHandler",
+                                       []() { InitHttpHandler(); }));
+    }
+  }
+
+  if (fb_net_dnsu_has_handler(gHttpHandler ? 1u : 0u) == 0) {
+    return NS_ERROR_UNEXPECTED;
+  }
+#else
   if (!gHttpHandler) {
     nsCOMPtr<nsIEventTarget> main = GetMainThreadSerialEventTarget();
     if (main) {
@@ -64,6 +86,7 @@ nsresult DNSUtils::CreateChannelHelper(nsIURI* aUri, nsIChannel** aResult) {
   if (!gHttpHandler) {
     return NS_ERROR_UNEXPECTED;
   }
+#endif
 
   RefPtr<TRRLoadInfo> loadInfo =
       new TRRLoadInfo(aUri, nsIContentPolicy::TYPE_OTHER);

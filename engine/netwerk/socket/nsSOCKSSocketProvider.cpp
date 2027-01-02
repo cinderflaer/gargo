@@ -9,6 +9,9 @@
 #include "nsError.h"
 #include "nsNamedPipeIOLayer.h"
 #include "nsSOCKSIOLayer.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using mozilla::OriginAttributes;
 using namespace mozilla::net;
@@ -48,9 +51,16 @@ static PRFileDesc* OpenTCPSocket(int32_t family, nsIProxyInfo* proxy) {
 static PRFileDesc* OpenTCPSocket(int32_t family, nsIProxyInfo* proxy) {
   nsAutoCString proxyHost;
   proxy->GetHost(proxyHost);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t isFile = fb_net_socks_is_file_prefix(
+      reinterpret_cast<const uint8_t*>(proxyHost.BeginReading()),
+      static_cast<uint64_t>(proxyHost.Length()));
+  family = fb_net_socks_pick_family(family, isFile != 0 ? 1u : 0u, AF_LOCAL);
+#else
   if (StringBeginsWith(proxyHost, "file://"_ns)) {
     family = AF_LOCAL;
   }
+#endif
 
   return PR_OpenTCPSocket(family);
 }
@@ -69,6 +79,18 @@ nsSOCKSSocketProvider::NewSocket(int32_t family, const char* host, int32_t port,
                                  PRFileDesc** result,
                                  nsITLSSocketControl** tlsSocketControl) {
   PRFileDesc* sock = OpenTCPSocket(family, proxy);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_socks_sock_null(sock ? 1u : 0u) != 0) {
+    return NS_ERROR_OUT_OF_MEMORY;
+  }
+
+  nsresult rv = nsSOCKSIOLayerAddToSocket(family, host, port, proxy, mVersion,
+                                          flags, tlsFlags, sock);
+  if (fb_net_socks_layer_ok(NS_SUCCEEDED(rv) ? 1u : 0u) != 0) {
+    *result = sock;
+    return NS_OK;
+  }
+#else
   if (!sock) {
     return NS_ERROR_OUT_OF_MEMORY;
   }
@@ -79,6 +101,7 @@ nsSOCKSSocketProvider::NewSocket(int32_t family, const char* host, int32_t port,
     *result = sock;
     return NS_OK;
   }
+#endif
 
   return NS_ERROR_SOCKET_CREATE_FAILED;
 }
@@ -93,6 +116,12 @@ nsSOCKSSocketProvider::AddToSocket(int32_t family, const char* host,
   nsresult rv = nsSOCKSIOLayerAddToSocket(family, host, port, proxy, mVersion,
                                           flags, tlsFlags, sock);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_socks_add_failed(NS_FAILED(rv) ? 1u : 0u) != 0) {
+    rv = NS_ERROR_SOCKET_CREATE_FAILED;
+  }
+#else
   if (NS_FAILED(rv)) rv = NS_ERROR_SOCKET_CREATE_FAILED;
+#endif
   return rv;
 }

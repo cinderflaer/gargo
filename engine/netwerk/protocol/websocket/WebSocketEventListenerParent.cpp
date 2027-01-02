@@ -6,6 +6,9 @@
 
 #include "WebSocketEventService.h"
 #include "WebSocketFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -31,7 +34,11 @@ WebSocketEventListenerParent::~WebSocketEventListenerParent() {
 }
 
 mozilla::ipc::IPCResult WebSocketEventListenerParent::RecvClose() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wselp_has_service(mService ? 1u : 0u) != 0) {
+#else
   if (mService) {
+#endif
     UnregisterListener();
     (void)Send__delete__(this);
   }
@@ -44,7 +51,11 @@ void WebSocketEventListenerParent::ActorDestroy(ActorDestroyReason aWhy) {
 }
 
 void WebSocketEventListenerParent::UnregisterListener() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wselp_should_unregister(mService ? 1u : 0u) != 0) {
+#else
   if (mService) {
+#endif
     DebugOnly<nsresult> rv = mService->RemoveListener(mInnerWindowID, this);
     MOZ_ASSERT(NS_SUCCEEDED(rv));
     mService = nullptr;
@@ -92,9 +103,15 @@ NS_IMETHODIMP
 WebSocketEventListenerParent::FrameReceived(uint32_t aWebSocketSerialID,
                                             uint64_t aHttpChannelId,
                                             nsIWebSocketFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wselp_frame_null(aFrame ? 1u : 0u) != 0) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (!aFrame) {
     return NS_ERROR_FAILURE;
   }
+#endif
 
   WebSocketFrame* frame = static_cast<WebSocketFrame*>(aFrame);
   (void)SendFrameReceived(aWebSocketSerialID, aHttpChannelId, frame->Data());
@@ -105,9 +122,15 @@ NS_IMETHODIMP
 WebSocketEventListenerParent::FrameSent(uint32_t aWebSocketSerialID,
                                         uint64_t aHttpChannelId,
                                         nsIWebSocketFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wselp_frame_null(aFrame ? 1u : 0u) != 0) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (!aFrame) {
     return NS_ERROR_FAILURE;
   }
+#endif
 
   WebSocketFrame* frame = static_cast<WebSocketFrame*>(aFrame);
   (void)SendFrameSent(aWebSocketSerialID, aHttpChannelId, frame->Data());

@@ -13,6 +13,9 @@
 #include "nsIProtocolProxyService2.h"
 #include "nsNetUtil.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -55,12 +58,21 @@ nsresult ProxyConfigLookup::DoProxyResolve(nsICancelable** aLookupCancellable) {
   // flag onto this stand-in channel so that proxy filters see DoH traffic for
   // what it is; IPPChannelFilter relies on it to keep DoH out of the IP
   // Protection tunnel.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_pcl_is_trr_channel(mIsTRRServiceChannel ? 1u : 0u) != 0) {
+    nsCOMPtr<nsIHttpChannelInternal> internal = do_QueryInterface(channel);
+    if (fb_net_pcl_has_http_internal(internal ? 1u : 0u) != 0) {
+      (void)internal->SetIsTRRServiceChannel(true);
+    }
+  }
+#else
   if (mIsTRRServiceChannel) {
     if (nsCOMPtr<nsIHttpChannelInternal> internal =
             do_QueryInterface(channel)) {
       (void)internal->SetIsTRRServiceChannel(true);
     }
   }
+#endif
 
   nsCOMPtr<nsIProtocolProxyService> pps;
   pps = mozilla::components::ProtocolProxy::Service(&rv);
@@ -73,7 +85,11 @@ nsresult ProxyConfigLookup::DoProxyResolve(nsICancelable** aLookupCancellable) {
   // then it is ok to use that version.
   nsCOMPtr<nsICancelable> proxyRequest;
   nsCOMPtr<nsIProtocolProxyService2> pps2 = do_QueryInterface(pps);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_pcl_use_pps2(pps2 ? 1u : 0u) != 0) {
+#else
   if (pps2) {
+#endif
     rv = pps2->AsyncResolve2(channel, mProxyResolveFlags, this, nullptr,
                              getter_AddRefs(proxyRequest));
   } else {
@@ -81,7 +97,11 @@ nsresult ProxyConfigLookup::DoProxyResolve(nsICancelable** aLookupCancellable) {
                            getter_AddRefs(proxyRequest));
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_pcl_has_out_cancel(aLookupCancellable ? 1u : 0u) != 0) {
+#else
   if (aLookupCancellable) {
+#endif
     proxyRequest.forget(aLookupCancellable);
   }
 

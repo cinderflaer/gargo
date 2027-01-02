@@ -8,6 +8,9 @@
 #include "mozilla/ModuleUtils.h"
 #include "mozilla/Omnijar.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #define MOZSRC_SCHEME "moz-src"
 
@@ -24,7 +27,11 @@ mozilla::StaticRefPtr<MozSrcProtocolHandler> MozSrcProtocolHandler::sSingleton;
 
 already_AddRefed<MozSrcProtocolHandler> MozSrcProtocolHandler::GetSingleton() {
   StaticMutexAutoLock lock(sMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_msrc_has_singleton(sSingleton ? 1u : 0u) == 0) {
+#else
   if (!sSingleton) {
+#endif
     RefPtr<MozSrcProtocolHandler> handler = new MozSrcProtocolHandler();
     if (NS_WARN_IF(NS_FAILED(handler->Init()))) {
       return nullptr;
@@ -34,7 +41,11 @@ already_AddRefed<MozSrcProtocolHandler> MozSrcProtocolHandler::GetSingleton() {
       StaticMutexAutoLock lock(sMutex);
       sSingleton = nullptr;
     };
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_msrc_run_on_main(NS_IsMainThread() ? 1u : 0u) != 0) {
+#else
     if (NS_IsMainThread()) {
+#endif
       RunOnShutdown(std::move(prevent_shutdown_race));
     } else {
       NS_DispatchToMainThread(NS_NewRunnableFunction(
@@ -65,14 +76,23 @@ bool MozSrcProtocolHandler::ResolveSpecialCases(const nsACString& aHost,
                                                 nsACString& aResult) {
   aResult = mGREURI;
   aResult.Append(aPathname);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_msrc_resolve_ok(1u) != 0;
+#else
   return true;
+#endif
 }
 
 nsresult MozSrcProtocolHandler::GetSubstitutionInternal(const nsACString& aRoot,
                                                         nsIURI** aResult) {
   nsAutoCString uri;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_msrc_subst_ok(
+          ResolveSpecialCases(aRoot, "/"_ns, "/"_ns, uri) ? 1u : 0u) == 0) {
+#else
   if (!ResolveSpecialCases(aRoot, "/"_ns, "/"_ns, uri)) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
 

@@ -11,6 +11,9 @@
 #include "nsIViewSourceChannel.h"
 #include "nsNetUtil.h"
 #include "nsQueryObject.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -22,10 +25,17 @@ void ParentChannelWrapper::Register(uint64_t aRegistrarId,
                                     uint64_t aContentParentId) {
   nsCOMPtr<nsIRedirectChannelRegistrar> registrar =
       RedirectChannelRegistrar::GetOrCreate();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_pcw_has_registrar(registrar ? 1u : 0u) == 0) {
+    // Shutdown is in progress.
+    return;
+  }
+#else
   if (!registrar) {
     // Shutdown is in progress.
     return;
   }
+#endif
   nsCOMPtr<nsIChannel> dummy;
   MOZ_ALWAYS_SUCCEEDS(NS_LinkRedirectChannels(aRegistrarId, aContentParentId,
                                               this, getter_AddRefs(dummy)));
@@ -57,7 +67,11 @@ ParentChannelWrapper::SetClassifierMatchedInfo(const nsACString& aList,
                                                const nsACString& aFullHash) {
   nsCOMPtr<nsIClassifiedChannel> classifiedChannel =
       do_QueryInterface(mChannel);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_pcw_has_classified(classifiedChannel ? 1u : 0u) != 0) {
+#else
   if (classifiedChannel) {
+#endif
     classifiedChannel->SetMatchedInfo(aList, aProvider, aFullHash);
   }
   return NS_OK;
@@ -68,7 +82,11 @@ ParentChannelWrapper::SetClassifierMatchedTrackingInfo(
     const nsACString& aLists, const nsACString& aFullHash) {
   nsCOMPtr<nsIClassifiedChannel> classifiedChannel =
       do_QueryInterface(mChannel);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_pcw_should_split_list(classifiedChannel ? 1u : 0u) != 0) {
+#else
   if (classifiedChannel) {
+#endif
     nsTArray<nsCString> lists, fullhashes;
     for (const nsACString& token : aLists.Split(',')) {
       lists.AppendElement(token);

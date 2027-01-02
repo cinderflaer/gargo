@@ -6,6 +6,9 @@
 
 #include "WebSocketEventService.h"
 #include "WebSocketFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -23,7 +26,11 @@ WebSocketEventListenerChild::~WebSocketEventListenerChild() {
 mozilla::ipc::IPCResult WebSocketEventListenerChild::RecvWebSocketCreated(
     const uint32_t& aWebSocketSerialID, const nsString& aURI,
     const nsCString& aProtocols) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wselc_can_dispatch(mService ? 1u : 0u) != 0) {
+#else
   if (mService) {
+#endif
     nsCOMPtr<nsIEventTarget> target = GetNeckoTarget();
     mService->WebSocketCreated(aWebSocketSerialID, mInnerWindowID, aURI,
                                aProtocols, target);
@@ -36,7 +43,11 @@ mozilla::ipc::IPCResult WebSocketEventListenerChild::RecvWebSocketOpened(
     const uint32_t& aWebSocketSerialID, const nsString& aEffectiveURI,
     const nsCString& aProtocols, const nsCString& aExtensions,
     const uint64_t& aHttpChannelId) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wselc_has_service(mService ? 1u : 0u) != 0) {
+#else
   if (mService) {
+#endif
     nsCOMPtr<nsIEventTarget> target = GetNeckoTarget();
     mService->WebSocketOpened(aWebSocketSerialID, mInnerWindowID, aEffectiveURI,
                               aProtocols, aExtensions, aHttpChannelId, target);

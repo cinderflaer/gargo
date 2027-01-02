@@ -7,6 +7,9 @@
 #include "MainThreadUtils.h"
 #include "nsIMemoryReporter.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using VoidPtrToSizeFn = uintptr_t (*)(const void* ptr);
 
@@ -26,6 +29,61 @@ NS_IMPL_ISUPPORTS(DataStorageManager, nsIDataStorageManager)
 NS_IMETHODIMP
 DataStorageManager::Get(nsIDataStorageManager::DataStorage aDataStorage,
                         nsIDataStorage** aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_dsm_not_main_thread(NS_IsMainThread() ? 1u : 0u) != 0) {
+    return NS_ERROR_NOT_SAME_THREAD;
+  }
+  nsAutoString filename;
+  size_t valueLength = static_cast<size_t>(fb_sec_dsm_value_len(
+      static_cast<uint32_t>(aDataStorage),
+      static_cast<uint32_t>(nsIDataStorageManager::SiteSecurityServiceState)));
+  if (fb_sec_dsm_valid_kind(
+          static_cast<uint32_t>(aDataStorage),
+          static_cast<uint32_t>(nsIDataStorageManager::AlternateServices),
+          static_cast<uint32_t>(nsIDataStorageManager::ClientAuthRememberList),
+          static_cast<uint32_t>(
+              nsIDataStorageManager::SiteSecurityServiceState),
+          static_cast<uint32_t>(
+              nsIDataStorageManager::SiteIntegrityServiceState)) == 0) {
+    return NS_ERROR_INVALID_ARG;
+  }
+  if (fb_sec_dsm_alt_svc_slot(
+          static_cast<uint32_t>(aDataStorage),
+          static_cast<uint32_t>(nsIDataStorageManager::AlternateServices)) !=
+      0) {
+    if (fb_sec_dsm_already_created(mAlternateServicesCreated ? 1u : 0u) != 0) {
+      return NS_ERROR_ALREADY_INITIALIZED;
+    }
+    mAlternateServicesCreated = true;
+    filename.Assign(u"AlternateServices"_ns);
+  } else if (aDataStorage == nsIDataStorageManager::ClientAuthRememberList) {
+    if (fb_sec_dsm_already_created(mClientAuthRememberListCreated ? 1u : 0u) !=
+        0) {
+      return NS_ERROR_ALREADY_INITIALIZED;
+    }
+    mClientAuthRememberListCreated = true;
+    filename.Assign(u"ClientAuthRememberList"_ns);
+  } else if (fb_sec_dsm_is_hsts(
+                 static_cast<uint32_t>(aDataStorage),
+                 static_cast<uint32_t>(
+                     nsIDataStorageManager::SiteSecurityServiceState)) != 0) {
+    if (fb_sec_dsm_already_created(mSiteSecurityServiceStateCreated ? 1u
+                                                                    : 0u) !=
+        0) {
+      return NS_ERROR_ALREADY_INITIALIZED;
+    }
+    mSiteSecurityServiceStateCreated = true;
+    filename.Assign(u"SiteSecurityServiceState"_ns);
+  } else {
+    if (fb_sec_dsm_already_created(mSiteIntegrityServiceStateCreated ? 1u
+                                                                     : 0u) !=
+        0) {
+      return NS_ERROR_ALREADY_INITIALIZED;
+    }
+    mSiteIntegrityServiceStateCreated = true;
+    filename.Assign(u"SiteIntegrityServiceState"_ns);
+  }
+#else
   if (!NS_IsMainThread()) {
     return NS_ERROR_NOT_SAME_THREAD;
   }
@@ -68,7 +126,7 @@ DataStorageManager::Get(nsIDataStorageManager::DataStorage aDataStorage,
     default:
       return NS_ERROR_INVALID_ARG;
   }
-  return make_data_storage(&filename, valueLength, &DataStorageMallocSizeOf,
+#endif  return make_data_storage(&filename, valueLength, &DataStorageMallocSizeOf,
                            &DataStorageMallocEnclosingSizeOf, aResult);
 }
 

@@ -13,14 +13,23 @@
 
 #include "ConnectionHandle.h"
 #include "nsHttpHandler.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
 
 ConnectionHandle::~ConnectionHandle() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_chdl_has_conn(mConn ? 1u : 0u) != 0) {
+    nsresult rv = gHttpHandler->ReclaimConnection(mConn);
+    if (fb_http_chdl_reclaim_failed(NS_FAILED(rv) ? 1u : 0u) != 0) {
+#else
   if (mConn) {
     nsresult rv = gHttpHandler->ReclaimConnection(mConn);
     if (NS_FAILED(rv)) {
+#endif
       LOG(
           ("ConnectionHandle::~ConnectionHandle\n"
            "    failed to reclaim connection %p\n",
@@ -54,7 +63,11 @@ WebTransportSessionBase* ConnectionHandle::GetWebTransportSession(
 
 bool ConnectionHandle::IsPersistent() {
   MOZ_ASSERT(OnSocketThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_chdl_is_persistent(mConn->IsPersistent() ? 1u : 0u) != 0;
+#else
   return mConn->IsPersistent();
+#endif
 }
 
 bool ConnectionHandle::IsReused() {
