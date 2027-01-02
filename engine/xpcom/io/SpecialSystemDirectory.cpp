@@ -435,6 +435,55 @@ static nsresult GetUnixXDGUserDirectory(SystemDirectories aSystemDirectory,
   nsresult rv;
   nsCOMPtr<nsIFile> file;
   bool exists;
+#  ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ssd2_has_dir(dir ? 1 : 0) != 0) {
+    rv = NS_NewNativeLocalFile(nsDependentCString(dir), getter_AddRefs(file));
+    free(dir);
+
+    if (fb_xpcom_ssd2_new_fail(static_cast<uint32_t>(rv)) != 0) {
+      return rv;
+    }
+
+    rv = file->Exists(&exists);
+    if (fb_xpcom_ssd2_ex_fail(static_cast<uint32_t>(rv)) != 0) {
+      return rv;
+    }
+
+    if (fb_xpcom_ssd2_not_ex(exists ? 1 : 0) != 0) {
+      rv = file->Create(nsIFile::DIRECTORY_TYPE, 0755);
+      if (fb_xpcom_ssd2_cr_fail(static_cast<uint32_t>(rv)) != 0) {
+        return rv;
+      }
+    }
+  } else if (fb_xpcom_ssd_is_desktop(static_cast<uint32_t>(aSystemDirectory),
+                                     static_cast<uint32_t>(Unix_XDG_Desktop)) !=
+             0u) {
+    // for the XDG desktop dir, fall back to HOME/Desktop
+    // (for historical compatibility)
+    nsCOMPtr<nsIFile> home;
+    rv = GetUnixHomeDir(getter_AddRefs(home));
+    if (fb_xpcom_ssd2_home_fail(static_cast<uint32_t>(rv)) != 0) {
+      return rv;
+    }
+
+    rv = home->Clone(getter_AddRefs(file));
+    if (fb_xpcom_ssd2_clone_fail(static_cast<uint32_t>(rv)) != 0) {
+      return rv;
+    }
+
+    rv = file->AppendNative("Desktop"_ns);
+    if (fb_xpcom_ssd2_app_fail(static_cast<uint32_t>(rv)) != 0) {
+      return rv;
+    }
+
+    rv = file->Exists(&exists);
+    if (fb_xpcom_ssd2_ex2_fail(static_cast<uint32_t>(rv)) != 0) {
+      return rv;
+    }
+
+    // fallback to HOME only if HOME/Desktop doesn't exist
+    if (fb_xpcom_ssd2_not_ex2(exists ? 1 : 0) != 0) {
+#  else
   if (dir) {
     rv = NS_NewNativeLocalFile(nsDependentCString(dir), getter_AddRefs(file));
     free(dir);
@@ -454,13 +503,7 @@ static nsresult GetUnixXDGUserDirectory(SystemDirectories aSystemDirectory,
         return rv;
       }
     }
-#  ifdef MOZ_FIREBLOOD_GECKO
-  } else if (fb_xpcom_ssd_is_desktop(static_cast<uint32_t>(aSystemDirectory),
-                                     static_cast<uint32_t>(Unix_XDG_Desktop)) !=
-             0u) {
-#  else
   } else if (Unix_XDG_Desktop == aSystemDirectory) {
-#  endif
     // for the XDG desktop dir, fall back to HOME/Desktop
     // (for historical compatibility)
     nsCOMPtr<nsIFile> home;
@@ -486,6 +529,7 @@ static nsresult GetUnixXDGUserDirectory(SystemDirectories aSystemDirectory,
 
     // fallback to HOME only if HOME/Desktop doesn't exist
     if (!exists) {
+#  endif
       file = std::move(home);
     }
   } else {

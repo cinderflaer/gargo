@@ -38,7 +38,13 @@ class AvailableEvent final : public Runnable {
     // ping
     if (!NS_IsMainThread()) {
       uint64_t size = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (NS_WARN_IF(fb_xpcom_islh2_run_avail_fail(
+                         static_cast<uint32_t>(mStream->Available(&size))) !=
+                     0)) {
+#else
       if (NS_WARN_IF(NS_FAILED(mStream->Available(&size)))) {
+#endif
         mSize = -1;
       } else {
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -145,7 +151,12 @@ bool InputStreamLengthHelper::GetSyncLength(nsIInputStream* aStream,
   // streams.
   if (NS_IsMainThread()) {
     bool nonBlocking = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_islh2_mt_nb_fail(static_cast<uint32_t>(
+                       aStream->IsNonBlocking(&nonBlocking))) != 0)) {
+#else
     if (NS_WARN_IF(NS_FAILED(aStream->IsNonBlocking(&nonBlocking)))) {
+#endif
       // Let's return -1. There is nothing else we can do here.
       return true;
     }
@@ -162,7 +173,11 @@ bool InputStreamLengthHelper::GetSyncLength(nsIInputStream* aStream,
   // Fallback using available().
   uint64_t available = 0;
   nsresult rv = aStream->Available(&available);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_islh2_avail_fail(static_cast<uint32_t>(rv)) != 0)) {
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
     // Let's return -1. There is nothing else we can do here.
     return true;
   }
@@ -281,6 +296,18 @@ InputStreamLengthHelper::Run() {
   // Async length access.
   nsCOMPtr<nsIAsyncInputStreamLength> asyncStreamLength =
       do_QueryInterface(mStream);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_islh2_has_async_len(asyncStreamLength ? 1 : 0) != 0) {
+    nsresult rv =
+        asyncStreamLength->AsyncLengthWait(this, GetCurrentSerialEventTarget());
+    if (NS_WARN_IF(fb_xpcom_islh2_async_wait_fail(static_cast<uint32_t>(rv)) !=
+                   0)) {
+      ExecCallback(-1);
+    }
+
+    return NS_OK;
+  }
+#else
   if (asyncStreamLength) {
     nsresult rv =
         asyncStreamLength->AsyncLengthWait(this, GetCurrentSerialEventTarget());
@@ -290,6 +317,7 @@ InputStreamLengthHelper::Run() {
 
     return NS_OK;
   }
+#endif
 
   // Fallback using available().
   uint64_t available = 0;

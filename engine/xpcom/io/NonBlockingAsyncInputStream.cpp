@@ -75,9 +75,15 @@ nsresult NonBlockingAsyncInputStream::Create(
 
   bool nonBlocking = false;
   nsresult rv = inputStream->IsNonBlocking(&nonBlocking);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_nbai2_nb_fail(static_cast<uint32_t>(rv)) != 0)) {
+    return rv;
+  }
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#endif
 
   MOZ_DIAGNOSTIC_ASSERT(nonBlocking);
 
@@ -164,10 +170,17 @@ NonBlockingAsyncInputStream::Close() {
 
     NS_ENSURE_STATE(mInputStream);
     nsresult rv = mInputStream->Close();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_nbai2_close_fail(static_cast<uint32_t>(rv)) != 0)) {
+      mWaitClosureOnly.reset();
+      return rv;
+    }
+#else
     if (NS_WARN_IF(NS_FAILED(rv))) {
       mWaitClosureOnly.reset();
       return rv;
     }
+#endif
 
     // If we have a WaitClosureOnly runnable, it's time to use it.
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -301,6 +314,17 @@ NonBlockingAsyncInputStream::Clone(nsIInputStream** aResult) {
 
   nsCOMPtr<nsIInputStream> clonedStream;
   nsresult rv = mWeakCloneableInputStream->Clone(getter_AddRefs(clonedStream));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_nbai2_clone_fail(static_cast<uint32_t>(rv)) != 0)) {
+    return rv;
+  }
+
+  nsCOMPtr<nsIAsyncInputStream> asyncStream;
+  rv = Create(clonedStream.forget(), getter_AddRefs(asyncStream));
+  if (NS_WARN_IF(fb_xpcom_nbai2_cr_fail(static_cast<uint32_t>(rv)) != 0)) {
+    return rv;
+  }
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
@@ -310,6 +334,7 @@ NonBlockingAsyncInputStream::Clone(nsIInputStream** aResult) {
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#endif
 
   asyncStream.forget(aResult);
   return NS_OK;

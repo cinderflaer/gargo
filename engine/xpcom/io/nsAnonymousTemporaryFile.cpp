@@ -71,6 +71,18 @@ static nsresult GetTempDir(nsIFile** aTempDir) {
   // in a subdir of the temp dir and delete that in an idle service observer
   // to ensure it's been cleared.
   rv = tmpFile->AppendNative(nsDependentCString("mozilla-temp-files"));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_atf2_app_fail(static_cast<uint32_t>(rv)) != 0)) {
+    return rv;
+  }
+  rv = tmpFile->Create(nsIFile::DIRECTORY_TYPE, 0700);
+  if (NS_WARN_IF(fb_xpcom_atf2_cr_fail(
+                     static_cast<uint32_t>(rv),
+                     static_cast<uint32_t>(NS_ERROR_FILE_ALREADY_EXISTS)) !=
+                 0)) {
+    return rv;
+  }
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
@@ -78,6 +90,7 @@ static nsresult GetTempDir(nsIFile** aTempDir) {
   if (rv != NS_ERROR_FILE_ALREADY_EXISTS && NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#endif
 #endif
 
   tmpFile.forget(aTempDir);
@@ -205,9 +218,15 @@ class nsAnonTempFileRemover final : public nsIObserver, public nsINamed {
     // Register shutdown observer so we can cancel the timer if we shutdown
     // before the timer runs.
     nsCOMPtr<nsIObserverService> obsSrv = services::GetObserverService();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_atf2_no_obs(obsSrv ? 1 : 0) != 0)) {
+      return NS_ERROR_FAILURE;
+    }
+#else
     if (NS_WARN_IF(!obsSrv)) {
       return NS_ERROR_FAILURE;
     }
+#endif
     return obsSrv->AddObserver(this, XPCOM_SHUTDOWN_TOPIC, false);
   }
 
@@ -267,9 +286,15 @@ class nsAnonTempFileRemover final : public nsIObserver, public nsINamed {
   void RemoveAnonTempFileFiles() {
     nsCOMPtr<nsIFile> tmpDir;
     nsresult rv = GetTempDir(getter_AddRefs(tmpDir));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_atf2_rm_get_fail(static_cast<uint32_t>(rv)) != 0)) {
+      return;
+    }
+#else
     if (NS_WARN_IF(NS_FAILED(rv))) {
       return;
     }
+#endif
 
     // Remove the directory recursively.
     tmpDir->Remove(true);

@@ -2096,10 +2096,17 @@ nsresult nsMemoryReporterManager::StartGettingReports() {
         getter_AddRefs(timer), TimeoutCallback, this,
         StaticPrefs::memory_reporter_timeout(), nsITimer::TYPE_ONE_SHOT,
         "nsMemoryReporterManager::StartGettingReports"_ns);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_mrm2_tmr_fail(static_cast<uint32_t>(rv)) != 0)) {
+      FinishReporting();
+      return rv;
+    }
+#else
     if (NS_WARN_IF(NS_FAILED(rv))) {
       FinishReporting();
       return rv;
     }
+#endif
 
     MOZ_ASSERT(!s->mTimer);
     s->mTimer.swap(timer);
@@ -2356,11 +2363,20 @@ bool nsMemoryReporterManager::StartChildReport(
     FILE* dmdFile = nullptr;
     nsresult rv = nsMemoryInfoDumper::OpenDMDFile(aState->mDMDDumpIdent,
                                                   aChild->Pid(), &dmdFile);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_mrm2_dmd_open_fail(static_cast<uint32_t>(rv)) !=
+                   0)) {
+      // Proceed with the memory report as if DMD were disabled.
+      dmdFile = nullptr;
+    }
+    if (fb_xpcom_mrm2_has_dmd(dmdFile ? 1 : 0) != 0) {
+#else
     if (NS_WARN_IF(NS_FAILED(rv))) {
       // Proceed with the memory report as if DMD were disabled.
       dmdFile = nullptr;
     }
     if (dmdFile) {
+#endif
       dmdFileDesc = Some(mozilla::ipc::FILEToFileDescriptor(dmdFile));
       fclose(dmdFile);
     }
@@ -3200,6 +3216,33 @@ nsMemoryReporterManager::SizeOfTab(mozIDOMWindowProxy* aTopWindow,
                                    double* aNonJSMilliseconds) {
   nsCOMPtr<nsIGlobalObject> global = do_QueryInterface(aTopWindow);
   auto* piWindow = nsPIDOMWindowOuter::From(aTopWindow);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_mrm2_tab_no_win(global ? 1 : 0, piWindow ? 1 : 0) !=
+                 0)) {
+    return NS_ERROR_FAILURE;
+  }
+
+  TimeStamp t1 = TimeStamp::Now();
+
+  // Measure JS memory consumption (and possibly some non-JS consumption, via
+  // |jsPrivateSize|).
+  size_t jsObjectsSize, jsStringsSize, jsPrivateSize, jsOtherSize;
+  nsresult rv = mSizeOfTabFns.mJS(global->GetGlobalJSObject(), &jsObjectsSize,
+                                  &jsStringsSize, &jsPrivateSize, &jsOtherSize);
+  if (NS_WARN_IF(fb_xpcom_mrm2_tab_js_fail(static_cast<uint32_t>(rv)) != 0)) {
+    return rv;
+  }
+
+  TimeStamp t2 = TimeStamp::Now();
+
+  // Measure non-JS memory consumption.
+  size_t domSize, styleSize, otherSize;
+  rv = mSizeOfTabFns.mNonJS(piWindow, &domSize, &styleSize, &otherSize);
+  if (NS_WARN_IF(fb_xpcom_mrm2_tab_nonjs_fail(static_cast<uint32_t>(rv)) !=
+                 0)) {
+    return rv;
+  }
+#else
   if (NS_WARN_IF(!global) || NS_WARN_IF(!piWindow)) {
     return NS_ERROR_FAILURE;
   }
@@ -3223,6 +3266,7 @@ nsMemoryReporterManager::SizeOfTab(mozIDOMWindowProxy* aTopWindow,
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#endif
 
   TimeStamp t3 = TimeStamp::Now();
 

@@ -1435,6 +1435,20 @@ Result<Ok, LogError> CollectorLogAnalyzerBackground::InitImpl(
   }
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_cla2_have_gc(mHaveGC ? 1 : 0) != 0) {
+    rv = NS_NewLocalFile(aGCLogPath, getter_AddRefs(gcLogFile));
+    if (fb_xpcom_cla2_gc_new_fail(static_cast<uint32_t>(rv)) != 0) {
+      return Err(LogError(rv, "NS_NewLocalFile failed for GC log"));
+    }
+    int64_t fileSize;
+    rv = gcLogFile->GetFileSize(&fileSize);
+    if (fb_xpcom_cla2_gc_sz_fail(static_cast<uint32_t>(rv)) != 0) {
+      return Err(LogError(rv, "GetFileSize failed for GC log"));
+    }
+    mGCFileSize = totalGCFileSize = fileSize;
+  }
+#else
   if (mHaveGC) {
     rv = NS_NewLocalFile(aGCLogPath, getter_AddRefs(gcLogFile));
     if (NS_FAILED(rv)) {
@@ -1447,6 +1461,7 @@ Result<Ok, LogError> CollectorLogAnalyzerBackground::InitImpl(
     }
     mGCFileSize = totalGCFileSize = fileSize;
   }
+#endif
 
   int64_t maxChunkSize = 128 * 1024 * 1024;
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -1458,6 +1473,33 @@ Result<Ok, LogError> CollectorLogAnalyzerBackground::InitImpl(
 #endif
   auto buffer = std::make_unique<char[]>(bufferSize);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_cla2_have_cc(mHaveCC ? 1 : 0) != 0) {
+    RefPtr<nsFileRandomAccessStream> ccStream = new nsFileRandomAccessStream();
+    rv = ccStream->Init(ccLogFile, PR_RDONLY, 0, 0);
+    if (fb_xpcom_cla2_cc_open_fail(static_cast<uint32_t>(rv)) != 0) {
+      return Err(LogError(rv, "Failed to open CC log file at `%s`",
+                          ccLogFile->HumanReadablePath().get()));
+    }
+
+    int64_t offset = 0;
+    while (fb_xpcom_cla2_cc_more(offset, totalCCFileSize) != 0) {
+      rv = ccStream->Seek(PR_SEEK_SET, offset);
+      if (fb_xpcom_cla2_cc_seek_fail(static_cast<uint32_t>(rv)) != 0) {
+        return Err(LogError(rv, "Failed to seek in CC log file"));
+      }
+
+      uint32_t toRead =
+          fb_xpcom_cclog_read_amt(bufferSize, totalCCFileSize, offset);
+      uint32_t bytesRead = 0;
+      rv = ccStream->Read(buffer.get(), toRead, &bytesRead);
+      if (fb_xpcom_cla2_cc_read_fail(static_cast<uint32_t>(rv)) != 0) {
+        return Err(LogError(rv, "Failed to read CC log file"));
+      }
+      if (fb_xpcom_cla2_cc_eof(bytesRead) != 0) {
+        return Err(
+            LogError(NS_ERROR_FILE_CORRUPTED, "Unexpected end of CC file"));
+#else
   if (mHaveCC) {
     RefPtr<nsFileRandomAccessStream> ccStream = new nsFileRandomAccessStream();
     rv = ccStream->Init(ccLogFile, PR_RDONLY, 0, 0);
@@ -1473,13 +1515,8 @@ Result<Ok, LogError> CollectorLogAnalyzerBackground::InitImpl(
         return Err(LogError(rv, "Failed to seek in CC log file"));
       }
 
-#ifdef MOZ_FIREBLOOD_GECKO
-      uint32_t toRead =
-          fb_xpcom_cclog_read_amt(bufferSize, totalCCFileSize, offset);
-#else
       uint32_t toRead =
           uint32_t(std::min(int64_t(bufferSize - 1), totalCCFileSize - offset));
-#endif
       uint32_t bytesRead = 0;
       rv = ccStream->Read(buffer.get(), toRead, &bytesRead);
       if (NS_FAILED(rv)) {
@@ -1488,6 +1525,7 @@ Result<Ok, LogError> CollectorLogAnalyzerBackground::InitImpl(
       if (bytesRead == 0) {
         return Err(
             LogError(NS_ERROR_FILE_CORRUPTED, "Unexpected end of CC file"));
+#endif
       }
       buffer.get()[bytesRead] = '\0';
 
@@ -1507,6 +1545,32 @@ Result<Ok, LogError> CollectorLogAnalyzerBackground::InitImpl(
   }
 
   if (mHaveGC) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    RefPtr<nsFileRandomAccessStream> gcStream = new nsFileRandomAccessStream();
+    rv = gcStream->Init(gcLogFile, PR_RDONLY, 0, 0);
+    if (fb_xpcom_cla2_gc_open_fail(static_cast<uint32_t>(rv)) != 0) {
+      return Err(LogError(rv, "Failed to open GC log file at `%s`",
+                          gcLogFile->HumanReadablePath().get()));
+    }
+
+    int64_t offset = 0;
+    while (fb_xpcom_cla2_gc_more(offset, totalGCFileSize) != 0) {
+      rv = gcStream->Seek(PR_SEEK_SET, offset);
+      if (fb_xpcom_cla2_gc_seek_fail(static_cast<uint32_t>(rv)) != 0) {
+        return Err(LogError(rv, "Failed to seek in GC log file"));
+      }
+
+      uint32_t toRead =
+          fb_xpcom_cclog_read_amt(bufferSize, totalGCFileSize, offset);
+      uint32_t bytesRead = 0;
+      rv = gcStream->Read(buffer.get(), toRead, &bytesRead);
+      if (fb_xpcom_cla2_gc_read_fail(static_cast<uint32_t>(rv)) != 0) {
+        return Err(LogError(rv, "Failed to read GC log file"));
+      }
+      if (fb_xpcom_cla2_gc_eof(bytesRead) != 0) {
+        return Err(
+            LogError(NS_ERROR_FILE_CORRUPTED, "Unexpected end of GC file"));
+#else
     RefPtr<nsFileRandomAccessStream> gcStream = new nsFileRandomAccessStream();
     rv = gcStream->Init(gcLogFile, PR_RDONLY, 0, 0);
     if (NS_FAILED(rv)) {
@@ -1521,13 +1585,8 @@ Result<Ok, LogError> CollectorLogAnalyzerBackground::InitImpl(
         return Err(LogError(rv, "Failed to seek in GC log file"));
       }
 
-#ifdef MOZ_FIREBLOOD_GECKO
-      uint32_t toRead =
-          fb_xpcom_cclog_read_amt(bufferSize, totalGCFileSize, offset);
-#else
       uint32_t toRead =
           uint32_t(std::min(int64_t(bufferSize - 1), totalGCFileSize - offset));
-#endif
       uint32_t bytesRead = 0;
       rv = gcStream->Read(buffer.get(), toRead, &bytesRead);
       if (NS_FAILED(rv)) {
@@ -1536,6 +1595,7 @@ Result<Ok, LogError> CollectorLogAnalyzerBackground::InitImpl(
       if (bytesRead == 0) {
         return Err(
             LogError(NS_ERROR_FILE_CORRUPTED, "Unexpected end of GC file"));
+#endif
       }
       buffer.get()[bytesRead] = '\0';
 

@@ -226,6 +226,22 @@ nsresult nsAppFileLocationProvider::CloneMozBinDirectory(nsIFile** aLocalFile) {
     rv =
         directoryService->Get(NS_XPCOM_CURRENT_PROCESS_DIR, NS_GET_IID(nsIFile),
                               getter_AddRefs(mMozBinDirectory));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_aflp2_bin_xpcom_fail(static_cast<uint32_t>(rv)) != 0) {
+      rv = directoryService->Get(NS_OS_CURRENT_PROCESS_DIR, NS_GET_IID(nsIFile),
+                                 getter_AddRefs(mMozBinDirectory));
+      if (fb_xpcom_aflp2_bin_os_fail(static_cast<uint32_t>(rv)) != 0) {
+        return rv;
+      }
+    }
+  }
+
+  nsCOMPtr<nsIFile> aFile;
+  rv = mMozBinDirectory->Clone(getter_AddRefs(aFile));
+  if (fb_xpcom_aflp2_bin_clone_fail(static_cast<uint32_t>(rv)) != 0) {
+    return rv;
+  }
+#else
     if (NS_FAILED(rv)) {
       rv = directoryService->Get(NS_OS_CURRENT_PROCESS_DIR, NS_GET_IID(nsIFile),
                                  getter_AddRefs(mMozBinDirectory));
@@ -240,6 +256,7 @@ nsresult nsAppFileLocationProvider::CloneMozBinDirectory(nsIFile** aLocalFile) {
   if (NS_FAILED(rv)) {
     return rv;
   }
+#endif
 
   NS_IF_ADDREF(*aLocalFile = aFile);
   return NS_OK;
@@ -293,9 +310,15 @@ nsresult nsAppFileLocationProvider::GetProductDirectory(nsIFile** aLocalFile,
   const char* homeDir = PR_GetEnv("HOME");
   rv = NS_NewNativeLocalFile(nsDependentCString(homeDir),
                              getter_AddRefs(localDir));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_aflp2_prod_new_fail(static_cast<uint32_t>(rv)) != 0) {
+    return rv;
+  }
+#else
   if (NS_FAILED(rv)) {
     return rv;
   }
+#endif
 
 #  if defined(MOZ_WIDGET_GTK)
   rv = nsXREDirProvider::GetLegacyOrXDGHomePath(homeDir,
@@ -333,9 +356,15 @@ nsresult nsAppFileLocationProvider::GetProductDirectory(nsIFile** aLocalFile,
   rv = localDir->AppendNative(DEFAULT_PRODUCT_DIR);
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_aflp2_prod_app_fail(static_cast<uint32_t>(rv)) != 0) {
+    return rv;
+  }
+#else
   if (NS_FAILED(rv)) {
     return rv;
   }
+#endif
 
   rv = localDir->Exists(&exists);
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -347,9 +376,15 @@ nsresult nsAppFileLocationProvider::GetProductDirectory(nsIFile** aLocalFile,
     rv = localDir->Create(nsIFile::DIRECTORY_TYPE, 0700);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_aflp2_prod_cr_fail(static_cast<uint32_t>(rv)) != 0) {
+    return rv;
+  }
+#else
   if (NS_FAILED(rv)) {
     return rv;
   }
+#endif
 
   localDir.forget(aLocalFile);
 
@@ -379,9 +414,15 @@ nsresult nsAppFileLocationProvider::GetDefaultUserProfileRoot(
   nsCOMPtr<nsIFile> localDir;
 
   rv = GetProductDirectory(getter_AddRefs(localDir), aLocal);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_aflp2_prof_get_fail(static_cast<uint32_t>(rv)) != 0) {
+    return rv;
+  }
+#else
   if (NS_FAILED(rv)) {
     return rv;
   }
+#endif
 
 #if defined(MOZ_WIDGET_COCOA) || defined(XP_WIN)
   // These 3 platforms share this part of the path - do them as one
