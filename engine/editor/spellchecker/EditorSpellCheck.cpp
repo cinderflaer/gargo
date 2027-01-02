@@ -44,6 +44,9 @@
 #include "nsStyleUtil.h"            // for nsStyleUtil
 #include "nsXULAppAPI.h"            // for XRE_GetProcessType
 #include "nsCharSeparatedTokenizer.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -59,13 +62,21 @@ class UpdateDictionaryHolder {
 
  public:
   explicit UpdateDictionaryHolder(EditorSpellCheck* esc) : mSpellCheck(esc) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_esc_has_spellcheck(mSpellCheck ? 1 : 0) != 0) {
+#else
     if (mSpellCheck) {
+#endif
       mSpellCheck->BeginUpdateDictionary();
     }
   }
 
   ~UpdateDictionaryHolder() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_esc_has_spellcheck(mSpellCheck ? 1 : 0) != 0) {
+#else
     if (mSpellCheck) {
+#endif
       mSpellCheck->EndUpdateDictionary();
     }
   }
@@ -80,7 +91,11 @@ static nsIURI* GetDocumentURI(EditorBase* aEditor) {
   MOZ_ASSERT(aEditor);
 
   Document* doc = aEditor->AsEditorBase()->GetDocument();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_esc_no_doc(doc ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!doc)) {
+#endif
     return nullptr;
   }
 
@@ -111,7 +126,11 @@ static void StringToDictionaries(const nsCString& aString,
   nsTArray<nsCString> asDictionaries;
   for (const nsACString& token :
        nsCCharSeparatedTokenizer(aString, ',').ToRange()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_esc_empty_token(token.IsEmpty() ? 1 : 0) != 0) {
+#else
     if (token.IsEmpty()) {
+#endif
       continue;
     }
     aDictionaries.AppendElement(token);
@@ -172,20 +191,32 @@ class ContentPrefInitializerRunnable final : public Runnable {
         mCallback(aCallback) {}
 
   NS_IMETHOD Run() override {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_esc_is_destroyed(mEditorBase->Destroyed() ? 1 : 0) != 0) {
+#else
     if (mEditorBase->Destroyed()) {
+#endif
       mCallback->HandleError(NS_ERROR_NOT_AVAILABLE);
       return NS_OK;
     }
 
     nsCOMPtr<nsIContentPrefService2> contentPrefService =
         do_GetService(NS_CONTENT_PREF_SERVICE_CONTRACTID);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_widget_esc_no_cps(contentPrefService ? 1 : 0) != 0)) {
+#else
     if (NS_WARN_IF(!contentPrefService)) {
+#endif
       mCallback->HandleError(NS_ERROR_NOT_AVAILABLE);
       return NS_OK;
     }
 
     nsCOMPtr<nsIURI> docUri = GetDocumentURI(mEditorBase);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_widget_esc_no_uri(docUri ? 1 : 0) != 0)) {
+#else
     if (NS_WARN_IF(!docUri)) {
+#endif
       mCallback->HandleError(NS_ERROR_FAILURE);
       return NS_OK;
     }
@@ -315,17 +346,29 @@ mozSpellChecker* EditorSpellCheck::GetSpellChecker() { return mSpellChecker; }
 NS_IMETHODIMP
 EditorSpellCheck::CanSpellCheck(bool* aCanSpellCheck) {
   RefPtr<mozSpellChecker> spellChecker = mSpellChecker;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_esc_no_sc_create(spellChecker ? 1 : 0) != 0) {
+#else
   if (!spellChecker) {
+#endif
     spellChecker = mozSpellChecker::Create();
     MOZ_ASSERT(spellChecker);
   }
   nsTArray<nsCString> dictList;
   nsresult rv = spellChecker->GetDictionaryList(&dictList);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_esc_rv_failed(NS_FAILED(rv) ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aCanSpellCheck = fb_widget_esc_can_check(dictList.IsEmpty() ? 1 : 0) != 0;
+#else
   *aCanSpellCheck = !dictList.IsEmpty();
+#endif
   return NS_OK;
 }
 
@@ -338,7 +381,11 @@ class CallbackCaller final : public Runnable {
   ~CallbackCaller() { Run(); }
 
   NS_IMETHOD Run() override {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_esc_has_callback(mCallback ? 1 : 0) != 0) {
+#else
     if (mCallback) {
+#endif
       mCallback->EditorSpellCheckDone();
       mCallback = nullptr;
     }
@@ -353,11 +400,21 @@ NS_IMETHODIMP
 EditorSpellCheck::InitSpellChecker(nsIEditor* aEditor,
                                    bool aEnableSelectionChecking,
                                    nsIEditorSpellCheckCallback* aCallback) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_esc_has_editor(aEditor ? 1 : 0) == 0) {
+    return NS_ERROR_NULL_POINTER;
+  }
+#else
   NS_ENSURE_TRUE(aEditor, NS_ERROR_NULL_POINTER);
+#endif
   mEditor = aEditor->AsEditorBase();
 
   RefPtr<Document> doc = mEditor->GetDocument();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_esc_no_init_doc(doc ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!doc)) {
+#endif
     return NS_ERROR_FAILURE;
   }
 

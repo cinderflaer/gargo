@@ -19729,6 +19729,99 @@ uint8_t fb_widget_elb_br_following_lb(
 uint8_t fb_widget_elb_is_padding_empty(
     uint8_t followed,
     uint8_t following);
+uint8_t fb_widget_fci_no_abstract_range(
+    uint8_t has_ptr);
+uint8_t fb_widget_fci_not_positioned(
+    uint8_t is_pos);
+uint8_t fb_widget_fci_no_range(
+    uint8_t has_ptr);
+uint8_t fb_widget_fci_no_iter(
+    uint8_t has_iter);
+uint8_t fb_widget_fci_not_forward(
+    int32_t dir,
+    int32_t fwd);
+uint8_t fb_widget_fci_not_backward(
+    int32_t dir,
+    int32_t bwd);
+uint8_t fb_widget_fci_is_done(
+    uint8_t done);
+uint8_t fb_widget_fci_in_range_res(
+    int32_t start_cmp,
+    int32_t end_cmp);
+uint8_t fb_widget_fci_is_forward(
+    int32_t dir,
+    int32_t fwd);
+uint8_t fb_widget_fci_has_next_node(
+    uint8_t has_node);
+uint8_t fb_widget_fci_can_filter(
+    uint8_t has_node,
+    uint8_t has_filter);
+uint8_t fb_widget_fci_out_or_no_iter(
+    uint8_t out_of_range,
+    uint8_t has_iter);
+uint8_t fb_widget_fci_no_parent(
+    uint8_t has_parent);
+uint8_t fb_widget_fci_diff_node(
+    uint64_t a,
+    uint64_t b);
+uint8_t fb_widget_esc_has_spellcheck(
+    uint8_t has_sc);
+uint8_t fb_widget_esc_no_doc(
+    uint8_t has_doc);
+uint8_t fb_widget_esc_empty_token(
+    uint8_t is_empty);
+uint8_t fb_widget_esc_is_destroyed(
+    uint8_t destroyed);
+uint8_t fb_widget_esc_no_cps(
+    uint8_t has_cps);
+uint8_t fb_widget_esc_no_uri(
+    uint8_t has_uri);
+uint8_t fb_widget_esc_no_sc_create(
+    uint8_t has_sc);
+uint8_t fb_widget_esc_can_check(
+    uint8_t is_empty);
+uint8_t fb_widget_esc_has_callback(
+    uint8_t has_cb);
+uint8_t fb_widget_esc_no_init_doc(
+    uint8_t has_doc);
+uint8_t fb_widget_esc_rv_failed(
+    uint8_t failed);
+uint8_t fb_widget_esc_has_editor(
+    uint8_t has_ed);
+uint8_t fb_widget_dap_is_print_doc(
+    uint8_t is_print);
+uint8_t fb_widget_dap_missing_domain(
+    uint64_t req,
+    uint64_t active);
+uint64_t fb_widget_dap_merge_domains(
+    uint64_t req,
+    uint64_t active);
+uint8_t fb_widget_dap_no_acc_svc(
+    uint8_t has_svc);
+uint8_t fb_widget_dap_disallow_domains(
+    uint8_t allowed);
+uint8_t fb_widget_dap_is_shutdown(
+    uint8_t shutdown);
+uint8_t fb_widget_dap_empty_tree(
+    uint8_t is_empty);
+uint8_t fb_widget_dap_same_parent_id(
+    uint64_t cur_id,
+    uint64_t last_id);
+uint8_t fb_widget_dap_no_parent(
+    uint8_t has_parent);
+uint8_t fb_widget_dap_invalid_idx(
+    uint32_t idx,
+    uint32_t count);
+uint8_t fb_widget_dap_no_child(
+    uint8_t has_child);
+uint8_t fb_widget_dap_is_root_first(
+    uint8_t has_root,
+    uint64_t pending);
+uint8_t fb_widget_dap_should_attach(
+    uint8_t complete,
+    uint8_t is_not_root);
+uint8_t fb_widget_dap_is_id_zero(
+    uint64_t id);
 
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(

@@ -27,6 +27,9 @@
 #include "nsIIOService.h"
 #include "xpcAccEvents.h"
 #include "xpcAccessibleDocument.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #if defined(XP_WIN)
 #  include "Compatibility.h"
@@ -76,7 +79,11 @@ DocAccessibleParent::~DocAccessibleParent() {
 }
 
 uint64_t DocAccessibleParent::EffectiveCacheDomains() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_is_print_doc(IsPrintDoc() ? 1 : 0) != 0) {
+#else
   if (IsPrintDoc()) {
+#endif
     return kPdfCacheDomains;
   }
   return nsAccessibilityService::GetActiveCacheDomains();
@@ -85,22 +92,42 @@ uint64_t DocAccessibleParent::EffectiveCacheDomains() const {
 bool DocAccessibleParent::RequestDomainsIfInactive(
     uint64_t aRequiredCacheDomains) {
   const uint64_t activeCacheDomains = EffectiveCacheDomains();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isMissingRequiredCacheDomain =
+      fb_widget_dap_missing_domain(aRequiredCacheDomains, activeCacheDomains) !=
+      0;
+#else
   const bool isMissingRequiredCacheDomain =
       (aRequiredCacheDomains & ~activeCacheDomains) != 0;
+#endif
   if (!isMissingRequiredCacheDomain) {
     return false;
   }
   nsAccessibilityService* accService = GetAccService();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_no_acc_svc(accService ? 1 : 0) != 0) {
+#else
   if (!accService) {
+#endif
     return true;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_disallow_domains(
+          accService->ShouldAllowNewCacheDomains() ? 1 : 0) != 0) {
+#else
   if (!accService->ShouldAllowNewCacheDomains()) {
+#endif
     // The fields aren't in the cache, but we've been told not to ask for
     // more right now (e.g. we're inside a CacheDomainActivationBlocker).
     return true;
   }
   aRequiredCacheDomains = GetCacheDomainSuperset(aRequiredCacheDomains);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint64_t cacheDomains =
+      fb_widget_dap_merge_domains(aRequiredCacheDomains, activeCacheDomains);
+#else
   const uint64_t cacheDomains = aRequiredCacheDomains | activeCacheDomains;
+#endif
 #if defined(ANDROID)
   // We might not be on the main Android thread, but we must be in order to
   // send IPDL messages. Dispatch to the main thread to set cache domains.
@@ -125,7 +152,11 @@ already_AddRefed<DocAccessibleParent> DocAccessibleParent::New() {
 }
 
 dom::CanonicalBrowsingContext* DocAccessibleParent::GetBrowsingContext() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_is_shutdown(mShutdown ? 1 : 0) != 0) {
+#else
   if (mShutdown) {
+#endif
     return nullptr;
   }
   return Manager()->GetBrowsingContext();
@@ -152,7 +183,11 @@ mozilla::ipc::IPCResult DocAccessibleParent::ProcessShowEvent(
 
   MOZ_ASSERT(CheckDocTree());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_empty_tree(aNewTree.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (aNewTree.IsEmpty()) {
+#endif
     return IPC_FAIL(this, "No children being added");
   }
 
@@ -163,12 +198,23 @@ mozilla::ipc::IPCResult DocAccessibleParent::ProcessShowEvent(
   for (const auto& accData : aNewTree) {
     // Avoid repeated hash lookups when there are multiple children of the same
     // parent.
+#ifdef MOZ_FIREBLOOD_GECKO
+    RemoteAccessible* parent =
+        fb_widget_dap_same_parent_id(accData.ParentID(), lastParentID) != 0
+            ? lastParent
+            : GetAccessible(accData.ParentID());
+#else
     RemoteAccessible* parent = accData.ParentID() == lastParentID
                                    ? lastParent
                                    : GetAccessible(accData.ParentID());
+#endif
     // XXX This should really never happen, but sometimes we fail to fire the
     // required show events.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_dap_no_parent(parent ? 1 : 0) != 0) {
+#else
     if (!parent) {
+#endif
       NS_ERROR("adding child to unknown accessible");
 #ifdef DEBUG
       return IPC_FAIL(this, "unknown parent accessible");
@@ -181,7 +227,11 @@ mozilla::ipc::IPCResult DocAccessibleParent::ProcessShowEvent(
     lastParentID = accData.ParentID();
 
     uint32_t childIdx = accData.IndexInParent();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_dap_invalid_idx(childIdx, parent->ChildCount()) != 0) {
+#else
     if (childIdx > parent->ChildCount()) {
+#endif
       NS_ERROR("invalid index to add child at");
 #ifdef DEBUG
       return IPC_FAIL(this, "invalid index");
@@ -191,11 +241,19 @@ mozilla::ipc::IPCResult DocAccessibleParent::ProcessShowEvent(
     }
 
     RemoteAccessible* child = CreateAcc(accData);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_dap_no_child(child ? 1 : 0) != 0) {
+#else
     if (!child) {
+#endif
       // This shouldn't happen.
       return IPC_FAIL(this, "failed to add children");
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_dap_is_root_first(root ? 1 : 0, mPendingShowChild) != 0) {
+#else
     if (!root && !mPendingShowChild) {
+#endif
       // This is the first Accessible, which is the root of the shown subtree.
       root = child;
       rootParent = parent;
@@ -214,7 +272,12 @@ mozilla::ipc::IPCResult DocAccessibleParent::ProcessShowEvent(
     // not the last message, don't attach the shown root to the tree yet.
     // Otherwise, clients might crawl the incomplete subtree and they won't get
     // mutation events for the remaining pieces.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_dap_should_attach(aComplete ? 1 : 0, root != child ? 1 : 0) !=
+        0) {
+#else
     if (aComplete || root != child) {
+#endif
       if (!AttachChild(parent, childIdx, child)) {
         return IPC_FAIL(this, "failed to attach child");
       }
@@ -281,7 +344,11 @@ mozilla::ipc::IPCResult DocAccessibleParent::ProcessShowEvent(
 
 RemoteAccessible* DocAccessibleParent::CreateAcc(
     const AccessibleData& aAccData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_is_id_zero(aAccData.ID()) != 0) {
+#else
   if (aAccData.ID() == 0) {
+#endif
     MOZ_ASSERT_UNREACHABLE("An ID of 0 is reserved for the document itself");
     return nullptr;
   }

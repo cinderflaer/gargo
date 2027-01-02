@@ -21,6 +21,9 @@
 #include "nsINode.h"
 #include "nsISupports.h"
 #include "nsISupportsUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -54,16 +57,30 @@ nsresult FilteredContentIterator::Init(nsINode* aRoot) {
 }
 
 nsresult FilteredContentIterator::Init(const AbstractRange* aAbstractRange) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_fci_no_abstract_range(aAbstractRange ? 1 : 0) !=
+                 0)) {
+#else
   if (NS_WARN_IF(!aAbstractRange)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_fci_not_positioned(
+                     aAbstractRange->IsPositioned() ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!aAbstractRange->IsPositioned())) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
   mRange = dom::Range::Create(aAbstractRange, IgnoreErrors());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_fci_no_range(mRange ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!mRange)) {
+#endif
     return NS_ERROR_FAILURE;
   }
   return InitWithRange();
@@ -130,7 +147,11 @@ nsresult FilteredContentIterator::SwitchDirections(bool aChangeToForward) {
 }
 
 void FilteredContentIterator::First() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_fci_no_iter(mCurrentIterator ? 1 : 0) != 0) {
+#else
   if (!mCurrentIterator) {
+#endif
     NS_ERROR("Missing iterator!");
 
     return;
@@ -138,7 +159,12 @@ void FilteredContentIterator::First() {
 
   // If we are switching directions then
   // we need to switch how we process the nodes
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_fci_not_forward(static_cast<int32_t>(mDirection),
+                                static_cast<int32_t>(eForward)) != 0) {
+#else
   if (mDirection != eForward) {
+#endif
     mCurrentIterator = &mPreIterator;
     mDirection = eForward;
     mIsOutOfRange = false;
@@ -146,7 +172,11 @@ void FilteredContentIterator::First() {
 
   mCurrentIterator->First();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_fci_is_done(mCurrentIterator->IsDone() ? 1 : 0) != 0) {
+#else
   if (mCurrentIterator->IsDone()) {
+#endif
     return;
   }
 
@@ -165,7 +195,12 @@ void FilteredContentIterator::Last() {
 
   // If we are switching directions then
   // we need to switch how we process the nodes
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_fci_not_backward(static_cast<int32_t>(mDirection),
+                                 static_cast<int32_t>(eBackward)) != 0) {
+#else
   if (mDirection != eBackward) {
+#endif
     mCurrentIterator = &mPostIterator;
     mDirection = eBackward;
     mIsOutOfRange = false;
@@ -194,7 +229,11 @@ static bool ContentIsInTraversalRange(nsIContent* aContent, bool aIsPreMode,
                  false);
 
   nsIContent* parentContent = aContent->GetParent();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_fci_no_parent(parentContent ? 1 : 0) != 0) ||
+#else
   if (NS_WARN_IF(!parentContent) ||
+#endif
       NS_WARN_IF(parentContent->IsRootOfNativeAnonymousSubtree())) {
     return false;
   }
@@ -213,7 +252,11 @@ static bool ContentIsInTraversalRange(nsIContent* aContent, bool aIsPreMode,
   if (NS_WARN_IF(!endRes)) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_fci_in_range_res(*startRes, *endRes) != 0;
+#else
   return *startRes <= 0 && *endRes >= 0;
+#endif
 }
 
 static bool ContentIsInTraversalRange(dom::Range* aRange,
@@ -232,13 +275,22 @@ nsresult FilteredContentIterator::AdvanceNode(nsINode* aNode,
                                               nsINode*& aNewNode,
                                               eDirectionType aDir) {
   nsCOMPtr<nsIContent> nextNode;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_fci_is_forward(static_cast<int32_t>(aDir),
+                               static_cast<int32_t>(eForward)) != 0) {
+#else
   if (aDir == eForward) {
+#endif
     nextNode = aNode->GetNextSibling();
   } else {
     nextNode = aNode->GetPreviousSibling();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_fci_has_next_node(nextNode ? 1 : 0) != 0) {
+#else
   if (nextNode) {
+#endif
     // If we got here, that means we found the nxt/prv node
     // make sure it is in our DOMRange
     bool intersects =
@@ -280,7 +332,11 @@ void FilteredContentIterator::CheckAdvNode(nsINode* aNode, bool& aDidSkip,
   aDidSkip = false;
   mIsOutOfRange = false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_fci_can_filter(aNode ? 1 : 0, mFilter ? 1 : 0) != 0) {
+#else
   if (aNode && mFilter) {
+#endif
     nsCOMPtr<nsINode> currentNode = aNode;
     while (true) {
       if (mFilter->Skip(aNode)) {
@@ -295,7 +351,13 @@ void FilteredContentIterator::CheckAdvNode(nsINode* aNode, bool& aDidSkip,
           return;  // fell out of range
         }
       } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_fci_diff_node(
+                reinterpret_cast<uintptr_t>(aNode),
+                reinterpret_cast<uintptr_t>(currentNode.get())) != 0) {
+#else
         if (aNode != currentNode) {
+#endif
           nsCOMPtr<nsIContent> content(do_QueryInterface(aNode));
           (void)mCurrentIterator->PositionAt(content);
         }
@@ -306,7 +368,12 @@ void FilteredContentIterator::CheckAdvNode(nsINode* aNode, bool& aDidSkip,
 }
 
 void FilteredContentIterator::Next() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_fci_out_or_no_iter(mIsOutOfRange ? 1 : 0,
+                                   mCurrentIterator ? 1 : 0) != 0) {
+#else
   if (mIsOutOfRange || !mCurrentIterator) {
+#endif
     NS_ASSERTION(mCurrentIterator, "Missing iterator!");
 
     return;
@@ -343,7 +410,12 @@ void FilteredContentIterator::Prev() {
 
   // If we are switching directions then
   // we need to switch how we process the nodes
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_fci_not_backward(static_cast<int32_t>(mDirection),
+                                 static_cast<int32_t>(eBackward)) != 0) {
+#else
   if (mDirection != eBackward) {
+#endif
     nsresult rv = SwitchDirections(false);
     if (NS_FAILED(rv)) {
       return;
