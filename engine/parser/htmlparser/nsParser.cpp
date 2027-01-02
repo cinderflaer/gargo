@@ -111,7 +111,11 @@ void nsParser::Initialize() {
   mStreamStatus = NS_OK;
   mCommand = eViewNormal;
   mBlocked = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  mFlags = fb_xpcom_parser_flag_can_tok();
+#else
   mFlags = NS_PARSER_FLAG_CAN_TOKENIZE;
+#endif
 
   mProcessingNetworkData = false;
   mOnStopPending = false;
@@ -121,7 +125,11 @@ void nsParser::Cleanup() {
   // It should not be possible for this flag to be set when we are getting
   // destroyed since this flag implies a pending nsParserContinueEvent, which
   // has an owning reference to |this|.
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ASSERTION(!(mFlags & fb_xpcom_parser_flag_pending()), "bad");
+#else
   NS_ASSERTION(!(mFlags & NS_PARSER_FLAG_PENDING_CONTINUE_EVENT), "bad");
+#endif
 }
 
 NS_IMPL_CYCLE_COLLECTION_CLASS(nsParser)
@@ -153,6 +161,23 @@ NS_INTERFACE_MAP_END
 // because the processing of tokens took too long.
 
 nsresult nsParser::PostContinueEvent() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_parser_is_pending(mFlags) == 0u) {
+    // If this flag isn't set, then there shouldn't be a live continue event!
+    NS_ASSERTION(!mContinueEvent, "bad");
+
+    // This creates a reference cycle between this and the event that is
+    // broken when the event fires.
+    nsCOMPtr<nsIRunnable> event = new nsParserContinueEvent(this);
+    if (fb_xpcom_parser_dispatch_failed(
+            NS_FAILED(NS_DispatchToCurrentThread(event)) ? 1u : 0u) != 0u) {
+      NS_WARNING("failed to dispatch parser continuation event");
+    } else {
+      mFlags = fb_xpcom_parser_set_pending(mFlags);
+      mContinueEvent = event;
+    }
+  }
+#else
   if (!(mFlags & NS_PARSER_FLAG_PENDING_CONTINUE_EVENT)) {
     // If this flag isn't set, then there shouldn't be a live continue event!
     NS_ASSERTION(!mContinueEvent, "bad");
@@ -167,6 +192,7 @@ nsresult nsParser::PostContinueEvent() {
       mContinueEvent = event;
     }
   }
+#endif
   return NS_OK;
 }
 
@@ -183,6 +209,18 @@ nsParser::GetCommand(nsCString& aCommand) { aCommand = mCommandStr; }
 NS_IMETHODIMP_(void)
 nsParser::SetCommand(const char* aCommand) {
   mCommandStr.Assign(aCommand);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t cmdId = fb_xpcom_parser_cmd_id(
+      mCommandStr.EqualsLiteral("view-source") ? 1u : 0u,
+      mCommandStr.EqualsLiteral("view-fragment") ? 1u : 0u);
+  if (cmdId == 1u) {
+    mCommand = eViewSource;
+  } else if (cmdId == 2u) {
+    mCommand = eViewFragment;
+  } else {
+    mCommand = eViewNormal;
+  }
+#else
   if (mCommandStr.EqualsLiteral("view-source")) {
     mCommand = eViewSource;
   } else if (mCommandStr.EqualsLiteral("view-fragment")) {
@@ -190,6 +228,7 @@ nsParser::SetCommand(const char* aCommand) {
   } else {
     mCommand = eViewNormal;
   }
+#endif
 }
 
 /**
@@ -216,13 +255,21 @@ void nsParser::SetDocumentCharset(NotNull<const Encoding*> aCharset,
                                   bool aForceAutoDetection) {
   mCharset = aCharset;
   mCharsetSource = aCharsetSource;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_parser_has_ctx(mParserContext ? 1u : 0u) != 0u) {
+#else
   if (mParserContext) {
+#endif
     mParserContext->mScanner.SetDocumentCharset(aCharset, aCharsetSource);
   }
 }
 
 void nsParser::SetSinkCharset(NotNull<const Encoding*> aCharset) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_parser_has_sink(mSink ? 1u : 0u) != 0u) {
+#else
   if (mSink) {
+#endif
     mSink->SetDocumentCharset(aCharset);
   }
 }

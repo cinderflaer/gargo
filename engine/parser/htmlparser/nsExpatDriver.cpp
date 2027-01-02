@@ -57,9 +57,18 @@ using mozilla::dom::Document;
 #ifdef DEBUG
 // On debug builds we set a much lower limit (1kB) to try to hit boundary
 // conditions more frequently.
+#  ifdef MOZ_FIREBLOOD_GECKO
+static inline const uint32_t sMaxChunkLength = fb_xpcom_expat_chunk_len_debug();
+#  else
 static const uint32_t sMaxChunkLength = 1024 / sizeof(char16_t);
+#  endif
 #else
+#  ifdef MOZ_FIREBLOOD_GECKO
+static inline const uint32_t sMaxChunkLength =
+    fb_xpcom_expat_chunk_len_release();
+#  else
 static const uint32_t sMaxChunkLength = (128 * 1024) / sizeof(char16_t);
+#  endif
 #endif
 
 #define kExpatSeparatorChar 0xFFFF
@@ -70,7 +79,11 @@ static mozilla::LazyLogModule gExpatDriverLog("expatdriver");
 
 // Use the same maximum tree depth as Chromium (see
 // https://chromium.googlesource.com/chromium/src/+/f464165c1dedff1c955d3c051c5a9a1c6a0e8f6b/third_party/WebKit/Source/core/xml/parser/XMLDocumentParser.cpp#85).
+#ifdef MOZ_FIREBLOOD_GECKO
+static inline const uint16_t sMaxXMLTreeDepth = fb_xpcom_expat_max_tree_depth();
+#else
 static const uint16_t sMaxXMLTreeDepth = 5000;
+#endif
 
 /***************************** RLBOX HELPERS ********************************/
 // Helpers for calling sandboxed expat functions in handlers
@@ -104,9 +117,18 @@ static T safe_unverified(T val) {
 template <typename E, E MinLegal, E MaxLegal>
 inline E enum_verifier(std::underlying_type_t<E> e) {
   using U = std::underlying_type_t<E>;
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_RELEASE_ASSERT(
+      fb_xpcom_expat_enum_in_range(static_cast<uint32_t>(e),
+                                   static_cast<uint32_t>(static_cast<U>(MinLegal)),
+                                   static_cast<uint32_t>(static_cast<U>(MaxLegal))) !=
+          0u,
+      "unexpected enum value");
+#else
   MOZ_RELEASE_ASSERT(
       e >= static_cast<U>(MinLegal) && e <= static_cast<U>(MaxLegal),
       "unexpected enum value");
+#endif
   return static_cast<E>(e);
 };
 
@@ -157,7 +179,12 @@ static void Driver_HandleXMLDeclaration(
   int standalone = aStandalone.copy_and_verify([&](auto a) {
     // Standalone argument can be -1, 0, or 1 (see
     // /parser/expat/lib/expat.h#185)
+#ifdef MOZ_FIREBLOOD_GECKO
+    MOZ_RELEASE_ASSERT(fb_xpcom_expat_standalone_valid(a) != 0u,
+                       "Unexpected standalone parameter");
+#else
     MOZ_RELEASE_ASSERT(a >= -1 && a <= 1, "Unexpected standalone parameter");
+#endif
     return a;
   });
 
@@ -243,8 +270,14 @@ static void Driver_HandleStartDoctypeDecl(
       aDoctypeName.copy_and_verify_address(unverified_xml_string);
   const auto* sysid = aSysid.copy_and_verify_address(unverified_xml_string);
   const auto* pubid = aPubid.copy_and_verify_address(unverified_xml_string);
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool hasInternalSubset =
+      fb_xpcom_expat_has_internal_subset(
+          aHasInternalSubset.copy_and_verify(safe_unverified<int>)) != 0u;
+#else
   bool hasInternalSubset =
       !!(aHasInternalSubset.copy_and_verify(safe_unverified<int>));
+#endif
   driver->HandleStartDoctypeDecl(doctypeName, sysid, pubid, hasInternalSubset);
 }
 

@@ -66,7 +66,11 @@ using mozilla::ipc::FileDescriptor;
  * and updated with any other property files which need to be loaded in all
  * content processes.
  */
+#ifdef MOZ_FIREBLOOD_GECKO
 static const char kContentBundles[][52] = {
+#else
+static const char kContentBundles[][52] = {
+#endif
     "chrome://branding/locale/brand.properties",
     "chrome://global/locale/commonDialogs.properties",
     "chrome://global/locale/css.properties",
@@ -79,6 +83,9 @@ static const char kContentBundles[][52] = {
 
 static bool IsContentBundle(const nsCString& aUrl) {
 #ifdef MOZ_FIREBLOOD_GECKO
+  if (aUrl.Length() > fb_xpcom_sbund_content_max_len()) {
+    return false;
+  }
   return fb_xpcom_is_content_bundle(
              reinterpret_cast<const uint8_t*>(aUrl.BeginReading()),
              aUrl.Length()) != 0;
@@ -159,7 +166,13 @@ class StringBundleProxy : public nsIStringBundle {
 
   size_t SizeOfIncludingThisIfUnshared(
       mozilla::MallocSizeOf aMallocSizeOf) override {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return static_cast<size_t>(fb_xpcom_sbund_size_or_zero(
+        fb_xpcom_sbund_is_unshared(static_cast<uint32_t>(mRefCnt)),
+        static_cast<uint64_t>(SizeOfIncludingThis(aMallocSizeOf))));
+#else
     return mRefCnt == 1 ? SizeOfIncludingThis(aMallocSizeOf) : 0;
+#endif
   }
 
  protected:
@@ -221,16 +234,32 @@ class SharedStringBundle final : public nsStringBundleBase {
   }
 
   size_t MapSize() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_sbund_has_handle(mMapHandle.isSome() ? 1u : 0u) != 0u) {
+      return mMapHandle->Size();
+    }
+    if (fb_xpcom_sbund_has_map(mStringMap ? 1u : 0u) != 0u) {
+      return mStringMap->MapSize();
+    }
+#else
     if (mMapHandle.isSome()) {
       return mMapHandle->Size();
     }
     if (mStringMap) {
       return mStringMap->MapSize();
     }
+#endif
     return 0;
   }
 
-  bool Initialized() const { return mStringMap || mMapHandle.isSome(); }
+  bool Initialized() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_xpcom_sbund_is_init(mStringMap ? 1u : 0u,
+                                  mMapHandle.isSome() ? 1u : 0u) != 0u;
+#else
+    return mStringMap || mMapHandle.isSome();
+#endif
+  }
 
   StringBundleDescriptor GetDescriptor() const {
     MOZ_ASSERT(Initialized());

@@ -44,6 +44,13 @@ using mozilla::dom::AutoJSAPI;
 using mozilla::dom::ContentParent;
 
 // Do not gather data more than once a minute (in seconds)
+#ifdef MOZ_FIREBLOOD_GECKO
+static inline const uint32_t kTelemetryIntervalS = fb_xpcom_memtel_interval_s();
+static inline const uint32_t kTelemetryCooldownS = fb_xpcom_memtel_cooldown_s();
+static inline const unsigned kPokeWindowEvents =
+    fb_xpcom_memtel_window_events();
+static inline const unsigned kPokeWindowSeconds = fb_xpcom_memtel_window_s();
+#else
 static constexpr uint32_t kTelemetryIntervalS = 60;
 
 // Do not create a timer for telemetry this many seconds after the previous one
@@ -55,6 +62,7 @@ static constexpr uint32_t kTelemetryCooldownS = 10;
 // that counts as "active".
 static constexpr unsigned kPokeWindowEvents = 10;
 static constexpr unsigned kPokeWindowSeconds = 1;
+#endif
 
 namespace {
 
@@ -133,7 +141,11 @@ static StaticRefPtr<MemoryTelemetry> sInstance;
 /* static */ RefPtr<MemoryTelemetry> MemoryTelemetry::Create() {
   MOZ_ASSERT(NS_IsMainThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_memtel_has_instance(sInstance ? 1u : 0u) == 0u) {
+#else
   if (!sInstance) {
+#endif
     sInstance = new MemoryTelemetry();
     ClearOnShutdown(&sInstance);
   }
@@ -153,11 +165,23 @@ void MemoryTelemetry::DelayedInit() {
 
 void MemoryTelemetry::Poke() {
   // Don't do anything that might delay process startup
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_memtel_can_run(mCanRun ? 1u : 0u) == 0u) {
+#else
   if (!mCanRun) {
+#endif
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_memtel_content_blocked(
+          XRE_IsContentProcess() ? 1u : 0u,
+          (XRE_IsContentProcess() && Telemetry::CanRecordReleaseData()) ? 1u
+                                                                         : 0u) !=
+      0u) {
+#else
   if (XRE_IsContentProcess() && !Telemetry::CanRecordReleaseData()) {
+#endif
     // All memory telemetry produced by content processes is release data, so if
     // we're not recording release data then don't setup the timers on content
     // processes.
@@ -230,7 +254,11 @@ void MemoryTelemetry::Poke() {
 }
 
 nsresult MemoryTelemetry::Shutdown() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_memtel_has_timer(mTimer ? 1u : 0u) != 0u) {
+#else
   if (mTimer) {
+#endif
     mTimer->Cancel();
   }
 
