@@ -43,9 +43,17 @@ static const uint8_t* GetItemPtrFromJarURI(nsIJARURI* aJAR, uint32_t* aLength) {
   // Try to get the jarfile's nsZipArchive, find the relevant item, and return
   // a pointer to its data provided it is stored uncompressed.
   nsCOMPtr<nsIURI> jarFile;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_hypn_jar_fail(
+          static_cast<uint32_t>(aJAR->GetJARFile(getter_AddRefs(jarFile)))) !=
+      0) {
+    return nullptr;
+  }
+#else
   if (NS_FAILED(aJAR->GetJARFile(getter_AddRefs(jarFile)))) {
     return nullptr;
   }
+#endif
   nsCOMPtr<nsIFileURL> fileUrl = do_QueryInterface(jarFile);
   if (!fileUrl) {
     return nullptr;
@@ -121,6 +129,20 @@ static ipc::ReadOnlySharedMemoryHandle LoadFromURI(nsIURI* aURI,
                                                    bool aPrecompiled) {
   MOZ_ASSERT(XRE_IsParentProcess());
   nsCOMPtr<nsIChannel> channel;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_hypn_chan_fail(static_cast<uint32_t>(NS_NewChannel(
+          getter_AddRefs(channel), aURI, nsContentUtils::GetSystemPrincipal(),
+          nsILoadInfo::SEC_ALLOW_CROSS_ORIGIN_SEC_CONTEXT_IS_NULL,
+          nsIContentPolicy::TYPE_OTHER))) != 0) {
+    return nullptr;
+  }
+  nsCOMPtr<nsIInputStream> instream;
+  if (fb_xpcom_hypn_open_fail(
+          static_cast<uint32_t>(channel->Open(getter_AddRefs(instream)))) !=
+      0) {
+    return nullptr;
+  }
+#else
   if (NS_FAILED(NS_NewChannel(
           getter_AddRefs(channel), aURI, nsContentUtils::GetSystemPrincipal(),
           nsILoadInfo::SEC_ALLOW_CROSS_ORIGIN_SEC_CONTEXT_IS_NULL,
@@ -131,6 +153,7 @@ static ipc::ReadOnlySharedMemoryHandle LoadFromURI(nsIURI* aURI,
   if (NS_FAILED(channel->Open(getter_AddRefs(instream)))) {
     return nullptr;
   }
+#endif
   // Check size, bail out if it is excessively large (the largest of the
   // hyphenation files currently shipped with Firefox is around 1MB
   // uncompressed).
@@ -160,10 +183,18 @@ static ipc::ReadOnlySharedMemoryHandle LoadFromURI(nsIURI* aURI,
     }
 
     uint32_t bytesRead = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+    nsresult rv = instream->Read(buffer, available, &bytesRead);
+    if (fb_xpcom_hypn_read1_short(static_cast<uint32_t>(rv), bytesRead,
+                                  available) != 0) {
+      return nullptr;
+    }
+#else
     if (NS_FAILED(instream->Read(buffer, available, &bytesRead)) ||
         bytesRead != available) {
       return nullptr;
     }
+#endif
 
     if (!mapped_hyph_is_valid_hyphenator(
             reinterpret_cast<const uint8_t*>(buffer), bytesRead)) {
@@ -177,10 +208,18 @@ static ipc::ReadOnlySharedMemoryHandle LoadFromURI(nsIURI* aURI,
   // compiled resource to a shared memory region.
   auto buffer = std::make_unique<char[]>(available);
   uint32_t bytesRead = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  nsresult rv = instream->Read(buffer.get(), available, &bytesRead);
+  if (fb_xpcom_hypn_read2_short(static_cast<uint32_t>(rv), bytesRead,
+                                available) != 0) {
+    return nullptr;
+  }
+#else
   if (NS_FAILED(instream->Read(buffer.get(), available, &bytesRead)) ||
       bytesRead != available) {
     return nullptr;
   }
+#endif
 
   UniquePtr<const CompiledData> data(mapped_hyph_compile_buffer(
       reinterpret_cast<const uint8_t*>(buffer.get()), bytesRead, false));

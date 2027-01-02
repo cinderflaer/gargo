@@ -430,9 +430,16 @@ nsresult nsHtml5Parser::Parse(const nsAString& aSourceBuffer, void* aKey,
         return executor->MarkAsBroken(NS_ERROR_OUT_OF_MEMORY);
       }
       mLastWasCR = mTokenizer->tokenizeBuffer(&stackBuffer);
+#ifdef MOZ_FIREBLOOD_GECKO
+      rv = mTreeBuilder->IsBroken();
+      if (fb_xpcom_h5p2_tok1_broken(static_cast<uint32_t>(rv)) != 0) {
+        return executor->MarkAsBroken(rv);
+      }
+#else
       if (NS_FAILED((rv = mTreeBuilder->IsBroken()))) {
         return executor->MarkAsBroken(rv);
       }
+#endif
 
       if (inRootContext) {
         mRootContextLineNumber = mTokenizer->getLineNumber();
@@ -552,10 +559,17 @@ nsresult nsHtml5Parser::Parse(const nsAString& aSourceBuffer, void* aKey,
         }
         mDocWriteSpeculativeLastWasCR =
             mDocWriteSpeculativeTokenizer->tokenizeBuffer(&stackBuffer);
+#ifdef MOZ_FIREBLOOD_GECKO
+        nsresult rv = mDocWriteSpeculativeTreeBuilder->IsBroken();
+        if (fb_xpcom_h5p2_spec_broken(static_cast<uint32_t>(rv)) != 0) {
+          return executor->MarkAsBroken(rv);
+        }
+#else
         nsresult rv;
         if (NS_FAILED((rv = mDocWriteSpeculativeTreeBuilder->IsBroken()))) {
           return executor->MarkAsBroken(rv);
         }
+#endif
       }
     }
 
@@ -676,9 +690,16 @@ nsresult nsHtml5Parser::ParseUntilBlocked() {
               "This should only happen with script-created parser.");
           if (NS_SUCCEEDED((rv = mExecutor->IsBroken()))) {
             mTokenizer->eof();
+#ifdef MOZ_FIREBLOOD_GECKO
+            rv = mTreeBuilder->IsBroken();
+            if (fb_xpcom_h5p2_eof1_broken(static_cast<uint32_t>(rv)) != 0) {
+              mExecutor->MarkAsBroken(rv);
+            } else {
+#else
             if (NS_FAILED((rv = mTreeBuilder->IsBroken()))) {
               mExecutor->MarkAsBroken(rv);
             } else {
+#endif
               mTreeBuilder->StreamEnded();
             }
           }
@@ -739,10 +760,17 @@ nsresult nsHtml5Parser::ParseUntilBlocked() {
         return mExecutor->MarkAsBroken(NS_ERROR_OUT_OF_MEMORY);
       }
       mLastWasCR = mTokenizer->tokenizeBuffer(mFirstBuffer);
+#ifdef MOZ_FIREBLOOD_GECKO
+      nsresult rv = mTreeBuilder->IsBroken();
+      if (fb_xpcom_h5p2_tok2_broken(static_cast<uint32_t>(rv)) != 0) {
+        return mExecutor->MarkAsBroken(rv);
+      }
+#else
       nsresult rv;
       if (NS_FAILED((rv = mTreeBuilder->IsBroken()))) {
         return mExecutor->MarkAsBroken(rv);
       }
+#endif
       if (inRootContext) {
         mRootContextLineNumber = mTokenizer->getLineNumber();
       }
@@ -838,9 +866,16 @@ NS_IMETHODIMP nsHtml5Parser::OnStartRequest(nsIRequest* aRequest) {
   NS_ENSURE_SUCCESS(rv, rv);
   PermanentlyUndefineInsertionPoint();
   mTokenizer->eof();
+#ifdef MOZ_FIREBLOOD_GECKO
+  rv = mTreeBuilder->IsBroken();
+  if (fb_xpcom_h5p2_eof2_broken(static_cast<uint32_t>(rv)) != 0) {
+    mExecutor->MarkAsBroken(rv);
+  } else {
+#else
   if (NS_FAILED((rv = mTreeBuilder->IsBroken()))) {
     mExecutor->MarkAsBroken(rv);
   } else {
+#endif
     mTreeBuilder->StreamEnded();
   }
   auto r = mTreeBuilder->Flush();

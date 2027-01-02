@@ -42920,6 +42920,58 @@ int32_t fb_media_eha4_is_skip_trunc_ctrl_sep(int32_t is_ctrl, int32_t is_line, i
 int32_t fb_media_eha4_is_can_force_ext(int32_t is_media, int32_t ext_empty);
 int32_t fb_media_eha4_is_replace_ext(int32_t ext_empty, int32_t succeeded, int32_t known_ext);
 
+/* GARGO XPCOM/Parser/Intl Wave 86 (amwl_*, sfu2_*, h5p2_*, hypn_*, sis3_*, esc2_*, b64c_*, sts4_*, cc2_*): */
+uint8_t fb_xpcom_amwl_base_init_fail(uint32_t rv);
+uint8_t fb_xpcom_amwl_thr_new_fail(uint32_t rv);
+uint8_t fb_xpcom_amwl_cr_init_fail(uint32_t rv);
+uint8_t fb_xpcom_amwl_meminfo_bad(uint32_t rv, uint64_t avail, uint64_t total);
+uint8_t fb_xpcom_amwl_psi_fail(uint32_t rv);
+uint8_t fb_xpcom_amwl_obs_base_fail(uint32_t rv);
+uint8_t fb_xpcom_sfu2_dest_too_small(uint64_t dest, uint64_t need);
+uint8_t fb_xpcom_sfu2_short_crc(uint64_t len, uint64_t crc_len);
+uint8_t fb_xpcom_sfu2_bad_uncomp_len(uint8_t ok);
+uint8_t fb_xpcom_sfu2_uncomp_too_big(uint64_t dest, uint64_t uncomp);
+uint8_t fb_xpcom_sfu2_raw_uncomp_fail(uint8_t ok);
+uint8_t fb_xpcom_sfu2_crc_mismatch(uint32_t got, uint32_t want);
+uint8_t fb_xpcom_h5p2_tok1_broken(uint32_t rv);
+uint8_t fb_xpcom_h5p2_spec_broken(uint32_t rv);
+uint8_t fb_xpcom_h5p2_eof1_broken(uint32_t rv);
+uint8_t fb_xpcom_h5p2_tok2_broken(uint32_t rv);
+uint8_t fb_xpcom_h5p2_eof2_broken(uint32_t rv);
+uint8_t fb_xpcom_hypn_jar_fail(uint32_t rv);
+uint8_t fb_xpcom_hypn_chan_fail(uint32_t rv);
+uint8_t fb_xpcom_hypn_open_fail(uint32_t rv);
+uint8_t fb_xpcom_hypn_read1_short(uint32_t rv, uint32_t got, uint32_t want);
+uint8_t fb_xpcom_hypn_read2_short(uint32_t rv, uint32_t got, uint32_t want);
+uint8_t fb_xpcom_sis3_read_avail_fail(uint32_t rv);
+uint8_t fb_xpcom_sis3_read_no_buf(uint8_t has_ptr);
+uint8_t fb_xpcom_sis3_read_hlp_fail(uint32_t rv);
+uint8_t fb_xpcom_sis3_rbytes_no_in(uint8_t has_ptr);
+uint8_t fb_xpcom_sis3_rbytes_hlp_fail(uint32_t rv);
+uint8_t fb_xpcom_sis3_hlp_read_fail(uint32_t rv);
+uint8_t fb_xpcom_sis3_hlp_done(uint32_t got, uint32_t want);
+uint8_t fb_xpcom_esc2_eurl1_fail(uint32_t rv);
+uint8_t fb_xpcom_esc2_eurl2_fail(uint32_t rv);
+uint8_t fb_xpcom_esc2_eurl2_not_app(uint8_t appended);
+uint8_t fb_xpcom_esc2_efilt_fail(uint32_t rv);
+uint8_t fb_xpcom_esc2_efilt_not_app(uint8_t appended);
+uint8_t fb_xpcom_esc2_eurlw_fail(uint32_t rv);
+uint8_t fb_xpcom_b64c_avail_fail(uint32_t rv);
+uint8_t fb_xpcom_b64c_rseg_fail(uint32_t rv);
+uint8_t fb_xpcom_b64c_dec_fail(uint32_t rv);
+uint8_t fb_xpcom_b64c_cap_fail(uint8_t ok);
+uint8_t fb_xpcom_sts4_clone_cp_fail(uint32_t rv);
+uint8_t fb_xpcom_sts4_new_mode_fail(uint32_t rv);
+uint8_t fb_xpcom_sts4_new_src_fail(uint32_t rv);
+uint8_t fb_xpcom_sts4_new_init_fail(uint32_t rv);
+uint8_t fb_xpcom_cc2_tmp_open_fail(uint32_t rv);
+uint8_t fb_xpcom_cc2_log_no_file(uint8_t has_ptr);
+uint8_t fb_xpcom_cc2_log_open_fail(uint32_t rv);
+uint8_t fb_xpcom_cc2_cls_no_dest(uint8_t has_ptr);
+uint8_t fb_xpcom_cc2_cls_empty_name(uint8_t is_empty);
+uint8_t fb_xpcom_cc2_proc_bad_state(uint8_t has_h, uint8_t want_after);
+uint8_t fb_xpcom_cc2_log_begin_fail(uint8_t has_log, uint32_t rv);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

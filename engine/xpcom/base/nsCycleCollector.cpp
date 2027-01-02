@@ -1840,6 +1840,62 @@ class nsCycleCollectorLogSinkToFile final : public nsICycleCollectorLogSink {
     // file named aFilename under "NS_OS_TEMP_DIR".
     nsresult rv =
         nsDumpUtils::OpenTempFile(filename, &logFile, "memory-reports"_ns);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cc2_tmp_open_fail(static_cast<uint32_t>(rv)) != 0) {
+      NS_IF_RELEASE(logFile);
+      return nullptr;
+    }
+
+    return dont_AddRef(logFile);
+  }
+
+  nsresult OpenLog(FileInfo* aLog) {
+    // Initially create the log in a file starting with "incomplete-".
+    // We'll move the file and strip off the "incomplete-" once the dump
+    // completes.  (We do this because we don't want scripts which poll
+    // the filesystem looking for GC/CC dumps to grab a file before we're
+    // finished writing to it.)
+    nsAutoCString incomplete;
+    incomplete += "incomplete-";
+    incomplete += aLog->mPrefix;
+    MOZ_ASSERT(!aLog->mFile);
+    aLog->mFile = CreateTempFile(incomplete.get());
+    if (NS_WARN_IF(fb_xpcom_cc2_log_no_file(aLog->mFile ? 1 : 0) != 0)) {
+      return NS_ERROR_UNEXPECTED;
+    }
+
+    MOZ_ASSERT(!aLog->mStream);
+    nsresult rv = aLog->mFile->OpenANSIFileDesc("w", &aLog->mStream);
+    if (NS_WARN_IF(fb_xpcom_cc2_log_open_fail(static_cast<uint32_t>(rv)) !=
+                   0)) {
+      return NS_ERROR_UNEXPECTED;
+    }
+    MozillaRegisterDebugFILE(aLog->mStream);
+    return NS_OK;
+  }
+
+  nsresult CloseLog(FileInfo* aLog, const nsAString& aCollectorKind) {
+    MOZ_ASSERT(aLog->mStream);
+    MOZ_ASSERT(aLog->mFile);
+
+    MozillaUnRegisterDebugFILE(aLog->mStream);
+    fclose(aLog->mStream);
+    aLog->mStream = nullptr;
+
+    // Strip off "incomplete-".
+    nsCOMPtr<nsIFile> logFileFinalDestination = CreateTempFile(aLog->mPrefix);
+    if (NS_WARN_IF(
+            fb_xpcom_cc2_cls_no_dest(logFileFinalDestination ? 1 : 0) != 0)) {
+      return NS_ERROR_UNEXPECTED;
+    }
+
+    nsAutoString logFileFinalDestinationName;
+    logFileFinalDestination->GetLeafName(logFileFinalDestinationName);
+    if (NS_WARN_IF(fb_xpcom_cc2_cls_empty_name(
+                       logFileFinalDestinationName.IsEmpty() ? 1 : 0) != 0)) {
+      return NS_ERROR_UNEXPECTED;
+    }
+#else
     if (NS_FAILED(rv)) {
       NS_IF_RELEASE(logFile);
       return nullptr;
@@ -1891,6 +1947,7 @@ class nsCycleCollectorLogSinkToFile final : public nsICycleCollectorLogSink {
     if (NS_WARN_IF(logFileFinalDestinationName.IsEmpty())) {
       return NS_ERROR_UNEXPECTED;
     }
+#endif
 
     if (NS_SUCCEEDED(aLog->mFile->MoveTo(/* directory */ nullptr,
                                          logFileFinalDestinationName))) {
@@ -2233,9 +2290,16 @@ class nsCycleCollectorLogger final : public nsICycleCollectorListener {
   }
   NS_IMETHOD ProcessNext(nsICycleCollectorHandler* aHandler,
                          bool* aCanContinue) override {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_cc2_proc_bad_state(
+                       aHandler ? 1 : 0, mWantAfterProcessing ? 1 : 0) != 0)) {
+      return NS_ERROR_UNEXPECTED;
+    }
+#else
     if (NS_WARN_IF(!aHandler) || NS_WARN_IF(!mWantAfterProcessing)) {
       return NS_ERROR_UNEXPECTED;
     }
+#endif
     CCGraphDescriber* d = mDescribers.popFirst();
 #ifdef MOZ_FIREBLOOD_GECKO
     if (fb_xpcom_cc6_has_describer(d ? 1u : 0u) != 0u) {
@@ -4397,9 +4461,17 @@ void nsCycleCollector::BeginCollection(
   timeLog.Checkpoint("BeginCollection FreeSnowWhite");
 
   MaybeInitLogger(isShutdown, /* aForGC = */ false);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_cc2_log_begin_fail(
+          mLogger ? 1 : 0,
+          mLogger ? static_cast<uint32_t>(mLogger->Begin()) : 0u) != 0) {
+    mLogger = nullptr;
+  }
+#else
   if (mLogger && NS_FAILED(mLogger->Begin())) {
     mLogger = nullptr;
   }
+#endif
 
   // FreeSnowWhite could potentially have started an IGC, which we need
   // to finish before we look at any JS roots.

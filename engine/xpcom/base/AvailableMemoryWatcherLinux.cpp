@@ -275,21 +275,36 @@ void StartNonOOMPSISampling() {
 
 nsresult nsAvailableMemoryWatcher::Init() {
   nsresult rv = nsAvailableMemoryWatcherBase::Init();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_amwl_base_init_fail(static_cast<uint32_t>(rv)) != 0) {
+    return rv;
+  }
+#else
   if (NS_FAILED(rv)) {
     return rv;
   }
+#endif
   MutexAutoLock lock(mMutex);
   mTimer = NS_NewTimer();
   nsCOMPtr<nsIThread> thread;
   // We have to make our own thread here instead of using the background pool,
   // because some low memory scenarios can cause the background pool to fill.
   rv = NS_NewNamedThread("MemoryPoller", getter_AddRefs(thread));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_amwl_thr_new_fail(static_cast<uint32_t>(rv)) != 0) {
+    NS_WARNING("Couldn't make a thread for nsAvailableMemoryWatcher.");
+    // In this scenario we can't poll for low memory, since we can't dispatch
+    // to our memory watcher thread.
+    return rv;
+  }
+#else
   if (NS_FAILED(rv)) {
     NS_WARNING("Couldn't make a thread for nsAvailableMemoryWatcher.");
     // In this scenario we can't poll for low memory, since we can't dispatch
     // to our memory watcher thread.
     return rv;
   }
+#endif
   mThread = std::move(thread);
 
   // Set the crash annotation to its initial state.
@@ -304,9 +319,15 @@ nsresult nsAvailableMemoryWatcher::Init() {
 already_AddRefed<nsAvailableMemoryWatcherBase> CreateAvailableMemoryWatcher() {
   RefPtr watcher(new nsAvailableMemoryWatcher);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_amwl_cr_init_fail(static_cast<uint32_t>(watcher->Init())) != 0) {
+    return do_AddRef(new nsAvailableMemoryWatcherBase);
+  }
+#else
   if (NS_FAILED(watcher->Init())) {
     return do_AddRef(new nsAvailableMemoryWatcherBase);
   }
+#endif
 
   return watcher.forget();
 }
@@ -337,7 +358,13 @@ bool nsAvailableMemoryWatcher::IsMemoryLow() {
   MemoryInfo memInfo{0, 0};
   nsresult rv = ReadMemoryFile(kMeminfoPath, memInfo);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_amwl_meminfo_bad(static_cast<uint32_t>(rv),
+                                static_cast<uint64_t>(memInfo.memAvailable),
+                                static_cast<uint64_t>(memInfo.memTotal)) != 0) {
+#else
   if (NS_FAILED(rv) || (memInfo.memAvailable == 0) || (memInfo.memTotal == 0)) {
+#endif
     // If memAvailable cannot be found, then we are using an older system.
     // We can't accurately poll on this.
     // If memTotal is zero we can't calculate how much memory we're using.
@@ -511,10 +538,17 @@ void nsAvailableMemoryWatcher::UpdatePSIInfo(const MutexAutoLock&)
   }
 
   nsresult rv = ReadPSIFile(mPSIPath.get(), mPSIInfo);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_amwl_psi_fail(static_cast<uint32_t>(rv)) != 0) {
+    mPSIInfo = {};
+    mPSIReadFailed = true;
+  }
+#else
   if (NS_FAILED(rv)) {
     mPSIInfo = {};
     mPSIReadFailed = true;
   }
+#endif
 }
 
 // If memory is not low, we may need to dispatch an
@@ -576,9 +610,15 @@ NS_IMETHODIMP
 nsAvailableMemoryWatcher::Observe(nsISupports* aSubject, const char* aTopic,
                                   const char16_t* aData) {
   nsresult rv = nsAvailableMemoryWatcherBase::Observe(aSubject, aTopic, aData);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_amwl_obs_base_fail(static_cast<uint32_t>(rv)) != 0) {
+    return rv;
+  }
+#else
   if (NS_FAILED(rv)) {
     return rv;
   }
+#endif
 
   if (strcmp(aTopic, "xpcom-shutdown") == 0) {
     ShutDown();

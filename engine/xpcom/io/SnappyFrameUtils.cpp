@@ -145,9 +145,17 @@ nsresult SnappyFrameUtils::WriteCompressedData(char* aDest, size_t aDestLength,
   *aBytesWrittenOut = 0;
 
   size_t neededLength = MaxCompressedBufferLength(aDataLength);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_sfu2_dest_too_small(
+                     static_cast<uint64_t>(aDestLength),
+                     static_cast<uint64_t>(neededLength)) != 0)) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+#else
   if (NS_WARN_IF(aDestLength < neededLength)) {
     return NS_ERROR_NOT_AVAILABLE;
   }
+#endif
 
   size_t offset = 0;
 
@@ -256,6 +264,47 @@ nsresult SnappyFrameUtils::ParseCompressedData(char* aDest, size_t aDestLength,
   size_t offset = 0;
 
   // A CompressedData chunk must contain at least the masked CRC.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_sfu2_short_crc(static_cast<uint64_t>(aDataLength),
+                                         static_cast<uint64_t>(kCRCLength)) !=
+                 0)) {
+    return NS_ERROR_CORRUPTED_CONTENT;
+  }
+
+  uint32_t readCrc = LittleEndian::readUint32(aData + offset);
+  offset += kCRCLength;
+
+  size_t uncompressedLength;
+  if (NS_WARN_IF(fb_xpcom_sfu2_bad_uncomp_len(
+                     snappy::GetUncompressedLength(aData + offset,
+                                                   aDataLength - offset,
+                                                   &uncompressedLength)
+                         ? 1
+                         : 0) != 0)) {
+    return NS_ERROR_CORRUPTED_CONTENT;
+  }
+
+  if (NS_WARN_IF(fb_xpcom_sfu2_uncomp_too_big(
+                     static_cast<uint64_t>(aDestLength),
+                     static_cast<uint64_t>(uncompressedLength)) != 0)) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+
+  if (NS_WARN_IF(fb_xpcom_sfu2_raw_uncomp_fail(
+                     snappy::RawUncompress(aData + offset, aDataLength - offset,
+                                           aDest)
+                         ? 1
+                         : 0) != 0)) {
+    return NS_ERROR_CORRUPTED_CONTENT;
+  }
+
+  uint32_t crc = ComputeCrc32c(
+      ~0, reinterpret_cast<const unsigned char*>(aDest), uncompressedLength);
+  uint32_t maskedCrc = MaskChecksum(crc);
+  if (NS_WARN_IF(fb_xpcom_sfu2_crc_mismatch(readCrc, maskedCrc) != 0)) {
+    return NS_ERROR_CORRUPTED_CONTENT;
+  }
+#else
   if (NS_WARN_IF(aDataLength < kCRCLength)) {
     return NS_ERROR_CORRUPTED_CONTENT;
   }
@@ -284,6 +333,7 @@ nsresult SnappyFrameUtils::ParseCompressedData(char* aDest, size_t aDestLength,
   if (NS_WARN_IF(readCrc != maskedCrc)) {
     return NS_ERROR_CORRUPTED_CONTENT;
   }
+#endif
 
   *aBytesWrittenOut = uncompressedLength;
   *aBytesReadOut = aDataLength;

@@ -227,9 +227,15 @@ nsresult EncodeInputStream(nsIInputStream* aInputStream, T& aDest,
   if (!aCount) {
 #endif
     rv = aInputStream->Available(&count64);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_b64c_avail_fail(static_cast<uint32_t>(rv)) != 0)) {
+      return rv;
+    }
+#else
     if (NS_WARN_IF(NS_FAILED(rv))) {
       return rv;
     }
+#endif
     // if count64 is over 4GB, it will be failed at the below condition,
     // then will return NS_ERROR_OUT_OF_MEMORY
     aCount = (uint32_t)count64;
@@ -260,7 +266,11 @@ nsresult EncodeInputStream(nsIInputStream* aInputStream, T& aDest,
 
     rv = aInputStream->ReadSegments(&EncodeInputStream_Encoder<T>,
                                     (void*)&state, aCount, &read);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_b64c_rseg_fail(static_cast<uint32_t>(rv)) != 0) {
+#else
     if (NS_FAILED(rv)) {
+#endif
 #ifdef MOZ_FIREBLOOD_GECKO
       if (fb_xpcom_b64_is_would_block(
               static_cast<uint32_t>(rv),
@@ -818,11 +828,19 @@ static nsresult Base64DecodeString(const T& aBase64, U& aBinary) {
 
   nsresult rv = Base64DecodeHelper(aBase64.BeginReading(), aBase64.Length(),
                                    handle.Elements(), &binaryLen);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_b64c_dec_fail(static_cast<uint32_t>(rv)) != 0) {
+    // Retruncate to match old semantics of this method.
+    handle.Finish(0, true);
+    return rv;
+  }
+#else
   if (NS_FAILED(rv)) {
     // Retruncate to match old semantics of this method.
     handle.Finish(0, true);
     return rv;
   }
+#endif
 
   handle.Finish(binaryLen, true);
   return NS_OK;
@@ -901,9 +919,18 @@ nsresult Base64URLDecode(const nsACString& aBase64,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_b64c_cap_fail(
+                     aBinary.SetCapacity(binaryLen, mozilla::fallible) ? 1
+                                                                       : 0) !=
+                 0)) {
+    return NS_ERROR_OUT_OF_MEMORY;
+  }
+#else
   if (NS_WARN_IF(!aBinary.SetCapacity(binaryLen, mozilla::fallible))) {
     return NS_ERROR_OUT_OF_MEMORY;
   }
+#endif
   aBinary.SetLengthAndRetainStorage(binaryLen);
 #ifdef MOZ_FIREBLOOD_GECKO
   {

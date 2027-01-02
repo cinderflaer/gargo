@@ -623,9 +623,15 @@ bool NS_EscapeURLSpan(mozilla::Span<const char> aStr, uint32_t aFlags,
   bool appended = false;
   nsresult rv = T_EscapeURL(aStr.Elements(), aStr.Length(), aFlags, nullptr,
                             aResult, appended);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_esc2_eurl1_fail(static_cast<uint32_t>(rv)) != 0) {
+    ::NS_ABORT_OOM(aResult.Length() * sizeof(nsACString::char_type));
+  }
+#else
   if (NS_FAILED(rv)) {
     ::NS_ABORT_OOM(aResult.Length() * sizeof(nsACString::char_type));
   }
+#endif
 
   return appended;
 }
@@ -635,6 +641,16 @@ nsresult NS_EscapeURL(const nsACString& aStr, uint32_t aFlags,
   bool appended = false;
   nsresult rv = T_EscapeURL(aStr.Data(), aStr.Length(), aFlags, nullptr,
                             aResult, appended);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_esc2_eurl2_fail(static_cast<uint32_t>(rv)) != 0) {
+    aResult.Truncate();
+    return rv;
+  }
+
+  if (fb_xpcom_esc2_eurl2_not_app(appended ? 1 : 0) != 0) {
+    aResult = aStr;
+  }
+#else
   if (NS_FAILED(rv)) {
     aResult.Truncate();
     return rv;
@@ -643,6 +659,7 @@ nsresult NS_EscapeURL(const nsACString& aStr, uint32_t aFlags,
   if (!appended) {
     aResult = aStr;
   }
+#endif
 
   return rv;
 }
@@ -654,6 +671,18 @@ nsresult NS_EscapeAndFilterURL(const nsACString& aStr, uint32_t aFlags,
   bool appended = false;
   nsresult rv = T_EscapeURL(aStr.Data(), aStr.Length(), aFlags, aFilterMask,
                             aResult, appended);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_esc2_efilt_fail(static_cast<uint32_t>(rv)) != 0) {
+    aResult.Truncate();
+    return rv;
+  }
+
+  if (fb_xpcom_esc2_efilt_not_app(appended ? 1 : 0) != 0) {
+    if (!aResult.Assign(aStr, mozilla::fallible)) {
+      return NS_ERROR_OUT_OF_MEMORY;
+    }
+  }
+#else
   if (NS_FAILED(rv)) {
     aResult.Truncate();
     return rv;
@@ -664,6 +693,7 @@ nsresult NS_EscapeAndFilterURL(const nsACString& aStr, uint32_t aFlags,
       return NS_ERROR_OUT_OF_MEMORY;
     }
   }
+#endif
 
   return rv;
 }
@@ -674,9 +704,15 @@ const nsAString& NS_EscapeURL(const nsAString& aStr, uint32_t aFlags,
   nsresult rv = T_EscapeURL<nsAString>(aStr.Data(), aStr.Length(), aFlags,
                                        nullptr, aResult, result);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_esc2_eurlw_fail(static_cast<uint32_t>(rv)) != 0) {
+    ::NS_ABORT_OOM(aResult.Length() * sizeof(nsAString::char_type));
+  }
+#else
   if (NS_FAILED(rv)) {
     ::NS_ABORT_OOM(aResult.Length() * sizeof(nsAString::char_type));
   }
+#endif
 
   if (result) {
     return aResult;

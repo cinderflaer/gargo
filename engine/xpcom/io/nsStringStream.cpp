@@ -642,9 +642,16 @@ nsStringInputStream::Clone(nsIInputStream** aCloneOut) {
 #endif
     auto data = mSource->Data();
     nsresult rv = ref->CopyData(data.Elements(), data.Length());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_sts4_clone_cp_fail(static_cast<uint32_t>(rv)) !=
+                   0)) {
+      return rv;
+    }
+#else
     if (NS_WARN_IF(NS_FAILED(rv))) {
       return rv;
     }
+#endif
   } else {
     ref->mSource = mSource;
   }
@@ -686,9 +693,15 @@ nsresult NS_NewByteInputStream(nsIInputStream** aStreamResult,
       rv = NS_ERROR_INVALID_ARG;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sts4_new_mode_fail(static_cast<uint32_t>(rv)) != 0) {
+    return rv;
+  }
+#else
   if (NS_FAILED(rv)) {
     return rv;
   }
+#endif
 
   stream.forget(aStreamResult);
   return NS_OK;
@@ -721,9 +734,15 @@ extern nsresult NS_NewByteInputStream(nsIInputStream** aStreamResult,
   RefPtr stream = MakeRefPtr<nsStringInputStream>();
 
   nsresult rv = stream->SetDataSource(aSource);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_sts4_new_src_fail(static_cast<uint32_t>(rv)) != 0)) {
+    return rv;
+  }
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#endif
 
   stream.forget(aStreamResult);
   return NS_OK;
@@ -756,9 +775,15 @@ nsresult NS_NewCStringInputStream(nsIInputStream** aStreamResult,
   RefPtr stream = MakeRefPtr<nsStringInputStream>();
 
   nsresult rv = stream->Init(std::move(aStringToRead));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_sts4_new_init_fail(static_cast<uint32_t>(rv)) != 0)) {
+    return rv;
+  }
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#endif
 
   stream.forget(aStreamResult);
   return NS_OK;
