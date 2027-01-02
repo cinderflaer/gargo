@@ -1693,7 +1693,13 @@ void BrowsingContext::RegisterWindowContext(WindowContext* aWindow) {
 
   // If the newly registered WindowContext is for our current inner window ID,
   // re-run the `DidSet` handler to re-establish the relationship.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx3_is_bcx_parent_win_eq(
+          aWindow ? 1 : 0,
+          aWindow->InnerWindowId() == GetCurrentInnerWindowId() ? 1 : 0)) {
+#else
   if (aWindow->InnerWindowId() == GetCurrentInnerWindowId()) {
+#endif
     DidSet(FieldIndex<IDX_CurrentInnerWindowId>());
     MOZ_DIAGNOSTIC_ASSERT(mCurrentWindowContext == aWindow);
   }
@@ -3495,7 +3501,12 @@ void BrowsingContext::Blur(CallerType aCallerType, ErrorResult& /*aError*/) {
 }
 
 Nullable<WindowProxyHolder> BrowsingContext::GetWindow() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx3_is_get_win_parent_oop(XRE_IsParentProcess() ? 1 : 0,
+                                          IsInProcess() ? 1 : 0)) {
+#else
   if (XRE_IsParentProcess() && !IsInProcess()) {
+#endif
     return nullptr;
   }
   return WindowProxyHolder(this);
@@ -3566,13 +3577,28 @@ void BrowsingContext::PostMessageMoz(JSContext* aCx,
           /* aCallerAgentClusterId */ nullptr, &scriptLocation, aError)) {
     return;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx3_is_pm_src_discarded(
+          sourceBc ? 1 : 0, (sourceBc && sourceBc->IsDiscarded()) ? 1 : 0)) {
+#else
   if (sourceBc && sourceBc->IsDiscarded()) {
+#endif
     return;
   }
   data.source() = sourceBc;
+#ifdef MOZ_FIREBLOOD_GECKO
+  data.isFromPrivateWindow() =
+      fb_media_bcx3_is_pm_from_priv(
+          callerInnerWindow ? 1 : 0,
+          (callerInnerWindow &&
+           nsScriptErrorBase::ComputeIsFromPrivateWindow(callerInnerWindow))
+              ? 1
+              : 0) != 0;
+#else
   data.isFromPrivateWindow() =
       callerInnerWindow &&
       nsScriptErrorBase::ComputeIsFromPrivateWindow(callerInnerWindow);
+#endif
   data.innerWindowId() = callerInnerWindow ? callerInnerWindow->WindowID() : 0;
   data.scriptLocation() = std::move(scriptLocation);
   JS::Rooted<JS::Value> transferArray(aCx);
@@ -3583,7 +3609,15 @@ void BrowsingContext::PostMessageMoz(JSContext* aCx,
   }
 
   JS::CloneDataPolicy clonePolicy;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx3_is_pm_allow_shm(
+          callerInnerWindow ? 1 : 0,
+          (callerInnerWindow && callerInnerWindow->IsSharedMemoryAllowed())
+              ? 1
+              : 0)) {
+#else
   if (callerInnerWindow && callerInnerWindow->IsSharedMemoryAllowed()) {
+#endif
     clonePolicy.allowSharedMemoryObjects();
   }
 
@@ -3601,8 +3635,15 @@ void BrowsingContext::PostMessageMoz(JSContext* aCx,
   // requirements of that data that we're writing.
   // If the message data contains a shared memory object, then CloneScope
   // would return SameProcess. Otherwise, it returns DifferentProcess.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx3_is_pm_scope_not_diff(
+          static_cast<int32_t>(message->CloneScope()),
+          static_cast<int32_t>(
+              StructuredCloneHolder::StructuredCloneScope::DifferentProcess))) {
+#else
   if (message->CloneScope() !=
       StructuredCloneHolder::StructuredCloneScope::DifferentProcess) {
+#endif
     MOZ_ASSERT(message->CloneScope() ==
                StructuredCloneHolder::StructuredCloneScope::SameProcess);
 
@@ -3824,7 +3865,12 @@ bool BrowsingContext::CanSet(FieldIndex<IDX_ControlsDocumentPiP>, bool,
   const bool setByOwner =
       aSource ? Canonical()->IsOwnedByProcess(aSource->ChildID())
               : IsInProcess();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_bcx3_can_set_pip_controls(IsContent() ? 1 : 0,
+                                            setByOwner ? 1 : 0) != 0;
+#else
   return IsContent() && setByOwner;
+#endif
 }
 
 void BrowsingContext::DidSet(FieldIndex<IDX_ControlsDocumentPiP>,
@@ -3855,6 +3901,17 @@ void BrowsingContext::DidSet(FieldIndex<IDX_ControlsDocumentPiP>,
   }
 
   const bool isActive = IsActive();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool wasActive =
+      fb_media_bcx3_is_pip_was_active(
+          aOldValue ? 1 : 0,
+          GetExplicitActive() == ExplicitActiveStatus::None ? 1 : 0,
+          GetExplicitActive() == ExplicitActiveStatus::Active ? 1 : 0,
+          (GetParent() && GetParent()->IsActive()) ? 1 : 0) != 0;
+
+  if (fb_media_bcx3_is_activeness_changed(isActive ? 1 : 0,
+                                          wasActive ? 1 : 0)) {
+#else
   const bool wasActive = [&] {
     if (aOldValue) {
       return true;
@@ -3866,6 +3923,7 @@ void BrowsingContext::DidSet(FieldIndex<IDX_ControlsDocumentPiP>,
   }();
 
   if (isActive != wasActive) {
+#endif
     ActivenessChanged(isActive);
   }
 }
@@ -3875,6 +3933,17 @@ void BrowsingContext::DidSet(FieldIndex<IDX_ExplicitActive>,
   MOZ_ASSERT(IsTop());
 
   const bool isActive = IsActive();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool wasActive =
+      fb_media_bcx3_is_exp_was_active(
+          GetControlsDocumentPiP() ? 1 : 0,
+          aOldValue != ExplicitActiveStatus::None ? 1 : 0,
+          aOldValue == ExplicitActiveStatus::Active ? 1 : 0,
+          (GetParent() && GetParent()->IsActive()) ? 1 : 0) != 0;
+
+  if (!fb_media_bcx3_is_activeness_changed(isActive ? 1 : 0,
+                                           wasActive ? 1 : 0)) {
+#else
   const bool wasActive = [&] {
     if (GetControlsDocumentPiP()) {
       return true;
@@ -3886,6 +3955,7 @@ void BrowsingContext::DidSet(FieldIndex<IDX_ExplicitActive>,
   }();
 
   if (isActive == wasActive) {
+#endif
     return;
   }
 
@@ -3928,12 +3998,24 @@ void BrowsingContext::DidSet(FieldIndex<IDX_HasOrientationOverride>,
                 OrientationType screenOrientationType =
                     orientation->DeviceType(CallerType::System);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+                bool overrideIsDifferentThanDevice =
+                    fb_media_bcx3_is_orient_diff(
+                        screenOrientationType == type ? 1 : 0,
+                        screenOrientationAngle == angle ? 1 : 0) != 0;
+
+                // Reset orientation override.
+                if (fb_media_bcx3_is_orient_reset(hasOrientationOverride ? 1
+                                                                         : 0,
+                                                  aOldValue ? 1 : 0)) {
+#else
                 bool overrideIsDifferentThanDevice =
                     screenOrientationType != type ||
                     screenOrientationAngle != angle;
 
                 // Reset orientation override.
                 if (!hasOrientationOverride && aOldValue) {
+#endif
                   (void)aBrowsingContext->SetCurrentOrientation(
                       screenOrientationType, screenOrientationAngle);
                 } else if (!aBrowsingContext->IsTop()) {
@@ -3965,7 +4047,12 @@ void BrowsingContext::DidSet(FieldIndex<IDX_ForceDesktopViewport>,
 
 void BrowsingContext::DidSet(FieldIndex<IDX_PageAwakeRequestCount>,
                              uint32_t aOldValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx3_is_awake_skip(IsTop() ? 1 : 0, aOldValue,
+                                  GetPageAwakeRequestCount())) {
+#else
   if (!IsTop() || aOldValue == GetPageAwakeRequestCount()) {
+#endif
     return;
   }
   Group()->UpdateToplevelsSuspendedIfNeeded();
@@ -3978,6 +4065,15 @@ void BrowsingContext::DidSet(FieldIndex<IDX_AllowJavascript>,
 
 void BrowsingContext::RecomputeCanExecuteScripts() {
   const bool old = mCanExecuteScripts;
+#ifdef MOZ_FIREBLOOD_GECKO
+  mCanExecuteScripts =
+      fb_media_bcx3_can_exec_scripts_eval(
+          AllowJavascript() ? 1 : 0, GetParentWindowContext() ? 1 : 0,
+          (GetParentWindowContext() &&
+           GetParentWindowContext()->CanExecuteScripts())
+              ? 1
+              : 0) != 0;
+#else
   if (!AllowJavascript()) {
     // Scripting has been explicitly disabled on our BrowsingContext.
     mCanExecuteScripts = false;
@@ -3989,6 +4085,7 @@ void BrowsingContext::RecomputeCanExecuteScripts() {
     // script. Allow.
     mCanExecuteScripts = true;
   }
+#endif
 
   if (old != mCanExecuteScripts) {
     for (WindowContext* wc : GetWindowContexts()) {
@@ -3998,6 +4095,11 @@ void BrowsingContext::RecomputeCanExecuteScripts() {
 }
 
 bool BrowsingContext::InactiveForSuspend() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_bcx3_is_inactive_for_suspend(
+             StaticPrefs::dom_suspend_inactive_enabled() ? 1 : 0,
+             IsActive() ? 1 : 0, GetPageAwakeRequestCount()) != 0;
+#else
   if (!StaticPrefs::dom_suspend_inactive_enabled()) {
     return false;
   }
@@ -4006,11 +4108,18 @@ bool BrowsingContext::InactiveForSuspend() const {
   // might still need to run their script. Eg. waiting for media keys to resume
   // media, playing web audio, waiting in a video call conference room.
   return !IsActive() && GetPageAwakeRequestCount() == 0;
+#endif
 }
 
 void BrowsingContext::DidSet(FieldIndex<IDX_TouchEventsOverrideInternal>,
                              dom::TouchEventsOverride&& aOldValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx3_is_same_u32(
+          static_cast<uint32_t>(GetTouchEventsOverrideInternal()),
+          static_cast<uint32_t>(aOldValue))) {
+#else
   if (GetTouchEventsOverrideInternal() == aOldValue) {
+#endif
     return;
   }
   MediaFeatureValuesChanged(this,
@@ -4036,7 +4145,13 @@ void BrowsingContext::DidSet(FieldIndex<IDX_EmbedderScrollbarInset>,
 void BrowsingContext::DidSet(FieldIndex<IDX_PrefersColorSchemeOverride>,
                              dom::PrefersColorSchemeOverride aOldValue) {
   MOZ_ASSERT(IsTop());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx3_is_same_i32(
+          static_cast<int32_t>(PrefersColorSchemeOverride()),
+          static_cast<int32_t>(aOldValue))) {
+#else
   if (PrefersColorSchemeOverride() == aOldValue) {
+#endif
     return;
   }
   PresContextAffectingFieldChanged();
@@ -4139,8 +4254,15 @@ void BrowsingContext::SetLanguageOverride(const nsACString& aLanguageOverride,
   }
 
   intl::Locale locale;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx3_is_lang_locale_ok(
+          intl::LocaleParser::TryParse(aLanguageOverride, locale).isOk() ? 1
+                                                                         : 0,
+          locale.Canonicalize().isOk() ? 1 : 0)) {
+#else
   if (intl::LocaleParser::TryParse(aLanguageOverride, locale).isOk() &&
       locale.Canonicalize().isOk()) {
+#endif
     nsAutoCString canonical;
     intl::nsTStringToBufferAdapter buffer(canonical);
     if (locale.ToString(buffer).isOk()) {
@@ -4190,10 +4312,19 @@ void BrowsingContext::DidSet(FieldIndex<IDX_Muted>) {
 void BrowsingContext::DidSet(FieldIndex<IDX_ShouldDelayMediaFromStart>,
                              bool aOldValue) {
   MOZ_ASSERT(IsTop(), "Set attribute on non top-level context!");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx3_is_same_bool_skip(aOldValue ? 1 : 0,
+                                      GetShouldDelayMediaFromStart() ? 1 : 0)) {
+    return;
+  }
+  if (fb_media_bcx3_is_delay_media_off(GetShouldDelayMediaFromStart() ? 1
+                                                                      : 0)) {
+#else
   if (aOldValue == GetShouldDelayMediaFromStart()) {
     return;
   }
   if (!GetShouldDelayMediaFromStart()) {
+#endif
     PreOrderWalk([&](BrowsingContext* aContext) {
       if (nsPIDOMWindowOuter* win = aContext->GetDOMWindow()) {
         win->ActivateMediaComponents();
@@ -4204,7 +4335,15 @@ void BrowsingContext::DidSet(FieldIndex<IDX_ShouldDelayMediaFromStart>,
 
 void BrowsingContext::DidSet(FieldIndex<IDX_OverrideDPPX>, float aOldValue) {
   MOZ_ASSERT(IsTop());
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t curBits = 0, oldBits = 0;
+  float curVal = GetOverrideDPPX();
+  memcpy(&curBits, &curVal, sizeof(uint32_t));
+  memcpy(&oldBits, &aOldValue, sizeof(uint32_t));
+  if (fb_media_bcx3_is_same_f32_bits(curBits, oldBits)) {
+#else
   if (GetOverrideDPPX() == aOldValue) {
+#endif
     return;
   }
   PresContextAffectingFieldChanged();
@@ -4262,6 +4401,19 @@ void BrowsingContext::DidSet(FieldIndex<IDX_PlatformOverride>) {
 
 auto BrowsingContext::LegacyRevertIfNotOwningOrParentProcess(
     ContentParent* aSource) -> CanSetResult {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t code = fb_media_bcx3_legacy_can_set_code(
+      aSource ? 1 : 0,
+      (aSource && Canonical()->IsOwnedByProcess(aSource->ChildID())) ? 1 : 0,
+      IsInProcess() ? 1 : 0, XRE_IsParentProcess() ? 1 : 0);
+  if (code == 1) {
+    return CanSetResult::Revert;
+  }
+  if (code == 2) {
+    return CanSetResult::Deny;
+  }
+  return CanSetResult::Allow;
+#else
   if (aSource) {
     MOZ_ASSERT(XRE_IsParentProcess());
 
@@ -4275,6 +4427,7 @@ auto BrowsingContext::LegacyRevertIfNotOwningOrParentProcess(
   }
 
   return CanSetResult::Allow;
+#endif
 }
 
 void BrowsingContext::DidSet(FieldIndex<IDX_IsActiveBrowserWindowInternal>,
@@ -4292,12 +4445,29 @@ void BrowsingContext::DidSet(FieldIndex<IDX_IsActiveBrowserWindowInternal>,
           nsGlobalWindowInner::Cast(doc->GetInnerWindow());
       if (win) {
         RefPtr<MediaDevices> devices;
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_media_bcx3_is_active_win_devices(
+                isActivateEvent ? 1 : 0,
+                (isActivateEvent && (devices = win->GetExtantMediaDevices()))
+                    ? 1
+                    : 0)) {
+#else
         if (isActivateEvent && (devices = win->GetExtantMediaDevices())) {
+#endif
           devices->BrowserWindowBecameActive();
         }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_media_bcx3_is_active_win_dispatch_sub(
+                XRE_IsContentProcess() ? 1 : 0,
+                !aContext->GetParent() ? 1 : 0,
+                (aContext->GetParent() && !aContext->GetParent()->IsInProcess())
+                    ? 1
+                    : 0)) {
+#else
         if (XRE_IsContentProcess() &&
             (!aContext->GetParent() || !aContext->GetParent()->IsInProcess())) {
+#endif
           // Send the inner window an activate/deactivate event if
           // the context is the top of a sub-tree of in-process
           // contexts.
@@ -4316,6 +4486,13 @@ bool BrowsingContext::CanSet(FieldIndex<IDX_OpenerPolicy>,
   // A potentially cross-origin isolated BC can't change opener policy, nor can
   // a BC become potentially cross-origin isolated. An unchanged policy is
   // always OK.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const auto coi =
+      nsILoadInfo::OPENER_POLICY_SAME_ORIGIN_EMBEDDER_POLICY_REQUIRE_CORP;
+  return fb_media_bcx3_can_set_opener_policy(
+             GetOpenerPolicy() == aPolicy ? 1 : 0,
+             GetOpenerPolicy() != coi ? 1 : 0, aPolicy != coi ? 1 : 0) != 0;
+#else
   return GetOpenerPolicy() == aPolicy ||
          (GetOpenerPolicy() !=
               nsILoadInfo::
@@ -4323,6 +4500,7 @@ bool BrowsingContext::CanSet(FieldIndex<IDX_OpenerPolicy>,
           aPolicy !=
               nsILoadInfo::
                   OPENER_POLICY_SAME_ORIGIN_EMBEDDER_POLICY_REQUIRE_CORP);
+#endif
 }
 
 auto BrowsingContext::CanSet(FieldIndex<IDX_AllowContentRetargeting>,
@@ -4363,8 +4541,15 @@ bool BrowsingContext::CanSet(FieldIndex<IDX_WatchedByDevToolsInternal>,
   // Can only be enabled or disabled from the Parent Process and only on top
   // level BC. Also can only be enabled when at least one DevTools is currently
   // active.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_bcx3_can_set_devtools(
+             XRE_IsParentProcess() ? 1 : 0, aSource ? 1 : 0,
+             aWatchedByDevTools ? 1 : 0,
+             ChromeUtils::IsDevToolsOpened() ? 1 : 0) != 0;
+#else
   return XRE_IsParentProcess() && !aSource &&
          (!aWatchedByDevTools || ChromeUtils::IsDevToolsOpened());
+#endif
 }
 void BrowsingContext::SetWatchedByDevTools(bool aWatchedByDevTools,
                                            ErrorResult& aRv) {
@@ -4380,7 +4565,13 @@ void BrowsingContext::SetWatchedByDevTools(bool aWatchedByDevTools,
         "watchedByDevTools can only be set from the parent process");
     return;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx3_is_set_devtools_block(
+          aWatchedByDevTools ? 1 : 0,
+          ChromeUtils::IsDevToolsOpened() ? 1 : 0)) {
+#else
   if (aWatchedByDevTools && !ChromeUtils::IsDevToolsOpened()) {
+#endif
     aRv.ThrowInvalidModificationError(
         "watchedByDevTools can only be set when DevTools are opened");
     return;
@@ -4500,7 +4691,13 @@ auto BrowsingContext::CanSet(FieldIndex<IDX_CurrentInnerWindowId>,
 
   // We must have access to the specified context.
   RefPtr<WindowContext> window = WindowContext::GetById(aValue);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx3_is_cur_inner_invalid(
+          window ? 1 : 0,
+          (window && window->GetBrowsingContext() == this) ? 1 : 0)) {
+#else
   if (!window || window->GetBrowsingContext() != this) {
+#endif
     return CanSetResult::Deny;
   }
 
@@ -4510,7 +4707,12 @@ auto BrowsingContext::CanSet(FieldIndex<IDX_CurrentInnerWindowId>,
     if (!Canonical()->IsOwnedByProcess(aSource->ChildID())) {
       return CanSetResult::Revert;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_media_bcx3_is_cur_inner_content_deny(
+                 XRE_IsContentProcess() ? 1 : 0, IsOwnedByProcess() ? 1 : 0)) {
+#else
   } else if (XRE_IsContentProcess() && !IsOwnedByProcess()) {
+#endif
     return CanSetResult::Deny;
   }
 
@@ -4529,7 +4731,13 @@ void BrowsingContext::DidSet(FieldIndex<IDX_CurrentInnerWindowId>) {
   BrowsingContext_Binding::ClearCachedChildrenValue(this);
 
   if (XRE_IsParentProcess()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_bcx3_is_cur_inner_changed(
+            prevWindowContext ? 1 : 0, mCurrentWindowContext ? 1 : 0,
+            prevWindowContext == mCurrentWindowContext ? 1 : 0)) {
+#else
     if (prevWindowContext != mCurrentWindowContext) {
+#endif
       if (prevWindowContext) {
         prevWindowContext->Canonical()->DidBecomeCurrentWindowGlobal(false);
       }
@@ -4544,7 +4752,12 @@ void BrowsingContext::DidSet(FieldIndex<IDX_CurrentInnerWindowId>) {
         Canonical()->MaybeScheduleSessionStoreUpdate();
         mCurrentWindowContext->Canonical()->DidBecomeCurrentWindowGlobal(true);
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_bcx3_is_cur_inner_both(prevWindowContext ? 1 : 0,
+                                          mCurrentWindowContext ? 1 : 0)) {
+#else
       if (prevWindowContext && mCurrentWindowContext) {
+#endif
         Canonical()->MaybeRebindActiveEntry(prevWindowContext->Canonical(),
                                             mCurrentWindowContext->Canonical());
       }
@@ -4557,7 +4770,12 @@ bool BrowsingContext::CanSet(FieldIndex<IDX_IsPopupSpam>, const bool& aValue,
                              ContentParent* /*aSource*/) {
   // Ensure that we only mark a browsing context as popup spam once and never
   // unmark it.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_bcx3_can_set_popup_spam(aValue ? 1 : 0,
+                                          GetIsPopupSpam() ? 1 : 0) != 0;
+#else
   return aValue && !GetIsPopupSpam();
+#endif
 }
 
 void BrowsingContext::DidSet(FieldIndex<IDX_IsPopupSpam>) {
@@ -4576,7 +4794,14 @@ bool BrowsingContext::IsLoading() {
   nsIDocShell* shell = GetDocShell();
   if (shell) {
     Document* doc = shell->GetDocument();
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_media_bcx3_is_doc_loading(
+               doc ? 1 : 0,
+               doc ? static_cast<int32_t>(doc->GetReadyStateEnum()) : 0,
+               static_cast<int32_t>(Document::READYSTATE_COMPLETE)) != 0;
+#else
     return doc && doc->GetReadyStateEnum() < Document::READYSTATE_COMPLETE;
+#endif
   }
 
   return false;
@@ -4648,7 +4873,12 @@ void BrowsingContext::DidSet(FieldIndex<IDX_TextZoom>, float aOldValue) {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx3_is_top_parent_proc(IsTop() ? 1 : 0,
+                                       XRE_IsParentProcess() ? 1 : 0)) {
+#else
   if (IsTop() && XRE_IsParentProcess()) {
+#endif
     if (Element* element = GetEmbedderElement()) {
       AsyncEventDispatcher::RunDOMEventWhenSafe(*element, u"TextZoomChange"_ns,
                                                 CanBubble::eYes,
@@ -4686,7 +4916,12 @@ void BrowsingContext::DidSet(FieldIndex<IDX_FullZoom>, float aOldValue) {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx3_is_top_parent_proc(IsTop() ? 1 : 0,
+                                       XRE_IsParentProcess() ? 1 : 0)) {
+#else
   if (IsTop() && XRE_IsParentProcess()) {
+#endif
     if (Element* element = GetEmbedderElement()) {
       AsyncEventDispatcher::RunDOMEventWhenSafe(*element, u"FullZoomChange"_ns,
                                                 CanBubble::eYes,
@@ -4765,14 +5000,24 @@ void BrowsingContext::DidSet(FieldIndex<IDX_HasSessionHistory>,
   MOZ_ASSERT(GetHasSessionHistory() || !aOldValue,
              "We don't support turning off session history.");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx3_is_has_sh_init(GetHasSessionHistory() ? 1 : 0,
+                                   aOldValue ? 1 : 0)) {
+#else
   if (GetHasSessionHistory() && !aOldValue) {
+#endif
     CreateChildSHistory();
   }
 }
 
 bool BrowsingContext::CanSet(FieldIndex<IDX_BrowserId>, const uint64_t& aValue,
                              ContentParent* aSource) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx3_is_can_set_bid_parent(XRE_IsParentProcess() ? 1 : 0,
+                                          aSource ? 1 : 0)) {
+#else
   if (XRE_IsParentProcess() && !aSource) {
+#endif
     return true;
   }
 
@@ -4780,7 +5025,12 @@ bool BrowsingContext::CanSet(FieldIndex<IDX_BrowserId>, const uint64_t& aValue,
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx3_is_can_set_bid_busy(GetBrowserId(),
+                                        Children().IsEmpty() ? 1 : 0)) {
+#else
   if (GetBrowserId() != 0 || !Children().IsEmpty()) {
+#endif
     return false;
   }
   RefPtr<BrowsingContext> existing = GetCurrentTopByBrowserId(aValue);
@@ -4791,7 +5041,12 @@ bool BrowsingContext::CanSet(FieldIndex<IDX_PendingInitialization>,
                              bool aNewValue, ContentParent* /*aSource*/) {
   // Can only be cleared from `true` to `false`, and should only ever be set on
   // the toplevel BrowsingContext.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_bcx3_can_set_pending_init(
+             GetPendingInitialization() ? 1 : 0, aNewValue ? 1 : 0) != 0;
+#else
   return GetPendingInitialization() && !aNewValue;
+#endif
 }
 
 void BrowsingContext::DidSet(FieldIndex<IDX_IsUnderHiddenEmbedderElement>,
@@ -4831,8 +5086,15 @@ void BrowsingContext::DidSet(FieldIndex<IDX_IsUnderHiddenEmbedderElement>,
       embedderFrameIsHidden = !embedderFrame->StyleVisibility()->IsVisible();
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    bool hidden = fb_media_bcx3_is_hidden_combined(
+                      newValue ? 1 : 0, embedderFrameIsHidden ? 1 : 0) != 0;
+    if (fb_media_bcx3_is_hidden_changed(
+            aChild->IsUnderHiddenEmbedderElement() ? 1 : 0, hidden ? 1 : 0)) {
+#else
     bool hidden = newValue || embedderFrameIsHidden;
     if (aChild->IsUnderHiddenEmbedderElement() != hidden) {
+#endif
       (void)aChild->SetIsUnderHiddenEmbedderElement(hidden);
     }
 
@@ -4898,13 +5160,33 @@ bool BrowsingContext::ShouldAddEntryForRefresh(nsIURI* aPreviousURI,
   if (aPreviousURI) {
     aPreviousURI->Equals(aNewURI, &equalsURI);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_bcx3_is_refresh_no_eq(equalsURI ? 1 : 0) != 0;
+#else
   return !equalsURI;
+#endif
 }
 
 bool BrowsingContext::AddSHEntryWouldIncreaseLength(
     SessionHistoryInfo* aCurrentEntry) const {
   // nsSHistory::AddEntry and AddNestedSHEntry do a replace load if the current
   // entry is marked as transient.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isCurrentTransientEntry =
+      fb_media_bcx3_is_sh_current_transient(
+          aCurrentEntry ? 1 : 0,
+          (aCurrentEntry && aCurrentEntry->IsTransient()) ? 1 : 0) != 0;
+
+  // If this is the first entry for an iframe, it would be added to the parent
+  // entry instead of creating a new top-level entry.
+  const bool wouldAddToParentEntry =
+      fb_media_bcx3_is_sh_would_add_parent(IsTop() ? 1 : 0,
+                                           aCurrentEntry ? 1 : 0) != 0;
+
+  return fb_media_bcx3_is_sh_increase_len(
+             isCurrentTransientEntry ? 1 : 0,
+             wouldAddToParentEntry ? 1 : 0) != 0;
+#else
   const bool isCurrentTransientEntry =
       aCurrentEntry && aCurrentEntry->IsTransient();
 
@@ -4913,6 +5195,7 @@ bool BrowsingContext::AddSHEntryWouldIncreaseLength(
   const bool wouldAddToParentEntry = !IsTop() && !aCurrentEntry;
 
   return !isCurrentTransientEntry && !wouldAddToParentEntry;
+#endif
 }
 
 void BrowsingContext::SessionHistoryCommit(
@@ -4937,11 +5220,20 @@ void BrowsingContext::SessionHistoryCommit(
                        aLoadType, nsIWebNavigation::LOAD_FLAGS_REPLACE_HISTORY),
                    isRefreshLoad = LOAD_TYPE_HAS_FLAGS(
                        aLoadType, nsIWebNavigation::LOAD_FLAGS_IS_REFRESH);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_media_bcx3_is_sh_commit_add_change(
+                isReplaceLoad ? 1 : 0,
+                AddSHEntryWouldIncreaseLength(aPreviousActiveEntry) ? 1 : 0,
+                ShouldUpdateSessionHistory(aLoadType) ? 1 : 0,
+                isRefreshLoad ? 1 : 0,
+                ShouldAddEntryForRefresh(aPreviousURI, aInfo.mInfo) ? 1 : 0)) {
+#else
         if (!isReplaceLoad &&
             AddSHEntryWouldIncreaseLength(aPreviousActiveEntry) &&
             ShouldUpdateSessionHistory(aLoadType) &&
             (!isRefreshLoad ||
              ShouldAddEntryForRefresh(aPreviousURI, aInfo.mInfo))) {
+#endif
           changeID = rootSH->AddPendingHistoryChange();
         }
       } else {
@@ -5097,21 +5389,39 @@ bool BrowsingContext::CheckNavigationRateLimit(CallerType aCallerType) {
       StaticPrefs::dom_navigation_navigationRateLimit_timespan();
 
   // Disable throttling if either of the preferences is set to 0.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx3_is_rate_limit_disabled(limitCount, timeSpanSeconds)) {
+#else
   if (limitCount == 0 || timeSpanSeconds == 0) {
+#endif
     return true;
   }
 
   TimeDuration throttleSpan = TimeDuration::FromSeconds(timeSpanSeconds);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx3_is_rate_limit_reset(
+          mNavigationRateLimitSpanStart.IsNull() ? 1 : 0,
+          (!mNavigationRateLimitSpanStart.IsNull() &&
+           (TimeStamp::Now() - mNavigationRateLimitSpanStart) > throttleSpan)
+              ? 1
+              : 0)) {
+#else
   if (mNavigationRateLimitSpanStart.IsNull() ||
       ((TimeStamp::Now() - mNavigationRateLimitSpanStart) > throttleSpan)) {
+#endif
     // Initial call or timespan exceeded, reset counter and timespan.
     mNavigationRateLimitSpanStart = TimeStamp::Now();
     mNavigationRateLimitCount = 1;
     return true;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_media_bcx3_is_rate_limit_reached(mNavigationRateLimitCount,
+                                                     limitCount))) {
+#else
   if (NS_WARN_IF(mNavigationRateLimitCount >= limitCount)) {
+#endif
     // Rate limit reached
     Document* doc = GetDocument();
     if (doc) {
@@ -5129,7 +5439,12 @@ bool BrowsingContext::CheckNavigationRateLimit(CallerType aCallerType) {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mNavigationRateLimitCount =
+      fb_media_bcx3_is_gecko_rate_inc(mNavigationRateLimitCount);
+#else
   mNavigationRateLimitCount++;
+#endif
 
   return true;
 }
@@ -5163,9 +5478,18 @@ void BrowsingContext::ConsumeHistoryActivation() {
         aBrowsingContext->GetCurrentWindowContext();
     // 5. For each window in windows, set window's last history-action
     // activation timestamp to window's last activation timestamp.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_bcx3_is_consume_hist_act(
+            aBrowsingContext->IsInProcess() ? 1 : 0, windowContext ? 1 : 0,
+            (windowContext && windowContext->GetUserActivationState() ==
+                                  UserActivation::State::FullActivated)
+                ? 1
+                : 0)) {
+#else
     if (aBrowsingContext->IsInProcess() && windowContext &&
         windowContext->GetUserActivationState() ==
             UserActivation::State::FullActivated) {
+#endif
       windowContext->UpdateLastHistoryActivation();
     }
   });
@@ -5210,7 +5534,11 @@ bool ParamTraits<MaybeDiscarded<BrowsingContext>>::Read(
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx3_is_ipc_read_null_id(id)) {
+#else
   if (id == 0) {
+#endif
     *aResult = nullptr;
   } else if (RefPtr<BrowsingContext> bc = BrowsingContext::Get(id)) {
     if (!bc->Group()->IsKnownForMessageReader(aReader)) {
