@@ -25,6 +25,9 @@
 #include "nsPresContext.h"       // for nsPresContext
 #include "nsString.h"            // for nsString
 #include "nsStyleConsts.h"       // for StyleHyphens::None
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 class gfxUserFontSet;
 using namespace mozilla;
@@ -165,8 +168,13 @@ nsFontMetrics::~nsFontMetrics() {
 void nsFontMetrics::Destroy() { mPresContext = nullptr; }
 
 // XXXTODO get rid of this macro
-#define ROUND_TO_TWIPS(x) (nscoord) floor(((x) * mP2A) + 0.5)
-#define CEIL_TO_TWIPS(x) (nscoord) ceil((x) * mP2A)
+#ifdef MOZ_FIREBLOOD_GECKO
+#  define ROUND_TO_TWIPS(x) fb_gfx_fm_round_to_twips((x), mP2A)
+#  define CEIL_TO_TWIPS(x) fb_gfx_fm_ceil_to_twips((x), mP2A)
+#else
+#  define ROUND_TO_TWIPS(x) (nscoord) floor(((x) * mP2A) + 0.5)
+#  define CEIL_TO_TWIPS(x) (nscoord) ceil((x) * mP2A)
+#endif
 
 static gfxFloat GetBaseline(const nsFontMetrics* aFontMetrics,
                             gfxFont::Baseline aBaseline) {
@@ -184,7 +192,11 @@ nscoord nsFontMetrics::CentralBaseline() const {
 }
 
 nscoord nsFontMetrics::XMiddleBaseline() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_fm_x_middle_baseline(AlphabeticBaseline(), XHeight());
+#else
   return (AlphabeticBaseline() + XHeight()) / 2;
+#endif
 }
 
 nscoord nsFontMetrics::IdeographicUnderBaseline() const {
@@ -259,14 +271,24 @@ void nsFontMetrics::GetUnderline(nscoord& aOffset, nscoord& aSize) const {
 
 static gfxFloat ComputeMaxDescent(const gfxFont::Metrics& aMetrics,
                                   gfxFontGroup* aFontGroup) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_fm_compute_max_descent(aFontGroup->GetUnderlineOffset(),
+                                       aMetrics.underlineSize,
+                                       aMetrics.maxDescent);
+#else
   gfxFloat offset = floor(-aFontGroup->GetUnderlineOffset() + 0.5);
   gfxFloat size = NS_round(aMetrics.underlineSize);
   gfxFloat minDescent = offset + size;
   return floor(std::max(minDescent, aMetrics.maxDescent) + 0.5);
+#endif
 }
 
 static gfxFloat ComputeMaxAscent(const gfxFont::Metrics& aMetrics) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_fm_compute_max_ascent(aMetrics.maxAscent);
+#else
   return floor(aMetrics.maxAscent + 0.5);
+#endif
 }
 
 nscoord nsFontMetrics::InternalLeading() const {
@@ -284,6 +306,11 @@ nscoord nsFontMetrics::EmHeight() const {
 nscoord nsFontMetrics::CalcNormalLineHeight() const {
   RefPtr font = mFontGroup->GetFirstValidFont();
   const auto& m = font->GetMetrics(eHorizontal);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_fm_calc_normal_line_height(
+      m.internalLeading, m.externalLeading, m.emHeight,
+      font->HasMetricsOverride() ? 1 : 0, kNormalLineHeightFactor, mP2A);
+#else
   auto leading =
       ROUND_TO_TWIPS(m.internalLeading) + ROUND_TO_TWIPS(m.externalLeading);
   // If there's some leading in the metrics, or if the metrics have been
@@ -293,22 +320,36 @@ nscoord nsFontMetrics::CalcNormalLineHeight() const {
   }
   // Otherwise, fall back to kNormalLineHeightFactor.
   return ROUND_TO_TWIPS(m.emHeight * kNormalLineHeightFactor);
+#endif
 }
 
 nscoord nsFontMetrics::TrimmedAscent() const {
   const auto& m = GetMetrics(this);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_fm_trimmed_edge(m.maxAscent, m.internalLeading, mP2A);
+#else
   return ROUND_TO_TWIPS(std::max(0.0, m.maxAscent - m.internalLeading / 2));
+#endif
 }
 
 nscoord nsFontMetrics::TrimmedDescent() const {
   const auto& m = GetMetrics(this);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_fm_trimmed_edge(m.maxDescent, m.internalLeading, mP2A);
+#else
   return ROUND_TO_TWIPS(std::max(0.0, m.maxDescent - m.internalLeading / 2));
+#endif
 }
 
 nscoord nsFontMetrics::MaxHeight() const {
   const auto& m = GetMetrics(this);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_fm_max_height(m.maxAscent, mFontGroup->GetUnderlineOffset(),
+                              m.underlineSize, m.maxDescent, mP2A);
+#else
   return CEIL_TO_TWIPS(ComputeMaxAscent(m)) +
          CEIL_TO_TWIPS(ComputeMaxDescent(m, mFontGroup));
+#endif
 }
 
 nscoord nsFontMetrics::MaxAscent() const {
@@ -346,6 +387,12 @@ nscoord nsFontMetrics::SpaceWidth() const {
 
 nscoord nsFontMetrics::InterScriptSpacingWidth(float aAutospaceSize) const {
   const auto& m = GetMetrics(this);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return LayoutDevicePixel::ToAppUnits(
+      fb_gfx_fm_inter_script_spacing(m.ideographicWidth, m.emHeight,
+                                     aAutospaceSize),
+      AppUnitsPerDevPixel());
+#else
   // If there is no advance measure of the CJK water ideograph, use 1em instead.
   // https://drafts.csswg.org/css-values-4/#ic
   LayoutDeviceDoubleCoord ic =
@@ -354,12 +401,17 @@ nscoord nsFontMetrics::InterScriptSpacingWidth(float aAutospaceSize) const {
   // The inter-script spacing is text-autospace-size * ic-width.
   return LayoutDevicePixel::ToAppUnits(ic * aAutospaceSize,
                                        AppUnitsPerDevPixel());
+#endif
 }
 
 int32_t nsFontMetrics::GetMaxStringLength() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_fm_max_string_length(GetMetrics(this).maxAdvance);
+#else
   const double x = 32767.0 / std::max(1.0, GetMetrics(this).maxAdvance);
   int32_t len = (int32_t)floor(x);
   return std::max(1, len);
+#endif
 }
 
 nscoord nsFontMetrics::GetWidth(const char* aString, uint32_t aLength,

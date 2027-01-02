@@ -19,6 +19,9 @@
 #include "mozilla/dom/SVGFilterElement.h"
 #include "mozilla/dom/SVGLengthBinding.h"
 #include "mozilla/dom/SVGUnitTypesBinding.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 using namespace mozilla::dom::SVGUnitTypes_Binding;
@@ -88,7 +91,12 @@ bool SVGFilterInstance::ComputeBounds() {
   gfxRect filterSpaceBounds = UserSpaceToFilterSpace(userSpaceBounds);
   mFilterSpaceBoundsNotSnapped = filterSpaceBounds;
   filterSpaceBounds.RoundOut();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_svg_filter_bounds_valid(filterSpaceBounds.width,
+                                       filterSpaceBounds.height)) {
+#else
   if (filterSpaceBounds.width <= 0 || filterSpaceBounds.height <= 0) {
+#endif
     // 0 disables rendering, < 0 is error. dispatch error console warning
     // or error as appropriate.
     return false;
@@ -150,8 +158,14 @@ Point3D SVGFilterInstance::ConvertLocation(const Point3D& aPoint) const {
 
 float SVGFilterInstance::UserSpaceToFilterSpace(SVGLength::Axis aAxis,
                                                 float aValue) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_svg_filter_user_to_filter(
+      aValue, SVGContentUtils::AxisLength(
+                  mUserSpaceToFilterSpaceScale.ToSize(), aAxis));
+#else
   return aValue * float(SVGContentUtils::AxisLength(
                       mUserSpaceToFilterSpaceScale.ToSize(), aAxis));
+#endif
 }
 
 gfxRect SVGFilterInstance::UserSpaceToFilterSpace(
@@ -283,6 +297,35 @@ nsresult SVGFilterInstance::GetSourceIndices(
     source.mString->GetAnimValue(str, source.mElement);
 
     int32_t sourceIndex = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+    switch (fb_gfx_svg_filter_source_kind_u16(
+        reinterpret_cast<const uint16_t*>(str.BeginReading()), str.Length())) {
+      case 0:
+        sourceIndex = GetLastResultIndex(aPrimitiveDescrs);
+        break;
+      case 1:
+        sourceIndex = mSourceGraphicIndex;
+        break;
+      case 2:
+        sourceIndex = GetOrCreateSourceAlphaIndex(aPrimitiveDescrs);
+        break;
+      case 3:
+        sourceIndex = FilterPrimitiveDescription::kPrimitiveIndexFillPaint;
+        break;
+      case 4:
+        sourceIndex = FilterPrimitiveDescription::kPrimitiveIndexStrokePaint;
+        break;
+      case 5:
+        return NS_ERROR_NOT_IMPLEMENTED;
+      default: {
+        bool inputExists = aImageTable.Get(str, &sourceIndex);
+        if (!inputExists) {
+          sourceIndex = GetLastResultIndex(aPrimitiveDescrs);
+        }
+        break;
+      }
+    }
+#else
     if (str.EqualsLiteral("SourceGraphic")) {
       sourceIndex = mSourceGraphicIndex;
     } else if (str.EqualsLiteral("SourceAlpha")) {
@@ -302,6 +345,7 @@ nsresult SVGFilterInstance::GetSourceIndices(
         sourceIndex = GetLastResultIndex(aPrimitiveDescrs);
       }
     }
+#endif
 
     aSourceIndices.AppendElement(sourceIndex);
   }
@@ -330,7 +374,12 @@ nsresult SVGFilterInstance::BuildPrimitives(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_svg_filter_prims_within_limit(primitives.Length(),
+                                            MAX_PRIMITIVES_PER_FILTER)) {
+#else
   if (primitives.Length() > MAX_PRIMITIVES_PER_FILTER) {
+#endif
     return NS_ERROR_FAILURE;
   }
 

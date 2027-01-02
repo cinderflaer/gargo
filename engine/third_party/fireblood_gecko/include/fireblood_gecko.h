@@ -13887,6 +13887,55 @@ int32_t fb_gfx_anim_scroll_progress(
     double offset,
     double range,
     double *out_progress);
+
+/* Wave 15 gfx/layout zero-alloc Pure-Blood replacements */
+int32_t fb_gfx_fm_round_to_twips(double x, int32_t p2a);
+
+int32_t fb_gfx_fm_ceil_to_twips(double x, int32_t p2a);
+
+double fb_gfx_fm_compute_max_descent(
+    double underline_offset,
+    double underline_size,
+    double max_descent);
+
+double fb_gfx_fm_compute_max_ascent(double max_ascent);
+
+int32_t fb_gfx_fm_x_middle_baseline(int32_t alpha_baseline, int32_t x_height);
+
+int32_t fb_gfx_fm_calc_normal_line_height(
+    double internal_leading,
+    double external_leading,
+    double em_height,
+    int32_t has_override,
+    double factor,
+    int32_t p2a);
+
+int32_t fb_gfx_fm_trimmed_edge(
+    double max_edge,
+    double internal_leading,
+    int32_t p2a);
+
+int32_t fb_gfx_fm_max_height(
+    double max_ascent,
+    double underline_offset,
+    double underline_size,
+    double max_descent,
+    int32_t p2a);
+
+int32_t fb_gfx_fm_max_string_length(double max_advance);
+
+double fb_gfx_fm_inter_script_spacing(
+    double ideographic_w,
+    double em_height,
+    float autospace_size);
+
+int32_t fb_gfx_svg_filter_source_kind_u16(const uint16_t *src, uint64_t len);
+
+int32_t fb_gfx_svg_filter_prims_within_limit(uint64_t count, uint32_t limit);
+
+float fb_gfx_svg_filter_user_to_filter(float val, double axis_scale);
+
+int32_t fb_gfx_svg_filter_bounds_valid(double w, double h);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,
