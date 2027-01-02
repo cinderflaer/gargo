@@ -253,7 +253,12 @@ NS_IMETHODIMP HTMLEditor::SetInlineProperty(const nsAString& aProperty,
   if (NS_WARN_IF(!editingHost)) {
     return NS_ERROR_FAILURE;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse1_sip_style_editable(IsStyleEditable(editingHost) ? 1 : 0) ==
+      0) {
+#else
   if (!IsStyleEditable(editingHost)) {
+#endif
     return NS_SUCCESS_DOM_NO_OPERATION;
   }
 
@@ -450,7 +455,12 @@ nsresult HTMLEditor::SetInlinePropertiesAroundRanges(
       }
 
       // If the range is collapsed, we should insert new element there.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hse1_sipar_range_collapsed(range.Collapsed() ? 1 : 0) !=
+          0) {
+#else
       if (range.Collapsed()) {
+#endif
         Result<RefPtr<Text>, nsresult> emptyTextNodeOrError =
             AutoInlineStyleSetter::GetEmptyTextNodeToApplyNewStyle(
                 *this, range.StartRef());
@@ -522,7 +532,13 @@ nsresult HTMLEditor::SetInlinePropertiesAroundRanges(
       };
 
       // If range is in a text node, apply new style simply.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hse1_sipar_same_container_text(
+              range.InSameContainer() ? 1 : 0,
+              range.StartRef().IsInTextNode() ? 1 : 0) != 0) {
+#else
       if (range.InSameContainer() && range.StartRef().IsInTextNode()) {
+#endif
         // MOZ_KnownLive(...ContainerAs<Text>()) because of grabbed by `range`.
         // MOZ_KnownLive(styleToSet.*) due to bug 1622253.
         Result<SplitRangeOffFromNodeResult, nsresult>
@@ -556,19 +572,44 @@ nsresult HTMLEditor::SetInlinePropertiesAroundRanges(
             if (NS_WARN_IF(!node)) {
               return NS_ERROR_FAILURE;
             }
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (MOZ_UNLIKELY(fb_widget_hse1_sipar_node_not_content(
+                                 node->IsContent() ? 1 : 0) != 0)) {
+#else
             if (MOZ_UNLIKELY(!node->IsContent())) {
+#endif
               continue;
             }
             // We don't need to wrap non-editable node in new inline element
             // nor shouldn't modify `style` attribute of non-editable element.
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_widget_hse1_sipar_node_not_editable(
+                    EditorUtils::IsEditableContent(*node->AsContent(),
+                                                   EditorType::HTML)
+                        ? 1
+                        : 0) != 0) {
+#else
             if (!EditorUtils::IsEditableContent(*node->AsContent(),
                                                 EditorType::HTML)) {
+#endif
               continue;
             }
             // We shouldn't wrap invisible text node in new inline element.
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_widget_hse1_sipar_invisible_text(
+                    node->IsText() ? 1 : 0,
+                    node->IsText()
+                        ? (HTMLEditUtils::IsVisibleTextNode(
+                               *node->AsText(),
+                               TreatInvisibleLineBreakAs::Visible)
+                               ? 1
+                               : 0)
+                        : 0) != 0) {
+#else
             if (node->IsText() &&
                 !HTMLEditUtils::IsVisibleTextNode(
                     *node->AsText(), TreatInvisibleLineBreakAs::Visible)) {
+#endif
               continue;
             }
             arrayOfContentsAroundRange.AppendElement(*node->AsContent());
@@ -577,9 +618,21 @@ nsresult HTMLEditor::SetInlinePropertiesAroundRanges(
       }
 
       // If start node is a text node, apply new style to a part of it.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hse1_sipar_start_editable_text(
+              range.StartRef().IsInTextNode() ? 1 : 0,
+              range.StartRef().IsInTextNode()
+                  ? (EditorUtils::IsEditableContent(
+                         *range.StartRef().ContainerAs<Text>(),
+                         EditorType::HTML)
+                         ? 1
+                         : 0)
+                  : 0) != 0) {
+#else
       if (range.StartRef().IsInTextNode() &&
           EditorUtils::IsEditableContent(*range.StartRef().ContainerAs<Text>(),
                                          EditorType::HTML)) {
+#endif
         // MOZ_KnownLive(...ContainerAs<Text>()) because of grabbed by `range`.
         // MOZ_KnownLive(styleToSet.*) due to bug 1622253.
         Result<SplitRangeOffFromNodeResult, nsresult>
@@ -616,9 +669,20 @@ nsresult HTMLEditor::SetInlinePropertiesAroundRanges(
       }
 
       // Finally, if end node is a text node, apply new style to a part of it.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hse1_sipar_end_editable_text(
+              range.EndRef().IsInTextNode() ? 1 : 0,
+              range.EndRef().IsInTextNode()
+                  ? (EditorUtils::IsEditableContent(
+                         *range.EndRef().ContainerAs<Text>(), EditorType::HTML)
+                         ? 1
+                         : 0)
+                  : 0) != 0) {
+#else
       if (range.EndRef().IsInTextNode() &&
           EditorUtils::IsEditableContent(*range.EndRef().ContainerAs<Text>(),
                                          EditorType::HTML)) {
+#endif
         // MOZ_KnownLive(...ContainerAs<Text>()) because of grabbed by `range`.
         // MOZ_KnownLive(styleToSet.mAttribute) due to bug 1622253.
         Result<SplitRangeOffFromNodeResult, nsresult>
@@ -647,21 +711,46 @@ HTMLEditor::AutoInlineStyleSetter::GetEmptyTextNodeToApplyNewStyle(
   auto pointToInsertNewText =
       HTMLEditUtils::GetBetterCaretPositionToInsertText<EditorDOMPoint>(
           aCandidatePointToInsert);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(fb_widget_hse1_getn_not_set(
+                       pointToInsertNewText.IsSet() ? 1 : 0) != 0)) {
+#else
   if (MOZ_UNLIKELY(!pointToInsertNewText.IsSet())) {
+#endif
     return RefPtr<Text>();  // cannot insert text there
   }
   auto pointToInsertNewStyleOrError =
       [&]() MOZ_CAN_RUN_SCRIPT -> Result<EditorDOMPoint, nsresult> {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hse1_getn_not_in_text(
+            pointToInsertNewText.IsInTextNode() ? 1 : 0) != 0) {
+#else
     if (!pointToInsertNewText.IsInTextNode()) {
+#endif
       return pointToInsertNewText;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hse1_getn_empty_text(
+            pointToInsertNewText.ContainerAs<Text>()->TextDataLength()) != 0) {
+#else
     if (!pointToInsertNewText.ContainerAs<Text>()->TextDataLength()) {
+#endif
       return pointToInsertNewText;  // Use it
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hse1_getn_is_start(
+            pointToInsertNewText.IsStartOfContainer() ? 1 : 0) != 0) {
+#else
     if (pointToInsertNewText.IsStartOfContainer()) {
+#endif
       return pointToInsertNewText.ParentPoint();
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hse1_getn_is_end(
+            pointToInsertNewText.IsEndOfContainer() ? 1 : 0) != 0) {
+#else
     if (pointToInsertNewText.IsEndOfContainer()) {
+#endif
       return EditorDOMPoint::After(*pointToInsertNewText.ContainerAs<Text>());
     }
     Result<SplitNodeResult, nsresult> splitTextNodeResult =
@@ -680,7 +769,12 @@ HTMLEditor::AutoInlineStyleSetter::GetEmptyTextNodeToApplyNewStyle(
 
   // If we already have empty text node which is available for placeholder in
   // new styled element, let's use it.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse1_getn_res_in_text(
+          pointToInsertNewStyleOrError.inspect().IsInTextNode() ? 1 : 0) != 0) {
+#else
   if (pointToInsertNewStyleOrError.inspect().IsInTextNode()) {
+#endif
     return RefPtr<Text>(
         pointToInsertNewStyleOrError.inspect().ContainerAs<Text>());
   }
@@ -708,10 +802,22 @@ HTMLEditor::AutoInlineStyleSetter::ElementIsGoodContainerForTheStyle(
   // If the editor is in the CSS mode and the style can be specified with CSS,
   // we should not use existing HTML element as a new container.
   const bool isCSSEditable = IsCSSSettable(aElement);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse1_eigc_try_html(aHTMLEditor.IsCSSEnabled() ? 1 : 0,
+                                   isCSSEditable ? 1 : 0) != 0) {
+#else
   if (!aHTMLEditor.IsCSSEnabled() || !isCSSEditable) {
+#endif
     // First check for <b>, <i>, etc.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hse1_eigc_plain_html_match(
+            aElement.IsHTMLElement(&HTMLPropertyRef()) ? 1 : 0,
+            HTMLEditUtils::ElementHasAttribute(aElement) ? 1 : 0,
+            mAttribute ? 1 : 0) != 0) {
+#else
     if (aElement.IsHTMLElement(&HTMLPropertyRef()) &&
         !HTMLEditUtils::ElementHasAttribute(aElement) && !mAttribute) {
+#endif
       return true;
     }
 
@@ -725,8 +831,14 @@ HTMLEditor::AutoInlineStyleSetter::ElementIsGoodContainerForTheStyle(
                              nsCaseInsensitiveStringComparator)) {
           return true;
         }
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_hse1_eigc_is_color_attr(
+                mAttribute == nsGkAtoms::color ? 1 : 0,
+                mAttribute == nsGkAtoms::bgcolor ? 1 : 0) != 0) {
+#else
         if (mAttribute == nsGkAtoms::color ||
             mAttribute == nsGkAtoms::bgcolor) {
+#endif
           if (aHTMLEditor.IsCSSEnabled()) {
             if (HTMLEditUtils::IsSameCSSColorValue(mAttributeValue,
                                                    attrValue)) {
@@ -741,7 +853,11 @@ HTMLEditor::AutoInlineStyleSetter::ElementIsGoodContainerForTheStyle(
       }
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hse1_eigc_not_css_editable(isCSSEditable ? 1 : 0) != 0) {
+#else
     if (!isCSSEditable) {
+#endif
       return false;
     }
   }
@@ -749,9 +865,18 @@ HTMLEditor::AutoInlineStyleSetter::ElementIsGoodContainerForTheStyle(
   // No luck so far.  Now we check for a <span> with a single style=""
   // attribute that sets only the style we're looking for, if this type of
   // style supports it
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse1_eigc_bad_span(
+          aElement.IsHTMLElement(nsGkAtoms::span) ? 1 : 0,
+          aElement.HasAttr(nsGkAtoms::style) ? 1 : 0,
+          HTMLEditUtils::ElementHasAttributeExcept(aElement, *nsGkAtoms::style)
+              ? 1
+              : 0) != 0) {
+#else
   if (!aElement.IsHTMLElement(nsGkAtoms::span) ||
       !aElement.HasAttr(nsGkAtoms::style) ||
       HTMLEditUtils::ElementHasAttributeExcept(aElement, *nsGkAtoms::style)) {
+#endif
     return false;
   }
 
@@ -795,21 +920,40 @@ HTMLEditor::AutoInlineStyleSetter::ElementIsGoodContainerForTheStyle(
 
 bool HTMLEditor::AutoInlineStyleSetter::ElementIsGoodContainerToSetStyle(
     nsStyledElement& aStyledElement) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse1_eigcs_not_editable_container(
+          HTMLEditUtils::IsContainerNode(aStyledElement) ? 1 : 0,
+          EditorUtils::IsEditableContent(aStyledElement, EditorType::HTML)
+              ? 1
+              : 0) != 0) {
+#else
   if (!HTMLEditUtils::IsContainerNode(aStyledElement) ||
       !EditorUtils::IsEditableContent(aStyledElement, EditorType::HTML)) {
+#endif
     return false;
   }
 
   // If it has `style` attribute, let's use it.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse1_eigcs_has_style_attr(
+          aStyledElement.HasAttr(nsGkAtoms::style) ? 1 : 0) != 0) {
+#else
   if (aStyledElement.HasAttr(nsGkAtoms::style)) {
+#endif
     return true;
   }
 
   // If it has `class` or `id` attribute, the element may have specific rule.
   // For applying the new style, we may need to set `style` attribute to it
   // to override the specified rule.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse1_eigcs_has_id_or_class(
+          aStyledElement.HasAttr(nsGkAtoms::id) ? 1 : 0,
+          aStyledElement.HasAttr(nsGkAtoms::_class) ? 1 : 0) != 0) {
+#else
   if (aStyledElement.HasAttr(nsGkAtoms::id) ||
       aStyledElement.HasAttr(nsGkAtoms::_class)) {
+#endif
     return true;
   }
 
@@ -824,8 +968,14 @@ bool HTMLEditor::AutoInlineStyleSetter::ElementIsGoodContainerToSetStyle(
 
   // If we're setting font-size, color or background-color, we should use <font>
   // for compatibility with the other browsers.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse1_eigcs_is_font(
+          &HTMLPropertyRef() == nsGkAtoms::font ? 1 : 0,
+          aStyledElement.IsHTMLElement(nsGkAtoms::font) ? 1 : 0) != 0) {
+#else
   if (&HTMLPropertyRef() == nsGkAtoms::font &&
       aStyledElement.IsHTMLElement(nsGkAtoms::font)) {
+#endif
     return true;
   }
 
@@ -893,14 +1043,27 @@ HTMLEditor::AutoInlineStyleSetter::SplitTextNodeAndApplyStyleToMiddleNode(
     HTMLEditor& aHTMLEditor, Text& aText, uint32_t aStartOffset,
     uint32_t aEndOffset) {
   const RefPtr<Element> element = aText.GetParentElement();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse1_stna_cannot_contain(
+          element ? 1 : 0,
+          element
+              ? (HTMLEditUtils::CanNodeContain(*element, HTMLPropertyRef()) ? 1
+                                                                            : 0)
+              : 0) != 0) {
+#else
   if (!element || !HTMLEditUtils::CanNodeContain(*element, HTMLPropertyRef())) {
+#endif
     OnHandled(EditorDOMPoint(&aText, aStartOffset),
               EditorDOMPoint(&aText, aEndOffset));
     return SplitRangeOffFromNodeResult(nullptr, &aText, nullptr);
   }
 
   // Don't need to do anything if no characters actually selected
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse1_stna_empty_range(aStartOffset, aEndOffset) != 0) {
+#else
   if (aStartOffset == aEndOffset) {
+#endif
     OnHandled(EditorDOMPoint(&aText, aStartOffset),
               EditorDOMPoint(&aText, aEndOffset));
     return SplitRangeOffFromNodeResult(nullptr, &aText, nullptr);
@@ -934,7 +1097,11 @@ HTMLEditor::AutoInlineStyleSetter::SplitTextNodeAndApplyStyleToMiddleNode(
   auto splitAtEndResult =
       [&]() MOZ_CAN_RUN_SCRIPT -> Result<SplitNodeResult, nsresult> {
     EditorDOMPoint atEnd(&aText, aEndOffset);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hse1_stna_is_end(atEnd.IsEndOfContainer() ? 1 : 0) != 0) {
+#else
     if (atEnd.IsEndOfContainer()) {
+#endif
       return SplitNodeResult::NotHandled(atEnd);
     }
     // We need to split off back of text node
@@ -963,7 +1130,12 @@ HTMLEditor::AutoInlineStyleSetter::SplitTextNodeAndApplyStyleToMiddleNode(
                                ? unwrappedSplitAtEndResult.GetPreviousContent()
                                : &aText,
                            aStartOffset);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hse1_stna_is_start(atStart.IsStartOfContainer() ? 1 : 0) !=
+        0) {
+#else
     if (atStart.IsStartOfContainer()) {
+#endif
       return SplitNodeResult::NotHandled(atStart);
     }
     // We need to split off front of text node
@@ -985,7 +1157,12 @@ HTMLEditor::AutoInlineStyleSetter::SplitTextNodeAndApplyStyleToMiddleNode(
     return splitAtStartResult.propagateErr();
   }
   SplitNodeResult unwrappedSplitAtStartResult = splitAtStartResult.unwrap();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse1_stna_has_caret(
+          unwrappedSplitAtStartResult.HasCaretPointSuggestion() ? 1 : 0) != 0) {
+#else
   if (unwrappedSplitAtStartResult.HasCaretPointSuggestion()) {
+#endif
     pointToPutCaret = unwrappedSplitAtStartResult.UnwrapCaretPoint();
   }
 
@@ -1097,8 +1274,15 @@ Result<CaretPoint, nsresult> HTMLEditor::AutoInlineStyleSetter::ApplyStyle(
     HTMLEditor& aHTMLEditor, nsIContent& aContent) {
   // If this is an element that can't be contained in a span, we have to
   // recurse to its children.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse1_as_span_cannot_contain(
+          HTMLEditUtils::CanNodeContain(*nsGkAtoms::span, aContent) ? 1 : 0) !=
+      0) {
+    if (fb_widget_hse1_as_no_children(aContent.HasChildren() ? 1 : 0) != 0) {
+#else
   if (!HTMLEditUtils::CanNodeContain(*nsGkAtoms::span, aContent)) {
     if (!aContent.HasChildren()) {
+#endif
       return CaretPoint(EditorDOMPoint());
     }
 
@@ -1235,11 +1419,20 @@ Result<CaretPoint, nsresult> HTMLEditor::AutoInlineStyleSetter::ApplyStyle(
       return true;
     }
     // bgcolor is always done using CSS
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hse1_as_is_bgcolor(
+            mAttribute == nsGkAtoms::bgcolor ? 1 : 0) != 0) {
+#else
     if (mAttribute == nsGkAtoms::bgcolor) {
+#endif
       return true;
     }
     // called for removing parent style, we should use CSS with <span> element.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hse1_as_is_invert(IsStyleToInvert() ? 1 : 0) != 0) {
+#else
     if (IsStyleToInvert()) {
+#endif
       return true;
     }
     // If we set color value, the value may be able to specified only with CSS.
@@ -1270,7 +1463,11 @@ Result<CaretPoint, nsresult> HTMLEditor::AutoInlineStyleSetter::ApplyStyle(
     }();
 
     // If we don't have good element to set the style, let's create new <span>.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hse1_as_no_styled_elem(styledElement ? 1 : 0) != 0) {
+#else
     if (!styledElement) {
+#endif
       Result<CreateElementResult, nsresult> wrapInSpanElementResult =
           aHTMLEditor.InsertContainerWithTransaction(aContent,
                                                      *nsGkAtoms::span);
@@ -1321,7 +1518,12 @@ Result<CaretPoint, nsresult> HTMLEditor::AutoInlineStyleSetter::ApplyStyle(
   }
 
   // is it already the right kind of node, but with wrong attribute?
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse1_as_is_html_prop(
+          aContent.IsHTMLElement(&HTMLPropertyRef()) ? 1 : 0) != 0) {
+#else
   if (aContent.IsHTMLElement(&HTMLPropertyRef())) {
+#endif
     if (NS_WARN_IF(!mAttribute)) {
       return Err(NS_ERROR_INVALID_ARG);
     }
@@ -1372,10 +1574,21 @@ HTMLEditor::AutoInlineStyleSetter::ApplyCSSTextDecoration(
   EditorDOMPoint pointToPutCaret;
   RefPtr<nsStyledElement> styledElement = nsStyledElement::FromNode(aContent);
   nsAutoString newTextDecorationValue;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse1_actd_is_u(&HTMLPropertyRef() == nsGkAtoms::u ? 1 : 0) !=
+      0) {
+#else
   if (&HTMLPropertyRef() == nsGkAtoms::u) {
+#endif
     newTextDecorationValue.AssignLiteral(u"underline");
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_widget_hse1_actd_is_s_or_strike(
+                 &HTMLPropertyRef() == nsGkAtoms::s ? 1 : 0,
+                 &HTMLPropertyRef() == nsGkAtoms::strike ? 1 : 0) != 0) {
+#else
   } else if (&HTMLPropertyRef() == nsGkAtoms::s ||
              &HTMLPropertyRef() == nsGkAtoms::strike) {
+#endif
     newTextDecorationValue.AssignLiteral(u"line-through");
   } else {
     MOZ_ASSERT_UNREACHABLE(
@@ -1412,8 +1625,15 @@ HTMLEditor::AutoInlineStyleSetter::ApplyCSSTextDecoration(
           pointToPutCaret, {SuggestCaret::OnlyIfHasSuggestion});
       // The new <span> needs to specify the original element's text-decoration
       // style unless it's specified explicitly.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hse1_actd_val_empty(textDecorationValue.IsEmpty() ? 1 : 0) !=
+          0) {
+        if (fb_widget_hse1_actd_new_not_empty(
+                newTextDecorationValue.IsEmpty() ? 1 : 0) != 0) {
+#else
       if (textDecorationValue.IsEmpty()) {
         if (!newTextDecorationValue.IsEmpty()) {
+#endif
           newTextDecorationValue.Append(HTMLEditUtils::kSpace);
         }
         if (styledElement->IsHTMLElement(nsGkAtoms::u)) {
@@ -1489,7 +1709,11 @@ Result<CaretPoint, nsresult> HTMLEditor::AutoInlineStyleSetter::
   nsCOMPtr<nsIContent> previousSibling = aContent.GetPreviousSibling(),
                        nextSibling = aContent.GetNextSibling();
   EditorDOMPoint pointToPutCaret;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse1_asnr_is_elem(aContent.IsElement() ? 1 : 0) != 0) {
+#else
   if (aContent.IsElement()) {
+#endif
     Result<EditorDOMPoint, nsresult> removeStyleResult =
         aHTMLEditor.RemoveStyleInside(MOZ_KnownLive(*aContent.AsElement()),
                                       *this, SpecifiedStyle::Preserve);
@@ -1516,7 +1740,11 @@ Result<CaretPoint, nsresult> HTMLEditor::AutoInlineStyleSetter::
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse1_asnr_has_parent(aContent.GetParentNode() ? 1 : 0) != 0) {
+#else
   if (aContent.GetParentNode()) {
+#endif
     // The node is still where it was
     Result<CaretPoint, nsresult> pointToPutCaretOrError =
         ApplyStyle(aHTMLEditor, aContent);
@@ -1562,10 +1790,18 @@ Result<CaretPoint, nsresult> HTMLEditor::AutoInlineStyleSetter::
 bool HTMLEditor::AutoInlineStyleSetter::ContentIsElementSettingTheStyle(
     const HTMLEditor& aHTMLEditor, nsIContent& aContent) const {
   Element* const element = Element::FromNode(&aContent);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse1_cies_no_elem(element ? 1 : 0) != 0) {
+#else
   if (!element) {
+#endif
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse1_cies_is_rep(IsRepresentedBy(*element) ? 1 : 0) != 0) {
+#else
   if (IsRepresentedBy(*element)) {
+#endif
     return true;
   }
   Result<bool, nsresult> specified = IsSpecifiedBy(aHTMLEditor, *element);
@@ -1641,17 +1877,30 @@ EditorRawDOMPoint HTMLEditor::AutoInlineStyleSetter::GetShrunkenRangeStart(
   const EditorDOMPoint& startRef = aRange.StartRef();
   // <a> cannot be nested and it should be represented with one element as far
   // as possible.  Therefore, we don't need to shrink the range.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse1_gsrs_is_anchor(IsStyleOfAnchorElement() ? 1 : 0) != 0) {
+#else
   if (IsStyleOfAnchorElement()) {
+#endif
     return startRef.To<EditorRawDOMPoint>();
   }
   // If the start boundary is at end of a node, we need to shrink the range
   // to next content, e.g., `abc[<b>def` should be `abc<b>[def` unless the
   // <b> is not entirely selected.
   auto* const nextContentOrStartContainer = [&]() -> nsIContent* {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hse1_gsrs_not_content(startRef.IsInContentNode() ? 1 : 0) !=
+        0) {
+#else
     if (!startRef.IsInContentNode()) {
+#endif
       return nullptr;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hse1_gsrs_not_end(startRef.IsEndOfContainer() ? 1 : 0) != 0) {
+#else
     if (!startRef.IsEndOfContainer()) {
+#endif
       return startRef.ContainerAs<nsIContent>();
     }
     nsIContent* const nextContent =
@@ -1677,7 +1926,11 @@ EditorRawDOMPoint HTMLEditor::AutoInlineStyleSetter::GetShrunkenRangeStart(
       break;
     }
     // If we reach a text node, the minimized range starts from start of it.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hse1_gsrs_is_text(child->IsText() ? 1 : 0) != 0) {
+#else
     if (child->IsText()) {
+#endif
       startPoint.Set(child, 0u);
       break;
     }
@@ -1715,17 +1968,31 @@ EditorRawDOMPoint HTMLEditor::AutoInlineStyleSetter::GetShrunkenRangeEnd(
   const EditorDOMPoint& endRef = aRange.EndRef();
   // <a> cannot be nested and it should be represented with one element as far
   // as possible.  Therefore, we don't need to shrink the range.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse1_gsre_is_anchor(IsStyleOfAnchorElement() ? 1 : 0) != 0) {
+#else
   if (IsStyleOfAnchorElement()) {
+#endif
     return endRef.To<EditorRawDOMPoint>();
   }
   // If the end boundary is at start of a node, we need to shrink the range
   // to previous content, e.g., `abc</b>]def` should be `abc]</b>def` unless
   // the <b> is not entirely selected.
   auto* const previousContentOrEndContainer = [&]() -> nsIContent* {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hse1_gsre_not_content(endRef.IsInContentNode() ? 1 : 0) !=
+        0) {
+#else
     if (!endRef.IsInContentNode()) {
+#endif
       return nullptr;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hse1_gsre_not_start(endRef.IsStartOfContainer() ? 1 : 0) !=
+        0) {
+#else
     if (!endRef.IsStartOfContainer()) {
+#endif
       return endRef.ContainerAs<nsIContent>();
     }
     nsIContent* const previousContent =
@@ -1751,7 +2018,11 @@ EditorRawDOMPoint HTMLEditor::AutoInlineStyleSetter::GetShrunkenRangeEnd(
       break;
     }
     // If we reach a text node, the minimized range starts from start of it.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hse1_gsre_is_text(child->IsText() ? 1 : 0) != 0) {
+#else
     if (child->IsText()) {
+#endif
       endPoint.SetToEndOf(child);
       break;
     }
