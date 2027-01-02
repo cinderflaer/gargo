@@ -22836,6 +22836,158 @@ uint64_t fb_net_nccl_trunc_spec(
     uint64_t len,
     uint64_t max_len);
 
+/* ---------- GARGO Wave 82: DataChannelDcSctp, URLPatternGlue, SFV, UrlClassifier*, nsAboutProtocolHandler, WebTransportStreamProxy ---------- */
+
+int32_t fb_net_dcsctp_should_count_buf(
+    uint32_t ppid,
+    uint32_t empty_str,
+    uint32_t empty_bin);
+
+int32_t fb_net_dcsctp_send_errno(
+    uint32_t status,
+    uint32_t k_empty,
+    uint32_t k_too_big,
+    uint32_t k_res_ex,
+    uint32_t k_shutdown,
+    int32_t e_inval,
+    int32_t e_msgsize,
+    int32_t e_nobufs,
+    int32_t e_pipe);
+
+int32_t fb_net_dcsctp_is_control(
+    uint32_t ppid,
+    uint32_t ctrl_ppid);
+
+uint32_t fb_net_dcsctp_route_msg(
+    uint32_t is_ctrl,
+    uint32_t has_chan,
+    uint32_t has_pre);
+
+uint16_t fb_net_dcsctp_min_streams(
+    uint16_t in_max,
+    uint16_t out_max);
+
+uint32_t fb_net_dcsctp_conn_state_act(
+    uint32_t state,
+    uint32_t connecting,
+    uint32_t open_st);
+
+int32_t fb_net_dcsctp_reset_ok(
+    uint32_t status,
+    uint32_t performed);
+
+int32_t fb_net_upgl_empty_match(
+    uint32_t is_empty);
+
+int32_t fb_net_upgl_group_idx_ok(
+    uint64_t i,
+    uint64_t group_len,
+    uint64_t match_len);
+
+int32_t fb_net_upgl_is_init_input(
+    uint32_t input_type,
+    uint32_t init_type);
+
+int32_t fb_net_upgl_is_i_flag(
+    uint16_t ch);
+
+int32_t fb_net_upgl_can_unroot(
+    uint32_t has_root);
+
+int32_t fb_net_sfv_has_handle(
+    uint32_t has_ptr);
+
+int32_t fb_net_sfv_is_self_assign(
+    uint32_t is_same);
+
+int32_t fb_net_sfv_parse_failed(
+    uint32_t failed);
+
+int32_t fb_net_ucff_is_parent(
+    uint32_t is_parent);
+
+int32_t fb_net_ucff_has_name(
+    uint32_t is_empty);
+
+int32_t fb_net_ucc_is_doc_policy(
+    uint32_t policy_type,
+    uint32_t doc_type);
+
+int32_t fb_net_ucc_can_trigger_uri(
+    uint32_t is_content_prin,
+    uint32_t is_http_s);
+
+int32_t fb_net_ucc_can_use_prin(
+    uint32_t has_prin,
+    uint32_t is_content_prin);
+
+int32_t fb_net_ucc_is_worker_client(
+    uint32_t ctype,
+    uint32_t shared_w,
+    uint32_t svc_w);
+
+uint32_t fb_net_ucc_default_flag(
+    uint32_t flags,
+    uint32_t default_flag);
+
+int32_t fb_net_ucc_should_skip_feat(
+    uint32_t has_flag,
+    uint32_t skip_pref,
+    uint32_t skip_pb,
+    uint32_t is_pb);
+
+uint64_t fb_net_ucc_trunc_spec(
+    uint64_t len,
+    uint64_t max_len);
+
+uint32_t fb_net_abph_flags_for_uri(
+    uint32_t base_flags,
+    uint32_t mod_flags,
+    uint32_t safe_bit,
+    uint32_t linkable_bit,
+    uint32_t trustworthy_bit,
+    uint32_t dangerous_bit,
+    uint32_t loadable_bit);
+
+int32_t fb_net_abph_is_safe_module(
+    uint32_t is_blank,
+    uint32_t is_srcdoc);
+
+int32_t fb_net_abph_is_not_reg(
+    uint32_t rv,
+    uint32_t not_reg);
+
+int32_t fb_net_abph_is_safe_untrusted(
+    uint32_t flags,
+    uint32_t safe_bit);
+
+int32_t fb_net_abph_loadinfo_mismatch(
+    uint32_t a_eq_b);
+
+int32_t fb_net_abph_has_base_uri(
+    uint32_t has_ptr);
+
+int32_t fb_net_abph_is_nested_type(
+    uint32_t type_val,
+    uint32_t nested_type);
+
+int32_t fb_net_abph_inner_ok(
+    uint32_t is_about,
+    uint32_t is_content_acc);
+
+int32_t fb_net_wtstr_has_writer(
+    uint32_t has_writer);
+
+int32_t fb_net_wtstr_has_reader(
+    uint32_t has_reader);
+
+int32_t fb_net_wtstr_should_close(
+    uint32_t recv_done,
+    uint64_t available);
+
+int32_t fb_net_wtstr_is_on_sock(
+    uint32_t on_sock);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

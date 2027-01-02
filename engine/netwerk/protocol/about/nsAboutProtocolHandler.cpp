@@ -21,6 +21,10 @@
 #include "nsNetUtil.h"
 #include "nsString.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace net {
 
@@ -60,6 +64,13 @@ nsAboutProtocolHandler::GetFlagsForURI(nsIURI* aURI, uint32_t* aFlags) {
 
   // Secure (https) pages can load safe about pages without becoming
   // mixed content.
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aFlags = fb_net_abph_flags_for_uri(
+      *aFlags, aboutModuleFlags,
+      nsIAboutModule::URI_SAFE_FOR_UNTRUSTED_CONTENT,
+      nsIAboutModule::MAKE_LINKABLE, URI_IS_POTENTIALLY_TRUSTWORTHY,
+      URI_DANGEROUS_TO_LOAD, URI_LOADABLE_BY_ANYONE);
+#else
   if (aboutModuleFlags & nsIAboutModule::URI_SAFE_FOR_UNTRUSTED_CONTENT) {
     *aFlags |= URI_IS_POTENTIALLY_TRUSTWORTHY;
     // about: pages can only be loaded by unprivileged principals
@@ -70,6 +81,7 @@ nsAboutProtocolHandler::GetFlagsForURI(nsIURI* aURI, uint32_t* aFlags) {
       *aFlags |= URI_LOADABLE_BY_ANYONE;
     }
   }
+#endif
   return NS_OK;
 }
 
@@ -90,7 +102,12 @@ nsresult nsAboutProtocolHandler::CreateNewURI(const nsACString& aSpec,
 
   // The about modules for these URL types have the
   // URI_SAFE_FOR_UNTRUSTED_CONTENT and MAKE_LINKABLE flags set.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_abph_is_safe_module(name.EqualsLiteral("blank") ? 1u : 0u,
+                                 name.EqualsLiteral("srcdoc") ? 1u : 0u)) {
+#else
   if (name.EqualsLiteral("blank") || name.EqualsLiteral("srcdoc")) {
+#endif
     // We need to indicate that this baby is safe.  Use an inner URI that
     // no one but the security manager will see.  Make sure to preserve our
     // path, in case someone decides to hardcode checks for particular
@@ -133,7 +150,13 @@ nsAboutProtocolHandler::NewChannel(nsIURI* uri, nsILoadInfo* aLoadInfo,
   }
 
   if (NS_FAILED(rv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_abph_is_not_reg(
+            static_cast<uint32_t>(rv),
+            static_cast<uint32_t>(NS_ERROR_FACTORY_NOT_REGISTERED))) {
+#else
     if (rv == NS_ERROR_FACTORY_NOT_REGISTERED) {
+#endif
       // This looks like an about: we don't know about.  Convert
       // this to an invalid URI error.
       return NS_ERROR_MALFORMED_URI;
@@ -147,8 +170,14 @@ nsAboutProtocolHandler::NewChannel(nsIURI* uri, nsILoadInfo* aLoadInfo,
     return NS_ERROR_FAILURE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool safeForUntrustedContent =
+      fb_net_abph_is_safe_untrusted(
+          flags, nsIAboutModule::URI_SAFE_FOR_UNTRUSTED_CONTENT) != 0;
+#else
   bool safeForUntrustedContent =
       (flags & nsIAboutModule::URI_SAFE_FOR_UNTRUSTED_CONTENT) != 0;
+#endif
 
   MOZ_DIAGNOSTIC_ASSERT(
       safeForUntrustedContent ||
@@ -161,7 +190,13 @@ nsAboutProtocolHandler::NewChannel(nsIURI* uri, nsILoadInfo* aLoadInfo,
   // The standard return case:
   rv = aboutMod->NewChannel(uri, aLoadInfo, result);
   if (NS_FAILED(rv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_abph_is_not_reg(
+            static_cast<uint32_t>(rv),
+            static_cast<uint32_t>(NS_ERROR_FACTORY_NOT_REGISTERED))) {
+#else
     if (rv == NS_ERROR_FACTORY_NOT_REGISTERED) {
+#endif
       // This looks like an about: we don't know about.  Convert
       // this to an invalid URI error.
       return NS_ERROR_MALFORMED_URI;
@@ -175,7 +210,11 @@ nsAboutProtocolHandler::NewChannel(nsIURI* uri, nsILoadInfo* aLoadInfo,
   // an interim solution we set the LoadInfo here if not
   // available on the channel. Bug 1087720
   nsCOMPtr<nsILoadInfo> loadInfo = (*result)->LoadInfo();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_abph_loadinfo_mismatch(aLoadInfo == loadInfo ? 1u : 0u)) {
+#else
   if (aLoadInfo != loadInfo) {
+#endif
     NS_ASSERTION(false,
                  "nsIAboutModule->newChannel(aURI, aLoadInfo) needs to "
                  "set LoadInfo");
@@ -300,7 +339,11 @@ nsNestedAboutURI::Write(nsIObjectOutputStream* aStream) {
   rv = aStream->WriteBoolean(mBaseURI != nullptr);
   if (NS_FAILED(rv)) return rv;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_abph_has_base_uri(mBaseURI ? 1u : 0u)) {
+#else
   if (mBaseURI) {
+#endif
     // A previous iteration of this code wrote out mBaseURI as nsISupports
     // and then read it in as nsIURI, which is non-kosher when mBaseURI
     // implements more than just a single line of interfaces and the
@@ -325,7 +368,11 @@ void nsNestedAboutURI::Serialize(mozilla::ipc::URIParams& aParams) {
   nsSimpleNestedURI::Serialize(nestedParams);
   params.nestedParams() = nestedParams;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_abph_has_base_uri(mBaseURI ? 1u : 0u)) {
+#else
   if (mBaseURI) {
+#endif
     SerializeURI(mBaseURI, params.baseURI());
   }
 
@@ -335,7 +382,13 @@ void nsNestedAboutURI::Serialize(mozilla::ipc::URIParams& aParams) {
 bool nsNestedAboutURI::Deserialize(const mozilla::ipc::URIParams& aParams) {
   using namespace mozilla::ipc;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_abph_is_nested_type(
+          static_cast<uint32_t>(aParams.type()),
+          static_cast<uint32_t>(URIParams::TNestedAboutURIParams))) {
+#else
   if (aParams.type() != URIParams::TNestedAboutURIParams) {
+#endif
     NS_ERROR("Received unknown parameters from the other process!");
     return false;
   }
@@ -353,6 +406,13 @@ bool nsNestedAboutURI::Deserialize(const mozilla::ipc::URIParams& aParams) {
 }
 
 bool nsNestedAboutURI::IsValidInnerURI(nsIURI* aInnerURI) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_abph_inner_ok(
+          Scheme().EqualsLiteral("about") ? 1u : 0u,
+          NS_IsContentAccessibleAboutURI(this) ? 1u : 0u)) {
+    return false;
+  }
+#else
   if (!Scheme().EqualsLiteral("about")) {
     return false;
   }
@@ -360,6 +420,7 @@ bool nsNestedAboutURI::IsValidInnerURI(nsIURI* aInnerURI) {
   if (!NS_IsContentAccessibleAboutURI(this)) {
     return false;
   }
+#endif
 
   nsAutoCString expectedSpec;
   if (NS_FAILED(GetPathQueryRef(expectedSpec))) {

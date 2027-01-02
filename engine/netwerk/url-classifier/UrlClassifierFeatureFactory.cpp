@@ -23,13 +23,21 @@
 #include "UrlClassifierFeatureTrackingProtection.h"
 #include "nsAppRunner.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace net {
 
 /* static */
 void UrlClassifierFeatureFactory::Shutdown() {
   // We want to expose Features only in the parent process.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_ucff_is_parent(XRE_IsParentProcess() ? 1u : 0u)) {
+#else
   if (!XRE_IsParentProcess()) {
+#endif
     return;
   }
 
@@ -194,7 +202,11 @@ void UrlClassifierFeatureFactory::GetRealTimeProtectionFeatures(
 /* static */
 already_AddRefed<nsIUrlClassifierFeature>
 UrlClassifierFeatureFactory::GetFeatureByName(const nsACString& aName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_ucff_is_parent(XRE_IsParentProcess() ? 1u : 0u)) {
+#else
   if (!XRE_IsParentProcess()) {
+#endif
     return nullptr;
   }
 
@@ -302,7 +314,11 @@ UrlClassifierFeatureFactory::GetFeatureByName(const nsACString& aName) {
 
 /* static */
 void UrlClassifierFeatureFactory::GetFeatureNames(nsTArray<nsCString>& aArray) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_ucff_is_parent(XRE_IsParentProcess() ? 1u : 0u)) {
+#else
   if (!XRE_IsParentProcess()) {
+#endif
     return;
   }
 
@@ -310,85 +326,141 @@ void UrlClassifierFeatureFactory::GetFeatureNames(nsTArray<nsCString>& aArray) {
 
   // Anti-fraud Annotation
   name.Assign(UrlClassifierFeatureAntiFraudAnnotation::Name());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucff_has_name(name.IsEmpty() ? 1u : 0u)) {
+#else
   if (!name.IsEmpty()) {
+#endif
     aArray.AppendElement(name);
   }
 
   // Cryptomining Annotation
   name.Assign(UrlClassifierFeatureCryptominingAnnotation::Name());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucff_has_name(name.IsEmpty() ? 1u : 0u)) {
+#else
   if (!name.IsEmpty()) {
+#endif
     aArray.AppendElement(name);
   }
 
   // Cryptomining Protection
   name.Assign(UrlClassifierFeatureCryptominingProtection::Name());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucff_has_name(name.IsEmpty() ? 1u : 0u)) {
+#else
   if (!name.IsEmpty()) {
+#endif
     aArray.AppendElement(name);
   }
 
   // Consent Manager Annotation
   name.Assign(UrlClassifierFeatureConsentManagerAnnotation::Name());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucff_has_name(name.IsEmpty() ? 1u : 0u)) {
+#else
   if (!name.IsEmpty()) {
+#endif
     aArray.AppendElement(name);
   }
 
   // Email Tracking Data Collection
   name.Assign(UrlClassifierFeatureEmailTrackingDataCollection::Name());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucff_has_name(name.IsEmpty() ? 1u : 0u)) {
+#else
   if (!name.IsEmpty()) {
+#endif
     aArray.AppendElement(name);
   }
 
   // Email Tracking Protection
   name.Assign(UrlClassifierFeatureEmailTrackingProtection::Name());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucff_has_name(name.IsEmpty() ? 1u : 0u)) {
+#else
   if (!name.IsEmpty()) {
+#endif
     aArray.AppendElement(name);
   }
 
   // Fingerprinting Annotation
   name.Assign(UrlClassifierFeatureFingerprintingAnnotation::Name());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucff_has_name(name.IsEmpty() ? 1u : 0u)) {
+#else
   if (!name.IsEmpty()) {
+#endif
     aArray.AppendElement(name);
   }
 
   // Fingerprinting Protection
   name.Assign(UrlClassifierFeatureFingerprintingProtection::Name());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucff_has_name(name.IsEmpty() ? 1u : 0u)) {
+#else
   if (!name.IsEmpty()) {
+#endif
     aArray.AppendElement(name);
   }
 
   // GlobalCache
   name.Assign(UrlClassifierFeatureGlobalCache::Name());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucff_has_name(name.IsEmpty() ? 1u : 0u)) {
+#else
   if (!name.IsEmpty()) {
+#endif
     aArray.AppendElement(name);
   }
 
   // SocialTracking Annotation
   name.Assign(UrlClassifierFeatureSocialTrackingAnnotation::Name());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucff_has_name(name.IsEmpty() ? 1u : 0u)) {
+#else
   if (!name.IsEmpty()) {
+#endif
     aArray.AppendElement(name);
   }
 
   // SocialTracking Protection
   name.Assign(UrlClassifierFeatureSocialTrackingProtection::Name());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucff_has_name(name.IsEmpty() ? 1u : 0u)) {
+#else
   if (!name.IsEmpty()) {
+#endif
     aArray.AppendElement(name);
   }
 
   // Tracking Protection
   name.Assign(UrlClassifierFeatureTrackingProtection::Name());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucff_has_name(name.IsEmpty() ? 1u : 0u)) {
+#else
   if (!name.IsEmpty()) {
+#endif
     aArray.AppendElement(name);
   }
 
   // Tracking Annotation
   name.Assign(UrlClassifierFeatureTrackingAnnotation::Name());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucff_has_name(name.IsEmpty() ? 1u : 0u)) {
+#else
   if (!name.IsEmpty()) {
+#endif
     aArray.AppendElement(name);
   }
 
   // Addon Protection
   name.Assign(UrlClassifierFeatureHarmfulAddonProtection::Name());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucff_has_name(name.IsEmpty() ? 1u : 0u)) {
+#else
   if (!name.IsEmpty()) {
+#endif
     aArray.AppendElement(name);
   }
 

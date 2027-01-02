@@ -16,6 +16,10 @@
 #include "transport/MediaTransportTypes.h"
 #include "transport/runnable_utils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 
 // dcsctp announces the full SCTP stream range up front (see DcSctpOptions'
@@ -112,7 +116,12 @@ int DataChannelConnectionDcSctp::SendMessage(DataChannel& aChannel,
   aMsg.GetMetadata().mMaxRetransmissions.apply(
       [&options](uint16_t rtx) { options.max_retransmissions = rtx; });
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_dcsctp_is_control(aMsg.GetMetadata().mPpid,
+                               DATA_CHANNEL_PPID_CONTROL)) {
+#else
   if (aMsg.GetMetadata().mPpid == DATA_CHANNEL_PPID_CONTROL) {
+#endif
     // Make sure we get a callback when this DCEP message is sent, and remember
     // the stream id and the size. This allows us to work around the dcsctp bug
     // that counts DCEP as part of bufferedAmount.
@@ -124,11 +133,26 @@ int DataChannelConnectionDcSctp::SendMessage(DataChannel& aChannel,
 
   auto result = mDcSctp->Send(std::move(msg), options);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_dcsctp_should_count_buf(aMsg.GetMetadata().mPpid,
+                                     DATA_CHANNEL_PPID_DOMSTRING_EMPTY,
+                                     DATA_CHANNEL_PPID_BINARY_EMPTY)) {
+#else
   if (aMsg.GetMetadata().mPpid != DATA_CHANNEL_PPID_DOMSTRING_EMPTY &&
       aMsg.GetMetadata().mPpid != DATA_CHANNEL_PPID_BINARY_EMPTY) {
+#endif
     mBufferedAmounts[aMsg.GetMetadata().mStreamId] += remaining.size();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_dcsctp_send_errno(
+      static_cast<uint32_t>(result),
+      static_cast<uint32_t>(SendStatus::kErrorMessageEmpty),
+      static_cast<uint32_t>(SendStatus::kErrorMessageTooLarge),
+      static_cast<uint32_t>(SendStatus::kErrorResourceExhaustion),
+      static_cast<uint32_t>(SendStatus::kErrorShuttingDown), EINVAL, EMSGSIZE,
+      ENOBUFS, EPIPE);
+#else
   switch (result) {
     case SendStatus::kSuccess:
       break;
@@ -148,6 +172,7 @@ int DataChannelConnectionDcSctp::SendMessage(DataChannel& aChannel,
   }
 
   return 0;
+#endif
 }
 
 void DataChannelConnectionDcSctp::OnSctpPacketReceived(
@@ -175,7 +200,13 @@ bool DataChannelConnectionDcSctp::ResetStreams(nsTArray<uint16_t>& aStreams) {
   }
   auto result = mDcSctp->ResetStreams(std::span<const StreamID>(converted));
   aStreams.Clear();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_dcsctp_reset_ok(
+             static_cast<uint32_t>(result),
+             static_cast<uint32_t>(ResetStreamsStatus::kPerformed)) != 0;
+#else
   return result == ResetStreamsStatus::kPerformed;
+#endif
 }
 
 void DataChannelConnectionDcSctp::OnStreamOpen(uint16_t aStream) {
@@ -289,6 +320,26 @@ void DataChannelConnectionDcSctp::OnMessageReceived(DcSctpMessage aMessage) {
   // Sadly, nsCString and std::vector have no way to relinquish their buffers
   // to one another.
   msg.Append(aMessage.payload().data(), aMessage.payload().size());
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const bool isCtrl =
+        fb_net_dcsctp_is_control(msg.GetPpid(), DATA_CHANNEL_PPID_CONTROL) != 0;
+    const bool hasPre =
+        (!isCtrl && channel) ? HasPreChannelData(msg.GetStreamId()) : false;
+    switch (fb_net_dcsctp_route_msg(isCtrl ? 1u : 0u, channel ? 1u : 0u,
+                                    hasPre ? 1u : 0u)) {
+      case 0u:
+        HandleDCEPMessage(std::move(msg));
+        break;
+      case 1u:
+        HandleDataMessage(std::move(msg));
+        break;
+      default:
+        mPreChannelData.push_back(std::move(msg));
+        break;
+    }
+  }
+#else
   if (msg.GetPpid() == DATA_CHANNEL_PPID_CONTROL) {
     HandleDCEPMessage(std::move(msg));
   } else if (channel && !HasPreChannelData(msg.GetStreamId())) {
@@ -296,6 +347,7 @@ void DataChannelConnectionDcSctp::OnMessageReceived(DcSctpMessage aMessage) {
   } else {
     mPreChannelData.push_back(std::move(msg));
   }
+#endif
 }
 
 void DataChannelConnectionDcSctp::OnError(ErrorKind aError,
@@ -324,6 +376,35 @@ void DataChannelConnectionDcSctp::OnConnected() {
   DC_DEBUG(("%s: %p", __func__, this));
   DataChannelConnectionState state = GetState();
   // TODO: Some duplicate code here, refactor
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_net_dcsctp_conn_state_act(
+      static_cast<uint32_t>(state),
+      static_cast<uint32_t>(DataChannelConnectionState::Connecting),
+      static_cast<uint32_t>(DataChannelConnectionState::Open))) {
+    case 1u: {
+      if (std::optional<dcsctp::Metrics> metrics = mDcSctp->GetMetrics()) {
+        mNegotiatedIdLimit = fb_net_dcsctp_min_streams(
+            metrics->negotiated_maximum_incoming_streams,
+            metrics->negotiated_maximum_outgoing_streams);
+      }
+      SetState(DataChannelConnectionState::Open);
+      OnConnected();
+      DC_DEBUG(("%s: %p DTLS connect() succeeded!  Entering connected mode",
+                __func__, this));
+      RUN_ON_THREAD(mSTS,
+                    WrapRunnable(RefPtr<DataChannelConnection>(this),
+                                 &DataChannelConnection::ProcessQueuedOpens),
+                    NS_DISPATCH_NORMAL);
+      break;
+    }
+    case 2u:
+      DC_DEBUG(("%s: %p DataConnection Already OPEN", __func__, this));
+      break;
+    default:
+      DC_ERROR(("%s: %p Unexpected state: %s", __func__, this, ToString(state)));
+      break;
+  }
+#else
   if (state == DataChannelConnectionState::Connecting) {
     // The negotiated stream counts are now known. maxChannels is the minimum
     // of the negotiated incoming and outgoing streams; this tightens our id
@@ -354,6 +435,7 @@ void DataChannelConnectionDcSctp::OnConnected() {
   } else {
     DC_ERROR(("%s: %p Unexpected state: %s", __func__, this, ToString(state)));
   }
+#endif
 }
 
 void DataChannelConnectionDcSctp::OnClosed() {

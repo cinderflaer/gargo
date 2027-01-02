@@ -8,6 +8,10 @@
 #include "nsProxyRelease.h"
 #include "nsSocketTransportService2.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla::net {
 
 NS_IMPL_ADDREF(WebTransportStreamProxy)
@@ -42,7 +46,11 @@ WebTransportStreamProxy::~WebTransportStreamProxy() {
 }
 
 NS_IMETHODIMP WebTransportStreamProxy::SendStopSending(uint64_t aErrorCode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_wtstr_is_on_sock(OnSocketThread() ? 1u : 0u)) {
+#else
   if (!OnSocketThread()) {
+#endif
     RefPtr<WebTransportStreamProxy> self(this);
     return gSocketTransportService->Dispatch(
         NS_NewRunnableFunction("WebTransportStreamProxy::SendStopSending",
@@ -56,13 +64,21 @@ NS_IMETHODIMP WebTransportStreamProxy::SendStopSending(uint64_t aErrorCode) {
 }
 
 NS_IMETHODIMP WebTransportStreamProxy::SendFin(void) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_wtstr_has_writer(mWriter ? 1u : 0u)) {
+#else
   if (!mWriter) {
+#endif
     return NS_ERROR_UNEXPECTED;
   }
 
   mWriter->Close();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_wtstr_is_on_sock(OnSocketThread() ? 1u : 0u)) {
+#else
   if (!OnSocketThread()) {
+#endif
     RefPtr<WebTransportStreamProxy> self(this);
     return gSocketTransportService->Dispatch(NS_NewRunnableFunction(
         "WebTransportStreamProxy::SendFin",
@@ -74,13 +90,21 @@ NS_IMETHODIMP WebTransportStreamProxy::SendFin(void) {
 }
 
 NS_IMETHODIMP WebTransportStreamProxy::Reset(uint64_t aErrorCode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_wtstr_has_writer(mWriter ? 1u : 0u)) {
+#else
   if (!mWriter) {
+#endif
     return NS_ERROR_UNEXPECTED;
   }
 
   mWriter->Close();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_wtstr_is_on_sock(OnSocketThread() ? 1u : 0u)) {
+#else
   if (!OnSocketThread()) {
+#endif
     RefPtr<WebTransportStreamProxy> self(this);
     return gSocketTransportService->Dispatch(
         NS_NewRunnableFunction("WebTransportStreamProxy::Reset",
@@ -152,7 +176,11 @@ NS_IMPL_ISUPPORTS(StatsCallbackWrapper, nsIWebTransportStreamStatsCallback)
 
 NS_IMETHODIMP WebTransportStreamProxy::GetSendStreamStats(
     nsIWebTransportStreamStatsCallback* aCallback) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_wtstr_is_on_sock(OnSocketThread() ? 1u : 0u)) {
+#else
   if (!OnSocketThread()) {
+#endif
     RefPtr<WebTransportStreamProxy> self(this);
     nsCOMPtr<nsIWebTransportStreamStatsCallback> callback =
         new StatsCallbackWrapper(aCallback);
@@ -171,7 +199,11 @@ NS_IMETHODIMP WebTransportStreamProxy::GetSendStreamStats(
 
 NS_IMETHODIMP WebTransportStreamProxy::GetReceiveStreamStats(
     nsIWebTransportStreamStatsCallback* aCallback) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_wtstr_is_on_sock(OnSocketThread() ? 1u : 0u)) {
+#else
   if (!OnSocketThread()) {
+#endif
     RefPtr<WebTransportStreamProxy> self(this);
     nsCOMPtr<nsIWebTransportStreamStatsCallback> callback =
         new StatsCallbackWrapper(aCallback);
@@ -196,7 +228,11 @@ NS_IMETHODIMP WebTransportStreamProxy::GetHasReceivedFIN(
 
 NS_IMETHODIMP WebTransportStreamProxy::GetInputStream(
     nsIAsyncInputStream** aOut) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_wtstr_has_reader(mReader ? 1u : 0u)) {
+#else
   if (!mReader) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
 
@@ -207,7 +243,11 @@ NS_IMETHODIMP WebTransportStreamProxy::GetInputStream(
 
 NS_IMETHODIMP WebTransportStreamProxy::GetOutputStream(
     nsIAsyncOutputStream** aOut) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_wtstr_has_writer(mWriter ? 1u : 0u)) {
+#else
   if (!mWriter) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
 
@@ -222,7 +262,11 @@ NS_IMETHODIMP WebTransportStreamProxy::GetStreamId(uint64_t* aId) {
 }
 
 NS_IMETHODIMP WebTransportStreamProxy::SetSendOrder(int64_t aSendOrder) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_wtstr_is_on_sock(OnSocketThread() ? 1u : 0u)) {
+#else
   if (!OnSocketThread()) {
+#endif
     return gSocketTransportService->Dispatch(NS_NewRunnableFunction(
         "SetSendOrder", [stream = mWebTransportStream, aSendOrder]() {
           stream->SetSendOrder(aSendOrder);
@@ -233,7 +277,11 @@ NS_IMETHODIMP WebTransportStreamProxy::SetSendOrder(int64_t aSendOrder) {
 }
 
 NS_IMETHODIMP WebTransportStreamProxy::SetSendGroup(uint64_t aSendGroupId) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_wtstr_is_on_sock(OnSocketThread() ? 1u : 0u)) {
+#else
   if (!OnSocketThread()) {
+#endif
     return gSocketTransportService->Dispatch(NS_NewRunnableFunction(
         "SetSendGroup", [stream = mWebTransportStream, aSendGroupId]() {
           stream->SetSendGroup(aSendGroupId);
@@ -264,7 +312,11 @@ void WebTransportStreamProxy::AsyncInputStreamWrapper::MaybeCloseStream() {
 
   uint64_t available = 0;
   (void)Available(&available);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_wtstr_should_close(1u, available)) {
+#else
   if (available) {
+#endif
     // Don't close the InputStream if there's unread data available, since it
     // would be lost. We exit above unless we know no more data will be received
     // for the stream.

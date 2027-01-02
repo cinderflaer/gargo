@@ -15,6 +15,10 @@
 #include "nsNetUtil.h"
 #include "nsReadableUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace net {
 
@@ -63,7 +67,13 @@ bool UrlClassifierCommon::ShouldEnableProtectionForChannel(
   MOZ_ASSERT(loadInfo);
 
   auto policyType = loadInfo->GetExternalContentPolicyType();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucc_is_doc_policy(
+          static_cast<uint32_t>(policyType),
+          static_cast<uint32_t>(ExtContentPolicy::TYPE_DOCUMENT))) {
+#else
   if (policyType == ExtContentPolicy::TYPE_DOCUMENT) {
+#endif
     UC_LOG(
         ("UrlClassifierCommon::ShouldEnableProtectionForChannel - "
          "skipping top-level load for channel %p",
@@ -82,13 +92,25 @@ bool UrlClassifierCommon::ShouldEnableProtectionForChannel(
 // top-level load, or null otherwise.
 static already_AddRefed<nsIURI> GetWebTriggeringURIOfTopLevelLoad(
     nsILoadInfo* aLoadInfo) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_ucc_is_doc_policy(
+          static_cast<uint32_t>(aLoadInfo->GetExternalContentPolicyType()),
+          static_cast<uint32_t>(ExtContentPolicy::TYPE_DOCUMENT))) {
+#else
   if (aLoadInfo->GetExternalContentPolicyType() !=
       ExtContentPolicy::TYPE_DOCUMENT) {
+#endif
     return nullptr;
   }
   nsIPrincipal* triggeringPrincipal = aLoadInfo->TriggeringPrincipal();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_ucc_can_trigger_uri(
+          triggeringPrincipal->GetIsContentPrincipal() ? 1u : 0u,
+          SchemeIsHttpOrHttps(triggeringPrincipal) ? 1u : 0u)) {
+#else
   if (!triggeringPrincipal->GetIsContentPrincipal() ||
       !SchemeIsHttpOrHttps(triggeringPrincipal)) {
+#endif
     return nullptr;
   }
   return triggeringPrincipal->GetURI();
@@ -140,7 +162,13 @@ nsresult UrlClassifierCommon::GetTopWindowURI(nsIChannel* aChannel,
   // document inherits from its creator. This intentionally fails for null
   // principals, e.g. sandboxed popups, which have an opaque origin.
   nsIPrincipal* principal = wgp->DocumentPrincipal();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_ucc_can_use_prin(
+          principal ? 1u : 0u,
+          (principal && principal->GetIsContentPrincipal()) ? 1u : 0u)) {
+#else
   if (!principal || !principal->GetIsContentPrincipal()) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -169,8 +197,15 @@ void UrlClassifierCommon::GetTopWindowURIWithFallback(nsIChannel* aChannel,
 
     Maybe<dom::ClientInfo> clientInfo = loadInfo->GetClientInfo();
     if (clientInfo.isSome()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_ucc_is_worker_client(
+              static_cast<uint32_t>(clientInfo->Type()),
+              static_cast<uint32_t>(dom::ClientType::Sharedworker),
+              static_cast<uint32_t>(dom::ClientType::Serviceworker))) {
+#else
       if ((clientInfo->Type() == dom::ClientType::Sharedworker) ||
           (clientInfo->Type() == dom::ClientType::Serviceworker)) {
+#endif
         UC_LOG(
             ("UrlClassifierCommon::GetTopWindowURIWithFallback - "
              "channel %p initiated by worker, get uri from client",
@@ -252,8 +287,14 @@ nsresult UrlClassifierCommon::CreatePairwiseEntityListURI(nsIChannel* aChannel,
     if (UC_LOG_ENABLED()) {
       nsCString topWinSpec =
           topWinURI ? topWinURI->GetSpecOrDefault() : "(null)"_ns;
+#ifdef MOZ_FIREBLOOD_GECKO
+      topWinSpec.Truncate(static_cast<uint32_t>(fb_net_ucc_trunc_spec(
+          static_cast<uint64_t>(topWinSpec.Length()),
+          static_cast<uint64_t>(UrlClassifierCommon::sMaxSpecLength))));
+#else
       topWinSpec.Truncate(
           std::min(topWinSpec.Length(), UrlClassifierCommon::sMaxSpecLength));
+#endif
       UC_LOG(
           ("UrlClassifierCommon::CreatePairwiseEntityListURI - "
            "cannot get host from the top-level uri %s of channel %p",
@@ -331,9 +372,13 @@ uint32_t UrlClassifierCommon::TablesToClassificationFlags(
     flags |= TableToClassificationFlag(table, aData);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  flags = fb_net_ucc_default_flag(flags, aDefaultFlag);
+#else
   if (flags == 0) {
     flags |= aDefaultFlag;
   }
+#endif
 
   return flags;
 }
@@ -361,6 +406,41 @@ bool UrlClassifierCommon::ShouldProcessWithProtectionFeature(
       do_QueryInterface(aChannel);
 
   if (classifiedChannel) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_ucc_should_skip_feat(
+            (classifiedChannel->GetClassificationFlags() &
+             nsIClassifiedChannel::ClassificationFlags::
+                 CLASSIFIED_CONSENTMANAGER)
+                ? 1u
+                : 0u,
+            StaticPrefs::
+                    privacy_trackingprotection_consentmanager_skip_enabled()
+                ? 1u
+                : 0u,
+            StaticPrefs::
+                    privacy_trackingprotection_consentmanager_skip_pbmode_enabled()
+                ? 1u
+                : 0u,
+            isPrivateMode ? 1u : 0u)) {
+      shouldProcess = false;
+    }
+
+    if (fb_net_ucc_should_skip_feat(
+            (classifiedChannel->GetClassificationFlags() &
+             nsIClassifiedChannel::ClassificationFlags::CLASSIFIED_ANTIFRAUD)
+                ? 1u
+                : 0u,
+            StaticPrefs::privacy_trackingprotection_antifraud_skip_enabled()
+                ? 1u
+                : 0u,
+            StaticPrefs::
+                    privacy_trackingprotection_antifraud_skip_pbmode_enabled()
+                ? 1u
+                : 0u,
+            isPrivateMode ? 1u : 0u)) {
+      shouldProcess = false;
+    }
+#else
     if (classifiedChannel->GetClassificationFlags() &
         nsIClassifiedChannel::ClassificationFlags::CLASSIFIED_CONSENTMANAGER) {
       // Channel is classified as consent manager
@@ -395,6 +475,7 @@ bool UrlClassifierCommon::ShouldProcessWithProtectionFeature(
              aChannel));
       }
     }
+#endif
   }
 
   return shouldProcess;

@@ -14,6 +14,10 @@
 #include "nsCycleCollectionParticipant.h"
 #include "nsJSUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 mozilla::LazyLogModule gUrlPatternLog("urlpattern");
 
 namespace mozilla::net {
@@ -105,7 +109,11 @@ Maybe<UrlPatternComponentResult> ComponentMatches(
   // any capture or regexp logic and group list building
   // and simply match on the empty string
   if (urlpattern_component_is_regexp_string_empty(aComponentPtr)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_net_upgl_empty_match(aInput == "" ? 1u : 0u)) {
+#else
     if (aInput != "") {
+#endif
       return Nothing();
     }
   } else {  // non-empty regexp requires deeper matching and group population
@@ -127,7 +135,15 @@ Maybe<UrlPatternComponentResult> ComponentMatches(
     // Iterate over groupNames length rather than matches length because
     // nested named capture groups (e.g. (?<x>...)) produce extra entries
     // in the regex exec result that don't correspond to URLPattern groups.
+#ifdef MOZ_FIREBLOOD_GECKO
+    for (size_t i = 0; fb_net_upgl_group_idx_ok(
+                           static_cast<uint64_t>(i),
+                           static_cast<uint64_t>(groupNames.Length()),
+                           static_cast<uint64_t>(matches.Length()));
+         i++) {
+#else
     for (size_t i = 0; i < groupNames.Length() && i < matches.Length(); i++) {
+#endif
       res.mGroups.InsertOrUpdate(groupNames[i], std::move(matches[i]));
     }
   }
@@ -196,7 +212,13 @@ Maybe<UrlPatternResult> UrlPatternExec(UrlPatternGlue aPattern,
                                        bool aIgnoreCase) {
   MOZ_LOG(gUrlPatternLog, LogLevel::Debug, ("UrlPatternExec()...\n"));
   UrlPatternMatchInputAndInputs matchInputAndInputs;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_upgl_is_init_input(
+          static_cast<uint32_t>(aInput.string_or_init_type),
+          static_cast<uint32_t>(UrlPatternStringOrInitType::Init))) {
+#else
   if (aInput.string_or_init_type == UrlPatternStringOrInitType::Init) {
+#endif
     MOZ_ASSERT(aMaybeBaseUrl.isNothing());
     if (!urlpattern_process_match_input_from_init(&aInput.init, nullptr,
                                                   &matchInputAndInputs)) {
@@ -241,7 +263,13 @@ bool UrlPatternTest(UrlPatternGlue aPattern, const UrlPatternInput& aInput,
                     Maybe<nsAutoCString> aMaybeBaseUrl, bool aIgnoreCase) {
   MOZ_LOG(gUrlPatternLog, LogLevel::Debug, ("UrlPatternTest()...\n"));
   UrlPatternMatchInputAndInputs matchInputAndInputs;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_upgl_is_init_input(
+          static_cast<uint32_t>(aInput.string_or_init_type),
+          static_cast<uint32_t>(UrlPatternStringOrInitType::Init))) {
+#else
   if (aInput.string_or_init_type == UrlPatternStringOrInitType::Init) {
+#endif
     MOZ_ASSERT(aMaybeBaseUrl.isNothing());
     if (!urlpattern_process_match_input_from_init(&aInput.init, nullptr,
                                                   &matchInputAndInputs)) {
@@ -279,7 +307,11 @@ class RegExpObjImpl {
   }
 
   void Unroot() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_upgl_can_unroot(mRoot.isSome() ? 1u : 0u)) {
+#else
     if (mRoot.isSome()) {
+#endif
       // Read the root's current value: a compacting GC may have moved the
       // object since construction.
       mRegexp = mRoot.ref().get();
@@ -315,6 +347,11 @@ extern "C" bool parse_regexp_ffi(const uint16_t* pattern, uintptr_t pattern_len,
   const char16_t* flagsStr = reinterpret_cast<const char16_t*>(flags);
   JS::RegExpFlags regexpFlags = JS::RegExpFlag::UnicodeSets;
   for (uintptr_t i = 0; i < flags_len; i++) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_upgl_is_i_flag(static_cast<uint16_t>(flagsStr[i]))) {
+      regexpFlags = regexpFlags | JS::RegExpFlag::IgnoreCase;
+    }
+#else
     switch (flagsStr[i]) {
       case u'i':
         regexpFlags = regexpFlags | JS::RegExpFlag::IgnoreCase;
@@ -322,6 +359,7 @@ extern "C" bool parse_regexp_ffi(const uint16_t* pattern, uintptr_t pattern_len,
       default:
         break;
     }
+#endif
   }
 
   const char16_t* patternStr = reinterpret_cast<const char16_t*>(pattern);

@@ -9,6 +9,10 @@
 #include "nsError.h"
 #include "nsStringFwd.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace net {
 namespace SFV {
@@ -56,7 +60,11 @@ ItemResult::ItemResult(ItemResult&& aOther) noexcept : mItem(aOther.mItem) {
 }
 
 ItemResult& ItemResult::operator=(ItemResult&& aOther) noexcept {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_sfv_is_self_assign(this == &aOther ? 1u : 0u)) {
+#else
   if (this != &aOther) {
+#endif
     if (mItem) {
       sfv_item_free(mItem);
     }
@@ -68,7 +76,11 @@ ItemResult& ItemResult::operator=(ItemResult&& aOther) noexcept {
 
 template <>
 nsresult ItemResult::GetValue<Token>(nsACString& aOutput) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_sfv_has_handle(mItem ? 1u : 0u)) {
+#else
   if (!mItem) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   return sfv_item_get_token(mItem, &aOutput);
@@ -76,7 +88,11 @@ nsresult ItemResult::GetValue<Token>(nsACString& aOutput) const {
 
 template <>
 nsresult ItemResult::GetValue<SFVString>(nsACString& aOutput) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_sfv_has_handle(mItem ? 1u : 0u)) {
+#else
   if (!mItem) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   return sfv_item_get_string(mItem, &aOutput);
@@ -84,7 +100,11 @@ nsresult ItemResult::GetValue<SFVString>(nsACString& aOutput) const {
 
 template <>
 nsresult ItemResult::GetValue<ByteSeq>(nsACString& aOutput) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_sfv_has_handle(mItem ? 1u : 0u)) {
+#else
   if (!mItem) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   return sfv_item_get_byte_seq(mItem, &aOutput);
@@ -92,7 +112,11 @@ nsresult ItemResult::GetValue<ByteSeq>(nsACString& aOutput) const {
 
 template <>
 nsresult ItemResult::GetValue<Integer>(int64_t& aOutput) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_sfv_has_handle(mItem ? 1u : 0u)) {
+#else
   if (!mItem) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   return sfv_item_get_integer(mItem, &aOutput);
@@ -100,7 +124,11 @@ nsresult ItemResult::GetValue<Integer>(int64_t& aOutput) const {
 
 template <>
 nsresult ItemResult::GetValue<Decimal>(double& aOutput) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_sfv_has_handle(mItem ? 1u : 0u)) {
+#else
   if (!mItem) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   return sfv_item_get_decimal(mItem, &aOutput);
@@ -108,7 +136,11 @@ nsresult ItemResult::GetValue<Decimal>(double& aOutput) const {
 
 template <>
 nsresult ItemResult::GetValue<SFVBool>(bool& aOutput) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_sfv_has_handle(mItem ? 1u : 0u)) {
+#else
   if (!mItem) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   return sfv_item_get_bool(mItem, &aOutput);
@@ -117,7 +149,11 @@ nsresult ItemResult::GetValue<SFVBool>(bool& aOutput) const {
 template <>
 nsresult ItemResult::GetParam<Token>(const nsACString& aKey,
                                      nsACString& aOutput) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_sfv_has_handle(mItem ? 1u : 0u)) {
+#else
   if (!mItem) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   return sfv_item_get_param_token(mItem, &aKey, &aOutput);
@@ -126,7 +162,11 @@ nsresult ItemResult::GetParam<Token>(const nsACString& aKey,
 template <>
 nsresult ItemResult::GetParam<SFVString>(const nsACString& aKey,
                                          nsACString& aOutput) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_sfv_has_handle(mItem ? 1u : 0u)) {
+#else
   if (!mItem) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   return sfv_item_get_param_string(mItem, &aKey, &aOutput);
@@ -135,7 +175,11 @@ nsresult ItemResult::GetParam<SFVString>(const nsACString& aKey,
 template <>
 nsresult ItemResult::GetParam<ByteSeq>(const nsACString& aKey,
                                        nsACString& aOutput) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_sfv_has_handle(mItem ? 1u : 0u)) {
+#else
   if (!mItem) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   return sfv_item_get_param_byte_seq(mItem, &aKey, &aOutput);
@@ -144,7 +188,11 @@ nsresult ItemResult::GetParam<ByteSeq>(const nsACString& aKey,
 template <>
 nsresult ItemResult::GetParam<Integer>(const nsACString& aKey,
                                        int64_t& aOutput) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_sfv_has_handle(mItem ? 1u : 0u)) {
+#else
   if (!mItem) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   return sfv_item_get_param_integer(mItem, &aKey, &aOutput);
@@ -153,7 +201,11 @@ nsresult ItemResult::GetParam<Integer>(const nsACString& aKey,
 template <>
 nsresult ItemResult::GetParam<Decimal>(const nsACString& aKey,
                                        double& aOutput) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_sfv_has_handle(mItem ? 1u : 0u)) {
+#else
   if (!mItem) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   return sfv_item_get_param_decimal(mItem, &aKey, &aOutput);
@@ -162,14 +214,22 @@ nsresult ItemResult::GetParam<Decimal>(const nsACString& aKey,
 template <>
 nsresult ItemResult::GetParam<SFVBool>(const nsACString& aKey,
                                        bool& aOutput) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_sfv_has_handle(mItem ? 1u : 0u)) {
+#else
   if (!mItem) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   return sfv_item_get_param_bool(mItem, &aKey, &aOutput);
 }
 
 nsresult ItemResult::GetParamKeys(nsTArray<nsCString>& aKeys) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_sfv_has_handle(mItem ? 1u : 0u)) {
+#else
   if (!mItem) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   return sfv_item_get_param_keys(mItem, &aKeys);
@@ -178,7 +238,11 @@ nsresult ItemResult::GetParamKeys(nsTArray<nsCString>& aKeys) const {
 ItemResult ParseItemWithParams(const nsACString& aInput) {
   SFVItemHandle* item = nullptr;
   nsresult rv = sfv_parse_item_with_params(&aInput, &item);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_sfv_parse_failed(NS_FAILED(rv) ? 1u : 0u)) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     return ItemResult(nullptr);
   }
   return ItemResult(item);
@@ -199,7 +263,11 @@ InnerListResult::InnerListResult(InnerListResult&& aOther) noexcept
 }
 
 InnerListResult& InnerListResult::operator=(InnerListResult&& aOther) noexcept {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_sfv_is_self_assign(this == &aOther ? 1u : 0u)) {
+#else
   if (this != &aOther) {
+#endif
     if (mInnerList) {
       sfv_inner_list_free(mInnerList);
     }
@@ -224,7 +292,11 @@ ItemResult InnerListResult::GetItemAt(size_t aIndex) const {
   }
   SFVItemHandle* item = nullptr;
   nsresult rv = sfv_inner_list_get_item_at(mInnerList, aIndex, &item);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_sfv_parse_failed(NS_FAILED(rv) ? 1u : 0u)) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     return ItemResult(nullptr);
   }
   return ItemResult(item);
@@ -252,7 +324,11 @@ DictResult::DictResult(DictResult&& aOther) noexcept : mDict(aOther.mDict) {
 }
 
 DictResult& DictResult::operator=(DictResult&& aOther) noexcept {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_sfv_is_self_assign(this == &aOther ? 1u : 0u)) {
+#else
   if (this != &aOther) {
+#endif
     if (mDict) {
       sfv_dict_free(mDict);
     }
@@ -322,7 +398,11 @@ ItemResult DictResult::GetItemWithParams(const nsACString& aKey) const {
   }
   SFVItemHandle* item = nullptr;
   nsresult rv = sfv_dict_get_item_with_params(mDict, &aKey, &item);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_sfv_parse_failed(NS_FAILED(rv) ? 1u : 0u)) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     return ItemResult(nullptr);
   }
   return ItemResult(item);
@@ -334,7 +414,11 @@ InnerListResult DictResult::GetInnerList(const nsACString& aKey) const {
   }
   SFVInnerListHandle* inner_list = nullptr;
   nsresult rv = sfv_dict_get_inner_list(mDict, &aKey, &inner_list);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_sfv_parse_failed(NS_FAILED(rv) ? 1u : 0u)) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     return InnerListResult(nullptr);
   }
   return InnerListResult(inner_list);
@@ -350,7 +434,11 @@ nsresult DictResult::GetKeys(nsTArray<nsCString>& aKeys) const {
 DictResult ParseDict(const nsACString& aInput) {
   SFVDictHandle* dict = nullptr;
   nsresult rv = sfv_parse_dict(&aInput, &dict);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_sfv_parse_failed(NS_FAILED(rv) ? 1u : 0u)) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     return DictResult(nullptr);
   }
   return DictResult(dict);
@@ -369,7 +457,11 @@ ListResult::ListResult(ListResult&& aOther) noexcept : mList(aOther.mList) {
 }
 
 ListResult& ListResult::operator=(ListResult&& aOther) noexcept {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_sfv_is_self_assign(this == &aOther ? 1u : 0u)) {
+#else
   if (this != &aOther) {
+#endif
     if (mList) {
       sfv_list_free(mList);
     }
@@ -394,7 +486,11 @@ ItemResult ListResult::GetItemAt(size_t aIndex) const {
   }
   SFVItemHandle* item = nullptr;
   nsresult rv = sfv_list_get_item_at(mList, aIndex, &item);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_sfv_parse_failed(NS_FAILED(rv) ? 1u : 0u)) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     return ItemResult(nullptr);
   }
   return ItemResult(item);
@@ -406,7 +502,11 @@ InnerListResult ListResult::GetInnerListAt(size_t aIndex) const {
   }
   SFVInnerListHandle* inner_list = nullptr;
   nsresult rv = sfv_list_get_inner_list_at(mList, aIndex, &inner_list);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_sfv_parse_failed(NS_FAILED(rv) ? 1u : 0u)) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     return InnerListResult(nullptr);
   }
   return InnerListResult(inner_list);
@@ -415,7 +515,11 @@ InnerListResult ListResult::GetInnerListAt(size_t aIndex) const {
 ListResult ParseList(const nsACString& aInput) {
   SFVListHandle* list = nullptr;
   nsresult rv = sfv_parse_list(&aInput, &list);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_sfv_parse_failed(NS_FAILED(rv) ? 1u : 0u)) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     return ListResult(nullptr);
   }
   return ListResult(list);
