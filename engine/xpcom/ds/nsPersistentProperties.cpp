@@ -118,7 +118,13 @@ inline bool IsWhiteSpace(char16_t aChar) {
 #endif
 }
 
-inline bool IsEOL(char16_t aChar) { return (aChar == '\r') || (aChar == '\n'); }
+inline bool IsEOL(char16_t aChar) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_props_is_eol_u16(aChar) != 0;
+#else
+  return (aChar == '\r') || (aChar == '\n');
+#endif
+}
 
 bool nsPropertiesParser::ParseValueCharacter(char16_t aChar,
                                              const char16_t* aCur,

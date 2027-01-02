@@ -20,6 +20,9 @@
 #include "nsAlgorithm.h"
 #include "nsDebug.h"
 #include "nsPointerHashKeys.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -120,13 +123,25 @@ static const PLDHashTableOps gStubOps = {
 // secondary max is too close to 1, but 0.96875 gives only a slight slowdown
 // while allowing 1.3x more elements.
 static inline uint32_t MaxLoad(uint32_t aCapacity) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_pld_max_load(aCapacity);
+#else
   return aCapacity - (aCapacity >> 2);  // == aCapacity * 0.75
+#endif
 }
 static inline uint32_t MaxLoadOnGrowthFailure(uint32_t aCapacity) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_pld_max_load_growth_fail(aCapacity);
+#else
   return aCapacity - (aCapacity >> 5);  // == aCapacity * 0.96875
+#endif
 }
 static inline uint32_t MinLoad(uint32_t aCapacity) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_pld_min_load(aCapacity);
+#else
   return aCapacity >> 2;  // == aCapacity * 0.25
+#endif
 }
 
 PLDHashTable& PLDHashTable::operator=(PLDHashTable&& aOther) {
@@ -169,11 +184,18 @@ PLDHashTable& PLDHashTable::operator=(PLDHashTable&& aOther) {
 }
 
 PLDHashNumber PLDHashTable::Hash1(PLDHashNumber aHash0) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_pld_hash1(aHash0, mHashShift);
+#else
   return aHash0 >> mHashShift;
+#endif
 }
 
 void PLDHashTable::Hash2(PLDHashNumber aHash0, uint32_t& aHash2Out,
                          uint32_t& aSizeMaskOut) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  aHash2Out = fb_xpcom_pld_hash2(aHash0, mHashShift, &aSizeMaskOut);
+#else
   uint32_t sizeLog2 = kPLDHashNumberBits - mHashShift;
   uint32_t sizeMask = (PLDHashNumber(1) << sizeLog2) - 1;
   aSizeMaskOut = sizeMask;
@@ -191,6 +213,7 @@ void PLDHashTable::Hash2(PLDHashNumber aHash0, uint32_t& aHash2Out,
   // This also conveniently covers up the fact that we have the low bit
   // unset since aHash0 has the low bit unset.
   aHash2Out = (aHash0 & sizeMask) | 1;
+#endif
 }
 
 // Reserve mKeyHash 0 for free entries and 1 for removed-entry sentinels. Note
@@ -442,6 +465,9 @@ PLDHashTable::ComputeKeyHash(const void* aKey) const {
 
   PLDHashNumber keyHash = mozilla::ScrambleHashCode(mOps->hashKey(aKey));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_pld_compute_key_hash(keyHash);
+#else
   // Avoid 0 and 1 hash codes, they indicate free and removed entries.
   if (keyHash < 2) {
     keyHash -= 2;
@@ -449,6 +475,7 @@ PLDHashTable::ComputeKeyHash(const void* aKey) const {
   keyHash &= ~kCollisionFlag;
 
   return keyHash;
+#endif
 }
 
 PLDHashEntryHdr* PLDHashTable::Search(const void* aKey) const {

@@ -9,6 +9,9 @@
 #include "nsCycleCollectionNoteChild.h"
 #include "nsDebug.h"
 #include "nsXPCOM.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 // Ensure this is sufficiently aligned so that Elements() and co don't create
 // unaligned pointers, or slices with unaligned pointers for empty arrays, see
@@ -17,6 +20,10 @@ alignas(8) const nsTArrayHeader sEmptyTArrayHeader = {0, 0, 0};
 
 bool IsTwiceTheRequiredBytesRepresentableAsUint32(size_t aCapacity,
                                                   size_t aElemSize) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_tarray_twice_fits_u32(aCapacity, aElemSize) != 0;
+#else
   using mozilla::CheckedUint32;
   return ((CheckedUint32(aCapacity) * aElemSize) * 2).isValid();
+#endif
 }

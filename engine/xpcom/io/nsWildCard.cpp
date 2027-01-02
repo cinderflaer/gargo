@@ -30,22 +30,42 @@ typedef int static_assert_character_code_arrangement['a' > 'A' ? 1 : -1];
 
 template <class T>
 static int alpha(T aChar) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_wildcard_alpha(
+      static_cast<uint32_t>(static_cast<std::make_unsigned_t<T>>(aChar)));
+#else
   return ('a' <= aChar && aChar <= 'z') || ('A' <= aChar && aChar <= 'Z');
+#endif
 }
 
 template <class T>
 static int alphanumeric(T aChar) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_wildcard_alnum(
+      static_cast<uint32_t>(static_cast<std::make_unsigned_t<T>>(aChar)));
+#else
   return ('0' <= aChar && aChar <= '9') || ::alpha(aChar);
+#endif
 }
 
 template <class T>
 static int lower(T aChar) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<int>(fb_xpcom_wildcard_lower(
+      static_cast<uint32_t>(static_cast<std::make_unsigned_t<T>>(aChar))));
+#else
   return ('A' <= aChar && aChar <= 'Z') ? aChar + ('a' - 'A') : aChar;
+#endif
 }
 
 template <class T>
 static int upper(T aChar) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<int>(fb_xpcom_wildcard_upper(
+      static_cast<uint32_t>(static_cast<std::make_unsigned_t<T>>(aChar))));
+#else
   return ('a' <= aChar && aChar <= 'z') ? aChar - ('a' - 'A') : aChar;
+#endif
 }
 
 /* ----------------------------- _valid_subexp ---------------------------- */
