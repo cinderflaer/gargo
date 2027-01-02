@@ -21,6 +21,9 @@
 #include "mozilla/dom/FunctionBinding.h"
 
 #include "js/CallAndConstruct.h"  // JS::IsCallable
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace extensions {
@@ -120,7 +123,11 @@ void ExtensionAPIBase::CallWebExtMethodNoReturn(
     const dom::Sequence<JS::Value>& aArgs, ErrorResult& aRv) {
   auto request = CallFunctionNoReturn(aApiMethod);
   request->Run(GetGlobalObject(), aCx, aArgs, aRv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eab_rv_failed(aRv.Failed())) {
+#else
   if (aRv.Failed()) {
+#endif
     return;
   }
 }
@@ -148,7 +155,11 @@ void ExtensionAPIBase::CallWebExtMethodReturnsStringInternal(
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eab_is_optional_null(aRetOptional, retval.isNullOrUndefined())) {
+#else
   if (aRetOptional && retval.isNullOrUndefined()) {
+#endif
     // FunctionEntry in Schemas.sys.mjs accepts null and undefined as return
     // values for optional types. WebIDL does not distinguish them for types
     // marked optional (?), both map to null.
@@ -156,7 +167,11 @@ void ExtensionAPIBase::CallWebExtMethodReturnsStringInternal(
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_eab_is_string_val(retval.isString())) {
+#else
   if (NS_WARN_IF(!retval.isString())) {
+#endif
     ThrowUnexpectedError(aCx, aRv);
     return;
   }
@@ -194,7 +209,11 @@ bool ExtensionAPIBase::CallWebExtMethodReturnsBoolean(
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_eab_is_bool_val(retval.isBoolean())) {
+#else
   if (NS_WARN_IF(!retval.isBoolean())) {
+#endif
     ThrowUnexpectedError(aCx, aRv);
     return false;
   }
@@ -247,7 +266,11 @@ void ExtensionAPIBase::CallWebExtMethodAsyncInternal(
 
   // The async method has been called with the chrome-compatible callback
   // convention.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eab_has_callback(aCallback != nullptr)) {
+#else
   if (aCallback) {
+#endif
     ChromeCompatCallbackHandler::Create(GetExtensionBrowser(), domPromise,
                                         aCallback);
     return;
@@ -280,7 +303,13 @@ void ExtensionAPIBase::CallWebExtMethodAsyncAmbiguous(
       aArgs.IsEmpty() ? JS::UndefinedValue() : aArgs.LastElement();
   dom::Sequence<JS::Value> callArgs(aArgs);
   dom::SequenceRooter<JS::Value> callArgsRooter(aCx, &callArgs);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eab_is_callable_last(
+          lastElement.isObject(),
+          lastElement.isObject() && JS::IsCallable(&lastElement.toObject()))) {
+#else
   if (lastElement.isObject() && JS::IsCallable(&lastElement.toObject())) {
+#endif
     JS::Rooted<JSObject*> tempRoot(aCx, &lastElement.toObject());
     JS::Rooted<JSObject*> tempGlobalRoot(aCx, JS::CurrentGlobalOrNull(aCx));
     chromeCompatCb = new dom::Function(aCx, tempRoot, tempGlobalRoot,

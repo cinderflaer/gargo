@@ -9,6 +9,9 @@
 #include "mozilla/dom/UniFFIBinding.h"
 #include "mozilla/dom/UniFFIPointer.h"
 #include "mozilla/uniffi/Rust.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::uniffi {
 extern mozilla::LazyLogModule gUniffiLogger;
@@ -47,10 +50,19 @@ already_AddRefed<UniFFIPointer> UniFFIPointer::Read(
   if (!end.isValid() ||
       !aArrayBuff.CopyDataTo(
           data_ptr, [&](size_t aLength) -> Maybe<std::pair<size_t, size_t>> {
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (!fb_media_ufp_range_valid(aPosition,
+                                          static_cast<uint64_t>(aLength))) {
+              return Nothing();
+            }
+            return Some(
+                std::make_pair(aPosition, fb_media_ufp_pointer_size()));
+#else
             if (end.value() > aLength) {
               return Nothing();
             }
             return Some(std::make_pair(aPosition, 8));
+#endif
           })) {
     aError.ThrowRangeError("position is out of range");
     return nullptr;
@@ -114,13 +126,24 @@ uint64_t UniFFIPointer::ClonePtr() const {
   MOZ_LOG(gUniffiLogger, LogLevel::Info, ("[UniFFI] Cloning raw pointer"));
   RustCallStatus status{};
   auto cloned = this->mType->clone(this->mPtr, &status);
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_DIAGNOSTIC_ASSERT(
+      fb_media_ufp_status_ok(status.code, RUST_CALL_SUCCESS),
+      "UniFFI clone call returned a non-success result");
+#else
   MOZ_DIAGNOSTIC_ASSERT(status.code == RUST_CALL_SUCCESS,
                         "UniFFI clone call returned a non-success result");
+#endif
   return cloned;
 }
 
 bool UniFFIPointer::IsSamePtrType(const UniFFIPointerType* aType) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_ufp_has_type(aType != nullptr) &&
+         fb_media_ufp_same_type(this->mType == aType) != 0;
+#else
   return this->mType == aType;
+#endif
 }
 
 UniFFIPointer::~UniFFIPointer() {

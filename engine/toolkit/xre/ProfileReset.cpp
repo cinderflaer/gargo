@@ -17,6 +17,9 @@
 #include "mozilla/intl/Localization.h"
 
 #include "mozilla/SpinEventLoopUntil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -38,7 +41,11 @@ nsresult ProfileResetCleanup(nsToolkitProfileService* aService,
   nsresult rv;
   nsCOMPtr<nsIFile> profileDir;
   rv = aOldProfile->GetRootDir(getter_AddRefs(profileDir));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_prst_rv_failed(NS_FAILED(rv))) return rv;
+#else
   if (NS_FAILED(rv)) return rv;
+#endif
 
   nsCOMPtr<nsIFile> profileLocalDir;
   rv = aOldProfile->GetLocalDir(getter_AddRefs(profileLocalDir));
@@ -51,7 +58,13 @@ nsresult ProfileResetCleanup(nsToolkitProfileService* aService,
   nsAutoCString resetBackupDirectoryName;
   l10n->FormatValueSync("profile-reset-backup-folder"_ns,
                         resetBackupDirectoryName, err);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_prst_valid_backup_name(
+          err.Failed(),
+          static_cast<uint64_t>(resetBackupDirectoryName.Length()))) {
+#else
   if (err.Failed() || resetBackupDirectoryName.IsEmpty()) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -73,7 +86,11 @@ nsresult ProfileResetCleanup(nsToolkitProfileService* aService,
   if (rv == NS_ERROR_FILE_ALREADY_EXISTS) {
     bool containerIsDir;
     rv = containerDest->IsDirectory(&containerIsDir);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_media_prst_dir_already_ok(NS_FAILED(rv), containerIsDir)) {
+#else
     if (NS_FAILED(rv) || !containerIsDir) {
+#endif
       return rv;
     }
   } else if (NS_FAILED(rv)) {
@@ -103,10 +120,22 @@ nsresult ProfileResetCleanup(nsToolkitProfileService* aService,
   // take time.
   nsCOMPtr<nsIWindowWatcher> windowWatcher(
       do_GetService(NS_WINDOWWATCHER_CONTRACTID));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_prst_has_watcher(windowWatcher != nullptr)) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (!windowWatcher) return NS_ERROR_FAILURE;
+#endif
 
   nsCOMPtr<nsIAppStartup> appStartup(components::AppStartup::Service());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_prst_has_startup(appStartup != nullptr)) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (!appStartup) return NS_ERROR_FAILURE;
+#endif
 
   nsCOMPtr<mozIDOMWindowProxy> progressWindow;
   rv =
@@ -134,10 +163,18 @@ nsresult ProfileResetCleanup(nsToolkitProfileService* aService,
   }
   // Close the progress window now that the cleanup thread is done.
   // OpenWindow can succeed without returning a window, so this may be null.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const nsCOMPtr<nsPIDOMWindowOuter> piWindow =
+      nsPIDOMWindowOuter::From(progressWindow);
+  if (fb_media_prst_has_window(piWindow != nullptr)) {
+    piWindow->Close();
+  }
+#else
   if (const nsCOMPtr<nsPIDOMWindowOuter> piWindow =
           nsPIDOMWindowOuter::From(progressWindow)) {
     piWindow->Close();
   }
+#endif
 
   return aService->ApplyResetProfile(aOldProfile);
 }

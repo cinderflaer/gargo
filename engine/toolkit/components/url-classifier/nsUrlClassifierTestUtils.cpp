@@ -11,6 +11,9 @@
 #include "mozilla/EndianUtils.h"
 #include "nsString.h"
 #include "nsTHashMap.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 NS_IMPL_ISUPPORTS(nsUrlClassifierTestUtils, nsIUrlClassifierTestUtils)
 
@@ -22,7 +25,11 @@ static mozilla::StaticRefPtr<nsUrlClassifierTestUtils> gUrlClassifierTestUtils;
 // static
 already_AddRefed<nsUrlClassifierTestUtils>
 nsUrlClassifierTestUtils::GetXPCOMSingleton() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_uctu_has_singleton(gUrlClassifierTestUtils != nullptr)) {
+#else
   if (gUrlClassifierTestUtils) {
+#endif
     return do_AddRef(gUrlClassifierTestUtils);
   }
 
@@ -38,7 +45,11 @@ NS_IMETHODIMP
 nsUrlClassifierTestUtils::MakeUpdateResponseV5(const nsACString& aName,
                                                uint32_t aSingleHash,
                                                nsACString& aResponse) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_uctu_valid_name(static_cast<uint64_t>(aName.Length()))) {
+#else
   if (NS_WARN_IF(aName.IsEmpty())) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -73,8 +84,14 @@ NS_IMETHODIMP
 nsUrlClassifierTestUtils::MakeUpdateResponseV5WithWaitDurations(
     const nsTArray<nsCString>& aNames, const nsTArray<uint32_t>& aWaitSeconds,
     nsACString& aResponse) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_uctu_valid_wait_pair(
+          static_cast<uint64_t>(aNames.Length()),
+          static_cast<uint64_t>(aWaitSeconds.Length()))) {
+#else
   if (NS_WARN_IF(aNames.IsEmpty()) ||
       NS_WARN_IF(aNames.Length() != aWaitSeconds.Length())) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -101,7 +118,12 @@ NS_IMETHODIMP
 nsUrlClassifierTestUtils::MakeUpdateResponseV5_32b(const nsACString& aName,
                                                    const nsACString& aFullHash,
                                                    nsACString& aResponse) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_uctu_valid_hash32(static_cast<uint64_t>(aName.Length()),
+                                  static_cast<uint64_t>(aFullHash.Length()))) {
+#else
   if (NS_WARN_IF(aName.IsEmpty()) || NS_WARN_IF(aFullHash.Length() != 32)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -146,7 +168,13 @@ nsUrlClassifierTestUtils::MakeSearchHashesResponseV5(
     const nsTArray<nsCString>& aFullHashes,
     const nsTArray<uint32_t>& aThreatTypes, uint32_t aCacheDurationSec,
     nsACString& aResponse) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_uctu_lengths_match(
+          static_cast<uint64_t>(aFullHashes.Length()),
+          static_cast<uint64_t>(aThreatTypes.Length()))) {
+#else
   if (NS_WARN_IF(aFullHashes.Length() != aThreatTypes.Length())) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -163,7 +191,11 @@ nsUrlClassifierTestUtils::MakeSearchHashesResponseV5(
         static_cast<v5::ThreatType>(aThreatTypes[i]));
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_uctu_has_cache_duration(aCacheDurationSec)) {
+#else
   if (aCacheDurationSec != UINT32_MAX) {
+#endif
     response.mutable_cache_duration()->set_seconds(aCacheDurationSec);
   }
 

@@ -14,6 +14,9 @@
 #include "mozilla/Logging.h"
 #include "mozilla/RefPtr.h"
 #include "mozilla/UniquePtr.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::uniffi {
 extern mozilla::LazyLogModule gUniffiLogger;
@@ -43,12 +46,20 @@ uint64_t CallbackHandleCreate() {
   // Finally, we always set the lowest bit on the handle.  This allows UniFFI to
   // tell if trait interface handles came from JS or Rust.
   HandleRefCount* handlePointer = new HandleRefCount(1);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_ufcb_tag_handle(reinterpret_cast<uint64_t>(handlePointer));
+#else
   return reinterpret_cast<uint64_t>(handlePointer) | 1;
+#endif
 }
 
 uint32_t CallbackHandleAddRef(uint64_t aHandle) {
   HandleRefCount* handlePointer =
+#ifdef MOZ_FIREBLOOD_GECKO
+      reinterpret_cast<HandleRefCount*>(fb_media_ufcb_untag_handle(aHandle));
+#else
       reinterpret_cast<HandleRefCount*>(aHandle & ~1);
+#endif
   return ++(*handlePointer);
 }
 
@@ -80,7 +91,11 @@ void AsyncCallbackMethodHandlerBase::ScheduleAsyncCall(
         // Take our own reference to the callback handler to ensure that it
         // stays alive for the duration of this call
         RefPtr<dom::UniFFICallbackHandler> jsHandler = *aJsHandler;
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (!fb_media_ufcb_has_handler(jsHandler != nullptr)) {
+#else
         if (!jsHandler) {
+#endif
           MOZ_LOG(gUniffiLogger, LogLevel::Error,
                   ("[%s] called, but JS handler not registered",
                    handler->mUniffiMethodName));
@@ -88,7 +103,11 @@ void AsyncCallbackMethodHandlerBase::ScheduleAsyncCall(
         }
 
         JSObject* global = jsHandler->CallbackGlobalOrNull();
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (!fb_media_ufcb_has_global(global != nullptr)) {
+#else
         if (!global) {
+#endif
           MOZ_LOG(
               gUniffiLogger, LogLevel::Error,
               ("[%s] JS handler has null global", handler->mUniffiMethodName));
@@ -108,7 +127,11 @@ void AsyncCallbackMethodHandlerBase::ScheduleAsyncCall(
         }
 
         reportError.release();
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_media_ufcb_has_promise(promise != nullptr)) {
+#else
         if (promise) {
+#endif
           auto promiseHandler = MakeRefPtr<PromiseHandler>(std::move(handler));
           promise->AppendNativeHandler(promiseHandler);
         }
@@ -135,7 +158,11 @@ NS_IMPL_ISUPPORTS0(AsyncCallbackMethodHandlerBase::PromiseHandler);
 void AsyncCallbackMethodHandlerBase::PromiseHandler::ResolvedCallback(
     JSContext* aCx, JS::Handle<JS::Value> aValue, ErrorResult& aRv) {
   dom::RootedDictionary<dom::UniFFIScaffoldingCallResult> callResult(aCx);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_ufcb_init_ok(callResult.Init(aCx, aValue))) {
+#else
   if (!callResult.Init(aCx, aValue)) {
+#endif
     JS_ClearPendingException(aCx);
     MOZ_LOG(
         gUniffiLogger, LogLevel::Error,

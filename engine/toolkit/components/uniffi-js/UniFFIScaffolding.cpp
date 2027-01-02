@@ -13,6 +13,9 @@
 #include "mozilla/dom/UniFFIScaffolding.h"
 #include "mozilla/uniffi/Call.h"
 #include "mozilla/uniffi/Callbacks.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 // This file implements the UniFFI WebIDL interface by leveraging the generate
 // code in UniFFIScaffolding.cpp.  It's main purpose is to check if
@@ -53,8 +56,12 @@ void UniFFIScaffolding::CallSync(
     const Sequence<OwningUniFFIScaffoldingValue>& aArgs,
     RootedDictionary<UniFFIScaffoldingCallResult>& aReturnValue,
     ErrorResult& aError) {
-  if (UniquePtr<UniffiSyncCallHandler> handler =
-          uniffi::GetSyncCallHandler(aId)) {
+  UniquePtr<UniffiSyncCallHandler> handler = uniffi::GetSyncCallHandler(aId);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ufs_has_sync_handler(handler != nullptr)) {
+#else
+  if (handler) {
+#endif
     return UniffiSyncCallHandler::CallSync(std::move(handler), aGlobal, aArgs,
                                            aReturnValue, aError);
   }
@@ -66,8 +73,12 @@ void UniFFIScaffolding::CallSync(
 already_AddRefed<Promise> UniFFIScaffolding::CallAsync(
     const GlobalObject& aGlobal, uint64_t aId,
     const Sequence<OwningUniFFIScaffoldingValue>& aArgs, ErrorResult& aError) {
-  if (UniquePtr<UniffiAsyncCallHandler> handler =
-          uniffi::GetAsyncCallHandler(aId)) {
+  UniquePtr<UniffiAsyncCallHandler> handler = uniffi::GetAsyncCallHandler(aId);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ufs_has_async_handler(handler != nullptr)) {
+#else
+  if (handler) {
+#endif
     return UniffiAsyncCallHandler::CallAsync(std::move(handler), aGlobal, aArgs,
                                              aError);
   }
@@ -96,7 +107,11 @@ already_AddRefed<UniFFIPointer> UniFFIScaffolding::ReadPointer(
     long aPosition, ErrorResult& aError) {
   Maybe<already_AddRefed<UniFFIPointer>> firstTry =
       uniffi::ReadPointer(aGlobal, aId, aArrayBuff, aPosition, aError);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ufs_has_pointer(firstTry.isSome())) {
+#else
   if (firstTry.isSome()) {
+#endif
     return firstTry.extract();
   }
 
@@ -108,7 +123,12 @@ void UniFFIScaffolding::WritePointer(const GlobalObject& aGlobal, uint64_t aId,
                                      const UniFFIPointer& aPtr,
                                      const ArrayBuffer& aArrayBuff,
                                      long aPosition, ErrorResult& aError) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ufs_write_ok(
+          uniffi::WritePointer(aGlobal, aId, aPtr, aArrayBuff, aPosition, aError))) {
+#else
   if (uniffi::WritePointer(aGlobal, aId, aPtr, aArrayBuff, aPosition, aError)) {
+#endif
     return;
   }
   aError.ThrowUnknownError(nsPrintfCString("Unknown object id: %" PRIu64, aId));
@@ -132,6 +152,11 @@ uint64_t UniFFIScaffolding::CallbackHandleCreate(GlobalObject& aGlobal) {
 
 uint32_t UniFFIScaffolding::CallbackHandleRelease(GlobalObject& aGlobal,
                                                   uint64_t aHandle) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_ufs_handle_nonzero(aHandle)) {
+    return 0;
+  }
+#endif
   return uniffi::CallbackHandleRelease(aHandle);
 }
 

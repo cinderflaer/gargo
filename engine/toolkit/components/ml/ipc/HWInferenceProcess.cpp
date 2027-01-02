@@ -12,6 +12,9 @@
 #include "mozilla/StaticPtr.h"
 #include "mozilla/ipc/UtilityProcessManager.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::hwinference {
 
@@ -53,7 +56,13 @@ RefPtr<HWInferenceParent> HWInferenceProcess::Actor() const {
 bool HWInferenceProcess::IsUp() const {
   AssertIsOnMainThread();
   ipc::UtilityProcessKeepAlive* keepAlive = mKeepAlive.get();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_hwip_is_up(keepAlive != nullptr,
+                             keepAlive && keepAlive->IsAlive(),
+                             mActor != nullptr) != 0;
+#else
   return keepAlive && keepAlive->IsAlive() && mActor;
+#endif
 }
 
 already_AddRefed<ipc::UtilityProcessKeepAlive> HWInferenceProcess::Acquire() {
@@ -67,7 +76,11 @@ already_AddRefed<ipc::UtilityProcessKeepAlive> HWInferenceProcess::Acquire() {
   // actor first, so an actor that can still send is going through a clean
   // shutdown; an unbound one is a launch that failed or was cancelled, whose
   // notification has not arrived yet.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_hwip_has_actor(mActor != nullptr)) {
+#else
   if (mActor) {
+#endif
     LOGD("{} - retiring the actor", __func__);
     if (mActor->CanSend()) {
       mRestarts = 0;
@@ -79,14 +92,23 @@ already_AddRefed<ipc::UtilityProcessKeepAlive> HWInferenceProcess::Acquire() {
 
   // Only a relaunch is refused: a spent budget must not take a working process
   // away from its consumers.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_hwip_budget_exhausted(
+          mRestarts, StaticPrefs::browser_ml_hwinference_max_restarts())) {
+#else
   if (mRestarts >= StaticPrefs::browser_ml_hwinference_max_restarts()) {
+#endif
     LOGD("{} - restart budget spent, not relaunching", __func__);
     return nullptr;
   }
 
   RefPtr<ipc::UtilityProcessManager> manager =
       ipc::UtilityProcessManager::GetSingleton();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_hwip_has_manager(manager != nullptr)) {
+#else
   if (!manager) {
+#endif
     return nullptr;
   }
 
@@ -112,7 +134,12 @@ void HWInferenceProcess::OnActorDestroyed(
   MOZ_ASSERT(aActor == mActor);
 
   // The reason is PUtilityProcess's: NormalShutdown is a clean shutdown.
+#ifdef MOZ_FIREBLOOD_GECKO
+  mRestarts = fb_media_hwip_next_restarts(
+      mRestarts, aReason == ipc::IProtocol::NormalShutdown);
+#else
   mRestarts = aReason == ipc::IProtocol::NormalShutdown ? 0 : mRestarts + 1;
+#endif
   RetireActor(aActor);
 }
 
@@ -121,7 +148,11 @@ void HWInferenceProcess::OnLaunchFailed(HWInferenceParent* aActor) {
   MOZ_ASSERT(aActor == mActor);
 
   // Without a keep-alive, every consumer let go: the launch was cancelled.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_hwip_should_bump_on_cancel(mKeepAlive != nullptr)) {
+#else
   if (mKeepAlive) {
+#endif
     mRestarts++;
   }
   RetireActor(aActor);

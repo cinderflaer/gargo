@@ -13,6 +13,9 @@
 
 #include "mozilla/X11Util.h"
 #include <X11/Xlib.h>
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #define BUFSIZE 2048  // What Xlib uses with XGetErrorDatabaseText
 
@@ -30,7 +33,12 @@ constinit static nsTArray<XExtension> sXExtensions;
 // protocol requests or that will look for input events" so we query the
 // extension list early to avoid problems.
 static void QueryXExtensions(Display* aDisplay) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_x11e_can_query_exts(sXExtensions.IsEmpty(),
+                                    aDisplay != nullptr)) {
+#else
   if (!sXExtensions.IsEmpty() || !aDisplay) {
+#endif
     return;
   }
   int nExts = 0;
@@ -58,13 +66,21 @@ int X11Error(Display* display, XErrorEvent* event) {
 
   // Get a string to represent the request that caused the error.
   nsAutoCString message;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_x11e_is_core_request(static_cast<uint32_t>(event->request_code))) {
+#else
   if (event->request_code < 128) {
+#endif
     // Core protocol request
     message.AppendInt(event->request_code);
   } else {
     // Extension request
     for (XExtension& ext : sXExtensions) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_x11e_opcode_matches(ext.major_opcode, event->request_code)) {
+#else
       if (ext.major_opcode == event->request_code) {
+#endif
         message.Append(ext.name);
         message.Append('.');
         message.AppendInt(event->minor_code);
@@ -74,7 +90,11 @@ int X11Error(Display* display, XErrorEvent* event) {
   }
 
   char buffer[BUFSIZE];
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_x11e_has_message(static_cast<uint64_t>(message.Length()))) {
+#else
   if (message.IsEmpty()) {
+#endif
     buffer[0] = '\0';
   } else {
     XGetErrorDatabaseText(display, "XRequest", message.get(), "", buffer,
@@ -82,7 +102,11 @@ int X11Error(Display* display, XErrorEvent* event) {
   }
 
   nsAutoCString notes;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_x11e_has_buffer_text(static_cast<uint8_t>(buffer[0]))) {
+#else
   if (buffer[0]) {
+#endif
     notes.Append(buffer);
   } else {
     notes.AppendLiteral("Request ");

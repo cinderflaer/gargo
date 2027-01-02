@@ -7,6 +7,9 @@
 #include "mozilla/dom/RootedDictionary.h"
 #include "mozilla/uniffi/Call.h"
 #include "mozilla/uniffi/ResultPromise.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::uniffi {
 extern mozilla::LazyLogModule gUniffiLogger;
@@ -24,13 +27,21 @@ void UniffiSyncCallHandler::CallSync(
     ErrorResult& aError) {
   MOZ_ASSERT(NS_IsMainThread());
   aHandler->LowerRustArgs(aArgs, aError);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ufc_error_failed(aError.Failed())) {
+#else
   if (aError.Failed()) {
+#endif
     return;
   }
   RustCallStatus callStatus{};
   aHandler->MakeRustCall(&callStatus);
   aHandler->mUniffiCallStatusCode = callStatus.code;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ufc_has_error_buf(callStatus.error_buf.data != nullptr)) {
+#else
   if (callStatus.error_buf.data) {
+#endif
     aHandler->mUniffiCallStatusErrorBuf =
         FfiValueRustBuffer(callStatus.error_buf);
   }
@@ -68,7 +79,11 @@ already_AddRefed<dom::Promise> UniffiSyncCallHandler::CallAsyncWrapper(
                                resultPromise.Complete(std::move(handler));
                              }),
       NS_DISPATCH_EVENT_MAY_BLOCK);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ufc_dispatch_failed(NS_FAILED(dispatchResult))) {
+#else
   if (NS_FAILED(dispatchResult)) {
+#endif
     MOZ_LOG(gUniffiLogger, LogLevel::Error,
             ("[UniFFI] NS_DispatchBackgroundTask failed"));
     resultPromise.RejectWithUnexpectedError();
@@ -81,6 +96,22 @@ void UniffiCallHandlerBase::LiftCallResult(
     JSContext* aCx,
     dom::RootedDictionary<dom::UniFFIScaffoldingCallResult>& aDest,
     ErrorResult& aError) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t cls = fb_media_ufc_status_class(mUniffiCallStatusCode,
+                                          RUST_CALL_SUCCESS, RUST_CALL_ERROR);
+  if (cls == 0) {
+    aDest.mCode = dom::UniFFIScaffoldingCallCode::Success;
+    LiftSuccessfulCallResult(aCx, aDest.mData, aError);
+  } else if (cls == 1) {
+    aDest.mCode = dom::UniFFIScaffoldingCallCode::Error;
+    mUniffiCallStatusErrorBuf.Lift(aCx, &aDest.mData.Construct(), aError);
+  } else {
+    aDest.mCode = dom::UniFFIScaffoldingCallCode::Internal_error;
+    if (fb_media_ufc_has_err_buf_set(mUniffiCallStatusErrorBuf.IsSet())) {
+      mUniffiCallStatusErrorBuf.Lift(aCx, &aDest.mData.Construct(), aError);
+    }
+  }
+#else
   switch (mUniffiCallStatusCode) {
     case RUST_CALL_SUCCESS: {
       aDest.mCode = dom::UniFFIScaffoldingCallCode::Success;
@@ -107,6 +138,7 @@ void UniffiCallHandlerBase::LiftCallResult(
       break;
     }
   }
+#endif
 }
 
 already_AddRefed<dom::Promise> UniffiAsyncCallHandler::CallAsync(
@@ -159,6 +191,39 @@ void UniffiAsyncCallHandler::FutureCallback(uint64_t aCallHandlerHandle,
       reinterpret_cast<UniffiAsyncCallHandler*>(
           static_cast<uintptr_t>(aCallHandlerHandle)));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fcls = fb_media_ufc_future_code_class(aCode, UNIFFI_FUTURE_READY,
+                                                UNIFFI_FUTURE_MAYBE_READY);
+  if (fcls == 0) {
+    RustCallStatus callStatus{};
+    handler->CallCompleteFn(&callStatus);
+    handler->mUniffiCallStatusCode = callStatus.code;
+    if (callStatus.error_buf.data) {
+      handler->mUniffiCallStatusErrorBuf =
+          FfiValueRustBuffer(callStatus.error_buf);
+    }
+    ResultPromise promise(handler->mPromise);
+    promise.Complete(std::move(handler));
+  } else if (fcls == 1) {
+    nsresult dispatchResult =
+        NS_DispatchBackgroundTask(NS_NewRunnableFunction(
+            "UniffiAsyncCallHandler::FutureCallback",
+            [handler = std::move(handler)]() mutable {
+              UniffiAsyncCallHandler::Poll(std::move(handler));
+            }));
+    if (NS_FAILED(dispatchResult)) {
+      MOZ_LOG(gUniffiLogger, LogLevel::Error,
+              ("[UniFFI] NS_DispatchBackgroundTask failed"));
+      handler->mPromise.RejectWithUnexpectedError();
+    }
+  } else {
+    MOZ_LOG(gUniffiLogger, LogLevel::Error,
+            ("[UniFFI] Invalid poll code in "
+             "UniffiAsyncCallHandler::FutureCallback %d",
+             aCode));
+    handler->mPromise.RejectWithUnexpectedError();
+  }
+#else
   switch (aCode) {
     case UNIFFI_FUTURE_READY: {
       // `Future::poll` returned a `Ready` value on the Rust side.
@@ -205,6 +270,7 @@ void UniffiAsyncCallHandler::FutureCallback(uint64_t aCallHandlerHandle,
       break;
     }
   };
+#endif
 }
 
 void UniffiAsyncCallHandler::Poll(UniquePtr<UniffiAsyncCallHandler> aHandler) {
