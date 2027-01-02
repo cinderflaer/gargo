@@ -18,6 +18,9 @@
 #include "nsRefreshDriver.h"
 // for Tie
 #include "mozilla/layers/SharedSurfacesChild.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace image {
@@ -40,7 +43,11 @@ static void GetTruncatedSpec(nsIURI* aURI, nsCString& aSpec) {
 
   // The URI could be an extremely long data: URI. Truncate if needed.
   static const size_t max = 256;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_img_exceeds_max(aSpec.Length(), max) != 0) {
+#else
   if (aSpec.Length() > max) {
+#endif
     aSpec.Truncate(max);
     aSpec.AppendLiteral(" (truncated)");
   }
@@ -124,7 +131,11 @@ bool ImageResource::GetSpecTruncatedTo1k(nsCString& aSpec) const {
   static const size_t sMaxTruncatedLength = 1024;
 
   mURI->GetSpec(aSpec);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_img_exceeds_max(aSpec.Length(), sMaxTruncatedLength) == 0) {
+#else
   if (sMaxTruncatedLength >= aSpec.Length()) {
+#endif
     return true;
   }
 
@@ -185,10 +196,15 @@ nsresult ImageResource::SetAnimationModeInternal(uint16_t aAnimationMode) {
     return NS_ERROR_FAILURE;
   }
 
-  NS_ASSERTION(aAnimationMode == kNormalAnimMode ||
-                   aAnimationMode == kDontAnimMode ||
-                   aAnimationMode == kLoopOnceAnimMode,
-               "Wrong Animation Mode is being set!");
+  NS_ASSERTION(
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_gfx_img_valid_anim_mode(aAnimationMode, kNormalAnimMode, kDontAnimMode,
+                                 kLoopOnceAnimMode) != 0,
+#else
+      aAnimationMode == kNormalAnimMode || aAnimationMode == kDontAnimMode ||
+          aAnimationMode == kLoopOnceAnimMode,
+#endif
+      "Wrong Animation Mode is being set!");
 
   mAnimationMode = aAnimationMode;
 
@@ -214,12 +230,23 @@ bool ImageResource::HadRecentRefresh(const TimeStamp& aTime) {
 }
 
 void ImageResource::EvaluateAnimation() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t action =
+      fb_gfx_img_eval_anim_action(mAnimating ? 1 : 0, ShouldAnimate() ? 1 : 0);
+  if (action == 1) {
+    nsresult rv = StartAnimation();
+    mAnimating = NS_SUCCEEDED(rv);
+  } else if (action == 2) {
+    StopAnimation();
+  }
+#else
   if (!mAnimating && ShouldAnimate()) {
     nsresult rv = StartAnimation();
     mAnimating = NS_SUCCEEDED(rv);
   } else if (mAnimating && !ShouldAnimate()) {
     StopAnimation();
   }
+#endif
 }
 
 void ImageResource::SendOnUnlockedDraw(uint32_t aFlags) {

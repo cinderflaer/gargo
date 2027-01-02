@@ -11,6 +11,9 @@
 #include "Logging.h"
 #include "mozilla/HashFunctions.h"
 #include "mozilla/Span.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace gfx {
@@ -88,7 +91,12 @@ class SFNTData::Font {
       return nullptr;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_sfnt_table_in_bounds(mDataLength, foundDirEntry->offset,
+                                    foundDirEntry->length) == 0) {
+#else
     if (mDataLength < (foundDirEntry->offset + foundDirEntry->length)) {
+#endif
       gfxWarning() << "Font data too short to contain table.";
       return nullptr;
     }
@@ -116,8 +124,12 @@ UniquePtr<SFNTData> SFNTData::Create(const uint8_t* aFontData,
   const TTCHeader* ttcHeader = reinterpret_cast<const TTCHeader*>(aFontData);
   if (ttcHeader->ttcTag == TRUETYPE_TAG('t', 't', 'c', 'f')) {
     uint32_t numFonts = ttcHeader->numFonts;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_sfnt_ttc_fits(aDataLength, sizeof(TTCHeader), numFonts) == 0) {
+#else
     if (aDataLength <
         sizeof(TTCHeader) + (numFonts * sizeof(BigEndianUint32))) {
+#endif
       gfxWarning() << "Font data too short to contain full TTC Header.";
       return nullptr;
     }
@@ -179,8 +191,14 @@ bool SFNTData::AddFont(const uint8_t* aFontData, uint32_t aDataLength,
 
   const OffsetTable* offsetTable =
       reinterpret_cast<const OffsetTable*>(aFontData + aOffset);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sfnt_offset_table_fits(remainingLength, sizeof(OffsetTable),
+                                    offsetTable->numTables,
+                                    sizeof(TableDirEntry)) == 0) {
+#else
   if (remainingLength <
       sizeof(OffsetTable) + (offsetTable->numTables * sizeof(TableDirEntry))) {
+#endif
     gfxWarning() << "Font data too short to contain tables.";
     return false;
   }

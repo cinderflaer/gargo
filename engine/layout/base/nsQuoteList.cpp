@@ -15,6 +15,9 @@
 #include "nsIFrame.h"
 #include "nsIFrameInlines.h"
 #include "nsReadableUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -71,9 +74,14 @@ static nsString GetQuoteForFrame(nsIFrame* aFrame,
       quotes = &sDefaultQuotes;
     }
     // Select first or second pair based on quote nesting depth.
+#ifdef MOZ_FIREBLOOD_GECKO
+    size_t index = fb_gfx_quote_auto_index(
+        aDepth, aType == nsCounterNode::StyleContentType::OpenQuote ? 1 : 0);
+#else
     size_t index = (aDepth == 0 ? 0 : 2);
     // Choose open or close quote from the pair.
     index += (aType == nsCounterNode::StyleContentType::OpenQuote ? 0 : 1);
+#endif
     return nsString(&quotes->mChars[index], 1);
   }
 
@@ -83,9 +91,13 @@ static nsString GetQuoteForFrame(nsIFrame* aFrame,
   // Reuse the last pair when the depth is greater than the number of
   // pairs of quotes.  (Also make 'quotes: none' and close-quote from
   // a depth of 0 equivalent for the next test.)
+#ifdef MOZ_FIREBLOOD_GECKO
+  aDepth = fb_gfx_quote_clamp_depth(aDepth, quotes.Length());
+#else
   if (aDepth >= static_cast<int32_t>(quotes.Length())) {
     aDepth = static_cast<int32_t>(quotes.Length()) - 1;
   }
+#endif
 
   if (aDepth == -1) {
     // close-quote from a depth of 0 or 'quotes: none'
@@ -138,7 +150,13 @@ void nsQuoteList::RecalcAll() {
     int32_t oldDepth = node->mDepthBefore;
     Calc(node);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_quote_should_update_text(node->mDepthBefore, oldDepth,
+                                        node->mText ? 1 : 0,
+                                        node->IsRealQuote() ? 1 : 0) != 0) {
+#else
     if (node->mDepthBefore != oldDepth && node->mText && node->IsRealQuote()) {
+#endif
       node->mText->SetData(node->Text(), IgnoreErrors());
     }
   }

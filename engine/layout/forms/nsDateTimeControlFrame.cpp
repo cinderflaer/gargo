@@ -13,6 +13,9 @@
 #include "mozilla/ReflowInput.h"
 #include "nsLayoutUtils.h"
 #include "nsTextControlFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -86,7 +89,12 @@ void nsDateTimeControlFrame::Reflow(nsPresContext* aPresContext,
 
   nscoord borderBoxBSize;
   if (contentBoxBSize != NS_UNCONSTRAINEDSIZE) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    borderBoxBSize =
+        fb_gfx_dt_border_box_bsize(contentBoxBSize, borderPadding.BStartEnd(myWM));
+#else
     borderBoxBSize = contentBoxBSize + borderPadding.BStartEnd(myWM);
+#endif
   }  // else, we'll figure out borderBoxBSize after we resolve contentBoxBSize.
 
   nsIFrame* inputAreaFrame = mFrames.FirstChild();
@@ -139,12 +147,22 @@ void nsDateTimeControlFrame::Reflow(nsPresContext* aPresContext,
       // ComputedMinBSize are content heights.
       contentBoxBSize = aReflowInput.ApplyMinMaxBSize(contentBoxBSize);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      borderBoxBSize = fb_gfx_dt_border_box_bsize(
+          contentBoxBSize, borderPadding.BStartEnd(myWM));
+#else
       borderBoxBSize = contentBoxBSize + borderPadding.BStartEnd(myWM);
+#endif
     }
 
     // Center child in block axis
+#ifdef MOZ_FIREBLOOD_GECKO
+    childOffset.B(myWM) +=
+        fb_gfx_dt_center_offset(contentBoxBSize, childMarginBoxBSize);
+#else
     nscoord extraSpace = contentBoxBSize - childMarginBoxBSize;
     childOffset.B(myWM) += std::max(0, extraSpace / 2);
+#endif
 
     // Needed in FinishReflowChild, for logical-to-physical conversion:
     nsSize borderBoxSize =

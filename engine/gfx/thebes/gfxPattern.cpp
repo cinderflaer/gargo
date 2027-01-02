@@ -10,6 +10,9 @@
 #include "gfxTypes.h"
 #include "gfxUtils.h"
 #include "mozilla/gfx/2D.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::gfx;
 
@@ -49,9 +52,17 @@ gfxPattern::gfxPattern(SourceSurface* aSurface,
 }
 
 void gfxPattern::AddColorStop(gfxFloat offset, const DeviceColor& c) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_pat_is_gradient(
+          static_cast<int32_t>(mGfxPattern.GetPattern()->GetType()),
+          static_cast<int32_t>(PatternType::LINEAR_GRADIENT),
+          static_cast<int32_t>(PatternType::RADIAL_GRADIENT),
+          static_cast<int32_t>(PatternType::CONIC_GRADIENT)) == 0) {
+#else
   if (mGfxPattern.GetPattern()->GetType() != PatternType::LINEAR_GRADIENT &&
       mGfxPattern.GetPattern()->GetType() != PatternType::RADIAL_GRADIENT &&
       mGfxPattern.GetPattern()->GetType() != PatternType::CONIC_GRADIENT) {
+#endif
     return;
   }
 
@@ -113,8 +124,16 @@ Pattern* gfxPattern::GetPattern(const DrawTarget* aTarget,
   patternToUser.NudgeToIntegers();
 
   // Ensure stops are compatible with the DT.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_pat_stops_need_update(
+          !mStopsList.IsEmpty() ? 1 : 0, mStops ? 1 : 0,
+          (mStops && mStops->GetBackendType() == aTarget->GetBackendType())
+              ? 1
+              : 0) != 0) {
+#else
   if (!mStopsList.IsEmpty() &&
       (!mStops || mStops->GetBackendType() != aTarget->GetBackendType())) {
+#endif
     mStops = aTarget->CreateGradientStops(mStopsList.Elements(),
                                           mStopsList.Length(), mExtend);
   }
@@ -162,6 +181,14 @@ void gfxPattern::SetExtend(ExtendMode aExtend) {
 }
 
 bool gfxPattern::IsOpaque() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isSurf = mGfxPattern.GetPattern()->GetType() == PatternType::SURFACE;
+  const bool isBgrx =
+      isSurf &&
+      static_cast<SurfacePattern*>(mGfxPattern.GetPattern())
+              ->mSurface->GetFormat() == SurfaceFormat::B8G8R8X8;
+  return fb_gfx_pat_is_opaque_surface(isSurf ? 1 : 0, isBgrx ? 1 : 0) != 0;
+#else
   if (mGfxPattern.GetPattern()->GetType() != PatternType::SURFACE) {
     return false;
   }
@@ -171,6 +198,7 @@ bool gfxPattern::IsOpaque() {
     return true;
   }
   return false;
+#endif
 }
 
 void gfxPattern::SetSamplingFilter(mozilla::gfx::SamplingFilter filter) {

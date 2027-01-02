@@ -9,6 +9,9 @@
 #include "ReflowInput.h"
 #include "nsIFrame.h"
 #include "nsIFrameInlines.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -28,8 +31,15 @@ StyleAlignFlags CSSAlignUtils::UsedAlignmentForAbsPos(nsIFrame* aFrame,
     // absolutely-positioned boxes."
     // https://drafts.csswg.org/css-align/#align-abspos
     // https://drafts.csswg.org/css-align/#justify-abspos
+#ifdef MOZ_FIREBLOOD_GECKO
+    aFlags = static_cast<StyleAlignFlags>(fb_gfx_align_abspos_normal(
+        aFrame->HasReplacedSizing() ? 1 : 0,
+        static_cast<int32_t>(StyleAlignFlags::START),
+        static_cast<int32_t>(StyleAlignFlags::STRETCH)));
+#else
     aFlags = aFrame->HasReplacedSizing() ? StyleAlignFlags::START
                                          : StyleAlignFlags::STRETCH;
+#endif
   } else if (aFlags == StyleAlignFlags::FLOW_START) {
     aFlags = StyleAlignFlags::START;
   } else if (aFlags == StyleAlignFlags::FLOW_END) {
@@ -38,8 +48,15 @@ StyleAlignFlags CSSAlignUtils::UsedAlignmentForAbsPos(nsIFrame* aFrame,
              aFlags == StyleAlignFlags::RIGHT) {
     if (aLogicalAxis == LogicalAxis::Inline) {
       const bool isLeft = (aFlags == StyleAlignFlags::LEFT);
+#ifdef MOZ_FIREBLOOD_GECKO
+      aFlags = static_cast<StyleAlignFlags>(fb_gfx_align_lr_to_logical(
+          isLeft ? 1 : 0, aCBWM.IsBidiLTR() ? 1 : 0,
+          static_cast<int32_t>(StyleAlignFlags::START),
+          static_cast<int32_t>(StyleAlignFlags::END)));
+#else
       aFlags = (isLeft == aCBWM.IsBidiLTR()) ? StyleAlignFlags::START
                                              : StyleAlignFlags::END;
+#endif
     } else {
       aFlags = StyleAlignFlags::START;
     }
@@ -56,7 +73,11 @@ static nscoord SpaceToFill(WritingMode aWM, const LogicalSize& aSize,
                            nscoord aMargin, LogicalAxis aAxis,
                            nscoord aCBSize) {
   nscoord size = aSize.Size(aAxis, aWM);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_align_space_to_fill(aCBSize, size, aMargin);
+#else
   return aCBSize - (size + aMargin);
+#endif
 }
 
 nscoord CSSAlignUtils::AlignJustifySelf(
@@ -139,6 +160,15 @@ nscoord CSSAlignUtils::AlignJustifySelf(
         SpaceToFill(wm, aChildSize, marginStart + marginEnd, aAxis, aCBSize);
     // XXX we might want to include == 0 here as an optimization -
     // I need to see what the baseline/last baseline code looks like first.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (space < 0 || hasAutoMarginEnd || hasAutoMarginStart) {
+      alignment = static_cast<StyleAlignFlags>(fb_gfx_align_auto_margin(
+          space, hasAutoMarginStart ? 1 : 0, hasAutoMarginEnd ? 1 : 0,
+          isSameSide ? 1 : 0, static_cast<int32_t>(StyleAlignFlags::START),
+          static_cast<int32_t>(StyleAlignFlags::END),
+          static_cast<int32_t>(StyleAlignFlags::CENTER)));
+    }
+#else
     if (space < 0) {
       // "Overflowing elements ignore their auto margins and overflow
       // in the end directions"
@@ -150,6 +180,7 @@ nscoord CSSAlignUtils::AlignJustifySelf(
     } else if (hasAutoMarginStart) {
       alignment = isSameSide ? StyleAlignFlags::END : StyleAlignFlags::START;
     }
+#endif
   }
 
   // Determine the offset for the child frame (its border-box) which will

@@ -13,6 +13,9 @@
 #include "nsPresContext.h"
 #include "nsStyleConsts.h"
 #include "nsTableFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -46,7 +49,14 @@ nsTableColFrame::nsTableColFrame(ComputedStyle* aStyle,
 nsTableColFrame::~nsTableColFrame() = default;
 
 nsTableColType nsTableColFrame::GetColType() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<nsTableColType>(
+      fb_gfx_tcol_extract_type(static_cast<uint64_t>(GetStateBits()),
+                               static_cast<uint64_t>(COL_TYPE_BITS),
+                               COL_TYPE_OFFSET));
+#else
   return (nsTableColType)((GetStateBits() & COL_TYPE_BITS) >> COL_TYPE_OFFSET);
+#endif
 }
 
 void nsTableColFrame::SetColType(nsTableColType aType) {
@@ -69,8 +79,15 @@ void nsTableColFrame::DidSetComputedStyle(ComputedStyle* aOldComputedStyle) {
   }
 
   nsTableFrame* tableFrame = GetTableFrame();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isBC = tableFrame->IsBorderCollapse();
+  const bool needed = isBC && tableFrame->BCRecalcNeeded(aOldComputedStyle, Style());
+  if (fb_gfx_tcol_bc_recalc_needed(aOldComputedStyle ? 1 : 0, isBC ? 1 : 0,
+                                   needed ? 1 : 0) != 0) {
+#else
   if (tableFrame->IsBorderCollapse() &&
       tableFrame->BCRecalcNeeded(aOldComputedStyle, Style())) {
+#endif
     TableArea damageArea(GetColIndex(), 0, 1, tableFrame->GetRowCount());
     tableFrame->AddBCDamageArea(damageArea);
   }

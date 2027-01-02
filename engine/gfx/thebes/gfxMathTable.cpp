@@ -7,6 +7,9 @@
 #include "harfbuzz/hb-ot.h"
 #include "harfbuzz/hb.h"
 #include "mozilla/StaticPrefs_mathml.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #define FloatToFixed(f) (65536 * (f))
 #define FixedToFloat(f) ((f) * (1.0 / 65536.0))
@@ -36,9 +39,18 @@ gfxMathTable::~gfxMathTable() {
 gfxFloat gfxMathTable::Constant(MathConstant aConstant) const {
   int32_t value = hb_ot_math_get_constant(
       mHBFont, static_cast<hb_ot_math_constant_t>(aConstant));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_math_is_percent_const(static_cast<int32_t>(aConstant),
+                                   static_cast<int32_t>(ScriptPercentScaleDown),
+                                   static_cast<int32_t>(
+                                       ScriptScriptPercentScaleDown),
+                                   static_cast<int32_t>(
+                                       RadicalDegreeBottomRaisePercent)) != 0) {
+#else
   if (aConstant == ScriptPercentScaleDown ||
       aConstant == ScriptScriptPercentScaleDown ||
       aConstant == RadicalDegreeBottomRaisePercent) {
+#endif
     return value / 100.0;
   }
   return FixedToFloat(value);
@@ -58,9 +70,17 @@ uint32_t gfxMathTable::VariantsSize(uint32_t aGlyphID, bool aVertical,
 
   // If the size index exceeds the cache size, we just read the value with
   // hb_ot_math_get_glyph_variants.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t dirCode =
+      fb_gfx_math_variant_dir(aVertical ? 1 : 0, aRTL ? 1 : 0);
+  hb_direction_t direction =
+      dirCode == 2 ? HB_DIRECTION_BTT
+                   : (dirCode == 1 ? HB_DIRECTION_RTL : HB_DIRECTION_LTR);
+#else
   hb_direction_t direction = aVertical
                                  ? HB_DIRECTION_BTT
                                  : (aRTL ? HB_DIRECTION_RTL : HB_DIRECTION_LTR);
+#endif
   hb_ot_math_glyph_variant_t variant;
   unsigned int count = 1;
   hb_ot_math_get_glyph_variants(mHBFont, aGlyphID, direction, aSize, &count,
@@ -94,9 +114,17 @@ void gfxMathTable::UpdateMathVariantCache(uint32_t aGlyphID, bool aVertical,
   ClearCache();
 
   // Cache the first size variants.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t dirCode =
+      fb_gfx_math_variant_dir(aVertical ? 1 : 0, aRTL ? 1 : 0);
+  hb_direction_t direction =
+      dirCode == 2 ? HB_DIRECTION_BTT
+                   : (dirCode == 1 ? HB_DIRECTION_RTL : HB_DIRECTION_LTR);
+#else
   hb_direction_t direction = aVertical
                                  ? HB_DIRECTION_BTT
                                  : (aRTL ? HB_DIRECTION_RTL : HB_DIRECTION_LTR);
+#endif
   hb_ot_math_glyph_variant_t variant[kMaxCachedSizeCount];
   unsigned int count = kMaxCachedSizeCount;
   hb_ot_math_get_glyph_variants(mHBFont, aGlyphID, direction, 0, &count,
@@ -120,10 +148,18 @@ void gfxMathTable::UpdateMathVariantCache(uint32_t aGlyphID, bool aVertical,
   hb_ot_math_glyph_part_t parts[5];
   count = std::size(parts);
   unsigned int offset = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const unsigned int retCount = hb_ot_math_get_glyph_assembly(
+      mHBFont, aGlyphID, direction, offset, &count, parts, nullptr);
+  if (fb_gfx_math_part_count_ok(retCount, std::size(parts), count) == 0) {
+    return;
+  }
+#else
   if (hb_ot_math_get_glyph_assembly(mHBFont, aGlyphID, direction, offset,
                                     &count, parts, nullptr) > std::size(parts))
     return;                // Not supported: Too many pieces.
   if (count <= 0) return;  // Not supported: No pieces.
+#endif
 
   // Count the number of non extender pieces
   uint16_t nonExtenderCount = 0;
@@ -168,6 +204,13 @@ void gfxMathTable::UpdateMathVariantCache(uint32_t aGlyphID, bool aVertical,
         return;
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      const uint8_t nextState = fb_gfx_math_next_state_ext(state);
+      if (nextState == 255u) {
+        return;
+      }
+      state = nextState;
+#else
       if (state == 0) {  // or state == 1
         // ignore left/bottom piece and multiple successive extenders
         state = 1;
@@ -178,6 +221,7 @@ void gfxMathTable::UpdateMathVariantCache(uint32_t aGlyphID, bool aVertical,
         // Not supported: unexpected extender
         return;
       }
+#endif
 
       continue;
     }

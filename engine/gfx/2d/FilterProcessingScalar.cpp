@@ -6,6 +6,9 @@
 
 #include "FilterProcessingSIMD-inl.h"
 #include "Logging.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace gfx {
@@ -52,9 +55,17 @@ static void ApplyMorphologyHorizontal_Scalar(
       for (int32_t ix = startX + 1; ix <= endX; ix++, sourceIndex += 4) {
         for (int32_t i = 0; i < std::ssize(u); i++) {
           if (Operator == MORPHOLOGY_OPERATOR_ERODE) {
+#ifdef MOZ_FIREBLOOD_GECKO
+            u[i] = fb_gfx_fps_erode(u[i], aSourceData[sourceIndex + i]);
+#else
             u[i] = umin(u[i], aSourceData[sourceIndex + i]);
+#endif
           } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+            u[i] = fb_gfx_fps_dilate(u[i], aSourceData[sourceIndex + i]);
+#else
             u[i] = umax(u[i], aSourceData[sourceIndex + i]);
+#endif
           }
         }
       }
@@ -103,9 +114,17 @@ static void ApplyMorphologyVertical_Scalar(
            iy++, sourceIndex += aSourceStride) {
         for (int32_t i = 0; i < std::ssize(u); i++) {
           if (Operator == MORPHOLOGY_OPERATOR_ERODE) {
+#ifdef MOZ_FIREBLOOD_GECKO
+            u[i] = fb_gfx_fps_erode(u[i], aSourceData[sourceIndex + i]);
+#else
             u[i] = umin(u[i], aSourceData[sourceIndex + i]);
+#endif
           } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+            u[i] = fb_gfx_fps_dilate(u[i], aSourceData[sourceIndex + i]);
+#else
             u[i] = umax(u[i], aSourceData[sourceIndex + i]);
+#endif
           }
         }
       }
@@ -152,6 +171,20 @@ void FilterProcessing::DoOpacityCalculation_Scalar(
     for (int32_t x = 0; x < aSize.width; x++) {
       int32_t inputIndex = y * aSourceStride + 4 * x;
       int32_t targetIndex = y * aTargetStride + 4 * x;
+#ifdef MOZ_FIREBLOOD_GECKO
+      aTargetData[targetIndex + B8G8R8A8_COMPONENT_BYTEOFFSET_R] =
+          fb_gfx_fps_opacity_mul(
+              aSourceData[inputIndex + B8G8R8A8_COMPONENT_BYTEOFFSET_R], alpha);
+      aTargetData[targetIndex + B8G8R8A8_COMPONENT_BYTEOFFSET_G] =
+          fb_gfx_fps_opacity_mul(
+              aSourceData[inputIndex + B8G8R8A8_COMPONENT_BYTEOFFSET_G], alpha);
+      aTargetData[targetIndex + B8G8R8A8_COMPONENT_BYTEOFFSET_B] =
+          fb_gfx_fps_opacity_mul(
+              aSourceData[inputIndex + B8G8R8A8_COMPONENT_BYTEOFFSET_B], alpha);
+      aTargetData[targetIndex + B8G8R8A8_COMPONENT_BYTEOFFSET_A] =
+          fb_gfx_fps_opacity_mul(
+              aSourceData[inputIndex + B8G8R8A8_COMPONENT_BYTEOFFSET_A], alpha);
+#else
       aTargetData[targetIndex + B8G8R8A8_COMPONENT_BYTEOFFSET_R] =
           (aSourceData[inputIndex + B8G8R8A8_COMPONENT_BYTEOFFSET_R] * alpha) >>
           8;
@@ -164,6 +197,7 @@ void FilterProcessing::DoOpacityCalculation_Scalar(
       aTargetData[targetIndex + B8G8R8A8_COMPONENT_BYTEOFFSET_A] =
           (aSourceData[inputIndex + B8G8R8A8_COMPONENT_BYTEOFFSET_A] * alpha) >>
           8;
+#endif
     }
   }
 }

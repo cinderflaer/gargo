@@ -10,6 +10,9 @@
 #include "nsStreamUtils.h"
 #include "nsString.h"
 #include "prprf.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 extern "C" {
 #include "jpeglib.h"
@@ -115,10 +118,15 @@ nsJPEGEncoder::InitFromData(const uint8_t* aData, uint32_t /*aLength*/,
 
   // Stride is the padded width of each row, so it better be longer (I'm afraid
   // people will not understand what stride means, so check it well)
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t bpp = (aInputFormat == INPUT_FORMAT_RGB) ? 3u : 4u;
+  if (fb_gfx_webp_valid_stride(bpp, aWidth, aStride) == 0) {
+#else
   if ((aInputFormat == INPUT_FORMAT_RGB && aStride < aWidth * 3) ||
       ((aInputFormat == INPUT_FORMAT_RGBA ||
         aInputFormat == INPUT_FORMAT_HOSTARGB) &&
        aStride < aWidth * 4)) {
+#endif
     NS_WARNING("Invalid stride for InitFromData");
     return NS_ERROR_INVALID_ARG;
   }
@@ -139,7 +147,12 @@ nsJPEGEncoder::InitFromData(const uint8_t* aData, uint32_t /*aLength*/,
       nsCString value = NS_ConvertUTF16toUTF8(
           Substring(aOutputOptions, qualityPrefix.Length()));
       int newquality = -1;
-      if (PR_sscanf(value.get(), "%d", &newquality) == 1) {
+      const int parsed = PR_sscanf(value.get(), "%d", &newquality);
+#ifdef MOZ_FIREBLOOD_GECKO
+      quality = fb_gfx_webp_clamp_quality(parsed == 1 ? 1 : 0, newquality,
+                                          quality);
+#else
+      if (parsed == 1) {
         if (newquality >= 0 && newquality <= 100) {
           quality = newquality;
         } else {
@@ -152,14 +165,20 @@ nsJPEGEncoder::InitFromData(const uint8_t* aData, uint32_t /*aLength*/,
             "Quality value invalid, should be integer 0-100,"
             " using default");
       }
+#endif
     } else {
       return NS_ERROR_INVALID_ARG;
     }
   }
 
   UniquePtr<uint8_t[]> rowptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_jpeg_needs_row_buf(aInputFormat, INPUT_FORMAT_RGBA,
+                                INPUT_FORMAT_HOSTARGB) != 0) {
+#else
   if (aInputFormat == INPUT_FORMAT_RGBA ||
       aInputFormat == INPUT_FORMAT_HOSTARGB) {
+#endif
     rowptr = MakeUniqueFallible<uint8_t[]>(aWidth * 3);
     if (NS_WARN_IF(!rowptr)) {
       return NS_ERROR_OUT_OF_MEMORY;
@@ -189,7 +208,11 @@ nsJPEGEncoder::InitFromData(const uint8_t* aData, uint32_t /*aLength*/,
 
   jpeg_set_defaults(&cinfo);
   jpeg_set_quality(&cinfo, quality, 1);  // quality here is 0-100
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_jpeg_high_quality(quality) != 0) {
+#else
   if (quality >= 90) {
+#endif
     int i;
     for (i = 0; i < MAX_COMPONENTS; i++) {
       cinfo.comp_info[i].h_samp_factor = 1;

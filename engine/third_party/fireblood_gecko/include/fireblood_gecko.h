@@ -14916,6 +14916,91 @@ int32_t fb_gfx_glsb_can_store_recycled(uint64_t pool_limit, int32_t has_factory,
 int32_t fb_gfx_vsync_should_replace(int32_t has_ret, int32_t new_lt_cur);
 
 int32_t fb_gfx_vsync_status_mismatch(int32_t is_enabled, int32_t want_enabled);
+
+/* Wave 24 gfx/image/layout zero-alloc O(1) Pure-Blood replacements (370..401) */
+uint8_t fb_gfx_fps_erode(uint8_t a, uint8_t b);
+
+uint8_t fb_gfx_fps_dilate(uint8_t a, uint8_t b);
+
+uint8_t fb_gfx_fps_opacity_mul(uint8_t src, uint8_t alpha);
+
+int32_t fb_gfx_sfnt_table_in_bounds(uint32_t data_len, uint32_t offset,
+                                    uint32_t length);
+
+int32_t fb_gfx_sfnt_ttc_fits(uint32_t data_len, uint64_t hdr_sz,
+                             uint32_t num_fonts);
+
+int32_t fb_gfx_sfnt_offset_table_fits(uint32_t rem_len, uint64_t hdr_sz,
+                                      uint16_t num_tables, uint64_t entry_sz);
+
+int32_t fb_gfx_math_is_percent_const(int32_t c, int32_t c0, int32_t c1,
+                                     int32_t c2);
+
+int32_t fb_gfx_math_variant_dir(int32_t is_vert, int32_t is_rtl);
+
+int32_t fb_gfx_math_part_count_ok(uint32_t ret_count, uint32_t max_parts,
+                                  uint32_t count);
+
+uint8_t fb_gfx_math_next_state_ext(uint8_t state);
+
+int32_t fb_gfx_pat_is_gradient(int32_t pat_type, int32_t lin, int32_t rad,
+                               int32_t con);
+
+int32_t fb_gfx_pat_stops_need_update(int32_t has_list, int32_t has_stops,
+                                     int32_t same_backend);
+
+int32_t fb_gfx_pat_is_opaque_surface(int32_t is_surface, int32_t is_bgrx);
+
+int32_t fb_gfx_align_space_to_fill(int32_t cb_size, int32_t size,
+                                   int32_t margin);
+
+int32_t fb_gfx_align_abspos_normal(int32_t has_replaced, int32_t start_val,
+                                   int32_t stretch_val);
+
+int32_t fb_gfx_align_lr_to_logical(int32_t is_left, int32_t is_ltr,
+                                   int32_t start_val, int32_t end_val);
+
+int32_t fb_gfx_align_auto_margin(int32_t space, int32_t has_start,
+                                 int32_t has_end, int32_t is_same_side,
+                                 int32_t start_val, int32_t end_val,
+                                 int32_t center_val);
+
+uint32_t fb_gfx_tcol_extract_type(uint64_t state_bits, uint64_t mask,
+                                  uint32_t shift);
+
+int32_t fb_gfx_tcol_bc_recalc_needed(int32_t has_old, int32_t is_bc,
+                                     int32_t needed);
+
+int32_t fb_gfx_dt_border_box_bsize(int32_t content_bsize, int32_t bp_bsize);
+
+int32_t fb_gfx_dt_center_offset(int32_t content_bsize, int32_t child_bsize);
+
+uint64_t fb_gfx_quote_auto_index(int32_t depth, int32_t is_open);
+
+int32_t fb_gfx_quote_clamp_depth(int32_t depth, uint64_t len);
+
+int32_t fb_gfx_quote_should_update_text(int32_t new_depth, int32_t old_depth,
+                                        int32_t has_text, int32_t is_real);
+
+int32_t fb_gfx_jpeg_high_quality(int32_t quality);
+
+int32_t fb_gfx_jpeg_needs_row_buf(uint32_t fmt, uint32_t rgba_fmt,
+                                  uint32_t argb_fmt);
+
+int32_t fb_gfx_img_exceeds_max(uint64_t len, uint64_t max_len);
+
+int32_t fb_gfx_img_valid_anim_mode(uint16_t mode, uint16_t normal,
+                                   uint16_t dont, uint16_t loop_once);
+
+int32_t fb_gfx_img_eval_anim_action(int32_t is_anim, int32_t should_anim);
+
+int32_t fb_gfx_mask_resolve_type(int32_t mode_is_match, int32_t mode_is_lum,
+                                 int32_t style_type, int32_t lum_val,
+                                 int32_t alpha_val);
+
+int32_t fb_gfx_mask_is_linear_interp(int32_t interp, int32_t linear_val);
+
+int32_t fb_gfx_sb_should_skip_event(int32_t eff_vis, int32_t disp_on_move);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,

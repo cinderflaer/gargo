@@ -19,6 +19,9 @@
 #include "nsQueryFrame.h"
 #include "nsRefreshDriver.h"
 #include "nsScrollbarFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::layout {
 
@@ -91,7 +94,13 @@ void ScrollbarActivity::ActivityStopped() {
 
 NS_IMETHODIMP
 ScrollbarActivity::HandleEvent(dom::Event* aEvent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool dispOnMove = !mScrollbarEffectivelyVisible && DisplayOnMouseMove();
+  if (fb_gfx_sb_should_skip_event(mScrollbarEffectivelyVisible ? 1 : 0,
+                                  dispOnMove ? 1 : 0) != 0) {
+#else
   if (!mScrollbarEffectivelyVisible && !DisplayOnMouseMove()) {
+#endif
     return NS_OK;
   }
 

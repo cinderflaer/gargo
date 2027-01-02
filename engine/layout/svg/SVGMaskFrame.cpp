@@ -16,6 +16,9 @@
 #include "mozilla/dom/SVGMaskElement.h"
 #include "mozilla/dom/SVGUnitTypesBinding.h"
 #include "mozilla/gfx/2D.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 using namespace mozilla::dom::SVGUnitTypes_Binding;
@@ -54,6 +57,14 @@ already_AddRefed<SourceSurface> SVGMaskFrame::GetMaskForMaskedFrame(
   maskSurfaceRect.RoundOut();
 
   StyleMaskType maskType;
+#ifdef MOZ_FIREBLOOD_GECKO
+  maskType = static_cast<StyleMaskType>(fb_gfx_mask_resolve_type(
+      aParams.maskMode == StyleMaskMode::MatchSource ? 1 : 0,
+      aParams.maskMode == StyleMaskMode::Luminance ? 1 : 0,
+      static_cast<int32_t>(StyleSVGReset()->mMaskType),
+      static_cast<int32_t>(StyleMaskType::Luminance),
+      static_cast<int32_t>(StyleMaskType::Alpha)));
+#else
   if (aParams.maskMode == StyleMaskMode::MatchSource) {
     maskType = StyleSVGReset()->mMaskType;
   } else {
@@ -61,6 +72,7 @@ already_AddRefed<SourceSurface> SVGMaskFrame::GetMaskForMaskedFrame(
                    ? StyleMaskType::Luminance
                    : StyleMaskType::Alpha;
   }
+#endif
 
   RefPtr<DrawTarget> maskDT;
   if (maskType == StyleMaskType::Luminance) {
@@ -96,10 +108,19 @@ already_AddRefed<SourceSurface> SVGMaskFrame::GetMaskForMaskedFrame(
 
   RefPtr<SourceSurface> surface;
   if (maskType == StyleMaskType::Luminance) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    auto luminanceType =
+        fb_gfx_mask_is_linear_interp(
+            static_cast<int32_t>(StyleSVG()->mColorInterpolation),
+            static_cast<int32_t>(StyleColorInterpolation::Linearrgb)) != 0
+            ? LuminanceType::LINEARRGB
+            : LuminanceType::LUMINANCE;
+#else
     auto luminanceType = LuminanceType::LUMINANCE;
     if (StyleSVG()->mColorInterpolation == StyleColorInterpolation::Linearrgb) {
       luminanceType = LuminanceType::LINEARRGB;
     }
+#endif
 
     RefPtr<SourceSurface> maskSnapshot =
         maskDT->IntoLuminanceSource(luminanceType, aParams.opacity);
