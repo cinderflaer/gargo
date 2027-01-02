@@ -13,6 +13,9 @@
 #include "nsIIOService.h"
 #include "nsNetCID.h"
 #include "nsNetUtil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -180,6 +183,16 @@ bool EmailInputType::IsValidEmailAddressList(const nsAString& aValue) {
 
 /* static */
 bool EmailInputType::IsValidEmailAddress(const nsAString& aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_html_is_valid_email_u16(
+        reinterpret_cast<const uint16_t*>(aValue.BeginReading()),
+        static_cast<uint64_t>(aValue.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   nsAutoString trimmed(aValue);
   trimmed.Trim(" \n\r\t\f");
 

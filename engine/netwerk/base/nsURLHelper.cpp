@@ -640,6 +640,14 @@ static inline void ToLower(char& c) {
 }
 
 void net_ToLowerCase(char* str, uint32_t length) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (length == 0 ||
+      (str && fb_url_to_lower_inplace(reinterpret_cast<uint8_t*>(str),
+                                      static_cast<uint64_t>(length)) ==
+                  FB_OK)) {
+    return;
+  }
+#endif
   for (char* end = str + length; str < end; ++str) ToLower(*str);
 }
 
@@ -648,6 +656,18 @@ void net_ToLowerCase(char* str) {
 }
 
 char* net_FindCharInSet(const char* iter, const char* stop, const char* set) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (iter && stop && set && stop >= iter) {
+    uint64_t fbOff = 0;
+    if (fb_url_find_char_in_set(
+            reinterpret_cast<const uint8_t*>(iter),
+            static_cast<uint64_t>(stop - iter),
+            reinterpret_cast<const uint8_t*>(set),
+            static_cast<uint64_t>(strlen(set)), &fbOff) == FB_OK) {
+      return const_cast<char*>(iter + fbOff);
+    }
+  }
+#endif
   for (; iter != stop && *iter; ++iter) {
     for (const char* s = set; *s; ++s) {
       if (*iter == *s) return (char*)iter;
@@ -658,6 +678,18 @@ char* net_FindCharInSet(const char* iter, const char* stop, const char* set) {
 
 char* net_FindCharNotInSet(const char* iter, const char* stop,
                            const char* set) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (iter && stop && set && stop >= iter) {
+    uint64_t fbOff = 0;
+    if (fb_url_find_char_not_in_set(
+            reinterpret_cast<const uint8_t*>(iter),
+            static_cast<uint64_t>(stop - iter),
+            reinterpret_cast<const uint8_t*>(set),
+            static_cast<uint64_t>(strlen(set)), &fbOff) == FB_OK) {
+      return const_cast<char*>(iter + fbOff);
+    }
+  }
+#endif
 repeat:
   for (const char* s = set; *s; ++s) {
     if (*iter == *s) {
@@ -670,6 +702,22 @@ repeat:
 
 char* net_RFindCharNotInSet(const char* stop, const char* iter,
                             const char* set) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (iter && stop && set && iter >= stop) {
+    uint64_t fbOff = 0;
+    const int32_t fbRc = fb_url_rfind_char_not_in_set(
+        reinterpret_cast<const uint8_t*>(stop),
+        static_cast<uint64_t>(iter - stop),
+        reinterpret_cast<const uint8_t*>(set),
+        static_cast<uint64_t>(strlen(set)), &fbOff);
+    if (fbRc == 1) {
+      return const_cast<char*>(stop + fbOff);
+    }
+    if (fbRc == 0) {
+      return const_cast<char*>(stop - 1);
+    }
+  }
+#endif
   --iter;
   --stop;
 

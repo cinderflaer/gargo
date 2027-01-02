@@ -32,6 +32,9 @@
 #include "nsReadableUtils.h"
 #include "nsStyledElement.h"
 #include "nsUnicharUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -1604,6 +1607,30 @@ bool nsAttrValue::ParseEnumValue(const nsAString& aValue, EnumTableSpan aTable,
 bool nsAttrValue::DoParseHTMLDimension(const nsAString& aInput,
                                        bool aEnsureNonzero) {
   ResetIfSet();
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    FbHtmlDimension fb{};
+    const int32_t fbRc = fb_html_parse_dimension_u16(
+        reinterpret_cast<const uint16_t*>(aInput.BeginReading()),
+        static_cast<uint64_t>(aInput.Length()), aEnsureNonzero ? 1 : 0, &fb);
+    if (fbRc == FB_ERR_NOT_FOUND) {
+      return false;
+    }
+    if (fbRc == FB_OK) {
+      if (fb.kind == 0) {
+        SetIntValueAndType(fb.ival, eInteger, fb.canonical ? nullptr : &aInput);
+      } else if (fb.kind == 1) {
+        SetDoubleValueAndType(fb.dval, eDoubleValue, &aInput);
+      } else if (fb.kind == 2) {
+        SetIntValueAndType(fb.ival, ePercent, fb.canonical ? nullptr : &aInput);
+      } else {
+        SetDoubleValueAndType(fb.dval, ePercent, &aInput);
+      }
+      return true;
+    }
+  }
+#endif
 
   // We don't use nsContentUtils::ParseHTMLInteger here because we
   // need a bunch of behavioral differences from it.  We _could_ try to

@@ -10138,6 +10138,51 @@ int32_t fb_html_parse_datetime_local_u16(
     uint64_t len_u16,
     FbDateTimeLocal *out_ptr);
 
+/* ---------- Wave 26: HTML Dimension, ASCII Email, URL Char-Set & Lowercase Helpers ---------- */
+
+typedef struct FbHtmlDimension {
+    double dval;
+    int32_t ival;
+    uint8_t kind;
+    uint8_t canonical;
+    uint16_t pad;
+} FbHtmlDimension;
+
+int32_t fb_html_parse_dimension_u16(
+    const uint16_t *src_ptr,
+    uint64_t len_u16,
+    int32_t ensure_nonzero,
+    FbHtmlDimension *out_ptr);
+
+int32_t fb_html_is_valid_email_u16(
+    const uint16_t *src_ptr,
+    uint64_t len_u16);
+
+int32_t fb_url_find_char_in_set(
+    const uint8_t *buf_ptr,
+    uint64_t buf_len,
+    const uint8_t *set_ptr,
+    uint64_t set_len,
+    uint64_t *out_off);
+
+int32_t fb_url_find_char_not_in_set(
+    const uint8_t *buf_ptr,
+    uint64_t buf_len,
+    const uint8_t *set_ptr,
+    uint64_t set_len,
+    uint64_t *out_off);
+
+int32_t fb_url_rfind_char_not_in_set(
+    const uint8_t *buf_ptr,
+    uint64_t buf_len,
+    const uint8_t *set_ptr,
+    uint64_t set_len,
+    uint64_t *out_off);
+
+int32_t fb_url_to_lower_inplace(
+    uint8_t *buf_ptr,
+    uint64_t buf_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
@@ -10179,6 +10224,7 @@ static_assert(sizeof(FbDigestChallenge) == 40 && alignof(FbDigestChallenge) == 4
 static_assert(sizeof(FbCoalesceResult) == 16 && alignof(FbCoalesceResult) == 4, "FbCoalesceResult ABI mismatch");
 static_assert(sizeof(FbHtmlIntResult) == 8 && alignof(FbHtmlIntResult) == 4, "FbHtmlIntResult ABI mismatch");
 static_assert(sizeof(FbDateTimeLocal) == 16 && alignof(FbDateTimeLocal) == 4, "FbDateTimeLocal ABI mismatch");
+static_assert(sizeof(FbHtmlDimension) == 16 && alignof(FbHtmlDimension) == 8, "FbHtmlDimension ABI mismatch");
 static_assert(sizeof(FbAtlasSize) == 8 && alignof(FbAtlasSize) == 4, "FbAtlasSize ABI mismatch");
 static_assert(sizeof(FbAtlasRect) == 16 && alignof(FbAtlasRect) == 4, "FbAtlasRect ABI mismatch");
 #elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
@@ -10222,6 +10268,7 @@ _Static_assert(sizeof(FbDigestChallenge) == 40 && _Alignof(FbDigestChallenge) ==
 _Static_assert(sizeof(FbCoalesceResult) == 16 && _Alignof(FbCoalesceResult) == 4, "FbCoalesceResult ABI mismatch");
 _Static_assert(sizeof(FbHtmlIntResult) == 8 && _Alignof(FbHtmlIntResult) == 4, "FbHtmlIntResult ABI mismatch");
 _Static_assert(sizeof(FbDateTimeLocal) == 16 && _Alignof(FbDateTimeLocal) == 4, "FbDateTimeLocal ABI mismatch");
+_Static_assert(sizeof(FbHtmlDimension) == 16 && _Alignof(FbHtmlDimension) == 8, "FbHtmlDimension ABI mismatch");
 _Static_assert(sizeof(FbAtlasSize) == 8 && _Alignof(FbAtlasSize) == 4, "FbAtlasSize ABI mismatch");
 _Static_assert(sizeof(FbAtlasRect) == 16 && _Alignof(FbAtlasRect) == 4, "FbAtlasRect ABI mismatch");
 #endif
