@@ -59,6 +59,7 @@
 
 #include "mozHunspell.h"
 #ifdef MOZ_FIREBLOOD_GECKO
+#  include <cstring>
 #  include "fireblood_gecko.h"
 #endif
 #include "nsReadableUtils.h"
@@ -549,9 +550,16 @@ mozHunspell::Suggest(const nsAString& aWord, nsTArray<nsString>& aSuggestions) {
 NS_IMETHODIMP
 mozHunspell::Observe(nsISupports* /*aSubj*/, const char* aTopic,
                      const char16_t* /*aData*/) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ASSERTION(aTopic && fb_mod_spell_is_profile_topic(
+                             reinterpret_cast<const uint8_t*>(aTopic),
+                             static_cast<uint64_t>(strlen(aTopic))) != 0,
+               "Unexpected observer topic");
+#else
   NS_ASSERTION(!strcmp(aTopic, "profile-do-change") ||
                    !strcmp(aTopic, "profile-after-change"),
                "Unexpected observer topic");
+#endif
 
   LoadDictionaryList(false);
 

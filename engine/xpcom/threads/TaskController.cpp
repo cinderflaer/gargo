@@ -921,8 +921,20 @@ void TaskController::UpdateMemoryCleanupPrefs() {
 }
 
 static void PrefChangeCallback(const char* aPrefName, void* aNull) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(
+      aPrefName &&
+      fb_mod_cstr_eq_any2(
+          reinterpret_cast<const uint8_t*>(aPrefName),
+          static_cast<uint64_t>(strlen(aPrefName)),
+          reinterpret_cast<const uint8_t*>(kEnableLazyPurgePref),
+          static_cast<uint64_t>(strlen(kEnableLazyPurgePref)),
+          reinterpret_cast<const uint8_t*>(kMinPurgeReuseGracePref),
+          static_cast<uint64_t>(strlen(kMinPurgeReuseGracePref))) != 0);
+#else
   MOZ_ASSERT((0 == strcmp(aPrefName, kEnableLazyPurgePref)) ||
              (0 == strcmp(aPrefName, kMinPurgeReuseGracePref)));
+#endif
 
   TaskController::Get()->UpdateMemoryCleanupPrefs();
 }

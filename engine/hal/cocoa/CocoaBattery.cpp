@@ -8,6 +8,10 @@
 #import <IOKit/ps/IOPSKeys.h>
 
 #include <mozilla/Hal.h>
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include <cstring>
+#  include "fireblood_gecko.h"
+#endif
 #include <mozilla/dom/battery/Constants.h>
 #include <mozilla/Services.h>
 
@@ -118,7 +122,13 @@ NS_IMPL_ISUPPORTS(SingletonDestroyer, nsIObserver)
 
 NS_IMETHODIMP
 SingletonDestroyer::Observe(nsISupports*, const char* aTopic, const char16_t*) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(aTopic && fb_mod_hal_is_xpcom_shutdown(
+                           reinterpret_cast<const uint8_t*>(aTopic),
+                           static_cast<uint64_t>(strlen(aTopic))) != 0);
+#else
   MOZ_ASSERT(!strcmp(aTopic, "xpcom-shutdown"));
+#endif
   MacPowerInformationService::Shutdown();
   return NS_OK;
 }

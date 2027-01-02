@@ -4,6 +4,7 @@
 
 #include "Hal.h"
 #ifdef MOZ_FIREBLOOD_GECKO
+#  include <cstring>
 #  include "fireblood_gecko.h"
 #endif
 #include "base/process_util.h"
@@ -74,7 +75,13 @@ NS_IMPL_ISUPPORTS(ClearHashtableOnShutdown, nsIObserver)
 NS_IMETHODIMP
 ClearHashtableOnShutdown::Observe(nsISupports* aSubject, const char* aTopic,
                                   const char16_t* data) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(aTopic && fb_mod_hal_is_xpcom_shutdown(
+                           reinterpret_cast<const uint8_t*>(aTopic),
+                           static_cast<uint64_t>(strlen(aTopic))) != 0);
+#else
   MOZ_ASSERT(!strcmp(aTopic, "xpcom-shutdown"));
+#endif
 
   sIsShuttingDown = true;
   sLockTable = nullptr;
@@ -95,11 +102,21 @@ NS_IMPL_ISUPPORTS(CleanupOnContentShutdown, nsIObserver)
 NS_IMETHODIMP
 CleanupOnContentShutdown::Observe(nsISupports* aSubject, const char* aTopic,
                                   const char16_t* data) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(aTopic && fb_mod_hal_is_content_shutdown(
+                           reinterpret_cast<const uint8_t*>(aTopic),
+                           static_cast<uint64_t>(strlen(aTopic))) != 0);
+
+  if (fb_mod_hal_should_skip_shutdown(sIsShuttingDown ? 1 : 0) != 0) {
+    return NS_OK;
+  }
+#else
   MOZ_ASSERT(!strcmp(aTopic, "ipc:content-shutdown"));
 
   if (sIsShuttingDown) {
     return NS_OK;
   }
+#endif
 
   nsCOMPtr<nsIPropertyBag2> props = do_QueryInterface(aSubject);
   if (!props) {

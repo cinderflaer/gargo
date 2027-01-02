@@ -4,6 +4,7 @@
 
 #include "ProfileBuffer.h"
 #ifdef MOZ_FIREBLOOD_GECKO
+#  include <cstring>
 #  include "fireblood_gecko.h"
 #endif
 
@@ -244,7 +245,15 @@ void ProfileBufferCollector::CollectProfilingStackFrame(
       }
 
     } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+      MOZ_ASSERT(label &&
+                 fb_mod_prof_is_run_script_label(
+                     reinterpret_cast<const uint8_t*>(label),
+                     static_cast<uint64_t>(::strlen(label))) != 0 &&
+                 !dynamicString);
+#else
       MOZ_ASSERT(strcmp(label, "js::RunScript") == 0 && !dynamicString);
+#endif
     }
   } else {
     MOZ_ASSERT(aFrame.isLabelFrame());

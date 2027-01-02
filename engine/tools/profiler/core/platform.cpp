@@ -5889,10 +5889,22 @@ static uint32_t ParseFeature(const char* aFeature, bool aIsStartup) {
            AvailableFeatures();
   }
 
-#define PARSE_FEATURE_BIT(n_, str_, Name_, desc_) \
-  if (strcmp(aFeature, str_) == 0) {              \
-    return ProfilerFeature::Name_;                \
-  }
+#ifdef MOZ_FIREBLOOD_GECKO
+#  define PARSE_FEATURE_BIT(n_, str_, Name_, desc_)                        \
+    if (aFeature &&                                                        \
+        fb_mod_pref_is_same_cstr(reinterpret_cast<const uint8_t*>(aFeature), \
+                                 static_cast<uint64_t>(::strlen(aFeature)),  \
+                                 reinterpret_cast<const uint8_t*>(str_),     \
+                                 static_cast<uint64_t>(sizeof(str_) - 1)) != \
+            0) {                                                           \
+      return ProfilerFeature::Name_;                                       \
+    }
+#else
+#  define PARSE_FEATURE_BIT(n_, str_, Name_, desc_) \
+    if (strcmp(aFeature, str_) == 0) {              \
+      return ProfilerFeature::Name_;                \
+    }
+#endif
 
   PROFILER_FOR_EACH_FEATURE(PARSE_FEATURE_BIT)
 
@@ -6425,6 +6437,28 @@ void profiler_init(void* aStackTop) {
     capacity = PROFILER_DEFAULT_STARTUP_ENTRIES;
 
     const char* startupCapacity = getenv("MOZ_PROFILER_STARTUP_ENTRIES");
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof_is_nonempty_cstr(
+            reinterpret_cast<const uint8_t*>(startupCapacity), 1) != 0) {
+      int64_t fbCap = 0;
+      int32_t fbCapOk = fb_mod_prof_parse_decimal_i64(
+          reinterpret_cast<const uint8_t*>(startupCapacity),
+          static_cast<uint64_t>(::strlen(startupCapacity)), &fbCap);
+      long capacityLong = static_cast<long>(fbCap);
+      std::string_view sizeSuffix = get_size_suffix(startupCapacity);
+      int64_t fbFactor = fb_mod_prof_size_suffix_factor(
+          reinterpret_cast<const uint8_t*>(sizeSuffix.data()),
+          static_cast<uint64_t>(sizeSuffix.size()),
+          static_cast<int64_t>(scBytesPerEntry));
+      if (fbFactor == 0) {
+        LOG("- MOZ_PROFILER_STARTUP_ENTRIES unit must be one of the "
+            "following: KB, KiB, MB, MiB, GB, GiB");
+        PrintUsage();
+        exit(1);
+      }
+      capacityLong *= static_cast<long>(fbFactor);
+      errno = fbCapOk != 0 ? 0 : ERANGE;
+#else
     if (startupCapacity && startupCapacity[0] != '\0') {
       errno = 0;
       long capacityLong = strtol(startupCapacity, nullptr, 10);
@@ -6448,13 +6482,20 @@ void profiler_init(void* aStackTop) {
         PrintUsage();
         exit(1);
       }
+#endif
 
       // `long` could be 32 or 64 bits, so we force a 64-bit comparison with
       // the maximum 32-bit signed number (as more than that is clamped down to
       // 2^31 anyway).
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_prof_valid_entries_i64(
+              errno == 0 ? 1 : 0, static_cast<int64_t>(capacityLong),
+              static_cast<int64_t>(INT32_MAX)) != 0) {
+#else
       if (errno == 0 && capacityLong > 0 &&
           static_cast<uint64_t>(capacityLong) <=
               static_cast<uint64_t>(INT32_MAX)) {
+#endif
         capacity = PowerOfTwo32(
             ClampToAllowedEntries(static_cast<uint32_t>(capacityLong)));
         LOG("- MOZ_PROFILER_STARTUP_ENTRIES = %u", unsigned(capacity.Value()));
@@ -6501,9 +6542,22 @@ void profiler_init(void* aStackTop) {
 
     const char* startupFeaturesBitfield =
         getenv("MOZ_PROFILER_STARTUP_FEATURES_BITFIELD");
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof_is_nonempty_cstr(
+            reinterpret_cast<const uint8_t*>(startupFeaturesBitfield), 1) !=
+        0) {
+      int64_t fbFeatures = 0;
+      int32_t fbOk = fb_mod_prof_parse_decimal_i64(
+          reinterpret_cast<const uint8_t*>(startupFeaturesBitfield),
+          static_cast<uint64_t>(::strlen(startupFeaturesBitfield)),
+          &fbFeatures);
+      features = static_cast<uint32_t>(fbFeatures);
+      errno = fbOk != 0 ? 0 : ERANGE;
+#else
     if (startupFeaturesBitfield && startupFeaturesBitfield[0] != '\0') {
       errno = 0;
       features = strtol(startupFeaturesBitfield, nullptr, 10);
+#endif
       if (errno == 0) {
         LOG("- MOZ_PROFILER_STARTUP_FEATURES_BITFIELD = %d", features);
       } else {

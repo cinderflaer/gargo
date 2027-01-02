@@ -4,6 +4,7 @@
 
 #include "mozilla/ChaosMode.h"
 #ifdef MOZ_FIREBLOOD_GECKO
+#  include <cstring>
 #  include "fireblood_gecko.h"
 #endif
 #include "mozilla/dom/AutoEntryScript.h"
@@ -1044,8 +1045,15 @@ int XRE_XPCShellMain(int argc, char** argv, char** envp,
 
   if (auto* featureStr = PR_GetEnv("MOZ_CHAOSMODE")) {
     ChaosFeature feature = ChaosFeature::Any;
+#ifdef MOZ_FIREBLOOD_GECKO
+    long featureInt = static_cast<long>(fb_mod_xpc_parse_chaos_hex(
+        reinterpret_cast<const uint8_t*>(featureStr),
+        static_cast<uint64_t>(strlen(featureStr))));
+    if (fb_mod_xpc_chaos_is_nonzero(static_cast<int64_t>(featureInt)) != 0) {
+#else
     long featureInt = strtol(featureStr, nullptr, 16);
     if (featureInt) {
+#endif
       // NOTE: MOZ_CHAOSMODE=0 or a non-hex value maps to Any feature.
       feature = static_cast<ChaosFeature>(featureInt);
     }

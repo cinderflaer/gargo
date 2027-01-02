@@ -200,7 +200,11 @@ static const char* DeserializeString(const char* aChars, nsCString& aStr) {
   }
 #endif
   uint32_t length = strtol(p, const_cast<char**>(&p), 10);
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_pref_is_slash_delim(static_cast<uint8_t>(p[0])) != 0);
+#else
   MOZ_ASSERT(p[0] == '/');
+#endif
   p++;  // move past the '/'
   aStr.Assign(p, length);
   p += length;  // move past the string itself
@@ -2422,6 +2426,25 @@ static inline PrefsHashTable*& HashTable(bool aOffMainThread = false) {
 typedef std::function<void()> AntiFootgunCallback;
 struct CompareStr {
   bool operator()(char const* a, char const* b) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (a && b) {
+      const char* pa = a;
+      const char* pb = b;
+      while (true) {
+        int32_t cmp = fb_mod_strcmp_lt(
+            reinterpret_cast<const uint8_t*>(pa),
+            reinterpret_cast<const uint8_t*>(pb), 256);
+        if (cmp == 1) {
+          return true;
+        }
+        if (cmp <= 0) {
+          return false;
+        }
+        pa += 256;
+        pb += 256;
+      }
+    }
+#endif
     return std::strcmp(a, b) < 0;
   }
 };
@@ -4203,7 +4226,16 @@ Maybe<PrefWrapper> PreferencesImpl::Lookup(const char* aPrefName,
 
   AddAccessCount(aPrefName);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (mCallbackPref && aPrefName &&
+      fb_mod_pref_is_same_cstr(
+          reinterpret_cast<const uint8_t*>(aPrefName),
+          static_cast<uint64_t>(strlen(aPrefName)),
+          reinterpret_cast<const uint8_t*>(mCallbackPref->Name()),
+          static_cast<uint64_t>(strlen(mCallbackPref->Name()))) != 0) {
+#else
   if (mCallbackPref && strcmp(aPrefName, mCallbackPref->Name()) == 0) {
+#endif
     return Some(*mCallbackPref);
   }
   if (Pref* pref = pref_HashTableLookup(aPrefName)) {
@@ -6325,11 +6357,28 @@ static void WarnIfPrefixObserverDiverges(const nsACString& aRawDomain) {
     // it did NOT strip a trailing dot (that is new in this part), so a
     // trailing-dot domain like "network.proxy." never fired for
     // "network.proxyX".
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_starts_with_bytes(
+            reinterpret_cast<const uint8_t*>(prefName.BeginReading()),
+            static_cast<uint64_t>(prefName.Length()),
+            reinterpret_cast<const uint8_t*>(aRawDomain.BeginReading()),
+            static_cast<uint64_t>(aRawDomain.Length())) == 0) {
+      continue;  // old semantics would not have fired for this pref
+    }
+    bool firesUnderTrie =
+        fb_mod_pref_seg_boundary(
+            static_cast<uint64_t>(prefName.Length()),
+            static_cast<uint64_t>(segLen),
+            prefName.Length() > segLen
+                ? static_cast<uint8_t>(prefName.CharAt(segLen))
+                : 0) != 0;
+#else
     if (!StringBeginsWith(prefName, aRawDomain)) {
       continue;  // old semantics would not have fired for this pref
     }
     bool firesUnderTrie =
         prefName.Length() == segLen || prefName.CharAt(segLen) == '.';
+#endif
     if (!firesUnderTrie) {
       printf_stderr(
           "[pref-trie-audit] prefix observer domain '%s' partial-matches "

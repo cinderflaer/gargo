@@ -778,10 +778,17 @@ NS_IMETHODIMP nsZipWriter::AlignStoredFiles(uint16_t aAlignSize) {
 
     // Shift data to aligned postion.
     while (count > 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      read = fb_mod_zip_read_chunk_u32(count, static_cast<uint32_t>(sizeof(buf)));
+
+      rv = in_seekable->Seek(nsISeekableStream::NS_SEEK_SET,
+                             fb_mod_zip_align_shift_off(data_offset, count, read));
+#else
       read = std::min(count, (uint32_t)sizeof(buf));
 
       rv = in_seekable->Seek(nsISeekableStream::NS_SEEK_SET,
                              data_offset + count - read);
+#endif
       if (NS_FAILED(rv)) {
         break;
       }

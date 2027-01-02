@@ -5746,10 +5746,19 @@ PermissionManager::GetAllForBrowser(nsIPrincipal* aPrincipal,
     }
 
     // Extract type from composite key (after '\n').
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t sepIdx = fb_mod_find_char_u8(
+        reinterpret_cast<const uint8_t*>(key.BeginReading()),
+        static_cast<uint64_t>(key.Length()), '\n');
+    if (fb_mod_perm_sep_valid(sepIdx, -1) == 0) {
+      continue;
+    }
+#else
     int32_t sepIdx = key.FindChar('\n');
     if (sepIdx < 0) {
       continue;
     }
+#endif
     nsAutoCString type(Substring(key, sepIdx + 1));
 
     // Build the expected composite key for this type and scoping to check
@@ -5903,8 +5912,15 @@ PermissionManager::CopyBrowserPermissions(uint64_t aSrcBrowserId,
     if (remaining > 0) {
       // Extract origin and type from composite key to reconstruct a principal
       // for the expiry notification.
+#ifdef MOZ_FIREBLOOD_GECKO
+      int32_t sepIdx = fb_mod_find_char_u8(
+          reinterpret_cast<const uint8_t*>(key.BeginReading()),
+          static_cast<uint64_t>(key.Length()), '\n');
+      if (fb_mod_perm_sep_valid(sepIdx, 1) != 0) {
+#else
       int32_t sepIdx = key.FindChar('\n');
       if (sepIdx > 1) {
+#endif
         nsAutoCString origin(Substring(key, 1, sepIdx - 1));
         nsAutoCString type(Substring(key, sepIdx + 1));
         RefPtr<BasePrincipal> principal =

@@ -2250,7 +2250,13 @@ class OrphanReporter : public JS::ObjectPrivateVisitor {
 
 #ifdef DEBUG
 static bool StartsWithExplicit(nsACString& s) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_mod_xpc_is_explicit_prefix(
+             reinterpret_cast<const uint8_t*>(s.BeginReading()),
+             static_cast<uint64_t>(s.Length())) != 0;
+#else
   return StringBeginsWith(s, "explicit/"_ns);
+#endif
 }
 #endif
 

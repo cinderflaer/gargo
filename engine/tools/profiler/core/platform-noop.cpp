@@ -48,8 +48,13 @@ SamplerThread::SamplerThread(PSLockRef aLock, uint32_t aActivityGeneration,
                              double aIntervalMilliseconds, uint32_t aFeatures)
     : mSampler(aLock),
       mActivityGeneration(aActivityGeneration),
+#ifdef MOZ_FIREBLOOD_GECKO
+      mIntervalMicroseconds(
+          fb_mod_prof_interval_us_min1(aIntervalMilliseconds)) { /* Noop */ }
+#else
       mIntervalMicroseconds(std::max(
           1, int(floor(aIntervalMilliseconds * 1000 + 0.5)))) { /* Noop */ }
+#endif
 // Wait for the thread to terminate
 SamplerThread::~SamplerThread() {
   InvokePostSamplingCallbacks(std::move(mPostSamplingCallbackList),

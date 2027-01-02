@@ -13469,6 +13469,133 @@ int32_t fb_mod_prof_alloc_matches_len(
 int32_t fb_mod_caps_refcnt_nonneg(
     uint32_t rc);
 
+/* Wave 70 (30 exports -> 352 fb_mod_*) */
+int32_t fb_mod_strcmp_lt(
+    const uint8_t *a_ptr,
+    const uint8_t *b_ptr,
+    uint64_t max_len);
+
+int32_t fb_mod_appwin_is_main_window_id_u16(
+    const uint16_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_appwin_is_browser_xhtml_uri_u16(
+    const uint16_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_appwin_is_bookmarks_shown_u16(
+    const uint16_t *ptr,
+    uint64_t len);
+
+int64_t fb_mod_prof_size_suffix_factor(
+    const uint8_t *ptr,
+    uint64_t len,
+    int64_t bytes_per_entry);
+
+int32_t fb_mod_prof_parse_decimal_i64(
+    const uint8_t *ptr,
+    uint64_t len,
+    int64_t *out_val);
+
+int32_t fb_mod_cstr_eq_any2(
+    const uint8_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *b_ptr,
+    uint64_t b_len,
+    const uint8_t *c_ptr,
+    uint64_t c_len);
+
+int32_t fb_mod_hal_is_xpcom_shutdown(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_hal_is_content_shutdown(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_spell_is_profile_topic(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_bp_is_bracket_prefix(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_bp_is_null_scheme(
+    const uint8_t *ptr,
+    uint64_t len);
+
+uint64_t fb_mod_timer_round_clamp_u64(
+    double ms,
+    double max_val);
+
+int32_t fb_mod_prof_is_run_script_label(
+    const uint8_t *ptr,
+    uint64_t len);
+
+uint32_t fb_mod_zip_read_chunk_u32(
+    uint32_t count,
+    uint32_t buf_size);
+
+int64_t fb_mod_xpc_parse_chaos_hex(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_xpc_is_explicit_prefix(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_xpc_min3_i32(
+    int32_t a,
+    int32_t b,
+    int32_t c);
+
+int32_t fb_mod_xpc_pos_or_intmax(
+    int32_t v);
+
+int32_t fb_mod_pref_seg_boundary(
+    uint64_t hay_len,
+    uint64_t seg_len,
+    uint8_t next_byte);
+
+int32_t fb_mod_prof_is_nonempty_cstr(
+    const uint8_t *ptr,
+    uint64_t max_len);
+
+int32_t fb_mod_perm_sep_valid(
+    int32_t sep_idx,
+    int32_t min_idx);
+
+uint32_t fb_mod_zip_align_shift_off(
+    uint32_t data_off,
+    uint32_t count,
+    uint32_t read);
+
+int64_t fb_mod_timer_ms_to_100ns_neg(
+    int64_t us);
+
+int32_t fb_mod_timer_is_precise_wait(
+    int32_t is_precise,
+    int32_t has_hires);
+
+uint64_t fb_mod_timer_select_tolerance(
+    int32_t can_be_precise,
+    uint64_t tol_ms);
+
+int32_t fb_mod_hal_should_skip_shutdown(
+    int32_t is_shutting_down);
+
+int32_t fb_mod_prof_valid_entries_i64(
+    int32_t ok,
+    int64_t cap,
+    int64_t max_val);
+
+int32_t fb_mod_pref_is_slash_delim(
+    uint8_t b);
+
+int32_t fb_mod_xpc_chaos_is_nonzero(
+    int64_t v);
+
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 
 #define FB_GFX_MIME_NONE 0

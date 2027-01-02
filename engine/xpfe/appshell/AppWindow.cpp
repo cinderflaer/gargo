@@ -1657,10 +1657,21 @@ nsresult AppWindow::MaybeSaveEarlyWindowPersistentValues(
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appwin_is_main_window_id_u16(
+          reinterpret_cast<const uint16_t*>(windowElementId.BeginReading()),
+          static_cast<uint64_t>(windowElementId.Length())) == 0 ||
+      fb_mod_appwin_is_browser_xhtml_uri_u16(
+          reinterpret_cast<const uint16_t*>(uri.BeginReading()),
+          static_cast<uint64_t>(uri.Length())) == 0) {
+    return NS_OK;
+  }
+#else
   if (!windowElementId.EqualsLiteral("main-window") ||
       !uri.EqualsLiteral("chrome://browser/content/browser.xhtml")) {
     return NS_OK;
   }
+#endif
 
   SkeletonUISettings settings;
 
@@ -1718,9 +1729,16 @@ nsresult AppWindow::MaybeSaveEarlyWindowPersistentValues(
   nsAutoString bookmarksVisibility;
   Preferences::GetString("browser.toolbars.bookmarks.visibility",
                          bookmarksVisibility);
+#ifdef MOZ_FIREBLOOD_GECKO
+  settings.bookmarksToolbarShown =
+      fb_mod_appwin_is_bookmarks_shown_u16(
+          reinterpret_cast<const uint16_t*>(bookmarksVisibility.BeginReading()),
+          static_cast<uint64_t>(bookmarksVisibility.Length())) != 0;
+#else
   settings.bookmarksToolbarShown =
       bookmarksVisibility.EqualsLiteral("always") ||
       bookmarksVisibility.EqualsLiteral("newtab");
+#endif
 
   Element* menubar = doc->GetElementById(u"toolbar-menubar"_ns);
   settings.menubarShown = !menubar->HasAttribute(u"autohide"_ns);

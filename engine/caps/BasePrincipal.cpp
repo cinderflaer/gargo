@@ -1426,6 +1426,18 @@ already_AddRefed<BasePrincipal> BasePrincipal::CreateContentPrincipal(
 
 already_AddRefed<BasePrincipal> BasePrincipal::CreateContentPrincipal(
     const nsACString& aOrigin) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_bp_is_bracket_prefix(
+                 reinterpret_cast<const uint8_t*>(aOrigin.BeginReading()),
+                 static_cast<uint64_t>(aOrigin.Length())) == 0,
+             "CreateContentPrincipal does not support System and Expanded "
+             "principals");
+
+  MOZ_ASSERT(fb_mod_bp_is_null_scheme(
+                 reinterpret_cast<const uint8_t*>(aOrigin.BeginReading()),
+                 static_cast<uint64_t>(aOrigin.Length())) == 0,
+             "CreateContentPrincipal does not support NullPrincipal");
+#else
   MOZ_ASSERT(!StringBeginsWith(aOrigin, "["_ns),
              "CreateContentPrincipal does not support System and Expanded "
              "principals");
@@ -1433,6 +1445,7 @@ already_AddRefed<BasePrincipal> BasePrincipal::CreateContentPrincipal(
   MOZ_ASSERT(
       !StringBeginsWith(aOrigin, nsLiteralCString(NS_NULLPRINCIPAL_SCHEME ":")),
       "CreateContentPrincipal does not support NullPrincipal");
+#endif
 
   nsAutoCString originNoSuffix;
   OriginAttributes attrs;

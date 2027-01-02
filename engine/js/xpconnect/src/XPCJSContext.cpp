@@ -446,6 +446,13 @@ class WatchdogManager {
         contentTime = INT32_MAX;
       }
       int32_t chromeTime = StaticPrefs::dom_max_chrome_script_run_time();
+#ifdef MOZ_FIREBLOOD_GECKO
+      chromeTime = fb_mod_xpc_pos_or_intmax(chromeTime);
+      int32_t extTime = fb_mod_xpc_pos_or_intmax(
+          StaticPrefs::dom_max_ext_content_script_run_time());
+      mWatchdog->SetMinScriptRunTimeSeconds(
+          fb_mod_xpc_min3_i32(contentTime, chromeTime, extTime));
+#else
       if (chromeTime <= 0) {
         chromeTime = INT32_MAX;
       }
@@ -455,6 +462,7 @@ class WatchdogManager {
       }
       mWatchdog->SetMinScriptRunTimeSeconds(
           std::min({contentTime, chromeTime, extTime}));
+#endif
     }
   }
 

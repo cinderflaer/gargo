@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include <windows.h>
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include <algorithm>
 #include <cmath>
@@ -49,6 +52,20 @@ void TimerThreadMonitor::Wait(TimeDuration aDuration, TimeDuration aTolerance) {
   BeginWait();
 
   // Negative means relative rather than absolute, in hundreds of nanoseconds.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const LARGE_INTEGER dueTime{
+      .QuadPart = fb_mod_timer_ms_to_100ns_neg(ToWaitMicroseconds(aDuration))};
+
+  const ULONG toleranceMs = static_cast<ULONG>(fb_mod_timer_round_clamp_u64(
+      aTolerance.ToMilliseconds(),
+      static_cast<double>(std::numeric_limits<ULONG>::max())));
+  const bool canBePrecise =
+      fb_mod_timer_is_precise_wait(IsPreciseTolerance(aTolerance) ? 1 : 0,
+                                   mHiResTimer ? 1 : 0) != 0;
+  const HANDLE timer = canBePrecise ? mHiResTimer.get() : mLoResTimer.get();
+  const ULONG timerTolerance = static_cast<ULONG>(fb_mod_timer_select_tolerance(
+      canBePrecise ? 1 : 0, static_cast<uint64_t>(toleranceMs)));
+#else
   const LARGE_INTEGER dueTime{.QuadPart = -ToWaitMicroseconds(aDuration) * 10};
 
   // SetWaitableTimerEx takes whole milliseconds, so this is the one place that
@@ -61,6 +78,7 @@ void TimerThreadMonitor::Wait(TimeDuration aDuration, TimeDuration aTolerance) {
   // High-resolution timers do not accept a tolerance, so a tolerant wait uses
   // the low-resolution one and its precision.
   const ULONG timerTolerance = canBePrecise ? 0 : toleranceMs;
+#endif
 
   [[maybe_unused]] const BOOL ok = SetWaitableTimerEx(
       timer, &dueTime, 0, nullptr, nullptr, nullptr, timerTolerance);
