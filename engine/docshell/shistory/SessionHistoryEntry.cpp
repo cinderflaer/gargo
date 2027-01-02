@@ -53,7 +53,14 @@ namespace dom {
 // bug 1867137, bug 2011236
 static nsIPolicyContainer* PolicyContainerToStore(
     nsIURI* aURI, nsIPolicyContainer* aPolicyContainer) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_shet_should_store_pc(CSP_ShouldURIInheritCSP(aURI) ? 1 : 0) !=
+                 0
+             ? aPolicyContainer
+             : nullptr;
+#else
   return CSP_ShouldURIInheritCSP(aURI) ? aPolicyContainer : nullptr;
+#endif
 }
 
 SessionHistoryInfo::SessionHistoryInfo(nsDocShellLoadState* aLoadState,
@@ -63,9 +70,18 @@ SessionHistoryInfo::SessionHistoryInfo(nsDocShellLoadState* aLoadState,
       mResultPrincipalURI(aLoadState->ResultPrincipalURI()),
       mUnstrippedURI(aLoadState->GetUnstrippedURI()),
       mLoadType(aLoadState->LoadType()),
+#ifdef MOZ_FIREBLOOD_GECKO
+      mSrcdocData(
+          fb_media_shet_srcdoc_is_void(aLoadState->SrcdocData().IsVoid() ? 1
+                                                                         : 0) !=
+                  0
+              ? Nothing()
+              : Some(aLoadState->SrcdocData())),
+#else
       mSrcdocData(aLoadState->SrcdocData().IsVoid()
                       ? Nothing()
                       : Some(aLoadState->SrcdocData())),
+#endif
       mBaseURI(aLoadState->BaseURI()),
       mNavigationAPIState(static_cast<nsStructuredCloneContainer*>(
           aLoadState->GetNavigationAPIState())),
@@ -88,14 +104,24 @@ SessionHistoryInfo::SessionHistoryInfo(nsDocShellLoadState* aLoadState,
 
   // Pull the upload stream off of the channel instead of the load state, as
   // ownership has already been transferred from the load state to the channel.
-  if (nsCOMPtr<nsIUploadChannel2> postChannel = do_QueryInterface(aChannel)) {
+  nsCOMPtr<nsIUploadChannel2> postChannel = do_QueryInterface(aChannel);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_shet_has_post_channel(postChannel != nullptr ? 1 : 0) != 0) {
+#else
+  if (postChannel) {
+#endif
     int64_t contentLength;
     MOZ_ALWAYS_SUCCEEDS(postChannel->CloneUploadStream(
         &contentLength, getter_AddRefs(mPostData)));
     MOZ_ASSERT_IF(mPostData, NS_InputStreamIsCloneable(mPostData));
   }
 
-  if (nsCOMPtr<nsIHttpChannel> httpChannel = do_QueryInterface(aChannel)) {
+  nsCOMPtr<nsIHttpChannel> httpChannel = do_QueryInterface(aChannel);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_shet_has_http_channel(httpChannel != nullptr ? 1 : 0) != 0) {
+#else
+  if (httpChannel) {
+#endif
     mReferrerInfo = httpChannel->GetReferrerInfo();
   }
 
@@ -127,7 +153,14 @@ SessionHistoryInfo::SessionHistoryInfo(
     nsIChannel* aChannel, uint32_t aLoadType,
     nsIPrincipal* aPartitionedPrincipalToInherit,
     nsIPolicyContainer* aPolicyContainer) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_shet_final_uri_failed(
+          NS_FAILED(NS_GetFinalChannelURI(aChannel, getter_AddRefs(mURI)))
+              ? 1
+              : 0) != 0) {
+#else
   if (NS_FAILED(NS_GetFinalChannelURI(aChannel, getter_AddRefs(mURI)))) {
+#endif
     NS_WARNING("NS_GetFinalChannelURI somehow failed in SessionHistoryInfo?");
     aChannel->GetURI(getter_AddRefs(mURI));
   }
@@ -153,7 +186,13 @@ SessionHistoryInfo::SessionHistoryInfo(
 
   uint32_t loadFlags;
   aChannel->GetLoadFlags(&loadFlags);
+#ifdef MOZ_FIREBLOOD_GECKO
+  mLoadReplace =
+      fb_media_shet_is_load_replace(
+          loadFlags, static_cast<uint32_t>(nsIChannel::LOAD_REPLACE)) != 0;
+#else
   mLoadReplace = !!(loadFlags & nsIChannel::LOAD_REPLACE);
+#endif
 
   MaybeUpdateTitleFromURI();
 
@@ -163,6 +202,20 @@ SessionHistoryInfo::SessionHistoryInfo(
 }
 
 void SessionHistoryInfo::MaybeUpdateTitleFromURI() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_shet_should_update_title(
+          mTitle.IsEmpty() ? 1 : 0,
+          fb_media_shet_has_uri(mURI != nullptr ? 1 : 0)) != 0) {
+    // Default title is the URL.
+    nsAutoCString spec;
+    if (fb_media_shet_spec_ok(NS_SUCCEEDED(mURI->GetSpec(spec)) ? 1 : 0) != 0) {
+      AppendUTF8toUTF16(spec, mTitle);
+      MOZ_DIAGNOSTIC_ASSERT(
+          fb_media_shet_title_len_valid(static_cast<uint64_t>(mTitle.Length())) >=
+          0);
+    }
+  }
+#else
   if (mTitle.IsEmpty() && mURI) {
     // Default title is the URL.
     nsAutoCString spec;
@@ -170,6 +223,7 @@ void SessionHistoryInfo::MaybeUpdateTitleFromURI() {
       AppendUTF8toUTF16(spec, mTitle);
     }
   }
+#endif
 }
 
 already_AddRefed<nsIInputStream> SessionHistoryInfo::GetPostData() const {

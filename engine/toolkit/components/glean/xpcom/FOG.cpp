@@ -30,6 +30,10 @@
 #include "nsServiceManagerUtils.h"
 #include "xpcpublic.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 
 using mozilla::LogLevel;
@@ -69,9 +73,15 @@ void FOG::SetApplicationID(const nsACString& aAppId) {
 
 // static
 already_AddRefed<FOG> FOG::GetSingleton() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_fog_has_singleton(gFOG != nullptr ? 1 : 0) != 0) {
+    return do_AddRef(gFOG);
+  }
+#else
   if (gFOG) {
     return do_AddRef(gFOG);
   }
+#endif
 
   MOZ_LOG(sLog, LogLevel::Debug, ("FOG::GetSingleton()"));
 
@@ -79,10 +89,32 @@ already_AddRefed<FOG> FOG::GetSingleton() {
   gFOG->mIsShutdown = false;
   gFOG->InitMemoryReporter();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_fog_is_parent(XRE_IsParentProcess() ? 1 : 0) != 0) {
+#else
   if (XRE_IsParentProcess()) {
+#endif
     nsresult rv;
     nsCOMPtr<nsIUserIdleService> idleService =
         do_GetService("@mozilla.org/widget/useridleservice;1", &rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_fog_skip_idle_in_automation(NS_FAILED(rv) ? 1 : 0,
+                                             xpc::IsInAutomation() ? 1 : 0) !=
+        0) {
+      // bug 1955429: In some tests the idle service is unavailable.
+      // They aren't even testing FOG, so let it slide.
+      return do_AddRef(gFOG);
+    }
+    NS_ENSURE_SUCCESS(rv, nullptr);
+    MOZ_ASSERT(
+        fb_media_fog_has_idle_service(idleService != nullptr ? 1 : 0) != 0);
+    if (NS_WARN_IF(fb_media_fog_rv_failed(
+                       NS_FAILED(idleService->AddIdleObserver(gFOG, kIdleSecs))
+                           ? 1
+                           : 0) != 0)) {
+      glean::fog::failed_idle_registration.Set(true);
+    }
+#else
     if (NS_FAILED(rv) && xpc::IsInAutomation()) {
       // bug 1955429: In some tests the idle service is unavailable.
       // They aren't even testing FOG, so let it slide.
@@ -93,12 +125,23 @@ already_AddRefed<FOG> FOG::GetSingleton() {
     if (NS_WARN_IF(NS_FAILED(idleService->AddIdleObserver(gFOG, kIdleSecs)))) {
       glean::fog::failed_idle_registration.Set(true);
     }
+#endif
 
     RunOnShutdown(
         [&] {
           nsresult rv;
           nsCOMPtr<nsIUserIdleService> idleService =
               do_GetService("@mozilla.org/widget/useridleservice;1", &rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_media_fog_rv_succeeded(NS_SUCCEEDED(rv) ? 1 : 0) != 0) {
+            MOZ_ASSERT(idleService);
+            (void)idleService->RemoveIdleObserver(gFOG, kIdleSecs);
+          }
+          bool initOnShutdown =
+              Preferences::GetBool("telemetry.fog.init_on_shutdown", true);
+          if (fb_media_fog_should_init_shutdown(
+                  initOnShutdown ? 1 : 0, gInitializeCalled ? 1 : 0) != 0) {
+#else
           if (NS_SUCCEEDED(rv)) {
             MOZ_ASSERT(idleService);
             (void)idleService->RemoveIdleObserver(gFOG, kIdleSecs);
@@ -106,6 +149,7 @@ already_AddRefed<FOG> FOG::GetSingleton() {
           bool initOnShutdown =
               Preferences::GetBool("telemetry.fog.init_on_shutdown", true);
           if (initOnShutdown && !gInitializeCalled) {
+#endif
             gInitializeCalled = true;
             // Assuming default data path and application id.
             // Consumers using non defaults _must_ initialize FOG explicitly.
@@ -127,9 +171,15 @@ already_AddRefed<FOG> FOG::GetSingleton() {
 void FOG::Shutdown() {
   MOZ_ASSERT(XRE_IsParentProcess());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_fog_is_shutdown(mIsShutdown ? 1 : 0) != 0) {
+    return;
+  }
+#else
   if (mIsShutdown) {
     return;
   }
+#endif
 
   UnregisterWeakMemoryReporter(this);
   glean::impl::fog_shutdown();
@@ -138,13 +188,25 @@ void FOG::Shutdown() {
 // This allows us to know it's too late to submit a ping in Rust.
 extern "C" bool FOG_TooLateToSend(void) {
   MOZ_ASSERT(XRE_IsParentProcess());
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_fog_too_late(
+             AppShutdown::IsInOrBeyond(ShutdownPhase::AppShutdownNetTeardown)
+                 ? 1
+                 : 0) != 0;
+#else
   return AppShutdown::IsInOrBeyond(ShutdownPhase::AppShutdownNetTeardown);
+#endif
 }
 
 // This allows us to pass the configurable maximum ping limit (in pings per
 // minute) to Rust. Default value is 15.
 extern "C" uint32_t FOG_MaxPingLimit(void) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_fog_max_ping_limit(
+      Preferences::GetInt("telemetry.glean.internal.maxPingsPerMinute", 15));
+#else
   return Preferences::GetInt("telemetry.glean.internal.maxPingsPerMinute", 15);
+#endif
 }
 
 // Prefs may only be set on the main thread. This is most easily done up here in
@@ -158,7 +220,11 @@ extern "C" void FOG_SetPrefOnMainThread(const nsCString* aPrefName,
   MOZ_ASSERT(aPrefName);
   MOZ_ASSERT(aPrefValue);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_fog_is_main_thread(NS_IsMainThread() ? 1 : 0) != 0) {
+#else
   if (NS_IsMainThread()) {
+#endif
     // Well, this is convenient.
     Preferences::SetCString((*aPrefName).get(), *aPrefValue);
     return;

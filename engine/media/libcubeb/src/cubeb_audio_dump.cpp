@@ -15,6 +15,10 @@
 #include <thread>
 #include <vector>
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 using std::thread;
 using std::vector;
 
@@ -35,24 +39,42 @@ struct cubeb_audio_dump_stream {
 public:
   explicit cubeb_audio_dump_stream(cubeb_stream_params params)
       : sample_size(bytes_per_sample(params)),
+#ifdef MOZ_FIREBLOOD_GECKO
+        ringbuffer(static_cast<int>(fb_media_cbad_ringbuffer_size(
+            static_cast<uint32_t>(params.rate),
+            static_cast<uint32_t>(params.channels), sample_size)))
+#else
         ringbuffer(
             static_cast<int>(params.rate * params.channels * sample_size))
+#endif
   {
   }
 
   int open(const char * name)
   {
     file = fopen(name, "wb");
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_cbad_has_file(file != nullptr ? 1 : 0) == 0) {
+      return CUBEB_ERROR;
+    }
+#else
     if (!file) {
       return CUBEB_ERROR;
     }
+#endif
     return CUBEB_OK;
   }
   int close()
   {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_cbad_close_failed(fclose(file)) != 0) {
+      return CUBEB_ERROR;
+    }
+#else
     if (fclose(file)) {
       return CUBEB_ERROR;
     }
+#endif
     return CUBEB_OK;
   }
 
@@ -74,9 +96,15 @@ public:
   }
   int dump(void * samples, uint32_t count)
   {
+#ifdef MOZ_FIREBLOOD_GECKO
+    int bytes = static_cast<int>(fb_media_cbad_dump_bytes(count, sample_size));
+    int rv = ringbuffer.enqueue(static_cast<uint8_t *>(samples), bytes);
+    return fb_media_cbad_dump_ok(rv, bytes);
+#else
     int bytes = static_cast<int>(count * sample_size);
     int rv = ringbuffer.enqueue(static_cast<uint8_t *>(samples), bytes);
     return rv == bytes;
+#endif
   }
 
 private:
@@ -101,9 +129,15 @@ public:
   cubeb_audio_dump_stream_t create_stream(cubeb_stream_params params,
                                           const char * name)
   {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_cbad_can_create(running ? 1 : 0) == 0) {
+      return nullptr;
+    }
+#else
     if (running) {
       return nullptr;
     }
+#endif
     auto * stream = new cubeb_audio_dump_stream(params);
     streams.push_back(stream);
     int rv = stream->open(name);
@@ -132,12 +166,26 @@ public:
 
     riff_header header;
     // 1 is integer PCM, 3 is float PCM
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t sb = bytes_per_sample(params);
+    header.audio_format = fb_media_cbad_audio_format(sb);
+    header.num_channels = params.channels;
+    header.sample_rate = params.rate;
+    header.byte_rate = static_cast<int32_t>(fb_media_cbad_byte_rate(
+        sb, static_cast<uint32_t>(params.rate),
+        static_cast<uint32_t>(params.channels)));
+    header.block_align = static_cast<int16_t>(
+        fb_media_cbad_block_align(sb, static_cast<uint32_t>(params.channels)));
+    header.bits_per_sample =
+        static_cast<int16_t>(fb_media_cbad_bits_per_sample(sb));
+#else
     header.audio_format = bytes_per_sample(params) == 2 ? 1 : 3;
     header.num_channels = params.channels;
     header.sample_rate = params.rate;
     header.byte_rate = bytes_per_sample(params) * params.rate * params.channels;
     header.block_align = params.channels * bytes_per_sample(params);
     header.bits_per_sample = bytes_per_sample(params) * 8;
+#endif
 
     stream->write(reinterpret_cast<uint8_t *>(&header), sizeof(riff_header));
 

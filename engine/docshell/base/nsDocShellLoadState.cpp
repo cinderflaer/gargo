@@ -69,14 +69,33 @@ bool ContentTriggeredURILoadIsAllowed(nsIURI* aURI,
     MOZ_ASSERT(nestedURI);
 
     nsCOMPtr<nsIURI> innerURI;
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool innerOk =
+        NS_SUCCEEDED(nestedURI->GetInnerURI(getter_AddRefs(innerURI)));
+    return fb_media_dsls_has_inner_uri(innerOk ? 1 : 0,
+                                       innerURI != nullptr ? 1 : 0) != 0 &&
+           ContentTriggeredURILoadIsAllowed(innerURI, aEffectiveRemoteType);
+#else
     return NS_SUCCEEDED(nestedURI->GetInnerURI(getter_AddRefs(innerURI))) &&
            ContentTriggeredURILoadIsAllowed(innerURI, aEffectiveRemoteType);
+#endif
   }
 
   // about:reader is process-allocated based on the "url" parameter.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsls_is_view_source(aURI->SchemeIs("view-source") ? 1 : 0) !=
+      0) {
+    return false;
+  }
+  nsCOMPtr<nsIURI> readerURI = GetAboutReaderURL(aURI);
+  if (fb_media_dsls_has_reader_uri(readerURI != nullptr ? 1 : 0) != 0) {
+    return ContentTriggeredURILoadIsAllowed(readerURI, aEffectiveRemoteType);
+  }
+#else
   if (nsCOMPtr<nsIURI> readerURI = GetAboutReaderURL(aURI)) {
     return ContentTriggeredURILoadIsAllowed(readerURI, aEffectiveRemoteType);
   }
+#endif
 
   // A null principal is the least privileged principal there is, so any URI it
   // is allowed to link to may be loaded from any content process.
@@ -85,6 +104,43 @@ bool ContentTriggeredURILoadIsAllowed(nsIURI* aURI,
   nsCOMPtr<nsIScriptSecurityManager> secMan =
       do_GetService(NS_SCRIPTSECURITYMANAGER_CONTRACTID);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsls_check_load_ok(
+          NS_SUCCEEDED(secMan->CheckLoadURIWithPrincipal(
+              genericNullPrincipal, aURI,
+              nsIScriptSecurityManager::DISALLOW_SCRIPT |
+                  nsIScriptSecurityManager::DONT_REPORT_ERRORS,
+              0))
+              ? 1
+              : 0) != 0) {
+    return true;
+  }
+
+  nsCOMPtr<nsIPrincipal> principal =
+      BasePrincipal::CreateContentPrincipal(aURI, {});
+  if (fb_media_dsls_is_null_principal(principal->GetIsNullPrincipal() ? 1
+                                                                      : 0) !=
+      0) {
+    // Only allow null principals from URIs that have the
+    // URI_LOADABLE_BY_SUBSUMERS (i.e. blob:) flag. Other null principals likely
+    // correspond to internal, unsafe-to-load in content, resources.
+    bool loadableBySubsumers = false;
+    if (fb_media_dsls_chain_flags_failed(
+            NS_FAILED(NS_URIChainHasFlags(
+                aURI, nsIProtocolHandler::URI_LOADABLE_BY_SUBSUMERS,
+                &loadableBySubsumers))
+                ? 1
+                : 0) != 0) {
+      return false;
+    }
+    return fb_media_dsls_can_inherit_subsumers(loadableBySubsumers ? 1 : 0) !=
+           0;
+  }
+
+  // Automation-Only: Allow loading of chrome://reftest/* URLs.
+  if (fb_media_dsls_is_chrome_auto(aURI->SchemeIs("chrome") ? 1 : 0,
+                                   xpc::IsInAutomation() ? 1 : 0) != 0) {
+#else
   if (NS_SUCCEEDED(secMan->CheckLoadURIWithPrincipal(
           genericNullPrincipal, aURI,
           nsIScriptSecurityManager::DISALLOW_SCRIPT |
@@ -110,6 +166,7 @@ bool ContentTriggeredURILoadIsAllowed(nsIURI* aURI,
 
   // Automation-Only: Allow loading of chrome://reftest/* URLs.
   if (aURI->SchemeIs("chrome") && xpc::IsInAutomation()) {
+#endif
     nsAutoCString host;
 #ifdef MOZ_FIREBLOOD_GECKO
     if (NS_SUCCEEDED(aURI->GetHost(host)) &&
@@ -130,7 +187,11 @@ bool ContentTriggeredURILoadIsAllowed(nsIURI* aURI,
 
 nsCString AboutModuleOrSchemeForCrash(nsIURI* aURI) {
   nsCString result;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsls_is_about_scheme(aURI->SchemeIs("about") ? 1 : 0) != 0) {
+#else
   if (aURI->SchemeIs("about")) {
+#endif
     (void)NS_GetAboutModuleName(aURI, result);
     result.InsertLiteral("about:", 0);
   } else {
@@ -152,7 +213,11 @@ nsDocShellLoadState::nsDocShellLoadState(
       mLoadIdentifier(aLoadState.LoadIdentifier()) {
   // If we return early, we failed to read in the data.
   *aReadSuccess = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsls_has_uri(aLoadState.URI() != nullptr ? 1 : 0) == 0) {
+#else
   if (!aLoadState.URI()) {
+#endif
     MOZ_ASSERT_UNREACHABLE("Cannot create a LoadState with a null URI!");
     return;
   }

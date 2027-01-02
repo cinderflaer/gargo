@@ -17,6 +17,10 @@
 
 #include "prlink.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 static mozilla::LazyLogModule gNativeMessagingPortalLog(
     "NativeMessagingPortal");
 
@@ -40,15 +44,27 @@ static gint _g_unix_fd_list_get(GUnixFDList* list, gint index_,
   if (!gioInitialized) {
     gioInitialized = true;
     gioLib = PR_LoadLibrary("libgio-2.0.so.0");
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_nmpt_has_lib(gioLib != nullptr ? 1 : 0) == 0) {
+      return -1;
+    }
+#else
     if (!gioLib) {
       return -1;
     }
+#endif
     GET_FUNC(g_unix_fd_list_get, gioLib);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nmpt_has_fn(g_unix_fd_list_get_fn != nullptr ? 1 : 0) == 0) {
+    return -1;
+  }
+#else
   if (!g_unix_fd_list_get_fn) {
     return -1;
   }
+#endif
 
   return g_unix_fd_list_get_fn(list, index_, error);
 }
@@ -61,7 +77,12 @@ NS_IMPL_ISUPPORTS(NativeMessagingPortal, nsINativeMessagingPortal)
 already_AddRefed<NativeMessagingPortal> NativeMessagingPortal::GetSingleton() {
   static StaticRefPtr<NativeMessagingPortal> sInstance;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(fb_media_nmpt_has_singleton(sInstance != nullptr ? 1 : 0) ==
+                   0)) {
+#else
   if (MOZ_UNLIKELY(!sInstance)) {
+#endif
     sInstance = new NativeMessagingPortal();
     ClearOnShutdown(&sInstance);
   }
@@ -80,6 +101,17 @@ static void RejectPromiseWithErrorMessage(dom::Promise& aPromise,
 
 static nsresult GetPromise(JSContext* aCx, RefPtr<dom::Promise>& aPromise) {
   nsIGlobalObject* globalObject = xpc::CurrentNativeGlobal(aCx);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_media_nmpt_has_global(globalObject != nullptr ? 1 : 0) ==
+                 0)) {
+    return NS_ERROR_UNEXPECTED;
+  }
+  ErrorResult result;
+  aPromise = dom::Promise::Create(globalObject, result);
+  if (NS_WARN_IF(fb_media_nmpt_rv_failed(result.Failed() ? 1 : 0) != 0)) {
+    return result.StealNSResult();
+  }
+#else
   if (NS_WARN_IF(!globalObject)) {
     return NS_ERROR_UNEXPECTED;
   }
@@ -88,6 +120,7 @@ static nsresult GetPromise(JSContext* aCx, RefPtr<dom::Promise>& aPromise) {
   if (NS_WARN_IF(result.Failed())) {
     return result.StealNSResult();
   }
+#endif
   return NS_OK;
 }
 
@@ -118,15 +151,39 @@ NativeMessagingPortal::~NativeMessagingPortal() {
 
   // Close all active sessions
   for (const auto& it : mSessions) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool isActive =
+        fb_media_nmpt_is_active_state(it.second == SessionState::Active ? 1
+                                                                        : 0) !=
+        0;
+    if (fb_media_nmpt_should_skip_close(isActive ? 1 : 0) != 0) {
+      continue;
+    }
+#else
     if (it.second != SessionState::Active) {
       continue;
     }
+#endif
     GUniquePtr<GError> error;
     nsAppShell::DBusConnectionCheck();
     RefPtr<GDBusProxy> proxy = dont_AddRef(g_dbus_proxy_new_for_bus_sync(
         G_BUS_TYPE_SESSION, G_DBUS_PROXY_FLAGS_NONE, nullptr,
         "org.freedesktop.portal.Desktop", it.first.c_str(),
         "org.freedesktop.portal.Session", nullptr, getter_Transfers(error)));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_nmpt_has_proxy(proxy != nullptr ? 1 : 0) == 0) {
+      LOG_NMP("failed to get a D-Bus proxy: %s", error->message);
+      LogError(__func__, *error);
+      continue;
+    }
+    RefPtr<GVariant> res = dont_AddRef(
+        g_dbus_proxy_call_sync(proxy, "Close", nullptr, G_DBUS_CALL_FLAGS_NONE,
+                               -1, nullptr, getter_Transfers(error)));
+    if (fb_media_nmpt_has_res(res != nullptr ? 1 : 0) == 0) {
+      LOG_NMP("failed to close session: %s", error->message);
+      LogError(__func__, *error);
+    }
+#else
     if (!proxy) {
       LOG_NMP("failed to get a D-Bus proxy: %s", error->message);
       LogError(__func__, *error);
@@ -139,11 +196,17 @@ NativeMessagingPortal::~NativeMessagingPortal() {
       LOG_NMP("failed to close session: %s", error->message);
       LogError(__func__, *error);
     }
+#endif
   }
 }
 
 NS_IMETHODIMP
 NativeMessagingPortal::ShouldUse(bool* aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nmpt_has_result_ptr(aResult != nullptr ? 1 : 0) == 0) {
+    return NS_ERROR_INVALID_ARG;
+  }
+#endif
   *aResult = widget::ShouldUsePortal(widget::PortalKind::NativeMessaging);
   LOG_NMP("will %sbe used", *aResult ? "" : "not ");
   return NS_OK;
