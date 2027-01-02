@@ -1081,6 +1081,29 @@ void nsTSubstring<T>::StripTaggedASCII(const ASCIIMaskArray& aToStrip) {
 
 template <typename T>
 void nsTSubstring<T>::StripCRLF() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (this->mLength > 0) {
+    if (!EnsureMutable()) {
+      AllocFailed(this->mLength);
+    }
+    uint64_t fbNewLen = 0;
+    int32_t fbRc = -1;
+    if constexpr (std::is_same_v<T, char>) {
+      fbRc = fb_str_strip_crlf_inplace(
+          reinterpret_cast<uint8_t*>(this->mData),
+          static_cast<uint64_t>(this->mLength), &fbNewLen);
+    } else if constexpr (std::is_same_v<T, char16_t>) {
+      fbRc = fb_str_strip_crlf_inplace_u16(
+          reinterpret_cast<uint16_t*>(this->mData),
+          static_cast<uint64_t>(this->mLength), &fbNewLen);
+    }
+    if (fbRc == 0 && fbNewLen <= static_cast<uint64_t>(this->mLength)) {
+      this->mData[fbNewLen] = char_type(0);
+      this->mLength = static_cast<size_type>(fbNewLen);
+      return;
+    }
+  }
+#endif
   // Expanding this call to copy the code from StripTaggedASCII
   // instead of just calling it does somewhat help with performance
   // but it is not worth it given the duplicated code.
@@ -1518,6 +1541,27 @@ bool nsTSubstring<T>::StripWhitespace(const fallible_t&) {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint64_t fbNewLen = 0;
+    int32_t fbRc = -1;
+    if constexpr (std::is_same_v<T, char>) {
+      fbRc = fb_str_strip_ws_inplace(
+          reinterpret_cast<uint8_t*>(this->mData),
+          static_cast<uint64_t>(this->mLength), &fbNewLen);
+    } else if constexpr (std::is_same_v<T, char16_t>) {
+      fbRc = fb_str_strip_ws_inplace_u16(
+          reinterpret_cast<uint16_t*>(this->mData),
+          static_cast<uint64_t>(this->mLength), &fbNewLen);
+    }
+    if (fbRc == 0 && fbNewLen <= static_cast<uint64_t>(this->mLength)) {
+      this->mData[fbNewLen] = char_type(0);
+      this->mLength = static_cast<size_type>(fbNewLen);
+      return true;
+    }
+  }
+#endif
+
   this->StripTaggedASCII(mozilla::ASCIIMask::MaskWhitespace());
   return true;
 }
@@ -1570,6 +1614,18 @@ void nsTSubstring<T>::ReplaceChar(const string_view& aSet, char_type aNewChar) {
   if (!this->EnsureMutable()) {
     this->AllocFailed(this->mLength);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if constexpr (std::is_same_v<T, char>) {
+    if (fb_str_replace_char_in_set_inplace(
+            reinterpret_cast<uint8_t*>(this->mData + i),
+            static_cast<uint64_t>(this->mLength - i),
+            reinterpret_cast<const uint8_t*>(aSet.data()),
+            static_cast<uint64_t>(aSet.size()),
+            static_cast<uint8_t>(aNewChar)) == 0) {
+      return;
+    }
+  }
+#endif
   for (; i != kNotFound; i = this->FindCharInSet(aSet, i + 1)) {
     this->mData[i] = aNewChar;
   }
@@ -1710,6 +1766,34 @@ bool nsTSubstring<T>::ReplaceSubstring(const self_type& aTarget,
 template <typename T>
 void nsTSubstring<T>::Trim(const std::string_view& aSet, bool aTrimLeading,
                            bool aTrimTrailing, bool aIgnoreQuotes) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if constexpr (std::is_same_v<T, char>) {
+    uint64_t fbStart = 0;
+    uint64_t fbEnd = this->mLength;
+    if (fb_str_trim_bounds(reinterpret_cast<const uint8_t*>(this->mData),
+                           static_cast<uint64_t>(this->mLength),
+                           reinterpret_cast<const uint8_t*>(aSet.data()),
+                           static_cast<uint64_t>(aSet.size()),
+                           aTrimLeading ? 1 : 0, aTrimTrailing ? 1 : 0,
+                           aIgnoreQuotes ? 1 : 0, &fbStart, &fbEnd) == 0 &&
+        fbStart <= fbEnd && fbEnd <= static_cast<uint64_t>(this->mLength)) {
+      const bool hasQuotes =
+          aIgnoreQuotes && this->mLength > 2 &&
+          this->mData[0] == this->mData[this->mLength - 1] &&
+          (this->mData[0] == '\'' || this->mData[0] == '"');
+      const uint32_t base = hasQuotes ? 1 : 0;
+      const uint32_t origEnd = this->mLength - base;
+      if (fbEnd < origEnd) {
+        this->Cut(static_cast<uint32_t>(fbEnd),
+                  origEnd - static_cast<uint32_t>(fbEnd));
+      }
+      if (fbStart > base) {
+        this->Cut(base, static_cast<uint32_t>(fbStart) - base);
+      }
+      return;
+    }
+  }
+#endif
   char_type* start = this->mData;
   char_type* end = this->mData + this->mLength;
 

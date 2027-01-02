@@ -10545,6 +10545,46 @@ int32_t fb_str_compress_ws_inplace_u16(
     uint8_t trim_trailing,
     uint64_t *out_len);
 
+/* ---------- Wave 36: nsTSubstring (StripCRLF, StripWhitespace, ReplaceCharInSet, TrimBounds) ---------- */
+
+int32_t fb_str_strip_crlf_inplace(
+    uint8_t *buf_ptr,
+    uint64_t buf_len,
+    uint64_t *out_len);
+
+int32_t fb_str_strip_crlf_inplace_u16(
+    uint16_t *buf_ptr,
+    uint64_t buf_len,
+    uint64_t *out_len);
+
+int32_t fb_str_strip_ws_inplace(
+    uint8_t *buf_ptr,
+    uint64_t buf_len,
+    uint64_t *out_len);
+
+int32_t fb_str_strip_ws_inplace_u16(
+    uint16_t *buf_ptr,
+    uint64_t buf_len,
+    uint64_t *out_len);
+
+int32_t fb_str_replace_char_in_set_inplace(
+    uint8_t *buf_ptr,
+    uint64_t buf_len,
+    const uint8_t *set_ptr,
+    uint64_t set_len,
+    uint8_t new_ch);
+
+int32_t fb_str_trim_bounds(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    const uint8_t *set_ptr,
+    uint64_t set_len,
+    uint8_t trim_leading,
+    uint8_t trim_trailing,
+    uint8_t ignore_quotes,
+    uint64_t *out_start,
+    uint64_t *out_end);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
