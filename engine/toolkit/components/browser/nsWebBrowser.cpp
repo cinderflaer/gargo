@@ -4,6 +4,9 @@
 
 // Local Includes
 #include "nsWebBrowser.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 // Hack: nsIOpenWindowInfo depends on this without being able to include it
 #include "mozilla/Assertions.h"
@@ -1133,6 +1136,18 @@ nsWebBrowser::HandleEvent(Event* aEvent) {
 
   nsAutoString eventType;
   aEvent->GetType(eventType);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fbDragKind = fb_media_wb_drag_event_kind_u16(
+      reinterpret_cast<const uint16_t*>(eventType.BeginReading()),
+      static_cast<uint64_t>(eventType.Length()));
+  if (fbDragKind == 1) {
+    bool canDropLink = false;
+    handler->CanDropLink(dragEvent, false, &canDropLink);
+    if (canDropLink) {
+      aEvent->PreventDefault();
+    }
+  } else if (fbDragKind == 2) {
+#else
   if (eventType.EqualsLiteral("dragover")) {
     bool canDropLink = false;
     handler->CanDropLink(dragEvent, false, &canDropLink);
@@ -1140,6 +1155,7 @@ nsWebBrowser::HandleEvent(Event* aEvent) {
       aEvent->PreventDefault();
     }
   } else if (eventType.EqualsLiteral("drop")) {
+#endif
     nsCOMPtr<nsIWebNavigation> webnav = this;
 
     // The page might have cancelled the dragover event itself, so check to
@@ -1333,6 +1349,30 @@ ChromeTooltipListener::HandleEvent(Event* aEvent) {
   nsAutoString eventType;
   aEvent->GetType(eventType);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_media_wb_tooltip_event_kind_u16(
+      reinterpret_cast<const uint16_t*>(eventType.BeginReading()),
+      static_cast<uint64_t>(eventType.Length()))) {
+    case 1:
+      return HideTooltip();
+    case 2: {
+      WidgetKeyboardEvent* keyEvent =
+          aEvent->WidgetEventPtr()->AsKeyboardEvent();
+      if (nsXULTooltipListener::KeyEventHidesTooltip(*keyEvent)) {
+        return HideTooltip();
+      }
+      return NS_OK;
+    }
+    case 3:
+      // Reset flag so that tooltip will display on the next MouseMove
+      mTooltipShownOnce = false;
+      return HideTooltip();
+    case 4:
+      return MouseMove(aEvent);
+    default:
+      break;
+  }
+#else
   if (eventType.EqualsLiteral("mousedown")) {
     return HideTooltip();
   } else if (eventType.EqualsLiteral("keydown")) {
@@ -1348,6 +1388,7 @@ ChromeTooltipListener::HandleEvent(Event* aEvent) {
   } else if (eventType.EqualsLiteral("mousemove")) {
     return MouseMove(aEvent);
   }
+#endif
 
   NS_ERROR("Unexpected event type");
   return NS_OK;

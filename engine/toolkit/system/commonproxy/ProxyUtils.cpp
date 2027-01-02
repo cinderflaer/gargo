@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "ProxyUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include "mozilla/Atomics.h"
 #include "mozilla/IntegerRange.h"
@@ -174,6 +177,14 @@ static bool IsInNoProxyList(const nsACString& aScheme, const nsACString& aHost,
 
   int32_t effectivePort = aPort;
   if (aPort == -1) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int32_t fbPort = fb_media_proxy_default_port(
+        reinterpret_cast<const uint8_t*>(aScheme.BeginReading()),
+        static_cast<uint64_t>(aScheme.Length()));
+    if (fbPort > 0) {
+      effectivePort = fbPort;
+    }
+#else
     if (aScheme.EqualsLiteral("http") || aScheme.EqualsLiteral("ws")) {
       effectivePort = 80;
     } else if (aScheme.EqualsLiteral("https") || aScheme.EqualsLiteral("wss")) {
@@ -181,10 +192,17 @@ static bool IsInNoProxyList(const nsACString& aScheme, const nsACString& aHost,
     } else if (aScheme.EqualsLiteral("ftp")) {
       effectivePort = 21;
     }
+#endif
   }
 
   nsAutoCString noProxy(noProxyVal);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_proxy_is_wildcard_noproxy(
+          reinterpret_cast<const uint8_t*>(noProxy.BeginReading()),
+          static_cast<uint64_t>(noProxy.Length()))) return true;
+#else
   if (noProxy.EqualsLiteral("*")) return true;
+#endif
 
   noProxy.StripWhitespace();
 

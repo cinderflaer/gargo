@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozilla/BackgroundTasks.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include "nsIBackgroundTasksManager.h"
 #include "nsICommandLine.h"
@@ -246,22 +249,40 @@ nsresult BackgroundTasks::RunBackgroundTask(nsICommandLine* aCmdLine) {
 }
 
 bool BackgroundTasks::IsUpdatingTaskName(const nsCString& aName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_bgtask_is_updating(
+             reinterpret_cast<const uint8_t*>(aName.BeginReading()),
+             static_cast<uint64_t>(aName.Length())) != 0;
+#else
   return aName.EqualsLiteral("backgroundupdate") ||
          aName.EqualsLiteral("shouldprocessupdates");
+#endif
 }
 
 bool BackgroundTasks::IsEphemeralProfileTaskName(const nsCString& aName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_bgtask_is_ephemeral(
+             reinterpret_cast<const uint8_t*>(aName.BeginReading()),
+             static_cast<uint64_t>(aName.Length())) != 0;
+#else
   return !(aName.EqualsLiteral("backgroundupdate") ||
            aName.EqualsLiteral("defaultagent") ||
            aName.EqualsLiteral("message") ||  // Just for development.
            aName.EqualsLiteral("not_ephemeral_profile"));  // Just for testing.
+#endif
 }
 
 bool BackgroundTasks::IsNoOutputTaskName(const nsCString& aName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_bgtask_is_no_output(
+             reinterpret_cast<const uint8_t*>(aName.BeginReading()),
+             static_cast<uint64_t>(aName.Length())) != 0;
+#else
   return aName.EqualsLiteral("pingsender") ||
          aName.EqualsLiteral("removeDirectory") ||
          aName.EqualsLiteral("removeProfileFiles") ||
          aName.EqualsLiteral("no_output");  // Just for testing.
+#endif
 }
 
 nsCString BackgroundTasks::GetProfilePrefix(const nsCString& aInstallHash) {

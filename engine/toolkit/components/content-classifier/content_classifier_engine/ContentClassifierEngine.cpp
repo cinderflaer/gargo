@@ -3,6 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 #include "mozilla/ContentClassifierEngine.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "ContentClassifierFeatureUtils.h"
 #include "ContentClassifierService.h"
 #include "mozilla/BasePrincipal.h"
@@ -69,8 +72,15 @@ ContentClassifierEngineResult ContentClassifierEngine::CheckNetworkRequest(
   nsCString exception;
 
   // The document load type is exclusive to the top-level load.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool topLevelDocumentLoad =
+      fb_media_cc_request_type_kind(
+          reinterpret_cast<const uint8_t*>(aRequest.mRequestType.BeginReading()),
+          static_cast<uint64_t>(aRequest.mRequestType.Length())) == 2;
+#else
   const bool topLevelDocumentLoad =
       aRequest.mRequestType.EqualsLiteral("document");
+#endif
 
   const nsCString* sourceHostname = &aRequest.mSourceHostname;
   bool thirdParty = aRequest.mThirdPartyToSource;
@@ -257,6 +267,11 @@ ContentClassifierRequest::ContentClassifierRequest(nsIChannel* aChannel)
 }
 
 static bool IsValidRequestType(const nsACString& aRequestType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_cc_request_type_kind(
+             reinterpret_cast<const uint8_t*>(aRequestType.BeginReading()),
+             static_cast<uint64_t>(aRequestType.Length())) != 0;
+#else
   return aRequestType.EqualsLiteral("csp_report") ||
          aRequestType.EqualsLiteral("document") ||
          aRequestType.EqualsLiteral("font") ||
@@ -270,6 +285,7 @@ static bool IsValidRequestType(const nsACString& aRequestType) {
          aRequestType.EqualsLiteral("websocket") ||
          aRequestType.EqualsLiteral("xmlhttprequest") ||
          aRequestType.EqualsLiteral("other");
+#endif
 }
 
 ContentClassifierRequest::ContentClassifierRequest(
@@ -283,8 +299,17 @@ ContentClassifierRequest::ContentClassifierRequest(
       mPrivateBrowsing(aPrivateBrowsing),
       mValid(false),
       mIsNonRecommendedAddon(aIsNonRecommendedAddon),
+#ifdef MOZ_FIREBLOOD_GECKO
+      mPassiveContent([&]() {
+        const int32_t fbKind = fb_media_cc_request_type_kind(
+            reinterpret_cast<const uint8_t*>(aRequestType.BeginReading()),
+            static_cast<uint64_t>(aRequestType.Length()));
+        return fbKind == 4 || fbKind == 5;
+      }()) {
+#else
       mPassiveContent(aRequestType.EqualsLiteral("image") ||
                       aRequestType.EqualsLiteral("media")) {
+#endif
   if (!IsValidRequestType(aRequestType)) return;
 
   nsCOMPtr<nsIURI> uri;

@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "AddonManagerStartup.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "AddonManagerStartup-inlines.h"
 
 #include "jsapi.h"
@@ -813,6 +816,32 @@ AddonManagerStartup::RegisterChrome(nsIURI* manifestURI,
     nsCString type = vals[0];
     vals.RemoveElementAt(0);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int32_t fbTypeKind = fb_media_addon_manifest_type_kind(
+        reinterpret_cast<const uint8_t*>(type.BeginReading()),
+        static_cast<uint64_t>(type.Length()));
+    if (fbTypeKind == 1) {
+      NS_ENSURE_TRUE(vals.Length() == 2, NS_ERROR_INVALID_ARG);
+      overrides.AppendElement(std::move(vals));
+    } else if (fbTypeKind == 2) {
+      if (vals.Length() == 3 &&
+          fb_media_addon_is_content_accessible(
+              reinterpret_cast<const uint8_t*>(vals[2].BeginReading()),
+              static_cast<uint64_t>(vals[2].Length()))) {
+        vals.RemoveElementAt(2);
+        content.AppendElement(ContentEntry(
+            std::move(vals), nsChromeRegistry::CONTENT_ACCESSIBLE));
+      } else {
+        NS_ENSURE_TRUE(vals.Length() == 2, NS_ERROR_INVALID_ARG);
+        content.AppendElement(ContentEntry(std::move(vals)));
+      }
+    } else if (fbTypeKind == 3) {
+      NS_ENSURE_TRUE(vals.Length() == 3, NS_ERROR_INVALID_ARG);
+      locales.AppendElement(std::move(vals));
+    } else {
+      return NS_ERROR_INVALID_ARG;
+    }
+#else
     if (type.EqualsLiteral("override")) {
       NS_ENSURE_TRUE(vals.Length() == 2, NS_ERROR_INVALID_ARG);
       overrides.AppendElement(std::move(vals));
@@ -832,6 +861,7 @@ AddonManagerStartup::RegisterChrome(nsIURI* manifestURI,
     } else {
       return NS_ERROR_INVALID_ARG;
     }
+#endif
   }
 
   if (!sObserverRegistered) {

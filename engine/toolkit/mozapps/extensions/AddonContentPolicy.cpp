@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "AddonContentPolicy.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include "mozilla/dom/nsCSPContext.h"
 #include "nsCOMPtr.h"
@@ -102,6 +105,51 @@ class CSPValidator final : public nsCSPSrcVisitor {
     src.getScheme(scheme);
     src.getHost(host);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int32_t fbSchemeKind = fb_media_addon_csp_scheme_kind_u16(
+        reinterpret_cast<const uint16_t*>(scheme.BeginReading()),
+        static_cast<uint64_t>(scheme.Length()));
+    if (fbSchemeKind == 1) {
+      // Allow localhost on http
+      if (mPermittedPolicy & nsIAddonContentPolicy::CSP_ALLOW_LOCALHOST &&
+          HostIsLocal(host)) {
+        return true;
+      }
+      FormatError("csp-error-illegal-protocol"_ns, "scheme"_ns, scheme);
+      return false;
+    }
+    if (fbSchemeKind == 2) {
+      if (mPermittedPolicy & nsIAddonContentPolicy::CSP_ALLOW_LOCALHOST &&
+          HostIsLocal(host)) {
+        return true;
+      }
+      if (!(mPermittedPolicy & nsIAddonContentPolicy::CSP_ALLOW_REMOTE)) {
+        FormatError("csp-error-illegal-protocol"_ns, "scheme"_ns, scheme);
+        return false;
+      }
+      if (!HostIsAllowed(host)) {
+        FormatError("csp-error-illegal-host-wildcard"_ns, "scheme"_ns, scheme);
+        return false;
+      }
+    } else if (fbSchemeKind == 3) {
+      // The CSP parser silently converts 'self' keywords to the origin
+      // URL, so we need to reconstruct the URL to see if it was present.
+      if (!mFoundSelf) {
+        nsAutoString url(u"moz-extension://");
+        url.Append(host);
+
+        mFoundSelf = url.Equals(mURL);
+      }
+
+      if (host.IsEmpty() || host.EqualsLiteral("*")) {
+        FormatError("csp-error-missing-host"_ns, "scheme"_ns, scheme);
+        return false;
+      }
+    } else if (!SchemeInList(scheme, allowedSchemes)) {
+      FormatError("csp-error-illegal-protocol"_ns, "scheme"_ns, scheme);
+      return false;
+    }
+#else
     if (scheme.LowerCaseEqualsLiteral("http")) {
       // Allow localhost on http
       if (mPermittedPolicy & nsIAddonContentPolicy::CSP_ALLOW_LOCALHOST &&
@@ -142,6 +190,7 @@ class CSPValidator final : public nsCSPSrcVisitor {
       FormatError("csp-error-illegal-protocol"_ns, "scheme"_ns, scheme);
       return false;
     }
+#endif
 
     return true;
   };
@@ -222,7 +271,13 @@ class CSPValidator final : public nsCSPSrcVisitor {
  private:
   // Validators
   bool HostIsLocal(nsAString& host) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_media_addon_csp_host_is_local_u16(
+               reinterpret_cast<const uint16_t*>(host.BeginReading()),
+               static_cast<uint64_t>(host.Length())) != 0;
+#else
     return host.EqualsLiteral("localhost") || host.EqualsLiteral("127.0.0.1");
+#endif
   }
 
   bool HostIsAllowed(nsAString& host) {

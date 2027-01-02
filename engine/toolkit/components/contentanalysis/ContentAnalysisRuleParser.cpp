@@ -2,6 +2,9 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 #include "ContentAnalysisRuleParser.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include "mozilla/dom/ContentAnalysisBinding.h"
 #include "mozilla/Logging.h"
@@ -52,6 +55,29 @@ using AnalysisType = nsIContentAnalysisRequest::AnalysisType;
 // Map an enterprise-console action name to its value. Returns false for an
 // unrecognized name.
 bool ActionToAnalysisType(const nsAString& aAction, uint32_t* aOut) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_media_ca_action_kind_u16(
+      reinterpret_cast<const uint16_t*>(aAction.BeginReading()),
+      static_cast<uint64_t>(aAction.Length()))) {
+    case 1:
+      *aOut = static_cast<uint32_t>(AnalysisType::eFileDownloaded);
+      return true;
+    case 2:
+      *aOut = static_cast<uint32_t>(AnalysisType::eFileAttached);
+      return true;
+    case 3:
+      *aOut = static_cast<uint32_t>(AnalysisType::eBulkDataEntry);
+      return true;
+    case 4:
+      *aOut = static_cast<uint32_t>(AnalysisType::ePrint);
+      return true;
+    default:
+      MOZ_LOG(gContentAnalysisLog, LogLevel::Error,
+              ("Unrecognized analysis type \"%s\"",
+               NS_ConvertUTF16toUTF8(aAction).get()));
+      return false;
+  }
+#else
   if (aAction.LowerCaseEqualsLiteral("filedownload")) {
     *aOut = static_cast<uint32_t>(AnalysisType::eFileDownloaded);
   } else if (aAction.LowerCaseEqualsLiteral("fileupload")) {
@@ -67,11 +93,32 @@ bool ActionToAnalysisType(const nsAString& aAction, uint32_t* aOut) {
     return false;
   }
   return true;
+#endif
 }
 
 // Map the rule's "Type" (case-insensitive) to the nsIContentAnalysisRule
 // verdict discriminant. Returns false for an unrecognized type.
 bool TypeToVerdict(const nsAString& aType, uint8_t* aOut) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_media_ca_verdict_kind_u16(
+      reinterpret_cast<const uint16_t*>(aType.BeginReading()),
+      static_cast<uint64_t>(aType.Length()))) {
+    case 1:
+      *aOut = nsIContentAnalysisRule::REPORT;
+      return true;
+    case 2:
+      *aOut = nsIContentAnalysisRule::WARN;
+      return true;
+    case 3:
+      *aOut = nsIContentAnalysisRule::BLOCK;
+      return true;
+    default:
+      MOZ_LOG(
+          gContentAnalysisLog, LogLevel::Error,
+          ("Unrecognized rule type \"%s\"", NS_ConvertUTF16toUTF8(aType).get()));
+      return false;
+  }
+#else
   if (aType.LowerCaseEqualsLiteral("report")) {
     *aOut = nsIContentAnalysisRule::REPORT;
   } else if (aType.LowerCaseEqualsLiteral("warn")) {
@@ -85,6 +132,7 @@ bool TypeToVerdict(const nsAString& aType, uint8_t* aOut) {
     return false;
   }
   return true;
+#endif
 }
 
 nsTArray<nsString> ToStringArray(const dom::Sequence<nsString>& aSeq) {

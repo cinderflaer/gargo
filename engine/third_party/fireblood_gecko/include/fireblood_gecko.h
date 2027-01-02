@@ -17369,6 +17369,62 @@ uint8_t fb_xpcom_wordbrk_in_bounds(uint32_t pos, uint32_t len);
 uint32_t fb_xpcom_seek_pos_clamp(uint32_t cur, uint32_t target, uint8_t forward);
 uint32_t fb_xpcom_tee_bytes_left(uint32_t remaining, uint32_t written);
 
+int32_t fb_media_cc_request_type_kind(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_bgtask_is_updating(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_bgtask_is_ephemeral(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_bgtask_is_no_output(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_addon_csp_scheme_kind_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_addon_csp_host_is_local_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_ca_action_kind_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_ca_verdict_kind_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_addon_manifest_type_kind(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_addon_is_content_accessible(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_proxy_default_port(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_proxy_is_wildcard_noproxy(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_wb_drag_event_kind_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_wb_tooltip_event_kind_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
