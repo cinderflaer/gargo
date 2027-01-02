@@ -10216,6 +10216,43 @@ int32_t fb_url_to_lower_cstr_inplace(
     uint8_t *buf_ptr,
     uint64_t max_len);
 
+/* ---------- Wave 28: nsColor (Hex/LooseHex/Compose) & nsEscape (Unescape/HTML/nsEscape) ---------- */
+
+int32_t fb_gfx_hex_to_rgba_u16(
+    const uint16_t *src_ptr,
+    uint64_t len_u16,
+    int32_t allow_alpha,
+    uint32_t *out_rgba);
+
+int32_t fb_gfx_loose_hex_to_rgb_u16(
+    const uint16_t *src_ptr,
+    uint64_t len_u16,
+    uint32_t *out_rgba);
+
+uint32_t fb_gfx_compose_colors(
+    uint32_t bg,
+    uint32_t fg);
+
+int32_t fb_url_unescape_count_inplace(
+    uint8_t *buf_ptr,
+    uint64_t buf_len,
+    uint64_t *out_len);
+
+int32_t fb_html_escape_append(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
+int32_t fb_url_ns_escape(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t flags,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

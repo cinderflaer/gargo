@@ -9,6 +9,9 @@
 #include "nsASCIIMask.h"
 #include "nsCRT.h"
 #include "nsTArray.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 static const char hexCharsUpper[] = "0123456789ABCDEF";
 static const char hexCharsUpperLower[] = "0123456789ABCDEFabcdef";
@@ -86,6 +89,33 @@ char* nsEscape(const char* aStr, size_t aLength, size_t* aOutputLength,
   if (!aStr) {
     return nullptr;
   }
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint64_t need = 0;
+    const int32_t probeRc = fb_url_ns_escape(
+        reinterpret_cast<const uint8_t*>(aStr),
+        static_cast<uint64_t>(aLength), static_cast<uint32_t>(aFlags), nullptr,
+        0, &need);
+    if ((probeRc == FB_OK || probeRc == -4) && need < UINT32_MAX) {
+      char* result = static_cast<char*>(moz_xmalloc(static_cast<size_t>(need) + 1));
+      uint64_t written = 0;
+      if (need == 0 ||
+          fb_url_ns_escape(reinterpret_cast<const uint8_t*>(aStr),
+                           static_cast<uint64_t>(aLength),
+                           static_cast<uint32_t>(aFlags),
+                           reinterpret_cast<uint8_t*>(result), need,
+                           &written) == FB_OK) {
+        result[need] = '\0';
+        if (aOutputLength) {
+          *aOutputLength = static_cast<size_t>(need);
+        }
+        return result;
+      }
+      free(result);
+    }
+  }
+#endif
 
   size_t charsToEscape = 0;
 
@@ -177,6 +207,18 @@ int32_t nsUnescapeCount(char* aStr)
     return 0;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const size_t slen = strlen(aStr);
+    uint64_t outLen = 0;
+    if (fb_url_unescape_count_inplace(reinterpret_cast<uint8_t*>(aStr),
+                                      static_cast<uint64_t>(slen),
+                                      &outLen) == FB_OK) {
+      return static_cast<int32_t>(outLen);
+    }
+  }
+#endif
+
   while (*src) {
     c1[0] = *(src + 1);
     if (*(src + 1) == '\0') {
@@ -208,6 +250,34 @@ int32_t nsUnescapeCount(char* aStr)
 } /* NET_UnEscapeCnt */
 
 void nsAppendEscapedHTML(const nsACString& aSrc, nsACString& aDst) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const uint64_t slen = static_cast<uint64_t>(aSrc.Length());
+    if (slen == 0) {
+      return;
+    }
+    uint64_t need = 0;
+    const int32_t probeRc = fb_html_escape_append(
+        reinterpret_cast<const uint8_t*>(aSrc.BeginReading()), slen, nullptr, 0,
+        &need);
+    if ((probeRc == FB_OK || probeRc == -4) && need > 0) {
+      mozilla::CheckedInt<nsACString::size_type> newLen = aDst.Length();
+      newLen += static_cast<nsACString::size_type>(need);
+      if (newLen.isValid()) {
+        const size_t oldLen = aDst.Length();
+        aDst.SetLength(newLen.value());
+        uint64_t written = 0;
+        if (fb_html_escape_append(
+                reinterpret_cast<const uint8_t*>(aSrc.BeginReading()), slen,
+                reinterpret_cast<uint8_t*>(aDst.BeginWriting() + oldLen), need,
+                &written) == FB_OK) {
+          return;
+        }
+        aDst.SetLength(oldLen);
+      }
+    }
+  }
+#endif
   // Preparation: aDst's length will increase by at least aSrc's length. If the
   // addition overflows, we skip this, which is fine, and we'll likely abort
   // while (infallibly) appending due to aDst becoming too large.

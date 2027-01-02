@@ -11,6 +11,9 @@
 #include "nsString.h"          // for nsAutoCString, nsString, etc
 #include "nscore.h"            // for nsAString, etc
 #include "prtypes.h"           // for PR_BEGIN_MACRO, etc
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -37,6 +40,22 @@ static int ComponentValue(const char16_t* aColorSpec, int aLen, int color,
 
 bool NS_HexToRGBA(const nsAString& aColorSpec, nsHexColorType aType,
                   nscolor* aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint32_t fbRgba = 0;
+    const int32_t fbRc = fb_gfx_hex_to_rgba_u16(
+        reinterpret_cast<const uint16_t*>(aColorSpec.BeginReading()),
+        static_cast<uint64_t>(aColorSpec.Length()),
+        aType == nsHexColorType::NoAlpha ? 0 : 1, &fbRgba);
+    if (fbRc == 1) {
+      *aResult = static_cast<nscolor>(fbRgba);
+      return true;
+    }
+    if (fbRc == 0) {
+      return false;
+    }
+  }
+#endif
   const char16_t* buffer = aColorSpec.BeginReading();
 
   int nameLen = aColorSpec.Length();
@@ -92,6 +111,21 @@ bool NS_HexToRGBA(const nsAString& aColorSpec, nsHexColorType aType,
 // This implements part of the algorithm for legacy behavior described in
 // http://www.whatwg.org/specs/web-apps/current-work/complete/common-microsyntaxes.html#rules-for-parsing-a-legacy-color-value
 bool NS_LooseHexToRGB(const nsString& aColorSpec, nscolor* aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint32_t fbRgba = 0;
+    const int32_t fbRc = fb_gfx_loose_hex_to_rgb_u16(
+        reinterpret_cast<const uint16_t*>(aColorSpec.get()),
+        static_cast<uint64_t>(aColorSpec.Length()), &fbRgba);
+    if (fbRc == 1) {
+      *aResult = static_cast<nscolor>(fbRgba);
+      return true;
+    }
+    if (fbRc == 0) {
+      return false;
+    }
+  }
+#endif
   if (aColorSpec.EqualsLiteral("transparent")) {
     return false;
   }
@@ -172,6 +206,10 @@ bool NS_LooseHexToRGB(const nsString& aColorSpec, nscolor* aResult) {
   FAST_DIVIDE_BY_255(target, (bg) * (255 - fgalpha) + (fg) * (fgalpha))
 
 nscolor NS_ComposeColors(nscolor aBG, nscolor aFG) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<nscolor>(fb_gfx_compose_colors(
+      static_cast<uint32_t>(aBG), static_cast<uint32_t>(aFG)));
+#endif
   // This function uses colors that are non premultiplied alpha.
   int r, g, b, a;
 
