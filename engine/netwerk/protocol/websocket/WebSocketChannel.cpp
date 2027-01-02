@@ -1899,7 +1899,12 @@ nsresult WebSocketChannel::ProcessInput(uint8_t* buffer, uint32_t count) {
           return NS_ERROR_UNEXPECTED;
         }
         // To add the header to 'Networking Dashboard' log
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_net_wsc_log_msg_ok(mConnectionLogService ? 1u : 0u,
+                                  mPrivateBrowsing ? 1u : 0u) != 0) {
+#else
         if (mConnectionLogService && !mPrivateBrowsing) {
+#endif
           mConnectionLogService->NewMsgReceived(mHost, mSerial, count);
           LOG(("Added new received msg for %s", mHost.get()));
         }
@@ -1939,14 +1944,23 @@ nsresult WebSocketChannel::ProcessInput(uint8_t* buffer, uint32_t count) {
         return NS_ERROR_FILE_TOO_BIG;
       }
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_net_wsc_revert_stack_ok(mFragmentAccumulator ? 1u : 0u,
+                                        totalAvail) != 0) {
+#else
   } else if (!mFragmentAccumulator && !totalAvail) {
+#endif
     // If we were working off a saved buffer state and there is no partial
     // frame or fragment in process, then revert to stack behavior
     LOG(("WebSocketChannel:: Internal buffering not needed anymore"));
     mBuffered = 0;
 
     // release memory if we've been processing a large message
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_wsc_shrink_buf_ok(mBufferSize, kIncomingBufferStableSize) != 0) {
+#else
     if (mBufferSize > kIncomingBufferStableSize) {
+#endif
       mBufferSize = kIncomingBufferStableSize;
       free(mBuffer);
       mBuffer = (uint8_t*)moz_xmalloc(mBufferSize);
@@ -1957,7 +1971,11 @@ nsresult WebSocketChannel::ProcessInput(uint8_t* buffer, uint32_t count) {
 
 /* static */
 void WebSocketChannel::ApplyMask(uint32_t mask, uint8_t* data, uint64_t len) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wsc_mask_skip(data ? 1u : 0u, len) != 0) return;
+#else
   if (!data || len == 0) return;
+#endif
 
 #ifdef MOZ_FIREBLOOD_GECKO
   // Convert Gecko host-order big-endian mask (byte 0 = mask >> 24) to
@@ -2142,7 +2160,11 @@ void WebSocketChannel::PrimeNewOutgoingMessage() {
     // and there isn't an internal error, use that.
     if (NS_SUCCEEDED(mStopOnClose)) {
       MutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_wsc_prime_has_script_code(mScriptCloseCode) != 0) {
+#else
       if (mScriptCloseCode) {
+#endif
         NetworkEndian::writeUint16(payload, mScriptCloseCode);
         mOutHeader[1] += 2;
         mHdrOutToSend = 4 + maskSize;
@@ -2166,7 +2188,11 @@ void WebSocketChannel::PrimeNewOutgoingMessage() {
       mHdrOutToSend = 4 + maskSize;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_wsc_fin_bidi_done(mServerClosed ? 1u : 0u) != 0) {
+#else
     if (mServerClosed) {
+#endif
       /* bidi close complete */
       mReleaseOnTransmit = 1;
     } else if (NS_FAILED(mStopOnClose)) {
@@ -2216,8 +2242,14 @@ void WebSocketChannel::PrimeNewOutgoingMessage() {
 
     // deflate the payload if PMCE is negotiated
     MutexAutoLock lock(mCompressorMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_wsc_deflate_eligible(
+            mPMCECompressor ? 1u : 0u, msgType == kMsgTypeString ? 1u : 0u,
+            msgType == kMsgTypeBinaryString ? 1u : 0u) != 0) {
+#else
     if (mPMCECompressor &&
         (msgType == kMsgTypeString || msgType == kMsgTypeBinaryString)) {
+#endif
       if (mCurrentOut->DeflatePayload(mPMCECompressor.get())) {
         // The payload was deflated successfully, set RSV1 bit
         mOutHeader[0] |= kRsv1Bit;
@@ -2346,7 +2378,11 @@ void WebSocketChannel::DeleteCurrentOutGoingMessage() {
 void WebSocketChannel::EnsureHdrOut(uint32_t size) {
   LOG(("WebSocketChannel::EnsureHdrOut() %p [%d]\n", this, size));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wsc_dynamic_grow(mDynamicOutputSize, size) != 0) {
+#else
   if (mDynamicOutputSize < size) {
+#endif
     mDynamicOutputSize = size;
     mDynamicOutput = (uint8_t*)moz_xrealloc(mDynamicOutput, mDynamicOutputSize);
   }
@@ -2416,7 +2452,12 @@ void WebSocketChannel::CleanupConnection() {
     mTransport = nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wsc_cleanup_rm_log(mConnectionLogService ? 1u : 0u,
+                                mPrivateBrowsing ? 1u : 0u) != 0) {
+#else
   if (mConnectionLogService && !mPrivateBrowsing) {
+#endif
     mConnectionLogService->RemoveHost(mHost, mSerial);
   }
 
@@ -2432,7 +2473,11 @@ void WebSocketChannel::StopSession(nsresult reason) {
 
   {
     MutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_wsc_stop_already(mStopped ? 1u : 0u) != 0) {
+#else
     if (mStopped) {
+#endif
       return;
     }
     mStopped = true;

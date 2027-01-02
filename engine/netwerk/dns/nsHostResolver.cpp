@@ -802,7 +802,12 @@ nsresult nsHostResolver::ResolveHost(const nsACString& aHost,
           LOG(("  No usable record in cache for host [%s] type %d.", host.get(),
                type));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_net_hres2_refresh_on_flag(
+                  flags, nsIDNSService::RESOLVE_REFRESH_CACHE) != 0) {
+#else
           if (flags & nsIDNSService::RESOLVE_REFRESH_CACHE) {
+#endif
             rec->Invalidate();
           }
 
@@ -829,7 +834,13 @@ nsresult nsHostResolver::ResolveHost(const nsACString& aHost,
                   : "refresh"_ns;
           glean::dns::cache_miss_reason.Get(RecordFamilyLabel(rec), missReason)
               .Add(1);
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_net_hres2_detach_cb_failed(
+                  NS_FAILED(rv) ? 1u : 0u,
+                  callback->isInList() ? 1u : 0u) != 0) {
+#else
           if (NS_FAILED(rv) && callback->isInList()) {
+#endif
             callback->remove();
           } else {
             LOG(
@@ -880,7 +891,12 @@ nsresult nsHostResolver::ResolveHost(const nsACString& aHost,
         }
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_hres2_cb_complete_needed(
+              result ? 1u : 0u, callback->isInList() ? 1u : 0u) != 0) {
+#else
       if (result && callback->isInList()) {
+#endif
         callback->remove();
       }
     }  // else (main path)
@@ -977,8 +993,14 @@ already_AddRefed<nsHostRecord> nsHostResolver::FromUnspecEntry(
   // If this is an IPV4 or IPV6 specific request, check if there is
   // an AF_UNSPEC entry we can use. Otherwise, hit the resolver...
   RefPtr<AddrHostRecord> addrRec = do_QueryObject(aRec);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hres2_unspec_candidate(
+          addrRec ? 1u : 0u, aFlags, nsIDNSService::RESOLVE_BYPASS_CACHE, af,
+          PR_AF_INET, PR_AF_INET6) != 0) {
+#else
   if (addrRec && !(aFlags & nsIDNSService::RESOLVE_BYPASS_CACHE) &&
       ((af == PR_AF_INET) || (af == PR_AF_INET6))) {
+#endif
     // Check for an AF_UNSPEC entry.
 
     const nsHostKey unspecKey(aHost, aTrrServer,
@@ -1011,8 +1033,16 @@ already_AddRefed<nsHostRecord> nsHostResolver::FromUnspecEntry(
           // family).
           nsTArray<NetAddr> addresses;
           for (const auto& addr : addrUnspecRec->addr_info->Addresses()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+            const bool afEq = af == addr.inet.family;
+            if (fb_net_hres2_unspec_addr_match(
+                    af, addr.inet.family,
+                    (afEq && addrUnspecRec->Blocklisted(&addr)) ? 1u : 0u) !=
+                0) {
+#else
             if ((af == addr.inet.family) &&
                 !addrUnspecRec->Blocklisted(&addr)) {
+#endif
               addresses.AppendElement(addr);
             }
           }
@@ -1123,7 +1153,13 @@ already_AddRefed<nsHostRecord> nsHostResolver::DequeueNextRecord() {
     return rec.forget();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hres2_dequeue_any_ok(
+          static_cast<uint32_t>(mActiveAnyThreadCount),
+          MaxResolverThreadsAnyPriority()) != 0) {
+#else
   if (mActiveAnyThreadCount < MaxResolverThreadsAnyPriority()) {
+#endif
     rec = mQueue.Dequeue(false);
     if (rec) {
       MOZ_ASSERT(IsMediumPriority(rec->flags) || IsLowPriority(rec->flags));
@@ -1141,7 +1177,12 @@ already_AddRefed<nsHostRecord> nsHostResolver::DequeueNextRecord() {
 
 void nsHostResolver::MaybeDispatchResolveHostTask() {
   mQueue.mLock.AssertCurrentThreadOwns();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hres2_maybe_dispatch_skip(mQueue.PendingCount(),
+                                       mShutdown ? 1u : 0u) != 0) {
+#else
   if (!mQueue.PendingCount() || mShutdown) {
+#endif
     return;
   }
   nsCOMPtr<nsIRunnable> event =
@@ -1201,6 +1242,13 @@ bool nsHostResolver::TRRServiceEnabledForRecord(nsHostRecord* aRec) {
     nsINetworkConnectivityService::ConnectivityState ipv4 = mNCS->GetIPv4();
     nsINetworkConnectivityService::ConnectivityState ipv6 = mNCS->GetIPv6();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_net_hres2_ncs_has_conn(
+               static_cast<uint32_t>(ipv4), static_cast<uint32_t>(ipv6),
+               static_cast<uint32_t>(nsINetworkConnectivityService::OK),
+               static_cast<uint32_t>(nsINetworkConnectivityService::UNKNOWN)) !=
+           0;
+#else
     if (ipv4 == nsINetworkConnectivityService::OK ||
         ipv6 == nsINetworkConnectivityService::OK) {
       return true;
@@ -1214,6 +1262,7 @@ bool nsHostResolver::TRRServiceEnabledForRecord(nsHostRecord* aRec) {
     }
 
     return false;
+#endif
   };
 
   if (!hasConnectivity()) {
@@ -1232,8 +1281,14 @@ bool nsHostResolver::TRRServiceEnabledForRecord(nsHostRecord* aRec) {
 // returns error if no TRR resolve is issued
 // it is impt this is not called while a native lookup is going on
 nsresult nsHostResolver::TrrLookup(nsHostRecord* aRec, TRR* pushedTRR) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hres2_trr_lookup_disabled(
+          Mode() == nsIDNSService::MODE_TRROFF ? 1u : 0u,
+          StaticPrefs::network_dns_disabled() ? 1u : 0u) != 0) {
+#else
   if (Mode() == nsIDNSService::MODE_TRROFF ||
       StaticPrefs::network_dns_disabled()) {
+#endif
     return NS_ERROR_UNKNOWN_HOST;
   }
   LOG(("TrrLookup host:%s af:%" PRId16, aRec->host.get(), aRec->af));
@@ -1290,8 +1345,18 @@ nsresult nsHostResolver::NativeLookup(nsHostRecord* aRec) {
   MOZ_ASSERT(aRec->IsAddrRecord() || IsNativeHTTPSEnabled());
   mQueue.mLock.AssertCurrentThreadOwns();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isHttpsSvc = aRec->type == nsIDNSService::RESOLVE_TYPE_HTTPSSVC;
+  if (fb_net_hres2_native_https_excl(
+          isHttpsSvc ? 1u : 0u,
+          (isHttpsSvc &&
+           TRRService::Get()->IsExcludedFromTRR(aRec->host, aRec->TRRMode()))
+              ? 1u
+              : 0u) != 0) {
+#else
   if (aRec->type == nsIDNSService::RESOLVE_TYPE_HTTPSSVC &&
       TRRService::Get()->IsExcludedFromTRR(aRec->host, aRec->TRRMode())) {
+#endif
     // If the host should be excluded from TRR
     // (meaning it's a local domain or in /etc/hosts)
     // then we probably shouldn't be using the HTTPS record for it either.

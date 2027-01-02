@@ -1512,7 +1512,11 @@ auto DocumentLoadListener::OpenDocument(
     const nsLoadFlags parentLoadFlags =
         aLoadState->CalculateChannelLoadFlags(browsingContext, aUriModified);
     const nsLoadFlags differing = parentLoadFlags ^ aLoadFlags;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_dll3_open_doc_diff(differing, allowedDifferentLoadFlags) != 0) {
+#else
     if (differing & ~allowedDifferentLoadFlags) {
+#endif
 #ifdef MOZ_DIAGNOSTIC_ASSERT_ENABLED
       MOZ_CRASH_UNSAFE_PRINTF(
           "DocumentLoadListener::OpenDocument: Unexpected load flags: "
@@ -1553,8 +1557,15 @@ auto DocumentLoadListener::OpenObject(
   // The content policy type is child-controlled; object loads must only
   // ever claim to be object or embed loads, as the parent bases
   // type-keyed security decisions (cookies, third-party status) on it.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_dll3_open_obj_bad_type(
+          static_cast<uint32_t>(aContentPolicyType),
+          static_cast<uint32_t>(nsIContentPolicy::TYPE_INTERNAL_OBJECT),
+          static_cast<uint32_t>(nsIContentPolicy::TYPE_INTERNAL_EMBED)) != 0) {
+#else
   if (aContentPolicyType != nsIContentPolicy::TYPE_INTERNAL_OBJECT &&
       aContentPolicyType != nsIContentPolicy::TYPE_INTERNAL_EMBED) {
+#endif
     *aRv = NS_ERROR_UNEXPECTED;
     return nullptr;
   }
@@ -1579,8 +1590,15 @@ auto DocumentLoadListener::OpenInParent(nsDocShellLoadState* aLoadState,
   // We currently only support passing nullptr for aLoadInfo for
   // top level browsing contexts.
   auto* browsingContext = GetDocumentBrowsingContext();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool topContent = browsingContext->IsTopContent();
+  if (fb_net_dll3_open_parent_invalid(
+          topContent ? 1u : 0u,
+          (topContent && browsingContext->GetContentParent()) ? 1u : 0u) != 0) {
+#else
   if (!browsingContext->IsTopContent() ||
       !browsingContext->GetContentParent()) {
+#endif
     LOG(("DocumentLoadListener::OpenInParent failed because of subdoc"));
     return nullptr;
   }
@@ -1601,10 +1619,17 @@ auto DocumentLoadListener::OpenInParent(nsDocShellLoadState* aLoadState,
 
   uint32_t cacheKey = 0;
   auto loadType = aLoadState->LoadType();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_dll3_load_type_has_cache_key(
+          loadType, LOAD_HISTORY, LOAD_RELOAD_NORMAL,
+          LOAD_RELOAD_CHARSET_CHANGE, LOAD_RELOAD_CHARSET_CHANGE_BYPASS_CACHE,
+          LOAD_RELOAD_CHARSET_CHANGE_BYPASS_PROXY_AND_CACHE) != 0) {
+#else
   if (loadType == LOAD_HISTORY || loadType == LOAD_RELOAD_NORMAL ||
       loadType == LOAD_RELOAD_CHARSET_CHANGE ||
       loadType == LOAD_RELOAD_CHARSET_CHANGE_BYPASS_CACHE ||
       loadType == LOAD_RELOAD_CHARSET_CHANGE_BYPASS_PROXY_AND_CACHE) {
+#endif
     if (loadingInfo) {
       cacheKey = loadingInfo->mInfo.GetCacheKey();
     }
@@ -1697,7 +1722,12 @@ static void NotifyLoadRetargeted(CanonicalBrowsingContext* aBrowsingContext) {
         MOZ_ASSERT(aValue.IsReject());
         DocumentLoadListener::OpenPromiseFailedType& rejectValue =
             aValue.RejectValue();
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_net_dll3_load_in_parent_fail(
+                rejectValue.mContinueNavigating ? 1u : 0u) != 0) {
+#else
         if (!rejectValue.mContinueNavigating) {
+#endif
           // If we're not switching the load to a new process, then it is
           // finished (and failed), and we should fire a state change to notify
           // observers. Normally the docshell would fire this, and it would get
@@ -1729,7 +1759,11 @@ bool DocumentLoadListener::SpeculativeLoadInParent(
       new DocumentLoadListener(aBrowsingContext, true);
 
   auto promise = listener->OpenInParent(aLoadState, true);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_dll3_spec_load_ok(promise ? 1u : 0u) != 0) {
+#else
   if (promise) {
+#endif
     aLoadState->SetSpeculativeListener(listener);
   }
   return !!promise;
@@ -1771,7 +1805,11 @@ void DocumentLoadListener::Disconnect(bool aContinueNavigating) {
   // Don't cancel ongoing early hints when continuing to load the web page.
   // Early hints are loaded earlier in the code and shouldn't get cancelled
   // here. See also: Bug 1765652
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_dll3_disconnect_cancel_hints(aContinueNavigating ? 1u : 0u) != 0) {
+#else
   if (!aContinueNavigating) {
+#endif
     mEarlyHintsService.Cancel("DocumentLoadListener::Disconnect"_ns);
   }
 
@@ -1786,7 +1824,12 @@ void DocumentLoadListener::Cancel(const nsresult& aStatusCode,
       ("DocumentLoadListener Cancel [this=%p, "
        "aStatusCode=%" PRIx32 " ]",
        this, static_cast<uint32_t>(aStatusCode)));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_dll3_cancel_already_resolved(mOpenPromiseResolved ? 1u : 0u) !=
+      0) {
+#else
   if (mOpenPromiseResolved) {
+#endif
     return;
   }
   if (mChannel) {
@@ -1890,7 +1933,12 @@ void DocumentLoadListener::FinishReplacementChannelSetup(nsresult aResult) {
   nsCOMPtr<nsIParentChannel> redirectChannel;
   nsresult rv = registrar->GetParentChannel(mRedirectChannelId,
                                             getter_AddRefs(redirectChannel));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_dll3_finish_repl_failed(NS_FAILED(rv) ? 1u : 0u,
+                                     redirectChannel ? 1u : 0u) != 0) {
+#else
   if (NS_FAILED(rv) || !redirectChannel) {
+#endif
     aResult = NS_ERROR_DOCUMENT_LOAD_LISTENER_NO_PARENT_CHANNEL;
   }
 
@@ -1987,7 +2035,11 @@ bool DocumentLoadListener::ResumeSuspendedChannel(
     httpChannel->SetApplyConversion(mOldApplyConversion);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_dll3_resume_not_finished(mIsFinished ? 1u : 0u) != 0) {
+#else
   if (!mIsFinished) {
+#endif
     mParentChannelListener->SetListenerAfterRedirect(aListener);
   }
 

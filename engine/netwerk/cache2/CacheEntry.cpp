@@ -875,8 +875,14 @@ bool CacheEntry::InvokeCallback(Callback& aCallback) MOZ_REQUIRES(mLock) {
       LOG(("Loading revalidating cache entry for %s",
            mURI->GetSpecOrDefault().get()));
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_ce2_invoke_busy(static_cast<uint32_t>(mState), WRITING,
+                               aCallback.mReadAlways ? 1u : 0u,
+                               REVALIDATING) != 0) {
+#else
     if (mState == WRITING ||
         (!aCallback.mReadAlways && mState == REVALIDATING)) {
+#endif
       if (!mBypassWriterLock) {
         // Prevent invoking other callbacks since one of them is now writing
         // or revalidating this entry.  No consumers should get this entry
@@ -913,7 +919,11 @@ bool CacheEntry::InvokeCallback(Callback& aCallback) MOZ_REQUIRES(mLock) {
         }
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_ce2_check_ready(static_cast<uint32_t>(mState), READY) != 0) {
+#else
       if (mState == READY) {
+#endif
         // Metadata present, validate the entry
         uint32_t checkResult;
         {
@@ -970,7 +980,12 @@ bool CacheEntry::InvokeCallback(Callback& aCallback) MOZ_REQUIRES(mLock) {
   }
 
   if (aCallback.mCallback) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_ce2_recheck_bypass(
+            mIsDoomed ? 1u : 0u, aCallback.mRecheckAfterWrite ? 1u : 0u) != 0) {
+#else
     if (!mIsDoomed && aCallback.mRecheckAfterWrite) {
+#endif
       // If we don't have data and the callback wants a complete entry,
       // don't invoke now.
       bool bypass = !mHasData;
@@ -1042,7 +1057,12 @@ void CacheEntry::InvokeAvailableCallback(Callback const& aCallback) {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ce2_avail_not_found(mIsDoomed ? 1u : 0u,
+                                 aCallback.mNotWanted ? 1u : 0u) != 0) {
+#else
   if (mIsDoomed || aCallback.mNotWanted) {
+#endif
     LOG(
         ("  doomed or not wanted, notifying OCEA with "
          "NS_ERROR_CACHE_KEY_NOT_FOUND"));
@@ -1051,7 +1071,12 @@ void CacheEntry::InvokeAvailableCallback(Callback const& aCallback) {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ce2_avail_ready_ok(state, READY, REVALIDATING,
+                                aCallback.mReadAlways ? 1u : 0u) != 0) {
+#else
   if (state == READY || (state == REVALIDATING && aCallback.mReadAlways)) {
+#endif
     LOG(("  ready/has-meta, notifying OCEA with entry and NS_OK"));
 
     if (!aCallback.mSecret) {
@@ -1067,7 +1092,12 @@ void CacheEntry::InvokeAvailableCallback(Callback const& aCallback) {
   }
 
   // R/O callbacks may do revalidation, let them fall through
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ce2_avail_ro_reject(aCallback.mReadOnly ? 1u : 0u,
+                                 aCallback.mRevalidating ? 1u : 0u) != 0) {
+#else
   if (aCallback.mReadOnly && !aCallback.mRevalidating) {
+#endif
     LOG(
         ("  r/o and not ready, notifying OCEA with "
          "NS_ERROR_CACHE_KEY_NOT_FOUND"));
@@ -1104,7 +1134,12 @@ void CacheEntry::InvokeAvailableCallback(Callback const& aCallback) {
 }
 
 void CacheEntry::OnFetched(Callback const& aCallback) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ce2_fetched_update_ok(NS_SUCCEEDED(mFileStatus) ? 1u : 0u,
+                                   aCallback.mSecret ? 1u : 0u) != 0) {
+#else
   if (NS_SUCCEEDED(mFileStatus) && !aCallback.mSecret) {
+#endif
     // Let the last-fetched and fetch-count properties be updated.
     mFile->OnFetched();
   }
@@ -1132,10 +1167,17 @@ void CacheEntry::OnHandleClosed(CacheEntryHandle const* aHandle) {
   LOG(("CacheEntry::OnHandleClosed [this=%p, state=%s, handle=%p]", this,
        StateString(mState), aHandle));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ce2_handle_closed_kill(
+          mIsDoomed ? 1u : 0u, NS_SUCCEEDED(mFileStatus) ? 1u : 0u,
+          static_cast<int32_t>(mHandlesCount), mWriter ? 1u : 0u,
+          (mWriter && mWriter != aHandle) ? 1u : 0u) != 0) {
+#else
   if (mIsDoomed && NS_SUCCEEDED(mFileStatus) &&
       // Note: mHandlesCount is dropped before this method is called
       (mHandlesCount == 0 ||
        (mHandlesCount == 1 && mWriter && mWriter != aHandle))) {
+#endif
     // This entry is no longer referenced from outside and is doomed.
     // We can do this also when there is just reference from the writer,
     // no one else could ever reach the written data.
@@ -1183,7 +1225,12 @@ void CacheEntry::OnHandleClosed(CacheEntryHandle const* aHandle) {
     mRevalidatingSince = TimeStamp();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ce2_handle_ready_fake_data(static_cast<uint32_t>(mState), READY,
+                                        mHasData ? 1u : 0u) != 0) {
+#else
   if (mState == READY && !mHasData) {
+#endif
     // We may get to this state when following steps happen:
     // 1. a new entry is given to a consumer
     // 2. the consumer calls MetaDataReady(), we transit to READY
@@ -1300,7 +1347,12 @@ nsresult CacheEntry::GetOnStopTime(uint64_t* aTime) {
 
 nsresult CacheEntry::GetReadyOrRevalidating(bool* aReady) {
   mozilla::MutexAutoLock lock(mLock);
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aReady = fb_net_ce2_is_ready_or_reval(static_cast<uint32_t>(mState), READY,
+                                         REVALIDATING) != 0;
+#else
   *aReady = (mState == READY || mState == REVALIDATING);
+#endif
   return NS_OK;
 }
 

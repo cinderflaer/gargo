@@ -879,7 +879,12 @@ nsresult Http3Session::ProcessEvents() {
         break;
       case Http3Event::Tag::ZeroRttRejected:
         LOG(("Http3Session::ProcessEvents - ZeroRttRejected"));
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_net_h3s2_zerortt_reset_ok(static_cast<uint32_t>(mState),
+                                         static_cast<uint32_t>(ZERORTT)) != 0) {
+#else
         if (mState == ZERORTT) {
+#endif
           mState = INITIALIZING;
           mTransactionCount = 0;
           Finish0Rtt(true);
@@ -891,7 +896,13 @@ nsresult Http3Session::ProcessEvents() {
         break;
       case Http3Event::Tag::ResumptionToken: {
         LOG(("Http3Session::ProcessEvents - ResumptionToken"));
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_net_h3s2_resump_token_save(
+                StaticPrefs::network_http_http3_enable_0rtt() ? 1u : 0u,
+                data.IsEmpty() ? 1u : 0u) != 0) {
+#else
         if (StaticPrefs::network_http_http3_enable_0rtt() && !data.IsEmpty()) {
+#endif
           LOG(("Got a resumption token"));
           nsAutoCString peerId;
           mSocketControl->GetPeerId(peerId);
@@ -941,11 +952,40 @@ nsresult Http3Session::ProcessEvents() {
         break;
       case Http3Event::Tag::ConnectionClosing:
         LOG(("Http3Session::ProcessEvents - ConnectionClosing"));
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_net_h3s2_closing_update_err(NS_SUCCEEDED(mError) ? 1u : 0u,
+                                           IsClosing() ? 1u : 0u) != 0) {
+#else
         if (NS_SUCCEEDED(mError) && !IsClosing()) {
+#endif
           mError = NS_ERROR_NET_HTTP3_PROTOCOL_ERROR;
           CloseConnectionTelemetry(event.connection_closing.error, true);
 
           auto isStatelessResetOrNoError = [](CloseError& aError) -> bool {
+#ifdef MOZ_FIREBLOOD_GECKO
+            uint64_t errCode = 0;
+            if (aError.tag == CloseError::Tag::TransportInternalErrorOther) {
+              errCode = aError.transport_internal_error_other._0;
+            } else if (aError.tag == CloseError::Tag::TransportError) {
+              errCode = aError.transport_error._0;
+            } else if (aError.tag == CloseError::Tag::PeerError) {
+              errCode = aError.peer_error._0;
+            } else if (aError.tag == CloseError::Tag::AppError) {
+              errCode = aError.app_error._0;
+            } else if (aError.tag == CloseError::Tag::PeerAppError) {
+              errCode = aError.peer_app_error._0;
+            }
+            return fb_net_h3s2_close_err_is_reset(
+                       static_cast<uint32_t>(aError.tag),
+                       static_cast<uint32_t>(
+                           CloseError::Tag::TransportInternalErrorOther),
+                       static_cast<uint32_t>(CloseError::Tag::TransportError),
+                       static_cast<uint32_t>(CloseError::Tag::PeerError),
+                       static_cast<uint32_t>(CloseError::Tag::AppError),
+                       static_cast<uint32_t>(CloseError::Tag::PeerAppError),
+                       errCode, TRANSPORT_ERROR_STATELESS_RESET,
+                       HTTP3_APP_ERROR_NO_ERROR) != 0;
+#else
             if (aError.tag == CloseError::Tag::TransportInternalErrorOther &&
                 aError.transport_internal_error_other._0 ==
                     TRANSPORT_ERROR_STATELESS_RESET) {
@@ -968,6 +1008,7 @@ nsresult Http3Session::ProcessEvents() {
               return true;
             }
             return false;
+#endif
           };
           if (isStatelessResetOrNoError(event.connection_closing.error)) {
             mError = NS_ERROR_NET_RESET;
@@ -983,9 +1024,21 @@ nsresult Http3Session::ProcessEvents() {
       case Http3Event::Tag::ConnectionClosed: {
         LOG(("Http3Session::ProcessEvents - ConnectionClosed"));
         CloseError& closeError = event.connection_closed.error;
+#ifdef MOZ_FIREBLOOD_GECKO
+        const uint64_t ptoVal =
+            (closeError.tag == CloseError::Tag::TransportInternalErrorOther)
+                ? closeError.transport_internal_error_other._0
+                : 0u;
+        if (fb_net_h3s2_closed_blackhole(
+                static_cast<uint32_t>(closeError.tag),
+                static_cast<uint32_t>(
+                    CloseError::Tag::TransportInternalErrorOther),
+                ptoVal, TRANSPORT_ERROR_TOO_MANY_PTOS) != 0) {
+#else
         if (closeError.tag == CloseError::Tag::TransportInternalErrorOther &&
             closeError.transport_internal_error_other._0 ==
                 TRANSPORT_ERROR_TOO_MANY_PTOS) {
+#endif
           mBlackholeError = true;
           mUdpConn->SetCloseReason(ConnectionCloseReason::NET_TIMEOUT);
           mError = NS_ERROR_NET_TIMEOUT;
@@ -1107,6 +1160,23 @@ nsresult Http3Session::ProcessEvents() {
                 event.web_transport._0.session_closed.reason;
             uint32_t status = 0;
             nsCString reason = ""_ns;
+#ifdef MOZ_FIREBLOOD_GECKO
+            const int32_t wtKind = fb_net_h3s2_wt_close_is_clean(
+                static_cast<uint32_t>(reasonExternal.tag),
+                static_cast<uint32_t>(SessionCloseReasonExternal::Tag::Error),
+                static_cast<uint32_t>(SessionCloseReasonExternal::Tag::Status));
+            if (wtKind == 0) {
+              status = reasonExternal.error._0;
+            } else if (wtKind == 1) {
+              status = reasonExternal.status._0;
+              cleanly = true;
+            } else {
+              status = reasonExternal.clean._0;
+              reason.Assign(reinterpret_cast<const char*>(data.Elements()),
+                            data.Length());
+              cleanly = true;
+            }
+#else
             if (reasonExternal.tag == SessionCloseReasonExternal::Tag::Error) {
               status = reasonExternal.error._0;
             } else if (reasonExternal.tag ==
@@ -1119,6 +1189,7 @@ nsresult Http3Session::ProcessEvents() {
                             data.Length());
               cleanly = true;
             }
+#endif
             LOG(("reason.tag=%u err=%u data=%s\n",
                  static_cast<uint32_t>(reasonExternal.tag), status,
                  reason.get()));
@@ -1239,7 +1310,13 @@ nsresult Http3Session::ProcessEvents() {
                  " streamId=0x%" PRIx64,
                  id));
             RefPtr<Http3StreamBase> stream = mStreamIdHash.Get(id);
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_net_h3s2_udp_sess_skip(
+                    stream ? 1u : 0u,
+                    (stream && stream->Done()) ? 1u : 0u) != 0) {
+#else
             if (!stream || stream->Done()) {
+#endif
               LOG(
                   ("Http3Session::ProcessEvents - ConnectUdp Session - "
                    "stream not found "
@@ -1328,8 +1405,15 @@ nsresult Http3Session::ProcessEvents() {
             // Deliver datagrams that arrived earlier in this call before the
             // stream goes away.
             connectUDPStream->FlushIncomingDatagrams();
+#ifdef MOZ_FIREBLOOD_GECKO
+            CloseStream(connectUDPStream,
+                        fb_net_h3s2_udp_close_status_ok(status) != 0
+                            ? NS_OK
+                            : NS_ERROR_FAILURE);
+#else
             CloseStream(connectUDPStream,
                         status == 0 ? NS_OK : NS_ERROR_FAILURE);
+#endif
           } break;
           case ConnectUdpEventExternal::Tag::Datagram:
             LOG(("Http3Session::ProcessEvents - ConnectUdp Datagram"));
@@ -1420,12 +1504,24 @@ nsresult Http3Session::ProcessOutput(nsIUDPSocket* socket) {
 
           LOG(("Http3Session::ProcessOutput sending packet rv=%d osError=%d",
                static_cast<int32_t>(rv), NS_FAILED(rv) ? PR_GetOSError() : 0));
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_net_h3s2_output_tunnel_block(
+                  rv == NS_BASE_STREAM_WOULD_BLOCK ? 1u : 0u,
+                  self->mIsInTunnel ? 1u : 0u) != 0) {
+#else
           if (rv == NS_BASE_STREAM_WOULD_BLOCK && self->mIsInTunnel) {
+#endif
             // In a tunnel, WOULD_BLOCK means the outer connection is paused.
             // The glue keeps the packet and resends it upon resume.
             return rv;
           }
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_net_h3s2_output_hard_err(
+                  NS_FAILED(rv) ? 1u : 0u,
+                  rv == NS_BASE_STREAM_WOULD_BLOCK ? 1u : 0u) != 0) {
+#else
           if (NS_FAILED(rv) && (rv != NS_BASE_STREAM_WOULD_BLOCK)) {
+#endif
             if (rv == NS_ERROR_OUT_OF_MEMORY) {
               // NSPR maps ENOBUFS to PR_INSUFFICIENT_RESOURCES_ERROR, which
               // becomes NS_ERROR_OUT_OF_MEMORY. On macOS/BSD, ENOBUFS means
