@@ -110,7 +110,11 @@ nsresult ScriptPreloader::CollectReports(nsIHandleReportCallback* aHandleReport,
   // between all processes, we don't want to report it as explicit memory for
   // all of them. So we report it as explicit only in the parent process, and
   // non-explicit everywhere else.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_spre_is_parent_mem(XRE_IsParentProcess() ? 1 : 0) != 0) {
+#else
   if (XRE_IsParentProcess()) {
+#endif
     MOZ_COLLECT_REPORT("explicit/script-preloader/non-heap/memmapped-cache",
                        KIND_NONHEAP, UNITS_BYTES,
                        mCacheData->nonHeapSizeOfExcludingThis(),
@@ -130,9 +134,17 @@ StaticAutoPtr<AutoMemMap> ScriptPreloader::gCacheData;
 StaticAutoPtr<AutoMemMap> ScriptPreloader::gChildCacheData;
 
 ScriptPreloader& ScriptPreloader::GetSingleton() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_spre_no_singleton(gScriptPreloader ? 1 : 0) != 0) {
+#else
   if (!gScriptPreloader) {
+#endif
     AssertIsOnMainThread();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_spre_is_parent_init(XRE_IsParentProcess() ? 1 : 0) != 0) {
+#else
     if (XRE_IsParentProcess()) {
+#endif
       gCacheData = new AutoMemMap();
       gScriptPreloader = new ScriptPreloader(gCacheData.get());
       gScriptPreloader->mChildCache = &GetChildSingleton();
@@ -169,11 +181,19 @@ ScriptPreloader& ScriptPreloader::GetSingleton() {
 //  probably use the cache data written during this session if there was no
 //  previous cache file, but I'd rather do that as a follow-up.
 ScriptPreloader& ScriptPreloader::GetChildSingleton() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_spre_no_child_sing(gChildScriptPreloader ? 1 : 0) != 0) {
+#else
   if (!gChildScriptPreloader) {
+#endif
     AssertIsOnMainThread();
     gChildCacheData = new AutoMemMap();
     gChildScriptPreloader = new ScriptPreloader(gChildCacheData.get());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_spre_is_parent_child(XRE_IsParentProcess() ? 1 : 0) != 0) {
+#else
     if (XRE_IsParentProcess()) {
+#endif
       (void)gChildScriptPreloader->InitCache(u"scriptCache-child"_ns);
     }
   }
@@ -248,10 +268,18 @@ void ScriptPreloader::InitContentChild(ContentParent& parent) {
 
 ProcessType ScriptPreloader::GetChildProcessType(
     const dom::RemoteType& remoteType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_spre_is_extension(remoteType.IsExtension() ? 1 : 0) != 0) {
+#else
   if (remoteType.IsExtension()) {
+#endif
     return ProcessType::Extension;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_spre_is_priv_about(remoteType.IsPrivilegedAbout() ? 1 : 0) != 0) {
+#else
   if (remoteType.IsPrivilegedAbout()) {
+#endif
     return ProcessType::PrivilegedAbout;
   }
   return ProcessType::Web;
@@ -263,14 +291,22 @@ ScriptPreloader::ScriptPreloader(AutoMemMap* cacheData)
       mSaveMonitor("[ScriptPreloader.mSaveMonitor]") {
   // We do not set the process type for child processes here because the
   // remoteType in ContentChild is not ready yet.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_spre_is_parent_type(XRE_IsParentProcess() ? 1 : 0) != 0) {
+#else
   if (XRE_IsParentProcess()) {
+#endif
     sProcessType = ProcessType::Parent;
   }
 
   nsCOMPtr<nsIObserverService> obs = services::GetObserverService();
   MOZ_RELEASE_ASSERT(obs);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_spre_is_parent_obs(XRE_IsParentProcess() ? 1 : 0) != 0) {
+#else
   if (XRE_IsParentProcess()) {
+#endif
     // In the parent process, we want to freeze the script cache as soon
     // as idle tasks for the first browser window have completed.
     obs->AddObserver(this, STARTUP_COMPLETE_TOPIC, false);
@@ -291,7 +327,11 @@ void ScriptPreloader::Cleanup() {
 void ScriptPreloader::StartCacheWriteIfReady() {
   // Check if we're the right cache. Only the this-process ScriptPreloader in
   // the parent process should do any cache writing.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_spre_no_child_cache(mChildCache ? 1 : 0) != 0) {
+#else
   if (!mChildCache) {
+#endif
     // If we don't have a child cache then we're not the right ScriptPreloader.
     return;
   }

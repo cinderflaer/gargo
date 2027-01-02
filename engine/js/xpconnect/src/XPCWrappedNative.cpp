@@ -435,16 +435,28 @@ nsresult XPCWrappedNative::GetNewOrUsed(JSContext* cx, xpcObjectHelper& helper,
     // the preCreate call caused the wrapper to get created through some
     // interesting path (the DOM code tends to make this happen sometimes).
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wn6_has_cache(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(cache))) != 0) {
+#else
     if (cache) {
+#endif
       RootedObject cached(cx, cache->GetWrapper());
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_wn6_has_cached(cached ? 1 : 0) != 0) {
+#else
       if (cached) {
+#endif
         wrapper = XPCWrappedNative::Get(cached);
       }
     } else {
       wrapper = map->Find(identity);
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wn6_has_wrapper(wrapper ? 1 : 0) != 0) {
+#else
     if (wrapper) {
+#endif
       if (!wrapper->FindTearOff(cx, Interface, false, &rv)) {
         MOZ_ASSERT(NS_FAILED(rv), "returning NS_OK on failure");
         return rv;
@@ -479,14 +491,22 @@ nsresult XPCWrappedNative::GetNewOrUsed(JSContext* cx, xpcObjectHelper& helper,
     wrapper = new XPCWrappedNative(std::move(identity), proto);
   } else {
     RefPtr<XPCNativeInterface> iface = Interface;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wn6_no_iface(iface ? 1 : 0) != 0) {
+#else
     if (!iface) {
+#endif
       iface = XPCNativeInterface::GetISupports(cx);
     }
 
     XPCNativeSetKey key(cx, iface);
     RefPtr<XPCNativeSet> set = XPCNativeSet::GetNewOrUsed(cx, &key);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wn6_no_set(set ? 1 : 0) != 0) {
+#else
     if (!set) {
+#endif
       return NS_ERROR_FAILURE;
     }
 
@@ -502,7 +522,11 @@ nsresult XPCWrappedNative::GetNewOrUsed(JSContext* cx, xpcObjectHelper& helper,
   // *seen* this happen.
   AutoMarkingWrappedNativePtr wrapperMarker(cx, wrapper);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wn6_init_fail(wrapper->Init(cx, scrWrapper) ? 1 : 0) != 0) {
+#else
   if (!wrapper->Init(cx, scrWrapper)) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -604,7 +628,11 @@ void XPCWrappedNative::Destroy() {
   }
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wn6_has_identity(mIdentity ? 1 : 0) != 0) {
+#else
   if (mIdentity) {
+#endif
     XPCJSRuntime* rt = GetRuntime();
 #ifdef MOZ_FIREBLOOD_GECKO
     if (fb_mod_xpcwn5_rt_finalizing(rt ? 1 : 0, (rt && rt->GetDoingFinalization()) ? 1 : 0) != 0) {
@@ -678,13 +706,21 @@ void XPCWrappedNative::GatherScriptable(nsISupports* aObj,
   nsCOMPtr<nsIXPCScriptable> scrWrapper;
 
   // Get the class scriptable helper (if present)
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wn6_has_class_info(aClassInfo ? 1 : 0) != 0) {
+#else
   if (aClassInfo) {
+#endif
     scrProto = GatherProtoScriptable(aClassInfo);
   }
 
   // Do the same for the wrapper specific scriptable
   scrWrapper = do_QueryInterface(aObj);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wn6_has_scr_wrapper(scrWrapper ? 1 : 0) != 0) {
+#else
   if (scrWrapper) {
+#endif
     // A whole series of assertions to catch bad uses of scriptable flags on
     // the scrWrapper...
 
@@ -730,7 +766,11 @@ bool XPCWrappedNative::Init(JSContext* cx, nsIXPCScriptable* aScriptable) {
 
   RootedObject protoJSObject(cx, HasProto() ? GetProto()->GetJSProtoObject()
                                             : JS::GetRealmObjectPrototype(cx));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wn6_no_proto_obj(protoJSObject ? 1 : 0) != 0) {
+#else
   if (!protoJSObject) {
+#endif
     return false;
   }
 

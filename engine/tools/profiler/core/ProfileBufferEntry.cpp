@@ -512,12 +512,20 @@ Maybe<uint32_t> UniqueStacks::GetOrAddFrameIndex(const FrameKey& aFrame) {
 
   uint32_t count = mFrameToIndexMap.count();
   auto entry = mFrameToIndexMap.lookupForAdd(aFrame);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pbe11_has_entry(entry ? 1 : 0) != 0) {
+#else
   if (entry) {
+#endif
     MOZ_ASSERT(entry->value() < count);
     return Some(entry->value());
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pbe11_frame_add_fail(mFrameToIndexMap.add(entry, aFrame, count) ? 1 : 0) != 0) {
+#else
   if (!mFrameToIndexMap.add(entry, aFrame, count)) {
+#endif
     SetFailure("OOM in UniqueStacks::GetOrAddFrameIndex");
     return Nothing{};
   }
@@ -562,14 +570,22 @@ void UniqueStacks::StreamStack(const StackKey& aStack) {
   enum Schema : uint32_t { PREFIX = 0, FRAME = 1 };
 
   AutoArraySchemaWriter writer(mStackTableWriter);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pbe11_has_prefix(aStack.mPrefixStackIndex.isSome() ? 1 : 0) != 0) {
+#else
   if (aStack.mPrefixStackIndex.isSome()) {
+#endif
     writer.IntElement(PREFIX, *aStack.mPrefixStackIndex);
   }
   writer.IntElement(FRAME, aStack.mFrameIndex);
 }
 
 void UniqueStacks::StreamNonJITFrame(const FrameKey& aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pbe11_failed(Failed() ? 1 : 0) != 0) {
+#else
   if (Failed()) {
+#endif
     return;
   }
 
@@ -599,17 +615,33 @@ void UniqueStacks::StreamNonJITFrame(const FrameKey& aFrame) {
 
   // The C++ interpreter is the default implementation so we only emit element
   // for Baseline Interpreter frames.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pbe11_is_blinterp(data.mBaselineInterp ? 1 : 0) != 0) {
+#else
   if (data.mBaselineInterp) {
+#endif
     writer.StringElement(IMPLEMENTATION, MakeStringSpan("blinterp"));
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pbe11_has_line(data.mLine.isSome() ? 1 : 0) != 0) {
+#else
   if (data.mLine.isSome()) {
+#endif
     writer.IntElement(LINE, *data.mLine);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pbe11_has_col(data.mColumn.isSome() ? 1 : 0) != 0) {
+#else
   if (data.mColumn.isSome()) {
+#endif
     writer.IntElement(COLUMN, *data.mColumn);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pbe11_has_cat_pair(data.mCategoryPair.isSome() ? 1 : 0) != 0) {
+#else
   if (data.mCategoryPair.isSome()) {
+#endif
     const JS::ProfilingCategoryPairInfo& info =
         JS::GetProfilingCategoryPairInfo(*data.mCategoryPair);
     writer.IntElement(CATEGORY, uint32_t(info.mCategory));
@@ -643,7 +675,11 @@ static void StreamJITFrame(JSContext* /*aContext*/,
   if (sourceId && aJSSourceInterner) {
 #endif
     auto index = aJSSourceInterner->IndexFor(sourceId);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pbe11_has_src_idx(index ? 1 : 0) != 0) {
+#else
     if (index) {
+#endif
       labelWithSourceIndex.AppendLiteral("[");
       labelWithSourceIndex.AppendInt(*index);
       labelWithSourceIndex.AppendLiteral("]");
@@ -707,7 +743,11 @@ void JITFrameInfo::AddInfoForRange(
     const std::function<void(const std::function<void(void*, uint64_t)>&)>&
         aJITAddressProvider,
     JSSourceInterner* aJSSourceInterner) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pbe11_latch_failed(mLocalFailureLatchSource.Failed() ? 1 : 0) != 0) {
+#else
   if (mLocalFailureLatchSource.Failed()) {
+#endif
     return;
   }
 

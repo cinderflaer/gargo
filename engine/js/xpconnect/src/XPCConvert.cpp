@@ -342,7 +342,11 @@ bool XPCConvert::NativeData2JS(JSContext* cx, MutableHandleValue d,
       buffer[written] = 0;
 
       JSString* str = JS_NewUCStringDontDeflate(cx, std::move(buffer), written);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcc9_no_str_a(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(str))) != 0) {
+#else
       if (!str) {
+#endif
         return false;
       }
 
@@ -368,7 +372,11 @@ bool XPCConvert::NativeData2JS(JSContext* cx, MutableHandleValue d,
     case nsXPTType::T_INTERFACE:
     case nsXPTType::T_INTERFACE_IS: {
       nsISupports* iface = *static_cast<nsISupports* const*>(s);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcc9_no_iface(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(iface))) != 0) {
+#else
       if (!iface) {
+#endif
         d.setNull();
         return true;
       }
@@ -379,7 +387,11 @@ bool XPCConvert::NativeData2JS(JSContext* cx, MutableHandleValue d,
       if (iid->Equals(NS_GET_IID(nsIVariant))) {
       #endif
         nsCOMPtr<nsIVariant> variant = do_QueryInterface(iface);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_xpcc9_no_variant(variant ? 1 : 0) != 0) {
+#else
         if (!variant) {
+#endif
           return false;
         }
 
@@ -392,7 +404,11 @@ bool XPCConvert::NativeData2JS(JSContext* cx, MutableHandleValue d,
 
     case nsXPTType::T_DOMOBJECT: {
       void* ptr = *static_cast<void* const*>(s);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcc9_no_dom_ptr(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr))) != 0) {
+#else
       if (!ptr) {
+#endif
         d.setNull();
         return true;
       }
@@ -402,13 +418,21 @@ bool XPCConvert::NativeData2JS(JSContext* cx, MutableHandleValue d,
 
     case nsXPTType::T_PROMISE: {
       Promise* promise = *static_cast<Promise* const*>(s);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcc9_no_promise(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(promise))) != 0) {
+#else
       if (!promise) {
+#endif
         d.setNull();
         return true;
       }
 
       RootedObject jsobj(cx, promise->PromiseObj());
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcc9_wrap_obj_fail(JS_WrapObject(cx, &jsobj) ? 1 : 0) != 0) {
+#else
       if (!JS_WrapObject(cx, &jsobj)) {
+#endif
         return false;
       }
       d.setObject(*jsobj);
@@ -472,7 +496,11 @@ bool XPCConvert::JSData2Native(JSContext* cx, void* d, HandleValue s,
 
   js::AssertSameCompartment(cx, s);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcc9_has_perr_a(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(pErr))) != 0) {
+#else
   if (pErr) {
+#endif
     *pErr = NS_ERROR_XPC_BAD_CONVERT_JS;
   }
 
@@ -511,7 +539,11 @@ bool XPCConvert::JSData2Native(JSContext* cx, void* d, HandleValue s,
       return ConvertToPrimitive(cx, s, static_cast<bool*>(d));
     case nsXPTType::T_CHAR: {
       JSString* str = ToString(cx, s);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcc9_no_str_b(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(str))) != 0) {
+#else
       if (!str) {
+#endif
         return false;
       }
 
@@ -590,12 +622,20 @@ bool XPCConvert::JSData2Native(JSContext* cx, void* d, HandleValue s,
       }
       size_t length = 0;
       JSString* str = ToString(cx, s);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcc9_no_str_c(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(str))) != 0) {
+#else
       if (!str) {
+#endif
         return false;
       }
 
       length = JS_GetStringLength(str);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcc9_zero_len(static_cast<uint64_t>(length)) != 0) {
+#else
       if (!length) {
+#endif
         ws->Truncate();
         return true;
       }

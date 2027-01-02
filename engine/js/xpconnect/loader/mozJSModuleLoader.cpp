@@ -94,23 +94,39 @@ static LazyLogModule gJSCLLog("JSModuleLoader");
 #define LOG(args) MOZ_LOG(gJSCLLog, mozilla::LogLevel::Debug, args)
 
 static bool Dump(JSContext* cx, unsigned argc, Value* vp) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jsml2_dump_disabled(nsJSUtils::DumpEnabled() ? 1 : 0) != 0) {
+#else
   if (!nsJSUtils::DumpEnabled()) {
+#endif
     return true;
   }
 
   CallArgs args = CallArgsFromVp(argc, vp);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jsml2_args_empty(static_cast<uint32_t>(args.length())) != 0) {
+#else
   if (args.length() == 0) {
+#endif
     return true;
   }
 
   RootedString str(cx, JS::ToString(cx, args[0]));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jsml2_no_str(str ? 1 : 0) != 0) {
+#else
   if (!str) {
+#endif
     return false;
   }
 
   JS::UniqueChars utf8str = JS_EncodeStringToUTF8(cx, str);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jsml2_no_utf8(utf8str ? 1 : 0) != 0) {
+#else
   if (!utf8str) {
+#endif
     return false;
   }
 
@@ -179,7 +195,11 @@ class MOZ_STACK_CLASS ModuleLoaderInfo {
     return mIOService;
   }
   nsresult EnsureIOService() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_jsml2_has_io_svc(mIOService ? 1 : 0) != 0) {
+#else
     if (mIOService) {
+#endif
       return NS_OK;
     }
     nsresult rv;
@@ -242,7 +262,11 @@ mozJSModuleLoader::~mozJSModuleLoader() {
              "UnloadModules() was not explicitly called before cleaning up "
              "mozJSModuleLoader");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jsml2_is_init(mInitialized ? 1 : 0) != 0) {
+#else
   if (mInitialized) {
+#endif
     UnloadModules();
   }
 }
@@ -284,10 +308,18 @@ void mozJSModuleLoader::InitStatics() {
 }
 
 void mozJSModuleLoader::UnloadLoaders() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jsml2_has_self(sSelf ? 1 : 0) != 0) {
+#else
   if (sSelf) {
+#endif
     sSelf->Unload();
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jsml2_has_dt_unload(sDevToolsLoader ? 1 : 0) != 0) {
+#else
   if (sDevToolsLoader) {
+#endif
     sDevToolsLoader->Unload();
   }
 }
@@ -295,7 +327,11 @@ void mozJSModuleLoader::UnloadLoaders() {
 void mozJSModuleLoader::Unload() {
   UnloadModules();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jsml2_has_mod_loader(mModuleLoader ? 1 : 0) != 0) {
+#else
   if (mModuleLoader) {
+#endif
     mModuleLoader->Shutdown();
     mModuleLoader = nullptr;
   }
@@ -312,7 +348,11 @@ void mozJSModuleLoader::ShutdownLoaders() {
 
 mozJSModuleLoader* mozJSModuleLoader::GetOrCreateDevToolsLoader(
     JSContext* aCx) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jsml2_has_dt_get(sDevToolsLoader ? 1 : 0) != 0) {
+#else
   if (sDevToolsLoader) {
+#endif
     return sDevToolsLoader;
   }
   sDevToolsLoader = new mozJSModuleLoader();
