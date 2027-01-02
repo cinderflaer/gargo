@@ -263,20 +263,35 @@ nsLocalFile::CreateUnique(uint32_t aType, uint32_t aAttributes) {
 #endif
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t pathHeadroom = fb_xpcom_lfile2_headroom(
+      kMaxUniquePathLength, static_cast<int32_t>(path.Length()));
+  int32_t leafHeadroom = fb_xpcom_lfile2_leaf_headroom(
+      kMaxUniqueFilenameLength, static_cast<int32_t>(leafName.Length()));
+#else
   int32_t pathHeadroom =
       kMaxUniquePathLength - static_cast<int32_t>(path.Length());
   int32_t leafHeadroom =
       kMaxUniqueFilenameLength - static_cast<int32_t>(leafName.Length());
+#endif
 
   // If there is no need for truncation see if we can just create the file as is
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfile2_has_headroom(pathHeadroom, leafHeadroom) != 0u) {
+#else
   if (pathHeadroom >= 0 && leafHeadroom >= 0) {
+#endif
     rv = Create(aType, aAttributes);
     if (!FailedBecauseExists(rv)) {
       return rv;
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfile2_is_not_found(lastDot, kNotFound) != 0u) {
+#else
   if (lastDot == kNotFound) {
+#endif
     rootName = leafName;
   } else {
     suffix = Substring(leafName, lastDot);       // include '.'
@@ -285,7 +300,11 @@ nsLocalFile::CreateUnique(uint32_t aType, uint32_t aAttributes) {
 
   // A negative number means it's already over the limit so we need to trim
   // characters from the root to make room.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfile2_needs_trunc(pathHeadroom, leafHeadroom) != 0u) {
+#else
   if (pathHeadroom < 0 || leafHeadroom < 0) {
+#endif
 #ifdef MOZ_FIREBLOOD_GECKO
     int32_t maxRootLength = fb_xpcom_unique_max_root_len(
         static_cast<int32_t>(rootName.Length()), pathHeadroom, leafHeadroom);
@@ -301,7 +320,11 @@ nsLocalFile::CreateUnique(uint32_t aType, uint32_t aAttributes) {
     // We cannot create an item inside a directory whose name is too long.
     // Also, ensure that at least one character remains after we truncate
     // the root name, as we don't want to end up with an empty leaf name.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lfile2_root_too_short(maxRootLength) != 0u) {
+#else
     if (maxRootLength < 2) {
+#endif
       return NS_ERROR_FILE_UNRECOGNIZED_PATH;
     }
 
@@ -320,7 +343,12 @@ nsLocalFile::CreateUnique(uint32_t aType, uint32_t aAttributes) {
       }
 
       // Another check to avoid ending up with an empty leaf name.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_lfile2_empty_leaf(maxRootLength,
+                                     suffix.IsEmpty() ? 1u : 0u) != 0u) {
+#else
       if (maxRootLength == 0 && suffix.IsEmpty()) {
+#endif
         return NS_ERROR_FILE_UNRECOGNIZED_PATH;
       }
     }
@@ -361,11 +389,20 @@ static const char16_t kPathSeparatorChar = '/';
 #endif
 
 static void SplitPath(char16_t* aPath, nsTArray<char16_t*>& aNodeArray) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfile2_is_root_nul(static_cast<uint16_t>(*aPath)) != 0u) {
+#else
   if (*aPath == 0) {
+#endif
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfile2_is_sep(static_cast<uint16_t>(*aPath),
+                             static_cast<uint16_t>(kPathSeparatorChar)) != 0u) {
+#else
   if (*aPath == kPathSeparatorChar) {
+#endif
     aPath++;
   }
   aNodeArray.AppendElement(aPath);
@@ -383,7 +420,11 @@ static void SplitPath(char16_t* aPath, nsTArray<char16_t*>& aNodeArray) {
 
 NS_IMETHODIMP
 nsLocalFile::GetRelativeDescriptor(nsIFile* aFromFile, nsACString& aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_lfile2_rel_has_from(aFromFile ? 1u : 0u) == 0u)) {
+#else
   if (NS_WARN_IF(!aFromFile)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 

@@ -52,7 +52,11 @@ already_AddRefed<OSPreferences> OSPreferences::GetInstanceAddRefed() {
 // because ClearOnShutdown means it could go away unexpectedly.
 OSPreferences* OSPreferences::GetInstance() {
   MOZ_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ospref2_has_instance(sInstance ? 1u : 0u) == 0u) {
+#else
   if (!sInstance) {
+#endif
     // This will create the static instance; then we just drop the extra
     // reference.
     RefPtr<OSPreferences> result = GetInstanceAddRefed();
@@ -142,6 +146,13 @@ bool OSPreferences::GetDateTimePatternForStyle(DateTimeFormatStyle aDateStyle,
   }
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ospref2_is_valid_date_style(static_cast<int32_t>(aDateStyle)) !=
+      0u) {
+    style.date = Some(static_cast<DateTimeFormat::Style>(
+        static_cast<int32_t>(aDateStyle) - 1));
+  }
+#else
   switch (aDateStyle) {
     case DateTimeFormatStyle::Short:
       style.date = Some(DateTimeFormat::Style::Short);
@@ -160,9 +171,14 @@ bool OSPreferences::GetDateTimePatternForStyle(DateTimeFormatStyle aDateStyle,
       // Do nothing.
       break;
   }
+#endif
 
   nsAutoCString locale;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ospref2_is_empty_locale(aLocale.IsEmpty() ? 1u : 0u) != 0u) {
+#else
   if (aLocale.IsEmpty()) {
+#endif
     LocaleService::GetInstance()->GetRegionalPrefsLocale(locale);
   } else {
     locale.Assign(aLocale);
@@ -311,7 +327,12 @@ bool OSPreferences::OverrideDateTimePattern(DateTimeFormatStyle aDateStyle,
     return pattern;
   };
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ospref2_has_override_both(timeSkeleton ? 1u : 0u,
+                                         dateSkeleton ? 1u : 0u) != 0u) {
+#else
   if (timeSkeleton && dateSkeleton) {
+#endif
     aRetVal.Assign(FillConnectorPattern(*dateSkeleton, *timeSkeleton));
   } else if (timeSkeleton) {
     if (aDateStyle != DateTimeFormatStyle::None) {
@@ -393,8 +414,15 @@ bool OSPreferences::GetDateTimeConnectorPattern(const nsACString& aLocale,
   nsAutoCString value;
   nsresult nr = Preferences::GetCString(
       "intl.date_time.pattern_override.connector_short", value);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_SUCCEEDED(nr) &&
+      fb_xpcom_ospref2_has_connector_tokens(value.Find("{0}"),
+                                            value.Find("{1}"),
+                                            kNotFound) != 0u) {
+#else
   if (NS_SUCCEEDED(nr) && value.Find("{0}") != kNotFound &&
       value.Find("{1}") != kNotFound) {
+#endif
     aRetVal = std::move(value);
     return true;
   }
@@ -493,7 +521,13 @@ OSPreferences::GetDateTimePattern(int32_t aDateFormatStyle,
                                   const nsACString& aLocale,
                                   nsACString& aRetVal) {
   DateTimeFormatStyle dateStyle = ToDateTimeFormatStyle(aDateFormatStyle);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ospref2_is_style_invalid(
+          static_cast<int32_t>(dateStyle),
+          static_cast<int32_t>(DateTimeFormatStyle::Invalid)) != 0u) {
+#else
   if (dateStyle == DateTimeFormatStyle::Invalid) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
   DateTimeFormatStyle timeStyle = ToDateTimeFormatStyle(aTimeFormatStyle);
@@ -503,8 +537,13 @@ OSPreferences::GetDateTimePattern(int32_t aDateFormatStyle,
 
   // If the user is asking for None on both, date and time style,
   // let's exit early.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ospref2_is_both_none(static_cast<int32_t>(dateStyle),
+                                    static_cast<int32_t>(timeStyle)) != 0u) {
+#else
   if (timeStyle == DateTimeFormatStyle::None &&
       dateStyle == DateTimeFormatStyle::None) {
+#endif
     return NS_OK;
   }
 
@@ -537,7 +576,13 @@ OSPreferences::GetDateTimePattern(int32_t aDateFormatStyle,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ospref2_cache_full(static_cast<uint32_t>(mPatternCache.Count()),
+                                  static_cast<uint32_t>(kMaxCachedPatterns)) !=
+      0u) {
+#else
   if (mPatternCache.Count() == kMaxCachedPatterns) {
+#endif
     // Don't allow unlimited cache growth; just throw it away in the case of
     // pathological behavior where a page keeps requesting different formats
     // and locales.
@@ -555,9 +600,24 @@ void OSPreferences::OverrideSkeletonHourCycle(bool aIs24Hour,
   if (aIs24Hour) {
     // If aSkeleton contains 'h' or 'K', replace with 'H' or 'k' respectively,
     // and delete 'a' if present.
+#ifdef MOZ_FIREBLOOD_GECKO
     if (aSkeleton.FindChar('h') == -1 && aSkeleton.FindChar('K') == -1) {
       return;
     }
+    if (aSkeleton.Length() == 1 &&
+        fb_xpcom_ospref2_is_hc_24_char(static_cast<uint8_t>(aSkeleton[0])) !=
+            0u) {
+      aSkeleton.SetCharAt(
+          static_cast<char>(
+              fb_xpcom_skeleton_hc_map(1u, static_cast<uint8_t>(aSkeleton[0]))),
+          0);
+      return;
+    }
+#else
+    if (aSkeleton.FindChar('h') == -1 && aSkeleton.FindChar('K') == -1) {
+      return;
+    }
+#endif
     for (int32_t i = 0; i < int32_t(aSkeleton.Length()); ++i) {
 #ifdef MOZ_FIREBLOOD_GECKO
       const uint8_t mapped =
@@ -586,9 +646,25 @@ void OSPreferences::OverrideSkeletonHourCycle(bool aIs24Hour,
   } else {
     // If skeleton contains 'H' or 'k', replace with 'h' or 'K' respectively,
     // and add 'a' unless already present.
+#ifdef MOZ_FIREBLOOD_GECKO
     if (aSkeleton.FindChar('H') == -1 && aSkeleton.FindChar('k') == -1) {
       return;
     }
+    if (aSkeleton.Length() == 1 &&
+        fb_xpcom_ospref2_is_hc_12_char(static_cast<uint8_t>(aSkeleton[0])) !=
+            0u) {
+      aSkeleton.SetCharAt(
+          static_cast<char>(
+              fb_xpcom_skeleton_hc_map(0u, static_cast<uint8_t>(aSkeleton[0]))),
+          0);
+      aSkeleton.Append(char16_t('a'));
+      return;
+    }
+#else
+    if (aSkeleton.FindChar('H') == -1 && aSkeleton.FindChar('k') == -1) {
+      return;
+    }
+#endif
     bool foundA = false;
     for (size_t i = 0; i < aSkeleton.Length(); ++i) {
 #ifdef MOZ_FIREBLOOD_GECKO

@@ -56,7 +56,11 @@ static void DumpSignalHandler(int aSignum) {
   // This is a signal handler, so everything in here needs to be
   // async-signal-safe.  Be careful!
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dump2_pipe_fd_valid(sDumpPipeWriteFd) != 0u) {
+#else
   if (sDumpPipeWriteFd != -1) {
+#endif
     uint8_t signum = static_cast<int>(aSignum);
     [[maybe_unused]] ssize_t r =
         write(sDumpPipeWriteFd, &signum, sizeof(signum));
@@ -83,7 +87,11 @@ void FdWatcher::StartWatching() {
   MOZ_ASSERT(mFd == -1);
 
   mFd = OpenFd();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dump2_fd_is_uninit(mFd) != 0u) {
+#else
   if (mFd == -1) {
+#endif
     LOG("FdWatcher: OpenFd failed.");
     return;
   }
@@ -115,7 +123,11 @@ StaticRefPtr<SignalPipeWatcher> SignalPipeWatcher::sSingleton;
 
 /* static */
 SignalPipeWatcher* SignalPipeWatcher::GetSingleton() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dump2_has_singleton(sSingleton ? 1u : 0u) == 0u) {
+#else
   if (!sSingleton) {
+#endif
     sSingleton = new SignalPipeWatcher();
     sSingleton->Init();
     ClearOnShutdown(&sSingleton);
@@ -144,7 +156,11 @@ void SignalPipeWatcher::RegisterSignalHandler(uint8_t aSignal) {
   sigemptyset(&action.sa_mask);
   action.sa_handler = DumpSignalHandler;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dump2_has_sig(aSignal) != 0u) {
+#else
   if (aSignal) {
+#endif
     if (sigaction(aSignal, &action, nullptr)) {
       LOG("SignalPipeWatcher failed to register sig %d.", aSignal);
     }
@@ -304,7 +320,12 @@ int FifoWatcher::OpenFd() {
   nsCOMPtr<nsIFile> file;
 
   nsresult rv;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dump2_has_dir_path(static_cast<uint32_t>(mDirPath.Length())) !=
+      0u) {
+#else
   if (mDirPath.Length() > 0) {
+#endif
     rv = XRE_GetFileFromPath(mDirPath.get(), getter_AddRefs(file));
     if (NS_FAILED(rv)) {
       LOG("FifoWatcher failed to open file \"%s\"", mDirPath.get());
@@ -357,7 +378,11 @@ int FifoWatcher::OpenFd() {
     fd = open(path.get(), O_RDONLY | O_NONBLOCK);
   } while (fd == -1 && errno == EINTR);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dump2_is_open_err(fd) != 0u) {
+#else
   if (fd == -1) {
+#endif
     LOG("FifoWatcher::OpenFifo open failed; errno=%d", errno);
     return -1;
   }
@@ -381,7 +406,11 @@ void FifoWatcher::OnFileCanReadWithoutBlocking(int aFd) {
     nread = read(aFd, buf, sizeof(buf));
   } while (nread == -1 && errno == EINTR);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dump2_is_read_err(nread) != 0u) {
+#else
   if (nread == -1) {
+#endif
     // We want to avoid getting into a situation where
     // OnFileCanReadWithoutBlocking is called in an infinite loop, so when
     // something goes wrong, stop watching the fifo altogether.
@@ -390,7 +419,11 @@ void FifoWatcher::OnFileCanReadWithoutBlocking(int aFd) {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dump2_is_read_eof(nread) != 0u) {
+#else
   if (nread == 0) {
+#endif
     // If we get EOF, that means that the other side closed the fifo.  We need
     // to close and re-open the fifo; if we don't,
     // OnFileCanWriteWithoutBlocking will be called in an infinite loop.
@@ -442,7 +475,11 @@ nsresult nsDumpUtils::OpenTempFile(
   }
 #endif
   nsresult rv;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dump2_has_file_arg(*aFile ? 1u : 0u) == 0u) {
+#else
   if (!*aFile) {
+#endif
     if (NS_IsMainThread()) {
       // This allows tests to override, but isn't safe off-mainthread.
       rv = NS_GetSpecialDirectory(NS_OS_TEMP_DIR, aFile);
@@ -487,7 +524,13 @@ nsresult nsDumpUtils::OpenTempFile(
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dump2_is_create_unique(static_cast<uint32_t>(aMode),
+                                      static_cast<uint32_t>(CREATE_UNIQUE)) !=
+      0u) {
+#else
   if (aMode == CREATE_UNIQUE) {
+#endif
     rv = file->CreateUnique(nsIFile::NORMAL_FILE_TYPE, 0666);
   } else {
     rv = file->Create(nsIFile::NORMAL_FILE_TYPE, 0666);

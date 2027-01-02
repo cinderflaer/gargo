@@ -40,17 +40,29 @@
 using namespace mozilla;
 
 nsresult nsDirectoryService::GetCurrentProcessDirectory(nsIFile** aFile) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_dirsvc2_has_arg(aFile ? 1u : 0u) == 0u)) {
+#else
   if (NS_WARN_IF(!aFile)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
   *aFile = nullptr;
 
   //  Set the component registry location:
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dirsvc2_has_service(gService ? 1u : 0u) == 0u) {
+#else
   if (!gService) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dirsvc2_need_cur_proc(mXCurProcD ? 1u : 0u) != 0u) {
+#else
   if (!mXCurProcD) {
+#endif
 #if defined(ANDROID)
     // Some callers relying on this fallback make assumptions that don't
     // hold on Android for BinaryPath::GetFile, so use GRE_HOME instead.
@@ -79,11 +91,19 @@ nsresult nsDirectoryService::GetCurrentProcessDirectory(nsIFile** aFile) {
 StaticRefPtr<nsDirectoryService> nsDirectoryService::gService;
 
 nsresult nsDirectoryService::Create(REFNSIID aIID, void** aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_dirsvc2_create_has_out(aResult ? 1u : 0u) == 0u)) {
+#else
   if (NS_WARN_IF(!aResult)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dirsvc2_create_has_svc(gService ? 1u : 0u) == 0u) {
+#else
   if (!gService) {
+#endif
     return NS_ERROR_NOT_INITIALIZED;
   }
 
@@ -114,7 +134,11 @@ NS_IMPL_ISUPPORTS(nsDirectoryService, nsIProperties, nsIDirectoryService,
 
 NS_IMETHODIMP
 nsDirectoryService::Undefine(const char* aProp) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_dirsvc2_undef_has_prop(aProp ? 1u : 0u) == 0u)) {
+#else
   if (NS_WARN_IF(!aProp)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -195,7 +219,11 @@ static bool FindProviderFile(nsIDirectoryServiceProvider* aElement,
 
 NS_IMETHODIMP
 nsDirectoryService::Get(const char* aProp, const nsIID& aUuid, void** aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_dirsvc2_get_has_prop(aProp ? 1u : 0u) == 0u)) {
+#else
   if (NS_WARN_IF(!aProp)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -245,10 +273,18 @@ nsDirectoryService::Get(const char* aProp, const nsIID& aUuid, void** aResult) {
 
 NS_IMETHODIMP
 nsDirectoryService::Set(const char* aProp, nsISupports* aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_dirsvc2_set_has_prop(aProp ? 1u : 0u) == 0u)) {
+#else
   if (NS_WARN_IF(!aProp)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dirsvc2_set_has_val(aValue ? 1u : 0u) == 0u) {
+#else
   if (!aValue) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -269,7 +305,11 @@ nsDirectoryService::Set(const char* aProp, nsISupports* aValue) {
 
 NS_IMETHODIMP
 nsDirectoryService::Has(const char* aProp, bool* aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_dirsvc2_has_prop_arg(aProp ? 1u : 0u) == 0u)) {
+#else
   if (NS_WARN_IF(!aProp)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
