@@ -182,13 +182,21 @@ nsresult NS_NewLocalFileWithPersistentDescriptor(
 #if !defined(XP_WIN)
 NS_IMETHODIMP
 nsLocalFile::InitWithFile(nsIFile* aFile) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_lfile_has_arg(aFile ? 1u : 0u) == 0u)) {
+#else
   if (NS_WARN_IF(!aFile)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
   nsAutoCString path;
   aFile->GetNativePath(path);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfile_is_empty(path.IsEmpty() ? 1u : 0u) != 0u) {
+#else
   if (path.IsEmpty()) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
   return InitWithNativePath(path);
@@ -242,7 +250,17 @@ nsLocalFile::CreateUnique(uint32_t aType, uint32_t aAttributes) {
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t lastDot = -1;
+  for (int32_t i = static_cast<int32_t>(leafName.Length()) - 1; i >= 0; --i) {
+    if (fb_xpcom_lfile_is_dot_char(static_cast<uint8_t>(leafName[i])) != 0u) {
+      lastDot = i;
+      break;
+    }
+  }
+#else
   const int32_t lastDot = leafName.RFindChar('.');
+#endif
 #endif
 
   int32_t pathHeadroom =

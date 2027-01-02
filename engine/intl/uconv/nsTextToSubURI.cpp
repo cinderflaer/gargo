@@ -24,7 +24,11 @@ NS_IMETHODIMP
 nsTextToSubURI::ConvertAndEscape(const nsACString& aCharset,
                                  const nsAString& aText, nsACString& aOut) {
   auto encoding = Encoding::ForLabelNoReplacement(aCharset);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_t2su_has_encoding(encoding ? 1u : 0u) == 0u) {
+#else
   if (!encoding) {
+#endif
     aOut.Truncate();
     return NS_ERROR_UCONV_NOCONV;
   }
@@ -84,6 +88,18 @@ nsresult nsTextToSubURI::convertURItoUnicode(const nsCString& aCharset,
   // check for 7bit encoding the data may not be ASCII after we decode
   bool isStatefulCharset = statefulCharset(aCharset.get());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_t2su_can_fast_ascii(isStatefulCharset ? 1u : 0u,
+                                   IsAscii(aURI) ? 1u : 0u) != 0u) {
+    CopyASCIItoUTF16(aURI, aOut);
+    return NS_OK;
+  }
+  if (fb_xpcom_t2su_can_fast_utf8(isStatefulCharset ? 1u : 0u,
+                                  IsUtf8(aURI) ? 1u : 0u) != 0u) {
+    CopyUTF8toUTF16(aURI, aOut);
+    return NS_OK;
+  }
+#else
   if (!isStatefulCharset) {
     if (IsAscii(aURI)) {
       CopyASCIItoUTF16(aURI, aOut);
@@ -94,6 +110,7 @@ nsresult nsTextToSubURI::convertURItoUnicode(const nsCString& aCharset,
       return NS_OK;
     }
   }
+#endif
 
   // empty charset could indicate UTF-8, but aURI turns out not to be UTF-8.
   NS_ENSURE_FALSE(aCharset.IsEmpty(), NS_ERROR_INVALID_ARG);
@@ -122,7 +139,11 @@ NS_IMETHODIMP nsTextToSubURI::UnEscapeURIForUI(const nsACString& aURIFragment,
     CopyUTF8toUTF16(aURIFragment, _retval);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_t2su_should_escape(aDontEscape ? 1u : 0u) == 0u) {
+#else
   if (aDontEscape) {
+#endif
     return NS_OK;
   }
 
@@ -178,7 +199,13 @@ nsresult nsTextToSubURI::UnEscapeNonAsciiURI(const nsACString& aCharset,
       convertURItoUnicode(PromiseFlatCString(aCharset), unescapedSpec, _retval);
   // NS_OK_UDEC_MOREINPUT is a success code, so caller can't catch the error
   // if the string ends with a valid (but incomplete) sequence.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<nsresult>(fb_xpcom_t2su_more_input_rv(
+      static_cast<uint32_t>(rv), static_cast<uint32_t>(NS_OK_UDEC_MOREINPUT),
+      static_cast<uint32_t>(NS_ERROR_UDEC_ILLEGALINPUT)));
+#else
   return rv == NS_OK_UDEC_MOREINPUT ? NS_ERROR_UDEC_ILLEGALINPUT : rv;
+#endif
 }
 
 //----------------------------------------------------------------------

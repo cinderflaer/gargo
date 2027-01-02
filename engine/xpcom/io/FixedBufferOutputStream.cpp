@@ -70,7 +70,11 @@ NS_IMETHODIMP
 FixedBufferOutputStream::Close() {
   MutexAutoLock autoLock(mMutex);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_fixedbuf_is_writing(mWriting ? 1u : 0u) != 0u) {
+#else
   if (mWriting) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
 
@@ -85,7 +89,12 @@ FixedBufferOutputStream::Flush() { return NS_OK; }
 NS_IMETHODIMP
 FixedBufferOutputStream::StreamStatus() {
   MutexAutoLock autoLock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<nsresult>(fb_xpcom_fixedbuf_status_rv(
+      mClosed ? 1u : 0u, static_cast<uint32_t>(NS_BASE_STREAM_CLOSED)));
+#else
   return mClosed ? NS_BASE_STREAM_CLOSED : NS_OK;
+#endif
 }
 
 NS_IMETHODIMP
@@ -112,7 +121,11 @@ FixedBufferOutputStream::WriteSegments(nsReadSegmentFun aReader, void* aClosure,
     return NS_ERROR_NOT_AVAILABLE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_fixedbuf_is_closed(mClosed ? 1u : 0u) != 0u) {
+#else
   if (mClosed) {
+#endif
     return NS_BASE_STREAM_CLOSED;
   }
 
@@ -124,7 +137,8 @@ FixedBufferOutputStream::WriteSegments(nsReadSegmentFun aReader, void* aClosure,
 #ifdef MOZ_FIREBLOOD_GECKO
   aCount = fb_xpcom_fixedbuf_clamp_write(static_cast<uint64_t>(length),
                                          static_cast<uint64_t>(offset), aCount);
-  if (aCount == 0 && length <= offset) {
+  if (fb_xpcom_fixedbuf_need_zero_ret(aCount, static_cast<uint64_t>(length),
+                                      static_cast<uint64_t>(offset)) != 0u) {
     *_retval = 0;
     return NS_OK;
   }
@@ -156,7 +170,12 @@ FixedBufferOutputStream::WriteSegments(nsReadSegmentFun aReader, void* aClosure,
   if (NS_SUCCEEDED(rv)) {
     MOZ_ASSERT(*_retval <= aCount,
                "Reader should not read more than we asked it to read!");
+#ifdef MOZ_FIREBLOOD_GECKO
+    mOffset = static_cast<size_t>(
+        fb_xpcom_fixedbuf_add_offset(static_cast<uint64_t>(mOffset), *_retval));
+#else
     mOffset += *_retval;
+#endif
   }
 
   // As defined in nsIOutputStream.idl, do not pass reader func errors.

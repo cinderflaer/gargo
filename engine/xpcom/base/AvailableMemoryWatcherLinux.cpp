@@ -55,6 +55,16 @@ static nsresult ReadPSIFile(const char* aPSIPath, PSIInfo& aResult) {
     }
 
     if (strstr(buff, "some")) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_psi_scan_ok(
+              sscanf(buff, "some avg10=%f avg60=%f avg300=%f total=%f", &avg10,
+                     &avg60, &avg300, &total)) == 0u) {
+        return NS_ERROR_FAILURE;
+      }
+      if (fb_xpcom_psi_quad_nonneg(avg10, avg60, avg300, total) == 0u) {
+        return NS_ERROR_FAILURE;
+      }
+#else
       if (sscanf(buff, "some avg10=%f avg60=%f avg300=%f total=%f", &avg10,
                  &avg60, &avg300, &total) != 4) {
         return NS_ERROR_FAILURE;
@@ -62,6 +72,7 @@ static nsresult ReadPSIFile(const char* aPSIPath, PSIInfo& aResult) {
       if (avg10 < 0 || avg60 < 0 || avg300 < 0 || total < 0) {
         return NS_ERROR_FAILURE;
       }
+#endif
       aResult.some_avg10 = avg10;
       aResult.some_avg60 = avg60;
       aResult.some_avg300 = avg300;
@@ -173,11 +184,18 @@ class nsAvailableMemoryWatcher final
 
   // Polling interval to check for low memory. In high memory scenarios,
   // default to 5000 ms between each check.
+#ifdef MOZ_FIREBLOOD_GECKO
+  static inline const uint32_t kHighMemoryPollingIntervalMS =
+      fb_xpcom_psi_high_interval_ms();
+  static inline const uint32_t kLowMemoryPollingIntervalMS =
+      fb_xpcom_psi_low_interval_ms();
+#else
   static const uint32_t kHighMemoryPollingIntervalMS = 5000;
 
   // Polling interval to check for low memory. Default to 1000 ms between each
   // check. Use this interval when memory is low,
   static const uint32_t kLowMemoryPollingIntervalMS = 1000;
+#endif
 };
 
 // A modern version of linux should keep memory information in the

@@ -22274,6 +22274,38 @@ uint64_t fb_media_uri_max_ext_bytes(uint64_t ext_bytes, uint64_t k_files_len);
 int32_t fb_media_places_is_query_ws(uint16_t ch);
 int32_t fb_media_tel_is_expired_event(uint32_t id, uint32_t expired_id);
 
+/* GARGO Wave 27 (xpcom/io, xpcom/ds, xpcom/base, intl/uconv): */
+uint32_t fb_xpcom_fixedbuf_status_rv(uint8_t is_closed, uint32_t closed_rv);
+uint8_t fb_xpcom_fixedbuf_is_writing(uint8_t is_writing);
+uint8_t fb_xpcom_fixedbuf_is_closed(uint8_t is_closed);
+uint64_t fb_xpcom_fixedbuf_add_offset(uint64_t offset, uint32_t written);
+uint8_t fb_xpcom_fixedbuf_need_zero_ret(uint32_t a_count, uint64_t length, uint64_t offset);
+uint8_t fb_xpcom_ini_has_null_pair(uint8_t a, uint8_t b);
+uint8_t fb_xpcom_ini_has_null_triple(uint8_t a, uint8_t b, uint8_t c);
+uint8_t fb_xpcom_ini_should_free(uint8_t failed);
+uint8_t fb_xpcom_ini_has_file(uint8_t has_file);
+uint8_t fb_xpcom_t2su_can_fast_ascii(uint8_t is_stateful, uint8_t is_ascii);
+uint8_t fb_xpcom_t2su_can_fast_utf8(uint8_t is_stateful, uint8_t is_utf8);
+uint8_t fb_xpcom_t2su_has_encoding(uint8_t has_enc);
+uint32_t fb_xpcom_t2su_more_input_rv(uint32_t rv, uint32_t more_rv, uint32_t err_rv);
+uint8_t fb_xpcom_t2su_should_escape(uint8_t dont_escape);
+uint8_t fb_xpcom_memwatch_unload_action(uint32_t rv, uint32_t ok_rv, uint32_t unavail_rv, uint32_t abort_rv);
+uint8_t fb_xpcom_memwatch_already_init(uint8_t has_obs);
+uint8_t fb_xpcom_memwatch_need_ts(uint8_t is_null);
+uint8_t fb_xpcom_memwatch_has_singleton(uint8_t has_s);
+uint8_t fb_xpcom_memwatch_is_topic_ok(uint8_t topic_id);
+uint8_t fb_xpcom_psi_quad_nonneg(float a, float b, float c, float d);
+uint8_t fb_xpcom_psi_scan_ok(int32_t count);
+uint32_t fb_xpcom_psi_high_interval_ms(void);
+uint32_t fb_xpcom_psi_low_interval_ms(void);
+uint8_t fb_xpcom_appdir_has_prop(uint8_t has_prop);
+uint8_t fb_xpcom_appdir_has_result(uint8_t has_file, uint8_t ok);
+uint8_t fb_xpcom_appdir_has_bin_dir(uint8_t has_dir);
+uint8_t fb_xpcom_appdir_is_valid_id(uint8_t prop_id);
+uint8_t fb_xpcom_lfile_has_arg(uint8_t has_file);
+uint8_t fb_xpcom_lfile_is_empty(uint8_t is_empty);
+uint8_t fb_xpcom_lfile_is_dot_char(uint8_t ch);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

@@ -70,7 +70,11 @@ NS_IMPL_ISUPPORTS(nsAppFileLocationProvider, nsIDirectoryServiceProvider)
 NS_IMETHODIMP
 nsAppFileLocationProvider::GetFile(const char* aProp, bool* aPersistent,
                                    nsIFile** aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_appdir_has_prop(aProp ? 1u : 0u) == 0u)) {
+#else
   if (NS_WARN_IF(!aProp)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -84,6 +88,7 @@ nsAppFileLocationProvider::GetFile(const char* aProp, bool* aPersistent,
   const uint8_t propId = fb_xpcom_appdir_prop_id(
       reinterpret_cast<const uint8_t*>(aProp),
       static_cast<uint64_t>(strlen(aProp)));
+  if (fb_xpcom_appdir_is_valid_id(propId) != 0u) {
   switch (propId) {
     case 1:
       rv = GetProductDirectory(getter_AddRefs(localFile));
@@ -133,6 +138,7 @@ nsAppFileLocationProvider::GetFile(const char* aProp, bool* aPersistent,
     default:
       break;
   }
+  }
 #else
   if (nsCRT::strcmp(aProp, NS_APP_APPLICATION_REGISTRY_DIR) == 0) {
     rv = GetProductDirectory(getter_AddRefs(localFile));
@@ -175,7 +181,12 @@ nsAppFileLocationProvider::GetFile(const char* aProp, bool* aPersistent,
   }
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_appdir_has_result(localFile ? 1u : 0u,
+                                 NS_SUCCEEDED(rv) ? 1u : 0u) != 0u) {
+#else
   if (localFile && NS_SUCCEEDED(rv)) {
+#endif
     localFile.forget(aResult);
     return NS_OK;
   }
@@ -189,7 +200,11 @@ nsresult nsAppFileLocationProvider::CloneMozBinDirectory(nsIFile** aLocalFile) {
   }
   nsresult rv;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_appdir_has_bin_dir(mMozBinDirectory ? 1u : 0u) == 0u) {
+#else
   if (!mMozBinDirectory) {
+#endif
     // Get the mozilla bin directory
     // 1. Check the directory service first for NS_XPCOM_CURRENT_PROCESS_DIR
     //    This will be set if a directory was passed to NS_InitXPCOM

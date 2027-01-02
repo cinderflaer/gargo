@@ -46,7 +46,11 @@ StaticRefPtr<nsAvailableMemoryWatcherBase>
 /*static*/
 already_AddRefed<nsAvailableMemoryWatcherBase>
 nsAvailableMemoryWatcherBase::GetSingleton() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_memwatch_has_singleton(sSingleton ? 1u : 0u) == 0u) {
+#else
   if (!sSingleton) {
+#endif
     sSingleton = CreateAvailableMemoryWatcher();
     ClearOnShutdown(&sSingleton);
   }
@@ -78,7 +82,11 @@ nsresult nsAvailableMemoryWatcherBase::Init() {
              "nsAvailableMemoryWatcherBase needs to be initialized "
              "in the main thread.");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_memwatch_already_init(mObserverSvc ? 1u : 0u) != 0u) {
+#else
   if (mObserverSvc) {
+#endif
     return NS_ERROR_ALREADY_INITIALIZED;
   }
 
@@ -108,18 +116,20 @@ nsAvailableMemoryWatcherBase::Observe(nsISupports* aSubject, const char* aTopic,
   const uint8_t topicId =
       fb_xpcom_memwatch_topic_id(reinterpret_cast<const uint8_t*>(aTopic),
                                  static_cast<uint64_t>(strlen(aTopic)));
-  if (topicId == 1u) {
-    Shutdown();
-  } else if (topicId == 2u) {
-    mInteracting = false;
+  if (fb_xpcom_memwatch_is_topic_ok(topicId) != 0u) {
+    if (topicId == 1u) {
+      Shutdown();
+    } else if (topicId == 2u) {
+      mInteracting = false;
 #  ifdef MOZ_CRASHREPORTER
-    CrashReporter::SetInactiveStateStart();
+      CrashReporter::SetInactiveStateStart();
 #  endif
-  } else if (topicId == 3u) {
-    mInteracting = true;
+    } else if (topicId == 3u) {
+      mInteracting = true;
 #  ifdef MOZ_CRASHREPORTER
-    CrashReporter::ClearInactiveStateStart();
+      CrashReporter::ClearInactiveStateStart();
 #  endif
+    }
   }
 #else
   if (strcmp(aTopic, "xpcom-shutdown") == 0) {
@@ -151,6 +161,26 @@ nsresult nsAvailableMemoryWatcherBase::RegisterTabUnloader(
 nsresult nsAvailableMemoryWatcherBase::OnUnloadAttemptCompleted(
     nsresult aResult) {
   MutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t action = fb_xpcom_memwatch_unload_action(
+      static_cast<uint32_t>(aResult), static_cast<uint32_t>(NS_OK),
+      static_cast<uint32_t>(NS_ERROR_NOT_AVAILABLE),
+      static_cast<uint32_t>(NS_ERROR_ABORT));
+  switch (action) {
+    case 1u:
+      ++mNumOfTabUnloading;
+      break;
+    case 2u:
+      ++mNumOfMemoryPressure;
+      NS_NotifyOfEventualMemoryPressure(MemoryPressureState::LowMemory);
+      break;
+    case 3u:
+      break;
+    default:
+      MOZ_ASSERT_UNREACHABLE("Unexpected aResult");
+      break;
+  }
+#else
   switch (aResult) {
     // A tab was unloaded successfully.
     case NS_OK:
@@ -171,11 +201,16 @@ nsresult nsAvailableMemoryWatcherBase::OnUnloadAttemptCompleted(
       MOZ_ASSERT_UNREACHABLE("Unexpected aResult");
       break;
   }
+#endif
   return NS_OK;
 }
 
 void nsAvailableMemoryWatcherBase::UpdateLowMemoryTimeStamp() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_memwatch_need_ts(mLowMemoryStart.IsNull() ? 1u : 0u) != 0u) {
+#else
   if (mLowMemoryStart.IsNull()) {
+#endif
     mLowMemoryStart = TimeStamp::NowLoRes();
   }
 }
