@@ -12654,6 +12654,75 @@ int32_t fb_mod_storage_should_skip_sort_warn(
     const uint8_t *ptr,
     uint64_t len);
 
+/* Wave 58: zipwriter CDS codec, libjar channel MIME, caps, storage VFS/fs */
+int32_t fb_mod_zip_encode_cds_hdr(
+    uint8_t *buf,
+    uint64_t buf_len,
+    uint16_t ver_made,
+    uint16_t ver_needed,
+    uint16_t flags,
+    uint16_t method,
+    uint16_t time,
+    uint16_t date,
+    uint32_t crc,
+    uint32_t csize,
+    uint32_t usize,
+    uint16_t name_len,
+    uint16_t field_len,
+    uint16_t comment_len,
+    uint16_t disk,
+    uint16_t iattr,
+    uint32_t eattr,
+    uint32_t offset);
+
+int32_t fb_mod_zip_decode_cds_hdr(
+    const uint8_t *buf,
+    uint64_t buf_len,
+    uint16_t *out_u16,
+    uint32_t *out_u32);
+
+int32_t fb_mod_zip_encode_pad_extra_hdr(
+    uint8_t *buf,
+    uint64_t buf_len,
+    uint32_t pad_size);
+
+uint32_t fb_mod_zip_copy_chunk(
+    uint32_t count,
+    uint32_t buf_size);
+
+uint32_t fb_mod_zip_cds_shift_offset(
+    uint32_t next_off,
+    uint32_t cur_off);
+
+int32_t fb_mod_jar_is_http_index_mime(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_jar_is_text_css_mime(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_jar_is_newtab_noscripts(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_ssm_is_file_to_moz_icon_ci(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    const uint8_t *dst_ptr,
+    uint64_t dst_len);
+
+int32_t fb_mod_storage_is_default_vfs_name(
+    const uint8_t *ptr,
+    uint64_t len,
+    int32_t is_win);
+
+int32_t fb_mod_storage_fs_is_eq_path_constraint(
+    int32_t col,
+    int32_t usable,
+    uint8_t op,
+    uint8_t eq_op);
+
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 
 #define FB_GFX_MIME_NONE 0

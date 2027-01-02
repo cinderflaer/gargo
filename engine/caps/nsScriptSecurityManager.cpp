@@ -774,8 +774,16 @@ nsScriptSecurityManager::CheckLoadURIWithPrincipal(nsIPrincipal* aPrincipal,
     if (sourceURI == aTargetURI) {
       return NS_OK;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_mod_ssm_is_file_to_moz_icon_ci(
+                 reinterpret_cast<const uint8_t*>(sourceScheme.get()),
+                 static_cast<uint64_t>(sourceScheme.Length()),
+                 reinterpret_cast<const uint8_t*>(targetScheme.get()),
+                 static_cast<uint64_t>(targetScheme.Length())) != 0) {
+#else
   } else if (sourceScheme.EqualsIgnoreCase("file") &&
              targetScheme.EqualsIgnoreCase("moz-icon")) {
+#endif
     // exception for file: linking to moz-icon://.ext?size=...
     // Note that because targetScheme is the base (innermost) URI scheme,
     // this does NOT allow file -> moz-icon:file:///... links.

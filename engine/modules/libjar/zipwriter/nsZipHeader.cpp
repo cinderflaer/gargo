@@ -281,24 +281,19 @@ nsresult nsZipHeader::WriteCDSHeader(nsIOutputStream* aStream) {
   uint8_t buf[ZIP_CDS_HEADER_SIZE];
   uint32_t pos = 0;
 #ifdef MOZ_FIREBLOOD_GECKO
-  if (fb_mod_zip_write_le32_at(buf, sizeof(buf), pos,
-                               ZIP_CDS_HEADER_SIGNATURE) == 0) {
+  if (fb_mod_zip_encode_cds_hdr(
+          buf, sizeof(buf), mVersionMade, mVersionNeeded, mFlags, mMethod,
+          mTime, mDate, mCRC, mCSize, mUSize,
+          static_cast<uint16_t>(mName.Length()), mFieldLength,
+          static_cast<uint16_t>(mComment.Length()), mDisk, mIAttr, mEAttr,
+          mOffset) == 0) {
     return NS_ERROR_FAILURE;
   }
-  pos += 4;
-  if (fb_mod_zip_write_le16_at(buf, sizeof(buf), pos, mVersionMade) == 0) {
-    return NS_ERROR_FAILURE;
-  }
-  pos += 2;
-  if (fb_mod_zip_write_le16_at(buf, sizeof(buf), pos, mVersionNeeded) == 0) {
-    return NS_ERROR_FAILURE;
-  }
-  pos += 2;
+  pos = ZIP_CDS_HEADER_SIZE;
 #else
   WRITE32(buf, &pos, ZIP_CDS_HEADER_SIGNATURE);
   WRITE16(buf, &pos, mVersionMade);
   WRITE16(buf, &pos, mVersionNeeded);
-#endif
   WRITE16(buf, &pos, mFlags);
   WRITE16(buf, &pos, mMethod);
   WRITE16(buf, &pos, mTime);
@@ -313,6 +308,7 @@ nsresult nsZipHeader::WriteCDSHeader(nsIOutputStream* aStream) {
   WRITE16(buf, &pos, mIAttr);
   WRITE32(buf, &pos, mEAttr);
   WRITE32(buf, &pos, mOffset);
+#endif
 
   nsresult rv = ZW_WriteData(aStream, (const char*)buf, pos);
   NS_ENSURE_SUCCESS(rv, rv);
@@ -334,30 +330,35 @@ nsresult nsZipHeader::ReadCDSHeader(nsIInputStream* stream) {
   nsresult rv = ZW_ReadData(stream, (char*)buf, ZIP_CDS_HEADER_SIZE);
   NS_ENSURE_SUCCESS(rv, rv);
 
-  uint32_t pos = 0;
 #ifdef MOZ_FIREBLOOD_GECKO
-  uint32_t signature = 0;
-  if (fb_mod_zip_read_le32_at(buf, sizeof(buf), pos, &signature) == 0) {
+  uint16_t fb_u16[11] = {};
+  uint32_t fb_u32[5] = {};
+  if (fb_mod_zip_decode_cds_hdr(buf, sizeof(buf), fb_u16, fb_u32) == 0) {
     return NS_ERROR_FILE_CORRUPTED;
   }
-  pos += 4;
-  if (signature != ZIP_CDS_HEADER_SIGNATURE) return NS_ERROR_FILE_CORRUPTED;
-
-  if (fb_mod_zip_read_le16_at(buf, sizeof(buf), pos, &mVersionMade) == 0) {
-    return NS_ERROR_FILE_CORRUPTED;
-  }
-  pos += 2;
-  if (fb_mod_zip_read_le16_at(buf, sizeof(buf), pos, &mVersionNeeded) == 0) {
-    return NS_ERROR_FILE_CORRUPTED;
-  }
-  pos += 2;
+  mVersionMade = fb_u16[0];
+  mVersionNeeded = fb_u16[1];
+  mFlags = fb_u16[2];
+  mMethod = fb_u16[3];
+  mTime = fb_u16[4];
+  mDate = fb_u16[5];
+  uint16_t namelength = fb_u16[6];
+  mFieldLength = fb_u16[7];
+  uint16_t commentlength = fb_u16[8];
+  mDisk = fb_u16[9];
+  mIAttr = fb_u16[10];
+  mCRC = fb_u32[0];
+  mCSize = fb_u32[1];
+  mUSize = fb_u32[2];
+  mEAttr = fb_u32[3];
+  mOffset = fb_u32[4];
 #else
+  uint32_t pos = 0;
   uint32_t signature = READ32(buf, &pos);
   if (signature != ZIP_CDS_HEADER_SIGNATURE) return NS_ERROR_FILE_CORRUPTED;
 
   mVersionMade = READ16(buf, &pos);
   mVersionNeeded = READ16(buf, &pos);
-#endif
   mFlags = READ16(buf, &pos);
   mMethod = READ16(buf, &pos);
   mTime = READ16(buf, &pos);
@@ -372,6 +373,7 @@ nsresult nsZipHeader::ReadCDSHeader(nsIInputStream* stream) {
   mIAttr = READ16(buf, &pos);
   mEAttr = READ32(buf, &pos);
   mOffset = READ32(buf, &pos);
+#endif
 
   if (namelength > 0) {
     auto field = std::make_unique<char[]>(namelength);
@@ -491,8 +493,16 @@ nsresult nsZipHeader::PadExtraField(uint32_t aOffset, uint16_t aAlignSize) {
   // Use 0xFFFF as tag ID to avoid conflict with other IDs.
   // For more information, please read "Extensible data fields" section in:
   // http://www.pkware.com/documents/casestudies/APPNOTE.TXT
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_zip_encode_pad_extra_hdr(mLocalExtraField.get() + pos, pad_size,
+                                      pad_size) == 0) {
+    return NS_ERROR_FAILURE;
+  }
+  pos += 4;
+#else
   WRITE16(mLocalExtraField.get(), &pos, 0xFFFF);
   WRITE16(mLocalExtraField.get(), &pos, pad_size - 4);
+#endif
   memset(mLocalExtraField.get() + pos, 0, pad_size - 4);
   mLocalFieldLength += pad_size;
 

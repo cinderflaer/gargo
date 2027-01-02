@@ -9,6 +9,9 @@
 #include "nsString.h"
 #include "nsIDirectoryEnumerator.h"
 #include "nsIFile.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace {
 
@@ -134,12 +137,21 @@ int BestIndex(sqlite3_vtab* aVtab, sqlite3_index_info* aInfo) {
   // is the most specific, which leads to the smallest result set.
 
   for (int i = 0; i < aInfo->nConstraint; i++) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_storage_fs_is_eq_path_constraint(
+            aInfo->aConstraint[i].iColumn, aInfo->aConstraint[i].usable ? 1 : 0,
+            aInfo->aConstraint[i].op, SQLITE_INDEX_CONSTRAINT_EQ) != 0) {
+      aInfo->aConstraintUsage[i].argvIndex = 1;
+      break;
+    }
+#else
     if (aInfo->aConstraint[i].iColumn == 1 && aInfo->aConstraint[i].usable) {
       if (aInfo->aConstraint[i].op & SQLITE_INDEX_CONSTRAINT_EQ) {
         aInfo->aConstraintUsage[i].argvIndex = 1;
       }
       break;
     }
+#endif
 
     // TODO: handle single files (constrained also by the name column)
   }

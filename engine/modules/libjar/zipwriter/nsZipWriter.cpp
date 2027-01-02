@@ -522,7 +522,11 @@ NS_IMETHODIMP nsZipWriter::RemoveEntry(const nsACString& aZipEntry,
       uint32_t read = 0;
       char buf[4096];
       while (count > 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        read = fb_mod_zip_copy_chunk(count, static_cast<uint32_t>(sizeof(buf)));
+#else
         read = std::min(count, (uint32_t)sizeof(buf));
+#endif
 
         rv = inputStream->Read(buf, read, &read);
         if (NS_FAILED(rv)) {
@@ -543,7 +547,12 @@ NS_IMETHODIMP nsZipWriter::RemoveEntry(const nsACString& aZipEntry,
       inputStream->Close();
 
       // Rewrite header offsets and update hash
+#ifdef MOZ_FIREBLOOD_GECKO
+      uint32_t shift = fb_mod_zip_cds_shift_offset(mHeaders[pos + 1]->mOffset,
+                                                   mHeaders[pos]->mOffset);
+#else
       uint32_t shift = (mHeaders[pos + 1]->mOffset - mHeaders[pos]->mOffset);
+#endif
       mCDSOffset -= shift;
       int32_t pos2 = pos + 1;
       while (pos2 < mHeaders.Count()) {

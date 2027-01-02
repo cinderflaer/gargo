@@ -8,6 +8,9 @@
 #include "sqlite3.h"
 
 #include "mozilla/Assertions.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace {
 
@@ -198,7 +201,20 @@ UniquePtr<sqlite3_vfs> ConstructVFS(bool exclusive) {
   if (!exclusive) {
     // Use the non-exclusive VFS.
     origVfs = sqlite3_vfs_find(nullptr);
+#ifdef MOZ_FIREBLOOD_GECKO
+    found = origVfs && origVfs->zName &&
+            fb_mod_storage_is_default_vfs_name(
+                reinterpret_cast<const uint8_t*>(origVfs->zName),
+                static_cast<uint64_t>(::strlen(origVfs->zName)),
+#  if defined(XP_WIN)
+                1
+#  else
+                0
+#  endif
+                ) != 0;
+#else
     found = origVfs && origVfs->zName && !strcmp(origVfs->zName, EXPECTED_VFS);
+#endif
   } else {
     origVfs = sqlite3_vfs_find(EXPECTED_VFS_EXCL);
     found = (origVfs != nullptr);

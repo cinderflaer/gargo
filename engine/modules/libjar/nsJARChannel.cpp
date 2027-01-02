@@ -1130,9 +1130,14 @@ static void RecordZeroLengthEvent(bool aIsSync, const nsCString& aSpec,
 
     // See bug 1695560. "activity-stream-noscripts.html" with NS_ERROR_FAILURE
     // is filtered out.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_jar_is_newtab_noscripts(fb_fn_ptr, fb_fn_len) != 0 &&
+        aStatus == NS_ERROR_FAILURE) {
+#else
     if (fileName.EqualsLiteral("omni.ja!/chrome/browser/res/newtab/"
                                "prerendered/activity-stream-noscripts.html") &&
         aStatus == NS_ERROR_FAILURE) {
+#endif
       return;
     }
 
@@ -1417,6 +1422,20 @@ nsJARChannel::OnStartRequest(nsIRequest* req) {
   nsAutoCString contentType;
   GetContentType(contentType);
   auto contentPolicyType = mLoadInfo->GetExternalContentPolicyType();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t* fb_ct_ptr =
+      reinterpret_cast<const uint8_t*>(contentType.get());
+  uint64_t fb_ct_len = static_cast<uint64_t>(contentType.Length());
+  if (fb_mod_jar_is_http_index_mime(fb_ct_ptr, fb_ct_len) != 0 &&
+      contentPolicyType != ExtContentPolicy::TYPE_DOCUMENT &&
+      contentPolicyType != ExtContentPolicy::TYPE_FETCH) {
+    return NS_ERROR_CORRUPTED_CONTENT;
+  }
+  if (contentPolicyType == ExtContentPolicy::TYPE_STYLESHEET &&
+      fb_mod_jar_is_text_css_mime(fb_ct_ptr, fb_ct_len) == 0) {
+    return NS_ERROR_CORRUPTED_CONTENT;
+  }
+#else
   if (contentType.Equals(APPLICATION_HTTP_INDEX_FORMAT) &&
       contentPolicyType != ExtContentPolicy::TYPE_DOCUMENT &&
       contentPolicyType != ExtContentPolicy::TYPE_FETCH) {
@@ -1426,6 +1445,7 @@ nsJARChannel::OnStartRequest(nsIRequest* req) {
       !contentType.EqualsLiteral(TEXT_CSS)) {
     return NS_ERROR_CORRUPTED_CONTENT;
   }
+#endif
   if (contentPolicyType == ExtContentPolicy::TYPE_SCRIPT &&
       !nsContentUtils::IsJavascriptMIMEType(
           NS_ConvertUTF8toUTF16(contentType))) {
