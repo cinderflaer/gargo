@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "IOUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include <cstdint>
 
@@ -3340,8 +3343,13 @@ void SyncReadFile::ReadBytesInto(const Uint8Array& aDestArray,
     while (totalRead != readLen) {
       // Read no more than INT32_MAX on each call to mStream->Read,
       // otherwise it returns an error.
+#ifdef MOZ_FIREBLOOD_GECKO
+      uint32_t bytesToReadThisChunk =
+          fb_mod_ioutils_chunk_len(static_cast<uint64_t>(readLen - totalRead));
+#else
       uint32_t bytesToReadThisChunk =
           std::min(readLen - totalRead, size_t(INT32_MAX));
+#endif
 
       uint32_t bytesRead = 0;
       if (nsresult rv = mStream->Read(toRead.Elements(), bytesToReadThisChunk,

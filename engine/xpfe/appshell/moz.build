@@ -38,6 +38,7 @@ XPCOM_MANIFESTS += [
 LOCAL_INCLUDES += [
     "/dom/base",
     "/dom/xul",
+    "/third_party/fireblood_gecko/include",
 ]
 
 FINAL_LIBRARY = "xul"

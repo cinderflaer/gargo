@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "TimerThread.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "GeckoProfiler.h"
 #include "mozilla/ArenaAllocator.h"
@@ -1188,6 +1191,18 @@ TimerThread::Observe(nsISupports* /*aSubject*/, const char* aTopic,
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fb_st =
+      aTopic ? fb_mod_timer_sleep_topic(
+                   reinterpret_cast<const uint8_t*>(aTopic),
+                   static_cast<uint64_t>(::strlen(aTopic)))
+             : 0;
+  if (fb_st == 1) {
+    DoBeforeSleep();
+  } else if (fb_st == 2) {
+    DoAfterSleep();
+  }
+#else
   if (strcmp(aTopic, "sleep_notification") == 0 ||
       strcmp(aTopic, "suspend_process_notification") == 0) {
     DoBeforeSleep();
@@ -1195,6 +1210,7 @@ TimerThread::Observe(nsISupports* /*aSubject*/, const char* aTopic,
              strcmp(aTopic, "resume_process_notification") == 0) {
     DoAfterSleep();
   }
+#endif
 
   return NS_OK;
 }

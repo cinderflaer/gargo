@@ -7,6 +7,9 @@
 
 // Local includes
 #include "AppWindow.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include <algorithm>
 
 // Helper classes
@@ -1150,12 +1153,20 @@ static Maybe<int32_t> ReadSize(const Element& aElement, nsAtom* aAttr,
     return Nothing();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  Maybe<int32_t> minOpt = ReadIntAttribute(aElement, aMinAttr);
+  Maybe<int32_t> maxOpt = ReadIntAttribute(aElement, aMaxAttr);
+  return Some(fb_mod_appwin_clamp_size(*attr, minOpt.valueOr(100),
+                                       maxOpt.isSome() ? 1 : 0,
+                                       maxOpt.valueOr(0)));
+#else
   int32_t min =
       std::max(100, ReadIntAttribute(aElement, aMinAttr).valueOr(100));
   int32_t max = ReadIntAttribute(aElement, aMaxAttr)
                     .valueOr(std::numeric_limits<int32_t>::max());
 
   return Some(std::clamp(*attr, min, max));
+#endif
 }
 
 bool AppWindow::LoadSizeFromXUL(int32_t& aSpecWidth, int32_t& aSpecHeight) {
@@ -1199,8 +1210,14 @@ void AppWindow::SetSpecifiedSize(const CSSIntSize& aSpecifiedSize) {
     // go past the edges.
     const CSSIntPoint slop =
         RoundedToInt(mWindow->GetScreenEdgeSlop() / cssToDev);
+#ifdef MOZ_FIREBLOOD_GECKO
+    size.width = fb_mod_appwin_cap_dim(size.width, screenSize->width, slop.x);
+    size.height =
+        fb_mod_appwin_cap_dim(size.height, screenSize->height, slop.y);
+#else
     size.width = std::min(size.width, screenSize->width + 2 * slop.x);
     size.height = std::min(size.height, screenSize->height + 2 * slop.y);
+#endif
   }
 
   mIntrinsicallySized = false;
@@ -1428,7 +1445,14 @@ void AppWindow::SyncOneShotAttributesToWidget() {
   // Only change blank window status once we're loaded, so that a
   // partially-loaded browser window doesn't start painting early.
   if (mChromeLoaded) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    mWindow->SetIsEarlyBlankWindow(
+        fb_mod_appwin_windowtype_kind_u16(
+            reinterpret_cast<const uint16_t*>(attr.BeginReading()),
+            static_cast<uint64_t>(attr.Length())) == 1);
+#else
     mWindow->SetIsEarlyBlankWindow(attr.EqualsLiteral("navigator:blank"));
+#endif
     NS_ENSURE_TRUE_VOID(mWindow);
   }
 
@@ -1441,13 +1465,27 @@ void AppWindow::SyncOneShotAttributesToWidget() {
   if (windowElement->HasAttribute(u"macnativefullscreen"_ns)) {
     nsAutoString value;
     windowElement->GetAttribute(u"macnativefullscreen"_ns, value);
+#ifdef MOZ_FIREBLOOD_GECKO
+    mWindow->SetSupportsNativeFullscreen(
+        fb_mod_appwin_bool_attr_u16(
+            reinterpret_cast<const uint16_t*>(value.BeginReading()),
+            static_cast<uint64_t>(value.Length())) != 2);
+#else
     mWindow->SetSupportsNativeFullscreen(!value.EqualsLiteral("false"));
+#endif
     NS_ENSURE_TRUE_VOID(mWindow);
   }
 
   // "macpreventappswitching" attribute
   windowElement->GetAttribute(u"macpreventappswitching"_ns, attr);
+#ifdef MOZ_FIREBLOOD_GECKO
+  mWindow->SetPreventAppSwitching(
+      fb_mod_appwin_bool_attr_u16(
+          reinterpret_cast<const uint16_t*>(attr.BeginReading()),
+          static_cast<uint64_t>(attr.Length())) == 1);
+#else
   mWindow->SetPreventAppSwitching(attr.EqualsLiteral("true"));
+#endif
   NS_ENSURE_TRUE_VOID(mWindow);
 
   if (windowElement->HasAttribute(u"macfloatsoverfullscreen"_ns)) {
@@ -1457,7 +1495,13 @@ void AppWindow::SyncOneShotAttributesToWidget() {
 
   // "macanimationtype" attribute
   windowElement->GetAttribute(u"macanimationtype"_ns, attr);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appwin_is_document_u16(
+          reinterpret_cast<const uint16_t*>(attr.BeginReading()),
+          static_cast<uint64_t>(attr.Length())) != 0) {
+#else
   if (attr.EqualsLiteral("document")) {
+#endif
     mWindow->SetWindowAnimationType(nsIWidget::eDocumentWindowAnimation);
   }
 }
@@ -2229,7 +2273,13 @@ void AppWindow::IntrinsicallySizeShell(const CSSIntSize& aWindowDiff,
     nsAutoString prefWidthAttr;
     if (element->GetAttr(nsGkAtoms::prefwidth, prefWidthAttr)) {
       // TODO: Make this more generic perhaps?
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_appwin_is_min_width_u16(
+              reinterpret_cast<const uint16_t*>(prefWidthAttr.BeginReading()),
+              static_cast<uint64_t>(prefWidthAttr.Length())) != 0) {
+#else
       if (prefWidthAttr.EqualsLiteral("min-width")) {
+#endif
         if (auto* f = element->GetPrimaryFrame(FlushType::Frames)) {
           const auto coord = f->StylePosition()->GetMinWidth(
               AnchorPosResolutionParams::From(f));
@@ -2279,7 +2329,13 @@ void AppWindow::SizeShell() {
           "if RFP is enabled we want to round the dimensions of the new"
           "new pop up window regardless of their origin",
           RFPTarget::RoundWindowSize) &&
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_mod_appwin_windowtype_kind_u16(
+          reinterpret_cast<const uint16_t*>(windowType.BeginReading()),
+          static_cast<uint64_t>(windowType.Length())) == 2) {
+#else
       windowType.EqualsLiteral("navigator:browser")) {
+#endif
     // Once we've got primary content, force dimensions.
     if (mPrimaryContentShell || mPrimaryBrowserParent) {
       ForceRoundedDimensions();
@@ -2360,8 +2416,15 @@ void AppWindow::SizeShellToWithLimit(int32_t aDesiredWidth,
   // desired content area size --- that's not likely to work. This whole
   // function assumes that the outer docshell is adding some constant
   // "border" chrome to the content area.
+#ifdef MOZ_FIREBLOOD_GECKO
+  winWidth =
+      fb_mod_appwin_size_with_limit(winWidth, aDesiredWidth, shellItemWidth);
+  winHeight =
+      fb_mod_appwin_size_with_limit(winHeight, aDesiredHeight, shellItemHeight);
+#else
   winWidth = std::max(winWidth + widthDelta, aDesiredWidth);
   winHeight = std::max(winHeight + heightDelta, aDesiredHeight);
+#endif
 
   // Note: Because of the asynchronous resizing on Linux we have to call
   // SetSize even when the size doesn't appear to change. A previous call that

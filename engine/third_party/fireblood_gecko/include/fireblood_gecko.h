@@ -12878,6 +12878,81 @@ int32_t fb_mod_quota_parse_i64(
     uint64_t len,
     int64_t *out_val);
 
+/* Wave 62: permissions, appshell, xpcom/threads, xpcom/ioutils, js/xpconnect */
+int32_t fb_mod_perm_is_magic_file_host(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_perm_observe_topic(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_perm_is_replace_u16(
+    const uint16_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_perm_is_deleted_u16(
+    const uint16_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_appwin_clamp_size(
+    int32_t val,
+    int32_t min_val,
+    int32_t has_max,
+    int32_t max_val);
+
+int32_t fb_mod_appwin_cap_dim(
+    int32_t val,
+    int32_t avail,
+    int32_t slop);
+
+int32_t fb_mod_appwin_windowtype_kind_u16(
+    const uint16_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_appwin_bool_attr_u16(
+    const uint16_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_appwin_is_document_u16(
+    const uint16_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_appwin_is_min_width_u16(
+    const uint16_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_appwin_size_with_limit(
+    int32_t win_dim,
+    int32_t desired,
+    int32_t shell_item);
+
+int32_t fb_mod_timer_sleep_topic(
+    const uint8_t *ptr,
+    uint64_t len);
+
+uint32_t fb_mod_task_runnable_name_len(
+    uint32_t name_len,
+    uint32_t buf_size);
+
+uint32_t fb_mod_ioutils_chunk_len(
+    uint64_t remaining);
+
+int32_t fb_mod_xpc_watchdog_cat_u16(
+    const uint16_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_xpc_scheme_kind(
+    const uint8_t *ptr,
+    uint64_t len);
+
+uint32_t fb_mod_xpc_clamp_cpu_count(
+    int32_t proc);
+
+int32_t fb_mod_xpc_is_window_class(
+    const uint8_t *ptr,
+    uint64_t len);
+
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 
 #define FB_GFX_MIME_NONE 0

@@ -5,6 +5,9 @@
 /* Per JSRuntime object */
 
 #include "mozilla/AppShutdown.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "mozilla/ArrayUtils.h"
 #include "mozilla/Attributes.h"
 #include "mozilla/AutoRestore.h"
@@ -312,7 +315,14 @@ static bool TryParseLocationURICandidate(
   // Cannot really map data: and blob:.
   // Also, data: URIs are pretty memory hungry, which is kinda bad
   // for memory reporter use.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fb_sk = fb_mod_xpc_scheme_kind(
+      reinterpret_cast<const uint8_t*>(scheme.BeginReading()),
+      static_cast<uint64_t>(scheme.Length()));
+  if (fb_sk == 1 || fb_sk == 2) {
+#else
   if (scheme.EqualsLiteral("data") || scheme.EqualsLiteral("blob")) {
+#endif
     return false;
   }
 
@@ -3107,7 +3117,14 @@ static nsresult ReadSourceFromFilename(JSContext* cx, const char* filename,
   nsCString scheme;
   rv = actualUri->GetScheme(scheme);
   NS_ENSURE_SUCCESS(rv, rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fb_sk = fb_mod_xpc_scheme_kind(
+      reinterpret_cast<const uint8_t*>(scheme.BeginReading()),
+      static_cast<uint64_t>(scheme.Length()));
+  if (fb_sk != 3 && fb_sk != 4) {
+#else
   if (!scheme.EqualsLiteral("file") && !scheme.EqualsLiteral("jar")) {
+#endif
     return NS_OK;
   }
 
@@ -3574,8 +3591,12 @@ void XPCJSRuntime::DeleteSingletonScopes() {
 uint32_t GetAndClampCPUCount() {
   // See HelperThreads.cpp for why we want between 2-8 threads
   int32_t proc = GetNumberOfProcessors();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_mod_xpc_clamp_cpu_count(proc);
+#else
   if (proc < 2) {
     return 2;
   }
   return std::min(proc, 8);
+#endif
 }

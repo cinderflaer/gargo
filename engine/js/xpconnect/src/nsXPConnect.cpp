@@ -5,6 +5,9 @@
 /* High level class and public functions implementation. */
 
 #include "mozilla/Assertions.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "mozilla/Base64.h"
 #include "mozilla/BasePrincipal.h"
 #include "mozilla/dom/BindingUtils.h"
@@ -509,11 +512,21 @@ JSObject* CreateGlobalObject(JSContext* cx, const JSClass* clasp,
 #endif
 
       const char* className = clasp->name;
+#ifdef MOZ_FIREBLOOD_GECKO
+      AllocateProtoAndIfaceCache(
+          global, (className && fb_mod_xpc_is_window_class(
+                                    reinterpret_cast<const uint8_t*>(className),
+                                    static_cast<uint64_t>(::strlen(className))) !=
+                                    0)
+                      ? ProtoAndIfaceCache::WindowLike
+                      : ProtoAndIfaceCache::NonWindowLike);
+#else
       AllocateProtoAndIfaceCache(global,
                                  (strcmp(className, "Window") == 0 ||
                                   strcmp(className, "ChromeWindow") == 0)
                                      ? ProtoAndIfaceCache::WindowLike
                                      : ProtoAndIfaceCache::NonWindowLike);
+#endif
     }
   }
 

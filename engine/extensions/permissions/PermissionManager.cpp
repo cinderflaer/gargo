@@ -58,6 +58,9 @@
 #include "nsStringFwd.h"
 #include "nsTHashSet.h"
 #include "nsToolkitCompsCID.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 
@@ -463,7 +466,13 @@ nsresult UpgradeHostToOriginAndInsert(
                            uint32_t aPermission, uint32_t aExpireType,
                            int64_t aExpireTime, int64_t aModificationTime)>&&
         aCallback) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_perm_is_magic_file_host(
+          reinterpret_cast<const uint8_t*>(aHost.BeginReading()),
+          static_cast<uint64_t>(aHost.Length())) != 0) {
+#else
   if (aHost.EqualsLiteral("<file>")) {
+#endif
     // We no longer support the magic host <file>
     NS_WARNING(
         "The magic host <file> is no longer supported. "
@@ -3228,9 +3237,18 @@ NS_IMETHODIMP PermissionManager::Observe(nsISupports* aSubject,
                                          const char16_t* someData) {
   ENSURE_NOT_CHILD_PROCESS;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fb_topic =
+      aTopic ? fb_mod_perm_observe_topic(
+                   reinterpret_cast<const uint8_t*>(aTopic),
+                   static_cast<uint64_t>(::strlen(aTopic)))
+             : 0;
+  if (fb_topic == 1) {
+#else
   if (!nsCRT::strcmp(aTopic, "contextual-identity-service-load-finished") ||
       !nsCRT::strcmp(aTopic,
                      "contextual-identity-service-sync-load-finished")) {
+#endif
     mUserContextsLoaded = true;
     nsTArray<uint32_t> userContextIds = GetAllUserContextIds();
     MonitorAutoLock lock{mMonitor};
@@ -3243,12 +3261,20 @@ NS_IMETHODIMP PermissionManager::Observe(nsISupports* aSubject,
   {
     MonitorAutoLock lock{mMonitor};
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_topic == 2 && !mPermissionsFile) {
+#else
     if (!nsCRT::strcmp(aTopic, "profile-do-change") && !mPermissionsFile) {
+#endif
       // profile startup is complete, and we didn't have the permissions file
       // before; init the db from the new location
       InitDB(false);
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_topic == 3) {
+#else
     } else if (!nsCRT::strcmp(aTopic,
                               "testonly-reload-permissions-from-disk")) {
+#endif
       // Testing mechanism to reload all permissions from disk. Because the
       // permission manager automatically initializes itself at startup, tests
       // that directly manipulate the permissions database need some way to
@@ -3260,32 +3286,59 @@ NS_IMETHODIMP PermissionManager::Observe(nsISupports* aSubject,
       RemoveAllFromMemory();
       CloseDB(eNone);
       InitDB(false);
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_topic == 4) {
+#else
     } else if (!nsCRT::strcmp(aTopic, OBSERVER_TOPIC_IDLE_DAILY)) {
+#endif
       PerformIdleDailyMaintenance();
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_topic == 5) {
+#else
     } else if (!nsCRT::strcmp(aTopic, "last-pb-context-exited")) {
+#endif
       DebugOnly<nsresult> rv = RemoveAllForPrivateBrowsing();
       NS_WARNING_ASSERTION(NS_SUCCEEDED(rv),
                            "Failed to clear private browsing permissions");
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_topic == 6) {
+#else
     } else if (!nsCRT::strcmp(aTopic, "contextual-identity-created") ||
                !nsCRT::strcmp(aTopic, "contextual-identity-policy-created")) {
+#endif
       NS_ENSURE_ARG(someData);
       nsresult rv;
       const uint32_t userContextId =
           nsDependentString(someData).ToUnsignedInteger(&rv);
       NS_ENSURE_SUCCESS(rv, rv);
       return ImportDefaultsForUserContexts({userContextId});
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_topic == 7) {
+#else
     } else if (!nsCRT::strcmp(aTopic, "contextual-identity-deleted") ||
                !nsCRT::strcmp(aTopic, "contextual-identity-policy-deleted")) {
+#endif
       NS_ENSURE_ARG(someData);
       nsresult rv;
       const uint32_t userContextId =
           nsDependentString(someData).ToUnsignedInteger(&rv);
       NS_ENSURE_SUCCESS(rv, rv);
       RemoveDefaultsForUserContext(userContextId);
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_topic == 8) {
+#else
     } else if (!nsCRT::strcmp(aTopic, "browsing-context-discarded")) {
+#endif
       // Only clean up on true discard, not BC replacement (where BrowserId
       // transfers to the new BC).
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (someData &&
+          fb_mod_perm_is_replace_u16(
+              reinterpret_cast<const uint16_t*>(someData),
+              static_cast<uint64_t>(::NS_strlen(someData))) != 0) {
+#else
       if (someData && nsDependentString(someData).EqualsLiteral("replace")) {
+#endif
         return NS_OK;
       }
       // The "browsing-context-discarded" notification always passes a
@@ -4849,7 +4902,13 @@ void PermissionManager::NotifyBrowserObservers(
     aPermission->GetCapability(&action);
     uint64_t browserId;
     aPermission->GetBrowserId(&browserId);
+#ifdef MOZ_FIREBLOOD_GECKO
+    bool isRemoval = fb_mod_perm_is_deleted_u16(
+                         reinterpret_cast<const uint16_t*>(aData.BeginReading()),
+                         static_cast<uint64_t>(aData.Length())) != 0;
+#else
     bool isRemoval = aData.EqualsLiteral("deleted");
+#endif
     ForwardBrowserPermissionToChild(principal, type, action, browserId,
                                     isRemoval);
   }

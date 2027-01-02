@@ -5,6 +5,9 @@
 /* The "Components" xpcom objects for JavaScript. */
 
 #include "mozilla/AppShutdown.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "mozilla/Attributes.h"
 #include "mozilla/BasePrincipal.h"
 #include "mozilla/dom/BindingUtils.h"
@@ -2204,6 +2207,22 @@ NS_IMETHODIMP
 nsXPCComponents_Utils::GetWatchdogTimestamp(const nsAString& aCategory,
                                             PRTime* aOut) {
   WatchdogTimestampCategory category;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fb_cat = fb_mod_xpc_watchdog_cat_u16(
+      reinterpret_cast<const uint16_t*>(aCategory.BeginReading()),
+      static_cast<uint64_t>(aCategory.Length()));
+  if (fb_cat == 0) {
+    category = TimestampContextStateChange;
+  } else if (fb_cat == 1) {
+    category = TimestampWatchdogWakeup;
+  } else if (fb_cat == 2) {
+    category = TimestampWatchdogHibernateStart;
+  } else if (fb_cat == 3) {
+    category = TimestampWatchdogHibernateStop;
+  } else {
+    return NS_ERROR_INVALID_ARG;
+  }
+#else
   if (aCategory.EqualsLiteral("ContextStateChange")) {
     category = TimestampContextStateChange;
   } else if (aCategory.EqualsLiteral("WatchdogWakeup")) {
@@ -2215,6 +2234,7 @@ nsXPCComponents_Utils::GetWatchdogTimestamp(const nsAString& aCategory,
   } else {
     return NS_ERROR_INVALID_ARG;
   }
+#endif
   *aOut = XPCJSContext::Get()->GetWatchdogTimestamp(category);
   return NS_OK;
 }

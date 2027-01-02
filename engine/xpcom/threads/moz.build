@@ -149,6 +149,7 @@ if (
 LOCAL_INCLUDES += [
     "../build",
     "/caps",
+    "/third_party/fireblood_gecko/include",
     "/tools/profiler",
 ]
 

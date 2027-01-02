@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "TaskController.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include <algorithm>
 
@@ -272,8 +275,14 @@ class MOZ_RAII AutoSetMainThreadRunnableName {
 
     // Copy the name into sMainThreadRunnableName's buffer, and append a
     // terminating null.
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t length = fb_mod_task_runnable_name_len(
+        static_cast<uint32_t>(aName.Length()),
+        static_cast<uint32_t>(nsThread::kRunnableNameBufSize));
+#else
     uint32_t length = std::min((uint32_t)nsThread::kRunnableNameBufSize - 1,
                                (uint32_t)aName.Length());
+#endif
     memcpy(nsThread::sMainThreadRunnableName.begin(), aName.BeginReading(),
            length);
     nsThread::sMainThreadRunnableName[length] = '\0';

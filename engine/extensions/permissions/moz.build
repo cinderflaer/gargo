@@ -37,6 +37,7 @@ MOZ_SRC_FILES += [
 
 LOCAL_INCLUDES += [
     "/caps",
+    "/third_party/fireblood_gecko/include",
 ]
 
 include("/ipc/chromium/chromium-config.mozbuild")
