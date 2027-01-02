@@ -13,6 +13,9 @@
 #include "nsFloatManager.h"
 #include "nsLayoutUtils.h"
 #include "nsLineBox.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -33,13 +36,25 @@ nsBlockReflowContext::nsBlockReflowContext(nsPresContext* aPresContext,
 /* static */
 bool nsBlockReflowContext::StyleTrimsChildBStartMargins(
     const nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_brc_trim_flag(
+             static_cast<uint32_t>(aFrame->StyleMargin()->mMarginTrim),
+             static_cast<uint32_t>(StyleMarginTrim::BLOCK_START)) != 0;
+#else
   return bool(aFrame->StyleMargin()->mMarginTrim &
               StyleMarginTrim::BLOCK_START);
+#endif
 }
 
 /* static */
 bool nsBlockReflowContext::StyleTrimsChildBEndMargins(const nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_brc_trim_flag(
+             static_cast<uint32_t>(aFrame->StyleMargin()->mMarginTrim),
+             static_cast<uint32_t>(StyleMarginTrim::BLOCK_END)) != 0;
+#else
   return bool(aFrame->StyleMargin()->mMarginTrim & StyleMarginTrim::BLOCK_END);
+#endif
 }
 
 static nsIFrame* DescendIntoBlockLevelFrame(nsIFrame* aFrame) {
@@ -264,13 +279,23 @@ void nsBlockReflowContext::ReflowBlock(const LogicalRect& aSpace,
     // child frame doesn't think it can reflow into its margin area.
     if (mWritingMode.IsOrthogonalTo(mFrame->GetWritingMode())) {
       if (NS_UNCONSTRAINEDSIZE != aFrameRI.AvailableISize()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        aFrameRI.SetAvailableISize(fb_gfx_brc_clamp_avail(
+            aFrameRI.AvailableISize(), mBStartMargin.Get(), aClearance));
+#else
         aFrameRI.SetAvailableISize(std::max(
             0, aFrameRI.AvailableISize() - mBStartMargin.Get() - aClearance));
+#endif
       }
     } else {
       if (NS_UNCONSTRAINEDSIZE != aFrameRI.AvailableBSize()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        aFrameRI.SetAvailableBSize(fb_gfx_brc_clamp_avail(
+            aFrameRI.AvailableBSize(), mBStartMargin.Get(), aClearance));
+#else
         aFrameRI.SetAvailableBSize(std::max(
             0, aFrameRI.AvailableBSize() - mBStartMargin.Get() - aClearance));
+#endif
       }
     }
   } else {
@@ -444,8 +469,13 @@ bool nsBlockReflowContext::PlaceBlock(const ReflowInput& aReflowInput,
   if (!empty && !aForceFit &&
       mSpace.BSize(mWritingMode) != NS_UNCONSTRAINEDSIZE) {
     const nscoord bSize = mMetrics.BSize(mWritingMode);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_brc_fits_end(fragmentBStart, bSize, mSpace.BEnd(mWritingMode)) ==
+        0) {
+#else
     const nscoord bEnd = fragmentBStart + bSize;
     if (bEnd > mSpace.BEnd(mWritingMode)) {
+#endif
       // didn't fit, we must acquit.
       mFrame->DidReflow(mPresContext, &aReflowInput);
       return false;

@@ -15,6 +15,9 @@
 #include "nsLayoutUtils.h"
 #include "nsPresContext.h"
 #include "nsRegion.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::gfx;
 
@@ -45,9 +48,20 @@ void DisplayItemClip::SetTo(const nsRect& aRect, const nsRect& aRoundedRect,
 }
 
 bool DisplayItemClip::MayIntersect(const nsRect& aRect) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t state = fb_gfx_diclip_has_clip_empty(mHaveClipRect ? 1 : 0,
+                                                     aRect.IsEmpty() ? 1 : 0);
+  if (state == 0) {
+    return false;
+  }
+  if (state == 1) {
+    return true;
+  }
+#else
   if (!mHaveClipRect) {
     return !aRect.IsEmpty();
   }
+#endif
   nsRect r = aRect.Intersect(mClipRect);
   if (r.IsEmpty()) {
     return false;
@@ -92,7 +106,12 @@ void DisplayItemClip::ApplyRoundedRectClipsTo(gfxContext* aContext, int32_t A2D,
                                               uint32_t aEnd) const {
   DrawTarget& aDrawTarget = *aContext->GetDrawTarget();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  aEnd = fb_gfx_diclip_clamp_end(
+      aEnd, static_cast<uint32_t>(mRoundedClipRects.Length()));
+#else
   aEnd = std::min<uint32_t>(aEnd, mRoundedClipRects.Length());
+#endif
 
   for (uint32_t i = aBegin; i < aEnd; ++i) {
     RefPtr<Path> roundedRect =
@@ -153,9 +172,14 @@ nsRect DisplayItemClip::ApproximateIntersectInward(const nsRect& aRect) const {
 static bool IsInsideEllipse(nscoord aXRadius, nscoord aXCenter, nscoord aXPoint,
                             nscoord aYRadius, nscoord aYCenter,
                             nscoord aYPoint) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_diclip_inside_ellipse(aXRadius, aXCenter, aXPoint, aYRadius,
+                                      aYCenter, aYPoint) != 0;
+#else
   float scaledX = float(aXPoint - aXCenter) / float(aXRadius);
   float scaledY = float(aYPoint - aYCenter) / float(aYRadius);
   return scaledX * scaledX + scaledY * scaledY < 1.0f;
+#endif
 }
 
 bool DisplayItemClip::IsRectClippedByRoundedCorner(const nsRect& aRect) const {
@@ -398,8 +422,15 @@ void DisplayItemClip::AddOffsetAndComputeDifference(
     const nsPoint& aOffset, const nsRect& aBounds,
     const DisplayItemClip& aOther, const nsRect& aOtherBounds,
     nsRegion* aDifference) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_diclip_diff_mismatch(
+          mHaveClipRect ? 1 : 0, aOther.mHaveClipRect ? 1 : 0,
+          static_cast<uint32_t>(mRoundedClipRects.Length()),
+          static_cast<uint32_t>(aOther.mRoundedClipRects.Length())) != 0) {
+#else
   if (mHaveClipRect != aOther.mHaveClipRect ||
       mRoundedClipRects.Length() != aOther.mRoundedClipRects.Length()) {
+#endif
     aDifference->Or(*aDifference, aBounds);
     aDifference->Or(*aDifference, aOtherBounds);
     return;

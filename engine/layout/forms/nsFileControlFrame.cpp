@@ -33,6 +33,9 @@
 #include "nsNodeInfoManager.h"
 #include "nsTextFrame.h"
 #include "nsTextNode.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -330,12 +333,18 @@ nsresult nsFileControlFrame::DnDListener::GetBlobImplForWebkitDirectory(
 
 bool nsFileControlFrame::DnDListener::IsValidDropData(
     DataTransfer* aDataTransfer) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_fcf_is_valid_drop(
+             aDataTransfer ? 1 : 0,
+             (aDataTransfer && aDataTransfer->HasFile()) ? 1 : 0) != 0;
+#else
   if (!aDataTransfer) {
     return false;
   }
 
   // We only support dropping files onto a file upload control
   return aDataTransfer->HasFile();
+#endif
 }
 
 bool nsFileControlFrame::DnDListener::CanDropTheseFiles(
@@ -355,11 +364,22 @@ bool nsFileControlFrame::DnDListener::CanDropTheseFiles(
   if (fileList) {
     listLength = fileList->Length();
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_fcf_can_drop_count(listLength, aSupportsMultiple ? 1 : 0) != 0;
+#else
   return listLength <= 1 || aSupportsMultiple;
+#endif
 }
 
 void nsFileControlFrame::SyncDisabledState() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_fcf_is_disabled_state(
+          mContent->AsElement()->State().HasState(ElementState::DISABLED)
+              ? 1
+              : 0) != 0) {
+#else
   if (mContent->AsElement()->State().HasState(ElementState::DISABLED)) {
+#endif
     mBrowseFilesOrDirs->SetAttr(kNameSpaceID_None, nsGkAtoms::disabled, u""_ns,
                                 true, IsKnownNewAttr::No);
   } else {
@@ -368,7 +388,12 @@ void nsFileControlFrame::SyncDisabledState() {
 }
 
 void nsFileControlFrame::ElementStateChanged(ElementState aStates) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_fcf_is_disabled_state(
+          aStates.HasState(ElementState::DISABLED) ? 1 : 0) != 0) {
+#else
   if (aStates.HasState(ElementState::DISABLED)) {
+#endif
     nsContentUtils::AddScriptRunner(
         MakeAndAddRef<SyncDisabledStateEvent>(this));
   }

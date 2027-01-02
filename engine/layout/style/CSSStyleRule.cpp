@@ -15,6 +15,9 @@
 #include "mozilla/dom/ShadowRoot.h"
 #include "mozilla/dom/StylePropertyMap.h"
 #include "nsISupports.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -53,7 +56,12 @@ nsISupports* CSSStyleRuleDeclaration::GetParentObject() const {
 
 StyleLockedDeclarationBlock* CSSStyleRuleDeclaration::GetOrCreateCSSDeclaration(
     Operation aOperation, Block** aCreated) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_csssr_should_dirty_on_op(aOperation == Operation::Read ? 1 : 0) !=
+      0) {
+#else
   if (aOperation != Operation::Read) {
+#endif
     if (StyleSheet* sheet = Rule()->GetStyleSheet()) {
       sheet->WillDirty();
     }
@@ -79,7 +87,11 @@ nsresult CSSStyleRuleDeclaration::SetCSSDeclaration(
     Block* aDecl, MutationClosureData* aClosureData) {
   CSSStyleRule* rule = Rule();
   RefPtr<Block> oldDecls;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_csssr_decls_changed(aDecl != mDecls ? 1 : 0) != 0) {
+#else
   if (aDecl != mDecls) {
+#endif
     oldDecls = std::move(mDecls);
     Servo_StyleRule_SetStyle(rule->Raw(), aDecl);
     mDecls = aDecl;
@@ -143,6 +155,11 @@ NS_IMPL_CYCLE_COLLECTION_TRAVERSE_BEGIN_INHERITED(CSSStyleRule, GroupRule)
 NS_IMPL_CYCLE_COLLECTION_TRAVERSE_END
 
 bool CSSStyleRule::IsCCLeaf() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_csssr_is_cc_leaf(GroupRule::IsCCLeaf() ? 1 : 0,
+                                 mStyleMap ? 1 : 0,
+                                 mDecls.PreservingWrapper() ? 1 : 0) != 0;
+#else
   if (!GroupRule::IsCCLeaf()) {
     return false;
   }
@@ -152,6 +169,7 @@ bool CSSStyleRule::IsCCLeaf() const {
   }
 
   return !mDecls.PreservingWrapper();
+#endif
 }
 
 size_t CSSStyleRule::SizeOfIncludingThis(MallocSizeOf aMallocSizeOf) const {
@@ -397,7 +415,11 @@ already_AddRefed<NodeList> CSSStyleRule::QuerySelectorAll(nsINode& aRoot) {
   AutoTArray<StyleScopeRuleData, 1> scopes;
   CollectStyleRules(*this, /* aDesugared = */ true, rules, &scopes);
   auto contentList = MakeRefPtr<SimpleContentList>(&aRoot);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_csssr_has_scopes(scopes.IsEmpty() ? 1 : 0) == 0) {
+#else
   if (scopes.IsEmpty()) {
+#endif
     StyleSelectorList* list = Servo_StyleRule_GetSelectorList(&rules);
     Servo_SelectorList_QueryAll(&aRoot, list, contentList.get(),
                                 /* useInvalidation */ false);

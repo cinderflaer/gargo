@@ -17,6 +17,9 @@
 #include "nsPageFrame.h"
 #include "nsPageSequenceFrame.h"
 #include "nsPresContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -111,7 +114,12 @@ void nsPageContentFrame::Reflow(nsPresContext* aPresContext,
         const float ratio = float(maxSize.width) / float(widthToFit);
         NS_ASSERTION(ratio >= 0.0 && ratio < 1.0,
                      "invalid shrink-to-fit ratio");
+#ifdef MOZ_FIREBLOOD_GECKO
+        mPD->mShrinkToFitRatio =
+            fb_gfx_pcf_min_ratio(mPD->mShrinkToFitRatio, ratio);
+#else
         mPD->mShrinkToFitRatio = std::min(mPD->mShrinkToFitRatio, ratio);
+#endif
       }
       // In the case of pdf.js documents, we also want to consider the height,
       // so that we don't clip the page in either axis if the aspect ratio of
@@ -124,7 +132,12 @@ void nsPageContentFrame::Reflow(nsPresContext* aPresContext,
               kidReflowInput.mStyleBorder->GetComputedBorderWidth(eSideBottom);
           const float ratio = float(maxSize.height) / float(heightToFit);
           MOZ_ASSERT(ratio >= 0.0 && ratio < 1.0);
-          mPD->mShrinkToFitRatio = std::min(mPD->mShrinkToFitRatio, ratio);
+  #ifdef MOZ_FIREBLOOD_GECKO
+        mPD->mShrinkToFitRatio =
+            fb_gfx_pcf_min_ratio(mPD->mShrinkToFitRatio, ratio);
+#else
+        mPD->mShrinkToFitRatio = std::min(mPD->mShrinkToFitRatio, ratio);
+#endif
         }
 
         // pdf.js pages should never overflow given the scaling above.
@@ -193,9 +206,14 @@ void nsPageContentFrame::Reflow(nsPresContext* aPresContext,
     const nscoord pageBSize = GetLogicalRect(containerSize).BSize(pcfWM);
     const nscoord overflowBSize =
         LogicalRect(pcfWM, ScrollableOverflowRect(), GetSize()).BEnd(pcfWM);
+#ifdef MOZ_FIREBLOOD_GECKO
+    nscoord remainingOverflow = fb_gfx_pcf_remaining_overflow(
+        overflowBSize, pageBSize, previousPageOverflow);
+#else
     const nscoord currentPageOverflow = overflowBSize - pageBSize;
     nscoord remainingOverflow =
         std::max(currentPageOverflow, previousPageOverflow - pageBSize);
+#endif
 
     if (aStatus.IsFullyComplete() && remainingOverflow > 0) {
       // If we have ScrollableOverflow off the end of our page, then we report
@@ -204,7 +222,11 @@ void nsPageContentFrame::Reflow(nsPresContext* aPresContext,
       aStatus.SetOverflowIncomplete();
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    mRemainingOverflow = fb_gfx_pcf_clamp_nonneg(remainingOverflow);
+#else
     mRemainingOverflow = std::max(remainingOverflow, 0);
+#endif
   }
 }
 
@@ -268,7 +290,12 @@ static void BuildPreviousPageOverflow(nsDisplayListBuilder* aBuilder,
     LogicalRect overflowRect(wm, prevPageCF->InkOverflowRectRelativeToSelf(),
                              prevPageCF->GetSize());
     overflowRect.BStart(wm) = offsetToCurrentPageBStart;
+#ifdef MOZ_FIREBLOOD_GECKO
+    overflowRect.BSize(wm) =
+        fb_gfx_pcf_ovf_slice_bsize(remainingOverflow, prevPageCF->BSize(wm));
+#else
     overflowRect.BSize(wm) = std::min(remainingOverflow, prevPageCF->BSize(wm));
+#endif
 
     {
       // Convert the overflowRect to the coordinate system of aPageFrame, and

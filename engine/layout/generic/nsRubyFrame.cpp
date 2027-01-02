@@ -18,6 +18,9 @@
 #include "nsPresContext.h"
 #include "nsRubyBaseContainerFrame.h"
 #include "nsRubyTextContainerFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -355,20 +358,42 @@ void nsRubyFrame::ReflowSegment(nsPresContext* aPresContext,
         lineSide.emplace(LineRelativeDir::Under);
         break;
       case StyleRubyPosition::AlternateOver:
+#ifdef MOZ_FIREBLOOD_GECKO
+        lineSide.emplace(fb_gfx_ruby_alt_side(
+                             1, lastLineSide.isSome() ? 1 : 0,
+                             (lastLineSide.isSome() &&
+                              lastLineSide.value() == LineRelativeDir::Over)
+                                 ? 1
+                                 : 0) != 0
+                             ? LineRelativeDir::Under
+                             : LineRelativeDir::Over);
+#else
         if (lastLineSide.isSome() &&
             lastLineSide.value() == LineRelativeDir::Over) {
           lineSide.emplace(LineRelativeDir::Under);
         } else {
           lineSide.emplace(LineRelativeDir::Over);
         }
+#endif
         break;
       case StyleRubyPosition::AlternateUnder:
+#ifdef MOZ_FIREBLOOD_GECKO
+        lineSide.emplace(fb_gfx_ruby_alt_side(
+                             0, lastLineSide.isSome() ? 1 : 0,
+                             (lastLineSide.isSome() &&
+                              lastLineSide.value() == LineRelativeDir::Over)
+                                 ? 1
+                                 : 0) != 0
+                             ? LineRelativeDir::Under
+                             : LineRelativeDir::Over);
+#else
         if (lastLineSide.isSome() &&
             lastLineSide.value() == LineRelativeDir::Under) {
           lineSide.emplace(LineRelativeDir::Over);
         } else {
           lineSide.emplace(LineRelativeDir::Under);
         }
+#endif
         break;
       default:
         // XXX inter-character support in bug 1055672
@@ -388,9 +413,14 @@ void nsRubyFrame::ReflowSegment(nsPresContext* aPresContext,
         // otherwise.
         LogicalPoint offset(
             lineWM, offsetRect.ISize(lineWM),
+#ifdef MOZ_FIREBLOOD_GECKO
+            fb_gfx_ruby_interchar_offset(offsetRect.BSize(lineWM),
+                                         size.BSize(lineWM)));
+#else
             offsetRect.BSize(lineWM) > size.BSize(lineWM)
                 ? (offsetRect.BSize(lineWM) - size.BSize(lineWM)) / 2
                 : 0);
+#endif
         position = offsetRect.Origin(lineWM) + offset;
         aReflowInput.mLineLayout->AdvanceICoord(size.ISize(lineWM));
       } else if (logicalSide == LogicalSide::BStart) {
@@ -437,7 +467,12 @@ void nsRubyFrame::ReflowSegment(nsPresContext* aPresContext,
   MOZ_ASSERT(baseRect.ISize(lineWM) == offsetRect.ISize(lineWM),
              "Annotations should only be placed on the block directions");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  nscoord deltaISize =
+      fb_gfx_ruby_delta_isize(segmentISize, baseMetrics.ISize(lineWM));
+#else
   nscoord deltaISize = segmentISize - baseMetrics.ISize(lineWM);
+#endif
   if (deltaISize <= 0) {
     RubyUtils::ClearReservedISize(aBaseContainer);
   } else {
@@ -452,7 +487,12 @@ void nsRubyFrame::ReflowSegment(nsPresContext* aPresContext,
   // We clamp the values here because if there was significant leading built
   // into the font's original metrics, the annotations may be entirely within
   // this space, but we don't want to introduce negative leading.
+#ifdef MOZ_FIREBLOOD_GECKO
+  mLeadings.Update(fb_gfx_ruby_clamp_leading(startLeading),
+                   fb_gfx_ruby_clamp_leading(endLeading));
+#else
   mLeadings.Update(std::max(0, startLeading), std::max(0, endLeading));
+#endif
 
   // Record metrics to be used if any further annotations are added.
   mRubyMetrics.CombineWith(rubyMetrics);

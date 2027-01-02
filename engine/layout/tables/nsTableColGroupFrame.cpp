@@ -14,6 +14,9 @@
 #include "nsStyleConsts.h"
 #include "nsTableColFrame.h"
 #include "nsTableFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -33,8 +36,14 @@ static void ResetColIndexOfGroup(nsTableColGroupFrame* aGroup,
   // reset the starting col index for the first cg only if we should reset
   // the whole colgroup (aStartColFrame defaults to nullptr) or if
   // aFirstColIndex is smaller than the existing starting col index
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_tcgf_should_reset_start(aCurIndex, aFirstColIndex,
+                                     aGroup->GetStartColumnIndex(),
+                                     aStartColFrame ? 1 : 0) != 0) {
+#else
   if (aCurIndex != aFirstColIndex ||
       aCurIndex < aGroup->GetStartColumnIndex() || !aStartColFrame) {
+#endif
     aGroup->SetStartColumnIndex(aCurIndex);
   }
   nsIFrame* colFrame = aStartColFrame;
@@ -103,7 +112,12 @@ nsresult nsTableColGroupFrame::AddColsToTable(int32_t aFirstColIndex,
   // colgroup that come after the first inserted colframe, but there could
   // be other colgroups following this one and their colframes need
   // correct colindices too.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_tcgf_should_reset_subseq(aResetSubsequentColIndices ? 1 : 0,
+                                      IsSynthetic() ? 1 : 0) != 0) {
+#else
   if (aResetSubsequentColIndices && !IsSynthetic()) {
+#endif
     ResetColIndices(GetNextSibling(), GetSyntheticColGroup(), colIndex);
   }
 
@@ -226,9 +240,16 @@ void nsTableColGroupFrame::InsertFrames(
   nsIFrame* prevFrame = nsTableFrame::GetFrameAtOrBefore(
       this, aPrevFrame, LayoutFrameType::TableCol);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t colIndex = fb_gfx_tcgf_calc_insert_col_idx(
+      prevFrame ? 1 : 0,
+      prevFrame ? ((nsTableColFrame*)prevFrame)->GetColIndex() : 0,
+      GetStartColumnIndex());
+#else
   int32_t colIndex = (prevFrame)
                          ? ((nsTableColFrame*)prevFrame)->GetColIndex() + 1
                          : GetStartColumnIndex();
+#endif
   InsertColsReflow(colIndex, newFrames);
 }
 

@@ -12,6 +12,9 @@
 #include "nsILineIterator.h"
 #include "nsLayoutUtils.h"
 #include "nsPresContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -173,7 +176,11 @@ nsFrameList nsFrameList::TakeFramesBefore(nsIFrame* aFrame) {
 
 nsIFrame* nsFrameList::FrameAt(int32_t aIndex) const {
   MOZ_ASSERT(aIndex >= 0, "invalid arg");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_flist_is_neg_index(aIndex) != 0) {
+#else
   if (aIndex < 0) {
+#endif
     return nullptr;
   }
   nsIFrame* frame = mFirstChild;
@@ -308,7 +315,11 @@ nsIFrame* nsFrameList::GetPrevVisualFor(nsIFrame* aFrame) const {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!frame && fb_gfx_flist_prev_line_ok(thisLine) != 0) {
+#else
   if (!frame && thisLine > 0) {
+#endif
     // Get the last frame of the previous line
     auto line = iter->GetLine(thisLine - 1).unwrap();
 
@@ -387,7 +398,11 @@ nsIFrame* nsFrameList::GetNextVisualFor(nsIFrame* aFrame) const {
   }
 
   int32_t numLines = iter->GetNumLines();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!frame && fb_gfx_flist_next_line_ok(thisLine, numLines) != 0) {
+#else
   if (!frame && thisLine < numLines - 1) {
+#endif
     // Get the first frame of the next line
     auto line = iter->GetLine(thisLine + 1).unwrap();
 

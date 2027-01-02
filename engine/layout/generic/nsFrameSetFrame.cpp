@@ -537,7 +537,7 @@ int32_t nsHTMLFramesetFrame::GetBorderWidth(nsPresContext* aPresContext,
       frameborder == eFrameborder_No ? 1 : 0, attr ? 1 : 0, isInt ? 1 : 0,
       isInt ? attr->GetIntegerValue() : 0, mParentBorderWidth,
       DEFAULT_BORDER_WIDTH_PX, AppUnitsPerCSSPixel());
-#endif
+#else
   if (frameborder == eFrameborder_No) {
     return 0;
   }
@@ -563,6 +563,7 @@ int32_t nsHTMLFramesetFrame::GetBorderWidth(nsPresContext* aPresContext,
   }
 
   return nsPresContext::CSSPixelsToAppUnits(DEFAULT_BORDER_WIDTH_PX);
+#endif
 }
 
 void nsHTMLFramesetFrame::GetDesiredSize(nsPresContext* aPresContext,

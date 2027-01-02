@@ -21,6 +21,9 @@
 #include "nsPresContext.h"
 #include "nsPresContextInlines.h"
 #include "nsTextFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::layout;
@@ -147,12 +150,22 @@ bool nsFirstLetterFrame::UseTightBounds() const {
   // Check for the simple cases:
   //   pref value > 0: use legacy gecko behavior
   //   pref value = 0: use webkit/blink-like behavior
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t prefMode = fb_gfx_flf_tight_bounds_pref(v);
+  if (prefMode == 1) {
+    return true;
+  }
+  if (prefMode == 0) {
+    return false;
+  }
+#else
   if (v > 0) {
     return true;
   }
   if (v == 0) {
     return false;
   }
+#endif
 
   // Pref value < 0: use heuristics to determine whether the page is assuming
   // webkit/blink-style behavior:
@@ -255,7 +268,12 @@ void nsFirstLetterFrame::Reflow(nsPresContext* aPresContext,
         tightBounds ? 0
                     // Shift by half of the difference between the line-height
                     // we're going to use and current height of the kid frame.
+#ifdef MOZ_FIREBLOOD_GECKO
+                    : fb_gfx_flf_line_height_shift(rs.GetLineHeight(),
+                                                   convertedSize.BSize(wm));
+#else
                     : (rs.GetLineHeight() - convertedSize.BSize(wm)) / 2;
+#endif
 
     kid->SetRect(nsRect(bp.IStart(wm), bp.BStart(wm) + shift,
                         convertedSize.ISize(wm), convertedSize.BSize(wm)));
@@ -481,7 +499,12 @@ void nsFirstLetterFrame::DrainOverflowFrames(nsPresContext* aPresContext) {
 Maybe<nscoord> nsFirstLetterFrame::GetNaturalBaselineBOffset(
     WritingMode aWM, BaselineSharingGroup aBaselineGroup,
     BaselineExportContext) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_flf_is_last_baseline(
+          aBaselineGroup == BaselineSharingGroup::Last ? 1 : 0) != 0) {
+#else
   if (aBaselineGroup == BaselineSharingGroup::Last) {
+#endif
     return Nothing{};
   }
   return Some(mBaseline);

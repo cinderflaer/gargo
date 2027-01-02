@@ -17,6 +17,9 @@
 #include "mozilla/dom/SVGClipPathElement.h"
 #include "mozilla/dom/SVGGeometryElement.h"
 #include "nsGkAtoms.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 using namespace mozilla::gfx;
@@ -352,16 +355,28 @@ bool SVGClipPathFrame::IsValid() {
       for (nsIFrame* grandKid : kid->PrincipalChildList()) {
         LayoutFrameType grandKidType = grandKid->Type();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_gfx_svgcp2_is_valid_kid_type(
+                grandKidType == LayoutFrameType::SVGGeometry ? 1 : 0,
+                grandKidType == LayoutFrameType::SVGText ? 1 : 0) == 0) {
+#else
         if (grandKidType != LayoutFrameType::SVGGeometry &&
             grandKidType != LayoutFrameType::SVGText) {
+#endif
           return false;
         }
       }
       continue;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_svgcp2_is_valid_kid_type(
+            kidType == LayoutFrameType::SVGGeometry ? 1 : 0,
+            kidType == LayoutFrameType::SVGText ? 1 : 0) == 0) {
+#else
     if (kidType != LayoutFrameType::SVGGeometry &&
         kidType != LayoutFrameType::SVGText) {
+#endif
       return false;
     }
   }
@@ -420,6 +435,23 @@ auto SVGClipPathFrame::GetSimpleClipShape(nsIFrame* aClippedFrame,
   }
 
   element->GetAsSimpleShape(&shape);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_svgcp2_is_simple_scale(
+          shape.IsRoundedRect() ? 1 : 0,
+          toClippedUserSpace.HasNonAxisAlignedTransform() ? 1 : 0,
+          static_cast<float>(toClippedUserSpace._11),
+          static_cast<float>(toClippedUserSpace._22)) != 0) {
+    gfxRect rect = toClippedUserSpace.TransformBounds(
+        ThebesRect(shape.AsRect().ToUnknownRect()));
+    shape.SetRoundedRect(
+        CSSRect::FromUnknownRect(ToRect(rect)),
+        CSSSize(fb_gfx_svgcp2_scale_radius(
+                    shape.Radii().width,
+                    static_cast<float>(toClippedUserSpace._11)),
+                fb_gfx_svgcp2_scale_radius(
+                    shape.Radii().height,
+                    static_cast<float>(toClippedUserSpace._22))));
+#else
   if (shape.IsRoundedRect() &&
       !toClippedUserSpace.HasNonAxisAlignedTransform() &&
       toClippedUserSpace._11 > 0 && toClippedUserSpace._22 > 0) {
@@ -429,6 +461,7 @@ auto SVGClipPathFrame::GetSimpleClipShape(nsIFrame* aClippedFrame,
         CSSRect::FromUnknownRect(ToRect(rect)),
         CSSSize(float(shape.Radii().width * toClippedUserSpace._11),
                 float(shape.Radii().height * toClippedUserSpace._22)));
+#endif
     return Some(SimpleClipShape(shape));
   }
 

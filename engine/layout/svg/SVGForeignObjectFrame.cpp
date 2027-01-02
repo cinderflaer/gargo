@@ -21,6 +21,9 @@
 #include "nsLayoutUtils.h"
 #include "nsNameSpaceManager.h"
 #include "nsRegion.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 using namespace mozilla::image;
@@ -235,12 +238,17 @@ void SVGForeignObjectFrame::ReflowSVG() {
       static_cast<SVGElement*>(GetContent()), &x, &y, &w, &h);
 
   // If mRect's width or height are negative, reflow blows up! We must clamp!
+#ifdef MOZ_FIREBLOOD_GECKO
+  w = fb_gfx_svgfo_clamp_dim(w);
+  h = fb_gfx_svgfo_clamp_dim(h);
+#else
   if (w < 0.0f) {
     w = 0.0f;
   }
   if (h < 0.0f) {
     h = 0.0f;
   }
+#endif
 
   mRect = nsLayoutUtils::RoundGfxRectToAppRect(gfxRect(x, y, w, h),
                                                AppUnitsPerCSSPixel());
@@ -339,7 +347,13 @@ void SVGForeignObjectFrame::NotifySVGChanged(ChangeFlags aFlags) {
   // PresShell and prevent it from reflowing us properly in future. Besides
   // that, SVGOuterSVGFrame::DidReflow will take care of reflowing us
   // synchronously, so there's no need.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_svgfo_should_reflow(
+          needReflow ? 1 : 0,
+          (needReflow && PresShell()->IsReflowLocked()) ? 1 : 0) != 0) {
+#else
   if (needReflow && !PresShell()->IsReflowLocked()) {
+#endif
     RequestReflow(IntrinsicDirty::None);
   }
 
@@ -359,6 +373,11 @@ SVGBBox SVGForeignObjectFrame::GetBBoxContribution(
   SVGGeometryProperty::ResolveAll<SVGT::X, SVGT::Y, SVGT::Width, SVGT::Height>(
       element, &x, &y, &w, &h);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  w = fb_gfx_svgfo_clamp_dim(w);
+  h = fb_gfx_svgfo_clamp_dim(h);
+  gfx::Rect rect(0.0f, 0.0f, w, h);
+#else
   if (w < 0.0f) {
     w = 0.0f;
   }
@@ -366,6 +385,7 @@ SVGBBox SVGForeignObjectFrame::GetBBoxContribution(
     h = 0.0f;
   }
   gfx::Rect rect(0.0f, 0.0f, w, h);
+#endif
 
   if (aFlags.contains(SVGBBoxFlag::DisregardCSSZoom)) {
     rect.Scale(1 / Style()->EffectiveZoom().ToFloat());
@@ -411,7 +431,13 @@ void SVGForeignObjectFrame::RequestReflow(IntrinsicDirty aType) {
 void SVGForeignObjectFrame::DoReflow() {
   MarkInReflow();
   // Skip reflow if we're zero-sized, unless this is our first reflow.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_svgfo_skip_reflow(
+          IsDisabled() ? 1 : 0,
+          HasAnyStateBits(NS_FRAME_FIRST_REFLOW) ? 1 : 0) != 0) {
+#else
   if (IsDisabled() && !HasAnyStateBits(NS_FRAME_FIRST_REFLOW)) {
+#endif
     return;
   }
 

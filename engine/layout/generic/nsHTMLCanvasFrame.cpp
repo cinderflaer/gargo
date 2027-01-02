@@ -21,6 +21,9 @@
 #include "nsImageRenderer.h"
 #include "nsLayoutUtils.h"
 #include "nsStyleUtil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -150,8 +153,15 @@ nscoord nsHTMLCanvasFrame::IntrinsicISize(const IntrinsicSizeInput& aInput,
     return *containISize;
   }
   bool vertical = GetWritingMode().IsVertical();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const CSSIntSize canvasSize = GetCanvasSize();
+  return nsPresContext::CSSPixelsToAppUnits(
+      fb_gfx_hcf_axis_size(vertical ? 1 : 0, canvasSize.width,
+                           canvasSize.height));
+#else
   return nsPresContext::CSSPixelsToAppUnits(vertical ? GetCanvasSize().height
                                                      : GetCanvasSize().width);
+#endif
 }
 
 /* virtual */
@@ -315,9 +325,16 @@ void nsHTMLCanvasFrame::CreateWebRenderCommandsForCanvas(
     }
     case CanvasContextType::ImageBitmap: {
       CSSIntSize canvasSizeInPx = GetCanvasSize();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_hcf_invalid_size(canvasSizeInPx.width,
+                                  canvasSizeInPx.height) != 0) {
+        return;
+      }
+#else
       if (canvasSizeInPx.width <= 0 || canvasSizeInPx.height <= 0) {
         return;
       }
+#endif
       RefPtr<WebRenderCanvasData> canvasData =
           aManager->CommandBuilder()
               .CreateOrRecycleWebRenderUserData<WebRenderCanvasData>(
@@ -357,9 +374,16 @@ void nsHTMLCanvasFrame::PaintCanvas(gfxContext& aCtx,
   nsPresContext* presContext = PresContext();
   canvas->HandlePrintCallback(presContext);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_hcf_invalid_size(canvasSizeInPx.width, canvasSizeInPx.height) !=
+      0) {
+    return;
+  }
+#else
   if (canvasSizeInPx.width <= 0 || canvasSizeInPx.height <= 0) {
     return;
   }
+#endif
 
   nsRect dest = GetDestRect(GetContentRectRelativeToSelf() + aToReferenceFrame);
   if (dest.IsEmpty()) {
@@ -418,7 +442,11 @@ void nsHTMLCanvasFrame::PaintCanvas(gfxContext& aCtx,
   gfx::Rect destRect =
       NSRectToSnappedRect(dest, presContext->AppUnitsPerDevPixel(), dt);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_hcf_needs_y_flip(renderer->YIsDown() ? 1 : 0) != 0) {
+#else
   if (!renderer->YIsDown()) {
+#endif
     // Calculate y-coord that is as far below the bottom of destGFXRect as
     // the origin was above the top, then reflect about that.
     float y = destRect.Y() + destRect.YMost();

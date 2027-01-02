@@ -16008,6 +16008,47 @@ int32_t fb_gfx_svgcf_should_reflow_svg_text(int32_t has_dirty);
 int32_t fb_gfx_riph_clamp_max_dim(int32_t size_dim, int32_t has_intr, int32_t intr_dim);
 int32_t fb_gfx_riph_can_stretch(int32_t stretch, int32_t is_empty);
 int32_t fb_gfx_riph_needs_scale(int32_t has_surf, int32_t size_ne);
+/* Wave 34 gfx/image/layout zero-alloc O(1) Pure-Blood exports (742..781 -> 781 total) */
+int32_t fb_gfx_tcgf_should_reset_start(int32_t cur_idx, int32_t first_idx, int32_t start_idx, int32_t has_start);
+int32_t fb_gfx_tcgf_calc_insert_col_idx(int32_t has_prev, int32_t prev_idx, int32_t start_idx);
+int32_t fb_gfx_tcgf_should_reset_subseq(int32_t do_reset, int32_t is_synth);
+float fb_gfx_svgfo_clamp_dim(float v);
+int32_t fb_gfx_svgfo_should_reflow(int32_t need_reflow, int32_t reflow_locked);
+int32_t fb_gfx_svgfo_skip_reflow(int32_t is_disabled, int32_t is_first_reflow);
+float fb_gfx_pcf_min_ratio(float cur, float cand);
+int32_t fb_gfx_pcf_remaining_overflow(int32_t ovf_bsize, int32_t page_bsize, int32_t prev_ovf);
+int32_t fb_gfx_pcf_clamp_nonneg(int32_t v);
+int32_t fb_gfx_pcf_ovf_slice_bsize(int32_t remaining, int32_t page_bsize);
+int32_t fb_gfx_brc_trim_flag(uint32_t mask, uint32_t bit);
+int32_t fb_gfx_brc_clamp_avail(int32_t avail, int32_t margin, int32_t clearance);
+int32_t fb_gfx_brc_fits_end(int32_t frag_bstart, int32_t bsize, int32_t space_bend);
+int32_t fb_gfx_flist_is_neg_index(int32_t idx);
+int32_t fb_gfx_flist_prev_line_ok(int32_t this_line);
+int32_t fb_gfx_flist_next_line_ok(int32_t this_line, int32_t num_lines);
+int32_t fb_gfx_ruby_delta_isize(int32_t seg_isize, int32_t base_isize);
+int32_t fb_gfx_ruby_clamp_leading(int32_t v);
+int32_t fb_gfx_ruby_interchar_offset(int32_t offset_bsize, int32_t text_bsize);
+int32_t fb_gfx_ruby_alt_side(int32_t is_alt_over, int32_t has_last, int32_t last_is_over);
+int32_t fb_gfx_diclip_inside_ellipse(int32_t xr, int32_t xc, int32_t xp, int32_t yr, int32_t yc, int32_t yp);
+int32_t fb_gfx_diclip_has_clip_empty(int32_t has_clip, int32_t is_empty);
+int32_t fb_gfx_diclip_diff_mismatch(int32_t have_a, int32_t have_b, uint32_t len_a, uint32_t len_b);
+uint32_t fb_gfx_diclip_clamp_end(uint32_t end, uint32_t len);
+int32_t fb_gfx_flf_tight_bounds_pref(int32_t v);
+int32_t fb_gfx_flf_line_height_shift(int32_t line_h, int32_t kid_bsize);
+int32_t fb_gfx_flf_is_last_baseline(int32_t is_last);
+int32_t fb_gfx_hcf_invalid_size(int32_t w, int32_t h);
+int32_t fb_gfx_hcf_axis_size(int32_t is_vert, int32_t w, int32_t h);
+int32_t fb_gfx_hcf_needs_y_flip(int32_t y_is_down);
+int32_t fb_gfx_svgcp2_is_simple_scale(int32_t is_rrect, int32_t non_axis_aligned, float m11, float m22);
+float fb_gfx_svgcp2_scale_radius(float r, float s);
+int32_t fb_gfx_svgcp2_is_valid_kid_type(int32_t is_geom, int32_t is_text);
+int32_t fb_gfx_fcf_can_drop_count(uint32_t list_len, int32_t supports_multi);
+int32_t fb_gfx_fcf_is_valid_drop(int32_t has_dt, int32_t has_file);
+int32_t fb_gfx_fcf_is_disabled_state(int32_t has_disabled);
+int32_t fb_gfx_csssr_is_cc_leaf(int32_t grp_leaf, int32_t has_map, int32_t pres_wrap);
+int32_t fb_gfx_csssr_decls_changed(int32_t ne_ptr);
+int32_t fb_gfx_csssr_should_dirty_on_op(int32_t is_read);
+int32_t fb_gfx_csssr_has_scopes(int32_t is_empty);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,
