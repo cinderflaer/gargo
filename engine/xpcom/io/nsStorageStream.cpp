@@ -83,11 +83,28 @@ nsStorageStream::Init(uint32_t aSegmentSize, uint32_t aMaxSize) {
 NS_IMETHODIMP
 nsStorageStream::GetOutputStream(int32_t aStartingOffset,
                                  nsIOutputStream** aOutputStream) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_stst_has_out_ptr(aOutputStream ? 1u : 0u) == 0u)) {
+#else
   if (NS_WARN_IF(!aOutputStream)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
   MutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_stst_has_segbuf(mSegmentedBuffer ? 1u : 0u) == 0u)) {
+    return NS_ERROR_NOT_INITIALIZED;
+  }
+
+  if (fb_xpcom_stst_write_in_progress(mWriteInProgress ? 1u : 0u) != 0u) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+
+  if (fb_xpcom_stst_has_borrows(mActiveSegmentBorrows) != 0u) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+#else
   if (NS_WARN_IF(!mSegmentedBuffer)) {
     return NS_ERROR_NOT_INITIALIZED;
   }
@@ -99,6 +116,7 @@ nsStorageStream::GetOutputStream(int32_t aStartingOffset,
   if (mActiveSegmentBorrows > 0) {
     return NS_ERROR_NOT_AVAILABLE;
   }
+#endif
 
   nsresult rv = Seek(aStartingOffset);
   if (NS_FAILED(rv)) {
@@ -136,7 +154,12 @@ nsStorageStream::Close() {
 
   // Shrink the final segment in the segmented buffer to the minimum size
   // needed to contain the data, so as to conserve memory.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_stst_can_shrink_last(segmentOffset, mActiveSegmentBorrows) !=
+      0u) {
+#else
   if (segmentOffset && !mActiveSegmentBorrows) {
+#endif
     mSegmentedBuffer->ReallocLastSegment(segmentOffset);
   }
 
@@ -155,10 +178,16 @@ nsStorageStream::Flush() { return NS_OK; }
 NS_IMETHODIMP
 nsStorageStream::StreamStatus() {
   MutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<nsresult>(fb_xpcom_stst_status_rv(
+      mSegmentedBuffer ? 1u : 0u,
+      static_cast<uint32_t>(NS_ERROR_NOT_INITIALIZED)));
+#else
   if (!mSegmentedBuffer) {
     return NS_ERROR_NOT_INITIALIZED;
   }
   return NS_OK;
+#endif
 }
 
 NS_IMETHODIMP
@@ -173,7 +202,12 @@ nsStorageStream::Write(const char* aBuffer, uint32_t aCount,
     return NS_ERROR_NOT_INITIALIZED;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_stst_is_full(mLogicalLength, mMaxLogicalLength) !=
+                 0u)) {
+#else
   if (NS_WARN_IF(mLogicalLength >= mMaxLogicalLength)) {
+#endif
     return NS_ERROR_OUT_OF_MEMORY;
   }
 
@@ -190,7 +224,11 @@ nsStorageStream::Write(const char* aBuffer, uint32_t aCount,
 
   auto onExit = mozilla::MakeScopeExit([&] {
     mMutex.AssertCurrentThreadOwns();
+#ifdef MOZ_FIREBLOOD_GECKO
+    *aNumWritten = fb_xpcom_stst_bytes_written(aCount, remaining);
+#else
     *aNumWritten = aCount - remaining;
+#endif
     mLogicalLength += *aNumWritten;
 
     LOG(
@@ -205,11 +243,20 @@ nsStorageStream::Write(const char* aBuffer, uint32_t aCount,
   // this stream contains N bytes of data and newInputStream(N) is called),
   // even for N=0 (with the caveat that we require .write("", 0) be called to
   // initialize internal buffers).
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool firstTime =
+      fb_xpcom_stst_is_first_seg(mSegmentedBuffer->GetSegmentCount()) != 0u;
+  while (remaining || MOZ_UNLIKELY(firstTime)) {
+    firstTime = false;
+    uint32_t availableInSegment = mSegmentEnd - mWriteCursor;
+    if (fb_xpcom_stst_has_seg_space(availableInSegment) == 0u) {
+#else
   bool firstTime = mSegmentedBuffer->GetSegmentCount() == 0;
   while (remaining || MOZ_UNLIKELY(firstTime)) {
     firstTime = false;
     uint32_t availableInSegment = mSegmentEnd - mWriteCursor;
     if (!availableInSegment) {
+#endif
       mWriteCursor = mSegmentedBuffer->AppendNewSegment();
       if (!mWriteCursor) {
         mSegmentEnd = nullptr;

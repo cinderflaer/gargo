@@ -73,22 +73,49 @@ class MOZ_STACK_CLASS nsPropertiesParser {
                               // is stored into hashtable and the old one is
                               // placed in this variable
 
-  void WaitForKey() { mState = eParserState_AwaitingKey; }
+  void WaitForKey() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    mState = static_cast<EParserState>(fb_xpcom_props_state_await_key());
+#else
+    mState = eParserState_AwaitingKey;
+#endif
+  }
 
   void EnterKeyState() {
     mKey.Truncate();
+#ifdef MOZ_FIREBLOOD_GECKO
+    mState = static_cast<EParserState>(fb_xpcom_props_state_key());
+#else
     mState = eParserState_Key;
+#endif
   }
 
-  void WaitForValue() { mState = eParserState_AwaitingValue; }
+  void WaitForValue() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    mState = static_cast<EParserState>(fb_xpcom_props_state_await_val());
+#else
+    mState = eParserState_AwaitingValue;
+#endif
+  }
 
   void EnterValueState() {
     mValue.Truncate();
+#ifdef MOZ_FIREBLOOD_GECKO
+    mState = static_cast<EParserState>(fb_xpcom_props_state_val());
+    mSpecialState = static_cast<EParserSpecial>(fb_xpcom_props_spec_none());
+#else
     mState = eParserState_Value;
     mSpecialState = eParserSpecial_None;
+#endif
   }
 
-  void EnterCommentState() { mState = eParserState_Comment; }
+  void EnterCommentState() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    mState = static_cast<EParserState>(fb_xpcom_props_state_comment());
+#else
+    mState = eParserState_Comment;
+#endif
+  }
 
   nsAutoString mKey;
   nsAutoString mValue;
@@ -172,7 +199,11 @@ bool nsPropertiesParser::ParseValueCharacter(char16_t aChar,
           // there is nothing to do with normal characters,
           // but handle multilines correctly
           if (mHaveMultiLine) {
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_xpcom_props_is_space_or_tab_u16(aChar) != 0u) {
+#else
             if (aChar == ' ' || aChar == '\t') {
+#endif
               // don't allow another '\n' to be skipped
               mMultiLineCanSkipN = false;
               // Now there is nothing to append to the mValue since we are

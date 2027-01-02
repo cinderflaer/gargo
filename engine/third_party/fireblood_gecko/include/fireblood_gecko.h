@@ -24154,6 +24154,48 @@ int32_t fb_media_cubeb_is_draining(int64_t got, int64_t needed);
 int32_t fb_media_cubeb_is_neg_frames(int64_t got);
 int32_t fb_media_cubeb_no_resampled(uint32_t count);
 
+/* GARGO Wave 33 (xpcom/io, xpcom/ds): */
+uint8_t fb_xpcom_binstream_has_out(uint8_t has_out);
+uint8_t fb_xpcom_binstream_cid_serializable(uint8_t has_mod, uint8_t is_ser);
+uint8_t fb_xpcom_binstream_write_failed(uint8_t failed);
+uint8_t fb_xpcom_binstream_bool_to_u8(uint8_t b);
+uint32_t fb_xpcom_binstream_size_u8(void);
+uint32_t fb_xpcom_binstream_size_u16(void);
+uint32_t fb_xpcom_binstream_size_u32(void);
+uint32_t fb_xpcom_binstream_size_u64(void);
+uint8_t fb_xpcom_binstream_is_exact_u64(uint32_t written);
+uint8_t fb_xpcom_binstream_has_arg(uint8_t has_arg);
+uint8_t fb_xpcom_stst_has_segbuf(uint8_t has_buf);
+uint8_t fb_xpcom_stst_has_out_ptr(uint8_t has_p);
+uint8_t fb_xpcom_stst_write_in_progress(uint8_t in_prog);
+uint8_t fb_xpcom_stst_has_borrows(uint32_t borrows);
+uint8_t fb_xpcom_stst_can_shrink_last(int32_t seg_off, uint32_t borrows);
+uint8_t fb_xpcom_stst_is_full(uint32_t logical_len, uint32_t max_len);
+uint32_t fb_xpcom_stst_status_rv(uint8_t has_buf, uint32_t uninit_rv);
+uint8_t fb_xpcom_stst_is_first_seg(int32_t seg_count);
+uint8_t fb_xpcom_stst_has_seg_space(uint32_t avail);
+uint32_t fb_xpcom_stst_bytes_written(uint32_t a_count, uint32_t remaining);
+uint32_t fb_xpcom_props_state_await_key(void);
+uint32_t fb_xpcom_props_state_key(void);
+uint32_t fb_xpcom_props_state_await_val(void);
+uint32_t fb_xpcom_props_state_val(void);
+uint32_t fb_xpcom_props_state_comment(void);
+uint32_t fb_xpcom_props_spec_none(void);
+uint8_t fb_xpcom_props_is_backslash_u16(uint16_t ch);
+uint8_t fb_xpcom_props_is_lf_u16(uint16_t ch);
+uint8_t fb_xpcom_props_is_cr_u16(uint16_t ch);
+uint8_t fb_xpcom_props_is_space_or_tab_u16(uint16_t ch);
+uint8_t fb_xpcom_obs2_has_list(uint8_t has_l);
+uint8_t fb_xpcom_obs2_is_weak(uint8_t is_w);
+uint8_t fb_xpcom_obs2_is_shutting_down(uint8_t sd);
+uint32_t fb_xpcom_obs2_valid_call_rv(uint8_t sd, uint32_t err_rv);
+uint64_t fb_xpcom_obs2_inc_count(uint64_t n);
+uint64_t fb_xpcom_obs2_add_count(uint64_t total, uint64_t delta);
+uint8_t fb_xpcom_obs2_is_necko_child(uint8_t is_child);
+uint8_t fb_xpcom_obs2_should_filter(uint8_t is_child, uint8_t allowed);
+uint8_t fb_xpcom_obs2_has_suspects(uint64_t count);
+uint8_t fb_xpcom_obs2_is_empty_topic(uint32_t len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

@@ -63,7 +63,11 @@ nsObserverService::CollectReports(nsIHandleReportCallback* aHandleReport,
 
   for (auto iter = mObserverTopicTable.Iter(); !iter.Done(); iter.Next()) {
     nsObserverList* observerList = iter.Get();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_obs2_has_list(observerList ? 1u : 0u) == 0u) {
+#else
     if (!observerList) {
+#endif
       continue;
     }
 
@@ -73,29 +77,46 @@ nsObserverService::CollectReports(nsIHandleReportCallback* aHandleReport,
 
     nsMaybeWeakPtrArray<nsIObserver>& observers = observerList->mObservers;
     for (uint32_t i = 0; i < observers.Length(); i++) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_obs2_is_weak(observers[i].IsWeak() ? 1u : 0u) != 0u) {
+        nsCOMPtr<nsIObserver> ref = observers[i].GetValue();
+        if (fb_xpcom_obs_is_weak_dead(ref ? 1u : 0u) != 0u) {
+          topicNumWeakDead =
+              static_cast<size_t>(fb_xpcom_obs2_inc_count(topicNumWeakDead));
+        } else {
+          topicNumWeakAlive =
+              static_cast<size_t>(fb_xpcom_obs2_inc_count(topicNumWeakAlive));
+        }
+      } else {
+        topicNumStrong =
+            static_cast<size_t>(fb_xpcom_obs2_inc_count(topicNumStrong));
+      }
+#else
       if (observers[i].IsWeak()) {
         nsCOMPtr<nsIObserver> ref = observers[i].GetValue();
-#ifdef MOZ_FIREBLOOD_GECKO
-        if (fb_xpcom_obs_is_weak_dead(ref ? 1u : 0u) != 0u) {
-          topicNumWeakDead++;
-        } else {
-          topicNumWeakAlive++;
-        }
-#else
         if (ref) {
           topicNumWeakAlive++;
         } else {
           topicNumWeakDead++;
         }
-#endif
       } else {
         topicNumStrong++;
       }
+#endif
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    totalNumStrong = static_cast<size_t>(
+        fb_xpcom_obs2_add_count(totalNumStrong, topicNumStrong));
+    totalNumWeakAlive = static_cast<size_t>(
+        fb_xpcom_obs2_add_count(totalNumWeakAlive, topicNumWeakAlive));
+    totalNumWeakDead = static_cast<size_t>(
+        fb_xpcom_obs2_add_count(totalNumWeakDead, topicNumWeakDead));
+#else
     totalNumStrong += topicNumStrong;
     totalNumWeakAlive += topicNumWeakAlive;
     totalNumWeakDead += topicNumWeakDead;
+#endif
 
     // Keep track of topics that have a suspiciously large number
     // of referents (symptom of leaks).
@@ -188,21 +209,31 @@ nsresult nsObserverService::Create(const nsIID& aIID, void** aInstancePtr) {
 nsresult nsObserverService::EnsureValidCall() const {
   ReleaseAssertIsOnMainThread();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_obs2_is_shutting_down(mShuttingDown ? 1u : 0u) != 0u) {
+    NS_ERROR("Using observer service after XPCOM shutdown!");
+  }
+  return static_cast<nsresult>(fb_xpcom_obs2_valid_call_rv(
+      mShuttingDown ? 1u : 0u,
+      static_cast<uint32_t>(NS_ERROR_ILLEGAL_DURING_SHUTDOWN)));
+#else
   if (mShuttingDown) {
     NS_ERROR("Using observer service after XPCOM shutdown!");
     return NS_ERROR_ILLEGAL_DURING_SHUTDOWN;
   }
 
   return NS_OK;
+#endif
 }
 
 nsresult nsObserverService::FilterHttpOnTopics(const char* aTopic) {
   // Specifically allow some http-on-* observer notifications in the child
   // process.
 #ifdef MOZ_FIREBLOOD_GECKO
-  if (mozilla::net::IsNeckoChild() &&
-      !fb_xpcom_obs_http_on_allowed(reinterpret_cast<const uint8_t*>(aTopic),
-                                    strlen(aTopic))) {
+  if (fb_xpcom_obs2_should_filter(
+          fb_xpcom_obs2_is_necko_child(mozilla::net::IsNeckoChild() ? 1u : 0u),
+          fb_xpcom_obs_http_on_allowed(reinterpret_cast<const uint8_t*>(aTopic),
+                                       strlen(aTopic))) != 0u) {
 #else
   if (mozilla::net::IsNeckoChild() && !strncmp(aTopic, "http-on-", 8) &&
       strcmp(aTopic, "http-on-before-stop-request") &&
