@@ -527,6 +527,21 @@ bool ChannelWrapper::IsServiceWorkerScript(const nsCOMPtr<nsIChannel>& chan) {
     }
 
     // Service worker import scripts load.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_ext_cw_is_worker_policy(
+            static_cast<uint32_t>(loadInfo->InternalContentPolicyType()),
+            static_cast<uint32_t>(
+                nsIContentPolicy::TYPE_INTERNAL_WORKER_IMPORT_SCRIPTS),
+            static_cast<uint32_t>(
+                nsIContentPolicy::TYPE_INTERNAL_WORKER_STATIC_MODULE)) != 0) {
+      nsLoadFlags loadFlags = 0;
+      chan->GetLoadFlags(&loadFlags);
+      return fb_media_ext_cw_bypass_sw_flag(
+                 static_cast<uint32_t>(loadFlags),
+                 static_cast<uint32_t>(nsIChannel::LOAD_BYPASS_SERVICE_WORKER)) !=
+             0;
+    }
+#else
     if (loadInfo->InternalContentPolicyType() ==
             nsIContentPolicy::TYPE_INTERNAL_WORKER_IMPORT_SCRIPTS ||
         loadInfo->InternalContentPolicyType() ==
@@ -535,6 +550,7 @@ bool ChannelWrapper::IsServiceWorkerScript(const nsCOMPtr<nsIChannel>& chan) {
       chan->GetLoadFlags(&loadFlags);
       return loadFlags & nsIChannel::LOAD_BYPASS_SERVICE_WORKER;
     }
+#endif
   }
 
   return false;

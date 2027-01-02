@@ -670,8 +670,14 @@ bool BrowsingContextGroup::DialogsAreBeingAbused() {
 }
 
 bool BrowsingContextGroup::IsPotentiallyCrossOriginIsolated() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_bcg_is_cross_origin_isolated(
+             GetBrowsingContextGroupIdFlags(mId),
+             kPotentiallyCrossOriginIsolatedFlag) != 0;
+#else
   return GetBrowsingContextGroupIdFlags(mId) &
          kPotentiallyCrossOriginIsolatedFlag;
+#endif
 }
 
 void BrowsingContextGroup::NotifyFocusedOrActiveBrowsingContextToProcess(

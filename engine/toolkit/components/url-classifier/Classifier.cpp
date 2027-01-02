@@ -1884,8 +1884,20 @@ nsresult Classifier::LoadMetadata(nsIFile* aDirectory, nsACString& aResult,
 }
 
 bool Classifier::ShouldAbort() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t closed = mIsClosed ? 1 : 0;
+  const int32_t shutdown = nsUrlClassifierDBService::ShutdownHasStarted() ? 1 : 0;
+  const int32_t interrupted = mUpdateInterrupted ? 1 : 0;
+  const int32_t onThread =
+      (!closed && !shutdown && interrupted && mUpdateThread->IsOnCurrentThread())
+          ? 1
+          : 0;
+  return fb_media_uc_classifier_should_abort(closed, shutdown, interrupted,
+                                             onThread) != 0;
+#else
   return mIsClosed || nsUrlClassifierDBService::ShutdownHasStarted() ||
          (mUpdateInterrupted && mUpdateThread->IsOnCurrentThread());
+#endif
 }
 
 }  // namespace safebrowsing

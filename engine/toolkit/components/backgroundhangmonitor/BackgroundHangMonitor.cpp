@@ -350,7 +350,13 @@ class BackgroundHangThread final
   // Returns true if this thread is (or might be) shared between other
   // BackgroundHangMonitors for the monitored thread.
   bool IsShared() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_media_bhm_is_shared_thread(
+               static_cast<int32_t>(mThreadType),
+               static_cast<int32_t>(BackgroundHangMonitor::THREAD_SHARED)) != 0;
+#else
     return mThreadType == BackgroundHangMonitor::THREAD_SHARED;
+#endif
   }
 };
 

@@ -416,7 +416,14 @@ bool WebExtensionPolicyCore::QuarantinedFromDoc(const DocInfo& aDoc) const {
 }
 
 bool WebExtensionPolicyCore::QuarantinedFromURI(const URLInfo& aURI) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t ignore = IgnoreQuarantine() ? 1 : 0;
+  const int32_t quarantined =
+      !ignore && WebExtensionPolicy::IsQuarantinedURI(aURI) ? 1 : 0;
+  return fb_media_ext_quarantined_from_uri(ignore, quarantined) != 0;
+#else
   return !IgnoreQuarantine() && WebExtensionPolicy::IsQuarantinedURI(aURI);
+#endif
 }
 
 bool WebExtensionPolicyCore::PrivateBrowsingAllowed() const {
@@ -802,11 +809,20 @@ bool WebExtensionPolicy::CanAccessDocument(WindowGlobalChild& aWindowGlobal,
 
 /* static */
 bool WebExtensionPolicy::IsRestrictedDoc(const DocInfo& aDoc) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t hasPrin = aDoc.Principal() ? 1 : 0;
+  const int32_t isSys =
+      hasPrin && aDoc.Principal()->IsSystemPrincipal() ? 1 : 0;
+  const int32_t isRestrUri =
+      !isSys && IsRestrictedURI(aDoc.PrincipalURL()) ? 1 : 0;
+  return fb_media_ext_is_restricted_doc(hasPrin, isSys, isRestrUri) != 0;
+#else
   if (aDoc.Principal() && aDoc.Principal()->IsSystemPrincipal()) {
     return true;
   }
 
   return IsRestrictedURI(aDoc.PrincipalURL());
+#endif
 }
 
 /* static */
@@ -882,12 +898,24 @@ void WebExtensionPolicy::GetContentScripts(
 
 bool WebExtensionPolicy::CanAccessContext(nsILoadContext* aContext) const {
   MOZ_ASSERT(aContext);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_ext_can_access_private(
+             PrivateBrowsingAllowed() ? 1 : 0,
+             aContext->UsePrivateBrowsing() ? 1 : 0) != 0;
+#else
   return PrivateBrowsingAllowed() || !aContext->UsePrivateBrowsing();
+#endif
 }
 
 bool WebExtensionPolicy::CanAccessWindow(
     const dom::WindowProxyHolder& aWindow) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_ext_can_access_private(
+             PrivateBrowsingAllowed() ? 1 : 0,
+             aWindow.get()->UsePrivateBrowsing() ? 1 : 0) != 0;
+#else
   return PrivateBrowsingAllowed() || !aWindow.get()->UsePrivateBrowsing();
+#endif
 }
 
 void WebExtensionPolicy::GetReadyPromise(

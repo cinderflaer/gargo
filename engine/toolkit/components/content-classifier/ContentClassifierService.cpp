@@ -375,11 +375,15 @@ NS_IMETHODIMP ContentClassifierService::CollectReports(
 
 // static
 bool ContentClassifierService::IsEnabled() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_cc_is_enabled(sInstance ? 1 : 0, sEnabled ? 1 : 0) != 0;
+#else
   if (!sInstance) {
     return false;
   }
 
   return sEnabled;
+#endif
 }
 
 // static

@@ -20271,6 +20271,35 @@ uint8_t fb_xpcom_stream_can_replace(uint8_t has_replacement_out);
 uint8_t fb_xpcom_log_is_nonempty_str(const uint8_t* s);
 uint8_t fb_xpcom_log_rotate_valid(int32_t rotate);
 
+/* Wave 25: pure numeric/value/bitwise bhm, bgtask, cc, ext, uc, docshell, bcg, cw */
+int32_t fb_media_bhm_is_shared_thread(int32_t thread_type, int32_t shared_type);
+int32_t fb_media_bgtask_is_ephemeral_profile(
+    int32_t has_singleton,
+    int32_t is_ephemeral,
+    int32_t has_profd);
+int32_t fb_media_bgtask_is_mode(int32_t is_parent, int32_t has_task);
+int32_t fb_media_cc_is_enabled(int32_t has_instance, int32_t enabled);
+int32_t fb_media_ext_can_access_private(int32_t pb_allowed, int32_t use_pb);
+int32_t fb_media_ext_quarantined_from_uri(
+    int32_t ignore_quarantine,
+    int32_t is_quarantined_uri);
+int32_t fb_media_ext_is_restricted_doc(
+    int32_t has_principal,
+    int32_t is_system,
+    int32_t is_restricted_uri);
+int32_t fb_media_uc_classifier_should_abort(
+    int32_t is_closed,
+    int32_t shutdown_started,
+    int32_t interrupted,
+    int32_t on_update_thread);
+int32_t fb_media_ds_just_started_net_load(int32_t has_req, int32_t diff_chan);
+int32_t fb_media_bcg_is_cross_origin_isolated(uint64_t flags, uint64_t coi_flag);
+int32_t fb_media_ext_cw_bypass_sw_flag(uint32_t load_flags, uint32_t bypass_flag);
+int32_t fb_media_ext_cw_is_worker_policy(
+    uint32_t policy_type,
+    uint32_t import_scripts,
+    uint32_t static_module);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

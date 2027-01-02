@@ -7673,7 +7673,14 @@ class InternalLoadEvent : public Runnable {
  * mLoadType and mLSHE will have their original values.
  */
 bool nsDocShell::JustStartedNetworkLoad() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t hasReq = mDocumentRequest ? 1 : 0;
+  const int32_t diffChan =
+      hasReq && mDocumentRequest != GetCurrentDocChannel() ? 1 : 0;
+  return fb_media_ds_just_started_net_load(hasReq, diffChan) != 0;
+#else
   return mDocumentRequest && mDocumentRequest != GetCurrentDocChannel();
+#endif
 }
 
 // The contentType will be INTERNAL_(I)FRAME if this docshell is for a

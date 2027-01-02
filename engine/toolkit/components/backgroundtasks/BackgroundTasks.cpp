@@ -111,11 +111,17 @@ Maybe<nsCString> BackgroundTasks::GetBackgroundTasks() {
 }
 
 bool BackgroundTasks::IsBackgroundTaskMode() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t isParent = XRE_IsParentProcess() ? 1 : 0;
+  const int32_t hasTask = isParent && GetBackgroundTasks().isSome() ? 1 : 0;
+  return fb_media_bgtask_is_mode(isParent, hasTask) != 0;
+#else
   if (!XRE_IsParentProcess()) {
     return false;
   }
 
   return GetBackgroundTasks().isSome();
+#endif
 }
 
 nsresult BackgroundTasks::CreateEphemeralProfileDirectory(
@@ -185,7 +191,16 @@ nsresult BackgroundTasks::CreateNonEphemeralProfileDirectory(
 }
 
 bool BackgroundTasks::IsEphemeralProfile() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t hasSingleton = sSingleton ? 1 : 0;
+  const int32_t isEphemeral =
+      hasSingleton && sSingleton->mIsEphemeralProfile ? 1 : 0;
+  const int32_t hasProfD = isEphemeral && sSingleton->mProfD ? 1 : 0;
+  return fb_media_bgtask_is_ephemeral_profile(hasSingleton, isEphemeral,
+                                              hasProfD) != 0;
+#else
   return sSingleton && sSingleton->mIsEphemeralProfile && sSingleton->mProfD;
+#endif
 }
 
 class BackgroundTaskLaunchRunnable : public Runnable {
