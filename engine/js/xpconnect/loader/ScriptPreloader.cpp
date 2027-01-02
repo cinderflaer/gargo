@@ -223,7 +223,11 @@ void ScriptPreloader::InitContentChild(ContentParent& parent) {
 
   // If we're starting a web process (e.g. a preload process during startup),
   // make sure we receive its script data before kicking off the cache write.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sprel2_is_web_proc(static_cast<int32_t>(processType), static_cast<int32_t>(ProcessType::Web)) != 0) {
+#else
   if (processType == ProcessType::Web) {
+#endif
     cache.mRequiredChildProcessStencils += processType;
   }
 
@@ -479,7 +483,11 @@ void ScriptPreloader::FinishContentStartup() {
   // a perf impact. Only record this for non-privileged processes because
   // privileged processes record this value at a different time, leading to
   // a higher value which skews the telemetry.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sprel2_not_priv_about(static_cast<int32_t>(sProcessType), static_cast<int32_t>(ProcessType::PrivilegedAbout)) != 0) {
+#else
   if (sProcessType != ProcessType::PrivilegedAbout) {
+#endif
     mozilla::glean::memory::unique_content_startup.Accumulate(
         nsMemoryReporterManager::ResidentUnique() / 1024);
   }
@@ -594,7 +602,11 @@ Result<Ok, nsresult> ScriptPreloader::InitCache(
   nsCOMPtr<nsIObserverService> obs = services::GetObserverService();
   MOZ_RELEASE_ASSERT(obs);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sprel2_is_priv_about(static_cast<int32_t>(sProcessType), static_cast<int32_t>(ProcessType::PrivilegedAbout)) != 0) {
+#else
   if (sProcessType == ProcessType::PrivilegedAbout) {
+#endif
     // Since we control all of the documents loaded in the privileged content
     // process, the kBecomeUntrusted notification will never fire. Instead we
     // increase the window of active time for the ScriptPreloader to include the
@@ -1205,7 +1217,11 @@ already_AddRefed<JS::Stencil> ScriptPreloader::WaitForCachedStencil(
     MOZ_ASSERT(mDecodedStencils);
 
     // Check for the finished operations that can contain our target.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_sprel2_has_decoded_1(static_cast<uint64_t>(mDecodedStencils->AvailableRead())) != 0) {
+#else
     if (mDecodedStencils->AvailableRead() > 0) {
+#endif
       FinishOffThreadDecode();
     }
 
@@ -1214,7 +1230,11 @@ already_AddRefed<JS::Stencil> ScriptPreloader::WaitForCachedStencil(
 
       // If script is small enough, we'd rather decode on main-thread than wait
       // for a decode task to complete.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_sprel2_small_for_mt(static_cast<uint64_t>(script->mSize), static_cast<uint64_t>(MAX_MAINTHREAD_DECODE_SIZE)) != 0) {
+#else
       if (script->mSize < MAX_MAINTHREAD_DECODE_SIZE) {
+#endif
         LOG(Info, "Script is small enough to recompile on main thread\n");
 
         script->mReadyToExecute = true;
@@ -1227,7 +1247,11 @@ already_AddRefed<JS::Stencil> ScriptPreloader::WaitForCachedStencil(
 
         // Process finished tasks until our target is found.
         while (!script->mReadyToExecute) {
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_mod_sprel2_has_decoded_2(static_cast<uint64_t>(mDecodedStencils->AvailableRead())) != 0) {
+#else
           if (mDecodedStencils->AvailableRead() > 0) {
+#endif
             FinishOffThreadDecode();
           } else {
             MOZ_ASSERT(!mDecodingScripts.isEmpty());
@@ -1293,7 +1317,11 @@ void ScriptPreloader::FinishPendingParses(MonitorAutoLock& aMal) {
 
   // Process any pending decodes that are in flight.
   while (!mDecodingScripts.isEmpty()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_sprel2_has_decoded_3(static_cast<uint64_t>(mDecodedStencils->AvailableRead())) != 0) {
+#else
     if (mDecodedStencils->AvailableRead() > 0) {
+#endif
       FinishOffThreadDecode();
     } else {
       mWaitingForDecode = true;
@@ -1377,7 +1405,11 @@ void ScriptPreloader::StartDecodeTask(JS::HandleObject scope) {
 
   MOZ_ASSERT(decodingSources.length() == mDecodingScripts.length());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sprel2_empty_and_idle(static_cast<uint64_t>(size), mDecodingScripts.isEmpty() ? 1 : 0) != 0) {
+#else
   if (size == 0 && mDecodingScripts.isEmpty()) {
+#endif
     return;
   }
 
@@ -1450,7 +1482,11 @@ NS_IMETHODIMP ScriptPreloader::DecodeTask::Run() {
     RefPtr<JS::Stencil> stencil;
     auto result = JS::DecodeStencil(fc, mDecodeOptions, source.range,
                                     getter_AddRefs(stencil));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_sprel2_transcode_not_ok(static_cast<int32_t>(result), static_cast<int32_t>(JS::TranscodeResult::Ok)) != 0) {
+#else
     if (result != JS::TranscodeResult::Ok) {
+#endif
       failure();
       return NS_OK;
     }
@@ -1487,7 +1523,11 @@ bool ScriptPreloader::CachedStencil::XDREncode(JS::FrontendContext* aFc) {
 
   JS::TranscodeResult code = JS::EncodeStencil(aFc, mStencil, Buffer());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sprel2_transcode_ok(static_cast<int32_t>(code), static_cast<int32_t>(JS::TranscodeResult::Ok)) != 0) {
+#else
   if (code == JS::TranscodeResult::Ok) {
+#endif
     mXDRRange.emplace(Buffer().begin(), Buffer().length());
     mSize = Range().length();
     return true;

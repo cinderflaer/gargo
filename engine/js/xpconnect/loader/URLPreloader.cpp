@@ -311,7 +311,11 @@ Result<Ok, nsresult> URLPreloader::ReadCache(
   crc = LittleEndian::readUint32(data.get());
   data += sizeof(crc);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_uprel2_hdr_overrun(reinterpret_cast<uintptr_t>(data.get()), reinterpret_cast<uintptr_t>(end.get()), static_cast<uint64_t>(headerSize)) != 0) {
+#else
   if (data + headerSize > end) {
+#endif
     return Err(NS_ERROR_UNEXPECTED);
   }
 
@@ -394,7 +398,11 @@ void URLPreloader::BackgroundReadFiles() {
 
     int numZipEntries = 0;
     for (auto entry : pendingURLs) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_uprel2_not_file_type(static_cast<int32_t>(entry->mType), static_cast<int32_t>(entry->TypeFile)) != 0) {
+#else
       if (entry->mType != entry->TypeFile) {
+#endif
         numZipEntries++;
       }
     }
@@ -407,7 +415,11 @@ void URLPreloader::BackgroundReadFiles() {
     // the actual reading and decompression can safely be done off-thread,
     // as is the case for thread-retargeted jar: channels.
     for (auto entry : pendingURLs) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_uprel2_is_file_type_1(static_cast<int32_t>(entry->mType), static_cast<int32_t>(entry->TypeFile)) != 0) {
+#else
       if (entry->mType == entry->TypeFile) {
+#endif
         continue;
       }
 
@@ -453,7 +465,11 @@ void URLPreloader::BackgroundReadFiles() {
     LOG(Debug, "Background reading %s file %s", entry->TypeString(),
         entry->mPath.get());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_uprel2_is_file_type_2(static_cast<int32_t>(entry->mType), static_cast<int32_t>(entry->TypeFile)) != 0) {
+#else
     if (entry->mType == entry->TypeFile) {
+#endif
       auto result = entry->Read();
       if (result.isErr()) {
         rv = result.unwrapErr();
@@ -463,7 +479,11 @@ void URLPreloader::BackgroundReadFiles() {
 
       uint32_t len;
       cursor.Copy(&len);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_uprel2_len_mismatch(static_cast<uint64_t>(len), static_cast<uint64_t>(entry->mData.Length())) != 0) {
+#else
       if (len != entry->mData.Length()) {
+#endif
         entry->mData.Truncate();
         rv = NS_ERROR_FAILURE;
       }
@@ -570,13 +590,21 @@ Result<nsCString, nsresult> URLPreloader::ReadURIInternal(nsIURI* uri,
   // synchronously, since other JAR archives are currently unsupported by the
   // cache.
   RefPtr<nsZipArchive> reader = Omnijar::GetReader(Omnijar::GRE);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_uprel2_is_gre_zip(reinterpret_cast<uintptr_t>(zip.get()), reinterpret_cast<uintptr_t>(reader.get())) != 0) {
+#else
   if (zip == reader) {
+#endif
     CacheKey key(CacheKey::TypeGREJar, path);
     return Read(key, readType);
   }
 
   reader = Omnijar::GetReader(Omnijar::APP);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_uprel2_is_app_zip(reinterpret_cast<uintptr_t>(zip.get()), reinterpret_cast<uintptr_t>(reader.get())) != 0) {
+#else
   if (zip == reader) {
+#endif
     CacheKey key(CacheKey::TypeAppJar, path);
     return Read(key, readType);
   }
@@ -660,7 +688,11 @@ size_t URLPreloader::ShallowSizeOfIncludingThis(
 }
 
 Result<FileLocation, nsresult> URLPreloader::CacheKey::ToFileLocation() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_uprel2_is_file_type_3(static_cast<int32_t>(mType), static_cast<int32_t>(TypeFile)) != 0) {
+#else
   if (mType == TypeFile) {
+#endif
     nsCOMPtr<nsIFile> file;
     MOZ_TRY(
         NS_NewLocalFile(NS_ConvertUTF8toUTF16(mPath), getter_AddRefs(file)));
@@ -709,7 +741,11 @@ Result<nsCString, nsresult> URLPreloader::URLEntry::ReadOrWait(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_uprel2_ok_and_void(static_cast<uint32_t>(mResultCode), static_cast<uint32_t>(NS_OK), mData.IsVoid() ? 1 : 0) != 0) {
+#else
   if (mResultCode == NS_OK && mData.IsVoid()) {
+#endif
     LOG(Info, "Reading synchronously...\n");
     return Read();
   }

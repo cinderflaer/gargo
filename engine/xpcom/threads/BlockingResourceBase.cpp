@@ -194,7 +194,11 @@ void BlockingResourceBase::AssertSafeToProcessEventLoop() {
        res = res->mChainPrev) {
     // It's more OK to hold reentrant/recursive types across nested event loops,
     // as it should hopefully not lead to deadlocks, so allow them for now.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_brb2_is_reentrant_or_rec(static_cast<int32_t>(res->mType), static_cast<int32_t>(eReentrantMonitor), static_cast<int32_t>(eRecursiveMutex)) != 0) {
+#else
     if (res->mType == eReentrantMonitor || res->mType == eRecursiveMutex) {
+#endif
       continue;
     }
 
@@ -245,7 +249,11 @@ void BlockingResourceBase::Shutdown() {
 }
 
 MOZ_NEVER_INLINE void BlockingResourceBase::CheckAcquire() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_brb2_is_condvar_1(static_cast<int32_t>(mType), static_cast<int32_t>(eCondVar)) != 0) {
+#else
   if (mType == eCondVar) {
+#endif
     MOZ_ASSERT_UNREACHABLE(
         "FIXME bug 456272: annots. to allow CheckAcquire()ing condvars");
     return;
@@ -285,7 +293,11 @@ MOZ_NEVER_INLINE void BlockingResourceBase::CheckAcquire() {
 }
 
 MOZ_NEVER_INLINE void BlockingResourceBase::Acquire() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_brb2_is_condvar_2(static_cast<int32_t>(mType), static_cast<int32_t>(eCondVar)) != 0) {
+#else
   if (mType == eCondVar) {
+#endif
     MOZ_ASSERT_UNREACHABLE(
         "FIXME bug 456272: annots. to allow Acquire()ing condvars");
     return;
@@ -309,7 +321,11 @@ MOZ_NEVER_INLINE void BlockingResourceBase::Acquire() {
 }
 
 void BlockingResourceBase::Release() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_brb2_is_condvar_3(static_cast<int32_t>(mType), static_cast<int32_t>(eCondVar)) != 0) {
+#else
   if (mType == eCondVar) {
+#endif
     MOZ_ASSERT_UNREACHABLE(
         "FIXME bug 456272: annots. to allow Release()ing condvars");
     return;
@@ -319,7 +335,11 @@ void BlockingResourceBase::Release() {
   NS_ASSERTION(chainFront && IsAcquired(),
                "Release()ing something that hasn't been Acquire()ed");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_brb2_is_chain_front(reinterpret_cast<uintptr_t>(chainFront), reinterpret_cast<uintptr_t>(this)) != 0) {
+#else
   if (chainFront == this) {
+#endif
     ResourceChainRemove();
   } else {
     // remove this resource from wherever it lives in the chain
@@ -332,7 +352,11 @@ void BlockingResourceBase::Release() {
     while (curr && (prev = curr->mChainPrev) && (prev != this)) {
       curr = prev;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_brb2_prev_is_self(reinterpret_cast<uintptr_t>(prev), reinterpret_cast<uintptr_t>(this)) != 0) {
+#else
     if (prev == this) {
+#endif
       curr->mChainPrev = prev->mChainPrev;
     }
   }
@@ -430,7 +454,11 @@ void ReentrantMonitor::Enter() {
 
   // the code below implements monitor reentrancy semantics
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_brb2_mon_reentered(reinterpret_cast<uintptr_t>(this), reinterpret_cast<uintptr_t>(chainFront)) != 0) {
+#else
   if (this == chainFront) {
+#endif
     // immediately re-entered the monitor: acceptable
     PR_EnterMonitor(mReentrantMonitor);
     ++mEntryCount;
@@ -442,7 +470,11 @@ void ReentrantMonitor::Enter() {
   if (chainFront) {
     for (BlockingResourceBase* br = ResourceChainPrev(chainFront); br;
          br = ResourceChainPrev(br)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_brb2_mon_in_chain(reinterpret_cast<uintptr_t>(br), reinterpret_cast<uintptr_t>(this)) != 0) {
+#else
       if (br == this) {
+#endif
         NS_WARNING(
             "Re-entering ReentrantMonitor after acquiring other resources.");
 
@@ -464,7 +496,11 @@ void ReentrantMonitor::Enter() {
 }
 
 void ReentrantMonitor::Exit() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_brb2_mon_count_zero(--mEntryCount) != 0) {
+#else
   if (--mEntryCount == 0) {
+#endif
     Release();  // protected by mReentrantMonitor
   }
   PRStatus status = PR_ExitMonitor(mReentrantMonitor);
@@ -506,7 +542,11 @@ void RecursiveMutex::Lock() {
 
   // the code below implements mutex reentrancy semantics
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_brb2_mtx_reentered(reinterpret_cast<uintptr_t>(this), reinterpret_cast<uintptr_t>(chainFront)) != 0) {
+#else
   if (this == chainFront) {
+#endif
     // immediately re-entered the mutex: acceptable
     LockInternal();
     ++mEntryCount;
@@ -518,7 +558,11 @@ void RecursiveMutex::Lock() {
   if (chainFront) {
     for (BlockingResourceBase* br = ResourceChainPrev(chainFront); br;
          br = ResourceChainPrev(br)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_brb2_mtx_in_chain(reinterpret_cast<uintptr_t>(br), reinterpret_cast<uintptr_t>(this)) != 0) {
+#else
       if (br == this) {
+#endif
         NS_WARNING(
             "Re-entering RecursiveMutex after acquiring other resources.");
 
@@ -541,7 +585,11 @@ void RecursiveMutex::Lock() {
 }
 
 void RecursiveMutex::Unlock() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_brb2_mtx_count_zero(--mEntryCount) != 0) {
+#else
   if (--mEntryCount == 0) {
+#endif
     Release();  // protected by us
     mOwningThread = nullptr;
   }

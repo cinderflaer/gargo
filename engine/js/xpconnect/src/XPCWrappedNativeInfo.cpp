@@ -243,7 +243,11 @@ already_AddRefed<XPCNativeInterface> XPCNativeInterface::NewInstance(
     const nsXPTMethodInfo& info = aInfo->Method(i);
 
     // don't reflect Addref or Release
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wni2_is_one_or_two(static_cast<uint32_t>(i)) != 0) {
+#else
     if (i == 1 || i == 2) {
+#endif
       continue;
     }
 
@@ -288,7 +292,11 @@ already_AddRefed<XPCNativeInterface> XPCNativeInterface::NewInstance(
       // XXX need better way to find dups
       // MOZ_ASSERT(!LookupMemberByID(name),"duplicate method name");
       size_t indexInInterface = members.length();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_wni2_at_max_idx_1(static_cast<uint32_t>(indexInInterface), static_cast<uint32_t>(XPCNativeMember::GetMaxIndexInInterface())) != 0) {
+#else
       if (indexInInterface == XPCNativeMember::GetMaxIndexInInterface()) {
+#endif
         NS_WARNING("Too many members in interface");
         return nullptr;
       }
@@ -321,7 +329,11 @@ already_AddRefed<XPCNativeInterface> XPCNativeInterface::NewInstance(
     // XXX need better way to find dups
     // MOZ_ASSERT(!LookupMemberByID(name),"duplicate method/constant name");
     size_t indexInInterface = members.length();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wni2_at_max_idx_2(static_cast<uint32_t>(indexInInterface), static_cast<uint32_t>(XPCNativeMember::GetMaxIndexInInterface())) != 0) {
+#else
     if (indexInInterface == XPCNativeMember::GetMaxIndexInInterface()) {
+#endif
       NS_WARNING("Too many members in interface");
       return nullptr;
     }
@@ -346,7 +358,11 @@ already_AddRefed<XPCNativeInterface> XPCNativeInterface::NewInstance(
   // Use placement new to create an object with the right amount of space
   // to hold the members array
   size_t size = sizeof(XPCNativeInterface);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wni2_more_than_one_member(static_cast<uint64_t>(members.length())) != 0) {
+#else
   if (members.length() > 1) {
+#endif
     size += (members.length() - 1) * sizeof(XPCNativeMember);
   }
   void* place = new char[size];
@@ -428,7 +444,11 @@ HashNumber XPCNativeSetKey::Hash() const {
     h = AddToHash(h, isupp.get());
 
     // ...but no more than once.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wni2_is_addition_ptr(reinterpret_cast<uintptr_t>(isupp), reinterpret_cast<uintptr_t>(mAddition)) != 0) {
+#else
     if (isupp == mAddition) {
+#endif
       return h;
     }
   }
@@ -525,7 +545,11 @@ already_AddRefed<XPCNativeSet> XPCNativeSet::GetNewOrUsed(
   }
 
   // Build a set from the interfaces specified here.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wni2_has_ifaces(static_cast<uint64_t>(interfaces.Length())) != 0) {
+#else
   if (interfaces.Length() > 0) {
+#endif
     set = NewInstance(cx, std::move(interfaces));
     if (set) {
       NativeSetMap* map2 = xpcrt->GetNativeSetMap();
@@ -542,7 +566,11 @@ already_AddRefed<XPCNativeSet> XPCNativeSet::GetNewOrUsed(
 
       // It is okay to find an existing entry here because
       // we did not look for one before we called Add().
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_wni2_set_mismatch(reinterpret_cast<uintptr_t>(set2.get()), reinterpret_cast<uintptr_t>(set.get())) != 0) {
+#else
       if (set2 != set) {
+#endif
         set = set2;
       }
     }
@@ -617,7 +645,11 @@ already_AddRefed<XPCNativeSet> XPCNativeSet::GetNewOrUsed(
 
   // If everything in secondSet was a duplicate, we can just use the first
   // set.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wni2_same_iface_count(static_cast<uint64_t>(uniqueCount), static_cast<uint64_t>(firstSet->mInterfaceCount)) != 0) {
+#else
   if (uniqueCount == firstSet->mInterfaceCount) {
+#endif
     return RefPtr<XPCNativeSet>(firstSet).forget();
   }
 

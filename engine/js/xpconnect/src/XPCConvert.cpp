@@ -456,7 +456,11 @@ bool XPCConvert::JSData2Native(JSContext* cx, void* d, HandleValue s,
       }
 
       char16_t ch;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcc2_str_len_zero(static_cast<uint64_t>(JS_GetStringLength(str))) != 0) {
+#else
       if (JS_GetStringLength(str) == 0) {
+#endif
         ch = 0;
       } else {
         if (!JS_GetStringCharAt(cx, str, 0, &ch)) {
@@ -475,7 +479,11 @@ bool XPCConvert::JSData2Native(JSContext* cx, void* d, HandleValue s,
         return false;
       }
       size_t length = JS_GetStringLength(str);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcc2_buf_len_zero(static_cast<uint64_t>(length)) != 0) {
+#else
       if (length == 0) {
+#endif
         *((uint16_t*)d) = 0;
         break;
       }
@@ -534,7 +542,11 @@ bool XPCConvert::JSData2Native(JSContext* cx, void* d, HandleValue s,
     case nsXPTType::T_CHAR_STR:
     case nsXPTType::T_PSTRING_SIZE_IS: {
       if (s.isUndefined() || s.isNull()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_xpcc2_sizeis_nonzero_1(sizeis ? 1 : 0, static_cast<uint32_t>(arrlen)) != 0) {
+#else
         if (sizeis && 0 != arrlen) {
+#endif
           if (pErr) {
             *pErr = NS_ERROR_XPC_NOT_ENOUGH_CHARS_IN_STRING;
           }
@@ -617,7 +629,11 @@ bool XPCConvert::JSData2Native(JSContext* cx, void* d, HandleValue s,
       JSString* str;
 
       if (s.isUndefined() || s.isNull()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_xpcc2_sizeis_nonzero_2(sizeis ? 1 : 0, static_cast<uint32_t>(arrlen)) != 0) {
+#else
         if (sizeis && 0 != arrlen) {
+#endif
           if (pErr) {
             *pErr = NS_ERROR_XPC_NOT_ENOUGH_CHARS_IN_STRING;
           }
@@ -722,7 +738,11 @@ bool XPCConvert::JSData2Native(JSContext* cx, void* d, HandleValue s,
         }
 
         length = JS_GetStringEncodingLength(cx, str);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_xpcc2_is_npos(static_cast<uint64_t>(length), static_cast<uint64_t>(size_t(-1))) != 0) {
+#else
         if (length == size_t(-1)) {
+#endif
           return false;
         }
 
@@ -738,7 +758,11 @@ bool XPCConvert::JSData2Native(JSContext* cx, void* d, HandleValue s,
         }
         return false;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcc2_len_mismatch(static_cast<uint64_t>(rs->Length()), static_cast<uint32_t>(length)) != 0) {
+#else
       if (rs->Length() != uint32_t(length)) {
+#endif
         return false;
       }
       if (!JS_EncodeStringToBuffer(cx, str, rs->BeginWriting(), length)) {
@@ -831,14 +855,22 @@ bool XPCConvert::JSData2Native(JSContext* cx, void* d, HandleValue s,
       //
       // NOTE: Once this is fixed, null/undefined should be allowed for arrays
       // if arrlen is 0.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcc2_arrlen_zero(static_cast<uint32_t>(arrlen)) != 0) {
+#else
       if (arrlen == 0) {
+#endif
         return true;
       }
 
       bool ok = JSArray2Native(
           cx, s, elty, iid, pErr, [&](uint32_t* aLength) -> void* {
             // Check that we have enough elements in our array.
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_mod_xpcc2_len_lt_arrlen(*aLength, static_cast<uint32_t>(arrlen)) != 0) {
+#else
             if (*aLength < arrlen) {
+#endif
               if (pErr) {
                 *pErr = NS_ERROR_XPC_NOT_ENOUGH_ELEMENTS_IN_ARRAY;
               }
@@ -1379,7 +1411,11 @@ bool XPCConvert::JSArray2Native(JSContext* cx, JS::HandleValue aJSVal,
   // Wrap aAllocFixupLen to check length is within bounds & initialize the
   // allocated memory if needed.
   auto allocFixupLen = [&](uint32_t* aLength) -> void* {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcc2_mul_overflow_u32(*aLength, static_cast<uint32_t>(aEltType.Stride())) != 0) {
+#else
     if (*aLength > (UINT32_MAX / aEltType.Stride())) {
+#endif
       return nullptr;  // Byte length doesn't fit in uint32_t
     }
 
@@ -1448,7 +1484,11 @@ bool XPCConvert::JSArray2Native(JSContext* cx, JS::HandleValue aJSVal,
       default:
         return false;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcc2_tag_mismatch(static_cast<uint32_t>(aEltType.Tag()), static_cast<uint32_t>(tag)) != 0) {
+#else
     if (aEltType.Tag() != tag) {
+#endif
       return false;
     }
 
@@ -1459,7 +1499,11 @@ bool XPCConvert::JSArray2Native(JSContext* cx, JS::HandleValue aJSVal,
       // nsTArray and code below uses uint32_t lengths, so reject large typed
       // arrays.
       size_t fullLength = JS_GetTypedArrayLength(jsarray);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcc2_gt_u32_max(static_cast<uint64_t>(fullLength), static_cast<uint64_t>(UINT32_MAX)) != 0) {
+#else
       if (fullLength > UINT32_MAX) {
+#endif
         return false;
       }
       length = uint32_t(fullLength);
