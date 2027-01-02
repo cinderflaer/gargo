@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/SVGElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <stdarg.h>
 
 #include "SVGAnimatedBoolean.h"
@@ -1065,7 +1069,12 @@ bool SVGElement::UpdateDeclarationBlockFromLength(
     const SVGAnimatedLength& aLength, ValToUse aValToUse) {
   float value;
   uint16_t units;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_svge_is_anim_val(static_cast<uint32_t>(aValToUse),
+                              static_cast<uint32_t>(ValToUse::Anim))) {
+#else
   if (aValToUse == ValToUse::Anim) {
+#endif
     value = aLength.GetAnimValInSpecifiedUnits();
     units = aLength.GetAnimUnitType();
   } else {
@@ -1083,7 +1092,12 @@ bool SVGElement::UpdateDeclarationBlockFromLength(
 
   nsCSSUnit cssUnit = SVGLength::SpecifiedUnitTypeToCSSUnit(units);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_svge_is_percent_unit(static_cast<uint32_t>(cssUnit),
+                                  static_cast<uint32_t>(eCSSUnit_Percent))) {
+#else
   if (cssUnit == eCSSUnit_Percent) {
+#endif
     Servo_DeclarationBlock_SetPercentValue(&aBlock, aPropId, value / 100.f);
   } else {
     Servo_DeclarationBlock_SetLengthValue(&aBlock, aPropId, value, cssUnit);

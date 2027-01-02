@@ -28006,6 +28006,35 @@ uint32_t fb_dom_tub_is_rgb_11f11f10f(uint32_t fmt, uint32_t target);
 uint32_t fb_dom_mo_is_added(uint32_t st, uint32_t target);
 uint32_t fb_dom_mo_is_removed(uint32_t st, uint32_t target);
 uint32_t fb_dom_mo_is_remained_changed(uint32_t st, uint32_t target, uint32_t changed);
+/* GARGO DOM Wave 47 (1,105 -> 1,133): */
+uint32_t fb_dom_udp_is_closed(uint32_t st, uint32_t closed);
+uint32_t fb_dom_udp_is_opening_or_open(uint32_t st, uint32_t opening, uint32_t open);
+uint32_t fb_dom_idbt_is_version_change(uint32_t mode, uint32_t vc);
+uint32_t fb_dom_idbt_has_actor_ptr(uint32_t mode, uint32_t vc, uint32_t vc_nonnull, uint32_t norm_nonnull);
+uint32_t fb_dom_ddcp_is_dtd(uint32_t ct, uint32_t dtd);
+uint32_t fb_dom_ddcp_is_image_or_set(uint32_t ct, uint32_t img, uint32_t imgset);
+uint32_t fb_dom_ddcp_is_blocked_resource_type(uint32_t ct, uint32_t obj, uint32_t doc, uint32_t sub, uint32_t scr, uint32_t xslt, uint32_t fetch, uint32_t manifest);
+uint32_t fb_dom_tw_is_accept(int32_t filtered, int32_t accept);
+uint32_t fb_dom_tw_is_not_reject(int32_t filtered, int32_t reject);
+uint32_t fb_dom_xmpe_is_by_key(uint32_t by_key, uint32_t yes);
+uint32_t fb_dom_xmpe_is_item_start(uint32_t kind, uint32_t item);
+uint32_t fb_dom_ires_skip_body_clone(uint32_t has_body, uint32_t clone_type, uint32_t dont_clone);
+uint32_t fb_dom_mpp_is_not_open(uint32_t st, uint32_t open);
+uint32_t fb_dom_mpp_is_closed(uint32_t st, uint32_t closed);
+uint32_t fb_dom_mpp_is_not_closed(uint32_t st, uint32_t closed);
+uint32_t fb_dom_swe_is_accept(int32_t decision, int32_t accept);
+uint32_t fb_dom_swe_bad_opaque_mode(uint32_t rtype, uint32_t opaque, uint32_t rmode, uint32_t no_cors);
+uint32_t fb_dom_swe_bad_opaque_redirect(uint32_t redir, uint32_t manual, uint32_t rtype, uint32_t op_redir);
+uint32_t fb_dom_swe_is_not_follow(uint32_t redir, uint32_t follow);
+uint32_t fb_dom_geo_is_granted(uint32_t res, uint32_t granted);
+uint32_t fb_dom_geo_not_no_prompt(uint32_t beh, uint32_t no_prompt);
+uint32_t fb_dom_geo_not_system_caller(uint32_t ct, uint32_t sys_ct);
+uint32_t fb_dom_wts_is_closed_or_failed(uint32_t st, uint32_t closed, uint32_t failed);
+uint32_t fb_dom_wts_is_unidirectional(uint32_t dir, uint32_t uni);
+uint32_t fb_dom_wp_is_sw_or_shared(uint32_t kind, uint32_t sw, uint32_t shared);
+uint32_t fb_dom_wp_perm_is_allow(uint32_t perm, uint32_t allow);
+uint32_t fb_dom_svge_is_anim_val(uint32_t val_to_use, uint32_t anim);
+uint32_t fb_dom_svge_is_percent_unit(uint32_t unit, uint32_t pct);
 
 /* GARGO Wave 21 (xpcom/base, xpcom/io, intl/locale): */
 uint8_t fb_xpcom_log_level_byte(int32_t level);

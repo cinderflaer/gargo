@@ -4,6 +4,10 @@
 
 #include "ServiceWorkerEvents.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <memory>
 #include <utility>
 
@@ -391,7 +395,12 @@ class StartResponse final : public Runnable {
     }
 
     NS_ENSURE_SUCCESS(rv, false);
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_dom_swe_is_accept(static_cast<int32_t>(decision),
+                                static_cast<int32_t>(nsIContentPolicy::ACCEPT)) != 0;
+#else
     return decision == nsIContentPolicy::ACCEPT;
+#endif
   }
 };
 
@@ -631,8 +640,15 @@ void RespondWithHandler::ResolvedCallback(JSContext* aCx,
   MOZ_ASSERT_IF(mIsClientRequest, mRequestMode == RequestMode::Same_origin ||
                                       mRequestMode == RequestMode::Navigate);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_swe_bad_opaque_mode(static_cast<uint32_t>(response->Type()),
+                                 static_cast<uint32_t>(ResponseType::Opaque),
+                                 static_cast<uint32_t>(mRequestMode),
+                                 static_cast<uint32_t>(RequestMode::No_cors))) {
+#else
   if (response->Type() == ResponseType::Opaque &&
       mRequestMode != RequestMode::No_cors) {
+#endif
     NS_ConvertASCIItoUTF16 modeString(GetEnumString(mRequestMode));
 
     autoCancel.SetCancelMessage("BadOpaqueInterceptionRequestModeWithURL"_ns,
@@ -640,14 +656,27 @@ void RespondWithHandler::ResolvedCallback(JSContext* aCx,
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_swe_bad_opaque_redirect(
+          static_cast<uint32_t>(mRequestRedirectMode),
+          static_cast<uint32_t>(RequestRedirect::Manual),
+          static_cast<uint32_t>(response->Type()),
+          static_cast<uint32_t>(ResponseType::Opaqueredirect))) {
+#else
   if (mRequestRedirectMode != RequestRedirect::Manual &&
       response->Type() == ResponseType::Opaqueredirect) {
+#endif
     autoCancel.SetCancelMessage("BadOpaqueRedirectInterceptionWithURL"_ns,
                                 mRequestURL);
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_swe_is_not_follow(static_cast<uint32_t>(mRequestRedirectMode),
+                               static_cast<uint32_t>(RequestRedirect::Follow)) &&
+#else
   if (mRequestRedirectMode != RequestRedirect::Follow &&
+#endif
       response->Redirected()) {
     autoCancel.SetCancelMessage("BadRedirectModeInterceptionWithURL"_ns,
                                 mRequestURL);

@@ -4,6 +4,10 @@
 
 #include "XULMenuParentElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "XULButtonElement.h"
 #include "XULMenuBarElement.h"
 #include "XULPopupElement.h"
@@ -159,7 +163,13 @@ void XULMenuParentElement::SetActiveMenuChild(XULButtonElement* aChild,
       //
       // NOTE(emilio): This is a rather odd per-platform behavior difference,
       // but other browsers also do this.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_xmpe_is_by_key(static_cast<uint32_t>(aByKey),
+                                static_cast<uint32_t>(ByKey::Yes)) &&
+          f->IsOpen()) {
+#else
       if (aByKey == ByKey::Yes && f->IsOpen()) {
+#endif
         // Fire a command event as the new item, but we don't want to close the
         // menu, blink it, or update any other state of the menuitem. The
         // command event will cause the item to be selected.
@@ -216,7 +226,13 @@ static XULButtonElement* DoGetNextMenuItem(
       }
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xmpe_is_item_start(static_cast<uint32_t>(aStartKind),
+                                static_cast<uint32_t>(StartKind::Item)) &&
+      aStart.GetParent() &&
+#else
   if (aStartKind == StartKind::Item && aStart.GetParent() &&
+#endif
       aStart.GetParent()->IsXULElement(nsGkAtoms::menugroup)) {
     // We haven't found anything in aStart's sibling list, but if we're in a
     // group we need to keep looking.

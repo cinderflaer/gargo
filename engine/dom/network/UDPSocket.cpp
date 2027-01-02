@@ -4,6 +4,10 @@
 
 #include "UDPSocket.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/AsyncEventDispatcher.h"
 #include "mozilla/dom/ErrorEvent.h"
 #include "mozilla/dom/File.h"
@@ -145,7 +149,12 @@ already_AddRefed<Promise> UDPSocket::Close() {
 
   RefPtr<Promise> promise = mClosed;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_udp_is_closed(static_cast<uint32_t>(mReadyState),
+                           static_cast<uint32_t>(SocketReadyState::Closed))) {
+#else
   if (mReadyState == SocketReadyState::Closed) {
+#endif
     return promise.forget();
   }
 
@@ -161,8 +170,15 @@ void UDPSocket::CloseWithReason(nsresult aReason) {
   RefPtr<UDPSocket> kungFuDeathGrip(this);
 
   if (mOpened) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_udp_is_opening_or_open(
+            static_cast<uint32_t>(mReadyState),
+            static_cast<uint32_t>(SocketReadyState::Opening),
+            static_cast<uint32_t>(SocketReadyState::Open))) {
+#else
     if (mReadyState == SocketReadyState::Opening ||
         mReadyState == SocketReadyState::Open) {
+#endif
       // reject openedPromise with AbortError if socket is closed without error
       nsresult openFailedReason =
           NS_FAILED(aReason) ? aReason : NS_ERROR_DOM_ABORT_ERR;

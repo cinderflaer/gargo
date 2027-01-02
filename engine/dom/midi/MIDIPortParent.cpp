@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/MIDIPortParent.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/dom/MIDIPlatformService.h"
 #include "nsContentUtils.h"
 
@@ -16,7 +20,13 @@ static uint32_t gId = 0;
 
 mozilla::ipc::IPCResult MIDIPortParent::RecvSend(
     nsTArray<MIDIMessage>&& aMsgs) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_mpp_is_not_open(
+          static_cast<uint32_t>(mConnectionState),
+          static_cast<uint32_t>(MIDIPortConnectionState::Open))) {
+#else
   if (mConnectionState != MIDIPortConnectionState::Open) {
+#endif
     mMessageQueue.AppendElements(aMsgs);
     if (MIDIPlatformService::IsRunning()) {
       MIDIPlatformService::Get()->Open(this);
@@ -31,14 +41,26 @@ mozilla::ipc::IPCResult MIDIPortParent::RecvSend(
 
 mozilla::ipc::IPCResult MIDIPortParent::RecvOpen() {
   if (MIDIPlatformService::IsRunning() &&
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_dom_mpp_is_closed(
+          static_cast<uint32_t>(mConnectionState),
+          static_cast<uint32_t>(MIDIPortConnectionState::Closed))) {
+#else
       mConnectionState == MIDIPortConnectionState::Closed) {
+#endif
     MIDIPlatformService::Get()->Open(this);
   }
   return IPC_OK();
 }
 
 mozilla::ipc::IPCResult MIDIPortParent::RecvClose() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_mpp_is_not_closed(
+          static_cast<uint32_t>(mConnectionState),
+          static_cast<uint32_t>(MIDIPortConnectionState::Closed))) {
+#else
   if (mConnectionState != MIDIPortConnectionState::Closed) {
+#endif
     if (MIDIPlatformService::IsRunning()) {
       MIDIPlatformService::Get()->Close(this);
     }

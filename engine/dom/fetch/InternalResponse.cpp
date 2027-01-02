@@ -4,6 +4,10 @@
 
 #include "InternalResponse.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/Assertions.h"
 #include "mozilla/RandomNum.h"
 #include "mozilla/RefPtr.h"
@@ -220,7 +224,13 @@ SafeRefPtr<InternalResponse> InternalResponse::Clone(CloneType aCloneType) {
     return clone;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ires_skip_body_clone(mBody ? 1u : 0u,
+                                  static_cast<uint32_t>(aCloneType),
+                                  static_cast<uint32_t>(eDontCloneInputStream))) {
+#else
   if (!mBody || aCloneType == eDontCloneInputStream) {
+#endif
     return clone;
   }
 

@@ -4,6 +4,10 @@
 
 #include "IDBTransaction.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "BackgroundChildImpl.h"
 #include "IDBDatabase.h"
 #include "IDBEvents.h"
@@ -71,10 +75,18 @@ using namespace mozilla::dom::indexedDB;
 using namespace mozilla::ipc;
 
 bool IDBTransaction::HasTransactionChild() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_idbt_has_actor_ptr(
+             static_cast<uint32_t>(mMode),
+             static_cast<uint32_t>(Mode::VersionChange),
+             mBackgroundActor.mVersionChangeBackgroundActor != nullptr ? 1u : 0u,
+             mBackgroundActor.mNormalBackgroundActor != nullptr ? 1u : 0u) != 0;
+#else
   return (mMode == Mode::VersionChange
               ? static_cast<void*>(
                     mBackgroundActor.mVersionChangeBackgroundActor)
               : mBackgroundActor.mNormalBackgroundActor) != nullptr;
+#endif
 }
 
 template <typename Func>
@@ -145,7 +157,12 @@ IDBTransaction::~IDBTransaction() {
   }
 
   if (HasTransactionChild()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_idbt_is_version_change(static_cast<uint32_t>(mMode),
+                                      static_cast<uint32_t>(Mode::VersionChange))) {
+#else
     if (mMode == Mode::VersionChange) {
+#endif
       mBackgroundActor.mVersionChangeBackgroundActor->SendDeleteMeInternal(
           /* aFailedConstructor */ false);
     } else {

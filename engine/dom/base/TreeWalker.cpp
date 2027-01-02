@@ -8,6 +8,10 @@
 
 #include "mozilla/dom/TreeWalker.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/dom/NodeFilterBinding.h"
 #include "mozilla/dom/TreeWalkerBinding.h"
 #include "nsContentUtils.h"
@@ -64,7 +68,12 @@ already_AddRefed<nsINode> TreeWalker::ParentNode(ErrorResult& aResult) {
       if (aResult.Failed()) {
         return nullptr;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_tw_is_accept(static_cast<int32_t>(filtered),
+                              static_cast<int32_t>(NodeFilter_Binding::FILTER_ACCEPT))) {
+#else
       if (filtered == NodeFilter_Binding::FILTER_ACCEPT) {
+#endif
         mCurrentNode = node;
         return node.forget();
       }
@@ -103,7 +112,12 @@ already_AddRefed<nsINode> TreeWalker::PreviousNode(ErrorResult& aResult) {
       }
 
       nsINode* lastChild;
+#ifdef MOZ_FIREBLOOD_GECKO
+      while (fb_dom_tw_is_not_reject(static_cast<int32_t>(filtered),
+                                     static_cast<int32_t>(NodeFilter_Binding::FILTER_REJECT)) &&
+#else
       while (filtered != NodeFilter_Binding::FILTER_REJECT &&
+#endif
              (lastChild = node->GetLastChild())) {
         node = lastChild;
         filtered = TestNode(node, aResult);
@@ -168,7 +182,12 @@ already_AddRefed<nsINode> TreeWalker::NextNodeInternal(ErrorResult& aResult) {
 
   while (true) {
     nsINode* firstChild;
+#ifdef MOZ_FIREBLOOD_GECKO
+    while (fb_dom_tw_is_not_reject(static_cast<int32_t>(filtered),
+                                   static_cast<int32_t>(NodeFilter_Binding::FILTER_REJECT)) &&
+#else
     while (filtered != NodeFilter_Binding::FILTER_REJECT &&
+#endif
            (firstChild = node->GetFirstChild())) {
       node = firstChild;
 

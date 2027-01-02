@@ -4,6 +4,10 @@
 
 #include "Geolocation.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "GeolocationIPCUtils.h"
 #include "GeolocationSystem.h"
 #include "mozilla/ClearOnShutdown.h"
@@ -423,7 +427,13 @@ nsGeolocationRequest::Allow(JS::Handle<JS::Value> aChoices) {
         self->Cancel();
       };
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_geo_not_no_prompt(
+          static_cast<uint32_t>(mBehavior),
+          static_cast<uint32_t>(SystemGeolocationPermissionBehavior::NoPrompt))) {
+#else
   if (mBehavior != SystemGeolocationPermissionBehavior::NoPrompt) {
+#endif
     // Asynchronously present the system dialog or open system preferences
     // (RequestGeolocationPermissionFromUser will know which to do), and wait
     // for the permission to change or the request to be canceled.  If the
@@ -1011,7 +1021,13 @@ nsresult Geolocation::GetCurrentPosition(GeoPositionCallback callback,
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!mOwner &&
+      fb_dom_geo_not_system_caller(static_cast<uint32_t>(aCallerType),
+                                   static_cast<uint32_t>(CallerType::System))) {
+#else
   if (!mOwner && aCallerType != CallerType::System) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -1084,7 +1100,13 @@ int32_t Geolocation::WatchPosition(GeoPositionCallback aCallback,
     return watchId;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!mOwner &&
+      fb_dom_geo_not_system_caller(static_cast<uint32_t>(aCallerType),
+                                   static_cast<uint32_t>(CallerType::System))) {
+#else
   if (!mOwner && aCallerType != CallerType::System) {
+#endif
     aRv.Throw(NS_ERROR_FAILURE);
     return 0;
   }
@@ -1165,7 +1187,13 @@ void Geolocation::NotifyAllowedRequest(nsGeolocationRequest* aRequest) {
     nsGeolocationRequest* request) {
   nsIEventTarget* target = GetMainThreadSerialEventTarget();
   ContentPermissionRequestBase::PromptResult pr = request->CheckPromptPrefs();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_geo_is_granted(
+          static_cast<uint32_t>(pr),
+          static_cast<uint32_t>(ContentPermissionRequestBase::PromptResult::Granted))) {
+#else
   if (pr == ContentPermissionRequestBase::PromptResult::Granted) {
+#endif
     request->RequestDelayedTask(target,
                                 nsGeolocationRequest::DelayedTaskType::Allow);
     return true;

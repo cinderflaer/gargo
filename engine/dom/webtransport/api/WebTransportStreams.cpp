@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/WebTransportStreams.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/Result.h"
 #include "mozilla/dom/Promise-inl.h"
 #include "mozilla/dom/WebTransport.h"
@@ -49,8 +53,15 @@ WebTransportIncomingStreamsAlgorithms::PullCallbackImpl(
 
   // Step 2: If transport.[[State]] is not "connected", then return a new
   // rejected promise with an InvalidStateError.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wts_is_closed_or_failed(
+          static_cast<uint32_t>(mTransport->mState),
+          static_cast<uint32_t>(WebTransport::WebTransportState::CLOSED),
+          static_cast<uint32_t>(WebTransport::WebTransportState::FAILED))) {
+#else
   if (mTransport->mState == WebTransport::WebTransportState::CLOSED ||
       mTransport->mState == WebTransport::WebTransportState::FAILED) {
+#endif
     promise->MaybeRejectWithInvalidStateError("WebTransport closed or failed");
     return promise.forget();
   }
@@ -114,7 +125,13 @@ void WebTransportIncomingStreamsAlgorithms::BuildStream(JSContext* aCx,
   }
   LOG(("Incoming%sDirectionalStreams Pull building a stream",
        mUnidirectional == StreamType::Unidirectional ? "Uni" : "Bi"));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wts_is_unidirectional(
+          static_cast<uint32_t>(mUnidirectional),
+          static_cast<uint32_t>(StreamType::Unidirectional))) {
+#else
   if (mUnidirectional == StreamType::Unidirectional) {
+#endif
     // Step 6: Let internalStream be the result of receiving an incoming
     // unidirectional stream.
     MOZ_ASSERT(mTransport->mUnidirectionalStreams.Length() > 0);

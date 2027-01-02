@@ -10,6 +10,10 @@
 
 #include "nsDataDocumentContentPolicy.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/ScopeExit.h"
 #include "mozilla/StaticPrefs_svg.h"
 #include "mozilla/dom/Document.h"
@@ -65,7 +69,12 @@ nsDataDocumentContentPolicy::ShouldLoad(nsIURI* aContentLocation,
   }
 
   // DTDs are always OK to load
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!doc || fb_dom_ddcp_is_dtd(static_cast<uint32_t>(contentType),
+                                 static_cast<uint32_t>(ExtContentPolicy::TYPE_DTD))) {
+#else
   if (!doc || contentType == ExtContentPolicy::TYPE_DTD) {
+#endif
     return NS_OK;
   }
 
@@ -124,8 +133,15 @@ nsDataDocumentContentPolicy::ShouldLoad(nsIURI* aContentLocation,
             "security-external-data-error"_ns, sourceSpec, targetSpec,
             requestingPrincipal->OriginAttributesRef().IsPrivateBrowsing());
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_dom_ddcp_is_image_or_set(
+                   static_cast<uint32_t>(contentType),
+                   static_cast<uint32_t>(ExtContentPolicy::TYPE_IMAGE),
+                   static_cast<uint32_t>(ExtContentPolicy::TYPE_IMAGESET)) &&
+#else
     } else if ((contentType == ExtContentPolicy::TYPE_IMAGE ||
                 contentType == ExtContentPolicy::TYPE_IMAGESET) &&
+#endif
                doc->GetDocumentURI()) {
       // Check for (& disallow) recursive image-loads
       bool isRecursiveLoad;
@@ -145,6 +161,17 @@ nsDataDocumentContentPolicy::ShouldLoad(nsIURI* aContentLocation,
   }
 
   // For resource documents, blacklist some load types
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ddcp_is_blocked_resource_type(
+          static_cast<uint32_t>(contentType),
+          static_cast<uint32_t>(ExtContentPolicy::TYPE_OBJECT),
+          static_cast<uint32_t>(ExtContentPolicy::TYPE_DOCUMENT),
+          static_cast<uint32_t>(ExtContentPolicy::TYPE_SUBDOCUMENT),
+          static_cast<uint32_t>(ExtContentPolicy::TYPE_SCRIPT),
+          static_cast<uint32_t>(ExtContentPolicy::TYPE_XSLT),
+          static_cast<uint32_t>(ExtContentPolicy::TYPE_FETCH),
+          static_cast<uint32_t>(ExtContentPolicy::TYPE_WEB_MANIFEST))) {
+#else
   if (contentType == ExtContentPolicy::TYPE_OBJECT ||
       contentType == ExtContentPolicy::TYPE_DOCUMENT ||
       contentType == ExtContentPolicy::TYPE_SUBDOCUMENT ||
@@ -152,6 +179,7 @@ nsDataDocumentContentPolicy::ShouldLoad(nsIURI* aContentLocation,
       contentType == ExtContentPolicy::TYPE_XSLT ||
       contentType == ExtContentPolicy::TYPE_FETCH ||
       contentType == ExtContentPolicy::TYPE_WEB_MANIFEST) {
+#endif
     *aDecision = nsIContentPolicy::REJECT_TYPE;
   } else if (StaticPrefs::
                  svg_external_resource_document_only_allow_data_urls() &&

@@ -4,6 +4,10 @@
 
 #include "WorkerPrivate.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <utility>
 
 #include "MessageEventRunnable.h"
@@ -3107,8 +3111,15 @@ WorkerPrivate::ComputeAgentClusterIdAndCoop(WorkerPrivate* aParent,
 
   AssertIsOnMainThread();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wp_is_sw_or_shared(
+          static_cast<uint32_t>(aWorkerKind),
+          static_cast<uint32_t>(WorkerKind::WorkerKindService),
+          static_cast<uint32_t>(WorkerKind::WorkerKindShared))) {
+#else
   if (aWorkerKind == WorkerKind::WorkerKindService ||
       aWorkerKind == WorkerKind::WorkerKindShared) {
+#endif
     return {aLoadInfo->mAgentClusterId, agentClusterCoop};
   }
 
@@ -3592,7 +3603,13 @@ nsresult WorkerPrivate::GetLoadInfo(
                                                 "systemXHR"_ns, &perm);
       NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      loadInfo.mXHRParamsAllowed =
+          fb_dom_wp_perm_is_allow(static_cast<uint32_t>(perm),
+                                  static_cast<uint32_t>(nsIPermissionManager::ALLOW_ACTION)) != 0;
+#else
       loadInfo.mXHRParamsAllowed = perm == nsIPermissionManager::ALLOW_ACTION;
+#endif
 
       loadInfo.mWatchedByDevTools =
           browsingContext && browsingContext->WatchedByDevTools();
