@@ -13,6 +13,9 @@
 #include "mozIStorageRow.h"
 #include "mozIStorageResultSet.h"
 #include "nsQueryObject.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsCharSeparatedTokenizer.h"
 #include "mozilla/dom/PlacesObservers.h"
 #include "mozilla/dom/PlacesVisit.h"
@@ -3467,9 +3470,18 @@ nsresult nsNavHistoryFolderResultNode::OnItemMoved(
   RESTART_AND_RETURN_IF_ASYNC_PENDING();
 
   bool excludeItems = mOptions->ExcludeItems();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (excludeItems &&
+      (aItemType == nsINavBookmarksService::TYPE_SEPARATOR ||
+       (aItemType == nsINavBookmarksService::TYPE_BOOKMARK &&
+        !fb_media_places_is_place_prefix(
+            reinterpret_cast<const uint8_t*>(aURI.BeginReading()),
+            static_cast<uint64_t>(aURI.Length()))))) {
+#else
   if (excludeItems && (aItemType == nsINavBookmarksService::TYPE_SEPARATOR ||
                        (aItemType == nsINavBookmarksService::TYPE_BOOKMARK &&
                         !StringBeginsWith(aURI, "place:"_ns)))) {
+#endif
     // This is a bookmark or a separator, so we don't need to handle this if
     // we're excluding items.
     return NS_OK;

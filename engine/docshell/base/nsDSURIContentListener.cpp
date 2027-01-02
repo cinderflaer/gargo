@@ -16,6 +16,9 @@
 #include "nsDocShellLoadTypes.h"
 #include "nsIInterfaceRequestor.h"
 #include "nsIMultiPartChannel.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsWebNavigationInfo.h"
 
 using namespace mozilla;
@@ -153,8 +156,16 @@ nsDSURIContentListener::DoContent(
     mpchan->GetBaseChannel(getter_AddRefs(baseChannel));
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool reuseCV = baseChannel && baseChannel == mExistingJPEGRequest &&
+                 fb_media_ds_is_image_jpeg_mime(
+                     reinterpret_cast<const uint8_t*>(
+                         aContentType.BeginReading()),
+                     static_cast<uint64_t>(aContentType.Length())) != 0;
+#else
   bool reuseCV = baseChannel && baseChannel == mExistingJPEGRequest &&
                  aContentType.EqualsLiteral("image/jpeg");
+#endif
 
   if (mExistingJPEGStreamListener && reuseCV) {
     RefPtr<nsIStreamListener> copy(mExistingJPEGStreamListener);

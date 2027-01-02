@@ -6,6 +6,9 @@
 #include "nsString.h"
 #include "nsMIMEInfoUnix.h"
 #include "nsIGIOService.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 /* static */
 bool nsGNOMERegistry::HandlerExists(const char* aProtocolScheme) {
@@ -55,8 +58,15 @@ already_AddRefed<nsMIMEInfoBase> nsGNOMERegistry::GetFromExtension(
 
   // Get the MIME type from the extension, then call GetFromType to
   // fill in the MIMEInfo.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_FAILED(giovfs->GetMimeTypeFromExtension(aFileExt, mimeType)) ||
+      fb_media_gnome_is_octet_stream(
+          reinterpret_cast<const uint8_t*>(mimeType.BeginReading()),
+          static_cast<uint64_t>(mimeType.Length()))) {
+#else
   if (NS_FAILED(giovfs->GetMimeTypeFromExtension(aFileExt, mimeType)) ||
       mimeType.EqualsLiteral("application/octet-stream")) {
+#endif
     return nullptr;
   }
 

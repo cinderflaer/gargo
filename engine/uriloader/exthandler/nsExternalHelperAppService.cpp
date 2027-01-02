@@ -1852,7 +1852,13 @@ NS_IMETHODIMP nsExternalAppHandler::OnStartRequest(nsIRequest* request) {
         alwaysAsk = false;
       }
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_media_ext_is_text_plain_mime(
+                 reinterpret_cast<const uint8_t*>(MIMEType.BeginReading()),
+                 static_cast<uint64_t>(MIMEType.Length()))) {
+#else
   } else if (MIMEType.EqualsLiteral("text/plain")) {
+#endif
     nsAutoCString ext;
     mMimeInfo->GetPrimaryExtension(ext);
     // If people are sending us ApplicationReputation-eligible files with

@@ -6,6 +6,9 @@
 
 #include "ipc/IPCMessageUtils.h"
 #include "mozilla/GfxMessageUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef ACCESSIBILITY
 #  include "mozilla/a11y/DocAccessibleParent.h"
@@ -1609,6 +1612,25 @@ BrowsingContext* BrowsingContext::FindWithSpecialName(
   // TODO(farre): Neither BrowsingContext nor nsDocShell checks if the
   // browsing context pointed to by a special name is active. Should
   // it be? See Bug 1527913.
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_media_bc_special_target_kind_u16(
+      reinterpret_cast<const uint16_t*>(aName.BeginReading()),
+      static_cast<uint64_t>(aName.Length()))) {
+    case 1:
+      return this;
+    case 2:
+      if (BrowsingContext* parent = GetParent()) {
+        return aRequestingWindow.CanNavigate(parent) ? parent : nullptr;
+      }
+      return this;
+    case 3: {
+      BrowsingContext* top = Top();
+      return aRequestingWindow.CanNavigate(top) ? top : nullptr;
+    }
+    default:
+      return nullptr;
+  }
+#else
   if (aName.LowerCaseEqualsLiteral("_self")) {
     return this;
   }
@@ -1627,6 +1649,7 @@ BrowsingContext* BrowsingContext::FindWithSpecialName(
   }
 
   return nullptr;
+#endif
 }
 
 BrowsingContext* BrowsingContext::FindWithNameInSubtree(

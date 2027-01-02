@@ -16,6 +16,9 @@
 #include "nsIChannel.h"
 #include "nsNetUtil.h"
 #include "nsISHistory.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsIURIClassifier.h"
 
 namespace mozilla {
@@ -103,8 +106,15 @@ void DynamicFpiNavigationHeuristic::MaybeGrantStorageAccess(
     }
     nsAutoCString scheme;
     nsresult rv = entryURI->GetScheme(scheme);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_FAILED(rv) ||
+        !fb_media_at_is_http_or_https(
+            reinterpret_cast<const uint8_t*>(scheme.BeginReading()),
+            static_cast<uint64_t>(scheme.Length()))) {
+#else
     if (NS_FAILED(rv) ||
         (!scheme.EqualsLiteral("http") && !scheme.EqualsLiteral("https"))) {
+#endif
       continue;
     }
 

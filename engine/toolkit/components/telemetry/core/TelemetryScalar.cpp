@@ -873,7 +873,13 @@ ScalarResult KeyedScalar::GetScalarForKey(const StaticMutexAutoLock& locker,
 
   const BaseScalarInfo& info = internal_GetScalarInfo(locker, uniqueId);
   if (mScalarKeys.Count() >= mMaximumNumberOfKeys) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_tel_is_exceed_limit_key(
+            reinterpret_cast<const uint8_t*>(aKey.BeginReading()),
+            static_cast<uint64_t>(aKey.Length()))) {
+#else
     if (aKey.EqualsLiteral("telemetry.keyed_scalars_exceed_limit")) {
+#endif
       return ScalarResult::TooManyKeys;
     }
 

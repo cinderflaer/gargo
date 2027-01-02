@@ -16228,6 +16228,54 @@ int32_t fb_dom_meta_is_csp_report_only_u16(
 
 int32_t fb_dom_link_is_image_as_u16(
     const uint16_t *src_ptr,
+/* ---------- GARGO Media Wave 13: bc / dsuri / mailcap / gnome / btp / places / tel ---------- */
+
+int32_t fb_media_bc_special_target_kind_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_ds_is_image_jpeg_mime(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_os_mailcap_opt_kind_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_os_is_needsterminal_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_gnome_is_octet_stream(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_ext_is_text_plain_mime(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_btp_is_cookie_or_exc_type(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_at_is_http_or_https(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_tel_is_exceed_limit_key(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_places_is_www_prefix(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_places_table_kind(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_places_is_place_prefix(
+    const uint8_t *src_ptr,
     uint64_t src_len);
 
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))

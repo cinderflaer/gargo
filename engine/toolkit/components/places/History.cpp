@@ -12,6 +12,9 @@
 #include "mozilla/dom/ContentParent.h"
 #include "mozilla/dom/BrowserChild.h"
 #include "nsXULAppAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include "ConcurrentConnection.h"
 #include "History.h"
@@ -2120,7 +2123,13 @@ History::VisitURI(nsIWidget* aWidget, nsIURI* aURI, nsIURI* aLastVisitedURI,
     // session but not stored in the database.
     nsAutoCString origin;
     (void)visitedURI->GetHost(origin);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_places_is_www_prefix(
+            reinterpret_cast<const uint8_t*>(origin.BeginReading()),
+            static_cast<uint64_t>(origin.Length()))) {
+#else
     if (StringBeginsWith(origin, "www."_ns)) {
+#endif
       origin.Cut(0, 4);
     }
 

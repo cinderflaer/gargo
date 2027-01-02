@@ -1189,9 +1189,18 @@ nsresult nsUrlClassifierUtils::ReadProvidersFromPrefs(ProviderDictType& aDict) {
       // If the Safe Browsing V5 is disabled, we will use V4 instead. This means
       // that we will put the V5 lists to the V4 provider to instruct using
       // Safe Browsing V4 for those tables.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (!isGoogle5Enabled &&
+          fb_media_uc_provider_kind(
+              reinterpret_cast<const uint8_t*>(providerToUse.BeginReading()),
+              static_cast<uint64_t>(providerToUse.Length())) == 1) {
+        providerToUse.AssignLiteral("google4");
+      }
+#else
       if (!isGoogle5Enabled && providerToUse.EqualsLiteral("google5")) {
         providerToUse.AssignLiteral("google4");
       }
+#endif
       aDict.InsertOrUpdate(tableName,
                            std::make_unique<nsCString>(providerToUse));
     }

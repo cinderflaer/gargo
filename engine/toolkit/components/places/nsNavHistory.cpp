@@ -13,6 +13,9 @@
 
 #include "mozIPlacesAutoComplete.h"
 #include "nsNavBookmarks.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsFaviconService.h"
 #include "nsPlacesMacros.h"
 #include "nsPlacesTriggers.h"
@@ -373,6 +376,18 @@ Atomic<bool> nsNavHistory::sShouldStartFrecencyRecalculation(false);
 void  // static
 nsNavHistory::StoreLastInsertedId(const nsACString& aTable,
                                   const int64_t aLastInsertedId) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fbTable = fb_media_places_table_kind(
+      reinterpret_cast<const uint8_t*>(aTable.BeginReading()),
+      static_cast<uint64_t>(aTable.Length()));
+  if (fbTable == 1) {
+    nsNavHistory::sLastInsertedPlaceId = aLastInsertedId;
+  } else if (fbTable == 2) {
+    nsNavHistory::sLastInsertedVisitId = aLastInsertedId;
+  } else {
+    MOZ_ASSERT(false, "Trying to store the insert id for an unknown table?");
+  }
+#else
   if (aTable.EqualsLiteral("moz_places")) {
     nsNavHistory::sLastInsertedPlaceId = aLastInsertedId;
   } else if (aTable.EqualsLiteral("moz_historyvisits")) {
@@ -380,6 +395,7 @@ nsNavHistory::StoreLastInsertedId(const nsACString& aTable,
   } else {
     MOZ_ASSERT(false, "Trying to store the insert id for an unknown table?");
   }
+#endif
 }
 
 Atomic<int32_t> nsNavHistory::sDaysOfHistory(-1);

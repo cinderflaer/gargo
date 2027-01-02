@@ -4,6 +4,9 @@
 
 #include "BounceTrackingAllowList.h"
 #include "nsIPermissionManager.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -32,8 +35,14 @@ nsresult BounceTrackingAllowList::IsAllowListPermission(
              type.EqualsLiteral("cookie") ||
              type.EqualsLiteral("bounce-tracking-protection-exception"));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_btp_is_cookie_or_exc_type(
+          reinterpret_cast<const uint8_t*>(type.BeginReading()),
+          static_cast<uint64_t>(type.Length()))) {
+#else
   if (type.EqualsLiteral("cookie") ||
       type.EqualsLiteral("bounce-tracking-protection-exception")) {
+#endif
     uint32_t capability;
     rv = aPermission->GetCapability(&capability);
     NS_ENSURE_SUCCESS(rv, rv);

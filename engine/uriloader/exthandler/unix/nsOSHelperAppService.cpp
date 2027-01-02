@@ -16,6 +16,9 @@
 #  endif
 #endif
 #include "nsISupports.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsString.h"
 #include "nsReadableUtils.h"
 #include "nsUnicharUtils.h"
@@ -1026,11 +1029,23 @@ nsresult nsOSHelperAppService::GetHandlerAndDescriptionFromMailcapFile(
                                               end_optionname_iter);
               if (equalSignFound) {
                 // This is an option that has a name and value
+#ifdef MOZ_FIREBLOOD_GECKO
+                const int32_t fbOpt = fb_media_os_mailcap_opt_kind_u16(
+                    reinterpret_cast<const uint16_t*>(
+                        optionName.BeginReading()),
+                    static_cast<uint64_t>(optionName.Length()));
+                if (fbOpt == 1) {
+                  aDescription = Substring(++equal_sign_iter, semicolon_iter);
+                } else if (fbOpt == 2) {
+                  aMozillaFlags = Substring(++equal_sign_iter, semicolon_iter);
+                } else if (fbOpt == 3) {
+#else
                 if (optionName.EqualsLiteral("description")) {
                   aDescription = Substring(++equal_sign_iter, semicolon_iter);
                 } else if (optionName.EqualsLiteral("x-mozilla-flags")) {
                   aMozillaFlags = Substring(++equal_sign_iter, semicolon_iter);
                 } else if (optionName.EqualsLiteral("test")) {
+#endif
                   nsAutoCString testCommand;
                   rv = UnescapeCommand(
                       Substring(++equal_sign_iter, semicolon_iter), aMajorType,
@@ -1060,7 +1075,14 @@ nsresult nsOSHelperAppService::GetHandlerAndDescriptionFromMailcapFile(
               } else {
                 // This is an option that just has a name but no value (eg
                 // "copiousoutput")
+#ifdef MOZ_FIREBLOOD_GECKO
+                if (fb_media_os_is_needsterminal_u16(
+                        reinterpret_cast<const uint16_t*>(
+                            optionName.BeginReading()),
+                        static_cast<uint64_t>(optionName.Length()))) {
+#else
                 if (optionName.EqualsLiteral("needsterminal")) {
+#endif
                   match = false;
                 }
               }

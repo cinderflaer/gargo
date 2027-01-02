@@ -16,6 +16,9 @@
 
 #include "nsDocShell.h"
 #include "nsGlobalWindowInner.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsGlobalWindowOuter.h"
 #include "nsHashPropertyBag.h"
 #include "nsIBaseWindow.h"
@@ -1224,7 +1227,14 @@ nsresult nsWindowWatcher::OpenWindowInternal(
      like _self where the given name is different (and invalid)).  Also, _blank
      is not a window name. */
   if (windowNeedsName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (nameSpecified &&
+        !fb_media_ds_is_target_blank_u16(
+            reinterpret_cast<const uint16_t*>(name.BeginReading()),
+            static_cast<uint64_t>(name.Length()))) {
+#else
     if (nameSpecified && !name.LowerCaseEqualsLiteral("_blank")) {
+#endif
       MOZ_ALWAYS_SUCCEEDS(targetBC->SetName(name));
     } else {
       MOZ_ALWAYS_SUCCEEDS(targetBC->SetName(u""_ns));
