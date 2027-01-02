@@ -242,6 +242,10 @@ static int32_t ns_strcmp(const char* aStr1, const char* aStr2) {
 // compare two length-specified string, which may be null pointers
 static int32_t ns_strnncmp(const char* aStr1, uint32_t aLen1, const char* aStr2,
                            uint32_t aLen2) {
+#if defined(MOZ_FIREBLOOD_GECKO) && defined(IMPL_LIBXUL)
+  return fb_xpcom_ver_strnncmp(reinterpret_cast<const uint8_t*>(aStr1), aLen1,
+                               reinterpret_cast<const uint8_t*>(aStr2), aLen2);
+#else
   // any string is *before* no string
   if (!aStr1) {
     return aStr2 != nullptr;
@@ -266,15 +270,20 @@ static int32_t ns_strnncmp(const char* aStr1, uint32_t aLen1, const char* aStr2,
   }
 
   return 1;
+#endif
 }
 
 // compare two int32_t
 static int32_t ns_cmp(int32_t aNum1, int32_t aNum2) {
+#if defined(MOZ_FIREBLOOD_GECKO) && defined(IMPL_LIBXUL)
+  return fb_xpcom_ver_cmp_i32(aNum1, aNum2);
+#else
   if (aNum1 < aNum2) {
     return -1;
   }
 
   return aNum1 != aNum2;
+#endif
 }
 
 /**

@@ -518,9 +518,17 @@ static bool Decode4to3(const T* aSrc, U* aDest, Decoder aToVal) {
       !aToVal(aSrc[3], &z)) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint8_t out[3];
+  fb_xpcom_b64_decode_4to3(w, x, y, z, out);
+  aDest[0] = U(out[0]);
+  aDest[1] = U(out[1]);
+  aDest[2] = U(out[2]);
+#else
   aDest[0] = U(uint8_t(w << 2 | x >> 4));
   aDest[1] = U(uint8_t(x << 4 | y >> 2));
   aDest[2] = U(uint8_t(y << 6 | z));
+#endif
   return true;
 }
 
@@ -530,8 +538,15 @@ static bool Decode3to2(const T* aSrc, U* aDest, Decoder aToVal) {
   if (!aToVal(aSrc[0], &w) || !aToVal(aSrc[1], &x) || !aToVal(aSrc[2], &y)) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint8_t out[2];
+  fb_xpcom_b64_decode_3to2(w, x, y, out);
+  aDest[0] = U(out[0]);
+  aDest[1] = U(out[1]);
+#else
   aDest[0] = U(uint8_t(w << 2 | x >> 4));
   aDest[1] = U(uint8_t(x << 4 | y >> 2));
+#endif
   return true;
 }
 
@@ -541,7 +556,11 @@ static bool Decode2to1(const T* aSrc, U* aDest, Decoder aToVal) {
   if (!aToVal(aSrc[0], &w) || !aToVal(aSrc[1], &x)) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  aDest[0] = U(fb_xpcom_b64_decode_2to1(w, x));
+#else
   aDest[0] = U(uint8_t(w << 2 | x >> 4));
+#endif
   return true;
 }
 

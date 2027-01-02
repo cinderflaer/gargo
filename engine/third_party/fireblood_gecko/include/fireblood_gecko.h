@@ -13074,6 +13074,60 @@ int32_t fb_dom_webgl_is_valid_glsl_char(
 
 int32_t fb_dom_webgl_is_valid_preproc_or_glsl(
     uint8_t c);
+/* ---------- GARGO Wave 6: nsEscape / Base64 / Dafsa / Tokenizer / VerCmp / Charset ---------- */
+
+int32_t fb_xpcom_escape_dont_need(
+    uint16_t ch,
+    uint32_t flags);
+
+int32_t fb_xpcom_b64_decode_4to3(
+    uint8_t w,
+    uint8_t x,
+    uint8_t y,
+    uint8_t z,
+    uint8_t *out);
+
+int32_t fb_xpcom_b64_decode_3to2(
+    uint8_t w,
+    uint8_t x,
+    uint8_t y,
+    uint8_t *out);
+
+uint8_t fb_xpcom_b64_decode_2to1(
+    uint8_t w,
+    uint8_t x);
+
+int32_t fb_xpcom_dafsa_is_eol(
+    uint8_t b);
+
+int32_t fb_xpcom_dafsa_is_end_match(
+    uint8_t b,
+    uint8_t key_ch);
+
+int32_t fb_xpcom_dafsa_get_return_val(
+    uint8_t b,
+    int32_t *out_val);
+
+int32_t fb_xpcom_tok_contains_u8(
+    const uint8_t *list,
+    uint8_t needle);
+
+int32_t fb_xpcom_tok_contains_u16(
+    const uint16_t *list,
+    uint16_t needle);
+
+int32_t fb_xpcom_ver_cmp_i32(
+    int32_t a,
+    int32_t b);
+
+int32_t fb_xpcom_ver_strnncmp(
+    const uint8_t *a_ptr,
+    uint32_t a_len,
+    const uint8_t *b_ptr,
+    uint32_t b_len);
+
+int32_t fb_xpcom_is_stateful_charset(
+    const uint8_t *ptr);
 
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");

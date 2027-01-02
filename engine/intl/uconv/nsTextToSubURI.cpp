@@ -10,6 +10,9 @@
 #include "mozilla/Preferences.h"
 #include "mozilla/TextUtils.h"
 #include "mozilla/Utf8.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -58,6 +61,10 @@ nsTextToSubURI::UnEscapeAndConvert(const nsACString& aCharset,
 }
 
 static bool statefulCharset(const char* charset) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_is_stateful_charset(
+             reinterpret_cast<const uint8_t*>(charset)) != 0;
+#else
   // HZ, UTF-7 and the CN and KR ISO-2022 variants are no longer in
   // mozilla-central but keeping them here just in case for the benefit of
   // comm-central.
@@ -67,6 +74,7 @@ static bool statefulCharset(const char* charset) {
     return true;
 
   return false;
+#endif
 }
 
 // static

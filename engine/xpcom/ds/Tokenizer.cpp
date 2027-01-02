@@ -7,6 +7,10 @@
 #include <algorithm>
 
 #include "nsUnicharUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include <type_traits>
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -17,6 +21,15 @@ char16_t const TokenizerBase<char16_t>::sWhitespaces[3] = {' ', '\t', 0};
 
 template <typename TChar>
 static bool contains(TChar const* const list, TChar const needle) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if constexpr (std::is_same_v<TChar, char>) {
+    return fb_xpcom_tok_contains_u8(reinterpret_cast<const uint8_t*>(list),
+                                   static_cast<uint8_t>(needle)) != 0;
+  } else if constexpr (std::is_same_v<TChar, char16_t>) {
+    return fb_xpcom_tok_contains_u16(reinterpret_cast<const uint16_t*>(list),
+                                    static_cast<uint16_t>(needle)) != 0;
+  }
+#endif
   for (TChar const* c = list; *c; ++c) {
     if (needle == *c) {
       return true;

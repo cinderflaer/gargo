@@ -368,11 +368,19 @@ static constexpr std::array<uint32_t, 256> BuildEscapeChars() {
 static constexpr std::array<uint32_t, 256> EscapeChars = BuildEscapeChars();
 
 static bool dontNeedEscape(unsigned char aChar, uint32_t aFlags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_escape_dont_need(aChar, aFlags) != 0;
+#else
   return EscapeChars[(size_t)aChar] & aFlags;
+#endif
 }
 static bool dontNeedEscape(uint16_t aChar, uint32_t aFlags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_escape_dont_need(aChar, aFlags) != 0;
+#else
   return aChar < EscapeChars.size() ? (EscapeChars[(size_t)aChar] & aFlags)
                                     : false;
+#endif
 }
 
 // The action the escaping loop takes for a single input character.
