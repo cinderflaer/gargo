@@ -76,7 +76,11 @@ nsresult CacheFileChunkBuffer::FillInvalidRanges(
 [[nodiscard]] nsresult CacheFileChunkBuffer::EnsureBufSize(uint32_t aBufSize) {
   AssertOwnsLock();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cfc_buf_sufficient(mBufSize, aBufSize)) {
+#else
   if (mBufSize >= aBufSize) {
+#endif
     return NS_OK;
   }
 
@@ -97,7 +101,11 @@ nsresult CacheFileChunkBuffer::FillInvalidRanges(
   aBufSize = std::clamp(aBufSize, minBufSize, maxBufSize);
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!mChunk->CanAllocate(fb_net_cfc_buf_delta(aBufSize, mBufSize))) {
+#else
   if (!mChunk->CanAllocate(aBufSize - mBufSize)) {
+#endif
     return NS_ERROR_OUT_OF_MEMORY;
   }
 
@@ -137,7 +145,12 @@ void CacheFileChunkBuffer::RemoveReadHandle() {
   MOZ_RELEASE_ASSERT(!mWriteHandleExists);
   mReadHandlesCount--;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cfc_remove_old_buf(mReadHandlesCount,
+                                mChunk->mBuf == this ? 1u : 0u)) {
+#else
   if (mReadHandlesCount == 0 && mChunk->mBuf != this) {
+#endif
     DebugOnly<bool> removed = mChunk->mOldBufs.RemoveElement(this);
     MOZ_ASSERT(removed);
   }
@@ -207,9 +220,14 @@ void CacheFileChunkWriteHandle::UpdateDataSize(uint32_t aOffset,
   MOZ_ASSERT(aOffset <= mBuf->mDataSize);
   MOZ_ASSERT(aOffset + aLen <= mBuf->mBufSize);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mBuf->mDataSize =
+      fb_net_cfc_updated_data_size(aOffset, aLen, mBuf->mDataSize);
+#else
   if (aOffset + aLen > mBuf->mDataSize) {
     mBuf->mDataSize = aOffset + aLen;
   }
+#endif
 
   mBuf->mChunk->UpdateDataSize(aOffset, aLen);
 }
@@ -268,7 +286,11 @@ CacheFileChunk::Release() {
   count = --mRefCnt;
   NS_LOG_RELEASE(this, count, "CacheFileChunk");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cfc_release_should_delete(static_cast<uint32_t>(count))) {
+#else
   if (0 == count) {
+#endif
     mRefCnt = 1;
     delete (this);
     return 0;
@@ -284,7 +306,12 @@ CacheFileChunk::Release() {
   // this thread. To make sure we won't deactivate chunk that was just returned
   // to a new consumer we check mRefCnt once again in
   // CacheFile::DeactivateChunk() after we grab the lock.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cfc_should_deactivate(mActiveChunk ? 1u : 0u,
+                                   static_cast<uint32_t>(count))) {
+#else
   if (mActiveChunk && count == 1) {
+#endif
     mFile->DeactivateChunk(this);
   }
 

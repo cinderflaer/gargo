@@ -136,7 +136,15 @@ already_AddRefed<nsICookieJarSettings> CookieJarSettings::Create(
           aPrincipal, "We are constructing CookieJarSettings here.",
           RFPTarget::IsAlwaysEnabledForPrecompute);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cjs_is_private_principal(
+          aPrincipal ? 1u : 0u,
+          (aPrincipal && aPrincipal->OriginAttributesRef().IsPrivateBrowsing())
+              ? 1u
+              : 0u)) {
+#else
   if (aPrincipal && aPrincipal->OriginAttributesRef().IsPrivateBrowsing()) {
+#endif
     return Create(ePrivate, shouldResistFingerprinting);
   }
 
@@ -184,7 +192,13 @@ CookieJarSettings::CookieJarSettings(uint32_t aCookieBehavior,
 }
 
 CookieJarSettings::~CookieJarSettings() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cjs_should_proxy_release_perms(
+          NS_IsMainThread() ? 1u : 0u,
+          mCookiePermissions.IsEmpty() ? 1u : 0u)) {
+#else
   if (!NS_IsMainThread() && !mCookiePermissions.IsEmpty()) {
+#endif
     RefPtr<Runnable> r =
         new ReleaseCookiePermissions(std::move(mCookiePermissions));
     MOZ_ASSERT(mCookiePermissions.IsEmpty());
@@ -196,7 +210,13 @@ CookieJarSettings::CookiePermissionList&
 CookieJarSettings::GetCookiePermissionsListRef() {
   MOZ_ASSERT_DEBUG_OR_FUZZING(NS_IsMainThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cjs_should_deserialize_perms(
+          mCookiePermissions.IsEmpty() ? 1u : 0u,
+          mIPCCookiePermissions.IsEmpty() ? 1u : 0u)) {
+#else
   if (mCookiePermissions.IsEmpty() && !mIPCCookiePermissions.IsEmpty()) {
+#endif
     mCookiePermissions = DeserializeCookiePermissions(mIPCCookiePermissions);
   }
   return mCookiePermissions;
@@ -267,10 +287,22 @@ CookieJarSettings::GetRejectThirdPartyContexts(
 
 NS_IMETHODIMP
 CookieJarSettings::GetLimitForeignContexts(bool* aLimitForeignContexts) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t prefEnabled =
+      (mCookieBehavior == nsICookieService::BEHAVIOR_PARTITION_FOREIGN &&
+       StaticPrefs::privacy_dynamic_firstparty_limitForeign())
+          ? 1u
+          : 0u;
+  *aLimitForeignContexts =
+      fb_net_cjs_limit_foreign(
+          mCookieBehavior, nsICookieService::BEHAVIOR_LIMIT_FOREIGN,
+          nsICookieService::BEHAVIOR_PARTITION_FOREIGN, prefEnabled) != 0;
+#else
   *aLimitForeignContexts =
       mCookieBehavior == nsICookieService::BEHAVIOR_LIMIT_FOREIGN ||
       (StaticPrefs::privacy_dynamic_firstparty_limitForeign() &&
        mCookieBehavior == nsICookieService::BEHAVIOR_PARTITION_FOREIGN);
+#endif
   return NS_OK;
 }
 
@@ -281,22 +313,41 @@ CookieJarSettings::GetBlockingAllThirdPartyContexts(
   // simply rejecting the request to use the storage. In the future, if we
   // change the meaning of BEHAVIOR_LIMIT_FOREIGN to be one which makes sense
   // for non-cookie storage types, this may change.
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aBlockingAllThirdPartyContexts =
+      fb_net_cjs_block_all_third_party(
+          mCookieBehavior, nsICookieService::BEHAVIOR_LIMIT_FOREIGN,
+          nsICookieService::BEHAVIOR_REJECT_FOREIGN) != 0;
+#else
   *aBlockingAllThirdPartyContexts =
       mCookieBehavior == nsICookieService::BEHAVIOR_LIMIT_FOREIGN ||
       mCookieBehavior == nsICookieService::BEHAVIOR_REJECT_FOREIGN;
+#endif
   return NS_OK;
 }
 
 NS_IMETHODIMP
 CookieJarSettings::GetBlockingAllContexts(bool* aBlockingAllContexts) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aBlockingAllContexts =
+      fb_net_cjs_block_all(mCookieBehavior, nsICookieService::BEHAVIOR_REJECT) !=
+      0;
+#else
   *aBlockingAllContexts = mCookieBehavior == nsICookieService::BEHAVIOR_REJECT;
+#endif
   return NS_OK;
 }
 
 NS_IMETHODIMP
 CookieJarSettings::GetPartitionForeign(bool* aPartitionForeign) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aPartitionForeign =
+      fb_net_cjs_partition_foreign(
+          mCookieBehavior, nsICookieService::BEHAVIOR_PARTITION_FOREIGN) != 0;
+#else
   *aPartitionForeign =
       mCookieBehavior == nsICookieService::BEHAVIOR_PARTITION_FOREIGN;
+#endif
   return NS_OK;
 }
 

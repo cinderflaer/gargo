@@ -52,7 +52,13 @@ using mozilla::Some;
 
 nsFileStreamBase::~nsFileStreamBase() {
   // We don't want to try to rewrind the stream when shutting down.
+#ifdef MOZ_FIREBLOOD_GECKO
+  mBehaviorFlags = fb_net_fstr_clear_reopen_flag(
+      static_cast<uint32_t>(mBehaviorFlags),
+      static_cast<uint32_t>(nsIFileInputStream::REOPEN_ON_REWIND));
+#else
   mBehaviorFlags &= ~nsIFileInputStream::REOPEN_ON_REWIND;
+#endif
 
   Close();
 }
@@ -66,7 +72,11 @@ nsFileStreamBase::Seek(int32_t whence, int64_t offset) {
   NS_ENSURE_SUCCESS(rv, rv);
 
   int64_t cnt = PR_Seek64(mFD, offset, (PRSeekWhence)whence);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_fstr_seek_failed(cnt)) {
+#else
   if (cnt == int64_t(-1)) {
+#endif
     return NS_ErrorAccordingToNSPR();
   }
   return NS_OK;
@@ -74,7 +84,13 @@ nsFileStreamBase::Seek(int32_t whence, int64_t offset) {
 
 NS_IMETHODIMP
 nsFileStreamBase::Tell(int64_t* result) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_fstr_tell_deferred(mState == eDeferredOpen ? 1u : 0u,
+                                static_cast<uint32_t>(mOpenParams.ioFlags),
+                                static_cast<uint32_t>(PR_APPEND))) {
+#else
   if (mState == eDeferredOpen && !(mOpenParams.ioFlags & PR_APPEND)) {
+#endif
     *result = 0;
     return NS_OK;
   }
@@ -83,7 +99,11 @@ nsFileStreamBase::Tell(int64_t* result) {
   NS_ENSURE_SUCCESS(rv, rv);
 
   int64_t cnt = PR_Seek64(mFD, 0, PR_SEEK_CUR);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_fstr_seek_failed(cnt)) {
+#else
   if (cnt == int64_t(-1)) {
+#endif
     return NS_ErrorAccordingToNSPR();
   }
   *result = cnt;
@@ -168,6 +188,21 @@ nsFileStreamBase::GetFileDescriptor(PRFileDesc** _retval) {
 }
 
 nsresult nsFileStreamBase::Close() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t closeAction =
+      fb_net_fstr_can_close(mState == eClosed ? 1u : 0u, mFD ? 1u : 0u);
+  if (closeAction == 0) {
+    return NS_OK;
+  }
+  CleanUpOpen();
+  nsresult rv = NS_OK;
+  if (closeAction == 2) {
+    if (PR_Close(mFD) == PR_FAILURE) rv = NS_BASE_STREAM_OSERROR;
+    mFD = nullptr;
+    mState = eClosed;
+  }
+  return rv;
+#else
   if (mState == eClosed) {
     return NS_OK;
   }
@@ -181,6 +216,7 @@ nsresult nsFileStreamBase::Close() {
     mState = eClosed;
   }
   return rv;
+#endif
 }
 
 nsresult nsFileStreamBase::Available(uint64_t* aResult) {
@@ -190,7 +226,11 @@ nsresult nsFileStreamBase::Available(uint64_t* aResult) {
   // PR_Available with files over 4GB returns an error, so we have to
   // use the 64-bit version of PR_Available.
   int64_t avail = PR_Available64(mFD);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_fstr_seek_failed(avail)) {
+#else
   if (avail == -1) {
+#endif
     return NS_ErrorAccordingToNSPR();
   }
 
@@ -202,6 +242,17 @@ nsresult nsFileStreamBase::Available(uint64_t* aResult) {
 nsresult nsFileStreamBase::Read(char* aBuf, uint32_t aCount,
                                 uint32_t* aResult) {
   nsresult rv = DoPendingOpen();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t openOutcome = fb_net_fstr_read_open_outcome(
+      rv == NS_BASE_STREAM_CLOSED ? 1u : 0u, NS_FAILED(rv) ? 1u : 0u);
+  if (openOutcome == 0) {
+    *aResult = 0;
+    return NS_OK;
+  }
+  if (openOutcome == 1) {
+    return rv;
+  }
+#else
   if (rv == NS_BASE_STREAM_CLOSED) {
     *aResult = 0;
     return NS_OK;
@@ -210,9 +261,16 @@ nsresult nsFileStreamBase::Read(char* aBuf, uint32_t aCount,
   if (NS_FAILED(rv)) {
     return rv;
   }
+#endif
 
   MOZ_ASSERT(aCount <= INT32_MAX);
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t bytesRead = PR_Read(
+      mFD, aBuf,
+      static_cast<int32_t>(fb_net_fstr_clamp_io_count(aCount, INT32_MAX)));
+#else
   int32_t bytesRead = PR_Read(mFD, aBuf, std::min<uint32_t>(aCount, INT32_MAX));
+#endif
   if (bytesRead == -1) {
     return NS_ErrorAccordingToNSPR();
   }
@@ -282,7 +340,13 @@ nsresult nsFileStreamBase::Write(const char* buf, uint32_t count,
   NS_ENSURE_SUCCESS(rv, rv);
 
   MOZ_ASSERT(count <= INT32_MAX);
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t cnt = PR_Write(
+      mFD, buf,
+      static_cast<int32_t>(fb_net_fstr_clamp_io_count(count, INT32_MAX)));
+#else
   int32_t cnt = PR_Write(mFD, buf, std::min<uint32_t>(count, INT32_MAX));
+#endif
   if (cnt == -1) {
     return NS_ErrorAccordingToNSPR();
   }

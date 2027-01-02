@@ -58,7 +58,14 @@ NSSSocketControl::NSSSocketControl(
       mProviderTlsFlags(providerTlsFlags),
       mSocketCreationTimestamp(TimeStamp::Now()),
       mPlaintextBytesRead(0),
+#ifdef MOZ_FIREBLOOD_GECKO
+      mClaimed(
+          fb_sec_nssc_is_claimed(providerFlags,
+                                 nsISocketProvider::IS_SPECULATIVE_CONNECTION) !=
+          0),
+#else
       mClaimed(!(providerFlags & nsISocketProvider::IS_SPECULATIVE_CONNECTION)),
+#endif
       mClientAuthCertificateRequest(Nothing()),
       mBrowserId(0) {}
 
@@ -98,11 +105,20 @@ void NSSSocketControl::NoteTimeUntilReady() {
   mNotedTimeUntilReady = true;
 
   auto duration = TimeStamp::Now() - mSocketCreationTimestamp;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_nssc_is_first_try(mProviderFlags, nsISocketProvider::IS_RETRY)) {
+#else
   if (!(mProviderFlags & nsISocketProvider::IS_RETRY)) {
+#endif
     glean::ssl::time_until_ready_first_try.AccumulateRawDuration(duration);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_nssc_is_conservative(mProviderFlags,
+                                  nsISocketProvider::BE_CONSERVATIVE)) {
+#else
   if (mProviderFlags & nsISocketProvider::BE_CONSERVATIVE) {
+#endif
     glean::ssl::time_until_ready_conservative.AccumulateRawDuration(duration);
   }
 
@@ -163,11 +179,22 @@ void NSSSocketControl::SetHandshakeCompleted() {
     }
 
     using glean::tls_handshake::CompletedLabel;
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int32_t hsKind = fb_sec_nssc_handshake_type(
+        IsFullHandshake() ? 1u : 0u, mFalseStarted ? 1u : 0u,
+        mFalseStartCallbackCalled ? 1u : 0u);
+    CompletedLabel handshakeType =
+        hsKind == 0   ? CompletedLabel::eResumed
+        : hsKind == 1 ? CompletedLabel::eFalseStarted
+        : hsKind == 2 ? CompletedLabel::eFalseStartNotChosen
+                      : CompletedLabel::eFalseStartNotAllowed;
+#else
     CompletedLabel handshakeType =
         !IsFullHandshake()          ? CompletedLabel::eResumed
         : mFalseStarted             ? CompletedLabel::eFalseStarted
         : mFalseStartCallbackCalled ? CompletedLabel::eFalseStartNotChosen
                                     : CompletedLabel::eFalseStartNotAllowed;
+#endif
     glean::tls_handshake::completed.EnumGet(handshakeType).Add();
   }
 
@@ -217,7 +244,13 @@ NSSSocketControl::GetAlpnEarlySelection(nsACString& aAlpnSelected) {
 
   SSLPreliminaryChannelInfo info;
   SECStatus rv = SSL_GetPreliminaryChannelInfo(mFd, &info, sizeof(info));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_sec_nssc_early_data_avail(
+          rv == SECSuccess ? 1u : 0u,
+          (rv == SECSuccess && info.canSendEarlyData) ? 1u : 0u)) {
+#else
   if (rv != SECSuccess || !info.canSendEarlyData) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
 
@@ -264,6 +297,18 @@ void NSSSocketControl::SetDenyClientCert(bool aDenyClientCert) {
 NS_IMETHODIMP
 NSSSocketControl::DriveHandshake() {
   COMMON_SOCKET_CONTROL_ASSERT_ON_OWNING_THREAD();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t driveState =
+      fb_sec_nssc_drive_guard(mFd ? 1u : 0u, IsCanceled() ? 1u : 0u);
+  if (driveState == 0) {
+    return NS_ERROR_FAILURE;
+  }
+  if (driveState == 1) {
+    PRErrorCode errorCode = GetErrorCode();
+    MOZ_DIAGNOSTIC_ASSERT(errorCode, "handshake cancelled without error code");
+    return GetXPCOMFromNSSError(errorCode);
+  }
+#else
   if (!mFd) {
     return NS_ERROR_FAILURE;
   }
@@ -272,6 +317,7 @@ NSSSocketControl::DriveHandshake() {
     MOZ_DIAGNOSTIC_ASSERT(errorCode, "handshake cancelled without error code");
     return GetXPCOMFromNSSError(errorCode);
   }
+#endif
 
   SECStatus rv = SSL_ForceHandshake(mFd);
 
@@ -281,9 +327,15 @@ NSSSocketControl::DriveHandshake() {
     // There is a bug in NSS. Sometimes SSL_ForceHandshake will return
     // SECFailure without setting an error code. In these cases, cancel
     // the connection with SEC_ERROR_LIBRARY_FAILURE.
+#ifdef MOZ_FIREBLOOD_GECKO
+    errorCode = static_cast<PRErrorCode>(fb_sec_nssc_normalize_nss_err(
+        static_cast<int32_t>(errorCode),
+        static_cast<int32_t>(SEC_ERROR_LIBRARY_FAILURE)));
+#else
     if (!errorCode) {
       errorCode = SEC_ERROR_LIBRARY_FAILURE;
     }
+#endif
     if (errorCode == PR_WOULD_BLOCK_ERROR) {
       return NS_BASE_STREAM_WOULD_BLOCK;
     }

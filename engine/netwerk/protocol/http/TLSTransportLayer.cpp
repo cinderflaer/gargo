@@ -69,11 +69,50 @@ TLSTransportLayer::InputStreamWrapper::Read(char* buf, uint32_t count,
 
   *countRead = 0;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t failAction = fb_http_tlsl_failed_status_return(
+      NS_FAILED(mStatus) ? 1u : 0u, mStatus == NS_BASE_STREAM_CLOSED ? 1u : 0u);
+  if (failAction != 0) {
+    return (failAction == 1) ? NS_OK : mStatus;
+  }
+#else
   if (NS_FAILED(mStatus)) {
     return (mStatus == NS_BASE_STREAM_CLOSED) ? NS_OK : mStatus;
   }
+#endif
 
   int32_t bytesRead = PR_Read(mTransport->mFD, buf, count);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t readSign = fb_http_tlsl_rw_sign(bytesRead);
+  if (readSign > 0) {
+    *countRead = bytesRead;
+  } else if (readSign < 0) {
+    PRErrorCode code = PR_GetError();
+    if (fb_http_tlsl_is_would_block(static_cast<int32_t>(code),
+                                    static_cast<int32_t>(PR_WOULD_BLOCK_ERROR))) {
+      LOG((
+          "TLSTransportLayer::InputStreamWrapper::Read %p PR_Read would block ",
+          this));
+      return NS_BASE_STREAM_WOULD_BLOCK;
+    }
+    // Prefer the transport's status only when the transport really failed
+    // Otherwise the error came from NSS.
+    if (NS_SUCCEEDED(mStatus)) {
+      nsresult transportStatus = mTransport->mInputStatus;
+      mStatus = fb_http_tlsl_use_transport_status(
+                    NS_FAILED(transportStatus) ? 1u : 0u,
+                    transportStatus == NS_BASE_STREAM_WOULD_BLOCK ? 1u : 0u)
+                    ? transportStatus
+                    : ErrorAccordingToNSPR(code);
+      LOG(("TLSTransportLayer::InputStreamWrapper::Read %p error %" PRIx32
+           " (transport=%" PRIx32 ", nss code=%d)\n",
+           this, static_cast<uint32_t>(mStatus),
+           static_cast<uint32_t>(transportStatus), code));
+    }
+  }
+
+  if (fb_http_tlsl_read_eof(NS_SUCCEEDED(mStatus) ? 1u : 0u, bytesRead)) {
+#else
   if (bytesRead > 0) {
     *countRead = bytesRead;
   } else if (bytesRead < 0) {
@@ -100,6 +139,7 @@ TLSTransportLayer::InputStreamWrapper::Read(char* buf, uint32_t count,
   }
 
   if (NS_SUCCEEDED(mStatus) && !bytesRead) {
+#endif
     LOG(
         ("TLSTransportLayer::InputStreamWrapper::Read %p "
          "Second layer of TLS stripping results in STREAM_CLOSED\n",
@@ -151,7 +191,11 @@ TLSTransportLayer::InputStreamWrapper::AsyncWait(
   mTransport->mInputCallback = callback;
   // Don't bother to call PR_POLL when |callback| is NULL. We call |AsyncWait|
   // directly to null out the underlying callback.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_http_tlsl_has_async_callback(callback ? 1u : 0u)) {
+#else
   if (!callback) {
+#endif
     return mSocketIn->AsyncWait(nullptr, 0, 0, nullptr);
   }
 
@@ -225,14 +269,52 @@ TLSTransportLayer::OutputStreamWrapper::Write(const char* buf, uint32_t count,
 
   *countWritten = 0;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t failAction = fb_http_tlsl_failed_status_return(
+      NS_FAILED(mStatus) ? 1u : 0u, mStatus == NS_BASE_STREAM_CLOSED ? 1u : 0u);
+  if (failAction != 0) {
+    return (failAction == 1) ? NS_OK : mStatus;
+  }
+#else
   if (NS_FAILED(mStatus)) {
     return (mStatus == NS_BASE_STREAM_CLOSED) ? NS_OK : mStatus;
   }
+#endif
 
   int32_t written = PR_Write(mTransport->mFD, buf, count);
   LOG(("TLSTransportLayer::OutputStreamWrapper::Write %p PRWrite(%d) = %d",
        this, count, written));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t writeSign = fb_http_tlsl_rw_sign(written);
+  if (writeSign > 0) {
+    *countWritten = written;
+  } else if (writeSign < 0) {
+    PRErrorCode code = PR_GetError();
+    if (fb_http_tlsl_is_would_block(static_cast<int32_t>(code),
+                                    static_cast<int32_t>(PR_WOULD_BLOCK_ERROR))) {
+      LOG(
+          ("TLSTransportLayer::OutputStreamWrapper::Write %p PRWrite would "
+           "block ",
+           this));
+      return NS_BASE_STREAM_WOULD_BLOCK;
+    }
+
+    // Same reasoning as InputStreamWrapper::Read above.
+    if (NS_SUCCEEDED(mStatus)) {
+      nsresult transportStatus = mTransport->mOutputStatus;
+      mStatus = fb_http_tlsl_use_transport_status(
+                    NS_FAILED(transportStatus) ? 1u : 0u,
+                    transportStatus == NS_BASE_STREAM_WOULD_BLOCK ? 1u : 0u)
+                    ? transportStatus
+                    : ErrorAccordingToNSPR(code);
+      LOG(("TLSTransportLayer::OutputStreamWrapper::Write %p error %" PRIx32
+           " (transport=%" PRIx32 ", nss code=%d)\n",
+           this, static_cast<uint32_t>(mStatus),
+           static_cast<uint32_t>(transportStatus), code));
+    }
+  }
+#else
   if (written > 0) {
     *countWritten = written;
   } else if (written < 0) {
@@ -258,6 +340,7 @@ TLSTransportLayer::OutputStreamWrapper::Write(const char* buf, uint32_t count,
            static_cast<uint32_t>(transportStatus), code));
     }
   }
+#endif
 
   return mStatus;
 }
@@ -311,7 +394,11 @@ TLSTransportLayer::OutputStreamWrapper::AsyncWait(
   mTransport->mOutputCallback = callback;
   // Don't bother to call PR_POLL when |callback| is NULL. We call |AsyncWait|
   // directly to null out the underlying callback.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_http_tlsl_has_async_callback(callback ? 1u : 0u)) {
+#else
   if (!callback) {
+#endif
     return mSocketOut->AsyncWait(nullptr, 0, 0, nullptr);
   }
 

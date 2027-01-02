@@ -28,6 +28,26 @@ Http2WebTransportSessionImpl::CapsuleQueue::CapsuleQueue() = default;
 mozilla::Queue<UniquePtr<CapsuleEncoder>>&
 Http2WebTransportSessionImpl::CapsuleQueue::operator[](
     CapsuleTransmissionPriority aPriority) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t bucket = fb_http_h2w2_priority_bucket(
+      static_cast<int32_t>(aPriority),
+      static_cast<int32_t>(CapsuleTransmissionPriority::Critical),
+      static_cast<int32_t>(CapsuleTransmissionPriority::Important),
+      static_cast<int32_t>(CapsuleTransmissionPriority::High),
+      static_cast<int32_t>(CapsuleTransmissionPriority::Normal));
+  if (bucket == 0) {
+    return mCritical;
+  }
+  if (bucket == 1) {
+    return mImportant;
+  }
+  if (bucket == 2) {
+    return mHigh;
+  }
+  if (bucket == 3) {
+    return mNormal;
+  }
+#else
   if (aPriority == CapsuleTransmissionPriority::Critical) {
     return mCritical;
   }
@@ -40,6 +60,7 @@ Http2WebTransportSessionImpl::CapsuleQueue::operator[](
   if (aPriority == CapsuleTransmissionPriority::Normal) {
     return mNormal;
   }
+#endif
 
   return mLow;
 }
@@ -86,7 +107,12 @@ void Http2WebTransportSessionImpl::GetMaxDatagramSize() {
   // which would make every future writeDatagrams()/sendDatagrams() call
   // silently no-op forever (spec: "If OutgoingMaxDatagramSize is less than
   // data's length, return a promise resolved with undefined").
-  if (RefPtr<WebTransportSessionEventListener> listener = GetListener()) {
+  RefPtr<WebTransportSessionEventListener> listener = GetListener();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2w2_has_listener(listener ? 1u : 0u)) {
+#else
+  if (listener) {
+#endif
     listener->OnMaxDatagramSize(1024);
   }
 }
@@ -104,7 +130,12 @@ void Http2WebTransportSessionImpl::GetStats() {
   // HTTP/2 WebTransport has no equivalent to QUIC's per-connection
   // congestion-control stats. Resolve with an all-zero WebTransportStatsData
   // so getStats()'s Promise settles instead of staying pending forever.
-  if (RefPtr<WebTransportSessionEventListener> listener = GetListener()) {
+  RefPtr<WebTransportSessionEventListener> listener = GetListener();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2w2_has_listener(listener ? 1u : 0u)) {
+#else
+  if (listener) {
+#endif
     mozilla::dom::WebTransportStatsData stats;
     nsCOMPtr<nsIWebTransportSessionStats> statsWrapper =
         new WebTransportSessionStatsWrapper(stats);
@@ -143,7 +174,13 @@ void Http2WebTransportSessionImpl::SendDatagram(nsTArray<uint8_t>&& aData,
   // Nor is aTimestamp: the datagram is sent here, so it cannot expire.
 
   mQueuedDatagrams++;
+#ifdef MOZ_FIREBLOOD_GECKO
+  mQueuedDatagramBytes = static_cast<size_t>(fb_http_h2w2_dgram_queue_inc(
+      static_cast<uint64_t>(mQueuedDatagramBytes),
+      static_cast<uint64_t>(aData.Length())));
+#else
   mQueuedDatagramBytes += aData.Length();
+#endif
 
   Capsule capsule = Capsule::WebTransportDatagram(std::move(aData));
 
@@ -155,7 +192,13 @@ void Http2WebTransportSessionImpl::SendDatagram(nsTArray<uint8_t>&& aData,
 void Http2WebTransportSessionImpl::OnDatagramSent(size_t aSize) {
   MOZ_ASSERT(mQueuedDatagrams > 0 && mQueuedDatagramBytes >= aSize);
   mQueuedDatagrams--;
+#ifdef MOZ_FIREBLOOD_GECKO
+  mQueuedDatagramBytes = static_cast<size_t>(fb_http_h2w2_dgram_queue_dec(
+      static_cast<uint64_t>(mQueuedDatagramBytes),
+      static_cast<uint64_t>(aSize)));
+#else
   mQueuedDatagramBytes -= aSize;
+#endif
   mSentDatagrams++;
 }
 
@@ -218,7 +261,11 @@ void Http2WebTransportSessionImpl::CreateOutgoingStreamInternal(
       aStreamId.IsBiDi() ? mSettings.mInitialLocalMaxStreamDataBidi
                          : mSettings.mInitialLocalMaxStreamDataUnidi,
       std::move(aCallback));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_http_h2w2_can_create_stream(NS_SUCCEEDED(stream->Init()) ? 1u : 0u)) {
+#else
   if (NS_FAILED(stream->Init())) {
+#endif
     return;
   }
   mOutgoingStreams.InsertOrUpdate(aStreamId, std::move(stream));
@@ -244,7 +291,11 @@ void Http2WebTransportSessionImpl::CreateOutgoingBidirectionalStream(
     std::function<void(Result<RefPtr<WebTransportStreamBase>, nsresult>&&)>&&
         aCallback) {
   auto id = mLocalStreamsFlowControl.TakeStreamId(WebTransportStreamType::BiDi);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2w2_should_queue_callback(id ? 1u : 0u)) {
+#else
   if (!id) {
+#endif
     mBidiPendingStreamCallbacks.Push(
         std::make_unique<PendingStreamCallback>(std::move(aCallback)));
     return;
@@ -258,7 +309,11 @@ void Http2WebTransportSessionImpl::CreateOutgoingUnidirectionalStream(
         aCallback) {
   auto id =
       mLocalStreamsFlowControl.TakeStreamId(WebTransportStreamType::UniDi);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2w2_should_queue_callback(id ? 1u : 0u)) {
+#else
   if (!id) {
+#endif
     mUnidiPendingStreamCallbacks.Push(
         std::make_unique<PendingStreamCallback>(std::move(aCallback)));
     return;

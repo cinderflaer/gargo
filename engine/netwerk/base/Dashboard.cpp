@@ -146,7 +146,11 @@ class ConnectionData : public nsITransportEventSink,
                        public nsITimerCallback,
                        public nsINamed {
   virtual ~ConnectionData() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_dash_should_cancel_timer(mTimer ? 1u : 0u)) {
+#else
     if (mTimer) {
+#endif
       mTimer->Cancel();
     }
   }
@@ -187,7 +191,13 @@ NS_IMPL_ISUPPORTS(ConnectionData, nsITransportEventSink, nsITimerCallback,
 NS_IMETHODIMP
 ConnectionData::OnTransportStatus(nsITransport* aTransport, nsresult aStatus,
                                   int64_t aProgress, int64_t aProgressMax) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_dash_is_connected_status(
+          static_cast<uint32_t>(aStatus),
+          static_cast<uint32_t>(NS_NET_STATUS_CONNECTED_TO))) {
+#else
   if (aStatus == NS_NET_STATUS_CONNECTED_TO) {
+#endif
     StopTimer();
   }
 
@@ -204,7 +214,11 @@ NS_IMETHODIMP
 ConnectionData::Notify(nsITimer* aTimer) {
   MOZ_ASSERT(aTimer == mTimer);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_dash_should_close_socket(mSocket ? 1u : 0u)) {
+#else
   if (mSocket) {
+#endif
     mSocket->Close(NS_ERROR_ABORT);
     mSocket = nullptr;
     mStreamIn = nullptr;
@@ -226,11 +240,20 @@ void ConnectionData::StartTimer(uint32_t aTimeout) {
     mTimer = NS_NewTimer();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mTimer->InitWithCallback(this, fb_net_dash_timeout_ms(aTimeout),
+                           nsITimer::TYPE_ONE_SHOT);
+#else
   mTimer->InitWithCallback(this, aTimeout * 1000, nsITimer::TYPE_ONE_SHOT);
+#endif
 }
 
 void ConnectionData::StopTimer() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_dash_should_cancel_timer(mTimer ? 1u : 0u)) {
+#else
   if (mTimer) {
+#endif
     mTimer->Cancel();
     mTimer = nullptr;
   }
@@ -257,7 +280,11 @@ NS_IMPL_ISUPPORTS0(LookupArgument)
 
 class LookupHelper final : public nsIDNSListener {
   virtual ~LookupHelper() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_dash_should_cancel_lookup(mCancel ? 1u : 0u)) {
+#else
     if (mCancel) {
+#endif
       mCancel->Cancel(NS_ERROR_ABORT);
     }
   }
@@ -288,7 +315,11 @@ LookupHelper::OnLookupComplete(nsICancelable* aRequest, nsIDNSRecord* aRecord,
   mStatus = aStatus;
 
   nsCOMPtr<nsIDNSHTTPSSVCRecord> httpsRecord = do_QueryInterface(aRecord);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_dash_is_https_rr(httpsRecord ? 1u : 0u)) {
+#else
   if (httpsRecord) {
+#endif
     RefPtr<LookupArgument> arg = new LookupArgument(aRecord, this);
     mEventTarget->Dispatch(
         NewRunnableMethod<RefPtr<LookupArgument>>(

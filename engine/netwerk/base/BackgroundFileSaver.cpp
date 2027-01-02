@@ -112,9 +112,14 @@ nsresult BackgroundFileSaver::Init() {
   NS_ENSURE_SUCCESS(rv, rv);
 
   sThreadCount++;
+#ifdef MOZ_FIREBLOOD_GECKO
+  sTelemetryMaxThreadCount =
+      fb_net_bfs_max_thread_count(sThreadCount, sTelemetryMaxThreadCount);
+#else
   if (sThreadCount > sTelemetryMaxThreadCount) {
     sTelemetryMaxThreadCount = sThreadCount;
   }
+#endif
 
   return NS_OK;
 }
@@ -151,7 +156,11 @@ BackgroundFileSaver::SetTarget(nsIFile* aTarget, bool aKeepPartial) {
   NS_ENSURE_ARG(aTarget);
   {
     MutexAutoLock lock(mLock);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_bfs_should_use_initial_target(mInitialTarget ? 1u : 0u)) {
+#else
     if (!mInitialTarget) {
+#endif
       aTarget->Clone(getter_AddRefs(mInitialTarget));
       mInitialTargetKeepPartial = aKeepPartial;
     } else {
@@ -180,7 +189,11 @@ BackgroundFileSaver::Finish(nsresult aStatus) {
   {
     MutexAutoLock lock(mLock);
     mFinishRequested = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_bfs_should_update_status(NS_SUCCEEDED(mStatus) ? 1u : 0u)) {
+#else
     if (NS_SUCCEEDED(mStatus)) {
+#endif
       mStatus = aStatus;
     }
   }
@@ -212,7 +225,11 @@ BackgroundFileSaver::GetSha256Hash(nsACString& aHash) {
   MOZ_ASSERT(NS_IsMainThread(), "Can't inspect sha256 off the main thread");
   // We acquire a lock because mSha256 is written on the worker thread.
   MutexAutoLock lock(mLock);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_bfs_sha256_available(mSha256.IsEmpty() ? 1u : 0u)) {
+#else
   if (mSha256.IsEmpty()) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   aHash = mSha256;
@@ -238,7 +255,12 @@ BackgroundFileSaver::GetSignatureInfo(
   MOZ_ASSERT(NS_IsMainThread(), "Can't inspect signature off the main thread");
   // We acquire a lock because mSignatureInfo is written on the worker thread.
   MutexAutoLock lock(mLock);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_bfs_can_get_signature(mComplete ? 1u : 0u,
+                                    mSignatureInfoEnabled ? 1u : 0u)) {
+#else
   if (!mComplete || !mSignatureInfoEnabled) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   for (const auto& signatureChain : mSignatureInfo) {
@@ -264,6 +286,26 @@ nsresult BackgroundFileSaver::GetWorkerThreadAttention(
   // should not invoke other methods on the control thread after calling Finish.
   // And in any case, Finish already closes one end of the pipe, causing the
   // copy to finish properly on its own.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t attnAction = fb_net_bfs_attention_action(
+      mWorkerThreadAttentionRequested ? 1u : 0u, mAsyncCopyContext ? 1u : 0u,
+      mBackgroundET ? 1u : 0u, aShouldInterruptCopy ? 1u : 0u);
+  if (attnAction == 0) {
+    return NS_OK;
+  }
+  if (attnAction == 1) {
+    return NS_ERROR_UNEXPECTED;
+  }
+  if (attnAction == 2) {
+    rv = mBackgroundET->Dispatch(
+        NewRunnableMethod("net::BackgroundFileSaver::ProcessAttention", this,
+                          &BackgroundFileSaver::ProcessAttention),
+        NS_DISPATCH_EVENT_MAY_BLOCK);
+    NS_ENSURE_SUCCESS(rv, rv);
+  } else if (attnAction == 3) {
+    NS_CancelAsyncCopy(mAsyncCopyContext, NS_ERROR_ABORT);
+  }
+#else
   if (mWorkerThreadAttentionRequested) {
     return NS_OK;
   }
@@ -288,6 +330,7 @@ nsresult BackgroundFileSaver::GetWorkerThreadAttention(
     // ProcessAttention function, invoked by the AsyncCopyCallback function.
     NS_CancelAsyncCopy(mAsyncCopyContext, NS_ERROR_ABORT);
   }
+#endif
 
   // Indicate that attention has been requested successfully, there is no need
   // to post another event until the worker thread processes the current one.
