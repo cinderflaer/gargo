@@ -18,6 +18,9 @@
 #include "nsISupportsImpl.h"
 #include "nsLiteralString.h"
 #include "nsQueryObject.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -115,6 +118,28 @@ nsresult HTMLEditorEventListener::ListenToMouseMoveEventForResizersOrGrabber(
     return aListen ? NS_ERROR_FAILURE : NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t action = fb_widget_editor_htel_listen_action(
+      aListen ? 1 : 0, aForGrabber ? 1 : 0,
+      mListeningToMouseMoveEventForResizers ? 1 : 0,
+      mListeningToMouseMoveEventForGrabber ? 1 : 0);
+  if (action == 2) {
+    mListeningToMouseMoveEventForGrabber = true;
+    return NS_OK;
+  }
+  if (action == 3) {
+    mListeningToMouseMoveEventForResizers = true;
+    return NS_OK;
+  }
+  if (action == 4) {
+    mListeningToMouseMoveEventForGrabber = false;
+    return NS_OK;
+  }
+  if (action == 5) {
+    mListeningToMouseMoveEventForResizers = false;
+    return NS_OK;
+  }
+#else
   if (aListen) {
     if (aForGrabber && mListeningToMouseMoveEventForResizers) {
       // We've already added mousemove event listener for resizers.
@@ -138,6 +163,7 @@ nsresult HTMLEditorEventListener::ListenToMouseMoveEventForResizersOrGrabber(
       return NS_OK;
     }
   }
+#endif
 
   EventTarget* eventTarget = mEditorBase->AsHTMLEditor()->GetDOMEventTarget();
   if (NS_WARN_IF(!eventTarget)) {
@@ -279,6 +305,30 @@ nsresult HTMLEditorEventListener::HandlePrimaryMouseButtonDown(
   RefPtr<Element> toSelect;
   bool isElement = eventTargetContent->IsElement();
   int32_t clickCount = aMouseEvent.Detail();
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_widget_editor_htel_click_action(clickCount, isElement ? 1 : 0)) {
+    case 1: {
+      OwningNonNull<Element> element(*eventTargetContent->AsElement());
+      DebugOnly<nsresult> rvIgnored =
+          aHTMLEditor.StartToDragResizerOrHandleDragGestureOnGrabber(
+              aMouseEvent, element);
+      NS_WARNING_ASSERTION(
+          NS_SUCCEEDED(rvIgnored),
+          "HTMLEditor::StartToDragResizerOrHandleDragGestureOnGrabber() "
+          "failed, but ignored");
+      break;
+    }
+    case 2:
+      toSelect = eventTargetContent->AsElement();
+      break;
+    case 3:
+      toSelect = aHTMLEditor.GetInclusiveAncestorByTagName(*nsGkAtoms::href,
+                                                           *eventTargetContent);
+      break;
+    default:
+      break;
+  }
+#else
   switch (clickCount) {
     case 1:
       if (isElement) {
@@ -306,6 +356,7 @@ nsresult HTMLEditorEventListener::HandlePrimaryMouseButtonDown(
       }
       break;
   }
+#endif
   if (toSelect) {
     DebugOnly<nsresult> rvIgnored = aHTMLEditor.SelectElement(toSelect);
     NS_WARNING_ASSERTION(NS_SUCCEEDED(rvIgnored),

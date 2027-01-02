@@ -20,6 +20,9 @@
 #include "nsGtkUtils.h"
 #include "nsIWidget.h"
 #include "nsPIDOMWindow.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using mozilla::dom::HTMLInputElement;
 
@@ -28,11 +31,19 @@ NS_IMPL_ISUPPORTS(nsColorPicker, nsIColorPicker)
 #if defined(ACTIVATE_GTK3_COLOR_PICKER)
 int nsColorPicker::convertGdkRgbaComponent(gdouble color_component) {
   // GdkRGBA value is in range [0.0..1.0]. We need something in range [0..255]
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_color_rgba_to_u8(color_component);
+#else
   return color_component * 255 + 0.5;
+#endif
 }
 
 gdouble nsColorPicker::convertToGdkRgbaComponent(int color_component) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_color_u8_to_rgba(color_component);
+#else
   return color_component / 255.0;
+#endif
 }
 
 GdkRGBA nsColorPicker::convertToRgbaColor(nscolor color) {
@@ -46,11 +57,19 @@ GdkRGBA nsColorPicker::convertToRgbaColor(nscolor color) {
 #else
 int nsColorPicker::convertGdkColorComponent(guint16 color_component) {
   // GdkColor value is in range [0..65535]. We need something in range [0..255]
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_color_u16_to_u8(color_component);
+#else
   return (color_component * 255 + 127) / 65535;
+#endif
 }
 
 guint16 nsColorPicker::convertToGdkColorComponent(int color_component) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_color_u8_to_u16(color_component);
+#else
   return color_component * 65535 / 255;
+#endif
 }
 
 GdkColor nsColorPicker::convertToGdkColor(nscolor color) {

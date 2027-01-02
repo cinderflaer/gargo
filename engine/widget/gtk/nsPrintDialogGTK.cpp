@@ -33,6 +33,9 @@
 #include "nsServiceManagerUtils.h"
 #include "nsString.h"
 #include "xpcpublic.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -218,8 +221,12 @@ nsPrintDialogWidgetGTK::nsPrintDialogWidgetGTK(nsPIDOMWindowOuter* aParent,
   // GTK+2.18 and above allow us to add a "Selection" option to the main
   // settings screen, rather than adding an option on a custom tab like we must
   // do on older versions.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_print_gtk_use_native_sel(gtk_major_version, gtk_minor_version)) {
+#else
   if (gtk_major_version > 2 ||
       (gtk_major_version == 2 && gtk_minor_version >= 18)) {
+#endif
     useNativeSelection = true;
     g_object_set(dialog, "support-selection", TRUE, "has-selection",
                  aHaveSelection, "embed-page-setup", TRUE, nullptr);

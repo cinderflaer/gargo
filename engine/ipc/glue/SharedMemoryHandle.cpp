@@ -13,6 +13,9 @@
 #include "mozilla/Atomics.h"
 #include "nsDebug.h"
 #include "nsIMemoryReporter.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::ipc::shared_memory {
 
@@ -95,7 +98,11 @@ bool HandleBase::FromMessageReader(IPC::MessageReader* aReader) {
     aReader->FatalError("Failed to read shared memory handle size");
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_ipc_shmem_read_check(handle ? 1 : 0, size)) {
+#else
   if (handle && !size) {
+#endif
     aReader->FatalError(
         "Unexpected PlatformHandle for zero-sized shared memory handle");
     return false;

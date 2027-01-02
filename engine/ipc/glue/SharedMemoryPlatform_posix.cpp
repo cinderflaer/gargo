@@ -37,6 +37,9 @@
 #include "mozilla/UniquePtrExtensions.h"
 #include "prenv.h"
 #include "nsXULAppAPI.h"  // for XRE_IsParentProcess
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::ipc::shared_memory {
 
@@ -314,7 +317,11 @@ static Maybe<PlatformHandle> CreateImpl(size_t aSize,
     // fallback ftruncate and accept the allocation failures like we do
     // without posix_fallocate.
     // See https://bugzilla.mozilla.org/show_bug.cgi?id=1618914
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_ipc_posix_fallocate_fatal(rv, EOPNOTSUPP, EINVAL, ENODEV)) {
+#else
     if (rv != 0 && rv != EOPNOTSUPP && rv != EINVAL && rv != ENODEV) {
+#endif
       MOZ_LOG_FMT(gSharedMemoryLog, LogLevel::Warning,
                   "fallocate failed to set shm size: {}", strerror(rv));
       return Nothing();
@@ -468,9 +475,15 @@ Maybe<void*> Platform::Map(const HandleBase& aHandle, uint64_t aOffset,
 void Platform::Unmap(void* aMemory, size_t aSize) { munmap(aMemory, aSize); }
 
 bool Platform::Protect(char* aAddr, size_t aSize, Access aAccess) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int flags = fb_widget_ipc_posix_prot_flags(
+      static_cast<uint32_t>(aAccess), static_cast<uint32_t>(AccessRead),
+      static_cast<uint32_t>(AccessWrite), PROT_NONE, PROT_READ, PROT_WRITE);
+#else
   int flags = PROT_NONE;
   if (aAccess & AccessRead) flags |= PROT_READ;
   if (aAccess & AccessWrite) flags |= PROT_WRITE;
+#endif
 
   return 0 == mprotect(aAddr, aSize, flags);
 }

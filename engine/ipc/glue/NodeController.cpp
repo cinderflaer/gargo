@@ -21,6 +21,9 @@
 #include "nsTArray.h"
 #include "nsXULAppAPI.h"
 #include "nsPrintfCString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #define PORTS_ALWAYS_OK(expr) MOZ_ALWAYS_TRUE(mojo::core::ports::OK == (expr))
 
@@ -177,10 +180,16 @@ auto NodeController::SerializeEventMessage(UniquePtr<Event> aEvent,
 
   message->set_relay(aRelayTarget != nullptr);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  size_t length = static_cast<size_t>(fb_widget_ipc_node_footer_len(
+      static_cast<uint64_t>(aEvent->GetSerializedSize()), aRelayTarget ? 1 : 0,
+      static_cast<uint64_t>(sizeof(NodeName))));
+#else
   size_t length = aEvent->GetSerializedSize();
   if (aRelayTarget) {
     length += sizeof(NodeName);
   }
+#endif
 
   // Use an intermediate buffer to serialize to avoid potential issues with the
   // segmented `IPC::Message` bufferlist. This should be fairly cheap, as the

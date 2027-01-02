@@ -15927,6 +15927,83 @@ uint8_t fb_widget_a11y_walker_next_action(
     uint8_t scoped,
     uint8_t has_anchor);
 
+/* Wave 26: ColorPicker, PrintDialogGTK, HTMLEditorEventListener, BaseAccessibles,
+   SharedMemory, NodeChannel/Controller & ClipboardProxy */
+int32_t fb_widget_color_rgba_to_u8(
+    double c);
+
+double fb_widget_color_u8_to_rgba(
+    int32_t c);
+
+int32_t fb_widget_color_u16_to_u8(
+    uint16_t c);
+
+uint16_t fb_widget_color_u8_to_u16(
+    int32_t c);
+
+uint8_t fb_widget_print_gtk_use_native_sel(
+    uint32_t major,
+    uint32_t minor);
+
+uint8_t fb_widget_editor_htel_listen_action(
+    uint8_t listen,
+    uint8_t for_grabber,
+    uint8_t listening_resizers,
+    uint8_t listening_grabber);
+
+uint8_t fb_widget_editor_htel_click_action(
+    int32_t click_count,
+    uint8_t is_element);
+
+uint64_t fb_widget_a11y_linkable_state(
+    uint8_t is_link,
+    uint64_t link_state,
+    uint64_t linked_bit,
+    uint64_t traversed_bit);
+
+uint8_t fb_widget_a11y_action_walk_kind(
+    uint8_t has_primary,
+    uint8_t has_local,
+    uint8_t want_link,
+    uint8_t want_onclick,
+    uint8_t is_linked);
+
+int32_t fb_widget_ipc_posix_prot_flags(
+    uint32_t access,
+    uint32_t read_bit,
+    uint32_t write_bit,
+    int32_t prot_none,
+    int32_t prot_read,
+    int32_t prot_write);
+
+uint8_t fb_widget_ipc_posix_fallocate_fatal(
+    int32_t rv,
+    int32_t eopnotsupp,
+    int32_t einval,
+    int32_t enodev);
+
+uint8_t fb_widget_ipc_shmem_read_check(
+    uint8_t has_handle,
+    uint64_t size);
+
+uint8_t fb_widget_ipc_node_msg_is_internal(
+    uint32_t msg_type,
+    uint32_t dead_proxy,
+    uint32_t introduce,
+    uint32_t req_intro,
+    uint32_t accept_invite);
+
+uint64_t fb_widget_ipc_node_footer_len(
+    uint64_t event_len,
+    uint8_t has_relay,
+    uint64_t node_name_size);
+
+uint8_t fb_widget_clip_should_analyze(
+    uint8_t might_be_active,
+    uint8_t is_global,
+    uint8_t has_window_ctx,
+    uint8_t pref_enabled);
+
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(
     const uint8_t *host_ptr,

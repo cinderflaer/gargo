@@ -26,6 +26,9 @@
 #include "nsISupportsPrimitives.h"
 #include "nsITransferable.h"
 #include "nsXULAppAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using mozilla::ipc::ResponseRejectReason;
 using namespace mozilla;
@@ -52,10 +55,21 @@ nsClipboardProxy::SetData(nsITransferable* aTransferable,
   // avoid deleting the selection for a blocked cut. These conditions mirror
   // nsBaseClipboard::NeedsCopyContentAnalysis so that copies the parent
   // wouldn't analyze anyway don't pay for a sync round trip.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_clip_should_analyze(
+          MOZ_UNLIKELY(nsIContentAnalysis::MightBeActive()) ? 1 : 0,
+          aWhichClipboard == nsIClipboard::kGlobalClipboard ? 1 : 0,
+          aWindowContext ? 1 : 0,
+          mozilla::StaticPrefs::
+                  browser_contentanalysis_interception_point_clipboard_copy_enabled()
+              ? 1
+              : 0)) {
+#else
   if (MOZ_UNLIKELY(nsIContentAnalysis::MightBeActive()) &&
       aWhichClipboard == nsIClipboard::kGlobalClipboard && aWindowContext &&
       mozilla::StaticPrefs::
           browser_contentanalysis_interception_point_clipboard_copy_enabled()) {
+#endif
     if (aWindowContext->IsDiscarded()) {
       return NS_ERROR_NOT_AVAILABLE;
     }

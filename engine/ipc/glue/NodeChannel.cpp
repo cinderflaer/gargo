@@ -11,6 +11,9 @@
 #include "mozilla/ipc/ProtocolUtils.h"
 #include "nsThreadUtils.h"
 #include "nsXULAppAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifdef FUZZING_SNAPSHOT
 #  include "mozilla/fuzzing/IPCFuzzController.h"
@@ -114,10 +117,16 @@ void NodeChannel::SendEventMessage(UniquePtr<IPC::Message> aMessage) {
   // Make sure we're not sending a message with one of our special internal
   // types ,as those should only be sent using the corresponding methods on
   // NodeChannel.
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_DIAGNOSTIC_ASSERT(!fb_widget_ipc_node_msg_is_internal(
+      aMessage->type(), DEAD_PROXY_MESSAGE_TYPE, INTRODUCE_MESSAGE_TYPE,
+      REQUEST_INTRODUCTION_MESSAGE_TYPE, ACCEPT_INVITE_MESSAGE_TYPE));
+#else
   MOZ_DIAGNOSTIC_ASSERT(aMessage->type() != DEAD_PROXY_MESSAGE_TYPE &&
                         aMessage->type() != INTRODUCE_MESSAGE_TYPE &&
                         aMessage->type() != REQUEST_INTRODUCTION_MESSAGE_TYPE &&
                         aMessage->type() != ACCEPT_INVITE_MESSAGE_TYPE);
+#endif
   SendMessage(std::move(aMessage));
 }
 
