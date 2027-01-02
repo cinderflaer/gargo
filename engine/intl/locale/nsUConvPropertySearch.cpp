@@ -6,6 +6,9 @@
 #include "nsCRT.h"
 #include "nsString.h"
 #include "mozilla/BinarySearch.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace {
 
@@ -27,6 +30,20 @@ nsresult nsUConvPropertySearch::SearchPropertyValue(
 
   const nsCString& flat = PromiseFlatCString(aKey);
   size_t index;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ups_count_nonneg(aNumberOfProperties) != 0u &&
+      fb_xpcom_ups_search_found(
+          BinarySearchIf(aProperties, static_cast<size_t>(fb_xpcom_ups_zero_start()),
+                         aNumberOfProperties, PropertyComparator(flat),
+                         &index)
+              ? 1u
+              : 0u) != 0u) {
+    nsDependentCString val(aProperties[index].mValue,
+                           aProperties[index].mValueLength);
+    aValue.Assign(val);
+    return static_cast<nsresult>(fb_xpcom_ups_search_ok());
+  }
+#else
   if (BinarySearchIf(aProperties, 0, aNumberOfProperties,
                      PropertyComparator(flat), &index)) {
     nsDependentCString val(aProperties[index].mValue,
@@ -34,6 +51,7 @@ nsresult nsUConvPropertySearch::SearchPropertyValue(
     aValue.Assign(val);
     return NS_OK;
   }
+#endif
 
   aValue.Truncate();
   return NS_ERROR_FAILURE;

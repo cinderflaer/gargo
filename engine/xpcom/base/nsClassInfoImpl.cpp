@@ -4,12 +4,22 @@
 
 #include "nsIClassInfoImpl.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 NS_IMETHODIMP_(MozExternalRefCountType)
+#ifdef MOZ_FIREBLOOD_GECKO
+GenericClassInfo::AddRef() { return fb_xpcom_gci_addref_val(); }
+
+NS_IMETHODIMP_(MozExternalRefCountType)
+GenericClassInfo::Release() { return fb_xpcom_gci_release_val(); }
+#else
 GenericClassInfo::AddRef() { return 2; }
 
 NS_IMETHODIMP_(MozExternalRefCountType)
 GenericClassInfo::Release() { return 1; }
+#endif
 
 NS_IMPL_QUERY_INTERFACE(GenericClassInfo, nsIClassInfo)
 
@@ -20,7 +30,11 @@ GenericClassInfo::GetInterfaces(nsTArray<nsIID>& aArray) {
 
 NS_IMETHODIMP
 GenericClassInfo::GetScriptableHelper(nsIXPCScriptable** aHelper) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_gci_has_helper(mData->getscriptablehelper ? 1u : 0u) != 0u) {
+#else
   if (mData->getscriptablehelper) {
+#endif
     return mData->getscriptablehelper(aHelper);
   }
   return NS_ERROR_NOT_IMPLEMENTED;
@@ -48,8 +62,13 @@ GenericClassInfo::GetClassID(nsCID** aClassID) {
 
 NS_IMETHODIMP
 GenericClassInfo::GetFlags(uint32_t* aFlags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aFlags = fb_xpcom_gci_flags_val(mData->flags);
+  return static_cast<nsresult>(fb_xpcom_gci_ok_status());
+#else
   *aFlags = mData->flags;
   return NS_OK;
+#endif
 }
 
 NS_IMETHODIMP

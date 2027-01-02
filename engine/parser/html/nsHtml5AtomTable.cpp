@@ -8,6 +8,9 @@
 #include "mozilla/MathAlgorithms.h"
 #include "nsHashKeys.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 nsHtml5AtomTable::nsHtml5AtomTable() {
   static_assert((kRecentlyUsedSize & (kRecentlyUsedSize - 1)) == 0,
@@ -27,12 +30,25 @@ nsAtom* nsHtml5AtomTable::GetAtom(const nsAString& aKey) {
   constexpr uint32_t kTableShift =
       mozilla::kHashNumberBits - mozilla::CeilingLog2(kRecentlyUsedSize);
   const uint32_t hash = mozilla::HashString(aKey);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t index =
+      fb_xpcom_at5_table_index(mozilla::ScrambleHashCode(hash), kTableShift);
+  nsAtom* atom = mRecentlyUsedParserAtoms[index];
+  if (fb_xpcom_at5_has_cached(atom ? 1u : 0u) != 0u &&
+      fb_xpcom_at5_is_pow2(kRecentlyUsedSize) != 0u) {
+    const uint8_t hashEq = fb_xpcom_at5_hash_match(atom->hash(), hash);
+    if (fb_xpcom_at5_key_match(hashEq, (hashEq != 0u && atom->Equals(aKey)) ? 1u : 0u) != 0u) {
+      return atom;
+    }
+  }
+#else
   const uint32_t index = mozilla::ScrambleHashCode(hash) >> kTableShift;
   if (nsAtom* atom = mRecentlyUsedParserAtoms[index]) {
     if (atom->hash() == hash && atom->Equals(aKey)) {
       return atom;
     }
   }
+#endif
 
   RefPtr<nsAtom> atom = NS_Atomize(aKey, hash);
   nsAtom* ret = atom.get();
