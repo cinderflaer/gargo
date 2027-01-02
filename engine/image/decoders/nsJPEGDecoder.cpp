@@ -19,6 +19,9 @@
 #include "mozilla/gfx/Types.h"
 #include "nsCRT.h"
 #include "nspr.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using mozilla::gfx::SurfaceFormat;
 
@@ -142,8 +145,13 @@ nsresult nsJPEGDecoder::InitInternal() {
   mSourceMgr.resync_to_restart = jpeg_resync_to_restart;
   mSourceMgr.term_source = term_source;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mInfo.mem->max_memory_to_use = static_cast<long>(
+      fb_gfx_jpgd_max_mem(SurfaceCache::MaximumCapacity(), LONG_MAX));
+#else
   mInfo.mem->max_memory_to_use = static_cast<long>(
       std::min<size_t>(SurfaceCache::MaximumCapacity(), LONG_MAX));
+#endif
 
   mProgressMgr.progress_monitor = &progress_monitor;
   mInfo.progress = &mProgressMgr;
@@ -158,8 +166,15 @@ nsresult nsJPEGDecoder::InitInternal() {
 
 nsresult nsJPEGDecoder::FinishInternal() {
   // If we're not in any sort of error case, force our state to JPEG_DONE.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_jpgd_force_done(
+          mState != JPEG_DONE ? 1 : 0,
+          mState != JPEG_SINK_NON_JPEG_TRAILER ? 1 : 0,
+          mState != JPEG_ERROR ? 1 : 0, IsMetadataDecode() ? 0 : 1) != 0) {
+#else
   if ((mState != JPEG_DONE && mState != JPEG_SINK_NON_JPEG_TRAILER) &&
       (mState != JPEG_ERROR) && !IsMetadataDecode()) {
+#endif
     mState = JPEG_DONE;
   }
 
@@ -205,7 +220,12 @@ LexerTransition<nsJPEGDecoder::State> nsJPEGDecoder::ReadJPEGData(
       mState = JPEG_SINK_NON_JPEG_TRAILER;
       MOZ_LOG(sJPEGDecoderAccountingLog, LogLevel::Debug,
               ("} (setjmp returned NS_ERROR_FAILURE)"));
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_gfx_jpgd_is_recoverable(
+                   error_code == NS_ERROR_ILLEGAL_VALUE ? 1 : 0) != 0) {
+#else
     } else if (error_code == NS_ERROR_ILLEGAL_VALUE) {
+#endif
       // This is a recoverable error. Consume the marker and continue.
       mInfo.unread_marker = 0;
       fatal = false;
@@ -258,6 +278,20 @@ LexerTransition<nsJPEGDecoder::State> nsJPEGDecoder::ReadJPEGData(
       EXIFData exif = ReadExifData();
       PostSize(mInfo.image_width, mInfo.image_height, exif.orientation,
                exif.resolution);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_jpgd_want_frame_cnt(WantsFrameCount() ? 1 : 0) != 0) {
+        PostFrameCount(/* aFrameCount */ 1);
+      }
+      const int32_t embedCs = fb_gfx_jpgd_embeddable_cs(
+          mInfo.data_precision, mInfo.arith_code ? 1 : 0,
+          mInfo.jpeg_color_space == JCS_GRAYSCALE ? 1 : 0,
+          mInfo.jpeg_color_space == JCS_YCbCr ? 1 : 0);
+      if (embedCs == 1) {
+        PostEmbeddableJPEGColorSpace(EmbeddableJPEGColorSpace::Grayscale);
+      } else if (embedCs == 2) {
+        PostEmbeddableJPEGColorSpace(EmbeddableJPEGColorSpace::YCbCr);
+      }
+#else
       if (WantsFrameCount()) {
         PostFrameCount(/* aFrameCount */ 1);
       }
@@ -268,6 +302,7 @@ LexerTransition<nsJPEGDecoder::State> nsJPEGDecoder::ReadJPEGData(
           PostEmbeddableJPEGColorSpace(EmbeddableJPEGColorSpace::YCbCr);
         }
       }
+#endif
       if (HasError()) {
         // Setting the size led to an error.
         mState = JPEG_ERROR;

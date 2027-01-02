@@ -19,6 +19,9 @@
 #include "nsIFrame.h"
 #include "nsLayoutUtils.h"
 #include "nsStyleTransformMatrix.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -26,15 +29,26 @@ using nsStyleTransformMatrix::TransformReferenceBox;
 
 /* static */
 CSSPoint MotionPathUtils::ComputeAnchorPointAdjustment(const nsIFrame& aFrame) {
+  auto transformBox = aFrame.StyleDisplay()->mTransformBox;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_mpu_no_anchor_adj(
+          aFrame.HasAnyStateBits(NS_FRAME_SVG_LAYOUT) ? 1 : 0,
+          (transformBox == StyleTransformBox::ViewBox ||
+           transformBox == StyleTransformBox::BorderBox)
+              ? 1
+              : 0) != 0) {
+    return {};
+  }
+#else
   if (!aFrame.HasAnyStateBits(NS_FRAME_SVG_LAYOUT)) {
     return {};
   }
 
-  auto transformBox = aFrame.StyleDisplay()->mTransformBox;
   if (transformBox == StyleTransformBox::ViewBox ||
       transformBox == StyleTransformBox::BorderBox) {
     return {};
   }
+#endif
 
   if (aFrame.IsSVGContainerFrame()) {
     nsRect boxRect = nsLayoutUtils::ComputeSVGReferenceRect(
@@ -69,7 +83,11 @@ static StyleGeometryBox CoordBoxToGeometryBoxInCSSLayout(
 const nsIFrame* MotionPathUtils::GetOffsetPathReferenceBox(
     const nsIFrame* aFrame, nsRect& aOutputRect) {
   const StyleOffsetPath& offsetPath = aFrame->StyleDisplay()->mOffsetPath;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_mpu_offset_path_none(offsetPath.IsNone() ? 1 : 0) != 0) {
+#else
   if (offsetPath.IsNone()) {
+#endif
     return nullptr;
   }
 
@@ -117,7 +135,11 @@ CSSCoord MotionPathUtils::GetRayContainReferenceSize(nsIFrame* aFrame) {
            : nsLayoutUtils::ComputeHTMLReferenceRect(
                  aFrame, StyleGeometryBox::BorderBox))
           .Size());
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_mpu_pick_max_side(size.width.value, size.height.value);
+#else
   return std::max(size.width, size.height);
+#endif
 }
 
 /* static */
@@ -183,6 +205,10 @@ static CSSCoord ComputeSides(const CSSPoint& aOrigin,
 
   // The trigonometric formula here doesn't work well if |theta| is 0deg or
   // 90deg, so we handle these edge cases first.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<float>(fb_gfx_mpu_sides_dist(
+      b, bPrime, sint, cost, std::numeric_limits<double>::epsilon()));
+#else
   if (sint < std::numeric_limits<double>::epsilon()) {
     // For 0deg (or 180deg), we use |b| directly.
     return static_cast<float>(b);
@@ -213,6 +239,7 @@ static CSSCoord ComputeSides(const CSSPoint& aOrigin,
     return bPrime / sint;
   }
   return b / cost;
+#endif
 }
 
 // Compute the position of "at <position>" together with offset starting
@@ -291,7 +318,11 @@ static CSSCoord ComputeRayPathLength(const StyleRaySize aRaySizeType,
         h = std::max(left, right);
         v = std::max(top, bottom);
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      return static_cast<float>(fb_gfx_mpu_ray_corner_hypot(h.value, v.value));
+#else
       return sqrt(h.value * h.value + v.value * v.value);
+#endif
     }
     case StyleRaySize::Sides:
       MOZ_ASSERT_UNREACHABLE("Unsupported ray size");
@@ -313,8 +344,13 @@ static CSSCoord ComputeRayUsedDistance(
   // path’s length is reduced by half the width or half the height of the
   // element’s border box, whichever is larger, and floored at zero.
   // https://drafts.fxtf.org/motion-1/#valdef-ray-contain
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_mpu_ray_contain_dist(usedDistance.value,
+                                     aRayContainReferenceLength.value);
+#else
   return std::max((usedDistance - aRayContainReferenceLength / 2.0f).value,
                   0.0f);
+#endif
 }
 
 /* static */
@@ -483,7 +519,11 @@ static already_AddRefed<gfx::Path> BuildDefaultPathForURL(
 // Generate data for motion path on the main thread.
 static OffsetPathData GenerateOffsetPathData(const nsIFrame* aFrame) {
   const StyleOffsetPath& offsetPath = aFrame->StyleDisplay()->mOffsetPath;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_mpu_offset_path_none(offsetPath.IsNone() ? 1 : 0) != 0) {
+#else
   if (offsetPath.IsNone()) {
+#endif
     return OffsetPathData::None();
   }
 

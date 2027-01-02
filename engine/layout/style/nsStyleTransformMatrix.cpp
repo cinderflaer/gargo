@@ -19,6 +19,9 @@
 #include "mozilla/StyleAnimationValue.h"
 #include "nsLayoutUtils.h"
 #include "nsPresContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::gfx;
@@ -50,9 +53,18 @@ static nsRect GetSVGBox(const nsIFrame* aFrame) {
   };
 
   auto transformBox = aFrame->StyleDisplay()->mTransformBox;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_stm_break_stroke_cycle(
+          (transformBox == StyleTransformBox::StrokeBox ||
+           transformBox == StyleTransformBox::BorderBox)
+              ? 1
+              : 0,
+          aFrame->StyleSVGReset()->HasNonScalingStroke() ? 1 : 0) != 0) {
+#else
   if ((transformBox == StyleTransformBox::StrokeBox ||
        transformBox == StyleTransformBox::BorderBox) &&
       aFrame->StyleSVGReset()->HasNonScalingStroke()) {
+#endif
     // To calculate stroke bounds for an element with `non-scaling-stroke` we
     // need to resolve its transform to its outer-svg, but to resolve that
     // transform when it has `transform-box:stroke-box` (or `border-box`)
@@ -128,7 +140,11 @@ TransformReferenceBox::TransformReferenceBox(
 }
 
 void TransformReferenceBox::EnsureDimensionsAreCached() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_stm_is_cached(mIsCached ? 1 : 0) != 0) {
+#else
   if (mIsCached) {
+#endif
     return;
   }
 
@@ -142,7 +158,12 @@ void TransformReferenceBox::EnsureDimensionsAreCached() {
     return mNeedsUnzooming ? zoom.Unzoom(aBox) : aBox;
   };
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_stm_is_svg_frame(
+          mFrame->HasAnyStateBits(NS_FRAME_SVG_LAYOUT) ? 1 : 0) != 0) {
+#else
   if (mFrame->HasAnyStateBits(NS_FRAME_SVG_LAYOUT)) {
+#endif
     mBox = MaybeUnzoom(GetSVGBox(mFrame));
     return;
   }
@@ -193,9 +214,16 @@ float ProcessTranslatePart(
     const LengthPercentage& aValue, TransformReferenceBox* aRefBox,
     TransformReferenceBox::DimensionGetter aDimensionGetter) {
   return aValue.ResolveToCSSPixelsWith([&] {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_stm_translate_dim_ok(
+               aRefBox ? 1 : 0, (aRefBox && aRefBox->IsEmpty()) ? 1 : 0) != 0
+               ? CSSPixel::FromAppUnits((aRefBox->*aDimensionGetter)())
+               : CSSCoord(0);
+#else
     return aRefBox && !aRefBox->IsEmpty()
                ? CSSPixel::FromAppUnits((aRefBox->*aDimensionGetter)())
                : CSSCoord(0);
+#endif
   });
 }
 
@@ -278,10 +306,17 @@ class Accumulate {
       return aOne.ToMatrix();
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    double theta = acos(fb_gfx_stm_clamp_unit(aTwo.w));
+    double scale = fb_gfx_stm_accum_rotate_scale(theta, sin(theta),
+                                                 sin(theta * aCoeff));
+    theta *= aCoeff;
+#else
     double theta = acos(std::clamp(aTwo.w, -1.0, 1.0));
     double scale = (theta != 0.0) ? 1.0 / sin(theta) : 0.0;
     theta *= aCoeff;
     scale *= sin(theta);
+#endif
 
     gfxQuaternion result = gfxQuaternion(scale * aTwo.x, scale * aTwo.y,
                                          scale * aTwo.z, cos(theta)) *

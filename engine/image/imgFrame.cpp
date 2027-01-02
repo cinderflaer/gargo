@@ -24,6 +24,7 @@
 #include "prenv.h"
 #ifdef MOZ_FIREBLOOD_GECKO
 #  include "FirebloodSurfaceStore.h"
+#  include "fireblood_gecko/fireblood_gecko.h"
 #  include "mozilla/Preferences.h"
 #endif
 
@@ -51,7 +52,12 @@ class RecyclingSourceSurfaceSharedData final : public SourceSurfaceSharedData {
 static already_AddRefed<SourceSurfaceSharedData> AllocateBufferForImage(
     const IntSize& size, SurfaceFormat format, bool aShouldRecycle = false) {
   // Stride must be a multiple of four or cairo will complain.
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t stride =
+      fb_gfx_imgf_aligned_stride(size.width, BytesPerPixel(format));
+#else
   int32_t stride = (size.width * BytesPerPixel(format) + 0x3) & ~0x3;
+#endif
 
   RefPtr<SourceSurfaceSharedData> newSurf;
   if (aShouldRecycle) {
@@ -69,7 +75,11 @@ static bool GreenSurface(SourceSurfaceSharedData* aSurface,
                          const IntSize& aSize, SurfaceFormat aFormat) {
   int32_t stride = aSurface->Stride();
   uint32_t* surfaceData = reinterpret_cast<uint32_t*>(aSurface->GetData());
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t surfaceDataLength = fb_gfx_imgf_buf_word_len(stride, aSize.height);
+#else
   uint32_t surfaceDataLength = (stride * aSize.height) / sizeof(uint32_t);
+#endif
 
   // Start by assuming that GG is in the second byte and
   // AA is in the final byte -- the most common case.
@@ -86,8 +96,14 @@ static bool GreenSurface(SourceSurfaceSharedData* aSurface,
              aFormat == SurfaceFormat::X8R8G8B8);
   MOZ_ASSERT((stride * aSize.height) % sizeof(uint32_t));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_imgf_is_argb_xrgb(aFormat == SurfaceFormat::A8R8G8B8 ? 1 : 0,
+                               aFormat == SurfaceFormat::X8R8G8B8 ? 1 : 0) !=
+      0) {
+#else
   if (aFormat == SurfaceFormat::A8R8G8B8 ||
       aFormat == SurfaceFormat::X8R8G8B8) {
+#endif
     color = mozilla::NativeEndian::swapFromBigEndian(0xFF00FF00);
   }
 
@@ -272,10 +288,17 @@ nsresult imgFrame::InitForDecoderRecycle(const AnimationParams& aAnimParams,
     // outstanding transactions, we are already skipping frames. If the frame
     // is still in use for some other purpose, it won't be returned to the pool
     // and its owner can hold onto it forever without additional impact here.
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t refreshInterval =
+        fb_gfx_imgf_refresh_clamp(nsRefreshDriver::DefaultInterval());
+    TimeDuration waitInterval = TimeDuration::FromMilliseconds(
+        fb_gfx_imgf_wait_interval(refreshInterval));
+#else
     int32_t refreshInterval =
         std::clamp(nsRefreshDriver::DefaultInterval(), 4, 20);
     TimeDuration waitInterval =
         TimeDuration::FromMilliseconds(refreshInterval >> 2);
+#endif
     TimeStamp timeout =
         TimeStamp::Now() + TimeDuration::FromMilliseconds(refreshInterval);
     while (true) {

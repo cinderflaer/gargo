@@ -24,6 +24,9 @@
 #include "mozilla/dom/CSSNumericValueBinding.h"
 #include "mozilla/dom/CSSUnitValue.h"
 #include "nsTArray.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -36,7 +39,11 @@ class SameUnitValueComputation final {
                            Operation aOperation) {
     MOZ_DIAGNOSTIC_ASSERT(!aValues.IsEmpty());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_cnv_is_unit_val(aValues[0]->IsCSSUnitValue() ? 1 : 0) == 0) {
+#else
     if (!aValues[0]->IsCSSUnitValue()) {
+#endif
       return;
     }
 
@@ -44,13 +51,22 @@ class SameUnitValueComputation final {
     double computedValue = firstUnitValue.Value();
 
     for (size_t i = 1; i < aValues.Length(); ++i) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_cnv_is_unit_val(aValues[i]->IsCSSUnitValue() ? 1 : 0) == 0) {
+#else
       if (!aValues[i]->IsCSSUnitValue()) {
+#endif
         return;
       }
 
       const auto& unitValue = aValues[i]->GetAsCSSUnitValue();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_cnv_unit_mismatch(
+              unitValue.Unit() == firstUnitValue.Unit() ? 1 : 0) != 0) {
+#else
       if (unitValue.Unit() != firstUnitValue.Unit()) {
+#endif
         return;
       }
 
@@ -107,6 +123,25 @@ class ProductUnitValueComputation final {
         firstNonNumberUnitValue = &unitValue;
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      computedValue = fb_gfx_cnv_mul_accum(computedValue, unitValue.Value());
+    }
+
+    mOneNonNumberUnitValue = std::move(firstNonNumberUnitValue);
+    mComputedValue = computedValue;
+    mValid = true;
+  }
+
+  bool AllHaveNumberUnit() const {
+    return fb_gfx_cnv_all_numbers(mValid ? 1 : 0,
+                                  mOneNonNumberUnitValue ? 1 : 0) != 0;
+  }
+
+  bool OneHasNonNumberUnit() const {
+    return fb_gfx_cnv_one_non_number(mValid ? 1 : 0,
+                                     mOneNonNumberUnitValue ? 1 : 0) != 0;
+  }
+#else
       computedValue *= unitValue.Value();
     }
 
@@ -118,6 +153,7 @@ class ProductUnitValueComputation final {
   bool AllHaveNumberUnit() const { return mValid && !mOneNonNumberUnitValue; }
 
   bool OneHasNonNumberUnit() const { return mValid && mOneNonNumberUnitValue; }
+#endif
 
   const StyleNumericType& OneNonNumberNumericType() const {
     MOZ_DIAGNOSTIC_ASSERT(OneHasNonNumberUnit());

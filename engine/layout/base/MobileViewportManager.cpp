@@ -15,6 +15,9 @@
 #include "nsIFrame.h"
 #include "nsLayoutUtils.h"
 #include "nsViewportInfo.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 mozilla::LazyLogModule MobileViewportManager::gLog("apz.mobileviewport");
 #define MVM_LOG(...) \
@@ -105,7 +108,11 @@ mozilla::CSSToScreenScale MobileViewportManager::ComputeIntrinsicScale(
     const mozilla::ScreenIntSize& aDisplaySize,
     const mozilla::CSSSize& aViewportOrContentSize) const {
   CSSToScreenScale intrinsicScale =
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_gfx_mvm_intrinsic_empty(aViewportOrContentSize.IsEmpty() ? 1 : 0) != 0
+#else
       aViewportOrContentSize.IsEmpty()
+#endif
           ? CSSToScreenScale(1.0)
           : MaxScaleRatio(ScreenSize(aDisplaySize), aViewportOrContentSize);
   return ClampZoom(intrinsicScale, aViewportInfo);
@@ -125,9 +132,16 @@ void MobileViewportManager::ResolutionUpdated(
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_mvm_save_restore_res(
+          mPainted ? 1 : 0,
+          aOrigin == mozilla::ResolutionChangeOrigin::MainThreadRestore ? 1 : 0,
+          aOrigin == mozilla::ResolutionChangeOrigin::Test ? 1 : 0) != 0) {
+#else
   if ((!mPainted &&
        aOrigin == mozilla::ResolutionChangeOrigin::MainThreadRestore) ||
       aOrigin == mozilla::ResolutionChangeOrigin::Test) {
+#endif
     // Save the value, so our default zoom calculation
     // can take it into account later on.
     SetRestoreResolution(mContext->GetResolution());
@@ -160,7 +174,12 @@ MobileViewportManager::HandleEvent(dom::Event* event) {
 
 void MobileViewportManager::HandleDOMMetaAdded() {
   MVM_LOG("%p: got a dom-meta-added event\n", this);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_mvm_initial_on_meta(
+          mPainted ? 1 : 0, mContext->IsDocumentLoading() ? 1 : 0) != 0) {
+#else
   if (mPainted && mContext->IsDocumentLoading()) {
+#endif
     // It's possible that we get a DOMMetaAdded event after the page
     // has already been painted, but before the document finishes loading.
     // In such a case, we've already run SetInitialViewport() on
@@ -206,6 +225,14 @@ void MobileViewportManager::SetInitialViewport() {
 
 CSSToScreenScale MobileViewportManager::ClampZoom(
     const CSSToScreenScale& aZoom, const nsViewportInfo& aViewportInfo) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (std::isnan(aZoom.scale)) {
+    NS_ERROR("Don't pass NaN to ClampZoom; check caller for 0/0 division");
+  }
+  CSSToScreenScale zoom(fb_gfx_mvm_clamp_zoom(
+      aZoom.scale, aViewportInfo.GetMinZoom().scale,
+      aViewportInfo.GetMaxZoom().scale));
+#else
   CSSToScreenScale zoom = aZoom;
   if (std::isnan(zoom.scale)) {
     NS_ERROR("Don't pass NaN to ClampZoom; check caller for 0/0 division");
@@ -220,6 +247,7 @@ CSSToScreenScale MobileViewportManager::ClampZoom(
     zoom = aViewportInfo.GetMaxZoom();
     MVM_LOG("%p: Clamped to %f\n", this, zoom.scale);
   }
+#endif
 
   // Non-positive zoom factors can produce NaN or negative viewport sizes,
   // so we better be sure we've got a positive zoom factor. Just for good
@@ -235,6 +263,11 @@ CSSToScreenScale MobileViewportManager::ClampZoom(
 CSSToScreenScale MobileViewportManager::ScaleZoomWithDisplayWidth(
     const CSSToScreenScale& aZoom, const float& aDisplayWidthChangeRatio,
     const CSSSize& aNewViewport, const CSSSize& aOldViewport) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  CSSToScreenScale newZoom(fb_gfx_mvm_scale_zoom_width(
+      aZoom.scale, aDisplayWidthChangeRatio, aNewViewport.width.value,
+      aOldViewport.width.value));
+#else
   float inverseCssWidthChangeRatio =
       (aNewViewport.width == 0) ? 1.0f
                                 : aOldViewport.width / aNewViewport.width;
@@ -242,6 +275,7 @@ CSSToScreenScale MobileViewportManager::ScaleZoomWithDisplayWidth(
                            inverseCssWidthChangeRatio);
   MVM_LOG("%p: Old zoom was %f, changed by %f * %f to %f\n", this, aZoom.scale,
           aDisplayWidthChangeRatio, inverseCssWidthChangeRatio, newZoom.scale);
+#endif
   return newZoom;
 }
 
@@ -272,9 +306,14 @@ void MobileViewportManager::UpdateResolutionForFirstPaint(
       CSSSize prevViewport =
           mContext->GetViewportInfo(*mRestoreDisplaySize).GetSize();
       float restoreDisplayWidthChangeRatio =
+#ifdef MOZ_FIREBLOOD_GECKO
+          fb_gfx_mvm_restore_width_ratio(compositionSize.width,
+                                         mRestoreDisplaySize->width);
+#else
           (mRestoreDisplaySize->width > 0)
               ? (float)compositionSize.width / (float)mRestoreDisplaySize->width
               : 1.0f;
+#endif
 
       restoreZoom =
           ScaleZoomWithDisplayWidth(restoreZoom, restoreDisplayWidthChangeRatio,

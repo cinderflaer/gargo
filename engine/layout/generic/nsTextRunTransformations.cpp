@@ -23,6 +23,9 @@
 #include "nsTextFrameUtils.h"
 #include "nsUnicharUtils.h"
 #include "nsUnicodeProperties.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::gfx;
@@ -86,6 +89,24 @@ void nsTransformedTextRun::SetEmergencyWrapPositions() {
   bool prevWasHyphen = false;
   for (uint32_t pos : IntegerRange(mString.Length())) {
     const char16_t ch = mString[pos];
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_trt_hyphen_break(prevWasHyphen ? 1 : 0,
+                                nsContentUtils::IsAlphanumeric(ch) ? 1 : 0) !=
+        0) {
+      mCharacterGlyphs[pos].SetCanBreakBefore(
+          CompressedGlyph::FLAG_BREAK_TYPE_EMERGENCY_WRAP);
+    }
+    if (prevWasHyphen) {
+      prevWasHyphen = false;
+    }
+    if (fb_gfx_trt_prev_hyphen(
+            nsContentUtils::IsHyphen(ch) ? 1 : 0, pos,
+            (pos && nsContentUtils::IsAlphanumeric(mString[pos - 1])) ? 1
+                                                                      : 0) !=
+        0) {
+      prevWasHyphen = true;
+    }
+#else
     if (prevWasHyphen) {
       if (nsContentUtils::IsAlphanumeric(ch)) {
         mCharacterGlyphs[pos].SetCanBreakBefore(
@@ -97,6 +118,7 @@ void nsTransformedTextRun::SetEmergencyWrapPositions() {
         nsContentUtils::IsAlphanumeric(mString[pos - 1])) {
       prevWasHyphen = true;
     }
+#endif
   }
 }
 
@@ -155,7 +177,11 @@ void MergeCharactersInTextRun(gfxTextRun* aDest, gfxTextRun* aSrc,
   for (gfxTextRun::GlyphRunIterator iter(aSrc, gfxTextRun::Range(aSrc));
        !iter.AtEnd(); iter.NextRun()) {
     const gfxTextRun::GlyphRun* run = iter.GlyphRun();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_trt_merge_at_end(offset, aDest->GetLength()) != 0) {
+#else
     if (offset >= aDest->GetLength()) {
+#endif
       // Running out of destination is expected if a font change split a merge
       // group, leaving only discarded continuation characters in this run.
       MOZ_ASSERT(aCharsToMerge[iter.StringStart()],
@@ -171,7 +197,11 @@ void MergeCharactersInTextRun(gfxTextRun* aDest, gfxTextRun* aSrc,
     gfxTextRun::CompressedGlyph mergedGlyph = srcGlyphs[mergeRunStart];
     uint32_t stringEnd = iter.StringEnd();
     for (uint32_t k = iter.StringStart(); k < stringEnd; ++k) {
-      if (offset >= aDest->GetLength()) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_trt_merge_at_end(offset, aDest->GetLength()) != 0) {
+#else
+    if (offset >= aDest->GetLength()) {
+#endif
         MOZ_ASSERT_UNREACHABLE("bad offset in transformed textrun");
         break;
       }
@@ -210,7 +240,12 @@ void MergeCharactersInTextRun(gfxTextRun* aDest, gfxTextRun* aSrc,
           "unable to merge across a glyph run boundary, glyph(s) discarded");
       if (!aCharsToMerge[mergeRunStart]) {
         // Determine if we can just copy the existing simple glyph record.
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_gfx_trt_copy_simple(mergedGlyph.IsSimpleGlyph() ? 1 : 0,
+                                   glyphs.Length()) != 0) {
+#else
         if (mergedGlyph.IsSimpleGlyph() && glyphs.Length() == 1) {
+#endif
           destGlyphs[offset] = mergedGlyph;
         } else {
           // Otherwise set up complex glyph record and store detailed glyphs.
@@ -224,11 +259,23 @@ void MergeCharactersInTextRun(gfxTextRun* aDest, gfxTextRun* aSrc,
           // in which case internal letter-spacing should NOT be applied.
           // We distinguish the cases here by checking if all the component
           // glyphs have non-zero advance; if so, set the letter-spacing flag.
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_gfx_trt_need_letter_space(
+                  glyphs.Length(),
+                  (glyphs.Length() > 1 &&
+                   std::all_of(glyphs.cbegin(), glyphs.cend(),
+                               [](const gfxTextRun::DetailedGlyph& g) -> bool {
+                                 return g.mAdvance > 0;
+                               }))
+                      ? 1
+                      : 0) != 0) {
+#else
           if (glyphs.Length() > 1 &&
               std::all_of(glyphs.cbegin(), glyphs.cend(),
                           [](const gfxTextRun::DetailedGlyph& g) -> bool {
                             return g.mAdvance > 0;
                           })) {
+#endif
             mergedGlyph.SetApplyLetterSpacingBetweenDetailedGlyphs();
           }
           destGlyphs[offset] = mergedGlyph;

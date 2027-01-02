@@ -21,6 +21,9 @@
 #  include "gfxWindowsPlatform.h"
 #  include "mozilla/gfx/DeviceManagerDx.h"
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::gfx;
@@ -65,7 +68,12 @@ gfxContext::~gfxContext() {
 }
 
 mozilla::layout::TextDrawTarget* gfxContext::GetTextDrawer() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gctx_is_wr_text(
+          mDT->GetBackendType() == BackendType::WEBRENDER_TEXT ? 1 : 0) != 0) {
+#else
   if (mDT->GetBackendType() == BackendType::WEBRENDER_TEXT) {
+#endif
     return static_cast<mozilla::layout::TextDrawTarget*>(&*mDT);
   }
   return nullptr;
@@ -135,7 +143,11 @@ void gfxContext::Fill(const Pattern& aPattern) {
   if (mPathIsRect) {
     MOZ_ASSERT(!mTransformChanged);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_gctx_is_op_source(op == CompositionOp::OP_SOURCE ? 1 : 0) != 0) {
+#else
     if (op == CompositionOp::OP_SOURCE) {
+#endif
       // Emulate cairo operator source which is bound by mask!
       mDT->ClearRect(mRect);
       mDT->FillRect(mRect, aPattern, DrawOptions(1.0f));
@@ -212,11 +224,19 @@ bool gfxContext::UserToDevicePixelSnapped(gfxRect& rect,
   const gfxFloat epsilon = 0.0000001;
 #define WITHIN_E(a, b) (fabs((a) - (b)) < epsilon)
   Matrix mat = mAzureState.transform;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!aOptions.contains(SnapOption::IgnoreScale) &&
+      fb_gfx_gctx_snap_matrix_ok(mat._11, mat._22, mat._12, mat._21, epsilon) ==
+          0) {
+    return false;
+  }
+#else
   if (!aOptions.contains(SnapOption::IgnoreScale) &&
       (!WITHIN_E(mat._11, 1.0) || !WITHIN_E(mat._22, 1.0) ||
        !WITHIN_E(mat._12, 0.0) || !WITHIN_E(mat._21, 0.0))) {
     return false;
   }
+#endif
 #undef WITHIN_E
 
   gfxPoint p1 = UserToDevice(rect.TopLeft());
@@ -229,7 +249,11 @@ bool gfxContext::UserToDevicePixelSnapped(gfxRect& rect,
   // define an axis-aligned rectangle whose other corners are p2 and p4.
   // We actually only need to check one of p2 and p4, since an affine
   // transform maps parallelograms to parallelograms.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gctx_axis_aligned_quad(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y) == 0) {
+#else
   if (!(p2 == gfxPoint(p1.x, p3.y) || p2 == gfxPoint(p3.x, p1.y))) {
+#endif
     return false;
   }
 
@@ -240,7 +264,12 @@ bool gfxContext::UserToDevicePixelSnapped(gfxRect& rect,
     // independently snapped to device pixels.
 
     // Use the same rounding approach as gfx::BasePoint::Round.
+#ifdef MOZ_FIREBLOOD_GECKO
+    rect.SizeTo(fb_gfx_gctx_snap_round(rect.width),
+                fb_gfx_gctx_snap_round(rect.height));
+#else
     rect.SizeTo(std::floor(rect.width + 0.5), std::floor(rect.height + 0.5));
+#endif
 
     // Find the top-left corner based on the original center and the snapped
     // size, then snap this new corner to the grid.
@@ -298,8 +327,13 @@ void gfxContext::SetDash(const Float* dashes, int ndash, Float offset,
 
 bool gfxContext::CurrentDash(FallibleTArray<Float>& dashes,
                              Float* offset) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gctx_has_dash(mAzureState.strokeOptions.mDashLength) == 0 ||
+      !dashes.Assign(mAzureState.dashPattern, fallible)) {
+#else
   if (mAzureState.strokeOptions.mDashLength == 0 ||
       !dashes.Assign(mAzureState.dashPattern, fallible)) {
+#endif
     return false;
   }
 

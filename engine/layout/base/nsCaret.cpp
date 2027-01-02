@@ -36,6 +36,9 @@
 #include "nsPresContext.h"
 #include "nsTextFrame.h"
 #include "nsXULPopupManager.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -82,7 +85,11 @@ static bool DrawCJKCaret(nsIFrame* aFrame, int32_t aOffset) {
   }
   const char16_t ch =
       characterDataBuffer->CharAt(AssertedCast<uint32_t>(aOffset));
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_crt_is_cjk_char(ch) != 0;
+#else
   return 0x2e80 <= ch && ch <= 0xd7ff;
+#endif
 }
 
 nsCaret::Metrics nsCaret::ComputeMetrics(nsIFrame* aFrame, int32_t aOffset,
@@ -99,7 +106,11 @@ nsCaret::Metrics nsCaret::ComputeMetrics(nsIFrame* aFrame, int32_t aOffset,
   }
   nscoord bidiIndicatorSize =
       nsPresContext::CSSPixelsToAppUnits(kMinBidiIndicatorPixels);
+#ifdef MOZ_FIREBLOOD_GECKO
+  bidiIndicatorSize = fb_gfx_crt_bidi_ind_size(caretWidth, bidiIndicatorSize);
+#else
   bidiIndicatorSize = std::max(caretWidth, bidiIndicatorSize);
+#endif
 
   // Round them to device pixels. Always round down, except that anything
   // between 0 and 1 goes up to 1 so we don't let the caret disappear.
@@ -146,7 +157,13 @@ void nsCaret::SetVisible(bool aVisible) {
   }
 }
 
-bool nsCaret::IsVisible() const { return mVisible && !mHideCount; }
+bool nsCaret::IsVisible() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_crt_is_visible(mVisible ? 1 : 0, mHideCount) != 0;
+#else
+  return mVisible && !mHideCount;
+#endif
+}
 
 void nsCaret::CaretVisibilityMaybeChanged() {
   ResetBlinking();
@@ -207,6 +224,11 @@ static nsPoint AdjustRectForClipping(const nsRect& aRect, nsIFrame* aFrame,
   // Now see if the caret extends beyond the view's bounds. If it does, then
   // snap it back, put it as close to the edge as it can.
   if (aVertical) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    offset.y += fb_gfx_crt_clip_overflow(
+        rectRelativeToClip.y, rectRelativeToClip.height, clipRect.y,
+        clipRect.height);
+#else
     nscoord overflow = rectRelativeToClip.YMost() - clipRect.YMost();
     if (overflow > 0) {
       offset.y -= overflow;
@@ -216,7 +238,13 @@ static nsPoint AdjustRectForClipping(const nsRect& aRect, nsIFrame* aFrame,
         offset.y -= overflow;
       }
     }
+#endif
   } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+    offset.x += fb_gfx_crt_clip_overflow(
+        rectRelativeToClip.x, rectRelativeToClip.width, clipRect.x,
+        clipRect.width);
+#else
     nscoord overflow = rectRelativeToClip.XMost() - clipRect.XMost();
     if (overflow > 0) {
       offset.x -= overflow;
@@ -226,6 +254,7 @@ static nsPoint AdjustRectForClipping(const nsRect& aRect, nsIFrame* aFrame,
         offset.x -= overflow;
       }
     }
+#endif
   }
   return offset;
 }
@@ -271,17 +300,31 @@ nsRect nsCaret::GetGeometryForFrame(nsIFrame* aFrame, int32_t aFrameOffset,
       // Note that the following condition is equivalent to:
       //   if ( (!textRun->IsSidewaysLeft() && textRunDirIsReverseOfFrame) ||
       //        (textRun->IsSidewaysLeft()  && !textRunDirIsReverseOfFrame) )
+#ifdef MOZ_FIREBLOOD_GECKO
+      inlineOffset = fb_gfx_crt_inline_dir_off(
+          textRunDirIsReverseOfFrame ? 1 : 0,
+          textRun->IsSidewaysLeft() ? 1 : 0, wm.IsBidiLTR() ? 1 : 0,
+          caretMetrics.mCaretWidth);
+#else
       if (textRunDirIsReverseOfFrame != textRun->IsSidewaysLeft()) {
         inlineOffset = wm.IsBidiLTR() ? -caretMetrics.mCaretWidth
                                       : caretMetrics.mCaretWidth;
       }
+#endif
     }
   }
 
   // on RTL frames the right edge of mCaretRect must be equal to framePos
+#ifdef MOZ_FIREBLOOD_GECKO
+  inlineOffset = fb_gfx_crt_rtl_offset(
+      inlineOffset,
+      aFrame->StyleVisibility()->mDirection == StyleDirection::Rtl ? 1 : 0,
+      caretMetrics.mCaretWidth);
+#else
   if (aFrame->StyleVisibility()->mDirection == StyleDirection::Rtl) {
     inlineOffset -= caretMetrics.mCaretWidth;
   }
+#endif
 
   if (vertical) {
     framePos.x = caretBlockAxisMetrics.mOffset;
