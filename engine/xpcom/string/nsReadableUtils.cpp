@@ -14,6 +14,9 @@
 #include "nsTArray.h"
 #include "nsUnicharUtils.h"
 #include "nscore.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using mozilla::Span;
 
@@ -208,6 +211,14 @@ char16_t* CopyUnicodeTo(const nsAString& aSource, uint32_t aSrcOffset,
 }
 
 void ToUpperCase(nsACString& aCString) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aCString.IsEmpty() ||
+      fb_str_to_upper_ascii_inplace(
+          reinterpret_cast<uint8_t*>(aCString.BeginWriting()),
+          static_cast<uint64_t>(aCString.Length())) == FB_OK) {
+    return;
+  }
+#endif
   char* cp = aCString.BeginWriting();
   char* end = cp + aCString.Length();
   while (cp != end) {
@@ -221,6 +232,16 @@ void ToUpperCase(nsACString& aCString) {
 
 void ToUpperCase(const nsACString& aSource, nsACString& aDest) {
   aDest.SetLength(aSource.Length());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aSource.IsEmpty() ||
+      fb_str_to_upper_ascii_copy(
+          reinterpret_cast<const uint8_t*>(aSource.BeginReading()),
+          static_cast<uint64_t>(aSource.Length()),
+          reinterpret_cast<uint8_t*>(aDest.BeginWriting()),
+          static_cast<uint64_t>(aDest.Length())) == FB_OK) {
+    return;
+  }
+#endif
   const char* src = aSource.BeginReading();
   const char* end = src + aSource.Length();
   char* dst = aDest.BeginWriting();
@@ -250,6 +271,16 @@ void ToLowerCase(nsACString& aCString) {
 
 void ToLowerCase(const nsACString& aSource, nsACString& aDest) {
   aDest.SetLength(aSource.Length());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aSource.IsEmpty() ||
+      fb_str_to_lower_ascii_copy(
+          reinterpret_cast<const uint8_t*>(aSource.BeginReading()),
+          static_cast<uint64_t>(aSource.Length()),
+          reinterpret_cast<uint8_t*>(aDest.BeginWriting()),
+          static_cast<uint64_t>(aDest.Length())) == FB_OK) {
+    return;
+  }
+#endif
   const char* src = aSource.BeginReading();
   const char* end = src + aSource.Length();
   char* dst = aDest.BeginWriting();
@@ -396,6 +427,30 @@ bool FindInReadable(const nsAString& aPattern,
 bool FindInReadable(const nsACString& aPattern,
                     nsACString::const_iterator& aSearchStart,
                     nsACString::const_iterator& aSearchEnd) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const char* begin = aSearchStart.get();
+    const char* end = aSearchEnd.get();
+    if (end >= begin) {
+      uint64_t fbOff = 0;
+      const int32_t fbRc = fb_str_find_in_readable(
+          reinterpret_cast<const uint8_t*>(begin),
+          static_cast<uint64_t>(end - begin),
+          reinterpret_cast<const uint8_t*>(aPattern.BeginReading()),
+          static_cast<uint64_t>(aPattern.Length()), &fbOff);
+      if (fbRc == 0) {
+        aSearchStart = aSearchEnd;
+        return false;
+      }
+      if (fbRc == 1) {
+        aSearchStart.advance(static_cast<ptrdiff_t>(fbOff));
+        aSearchEnd = aSearchStart;
+        aSearchEnd.advance(aPattern.Length());
+        return true;
+      }
+    }
+  }
+#endif
   return FindInReadableImpl(aPattern, aSearchStart, aSearchEnd);
 }
 
@@ -437,6 +492,30 @@ bool RFindInReadable(const nsAString& aPattern,
 bool RFindInReadable(const nsACString& aPattern,
                      nsACString::const_iterator& aSearchStart,
                      nsACString::const_iterator& aSearchEnd) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const char* begin = aSearchStart.get();
+    const char* end = aSearchEnd.get();
+    if (end >= begin) {
+      uint64_t fbOff = 0;
+      const int32_t fbRc = fb_str_rfind_in_readable(
+          reinterpret_cast<const uint8_t*>(begin),
+          static_cast<uint64_t>(end - begin),
+          reinterpret_cast<const uint8_t*>(aPattern.BeginReading()),
+          static_cast<uint64_t>(aPattern.Length()), &fbOff);
+      if (fbRc == 0) {
+        aSearchStart = aSearchEnd;
+        return false;
+      }
+      if (fbRc == 1) {
+        aSearchStart.advance(static_cast<ptrdiff_t>(fbOff));
+        aSearchEnd = aSearchStart;
+        aSearchEnd.advance(aPattern.Length());
+        return true;
+      }
+    }
+  }
+#endif
   return RFindInReadableImpl(aPattern, aSearchStart, aSearchEnd);
 }
 

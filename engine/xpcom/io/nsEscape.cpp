@@ -691,6 +691,43 @@ nsresult NS_UnescapeURL(const char* aStr, int32_t aLen, uint32_t aFlags,
     len = aLen;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const bool alwaysCopy = !!(aFlags & esc_AlwaysCopy);
+    if (alwaysCopy) {
+      if (!aResult.SetLength(len, mozilla::fallible)) {
+        return NS_ERROR_OUT_OF_MEMORY;
+      }
+    }
+    uint64_t outLen = 0;
+    uint8_t* dstPtr =
+        alwaysCopy ? reinterpret_cast<uint8_t*>(aResult.BeginWriting())
+                   : nullptr;
+    uint64_t dstCap = alwaysCopy ? static_cast<uint64_t>(len) : 0;
+    int32_t fbRc = fb_url_unescape_flags(
+        reinterpret_cast<const uint8_t*>(aStr), static_cast<uint64_t>(len),
+        aFlags, dstPtr, dstCap, &outLen);
+    if (fbRc == 0) {
+      aDidAppend = false;
+      return NS_OK;
+    }
+    if (fbRc == -4 && !alwaysCopy) {
+      if (!aResult.SetLength(len, mozilla::fallible)) {
+        return NS_ERROR_OUT_OF_MEMORY;
+      }
+      fbRc = fb_url_unescape_flags(
+          reinterpret_cast<const uint8_t*>(aStr), static_cast<uint64_t>(len),
+          aFlags, reinterpret_cast<uint8_t*>(aResult.BeginWriting()),
+          static_cast<uint64_t>(len), &outLen);
+    }
+    if (fbRc == 1 && outLen <= static_cast<uint64_t>(len)) {
+      aResult.Truncate(static_cast<uint32_t>(outLen));
+      aDidAppend = true;
+      return NS_OK;
+    }
+  }
+#endif
+
   bool ignoreNonAscii = !!(aFlags & esc_OnlyASCII);
   bool ignoreAscii = !!(aFlags & esc_OnlyNonASCII);
   bool writing = !!(aFlags & esc_AlwaysCopy);

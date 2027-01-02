@@ -10253,6 +10253,46 @@ int32_t fb_url_ns_escape(
     uint64_t dst_cap,
     uint64_t *out_len);
 
+/* ---------- Wave 29: NS_UnescapeURL (flags) & nsReadableUtils ---------- */
+
+int32_t fb_url_unescape_flags(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t flags,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
+int32_t fb_str_to_upper_ascii_inplace(
+    uint8_t *buf_ptr,
+    uint64_t buf_len);
+
+int32_t fb_str_to_upper_ascii_copy(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap);
+
+int32_t fb_str_to_lower_ascii_copy(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap);
+
+int32_t fb_str_find_in_readable(
+    const uint8_t *hay_ptr,
+    uint64_t hay_len,
+    const uint8_t *ndl_ptr,
+    uint64_t ndl_len,
+    uint64_t *out_off);
+
+int32_t fb_str_rfind_in_readable(
+    const uint8_t *hay_ptr,
+    uint64_t hay_len,
+    const uint8_t *ndl_ptr,
+    uint64_t ndl_len,
+    uint64_t *out_off);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
