@@ -8362,6 +8362,111 @@ already_AddRefed<nsIURI> nsDocShell::AttemptURIFixup(
   // http://www.foo.com, and if that doesn't work try https with
   // https://foo and https://www.foo.com.
   //
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh9_is_unknown_or_reset(
+          aStatus == NS_ERROR_UNKNOWN_HOST ? 1 : 0,
+          aStatus == NS_ERROR_NET_RESET ? 1 : 0)) {
+    // Skip fixup for anything except a normal document load
+    // operation on the topframe.
+    bool doCreateAlternate =
+        fb_media_dsh9_should_create_alternate(aLoadType == LOAD_NORMAL ? 1 : 0,
+                                              aIsTopFrame ? 1 : 0) != 0;
+
+    if (doCreateAlternate) {
+      nsCOMPtr<nsILoadInfo> loadInfo = aChannel->LoadInfo();
+      nsIPrincipal* principal = loadInfo->TriggeringPrincipal();
+      // Only do this if our channel was loaded directly by the user from the
+      // URL bar or similar (system principal) and not redirected, because we
+      // shouldn't be guessing things about links from other sites, or a
+      // post-redirect URI.
+      doCreateAlternate =
+          fb_media_dsh9_can_create_alt_principal(
+              principal ? 1 : 0,
+              (principal && principal->IsSystemPrincipal()) ? 1 : 0,
+              loadInfo->RedirectChain().IsEmpty() ? 1 : 0) != 0;
+    }
+    // Test if keyword lookup produced a new URI or not
+    if (fb_media_dsh9_should_try_alt_if_new_uri(doCreateAlternate ? 1 : 0,
+                                                newURI ? 1 : 0)) {
+      bool sameURI = false;
+      url->Equals(newURI, &sameURI);
+      if (fb_media_dsh9_should_keep_alt_when_same_uri(sameURI ? 1 : 0)) {
+        // Keyword lookup made a new URI so no need to try
+        // an alternate one.
+        doCreateAlternate = false;
+      }
+    }
+    if (doCreateAlternate) {
+      newURI = nullptr;
+      newPostData = nullptr;
+      keywordInfo = nullptr;
+      nsCOMPtr<nsIURIFixup> uriFixup = components::URIFixup::Service();
+      if (fb_media_dsh9_has_uri_fixup_service(uriFixup ? 1 : 0)) {
+        nsCOMPtr<nsIURIFixupInfo> fixupInfo;
+        uriFixup->GetFixupURIInfo(oldSpec, nsIURIFixup::FIXUP_FLAG_NONE,
+                                  getter_AddRefs(fixupInfo));
+        if (fb_media_dsh9_has_fixup_info(fixupInfo ? 1 : 0)) {
+          fixupInfo->GetPreferredURI(getter_AddRefs(newURI));
+        }
+      }
+    }
+  } else if (fb_media_dsh9_should_fallback_https(
+                 aStatus == NS_ERROR_CONNECTION_REFUSED ? 1 : 0,
+                 Preferences::GetBool("browser.fixup.fallback-to-https", false)
+                     ? 1
+                     : 0)) {
+    // Try HTTPS, since http didn't work
+    if (fb_media_dsh9_should_fallback_https_scheme(
+            url->SchemeIs("http") ? 1 : 0)) {
+      int32_t port = 0;
+      url->GetPort(&port);
+
+      // Fall back to HTTPS only if port is default
+      if (fb_media_dsh9_is_default_port_for_https(port)) {
+        newURI = nullptr;
+        newPostData = nullptr;
+        (void)NS_MutateURI(url)
+            .SetScheme("https"_ns)
+            .Finalize(getter_AddRefs(newURI));
+      }
+    }
+  }
+
+  // If we have a SSL_ERROR_BAD_CERT_DOMAIN error, try adding or removing
+  // "www." to/from the beginning of the domain name to see if we can avoid
+  // showing the cert error page. For example, https://example.com ->
+  // https://www.example.com or https://www.example.com -> https://example.com.
+  if (fb_media_dsh9_is_bad_cert_domain_status(
+          aStatus ==
+                  mozilla::psm::GetXPCOMFromNSSError(SSL_ERROR_BAD_CERT_DOMAIN)
+              ? 1
+              : 0)) {
+    newPostData = nullptr;
+    newURI = MaybeFixBadCertDomainErrorURI(aChannel, url);
+  }
+
+  // Did we make a new URI that is different to the old one? If so
+  // load it.
+  //
+  if (newURI) {
+    // Make sure the new URI is different from the old one,
+    // otherwise there's little point trying to load it again.
+    bool sameURI = false;
+    url->Equals(newURI, &sameURI);
+    if (fb_media_dsh9_is_diff_uri_for_fixup(sameURI ? 1 : 0)) {
+      if (fb_media_dsh9_should_forward_new_post_data(aNewPostData ? 1 : 0)) {
+        newPostData.forget(aNewPostData);
+      }
+      if (fb_media_dsh9_should_notify_kw_search(
+              aNotifyKeywordSearchLoading ? 1 : 0)) {
+        // This notification is meant for Firefox Health Report so it
+        // can increment counts from the search engine
+        MaybeNotifyKeywordSearchLoading(keywordInfo);
+      }
+      return newURI.forget();
+    }
+  }
+#else
   if (aStatus == NS_ERROR_UNKNOWN_HOST || aStatus == NS_ERROR_NET_RESET) {
     // Skip fixup for anything except a normal document load
     // operation on the topframe.
@@ -8449,6 +8554,7 @@ already_AddRefed<nsIURI> nsDocShell::AttemptURIFixup(
       return newURI.forget();
     }
   }
+#endif
 
   return nullptr;
 }
@@ -8458,6 +8564,97 @@ nsresult nsDocShell::FilterStatusForErrorPage(
     bool aIsTopFrame, bool aUseErrorPages,
     bool* aSkippedUnknownProtocolNavigation) {
   // Errors to be shown only on top-level frames
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fbTopA = fb_media_dsh9_is_top_err_match_a(
+      aStatus == NS_ERROR_UNKNOWN_HOST ? 1 : 0,
+      aStatus == NS_ERROR_CONNECTION_REFUSED ? 1 : 0,
+      aStatus == NS_ERROR_UNKNOWN_PROXY_HOST ? 1 : 0,
+      aStatus == NS_ERROR_PROXY_CONNECTION_REFUSED ? 1 : 0,
+      aStatus == NS_ERROR_PROXY_FORBIDDEN ? 1 : 0);
+  const int32_t fbTopB = fb_media_dsh9_is_top_err_match_b(
+      aStatus == NS_ERROR_PROXY_NOT_IMPLEMENTED ? 1 : 0,
+      aStatus == NS_ERROR_PROXY_AUTHENTICATION_FAILED ? 1 : 0,
+      aStatus == NS_ERROR_PROXY_TOO_MANY_REQUESTS ? 1 : 0,
+      aStatus == NS_ERROR_MALFORMED_URI ? 1 : 0,
+      aStatus == NS_ERROR_HARMFULADDON_URI ? 1 : 0);
+  const int32_t fbTopC = fb_media_dsh9_is_top_err_match_c(
+      aStatus == NS_ERROR_BLOCKED_BY_POLICY ? 1 : 0,
+      aStatus == NS_ERROR_DOM_COOP_FAILED ? 1 : 0,
+      aStatus == NS_ERROR_DOM_COEP_FAILED ? 1 : 0,
+      aStatus == NS_ERROR_DOM_INVALID_HEADER_VALUE ? 1 : 0);
+  if (fb_media_dsh9_is_top_err_filter_combined(
+          fb_media_dsh9_is_err_filter_match_any(fbTopA, fbTopB, fbTopC),
+          fb_media_dsh9_is_filter_top_or_err_page(aIsTopFrame ? 1 : 0,
+                                                  aUseErrorPages ? 1 : 0))) {
+    return aStatus;
+  }
+
+  const int32_t fbAnyA = fb_media_dsh9_is_any_frame_err_a(
+      aStatus == NS_ERROR_NET_TIMEOUT ? 1 : 0,
+      aStatus == NS_ERROR_NET_TIMEOUT_EXTERNAL ? 1 : 0,
+      aStatus == NS_ERROR_OS_LOCAL_NETWORK_ACCESS_DENIED ? 1 : 0,
+      aStatus == NS_ERROR_NET_EMPTY_RESPONSE ? 1 : 0,
+      aStatus == NS_ERROR_NET_ERROR_RESPONSE ? 1 : 0,
+      aStatus == NS_ERROR_PROXY_GATEWAY_TIMEOUT ? 1 : 0);
+  const int32_t fbAnyB = fb_media_dsh9_is_any_frame_err_b(
+      aStatus == NS_ERROR_REDIRECT_LOOP ? 1 : 0,
+      aStatus == NS_ERROR_UNKNOWN_SOCKET_TYPE ? 1 : 0,
+      aStatus == NS_ERROR_NET_INTERRUPT ? 1 : 0,
+      aStatus == NS_ERROR_NET_RESET ? 1 : 0,
+      aStatus == NS_ERROR_NET_UNCLEAN_SHUTDOWN ? 1 : 0,
+      aStatus == NS_ERROR_PROXY_BAD_GATEWAY ? 1 : 0);
+  const int32_t fbAnyC = fb_media_dsh9_is_any_frame_err_c(
+      aStatus == NS_ERROR_OFFLINE ? 1 : 0,
+      aStatus == NS_ERROR_MALWARE_URI ? 1 : 0,
+      aStatus == NS_ERROR_PHISHING_URI ? 1 : 0,
+      aStatus == NS_ERROR_UNWANTED_URI ? 1 : 0,
+      aStatus == NS_ERROR_HARMFUL_URI ? 1 : 0,
+      aStatus == NS_ERROR_UNSAFE_CONTENT_TYPE ? 1 : 0);
+  const int32_t fbAnyD = fb_media_dsh9_is_any_frame_err_d(
+      aStatus == NS_ERROR_INTERCEPTION_FAILED ? 1 : 0,
+      aStatus == NS_ERROR_NET_INADEQUATE_SECURITY ? 1 : 0,
+      aStatus == NS_ERROR_NET_HTTP2_SENT_GOAWAY ? 1 : 0,
+      aStatus == NS_ERROR_NET_HTTP3_PROTOCOL_ERROR ? 1 : 0,
+      aStatus == NS_ERROR_BASIC_HTTP_AUTH_DISABLED ? 1 : 0,
+      aStatus == NS_ERROR_HTTP_AUTH_SCHEME_DISABLED ? 1 : 0);
+  const int32_t fbAnyE = fb_media_dsh9_is_any_frame_err_e(
+      aStatus == NS_ERROR_DOM_BAD_URI ? 1 : 0,
+      aStatus == NS_ERROR_FILE_NOT_FOUND ? 1 : 0,
+      aStatus == NS_ERROR_FILE_ACCESS_DENIED ? 1 : 0,
+      aStatus == NS_ERROR_CORRUPTED_CONTENT ? 1 : 0,
+      aStatus == NS_ERROR_INVALID_CONTENT_ENCODING ? 1 : 0,
+      NS_ERROR_GET_MODULE(aStatus) == NS_ERROR_MODULE_SECURITY ? 1 : 0);
+  if (fb_media_dsh9_is_err_any_frame_match(fbAnyA, fbAnyB, fbAnyC, fbAnyD,
+                                           fbAnyE)) {
+    // Errors to be shown for any frame
+    return aStatus;
+  }
+
+  if (fb_media_dsh9_is_unknown_proto_status(
+          aStatus == NS_ERROR_UNKNOWN_PROTOCOL ? 1 : 0)) {
+    nsCOMPtr<nsILoadInfo> info = aChannel->LoadInfo();
+    if (fb_media_dsh9_is_unknown_proto_blocked(
+            info->TriggeringPrincipal()->IsSystemPrincipal() ? 1 : 0,
+            BasePrincipal::Cast(info->TriggeringPrincipal())->AddonPolicy()
+                ? 1
+                : 0)) {
+      if (fb_media_dsh9_is_has_skipped_out_ptr(
+              aSkippedUnknownProtocolNavigation ? 1 : 0)) {
+        *aSkippedUnknownProtocolNavigation = true;
+      }
+      return NS_OK;
+    }
+    return aStatus;
+  }
+
+  if (fb_media_dsh9_is_doc_not_cached_status(
+          aStatus == NS_ERROR_DOCUMENT_NOT_CACHED ? 1 : 0)) {
+    if (fb_media_dsh9_is_doc_not_cached_offline(aLoadType, LOAD_CMD_HISTORY)) {
+      return NS_ERROR_OFFLINE;
+    }
+    return aStatus;
+  }
+#else
   if ((aStatus == NS_ERROR_UNKNOWN_HOST ||
        aStatus == NS_ERROR_CONNECTION_REFUSED ||
        aStatus == NS_ERROR_UNKNOWN_PROXY_HOST ||
@@ -8532,6 +8729,7 @@ nsresult nsDocShell::FilterStatusForErrorPage(
     }
     return aStatus;
   }
+#endif
 
   return NS_OK;
 }
@@ -8540,7 +8738,11 @@ nsresult nsDocShell::EndPageLoad(nsIChannel* aChannel, nsresult aStatus) {
   MOZ_LOG(gDocShellLeakLog, LogLevel::Debug,
           ("DOCSHELL %p EndPageLoad status: %" PRIx32 "\n", this,
            static_cast<uint32_t>(aStatus)));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh9_is_end_page_no_channel(aChannel ? 1 : 0)) {
+#else
   if (!aChannel) {
+#endif
     return NS_ERROR_NULL_POINTER;
   }
 
@@ -8553,7 +8755,11 @@ nsresult nsDocShell::EndPageLoad(nsIChannel* aChannel, nsresult aStatus) {
   if (reporter) {
     nsCOMPtr<nsILoadGroup> loadGroup;
     aChannel->GetLoadGroup(getter_AddRefs(loadGroup));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh9_has_load_group_for_console(loadGroup ? 1 : 0)) {
+#else
     if (loadGroup) {
+#endif
       reporter->FlushConsoleReports(loadGroup);
     } else {
       reporter->FlushConsoleReports(GetDocument());
@@ -8570,7 +8776,12 @@ nsresult nsDocShell::EndPageLoad(nsIChannel* aChannel, nsresult aStatus) {
   if (timingChannel) {
     TimeStamp channelCreationTime;
     rv = timingChannel->GetChannelCreation(&channelCreationTime);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh9_has_timing_creation_ts(
+            NS_SUCCEEDED(rv) ? 1 : 0, channelCreationTime.IsNull() ? 1 : 0)) {
+#else
     if (NS_SUCCEEDED(rv) && !channelCreationTime.IsNull()) {
+#endif
       glean::performance_page::total_content_page_load.AccumulateRawDuration(
           TimeStamp::Now() - channelCreationTime);
     }
@@ -8580,11 +8791,19 @@ nsresult nsDocShell::EndPageLoad(nsIChannel* aChannel, nsresult aStatus) {
   mTiming = nullptr;
 
   // clean up reload state for meta charset
+#ifdef MOZ_FIREBLOOD_GECKO
+  mCharsetReloadState = fb_media_dsh9_next_charset_reload_state(
+                            static_cast<uint32_t>(mCharsetReloadState),
+                            static_cast<uint32_t>(eCharsetReloadRequested))
+                            ? eCharsetReloadStopOrigional
+                            : eCharsetReloadInit;
+#else
   if (eCharsetReloadRequested == mCharsetReloadState) {
     mCharsetReloadState = eCharsetReloadStopOrigional;
   } else {
     mCharsetReloadState = eCharsetReloadInit;
   }
+#endif
 
   //
   // one of many safeguards that prevent death and destruction if
@@ -8595,7 +8814,12 @@ nsresult nsDocShell::EndPageLoad(nsIChannel* aChannel, nsresult aStatus) {
 
   // Notify the DocumentViewer that the Document has finished loading.  This
   // will cause any OnLoad(...) and PopState(...) handlers to fire.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh9_should_fire_load_complete(mEODForCurrentDocument ? 1 : 0,
+                                              mDocumentViewer ? 1 : 0)) {
+#else
   if (!mEODForCurrentDocument && mDocumentViewer) {
+#endif
     mIsExecutingOnLoadHandler = true;
     nsCOMPtr<nsIDocumentViewer> viewer = mDocumentViewer;
     viewer->LoadComplete(aStatus);
@@ -8609,7 +8833,11 @@ nsresult nsDocShell::EndPageLoad(nsIChannel* aChannel, nsresult aStatus) {
    * form value restoration or load from server.
    */
   nsCOMPtr<nsIHttpChannel> httpChannel(do_QueryInterface(aChannel));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh9_is_not_http_chan_for_end(httpChannel ? 1 : 0)) {
+#else
   if (!httpChannel) {
+#endif
     // HttpChannel could be hiding underneath a Multipart channel.
     GetHttpChannel(aChannel, getter_AddRefs(httpChannel));
   }
@@ -8618,7 +8846,13 @@ nsresult nsDocShell::EndPageLoad(nsIChannel* aChannel, nsresult aStatus) {
 
   // if there's a refresh header in the channel, this method
   // will set it up for us.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh9_should_refresh_uri_from_queue(
+          mBrowsingContext->IsActive() ? 1 : 0,
+          mDisableMetaRefreshWhenInactive ? 1 : 0))
+#else
   if (mBrowsingContext->IsActive() || !mDisableMetaRefreshWhenInactive)
+#endif
     RefreshURIFromQueue();
 
   // Test whether this is the top frame or a subframe
@@ -8627,17 +8861,29 @@ nsresult nsDocShell::EndPageLoad(nsIChannel* aChannel, nsresult aStatus) {
   bool hadErrorStatus = false;
   // If status code indicates an error it means that DocumentChannel already
   // tried to fixup the uri and failed. Throw an error dialog box here.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh9_is_end_page_status_failed(NS_FAILED(aStatus) ? 1 : 0)) {
+#else
   if (NS_FAILED(aStatus)) {
+#endif
     // If we got CONTENT_BLOCKED from EndPageLoad, then we need to fire
     // the error event to our embedder, since tests are relying on this.
     // The error event is usually fired by the caller of InternalLoad, but
     // this particular error can happen asynchronously.
     // Bug 1629201 is filed for having much clearer decision making around
     // which cases need error events.
+#ifdef MOZ_FIREBLOOD_GECKO
+    bool fireFrameErrorEvent =
+        fb_media_dsh9_is_frame_error_event_status(
+            aStatus == NS_ERROR_CONTENT_BLOCKED_SHOW_ALT ? 1 : 0,
+            aStatus == NS_ERROR_CONTENT_BLOCKED ? 1 : 0,
+            aStatus == NS_ERROR_CONNECTION_ALLOWLIST_VIOLATION ? 1 : 0) != 0;
+#else
     bool fireFrameErrorEvent =
         (aStatus == NS_ERROR_CONTENT_BLOCKED_SHOW_ALT ||
          aStatus == NS_ERROR_CONTENT_BLOCKED ||
          aStatus == NS_ERROR_CONNECTION_ALLOWLIST_VIOLATION);
+#endif
     UnblockEmbedderLoadEventForFailure(fireFrameErrorEvent);
 
     bool skippedUnknownProtocolNavigation = false;
@@ -8645,14 +8891,30 @@ nsresult nsDocShell::EndPageLoad(nsIChannel* aChannel, nsresult aStatus) {
                                        mBrowsingContext->GetUseErrorPages(),
                                        &skippedUnknownProtocolNavigation);
     hadErrorStatus = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh9_should_display_load_err_end(NS_FAILED(aStatus) ? 1 : 0,
+                                                  mIsBeingDestroyed ? 1 : 0)) {
+      DisplayLoadError(aStatus, url, nullptr, aChannel);
+    } else if (NS_SUCCEEDED(aStatus) &&
+               fb_media_dsh9_should_report_skipped_proto(
+                   skippedUnknownProtocolNavigation ? 1 : 0)) {
+#else
     if (NS_FAILED(aStatus)) {
       if (!mIsBeingDestroyed) {
         DisplayLoadError(aStatus, url, nullptr, aChannel);
       }
     } else if (skippedUnknownProtocolNavigation) {
+#endif
       nsAutoCString sanitized;
       nsTArray<nsString> params;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_dsh9_has_sanitized_uri_ok(
+              NS_SUCCEEDED(NS_GetSanitizedURIStringFromURI(url, sanitized))
+                  ? 1
+                  : 0)) {
+#else
       if (NS_SUCCEEDED(NS_GetSanitizedURIStringFromURI(url, sanitized))) {
+#endif
         params.AppendElement(NS_ConvertUTF8toUTF16(sanitized));
       } else {
         params.AppendElement(u"(unknown uri)"_ns);
@@ -8664,7 +8926,11 @@ nsresult nsDocShell::EndPageLoad(nsIChannel* aChannel, nsresult aStatus) {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh9_should_skip_session_store_err(hadErrorStatus ? 1 : 0)) {
+#else
   if (hadErrorStatus) {
+#endif
     // Don't send session store updates if the reason EndPageLoad was called is
     // because we are process switching. Sometimes the update takes too long and
     // incorrectly overrides session store data from the following load.
@@ -8692,6 +8958,15 @@ nsresult nsDocShell::EndPageLoad(nsIChannel* aChannel, nsresult aStatus) {
 //*****************************************************************************
 
 bool nsDocShell::VerifyDocumentViewer() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh9_is_verify_viewer_ok(mDocumentViewer ? 1 : 0)) {
+    return true;
+  }
+  if (fb_media_dsh9_is_verify_viewer_dying(mIsBeingDestroyed ? 1 : 0)) {
+    return false;
+  }
+  if (fb_media_dsh9_is_verify_viewer_uninit(mInitialized ? 1 : 0)) {
+#else
   if (mDocumentViewer) {
     return true;
   }
@@ -8699,6 +8974,7 @@ bool nsDocShell::VerifyDocumentViewer() {
     return false;
   }
   if (!mInitialized) {
+#endif
     // The viewer should be created during docshell initialization. If something
     // wants a viewer or document, it has to initialize the docshell first.
     MOZ_ASSERT_UNREACHABLE(
@@ -8712,7 +8988,11 @@ bool nsDocShell::VerifyDocumentViewer() {
 nsresult nsDocShell::CreateInitialDocumentViewer(
     nsIOpenWindowInfo* aOpenWindowInfo,
     mozilla::dom::WindowGlobalChild* aWindowActor) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh9_is_create_init_viewer_dying(mIsBeingDestroyed ? 1 : 0)) {
+#else
   if (mIsBeingDestroyed) {
+#endif
     return NS_ERROR_FAILURE;
   }
   MOZ_DIAGNOSTIC_ASSERT(!mDocumentViewer);
@@ -8765,7 +9045,11 @@ static void CreateAboutBlankAncestorOriginsForNonTopLevel(Document* aDoc) {
   MOZ_ASSERT(bc && !bc->IsDiscarded() && bc->GetEmbedderElement());
   // We're not even going to attempt to deal with location.ancestorOrigins stuff
   // in the parent process.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh9_is_not_content_proc(XRE_IsContentProcess() ? 1 : 0)) {
+#else
   if (!XRE_IsContentProcess()) {
+#endif
     return;
   }
 
@@ -8775,7 +9059,13 @@ static void CreateAboutBlankAncestorOriginsForNonTopLevel(Document* aDoc) {
   // origins list for this browsing context `bc`
   (void)ContentChild::GetSingleton()->SendUpdateAncestorOriginsList(bc);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool masked =
+      fb_media_dsh9_is_masked_referrer_policy(
+          referrerPolicy == ReferrerPolicy::No_referrer ? 1 : 0) != 0;
+#else
   const bool masked = referrerPolicy == ReferrerPolicy::No_referrer;
+#endif
   BrowsingContext* parent = bc->GetParent();
   MOZ_DIAGNOSTIC_ASSERT(parent && parent->IsInProcess() &&
                         parent->GetExtantDocument());
@@ -8804,7 +9094,13 @@ static void CreateAboutBlankAncestorOriginsForNonTopLevel(Document* aDoc) {
     for (auto* ancestor = parent->GetParent(); ancestor;
          ancestor = ancestor->GetParent()) {
       auto* principal = getPrincipal(ancestor);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_dsh9_is_same_ancestor_principal(
+              principal ? 1 : 0,
+              (principal && principal->Equals(parentDocPrincipal)) ? 1 : 0)) {
+#else
       if (principal && principal->Equals(parentDocPrincipal)) {
+#endif
         // same principal, same process, adding nullptr for
         // parentContextToCopyAncestorListFrom
         ancestorContextToCopyAncestorListFrom = ancestor;
