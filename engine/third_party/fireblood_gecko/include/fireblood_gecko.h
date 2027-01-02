@@ -25992,6 +25992,54 @@ int32_t fb_http_nullc_stamp_is_null(uint32_t is_null);
 int64_t fb_http_nullc_time_usec(int64_t creation_usec, double delta_sec);
 int32_t fb_http_hecmd_has_h1(uint32_t has_ptr);
 
+/* ---------- Wave 92: mega hot-path netwerk/ & security/ (46 exports) ---------- */
+int32_t fb_net_cks_samesite_action(uint32_t same_site, uint32_t strict_v, uint32_t none_v, uint32_t unset_v, uint32_t lax_by_default);
+int32_t fb_net_cks_allow_boomerang(uint32_t lax_by_default, uint32_t is_unset, uint32_t had_cross_site_redir, uint32_t pref_on);
+int32_t fb_net_cks_lax_post_ok(int64_t current_us, int64_t update_us, int64_t timeout_sec);
+int32_t fb_net_cks_storage_kind(uint32_t in_shutdown, uint32_t no_persistent);
+int32_t fb_net_cks_use_child(uint32_t is_child);
+int32_t fb_net_cks_init_cookie_ok(uint32_t rv_succeeded);
+int32_t fb_net_cks_pb_behavior_pick(uint32_t has_pb_pref, uint32_t has_reg_pref);
+int32_t fb_net_cks_retire_ok(uint32_t has_persistent);
+int32_t fb_net_cks_should_close(uint32_t has_persistent);
+uint32_t fb_net_trr2_priority(uint32_t high_prio_pref, uint32_t high_val, uint32_t norm_val);
+int32_t fb_net_trr2_type_allowed(uint32_t trr_type, uint32_t t_a, uint32_t t_aaaa, uint32_t t_ns, uint32_t t_txt, uint32_t t_svcb, uint32_t t_httpssvc);
+int32_t fb_net_trr2_should_check_blocklist(uint32_t trr_type, uint32_t t_a, uint32_t t_aaaa, uint32_t eff_mode, uint32_t only_mode);
+int32_t fb_net_trr2_query_prefix_kind(uint32_t query_empty);
+uint32_t fb_net_trr2_fresh_conn_flags(uint32_t base_flags, uint32_t use_fresh, uint32_t fresh_flag);
+int32_t fb_net_trr2_should_fail_run(uint32_t has_service, uint32_t send_failed);
+int32_t fb_net_trr2_is_timeout_timer(uint32_t timer_eq);
+int32_t fb_net_trr2_can_send_http(uint32_t is_cancelled, uint32_t type_ok, uint32_t blocked);
+int32_t fb_net_trr2_channel_ok(uint32_t rv_failed, uint32_t has_chan);
+int32_t fb_net_trr2_has_packet(uint32_t has_ptr);
+int32_t fb_http_ccv_brotli_need_dict(uint32_t mode, uint32_t dict_mode);
+int32_t fb_http_ccv_dict_ready_ok(uint32_t dict_ready);
+int32_t fb_http_ccv_should_attach_dict(uint64_t dict_len);
+int32_t fb_http_ccv_should_end_zlib(uint32_t stream_init, uint32_t stream_ended);
+int32_t fb_http_ccv_should_report_err(uint32_t is_private);
+int32_t fb_http_ccv_zstd_is_dict_mode(uint32_t mode, uint32_t dict_mode);
+int32_t fb_http_ccv_has_retarget_req(uint32_t has_ptr);
+int32_t fb_sec_sscv_override_allowed(uint32_t is_ipv6);
+int32_t fb_sec_sscv_has_sss(uint32_t has_ptr);
+int32_t fb_sec_sscv_has_pkps(uint32_t has_ptr);
+int32_t fb_sec_sscv_has_pool(uint32_t has_ptr);
+int32_t fb_sec_sscv_step_ok(uint32_t rv_failed);
+uint32_t fb_sec_tsi_old_error_category(uint32_t is_untrusted, uint32_t is_domain, uint32_t is_time, uint32_t c_trust, uint32_t c_domain, uint32_t c_time, uint32_t c_unset);
+int32_t fb_sec_tsi_has_error_name(uint32_t has_ptr);
+int32_t fb_sec_tsi_write_ok(uint32_t rv_failed);
+uint32_t fb_sec_tsi_pick_u16(uint32_t is_some, uint32_t val);
+int32_t fb_sec_tsi_pick_bool(uint32_t is_some, uint32_t val);
+int32_t fb_sec_tsi_status_present(uint32_t present);
+int32_t fb_sec_tsi_iid_match(uint32_t eq);
+int32_t fb_sec_tsi_has_cert_qi(uint32_t has_cert, uint32_t has_qi);
+int32_t fb_net_sks_path_fits(uint64_t buf_size, uint64_t path_len);
+int32_t fb_net_sks_str_fits(uint64_t str_len, uint64_t max_len);
+int32_t fb_net_sks_addr_family_kind(uint32_t family, uint32_t af_inet, uint32_t af_inet6);
+int32_t fb_net_sks_is_connected(uint32_t state, uint32_t connected_state);
+int32_t fb_net_sks_has_pending_err(int32_t err_code);
+int32_t fb_net_itp_can_notify(uint32_t has_listener, uint32_t has_transport);
+int32_t fb_net_itp_notify_ok(uint32_t rv_succeeded);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

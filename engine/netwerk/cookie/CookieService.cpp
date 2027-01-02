@@ -107,15 +107,30 @@ void MigrateCookieLifetimePrefs() {
 // static
 uint32_t nsICookieManager::GetCookieBehavior(bool aIsPrivate) {
   if (aIsPrivate) {
-    // To sync the cookieBehavior pref between regular and private mode in ETP
-    // custom mode, we will return the regular cookieBehavior pref for private
-    // mode when
-    //   1. The regular cookieBehavior pref has a non-default value.
-    //   2. And the private cookieBehavior pref has a default value.
-    // Also, this can cover the migration case where the user has a non-default
-    // cookieBehavior before the private cookieBehavior was introduced. The
-    // getter here will directly return the regular cookieBehavior, so that the
-    // cookieBehavior for private mode is consistent.
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t hasPb =
+        mozilla::Preferences::HasUserValue(
+            "network.cookie.cookieBehavior.pbmode")
+            ? 1u
+            : 0u;
+    const uint32_t hasReg =
+        hasPb ? 0u
+              : (mozilla::Preferences::HasUserValue(
+                     "network.cookie.cookieBehavior")
+                     ? 1u
+                     : 0u);
+    const int32_t pick = fb_net_cks_pb_behavior_pick(hasPb, hasReg);
+    if (pick == 1) {
+      return MakeCookieBehavior(
+          mozilla::StaticPrefs::network_cookie_cookieBehavior_pbmode());
+    }
+    if (pick == 2) {
+      return MakeCookieBehavior(
+          mozilla::StaticPrefs::network_cookie_cookieBehavior());
+    }
+    return MakeCookieBehavior(
+        mozilla::StaticPrefs::network_cookie_cookieBehavior_pbmode());
+#else
     if (mozilla::Preferences::HasUserValue(
             "network.cookie.cookieBehavior.pbmode")) {
       return MakeCookieBehavior(
@@ -129,6 +144,7 @@ uint32_t nsICookieManager::GetCookieBehavior(bool aIsPrivate) {
 
     return MakeCookieBehavior(
         mozilla::StaticPrefs::network_cookie_cookieBehavior_pbmode());
+#endif
   }
   return MakeCookieBehavior(
       mozilla::StaticPrefs::network_cookie_cookieBehavior());
@@ -152,6 +168,41 @@ bool ProcessSameSiteCookieForForeignRequest(nsIChannel* aChannel,
                                             bool aIsSafeTopLevelNav,
                                             bool aHadCrossSiteRedirects,
                                             bool aLaxByDefault) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t ssAct = fb_net_cks_samesite_action(
+      static_cast<uint32_t>(aCookie->SameSite()),
+      static_cast<uint32_t>(nsICookie::SAMESITE_STRICT),
+      static_cast<uint32_t>(nsICookie::SAMESITE_NONE),
+      static_cast<uint32_t>(nsICookie::SAMESITE_UNSET), aLaxByDefault ? 1u : 0u);
+  if (ssAct == 0) {
+    return false;
+  }
+  if (ssAct == 1) {
+    return true;
+  }
+
+  if (fb_net_cks_allow_boomerang(
+          aLaxByDefault ? 1u : 0u,
+          aCookie->SameSite() == nsICookie::SAMESITE_UNSET ? 1u : 0u,
+          aHadCrossSiteRedirects ? 1u : 0u,
+          StaticPrefs::
+                  network_cookie_sameSite_laxByDefault_allowBoomerangRedirect()
+              ? 1u
+              : 0u)) {
+    return true;
+  }
+
+  int64_t currentTimeInUsec = PR_Now();
+  if (aLaxByDefault && aCookie->SameSite() == nsICookie::SAMESITE_UNSET &&
+      fb_net_cks_lax_post_ok(
+          static_cast<int64_t>(currentTimeInUsec),
+          static_cast<int64_t>(aCookie->UpdateTimeInUSec()),
+          static_cast<int64_t>(
+              StaticPrefs::network_cookie_sameSite_laxPlusPOST_timeout())) &&
+      !NS_IsSafeMethodNav(aChannel)) {
+    return true;
+  }
+#else
   // If it's a cross-site request and the cookie is same site only (strict)
   // don't send it.
   if (aCookie->SameSite() == nsICookie::SAMESITE_STRICT) {
@@ -186,6 +237,7 @@ bool ProcessSameSiteCookieForForeignRequest(nsIChannel* aChannel,
       !NS_IsSafeMethodNav(aChannel)) {
     return true;
   }
+#endif
 
   MOZ_ASSERT(
       (aLaxByDefault && aCookie->SameSite() == nsICookie::SAMESITE_UNSET) ||
@@ -203,9 +255,15 @@ bool ProcessSameSiteCookieForForeignRequest(nsIChannel* aChannel,
  ******************************************************************************/
 
 already_AddRefed<nsICookieService> CookieService::GetXPCOMSingleton() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cks_use_child(IsNeckoChild() ? 1u : 0u)) {
+    return CookieServiceChild::GetSingleton();
+  }
+#else
   if (IsNeckoChild()) {
     return CookieServiceChild::GetSingleton();
   }
+#endif
 
   return GetSingleton();
 }
@@ -227,7 +285,12 @@ already_AddRefed<CookieService> CookieService::GetSingleton() {
   // we can deny the creation of the CookieService as a whole.
   gCookieService = new CookieService();
   if (gCookieService) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_cks_init_cookie_ok(
+            NS_SUCCEEDED(gCookieService->Init()) ? 1u : 0u)) {
+#else
     if (NS_SUCCEEDED(gCookieService->Init())) {
+#endif
       ClearOnShutdown(&gCookieService);
     } else {
       gCookieService = nullptr;
@@ -280,6 +343,25 @@ void CookieService::InitCookieStorages() {
   NS_ASSERTION(!mPersistentStorage, "already have a default CookieStorage");
   NS_ASSERTION(!mPrivateStorage, "already have a private CookieStorage");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t inShutdown =
+      MOZ_UNLIKELY(AppShutdown::IsInOrBeyond(ShutdownPhase::AppShutdown)) ? 1u
+                                                                          : 0u;
+  const uint32_t noPersist =
+      inShutdown
+          ? 0u
+          : (MOZ_UNLIKELY(StaticPrefs::network_cookie_noPersistentStorage())
+                 ? 1u
+                 : 0u);
+  const int32_t skind = fb_net_cks_storage_kind(inShutdown, noPersist);
+  if (skind == 1) {
+    mPersistentStorage = new CookieDummyStorage();
+  } else if (skind == 2) {
+    mPersistentStorage = CookiePrivateStorage::Create();
+  } else {
+    mPersistentStorage = CookiePersistentStorage::Create();
+  }
+#else
   if (MOZ_UNLIKELY(AppShutdown::IsInOrBeyond(ShutdownPhase::AppShutdown))) {
     mPersistentStorage = new CookieDummyStorage();
   } else if (MOZ_UNLIKELY(StaticPrefs::network_cookie_noPersistentStorage())) {
@@ -287,13 +369,18 @@ void CookieService::InitCookieStorages() {
   } else {
     mPersistentStorage = CookiePersistentStorage::Create();
   }
+#endif
 
   mPrivateStorage = CookiePrivateStorage::Create();
 }
 
 void CookieService::RetirePersistentStorageForShutdown() {
   MOZ_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cks_retire_ok(mPersistentStorage ? 1u : 0u)) {
+#else
   if (mPersistentStorage) {
+#endif
     mRetiredStorage = std::move(mPersistentStorage);
     mPersistentStorage = new CookieDummyStorage();
   }
@@ -301,9 +388,15 @@ void CookieService::RetirePersistentStorageForShutdown() {
 
 void CookieService::CloseCookieStorages() {
   // return if we already closed
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_cks_should_close(mPersistentStorage ? 1u : 0u)) {
+    return;
+  }
+#else
   if (!mPersistentStorage) {
     return;
   }
+#endif
 
   // Let's nullify both storages before calling Close().
   RefPtr<CookieStorage> privateStorage;

@@ -90,7 +90,11 @@ NS_IMETHODIMP
 TransportSecurityInfo::GetErrorCodeString(nsAString& aErrorString) {
   const char* codeName = PR_ErrorToName(mErrorCode);
   aErrorString.Truncate();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_tsi_has_error_name(codeName ? 1u : 0u)) {
+#else
   if (codeName) {
+#endif
     aErrorString = NS_ConvertASCIItoUTF16(codeName);
   }
 
@@ -160,17 +164,41 @@ TransportSecurityInfo::ToString(nsACString& aResult) {
                                       NS_GET_IID(nsIX509Cert), true);
   NS_ENSURE_SUCCESS(rv, rv);
 
-  rv = objStream->Write16(mCipherSuite.isSome() ? *mCipherSuite : 0);
+  rv = objStream->Write16(
+#ifdef MOZ_FIREBLOOD_GECKO
+      static_cast<uint16_t>(fb_sec_tsi_pick_u16(
+          mCipherSuite.isSome() ? 1u : 0u,
+          mCipherSuite.isSome() ? static_cast<uint32_t>(*mCipherSuite) : 0u))
+#else
+      mCipherSuite.isSome() ? *mCipherSuite : 0
+#endif
+  );
   NS_ENSURE_SUCCESS(rv, rv);
 
-  rv = objStream->Write16(mProtocolVersion.isSome() ? *mProtocolVersion : 0);
+  rv = objStream->Write16(
+#ifdef MOZ_FIREBLOOD_GECKO
+      static_cast<uint16_t>(fb_sec_tsi_pick_u16(
+          mProtocolVersion.isSome() ? 1u : 0u,
+          mProtocolVersion.isSome() ? static_cast<uint32_t>(*mProtocolVersion)
+                                    : 0u))
+#else
+      mProtocolVersion.isSome() ? *mProtocolVersion : 0
+#endif
+  );
   NS_ENSURE_SUCCESS(rv, rv);
 
   rv = objStream->Write32(mOverridableErrorCategory.isSome()
                               ? *mOverridableErrorCategory
                               : OverridableErrorCategory::ERROR_UNSET);
   NS_ENSURE_SUCCESS(rv, rv);
-  rv = objStream->WriteBoolean(mIsEV.isSome() ? *mIsEV : false);
+  rv = objStream->WriteBoolean(
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_sec_tsi_pick_bool(mIsEV.isSome() ? 1u : 0u,
+                           (mIsEV.isSome() && *mIsEV) ? 1u : 0u) != 0
+#else
+      mIsEV.isSome() ? *mIsEV : false
+#endif
+  );
   NS_ENSURE_SUCCESS(rv, rv);
 
   rv = objStream->WriteBoolean(mIsEV.isSome());  // previously mHasIsEV
@@ -256,9 +284,15 @@ TransportSecurityInfo::ToString(nsACString& aResult) {
   }
 
   rv = stream->Finish(aResult);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_sec_tsi_write_ok(NS_FAILED(rv) ? 1u : 0u)) {
+    return rv;
+  }
+#else
   if (NS_FAILED(rv)) {
     return rv;
   }
+#endif
 
   return NS_OK;
 }
@@ -275,6 +309,21 @@ nsresult TransportSecurityInfo::ReadOldOverridableErrorBits(
   bool isUntrusted;
   rv = aStream->ReadBoolean(&isUntrusted);
   NS_ENSURE_SUCCESS(rv, rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  aOverridableErrorCategory = static_cast<OverridableErrorCategory>(
+      fb_sec_tsi_old_error_category(
+          isUntrusted ? 1u : 0u, isDomainMismatch ? 1u : 0u,
+          isNotValidAtThisTime ? 1u : 0u,
+          static_cast<uint32_t>(
+              nsITransportSecurityInfo::OverridableErrorCategory::ERROR_TRUST),
+          static_cast<uint32_t>(
+              nsITransportSecurityInfo::OverridableErrorCategory::ERROR_DOMAIN),
+          static_cast<uint32_t>(
+              nsITransportSecurityInfo::OverridableErrorCategory::ERROR_TIME),
+          static_cast<uint32_t>(
+              nsITransportSecurityInfo::OverridableErrorCategory::
+                  ERROR_UNSET)));
+#else
   if (isUntrusted) {
     aOverridableErrorCategory =
         nsITransportSecurityInfo::OverridableErrorCategory::ERROR_TRUST;
@@ -288,6 +337,7 @@ nsresult TransportSecurityInfo::ReadOldOverridableErrorBits(
     aOverridableErrorCategory =
         nsITransportSecurityInfo::OverridableErrorCategory::ERROR_UNSET;
   }
+#endif
 
   return NS_OK;
 }
@@ -304,9 +354,15 @@ nsresult TransportSecurityInfo::ReadSSLStatus(
   bool nsISSLStatusPresent;
   nsresult rv = aStream->ReadBoolean(&nsISSLStatusPresent);
   NS_ENSURE_SUCCESS(rv, rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_sec_tsi_status_present(nsISSLStatusPresent ? 1u : 0u)) {
+    return NS_OK;
+  }
+#else
   if (!nsISSLStatusPresent) {
     return NS_OK;
   }
+#endif
   // nsISSLStatus present.  Prepare to read elements.
   // Throw away cid, validate iid
   nsCID cid;
@@ -321,6 +377,22 @@ nsresult TransportSecurityInfo::ReadSSLStatus(
       0xca3b,
       0x498a,
       {0xb8, 0x89, 0x7c, 0x79, 0xcf, 0x28, 0xfe, 0xe8}};
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_sec_tsi_iid_match(iid.Equals(nsSSLStatusIID) ? 1u : 0u)) {
+    return NS_ERROR_UNEXPECTED;
+  }
+
+  nsCOMPtr<nsISupports> cert;
+  rv = aStream->ReadObject(true, getter_AddRefs(cert));
+  NS_ENSURE_SUCCESS(rv, rv);
+
+  if (cert) {
+    aServerCert = do_QueryInterface(cert);
+  }
+  if (fb_sec_tsi_has_cert_qi(cert ? 1u : 0u, aServerCert ? 1u : 0u) == 2) {
+    return NS_NOINTERFACE;
+  }
+#else
   if (!iid.Equals(nsSSLStatusIID)) {
     return NS_ERROR_UNEXPECTED;
   }
@@ -335,6 +407,7 @@ nsresult TransportSecurityInfo::ReadSSLStatus(
       return NS_NOINTERFACE;
     }
   }
+#endif
 
   uint16_t cipherSuite;
   rv = aStream->Read16(&cipherSuite);

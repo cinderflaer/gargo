@@ -56,11 +56,18 @@ NS_IMPL_ISUPPORTS_INHERITED(TRR, Runnable, nsIStreamListener, nsITimerCallback,
 
 NS_IMETHODIMP
 TRR::GetPriority(uint32_t* aPriority) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aPriority = fb_net_trr2_priority(
+      StaticPrefs::network_trr_high_priority_events() ? 1u : 0u,
+      static_cast<uint32_t>(nsIRunnablePriority::PRIORITY_MEDIUMHIGH),
+      static_cast<uint32_t>(nsIRunnablePriority::PRIORITY_NORMAL));
+#else
   if (StaticPrefs::network_trr_high_priority_events()) {
     *aPriority = nsIRunnablePriority::PRIORITY_MEDIUMHIGH;
   } else {
     *aPriority = nsIRunnablePriority::PRIORITY_NORMAL;
   }
+#endif
   return NS_OK;
 }
 
@@ -124,7 +131,11 @@ void TRR::HandleTimeout() {
 
 NS_IMETHODIMP
 TRR::Notify(nsITimer* aTimer) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_trr2_is_timeout_timer(aTimer == mTimeout ? 1u : 0u)) {
+#else
   if (aTimer == mTimeout) {
+#endif
     HandleTimeout();
   } else {
     MOZ_CRASH("Unknown timer");
@@ -138,16 +149,30 @@ TRR::Run() {
   MOZ_ASSERT_IF(TRRService::Get(),
                 NS_IsMainThread() || TRRService::Get()->IsOnTRRThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t hasSvc = TRRService::Get() ? 1u : 0u;
+  const uint32_t sendFail =
+      hasSvc ? (NS_FAILED(SendHTTPRequest()) ? 1u : 0u) : 0u;
+  if (fb_net_trr2_should_fail_run(hasSvc, sendFail)) {
+    RecordReason(TRRSkippedReason::TRR_SEND_FAILED);
+    FailData(NS_ERROR_FAILURE);
+  }
+#else
   if ((TRRService::Get() == nullptr) || NS_FAILED(SendHTTPRequest())) {
     RecordReason(TRRSkippedReason::TRR_SEND_FAILED);
     FailData(NS_ERROR_FAILURE);
     // The dtor will now be run
   }
+#endif
   return NS_OK;
 }
 
 DNSPacket* TRR::GetOrCreateDNSPacket() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_trr2_has_packet(mPacket ? 1u : 0u)) {
+#else
   if (!mPacket) {
+#endif
     mPacket = std::make_unique<DNSPacket>();
   }
 
@@ -174,8 +199,16 @@ nsresult TRR::CreateQueryURI(nsIURI** aOutURI) {
 }
 
 bool TRR::MaybeBlockRequest() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_trr2_should_check_blocklist(
+          static_cast<uint32_t>(mType), static_cast<uint32_t>(TRRTYPE_A),
+          static_cast<uint32_t>(TRRTYPE_AAAA),
+          static_cast<uint32_t>(mRec->mEffectiveTRRMode),
+          static_cast<uint32_t>(nsIRequest::TRR_ONLY_MODE))) {
+#else
   if (((mType == TRRTYPE_A) || (mType == TRRTYPE_AAAA)) &&
       mRec->mEffectiveTRRMode != nsIRequest::TRR_ONLY_MODE) {
+#endif
     // let NS resolves skip the blocklist check
     // we also don't check the blocklist for TRR only requests
     MOZ_ASSERT(mRec);
@@ -216,6 +249,27 @@ bool TRR::MaybeBlockRequest() {
 }
 
 nsresult TRR::SendHTTPRequest() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t typeOk =
+      fb_net_trr2_type_allowed(
+          static_cast<uint32_t>(mType), static_cast<uint32_t>(TRRTYPE_A),
+          static_cast<uint32_t>(TRRTYPE_AAAA),
+          static_cast<uint32_t>(TRRTYPE_NS), static_cast<uint32_t>(TRRTYPE_TXT),
+          static_cast<uint32_t>(TRRTYPE_SVCB),
+          static_cast<uint32_t>(TRRTYPE_HTTPSSVC)) != 0
+          ? 1u
+          : 0u;
+  const uint32_t blocked =
+      (!mCancelled && typeOk) ? (MaybeBlockRequest() ? 1u : 0u) : 0u;
+  const int32_t sendAct =
+      fb_net_trr2_can_send_http(mCancelled ? 1u : 0u, typeOk, blocked);
+  if (sendAct == 1 || sendAct == 2) {
+    return NS_ERROR_FAILURE;
+  }
+  if (sendAct == 3) {
+    return NS_ERROR_UNKNOWN_HOST;
+  }
+#else
   // This is essentially the "run" method - created from nsHostResolver
   if (mCancelled) {
     return NS_ERROR_FAILURE;
@@ -232,6 +286,7 @@ nsresult TRR::SendHTTPRequest() {
   if (MaybeBlockRequest()) {
     return NS_ERROR_UNKNOWN_HOST;
   }
+#endif
 
   LOG(("TRR::SendHTTPRequest resolve %s type %u\n", mHost.get(), mType));
 
@@ -267,11 +322,19 @@ nsresult TRR::SendHTTPRequest() {
       return rv;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_trr2_query_prefix_kind(query.IsEmpty() ? 1u : 0u)) {
+      query.Assign("?dns="_ns);
+    } else {
+      query.Append("&dns="_ns);
+    }
+#else
     if (query.IsEmpty()) {
       query.Assign("?dns="_ns);
     } else {
       query.Append("&dns="_ns);
     }
+#endif
     query.Append(encoded);
 
     rv = NS_MutateURI(dnsURI).SetQuery(query).Finalize(dnsURI);
@@ -300,6 +363,20 @@ nsresult TRR::SendHTTPRequest() {
   } else {
     rv = DNSUtils::CreateChannelHelper(dnsURI, getter_AddRefs(channel));
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_trr2_channel_ok(NS_FAILED(rv) ? 1u : 0u, channel ? 1u : 0u)) {
+    LOG(("TRR:SendHTTPRequest: NewChannel failed!\n"));
+    return rv;
+  }
+
+  auto loadFlags = fb_net_trr2_fresh_conn_flags(
+      static_cast<uint32_t>(nsIRequest::LOAD_ANONYMOUS |
+                            nsIRequest::INHIBIT_CACHING |
+                            nsIRequest::LOAD_BYPASS_CACHE |
+                            nsIChannel::LOAD_BYPASS_URL_CLASSIFIER),
+      mUseFreshConnection ? 1u : 0u,
+      static_cast<uint32_t>(nsIRequest::LOAD_FRESH_CONNECTION));
+#else
   if (NS_FAILED(rv) || !channel) {
     LOG(("TRR:SendHTTPRequest: NewChannel failed!\n"));
     return rv;
@@ -313,6 +390,7 @@ nsresult TRR::SendHTTPRequest() {
     // to clear out any connection with the current conn info.
     loadFlags |= nsIRequest::LOAD_FRESH_CONNECTION;
   }
+#endif
   channel->SetLoadFlags(loadFlags);
   NS_ENSURE_SUCCESS(rv, rv);
 

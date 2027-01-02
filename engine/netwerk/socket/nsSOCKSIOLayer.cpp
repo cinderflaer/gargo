@@ -76,8 +76,21 @@ class nsSOCKSSocketInfo : public nsIDNSListener {
   void SetConnectTimeout(PRIntervalTime to);
   PRStatus DoHandshake(PRFileDesc* fd, int16_t oflags = -1);
   int16_t GetPollFlags() const;
-  bool IsConnected() const { return mState == SOCKS_CONNECTED; }
-  bool HasPendingError() const { return mPendingError != 0; }
+  bool IsConnected() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_net_sks_is_connected(static_cast<uint32_t>(mState),
+                                   static_cast<uint32_t>(SOCKS_CONNECTED)) != 0;
+#else
+    return mState == SOCKS_CONNECTED;
+#endif
+  }
+  bool HasPendingError() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_net_sks_has_pending_err(static_cast<int32_t>(mPendingError)) != 0;
+#else
+    return mPendingError != 0;
+#endif
+  }
   void ForgetFD() { mFD = nullptr; }
   void SetNamedPipeFD(PRFileDesc* fd) { mFD = fd; }
 
@@ -153,10 +166,18 @@ class nsSOCKSSocketInfo : public nsIDNSListener {
       return rv;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_net_sks_path_fits(static_cast<uint64_t>(sizeof(aProxyAddr->local.path)),
+                              static_cast<uint64_t>(path.Length()))) {
+      NS_WARNING("domain socket path too long.");
+      return NS_ERROR_FAILURE;
+    }
+#else
     if (sizeof(aProxyAddr->local.path) <= path.Length()) {
       NS_WARNING("domain socket path too long.");
       return NS_ERROR_FAILURE;
     }
+#endif
 
     aProxyAddr->raw.family = AF_UNIX;
     strcpy(aProxyAddr->local.path, path.get());
@@ -297,21 +318,40 @@ class Buffer {
   }
 
   Buffer<Size - sizeof(IPv6Addr)> WriteNetAddr(const NetAddr* aAddr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int32_t fkind = fb_net_sks_addr_family_kind(
+        static_cast<uint32_t>(aAddr->raw.family),
+        static_cast<uint32_t>(AF_INET), static_cast<uint32_t>(AF_INET6));
+    if (fkind == 1) {
+      return Write(aAddr->inet.ip);
+    }
+    if (fkind == 2) {
+      return Write(aAddr->inet6.ip.u8);
+    }
+#else
     if (aAddr->raw.family == AF_INET) {
       return Write(aAddr->inet.ip);
     }
     if (aAddr->raw.family == AF_INET6) {
       return Write(aAddr->inet6.ip.u8);
     }
+#endif
     MOZ_ASSERT_UNREACHABLE("Unknown address family");
     return *this;
   }
 
   template <size_t MaxLength>
   Buffer<Size - MaxLength> WriteString(const nsACString& aStr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_net_sks_str_fits(static_cast<uint64_t>(aStr.Length()),
+                             static_cast<uint64_t>(MaxLength))) {
+      return Buffer<Size - MaxLength>(nullptr);
+    }
+#else
     if (aStr.Length() > MaxLength) {
       return Buffer<Size - MaxLength>(nullptr);
     }
+#endif
     return WritePtr<char, MaxLength>(aStr.Data(), aStr.Length());
   }
 

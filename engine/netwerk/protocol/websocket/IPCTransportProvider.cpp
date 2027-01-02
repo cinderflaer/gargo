@@ -8,6 +8,9 @@
 #include "nsIAsyncInputStream.h"
 #include "nsIAsyncOutputStream.h"
 #include "nsISocketTransport.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -51,6 +54,15 @@ NS_IMETHODIMP
 TransportProviderParent::OnUpgradeFailed(nsresult aErrorCode) { return NS_OK; }
 
 void TransportProviderParent::MaybeNotify() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_itp_can_notify(mListener ? 1u : 0u, mTransport ? 1u : 0u)) {
+    return;
+  }
+
+  DebugOnly<nsresult> rv =
+      mListener->OnTransportAvailable(mTransport, mSocketIn, mSocketOut);
+  MOZ_ASSERT(fb_net_itp_notify_ok(NS_SUCCEEDED(rv) ? 1u : 0u));
+#else
   if (!mListener || !mTransport) {
     return;
   }
@@ -58,6 +70,7 @@ void TransportProviderParent::MaybeNotify() {
   DebugOnly<nsresult> rv =
       mListener->OnTransportAvailable(mTransport, mSocketIn, mSocketOut);
   MOZ_ASSERT(NS_SUCCEEDED(rv));
+#endif
 }
 
 NS_IMPL_ISUPPORTS(TransportProviderChild, nsITransportProvider)

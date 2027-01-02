@@ -156,7 +156,11 @@ void InitializeSSLServerCertVerificationThreads() {
 // shutdown of the nsNSSComponent service. We use the
 // nsNSSShutdownPreventionLock where needed (not here) to prevent that.
 void StopSSLServerCertVerificationThreads() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_sscv_has_pool(gCertVerificationThreadPool ? 1u : 0u)) {
+#else
   if (gCertVerificationThreadPool) {
+#endif
     gCertVerificationThreadPool->Shutdown();
     NS_RELEASE(gCertVerificationThreadPool);
   }
@@ -300,6 +304,55 @@ static nsresult OverrideAllowedForHost(
   // address fails. We do this to avoid that. A more comprehensive fix would be
   // to have Necko provide an nsIURI to PSM and to use that here (and
   // everywhere). However, that would be a wide-spanning change.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_sscv_override_allowed(net_IsValidIPv6Addr(aHostname) ? 1u : 0u)) {
+    aOverrideAllowed = true;
+    return NS_OK;
+  }
+
+  bool strictTransportSecurityEnabled = false;
+  bool isStaticallyPinned = false;
+  nsCOMPtr<nsISiteSecurityService> sss(do_GetService(NS_SSSERVICE_CONTRACTID));
+  if (!fb_sec_sscv_has_sss(sss ? 1u : 0u)) {
+    MOZ_LOG(
+        gPIPNSSLog, LogLevel::Debug,
+        ("[0x%" PRIx64 "] Couldn't get nsISiteSecurityService to check HSTS",
+         aPtrForLog));
+    return NS_ERROR_FAILURE;
+  }
+
+  nsCOMPtr<nsIURI> uri;
+  nsresult rv = NS_NewURI(getter_AddRefs(uri), "https://"_ns + aHostname);
+  if (!fb_sec_sscv_step_ok(NS_FAILED(rv) ? 1u : 0u)) {
+    MOZ_LOG(gPIPNSSLog, LogLevel::Debug,
+            ("[0x%" PRIx64 "] Creating new URI failed", aPtrForLog));
+    return rv;
+  }
+
+  rv =
+      sss->IsSecureURI(uri, aOriginAttributes, &strictTransportSecurityEnabled);
+  if (!fb_sec_sscv_step_ok(NS_FAILED(rv) ? 1u : 0u)) {
+    MOZ_LOG(gPIPNSSLog, LogLevel::Debug,
+            ("[0x%" PRIx64 "] checking for HSTS failed", aPtrForLog));
+    return rv;
+  }
+
+  nsCOMPtr<nsIPublicKeyPinningService> pkps =
+      do_GetService(NS_PKPSERVICE_CONTRACTID, &rv);
+  if (!fb_sec_sscv_has_pkps(pkps ? 1u : 0u)) {
+    MOZ_LOG(gPIPNSSLog, LogLevel::Debug,
+            ("[0x%" PRIx64
+             "] Couldn't get nsIPublicKeyPinningService to check pinning",
+             aPtrForLog));
+    return NS_ERROR_FAILURE;
+  }
+  rv = pkps->HostHasPins(uri, &isStaticallyPinned);
+  if (!fb_sec_sscv_step_ok(NS_FAILED(rv) ? 1u : 0u)) {
+    MOZ_LOG(gPIPNSSLog, LogLevel::Debug,
+            ("[0x%" PRIx64 "] checking for static pin failed", aPtrForLog));
+    return rv;
+  }
+#else
   if (net_IsValidIPv6Addr(aHostname)) {
     aOverrideAllowed = true;
     return NS_OK;
@@ -349,6 +402,7 @@ static nsresult OverrideAllowedForHost(
             ("[0x%" PRIx64 "] checking for static pin failed", aPtrForLog));
     return rv;
   }
+#endif
 
   aOverrideAllowed = !strictTransportSecurityEnabled && !isStaticallyPinned;
   return NS_OK;

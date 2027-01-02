@@ -69,9 +69,18 @@ class BrotliWrapper {
       return false;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_http_ccv_brotli_need_dict(
+            static_cast<uint32_t>(aMode),
+            static_cast<uint32_t>(
+                nsHTTPCompressConv::HTTP_COMPRESS_BROTLI_DICTIONARY))) {
+      return true;
+    }
+#else
     if (aMode != nsHTTPCompressConv::HTTP_COMPRESS_BROTLI_DICTIONARY) {
       return true;
     }
+#endif
 
     nsCOMPtr<nsIHttpChannel> httpchannel(do_QueryInterface(aRequest));
     if (!httpchannel) {
@@ -82,6 +91,17 @@ class BrotliWrapper {
             getter_AddRefs(mDictionary))) &&
         mDictionary) {
       // Critical: Dictionary must be fully loaded before use
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (!fb_http_ccv_dict_ready_ok(
+              mDictionary->DictionaryReady() ? 1u : 0u)) {
+        DICTIONARY_LOG(("Brotli: dictionary not ready yet!"));
+        MOZ_ASSERT(false, "Dictionary should be ready before decompression");
+        return false;
+      }
+      size_t length = mDictionary->GetDictionary().length();
+      DICTIONARY_LOG(("Brotli: dictionary %zu bytes", length));
+      if (fb_http_ccv_should_attach_dict(static_cast<uint64_t>(length))) {
+#else
       if (!mDictionary->DictionaryReady()) {
         DICTIONARY_LOG(("Brotli: dictionary not ready yet!"));
         MOZ_ASSERT(false, "Dictionary should be ready before decompression");
@@ -90,6 +110,7 @@ class BrotliWrapper {
       size_t length = mDictionary->GetDictionary().length();
       DICTIONARY_LOG(("Brotli: dictionary %zu bytes", length));
       if (length > 0) {
+#endif
         BROTLI_BOOL result = BrotliDecoderAttachDictionary(
             &mState, BROTLI_SHARED_DICTIONARY_RAW, length,
             mDictionary->GetDictionary().begin());
@@ -131,7 +152,14 @@ class ZstdWrapper {
  public:
   ZstdWrapper(nsIRequest* aRequest, nsHTTPCompressConv::CompressMode aMode) {
     size_t length = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_ccv_zstd_is_dict_mode(
+            static_cast<uint32_t>(aMode),
+            static_cast<uint32_t>(
+                nsHTTPCompressConv::HTTP_COMPRESS_ZSTD_DICTIONARY))) {
+#else
     if (aMode == nsHTTPCompressConv::HTTP_COMPRESS_ZSTD_DICTIONARY) {
+#endif
       nsCOMPtr<nsIHttpChannel> httpchannel(do_QueryInterface(aRequest));
       if (httpchannel) {
         if (NS_FAILED(httpchannel->GetDecompressDictionary(
@@ -140,7 +168,12 @@ class ZstdWrapper {
           return;
         }
         // Critical: Dictionary must be fully loaded before use
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (!fb_http_ccv_dict_ready_ok(
+                mDictionary->DictionaryReady() ? 1u : 0u)) {
+#else
         if (!mDictionary->DictionaryReady()) {
+#endif
           DICTIONARY_LOG(("Zstd: dictionary not ready yet!"));
           MOZ_ASSERT(false, "Dictionary should be ready before decompression");
           mDictionary = nullptr;
@@ -242,15 +275,26 @@ nsHTTPCompressConv::~nsHTTPCompressConv() {
 
   // For some reason we are not getting Z_STREAM_END.  But this was also seen
   //    for mozilla bug 198133.  Need to handle this case.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ccv_should_end_zlib(mStreamInitialized ? 1u : 0u,
+                                  mStreamEnded ? 1u : 0u)) {
+#else
   if (mStreamInitialized && !mStreamEnded) {
+#endif
     inflateEnd(&d_stream);
   }
 }
 
 void nsHTTPCompressConv::ReportDecodingErrorWithSite(const nsACString& aLabel) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_http_ccv_should_report_err(mIsPrivateBrowsing ? 1u : 0u)) {
+    return;
+  }
+#else
   if (mIsPrivateBrowsing) {
     return;
   }
+#endif
 
   nsAutoCString site(mSite);
   if (site.IsEmpty()) {
@@ -346,9 +390,15 @@ nsHTTPCompressConv::MaybeRetarget(nsIRequest* request) {
   MOZ_ASSERT(NS_IsMainThread());
   nsresult rv;
   nsCOMPtr<nsIThreadRetargetableRequest> req = do_QueryInterface(request);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_http_ccv_has_retarget_req(req ? 1u : 0u)) {
+    return NS_ERROR_NO_INTERFACE;
+  }
+#else
   if (!req) {
     return NS_ERROR_NO_INTERFACE;
   }
+#endif
   if (!StaticPrefs::network_decompression_off_mainthread2()) {
     return NS_OK;
   }
