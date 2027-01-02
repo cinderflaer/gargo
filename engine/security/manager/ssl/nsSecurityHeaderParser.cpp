@@ -51,7 +51,13 @@ bool IsQuotedTextSymbol(signed char chr) {
 }
 
 // The octet following the "\" in a quoted pair can be anything 0-127.
-bool IsQuotedPairSymbol(signed char chr) { return (chr >= 0); }
+bool IsQuotedPairSymbol(signed char chr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_sec_is_quoted_pair_symbol(static_cast<int8_t>(chr)) == 1;
+#else
+  return (chr >= 0);
+#endif
+}
 
 static mozilla::LazyLogModule sSHParserLog("nsSecurityHeaderParser");
 

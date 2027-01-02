@@ -12132,6 +12132,46 @@ int32_t fb_sec_ocsp_len_le16(
     uint8_t *out_lo,
     uint8_t *out_hi);
 
+/* Wave 49: SSL Security Manager, PublicKeyPinning, CertOverride & WebTransport (Pure Blood) */
+int32_t fb_sec_is_quoted_pair_symbol(
+    int8_t ch);
+
+int32_t fb_sec_is_newline_u16(
+    uint16_t ch);
+
+uint64_t fb_sec_canon_host_trimmed_len(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+uint32_t fb_sec_pinning_mode_clamp(
+    uint32_t raw);
+
+int32_t fb_sec_pinning_bucket(
+    uint8_t is_moz,
+    int32_t id,
+    uint8_t passed);
+
+int32_t fb_sec_is_psm_error(
+    int32_t err,
+    int32_t base,
+    int32_t limit);
+
+int64_t fb_sec_expire_time_from_max_age(
+    uint64_t max_age,
+    int64_t now_usec);
+
+int32_t fb_sec_override_host_needs_brackets(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_sec_override_effective_port(
+    int32_t port);
+
+uint8_t fb_http_wt_err_from_nsresult(
+    uint32_t ns_err,
+    uint32_t base,
+    uint32_t end);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

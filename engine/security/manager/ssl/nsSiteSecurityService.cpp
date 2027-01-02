@@ -303,7 +303,11 @@ static void GetNormalizedStorageKey(const nsACString& hostname,
 // Expire times are in millis.  Since Headers max-age is in seconds, and
 // PR_Now() is in micros, normalize the units at milliseconds.
 static int64_t ExpireTimeFromMaxAge(uint64_t maxAge) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_sec_expire_time_from_max_age(maxAge, PR_Now());
+#else
   return (PR_Now() / PR_USEC_PER_MSEC) + ((int64_t)maxAge * PR_MSEC_PER_SEC);
+#endif
 }
 
 inline uint64_t AbsoluteDifference(int64_t a, int64_t b) {

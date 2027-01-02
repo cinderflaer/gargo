@@ -33,6 +33,9 @@
 #include "nsStreamUtils.h"
 #include "nsThreadUtils.h"
 #include "prenv.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::psm;
@@ -734,7 +737,15 @@ void nsCertOverrideService::GetHostWithPort(const nsACString& aHostName,
                                             int32_t aPort,
                                             nsACString& aRetval) {
   nsAutoCString hostPort;
-  if (aHostName.Contains(':')) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool needsBrackets =
+      fb_sec_override_host_needs_brackets(
+          reinterpret_cast<const uint8_t*>(aHostName.BeginReading()),
+          static_cast<uint64_t>(aHostName.Length())) == 1;
+#else
+  const bool needsBrackets = aHostName.Contains(':');
+#endif
+  if (needsBrackets) {
     // if aHostName is an IPv6 address, add brackets to match the internal
     // representation, which always stores IPv6 addresses with brackets
     hostPort.Append('[');
@@ -743,9 +754,13 @@ void nsCertOverrideService::GetHostWithPort(const nsACString& aHostName,
   } else {
     hostPort.Append(aHostName);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  aPort = fb_sec_override_effective_port(aPort);
+#else
   if (aPort == -1) {
     aPort = 443;
   }
+#endif
   if (!hostPort.IsEmpty()) {
     hostPort.Append(':');
     hostPort.AppendInt(aPort);

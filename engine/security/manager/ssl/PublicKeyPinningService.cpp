@@ -19,6 +19,9 @@
 #include "nsSiteSecurityService.h"
 #include "seccomon.h"
 #include "sechash.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::pkix;
@@ -36,6 +39,10 @@ enum class PinningMode : uint32_t {
 };
 
 PinningMode GetPinningMode() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<PinningMode>(fb_sec_pinning_mode_clamp(
+      StaticPrefs::security_cert_pinning_enforcement_level_DoNotUseDirectly()));
+#else
   PinningMode pinningMode = static_cast<PinningMode>(
       StaticPrefs::security_cert_pinning_enforcement_level_DoNotUseDirectly());
   switch (pinningMode) {
@@ -50,6 +57,7 @@ PinningMode GetPinningMode() {
     default:
       return PinningMode::Disabled;
   }
+#endif
 }
 
 /**
@@ -286,11 +294,17 @@ static nsresult CheckPinsForHostname(
       int32_t bucket;
       // We can collect per-host pinning violations for this host because it is
       // operationally critical to Firefox.
+#ifdef MOZ_FIREBLOOD_GECKO
+      bucket = fb_sec_pinning_bucket(staticFingerprints->mIsMoz ? 1u : 0u,
+                                     staticFingerprints->mId,
+                                     enforceTestModeResult ? 1u : 0u);
+#else
       if (staticFingerprints->mIsMoz) {
         bucket = staticFingerprints->mId * 2 + (enforceTestModeResult ? 1 : 0);
       } else {
         bucket = enforceTestModeResult ? 1 : 0;
       }
+#endif
       pinningTelemetryInfo->isMoz = staticFingerprints->mIsMoz;
       pinningTelemetryInfo->testMode = staticFingerprints->mTestMode;
       pinningTelemetryInfo->accumulateResult = true;
@@ -376,9 +390,18 @@ nsAutoCString PublicKeyPinningService::CanonicalizeHostname(
     const char* hostname) {
   nsAutoCString canonicalizedHostname(hostname);
   ToLowerCase(canonicalizedHostname);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint64_t trimmedLen = fb_sec_canon_host_trimmed_len(
+      reinterpret_cast<const uint8_t*>(canonicalizedHostname.BeginReading()),
+      static_cast<uint64_t>(canonicalizedHostname.Length()));
+  if (trimmedLen < static_cast<uint64_t>(canonicalizedHostname.Length())) {
+    canonicalizedHostname.Truncate(static_cast<size_t>(trimmedLen));
+  }
+#else
   while (canonicalizedHostname.Length() > 0 &&
          canonicalizedHostname.Last() == '.') {
     canonicalizedHostname.Truncate(canonicalizedHostname.Length() - 1);
   }
+#endif
   return canonicalizedHostname;
 }

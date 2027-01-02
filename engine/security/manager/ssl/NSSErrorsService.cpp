@@ -12,6 +12,9 @@
 #include "nsServiceManagerUtils.h"
 #include "secerr.h"
 #include "sslerr.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace psm {
@@ -38,8 +41,13 @@ static_assert(mozilla::pkix::ERROR_LIMIT ==
               "nsINSSErrorsService::MOZILLA_PKIX_ERROR_LIMIT do not match.");
 
 static bool IsPSMError(PRErrorCode error) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_sec_is_psm_error(error, mozilla::pkix::ERROR_BASE,
+                             mozilla::pkix::ERROR_LIMIT) == 1;
+#else
   return (error >= mozilla::pkix::ERROR_BASE &&
           error < mozilla::pkix::ERROR_LIMIT);
+#endif
 }
 
 NS_IMPL_ISUPPORTS(NSSErrorsService, nsINSSErrorsService)

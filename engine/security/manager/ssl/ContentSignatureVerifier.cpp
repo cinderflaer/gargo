@@ -23,6 +23,9 @@
 #include "nsWhitespaceTokenizer.h"
 #include "secerr.h"
 #include "ssl.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 NS_IMPL_ISUPPORTS(ContentSignatureVerifier, nsIContentSignatureVerifier)
 
@@ -146,7 +149,13 @@ void VerifyContentSignatureTask::CallCallback(nsresult rv) {
   }
 }
 
-bool IsNewLine(char16_t c) { return c == '\n' || c == '\r'; }
+bool IsNewLine(char16_t c) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_sec_is_newline_u16(static_cast<uint16_t>(c)) == 1;
+#else
+  return c == '\n' || c == '\r';
+#endif
+}
 
 nsresult ReadChainIntoCertList(const nsACString& aCertChain,
                                nsTArray<nsTArray<uint8_t>>& aCertList) {

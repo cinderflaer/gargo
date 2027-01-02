@@ -1300,6 +1300,12 @@ nsresult GetNSResultFromWebTransportError(uint8_t aErrorCode) {
 }
 
 uint8_t GetWebTransportErrorFromNSResult(nsresult aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_wt_err_from_nsresult(
+      static_cast<uint32_t>(aResult),
+      static_cast<uint32_t>(NS_ERROR_WEBTRANSPORT_CODE_BASE),
+      static_cast<uint32_t>(NS_ERROR_WEBTRANSPORT_CODE_END));
+#else
   if (aResult < NS_ERROR_WEBTRANSPORT_CODE_BASE ||
       aResult > NS_ERROR_WEBTRANSPORT_CODE_END) {
     return 0;
@@ -1307,6 +1313,7 @@ uint8_t GetWebTransportErrorFromNSResult(nsresult aResult) {
 
   return static_cast<uint8_t>((uint32_t)aResult -
                               (uint32_t)NS_ERROR_WEBTRANSPORT_CODE_BASE);
+#endif
 }
 
 uint64_t WebTransportErrorToHttp3Error(uint32_t aErrorCode) {
