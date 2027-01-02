@@ -107,7 +107,11 @@ BasePrincipal::GetHost(nsACString& aRes) {
   aRes.Truncate();
   nsCOMPtr<nsIURI> prinURI;
   nsresult rv = GetURI(getter_AddRefs(prinURI));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bprin3_fail_or_no_uri_a(NS_FAILED(rv) ? 1 : 0, prinURI ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || !prinURI) {
+#endif
     return NS_OK;
   }
   return prinURI->GetHost(aRes);
@@ -594,7 +598,11 @@ BasePrincipal::EqualsForPermission(nsIPrincipal* aOther, bool aExactHost,
   // Check if the host or any subdomain of their host matches.
   nsAutoCString otherHost;
   rv = otherURI->GetHost(otherHost);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bprin3_fail_or_empty_host(NS_FAILED(rv) ? 1 : 0, otherHost.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || otherHost.IsEmpty()) {
+#endif
     return NS_OK;
   }
 
@@ -662,7 +670,11 @@ BasePrincipal::EqualsURI(nsIURI* aOtherURI, bool* aResult) {
   *aResult = false;
   nsCOMPtr<nsIURI> prinURI;
   nsresult rv = GetURI(getter_AddRefs(prinURI));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bprin3_fail_or_no_uri_b(NS_FAILED(rv) ? 1 : 0, prinURI ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || !prinURI) {
+#endif
     return NS_OK;
   }
   return prinURI->EqualsExceptRef(aOtherURI, aResult);
@@ -734,7 +746,11 @@ nsresult BasePrincipal::CheckMayLoadHelper(nsIURI* aURI,
     rv = NS_URIChainHasFlags(aURI,
                              nsIProtocolHandler::URI_INHERITS_SECURITY_CONTEXT,
                              &doesInheritSecurityContext);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_bprin3_ok_and_inherits(NS_SUCCEEDED(rv) ? 1 : 0, doesInheritSecurityContext ? 1 : 0) != 0) {
+#else
     if (NS_SUCCEEDED(rv) && doesInheritSecurityContext) {
+#endif
       return NS_OK;
     }
   }
@@ -742,7 +758,11 @@ nsresult BasePrincipal::CheckMayLoadHelper(nsIURI* aURI,
   // Get the principal uri for the WebExtension access check or error.
   nsCOMPtr<nsIURI> prinURI;
   rv = GetURI(getter_AddRefs(prinURI));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bprin3_not_ok_and_uri(NS_SUCCEEDED(rv) ? 1 : 0, prinURI ? 1 : 0) != 0) {
+#else
   if (!(NS_SUCCEEDED(rv) && prinURI)) {
+#endif
     return NS_ERROR_DOM_BAD_URI;
   }
 
@@ -752,7 +772,11 @@ nsresult BasePrincipal::CheckMayLoadHelper(nsIURI* aURI,
   rv = NS_URIChainHasFlags(aURI,
                            nsIProtocolHandler::URI_IS_WEBEXTENSION_RESOURCE,
                            &isWebExtensionResource);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bprin3_ok_and_webext(NS_SUCCEEDED(rv) ? 1 : 0, isWebExtensionResource ? 1 : 0) != 0) {
+#else
   if (NS_SUCCEEDED(rv) && isWebExtensionResource) {
+#endif
     extensions::URLInfo urlInfo(aURI);
     if (RefPtr<extensions::WebExtensionPolicyCore> urlPolicyCore =
             ExtensionPolicyService::GetCoreByURL(urlInfo)) {
@@ -785,7 +809,11 @@ BasePrincipal::IsThirdPartyURI(nsIURI* aURI, bool* aRes) {
   // If we do not have a URI its always 3rd party.
   nsCOMPtr<nsIURI> prinURI;
   nsresult rv = GetURI(getter_AddRefs(prinURI));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bprin3_fail_or_no_uri_c(NS_FAILED(rv) ? 1 : 0, prinURI ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || !prinURI) {
+#endif
     return NS_OK;
   }
   ThirdPartyUtil* thirdPartyUtil = ThirdPartyUtil::GetInstance();
@@ -797,7 +825,11 @@ BasePrincipal::IsThirdPartyPrincipal(nsIPrincipal* aPrin, bool* aRes) {
   *aRes = true;
   nsCOMPtr<nsIURI> prinURI;
   nsresult rv = GetURI(getter_AddRefs(prinURI));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bprin3_fail_or_no_uri_d(NS_FAILED(rv) ? 1 : 0, prinURI ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || !prinURI) {
+#endif
     return NS_OK;
   }
   return aPrin->IsThirdPartyURI(prinURI, aRes);
@@ -823,7 +855,11 @@ BasePrincipal::IsSameOrigin(nsIURI* aURI, bool* aRes) {
   *aRes = false;
   nsCOMPtr<nsIURI> prinURI;
   nsresult rv = GetURI(getter_AddRefs(prinURI));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bprin3_fail_or_no_uri_e(NS_FAILED(rv) ? 1 : 0, prinURI ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || !prinURI) {
+#endif
     // Note that expanded and system principals return here, because they have
     // no URI.
     return NS_OK;
@@ -835,7 +871,11 @@ BasePrincipal::IsSameOrigin(nsIURI* aURI, bool* aRes) {
 NS_IMETHODIMP
 BasePrincipal::IsSameSite(nsIURI* aURI, bool* aRes) {
   *aRes = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bprin3_no_uri_or_not_content(aURI ? 1 : 0, (aURI && IsContentPrincipal()) ? 1 : 0) != 0) {
+#else
   if (!aURI || !IsContentPrincipal()) {
+#endif
     return NS_OK;
   }
   RefPtr<BasePrincipal> other =

@@ -1181,7 +1181,11 @@ void ProfileBuffer::MaybeStreamExecutionTraceToJSON(
         aGetStreamingParametersForThreadCallback,
     double aSinceTime) const {
   JS::ExecutionTrace trace;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pbe7_no_js_or_tracer(JS_IsInitialized() ? 1 : 0, (JS_IsInitialized() && JS_TracerSnapshotTrace(trace)) ? 1 : 0) != 0) {
+#else
   if (!JS_IsInitialized() || !JS_TracerSnapshotTrace(trace)) {
+#endif
     return;
   }
 
@@ -1522,7 +1526,11 @@ ProfilerThreadId ProfileBuffer::DoStreamSamplesAndMarkersToJSON(
 
             using FrameFlags = js::ProfilingStackFrame::Flags;
             uint32_t frameFlags = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_mod_pbe7_has_frame_flags(e.Has() ? 1 : 0, (e.Has() && e.Get().IsFrameFlags()) ? 1 : 0) != 0) {
+#else
             if (e.Has() && e.Get().IsFrameFlags()) {
+#endif
               frameFlags = uint32_t(e.Get().GetUint64());
               e.Next();
             }
@@ -1593,31 +1601,51 @@ ProfilerThreadId ProfileBuffer::DoStreamSamplesAndMarkersToJSON(
             }
 
             uint64_t innerWindowID = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_mod_pbe7_has_inner_win_id(e.Has() ? 1 : 0, (e.Has() && e.Get().IsInnerWindowID()) ? 1 : 0) != 0) {
+#else
             if (e.Has() && e.Get().IsInnerWindowID()) {
+#endif
               innerWindowID = uint64_t(e.Get().GetUint64());
               e.Next();
             }
 
             uint32_t sourceId = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_mod_pbe7_has_source_id(e.Has() ? 1 : 0, (e.Has() && e.Get().IsSourceId()) ? 1 : 0) != 0) {
+#else
             if (e.Has() && e.Get().IsSourceId()) {
+#endif
               sourceId = uint64_t(e.Get().GetUint32());
               e.Next();
             }
 
             Maybe<unsigned> line;
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_mod_pbe7_has_line_num(e.Has() ? 1 : 0, (e.Has() && e.Get().IsLineNumber()) ? 1 : 0) != 0) {
+#else
             if (e.Has() && e.Get().IsLineNumber()) {
+#endif
               line = Some(unsigned(e.Get().GetInt()));
               e.Next();
             }
 
             Maybe<unsigned> column;
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_mod_pbe7_has_col_num(e.Has() ? 1 : 0, (e.Has() && e.Get().IsColumnNumber()) ? 1 : 0) != 0) {
+#else
             if (e.Has() && e.Get().IsColumnNumber()) {
+#endif
               column = Some(unsigned(e.Get().GetInt()));
               e.Next();
             }
 
             Maybe<JS::ProfilingCategoryPair> categoryPair;
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_mod_pbe7_has_cat_pair(e.Has() ? 1 : 0, (e.Has() && e.Get().IsCategoryPair()) ? 1 : 0) != 0) {
+#else
             if (e.Has() && e.Get().IsCategoryPair()) {
+#endif
               categoryPair =
                   Some(JS::ProfilingCategoryPair(uint32_t(e.Get().GetInt())));
               e.Next();
@@ -1708,7 +1736,11 @@ ProfilerThreadId ProfileBuffer::DoStreamSamplesAndMarkersToJSON(
                                           unresponsiveDuration, runningTimes});
       };  // End of `ReadStack(EntryGetter&)` lambda.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_pbe7_has_time_a(e.Has() ? 1 : 0, (e.Has() && e.Get().IsTime()) ? 1 : 0) != 0) {
+#else
       if (e.Has() && e.Get().IsTime()) {
+#endif
         double time = e.Get().GetDouble();
         e.Next();
         // Note: Even if this sample is too old (before aSinceTime), we still
@@ -1933,7 +1965,11 @@ ProfilerThreadId ProfileBuffer::StreamSamplesToJSON(
                 (processedCount == 1 && aReadThreadId.IsSpecified()),
             "Unspecified aThreadId should only be used with 1-sample buffer");
 #endif  // DEBUG
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_pbe7_tid_unspec_or_eq(aThreadId.IsSpecified() ? 1 : 0, (aThreadId == aReadThreadId) ? 1 : 0) != 0) {
+#else
         if (!aThreadId.IsSpecified() || aThreadId == aReadThreadId) {
+#endif
           streamingParameters.emplace(aWriter, aUniqueStacks,
                                       previousStackState, stack);
         }
@@ -2033,7 +2069,11 @@ void ProfileBuffer::AddJITInfoForRange(
               continue;
             }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_mod_pbe7_has_time_b(e.Has() ? 1 : 0, (e.Has() && e.Get().IsTime()) ? 1 : 0) != 0) {
+#else
             if (e.Has() && e.Get().IsTime()) {
+#endif
               // Legacy stack.
               e.Next();
               while (e.Has() && !e.Get().IsThreadId()) {
@@ -2223,28 +2263,44 @@ void ProfileBuffer::StreamProfilerOverheadToJSON(
         if (time >= aSinceTime) {
 #endif
           e.Next();
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_mod_pbe7_miss_ovh_dur_a(e.Has() ? 1 : 0, (e.Has() && e.Get().IsProfilerOverheadDuration()) ? 1 : 0) != 0) {
+#else
           if (!e.Has() || !e.Get().IsProfilerOverheadDuration()) {
+#endif
             ERROR_AND_CONTINUE(
                 "expected a ProfilerOverheadDuration entry after "
                 "ProfilerOverheadTime");
           }
           double locking = e.Get().GetDouble();
           e.Next();
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_mod_pbe7_miss_ovh_dur_b(e.Has() ? 1 : 0, (e.Has() && e.Get().IsProfilerOverheadDuration()) ? 1 : 0) != 0) {
+#else
           if (!e.Has() || !e.Get().IsProfilerOverheadDuration()) {
+#endif
             ERROR_AND_CONTINUE(
                 "expected a ProfilerOverheadDuration entry after "
                 "ProfilerOverheadTime,ProfilerOverheadDuration");
           }
           double cleaning = e.Get().GetDouble();
           e.Next();
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_mod_pbe7_miss_ovh_dur_c(e.Has() ? 1 : 0, (e.Has() && e.Get().IsProfilerOverheadDuration()) ? 1 : 0) != 0) {
+#else
           if (!e.Has() || !e.Get().IsProfilerOverheadDuration()) {
+#endif
             ERROR_AND_CONTINUE(
                 "expected a ProfilerOverheadDuration entry after "
                 "ProfilerOverheadTime,ProfilerOverheadDuration*2");
           }
           double counter = e.Get().GetDouble();
           e.Next();
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_mod_pbe7_miss_ovh_dur_d(e.Has() ? 1 : 0, (e.Has() && e.Get().IsProfilerOverheadDuration()) ? 1 : 0) != 0) {
+#else
           if (!e.Has() || !e.Get().IsProfilerOverheadDuration()) {
+#endif
             ERROR_AND_CONTINUE(
                 "expected a ProfilerOverheadDuration entry after "
                 "ProfilerOverheadTime,ProfilerOverheadDuration*3");

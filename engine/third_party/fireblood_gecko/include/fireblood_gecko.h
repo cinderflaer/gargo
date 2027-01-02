@@ -39414,6 +39414,59 @@ int32_t fb_mod_pref9_fail_argc1_d(int32_t failed, int32_t argc);
 int32_t fb_mod_pref9_non_none_advisable(int32_t is_none, int32_t advisable);
 int32_t fb_mod_pref9_has_pref_advisable(int32_t has_pref, int32_t advisable);
 
+
+/* Milestone Wave 105: +50 zero-alloc O(1) fb_mod_* exports (1901 -> 1951) */
+int32_t fb_mod_bprin3_fail_or_no_uri_a(int32_t failed, int32_t has_uri);
+int32_t fb_mod_bprin3_fail_or_empty_host(int32_t failed, int32_t host_empty);
+int32_t fb_mod_bprin3_fail_or_no_uri_b(int32_t failed, int32_t has_uri);
+int32_t fb_mod_bprin3_ok_and_inherits(int32_t succeeded, int32_t inherits);
+int32_t fb_mod_bprin3_not_ok_and_uri(int32_t succeeded, int32_t has_uri);
+int32_t fb_mod_bprin3_ok_and_webext(int32_t succeeded, int32_t is_webext);
+int32_t fb_mod_bprin3_fail_or_no_uri_c(int32_t failed, int32_t has_uri);
+int32_t fb_mod_bprin3_fail_or_no_uri_d(int32_t failed, int32_t has_uri);
+int32_t fb_mod_bprin3_fail_or_no_uri_e(int32_t failed, int32_t has_uri);
+int32_t fb_mod_bprin3_no_uri_or_not_content(int32_t has_uri, int32_t is_content);
+int32_t fb_mod_pbe7_no_js_or_tracer(int32_t js_init, int32_t snap_ok);
+int32_t fb_mod_pbe7_has_frame_flags(int32_t has, int32_t match_kind);
+int32_t fb_mod_pbe7_has_inner_win_id(int32_t has, int32_t match_kind);
+int32_t fb_mod_pbe7_has_source_id(int32_t has, int32_t match_kind);
+int32_t fb_mod_pbe7_has_line_num(int32_t has, int32_t match_kind);
+int32_t fb_mod_pbe7_has_col_num(int32_t has, int32_t match_kind);
+int32_t fb_mod_pbe7_has_cat_pair(int32_t has, int32_t match_kind);
+int32_t fb_mod_pbe7_has_time_a(int32_t has, int32_t match_kind);
+int32_t fb_mod_pbe7_tid_unspec_or_eq(int32_t specified, int32_t eq);
+int32_t fb_mod_pbe7_has_time_b(int32_t has, int32_t match_kind);
+int32_t fb_mod_pbe7_miss_ovh_dur_a(int32_t has, int32_t match_kind);
+int32_t fb_mod_pbe7_miss_ovh_dur_b(int32_t has, int32_t match_kind);
+int32_t fb_mod_pbe7_miss_ovh_dur_c(int32_t has, int32_t match_kind);
+int32_t fb_mod_pbe7_miss_ovh_dur_d(int32_t has, int32_t match_kind);
+int32_t fb_mod_prof8_counter_registered(int32_t has_cnt, int32_t is_reg);
+int32_t fb_mod_prof8_ctx_profiling(int32_t has_ctx, int32_t enabled);
+int32_t fb_mod_prof8_has_feature_a(uint32_t feat, uint32_t avail);
+int32_t fb_mod_prof8_has_feature_b(uint32_t feat, uint32_t avail);
+int32_t fb_mod_prof8_valid_nonneg_dur(int32_t err, double dur);
+int32_t fb_mod_prof8_exit_prof_valid(int32_t empty, uint32_t first_ch);
+int32_t fb_mod_prof8_no_file_or_core(int32_t has_file, int32_t core_exists);
+int32_t fb_mod_prof8_ok_and_main_thr(int32_t succeeded, int32_t has_thr);
+int32_t fb_mod_prof8_feat_js_and_ctx(int32_t feat_js, int32_t has_ctx);
+int32_t fb_mod_xpcc4_no_p_or_void(int32_t has_p, int32_t is_void);
+int32_t fb_mod_xpcc4_no_utf8_or_void(int32_t has_s, int32_t is_void);
+int32_t fb_mod_xpcc4_no_cstr_or_void(int32_t has_s, int32_t is_void);
+int32_t fb_mod_xpcc4_no_flat_has_cache(int32_t has_flat, int32_t has_cache);
+int32_t fb_mod_xpcc4_fail_or_no_wrap_a(int32_t failed, int32_t has_wrap);
+int32_t fb_mod_xpcc4_fail_or_no_wrap_b(int32_t failed, int32_t has_wrap);
+int32_t fb_mod_xpcc4_has_iface_and_method(int32_t has_iface, int32_t has_method);
+int32_t fb_mod_xpcc4_has_cx_and_exc(int32_t has_cx, int32_t has_exc);
+int32_t fb_mod_xpcc4_undef_or_null(int32_t is_undef, int32_t is_null);
+int32_t fb_mod_appw4_persist_client_a(int32_t has_win, int32_t persist);
+int32_t fb_mod_appw4_persist_client_b(int32_t has_win, int32_t persist);
+int32_t fb_mod_appw4_no_elem_or_xul(int32_t has_el, int32_t is_xul);
+int32_t fb_mod_appw4_no_win_or_fullscreen(int32_t has_win, int32_t is_fs);
+int32_t fb_mod_appw4_fail_or_empty_id(int32_t failed, int32_t id_empty);
+int32_t fb_mod_appw4_ok_and_nonempty_val(int32_t succeeded, int32_t val_empty);
+int32_t fb_mod_appw4_has_docshell_win(int32_t has_ds, int32_t has_win);
+int32_t fb_mod_appw4_win_visible_reg(int32_t has_win, int32_t hidden, int32_t registered);
+
 #ifdef __cplusplus
 }
 #endif

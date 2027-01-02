@@ -388,7 +388,11 @@ static CSSIntSize GetOuterToInnerSizeDifferenceInCSSPixels(
 
 NS_IMETHODIMP
 AppWindow::GetOuterToInnerHeightDifferenceInCSSPixels(uint32_t* aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appw4_persist_client_a(mWindow ? 1 : 0, (mWindow && mWindow->PersistClientBounds()) ? 1 : 0) != 0) {
+#else
   if (mWindow && mWindow->PersistClientBounds()) {
+#endif
     *aResult = 0;
   } else {
     *aResult = GetOuterToInnerSizeDifferenceInCSSPixels(
@@ -400,7 +404,11 @@ AppWindow::GetOuterToInnerHeightDifferenceInCSSPixels(uint32_t* aResult) {
 
 NS_IMETHODIMP
 AppWindow::GetOuterToInnerWidthDifferenceInCSSPixels(uint32_t* aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appw4_persist_client_b(mWindow ? 1 : 0, (mWindow && mWindow->PersistClientBounds()) ? 1 : 0) != 0) {
+#else
   if (mWindow && mWindow->PersistClientBounds()) {
+#endif
     *aResult = 0;
   } else {
     *aResult = GetOuterToInnerSizeDifferenceInCSSPixels(
@@ -1056,7 +1064,11 @@ NS_IMETHODIMP AppWindow::ForceRoundedDimensions() {
 
 bool AppWindow::NeedsTooltipListener() {
   nsCOMPtr<dom::Element> docShellElement = GetWindowDOMElement();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appw4_no_elem_or_xul(docShellElement ? 1 : 0, (docShellElement && docShellElement->IsXULElement()) ? 1 : 0) != 0) {
+#else
   if (!docShellElement || docShellElement->IsXULElement()) {
+#endif
     // Tooltips in XUL are handled by each element.
     return false;
   }
@@ -1946,7 +1958,11 @@ bool AppWindow::ShouldSavePersistentValues() const {
 #endif
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appw4_no_win_or_fullscreen(mWindow ? 1 : 0, (mWindow && mWindow->SizeMode() == nsSizeMode_Fullscreen) ? 1 : 0) != 0) {
+#else
   if (!mWindow || mWindow->SizeMode() == nsSizeMode_Fullscreen) {
+#endif
     return false;
   }
   return true;
@@ -1966,7 +1982,11 @@ void AppWindow::MaybeSetPersistentValue(const nsAtom* aAttr,
   nsAutoString windowElementId;
   nsresult rv = GetDocXulStoreKeys(uri, windowElementId);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appw4_fail_or_empty_id(NS_FAILED(rv) ? 1 : 0, windowElementId.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || windowElementId.IsEmpty()) {
+#endif
     return;
   }
 
@@ -2460,7 +2480,11 @@ void AppWindow::LoadPersistentWindowState() {
       nsAutoString value;
       nsresult rv = GetPersistentValue(aAttr, value);
       NS_WARNING_ASSERTION(NS_SUCCEEDED(rv), "Failed to get persistent state.");
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_appw4_ok_and_nonempty_val(NS_SUCCEEDED(rv) ? 1 : 0, value.IsEmpty() ? 1 : 0) != 0) {
+#else
       if (NS_SUCCEEDED(rv) && !value.IsEmpty()) {
+#endif
         docShellElement->SetAttr(aAttr, value, IgnoreErrors());
       }
     }
@@ -2680,7 +2704,11 @@ void AppWindow::WindowMoved(nsIWidget*, const LayoutDeviceIntPoint&) {
   }
 
   // Notify all tabs that the widget moved.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appw4_has_docshell_win(mDocShell ? 1 : 0, (mDocShell && mDocShell->GetWindow()) ? 1 : 0) != 0) {
+#else
   if (mDocShell && mDocShell->GetWindow()) {
+#endif
     const nsCOMPtr<EventTarget> eventTarget =
         mDocShell->GetWindow()->GetTopWindowRoot();
     const RefPtr<Document> doc = mDocShell->GetDocument();
@@ -2752,7 +2780,11 @@ bool AppWindow::RequestWindowClose(nsIWidget* aWidget) {
   }
 
   // The dispatch above runs script, which may have closed the window already.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appw4_win_visible_reg(mWindow ? 1 : 0, mIsHiddenWindow ? 1 : 0, mRegistered ? 1 : 0) != 0) {
+#else
   if (mWindow && !mIsHiddenWindow && mRegistered) {
+#endif
     // If no other window would outlive this one then closing it quits the
     // application. Certain quit paths may have already fired a quit application
     // request through CanClose, so to avoid double-firing the signal, we look

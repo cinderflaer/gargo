@@ -162,7 +162,11 @@ bool XPCConvert::NativeData2JS(JSContext* cx, MutableHandleValue d,
 
     case nsXPTType::T_ASTRING: {
       const nsAString* p = static_cast<const nsAString*>(s);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcc4_no_p_or_void(p ? 1 : 0, (p && p->IsVoid()) ? 1 : 0) != 0) {
+#else
       if (!p || p->IsVoid()) {
+#endif
         d.setNull();
         return true;
       }
@@ -224,7 +228,11 @@ bool XPCConvert::NativeData2JS(JSContext* cx, MutableHandleValue d,
     case nsXPTType::T_UTF8STRING: {
       const nsACString* utf8String = static_cast<const nsACString*>(s);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcc4_no_utf8_or_void(utf8String ? 1 : 0, (utf8String && utf8String->IsVoid()) ? 1 : 0) != 0) {
+#else
       if (!utf8String || utf8String->IsVoid()) {
+#endif
         d.setNull();
         return true;
       }
@@ -300,7 +308,11 @@ bool XPCConvert::NativeData2JS(JSContext* cx, MutableHandleValue d,
     case nsXPTType::T_CSTRING: {
       const nsACString* cString = static_cast<const nsACString*>(s);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcc4_no_cstr_or_void(cString ? 1 : 0, (cString && cString->IsVoid()) ? 1 : 0) != 0) {
+#else
       if (!cString || cString->IsVoid()) {
+#endif
         d.setNull();
         return true;
       }
@@ -987,7 +999,11 @@ bool XPCConvert::NativeInterface2JSObject(JSContext* cx, MutableHandleValue d,
   nsWrapperCache* cache = aHelper.GetWrapperCache();
 
   RootedObject flat(cx, cache ? cache->GetWrapper() : nullptr);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcc4_no_flat_has_cache(flat ? 1 : 0, cache ? 1 : 0) != 0) {
+#else
   if (!flat && cache) {
+#endif
     RootedObject global(cx, CurrentGlobalOrNull(cx));
     flat = cache->WrapObject(cx, nullptr);
     if (!flat) {
@@ -1020,7 +1036,11 @@ bool XPCConvert::NativeInterface2JSObject(JSContext* cx, MutableHandleValue d,
   }
 
   // If creating the wrapped native failed, then return early.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcc4_fail_or_no_wrap_a(NS_FAILED(rv) ? 1 : 0, wrapper ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || !wrapper) {
+#endif
     return false;
   }
 
@@ -1133,7 +1153,11 @@ bool XPCConvert::JSObject2NativeInterface(JSContext* cx, void** dest,
     *pErr = rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcc4_fail_or_no_wrap_b(NS_FAILED(rv) ? 1 : 0, wrapper ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || !wrapper) {
+#endif
     return false;
   }
 
@@ -1187,13 +1211,21 @@ nsresult XPCConvert::ConstructException(nsresult rv, const char* message,
   }
 
   nsCString msgStr(msg);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcc4_has_iface_and_method(ifaceName ? 1 : 0, methodName ? 1 : 0) != 0) {
+#else
   if (ifaceName && methodName) {
+#endif
     msgStr.AppendPrintf(format, msg, ifaceName, methodName);
   }
 
   RefPtr<Exception> e = new Exception(msgStr, rv, ""_ns, nullptr, data);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcc4_has_cx_and_exc(cx ? 1 : 0, jsExceptionPtr ? 1 : 0) != 0) {
+#else
   if (cx && jsExceptionPtr) {
+#endif
     e->StowJSVal(*jsExceptionPtr);
   }
 
@@ -1338,7 +1370,11 @@ nsresult XPCConvert::JSValToXPCException(JSContext* cx, MutableHandleValue s,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcc4_undef_or_null(s.isUndefined() ? 1 : 0, s.isNull() ? 1 : 0) != 0) {
+#else
   if (s.isUndefined() || s.isNull()) {
+#endif
     return ConstructException(NS_ERROR_XPC_JS_THREW_NULL, nullptr, ifaceName,
                               methodName, nullptr, exceptn, cx, s.address());
   }

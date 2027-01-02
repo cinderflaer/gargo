@@ -1503,7 +1503,11 @@ class ActivePS {
 #endif
 
     ProfilerBandwidthCounter* counter = CorePS::GetBandwidthCounter();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof8_counter_registered(counter ? 1 : 0, (counter && counter->IsRegistered()) ? 1 : 0) != 0) {
+#else
     if (counter && counter->IsRegistered()) {
+#endif
       // Because profiler_count_bandwidth_bytes does a racy
       // profiler_feature_active check to avoid taking the lock,
       // free'ing the memory of the counter would be crashy if the
@@ -2486,7 +2490,11 @@ static uint32_t ExtractJsFrames(
 
   // Only walk jit stack if profiling frame iterator is turned on.
   JSContext* context = aThreadData.GetJSContext();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_prof8_ctx_profiling(context ? 1 : 0, (context && JS::IsProfilingEnabledForContext(context)) ? 1 : 0) != 0) {
+#else
   if (context && JS::IsProfilingEnabledForContext(context)) {
+#endif
     AutoWalkJSStack autoWalkJSStack;
 
     if (autoWalkJSStack.walkAllowed) {
@@ -4566,7 +4574,11 @@ static char FeatureCategory(uint32_t aFeature) {
 #else
   if (aFeature & DefaultFeatures()) {
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof8_has_feature_a(static_cast<uint32_t>(aFeature), static_cast<uint32_t>(AvailableFeatures())) != 0) {
+#else
     if (aFeature & AvailableFeatures()) {
+#endif
       return 'D';
     }
     return 'd';
@@ -4577,7 +4589,11 @@ static char FeatureCategory(uint32_t aFeature) {
 #else
   if (aFeature & StartupExtraDefaultFeatures()) {
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof8_has_feature_b(static_cast<uint32_t>(aFeature), static_cast<uint32_t>(AvailableFeatures())) != 0) {
+#else
     if (aFeature & AvailableFeatures()) {
+#endif
       return 'S';
     }
     return 's';
@@ -6894,7 +6910,11 @@ void profiler_init(void* aStackTop) {
 #endif
       errno = 0;
       double durationVal = PR_strtod(startupDuration, nullptr);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_prof8_valid_nonneg_dur(errno, durationVal) != 0) {
+#else
       if (errno == 0 && durationVal >= 0.0) {
+#endif
 #ifdef MOZ_FIREBLOOD_GECKO
         if (fb_mod_prof6_dur_pos(durationVal) != 0) {
 #else
@@ -7436,7 +7456,11 @@ static void locked_profiler_save_profile_to_file(
       Vector<ProfileAndAdditionalInformation> exitProfiles =
           ActivePS::MoveExitProfiles(aLock);
       for (auto& exitProfile : exitProfiles) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_prof8_exit_prof_valid(exitProfile.mProfile.IsEmpty() ? 1 : 0, exitProfile.mProfile.IsEmpty() ? 42u : static_cast<uint32_t>(static_cast<unsigned char>(exitProfile.mProfile[0]))) != 0) {
+#else
         if (!exitProfile.mProfile.IsEmpty() && exitProfile.mProfile[0] != '*') {
+#endif
           w.Splice(exitProfile.mProfile);
         }
       }
@@ -7472,7 +7496,11 @@ static void profiler_save_profile_to_file_with_progress(
 
 void profiler_schedule_dump_to_file(double aDelaySeconds, const char* aFilename,
                                     bool aExitAfterDump) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_prof8_no_file_or_core(aFilename ? 1 : 0, CorePS::Exists() ? 1 : 0) != 0) {
+#else
   if (!aFilename || !CorePS::Exists()) {
+#endif
     return;
   }
 
@@ -7573,7 +7601,11 @@ Maybe<ProfilerBufferInfo> profiler_get_buffer_info() {
 static void TriggerPollJSSamplingOnMainThread() {
   nsCOMPtr<nsIThread> mainThread;
   nsresult rv = NS_GetMainThread(getter_AddRefs(mainThread));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_prof8_ok_and_main_thr(NS_SUCCEEDED(rv) ? 1 : 0, mainThread ? 1 : 0) != 0) {
+#else
   if (NS_SUCCEEDED(rv) && mainThread) {
+#endif
     nsCOMPtr<nsIRunnable> task =
         NS_NewRunnableFunction("TriggerPollJSSamplingOnMainThread",
                                []() { PollJSSamplingForCurrentThread(); });
@@ -7733,7 +7765,11 @@ static void locked_profiler_start(PSLockRef aLock, PowerOfTwo32 aCapacity,
       }
 #endif
       lockedThreadData->ReinitializeOnResume();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_prof8_feat_js_and_ctx(ActivePS::FeatureJS(aLock) ? 1 : 0, (ActivePS::FeatureJS(aLock) && lockedThreadData->GetJSContext()) ? 1 : 0) != 0) {
+#else
       if (ActivePS::FeatureJS(aLock) && lockedThreadData->GetJSContext()) {
+#endif
         profiledThreadData->NotifyReceivedJSContext(0);
         if (ActivePS::FeatureTracing(aLock)) {
           CycleCollectedJSContext* ctx =
