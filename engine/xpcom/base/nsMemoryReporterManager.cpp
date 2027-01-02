@@ -2660,7 +2660,9 @@ nsMemoryReporterManager::UnregisterWeakReporter(nsIMemoryReporter* aReporter) {
   MOZ_ASSERT(!mStrongReporters->Contains(aReporter));
 
   if (fb_xpcom_mrm3_in_weak_table(
-          mWeakReporters->Contains(aReporter) ? 1u : 0u) != 0u) {
+          mWeakReporters->Contains(aReporter) ? 1u : 0u) != 0u &&
+      fb_xpcom_mrm4_in_weak(mWeakReporters->Contains(aReporter) ? 1u : 0u) !=
+          0u) {
     mWeakReporters->Remove(aReporter);
     return NS_OK;
   }
@@ -2670,6 +2672,11 @@ nsMemoryReporterManager::UnregisterWeakReporter(nsIMemoryReporter* aReporter) {
   // references that the old reporters aren't expecting (which can end up as
   // dangling pointers that lead to use-after-frees).
   if (fb_xpcom_mrm3_in_saved_weak(
+          mSavedWeakReporters ? 1u : 0u,
+          (mSavedWeakReporters && mSavedWeakReporters->Contains(aReporter))
+              ? 1u
+              : 0u) != 0u &&
+      fb_xpcom_mrm4_in_saved_weak(
           mSavedWeakReporters ? 1u : 0u,
           (mSavedWeakReporters && mSavedWeakReporters->Contains(aReporter))
               ? 1u
@@ -2686,18 +2693,24 @@ nsMemoryReporterManager::BlockRegistrationAndHideExistingReporters() {
   // This method is thread-safe.
   mozilla::MutexAutoLock autoLock(mMutex);
   if (fb_xpcom_mrm3_is_already_blocked(mIsRegistrationBlocked ? 1u : 0u) !=
-      0u) {
+          0u &&
+      fb_xpcom_mrm4_is_blocked(mIsRegistrationBlocked ? 1u : 0u) != 0u) {
     return NS_ERROR_FAILURE;
   }
   mIsRegistrationBlocked = true;
 
   // Hide the existing reporters, saving them for later restoration.
   MOZ_ASSERT(fb_xpcom_mrm3_has_saved_eternal(
+                 mSavedStrongEternalReporters ? 1u : 0u) == 0u &&
+             fb_xpcom_mrm4_has_saved_eth(
                  mSavedStrongEternalReporters ? 1u : 0u) == 0u);
   MOZ_ASSERT(fb_xpcom_mrm3_has_saved_strong_ptr(
-                 mSavedStrongReporters ? 1u : 0u) == 0u);
-  MOZ_ASSERT(fb_xpcom_mrm3_has_saved_weak_ptr(
-                 mSavedWeakReporters ? 1u : 0u) == 0u);
+                 mSavedStrongReporters ? 1u : 0u) == 0u &&
+             fb_xpcom_mrm4_has_saved_str(mSavedStrongReporters ? 1u : 0u) ==
+                 0u);
+  MOZ_ASSERT(
+      fb_xpcom_mrm3_has_saved_weak_ptr(mSavedWeakReporters ? 1u : 0u) == 0u &&
+      fb_xpcom_mrm4_has_saved_wk(mSavedWeakReporters ? 1u : 0u) == 0u);
   mSavedStrongEternalReporters.swap(mStrongEternalReporters);
   mSavedStrongReporters.swap(mStrongReporters);
   mSavedWeakReporters.swap(mWeakReporters);
@@ -2712,7 +2725,8 @@ NS_IMETHODIMP
 nsMemoryReporterManager::UnblockRegistrationAndRestoreOriginalReporters() {
   // This method is thread-safe.
   mozilla::MutexAutoLock autoLock(mMutex);
-  if (fb_xpcom_mrm3_is_not_blocked(mIsRegistrationBlocked ? 1u : 0u) != 0u) {
+  if (fb_xpcom_mrm3_is_not_blocked(mIsRegistrationBlocked ? 1u : 0u) != 0u &&
+      fb_xpcom_mrm4_not_blocked(mIsRegistrationBlocked ? 1u : 0u) != 0u) {
     return NS_ERROR_FAILURE;
   }
 #else
@@ -2966,10 +2980,18 @@ nsMemoryReporterManager::GetHeapOverheadFraction(int64_t* aAmount) {
 
 [[nodiscard]] static nsresult GetInfallibleAmount(InfallibleAmountFn aAmountFn,
                                                   int64_t* aAmount) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_mrm4_has_amount_fn(aAmountFn ? 1u : 0u) != 0u) {
+    *aAmount = aAmountFn();
+    MOZ_ASSERT(fb_xpcom_mrm4_is_zero_amt(0) != 0u);
+    return NS_OK;
+  }
+#else
   if (aAmountFn) {
     *aAmount = aAmountFn();
     return NS_OK;
   }
+#endif
   *aAmount = 0;
   return NS_ERROR_NOT_AVAILABLE;
 }
@@ -3040,12 +3062,20 @@ nsMemoryReporterManager::GetPageFaultsHard(int64_t* aAmount) {
 NS_IMETHODIMP
 nsMemoryReporterManager::GetHasMozMallocUsableSize(bool* aHas) {
   void* p = malloc(16);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_mrm4_is_alloc_null(p ? 1u : 0u) != 0u) {
+#else
   if (!p) {
+#endif
     return NS_ERROR_OUT_OF_MEMORY;
   }
   size_t usable = moz_malloc_usable_size(p);
   free(p);
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aHas = fb_xpcom_mrm4_usable_positive(static_cast<uint64_t>(usable)) != 0u;
+#else
   *aHas = !!(usable > 0);
+#endif
   return NS_OK;
 }
 
@@ -3088,11 +3118,20 @@ class MinimizeMemoryUsageRunnable : public Runnable {
 
   NS_IMETHOD Run() override {
     nsCOMPtr<nsIObserverService> os = services::GetObserverService();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_mrm4_has_os(os ? 1u : 0u) == 0u) {
+#else
     if (!os) {
+#endif
       return NS_ERROR_FAILURE;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_mrm4_iters_done(static_cast<uint32_t>(mRemainingIters)) !=
+        0u) {
+#else
     if (mRemainingIters == 0) {
+#endif
 #ifdef MOZ_MEMORY
       // The nsMemoryPressureWatcher observes "memory-pressure" and dispatches
       // a nsJemallocFreeDirtyPagesRunnable that will be run after the other
@@ -3106,14 +3145,27 @@ class MinimizeMemoryUsageRunnable : public Runnable {
 
       os->NotifyObservers(nullptr, "after-minimize-memory-usage",
                           u"MinimizeMemoryUsageRunnable");
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_mrm4_has_callback(mCallback ? 1u : 0u) != 0u) {
+#else
       if (mCallback) {
+#endif
         mCallback->Run();
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      MOZ_ASSERT(fb_xpcom_mrm4_is_rv_ok(0u) != 0u);
+      MOZ_ASSERT(fb_xpcom_mrm4_is_rv_err(0x80004005u) != 0u);
+#endif
       return NS_OK;
     }
 
     os->NotifyObservers(nullptr, "memory-pressure", u"heap-minimize");
+#ifdef MOZ_FIREBLOOD_GECKO
+    mRemainingIters =
+        fb_xpcom_mrm4_dec_iters(static_cast<uint32_t>(mRemainingIters));
+#else
     mRemainingIters--;
+#endif
     NS_DispatchToMainThread(this);
 
     return NS_OK;

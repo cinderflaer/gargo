@@ -1958,22 +1958,44 @@ void nsHtml5StreamParser::DoDataAvailable(Span<const uint8_t> aBuffer) {
   } else {
     rv = SniffStreamBytes(aBuffer, false);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sp6_rv_failed(static_cast<uint32_t>(rv)) != 0u) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     MarkAsBroken(rv);
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sp6_is_term_or_int(IsTerminatedOrInterrupted() ? 1u : 0u) !=
+      0u) {
+#else
   if (IsTerminatedOrInterrupted()) {
+#endif
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sp6_skip_parse_local(
+          mLookingForMetaCharset ? 1u : 0u,
+          mDecodingLocalFileWithoutTokenizing ? 1u : 0u) != 0u) {
+#else
   if (!mLookingForMetaCharset && mDecodingLocalFileWithoutTokenizing) {
+#endif
     return;
   }
 
   ParseAvailableData();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sp6_skip_timer_arm(static_cast<int32_t>(mBomState),
+                                  static_cast<int32_t>(BOM_SNIFFING_OVER),
+                                  mFlushTimerArmed ? 1u : 0u,
+                                  mSpeculating ? 1u : 0u) != 0u) {
+#else
   if (mBomState != BOM_SNIFFING_OVER || mFlushTimerArmed || mSpeculating) {
+#endif
     return;
   }
 
@@ -2016,12 +2038,20 @@ nsresult nsHtml5StreamParser::OnDataAvailable(nsIRequest* aRequest,
   MOZ_ASSERT(mRequest == aRequest, "Got data on wrong stream.");
   uint32_t totalRead;
   // Main thread to parser thread dispatch requires copying to buffer first.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sp6_is_main_thread(NS_IsMainThread() ? 1u : 0u) != 0u) {
+#else
   if (MOZ_UNLIKELY(NS_IsMainThread())) {
+#endif
     if (NS_FAILED(rv = mExecutor->IsBroken())) {
       return rv;
     }
     Maybe<Buffer<uint8_t>> maybe = Buffer<uint8_t>::Alloc(aLength);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_sp6_is_alloc_nothing(maybe.isNothing() ? 1u : 0u) != 0u) {
+#else
     if (maybe.isNothing()) {
+#endif
       return mExecutor->MarkAsBroken(NS_ERROR_OUT_OF_MEMORY);
     }
     Buffer<uint8_t> data(std::move(*maybe));
@@ -2054,7 +2084,11 @@ nsresult nsHtml5StreamParser::OnDataAvailable(nsIRequest* aRequest,
   {
     auto speculationFlusher = MakeScopeExit([&] { PostLoadFlusher(); });
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_sp6_is_buffering(mBufferingBytes ? 1u : 0u) != 0u) {
+#else
     if (mBufferingBytes) {
+#endif
       Maybe<Buffer<uint8_t>> maybe = Buffer<uint8_t>::Alloc(aLength);
       if (maybe.isNothing()) {
         MarkAsBroken(NS_ERROR_OUT_OF_MEMORY);
@@ -2128,22 +2162,38 @@ const Encoding* nsHtml5StreamParser::PreferredForInternalEncodingDecl(
 
 bool nsHtml5StreamParser::internalEncodingDeclaration(nsHtml5String aEncoding) {
   MOZ_ASSERT(IsParserThread(), "Wrong thread!");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sp6_skip_meta_charset(
+          static_cast<int32_t>(mCharsetSource),
+          static_cast<int32_t>(kCharsetFromMetaTag),
+          static_cast<int32_t>(kCharsetFromFinalAutoDetectionFile),
+          mSeenEligibleMetaCharset ? 1u : 0u) != 0u) {
+#else
   if ((mCharsetSource >= kCharsetFromMetaTag &&
        mCharsetSource != kCharsetFromFinalAutoDetectionFile) ||
       mSeenEligibleMetaCharset) {
+#endif
     return false;
   }
 
   nsString newEncoding;  // Not Auto, because using it to hold nsStringBuffer*
   aEncoding.ToString(newEncoding);
   auto encoding = PreferredForInternalEncodingDecl(newEncoding);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sp6_has_encoding(encoding ? 1u : 0u) == 0u) {
+#else
   if (!encoding) {
+#endif
     return false;
   }
 
   mSeenEligibleMetaCharset = true;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sp6_not_looking_meta(mLookingForMetaCharset ? 1u : 0u) != 0u) {
+#else
   if (!mLookingForMetaCharset) {
+#endif
     if (mInitialEncodingWasFromParentFrame) {
       mTreeBuilder->MaybeComplainAboutCharset(
           "html-parser-encoding-meta-too-late-frame", true,
@@ -2155,13 +2205,24 @@ bool nsHtml5StreamParser::internalEncodingDeclaration(nsHtml5String aEncoding) {
     }
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sp6_is_head_popped(mTemplatePushedOrHeadPopped ? 1u : 0u) !=
+      0u) {
+#else
   if (mTemplatePushedOrHeadPopped) {
+#endif
     mTreeBuilder->MaybeComplainAboutCharset(
         "html-parser-encoding-meta-after-head-in-kilobyte", false,
         mTokenizer->getLineNumber());
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sp6_force_auto_ascii(mForceAutoDetection ? 1u : 0u,
+                                    encoding->IsAsciiCompatible() ? 1u : 0u) !=
+      0u) {
+#else
   if (mForceAutoDetection && encoding->IsAsciiCompatible()) {
+#endif
     return false;
   }
 
@@ -2175,7 +2236,13 @@ bool nsHtml5StreamParser::TemplatePushedOrHeadPopped() {
       IsParserThread() || mMode == PLAIN_TEXT || mMode == VIEW_SOURCE_PLAIN,
       "Wrong thread!");
   mTemplatePushedOrHeadPopped = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_sp6_bytes_ge_boundary(
+             static_cast<uint64_t>(mNumBytesBuffered),
+             static_cast<uint64_t>(UNCONDITIONAL_META_SCAN_BOUNDARY)) != 0u;
+#else
   return mNumBytesBuffered >= UNCONDITIONAL_META_SCAN_BOUNDARY;
+#endif
 }
 
 void nsHtml5StreamParser::RememberGt(int32_t aPos) {
@@ -2219,7 +2286,11 @@ void nsHtml5StreamParser::PostLoadFlusher() {
 
 void nsHtml5StreamParser::FlushTreeOpsAndDisarmTimer() {
   MOZ_ASSERT(IsParserThread(), "Wrong thread!");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sp6_is_timer_armed(mFlushTimerArmed ? 1u : 0u) != 0u) {
+#else
   if (mFlushTimerArmed) {
+#endif
     // avoid calling Cancel if the flush timer isn't armed to avoid acquiring
     // a mutex
     {
@@ -2228,7 +2299,14 @@ void nsHtml5StreamParser::FlushTreeOpsAndDisarmTimer() {
     }
     mFlushTimerArmed = false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sp6_is_view_source(static_cast<int32_t>(mMode),
+                                  static_cast<int32_t>(VIEW_SOURCE_HTML),
+                                  static_cast<int32_t>(VIEW_SOURCE_XML)) !=
+      0u) {
+#else
   if (mMode == VIEW_SOURCE_HTML || mMode == VIEW_SOURCE_XML) {
+#endif
     auto r = mTokenizer->FlushViewSource();
     if (r.isErr()) {
       MarkAsBroken(r.unwrapErr());
@@ -2246,7 +2324,11 @@ void nsHtml5StreamParser::FlushTreeOpsAndDisarmTimer() {
 
 void nsHtml5StreamParser::SwitchDecoderIfAsciiSoFar(
     NotNull<const Encoding*> aEncoding) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sp6_same_encoding(mEncoding == aEncoding ? 1u : 0u) != 0u) {
+#else
   if (mEncoding == aEncoding) {
+#endif
     MOZ_ASSERT(!mStartedFeedingDevTools);
     // Report all already-decoded buffers to the dev tools if needed.
     if (mURIToSendToDevtools) {

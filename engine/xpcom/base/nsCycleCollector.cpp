@@ -2203,10 +2203,18 @@ class nsCycleCollectorLogger final : public nsICycleCollectorListener {
     }
   }
   void DescribeGarbage(uint64_t aAddress) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cc6_log_enabled(mDisableLog ? 1u : 0u) != 0u) {
+#else
     if (!mDisableLog) {
+#endif
       fprintf(mCCLog, "%p [garbage]\n", (void*)aAddress);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cc6_want_after(mWantAfterProcessing ? 1u : 0u) != 0u) {
+#else
     if (mWantAfterProcessing) {
+#endif
       CCGraphDescriber* d = new CCGraphDescriber();
       mDescribers.insertBack(d);
       d->mType = CCGraphDescriber::eGarbage;
@@ -2214,7 +2222,11 @@ class nsCycleCollectorLogger final : public nsICycleCollectorListener {
     }
   }
   void End() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cc6_log_enabled(mDisableLog ? 1u : 0u) != 0u) {
+#else
     if (!mDisableLog) {
+#endif
       mCCLog = nullptr;
       (void)NS_WARN_IF(NS_FAILED(mLogSink->CloseCCLog()));
     }
@@ -2225,7 +2237,11 @@ class nsCycleCollectorLogger final : public nsICycleCollectorListener {
       return NS_ERROR_UNEXPECTED;
     }
     CCGraphDescriber* d = mDescribers.popFirst();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cc6_has_describer(d ? 1u : 0u) != 0u) {
+#else
     if (d) {
+#endif
       switch (d->mType) {
         case CCGraphDescriber::eRefCountedObject:
           aHandler->NoteRefCountedObject(d->mAddress, d->mCnt, d->mName);
@@ -2233,7 +2249,15 @@ class nsCycleCollectorLogger final : public nsICycleCollectorListener {
         case CCGraphDescriber::eGCedObject:
         case CCGraphDescriber::eGCMarkedObject:
           aHandler->NoteGCedObject(
-              d->mAddress, d->mType == CCGraphDescriber::eGCMarkedObject,
+              d->mAddress,
+#ifdef MOZ_FIREBLOOD_GECKO
+              fb_xpcom_cc6_is_gc_marked(
+                  static_cast<int32_t>(d->mType),
+                  static_cast<int32_t>(CCGraphDescriber::eGCMarkedObject)) !=
+                  0u,
+#else
+              d->mType == CCGraphDescriber::eGCMarkedObject,
+#endif
               d->mName, d->mCompartmentOrToAddress);
           break;
         case CCGraphDescriber::eEdge:
@@ -2255,7 +2279,13 @@ class nsCycleCollectorLogger final : public nsICycleCollectorListener {
       }
       delete d;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!(*aCanContinue =
+              fb_xpcom_cc6_can_continue(mDescribers.isEmpty() ? 1u : 0u) !=
+              0u)) {
+#else
     if (!(*aCanContinue = !mDescribers.isEmpty())) {
+#endif
       mCurrentAddress.AssignLiteral("0x");
     }
     return NS_OK;
@@ -2402,7 +2432,12 @@ class CCGraphBuilder final : public nsCycleCollectionTraversalCallback,
     MOZ_ASSERT(aRoot);
     MOZ_ASSERT(aParticipant);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cc6_skip_in_cc(aParticipant->CanSkipInCC(aRoot) ? 1u : 0u,
+                                WantAllTraces() ? 1u : 0u) != 0u) {
+#else
     if (!aParticipant->CanSkipInCC(aRoot) || MOZ_UNLIKELY(WantAllTraces())) {
+#endif
       AddNode(aRoot, aParticipant);
     }
   }
@@ -2411,22 +2446,42 @@ class CCGraphBuilder final : public nsCycleCollectionTraversalCallback,
   NoteChild(void* aChild, nsCycleCollectionParticipant* aCp,
             nsCString& aEdgeName) {
     PtrInfo* childPi = AddNode(aChild, aCp);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cc6_has_child_pi(childPi ? 1u : 0u) == 0u) {
+#else
     if (!childPi) {
+#endif
       return;
     }
     mEdgeBuilder.Add(childPi);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cc6_has_logger(mLogger ? 1u : 0u) != 0u) {
+#else
     if (mLogger) {
+#endif
       mLogger->NoteEdge((uint64_t)aChild, aEdgeName.get());
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    childPi->mInternalRefs = fb_xpcom_cc6_inc_refs(childPi->mInternalRefs);
+#else
     ++childPi->mInternalRefs;
+#endif
   }
 
   JS::Zone* MergeZone(JS::GCCellPtr aGcthing) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cc6_can_merge_zones(mMergeZones ? 1u : 0u) == 0u) {
+#else
     if (!mMergeZones) {
+#endif
       return nullptr;
     }
     JS::Zone* zone = JS::GetTenuredGCThingZone(aGcthing);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cc6_is_system_zone(js::IsSystemZone(zone) ? 1u : 0u) != 0u) {
+#else
     if (js::IsSystemZone(zone)) {
+#endif
       return nullptr;
     }
     return zone;
@@ -2451,14 +2506,22 @@ CCGraphBuilder::CCGraphBuilder(CCGraph& aGraph, CycleCollectorResults& aResults,
   static_assert(sizeof(CCGraphBuilder) <= 4096,
                 "Don't create too large CCGraphBuilder objects");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_cc6_has_runtime(aCCRuntime ? 1u : 0u) != 0u) {
+#else
   if (aCCRuntime) {
+#endif
     mJSParticipant = aCCRuntime->GCThingParticipant();
     mJSZoneParticipant = aCCRuntime->ZoneParticipant();
   }
 
   if (mLogger) {
     mFlags |= nsCycleCollectionTraversalCallback::WANT_DEBUG_INFO;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cc6_is_all_traces(mLogger->IsAllTraces() ? 1u : 0u) != 0u) {
+#else
     if (mLogger->IsAllTraces()) {
+#endif
       mFlags |= nsCycleCollectionTraversalCallback::WANT_ALL_TRACES;
       mWantAllTraces = true;  // for nsCycleCollectionNoteRootCallback
     }
@@ -2474,12 +2537,20 @@ CCGraphBuilder::~CCGraphBuilder() = default;
 
 PtrInfo* CCGraphBuilder::AddNode(void* aPtr,
                                  nsCycleCollectionParticipant* aParticipant) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_cc6_is_oom(mGraph.mOutOfMemory ? 1u : 0u) != 0u) {
+#else
   if (mGraph.mOutOfMemory) {
+#endif
     return nullptr;
   }
 
   PtrInfoCache::Entry cached = mGraphCache.Lookup(aPtr);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_cc6_has_cached(cached ? 1u : 0u) != 0u) {
+#else
   if (cached) {
+#endif
 #ifdef DEBUG
     if (cached.Data()->mParticipant != aParticipant) {
       auto* parti1 = cached.Data()->mParticipant;
@@ -2501,7 +2572,11 @@ PtrInfo* CCGraphBuilder::AddNode(void* aPtr,
   if (!p) {
     // New entry
     result = mNodeBuilder.Add(aPtr, aParticipant);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cc6_has_result(result ? 1u : 0u) == 0u) {
+#else
     if (!result) {
+#endif
       return nullptr;
     }
 
@@ -2548,7 +2623,12 @@ void CCGraphBuilder::DoneAddingRoots() {
 MOZ_NEVER_INLINE bool CCGraphBuilder::BuildGraph(SliceBudget& aBudget) {
   MOZ_ASSERT(mCurrNode);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_xpcom_cc6_build_loop_active(aBudget.isOverBudget() ? 1u : 0u,
+                                        mCurrNode->IsDone() ? 1u : 0u) != 0u) {
+#else
   while (!aBudget.isOverBudget() && !mCurrNode->IsDone()) {
+#endif
     mNoteChildCount = 0;
 
     PtrInfo* pi = mCurrNode->GetNext();
