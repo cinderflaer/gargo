@@ -38,11 +38,11 @@ LOCAL_INCLUDES += [
     "/caps",
     "/dom/base",
     "/dom/html",
-    "/third_party/fireblood_gecko/include",
     "/dom/xslt/base",
     "/dom/xul",
     "/layout/style",
     "/parser/htmlparser",
+    "/third_party/fireblood_gecko/include",
 ]
 
 RESOURCE_FILES.dtd += [

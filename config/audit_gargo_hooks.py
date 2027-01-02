@@ -18,6 +18,9 @@ Fireblood exports (excluding engine/third_party/ and engine/.claude/):
   9. Every source file including `fireblood_gecko.h` resides in a directory
      whose `moz.build` adds `/third_party/fireblood_gecko/include` to
      `LOCAL_INCLUDES` (required since Gecko does not add it globally).
+  10. Every `LOCAL_INCLUDES += [...]` list containing `fireblood_gecko/include`
+      is sorted case-insensitively (`key=lambda s: s.lower()`), matching
+      Gecko's `mozbuild.util.UnsortedError` check during `./mach configure`.
 
 Works in shallow clones and CI (walks `engine/` directly with zero git history
 requirements). Exits non-zero if any violation is detected.
@@ -26,6 +29,7 @@ requirements). Exits non-zero if any violation is detected.
 from __future__ import annotations
 
 import argparse
+import ast
 import os
 import re
 import sys
@@ -44,6 +48,7 @@ TMP_PATH_RE = re.compile(r"/tmp/[A-Za-z0-9_.-]+")
 PP_RE = re.compile(r"#\s*(if|ifdef|ifndef|elif|elifdef|elifndef|else|endif)\b(.*)")
 FINAL_LIB_RE = re.compile(r'FINAL_LIBRARY\s*=\s*["\']([^"\']+)["\']')
 FIREBLOOD_UNIT_RE = re.compile(r"^Fireblood.*\.(cpp|cc)$")
+LOCAL_INCLUDES_BLOCK_RE = re.compile(r"LOCAL_INCLUDES\s*\+=\s*\[([^\]]*)\]", re.DOTALL)
 
 # Match genuine local C++ helper definitions (e.g. `static bool fb_helper(...) {`)
 # without falsely matching control-flow calls such as `if (fb_export(...)) {` or
@@ -152,6 +157,40 @@ def find_mozbuild_final_library(engine_root: str, file_path: str) -> tuple[list[
     return ["<NO_MOZBUILD>"], None
 
 
+def check_unsorted_local_includes(mozbuild_path: str, rel_path: str) -> list[str]:
+    """Return error strings if any literal LOCAL_INCLUDES block with Fireblood is unsorted."""
+    txt = open(mozbuild_path, "r", encoding="utf-8", errors="replace").read()
+    if "fireblood_gecko/include" not in txt:
+        return []
+    errs: list[str] = []
+    for m in LOCAL_INCLUDES_BLOCK_RE.finditer(txt):
+        body = m.group(1)
+        if "fireblood_gecko/include" not in body:
+            continue
+        items: list[str] = []
+        ok = True
+        for ln in body.splitlines():
+            s = ln.strip()
+            if not s or s.startswith("#"):
+                continue
+            no_c = re.sub(r"#.*$", "", s).strip().rstrip(",").strip()
+            if not no_c:
+                continue
+            try:
+                val = ast.literal_eval(no_c)
+            except Exception:
+                ok = False
+                break
+            if isinstance(val, str):
+                items.append(val)
+            else:
+                ok = False
+                break
+        if ok and items != sorted(items, key=lambda x: x.lower()):
+            errs.append(f"{rel_path}: LOCAL_INCLUDES not sorted case-insensitively ({items})")
+    return errs
+
+
 def is_fireblood_unit_gated(file_path: str) -> bool:
     mb = os.path.join(os.path.dirname(file_path), "moz.build")
     if not os.path.isfile(mb):
@@ -202,7 +241,9 @@ def audit_repo(repo_root: str, octopus_header: str | None = None) -> int:
         "duplicate_header_decl": dup_decls,
         "header_parity_mismatch": [],
         "missing_local_include": [],
+        "unsorted_local_includes": [],
     }
+    checked_mozbuilds: set[str] = set()
     if octopus_header is not None:
         if not os.path.isfile(octopus_header):
             violations["header_parity_mismatch"].append(
@@ -259,6 +300,13 @@ def audit_repo(repo_root: str, octopus_header: str | None = None) -> int:
                 if not has_inc:
                     violations["missing_local_include"].append(
                         f"{rel}: missing LOCAL_INCLUDES += [\"/third_party/fireblood_gecko/include\"] in {os.path.relpath(local_mb, repo_root)}"
+                    )
+                elif local_mb not in checked_mozbuilds:
+                    checked_mozbuilds.add(local_mb)
+                    violations["unsorted_local_includes"].extend(
+                        check_unsorted_local_includes(
+                            local_mb, os.path.relpath(local_mb, repo_root)
+                        )
                     )
 
             # 1. Host paths across raw lines (code + comments).
@@ -453,11 +501,19 @@ def run_self_test() -> int:
         expect_rc=0,
         expect_substr="0 unique wired exports | 0 active fb_* call sites",
     )
+    # 8. Unsorted LOCAL_INCLUDES containing fireblood_gecko/include must FAIL.
+    failures += _run_case(
+        "unsorted_local_includes",
+        '#include "fireblood_gecko.h"\nvoid f() {\n#ifdef MOZ_FIREBLOOD_GECKO\n  if (fb_declared()) {\n  }\n#endif\n}\n',
+        moz_build='FINAL_LIBRARY = "xul"\nLOCAL_INCLUDES += [\n    "/third_party/fireblood_gecko/include",\n    "/dom/base",\n]\n',
+        expect_rc=1,
+        expect_substr="[unsorted_local_includes] 1",
+    )
     if failures:
         for msg in failures:
             print(f"SELF-TEST FAIL: {msg}", file=sys.stderr)
         return 1
-    print("SELF-TEST PASS: 7/7 cases.")
+    print("SELF-TEST PASS: 8/8 cases.")
     return 0
 
 

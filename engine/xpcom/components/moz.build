@@ -71,12 +71,12 @@ LOCAL_INCLUDES += [
     "../base",
     "../build",
     "../ds",
-    "/third_party/fireblood_gecko/include",
     "/chrome",
     "/js/xpconnect/loader",
     "/js/xpconnect/src",
     "/layout/build",
     "/modules/libjar",
+    "/third_party/fireblood_gecko/include",
 ]
 
 if CONFIG["MOZ_WIDGET_TOOLKIT"] == "gtk":

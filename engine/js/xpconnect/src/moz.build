@@ -66,12 +66,12 @@ LOCAL_INCLUDES += [
     "../wrappers",
     "/caps",
     "/dom/base",
-    "/third_party/fireblood_gecko/include",
     "/dom/bindings",
     "/dom/html",
     "/layout/base",
     "/layout/style",
     "/netwerk/base",
+    "/third_party/fireblood_gecko/include",
     "/xpcom/components",
 ]
 

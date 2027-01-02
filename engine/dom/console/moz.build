@@ -44,8 +44,8 @@ XPCOM_MANIFESTS += [
 LOCAL_INCLUDES += [
     "/docshell/base",
     "/dom/base",
-    "/third_party/fireblood_gecko/include",
     "/js/xpconnect/src",
+    "/third_party/fireblood_gecko/include",
 ]
 
 MOCHITEST_MANIFESTS += ["tests/mochitest.toml"]
