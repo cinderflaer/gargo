@@ -11114,6 +11114,69 @@ int32_t fb_media_uc_parse_chunk_range(
     uint64_t src_len,
     uint32_t *out_first,
     uint32_t *out_last);
+/* ---------- GARGO Wave 1: XPCOM / Intl Pure-Blood Ports ---------- */
+
+int32_t fb_xpcom_nsid_parse(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_m0,
+    uint16_t *out_m1,
+    uint16_t *out_m2,
+    uint8_t *out_m3);
+
+int32_t fb_xpcom_nsid_format(
+    uint32_t m0,
+    uint16_t m1,
+    uint16_t m2,
+    const uint8_t *m3_ptr,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap);
+
+uint32_t fb_xpcom_snappy_mask_checksum(
+    uint32_t val);
+
+uint32_t fb_xpcom_crc32c(
+    uint32_t crc,
+    const uint8_t *buf_ptr,
+    uint64_t buf_len);
+
+int32_t fb_xpcom_dafsa_lookup(
+    const uint8_t *graph_ptr,
+    uint64_t graph_len,
+    const uint8_t *key_ptr,
+    uint64_t key_len);
+
+uint16_t fb_xpcom_bidi_handle_number_u16(
+    uint16_t ch,
+    uint8_t prev_char_arabic,
+    uint32_t num_flag);
+
+int32_t fb_xpcom_bidi_handle_numbers_u16(
+    uint16_t *buf_ptr,
+    uint32_t size,
+    uint32_t num_flag);
+
+int32_t fb_xpcom_ascii_case_cmp_u16(
+    const uint16_t *lhs_ptr,
+    uint64_t lhs_len,
+    const uint16_t *rhs_ptr,
+    uint64_t rhs_len);
+
+void fb_xpcom_to_lower_ascii_u16(
+    const uint16_t *src_ptr,
+    uint16_t *dst_ptr,
+    uint64_t len);
+
+int32_t fb_xpcom_ini_validate(
+    const uint8_t *ptr,
+    uint64_t len,
+    uint32_t kind);
+
+int32_t fb_xpcom_version_compare(
+    const uint8_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *b_ptr,
+    uint64_t b_len);
 
 int32_t fb_dom_parse_link_types_u16(
     const uint16_t* src_ptr,

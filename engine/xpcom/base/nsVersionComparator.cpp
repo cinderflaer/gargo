@@ -10,6 +10,9 @@
 #include <string.h>
 
 #include "mozilla/CheckedInt.h"
+#if defined(MOZ_FIREBLOOD_GECKO) && defined(IMPL_LIBXUL)
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #if defined(XP_WIN)
 #  if !defined(UPDATER_NO_STRING_GLUE_STL)
 #    include <wchar.h>
@@ -368,6 +371,12 @@ int32_t CompareVersions(const char16_t* aStrA, const char16_t* aStrB) {
 #endif
 
 int32_t CompareVersions(const char* aStrA, const char* aStrB) {
+#if defined(MOZ_FIREBLOOD_GECKO) && defined(IMPL_LIBXUL)
+  return fb_xpcom_version_compare(reinterpret_cast<const uint8_t*>(aStrA),
+                                  aStrA ? strlen(aStrA) : 0,
+                                  reinterpret_cast<const uint8_t*>(aStrB),
+                                  aStrB ? strlen(aStrB) : 0);
+#else
   char* A2 = strdup(aStrA);
   if (!A2) {
     return 1;
@@ -400,6 +409,7 @@ int32_t CompareVersions(const char* aStrA, const char* aStrB) {
   free(B2);
 
   return result;
+#endif
 }
 
 }  // namespace mozilla

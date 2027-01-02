@@ -10,6 +10,9 @@
 #include "nsCRTGlue.h"
 #include "nsError.h"
 #include "nsIFile.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -115,26 +118,41 @@ nsresult nsINIParser::InitFromString(const nsCString& aStr,
 }
 
 bool nsINIParser::IsValidSection(const char* aSection) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_ini_validate(reinterpret_cast<const uint8_t*>(aSection),
+                               aSection ? strlen(aSection) : 0, 0u) != 0;
+#else
   if (aSection[0] == '\0') {
     return false;
   }
 
   const char* found = strpbrk(aSection, "\r\n[]");
   return found == nullptr;
+#endif
 }
 
 bool nsINIParser::IsValidKey(const char* aKey) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_ini_validate(reinterpret_cast<const uint8_t*>(aKey),
+                               aKey ? strlen(aKey) : 0, 1u) != 0;
+#else
   if (aKey[0] == '\0') {
     return false;
   }
 
   const char* found = strpbrk(aKey, "\r\n=");
   return found == nullptr;
+#endif
 }
 
 bool nsINIParser::IsValidValue(const char* aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_ini_validate(reinterpret_cast<const uint8_t*>(aValue),
+                               aValue ? strlen(aValue) : 0, 2u) != 0;
+#else
   const char* found = strpbrk(aValue, "\r\n");
   return found == nullptr;
+#endif
 }
 
 nsresult nsINIParser::GetString(const char* aSection, const char* aKey,

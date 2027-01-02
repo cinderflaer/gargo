@@ -13,6 +13,9 @@
 #include "mozilla/Sprintf.h"
 #include "nsTSubstring.h"
 #include "nss.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 [[nodiscard]] static bool GenerateRandomBytesFromNSS(void* aBuffer,
                                                      size_t aLength) {
@@ -127,6 +130,11 @@ void nsID::Clear() {
  */
 
 bool nsID::Parse(const nsACString& aIDStr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_nsid_parse(
+             reinterpret_cast<const uint8_t*>(aIDStr.BeginReading()),
+             aIDStr.Length(), &m0, &m1, &m2, m3) != 0;
+#else
   const nsACString::size_type length = aIDStr.Length();
 
   if (aIDStr.IsEmpty()) {
@@ -166,6 +174,7 @@ bool nsID::Parse(const nsACString& aIDStr) {
   }
 
   return expectFormat1 ? *rawIdStr == '}' : true;
+#endif
 }
 
 #ifndef XPCOM_GLUE_AVOID_NSPR
@@ -217,6 +226,12 @@ static void ToHex32Bit(uint32_t aValue, char* aDest) {
 }
 
 void nsID::ToProvidedString(char (&aDest)[NSID_LENGTH]) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_nsid_format(m0, m1, m2, m3, reinterpret_cast<uint8_t*>(aDest),
+                           NSID_LENGTH) != 0) {
+    aDest[0] = '\0';
+  }
+#else
   // Stringify manually, for best performance.
   //
   // "{%08x-%04x-%04x-%02x%02x-%02x%02x%02x%02x%02x%02x}"
@@ -239,6 +254,7 @@ void nsID::ToProvidedString(char (&aDest)[NSID_LENGTH]) const {
   ToHex8Bit(m3[7], &aDest[35]);
   aDest[37] = '}';
   aDest[38] = '\0';
+#endif
 }
 
 #endif  // XPCOM_GLUE_AVOID_NSPR

@@ -9,6 +9,9 @@
 #include "mozilla/EndianUtils.h"
 #include "nsDebug.h"
 #include "snappy/snappy.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace {
 
@@ -58,7 +61,11 @@ uint32_t ReadUInt24(const char* aBuf) {
 
 // This mask is explicitly defined in the snappy framing_format.txt file.
 uint32_t MaskChecksum(uint32_t aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_snappy_mask_checksum(aValue);
+#else
   return ((aValue >> 15) | (aValue << 17)) + 0xa282ead8;
+#endif
 }
 
 }  // namespace

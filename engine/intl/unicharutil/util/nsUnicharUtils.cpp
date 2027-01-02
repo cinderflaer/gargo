@@ -9,6 +9,9 @@
 #include "mozilla/intl/UnicodeProperties.h"
 #include "mozilla/Utf16.h"
 #include "mozilla/StaticPrefs_layout.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -211,6 +214,12 @@ int32_t nsCaseInsensitiveUTF8StringComparator(const char* lhs, const char* rhs,
 int32_t nsASCIICaseInsensitiveStringComparator(const char16_t* lhs,
                                                const char16_t* rhs,
                                                size_t lLength, size_t rLength) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_ascii_case_cmp_u16(reinterpret_cast<const uint16_t*>(lhs),
+                                     lLength,
+                                     reinterpret_cast<const uint16_t*>(rhs),
+                                     rLength);
+#else
   if (lLength != rLength) {
     if (lLength > rLength) return 1;
     return -1;
@@ -234,6 +243,7 @@ int32_t nsASCIICaseInsensitiveStringComparator(const char16_t* lhs,
   }
 
   return 0;
+#endif
 }
 
 #endif  // MOZILLA_INTERNAL_API
@@ -255,10 +265,15 @@ void ToLowerCase(const char16_t* aIn, char16_t* aOut, size_t aLen) {
 }
 
 void ToLowerCaseASCII(const char16_t* aIn, char16_t* aOut, size_t aLen) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  fb_xpcom_to_lower_ascii_u16(reinterpret_cast<const uint16_t*>(aIn),
+                              reinterpret_cast<uint16_t*>(aOut), aLen);
+#else
   for (size_t i = 0; i < aLen; i++) {
     char16_t ch = aIn[i];
     aOut[i] = IS_ASCII_UPPER(ch) ? (ch + 0x20) : ch;
   }
+#endif
 }
 
 uint32_t ToUpperCase(uint32_t aChar) {

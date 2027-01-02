@@ -49,6 +49,9 @@
  */
 
 #include "crc32c.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 /* CRC32C routines, these use a different polynomial */
 /*****************************************************************/
@@ -144,6 +147,9 @@ static const uint32_t crc32Table[256] = {
 uint32_t
 ComputeCrc32c(uint32_t crc, const void *buf, size_t size)
 {
+#ifdef MOZ_FIREBLOOD_GECKO
+	return fb_xpcom_crc32c(crc, (const uint8_t *)buf, (uint64_t)size);
+#else
 	const uint8_t *p = buf;
 
 
@@ -151,4 +157,5 @@ ComputeCrc32c(uint32_t crc, const void *buf, size_t size)
 		crc = crc32Table[(crc ^ *p++) & 0xff] ^ (crc >> 8);
 
 	return crc;
+#endif
 }

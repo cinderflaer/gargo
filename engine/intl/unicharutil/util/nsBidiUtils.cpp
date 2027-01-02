@@ -3,6 +3,9 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 #include "nsBidiUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #define ARABIC_TO_HINDI_DIGIT_INCREMENT \
   (START_HINDI_DIGITS - START_ARABIC_DIGITS)
@@ -31,6 +34,10 @@
 
 char16_t HandleNumberInChar(char16_t aChar, bool aPrevCharArabic,
                             uint32_t aNumFlag) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<char16_t>(fb_xpcom_bidi_handle_number_u16(
+      aChar, aPrevCharArabic ? 1u : 0u, aNumFlag));
+#else
   // IBMBIDI_NUMERAL_NOMINAL *
   // IBMBIDI_NUMERAL_REGULAR
   // IBMBIDI_NUMERAL_HINDICONTEXT
@@ -59,9 +66,16 @@ char16_t HandleNumberInChar(char16_t aChar, bool aPrevCharArabic,
     default:
       return aChar;
   }
+#endif
 }
 
 nsresult HandleNumbers(char16_t* aBuffer, uint32_t aSize, uint32_t aNumFlag) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_bidi_handle_numbers_u16(reinterpret_cast<uint16_t*>(aBuffer),
+                                          aSize, aNumFlag) == 0
+             ? NS_OK
+             : NS_ERROR_INVALID_ARG;
+#else
   uint32_t i;
 
   switch (aNumFlag) {
@@ -80,4 +94,5 @@ nsresult HandleNumbers(char16_t* aBuffer, uint32_t aSize, uint32_t aNumFlag) {
       break;
   }
   return NS_OK;
+#endif
 }

@@ -10,6 +10,9 @@
 
 #include "mozilla/Assertions.h"
 #include "nsAString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 const int mozilla::Dafsa::kKeyNotFound = -1;
 
@@ -88,6 +91,11 @@ static bool GetReturnValue(const unsigned char* offset,
 // returned.
 static int LookupString(const unsigned char* graph, size_t length,
                         const char* key, size_t key_length) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_dafsa_lookup(graph, length,
+                               reinterpret_cast<const uint8_t*>(key),
+                               key_length);
+#else
   const unsigned char* pos = graph;
   const unsigned char* end = graph + length;
   const unsigned char* offset = pos;
@@ -139,6 +147,7 @@ static int LookupString(const unsigned char* graph, size_t length,
     pos = ++offset;  // Dive into child
   }
   return mozilla::Dafsa::kKeyNotFound;  // No match
+#endif
 }
 
 namespace mozilla {
