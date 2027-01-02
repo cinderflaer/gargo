@@ -9,6 +9,9 @@
 #include "nsITimer.h"
 #include "nsTHashMap.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -35,7 +38,11 @@ already_AddRefed<ProcInfoParent> ProcInfoParent::Create(
 /* static */
 ProcInfoParent* ProcInfoParent::Get(GeckoChildID aChildID) {
   MOZ_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_pip_has_actors(sActors != nullptr)) {
+#else
   if (!sActors) {
+#endif
     return nullptr;
   }
   auto entry = sActors->Lookup(aChildID);
@@ -53,14 +60,22 @@ void ProcInfoParent::ActorDestroy(ActorDestroyReason aWhy) {
     return;
   }
   sActors->Remove(mChildID);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_pip_should_clear_actors(sActors->IsEmpty())) {
+#else
   if (sActors->IsEmpty()) {
+#endif
     sActors = nullptr;
   }
 }
 
 void ProcInfoParent::Shutdown() {
   MOZ_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_pip_can_send_now(CanSend())) {
+#else
   if (CanSend()) {
+#endif
     Close();
   }
 }
@@ -83,7 +98,12 @@ RefPtr<ProcInfoParent::RemoteProcInfoPromise> ProcInfoParent::GetProcInfo() {
             });
         promise->Reject(NS_ERROR_FAILURE, __func__);
       },
-      kGetProcInfoTimeoutMs, nsITimer::TYPE_ONE_SHOT,
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_pip_timeout_ms(),
+#else
+      kGetProcInfoTimeoutMs,
+#endif
+      nsITimer::TYPE_ONE_SHOT,
       "ProcInfoParent::GetProcInfo"_ns, GetMainThreadSerialEventTarget());
   if (timer.isErr()) {
     return RemoteProcInfoPromise::CreateAndReject(timer.unwrapErr(), __func__);
@@ -92,15 +112,26 @@ RefPtr<ProcInfoParent::RemoteProcInfoPromise> ProcInfoParent::GetProcInfo() {
 
   // If we are already awaiting a reply from the child then do not send another
   // request. When the child replies we will resolve all pending requests.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_pip_should_send_request(mAwaitingReply)) {
+#else
   if (!mAwaitingReply) {
+#endif
     mAwaitingReply = true;
     SendGetProcInfo()->Then(
         GetCurrentSerialEventTarget(), __func__,
         [self =
              RefPtr{this}](GetProcInfoPromise::ResolveOrRejectValue&& aResult) {
           self->mAwaitingReply = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+          const bool succeeded =
+              fb_media_pip_has_reply_value(
+                  aResult.IsResolve(),
+                  aResult.IsResolve() && aResult.ResolveValue().isSome()) != 0;
+#else
           const bool succeeded =
               aResult.IsResolve() && aResult.ResolveValue().isSome();
+#endif
           for (auto& request : self->mPendingRequests) {
             request.mTimer->Cancel();
             if (succeeded) {

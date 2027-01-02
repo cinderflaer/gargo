@@ -10,6 +10,9 @@
 #include "js/PropertyAndElement.h"  // JS_DefineFunctions
 #include "js/PropertySpec.h"
 #include "js/Wrapper.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -19,20 +22,32 @@ MozIntlHelper::MozIntlHelper() = default;
 
 NS_IMETHODIMP
 MozIntlHelper::AddGetCalendarInfo(JS::Handle<JS::Value> val, JSContext* cx) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_mih_is_object_val(val.isObject())) {
+#else
   if (!val.isObject()) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
   // We might be adding functions to a Window.
   JS::Rooted<JSObject*> realIntlObj(
       cx, js::CheckedUnwrapDynamic(&val.toObject(), cx));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_mih_has_unwrapped(realIntlObj != nullptr)) {
+#else
   if (!realIntlObj) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
   JSAutoRealm ar(cx, realIntlObj);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_mih_define_ok(JS::AddMozGetCalendarInfo(cx, realIntlObj))) {
+#else
   if (!JS::AddMozGetCalendarInfo(cx, realIntlObj)) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -88,12 +103,20 @@ MozIntlHelper::AddDisplayNamesConstructor(JS::Handle<JS::Value> val,
 NS_IMETHODIMP
 MozIntlHelper::StringHasRTLChars(JS::Handle<JS::Value> str, JSContext* cx,
                                  bool* res) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_mih_is_string_val(str.isString())) {
+#else
   if (!str.isString()) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
   nsAutoJSString string;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_mih_init_ok(string.init(cx, str))) {
+#else
   if (!string.init(cx, str)) {
+#endif
     return NS_ERROR_FAILURE;
   }
 

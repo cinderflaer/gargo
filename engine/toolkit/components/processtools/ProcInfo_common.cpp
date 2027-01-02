@@ -9,6 +9,9 @@
 #include "nsNetCID.h"
 #include "nsServiceManagerUtils.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef MOZ_WIDGET_ANDROID
 #  include "mozilla/ProcInfoParent.h"
@@ -47,6 +50,14 @@ static RefPtr<SingleProcInfoPromise> GetRemoteProcInfo(
 
 RefPtr<ProcInfoPromise> GetProcInfo(nsTArray<ProcInfoRequest>&& aRequests) {
   MOZ_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_pic_has_requests(static_cast<uint64_t>(aRequests.Length()))) {
+    auto emptyHolder = std::make_unique<MozPromiseHolder<ProcInfoPromise>>();
+    RefPtr<ProcInfoPromise> emptyPromise = emptyHolder->Ensure(__func__);
+    emptyHolder->Resolve(HashMap<base::ProcessId, ProcInfo>{}, __func__);
+    return emptyPromise;
+  }
+#endif
 
 #ifdef MOZ_WIDGET_ANDROID
   // Processes connected to a ProcInfoParent may be isolated, meaning we cannot
@@ -74,7 +85,11 @@ RefPtr<ProcInfoPromise> GetProcInfo(nsTArray<ProcInfoRequest>&& aRequests) {
   nsresult rv = NS_OK;
   nsCOMPtr<nsIEventTarget> target =
       do_GetService(NS_STREAMTRANSPORTSERVICE_CONTRACTID, &rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_pic_rv_failed(NS_FAILED(rv))) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     NS_WARNING("Failed to get stream transport service");
     holder->Reject(rv, __func__);
     return promise;
@@ -88,7 +103,11 @@ RefPtr<ProcInfoPromise> GetProcInfo(nsTArray<ProcInfoRequest>&& aRequests) {
       });
 
   rv = target->Dispatch(r.forget(), NS_DISPATCH_NORMAL);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_pic_dispatch_failed(NS_FAILED(rv))) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     NS_WARNING("Failed to dispatch the LoadDataRunnable.");
   }
 
@@ -128,6 +147,14 @@ RefPtr<ProcInfoPromise> GetProcInfo(nsTArray<ProcInfoRequest>&& aRequests) {
 }
 
 nsCString GetUtilityActorName(const UtilityActorName aActorName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t rawId = static_cast<uint32_t>(aActorName);
+  if (!fb_media_pic_is_known_actor(rawId) ||
+      !fb_media_pic_valid_actor_id(rawId)) {
+    MOZ_ASSERT(fb_media_pic_default_unknown_id() == 0);
+    return "unknown"_ns;
+  }
+#endif
   switch (aActorName) {
     case UtilityActorName::Unknown:
       return "unknown"_ns;

@@ -15,6 +15,9 @@
 #include "mozilla/Services.h"
 #include "nsIObserverService.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 // Implementation of nsIFinalizationWitnessService
 
@@ -74,7 +77,11 @@ enum { WITNESS_SLOT_EVENT, WITNESS_INSTANCES_SLOTS };
 already_AddRefed<FinalizationEvent> ExtractFinalizationEvent(
     JSObject* objSelf) {
   JS::Value slotEvent = JS::GetReservedSlot(objSelf, WITNESS_SLOT_EVENT);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_fws_is_undefined(slotEvent.isUndefined())) {
+#else
   if (slotEvent.isUndefined()) {
+#endif
     // Forget() has been called
     return nullptr;
   }
@@ -92,7 +99,11 @@ already_AddRefed<FinalizationEvent> ExtractFinalizationEvent(
  */
 void Finalize(JS::GCContext* /*gcx*/, JSObject* objSelf) {
   RefPtr<FinalizationEvent> event = ExtractFinalizationEvent(objSelf);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_fws_should_notify(event != nullptr, gShuttingDown)) {
+#else
   if (event == nullptr || gShuttingDown) {
+#endif
     // NB: event will be null if Forget() has been called
     return;
   }
@@ -130,7 +141,11 @@ bool IsWitness(JS::Handle<JS::Value> v) {
  *  never report any error.
  */
 bool ForgetImpl(JSContext* cx, const JS::CallArgs& args) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_fws_has_zero_args(static_cast<uint32_t>(args.length()))) {
+#else
   if (args.length() != 0) {
+#endif
     JS_ReportErrorASCII(cx, "forget() takes no arguments");
     return false;
   }
@@ -138,7 +153,11 @@ bool ForgetImpl(JSContext* cx, const JS::CallArgs& args) {
   JS::Rooted<JSObject*> objSelf(cx, &valSelf.toObject());
 
   RefPtr<FinalizationEvent> event = ExtractFinalizationEvent(objSelf);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_fws_has_event(event != nullptr)) {
+#else
   if (event == nullptr) {
+#endif
     JS_ReportErrorASCII(cx, "forget() called twice");
     return false;
   }
@@ -177,7 +196,11 @@ FinalizationWitnessService::Make(const char* aTopic, const char16_t* aValue,
                                  JSContext* aCx,
                                  JS::MutableHandle<JS::Value> aRetval) {
   JS::Rooted<JSObject*> objResult(aCx, JS_NewObject(aCx, &sWitnessClass));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_fws_can_define_obj(objResult != nullptr)) {
+#else
   if (!objResult) {
+#endif
     return NS_ERROR_OUT_OF_MEMORY;
   }
   if (!JS_DefineFunctions(aCx, objResult, sWitnessClassFunctions)) {
@@ -210,7 +233,11 @@ FinalizationWitnessService::Observe(nsISupports* /*aSubject*/,
 
 nsresult FinalizationWitnessService::Init() {
   nsCOMPtr<nsIObserverService> obs = mozilla::services::GetObserverService();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_fws_has_obs(obs != nullptr)) {
+#else
   if (!obs) {
+#endif
     return NS_ERROR_FAILURE;
   }
 

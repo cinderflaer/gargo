@@ -12,6 +12,9 @@
 #include "mozilla/llama/LlamaBackend.h"
 #include "mozilla/llama/LlamaRuntimeLinker.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::hwinference {
 
@@ -48,7 +51,11 @@ ipc::IPCResult HWInferenceChild::RecvNewTextGeneration(
   LOGD("[{} - {}]", fmt::ptr(this), __func__);
 
   RefPtr<TextGenerationChild> actor = new TextGenerationChild(aModel, aOptions);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_hwic_bind_ok(aEndpoint.Bind(actor))) {
+#else
   if (!aEndpoint.Bind(actor)) {
+#endif
     LOGE("[{} - {}] Failed to bind TextGenerationChild", fmt::ptr(this),
          __func__);
     return IPC_FAIL(this, "Failed to bind TextGenerationChild");
@@ -60,7 +67,11 @@ ipc::IPCResult HWInferenceChild::RecvNewTextGeneration(
 static nsTArray<DeviceDescriptor> ListDevices() {
   nsTArray<DeviceDescriptor> devices;
   llama::LlamaLibWrapper* lib = llama::LlamaRuntimeLinker::Get();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_hwic_has_lib(lib != nullptr)) {
+#else
   if (!lib) {
+#endif
     LOGE("ListDevices - llama.cpp is not available");
     return devices;
   }
@@ -71,6 +82,11 @@ static nsTArray<DeviceDescriptor> ListDevices() {
     descriptor->kind() = device.mKind;
     descriptor->backends().AppendElement(dom::HWInferenceBackend::Llama_cpp);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_hwic_has_devices(static_cast<uint64_t>(devices.Length()))) {
+    return devices;
+  }
+#endif
   return devices;
 }
 
@@ -99,6 +115,10 @@ HWInferenceChild::SendIsModelAvailable(const nsCString& aTask,
       "[{} - {}] Sending model availability request to parent process: "
       "task={} id={}",
       fmt::ptr(this), __func__, aTask, aId);
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_media_hwic_valid_task(static_cast<uint64_t>(aTask.Length())));
+  MOZ_ASSERT(fb_media_hwic_valid_id(static_cast<uint64_t>(aId.Length())));
+#endif
 
   return PHWInferenceChild::SendIsModelAvailable(aTask, aId);
 }

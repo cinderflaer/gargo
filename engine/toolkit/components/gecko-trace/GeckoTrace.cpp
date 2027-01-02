@@ -19,6 +19,9 @@
 
 #include "SemanticConventions.h"
 #include "SpanProcessing.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace otel = opentelemetry;
 namespace otel_sdk_log = opentelemetry::sdk::common::internal_log;
@@ -33,6 +36,22 @@ static otel_sdk_log::LogLevel ToOTelLevel(mozilla::LogLevel aMozLevel) {
   using OTelLevel = otel_sdk_log::LogLevel;
   using MozLevel = mozilla::LogLevel;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t mapped = fb_media_gtr_to_otel_level(static_cast<uint32_t>(aMozLevel));
+  if (mapped == 1) {
+    return OTelLevel::Error;
+  }
+  if (mapped == 2) {
+    return OTelLevel::Warning;
+  }
+  if (mapped == 3) {
+    return OTelLevel::Info;
+  }
+  if (mapped == 4) {
+    return OTelLevel::Debug;
+  }
+  return OTelLevel::None;
+#else
   switch (aMozLevel) {
     case MozLevel::Error:
       return OTelLevel::Error;
@@ -50,12 +69,29 @@ static otel_sdk_log::LogLevel ToOTelLevel(mozilla::LogLevel aMozLevel) {
     default:
       return OTelLevel::None;
   }
+#endif
 }
 
 static mozilla::LogLevel ToMozLevel(otel_sdk_log::LogLevel aOTelLevel) {
   using OTelLevel = otel_sdk_log::LogLevel;
   using MozLevel = mozilla::LogLevel;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t mapped = fb_media_gtr_to_moz_level(static_cast<uint32_t>(aOTelLevel));
+  if (mapped == 1) {
+    return MozLevel::Error;
+  }
+  if (mapped == 2) {
+    return MozLevel::Warning;
+  }
+  if (mapped == 3) {
+    return MozLevel::Info;
+  }
+  if (mapped == 4) {
+    return MozLevel::Debug;
+  }
+  return MozLevel::Disabled;
+#else
   switch (aOTelLevel) {
     case OTelLevel::Error:
       return MozLevel::Error;
@@ -68,6 +104,7 @@ static mozilla::LogLevel ToMozLevel(otel_sdk_log::LogLevel aOTelLevel) {
     default:
       return MozLevel::Disabled;
   }
+#endif
 }
 
 class OTelScopeAdapter final : public Scope {
@@ -163,7 +200,12 @@ void SpanEvent::Emit() { Tracer::GetCurrentSpan()->AddEvent(*this); }
 std::shared_ptr<gecko_trace::Span> Tracer::GetCurrentSpan() {
   auto active = otel::context::RuntimeContext::GetValue(otel::trace::kSpanKey);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_gtr_has_active_span(
+          std::holds_alternative<std::shared_ptr<otel::trace::Span>>(active))) {
+#else
   if (std::holds_alternative<std::shared_ptr<otel::trace::Span>>(active)) {
+#endif
     return std::make_shared<OTelSpanAdapter>(
         std::get<std::shared_ptr<otel::trace::Span>>(active));
   }
@@ -199,6 +241,19 @@ void SetOpenTelemetryInternalLogLevel(mozilla::LogLevel aLogLevel) {
 }
 
 void InitializeTracerProvider() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  GeckoProcessType procType = XRE_GetProcessType();
+  if (!fb_media_gtr_is_supported_process(
+          procType == GeckoProcessType_Default,
+          procType == GeckoProcessType_Content,
+          procType == GeckoProcessType_Utility)) {
+    MOZ_LOG(gLog, LogLevel::Warning,
+            ("InitializeTracerProvider: Unsupported process type %s - "
+             "tracing disabled",
+             XRE_GetProcessTypeString()));
+    return;
+  }
+#else
   switch (XRE_GetProcessType()) {
     case GeckoProcessType_Default:
       [[fallthrough]];
@@ -213,6 +268,7 @@ void InitializeTracerProvider() {
                XRE_GetProcessTypeString()));
       return;
   }
+#endif
 
   auto processor = std::make_unique<LocalSpanProcessor>(
       std::make_unique<ProtobufExporter>([](ipc::ByteBuf&& aBuffer) {
@@ -242,7 +298,13 @@ void InitializeTracerProvider() {
       {semantic_conventions::kProcessType, XRE_GetProcessTypeString()},
   });
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool tracingEnabled =
+      fb_media_gtr_tracing_enabled(StaticPrefs::toolkit_gecko_trace_enable()) !=
+      0;
+#else
   bool tracingEnabled = StaticPrefs::toolkit_gecko_trace_enable();
+#endif
 
   auto configurator =
       otel::sdk::instrumentationscope::
@@ -276,6 +338,19 @@ void InitializeShutdownHandlers() {
         std::make_shared<otel::trace::NoopTracerProvider>());
   };
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  GeckoProcessType shutdownProc = XRE_GetProcessType();
+  if (fb_media_gtr_is_parent_or_content(
+          shutdownProc == GeckoProcessType_Default,
+          shutdownProc == GeckoProcessType_Content)) {
+    RunOnShutdown(shutdownTracerProvider,
+                  shutdownProc == GeckoProcessType_Default
+                      ? ShutdownPhase::XPCOMWillShutdown
+                      : ShutdownPhase::AppShutdownConfirmed);
+    return;
+  }
+  RunOnShutdown(shutdownTracerProvider, ShutdownPhase::XPCOMShutdownFinal);
+#else
   switch (XRE_GetProcessType()) {
     case GeckoProcessType_Default:
       // If we are in the parent process, we want to submit a final ping to
@@ -312,6 +387,7 @@ void InitializeShutdownHandlers() {
       RunOnShutdown(shutdownTracerProvider, ShutdownPhase::XPCOMShutdownFinal);
       break;
   }
+#endif
 }
 
 void Init() {

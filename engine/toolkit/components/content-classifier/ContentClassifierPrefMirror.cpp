@@ -13,6 +13,9 @@
 #include "nsString.h"
 #include "nsThreadUtils.h"
 #include "nsXULAppAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -31,6 +34,17 @@ enum class MirrorMode : uint32_t {
 };
 
 MirrorMode CurrentMode() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t m = fb_media_ccpm_normalize_mode(
+      Preferences::GetUint(kMirrorModePref, uint32_t(MirrorMode::Off)));
+  if (m == 1) {
+    return MirrorMode::On;
+  }
+  if (m == 2) {
+    return MirrorMode::Handover;
+  }
+  return MirrorMode::Off;
+#else
   switch (Preferences::GetUint(kMirrorModePref, uint32_t(MirrorMode::Off))) {
     case 1:
       return MirrorMode::On;
@@ -39,6 +53,7 @@ MirrorMode CurrentMode() {
     default:
       return MirrorMode::Off;
   }
+#endif
 }
 
 // A hidden pref that marks the mirror as owning the mirrored content prefs,
@@ -162,7 +177,12 @@ void BuildEngineList(Span<const EngineMapping> aMappings, bool aPrivateBrowsing,
 // BuildEngineList.
 void AppendExceptionEngines(nsACString& aProtectionEngines) {
   // Only add exception engines if the list already holds a blocking engine.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_ccpm_should_append_exceptions(
+          static_cast<uint64_t>(aProtectionEngines.Length()))) {
+#else
   if (aProtectionEngines.IsEmpty()) {
+#endif
     return;
   }
   bool baseline =
@@ -173,7 +193,11 @@ void AppendExceptionEngines(nsACString& aProtectionEngines) {
     aProtectionEngines.Append(',');
     aProtectionEngines.Append(nsDependentCString(kMajorExceptionsEngine));
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ccpm_add_minor_exceptions(baseline, convenience)) {
+#else
   if (baseline && convenience) {
+#endif
     aProtectionEngines.Append(',');
     aProtectionEngines.Append(nsDependentCString(kMinorExceptionsEngine));
   }
@@ -286,7 +310,11 @@ void ContentClassifierPrefMirror::OnPrefChange(const char* aPref, void* aData) {
 
 void ContentClassifierPrefMirror::ScheduleSync() {
   MOZ_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_ccpm_can_schedule_sync(mSyncScheduled)) {
+#else
   if (mSyncScheduled) {
+#endif
     return;
   }
   mSyncScheduled = true;
@@ -302,7 +330,11 @@ void ContentClassifierPrefMirror::ScheduleSync() {
 void ContentClassifierPrefMirror::Sync() {
   MOZ_ASSERT(NS_IsMainThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_ccpm_is_mode_on(static_cast<uint32_t>(CurrentMode()))) {
+#else
   if (CurrentMode() != MirrorMode::On) {
+#endif
     // OnMirrorPrefChange owns the release and handover paths.
     return;
   }
@@ -328,7 +360,13 @@ void ContentClassifierPrefMirror::Sync() {
 
   Preferences::SetBool(
       kProtectionEnabledPref,
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_ccpm_any_enabled(
+          static_cast<uint64_t>(protectionEngines.Length()),
+          static_cast<uint64_t>(protectionEnginesPBM.Length())) != 0);
+#else
       !protectionEngines.IsEmpty() || !protectionEnginesPBM.IsEmpty());
+#endif
   Preferences::SetBool(
       kAnnotationEnabledPref,
       !annotationEngines.IsEmpty() || !annotationEnginesPBM.IsEmpty());

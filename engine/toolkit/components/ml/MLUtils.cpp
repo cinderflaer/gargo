@@ -19,13 +19,21 @@
 #  include <sys/sysinfo.h>
 #endif
 #include "mozilla/SSE.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::ml {
 
 NS_IMPL_ISUPPORTS(MLUtils, nsIMLUtils)
 
 NS_IMETHODIMP MLUtils::GetTotalPhysicalMemory(uint64_t* _retval) {
-  *_retval = PR_GetPhysicalMemorySize();
+  uint64_t bytes = PR_GetPhysicalMemorySize();
+#ifdef MOZ_FIREBLOOD_GECKO
+  *_retval = fb_media_mlu_has_phys_mem(bytes) ? bytes : 0;
+#else
+  *_retval = bytes;
+#endif
   return NS_OK;
 }
 
@@ -60,10 +68,18 @@ NS_IMETHODIMP MLUtils::GetAvailablePhysicalMemory(uint64_t* _retval) {
 
 #if defined(XP_LINUX)
   struct sysinfo memInfo{0};
+#  ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_mlu_sysinfo_ok(sysinfo(&memInfo))) {
+    return NS_ERROR_FAILURE;
+  }
+  *_retval = fb_media_mlu_avail_bytes(static_cast<uint64_t>(memInfo.freeram),
+                                      static_cast<uint64_t>(memInfo.mem_unit));
+#  else
   if (sysinfo(&memInfo) != 0) {
     return NS_ERROR_FAILURE;
   }
   *_retval = memInfo.freeram * memInfo.mem_unit;
+#  endif
 #endif
 
   return NS_OK;
@@ -71,7 +87,11 @@ NS_IMETHODIMP MLUtils::GetAvailablePhysicalMemory(uint64_t* _retval) {
 
 NS_IMETHODIMP MLUtils::GetOptimalCPUConcurrency(uint8_t* _retval) {
   ProcessInfo processInfo = {};
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_mlu_collect_ok(NS_SUCCEEDED(CollectProcessInfo(processInfo)))) {
+#else
   if (!NS_SUCCEEDED(CollectProcessInfo(processInfo))) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -89,7 +109,11 @@ NS_IMETHODIMP MLUtils::GetOptimalCPUConcurrency(uint8_t* _retval) {
 #  endif
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  *_retval = fb_media_mlu_default_cpu_count(cpuCount);
+#else
   *_retval = cpuCount;
+#endif
 
   return NS_OK;
 }
