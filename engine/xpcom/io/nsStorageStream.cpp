@@ -25,6 +25,9 @@
 #include "nsISeekableStream.h"
 #include "nsSegmentedBuffer.h"
 #include "nsStreamUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using mozilla::MutexAutoLock;
 using mozilla::ipc::InputStreamParams;
@@ -64,9 +67,15 @@ nsStorageStream::Init(uint32_t aSegmentSize, uint32_t aMaxSize) {
   mMaxLogicalLength = aMaxSize;
 
   // Segment size must be a power of two
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_is_pow2_u32(mSegmentSize) == 0) {
+    return NS_ERROR_INVALID_ARG;
+  }
+#else
   if (mSegmentSize != ((uint32_t)1 << mSegmentSizeLog2)) {
     return NS_ERROR_INVALID_ARG;
   }
+#endif
 
   return mSegmentedBuffer->Init(aSegmentSize);
 }

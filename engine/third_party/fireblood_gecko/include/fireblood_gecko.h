@@ -12745,6 +12745,55 @@ int32_t fb_dom_mp4_is_aac_mime_u8(
 int32_t fb_dom_mp4_is_hevc_mime_u8(
     const uint8_t* src_ptr,
     uint64_t src_len);
+/* ---------- GARGO Wave 5: SlicedStream / Deque / Storage / INI / Irish / Unichar / Lwbrk ---------- */
+
+uint64_t fb_xpcom_sliced_adjust_range(
+    uint64_t cur_pos,
+    uint64_t start,
+    uint64_t length,
+    uint64_t req_range);
+
+uint64_t fb_xpcom_deque_wrap_idx(
+    uint64_t origin,
+    uint64_t offset,
+    uint64_t cap);
+
+int32_t fb_xpcom_is_pow2_u32(
+    uint32_t val);
+
+int32_t fb_xpcom_ini_contains_null(
+    const uint8_t *ptr,
+    uint64_t len);
+
+uint8_t fb_xpcom_irish_get_class(
+    uint32_t ch,
+    uint8_t is_gen_letter);
+
+uint8_t fb_xpcom_irish_state_step(
+    uint8_t cls,
+    uint8_t state);
+
+int32_t fb_xpcom_unicode_is_punct_word_select(
+    uint16_t ch,
+    uint8_t cat,
+    uint8_t stop_at_underscore);
+
+uint32_t fb_xpcom_to_lower_ascii_u32(
+    uint32_t ch);
+
+uint32_t fb_xpcom_to_upper_ascii_u32(
+    uint32_t ch);
+
+int32_t fb_xpcom_lwbrk_use_default_seg(
+    uint8_t word_break,
+    uint8_t level,
+    uint8_t is_cjk);
+
+int32_t fb_xpcom_lwbrk_strictness_to_int(
+    uint8_t rule);
+
+int32_t fb_xpcom_lwbrk_word_option_to_int(
+    uint8_t rule);
 
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");

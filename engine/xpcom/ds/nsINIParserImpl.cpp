@@ -7,6 +7,9 @@
 #include "nsINIParser.h"
 #include "nsStringEnumerator.h"
 #include "nsTArray.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 class nsINIParserImpl final : public nsIINIParser, public nsIINIParserWriter {
   ~nsINIParserImpl() = default;
@@ -48,7 +51,13 @@ nsINIParserFactory::CreateINIParser(nsIFile* aINIFile, bool* aContainedErrors,
 NS_IMPL_ISUPPORTS(nsINIParserImpl, nsIINIParser, nsIINIParserWriter)
 
 bool nsINIParserImpl::ContainsNull(const nsACString& aStr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_ini_contains_null(
+             reinterpret_cast<const uint8_t*>(aStr.BeginReading()),
+             aStr.Length()) != 0;
+#else
   return aStr.CountChar('\0') > 0;
+#endif
 }
 
 NS_IMETHODIMP

@@ -62,45 +62,71 @@ void ToLowerCaseASCII(nsAString& aString) {
 }
 
 char ToLowerCaseASCII(char aChar) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<char>(
+      fb_xpcom_to_lower_ascii_u32(static_cast<unsigned char>(aChar)));
+#else
   if (aChar >= 'A' && aChar <= 'Z') {
     return aChar + 0x20;
   }
   return aChar;
+#endif
 }
 
 char16_t ToLowerCaseASCII(char16_t aChar) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<char16_t>(fb_xpcom_to_lower_ascii_u32(aChar));
+#else
   if (aChar >= 'A' && aChar <= 'Z') {
     return aChar + 0x20;
   }
   return aChar;
+#endif
 }
 
 char32_t ToLowerCaseASCII(char32_t aChar) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<char32_t>(fb_xpcom_to_lower_ascii_u32(aChar));
+#else
   if (aChar >= 'A' && aChar <= 'Z') {
     return aChar + 0x20;
   }
   return aChar;
+#endif
 }
 
 char ToUpperCaseASCII(char aChar) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<char>(
+      fb_xpcom_to_upper_ascii_u32(static_cast<unsigned char>(aChar)));
+#else
   if (aChar >= 'a' && aChar <= 'z') {
     return aChar - 0x20;
   }
   return aChar;
+#endif
 }
 
 char16_t ToUpperCaseASCII(char16_t aChar) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<char16_t>(fb_xpcom_to_upper_ascii_u32(aChar));
+#else
   if (aChar >= 'a' && aChar <= 'z') {
     return aChar - 0x20;
   }
   return aChar;
+#endif
 }
 
 char32_t ToUpperCaseASCII(char32_t aChar) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<char32_t>(fb_xpcom_to_upper_ascii_u32(aChar));
+#else
   if (aChar >= 'a' && aChar <= 'z') {
     return aChar - 0x20;
   }
   return aChar;
+#endif
 }
 
 void ToLowerCase(const nsAString& aSource, nsAString& aDest) {
@@ -539,6 +565,12 @@ bool IsEastAsianPunctuation(uint32_t u) {
 
 bool IsPunctuationForWordSelect(char16_t aCh) {
   const uint8_t cat = unicode::GetGeneralCategory(aCh);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_unicode_is_punct_word_select(
+             aCh, cat,
+             StaticPrefs::layout_word_select_stop_at_underscore() ? 1u : 0u) !=
+         0;
+#else
   switch (cat) {
     case HB_UNICODE_GENERAL_CATEGORY_CONNECT_PUNCTUATION: /* Pc */
       if (aCh == '_' && !StaticPrefs::layout_word_select_stop_at_underscore()) {
@@ -560,6 +592,7 @@ bool IsPunctuationForWordSelect(char16_t aCh) {
     default:
       return false;
   }
+#endif
 }
 
 }  // namespace mozilla

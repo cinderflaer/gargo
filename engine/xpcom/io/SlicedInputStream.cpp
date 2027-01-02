@@ -9,6 +9,9 @@
 #include "mozilla/ipc/InputStreamUtils.h"
 #include "nsISeekableStream.h"
 #include "nsStreamUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -143,6 +146,9 @@ void SlicedInputStream::SetSourceStream(
 }
 
 uint64_t SlicedInputStream::AdjustRange(uint64_t aRange) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_sliced_adjust_range(mCurPos, mStart, mLength, aRange);
+#else
   CheckedUint64 range(aRange);
   range += mCurPos;
 
@@ -157,6 +163,7 @@ uint64_t SlicedInputStream::AdjustRange(uint64_t aRange) {
   }
 
   return aRange;
+#endif
 }
 
 nsresult SlicedInputStream::MaybeIncomplete(nsresult aRv) {

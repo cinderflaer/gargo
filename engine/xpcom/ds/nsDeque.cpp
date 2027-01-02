@@ -8,6 +8,9 @@
 
 #include "mozilla/CheckedInt.h"
 #include "nsISupportsImpl.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #define modulus(x, y) ((x) % (y))
 
@@ -119,7 +122,11 @@ bool nsDequeBase::Push(void* aItem, const fallible_t&) {
   if (mSize == mCapacity && !GrowCapacity()) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  mData[fb_xpcom_deque_wrap_idx(mOrigin, mSize, mCapacity)] = aItem;
+#else
   mData[modulus(mOrigin + mSize, mCapacity)] = aItem;
+#endif
   mSize++;
   return true;
 }
@@ -184,7 +191,11 @@ void* nsDequeBase::Pop() {
   void* result = nullptr;
   if (mSize > 0) {
     --mSize;
+#ifdef MOZ_FIREBLOOD_GECKO
+    size_t offset = fb_xpcom_deque_wrap_idx(mOrigin, mSize, mCapacity);
+#else
     size_t offset = modulus(mSize + mOrigin, mCapacity);
+#endif
     result = mData[offset];
     mData[offset] = nullptr;
     if (!mSize) {
@@ -225,7 +236,11 @@ void* nsDequeBase::PopFront() {
 void* nsDequeBase::Peek() const {
   void* result = nullptr;
   if (mSize > 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    result = mData[fb_xpcom_deque_wrap_idx(mOrigin, mSize - 1, mCapacity)];
+#else
     result = mData[modulus(mSize - 1 + mOrigin, mCapacity)];
+#endif
   }
   return result;
 }
@@ -256,7 +271,11 @@ void* nsDequeBase::PeekFront() const {
 void* nsDequeBase::ObjectAt(size_t aIndex) const {
   void* result = nullptr;
   if (aIndex < mSize) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    result = mData[fb_xpcom_deque_wrap_idx(mOrigin, aIndex, mCapacity)];
+#else
     result = mData[modulus(mOrigin + aIndex, mCapacity)];
+#endif
   }
   return result;
 }

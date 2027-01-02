@@ -28,6 +28,36 @@ using namespace mozilla;
 using namespace mozilla::intl;
 
 static LineBreakStrictness ConvertLineBreakRuleToICU4X(LineBreakRule aLevel) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint8_t code = 3u;
+  switch (aLevel) {
+    case LineBreakRule::Auto:
+      code = 0u;
+      break;
+    case LineBreakRule::Strict:
+      code = 1u;
+      break;
+    case LineBreakRule::Loose:
+      code = 2u;
+      break;
+    case LineBreakRule::Normal:
+      code = 3u;
+      break;
+    case LineBreakRule::Anywhere:
+      code = 4u;
+      break;
+  }
+  switch (fb_xpcom_lwbrk_strictness_to_int(code)) {
+    case 0:
+      return LineBreakStrictness::Strict;
+    case 1:
+      return LineBreakStrictness::Loose;
+    case 3:
+      return LineBreakStrictness::Anywhere;
+    default:
+      return LineBreakStrictness::Normal;
+  }
+#else
   switch (aLevel) {
     case LineBreakRule::Auto:
       return LineBreakStrictness::Strict;
@@ -42,10 +72,33 @@ static LineBreakStrictness ConvertLineBreakRuleToICU4X(LineBreakRule aLevel) {
   }
   MOZ_ASSERT_UNREACHABLE("should have been handled already");
   return LineBreakStrictness::Normal;
+#endif
 }
 
 static LineBreakWordOption ConvertWordBreakRuleToICU4X(
     WordBreakRule aWordBreak) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint8_t code = 0u;
+  switch (aWordBreak) {
+    case WordBreakRule::Normal:
+      code = 0u;
+      break;
+    case WordBreakRule::BreakAll:
+      code = 1u;
+      break;
+    case WordBreakRule::KeepAll:
+      code = 2u;
+      break;
+  }
+  switch (fb_xpcom_lwbrk_word_option_to_int(code)) {
+    case 1:
+      return LineBreakWordOption::BreakAll;
+    case 2:
+      return LineBreakWordOption::KeepAll;
+    default:
+      return LineBreakWordOption::Normal;
+  }
+#else
   switch (aWordBreak) {
     case WordBreakRule::Normal:
       return LineBreakWordOption::Normal;
@@ -56,6 +109,7 @@ static LineBreakWordOption ConvertWordBreakRuleToICU4X(
   }
   MOZ_ASSERT_UNREACHABLE("should have been handled already");
   return LineBreakWordOption::Normal;
+#endif
 }
 
 static capi::LineSegmenter* sLineSegmenter = nullptr;
@@ -74,9 +128,18 @@ static capi::LineSegmenter* GetDefaultLineSegmenter() {
 static bool UseDefaultLineSegmenter(WordBreakRule aWordBreak,
                                     LineBreakRule aLevel,
                                     bool aIsChineseOrJapanese) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t wb = aWordBreak == WordBreakRule::Normal ? 0u : 1u;
+  const uint8_t lv = aLevel == LineBreakRule::Auto     ? 0u
+                     : aLevel == LineBreakRule::Strict ? 1u
+                                                       : 2u;
+  return fb_xpcom_lwbrk_use_default_seg(wb, lv, aIsChineseOrJapanese ? 1u : 0u) !=
+         0;
+#else
   return aWordBreak == WordBreakRule::Normal &&
          (aLevel == LineBreakRule::Strict || aLevel == LineBreakRule::Auto) &&
          !aIsChineseOrJapanese;
+#endif
 }
 
 static void InitDefaultLocale() {

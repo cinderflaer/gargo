@@ -148,6 +148,9 @@ State table array will contain bytes that encode action and new state:
 
 #include "nsUnicodeProperties.h"
 #include "nsUnicharUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -225,6 +228,16 @@ const uint8_t IrishCasing::sUcClasses[26] = {
     kClass_letter};
 
 uint8_t IrishCasing::GetClass(uint32_t aCh) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isAsciiAlpha =
+      (aCh >= 'a' && aCh <= 'z') || (aCh >= 'A' && aCh <= 'Z');
+  const uint8_t isGenLetter =
+      (!isAsciiAlpha &&
+       mozilla::unicode::GetGenCategory(aCh) == nsUGenCategory::kLetter)
+          ? 1u
+          : 0u;
+  return fb_xpcom_irish_get_class(aCh, isGenLetter);
+#else
   using mozilla::unicode::GetGenCategory;
   if (aCh >= 'a' && aCh <= 'z') {
     return sLcClasses[aCh - 'a'];
@@ -253,12 +266,17 @@ uint8_t IrishCasing::GetClass(uint32_t aCh) {
   }
 
   return kClass_other;
+#endif
 }
 
 uint32_t IrishCasing::UpperCase(uint32_t aCh, State& aState, bool& aMarkPos,
                                 uint8_t& aAction) {
   uint8_t cls = GetClass(aCh);
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint8_t stateEntry = fb_xpcom_irish_state_step(cls, static_cast<uint8_t>(aState));
+#else
   uint8_t stateEntry = sUppercaseStateTable[cls][aState];
+#endif
   aMarkPos = !!(stateEntry & kMarkPositionFlag);
   aAction = (stateEntry & kActionMask) >> kActionShift;
   aState = State(stateEntry & kNextStateMask);
