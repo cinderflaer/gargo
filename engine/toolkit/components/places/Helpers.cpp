@@ -295,16 +295,13 @@ nsresult HashURL(const nsACString& aSpec, const nsACString& aMode,
   NS_ENSURE_ARG_POINTER(_hash);
 
 #ifdef MOZ_FIREBLOOD_GECKO
-  uint32_t fbMode = 3;
-  if (aMode.IsEmpty()) {
-    fbMode = 0;
-  } else if (aMode.EqualsLiteral("prefix_lo")) {
-    fbMode = 1;
-  } else if (aMode.EqualsLiteral("prefix_hi")) {
-    fbMode = 2;
-  } else {
+  const int32_t fbModeRaw = fb_media_places_hash_mode_kind(
+      reinterpret_cast<const uint8_t*>(aMode.BeginReading()),
+      static_cast<uint64_t>(aMode.Length()));
+  if (fbModeRaw < 0) {
     return NS_ERROR_FAILURE;
   }
+  const uint32_t fbMode = static_cast<uint32_t>(fbModeRaw);
   if (fb_media_places_hash_url(
           reinterpret_cast<const uint8_t*>(aSpec.BeginReading()),
           static_cast<uint64_t>(aSpec.Length()), fbMode, _hash) == 1) {

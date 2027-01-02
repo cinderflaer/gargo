@@ -1485,8 +1485,15 @@ bool ContentClassifierService::IsBlockingFeatureActive(
   // The feature is active only if it is listed in the protection engines pref,
   // where test_block may stand in for trackers.
   nsAutoCString featureName(aFeatureName);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cc_is_trackers_name(
+          reinterpret_cast<const uint8_t*>(featureName.BeginReading()),
+          static_cast<uint64_t>(featureName.Length())) &&
+      EnginesPrefsSnapshot::UseTestTrackersEngines()) {
+#else
   if (featureName.EqualsLiteral("trackers") &&
       EnginesPrefsSnapshot::UseTestTrackersEngines()) {
+#endif
     featureName.AssignLiteral("test_block");
   }
   nsTArray<nsCString> names;

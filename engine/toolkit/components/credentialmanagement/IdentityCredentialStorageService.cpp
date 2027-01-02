@@ -4,6 +4,9 @@
 
 #include "ErrorList.h"
 #include "IdentityCredentialStorageService.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "MainThreadUtils.h"
 #include "mozilla/AppShutdown.h"
 #include "mozilla/Base64.h"
@@ -969,7 +972,13 @@ IdentityCredentialStorageService::Observe(nsISupports* aSubject,
                                           const char16_t* aData) {
   AssertIsOnMainThread();
   // Double check that we have the right topic.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aTopic &&
+      fb_media_at_is_last_pb_exited(reinterpret_cast<const uint8_t*>(aTopic),
+                                    static_cast<uint64_t>(strlen(aTopic)))) {
+#else
   if (!nsCRT::strcmp(aTopic, "last-pb-context-exited")) {
+#endif
     MonitorAutoLock lock(mMonitor);
     if (mInitialized && mMemoryDatabaseConnection) {
       nsCOMPtr<mozIStorageFunction> patternMatchFunction(

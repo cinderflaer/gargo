@@ -3950,8 +3950,18 @@ nsresult nsDocShell::LoadErrorPage(nsIURI* aURI, const char16_t* aURL,
   errorPageUrl.AppendASCII(escapedError.get());
   errorPageUrl.AppendLiteral("&u=");
   errorPageUrl.AppendASCII(escapedUrl.get());
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fbErrPageKind =
+      aErrorPage ? fb_media_docshell_error_page_kind(
+                       reinterpret_cast<const uint8_t*>(aErrorPage),
+                       static_cast<uint64_t>(strlen(aErrorPage)))
+                 : 0;
+  if (fbErrPageKind == 1 &&
+      Preferences::GetBool(PREF_SAFEBROWSING_ALLOWOVERRIDE, true)) {
+#else
   if ((strcmp(aErrorPage, "blocked") == 0) &&
       Preferences::GetBool(PREF_SAFEBROWSING_ALLOWOVERRIDE, true)) {
+#endif
     errorPageUrl.AppendLiteral("&o=1");
   }
   if (!escapedCSSClass.IsEmpty()) {
@@ -3966,7 +3976,11 @@ nsresult nsDocShell::LoadErrorPage(nsIURI* aURI, const char16_t* aURL,
     if (cpsState == nsICaptivePortalService::LOCKED_PORTAL) {
       errorPageUrl.AppendLiteral("&captive=true");
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fbErrPageKind == 2) {
+#else
     if (strcmp(aErrorPage, "neterror") == 0) {
+#endif
       static const char* const kCaptivePortalStateNames[] = {
           "unknown", "not_captive", "unlocked_portal", "locked_portal"};
       if (cpsState >= 0 &&
@@ -9318,8 +9332,15 @@ bool nsDocShell::CanLoadInParentProcess(nsIURI* aURI) {
   uri->GetScheme(scheme);
   // Allow ext+foo URIs (extension-registered custom protocols). See
   // https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/manifest.json/protocol_handlers
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_docshell_is_ext_plus_scheme(
+          reinterpret_cast<const uint8_t*>(scheme.BeginReading()),
+          static_cast<uint64_t>(scheme.Length())) &&
+      !StaticPrefs::extensions_webextensions_remote()) {
+#else
   if (StringBeginsWith(scheme, "ext+"_ns) &&
       !StaticPrefs::extensions_webextensions_remote()) {
+#endif
     return true;
   }
   // Final exception for some legacy automated tests:

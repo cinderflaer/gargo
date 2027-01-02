@@ -18334,6 +18334,60 @@ uint8_t fb_xpcom_frag_is_ascii_digit_u16(uint16_t c);
 uint8_t fb_xpcom_frag_is_ascii_alpha_u16(uint16_t c);
 uint8_t fb_xpcom_frag_attrs_full(uint64_t cur_count, uint64_t max_attrs);
 
+int32_t fb_media_uc_v2_ctrl_line_kind(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_uc_db_observe_topic_kind(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_docshell_error_page_kind(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_docshell_is_ext_plus_scheme(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_rfp_is_disabled_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_rfp_is_both_wildcard(
+    const uint8_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *b_ptr,
+    uint64_t b_len);
+
+int32_t fb_media_xre_is_sm_arg_kind(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_places_hash_mode_kind(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_cc_is_trackers_name(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_remote_is_open_url(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_at_is_idle_daily(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_at_is_last_pb_exited(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_xre_is_mozilla_pkg_prefix_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

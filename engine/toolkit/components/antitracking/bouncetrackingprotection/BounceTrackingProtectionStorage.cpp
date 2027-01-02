@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "BounceTrackingProtectionStorage.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include <cstdint>
 
 #include "BounceTrackingStateGlobal.h"
@@ -677,7 +680,13 @@ BounceTrackingProtectionStorage::Observe(nsISupports* aSubject,
                                          const char* aTopic,
                                          const char16_t* aData) {
   AssertIsOnMainThread();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!aTopic ||
+      !fb_media_at_is_last_pb_exited(reinterpret_cast<const uint8_t*>(aTopic),
+                                     static_cast<uint64_t>(strlen(aTopic)))) {
+#else
   if (nsCRT::strcmp(aTopic, "last-pb-context-exited") != 0) {
+#endif
     return nsresult::NS_ERROR_FAILURE;
   }
 

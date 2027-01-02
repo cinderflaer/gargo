@@ -547,8 +547,16 @@ nsRFPService::Observe(nsISupports* aObject, const char* aTopic,
     NS_ENSURE_SUCCESS(rv, rv);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!strcmp(MOBILE_TELEMETRY_PREF_CHANGE_TOPIC, aTopic) &&
+      aMessage &&
+      fb_media_rfp_is_disabled_u16(
+          reinterpret_cast<const uint16_t*>(aMessage),
+          static_cast<uint64_t>(std::char_traits<char16_t>::length(aMessage)))) {
+#else
   if (!strcmp(MOBILE_TELEMETRY_PREF_CHANGE_TOPIC, aTopic) &&
       nsDependentString(aMessage).EqualsLiteral(u"disabled")) {
+#endif
     // If the user has unset the telemetry pref, wipe out the UUID pref value
     // (The data will also be erased server-side via the "deletion-request"
     // ping)
@@ -2763,8 +2771,16 @@ nsresult nsRFPService::CreateOverrideDomainKey(
   NS_ENSURE_SUCCESS(rv, rv);
 
   // We don't accept both domains are wildcards.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_rfp_is_both_wildcard(
+          reinterpret_cast<const uint8_t*>(firstPartyDomain.BeginReading()),
+          static_cast<uint64_t>(firstPartyDomain.Length()),
+          reinterpret_cast<const uint8_t*>(thirdPartyDomain.BeginReading()),
+          static_cast<uint64_t>(thirdPartyDomain.Length()))) {
+#else
   if (firstPartyDomain.EqualsLiteral("*") &&
       thirdPartyDomain.EqualsLiteral("*")) {
+#endif
     return NS_ERROR_FAILURE;
   }
 

@@ -3,6 +3,9 @@
  * You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "SettingsChangeObserver.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "ContentBlockingUserInteraction.h"
 
 #include "mozilla/Services.h"
@@ -26,7 +29,14 @@ NS_IMPL_ISUPPORTS(SettingsChangeObserver, nsIObserver)
 NS_IMETHODIMP SettingsChangeObserver::Observe(nsISupports* aSubject,
                                               const char* aTopic,
                                               const char16_t* aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aTopic &&
+      fb_media_geo_observe_topic_kind(reinterpret_cast<const uint8_t*>(aTopic),
+                                      static_cast<uint64_t>(strlen(aTopic))) ==
+          1) {
+#else
   if (!strcmp(aTopic, "xpcom-shutdown")) {
+#endif
     nsCOMPtr<nsIObserverService> obs = services::GetObserverService();
     if (obs) {
       obs->RemoveObserver(this, "perm-added");

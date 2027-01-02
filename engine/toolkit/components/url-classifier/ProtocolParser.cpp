@@ -183,18 +183,43 @@ nsresult ProtocolParserV2::ProcessControl(bool* aDone) {
   while (NextLine(line)) {
     PARSER_LOG(("Processing %s\n", line.get()));
 
-    if (StringBeginsWith(line, "i:"_ns)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int32_t fbCtrlKind = fb_media_uc_v2_ctrl_line_kind(
+        reinterpret_cast<const uint8_t*>(line.BeginReading()),
+        static_cast<uint64_t>(line.Length()));
+    if (fbCtrlKind == 1) {
       // Set the table name from the table header line.
       SetCurrentTable(Substring(line, 2));
-    } else if (StringBeginsWith(line, "n:"_ns)) {
-#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fbCtrlKind == 2) {
       const bool waitOk =
           fb_media_uc_parse_wait_sec(
               reinterpret_cast<const uint8_t*>(line.BeginReading()),
               static_cast<uint64_t>(line.Length()), &mUpdateWaitSec) == 1;
+      if (!waitOk) {
+        PARSER_LOG(("Error parsing n: '%s' (%d)", line.get(), mUpdateWaitSec));
+        return NS_ERROR_FAILURE;
+      }
+    } else if (fbCtrlKind == 3) {
+      PARSER_LOG(("All tables will be reset."));
+      mTablesToReset = mRequestedTables.Clone();
+    } else if (fbCtrlKind == 4) {
+      rv = ProcessForward(line);
+      NS_ENSURE_SUCCESS(rv, rv);
+    } else if (fbCtrlKind == 5) {
+      rv = ProcessChunkControl(line);
+      NS_ENSURE_SUCCESS(rv, rv);
+      *aDone = false;
+      return NS_OK;
+    } else if (fbCtrlKind == 6) {
+      rv = ProcessExpirations(line);
+      NS_ENSURE_SUCCESS(rv, rv);
+    }
 #else
+    if (StringBeginsWith(line, "i:"_ns)) {
+      // Set the table name from the table header line.
+      SetCurrentTable(Substring(line, 2));
+    } else if (StringBeginsWith(line, "n:"_ns)) {
       const bool waitOk = PR_sscanf(line.get(), "n:%d", &mUpdateWaitSec) == 1;
-#endif
       if (!waitOk) {
         PARSER_LOG(("Error parsing n: '%s' (%d)", line.get(), mUpdateWaitSec));
         return NS_ERROR_FAILURE;
@@ -216,6 +241,7 @@ nsresult ProtocolParserV2::ProcessControl(bool* aDone) {
       rv = ProcessExpirations(line);
       NS_ENSURE_SUCCESS(rv, rv);
     }
+#endif
   }
 
   *aDone = true;

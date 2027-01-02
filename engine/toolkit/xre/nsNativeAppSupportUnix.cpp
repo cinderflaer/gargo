@@ -473,6 +473,26 @@ nsNativeAppSupportUnix::Start(bool* aRetVal) {
     char* arg = *curarg;
     if (arg[0] == '-' && arg[1] == '-') {
       arg += 2;
+#ifdef MOZ_FIREBLOOD_GECKO
+      const int32_t fbSmArg = fb_media_xre_is_sm_arg_kind(
+          reinterpret_cast<const uint8_t*>(arg),
+          static_cast<uint64_t>(strlen(arg)));
+      if (fbSmArg == 1) {
+        RemoveArg(curarg);
+        mSMDisabled = true;
+        continue;
+      }
+#  ifdef MOZ_X11
+      if (fbSmArg == 2) {
+        RemoveArg(curarg);
+        if (*curarg[0] != '-') {
+          mPrevClientId = *curarg;
+          RemoveArg(curarg);
+        }
+        continue;
+      }
+#  endif
+#else
       if (!strcmp(arg, "sm-disable")) {
         RemoveArg(curarg);
         mSMDisabled = true;
@@ -487,6 +507,7 @@ nsNativeAppSupportUnix::Start(bool* aRetVal) {
         }
         continue;
       }
+#endif
 #endif
     }
 

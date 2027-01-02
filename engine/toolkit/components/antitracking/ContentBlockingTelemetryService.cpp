@@ -3,6 +3,9 @@
  * You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "ContentBlockingTelemetryService.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include "mozilla/ClearOnShutdown.h"
 #include "mozilla/PermissionManager.h"
@@ -42,7 +45,13 @@ NS_IMETHODIMP
 ContentBlockingTelemetryService::Observe(nsISupports* aSubject,
                                          const char* aTopic,
                                          const char16_t* aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aTopic &&
+      fb_media_at_is_idle_daily(reinterpret_cast<const uint8_t*>(aTopic),
+                                static_cast<uint64_t>(strlen(aTopic)))) {
+#else
   if (strcmp(aTopic, "idle-daily") == 0) {
+#endif
     ReportStoragePermissionExpire();
     return NS_OK;
   }

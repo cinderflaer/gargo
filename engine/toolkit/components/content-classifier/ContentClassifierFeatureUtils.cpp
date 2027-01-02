@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "ContentClassifierFeatureUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "ContentClassifierService.h"
 
 #include "mozilla/BasePrincipal.h"
@@ -55,7 +58,13 @@ NS_IMPL_ISUPPORTS(HarmfulAddonPingSender, nsIObserver)
 
 NS_IMETHODIMP HarmfulAddonPingSender::Observe(nsISupports*, const char* aTopic,
                                               const char16_t*) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!aTopic ||
+      !fb_media_at_is_idle_daily(reinterpret_cast<const uint8_t*>(aTopic),
+                                 static_cast<uint64_t>(strlen(aTopic)))) {
+#else
   if (!aTopic || strcmp(aTopic, "idle-daily") != 0) {
+#endif
     return NS_OK;
   }
   glean_pings::UrlClassifierHarmfulAddon.Submit();

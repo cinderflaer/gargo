@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsDBusRemoteServer.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include "nsCOMPtr.h"
 #include "nsAppRunner.h"
@@ -37,8 +40,16 @@ bool nsDBusRemoteServer::HandleOpenURL(const gchar* aInterfaceName,
                                        Span<const gchar> aParam) {
   nsPrintfCString ourInterfaceName("org.mozilla.%s", mAppName.get());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!aMethodName ||
+      !fb_media_remote_is_open_url(
+          reinterpret_cast<const uint8_t*>(aMethodName),
+          static_cast<uint64_t>(strlen(aMethodName))) ||
+      (strcmp(ourInterfaceName.get(), aInterfaceName) != 0)) {
+#else
   if ((strcmp("OpenURL", aMethodName) != 0) ||
       (strcmp(ourInterfaceName.get(), aInterfaceName) != 0)) {
+#endif
     g_warning("nsDBusRemoteServer: HandleOpenURL() called with wrong params!");
     return false;
   }

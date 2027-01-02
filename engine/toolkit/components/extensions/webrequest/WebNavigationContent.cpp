@@ -3,6 +3,9 @@
  * You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozilla/extensions/WebNavigationContent.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include "mozilla/Assertions.h"
 #include "mozilla/ClearOnShutdown.h"
@@ -57,7 +60,14 @@ void WebNavigationContent::Init() {
 NS_IMETHODIMP WebNavigationContent::Observe(nsISupports* aSubject,
                                             char const* aTopic,
                                             char16_t const* aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aTopic &&
+      fb_media_satchel_observe_topic_kind(
+          reinterpret_cast<const uint8_t*>(aTopic),
+          static_cast<uint64_t>(strlen(aTopic))) == 1) {
+#else
   if (!nsCRT::strcmp(aTopic, "chrome-event-target-created")) {
+#endif
     // This notification is sent whenever a new window root is created, with the
     // subject being an EventTarget corresponding to either an nsWindowRoot, or
     // additionally also an InProcessBrowserChildMessageManager in the parent.

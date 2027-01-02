@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "BounceTrackingProtection.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include "BounceTrackingAllowList.h"
 #include "BounceTrackingProtectionStorage.h"
@@ -501,7 +504,13 @@ BounceTrackingProtection::Observe(nsISupports* aSubject, const char* aTopic,
   MOZ_LOG_FMT(gBounceTrackingProtectionLog, LogLevel::Debug, "{}: aTopic: {}",
               __FUNCTION__, aTopic);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aTopic &&
+      fb_media_at_is_idle_daily(reinterpret_cast<const uint8_t*>(aTopic),
+                                static_cast<uint64_t>(strlen(aTopic)))) {
+#else
   if (!strcmp(aTopic, "idle-daily")) {
+#endif
     // Submit custom telemetry ping.
     glean_pings::BounceTrackingProtection.Submit();
   }

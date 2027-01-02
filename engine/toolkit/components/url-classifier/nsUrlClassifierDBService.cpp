@@ -2573,6 +2573,31 @@ bool nsUrlClassifierDBService::GetCompleter(
 NS_IMETHODIMP
 nsUrlClassifierDBService::Observe(nsISupports* aSubject, const char* aTopic,
                                   const char16_t* aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (aTopic ? fb_media_uc_db_observe_topic_kind(
+                       reinterpret_cast<const uint8_t*>(aTopic),
+                       static_cast<uint64_t>(strlen(aTopic)))
+                 : 0) {
+    case 1:
+      ReadDisallowCompletionsTablesFromPrefs();
+      break;
+    case 2:
+      gShuttingDownThread = true;
+      PreShutdown();
+      break;
+    case 3:
+      gShuttingDownThread = true;
+      Shutdown();
+      break;
+    case 4:
+      (void)DispatchWithV5FullHashCache(
+          "nsUrlClassifierDBService::ClearV5FullHashCache",
+          [](V5FullHashCache& aCache) { aCache.Clear(); });
+      break;
+    default:
+      return NS_ERROR_UNEXPECTED;
+  }
+#else
   if (!strcmp(aTopic, NS_PREFBRANCH_PREFCHANGE_TOPIC_ID)) {
     ReadDisallowCompletionsTablesFromPrefs();
   } else if (!strcmp(aTopic, "quit-application")) {
@@ -2595,6 +2620,7 @@ nsUrlClassifierDBService::Observe(nsISupports* aSubject, const char* aTopic,
   } else {
     return NS_ERROR_UNEXPECTED;
   }
+#endif
 
   return NS_OK;
 }

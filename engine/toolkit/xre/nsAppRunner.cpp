@@ -4975,8 +4975,14 @@ int XREMain::XRE_mainInit(bool* aExitFlag) {
     }
 
     nsString packageFamilyName = widget::WinUtils::GetPackageFamilyName();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_xre_is_mozilla_pkg_prefix_u16(
+            reinterpret_cast<const uint16_t*>(packageFamilyName.BeginReading()),
+            static_cast<uint64_t>(packageFamilyName.Length()))) {
+#else
     if (StringBeginsWith(packageFamilyName, u"Mozilla."_ns) ||
         StringBeginsWith(packageFamilyName, u"MozillaCorporation."_ns)) {
+#endif
       CrashReporter::RecordAnnotationNSCString(
           CrashReporter::Annotation::WindowsPackageFamilyName,
           NS_ConvertUTF16toUTF8(packageFamilyName));
