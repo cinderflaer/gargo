@@ -239,6 +239,9 @@ bool gfxTextRun::SetPotentialLineBreaks(Range aRange,
     }
     ++cg;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gtrn11_changed_nz(uint32_t(changed)) != 0;
+#endif
   return changed != 0;
 }
 

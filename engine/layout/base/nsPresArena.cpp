@@ -98,6 +98,10 @@ static size_t FindFirstSetBit(Span<const uint64_t> aBits, size_t aStart = 0) {
       bits &= ~uint64_t(0) << (aStart % 64);
     }
     if (bits) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_para1_bit_index(uint64_t(w),
+                                      uint64_t(std::countr_zero(bits)));
+#endif
       return w * 64 + std::countr_zero(bits);
     }
   }
@@ -606,6 +610,9 @@ static bool sPurgeShutdown = false;
 static bool PurgePresArenas(bool aAll) {
   bool frames = FrameArena::Purge(aAll);
   bool displayList = DisplayListArena::Purge(aAll);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_para1_purged_any(frames ? 1 : 0, displayList ? 1 : 0) != 0;
+#endif
   return frames || displayList;
 }
 

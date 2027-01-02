@@ -326,6 +326,9 @@ hb_bool_t gfxHarfBuzzShaper::HBGetNominalGlyph(hb_font_t* font, void* font_data,
   }
 
   *glyph = shaper->GetNominalGlyph(unicode);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_hbsh1_nom_glyph_nz(*glyph) != 0;
+#endif
   return *glyph != 0;
 }
 
@@ -366,6 +369,9 @@ hb_bool_t gfxHarfBuzzShaper::HBGetNominalGlyph(hb_font_t* font, void* font_data,
   }
 
   *glyph = shaper->GetVariationGlyph(unicode, variation_selector);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_hbsh1_var_glyph_nz(*glyph) != 0;
+#endif
   return *glyph != 0;
 }
 

@@ -906,9 +906,15 @@ double nsPageFrame::GetPageOrientationRotation(nsSharedPageData* aPD) const {
       PageContentFrame()->StylePage()->mPageOrientation;
 
   if (orientation == StylePageOrientation::RotateLeft) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_pgfr1_rot_left(M_PI);
+#endif
     return -M_PI / 2.0;
   }
   if (orientation == StylePageOrientation::RotateRight) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_pgfr1_rot_right(M_PI);
+#endif
     return M_PI / 2.0;
   }
   return 0.0;

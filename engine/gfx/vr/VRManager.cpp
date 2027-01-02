@@ -1310,6 +1310,9 @@ void VRManager::StopPresentation() {
 
 bool VRManager::IsPresenting() {
   if (mShmem) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_vrm11_presenting_nz(mDisplayInfo.mPresentingGroups) != 0;
+#endif
     return mDisplayInfo.mPresentingGroups != 0;
   }
   return false;

@@ -2273,6 +2273,9 @@ gfx::Float gfxFont::CalcXScale(DrawTarget* aDrawTarget) {
   }
 
   // scale factor so that offsets are 1px in device pixels
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gfnt1_inv_scale(m);
+#endif
   return 1.0 / m;
 }
 

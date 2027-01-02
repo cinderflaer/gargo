@@ -475,6 +475,10 @@ bool RasterImage::IsOpaque() {
   }
 
   // Other, we're opaque if FLAG_HAS_TRANSPARENCY is not set.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_rimg1_not_transparent(uint32_t(progress),
+                                       uint32_t(FLAG_HAS_TRANSPARENCY)) != 0;
+#endif
   return !(progress & FLAG_HAS_TRANSPARENCY);
 }
 

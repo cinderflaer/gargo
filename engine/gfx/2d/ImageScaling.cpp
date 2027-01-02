@@ -29,10 +29,16 @@ inline uint32_t Avg2x2(uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
   uint32_t mask = 0xfefefefe;
 
   // Add d to sum and divide by 2.
+#ifdef MOZ_FIREBLOOD_GECKO
+  sum = fb_gfx_ims11_avg4_d(sum, d, mask);
+
+  return fb_gfx_ims11_avg4_carry(sum, carry, mask);
+#else
   sum = (((sum ^ d) & mask) >> 1) + (sum & d);
 
   // Sum is now shifted into place relative to carry, add them together.
   return (((sum ^ carry) & mask) >> 1) + (sum & carry);
+#endif
 }
 
 inline uint32_t Avg2(uint32_t a, uint32_t b) {

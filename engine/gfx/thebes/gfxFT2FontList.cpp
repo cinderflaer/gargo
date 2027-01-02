@@ -1124,6 +1124,9 @@ bool gfxFT2FontList::AppendFacesFromCachedFaceList(CollectFunc aCollectFace,
     start = recEnd + 1;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gft21_count_pos(uint32_t(count)) != 0;
+#endif
   return count > 0;
 }
 

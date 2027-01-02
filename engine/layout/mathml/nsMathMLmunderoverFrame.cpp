@@ -105,12 +105,21 @@ uint8_t nsMathMLmunderoverFrame::ScriptIncrement(nsIFrame* aFrame) {
   child = child->GetNextSibling();
   if (aFrame == child) {
     if (mContent->IsMathMLElement(nsGkAtoms::mover)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_mmuu1_mover_inc(mIncrementOver ? 1 : 0);
+#endif
       return mIncrementOver ? 1 : 0;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_mmuu1_munder_inc(mIncrementUnder ? 1 : 0);
+#endif
     return mIncrementUnder ? 1 : 0;
   }
   if (child && aFrame == child->GetNextSibling()) {
     // must be a over frame of munderover
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_mmuu1_over_inc(mIncrementOver ? 1 : 0);
+#endif
     return mIncrementOver ? 1 : 0;
   }
   return 0;  // frame not found

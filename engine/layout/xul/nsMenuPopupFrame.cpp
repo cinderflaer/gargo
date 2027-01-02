@@ -1387,11 +1387,19 @@ nscoord nsMenuPopupFrame::SlideOrResize(nscoord& aScreenPoint, nscoord aSize,
                                         nscoord* aOffset) const {
   // The popup may be positioned such that either the left/top or bottom/right
   // is outside the screen - but never both.
+#ifdef MOZ_FIREBLOOD_GECKO
+  nscoord newPos =
+      fb_gfx_mpop1_clamp_pos(aScreenBegin, aScreenEnd, aSize, aScreenPoint);
+  *aOffset = fb_gfx_mpop1_offset_delta(newPos, aScreenPoint);
+  aScreenPoint = newPos;
+  return fb_gfx_mpop1_fit_size(aSize, aScreenEnd, aScreenPoint);
+#else
   nscoord newPos =
       std::max(aScreenBegin, std::min(aScreenEnd - aSize, aScreenPoint));
   *aOffset = newPos - aScreenPoint;
   aScreenPoint = newPos;
   return std::min(aSize, aScreenEnd - aScreenPoint);
+#endif
 }
 
 nscoord nsMenuPopupFrame::FlipOrResize(nscoord& aScreenPoint, nscoord aSize,
@@ -1499,6 +1507,9 @@ nscoord nsMenuPopupFrame::FlipOrResize(nscoord& aScreenPoint, nscoord aSize,
     popupSize = aSize;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_mpop1_fit_popup_size(popupSize, aScreenEnd, aScreenPoint);
+#endif
   return std::min(popupSize, aScreenEnd - aScreenPoint);
 }
 

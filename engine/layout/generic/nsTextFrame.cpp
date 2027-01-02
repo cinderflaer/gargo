@@ -2073,6 +2073,9 @@ static gfxFloat GetMinTabAdvanceAppUnits(const gfxTextRun* aTextRun) {
       GetFirstFontMetrics(aTextRun->GetFontGroup(), aTextRun->IsVertical())
           .ZeroOrAveCharWidth() *
       aTextRun->GetAppUnitsPerDevUnit());
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_txtf1_half_ch_width(chWidthAppUnits);
+#endif
   return 0.5 * chWidthAppUnits;
 }
 
@@ -2146,6 +2149,9 @@ static std::pair<nscoord, nscoord> SplitLetterSpacing(nscoord aSpacing,
       return {0, aSpacing};
     case 2: {
       nscoord before = NSToCoordRound(aSpacing * 0.5);
+#ifdef MOZ_FIREBLOOD_GECKO
+      return {before, fb_gfx_txtf1_spacing_after(aSpacing, before)};
+#endif
       return {before, aSpacing - before};
     }
   }

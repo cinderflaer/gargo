@@ -85,6 +85,9 @@ uint32_t gfxMathTable::VariantsSize(uint32_t aGlyphID, bool aVertical,
   unsigned int count = 1;
   hb_ot_math_get_glyph_variants(mHBFont, aGlyphID, direction, aSize, &count,
                                 &variant);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gmth11_variant_or_zero(uint32_t(count), variant.glyph);
+#endif
   return count > 0 ? variant.glyph : 0;
 }
 

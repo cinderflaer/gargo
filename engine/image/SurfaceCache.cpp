@@ -1484,6 +1484,10 @@ class SurfaceCacheImpl final : public nsIMemoryReporter {
   // means that the result would be meaningless: another thread could insert a
   // surface or lock an image at any time.
   bool CanHoldAfterDiscarding(const Cost aCost) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_scch1_can_hold_cost(uint64_t(aCost), uint64_t(mMaxCost),
+                                      uint64_t(mLockedCost)) != 0;
+#endif
     return aCost <= mMaxCost - mLockedCost;
   }
 

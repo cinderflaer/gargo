@@ -243,6 +243,9 @@ bool AnimationFrameDiscardingQueue::MarkComplete(
   // Since we only request advancing when we want to resume at a certain point
   // in the animation, we should never exceed the number of frames.
   MOZ_ASSERT(mAdvance == 0);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_afb11_pending_pos(uint64_t(mPending)) != 0;
+#endif
   return mPending > 0;
 }
 

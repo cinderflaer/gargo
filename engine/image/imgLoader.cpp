@@ -2889,6 +2889,11 @@ bool imgLoader::SupportImageWithMimeType(const nsACString& aMimeType,
   }
 
   DecoderType type = DecoderFactory::GetDecoderType(mimeType.get());
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_imgl1_type_known(static_cast<int32_t>(type),
+                                 static_cast<int32_t>(DecoderType::UNKNOWN)) !=
+         0;
+#endif
   return type != DecoderType::UNKNOWN;
 }
 

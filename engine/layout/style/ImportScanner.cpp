@@ -108,12 +108,27 @@ auto ImportScanner::Scan(char16_t aChar) -> State {
       return State::Done;
     }
     case State::MaybeAtCommentStart: {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return static_cast<State>(fb_gfx_imps1_maybe_comment_start(
+          uint32_t(aChar), static_cast<int32_t>(State::AtComment),
+          static_cast<int32_t>(State::Done)));
+#endif
       return aChar == '*' ? State::AtComment : State::Done;
     }
     case State::AtComment: {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return static_cast<State>(fb_gfx_imps1_at_comment(
+          uint32_t(aChar), static_cast<int32_t>(State::MaybeAtCommentEnd),
+          static_cast<int32_t>(mState)));
+#endif
       return aChar == '*' ? State::MaybeAtCommentEnd : mState;
     }
     case State::MaybeAtCommentEnd: {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return static_cast<State>(fb_gfx_imps1_maybe_comment_end(
+          uint32_t(aChar), static_cast<int32_t>(State::Idle),
+          static_cast<int32_t>(State::AtComment)));
+#endif
       return aChar == '/' ? State::Idle : State::AtComment;
     }
     case State::AtRuleName: {

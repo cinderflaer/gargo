@@ -1204,6 +1204,10 @@ static bool IsFrameOutsideOfAncestor(const nsIFrame* aFrame,
   // frameRectInAncestorSpace and aAncestorRect should be equal to aAncestorRect
   // hence if it is equal, then false should be returned.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_insp1_rect_expanded(
+             unionizedRect == aAncestorRect ? 1 : 0) != 0;
+#endif
   return !(unionizedRect == aAncestorRect);
 }
 

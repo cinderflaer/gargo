@@ -175,6 +175,9 @@ uint64_t SFNTData::GetUniqueKey(const uint8_t* aFontData, uint32_t aDataLength,
     hash = AddToHash(hash, HashBytes(aVarData, aVarDataSize));
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_sfnt11_pack_hash_len(uint64_t(hash), uint64_t(aDataLength));
+#endif
   return hash << 32 | aDataLength;
 }
 

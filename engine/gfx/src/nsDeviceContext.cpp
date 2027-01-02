@@ -425,6 +425,10 @@ bool nsDeviceContext::SetFullZoom(float aScale) {
   int32_t oldAppUnitsPerDevPixel = mAppUnitsPerDevPixel;
   mFullZoom = aScale;
   UpdateAppUnitsForFullZoom();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_dctx1_app_units_changed(oldAppUnitsPerDevPixel,
+                                        mAppUnitsPerDevPixel) != 0;
+#endif
   return oldAppUnitsPerDevPixel != mAppUnitsPerDevPixel;
 }
 

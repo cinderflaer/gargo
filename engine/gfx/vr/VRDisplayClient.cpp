@@ -570,6 +570,9 @@ bool VRDisplayClient::GetIsConnected() const {
 }
 
 bool VRDisplayClient::IsPresenting() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_vrc11_presenting_nz(mDisplayInfo.mPresentingGroups) != 0;
+#endif
   return mDisplayInfo.mPresentingGroups != 0;
 }
 

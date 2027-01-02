@@ -751,6 +751,9 @@ bool gfxPlatformGtk::CheckVariationFontSupport() {
   // until at least 2.7.1.
   FT_Int major, minor, patch;
   FT_Library_Version(Factory::GetFTLibrary(), &major, &minor, &patch);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gtk1_ft_var_ok(major, minor, patch) != 0;
+#endif
   return major * 1000000 + minor * 1000 + patch >= 2007001;
 }
 
@@ -758,6 +761,9 @@ bool gfxPlatformGtk::CheckAvar2Support() {
   // FreeType applies avar v2 since 2.13.0.
   FT_Int major, minor, patch;
   FT_Library_Version(Factory::GetFTLibrary(), &major, &minor, &patch);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gtk1_ft_avar2_ok(major, minor, patch) != 0;
+#endif
   return major * 1000000 + minor * 1000 + patch >= 2013000;
 }
 
@@ -792,6 +798,9 @@ class GtkVsyncSource final : public VsyncSource {
     mVsyncThread.message_loop()->PostTask(vsyncSetup.forget());
     // Wait until the setup has completed.
     lock.Wait();
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_gtk1_gl_ctx_nonnull(mGLContext != nullptr ? 1 : 0) != 0;
+#endif
     return mGLContext != nullptr;
   }
 

@@ -316,6 +316,9 @@ void nsFont::AddFontVariationsToStyle(gfxFontStyle* aStyle) const {
   class VariationTagComparator {
    public:
     bool Equals(const gfxFontVariation& aVariation, uint32_t aTag) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_nfnt11_var_tag_eq(aVariation.tag, aTag) != 0;
+#endif
       return aVariation.tag == aTag;
     }
   };

@@ -2183,13 +2183,33 @@ static StyleGeometryBox ComputeBoxValueForClip(const nsIFrame* aForFrame,
   switch (aClip) {
     case StyleBackgroundClip::ContentBox:
     case StyleBackgroundClip::FillBox:
+#ifdef MOZ_FIREBLOOD_GECKO
+      return static_cast<StyleGeometryBox>(fb_gfx_cssr1_clip_content_fill(
+          svg ? 1 : 0, static_cast<int32_t>(StyleGeometryBox::FillBox),
+          static_cast<int32_t>(StyleGeometryBox::ContentBox)));
+#endif
       return svg ? StyleGeometryBox::FillBox : StyleGeometryBox::ContentBox;
     case StyleBackgroundClip::PaddingBox:
+#ifdef MOZ_FIREBLOOD_GECKO
+      return static_cast<StyleGeometryBox>(fb_gfx_cssr1_clip_padding_fill(
+          svg ? 1 : 0, static_cast<int32_t>(StyleGeometryBox::FillBox),
+          static_cast<int32_t>(StyleGeometryBox::PaddingBox)));
+#endif
       return svg ? StyleGeometryBox::FillBox : StyleGeometryBox::PaddingBox;
     case StyleBackgroundClip::BorderBox:
     case StyleBackgroundClip::StrokeBox:
+#ifdef MOZ_FIREBLOOD_GECKO
+      return static_cast<StyleGeometryBox>(fb_gfx_cssr1_clip_stroke_border(
+          svg ? 1 : 0, static_cast<int32_t>(StyleGeometryBox::StrokeBox),
+          static_cast<int32_t>(StyleGeometryBox::BorderBox)));
+#endif
       return svg ? StyleGeometryBox::StrokeBox : StyleGeometryBox::BorderBox;
     case StyleBackgroundClip::ViewBox:
+#ifdef MOZ_FIREBLOOD_GECKO
+      return static_cast<StyleGeometryBox>(fb_gfx_cssr1_clip_view_border(
+          svg ? 1 : 0, static_cast<int32_t>(StyleGeometryBox::ViewBox),
+          static_cast<int32_t>(StyleGeometryBox::BorderBox)));
+#endif
       return svg ? StyleGeometryBox::ViewBox : StyleGeometryBox::BorderBox;
     case StyleBackgroundClip::NoClip:
       return StyleGeometryBox::NoClip;

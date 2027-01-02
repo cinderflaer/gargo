@@ -363,6 +363,9 @@ Float CalculateDistanceToEllipticArc(const Point& P, const Point& normal,
   MOZ_ASSERT(r2 >= -epsilon);
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_bez11_min_nonneg(r1, r2);
+#endif
   return std::max((r1 < r2 ? r1 : r2), (Float)0.0);
 }
 

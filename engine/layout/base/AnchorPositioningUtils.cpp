@@ -443,6 +443,11 @@ bool IsPositionedElementAlsoSkippedWhenAnchorIsSkipped(
   const nsIFrame* ancestor = aPositionedFrame;
   while (ancestor) {
     if (ancestor->HidesContentForLayout()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_aput1_ancestor_eq(
+                 reinterpret_cast<uint64_t>(ancestor),
+                 reinterpret_cast<uint64_t>(visibilityAncestor)) != 0;
+#endif
       return ancestor == visibilityAncestor;
     }
 

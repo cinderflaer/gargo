@@ -112,6 +112,9 @@ bool SourceSurfaceAlignedRawData::Init(const IntSize& aSize,
     mSize.SizeTo(0, 0);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ssrd11_array_nonnull(mArray != nullptr ? 1 : 0) != 0;
+#endif
   return mArray != nullptr;
 }
 

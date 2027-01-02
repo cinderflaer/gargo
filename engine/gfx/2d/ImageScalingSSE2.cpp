@@ -133,11 +133,19 @@ MOZ_ALWAYS_INLINE uint32_t Avg2x2(uint32_t a, uint32_t b, uint32_t c,
 // Simple 2 pixel average version of the function above.
 MOZ_ALWAYS_INLINE uint32_t Avg2(uint32_t a, uint32_t b) {
   uint32_t sum = a ^ b;
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t carry = fb_gfx_ims11_avg2_carry(a, b);
+
+  uint32_t mask = 0xfefefefe;
+
+  return fb_gfx_ims11_avg2_finish(sum, mask, carry);
+#else
   uint32_t carry = (a & b);
 
   uint32_t mask = 0xfefefefe;
 
   return ((sum & mask) >> 1) + carry;
+#endif
 }
 
 namespace mozilla::gfx {

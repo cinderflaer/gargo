@@ -791,6 +791,9 @@ bool gfxPlatform::HasVariationFontSupport() {
 #  error "No gfxPlatform implementation available"
 #endif
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gplt1_has_var_support(sHasVariationFontSupport) != 0;
+#endif
   return sHasVariationFontSupport > 0;
 }
 
@@ -819,6 +822,9 @@ bool gfxPlatform::HasNativeAvar2Support() {
 #  error "No gfxPlatform implementation available"
 #endif
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gplt1_has_avar2_support(sHasNativeAvar2Support) != 0;
+#endif
   return sHasNativeAvar2Support > 0;
 }
 
@@ -3159,6 +3165,10 @@ void gfxPlatform::InitWebGLConfig() {
     int32_t status;
     MOZ_RELEASE_ASSERT(NS_SUCCEEDED(
         gfxInfo->GetFeatureStatus(feature, discardFailureId, &status)));
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_gplt1_feature_status_ok(
+               status, nsIGfxInfo::FEATURE_STATUS_OK) != 0;
+#endif
     return (status == nsIGfxInfo::FEATURE_STATUS_OK);
   };
 

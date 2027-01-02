@@ -3260,6 +3260,13 @@ nsIContent* nsFrameSelection::IsInSameTable(const nsIContent* aContent1,
 
   // Must be in the same table.  Note that we want to return false for
   // the test if both tables are null.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_fsel1_table_node_eq(
+             reinterpret_cast<uint64_t>(tableNode1),
+             reinterpret_cast<uint64_t>(tableNode2)) != 0
+             ? tableNode1
+             : nullptr;
+#endif
   return (tableNode1 == tableNode2) ? tableNode1 : nullptr;
 }
 
