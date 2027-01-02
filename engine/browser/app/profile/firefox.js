@@ -4335,6 +4335,29 @@ pref("toolkit.telemetry.dap.leader.url", "");
 pref("toolkit.telemetry.dap.helper.url", "");
 pref("app.update.auto", false);
 pref("app.update.checkInstallTime", false);
+pref("app.update.staging.enabled", false);
+pref("app.update.service.enabled", false);
+pref("app.update.BITS.enabled", false);
+pref("app.update.langpack.enabled", false);
+pref("app.update.noWindowAutoRestart.enabled", false);
+// Additional GARGO debloat: remaining urlbar suggest, SERP telemetry, feedback,
+// tab crash reporting, protections nagware, and Glean shutdown init.
+pref("browser.urlbar.suggest.weather", false);
+pref("browser.urlbar.suggest.trending", false);
+pref("browser.urlbar.suggest.addons", false);
+pref("browser.urlbar.suggest.mdn", false);
+pref("browser.urlbar.suggest.yelp", false);
+pref("browser.urlbar.suggest.yelpRealtime", false);
+pref("browser.search.serpEventTelemetryCategorization.enabled", false);
+pref("browser.search.serpEventTelemetry.dclCategorization.enabled", false);
+pref("messaging-system.askForFeedback", false);
+pref("browser.uitour.enabled", false);
+pref("browser.preferences.moreFromMozilla", false);
+pref("browser.tabs.crashReporting.sendReport", false);
+pref("browser.contentblocking.report.lockwise.enabled", false);
+pref("browser.contentblocking.report.show_mobile_app", false);
+pref("browser.contentblocking.report.hide_vpn_banner", true);
+pref("telemetry.fog.init_on_shutdown", false);
 // Hardware WebGPU across Linux (RADV/Vulkan), Windows (DX12), and macOS (Metal)
 pref("dom.webgpu.enabled", true);
 pref("dom.webgpu.service-workers.enabled", true);

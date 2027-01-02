@@ -4,22 +4,35 @@
   <meta charset="utf-8">
   <title>GARGO Offline PGO Training Corpus</title>
   <style>
-    :root { --bg: #161618; --fg: #ececec; --accent: #c96442; }
+    :root { --bg: #161618; --fg: #ececec; --accent: #c96442; --muted: #71717a; }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+    .sticky-hdr {
+      position: sticky; top: 0; z-index: 10; display: flex; gap: 12px; align-items: center;
+      padding: 8px 12px; background: rgba(22, 22, 24, 0.94); border-bottom: 1px solid #333;
+    }
     .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; padding: 12px; }
-    .card { padding: 10px; border: 1px solid #333; border-radius: 6px; background: linear-gradient(135deg, #1f1f23, #292524); }
+    .card {
+      padding: 10px; border: 1px solid #333; border-radius: 6px;
+      background: linear-gradient(135deg, #1f1f23, #292524);
+      transition: opacity 120ms ease, transform 120ms ease;
+    }
     .card:nth-child(odd) { border-color: var(--accent); }
+    .card:is(:nth-child(3n), [data-hi="1"]) { box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); }
+    .grid:has(.card[data-hi="1"]) .card:not([data-hi="1"]) { opacity: 0.92; }
     .flex { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px; }
     .pill { padding: 4px 10px; border-radius: 999px; background: #2c2c30; font-size: 12px; }
+    @keyframes pulse { from { transform: translateX(0); } to { transform: translateX(8px); } }
+    .anim-badge { display: inline-block; padding: 2px 8px; border-radius: 4px; background: var(--accent); animation: pulse 200ms alternate infinite; font-size: 11px; }
     svg { width: 100%; height: 120px; }
     canvas { display: block; width: 512px; height: 256px; margin: 12px; }
     img { max-width: 256px; height: auto; margin: 4px; }
     .icon-grid { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; }
     .icon-grid svg { width: 18px; height: 18px; }
+    .scroll-box { height: 180px; overflow: auto; border: 1px solid #2c2c30; margin: 8px 12px; }
     .diff-table { width: 100%; border-collapse: collapse; font-family: ui-monospace, monospace; font-size: 12px; }
     .diff-table td { padding: 2px 6px; border-bottom: 1px solid #26262a; white-space: pre; }
-    .diff-ln { width: 44px; color: #71717a; text-align: right; user-select: none; }
+    .diff-ln { width: 44px; color: var(--muted); text-align: right; user-select: none; }
     .diff-add { background: rgba(34, 197, 94, 0.14); color: #bbf7d0; }
     .diff-del { background: rgba(239, 68, 68, 0.14); color: #fecaca; }
     .tok-kw { color: #f97316; }
@@ -30,25 +43,54 @@
     .chat-role { font-weight: 600; color: var(--accent); font-size: 12px; }
     .chat-body { font-size: 13px; line-height: 1.45; }
     .chat-body pre { margin: 6px 0 0; padding: 6px 8px; background: #121215; border-radius: 4px; font-family: ui-monospace, monospace; font-size: 12px; overflow-x: auto; }
+    .html5-lab { padding: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .html5-lab iframe { width: 100%; height: 120px; border: 1px solid #333; background: #18181b; }
   </style>
 </head>
 <body>
+  <header class="sticky-hdr">
+    <strong>GARGO PGO Corpus</strong>
+    <span class="anim-badge">active</span>
+    <span id="status">training...</span>
+  </header>
   <div class="flex" id="pills"></div>
   <div class="grid" id="grid"></div>
   <svg viewBox="0 0 600 120" id="svg"></svg>
   <canvas id="c" width="512" height="256"></canvas>
   <div id="imgs"></div>
+  <section class="html5-lab">
+    <div>
+      <form id="lab-form">
+        <label>Filter <input type="search" id="lab-input" value="chunk-1"></label>
+        <select id="lab-sel"><option value="all">All</option><option value="add">Add</option><option value="del">Del</option></select>
+      </form>
+      <details open><summary>Parsed HTML5 Fragment</summary><div id="html5-frag"></div></details>
+    </div>
+    <iframe id="subframe" src="/subframe.html" title="PGO subframe"></iframe>
+  </section>
   <section id="github-workload">
     <div class="icon-grid" id="icon-grid"></div>
-    <table class="diff-table" id="diff-table"><tbody></tbody></table>
+    <div class="scroll-box" id="diff-scroll">
+      <table class="diff-table" id="diff-table"><tbody></tbody></table>
+    </div>
   </section>
   <section id="gemini-workload">
     <div class="chat-stream" id="chat-stream"></div>
   </section>
-  <div id="status">training...</div>
   <script>
     "use strict";
-    // 1. SpiderMonkey JS + TypedArray + JSON + Regex hot paths
+    let reportedError = false;
+    const reportError = (msg) => {
+      if (reportedError) return;
+      reportedError = true;
+      const status = document.getElementById("status");
+      if (status) status.textContent = "ERROR: " + msg;
+      fetch("/__error", { method: "POST", body: String(msg).slice(0, 1024) }).catch(() => {});
+    };
+    window.addEventListener("error", (e) => reportError(e.message || "window error"));
+    window.addEventListener("unhandledrejection", (e) => reportError(e.reason || "unhandled rejection"));
+
+    // 1. SpiderMonkey JS + TypedArray + JSON + Regex + Base64 + UTF-8 + Intl hot paths
     const buf = new Float64Array(16384);
     for (let i = 0; i < buf.length; i++) buf[i] = Math.sin(i * 0.01) * Math.cos(i * 0.007);
     let acc = 0;
@@ -61,8 +103,26 @@
     const items = [];
     for (let i = 0; i < 600; i++) items.push({ id: i, name: "item-" + i, vals: [i, i * 2, acc / (i + 1)] });
     const roundtrip = JSON.parse(JSON.stringify(items));
+    const enc = new TextEncoder();
+    const dec = new TextDecoder("utf-8");
+    const utf8Bytes = enc.encode("GARGO-utf8-corpus-\u00e9-\u2603-" + roundtrip.length);
+    const decodedStr = dec.decode(utf8Bytes);
+    const b64 = btoa("Fireblood-PGO-" + decodedStr.length);
+    if (!atob(b64).startsWith("Fireblood-PGO-")) throw new Error("base64 roundtrip mismatch");
+    const numFmt = new Intl.NumberFormat("en-US", { maximumFractionDigits: 3 });
+    const dtFmt = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" });
+    const collator = new Intl.Collator("en-US");
+    const _intlCheck = numFmt.format(acc) + " " + dtFmt.format(new Date(1700000000000)) + " " + collator.compare("a", "b");
 
-    // 2. Stylo CSS Grid/Flex + DOM mutation churn
+    // 2. HTML5 dynamic innerHTML parsing + Stylo CSS Grid/Flex + Selectors L4 + DOM churn
+    const html5Frag = document.getElementById("html5-frag");
+    let fragMarkup = "<ul>";
+    for (let i = 0; i < 40; i++) {
+      fragMarkup += `<li data-idx="${i}"><a href="#row-${i}">Item ${i}</a> &amp; <code>v${i}</code></li>`;
+    }
+    fragMarkup += "</ul>";
+    html5Frag.innerHTML = fragMarkup;
+
     const pills = document.getElementById("pills");
     const grid = document.getElementById("grid");
     for (let i = 0; i < 120; i++) {
@@ -74,6 +134,7 @@
     for (let i = 0; i < 180; i++) {
       const c = document.createElement("div");
       c.className = "card";
+      if (i % 7 === 0) c.dataset.hi = "1";
       c.textContent = "Card " + i + " (" + roundtrip[i].vals[2].toFixed(3) + ")";
       grid.appendChild(c);
     }
@@ -91,7 +152,7 @@
       svg.appendChild(rect);
     }
 
-    // 4. Canvas2D + large PNG data decode (exercises ImgDecoder + WebRender)
+    // 4. Canvas2D (rects, gradients, paths, curves, transforms, text) + PNG decode -> WebRender
     const canvas = document.getElementById("c");
     const ctx = canvas.getContext("2d");
     for (let y = 0; y < 256; y += 8) {
@@ -100,9 +161,24 @@
         ctx.fillRect(x, y, 8, 8);
       }
     }
+    const grad = ctx.createLinearGradient(0, 0, 512, 256);
+    grad.addColorStop(0, "rgba(201,100,66,0.45)");
+    grad.addColorStop(1, "rgba(30,41,59,0.45)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(0, 180);
+    ctx.bezierCurveTo(170, 60, 340, 240, 512, 120);
+    ctx.lineTo(512, 256);
+    ctx.lineTo(0, 256);
+    ctx.closePath();
+    ctx.fill();
+    ctx.save();
+    ctx.translate(24, 52);
+    ctx.rotate(0.03);
     ctx.fillStyle = "#fff";
     ctx.font = "20px sans-serif";
-    ctx.fillText("PGO Raster " + acc.toFixed(1), 16, 40);
+    ctx.fillText("PGO Raster " + acc.toFixed(1), 0, 0);
+    ctx.restore();
     const pngUrl = canvas.toDataURL("image/png");
     const imgs = document.getElementById("imgs");
     for (let i = 0; i < 4; i++) {
@@ -111,7 +187,7 @@
       imgs.appendChild(im);
     }
 
-    // 5. GitHub-like SSR + React/Turbo workload (diff table, inline SVG icons, JSON parse, DOM filter)
+    // 5. GitHub-like SSR diff table + inline SVG icons + scrollable container
     const iconGrid = document.getElementById("icon-grid");
     for (let i = 0; i < 24; i++) {
       const icon = document.createElementNS(ns, "svg");
@@ -128,18 +204,19 @@
       iconGrid.appendChild(icon);
     }
     const diffPayload = [];
-    for (let i = 1; i <= 200; i++) {
+    for (let i = 1; i <= 240; i++) {
       const kind = i % 5 === 0 ? "add" : i % 7 === 0 ? "del" : "ctx";
       diffPayload.push({
         ln: i,
         kind,
         kw: i % 2 === 0 ? "const" : "function",
         fn: "renderRow_" + i,
-        str: "chunk-" + (i * 13 % 97),
+        str: "chunk-" + ((i * 13) % 97),
       });
     }
     const parsedDiff = JSON.parse(JSON.stringify(diffPayload));
     const diffTbody = document.querySelector("#diff-table tbody");
+    const diffScroll = document.getElementById("diff-scroll");
     const diffFrag = document.createDocumentFragment();
     for (let i = 0; i < parsedDiff.length; i++) {
       const rowData = parsedDiff[i];
@@ -167,7 +244,7 @@
     }
     diffTbody.appendChild(diffFrag);
 
-    // 6. Gemini-like Streaming SPA workload (incremental token append, chat reflows, alloc + GC bursts)
+    // 6. Streaming SPA workload (incremental appends, chat reflows, GC bursts)
     const chatStream = document.getElementById("chat-stream");
     const tokenBank = [
       "const ", "stream ", "= ", "parse(", "chunk", ");\n",
@@ -193,25 +270,40 @@
       return { prose, code };
     };
     const userTurn = createChatTurn("User", 0);
-    userTurn.prose.textContent = "Benchmark incremental layout and GC pressure offline.";
+    userTurn.prose.textContent = "Exercise incremental layout, scrolling, and GC offline: " + _intlCheck;
     const activeTurn = createChatTurn("Model", 1);
     let gcTrash = [];
 
-    // 7. Fetch/Cache2/Socket local loopback round-trips + style recalc + SPA updates
+    const iframeLoaded = new Promise((resolve) => {
+      const f = document.getElementById("subframe");
+      if (f.contentDocument && f.contentDocument.readyState === "complete") resolve();
+      else {
+        f.addEventListener("load", () => resolve(), { once: true });
+        setTimeout(resolve, 2000);
+      }
+    });
+
+    // 7. Style recalc + scrolling/APZ + WebRender + HTTP (plain, gzip, deflate, chunked, cache, cookie)
     let phase = 0;
     const step = () => {
       phase++;
       const cards = grid.children;
       for (let i = 0; i < cards.length; i += 3) {
         cards[i].style.opacity = String(0.6 + 0.4 * Math.sin(phase + i));
+        cards[i].style.transform = `translateY(${((phase + i) % 5) - 2}px)`;
       }
-      // Incremental GitHub diff filter toggle
       const rows = diffTbody.rows;
       const onlyChanges = phase % 2 === 1;
       for (let i = 0; i < rows.length; i++) {
         rows[i].hidden = onlyChanges && rows[i].dataset.kind === "ctx";
       }
-      // Rapid Gemini-like streaming token appends + short-lived JSON/object GC burst
+      // Exercise real scrolling & layout reads (APZ + WebRender display list build)
+      diffScroll.scrollTop = (phase * 140) % Math.max(1, diffScroll.scrollHeight);
+      window.scrollTo(0, (phase * 120) % Math.max(1, document.documentElement.scrollHeight));
+      const _rect = diffScroll.getBoundingClientRect();
+      const _cs = getComputedStyle(cards[phase % cards.length]).opacity;
+      if (_rect.width < 0 || !_cs) throw new Error("unexpected layout state");
+
       let chunkText = "";
       for (let t = 0; t < 18; t++) {
         chunkText += tokenBank[(phase * 7 + t) % tokenBank.length];
@@ -224,23 +316,42 @@
       }
       gcTrash = JSON.parse(JSON.stringify(burst));
       if (phase % 3 === 0) gcTrash.length = 0;
+
       if (phase < 10) {
         requestAnimationFrame(step);
       } else {
-        // Exercise gzip HTTP responses (zlib-ng), DOMParser/XML, RegExp, URL, and history.
+        window.scrollTo(0, 0);
         const xml = new DOMParser().parseFromString("<root><item id='1'>ok</item><item id='2'>pgo</item></root>", "application/xml");
+        const htmlDoc = new DOMParser().parseFromString("<section><p class='x'>parsed</p></section>", "text/html");
         const re = /item-(\d+)/g;
         const hits = "item-10 item-20 item-30".match(re) || [];
-        const u = new URL("/data-gz.json?n=" + hits.length + "&x=" + xml.querySelectorAll("item").length, location.href);
+        const params = new URLSearchParams({ n: String(hits.length), x: String(xml.querySelectorAll("item").length), h: String(htmlDoc.querySelectorAll("p.x").length) });
+        const uGz = new URL("/data-gz.json?" + params.toString(), location.href);
+        const uDef = new URL("/data-deflate.json?" + params.toString(), location.href);
         history.replaceState({ phase }, "", location.pathname + "?done=1");
+        const mustOkJson = (url) => fetch(url).then((r) => {
+          if (!r.ok) throw new Error(url + " HTTP " + r.status);
+          return r.json();
+        });
+        const mustOkText = (url) => fetch(url).then((r) => {
+          if (!r.ok) throw new Error(url + " HTTP " + r.status);
+          return r.text();
+        });
         Promise.all([
-          fetch("/data.json?p=" + phase).then(r => r.json()),
-          fetch(u.pathname + u.search).then(r => r.json()),
-        ]).then(() => {
+          iframeLoaded,
+          mustOkJson("/data.json?p=" + phase).then(() => mustOkJson("/data.json?p=" + phase)),
+          mustOkJson(uGz.pathname + uGz.search),
+          mustOkJson(uDef.pathname + uDef.search),
+          mustOkText("/data-chunked.txt"),
+          mustOkJson("/set-cookie").then(() => mustOkJson("/cookie-echo")),
+        ]).then((results) => {
+          const cookieEcho = results[results.length - 1];
+          if (!cookieEcho || !cookieEcho.hasCookie) throw new Error("cookie roundtrip failed");
+          if (reportedError) return;
           document.getElementById("status").textContent = "DONE";
-          fetch("/__done", { method: "POST" }).catch(() => {});
-        }).catch(() => {
-          fetch("/__done", { method: "POST" }).catch(() => {});
+          return fetch("/__done?ok=1", { method: "POST" });
+        }).catch((err) => {
+          reportError(err && err.message ? err.message : String(err));
         });
       }
     };

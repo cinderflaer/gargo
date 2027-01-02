@@ -29,7 +29,7 @@ ac_add_options --enable-lto=cross,thin
 ac_add_options --enable-rust-simd
 
 # Bound ThinLTO parallel link jobs to stay well under host RAM (override via THINLTO_JOBS).
-export LDFLAGS="-Wl,--thinlto-jobs=${THINLTO_JOBS:-4}"
+export LDFLAGS="${LDFLAGS:+$LDFLAGS }-Wl,--thinlto-jobs=${THINLTO_JOBS:-4}"
 
 # Bit-exact SIMD zlib replacement (provide zlib-ng built with ZLIB_COMPAT=ON via flake.nix).
 # 2-4x faster HTTP gzip/deflate, PNG IDAT, and omni.ja decompression.
