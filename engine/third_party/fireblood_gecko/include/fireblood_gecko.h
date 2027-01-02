@@ -13473,6 +13473,57 @@ int32_t fb_xpcom_ver_strnncmp(
 int32_t fb_xpcom_is_stateful_charset(
     const uint8_t *ptr);
 
+/* Wave 7: dom/media/{bytestreams/H265,webcodecs,wave,flac,webm,ogg,mp3,ADTS} */
+uint32_t fb_dom_h265_max_luma_ps(
+    uint8_t level_idc);
+
+uint32_t fb_dom_h265_dpb_max_pic_buf(
+    uint8_t profile_idc);
+
+int32_t fb_dom_webcodecs_codec_type_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+uint32_t fb_dom_webcodecs_wav_codec_id_u8(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_webcodecs_is_known_audio_codec_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_wave_is_mime_u8(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_wave_is_supported_codec_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_flac_is_mime_u8(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_webm_mime_kind_u8(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_ogg_is_mime_u8(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_ogg_codec_kind_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_adts_is_mime_u8(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_mp3_is_mime_u8(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

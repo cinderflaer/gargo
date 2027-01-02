@@ -14,6 +14,7 @@ TEST_DIRS += ["gtest"]
 LOCAL_INCLUDES += [
     "!/ipc/ipdl/_ipdlheaders",
     "/ipc/chromium/src/",
+    "/third_party/fireblood_gecko/include",
 ]
 
 EXPORTS.mozilla += [

@@ -4,6 +4,10 @@
 
 #include "WebCodecsUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "DecoderTypes.h"
 #include "EncoderTypes.h"
 #include "PlatformEncoderModule.h"
@@ -551,6 +555,29 @@ VideoColorSpaceInternal FallbackColorSpaceForWebContent() {
 }
 
 Maybe<CodecType> CodecStringToCodecType(const nsAString& aCodecString) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbKind = fb_dom_webcodecs_codec_type_u16(
+        reinterpret_cast<const uint16_t*>(aCodecString.BeginReading()),
+        static_cast<uint64_t>(aCodecString.Length()));
+    switch (fbKind) {
+      case 1:
+        return Some(CodecType::AV1);
+      case 2:
+        return Some(CodecType::VP8);
+      case 3:
+        return Some(CodecType::VP9);
+      case 4:
+        return Some(CodecType::H264);
+      case 5:
+        return Some(CodecType::H265);
+      case 0:
+        return Nothing();
+      default:
+        break;
+    }
+  }
+#endif
   if (StringBeginsWith(aCodecString, u"av01"_ns)) {
     return Some(CodecType::AV1);
   }
@@ -609,6 +636,20 @@ nsCString ConvertCodecName(const nsCString& aContainer,
     return aCodec;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_dom_webcodecs_wav_codec_id_u8(
+      reinterpret_cast<const uint8_t*>(aCodec.BeginReading()),
+      static_cast<uint64_t>(aCodec.Length()))) {
+    case 7:
+      return nsCString("7");
+    case 6:
+      return nsCString("6");
+    case 3:
+      return nsCString("3");
+    default:
+      return nsCString("1");
+  }
+#else
   // https://www.rfc-editor.org/rfc/rfc2361.txt
   if (aCodec.EqualsLiteral("ulaw")) {
     return nsCString("7");
@@ -621,10 +662,24 @@ nsCString ConvertCodecName(const nsCString& aContainer,
   }
   // Linear PCM
   return nsCString("1");
+#endif
 }
 
 bool IsSupportedAudioCodec(const nsAString& aCodec) {
   LOG("IsSupportedAudioCodec: {}", NS_ConvertUTF16toUTF8(aCodec).get());
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_dom_webcodecs_is_known_audio_codec_u16(
+        reinterpret_cast<const uint16_t*>(aCodec.BeginReading()),
+        static_cast<uint64_t>(aCodec.Length()));
+    if (fbRc == 1) {
+      return true;
+    }
+    if (fbRc == 0) {
+      return IsAACCodecString(aCodec);
+    }
+  }
+#endif
   return aCodec.EqualsLiteral("flac") || aCodec.EqualsLiteral("mp3") ||
          IsAACCodecString(aCodec) || aCodec.EqualsLiteral("vorbis") ||
          aCodec.EqualsLiteral("opus") || aCodec.EqualsLiteral("ulaw") ||

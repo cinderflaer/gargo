@@ -4,6 +4,10 @@
 
 #include "WaveDecoder.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "MediaContainerType.h"
 #include "MediaDecoder.h"
 
@@ -14,6 +18,26 @@ bool WaveDecoder::IsSupportedType(const MediaContainerType& aContainerType) {
   if (!MediaDecoder::IsWaveEnabled()) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const auto& s = aContainerType.Type().AsString();
+    const int32_t fbMime = fb_dom_wave_is_mime_u8(
+        reinterpret_cast<const uint8_t*>(s.BeginReading()),
+        static_cast<uint64_t>(s.Length()));
+    if (fbMime == 0) {
+      return false;
+    }
+    if (fbMime == 1) {
+      const auto& cs = aContainerType.ExtendedType().Codecs().AsString();
+      const int32_t fbCodec = fb_dom_wave_is_supported_codec_u16(
+          reinterpret_cast<const uint16_t*>(cs.BeginReading()),
+          static_cast<uint64_t>(cs.Length()));
+      if (fbCodec == 0 || fbCodec == 1) {
+        return fbCodec == 1;
+      }
+    }
+  }
+#endif
   if (aContainerType.Type() == MEDIAMIMETYPE("audio/wave") ||
       aContainerType.Type() == MEDIAMIMETYPE("audio/x-wav") ||
       aContainerType.Type() == MEDIAMIMETYPE("audio/wav") ||

@@ -4,6 +4,10 @@
 
 #include "WebMDecoder.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <utility>
 
 #include "AOMDecoder.h"
@@ -21,9 +25,21 @@ namespace mozilla {
 nsTArray<UniquePtr<TrackInfo>> WebMDecoder::GetTracksInfo(
     const MediaContainerType& aType, MediaResult& aError) {
   nsTArray<UniquePtr<TrackInfo>> tracks;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const auto& fbMimeStr = aType.Type().AsString();
+  const int32_t fbKind = fb_dom_webm_mime_kind_u8(
+      reinterpret_cast<const uint8_t*>(fbMimeStr.BeginReading()),
+      static_cast<uint64_t>(fbMimeStr.Length()));
+  const bool isVideo =
+      (fbKind >= 0) ? (fbKind == 2) : (aType.Type() == MEDIAMIMETYPE("video/webm"));
+  const bool isAudio =
+      (fbKind >= 0) ? (fbKind == 1) : (aType.Type() == MEDIAMIMETYPE("audio/webm"));
+  if (!isAudio && !isVideo) {
+#else
   const bool isVideo = aType.Type() == MEDIAMIMETYPE("video/webm");
 
   if (aType.Type() != MEDIAMIMETYPE("audio/webm") && !isVideo) {
+#endif
     aError = MediaResult(
         NS_ERROR_DOM_MEDIA_FATAL_ERR,
         RESULT_DETAIL("Invalid type:%s", aType.Type().AsString().get()));

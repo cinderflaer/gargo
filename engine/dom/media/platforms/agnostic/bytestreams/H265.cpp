@@ -4,6 +4,10 @@
 
 #include "H265.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <stdint.h>
 
 #include <algorithm>
@@ -512,6 +516,9 @@ Result<Ok, nsresult> H265::ParseProfileTierLevel(
 }
 
 uint32_t H265ProfileTierLevel::GetMaxLumaPs() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_h265_max_luma_ps(general_level_idc);
+#else
   // From Table A.8 - General tier and level limits.
   // "general_level_idc and sub_layer_level_idc[ i ] shall be set equal to a
   // value of 30 times the level number specified in Table A.8".
@@ -538,9 +545,13 @@ uint32_t H265ProfileTierLevel::GetMaxLumaPs() const {
   }
   // level 6, 6.1, 6.2 - beyond that there's no actual limit.
   return 35651584;
+#endif
 }
 
 uint32_t H265ProfileTierLevel::GetDpbMaxPicBuf() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_h265_dpb_max_pic_buf(general_profile_idc);
+#else
   // From A.4.2 - Profile-specific level limits for the video profiles.
   // "maxDpbPicBuf is equal to 6 for all profiles where the value of
   // sps_curr_pic_ref_enabled_flag is required to be equal to 0 and 7 for all
@@ -551,6 +562,7 @@ uint32_t H265ProfileTierLevel::GetDpbMaxPicBuf() const {
           general_profile_idc <= H265ProfileIdc::kProfileIdcHighThroughput)
              ? 6
              : 7;
+#endif
 }
 
 bool H265ProfileTierLevel::operator==(
@@ -1027,6 +1039,7 @@ gfx::ColorDepth H265SPS::ColorDepth() const {
   return gfx::ColorDepthForBitDepth(BitDepthLuma());
 }
 
+#ifndef MOZ_FIREBLOOD_GECKO
 // PrimaryID, TransferID and MatrixID are defined in ByteStreamsUtils.h
 static PrimaryID GetPrimaryID(const Maybe<uint8_t>& aPrimary) {
   if (!aPrimary || *aPrimary < 1 || *aPrimary > 22 || *aPrimary == 3) {
@@ -1051,8 +1064,29 @@ static MatrixID GetMatrixID(const Maybe<uint8_t>& aMatrix) {
   }
   return static_cast<MatrixID>(*aMatrix);
 }
+#endif
 
 gfx::YUVColorSpace H265SPS::ColorSpace() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t prim = (vui_parameters && vui_parameters->colour_primaries)
+                           ? static_cast<int32_t>(*vui_parameters->colour_primaries)
+                           : -1;
+  const int32_t trans =
+      (vui_parameters && vui_parameters->transfer_characteristics)
+          ? static_cast<int32_t>(*vui_parameters->transfer_characteristics)
+          : -1;
+  const int32_t mat = (vui_parameters && vui_parameters->matrix_coeffs)
+                          ? static_cast<int32_t>(*vui_parameters->matrix_coeffs)
+                          : -1;
+  switch (fb_dom_h264_sps_colorspace(prim, trans, mat)) {
+    case 1:
+      return gfx::YUVColorSpace::BT601;
+    case 4:
+      return gfx::YUVColorSpace::BT2020;
+    default:
+      return gfx::YUVColorSpace::BT709;
+  }
+#else
   // Bitfield, note that guesses with higher values take precedence over
   // guesses with lower values.
   enum Guess {
@@ -1155,6 +1189,7 @@ gfx::YUVColorSpace H265SPS::ColorSpace() const {
       MOZ_DIAGNOSTIC_ASSERT(guess == GUESS_BT2020);
       return gfx::YUVColorSpace::BT2020;
   }
+#endif
 }
 
 bool H265SPS::IsFullColorRange() const {
