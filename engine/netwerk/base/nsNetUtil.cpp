@@ -43,6 +43,9 @@
 #include "nsDataHandler.h"
 #include "nsEscape.h"
 #include "nsFileStreams.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsHashKeys.h"
 #include "nsHttp.h"
 #include "nsHttpChannel.h"
@@ -2664,6 +2667,24 @@ nsresult NS_LinkRedirectChannels(uint64_t channelId, uint64_t aContentParentId,
 nsILoadInfo::CrossOriginEmbedderPolicy
 NS_GetCrossOriginEmbedderPolicyFromHeader(
     const nsACString& aHeader, bool aIsOriginTrialCoepCredentiallessEnabled) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aHeader.IsEmpty()) {
+    return nsILoadInfo::EMBEDDER_POLICY_NULL;
+  }
+  const int32_t fbCoep = fb_iso_coep_code(
+      reinterpret_cast<const uint8_t*>(aHeader.BeginReading()),
+      static_cast<uint64_t>(aHeader.Length()));
+  if (fbCoep == 1) {
+    return nsILoadInfo::EMBEDDER_POLICY_REQUIRE_CORP;
+  }
+  if (fbCoep == 2 &&
+      IsCoepCredentiallessEnabled(aIsOriginTrialCoepCredentiallessEnabled)) {
+    return nsILoadInfo::EMBEDDER_POLICY_CREDENTIALLESS;
+  }
+  if (fbCoep >= 0) {
+    return nsILoadInfo::EMBEDDER_POLICY_NULL;
+  }
+#endif
   nsAutoCString embedderPolicy;
   nsresult rv = SFV::ParseItem<SFV::Token>(aHeader, embedderPolicy);
   if (NS_FAILED(rv)) {

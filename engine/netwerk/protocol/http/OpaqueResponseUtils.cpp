@@ -16,6 +16,10 @@
 #include "nsStreamUtils.h"
 #include "nsStringStream.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include <limits>
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 static mozilla::LazyLogModule gORBLog("ORB");
 
@@ -195,6 +199,32 @@ OpaqueResponseBlockedReason GetOpaqueResponseBlockedReason(
 
 Result<std::tuple<int64_t, int64_t, int64_t>, nsresult>
 ParseContentRangeHeaderString(const nsAutoCString& aRangeStr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!aRangeStr.IsEmpty()) {
+    uint64_t fbStart = 0;
+    uint64_t fbEnd = 0;
+    uint64_t fbTotal = 0;
+    const int32_t fbRc = fb_hrange_parse_content_range(
+        reinterpret_cast<const uint8_t*>(aRangeStr.BeginReading()),
+        static_cast<uint64_t>(aRangeStr.Length()), &fbStart, &fbEnd, &fbTotal);
+    constexpr uint64_t kMaxI64 =
+        static_cast<uint64_t>(std::numeric_limits<int64_t>::max());
+    constexpr uint64_t kUnknownTotal = std::numeric_limits<uint64_t>::max();
+    if (fbRc == 1 && fbStart <= fbEnd && fbEnd <= kMaxI64) {
+      if (fbTotal == kUnknownTotal) {
+        return std::make_tuple(static_cast<int64_t>(fbStart),
+                               static_cast<int64_t>(fbEnd),
+                               static_cast<int64_t>(-1));
+      }
+      if (fbTotal <= kMaxI64 && fbEnd < fbTotal) {
+        return std::make_tuple(static_cast<int64_t>(fbStart),
+                               static_cast<int64_t>(fbEnd),
+                               static_cast<int64_t>(fbTotal));
+      }
+    }
+    return Err(NS_ERROR_ILLEGAL_VALUE);
+  }
+#endif
   // Parse the range header: e.g. Content-Range: bytes 7000-7999/8000.
   const int32_t spacePos = aRangeStr.Find(" "_ns);
   const int32_t dashPos = aRangeStr.Find("-"_ns, spacePos);

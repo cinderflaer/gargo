@@ -36,6 +36,9 @@
 #include "mozilla/StaticPrefs_security.h"
 #include "mozilla/Telemetry.h"
 #include "mozilla/Tokenizer.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/browser/NimbusFeatures.h"
 #include "mozilla/dom/BrowsingContext.h"
 #include "mozilla/dom/CanonicalBrowsingContext.h"
@@ -2817,6 +2820,35 @@ nsresult HttpBaseChannel::ProcessCrossOriginResourcePolicyHeader() {
 
   // Cross-Origin-Resource-Policy = %s"same-origin" / %s"same-site" /
   // %s"cross-origin"
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fbCorp = fb_iso_corp_code(
+      reinterpret_cast<const uint8_t*>(content.BeginReading()),
+      static_cast<uint64_t>(content.Length()));
+  if (fbCorp == 1) {
+    if (!channelOrigin->Equals(mLoadInfo->GetLoadingPrincipal())) {
+      return NS_ERROR_DOM_CORP_FAILED;
+    }
+    return NS_OK;
+  }
+  if (fbCorp == 2) {
+    nsAutoCString documentBaseDomain;
+    nsAutoCString resourceBaseDomain;
+    mLoadInfo->GetLoadingPrincipal()->GetBaseDomain(documentBaseDomain);
+    channelOrigin->GetBaseDomain(resourceBaseDomain);
+    if (documentBaseDomain != resourceBaseDomain) {
+      return NS_ERROR_DOM_CORP_FAILED;
+    }
+
+    nsCOMPtr<nsIURI> resourceURI = channelOrigin->GetURI();
+    if (!mLoadInfo->GetLoadingPrincipal()->SchemeIs("https") &&
+        resourceURI->SchemeIs("https")) {
+      return NS_ERROR_DOM_CORP_FAILED;
+    }
+
+    return NS_OK;
+  }
+  return NS_OK;
+#else
   if (content.EqualsLiteral("same-origin")) {
     if (!channelOrigin->Equals(mLoadInfo->GetLoadingPrincipal())) {
       return NS_ERROR_DOM_CORP_FAILED;
@@ -2842,6 +2874,7 @@ nsresult HttpBaseChannel::ProcessCrossOriginResourcePolicyHeader() {
   }
 
   return NS_OK;
+#endif
 }
 
 // See https://gist.github.com/annevk/6f2dd8c79c77123f39797f6bdac43f3e
@@ -6728,19 +6761,37 @@ NS_IMETHODIMP HttpBaseChannel::ComputeCrossOriginOpenerPolicy(
   //                              %s"same-origin-allow-popups" /
   //                              %s"unsafe-none"; case-sensitive
 
-  nsresult rv = SFV::ParseItem<SFV::Token>(openerPolicy, openerPolicy);
+  nsresult rv = NS_OK;
+  nsILoadInfo::CrossOriginOpenerPolicy policy =
+      nsILoadInfo::OPENER_POLICY_UNSAFE_NONE;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!openerPolicy.IsEmpty()) {
+    const int32_t fbCoop = fb_iso_coop_code(
+        reinterpret_cast<const uint8_t*>(openerPolicy.BeginReading()),
+        static_cast<uint64_t>(openerPolicy.Length()));
+    if (fbCoop == 2) {
+      policy = nsILoadInfo::OPENER_POLICY_SAME_ORIGIN;
+    } else if (fbCoop == 1) {
+      policy = nsILoadInfo::OPENER_POLICY_SAME_ORIGIN_ALLOW_POPUPS;
+    } else if (fbCoop < 0) {
+      rv = SFV::ParseItem<SFV::Token>(openerPolicy, openerPolicy);
+      if (NS_FAILED(rv)) {
+        return rv;
+      }
+    }
+  }
+#else
+  rv = SFV::ParseItem<SFV::Token>(openerPolicy, openerPolicy);
   if (NS_FAILED(rv)) {
     return rv;
   }
-
-  nsILoadInfo::CrossOriginOpenerPolicy policy =
-      nsILoadInfo::OPENER_POLICY_UNSAFE_NONE;
 
   if (openerPolicy.EqualsLiteral("same-origin")) {
     policy = nsILoadInfo::OPENER_POLICY_SAME_ORIGIN;
   } else if (openerPolicy.EqualsLiteral("same-origin-allow-popups")) {
     policy = nsILoadInfo::OPENER_POLICY_SAME_ORIGIN_ALLOW_POPUPS;
   }
+#endif
   if (policy == nsILoadInfo::OPENER_POLICY_SAME_ORIGIN) {
     nsILoadInfo::CrossOriginEmbedderPolicy coep =
         nsILoadInfo::EMBEDDER_POLICY_NULL;
