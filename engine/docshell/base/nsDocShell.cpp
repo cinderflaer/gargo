@@ -7,6 +7,9 @@
 #include <algorithm>
 #include "mozilla/CycleCollectedJSContext.h"
 #include "mozilla/dom/HTMLFormElement.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef XP_WIN
 #  include <process.h>
@@ -7672,9 +7675,18 @@ nsContentPolicyType nsDocShell::DetermineContentType() {
     return nsIContentPolicy::TYPE_INTERNAL_IFRAME;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_ds_is_iframe_type_u16(
+             reinterpret_cast<const uint16_t*>(
+                 maybeEmbedderElementType->BeginReading()),
+             static_cast<uint64_t>(maybeEmbedderElementType->Length()))
+             ? nsIContentPolicy::TYPE_INTERNAL_IFRAME
+             : nsIContentPolicy::TYPE_INTERNAL_FRAME;
+#else
   return maybeEmbedderElementType->EqualsLiteral("iframe")
              ? nsIContentPolicy::TYPE_INTERNAL_IFRAME
              : nsIContentPolicy::TYPE_INTERNAL_FRAME;
+#endif
 }
 
 bool nsDocShell::NoopenerForceEnabled() {
@@ -7702,10 +7714,17 @@ nsresult nsDocShell::ComputeNamedTargetBrowsingContext(
   bool allowNamedTarget =
       !aLoadState->HasInternalLoadFlags(INTERNAL_LOAD_FLAGS_NO_OPENER) ||
       aLoadState->HasInternalLoadFlags(INTERNAL_LOAD_FLAGS_DONT_SEND_REFERRER);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (allowNamedTarget ||
+      fb_media_ds_is_nav_target_self_parent_top_u16(
+          reinterpret_cast<const uint16_t*>(aLoadState->Target().BeginReading()),
+          static_cast<uint64_t>(aLoadState->Target().Length()))) {
+#else
   if (allowNamedTarget ||
       aLoadState->Target().LowerCaseEqualsLiteral("_self") ||
       aLoadState->Target().LowerCaseEqualsLiteral("_parent") ||
       aLoadState->Target().LowerCaseEqualsLiteral("_top")) {
+#endif
     Document* document = GetDocument();
     NS_ENSURE_TRUE(document, NS_ERROR_FAILURE);
     WindowGlobalChild* wgc = document->GetWindowGlobalChild();
@@ -12544,8 +12563,15 @@ bool nsDocShell::ShouldOpenInBlankTarget(const nsAString& aOriginalTarget,
   // Only check targets that are in extension panels or app tabs.
   // (isAppTab will be false for app tab subframes).
   nsString mmGroup = mBrowsingContext->Top()->GetMessageManagerGroup();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_ds_is_webext_browsers_group_u16(
+          reinterpret_cast<const uint16_t*>(mmGroup.BeginReading()),
+          static_cast<uint64_t>(mmGroup.Length())) &&
+      !mBrowsingContext->IsAppTab()) {
+#else
   if (!mmGroup.EqualsLiteral("webext-browsers") &&
       !mBrowsingContext->IsAppTab()) {
+#endif
     return false;
   }
 
@@ -12643,6 +12669,42 @@ nsresult nsDocShell::OnLinkClickSync(nsIContent* aContent,
     nsWhitespaceTokenizerTemplate<nsContentUtils::IsHTMLWhitespace> tok(
         relString);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    bool targetBlank =
+        fb_media_ds_is_target_blank_u16(
+            reinterpret_cast<const uint16_t*>(
+                aLoadState->Target().BeginReading()),
+            static_cast<uint64_t>(aLoadState->Target().Length())) != 0;
+    bool explicitOpenerSet = false;
+
+    // The opener behaviour follows a hierarchy, such that if a higher
+    // priority behaviour is specified, it always takes priority. That
+    // priority is currently: norefrerer > noopener > opener > default
+
+    while (tok.hasMoreTokens()) {
+      const nsAString& token = tok.nextToken();
+      const int32_t relKind = fb_media_ds_rel_token_kind_u16(
+          reinterpret_cast<const uint16_t*>(token.BeginReading()),
+          static_cast<uint64_t>(token.Length()));
+      if (relKind == 1) {
+        flags |= INTERNAL_LOAD_FLAGS_DONT_SEND_REFERRER |
+                 INTERNAL_LOAD_FLAGS_NO_OPENER;
+        // noreferrer cannot be overwritten by a 'rel=opener'.
+        explicitOpenerSet = true;
+        break;
+      }
+
+      if (relKind == 2) {
+        flags |= INTERNAL_LOAD_FLAGS_NO_OPENER;
+        explicitOpenerSet = true;
+      }
+
+      if (targetBlank && StaticPrefs::dom_targetBlankNoOpener_enabled() &&
+          relKind == 3 && !explicitOpenerSet) {
+        explicitOpenerSet = true;
+      }
+    }
+#else
     bool targetBlank = aLoadState->Target().LowerCaseEqualsLiteral("_blank");
     bool explicitOpenerSet = false;
 
@@ -12670,6 +12732,7 @@ nsresult nsDocShell::OnLinkClickSync(nsIContent* aContent,
         explicitOpenerSet = true;
       }
     }
+#endif
 
     if (targetBlank && StaticPrefs::dom_targetBlankNoOpener_enabled() &&
         !explicitOpenerSet && !triggeringPrincipalIsSystemPrincipal) {

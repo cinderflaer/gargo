@@ -16,6 +16,9 @@
 #include "nsAboutProtocolUtils.h"
 #include "nsContentUtils.h"
 #include "nsNetUtil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsQueryObject.h"
 #include "ReferrerInfo.h"
 #include "xpcpublic.h"
@@ -108,7 +111,14 @@ bool ContentTriggeredURILoadIsAllowed(nsIURI* aURI,
   // Automation-Only: Allow loading of chrome://reftest/* URLs.
   if (aURI->SchemeIs("chrome") && xpc::IsInAutomation()) {
     nsAutoCString host;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_SUCCEEDED(aURI->GetHost(host)) &&
+        fb_media_ds_is_reftest_host(
+            reinterpret_cast<const uint8_t*>(host.BeginReading()),
+            static_cast<uint64_t>(host.Length()))) {
+#else
     if (NS_SUCCEEDED(aURI->GetHost(host)) && host.EqualsLiteral("reftest")) {
+#endif
       return true;
     }
   }

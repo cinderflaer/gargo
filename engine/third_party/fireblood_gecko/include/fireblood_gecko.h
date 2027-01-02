@@ -15459,6 +15459,63 @@ uint8_t fb_xpcom_assert_behavior(const uint8_t* s, uint64_t len);
 uint32_t fb_xpcom_debug_fixedbuf_len(uint32_t cur_len, uint64_t a_len, uint32_t buf_size);
 int32_t fb_xpcom_os_pref_style(int32_t fmt);
 uint8_t fb_xpcom_skeleton_hc_map(uint8_t is_24h, uint8_t ch);
+/* ---------- GARGO Media Wave 11: docshell / url-classifier / antitracking ---------- */
+
+int32_t fb_media_ds_is_iframe_type_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_ds_is_nav_target_self_parent_top_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_ds_is_target_blank_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_ds_rel_token_kind_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_ds_is_webext_browsers_group_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_ds_is_reftest_host(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_uc_provider_kind(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_uc_is_proto_table(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_uc_is_known_etp_category(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+uint32_t fb_media_uc_v5_threat_type_bit(
+    int32_t threat_type);
+
+uint32_t fb_media_uc_v5_clamp_cache_sec(
+    int64_t sec);
+
+int32_t fb_media_uc_header_check(
+    uint32_t magic,
+    uint32_t expected_magic,
+    uint32_t version,
+    uint32_t expected_version);
+
+int32_t fb_media_at_is_empty_json_obj(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_at_is_inactive_status(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
 
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");

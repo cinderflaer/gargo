@@ -37,6 +37,9 @@
 #include "zlib.h"
 #include "Classifier.h"
 #include "nsUrlClassifierDBService.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 // Main store for SafeBrowsing protocol data. We store
 // known add/sub chunks, prefixes and completions in memory
@@ -350,12 +353,22 @@ nsresult HashStore::ReadHeader() {
 
 nsresult HashStore::SanityCheck(uint32_t aVersion) const {
   const uint32_t VER = aVersion == 0 ? CURRENT_VERSION : aVersion;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_uc_header_check(mHeader.magic, STORE_MAGIC, mHeader.version,
+                               VER) != 0) {
+    NS_WARNING("Unexpected header data in the store.");
+    // Version mismatch is also considered file corrupted,
+    // We need this error code to know if we should remove the file.
+    return NS_ERROR_FILE_CORRUPTED;
+  }
+#else
   if (mHeader.magic != STORE_MAGIC || mHeader.version != VER) {
     NS_WARNING("Unexpected header data in the store.");
     // Version mismatch is also considered file corrupted,
     // We need this error code to know if we should remove the file.
     return NS_ERROR_FILE_CORRUPTED;
   }
+#endif
 
   return NS_OK;
 }

@@ -9,16 +9,23 @@
 #include "chromium/safebrowsing_v5.pb.h"
 #include "nsUrlClassifierUtils.h"
 #include "prtime.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace safebrowsing {
 
 static uint32_t ThreatTypeBit(int aThreatType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_uc_v5_threat_type_bit(static_cast<int32_t>(aThreatType));
+#else
   if (!v5::ThreatType_IsValid(aThreatType) ||
       aThreatType == v5::THREAT_TYPE_UNSPECIFIED) {
     return 0;
   }
   return 1u << aThreatType;
+#endif
 }
 
 Result<ParsedSearchHashesResponse, nsresult> ParseSearchHashesResponse(
@@ -29,8 +36,13 @@ Result<ParsedSearchHashesResponse, nsresult> ParseSearchHashesResponse(
   }
 
   ParsedSearchHashesResponse parsed;
+#ifdef MOZ_FIREBLOOD_GECKO
+  parsed.mCacheDurationSec = fb_media_uc_v5_clamp_cache_sec(
+      static_cast<int64_t>(response.cache_duration().seconds()));
+#else
   parsed.mCacheDurationSec =
       std::clamp<int64_t>(response.cache_duration().seconds(), 0, UINT32_MAX);
+#endif
   parsed.mFullHashes.SetCapacity(response.full_hashes_size());
   for (const auto& fullHash : response.full_hashes()) {
     const std::string& hash = fullHash.full_hash();

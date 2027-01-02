@@ -9,6 +9,9 @@
 #include "nsCheckSummedOutputStream.h"
 #include "nsUrlClassifierDBService.h"
 #include "crc32c.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include <string>
 
 // MOZ_LOG=UrlClassifierDbService:5
@@ -256,6 +259,17 @@ void LookupCacheV4::GetHeader(Header& aHeader) {
 }
 
 nsresult LookupCacheV4::SanityCheck(const Header& aHeader) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t rc = fb_media_uc_header_check(
+      aHeader.magic, LookupCacheV4::VLPSET_MAGIC, aHeader.version,
+      LookupCacheV4::VLPSET_VERSION);
+  if (rc == 1) {
+    return NS_ERROR_FILE_CORRUPTED;
+  }
+  if (rc == 2) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (aHeader.magic != LookupCacheV4::VLPSET_MAGIC) {
     return NS_ERROR_FILE_CORRUPTED;
   }
@@ -263,6 +277,7 @@ nsresult LookupCacheV4::SanityCheck(const Header& aHeader) {
   if (aHeader.version != LookupCacheV4::VLPSET_VERSION) {
     return NS_ERROR_FAILURE;
   }
+#endif
 
   return NS_OK;
 }

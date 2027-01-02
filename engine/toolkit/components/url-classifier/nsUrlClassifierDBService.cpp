@@ -16,6 +16,9 @@
 #include "nsUrlClassifierHashCompleterBase.h"
 #include "nsUrlClassifierUtils.h"
 #include "nsUrlClassifierProxies.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsURILoader.h"
 #include "nsString.h"
 #include "nsReadableUtils.h"
@@ -615,6 +618,31 @@ nsUrlClassifierDBServiceWorker::BeginStream(const nsACString& table) {
 
   NS_ASSERTION(!mProtocolParser, "Should not have a protocol parser.");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fbProvider = fb_media_uc_provider_kind(
+      reinterpret_cast<const uint8_t*>(mProvider.BeginReading()),
+      static_cast<uint64_t>(mProvider.Length()));
+  if (fbProvider == 1) {
+    mProtocolParser.reset(new (fallible) ProtocolParserProtobufV5());
+  } else if (fbProvider == 2) {
+    mProtocolParser.reset(new (fallible) ProtocolParserProtobuf());
+  } else if (fbProvider == 3) {
+    // Check if we should use protobuf to parse the update for the test
+    // provider.
+    bool useProtobuf =
+        fb_media_uc_is_proto_table(
+            reinterpret_cast<const uint8_t*>(mUpdateTables[0].BeginReading()),
+            static_cast<uint64_t>(mUpdateTables[0].Length())) != 0;
+
+    if (useProtobuf) {
+      mProtocolParser.reset(new (fallible) ProtocolParserProtobuf());
+    } else {
+      mProtocolParser.reset(new (fallible) ProtocolParserV2());
+    }
+  } else {
+    mProtocolParser.reset(new (fallible) ProtocolParserV2());
+  }
+#else
   if (mProvider.EqualsLiteral("google5")) {
     mProtocolParser.reset(new (fallible) ProtocolParserProtobufV5());
   } else if (mProvider.EqualsLiteral("google4")) {
@@ -632,6 +660,7 @@ nsUrlClassifierDBServiceWorker::BeginStream(const nsACString& table) {
   } else {
     mProtocolParser.reset(new (fallible) ProtocolParserV2());
   }
+#endif
   if (!mProtocolParser) {
     return NS_ERROR_OUT_OF_MEMORY;
   }
@@ -1503,9 +1532,15 @@ nsresult nsUrlClassifierRealTimeLookupHandler::HandleRealTimeLookupComplete(
             RealTimeRequestSimulator::ContentBlockingCategory();
         if (!etpCategory.IsEmpty()) {
           nsAutoCString label;
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_media_uc_is_known_etp_category(
+                  reinterpret_cast<const uint8_t*>(etpCategory.BeginReading()),
+                  static_cast<uint64_t>(etpCategory.Length()))) {
+#else
           if (etpCategory.EqualsLiteral("standard") ||
               etpCategory.EqualsLiteral("strict") ||
               etpCategory.EqualsLiteral("custom")) {
+#endif
             label = etpCategory;
           } else {
             label = "other"_ns;

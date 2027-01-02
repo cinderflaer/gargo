@@ -16,6 +16,9 @@
 #include "nsServiceManagerUtils.h"
 #include "nsTArray.h"
 #include "nsTHashSet.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/BasePrincipal.h"
 #include "mozilla/ClearOnShutdown.h"
 #include "mozilla/Preferences.h"
@@ -203,7 +206,13 @@ void ContentBlockingLog::ReportLog() {
 
   // Stringify() emits "{}" when every origin's cursor is already at the end
   // and all origin-level flags have been reported. Skip the IPC round-trip.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_at_is_empty_json_obj(
+          reinterpret_cast<const uint8_t*>(payload.BeginReading()),
+          static_cast<uint64_t>(payload.Length()))) {
+#else
   if (payload.EqualsLiteral("{}")) {
+#endif
     return;
   }
 

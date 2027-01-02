@@ -16,6 +16,9 @@
 #include "mozilla/LoadInfo.h"
 #include "mozilla/dom/Document.h"
 #include "mozilla/dom/WindowGlobalParent.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/dom/WindowContext.h"
 #include "mozilla/net/NeckoChannelParams.h"
 #include "mozilla/PermissionManager.h"
@@ -739,7 +742,13 @@ nsresult AntiTrackingUtils::ProcessStorageAccessHeaders(nsIChannel* aChannel,
   // 4. If storageAccessStatus is not "inactive", return failure.
   MOZ_TRY(httpChannel->GetRequestHeader("Sec-Fetch-Storage-Access"_ns,
                                         storageAccessStatus));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_at_is_inactive_status(
+          reinterpret_cast<const uint8_t*>(storageAccessStatus.BeginReading()),
+          static_cast<uint64_t>(storageAccessStatus.Length()))) {
+#else
   if (!storageAccessStatus.EqualsLiteral("inactive")) {
+#endif
     return NS_ERROR_FAILURE;
   }
   net::ActivateStorageAccess asa =
