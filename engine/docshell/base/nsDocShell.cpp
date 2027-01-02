@@ -2232,6 +2232,86 @@ nsDocShell::StartDelayedAutoplayMediaComponents() {
 }
 
 bool nsDocShell::MaybeInitTiming() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh4_timing_ready(mTiming != nullptr, mBlankTiming)) {
+    return false;
+  }
+
+  bool canBeReset = false;
+
+  if (fb_media_dsh4_sg_and_blank(mScriptGlobal != nullptr, mBlankTiming)) {
+    nsPIDOMWindowInner* innerWin = mScriptGlobal->GetCurrentInnerWindow();
+    if (fb_media_dsh4_inner_has_perf(
+            innerWin != nullptr,
+            innerWin ? innerWin->GetPerformance() != nullptr : false)) {
+      mTiming = innerWin->GetPerformance()->GetDOMTiming();
+      mBlankTiming = false;
+    }
+  }
+
+  if (fb_media_dsh4_no_timing(mTiming != nullptr)) {
+    mTiming = new nsDOMNavigationTiming(this);
+    canBeReset = true;
+  }
+
+  mTiming->NotifyNavigationStart(
+      static_cast<nsDOMNavigationTiming::DocShellState>(fb_media_dsh4_bc_state(
+          mBrowsingContext->IsActive(),
+          static_cast<int32_t>(nsDOMNavigationTiming::DocShellState::eActive),
+          static_cast<int32_t>(
+              nsDOMNavigationTiming::DocShellState::eInactive))));
+
+  return canBeReset;
+}
+
+void nsDocShell::MaybeResetInitTiming(bool aReset) {
+  if (fb_media_dsh4_should_reset_timing(aReset)) {
+    mTiming = nullptr;
+  }
+}
+
+nsDOMNavigationTiming* nsDocShell::GetNavigationTiming() const {
+  return mTiming;
+}
+
+nsPresContext* nsDocShell::GetEldestPresContext() {
+  nsIDocumentViewer* viewer = mDocumentViewer;
+  while (fb_media_dsh4_has_viewer_loop(viewer != nullptr)) {
+    nsIDocumentViewer* prevViewer = viewer->GetPreviousViewer();
+    if (fb_media_dsh4_no_prev_viewer(prevViewer != nullptr)) {
+      return viewer->GetPresContext();
+    }
+    viewer = prevViewer;
+  }
+
+  return nullptr;
+}
+
+nsPresContext* nsDocShell::GetPresContext() {
+  if (fb_media_dsh4_no_doc_viewer(mDocumentViewer != nullptr)) {
+    return nullptr;
+  }
+
+  return mDocumentViewer->GetPresContext();
+}
+
+PresShell* nsDocShell::GetPresShell() {
+  nsPresContext* presContext = GetPresContext();
+  return fb_media_dsh4_has_pres_ctx(presContext != nullptr)
+             ? presContext->GetPresShell()
+             : nullptr;
+}
+
+PresShell* nsDocShell::GetEldestPresShell() {
+  nsPresContext* presContext = GetEldestPresContext();
+
+  if (fb_media_dsh4_has_eldest_pc(presContext != nullptr)) {
+    return presContext->GetPresShell();
+  }
+
+  return nullptr;
+}
+#else
   if (mTiming && !mBlankTiming) {
     return false;
   }
@@ -2304,6 +2384,7 @@ PresShell* nsDocShell::GetEldestPresShell() {
 
   return nullptr;
 }
+#endif
 
 NS_IMETHODIMP
 nsDocShell::GetDocViewer(nsIDocumentViewer** aDocumentViewer) {
@@ -2324,7 +2405,11 @@ NS_IMETHODIMP
 nsDocShell::SetChromeEventHandler(EventTarget* aChromeEventHandler) {
   mChromeEventHandler = aChromeEventHandler;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh4_has_sg_chrome(mScriptGlobal != nullptr)) {
+#else
   if (mScriptGlobal) {
+#endif
     mScriptGlobal->SetChromeEventHandler(mChromeEventHandler);
   }
 
@@ -2365,6 +2450,52 @@ bool nsDocShell::SetCurrentURI(nsIURI* aURI, nsIRequest* aRequest,
 
   // We don't want to send a location change when we're displaying an error
   // page, and we don't want to change our idea of "current URI" either
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh4_is_error_load(mLoadType, LOAD_ERROR_PAGE)) {
+    return false;
+  }
+
+  bool uriIsEqual = false;
+  if (fb_media_dsh4_uri_changed(
+          mCurrentURI != nullptr, aURI != nullptr,
+          (mCurrentURI && aURI)
+              ? static_cast<uint32_t>(mCurrentURI->Equals(aURI, &uriIsEqual))
+              : static_cast<uint32_t>(NS_ERROR_FAILURE),
+          uriIsEqual)) {
+    mTitleValidForCurrentURI = false;
+  }
+
+  SetCurrentURIInternal(aURI);
+
+#ifdef DEBUG
+  mLastOpenedURI = aURI;
+#endif
+
+  if (fb_media_dsh4_not_about_blank(
+          NS_IsAboutBlankAllowQueryAndFragment(mCurrentURI))) {
+    mHasLoadedNonBlankURI = true;
+  }
+
+  if (fb_media_dsh4_is_init_blank(aIsInitialAboutBlank)) {
+    MOZ_ASSERT(!mHasLoadedNonBlankURI && !aRequest && aLocationFlags == 0);
+    return false;
+  }
+
+  MOZ_ASSERT(nsContentUtils::IsSafeToRunScript());
+
+  if (fb_media_dsh4_fire_loc_change(aFireOnLocationChange)) {
+    FireOnLocationChange(this, aRequest, aURI, aLocationFlags);
+  }
+  return fb_media_dsh4_ret_loc_flag(aFireOnLocationChange);
+}
+
+void nsDocShell::SetCurrentURIInternal(nsIURI* aURI) {
+  mCurrentURI = aURI;
+  if (fb_media_dsh4_has_bc_clear(mBrowsingContext != nullptr)) {
+    mBrowsingContext->ClearCachedValuesOfLocations();
+  }
+}
+#else
   if (mLoadType == LOAD_ERROR_PAGE) {
     return false;
   }
@@ -2410,6 +2541,7 @@ void nsDocShell::SetCurrentURIInternal(nsIURI* aURI) {
     mBrowsingContext->ClearCachedValuesOfLocations();
   }
 }
+#endif
 
 NS_IMETHODIMP
 nsDocShell::GetCharset(nsACString& aCharset) {
@@ -2427,6 +2559,27 @@ NS_IMETHODIMP
 nsDocShell::ForceEncodingDetection() {
   nsCOMPtr<nsIDocumentViewer> viewer;
   GetDocViewer(getter_AddRefs(viewer));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh4_no_viewer_enc(viewer != nullptr)) {
+    return NS_OK;
+  }
+
+  Document* doc = viewer->GetDocument();
+  if (fb_media_dsh4_ignore_charset(
+          doc != nullptr, doc ? doc->WillIgnoreCharsetOverride() : false)) {
+    return NS_OK;
+  }
+
+  mForcedAutodetection = true;
+
+  nsIURI* uri = doc->GetOriginalURI();
+  bool isFileURL = fb_media_dsh4_is_file_url(
+      uri != nullptr, uri ? uri->SchemeIs("file") : false);
+
+  int32_t charsetSource = doc->GetDocumentCharacterSetSource();
+  auto encoding = doc->GetDocumentCharacterSet();
+  if (fb_media_dsh4_is_plain_text(doc->AsHTMLDocument()->IsPlainText())) {
+#else
   if (!viewer) {
     return NS_OK;
   }
@@ -2446,6 +2599,7 @@ nsDocShell::ForceEncodingDetection() {
   // AsHTMLDocument is valid, because we called
   // WillIgnoreCharsetOverride() above.
   if (doc->AsHTMLDocument()->IsPlainText()) {
+#endif
     switch (charsetSource) {
       case kCharsetFromInitialAutoDetectionASCII:
         // Deliberately no final version
@@ -2469,7 +2623,11 @@ nsDocShell::ForceEncodingDetection() {
         LOGCHARSETMENU(("TEXT:UnlabeledUtf8"));
         break;
       case kCharsetFromChannel:
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_media_dsh4_is_utf8_enc(encoding == UTF_8_ENCODING)) {
+#else
         if (encoding == UTF_8_ENCODING) {
+#endif
           LOGCHARSETMENU(("TEXT:ChannelUtf8"));
         } else {
           LOGCHARSETMENU(("TEXT:ChannelNonUtf8"));
@@ -2503,7 +2661,11 @@ nsDocShell::ForceEncodingDetection() {
         LOGCHARSETMENU(("HTML:UnlabeledUtf8"));
         break;
       case kCharsetFromChannel:
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_media_dsh4_is_html_utf8(encoding == UTF_8_ENCODING)) {
+#else
         if (encoding == UTF_8_ENCODING) {
+#endif
           LOGCHARSETMENU(("HTML:ChannelUtf8"));
         } else {
           LOGCHARSETMENU(("HTML:ChannelNonUtf8"));
@@ -2511,9 +2673,15 @@ nsDocShell::ForceEncodingDetection() {
         break;
       case kCharsetFromXmlDeclaration:
       case kCharsetFromMetaTag:
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_media_dsh4_is_local_labeled(isFileURL)) {
+          LOGCHARSETMENU(("HTML:LocalLabeled"));
+        } else if (fb_media_dsh4_is_meta_utf8(encoding == UTF_8_ENCODING)) {
+#else
         if (isFileURL) {
           LOGCHARSETMENU(("HTML:LocalLabeled"));
         } else if (encoding == UTF_8_ENCODING) {
+#endif
           LOGCHARSETMENU(("HTML:MetaUtf8"));
         } else {
           LOGCHARSETMENU(("HTML:MetaNonUtf8"));
@@ -2550,13 +2718,34 @@ nsDocShell::GetHasTrackingContentBlocked(Promise** aPromise) {
   ErrorResult rv;
   RefPtr<Document> doc(GetDocument());
   RefPtr<Promise> retPromise = Promise::Create(doc->GetRelevantGlobal(), rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_media_dsh4_rv_failed(rv.Failed()))) {
+#else
   if (NS_WARN_IF(rv.Failed())) {
+#endif
     return rv.StealNSResult();
   }
 
   // Retrieve the document's content blocking events from the parent process.
   RefPtr<Document::GetContentBlockingEventsPromise> promise =
       doc->GetContentBlockingEvents();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh4_has_promise(promise != nullptr)) {
+    promise->Then(
+        GetCurrentSerialEventTarget(), __func__,
+        [retPromise](const Document::GetContentBlockingEventsPromise::
+                         ResolveOrRejectValue& aValue) {
+          if (fb_media_dsh4_is_resolve(aValue.IsResolve())) {
+            bool has = fb_media_dsh4_has_blocked_bit(
+                aValue.ResolveValue(),
+                nsIWebProgressListener::STATE_BLOCKED_TRACKING_CONTENT);
+            retPromise->MaybeResolve(has);
+          } else {
+            retPromise->MaybeResolve(false);
+          }
+        });
+  } else {
+#else
   if (promise) {
     promise->Then(
         GetCurrentSerialEventTarget(), __func__,
@@ -2571,6 +2760,7 @@ nsDocShell::GetHasTrackingContentBlocked(Promise** aPromise) {
           }
         });
   } else {
+#endif
     retPromise->MaybeResolve(false);
   }
 
@@ -2581,7 +2771,11 @@ nsDocShell::GetHasTrackingContentBlocked(Promise** aPromise) {
 NS_IMETHODIMP
 nsDocShell::GetCssErrorReportingEnabled(bool* aEnabled) {
   MOZ_ASSERT(aEnabled);
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aEnabled = fb_media_dsh4_get_css_err(mCSSErrorReportingEnabled);
+#else
   *aEnabled = mCSSErrorReportingEnabled;
+#endif
   return NS_OK;
 }
 
@@ -2601,10 +2795,17 @@ void nsDocShell::NotifyPrivateBrowsingChanged() {
   MOZ_ASSERT(!mIsBeingDestroyed);
 
   nsTObserverArray<nsWeakPtr>::ForwardIterator iter(mPrivacyObservers);
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_media_dsh4_priv_has_more(iter.HasMore())) {
+    nsWeakPtr ref = iter.GetNext();
+    nsCOMPtr<nsIPrivacyTransitionObserver> obs = do_QueryReferent(ref);
+    if (fb_media_dsh4_priv_no_obs(obs != nullptr)) {
+#else
   while (iter.HasMore()) {
     nsWeakPtr ref = iter.GetNext();
     nsCOMPtr<nsIPrivacyTransitionObserver> obs = do_QueryReferent(ref);
     if (!obs) {
+#endif
       iter.Remove();
     } else {
       obs->PrivateModeChanged(UsePrivateBrowsing());
@@ -2626,12 +2827,21 @@ NS_IMETHODIMP
 nsDocShell::GetHasLoadedNonBlankURI(bool* aResult) {
   NS_ENSURE_ARG_POINTER(aResult);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aResult = fb_media_dsh4_get_non_blank(mHasLoadedNonBlankURI);
+#else
   *aResult = mHasLoadedNonBlankURI;
+#endif
   return NS_OK;
 }
 
 bool nsDocShell::HasStartedLoadingOtherThanInitialBlankURI() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_dsh4_get_started_other(
+      mHasStartedLoadingOtherThanInitialBlankURI);
+#else
   return mHasStartedLoadingOtherThanInitialBlankURI;
+#endif
 }
 
 NS_IMETHODIMP
@@ -2660,7 +2870,11 @@ NS_IMETHODIMP
 nsDocShell::AddWeakPrivacyTransitionObserver(
     nsIPrivacyTransitionObserver* aObserver) {
   nsWeakPtr weakObs = do_GetWeakReference(aObserver);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh4_no_weak_priv(weakObs != nullptr)) {
+#else
   if (!weakObs) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   mPrivacyObservers.AppendElement(weakObs);
@@ -2670,7 +2884,11 @@ nsDocShell::AddWeakPrivacyTransitionObserver(
 NS_IMETHODIMP
 nsDocShell::AddWeakReflowObserver(nsIReflowObserver* aObserver) {
   nsWeakPtr weakObs = do_GetWeakReference(aObserver);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh4_no_weak_reflow(weakObs != nullptr)) {
+#else
   if (!weakObs) {
+#endif
     return NS_ERROR_FAILURE;
   }
   mReflowObservers.AppendElement(weakObs);
@@ -2680,7 +2898,13 @@ nsDocShell::AddWeakReflowObserver(nsIReflowObserver* aObserver) {
 NS_IMETHODIMP
 nsDocShell::RemoveWeakReflowObserver(nsIReflowObserver* aObserver) {
   nsWeakPtr obs = do_GetWeakReference(aObserver);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<nsresult>(fb_media_dsh4_remove_reflow_rv(
+      mReflowObservers.RemoveElement(obs), static_cast<uint32_t>(NS_OK),
+      static_cast<uint32_t>(NS_ERROR_FAILURE)));
+#else
   return mReflowObservers.RemoveElement(obs) ? NS_OK : NS_ERROR_FAILURE;
+#endif
 }
 
 NS_IMETHODIMP
@@ -2688,12 +2912,21 @@ nsDocShell::NotifyReflowObservers(bool aInterruptible,
                                   DOMHighResTimeStamp aStart,
                                   DOMHighResTimeStamp aEnd) {
   nsTObserverArray<nsWeakPtr>::ForwardIterator iter(mReflowObservers);
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_media_dsh4_reflow_has_more(iter.HasMore())) {
+    nsWeakPtr ref = iter.GetNext();
+    nsCOMPtr<nsIReflowObserver> obs = do_QueryReferent(ref);
+    if (fb_media_dsh4_reflow_no_obs(obs != nullptr)) {
+      iter.Remove();
+    } else if (fb_media_dsh4_is_interruptible(aInterruptible)) {
+#else
   while (iter.HasMore()) {
     nsWeakPtr ref = iter.GetNext();
     nsCOMPtr<nsIReflowObserver> obs = do_QueryReferent(ref);
     if (!obs) {
       iter.Remove();
     } else if (aInterruptible) {
+#endif
       obs->ReflowInterruptible(aStart, aEnd);
     } else {
       obs->Reflow(aStart, aEnd);
@@ -2706,7 +2939,11 @@ NS_IMETHODIMP
 nsDocShell::GetAllowMetaRedirects(bool* aReturn) {
   NS_ENSURE_ARG_POINTER(aReturn);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aReturn = fb_media_dsh4_get_allow_meta(mAllowMetaRedirects);
+#else
   *aReturn = mAllowMetaRedirects;
+#endif
   return NS_OK;
 }
 
@@ -2720,7 +2957,11 @@ NS_IMETHODIMP
 nsDocShell::GetAllowSubframes(bool* aAllowSubframes) {
   NS_ENSURE_ARG_POINTER(aAllowSubframes);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aAllowSubframes = fb_media_dsh4_get_allow_sub(mAllowSubframes);
+#else
   *aAllowSubframes = mAllowSubframes;
+#endif
   return NS_OK;
 }
 
@@ -2734,7 +2975,11 @@ NS_IMETHODIMP
 nsDocShell::GetAllowImages(bool* aAllowImages) {
   NS_ENSURE_ARG_POINTER(aAllowImages);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aAllowImages = fb_media_dsh4_get_allow_img(mAllowImages);
+#else
   *aAllowImages = mAllowImages;
+#endif
   return NS_OK;
 }
 
@@ -2746,7 +2991,11 @@ nsDocShell::SetAllowImages(bool aAllowImages) {
 
 NS_IMETHODIMP
 nsDocShell::GetAllowMedia(bool* aAllowMedia) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aAllowMedia = fb_media_dsh4_get_allow_media(mAllowMedia);
+#else
   *aAllowMedia = mAllowMedia;
+#endif
   return NS_OK;
 }
 
@@ -2755,9 +3004,16 @@ nsDocShell::SetAllowMedia(bool aAllowMedia) {
   mAllowMedia = aAllowMedia;
 
   // Mute or unmute audio contexts attached to the inner window.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh4_media_has_sg(mScriptGlobal != nullptr)) {
+    if (nsPIDOMWindowInner* innerWin = mScriptGlobal->GetCurrentInnerWindow();
+        fb_media_dsh4_media_has_inner(innerWin != nullptr)) {
+      if (fb_media_dsh4_should_unmute(aAllowMedia)) {
+#else
   if (mScriptGlobal) {
     if (nsPIDOMWindowInner* innerWin = mScriptGlobal->GetCurrentInnerWindow()) {
       if (aAllowMedia) {
+#endif
         innerWin->UnmuteAudioContexts();
       } else {
         innerWin->MuteAudioContexts();
@@ -2770,7 +3026,11 @@ nsDocShell::SetAllowMedia(bool aAllowMedia) {
 
 NS_IMETHODIMP
 nsDocShell::GetAllowDNSPrefetch(bool* aAllowDNSPrefetch) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aAllowDNSPrefetch = fb_media_dsh4_get_allow_dns(mAllowDNSPrefetch);
+#else
   *aAllowDNSPrefetch = mAllowDNSPrefetch;
+#endif
   return NS_OK;
 }
 
@@ -2782,7 +3042,11 @@ nsDocShell::SetAllowDNSPrefetch(bool aAllowDNSPrefetch) {
 
 NS_IMETHODIMP
 nsDocShell::GetAllowWindowControl(bool* aAllowWindowControl) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aAllowWindowControl = fb_media_dsh4_get_allow_win(mAllowWindowControl);
+#else
   *aAllowWindowControl = mAllowWindowControl;
+#endif
   return NS_OK;
 }
 
