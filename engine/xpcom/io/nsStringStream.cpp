@@ -109,7 +109,13 @@ class nsStringInputStream final : public nsIStringInputStream,
 
 nsresult nsStringInputStream::Init(nsCString&& aString) {
   nsCString string;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sts3_init_assign_ok(string.Assign(std::move(aString), fallible)
+                                       ? 1u
+                                       : 0u) == 0u) {
+#else
   if (!string.Assign(std::move(aString), fallible)) {
+#endif
     return NS_ERROR_OUT_OF_MEMORY;
   }
   auto source = MakeRefPtr<nsCStringSource>(std::move(string));
@@ -238,7 +244,11 @@ nsStringInputStream::CopyData(const char* aData, size_t aDataLen) {
 
 NS_IMETHODIMP
 nsStringInputStream::AdoptData(char* aData, size_t aDataLen) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_sts3_adopt_has_data(aData ? 1u : 0u) == 0u)) {
+#else
   if (NS_WARN_IF(!aData)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -252,7 +262,11 @@ nsStringInputStream::AdoptData(char* aData, size_t aDataLen) {
 
 NS_IMETHODIMP
 nsStringInputStream::ShareData(const char* aData, size_t aDataLen) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_sts3_share_has_data(aData ? 1u : 0u) == 0u)) {
+#else
   if (NS_WARN_IF(!aData)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -264,7 +278,11 @@ NS_IMETHODIMP
 nsStringInputStream::SetDataSource(StreamBufferSource* aSource) {
   ReentrantMonitorAutoEnter lock(mMon);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_sts3_set_has_source(aSource ? 1u : 0u) == 0u)) {
+#else
   if (NS_WARN_IF(!aSource)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -278,7 +296,11 @@ nsStringInputStream::SizeOfIncludingThisIfUnshared(MallocSizeOf aMallocSizeOf) {
   ReentrantMonitorAutoEnter lock(mMon);
 
   size_t n = aMallocSizeOf(this);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sts3_size_unshared_has_src(mSource ? 1u : 0u) != 0u) {
+#else
   if (mSource) {
+#endif
     n += mSource->SizeOfIncludingThisIfUnshared(aMallocSizeOf);
   }
   return n;
@@ -290,7 +312,11 @@ nsStringInputStream::SizeOfIncludingThisEvenIfShared(
   ReentrantMonitorAutoEnter lock(mMon);
 
   size_t n = aMallocSizeOf(this);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sts3_size_shared_has_src(mSource ? 1u : 0u) != 0u) {
+#else
   if (mSource) {
+#endif
     n += mSource->SizeOfIncludingThisEvenIfShared(aMallocSizeOf);
   }
   return n;
@@ -314,7 +340,11 @@ nsStringInputStream::Available(uint64_t* aLength) {
 
   NS_ASSERTION(aLength, "null ptr");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sts3_avail_is_closed(Closed() ? 1u : 0u) != 0u) {
+#else
   if (Closed()) {
+#endif
     return NS_BASE_STREAM_CLOSED;
   }
 
@@ -325,7 +355,13 @@ nsStringInputStream::Available(uint64_t* aLength) {
 NS_IMETHODIMP
 nsStringInputStream::StreamStatus() {
   ReentrantMonitorAutoEnter lock(mMon);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<nsresult>(fb_xpcom_sts3_status_rv(
+      Closed() ? 1u : 0u, static_cast<uint32_t>(NS_BASE_STREAM_CLOSED),
+      static_cast<uint32_t>(NS_OK)));
+#else
   return Closed() ? NS_BASE_STREAM_CLOSED : NS_OK;
+#endif
 }
 
 NS_IMETHODIMP
@@ -342,13 +378,21 @@ nsStringInputStream::ReadSegments(nsWriteSegmentFun aWriter, void* aClosure,
   NS_ASSERTION(aResult, "null ptr");
   NS_ASSERTION(Length() >= mOffset, "bad stream state");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sts3_read_is_closed(Closed() ? 1u : 0u) != 0u) {
+#else
   if (Closed()) {
+#endif
     return NS_BASE_STREAM_CLOSED;
   }
 
   // We may be at end-of-file
   size_t maxCount = LengthRemaining();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sts3_is_zero_max(static_cast<uint64_t>(maxCount)) != 0u) {
+#else
   if (maxCount == 0) {
+#endif
     *aResult = 0;
     return NS_OK;
   }
@@ -367,7 +411,11 @@ nsStringInputStream::ReadSegments(nsWriteSegmentFun aWriter, void* aClosure,
   nsresult rv = aWriter(this, aClosure, source->Data().Elements() + offset, 0,
                         aCount, aResult);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sts3_read_post_closed(Closed() ? 1u : 0u) != 0u) {
+#else
   if (Closed()) {
+#endif
     NS_WARNING("nsStringInputStream was closed during ReadSegments");
     return NS_OK;
   }
@@ -375,7 +423,11 @@ nsStringInputStream::ReadSegments(nsWriteSegmentFun aWriter, void* aClosure,
   MOZ_RELEASE_ASSERT(mSource == source, "String was replaced!");
   MOZ_RELEASE_ASSERT(mOffset == offset, "Nested read operation!");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sts3_rv_succeeded(static_cast<uint32_t>(rv)) != 0u) {
+#else
   if (NS_SUCCEEDED(rv)) {
+#endif
     NS_ASSERTION(*aResult <= aCount,
                  "writer should not write more than we asked it to write");
     mOffset = offset + *aResult;
@@ -399,7 +451,11 @@ NS_IMETHODIMP
 nsStringInputStream::Seek(int32_t aWhence, int64_t aOffset) {
   ReentrantMonitorAutoEnter lock(mMon);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sts3_seek_is_closed(Closed() ? 1u : 0u) != 0u) {
+#else
   if (Closed()) {
+#endif
     return NS_BASE_STREAM_CLOSED;
   }
 
@@ -442,7 +498,11 @@ NS_IMETHODIMP
 nsStringInputStream::SetEOF() {
   ReentrantMonitorAutoEnter lock(mMon);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sts3_eof_is_closed(Closed() ? 1u : 0u) != 0u) {
+#else
   if (Closed()) {
+#endif
     return NS_BASE_STREAM_CLOSED;
   }
 
@@ -458,7 +518,11 @@ NS_IMETHODIMP
 nsStringInputStream::Tell(int64_t* aOutWhere) {
   ReentrantMonitorAutoEnter lock(mMon);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sts3_tell_is_closed(Closed() ? 1u : 0u) != 0u) {
+#else
   if (Closed()) {
+#endif
     return NS_BASE_STREAM_CLOSED;
   }
 
@@ -496,11 +560,20 @@ void nsStringInputStream::Serialize(InputStreamParams& aParams,
   MOZ_ASSERT(aSizeUsed);
   *aSizeUsed = 0;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sts3_ser_ge_max(static_cast<uint64_t>(Length()), aMaxSize) !=
+      0u) {
+#else
   if (Length() >= aMaxSize) {
+#endif
     // If the input stream is non-owning (i.e. it was initialized with
     // `ShareData`), create a new owning source so that it doesn't go away while
     // async copying.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_sts3_ser_not_owning(mSource->Owning() ? 1u : 0u) != 0u) {
+#else
     if (!mSource->Owning()) {
+#endif
       nsTArray<uint8_t> owned{AsBytes(mSource->Data())};
       mSource = MakeRefPtr<nsTArraySource>(std::move(owned));
     }
@@ -517,14 +590,26 @@ void nsStringInputStream::Serialize(InputStreamParams& aParams,
 }
 
 bool nsStringInputStream::Deserialize(const InputStreamParams& aParams) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sts3_deser_type_mismatch(
+          static_cast<uint32_t>(aParams.type()),
+          static_cast<uint32_t>(InputStreamParams::TStringInputStreamParams)) !=
+      0u) {
+#else
   if (aParams.type() != InputStreamParams::TStringInputStreamParams) {
+#endif
     NS_ERROR("Received unknown parameters from the other process!");
     return false;
   }
 
   const StringInputStreamParams& params = aParams.get_StringInputStreamParams();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sts3_deser_failed(
+          static_cast<uint32_t>(SetData(params.data()))) != 0u) {
+#else
   if (NS_FAILED(SetData(params.data()))) {
+#endif
     NS_WARNING("SetData failed!");
     return false;
   }
@@ -549,7 +634,12 @@ nsStringInputStream::Clone(nsIInputStream** aCloneOut) {
   RefPtr ref = MakeRefPtr<nsStringInputStream>();
   // Nothing else can access this yet, but suppress static analysis warnings
   ReentrantMonitorAutoEnter reflock(ref->mMon);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sts3_clone_need_copy(
+          mSource ? 1u : 0u, (mSource && mSource->Owning()) ? 1u : 0u) != 0u) {
+#else
   if (mSource && !mSource->Owning()) {
+#endif
     auto data = mSource->Data();
     nsresult rv = ref->CopyData(data.Elements(), data.Length());
     if (NS_WARN_IF(NS_FAILED(rv))) {
@@ -611,7 +701,12 @@ nsresult NS_NewByteInputStream(nsIInputStream** aStreamResult,
   RefPtr stream = MakeRefPtr<nsStringInputStream>();
 
   nsresult rv = stream->Init(std::move(aArray));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_sts3_new_arr_failed(static_cast<uint32_t>(rv)) !=
+                 0u)) {
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
     return rv;
   }
 
@@ -641,7 +736,12 @@ nsresult NS_NewCStringInputStream(nsIInputStream** aStreamResult,
   RefPtr stream = MakeRefPtr<nsStringInputStream>();
 
   nsresult rv = stream->SetData(aStringToRead);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_sts3_new_cstr_failed(static_cast<uint32_t>(rv)) !=
+                 0u)) {
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
     return rv;
   }
 

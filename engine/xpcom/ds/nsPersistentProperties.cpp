@@ -162,7 +162,11 @@ bool nsPropertiesParser::ParseValueCharacter(char16_t aChar,
     case eParserSpecial_None:
       switch (aChar) {
         case '\\':
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_xpcom_pp3_have_multiline(mHaveMultiLine ? 1u : 0u) != 0u) {
+#else
           if (mHaveMultiLine) {
+#endif
             // there is nothing to append to mValue yet
             mHaveMultiLine = false;
           } else {
@@ -175,7 +179,12 @@ bool nsPropertiesParser::ParseValueCharacter(char16_t aChar,
         case '\n':
           // if we detected multiline and got only "\\\r" ignore next "\n" if
           // any
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_xpcom_pp3_ml_skip_n(mHaveMultiLine ? 1u : 0u,
+                                     mMultiLineCanSkipN ? 1u : 0u) != 0u) {
+#else
           if (mHaveMultiLine && mMultiLineCanSkipN) {
+#endif
             // but don't allow another '\n' to be skipped
             mMultiLineCanSkipN = false;
             // Now there is nothing to append to the mValue since we are
@@ -334,7 +343,11 @@ bool nsPropertiesParser::ParseValueCharacter(char16_t aChar,
       }
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_pp3_unicode_done(++mUnicodeValuesRead) != 0u) {
+#else
       if (++mUnicodeValuesRead >= 4) {
+#endif
         aTokenStart = aCur + 1;
         mSpecialState = eParserSpecial_None;
         mValue += mUnicodeValue;
@@ -368,13 +381,24 @@ nsresult nsPropertiesParser::ParseBuffer(const char16_t* aBuffer,
 
   // if we're in the middle of parsing a key or value, make sure
   // the current token points to the beginning of the current buffer
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_pp3_is_token_state(static_cast<uint32_t>(mState),
+                                  static_cast<uint32_t>(eParserState_Key),
+                                  static_cast<uint32_t>(eParserState_Value)) !=
+      0u) {
+#else
   if (mState == eParserState_Key || mState == eParserState_Value) {
+#endif
     tokenStart = aBuffer;
   }
 
   nsAutoString oldValue;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_xpcom_pp3_cur_not_end(cur != end ? 1u : 0u) != 0u) {
+#else
   while (cur != end) {
+#endif
     char16_t c = *cur;
 
     switch (mState) {
@@ -387,7 +411,11 @@ nsresult nsPropertiesParser::ParseBuffer(const char16_t* aBuffer,
           EnterCommentState();
         }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        else if (fb_xpcom_pp3_not_ws(IsWhiteSpace(c) ? 1u : 0u) != 0u) {
+#else
         else if (!IsWhiteSpace(c)) {
+#endif
           // not a comment, not whitespace, we must have found a key!
           EnterKeyState();
           tokenStart = cur;
@@ -406,19 +434,35 @@ nsresult nsPropertiesParser::ParseBuffer(const char16_t* aBuffer,
         break;
 
       case eParserState_AwaitingValue:
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_xpcom_pp3_await_val_eol(IsEOL(c) ? 1u : 0u) != 0u) {
+#else
         if (IsEOL(c)) {
+#endif
           // no value at all! mimic the normal value-ending
           EnterValueState();
           FinishValueState(oldValue);
         }
 
         // ignore white space leading up to the value
+#ifdef MOZ_FIREBLOOD_GECKO
+        else if (fb_xpcom_pp3_await_val_not_ws(IsWhiteSpace(c) ? 1u : 0u) !=
+                 0u) {
+#else
         else if (!IsWhiteSpace(c)) {
+#endif
           tokenStart = cur;
           EnterValueState();
 
           // make sure to handle this first character
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_xpcom_pp3_parse_ok(
+                  ParseValueCharacter(c, cur, tokenStart, oldValue) ? 1u
+                                                                    : 0u) !=
+              0u) {
+#else
           if (ParseValueCharacter(c, cur, tokenStart, oldValue)) {
+#endif
             cur++;
           }
           // If the character isn't consumed, don't do cur++ and parse
@@ -430,7 +474,13 @@ nsresult nsPropertiesParser::ParseBuffer(const char16_t* aBuffer,
         break;
 
       case eParserState_Value:
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_xpcom_pp3_val_parse_ok(
+                ParseValueCharacter(c, cur, tokenStart, oldValue) ? 1u : 0u) !=
+            0u) {
+#else
         if (ParseValueCharacter(c, cur, tokenStart, oldValue)) {
+#endif
           cur++;
         }
         // See few lines above for reason of doing this
@@ -438,7 +488,11 @@ nsresult nsPropertiesParser::ParseBuffer(const char16_t* aBuffer,
 
       case eParserState_Comment:
         // stay in this state till we hit EOL
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_xpcom_pp3_comment_eol(static_cast<uint16_t>(c)) != 0u) {
+#else
         if (c == '\r' || c == '\n') {
+#endif
           WaitForKey();
         }
         break;
@@ -450,12 +504,24 @@ nsresult nsPropertiesParser::ParseBuffer(const char16_t* aBuffer,
 
   // if we're still parsing the value and are in eParserSpecial_None, then
   // append whatever we have..
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_pp3_tail_val(mState == eParserState_Value ? 1u : 0u,
+                            tokenStart ? 1u : 0u,
+                            mSpecialState == eParserSpecial_None ? 1u : 0u) !=
+      0u) {
+#else
   if (mState == eParserState_Value && tokenStart &&
       mSpecialState == eParserSpecial_None) {
+#endif
     mValue += Substring(tokenStart, cur);
   }
   // if we're still parsing the key, then append whatever we have..
+#ifdef MOZ_FIREBLOOD_GECKO
+  else if (fb_xpcom_pp3_tail_key(mState == eParserState_Key ? 1u : 0u,
+                                 tokenStart ? 1u : 0u) != 0u) {
+#else
   else if (mState == eParserState_Key && tokenStart) {
+#endif
     mKey += Substring(tokenStart, cur);
   }
 
@@ -478,7 +544,11 @@ NS_IMETHODIMP
 nsPersistentProperties::Load(nsIInputStream* aIn) {
   nsresult rv = NS_NewUnicharInputStream(aIn, getter_AddRefs(mIn));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_pp3_load_not_ok(static_cast<uint32_t>(rv)) != 0u) {
+#else
   if (rv != NS_OK) {
+#endif
     NS_WARNING("Error creating UnicharInputStream");
     return NS_ERROR_FAILURE;
   }
@@ -488,17 +558,35 @@ nsPersistentProperties::Load(nsIInputStream* aIn) {
   uint32_t nProcessed;
   // If this 4096 is changed to some other value, make sure to adjust
   // the bug121341.properties test file accordingly.
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_xpcom_pp3_load_keep_going(
+             static_cast<uint32_t>(
+                 rv = mIn->ReadSegments(nsPropertiesParser::SegmentWriter,
+                                        &parser, 4096, &nProcessed)),
+             nProcessed) != 0u);
+#else
   while (NS_SUCCEEDED(rv = mIn->ReadSegments(nsPropertiesParser::SegmentWriter,
                                              &parser, 4096, &nProcessed)) &&
          nProcessed != 0);
+#endif
   mIn = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_pp3_load_failed(static_cast<uint32_t>(rv)) != 0u) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     return rv;
   }
 
   // We may have an unprocessed value at this point
   // if the last line did not have a proper line ending.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_pp3_load_tail_val(static_cast<uint32_t>(parser.GetState()),
+                                 static_cast<uint32_t>(eParserState_Value)) !=
+      0u) {
+#else
   if (parser.GetState() == eParserState_Value) {
+#endif
     nsAutoString oldValue;
     parser.FinishValueState(oldValue);
   }
@@ -514,7 +602,11 @@ nsPersistentProperties::SetStringProperty(const nsACString& aKey,
   const char16_t* value = ArenaStrdup(aNewValue, mArena);
 
   auto& entry = mTable.LookupOrInsert(key, nullptr);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_pp3_has_entry(entry ? 1u : 0u) != 0u) {
+#else
   if (entry) {
+#endif
     aOldValue = entry;
     NS_WARNING(nsPrintfCString("the property %s already exists", key).get());
   } else {
@@ -536,7 +628,11 @@ nsPersistentProperties::GetStringProperty(const nsACString& aKey,
   const nsCString& flatKey = PromiseFlatCString(aKey);
 
   auto entry = mTable.Lookup(flatKey.get());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_pp3_missing_entry(entry ? 1u : 0u) != 0u) {
+#else
   if (!entry) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -556,7 +652,12 @@ nsPersistentProperties::Enumerate(nsISimpleEnumerator** aResult) {
     RefPtr element = mozilla::MakeRefPtr<nsPropertyElement>(
         nsDependentCString(entry.GetKey()), nsDependentString(entry.GetData()));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_pp3_append_failed(props.AppendObject(element) ? 1u : 0u) !=
+        0u) {
+#else
     if (!props.AppendObject(element)) {
+#endif
       return NS_ERROR_OUT_OF_MEMORY;
     }
   }

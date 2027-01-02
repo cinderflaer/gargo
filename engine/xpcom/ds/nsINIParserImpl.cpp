@@ -43,7 +43,11 @@ nsINIParserFactory::CreateINIParser(nsIFile* aINIFile, bool* aContainedErrors,
   if (aINIFile) {
 #endif
     nsresult rv = p->Init(aINIFile, aContainedErrors);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ini3_init_rv_failed(static_cast<uint32_t>(rv)) != 0u) {
+#else
     if (NS_FAILED(rv)) {
+#endif
       return rv;
     }
   }
@@ -70,10 +74,18 @@ nsINIParserImpl::GetSections(nsIUTF8StringEnumerator** aResult) {
 
   nsresult rv = mParser.GetSections([&strings](const char* aSection) {
     strings->AppendElement()->Assign(aSection);
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_xpcom_ini3_bool_true() != 0u;
+#else
     return true;
+#endif
   });
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ini3_get_sec_ok(static_cast<uint32_t>(rv)) != 0u) {
+#else
   if (NS_SUCCEEDED(rv)) {
+#endif
     rv = NS_NewAdoptingUTF8StringEnumerator(aResult, strings);
   }
 
@@ -93,7 +105,11 @@ nsINIParserImpl::GetSections(nsIUTF8StringEnumerator** aResult) {
 NS_IMETHODIMP
 nsINIParserImpl::GetKeys(const nsACString& aSection,
                          nsIUTF8StringEnumerator** aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ini3_get_keys_has_null(ContainsNull(aSection) ? 1u : 0u) != 0u) {
+#else
   if (ContainsNull(aSection)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -103,14 +119,26 @@ nsINIParserImpl::GetKeys(const nsACString& aSection,
       mParser.GetStrings(PromiseFlatCString(aSection).get(),
                          [&strings](const char* aKey, const char* aValue) {
                            strings->AppendElement()->Assign(aKey);
+#ifdef MOZ_FIREBLOOD_GECKO
+                           return fb_xpcom_ini3_bool_keys_true() != 0u;
+#else
                            return true;
+#endif
                          });
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ini3_get_keys_ok(static_cast<uint32_t>(rv)) != 0u) {
+#else
   if (NS_SUCCEEDED(rv)) {
+#endif
     rv = NS_NewAdoptingUTF8StringEnumerator(aResult, strings);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ini3_get_keys_failed(static_cast<uint32_t>(rv)) != 0u) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     delete strings;
   }
 
@@ -142,7 +170,12 @@ nsINIParserImpl::InitFromString(const nsACString& aData,
 NS_IMETHODIMP
 nsINIParserImpl::DeleteString(const nsACString& aSection,
                               const nsACString& aKey) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ini3_del_has_null_pair(ContainsNull(aSection) ? 1u : 0u,
+                                      ContainsNull(aKey) ? 1u : 0u) != 0u) {
+#else
   if (ContainsNull(aSection) || ContainsNull(aKey)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
