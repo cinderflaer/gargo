@@ -512,7 +512,13 @@ Maybe<uint32_t> ResultRowReader::ColumnIndex(const nsLiteralCString& aName) {
 
 bool ResultRowReader::IsNull(const nsLiteralCString& aName) {
   Maybe<uint32_t> index = ColumnIndex(aName);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t hasIdx = index.isSome() ? 1 : 0;
+  const int32_t isNull = hasIdx && mRow->IsNull(*index) ? 1 : 0;
+  return fb_media_places_row_is_null(hasIdx, isNull) != 0;
+#else
   return index.isNothing() || mRow->IsNull(*index);
+#endif
 }
 
 int32_t ResultRowReader::AsInt32(const nsLiteralCString& aName) {

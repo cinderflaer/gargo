@@ -1958,7 +1958,14 @@ void History::UpdateOriginFloodingRestriction(nsACString& aOrigin) {
 bool History::IsRestrictedOrigin(nsACString& aOrigin) {
   auto restriction = mOriginFloodingRestrictions.Lookup(aOrigin);
   // If the count is 0, need to restrict the origin.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_places_is_restricted_origin(
+             restriction ? 1 : 0,
+             restriction ? static_cast<uint64_t>(restriction->mAllowedVisitCount)
+                         : 0) != 0;
+#else
   return restriction && !restriction->mAllowedVisitCount;
+#endif
 }
 
 void History::Shutdown() {

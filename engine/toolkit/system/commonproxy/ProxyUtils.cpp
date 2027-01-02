@@ -318,7 +318,13 @@ nsresult GetProxyFromEnvironment(const nsACString& aScheme,
 }
 
 bool IsHostProxyEntry(const nsACString& aHost, const nsACString& aOverride) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t mask = IsMatchMask(aHost, aOverride) ? 1 : 0;
+  const int32_t wild = !mask && IsMatchWildcard(aHost, aOverride) ? 1 : 0;
+  return fb_media_proxy_is_host_entry(mask, wild) != 0;
+#else
   return IsMatchMask(aHost, aOverride) || IsMatchWildcard(aHost, aOverride);
+#endif
 }
 
 bool HasProxyEnvVars() {

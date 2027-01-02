@@ -312,7 +312,13 @@ void UntrustedModulesProcessor::AddObservers() {
 }
 
 bool UntrustedModulesProcessor::IsReadyForBackgroundProcessing() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_dll_is_status_allowed(static_cast<int32_t>(mStatus),
+                                        static_cast<int32_t>(Status::Allowed)) !=
+         0;
+#else
   return mStatus == Status::Allowed;
+#endif
 }
 
 void UntrustedModulesProcessor::Disable() {

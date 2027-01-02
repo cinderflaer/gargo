@@ -1157,7 +1157,11 @@ nsresult ProtocolParserProtobuf::ProcessEncodedAddition(
   // The 4-byte prefixes have to be re-sorted in Big-endian increasing order.
   struct CompareBigEndian {
     bool Equals(const uint32_t& aA, const uint32_t& aB) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_media_uc_be_u32_eq(aA, aB) != 0;
+#else
       return aA == aB;
+#endif
     }
 
     bool LessThan(const uint32_t& aA, const uint32_t& aB) const {

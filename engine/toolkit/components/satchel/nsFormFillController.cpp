@@ -897,7 +897,13 @@ void nsFormFillController::RemoveForDocument(Document* aDoc) {
 
 bool nsFormFillController::IsTextControl(nsINode* aNode) {
   const auto* formControl = nsIFormControl::FromNodeOrNull(aNode);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t hasCtrl = formControl ? 1 : 0;
+  const int32_t isText = hasCtrl && formControl->IsTextControl(false) ? 1 : 0;
+  return fb_media_satchel_is_text_control(hasCtrl, isText) != 0;
+#else
   return formControl && formControl->IsTextControl(false);
+#endif
 }
 
 void nsFormFillController::MaybeStartControllingInput(Element* aElement) {

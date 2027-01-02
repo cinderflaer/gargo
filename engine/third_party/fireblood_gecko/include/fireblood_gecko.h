@@ -20798,6 +20798,30 @@ uint8_t fb_xpcom_sliced_need_seek(uint64_t cur_pos, uint64_t start);
 uint8_t fb_xpcom_comarr_can_remove_at(uint32_t idx, uint32_t len);
 uint8_t fb_xpcom_comarr_should_shrink(int32_t cur_count, int32_t new_count);
 
+/* Wave 26: pure numeric/value/bitwise dll, xre, ext, satchel, places, addon, proxy, uc */
+int32_t fb_media_dll_is_status_allowed(int32_t status, int32_t allowed);
+int32_t fb_media_xre_win32k_enrolled(
+    uint32_t status,
+    uint32_t control,
+    uint32_t treatment);
+int32_t fb_media_xre_win32k_unsatisfied(
+    int32_t status,
+    int32_t os_unsup,
+    int32_t missing_wr,
+    int32_t decoders_not_remote);
+int32_t fb_media_ext_matches_all_with_scheme(
+    int32_t has_scheme,
+    int32_t domain_wildcard,
+    int32_t path_wildcard);
+int32_t fb_media_satchel_is_text_control(int32_t has_ctrl, int32_t is_text);
+int32_t fb_media_places_is_restricted_origin(
+    int32_t has_entry,
+    uint64_t allowed_count);
+int32_t fb_media_places_row_is_null(int32_t has_index, int32_t is_null);
+int32_t fb_media_addon_is_normal_file(int32_t succeeded, int32_t is_file);
+int32_t fb_media_proxy_is_host_entry(int32_t match_mask, int32_t match_wildcard);
+int32_t fb_media_uc_be_u32_eq(uint32_t a, uint32_t b);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

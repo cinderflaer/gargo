@@ -130,7 +130,12 @@ static already_AddRefed<nsIFile> CloneAndAppend(nsIFile* aFile,
 
 static bool IsNormalFile(nsIFile* file) {
   bool result;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t ok = NS_SUCCEEDED(file->IsFile(&result)) ? 1 : 0;
+  return fb_media_addon_is_normal_file(ok, ok && result ? 1 : 0) != 0;
+#else
   return NS_SUCCEEDED(file->IsFile(&result)) && result;
+#endif
 }
 
 static const char STRUCTURED_CLONE_MAGIC[] = "mozJSSCLz40v001";

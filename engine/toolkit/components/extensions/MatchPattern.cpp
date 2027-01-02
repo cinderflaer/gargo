@@ -456,8 +456,17 @@ bool MatchPatternCore::MatchesAllWebUrls() const {
 }
 
 bool MatchPatternCore::MatchesAllUrlsWithScheme(const nsAtom* scheme) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t hasScheme = mSchemes->Contains(scheme) ? 1 : 0;
+  const int32_t domWild = hasScheme && DomainIsWildcard() ? 1 : 0;
+  const int32_t pathWild =
+      domWild && (!mPath || mPath->IsWildcard()) ? 1 : 0;
+  return fb_media_ext_matches_all_with_scheme(hasScheme, domWild, pathWild) !=
+         0;
+#else
   return (mSchemes->Contains(scheme) && DomainIsWildcard() &&
           (!mPath || mPath->IsWildcard()));
+#endif
 }
 
 /* static */

@@ -697,20 +697,39 @@ namespace mozilla {
 
 bool Win32kExperimentEnrolled() {
   MOZ_ASSERT(XRE_IsParentProcess());
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_xre_win32k_enrolled(
+             gWin32kExperimentStatus,
+             static_cast<uint32_t>(nsIXULRuntime::eExperimentStatusControl),
+             static_cast<uint32_t>(nsIXULRuntime::eExperimentStatusTreatment)) !=
+         0;
+#else
   return gWin32kExperimentStatus == nsIXULRuntime::eExperimentStatusControl ||
          gWin32kExperimentStatus == nsIXULRuntime::eExperimentStatusTreatment;
+#endif
 }
 
 }  // namespace mozilla
 
 static bool Win32kRequirementsUnsatisfied(
     nsIXULRuntime::ContentWin32kLockdownState aStatus) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_xre_win32k_unsatisfied(
+             static_cast<int32_t>(aStatus),
+             static_cast<int32_t>(nsIXULRuntime::ContentWin32kLockdownState::
+                                      OperatingSystemNotSupported),
+             static_cast<int32_t>(
+                 nsIXULRuntime::ContentWin32kLockdownState::MissingWebRender),
+             static_cast<int32_t>(nsIXULRuntime::ContentWin32kLockdownState::
+                                      DecodersArentRemote)) != 0;
+#else
   return aStatus == nsIXULRuntime::ContentWin32kLockdownState::
                         OperatingSystemNotSupported ||
          aStatus ==
              nsIXULRuntime::ContentWin32kLockdownState::MissingWebRender ||
          aStatus ==
              nsIXULRuntime::ContentWin32kLockdownState::DecodersArentRemote;
+#endif
 }
 
 static void Win32kExperimentDisqualify() {
