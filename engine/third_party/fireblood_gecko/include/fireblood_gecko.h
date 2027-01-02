@@ -12341,6 +12341,9 @@ uint8_t fb_http_wt_err_from_nsresult(
 
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
+
+/* ---------- GARGO Wave 4: xpcom/ds, xpcom/io (restored from 9e65155) ---------- */
+
 uint32_t fb_xpcom_pld_hash1(
     uint32_t hash0,
     uint32_t hash_shift);

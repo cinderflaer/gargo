@@ -9,6 +9,9 @@
 #include "mozilla/ClearOnShutdown.h"
 #include "mozilla/StaticPrefs_apz.h"
 #include "mozilla/StaticPtr.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace layers {
@@ -18,6 +21,9 @@ namespace layers {
 // https://cs.chromium.org/chromium/src/ui/events/android/scroller.cc?rcl=3ae3aaff927038a5c644926842cb0c31dea60c79
 
 static double ComputeDeceleration(float aDPI) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_android_fling_decel(aDPI);
+#endif
   const float kFriction = 0.84f;
   const float kGravityEarth = 9.80665f;
   return kGravityEarth  // g (m/s^2)
@@ -59,6 +65,10 @@ static double ComputeSplineDeceleration(ParentLayerCoord aVelocity,
 
 static TimeDuration ComputeFlingDuration(ParentLayerCoord aVelocity,
                                          double aTuningCoeff) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return TimeDuration::FromSeconds(fb_gfx_android_fling_duration_s(
+      aVelocity, aTuningCoeff, GetInflexion(), GetFlingFriction()));
+#endif
   const double splineDecel = ComputeSplineDeceleration(aVelocity, aTuningCoeff);
   const double timeSeconds = std::exp(splineDecel / (kDecelerationRate - 1.0));
   return TimeDuration::FromSeconds(timeSeconds);
@@ -66,6 +76,10 @@ static TimeDuration ComputeFlingDuration(ParentLayerCoord aVelocity,
 
 static ParentLayerCoord ComputeFlingDistance(ParentLayerCoord aVelocity,
                                              double aTuningCoeff) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_android_fling_distance(aVelocity, aTuningCoeff, GetInflexion(),
+                                       GetFlingFriction());
+#endif
   const double splineDecel = ComputeSplineDeceleration(aVelocity, aTuningCoeff);
   return GetFlingFriction() * aTuningCoeff *
          std::exp(kDecelerationRate / (kDecelerationRate - 1.0) * splineDecel);

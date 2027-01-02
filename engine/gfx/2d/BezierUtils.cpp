@@ -139,6 +139,10 @@ static void SplitBezierB(Bezier* aSubBezier, const Bezier& aBezier, Float t) {
 
 void GetSubBezier(Bezier* aSubBezier, const Bezier& aBezier, Float t1,
                   Float t2) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  fb_gfx_sub_bezier(&aBezier.mPoints[0].x, t1, t2, &aSubBezier->mPoints[0].x);
+  return;
+#endif
   Bezier tmp;
   SplitBezierB(&tmp, aBezier, t1);
 
@@ -244,6 +248,13 @@ Point FindBezierNearestPoint(const Bezier& aBezier, const Point& aTarget,
 void GetBezierPointsForCorner(Bezier* aBezier, Corner aCorner,
                               const Point& aCornerPoint,
                               const Size& aCornerSize) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  fb_gfx_bezier_points_for_corner(static_cast<uint8_t>(aCorner),
+                                  aCornerPoint.x, aCornerPoint.y,
+                                  aCornerSize.width, aCornerSize.height,
+                                  &aBezier->mPoints[0].x);
+  return;
+#endif
   // Calculate bezier control points for elliptic arc.
 
   const Float signsList[4][2] = {
@@ -264,6 +275,9 @@ void GetBezierPointsForCorner(Bezier* aBezier, Corner aCorner,
 }
 
 Float GetQuarterEllipticArcLength(Float a, Float b) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_quarter_ellipse_arc_len(a, b);
+#endif
   // Calculate the approximate length of a quarter elliptic arc formed by radii
   // (a, b), by Ramanujan's approximation of the perimeter p of an ellipse.
   //           _                                                     _
@@ -298,6 +312,10 @@ Float GetQuarterEllipticArcLength(Float a, Float b) {
 Float CalculateDistanceToEllipticArc(const Point& P, const Point& normal,
                                      const Point& origin, Float width,
                                      Float height) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_dist_to_elliptic_arc(P.x, P.y, normal.x, normal.y, origin.x,
+                                     origin.y, width, height);
+#endif
   // Solve following equations with n and return smaller n.
   //
   // /  (x, y) = P + n * normal

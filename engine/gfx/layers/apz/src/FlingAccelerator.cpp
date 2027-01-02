@@ -6,6 +6,9 @@
 
 #include "GenericFlingAnimation.h"  // for FLING_LOG and FlingHandoffState
 #include "mozilla/StaticPrefs_apz.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace layers {
@@ -17,6 +20,9 @@ void FlingAccelerator::Reset() {
 }
 
 static bool SameDirection(float aVelocity1, float aVelocity2) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_fling_same_direction(aVelocity1, aVelocity2) != 0;
+#endif
   return (aVelocity1 == 0.0f) || (aVelocity2 == 0.0f) ||
          (IsNegative(aVelocity1) == IsNegative(aVelocity2));
 }

@@ -10,6 +10,9 @@
 
 #include "nsContainerFrame.h"
 #include "nsLayoutUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -25,6 +28,10 @@ nscoord ColumnUtils::GetColumnGap(const nsContainerFrame* aFrame,
 
 /* static */
 nscoord ColumnUtils::ClampUsedColumnWidth(const Length& aColumnWidth) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_clamp_used_column_width(AppUnitsPerCSSPixel(),
+                                        aColumnWidth.ToAppUnits());
+#endif
   // Per spec, used values will be clamped to a minimum of 1px.
   return std::max(AppUnitsPerCSSPixel(), aColumnWidth.ToAppUnits());
 }
@@ -33,6 +40,9 @@ nscoord ColumnUtils::ClampUsedColumnWidth(const Length& aColumnWidth) {
 nscoord ColumnUtils::IntrinsicISize(uint32_t aColCount, nscoord aColGap,
                                     nscoord aColISize) {
   MOZ_ASSERT(aColCount > 0, "Cannot compute with zero columns!");
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_column_intrinsic_isize(aColCount, aColGap, aColISize);
+#endif
 
   // Column box's inline-size times number of columns (n), plus n-1 column gaps.
   nscoord iSize = aColISize * aColCount + aColGap * (aColCount - 1);
