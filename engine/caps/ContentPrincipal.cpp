@@ -163,7 +163,14 @@ nsresult ContentPrincipal::GenerateOriginNoSuffixFromURI(
 #endif
 
     // These URIs could technically contain a '^', but they never should.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_mod_cp_contains_caret(
+                       reinterpret_cast<const uint8_t*>(
+                           aOriginNoSuffix.BeginReading()),
+                       static_cast<uint64_t>(aOriginNoSuffix.Length())) != 0)) {
+#else
     if (NS_WARN_IF(aOriginNoSuffix.FindChar('^', 0) != -1)) {
+#endif
       aOriginNoSuffix.Truncate();
       return NS_ERROR_FAILURE;
     }
@@ -440,6 +447,13 @@ ContentPrincipal::GetSiteOriginNoSuffix(nsACString& aSiteOrigin) {
   //
   // For all URIs which are not http(s), the site-origin matches the full
   // origin, so can immediately return.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_cp_is_http_origin(
+          reinterpret_cast<const uint8_t*>(aSiteOrigin.BeginReading()),
+          static_cast<uint64_t>(aSiteOrigin.Length())) == 0) {
+    return NS_OK;
+  }
+#else
   int32_t schemeEnd = aSiteOrigin.Find("://");
   if (schemeEnd == kNotFound) {
     return NS_OK;
@@ -451,6 +465,7 @@ ContentPrincipal::GetSiteOriginNoSuffix(nsACString& aSiteOrigin) {
   if (scheme != "http"_ns && scheme != "https"_ns) {
     return NS_OK;
   }
+#endif
 
   // The site-origin never includes a port (:[0-9]*), so remove it.
   // NOTE: This avoids using RFindChar to avoid false-positives.

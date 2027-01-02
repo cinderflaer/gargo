@@ -12361,6 +12361,60 @@ int32_t fb_mod_scache_resolve_scheme_kind(
 int32_t fb_mod_sqlite_variant_class(
     uint16_t vtype);
 
+/* Wave 54: storage, caps, libjar */
+int32_t fb_mod_sqlite_query_bucket(
+    int32_t srv);
+
+int32_t fb_mod_sqlite_is_sql_comment(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_sqlite_is_file_uri(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_sqlite_row_value_class(
+    int32_t val_type);
+
+int32_t fb_mod_cp_is_http_origin(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_cp_contains_caret(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_bp_json_key_kind(
+    const uint8_t *ptr,
+    uint64_t len,
+    int32_t allow_expanded);
+
+int32_t fb_mod_ep_json_key_kind(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_np_json_key_kind(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_ssm_scheme_pair_kind(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_ssm_ascii_eq_ci(
+    const uint8_t *p1,
+    uint64_t l1,
+    const uint8_t *p2,
+    uint64_t l2);
+
+int32_t fb_mod_ssm_is_pdfjs_host(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_jar_default_charset_utf8(
+    const uint8_t *ptr,
+    uint64_t len);
+
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 
 #define FB_GFX_MIME_NONE 0

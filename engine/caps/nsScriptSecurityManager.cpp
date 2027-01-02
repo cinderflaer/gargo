@@ -811,12 +811,28 @@ nsScriptSecurityManager::CheckLoadURIWithPrincipal(nsIPrincipal* aPrincipal,
     currentURI->GetScheme(scheme);
     currentOtherURI->GetScheme(otherScheme);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    bool schemesMatch =
+        fb_mod_ssm_ascii_eq_ci(
+            reinterpret_cast<const uint8_t*>(scheme.get()),
+            static_cast<uint64_t>(scheme.Length()),
+            reinterpret_cast<const uint8_t*>(otherScheme.get()),
+            static_cast<uint64_t>(otherScheme.Length())) != 0;
+    int32_t fb_pair_kind = fb_mod_ssm_scheme_pair_kind(
+        reinterpret_cast<const uint8_t*>(scheme.get()),
+        static_cast<uint64_t>(scheme.Length()));
+#else
     bool schemesMatch =
         scheme.Equals(otherScheme, nsCaseInsensitiveCStringComparator);
+#endif
     bool isSamePage = false;
     bool isExtensionMismatch = false;
     // about: URIs are special snowflakes.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_pair_kind == 1 && schemesMatch) {
+#else
     if (scheme.EqualsLiteral("about") && schemesMatch) {
+#endif
       nsAutoCString moduleName, otherModuleName;
       // about: pages can always link to themselves:
       isSamePage =
@@ -862,7 +878,11 @@ nsScriptSecurityManager::CheckLoadURIWithPrincipal(nsIPrincipal* aPrincipal,
           }
         }
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (schemesMatch && fb_pair_kind == 2) {
+#else
     } else if (schemesMatch && scheme.EqualsLiteral("moz-extension")) {
+#endif
       // If it is not the same exension, we want to ensure we end up
       // calling CheckLoadURIFlags
       nsAutoCString host, otherHost;
@@ -918,8 +938,15 @@ static bool IsTrustedUISource(nsIURI* aSourceURI, nsIURI* aSourceBaseURI) {
   }
   nsAutoCString host;
   if (aSourceBaseURI->SchemeIs("resource")) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return NS_SUCCEEDED(aSourceBaseURI->GetHost(host)) &&
+           fb_mod_ssm_is_pdfjs_host(
+               reinterpret_cast<const uint8_t*>(host.get()),
+               static_cast<uint64_t>(host.Length())) != 0;
+#else
     return NS_SUCCEEDED(aSourceBaseURI->GetHost(host)) &&
            host.EqualsLiteral("pdf.js");
+#endif
   }
   if (aSourceBaseURI->SchemeIs("moz-extension")) {
     if (NS_FAILED(aSourceBaseURI->GetHost(host))) {

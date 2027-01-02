@@ -15,6 +15,9 @@
 #include "js/Value.h"
 
 #include "xpc_make_class.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace storage {
@@ -70,6 +73,58 @@ void StatementRow::NamedGetter(JSContext* aCx, const nsAString& aName,
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_mod_sqlite_row_value_class(type)) {
+    case 1: {
+      double dval;
+      aRv = mStatement->GetDouble(idx, &dval);
+      if (aRv.Failed()) {
+        return;
+      }
+      aResult.setNumber(dval);
+      break;
+    }
+    case 2: {
+      uint32_t bytes;
+      const char16_t* sval = reinterpret_cast<const char16_t*>(
+          static_cast<mozIStorageStatement*>(mStatement)
+              ->AsSharedWString(idx, &bytes));
+      JSString* str =
+          ::JS_NewUCStringCopyN(aCx, sval, bytes / sizeof(char16_t));
+      if (!str) {
+        aRv.Throw(NS_ERROR_UNEXPECTED);
+        return;
+      }
+      aResult.setString(str);
+      break;
+    }
+    case 3: {
+      uint32_t length;
+      const uint8_t* blob = static_cast<mozIStorageStatement*>(mStatement)
+                                ->AsSharedBlob(idx, &length);
+      JS::Rooted<JSObject*> obj(aCx, JS::NewArrayObject(aCx, length));
+      if (!obj) {
+        aRv.Throw(NS_ERROR_UNEXPECTED);
+        return;
+      }
+      aResult.setObject(*obj);
+
+      for (uint32_t i = 0; i < length; i++) {
+        if (!::JS_DefineElement(aCx, obj, i, blob[i], JSPROP_ENUMERATE)) {
+          aRv.Throw(NS_ERROR_UNEXPECTED);
+          return;
+        }
+      }
+      break;
+    }
+    case 4:
+      aResult.setNull();
+      break;
+    default:
+      NS_ERROR("unknown column type returned, what's going on?");
+      break;
+  }
+#else
   switch (type) {
     case mozIStorageValueArray::VALUE_TYPE_INTEGER:
     case mozIStorageValueArray::VALUE_TYPE_FLOAT: {
@@ -122,6 +177,7 @@ void StatementRow::NamedGetter(JSContext* aCx, const nsAString& aName,
       NS_ERROR("unknown column type returned, what's going on?");
       break;
   }
+#endif
   aFound = true;
 }
 

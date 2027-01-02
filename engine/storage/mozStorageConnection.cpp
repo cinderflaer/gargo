@@ -246,7 +246,13 @@ int tracefunc(unsigned aReason, void* aClosure, void* aP, void* aX) {
       // starting with "--"" in case of a trigger.
       char* expanded = static_cast<char*>(aX);
       // Simulate what sqlite_trace was doing.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_sqlite_is_sql_comment(
+              reinterpret_cast<const uint8_t*>(expanded),
+              static_cast<uint64_t>(::strnlen(expanded, 2))) != 0) {
+#else
       if (!::strncmp(expanded, "--", 2)) {
+#endif
         MOZ_LOG(gStorageLog, LogLevel::Debug,
                 ("TRACE_STMT on %p: '%s'", aClosure, expanded));
       } else {
@@ -306,7 +312,13 @@ using mozilla::storage::PreparePathForURI;
 
 nsresult ExtractURIPathAndQuery(const char* aURI, nsCString& aPath,
                                 nsCString& aQuery) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sqlite_is_file_uri(reinterpret_cast<const uint8_t*>(aURI),
+                                static_cast<uint64_t>(::strnlen(aURI, 5))) ==
+      0) {
+#else
   if (strncmp(aURI, "file:", 5) != 0) {
+#endif
     aPath.Assign(aURI);
     aQuery.Truncate();
     return NS_OK;
@@ -1095,6 +1107,34 @@ void Connection::RecordQueryStatus(int srv) {
     histogramKey.AssignLiteral("unknown");
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_mod_sqlite_query_bucket(static_cast<int32_t>(srv))) {
+    case 0:
+      break;
+    case 1:
+      mozilla::glean::sqlite_store::query.Get(histogramKey, "corrupt"_ns).Add();
+      break;
+    case 2:
+      mozilla::glean::sqlite_store::query.Get(histogramKey, "access"_ns).Add();
+      break;
+    case 3:
+      mozilla::glean::sqlite_store::query.Get(histogramKey, "diskio"_ns).Add();
+      break;
+    case 4:
+      mozilla::glean::sqlite_store::query.Get(histogramKey, "diskspace"_ns)
+          .Add();
+      break;
+    case 5:
+      mozilla::glean::sqlite_store::query.Get(histogramKey, "misuse"_ns).Add();
+      break;
+    case 6:
+      mozilla::glean::sqlite_store::query.Get(histogramKey, "busy"_ns).Add();
+      break;
+    default:
+      mozilla::glean::sqlite_store::query.Get(histogramKey, "failure"_ns).Add();
+      break;
+  }
+#else
   switch (srv) {
     case SQLITE_OK:
     case SQLITE_ROW:
@@ -1136,6 +1176,7 @@ void Connection::RecordQueryStatus(int srv) {
     default:
       mozilla::glean::sqlite_store::query.Get(histogramKey, "failure"_ns).Add();
   }
+#endif
 }
 
 nsresult Connection::initialize(const nsACString& aStorageKey,

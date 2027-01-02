@@ -818,10 +818,22 @@ nsJARChannel::GetContentCharset(nsACString& aContentCharset) {
   // If someone gives us a charset hint we should just use that charset.
   // So we don't care when this is being called.
   aContentCharset = mContentCharset;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (mContentCharset.IsEmpty()) {
+    nsAutoCString fb_scheme;
+    if (NS_SUCCEEDED(mOriginalURI->GetScheme(fb_scheme)) &&
+        fb_mod_jar_default_charset_utf8(
+            reinterpret_cast<const uint8_t*>(fb_scheme.get()),
+            static_cast<uint64_t>(fb_scheme.Length())) != 0) {
+      aContentCharset.AssignLiteral("UTF-8");
+    }
+  }
+#else
   if (mContentCharset.IsEmpty() && (mOriginalURI->SchemeIs("chrome") ||
                                     mOriginalURI->SchemeIs("resource"))) {
     aContentCharset.AssignLiteral("UTF-8");
   }
+#endif
   return NS_OK;
 }
 

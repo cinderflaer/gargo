@@ -25,6 +25,9 @@
 #include "nsScriptSecurityManager.h"
 #include "nsSimpleURI.h"
 #include "pratom.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -309,6 +312,24 @@ bool NullPrincipalJSONHandler::propertyName(const JS::Latin1Char* name,
   switch (mState) {
     case State::StartObject:
     case State::AfterPropertyValue: {
+#ifdef MOZ_FIREBLOOD_GECKO
+      switch (fb_mod_np_json_key_kind(reinterpret_cast<const uint8_t*>(name),
+                                      static_cast<uint64_t>(length))) {
+        case 1:
+          mState = State::SpecKey;
+          break;
+        case 2:
+          mState = State::SuffixKey;
+          break;
+        default:
+          NS_WARNING(
+              nsPrintfCString("Unexpected property name length: %zu", length)
+                  .get());
+          mState = State::Error;
+          return false;
+      }
+      break;
+#else
       if (length != 1) {
         NS_WARNING(
             nsPrintfCString("Unexpected property name length: %zu", length)
@@ -332,6 +353,7 @@ bool NullPrincipalJSONHandler::propertyName(const JS::Latin1Char* name,
           return false;
       }
       break;
+#endif
     }
     default:
       NS_WARNING("Unexpected property name");

@@ -179,6 +179,34 @@ bool ContainerPrincipalJSONHandler<HandlerTypesT>::propertyName(
 
   switch (mState) {
     case State::StartObject: {
+#ifdef MOZ_FIREBLOOD_GECKO
+      switch (fb_mod_bp_json_key_kind(
+          reinterpret_cast<const uint8_t*>(name), static_cast<uint64_t>(length),
+          CanContainExpandedPrincipal ? 1 : 0)) {
+        case 1:
+          mState = State::NullPrincipal_Inner;
+          mInnerHandler.emplace(VariantType<NullPrincipalJSONHandler>());
+          break;
+        case 2:
+          mState = State::ContentPrincipal_Inner;
+          mInnerHandler.emplace(VariantType<ContentPrincipalJSONHandler>());
+          break;
+        case 3:
+          mState = State::SystemPrincipal_Key;
+          break;
+        case 4:
+          mState = State::ExpandedPrincipal_Inner;
+          mInnerHandler.emplace(VariantType<ExpandedPrincipalJSONHandler>());
+          break;
+        default:
+          NS_WARNING(
+              nsPrintfCString("Unexpected property name length: %zu", length)
+                  .get());
+          mState = State::Error;
+          return false;
+      }
+      break;
+#else
       if (length != 1) {
         NS_WARNING(
             nsPrintfCString("Unexpected property name length: %zu", length)
@@ -215,6 +243,7 @@ bool ContainerPrincipalJSONHandler<HandlerTypesT>::propertyName(
           return false;
       }
       break;
+#endif
     }
     default:
       NS_WARNING("Unexpected property name");
