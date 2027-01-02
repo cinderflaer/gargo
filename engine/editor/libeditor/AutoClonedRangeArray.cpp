@@ -71,7 +71,13 @@ AutoClonedRangeArray::AutoClonedRangeArray(
     const EditorDOMRangeBase<PointType>& aRange) {
   MOZ_ASSERT(aRange.IsPositionedAndValid());
   RefPtr<dom::Range> range = aRange.CreateRange(IgnoreErrors());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_acra_ctor_bad_range(
+                     range ? 1 : 0,
+                     range ? (range->IsPositioned() ? 1 : 0) : 0) != 0)) {
+#else
   if (NS_WARN_IF(!range) || NS_WARN_IF(!range->IsPositioned())) {
+#endif
     return;
   }
   mRanges.AppendElement(*range);
@@ -83,7 +89,13 @@ AutoClonedRangeArray::AutoClonedRangeArray(
     const EditorDOMPointBase<PT, CT>& aPoint) {
   MOZ_ASSERT(aPoint.IsSetAndValid());
   RefPtr<dom::Range> range = aPoint.CreateCollapsedRange(IgnoreErrors());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_acra_ctor_bad_pt(
+                     range ? 1 : 0,
+                     range ? (range->IsPositioned() ? 1 : 0) : 0) != 0)) {
+#else
   if (NS_WARN_IF(!range) || NS_WARN_IF(!range->IsPositioned())) {
+#endif
     return;
   }
   mRanges.AppendElement(*range);
@@ -161,7 +173,12 @@ bool AutoClonedRangeArray::IsEditableRange(const dom::AbstractRange& aRange,
 
   // HTMLEditor does not support modifying outside `<body>` element for now.
   nsINode* commonAncestor = aRange.GetClosestCommonInclusiveAncestor();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_acra_is_ed_edit_ctx(
+          aEditingHost.HasFlag(ELEMENT_HAS_EDIT_CONTEXT) ? 1 : 0) != 0) {
+#else
   if (aEditingHost.HasFlag(ELEMENT_HAS_EDIT_CONTEXT)) {
+#endif
     EditContext* editContext =
         nsGenericHTMLElement::FromNode(aEditingHost)->GetEditContext();
     MOZ_ASSERT(editContext);
@@ -217,8 +234,17 @@ void AutoClonedRangeArray::EnsureOnlyEditableRanges(
         mDirection == eDirNext
             ? nsIContent::FromNode(range->GetEndContainer())
             : nsIContent::FromNode(range->GetStartContainer());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_acra_eoer_focus_inert(
+            focusContent ? 1 : 0,
+            focusContent && focusContent != anchorContent ? 1 : 0,
+            focusContent && focusContent != anchorContent
+                ? (HTMLEditUtils::ContentIsInert(*focusContent) ? 1 : 0)
+                : 0) != 0) {
+#else
     if (focusContent && focusContent != anchorContent &&
         HTMLEditUtils::ContentIsInert(*focusContent)) {
+#endif
       range->Collapse(mDirection == eDirNext);
     }
   }
@@ -238,8 +264,16 @@ bool AutoClonedRangeArray::AdjustRangesNotInReplacedNorVoidElements(
                 *range->StartRef().GetContainer()->AsContent(),
                 ReplaceOrVoidElementOption::LookForReplacedOrVoidElement)) {
       adjusted = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (MOZ_UNLIKELY(fb_widget_acra_arn_not_in_host(
+                           replacedOrVoidElementAtStart->IsInclusiveDescendantOf(
+                               &aEditingHost)
+                               ? 1
+                               : 0) != 0)) {
+#else
       if (MOZ_UNLIKELY(!replacedOrVoidElementAtStart->IsInclusiveDescendantOf(
               &aEditingHost))) {
+#endif
         mRanges.RemoveElementAt(index);
         continue;
       }
@@ -274,8 +308,15 @@ bool AutoClonedRangeArray::AdjustRangesNotInReplacedNorVoidElements(
         }
       }
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_acra_arn_end_check(
+            range->Collapsed() ? 1 : 0,
+            range->GetStartContainer() == range->GetEndContainer() ? 1 : 0) !=
+        0) {
+#else
     if (!range->Collapsed() &&
         range->GetStartContainer() != range->GetEndContainer()) {
+#endif
       if (Element* const replacedOrVoidElementAtEnd =
               HTMLEditUtils::GetInclusiveAncestorReplacedOrVoidElement(
                   *range->EndRef().GetContainer()->AsContent(),
@@ -303,14 +344,23 @@ void AutoClonedRangeArray::EnsureRangesInTextNode(const Text& aTextNode) {
   auto GetOffsetInTextNode = [&aTextNode](const nsINode* aNode,
                                           uint32_t aOffset) -> uint32_t {
     MOZ_DIAGNOSTIC_ASSERT(aNode);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_acra_ertn_same_node(aNode == &aTextNode ? 1 : 0) != 0) {
+#else
     if (aNode == &aTextNode) {
+#endif
       return aOffset;
     }
     const nsIContent* anonymousDivElement = aTextNode.GetParent();
     MOZ_DIAGNOSTIC_ASSERT(anonymousDivElement);
     MOZ_DIAGNOSTIC_ASSERT(anonymousDivElement->IsHTMLElement(nsGkAtoms::div));
     MOZ_DIAGNOSTIC_ASSERT(anonymousDivElement->GetFirstChild() == &aTextNode);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_acra_ertn_is_start(aNode == anonymousDivElement ? 1 : 0,
+                                     aOffset) != 0) {
+#else
     if (aNode == anonymousDivElement && aOffset == 0u) {
+#endif
       return 0u;  // Point before the text node so that use start of the text.
     }
     MOZ_DIAGNOSTIC_ASSERT(aNode->IsInclusiveDescendantOf(anonymousDivElement));
@@ -318,8 +368,14 @@ void AutoClonedRangeArray::EnsureRangesInTextNode(const Text& aTextNode) {
     return aTextNode.TextDataLength();
   };
   for (const OwningNonNull<dom::Range>& range : mRanges) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (MOZ_LIKELY(fb_widget_acra_ertn_both_same(
+                       range->GetStartContainer() == &aTextNode ? 1 : 0,
+                       range->GetEndContainer() == &aTextNode ? 1 : 0) != 0)) {
+#else
     if (MOZ_LIKELY(range->GetStartContainer() == &aTextNode &&
                    range->GetEndContainer() == &aTextNode)) {
+#endif
       continue;
     }
     range->SetStartAndEnd(
@@ -329,7 +385,11 @@ void AutoClonedRangeArray::EnsureRangesInTextNode(const Text& aTextNode) {
         GetOffsetInTextNode(range->GetEndContainer(), range->EndOffset()));
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(fb_widget_acra_ertn_multi_range(mRanges.Length()) != 0)) {
+#else
   if (MOZ_UNLIKELY(mRanges.Length() >= 2)) {
+#endif
     // For avoiding to handle same things in same range, we should drop and
     // merge unnecessary ranges.  Note that the ranges never overlap
     // because selection ranges are not allowed it so that we need to check only
@@ -339,8 +399,14 @@ void AutoClonedRangeArray::EnsureRangesInTextNode(const Text& aTextNode) {
       // XXX Should we delete collapsed range unless the index is 0?  Without
       //     Selection API, such situation cannot happen so that `TextEditor`
       //     may behave unexpectedly.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (MOZ_UNLIKELY(fb_widget_acra_ertn_overlap(
+                           mRanges[i]->EndOffset(),
+                           mRanges[i + 1]->StartOffset()) != 0)) {
+#else
       if (MOZ_UNLIKELY(mRanges[i]->EndOffset() >=
                        mRanges[i + 1]->StartOffset())) {
+#endif
         const uint32_t newEndOffset = mRanges[i + 1]->EndOffset();
         mRanges.RemoveElementAt(i + 1);
         if (MOZ_UNLIKELY(NS_WARN_IF(newEndOffset > mRanges[i]->EndOffset()))) {
@@ -359,7 +425,11 @@ AutoClonedRangeArray::ShrinkRangesIfStartFromOrEndAfterAtomicContent(
     const HTMLEditor& /*aHTMLEditor*/,
     nsIEditor::EDirection aDirectionAndAmount,
     IfSelectingOnlyOneAtomicContent aIfSelectingOnlyOneAtomicContent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_acra_sri_collapsed(IsCollapsed() ? 1 : 0) != 0) {
+#else
   if (IsCollapsed()) {
+#endif
     return false;
   }
 
@@ -400,8 +470,17 @@ AutoClonedRangeArray::ShrinkRangesIfStartFromOrEndAfterAtomicContent(
     changed |= result.inspect();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_acra_sri_one_atomic(
+          mRanges.Length(),
+          aIfSelectingOnlyOneAtomicContent ==
+                  IfSelectingOnlyOneAtomicContent::Collapse
+              ? 1
+              : 0) != 0) {
+#else
   if (mRanges.Length() == 1 && aIfSelectingOnlyOneAtomicContent ==
                                    IfSelectingOnlyOneAtomicContent::Collapse) {
+#endif
     MOZ_ASSERT(mRanges[0].get() == mAnchorFocusRange.get());
     if (mAnchorFocusRange->GetStartContainer() ==
             mAnchorFocusRange->GetEndContainer() &&
@@ -431,11 +510,20 @@ void AutoClonedRangeArray::
   // right thing for collapsed ranges inside block elements that contain nothing
   // but a solo <br>.  It's easier/ to put a workaround here than to revamp
   // them.  :-(
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_acra_upt_not_eq(aStartPoint == aEndPoint ? 1 : 0) != 0) {
+#else
   if (aStartPoint != aEndPoint) {
+#endif
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_acra_upt_not_content(aStartPoint.IsInContentNode() ? 1 : 0) !=
+      0) {
+#else
   if (!aStartPoint.IsInContentNode()) {
+#endif
     return;
   }
 
@@ -452,12 +540,23 @@ void AutoClonedRangeArray::
           *aStartPoint.ContainerAs<nsIContent>(),
           HTMLEditUtils::ClosestBlockElement,
           BlockInlineCheck::UseComputedDisplayStyle);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_acra_upt_no_block(maybeNonEditableBlockElement ? 1 : 0) != 0) {
+#else
   if (!maybeNonEditableBlockElement) {
+#endif
     return;
   }
 
   // Make sure we don't go higher than our root element in the content tree
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_acra_upt_higher_than_host(
+          aEditingHost.IsInclusiveDescendantOf(maybeNonEditableBlockElement)
+              ? 1
+              : 0) != 0) {
+#else
   if (aEditingHost.IsInclusiveDescendantOf(maybeNonEditableBlockElement)) {
+#endif
     return;
   }
 
@@ -486,15 +585,26 @@ GetPointAtFirstContentOfLineOrParentHTMLBlockIfFirstContentOfBlock(
   // FYI: This was moved from
   // https://searchfox.org/mozilla-central/rev/3419858c997f422e3e70020a46baae7f0ec6dacc/editor/libeditor/HTMLEditSubActionHandler.cpp#6447
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_acra_gpfc_not_set(aPointInLine.IsSet() ? 1 : 0) !=
+                 0)) {
+#else
   if (NS_WARN_IF(!aPointInLine.IsSet())) {
+#endif
     return EditorDOMPoint();
   }
 
   EditorDOMPoint point(aPointInLine);
   // Start scanning from the container node if aPoint is in a text node.
   // XXX Perhaps, IsInDataNode() must be expected.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_acra_gpfc_is_text(point.IsInTextNode() ? 1 : 0) != 0) {
+    if (fb_widget_acra_gpfc_no_parent(
+            point.GetContainer()->GetParentNode() ? 1 : 0) != 0) {
+#else
   if (point.IsInTextNode()) {
     if (!point.GetContainer()->GetParentNode()) {
+#endif
       // Okay, can't promote any further
       // XXX Why don't we return start of the text node?
       return point;
@@ -504,7 +614,12 @@ GetPointAtFirstContentOfLineOrParentHTMLBlockIfFirstContentOfBlock(
     EditorDOMPoint atLastPreformattedNewLine =
         HTMLEditUtils::GetPreviousPreformattedNewLineInTextNode<EditorDOMPoint>(
             point);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_acra_gpfc_has_nl(atLastPreformattedNewLine.IsSet() ? 1 : 0) !=
+        0) {
+#else
     if (atLastPreformattedNewLine.IsSet()) {
+#endif
       return atLastPreformattedNewLine.NextPoint();
     }
     point.Set(point.GetContainer());
@@ -567,8 +682,14 @@ GetPointAtFirstContentOfLineOrParentHTMLBlockIfFirstContentOfBlock(
     //     We should check Chromium's behavior of outdent when Selection
     //     starts from `<blockquote>` and starts from first child of
     //     `<blockquote>`.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_acra_gpfc_outdent_bq(
+            aEditSubAction == EditSubAction::eOutdent ? 1 : 0,
+            point.IsContainerHTMLElement(nsGkAtoms::blockquote) ? 1 : 0) != 0) {
+#else
     if (aEditSubAction == EditSubAction::eOutdent &&
         point.IsContainerHTMLElement(nsGkAtoms::blockquote)) {
+#endif
       break;
     }
 
@@ -626,15 +747,26 @@ GetPointAfterFollowingLineBreakOrAtFollowingHTMLBlock(
   // FYI: This was moved from
   // https://searchfox.org/mozilla-central/rev/3419858c997f422e3e70020a46baae7f0ec6dacc/editor/libeditor/HTMLEditSubActionHandler.cpp#6541
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_acra_gpaf_not_set(aPointInLine.IsSet() ? 1 : 0) !=
+                 0)) {
+#else
   if (NS_WARN_IF(!aPointInLine.IsSet())) {
+#endif
     return EditorDOMPoint();
   }
 
   EditorDOMPoint point(aPointInLine);
   // Start scanning from the container node if aPoint is in a text node.
   // XXX Perhaps, IsInDataNode() must be expected.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_acra_gpaf_is_text(point.IsInTextNode() ? 1 : 0) != 0) {
+    if (NS_WARN_IF(fb_widget_acra_gpaf_no_parent(
+                       point.GetContainer()->GetParentNode() ? 1 : 0) != 0)) {
+#else
   if (point.IsInTextNode()) {
     if (NS_WARN_IF(!point.GetContainer()->GetParentNode())) {
+#endif
       // Okay, can't promote any further
       // XXX Why don't we return end of the text node?
       return point;
@@ -642,7 +774,12 @@ GetPointAfterFollowingLineBreakOrAtFollowingHTMLBlock(
     EditorDOMPoint atNextPreformattedNewLine =
         HTMLEditUtils::GetInclusiveNextPreformattedNewLineInTextNode<
             EditorDOMPoint>(point);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_acra_gpaf_has_nl(atNextPreformattedNewLine.IsSet() ? 1 : 0) !=
+        0) {
+#else
     if (atNextPreformattedNewLine.IsSet()) {
+#endif
       // If the linefeed is last character of the text node, it may be
       // invisible if it's immediately before a block boundary.  In such
       // case, we should return the block boundary.
@@ -807,14 +944,29 @@ void AutoClonedRangeArray::ExtendRangesToWrapLines(
   bool removeSomeRanges = false;
   for (const OwningNonNull<dom::Range>& range : mRanges) {
     // Remove non-positioned ranges.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (MOZ_UNLIKELY(
+            fb_widget_acra_ertw_not_pos(range->IsPositioned() ? 1 : 0) != 0)) {
+#else
     if (MOZ_UNLIKELY(!range->IsPositioned())) {
+#endif
       removeSomeRanges = true;
       continue;
     }
     // If the range is native anonymous subtrees, we must meet a bug of
     // `Selection` so that we need to hack here.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (MOZ_UNLIKELY(fb_widget_acra_ertw_in_nas(
+                         range->GetStartContainer()->IsInNativeAnonymousSubtree()
+                             ? 1
+                             : 0,
+                         range->GetEndContainer()->IsInNativeAnonymousSubtree()
+                             ? 1
+                             : 0) != 0)) {
+#else
     if (MOZ_UNLIKELY(range->GetStartContainer()->IsInNativeAnonymousSubtree() ||
                      range->GetEndContainer()->IsInNativeAnonymousSubtree())) {
+#endif
       EditorRawDOMRange rawRange(range);
       if (!rawRange.EnsureNotInNativeAnonymousSubtree()) {
         range->Reset();
@@ -866,7 +1018,12 @@ AutoClonedRangeArray::ExtendRangeToWrapStartAndEndLinesContainingBoundaries(
   MOZ_DIAGNOSTIC_ASSERT(
       !EditorRawDOMPoint(aRange.EndRef()).IsInNativeAnonymousSubtree());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_acra_erws_not_pos(aRange.IsPositioned() ? 1 : 0) !=
+                 0)) {
+#else
   if (NS_WARN_IF(!aRange.IsPositioned())) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -875,7 +1032,12 @@ AutoClonedRangeArray::ExtendRangeToWrapStartAndEndLinesContainingBoundaries(
   // If we're joining blocks, we call this for selecting a line to move.
   // Therefore, we don't want to select the ancestor blocks in this case
   // even if they are empty.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_acra_erws_not_merge(
+          aEditSubAction == EditSubAction::eMergeBlockContents ? 1 : 0) != 0) {
+#else
   if (aEditSubAction != EditSubAction::eMergeBlockContents) {
+#endif
     AutoClonedRangeArray::
         UpdatePointsToSelectAllChildrenIfCollapsedInEmptyBlockElement(
             startPoint, endPoint, aEditingHost);
@@ -940,12 +1102,24 @@ Result<EditorDOMPoint, nsresult> AutoClonedRangeArray::
   IgnoredErrorResult ignoredError;
   for (const OwningNonNull<dom::Range>& range : mRanges) {
     EditorDOMPoint atEnd(range->EndRef());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(!atEnd.IsSet()) ||
+        fb_widget_acra_steb_skip(
+            atEnd.IsSet() ? 1 : 0, atEnd.IsInTextNode() ? 1 : 0,
+            atEnd.GetContainer() == aAncestorLimiter ? 1 : 0) != 0) {
+#else
     if (NS_WARN_IF(!atEnd.IsSet()) || !atEnd.IsInTextNode() ||
         atEnd.GetContainer() == aAncestorLimiter) {
+#endif
       continue;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_acra_steb_mid_text(atEnd.IsStartOfContainer() ? 1 : 0,
+                                     atEnd.IsEndOfContainer() ? 1 : 0) != 0) {
+#else
     if (!atEnd.IsStartOfContainer() && !atEnd.IsEndOfContainer()) {
+#endif
       // Split the text node.
       Result<SplitNodeResult, nsresult> splitAtEndResult =
           aHTMLEditor.SplitNodeWithTransaction(atEnd);
@@ -1015,7 +1189,12 @@ Result<EditorDOMPoint, nsresult> AutoClonedRangeArray::
       mRanges.AppendElement(std::move(range));
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_acra_steb_no_anchor(mAnchorFocusRange ? 1 : 0,
+                                    mRanges.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (!mAnchorFocusRange && !mRanges.IsEmpty()) {
+#endif
     mAnchorFocusRange = mRanges.LastElement();
   }
 
@@ -1044,7 +1223,12 @@ nsresult AutoClonedRangeArray::CollectEditTargetNodes(
       NS_WARNING("DOMSubtreeIterator::Init() failed");
       return rv;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_acra_cetn_empty_out(aOutArrayOfContents.IsEmpty() ? 1 : 0) !=
+        0) {
+#else
     if (aOutArrayOfContents.IsEmpty()) {
+#endif
       iter.AppendAllNodesToArray(aOutArrayOfContents);
     } else {
       AutoTArray<OwningNonNull<nsIContent>, 24> arrayOfTopChildren;
@@ -1057,7 +1241,13 @@ nsresult AutoClonedRangeArray::CollectEditTargetNodes(
           arrayOfTopChildren, &aOutArrayOfContents);
       aOutArrayOfContents.AppendElements(std::move(arrayOfTopChildren));
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_acra_cetn_no_non_ed(
+            aCollectNonEditableNodes == CollectNonEditableNodes::No ? 1 : 0) !=
+        0) {
+#else
     if (aCollectNonEditableNodes == CollectNonEditableNodes::No) {
+#endif
       for (const size_t i :
            Reversed(IntegerRange(aOutArrayOfContents.Length()))) {
         if (!EditorUtils::IsEditableContent(aOutArrayOfContents[i],
@@ -1197,8 +1387,14 @@ nsresult AutoClonedRangeArray::CollectEditTargetNodes(
   }
 
   // Outdent should look inside of divs.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_acra_cetn_outdent_no_css(
+          aEditSubAction == EditSubAction::eOutdent ? 1 : 0,
+          aHTMLEditor.IsCSSEnabled() ? 1 : 0) != 0) {
+#else
   if (aEditSubAction == EditSubAction::eOutdent &&
       !aHTMLEditor.IsCSSEnabled()) {
+#endif
     CollectChildrenOptions options = {};
     if (aCollectNonEditableNodes == CollectNonEditableNodes::No) {
       options += CollectChildrenOption::IgnoreNonEditableChildren;
@@ -1235,13 +1431,22 @@ Element* AutoClonedRangeArray::GetClosestAncestorAnyListElementOfRange() const {
 
 void AutoClonedRangeArray::RemoveCollapsedRanges(
     PreservePrimaryRangeIfAllRangesCollapsed aPreservePrimaryRange) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_acra_rcr_empty(mRanges.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (mRanges.IsEmpty()) {
+#endif
     MOZ_ASSERT(!mAnchorFocusRange);
     return;
   }
   MOZ_ASSERT(mAnchorFocusRange);
   for (const auto index : Reversed(IntegerRange(mRanges.Length()))) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_acra_rcr_collapsed(mRanges[index]->Collapsed() ? 1 : 0) !=
+        0) {
+#else
     if (mRanges[index]->Collapsed()) {
+#endif
       mRanges.RemoveElementAt(index);
     }
   }
@@ -1279,7 +1484,12 @@ void AutoClonedRangeArray::ExtendRangeToContainSurroundingInvisibleWhiteSpaces(
     return aNextThing.PointAtReachedContent<EditorRawDOMPoint>();
   };
   for (const OwningNonNull<dom::Range>& range : mRanges) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (MOZ_UNLIKELY(
+            fb_widget_acra_ercs_collapsed(range->Collapsed() ? 1 : 0) != 0)) {
+#else
     if (MOZ_UNLIKELY(range->Collapsed())) {
+#endif
       // Don't extend the collapsed range to do nothing for the range.
       continue;
     }
@@ -1349,7 +1559,12 @@ void AutoClonedRangeArray::ExtendRangeToContainSurroundingInvisibleWhiteSpaces(
         WSRunScanner::ScanInclusiveNextVisibleNodeOrBlockBoundary(
             {WSRunScanner::Option::OnlyEditableNodes},
             EditorRawDOMPoint(range->EndRef()));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_acra_ercs_not_lb(nextThing.ReachedLineBoundary() ? 1 : 0) !=
+        0) {
+#else
     if (!nextThing.ReachedLineBoundary()) {
+#endif
       continue;
     }
     const EditorRawDOMPoint mostDistantNewEnd = [&]() MOZ_NEVER_INLINE_DEBUG {
@@ -1499,7 +1714,11 @@ void AutoClonedSelectionRangeArray::SetNewCaretAssociationHint(
 
 bool AutoClonedSelectionRangeArray::SaveAndTrackRanges(
     HTMLEditor& aHTMLEditor) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_acra_ss_already_saved(mSavedRanges.isSome() ? 1 : 0) != 0) {
+#else
   if (mSavedRanges.isSome()) {
+#endif
     return false;
   }
   mSavedRanges.emplace(*this);
@@ -1509,7 +1728,11 @@ bool AutoClonedSelectionRangeArray::SaveAndTrackRanges(
 }
 
 void AutoClonedSelectionRangeArray::ClearSavedRanges() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_acra_cs_nothing(mSavedRanges.isNothing() ? 1 : 0) != 0) {
+#else
   if (mSavedRanges.isNothing()) {
+#endif
     return;
   }
   OwningNonNull<HTMLEditor> htmlEditor(std::move(mTrackingHTMLEditor));
@@ -1527,17 +1750,34 @@ AutoClonedSelectionRangeArray::ExtendAnchorFocusRangeFor(
   MOZ_ASSERT(mAnchorFocusRange->StartRef().IsSet());
   MOZ_ASSERT(mAnchorFocusRange->EndRef().IsSet());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_acra_eafr_no_frame_sel(
+          EditorUtils::IsFrameSelectionRequiredToExtendSelection(
+              aDirectionAndAmount, *this)
+              ? 1
+              : 0) != 0) {
+#else
   if (!EditorUtils::IsFrameSelectionRequiredToExtendSelection(
           aDirectionAndAmount, *this)) {
+#endif
     return aDirectionAndAmount;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_acra_eafr_empty_ranges(mRanges.IsEmpty() ? 1 : 0) !=
+                 0)) {
+#else
   if (NS_WARN_IF(mRanges.IsEmpty())) {
+#endif
     return Err(NS_ERROR_FAILURE);
   }
 
   const RefPtr<PresShell> presShell = aEditorBase.GetPresShell();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_acra_eafr_no_presshell(presShell ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!presShell)) {
+#endif
     return Err(NS_ERROR_FAILURE);
   }
 
@@ -1545,7 +1785,12 @@ AutoClonedSelectionRangeArray::ExtendAnchorFocusRangeFor(
       aEditorBase.IsHTMLEditor()
           ? aEditorBase.AsHTMLEditor()->ComputeEditingHost()
           : nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_acra_eafr_no_host(aEditorBase.IsHTMLEditor() ? 1 : 0,
+                                  editingHost ? 1 : 0) != 0) {
+#else
   if (aEditorBase.IsHTMLEditor() && NS_WARN_IF(!editingHost)) {
+#endif
     return Err(NS_ERROR_FAILURE);
   }
 
@@ -1721,7 +1966,13 @@ AutoClonedSelectionRangeArray::ExtendAnchorFocusRangeFor(
     return Err(result.inspectErr());
   }
   RefPtr<dom::Range> extendedRange(result.unwrap().forget());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_acra_eafr_no_ext(
+          extendedRange ? 1 : 0,
+          extendedRange ? (extendedRange->IsPositioned() ? 1 : 0) : 0) != 0) {
+#else
   if (!extendedRange || NS_WARN_IF(!extendedRange->IsPositioned())) {
+#endif
     NS_WARNING("Failed to extend the range, but ignored");
     return directionAndAmountResult;
   }
@@ -1754,13 +2005,30 @@ AutoClonedSelectionRangeArray::ExtendAnchorFocusRangeFor(
 void AutoClonedSelectionRangeArray::
     MaybeExtendAnchorFocusRangeToDeleteAdjacentWhiteSpace(
         const EditorBase& aEditorBase) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_acra_meaf_skip_pref(
+          StaticPrefs::
+                  editor_word_select_delete_space_after_doubleclick_selection()
+              ? 1
+              : 0,
+          aEditorBase.IsSelectionCreatedByDoubleclick() ? 1 : 0) != 0) {
+#else
   if (!StaticPrefs::
           editor_word_select_delete_space_after_doubleclick_selection() ||
       !aEditorBase.IsSelectionCreatedByDoubleclick()) {
+#endif
     return;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_acra_meaf_no_range(
+          mAnchorFocusRange ? 1 : 0,
+          mAnchorFocusRange ? (mAnchorFocusRange->IsPositioned() ? 1 : 0) : 0,
+          mAnchorFocusRange ? (mAnchorFocusRange->Collapsed() ? 1 : 0) : 0) !=
+      0) {
+#else
   if (!mAnchorFocusRange || !mAnchorFocusRange->IsPositioned() ||
       mAnchorFocusRange->Collapsed()) {
+#endif
     return;
   }
   MOZ_ASSERT(mRanges.Length() == 1);
@@ -1802,10 +2070,19 @@ void AutoClonedSelectionRangeArray::
   };
   const auto WhiteSpaceRange =
       [&](const Maybe<EditorRawDOMPoint>& aPoint) -> Maybe<EditorRawDOMRange> {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_acra_meaf_ws_skip(
+            aPoint.isNothing() ? 1 : 0,
+            aPoint.isSome() ? (aPoint->IsInTextNode() ? 1 : 0) : 0,
+            aPoint.isSome() ? (aPoint->IsEndOfContainer() ? 1 : 0) : 0) != 0 ||
+        (!aPoint->IsCharASCIISpaceOrNBSP() &&
+         aPoint->Char() != HTMLEditUtils::kFormFeed)) {
+#else
     if (aPoint.isNothing() || !aPoint->IsInTextNode() ||
         aPoint->IsEndOfContainer() ||
         (!aPoint->IsCharASCIISpaceOrNBSP() &&
          aPoint->Char() != HTMLEditUtils::kFormFeed)) {
+#endif
       return Nothing();
     }
     if (aEditorBase.IsTextEditor() || !aPoint->IsCharCollapsibleASCIISpace()) {
