@@ -18127,6 +18127,93 @@ uint8_t fb_widget_gtkclip_has_text_len(
 uint8_t fb_widget_gtkclip_contains_target(
     uint8_t found);
 
+/* Wave 35: TaskbarProgress, RetrievalContextGtk, RetrievalContextX11,
+ * RetrievalContextWayland, nsDragServiceWayland & nsWindowWayland. */
+uint64_t fb_widget_taskbar_pct_u64(
+    uint64_t cur,
+    uint64_t max_val);
+uint8_t fb_widget_taskbar_is_zero_state(
+    uint8_t no_prog,
+    uint8_t indet);
+uint8_t fb_widget_taskbar_has_primary(
+    uint8_t has_win);
+uint8_t fb_widget_taskbar_pct_changed(
+    uint64_t new_pct,
+    uint64_t cur_pct);
+uint8_t fb_widget_taskbar_has_window(
+    uint8_t has_win);
+uint8_t fb_widget_rcgtk_is_selection(
+    int32_t which,
+    int32_t sel_val);
+uint8_t fb_widget_rcgtk_has_targets(
+    uint8_t has_targets);
+uint8_t fb_widget_rcgtk_is_primary_atom(
+    uint8_t eq_primary);
+uint8_t fb_widget_rcgtk_wait_timed_out(
+    int32_t iter,
+    int32_t fast_num,
+    int64_t elapsed,
+    int64_t timeout);
+uint8_t fb_widget_rcgtk_clear_primary(
+    int32_t which,
+    int32_t sel_val);
+uint8_t fb_widget_rcx11_has_window(
+    uint8_t has_win);
+uint8_t fb_widget_rcx11_has_prop_mask(
+    uint32_t events,
+    uint32_t mask);
+uint8_t fb_widget_rcx11_req_completed(
+    uint8_t done);
+uint8_t fb_widget_rcx11_is_selection(
+    int32_t which,
+    int32_t sel_val);
+uint8_t fb_widget_rcx11_poll_continue(
+    int32_t poll_res,
+    uint32_t revents,
+    uint32_t err_mask,
+    uint8_t is_eintr);
+uint8_t fb_widget_rcwl_has_offer(
+    uint8_t has_offer);
+uint8_t fb_widget_rcwl_has_target(
+    uint8_t found);
+uint32_t fb_widget_rcwl_actions_wl_to_gdk(
+    uint32_t wl_actions,
+    uint32_t wl_copy,
+    uint32_t wl_move,
+    uint32_t gdk_copy,
+    uint32_t gdk_move);
+uint32_t fb_widget_rcwl_actions_gdk_to_wl(
+    uint32_t gdk_actions,
+    uint32_t gdk_copy_like,
+    uint32_t gdk_move,
+    uint32_t wl_copy,
+    uint32_t wl_move);
+uint8_t fb_widget_rcwl_has_sel_support(
+    uint8_t has_zwp,
+    uint8_t has_gtk);
+uint8_t fb_widget_rcwl_is_drag_ctx(
+    uint8_t is_drag);
+uint8_t fb_widget_dragwl_has_offer(
+    uint8_t has_offer);
+uint8_t fb_widget_dragwl_copy_to_move(
+    uint8_t is_copy);
+uint8_t fb_widget_dragwl_has_remote_offer(
+    uint8_t has_offer);
+uint8_t fb_widget_dragwl_has_window(
+    uint8_t has_win);
+uint8_t fb_widget_dragwl_has_gtk_widget(
+    uint8_t has_w);
+uint8_t fb_widget_winwl_is_mapped(
+    uint8_t is_mapped);
+uint8_t fb_widget_winwl_has_toplevel(
+    uint8_t has_win);
+int32_t fb_widget_winwl_next_commit_pos(
+    int32_t cur_pos,
+    int32_t origin);
+uint8_t fb_widget_winwl_is_left_release(
+    uint32_t button,
+    uint8_t is_release);
+
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(
     const uint8_t *host_ptr,

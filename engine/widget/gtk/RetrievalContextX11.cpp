@@ -21,6 +21,10 @@
 
 #include "X11UndefineNone.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 using namespace mozilla::widget;
 
@@ -36,7 +40,11 @@ RetrievalContextX11::~RetrievalContextX11() {
 
 static void DispatchSelectionNotifyEvent(GtkWidget* widget, XEvent* xevent) {
   GdkWindow* window = gtk_widget_get_window(widget);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_rcx11_has_window(window ? 1u : 0u)) {
+#else
   if (window) {
+#endif
     GdkEvent event = {};
     event.selection.type = GDK_SELECTION_NOTIFY;
     event.selection.window = window;
@@ -53,7 +61,14 @@ static void DispatchSelectionNotifyEvent(GtkWidget* widget, XEvent* xevent) {
 
 static void DispatchPropertyNotifyEvent(GtkWidget* widget, XEvent* xevent) {
   GdkWindow* window = gtk_widget_get_window(widget);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_rcx11_has_window(window ? 1u : 0u) &&
+      fb_widget_rcx11_has_prop_mask(
+          static_cast<uint32_t>(gdk_window_get_events(window)),
+          static_cast<uint32_t>(GDK_PROPERTY_CHANGE_MASK))) {
+#else
   if (window && ((gdk_window_get_events(window)) & GDK_PROPERTY_CHANGE_MASK)) {
+#endif
     GdkEvent event = {};
     event.property.type = GDK_PROPERTY_NOTIFY;
     event.property.window = window;
@@ -95,7 +110,11 @@ ClipboardData RetrievalContextX11::WaitForClipboardData(
     ClipboardDataType aDataType, int32_t aWhichClipboard,
     const char* aMimeType) {
   AsyncGtkClipboardRequest request(aDataType, aWhichClipboard, aMimeType);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_rcx11_req_completed(request.HasCompleted() ? 1u : 0u)) {
+#else
   if (request.HasCompleted()) {
+#endif
     // the request completed synchronously
     return request.TakeResult();
   }
@@ -130,7 +149,11 @@ ClipboardData RetrievalContextX11::WaitForClipboardData(
         else
           DispatchPropertyNotifyEvent(context.cbWidget, &xevent);
 
-        if (request.HasCompleted()) {
+      #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_rcx11_req_completed(request.HasCompleted() ? 1u : 0u)) {
+#else
+  if (request.HasCompleted()) {
+#endif
           return request.TakeResult();
         }
       }
@@ -139,8 +162,14 @@ ClipboardData RetrievalContextX11::WaitForClipboardData(
       int timeout = std::max<int>(
           0, kClipboardTimeout / 1000 - (now - start).ToMilliseconds());
       poll_result = poll(&pfd, 1, timeout);
+#ifdef MOZ_FIREBLOOD_GECKO
+    } while (fb_widget_rcx11_poll_continue(
+        poll_result, static_cast<uint32_t>(pfd.revents),
+        static_cast<uint32_t>(POLLHUP | POLLERR), errno == EINTR ? 1u : 0u));
+#else
     } while ((poll_result == 1 && (pfd.revents & (POLLHUP | POLLERR)) == 0) ||
              (poll_result == -1 && errno == EINTR));
+#endif
   }
 
   MOZ_CLIPBOARD_LOG("exceeded clipboard timeout");
@@ -162,8 +191,14 @@ ClipboardTargets RetrievalContextX11::GetTargets(int32_t aWhichClipboard) {
                         ? "primary"
                         : "clipboard");
   ClipboardTargets& storedTargets =
-      (aWhichClipboard == nsClipboard::kSelectionClipboard) ? sPrimaryTargets
-                                                            : sClipboardTargets;
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_widget_rcx11_is_selection(aWhichClipboard,
+                                   nsClipboard::kSelectionClipboard)
+#else
+      (aWhichClipboard == nsClipboard::kSelectionClipboard)
+#endif
+          ? sPrimaryTargets
+          : sClipboardTargets;
   if (!storedTargets) {
     MOZ_CLIPBOARD_LOG("  getting targets from system");
     storedTargets.Set(GetTargetsImpl(aWhichClipboard));

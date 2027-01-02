@@ -10,6 +10,10 @@
 #include "mozilla/TimeStamp.h"
 #include "prtime.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 using namespace mozilla::widget;
 
@@ -40,7 +44,14 @@ GUniquePtr<char> RetrievalContextGtk::GetClipboardText(
 
   MOZ_CLIPBOARD_LOG(
       "RetrievalContextGtk::GetClipboardText(), clipboard %s\n",
-      (selection == GDK_SELECTION_PRIMARY) ? "Primary" : "Selection");
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_widget_rcgtk_is_primary_atom(selection == GDK_SELECTION_PRIMARY ? 1u
+                                                                         : 0u)
+#else
+      (selection == GDK_SELECTION_PRIMARY)
+#endif
+          ? "Primary"
+          : "Selection");
 
   return WaitForClipboardData(ClipboardDataType::Text, aWhichClipboard)
       .ExtractText();
@@ -57,6 +68,15 @@ ClipboardData RetrievalContextGtk::WaitForClipboardData(
 
   PRTime entryTime = PR_Now();
   while (!request.HasCompleted()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_rcgtk_wait_timed_out(
+            iteration++, kClipboardFastIterationNum,
+            static_cast<int64_t>(PR_Now() - entryTime),
+            static_cast<int64_t>(kClipboardTimeout))) {
+      MOZ_CLIPBOARD_LOG("  failed to get async clipboard data in time limit\n");
+      break;
+    }
+#else
     if (iteration++ > kClipboardFastIterationNum) {
       if (PR_Now() - entryTime > kClipboardTimeout) {
         MOZ_CLIPBOARD_LOG(
@@ -64,6 +84,7 @@ ClipboardData RetrievalContextGtk::WaitForClipboardData(
         break;
       }
     }
+#endif
     MOZ_CLIPBOARD_LOG("doing iteration %d msec %ld ...\n", (iteration - 1),
                       (long)((PR_Now() - entryTime) / 1000));
     gtk_main_iteration();
@@ -78,9 +99,19 @@ ClipboardTargets RetrievalContextGtk::GetTargets(int32_t aWhichClipboard) {
                         ? "primary"
                         : "clipboard");
   ClipboardTargets& storedTargets =
-      (aWhichClipboard == nsClipboard::kSelectionClipboard) ? sPrimaryTargets
-                                                            : sClipboardTargets;
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_widget_rcgtk_is_selection(aWhichClipboard,
+                                   nsClipboard::kSelectionClipboard)
+#else
+      (aWhichClipboard == nsClipboard::kSelectionClipboard)
+#endif
+          ? sPrimaryTargets
+          : sClipboardTargets;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_rcgtk_has_targets(storedTargets ? 1u : 0u)) {
+#else
   if (!storedTargets) {
+#endif
     MOZ_CLIPBOARD_LOG("  getting targets from system");
     storedTargets.Set(GetTargetsImpl(aWhichClipboard));
   } else {
@@ -94,7 +125,12 @@ void RetrievalContextGtk::ClearCachedTargets(int32_t aWhichClipboard) {
                     aWhichClipboard == nsClipboard::kSelectionClipboard
                         ? "primary"
                         : "clipboard");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_rcgtk_clear_primary(aWhichClipboard,
+                                    nsClipboard::kSelectionClipboard)) {
+#else
   if (aWhichClipboard == nsClipboard::kSelectionClipboard) {
+#endif
     sPrimaryTargets.Clear();
   } else {
     sClipboardTargets.Clear();

@@ -24,6 +24,10 @@
 #include "nsWaylandDisplay.h"
 #include "nsWindow.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 using namespace mozilla::gfx;
 using namespace mozilla::layers;
@@ -70,6 +74,15 @@ void nsWindowWayland::RemoveFromList() {
 // origin without any content and move it to issue synced commit to toplevel
 // window.
 void nsWindowWayland::ForceToplevelCommit() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_winwl_is_mapped(mIsMapped ? 1u : 0u)) {
+    return;
+  }
+  GdkWindow* window = GetToplevelGdkWindow();
+  if (!fb_widget_winwl_has_toplevel(window ? 1u : 0u)) {
+    return;
+  }
+#else
   if (!mIsMapped) {
     return;
   }
@@ -77,6 +90,7 @@ void nsWindowWayland::ForceToplevelCommit() {
   if (!window) {
     return;
   }
+#endif
   if (!mCommitWindow) {
     GdkWindowAttr attr = {};
     attr.window_type = GDK_WINDOW_SUBSURFACE;
@@ -93,9 +107,14 @@ void nsWindowWayland::ForceToplevelCommit() {
   }
 
   // Alternate commit position around sCommitOrigin.
+#ifdef MOZ_FIREBLOOD_GECKO
+  mCommitWindowPosition =
+      fb_widget_winwl_next_commit_pos(mCommitWindowPosition, sCommitOrigin);
+#else
   mCommitWindowPosition = mCommitWindowPosition == sCommitOrigin
                               ? sCommitOrigin + 1
                               : sCommitOrigin;
+#endif
   gdk_window_move(mCommitWindow, mCommitWindowPosition, mCommitWindowPosition);
 }
 
@@ -147,9 +166,17 @@ void nsWindowWayland::SetToplevelOpaqueRegion(cairo_region_t* aRegion) {
 void nsWindowWayland::WaylandDragWorkaround(GdkEventButton* aEvent) {
   // We track only left button state as Firefox performs D&D on left
   // button only.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_winwl_is_left_release(aEvent->button,
+                                       aEvent->type == GDK_BUTTON_RELEASE ? 1u
+                                                                          : 0u)) {
+    return;
+  }
+#else
   if (aEvent->button != 1 || aEvent->type != GDK_BUTTON_RELEASE) {
     return;
   }
+#endif
 
   nsCOMPtr<nsIDragService> dragService =
       do_GetService("@mozilla.org/widget/dragservice;1");

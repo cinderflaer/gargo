@@ -20,6 +20,10 @@
 #include "nsWindow.h"
 #include "prtime.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 using namespace mozilla::widget;
 
@@ -35,6 +39,12 @@ const char* RetrievalContextWayland::sTextMimeTypes[kTextMimeTypesNum] = {
     "text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "STRING"};
 
 static inline GdkDragAction wl_to_gdk_actions(uint32_t dnd_actions) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<GdkDragAction>(fb_widget_rcwl_actions_wl_to_gdk(
+      dnd_actions, WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY,
+      WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE, GDK_ACTION_COPY,
+      GDK_ACTION_MOVE));
+#else
   GdkDragAction actions = GdkDragAction(0);
 
   if (dnd_actions & WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY) {
@@ -45,9 +55,19 @@ static inline GdkDragAction wl_to_gdk_actions(uint32_t dnd_actions) {
   }
 
   return actions;
+#endif
 }
 
 static inline uint32_t gdk_to_wl_actions(GdkDragAction action) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_rcwl_actions_gdk_to_wl(
+      static_cast<uint32_t>(action),
+      static_cast<uint32_t>(GDK_ACTION_COPY | GDK_ACTION_LINK |
+                            GDK_ACTION_PRIVATE),
+      static_cast<uint32_t>(GDK_ACTION_MOVE),
+      WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY,
+      WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE);
+#else
   uint32_t dnd_actions = WL_DATA_DEVICE_MANAGER_DND_ACTION_NONE;
 
   if (action & (GDK_ACTION_COPY | GDK_ACTION_LINK | GDK_ACTION_PRIVATE)) {
@@ -58,6 +78,7 @@ static inline uint32_t gdk_to_wl_actions(GdkDragAction action) {
   }
 
   return dnd_actions;
+#endif
 }
 
 static GtkWidget* get_gtk_widget_for_wl_surface(struct wl_surface* surface) {
@@ -125,9 +146,15 @@ DataOffer::~DataOffer() {
 bool DataOffer::RequestDataTransfer(const char* aMimeType, int fd) {
   MOZ_CLIPBOARD_LOG("DataOffer::RequestDataTransfer MIME %s FD %d offer %p",
                     aMimeType, fd, mWaylandDataOffer);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_rcwl_has_offer(mWaylandDataOffer ? 1u : 0u)) {
+    return false;
+  }
+#else
   if (!mWaylandDataOffer) {
     return false;
   }
+#endif
 
   wl_data_offer_receive(mWaylandDataOffer, aMimeType, fd);
   wl_display_flush(WaylandDisplayGet()->GetDisplay());
@@ -160,7 +187,11 @@ bool DataOffer::HasTarget(const char* aMimeType) {
 bool DataOffer::DragOfferAccept(const char* aMimeType) {
   LOGDRAG("DataOffer::DragOfferAccept() [%p] MIME %s mTime %d offer %p", this,
           aMimeType, mTime, mWaylandDataOffer);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_rcwl_has_target(HasTarget(aMimeType) ? 1u : 0u)) {
+#else
   if (!HasTarget(aMimeType)) {
+#endif
     MOZ_CLIPBOARD_LOG("  DataOffer: DataOffer does not contain %s MIME!\n",
                       aMimeType);
     return false;
@@ -699,9 +730,21 @@ static const struct zwp_primary_selection_device_v1_listener
 };
 
 bool RetrievalContextWayland::HasSelectionSupport(void) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_rcwl_has_sel_support(
+             WaylandDisplayGet()->GetPrimarySelectionDeviceManagerZwpV1() !=
+                     nullptr
+                 ? 1u
+                 : 0u,
+             WaylandDisplayGet()->GetPrimarySelectionDeviceManagerGtk() !=
+                     nullptr
+                 ? 1u
+                 : 0u) != 0u;
+#else
   return (
       WaylandDisplayGet()->GetPrimarySelectionDeviceManagerZwpV1() != nullptr ||
       WaylandDisplayGet()->GetPrimarySelectionDeviceManagerGtk() != nullptr);
+#endif
 }
 
 void RetrievalContextWayland::ClearDragAndDropDataOffer(void) {
@@ -719,9 +762,15 @@ RetrievalContextWayland::RetrievalContextWayland(bool aIsDragContext) {
   wl_data_device_add_listener(mDataDevice.get(), &data_device_listener, this);
 
   // Don't register middle mouse clipboard for D&D context
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_rcwl_is_drag_ctx(aIsDragContext ? 1u : 0u)) {
+    return;
+  }
+#else
   if (aIsDragContext) {
     return;
   }
+#endif
 
   if (display->GetPrimarySelectionDeviceManagerZwpV1()) {
     zwp_primary_selection_device_v1* primaryDataDevice =

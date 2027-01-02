@@ -6,6 +6,10 @@
 
 #include "AsyncClipboardRequest.h"
 #include "nsDragService.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #ifdef MOZ_ENABLE_DBUS
 #  include "FileTransferPortal.h"
 #endif
@@ -44,7 +48,11 @@ NS_IMETHODIMP
 nsDragSessionWayland::UpdateDragEffect() {
   LOGDRAGSERVICE(
       "nsDragSessionWayland::UpdateDragEffect() from e10s child process");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dragwl_has_remote_offer(mDataOfferForRemote ? 1u : 0u)) {
+#else
   if (mDataOfferForRemote) {
+#endif
     ReplyToDragMotion(mDataOfferForRemote);
     mDataOfferForRemote = nullptr;
   }
@@ -53,7 +61,11 @@ nsDragSessionWayland::UpdateDragEffect() {
 
 void nsDragSessionWayland::UpdateDragAction() {
   DragTaskWayland* task = static_cast<DragTaskWayland*>(mRecentTask.get());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dragwl_has_offer(task->mDataOffer ? 1u : 0u)) {
+#else
   if (task->mDataOffer) {
+#endif
     UpdateDragAction(task->mDataOffer);
   }
 }
@@ -74,7 +86,11 @@ void nsDragSessionWayland::UpdateDragAction(RefPtr<DataOffer> aDataOffer) {
 
 void nsDragSessionWayland::ReplyToDragMotion() {
   DragTaskWayland* task = static_cast<DragTaskWayland*>(mRecentTask.get());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dragwl_has_offer(task->mDataOffer ? 1u : 0u)) {
+#else
   if (task->mDataOffer) {
+#endif
     ReplyToDragMotion(task->mDataOffer);
   }
 }
@@ -97,7 +113,11 @@ void nsDragSessionWayland::ReplyToDragMotion(RefPtr<DataOffer> aDataOffer) {
   // are released.
 
   GdkDragAction action = GetDragActionGtk();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dragwl_copy_to_move(action == GDK_ACTION_COPY ? 1u : 0u)) {
+#else
   if (action == GDK_ACTION_COPY) {
+#endif
     LOGDRAGSERVICE("  Wayland: switch copy to move");
     action = GDK_ACTION_MOVE;
   }
@@ -115,7 +135,11 @@ void nsDragSessionWayland::SetRemoteContext() {
 
 void nsDragSessionWayland::DropFinish(bool aSucceed) {
   DragTaskWayland* task = static_cast<DragTaskWayland*>(mRecentTask.get());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dragwl_has_offer(task->mDataOffer ? 1u : 0u)) {
+#else
   if (task->mDataOffer) {
+#endif
     task->mDataOffer->DropFinish(aSucceed);
   }
 }
@@ -257,13 +281,21 @@ bool nsDragSessionWayland::DragDataReceived(ClipboardData& aData,
 
 bool nsDragSessionWayland::GetDragDataImpl(GdkAtom aRequestedFlavor) {
   DragTaskWayland* task = static_cast<DragTaskWayland*>(mRecentTask.get());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_dragwl_has_window(task->mWindow ? 1u : 0u)) {
+#else
   if (!task->mWindow) {
+#endif
     LOGDRAGSERVICE(
         "DragTaskWayland::GetDragDataImpl() failed, missing Window!");
     return false;
   }
   GtkWidget* widget = task->mWindow->GetGtkWidget();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_dragwl_has_gtk_widget(widget ? 1u : 0u)) {
+#else
   if (!widget) {
+#endif
     LOGDRAGSERVICE(
         "DragTaskWayland::GetDragDataImpl() failed, missing GtkWidget!");
     return false;

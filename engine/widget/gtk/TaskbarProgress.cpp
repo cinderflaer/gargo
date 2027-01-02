@@ -9,6 +9,10 @@
 #include "nsPIDOMWindow.h"
 #include "nsWindow.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using mozilla::LogLevel;
 static mozilla::LazyLogModule gGtkTaskbarProgressLog("nsIGtkTaskbarProgress");
 
@@ -33,6 +37,34 @@ TaskbarProgress::SetProgressState(nsTaskbarProgressState aState,
                                   uint64_t aCurrentValue, uint64_t aMaxValue) {
   NS_ENSURE_ARG_RANGE(aState, 0, STATE_PAUSED);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_taskbar_is_zero_state(aState == STATE_NO_PROGRESS ? 1u : 0u,
+                                      aState == STATE_INDETERMINATE ? 1u
+                                                                    : 0u)) {
+    NS_ENSURE_TRUE(aCurrentValue == 0, NS_ERROR_INVALID_ARG);
+    NS_ENSURE_TRUE(aMaxValue == 0, NS_ERROR_INVALID_ARG);
+  }
+
+  NS_ENSURE_TRUE((aCurrentValue <= aMaxValue), NS_ERROR_ILLEGAL_VALUE);
+
+  // See TaskbarProgress::SetPrimaryWindow: if we're running in headless
+  // mode, mPrimaryWindow will be null.
+  if (!fb_widget_taskbar_has_primary(mPrimaryWindow ? 1u : 0u)) {
+    return NS_OK;
+  }
+
+  // Rounding down to ensure we don't set to 'full' until the operation
+  // is completely finished.
+  gulong progress =
+      static_cast<gulong>(fb_widget_taskbar_pct_u64(aCurrentValue, aMaxValue));
+
+  // Check if the resultant value is the same as the previous call, and
+  // ignore this update if it is.
+  if (!fb_widget_taskbar_pct_changed(static_cast<uint64_t>(progress),
+                                     static_cast<uint64_t>(mCurrentProgress))) {
+    return NS_OK;
+  }
+#else
   if (aState == STATE_NO_PROGRESS || aState == STATE_INDETERMINATE) {
     NS_ENSURE_TRUE(aCurrentValue == 0, NS_ERROR_INVALID_ARG);
     NS_ENSURE_TRUE(aMaxValue == 0, NS_ERROR_INVALID_ARG);
@@ -62,6 +94,7 @@ TaskbarProgress::SetProgressState(nsTaskbarProgressState aState,
   if (progress == mCurrentProgress) {
     return NS_OK;
   }
+#endif
 
   mCurrentProgress = progress;
 
@@ -75,7 +108,12 @@ TaskbarProgress::SetProgressState(nsTaskbarProgressState aState,
 
 NS_IMETHODIMP
 TaskbarProgress::SetPrimaryWindow(mozIDOMWindowProxy* aWindow) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ENSURE_TRUE(fb_widget_taskbar_has_window(aWindow != nullptr ? 1u : 0u),
+                 NS_ERROR_ILLEGAL_VALUE);
+#else
   NS_ENSURE_TRUE(aWindow != nullptr, NS_ERROR_ILLEGAL_VALUE);
+#endif
 
   auto* parent = nsPIDOMWindowOuter::From(aWindow);
   RefPtr<nsIWidget> widget =
