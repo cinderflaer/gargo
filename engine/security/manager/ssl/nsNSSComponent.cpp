@@ -8,6 +8,9 @@
 #include "BinaryPath.h"
 #include "CryptoTask.h"
 #include "EnterpriseRoots.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "ExtendedValidation.h"
 #include "NSSCertDBTrustDomain.h"
 #include "PKCS11ModuleDB.h"
@@ -116,6 +119,16 @@ nsresult FileToCString(const nsCOMPtr<nsIFile>& file, nsACString& result) {
 }
 
 void TruncateFromLastDirectorySeparator(nsCString& path) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int64_t index = fb_sec_path_last_sep_len(
+      reinterpret_cast<const uint8_t*>(path.BeginReading()),
+      static_cast<uint64_t>(path.Length()),
+      static_cast<uint8_t>(mozilla::FilePreferences::kPathSeparator[0]));
+  if (index < 0) {
+    return;
+  }
+  path.Truncate(static_cast<size_t>(index));
+#else
   static const nsAutoCString kSeparatorString(
       mozilla::FilePreferences::kPathSeparator);
   int32_t index = path.RFind(kSeparatorString);
@@ -123,6 +136,7 @@ void TruncateFromLastDirectorySeparator(nsCString& path) {
     return;
   }
   path.Truncate(index);
+#endif
 }
 
 // This function can be called from chrome or content processes
@@ -181,8 +195,10 @@ bool EnsureNSSInitializedChromeOrContent() {
   return true;
 }
 
+#ifndef MOZ_FIREBLOOD_GECKO
 static const uint32_t OCSP_TIMEOUT_MILLISECONDS_SOFT_MAX = 5000;
 static const uint32_t OCSP_TIMEOUT_MILLISECONDS_HARD_MAX = 20000;
+#endif
 
 void nsNSSComponent::GetRevocationBehaviorFromPrefs(
     /*out*/ CertVerifier::OcspDownloadConfig* odc,
@@ -199,6 +215,19 @@ void nsNSSComponent::GetRevocationBehaviorFromPrefs(
   // 1 = enabled for everything (default)
   // 2 = enabled for EV certificates only
   uint32_t ocspLevel = StaticPrefs::security_OCSP_enabled();
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_sec_ocsp_config_kind(ocspLevel)) {
+    case 0:
+      *odc = CertVerifier::ocspOff;
+      break;
+    case 2:
+      *odc = CertVerifier::ocspEVOnly;
+      break;
+    default:
+      *odc = CertVerifier::ocspOn;
+      break;
+  }
+#else
   switch (ocspLevel) {
     case 0:
       *odc = CertVerifier::ocspOff;
@@ -210,6 +239,7 @@ void nsNSSComponent::GetRevocationBehaviorFromPrefs(
       *odc = CertVerifier::ocspOn;
       break;
   }
+#endif
 
   *osc = StaticPrefs::security_OCSP_require() ? CertVerifier::ocspStrict
                                               : CertVerifier::ocspRelaxed;
@@ -219,14 +249,22 @@ void nsNSSComponent::GetRevocationBehaviorFromPrefs(
 
   uint32_t softTimeoutMillis =
       StaticPrefs::security_OCSP_timeoutMilliseconds_soft();
+#ifdef MOZ_FIREBLOOD_GECKO
+  softTimeoutMillis = fb_sec_ocsp_soft_timeout_ms(softTimeoutMillis);
+#else
   softTimeoutMillis =
       std::min(softTimeoutMillis, OCSP_TIMEOUT_MILLISECONDS_SOFT_MAX);
+#endif
   softTimeout = TimeDuration::FromMilliseconds(softTimeoutMillis);
 
   uint32_t hardTimeoutMillis =
       StaticPrefs::security_OCSP_timeoutMilliseconds_hard();
+#ifdef MOZ_FIREBLOOD_GECKO
+  hardTimeoutMillis = fb_sec_ocsp_hard_timeout_ms(hardTimeoutMillis);
+#else
   hardTimeoutMillis =
       std::min(hardTimeoutMillis, OCSP_TIMEOUT_MILLISECONDS_HARD_MAX);
+#endif
   hardTimeout = TimeDuration::FromMilliseconds(hardTimeoutMillis);
 }
 
@@ -798,6 +836,11 @@ void nsNSSComponent::FillTLSVersionRange(SSLVersionRange& rangeOut,
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  fb_sec_tls_fill_version_range(defaults.min, defaults.max, supported.min,
+                                supported.max, minFromPrefs, maxFromPrefs,
+                                &rangeOut.min, &rangeOut.max);
+#else
   // Clip the defaults by what NSS actually supports to enable
   // working with a system NSS with different ranges.
   rangeOut.min = std::max(rangeOut.min, supported.min);
@@ -816,6 +859,7 @@ void nsNSSComponent::FillTLSVersionRange(SSLVersionRange& rangeOut,
   // fill out rangeOut
   rangeOut.min = (uint16_t)minFromPrefs;
   rangeOut.max = (uint16_t)maxFromPrefs;
+#endif
 }
 
 static void ConfigureTLSSessionIdentifiers() {

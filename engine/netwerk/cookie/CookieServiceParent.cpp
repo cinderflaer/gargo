@@ -8,6 +8,9 @@
 #include "CookieLogging.h"
 #include "mozIThirdPartyUtil.h"
 #include "mozilla/BasePrincipal.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/StaticPrefs_network.h"
 #include "mozilla/StoragePrincipalHelper.h"
 #include "mozilla/dom/ContentParent.h"
@@ -119,17 +122,36 @@ ContentProcessCookieAccess CookieServiceParent::GetContentProcessCookieAccess(
 
   CookieKey cookieKey(baseDomain, aOriginAttributes);
   Maybe<bool> allowSecure = mCookieKeysInContent.MaybeGet(cookieKey);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t kind = fb_cookie_parent_access_kind(
+      allowSecure.isSome() ? 1u : 0u,
+      (allowSecure.isSome() && *allowSecure) ? 1u : 0u);
+  if (kind == 2) {
+    return ContentProcessCookieAccess::eAll;
+  }
+  if (kind == 1) {
+    return ContentProcessCookieAccess::eNonSecureOnly;
+  }
+  return ContentProcessCookieAccess::eNone;
+#else
   if (!allowSecure) {
     return ContentProcessCookieAccess::eNone;
   }
   return *allowSecure ? ContentProcessCookieAccess::eAll
                       : ContentProcessCookieAccess::eNonSecureOnly;
+#endif
 }
 
 bool CookieServiceParent::ContentProcessHasCookie(
     const nsACString& aBaseDomain, const OriginAttributes& aOriginAttributes) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_cookie_parent_has_cookie(static_cast<int32_t>(
+             GetContentProcessCookieAccess(aBaseDomain, aOriginAttributes))) ==
+         1;
+#else
   return GetContentProcessCookieAccess(aBaseDomain, aOriginAttributes) !=
          ContentProcessCookieAccess::eNone;
+#endif
 }
 
 bool CookieServiceParent::InsecureCookieOrSecureOrigin(const Cookie& cookie) {
@@ -144,10 +166,17 @@ bool CookieServiceParent::InsecureCookieOrSecureOrigin(const Cookie& cookie) {
 
   // cookie is insecure or cookie is associated with a secure-origin process
   CookieKey cookieKey(baseDomain, cookie.OriginAttributesRef());
-  if (Maybe<bool> allowSecure = mCookieKeysInContent.MaybeGet(cookieKey)) {
+  Maybe<bool> allowSecure = mCookieKeysInContent.MaybeGet(cookieKey);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_cookie_parent_insecure_or_secure_origin(
+             cookie.IsSecure() ? 1u : 0u, allowSecure.isSome() ? 1u : 0u,
+             (allowSecure.isSome() && *allowSecure) ? 1u : 0u) == 1;
+#else
+  if (allowSecure) {
     return (!cookie.IsSecure() || *allowSecure);
   }
   return false;
+#endif
 }
 
 void CookieServiceParent::TrackCookieLoad(nsIChannel* aChannel) {

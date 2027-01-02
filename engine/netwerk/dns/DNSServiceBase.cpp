@@ -8,6 +8,9 @@
 #include "mozilla/ClearOnShutdown.h"
 #include "mozilla/Preferences.h"
 #include "mozilla/StaticPrefs_network.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsIDNSService.h"
 #include "nsIPrefBranch.h"
 #include "nsIProtocolProxyService2.h"
@@ -50,6 +53,28 @@ void DNSServiceBase::AddPrefObserver(nsIPrefBranch* aPrefs) {
 }
 
 void DNSServiceBase::ReadPrefs(const char* aName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const size_t nameLen = aName ? strlen(aName) : 0;
+  if (!aName ||
+      fb_net_dns_is_proxy_pref_name(reinterpret_cast<const uint8_t*>(aName),
+                                    static_cast<uint64_t>(nameLen)) == 1) {
+    uint32_t socksVersion = Preferences::GetInt(kPrefNetworkProxySOCKSVersion);
+    nsAutoCString socks;
+    if (NS_SUCCEEDED(Preferences::GetCString(kPrefNetworkProxySOCKS, socks))) {
+      mSocksProxyVersion = fb_net_dns_normalize_socks_ver(
+          !socks.IsEmpty() ? 1u : 0u, socksVersion);
+    }
+  }
+  if (!aName ||
+      fb_net_dns_is_prefetch_pref_name(reinterpret_cast<const uint8_t*>(aName),
+                                       static_cast<uint64_t>(nameLen)) == 1) {
+    mDisablePrefetch =
+        fb_net_dns_disable_prefetch(
+            Preferences::GetBool(kPrefDisablePrefetch, false) ? 1u : 0u,
+            StaticPrefs::network_proxy_type(),
+            nsIProtocolProxyService::PROXYCONFIG_MANUAL) == 1;
+  }
+#else
   if (!aName || !strcmp(aName, kPrefNetworkProxySOCKS) ||
       !strcmp(aName, kPrefNetworkProxySOCKSVersion)) {
     uint32_t socksVersion = Preferences::GetInt(kPrefNetworkProxySOCKSVersion);
@@ -71,10 +96,26 @@ void DNSServiceBase::ReadPrefs(const char* aName) {
                        (StaticPrefs::network_proxy_type() ==
                         nsIProtocolProxyService::PROXYCONFIG_MANUAL);
   }
+#endif
 }
 
 bool DNSServiceBase::DNSForbiddenByActiveProxy(const nsACString& aHostname,
                                                uint32_t aFlags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool socksRemote =
+      (mSocksProxyVersion == nsIProxyInfo::SOCKS_V4 &&
+       StaticPrefs::network_proxy_socks_remote_dns()) ||
+      (mSocksProxyVersion == nsIProxyInfo::SOCKS_V5 &&
+       StaticPrefs::network_proxy_socks5_remote_dns());
+  const bool isIp = socksRemote ? HostIsIPLiteral(aHostname) : false;
+  return fb_net_dns_forbidden_by_proxy(
+             aFlags, nsIDNSService::RESOLVE_IGNORE_SOCKS_DNS,
+             StaticPrefs::network_proxy_type(),
+             nsIProtocolProxyService::PROXYCONFIG_MANUAL, mSocksProxyVersion,
+             StaticPrefs::network_proxy_socks_remote_dns() ? 1u : 0u,
+             StaticPrefs::network_proxy_socks5_remote_dns() ? 1u : 0u,
+             isIp ? 1u : 0u) == 1;
+#else
   if (aFlags & nsIDNSService::RESOLVE_IGNORE_SOCKS_DNS) {
     return false;
   }
@@ -94,6 +135,7 @@ bool DNSServiceBase::DNSForbiddenByActiveProxy(const nsACString& aHostname,
     }
   }
   return false;
+#endif
 }
 
 void DNSServiceBase::DoReadEtcHostsFile(ParsingCallback aCallback) {

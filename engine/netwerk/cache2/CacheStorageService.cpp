@@ -5,6 +5,9 @@
 #include "CacheStorageService.h"
 
 #include "CacheEntry.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "CacheFileIOManager.h"
 #include "CacheFileUtils.h"
 #include "CacheIndex.h"
@@ -1082,6 +1085,18 @@ bool CacheStorageService::RemoveEntry(CacheEntry* aEntry,
 
   StaticMutexAutoLock lock(sLock);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_cache_storage_can_remove(
+          mShutdown ? 1u : 0u, aOnlyUnreferenced ? 1u : 0u,
+          (aOnlyUnreferenced && aEntry->IsReferenced()) ? 1u : 0u) == 0) {
+    return false;
+  }
+  if (aOnlyUnreferenced && !aEntry->IsUsingDisk() &&
+      IsForcedValidEntry(aEntry->GetStorageID(), entryKey)) {
+    LOG(("  forced valid, not removing"));
+    return false;
+  }
+#else
   if (mShutdown) {
     LOG(("  after shutdown"));
     return false;
@@ -1099,6 +1114,7 @@ bool CacheStorageService::RemoveEntry(CacheEntry* aEntry,
       return false;
     }
   }
+#endif
 
   CacheEntryTable* entries;
   if (sGlobalEntryTables->Get(aEntry->GetStorageID(), &entries)) {

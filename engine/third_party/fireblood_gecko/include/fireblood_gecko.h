@@ -16505,6 +16505,75 @@ uint32_t fb_cache_ostream_hole_len(
     uint32_t data_size,
     uint32_t pos);
 
+/* Wave 64: nsNSSComponent, DNSServiceBase, CookieServiceParent & CacheStorageService (Pure Blood) */
+uint32_t fb_sec_ocsp_config_kind(
+    uint32_t ocsp_level);
+
+uint32_t fb_sec_ocsp_soft_timeout_ms(
+    uint32_t raw_ms);
+
+uint32_t fb_sec_ocsp_hard_timeout_ms(
+    uint32_t raw_ms);
+
+int32_t fb_sec_tls_fill_version_range(
+    uint16_t def_min,
+    uint16_t def_max,
+    uint16_t sup_min,
+    uint16_t sup_max,
+    uint32_t pref_min,
+    uint32_t pref_max,
+    uint16_t *out_min,
+    uint16_t *out_max);
+
+int64_t fb_sec_path_last_sep_len(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t sep);
+
+uint32_t fb_net_dns_normalize_socks_ver(
+    uint8_t socks_nonempty,
+    uint32_t ver);
+
+int32_t fb_net_dns_disable_prefetch(
+    uint8_t pref_disabled,
+    uint32_t proxy_type,
+    uint32_t manual_type);
+
+int32_t fb_net_dns_forbidden_by_proxy(
+    uint32_t flags,
+    uint32_t ignore_bit,
+    uint32_t proxy_type,
+    uint32_t manual_type,
+    uint32_t socks_ver,
+    uint8_t socks4_remote,
+    uint8_t socks5_remote,
+    uint8_t is_ip_literal);
+
+int32_t fb_net_dns_is_proxy_pref_name(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_net_dns_is_prefetch_pref_name(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_cookie_parent_access_kind(
+    uint8_t has_entry,
+    uint8_t allow_secure);
+
+int32_t fb_cookie_parent_insecure_or_secure_origin(
+    uint8_t is_secure,
+    uint8_t has_entry,
+    uint8_t allow_secure);
+
+int32_t fb_cookie_parent_has_cookie(
+    int32_t access_kind);
+
+int32_t fb_cache_storage_can_remove(
+    uint8_t is_shutdown,
+    uint8_t only_unreferenced,
+    uint8_t is_referenced);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 
