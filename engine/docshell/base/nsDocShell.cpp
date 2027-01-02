@@ -12457,8 +12457,15 @@ nsresult nsDocShell::InternalLoad(nsDocShellLoadState* aLoadState,
   // NOTE(emilio): As of this writing, other browsers fire beforeunload for
   // external protocols, so keep doing that even though they don't return data
   // and thus we won't really unload this...
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh13_should_check_beforeunload(
+          isJavaScript ? 1 : 0, isDownload ? 1 : 0,
+          aLoadState->NotifiedBeforeUnloadListeners() ? 1 : 0,
+          mDocumentViewer ? 1 : 0)) {
+#else
   if (!isJavaScript && !isDownload &&
       !aLoadState->NotifiedBeforeUnloadListeners() && mDocumentViewer) {
+#endif
     // Check if request is exempted from HTTPSOnlyMode and if https-first is
     // enabled, if so it means:
     //    * https-first failed to upgrade request to https
@@ -12468,32 +12475,59 @@ nsresult nsDocShell::InternalLoad(nsDocShellLoadState* aLoadState,
     const uint32_t loadType = aLoadState->LoadType();
 
     // Check if request is a reload.
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool isHistoryOrReload =
+        fb_media_dsh13_is_hist_or_reload_type(
+            loadType, LOAD_RELOAD_NORMAL, LOAD_RELOAD_BYPASS_CACHE,
+            LOAD_RELOAD_BYPASS_PROXY, LOAD_RELOAD_BYPASS_PROXY_AND_CACHE,
+            LOAD_HISTORY) != 0;
+#else
     const bool isHistoryOrReload =
         loadType == LOAD_RELOAD_NORMAL ||
         loadType == LOAD_RELOAD_BYPASS_CACHE ||
         loadType == LOAD_RELOAD_BYPASS_PROXY ||
         loadType == LOAD_RELOAD_BYPASS_PROXY_AND_CACHE ||
         loadType == LOAD_HISTORY;
+#endif
 
     // If it isn't a reload, the request already failed to be upgraded and
     // https-first is enabled then don't ask the user again for permission to
     // unload and just unload.
     bool okToUnload;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh13_should_dont_prompt_unload(
+            isHistoryOrReload ? 1 : 0,
+            aLoadState->IsExemptFromHTTPSFirstMode() ? 1 : 0,
+            nsHTTPSOnlyUtils::GetUpgradeMode(isPrivateWin) ==
+                    nsHTTPSOnlyUtils::HTTPS_FIRST_MODE
+                ? 1
+                : 0)) {
+#else
     if (!isHistoryOrReload && aLoadState->IsExemptFromHTTPSFirstMode() &&
         nsHTTPSOnlyUtils::GetUpgradeMode(isPrivateWin) ==
             nsHTTPSOnlyUtils::HTTPS_FIRST_MODE) {
+#endif
       rv = mDocumentViewer->PermitUnload(
           nsIDocumentViewer::PermitUnloadAction::eDontPromptAndUnload,
           &okToUnload);
     } else {
       rv = mDocumentViewer->PermitUnload(&okToUnload);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_dsh13_is_il_dying_after_unload(mIsBeingDestroyed ? 1 : 0)) {
+#else
       if (mIsBeingDestroyed) {
+#endif
         // unload handler destroyed this docshell.
         return NS_ERROR_NOT_AVAILABLE;
       }
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh13_is_unload_declined(NS_SUCCEEDED(rv) ? 1 : 0,
+                                          okToUnload ? 1 : 0)) {
+#else
     if (NS_SUCCEEDED(rv) && !okToUnload) {
+#endif
       // The user chose not to unload the page, interrupt the
       // load.
       MaybeResetInitTiming(toBeReset);
@@ -12501,14 +12535,27 @@ nsresult nsDocShell::InternalLoad(nsDocShellLoadState* aLoadState,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh13_should_notify_unload_acc(mTiming ? 1 : 0,
+                                              isDownload ? 1 : 0)) {
+#else
   if (mTiming && !isDownload) {
+#endif
     mTiming->NotifyUnloadAccepted(mCurrentURI);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh13_is_il_history_load(aLoadState->LoadType(), LOAD_HISTORY)) {
+#else
   if (aLoadState->LoadType() == LOAD_HISTORY) {
+#endif
     MaybeFireTraverseHistory(aLoadState);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh13_is_il_dying_after_trav(mIsBeingDestroyed ? 1 : 0)) {
+#else
     if (mIsBeingDestroyed) {
+#endif
       // navigate handler destroyed this docshell.
       return NS_ERROR_NOT_AVAILABLE;
     }
@@ -12518,9 +12565,16 @@ nsresult nsDocShell::InternalLoad(nsDocShellLoadState* aLoadState,
   // "safe" resources that we ship or trust enough to give "special" URLs.
   // Similar check will be performed by the ParentProcessDocumentChannel if in
   // use.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh13_is_parent_unsafe_load(
+          XRE_IsE10sParentProcess() ? 1 : 0,
+          DocumentChannel::CanUseDocumentChannel(aLoadState->URI()) ? 1 : 0,
+          CanLoadInParentProcess(aLoadState->URI()) ? 1 : 0)) {
+#else
   if (XRE_IsE10sParentProcess() &&
       !DocumentChannel::CanUseDocumentChannel(aLoadState->URI()) &&
       !CanLoadInParentProcess(aLoadState->URI())) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -12528,11 +12582,22 @@ nsresult nsDocShell::InternalLoad(nsDocShellLoadState* aLoadState,
   // lock the orientation of the document to the document's default
   // orientation. We don't explicitly check for a top-level browsing context
   // here because orientation is only set on top-level browsing contexts.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh13_is_orient_not_none(
+          static_cast<uint32_t>(mBrowsingContext->GetOrientationLock()),
+          static_cast<uint32_t>(hal::ScreenOrientation::None))) {
+    MOZ_ASSERT(mBrowsingContext->IsTop());
+    MOZ_ALWAYS_SUCCEEDS(
+        mBrowsingContext->SetOrientationLock(hal::ScreenOrientation::None));
+    if (fb_media_dsh13_is_il_orient_active(mBrowsingContext->IsActive() ? 1
+                                                                        : 0)) {
+#else
   if (mBrowsingContext->GetOrientationLock() != hal::ScreenOrientation::None) {
     MOZ_ASSERT(mBrowsingContext->IsTop());
     MOZ_ALWAYS_SUCCEEDS(
         mBrowsingContext->SetOrientationLock(hal::ScreenOrientation::None));
     if (mBrowsingContext->IsActive()) {
+#endif
       ScreenOrientation::UpdateActiveOrientationLock(
           hal::ScreenOrientation::None);
     }
@@ -12542,7 +12607,15 @@ nsresult nsDocShell::InternalLoad(nsDocShellLoadState* aLoadState,
   // before calling Stop() below.
   Document* document = GetDocument();
   uint32_t flags = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh13_should_disallow_bfcache(
+          document ? 1 : 0,
+          (document && document->CanSavePresentation(nullptr, flags, true))
+              ? 1
+              : 0)) {
+#else
   if (document && !document->CanSavePresentation(nullptr, flags, true)) {
+#endif
     // This forces some flags into the WindowGlobalParent's mBFCacheStatus,
     // which we'll then use in CanonicalBrowsingContext::AllowedInBFCache,
     // and in particular we'll store BFCacheStatus::REQUEST if needed.
@@ -12552,6 +12625,48 @@ nsresult nsDocShell::InternalLoad(nsDocShellLoadState* aLoadState,
     document->DisallowBFCaching(flags);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh13_should_set_ongoing_hist(
+          aLoadState->LoadIsFromSessionHistory() ? 1 : 0, mLoadType,
+          LOAD_CMD_HISTORY)) {
+    SetOngoingNavigation(Nothing());
+  }
+
+  if (fb_media_dsh13_should_set_ongoing_hist(
+          aLoadState->LoadIsFromSessionHistory() ? 1 : 0,
+          aLoadState->LoadType(), LOAD_CMD_HISTORY)) {
+    ClearNavigationAPIOngoingNavigationForHistoryStep();
+  }
+
+  if (fb_media_dsh13_should_stop_active_load(isJavaScript ? 1 : 0,
+                                             isDownload ? 1 : 0,
+                                             isExternalProtocol ? 1 : 0)) {
+    if (fb_media_dsh13_should_stop_all_vs_net(
+            mDocumentViewer ? 1 : 0,
+            (mDocumentViewer && mDocumentViewer->GetPreviousViewer()) ? 1 : 0,
+            LOAD_TYPE_HAS_FLAGS(aLoadState->LoadType(), LOAD_FLAGS_STOP_CONTENT)
+                ? 1
+                : 0)) {
+      rv = StopInternal(nsIWebNavigation::STOP_ALL, UnsetOngoingNavigation::No);
+    } else {
+      rv = StopInternal(nsIWebNavigation::STOP_NETWORK,
+                        UnsetOngoingNavigation::No);
+    }
+
+    if (fb_media_dsh13_should_cancel_form_nav(aLoadState->LoadType(),
+                                              LOAD_CMD_RELOAD)) {
+      CancelPlannedFormNavigation();
+    }
+    if (NS_FAILED(rv)) {
+      return rv;
+    }
+  }
+
+  if (fb_media_dsh13_is_pageswap_fired_il(aLoadState->PageSwapFired() ? 1
+                                                                      : 0)) {
+    mFiredCrossDocPageSwap = true;
+  }
+#else
   if (aLoadState->LoadIsFromSessionHistory() &&
       (mLoadType & LOAD_CMD_HISTORY)) {
     SetOngoingNavigation(Nothing());
@@ -12600,6 +12715,7 @@ nsresult nsDocShell::InternalLoad(nsDocShellLoadState* aLoadState,
   if (aLoadState->PageSwapFired()) {
     mFiredCrossDocPageSwap = true;
   }
+#endif
 
   mLoadType = aLoadState->LoadType();
 
@@ -12638,7 +12754,11 @@ nsresult nsDocShell::InternalLoad(nsDocShellLoadState* aLoadState,
   rv = DoURILoad(aLoadState, aCacheKey, getter_AddRefs(req));
 
   if (NS_SUCCEEDED(rv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh13_is_il_take_focus_ok(shouldTakeFocus ? 1 : 0)) {
+#else
     if (shouldTakeFocus) {
+#endif
       mBrowsingContext->Focus(CallerType::System, IgnoreErrors());
     }
   }
@@ -12649,22 +12769,40 @@ nsresult nsDocShell::InternalLoad(nsDocShellLoadState* aLoadState,
 
     // The spec says no exception should be raised for pre-navigation check
     // failures.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh13_is_il_sec_err(static_cast<uint32_t>(rv),
+                                     static_cast<uint32_t>(NS_ERROR_DOM_SECURITY_ERR))) {
+#else
     if (NS_ERROR_DOM_SECURITY_ERR == rv) {
+#endif
       return NS_OK;
     }
 
     nsCOMPtr<nsIURI> uri = aLoadState->URI();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh13_is_il_err_changes_rv(
+            DisplayLoadError(rv, uri, nullptr, chan) ? 1 : 0,
+            aLoadState->HasLoadFlags(LOAD_FLAGS_ERROR_LOAD_CHANGES_RV) ? 1
+                                                                       : 0)) {
+#else
     if (DisplayLoadError(rv, uri, nullptr, chan) &&
         // FIXME: At this point code was using internal load flags, but checking
         // non-internal load flags?
         aLoadState->HasLoadFlags(LOAD_FLAGS_ERROR_LOAD_CHANGES_RV)) {
+#endif
       return NS_ERROR_LOAD_SHOWED_ERRORPAGE;
     }
 
     // We won't report any error if this is an unknown protocol error. The
     // reason behind this is that it will allow enumeration of external
     // protocols if we report an error for each unknown protocol.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh13_is_il_unknown_proto(
+            static_cast<uint32_t>(rv),
+            static_cast<uint32_t>(NS_ERROR_UNKNOWN_PROTOCOL))) {
+#else
     if (NS_ERROR_UNKNOWN_PROTOCOL == rv) {
+#endif
       return NS_OK;
     }
   }
@@ -12678,9 +12816,18 @@ bool nsDocShell::CanLoadInParentProcess(nsIURI* aURI) {
   // In e10s, in the parent process, we refuse to load anything other than
   // "safe" resources that we ship or trust enough to give "special" URLs.
   bool canLoadInParent = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh13_is_ui_res_in_parent(
+          NS_SUCCEEDED(NS_URIChainHasFlags(
+              uri, nsIProtocolHandler::URI_IS_UI_RESOURCE, &canLoadInParent))
+              ? 1
+              : 0,
+          canLoadInParent ? 1 : 0)) {
+#else
   if (NS_SUCCEEDED(NS_URIChainHasFlags(
           uri, nsIProtocolHandler::URI_IS_UI_RESOURCE, &canLoadInParent)) &&
       canLoadInParent) {
+#endif
     // We allow UI resources.
     return true;
   }
@@ -12697,9 +12844,17 @@ bool nsDocShell::CanLoadInParentProcess(nsIURI* aURI) {
   // Allow about: URIs, execept about:srcdoc, which can include arbitrary code.
   // And allow moz-extension ones if we're running extension content in the
   // parent process.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh13_is_allowed_parent_uri(
+          uri ? 0 : 1, (uri && uri->SchemeIs("about")) ? 1 : 0,
+          (uri && NS_IsAboutSrcdoc(uri)) ? 1 : 0,
+          StaticPrefs::extensions_webextensions_remote() ? 0 : 1,
+          (uri && uri->SchemeIs("moz-extension")) ? 1 : 0)) {
+#else
   if (!uri || (uri->SchemeIs("about") && !NS_IsAboutSrcdoc(uri)) ||
       (!StaticPrefs::extensions_webextensions_remote() &&
        uri->SchemeIs("moz-extension"))) {
+#endif
     return true;
   }
 #ifdef MOZ_THUNDERBIRD
@@ -12726,8 +12881,14 @@ bool nsDocShell::CanLoadInParentProcess(nsIURI* aURI) {
     return true;
   }
   // Final exception for some legacy automated tests:
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh13_is_automation_unsafe_ok(
+          xpc::IsInAutomation() ? 1 : 0,
+          StaticPrefs::security_allow_unsafe_parent_loads() ? 1 : 0)) {
+#else
   if (xpc::IsInAutomation() &&
       StaticPrefs::security_allow_unsafe_parent_loads()) {
+#endif
     return true;
   }
   return false;
@@ -12738,7 +12899,12 @@ nsIPrincipal* nsDocShell::GetInheritedPrincipal(
   RefPtr<Document> document;
   bool inheritedFromCurrent = false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh13_should_get_inh_cur_doc(aConsiderCurrentDocument ? 1 : 0,
+                                            mDocumentViewer ? 1 : 0)) {
+#else
   if (aConsiderCurrentDocument && mDocumentViewer) {
+#endif
     document = mDocumentViewer->GetDocument();
     inheritedFromCurrent = true;
   }
@@ -12772,8 +12938,15 @@ nsIPrincipal* nsDocShell::GetInheritedPrincipal(
 
     // Don't allow loads in typeContent docShells to inherit the system
     // principal from existing documents.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh13_is_content_inh_sys_prin(
+            inheritedFromCurrent ? 1 : 0, static_cast<uint32_t>(mItemType),
+            static_cast<uint32_t>(typeContent),
+            docPrincipal->IsSystemPrincipal() ? 1 : 0)) {
+#else
     if (inheritedFromCurrent && mItemType == typeContent &&
         docPrincipal->IsSystemPrincipal()) {
+#endif
       return nullptr;
     }
 
@@ -12788,6 +12961,22 @@ nsIPrincipal* nsDocShell::GetInheritedPrincipal(
     nsIInterfaceRequestor* aCallbacks, nsLoadFlags aLoadFlags,
     const nsAString& aSrcdoc, nsIURI* aBaseURI) {
   nsCOMPtr<nsIChannel> channel;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh13_is_real_chan_void_srcdoc(aSrcdoc.IsVoid() ? 1 : 0)) {
+    MOZ_TRY(NS_NewChannelInternal(getter_AddRefs(channel), aURI, aLoadInfo,
+                                  nullptr,  // PerformanceStorage
+                                  nullptr,  // loadGroup
+                                  aCallbacks, aLoadFlags));
+
+    if (aBaseURI) {
+      nsCOMPtr<nsIViewSourceChannel> vsc = do_QueryInterface(channel);
+      if (vsc) {
+        MOZ_ALWAYS_SUCCEEDS(vsc->SetBaseURI(aBaseURI));
+      }
+    }
+  } else if (fb_media_dsh13_is_real_chan_view_src(
+                 aURI->SchemeIs("view-source") ? 1 : 0)) {
+#else
   if (aSrcdoc.IsVoid()) {
     MOZ_TRY(NS_NewChannelInternal(getter_AddRefs(channel), aURI, aLoadInfo,
                                   nullptr,  // PerformanceStorage
@@ -12801,6 +12990,7 @@ nsIPrincipal* nsDocShell::GetInheritedPrincipal(
       }
     }
   } else if (aURI->SchemeIs("view-source")) {
+#endif
     // Instantiate view source handler protocol, if it doesn't exist already.
     nsCOMPtr<nsIIOService> io(do_GetIOService());
     MOZ_ASSERT(io);
@@ -12829,7 +13019,12 @@ nsIPrincipal* nsDocShell::GetInheritedPrincipal(
     isc->SetBaseURI(aBaseURI);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh13_is_non_normal_load_flags(aLoadFlags,
+                                              nsIRequest::LOAD_NORMAL)) {
+#else
   if (aLoadFlags != nsIRequest::LOAD_NORMAL) {
+#endif
     nsresult rv = channel->SetLoadFlags(aLoadFlags);
     NS_ENSURE_SUCCESS(rv, rv);
   }
@@ -12848,7 +13043,11 @@ nsIPrincipal* nsDocShell::GetInheritedPrincipal(
   nsString srcdoc = VoidString();
   bool isSrcdoc =
       aLoadState->HasInternalLoadFlags(INTERNAL_LOAD_FLAGS_IS_SRCDOC);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh13_is_cfg_is_srcdoc(isSrcdoc ? 1 : 0)) {
+#else
   if (isSrcdoc) {
+#endif
     srcdoc = aLoadState->SrcdocData();
   }
 
@@ -12938,7 +13137,11 @@ nsIPrincipal* nsDocShell::GetInheritedPrincipal(
     referrerInfo->GetOriginalReferrer(getter_AddRefs(referrer));
   }
   if (httpChannelInternal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh13_is_cfg_first_party(aLoadState->FirstParty() ? 1 : 0)) {
+#else
     if (aLoadState->FirstParty()) {
+#endif
       aRv = httpChannelInternal->SetDocumentURI(aLoadState->URI());
       MOZ_ASSERT(NS_SUCCEEDED(aRv));
     } else {
@@ -12976,6 +13179,17 @@ nsIPrincipal* nsDocShell::GetInheritedPrincipal(
                                                     : aLoadState->URI());
 
   const nsACString& typeHint = aLoadState->TypeHint();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh13_is_cfg_has_type_hint(typeHint.IsVoid() ? 1 : 0)) {
+    channel->SetContentType(typeHint);
+  }
+
+  const nsAString& fileName = aLoadState->FileName();
+  if (fb_media_dsh13_is_cfg_has_filename(fileName.IsVoid() ? 1 : 0)) {
+    aRv = channel->SetContentDisposition(nsIChannel::DISPOSITION_ATTACHMENT);
+    NS_ENSURE_SUCCESS(aRv, false);
+    if (fb_media_dsh13_is_cfg_filename_non_empty(fileName.IsEmpty() ? 1 : 0)) {
+#else
   if (!typeHint.IsVoid()) {
     channel->SetContentType(typeHint);
   }
@@ -12985,6 +13199,7 @@ nsIPrincipal* nsDocShell::GetInheritedPrincipal(
     aRv = channel->SetContentDisposition(nsIChannel::DISPOSITION_ATTACHMENT);
     NS_ENSURE_SUCCESS(aRv, false);
     if (!fileName.IsEmpty()) {
+#endif
       aRv = channel->SetContentDispositionFilename(fileName);
       NS_ENSURE_SUCCESS(aRv, false);
     }
@@ -13004,9 +13219,18 @@ nsIPrincipal* nsDocShell::GetInheritedPrincipal(
   nsCOMPtr<nsICacheInfoChannel> cacheChannel(do_QueryInterface(channel));
   auto loadType = aLoadState->LoadType();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh13_is_soft_reload_force_val(
+          loadType, LOAD_RELOAD_NORMAL,
+          StaticPrefs::
+                  browser_soft_reload_only_force_validate_top_level_document()
+              ? 1
+              : 0)) {
+#else
   if (loadType == LOAD_RELOAD_NORMAL &&
       StaticPrefs::
           browser_soft_reload_only_force_validate_top_level_document()) {
+#endif
     nsCOMPtr<nsICacheInfoChannel> cachingChannel = do_QueryInterface(channel);
     if (cachingChannel) {
       cachingChannel->SetForceValidateCacheContent(true);
@@ -13014,7 +13238,12 @@ nsIPrincipal* nsDocShell::GetInheritedPrincipal(
   }
 
   // figure out if we need to set the post data stream on the channel...
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh13_is_cfg_has_post_data(aLoadState->PostDataStream() ? 1
+                                                                       : 0)) {
+#else
   if (aLoadState->PostDataStream()) {
+#endif
     if (nsCOMPtr<nsIFormPOSTActionChannel> postChannel =
             do_QueryInterface(channel)) {
       // XXX it's a bit of a hack to rewind the postdata stream here but
@@ -13040,6 +13269,32 @@ nsIPrincipal* nsDocShell::GetInheritedPrincipal(
      * data *only* from the cache. If it is a normal reload, the
      * cache is free to go to the server for updated postdata.
      */
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh13_has_cache_and_key(cacheChannel ? 1 : 0, aCacheKey)) {
+      if (fb_media_dsh13_is_post_cache_only_type(loadType, LOAD_HISTORY,
+                                                 LOAD_RELOAD_CHARSET_CHANGE)) {
+        cacheChannel->SetCacheKey(aCacheKey);
+        uint32_t loadFlags;
+        if (NS_SUCCEEDED(channel->GetLoadFlags(&loadFlags))) {
+          channel->SetLoadFlags(fb_media_dsh13_or_only_from_cache_flag(
+              loadFlags, nsICachingChannel::LOAD_ONLY_FROM_CACHE));
+        }
+      } else if (loadType == LOAD_RELOAD_NORMAL) {
+        cacheChannel->SetCacheKey(aCacheKey);
+      }
+    }
+  } else {
+    if (fb_media_dsh13_is_get_cache_key_type(
+            loadType, LOAD_HISTORY, LOAD_RELOAD_NORMAL,
+            LOAD_RELOAD_CHARSET_CHANGE,
+            LOAD_RELOAD_CHARSET_CHANGE_BYPASS_CACHE,
+            LOAD_RELOAD_CHARSET_CHANGE_BYPASS_PROXY_AND_CACHE)) {
+      if (fb_media_dsh13_has_cache_and_key(cacheChannel ? 1 : 0, aCacheKey)) {
+        cacheChannel->SetCacheKey(aCacheKey);
+      }
+    }
+  }
+#else
     if (cacheChannel && aCacheKey != 0) {
       if (loadType == LOAD_HISTORY || loadType == LOAD_RELOAD_CHARSET_CHANGE) {
         cacheChannel->SetCacheKey(aCacheKey);
@@ -13068,6 +13323,7 @@ nsIPrincipal* nsDocShell::GetInheritedPrincipal(
       }
     }
   }
+#endif
 
   if (nsCOMPtr<nsIScriptChannel> scriptChannel = do_QueryInterface(channel)) {
     // Allow execution against our context if the principals match
@@ -13093,7 +13349,11 @@ nsIPrincipal* nsDocShell::GetInheritedPrincipal(
       }
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh13_is_cfg_has_initiator(initiatorType.IsEmpty() ? 1 : 0)) {
+#else
     if (!initiatorType.IsEmpty()) {
+#endif
       timedChannel->SetInitiatorType(initiatorType);
     }
   }
@@ -13102,14 +13362,26 @@ nsIPrincipal* nsDocShell::GetInheritedPrincipal(
   aLoadInfo->GetResultPrincipalURI(getter_AddRefs(rpURI));
   Maybe<nsCOMPtr<nsIURI>> originalResultPrincipalURI;
   aLoadState->GetMaybeResultPrincipalURI(originalResultPrincipalURI);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh13_should_override_rp_uri(
+          originalResultPrincipalURI ? 1 : 0,
+          aLoadState->KeepResultPrincipalURIIfSet() ? 1 : 0, rpURI ? 1 : 0)) {
+#else
   if (originalResultPrincipalURI &&
       (!aLoadState->KeepResultPrincipalURIIfSet() || !rpURI)) {
+#endif
     // Unconditionally override, we want the replay to be equal to what has
     // been captured.
     aLoadInfo->SetResultPrincipalURI(originalResultPrincipalURI.ref());
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh13_should_restore_load_replace(
+          aLoadState->OriginalURI() ? 1 : 0,
+          aLoadState->LoadReplace() ? 1 : 0)) {
+#else
   if (aLoadState->OriginalURI() && aLoadState->LoadReplace()) {
+#endif
     // The LOAD_REPLACE flag and its handling here will be removed as part
     // of bug 1319110.  For now preserve its restoration here to not break
     // any code expecting it being set specially on redirected channels.
@@ -13119,7 +13391,13 @@ nsIPrincipal* nsDocShell::GetInheritedPrincipal(
     uint32_t loadFlags;
     aRv = channel->GetLoadFlags(&loadFlags);
     NS_ENSURE_SUCCESS(aRv, false);
+#ifdef MOZ_FIREBLOOD_GECKO
+    channel->SetLoadFlags(
+        fb_media_dsh13_or_load_replace_flag(loadFlags,
+                                            nsIChannel::LOAD_REPLACE));
+#else
     channel->SetLoadFlags(loadFlags | nsIChannel::LOAD_REPLACE);
+#endif
   }
 
   nsCOMPtr<nsIPolicyContainer> policyContainer = aLoadState->PolicyContainer();
@@ -13144,7 +13422,11 @@ nsIPrincipal* nsDocShell::GetInheritedPrincipal(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh13_is_cfg_has_policy_cont(policyContainer ? 1 : 0)) {
+#else
   if (policyContainer) {
+#endif
     // For document loads we store the policyContainer that potentially needs to
     // be inherited by the new document, e.g. in case we are loading
     // an opaque origin like a data: URI. The actual inheritance
@@ -13168,6 +13450,13 @@ bool nsDocShell::ShouldDoInitialAboutBlankSyncLoad(
     nsIPrincipal* aPrincipalToInherit) {
   MOZ_ASSERT(mDocumentViewer);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh13_is_sync_blank_blocked_a(
+          NS_IsAboutBlankAllowQueryAndFragment(aURI) ? 1 : 0,
+          aLoadState->IsInitialAboutBlankHandlingProhibited() ? 1 : 0)) {
+    return false;
+  }
+#else
   if (!NS_IsAboutBlankAllowQueryAndFragment(aURI)) {
     return false;
   }
@@ -13175,11 +13464,19 @@ bool nsDocShell::ShouldDoInitialAboutBlankSyncLoad(
   if (aLoadState->IsInitialAboutBlankHandlingProhibited()) {
     return false;
   }
+#endif
 
   Document* doc = mDocumentViewer->GetDocument();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh13_is_sync_blank_blocked_b(
+          mHasStartedLoadingOtherThanInitialBlankURI ? 1 : 0,
+          mDocumentViewer ? 1 : 0, doc ? 1 : 0,
+          (doc && doc->IsUncommittedInitialDocument()) ? 1 : 0)) {
+#else
   if (mHasStartedLoadingOtherThanInitialBlankURI || !mDocumentViewer || !doc ||
       !doc->IsUncommittedInitialDocument()) {
+#endif
     return false;
   }
 
@@ -13201,6 +13498,23 @@ bool nsDocShell::ShouldDoInitialAboutBlankSyncLoad(
     // If it is then restored after a restart, we might not have initialized
     // UsesOAC for it. If this is the case, do a normal load (bug 2004165).
     // XXX bug 2005205 tracks removing this workaround.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh13_is_sync_blank_sh_no_oac(
+            aLoadState->LoadIsFromSessionHistory() ? 1 : 0,
+            mBrowsingContext->Group()
+                    ->UsesOriginAgentCluster(aPrincipalToInherit)
+                    .isSome()
+                ? 1
+                : 0)) {
+      return false;
+    }
+
+    if (fb_media_dsh13_is_sync_blank_sh_xorig(
+            aLoadState->LoadIsFromSessionHistory() ? 1 : 0,
+            aPrincipalToInherit->Equals(doc->GetPrincipal()) ? 1 : 0)) {
+      return false;
+    }
+#else
     if (aLoadState->LoadIsFromSessionHistory() &&
         !mBrowsingContext->Group()
              ->UsesOriginAgentCluster(aPrincipalToInherit)
@@ -13220,6 +13534,7 @@ bool nsDocShell::ShouldDoInitialAboutBlankSyncLoad(
         !aPrincipalToInherit->Equals(doc->GetPrincipal())) {
       return false;
     }
+#endif
   }
 
   return true;
@@ -13227,6 +13542,18 @@ bool nsDocShell::ShouldDoInitialAboutBlankSyncLoad(
 
 void nsDocShell::UnsuppressPaintingIfNoNavigationAwayFromAboutBlank(
     mozilla::PresShell* aPresShell) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh13_is_unsuppress_blocked(
+          mHasStartedLoadingOtherThanInitialBlankURI ? 1 : 0,
+          mDocumentViewer ? 1 : 0)) {
+    return;
+  }
+  Document* doc = mDocumentViewer->GetDocument();
+  if (fb_media_dsh13_is_unsuppress_not_init_doc(
+          doc ? 1 : 0, (doc && doc->IsInitialDocument()) ? 1 : 0)) {
+    return;
+  }
+#else
   if (mHasStartedLoadingOtherThanInitialBlankURI || !mDocumentViewer) {
     return;
   }
@@ -13234,6 +13561,7 @@ void nsDocShell::UnsuppressPaintingIfNoNavigationAwayFromAboutBlank(
   if (!doc || !doc->IsInitialDocument()) {
     return;
   }
+#endif
   if (mDocumentViewer->GetPresShell() != aPresShell) {
     return;
   }
