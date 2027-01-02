@@ -21,6 +21,9 @@
 #include "TRR.h"
 #include "TRRQuery.h"
 #include "TRRService.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/Atomics.h"
 #include "mozilla/DebugOnly.h"
 #include "mozilla/Logging.h"
@@ -1294,6 +1297,35 @@ void nsHostResolver::ComputeEffectiveTRRMode(nsHostRecord* aRec) {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_dns_resolver_default_disabled(
+          static_cast<uint32_t>(requestMode),
+          static_cast<uint32_t>(resolverMode)) == 1) {
+    aRec->RecordReason(TRRSkippedReason::TRR_MODE_NOT_ENABLED);
+    aRec->mEffectiveTRRMode = static_cast<nsIRequest::TRRMode>(
+        fb_net_dns_effective_trr_mode(static_cast<uint32_t>(resolverMode),
+                                      static_cast<uint32_t>(requestMode)));
+    return;
+  }
+
+  if (fb_net_dns_resolver_default_first(
+          static_cast<uint32_t>(requestMode),
+          static_cast<uint32_t>(resolverMode)) == 1) {
+    aRec->mEffectiveTRRMode = static_cast<nsIRequest::TRRMode>(
+        fb_net_dns_effective_trr_mode(static_cast<uint32_t>(resolverMode),
+                                      static_cast<uint32_t>(requestMode)));
+    return;
+  }
+
+  if (fb_net_dns_resolver_default_only(
+          static_cast<uint32_t>(requestMode),
+          static_cast<uint32_t>(resolverMode)) == 1) {
+    aRec->mEffectiveTRRMode = static_cast<nsIRequest::TRRMode>(
+        fb_net_dns_effective_trr_mode(static_cast<uint32_t>(resolverMode),
+                                      static_cast<uint32_t>(requestMode)));
+    return;
+  }
+#else
   if ((requestMode == nsIRequest::TRR_DEFAULT_MODE &&
        resolverMode == nsIDNSService::MODE_NATIVEONLY)) {
     aRec->RecordReason(TRRSkippedReason::TRR_MODE_NOT_ENABLED);
@@ -1312,6 +1344,7 @@ void nsHostResolver::ComputeEffectiveTRRMode(nsHostRecord* aRec) {
     aRec->mEffectiveTRRMode = nsIRequest::TRR_ONLY_MODE;
     return;
   }
+#endif
 
   aRec->mEffectiveTRRMode = requestMode;
 }
@@ -1321,10 +1354,19 @@ nsresult nsHostResolver::NameLookup(nsHostRecord* rec) {
   LOG(("NameLookup host:%s af:%" PRId16, rec->host.get(), rec->af));
   mQueue.mLock.AssertCurrentThreadOwns();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_dns_resolver_skip_ip_hint(
+          static_cast<uint32_t>(rec->flags),
+          static_cast<uint32_t>(nsIDNSService::RESOLVE_IP_HINT)) == 1) {
+    LOG(("Skip lookup if nsIDNSService::RESOLVE_IP_HINT is set\n"));
+    return NS_ERROR_UNKNOWN_HOST;
+  }
+#else
   if (rec->flags & nsIDNSService::RESOLVE_IP_HINT) {
     LOG(("Skip lookup if nsIDNSService::RESOLVE_IP_HINT is set\n"));
     return NS_ERROR_UNKNOWN_HOST;
   }
+#endif
 
   nsresult rv = NS_ERROR_UNKNOWN_HOST;
   if (rec->mResolving) {

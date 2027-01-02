@@ -9,6 +9,9 @@
 #include "CacheEntry.h"
 #include "CacheFile.h"
 #include "CacheLog.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/IntegerPrintfMacros.h"
 #include "nsStreamUtils.h"
 #include "nsThreadUtils.h"
@@ -427,8 +430,13 @@ void CacheFileOutputStream::FillHole() {
   MOZ_ASSERT(mChunk);
   MOZ_ASSERT(mPos / kChunkSize == mChunk->Index());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t pos = fb_cache_ostream_chunk_pos(mPos, kChunkSize);
+  if (fb_cache_ostream_hole_len(mChunk->DataSize(), pos) == 0) return;
+#else
   uint32_t pos = mPos - (mPos / kChunkSize) * kChunkSize;
   if (mChunk->DataSize() >= pos) return;
+#endif
 
   LOG(
       ("CacheFileOutputStream::FillHole() - Zeroing hole in chunk %d, range "

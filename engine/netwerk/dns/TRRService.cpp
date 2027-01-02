@@ -9,6 +9,9 @@
 #include "mozilla/Preferences.h"
 #include "mozilla/ProfilerMarkers.h"
 #include "mozilla/StaticPrefs_network.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/Telemetry.h"
 #include "mozilla/Tokenizer.h"
 #include "mozilla/dom/ContentParent.h"
@@ -159,10 +162,16 @@ bool TRRService::CheckCaptivePortalIsPassed() {
     int32_t captiveState;
     MOZ_ALWAYS_SUCCEEDS(captivePortalService->GetState(&captiveState));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_trr_is_captive_passed(captiveState) == 1) {
+      result = true;
+    }
+#else
     if ((captiveState == nsICaptivePortalService::UNLOCKED_PORTAL) ||
         (captiveState == nsICaptivePortalService::NOT_CAPTIVE)) {
       result = true;
     }
+#endif
     LOG(("TRRService::Init mCaptiveState=%d mCaptiveIsPassed=%d\n",
          captiveState, (int)result));
   }
@@ -249,6 +258,16 @@ void TRRService::SetDetectedTrrURI(const nsACString& aURI) {
 }
 
 bool TRRService::Enabled(nsIRequest::TRRMode aRequestMode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_trr_service_enabled(
+             static_cast<uint32_t>(mMode),
+             static_cast<uint32_t>(aRequestMode),
+             static_cast<uint32_t>(mConfirmation.State()),
+             StaticPrefs::network_trr_wait_for_confirmation() ? 1u : 0u,
+             StaticPrefs::network_trr_attempt_when_retrying_confirmation()
+                 ? 1u
+                 : 0u) == 1;
+#else
   if (mMode == nsIDNSService::MODE_TRROFF ||
       aRequestMode == nsIRequest::TRR_DISABLED_MODE) {
     LOG(("TRR service not enabled - off or disabled"));
@@ -291,6 +310,7 @@ bool TRRService::Enabled(nsIRequest::TRRMode aRequestMode) {
 
   return mConfirmation.State() == CONFIRM_OK ||
          mConfirmation.State() == CONFIRM_TRYING_OK;
+#endif
 }
 
 void TRRService::GetPrefBranch(nsIPrefBranch** result) {

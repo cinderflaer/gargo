@@ -16264,6 +16264,66 @@ int32_t fb_http_ci_using_proxy(
     uint8_t has_proxy,
     uint8_t is_direct);
 
+/* Wave 63: TRRService, nsHostResolver, CookieStorage & CacheFileOutputStream (Pure Blood) */
+int32_t fb_net_trr_service_enabled(
+    uint32_t resolver_mode,
+    uint32_t req_mode,
+    uint32_t confirm_state,
+    uint8_t wait_confirm,
+    uint8_t attempt_retry);
+
+int32_t fb_net_trr_is_captive_passed(
+    int32_t captive_state);
+
+int32_t fb_net_trr_is_confirmed(
+    uint32_t confirm_state);
+
+uint32_t fb_net_dns_effective_trr_mode(
+    uint32_t resolver_mode,
+    uint32_t req_mode);
+
+int32_t fb_net_dns_resolver_skip_ip_hint(
+    uint32_t flags,
+    uint32_t ip_hint_bit);
+
+int32_t fb_net_dns_resolver_default_disabled(
+    uint32_t req_mode,
+    uint32_t resolver_mode);
+
+int32_t fb_net_dns_resolver_default_first(
+    uint32_t req_mode,
+    uint32_t resolver_mode);
+
+int32_t fb_net_dns_resolver_default_only(
+    uint32_t req_mode,
+    uint32_t resolver_mode);
+
+int32_t fb_cookie_entry_is_partitioned(
+    uint64_t partition_key_len);
+
+uint32_t fb_cookie_name_diff_add_bytes(
+    uint32_t cur_bytes,
+    uint8_t same_name,
+    uint32_t item_bytes);
+
+int32_t fb_cookie_key_match_str(
+    const uint8_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *b_ptr,
+    uint64_t b_len);
+
+int32_t fb_cookie_hash_matches(
+    uint32_t a,
+    uint32_t b);
+
+uint32_t fb_cache_ostream_chunk_pos(
+    int64_t pos,
+    int64_t chunk_size);
+
+uint32_t fb_cache_ostream_hole_len(
+    uint32_t data_size,
+    uint32_t pos);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

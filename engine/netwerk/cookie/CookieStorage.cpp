@@ -11,6 +11,9 @@
 #include "CookieLogging.h"
 #include "CookieNotification.h"
 #include "CookieParser.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "CookieService.h"
 #include "mozilla/StaticPrefs_network.h"
 #include "mozilla/dom/nsMixedContentBlocker.h"
@@ -123,7 +126,13 @@ size_t CookieEntry::SizeOfExcludingThis(MallocSizeOf aMallocSizeOf) const {
 }
 
 bool CookieEntry::IsPartitioned() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_cookie_entry_is_partitioned(
+             static_cast<uint64_t>(mOriginAttributes.mPartitionKey.Length())) ==
+         1;
+#else
   return !mOriginAttributes.mPartitionKey.IsEmpty();
+#endif
 }
 
 // ---------------------------------------------------------------------------
@@ -210,11 +219,33 @@ bool CookieStorage::FindCookieIncludingExpired(
   for (CookieEntry::IndexType i = 0; i < cookies.Length(); ++i) {
     Cookie* cookie = cookies[i];
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_cookie_hash_matches(cookie->KeyHash(), targetHash) == 1 &&
+        fb_cookie_key_match_str(
+            reinterpret_cast<const uint8_t*>(aHost.BeginReading()),
+            static_cast<uint64_t>(aHost.Length()),
+            reinterpret_cast<const uint8_t*>(cookie->Host().BeginReading()),
+            static_cast<uint64_t>(cookie->Host().Length())) == 1 &&
+        fb_cookie_key_match_str(
+            reinterpret_cast<const uint8_t*>(aPath.BeginReading()),
+            static_cast<uint64_t>(aPath.Length()),
+            reinterpret_cast<const uint8_t*>(cookie->Path().BeginReading()),
+            static_cast<uint64_t>(cookie->Path().Length())) == 1 &&
+        fb_cookie_key_match_str(
+            reinterpret_cast<const uint8_t*>(aName.BeginReading()),
+            static_cast<uint64_t>(aName.Length()),
+            reinterpret_cast<const uint8_t*>(cookie->Name().BeginReading()),
+            static_cast<uint64_t>(cookie->Name().Length())) == 1) {
+      aIter = CookieListIter(entry, i);
+      return true;
+    }
+#else
     if (cookie->KeyHash() == targetHash && aHost.Equals(cookie->Host()) &&
         aPath.Equals(cookie->Path()) && aName.Equals(cookie->Name())) {
       aIter = CookieListIter(entry, i);
       return true;
     }
+#endif
   }
 
   return false;
@@ -290,9 +321,20 @@ uint32_t CookieStorage::CountCookieBytesNotMatchingCookie(
   // count cookies with different name to the cookie being added
   uint32_t cookieBytes = 0;
   for (Cookie* c : entry->GetCookies()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int32_t sameName = fb_cookie_key_match_str(
+        reinterpret_cast<const uint8_t*>(cookie.Name().BeginReading()),
+        static_cast<uint64_t>(cookie.Name().Length()),
+        reinterpret_cast<const uint8_t*>(c->Name().BeginReading()),
+        static_cast<uint64_t>(c->Name().Length()));
+    cookieBytes = fb_cookie_name_diff_add_bytes(
+        cookieBytes, sameName == 1 ? 1u : 0u,
+        static_cast<uint32_t>(c->NameAndValueBytes()));
+#else
     if (!cookie.Name().Equals(c->Name())) {
       cookieBytes += c->NameAndValueBytes();
     }
+#endif
   }
   return cookieBytes;
 }
