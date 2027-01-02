@@ -206,6 +206,7 @@ LOCAL_INCLUDES += [
     "/layout/tables",
     "/layout/xul",
     "/parser/htmlparser",
+    "/third_party/fireblood_gecko/include",
 ]
 
 FINAL_LIBRARY = "xul"

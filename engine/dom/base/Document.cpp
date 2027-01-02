@@ -11626,7 +11626,11 @@ void Document::ParseWidthAndHeightInMetaViewport(const nsAString& aWidthString,
       if (NS_FAILED(widthErrorCode)) {
         mMaxWidth = nsViewportInfo::kAuto;
       } else if (mMaxWidth >= 0.0f) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        mMaxWidth = CSSCoord(fb_dom_doc_vp_clamp_dim(float(mMaxWidth)));
+#else
         mMaxWidth = std::clamp(mMaxWidth, CSSCoord(1.0f), CSSCoord(10000.0f));
+#endif
       } else {
         mMaxWidth = nsViewportInfo::kAuto;
       }
@@ -11653,7 +11657,11 @@ void Document::ParseWidthAndHeightInMetaViewport(const nsAString& aWidthString,
       if (NS_FAILED(heightErrorCode)) {
         mMaxHeight = nsViewportInfo::kAuto;
       } else if (mMaxHeight >= 0.0f) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        mMaxHeight = CSSCoord(fb_dom_doc_vp_clamp_dim(float(mMaxHeight)));
+#else
         mMaxHeight = std::clamp(mMaxHeight, CSSCoord(1.0f), CSSCoord(10000.0f));
+#endif
       } else {
         mMaxHeight = nsViewportInfo::kAuto;
       }
@@ -12006,8 +12014,13 @@ nsViewportInfo Document::GetViewportInfo(const ScreenIntSize& aDisplaySize) {
       // prevent the viewport from taking on that size.
       CSSSize effectiveMinSize = Min(CSSSize(kViewportMinSize), displaySize);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      size.width = fb_dom_doc_vp_clamp_size(
+          size.width, effectiveMinSize.width, float(kViewportMaxSize.width));
+#else
       size.width = std::clamp(size.width, effectiveMinSize.width,
                               float(kViewportMaxSize.width));
+#endif
 
       // Also recalculate the default zoom, if it wasn't specified in the
       // metadata, and the width is specified.
@@ -12016,8 +12029,13 @@ nsViewportInfo Document::GetViewportInfo(const ScreenIntSize& aDisplaySize) {
         scaleFloat = (scaleFloat > bestFitScale) ? scaleFloat : bestFitScale;
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      size.height = fb_dom_doc_vp_clamp_size(
+          size.height, effectiveMinSize.height, float(kViewportMaxSize.height));
+#else
       size.height = std::clamp(size.height, effectiveMinSize.height,
                                float(kViewportMaxSize.height));
+#endif
 
       // In cases of user-scalable=no, if we have a positive scale, clamp it to
       // min and max, and then use the clamped value for the scale, the min, and
@@ -12025,8 +12043,14 @@ nsViewportInfo Document::GetViewportInfo(const ScreenIntSize& aDisplaySize) {
       // the auto scale flag.
       if (effectiveZoomFlag == nsViewportInfo::ZoomFlag::DisallowZoom &&
           scaleFloat > CSSToScreenScale(0.0f)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        scaleFloat = scaleMinFloat = scaleMaxFloat = CSSToScreenScale(
+            fb_dom_doc_vp_clamp_scale(scaleFloat.scale, scaleMinFloat.scale,
+                                      scaleMaxFloat.scale));
+#else
         scaleFloat = scaleMinFloat = scaleMaxFloat =
             std::clamp(scaleFloat, scaleMinFloat, scaleMaxFloat);
+#endif
       }
       MOZ_ASSERT(
           scaleFloat > CSSToScreenScale(0.0f) || !mValidScaleFloat,

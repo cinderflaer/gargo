@@ -5456,10 +5456,15 @@ void nsGlobalWindowOuter::ResizeByOuter(int32_t aWidthDif, int32_t aHeightDif,
 
   // The deltas come from content and can be large enough to overflow a 32-bit
   // add, so do the arithmetic in 64 bits and keep the result in range.
+#ifdef MOZ_FIREBLOOD_GECKO
+  cssSize.width = fb_dom_add_clamp_i32_nonneg(cssSize.width, aWidthDif);
+  cssSize.height = fb_dom_add_clamp_i32_nonneg(cssSize.height, aHeightDif);
+#else
   cssSize.width = int32_t(
       std::clamp<int64_t>(int64_t(cssSize.width) + aWidthDif, 0, INT32_MAX));
   cssSize.height = int32_t(
       std::clamp<int64_t>(int64_t(cssSize.height) + aHeightDif, 0, INT32_MAX));
+#endif
 
   if (mBrowsingContext->GetIsDocumentPiP()) {
     if (Maybe<CSSIntRect> screen =

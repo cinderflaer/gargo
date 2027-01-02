@@ -53,6 +53,9 @@
 #include "nsLayoutUtils.h"
 #include "nsListControlFrame.h"
 #include "nsStyleConsts.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifdef ACCESSIBILITY
 #  include "nsAccessibilityService.h"
@@ -2178,7 +2181,12 @@ HTMLOptionElement* HTMLSelectElement::GetNonDisabledOptionFrom(
   if (length == 0) {
     return nullptr;
   }
-  for (int32_t i = std::clamp(aFromIndex, 0, length - 1); i >= 0 && i < length;
+#ifdef MOZ_FIREBLOOD_GECKO
+  for (int32_t i = fb_dom_clamp_i32(aFromIndex, 0, length - 1);
+#else
+  for (int32_t i = std::clamp(aFromIndex, 0, length - 1);
+#endif
+       i >= 0 && i < length;
        i += aDirection) {
     if (IsOptionInteractivelySelectable(i)) {
       if (aFoundIndex) {

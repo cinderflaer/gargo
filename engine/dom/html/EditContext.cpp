@@ -28,6 +28,9 @@
 #include "nsGenericHTMLElement.h"
 #include "nsLayoutUtils.h"
 #include "nsTextNode.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -968,8 +971,13 @@ nsresult EditContext::GetCharacterBounds(
   }
   for (int64_t i = aStart; i < aEnd; i++) {
     const int64_t indexInCodepointRects = i - mCodepointRectsStartIndex;
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int64_t clampedIndex = fb_dom_clamp_i64(
+        indexInCodepointRects, 0, int64_t(mCodepointRects.Length()) - 1);
+#else
     const int64_t clampedIndex = std::clamp<int64_t>(
         indexInCodepointRects, 0, mCodepointRects.Length() - 1);
+#endif
     Rect cssRect = mCodepointRects[clampedIndex];
     if (clampedIndex != indexInCodepointRects) {
       // Web app didn't provide the requested bounds -

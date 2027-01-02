@@ -14,6 +14,9 @@
 #include "mozilla/gfx/PathHelpers.h"
 #include "mozilla/gfx/Rect.h"
 #include "nsGkAtoms.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 NS_IMPL_NS_NEW_SVG_ELEMENT(Rect)
 
@@ -177,14 +180,23 @@ void SVGRectElement::GetAsSimpleShape(SimpleShape* aShape) {
           this, &x, &y, &width, &height, &rx, &ry);
   MOZ_ASSERT(ok, "SVGGeometryProperty::ResolveAll failed");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_svg_rect_is_empty(width, height) != 0) {
+#else
   if (width <= 0 || height <= 0) {
+#endif
     aShape->Reset();
     return;
   }
 
   // Same clamping as BuildPath.
+#ifdef MOZ_FIREBLOOD_GECKO
+  rx = fb_dom_svg_rect_clamp_radius(rx, width);
+  ry = fb_dom_svg_rect_clamp_radius(ry, height);
+#else
   rx = std::clamp(rx, 0.0f, width / 2);
   ry = std::clamp(ry, 0.0f, height / 2);
+#endif
 
   aShape->SetRoundedRect(CSSRect(x, y, width, height), CSSSize(rx, ry));
 }

@@ -138,8 +138,12 @@ static uint16_t GetAngleUnitTypeForString(const nsAString& aUnit) {
 
 static void GetAngleValueString(nsAString& aValueAsString, float aValue,
                                 uint16_t aUnitType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  aValue = fb_dom_clamp_finite_f32(aValue);
+#else
   aValue = std::clamp(aValue, std::numeric_limits<float>::lowest(),
                       std::numeric_limits<float>::max());
+#endif
 
   nsTextFormatter::ssprintf(aValueAsString, u"%g", (double)aValue);
 

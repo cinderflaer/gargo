@@ -1765,11 +1765,15 @@ SMILTimeValue SMILTimedElement::ApplyMinAndMax(
     return aDuration;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_smil_clamp_dur(aDuration, mMin, mMax);
+#else
   if (mMax < mMin) {
     return aDuration;
   }
 
   return std::clamp(aDuration, mMin, mMax);
+#endif
 }
 
 SMILTime SMILTimedElement::ActiveTimeToSimpleTime(SMILTime aActiveTime,

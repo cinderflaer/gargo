@@ -15,6 +15,9 @@
 #include "mozilla/dom/SVGLengthBinding.h"
 #include "nsError.h"
 #include "nsMathUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 // See the architecture comment in DOMSVGAnimatedLengthList.h.
 
@@ -258,13 +261,21 @@ float DOMSVGLength::ValueInSpecifiedUnits() {
     SVGAnimatedLength* length = svg->GetAnimatedLength(mAttrEnum);
     float value = mIsAnimValItem ? length->GetAnimValInSpecifiedUnits()
                                  : length->GetBaseValInSpecifiedUnits();
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_dom_clamp_finite_f32(value);
+#else
     return std::clamp(value, std::numeric_limits<float>::lowest(),
                       std::numeric_limits<float>::max());
+#endif
   }
 
   float value = HasOwner() ? InternalItem().GetValueInCurrentUnits() : mValue;
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_clamp_finite_f32(value);
+#else
   return std::clamp(value, std::numeric_limits<float>::lowest(),
                     std::numeric_limits<float>::max());
+#endif
 }
 
 void DOMSVGLength::SetValueInSpecifiedUnits(float aValue, ErrorResult& aRv) {

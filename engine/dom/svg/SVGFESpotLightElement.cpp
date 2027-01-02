@@ -6,6 +6,9 @@
 
 #include "mozilla/SVGFilterInstance.h"
 #include "mozilla/dom/SVGFESpotLightElementBinding.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 NS_IMPL_NS_NEW_SVG_ELEMENT(FESpotLight)
 
@@ -69,12 +72,21 @@ LightType SVGFESpotLightElement::ComputeLightAttributes(
   aFloatAttributes[kSpotLightPointsAtYIndex] = lightPointsAt.y;
   aFloatAttributes[kSpotLightPointsAtZIndex] = lightPointsAt.z;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  limitingConeAngle = fb_dom_svg_spot_cone_angle(
+      limitingConeAngle,
+      mNumberAttributes[SVGFESpotLightElement::LIMITING_CONE_ANGLE]
+              .IsExplicitlySet()
+          ? 1u
+          : 0u);
+#else
   if (mNumberAttributes[SVGFESpotLightElement::LIMITING_CONE_ANGLE]
           .IsExplicitlySet()) {
     limitingConeAngle = std::clamp(limitingConeAngle, -90.0f, 90.0f);
   } else {
     limitingConeAngle = 90.0f;
   }
+#endif
 
   aFloatAttributes[kSpotLightLimitingConeAngleIndex] = limitingConeAngle;
 

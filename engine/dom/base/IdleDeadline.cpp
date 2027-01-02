@@ -13,6 +13,9 @@
 #include "nsCycleCollectionParticipant.h"
 #include "nsDOMNavigationTiming.h"
 #include "nsPIDOMWindow.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -60,7 +63,11 @@ DOMHighResTimeStamp IdleDeadline::TimeRemaining() {
 
     // The web API doesn't expect deadlines > 50ms, but conversion from the
     // internal API may lead to some rounding errors.
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_dom_idle_remaining_ms(mDeadline, performance->Now());
+#else
     return std::clamp(mDeadline - performance->Now(), 0.0, 50.0);
+#endif
   }
 
   // If there's no window, we're in a system scope, and can just use

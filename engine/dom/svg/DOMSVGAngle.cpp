@@ -8,6 +8,9 @@
 #include "mozilla/SVGContentUtils.h"
 #include "mozilla/dom/SVGAngleBinding.h"
 #include "mozilla/dom/SVGSVGElement.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -59,8 +62,12 @@ void DOMSVGAngle::SetValue(float aValue, ErrorResult& aRv) {
 float DOMSVGAngle::ValueInSpecifiedUnits() const {
   float value =
       (mType == AngleType::AnimValue) ? mVal->mAnimVal : mVal->mBaseVal;
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_clamp_finite_f32(value);
+#else
   return std::clamp(value, std::numeric_limits<float>::lowest(),
                     std::numeric_limits<float>::max());
+#endif
 }
 
 void DOMSVGAngle::SetValueInSpecifiedUnits(float aValue, ErrorResult& aRv) {

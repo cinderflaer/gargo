@@ -219,11 +219,19 @@ float SVGLength::GetPixelsPerUnit(const UserSpaceMetrics& aMetrics,
         return aMetrics.GetCSSViewportSize().height / 100.f;
       case SVG_LENGTHTYPE_VMIN: {
         auto sz = aMetrics.GetCSSViewportSize();
+#ifdef MOZ_FIREBLOOD_GECKO
+        return fb_dom_svg_len_vmin(sz.width, sz.height);
+#else
         return std::min(sz.width, sz.height) / 100.f;
+#endif
       }
       case SVG_LENGTHTYPE_VMAX: {
         auto sz = aMetrics.GetCSSViewportSize();
+#ifdef MOZ_FIREBLOOD_GECKO
+        return fb_dom_svg_len_vmax(sz.width, sz.height);
+#else
         return std::max(sz.width, sz.height) / 100.f;
+#endif
       }
       case SVG_LENGTHTYPE_LH:
         zoomType = ZoomType::None;

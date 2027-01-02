@@ -22,6 +22,9 @@
 #include "nsPIWindowWatcher.h"
 #include "nsServiceManagerUtils.h"
 #include "nsWindowWatcher.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -246,8 +249,15 @@ CSSIntRect DocumentPictureInPicture::DetermineExtent(
 
   // https://wicg.github.io/document-picture-in-picture/#maximum-size
   CSSIntSize maxSize = CalcMaxDimensions(aScreen);
+#ifdef MOZ_FIREBLOOD_GECKO
+  extent.width =
+      fb_dom_pip_clamp_extent(extent.width, sMinSize.width, maxSize.width);
+  extent.height =
+      fb_dom_pip_clamp_extent(extent.height, sMinSize.height, maxSize.height);
+#else
   extent.width = std::clamp(extent.width, sMinSize.width, maxSize.width);
   extent.height = std::clamp(extent.height, sMinSize.height, maxSize.height);
+#endif
 
   return extent;
 }

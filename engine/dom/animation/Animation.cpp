@@ -34,6 +34,9 @@
 #include "nsIFrame.h"
 #include "nsThreadUtils.h"  // For nsRunnableMethod and nsRevocableEventPtr
 #include "nsTransitionManager.h"  // For CSSTransition
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -643,8 +646,13 @@ Nullable<double> Animation::GetOverallProgress() const {
     return result;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  auto overallProgress =
+      fb_dom_anim_overall_progress(currentTime.Value(), endTime);
+#else
   auto overallProgress =
       std::min(std::max(currentTime.Value() / endTime, 0.0), 1.0);
+#endif
   result.SetValue(overallProgress);
   return result;
 }

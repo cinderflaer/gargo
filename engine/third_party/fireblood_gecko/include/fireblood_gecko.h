@@ -20928,6 +20928,35 @@ uint32_t fb_dom_webgl_clamp_mipmap_base(uint32_t base_level, uint32_t immut_coun
 uint32_t fb_dom_webgl_clamp_mipmap_max(uint32_t max_level, uint32_t base_level, uint32_t immut_count);
 uint32_t fb_dom_webgl_clamp_driver_level(uint32_t level, uint32_t max_level);
 float fb_dom_webgl_clamp_blur_stddev(float val);
+float fb_dom_clamp_unit_f32(float val);
+float fb_dom_clamp_f32(float val, float lo, float hi);
+float fb_dom_clamp_finite_f32(float val);
+int32_t fb_dom_clamp_i32(int32_t val, int32_t lo, int32_t hi);
+int64_t fb_dom_clamp_i64(int64_t val, int64_t lo, int64_t hi);
+int32_t fb_dom_add_clamp_i32_nonneg(int32_t base, int32_t delta);
+uint32_t fb_dom_svg_rect_is_empty(float width, float height);
+float fb_dom_svg_rect_clamp_radius(float r, float dim);
+float fb_dom_svg_spot_cone_angle(float angle, uint32_t is_set);
+float fb_dom_svg_geom_point_dist(float distance, float zoom, float total_len);
+int32_t fb_dom_svg_turbulence_octaves(int32_t octaves, int32_t max_octaves);
+uint32_t fb_dom_svg_turbulence_valid(float fx, float fy, int32_t octaves);
+float fb_dom_svg_len_vmin(float w, float h);
+float fb_dom_svg_len_vmax(float w, float h);
+int32_t fb_dom_content_clamp_font_size(int32_t val);
+double fb_dom_idle_remaining_ms(double deadline, double now);
+float fb_dom_doc_vp_clamp_dim(float dim);
+float fb_dom_doc_vp_clamp_scale(float scale, float min_s, float max_s);
+float fb_dom_doc_vp_clamp_size(float w, float min_w, float max_w);
+int32_t fb_dom_pip_clamp_extent(int32_t ext, int32_t min_ext, int32_t max_ext);
+int64_t fb_dom_smil_clamp_dur(int64_t dur, int64_t min_d, int64_t max_d);
+double fb_dom_meter_clamp_max(double max_v, double min_v);
+double fb_dom_meter_clamp_val(double val, double min_v, double max_v);
+double fb_dom_meter_position(double val, double min_v, double max_v);
+uint64_t fb_dom_dt_webgl_span_bytes(int32_t width, int32_t height, uint64_t stride, int32_t bpp);
+uint32_t fb_dom_dt_webgl_fits_shared_page(int32_t width, int32_t height, int32_t page_size);
+int32_t fb_dom_esm_clamp_hotspot(int32_t val, int32_t img_dim);
+double fb_dom_anim_overall_progress(double cur_time, double end_time);
+double fb_dom_meter_clamp_high(double high, double low, double max_v);
 
 /* GARGO Wave 21 (xpcom/base, xpcom/io, intl/locale): */
 uint8_t fb_xpcom_log_level_byte(int32_t level);

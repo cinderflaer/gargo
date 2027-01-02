@@ -8,6 +8,9 @@
 #include "mozilla/dom/BindContext.h"
 #include "mozilla/dom/Document.h"
 #include "mozilla/dom/SVGFETurbulenceElementBinding.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 NS_IMPL_NS_NEW_SVG_ELEMENT(FETurbulence)
 
@@ -97,13 +100,22 @@ FilterPrimitiveDescription SVGFETurbulenceElement::GetPrimitiveDescription(
   float fY = mNumberPairAttributes[BASE_FREQ].GetAnimValue(
       SVGAnimatedNumberPairWhichOne::Second);
   float seed = mNumberAttributes[OCTAVES].GetAnimValue();
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t octaves = fb_dom_svg_turbulence_octaves(
+      mIntegerAttributes[OCTAVES].GetAnimValue(), MAX_OCTAVES);
+#else
   int32_t octaves =
       std::min(mIntegerAttributes[OCTAVES].GetAnimValue(), MAX_OCTAVES);
+#endif
   SVGTurbulenceType type =
       SVGTurbulenceType(mEnumAttributes[TYPE].GetAnimValue());
   uint16_t stitch = mEnumAttributes[STITCHTILES].GetAnimValue();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_svg_turbulence_valid(fX, fY, octaves) == 0) {
+#else
   if ((fX == 0 && fY == 0) || fX < 0.f || fY < 0.f || octaves < 0) {
+#endif
     // A base frequency of zero results in transparent black for
     // type="turbulence" and in 50% alpha 50% gray for type="fractalNoise".
     if (type == SVGTurbulenceType::Turbulence) {

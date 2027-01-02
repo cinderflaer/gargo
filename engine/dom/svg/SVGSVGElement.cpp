@@ -25,6 +25,9 @@
 #include "mozilla/dom/SVGViewElement.h"
 #include "nsFrameSelection.h"
 #include "nsIFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 NS_IMPL_NS_NEW_SVG_ELEMENT_CHECK_PARSER(SVG)
 
@@ -138,8 +141,13 @@ void SVGSVGElement::SetCurrentScale(float aCurrentScale) {
     return;
   }
   // Prevent bizarre behaviour and maxing out of CPU and memory by clamping
+#ifdef MOZ_FIREBLOOD_GECKO
+  aCurrentScale =
+      fb_dom_clamp_f32(aCurrentScale, CURRENT_SCALE_MIN, CURRENT_SCALE_MAX);
+#else
   aCurrentScale =
       std::clamp(aCurrentScale, CURRENT_SCALE_MIN, CURRENT_SCALE_MAX);
+#endif
 
   if (aCurrentScale == mCurrentScale) {
     return;

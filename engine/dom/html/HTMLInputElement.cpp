@@ -777,9 +777,15 @@ static void SerializeColorForHTMLCompatibility(const StyleAbsoluteColor& aColor,
 
 static void ClampColorComponents(StyleAbsoluteColor& aColor) {
   MOZ_ASSERT(aColor.color_space == StyleColorSpace::Srgb);
+#ifdef MOZ_FIREBLOOD_GECKO
+  aColor.components._0 = fb_dom_clamp_unit_f32(aColor.components._0);
+  aColor.components._1 = fb_dom_clamp_unit_f32(aColor.components._1);
+  aColor.components._2 = fb_dom_clamp_unit_f32(aColor.components._2);
+#else
   aColor.components._0 = std::clamp(aColor.components._0, 0.0f, 1.0f);
   aColor.components._1 = std::clamp(aColor.components._1, 0.0f, 1.0f);
   aColor.components._2 = std::clamp(aColor.components._2, 0.0f, 1.0f);
+#endif
 }
 
 // https://html.spec.whatwg.org/#serialize-a-color-well-control-color

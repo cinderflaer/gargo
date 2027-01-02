@@ -24,6 +24,9 @@
 #include "nsCOMPtr.h"
 #include "nsLayoutUtils.h"
 #include "nsStyleTransformMatrix.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::gfx;
 
@@ -339,7 +342,11 @@ already_AddRefed<DOMSVGPoint> SVGGeometryElement::GetPointAtLength(
   }
   float zoom = dom::UserSpaceMetrics::GetZoom(this);
   gfx::Point point = path->ComputePointAtLength(
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_dom_svg_geom_point_dist(distance, zoom, path->ComputeLength()));
+#else
       std::clamp(distance * zoom, 0.f, path->ComputeLength()));
+#endif
 
   return MakeAndAddRef<DOMSVGPoint>(point / zoom);
 }

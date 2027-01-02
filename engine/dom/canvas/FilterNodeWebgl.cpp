@@ -701,10 +701,17 @@ static bool DrawColorMatrixFilter(DrawTargetWebgl* aDT, const Point& aDestPoint,
         Matrix4x4(aMatrix.components)
             .TransformPoint(Point4D(aColor.r, aColor.g, aColor.b, aColor.a)) +
         Point4D(aMatrix._51, aMatrix._52, aMatrix._53, aMatrix._54);
+#ifdef MOZ_FIREBLOOD_GECKO
+    outColor.x = fb_dom_clamp_unit_f32(outColor.x);
+    outColor.y = fb_dom_clamp_unit_f32(outColor.y);
+    outColor.z = fb_dom_clamp_unit_f32(outColor.z);
+    outColor.w = fb_dom_clamp_unit_f32(outColor.w);
+#else
     outColor.x = std::clamp(outColor.x, 0.0f, 1.0f);
     outColor.y = std::clamp(outColor.y, 0.0f, 1.0f);
     outColor.z = std::clamp(outColor.z, 0.0f, 1.0f);
     outColor.w = std::clamp(outColor.w, 0.0f, 1.0f);
+#endif
     SurfacePattern maskPattern(aSurface, ExtendMode::CLAMP,
                                Matrix::Translation(destOffset));
     if (!surfRect.IsEqualEdges(aSurface->GetRect())) {

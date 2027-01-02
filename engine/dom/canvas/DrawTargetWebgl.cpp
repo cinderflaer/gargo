@@ -38,6 +38,9 @@
 #include "nsContentUtils.h"
 #include "nsIMemoryReporter.h"
 #include "skia/include/core/SkPixmap.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifdef XP_MACOSX
 #  include "mozilla/gfx/ScaledFontMac.h"
@@ -2634,7 +2637,12 @@ bool SharedContextWebgl::UploadSurface(DataSourceSurface* aData,
     // size.
     Span<const uint8_t> range(
         map->GetData() + srcRect.y * size_t(stride) + srcRect.x * bpp,
+#ifdef MOZ_FIREBLOOD_GECKO
+        fb_dom_dt_webgl_span_bytes(srcRect.width, srcRect.height,
+                                   static_cast<uint64_t>(stride), bpp));
+#else
         std::max(srcRect.height - 1, 0) * size_t(stride) + srcRect.width * bpp);
+#endif
     // Use the shared upload PBO if enabled and the data can fit within it. We
     // always use a fixed size to help allocation performance.
     if (mUseUploadBuffer && range.Length() <= kUploadBufferSize) {
@@ -2875,7 +2883,12 @@ already_AddRefed<TextureHandle> SharedContextWebgl::AllocateTextureHandle(
   int32_t pageSize = int32_t(std::min(
       StaticPrefs::gfx_canvas_accelerated_shared_page_size(), mMaxTextureSize));
   if (aAllowShared && aDT &&
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_dom_dt_webgl_fits_shared_page(aSize.width, aSize.height, pageSize) !=
+          0) {
+#else
       std::max(aSize.width, aSize.height) <= pageSize / 2) {
+#endif
     // Ensure that the surface is no bigger than a quadrant of a shared texture
     // page. If so, try to allocate it to a shared texture. Look for any
     // existing shared texture page with a matching format and allocate from

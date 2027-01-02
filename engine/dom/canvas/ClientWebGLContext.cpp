@@ -45,6 +45,9 @@
 #include "mozilla/layers/WebRenderUserData.h"
 #include "nsContentUtils.h"
 #include "nsDisplayList.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -3114,10 +3117,17 @@ void ClientWebGLContext::BlendColor(GLclampf r, GLclampf g, GLclampf b,
        IsExtensionEnabled(WebGLExtensionID::WEBGL_color_buffer_float) ||
        IsExtensionEnabled(WebGLExtensionID::EXT_color_buffer_half_float));
   if (!unclamped) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    r = fb_dom_clamp_unit_f32(r);
+    g = fb_dom_clamp_unit_f32(g);
+    b = fb_dom_clamp_unit_f32(b);
+    a = fb_dom_clamp_unit_f32(a);
+#else
     r = std::clamp(r, 0.0f, 1.0f);
     g = std::clamp(g, 0.0f, 1.0f);
     b = std::clamp(b, 0.0f, 1.0f);
     a = std::clamp(a, 0.0f, 1.0f);
+#endif
   }
 
   auto& cache = state.mBlendColor;

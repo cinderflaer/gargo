@@ -5004,8 +5004,13 @@ static gfx::IntPoint ComputeHotspot(imgIContainer* aContainer,
     aContainer->GetWidth(&imgWidth);
     aContainer->GetHeight(&imgHeight);
     auto hotspot = gfx::IntPoint::Round(*aHotspot);
+#ifdef MOZ_FIREBLOOD_GECKO
+    return {fb_dom_esm_clamp_hotspot(hotspot.x.value, imgWidth),
+            fb_dom_esm_clamp_hotspot(hotspot.y.value, imgHeight)};
+#else
     return {std::max(std::min(hotspot.x.value, imgWidth - 1), 0),
             std::max(std::min(hotspot.y.value, imgHeight - 1), 0)};
+#endif
   }
 
   gfx::IntPoint hotspot;

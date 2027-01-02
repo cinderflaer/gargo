@@ -5,6 +5,9 @@
 #include "HTMLMeterElement.h"
 
 #include "mozilla/dom/HTMLMeterElementBinding.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 NS_IMPL_NS_NEW_HTML_ELEMENT(Meter)
 
@@ -88,7 +91,11 @@ double HTMLMeterElement::Max() const {
     max = kDefaultMax;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_meter_clamp_max(max, Min());
+#else
   return std::max(max, Min());
+#endif
 }
 
 double HTMLMeterElement::Value() const {
@@ -111,11 +118,15 @@ double HTMLMeterElement::Value() const {
 
   double min = Min();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_meter_clamp_val(value, min, Max());
+#else
   if (value <= min) {
     return min;
   }
 
   return std::min(value, Max());
+#endif
 }
 
 double HTMLMeterElement::Position() const {
@@ -123,8 +134,12 @@ double HTMLMeterElement::Position() const {
   const double min = Min();
   const double value = Value();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_meter_position(value, min, max);
+#else
   double range = max - min;
   return range != 0.0 ? (value - min) / range : 1.0;
+#endif
 }
 
 double HTMLMeterElement::Low() const {
@@ -146,11 +161,15 @@ double HTMLMeterElement::Low() const {
 
   double low = attrLow->GetDoubleValue();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_meter_clamp_val(low, min, Max());
+#else
   if (low <= min) {
     return min;
   }
 
   return std::min(low, Max());
+#endif
 }
 
 double HTMLMeterElement::High() const {
@@ -172,11 +191,15 @@ double HTMLMeterElement::High() const {
 
   double high = attrHigh->GetDoubleValue();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_meter_clamp_high(high, Low(), max);
+#else
   if (high >= max) {
     return max;
   }
 
   return std::max(high, Low());
+#endif
 }
 
 double HTMLMeterElement::Optimum() const {

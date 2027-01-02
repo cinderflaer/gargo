@@ -2605,7 +2605,11 @@ int32_t nsContentUtils::ParseLegacyFontSize(const nsAString& aValue) {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_content_clamp_font_size(value);
+#else
   return std::clamp(value, 1, 7);
+#endif
 }
 
 /* static */
