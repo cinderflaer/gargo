@@ -151,7 +151,11 @@ static nsAutoString* gWorkingDirectory = nullptr;
 
 static bool GetLocationProperty(JSContext* cx, unsigned argc, Value* vp) {
   CallArgs args = CallArgsFromVp(argc, vp);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcs7_this_not_obj(args.thisv().isObject() ? 1 : 0) != 0) {
+  #else
   if (!args.thisv().isObject()) {
+  #endif
     JS_ReportErrorASCII(cx, "Unexpected this value for GetLocationProperty");
     return false;
   }
@@ -197,7 +201,11 @@ static bool GetLocationProperty(JSContext* cx, unsigned argc, Value* vp) {
       (void)NS_NewLocalFile(absolutePath, getter_AddRefs(location));
     }
 
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcs7_has_location(location ? 1 : 0) != 0) {
+    #else
     if (location) {
+    #endif
       bool symlink;
       // don't normalize symlinks, because that's kind of confusing
       if (NS_SUCCEEDED(location->IsSymlink(&symlink)) && !symlink)
@@ -267,7 +275,11 @@ static bool ReadLine(JSContext* cx, unsigned argc, Value* vp) {
   if (args.length() > 0) {
 #endif
     str = JS::ToString(cx, args[0]);
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcs7_no_str_a(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(str))) != 0) {
+    #else
     if (!str) {
+    #endif
       return false;
     }
   } else {
@@ -308,7 +320,11 @@ static bool ReadLine(JSContext* cx, unsigned argc, Value* vp) {
 
   /* Turn buf into a JSString */
   str = JS_NewStringCopyN(cx, buf, buflen);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcs7_no_str_b(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(str))) != 0) {
+  #else
   if (!str) {
+  #endif
     return false;
   }
 
@@ -338,12 +354,20 @@ static bool Print(JSContext* cx, unsigned argc, Value* vp) {
 
   for (unsigned i = 0; i < args.length(); i++) {
     str = ToString(cx, args[i]);
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcs7_no_str_c(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(str))) != 0) {
+    #else
     if (!str) {
+    #endif
       return false;
     }
 
     JS::UniqueChars utf8str = JS_EncodeStringToUTF8(cx, str);
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcs7_no_utf8_a(utf8str ? 1 : 0) != 0) {
+    #else
     if (!utf8str) {
+    #endif
       return false;
     }
 
@@ -362,17 +386,29 @@ static bool Dump(JSContext* cx, unsigned argc, Value* vp) {
   CallArgs args = CallArgsFromVp(argc, vp);
   args.rval().setUndefined();
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcs7_no_args(static_cast<uint64_t>(args.length())) != 0) {
+  #else
   if (!args.length()) {
+  #endif
     return true;
   }
 
   RootedString str(cx, ToString(cx, args[0]));
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcs7_no_str_d(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(str))) != 0) {
+  #else
   if (!str) {
+  #endif
     return false;
   }
 
   JS::UniqueChars utf8str = JS_EncodeStringToUTF8(cx, str);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcs7_no_utf8_b(utf8str ? 1 : 0) != 0) {
+  #else
   if (!utf8str) {
+  #endif
     return false;
   }
 
@@ -382,7 +418,11 @@ static bool Dump(JSContext* cx, unsigned argc, Value* vp) {
 #ifdef XP_WIN
   if (IsDebuggerPresent()) {
     nsAutoJSString wstr;
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcs7_wstr_init_fail(wstr.init(cx, str) ? 1 : 0) != 0) {
+    #else
     if (!wstr.init(cx, str)) {
+    #endif
       return false;
     }
     OutputDebugStringW(wstr.get());

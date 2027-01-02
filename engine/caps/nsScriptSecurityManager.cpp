@@ -99,7 +99,11 @@ class nsAutoInPrincipalDomainOriginSetter {
 uint32_t nsAutoInPrincipalDomainOriginSetter::sInPrincipalDomainOrigin;
 
 static nsresult GetOriginFromURI(nsIURI* aURI, nsACString& aOrigin) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ssm7_no_uri(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(aURI))) != 0) {
+  #else
   if (!aURI) {
+  #endif
     return NS_ERROR_NULL_POINTER;
   }
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -175,7 +179,11 @@ bool nsScriptSecurityManager::IsHttpOrHttpsAndCrossOrigin(nsIURI* aUriA,
       !net::SchemeIsHttpOrHttps(aUriB)) {
     return false;
   }
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ssm7_cmp_uri_fail(SecurityCompareURIs(aUriA, aUriB) ? 1 : 0) != 0) {
+  #else
   if (!SecurityCompareURIs(aUriA, aUriB)) {
+  #endif
     return true;
   }
   return false;
@@ -279,9 +287,17 @@ nsresult nsScriptSecurityManager::GetChannelResultPrincipal(
 
   nsCOMPtr<nsISupports> owner;
   aChannel->GetOwner(getter_AddRefs(owner));
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ssm7_has_owner(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(owner.get()))) != 0) {
+  #else
   if (owner) {
+  #endif
     CallQueryInterface(owner, aPrincipal);
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ssm7_has_prin(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(*aPrincipal))) != 0) {
+    #else
     if (*aPrincipal) {
+    #endif
       return NS_OK;
     }
   }
@@ -326,7 +342,11 @@ nsresult nsScriptSecurityManager::GetChannelResultPrincipal(
       forceInherit = true;
     }
   }
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ssm7_force_inherit(forceInherit ? 1 : 0) != 0) {
+  #else
   if (forceInherit) {
+  #endif
     nsCOMPtr<nsIPrincipal> principalToInherit =
         loadInfo->FindPrincipalToInherit(aChannel);
     principalToInherit.forget(aPrincipal);
@@ -456,10 +476,18 @@ bool nsScriptSecurityManager::ContentSecurityPolicyPermitsJSAction(
         AreArgumentsTrustedForEnsureCSPDoesNotBlockStringCompilation(
             cx, aCodeString, aCompilationType, aParameterStrings, aBodyString,
             aParameterArgs, aBodyArg, subjectPrincipal, error);
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ssm7_pending_exc(error.MaybeSetPendingException(cx) ? 1 : 0) != 0) {
+    #else
     if (error.MaybeSetPendingException(cx)) {
+    #endif
       return false;
     }
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ssm7_args_untrusted(areArgumentsTrusted ? 1 : 0) != 0) {
+    #else
     if (!areArgumentsTrusted) {
+    #endif
       *aOutCanCompileStrings = false;
       return true;
     }
@@ -468,7 +496,11 @@ bool nsScriptSecurityManager::ContentSecurityPolicyPermitsJSAction(
   // Check if Eval is allowed per firefox hardening policy
   bool contextForbidsEval =
       (subjectPrincipal->IsSystemPrincipal() || XRE_IsE10sParentProcess());
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ssm7_forbids_eval(contextForbidsEval ? 1 : 0) != 0) {
+  #else
   if (contextForbidsEval) {
+  #endif
     nsAutoJSString scriptSample;
     if (aKind == JS::RuntimeCode::JS &&
         NS_WARN_IF(!scriptSample.init(cx, aCodeString))) {
@@ -488,7 +520,11 @@ bool nsScriptSecurityManager::ContentSecurityPolicyPermitsJSAction(
     csp = PolicyContainer::GetCSP(win->GetPolicyContainer());
   }
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ssm7_no_csp_a(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(csp.get()))) != 0) {
+  #else
   if (!csp) {
+  #endif
     // Get the CSP for addon sandboxes.  If the principal is expanded and has a
     // csp, we're probably in luck.
     auto* basePrin = BasePrincipal::Cast(subjectPrincipal);
@@ -497,7 +533,11 @@ bool nsScriptSecurityManager::ContentSecurityPolicyPermitsJSAction(
       basePrin->As<ExpandedPrincipal>()->GetCsp(getter_AddRefs(csp));
     }
     // don't do anything unless there's a CSP
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ssm7_no_csp_b(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(csp.get()))) != 0) {
+    #else
     if (!csp) {
+    #endif
       *aOutCanCompileStrings = true;
       return true;
     }

@@ -52,7 +52,11 @@ static bool ToStringGuts(XPCCallContext& ccx) {
   UniqueChars sz;
   XPCWrappedNative* wrapper = ccx.GetWrapper();
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wnjo3_has_wrapper(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(wrapper))) != 0) {
+  #else
   if (wrapper) {
+  #endif
     sz.reset(wrapper->ToString(ccx.GetTearOff()));
   } else {
     sz = JS_smprintf("[xpconnect wrapped native prototype]");
@@ -64,7 +68,11 @@ static bool ToStringGuts(XPCCallContext& ccx) {
   }
 
   JSString* str = JS_NewStringCopyZ(ccx, sz.get());
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wnjo3_no_str_a(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(str))) != 0) {
+  #else
   if (!str) {
+  #endif
     return false;
   }
 
@@ -78,12 +86,20 @@ static bool XPC_WN_Shared_ToString(JSContext* cx, unsigned argc, Value* vp) {
   CallArgs args = CallArgsFromVp(argc, vp);
 
   RootedObject obj(cx);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wnjo3_compute_this_fail(args.computeThis(cx, &obj) ? 1 : 0) != 0) {
+  #else
   if (!args.computeThis(cx, &obj)) {
+  #endif
     return false;
   }
 
   XPCCallContext ccx(cx, obj);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wnjo3_ccx_invalid(ccx.IsValid() ? 1 : 0) != 0) {
+  #else
   if (!ccx.IsValid()) {
+  #endif
     return Throw(NS_ERROR_XPC_BAD_OP_ON_WN_PROTO, cx);
   }
   ccx.SetName(ccx.GetContext()->GetStringID(XPCJSContext::IDX_TO_STRING));
@@ -95,7 +111,11 @@ static bool XPC_WN_Shared_ToSource(JSContext* cx, unsigned argc, Value* vp) {
   CallArgs args = CallArgsFromVp(argc, vp);
   static constexpr std::string_view empty = "({})";
   JSString* str = JS_NewStringCopyN(cx, empty.data(), empty.length());
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wnjo3_no_str_b(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(str))) != 0) {
+  #else
   if (!str) {
+  #endif
     return false;
   }
   args.rval().setString(str);
@@ -107,7 +127,11 @@ static bool XPC_WN_Shared_toPrimitive(JSContext* cx, unsigned argc, Value* vp) {
   CallArgs args = CallArgsFromVp(argc, vp);
 
   RootedObject obj(cx);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wnjo3_val_to_obj_fail(JS_ValueToObject(cx, args.thisv(), &obj) ? 1 : 0) != 0) {
+  #else
   if (!JS_ValueToObject(cx, args.thisv(), &obj)) {
+  #endif
     return false;
   }
   XPCCallContext ccx(cx, obj);
@@ -115,7 +139,11 @@ static bool XPC_WN_Shared_toPrimitive(JSContext* cx, unsigned argc, Value* vp) {
   THROW_AND_RETURN_IF_BAD_WRAPPER(cx, wrapper);
 
   JSType hint;
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wnjo3_hint_fail(GetFirstArgumentAsTypeHint(cx, args, &hint) ? 1 : 0) != 0) {
+  #else
   if (!GetFirstArgumentAsTypeHint(cx, args, &hint)) {
+  #endif
     return false;
   }
 
@@ -138,11 +166,19 @@ static bool XPC_WN_Shared_toPrimitive(JSContext* cx, unsigned argc, Value* vp) {
 #else
   if (member && member->IsMethod()) {
 #endif
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wnjo3_call_method_fail(XPCWrappedNative::CallMethod(ccx) ? 1 : 0) != 0) {
+    #else
     if (!XPCWrappedNative::CallMethod(ccx)) {
+    #endif
       return false;
     }
 
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wnjo3_rval_primitive(args.rval().isPrimitive() ? 1 : 0) != 0) {
+    #else
     if (args.rval().isPrimitive()) {
+    #endif
       return true;
     }
   }
@@ -212,7 +248,11 @@ static JSObject* GetDoubleWrappedJSObject(XPCCallContext& ccx,
   {
     nsCOMPtr<nsIXPConnectWrappedJS> underware =
         do_QueryInterface(wrapper->GetIdentityObject());
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wnjo3_no_underware(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(underware))) != 0) {
+    #else
     if (!underware) {
+    #endif
       return nullptr;
     }
     RootedObject mainObj(ccx, underware->GetJSObject());

@@ -41,7 +41,11 @@ bool AutoScriptEvaluate::StartEvaluating(HandleObject scope) {
   MOZ_ASSERT(!mEvaluated,
              "AutoScriptEvaluate::Evaluate should only be called once");
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wjsc4_no_jcx(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(mJSContext))) != 0) {
+  #else
   if (!mJSContext) {
+  #endif
     return true;
   }
 
@@ -149,7 +153,11 @@ JSObject* nsXPCWrappedJS::CallQueryInterfaceOnJSObject(JSContext* cx,
 
   // XXX we should install an error reporter that will send reports to
   // the JS error console service.
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wjsc4_start_eval_fail(scriptEval.StartEvaluating(scope) ? 1 : 0) != 0) {
+  #else
   if (!scriptEval.StartEvaluating(scope)) {
+  #endif
     return nullptr;
   }
 
@@ -162,13 +170,21 @@ JSObject* nsXPCWrappedJS::CallQueryInterfaceOnJSObject(JSContext* cx,
 
   dom::MozQueryInterface* mozQI = nullptr;
   if (NS_SUCCEEDED(UNWRAP_OBJECT(MozQueryInterface, &fun, mozQI))) {
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wjsc4_queries_to(mozQI->QueriesTo(aIID) ? 1 : 0) != 0) {
+    #else
     if (mozQI->QueriesTo(aIID)) {
+    #endif
       return jsobj.get();
     }
     return nullptr;
   }
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wjsc4_id_to_jsval_fail(xpc::ID2JSValue(cx, aIID, &arg) ? 1 : 0) != 0) {
+  #else
   if (!xpc::ID2JSValue(cx, aIID, &arg)) {
+  #endif
     return nullptr;
   }
 
@@ -178,11 +194,23 @@ JSObject* nsXPCWrappedJS::CallQueryInterfaceOnJSObject(JSContext* cx,
 
   bool success =
       JS_CallFunctionValue(cx, jsobj, fun, HandleValueArray(arg), &retval);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wjsc4_fail_and_pending(!success ? (JS_IsExceptionPending(cx) ? 1 : 2) : 0) != 0) {
+  #else
   if (!success && JS_IsExceptionPending(cx)) {
+  #endif
     RootedValue jsexception(cx, NullValue());
 
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wjsc4_got_pending_exc(JS_GetPendingException(cx, &jsexception) ? 1 : 0) != 0) {
+    #else
     if (JS_GetPendingException(cx, &jsexception)) {
+    #endif
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_wjsc4_exc_is_obj(jsexception.isObject() ? 1 : 0) != 0) {
+      #else
       if (jsexception.isObject()) {
+      #endif
         // XPConnect may have constructed an object to represent a
         // C++ QI failure. See if that is the case.
         JS::Rooted<JSObject*> exceptionObj(cx, &jsexception.toObject());
@@ -256,7 +284,11 @@ NS_IMPL_ISUPPORTS(WrappedJSNamed, nsINamed)
 // static
 nsresult nsXPCWrappedJS::DelegatedQueryInterface(REFNSIID aIID,
                                                  void** aInstancePtr) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wjsc4_is_holder_iid(aIID.Equals(NS_GET_IID(nsIXPConnectJSObjectHolder)) ? 1 : 0) != 0) {
+  #else
   if (aIID.Equals(NS_GET_IID(nsIXPConnectJSObjectHolder))) {
+  #endif
     // This needs to call NS_ADDREF directly instead of using nsCOMPtr<>,
     // because the latter does a QI in an assert, and we're already in a QI, so
     // it would cause infinite recursion.
@@ -269,7 +301,11 @@ nsresult nsXPCWrappedJS::DelegatedQueryInterface(REFNSIID aIID,
   // setting up our AutoEntryScript if we are.  Don't bother doing that check
   // if our IID is nsISupports: we know that's not builtinclass, and we QI to
   // it a _lot_.
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wjsc4_not_isup_iid(aIID.Equals(NS_GET_IID(nsISupports)) ? 1 : 0) != 0) {
+  #else
   if (!aIID.Equals(NS_GET_IID(nsISupports))) {
+  #endif
     const nsXPTInterfaceInfo* info = nsXPTInterfaceInfo::ByIID(aIID);
 #ifdef MOZ_FIREBLOOD_GECKO
     if (fb_mod_wjsc3_no_info_or_builtin_b(info ? 1 : 0, (info && info->IsBuiltinClass()) ? 1 : 0) != 0) {
@@ -305,7 +341,11 @@ nsresult nsXPCWrappedJS::DelegatedQueryInterface(REFNSIID aIID,
   AutoEntryScript aes(nativeGlobal, "XPCWrappedJS QueryInterface",
                       /* aIsMainThread = */ true);
   XPCCallContext ccx(aes.cx());
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wjsc4_ccx_invalid(ccx.IsValid() ? 1 : 0) != 0) {
+  #else
   if (!ccx.IsValid()) {
+  #endif
     *aInstancePtr = nullptr;
     return NS_NOINTERFACE;
   }

@@ -249,7 +249,11 @@ struct IncompleteTaskMarker : BaseMarkerType<IncompleteTaskMarker> {
 
 // Wrap task->Run() so that we can add markers for it
 Task::TaskResult TaskController::RunTask(Task* aTask) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_tct2_no_markers(profiler_is_collecting_markers() ? 1 : 0) != 0) {
+  #else
   if (!profiler_is_collecting_markers()) {
+  #endif
     return aTask->Run();
   }
 
@@ -263,7 +267,11 @@ Task::TaskResult TaskController::RunTask(Task* aTask) {
 
   auto result = aTask->Run();
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_tct2_prof_markers(profiler_thread_is_being_profiled_for_markers() ? 1 : 0) != 0) {
+  #else
   if (profiler_thread_is_being_profiled_for_markers()) {
+  #endif
     AUTO_PROFILER_LABEL("AutoProfileTask", PROFILER);
     AUTO_PROFILER_STATS(AUTO_PROFILE_TASK);
     auto priority = aTask->GetPriority();
@@ -359,7 +367,11 @@ Task* Task::GetHighestPriorityDependency() {
     auto iter = currentTask->mDependencies.begin();
 
     while (iter != currentTask->mDependencies.end()) {
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_tct2_iter_completed((*iter)->mCompleted ? 1 : 0) != 0) {
+      #else
       if ((*iter)->mCompleted) {
+      #endif
         auto oldIter = iter;
         iter++;
         // Completed tasks are removed here to prevent needlessly keeping them
@@ -482,7 +494,11 @@ void TaskController::SetPerformanceCounterState(
 void TaskController::Shutdown() {
   InputTaskManager::Cleanup();
   VsyncTaskManager::Cleanup();
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_tct2_has_singleton(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(sSingleton.get()))) != 0) {
+  #else
   if (sSingleton) {
+  #endif
     sSingleton->ShutdownThreadPoolInternal();
     sSingleton = nullptr;
   }
@@ -495,7 +511,11 @@ void TaskController::Shutdown() {
   // ShutdownPhase::AppShutdownConfirmed, so most likely it's already gone.
   sPurgeTaskQueued = false;
   sPurgeTask = nullptr;
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_tct2_cleanup_later(sMemoryCleanupWantsLater ? 1 : 0) != 0) {
+  #else
   if (sMemoryCleanupWantsLater) {
+  #endif
     sMemoryCleanupWantsLater->Cancel();
     sMemoryCleanupWantsLater = nullptr;
     sMemoryCleanupWantsLaterScheduled = false;
@@ -529,7 +549,11 @@ void TaskController::RunPoolThread(PoolThread* aThread) {
 
   MutexAutoLock lock(mGraphMutex);
   while (!mShuttingDown) {
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_tct2_no_cur_task(aThread->mCurrentTask ? 1 : 0) != 0) {
+    #else
     if (!aThread->mCurrentTask) {
+    #endif
       AUTO_PROFILER_LABEL("TaskController::RunPoolThread", IDLE);
       aThread->mThreadCV.Wait();
       continue;
@@ -545,7 +569,11 @@ void TaskController::RunPoolThread(PoolThread* aThread) {
 
     task->mInProgress = false;
 
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_tct2_task_incomplete(taskCompleted ? 1 : 0) != 0) {
+    #else
     if (!taskCompleted) {
+    #endif
       // Presumably this task was interrupted, leave its dependencies
       // unresolved and reinsert into the queue.
       auto insertion = mThreadableTasks.insert(aThread->mCurrentTask);
@@ -601,7 +629,11 @@ void TaskController::AddTask(already_AddRefed<Task> aTask) {
   if (task->GetKind() == Task::Kind::OffMainThreadOnly) {
 #endif
     MutexAutoLock lock(mPoolInitializationMutex);
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_tct2_pool_uninit(mThreadPoolInitialized ? 1 : 0) != 0) {
+    #else
     if (!mThreadPoolInitialized) {
+    #endif
       InitializeThreadPool();
     }
   }
@@ -623,7 +655,11 @@ void TaskController::AddTask(already_AddRefed<Task> aTask) {
     task->mPriorityModifier = manager->mCurrentPriorityModifier;
   }
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_tct2_prof_active(profiler_is_active_and_unpaused() ? 1 : 0) != 0) {
+  #else
   if (profiler_is_active_and_unpaused()) {
+  #endif
     task->mInsertionTime = TimeStamp::Now();
   }
 
@@ -692,7 +728,11 @@ bool TaskController::MaybeDispatchOneThreadableTask(
   }
 
   auto [task, effetivePriority] = TakeThreadableTaskToRun(aProofOfLock);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_tct2_no_task(task ? 1 : 0) != 0) {
+  #else
   if (!task) {
+  #endif
     return false;
   }
 
