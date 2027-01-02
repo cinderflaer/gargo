@@ -10,6 +10,9 @@
 #include "SharedSurface.h"
 #include "gfx2DGlue.h"
 #include "mozilla/gfx/BuildConstants.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::gl {
 
@@ -36,7 +39,12 @@ UniquePtr<SwapChainPresenter> SwapChain::Acquire(
 
   // When pooling is disabled, recycling of SharedSurfaces is managed by the
   // owner of the SwapChain by calling StoreRecycledSurface().
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_glsb_should_reuse(!mPool.empty() ? 1 : 0, mPoolLimit,
+                               mPool.size()) != 0) {
+#else
   if (!mPool.empty() && (!mPoolLimit || mPool.size() >= mPoolLimit)) {
+#endif
     surf = mPool.front();
     mPool.pop();
   }
@@ -68,8 +76,14 @@ bool SwapChain::StoreRecycledSurface(
   MOZ_ASSERT(mFactory);
   // Don't allow external recycled surfaces if SwapChain is managing own pool.
   MOZ_ASSERT(!mPoolLimit);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_glsb_can_store_recycled(
+          mPoolLimit, mFactory != nullptr ? 1 : 0,
+          (mFactory && surf->mDesc.gl == mFactory->mDesc.gl) ? 1 : 0) == 0) {
+#else
   if (mPoolLimit > 0 || !mFactory ||
       NS_WARN_IF(surf->mDesc.gl != mFactory->mDesc.gl)) {
+#endif
     // Ensure we don't accidentally store an expired shared surface or from a
     // different context.
     return false;

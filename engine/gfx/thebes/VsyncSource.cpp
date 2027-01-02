@@ -9,6 +9,9 @@
 #include "mozilla/VsyncDispatcher.h"
 #include "nsThreadUtils.h"
 #include "nsXULAppAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef MOZ_WAYLAND
 #  include "WaylandVsyncSource.h"
@@ -124,7 +127,12 @@ void VsyncSource::UpdateVsyncStatus() {
     DisableVsync();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_vsync_status_mismatch(IsVsyncEnabled() ? 1 : 0,
+                                   enableVsync ? 1 : 0) != 0) {
+#else
   if (IsVsyncEnabled() != enableVsync) {
+#endif
     NS_WARNING("Vsync status did not change.");
   }
 }
@@ -144,11 +152,20 @@ Maybe<TimeDuration> VsyncSource::GetFastestVsyncRate() {
 #ifdef MOZ_WAYLAND
     Maybe<TimeDuration> waylandRate = WaylandVsyncSource::GetFastestVsyncRate();
     if (waylandRate) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_vsync_should_replace(retVal ? 1 : 0,
+                                      (retVal && *waylandRate < *retVal) ? 1
+                                                                         : 0) !=
+          0) {
+        retVal.emplace(*waylandRate);
+      }
+#else
       if (!retVal) {
         retVal.emplace(*waylandRate);
       } else if (*waylandRate < *retVal) {
         retVal = waylandRate;
       }
+#endif
     }
 #endif
   }

@@ -6,6 +6,9 @@
 
 #include "mozilla/BinarySearch.h"
 #include "mozilla/gfx/Logging.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 struct SkippedRangeStartComparator {
   const uint32_t mOffset;
@@ -21,7 +24,12 @@ void gfxSkipCharsIterator::SetOriginalOffset(int32_t aOffset) {
   if (MOZ_UNLIKELY(uint32_t(aOffset) > mSkipChars->mCharCount)) {
     gfxCriticalError() << "invalid offset " << aOffset
                        << " for gfxSkipChars length " << mSkipChars->mCharCount;
+#ifdef MOZ_FIREBLOOD_GECKO
+    aOffset =
+        static_cast<int32_t>(fb_gfx_skip_clamp_offset(aOffset, mSkipChars->mCharCount));
+#else
     aOffset = mSkipChars->mCharCount;
+#endif
   }
 
   mOriginalStringOffset = aOffset;
@@ -46,6 +54,14 @@ void gfxSkipCharsIterator::SetOriginalOffset(int32_t aOffset) {
   mozilla::BinarySearchIf(ranges, 0, rangeCount,
                           SkippedRangeStartComparator(aOffset), &idx);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool ltStart = idx < rangeCount && uint32_t(aOffset) < ranges[idx].Start();
+  mCurrentRangeIndex = fb_gfx_skip_range_idx(idx, rangeCount, ltStart ? 1 : 0);
+  if (mCurrentRangeIndex == -1) {
+    mSkippedStringOffset = aOffset;
+    return;
+  }
+#else
   if (idx == rangeCount) {
     mCurrentRangeIndex = rangeCount - 1;
   } else if (uint32_t(aOffset) < ranges[idx].Start()) {
@@ -57,14 +73,20 @@ void gfxSkipCharsIterator::SetOriginalOffset(int32_t aOffset) {
   } else {
     mCurrentRangeIndex = idx;
   }
+#endif
 
   const gfxSkipChars::SkippedRange& r = ranges[mCurrentRangeIndex];
+#ifdef MOZ_FIREBLOOD_GECKO
+  mSkippedStringOffset = fb_gfx_skip_orig_to_skipped(
+      uint32_t(aOffset), r.End(), r.SkippedOffset(), r.NextDelta());
+#else
   if (uint32_t(aOffset) < r.End()) {
     mSkippedStringOffset = r.SkippedOffset();
     return;
   }
 
   mSkippedStringOffset = aOffset - r.NextDelta();
+#endif
 }
 
 struct SkippedRangeOffsetComparator {
@@ -96,6 +118,16 @@ void gfxSkipCharsIterator::SetSkippedOffset(uint32_t aOffset) {
   mozilla::BinarySearchIf(ranges, 0, rangeCount,
                           SkippedRangeOffsetComparator(aOffset), &idx);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool ltSkipped =
+      idx < rangeCount && aOffset < ranges[idx].SkippedOffset();
+  mCurrentRangeIndex =
+      fb_gfx_skip_range_idx(idx, rangeCount, ltSkipped ? 1 : 0);
+  if (mCurrentRangeIndex == -1) {
+    mOriginalStringOffset = aOffset;
+    return;
+  }
+#else
   if (idx == rangeCount) {
     mCurrentRangeIndex = rangeCount - 1;
   } else if (aOffset < ranges[idx].SkippedOffset()) {
@@ -107,9 +139,15 @@ void gfxSkipCharsIterator::SetSkippedOffset(uint32_t aOffset) {
   } else {
     mCurrentRangeIndex = idx;
   }
+#endif
 
   const gfxSkipChars::SkippedRange& r = ranges[mCurrentRangeIndex];
+#ifdef MOZ_FIREBLOOD_GECKO
+  mOriginalStringOffset =
+      fb_gfx_skip_skipped_to_orig(r.End(), aOffset, r.SkippedOffset());
+#else
   mOriginalStringOffset = r.End() + aOffset - r.SkippedOffset();
+#endif
 }
 
 bool gfxSkipCharsIterator::IsOriginalCharSkipped(int32_t* aRunLength) const {
@@ -142,5 +180,10 @@ bool gfxSkipCharsIterator::IsOriginalCharSkipped(int32_t* aRunLength) const {
     *aRunLength = end - mOriginalStringOffset;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_skip_is_at_end(mSkipChars->mCharCount,
+                               uint32_t(mOriginalStringOffset)) != 0;
+#else
   return mSkipChars->mCharCount == uint32_t(mOriginalStringOffset);
+#endif
 }

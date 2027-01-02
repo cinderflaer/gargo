@@ -9,6 +9,9 @@
 #include "nsIFrame.h"
 #include "nsStyleStruct.h"
 #include "nsStyleUtil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -16,7 +19,13 @@ template <>
 bool StyleColor::MaybeTransparent() const {
   // We know that the color is opaque when it's a numeric color with
   // alpha == 1.0.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isAbs = IsAbsolute();
+  return fb_gfx_sc_maybe_transparent(isAbs ? 1 : 0,
+                                     isAbs ? AsAbsolute().alpha : 0.0f) != 0;
+#else
   return !IsAbsolute() || AsAbsolute().alpha != 1.0f;
+#endif
 }
 
 template <>
@@ -133,12 +142,19 @@ nscolor StyleAbsoluteColor::ToColor() const {
   // We KNOW the values are in srgb so we can do a quick gamut limit check
   // here and avoid calling into Servo_GamutMapColorUsing* and let it
   // return early anyway.
+#ifdef MOZ_FIREBLOOD_GECKO
+  auto isColorInGamut =
+      fb_gfx_sc_in_gamut(translatedColor.components._0,
+                         translatedColor.components._1,
+                         translatedColor.components._2, MIN, MAX) != 0;
+#else
   auto isColorInGamut = translatedColor.components._0 >= MIN &&
                         translatedColor.components._0 <= MAX &&
                         translatedColor.components._1 >= MIN &&
                         translatedColor.components._1 <= MAX &&
                         translatedColor.components._2 >= MIN &&
                         translatedColor.components._2 <= MAX;
+#endif
 
   if (!isColorInGamut) {
     switch (StaticPrefs::layout_css_gamut_mapping_method()) {
@@ -155,12 +171,21 @@ nscolor StyleAbsoluteColor::ToColor() const {
         // If gamut mapping is not enabled, we just naively clip the colors at
         // sRGB gamut limits. This will go away completely when gamut mapping is
         // enabled.
+#ifdef MOZ_FIREBLOOD_GECKO
+        translatedColor.components._0 =
+            fb_gfx_sc_clamp_channel(translatedColor.components._0, MIN, MAX);
+        translatedColor.components._1 =
+            fb_gfx_sc_clamp_channel(translatedColor.components._1, MIN, MAX);
+        translatedColor.components._2 =
+            fb_gfx_sc_clamp_channel(translatedColor.components._2, MIN, MAX);
+#else
         translatedColor.components._0 =
             std::clamp(translatedColor.components._0, MIN, MAX);
         translatedColor.components._1 =
             std::clamp(translatedColor.components._1, MIN, MAX);
         translatedColor.components._2 =
             std::clamp(translatedColor.components._2, MIN, MAX);
+#endif
     }
   }
 

@@ -5,6 +5,9 @@
 #include "gfxGlyphExtents.h"
 
 #include "gfxTextRun.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -73,7 +76,11 @@ gfxGlyphExtents::GlyphWidths::~GlyphWidths() {
   uint32_t i, count = mBlocks.Length();
   for (i = 0; i < count; ++i) {
     uintptr_t bits = mBlocks[i];
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_glyph_is_heap_block(static_cast<uint64_t>(bits)) != 0) {
+#else
     if (bits && !(bits & 0x1)) {
+#endif
       delete[] reinterpret_cast<uint16_t*>(bits);
     }
   }
@@ -85,7 +92,11 @@ uint32_t gfxGlyphExtents::GlyphWidths::SizeOfExcludingThis(
   uint32_t size = mBlocks.ShallowSizeOfExcludingThis(aMallocSizeOf);
   for (i = 0; i < mBlocks.Length(); ++i) {
     uintptr_t bits = mBlocks[i];
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_glyph_is_heap_block(static_cast<uint64_t>(bits)) != 0) {
+#else
     if (bits && !(bits & 0x1)) {
+#endif
       size += aMallocSizeOf(reinterpret_cast<void*>(bits));
     }
   }
@@ -93,7 +104,11 @@ uint32_t gfxGlyphExtents::GlyphWidths::SizeOfExcludingThis(
 }
 
 void gfxGlyphExtents::GlyphWidths::Set(uint32_t aGlyphID, uint16_t aWidth) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t block = fb_gfx_glyph_block_index(aGlyphID, BLOCK_SIZE_BITS);
+#else
   uint32_t block = aGlyphID >> BLOCK_SIZE_BITS;
+#endif
   uint32_t len = mBlocks.Length();
   if (block >= len) {
     uintptr_t* elems = mBlocks.AppendElements(block + 1 - len);
@@ -102,7 +117,11 @@ void gfxGlyphExtents::GlyphWidths::Set(uint32_t aGlyphID, uint16_t aWidth) {
   }
 
   uintptr_t bits = mBlocks[block];
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t glyphOffset = fb_gfx_glyph_offset(aGlyphID, BLOCK_SIZE);
+#else
   uint32_t glyphOffset = aGlyphID & (BLOCK_SIZE - 1);
+#endif
   if (!bits) {
     mBlocks[block] = MakeSingle(glyphOffset, aWidth);
     return;

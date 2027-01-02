@@ -11,6 +11,9 @@
 #include "nsStreamUtils.h"
 #include "nsString.h"
 #include "prprf.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -67,10 +70,15 @@ nsWebPEncoder::InitFromData(const uint8_t* aData, uint32_t /*aLength*/,
 
   // Stride is the padded width of each row, so it better be longer (I'm afraid
   // people will not understand what stride means, so check it well)
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t bpp = (aInputFormat == INPUT_FORMAT_RGB) ? 3u : 4u;
+  if (fb_gfx_webp_valid_stride(bpp, aWidth, aStride) == 0) {
+#else
   if ((aInputFormat == INPUT_FORMAT_RGB && aStride < aWidth * 3) ||
       ((aInputFormat == INPUT_FORMAT_RGBA ||
         aInputFormat == INPUT_FORMAT_HOSTARGB) &&
        aStride < aWidth * 4)) {
+#endif
     NS_WARNING("Invalid stride for InitFromData");
     return NS_ERROR_INVALID_ARG;
   }
@@ -91,7 +99,12 @@ nsWebPEncoder::InitFromData(const uint8_t* aData, uint32_t /*aLength*/,
       nsCString value = NS_ConvertUTF16toUTF8(
           Substring(aOutputOptions, qualityPrefix.Length()));
       int newquality = -1;
-      if (PR_sscanf(value.get(), "%d", &newquality) == 1) {
+      const int parsed = PR_sscanf(value.get(), "%d", &newquality);
+#ifdef MOZ_FIREBLOOD_GECKO
+      quality = fb_gfx_webp_clamp_quality(parsed == 1 ? 1 : 0, newquality,
+                                          quality);
+#else
+      if (parsed == 1) {
         if (newquality >= 0 && newquality <= 100) {
           quality = newquality;
         } else {
@@ -104,6 +117,7 @@ nsWebPEncoder::InitFromData(const uint8_t* aData, uint32_t /*aLength*/,
             "Quality value invalid, should be integer 0-100,"
             " using default");
       }
+#endif
     } else {
       return NS_ERROR_INVALID_ARG;
     }
@@ -143,7 +157,13 @@ nsWebPEncoder::InitFromData(const uint8_t* aData, uint32_t /*aLength*/,
         const uint32_t& pixelIn =
             ((const uint32_t*)(aData))[y * aStride / 4 + x];
         uint8_t* pixelOut = &aDest[y * aStride + x * 4];
-
+#ifdef MOZ_FIREBLOOD_GECKO
+        uint32_t rgba = fb_gfx_webp_argb_to_rgba(pixelIn);
+        pixelOut[0] = static_cast<uint8_t>(rgba & 0xffu);
+        pixelOut[1] = static_cast<uint8_t>((rgba >> 8) & 0xffu);
+        pixelOut[2] = static_cast<uint8_t>((rgba >> 16) & 0xffu);
+        pixelOut[3] = static_cast<uint8_t>((rgba >> 24) & 0xffu);
+#else
         uint8_t alpha = (pixelIn & 0xff000000) >> 24;
         pixelOut[3] = alpha;
         if (alpha == 255) {
@@ -158,6 +178,7 @@ nsWebPEncoder::InitFromData(const uint8_t* aData, uint32_t /*aLength*/,
           pixelOut[1] = (((pixelIn & 0x00ff00) >> 8) * 255 + alpha / 2) / alpha;
           pixelOut[2] = (((pixelIn & 0x0000ff)) * 255 + alpha / 2) / alpha;
         }
+#endif
       }
     }
 
@@ -262,9 +283,14 @@ nsWebPEncoder::ReadSegments(nsWriteSegmentFun aWriter, void* aClosure,
     return mFinished ? NS_OK : NS_BASE_STREAM_WOULD_BLOCK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  aCount =
+      fb_gfx_webp_max_read(mImageBufferUsed, mImageBufferReadPoint, aCount);
+#else
   if (aCount > maxCount) {
     aCount = maxCount;
   }
+#endif
   nsresult rv = aWriter(
       this, aClosure,
       reinterpret_cast<const char*>(mImageBuffer + mImageBufferReadPoint), 0,
@@ -297,11 +323,15 @@ nsWebPEncoder::AsyncWait(nsIInputStreamCallback* aCallback, uint32_t aFlags,
 
   mCallbackTarget = aTarget;
   // 0 means "any number of bytes except 0"
+#ifdef MOZ_FIREBLOOD_GECKO
+  mNotifyThreshold = fb_gfx_webp_notify_threshold(aRequestedCount);
+#else
   mNotifyThreshold = aRequestedCount;
   if (!aRequestedCount) {
     mNotifyThreshold = 1024;  // 1 KB seems good.  We don't want to
                               // notify incessantly
   }
+#endif
 
   // We set the callback absolutely last, because NotifyListener uses it to
   // determine if someone needs to be notified.  If we don't set it last,

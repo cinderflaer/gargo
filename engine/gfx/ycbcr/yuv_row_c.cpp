@@ -3,6 +3,9 @@
 // found in the LICENSE file.
 
 #include "yuv_row.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #define DCHECK(a)
 
@@ -23,6 +26,19 @@ static inline void YuvPixel(uint8_t y,
   int r = kCoefficientsRgbY[256+u][2];
   int a = kCoefficientsRgbY[256+u][3];
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  b = fb_gfx_yuv_paddsw(b, kCoefficientsRgbY[512 + v][0]);
+  g = fb_gfx_yuv_paddsw(g, kCoefficientsRgbY[512 + v][1]);
+  r = fb_gfx_yuv_paddsw(r, kCoefficientsRgbY[512 + v][2]);
+  a = fb_gfx_yuv_paddsw(a, kCoefficientsRgbY[512 + v][3]);
+
+  b = fb_gfx_yuv_paddsw(b, kCoefficientsRgbY[y][0]);
+  g = fb_gfx_yuv_paddsw(g, kCoefficientsRgbY[y][1]);
+  r = fb_gfx_yuv_paddsw(r, kCoefficientsRgbY[y][2]);
+  a = fb_gfx_yuv_paddsw(a, kCoefficientsRgbY[y][3]);
+
+  *reinterpret_cast<uint32_t*>(rgb_buf) = fb_gfx_yuv_pack_bgra(b, g, r, a);
+#else
   b = paddsw(b, kCoefficientsRgbY[512+v][0]);
   g = paddsw(g, kCoefficientsRgbY[512+v][1]);
   r = paddsw(r, kCoefficientsRgbY[512+v][2]);
@@ -42,6 +58,7 @@ static inline void YuvPixel(uint8_t y,
                                           (packuswb(g) << 8) |
                                           (packuswb(r) << 16) |
                                           (packuswb(a) << 24);
+#endif
 }
 
 void FastConvertYUVToRGB32Row_C(const uint8_t* y_buf,
@@ -112,9 +129,15 @@ void LinearScaleYUVToRGB32Row_C(const uint8_t* y_buf,
     int v1 = v_buf[(x >> 17) + 1];
     int y_frac = (x & 65535);
     int uv_frac = ((x >> 1) & 65535);
+#ifdef MOZ_FIREBLOOD_GECKO
+    int y = fb_gfx_yuv_lerp_u8(y0, y1, y_frac);
+    int u = fb_gfx_yuv_lerp_u8(u0, u1, uv_frac);
+    int v = fb_gfx_yuv_lerp_u8(v0, v1, uv_frac);
+#else
     int y = (y_frac * y1 + (y_frac ^ 65535) * y0) >> 16;
     int u = (uv_frac * u1 + (uv_frac ^ 65535) * u0) >> 16;
     int v = (uv_frac * v1 + (uv_frac ^ 65535) * v0) >> 16;
+#endif
     YuvPixel(y, u, v, rgb_buf);
     x += source_dx;
     if ((i + 1) < width) {

@@ -7,6 +7,9 @@
 #include "RasterImage.h"
 #include "SurfacePipeFactory.h"
 #include "gfxPlatform.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::gfx;
 
@@ -73,7 +76,11 @@ LexerTransition<nsIconDecoder::State> nsIconDecoder::ReadHeader(
   }
 
   // The input is 32bpp, so we expect 4 bytes of data per pixel.
+#ifdef MOZ_FIREBLOOD_GECKO
+  mBytesPerRow = fb_gfx_icon_bytes_per_row(width);
+#else
   mBytesPerRow = width * 4;
+#endif
 
   // Post our size to the superclass.
   PostSize(width, height);
@@ -118,7 +125,13 @@ LexerTransition<nsIconDecoder::State> nsIconDecoder::ReadRowOfPixels(
                      Some(invalidRect->mOutputSpaceRect));
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_icon_is_finished(static_cast<int32_t>(result),
+                                 static_cast<int32_t>(WriteState::FINISHED)) !=
+                 0
+#else
   return result == WriteState::FINISHED
+#endif
              ? Transition::To(State::FINISH, 0)
              : Transition::To(State::ROW_OF_PIXELS, mBytesPerRow);
 }

@@ -11,6 +11,9 @@
 #include "nsPoint.h"
 #include "nsRect.h"
 #include "nsStyleStruct.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -19,8 +22,15 @@ ScrollSnapInfo::ScrollSnapInfo()
       mScrollSnapStrictnessY(StyleScrollSnapStrictness::None) {}
 
 bool ScrollSnapInfo::HasScrollSnapping() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_snap_has_snapping(static_cast<int32_t>(mScrollSnapStrictnessX),
+                                  static_cast<int32_t>(mScrollSnapStrictnessY),
+                                  static_cast<int32_t>(
+                                      StyleScrollSnapStrictness::None)) != 0;
+#else
   return mScrollSnapStrictnessY != StyleScrollSnapStrictness::None ||
          mScrollSnapStrictnessX != StyleScrollSnapStrictness::None;
+#endif
 }
 
 bool ScrollSnapInfo::HasSnapPositions() const {
@@ -29,10 +39,19 @@ bool ScrollSnapInfo::HasSnapPositions() const {
   }
 
   for (const auto& target : mSnapTargets) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_snap_target_active(
+            target.mSnapPoint.mX ? 1 : 0,
+            static_cast<int32_t>(mScrollSnapStrictnessX),
+            target.mSnapPoint.mY ? 1 : 0,
+            static_cast<int32_t>(mScrollSnapStrictnessY),
+            static_cast<int32_t>(StyleScrollSnapStrictness::None)) != 0) {
+#else
     if ((target.mSnapPoint.mX &&
          mScrollSnapStrictnessX != StyleScrollSnapStrictness::None) ||
         (target.mSnapPoint.mY &&
          mScrollSnapStrictnessY != StyleScrollSnapStrictness::None)) {
+#endif
       return true;
     }
   }
@@ -48,6 +67,34 @@ void ScrollSnapInfo::InitializeScrollSnapStrictness(
   mScrollSnapStrictnessX = StyleScrollSnapStrictness::None;
   mScrollSnapStrictnessY = StyleScrollSnapStrictness::None;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t axisIdx = -1;
+  switch (aDisplay->mScrollSnapType.axis) {
+    case StyleScrollSnapAxis::X:
+      axisIdx = 0;
+      break;
+    case StyleScrollSnapAxis::Y:
+      axisIdx = 1;
+      break;
+    case StyleScrollSnapAxis::Block:
+      axisIdx = 2;
+      break;
+    case StyleScrollSnapAxis::Inline:
+      axisIdx = 3;
+      break;
+    case StyleScrollSnapAxis::Both:
+      axisIdx = 4;
+      break;
+  }
+  const int32_t flags =
+      fb_gfx_snap_axes_flags(axisIdx, aWritingMode.IsVertical() ? 1 : 0);
+  if (flags & 1) {
+    mScrollSnapStrictnessX = aDisplay->mScrollSnapType.strictness;
+  }
+  if (flags & 2) {
+    mScrollSnapStrictnessY = aDisplay->mScrollSnapType.strictness;
+  }
+#else
   switch (aDisplay->mScrollSnapType.axis) {
     case StyleScrollSnapAxis::X:
       mScrollSnapStrictnessX = aDisplay->mScrollSnapType.strictness;
@@ -74,6 +121,7 @@ void ScrollSnapInfo::InitializeScrollSnapStrictness(
       mScrollSnapStrictnessY = aDisplay->mScrollSnapType.strictness;
       break;
   }
+#endif
 }
 
 void ScrollSnapInfo::ForEachValidTargetFor(
@@ -111,8 +159,13 @@ nscoord ScrollSnapRange::FindNearestSnapPoint(nscoord aDestination,
   const nscoord tolerance = StaticPrefs::layout_disable_pixel_alignment()
                                 ? 0
                                 : CSSPixel::ToAppUnits(CSSCoord(0.5f));
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_snap_nearest(aDestination, Start(), End(), aSnapportSize,
+                             tolerance);
+#else
   return std::clamp(aDestination, Start(),
                     std::max(Start(), End() - aSnapportSize + tolerance));
+#endif
 }
 
 std::ostream& operator<<(std::ostream& aStream,

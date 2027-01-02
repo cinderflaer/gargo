@@ -14841,6 +14841,81 @@ int32_t fb_gfx_dimg_size_matches(int32_t w1, int32_t h1, int32_t w2,
                                  int32_t h2);
 
 int32_t fb_gfx_fimg_is_non_anim(int32_t succeeded, int32_t animated);
+
+/* Wave 23 gfx/image/layout zero-alloc O(1) Pure-Blood replacements (339..369) */
+uint32_t fb_gfx_icon_bytes_per_row(uint8_t width);
+
+int32_t fb_gfx_icon_is_finished(int32_t write_state, int32_t finished_val);
+
+int32_t fb_gfx_webp_valid_stride(uint32_t fmt_bpp, uint32_t width,
+                                 uint32_t stride);
+
+int32_t fb_gfx_webp_clamp_quality(int32_t parsed_ok, int32_t q,
+                                  int32_t default_q);
+
+uint32_t fb_gfx_webp_argb_to_rgba(uint32_t pixel);
+
+uint32_t fb_gfx_webp_max_read(uint32_t used, uint32_t read_pt,
+                              uint32_t req_count);
+
+uint32_t fb_gfx_webp_notify_threshold(uint32_t req_count);
+
+int32_t fb_gfx_yuv_paddsw(int32_t x, int32_t y);
+
+uint32_t fb_gfx_yuv_pack_bgra(int32_t b, int32_t g, int32_t r, int32_t a);
+
+int32_t fb_gfx_yuv_lerp_u8(int32_t a, int32_t b, int32_t frac);
+
+uint32_t fb_gfx_skip_clamp_offset(int32_t offset, uint32_t char_count);
+
+int32_t fb_gfx_skip_range_idx(uint64_t idx, uint32_t range_count,
+                              int32_t lt_start);
+
+int32_t fb_gfx_skip_orig_to_skipped(uint32_t offset, uint32_t end,
+                                    uint32_t skipped_off, int32_t next_delta);
+
+int32_t fb_gfx_skip_skipped_to_orig(uint32_t end, uint32_t offset,
+                                    uint32_t skipped_off);
+
+int32_t fb_gfx_skip_is_at_end(uint32_t char_count, uint32_t orig_off);
+
+int32_t fb_gfx_glyph_is_heap_block(uint64_t bits);
+
+uint32_t fb_gfx_glyph_block_index(uint32_t glyph_id, uint32_t block_bits);
+
+uint32_t fb_gfx_glyph_offset(uint32_t glyph_id, uint32_t block_size);
+
+int32_t fb_gfx_sc_in_gamut(float c0, float c1, float c2, float min_v,
+                           float max_v);
+
+float fb_gfx_sc_clamp_channel(float v, float min_v, float max_v);
+
+int32_t fb_gfx_sc_maybe_transparent(int32_t is_abs, float alpha);
+
+int32_t fb_gfx_snap_has_snapping(int32_t sx, int32_t sy, int32_t none_val);
+
+int32_t fb_gfx_snap_target_active(int32_t has_x, int32_t sx, int32_t has_y,
+                                  int32_t sy, int32_t none_val);
+
+int32_t fb_gfx_snap_axes_flags(int32_t axis_idx, int32_t is_vertical);
+
+int32_t fb_gfx_snap_nearest(int32_t dest, int32_t start, int32_t end,
+                            int32_t port_size, int32_t tol);
+
+int32_t fb_gfx_dlcs_both_null(int32_t has_content, int32_t has_cb);
+
+int32_t fb_gfx_dlcs_can_intersect_inplace(int32_t has_mod, int32_t same_asr,
+                                          int32_t is_dp);
+
+int32_t fb_gfx_glsb_should_reuse(int32_t not_empty, uint64_t pool_limit,
+                                 uint64_t pool_size);
+
+int32_t fb_gfx_glsb_can_store_recycled(uint64_t pool_limit, int32_t has_factory,
+                                       int32_t same_gl);
+
+int32_t fb_gfx_vsync_should_replace(int32_t has_ret, int32_t new_lt_cur);
+
+int32_t fb_gfx_vsync_status_mismatch(int32_t is_enabled, int32_t want_enabled);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,
@@ -18299,6 +18374,133 @@ int32_t fb_net_addr_is_inet6(
 int32_t fb_net_dl_cleanup_temp(
     uint8_t has_loc,
     uint8_t is_temp);
+
+/* Wave 70: 28 exports across 10 netwerk & security/manager/ssl files */
+int32_t fb_net_bcs_read_action(
+    uint32_t status,
+    uint32_t closed_status,
+    uint8_t is_closed,
+    uint8_t is_nonblocking);
+
+int32_t fb_net_bcs_async_wait_action(
+    uint8_t has_callback,
+    uint8_t is_closed);
+
+int32_t fb_net_bcs_close_action(
+    uint8_t is_closed);
+
+uint64_t fb_net_abstream_slice_offset(
+    uint64_t buflen,
+    uint64_t byte_offset);
+
+uint64_t fb_net_abstream_slice_len(
+    uint64_t buflen,
+    uint64_t offset,
+    uint64_t req_len);
+
+int32_t fb_net_abstream_len_too_large(
+    uint64_t len);
+
+uint64_t fb_net_abstream_available(
+    uint8_t has_buf,
+    uint64_t buf_len,
+    uint64_t pos);
+
+uint32_t fb_net_abstream_chunk_len(
+    uint32_t req_count,
+    uint32_t remaining);
+
+int32_t fb_net_sloader_content_len_status(
+    int64_t content_length,
+    uint64_t size_max);
+
+int32_t fb_net_sloader_should_replace(
+    uint32_t rv,
+    uint32_t adopted_status);
+
+uint64_t fb_net_prestream_available(
+    uint64_t avail,
+    uint32_t mlen);
+
+uint32_t fb_net_prestream_read_len(
+    uint32_t mlen,
+    uint32_t req_count);
+
+int32_t fb_net_prestream_async_wait_mode(
+    uint32_t mlen,
+    uint8_t has_cb,
+    uint8_t has_target);
+
+int32_t fb_net_lci_is_anon(
+    uint32_t load_flags,
+    uint32_t anon_flag);
+
+int32_t fb_net_ischan_need_avail(
+    int64_t content_length);
+
+int32_t fb_net_ischan_avail_action(
+    uint32_t rv,
+    uint32_t closed_status,
+    uint8_t failed);
+
+int32_t fb_http_quic_should_cancel(
+    int32_t error_code);
+
+uint32_t fb_http_quic_sec_state(
+    uint32_t base_secure,
+    uint32_t cert_overridden,
+    uint8_t has_override,
+    uint32_t override_cat,
+    uint32_t error_unset);
+
+uint16_t fb_http_quic_proto_byte(
+    uint16_t proto_version);
+
+int32_t fb_http_connbase_can_change_state(
+    uint32_t next_state,
+    uint32_t cur_state);
+
+int32_t fb_http_connbase_should_skip_addr_metric(
+    uint8_t is_public,
+    uint8_t non_local_disabled,
+    uint8_t using_proxy);
+
+int32_t fb_http_connbase_tunnel_action(
+    uint32_t state,
+    uint32_t st_uninit,
+    uint32_t st_setting_up,
+    uint32_t st_request,
+    uint8_t using_connect);
+
+int32_t fb_http_connbase_handoff_action(
+    uint8_t handed_off,
+    uint8_t has_connect_start);
+
+int32_t fb_http_nulltx_try_claim(
+    uint8_t claimed);
+
+int32_t fb_http_nulltx_status_kind(
+    uint32_t status,
+    uint32_t resolving,
+    uint32_t resolved,
+    uint32_t connecting,
+    uint32_t connected,
+    uint32_t tls_start,
+    uint32_t tls_end);
+
+int32_t fb_http_nulltx_distributor_active(
+    uint8_t rv_ok,
+    uint8_t is_active);
+
+int32_t fb_sec_qwac_digest_action(
+    uint32_t digest_alg,
+    uint32_t sha256,
+    uint32_t sha384,
+    uint32_t sha512,
+    uint32_t sha1);
+
+int32_t fb_sec_qwac_rsa_bits_ok(
+    uint32_t modulus_bits);
 
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 

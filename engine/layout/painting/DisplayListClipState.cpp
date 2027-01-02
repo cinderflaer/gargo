@@ -6,6 +6,9 @@
 
 #include "DisplayItemClipChain.h"
 #include "nsDisplayList.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -14,7 +17,14 @@ const DisplayItemClipChain* DisplayListClipState::GetCurrentCombinedClipChain(
   if (mCurrentCombinedClipChainIsValid) {
     return mCurrentCombinedClipChain;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_dlcs_both_null(mClipChainContentDescendants != nullptr ? 1 : 0,
+                            mClipChainContainingBlockDescendants != nullptr
+                                ? 1
+                                : 0) != 0) {
+#else
   if (!mClipChainContentDescendants && !mClipChainContainingBlockDescendants) {
+#endif
     mCurrentCombinedClipChain = nullptr;
     mCurrentCombinedClipChainIsValid = true;
     return nullptr;
@@ -32,8 +42,17 @@ static void ApplyClip(nsDisplayListBuilder* aBuilder,
                       const ActiveScrolledRoot* aASR,
                       DisplayItemClipChain& aClipChainOnStack) {
   aClipChainOnStack.mASR = aASR;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool canIntersect =
+      fb_gfx_dlcs_can_intersect_inplace(
+          aClipToModify != nullptr ? 1 : 0,
+          (aClipToModify && aClipToModify->mASR == aASR) ? 1 : 0,
+          aClipChainOnStack.IsDisplayportClip() ? 1 : 0) != 0;
+  if (canIntersect) {
+#else
   if (aClipToModify && aClipToModify->mASR == aASR &&
       !aClipChainOnStack.IsDisplayportClip()) {
+#endif
     // Intersect with aClipToModify and replace the clip chain item.
     // Do not apply this optimization to displayport clips, because it would
     // break our ability to skip them in MaybeRemoveDisplayportClip().
