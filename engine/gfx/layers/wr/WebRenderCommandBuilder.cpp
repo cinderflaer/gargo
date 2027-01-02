@@ -1113,6 +1113,10 @@ class WebRenderGroupData : public WebRenderUserData {
 };
 
 ItemActivity CombineActivity(ItemActivity a, ItemActivity b) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<ItemActivity>(fb_gfx_wrcb8_combine_activity(
+      static_cast<uint32_t>(a), static_cast<uint32_t>(b)));
+#endif
   return a > b ? a : b;
 }
 
@@ -2921,6 +2925,9 @@ static uint16_t BlobTileSizeForBlur(float aStdDeviation) {
   while (tileSize < 5.0f * margin && tileSize < 2048) {
     tileSize *= 2;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return uint16_t(fb_gfx_wrcb8_tile_size_or_zero(uint32_t(tileSize)));
+#endif
   return tileSize > 512 ? uint16_t(tileSize) : 0;
 }
 

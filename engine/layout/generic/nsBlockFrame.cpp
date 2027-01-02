@@ -1202,6 +1202,11 @@ static SetsLineClamp IsLineClampStyle(const nsStyleDisplay* aStyleDisplay) {
 static bool IsLineClampStyleAndFrame(const nsBlockFrame* aFrame) {
   const auto setsLineClamp = IsLineClampStyle(aFrame->StyleDisplay());
   if (setsLineClamp != SetsLineClamp::YesLegacy) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_blkf8_is_line_clamp(
+               static_cast<int32_t>(setsLineClamp),
+               static_cast<int32_t>(SetsLineClamp::Yes)) != 0;
+#endif
     return setsLineClamp == SetsLineClamp::Yes;
   }
 
@@ -1377,6 +1382,10 @@ class MOZ_RAII LineClampLineIterator {
     MOZ_ASSERT(mEnteredLastFrameToExit,
                "Tried getting descendants' block end border and padding before "
                "entering a descendant.");
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_blkf8_bp_delta(mCurrentFrameOffset.mAccumulatedBEndBP,
+                                 mBPUntilLastFrame);
+#endif
     return mCurrentFrameOffset.mAccumulatedBEndBP - mBPUntilLastFrame;
   }
   nscoord GetBEndMargins() const {

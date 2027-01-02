@@ -773,6 +773,9 @@ int32_t nsTableFrame::DestroyAnonymousColFrames(int32_t aNumFrames) {
       break;
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_tblf8_remaining_cols(aNumFrames, numColsRemoved);
+#endif
   return (aNumFrames - numColsRemoved);
 }
 
@@ -3239,6 +3242,9 @@ Maybe<nscoord> nsTableFrame::GetNaturalBaselineBOffset(
       nsTableRowFrame* row = rgFrame->GetLastRow();
       if (row) {
         return TableBaseline(rgFrame, row).map([this, aWM](nscoord aBaseline) {
+#ifdef MOZ_FIREBLOOD_GECKO
+          return fb_gfx_tblf8_bsize_minus_baseline(BSize(aWM), aBaseline);
+#endif
           return BSize(aWM) - aBaseline;
         });
       }

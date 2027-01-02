@@ -2180,6 +2180,11 @@ class ScrollContainerFrame::AsyncSmoothMSDScroll final
   }
 
   bool WasTriggeredByScript() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_scrl8_triggered_by_script(
+               static_cast<int32_t>(mTriggeredByScript),
+               static_cast<int32_t>(ScrollTriggeredByScript::Yes)) != 0;
+#endif
     return mTriggeredByScript == ScrollTriggeredByScript::Yes;
   }
 
@@ -3609,10 +3614,16 @@ struct HoveredStateComparator {
   }
 
   bool Equals(nsIFrame* A, nsIFrame* B) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_scrl8_hovered_eq(Hovered(A) ? 1 : 0, Hovered(B) ? 1 : 0) != 0;
+#endif
     return Hovered(A) == Hovered(B);
   }
 
   bool LessThan(nsIFrame* A, nsIFrame* B) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_scrl8_hovered_lt(Hovered(A) ? 1 : 0, Hovered(B) ? 1 : 0) != 0;
+#endif
     return !Hovered(A) && Hovered(B);
   }
 };
@@ -5424,6 +5435,9 @@ struct TopComparator {
 };
 struct ReverseBottomComparator {
   bool Equals(const TopAndBottom& A, const TopAndBottom& B) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_scrl8_bottom_eq(A.bottom, B.bottom) != 0;
+#endif
     return A.bottom == B.bottom;
   }
   bool LessThan(const TopAndBottom& A, const TopAndBottom& B) const {

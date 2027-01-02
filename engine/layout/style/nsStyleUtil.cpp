@@ -358,6 +358,9 @@ static bool ObjectPositionCoordMightCauseOverflow(
   // percentages in the 0-100% range are safe, but values outside of that
   // range could cause overflow.
   float percentage = aCoord.ToPercentage();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_styu8_pct_out_of_unit(percentage) != 0;
+#endif
   return percentage < 0.0f || percentage > 1.0f;
 }
 

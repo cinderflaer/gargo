@@ -1196,6 +1196,11 @@ class TextNodeIterator {
    * that we're always within the subtree).
    */
   bool IsWithinSubtree() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_svgt8_within_subtree(
+               static_cast<int32_t>(mSubtreePosition),
+               static_cast<int32_t>(SubtreePosition::Within)) != 0;
+#endif
     return mSubtreePosition == SubtreePosition::Within;
   }
 
@@ -1204,6 +1209,11 @@ class TextNodeIterator {
    * Returns false if we are not tracking a subtree.
    */
   bool IsAfterSubtree() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_svgt8_after_subtree(
+               static_cast<int32_t>(mSubtreePosition),
+               static_cast<int32_t>(SubtreePosition::After)) != 0;
+#endif
     return mSubtreePosition == SubtreePosition::After;
   }
 
@@ -4758,6 +4768,9 @@ bool SVGTextFrame::ResolvePositions(nsTArray<gfxPoint>& aDeltas,
   index = 0;
   bool ok = ResolvePositionsForNode(mContent, index, aRunPerGlyph,
                                     forceStartOfChunk, aDeltas);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_svgt8_ok_and_pos_idx(ok ? 1 : 0, index) != 0;
+#endif
   return ok && index > 0;
 }
 
@@ -4849,6 +4862,10 @@ static TextAnchorSide ConvertLogicalTextAnchorToPhysical(
   if (!aIsRightToLeft) {
     return TextAnchorSide(uint8_t(aTextAnchor));
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return TextAnchorSide(
+      uint8_t(fb_gfx_svgt8_flip_text_anchor(uint32_t(uint8_t(aTextAnchor)))));
+#endif
   return TextAnchorSide(2 - uint8_t(aTextAnchor));
 }
 

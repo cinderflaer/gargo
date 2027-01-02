@@ -995,6 +995,9 @@ static Double DashPeriodLength(const StrokeOptions& aStrokeOptions) {
 }
 
 static inline Double RoundDownToMultiple(Double aValue, Double aFactor) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_dtsk8_round_down_mult(aValue, aFactor);
+#endif
   return floor(aValue / aFactor) * aFactor;
 }
 

@@ -714,6 +714,10 @@ class nsFloatManager::EllipseShapeInfo final
     // we want to enable use of the fast-path constructor more often, this
     // limit could be increased;
     static const nscoord SHAPE_MARGIN_NEGLIGIBLE_MAX(0);
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_fltm8_margin_negligible(aShapeMargin,
+                                           SHAPE_MARGIN_NEGLIGIBLE_MAX) != 0;
+#endif
     return aShapeMargin <= SHAPE_MARGIN_NEGLIGIBLE_MAX;
   }
 
@@ -722,6 +726,9 @@ class nsFloatManager::EllipseShapeInfo final
     // we want to enable use of the fast-path constructor more often, this
     // could be generalized to allow radii that are in some close proportion
     // to each other.
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_fltm8_radii_equal(aRadii.width, aRadii.height) != 0;
+#endif
     return aRadii.width == aRadii.height;
   }
   nscoord LineEdge(const nscoord aBStart, const nscoord aBEnd,
@@ -729,9 +736,15 @@ class nsFloatManager::EllipseShapeInfo final
   nscoord LineLeft(const nscoord aBStart, const nscoord aBEnd) const override;
   nscoord LineRight(const nscoord aBStart, const nscoord aBEnd) const override;
   nscoord BStart() const override {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_fltm8_bstart(mCenter.y, mRadii.height, mShapeMargin);
+#endif
     return mCenter.y - mRadii.height - mShapeMargin;
   }
   nscoord BEnd() const override {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_fltm8_bend(mCenter.y, mRadii.height, mShapeMargin);
+#endif
     return mCenter.y + mRadii.height + mShapeMargin;
   }
   bool IsEmpty() const override {
@@ -982,6 +995,10 @@ nscoord nsFloatManager::EllipseShapeInfo::LineEdge(const nscoord aBStart,
   // We are checking against our intervals. Make sure we have some.
   if (mIntervals.IsEmpty()) {
     NS_WARNING("With mShapeMargin > 0, we can't proceed without intervals.");
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_fltm8_empty_bound(aIsLineLeft ? 1 : 0, nscoord_MAX,
+                                    nscoord_MIN);
+#endif
     return aIsLineLeft ? nscoord_MAX : nscoord_MIN;
   }
 
@@ -1033,6 +1050,10 @@ nscoord nsFloatManager::EllipseShapeInfo::LineEdge(const nscoord aBStart,
                          "We should have found a matching interval for this "
                          "block value.");
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_fltm8_oob_bound(aIsLineLeft ? 1 : 0, nscoord_MAX,
+                                  nscoord_MIN);
+#endif
     return aIsLineLeft ? nscoord_MAX : nscoord_MIN;
   }
 
@@ -1042,6 +1063,10 @@ nscoord nsFloatManager::EllipseShapeInfo::LineEdge(const nscoord aBStart,
   // not a collision with a specific pixel. For that reason, we don't need
   // to subtract 1 from the reflection, as we did with the block reflection.
   nscoord iLineRight = mIntervals[index].XMost();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_fltm8_reflect_line_edge(aIsLineLeft ? 1 : 0, iLineRight,
+                                        mCenter.x);
+#endif
   return aIsLineLeft ? iLineRight - (iLineRight - mCenter.x) * 2 : iLineRight;
 }
 
@@ -1188,6 +1213,9 @@ nscoord nsFloatManager::RoundedBoxShapeInfo::LineLeft(
         mRect.y, mRect.YMost(), mRadii[eCornerTopLeftX],
         mRadii[eCornerTopLeftY], mRadii[eCornerBottomLeftX],
         mRadii[eCornerBottomLeftY], aBStart, aBEnd);
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_fltm8_shape_line_left(mRect.x, lineLeftDiff);
+#endif
     return mRect.x + lineLeftDiff;
   }
 

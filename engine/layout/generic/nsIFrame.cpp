@@ -2342,6 +2342,9 @@ nscoord nsIFrame::GetCaretBaseline() const {
                 Baseline::DefaultAlignmentBaselineForWritingMode(wm));
           });
   if (group == BaselineSharingGroup::Last) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_ifrm8_last_baseline(BSize(wm), result);
+#endif
     return BSize(wm) - result;
   }
   return result;
@@ -2994,6 +2997,12 @@ bool nsIFrame::DisplayBackgroundUnconditional(nsDisplayListBuilder* aBuilder,
                                                  aLists.BorderBackground());
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ifrm8_is_themed_bg(
+             static_cast<int32_t>(result),
+             static_cast<int32_t>(AppendedBackgroundType::ThemedBackground)) !=
+         0;
+#endif
   return result == AppendedBackgroundType::ThemedBackground;
 }
 
@@ -6253,6 +6262,11 @@ static bool IsRelevantBlockFrame(const nsIFrame* aFrame) {
   if (PseudoStyle::IsAnonBox(pseudoType)) {
     // Table cell contents should be considered block boundaries for this
     // purpose.
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_ifrm8_is_cell_content(
+               static_cast<int32_t>(pseudoType),
+               static_cast<int32_t>(PseudoStyleType::MozCellContent)) != 0;
+#endif
     return pseudoType == PseudoStyleType::MozCellContent;
   }
   return true;
@@ -8026,6 +8040,10 @@ nsIFrame::ISizeComputationResult nsIFrame::ComputeISizeValue(
       stylePos->mBoxSizing == StyleBoxSizing::BorderBox ? aBorderPadding
                                                         : LogicalSize(aWM);
   auto GetAvailableISize = [&]() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_ifrm8_avail_isize(aCBSize.ISize(aWM), aMargin.ISize(aWM),
+                                    aBorderPadding.ISize(aWM));
+#endif
     return aCBSize.ISize(aWM) - aMargin.ISize(aWM) - aBorderPadding.ISize(aWM);
   };
 
@@ -13457,6 +13475,11 @@ bool nsIFrame::ShouldBreakBetween(const StyleBreakBetween aBreakBetween,
       case StyleBreakBetween::Page:
       case StyleBreakBetween::Left:
       case StyleBreakBetween::Right:
+#ifdef MOZ_FIREBLOOD_GECKO
+        return fb_gfx_ifrm8_break_is_page(
+                   static_cast<int32_t>(aBreakType),
+                   static_cast<int32_t>(BreakType::Page)) != 0;
+#endif
         return aBreakType == BreakType::Page;
     }
     MOZ_ASSERT_UNREACHABLE("Unknown break-between value!");

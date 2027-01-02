@@ -2938,10 +2938,20 @@ static SideBits KeyboardScrollActionToSide(
     const KeyboardScrollAction& aAction) {
   switch (aAction.mType) {
     case KeyboardScrollAction::eScrollCharacter:
+#ifdef MOZ_FIREBLOOD_GECKO
+      return static_cast<SideBits>(fb_gfx_pshl8_char_scroll_side(
+          aAction.mForward ? 1 : 0, static_cast<uint32_t>(SideBits::eRight),
+          static_cast<uint32_t>(SideBits::eLeft)));
+#endif
       return aAction.mForward ? SideBits::eRight : SideBits::eLeft;
     case KeyboardScrollAction::eScrollLine:
     case KeyboardScrollAction::eScrollPage:
     case KeyboardScrollAction::eScrollComplete:
+#ifdef MOZ_FIREBLOOD_GECKO
+      return static_cast<SideBits>(fb_gfx_pshl8_line_scroll_side(
+          aAction.mForward ? 1 : 0, static_cast<uint32_t>(SideBits::eBottom),
+          static_cast<uint32_t>(SideBits::eTop)));
+#endif
       return aAction.mForward ? SideBits::eBottom : SideBits::eTop;
   }
   MOZ_ASSERT_UNREACHABLE("Unknown keyboard scroll action type");

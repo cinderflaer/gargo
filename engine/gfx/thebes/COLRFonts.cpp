@@ -2051,6 +2051,9 @@ const BaseGlyphPaintRecord* COLRv1Header::GetBaseGlyphPaint(
     if (baseGlyphId == glyphId) {
       return 0;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_colr8_glyph_cmp(baseGlyphId, glyphId);
+#endif
     return baseGlyphId > glyphId ? -1 : 1;
   };
   return reinterpret_cast<const BaseGlyphPaintRecord*>(

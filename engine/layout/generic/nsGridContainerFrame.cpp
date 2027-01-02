@@ -887,6 +887,9 @@ struct nsGridContainerFrame::LineRange {
       MOZ_ASSERT(mEnd >= 1 && mEnd < uint32_t(kMaxLine), "invalid span");
       return mEnd;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_grid8_range_len(mEnd, mStart);
+#endif
     return mEnd - mStart;
   }
 

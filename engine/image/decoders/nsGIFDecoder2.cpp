@@ -340,6 +340,10 @@ PixelSize nsGIFDecoder2::ColormapIndexToPixel(uint8_t aIndex) {
 
 template <>
 uint8_t nsGIFDecoder2::ColormapIndexToPixel<uint8_t>(uint8_t aIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return uint8_t(fb_gfx_gifd8_mask_color_idx(uint32_t(aIndex),
+                                             uint32_t(mColorMask)));
+#endif
   return aIndex & mColorMask;
 }
 

@@ -1401,6 +1401,11 @@ static bool HasLookupRuleWithGlyphByScript(
   hb_set_destroy(defaultFeatureLookups);
   hb_set_destroy(nonDefaultFeatureLookups);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gfnt8_has_feature_glyph(
+             aHasDefaultFeatureWithGlyph ? 1 : 0,
+             hasNonDefaultFeatureWithGlyph ? 1 : 0) != 0;
+#endif
   return aHasDefaultFeatureWithGlyph || hasNonDefaultFeatureWithGlyph;
 }
 
@@ -4874,6 +4879,9 @@ static gfxFloat SynthesizeVerticalMetricFromHorizontalMetric(
 #endif
   gfxFloat hAbsolute = aHValue + aHMetrics.maxDescent;
   gfxFloat vAbsolute = hAbsolute / aHMetrics.maxHeight * aVMetrics.maxHeight;
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gfnt8_vert_baseline(vAbsolute, aVMetrics.maxDescent);
+#endif
   return vAbsolute - aVMetrics.maxDescent;
 }
 

@@ -961,6 +961,11 @@ nsChangeHint nsStyleSVG::CalcDifference(const nsStyleSVG& aNewData) const {
       mShapeRendering != aNewData.mShapeRendering ||
       mStrokeDasharray != aNewData.mStrokeDasharray ||
       mMozContextProperties.bits != aNewData.mMozContextProperties.bits) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return static_cast<nsChangeHint>(fb_gfx_stys8_repaint_hint(
+        static_cast<uint32_t>(hint),
+        static_cast<uint32_t>(nsChangeHint_RepaintFrame)));
+#endif
     return hint | nsChangeHint_RepaintFrame;
   }
 
@@ -1267,6 +1272,11 @@ nsChangeHint nsStylePosition::CalcDifference(
 
   if (mBoxSizing != aNewData.mBoxSizing) {
     // Can affect both widths and heights; just a bad scene.
+#ifdef MOZ_FIREBLOOD_GECKO
+    return static_cast<nsChangeHint>(fb_gfx_stys8_reflow_hint(
+        static_cast<uint32_t>(hint),
+        static_cast<uint32_t>(nsChangeHint_AllReflowHints)));
+#endif
     return hint | nsChangeHint_AllReflowHints;
   }
 
@@ -2530,6 +2540,11 @@ static bool AppearanceValueAffectsFrames(StyleAppearance aAppearance,
              aDefaultAppearance == StyleAppearance::PasswordInput;
     case StyleAppearance::Menulist:
       // This affects the menulist button creation.
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_stys8_is_menulist(
+                 static_cast<int32_t>(aDefaultAppearance),
+                 static_cast<int32_t>(StyleAppearance::Menulist)) != 0;
+#endif
       return aDefaultAppearance == StyleAppearance::Menulist;
     default:
       return false;

@@ -935,6 +935,9 @@ int32_t nsTextFrame::GetInFlowContentLength() {
     flowLength->mEndFlowOffset = endFlow;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_txtf8_flow_len(endFlow, mContentOffset);
+#endif
   return endFlow - mContentOffset;
 }
 
@@ -6210,6 +6213,9 @@ static gfxFloat ComputeDecorationLineOffset(
           aOffset.IsAuto()
               ? 0
               : aOffset.AsLengthPercentage().Resolve(em) / aAppUnitsPerDevPixel;
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_txtf8_decor_sub_overline(zeroPos, offset);
+#endif
       return zeroPos - offset;
     }
 
@@ -6219,6 +6225,9 @@ static gfxFloat ComputeDecorationLineOffset(
           aOffset.IsAuto()
               ? -0.5 * aFontMetrics.underlineOffset
               : aOffset.AsLengthPercentage().Resolve(em) / aAppUnitsPerDevPixel;
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_txtf8_decor_sub_linethru(zeroPos, offset);
+#endif
       return zeroPos - offset;
     }
 
@@ -6758,6 +6767,11 @@ bool nsTextFrame::SelectionMayDrawDecorations(SelectionType aSelectionType,
         ComputeSelectionPseudoStyle(aSelectionType, aHighlightName);
     return style && style->HasTextDecorationLines();
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_txtf8_sel_decor_mask(
+      static_cast<uint32_t>(ToSelectionTypeMask(aSelectionType)),
+      static_cast<uint32_t>(kSelectionTypesWithDecorations));
+#endif
   return ToSelectionTypeMask(aSelectionType) & kSelectionTypesWithDecorations;
 }
 
@@ -7624,9 +7638,19 @@ SelectionTypeMask nsTextFrame::ResolveSelections(
 
   struct SelectionRangeStartCmp {
     bool Equals(const SelectionRange& a, const SelectionRange& b) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_txtf8_sel_range_eq(
+                 static_cast<uint32_t>(a.mRange.start),
+                 static_cast<uint32_t>(b.mRange.start)) != 0;
+#endif
       return a.mRange.start == b.mRange.start;
     }
     bool LessThan(const SelectionRange& a, const SelectionRange& b) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_txtf8_sel_range_lt(
+                 static_cast<uint32_t>(a.mRange.start),
+                 static_cast<uint32_t>(b.mRange.start)) != 0;
+#endif
       return a.mRange.start < b.mRange.start;
     }
   };
@@ -8165,6 +8189,9 @@ bool nsTextFrame::MeasureCharClippedText(
     *snappedEndEdge = NSToCoordFloor(gfxFloat(frameISize) - advanceWidth);
   }
   *aMaxLength = maxLength;
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_txtf8_has_max_length(maxLength) != 0;
+#endif
   return maxLength != 0;
 }
 
@@ -12927,5 +12954,9 @@ bool nsTextFrame::HasNonSuppressedText() const {
 
   TrimmedOffsets offsets =
       GetTrimmedOffsets(CharacterDataBuffer(), TrimmedOffsetFlags::NoTrimAfter);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_txtf8_trimmed_nonempty(static_cast<uint32_t>(offsets.mLength)) !=
+         0;
+#endif
   return offsets.mLength != 0;
 }

@@ -556,6 +556,9 @@ AutoTArray<DeviceColor, 1> nsContainerFrame::GetSelectionOverlayColors(
       [](const SelectionDetails* a, const SelectionDetails* b) -> int {
         const int32_t pa = a->mHighlightData.mHighlight->Priority();
         const int32_t pb = b->mHighlightData.mHighlight->Priority();
+#ifdef MOZ_FIREBLOOD_GECKO
+        return fb_gfx_cntf8_priority_cmp(pa, pb);
+#endif
         return (pa > pb) - (pa < pb);
       });
 
@@ -2502,8 +2505,18 @@ bool nsContainerFrame::ShouldAvoidBreakInside(
       case StyleBreakWithin::Avoid:
         return true;
       case StyleBreakWithin::AvoidPage:
+#ifdef MOZ_FIREBLOOD_GECKO
+        return fb_gfx_cntf8_is_page_break(
+                   static_cast<int32_t>(aReflowInput.mBreakType),
+                   static_cast<int32_t>(BreakType::Page)) != 0;
+#endif
         return aReflowInput.mBreakType == BreakType::Page;
       case StyleBreakWithin::AvoidColumn:
+#ifdef MOZ_FIREBLOOD_GECKO
+        return fb_gfx_cntf8_is_col_break(
+                   static_cast<int32_t>(aReflowInput.mBreakType),
+                   static_cast<int32_t>(BreakType::Column)) != 0;
+#endif
         return aReflowInput.mBreakType == BreakType::Column;
     }
     MOZ_ASSERT_UNREACHABLE("Unknown break-inside value");
