@@ -262,7 +262,13 @@ enum nsAssertBehavior {
 
 static nsAssertBehavior GetAssertBehavior() {
   static nsAssertBehavior gAssertBehavior = NS_ASSERT_UNINITIALIZED;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dbg2_is_beh_init(
+          static_cast<uint32_t>(gAssertBehavior),
+          static_cast<uint32_t>(NS_ASSERT_UNINITIALIZED)) != 0u) {
+#else
   if (gAssertBehavior != NS_ASSERT_UNINITIALIZED) {
+#endif
     return gAssertBehavior;
   }
 
@@ -398,16 +404,34 @@ struct DebugBreakMarker : public BaseMarkerType<DebugBreakMarker> {
                                    const ProfilerString8View& aFile,
                                    int32_t aLine) {
     StreamJSONMarkerDataImpl(aWriter, SeverityString(aSeverity));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_dbg2_has_msg_len(static_cast<uint32_t>(aMsg.Length())) != 0u) {
+#else
     if (aMsg.Length() != 0) {
+#endif
       aWriter.StringProperty("msg", aMsg);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_dbg2_has_expr_len(static_cast<uint32_t>(aExpr.Length())) !=
+        0u) {
+#else
     if (aExpr.Length() != 0) {
+#endif
       aWriter.StringProperty("expr", aExpr);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_dbg2_has_file_len(static_cast<uint32_t>(aFile.Length())) !=
+        0u) {
+#else
     if (aFile.Length() != 0) {
+#endif
       aWriter.StringProperty("file", aFile);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_dbg2_has_line_nz(aLine) != 0u) {
+#else
     if (aLine != 0) {
+#endif
       aWriter.IntProperty("line", aLine);
     }
   }
@@ -455,20 +479,39 @@ NS_DebugBreak(uint32_t aSeverity, const char* aStr, const char* aExpr,
   }
 
   nonPIDBuf.print("%s: ", sevString);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dbg2_has_str_arg(aStr ? 1u : 0u) != 0u) {
+#else
   if (aStr) {
+#endif
     nonPIDBuf.print("%s: ", aStr);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dbg2_has_expr_arg(aExpr ? 1u : 0u) != 0u) {
+#else
   if (aExpr) {
+#endif
     nonPIDBuf.print("'%s', ", aExpr);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aFile || fb_xpcom_dbg2_line_is_valid(aLine) != 0u) {
+    nonPIDBuf.print("file %s:%d", aFile ? aFile : "<unknown>",
+                    fb_xpcom_dbg2_line_is_valid(aLine) != 0u ? aLine : 0);
+  }
+#else
   if (aFile || aLine != -1) {
     nonPIDBuf.print("file %s:%d", aFile ? aFile : "<unknown>",
                     aLine != -1 ? aLine : 0);
   }
+#endif
 
   // Print "[PID]" or "[Desc PID]" at the beginning of the message.
   buf.print("[");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dbg2_has_mp_desc(sMultiprocessDescription ? 1u : 0u) != 0u) {
+#else
   if (sMultiprocessDescription) {
+#endif
     buf.print("%s ", sMultiprocessDescription);
   }
 
@@ -486,7 +529,11 @@ NS_DebugBreak(uint32_t aSeverity, const char* aStr, const char* aExpr,
 
   // errors on platforms without a debugdlg ring a bell on stderr
 #if !defined(XP_WIN)
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dbg2_is_not_warn(aSeverity, NS_DEBUG_WARNING) != 0u) {
+#else
   if (aSeverity != NS_DEBUG_WARNING) {
+#endif
     fprintf(stderr, "\07");
   }
 #endif

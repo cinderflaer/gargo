@@ -25637,6 +25637,48 @@ int32_t fb_media_cr_install_nonzero(uint64_t install_time);
 int32_t fb_media_cr_path_fits(uint64_t len, uint64_t max_len);
 int32_t fb_media_cr_rv_not_ok(uint32_t rv, uint32_t ok_rv);
 
+/* GARGO Wave 36 (xpcom/io, xpcom/base, intl/locale): */
+uint8_t fb_xpcom_fpref2_has_file(uint8_t has);
+uint8_t fb_xpcom_fpref2_is_empty_forb(uint8_t empty);
+uint8_t fb_xpcom_fpref2_is_zero_len(uint32_t len);
+uint8_t fb_xpcom_fpref2_stack_empty(uint32_t len);
+uint8_t fb_xpcom_fpref2_is_lone_slash(uint32_t len);
+uint8_t fb_xpcom_fpref2_is_unc_blocked(uint8_t blocked);
+uint8_t fb_xpcom_fpref2_quick_empty(uint8_t empty);
+uint8_t fb_xpcom_fpref2_forb_empty(uint8_t empty);
+uint8_t fb_xpcom_fpref2_has_forb_ptr(uint8_t has);
+uint8_t fb_xpcom_fpref2_len_gt_prefix(uint32_t len, uint32_t plen);
+uint8_t fb_xpcom_ssd_has_home(uint8_t has);
+uint8_t fb_xpcom_ssd_empty_cfg_home(uint8_t has, uint8_t first_ch);
+uint8_t fb_xpcom_ssd_has_cfg_file(uint8_t has);
+uint8_t fb_xpcom_ssd_has_file(uint8_t has);
+uint8_t fb_xpcom_ssd_is_eq_char(uint8_t ch);
+uint8_t fb_xpcom_ssd_is_quote_char(uint8_t ch);
+uint8_t fb_xpcom_ssd_is_slash_char(uint8_t ch);
+uint8_t fb_xpcom_ssd_is_escape_pair(uint8_t ch, uint8_t next_ch);
+uint8_t fb_xpcom_ssd_is_desktop(uint32_t dir, uint32_t desk);
+uint8_t fb_xpcom_ssd_cwd_failed(uint8_t has);
+uint8_t fb_xpcom_loc2_is_empty_str(uint32_t len);
+uint8_t fb_xpcom_loc2_is_avail_empty(uint8_t empty);
+uint8_t fb_xpcom_loc2_has_obs(uint8_t has);
+uint8_t fb_xpcom_loc2_is_app_empty(uint8_t empty);
+uint8_t fb_xpcom_loc2_has_zip(uint8_t has);
+uint8_t fb_xpcom_loc2_has_zip_item(uint8_t has);
+uint8_t fb_xpcom_loc2_read_exact(uint64_t cc, int64_t len);
+uint8_t fb_xpcom_loc2_is_def_empty(uint8_t empty);
+uint8_t fb_xpcom_loc2_is_req_empty(uint8_t empty);
+uint8_t fb_xpcom_loc2_has_req(uint32_t len);
+uint8_t fb_xpcom_dbg2_has_msg_len(uint32_t len);
+uint8_t fb_xpcom_dbg2_has_expr_len(uint32_t len);
+uint8_t fb_xpcom_dbg2_has_file_len(uint32_t len);
+uint8_t fb_xpcom_dbg2_has_line_nz(int32_t line);
+uint8_t fb_xpcom_dbg2_line_is_valid(int32_t line);
+uint8_t fb_xpcom_dbg2_has_str_arg(uint8_t has);
+uint8_t fb_xpcom_dbg2_has_expr_arg(uint8_t has);
+uint8_t fb_xpcom_dbg2_has_mp_desc(uint8_t has);
+uint8_t fb_xpcom_dbg2_is_not_warn(uint32_t sev, uint32_t warn_sev);
+uint8_t fb_xpcom_dbg2_is_beh_init(uint32_t beh, uint32_t uninit);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

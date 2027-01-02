@@ -101,7 +101,11 @@ static void ReadRequestedLocales(nsTArray<nsCString>& aRetVal) {
   // 3) The pref is set to "" - use OS locales
   // 4) The pref is set to a value - parse the locale list and use it
   if (NS_SUCCEEDED(rv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_loc2_is_empty_str(static_cast<uint32_t>(str.Length())) != 0u) {
+#else
     if (str.Length() == 0) {
+#endif
       // Case 3
       OSPreferences::GetInstance()->GetSystemLocales(aRetVal);
     } else {
@@ -113,7 +117,11 @@ static void ReadRequestedLocales(nsTArray<nsCString>& aRetVal) {
   // This will happen when either the pref is not set,
   // or parsing of the pref didn't produce any usable
   // result.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_loc2_is_avail_empty(aRetVal.IsEmpty() ? 1u : 0u) != 0u) {
+#else
   if (aRetVal.IsEmpty()) {
+#endif
     if (isRepack) {
       // Case 1
       nsAutoCString defaultLocale;
@@ -201,7 +209,11 @@ LocaleService* LocaleService::GetInstance() {
 
 static void NotifyAppLocaleChanged() {
   nsCOMPtr<nsIObserverService> obs = mozilla::services::GetObserverService();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_loc2_has_obs(obs ? 1u : 0u) != 0u) {
+#else
   if (obs) {
+#endif
     obs->NotifyObservers(nullptr, "intl:app-locales-changed", nullptr);
   }
   // The locale in AppDateTimeFormat is cached statically.
@@ -270,7 +282,11 @@ void LocaleService::LocalesChanged() {
   MOZ_ASSERT(mIsServer, "This should only be called in the server mode.");
 
   // if mAppLocales has not been initialized yet, just return
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_loc2_is_app_empty(mAppLocales.IsEmpty() ? 1u : 0u) != 0u) {
+#else
   if (mAppLocales.IsEmpty()) {
+#endif
     return;
   }
 
@@ -353,9 +369,17 @@ bool LocaleService::IsServer() { return mIsServer; }
 static bool GetGREFileContents(const char* aFilePath, nsCString* aOutString) {
   // Look for the requested file in omnijar.
   RefPtr<nsZipArchive> zip = Omnijar::GetReader(Omnijar::GRE);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_loc2_has_zip(zip ? 1u : 0u) != 0u) {
+#else
   if (zip) {
+#endif
     nsZipItemPtr<char> item(zip, nsDependentCString(aFilePath));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_loc2_has_zip_item(item ? 1u : 0u) == 0u) {
+#else
     if (!item) {
+#endif
       return false;
     }
     aOutString->Assign(item.Buffer(), item.Length());
@@ -392,7 +416,12 @@ static bool GetGREFileContents(const char* aFilePath, nsCString* aOutString) {
 
   fclose(fp);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_loc2_read_exact(static_cast<uint64_t>(cc),
+                                  static_cast<int64_t>(len)) != 0u;
+#else
   return cc == size_t(len);
+#endif
 }
 
 void LocaleService::InitPackagedLocales() {
@@ -422,7 +451,11 @@ NS_IMETHODIMP
 LocaleService::GetDefaultLocale(nsACString& aRetVal) {
   // We don't allow this to change during a session (it's set at build/package
   // time), so we cache the result the first time we're called.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_loc2_is_def_empty(mDefaultLocale.IsEmpty() ? 1u : 0u) != 0u) {
+#else
   if (mDefaultLocale.IsEmpty()) {
+#endif
     nsAutoCString locale;
     // Try to get the package locale from default.locale in omnijar. If the
     // default.locale file is not found, item.len will remain 0 and we'll
@@ -644,11 +677,20 @@ LocaleService::GetRequestedLocales(nsTArray<nsCString>& aRetVal) {
 
 NS_IMETHODIMP
 LocaleService::GetRequestedLocale(nsACString& aRetVal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_loc2_is_req_empty(mRequestedLocales.IsEmpty() ? 1u : 0u) != 0u) {
+#else
   if (mRequestedLocales.IsEmpty()) {
+#endif
     ReadRequestedLocales(mRequestedLocales);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_loc2_has_req(
+          static_cast<uint32_t>(mRequestedLocales.Length())) != 0u) {
+#else
   if (mRequestedLocales.Length() > 0) {
+#endif
     aRetVal = mRequestedLocales[0];
   }
 

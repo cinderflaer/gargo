@@ -63,7 +63,11 @@ static Paths& ForbiddenPaths() {
 static void AllowUNCDirectory(char const* directory) {
   nsCOMPtr<nsIFile> file;
   NS_GetSpecialDirectory(directory, getter_AddRefs(file));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_fpref2_has_file(file ? 1u : 0u) == 0u) {
+#else
   if (!file) {
+#endif
     return;
   }
 
@@ -99,7 +103,11 @@ void InitPrefs() {
 
   StaticMutexAutoLock lock(sMutex);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_fpref2_is_empty_forb(forbidden.IsEmpty() ? 1u : 0u) != 0u) {
+#else
   if (forbidden.IsEmpty()) {
+#endif
     sForbiddenPathsEmptyQuickCheck = (sForbiddenPathsEmpty = true);
     return;
   }
@@ -116,8 +124,14 @@ void InitPrefs() {
     (void)p.CheckChar(',');
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  sForbiddenPathsEmptyQuickCheck = (sForbiddenPathsEmpty =
+      fb_xpcom_fpref2_is_zero_len(
+          static_cast<uint32_t>(ForbiddenPaths().Length())) != 0u);
+#else
   sForbiddenPathsEmptyQuickCheck =
       (sForbiddenPathsEmpty = ForbiddenPaths().Length() == 0);
+#endif
 }
 
 void InitDirectoriesAllowlist() {
@@ -182,7 +196,12 @@ class TNormalizer : public TTokenizer<TChar> {
     }
 
     if (CheckParentDir()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_fpref2_stack_empty(static_cast<uint32_t>(mStack.Length())) !=
+          0u) {
+#else
       if (!mStack.Length()) {
+#endif
         // This means there are more \.. than valid names
         return false;
       }
@@ -192,8 +211,14 @@ class TNormalizer : public TTokenizer<TChar> {
     }
 
     nsTDependentSubstring<TChar> name;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (base::ReadUntil(mSeparator, name, base::INCLUDE_LAST) &&
+        fb_xpcom_fpref2_is_lone_slash(static_cast<uint32_t>(name.Length())) !=
+            0u) {
+#else
     if (base::ReadUntil(mSeparator, name, base::INCLUDE_LAST) &&
         name.Length() == 1) {
+#endif
       // this means an empty name (a lone slash), which is illegal
       return false;
     }
@@ -254,7 +279,11 @@ bool IsDOSDevicePathWithDrive(const nsAString& aFilePath) {
 
 bool IsBlockedUNCPath(const nsAString& aFilePath) {
   typedef TNormalizer<char16_t> Normalizer;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_fpref2_is_unc_blocked(sBlockUNCPaths ? 1u : 0u) == 0u) {
+#else
   if (!sBlockUNCPaths) {
+#endif
     return false;
   }
 
@@ -290,7 +319,9 @@ bool IsBlockedUNCPath(const nsAString& aFilePath) {
 #ifdef MOZ_FIREBLOOD_GECKO
       if (fb_xpcom_filepref_prefix_boundary(
               normalized.Length(), allowedPrefix.Length(),
-              normalized.Length() > allowedPrefix.Length()
+              fb_xpcom_fpref2_len_gt_prefix(
+                  static_cast<uint32_t>(normalized.Length()),
+                  static_cast<uint32_t>(allowedPrefix.Length())) != 0u
                   ? static_cast<uint16_t>(normalized[allowedPrefix.Length()])
                   : 0,
               static_cast<uint16_t>(L'\\'))) {
@@ -326,19 +357,32 @@ bool IsAllowedPath(const nsTSubstring<char_path_t>& aFilePath) {
   typedef TNormalizer<char_path_t> Normalizer;
 
   // An atomic quick check out of the lock, because this is mostly `true`.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_fpref2_quick_empty(sForbiddenPathsEmptyQuickCheck ? 1u : 0u) !=
+      0u) {
+#else
   if (sForbiddenPathsEmptyQuickCheck) {
+#endif
     return true;
   }
 
   StaticMutexAutoLock lock(sMutex);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_fpref2_forb_empty(sForbiddenPathsEmpty ? 1u : 0u) != 0u) {
+#else
   if (sForbiddenPathsEmpty) {
+#endif
     return true;
   }
 
   // If sForbidden has been cleared at shutdown, we must avoid calling
   // ForbiddenPaths() again, as that will recreate the array and we will leak.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_fpref2_has_forb_ptr(sForbiddenPaths ? 1u : 0u) == 0u) {
+#else
   if (!sForbiddenPaths) {
+#endif
     return true;
   }
 

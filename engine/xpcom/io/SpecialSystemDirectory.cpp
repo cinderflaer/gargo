@@ -237,15 +237,29 @@ static char* xdg_user_dir_lookup(const char* aType) {
 
   home_dir = getenv("HOME");
 
+#    ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ssd_has_home(home_dir ? 1u : 0u) == 0u) {
+#    else
   if (!home_dir) {
+#    endif
     goto error;
   }
 
   config_home = getenv("XDG_CONFIG_HOME");
+#    ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ssd_empty_cfg_home(
+          config_home ? 1u : 0u,
+          config_home ? static_cast<uint8_t>(config_home[0]) : 0u) != 0u) {
+#    else
   if (!config_home || config_home[0] == 0) {
+#    endif
     config_file =
         (char*)malloc(strlen(home_dir) + strlen("/.config/user-dirs.dirs") + 1);
+#    ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ssd_has_cfg_file(config_file ? 1u : 0u) == 0u) {
+#    else
     if (!config_file) {
+#    endif
       goto error;
     }
 
@@ -264,7 +278,11 @@ static char* xdg_user_dir_lookup(const char* aType) {
 
   file = fopen(config_file, "r");
   free(config_file);
+#    ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ssd_has_file(file ? 1u : 0u) == 0u) {
+#    else
   if (!file) {
+#    endif
     goto error;
   }
 
@@ -313,7 +331,11 @@ static char* xdg_user_dir_lookup(const char* aType) {
       p++;
     }
 
+#    ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ssd_is_eq_char(static_cast<uint8_t>(*p)) == 0u) {
+#    else
     if (*p != '=') {
+#    endif
       continue;
     }
     p++;
@@ -322,7 +344,11 @@ static char* xdg_user_dir_lookup(const char* aType) {
       p++;
     }
 
+#    ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ssd_is_quote_char(static_cast<uint8_t>(*p)) == 0u) {
+#    else
     if (*p != '"') {
+#    endif
       continue;
     }
     p++;
@@ -336,7 +362,11 @@ static char* xdg_user_dir_lookup(const char* aType) {
 #    endif
       p += 6;
       relative = 1;
+#    ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_xpcom_ssd_is_slash_char(static_cast<uint8_t>(*p)) == 0u) {
+#    else
     } else if (*p != '/') {
+#    endif
       continue;
     }
 
@@ -361,7 +391,12 @@ static char* xdg_user_dir_lookup(const char* aType) {
 
     d = user_dir + strlen(user_dir);
     while (*p && *p != '"') {
+#    ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_ssd_is_escape_pair(static_cast<uint8_t>(*p),
+                                      static_cast<uint8_t>(*(p + 1))) != 0u) {
+#    else
       if ((*p == '\\') && (*(p + 1) != 0)) {
+#    endif
         p++;
       }
       *d++ = *p++;
@@ -419,7 +454,13 @@ static nsresult GetUnixXDGUserDirectory(SystemDirectories aSystemDirectory,
         return rv;
       }
     }
+#  ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_xpcom_ssd_is_desktop(static_cast<uint32_t>(aSystemDirectory),
+                                     static_cast<uint32_t>(Unix_XDG_Desktop)) !=
+             0u) {
+#  else
   } else if (Unix_XDG_Desktop == aSystemDirectory) {
+#  endif
     // for the XDG desktop dir, fall back to HOME/Desktop
     // (for historical compatibility)
     nsCOMPtr<nsIFile> home;
@@ -475,7 +516,11 @@ nsresult GetSpecialSystemDirectory(SystemDirectories aSystemSystemDirectory,
       }
       return NS_NewLocalFile(nsDependentString(path), aFile);
 #else
+#  ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_ssd_cwd_failed(getcwd(path, MAXPATHLEN) ? 1u : 0u) != 0u) {
+#  else
       if (!getcwd(path, MAXPATHLEN)) {
+#  endif
         return NS_ERROR_FAILURE;
       }
 #endif
