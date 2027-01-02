@@ -272,7 +272,11 @@ class nsTimerEvent final : public CancelableRunnable {
   static void AddAllocatorRef() { ++sAllocatorRefs; }
   static void ReleaseAllocatorRef() {
     nsrefcnt count = --sAllocatorRefs;
-    if (count == 0) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_tt_count_zero(static_cast<uint64_t>(count))) {
+#else
+  if (count == 0) {
+#endif
       delete sAllocator;
       sAllocator = nullptr;
     }
@@ -724,7 +728,11 @@ class TelemetryQueue {
 
   ~TelemetryQueue() {
     // About to shut down - let's send out the final batch of telemetry.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ttq_has_samples(static_cast<uint64_t>(mQueuedTimersFiredCount))) {
+#else
     if (mQueuedTimersFiredCount != 0) {
+#endif
       mQueuedTimersFiredPerWakeup.SetLengthAndRetainStorage(
           mQueuedTimersFiredCount);
       glean::timer_thread::timers_fired_per_wakeup.AccumulateSamples(
@@ -735,12 +743,25 @@ class TelemetryQueue {
   void AccumulateAndMaybeSendTelemetry(uint64_t timersFiredThisWakeup) {
     mQueuedTimersFiredPerWakeup[mQueuedTimersFiredCount] =
         timersFiredThisWakeup;
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint64_t nextCount = fb_mod_ttq_next_count(
+        static_cast<uint64_t>(mQueuedTimersFiredCount),
+        static_cast<uint64_t>(kMaxQueuedTimersFired));
+    ++mQueuedTimersFiredCount;
+    if (fb_mod_ttq_is_full(static_cast<uint64_t>(mQueuedTimersFiredCount),
+                           static_cast<uint64_t>(kMaxQueuedTimersFired))) {
+      glean::timer_thread::timers_fired_per_wakeup.AccumulateSamples(
+          mQueuedTimersFiredPerWakeup);
+    }
+    mQueuedTimersFiredCount = static_cast<size_t>(nextCount);
+#else
     ++mQueuedTimersFiredCount;
     if (mQueuedTimersFiredCount == kMaxQueuedTimersFired) {
       glean::timer_thread::timers_fired_per_wakeup.AccumulateSamples(
           mQueuedTimersFiredPerWakeup);
       mQueuedTimersFiredCount = 0;
     }
+#endif
   }
 
  private:
@@ -1045,7 +1066,11 @@ TimeStamp TimerThread::FindNextFireTimeForCurrentThread(TimeStamp aDefault,
         }
       }
 
-      if (aSearchBound == 0) {
+    #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_tt_bound_zero(static_cast<uint64_t>(aSearchBound))) {
+#else
+  if (aSearchBound == 0) {
+#endif
         // Couldn't find any non-low priority timers for the current thread.
         // Return a compromise between a very short and a long idle time.
         TimeStamp fallbackDeadline =

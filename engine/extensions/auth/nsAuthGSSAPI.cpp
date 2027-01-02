@@ -273,7 +273,14 @@ nsAuthGSSAPI::nsAuthGSSAPI(pType package) : mServiceFlags(REQ_DEFAULT) {
   // if the type is kerberos we accept it as default
   // and exit
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_gss_is_kerberos(static_cast<int32_t>(package),
+                             static_cast<int32_t>(PACKAGE_TYPE_KERBEROS))) {
+    return;
+  }
+#else
   if (package == PACKAGE_TYPE_KERBEROS) return;
+#endif
 
   // Now, look at the list of supported mechanisms,
   // if SPNEGO is found, then use it.
@@ -312,7 +319,11 @@ nsAuthGSSAPI::nsAuthGSSAPI(pType package) : mServiceFlags(REQ_DEFAULT) {
 }
 
 void nsAuthGSSAPI::Reset() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_gss_has_ctx(gssLibrary ? 1 : 0, mCtx != GSS_C_NO_CONTEXT ? 1 : 0)) {
+#else
   if (gssLibrary && mCtx != GSS_C_NO_CONTEXT) {
+#endif
     OM_uint32 minor_status;
     gss_delete_sec_context_ptr(&minor_status, &mCtx, GSS_C_NO_BUFFER);
   }
@@ -453,6 +464,26 @@ nsAuthGSSAPI::GetNextToken(const void* inToken, uint32_t inTokenLen,
     rv = NS_ERROR_FAILURE;
     goto end;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_gss_is_complete(major_status, GSS_S_COMPLETE)) {
+    mComplete = true;
+  } else if (fb_mod_gss_is_continue(major_status, GSS_S_CONTINUE_NEEDED)) {
+  }
+
+  *outTokenLen = output_token.length;
+  if (fb_mod_gss_has_token(static_cast<uint64_t>(output_token.length))) {
+    *outToken = moz_xmemdup(output_token.value, output_token.length);
+  } else {
+    *outToken = nullptr;
+  }
+
+  gss_release_buffer_ptr(&minor_status, &output_token);
+
+  rv = static_cast<nsresult>(
+      fb_mod_gss_auth_rv(major_status, GSS_S_COMPLETE,
+                         static_cast<uint32_t>(NS_SUCCESS_AUTH_FINISHED),
+                         static_cast<uint32_t>(NS_OK)));
+#else
   if (major_status == GSS_S_COMPLETE) {
     // Mark ourselves as being complete, so that if we're called again
     // we know to start afresh.
@@ -479,6 +510,7 @@ nsAuthGSSAPI::GetNextToken(const void* inToken, uint32_t inTokenLen,
   } else {
     rv = NS_OK;
   }
+#endif
 
 end:
   gss_release_name_ptr(&minor_status, &server);

@@ -546,7 +546,11 @@ BasePrincipal::EqualsForPermission(nsIPrincipal* aOther, bool aExactHost,
   rv = ourURI->GetPort(&ourPort);
   NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_mod_bp_ports_eq(otherPort, ourPort)) {
+#else
   if (otherPort != ourPort) {
+#endif
     return NS_OK;
   }
 
@@ -572,6 +576,21 @@ BasePrincipal::EqualsForPermission(nsIPrincipal* aOther, bool aExactHost,
 
   // This loop will not loop forever, as GetNextSubDomain will eventually fail
   // with NS_ERROR_INSUFFICIENT_DOMAIN_LEVELS.
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_mod_bp_subdomain_loop(
+      otherHost == ourHost ? 1 : 0, static_cast<uint64_t>(otherHost.Length()),
+      static_cast<uint64_t>(ourHost.Length()))) {
+    rv = tldService->GetNextSubDomain(otherHost, otherHost);
+    if (NS_FAILED(rv)) {
+      if (fb_mod_bp_is_insuff_levels(
+              static_cast<uint32_t>(rv),
+              static_cast<uint32_t>(NS_ERROR_INSUFFICIENT_DOMAIN_LEVELS))) {
+        return NS_OK;
+      }
+      return rv;
+    }
+  }
+#else
   while (otherHost != ourHost && otherHost.Length() > ourHost.Length()) {
     rv = tldService->GetNextSubDomain(otherHost, otherHost);
     if (NS_FAILED(rv)) {
@@ -581,6 +600,7 @@ BasePrincipal::EqualsForPermission(nsIPrincipal* aOther, bool aExactHost,
       return rv;
     }
   }
+#endif
 
   *aResult = otherHost == ourHost;
   return NS_OK;
@@ -1343,7 +1363,12 @@ bool BasePrincipal::OverridesCSP(nsIPrincipal* aDocumentPrincipal) {
 
   // Expanded principals override CSP if and only if they subsume the document
   // principal.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bp_is_expanded_kind(static_cast<int32_t>(mKind),
+                                 static_cast<int32_t>(eExpandedPrincipal))) {
+#else
   if (mKind == eExpandedPrincipal) {
+#endif
     return FastSubsumes(aDocumentPrincipal);
   }
   // Extension principals always override the CSP of non-extension principals.
@@ -1666,7 +1691,11 @@ BasePrincipal::GetStorageOriginKey(nsACString& aOriginKey) {
 
   // Append port if any
   int32_t port = NS_GetRealPort(uri);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bp_has_port(port)) {
+#else
   if (port != -1) {
+#endif
     aOriginKey.Append(nsPrintfCString(":%d", port));
   }
 

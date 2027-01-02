@@ -336,7 +336,12 @@ class GeckoJavaSampler
       jstring javaString =
           (jstring)(aJni->GetObjectArrayElement(aJavaArray.Get(), i));
       const char* filterString = aJni->GetStringUTFChars(javaString, 0);
-      if (filterString != nullptr) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof_has_filter(
+            static_cast<uint64_t>(reinterpret_cast<uintptr_t>(filterString)))) {
+#else
+    if (filterString != nullptr) {
+#endif
         int filterStringLen = aJni->GetStringUTFLength(javaString);
         MOZ_RELEASE_ASSERT(
             aCharArray.append(strndup(filterString, filterStringLen)));
@@ -735,6 +740,32 @@ class AsyncSignalControlThread {
       // Try reading from the pipe. This will block until something is written:
       nread = read(mFd, msg, sizeof(msg));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      int32_t rk = fb_mod_profsig_read_kind(static_cast<int64_t>(nread), errno,
+                                            EINTR);
+      if (rk == 1) {
+        continue;
+      }
+      if (rk == 2) {
+        LOG("Error (%d) when reading in AsyncSignalControlThread", errno);
+        return;
+      }
+      if (rk == 3) {
+        close(mFd);
+        return;
+      }
+      MOZ_RELEASE_ASSERT(fb_mod_profsig_is_one_byte(static_cast<int64_t>(nread)));
+      int32_t cmd = fb_mod_profsig_cmd_kind(
+          static_cast<uint8_t>(msg[0]),
+          static_cast<uint8_t>(sAsyncSignalControlCharStart),
+          static_cast<uint8_t>(sAsyncSignalControlCharStop));
+      if (cmd == 1) {
+        if (fb_mod_profsig_should_start(cmd, profiler_is_active() ? 1 : 0)) {
+          profiler_start_from_signal();
+        }
+      } else if (cmd == 2) {
+        if (fb_mod_profsig_should_stop(cmd, profiler_is_active() ? 1 : 0)) {
+#else
       if (nread == -1 && errno == EINTR) {
         // nread == -1 and errno == EINTR means that `read` was interrupted
         // by a signal before reading any data. This is likely because the
@@ -783,6 +814,7 @@ class AsyncSignalControlThread {
         // check just in case there is a codepath followed by
         // `profiler_dump_and_stop` that breaks if we stop while stopped.
         if (profiler_is_active()) {
+#endif
           profiler_dump_and_stop();
         }
       } else {
@@ -1432,7 +1464,12 @@ class ActivePS {
 
   [[nodiscard]] static SamplerThread* Destroy(PSLockRef aLock) {
     MOZ_ASSERT(sInstance);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof_has_counter_ptr(static_cast<uint64_t>(
+            reinterpret_cast<uintptr_t>(sInstance->mMaybeProcessCPUCounter)))) {
+#else
     if (sInstance->mMaybeProcessCPUCounter) {
+#endif
       locked_profiler_remove_sampled_counter(
           aLock, sInstance->mMaybeProcessCPUCounter);
       delete sInstance->mMaybeProcessCPUCounter;

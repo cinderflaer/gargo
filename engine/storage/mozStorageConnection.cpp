@@ -267,7 +267,11 @@ int tracefunc(unsigned aReason, void* aClosure, void* aP, void* aX) {
       // aX is pointer to a 64bit integer containing nanoseconds it took to
       // execute the last command.
       sqlite_int64 time = *(static_cast<sqlite_int64*>(aX)) / 1000000;
-      if (time > 0) {
+    #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bak_time_pos(static_cast<int64_t>(time))) {
+#else
+  if (time > 0) {
+#endif
         MOZ_LOG(gStorageLog, LogLevel::Debug,
                 ("TRACE_TIME on %p: %lldms", aClosure, time));
       }
@@ -810,7 +814,11 @@ class AsyncBackupDatabaseFile final : public Runnable, public nsITimerCallback {
     DISPATCH_AND_RETURN_IF_FAILED(rv);
 
     int srv = ::sqlite3_backup_step(mBackupHandle, mPagesPerStep);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_bak_should_cont(srv, SQLITE_OK, SQLITE_BUSY, SQLITE_LOCKED)) {
+#else
     if (srv == SQLITE_OK || srv == SQLITE_BUSY || srv == SQLITE_LOCKED) {
+#endif
       // We're continuing the backup later. Release the guard to avoid closing
       // the database.
       guard.release();
@@ -820,7 +828,11 @@ class AsyncBackupDatabaseFile final : public Runnable, public nsITimerCallback {
                                      GetCurrentSerialEventTarget());
     }
 #ifdef DEBUG
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_mod_bak_is_done(srv, SQLITE_DONE)) {
+#else
     if (srv != SQLITE_DONE) {
+#endif
       nsCString warnMsg;
       warnMsg.AppendLiteral(
           "The SQLite database copy could not be completed due to an error: ");
@@ -836,7 +848,11 @@ class AsyncBackupDatabaseFile final : public Runnable, public nsITimerCallback {
     // The database is already closed, so we can release this guard now.
     guard.release();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_mod_bak_is_done(srv, SQLITE_DONE)) {
+#else
     if (srv != SQLITE_DONE) {
+#endif
       NS_WARNING("Failed to create database copy.");
 
       // The partially created database file is not useful. Let's remove it.
@@ -963,7 +979,11 @@ NS_IMETHODIMP_(MozExternalRefCountType) Connection::Release(void) {
   MOZ_ASSERT(0 != mRefCnt, "dup release");
   nsrefcnt count = --mRefCnt;
   NS_LOG_RELEASE(this, count, "Connection");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bak_count_is_one(count)) {
+#else
   if (1 == count) {
+#endif
     // If the refcount went to 1, the single reference must be from
     // gService->mConnections (in class |Service|).  And the code calling
     // Release is either:
@@ -1011,7 +1031,11 @@ NS_IMETHODIMP_(MozExternalRefCountType) Connection::Release(void) {
       // This will drop its strong reference right here, right now.
       mStorageService->unregisterConnection(this);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_mod_bak_count_is_zero(count)) {
+#else
   } else if (0 == count) {
+#endif
     mRefCnt = 1; /* stabilize */
 #if 0            /* enable this to find non-threadsafe destructors: */
     NS_ASSERT_OWNINGTHREAD(Connection);

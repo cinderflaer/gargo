@@ -285,7 +285,13 @@ static bool TryParseLocationURICandidate(
   static constexpr auto kBrowser = "chrome://browser/"_ns;
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt_is_addon_hint(
+          static_cast<int32_t>(aLocationHint),
+          static_cast<int32_t>(RealmPrivate::LocationHintAddon))) {
+#else
   if (aLocationHint == RealmPrivate::LocationHintAddon) {
+#endif
 #ifdef MOZ_FIREBLOOD_GECKO
     if (fb_mod_xpc_is_ignored_addon_uri(
             reinterpret_cast<const uint8_t*>(uristr.BeginReading()),
@@ -1239,6 +1245,17 @@ static void GetRealmName(JS::Realm* realm, nsCString& name, int* anonymizeID,
       // filesystem, which should be omitted if we're anonymizing.
       static const char* filePrefix = "file://";
       int filePos = name.Find(filePrefix);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcrt_pos_found(filePos)) {
+        int pathPos = filePos + strlen(filePrefix);
+        int lastSlashPos = -1;
+        for (int i = pathPos; i < int(name.Length()); i++) {
+          if (fb_mod_xpcrt_is_slash(static_cast<uint8_t>(name[i]))) {
+            lastSlashPos = i;
+          }
+        }
+        if (fb_mod_xpcrt_has_last_slash(lastSlashPos)) {
+#else
       if (filePos >= 0) {
         int pathPos = filePos + strlen(filePrefix);
         int lastSlashPos = -1;
@@ -1248,6 +1265,7 @@ static void GetRealmName(JS::Realm* realm, nsCString& name, int* anonymizeID,
           }
         }
         if (lastSlashPos != -1) {
+#endif
           name.ReplaceLiteral(pathPos, lastSlashPos - pathPos, "<anonymized>");
         } else {
           // Something went wrong. Anonymize the entire path to be

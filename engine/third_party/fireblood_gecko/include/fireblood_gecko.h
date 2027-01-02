@@ -13869,6 +13869,47 @@ int32_t fb_mod_plalin_retry_eintr(int32_t rv, int32_t err, int32_t eintr);
 uint64_t fb_mod_plalin_usec_to_nsec(uint64_t us);
 int32_t fb_mod_plalin_is_sub_sec(uint64_t us);
 int32_t fb_mod_plalin_is_zero(int32_t rv);
+/* Wave 79: 9 mega core xul files, zero moz.build edits (+40 exports -> 655 total!) */
+int32_t fb_mod_profsig_read_kind(int64_t nread, int32_t err, int32_t eintr);
+int32_t fb_mod_profsig_cmd_kind(uint8_t b, uint8_t start_c, uint8_t stop_c);
+int32_t fb_mod_profsig_should_start(int32_t cmd, int32_t active);
+int32_t fb_mod_profsig_should_stop(int32_t cmd, int32_t active);
+int32_t fb_mod_profsig_is_one_byte(int64_t nread);
+int32_t fb_mod_prof_has_counter_ptr(uint64_t ptr);
+int32_t fb_mod_prof_has_filter(uint64_t ptr);
+int32_t fb_mod_gss_is_complete(uint32_t maj, uint32_t complete);
+int32_t fb_mod_gss_is_continue(uint32_t maj, uint32_t cont);
+int32_t fb_mod_gss_has_token(uint64_t len);
+uint32_t fb_mod_gss_auth_rv(uint32_t maj, uint32_t complete, uint32_t fin_rv, uint32_t ok_rv);
+int32_t fb_mod_gss_is_kerberos(int32_t pkg, int32_t kerb);
+int32_t fb_mod_gss_has_ctx(int32_t has_lib, int32_t ctx_valid);
+int32_t fb_mod_ttq_has_samples(uint64_t count);
+int32_t fb_mod_ttq_is_full(uint64_t count, uint64_t cap);
+uint64_t fb_mod_ttq_next_count(uint64_t count, uint64_t cap);
+int32_t fb_mod_tt_count_zero(uint64_t count);
+int32_t fb_mod_tt_bound_zero(uint64_t bound);
+int32_t fb_mod_bp_ports_eq(int32_t p1, int32_t p2);
+int32_t fb_mod_bp_is_insuff_levels(uint32_t rv, uint32_t target);
+int32_t fb_mod_bp_has_port(int32_t port);
+int32_t fb_mod_bp_is_expanded_kind(int32_t kind, int32_t exp_kind);
+int32_t fb_mod_bp_subdomain_loop(int32_t eq, uint64_t other_len, uint64_t our_len);
+int32_t fb_mod_bak_should_cont(int32_t srv, int32_t ok, int32_t busy, int32_t locked);
+int32_t fb_mod_bak_is_done(int32_t srv, int32_t done);
+int32_t fb_mod_bak_time_pos(int64_t t);
+int32_t fb_mod_bak_count_is_one(int32_t c);
+int32_t fb_mod_bak_count_is_zero(int32_t c);
+int32_t fb_mod_pm_is_unknown(uint32_t perm, uint32_t unk);
+int32_t fb_mod_pm_is_closed_or_null(int32_t state, int32_t closed, int32_t has_db);
+int32_t fb_mod_pm_is_v5(int32_t ver);
+int32_t fb_mod_pm_is_v7_backup(int32_t ver, int32_t exists);
+int32_t fb_mod_xpcrt_pos_found(int32_t pos);
+int32_t fb_mod_xpcrt_is_slash(uint8_t ch);
+int32_t fb_mod_xpcrt_has_last_slash(int32_t pos);
+int32_t fb_mod_xpcrt_is_addon_hint(int32_t hint, int32_t addon);
+int32_t fb_mod_hs_can_recurse(int32_t has_parent, uint32_t depth, uint32_t max_depth);
+int32_t fb_mod_hs_is_empty(uint64_t len);
+int32_t fb_mod_chr_pick_fallback(int32_t found, int32_t type_val, int32_t exact_val);
+int32_t fb_mod_chr_is_zero_len(uint64_t len);
 
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 

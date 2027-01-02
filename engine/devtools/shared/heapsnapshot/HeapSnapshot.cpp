@@ -763,7 +763,11 @@ static std::pair<bool, AutoCheckCannotGC> EstablishBoundaries(
     foundBoundaryProperty = true;
 
     uint32_t length = boundaries.mGlobals.Value().Length();
-    if (length == 0) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_hs_is_empty(static_cast<uint64_t>(length))) {
+#else
+  if (length == 0) {
+#endif
       rv.Throw(NS_ERROR_INVALID_ARG);
       return {false, AutoCheckCannotGC(cx)};
     }
@@ -1140,7 +1144,13 @@ class MOZ_STACK_CLASS StreamWriter : public CoreDumpWriter {
     }
 
     auto parent = frame.parent();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_hs_can_recurse(parent ? 1 : 0, static_cast<uint32_t>(depth),
+                              static_cast<uint32_t>(
+                                  HeapSnapshot::MAX_STACK_DEPTH))) {
+#else
     if (parent && depth < HeapSnapshot::MAX_STACK_DEPTH) {
+#endif
       auto protobufParent = getProtobufStackFrame(parent, depth + 1);
       if (!protobufParent) return nullptr;
       data->set_allocated_parent(protobufParent);

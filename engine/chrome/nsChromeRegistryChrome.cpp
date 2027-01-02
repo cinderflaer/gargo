@@ -412,7 +412,11 @@ nsChromeRegistryChrome::ProviderEntry*
 nsChromeRegistryChrome::nsProviderArray::GetProvider(
     const nsACString& aPreferred, MatchType aType) {
   size_t i = mArray.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_chr_is_zero_len(static_cast<uint64_t>(i))) return nullptr;
+#else
   if (!i) return nullptr;
+#endif
 
   ProviderEntry* found = nullptr;  // Only set if we find a partial-match locale
   ProviderEntry* entry = nullptr;
@@ -439,7 +443,14 @@ nsChromeRegistryChrome::nsProviderArray::GetProvider(
 #endif
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_chr_pick_fallback(found ? 1 : 0, static_cast<int32_t>(aType),
+                               static_cast<int32_t>(EXACT))) {
+    return entry;
+  }
+#else
   if (!found && aType != EXACT) return entry;
+#endif
 
   return found;
 }

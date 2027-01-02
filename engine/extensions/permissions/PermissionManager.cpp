@@ -1193,7 +1193,11 @@ nsresult PermissionManager::TryInitDB(bool aRemoveFile,
         // case. The easiest way to do that is to perform this extra check
         // here to make sure that we didn't get here via a fallthrough
         // from v3
-        if (dbSchemaVersion == 5) {
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pm_is_v5(dbSchemaVersion)) {
+#else
+    if (dbSchemaVersion == 5) {
+#endif
           // In version 5, the backup database is named moz_hosts_v4. We
           // perform the version 5->6 migration to get the tables to have
           // consistent naming conventions.
@@ -1448,7 +1452,11 @@ nsresult PermissionManager::TryInitDB(bool aRemoveFile,
 
         // Only perform this migration if the original schema version was
         // 7, and the moz_hosts table is a backup.
-        if (dbSchemaVersion == 7 && hostsIsBackupExists) {
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pm_is_v7_backup(dbSchemaVersion, hostsIsBackupExists ? 1 : 0)) {
+#else
+    if (dbSchemaVersion == 7 && hostsIsBackupExists) {
+#endif
           nsCOMPtr<mozIStorageStatement> stmt;
           rv = data->mDBConn->CreateStatement(
               nsLiteralCString(
@@ -1778,7 +1786,13 @@ void PermissionManager::PerformIdleDailyMaintenance() {
       "PermissionManager::PerformIdleDailyMaintenance", [self] {
         auto data = self->mThreadBoundData.Access();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_pm_is_closed_or_null(static_cast<int32_t>(self->mState),
+                                        static_cast<int32_t>(eClosed),
+                                        data->mDBConn ? 1 : 0)) {
+#else
         if (self->mState == eClosed || !data->mDBConn) {
+#endif
           return;
         }
 
@@ -1928,7 +1942,12 @@ PermissionManager::AddDefaultFromPrincipal(nsIPrincipal* aPrincipal,
       if (defaultEntry->mType == aType && defaultEntry->mOrigin == origin) {
         defaultEntry->mPermission = aPermission;
         entry = *defaultEntry;
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_pm_is_unknown(aPermission,
+                                 nsIPermissionManager::UNKNOWN_ACTION)) {
+#else
         if (aPermission == nsIPermissionManager::UNKNOWN_ACTION) {
+#endif
           mDefaultEntriesForImport.RemoveElementAt(defaultEntry);
         }
         updatedExistingEntry = true;
@@ -2823,7 +2842,13 @@ nsresult PermissionManager::RemoveAllInternal(bool aNotifyObservers) {
       NS_NewRunnableFunction("PermissionManager::RemoveAllInternal", [self] {
         auto data = self->mThreadBoundData.Access();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_pm_is_closed_or_null(static_cast<int32_t>(self->mState),
+                                        static_cast<int32_t>(eClosed),
+                                        data->mDBConn ? 1 : 0)) {
+#else
         if (self->mState == eClosed || !data->mDBConn) {
+#endif
           return;
         }
 
@@ -3920,7 +3945,13 @@ void PermissionManager::UpdateDB(OperationType aOp, int64_t aID,
 
         auto data = self->mThreadBoundData.Access();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_pm_is_closed_or_null(static_cast<int32_t>(self->mState),
+                                        static_cast<int32_t>(eClosed),
+                                        data->mDBConn ? 1 : 0)) {
+#else
         if (self->mState == eClosed || !data->mDBConn) {
+#endif
           // no statement is ok - just means we don't have a profile
           return;
         }
@@ -5429,7 +5460,13 @@ void PermissionManager::ExpireUnusedPermissions() {
         "PermissionManager::ExpireUnusedPermissions::ReadInteractions",
         [self, &interactionTimes] {
           auto data = self->mThreadBoundData.Access();
-          if (self->mState == eClosed || !data->mDBConn) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_pm_is_closed_or_null(static_cast<int32_t>(self->mState),
+                                        static_cast<int32_t>(eClosed),
+                                        data->mDBConn ? 1 : 0)) {
+#else
+        if (self->mState == eClosed || !data->mDBConn) {
+#endif
             return;
           }
 
