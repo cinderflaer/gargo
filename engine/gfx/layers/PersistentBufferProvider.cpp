@@ -19,6 +19,9 @@
 #include "mozilla/layers/TextureForwarder.h"
 #include "mozilla/layers/TextureRecorded.h"
 #include "pratom.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -102,12 +105,19 @@ static already_AddRefed<TextureClient> CreateTexture(
     gfx::IntSize aSize, bool aWillReadFrequently = false,
     bool aUseRemoteTexture = false) {
   TextureAllocationFlags flags = ALLOC_DEFAULT;
+#ifdef MOZ_FIREBLOOD_GECKO
+  flags = TextureAllocationFlags(fb_gfx_pbp_alloc_flags(
+      static_cast<uint32_t>(flags), aWillReadFrequently ? 1 : 0,
+      aUseRemoteTexture ? 1 : 0, static_cast<uint32_t>(ALLOC_DO_NOT_ACCELERATE),
+      static_cast<uint32_t>(ALLOC_FORCE_REMOTE)));
+#else
   if (aWillReadFrequently) {
     flags = TextureAllocationFlags(flags | ALLOC_DO_NOT_ACCELERATE);
   }
   if (aUseRemoteTexture) {
     flags = TextureAllocationFlags(flags | ALLOC_FORCE_REMOTE);
   }
+#endif
   RefPtr<TextureClient> tc = TextureClient::CreateForDrawing(
       aKnowsCompositor, aFormat, aSize, BackendSelector::Canvas,
       TextureFlags::DEFAULT | TextureFlags::NON_BLOCKING_READ_LOCK, flags);
@@ -120,10 +130,22 @@ PersistentBufferProviderRemote::Create(gfx::IntSize aSize,
                                        gfx::SurfaceFormat aFormat,
                                        KnowsCompositor* aKnowsCompositor,
                                        bool aPreferAcceleration) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_pbp_can_create_ipc(
+          aKnowsCompositor ? 1 : 0,
+          (aKnowsCompositor && aKnowsCompositor->GetTextureForwarder()) ? 1 : 0,
+          (aKnowsCompositor && aKnowsCompositor->GetTextureForwarder() &&
+           aKnowsCompositor->GetTextureForwarder()->IPCOpen())
+              ? 1
+              : 0) == 0) {
+    return nullptr;
+  }
+#else
   if (!aKnowsCompositor || !aKnowsCompositor->GetTextureForwarder() ||
       !aKnowsCompositor->GetTextureForwarder()->IPCOpen()) {
     return nullptr;
   }
+#endif
 
   if (!DrawTargetWebgl::CanCreate(aSize, aFormat, aPreferAcceleration)) {
 #ifdef XP_WIN
@@ -241,9 +263,15 @@ void PersistentBufferProviderRemote::ReturnSnapshot(
   MOZ_ASSERT(!snapshot || snapshot == mSnapshot);
   snapshot = nullptr;
   mTexture->ReturnSnapshot(mSnapshot.forget());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_pbp_need_unlock(mDrawTarget ? 1 : 0) != 0) {
+    mTexture->Unlock();
+  }
+#else
   if (!mDrawTarget) {
     mTexture->Unlock();
   }
+#endif
 }
 
 Maybe<SurfaceDescriptor> PersistentBufferProviderRemote::GetFrontBuffer() {
@@ -271,10 +299,22 @@ PersistentBufferProviderShared::Create(gfx::IntSize aSize,
                                        KnowsCompositor* aKnowsCompositor,
                                        bool aWillReadFrequently,
                                        const Maybe<uint64_t>& aWindowID) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_pbp_can_create_ipc(
+          aKnowsCompositor ? 1 : 0,
+          (aKnowsCompositor && aKnowsCompositor->GetTextureForwarder()) ? 1 : 0,
+          (aKnowsCompositor && aKnowsCompositor->GetTextureForwarder() &&
+           aKnowsCompositor->GetTextureForwarder()->IPCOpen())
+              ? 1
+              : 0) == 0) {
+    return nullptr;
+  }
+#else
   if (!aKnowsCompositor || !aKnowsCompositor->GetTextureForwarder() ||
       !aKnowsCompositor->GetTextureForwarder()->IPCOpen()) {
     return nullptr;
   }
+#endif
 
   if (!StaticPrefs::layers_shared_buffer_provider_enabled()) {
     return nullptr;
@@ -315,9 +355,14 @@ PersistentBufferProviderShared::PersistentBufferProviderShared(
   }
 
   // XXX KnowsCompositor could be used for mMaxAllowedTextures
+#ifdef MOZ_FIREBLOOD_GECKO
+  mMaxAllowedTextures = fb_gfx_pbp_max_textures_inc(
+      mMaxAllowedTextures, gfxVars::UseWebRenderTripleBufferingWin() ? 1 : 0);
+#else
   if (gfxVars::UseWebRenderTripleBufferingWin()) {
     ++mMaxAllowedTextures;
   }
+#endif
 
   MOZ_COUNT_CTOR(PersistentBufferProviderShared);
 }
@@ -510,7 +555,12 @@ PersistentBufferProviderShared::BorrowDrawTarget(
 
   if (!tex) {
     // We have to allocate a new texture.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_pbp_at_max_textures(mTextures.length(), mMaxAllowedTextures) !=
+        0) {
+#else
     if (mTextures.length() >= mMaxAllowedTextures) {
+#endif
       // We should never need to buffer that many textures, something's wrong.
       // In theory we throttle the main thread when the compositor can't keep
       // up, so we shoud never get in a situation where we sent 4 textures to

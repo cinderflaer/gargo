@@ -29,6 +29,9 @@
 #include "nsIFrame.h"
 #include "nsRFPService.h"
 #include "nsStyleChangeList.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using mozilla::dom::CSSTransition;
 using mozilla::dom::DocumentTimeline;
@@ -122,13 +125,22 @@ bool nsTransitionManager::DoUpdateTransitions(
     const float delay = aStyle.GetTransitionDelay(i).ToMilliseconds();
 
     // The spec says a negative duration is treated as zero.
+#ifdef MOZ_FIREBLOOD_GECKO
+    const float duration =
+        fb_gfx_trm_clamp_dur(aStyle.GetTransitionDuration(i).ToMilliseconds());
+#else
     const float duration =
         std::max(aStyle.GetTransitionDuration(i).ToMilliseconds(), 0.0f);
+#endif
 
     // If the combined duration of this transition is 0 or less we won't start a
     // transition, we can avoid even looking at transition-property if we're the
     // last one.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (i == 0 && fb_gfx_trm_skip_zero(delay, duration) != 0) {
+#else
     if (i == 0 && delay + duration <= 0.0f) {
+#endif
       continue;
     }
 
@@ -251,10 +263,23 @@ static Maybe<ReplacedTransitionProperties> GetReplacedTransitionProperties(
 
   // The keyframe effect needs to be a simple transition of the original
   // transition property (i.e. not replaced with something else).
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_trm_is_simple_effect(
+          keyframeEffect->Properties().Length(),
+          keyframeEffect->Properties().Length() == 1
+              ? keyframeEffect->Properties()[0].mSegments.Length()
+              : 0,
+          (keyframeEffect->Properties().Length() == 1 &&
+           keyframeEffect->Properties()[0].mProperty ==
+               aTransition.TransitionProperty())
+              ? 1
+              : 0) == 0) {
+#else
   if (keyframeEffect->Properties().Length() != 1 ||
       keyframeEffect->Properties()[0].mSegments.Length() != 1 ||
       keyframeEffect->Properties()[0].mProperty !=
           aTransition.TransitionProperty()) {
+#endif
     return result;
   }
 
@@ -409,6 +434,17 @@ bool nsTransitionManager::ConsiderInitiatingTransition(
       oldTransition->StartForReversingTest() == endValue) {
     // Compute the appropriate negative transition-delay such that right
     // now we'd end up at the current position.
+#ifdef MOZ_FIREBLOOD_GECKO
+    double valuePortion = fb_gfx_trm_reverse_portion(
+        oldTransition->CurrentValuePortion(), oldTransition->ReversePortion());
+    // Negative delays are essentially part of the transition
+    // function, so reduce them along with the duration, but don't
+    // reduce positive delays.
+    aDelay = fb_gfx_trm_scale_neg_delay(aDelay, std::isfinite(aDelay) ? 1 : 0,
+                                        valuePortion);
+    aDuration = fb_gfx_trm_scale_dur(aDuration, std::isfinite(aDuration) ? 1 : 0,
+                                     valuePortion);
+#else
     double valuePortion =
         oldTransition->CurrentValuePortion() * oldTransition->ReversePortion() +
         (1.0 - oldTransition->ReversePortion());
@@ -438,6 +474,7 @@ bool nsTransitionManager::ConsiderInitiatingTransition(
     if (std::isfinite(aDuration)) {
       aDuration *= valuePortion;
     }
+#endif
 
     startForReversingTest = oldTransition->ToValue();
     reversePortion = valuePortion;

@@ -13,6 +13,9 @@
 #include "mozilla/dom/ViewTimeline.h"
 #include "nsAnimationManager.h"
 #include "nsPresContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 using dom::Element;
@@ -136,9 +139,19 @@ nsTArray<RefPtr<const nsAtom>> TimelineManager::UpdateTimelines(
   // However, if we are on the root of display:none subtree, the computed values
   // might not have been cleared yet. In either case, since CSS animations
   // should not run in display:none subtrees, so we don't need timeline, either.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool shouldDestroyTimelines =
+      fb_gfx_tlm_should_destroy(
+          aComputedStyle ? 1 : 0,
+          (aComputedStyle &&
+           aComputedStyle->StyleDisplay()->mDisplay == StyleDisplay::None)
+              ? 1
+              : 0) != 0;
+#else
   const bool shouldDestroyTimelines =
       !aComputedStyle ||
       aComputedStyle->StyleDisplay()->mDisplay == StyleDisplay::None;
+#endif
 
   switch (aType) {
     case ProgressTimelineType::Scroll:
@@ -180,7 +193,11 @@ void TimelineManager::UpdateTimelineScopes(
   }
   const auto timelineScope =
       aComputedStyle->StyleUIReset()->mTimelineScope.value.AsSpan();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_tlm_scope_empty(timelineScope.Length()) != 0) {
+#else
   if (timelineScope.IsEmpty()) {
+#endif
     // Delete the scope & we're done.
     MOZ_ASSERT(scope, "Timeline scopes out of sync");
     if (scope) {
@@ -265,7 +282,12 @@ TimelineManager::GetNamedTimelineInSubtree(
       aRoot, aName, mScrollTimelineNameMap, aTargetShadowRoot);
   auto* viewCandidate = DoGetNamedTimelineInSubtree(
       aRoot, aName, mViewTimelineNameMap, aTargetShadowRoot);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_tlm_both_missing(scrollCandidate ? 1 : 0,
+                              viewCandidate ? 1 : 0) != 0) {
+#else
   if (!scrollCandidate && !viewCandidate) {
+#endif
     // If we're at the document, we aren't going to find a timeline.
     // https://drafts.csswg.org/scroll-animations-1/#timeline-scoping
     return MakeAndAddRef<dom::UnresolvedTimeline>(aDocument);
@@ -288,7 +310,11 @@ TimelineManager::GetNamedTimelineInSubtree(
     const auto compare =
         nsContentUtils::CompareTreePosition<TreeKind::ShadowIncludingDOM>(
             scrollElement, viewElement, aRoot);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_tlm_pick_scroll(compare) != 0) {
+#else
     if (compare >= 0) {
+#endif
       return scrollCandidate;
     }
     return viewCandidate;

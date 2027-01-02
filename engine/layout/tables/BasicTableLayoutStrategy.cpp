@@ -19,6 +19,9 @@
 #include "nsTableCellFrame.h"
 #include "nsTableColFrame.h"
 #include "nsTableFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::layout;
@@ -36,7 +39,11 @@ BasicTableLayoutStrategy::~BasicTableLayoutStrategy() = default;
 
 /* virtual */
 nscoord BasicTableLayoutStrategy::GetMinISize(gfxContext* aRenderingContext) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_btls_is_dirty(mMinISize, NS_INTRINSIC_ISIZE_UNKNOWN) != 0) {
+#else
   if (mMinISize == NS_INTRINSIC_ISIZE_UNKNOWN) {
+#endif
     ComputeIntrinsicISizes(aRenderingContext);
   }
   return mMinISize;
@@ -48,10 +55,18 @@ nscoord BasicTableLayoutStrategy::GetPrefISize(gfxContext* aRenderingContext,
   NS_ASSERTION((mPrefISize == NS_INTRINSIC_ISIZE_UNKNOWN) ==
                    (mPrefISizePctExpand == NS_INTRINSIC_ISIZE_UNKNOWN),
                "dirtyness out of sync");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_btls_is_dirty(mPrefISize, NS_INTRINSIC_ISIZE_UNKNOWN) != 0) {
+    ComputeIntrinsicISizes(aRenderingContext);
+  }
+  return fb_gfx_btls_pref_select(aComputingSize ? 1 : 0, mPrefISizePctExpand,
+                                 mPrefISize);
+#else
   if (mPrefISize == NS_INTRINSIC_ISIZE_UNKNOWN) {
     ComputeIntrinsicISizes(aRenderingContext);
   }
   return aComputingSize ? mPrefISizePctExpand : mPrefISize;
+#endif
 }
 
 struct CellISizeInfo {
@@ -124,6 +139,16 @@ static CellISizeInfo GetISizeInfo(gfxContext* aRenderingContext,
 
     // XXX Should we ignore percentage padding?
     nsIFrame::IntrinsicSizeOffsetData offsets = aFrame->IntrinsicISizeOffsets();
+#ifdef MOZ_FIREBLOOD_GECKO
+    boxSizingToBorderEdge = fb_gfx_btls_box_offset(
+        stylePos->mBoxSizing == StyleBoxSizing::ContentBox ? 1 : 0,
+        offsets.padding, offsets.border);
+    if (stylePos->mBoxSizing != StyleBoxSizing::ContentBox) {
+      // StyleBoxSizing::BorderBox
+      minCoord += offsets.padding + offsets.border;
+      prefCoord += offsets.padding + offsets.border;
+    }
+#else
     if (stylePos->mBoxSizing == StyleBoxSizing::ContentBox) {
       boxSizingToBorderEdge = offsets.padding + offsets.border;
     } else {
@@ -131,6 +156,7 @@ static CellISizeInfo GetISizeInfo(gfxContext* aRenderingContext,
       minCoord += offsets.padding + offsets.border;
       prefCoord += offsets.padding + offsets.border;
     }
+#endif
   } else {
     minCoord = 0;
     prefCoord = 0;
@@ -151,10 +177,19 @@ static CellISizeInfo GetISizeInfo(gfxContext* aRenderingContext,
     // that coord value as the minimum isize.
     // This is kept up-to-date with dynamic changes to nowrap by code in
     // nsTableCellFrame::AttributeChanged
+#ifdef MOZ_FIREBLOOD_GECKO
+    minCoord = fb_gfx_btls_quirk_nowrap_min(
+        aIsCell ? 1 : 0, c, minCoord, isQuirks ? 1 : 0,
+        (aIsCell && isQuirks &&
+         aFrame->GetContent()->AsElement()->HasAttr(nsGkAtoms::nowrap))
+            ? 1
+            : 0);
+#else
     if (aIsCell && c > minCoord && isQuirks &&
         aFrame->GetContent()->AsElement()->HasAttr(nsGkAtoms::nowrap)) {
       minCoord = c;
     }
+#endif
     prefCoord = std::max(c, minCoord);
   } else if (iSize->ConvertsToPercentage()) {
     prefPercent = iSize->ToPercentage();
@@ -297,8 +332,13 @@ void BasicTableLayoutStrategy::ComputeColumnIntrinsicISizes(
     // each column in the group, not the group as a whole.
 
     // If column has isize, column-group doesn't override isize.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_btls_col_needs_group(colInfo.minCoord, colInfo.prefCoord,
+                                    colInfo.prefPercent) != 0) {
+#else
     if (colInfo.minCoord == 0 && colInfo.prefCoord == 0 &&
         colInfo.prefPercent == 0.0f) {
+#endif
       NS_ASSERTION(colFrame->GetParent()->IsTableColGroupFrame(),
                    "expected a column-group");
       colInfo = GetColISizeInfo(aRenderingContext, colFrame->GetParent(), wm);

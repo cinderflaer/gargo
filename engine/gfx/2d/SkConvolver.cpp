@@ -18,6 +18,10 @@
 #  include "mozilla/LSX.h"
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace skia {
 
 using mozilla::gfx::BytesPerPixel;
@@ -27,6 +31,9 @@ using mozilla::gfx::SurfaceFormat;
 // Converts the argument to an 8-bit unsigned value by clamping to the range
 // 0-255.
 static inline unsigned char ClampTo8(int a) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<unsigned char>(fb_gfx_skc_clamp_to_8(a));
+#else
   if (static_cast<unsigned>(a) < 256) {
     return a;  // Avoid the extra check in the common case.
   }
@@ -34,6 +41,7 @@ static inline unsigned char ClampTo8(int a) {
     return 0;
   }
   return 255;
+#endif
 }
 
 // Convolves horizontally along a single row. The row data is given in
@@ -120,6 +128,14 @@ void ConvolveVertically(
 
     // Bring this value back in range. All of the filter scaling factors
     // are in fixed point with kShiftBits bits of precision.
+#ifdef MOZ_FIREBLOOD_GECKO
+    accum[0] = fb_gfx_skc_round_shift(accum[0], SkConvolutionFilter1D::kShiftBits);
+    accum[1] = fb_gfx_skc_round_shift(accum[1], SkConvolutionFilter1D::kShiftBits);
+    accum[2] = fb_gfx_skc_round_shift(accum[2], SkConvolutionFilter1D::kShiftBits);
+    if (hasAlpha) {
+      accum[3] = fb_gfx_skc_round_shift(accum[3], SkConvolutionFilter1D::kShiftBits);
+    }
+#else
     constexpr int kRound = 1 << (SkConvolutionFilter1D::kShiftBits - 1);
     accum[0] = (accum[0] + kRound) >> SkConvolutionFilter1D::kShiftBits;
     accum[1] = (accum[1] + kRound) >> SkConvolutionFilter1D::kShiftBits;
@@ -127,6 +143,7 @@ void ConvolveVertically(
     if (hasAlpha) {
       accum[3] = (accum[3] + kRound) >> SkConvolutionFilter1D::kShiftBits;
     }
+#endif
 
     // Store the new pixel.
     outRow[byteOffset + 0] = ClampTo8(accum[0]);
@@ -143,6 +160,11 @@ void ConvolveVertically(
       // values) when the resulting bitmap is drawn to the screen.
       //
       // We only need to do this when generating the final output row (here).
+#ifdef MOZ_FIREBLOOD_GECKO
+      outRow[byteOffset + 3] = static_cast<unsigned char>(fb_gfx_skc_premul_alpha(
+          alpha, outRow[byteOffset + 0], outRow[byteOffset + 1],
+          outRow[byteOffset + 2]));
+#else
       int maxColorChannel =
           std::max(outRow[byteOffset + 0],
                    std::max(outRow[byteOffset + 1], outRow[byteOffset + 2]));
@@ -151,6 +173,7 @@ void ConvolveVertically(
       } else {
         outRow[byteOffset + 3] = alpha;
       }
+#endif
     } else {
       // No alpha channel, the image is opaque.
       outRow[byteOffset + 3] = 0xff;
@@ -479,7 +502,11 @@ bool SkConvolutionFilter1D::ComputeFilterValues(
   // pixel boundaries. Therefore, we use these clamped values (max of 1) for
   // some computations.
   float scale = float(aDstSize) / float(aSrcSize);
+#ifdef MOZ_FIREBLOOD_GECKO
+  float clampedScale = fb_gfx_skc_clamped_scale(scale);
+#else
   float clampedScale = std::min(1.0f, scale);
+#endif
   // This is how many source pixels from the center we need to count
   // to support the filtering function.
   float srcSupport = aBitmapFilter.width() / clampedScale;
@@ -501,9 +528,15 @@ bool SkConvolutionFilter1D::ComputeFilterValues(
   const int32_t maxToPassToReserveAdditional = 1717986913;
 
   int32_t filterValueCount = int32_t(ceilf(aDstSize * srcSupport * 2));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_skc_reserve_invalid(aDstSize, filterValueCount,
+                                 maxToPassToReserveAdditional) != 0 ||
+      !reserveAdditional(aDstSize, filterValueCount)) {
+#else
   if (aDstSize > maxToPassToReserveAdditional || filterValueCount < 0 ||
       filterValueCount > maxToPassToReserveAdditional ||
       !reserveAdditional(aDstSize, filterValueCount)) {
+#endif
     return false;
   }
   size_t oldFiltersLength = fFilters.length();
@@ -538,8 +571,14 @@ bool SkConvolutionFilter1D::ComputeFilterValues(
     // the pixel with coordinates (2, 2) should be 0, because its center
     // is at (2.5, 2.5).
     int32_t filterCount = srcEnd - srcBegin + 1;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_skc_filter_count_invalid(filterCount) != 0 ||
+        !filterValues.resize(filterCount) ||
+        !fixedFilterValues.resize(filterCount)) {
+#else
     if (filterCount <= 0 || !filterValues.resize(filterCount) ||
         !fixedFilterValues.resize(filterCount)) {
+#endif
       return false;
     }
 

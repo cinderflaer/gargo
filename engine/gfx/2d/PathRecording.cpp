@@ -6,6 +6,9 @@
 
 #include "DrawEventRecorder.h"
 #include "RecordedEventImpl.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace gfx {
@@ -13,8 +16,13 @@ namespace gfx {
 inline Maybe<float> PathOps::ArcParams::GetRadius() const {
   // Do a quick check for a uniform scale and/or translation transform. In the
   // worst case scenario, failing just causes a fallback to ArcToBezier.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_prec_is_uniform_scale(transform._11, transform._12, transform._21,
+                                   transform._22) != 0) {
+#else
   if (transform._11 == transform._22 && transform._12 == 0.0f &&
       transform._21 == 0.0f && transform._11 > 0.0f) {
+#endif
     return Some(transform._11);
   }
   return Nothing();
@@ -253,7 +261,12 @@ Maybe<Path::Circle> PathOps::AsCircle() const {
   nextByte += sizeof(OpType);
   if (opType == OpType::OP_ARC_CW || opType == OpType::OP_ARC_CCW) {
     NEXT_PARAMS(ArcParams)
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_prec_is_full_circle_angle(params.startAngle, params.endAngle) !=
+        0) {
+#else
     if (fabs(fabs(params.startAngle - params.endAngle) - 2 * M_PI) < 1e-6) {
+#endif
       if (Maybe<float> radius = params.GetRadius()) {
         // we have a full circle
         if (nextByte < end) {
@@ -345,18 +358,33 @@ Maybe<Rect> PathOps::AsRect() const {
   const Point v3 = pts[0] - pts[3];
   auto axisAlignedOrthogonal = [](const Point& aA, const Point& aB) {
     // Assuming A is axis-aligned, check whether B is orthogonal to it.
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_prec_axis_orthogonal(aA.x, aA.y, aB.x, aB.y) != 0;
+#else
     return ((aA.x == 0) != (aB.x == 0)) && ((aA.y == 0) != (aB.y == 0));
+#endif
   };
   // Check if the vectors are axis-aligned and form right angles.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_prec_axis_aligned(v0.x, v0.y) != 0 &&
+      axisAlignedOrthogonal(v0, v1) && axisAlignedOrthogonal(v1, v2) &&
+      axisAlignedOrthogonal(v2, v3)) {
+#else
   if (((v0.x == 0) != (v0.y == 0)) && axisAlignedOrthogonal(v0, v1) &&
       axisAlignedOrthogonal(v1, v2) && axisAlignedOrthogonal(v2, v3)) {
+#endif
     const float left = std::min(pts[0].x, pts[2].x);
     const float top = std::min(pts[0].y, pts[2].y);
     const float right = std::max(pts[0].x, pts[2].x);
     const float bottom = std::max(pts[0].y, pts[2].y);
     const Rect rect(left, top, right - left, bottom - top);
     // Ensure rect conversion from points to origin/size is lossless.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_prec_rect_lossless(rect.x, rect.y, rect.width, rect.height,
+                                  right, bottom) != 0) {
+#else
     if (rect.XMost() == right && rect.YMost() == bottom) {
+#endif
       return Some(rect);
     }
   }

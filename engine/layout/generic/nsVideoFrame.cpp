@@ -27,6 +27,9 @@
 #include "nsLayoutUtils.h"
 #include "nsPresContext.h"
 #include "nsStyleUtil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::layers;
@@ -56,6 +59,13 @@ NS_QUERYFRAME_TAIL_INHERITING(nsVideoFrame)
 static Matrix ComputeRotationMatrix(gfxFloat aRotatedWidth,
                                     gfxFloat aRotatedHeight,
                                     VideoRotation aDegrees) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t deg = static_cast<int32_t>(aDegrees);
+  Matrix shiftVideoCenterToOrigin = Matrix::Translation(
+      fb_gfx_vidf_rot_origin_x(aRotatedWidth, aRotatedHeight, deg),
+      fb_gfx_vidf_rot_origin_y(aRotatedWidth, aRotatedHeight, deg));
+  auto angle = fb_gfx_vidf_angle_rad(deg);
+#else
   Matrix shiftVideoCenterToOrigin;
   if (aDegrees == VideoRotation::kDegree_90 ||
       aDegrees == VideoRotation::kDegree_270) {
@@ -67,6 +77,7 @@ static Matrix ComputeRotationMatrix(gfxFloat aRotatedWidth,
   }
 
   auto angle = static_cast<double>(aDegrees) / 180.0 * M_PI;
+#endif
   Matrix rotation = Matrix::Rotation(static_cast<gfx::Float>(angle));
   Matrix shiftLeftTopToOrigin =
       Matrix::Translation(aRotatedWidth / 2.0, aRotatedHeight / 2.0);
@@ -75,8 +86,12 @@ static Matrix ComputeRotationMatrix(gfxFloat aRotatedWidth,
 
 static void SwapScaleWidthHeightForRotation(IntSize& aSize,
                                             VideoRotation aDegrees) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_vidf_is_rot_90_270(static_cast<int32_t>(aDegrees)) != 0) {
+#else
   if (aDegrees == VideoRotation::kDegree_90 ||
       aDegrees == VideoRotation::kDegree_270) {
+#endif
     int32_t tmpWidth = aSize.width;
     aSize.width = aSize.height;
     aSize.height = tmpWidth;
@@ -455,7 +470,13 @@ bool nsVideoFrame::ShouldDisplayPoster() const {
   if (element->GetPlayedOrSeeked() && HasVideoData()) {
     // Keep showing the poster until a video frame is available to paint.
     ImageContainer* container = element->GetImageContainer();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_vidf_hide_poster(
+            1, 1, container ? 1 : 0,
+            (container && container->HasCurrentImage()) ? 1 : 0) != 0) {
+#else
     if (!container || container->HasCurrentImage()) {
+#endif
       return false;
     }
   }

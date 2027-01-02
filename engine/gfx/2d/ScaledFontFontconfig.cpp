@@ -15,6 +15,9 @@
 
 #include FT_LCD_FILTER_H
 #include FT_MULTIPLE_MASTERS_H
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::gfx {
 
@@ -33,6 +36,25 @@ ScaledFontFontconfig::ScaledFontFontconfig(
       mInstanceData(aInstanceData) {}
 
 bool ScaledFontFontconfig::UseSubpixelPosition() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_sffc_use_subpixel(
+             MOZ_UNLIKELY(
+                 StaticPrefs::
+                     gfx_text_subpixel_position_force_disabled_AtStartup())
+                 ? 1
+                 : 0,
+             mInstanceData.mAntialias == AntialiasMode::NONE ? 1 : 0,
+             FT_IS_SCALABLE(mFace->GetFace()) ? 1 : 0,
+             (mInstanceData.mHinting == FontHinting::NONE ||
+              mInstanceData.mHinting == FontHinting::LIGHT)
+                 ? 1
+                 : 0,
+             MOZ_UNLIKELY(
+                 StaticPrefs::
+                     gfx_text_subpixel_position_force_enabled_AtStartup())
+                 ? 1
+                 : 0) != 0;
+#else
   return !MOZ_UNLIKELY(
              StaticPrefs::
                  gfx_text_subpixel_position_force_disabled_AtStartup()) &&
@@ -43,6 +65,7 @@ bool ScaledFontFontconfig::UseSubpixelPosition() const {
           MOZ_UNLIKELY(
               StaticPrefs::
                   gfx_text_subpixel_position_force_enabled_AtStartup()));
+#endif
 }
 
 SkTypeface* ScaledFontFontconfig::CreateSkTypeface() {
@@ -67,8 +90,14 @@ void ScaledFontFontconfig::SetupSkFontDrawOptions(SkFont& aFont) {
 }
 
 bool ScaledFontFontconfig::MayUseBitmaps() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_sffc_may_use_bitmaps(
+             (mInstanceData.mFlags & InstanceData::EMBEDDED_BITMAP) ? 1 : 0,
+             FT_IS_SCALABLE(mFace->GetFace()) ? 1 : 0) != 0;
+#else
   return mInstanceData.mFlags & InstanceData::EMBEDDED_BITMAP &&
          !FT_IS_SCALABLE(mFace->GetFace());
+#endif
 }
 
 AntialiasMode ScaledFontFontconfig::GetDefaultAAMode() {
@@ -77,14 +106,23 @@ AntialiasMode ScaledFontFontconfig::GetDefaultAAMode() {
 
 bool FcPatternAllowsBitmaps(FcPattern* aPattern, bool aAntialias,
                             bool aHinting) {
+  FcBool bitmap = FcFalse;
+  bool hasBitmap = aAntialias &&
+                   FcPatternGetBool(aPattern, FC_EMBEDDED_BITMAP, 0, &bitmap) ==
+                       FcResultMatch &&
+                   bitmap;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t pre = fb_gfx_sffc_allow_bitmaps_pre(
+      aAntialias ? 1 : 0, hasBitmap ? 1 : 0, aHinting ? 1 : 0);
+  if (pre >= 0) {
+    return pre != 0;
+  }
+#else
   if (!aAntialias) {
     // Always allow bitmaps when antialiasing is disabled
     return true;
   }
-  FcBool bitmap;
-  if (FcPatternGetBool(aPattern, FC_EMBEDDED_BITMAP, 0, &bitmap) !=
-          FcResultMatch ||
-      !bitmap) {
+  if (!hasBitmap) {
     // If bitmaps were explicitly disabled, then disallow them
     return false;
   }
@@ -92,20 +130,30 @@ bool FcPatternAllowsBitmaps(FcPattern* aPattern, bool aAntialias,
     // If hinting is used and bitmaps were enabled, then allow them
     return true;
   }
+#endif
   // When hinting is disabled, then avoid loading bitmaps from outline
   // fonts. However, emoji fonts may have no outlines while containing
   // bitmaps intended to be scaled, so still allow those.
-  FcBool outline;
-  if (FcPatternGetBool(aPattern, FC_OUTLINE, 0, &outline) == FcResultMatch &&
-      outline) {
+  FcBool outline = FcFalse;
+  bool isOutline =
+      FcPatternGetBool(aPattern, FC_OUTLINE, 0, &outline) == FcResultMatch &&
+      outline;
+  FcBool scalable = FcFalse;
+  bool isScalable =
+      FcPatternGetBool(aPattern, FC_SCALABLE, 0, &scalable) == FcResultMatch &&
+      scalable;
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_sffc_allow_bitmaps_outline(isOutline ? 1 : 0,
+                                           isScalable ? 1 : 0) != 0;
+#else
+  if (isOutline) {
     return false;
   }
-  FcBool scalable;
-  if (FcPatternGetBool(aPattern, FC_SCALABLE, 0, &scalable) != FcResultMatch ||
-      !scalable) {
+  if (!isScalable) {
     return false;
   }
   return true;
+#endif
 }
 
 ScaledFontFontconfig::InstanceData::InstanceData(FcPattern* aPattern)
@@ -177,6 +225,20 @@ ScaledFontFontconfig::InstanceData::InstanceData(FcPattern* aPattern)
     int rgba;
     if (mFlags & HINT_METRICS &&
         FcPatternGetInteger(aPattern, FC_RGBA, 0, &rgba) == FcResultMatch) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_sffc_is_subpixel_rgba(
+              rgba == FC_RGBA_RGB ? 1 : 0, rgba == FC_RGBA_BGR ? 1 : 0,
+              rgba == FC_RGBA_VRGB ? 1 : 0, rgba == FC_RGBA_VBGR ? 1 : 0) !=
+          0) {
+        mAntialias = AntialiasMode::SUBPIXEL;
+        if (rgba == FC_RGBA_VRGB || rgba == FC_RGBA_VBGR) {
+          mFlags |= LCD_VERTICAL;
+        }
+        if (rgba == FC_RGBA_BGR || rgba == FC_RGBA_VBGR) {
+          mFlags |= SUBPIXEL_BGR;
+        }
+      }
+#else
       switch (rgba) {
         case FC_RGBA_RGB:
         case FC_RGBA_BGR:
@@ -195,6 +257,7 @@ ScaledFontFontconfig::InstanceData::InstanceData(FcPattern* aPattern)
         default:
           break;
       }
+#endif
     }
 
     int filter;

@@ -34,6 +34,9 @@
 #include "nsRFPService.h"
 #include "nsStyleChangeList.h"
 #include "nsTransitionManager.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::css;
@@ -325,9 +328,16 @@ static already_AddRefed<CSSAnimation> BuildAnimation(
   // the corresponding map of timeline names.
   if (oldAnim) {
     const nsAtom* oldTimelineName = oldAnim->GetTimelineName().mName;
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool timelineReferenceChanged =
+        fb_gfx_anm_timeline_changed(
+            oldAnim->GetTimeline() == timeline.get() ? 1 : 0,
+            oldTimelineName == timelineName.mName ? 1 : 0) != 0;
+#else
     const bool timelineReferenceChanged =
         oldAnim->GetTimeline() != timeline.get() ||
         oldTimelineName != timelineName.mName;
+#endif
     // Remove the animation from the map if needed.
     if (timelineReferenceChanged && oldTimelineName) {
       RemoveCorrespondingAnimation(oldTimelineName, oldAnim,
@@ -436,9 +446,19 @@ void nsAnimationManager::UpdateAnimations(
              "Should not update animations that are not attached to the "
              "document tree");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_anm_should_stop(
+          aComputedStyle ? 1 : 0,
+          StaticPrefs::layout_css_display_animations_enabled() ? 1 : 0,
+          (aComputedStyle &&
+           aComputedStyle->StyleDisplay()->mDisplay == StyleDisplay::None)
+              ? 1
+              : 0) != 0) {
+#else
   if (!aComputedStyle ||
       (!StaticPrefs::layout_css_display_animations_enabled() &&
        aComputedStyle->StyleDisplay()->mDisplay == StyleDisplay::None)) {
+#endif
     // If we are in a display:none subtree we will have no computed values.
     // However, if we are on the root of display:none subtree, the computed
     // values might not have been cleared yet.
@@ -499,8 +519,14 @@ static void UpdateNamedTimelineAnimation(
   if (oldTimeline == newTimeline) {
     return;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_anm_should_defer(
+          aAnimationsWithDeferredUpdate ? 1 : 0, newTimeline ? 1 : 0,
+          (newTimeline && newTimeline->IsUnresolvedTimeline()) ? 1 : 0) != 0) {
+#else
   if (aAnimationsWithDeferredUpdate &&
       (!newTimeline || newTimeline->IsUnresolvedTimeline())) {
+#endif
     // We know this animation is looking for a named animation - but it does not
     // exist. One may become available later, so defer setting the new timeline
     // (There may be more incoming changes).
@@ -590,8 +616,14 @@ void nsAnimationManager::FlushPendingNamedTimelineUpdates() {
 }
 
 void nsAnimationManager::UpdateDeferredTimelineChanges() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_anm_has_deferred_work(
+          HasPendingNamedTimelineUpdates() ? 1 : 0,
+          mAnimationsWithDeferredUpdate.IsEmpty() ? 1 : 0) == 0) {
+#else
   if (!HasPendingNamedTimelineUpdates() &&
       mAnimationsWithDeferredUpdate.IsEmpty()) {
+#endif
     return;
   }
   // This is unneeded once we resolve Bug 2033912.

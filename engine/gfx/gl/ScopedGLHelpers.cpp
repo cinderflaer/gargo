@@ -10,6 +10,9 @@
 #ifdef MOZ_WIDGET_ANDROID
 #  include "mozilla/layers/AndroidHardwareBuffer.h"
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace gl {
@@ -22,7 +25,13 @@ ScopedGLState::ScopedGLState(GLContext* aGL, GLenum aCapability, bool aNewState)
   mOldState = mGL->fIsEnabled(mCapability);
 
   // Early out if we're already in the right state.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sgl_need_state_change(aNewState ? 1 : 0, mOldState ? 1 : 0) == 0) {
+    return;
+  }
+#else
   if (aNewState == mOldState) return;
+#endif
 
   if (aNewState) {
     mGL->fEnable(mCapability);
@@ -67,7 +76,11 @@ ScopedBindFramebuffer::ScopedBindFramebuffer(GLContext* aGL, GLuint aNewFB)
 }
 
 ScopedBindFramebuffer::~ScopedBindFramebuffer() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sgl_same_fb(mOldReadFB, mOldDrawFB) != 0) {
+#else
   if (mOldReadFB == mOldDrawFB) {
+#endif
     mGL->BindFB(mOldDrawFB);
   } else {
     mGL->BindDrawFB(mOldDrawFB);
@@ -218,7 +231,11 @@ ScopedFramebufferForTexture::ScopedFramebufferForTexture(GLContext* aGL,
                              aTarget, aTexture, 0);
 
   GLenum status = mGL->fCheckFramebufferStatus(LOCAL_GL_FRAMEBUFFER);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sgl_fb_complete(status, LOCAL_GL_FRAMEBUFFER_COMPLETE) != 0) {
+#else
   if (status == LOCAL_GL_FRAMEBUFFER_COMPLETE) {
+#endif
     mComplete = true;
   } else {
     mGL->fDeleteFramebuffers(1, &mFB);
@@ -245,7 +262,11 @@ ScopedFramebufferForRenderbuffer::ScopedFramebufferForRenderbuffer(
                                 LOCAL_GL_RENDERBUFFER, aRB);
 
   GLenum status = mGL->fCheckFramebufferStatus(LOCAL_GL_FRAMEBUFFER);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sgl_fb_complete(status, LOCAL_GL_FRAMEBUFFER_COMPLETE) != 0) {
+#else
   if (status == LOCAL_GL_FRAMEBUFFER_COMPLETE) {
+#endif
     mComplete = true;
   } else {
     mGL->fDeleteFramebuffers(1, &mFB);
@@ -410,6 +431,17 @@ bool ScopedPackState::SetForWidthAndStrideRGBA(GLsizei aWidth,
                                                GLsizei aStride) {
   MOZ_ASSERT(aStride % 4 == 0, "RGBA data should always be 4-byte aligned");
   MOZ_ASSERT(aStride / 4 >= aWidth, "Stride too small");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sgl_pack_row_len_needed(aWidth, aStride) == 0) {
+    // No special handling needed.
+    return true;
+  }
+  if (mGL->HasPBOState()) {
+    // HasPBOState implies support for GL_PACK_ROW_LENGTH.
+    mGL->fPixelStorei(LOCAL_GL_PACK_ROW_LENGTH, fb_gfx_sgl_pack_row_len(aStride));
+    return true;
+  }
+#else
   if (aStride / 4 == aWidth) {
     // No special handling needed.
     return true;
@@ -419,6 +451,7 @@ bool ScopedPackState::SetForWidthAndStrideRGBA(GLsizei aWidth,
     mGL->fPixelStorei(LOCAL_GL_PACK_ROW_LENGTH, aStride / 4);
     return true;
   }
+#endif
   return false;
 }
 
