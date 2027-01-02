@@ -13523,6 +13523,58 @@ int32_t fb_dom_adts_is_mime_u8(
 int32_t fb_dom_mp3_is_mime_u8(
     const uint8_t *src_ptr,
     uint64_t src_len);
+/* ---------- GARGO Wave 7: Unichar / Escape / CRT / Dafsa / VerCmp / Deque / Bundle / XmlDecl ---------- */
+
+int32_t fb_xpcom_is_seg_break_skip(
+    uint32_t u,
+    uint8_t is_eaw_fhw_no_emoji,
+    uint8_t is_hangul);
+
+int32_t fb_xpcom_is_ea_punct(
+    uint32_t u,
+    uint8_t is_eaw_fhw,
+    uint8_t is_punct);
+
+int32_t fb_xpcom_esc_is_html_special(
+    uint8_t ch);
+
+uint8_t fb_xpcom_esc_classify_action(
+    uint8_t filtered,
+    uint8_t kept);
+
+int32_t fb_xpcom_crt_is_delim_bit(
+    uint8_t mask_byte,
+    uint8_t ch);
+
+uint8_t fb_xpcom_crt_set_delim_bit(
+    uint8_t mask_byte,
+    uint8_t ch);
+
+int32_t fb_xpcom_dafsa_is_match(
+    uint8_t b,
+    uint8_t key_ch);
+
+int32_t fb_xpcom_ver_strcmp(
+    const uint8_t *a_ptr,
+    const uint8_t *b_ptr);
+
+uint64_t fb_xpcom_deque_prev_origin(
+    uint64_t origin,
+    uint64_t cap);
+
+uint64_t fb_xpcom_deque_grow_bytes(
+    uint64_t cap,
+    uint64_t elem_size);
+
+int32_t fb_xpcom_is_content_bundle(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_xpcom_xml_decl_extract_enc(
+    const uint8_t *ptr,
+    int32_t len,
+    int32_t *out_start,
+    int32_t *out_len);
 
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");

@@ -70,6 +70,15 @@ void nsDequeBase::Empty() {
  * @return  whether growing succeeded
  */
 bool nsDequeBase::GrowCapacity() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t fbBytes = fb_xpcom_deque_grow_bytes(mCapacity, sizeof(void*));
+  NS_ASSERTION(fbBytes != 0, "Overflow");
+  if (fbBytes == 0) {
+    return false;
+  }
+  mozilla::CheckedInt<size_t> newCapacity = mCapacity * 4;
+  mozilla::CheckedInt<size_t> newByteSize = static_cast<size_t>(fbBytes);
+#else
   mozilla::CheckedInt<size_t> newCapacity = mCapacity;
   newCapacity *= 4;
 
@@ -86,6 +95,7 @@ bool nsDequeBase::GrowCapacity() {
   if (!newByteSize.isValid()) {
     return false;
   }
+#endif
 
   void** temp = (void**)malloc(newByteSize.value());
   if (!temp) {
@@ -164,11 +174,15 @@ bool nsDequeBase::Push(void* aItem, const fallible_t&) {
  * @param   aItem: new item to be added to deque
  */
 bool nsDequeBase::PushFront(void* aItem, const fallible_t&) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  mOrigin = static_cast<size_t>(fb_xpcom_deque_prev_origin(mOrigin, mCapacity));
+#else
   if (mOrigin == 0) {
     mOrigin = mCapacity - 1;
   } else {
     mOrigin--;
   }
+#endif
 
   if (mSize == mCapacity) {
     if (!GrowCapacity()) {

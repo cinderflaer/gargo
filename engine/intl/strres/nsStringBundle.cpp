@@ -28,6 +28,9 @@
 #include "nsStringStream.h"
 #include "mozilla/ipc/SharedMemoryHandle.h"
 #include "mozilla/BinarySearch.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/ClearOnShutdown.h"
 #include "mozilla/URLPreloader.h"
 #include "mozilla/Try.h"
@@ -75,6 +78,11 @@ static const char kContentBundles[][52] = {
 };
 
 static bool IsContentBundle(const nsCString& aUrl) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_is_content_bundle(
+             reinterpret_cast<const uint8_t*>(aUrl.BeginReading()),
+             aUrl.Length()) != 0;
+#else
   size_t index;
   return BinarySearchIf(
       kContentBundles, 0, std::size(kContentBundles),
@@ -82,6 +90,7 @@ static bool IsContentBundle(const nsCString& aUrl) {
         return Compare(aUrl, nsDependentCString(aElem));
       },
       &index);
+#endif
 }
 
 namespace {

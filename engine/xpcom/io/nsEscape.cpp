@@ -298,6 +298,28 @@ void nsAppendEscapedHTML(const nsACString& aSrc, nsACString& aDst) {
   }
 
   for (auto cur = aSrc.BeginReading(); cur != aSrc.EndReading(); cur++) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    switch (fb_xpcom_esc_is_html_special(static_cast<uint8_t>(*cur))) {
+      case 1:
+        aDst.AppendLiteral("&lt;");
+        break;
+      case 2:
+        aDst.AppendLiteral("&gt;");
+        break;
+      case 3:
+        aDst.AppendLiteral("&amp;");
+        break;
+      case 4:
+        aDst.AppendLiteral("&quot;");
+        break;
+      case 5:
+        aDst.AppendLiteral("&#39;");
+        break;
+      default:
+        aDst.Append(*cur);
+        break;
+    }
+#else
     if (*cur == '<') {
       aDst.AppendLiteral("&lt;");
     } else if (*cur == '>') {
@@ -311,6 +333,7 @@ void nsAppendEscapedHTML(const nsACString& aSrc, nsACString& aDst) {
     } else {
       aDst.Append(*cur);
     }
+#endif
   }
 }
 
@@ -419,11 +442,19 @@ static MOZ_ALWAYS_INLINE bool EscapeCharIsKept(CharT aChar, uint32_t aFlags) {
 template <typename CharT>
 static MOZ_ALWAYS_INLINE EscapeAction ClassifyEscapeChar(
     CharT aChar, uint32_t aFlags, const ASCIIMaskArray* aFilterMask) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool filtered =
+      aFilterMask && mozilla::ASCIIMask::IsMasked(*aFilterMask, aChar);
+  const bool kept = !filtered && EscapeCharIsKept(aChar, aFlags);
+  return static_cast<EscapeAction>(
+      fb_xpcom_esc_classify_action(filtered ? 1u : 0u, kept ? 1u : 0u));
+#else
   if (aFilterMask && mozilla::ASCIIMask::IsMasked(*aFilterMask, aChar)) {
     return EscapeAction::Filter;
   }
   return EscapeCharIsKept(aChar, aFlags) ? EscapeAction::Keep
                                          : EscapeAction::Escape;
+#endif
 }
 
 // Precomputes the action for every 8-bit character value so the escaping loop

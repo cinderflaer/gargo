@@ -538,12 +538,30 @@ namespace mozilla {
 static constexpr uint32_t kWonCurrencySign = 0x20A9;
 
 bool IsSegmentBreakSkipChar(uint32_t u) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool eaw =
+      intl::UnicodeProperties::IsEastAsianWidthFHWexcludingEmoji(u);
+  if (!eaw) {
+    return false;
+  }
+  const bool hangul =
+      intl::UnicodeProperties::GetScriptCode(u) == intl::Script::HANGUL;
+  return fb_xpcom_is_seg_break_skip(u, 1u, hangul ? 1u : 0u) != 0;
+#else
   return intl::UnicodeProperties::IsEastAsianWidthFHWexcludingEmoji(u) &&
          intl::UnicodeProperties::GetScriptCode(u) != intl::Script::HANGUL &&
          u != kWonCurrencySign;
+#endif
 }
 
 bool IsEastAsianPunctuation(uint32_t u) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!intl::UnicodeProperties::IsEastAsianWidthFHW(u)) {
+    return false;
+  }
+  const bool punct = intl::UnicodeProperties::IsPunctuation(u);
+  return fb_xpcom_is_ea_punct(u, 1u, punct ? 1u : 0u) != 0;
+#else
   // U+FF5E FULLWIDTH TILDE has General Category = Symbol (not Punctuation),
   // but is used similarly to U+301C WAVE DASH (which does have category
   // Punctuation). So we treat FULLWIDTH TILDE as punctuation here to give the
@@ -561,6 +579,7 @@ bool IsEastAsianPunctuation(uint32_t u) {
          ((intl::UnicodeProperties::IsPunctuation(u) &&
            u != kWonCurrencySign) ||
           u == kFullwidthTilde || u == kIdeographicSpace);
+#endif
 }
 
 bool IsPunctuationForWordSelect(char16_t aCh) {

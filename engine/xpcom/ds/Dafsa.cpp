@@ -67,7 +67,11 @@ static bool IsEOL(const unsigned char* offset, const unsigned char* end) {
 static bool IsMatch(const unsigned char* offset, const unsigned char* end,
                     const char* key) {
   MOZ_ASSERT(offset < end);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_dafsa_is_match(*offset, static_cast<uint8_t>(*key)) != 0;
+#else
   return *offset == *key;
+#endif
 }
 
 // Check if byte at offset matches first character in key.

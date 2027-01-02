@@ -27,6 +27,9 @@
 #include "mozilla/dom/ScriptLoader.h"
 #include "mozilla/Encoding.h"
 #include "mozilla/Mutex.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -815,6 +818,15 @@ static bool ExtractCharsetFromXmlDeclaration(const unsigned char* aBytes,
   // This code is rather pointless to have. Might as well reuse expat as
   // seen in nsHtml5StreamParser. -- hsivonen
   oCharset.Truncate();
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t encStart = 0;
+  int32_t encLen = 0;
+  if (fb_xpcom_xml_decl_extract_enc(aBytes, aLen, &encStart, &encLen) != 0) {
+    oCharset.Assign(reinterpret_cast<const char*>(aBytes + encStart), encLen);
+    return true;
+  }
+  return false;
+#else
   if ((aLen >= 5) && ('<' == aBytes[0]) && ('?' == aBytes[1]) &&
       ('x' == aBytes[2]) && ('m' == aBytes[3]) && ('l' == aBytes[4])) {
     int32_t i;
@@ -885,6 +897,7 @@ static bool ExtractCharsetFromXmlDeclaration(const unsigned char* aBytes,
     }  // for
   }
   return !oCharset.IsEmpty();
+#endif
 }
 
 inline char GetNextChar(nsACString::const_iterator& aStart,

@@ -227,6 +227,10 @@ static wchar_t* ParseVP(wchar_t* aPart, VersionPartW& aResult) {
 
 // compare two null-terminated strings, which may be null pointers
 static int32_t ns_strcmp(const char* aStr1, const char* aStr2) {
+#if defined(MOZ_FIREBLOOD_GECKO) && defined(IMPL_LIBXUL)
+  return fb_xpcom_ver_strcmp(reinterpret_cast<const uint8_t*>(aStr1),
+                             reinterpret_cast<const uint8_t*>(aStr2));
+#else
   // any string is *before* no string
   if (!aStr1) {
     return aStr2 != nullptr;
@@ -237,6 +241,7 @@ static int32_t ns_strcmp(const char* aStr1, const char* aStr2) {
   }
 
   return strcmp(aStr1, aStr2);
+#endif
 }
 
 // compare two length-specified string, which may be null pointers

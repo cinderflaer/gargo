@@ -28,8 +28,16 @@
 ////////////////////////////////////////////////////////////////////////////////
 // My lovely strtok routine
 
-#define IS_DELIM(m, c) ((m)[(c) >> 3] & (1 << ((c) & 7)))
-#define SET_DELIM(m, c) ((m)[(c) >> 3] |= (1 << ((c) & 7)))
+#ifdef MOZ_FIREBLOOD_GECKO
+#  define IS_DELIM(m, c) \
+    (fb_xpcom_crt_is_delim_bit(static_cast<uint8_t>((m)[(c) >> 3]), (c)) != 0)
+#  define SET_DELIM(m, c) \
+    ((m)[(c) >> 3] = static_cast<char>( \
+         fb_xpcom_crt_set_delim_bit(static_cast<uint8_t>((m)[(c) >> 3]), (c))))
+#else
+#  define IS_DELIM(m, c) ((m)[(c) >> 3] & (1 << ((c) & 7)))
+#  define SET_DELIM(m, c) ((m)[(c) >> 3] |= (1 << ((c) & 7)))
+#endif
 #define DELIM_TABLE_SIZE 32
 
 char* nsCRT::strtok(char* aString, const char* aDelims, char** aNewStr) {
