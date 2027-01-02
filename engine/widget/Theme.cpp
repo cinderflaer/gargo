@@ -204,8 +204,17 @@ auto Theme::GetDPIRatio(nsIFrame* aFrame, StyleAppearance aAppearance)
 // size to exact device pixels to avoid snapping disorting the circles.
 static LayoutDeviceRect CheckBoxRadioRect(const LayoutDeviceRect& aRect) {
   // Place a square rect in the center of aRect.
+#ifdef MOZ_FIREBLOOD_GECKO
+  auto size = std::trunc(
+      fb_widget_thm_cb_square_size(aRect.width, aRect.height));
+  auto center = aRect.Center();
+  auto position = LayoutDevicePoint(
+      fb_widget_thm_cb_square_pos(center.x, size),
+      fb_widget_thm_cb_square_pos(center.y, size));
+#else
   auto size = std::trunc(std::min(aRect.width, aRect.height));
   auto position = aRect.Center() - LayoutDevicePoint(size * 0.5, size * 0.5);
+#endif
   return LayoutDeviceRect(position, LayoutDeviceSize(size, size));
 }
 
@@ -220,6 +229,48 @@ std::tuple<sRGBColor, sRGBColor, sRGBColor> Theme::ComputeCheckboxColors(
   bool isIndeterminate = aAppearance == StyleAppearance::Checkbox &&
                          aState.HasState(ElementState::INDETERMINATE);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_thm_cb_is_checked_or_indet(isChecked ? 1 : 0,
+                                           isIndeterminate ? 1 : 0)) {
+    if (isDisabled) {
+      auto bg = ComputeBorderColor(aState, aColors, OutlineCoversBorder::No);
+      auto fg = aColors.HighContrast()
+                    ? aColors.System(StyleSystemColor::Buttonface)
+                    : sRGBColor::White(
+                          fb_widget_thm_cb_disabled_alpha(aColors.IsDark() ? 1 : 0));
+      return std::make_tuple(bg, bg, fg);
+    }
+
+    bool isActive =
+        aState.HasAllStates(ElementState::HOVER | ElementState::ACTIVE);
+    bool isHovered = aState.HasState(ElementState::HOVER);
+
+    if (aColors.HighContrast()) {
+      const bool hcSel = fb_widget_thm_cb_hc_is_selected(
+          isHovered ? 1 : 0, isActive ? 1 : 0);
+      const bool hcBorderSel = fb_widget_thm_cb_hc_border_selected(
+          isHovered ? 1 : 0, isActive ? 1 : 0);
+      sRGBColor border = hcBorderSel
+                             ? aColors.System(StyleSystemColor::Selecteditem)
+                             : aColors.System(StyleSystemColor::Buttontext);
+      auto bg = hcSel
+                    ? aColors.System(StyleSystemColor::Selecteditem)
+                    : aColors.System(StyleSystemColor::Buttontext);
+      auto fg = hcSel
+                    ? aColors.System(StyleSystemColor::Selecteditemtext)
+                    : aColors.System(StyleSystemColor::Buttonface);
+      return std::make_tuple(bg, border, fg);
+    }
+
+    const uint32_t tier =
+        fb_widget_thm_cb_accent_tier(isActive ? 1 : 0, isHovered ? 1 : 0);
+    const auto& bg = tier == 2   ? aColors.Accent().GetDarker()
+                     : tier == 1 ? aColors.Accent().GetDark()
+                                 : aColors.Accent().Get();
+    const auto& fg = aColors.Accent().GetForeground();
+    return std::make_tuple(bg, bg, fg);
+  }
+#else
   if (isChecked || isIndeterminate) {
     if (isDisabled) {
       auto bg = ComputeBorderColor(aState, aColors, OutlineCoversBorder::No);
@@ -252,6 +303,7 @@ std::tuple<sRGBColor, sRGBColor, sRGBColor> Theme::ComputeCheckboxColors(
     const auto& fg = aColors.Accent().GetForeground();
     return std::make_tuple(bg, bg, fg);
   }
+#endif
 
   auto [bg, border] =
       ComputeTextfieldColors(aState, aColors, OutlineCoversBorder::No);
@@ -266,10 +318,29 @@ sRGBColor Theme::ComputeBorderColor(const ElementState& aState,
   bool isActive =
       aState.HasAllStates(ElementState::HOVER | ElementState::ACTIVE);
   bool isHovered = aState.HasState(ElementState::HOVER);
+  bool isFocused = aState.HasState(ElementState::FOCUSRING);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t kind = fb_widget_thm_border_kind(
+      isDisabled ? 1 : 0, isFocused ? 1 : 0,
+      aOutlineCoversBorder == OutlineCoversBorder::Yes ? 1 : 0,
+      isActive ? 1 : 0, isHovered ? 1 : 0);
+  if (kind == 1) {
+    return aColors.System(StyleSystemColor::MozButtondisabledborder);
+  }
+  if (kind == 2) {
+    return sTransparent;
+  }
+  if (kind == 3) {
+    return aColors.System(StyleSystemColor::MozButtonactiveborder);
+  }
+  if (kind == 4) {
+    return aColors.System(StyleSystemColor::MozButtonhoverborder);
+  }
+  return aColors.System(StyleSystemColor::Buttonborder);
+#else
   if (isDisabled) {
     return aColors.System(StyleSystemColor::MozButtondisabledborder);
   }
-  bool isFocused = aState.HasState(ElementState::FOCUSRING);
   if (isFocused && aOutlineCoversBorder == OutlineCoversBorder::Yes) {
     // If we draw the outline over the border, prevent issues where the border
     // shows underneath if it snaps in the wrong direction by using a
@@ -286,6 +357,7 @@ sRGBColor Theme::ComputeBorderColor(const ElementState& aState,
     return aColors.System(StyleSystemColor::MozButtonhoverborder);
   }
   return aColors.System(StyleSystemColor::Buttonborder);
+#endif
 }
 
 std::pair<sRGBColor, sRGBColor> Theme::ComputeButtonColors(
@@ -295,7 +367,25 @@ std::pair<sRGBColor, sRGBColor> Theme::ComputeButtonColors(
   bool isDisabled = aState.HasState(ElementState::DISABLED);
   bool isHovered = aState.HasState(ElementState::HOVER);
 
-  nscolor backgroundColor = [&] {
+  nscolor backgroundColor = [&]() -> nscolor {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t kind = fb_widget_thm_btn_bg_kind(
+        aState.HasState(ElementState::AUTOFILL) ? 1 : 0, isDisabled ? 1 : 0,
+        isActive ? 1 : 0, isHovered ? 1 : 0);
+    if (kind == 1) {
+      return aColors.SystemNs(StyleSystemColor::MozAutofillBackground);
+    }
+    if (kind == 2) {
+      return aColors.SystemNs(StyleSystemColor::MozButtondisabledface);
+    }
+    if (kind == 3) {
+      return aColors.SystemNs(StyleSystemColor::MozButtonactiveface);
+    }
+    if (kind == 4) {
+      return aColors.SystemNs(StyleSystemColor::MozButtonhoverface);
+    }
+    return aColors.SystemNs(StyleSystemColor::Buttonface);
+#else
     if (aState.HasState(ElementState::AUTOFILL)) {
       return aColors.SystemNs(StyleSystemColor::MozAutofillBackground);
     }
@@ -309,6 +399,7 @@ std::pair<sRGBColor, sRGBColor> Theme::ComputeButtonColors(
       return aColors.SystemNs(StyleSystemColor::MozButtonhoverface);
     }
     return aColors.SystemNs(StyleSystemColor::Buttonface);
+#endif
   }();
   const sRGBColor borderColor =
       ComputeBorderColor(aState, aColors, OutlineCoversBorder::Yes);
@@ -318,7 +409,19 @@ std::pair<sRGBColor, sRGBColor> Theme::ComputeButtonColors(
 std::pair<sRGBColor, sRGBColor> Theme::ComputeTextfieldColors(
     const ElementState& aState, const Colors& aColors,
     OutlineCoversBorder aOutlineCoversBorder) {
-  nscolor backgroundColor = [&] {
+  nscolor backgroundColor = [&]() -> nscolor {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t kind = fb_widget_thm_tf_bg_kind(
+        aState.HasState(ElementState::AUTOFILL) ? 1 : 0,
+        aState.HasState(ElementState::DISABLED) ? 1 : 0);
+    if (kind == 1) {
+      return aColors.SystemNs(StyleSystemColor::MozAutofillBackground);
+    }
+    if (kind == 2) {
+      return aColors.SystemNs(StyleSystemColor::MozDisabledfield);
+    }
+    return aColors.SystemNs(StyleSystemColor::Field);
+#else
     if (aState.HasState(ElementState::AUTOFILL)) {
       return aColors.SystemNs(StyleSystemColor::MozAutofillBackground);
     }
@@ -326,6 +429,7 @@ std::pair<sRGBColor, sRGBColor> Theme::ComputeTextfieldColors(
       return aColors.SystemNs(StyleSystemColor::MozDisabledfield);
     }
     return aColors.SystemNs(StyleSystemColor::Field);
+#endif
   }();
 
   const sRGBColor borderColor =
@@ -340,6 +444,35 @@ std::pair<sRGBColor, sRGBColor> Theme::ComputeRangeProgressColors(
   bool isDisabled = aState.HasState(ElementState::DISABLED);
   bool isHovered = aState.HasState(ElementState::HOVER);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t tier = fb_widget_thm_range_prog_tier(
+      isDisabled ? 1 : 0, isActive ? 1 : 0, isHovered ? 1 : 0);
+  if (aColors.HighContrast()) {
+    if (tier == 1) {
+      return aColors.SystemPair(StyleSystemColor::Graytext,
+                                StyleSystemColor::Graytext);
+    }
+    if (tier == 2) {
+      return aColors.SystemPair(StyleSystemColor::Selecteditem,
+                                StyleSystemColor::Buttontext);
+    }
+    if (tier == 3) {
+      return aColors.SystemPair(StyleSystemColor::Selecteditem,
+                                StyleSystemColor::Selecteditem);
+    }
+    return aColors.SystemPair(StyleSystemColor::Buttontext,
+                              StyleSystemColor::Buttontext);
+  }
+
+  if (tier == 1) {
+    return std::make_pair(sColorGrey40Alpha50, sColorGrey40Alpha50);
+  }
+  if (tier == 2 || tier == 3) {
+    return std::make_pair(aColors.Accent().GetDark(),
+                          aColors.Accent().GetDarker());
+  }
+  return std::make_pair(aColors.Accent().Get(), aColors.Accent().GetDark());
+#else
   if (aColors.HighContrast()) {
     if (isDisabled) {
       return aColors.SystemPair(StyleSystemColor::Graytext,
@@ -365,6 +498,7 @@ std::pair<sRGBColor, sRGBColor> Theme::ComputeRangeProgressColors(
                           aColors.Accent().GetDarker());
   }
   return std::make_pair(aColors.Accent().Get(), aColors.Accent().GetDark());
+#endif
 }
 
 std::pair<sRGBColor, sRGBColor> Theme::ComputeRangeTrackColors(
@@ -374,6 +508,34 @@ std::pair<sRGBColor, sRGBColor> Theme::ComputeRangeTrackColors(
   bool isDisabled = aState.HasState(ElementState::DISABLED);
   bool isHovered = aState.HasState(ElementState::HOVER);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t tier = fb_widget_thm_range_track_tier(
+      isDisabled ? 1 : 0, isActive ? 1 : 0, isHovered ? 1 : 0);
+  if (aColors.HighContrast()) {
+    if (tier == 1) {
+      return aColors.SystemPair(StyleSystemColor::Buttonface,
+                                StyleSystemColor::Graytext);
+    }
+    if (tier == 2) {
+      return aColors.SystemPair(StyleSystemColor::Buttonface,
+                                StyleSystemColor::Buttontext);
+    }
+    if (tier == 3) {
+      return aColors.SystemPair(StyleSystemColor::Selecteditemtext,
+                                StyleSystemColor::Selecteditem);
+    }
+    return aColors.SystemPair(StyleSystemColor::Buttonface,
+                              StyleSystemColor::Buttontext);
+  }
+
+  if (tier == 1) {
+    return std::make_pair(sColorGrey10Alpha50, sColorGrey40Alpha50);
+  }
+  if (tier == 2 || tier == 3) {
+    return std::make_pair(sColorGrey20, sColorGrey50);
+  }
+  return std::make_pair(sColorGrey10, sColorGrey40);
+#else
   if (aColors.HighContrast()) {
     if (isDisabled) {
       return aColors.SystemPair(StyleSystemColor::Buttonface,
@@ -398,6 +560,7 @@ std::pair<sRGBColor, sRGBColor> Theme::ComputeRangeTrackColors(
     return std::make_pair(sColorGrey20, sColorGrey50);
   }
   return std::make_pair(sColorGrey10, sColorGrey40);
+#endif
 }
 
 std::pair<sRGBColor, sRGBColor> Theme::ComputeRangeThumbColors(
@@ -407,6 +570,35 @@ std::pair<sRGBColor, sRGBColor> Theme::ComputeRangeThumbColors(
   bool isDisabled = aState.HasState(ElementState::DISABLED);
   bool isHovered = aState.HasState(ElementState::HOVER);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t tier = fb_widget_thm_range_thumb_tier(
+      isDisabled ? 1 : 0, isActive ? 1 : 0, isHovered ? 1 : 0);
+  if (aColors.HighContrast()) {
+    if (tier == 1) {
+      return aColors.SystemPair(StyleSystemColor::Buttonface,
+                                StyleSystemColor::Graytext);
+    }
+    if (tier == 2 || tier == 3) {
+      return aColors.SystemPair(StyleSystemColor::Selecteditemtext,
+                                StyleSystemColor::Selecteditem);
+    }
+    return aColors.SystemPair(StyleSystemColor::Buttonface,
+                              StyleSystemColor::Buttontext);
+  }
+
+  const sRGBColor& backgroundColor = [&]() -> const sRGBColor& {
+    if (tier == 1) {
+      return sColorGrey40;
+    }
+    if (tier == 2) {
+      return aColors.Accent().Get();
+    }
+    if (tier == 3) {
+      return sColorGrey60;
+    }
+    return sColorGrey50;
+  }();
+#else
   if (aColors.HighContrast()) {
     if (isDisabled) {
       return aColors.SystemPair(StyleSystemColor::Buttonface,
@@ -432,6 +624,7 @@ std::pair<sRGBColor, sRGBColor> Theme::ComputeRangeThumbColors(
     }
     return sColorGrey50;
   }();
+#endif
 
   const sRGBColor borderColor = sRGBColor::OpaqueWhite();
   return std::make_pair(backgroundColor, borderColor);
@@ -463,6 +656,18 @@ std::pair<sRGBColor, sRGBColor> Theme::ComputeMeterchunkColors(
   sRGBColor borderColor = sColorMeterGreen20;
   sRGBColor chunkColor = sColorMeterGreen10;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t level = fb_widget_thm_meter_level(
+      aMeterState.HasState(ElementState::SUB_OPTIMUM) ? 1 : 0,
+      aMeterState.HasState(ElementState::SUB_SUB_OPTIMUM) ? 1 : 0);
+  if (level == 1) {
+    borderColor = sColorMeterYellow20;
+    chunkColor = sColorMeterYellow10;
+  } else if (level == 2) {
+    borderColor = sColorMeterRed20;
+    chunkColor = sColorMeterRed10;
+  }
+#else
   if (aMeterState.HasState(ElementState::SUB_OPTIMUM)) {
     borderColor = sColorMeterYellow20;
     chunkColor = sColorMeterYellow10;
@@ -470,6 +675,7 @@ std::pair<sRGBColor, sRGBColor> Theme::ComputeMeterchunkColors(
     borderColor = sColorMeterRed20;
     chunkColor = sColorMeterRed10;
   }
+#endif
 
   return std::make_pair(chunkColor, borderColor);
 }
@@ -482,10 +688,15 @@ void Theme::PaintCheckboxControl(DrawTarget& aDrawTarget,
       ComputeCheckboxColors(aState, StyleAppearance::Checkbox, aColors);
   const CSSCoord radius = 4.0f;
   {
+#ifdef MOZ_FIREBLOOD_GECKO
+    CSSCoord borderWidth = fb_widget_thm_cb_border_width(
+        backgroundColor == borderColor ? 1 : 0, kCheckboxRadioBorderWidth);
+#else
     CSSCoord borderWidth = kCheckboxRadioBorderWidth;
     if (backgroundColor == borderColor) {
       borderWidth = 0.0f;
     }
+#endif
     ThemeDrawing::PaintRoundedRectWithRadius(aDrawTarget, aRect,
                                              backgroundColor, borderColor,
                                              borderWidth, radius, aDpiRatio);
@@ -536,10 +747,17 @@ void Theme::PaintIndeterminateMark(DrawTarget& aDrawTarget,
   const CSSCoord borderWidth = kCheckboxRadioBorderWidth;
   const float scale = ThemeDrawing::ScaleToFillRect(aRect, kCheckboxRadioSize);
   Rect rect = aRect.ToUnknownRect();
+#ifdef MOZ_FIREBLOOD_GECKO
+  rect.y = fb_widget_thm_indet_bar_y(rect.y, rect.height, borderWidth, scale);
+  rect.height = borderWidth * scale;
+  rect.x = fb_widget_thm_indet_bar_x(rect.x, borderWidth, scale);
+  rect.width = fb_widget_thm_indet_bar_w(rect.width, borderWidth, scale);
+#else
   rect.y += (rect.height / 2) - (borderWidth * scale / 2);
   rect.height = borderWidth * scale;
   rect.x += (borderWidth * scale) + (borderWidth * scale / 8);
   rect.width -= ((borderWidth * scale) + (borderWidth * scale / 8)) * 2;
+#endif
 
   aDrawTarget.FillRect(rect, ColorPattern(ToDeviceColor(aColor)));
 }
@@ -551,7 +769,11 @@ void Theme::PaintStrokedCircle(PaintBackendData& aPaintData,
                                const sRGBColor& aBorderColor,
                                const CSSCoord aBorderWidth,
                                DPIRatio aDpiRatio) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  auto radius = fb_widget_thm_circle_radius(aRect.Size().width, aDpiRatio.scale);
+#else
   auto radius = LayoutDeviceCoord(aRect.Size().width) / aDpiRatio;
+#endif
   ThemeDrawing::PaintRoundedRectWithRadius(aPaintData, aRect, aBackgroundColor,
                                            aBorderColor, aBorderWidth, radius,
                                            aDpiRatio);
@@ -643,11 +865,19 @@ void Theme::PaintRadioControl(PaintBackendData& aPaintData,
       ComputeCheckboxColors(aState, StyleAppearance::Radio, aColors);
   const bool isChecked = aState.HasState(ElementState::CHECKED);
   {
+#ifdef MOZ_FIREBLOOD_GECKO
+    auto effectiveBackground =
+        fb_widget_thm_radio_use_check_bg(isChecked ? 1 : 0) ? checkColor
+                                                            : backgroundColor;
+    CSSCoord outerBorderWidth = fb_widget_thm_cb_border_width(
+        effectiveBackground == borderColor ? 1 : 0, kCheckboxRadioBorderWidth);
+#else
     CSSCoord outerBorderWidth = kCheckboxRadioBorderWidth;
     auto effectiveBackground = isChecked ? checkColor : backgroundColor;
     if (effectiveBackground == borderColor) {
       outerBorderWidth = 0.0f;
     }
+#endif
     PaintStrokedCircle(aPaintData, aRect, effectiveBackground, borderColor,
                        outerBorderWidth, aDpiRatio);
   }
@@ -833,8 +1063,13 @@ void Theme::PaintRange(nsIFrame* aFrame, PaintBackendData& aPaintData,
       tickMarkOrigin =
           LayoutDevicePoint(aRect.XMost() - thumbRect.width / 2, aRect.YMost());
       tickMarkDirection = LayoutDevicePoint(-1.0f, 0.0f);
+#ifdef MOZ_FIREBLOOD_GECKO
+      thumbRect.x = fb_widget_thm_range_thumb_x(
+          aRect.x, aRect.width, thumbRect.width, progress, 1);
+#else
       thumbRect.x =
           aRect.x + (aRect.width - thumbRect.width) * (1.0 - progress);
+#endif
       float midPoint = thumbRect.Center().X();
       trackClipRect.SetBoxX(aRect.X(), midPoint);
       progressClipRect.SetBoxX(midPoint, aRect.XMost());
@@ -842,7 +1077,12 @@ void Theme::PaintRange(nsIFrame* aFrame, PaintBackendData& aPaintData,
       tickMarkOrigin =
           LayoutDevicePoint(aRect.x + thumbRect.width / 2, aRect.YMost());
       tickMarkDirection = LayoutDevicePoint(1.0, 0.0f);
+#ifdef MOZ_FIREBLOOD_GECKO
+      thumbRect.x = fb_widget_thm_range_thumb_x(
+          aRect.x, aRect.width, thumbRect.width, progress, 0);
+#else
       thumbRect.x = aRect.x + (aRect.width - thumbRect.width) * progress;
+#endif
       float midPoint = thumbRect.Center().X();
       progressClipRect.SetBoxX(aRect.X(), midPoint);
       trackClipRect.SetBoxX(midPoint, aRect.XMost());
@@ -857,13 +1097,23 @@ void Theme::PaintRange(nsIFrame* aFrame, PaintBackendData& aPaintData,
     thumbRect.x = aRect.x + (aRect.width - thumbRect.width) / 2;
 
     if (rangeFrame->IsUpwards()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      thumbRect.y = fb_widget_thm_range_thumb_y(
+          aRect.y, aRect.height, thumbRect.height, progress, 1);
+#else
       thumbRect.y =
           aRect.y + (aRect.height - thumbRect.height) * (1.0 - progress);
+#endif
       float midPoint = thumbRect.Center().Y();
       trackClipRect.SetBoxY(aRect.Y(), midPoint);
       progressClipRect.SetBoxY(midPoint, aRect.YMost());
     } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+      thumbRect.y = fb_widget_thm_range_thumb_y(
+          aRect.y, aRect.height, thumbRect.height, progress, 0);
+#else
       thumbRect.y = aRect.y + (aRect.height - thumbRect.height) * progress;
+#endif
       float midPoint = thumbRect.Center().Y();
       trackClipRect.SetBoxY(midPoint, aRect.YMost());
       progressClipRect.SetBoxY(aRect.Y(), midPoint);
@@ -963,21 +1213,34 @@ void Theme::PaintProgress(nsIFrame* aFrame, PaintBackendData& aPaintData,
     //
     // Animation speed and math borrowed from GTK.
     const LayoutDeviceCoord size = isHorizontal ? rect.width : rect.height;
+#ifdef MOZ_FIREBLOOD_GECKO
+    const LayoutDeviceCoord barSize = fb_widget_thm_progress_bar_size(size);
+    const LayoutDeviceCoord travel =
+        fb_widget_thm_progress_travel(size, barSize);
+#else
     const LayoutDeviceCoord barSize = size * 0.3333f;
     const LayoutDeviceCoord travel = 2.0f * (size - barSize);
+#endif
 
     // Period equals to travel / pixelsPerMillisecond where pixelsPerMillisecond
     // equals progressSize / 1000.0.  This is equivalent to 1600.
     const unsigned kPeriod = 1600;
 
     const int t = PR_IntervalToMilliseconds(PR_IntervalNow()) % kPeriod;
+#ifdef MOZ_FIREBLOOD_GECKO
+    const LayoutDeviceCoord dx =
+        fb_widget_thm_progress_dx(travel, t, static_cast<int32_t>(kPeriod));
+    const LayoutDeviceCoord off = fb_widget_thm_progress_offset(dx, travel);
+#else
     const LayoutDeviceCoord dx = travel * float(t) / float(kPeriod);
+    const LayoutDeviceCoord off = (dx < travel * .5f) ? dx : travel - dx;
+#endif
     if (isHorizontal) {
       rect.width = barSize;
-      rect.x += (dx < travel * .5f) ? dx : travel - dx;
+      rect.x += off;
     } else {
       rect.height = barSize;
-      rect.y += (dx < travel * .5f) ? dx : travel - dx;
+      rect.y += off;
     }
     clipRect = rect;
     // Queue the next frame if needed.
@@ -1003,17 +1266,32 @@ void Theme::PaintProgress(nsIFrame* aFrame, PaintBackendData& aPaintData,
     const Side startSide = nsProgressFrame::PhysicalStartSide(
         !isHorizontal, aFrame->GetWritingMode());
     if (isHorizontal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      float clipWidth = fb_widget_thm_progress_clip_len(rect.width, position);
+      clipRect.width = clipWidth;
+      clipRect.x = fb_widget_thm_progress_clip_start(
+          clipRect.x, rect.width, clipWidth, startSide == eSideRight ? 1 : 0);
+#else
       double clipWidth = rect.width * position;
       clipRect.width = clipWidth;
       if (startSide == eSideRight) {
         clipRect.x += rect.width - clipWidth;
       }
+#endif
     } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+      float clipHeight = fb_widget_thm_progress_clip_len(rect.height, position);
+      clipRect.height = clipHeight;
+      clipRect.y = fb_widget_thm_progress_clip_start(
+          clipRect.y, rect.height, clipHeight,
+          startSide == eSideBottom ? 1 : 0);
+#else
       double clipHeight = rect.height * position;
       clipRect.height = clipHeight;
       if (startSide == eSideBottom) {
         clipRect.y += rect.height - clipHeight;
       }
+#endif
     }
   }
 
@@ -1033,9 +1311,16 @@ void Theme::PaintButton(PaintBackendData& aPaintData,
   const CSSCoord radius = 4.0f;
   auto [backgroundColor, borderColor] = ComputeButtonColors(aState, aColors);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_thm_toolbar_btn_transparent(
+          aAppearance == StyleAppearance::Toolbarbutton ? 1 : 0,
+          aState.HasState(ElementState::HOVER) ? 1 : 0,
+          aState.HasState(ElementState::DISABLED) ? 1 : 0)) {
+#else
   if (aAppearance == StyleAppearance::Toolbarbutton &&
       (!aState.HasState(ElementState::HOVER) ||
        aState.HasState(ElementState::DISABLED))) {
+#endif
     backgroundColor = borderColor = sTransparent;
   }
 
@@ -1128,8 +1413,14 @@ bool Theme::DoDrawWidgetBackground(PaintBackendData& aPaintData,
   ElementState elementState = GetContentState(aFrame, aAppearance);
   // Paint the outline iff we're asked to draw overflow and we have
   // outline-style: auto.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_thm_outline_focus_ring(
+          aDrawOverflow == DrawOverflow::Yes ? 1 : 0,
+          aFrame->StyleOutline()->mOutlineStyle.IsAuto() ? 1 : 0)) {
+#else
   if (aDrawOverflow == DrawOverflow::Yes &&
       aFrame->StyleOutline()->mOutlineStyle.IsAuto()) {
+#endif
     elementState |= ElementState::FOCUSRING;
   } else {
     elementState &= ~ElementState::FOCUSRING;
@@ -1139,9 +1430,16 @@ bool Theme::DoDrawWidgetBackground(PaintBackendData& aPaintData,
   // overflow devPxRect.
   Maybe<AutoClipRect> maybeClipRect;
   if constexpr (std::is_same_v<PaintBackendData, DrawTarget>) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_thm_should_dummy_clip(
+            aAppearance == StyleAppearance::FocusOutline ? 1 : 0,
+            aAppearance == StyleAppearance::Range ? 1 : 0,
+            elementState.HasState(ElementState::FOCUSRING) ? 1 : 0)) {
+#else
     if (aAppearance != StyleAppearance::FocusOutline &&
         aAppearance != StyleAppearance::Range &&
         !elementState.HasState(ElementState::FOCUSRING)) {
+#endif
       maybeClipRect.emplace(aPaintData, devPxRect);
     }
   }
@@ -1454,6 +1752,35 @@ bool Theme::GetWidgetOverflow(nsDeviceContext* aContext, nsIFrame* aFrame,
   // zoomed out maybe), so should be ~fine.
   CSSCoord outlineWidth = 3;
   CSSCoord outlineOffset = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t offsetKind = 0;
+  switch (aAppearance) {
+    case StyleAppearance::Range:
+      offsetKind = 1;
+      break;
+    case StyleAppearance::Radio:
+    case StyleAppearance::Checkbox:
+    case StyleAppearance::FocusOutline:
+      break;
+    case StyleAppearance::Textarea:
+    case StyleAppearance::Listbox:
+    case StyleAppearance::Textfield:
+    case StyleAppearance::NumberInput:
+    case StyleAppearance::PasswordInput:
+      offsetKind = 2;
+      break;
+    case StyleAppearance::Menulist:
+    case StyleAppearance::Button:
+    case StyleAppearance::Toolbarbutton:
+      offsetKind = 3;
+      break;
+    default:
+      return false;
+  }
+  outlineOffset = fb_widget_thm_overflow_offset(
+      offsetKind, kRangeOutlineOffset, kTextFieldBorderWidth,
+      kButtonBorderWidth);
+#else
   switch (aAppearance) {
     case StyleAppearance::Range:
       outlineOffset = kRangeOutlineOffset;
@@ -1477,6 +1804,7 @@ bool Theme::GetWidgetOverflow(nsDeviceContext* aContext, nsIFrame* aFrame,
     default:
       return false;
   }
+#endif
 
   aOverflowRect->Inflate(CSSPixel::ToAppUnits(outlineWidth + outlineOffset));
   return true;

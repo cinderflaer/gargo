@@ -22803,6 +22803,51 @@ uint8_t fb_widget_idle_rem_is_content(
     uint8_t is_c);
 uint8_t fb_widget_idle_should_profile(
     uint8_t prof);
+/* Wave 61: Theme, SharedMemoryPlatform_posix & GfxDriverInfo (44 exports) */
+uint8_t fb_widget_thm_cb_is_checked_or_indet(uint8_t is_checked, uint8_t is_indet);
+float fb_widget_thm_cb_disabled_alpha(uint8_t is_dark);
+uint8_t fb_widget_thm_cb_hc_is_selected(uint8_t is_hovered, uint8_t is_active);
+uint8_t fb_widget_thm_cb_hc_border_selected(uint8_t is_hovered, uint8_t is_active);
+uint32_t fb_widget_thm_cb_accent_tier(uint8_t is_active, uint8_t is_hovered);
+uint32_t fb_widget_thm_border_kind(uint8_t is_disabled, uint8_t is_focused, uint8_t covers, uint8_t is_active, uint8_t is_hovered);
+uint32_t fb_widget_thm_btn_bg_kind(uint8_t is_autofill, uint8_t is_disabled, uint8_t is_active, uint8_t is_hovered);
+uint32_t fb_widget_thm_tf_bg_kind(uint8_t is_autofill, uint8_t is_disabled);
+uint32_t fb_widget_thm_range_prog_tier(uint8_t is_disabled, uint8_t is_active, uint8_t is_hovered);
+uint32_t fb_widget_thm_range_track_tier(uint8_t is_disabled, uint8_t is_active, uint8_t is_hovered);
+uint32_t fb_widget_thm_range_thumb_tier(uint8_t is_disabled, uint8_t is_active, uint8_t is_hovered);
+uint32_t fb_widget_thm_meter_level(uint8_t is_sub, uint8_t is_sub_sub);
+float fb_widget_thm_cb_border_width(uint8_t eq, float base_w);
+float fb_widget_thm_cb_square_size(float w, float h);
+float fb_widget_thm_cb_square_pos(float center, float size);
+float fb_widget_thm_indet_bar_y(float y, float h, float bw, float scale);
+float fb_widget_thm_indet_bar_x(float x, float bw, float scale);
+float fb_widget_thm_indet_bar_w(float w, float bw, float scale);
+float fb_widget_thm_circle_radius(float w, float dpi);
+uint8_t fb_widget_thm_radio_use_check_bg(uint8_t is_checked);
+uint8_t fb_widget_thm_toolbar_btn_transparent(uint8_t is_toolbar, uint8_t is_hovered, uint8_t is_disabled);
+float fb_widget_thm_range_thumb_x(float x, float w, float tw, double progress, uint8_t is_rtl);
+float fb_widget_thm_range_thumb_y(float y, float h, float th, double progress, uint8_t is_upwards);
+float fb_widget_thm_progress_bar_size(float size);
+float fb_widget_thm_progress_travel(float size, float bar_size);
+float fb_widget_thm_progress_dx(float travel, int32_t t, int32_t period);
+float fb_widget_thm_progress_offset(float dx, float travel);
+float fb_widget_thm_progress_clip_len(float len, double pos);
+float fb_widget_thm_progress_clip_start(float base, float len, float clip_len, uint8_t at_end);
+uint8_t fb_widget_thm_outline_focus_ring(uint8_t draw_overflow, uint8_t is_auto);
+uint8_t fb_widget_thm_should_dummy_clip(uint8_t is_focus, uint8_t is_range, uint8_t has_ring);
+float fb_widget_thm_overflow_offset(uint32_t kind, float range_off, float tf_bw, float btn_bw);
+uint8_t fb_widget_shm_has_seal_flag(uint32_t flags, uint32_t seal_flag);
+uint8_t fb_widget_shm_use_memfd_seals(uint8_t has_valgrind, uint8_t env_no_seals);
+int32_t fb_widget_shm_mmap_prot(uint8_t read_only, int32_t prot_read, int32_t prot_write);
+uint8_t fb_widget_shm_fixed_addr_mismatch(uint8_t has_fixed, uint8_t eq);
+uint8_t fb_widget_shm_need_ftruncate(uint8_t has_fallocate, int32_t fallocate_err);
+uint8_t fb_widget_shm_size_short(uint8_t valid, uint64_t file_size, uint64_t req_size);
+uint8_t fb_widget_gfxdrv_device_family_valid(int32_t id, int32_t max_id);
+uint8_t fb_widget_gfxdrv_win_proto_valid(int32_t id, int32_t max_id);
+uint8_t fb_widget_gfxdrv_device_vendor_valid(int32_t id, int32_t max_id);
+uint8_t fb_widget_gfxdrv_driver_vendor_valid(int32_t id, int32_t max_id);
+uint8_t fb_widget_gfxdrv_should_return_null(uint8_t is_all);
+uint8_t fb_widget_gfxdrv_range_invalid_arg(uint8_t valid_ok);
 
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(

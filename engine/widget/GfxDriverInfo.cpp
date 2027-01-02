@@ -97,7 +97,11 @@ nsresult GfxDeviceFamily::Contains(nsAString& aDeviceId) const {
 
   nsresult valid = NS_OK;
   int32_t deviceId = aDeviceId.ToInteger(&valid, 16);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_gfxdrv_range_invalid_arg(valid == NS_OK ? 1 : 0)) {
+#else
   if (valid != NS_OK) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -122,7 +126,12 @@ nsresult GfxDeviceFamily::Contains(nsAString& aDeviceId) const {
 
 already_AddRefed<const GfxDeviceFamily> GfxDriverInfo::GetDeviceFamily(
     DeviceFamily id) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_gfxdrv_device_family_valid(
+          static_cast<int32_t>(id), static_cast<int32_t>(DeviceFamily::Max))) {
+#else
   if (id >= DeviceFamily::Max) {
+#endif
     MOZ_ASSERT_UNREACHABLE("DeviceFamily id is out of range");
     return nullptr;
   }
@@ -138,7 +147,14 @@ already_AddRefed<const GfxDeviceFamily> GfxDriverInfo::GetDeviceFamily(
     case DeviceFamily::QualcommAll:
     case DeviceFamily::AppleAll:
     case DeviceFamily::AmazonAll:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_gfxdrv_should_return_null(1)) {
+        return nullptr;
+      }
+      break;
+#else
       return nullptr;
+#endif
     default:
       break;
   }
@@ -715,7 +731,13 @@ already_AddRefed<const GfxDeviceFamily> GfxDriverInfo::GetDeviceFamily(
 }
 
 const nsAString& GfxDriverInfo::GetWindowProtocol(WindowProtocol id) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_gfxdrv_win_proto_valid(
+          static_cast<int32_t>(id),
+          static_cast<int32_t>(WindowProtocol::Max))) {
+#else
   if (id >= WindowProtocol::Max) {
+#endif
     MOZ_ASSERT_UNREACHABLE("WindowProtocol id is out of range");
     id = WindowProtocol::All;
   }
@@ -741,7 +763,12 @@ const nsAString& GfxDriverInfo::GetWindowProtocol(WindowProtocol id) {
 }
 
 const nsAString& GfxDriverInfo::GetDeviceVendor(DeviceFamily id) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_gfxdrv_device_family_valid(
+          static_cast<int32_t>(id), static_cast<int32_t>(DeviceFamily::Max))) {
+#else
   if (id >= DeviceFamily::Max) {
+#endif
     MOZ_ASSERT_UNREACHABLE("DeviceVendor id is out of range");
     id = DeviceFamily::All;
   }
@@ -818,7 +845,12 @@ const nsAString& GfxDriverInfo::GetDeviceVendor(DeviceFamily id) {
 }
 
 const nsAString& GfxDriverInfo::GetDeviceVendor(DeviceVendor id) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_gfxdrv_device_vendor_valid(
+          static_cast<int32_t>(id), static_cast<int32_t>(DeviceVendor::Max))) {
+#else
   if (id >= DeviceVendor::Max) {
+#endif
     MOZ_ASSERT_UNREACHABLE("DeviceVendor id is out of range");
     id = DeviceVendor::All;
   }
@@ -844,7 +876,12 @@ const nsAString& GfxDriverInfo::GetDeviceVendor(DeviceVendor id) {
 }
 
 const nsAString& GfxDriverInfo::GetDriverVendor(DriverVendor id) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_gfxdrv_driver_vendor_valid(
+          static_cast<int32_t>(id), static_cast<int32_t>(DriverVendor::Max))) {
+#else
   if (id >= DriverVendor::Max) {
+#endif
     MOZ_ASSERT_UNREACHABLE("DriverVendor id is out of range");
     id = DriverVendor::All;
   }

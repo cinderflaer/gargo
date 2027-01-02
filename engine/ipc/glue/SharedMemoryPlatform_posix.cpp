@@ -128,14 +128,20 @@ static Maybe<unsigned> HaveMemfd() {
 
 #  ifdef MOZ_VALGRIND
     // Valgrind allows memfd_create but doesn't understand F_ADD_SEALS.
-    if (RUNNING_ON_VALGRIND) {
+    const bool hasValgrind = RUNNING_ON_VALGRIND;
+#  else
+    const bool hasValgrind = false;
+#  endif
+#  ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_widget_shm_use_memfd_seals(
+            hasValgrind ? 1 : 0, PR_GetEnv("MOZ_SHM_NO_SEALS") ? 1 : 0)) {
+      flags &= ~MFD_ALLOW_SEALING;
+    }
+#  else
+    if (hasValgrind || PR_GetEnv("MOZ_SHM_NO_SEALS")) {
       flags &= ~MFD_ALLOW_SEALING;
     }
 #  endif
-    // Also allow opting out of seals for testing.
-    if (PR_GetEnv("MOZ_SHM_NO_SEALS")) {
-      flags &= ~MFD_ALLOW_SEALING;
-    }
 
     // MFD_NOEXEC_SEAL seems to imply MFD_ALLOW_SEALING, but clearing the
     // MFD_ALLOW_SEALING bit is mostly a signal to callers to not use seals.
@@ -194,7 +200,12 @@ static Maybe<unsigned> HaveMemfd() {
 [[maybe_unused]]
 static bool MemfdCanSeal(Maybe<unsigned> aMaybeFlags) {
 #ifdef USE_MEMFD_CREATE
+#  ifdef MOZ_FIREBLOOD_GECKO
+  return aMaybeFlags && fb_widget_shm_has_seal_flag(
+                            *aMaybeFlags, static_cast<uint32_t>(MFD_ALLOW_SEALING));
+#  else
   return aMaybeFlags && (*aMaybeFlags & MFD_ALLOW_SEALING);
+#  endif
 #else
   return false;
 #endif
@@ -333,7 +344,12 @@ static Maybe<PlatformHandle> CreateImpl(size_t aSize,
   // If posix_fallocate isn't supported / relevant for this type of
   // file (either failed with an expected error, or wasn't attempted),
   // then set the size with ftruncate:
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_shm_need_ftruncate(fallocateError.isSome() ? 1 : 0,
+                                   fallocateError.valueOr(0))) {
+#else
   if (fallocateError != mozilla::Some(0)) {
+#endif
     int rv = HANDLE_EINTR(ftruncate(fd.get(), static_cast<off_t>(aSize)));
     if (rv != 0) {
       int ftruncate_errno = errno;
@@ -453,9 +469,14 @@ Maybe<void*> Platform::Map(const HandleBase& aHandle, uint64_t aOffset,
                            size_t aSize, void* aFixedAddress, bool aReadOnly) {
   // Don't use MAP_FIXED when a fixed_address was specified, since that can
   // replace pages that are alread mapped at that address.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int prot =
+      fb_widget_shm_mmap_prot(aReadOnly ? 1 : 0, PROT_READ, PROT_WRITE);
+#else
+  const int prot = PROT_READ | (aReadOnly ? 0 : PROT_WRITE);
+#endif
   void* mem =
-      mmap(aFixedAddress, aSize, PROT_READ | (aReadOnly ? 0 : PROT_WRITE),
-           MAP_SHARED, aHandle.mHandle.get(), aOffset);
+      mmap(aFixedAddress, aSize, prot, MAP_SHARED, aHandle.mHandle.get(), aOffset);
 
   if (mem == MAP_FAILED) {
     MOZ_LOG_FMT(gSharedMemoryLog, LogLevel::Warning, "call to mmap failed: {}",
@@ -463,7 +484,12 @@ Maybe<void*> Platform::Map(const HandleBase& aHandle, uint64_t aOffset,
     return Nothing();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_shm_fixed_addr_mismatch(aFixedAddress ? 1 : 0,
+                                        mem == aFixedAddress ? 1 : 0)) {
+#else
   if (aFixedAddress && mem != aFixedAddress) {
+#endif
     DebugOnly<bool> munmap_succeeded = munmap(mem, aSize) == 0;
     MOZ_ASSERT(munmap_succeeded, "call to munmap failed");
     return Nothing();
@@ -536,7 +562,13 @@ bool Platform::IsSafeToMap(const PlatformHandle& aHandle, uint64_t aSize) {
     return false;
   }
   CheckedInt<uint64_t> fileSize(st.st_size);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_shm_size_short(fileSize.isValid() ? 1 : 0,
+                               fileSize.isValid() ? fileSize.value() : 0,
+                               aSize)) {
+#else
   if (!fileSize.isValid() || fileSize.value() < aSize) {
+#endif
     MOZ_LOG_FMT(gSharedMemoryLog, LogLevel::Warning,
                 "shm is too short ({} < {})", st.st_size, aSize);
     return false;
