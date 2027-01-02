@@ -2486,7 +2486,12 @@ HTMLEditor::SplitAncestorStyledInlineElementsAt(
     SplitAtEdges aSplitAtEdges) {
   // If the point is in a non-content node, e.g., in the document node, we
   // should split nothing.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(fb_widget_hse2_sasi_not_content(
+                       aPointToSplit.IsInContentNode() ? 1 : 0) != 0)) {
+#else
   if (MOZ_UNLIKELY(!aPointToSplit.IsInContentNode())) {
+#endif
     return SplitNodeResult::NotHandled(aPointToSplit);
   }
 
@@ -2501,8 +2506,14 @@ HTMLEditor::SplitAncestorStyledInlineElementsAt(
   // with nsGkAtoms::tt before calling SetInlinePropertyAsAction() if we
   // are handling a XUL command.  Only in that case, we need to check
   // IsCSSEnabled().
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool handleCSS =
+      fb_widget_hse2_sasi_handle_css(aStyle.mHTMLProperty == nsGkAtoms::tt ? 1 : 0,
+                                     IsCSSEnabled() ? 1 : 0) != 0;
+#else
   const bool handleCSS =
       aStyle.mHTMLProperty != nsGkAtoms::tt || IsCSSEnabled();
+#endif
 
   AutoTArray<OwningNonNull<Element>, 24> arrayOfParents;
   for (Element* element :
@@ -2647,7 +2658,12 @@ HTMLEditor::SplitAncestorStyledInlineElementsAt(
     // If it's not handled, it means that `content` is not a splittable node
     // like a void element even if it has some children, and the split point
     // is middle of it.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hse2_sasi_not_handled(
+            unwrappedSplitNodeResult.Handled() ? 1 : 0) != 0) {
+#else
     if (!unwrappedSplitNodeResult.Handled()) {
+#endif
       continue;
     }
     // Respect the last split result which actually did it.
@@ -2667,7 +2683,11 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::ClearStyleAt(
     SpecifiedStyle aSpecifiedStyle, const Element& aEditingHost) {
   MOZ_ASSERT(IsEditActionDataAvailable());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hse2_csa_not_set(aPoint.IsSet() ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!aPoint.IsSet())) {
+#endif
     return Err(NS_ERROR_INVALID_ARG);
   }
 
@@ -2699,7 +2719,12 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::ClearStyleAt(
   // If there is no styled inline elements of aStyleToRemove, we just return the
   // given point.
   // E.g., `<p><i>a[]bc</i></p>` for nsGkAtoms::b.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse2_csa_not_handled(
+          unwrappedSplitNodeResult.Handled() ? 1 : 0) != 0) {
+#else
   if (!unwrappedSplitNodeResult.Handled()) {
+#endif
     return pointToPutCaret;
   }
 
@@ -2732,7 +2757,12 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::ClearStyleAt(
   // we're in CSS mode.
   // XXX Chrome resets block style and creates `<span>` elements for each
   //     line in this case.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse2_csa_no_next(
+          unwrappedSplitNodeResult.GetNextContent() ? 1 : 0) != 0) {
+#else
   if (!unwrappedSplitNodeResult.GetNextContent()) {
+#endif
     return pointToPutCaret;
   }
 
@@ -2751,16 +2781,33 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::ClearStyleAt(
   Maybe<EditorLineBreak> lineBreak;
   // But don't try to split non-containers like `<br>`, `<hr>` and `<img>`
   // element.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse2_csa_not_container(
+          atStartOfNextNode.IsInContentNode() ? 1 : 0,
+          atStartOfNextNode.IsInContentNode()
+              ? (HTMLEditUtils::IsContainerNode(
+                     *atStartOfNextNode.ContainerAs<nsIContent>())
+                     ? 1
+                     : 0)
+              : 0) != 0) {
+#else
   if (!atStartOfNextNode.IsInContentNode() ||
       !HTMLEditUtils::IsContainerNode(
           *atStartOfNextNode.ContainerAs<nsIContent>())) {
+#endif
     // If it's a `<br>` element, let's move it into new node later.
     auto* const brElement =
         HTMLBRElement::FromNode(atStartOfNextNode.GetContainer());
     if (brElement) {
       lineBreak.emplace(*brElement);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hse2_csa_no_parent(
+            atStartOfNextNode.GetContainerParentAs<nsIContent>() ? 1 : 0) !=
+        0) {
+#else
     if (!atStartOfNextNode.GetContainerParentAs<nsIContent>()) {
+#endif
       NS_WARNING("atStartOfNextNode was in an orphan node");
       return Err(NS_ERROR_FAILURE);
     }
@@ -2783,8 +2830,15 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::ClearStyleAt(
       {SuggestCaret::OnlyIfHasSuggestion,
        SuggestCaret::OnlyIfTransactionsAllowedToDoIt});
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse2_csa_has_next_handled(
+          unwrappedSplitResultAtStartOfNextNode.Handled() ? 1 : 0,
+          unwrappedSplitResultAtStartOfNextNode.GetNextContent() ? 1 : 0) !=
+      0) {
+#else
   if (unwrappedSplitResultAtStartOfNextNode.Handled() &&
       unwrappedSplitResultAtStartOfNextNode.GetNextContent()) {
+#endif
     // If the right inline elements are empty, we should remove them.  E.g.,
     // if the split point is at end of a text node (or end of an inline
     // element), e.g., <div><b><i>abc[]</i></b></div>, then now, it's been
@@ -2813,13 +2867,24 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::ClearStyleAt(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse2_csa_next_not_handled(
+          unwrappedSplitResultAtStartOfNextNode.Handled() ? 1 : 0) != 0) {
+#else
   if (!unwrappedSplitResultAtStartOfNextNode.Handled()) {
+#endif
     return std::move(pointToPutCaret);
   }
 
   // If there is no content, we should return here.
   // XXX Is this possible case without mutation event listener?
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse2_csa_no_prev(
+          unwrappedSplitResultAtStartOfNextNode.GetPreviousContent() ? 1 : 0) !=
+      0) {
+#else
   if (!unwrappedSplitResultAtStartOfNextNode.GetPreviousContent()) {
+#endif
     // XXX This is really odd, but we return this value...
     const auto splitPoint =
         unwrappedSplitNodeResult.AtSplitPoint<EditorRawDOMPoint>();
@@ -2843,8 +2908,14 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::ClearStyleAt(
   // If the right node starts with a line break, suck it out of right node and
   // into the left node left node.  This is so we you don't revert back to the
   // previous style if you happen to click at the end of a line.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse2_csa_has_lb(lineBreak.isSome() ? 1 : 0) != 0) {
+    if (fb_widget_hse2_csa_lb_composed(lineBreak->IsInComposedDoc() ? 1 : 0) !=
+        0) {
+#else
   if (lineBreak.isSome()) {
     if (lineBreak->IsInComposedDoc()) {
+#endif
       Result<EditorDOMPoint, nsresult> lineBreakPointOrError =
           DeleteLineBreakWithTransaction(lineBreak.ref(), nsIEditor::eStrip,
                                          aEditingHost);
@@ -2869,9 +2940,20 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::ClearStyleAt(
         {SuggestCaret::OnlyIfHasSuggestion,
          SuggestCaret::OnlyIfTransactionsAllowedToDoIt});
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hse2_csa_next_composed(
+            unwrappedSplitResultAtStartOfNextNode.GetNextContent() ? 1 : 0,
+            unwrappedSplitResultAtStartOfNextNode.GetNextContent()
+                ? (unwrappedSplitResultAtStartOfNextNode.GetNextContent()
+                           ->IsInComposedDoc()
+                       ? 1
+                       : 0)
+                : 0) != 0) {
+#else
     if (unwrappedSplitResultAtStartOfNextNode.GetNextContent() &&
         unwrappedSplitResultAtStartOfNextNode.GetNextContent()
             ->IsInComposedDoc()) {
+#endif
       // If we split inline elements at immediately before <br> element which is
       // the last visible content in the right element, we don't need the right
       // element anymore.  Otherwise, we'll create the following DOM tree:
@@ -2964,7 +3046,11 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::RemoveStyleInside(
   HTMLEditUtils::CollectAllChildren(aElement, arrayOfChildContents);
   EditorDOMPoint pointToPutCaret;
   for (const OwningNonNull<nsIContent>& child : arrayOfChildContents) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hse2_rsi_child_not_elem(child->IsElement() ? 1 : 0) != 0) {
+#else
     if (!child->IsElement()) {
+#endif
       continue;
     }
     Result<EditorDOMPoint, nsresult> removeStyleResult = RemoveStyleInside(
@@ -2980,14 +3066,25 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::RemoveStyleInside(
 
   // TODO: It seems that if aElement is not editable, we should insert new
   //       container to remove the style if possible.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse2_rsi_not_editable(
+          EditorUtils::IsEditableContent(aElement, EditorType::HTML) ? 1 : 0) !=
+      0) {
+#else
   if (!EditorUtils::IsEditableContent(aElement, EditorType::HTML)) {
+#endif
     return pointToPutCaret;
   }
 
   // Next, remove CSS style first.  Then, `style` attribute will be removed if
   // the corresponding CSS property is last one.
   auto isStyleSpecifiedOrError = [&]() -> Result<bool, nsresult> {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hse2_rsi_not_css_removable(
+            aStyleToRemove.IsCSSRemovable(aElement) ? 1 : 0) != 0) {
+#else
     if (!aStyleToRemove.IsCSSRemovable(aElement)) {
+#endif
       return false;
     }
     MOZ_ASSERT(!aStyleToRemove.IsStyleToClearAllInlineStyles());
@@ -3004,7 +3101,11 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::RemoveStyleInside(
   }
   bool styleSpecified = isStyleSpecifiedOrError.unwrap();
   if (nsStyledElement* styledElement = nsStyledElement::FromNode(&aElement)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hse2_rsi_style_specified(styleSpecified ? 1 : 0) != 0) {
+#else
     if (styleSpecified) {
+#endif
       // MOZ_KnownLive(*styledElement) because it's an alias of aElement.
       nsresult rv = CSSEditUtils::RemoveCSSEquivalentToStyle(
           WithTransaction::Yes, *this, MOZ_KnownLive(*styledElement),
@@ -3023,7 +3124,13 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::RemoveStyleInside(
     // (bug 394304 comment 2).  Therefore, they are not equivalents.  However,
     // they're obviously conflict with vertical-align style.  Thus, we need to
     // remove the vertical-align style from elements.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hse2_rsi_is_valign_conflict(
+            aStyleToRemove.IsStyleConflictingWithVerticalAlign() ? 1 : 0) !=
+        0) {
+#else
     if (aStyleToRemove.IsStyleConflictingWithVerticalAlign()) {
+#endif
       nsAutoString value;
       nsresult rv = CSSEditUtils::GetSpecifiedProperty(
           aElement, *nsGkAtoms::vertical_align, value);
@@ -3031,7 +3138,11 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::RemoveStyleInside(
         NS_WARNING("CSSEditUtils::GetSpecifiedProperty() failed");
         return Err(rv);
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hse2_rsi_val_not_empty(value.IsEmpty() ? 1 : 0) != 0) {
+#else
       if (!value.IsEmpty()) {
+#endif
         // MOZ_KnownLive(*styledElement) because it's an alias of aElement.
         nsresult rv = CSSEditUtils::RemoveCSSPropertyWithTransaction(
             *this, MOZ_KnownLive(*styledElement), *nsGkAtoms::vertical_align,
@@ -3047,15 +3158,31 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::RemoveStyleInside(
 
   // Then, if we could and should remove or replace aElement, let's do it. Or
   // just remove attribute.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isStyleRepresentedByElement =
+      fb_widget_hse2_rsi_is_rep(
+          aStyleToRemove.IsStyleToClearAllInlineStyles() ? 1 : 0,
+          aStyleToRemove.IsStyleToClearAllInlineStyles()
+              ? 0
+              : (aStyleToRemove.IsRepresentedBy(aElement) ? 1 : 0)) != 0;
+#else
   const bool isStyleRepresentedByElement =
       !aStyleToRemove.IsStyleToClearAllInlineStyles() &&
       aStyleToRemove.IsRepresentedBy(aElement);
+#endif
 
   auto ShouldUpdateDOMTree = [&]() {
     // If we're removing any inline styles and aElement is an inline style
     // element, we can remove or replace it.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hse2_rsi_clear_all(
+            aStyleToRemove.IsStyleToClearAllInlineStyles() ? 1 : 0,
+            HTMLEditUtils::IsRemovableInlineStyleElement(aElement) ? 1 : 0) !=
+        0) {
+#else
     if (aStyleToRemove.IsStyleToClearAllInlineStyles() &&
         HTMLEditUtils::IsRemovableInlineStyleElement(aElement)) {
+#endif
       return true;
     }
     // If we're a specific style and aElement represents it, we can remove or
@@ -3065,7 +3192,13 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::RemoveStyleInside(
     }
     // If we've removed a CSS style from the `style` attribute of aElement, we
     // could remove the element.
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_hse2_rsi_should_update_span(
+               aElement.IsHTMLElement(nsGkAtoms::span) ? 1 : 0,
+               styleSpecified ? 1 : 0) != 0;
+#else
     return aElement.IsHTMLElement(nsGkAtoms::span) && styleSpecified;
+#endif
   };
   if (!ShouldUpdateDOMTree()) {
     return pointToPutCaret;
@@ -3111,7 +3244,12 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::RemoveStyleInside(
   // If the element is not a <span> and still has some attributes, we should
   // replace it with new <span>.
   auto ReplaceWithNewSpan = [&]() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hse2_rsi_rwns_clear_all(
+            aStyleToRemove.IsStyleToClearAllInlineStyles() ? 1 : 0) != 0) {
+#else
     if (aStyleToRemove.IsStyleToClearAllInlineStyles()) {
+#endif
       return false;  // Remove it even if it has attributes.
     }
     if (aElement.IsHTMLElement(nsGkAtoms::span)) {
@@ -3139,7 +3277,11 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::RemoveStyleInside(
 
   if (ReplaceWithNewSpan()) {
     // Before cloning the attribute to new element, let's remove it.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hse2_rsi_has_m_attr(aStyleToRemove.mAttribute ? 1 : 0) != 0) {
+#else
     if (aStyleToRemove.mAttribute) {
+#endif
       nsresult rv =
           RemoveAttributeWithTransaction(aElement, *aStyleToRemove.mAttribute);
       if (NS_FAILED(rv)) {
@@ -3147,7 +3289,12 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::RemoveStyleInside(
         return Err(rv);
       }
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hse2_rsi_is_discard(
+            aSpecifiedStyle == SpecifiedStyle::Discard ? 1 : 0) != 0) {
+#else
     if (aSpecifiedStyle == SpecifiedStyle::Discard) {
+#endif
       nsresult rv = RemoveAttributeWithTransaction(aElement, *nsGkAtoms::style);
       if (NS_FAILED(rv)) {
         NS_WARNING(
@@ -3185,7 +3332,12 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::RemoveStyleInside(
     }
     CreateElementResult unwrappedReplaceWithSpanResult =
         replaceWithSpanResult.unwrap();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hse2_rsi_allows_sel(
+            AllowsTransactionsToChangeSelection() ? 1 : 0) != 0) {
+#else
     if (AllowsTransactionsToChangeSelection()) {
+#endif
       unwrappedReplaceWithSpanResult.MoveCaretPointTo(
           pointToPutCaret, {SuggestCaret::OnlyIfHasSuggestion});
     } else {
@@ -3201,7 +3353,12 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::RemoveStyleInside(
     }
     // If the element still has some attributes, we should not remove it to keep
     // current presentation and/or semantics.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hse2_rsi_has_nec_attr(elementHasNecessaryAttributes ? 1 : 0) !=
+        0) {
+#else
     if (elementHasNecessaryAttributes) {
+#endif
       return false;
     }
     // If the style is represented by the element, let's remove it.
@@ -3210,7 +3367,13 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::RemoveStyleInside(
     }
     // If we've removed a CSS style and that made the <span> element have no
     // attributes, we can delete it.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hse2_rsi_remove_span(
+            styleSpecified ? 1 : 0,
+            aElement.IsHTMLElement(nsGkAtoms::span) ? 1 : 0) != 0) {
+#else
     if (styleSpecified && aElement.IsHTMLElement(nsGkAtoms::span)) {
+#endif
       return true;
     }
     return false;
@@ -3234,7 +3397,12 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::RemoveStyleInside(
   // attribute.  Note that we don't need to remove `style` attribute here when
   // aSpecifiedStyle is `Discard` because we've already removed unnecessary
   // CSS style above.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse2_rsi_remove_attr(isStyleRepresentedByElement ? 1 : 0,
+                                     aStyleToRemove.mAttribute ? 1 : 0) != 0) {
+#else
   if (isStyleRepresentedByElement && aStyleToRemove.mAttribute) {
+#endif
     nsresult rv =
         RemoveAttributeWithTransaction(aElement, *aStyleToRemove.mAttribute);
     if (NS_FAILED(rv)) {
@@ -3257,7 +3425,12 @@ EditorRawDOMRange HTMLEditor::GetExtendedRangeWrappingNamedAnchor(
   EditorRawDOMRange newRange(aRange);
   for (Element* element :
        aRange.StartRef().GetContainer()->InclusiveAncestorsOfType<Element>()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hse2_gerw_not_named_anchor(
+            HTMLEditUtils::IsNamedAnchorElement(*element) ? 1 : 0) != 0) {
+#else
     if (!HTMLEditUtils::IsNamedAnchorElement(*element)) {
+#endif
       continue;
     }
     newRange.SetStart(EditorRawDOMPoint(element));
@@ -3340,7 +3513,12 @@ nsresult HTMLEditor::GetInlinePropertyBase(const EditorInlineStyle& aStyle,
         return mPendingStylesToApplyToNewContent->GetStyleState(
             *aStyle.mHTMLProperty);
       }();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hse2_gipb_not_updated(
+              styleState == PendingStyleState::NotUpdated ? 1 : 0) != 0) {
+#else
       if (styleState != PendingStyleState::NotUpdated) {
+#endif
         *aFirst = *aAny = *aAll =
             (styleState == PendingStyleState::BeingPreserved);
         return NS_OK;
@@ -3495,7 +3673,11 @@ nsresult HTMLEditor::GetInlinePropertyBase(const EditorInlineStyle& aStyle,
       }
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse2_gipb_no_any(*aAny ? 1 : 0) != 0) {
+#else
   if (!*aAny) {
+#endif
     // make sure that if none of the selection is set, we don't report all is
     // set
     *aAll = false;
@@ -3507,7 +3689,12 @@ nsresult HTMLEditor::GetInlineProperty(nsStaticAtom& aHTMLProperty,
                                        nsAtom* aAttribute,
                                        const nsAString& aValue, bool* aFirst,
                                        bool* aAny, bool* aAll) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hse2_gip_bad_out(aFirst ? 1 : 0, aAny ? 1 : 0,
+                                            aAll ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!aFirst) || NS_WARN_IF(!aAny) || NS_WARN_IF(!aAll)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -3530,7 +3717,11 @@ NS_IMETHODIMP HTMLEditor::GetInlinePropertyWithAttrValue(
     const nsAString& aValue, bool* aFirst, bool* aAny, bool* aAll,
     nsAString& outValue) {
   nsStaticAtom* property = NS_GetStaticAtom(aHTMLProperty);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hse2_gipw_no_prop(property ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!property)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
   nsStaticAtom* attribute = EditorUtils::GetAttributeAtom(aAttribute);
@@ -3546,7 +3737,12 @@ NS_IMETHODIMP HTMLEditor::GetInlinePropertyWithAttrValue(
 nsresult HTMLEditor::GetInlinePropertyWithAttrValue(
     nsStaticAtom& aHTMLProperty, nsAtom* aAttribute, const nsAString& aValue,
     bool* aFirst, bool* aAny, bool* aAll, nsAString& outValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hse2_gipw_bad_out(aFirst ? 1 : 0, aAny ? 1 : 0,
+                                             aAll ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!aFirst) || NS_WARN_IF(!aAny) || NS_WARN_IF(!aAll)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -3574,7 +3770,13 @@ nsresult HTMLEditor::RemoveAllInlinePropertiesAsAction(
 
   const RefPtr<Element> editingHost =
       ComputeEditingHost(LimitInBodyElement::No);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse2_raip_not_editable(
+          editingHost ? 1 : 0,
+          editingHost ? (IsStyleEditable(editingHost) ? 1 : 0) : 0) != 0) {
+#else
   if (!editingHost || !IsStyleEditable(editingHost)) {
+#endif
     return NS_SUCCESS_DOM_NO_OPERATION;
   }
 
@@ -3621,7 +3823,13 @@ nsresult HTMLEditor::RemoveInlinePropertyAsAction(nsStaticAtom& aHTMLProperty,
 
   const RefPtr<Element> editingHost =
       ComputeEditingHost(LimitInBodyElement::No);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse2_ripa_not_editable(
+          editingHost ? 1 : 0,
+          editingHost ? (IsStyleEditable(editingHost) ? 1 : 0) : 0) != 0) {
+#else
   if (!editingHost || !IsStyleEditable(editingHost)) {
+#endif
     return NS_SUCCESS_DOM_NO_OPERATION;
   }
 
@@ -3669,7 +3877,13 @@ NS_IMETHODIMP HTMLEditor::RemoveInlineProperty(const nsAString& aProperty,
 
   const RefPtr<Element> editingHost =
       ComputeEditingHost(LimitInBodyElement::No);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse2_rip_not_editable(
+          editingHost ? 1 : 0,
+          editingHost ? (IsStyleEditable(editingHost) ? 1 : 0) : 0) != 0) {
+#else
   if (!editingHost || !IsStyleEditable(editingHost)) {
+#endif
     return NS_SUCCESS_DOM_NO_OPERATION;
   }
 
@@ -3710,8 +3924,16 @@ void HTMLEditor::AppendInlineStyleAndRelatedStyle(
     if (!aStylesToRemove.Contains(anotherStyle)) {
       aStylesToRemove.AppendElement(std::move(anotherStyle));
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_widget_hse2_ai_is_font(
+                 aStyleToRemove.mHTMLProperty == nsGkAtoms::font ? 1 : 0) !=
+             0) {
+    if (fb_widget_hse2_ai_is_size(
+            aStyleToRemove.mAttribute == nsGkAtoms::size ? 1 : 0) != 0) {
+#else
   } else if (aStyleToRemove.mHTMLProperty == nsGkAtoms::font) {
     if (aStyleToRemove.mAttribute == nsGkAtoms::size) {
+#endif
       EditorInlineStyle big(*nsGkAtoms::big), small(*nsGkAtoms::small);
       if (!aStylesToRemove.Contains(big)) {
         aStylesToRemove.AppendElement(std::move(big));
@@ -3726,8 +3948,14 @@ void HTMLEditor::AppendInlineStyleAndRelatedStyle(
     // the root caller is Document::ExecCommand() so that we should handle <tt>
     // element only when the principal is nullptr that must be only when XUL
     // command is executed on composer.
+#ifdef MOZ_FIREBLOOD_GECKO
+    else if (fb_widget_hse2_ai_is_face_no_princ(
+                 aStyleToRemove.mAttribute == nsGkAtoms::face ? 1 : 0,
+                 GetEditActionPrincipal() ? 1 : 0) != 0) {
+#else
     else if (aStyleToRemove.mAttribute == nsGkAtoms::face &&
              !GetEditActionPrincipal()) {
+#endif
       EditorInlineStyle tt(*nsGkAtoms::tt);
       if (!aStylesToRemove.Contains(tt)) {
         aStylesToRemove.AppendElement(std::move(tt));
@@ -4278,13 +4506,22 @@ nsresult HTMLEditor::IncrementOrDecrementFontSizeAsSubAction(
                        "EditorBase::CommitComposition() failed, but ignored");
 
   // If selection is collapsed, set typing state
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse2_idfs_is_collapsed(SelectionRef().IsCollapsed() ? 1 : 0) !=
+      0) {
+#else
   if (SelectionRef().IsCollapsed()) {
+#endif
     nsStaticAtom& bigOrSmallTagName = aIncrementOrDecrement == FontSize::incr
                                           ? *nsGkAtoms::big
                                           : *nsGkAtoms::small;
 
     // Let's see in what kind of element the selection is
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hse2_idfs_no_ranges(SelectionRef().RangeCount()) != 0) {
+#else
     if (!SelectionRef().RangeCount()) {
+#endif
       return NS_OK;
     }
     const auto firstRangeStartPoint =
@@ -4336,7 +4573,13 @@ nsresult HTMLEditor::IncrementOrDecrementFontSizeAsSubAction(
       continue;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hse2_idfs_same_text(
+            range.InSameContainer() ? 1 : 0,
+            range.StartRef().IsInTextNode() ? 1 : 0) != 0) {
+#else
     if (range.InSameContainer() && range.StartRef().IsInTextNode()) {
+#endif
       Result<CreateElementResult, nsresult> wrapInBigOrSmallElementResult =
           SetFontSizeOnTextNode(
               MOZ_KnownLive(*range.StartRef().ContainerAs<Text>()),
@@ -4447,13 +4690,28 @@ Result<CreateElementResult, nsresult> HTMLEditor::SetFontSizeOnTextNode(
     Text& aTextNode, uint32_t aStartOffset, uint32_t aEndOffset,
     FontSize aIncrementOrDecrement) {
   // Don't need to do anything if no characters actually selected
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse2_sfs_empty_range(aStartOffset, aEndOffset) != 0) {
+#else
   if (aStartOffset == aEndOffset) {
+#endif
     return CreateElementResult::NotHandled();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse2_sfs_cannot_contain(
+          aTextNode.GetParentNode() ? 1 : 0,
+          aTextNode.GetParentNode()
+              ? (HTMLEditUtils::CanNodeContain(*aTextNode.GetParentNode(),
+                                               *nsGkAtoms::big)
+                     ? 1
+                     : 0)
+              : 0) != 0) {
+#else
   if (!aTextNode.GetParentNode() ||
       !HTMLEditUtils::CanNodeContain(*aTextNode.GetParentNode(),
                                      *nsGkAtoms::big)) {
+#endif
     return CreateElementResult::NotHandled();
   }
 
@@ -4782,7 +5040,11 @@ NS_IMETHODIMP HTMLEditor::GetFontFaceState(bool* aMixed, nsAString& outFace) {
         "failed");
     return EditorBase::ToGenericNSResult(rv);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse2_gffs_mixed(any ? 1 : 0, all ? 1 : 0) != 0) {
+#else
   if (any && !all) {
+#endif
     return NS_OK;  // mixed
   }
   if (all) {
@@ -4837,7 +5099,11 @@ nsresult HTMLEditor::GetFontColorState(bool* aMixed, nsAString& aOutColor) {
     return EditorBase::ToGenericNSResult(rv);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hse2_gfcs_mixed(any ? 1 : 0, all ? 1 : 0) != 0) {
+#else
   if (any && !all) {
+#endif
     return NS_OK;  // mixed
   }
   if (all) {
@@ -4861,9 +5127,16 @@ NS_IMETHODIMP HTMLEditor::GetIsCSSEnabled(bool* aIsCSSEnabled) {
 }
 
 bool HTMLEditor::HasStyleOrIdOrClassAttribute(Element& aElement) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_hse2_hsoic(
+             aElement.HasNonEmptyAttr(nsGkAtoms::style) ? 1 : 0,
+             aElement.HasNonEmptyAttr(nsGkAtoms::_class) ? 1 : 0,
+             aElement.HasNonEmptyAttr(nsGkAtoms::id) ? 1 : 0) != 0;
+#else
   return aElement.HasNonEmptyAttr(nsGkAtoms::style) ||
          aElement.HasNonEmptyAttr(nsGkAtoms::_class) ||
          aElement.HasNonEmptyAttr(nsGkAtoms::id);
+#endif
 }
 
 }  // namespace mozilla
