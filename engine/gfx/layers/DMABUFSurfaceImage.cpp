@@ -18,6 +18,10 @@
 #include "mozilla/layers/TextureForwarder.h"
 #include "mozilla/widget/DMABufSurface.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 using namespace mozilla::layers;
 using namespace mozilla::gfx;
@@ -55,7 +59,12 @@ nsresult DMABUFSurfaceImage::BuildSurfaceDescriptorBuffer(
     const std::function<MemoryOrShmem(uint32_t)>& aAllocate) {
   nsresult rv =
       mSurface->BuildSurfaceDescriptorBuffer(aSdBuffer, aFlags, aAllocate);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_dbsi_not_unimpl(static_cast<uint32_t>(rv),
+                             static_cast<uint32_t>(NS_ERROR_NOT_IMPLEMENTED))) {
+#else
   if (rv != NS_ERROR_NOT_IMPLEMENTED) {
+#endif
     // TODO(aosmond): Add support for the RGBA case.
     return rv;
   }
@@ -65,7 +74,11 @@ nsresult DMABUFSurfaceImage::BuildSurfaceDescriptorBuffer(
 
 TextureClient* DMABUFSurfaceImage::GetTextureClient(
     KnowsCompositor* aKnowsCompositor) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_dbsi_need_tex_client(mTextureClient ? 1 : 0)) {
+#else
   if (!mTextureClient) {
+#endif
     BackendType backend = BackendType::NONE;
     mTextureClient = TextureClient::CreateWithData(
         DMABUFTextureData::Create(mSurface, backend), TextureFlags::DEFAULT,

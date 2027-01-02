@@ -12,6 +12,10 @@
 #include "ScaledFontBase.h"
 #include "Tools.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace gfx {
 
@@ -135,6 +139,29 @@ void RecordedEvent::RecordUnscaledFontImpl(UnscaledFont* aUnscaledFont,
                                            S& aOutput) {
   RecordedFontData fontData(aUnscaledFont);
   RecordedFontDetails fontDetails;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rece_has_font_details(fontData.GetFontDetails(fontDetails) ? 1 : 0)) {
+    // Try to serialise the whole font, just in case this is a web font that
+    // is not present on the system.
+    WriteElement(aOutput, fontData.mType);
+    fontData.RecordToStream(aOutput);
+
+    auto r = RecordedUnscaledFontCreation(aUnscaledFont, fontDetails);
+    WriteElement(aOutput, r.mType);
+    r.RecordToStream(aOutput);
+  } else {
+    // If that fails, record just the font description and try to load it from
+    // the system on the other side.
+    RecordedFontDescriptor fontDesc(aUnscaledFont);
+    if (fb_gfx_rece_font_desc_valid(fontDesc.IsValid() ? 1 : 0)) {
+      WriteElement(aOutput, fontDesc.RecordedEvent::mType);
+      fontDesc.RecordToStream(aOutput);
+    } else {
+      gfxWarning()
+          << "DrawTargetRecording::FillGlyphs failed to serialise UnscaledFont";
+    }
+  }
+#else
   if (fontData.GetFontDetails(fontDetails)) {
     // Try to serialise the whole font, just in case this is a web font that
     // is not present on the system.
@@ -156,6 +183,7 @@ void RecordedEvent::RecordUnscaledFontImpl(UnscaledFont* aUnscaledFont,
           << "DrawTargetRecording::FillGlyphs failed to serialise UnscaledFont";
     }
   }
+#endif
 }
 
 void RecordedEvent::RecordUnscaledFont(UnscaledFont* aUnscaledFont,
@@ -177,6 +205,17 @@ already_AddRefed<DrawTarget> Translator::CreateDrawTarget(
 }
 
 void Translator::DrawDependentSurface(uint64_t aKey, const Rect& aRect) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_rece_has_dep_ctx(mDependentSurfaces ? 1 : 0, mCurrentDT ? 1 : 0)) {
+    return;
+  }
+
+  RefPtr<RecordedDependentSurface> recordedSurface =
+      mDependentSurfaces->Get(aKey);
+  if (!fb_gfx_rece_has_dep_surface(recordedSurface ? 1 : 0)) {
+    return;
+  }
+#else
   if (!mDependentSurfaces || !mCurrentDT) {
     return;
   }
@@ -186,6 +225,7 @@ void Translator::DrawDependentSurface(uint64_t aKey, const Rect& aRect) {
   if (!recordedSurface) {
     return;
   }
+#endif
 
   // Construct a new translator, so we can recurse into translating this
   // sub-recording into the same DT. Set an initial transform for the

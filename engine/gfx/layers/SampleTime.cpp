@@ -4,6 +4,10 @@
 
 #include "SampleTime.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace layers {
 
@@ -24,7 +28,14 @@ SampleTime SampleTime::FromTest(const TimeStamp& aTime) {
   return SampleTime(eTest, aTime);
 }
 
-bool SampleTime::IsNull() const { return mType == eNull; }
+bool SampleTime::IsNull() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_sapt_is_null_type(static_cast<int32_t>(mType),
+                                  static_cast<int32_t>(eNull)) != 0;
+#else
+  return mType == eNull;
+#endif
+}
 
 SampleTime::TimeType SampleTime::Type() const { return mType; }
 
@@ -35,7 +46,11 @@ bool SampleTime::operator==(const SampleTime& aOther) const {
 }
 
 bool SampleTime::operator!=(const SampleTime& aOther) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_sapt_neq_from_eq((*this == aOther) ? 1 : 0) != 0;
+#else
   return !(*this == aOther);
+#endif
 }
 
 bool SampleTime::operator<(const SampleTime& aOther) const {

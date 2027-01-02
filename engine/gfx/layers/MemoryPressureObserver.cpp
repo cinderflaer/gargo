@@ -10,6 +10,10 @@
 #include "nsIObserverService.h"
 #include "nsLiteralString.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace layers {
 
@@ -26,7 +30,11 @@ already_AddRefed<MemoryPressureObserver> MemoryPressureObserver::Create(
     MemoryPressureListener* aListener) {
   nsCOMPtr<nsIObserverService> service = services::GetObserverService();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_mpo_has_service(service ? 1 : 0)) {
+#else
   if (!service) {
+#endif
     return nullptr;
   }
 
@@ -40,6 +48,16 @@ already_AddRefed<MemoryPressureObserver> MemoryPressureObserver::Create(
 }
 
 void MemoryPressureObserver::Unregister() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_mpo_should_abort_unregister(mListener ? 1 : 0)) {
+    return;
+  }
+
+  nsCOMPtr<nsIObserverService> service = services::GetObserverService();
+  if (fb_gfx_mpo_has_service(service ? 1 : 0)) {
+    service->RemoveObserver(this, "memory-pressure");
+  }
+#else
   if (!mListener) {
     return;
   }
@@ -48,6 +66,7 @@ void MemoryPressureObserver::Unregister() {
   if (service) {
     service->RemoveObserver(this, "memory-pressure");
   }
+#endif
 
   mListener = nullptr;
 }
@@ -55,6 +74,21 @@ void MemoryPressureObserver::Unregister() {
 NS_IMETHODIMP
 MemoryPressureObserver::Observe(nsISupports* aSubject, const char* aTopic,
                                 const char16_t* aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_mpo_should_observe(
+          fb_gfx_mpo_has_listener(mListener ? 1 : 0),
+          mListener ? strcmp(aTopic, "memory-pressure") : 1)) {
+    auto reason_string = nsDependentString(aData);
+    MemoryPressureReason reason = static_cast<MemoryPressureReason>(
+        fb_gfx_mpo_select_reason(
+            StringBeginsWith(reason_string, u"low-memory-ongoing"_ns) ? 1 : 0,
+            StringBeginsWith(reason_string, u"heap-minimize"_ns) ? 1 : 0,
+            static_cast<int32_t>(MemoryPressureReason::LOW_MEMORY_ONGOING),
+            static_cast<int32_t>(MemoryPressureReason::HEAP_MINIMIZE),
+            static_cast<int32_t>(MemoryPressureReason::LOW_MEMORY)));
+    mListener->OnMemoryPressure(reason);
+  }
+#else
   if (mListener && strcmp(aTopic, "memory-pressure") == 0) {
     MemoryPressureReason reason = MemoryPressureReason::LOW_MEMORY;
     auto reason_string = nsDependentString(aData);
@@ -65,6 +99,7 @@ MemoryPressureObserver::Observe(nsISupports* aSubject, const char* aTopic,
     }
     mListener->OnMemoryPressure(reason);
   }
+#endif
 
   return NS_OK;
 }

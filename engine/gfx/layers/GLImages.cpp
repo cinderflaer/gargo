@@ -15,6 +15,10 @@
 #include "mozilla/gfx/gfxVars.h"
 #include "mozilla/layers/LayersSurfaces.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 using namespace mozilla::gl;
 
@@ -42,7 +46,11 @@ nsresult GLImage::BuildSurfaceDescriptorBuffer(
   int32_t stride = 0;
   nsresult rv = AllocateSurfaceDescriptorBufferRgb(
       size, format, buffer, aSdBuffer, stride, aAllocate);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_gfx_glim_alloc_failed(NS_FAILED(rv) ? 1 : 0))) {
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
     return rv;
   }
 

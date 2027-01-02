@@ -15,6 +15,10 @@
 #include "mozilla/dom/CSSNumericValueBinding.h"
 #include "nsString.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla::dom {
 
 CSSMathClamp::CSSMathClamp(
@@ -74,7 +78,11 @@ already_AddRefed<CSSMathClamp> CSSMathClamp::Constructor(
   RefPtr<CSSNumericValue> values[] = {lower, value, upper};
 
   auto numericType = CSSNumericValue::AddTypes(values, aRv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cmcl_rv_failed(aRv.Failed() ? 1 : 0)) {
+#else
   if (aRv.Failed()) {
+#endif
     return nullptr;
   }
 

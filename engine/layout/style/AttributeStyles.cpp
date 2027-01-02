@@ -15,6 +15,10 @@
 #include "nsHashKeys.h"
 #include "nsLayoutUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 using namespace mozilla::dom;
 
 namespace mozilla {
@@ -38,6 +42,23 @@ void AttributeStyles::Reset() {
 void AttributeStyles::ImplLinkColorSetter(Maybe<nscolor>& aSlot,
                                           nscolor aValue) {
   MOZ_ASSERT(!ServoStyleSet::IsInServoTraversal());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_asts_color_unchanged(
+          aSlot ? 1 : 0, aSlot ? static_cast<uint32_t>(*aSlot) : 0u,
+          static_cast<uint32_t>(aValue))) {
+    return;
+  }
+
+  aSlot = Some(aValue);
+
+  // Now make sure we restyle any links that might need it.  This
+  // shouldn't happen often, so just rebuilding everything is ok.
+  Element* root = mDocument->GetRootElement();
+  if (fb_gfx_asts_has_root_elem(root ? 1 : 0)) {
+    nsLayoutUtils::PostRestyleEvent(root, RestyleHint::RecascadeSubtree(),
+                                    nsChangeHint(0));
+  }
+#else
   if (aSlot && *aSlot == aValue) {
     return;
   }
@@ -50,6 +71,7 @@ void AttributeStyles::ImplLinkColorSetter(Maybe<nscolor>& aSlot,
     nsLayoutUtils::PostRestyleEvent(root, RestyleHint::RecascadeSubtree(),
                                     nsChangeHint(0));
   }
+#endif
 }
 
 void AttributeStyles::SetLinkColor(nscolor aColor) {
@@ -84,7 +106,13 @@ AttributeStyles::~AttributeStyles() {
 
     // Ideally we'd just call MiscContainer::Evict, but we can't do that since
     // we're iterating the hashtable.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_asts_is_css_decl(
+            static_cast<int32_t>(value->mType),
+            static_cast<int32_t>(nsAttrValue::eCSSDeclaration))) {
+#else
     if (value->mType == nsAttrValue::eCSSDeclaration) {
+#endif
       DeclarationBlock* declaration = value->mValue.mCSSDeclaration;
       declaration->SetAttributeStyles(nullptr);
     } else {

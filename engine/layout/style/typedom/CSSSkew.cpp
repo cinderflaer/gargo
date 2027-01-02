@@ -14,6 +14,10 @@
 #include "mozilla/dom/DOMMatrix.h"
 #include "nsString.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla::dom {
 
 CSSSkew::CSSSkew(nsCOMPtr<nsISupports> aParent, bool aIs2D,
@@ -53,6 +57,16 @@ already_AddRefed<CSSSkew> CSSSkew::Constructor(const GlobalObject& aGlobal,
                                                CSSNumericValue& aAy,
                                                ErrorResult& aRv) {
   // Step 1.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_cskw_matches_angle(aAx.GetNumericType().MatchesAngle() ? 1 : 0)) {
+    aRv.ThrowTypeError("Ax must match <angle>");
+    return nullptr;
+  }
+  if (!fb_gfx_cskw_matches_angle(aAy.GetNumericType().MatchesAngle() ? 1 : 0)) {
+    aRv.ThrowTypeError("Ay must match <angle>");
+    return nullptr;
+  }
+#else
   if (!aAx.GetNumericType().MatchesAngle()) {
     aRv.ThrowTypeError("Ax must match <angle>");
     return nullptr;
@@ -61,6 +75,7 @@ already_AddRefed<CSSSkew> CSSSkew::Constructor(const GlobalObject& aGlobal,
     aRv.ThrowTypeError("Ay must match <angle>");
     return nullptr;
   }
+#endif
 
   // Step 2.
   return MakeAndAddRef<CSSSkew>(aGlobal.GetAsSupports(), /* aIs2D */ true, &aAx,
@@ -70,7 +85,11 @@ already_AddRefed<CSSSkew> CSSSkew::Constructor(const GlobalObject& aGlobal,
 CSSNumericValue* CSSSkew::Ax() const { return mAx; }
 
 void CSSSkew::SetAx(CSSNumericValue& aArg, ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_cskw_matches_angle(aArg.GetNumericType().MatchesAngle() ? 1 : 0)) {
+#else
   if (!aArg.GetNumericType().MatchesAngle()) {
+#endif
     aRv.ThrowTypeError("Ax must match <angle>");
     return;
   }
@@ -81,7 +100,11 @@ void CSSSkew::SetAx(CSSNumericValue& aArg, ErrorResult& aRv) {
 CSSNumericValue* CSSSkew::Ay() const { return mAy; }
 
 void CSSSkew::SetAy(CSSNumericValue& aArg, ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_cskw_matches_angle(aArg.GetNumericType().MatchesAngle() ? 1 : 0)) {
+#else
   if (!aArg.GetNumericType().MatchesAngle()) {
+#endif
     aRv.ThrowTypeError("Ay must match <angle>");
     return;
   }

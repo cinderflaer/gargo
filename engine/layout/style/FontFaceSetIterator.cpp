@@ -6,6 +6,10 @@
 
 #include "js/Array.h"  // JS::NewArrayObject
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace dom {
 
@@ -32,6 +36,50 @@ bool FontFaceSetIterator::WrapObject(JSContext* aCx,
 void FontFaceSetIterator::Next(JSContext* aCx,
                                FontFaceSetIteratorResult& aResult,
                                ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_fsit_has_set(mFontFaceSet ? 1 : 0)) {
+    aResult.mDone = true;
+    return;
+  }
+
+  // Skip over non-Author origin fonts (GetFontFaceAt returns nullptr
+  // for those).
+  FontFace* face;
+  while (!(face = mFontFaceSet->GetFontFaceAt(mNextIndex++))) {
+    if (fb_gfx_fsit_past_end(
+            static_cast<uint64_t>(mNextIndex),
+            static_cast<uint64_t>(mFontFaceSet->SizeIncludingNonAuthorOrigins()))) {
+      break;  // this iterator is done
+    }
+  }
+
+  if (fb_gfx_fsit_no_face(face ? 1 : 0)) {
+    aResult.mValue.setUndefined();
+    aResult.mDone = true;
+    mFontFaceSet = nullptr;
+    return;
+  }
+
+  JS::Rooted<JS::Value> value(aCx);
+  if (fb_gfx_fsit_to_js_failed(ToJSValue(aCx, face, &value) ? 1 : 0)) {
+    aRv.Throw(NS_ERROR_FAILURE);
+    return;
+  }
+
+  if (fb_gfx_fsit_is_kv(mIsKeyAndValue ? 1 : 0)) {
+    JS::RootedValueArray<2> values(aCx);
+    values[0].set(value);
+    values[1].set(value);
+
+    JS::Rooted<JSObject*> array(aCx);
+    array = JS::NewArrayObject(aCx, values);
+    if (fb_gfx_fsit_has_array(array ? 1 : 0)) {
+      aResult.mValue.setObject(*array);
+    }
+  } else {
+    aResult.mValue = value;
+  }
+#else
   if (!mFontFaceSet) {
     aResult.mDone = true;
     return;
@@ -72,6 +120,7 @@ void FontFaceSetIterator::Next(JSContext* aCx,
   } else {
     aResult.mValue = value;
   }
+#endif
 
   aResult.mDone = false;
 }

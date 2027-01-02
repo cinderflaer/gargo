@@ -11,6 +11,10 @@
 #include "nsIFrame.h"
 #include "nsLiteralString.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 using namespace mozilla::dom;
 
 nsIFrame* NS_NewSVGFEImageFrame(mozilla::PresShell* aPresShell,
@@ -76,7 +80,11 @@ void SVGFEImageFrame::Destroy(DestroyContext& aContext) {
   DecApproximateVisibleCount();
 
   nsCOMPtr<nsIImageLoadingContent> imageLoader = do_QueryInterface(mContent);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sfei_has_loader(imageLoader ? 1 : 0)) {
+#else
   if (imageLoader) {
+#endif
     imageLoader->FrameDestroyed(this);
   }
 
@@ -101,7 +109,11 @@ void SVGFEImageFrame::Init(nsIContent* aContent, nsContainerFrame* aParent,
   IncApproximateVisibleCount();
 
   nsCOMPtr<nsIImageLoadingContent> imageLoader = do_QueryInterface(mContent);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sfei_has_loader(imageLoader ? 1 : 0)) {
+#else
   if (imageLoader) {
+#endif
     imageLoader->FrameCreated(this);
   }
 }
@@ -110,7 +122,12 @@ nsresult SVGFEImageFrame::AttributeChanged(int32_t aNameSpaceID,
                                            nsAtom* aAttribute,
                                            AttrModType aModType) {
   SVGFEImageElement* element = static_cast<SVGFEImageElement*>(GetContent());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sfei_affects_rendering(
+          element->AttributeAffectsRendering(aNameSpaceID, aAttribute) ? 1 : 0)) {
+#else
   if (element->AttributeAffectsRendering(aNameSpaceID, aAttribute)) {
+#endif
     MOZ_ASSERT(
         GetParent()->IsSVGFilterFrame(),
         "Observers observe the filter, so that's what we must invalidate");
@@ -123,7 +140,11 @@ nsresult SVGFEImageFrame::AttributeChanged(int32_t aNameSpaceID,
 void SVGFEImageFrame::OnVisibilityChange(
     Visibility aNewVisibility, const Maybe<OnNonvisible>& aNonvisibleAction) {
   nsCOMPtr<nsIImageLoadingContent> imageLoader = do_QueryInterface(mContent);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sfei_has_loader(imageLoader ? 1 : 0)) {
+#else
   if (imageLoader) {
+#endif
     imageLoader->OnVisibilityChange(aNewVisibility, aNonvisibleAction);
   }
 

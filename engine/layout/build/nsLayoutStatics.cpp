@@ -115,6 +115,10 @@
 #include "nsThreadManager.h"
 #include "nsWindowMemoryReporter.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 using namespace mozilla::net;
 using namespace mozilla::dom;
@@ -148,7 +152,11 @@ nsresult nsLayoutStatics::Initialize() {
   nsGlobalWindowOuter::Init();
 
   rv = nsContentUtils::Init();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_lst_rv_failed(NS_FAILED(rv) ? 1 : 0)) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     NS_ERROR("Could not initialize nsContentUtils");
     return rv;
   }
@@ -156,7 +164,11 @@ nsresult nsLayoutStatics::Initialize() {
   nsAttrValue::Init();
 
   rv = CharacterDataBuffer::Init();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_lst_rv_failed(NS_FAILED(rv) ? 1 : 0)) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     NS_ERROR("Could not initialize CharacterDataBuffer");
     return rv;
   }
@@ -238,14 +250,23 @@ nsresult nsLayoutStatics::Initialize() {
 
   PromiseDebugging::Init();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_lst_need_servo(XRE_IsParentProcess() ? 1 : 0,
+                            XRE_IsContentProcess() ? 1 : 0)) {
+#else
   if (XRE_IsParentProcess() || XRE_IsContentProcess()) {
+#endif
     InitializeServo();
   }
 
   // This must be initialized on the main-thread.
   mozilla::RemoteLazyInputStreamStorage::Initialize();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_lst_is_parent_process(XRE_IsParentProcess() ? 1 : 0)) {
+#else
   if (XRE_IsParentProcess()) {
+#endif
     // On content process we initialize these components when PContentChild is
     // fully initialized.
     mozilla::dom::RemoteWorkerService::InitializeParent();
@@ -288,7 +309,12 @@ void nsLayoutStatics::Shutdown() {
   // Don't need to shutdown nsWindowMemoryReporter, that will be done by the
   // memory reporter manager.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_lst_need_servo(XRE_IsParentProcess() ? 1 : 0,
+                            XRE_IsContentProcess() ? 1 : 0)) {
+#else
   if (XRE_IsParentProcess() || XRE_IsContentProcess()) {
+#endif
     ShutdownServo();
   }
 

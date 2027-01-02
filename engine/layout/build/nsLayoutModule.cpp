@@ -55,6 +55,10 @@ static void Shutdown();
 
 #include "mozilla/dom/nsContentSecurityManager.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 using namespace mozilla::dom;
 using namespace mozilla::net;
@@ -66,7 +70,11 @@ static bool gInitialized = false;
 // Perform our one-time intialization for this module
 
 void nsLayoutModuleInitialize() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_lym_already_init(gInitialized ? 1 : 0)) {
+#else
   if (gInitialized) {
+#endif
     MOZ_CRASH("Recursive layout module initialization");
   }
 
@@ -78,6 +86,16 @@ void nsLayoutModuleInitialize() {
 
   mozilla::ipc::IOThread::Startup();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_lym_rv_failed(NS_FAILED(xpcModuleCtor()) ? 1 : 0)) {
+    MOZ_CRASH("xpcModuleCtor failed");
+  }
+
+  if (fb_gfx_lym_rv_failed(NS_FAILED(nsLayoutStatics::Initialize()) ? 1 : 0)) {
+    Shutdown();
+    MOZ_CRASH("nsLayoutStatics::Initialize failed");
+  }
+#else
   if (NS_FAILED(xpcModuleCtor())) {
     MOZ_CRASH("xpcModuleCtor failed");
   }
@@ -86,6 +104,7 @@ void nsLayoutModuleInitialize() {
     Shutdown();
     MOZ_CRASH("nsLayoutStatics::Initialize failed");
   }
+#endif
 }
 
 // Shutdown this module, releasing all of the module resources
@@ -93,7 +112,11 @@ void nsLayoutModuleInitialize() {
 // static
 void Shutdown() {
   MOZ_ASSERT(gInitialized, "module not initialized");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_lym_not_init(gInitialized ? 1 : 0)) {
+#else
   if (!gInitialized) {
+#endif
     return;
   }
 
@@ -180,6 +203,20 @@ MAKE_GENERIC_CTOR(nsIAccessibilityService, NS_GetAccessibilityService)
 #endif
 
 nsresult Construct_nsIScriptSecurityManager(REFNSIID aIID, void** aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_lym_null_result(aResult ? 1 : 0)) {
+    return NS_ERROR_NULL_POINTER;
+  }
+  *aResult = nullptr;
+  nsScriptSecurityManager* obj =
+      nsScriptSecurityManager::GetScriptSecurityManager();
+  if (!fb_gfx_lym_has_ssm(obj ? 1 : 0)) {
+    return NS_ERROR_OUT_OF_MEMORY;
+  }
+  if (fb_gfx_lym_rv_failed(NS_FAILED(obj->QueryInterface(aIID, aResult)) ? 1 : 0)) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (!aResult) {
     return NS_ERROR_NULL_POINTER;
   }
@@ -192,11 +229,16 @@ nsresult Construct_nsIScriptSecurityManager(REFNSIID aIID, void** aResult) {
   if (NS_FAILED(obj->QueryInterface(aIID, aResult))) {
     return NS_ERROR_FAILURE;
   }
+#endif
   return NS_OK;
 }
 
 nsresult LocalStorageManagerConstructor(REFNSIID aIID, void** aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_lym_use_nextgen_ls(NextGenLocalStorageEnabled() ? 1 : 0)) {
+#else
   if (NextGenLocalStorageEnabled()) {
+#endif
     auto manager = MakeRefPtr<LocalStorageManager2>();
     return manager->QueryInterface(aIID, aResult);
   }
@@ -211,9 +253,17 @@ nsresult SessionStorageManagerConstructor(REFNSIID aIID, void** aResult) {
 }
 
 void nsLayoutModuleDtor() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const GeckoProcessType procType = XRE_GetProcessType();
+  if (fb_gfx_lym_skip_dtor_proc(
+          procType == GeckoProcessType_GPU ? 1 : 0,
+          procType == GeckoProcessType_VR ? 1 : 0,
+          procType == GeckoProcessType_RDD ? 1 : 0)) {
+#else
   if (XRE_GetProcessType() == GeckoProcessType_GPU ||
       XRE_GetProcessType() == GeckoProcessType_VR ||
       XRE_GetProcessType() == GeckoProcessType_RDD) {
+#endif
     return;
   }
 

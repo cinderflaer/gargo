@@ -14,6 +14,10 @@
 #include "mozilla/dom/DOMMatrix.h"
 #include "nsString.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla::dom {
 
 CSSSkewY::CSSSkewY(nsCOMPtr<nsISupports> aParent, bool aIs2D,
@@ -49,7 +53,11 @@ already_AddRefed<CSSSkewY> CSSSkewY::Constructor(const GlobalObject& aGlobal,
                                                  CSSNumericValue& aAy,
                                                  ErrorResult& aRv) {
   // Step 1.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_csky_matches_angle(aAy.GetNumericType().MatchesAngle() ? 1 : 0)) {
+#else
   if (!aAy.GetNumericType().MatchesAngle()) {
+#endif
     aRv.ThrowTypeError("Ay must match <angle>");
     return nullptr;
   }
@@ -62,7 +70,11 @@ already_AddRefed<CSSSkewY> CSSSkewY::Constructor(const GlobalObject& aGlobal,
 CSSNumericValue* CSSSkewY::Ay() const { return mAy; }
 
 void CSSSkewY::SetAy(CSSNumericValue& aArg, ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_csky_matches_angle(aArg.GetNumericType().MatchesAngle() ? 1 : 0)) {
+#else
   if (!aArg.GetNumericType().MatchesAngle()) {
+#endif
     aRv.ThrowTypeError("Ay must match <angle>");
     return;
   }

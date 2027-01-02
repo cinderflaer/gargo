@@ -14,6 +14,10 @@
 #include "mozilla/dom/DOMMatrix.h"
 #include "nsString.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla::dom {
 
 CSSSkewX::CSSSkewX(nsCOMPtr<nsISupports> aParent, bool aIs2D,
@@ -49,7 +53,11 @@ already_AddRefed<CSSSkewX> CSSSkewX::Constructor(const GlobalObject& aGlobal,
                                                  CSSNumericValue& aAx,
                                                  ErrorResult& aRv) {
   // Step 1.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_cskx_matches_angle(aAx.GetNumericType().MatchesAngle() ? 1 : 0)) {
+#else
   if (!aAx.GetNumericType().MatchesAngle()) {
+#endif
     aRv.ThrowTypeError("Ax must match <angle>");
     return nullptr;
   }
@@ -62,7 +70,11 @@ already_AddRefed<CSSSkewX> CSSSkewX::Constructor(const GlobalObject& aGlobal,
 CSSNumericValue* CSSSkewX::Ax() const { return mAx; }
 
 void CSSSkewX::SetAx(CSSNumericValue& aArg, ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_cskx_matches_angle(aArg.GetNumericType().MatchesAngle() ? 1 : 0)) {
+#else
   if (!aArg.GetNumericType().MatchesAngle()) {
+#endif
     aRv.ThrowTypeError("Ax must match <angle>");
     return;
   }
