@@ -24,6 +24,9 @@
 #include "nsScrollbarButtonFrame.h"
 #include "nsSliderFrame.h"
 #include "nsStyleConsts.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using mozilla::dom::Element;
@@ -194,6 +197,17 @@ void nsScrollbarFrame::Reflow(nsPresContext* aPresContext,
       // Assume we'll consume the same size before and after the slider. This is
       // not a technically correct assumption if we have weird scrollbar button
       // setups, but those will be going away, see bug 1824254.
+#ifdef MOZ_FIREBLOOD_GECKO
+      const nscoord reserved = fb_gfx_sbf_reserved_space(
+          isSlider ? 1 : 0, consumed, insetStart, insetEnd);
+      if (movesInInlineDirection) {
+        availSize.ISize(wm) =
+            fb_gfx_sbf_avail_minus_reserved(totalAvailSize.ISize(wm), reserved);
+      } else {
+        availSize.BSize(wm) =
+            fb_gfx_sbf_avail_minus_reserved(totalAvailSize.BSize(wm), reserved);
+      }
+#else
       const nscoord reserved =
           isSlider ? (consumed - insetStart) * 2 + insetStart + insetEnd
                    : consumed;
@@ -202,6 +216,7 @@ void nsScrollbarFrame::Reflow(nsPresContext* aPresContext,
       } else {
         availSize.BSize(wm) = std::max(0, totalAvailSize.BSize(wm) - reserved);
       }
+#endif
     }
 
     ReflowInput kidRI(aPresContext, aReflowInput, kid, availSize);
@@ -236,7 +251,11 @@ void nsScrollbarFrame::Reflow(nsPresContext* aPresContext,
 }
 
 bool nsScrollbarFrame::SetCurPos(CSSIntCoord aCurPos) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sbf_state_changed(mCurPos.value, aCurPos.value) == 0) {
+#else
   if (mCurPos == aCurPos) {
+#endif
     return false;
   }
   mCurPos = aCurPos;
@@ -258,7 +277,11 @@ void nsScrollbarFrame::RequestSliderReflow() {
 }
 
 bool nsScrollbarFrame::SetMaxPos(CSSIntCoord aMaxPos) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sbf_state_changed(mMaxPos.value, aMaxPos.value) == 0) {
+#else
   if (mMaxPos == aMaxPos) {
+#endif
     return false;
   }
   RequestSliderReflow();
@@ -267,7 +290,12 @@ bool nsScrollbarFrame::SetMaxPos(CSSIntCoord aMaxPos) {
 }
 
 bool nsScrollbarFrame::SetPageIncrement(CSSIntCoord aPageIncrement) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sbf_state_changed(mPageIncrement.value, aPageIncrement.value) ==
+      0) {
+#else
   if (mPageIncrement == aPageIncrement) {
+#endif
     return false;
   }
   RequestSliderReflow();
@@ -280,7 +308,11 @@ bool nsScrollbarFrame::IsEnabled() const {
 }
 
 bool nsScrollbarFrame::SetEnabled(bool aEnabled) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sbf_state_changed(IsEnabled() ? 1 : 0, aEnabled ? 1 : 0) == 0) {
+#else
   if (IsEnabled() == aEnabled) {
+#endif
     return false;
   }
   mContent->AsElement()->SetStates(dom::ElementState::DISABLED, !aEnabled);
@@ -394,6 +426,19 @@ static already_AddRefed<Element> MakeScrollbarButton(
   };
 
   aKey = AnonymousContentKey::Type_ScrollbarButton;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t btnFlags = fb_gfx_sbf_btn_key_flags(
+      aVertical ? 1 : 0, aBottom ? 1 : 0, aDown ? 1 : 0);
+  if (btnFlags & 1u) {
+    aKey |= AnonymousContentKey::Flag_Vertical;
+  }
+  if (btnFlags & 2u) {
+    aKey |= AnonymousContentKey::Flag_ScrollbarButton_Bottom;
+  }
+  if (btnFlags & 4u) {
+    aKey |= AnonymousContentKey::Flag_ScrollbarButton_Down;
+  }
+#else
   if (aVertical) {
     aKey |= AnonymousContentKey::Flag_Vertical;
   }
@@ -403,6 +448,7 @@ static already_AddRefed<Element> MakeScrollbarButton(
   if (aDown) {
     aKey |= AnonymousContentKey::Flag_ScrollbarButton_Down;
   }
+#endif
 
   RefPtr<Element> e;
   NS_TrustedNewXULElement(getter_AddRefs(e), do_AddRef(aNodeInfo));
@@ -434,7 +480,12 @@ nsresult nsScrollbarFrame::CreateAnonymousContent(
           ? LookAndFeel::GetInt(LookAndFeel::IntID::ScrollArrowStyle)
           : 0;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sbf_has_arrow(buttons, LookAndFeel::eScrollArrow_StartBackward) !=
+      0) {
+#else
   if (buttons & LookAndFeel::eScrollArrow_StartBackward) {
+#endif
     AnonymousContentKey key;
     mUpTopButton =
         MakeScrollbarButton(sbbNodeInfo, vertical, /* aBottom */ false,
@@ -442,7 +493,12 @@ nsresult nsScrollbarFrame::CreateAnonymousContent(
     aElements.AppendElement(ContentInfo(mUpTopButton, key));
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sbf_has_arrow(buttons, LookAndFeel::eScrollArrow_StartForward) !=
+      0) {
+#else
   if (buttons & LookAndFeel::eScrollArrow_StartForward) {
+#endif
     AnonymousContentKey key;
     mDownTopButton =
         MakeScrollbarButton(sbbNodeInfo, vertical, /* aBottom */ false,
@@ -470,7 +526,12 @@ nsresult nsScrollbarFrame::CreateAnonymousContent(
     mSlider->AppendChildTo(mThumb, false, IgnoreErrors());
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sbf_has_arrow(buttons, LookAndFeel::eScrollArrow_EndBackward) !=
+      0) {
+#else
   if (buttons & LookAndFeel::eScrollArrow_EndBackward) {
+#endif
     AnonymousContentKey key;
     mUpBottomButton =
         MakeScrollbarButton(sbbNodeInfo, vertical, /* aBottom */ true,
@@ -478,7 +539,12 @@ nsresult nsScrollbarFrame::CreateAnonymousContent(
     aElements.AppendElement(ContentInfo(mUpBottomButton, key));
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sbf_has_arrow(buttons, LookAndFeel::eScrollArrow_EndForward) !=
+      0) {
+#else
   if (buttons & LookAndFeel::eScrollArrow_EndForward) {
+#endif
     AnonymousContentKey key;
     mDownBottomButton =
         MakeScrollbarButton(sbbNodeInfo, vertical, /* aBottom */ true,

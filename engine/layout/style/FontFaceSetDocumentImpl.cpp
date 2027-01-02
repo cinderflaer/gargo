@@ -21,6 +21,9 @@
 #include "nsISupportsPriority.h"
 #include "nsIWebNavigation.h"
 #include "nsPresContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::css;
@@ -53,9 +56,16 @@ void FontFaceSetDocumentImpl::Initialize() {
   // In theory the load type of a docshell could change after the document
   // is loaded, but handling that doesn't seem too important.
   if (nsCOMPtr<nsIDocShell> docShell = mDocument->GetDocShell()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_ffd_bypass_cache(docShell->GetLoadType(),
+                                nsIWebNavigation::LOAD_FLAGS_BYPASS_CACHE,
+                                docShell->GetDefaultLoadFlags(),
+                                nsIRequest::LOAD_BYPASS_CACHE) != 0) {
+#else
     if (((docShell->GetLoadType() >> 16) &
          nsIWebNavigation::LOAD_FLAGS_BYPASS_CACHE) ||
         (docShell->GetDefaultLoadFlags() & nsIRequest::LOAD_BYPASS_CACHE)) {
+#endif
       mBypassCache = true;
     }
   }
@@ -238,7 +248,14 @@ bool FontFaceSetDocumentImpl::Add(FontFaceImpl* aFontFace, ErrorResult& aRv) {
   if (clonedDoc) {
     // The document is printing, copy the font to the static clone as well.
     nsCOMPtr<nsIPrincipal> principal = mDocument->GetPrincipal();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_ffd_allow_clone_copy(principal->IsSystemPrincipal() ? 1 : 0,
+                                    nsContentUtils::IsPDFJS(principal) ? 1
+                                                                       : 0) !=
+        0) {
+#else
     if (principal->IsSystemPrincipal() || nsContentUtils::IsPDFJS(principal)) {
+#endif
       ErrorResult rv;
       clonedDoc->Fonts()->Add(*aFontFace->GetOwner(), rv);
       MOZ_ASSERT(!rv.Failed());
@@ -542,7 +559,12 @@ bool FontFaceSetDocumentImpl::InsertRuleFontFace(
     FontFace* owner = rec.mFontFace->GetOwner();
     // if local rules were used, don't use the old font entry
     // for rules containing src local usage
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_ffd_need_local_rebuild(mLocalRulesUsed ? 1 : 0,
+                                      mRebuildLocalRules ? 1 : 0) != 0) {
+#else
     if (mLocalRulesUsed && mRebuildLocalRules) {
+#endif
       const bool hasLocalSource = [&] {
         for (auto& source : attr.mSources) {
           if (source.IsLocal()) {
@@ -581,7 +603,11 @@ bool FontFaceSetDocumentImpl::InsertRuleFontFace(
     // this one: something has been dropped, or ordering changed.
     // Note that the record at index i has been removed, so Length() is now the
     // original last-element index.
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_ffd_rule_modified(i, aOldRecords.Length()) != 0;
+#else
     return i < aOldRecords.Length();
+#endif
   }
 
   RefPtr<FontFace> fontFace =
@@ -709,6 +735,13 @@ bool FontFaceSetDocumentImpl::MightHavePendingFontLoads() {
   // Check for pending restyles or reflows, as they might cause fonts to
   // load as new styles apply and text runs are rebuilt.
   PresShell* ps = mDocument->GetPresShell();
+  css::Loader* loader = mDocument->GetExistingCSSLoader();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ffd_might_have_pending(
+             (ps && ps->MightHavePendingFontLoads()) ? 1 : 0,
+             mDocument->DidFireDOMContentLoaded() ? 1 : 0,
+             (loader && loader->HasPendingNonDeferredLoads()) ? 1 : 0) != 0;
+#else
   if (ps && ps->MightHavePendingFontLoads()) {
     return true;
   }
@@ -720,12 +753,12 @@ bool FontFaceSetDocumentImpl::MightHavePendingFontLoads() {
 
   // And we also wait for any CSS style sheets to finish loading, as their
   // styles might cause new fonts to load.
-  if (css::Loader* loader = mDocument->GetExistingCSSLoader();
-      loader && loader->HasPendingNonDeferredLoads()) {
+  if (loader && loader->HasPendingNonDeferredLoads()) {
     return true;
   }
 
   return false;
+#endif
 }
 
 // nsIDOMEventListener

@@ -15,6 +15,9 @@
 #include "nsNameSpaceManager.h"
 #include "nsTreeBodyFrame.h"
 #include "nsTreeUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -70,14 +73,21 @@ bool nsTreeColumn::IsLastVisible(nsTreeBodyFrame* aBodyFrame) {
   NS_ASSERTION(GetFrame(), "should have checked for this already");
 
   // cyclers are fixed width, don't adjust them
+  // we're certainly not the last visible if we're not visible
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_trc_can_be_last_vis(IsCycler() ? 1 : 0,
+                                 GetFrame()->GetRect().width) == 0) {
+    return false;
+  }
+#else
   if (IsCycler()) {
     return false;
   }
 
-  // we're certainly not the last visible if we're not visible
   if (GetFrame()->GetRect().width == 0) {
     return false;
   }
+#endif
 
   // try to find a visible successor
   for (nsTreeColumn* next = GetNext(); next; next = next->GetNext()) {
@@ -155,6 +165,17 @@ void nsTreeColumn::Invalidate(ErrorResult& aRv) {
 
   mTextAlignment = textStyle->mTextAlign;
   // START or END alignment sometimes means RIGHT
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t alignRes = fb_gfx_trc_align_resolve(
+      mTextAlignment == StyleTextAlign::Start ? 1 : 0,
+      mTextAlignment == StyleTextAlign::End ? 1 : 0,
+      vis->mDirection == StyleDirection::Rtl ? 1 : 0);
+  if (alignRes == 2) {
+    mTextAlignment = StyleTextAlign::Right;
+  } else if (alignRes == 1) {
+    mTextAlignment = StyleTextAlign::Left;
+  }
+#else
   if ((mTextAlignment == StyleTextAlign::Start &&
        vis->mDirection == StyleDirection::Rtl) ||
       (mTextAlignment == StyleTextAlign::End &&
@@ -164,6 +185,7 @@ void nsTreeColumn::Invalidate(ErrorResult& aRv) {
              mTextAlignment == StyleTextAlign::End) {
     mTextAlignment = StyleTextAlign::Left;
   }
+#endif
 
   // Figure out if we're the primary column (that has to have indentation
   // and twisties drawn.
@@ -182,20 +204,33 @@ void nsTreeColumn::Invalidate(ErrorResult& aRv) {
                                     nsGkAtoms::_true, eCaseMatters);
 
   // Figure out our column type. Default type is text.
-  mType = TreeColumn_Binding::TYPE_TEXT;
   static Element::AttrValuesArray typestrings[] = {nsGkAtoms::checkbox,
                                                    nullptr};
+#ifdef MOZ_FIREBLOOD_GECKO
+  mType = fb_gfx_trc_is_checkbox(
+              mContent->FindAttrValueIn(kNameSpaceID_None, nsGkAtoms::type,
+                                        typestrings, eCaseMatters)) != 0
+              ? TreeColumn_Binding::TYPE_CHECKBOX
+              : TreeColumn_Binding::TYPE_TEXT;
+#else
+  mType = TreeColumn_Binding::TYPE_TEXT;
   switch (mContent->FindAttrValueIn(kNameSpaceID_None, nsGkAtoms::type,
                                     typestrings, eCaseMatters)) {
     case 0:
       mType = TreeColumn_Binding::TYPE_CHECKBOX;
       break;
   }
+#endif
 
   // Fetch the crop style.
-  mCropStyle = 0;
   static Element::AttrValuesArray cropstrings[] = {
       nsGkAtoms::center, nsGkAtoms::left, nsGkAtoms::start, nullptr};
+#ifdef MOZ_FIREBLOOD_GECKO
+  mCropStyle = static_cast<int8_t>(fb_gfx_trc_crop_style(
+      mContent->FindAttrValueIn(kNameSpaceID_None, nsGkAtoms::crop, cropstrings,
+                                eCaseMatters)));
+#else
+  mCropStyle = 0;
   switch (mContent->FindAttrValueIn(kNameSpaceID_None, nsGkAtoms::crop,
                                     cropstrings, eCaseMatters)) {
     case 0:
@@ -206,6 +241,7 @@ void nsTreeColumn::Invalidate(ErrorResult& aRv) {
       mCropStyle = 2;
       break;
   }
+#endif
 }
 
 nsIContent* nsTreeColumn::GetParentObject() const { return mContent; }
@@ -397,7 +433,11 @@ nsTreeColumn* nsTreeColumns::IndexedGetter(uint32_t aIndex, bool& aFound) {
   EnsureColumns();
   for (nsTreeColumn* currCol = mFirstColumn; currCol;
        currCol = currCol->GetNext()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_trc_index_matches(currCol->GetIndex(), aIndex) != 0) {
+#else
     if (currCol->GetIndex() == static_cast<int32_t>(aIndex)) {
+#endif
       aFound = true;
       return currCol;
     }

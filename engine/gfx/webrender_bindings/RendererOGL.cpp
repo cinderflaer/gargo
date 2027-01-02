@@ -20,6 +20,9 @@
 #include "mozilla/webrender/RenderCompositor.h"
 #include "mozilla/webrender/RenderTextureHost.h"
 #include "mozilla/widget/CompositorWidget.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef MOZ_WIDGET_ANDROID
 #  include "mozilla/layers/AndroidHardwareBuffer.h"
@@ -213,11 +216,19 @@ RenderedFrameId RendererOGL::UpdateAndRender(
 
     fullRender = mCompositor->RequestFullRender();
     // When we're rendering to an external target, we want to render everything.
+#ifdef MOZ_FIREBLOOD_GECKO
+    fullRender = fb_gfx_rog_need_full_render(
+                     fullRender ? 1 : 0,
+                     mCompositor->UseWindowPartialPresent() ? 1 : 0,
+                     aReadbackBuffer.isSome() ? 1 : 0,
+                     layers::ProfilerScreenshots::IsEnabled() ? 1 : 0) != 0;
+#else
     if (mCompositor->UseWindowPartialPresent() &&
         (aReadbackBuffer.isSome() ||
          layers::ProfilerScreenshots::IsEnabled())) {
       fullRender = true;
     }
+#endif
   } else if (!mCompositor->MakeCurrent()) {
     // MakeCurrent is otherwise called by mCompositor->BeginFrame above.
     return RenderedFrameId();
@@ -267,7 +278,13 @@ RenderedFrameId RendererOGL::UpdateAndRender(
   // Track whether any tiles were rasterized for reftest support.
   // Use OR to accumulate - once rasterization is detected, keep it set
   // until explicitly cleared by CheckAndClearDidRasterize().
+#ifdef MOZ_FIREBLOOD_GECKO
+  mLastFrameDidRasterize =
+      fb_gfx_rog_accum_rasterized(mLastFrameDidRasterize ? 1 : 0,
+                                  didRasterize ? 1 : 0) != 0;
+#else
   mLastFrameDidRasterize = mLastFrameDidRasterize || didRasterize;
+#endif
   if (!rendered) {
     if (present) {
       mCompositor->CancelFrame();
@@ -399,9 +416,16 @@ void RendererOGL::Pause() {
 
   const uint32_t trimMode =
       StaticPrefs::gfx_webrender_trim_paused_renderers_mode();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t trimAction = fb_gfx_rog_trim_flags(trimMode);
+  if (trimAction > 0) {
+    wr_renderer_trim_transient_resources(mRenderer, trimAction >= 2);
+  }
+#else
   if (trimMode > 0) {
     wr_renderer_trim_transient_resources(mRenderer, trimMode >= 2);
   }
+#endif
 }
 
 bool RendererOGL::Resume() {
@@ -460,6 +484,13 @@ void RendererOGL::BeginRecording(const TimeStamp& aRecordingStart,
 }
 
 void RendererOGL::MaybeRecordFrame(const WebRenderPipelineInfo* aPipelineInfo) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rog_can_record(mCompositionRecorder ? 1 : 0, mRenderer ? 1 : 0,
+                            aPipelineInfo ? 1 : 0) == 0 ||
+      !EnsureAsyncScreenshot() || !DidPaintContent(aPipelineInfo)) {
+    return;
+  }
+#else
   if (!mCompositionRecorder || !EnsureAsyncScreenshot()) {
     return;
   }
@@ -467,6 +498,7 @@ void RendererOGL::MaybeRecordFrame(const WebRenderPipelineInfo* aPipelineInfo) {
   if (!mRenderer || !aPipelineInfo || !DidPaintContent(aPipelineInfo)) {
     return;
   }
+#endif
 
   if (mCompositor->MaybeRecordFrame(*mCompositionRecorder)) {
     return;
@@ -590,9 +622,15 @@ void RendererOGL::AccumulateMemoryReport(MemoryReport* aReport) {
 
   // Assume BGRA8 for the format since it's not exposed anywhere,
   // and all compositor backends should be using that.
+#ifdef MOZ_FIREBLOOD_GECKO
+  uintptr_t swapChainSize = static_cast<uintptr_t>(fb_gfx_rog_swapchain_bytes(
+      size.width, size.height, BytesPerPixel(gfx::SurfaceFormat::B8G8R8A8),
+      mCompositor->UseTripleBuffering() ? 1 : 0));
+#else
   uintptr_t swapChainSize = size.width * size.height *
                             BytesPerPixel(gfx::SurfaceFormat::B8G8R8A8) *
                             (mCompositor->UseTripleBuffering() ? 3 : 2);
+#endif
   aReport->swap_chain += swapChainSize;
 }
 

@@ -22,6 +22,9 @@
 #include "nsITimer.h"
 #include "nsLayoutUtils.h"
 #include "nsPresContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -113,8 +116,14 @@ class AccessibleCaretEventHub::PressCaretState
   MOZ_CAN_RUN_SCRIPT
   nsEventStatus OnMove(AccessibleCaretEventHub* aContext, const nsPoint& aPoint,
                        WidgetMouseEvent::Reason aReason) override {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_ach_should_drag(aReason == WidgetMouseEvent::eReal ? 1 : 0,
+                               aContext->MoveDistanceIsLarge(aPoint) ? 1 : 0) !=
+        0) {
+#else
     if (aReason == WidgetMouseEvent::eReal &&
         aContext->MoveDistanceIsLarge(aPoint)) {
+#endif
       if (NS_SUCCEEDED(aContext->mManager->DragCaret(aPoint))) {
         aContext->SetState(AccessibleCaretEventHub::DragCaretState());
       }
@@ -425,14 +434,28 @@ nsEventStatus AccessibleCaretEventHub::HandleMouseEvent(
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t id = fb_gfx_ach_active_touch_id(mActiveTouchId, kInvalidTouchId,
+                                          kDefaultTouchId);
+#else
   int32_t id =
       (mActiveTouchId == kInvalidTouchId ? kDefaultTouchId : mActiveTouchId);
+#endif
   nsPoint point = GetMouseEventPosition(aEvent);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ach_should_set_input_src(
+          aEvent->mMessage == eMouseDown ? 1 : 0,
+          aEvent->mMessage == eMouseUp ? 1 : 0,
+          aEvent->mMessage == ePointerClick ? 1 : 0,
+          aEvent->mMessage == eMouseDoubleClick ? 1 : 0,
+          aEvent->mMessage == eMouseLongTap ? 1 : 0) != 0) {
+#else
   if (aEvent->mMessage == eMouseDown || aEvent->mMessage == eMouseUp ||
       aEvent->mMessage == ePointerClick ||
       aEvent->mMessage == eMouseDoubleClick ||
       aEvent->mMessage == eMouseLongTap) {
+#endif
     // Don't reset the source on mouse movement since that can
     // happen anytime, even randomly during a touch sequence.
     mManager->SetLastInputSource(aEvent->mInputSource);
@@ -483,9 +506,14 @@ nsEventStatus AccessibleCaretEventHub::HandleTouchEvent(
 
   nsEventStatus rv = nsEventStatus_eIgnore;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t id = fb_gfx_ach_active_touch_id(mActiveTouchId, kInvalidTouchId,
+                                          aEvent->mTouches[0]->Identifier());
+#else
   int32_t id =
       (mActiveTouchId == kInvalidTouchId ? aEvent->mTouches[0]->Identifier()
                                          : mActiveTouchId);
+#endif
   nsPoint point = GetTouchEventPosition(aEvent, id);
 
   mManager->SetLastInputSource(MouseEvent_Binding::MOZ_SOURCE_TOUCH);
@@ -551,8 +579,14 @@ nsEventStatus AccessibleCaretEventHub::HandleKeyboardEvent(
 
 bool AccessibleCaretEventHub::MoveDistanceIsLarge(const nsPoint& aPoint) const {
   nsPoint delta = aPoint - mPressPoint;
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ach_move_is_large(
+             delta.x, delta.y,
+             double(AppUnitsPerCSSPixel() * kMoveStartToleranceInPixel)) != 0;
+#else
   return NS_hypot(delta.x, delta.y) >
          AppUnitsPerCSSPixel() * kMoveStartToleranceInPixel;
+#endif
 }
 
 void AccessibleCaretEventHub::LaunchLongTapInjector() {
@@ -667,7 +701,11 @@ void AccessibleCaretEventHub::NotifyBlur(bool aIsLeavingDocument) {
 nsPoint AccessibleCaretEventHub::GetTouchEventPosition(
     WidgetTouchEvent* aEvent, int32_t aIdentifier) const {
   for (dom::Touch* touch : aEvent->mTouches) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_ach_touch_matches(touch->Identifier(), aIdentifier) != 0) {
+#else
     if (touch->Identifier() == aIdentifier) {
+#endif
       LayoutDeviceIntPoint touchIntPoint = touch->mRefPoint;
 
       // Get event coordinate relative to root frame.

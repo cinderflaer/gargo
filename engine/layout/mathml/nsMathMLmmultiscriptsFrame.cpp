@@ -15,6 +15,9 @@
 #include "mozilla/dom/Element.h"
 #include "nsLayoutUtils.h"
 #include "nsPresContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -39,11 +42,17 @@ uint8_t nsMathMLmmultiscriptsFrame::ScriptIncrement(nsIFrame* aFrame) {
     return 0;
   }
   if (mFrames.ContainsFrame(aFrame)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return static_cast<uint8_t>(fb_gfx_mms_script_inc(
+        mFrames.FirstChild() == aFrame ? 1 : 0,
+        aFrame->GetContent()->IsMathMLElement(nsGkAtoms::mprescripts) ? 1 : 0));
+#else
     if (mFrames.FirstChild() == aFrame ||
         aFrame->GetContent()->IsMathMLElement(nsGkAtoms::mprescripts)) {
       return 0;  // No script increment for base frames or prescript markers
     }
     return 1;
+#endif
   }
   return 0;  // not a child
 }
@@ -183,10 +192,15 @@ void nsMathMLmmultiscriptsFrame::PlaceMultiScript(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  subScriptShift =
+      fb_gfx_mms_clamp_positive_shift(subScriptShift, aUserSubScriptShift);
+#else
   if (0 < aUserSubScriptShift) {
     // the user has set the subscriptshift attribute
     subScriptShift = std::max(subScriptShift, aUserSubScriptShift);
   }
+#endif
 
   /////////////////////////////////////
   // next the shift for the superscript
@@ -215,6 +229,18 @@ void nsMathMLmmultiscriptsFrame::PlaceMultiScript(
 
     // get sup script shift depending on current script level and display style
     // Rule 18c, App. G, TeXbook
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int32_t supSel = fb_gfx_mms_sup_style(
+        font->mMathDepth, font->mMathStyle == StyleMathStyle::Normal ? 1 : 0,
+        compressed ? 1 : 0);
+    if (supSel == 1) {
+      supScriptShift = supScriptShift1;
+    } else if (supSel == 3) {
+      supScriptShift = supScriptShift3;
+    } else {
+      supScriptShift = supScriptShift2;
+    }
+#else
     if (font->mMathDepth == 0 && font->mMathStyle == StyleMathStyle::Normal &&
         !compressed) {
       // Style D in TeXbook
@@ -226,12 +252,18 @@ void nsMathMLmmultiscriptsFrame::PlaceMultiScript(
       // everything else = T,S,SS
       supScriptShift = supScriptShift2;
     }
+#endif
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  supScriptShift =
+      fb_gfx_mms_clamp_positive_shift(supScriptShift, aUserSupScriptShift);
+#else
   if (0 < aUserSupScriptShift) {
     // the user has set the supscriptshift attribute
     supScriptShift = std::max(supScriptShift, aUserSupScriptShift);
   }
+#endif
 
   ////////////////////////////////////
   // Get the children's sizes
@@ -464,10 +496,15 @@ void nsMathMLmmultiscriptsFrame::PlaceMultiScript(
               (trySupScriptShift - bmSupScript.descent -
                supScriptMargin.bottom) -
               (subScriptMargin.top + bmSubScript.ascent - trySubScriptShift);
+#ifdef MOZ_FIREBLOOD_GECKO
+          trySubScriptShift +=
+              fb_gfx_mms_min_gap_adjust(gap, subSuperscriptGapMin);
+#else
           if (gap < subSuperscriptGapMin) {
             // adjust trySubScriptShift to get a gap of subSuperscriptGapMin
             trySubScriptShift += subSuperscriptGapMin - gap;
           }
+#endif
 
           // next we want to ensure that the bottom of the superscript
           // will be > superscriptBottomMaxWithSubscript
@@ -502,13 +539,21 @@ void nsMathMLmmultiscriptsFrame::PlaceMultiScript(
   }
 
   // NoBase error may also have been reported above
-  if ((count != 2 && (tag == nsGkAtoms::msup || tag == nsGkAtoms::msub)) ||
-      (count != 3 && tag == nsGkAtoms::msubsup) || !baseFrame ||
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool badChildCount =
+      fb_gfx_mms_invalid_child_count(
+          count, (tag == nsGkAtoms::msup || tag == nsGkAtoms::msub) ? 1 : 0,
+          tag == nsGkAtoms::msubsup ? 1 : 0) != 0;
+#else
+  const bool badChildCount =
+      (count != 2 && (tag == nsGkAtoms::msup || tag == nsGkAtoms::msub)) ||
+      (count != 3 && tag == nsGkAtoms::msubsup);
+#endif
+  if (badChildCount || !baseFrame ||
       (!isSubScript && tag == nsGkAtoms::mmultiscripts)) {
     // report an error, encourage people to get their markups in order
     if (!aFlags.contains(PlaceFlag::MeasureOnly)) {
-      if ((count != 2 && (tag == nsGkAtoms::msup || tag == nsGkAtoms::msub)) ||
-          (count != 3 && tag == nsGkAtoms::msubsup)) {
+      if (badChildCount) {
         aFrame->ReportChildCountError();
       } else if (!baseFrame) {
         aFrame->ReportErrorToConsole("mathml-no-base"_ns);

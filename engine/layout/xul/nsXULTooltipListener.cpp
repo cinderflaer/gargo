@@ -31,6 +31,9 @@
 #include "nsTreeColumns.h"
 #include "nsXULElement.h"
 #include "nsXULPopupManager.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -141,11 +144,18 @@ void nsXULTooltipListener::MouseMove(Event* aEvent) {
   // filter out minor movements due to crappy optical mice and shaky hands
   // to prevent tooltips from hiding prematurely. Do not filter out movements
   // if we are changing targets, as they may register new tooltips.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (currentTooltip && isSameTarget &&
+      fb_gfx_xtl_within_tolerance(mMouseScreenPoint.x, mMouseScreenPoint.y,
+                                  newMouseScreenPoint.x, newMouseScreenPoint.y,
+                                  kTooltipMouseMoveTolerance) != 0) {
+#else
   if (currentTooltip && isSameTarget &&
       abs(mMouseScreenPoint.x - newMouseScreenPoint.x) <=
           kTooltipMouseMoveTolerance &&
       abs(mMouseScreenPoint.y - newMouseScreenPoint.y) <=
           kTooltipMouseMoveTolerance) {
+#endif
     return;
   }
   mMouseScreenPoint = newMouseScreenPoint;
@@ -182,17 +192,35 @@ void nsXULTooltipListener::MouseMove(Event* aEvent) {
   // the node, then start the timer to show the tooltip.
   // If we have moved to a different target, we need to display the new tooltip,
   // as the previous target's tooltip will have just been hidden.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_xtl_should_open_or_replace(
+          currentTooltip ? 1 : 0, mTooltipShownOnce ? 1 : 0,
+          isSameTarget ? 1 : 0) != 0) {
+#else
   if ((!currentTooltip && !mTooltipShownOnce) || !isSameTarget) {
+#endif
     // don't show tooltips attached to elements outside of a menu popup
     // when hovering over an element inside it. The popupsinherittooltip
     // attribute may be used to disable this behaviour, which is useful for
     // large menu hierarchies such as bookmarks.
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool allowTooltipCrossingPopup =
+        fb_gfx_xtl_allow_cross_popup(
+            !sourceContent->GetParent() ? 1 : 0,
+            (sourceContent->IsElement() &&
+             sourceContent->AsElement()->AttrValueIs(
+                 kNameSpaceID_None, nsGkAtoms::popupsinherittooltip,
+                 nsGkAtoms::_true, eCaseMatters))
+                ? 1
+                : 0) != 0;
+#else
     const bool allowTooltipCrossingPopup =
         !sourceContent->GetParent() ||
         (sourceContent->IsElement() &&
          sourceContent->AsElement()->AttrValueIs(
              kNameSpaceID_None, nsGkAtoms::popupsinherittooltip,
              nsGkAtoms::_true, eCaseMatters));
+#endif
     if (!allowTooltipCrossingPopup) {
       for (auto* targetContent = mouseMoveTarget;
            targetContent && targetContent != sourceContent;
@@ -295,6 +323,11 @@ bool nsXULTooltipListener::ShowTooltips() {
 
 bool nsXULTooltipListener::KeyEventHidesTooltip(
     const WidgetKeyboardEvent& aEvent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_xtl_hide_on_keydown(
+             StaticPrefs::browser_chrome_toolbar_tips_hide_on_keydown(),
+             aEvent.IsModifierKeyEvent() ? 1 : 0) != 0;
+#else
   switch (StaticPrefs::browser_chrome_toolbar_tips_hide_on_keydown()) {
     case 0:
       return false;
@@ -303,6 +336,7 @@ bool nsXULTooltipListener::KeyEventHidesTooltip(
     default:
       return !aEvent.IsModifierKeyEvent();
   }
+#endif
 }
 
 void nsXULTooltipListener::AddTooltipSupport(nsIContent* aNode) {
@@ -365,7 +399,13 @@ void nsXULTooltipListener::CheckTreeBodyMove(MouseEvent* aMouseEvent) {
     }
 
     nsCOMPtr<nsIContent> currentTooltip = do_QueryReferent(mCurrentTooltip);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (currentTooltip &&
+        fb_gfx_xtl_tree_cell_changed(row, mLastTreeRow,
+                                     col == mLastTreeCol ? 1 : 0) != 0) {
+#else
     if (currentTooltip && (row != mLastTreeRow || col != mLastTreeCol)) {
+#endif
       HideTooltip();
     }
 

@@ -21,6 +21,9 @@
 #include "nsRubyTextFrame.h"
 #include "nsStyleStructInlines.h"
 #include "nsTextFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::gfx;
@@ -101,6 +104,22 @@ static void GetIsLineBreakAllowed(nsIFrame* aFrame, bool aIsLineBreakable,
   bool lineBreakSuppressed = parent->Style()->ShouldSuppressLineBreak();
   // Allow line break between ruby bases when white-space allows,
   // we are not inside a nested ruby, and there is no span.
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool allowLineBreak =
+      fb_gfx_rbc_allow_line_break(
+          lineBreakSuppressed ? 1 : 0,
+          aFrame->StyleText()->WhiteSpaceCanWrap(aFrame) ? 1 : 0) != 0;
+  bool allowInitialLineBreak = allowLineBreak;
+  if (!aFrame->GetPrevInFlow()) {
+    allowInitialLineBreak =
+        fb_gfx_rbc_allow_line_break(
+            lineBreakSuppressed ? 1 : 0,
+            parent->StyleText()->WhiteSpaceCanWrap(parent) ? 1 : 0) != 0;
+  }
+  allowInitialLineBreak =
+      fb_gfx_rbc_allow_initial_break(allowInitialLineBreak ? 1 : 0,
+                                     aIsLineBreakable ? 1 : 0) != 0;
+#else
   bool allowLineBreak =
       !lineBreakSuppressed && aFrame->StyleText()->WhiteSpaceCanWrap(aFrame);
   bool allowInitialLineBreak = allowLineBreak;
@@ -111,6 +130,7 @@ static void GetIsLineBreakAllowed(nsIFrame* aFrame, bool aIsLineBreakable,
   if (!aIsLineBreakable) {
     allowInitialLineBreak = false;
   }
+#endif
   *aAllowInitialLineBreak = allowInitialLineBreak;
   *aAllowLineBreak = allowLineBreak;
 }
@@ -491,7 +511,12 @@ nscoord nsRubyBaseContainerFrame::ReflowColumns(
   }
 
   if (reflowStatus.IsInlineBreakBefore()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_rbc_container_break_before(
+            columnIndex, aReflowInput.mAllowLineBreak ? 1 : 0) != 0) {
+#else
     if (!columnIndex || !aReflowInput.mAllowLineBreak) {
+#endif
       // If no column has been placed yet, or we have any span,
       // the whole container should be in the next line.
       aStatus.SetInlineLineBreakBeforeAndReset();
@@ -550,8 +575,15 @@ nscoord nsRubyBaseContainerFrame::ReflowOneColumn(
   nscoord istart = baseReflowInput.mLineLayout->GetCurrentICoord();
 
   if (aColumn.mBaseFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    bool allowBreakBefore =
+        fb_gfx_rbc_break_before_col(
+            aColumnIndex, aReflowInput.mAllowLineBreak ? 1 : 0,
+            aReflowInput.mAllowInitialLineBreak ? 1 : 0) != 0;
+#else
     bool allowBreakBefore = aColumnIndex ? aReflowInput.mAllowLineBreak
                                          : aReflowInput.mAllowInitialLineBreak;
+#endif
     if (allowBreakBefore) {
       gfxBreakPriority breakPriority =
           LineBreakBefore(aColumn.mBaseFrame,
@@ -662,7 +694,12 @@ nscoord nsRubyBaseContainerFrame::ReflowOneColumn(
 
   // Align all the line layout to the new coordinate.
   nscoord icoord = istart + columnISize;
+#ifdef MOZ_FIREBLOOD_GECKO
+  nscoord deltaISize = fb_gfx_rbc_clamp_delta_isize(
+      icoord, baseReflowInput.mLineLayout->GetCurrentICoord());
+#else
   nscoord deltaISize = icoord - baseReflowInput.mLineLayout->GetCurrentICoord();
+#endif
   if (deltaISize > 0) {
     baseReflowInput.mLineLayout->AdvanceICoord(deltaISize);
     if (aColumn.mBaseFrame) {
@@ -675,7 +712,12 @@ nscoord nsRubyBaseContainerFrame::ReflowOneColumn(
     }
     nsLineLayout* lineLayout = textReflowInputs[i]->mLineLayout;
     nsRubyTextFrame* textFrame = aColumn.mTextFrames[i];
+#ifdef MOZ_FIREBLOOD_GECKO
+    nscoord deltaISize =
+        fb_gfx_rbc_clamp_delta_isize(icoord, lineLayout->GetCurrentICoord());
+#else
     nscoord deltaISize = icoord - lineLayout->GetCurrentICoord();
+#endif
     if (deltaISize > 0) {
       lineLayout->AdvanceICoord(deltaISize);
       if (textFrame && !textFrame->IsCollapsed()) {

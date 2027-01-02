@@ -23,6 +23,9 @@
 #include "nsContentUtils.h"
 #include "nsIFrame.h"
 #include "nsLayoutUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -91,9 +94,18 @@ static nsINode* GetNode(const GeometryNode& aNode) {
 // https://drafts.csswg.org/cssom-view/#check-the-documents-for-coordinate-conversion
 static bool CanConvertCoordinates(Document* aDoc, Document* aOther,
                                   CallerType aCallerType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gmu_can_skip_origin_check(aDoc == aOther ? 1 : 0,
+                                       aCallerType == CallerType::System ? 1
+                                                                         : 0) !=
+      0) {
+    return true;
+  }
+#else
   if (aDoc == aOther || aCallerType == CallerType::System) {
     return true;
   }
+#endif
   // CSSOM View requires strict same-origin checks even after document.domain.
   if (!aDoc->NodePrincipal()->Equals(aOther->NodePrincipal())) {
     return false;
@@ -118,8 +130,15 @@ static bool CanConvertCoordinates(Document* aDoc, Document* aOther,
   first = sameOriginRoot(first);
   second = sameOriginRoot(second);
   // With no common ancestor, CSSOM View only checks the endpoints.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gmu_same_root_or_disjoint(
+             first == second ? 1 : 0,
+             first->TopWindowContext() != second->TopWindowContext() ? 1 : 0) !=
+         0;
+#else
   return first == second ||
          first->TopWindowContext() != second->TopWindowContext();
+#endif
 }
 
 static nsIFrame* GetFrameForNode(nsINode* aNode,
@@ -256,6 +275,15 @@ static bool CheckFramesInSameTopLevelBrowsingContext(nsIFrame* aFrame1,
                                                      CallerType aCallerType) {
   nsPresContext* pc1 = aFrame1->PresContext();
   nsPresContext* pc2 = aFrame2->PresContext();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool samePc = pc1 == pc2;
+  const bool isSystem = aCallerType == CallerType::System;
+  const bool sameTop =
+      !samePc && !isSystem &&
+      FindTopLevelPresContext(pc1) == FindTopLevelPresContext(pc2);
+  return fb_gfx_gmu_same_browsing_ctx(samePc ? 1 : 0, isSystem ? 1 : 0,
+                                      sameTop ? 1 : 0) != 0;
+#else
   if (pc1 == pc2) {
     return true;
   }
@@ -266,6 +294,7 @@ static bool CheckFramesInSameTopLevelBrowsingContext(nsIFrame* aFrame1,
     return true;
   }
   return false;
+#endif
 }
 
 void GetBoxQuads(nsINode* aNode, const dom::BoxQuadOptions& aOptions,
@@ -392,8 +421,13 @@ void GetBoxQuadsFromWindowOrigin(nsINode* aNode,
   // For each DOMQuad in aResult, change the css units into layer pixels,
   // then transform them by matrix, then change them back into css units
   // and overwrite the original points.
+#ifdef MOZ_FIREBLOOD_GECKO
+  LayoutDeviceToCSSScale ld2cScale(static_cast<float>(
+      fb_gfx_gmu_ld2css_ratio(appUnitsPerDevPixel, AppUnitsPerCSSPixel())));
+#else
   LayoutDeviceToCSSScale ld2cScale((float)appUnitsPerDevPixel /
                                    (float)AppUnitsPerCSSPixel());
+#endif
   CSSToLayoutDeviceScale c2ldScale = ld2cScale.Inverse();
 
   for (auto& quad : aResult) {
@@ -475,7 +509,11 @@ already_AddRefed<DOMQuad> ConvertQuadFromNode(
   CSSPoint points[4];
   for (uint32_t i = 0; i < 4; ++i) {
     DOMPoint* p = aQuad.Point(i);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_gmu_is_2d_point(p->Z(), p->W()) == 0) {
+#else
     if (p->W() != 1.0 || p->Z() != 0.0) {
+#endif
       aRv.ThrowInvalidStateError("Point is not 2d");
       return nullptr;
     }
@@ -509,7 +547,11 @@ already_AddRefed<DOMPoint> ConvertPointFromNode(
     nsINode* aTo, const dom::DOMPointInit& aPoint, const GeometryNode& aFrom,
     const dom::ConvertCoordinateOptions& aOptions, CallerType aCallerType,
     ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gmu_is_2d_point(aPoint.mZ, aPoint.mW) == 0) {
+#else
   if (aPoint.mW != 1.0 || aPoint.mZ != 0.0) {
+#endif
     aRv.ThrowInvalidStateError("Point is not 2d");
     return nullptr;
   }

@@ -15,6 +15,9 @@
 #include "mozilla/ScopeExit.h"
 #include "mozilla/Utf16.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #define FloatToFixed(f) (65536 * (f))
 #define FixedToFloat(f) ((f) * (1.0 / 65536.0))
@@ -79,6 +82,9 @@ tainted_opaque_gr<float> gfxGraphiteShaper::GrGetAdvance(
 }
 
 static inline uint32_t MakeGraphiteLangTag(uint32_t aTag) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_grs_lang_tag_trim(aTag);
+#else
   uint32_t grLangTag = aTag;
   // replace trailing space-padding with NULs for graphite
   uint32_t mask = 0x000000FF;
@@ -87,6 +93,7 @@ static inline uint32_t MakeGraphiteLangTag(uint32_t aTag) {
     mask <<= 8;
   }
   return grLangTag;
+#endif
 }
 
 struct GrFontFeatures {
@@ -114,8 +121,13 @@ static inline size_t CountUnicodes(const char16_t* aText, uint32_t aLength) {
   size_t total = 0;
   const char16_t* end = aText + aLength;
   while (aText < end) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (aText + 1 < end &&
+        fb_gfx_grs_is_surrogate_pair(*aText, *(aText + 1)) != 0) {
+#else
     if (mozilla::IsHighSurrogate(*aText) && aText + 1 < end &&
         mozilla::IsLowSurrogate(*(aText + 1))) {
+#endif
       aText += 2;
     } else {
       aText++;
@@ -426,7 +438,11 @@ nsresult gfxGraphiteShaper::SetGlyphsFromSegment(
 
       // The glyphCount field in a CompressedGlyph record is 16 bits;
       // check that we will not exceed this.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_grs_glyph_count_ok(glyph_start, glyph_end) == 0) {
+#else
       if (glyph_end - glyph_start > 0xFFFF) {
+#endif
         return NS_ERROR_ILLEGAL_VALUE;
       }
       if (!details.SetCapacity(glyph_end - glyph_start, fallible)) {
@@ -507,7 +523,11 @@ uint32_t gfxGraphiteShaper::GetGraphiteTagForLang(const nsCString& aLang) {
         len = i;
         continue;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_grs_lang_char_ok(ch) == 0) {
+#else
       if (ch < 'a' || ch > 'z') {
+#endif
         // invalid character in tag, so ignore it completely
         return 0;
       }
@@ -516,7 +536,11 @@ uint32_t gfxGraphiteShaper::GetGraphiteTagForLang(const nsCString& aLang) {
   }
 
   // valid tags must have length = 2 or 3
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_grs_lang_len_ok(len) == 0) {
+#else
   if (len < 2 || len > 3) {
+#endif
     return 0;
   }
 
