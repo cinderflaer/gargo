@@ -69,7 +69,13 @@ class nsStringInputStream final : public nsIStringInputStream,
   ~nsStringInputStream() = default;
 
   size_t Length() const MOZ_REQUIRES(mMon) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return static_cast<size_t>(fb_xpcom_sins_len_or_zero(
+        fb_xpcom_sins_has_source(mSource ? 1u : 0u),
+        mSource ? static_cast<uint64_t>(mSource->Data().Length()) : 0u));
+#else
     return mSource ? mSource->Data().Length() : 0;
+#endif
   }
 
   size_t LengthRemaining() const MOZ_REQUIRES(mMon) {
@@ -82,10 +88,21 @@ class nsStringInputStream final : public nsIStringInputStream,
 
   void Clear() MOZ_REQUIRES(mMon) { mSource = nullptr; }
 
-  bool Closed() MOZ_REQUIRES(mMon) { return !mSource; }
+  bool Closed() MOZ_REQUIRES(mMon) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_xpcom_sins_is_closed(mSource ? 1u : 0u) != 0u;
+#else
+    return !mSource;
+#endif
+  }
 
   RefPtr<StreamBufferSource> mSource MOZ_GUARDED_BY(mMon);
+#ifdef MOZ_FIREBLOOD_GECKO
+  size_t mOffset MOZ_GUARDED_BY(mMon) =
+      static_cast<size_t>(fb_xpcom_sins_init_offset());
+#else
   size_t mOffset MOZ_GUARDED_BY(mMon) = 0;
+#endif
 
   mutable mozilla::ReentrantMonitor mMon{"nsStringInputStream"};
 };
@@ -127,7 +144,11 @@ NS_IMPL_CI_INTERFACE_GETTER(nsStringInputStream, nsIStringInputStream,
 
 NS_IMETHODIMP
 nsStringInputStream::GetType(uint16_t* aType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aType = fb_xpcom_sins_type_cstring();
+#else
   *aType = TYPE_CSTRING;
+#endif
   return NS_OK;
 }
 
@@ -138,7 +159,13 @@ nsStringInputStream::GetData(nsACString& data) {
   // The stream doesn't have any data when it is closed.  We could fake it
   // and return an empty string here, but it seems better to keep this return
   // value consistent with the behavior of the other 'getter' methods.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_sins_closed_rv(
+                     Closed() ? 1u : 0u,
+                     static_cast<uint32_t>(NS_BASE_STREAM_CLOSED)) != 0u)) {
+#else
   if (NS_WARN_IF(Closed())) {
+#endif
     return NS_BASE_STREAM_CLOSED;
   }
 
@@ -148,7 +175,11 @@ nsStringInputStream::GetData(nsACString& data) {
 NS_IMETHODIMP
 nsStringInputStream::SetData(const nsACString& aData) {
   nsCString string;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sins_assign_ok(string.Assign(aData, fallible) ? 1u : 0u) == 0u) {
+#else
   if (!string.Assign(aData, fallible)) {
+#endif
     return NS_ERROR_OUT_OF_MEMORY;
   }
   auto source = MakeRefPtr<nsCStringSource>(std::move(string));
@@ -177,6 +208,19 @@ nsStringInputStream::SetUTF8Data(const nsACString& aData) {
 
 NS_IMETHODIMP
 nsStringInputStream::CopyData(const char* aData, size_t aDataLen) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_sins_valid_arg_rv(
+                     fb_xpcom_sins_has_data(aData ? 1u : 0u),
+                     static_cast<uint32_t>(NS_ERROR_INVALID_ARG)) != 0u)) {
+    return NS_ERROR_INVALID_ARG;
+  }
+
+  mozilla::Vector<char> vector;
+  if (NS_WARN_IF(fb_xpcom_sins_append_ok(
+                     vector.append(aData, aDataLen) ? 1u : 0u) == 0u)) {
+    return NS_ERROR_OUT_OF_MEMORY;
+  }
+#else
   if (NS_WARN_IF(!aData)) {
     return NS_ERROR_INVALID_ARG;
   }
@@ -187,6 +231,7 @@ nsStringInputStream::CopyData(const char* aData, size_t aDataLen) {
   if (NS_WARN_IF(!vector.append(aData, aDataLen))) {
     return NS_ERROR_OUT_OF_MEMORY;
   }
+#endif
   auto source = MakeRefPtr<nsVectorSource>(std::move(vector));
   return SetDataSource(source);
 }

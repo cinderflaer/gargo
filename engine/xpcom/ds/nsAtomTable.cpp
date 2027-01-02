@@ -72,7 +72,11 @@ nsDynamicAtom::nsDynamicAtom(already_AddRefed<mozilla::StringBuffer> aBuffer,
                              uint32_t aLength, uint32_t aHash,
                              bool aIsAsciiLowercase)
     : nsAtom(aLength, /* aIsStatic = */ false, aHash, aIsAsciiLowercase),
+#ifdef MOZ_FIREBLOOD_GECKO
+      mRefCnt(fb_xpcom_atom2_init_refcnt()),
+#else
       mRefCnt(1),
+#endif
       mStringBuffer(aBuffer) {}
 
 nsDynamicAtom* nsDynamicAtom::Create(const nsAString& aString, uint32_t aHash) {
@@ -83,7 +87,7 @@ nsDynamicAtom* nsDynamicAtom::Create(const nsAString& aString, uint32_t aHash) {
     const char16_t* data = aString.Data();
     const uint32_t len = aString.Length();
     for (uint32_t i = 0; i < len; ++i) {
-      if (data[i] < 128 &&
+      if (fb_xpcom_atom2_is_ascii_code(data[i]) != 0u &&
           fb_xpcom_atom_is_ascii_lower_byte(static_cast<uint8_t>(data[i])) == 0u) {
         isAsciiLower = false;
         break;
@@ -95,7 +99,11 @@ nsDynamicAtom* nsDynamicAtom::Create(const nsAString& aString, uint32_t aHash) {
       ComputeIsAsciiLowercase(aString.Data(), aString.Length());
 #endif
   RefPtr<mozilla::StringBuffer> buffer = aString.GetStringBuffer();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_atom2_has_buffer(buffer ? 1u : 0u) == 0u) {
+#else
   if (!buffer) {
+#endif
     buffer = mozilla::StringBuffer::Create(aString.Data(), aString.Length());
     if (MOZ_UNLIKELY(!buffer)) {
       MOZ_CRASH("Out of memory atomizing");
@@ -117,7 +125,11 @@ void nsDynamicAtom::Destroy(nsDynamicAtom* aAtom) { delete aAtom; }
 
 void nsAtom::ToString(nsAString& aString) const {
   // See the comment on |mString|'s declaration.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_atom2_is_static(IsStatic() ? 1u : 0u) != 0u) {
+#else
   if (IsStatic()) {
+#endif
     // AssignLiteral() lets us assign without copying. This isn't a string
     // literal, but it's a static atom and thus has an unbounded lifetime,
     // which is what's important.
@@ -134,9 +146,16 @@ void nsAtom::ToUTF8String(nsACString& aBuf) const {
 void nsAtom::AddSizeOfIncludingThis(MallocSizeOf aMallocSizeOf,
                                     AtomsSizes& aSizes) const {
   // Static atoms are in static memory, and so are not measured here.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_atom2_is_dynamic(IsDynamic() ? 1u : 0u) != 0u) {
+    aSizes.mDynamicAtoms = static_cast<size_t>(
+        fb_xpcom_atom2_add_dyn_size(aSizes.mDynamicAtoms, aMallocSizeOf(this)));
+  }
+#else
   if (IsDynamic()) {
     aSizes.mDynamicAtoms += aMallocSizeOf(this);
   }
+#endif
 }
 
 //----------------------------------------------------------------------
@@ -169,6 +188,17 @@ struct AtomTableKey {
         mHash(HashUTF8AsUTF16(aUTF8String, aLength)) {}
 
   bool Equals(const nsAtom* aAtom) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_atom2_has_utf8(mUTF8String ? 1u : 0u) != 0u) {
+      // UTF-8 can't encode lone surrogates, so atoms with them never match.
+      bool hadUTF16Error = false;
+      int32_t comparison = CompareUTF8toUTF16(
+          nsDependentCSubstring(mUTF8String, mUTF8String + mLength),
+          nsDependentAtomString(aAtom), &hadUTF16Error);
+      return fb_xpcom_atom2_cmp_ok_no_err(comparison,
+                                          hadUTF16Error ? 1u : 0u) != 0u;
+    }
+#else
     if (mUTF8String) {
       // UTF-8 can't encode lone surrogates, so atoms with them never match.
       bool hadUTF16Error = false;
@@ -177,6 +207,7 @@ struct AtomTableKey {
           nsDependentAtomString(aAtom), &hadUTF16Error);
       return comparison == 0 && !hadUTF16Error;
     }
+#endif
     return aAtom->Equals(mUTF16String, mLength);
   }
 
@@ -213,7 +244,12 @@ struct AtomTableEntry : public PLDHashEntryHdr {
 struct AtomCache : public MruCache<AtomTableKey, nsAtom*, AtomCache> {
   static HashNumber Hash(const AtomTableKey& aKey) { return aKey.mHash; }
   static bool Match(const AtomTableKey& aKey, const nsAtom* aVal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint8_t heq = fb_xpcom_atom2_hash_eq(aVal->hash(), aKey.mHash);
+    return fb_xpcom_atom2_cache_match(heq, aKey.Equals(aVal) ? 1u : 0u) != 0u;
+#else
     return aVal->hash() == aKey.mHash && aKey.Equals(aVal);
+#endif
   }
 };
 

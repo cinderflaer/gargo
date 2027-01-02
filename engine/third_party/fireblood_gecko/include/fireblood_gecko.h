@@ -24774,6 +24774,48 @@ int32_t fb_media_cr_end_or_full(uint8_t ch, uint64_t pos, uint64_t max_pos);
 int32_t fb_media_cr_byte_neq(uint8_t a, uint8_t b);
 int32_t fb_media_cr_has_remaining(uint64_t len);
 
+/* GARGO Wave 34 (xpcom/io, xpcom/ds): */
+uint8_t fb_xpcom_sutil_has_cb(uint8_t has_cb);
+uint8_t fb_xpcom_sutil_has_stream(uint8_t has_s);
+uint8_t fb_xpcom_sutil_need_proxy_rel(uint8_t failed, uint8_t on_current);
+uint8_t fb_xpcom_sutil_has_event(uint8_t has_ev);
+uint8_t fb_xpcom_sutil_dispatch_failed(uint8_t failed);
+uint8_t fb_xpcom_sutil_has_target(uint8_t has_t);
+uint8_t fb_xpcom_sutil_is_prio_eq(uint32_t a, uint32_t b);
+uint8_t fb_xpcom_sutil_can_invoke_cb(uint8_t has_cb, uint8_t has_stream);
+uint8_t fb_xpcom_sutil_is_event_failed(uint8_t failed);
+uint8_t fb_xpcom_sutil_has_out_cb(uint8_t has_cb);
+uint16_t fb_xpcom_sins_type_cstring(void);
+uint8_t fb_xpcom_sins_has_source(uint8_t has_s);
+uint8_t fb_xpcom_sins_is_closed(uint8_t has_s);
+uint64_t fb_xpcom_sins_len_or_zero(uint8_t has_s, uint64_t len);
+uint8_t fb_xpcom_sins_has_data(uint8_t has_d);
+uint8_t fb_xpcom_sins_assign_ok(uint8_t ok);
+uint8_t fb_xpcom_sins_append_ok(uint8_t ok);
+uint64_t fb_xpcom_sins_init_offset(void);
+uint32_t fb_xpcom_sins_closed_rv(uint8_t is_closed, uint32_t closed_rv);
+uint32_t fb_xpcom_sins_valid_arg_rv(uint8_t has_d, uint32_t invalid_rv);
+uint32_t fb_xpcom_ucis_buf_size(void);
+uint8_t fb_xpcom_ucis_is_eof(uint32_t pos, uint32_t len);
+uint8_t fb_xpcom_ucis_zero_early_ret(uint32_t amount, uint32_t pos, uint32_t len);
+uint32_t fb_xpcom_ucis_add_pos(uint32_t pos, uint32_t amount);
+uint32_t fb_xpcom_ucis_add_written(uint32_t total, uint32_t written);
+uint32_t fb_xpcom_ucis_sub_count(uint32_t count, uint32_t written);
+uint8_t fb_xpcom_ucis_has_count(uint32_t count);
+uint8_t fb_xpcom_ucis_writer_failed(uint8_t failed);
+uint32_t fb_xpcom_ucis_close_pos(uint32_t len);
+uint8_t fb_xpcom_ucis_init_failed(uint8_t failed);
+uint8_t fb_xpcom_atom2_is_ascii_code(uint16_t ch);
+uint8_t fb_xpcom_atom2_has_buffer(uint8_t has_b);
+uint8_t fb_xpcom_atom2_is_static(uint8_t is_s);
+uint8_t fb_xpcom_atom2_is_dynamic(uint8_t is_d);
+uint64_t fb_xpcom_atom2_add_dyn_size(uint64_t total, uint64_t delta);
+uint8_t fb_xpcom_atom2_has_utf8(uint8_t has_u8);
+uint8_t fb_xpcom_atom2_cmp_ok_no_err(int32_t cmp, uint8_t had_err);
+uint8_t fb_xpcom_atom2_hash_eq(uint32_t h1, uint32_t h2);
+uint8_t fb_xpcom_atom2_cache_match(uint8_t hash_eq, uint8_t key_eq);
+uint32_t fb_xpcom_atom2_init_refcnt(void);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

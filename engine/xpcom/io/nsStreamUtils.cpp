@@ -52,18 +52,31 @@ class nsInputStreamReadyEvent final : public CancelableRunnable,
 
  private:
   ~nsInputStreamReadyEvent() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_sutil_has_cb(mCallback ? 1u : 0u) == 0u) {
+#else
     if (!mCallback) {
+#endif
       return;
     }
-    //
-    // whoa!!  looks like we never posted this event.  take care to
-    // release mCallback on the correct thread.  if mTarget lives on the
-    // calling thread, then we are ok.  otherwise, we have to try to
-    // proxy the Release over the right thread.  if that thread is dead,
-    // then there's nothing we can do... better to leak than crash.
-    //
-    bool val;
+    bool val = false;
     nsresult rv = mTarget->IsOnCurrentThread(&val);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_sutil_need_proxy_rel(NS_FAILED(rv) ? 1u : 0u,
+                                      val ? 1u : 0u) != 0u) {
+      nsCOMPtr<nsIInputStreamCallback> event = NS_NewInputStreamReadyEvent(
+          "~nsInputStreamReadyEvent", mCallback, mTarget, mPriority);
+      mCallback = nullptr;
+      if (fb_xpcom_sutil_has_event(event ? 1u : 0u) != 0u) {
+        rv = event->OnInputStreamReady(nullptr);
+        if (fb_xpcom_sutil_is_event_failed(NS_FAILED(rv) ? 1u : 0u) != 0u) {
+          MOZ_ASSERT_UNREACHABLE("leaking stream event");
+          nsISupports* sup = event;
+          NS_ADDREF(sup);
+        }
+      }
+    }
+#else
     if (NS_FAILED(rv) || !val) {
       nsCOMPtr<nsIInputStreamCallback> event = NS_NewInputStreamReadyEvent(
           "~nsInputStreamReadyEvent", mCallback, mTarget, mPriority);
@@ -77,6 +90,7 @@ class nsInputStreamReadyEvent final : public CancelableRunnable,
         }
       }
     }
+#endif
   }
 
  public:
@@ -84,7 +98,11 @@ class nsInputStreamReadyEvent final : public CancelableRunnable,
     mStream = aStream;
 
     nsresult rv = mTarget->Dispatch(this, NS_DISPATCH_NORMAL);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_sutil_dispatch_failed(NS_FAILED(rv) ? 1u : 0u) != 0u) {
+#else
     if (NS_FAILED(rv)) {
+#endif
       NS_WARNING("Dispatch failed");
       return NS_ERROR_FAILURE;
     }
@@ -93,12 +111,22 @@ class nsInputStreamReadyEvent final : public CancelableRunnable,
   }
 
   NS_IMETHOD Run() override {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_sutil_has_cb(mCallback ? 1u : 0u) != 0u) {
+      if (fb_xpcom_sutil_can_invoke_cb(mCallback ? 1u : 0u,
+                                       mStream ? 1u : 0u) != 0u) {
+        mCallback->OnInputStreamReady(mStream);
+      }
+      mCallback = nullptr;
+    }
+#else
     if (mCallback) {
       if (mStream) {
         mCallback->OnInputStreamReady(mStream);
       }
       mCallback = nullptr;
     }
+#endif
     return NS_OK;
   }
 
@@ -140,7 +168,11 @@ class nsOutputStreamReadyEvent final : public CancelableRunnable,
 
  private:
   ~nsOutputStreamReadyEvent() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_sutil_has_out_cb(mCallback ? 1u : 0u) == 0u) {
+#else
     if (!mCallback) {
+#endif
       return;
     }
     //
@@ -209,8 +241,16 @@ NS_IMPL_ISUPPORTS_INHERITED(nsOutputStreamReadyEvent, CancelableRunnable,
 already_AddRefed<nsIInputStreamCallback> NS_NewInputStreamReadyEvent(
     const char* aName, nsIInputStreamCallback* aCallback,
     nsIEventTarget* aTarget, uint32_t aPriority) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ASSERTION(fb_xpcom_sutil_has_cb(aCallback ? 1u : 0u) != 0u,
+               "null callback");
+  NS_ASSERTION(fb_xpcom_sutil_has_target(aTarget ? 1u : 0u) != 0u,
+               "null target");
+  MOZ_ASSERT(fb_xpcom_sutil_is_prio_eq(aPriority, aPriority) != 0u);
+#else
   NS_ASSERTION(aCallback, "null callback");
   NS_ASSERTION(aTarget, "null target");
+#endif
   RefPtr ev =
       MakeRefPtr<nsInputStreamReadyEvent>(aName, aCallback, aTarget, aPriority);
   return ev.forget();
