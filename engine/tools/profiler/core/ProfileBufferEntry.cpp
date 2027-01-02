@@ -424,9 +424,19 @@ UniqueStacks::LookupFramesForJITAddressFromBufferPos(void* aJITAddress,
   const auto* framesIter = std::lower_bound(
       framesList.begin(), framesList.end(), aSamplePos,
       [](const JITFramesUntilSamplePos& aFrames, uint64_t aPos) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        return fb_mod_pbe2_pos_lt(aFrames.mLastSamplePos, aPos) != 0;
+#else
         return aFrames.mLastSamplePos < aPos;
+#endif
       });
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pbe2_iter_at_end(
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(framesIter)),
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(framesList.end()))) != 0) {
+#else
   if (framesIter == framesList.end()) {
+#endif
     return Nothing();
   }
 
@@ -587,7 +597,11 @@ static void StreamJITFrame(JSContext* /*aContext*/,
 
   uint32_t sourceId = aJITFrame.sourceId();
   nsCString labelWithSourceIndex(aJITFrame.label());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pbe2_has_source_interner(sourceId, aJSSourceInterner ? 1 : 0) != 0) {
+#else
   if (sourceId && aJSSourceInterner) {
+#endif
     auto index = aJSSourceInterner->IndexFor(sourceId);
     if (index) {
       labelWithSourceIndex.AppendLiteral("[");
@@ -608,12 +622,22 @@ static void StreamJITFrame(JSContext* /*aContext*/,
   MOZ_ASSERT(frameKind == JS::ProfilingFrameIterator::Frame_Ion ||
              frameKind == JS::ProfilingFrameIterator::Frame_Baseline);
   writer.StringElement(IMPLEMENTATION,
+#ifdef MOZ_FIREBLOOD_GECKO
+                       fb_mod_pbe2_is_ion_frame(
+                           static_cast<int32_t>(frameKind),
+                           static_cast<int32_t>(JS::ProfilingFrameIterator::Frame_Ion)) != 0
+#else
                        frameKind == JS::ProfilingFrameIterator::Frame_Ion
+#endif
                            ? MakeStringSpan("ion")
                            : MakeStringSpan("baseline"));
 
   // Output line and column information if available.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pbe2_line_nz(aJITFrame.line()) != 0) {
+#else
   if (aJITFrame.line() != 0) {
+#endif
     writer.IntElement(LINE, aJITFrame.line());
     writer.IntElement(COLUMN, aJITFrame.column());
   }
@@ -647,7 +671,11 @@ void JITFrameInfo::AddInfoForRange(
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pbe2_range_empty(aRangeStart, aRangeEnd) != 0) {
+#else
   if (aRangeStart == aRangeEnd) {
+#endif
     return;
   }
 
@@ -680,7 +708,13 @@ void JITFrameInfo::AddInfoForRange(
     Vector<JITFramesUntilSamplePos>& framesList = addressEntry->value();
     // Sample positions are increasing, so earlier entries in framesList are
     // for earlier samples.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pbe2_sample_stale(
+            !framesList.empty() ? 1 : 0, aSamplePos,
+            !framesList.empty() ? framesList.back().mLastSamplePos : 0u) != 0) {
+#else
     if (!framesList.empty() && aSamplePos <= framesList.back().mLastSamplePos) {
+#endif
       return;
     }
 

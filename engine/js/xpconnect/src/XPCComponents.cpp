@@ -624,12 +624,20 @@ nsresult nsXPCComponents_ID::CallOrConstruct(nsIXPConnectWrappedNative* wrapper,
                                              bool* _retval) {
   // make sure we have at least one arg
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcc2_args_lt1(static_cast<uint64_t>(args.length())) != 0) {
+#else
   if (args.length() < 1) {
+#endif
     return ThrowAndFail(NS_ERROR_XPC_NOT_ENOUGH_ARGS, cx, _retval);
   }
 
   // Prevent non-chrome code from creating ID objects.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcc2_not_chrome(nsContentUtils::IsCallerChrome() ? 1 : 0) != 0) {
+#else
   if (!nsContentUtils::IsCallerChrome()) {
+#endif
     return ThrowAndFail(NS_ERROR_DOM_XPCONNECT_ACCESS_DENIED, cx, _retval);
   }
 
@@ -803,6 +811,27 @@ struct MOZ_STACK_CLASS ExceptionArgParser {
      *   stack:     Call stack (see argument 2).
      *   data:      User data (see argument 3).
      */
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcc2_args_gt(static_cast<uint64_t>(args.length()), 0u) != 0 &&
+        !parseMessage(args[0])) {
+      return false;
+    }
+    if (fb_mod_xpcc2_args_gt(static_cast<uint64_t>(args.length()), 1u) != 0) {
+      if (fb_mod_xpcc2_is_obj(args[1].isObject() ? 1 : 0) != 0) {
+        RootedObject obj(cx, &args[1].toObject());
+        return parseOptionsObject(obj);
+      }
+      if (!parseResult(args[1])) {
+        return false;
+      }
+    }
+    if (fb_mod_xpcc2_args_gt(static_cast<uint64_t>(args.length()), 2u) != 0) {
+      if (!parseStack(args[2])) {
+        return false;
+      }
+    }
+    if (fb_mod_xpcc2_args_gt(static_cast<uint64_t>(args.length()), 3u) != 0) {
+#else
     if (args.length() > 0 && !parseMessage(args[0])) {
       return false;
     }
@@ -821,6 +850,7 @@ struct MOZ_STACK_CLASS ExceptionArgParser {
       }
     }
     if (args.length() > 3) {
+#endif
       if (!parseData(args[3])) {
         return false;
       }
@@ -1121,7 +1151,11 @@ nsresult nsXPCComponents_Constructor::CallOrConstruct(
     const CallArgs& args, bool* _retval) {
   // make sure we have at least one arg
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcc2_args_lt1(static_cast<uint64_t>(args.length())) != 0) {
+#else
   if (args.length() < 1) {
+#endif
     return ThrowAndFail(NS_ERROR_XPC_NOT_ENOUGH_ARGS, cx, _retval);
   }
 
@@ -1139,24 +1173,43 @@ nsresult nsXPCComponents_Constructor::CallOrConstruct(
   XPCWrappedNativeScope* scope = ObjectScope(obj);
   nsCOMPtr<nsIXPCComponents> comp;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (xpc && scope) {
+    comp = scope->GetComponents();
+  }
+  if (fb_mod_xpcc2_ctor_ready(xpc ? 1 : 0, scope ? 1 : 0, comp ? 1 : 0) == 0) {
+#else
   if (!xpc || !scope || !(comp = scope->GetComponents())) {
+#endif
     return ThrowAndFail(NS_ERROR_XPC_UNEXPECTED, cx, _retval);
   }
 
   // Prevent non-chrome code from creating constructor objects.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcc2_not_chrome(nsContentUtils::IsCallerChrome() ? 1 : 0) != 0) {
+#else
   if (!nsContentUtils::IsCallerChrome()) {
+#endif
     return ThrowAndFail(NS_ERROR_DOM_XPCONNECT_ACCESS_DENIED, cx, _retval);
   }
 
   JSFunction* ctorfn = JS_NewFunction(cx, InnerConstructor, 0,
                                       JSFUN_CONSTRUCTOR, "XPCOM_Constructor");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcc2_no_ctorfn(ctorfn ? 1 : 0) != 0) {
+#else
   if (!ctorfn) {
+#endif
     return ThrowAndFail(NS_ERROR_OUT_OF_MEMORY, cx, _retval);
   }
 
   JS::RootedObject ctor(cx, JS_GetFunctionObject(ctorfn));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcc2_args_ge3(static_cast<uint64_t>(args.length())) != 0) {
+#else
   if (args.length() >= 3) {
+#endif
     // args[2] is an initializer function or property name
     RootedString str(cx, ToString(cx, args[2]));
     if (!JS_DefinePropertyById(

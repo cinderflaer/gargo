@@ -1217,12 +1217,22 @@ nsresult Connection::initialize(const nsACString& aStorageKey,
   // in memory database requested, sqlite uses a magic file name
 
   const nsAutoCString path =
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_mod_conn2_empty_name(mName.IsEmpty() ? 1 : 0) != 0
+          ? nsAutoCString(":memory:"_ns)
+          : "file:"_ns + mName + "?mode=memory&cache=shared"_ns;
+#else
       mName.IsEmpty() ? nsAutoCString(":memory:"_ns)
                       : "file:"_ns + mName + "?mode=memory&cache=shared"_ns;
+#endif
 
   int srv = ::sqlite3_open_v2(path.get(), &mDBConn, mFlags,
                               basevfs::GetVFSName(true));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_conn2_not_ok(srv, SQLITE_OK) != 0) {
+#else
   if (srv != SQLITE_OK) {
+#endif
     {
       MutexAutoLock lockedScope(sharedAsyncExecutionMutex);
       mConnectionClosed = true;
@@ -1340,7 +1350,12 @@ nsresult Connection::initialize(nsIFile* aDatabaseFile) {
   } else {
     srv = ::sqlite3_open_v2(NS_ConvertUTF16toUTF8(path).get(), &mDBConn, mFlags,
                             basevfs::GetVFSName(exclusive));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_conn2_retry_excl_sqlite(exclusive ? 1 : 0, srv,
+                                       SQLITE_LOCKED, SQLITE_BUSY) != 0) {
+#else
     if (exclusive && (srv == SQLITE_LOCKED || srv == SQLITE_BUSY)) {
+#endif
       ::sqlite3_close(mDBConn);
       // Retry without trying to get an exclusive lock.
       exclusive = false;
@@ -1357,15 +1372,26 @@ nsresult Connection::initialize(nsIFile* aDatabaseFile) {
   }
 
   rv = initializeInternal();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_conn2_retry_excl_rv(
+          exclusive ? 1 : 0, static_cast<uint32_t>(rv),
+          static_cast<uint32_t>(NS_ERROR_STORAGE_BUSY),
+          static_cast<uint32_t>(NS_ERROR_FILE_IS_LOCKED)) != 0) {
+#else
   if (exclusive &&
       (rv == NS_ERROR_STORAGE_BUSY || rv == NS_ERROR_FILE_IS_LOCKED)) {
+#endif
     // Usually SQLite will fail to acquire an exclusive lock on opening, but in
     // some cases it may successfully open the database and then lock on the
     // first query execution. When initializeInternal fails it closes the
     // connection, so we can try to restart it in non-exclusive mode.
     srv = ::sqlite3_open_v2(NS_ConvertUTF16toUTF8(path).get(), &mDBConn, mFlags,
                             basevfs::GetVFSName(false));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_conn2_is_ok(srv, SQLITE_OK) != 0) {
+#else
     if (srv == SQLITE_OK) {
+#endif
       rv = initializeInternal();
     } else {
       ::sqlite3_close(mDBConn);
@@ -1495,17 +1521,31 @@ nsresult Connection::initialize(nsIFileURL* aFileURL) {
   // never fall through to a plaintext VFS. GetEncryptionKey failures already
   // return above, so this also guards against a future regression adding a
   // silent-plaintext path.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_conn2_encrypt_no_key(mustEncrypt ? 1 : 0, hasKey ? 1 : 0) != 0) {
+#else
   if (mustEncrypt && !hasKey) {
+#endif
     RecordOpenStatus(NS_ERROR_FAILURE);
     return NS_ERROR_FAILURE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool exclusive = fb_mod_conn2_want_excl(
+                       StaticPrefs::storage_sqlite_exclusiveLock_enabled() ? 1 : 0,
+                       mOpenNotExclusive ? 1 : 0) != 0;
+  const int32_t vfsKind = fb_mod_conn2_pick_vfs(hasKey ? 1 : 0, hasDirectoryLockId ? 1 : 0);
+  const char* const vfs = (vfsKind == 0)   ? obfsvfs::GetVFSName()
+                          : (vfsKind == 1) ? quotavfs::GetVFSName()
+                                           : basevfs::GetVFSName(exclusive);
+#else
   bool exclusive =
       StaticPrefs::storage_sqlite_exclusiveLock_enabled() && !mOpenNotExclusive;
 
   const char* const vfs = hasKey               ? obfsvfs::GetVFSName()
                           : hasDirectoryLockId ? quotavfs::GetVFSName()
                                                : basevfs::GetVFSName(exclusive);
+#endif
 
   int srv = ::sqlite3_open_v2(spec.get(), &mDBConn, mFlags, vfs);
   if (srv != SQLITE_OK) {

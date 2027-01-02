@@ -2549,7 +2549,14 @@ class PrefsHashIter {
     }
 
     bool operator!=(Elem& other) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_mod_pref2_elem_ne(
+                 mDone ? 1 : 0, other.mDone ? 1 : 0,
+                 static_cast<uint64_t>(reinterpret_cast<uintptr_t>(this->get())),
+                 static_cast<uint64_t>(reinterpret_cast<uintptr_t>(other.get()))) != 0;
+#else
       return mDone != other.mDone || this->get() != other.get();
+#endif
     }
   };
 
@@ -2680,6 +2687,17 @@ class PrefsIter {
     }
 
     bool operator!=(Elem& other) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_pref2_done_ne(mDone ? 1 : 0, other.mDone ? 1 : 0) != 0) {
+        return true;
+      }
+      if (mDone) {
+        return false;
+      }
+      return fb_mod_pref2_ptr_ne(
+                 static_cast<uint64_t>(reinterpret_cast<uintptr_t>(&this->ref())),
+                 static_cast<uint64_t>(reinterpret_cast<uintptr_t>(&other.ref()))) != 0;
+#else
       if (mDone != other.mDone) {
         return true;
       }
@@ -2687,6 +2705,7 @@ class PrefsIter {
         return false;
       }
       return &this->ref() != &other.ref();
+#endif
     }
   };
 
@@ -4387,20 +4406,39 @@ namespace mozilla {
 void Preferences::HandleDirty() {
   MOZ_ASSERT(XRE_IsParentProcess());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pref2_no_table_or_prefs(HashTable() ? 1 : 0,
+                                     sPreferences ? 1 : 0) != 0) {
+#else
   if (!HashTable() || !sPreferences) {
+#endif
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pref2_is_shutdown(sPImpl->mProfileShutdown ? 1 : 0) != 0) {
+#else
   if (sPImpl->mProfileShutdown) {
+#endif
     NS_WARNING("Setting user pref after profile shutdown.");
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pref2_mark_dirty(sPImpl->mDirty ? 1 : 0) != 0) {
+    sPImpl->mDirty = true;
+
+    if (fb_mod_pref2_should_schedule_save(
+            sPImpl->mCurrentFile ? 1 : 0,
+            sPreferences->AllowOffMainThreadSave() ? 1 : 0,
+            sPImpl->mSavePending ? 1 : 0) != 0) {
+#else
   if (!sPImpl->mDirty) {
     sPImpl->mDirty = true;
 
     if (sPImpl->mCurrentFile && sPreferences->AllowOffMainThreadSave() &&
         !sPImpl->mSavePending) {
+#endif
       sPImpl->mSavePending = true;
       static const int PREF_DELAY_MS = 500;
       NS_DelayedDispatchToCurrentThread(

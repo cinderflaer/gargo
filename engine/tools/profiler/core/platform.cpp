@@ -2225,7 +2225,11 @@ void profiler_add_state_change_callback(
 // Remove the callback with the given identifier.
 void profiler_remove_state_change_callback(uintptr_t aUniqueIdentifier) {
   MOZ_ASSERT(aUniqueIdentifier != 0);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_prof2_id_zero(static_cast<uint64_t>(aUniqueIdentifier)) != 0) {
+#else
   if (aUniqueIdentifier == 0) {
+#endif
     // Forgive zero in non-DEBUG builds.
     return;
   }
@@ -2236,7 +2240,13 @@ void profiler_remove_state_change_callback(uintptr_t aUniqueIdentifier) {
   mIdentifiedProfilingStateChangeCallbacks.eraseIf(
       [aUniqueIdentifier](
           const IdentifiedProfilingStateChangeCallbackUPtr& aIdedCallback) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_prof2_id_mismatch(
+                static_cast<uint64_t>(aIdedCallback->mUniqueIdentifier),
+                static_cast<uint64_t>(aUniqueIdentifier)) != 0) {
+#else
         if (aIdedCallback->mUniqueIdentifier != aUniqueIdentifier) {
+#endif
           return false;
         }
         if (aIdedCallback->mProfilingStateSet.contains(
@@ -2385,10 +2395,19 @@ class StackWalkControl {
     MOZ_ASSERT_IF(aResumePoint.resumeBp, aResumePoint.resumeSp);
     MOZ_ASSERT_IF(aResumePoint.resumePc, aResumePoint.resumeSp);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof2_has_resume_room(static_cast<uint64_t>(mResumePointCount),
+                                     static_cast<uint64_t>(scMaxResumePointCount)) != 0) {
+      mResumePoint[mResumePointCount] = std::move(aResumePoint);
+      mResumePointCount = static_cast<decltype(mResumePointCount)>(
+          fb_mod_prof2_inc_count(static_cast<uint64_t>(mResumePointCount)));
+    }
+#else
     if (mResumePointCount < scMaxResumePointCount) {
       mResumePoint[mResumePointCount] = std::move(aResumePoint);
       ++mResumePointCount;
     }
+#endif
   }
 
   // Only allow non-modifying range-for loops.
@@ -2490,10 +2509,19 @@ static uint32_t ExtractJsFrames(
       for (JS::ProfilingFrameIterator jsIter(context, registerState,
                                              samplePosInBuffer);
            !jsIter.done(); ++jsIter) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_prof2_sync_or_wasm(aIsSynchronous ? 1 : 0,
+                                    jsIter.isWasm() ? 1 : 0) != 0) {
+          jsFramesCount = fb_mod_prof2_add_count(
+              jsFramesCount,
+              jsIter.extractStack(aJsFrames, jsFramesCount, MAX_JS_FRAMES));
+          if (fb_mod_prof2_at_frame_cap(jsFramesCount, MAX_JS_FRAMES) != 0) {
+#else
         if (aIsSynchronous || jsIter.isWasm()) {
           jsFramesCount +=
               jsIter.extractStack(aJsFrames, jsFramesCount, MAX_JS_FRAMES);
           if (jsFramesCount == MAX_JS_FRAMES) {
+#endif
             break;
           }
         } else {

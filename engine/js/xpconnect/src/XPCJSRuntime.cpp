@@ -1281,9 +1281,16 @@ static void GetRealmName(JS::Realm* realm, nsCString& name, int* anonymizeID,
       // anonymizing.
       static const char* ownedByPrefix = "inProcessBrowserChildGlobal?ownedBy=";
       int ownedByPos = name.Find(ownedByPrefix);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcrt2_owned_found(ownedByPos) != 0) {
+        const char* chrome = "chrome:";
+        int ownerPos = fb_mod_xpcrt2_owner_offset(
+            ownedByPos, static_cast<int32_t>(strlen(ownedByPrefix)));
+#else
       if (ownedByPos >= 0) {
         const char* chrome = "chrome:";
         int ownerPos = ownedByPos + strlen(ownedByPrefix);
+#endif
         const nsDependentCSubstring& ownerFirstPart =
             Substring(name, ownerPos, strlen(chrome));
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -1636,23 +1643,39 @@ static void ReportZoneStats(const JS::ZoneStats& zStats,
                         info.length, info.numCopies, escapedString.get(),
                         truncated ? " (truncated)" : "");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcrt2_bytes_pos(static_cast<uint64_t>(info.gcHeapLatin1)) != 0) {
+#else
     if (info.gcHeapLatin1 > 0) {
+#endif
       REPORT_GC_BYTES(path + "gc-heap/latin1"_ns, info.gcHeapLatin1,
                       "Latin1 strings. " MAYBE_INLINE);
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcrt2_bytes_pos(static_cast<uint64_t>(info.gcHeapTwoByte)) != 0) {
+#else
     if (info.gcHeapTwoByte > 0) {
+#endif
       REPORT_GC_BYTES(path + "gc-heap/two-byte"_ns, info.gcHeapTwoByte,
                       "TwoByte strings. " MAYBE_INLINE);
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcrt2_bytes_pos(static_cast<uint64_t>(info.mallocHeapLatin1)) != 0) {
+#else
     if (info.mallocHeapLatin1 > 0) {
+#endif
       REPORT_BYTES(path + "malloc-heap/latin1"_ns, KIND_HEAP,
                    info.mallocHeapLatin1,
                    "Non-inline Latin1 string characters. " MAYBE_OVERALLOCATED);
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcrt2_bytes_pos(static_cast<uint64_t>(info.mallocHeapTwoByte)) != 0) {
+#else
     if (info.mallocHeapTwoByte > 0) {
+#endif
       REPORT_BYTES(
           path + "malloc-heap/two-byte"_ns, KIND_HEAP, info.mallocHeapTwoByte,
           "Non-inline TwoByte string characters. " MAYBE_OVERALLOCATED);
@@ -1660,7 +1683,12 @@ static void ReportZoneStats(const JS::ZoneStats& zStats,
   }
 
   nsCString nonNotablePath = pathPrefix;
+#ifdef MOZ_FIREBLOOD_GECKO
+  nonNotablePath += fb_mod_xpcrt2_use_totals_path(zStats.isTotals ? 1 : 0,
+                                                  anonymize ? 1 : 0) != 0
+#else
   nonNotablePath += (zStats.isTotals || anonymize)
+#endif
                         ? "strings/"_ns
                         : "strings/string(<non-notable strings>)/"_ns;
 

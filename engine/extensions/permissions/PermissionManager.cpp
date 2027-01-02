@@ -1939,7 +1939,12 @@ PermissionManager::AddDefaultFromPrincipal(nsIPrincipal* aPrincipal,
     nsTArray<DefaultEntry>::iterator defaultEntry =
         mDefaultEntriesForImport.begin();
     while (defaultEntry != mDefaultEntriesForImport.end()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_pm2_same_type(defaultEntry->mType, aType) != 0 &&
+          defaultEntry->mOrigin == origin) {
+#else
       if (defaultEntry->mType == aType && defaultEntry->mOrigin == origin) {
+#endif
         defaultEntry->mPermission = aPermission;
         entry = *defaultEntry;
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -2064,8 +2069,14 @@ nsresult PermissionManager::AddInternal(
   nsAutoCString origin;
   // Only attempt to compute the origin string when it is going to be needed
   // later on in the function.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pm2_need_origin_str(
+          IsChildProcess() ? 1 : 0, (aDBOperation == eWriteToDB) ? 1 : 0,
+          IsPersistentExpire(aExpireType, aType) ? 1 : 0) != 0) {
+#else
   if (!IsChildProcess() ||
       (aDBOperation == eWriteToDB && IsPersistentExpire(aExpireType, aType))) {
+#endif
     if (aOriginString) {
       // Use the origin string provided by the caller.
       origin = *aOriginString;
@@ -2087,21 +2098,40 @@ nsresult PermissionManager::AddInternal(
   // permissions which are stored in-memory only and imported each startup. We
   // also allow setting persistent UKNOWN_ACTION, to support removing default
   // private browsing permissions.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pm2_check_pb_session(
+          aAllowPersistInPrivateBrowsing ? 1 : 0, static_cast<int64_t>(aID),
+          static_cast<int64_t>(cIDPermissionIsDefault), aPermission,
+          UNKNOWN_ACTION, aExpireType, EXPIRE_SESSION) != 0) {
+#else
   if (!aAllowPersistInPrivateBrowsing && aID != cIDPermissionIsDefault &&
       aPermission != UNKNOWN_ACTION && aExpireType != EXPIRE_SESSION) {
+#endif
     uint32_t privateBrowsingId =
         nsScriptSecurityManager::DEFAULT_PRIVATE_BROWSING_ID;
     nsresult rv = aPrincipal->GetPrivateBrowsingId(&privateBrowsingId);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pm2_pb_not_default(
+            NS_SUCCEEDED(rv) ? 1 : 0, privateBrowsingId,
+            nsScriptSecurityManager::DEFAULT_PRIVATE_BROWSING_ID) != 0) {
+#else
     if (NS_SUCCEEDED(rv) &&
         privateBrowsingId !=
             nsScriptSecurityManager::DEFAULT_PRIVATE_BROWSING_ID) {
+#endif
       aExpireType = EXPIRE_SESSION;
     }
   }
 
   // Let's send the new permission to the content process only if it has to be
   // notified.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pm2_should_notify_child(IsChildProcess() ? 1 : 0,
+                                     static_cast<int32_t>(aNotifyOperation),
+                                     static_cast<int32_t>(eNotify)) != 0) {
+#else
   if (!IsChildProcess() && aNotifyOperation == eNotify) {
+#endif
     IPC::Permission permission(origin, aType, aPermission, aExpireType,
                                aExpireTime);
 
@@ -2535,7 +2565,11 @@ PermissionManager::RemovePermissionsExceptDefaults(
     }
 
     int32_t typeIndex = GetTypeIndex(type, false);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pm2_invalid_type_idx(typeIndex) != 0) {
+#else
     if (typeIndex == -1) {
+#endif
       continue;
     }
 
@@ -2553,8 +2587,16 @@ PermissionManager::RemovePermissionsExceptDefaults(
     }
 
     int32_t index = entry->GetPermissionIndex(typeIndex);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pm2_skip_perm_idx(
+            index,
+            (index >= 0) ? static_cast<int64_t>(entry->GetPermissions()[index].mID)
+                         : 0,
+            static_cast<int64_t>(cIDPermissionIsDefault)) != 0) {
+#else
     if (index == -1 ||
         entry->GetPermissions()[index].mID == cIDPermissionIsDefault) {
+#endif
       continue;
     }
 
@@ -2624,14 +2666,25 @@ nsresult PermissionManager::RemovePermissionEntries(
   for (const PermissionHashKey& entry : mPermissionTable) {
     for (const auto& permEntry : entry.GetPermissions()) {
       // Never remove default (builtin) permissions.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_pm2_is_default_id(static_cast<int64_t>(permEntry.mID),
+                                   static_cast<int64_t>(cIDPermissionIsDefault)) != 0) {
+#else
       if (permEntry.mID == cIDPermissionIsDefault) {
+#endif
         continue;
       }
 
       // Depending on whether the principal is needed in the condition check, we
       // may already check the condition here, to avoid needing to compute the
       // principal if the condition is true.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_pm2_need_principal_check(
+              aComputePrincipalForCondition ? 1 : 0,
+              (!aComputePrincipalForCondition && aCondition(permEntry, nullptr)) ? 1 : 0) != 0) {
+#else
       if (!aComputePrincipalForCondition && !aCondition(permEntry, nullptr)) {
+#endif
         continue;
       }
 
@@ -2697,7 +2750,11 @@ PermissionManager::RemoveByType(const nsACString& aType) {
 
     rv =
         RemovePermissionEntries([typeIndex](const PermissionEntry& aPermEntry) {
+#ifdef MOZ_FIREBLOOD_GECKO
+          return fb_mod_pm2_type_idx_matches(typeIndex, aPermEntry.mType) != 0;
+#else
           return static_cast<uint32_t>(typeIndex) == aPermEntry.mType;
+#endif
         });
   }
 
@@ -3491,7 +3548,12 @@ nsresult PermissionManager::RemovePermissionsWithAttributes(
 
     for (const auto& permEntry : entry.GetPermissions()) {
       // Never remove default (builtin) permissions.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_pm2_is_default_id(static_cast<int64_t>(permEntry.mID),
+                                   static_cast<int64_t>(cIDPermissionIsDefault)) != 0) {
+#else
       if (permEntry.mID == cIDPermissionIsDefault) {
+#endif
         continue;
       }
       if (aTypeExceptions.Contains(mTypeArray[permEntry.mType])) {
