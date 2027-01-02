@@ -23,6 +23,9 @@
 #include "nsTHashMap.h"
 #include "nsTHashtable.h"
 #include "nsLayoutUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -109,6 +112,13 @@ SessionStoreChangeListener::HandleEvent(dom::Event* aEvent) {
   }
 
   BrowsingContext* browsingContext = windowContext->GetBrowsingContext();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_sscl_can_record_bc(browsingContext != nullptr,
+                                   browsingContext &&
+                                       browsingContext->IsDynamic())) {
+    return NS_OK;
+  }
+#else
   if (!browsingContext) {
     return NS_OK;
   }
@@ -116,6 +126,7 @@ SessionStoreChangeListener::HandleEvent(dom::Event* aEvent) {
   if (browsingContext->IsDynamic()) {
     return NS_OK;
   }
+#endif
 
   WidgetEvent* event = aEvent->WidgetEventPtr();
   EventMessage eventMessage = event->mMessage;
@@ -126,7 +137,12 @@ SessionStoreChangeListener::HandleEvent(dom::Event* aEvent) {
     RecordChange(windowContext, Change::Input);
   } else if (eventMessage == eMozVisualScroll) {
     RecordChange(windowContext, Change::Scroll);
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_media_sscl_is_resize_top(eventMessage == eMozVisualResize,
+                                         browsingContext->IsTop())) {
+#else
   } else if (eventMessage == eMozVisualResize && browsingContext->IsTop()) {
+#endif
     RecordChange(windowContext, Change::Resize);
   }
   return NS_OK;
@@ -183,7 +199,12 @@ static void CollectFormData(Document* aDocument,
 
   documentURI->GetSpecIgnoringRef(formData.uri());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_sscl_exceeds_form_limit(
+          size, StaticPrefs::browser_sessionstore_dom_form_max_limit())) {
+#else
   if (size > StaticPrefs::browser_sessionstore_dom_form_max_limit()) {
+#endif
     aFormData = Nothing();
   }
 }
@@ -234,7 +255,12 @@ void SessionStoreChangeListener::FlushSessionStore() {
     // collected. This can happen either due to navigation or destruction, and
     // in the previous case we don't want to collect, but in the latter we do.
     // This could be cleaned up if we change. See bug 1770773.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_media_sscl_should_collect_window(windowContext->IsCurrent(),
+                                             browsingContext->IsDiscarded())) {
+#else
     if (!windowContext->IsCurrent() && !browsingContext->IsDiscarded()) {
+#endif
       continue;
     }
 
@@ -258,8 +284,15 @@ void SessionStoreChangeListener::FlushSessionStore() {
 
     collectWireFrame = collectWireFrame || changes.contains(Change::WireFrame);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    collectSessionHistory =
+        fb_media_sscl_merge_history_flag(
+            collectSessionHistory,
+            changes.contains(Change::SessionHistory)) != 0;
+#else
     collectSessionHistory =
         collectSessionHistory || changes.contains(Change::SessionHistory);
+#endif
 
     if (presShell && changes.contains(Change::Resize)) {
       didResize = true;
@@ -371,6 +404,20 @@ void SessionStoreChangeListener::RemoveEventListeners() {
 }
 
 void SessionStoreChangeListener::EnsureTimer() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_sscl_should_schedule_timer(
+          mTimer != nullptr,
+          StaticPrefs::browser_sessionstore_debug_no_auto_updates())) {
+    auto result = NS_NewTimerWithCallback(
+        this, StaticPrefs::browser_sessionstore_interval(),
+        nsITimer::TYPE_ONE_SHOT);
+    if (result.isErr()) {
+      return;
+    }
+
+    mTimer = result.unwrap();
+  }
+#else
   if (mTimer) {
     return;
   }
@@ -385,4 +432,5 @@ void SessionStoreChangeListener::EnsureTimer() {
 
     mTimer = result.unwrap();
   }
+#endif
 }

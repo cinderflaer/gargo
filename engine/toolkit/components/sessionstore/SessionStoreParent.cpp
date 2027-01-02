@@ -21,6 +21,9 @@
 #include "nsIXULRuntime.h"
 #include "nsImportModule.h"
 #include "nsIXPConnect.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -40,7 +43,12 @@ static void DoSessionStoreUpdate(CanonicalBrowsingContext* aBrowsingContext,
   UpdateSessionStoreData data;
   if (aDocShellCaps.isSome()) {
     auto& disallow = data.mDisallow.Construct();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_media_ssp_should_void_caps(
+            static_cast<uint64_t>(aDocShellCaps->Length()))) {
+#else
     if (!aDocShellCaps->IsEmpty()) {
+#endif
       disallow = aDocShellCaps.value();
     } else {
       disallow.SetIsVoid(true);
@@ -99,7 +107,11 @@ static void DoSessionStoreUpdate(CanonicalBrowsingContext* aBrowsingContext,
 
 void SessionStoreParent::FlushAllSessionStoreChildren(
     const std::function<void()>& aDone) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_ssp_has_bc(mBrowsingContext != nullptr)) {
+#else
   if (!mBrowsingContext) {
+#endif
     aDone();
     return;
   }
@@ -178,7 +190,12 @@ mozilla::ipc::IPCResult SessionStoreParent::RecvSessionStoreUpdate(
   }
 
   RefPtr<SessionStoreFormData> formData =
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_ssp_has_new_data(mHasNewFormData) ? mSessionStore->GetFormdata()
+                                                 : nullptr;
+#else
       mHasNewFormData ? mSessionStore->GetFormdata() : nullptr;
+#endif
   RefPtr<SessionStoreScrollData> scroll =
       mHasNewScrollPosition ? mSessionStore->GetScroll() : nullptr;
 
@@ -196,6 +213,18 @@ bool SessionStoreParent::IsAllowedUpdateTarget(
   // Incremental updates must only carry data for in-process documents of the
   // process the SessionStoreChild actor lives in, so the target context must
   // be owned by the sending process and belong to this actor's frame tree.
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool inProc = InProcessParent::ChildActorFor(this) != nullptr;
+  bool hasBc = mBrowsingContext != nullptr;
+  bool sameTop = hasBc && aBrowsingContext->Top() == mBrowsingContext->Top();
+  bool owned = false;
+  if (!inProc && sameTop) {
+    auto* browserParent = static_cast<BrowserParent*>(Manager());
+    owned = aBrowsingContext->IsOwnedByProcess(
+        browserParent->Manager()->ChildID());
+  }
+  return fb_media_ssp_allowed_target(inProc, hasBc, sameTop, owned) != 0;
+#else
   if (InProcessParent::ChildActorFor(this)) {
     return true;
   }
@@ -207,6 +236,7 @@ bool SessionStoreParent::IsAllowedUpdateTarget(
   auto* browserParent = static_cast<BrowserParent*>(Manager());
   return aBrowsingContext->IsOwnedByProcess(
       browserParent->Manager()->ChildID());
+#endif
 }
 
 mozilla::ipc::IPCResult SessionStoreParent::RecvIncrementalSessionStoreUpdate(
@@ -218,12 +248,21 @@ mozilla::ipc::IPCResult SessionStoreParent::RecvIncrementalSessionStoreUpdate(
     // nullptr here. Let try to use the BrowsingContextId to get its
     // Canonical one in the parent process for SessionStore update.
     RefPtr<CanonicalBrowsingContext> bc;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_ssp_is_discarded_lookup(aBrowsingContext.IsDiscarded())) {
+#else
     if (aBrowsingContext.IsDiscarded()) {
+#endif
       bc = CanonicalBrowsingContext::Get(aBrowsingContext.ContextId());
     } else {
       bc = aBrowsingContext.GetMaybeDiscarded()->Canonical();
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_media_ssp_can_update_bc(bc != nullptr,
+                                    bc && IsAllowedUpdateTarget(bc))) {
+#else
     if (!bc || !IsAllowedUpdateTarget(bc)) {
+#endif
       return IPC_OK();
     }
     if (aFormData.isSome()) {
@@ -246,12 +285,21 @@ mozilla::ipc::IPCResult SessionStoreParent::RecvResetSessionStore(
     // nullptr here. Let try to use the BrowsingContextId to get its
     // Canonical one in the parent process for SessionStore update.
     RefPtr<CanonicalBrowsingContext> bc;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_ssp_is_discarded_lookup(aBrowsingContext.IsDiscarded())) {
+#else
     if (aBrowsingContext.IsDiscarded()) {
+#endif
       bc = CanonicalBrowsingContext::Get(aBrowsingContext.ContextId());
     } else {
       bc = aBrowsingContext.GetMaybeDiscarded()->Canonical();
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_media_ssp_can_update_bc(bc != nullptr,
+                                    bc && IsAllowedUpdateTarget(bc))) {
+#else
     if (!bc || !IsAllowedUpdateTarget(bc)) {
+#endif
       return IPC_OK();
     }
     mSessionStore->RemoveSessionStore(bc);

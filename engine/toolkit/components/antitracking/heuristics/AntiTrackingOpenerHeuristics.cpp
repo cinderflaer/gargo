@@ -19,6 +19,9 @@
 #include "nsPIDOMWindow.h"
 #include "nsPIDOMWindowInlines.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -26,7 +29,12 @@ void MaybeAllowStorageForOpenerAfterUserInteraction(
     dom::Document* aDocument, bool aHadPriorUserInteraction) {
   MOZ_ASSERT(aDocument);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_atoh_should_reject_third_party(
+          aDocument->CookieJarSettings()->GetRejectThirdPartyContexts())) {
+#else
   if (!aDocument->CookieJarSettings()->GetRejectThirdPartyContexts()) {
+#endif
     return;
   }
 
@@ -40,9 +48,16 @@ void MaybeAllowStorageForOpenerAfterUserInteraction(
 
   // Don't trigger opener heuristic for first-party trackers if the pref
   // says so.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_atoh_exclude_first_party_tracker(
+          StaticPrefs::
+              privacy_restrict3rdpartystorage_heuristic_exclude_third_party_trackers(),
+          nsContentUtils::IsFirstPartyTrackingResourceWindow(inner))) {
+#else
   if (StaticPrefs::
           privacy_restrict3rdpartystorage_heuristic_exclude_third_party_trackers() &&
       nsContentUtils::IsFirstPartyTrackingResourceWindow(inner)) {
+#endif
     return;
   }
 
@@ -92,8 +107,14 @@ void MaybeAllowStorageForOpenerAfterUserInteraction(
 
     // If the opener is not a 3rd party and if this window is not
     // a 3rd party with respect to the opener, we should not continue.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_atoh_should_skip_same_party(
+            AntiTrackingUtils::IsThirdPartyWindow(inner, openerURI),
+            AntiTrackingUtils::IsThirdPartyWindow(openerInner, nullptr))) {
+#else
     if (!AntiTrackingUtils::IsThirdPartyWindow(inner, openerURI) &&
         !AntiTrackingUtils::IsThirdPartyWindow(openerInner, nullptr)) {
+#endif
       return;
     }
   }
@@ -107,8 +128,15 @@ void MaybeAllowStorageForOpenerAfterUserInteraction(
       [doc, openerBC, aHadPriorUserInteraction](
           const MozPromise<bool, nsresult, true>::ResolveOrRejectValue&
               result) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_media_atoh_should_allow_access(
+                result.IsResolve(),
+                result.IsResolve() && result.ResolveValue())) {
+          if (fb_media_atoh_is_parent_proc(XRE_IsParentProcess())) {
+#else
         if (!result.IsResolve() || !result.ResolveValue()) {
           if (XRE_IsParentProcess()) {
+#endif
             (void)StorageAccessAPIHelper::AllowAccessForOnParentProcess(
                 doc->NodePrincipal(), openerBC,
                 ContentBlockingNotifier::eOpenerAfterUserInteraction, nullptr,

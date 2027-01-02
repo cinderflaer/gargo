@@ -18,6 +18,9 @@
 #include "mozilla/ipc/Endpoint.h"
 #include "nsCOMPtr.h"
 #include "nsFrameLoader.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -189,18 +192,31 @@ void SessionStoreChild::UpdateSessionStore(bool aSessionHistoryUpdate,
 
   SessionStoreUpdate(
       docShellCaps, privatedMode, aZoom,
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_ssc_should_collect_shistory(
+          store->GetAndClearSHistoryChanged(), aSessionHistoryUpdate) != 0,
+#else
       store->GetAndClearSHistoryChanged() || aSessionHistoryUpdate,
+#endif
       mSessionStoreListener->GetEpoch());
 }
 
 void SessionStoreChild::FlushSessionStore() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ssc_has_change_listener(mSessionStoreChangeListener != nullptr)) {
+#else
   if (mSessionStoreChangeListener) {
+#endif
     mSessionStoreChangeListener->FlushSessionStore();
   }
 }
 
 void SessionStoreChild::UpdateSHistoryChanges() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ssc_has_listener(mSessionStoreListener != nullptr)) {
+#else
   if (mSessionStoreListener) {
+#endif
     mSessionStoreListener->UpdateSHistoryChanges();
   }
 }
@@ -222,6 +238,20 @@ void SessionStoreChild::SessionStoreUpdate(
   // Skipping an update here is acceptable, since it will only happen
   // during actor teardown, and we're most likely in a final flush
   // which expects that not all content processes manage to respond.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ssc_can_send_ipc(XRE_IsContentProcess(), CanSend())) {
+    (void)SendSessionStoreUpdate(aDocShellCaps, aPrivatedMode, aZoom,
+                                 aNeedCollectSHistory, aEpoch);
+  } else {
+    SessionStoreParent* sessionStoreParent =
+        static_cast<SessionStoreParent*>(InProcessChild::ParentActorFor(this));
+    if (fb_media_ssc_is_in_process_parent(sessionStoreParent != nullptr)) {
+      sessionStoreParent->SessionStoreUpdate(aDocShellCaps, aPrivatedMode,
+                                             aZoom, aNeedCollectSHistory,
+                                             aEpoch);
+    }
+  }
+#else
   if (XRE_IsContentProcess() && CanSend()) {
     (void)SendSessionStoreUpdate(aDocShellCaps, aPrivatedMode, aZoom,
                                  aNeedCollectSHistory, aEpoch);
@@ -231,6 +261,7 @@ void SessionStoreChild::SessionStoreUpdate(
     sessionStoreParent->SessionStoreUpdate(aDocShellCaps, aPrivatedMode, aZoom,
                                            aNeedCollectSHistory, aEpoch);
   }
+#endif
 }
 
 void SessionStoreChild::IncrementalSessionStoreUpdate(

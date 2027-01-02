@@ -20,6 +20,9 @@
 #include "nsHashtablesFwd.h"
 
 #include "js/RootingAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -57,6 +60,15 @@ SessionStoreScrollData* BrowserSessionStore::GetScroll() { return mScrollData; }
 
 static bool ShouldUpdateSessionStore(CanonicalBrowsingContext* aBrowsingContext,
                                      uint32_t aEpoch) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!aBrowsingContext) {
+    return false;
+  }
+  return fb_media_bss_should_update(
+             1, aBrowsingContext->Top()->GetSessionStoreEpoch() == aEpoch,
+             aBrowsingContext->IsReplaced(),
+             aBrowsingContext->IsDynamic()) != 0;
+#else
   if (!aBrowsingContext) {
     return false;
   }
@@ -74,6 +86,7 @@ static bool ShouldUpdateSessionStore(CanonicalBrowsingContext* aBrowsingContext,
   }
 
   return true;
+#endif
 }
 
 // With GetOrCreate we can create either of the weak fields:
@@ -103,7 +116,11 @@ static already_AddRefed<T> GetOrCreateEntry(
 template <typename T>
 void InsertEntry(BrowsingContext* aBrowsingContext, T* aParent, T* aUpdate) {
   int32_t offset = aBrowsingContext->ChildOffset();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_bss_valid_child_offset(offset)) {
+#else
   if (offset < 0) {
+#endif
     return;
   }
 
@@ -142,12 +159,20 @@ void RemoveEntry(BrowsingContext* aBrowsingContext, T* aParent) {
 
   auto& children = aParent->Children();
   size_t length = children.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_bss_offset_in_range(offset, static_cast<uint64_t>(length))) {
+#else
   if (children.Length() <= static_cast<size_t>(offset)) {
+#endif
     // The children array doesn't extend to offset.
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bss_is_before_last(offset, static_cast<uint64_t>(length))) {
+#else
   if (static_cast<size_t>(offset) < length - 1) {
+#endif
     // offset is before the last item in the children array.
     children[offset] = nullptr;
     return;
@@ -231,7 +256,12 @@ void BrowserSessionStore::UpdateSessionStore(
     CanonicalBrowsingContext* aBrowsingContext,
     const Maybe<sessionstore::FormData>& aFormData,
     const Maybe<nsPoint>& aScrollPosition, uint32_t aEpoch) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_bss_has_any_payload(aFormData.isSome(),
+                                    aScrollPosition.isSome())) {
+#else
   if (!aFormData && !aScrollPosition) {
+#endif
     return;
   }
 
@@ -272,7 +302,11 @@ void BrowserSessionStore::RemoveSessionStore(
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bss_should_clear_root(aBrowsingContext->IsTop())) {
+#else
   if (aBrowsingContext->IsTop()) {
+#endif
     mFormData = nullptr;
     mScrollData = nullptr;
   }

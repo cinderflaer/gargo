@@ -13,6 +13,9 @@
 #include "nsNetUtil.h"
 #include "nsServiceManagerUtils.h"
 #include "mozilla/ClearOnShutdown.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -51,8 +54,15 @@ ClearDataCallback::ClearDataCallback(ClearDataMozPromise::Private* aPromise,
     mEntry->SetBounceChainRecord(aChainRecord);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cdc_is_enabled_mode(
+          static_cast<uint32_t>(
+              StaticPrefs::privacy_bounceTrackingProtection_mode()),
+          static_cast<uint32_t>(nsIBounceTrackingProtection::MODE_ENABLED))) {
+#else
   if (StaticPrefs::privacy_bounceTrackingProtection_mode() ==
       nsIBounceTrackingProtection::MODE_ENABLED) {
+#endif
     // Only collect timing information when actually performing the deletion
     mClearDurationTimer =
         glean::bounce_tracking_protection::purge_duration.Start();
@@ -91,7 +101,12 @@ ClearDataCallback::~ClearDataCallback() {
 
 // nsIClearDataCallback implementation
 NS_IMETHODIMP ClearDataCallback::OnDataDeleted(uint32_t aFailedFlags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool succeeded = fb_media_cdc_delete_succeeded(aFailedFlags) != 0;
+  if (!succeeded) {
+#else
   if (aFailedFlags) {
+#endif
     mPromise->Reject(aFailedFlags, __func__);
   } else {
     MOZ_LOG_FMT(gBounceTrackingProtectionLog, LogLevel::Debug,
@@ -121,8 +136,16 @@ void ClearDataCallback::RecordClearDurationTelemetry() {
 }
 
 void ClearDataCallback::RecordPurgeCountTelemetry(bool aFailed) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cdc_is_dry_run_mode(
+          static_cast<uint32_t>(
+              StaticPrefs::privacy_bounceTrackingProtection_mode()),
+          static_cast<uint32_t>(
+              nsIBounceTrackingProtection::MODE_ENABLED_DRY_RUN))) {
+#else
   if (StaticPrefs::privacy_bounceTrackingProtection_mode() ==
       nsIBounceTrackingProtection::MODE_ENABLED_DRY_RUN) {
+#endif
     MOZ_ASSERT(aFailed == 0, "Dry-run purge can't fail");
     glean::bounce_tracking_protection::purge_count.Get("dry"_ns).Add(1);
   } else if (aFailed) {
@@ -163,7 +186,12 @@ void ClearDataCallback::RecordURLClassifierTelemetry() {
 NS_IMETHODIMP
 ClearDataCallback::OnClassifyComplete(
     const nsTArray<RefPtr<nsIUrlClassifierFeatureResult>>& aResults) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cdc_has_classifier_hits(
+          static_cast<uint64_t>(aResults.Length()))) {
+#else
   if (!aResults.IsEmpty()) {
+#endif
     // Classified as a tracker => Increase Glean counter. We don't have to count
     // non-classified hosts because we already keep track of the total count of
     // successful purges.
@@ -189,6 +217,21 @@ ClearDataCallback::OnClassifyComplete(
 
 void ClearDataCallback::RecordPurgeEventTelemetry(bool aSuccess) {
   // We don't collect this telemetry for private browsing.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_cdc_should_record_event(
+          mEntry->SiteRef().OriginAttributesRef().IsPrivateBrowsing())) {
+    return;
+  }
+
+  // Record a glean event for the clear action.
+  glean::bounce_tracking_protection::PurgeActionExtra extra = {
+      .bounceTime = Some(fb_media_cdc_bounce_time_sec(mEntry->TimeStampRef())),
+      .isDryRun = Some(StaticPrefs::privacy_bounceTrackingProtection_mode() ==
+                       nsIBounceTrackingProtection::MODE_ENABLED_DRY_RUN),
+      .siteHost = Some(nsAutoCString(mEntry->SiteRef().SiteHost())),
+      .success = Some(aSuccess),
+  };
+#else
   if (mEntry->SiteRef().OriginAttributesRef().IsPrivateBrowsing()) {
     return;
   }
@@ -201,5 +244,6 @@ void ClearDataCallback::RecordPurgeEventTelemetry(bool aSuccess) {
       .siteHost = Some(nsAutoCString(mEntry->SiteRef().SiteHost())),
       .success = Some(aSuccess),
   };
+#endif
   glean::bounce_tracking_protection::purge_action.Record(Some(extra));
 }

@@ -3,15 +3,27 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsAutoCompleteSimpleResult.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
-#define CHECK_MATCH_INDEX(_index, _insert)                                   \
-  if (_index < 0 ||                                                          \
-      static_cast<MatchesArray::size_type>(_index) > mMatches.Length() ||    \
-      (!_insert &&                                                           \
-       static_cast<MatchesArray::size_type>(_index) == mMatches.Length())) { \
-    MOZ_ASSERT(false, "Trying to use an invalid index on mMatches");         \
-    return NS_ERROR_ILLEGAL_VALUE;                                           \
-  }
+#ifdef MOZ_FIREBLOOD_GECKO
+#  define CHECK_MATCH_INDEX(_index, _insert)                                 \
+    if (!fb_media_acsr_valid_match_index(                                    \
+            _index, static_cast<uint64_t>(mMatches.Length()), _insert)) {    \
+      MOZ_ASSERT(false, "Trying to use an invalid index on mMatches");       \
+      return NS_ERROR_ILLEGAL_VALUE;                                         \
+    }
+#else
+#  define CHECK_MATCH_INDEX(_index, _insert)                                 \
+    if (_index < 0 ||                                                        \
+        static_cast<MatchesArray::size_type>(_index) > mMatches.Length() ||  \
+        (!_insert &&                                                         \
+         static_cast<MatchesArray::size_type>(_index) == mMatches.Length())) { \
+      MOZ_ASSERT(false, "Trying to use an invalid index on mMatches");       \
+      return NS_ERROR_ILLEGAL_VALUE;                                         \
+    }
+#endif
 
 NS_IMPL_ISUPPORTS(nsAutoCompleteSimpleResult, nsIAutoCompleteResult,
                   nsIAutoCompleteSimpleResult)
@@ -32,14 +44,26 @@ nsresult nsAutoCompleteSimpleResult::AppendResult(
   mSearchResult = searchResult;
 
   nsAutoString errorDescription;
+#ifdef MOZ_FIREBLOOD_GECKO
+  nsresult errRv = aResult->GetErrorDescription(errorDescription);
+  if (fb_media_acsr_has_error_desc(
+          NS_SUCCEEDED(errRv),
+          static_cast<uint64_t>(errorDescription.Length()))) {
+#else
   if (NS_SUCCEEDED(aResult->GetErrorDescription(errorDescription)) &&
       !errorDescription.IsEmpty()) {
+#endif
     mErrorDescription = std::move(errorDescription);
   }
 
   int32_t defaultIndex = -1;
+#ifdef MOZ_FIREBLOOD_GECKO
+  nsresult defRv = aResult->GetDefaultIndex(&defaultIndex);
+  if (fb_media_acsr_valid_default_index(NS_SUCCEEDED(defRv), defaultIndex)) {
+#else
   if (NS_SUCCEEDED(aResult->GetDefaultIndex(&defaultIndex)) &&
       defaultIndex >= 0) {
+#endif
     mDefaultIndex = defaultIndex;
   }
 
@@ -182,7 +206,11 @@ NS_IMETHODIMP
 nsAutoCompleteSimpleResult::GetLabelAt(int32_t aIndex, nsAString& _retval) {
   CHECK_MATCH_INDEX(aIndex, false);
   _retval = mMatches[aIndex].mLabel;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_acsr_use_value_fallback(static_cast<uint64_t>(_retval.Length()))) {
+#else
   if (_retval.IsEmpty()) {
+#endif
     _retval = mMatches[aIndex].mValue;
   }
   return NS_OK;
@@ -237,7 +265,11 @@ nsAutoCompleteSimpleResult::GetListener(
 
 NS_IMETHODIMP
 nsAutoCompleteSimpleResult::IsRemovableAt(int32_t aRowIndex, bool* _retval) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *_retval = fb_media_acsr_default_removable() != 0;
+#else
   *_retval = true;
+#endif
   return NS_OK;
 }
 
@@ -248,7 +280,11 @@ nsAutoCompleteSimpleResult::RemoveValueAt(int32_t aRowIndex) {
   nsString value = mMatches[aRowIndex].mValue;
   mMatches.RemoveElementAt(aRowIndex);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_acsr_has_listener(mListener != nullptr)) {
+#else
   if (mListener) {
+#endif
     mListener->OnValueRemoved(this, value);
   }
 

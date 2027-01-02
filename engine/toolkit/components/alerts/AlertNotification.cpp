@@ -17,6 +17,9 @@
 #include "nsServiceManagerUtils.h"
 #include "MainThreadUtils.h"
 #include "mozilla/BasePrincipal.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -25,7 +28,12 @@ NS_IMPL_ISUPPORTS(AlertNotification, nsIAlertNotification)
 AlertNotification::AlertNotification() {
   MOZ_ASSERT(NS_IsMainThread());
   static uint64_t sCountId = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  sCountId = fb_media_alrt_next_count_id(sCountId);
+  mCountId = sCountId;
+#else
   mCountId = ++sCountId;
+#endif
 }
 
 NS_IMETHODIMP
@@ -36,7 +44,11 @@ AlertNotification::Init(const nsAString& aName, const nsAString& aImageURL,
                         const nsAString& aData, nsIPrincipal* aPrincipal,
                         bool aInPrivateBrowsing, bool aRequireInteraction,
                         bool aSilent, const nsTArray<uint32_t>& aVibrate) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_alrt_is_initialized(static_cast<uint64_t>(mId.Length()))) {
+#else
   if (!mId.IsEmpty()) {
+#endif
     return NS_ERROR_ALREADY_INITIALIZED;
   }
 
@@ -101,7 +113,13 @@ nsresult AlertNotification::InitId() {
   MOZ_TRY(profDir->Normalize());
   MOZ_TRY(profDir->GetPath(id));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_alrt_use_content_id(mPrincipal != nullptr,
+                                   mPrincipal &&
+                                       mPrincipal->GetIsContentPrincipal())) {
+#else
   if (mPrincipal && mPrincipal->GetIsContentPrincipal()) {
+#endif
     // Notification originated from a web notification.
     nsAutoCString origin;
     MOZ_TRY(mPrincipal->GetOrigin(origin));
@@ -110,7 +128,11 @@ nsresult AlertNotification::InitId() {
     id += u"chrome";
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_alrt_has_tag_name(static_cast<uint64_t>(mName.Length()))) {
+#else
   if (mName.IsEmpty()) {
+#endif
     // No associated name, append a UUID to prevent reuse of the same tag.
     nsIDToCString uuidString(nsID::GenerateUUID());
     size_t len = strlen(uuidString.get());
@@ -134,7 +156,11 @@ nsresult AlertNotification::InitId() {
 }
 
 NS_IMETHODIMP AlertNotification::GetId(nsAString& aId) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_alrt_can_init_id(static_cast<uint64_t>(mId.Length()))) {
+#else
   if (mId.IsEmpty()) {
+#endif
     return NS_ERROR_NOT_INITIALIZED;
   }
   aId = mId;
@@ -261,7 +287,12 @@ AlertNotification::GetInPrivateBrowsing(bool* aInPrivateBrowsing) {
 
 NS_IMETHODIMP
 AlertNotification::GetActionable(bool* aActionable) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aActionable = fb_media_alrt_is_actionable(
+                     nsAlertsUtils::IsActionablePrincipal(mPrincipal)) != 0;
+#else
   *aActionable = nsAlertsUtils::IsActionablePrincipal(mPrincipal);
+#endif
   return NS_OK;
 }
 
