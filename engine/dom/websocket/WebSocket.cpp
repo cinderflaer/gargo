@@ -4,6 +4,10 @@
 
 #include "WebSocket.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "ErrorList.h"
 #include "js/ColumnNumber.h"  // JS::ColumnNumberOneOrigin
 #include "jsapi.h"
@@ -1279,6 +1283,16 @@ class AsyncOpenRunnable final : public WebSocketMainThreadRunnable {
 
 // Check a protocol entry contains only valid characters
 bool WebSocket::IsValidProtocolString(const nsString& aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_dom_ws_is_valid_protocol_u16(
+        reinterpret_cast<const uint16_t*>(aValue.BeginReading()),
+        static_cast<uint64_t>(aValue.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   // RFC 6455 (4.1): "not including separator characters as defined in RFC 2616"
   const char16_t illegalCharacters[] = {0x28, 0x29, 0x3C, 0x3E, 0x40, 0x2C,
                                         0x3B, 0x3A, 0x5C, 0x22, 0x2F, 0x5B,

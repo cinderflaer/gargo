@@ -4,6 +4,10 @@
 
 #include "MediaMIMETypes.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "mozilla/dom/MediaCapabilitiesBinding.h"
 #include "mozilla/dom/MimeType.h"
 #include "nsContentTypeParser.h"
@@ -22,14 +26,38 @@ static bool HasMajorMIMEType(const nsACString& string,
 }
 
 bool MediaMIMEType::HasApplicationMajorType() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fbRc = fb_dom_media_major_mime_type_u8(
+      reinterpret_cast<const uint8_t*>(mMIMEType.BeginReading()),
+      static_cast<uint64_t>(mMIMEType.Length()));
+  if (fbRc >= 0) {
+    return fbRc == 1;
+  }
+#endif
   return HasMajorMIMEType(mMIMEType, "application/");
 }
 
 bool MediaMIMEType::HasAudioMajorType() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fbRc = fb_dom_media_major_mime_type_u8(
+      reinterpret_cast<const uint8_t*>(mMIMEType.BeginReading()),
+      static_cast<uint64_t>(mMIMEType.Length()));
+  if (fbRc >= 0) {
+    return fbRc == 2;
+  }
+#endif
   return HasMajorMIMEType(mMIMEType, "audio/");
 }
 
 bool MediaMIMEType::HasVideoMajorType() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fbRc = fb_dom_media_major_mime_type_u8(
+      reinterpret_cast<const uint8_t*>(mMIMEType.BeginReading()),
+      static_cast<uint64_t>(mMIMEType.Length()));
+  if (fbRc >= 0) {
+    return fbRc == 3;
+  }
+#endif
   return HasMajorMIMEType(mMIMEType, "video/");
 }
 

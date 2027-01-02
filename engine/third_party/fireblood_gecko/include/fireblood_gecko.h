@@ -11426,6 +11426,50 @@ int32_t fb_dom_window_feature_normalize_u8(
     const uint8_t* src_ptr,
     uint64_t src_len);
 
+int32_t fb_dom_media_parse_h264_codec_u16(
+    const uint16_t* src_ptr,
+    uint64_t src_len,
+    int32_t strict,
+    uint8_t* out_profile,
+    uint8_t* out_constraint,
+    uint8_t* out_level);
+
+int32_t fb_dom_media_parse_vpx_codec_u16(
+    const uint16_t* src_ptr,
+    uint64_t src_len,
+    uint8_t* out_fields8,
+    uint8_t* out_count);
+
+int32_t fb_dom_media_is_h265_profile_recognizable(
+    uint8_t profile,
+    int32_t compat_flags);
+
+uint32_t fb_dom_media_reverse_bits_u32(
+    uint32_t val);
+
+int32_t fb_dom_media_is_aac_codec_u16(
+    const uint16_t* src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_media_is_wave_mime_u8(
+    const uint8_t* src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_media_resolution_bucket(
+    int32_t height);
+
+int32_t fb_dom_media_is_hls_mime_u8(
+    const uint8_t* src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_media_major_mime_type_u8(
+    const uint8_t* src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_ws_is_valid_protocol_u16(
+    const uint16_t* src_ptr,
+    uint64_t src_len);
+
 uint32_t fb_mod_zip_hash_name(
     const uint8_t *ptr,
     uint64_t len);

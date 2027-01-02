@@ -4,6 +4,10 @@
 
 #include "DecoderTraits.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "MediaContainerType.h"
 #include "OggDecoder.h"
 #include "OggDemuxer.h"
@@ -41,6 +45,17 @@ extern LazyLogModule gMediaDecoderLog;
 /* static */
 bool DecoderTraits::IsHttpLiveStreamingType(const MediaContainerType& aType) {
   const auto& mimeType = aType.Type();
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const auto& s = mimeType.AsString();
+    const int32_t fbRc = fb_dom_media_is_hls_mime_u8(
+        reinterpret_cast<const uint8_t*>(s.BeginReading()),
+        static_cast<uint64_t>(s.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   return  // For m3u8.
           // https://tools.ietf.org/html/draft-pantos-http-live-streaming-19#section-10
       mimeType == MEDIAMIMETYPE("application/vnd.apple.mpegurl") ||

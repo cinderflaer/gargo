@@ -4,6 +4,10 @@
 
 #include "VideoUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <stdint.h>
 
 #include <memory>
@@ -330,6 +334,40 @@ bool ExtractVPXCodecDetails(const nsAString& aCodec, uint8_t& aProfile,
                             VideoColorSpace& aColorSpace) {
   // Assign default value.
   aChromaSubsampling = 1;
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint8_t fbFields[8] = {0, 0, 0, 1, 0, 0, 0, 0};
+    uint8_t fbCount = 0;
+    const int32_t fbRc = fb_dom_media_parse_vpx_codec_u16(
+        reinterpret_cast<const uint16_t*>(aCodec.BeginReading()),
+        static_cast<uint64_t>(aCodec.Length()), fbFields, &fbCount);
+    if (fbRc == 0) {
+      return false;
+    }
+    if (fbRc == 1 && fbCount >= 3 && fbCount <= 8) {
+      aProfile = fbFields[0];
+      aLevel = fbFields[1];
+      aBitDepth = fbFields[2];
+      if (fbCount >= 4) {
+        aChromaSubsampling = fbFields[3];
+      }
+      if (fbCount >= 5) {
+        aColorSpace.mPrimaries = static_cast<ColourPrimaries>(fbFields[4]);
+      }
+      if (fbCount >= 6) {
+        aColorSpace.mTransfer =
+            static_cast<TransferCharacteristics>(fbFields[5]);
+      }
+      if (fbCount >= 7) {
+        aColorSpace.mMatrix = static_cast<MatrixCoefficients>(fbFields[6]);
+      }
+      if (fbCount >= 8) {
+        aColorSpace.mRange = static_cast<ColorRange>(fbFields[7]);
+      }
+      return true;
+    }
+  }
+#endif
   auto splitter = aCodec.Split(u'.');
   auto fieldsItr = splitter.begin();
   auto fourCC = *fieldsItr;
@@ -477,6 +515,27 @@ bool ExtractVPXCodecDetails(const nsAString& aCodec, uint8_t& aProfile,
 bool ExtractH264CodecDetails(const nsAString& aCodec, uint8_t& aProfile,
                              uint8_t& aConstraint, H264_LEVEL& aLevel,
                              H264CodecStringStrictness aStrictness) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint8_t fbProfile = 0;
+    uint8_t fbConstraint = 0;
+    uint8_t fbLevel = 0;
+    const int32_t fbRc = fb_dom_media_parse_h264_codec_u16(
+        reinterpret_cast<const uint16_t*>(aCodec.BeginReading()),
+        static_cast<uint64_t>(aCodec.Length()),
+        aStrictness == H264CodecStringStrictness::Strict ? 1 : 0, &fbProfile,
+        &fbConstraint, &fbLevel);
+    if (fbRc == 0) {
+      return false;
+    }
+    if (fbRc == 1) {
+      aProfile = fbProfile;
+      aConstraint = fbConstraint;
+      aLevel = static_cast<H264_LEVEL>(fbLevel);
+      return true;
+    }
+  }
+#endif
   // H.264 codecs parameters have a type defined as avcN.PPCCLL, where
   // N = avc type. avc3 is avcc with SPS & PPS implicit (within stream)
   // PP = profile_idc, CC = constraint_set flags, LL = level_idc.
@@ -536,6 +595,11 @@ bool ExtractH264CodecDetails(const nsAString& aCodec, uint8_t& aProfile,
 
 bool IsH265ProfileRecognizable(uint8_t aProfile,
                                int32_t aProfileCompabilityFlags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_media_is_h265_profile_recognizable(aProfile,
+                                                   aProfileCompabilityFlags) ==
+         1;
+#else
   enum Profile {
     eUnknown,
     eHighThroughputScreenExtended,
@@ -604,16 +668,21 @@ bool IsH265ProfileRecognizable(uint8_t aProfile,
   }
 
   return p != eUnknown;
+#endif
 }
 
 // ISO/IEC 14496-15 Annex E.3: "the 32 bits of the
 // general_profile_compatibility_flags, but in reverse bit order."
 static uint32_t ReverseBitOrder(uint32_t aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_media_reverse_bits_u32(aValue);
+#else
   uint32_t reversed = 0;
   for (uint8_t bit = 0; bit < 32; bit++) {
     reversed |= ((aValue >> bit) & 1u) << (31 - bit);
   }
   return reversed;
+#endif
 }
 
 bool ExtractH265CodecDetails(const nsAString& aCodec,
@@ -1194,6 +1263,16 @@ bool IsH265CodecString(const nsAString& aCodec) {
 }
 
 bool IsAACCodecString(const nsAString& aCodec) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_dom_media_is_aac_codec_u16(
+        reinterpret_cast<const uint16_t*>(aCodec.BeginReading()),
+        static_cast<uint64_t>(aCodec.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   return aCodec.EqualsLiteral("mp4a.40.2") ||  // MPEG4 AAC-LC
          aCodec.EqualsLiteral(
              "mp4a.40.02") ||  // MPEG4 AAC-LC(for compatibility)
@@ -1320,6 +1399,16 @@ bool OnCellularConnection() {
 }
 
 bool IsWaveMimetype(const nsACString& aMimeType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_dom_media_is_wave_mime_u8(
+        reinterpret_cast<const uint8_t*>(aMimeType.BeginReading()),
+        static_cast<uint64_t>(aMimeType.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   return aMimeType.EqualsLiteral("audio/x-wav") ||
          aMimeType.EqualsLiteral("audio/wave; codecs=1") ||
          aMimeType.EqualsLiteral("audio/wave; codecs=3") ||
@@ -1343,12 +1432,29 @@ void DetermineResolutionForTelemetry(const MediaInfo& aInfo,
                       {1080, "720<h<=1080"}, {2160, "1080<h<=2160"}};
   const char* resolution = "h>2160";
   int32_t height = aInfo.mVideo.mDisplay.height;
+#ifdef MOZ_FIREBLOOD_GECKO
+  static constexpr const char* kResNames[7] = {
+      "0<h<=240",   "240<h<=480",  "480<h<=576", "576<h<=720",
+      "720<h<=1080", "1080<h<=2160", "h>2160"};
+  const int32_t fbBucket = fb_dom_media_resolution_bucket(height);
+  if (fbBucket >= 0 && fbBucket < 7) {
+    resolution = kResNames[fbBucket];
+  } else {
+    for (const auto& res : sResolutions) {
+      if (height <= res.mH) {
+        resolution = res.mRes;
+        break;
+      }
+    }
+  }
+#else
   for (const auto& res : sResolutions) {
     if (height <= res.mH) {
       resolution = res.mRes;
       break;
     }
   }
+#endif
   aResolutionOut.AppendASCII(resolution);
 }
 
