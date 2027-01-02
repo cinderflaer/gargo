@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/GamepadManager.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "VRManagerChild.h"
 #include "mozilla/ClearOnShutdown.h"
 #include "mozilla/Preferences.h"
@@ -389,7 +393,12 @@ bool GamepadManager::AxisMoveIsFirstIntent(nsGlobalWindowInner* aWindow,
     // Some controllers would send small axis values even they are just idle.
     // To avoid controllers be activated without its first intent.
     const GamepadAxisInformation& a = body.get_GamepadAxisInformation();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_gp_axis_below_threshold(a.value(),
+                                       AXIS_FIRST_INTENT_THRESHOLD_VALUE)) {
+#else
     if (abs(a.value()) < AXIS_FIRST_INTENT_THRESHOLD_VALUE) {
+#endif
       return false;
     }
   }
@@ -418,9 +427,15 @@ bool GamepadManager::EventContainsUserGesture(
     case GamepadChangeEventBody::TGamepadAxisInformation: {
       const GamepadAxisInformation& a = body.get_GamepadAxisInformation();
       double oldValue = 0.0;
+#ifdef MOZ_FIREBLOOD_GECKO
+      return aGamepad->GetAxis(a.axis(), &oldValue) &&
+             fb_dom_gp_axis_gesture_crossed(
+                 oldValue, a.value(), AXIS_FIRST_INTENT_THRESHOLD_VALUE);
+#else
       return aGamepad->GetAxis(a.axis(), &oldValue) &&
              abs(oldValue) < AXIS_FIRST_INTENT_THRESHOLD_VALUE &&
              abs(a.value()) >= AXIS_FIRST_INTENT_THRESHOLD_VALUE;
+#endif
     }
     default:
       // The spec's "contains a gamepad user gesture" is defined only in

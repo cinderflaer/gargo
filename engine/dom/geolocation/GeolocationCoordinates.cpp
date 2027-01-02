@@ -4,6 +4,16 @@
 
 #include "mozilla/dom/GeolocationCoordinates.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  define FB_GEO_VALID_COORD_(v) (fb_dom_geo_is_valid_coord(v) != 0)
+#else
+#  define FB_GEO_VALID_COORD_(v) (!std::isnan(v))
+#endif
+
 #include "mozilla/dom/GeolocationCoordinatesBinding.h"
 #include "mozilla/dom/GeolocationPosition.h"
 
@@ -44,7 +54,7 @@ JSObject* GeolocationCoordinates::WrapObject(
     double value;                                              \
     mCoords->Get##name(&value);                                \
     Nullable<double> rv;                                       \
-    if (!std::isnan(value)) {                                  \
+    if (FB_GEO_VALID_COORD_(value)) {                          \
       rv.SetValue(value);                                      \
     }                                                          \
     return rv;                                                 \

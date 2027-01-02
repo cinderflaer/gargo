@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/DOMRect.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <cmath>
 
 #include "js/StructuredClone.h"
@@ -149,7 +153,13 @@ JSObject* DOMRectList::WrapObject(JSContext* cx,
   return mozilla::dom::DOMRectList_Binding::Wrap(cx, this, aGivenProto);
 }
 
-static double RoundFloat(double aValue) { return floor(aValue + 0.5); }
+static double RoundFloat(double aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_rect_round_float(aValue);
+#else
+  return floor(aValue + 0.5);
+#endif
+}
 
 void DOMRect::SetLayoutRect(const nsRect& aLayoutRect) {
   double scale = 65536.0;

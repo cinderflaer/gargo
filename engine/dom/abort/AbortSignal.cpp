@@ -4,6 +4,10 @@
 
 #include "AbortSignal.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/RefPtr.h"
 #include "mozilla/dom/AbortSignalBinding.h"
 #include "mozilla/dom/DOMException.h"
@@ -290,10 +294,14 @@ already_AddRefed<AbortSignal> AbortSignal::Timeout(GlobalObject& aGlobal,
       new AbortSignalTimeoutHandler(aGlobal.Context(), signal);
 
   // Note: We only supports int32_t range intervals
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t timeout = fb_dom_abort_clamp_timeout_i32(aMilliseconds);
+#else
   int32_t timeout =
       aMilliseconds > uint64_t(std::numeric_limits<int32_t>::max())
           ? std::numeric_limits<int32_t>::max()
           : static_cast<int32_t>(aMilliseconds);
+#endif
 
   SetTimeoutForGlobal(aGlobal, *handler, timeout, aRv);
   if (aRv.Failed()) {

@@ -4,6 +4,10 @@
 
 #include "nsQueryContentEventResult.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <utility>
 
 #include "mozilla/TextEvents.h"
@@ -18,20 +22,46 @@ using namespace mozilla;
  ******************************************************************************/
 
 static bool IsNotFoundPropertyAvailable(EventMessage aEventMessage) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_qcer_is_not_found_avail(
+      static_cast<uint32_t>(aEventMessage),
+      static_cast<uint32_t>(eQuerySelectedText),
+      static_cast<uint32_t>(eQueryCharacterAtPoint));
+#else
   return aEventMessage == eQuerySelectedText ||
          aEventMessage == eQueryCharacterAtPoint;
+#endif
 }
 
 static bool IsOffsetPropertyAvailable(EventMessage aEventMessage) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_qcer_is_offset_avail(
+      static_cast<uint32_t>(aEventMessage),
+      static_cast<uint32_t>(eQueryTextContent),
+      static_cast<uint32_t>(eQueryTextRect),
+      static_cast<uint32_t>(eQueryCaretRect),
+      static_cast<uint32_t>(eQuerySelectedText),
+      static_cast<uint32_t>(eQueryCharacterAtPoint));
+#else
   return aEventMessage == eQueryTextContent ||
          aEventMessage == eQueryTextRect || aEventMessage == eQueryCaretRect ||
          IsNotFoundPropertyAvailable(aEventMessage);
+#endif
 }
 
 static bool IsRectRelatedPropertyAvailable(EventMessage aEventMessage) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_qcer_is_rect_avail(
+      static_cast<uint32_t>(aEventMessage),
+      static_cast<uint32_t>(eQueryCaretRect),
+      static_cast<uint32_t>(eQueryTextRect),
+      static_cast<uint32_t>(eQueryEditorRect),
+      static_cast<uint32_t>(eQueryCharacterAtPoint));
+#else
   return aEventMessage == eQueryCaretRect || aEventMessage == eQueryTextRect ||
          aEventMessage == eQueryEditorRect ||
          aEventMessage == eQueryCharacterAtPoint;
+#endif
 }
 
 /******************************************************************************

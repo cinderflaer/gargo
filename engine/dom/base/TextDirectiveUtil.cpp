@@ -3,6 +3,10 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 #include "TextDirectiveUtil.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "ContentIterator.h"
 #include "Document.h"
 #include "Text.h"
@@ -47,10 +51,15 @@ Result<nsString, ErrorResult> TextDirectiveUtil::RangeContentAsString(
     }
     const uint32_t startOffset =
         current == aRange->GetStartContainer() ? aRange->StartOffset() : 0;
+    const uint32_t rawEnd =
+        current == aRange->GetEndContainer() ? aRange->EndOffset()
+                                             : current->Length();
+#ifdef MOZ_FIREBLOOD_GECKO
     const uint32_t endOffset =
-        std::min(current == aRange->GetEndContainer() ? aRange->EndOffset()
-                                                      : current->Length(),
-                 current->Length());
+        fb_dom_text_dir_min_u32(rawEnd, current->Length());
+#else
+    const uint32_t endOffset = std::min(rawEnd, current->Length());
+#endif
     const Text* text = Text::FromNode(current);
     text->DataBuffer().AppendTo(content, startOffset, endOffset - startOffset);
   }

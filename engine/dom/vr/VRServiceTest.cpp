@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/VRServiceTest.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "VRManagerChild.h"
 #include "VRPuppetCommandBuffer.h"
 #include "mozilla/dom/GamepadPoseState.h"
@@ -622,10 +626,15 @@ void VRServiceTest::WaitHapticIntensity(uint32_t aControllerIdx,
   }
   // convert to 16.16 fixed point.  This must match conversion in
   // VRPuppetCommandBuffer::RunCommand
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t iIntensity =
+      fb_dom_vrst_intensity_to_u16_16(static_cast<float>(aIntensity));
+#else
   uint64_t iIntensity = round((float)aIntensity * (1 << 16));
   if (iIntensity > 0xffffffff) {
     iIntensity = 0xffffffff;
   }
+#endif
   AddCommand((uint64_t)VRPuppet_Command::VRPuppet_WaitHapticIntensity |
              ((uint64_t)aControllerIdx << 40) | ((uint64_t)aHapticIdx << 32) |
              iIntensity);

@@ -4,6 +4,10 @@
 
 #include "SharedStringMap.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "MemMapSnapshot.h"
 #include "ScriptPreloader-inl.h"
 #include "mozilla/BinarySearch.h"
@@ -20,8 +24,13 @@ namespace dom::ipc {
 static constexpr uint32_t kSharedStringMapMagic = 0x9e3779b9;
 
 static inline size_t GetAlignmentOffset(size_t aOffset, size_t aAlign) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<size_t>(fb_dom_ipc_alignment_offset(
+      static_cast<uint64_t>(aOffset), static_cast<uint64_t>(aAlign)));
+#else
   auto mod = aOffset % aAlign;
   return mod ? aAlign - mod : 0;
+#endif
 }
 
 SharedStringMap::SharedStringMap(const ReadOnlySharedMemoryHandle& aMapHandle) {

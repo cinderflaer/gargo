@@ -4,6 +4,10 @@
 
 #include "txMozillaXMLOutput.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <algorithm>
 
 #include "mozilla/CycleCollectedJSContext.h"
@@ -573,7 +577,11 @@ nsresult txMozillaXMLOutput::createTxWrapper() {
       // The new documentElement should go after the document type.
       // This is needed for cases when there is no existing
       // documentElement in the document.
+#ifdef MOZ_FIREBLOOD_GECKO
+      rootLocation = fb_dom_txmo_max_u32(rootLocation, j + 1);
+#else
       rootLocation = std::max(rootLocation, j + 1);
+#endif
       ++j;
 #endif
     } else {

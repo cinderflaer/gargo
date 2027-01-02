@@ -4,6 +4,10 @@
 
 #include "SVGGeometryProperty.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "SVGCircleElement.h"
 #include "SVGEllipseElement.h"
 #include "SVGForeignObjectElement.h"
@@ -39,9 +43,18 @@ NonCustomCSSPropertyId AttrEnumToCSSPropId(const SVGElement* aElement,
 }
 
 bool IsNonNegativeGeometryProperty(NonCustomCSSPropertyId aProp) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_svggp_is_nonneg_prop(
+      static_cast<uint32_t>(aProp), static_cast<uint32_t>(eCSSProperty_r),
+      static_cast<uint32_t>(eCSSProperty_rx),
+      static_cast<uint32_t>(eCSSProperty_ry),
+      static_cast<uint32_t>(eCSSProperty_width),
+      static_cast<uint32_t>(eCSSProperty_height));
+#else
   return aProp == eCSSProperty_r || aProp == eCSSProperty_rx ||
          aProp == eCSSProperty_ry || aProp == eCSSProperty_width ||
          aProp == eCSSProperty_height;
+#endif
 }
 
 bool ElementMapsLengthsToStyle(SVGElement const* aElement) {

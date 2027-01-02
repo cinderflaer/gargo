@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/XRSession.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "VRDisplayClient.h"
 #include "VRDisplayPresentation.h"
 #include "VRLayerChild.h"
@@ -267,6 +271,12 @@ void XRSession::ApplyPendingRenderState() {
   const float kEpsilon = 0.00001f;
   double depthNear = mActiveRenderState->DepthNear();
   double depthFar = mActiveRenderState->DepthFar();
+#ifdef MOZ_FIREBLOOD_GECKO
+  depthNear = fb_dom_xrs_clamp_depth_nonneg(depthNear);
+  depthFar = fb_dom_xrs_clamp_depth_nonneg(depthFar);
+  // Ensure at least a small distance between the near and far planes
+  depthFar = fb_dom_xrs_ensure_depth_far(depthNear, depthFar, kEpsilon);
+#else
   if (depthNear < 0.0f) {
     depthNear = 0.0f;
   }
@@ -277,6 +287,7 @@ void XRSession::ApplyPendingRenderState() {
   if (fabs(depthFar - depthNear) < kEpsilon) {
     depthFar = depthNear + kEpsilon;
   }
+#endif
   mActiveRenderState->SetDepthNear(depthNear);
   mActiveRenderState->SetDepthFar(depthFar);
 

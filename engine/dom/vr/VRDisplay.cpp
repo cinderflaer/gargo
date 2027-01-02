@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/VRDisplay.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "Navigator.h"
 #include "VRDisplayClient.h"
 #include "VRDisplayPresentation.h"
@@ -749,9 +753,13 @@ void VRFrameInfo::Update(const gfx::VRDisplayInfo& aInfo,
 
   // Avoid division by zero within ConstructProjectionMatrix
   const float kEpsilon = 0.00001f;
+#ifdef MOZ_FIREBLOOD_GECKO
+  aDepthFar = fb_dom_vrd_ensure_depth_far(aDepthNear, aDepthFar, kEpsilon);
+#else
   if (fabs(aDepthFar - aDepthNear) < kEpsilon) {
     aDepthFar = aDepthNear + kEpsilon;
   }
+#endif
 
   const gfx::VRFieldOfView leftFOV =
       aInfo.mDisplayState.eyeFOV[gfx::VRDisplayState::Eye_Left];

@@ -7,6 +7,10 @@
 
 #include "mozilla/EventListenerManager.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "EventListenerService.h"
 #include "js/ColumnNumber.h"      // JS::ColumnNumberOneOrigin
 #include "js/EnvironmentChain.h"  // JS::EnvironmentChain
@@ -878,12 +882,20 @@ void EventListenerManager::RemoveEventListenerInternal(
 }
 
 static bool IsDefaultPassiveWhenOnRoot(EventMessage aMessage) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_elm_is_default_passive_root(
+      static_cast<uint32_t>(aMessage), static_cast<uint32_t>(eTouchStart),
+      static_cast<uint32_t>(eTouchMove), static_cast<uint32_t>(eWheel),
+      static_cast<uint32_t>(eLegacyMouseLineOrPageScroll),
+      static_cast<uint32_t>(eLegacyMousePixelScroll));
+#else
   if (aMessage == eTouchStart || aMessage == eTouchMove || aMessage == eWheel ||
       aMessage == eLegacyMouseLineOrPageScroll ||
       aMessage == eLegacyMousePixelScroll) {
     return true;
   }
   return false;
+#endif
 }
 
 static bool IsRootEventTarget(EventTarget* aTarget) {

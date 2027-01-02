@@ -6527,8 +6527,13 @@ void CanvasRenderingContext2D::DrawImage(const CanvasImageSource& aImage,
   // smoothing when down-scaling matches chromium's behavior.
   // If any dimension is up-scaled, we consider the image as being up-scaled.
   auto scale = mTarget->GetTransform().ScaleFactors();
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool isDownScale =
+      fb_dom_c2d_is_downscale(aDw, scale.xScale, aSw, aDh, scale.yScale, aSh);
+#else
   bool isDownScale =
       aDw * Abs(scale.xScale) < aSw && aDh * Abs(scale.yScale) < aSh;
+#endif
 
   SamplingFilter samplingFilter;
   AntialiasMode antialiasMode;
@@ -7429,8 +7434,13 @@ already_AddRefed<ImageData> CanvasRenderingContext2D::CreateImageData(
     return nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t w = fb_dom_c2d_abs_i32_to_u32(aSw);
+  uint32_t h = fb_dom_c2d_abs_i32_to_u32(aSh);
+#else
   uint32_t w = Abs(aSw);
   uint32_t h = Abs(aSh);
+#endif
 
   return dom::CreateImageData(aCx, this, w, h, aSettings, aError);
 }

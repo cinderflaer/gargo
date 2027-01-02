@@ -4,6 +4,10 @@
 
 #include "ActorsParentCommon.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 // local includes
 #include "DatabaseFileInfo.h"
 #include "DatabaseFileManager.h"
@@ -166,6 +170,9 @@ class SandboxHolder final {
 };
 
 uint32_t CompressedByteCountForNumber(uint64_t aNumber) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_idb_compressed_byte_count(aNumber);
+#else
   // All bytes have 7 bits available.
   uint32_t count = 1;
   while ((aNumber >>= 7)) {
@@ -173,6 +180,7 @@ uint32_t CompressedByteCountForNumber(uint64_t aNumber) {
   }
 
   return count;
+#endif
 }
 
 uint32_t CompressedByteCountForIndexId(IndexOrObjectStoreId aIndexId) {

@@ -225,11 +225,15 @@ double HTMLMeterElement::Optimum() const {
 
   double optimum = attrOptimum->GetDoubleValue();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_meter_clamp_optimum(optimum, min, max);
+#else
   if (optimum <= min) {
     return min;
   }
 
   return std::min(optimum, max);
+#endif
 }
 
 ElementState HTMLMeterElement::GetOptimumState() const {

@@ -7997,8 +7997,13 @@ EventStateManager::WheelPrefs::ComputeActionFor(
   Index index = GetIndexFor(aEvent);
   Init(index);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool deltaXPreferred = fb_dom_esm_delta_x_preferred(
+      aEvent->mDeltaX, aEvent->mDeltaY, aEvent->mDeltaZ);
+#else
   bool deltaXPreferred = (Abs(aEvent->mDeltaX) > Abs(aEvent->mDeltaY) &&
                           Abs(aEvent->mDeltaX) > Abs(aEvent->mDeltaZ));
+#endif
   Action* actions = deltaXPreferred ? mOverriddenActionsX : mActions;
   if (actions[index] == ACTION_NONE || actions[index] == ACTION_SCROLL ||
       actions[index] == ACTION_HORIZONTALIZED_SCROLL) {
@@ -8098,8 +8103,14 @@ bool EventStateManager::WheelPrefs::IsOverOnePageScrollAllowedX(
 
   Index index = GetIndexFor(aEvent);
   Init(index);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_esm_abs_multiplier_ge(
+      mMultiplierX[index],
+      MIN_MULTIPLIER_VALUE_ALLOWING_OVER_ONE_PAGE_SCROLL);
+#else
   return Abs(mMultiplierX[index]) >=
          MIN_MULTIPLIER_VALUE_ALLOWING_OVER_ONE_PAGE_SCROLL;
+#endif
 }
 
 bool EventStateManager::WheelPrefs::IsOverOnePageScrollAllowedY(
@@ -8110,8 +8121,14 @@ bool EventStateManager::WheelPrefs::IsOverOnePageScrollAllowedY(
 
   Index index = GetIndexFor(aEvent);
   Init(index);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_esm_abs_multiplier_ge(
+      mMultiplierY[index],
+      MIN_MULTIPLIER_VALUE_ALLOWING_OVER_ONE_PAGE_SCROLL);
+#else
   return Abs(mMultiplierY[index]) >=
          MIN_MULTIPLIER_VALUE_ALLOWING_OVER_ONE_PAGE_SCROLL;
+#endif
 }
 
 void EventStateManager::UpdateGestureContent(nsIContent* aContent) {

@@ -320,7 +320,11 @@ void nsGenericHTMLElement::SetHidden(
   // 6. Otherwise, if the given value is NaN, then remove the hidden attribute.
   else if (value.IsUnrestrictedDouble()) {
     double d = value.GetAsUnrestrictedDouble();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_html_is_zero_or_nan(d)) {
+#else
     if (d == 0.0 || std::isnan(d)) {
+#endif
       isHidden = false;
     }
   }

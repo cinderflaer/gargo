@@ -4,6 +4,10 @@
 
 #include <math.h>
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <algorithm>
 
 #include "mozilla/FloatingPoint.h"
@@ -115,11 +119,19 @@ double txDouble::toDouble(const nsAString& aSrc) {
 void txDouble::toString(double aValue, nsAString& aDest) {
   // check for special cases
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_txd_is_nan(aValue)) {
+#else
   if (std::isnan(aValue)) {
+#endif
     aDest.AppendLiteral("NaN");
     return;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_txd_is_inf(aValue)) {
+#else
   if (std::isinf(aValue)) {
+#endif
     if (aValue < 0) aDest.Append(char16_t('-'));
     aDest.AppendLiteral("Infinity");
     return;

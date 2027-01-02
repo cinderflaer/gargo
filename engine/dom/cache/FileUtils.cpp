@@ -3,6 +3,10 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "CacheCipherKeyManager.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "DBSchema.h"
 #include "FileUtilsImpl.h"
 #include "mozilla/ScopeExit.h"
@@ -382,7 +386,11 @@ int64_t RoundUp(const int64_t aX, const int64_t aY) {
   MOZ_DIAGNOSTIC_ASSERT(aY > 0);
 
   MOZ_DIAGNOSTIC_ASSERT(INT64_MAX - ((aX - 1) / aY) * aY >= aY);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_cache_round_up(aX, aY);
+#else
   return aY + ((aX - 1) / aY) * aY;
+#endif
 }
 
 int64_t BodyGeneratePadding(const int64_t aBodyFileSize,

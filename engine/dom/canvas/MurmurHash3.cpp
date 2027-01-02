@@ -9,6 +9,10 @@
 
 #include "MurmurHash3.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 namespace {
 
 //-----------------------------------------------------------------------------
@@ -35,11 +39,19 @@ namespace {
 #  define FORCE_INLINE inline
 
 inline uint32_t rotl32(uint32_t x, int8_t r) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_mmh3_rotl32(x, r);
+#else
   return (x << r) | (x >> (32 - r));
+#endif
 }
 
 inline uint64_t rotl64(uint64_t x, int8_t r) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_mmh3_rotl64(x, r);
+#else
   return (x << r) | (x >> (64 - r));
+#endif
 }
 
 #  define ROTL32(x, y) rotl32(x, y)
@@ -61,6 +73,9 @@ FORCE_INLINE uint64_t getblock(const uint64_t* p, int i) { return p[i]; }
 // Finalization mix - force all bits of a hash block to avalanche
 
 FORCE_INLINE uint32_t fmix(uint32_t h) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_mmh3_fmix32(h);
+#else
   h ^= h >> 16;
   h *= 0x85ebca6b;
   h ^= h >> 13;
@@ -68,11 +83,15 @@ FORCE_INLINE uint32_t fmix(uint32_t h) {
   h ^= h >> 16;
 
   return h;
+#endif
 }
 
 //----------
 
 FORCE_INLINE uint64_t fmix(uint64_t k) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_mmh3_fmix64(k);
+#else
   k ^= k >> 33;
   k *= BIG_CONSTANT(0xff51afd7ed558ccd);
   k ^= k >> 33;
@@ -80,6 +99,7 @@ FORCE_INLINE uint64_t fmix(uint64_t k) {
   k ^= k >> 33;
 
   return k;
+#endif
 }
 
 }  // unnamed namespace

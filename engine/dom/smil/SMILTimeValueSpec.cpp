@@ -4,6 +4,10 @@
 
 #include "mozilla/SMILTimeValueSpec.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <limits>
 
 #include "mozilla/EventListenerManager.h"
@@ -362,8 +366,12 @@ bool SMILTimeValueSpec::ApplyOffset(SMILTimeValue& aTime) const {
 
   double resultAsDouble =
       (double)aTime.GetMillis() + mParams.mOffset.GetMillis();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_dom_smil_time_in_i64_range(resultAsDouble)) {
+#else
   if (resultAsDouble > double(std::numeric_limits<SMILTime>::max()) ||
       resultAsDouble < double(std::numeric_limits<SMILTime>::min())) {
+#endif
     return false;
   }
   aTime.SetMillis(aTime.GetMillis() + mParams.mOffset.GetMillis());

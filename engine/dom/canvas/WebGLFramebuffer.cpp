@@ -4,6 +4,10 @@
 
 #include "WebGLFramebuffer.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 // You know it's going to be fun when these two show up:
 #include <algorithm>
 
@@ -1581,14 +1585,26 @@ void WebGLFramebuffer::BlitFramebuffer(WebGLContext* webgl, GLint _srcX0,
     const auto dstRectDiff = dstP1f - dstP0f;
 
     // Skip if zero-sized.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wglfb_is_zero_sized_f32(srcRectDiff.x, srcRectDiff.y) ||
+        fb_dom_wglfb_is_zero_sized_f32(dstRectDiff.x, dstRectDiff.y)) {
+#else
     if (!srcRectDiff.x || !srcRectDiff.y || !dstRectDiff.x || !dstRectDiff.y) {
+#endif
       srcP0 = srcP1 = dstP0 = dstP1 = {0, 0};
       return;
     }
 
     // Clamp the rect points
+#ifdef MOZ_FIREBLOOD_GECKO
+    const auto srcQ0 = vec2{fb_dom_wglfb_clamp_f32(srcP0f.x, zero2f.x, srcSizef.x),
+                            fb_dom_wglfb_clamp_f32(srcP0f.y, zero2f.y, srcSizef.y)};
+    const auto srcQ1 = vec2{fb_dom_wglfb_clamp_f32(srcP1f.x, zero2f.x, srcSizef.x),
+                            fb_dom_wglfb_clamp_f32(srcP1f.y, zero2f.y, srcSizef.y)};
+#else
     const auto srcQ0 = srcP0f.Clamp(zero2f, srcSizef);
     const auto srcQ1 = srcP1f.Clamp(zero2f, srcSizef);
+#endif
 
     // Normalized to the [0,1] abstact copy rect
     const auto srcQ0Norm = (srcQ0 - srcP0f) / srcRectDiff;
@@ -1622,10 +1638,21 @@ void WebGLFramebuffer::BlitFramebuffer(WebGLContext* webgl, GLint _srcX0,
   }();
 
   bool inBounds = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+  inBounds &= fb_dom_wglfb_in_bounds_i32(srcP0.x, 0, srcSize.x) &&
+              fb_dom_wglfb_in_bounds_i32(srcP0.y, 0, srcSize.y);
+  inBounds &= fb_dom_wglfb_in_bounds_i32(srcP1.x, 0, srcSize.x) &&
+              fb_dom_wglfb_in_bounds_i32(srcP1.y, 0, srcSize.y);
+  inBounds &= fb_dom_wglfb_in_bounds_i32(dstP0.x, 0, dstSize.x) &&
+              fb_dom_wglfb_in_bounds_i32(dstP0.y, 0, dstSize.y);
+  inBounds &= fb_dom_wglfb_in_bounds_i32(dstP1.x, 0, dstSize.x) &&
+              fb_dom_wglfb_in_bounds_i32(dstP1.y, 0, dstSize.y);
+#else
   inBounds &= (srcP0 == srcP0.Clamp({0, 0}, AsVec(srcSize)));
   inBounds &= (srcP1 == srcP1.Clamp({0, 0}, AsVec(srcSize)));
   inBounds &= (dstP0 == dstP0.Clamp({0, 0}, AsVec(dstSize)));
   inBounds &= (dstP1 == dstP1.Clamp({0, 0}, AsVec(dstSize)));
+#endif
   if (!inBounds) {
     webgl->ErrorImplementationBug(
         "Subrects still not within src and dst after constraining.");
