@@ -1974,7 +1974,11 @@ class nsCycleCollectorLogger final : public nsICycleCollectorListener {
   }
 
   NS_IMETHOD SetLogSink(nsICycleCollectorLogSink* aLogSink) override {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cc5_has_sink(aLogSink ? 1u : 0u) == 0u) {
+#else
     if (!aLogSink) {
+#endif
       return NS_ERROR_INVALID_ARG;
     }
     mLogSink = aLogSink;
@@ -1986,6 +1990,33 @@ class nsCycleCollectorLogger final : public nsICycleCollectorListener {
 
     mCurrentAddress.AssignLiteral("0x");
     ClearDescribers();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cc5_log_disabled(mDisableLog ? 1u : 0u) != 0u) {
+      return NS_OK;
+    }
+
+    FILE* gcLog;
+    rv = mLogSink->Open(&gcLog, &mCCLog);
+    if (fb_xpcom_cc5_rv_failed(static_cast<uint32_t>(rv)) != 0u) {
+      return rv;
+    }
+    // Dump the JS heap.
+    if (fb_xpcom_cc5_has_gc_log(gcLog ? 1u : 0u) != 0u) {
+      CollectorData* data = sCollectorData.get();
+      if (fb_xpcom_cc5_has_data_ctx(data ? 1u : 0u,
+                                    (data && data->mContext) ? 1u : 0u) != 0u) {
+        data->mContext->Runtime()->DumpJSHeap(gcLog);
+      }
+      rv = mLogSink->CloseGCLog();
+      if (fb_xpcom_cc5_rv_failed(static_cast<uint32_t>(rv)) != 0u) {
+        return rv;
+      }
+    }
+    fprintf(mCCLog, "# WantAllTraces=%s\n",
+            fb_xpcom_cc5_want_all_traces(mWantAllTraces ? 1u : 0u) != 0u
+                ? "true"
+                : "false");
+#else
     if (mDisableLog) {
       return NS_OK;
     }
@@ -2003,15 +2034,25 @@ class nsCycleCollectorLogger final : public nsICycleCollectorListener {
       NS_ENSURE_SUCCESS(rv, rv);
     }
     fprintf(mCCLog, "# WantAllTraces=%s\n", mWantAllTraces ? "true" : "false");
+#endif
     return NS_OK;
   }
   void NoteRefCountedObject(uint64_t aAddress, uint32_t aRefCount,
                             const char* aObjectDescription) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cc5_should_log_rc(mDisableLog ? 1u : 0u) != 0u) {
+      fprintf(mCCLog, "%p [rc=%u] %s\n", (void*)aAddress, aRefCount,
+              aObjectDescription);
+    }
+    if (fb_xpcom_cc5_want_after_proc(mWantAfterProcessing ? 1u : 0u) != 0u) {
+      MOZ_ASSERT(fb_xpcom_cc5_is_zero_rc(0u) != 0u);
+#else
     if (!mDisableLog) {
       fprintf(mCCLog, "%p [rc=%u] %s\n", (void*)aAddress, aRefCount,
               aObjectDescription);
     }
     if (mWantAfterProcessing) {
+#endif
       CCGraphDescriber* d = new CCGraphDescriber();
       mDescribers.insertBack(d);
       mCurrentAddress.AssignLiteral("0x");
@@ -2025,6 +2066,31 @@ class nsCycleCollectorLogger final : public nsICycleCollectorListener {
   void NoteGCedObject(uint64_t aAddress, bool aMarked,
                       const char* aObjectDescription,
                       uint64_t aCompartmentAddress) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cc5_log_enabled(mDisableLog ? 1u : 0u) != 0u) {
+      fprintf(mCCLog, "%p [gc%s] %s\n", (void*)aAddress,
+              fb_xpcom_cc5_is_marked(aMarked ? 1u : 0u) != 0u ? ".marked" : "",
+              aObjectDescription);
+    }
+    if (fb_xpcom_cc5_should_describe(mWantAfterProcessing ? 1u : 0u) != 0u) {
+      CCGraphDescriber* d = new CCGraphDescriber();
+      mDescribers.insertBack(d);
+      mCurrentAddress.AssignLiteral("0x");
+      mCurrentAddress.AppendInt(aAddress, 16);
+      d->mType = static_cast<CCGraphDescriber::Type>(fb_xpcom_cc5_gc_desc_type(
+          aMarked ? 1u : 0u,
+          static_cast<uint32_t>(CCGraphDescriber::eGCMarkedObject),
+          static_cast<uint32_t>(CCGraphDescriber::eGCedObject)));
+      d->mAddress = mCurrentAddress;
+      d->mName.Append(aObjectDescription);
+      if (fb_xpcom_cc5_has_compartment(aCompartmentAddress) != 0u) {
+        d->mCompartmentOrToAddress.AssignLiteral("0x");
+        d->mCompartmentOrToAddress.AppendInt(aCompartmentAddress, 16);
+      } else {
+        d->mCompartmentOrToAddress.SetIsVoid(true);
+      }
+    }
+#else
     if (!mDisableLog) {
       fprintf(mCCLog, "%p [gc%s] %s\n", (void*)aAddress,
               aMarked ? ".marked" : "", aObjectDescription);
@@ -2045,12 +2111,21 @@ class nsCycleCollectorLogger final : public nsICycleCollectorListener {
         d->mCompartmentOrToAddress.SetIsVoid(true);
       }
     }
+#endif
   }
   void NoteEdge(uint64_t aToAddress, const char* aEdgeName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cc5_log_enabled(mDisableLog ? 1u : 0u) != 0u) {
+      fprintf(mCCLog, "> %p %s\n", (void*)aToAddress, aEdgeName);
+    }
+    if (fb_xpcom_cc5_want_after_proc(mWantAfterProcessing ? 1u : 0u) != 0u) {
+      MOZ_ASSERT(fb_xpcom_cc5_has_addr(1u) != 0u);
+#else
     if (!mDisableLog) {
       fprintf(mCCLog, "> %p %s\n", (void*)aToAddress, aEdgeName);
     }
     if (mWantAfterProcessing) {
+#endif
       CCGraphDescriber* d = new CCGraphDescriber();
       mDescribers.insertBack(d);
       d->mType = CCGraphDescriber::eEdge;
@@ -2062,10 +2137,18 @@ class nsCycleCollectorLogger final : public nsICycleCollectorListener {
   }
   void NoteWeakMapEntry(uint64_t aMap, uint64_t aKey, uint64_t aKeyDelegate,
                         uint64_t aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cc5_log_enabled(mDisableLog ? 1u : 0u) != 0u) {
+      MOZ_ASSERT(fb_xpcom_cc5_has_weak_map_key(1u, 1u) != 0u);
+      fprintf(mCCLog, "WeakMapEntry map=%p key=%p keyDelegate=%p value=%p\n",
+              (void*)aMap, (void*)aKey, (void*)aKeyDelegate, (void*)aValue);
+    }
+#else
     if (!mDisableLog) {
       fprintf(mCCLog, "WeakMapEntry map=%p key=%p keyDelegate=%p value=%p\n",
               (void*)aMap, (void*)aKey, (void*)aKeyDelegate, (void*)aValue);
     }
+#endif
     if (mWantAfterProcessing) {
       CCGraphDescriber* d = new CCGraphDescriber();
       mDescribers.insertBack(d);
@@ -2081,21 +2164,37 @@ class nsCycleCollectorLogger final : public nsICycleCollectorListener {
     }
   }
   void NoteIncrementalRoot(uint64_t aAddress) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cc5_log_enabled(mDisableLog ? 1u : 0u) != 0u) {
+#else
     if (!mDisableLog) {
+#endif
       fprintf(mCCLog, "IncrementalRoot %p\n", (void*)aAddress);
     }
     // We don't support after-processing for incremental roots.
   }
   void BeginResults() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cc5_log_enabled(mDisableLog ? 1u : 0u) != 0u) {
+#else
     if (!mDisableLog) {
+#endif
       fputs("==========\n", mCCLog);
     }
   }
   void DescribeRoot(uint64_t aAddress, uint32_t aKnownEdges) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cc5_log_enabled(mDisableLog ? 1u : 0u) != 0u) {
+      fprintf(mCCLog, "%p [known=%u]\n", (void*)aAddress, aKnownEdges);
+    }
+    if (fb_xpcom_cc5_want_after_proc(mWantAfterProcessing ? 1u : 0u) != 0u) {
+      MOZ_ASSERT(fb_xpcom_cc5_has_known_edges(1u) != 0u);
+#else
     if (!mDisableLog) {
       fprintf(mCCLog, "%p [known=%u]\n", (void*)aAddress, aKnownEdges);
     }
     if (mWantAfterProcessing) {
+#endif
       CCGraphDescriber* d = new CCGraphDescriber();
       mDescribers.insertBack(d);
       d->mType = CCGraphDescriber::eRoot;

@@ -2504,6 +2504,19 @@ nsresult nsMemoryReporterManager::RegisterReporterHelper(
   // This method is thread-safe.
   mozilla::MutexAutoLock autoLock(mMutex);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_mrm3_reg_blocked_noforce(mIsRegistrationBlocked ? 1u : 0u,
+                                        aForce ? 1u : 0u) != 0u) {
+    MOZ_ASSERT(fb_xpcom_mrm3_can_register(0u, 0u) != 0u);
+    return NS_ERROR_FAILURE;
+  }
+
+  if (fb_xpcom_mrm3_already_registered(
+          mStrongReporters->Contains(aReporter) ? 1u : 0u,
+          mWeakReporters->Contains(aReporter) ? 1u : 0u) != 0u) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (mIsRegistrationBlocked && !aForce) {
     return NS_ERROR_FAILURE;
   }
@@ -2512,6 +2525,7 @@ nsresult nsMemoryReporterManager::RegisterReporterHelper(
       mWeakReporters->Contains(aReporter)) {
     return NS_ERROR_FAILURE;
   }
+#endif
 
   // If |aStrong| is true, |aReporter| may have a refcnt of 0, so we take
   // a kung fu death grip before calling PutEntry.  Otherwise, if PutEntry
@@ -2524,6 +2538,29 @@ nsresult nsMemoryReporterManager::RegisterReporterHelper(
   // If |aStrong| is false, we require that |aReporter| have a non-zero
   // refcnt.
   //
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_mrm3_is_strong_reg(aStrong ? 1u : 0u) != 0u) {
+    nsCOMPtr<nsIMemoryReporter> kungFuDeathGrip = aReporter;
+    mStrongReporters->InsertOrUpdate(
+        aReporter, fb_xpcom_mrm3_is_async_flag(aIsAsync ? 1u : 0u) != 0u);
+    CrashIfRefcountIsZero(aReporter);
+  } else {
+    CrashIfRefcountIsZero(aReporter);
+    nsCOMPtr<nsIXPConnectWrappedJS> jsComponent = do_QueryInterface(aReporter);
+    if (fb_xpcom_mrm3_is_wrapped_js(jsComponent ? 1u : 0u) != 0u) {
+      // We cannot allow non-native reporters (WrappedJS), since we'll be
+      // holding onto a raw pointer, which would point to the wrapper,
+      // and that wrapper is likely to go away as soon as this register
+      // call finishes.  This would then lead to subsequent crashes in
+      // CollectReports().
+      return NS_ERROR_XPC_BAD_CONVERT_JS;
+    }
+    MOZ_ASSERT(fb_xpcom_mrm3_is_force_flag(aForce ? 1u : 0u) ==
+               (aForce ? 1u : 0u));
+    mWeakReporters->InsertOrUpdate(
+        aReporter, fb_xpcom_mrm3_is_async_flag(aIsAsync ? 1u : 0u) != 0u);
+  }
+#else
   if (aStrong) {
     nsCOMPtr<nsIMemoryReporter> kungFuDeathGrip = aReporter;
     mStrongReporters->InsertOrUpdate(aReporter, aIsAsync);
@@ -2541,6 +2578,7 @@ nsresult nsMemoryReporterManager::RegisterReporterHelper(
     }
     mWeakReporters->InsertOrUpdate(aReporter, aIsAsync);
   }
+#endif
 
   return NS_OK;
 }
@@ -2591,6 +2629,93 @@ nsMemoryReporterManager::UnregisterStrongReporter(
 
   MOZ_ASSERT(!mWeakReporters->Contains(aReporter));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_mrm3_in_strong_table(
+          mStrongReporters->Contains(aReporter) ? 1u : 0u) != 0u) {
+    mStrongReporters->Remove(aReporter);
+    return NS_OK;
+  }
+
+  // We don't register new reporters when the block is in place, but we do
+  // unregister existing reporters. This is so we don't keep holding strong
+  // references that these reporters aren't expecting (which can keep them
+  // alive longer than intended).
+  if (fb_xpcom_mrm3_in_saved_strong(
+          mSavedStrongReporters ? 1u : 0u,
+          (mSavedStrongReporters && mSavedStrongReporters->Contains(aReporter))
+              ? 1u
+              : 0u) != 0u) {
+    mSavedStrongReporters->Remove(aReporter);
+    return NS_OK;
+  }
+
+  return NS_ERROR_FAILURE;
+}
+
+NS_IMETHODIMP
+nsMemoryReporterManager::UnregisterWeakReporter(nsIMemoryReporter* aReporter) {
+  // This method is thread-safe.
+  mozilla::MutexAutoLock autoLock(mMutex);
+
+  MOZ_ASSERT(!mStrongReporters->Contains(aReporter));
+
+  if (fb_xpcom_mrm3_in_weak_table(
+          mWeakReporters->Contains(aReporter) ? 1u : 0u) != 0u) {
+    mWeakReporters->Remove(aReporter);
+    return NS_OK;
+  }
+
+  // We don't register new reporters when the block is in place, but we do
+  // unregister existing reporters. This is so we don't keep holding weak
+  // references that the old reporters aren't expecting (which can end up as
+  // dangling pointers that lead to use-after-frees).
+  if (fb_xpcom_mrm3_in_saved_weak(
+          mSavedWeakReporters ? 1u : 0u,
+          (mSavedWeakReporters && mSavedWeakReporters->Contains(aReporter))
+              ? 1u
+              : 0u) != 0u) {
+    mSavedWeakReporters->Remove(aReporter);
+    return NS_OK;
+  }
+
+  return NS_ERROR_FAILURE;
+}
+
+NS_IMETHODIMP
+nsMemoryReporterManager::BlockRegistrationAndHideExistingReporters() {
+  // This method is thread-safe.
+  mozilla::MutexAutoLock autoLock(mMutex);
+  if (fb_xpcom_mrm3_is_already_blocked(mIsRegistrationBlocked ? 1u : 0u) !=
+      0u) {
+    return NS_ERROR_FAILURE;
+  }
+  mIsRegistrationBlocked = true;
+
+  // Hide the existing reporters, saving them for later restoration.
+  MOZ_ASSERT(fb_xpcom_mrm3_has_saved_eternal(
+                 mSavedStrongEternalReporters ? 1u : 0u) == 0u);
+  MOZ_ASSERT(fb_xpcom_mrm3_has_saved_strong_ptr(
+                 mSavedStrongReporters ? 1u : 0u) == 0u);
+  MOZ_ASSERT(fb_xpcom_mrm3_has_saved_weak_ptr(
+                 mSavedWeakReporters ? 1u : 0u) == 0u);
+  mSavedStrongEternalReporters.swap(mStrongEternalReporters);
+  mSavedStrongReporters.swap(mStrongReporters);
+  mSavedWeakReporters.swap(mWeakReporters);
+  mStrongEternalReporters = std::make_unique<StrongReportersArray>();
+  mStrongReporters = std::make_unique<StrongReportersTable>();
+  mWeakReporters = std::make_unique<WeakReportersTable>();
+
+  return NS_OK;
+}
+
+NS_IMETHODIMP
+nsMemoryReporterManager::UnblockRegistrationAndRestoreOriginalReporters() {
+  // This method is thread-safe.
+  mozilla::MutexAutoLock autoLock(mMutex);
+  if (fb_xpcom_mrm3_is_not_blocked(mIsRegistrationBlocked ? 1u : 0u) != 0u) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (mStrongReporters->Contains(aReporter)) {
     mStrongReporters->Remove(aReporter);
     return NS_OK;
@@ -2662,6 +2787,7 @@ nsMemoryReporterManager::UnblockRegistrationAndRestoreOriginalReporters() {
   if (!mIsRegistrationBlocked) {
     return NS_ERROR_FAILURE;
   }
+#endif
 
   // Banish the current reporters, and restore the hidden ones.
   mStrongEternalReporters = std::move(mSavedStrongEternalReporters);

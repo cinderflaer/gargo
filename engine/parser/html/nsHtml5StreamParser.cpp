@@ -1498,7 +1498,11 @@ nsresult nsHtml5StreamParser::OnStartRequest(nsIRequest* aRequest) {
     (void)httpChannel->GetRequestMethod(method);
     // XXX does Necko have a way to renavigate POST, etc. without hitting
     // the network?
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_sp4_is_not_get(method.EqualsLiteral("GET") ? 1u : 0u) != 0u) {
+#else
     if (!method.EqualsLiteral("GET")) {
+#endif
       // This is the old Gecko behavior but the HTML5 spec disagrees.
       // Don't reparse on POST.
       mReparseForbidden = true;
@@ -1509,9 +1513,16 @@ nsresult nsHtml5StreamParser::OnStartRequest(nsIRequest* aRequest) {
   // thread, rather than through the main thread.
   nsCOMPtr<nsIThreadRetargetableRequest> threadRetargetableRequest =
       do_QueryInterface(mRequest, &rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sp4_has_retargetable(threadRetargetableRequest ? 1u : 0u) !=
+      0u) {
+    rv = threadRetargetableRequest->RetargetDeliveryTo(mEventTarget);
+    if (fb_xpcom_sp4_rv_succeeded(static_cast<uint32_t>(rv)) != 0u) {
+#else
   if (threadRetargetableRequest) {
     rv = threadRetargetableRequest->RetargetDeliveryTo(mEventTarget);
     if (NS_SUCCEEDED(rv)) {
+#endif
       // Parser thread should be now ready to get data from necko and parse it
       // and main thread might have a chance to process a collector slice.
       // We need to do this asynchronously so that necko may continue processing
@@ -1522,10 +1533,41 @@ nsresult nsHtml5StreamParser::OnStartRequest(nsIRequest* aRequest) {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sp4_rv_failed(static_cast<uint32_t>(rv)) != 0u) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     NS_WARNING("Failed to retarget HTML data delivery to the parser thread.");
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sp4_from_parent_frame(
+          static_cast<int32_t>(mCharsetSource),
+          static_cast<int32_t>(kCharsetFromParentFrame)) != 0u) {
+    // Remember this for error reporting.
+    mInitialEncodingWasFromParentFrame = true;
+    MOZ_ASSERT(!mDecodingLocalFileWithoutTokenizing);
+  }
+
+  if (fb_xpcom_sp4_should_buffer_bytes(
+          mForceAutoDetection ? 1u : 0u, static_cast<int32_t>(mCharsetSource),
+          static_cast<int32_t>(kCharsetFromChannel)) != 0u) {
+    mBufferingBytes = true;
+    if (fb_xpcom_sp4_not_view_source_xml(static_cast<int32_t>(mMode),
+                                         static_cast<int32_t>(VIEW_SOURCE_XML)) !=
+        0u) {
+      // We need to set mLookingForMetaCharset to true here in case the first
+      // buffer to arrive is larger than 1024. We need the code that splits
+      // the buffers at 1024 bytes to work even in that case.
+      mLookingForMetaCharset = true;
+    }
+  }
+
+  if (fb_xpcom_sp4_not_ready_to_commit(
+          static_cast<int32_t>(mCharsetSource),
+          static_cast<int32_t>(kCharsetFromUtf8OnlyMime)) != 0u) {
+#else
   if (mCharsetSource == kCharsetFromParentFrame) {
     // Remember this for error reporting.
     mInitialEncodingWasFromParentFrame = true;
@@ -1543,6 +1585,7 @@ nsresult nsHtml5StreamParser::OnStartRequest(nsIRequest* aRequest) {
   }
 
   if (mCharsetSource < kCharsetFromUtf8OnlyMime) {
+#endif
     // we aren't ready to commit to an encoding yet
     // leave converter uninstantiated for now
     return NS_OK;
@@ -1573,7 +1616,11 @@ void nsHtml5StreamParser::DoStopRequest() {
 
   auto guard = MakeScopeExit([&] { OnContentComplete(); });
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sp4_is_terminated(IsTerminated() ? 1u : 0u) != 0u) {
+#else
   if (IsTerminated()) {
+#endif
     return;
   }
 
@@ -1603,7 +1650,11 @@ void nsHtml5StreamParser::DoStopRequest() {
 
   // mLastBuffer should always point to a buffer of the size
   // READ_BUFFER_SIZE.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sp4_has_last_buffer(mLastBuffer ? 1u : 0u) == 0u) {
+#else
   if (!mLastBuffer) {
+#endif
     NS_WARNING("mLastBuffer should not be null!");
     MarkAsBroken(NS_ERROR_NULL_POINTER);
     return;
@@ -1619,6 +1670,31 @@ void nsHtml5StreamParser::DoStopRequest() {
     // Do not use structured binding lest deal with [-Werror=unused-variable]
     std::tie(result, read, written, hadErrors) =
         mUnicodeDecoder->DecodeToUTF16(src, dst, true);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_sp4_emit_new_content(
+            mLookingForMetaCharset ? 1u : 0u,
+            mDecodingLocalFileWithoutTokenizing ? 1u : 0u) != 0u) {
+      OnNewContent(dst.To(written));
+    }
+    if (fb_xpcom_sp4_had_decode_errors(hadErrors ? 1u : 0u) != 0u) {
+      mHasHadErrors = true;
+    }
+    MOZ_ASSERT(read == 0, "How come an empty span was read form?");
+    mLastBuffer->AdvanceEnd(written);
+    if (fb_xpcom_sp4_is_output_full(result, static_cast<uint32_t>(kOutputFull)) !=
+        0u) {
+      RefPtr<nsHtml5OwningUTF16Buffer> newBuf =
+          nsHtml5OwningUTF16Buffer::FalliblyCreate(READ_BUFFER_SIZE);
+      if (fb_xpcom_sp4_has_new_buf(newBuf ? 1u : 0u) == 0u) {
+        MarkAsBroken(NS_ERROR_OUT_OF_MEMORY);
+        return;
+      }
+      mLastBuffer = (mLastBuffer->next = std::move(newBuf));
+    } else {
+      if (fb_xpcom_sp4_need_local_detect(
+              mLookingForMetaCharset ? 1u : 0u,
+              mDecodingLocalFileWithoutTokenizing ? 1u : 0u) != 0u) {
+#else
     if (!(mLookingForMetaCharset || mDecodingLocalFileWithoutTokenizing)) {
       OnNewContent(dst.To(written));
     }
@@ -1637,6 +1713,7 @@ void nsHtml5StreamParser::DoStopRequest() {
       mLastBuffer = (mLastBuffer->next = std::move(newBuf));
     } else {
       if (!mLookingForMetaCharset && mDecodingLocalFileWithoutTokenizing) {
+#endif
         MOZ_ASSERT(mNumBytesBuffered < LOCAL_FILE_UTF_8_BUFFER_SIZE);
         MOZ_ASSERT(!mStartedFeedingDetector);
         for (auto&& buffer : mBufferedBytes) {
@@ -1695,6 +1772,16 @@ nsresult nsHtml5StreamParser::OnStopRequest(
     nsIRequest* aRequest, nsresult status,
     const mozilla::ReentrantMonitorAutoEnter& aProofOfLock) {
   MOZ_ASSERT_IF(aRequest, mRequest == aRequest);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sp4_on_stop_called(mOnStopCalled ? 1u : 0u) != 0u) {
+    // OnStopRequest already executed (probably OMT).
+    MOZ_ASSERT(NS_IsMainThread(), "Expected to run on main thread");
+  } else {
+    mOnStopCalled = true;
+
+    if (MOZ_UNLIKELY(
+            fb_xpcom_sp4_is_main_thread(NS_IsMainThread() ? 1u : 0u) != 0u)) {
+#else
   if (mOnStopCalled) {
     // OnStopRequest already executed (probably OMT).
     MOZ_ASSERT(NS_IsMainThread(), "Expected to run on main thread");
@@ -1702,6 +1789,7 @@ nsresult nsHtml5StreamParser::OnStopRequest(
     mOnStopCalled = true;
 
     if (MOZ_UNLIKELY(NS_IsMainThread())) {
+#endif
       nsCOMPtr<nsIRunnable> stopper = new nsHtml5RequestStopper(this);
       if (NS_FAILED(
               mEventTarget->Dispatch(stopper, nsIThread::DISPATCH_NORMAL))) {
@@ -1848,7 +1936,11 @@ void nsHtml5StreamParser::DoDataAvailable(Span<const uint8_t> aBuffer) {
                      "DoDataAvailable called when stream not open.");
   mTokenizerMutex.AssertCurrentThreadOwns();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sp4_is_terminated(IsTerminated() ? 1u : 0u) != 0u) {
+#else
   if (IsTerminated()) {
+#endif
     return;
   }
 
