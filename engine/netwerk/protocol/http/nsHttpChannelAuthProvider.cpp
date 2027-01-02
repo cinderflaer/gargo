@@ -449,7 +449,11 @@ nsresult nsHttpChannelAuthProvider::UpdateCache(
   nsHttpAuthCache* authCache = gHttpHandler->AuthCache(mIsPrivate);
 
   nsAutoCString suffix;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcap2_need_save_origin_suffix(aProxyAuth ? 1u : 0u) != 0) {
+#else
   if (!aProxyAuth) {
+#endif
     // We don't isolate proxy credentials cache entries with the origin suffix
     // as it would only annoy users with authentication dialogs popping up.
     nsCOMPtr<nsIChannel> chan = do_QueryInterface(mAuthChannel);
@@ -505,10 +509,19 @@ nsresult nsHttpChannelAuthProvider::PrepareForAuthentication(bool proxyAuth) {
   rv = precedingAuth->GetAuthFlags(&precedingAuthFlags);
   if (NS_FAILED(rv)) return rv;
 
-  if (!(precedingAuthFlags & nsIHttpAuthenticator::REQUEST_BASED)) {
-    nsAutoCString challenges;
-    rv = mAuthChannel->GetProxyChallenges(challenges);
+  nsAutoCString challenges;
+  const bool needCheck =
+      !(precedingAuthFlags & nsIHttpAuthenticator::REQUEST_BASED);
+  rv = needCheck ? mAuthChannel->GetProxyChallenges(challenges) : NS_OK;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcap2_prepare_clear_proxy(
+          precedingAuthFlags, nsIHttpAuthenticator::REQUEST_BASED,
+          NS_FAILED(rv) ? 1u : 0u) != 0) {
+    {
+#else
+  if (needCheck) {
     if (NS_FAILED(rv)) {
+#endif
       // delete the proxy authorization header because we weren't
       // asked to authenticate
       rv = mAuthChannel->SetProxyCredentials(""_ns);
@@ -632,7 +645,13 @@ nsresult nsHttpChannelAuthProvider::GetCredentials(
   if (!disabledSchemes.IsEmpty() && !cc.IsEmpty()) {
     uint8_t disabledMask = ParseDisabledAuthSchemes(disabledSchemes);
     cc.RemoveElementsBy([disabledMask](const AuthChallenge& c) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_http_hcap2_disabled_mask_hit(disabledMask,
+                                             static_cast<uint32_t>(c.rank)) !=
+             0;
+#else
       return disabledMask & (1 << c.rank);
+#endif
     });
     if (cc.IsEmpty()) {
       return NS_ERROR_HTTP_AUTH_SCHEME_DISABLED;
@@ -646,6 +665,19 @@ nsresult nsHttpChannelAuthProvider::GetCredentials(
 
   // We shouldn't sort if authorization is already in progress
   // otherwise we might end up picking the wrong one. See bug 1805666
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcap2_should_sort_challenges(
+          authInProgress() ? 1u : 0u,
+          StaticPrefs::network_auth_sort_challenge_in_progress() ? 1u : 0u) !=
+      0) {
+    cc.StableSort([](const AuthChallenge& lhs, const AuthChallenge& rhs) {
+      return fb_http_hcap2_cmp_challenge(
+          static_cast<uint32_t>(lhs.rank), static_cast<uint32_t>(rhs.rank),
+          static_cast<uint32_t>(ChallengeRank::Digest), lhs.algorithm,
+          rhs.algorithm);
+    });
+  }
+#else
   if (!authInProgress() ||
       StaticPrefs::network_auth_sort_challenge_in_progress()) {
     cc.StableSort([](const AuthChallenge& lhs, const AuthChallenge& rhs) {
@@ -667,14 +699,24 @@ nsresult nsHttpChannelAuthProvider::GetCredentials(
       return lhs.algorithm < rhs.algorithm ? 1 : -1;
     });
   }
+#endif
 
   nsAutoCString scheme;
 
   // If a preference to enable basic HTTP Auth is unset and the scheme is HTTP,
   // check if Basic is the sole available authentication challenge.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_SUCCEEDED(mURI->GetScheme(scheme)) &&
+      fb_http_hcap2_basic_http_disabled(
+          scheme == "http"_ns ? 1u : 0u,
+          StaticPrefs::network_http_basic_http_auth_enabled() ? 1u : 0u,
+          static_cast<uint32_t>(cc[0].rank),
+          static_cast<uint32_t>(ChallengeRank::Basic)) != 0) {
+#else
   if (NS_SUCCEEDED(mURI->GetScheme(scheme)) && scheme == "http"_ns &&
       !StaticPrefs::network_http_basic_http_auth_enabled() &&
       cc[0].rank == ChallengeRank::Basic) {
+#endif
     // HTTP Auth and "Basic" is the sole available authentication.
     return NS_ERROR_BASIC_HTTP_AUTH_DISABLED;
   }
@@ -758,7 +800,12 @@ nsresult nsHttpChannelAuthProvider::GetCredentials(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcap2_retry_without_auth_type(
+          gotCreds ? 1u : 0u, currentAuthType->IsEmpty() ? 1u : 0u) != 0) {
+#else
   if (!gotCreds && !currentAuthType->IsEmpty()) {
+#endif
     // looks like we never found the auth type we were looking for.
     // reset the auth type and continuation state, and try again.
     currentAuthType->Truncate();
@@ -868,6 +915,20 @@ nsresult nsHttpChannelAuthProvider::GetCredentialsForChallenge(
       identFromURI = !mIdent.IsEmpty();
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_hcap2_skip_anon_non_proxy(loadFlags,
+                                          nsIRequest::LOAD_ANONYMOUS,
+                                          identFromURI ? 1u : 0u) != 0) {
+      LOG(("Skipping authentication for anonymous non-proxy request\n"));
+      return NS_ERROR_NOT_AVAILABLE;
+    }
+
+    // Let explicit URL credentials pass
+    // regardless of the LOAD_ANONYMOUS flag
+  } else if (fb_http_hcap2_skip_anon_proxy(loadFlags,
+                                           nsIRequest::LOAD_ANONYMOUS,
+                                           UsingHttpProxy() ? 1u : 0u) != 0) {
+#else
     if ((loadFlags & nsIRequest::LOAD_ANONYMOUS) && !identFromURI) {
       LOG(("Skipping authentication for anonymous non-proxy request\n"));
       return NS_ERROR_NOT_AVAILABLE;
@@ -876,6 +937,7 @@ nsresult nsHttpChannelAuthProvider::GetCredentialsForChallenge(
     // Let explicit URL credentials pass
     // regardless of the LOAD_ANONYMOUS flag
   } else if ((loadFlags & nsIRequest::LOAD_ANONYMOUS) && !UsingHttpProxy()) {
+#endif
     LOG(("Skipping authentication for anonymous non-proxy request\n"));
     return NS_ERROR_NOT_AVAILABLE;
   }
@@ -911,7 +973,12 @@ nsresult nsHttpChannelAuthProvider::GetCredentialsForChallenge(
 
   LOG(("  identity invalid = %d\n", identityInvalid));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcap2_should_close_sticky(mConnectionBased ? 1u : 0u,
+                                        identityInvalid ? 1u : 0u) != 0) {
+#else
   if (mConnectionBased && identityInvalid) {
+#endif
     // If the flag is set and identity is invalid, it means we received the
     // first challange for a new negotiation round after negotiating a
     // connection based auth failed (invalid password). The mConnectionBased

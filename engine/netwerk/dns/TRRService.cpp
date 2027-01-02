@@ -507,7 +507,12 @@ nsresult TRRService::ReadPrefs(const char* name) {
 
   // if name is null, then we're just now initializing. In that case we don't
   // need to clear the cache.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_trrs2_should_clear_on_read_prefs(
+          name ? 1u : 0u, clearEntireCache ? 1u : 0u) != 0) {
+#else
   if (name && clearEntireCache) {
+#endif
     ClearEntireCache();
   }
 
@@ -561,6 +566,18 @@ nsresult TRRService::GetCredentials(nsCString& result) {
 }
 
 uint32_t TRRService::GetRequestTimeout() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t tmoKind = fb_net_trrs2_request_timeout_kind(
+      static_cast<uint32_t>(mMode),
+      static_cast<uint32_t>(nsIDNSService::MODE_TRRONLY),
+      StaticPrefs::network_trr_strict_native_fallback() ? 1u : 0u);
+  if (tmoKind == 1u) {
+    return StaticPrefs::network_trr_request_timeout_mode_trronly_ms();
+  }
+  if (tmoKind == 2u) {
+    return StaticPrefs::network_trr_strict_fallback_request_timeout_ms();
+  }
+#else
   if (mMode == nsIDNSService::MODE_TRRONLY) {
     return StaticPrefs::network_trr_request_timeout_mode_trronly_ms();
   }
@@ -568,6 +585,7 @@ uint32_t TRRService::GetRequestTimeout() {
   if (StaticPrefs::network_trr_strict_native_fallback()) {
     return StaticPrefs::network_trr_strict_fallback_request_timeout_ms();
   }
+#endif
 
 #if defined(ANDROID)
   // On Android, the DoH connection is more likely to be broken due to network
@@ -584,7 +602,11 @@ uint32_t TRRService::GetRequestTimeout() {
 
 nsresult TRRService::Start() {
   MOZ_ASSERT(NS_IsMainThread(), "wrong thread");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_trrs2_start_ready(mInitialized ? 1u : 0u) == 0) {
+#else
   if (!mInitialized) {
+#endif
     return NS_ERROR_NOT_INITIALIZED;
   }
   return NS_OK;
@@ -610,6 +632,19 @@ nsresult TRRService::DispatchTRRRequest(TRR* aTrrRequest) {
 
 already_AddRefed<nsIEventTarget> TRRService::MainThreadOrTRRTarget(
     bool aWithLock) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t targetKind = fb_net_trrs2_main_or_trr_target(
+      mDontUseTRRThread ? 1u : 0u,
+      StaticPrefs::network_trr_parse_on_socket_thread() ? 1u : 0u);
+  if (targetKind == 1u) {
+    nsCOMPtr<nsIEventTarget> mainThread = do_GetMainThread();
+    return mainThread.forget();
+  }
+  if (targetKind == 2u) {
+    nsCOMPtr<nsIEventTarget> sts = gSocketTransportService;
+    return sts.forget();
+  }
+#else
   if (mDontUseTRRThread) {
     nsCOMPtr<nsIEventTarget> mainThread = do_GetMainThread();
     return mainThread.forget();
@@ -619,6 +654,7 @@ already_AddRefed<nsIEventTarget> TRRService::MainThreadOrTRRTarget(
     nsCOMPtr<nsIEventTarget> sts = gSocketTransportService;
     return sts.forget();
   }
+#endif
 
   nsCOMPtr<nsIEventTarget> thread =
       aWithLock ? TRRThread() : TRRThread_locked();
@@ -681,7 +717,12 @@ TRRService::Observe(nsISupports* aSubject, const char* aTopic,
 
     // We should only trigger a new confirmation if reading the prefs didn't
     // already trigger one.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_trrs2_observe_trigger_confirm(mConfirmationTriggered ? 1u : 0u) !=
+        0) {
+#else
     if (!mConfirmationTriggered) {
+#endif
       mConfirmation.HandleEvent(ConfirmationEvent::PrefChange);
     }
   } else if (!strcmp(aTopic, kOpenCaptivePortalLoginEvent)) {
@@ -701,7 +742,11 @@ TRRService::Observe(nsISupports* aSubject, const char* aTopic,
     // If we were previously in a captive portal, this event means we will
     // need to trigger confirmation again. Otherwise it's just a periodical
     // captive-portal check that completed and we don't need to react to it.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_trrs2_captive_need_confirm(mCaptiveIsPassed ? 1u : 0u) != 0) {
+#else
     if (!mCaptiveIsPassed) {
+#endif
       mConfirmation.HandleEvent(ConfirmationEvent::CaptivePortalConnectivity);
     }
 
@@ -766,7 +811,13 @@ TRRService::Observe(nsISupports* aSubject, const char* aTopic,
 }
 
 void TRRService::RebuildSuffixList(nsTArray<nsCString>&& aSuffixList) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_trrs2_rebuild_suffix_allowed(
+          StaticPrefs::network_trr_split_horizon_mitigations() ? 1u : 0u,
+          mShutdown ? 1u : 0u) == 0) {
+#else
   if (!StaticPrefs::network_trr_split_horizon_mitigations() || mShutdown) {
+#endif
     return;
   }
 
@@ -818,8 +869,15 @@ TRRPreconnectAllow1918::GetAllow1918(bool* aAllow) {
 }  // namespace
 
 void TRRService::MaybeSpeculativeConnectToTRR() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_trrs2_preconnect_allowed(
+          StaticPrefs::network_trr_preconnect_on_foreground() ? 1u : 0u,
+          Enabled() ? 1u : 0u,
+          StaticPrefs::network_trr_use_ohttp() ? 1u : 0u) == 0) {
+#else
   if (!StaticPrefs::network_trr_preconnect_on_foreground() || !Enabled() ||
       StaticPrefs::network_trr_use_ohttp()) {
+#endif
     return;
   }
 
@@ -839,7 +897,13 @@ void TRRService::MaybeSpeculativeConnectToTRR() {
 
 void TRRService::SetDefaultTRRConnectionInfo(nsHttpConnectionInfo* aConnInfo) {
   TRRServiceBase::SetDefaultTRRConnectionInfo(aConnInfo);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_trrs2_default_ci_preconnect(
+          aConnInfo ? 1u : 0u,
+          (aConnInfo && mPreconnectPending.exchange(false)) ? 1u : 0u) != 0) {
+#else
   if (aConnInfo && mPreconnectPending.exchange(false)) {
+#endif
     MaybeSpeculativeConnectToTRR();
   }
 }
@@ -904,6 +968,21 @@ bool TRRService::ConfirmationContext::HandleEvent(ConfirmationEvent aEvent,
     mRetryInterval = StaticPrefs::network_trr_retry_timeout_ms();
     mTRRFailures = 0;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t resetState = fb_net_trrs2_confirm_reset_state(
+        TRR_DISABLED(mode) ? 1u : 0u,
+        (mode == nsIDNSService::MODE_TRRONLY) ? 1u : 0u);
+    if (resetState == 1u) {
+      LOG(("TRR is disabled. mConfirmation.mState -> CONFIRM_OFF"));
+      SetState(CONFIRM_OFF);
+      return;
+    }
+    if (resetState == 2u) {
+      LOG(("TRR_ONLY_MODE. mConfirmation.mState -> CONFIRM_DISABLED"));
+      SetState(CONFIRM_DISABLED);
+      return;
+    }
+#else
     if (TRR_DISABLED(mode)) {
       LOG(("TRR is disabled. mConfirmation.mState -> CONFIRM_OFF"));
       SetState(CONFIRM_OFF);
@@ -915,6 +994,7 @@ bool TRRService::ConfirmationContext::HandleEvent(ConfirmationEvent aEvent,
       SetState(CONFIRM_DISABLED);
       return;
     }
+#endif
 
     if (service->mConfirmationNS.Equals("skip"_ns)) {
       LOG((

@@ -469,7 +469,11 @@ nsresult nsIOService::InitializeNetworkLinkService() {
 nsresult nsIOService::InitializeProtocolProxyService() {
   nsresult rv = NS_OK;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ios2_init_proxy_svc_needed(XRE_IsParentProcess() ? 1u : 0u) != 0) {
+#else
   if (XRE_IsParentProcess()) {
+#endif
     // for early-initialization
     (void)mozilla::components::ProtocolProxy::Service(&rv);
   }
@@ -478,7 +482,11 @@ nsresult nsIOService::InitializeProtocolProxyService() {
 }
 
 already_AddRefed<nsIOService> nsIOService::GetInstance() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ios2_get_instance_create(gIOService ? 1u : 0u) != 0) {
+#else
   if (!gIOService) {
+#endif
     RefPtr<nsIOService> ios = new nsIOService();
     if (NS_SUCCEEDED(ios->Init())) {
       MOZ_ASSERT(gIOService == ios.get());
@@ -495,8 +503,15 @@ NS_IMPL_ISUPPORTS(nsIOService, nsIIOService, nsINetUtil, nsISpeculativeConnect,
 
 nsresult nsIOService::RecheckCaptivePortal() {
   MOZ_ASSERT(NS_IsMainThread(), "Must be called on the main thread");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ios2_recheck_portal_allowed(
+          mCaptivePortalService ? 1u : 0u,
+          StaticPrefs::network_captive_portal_service_enabled() ? 1u : 0u) ==
+      0) {
+#else
   if (!mCaptivePortalService ||
       !StaticPrefs::network_captive_portal_service_enabled()) {
+#endif
     return NS_OK;
   }
   nsCOMPtr<nsIRunnable> task = NewRunnableMethod(
@@ -528,7 +543,13 @@ nsresult nsIOService::RecheckCaptivePortalIfLocalRedirect(nsIChannel* newChan) {
   NetAddr addr;
   // If the redirect wasn't to an IP literal, so there's probably no need
   // to trigger the captive portal detection right now. It can wait.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t initOk = NS_SUCCEEDED(addr.InitFromString(host)) ? 1u : 0u;
+  if (fb_net_ios2_redirect_is_local(
+          initOk, (initOk && addr.IsIPAddrLocal()) ? 1u : 0u) != 0) {
+#else
   if (NS_SUCCEEDED(addr.InitFromString(host)) && addr.IsIPAddrLocal()) {
+#endif
     RecheckCaptivePortal();
   }
 
@@ -576,7 +597,12 @@ nsresult nsIOService::AsyncOnChannelRedirect(
     newURI->GetScheme(scheme);
     MOZ_ASSERT(!scheme.IsEmpty());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_ios2_redirect_metric_kind(oldChan->IsDocument() ? 1u : 0u) !=
+        0u) {
+#else
     if (oldChan->IsDocument()) {
+#endif
       mozilla::glean::networking::http_redirect_to_scheme_top_level.Get(scheme)
           .Add(1);
     } else {
@@ -637,7 +663,12 @@ ProtocolHandlerInfo nsIOService::LookupProtocolHandler(
   // disabling static protocols), we could avoid locking mLock until we need to
   // check `mRuntimeProtocolHandlers.
   AutoReadLock lock(mLock);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ios2_lookup_use_static(
+          UsesExternalProtocolHandler(scheme) ? 1u : 0u) != 0) {
+#else
   if (!UsesExternalProtocolHandler(scheme)) {
+#endif
     // Try the static protocol handler first - they cannot be overridden by
     // dynamic protocols.
     if (const xpcom::StaticProtocolHandler* handler =
@@ -658,7 +689,13 @@ nsIOService::GetProtocolHandler(const char* scheme,
   NS_ENSURE_ARG_POINTER(scheme);
 
   *result = LookupProtocolHandler(nsDependentCString(scheme)).Handler().take();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_ios2_get_handler_ok(*result ? 1u : 0u) != 0
+             ? NS_OK
+             : NS_ERROR_UNKNOWN_PROTOCOL;
+#else
   return *result ? NS_OK : NS_ERROR_UNKNOWN_PROTOCOL;
+#endif
 }
 
 NS_IMETHODIMP
@@ -682,7 +719,13 @@ nsIOService::HostnameIsLocalIPAddress(nsIURI* aURI, bool* aResult) {
   *aResult = false;
 
   NetAddr addr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t initOk = NS_SUCCEEDED(addr.InitFromString(host)) ? 1u : 0u;
+  if (fb_net_ios2_hostname_ip_flag(
+          initOk, (initOk && addr.IsIPAddrLocal()) ? 1u : 0u) != 0) {
+#else
   if (NS_SUCCEEDED(addr.InitFromString(host)) && addr.IsIPAddrLocal()) {
+#endif
     *aResult = true;
   }
 
@@ -705,7 +748,13 @@ nsIOService::HostnameIsIPAddressAny(nsIURI* aURI, bool* aResult) {
   *aResult = false;
 
   NetAddr addr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t initOk = NS_SUCCEEDED(addr.InitFromString(host)) ? 1u : 0u;
+  if (fb_net_ios2_hostname_ip_flag(
+          initOk, (initOk && addr.IsIPAddrAny()) ? 1u : 0u) != 0) {
+#else
   if (NS_SUCCEEDED(addr.InitFromString(host)) && addr.IsIPAddrAny()) {
+#endif
     *aResult = true;
   }
 
@@ -728,7 +777,13 @@ nsIOService::HostnameIsSharedIPAddress(nsIURI* aURI, bool* aResult) {
   *aResult = false;
 
   NetAddr addr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t initOk = NS_SUCCEEDED(addr.InitFromString(host)) ? 1u : 0u;
+  if (fb_net_ios2_hostname_ip_flag(
+          initOk, (initOk && addr.IsIPAddrShared()) ? 1u : 0u) != 0) {
+#else
   if (NS_SUCCEEDED(addr.InitFromString(host)) && addr.IsIPAddrShared()) {
+#endif
     *aResult = true;
   }
 
@@ -747,17 +802,23 @@ nsIOService::IsValidHostname(const nsACString& inHostname, bool* aResult) {
   nsAutoCString host(inHostname);
   if (IPv4Parser::EndsInANumber(host)) {
     // ipv6 dual address; for example "::1.2.3.4"
-    if (net_IsValidIPv6Addr(host)) {
+    const bool isV6 = net_IsValidIPv6Addr(host);
+    nsAutoCString normalized;
+    nsresult rv = isV6 ? NS_OK : IPv4Parser::NormalizeIPv4(host, normalized);
+#ifdef MOZ_FIREBLOOD_GECKO
+    *aResult = fb_net_ios2_is_valid_host_num_tail(
+                   isV6 ? 1u : 0u, NS_SUCCEEDED(rv) ? 1u : 0u) != 0;
+    return NS_OK;
+#else
+    if (isV6) {
       *aResult = true;
       return NS_OK;
     }
-
-    nsAutoCString normalized;
-    nsresult rv = IPv4Parser::NormalizeIPv4(host, normalized);
     if (NS_FAILED(rv)) {
       *aResult = false;
       return NS_OK;
     }
+#endif
   }
   *aResult = true;
   return NS_OK;
@@ -819,7 +880,14 @@ already_AddRefed<nsIURI> nsIOService::CreateExposableURI(nsIURI* aURI) {
   MOZ_ASSERT(aURI, "Must have a URI");
   nsCOMPtr<nsIURI> uri = aURI;
   bool hasUserPass;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t getOk = NS_SUCCEEDED(aURI->GetHasUserPass(&hasUserPass)) ? 1u : 0u;
+  if (fb_net_ios2_exposable_strip_userpass(getOk,
+                                           (getOk && hasUserPass) ? 1u : 0u) !=
+      0) {
+#else
   if (NS_SUCCEEDED(aURI->GetHasUserPass(&hasUserPass)) && hasUserPass) {
+#endif
     DebugOnly<nsresult> rv = NS_MutateURI(uri).SetUserPass(""_ns).Finalize(uri);
     MOZ_ASSERT(NS_SUCCEEDED(rv) && uri, "Mutating URI should never fail");
   }

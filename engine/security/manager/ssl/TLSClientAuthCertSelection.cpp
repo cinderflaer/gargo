@@ -517,7 +517,12 @@ bool FindRememberedDecision(
   rememberedCertBytes.Clear();
   rememberedCertChainBytes.Clear();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_tlsca2_find_remembered_precheck(
+          clientAuthInfo.ProviderTlsFlags()) == 0) {
+#else
   if (clientAuthInfo.ProviderTlsFlags() != 0) {
+#endif
     return false;
   }
 
@@ -535,6 +540,18 @@ bool FindRememberedDecision(
   if (NS_FAILED(rv)) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t keyAct = fb_sec_tlsca2_remembered_dbkey_act(
+      found ? 1u : 0u, rememberedDBKey.IsEmpty() ? 1u : 0u);
+  if (keyAct == 0u) {
+    return false;
+  }
+  // An empty dbKey indicates that the user chose not to use a certificate
+  // and chose to remember this decision
+  if (keyAct == 1u) {
+    return true;
+  }
+#else
   if (!found) {
     return false;
   }
@@ -543,6 +560,7 @@ bool FindRememberedDecision(
   if (rememberedDBKey.IsEmpty()) {
     return true;
   }
+#endif
   nsCOMPtr<nsIX509CertDB> certdb(do_GetService(NS_X509CERTDB_CONTRACTID));
   if (!certdb) {
     return false;
@@ -644,8 +662,17 @@ void SelectClientAuthCertificate::DispatchContinuation(
   }
 #else
   for (const auto& clientCertificateChain : mPotentialClientCertificateChains) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_sec_tlsca2_chain_match_head(
+            static_cast<uint32_t>(clientCertificateChain.Length()),
+            (clientCertificateChain.Length() > 0 &&
+             clientCertificateChain[0] == selectedCertBytes)
+                ? 1u
+                : 0u) != 0) {
+#else
     if (clientCertificateChain.Length() > 0 &&
         clientCertificateChain[0] == selectedCertBytes) {
+#endif
       for (const auto& certificateBytes : clientCertificateChain) {
         selectedCertChainBytes.AppendElement(certificateBytes.Clone());
       }
@@ -657,7 +684,11 @@ void SelectClientAuthCertificate::DispatchContinuation(
                                            std::move(selectedCertChainBytes));
   nsCOMPtr<nsIEventTarget> socketThread(
       do_GetService(NS_SOCKETTRANSPORTSERVICE_CONTRACTID));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_tlsca2_can_dispatch_continuation(socketThread ? 1u : 0u) != 0) {
+#else
   if (socketThread) {
+#endif
     (void)socketThread->Dispatch(mContinuation, NS_DISPATCH_NORMAL);
   }
 }
@@ -699,7 +730,11 @@ mozilla::pkix::Result BuildChainForCertificate(
           trustDomain, certDER, Now(), endEntityOrCAParam,
           KeyUsage::noParticularKeyUsageRequired, keyPurposeIdParam,
           pkix::CertPolicyId::anyPolicy, nullptr);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_sec_tlsca2_pkix_success(result == pkix::Success ? 1u : 0u) != 0) {
+#else
       if (result == pkix::Success) {
+#endif
         certChainBytes = trustDomain.TakeBuiltChain();
         return pkix::Success;
       }
@@ -777,6 +812,23 @@ SelectClientAuthCertificate::Run() {
          !CERT_LIST_END(node, mPotentialClientCertificates);
          node = CERT_LIST_NEXT(node)) {
       UniqueSECKEYPrivateKey tmpKey(PK11_FindKeyByAnyCert(node->cert, nullptr));
+#ifdef MOZ_FIREBLOOD_GECKO
+      const uint32_t autoAct = fb_sec_tlsca2_auto_cert_action(
+          tmpKey ? 1u : 0u,
+          (tmpKey && hasExplicitKeyUsageNonRepudiation(node->cert)) ? 1u : 0u,
+          lowPrioNonrepCert ? 1u : 0u);
+      if (autoAct == 1u) {
+        lowPrioNonrepCert.reset(CERT_DupCertificate(node->cert));
+      } else if (autoAct == 2u) {
+        selectedCertBytes.AppendElements(node->cert->derCert.data,
+                                         node->cert->derCert.len);
+        DispatchContinuation(std::move(selectedCertBytes));
+        return NS_OK;
+      }
+      if (fb_sec_tlsca2_is_bad_password(
+              static_cast<uint32_t>(PR_GetError()),
+              static_cast<uint32_t>(SEC_ERROR_BAD_PASSWORD)) != 0) {
+#else
       if (tmpKey) {
         if (hasExplicitKeyUsageNonRepudiation(node->cert)) {
           // Not a preferred cert
@@ -792,6 +844,7 @@ SelectClientAuthCertificate::Run() {
         }
       }
       if (PR_GetError() == SEC_ERROR_BAD_PASSWORD) {
+#endif
         // problem with password: bail
         break;
       }
@@ -840,7 +893,12 @@ SelectClientAuthCertificate::Run() {
       if (channel) {
         nsCOMPtr<nsILoadInfo> loadInfo = channel->LoadInfo();
         uint32_t httpsOnlyStatus = loadInfo->GetHttpsOnlyStatus();
+#ifdef MOZ_FIREBLOOD_GECKO
+        httpsOnlyStatus = fb_sec_tlsca2_set_https_only_in_prog(
+            httpsOnlyStatus, nsILoadInfo::HTTPS_ONLY_TOP_LEVEL_LOAD_IN_PROGRESS);
+#else
         httpsOnlyStatus |= nsILoadInfo::HTTPS_ONLY_TOP_LEVEL_LOAD_IN_PROGRESS;
+#endif
         loadInfo->SetHttpsOnlyStatus(httpsOnlyStatus);
       }
     }
@@ -864,7 +922,14 @@ SECStatus SSLGetClientAuthDataHook(void* arg, PRFileDesc* socket,
   MOZ_LOG(gPIPNSSLog, LogLevel::Debug,
           ("[%p][%p] SSLGetClientAuthDataHook", socket, arg));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_tlsca2_hook_args_valid(arg ? 1u : 0u, socket ? 1u : 0u,
+                                    caNamesDecoded ? 1u : 0u,
+                                    pRetCert ? 1u : 0u,
+                                    pRetKey ? 1u : 0u) == 0) {
+#else
   if (!arg || !socket || !caNamesDecoded || !pRetCert || !pRetKey) {
+#endif
     PR_SetError(PR_INVALID_ARGUMENT_ERROR, 0);
     return SECFailure;
   }
@@ -875,6 +940,32 @@ SECStatus SSLGetClientAuthDataHook(void* arg, PRFileDesc* socket,
   RefPtr<NSSSocketControl> info(static_cast<NSSSocketControl*>(arg));
   glean::security::client_auth_cert_usage.Get("requested"_ns).Add(1);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool denyCert = info->GetDenyClientCert();
+  const bool isJoined = !denyCert && info->GetJoined();
+  const bool cancelUnclaimed =
+      !denyCert && !isJoined && info->CancelIfNotClaimed();
+  const uint32_t skipReason = fb_sec_tlsca2_hook_skip_reason(
+      denyCert ? 1u : 0u, isJoined ? 1u : 0u, cancelUnclaimed ? 1u : 0u);
+  if (skipReason == 1u) {
+    MOZ_LOG(gPIPNSSLog, LogLevel::Debug,
+            ("[%p] Not returning client cert due to denyClientCert attribute",
+             socket));
+    return SECSuccess;
+  }
+  if (skipReason == 2u) {
+    MOZ_LOG(gPIPNSSLog, LogLevel::Debug,
+            ("[%p] Not returning client cert due to previous join", socket));
+    return SECSuccess;
+  }
+  if (skipReason == 3u) {
+    MOZ_LOG(
+        gPIPNSSLog, LogLevel::Debug,
+        ("[%p] Cancelling unclaimed connection with client certificate request",
+         socket));
+    return SECSuccess;
+  }
+#else
   if (info->GetDenyClientCert()) {
     MOZ_LOG(gPIPNSSLog, LogLevel::Debug,
             ("[%p] Not returning client cert due to denyClientCert attribute",
@@ -905,6 +996,7 @@ SECStatus SSLGetClientAuthDataHook(void* arg, PRFileDesc* socket,
          socket));
     return SECSuccess;
   }
+#endif
 
   UniqueSECItemArray peerCertChainDER;
   if (SSL_PeerCertificateChainDER(socket, TempPtrToSetter(&peerCertChainDER)) !=

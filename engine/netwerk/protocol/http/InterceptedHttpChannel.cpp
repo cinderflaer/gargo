@@ -514,6 +514,18 @@ void InterceptedHttpChannel::MaybeCallStatusAndProgress() {
   // or if the channel is not configured for these calls.  Note, the check
   // for mProgressSink here means we will not fire any spurious late calls
   // after ReleaseListeners() is executed.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ihc2_progress_skip(
+          progress, mProgressReported, mCanceled ? 1u : 0u,
+          mProgressSink ? 1u : 0u,
+          (mLoadFlags & HttpBaseChannel::LOAD_BACKGROUND) ? 1u : 0u) != 0) {
+    return;
+  }
+
+  // Capture the host name on the first set of calls to avoid doing this
+  // string processing repeatedly.
+  if (fb_http_ihc2_progress_first_report(mProgressReported) != 0) {
+#else
   if (progress <= mProgressReported || mCanceled || !mProgressSink ||
       (mLoadFlags & HttpBaseChannel::LOAD_BACKGROUND)) {
     return;
@@ -522,6 +534,7 @@ void InterceptedHttpChannel::MaybeCallStatusAndProgress() {
   // Capture the host name on the first set of calls to avoid doing this
   // string processing repeatedly.
   if (mProgressReported == 0) {
+#endif
     nsAutoCString host;
     MOZ_ALWAYS_SUCCEEDS(mURI->GetHost(host));
     CopyUTF8toUTF16(host, mStatusHost);
@@ -633,6 +646,16 @@ InterceptedHttpChannel::Cancel(nsresult aStatus) {
   }
 
   MOZ_DIAGNOSTIC_ASSERT(NS_FAILED(aStatus));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ihc2_cancel_record_status(NS_SUCCEEDED(mStatus) ? 1u : 0u) != 0) {
+    mStatus = aStatus;
+  }
+
+  if (fb_http_ihc2_cancel_route(mPump ? 1u : 0u) != 0u) {
+    RefPtr<nsInputStreamPump> pump(mPump);
+    return pump->Cancel(mStatus);
+  }
+#else
   if (NS_SUCCEEDED(mStatus)) {
     mStatus = aStatus;
   }
@@ -641,6 +664,7 @@ InterceptedHttpChannel::Cancel(nsresult aStatus) {
     RefPtr<nsInputStreamPump> pump(mPump);
     return pump->Cancel(mStatus);
   }
+#endif
 
   return AsyncAbort(mStatus);
 }
@@ -685,9 +709,15 @@ InterceptedHttpChannel::AsyncOpen(nsIStreamListener* aListener) {
     Cancel(rv);
     return rv;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ihc2_async_open_post_sec_ok(mCanceled ? 1u : 0u) == 0) {
+    return mStatus;
+  }
+#else
   if (mCanceled) {
     return mStatus;
   }
+#endif
 
   // After this point we should try to return NS_OK and notify the listener
   // of the result.
@@ -721,7 +751,11 @@ InterceptedHttpChannel::GetIsAuthChannel(bool* aIsAuthChannel) {
 
 NS_IMETHODIMP
 InterceptedHttpChannel::SetPriority(int32_t aPriority) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  mPriority = fb_http_ihc2_clamp_priority(aPriority, INT16_MIN, INT16_MAX);
+#else
   mPriority = std::clamp<int32_t>(aPriority, INT16_MIN, INT16_MAX);
+#endif
   return NS_OK;
 }
 
@@ -733,13 +767,23 @@ InterceptedHttpChannel::SetClassFlags(uint32_t aClassFlags) {
 
 NS_IMETHODIMP
 InterceptedHttpChannel::ClearClassFlags(uint32_t aClassFlags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  mClassOfService.SetFlags(
+      fb_http_ihc2_clear_class_flags(mClassOfService.Flags(), aClassFlags));
+#else
   mClassOfService.SetFlags(~aClassFlags & mClassOfService.Flags());
+#endif
   return NS_OK;
 }
 
 NS_IMETHODIMP
 InterceptedHttpChannel::AddClassFlags(uint32_t aClassFlags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  mClassOfService.SetFlags(
+      fb_http_ihc2_add_class_flags(mClassOfService.Flags(), aClassFlags));
+#else
   mClassOfService.SetFlags(aClassFlags | mClassOfService.Flags());
+#endif
   return NS_OK;
 }
 
@@ -821,7 +865,13 @@ InterceptedHttpChannel::ResetInterception(bool aBypass) {
   }
 
   // A streaming body handed to the worker must be returned before fallback.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ihc2_reset_stream_not_replayable(
+          LoadUploadStreamIsStreaming() ? 1u : 0u,
+          mUploadStream ? 1u : 0u) != 0) {
+#else
   if (LoadUploadStreamIsStreaming() && !mUploadStream) {
+#endif
     return NS_ERROR_NET_BODY_NOT_REPLAYABLE;
   }
 
@@ -901,7 +951,12 @@ InterceptedHttpChannel::ResetInterception(bool aBypass) {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ihc2_reset_set_bypass_sw(
+          mRedirectMode, nsIHttpChannelInternal::REDIRECT_MODE_MANUAL) != 0) {
+#else
   if (mRedirectMode != nsIHttpChannelInternal::REDIRECT_MODE_MANUAL) {
+#endif
     nsLoadFlags loadFlags = nsIRequest::LOAD_NORMAL;
     rv = newChannel->GetLoadFlags(&loadFlags);
     NS_ENSURE_SUCCESS(rv, rv);
