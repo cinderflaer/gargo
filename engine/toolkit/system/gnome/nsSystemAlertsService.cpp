@@ -8,6 +8,10 @@
 #include "mozilla/Components.h"
 #include "mozilla/WidgetUtilsGtk.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #ifdef MOZ_ENABLE_DBUS
 #  include "rust/src/PortalAlertsService.h"
 #endif
@@ -57,20 +61,43 @@ NS_IMETHODIMP nsSystemAlertsService::ShowAlert(
 
 NS_IMETHODIMP nsSystemAlertsService::ShowAlertWithCallbacks(
     nsIAlertNotification* aAlert, nsIAlertCallbacks* aAlertCallbacks) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_sals_has_alert(aAlert != nullptr ? 1 : 0) == 0) {
+    return NS_ERROR_INVALID_ARG;
+  }
+#else
   NS_ENSURE_ARG(aAlert);
+#endif
 
   nsAutoString alertName;
   nsresult rv = aAlert->GetName(alertName);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_sals_rv_failed(NS_FAILED(rv) ? 1 : 0) != 0) {
+    return rv;
+  }
+#else
   NS_ENSURE_SUCCESS(rv, rv);
+#endif
 
   RefPtr<nsAlertsIconListener> alertListener =
       new nsAlertsIconListener(this, aAlert, alertName);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_sals_has_listener(alertListener != nullptr ? 1 : 0) == 0) {
+    return NS_ERROR_OUT_OF_MEMORY;
+  }
+
+  if (fb_media_sals_is_suppressed(mSuppressForScreenSharing ? 1 : 0) != 0) {
+    alertListener->SendClosed();
+    return NS_OK;
+  }
+#else
   if (!alertListener) return NS_ERROR_OUT_OF_MEMORY;
 
   if (mSuppressForScreenSharing) {
     alertListener->SendClosed();
     return NS_OK;
   }
+#endif
 
   AddListener(alertName, alertListener);
   return alertListener->InitAlert(aAlert, aAlertCallbacks);
@@ -79,9 +106,15 @@ NS_IMETHODIMP nsSystemAlertsService::ShowAlertWithCallbacks(
 NS_IMETHODIMP nsSystemAlertsService::CloseAlert(const nsAString& aAlertName,
                                                 bool /*aContextClosed*/) {
   RefPtr<nsAlertsIconListener> listener = mActiveListeners.Get(aAlertName);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_sals_has_listener(listener != nullptr ? 1 : 0) == 0) {
+    return NS_OK;
+  }
+#else
   if (!listener) {
     return NS_OK;
   }
+#endif
   mActiveListeners.Remove(aAlertName);
   return listener->Close();
 }
@@ -107,14 +140,26 @@ NS_IMETHODIMP nsSystemAlertsService::SetManualDoNotDisturb(
 
 NS_IMETHODIMP nsSystemAlertsService::GetSuppressForScreenSharing(
     bool* aRetVal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_sals_has_retval(aRetVal != nullptr ? 1 : 0) == 0) {
+    return NS_ERROR_INVALID_ARG;
+  }
+  *aRetVal = fb_media_sals_suppress_flag(mSuppressForScreenSharing ? 1 : 0) != 0;
+#else
   NS_ENSURE_ARG(aRetVal);
   *aRetVal = mSuppressForScreenSharing;
+#endif
   return NS_OK;
 }
 
 NS_IMETHODIMP nsSystemAlertsService::SetSuppressForScreenSharing(
     bool aSuppress) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  mSuppressForScreenSharing =
+      fb_media_sals_suppress_flag(aSuppress ? 1 : 0) != 0;
+#else
   mSuppressForScreenSharing = aSuppress;
+#endif
   return NS_OK;
 }
 
@@ -132,13 +177,25 @@ NS_IMETHODIMP nsSystemAlertsService::PbmTeardown() {
 }
 
 NS_IMETHODIMP nsSystemAlertsService::IsFullscreen(bool* aRetVal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_sals_has_retval(aRetVal != nullptr ? 1 : 0) == 0) {
+    return NS_ERROR_INVALID_ARG;
+  }
+  *aRetVal = fb_media_sals_is_fullscreen_default() != 0;
+#else
   *aRetVal = false;
+#endif
   return NS_ERROR_NOT_IMPLEMENTED;
 }
 
 bool nsSystemAlertsService::IsActiveListener(const nsAString& aAlertName,
                                              nsAlertsIconListener* aListener) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_sals_is_same_listener(
+             mActiveListeners.Get(aAlertName) == aListener ? 1 : 0) != 0;
+#else
   return mActiveListeners.Get(aAlertName) == aListener;
+#endif
 }
 
 void nsSystemAlertsService::AddListener(const nsAString& aAlertName,
@@ -150,16 +207,28 @@ void nsSystemAlertsService::AddListener(const nsAString& aAlertName,
         entry.InsertOrUpdate(aListener);
         return oldListener;
       });
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_sals_has_old_listener(oldListener != nullptr ? 1 : 0) != 0) {
+    // If an alert with this name already exists, close it.
+    oldListener->Close();
+  }
+#else
   if (oldListener) {
     // If an alert with this name already exists, close it.
     oldListener->Close();
   }
+#endif
 }
 
 void nsSystemAlertsService::RemoveListener(const nsAString& aAlertName,
                                            nsAlertsIconListener* aListener) {
   auto entry = mActiveListeners.Lookup(aAlertName);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (entry && fb_media_sals_is_same_listener(
+                   entry.Data() == aListener ? 1 : 0) != 0) {
+#else
   if (entry && entry.Data() == aListener) {
+#endif
     // The alert may have been replaced; only remove it from the active
     // listeners map if it's the same.
     entry.Remove();

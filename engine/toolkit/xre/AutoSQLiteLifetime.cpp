@@ -7,6 +7,10 @@
 #include "sqlite3.h"
 #include "mozilla/Atomics.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #ifdef MOZ_MEMORY
 #  include "mozmemory.h"
 #  ifdef MOZ_DMD
@@ -102,7 +106,11 @@ static int sqliteMemRoundup(int n) {
   // jemalloc can return blocks of size 2 and 4, but SQLite requires that all
   // allocations be 8-aligned.  So we round up sub-8 requests to 8.  This
   // wastes a small amount of memory but is obviously safe.
+#  ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_sqll_roundup_min8(n);
+#  else
   return n <= 8 ? 8 : n;
+#  endif
 }
 
 static int sqliteMemInit(void* p) { return 0; }
@@ -120,9 +128,16 @@ const sqlite3_mem_methods memMethods = {
 namespace mozilla {
 
 AutoSQLiteLifetime::AutoSQLiteLifetime() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_sqll_is_first_instance(++AutoSQLiteLifetime::sSingletonEnforcer) ==
+      0) {
+    MOZ_CRASH("multiple instances of AutoSQLiteLifetime constructed!");
+  }
+#else
   if (++AutoSQLiteLifetime::sSingletonEnforcer != 1) {
     MOZ_CRASH("multiple instances of AutoSQLiteLifetime constructed!");
   }
+#endif
 
   Init();
 }
@@ -135,7 +150,11 @@ void AutoSQLiteLifetime::Init() {
   sResult = SQLITE_OK;
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_sqll_init_allowed(sResult, SQLITE_OK) != 0) {
+#else
   if (sResult == SQLITE_OK) {
+#endif
     // TODO (bug 1191405): do not preallocate the connections caches until we
     // have figured the impact on our consumers and memory.
     ::sqlite3_config(SQLITE_CONFIG_PAGECACHE, NULL, 0, 0);
@@ -151,8 +170,14 @@ AutoSQLiteLifetime::~AutoSQLiteLifetime() {
   // Shutdown the sqlite3 API.  Warn if shutdown did not turn out okay, but
   // there is nothing actionable we can do in that case.
   sResult = ::sqlite3_shutdown();
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_WARNING_ASSERTION(fb_media_sqll_shutdown_ok(sResult, SQLITE_OK) != 0 &&
+                           fb_media_sqll_is_sqlite_ok(sResult, SQLITE_OK) != 0,
+                       "sqlite3 did not shutdown cleanly.");
+#else
   NS_WARNING_ASSERTION(sResult == SQLITE_OK,
                        "sqlite3 did not shutdown cleanly.");
+#endif
 }
 
 int AutoSQLiteLifetime::sSingletonEnforcer = 0;

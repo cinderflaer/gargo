@@ -14,15 +14,25 @@
 #  include <Carbon/Carbon.h>
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 
 static void ReadString(nsINIParser& parser, const char* section,
                        const char* key, XREAppData::CharPtr& result) {
   nsCString str;
   nsresult rv = parser.GetString(section, key, str);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_capd_rv_ok(NS_SUCCEEDED(rv) ? 1 : 0) != 0) {
+    result = str.get();
+  }
+#else
   if (NS_SUCCEEDED(rv)) {
     result = str.get();
   }
+#endif
 }
 
 struct ReadFlag {
@@ -35,6 +45,17 @@ static void ReadFlag(nsINIParser& parser, const char* section, const char* key,
                      uint32_t flag, uint32_t& result) {
   char buf[6];  // large enough to hold "false"
   nsresult rv = parser.GetString(section, key, buf, sizeof(buf));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_capd_can_read_flag(
+          NS_SUCCEEDED(rv) ? 1 : 0,
+          rv == NS_ERROR_LOSS_OF_SIGNIFICANT_DATA ? 1 : 0) != 0) {
+    const uint8_t ch = static_cast<uint8_t>(buf[0]);
+    if (fb_media_capd_flag_is_true_char(ch) != 0 ||
+        fb_media_capd_flag_is_false_char(ch) != 0) {
+      result = fb_media_capd_update_flag(result, flag, ch);
+    }
+  }
+#else
   if (NS_SUCCEEDED(rv) || rv == NS_ERROR_LOSS_OF_SIGNIFICANT_DATA) {
     if (buf[0] == '1' || buf[0] == 't' || buf[0] == 'T') {
       result |= flag;
@@ -43,10 +64,17 @@ static void ReadFlag(nsINIParser& parser, const char* section, const char* key,
       result &= ~flag;
     }
   }
+#endif
 }
 
 nsresult XRE_ParseAppData(nsIFile* aINIFile, XREAppData& aAppData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_capd_has_ini_file(aINIFile != nullptr ? 1 : 0) == 0) {
+    return NS_ERROR_INVALID_ARG;
+  }
+#else
   NS_ENSURE_ARG(aINIFile);
+#endif
 
   nsresult rv;
 

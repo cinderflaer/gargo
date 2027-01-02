@@ -11,6 +11,10 @@
 #  include <windows.h>
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 
 // Load the path of a file saved with SaveFileToEnv
@@ -30,6 +34,25 @@ already_AddRefed<nsIFile> GetFileFromEnv(const char* name) {
   return file.forget();
 #else
   const char* arg = PR_GetEnv(name);
+#  ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t first = arg ? static_cast<uint8_t>(*arg) : 0u;
+  if (fb_media_cleu_has_env_str(arg != nullptr ? 1 : 0, first) == 0) {
+    return nullptr;
+  }
+  nsDependentCString envStr(arg);
+  if (fb_media_cleu_env_len_valid(static_cast<uint64_t>(envStr.Length())) ==
+      0) {
+    return nullptr;
+  }
+  rv = NS_NewNativeLocalFile(envStr, getter_AddRefs(file));
+  if (fb_media_cleu_rv_failed(NS_FAILED(rv) ? 1 : 0) != 0) {
+    return nullptr;
+  }
+  if (fb_media_cleu_has_file(file != nullptr ? 1 : 0) == 0) {
+    return nullptr;
+  }
+  return file.forget();
+#  else
   if (!arg || !*arg) {
     return nullptr;
   }
@@ -40,6 +63,7 @@ already_AddRefed<nsIFile> GetFileFromEnv(const char* name) {
   }
 
   return file.forget();
+#  endif
 #endif
 }
 

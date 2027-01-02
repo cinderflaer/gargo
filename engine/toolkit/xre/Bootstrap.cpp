@@ -7,6 +7,10 @@
 
 #include "AutoSQLiteLifetime.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #if defined(XP_WIN) && defined(_M_X64) && defined(MOZ_DIAGNOSTIC_ASSERT_ENABLED)
 #  include <windows.h>
 #endif  // XP_WIN && _M_X64 && MOZ_DIAGNOSTIC_ASSERT_ENABLED
@@ -118,10 +122,19 @@ extern "C" NS_EXPORT bool XRE_CheckBlockScopeStaticVarInit(
 extern "C" NS_EXPORT void NS_FROZENCALL
 XRE_GetBootstrap(Bootstrap::UniquePtr& b) {
   static bool sBootstrapInitialized = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_RELEASE_ASSERT(
+      fb_media_btst_is_first_init(
+          fb_media_btst_already_init(sBootstrapInitialized ? 1 : 0)) != 0);
+  sBootstrapInitialized = true;
+  b.reset(new BootstrapImpl());
+  MOZ_RELEASE_ASSERT(fb_media_btst_has_bootstrap(b != nullptr ? 1 : 0) != 0);
+#else
   MOZ_RELEASE_ASSERT(!sBootstrapInitialized);
 
   sBootstrapInitialized = true;
   b.reset(new BootstrapImpl());
+#endif
 }
 
 }  // namespace mozilla

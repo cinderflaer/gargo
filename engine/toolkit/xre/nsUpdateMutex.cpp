@@ -10,12 +10,22 @@
 #include "nsProfileLock.h"
 #include "nsXULAppAPI.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 mozilla::StaticMutex UpdateMutexImpl::sInProcessMutex;
 
 bool UpdateMutexImpl::TryLock() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_upmx_try_lock_ok(sInProcessMutex.TryLock() ? 1 : 0) == 0) {
+    return false;
+  }
+#else
   if (!sInProcessMutex.TryLock()) {
     return false;
   }
+#endif
 
   bool success = [&crossProcessLock = mCrossProcessLock]() {
     nsCOMPtr<nsIFile> updRoot;
@@ -26,9 +36,17 @@ bool UpdateMutexImpl::TryLock() {
     }
 
     nsrv = updRoot->Create(nsIFile::DIRECTORY_TYPE, 0755);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_upmx_create_dir_failed(
+            NS_FAILED(nsrv) ? 1 : 0,
+            nsrv == NS_ERROR_FILE_ALREADY_EXISTS ? 1 : 0) != 0) {
+      return false;
+    }
+#else
     if (NS_FAILED(nsrv) && nsrv != NS_ERROR_FILE_ALREADY_EXISTS) {
       return false;
     }
+#endif
 
     return NS_SUCCEEDED(crossProcessLock.Lock(updRoot, nullptr));
   }();
@@ -58,23 +76,44 @@ void UpdateMutexImpl::Unlock() {
 NS_IMPL_ISUPPORTS(nsUpdateMutex, nsIUpdateMutex)
 
 NS_IMETHODIMP nsUpdateMutex::IsLocked(bool* aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_upmx_has_result_ptr(aResult != nullptr ? 1 : 0) == 0) {
+    return NS_ERROR_INVALID_ARG;
+  }
+#endif
   *aResult = mIsLocked;
   return NS_OK;
 }
 
 NS_IMETHODIMP nsUpdateMutex::TryLock(bool* aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_upmx_has_result_ptr(aResult != nullptr ? 1 : 0) == 0) {
+    return NS_ERROR_INVALID_ARG;
+  }
+  if (fb_media_upmx_should_acquire(mIsLocked ? 1 : 0) != 0) {
+    mIsLocked = mUpdateMutexImpl.TryLock();
+  }
+#else
   if (!mIsLocked) {
     mIsLocked = mUpdateMutexImpl.TryLock();
   }
+#endif
   *aResult = mIsLocked;
   return NS_OK;
 }
 
 NS_IMETHODIMP nsUpdateMutex::Unlock() MOZ_NO_THREAD_SAFETY_ANALYSIS {
   // Thread safety analysis cannot make sense out of a conditional release
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_upmx_should_unlock(mIsLocked ? 1 : 0) != 0) {
+    mUpdateMutexImpl.Unlock();
+    mIsLocked = false;
+  }
+#else
   if (mIsLocked) {
     mUpdateMutexImpl.Unlock();
     mIsLocked = false;
   }
+#endif
   return NS_OK;
 }

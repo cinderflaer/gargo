@@ -4,6 +4,10 @@
 
 #include "LookupCacheV5.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace safebrowsing {
 
@@ -14,14 +18,24 @@ LookupCacheV5::LookupCacheV5(const nsACString& aTableName,
     : LookupCacheV4(aTableName, aProvider, aStoreFile),
       mSharedCache(aSharedCache),
       mThreatBit(ThreatTypeBitForTable(aTableName)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_media_lcv5_has_cache(mSharedCache != nullptr ? 1 : 0) != 0);
+  MOZ_ASSERT(
+      fb_media_lcv5_has_threat_bit(static_cast<uint32_t>(mThreatBit)) != 0);
+#else
   MOZ_ASSERT(mSharedCache);
   MOZ_ASSERT(mThreatBit);
+#endif
 }
 
 nsresult LookupCacheV5::CheckCache(const Completion& aCompletion, bool* aHas,
                                    bool* aConfirmed) {
   mSharedCache->Check(aCompletion, mThreatBit, aHas, aConfirmed);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_lcv5_check_ok() != 0 ? NS_OK : NS_ERROR_FAILURE;
+#else
   return NS_OK;
+#endif
 }
 
 // The full hashes are in the shared cache, which the Classifier sweeps once per
