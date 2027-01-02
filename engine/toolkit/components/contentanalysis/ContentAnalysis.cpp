@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "ContentAnalysis.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "ContentAnalysisBackend.h"
 #include "ContentAnalysisIPCTypes.h"
 #include "ContentAnalysisShared.h"
@@ -1765,7 +1768,11 @@ void ContentAnalysis::MultipartRequestCallback::Initialize(
                        : std::numeric_limits<int32_t>::max();
   // Non-positive timeout values indicate testing, and the test agent does not
   // care about this value.  Use 25ms (unscaled) in that case.
+#ifdef MOZ_FIREBLOOD_GECKO
+  timeoutMs = fb_media_ca_min_timeout_ms(timeoutMs);
+#else
   timeoutMs = std::max(timeoutMs, 25);
+#endif
   RefPtr timeoutRunnable = NS_NewCancelableRunnableFunction(
       "ContentAnalysis timeout",
       [userActionId = mUserActionId,

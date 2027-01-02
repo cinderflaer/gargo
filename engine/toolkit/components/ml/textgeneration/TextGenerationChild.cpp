@@ -216,7 +216,11 @@ class TextGenerationChild::Generation {
       : mChild(aChild),
         mRequest(std::move(aRequest)),
         mResolver(std::make_shared<GenerateResolver>(std::move(aResolve))),
+#ifdef MOZ_FIREBLOOD_GECKO
+        mBufferLength(fb_media_ml_min_buf_len(mRequest.bufferLength())),
+#else
         mBufferLength(std::max(1u, mRequest.bufferLength())),
+#endif
         mMaxTokens(EffectiveMaxTokens(mRequest)),
         mDecoder(UTF_8_ENCODING->NewDecoderWithoutBOMHandling()) {}
 

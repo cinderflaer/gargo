@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "ThreadStackHelper.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "MainThreadUtils.h"
 #include "nsJSPrincipals.h"
 #include "nsScriptSecurityManager.h"
@@ -306,8 +309,16 @@ void ThreadStackHelper::CollectProfilingStackFrame(
     if (JSString* str = JS_GetMaybePartialFunctionDisplayId(func)) {
       JSLinearString* linear = JS_ASSERT_STRING_IS_LINEAR(str);
       len = JS::GetLinearStringLength(linear);
+#ifdef MOZ_FIREBLOOD_GECKO
+      JS::LossyCopyLinearStringChars(
+          buffer, linear,
+          static_cast<size_t>(fb_media_bhm_clamp_buf_len(
+              static_cast<uint64_t>(len),
+              static_cast<uint64_t>(sizeof(buffer)))));
+#else
       JS::LossyCopyLinearStringChars(buffer, linear,
                                      std::min(len, sizeof(buffer)));
+#endif
       // NOTE: >= so that we account for the trailing space that we'd want to
       // otherwise append.
       if (len >= sizeof(buffer)) {

@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "ContentAnalysisBackend.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include <memory>
 
@@ -125,11 +128,19 @@ nsresult ContentAnalysisBackend::ConvertRequestToProtobuf(
   int32_t timeout = StaticPrefs::browser_contentanalysis_agent_timeout();
   // Non-positive timeout values indicate testing, and the test agent does not
   // care about this value.
+#ifdef MOZ_FIREBLOOD_GECKO
+  timeout = fb_media_ca_min_timeout_s(timeout);
+#else
   timeout = std::max(timeout, 1);
+#endif
   uint32_t timeoutMultiplier;
   rv = aIn->GetTimeoutMultiplier(&timeoutMultiplier);
   NS_ENSURE_SUCCESS(rv, rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  timeoutMultiplier = fb_media_ca_min_timeout_mult(timeoutMultiplier);
+#else
   timeoutMultiplier = std::max(timeoutMultiplier, static_cast<uint32_t>(1));
+#endif
   auto checkedTimeout = CheckedInt64(time(nullptr)) +
                         timeout * userActionRequestsCount * timeoutMultiplier;
   if (!checkedTimeout.isValid()) {

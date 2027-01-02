@@ -1657,7 +1657,11 @@ nsresult Database::CheckRoots() {
       mRootId = stmt->AsInt64(1);
       shouldReparentRoots |= parentId != 0;
     } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+      maxPosition = fb_media_places_max_pos(stmt->AsInt32(2), maxPosition);
+#else
       maxPosition = std::max(stmt->AsInt32(2), maxPosition);
+#endif
       switch (rk) {
         case 2:
           mMenuRootId = stmt->AsInt64(1);

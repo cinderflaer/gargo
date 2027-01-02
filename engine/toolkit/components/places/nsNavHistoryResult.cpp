@@ -1943,11 +1943,20 @@ nsresult nsNavHistoryQueryResultNode::Refresh() {
  *     sorting mode).
  */
 uint16_t nsNavHistoryQueryResultNode::GetSortType() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t hasParent = mParent ? 1 : 0;
+  const int32_t hasResult = (!hasParent && mResult) ? 1 : 0;
+  return fb_media_places_sort_mode(
+      hasParent, hasParent ? mOptions->SortingMode() : 0, hasResult,
+      hasResult ? mResult->mSortingMode : 0,
+      static_cast<uint16_t>(nsINavHistoryQueryOptions::SORT_BY_NONE));
+#else
   if (mParent) return mOptions->SortingMode();
   if (mResult) return mResult->mSortingMode;
 
   // This is a detached container, just use natural order.
   return nsINavHistoryQueryOptions::SORT_BY_NONE;
+#endif
 }
 
 void nsNavHistoryQueryResultNode::RecursiveSort(SortComparator aComparator) {
@@ -2091,6 +2100,20 @@ nsresult nsNavHistoryQueryResultNode::OnVisit(
       if (mOptions->MaxResults() &&
           mChildren.Length() >= mOptions->MaxResults()) {
         uint16_t sortType = GetSortType();
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (sortType == nsINavHistoryQueryOptions::SORT_BY_DATE_ASCENDING &&
+            aTime > fb_media_places_time_max(
+                        mChildren[0]->mTime,
+                        mChildren[mChildren.Count() - 1]->mTime)) {
+          return NS_OK;
+        }
+        if (sortType == nsINavHistoryQueryOptions::SORT_BY_DATE_DESCENDING &&
+            aTime < fb_media_places_time_min(
+                        mChildren[0]->mTime,
+                        mChildren[mChildren.Count() - 1]->mTime)) {
+          return NS_OK;
+        }
+#else
         if (sortType == nsINavHistoryQueryOptions::SORT_BY_DATE_ASCENDING &&
             aTime > std::max(mChildren[0]->mTime,
                              mChildren[mChildren.Count() - 1]->mTime)) {
@@ -2101,6 +2124,7 @@ nsresult nsNavHistoryQueryResultNode::OnVisit(
                              mChildren[mChildren.Count() - 1]->mTime)) {
           return NS_OK;
         }
+#endif
       }
 
       if (mOptions->ResultType() ==
@@ -3539,7 +3563,11 @@ nsresult nsNavHistoryFolderResultNode::OnItemMoved(
     }
 
     // adjust bookmark indices
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t maxIndex = fb_media_places_max_idx(node->mBookmarkIndex, aNewIndex);
+#else
     int32_t maxIndex = std::max(node->mBookmarkIndex, aNewIndex);
+#endif
     // When moving multiple bookmarks, we are notified one bookmark at a time.
     // Since previously moved bookmarks may have shifted this bookmark's index,
     // we can't trust the passed-in oldIndex.

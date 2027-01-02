@@ -21759,6 +21759,25 @@ uint8_t fb_xpcom_uconv_needed_ok(uint8_t is_valid, uint64_t needed);
 uint8_t fb_xpcom_uconv_should_replace(uint32_t result, uint32_t input_empty, uint32_t output_full);
 uint8_t fb_xpcom_uconv_is_done(uint32_t result, uint32_t input_empty);
 
+/* Wave 28: pure numeric clamping/min/max helpers (sh, bhm, ca, ml, places) */
+int32_t fb_media_sh_dyn_start_idx(int32_t length, int32_t offset);
+uint64_t fb_media_bhm_clamp_buf_len(uint64_t len, uint64_t buf_size);
+int32_t fb_media_ca_min_timeout_ms(int32_t timeout_ms);
+int32_t fb_media_ca_min_timeout_s(int32_t timeout_s);
+uint32_t fb_media_ca_min_timeout_mult(uint32_t mult);
+uint32_t fb_media_ml_min_buf_len(uint32_t buf_len);
+int32_t fb_media_places_max_pos(int32_t a, int32_t b);
+uint64_t fb_media_places_clamp_svg_prefix(uint64_t len);
+int64_t fb_media_places_time_max(int64_t a, int64_t b);
+int64_t fb_media_places_time_min(int64_t a, int64_t b);
+int32_t fb_media_places_max_idx(int32_t a, int32_t b);
+uint16_t fb_media_places_sort_mode(
+    int32_t has_parent,
+    uint16_t parent_mode,
+    int32_t has_result,
+    uint16_t result_mode,
+    uint16_t none_mode);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

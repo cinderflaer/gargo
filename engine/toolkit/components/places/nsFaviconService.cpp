@@ -381,8 +381,15 @@ nsFaviconService::SetFaviconForPage(nsIURI* aPageURI, nsIURI* aFaviconURI,
   } else {
     // When the MIME type is not available, fall back to checking for SVG in
     // the initial part of the buffer.
+#ifdef MOZ_FIREBLOOD_GECKO
+    nsDependentCSubstring substring(
+        TO_CHARBUFFER(buffer.Elements()),
+        static_cast<size_t>(fb_media_places_clamp_svg_prefix(
+            static_cast<uint64_t>(buffer.Length()))));
+#else
     nsDependentCSubstring substring(TO_CHARBUFFER(buffer.Elements()),
                                     std::min<size_t>(buffer.Length(), 255u));
+#endif
     if (substring.Find("<svg") != -1) {
       mimeType.AssignLiteral(SVG_MIME_TYPE);
     }

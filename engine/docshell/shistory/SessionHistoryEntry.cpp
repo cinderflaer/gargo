@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "SessionHistoryEntry.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "ipc/IPCMessageUtilsSpecializations.h"
 #include "mozilla/dom/SessionHistoryEntry.h"
 #include "nsCOMPtr.h"
@@ -1206,7 +1209,11 @@ void SessionHistoryEntry::AddChild(SessionHistoryEntry* aChild, int32_t aOffset,
   // If there are dynamically added children before that, those must be moved
   // to be after aOffset.
   if (length > 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t start = fb_media_sh_dyn_start_idx(length, aOffset);
+#else
     int32_t start = std::min(length - 1, aOffset);
+#endif
     int32_t dynEntryIndex = -1;
     DebugOnly<SessionHistoryEntry*> dynEntry = nullptr;
     for (int32_t i = start; i >= 0; --i) {
