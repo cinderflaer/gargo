@@ -23505,6 +23505,181 @@ int32_t fb_net_ucel_is_empty(
 int32_t fb_net_ucel_has_top_uri(
     uint32_t has_ptr);
 
+/* ---------- GARGO Wave 84: ProfileKek, AIProtocolHandler, UrlClassifierFeatureEmailTrackingDataCollection, UrlClassifierFeatureTrackingProtection, UrlClassifierFeatureHarmfulAddonProtection, nsAboutCache, nsAboutCacheEntry, PageThumbProtocolHandler, MozNewTabWallpaperProtocolHandler ---------- */
+
+int32_t fb_sec_pkek_choose_sync(
+    uint32_t kek_exists,
+    uint32_t kek_unlocked,
+    uint32_t token_has_pw);
+
+int32_t fb_sec_pkek_is_skippable(
+    uint32_t sync_kind);
+
+int32_t fb_sec_pkek_skip_on_pref(
+    uint32_t pref_enabled);
+
+int32_t fb_sec_pkek_continue_no_unlock(
+    uint32_t pref_enabled);
+
+int32_t fb_sec_pkek_needs_migrate(
+    uint32_t has_local_kek,
+    uint32_t created_ok);
+
+int32_t fb_net_aiph_port_invalid(
+    uint32_t port_failed,
+    int32_t port);
+
+int32_t fb_net_aiph_allowed_request(
+    uint32_t pref_enabled,
+    uint32_t valid_uri,
+    uint32_t is_private);
+
+int32_t fb_net_aiph_is_root_path(
+    uint64_t path_len,
+    uint8_t first_byte);
+
+int32_t fb_net_aiph_needs_fallback_rv(
+    uint32_t rv_succeeded,
+    uint32_t is_not_num_err);
+
+int32_t fb_net_aiph_use_shared_web(
+    uint32_t fission_auto,
+    int32_t strategy);
+
+int32_t fb_net_aiph_is_doc_policy(
+    uint32_t is_doc,
+    uint32_t is_subdoc);
+
+int32_t fb_net_ucetdc_skip_create(
+    uint32_t pref_enabled,
+    uint32_t is_third_party);
+
+int32_t fb_net_ucetdc_no_bc(
+    uint32_t has_bc,
+    uint32_t is_discarded);
+
+int32_t fb_net_ucetdc_is_content_tracker(
+    uint32_t flags,
+    uint32_t content_mask);
+
+int32_t fb_net_ucetdc_should_notify_base(
+    uint32_t email_tp_enabled);
+
+int32_t fb_net_ucetdc_is_blocklist(
+    uint32_t list_type,
+    uint32_t blocklist_type);
+
+int32_t fb_net_uctp_skip_create(
+    uint32_t pref_enabled,
+    uint32_t is_third_party);
+
+int32_t fb_net_uctp_should_continue_after_allow(
+    uint32_t is_allow_listed);
+
+int32_t fb_net_uctp_should_continue_after_proc(
+    uint32_t should_process);
+
+int32_t fb_net_uctp_should_continue_decision(
+    uint32_t is_blocked);
+
+int32_t fb_net_uchap_skip_create(
+    uint32_t pref_enabled,
+    uint32_t addon_trig,
+    uint32_t addon_load);
+
+int32_t fb_net_uchap_is_recommended(
+    uint32_t has_policy,
+    uint32_t has_rec);
+
+int32_t fb_net_uchap_should_continue_decision(
+    uint32_t is_blocked);
+
+int32_t fb_net_uchap_is_blocklist(
+    uint32_t list_type,
+    uint32_t blocklist_type);
+
+int32_t fb_net_uchap_has_etld(
+    uint32_t rv_failed,
+    uint32_t is_empty);
+
+int32_t fb_net_abc_is_overview(
+    uint64_t storage_len);
+
+uint64_t fb_net_abc_to_kib(
+    uint64_t bytes);
+
+int32_t fb_net_abc_storage_kind(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_net_abc_expiry_kind(
+    uint32_t exp_time);
+
+int32_t fb_net_abc_show_list_link(
+    uint32_t is_overview,
+    uint32_t entry_count);
+
+int32_t fb_net_abce_hexdump_row_max(
+    int32_t remaining,
+    int32_t max_rows);
+
+int32_t fb_net_abce_glyph_kind(
+    uint8_t b);
+
+int32_t fb_net_abce_expiry_kind(
+    uint32_t exp_time);
+
+int32_t fb_net_abce_should_linkify(
+    uint32_t new_uri_ok,
+    uint32_t is_js,
+    uint32_t is_data);
+
+uint32_t fb_net_abce_uri_flags(
+    uint32_t hide_flag,
+    uint32_t safe_flag);
+
+int32_t fb_net_ptph_host_allowed(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_net_ptph_query_bad(
+    int32_t query_index);
+
+int32_t fb_net_ptph_url_missing(
+    uint32_t found,
+    uint32_t is_void);
+
+int32_t fb_net_ptph_new_stream_bad_args(
+    uint32_t has_uri,
+    uint32_t has_term);
+
+int32_t fb_net_ptph_scheme_bad(
+    uint32_t rv_failed,
+    uint32_t is_scheme);
+
+int32_t fb_net_ntwp_safe_component(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_net_ntwp_path_kind(
+    uint64_t path_len,
+    uint8_t first_byte);
+
+int32_t fb_net_ntwp_new_stream_bad_args(
+    uint32_t has_uri,
+    uint32_t has_term);
+
+int32_t fb_net_ntwp_scheme_bad(
+    uint32_t rv_failed,
+    uint32_t is_scheme);
+
+int32_t fb_net_ntwp_host_bad(
+    uint32_t rv_failed,
+    uint32_t is_empty);
+
+int32_t fb_net_ntwp_is_not_file(
+    uint32_t is_file_scheme);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

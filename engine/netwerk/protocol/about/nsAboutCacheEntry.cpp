@@ -21,6 +21,9 @@
 #include "nsITransportSecurityInfo.h"
 #include "nsInputStreamPump.h"
 #include "nsNetUtil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::net;
 
@@ -38,7 +41,11 @@ static void HexDump(uint32_t* state, const char* buf, int32_t n,
 
     p = (const unsigned char*)buf;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t i, row_max = fb_net_abce_hexdump_row_max(n, HEXDUMP_MAX_ROWS);
+#else
     int32_t i, row_max = std::min(HEXDUMP_MAX_ROWS, n);
+#endif
 
     // print hex codes:
     for (i = 0; i < row_max; ++i) {
@@ -52,6 +59,20 @@ static void HexDump(uint32_t* state, const char* buf, int32_t n,
     // print ASCII glyphs if possible:
     p = (const unsigned char*)buf;
     for (i = 0; i < row_max; ++i, ++p) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      const int32_t gkind = fb_net_abce_glyph_kind(*p);
+      if (gkind == 2) {
+        result.AppendLiteral("&lt;");
+      } else if (gkind == 3) {
+        result.AppendLiteral("&gt;");
+      } else if (gkind == 4) {
+        result.AppendLiteral("&amp;");
+      } else if (gkind == 1) {
+        result.Append(*p);
+      } else {
+        result.Append('.');
+      }
+#else
       switch (*p) {
         case '<':
           result.AppendLiteral("&lt;");
@@ -69,6 +90,7 @@ static void HexDump(uint32_t* state, const char* buf, int32_t n,
             result.Append('.');
           }
       }
+#endif
     }
 
     result.Append('\n');
@@ -106,8 +128,14 @@ nsAboutCacheEntry::NewChannel(nsIURI* uri, nsILoadInfo* aLoadInfo,
 
 NS_IMETHODIMP
 nsAboutCacheEntry::GetURIFlags(nsIURI* aURI, uint32_t* result) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *result = fb_net_abce_uri_flags(
+      nsIAboutModule::HIDE_FROM_ABOUTABOUT,
+      nsIAboutModule::URI_SAFE_FOR_UNTRUSTED_CONTENT);
+#else
   *result = nsIAboutModule::HIDE_FROM_ABOUTABOUT |
             nsIAboutModule::URI_SAFE_FOR_UNTRUSTED_CONTENT;
+#endif
   return NS_OK;
 }
 
@@ -341,8 +369,16 @@ nsresult nsAboutCacheEntry::Channel::WriteCacheEntryDescription(
 
   // javascript: and data: URLs should not be linkified
   // since clicking them can cause scripts to run - bug 162584
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool newUriOk = NS_SUCCEEDED(rv);
+  const bool isJs = newUriOk && uri->SchemeIs("javascript");
+  const bool isData = newUriOk && !isJs && uri->SchemeIs("data");
+  if (fb_net_abce_should_linkify(newUriOk ? 1u : 0u, isJs ? 1u : 0u,
+                                 isData ? 1u : 0u) != 0) {
+#else
   if (NS_SUCCEEDED(rv) &&
       !(uri->SchemeIs("javascript") || uri->SchemeIs("data"))) {
+#endif
     buffer.AppendLiteral("<a href=\"");
     buffer.Append(escapedStr);
     buffer.AppendLiteral("\">");
@@ -391,6 +427,17 @@ nsresult nsAboutCacheEntry::Channel::WriteCacheEntryDescription(
   // Bug - 633747.
   // When expiration time is 0, we show 1970-01-01 01:00:00 which is confusing.
   // So we check if time is 0, then we show a message, "Expired Immediately"
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t expKind = fb_net_abce_expiry_kind(u);
+  if (expKind == 0) {
+    APPEND_ROW("expires", "Expired Immediately");
+  } else if (expKind == 1) {
+    PrintTimeString(timeBuf, sizeof(timeBuf), u);
+    APPEND_ROW("expires", timeBuf);
+  } else {
+    APPEND_ROW("expires", "No expiration time");
+  }
+#else
   if (u == 0) {
     APPEND_ROW("expires", "Expired Immediately");
   } else if (u < 0xFFFFFFFF) {
@@ -399,6 +446,7 @@ nsresult nsAboutCacheEntry::Channel::WriteCacheEntryDescription(
   } else {
     APPEND_ROW("expires", "No expiration time");
   }
+#endif
 
   // Data Size
   s.Truncate();

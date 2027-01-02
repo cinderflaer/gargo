@@ -19,6 +19,9 @@
 #include "nsServiceManagerUtils.h"
 #include "nsString.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef XP_MACOSX
 #  include "MacApplicationDelegate.h"
@@ -28,6 +31,18 @@ namespace mozilla::security::lockstore {
 
 Maybe<PrimaryPasswordSync> ChoosePrimaryPasswordSync(
     bool aKekExists, bool aKekUnlocked, FunctionRef<bool()> aTokenHasPassword) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool tokenHasPw = (!aKekExists) ? aTokenHasPassword() : false;
+  const int32_t kind = fb_sec_pkek_choose_sync(
+      aKekExists ? 1u : 0u, aKekUnlocked ? 1u : 0u, tokenHasPw ? 1u : 0u);
+  if (kind == 1) {
+    return Some(PrimaryPasswordSync::Unlock);
+  }
+  if (kind == 2) {
+    return Some(PrimaryPasswordSync::Adopt);
+  }
+  return Nothing();
+#else
   if (aKekExists) {
     // If the KEK exists and is already unlocked, another component is managing
     // it. This happens in enterprise, where the profile KEK is secured by the
@@ -43,10 +58,18 @@ Maybe<PrimaryPasswordSync> ChoosePrimaryPasswordSync(
     return Some(PrimaryPasswordSync::Adopt);
   }
   return Nothing();
+#endif
 }
 
 bool SyncIsSkippable(PrimaryPasswordSync aSync) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t syncKind = (aSync == PrimaryPasswordSync::Adopt)    ? 2u
+                            : (aSync == PrimaryPasswordSync::Unlock) ? 1u
+                                                                     : 0u;
+  return fb_sec_pkek_is_skippable(syncKind) != 0;
+#else
   return aSync == PrimaryPasswordSync::Adopt;
+#endif
 }
 
 // The KEK has to stay unlocked for the rest of the session. lockstore clamps
@@ -89,9 +112,18 @@ static void OnLockstoreUnlockPrefChanged(const char* /* aPref */,
                                          void* /* aData */) {
   // Read the pref rather than its StaticPrefs mirror, whose own callback is
   // not ordered against this one.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_pkek_skip_on_pref(
+          Preferences::GetBool("security.lockstore.unlock.enabled", false)
+              ? 1u
+              : 0u) != 0) {
+    return;
+  }
+#else
   if (Preferences::GetBool("security.lockstore.unlock.enabled", false)) {
     return;
   }
+#endif
   RefPtr<LockstoreService> lockstore = LockstoreService::GetSingleton();
   if (!lockstore) {
     return;
@@ -116,9 +148,16 @@ static bool SyncLockstoreWithPrimaryPassword() {
   // Without the link there is nothing to sync, and the keystore must not be
   // touched: opening it creates it in every profile, and the profile KEK may
   // belong to a component other than the primary password.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_pkek_continue_no_unlock(
+          StaticPrefs::security_lockstore_unlock_enabled() ? 1u : 0u) != 0) {
+    return true;
+  }
+#else
   if (!StaticPrefs::security_lockstore_unlock_enabled()) {
     return true;
   }
+#endif
 
   // LockstoreService::Init ensures NSS itself, so a singleton means NSS is up.
   RefPtr<LockstoreService> lockstore = LockstoreService::GetSingleton();
@@ -230,16 +269,24 @@ static bool SyncLockstoreWithPrimaryPassword() {
                                                   secret, kCacheForSession);
             if (created.isErr()) {
               rv = created.unwrapErr();
-            } else if (KekExists(lockstore, kProfileLocalKek)) {
-              // Every DEK created before the primary password is migrated. The
-              // LocalKey unlocks without a secret, so a DEK left under it stays
-              // readable without the primary password.
-              rv = lockstore->DoMigrateDeksAndDeleteKek(kProfileLocalKek,
-                                                        kProfilePasswordKek);
-              if (NS_FAILED(rv)) {
-                // A password KEK wrapping nothing protects nothing; drop it so
-                // the next startup retries the adoption.
-                (void)lockstore->DoDeleteKek(kProfilePasswordKek);
+            } else {
+              const bool hasLocalKek =
+                  KekExists(lockstore, kProfileLocalKek);
+#ifdef MOZ_FIREBLOOD_GECKO
+              if (fb_sec_pkek_needs_migrate(hasLocalKek ? 1u : 0u, 1u) != 0) {
+#else
+              if (hasLocalKek) {
+#endif
+                // Every DEK created before the primary password is migrated.
+                // The LocalKey unlocks without a secret, so a DEK left under it
+                // stays readable without the primary password.
+                rv = lockstore->DoMigrateDeksAndDeleteKek(kProfileLocalKek,
+                                                          kProfilePasswordKek);
+                if (NS_FAILED(rv)) {
+                  // A password KEK wrapping nothing protects nothing; drop it
+                  // so the next startup retries the adoption.
+                  (void)lockstore->DoDeleteKek(kProfilePasswordKek);
+                }
               }
             }
             return;

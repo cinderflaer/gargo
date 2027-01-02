@@ -19,6 +19,9 @@
 #include "nsNetUtil.h"
 #include "nsPrintfCString.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::net;
 
@@ -58,7 +61,12 @@ nsresult nsAboutCache::Channel::Init(nsIURI* aURI, nsILoadInfo* aLoadInfo) {
   rv = ParseURI(aURI, storageName);
   if (NS_FAILED(rv)) return rv;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mOverview =
+      fb_net_abc_is_overview(static_cast<uint64_t>(storageName.Length())) != 0;
+#else
   mOverview = storageName.IsEmpty();
+#endif
   if (mOverview) {
     // ...and visit all we can
     mStorageList.AppendElement("memory"_ns);
@@ -217,6 +225,19 @@ nsresult nsAboutCache::GetStorage(nsACString const& storageName,
   if (NS_FAILED(rv)) return rv;
 
   nsCOMPtr<nsICacheStorage> cacheStorage;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t storageKind = fb_net_abc_storage_kind(
+      reinterpret_cast<const uint8_t*>(storageName.BeginReading()),
+      static_cast<uint64_t>(storageName.Length()));
+  if (storageKind == 1) {
+    rv = cacheService->DiskCacheStorage(loadInfo, getter_AddRefs(cacheStorage));
+  } else if (storageKind == 2) {
+    rv = cacheService->MemoryCacheStorage(loadInfo,
+                                          getter_AddRefs(cacheStorage));
+  } else {
+    rv = NS_ERROR_UNEXPECTED;
+  }
+#else
   if (storageName == "disk") {
     rv = cacheService->DiskCacheStorage(loadInfo, getter_AddRefs(cacheStorage));
   } else if (storageName == "memory") {
@@ -225,6 +246,7 @@ nsresult nsAboutCache::GetStorage(nsACString const& storageName,
   } else {
     rv = NS_ERROR_UNEXPECTED;
   }
+#endif
   if (NS_FAILED(rv)) return rv;
 
   cacheStorage.forget(storage);
@@ -264,7 +286,11 @@ nsAboutCache::Channel::OnCacheStorageInfo(uint32_t aEntryCount,
       "  <tr>\n"
       "    <th>Maximum storage size:</th>\n"
       "    <td>");
+#ifdef MOZ_FIREBLOOD_GECKO
+  mBuffer.AppendInt(fb_net_abc_to_kib(aCapacity));
+#else
   mBuffer.AppendInt(aCapacity / 1024);
+#endif
   mBuffer.AppendLiteral(
       " KiB</td>\n"
       "  </tr>\n");
@@ -274,7 +300,11 @@ nsAboutCache::Channel::OnCacheStorageInfo(uint32_t aEntryCount,
       "  <tr>\n"
       "    <th>Storage in use:</th>\n"
       "    <td>");
+#ifdef MOZ_FIREBLOOD_GECKO
+  mBuffer.AppendInt(fb_net_abc_to_kib(aConsumption));
+#else
   mBuffer.AppendInt(aConsumption / 1024);
+#endif
   mBuffer.AppendLiteral(
       " KiB</td>\n"
       "  </tr>\n");
@@ -295,6 +325,17 @@ nsAboutCache::Channel::OnCacheStorageInfo(uint32_t aEntryCount,
       "    </td>\n"
       "  </tr>\n");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_abc_show_list_link(mOverview ? 1u : 0u, aEntryCount) != 0) {
+    mBuffer.AppendLiteral(
+        "  <tr>\n"
+        "    <td colspan=\"2\"><a href=\"about:cache?storage=");
+    nsAppendEscapedHTML(mStorageName, mBuffer);
+    mBuffer.AppendLiteral(
+        "\">List Cache Entries</a></td>\n"
+        "  </tr>\n");
+  }
+#else
   if (mOverview) {           // The about:cache case
     if (aEntryCount != 0) {  // Add the "List Cache Entries" link
       mBuffer.AppendLiteral(
@@ -306,6 +347,7 @@ nsAboutCache::Channel::OnCacheStorageInfo(uint32_t aEntryCount,
           "  </tr>\n");
     }
   }
+#endif
 
   mBuffer.AppendLiteral("</table>\n");
 
@@ -444,6 +486,17 @@ nsAboutCache::Channel::OnCacheEntryInfo(
   // Bug - 633747.
   // When expiration time is 0, we show 1970-01-01 01:00:00 which is confusing.
   // So we check if time is 0, then we show a message, "Expired Immediately"
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t expKind = fb_net_abc_expiry_kind(aExpirationTime);
+  if (expKind == 0) {
+    mBuffer.AppendLiteral("Expired Immediately");
+  } else if (expKind == 1) {
+    PrintTimeString(buf, sizeof(buf), aExpirationTime);
+    mBuffer.Append(buf);
+  } else {
+    mBuffer.AppendLiteral("No expiration time");
+  }
+#else
   if (aExpirationTime == 0) {
     mBuffer.AppendLiteral("Expired Immediately");
   } else if (aExpirationTime < 0xFFFFFFFF) {
@@ -452,6 +505,7 @@ nsAboutCache::Channel::OnCacheEntryInfo(
   } else {
     mBuffer.AppendLiteral("No expiration time");
   }
+#endif
   mBuffer.AppendLiteral("</td>\n");
 
   // Pinning

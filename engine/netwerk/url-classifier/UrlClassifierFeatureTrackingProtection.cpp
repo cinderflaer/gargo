@@ -14,6 +14,9 @@
 #include "nsIWebProgressListener.h"
 #include "nsNetUtil.h"
 #include "nsXULAppAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -105,7 +108,11 @@ UrlClassifierFeatureTrackingProtection::MaybeCreate(nsIChannel* aChannel) {
 
   RefPtr<nsILoadInfo> loadInfo = aChannel->LoadInfo();
   bool isThirdParty = loadInfo->GetIsThirdPartyContextToTopWindow();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_uctp_skip_create(1u, isThirdParty ? 1u : 0u) != 0) {
+#else
   if (!isThirdParty) {
+#endif
     UC_LOG(
         ("UrlClassifierFeatureTrackingProtection::MaybeCreate - "
          "skipping first party or top-level load for channel %p",
@@ -151,7 +158,12 @@ UrlClassifierFeatureTrackingProtection::ProcessChannel(
   bool isAllowListed = ChannelClassifierUtils::IsAllowListed(aChannel);
 
   // This is a blocking feature.
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aShouldContinue =
+      fb_net_uctp_should_continue_after_allow(isAllowListed ? 1u : 0u) != 0;
+#else
   *aShouldContinue = isAllowListed;
+#endif
 
   if (isAllowListed) {
     return NS_OK;
@@ -160,7 +172,12 @@ UrlClassifierFeatureTrackingProtection::ProcessChannel(
   bool ShouldProcessByProtectionFeature =
       UrlClassifierCommon::ShouldProcessWithProtectionFeature(aChannel);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aShouldContinue = fb_net_uctp_should_continue_after_proc(
+                         ShouldProcessByProtectionFeature ? 1u : 0u) != 0;
+#else
   *aShouldContinue = !ShouldProcessByProtectionFeature;
+#endif
 
   if (!ShouldProcessByProtectionFeature) {
     return NS_OK;
@@ -175,7 +192,13 @@ UrlClassifierFeatureTrackingProtection::ProcessChannel(
       nsIWebProgressListener::STATE_REPLACED_TRACKING_CONTENT,
       nsIWebProgressListener::STATE_ALLOWED_TRACKING_CONTENT, nullptr,
       &decision);
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aShouldContinue = fb_net_uctp_should_continue_decision(
+                         decision == ChannelBlockDecision::Blocked ? 1u : 0u) !=
+                     0;
+#else
   *aShouldContinue = (decision != ChannelBlockDecision::Blocked);
+#endif
   return rv;
 }
 

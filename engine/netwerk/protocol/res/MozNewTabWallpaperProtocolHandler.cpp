@@ -19,6 +19,9 @@
 #include "nsTArray.h"
 #include "nsURLHelper.h"
 #include "prio.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #define NEWTAB_WALLPAPER_SCHEME "moz-newtab-wallpaper"
 
@@ -57,23 +60,41 @@ RefPtr<RemoteStreamPromise> MozNewTabWallpaperProtocolHandler::NewStream(
   MOZ_ASSERT(!IsNeckoChild());
   MOZ_ASSERT(NS_IsMainThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ntwp_new_stream_bad_args(aChildURI ? 1u : 0u,
+                                      aTerminateSender ? 1u : 0u) != 0) {
+    return RemoteStreamPromise::CreateAndReject(NS_ERROR_INVALID_ARG, __func__);
+  }
+#else
   if (!aChildURI || !aTerminateSender) {
     return RemoteStreamPromise::CreateAndReject(NS_ERROR_INVALID_ARG, __func__);
   }
+#endif
 
   *aTerminateSender = true;
   nsresult rv;
 
   bool isWallpaperScheme = false;
-  if (NS_FAILED(
-          aChildURI->SchemeIs(NEWTAB_WALLPAPER_SCHEME, &isWallpaperScheme)) ||
-      !isWallpaperScheme) {
+  const bool schemeFailed = NS_FAILED(
+      aChildURI->SchemeIs(NEWTAB_WALLPAPER_SCHEME, &isWallpaperScheme));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ntwp_scheme_bad(schemeFailed ? 1u : 0u,
+                             isWallpaperScheme ? 1u : 0u) != 0) {
+#else
+  if (schemeFailed || !isWallpaperScheme) {
+#endif
     return RemoteStreamPromise::CreateAndReject(NS_ERROR_UNKNOWN_PROTOCOL,
                                                 __func__);
   }
 
   nsAutoCString host;
-  if (NS_FAILED(aChildURI->GetAsciiHost(host)) || host.IsEmpty()) {
+  const bool hostFailed = NS_FAILED(aChildURI->GetAsciiHost(host));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ntwp_host_bad(hostFailed ? 1u : 0u, host.IsEmpty() ? 1u : 0u) !=
+      0) {
+#else
+  if (hostFailed || host.IsEmpty()) {
+#endif
     return RemoteStreamPromise::CreateAndReject(NS_ERROR_UNEXPECTED, __func__);
   }
 
@@ -99,12 +120,18 @@ RefPtr<RemoteStreamPromise> MozNewTabWallpaperProtocolHandler::NewStream(
  *   appended to, in which case the URI must not resolve.
  */
 static bool IsSafeComponent(const nsACString& aComponent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_ntwp_safe_component(
+             reinterpret_cast<const uint8_t*>(aComponent.BeginReading()),
+             static_cast<uint64_t>(aComponent.Length())) != 0;
+#else
   // A backslash separates directories on Windows, a null ends a C string.
   return !aComponent.IsEmpty() && !aComponent.EqualsLiteral(".") &&
          !aComponent.EqualsLiteral("..") &&
          aComponent.FindChar('/') == kNotFound &&
          aComponent.FindChar('\\') == kNotFound &&
          aComponent.FindChar('\0') == kNotFound;
+#endif
 }
 
 /**
@@ -116,6 +143,18 @@ static bool IsSafeComponent(const nsACString& aComponent) {
  */
 static bool SplitWallpaperPath(const nsACString& aPathname,
                                nsTArray<nsCString>& aSegments) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t firstByte =
+      aPathname.IsEmpty() ? 0u : static_cast<uint8_t>(aPathname.First());
+  const int32_t pathKind = fb_net_ntwp_path_kind(
+      static_cast<uint64_t>(aPathname.Length()), firstByte);
+  if (pathKind == 1) {
+    return true;
+  }
+  if (pathKind == 0) {
+    return false;
+  }
+#else
   if (aPathname.IsEmpty() || aPathname.EqualsLiteral("/")) {
     return true;
   }
@@ -123,6 +162,7 @@ static bool SplitWallpaperPath(const nsACString& aPathname,
   if (aPathname.First() != '/') {
     return false;
   }
+#endif
 
   // Named, so the substring outlives the loop.
   nsAutoCString path(Substring(aPathname, 1));
@@ -212,7 +252,11 @@ nsresult MozNewTabWallpaperProtocolHandler::SubstituteChannel(
   nsAutoCString scheme;
   MOZ_TRY(net_ExtractURLScheme(resolvedSpec, scheme));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ntwp_is_not_file(scheme.EqualsLiteral("file") ? 1u : 0u) != 0) {
+#else
   if (!scheme.EqualsLiteral("file")) {
+#endif
     NS_WARNING("moz-newtab-wallpaper URIs should only resolve to file URIs.");
     return NS_ERROR_NO_INTERFACE;
   }

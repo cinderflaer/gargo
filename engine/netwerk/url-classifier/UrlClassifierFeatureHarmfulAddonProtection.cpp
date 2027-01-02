@@ -20,6 +20,9 @@
 #include "nsIWebProgressListener.h"
 #include "nsIWritablePropertyBag2.h"
 #include "nsNetUtil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -118,11 +121,18 @@ bool GetETLD(nsIChannel* aChannel, nsACString& aETLD) {
   }
 
   rv = etld->GetBaseDomain(uri, 0, aETLD);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(NS_FAILED(rv))) {
+    return false;
+  }
+  return fb_net_uchap_has_etld(0u, aETLD.IsEmpty() ? 1u : 0u) != 0;
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return false;
   }
 
   return !aETLD.IsEmpty();
+#endif
 }
 
 void RecordGleanAddonBlocked(nsIChannel* aChannel,
@@ -245,7 +255,9 @@ UrlClassifierFeatureHarmfulAddonProtection::MaybeCreate(nsIChannel* aChannel) {
       ("UrlClassifierFeatureHarmfulAddonProtection::MaybeCreate - channel %p",
        aChannel));
 
-  if (!StaticPrefs::privacy_trackingprotection_harmfuladdon_enabled()) {
+  const bool prefOn =
+      StaticPrefs::privacy_trackingprotection_harmfuladdon_enabled();
+  if (!prefOn) {
     return nullptr;
   }
 
@@ -260,15 +272,29 @@ UrlClassifierFeatureHarmfulAddonProtection::MaybeCreate(nsIChannel* aChannel) {
       loadingPrincipal &&
       loadingPrincipal->GetIsAddonOrExpandedAddonPrincipal();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_uchap_skip_create(1u, addonTriggeringPrincipal ? 1u : 0u,
+                               addonLoadingPrincipal ? 1u : 0u) != 0) {
+    return nullptr;
+  }
+#else
   if (!addonTriggeringPrincipal && !addonLoadingPrincipal) {
     return nullptr;
   }
+#endif
 
   // Recommended add-ons are exempt.
   extensions::WebExtensionPolicy* policy = GetAddonPolicy(aChannel);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasRec = policy && policy->HasRecommendedState();
+  if (fb_net_uchap_is_recommended(policy ? 1u : 0u, hasRec ? 1u : 0u) != 0) {
+    return nullptr;
+  }
+#else
   if (policy && policy->HasRecommendedState()) {
     return nullptr;
   }
+#endif
 
   MaybeInitialize();
   MOZ_ASSERT(gFeatureHarmfulAddonProtection);
@@ -324,10 +350,18 @@ UrlClassifierFeatureHarmfulAddonProtection::ProcessChannel(
 
   ChannelBlockDecision decision =
       ChannelClassifierService::OnBeforeBlockChannel(aChannel, mName, list);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_uchap_should_continue_decision(
+          decision == ChannelBlockDecision::Blocked ? 1u : 0u) != 0) {
+    *aShouldContinue = true;
+    return NS_OK;
+  }
+#else
   if (decision != ChannelBlockDecision::Blocked) {
     *aShouldContinue = true;
     return NS_OK;
   }
+#endif
 
   RecordGleanAddonBlocked(aChannel, list);
 
@@ -359,7 +393,13 @@ UrlClassifierFeatureHarmfulAddonProtection::GetURIByListType(
   NS_ENSURE_ARG_POINTER(aURIType);
   NS_ENSURE_ARG_POINTER(aURI);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_uchap_is_blocklist(
+          static_cast<uint32_t>(aListType),
+          static_cast<uint32_t>(nsIUrlClassifierFeature::blocklist)) != 0) {
+#else
   if (aListType == nsIUrlClassifierFeature::blocklist) {
+#endif
     *aURIType = nsIUrlClassifierFeature::blocklistURI;
     return aChannel->GetURI(aURI);
   }

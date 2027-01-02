@@ -16,6 +16,9 @@
 #include "nsIChannel.h"
 #include "nsIClassifiedChannel.h"
 #include "nsILoadInfo.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -111,19 +114,26 @@ UrlClassifierFeatureEmailTrackingDataCollection::MaybeCreate(
        "%p",
        aChannel));
 
-  if (!StaticPrefs::
-          privacy_trackingprotection_emailtracking_data_collection_enabled()) {
+  const bool prefOn = StaticPrefs::
+      privacy_trackingprotection_emailtracking_data_collection_enabled();
+  if (!prefOn) {
     return nullptr;
   }
 
   RefPtr<nsILoadInfo> loadInfo = aChannel->LoadInfo();
   bool isThirdParty = loadInfo->GetIsThirdPartyContextToTopWindow();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucetdc_skip_create(1u, isThirdParty ? 1u : 0u) != 0) {
+    return nullptr;
+  }
+#else
   // We don't need to collect data if the email tracker is loaded in first-party
   // context.
   if (!isThirdParty) {
     return nullptr;
   }
+#endif
 
   MaybeInitialize();
   MOZ_ASSERT(gFeatureEmailTrackingDataCollection);
@@ -178,9 +188,16 @@ UrlClassifierFeatureEmailTrackingDataCollection::ProcessChannel(
 
   RefPtr<dom::BrowsingContext> bc;
   loadInfo->GetBrowsingContext(getter_AddRefs(bc));
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool bcDiscarded = bc && bc->IsDiscarded();
+  if (fb_net_ucetdc_no_bc(bc ? 1u : 0u, bcDiscarded ? 1u : 0u) != 0) {
+    return NS_OK;
+  }
+#else
   if (!bc || bc->IsDiscarded()) {
     return NS_OK;
   }
+#endif
 
   RefPtr<dom::WindowGlobalParent> topWindowParent =
       bc->Canonical()->GetTopWindowContext();
@@ -209,8 +226,15 @@ UrlClassifierFeatureEmailTrackingDataCollection::ProcessChannel(
       aList, sClassificationData,
       nsIClassifiedChannel::ClassificationFlags::CLASSIFIED_EMAILTRACKING);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucetdc_is_content_tracker(
+          flags,
+          nsIClassifiedChannel::ClassificationFlags::
+              CLASSIFIED_EMAILTRACKING_CONTENT) != 0) {
+#else
   if (flags & nsIClassifiedChannel::ClassificationFlags::
                   CLASSIFIED_EMAILTRACKING_CONTENT) {
+#endif
     glean::contentblocking::email_tracker_count
         .EnumGet(isTopEmailWebApp
                      ? glean::contentblocking::EmailTrackerCountLabel::
@@ -240,7 +264,14 @@ UrlClassifierFeatureEmailTrackingDataCollection::ProcessChannel(
     //
     // Note that we need to change the code here if we decided to block content
     // email trackers in the future.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_ucetdc_should_notify_base(
+            StaticPrefs::privacy_trackingprotection_emailtracking_enabled()
+                ? 1u
+                : 0u) != 0) {
+#else
     if (!StaticPrefs::privacy_trackingprotection_emailtracking_enabled()) {
+#endif
       ContentBlockingNotifier::OnEvent(
           aChannel,
           nsIWebProgressListener::STATE_LOADED_EMAILTRACKING_LEVEL_1_CONTENT);
@@ -258,7 +289,13 @@ UrlClassifierFeatureEmailTrackingDataCollection::GetURIByListType(
   NS_ENSURE_ARG_POINTER(aURIType);
   NS_ENSURE_ARG_POINTER(aURI);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucetdc_is_blocklist(
+          static_cast<uint32_t>(aListType),
+          static_cast<uint32_t>(nsIUrlClassifierFeature::blocklist)) != 0) {
+#else
   if (aListType == nsIUrlClassifierFeature::blocklist) {
+#endif
     *aURIType = nsIUrlClassifierFeature::blocklistURI;
     return aChannel->GetURI(aURI);
   }

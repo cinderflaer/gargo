@@ -23,6 +23,9 @@
 #include "nsIURIMutator.h"
 #include "nsIXULRuntime.h"
 #include "xpcpublic.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -43,18 +46,34 @@ bool IsValidURI(nsIURI* aURI) {
     return false;
   }
 
-  int32_t port;
-  if (NS_FAILED(aURI->GetPort(&port)) || port != -1) {
+  int32_t port = -1;
+  const bool portFailed = NS_FAILED(aURI->GetPort(&port));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_aiph_port_invalid(portFailed ? 1u : 0u, port) != 0) {
     return false;
   }
+#else
+  if (portFailed || port != -1) {
+    return false;
+  }
+#endif
 
   nsAutoCString userPass;
   return NS_SUCCEEDED(aURI->GetUserPass(userPass)) && userPass.IsEmpty();
 }
 
 bool IsAllowedRequest(nsIURI* aURI, nsILoadInfo* aLoadInfo) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool prefOn = StaticPrefs::network_ai_scheme_enabled();
+  const bool validUri = prefOn && IsValidURI(aURI);
+  const bool isPrivate =
+      validUri && aLoadInfo->GetOriginAttributes().IsPrivateBrowsing();
+  return fb_net_aiph_allowed_request(prefOn ? 1u : 0u, validUri ? 1u : 0u,
+                                     isPrivate ? 1u : 0u) != 0;
+#else
   return StaticPrefs::network_ai_scheme_enabled() && IsValidURI(aURI) &&
          !aLoadInfo->GetOriginAttributes().IsPrivateBrowsing();
+#endif
 }
 
 // A content process opens the channel of a document again once the parent has
@@ -86,9 +105,18 @@ bool IsOngoingNavigation(nsIURI* aURI, dom::ContentParent* aContentParent,
 nsresult GetCacheKey(nsIURI* aURI, nsACString& aKey) {
   nsAutoCString filePath;
   MOZ_TRY(aURI->GetFilePath(filePath));
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t firstByte =
+      filePath.IsEmpty() ? 0u : static_cast<uint8_t>(filePath.First());
+  if (fb_net_aiph_is_root_path(static_cast<uint64_t>(filePath.Length()),
+                               firstByte) != 0) {
+    filePath = kIndexPath;
+  }
+#else
   if (filePath.EqualsLiteral("/")) {
     filePath = kIndexPath;
   }
+#endif
 
   nsCOMPtr<nsIURI> key;
   MOZ_TRY(NS_MutateURI(aURI)
@@ -141,9 +169,17 @@ class CacheMatchHandler final : public dom::PromiseNativeHandler {
   void RejectedCallback(JSContext* aCx, JS::Handle<JS::Value> aValue,
                         ErrorResult& aRv) override {
     nsresult rv = dom::Promise::TryExtractNSResultFromRejectionValue(aValue);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_aiph_needs_fallback_rv(
+            NS_SUCCEEDED(rv) ? 1u : 0u,
+            rv == NS_ERROR_DOM_NOT_NUMBER_ERR ? 1u : 0u) != 0) {
+      rv = NS_ERROR_FAILURE;
+    }
+#else
     if (NS_SUCCEEDED(rv) || rv == NS_ERROR_DOM_NOT_NUMBER_ERR) {
       rv = NS_ERROR_FAILURE;
     }
+#endif
     mPromise->Reject(rv, __func__);
   }
 
@@ -292,15 +328,28 @@ bool AIProtocolHandler::CanBeLoadedBy(nsIURI* aURI,
   // documents share a web process like any site which is not isolated.
   // Documents are accepted while the parent is navigating to them, and other
   // loads when their loading principal is same-origin with the URI.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_aiph_use_shared_web(
+          FissionAutostart() ? 1u : 0u,
+          static_cast<int32_t>(
+              StaticPrefs::fission_webContentIsolationStrategy())) != 0) {
+#else
   if (!FissionAutostart() ||
       StaticPrefs::fission_webContentIsolationStrategy() != 1) {
+#endif
     if (!remoteType.IsSharedWeb()) {
       return false;
     }
 
     ExtContentPolicyType type = aLoadInfo->GetExternalContentPolicyType();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_aiph_is_doc_policy(
+            type == ExtContentPolicy::TYPE_DOCUMENT ? 1u : 0u,
+            type == ExtContentPolicy::TYPE_SUBDOCUMENT ? 1u : 0u) != 0) {
+#else
     if (type == ExtContentPolicy::TYPE_DOCUMENT ||
         type == ExtContentPolicy::TYPE_SUBDOCUMENT) {
+#endif
       return IsOngoingNavigation(aURI, aContentParent, aLoadInfo);
     }
 
