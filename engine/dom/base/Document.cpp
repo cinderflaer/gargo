@@ -728,7 +728,11 @@ void IdentifierMapEntry::RemoveContentChangeCallback(
   if (!mChangeCallbacks) return;
   ChangeCallback cc = {aCallback, aData, aForImage};
   mChangeCallbacks->RemoveEntry(cc);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w87_5_document_1(static_cast<int64_t>(mChangeCallbacks->Count()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mChangeCallbacks->Count() == 0) {
+#endif
     mChangeCallbacks = nullptr;
   }
 }
@@ -4818,7 +4822,11 @@ void Document::RemoveFromIdTable(Element* aElement, nsAtom* aId) {
   NS_ASSERTION(aId, "huhwhatnow?");
 
   // Speed up document teardown
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w87_5_document_2(static_cast<int64_t>(mIdentifierMap.Count()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mIdentifierMap.Count() == 0) {
+#endif
     return;
   }
 
@@ -14253,7 +14261,11 @@ void Document::MaybePreconnect(nsIURI* aOrigURI, mozilla::CORSMode aCORSMode) {
 void Document::ForgetImagePreload(nsIURI* aURI) {
   // Checking count is faster than hashing the URI in the common
   // case of empty table.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w87_5_document_3(static_cast<int64_t>(mPreloadingImages.Count()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mPreloadingImages.Count() != 0) {
+#endif
     nsCOMPtr<imgIRequest> req;
     mPreloadingImages.Remove(aURI, getter_AddRefs(req));
     if (req) {

@@ -85,7 +85,11 @@ nsresult SVGPointListSMILType::Add(SMILValue& aDest,
   }
   MOZ_ASSERT(dest.Element() == valueToAdd.Element(),
              "adding values from different elements...?");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w87_8_svgpoint_1(static_cast<int64_t>(dest.Length()), static_cast<int64_t>(valueToAdd.Length())) != 0u) {
+#else
   if (dest.Length() != valueToAdd.Length()) {
+#endif
     // For now we only support animation between lists with the same number of
     // items. SVGContentUtils::ReportToConsole
     return NS_ERROR_FAILURE;
@@ -108,7 +112,11 @@ nsresult SVGPointListSMILType::ComputeDistance(const SMILValue& aFrom,
   const SVGPointListAndInfo& to =
       *static_cast<const SVGPointListAndInfo*>(aTo.mU.mPtr);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w87_8_svgpoint_2(static_cast<int64_t>(from.Length()), static_cast<int64_t>(to.Length())) != 0u) {
+#else
   if (from.Length() != to.Length()) {
+#endif
     // Lists in the 'values' attribute must have the same length.
     // SVGContentUtils::ReportToConsole
     return NS_ERROR_FAILURE;
@@ -168,7 +176,11 @@ nsresult SVGPointListSMILType::Interpolate(const SMILValue& aStartVal,
   result.SetInfo(end.Element());  // propagate target element info!
 
   float unitDistance = float(aUnitDistance);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w87_8_svgpoint_3(static_cast<int64_t>(start.Length()), static_cast<int64_t>(end.Length())) != 0u) {
+#else
   if (start.Length() != end.Length()) {
+#endif
     MOZ_ASSERT(start.Length() == 0, "Not an identity value");
     std::transform(
         end.begin(), end.end(), result.begin(),

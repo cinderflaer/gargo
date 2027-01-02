@@ -928,7 +928,11 @@ void ReportingHeader::MaybeCreateCleanupTimer() {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w87_15_reportin_1(static_cast<int64_t>(mOrigins.Count()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mOrigins.Count() == 0) {
+#endif
     return;
   }
 
@@ -944,7 +948,11 @@ void ReportingHeader::MaybeCancelCleanupTimer() {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w87_15_reportin_2(static_cast<int64_t>(mOrigins.Count()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mOrigins.Count() != 0) {
+#endif
     return;
   }
 

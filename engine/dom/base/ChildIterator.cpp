@@ -133,7 +133,11 @@ nsIContent* ChildIteratorBase<aKind>::GetChildAt(const nsINode* aParent,
     if (const auto* slot = aParent->GetAsHTMLSlotElementIfFilled<aKind>()) {
       const Span assigned = slot->AssignedNodes();
       MOZ_ASSERT(!assigned.IsEmpty());
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w87_18_childite_1(static_cast<int64_t>(assigned.Length()), static_cast<int64_t>(aIndex)) != 0u) {
+#else
       if (assigned.Length() <= aIndex) {
+#endif
         return nullptr;
       }
       nsIContent* const child = nsIContent::FromNode(assigned[aIndex]);

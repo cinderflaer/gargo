@@ -443,7 +443,11 @@ void BrowserParent::RemoveBrowserParentFromTable(layers::LayersId aLayersId) {
     return;
   }
   sLayerToBrowserParentTable->Remove(uint64_t(aLayersId));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w87_14_browserp_1(static_cast<int64_t>(sLayerToBrowserParentTable->Count()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (sLayerToBrowserParentTable->Count() == 0) {
+#endif
     sLayerToBrowserParentTable = nullptr;
   }
 }
@@ -981,7 +985,11 @@ mozilla::ipc::IPCResult BrowserParent::RecvDropLinks(
     // SystemPrincipal. If they have been modified by web content, then
     // we use a NullPrincipal which still allows to load web links.
     const bool loadUsingSystemPrincipal = [&]() {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w87_14_browserp_2(static_cast<int64_t>(aLinks.Length()), static_cast<int64_t>(mVerifyDropLinks.Length())) != 0u) {
+#else
       if (aLinks.Length() != mVerifyDropLinks.Length()) {
+#endif
         return false;
       }
       for (uint32_t i = 0; i < aLinks.Length(); i++) {

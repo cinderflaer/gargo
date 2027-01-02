@@ -2931,7 +2931,11 @@ void ClientWebGLContext::GetIndexedParameter(
   switch (target) {
     case LOCAL_GL_TRANSFORM_FEEDBACK_BUFFER_BINDING: {
       const auto& list = state.mBoundTfo->mAttribBuffers;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w87_1_clientwe_1(static_cast<int64_t>(index), static_cast<int64_t>(list.size())) != 0u) {
+#else
       if (index >= list.size()) {
+#endif
         EnqueueError(LOCAL_GL_INVALID_VALUE,
                      "`index` (%u) >= MAX_TRANSFORM_FEEDBACK_SEPARATE_ATTRIBS",
                      index);
@@ -2943,7 +2947,11 @@ void ClientWebGLContext::GetIndexedParameter(
 
     case LOCAL_GL_UNIFORM_BUFFER_BINDING: {
       const auto& list = state.mBoundUbos;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w87_1_clientwe_2(static_cast<int64_t>(index), static_cast<int64_t>(list.size())) != 0u) {
+#else
       if (index >= list.size()) {
+#endif
         EnqueueError(LOCAL_GL_INVALID_VALUE,
                      "`index` (%u) >= MAX_UNIFORM_BUFFER_BINDINGS", index);
         return;
@@ -5255,7 +5263,11 @@ void ClientWebGLContext::GetVertexAttrib(JSContext* cx, GLuint index,
   const auto& state = State();
 
   const auto& genericAttribs = state.mGenericVertexAttribs;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w87_1_clientwe_3(static_cast<int64_t>(index), static_cast<int64_t>(genericAttribs.size())) != 0u) {
+#else
   if (index >= genericAttribs.size()) {
+#endif
     EnqueueError(LOCAL_GL_INVALID_VALUE, "`index` (%u) >= MAX_VERTEX_ATTRIBS",
                  index);
     return;
@@ -5488,7 +5500,11 @@ void ClientWebGLContext::VertexAttrib4Tv(
   }
 
   auto& list = state.mGenericVertexAttribs;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w87_1_clientwe_4(static_cast<int64_t>(index), static_cast<int64_t>(list.size())) != 0u) {
+#else
   if (index >= list.size()) {
+#endif
     EnqueueError(LOCAL_GL_INVALID_VALUE,
                  "`index` must be < MAX_VERTEX_ATTRIBS.");
     return;

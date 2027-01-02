@@ -2081,7 +2081,11 @@ static bool ProcessArguments(JSContext* aCx, const Sequence<JS::Value>& aData,
         }
 
         JS::Rooted<JS::Value> v(aCx);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_w87_2_console_1(static_cast<int64_t>(index), static_cast<int64_t>(aData.Length())) != 0u) {
+#else
         if (index < aData.Length()) {
+#endif
           v = aData[index++];
         }
 
@@ -2103,7 +2107,11 @@ static bool ProcessArguments(JSContext* aCx, const Sequence<JS::Value>& aData,
           return false;
         }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_w87_2_console_2(static_cast<int64_t>(index), static_cast<int64_t>(aData.Length())) != 0u) {
+#else
         if (index < aData.Length()) {
+#endif
           JS::Rooted<JS::Value> v(aCx, aData[index++]);
           JS::Rooted<JSString*> jsString(aCx, JS::ToString(aCx, v));
           if (NS_WARN_IF(!jsString)) {
@@ -2136,7 +2144,11 @@ static bool ProcessArguments(JSContext* aCx, const Sequence<JS::Value>& aData,
       }
 
       case 's':
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_w87_2_console_3(static_cast<int64_t>(index), static_cast<int64_t>(aData.Length())) != 0u) {
+#else
         if (index < aData.Length()) {
+#endif
           JS::Rooted<JS::Value> value(aCx, aData[index++]);
           JS::Rooted<JSString*> jsString(aCx, JS::ToString(aCx, value));
           if (NS_WARN_IF(!jsString)) {
@@ -2154,7 +2166,11 @@ static bool ProcessArguments(JSContext* aCx, const Sequence<JS::Value>& aData,
 
       case 'd':
       case 'i':
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_w87_2_console_4(static_cast<int64_t>(index), static_cast<int64_t>(aData.Length())) != 0u) {
+#else
         if (index < aData.Length()) {
+#endif
           JS::Rooted<JS::Value> value(aCx, aData[index++]);
 
           if (value.isBigInt()) {

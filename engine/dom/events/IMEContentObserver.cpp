@@ -2012,7 +2012,11 @@ void IMEContentObserver::IMENotificationSender::MaybeSendContentChange(
     if (lastSelChangeData.IsInitialized() &&
         lastSelChangeData.EqualsRangeAndDirectionAndWritingMode(
             newSelChangeData)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w87_13_imeconte_1(static_cast<int64_t>(contentChangedTypes.size()), static_cast<int64_t>(1)) != 0u) {
+#else
       if (contentChangedTypes.size() == 1) {
+#endif
         MOZ_LOG_FMT(
             sIMECOLog, LogLevel::Debug,
             "{} IMENotificationSender::MaybeSendContentChange(), not notifying "
@@ -2035,7 +2039,11 @@ void IMEContentObserver::IMENotificationSender::MaybeSendContentChange(
                   "canceling sending a text change notification",
                   static_cast<void*>(this));
       aObserver.ClearNotifyingIMEOfTextChange();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w87_13_imeconte_2(static_cast<int64_t>(contentChangedTypes.size()), static_cast<int64_t>(1)) != 0u) {
+#else
       if (contentChangedTypes.size() == 1) {
+#endif
         return;
       }
     } else {

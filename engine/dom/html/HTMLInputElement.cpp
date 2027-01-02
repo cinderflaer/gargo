@@ -6079,7 +6079,11 @@ bool HTMLInputElement::ParseTime(const nsAString& aValue, uint32_t* aResult) {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w87_6_htmlinpu_1(static_cast<int64_t>(aValue.Length()), static_cast<int64_t>(8)) != 0u) {
+#else
   if (aValue.Length() == 8) {
+#endif
     if (aResult) {
       *aResult = (((hours * 60) + minutes) * 60 + seconds) * 1000;
     }
@@ -8104,7 +8108,11 @@ void HTMLInputElement::SetFilePickerFiltersFromAccept(
   }
 
   // Add "All Supported Types" filter
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w87_6_htmlinpu_2(static_cast<int64_t>(filters.Length()), static_cast<int64_t>(1)) != 0u) {
+#else
   if (filters.Length() > 1) {
+#endif
     nsAutoString title;
     nsContentUtils::GetLocalizedString(PropertiesFile::FORMS_PROPERTIES,
                                        "AllSupportedTypes", title);
@@ -8121,7 +8129,11 @@ void HTMLInputElement::SetFilePickerFiltersFromAccept(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w87_6_htmlinpu_3(static_cast<int64_t>(filters.Length()), static_cast<int64_t>(1)) != 0u) {
+#else
   if (filters.Length() >= 1) {
+#endif
     // |filterAll| will always use index=0 so we need to set index=1 as the
     // current filter. This will be "All Supported Types" for multiple filters.
     filePicker->SetFilterIndex(1);

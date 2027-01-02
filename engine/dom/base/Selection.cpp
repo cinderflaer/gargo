@@ -977,7 +977,11 @@ const RangeBoundary& Selection::FocusRef(
 }
 
 void Selection::SetAnchorFocusRange(size_t aIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w87_21_selectio_1(static_cast<int64_t>(aIndex), static_cast<int64_t>(mStyledRanges.Length())) != 0u) {
+#else
   if (aIndex >= mStyledRanges.Length()) {
+#endif
     return;
   }
   // Highlight selections may contain static ranges.

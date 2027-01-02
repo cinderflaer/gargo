@@ -407,7 +407,11 @@ void nsCopySupport::PotentiallyRecordClickFixClipboardWrite(
       continue;
     }
     // Require a token boundary so that e.g. "echoes" doesn't match "echo".
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w87_23_nscopysu_1(static_cast<int64_t>(trimmed.Length()), static_cast<int64_t>(prefix.Length())) != 0u) {
+#else
     if (trimmed.Length() > prefix.Length()) {
+#endif
       const char16_t next = trimmed[prefix.Length()];
       if (IsAsciiAlphanumeric(next) || next == u'_') {
         continue;

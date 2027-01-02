@@ -265,7 +265,11 @@ nsWebBrowserPersist::FlatURIMap::GetURIMapping(uint32_t aIndex,
                                                nsACString& aMapFrom,
                                                nsACString& aMapTo) {
   MOZ_ASSERT(mMapFrom.Length() == mMapTo.Length());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w87_3_nswebbro_1(static_cast<int64_t>(aIndex), static_cast<int64_t>(mMapTo.Length())) != 0u) {
+#else
   if (aIndex >= mMapTo.Length()) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
   aMapFrom = mMapFrom[aIndex];
@@ -680,7 +684,11 @@ void nsWebBrowserPersist::SerializeNextFile() {
 
   // If there are downloads happening, wait until they're done; the
   // OnStopRequest handler will call this method again.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w87_3_nswebbro_2(static_cast<int64_t>(mOutputMap.Count()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mOutputMap.Count() > 0) {
+#endif
     return;
   }
 
@@ -696,7 +704,11 @@ void nsWebBrowserPersist::SerializeNextFile() {
   if (mDocList.Length() == 0) {
 #endif
     // ...or not quite done, if there are still uploads.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w87_3_nswebbro_3(static_cast<int64_t>(mUploadList.Count()), static_cast<int64_t>(0)) != 0u) {
+#else
     if (mUploadList.Count() > 0) {
+#endif
       return;
     }
     // Finish and clean things up.  Defer this because the caller
@@ -2561,7 +2573,11 @@ void nsWebBrowserPersist::CalcTotalProgress() {
   mTotalMaxProgress = mCompletedProgress;
   bool isMaxUnknown = false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w87_3_nswebbro_4(static_cast<int64_t>(mOutputMap.Count()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mOutputMap.Count() > 0) {
+#endif
     // Total up the progress of each output stream
     for (const auto& data : mOutputMap.Values()) {
       // Only count toward total progress if destination file is local.

@@ -347,7 +347,11 @@ struct IsRectHelper {
 
     if (dir != currentDir) {
       // The edge forms a corner with the previous edge.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w87_17_svgpaths_1(static_cast<int64_t>(idx), static_cast<int64_t>(dirs.size())) != 0u) {
+#else
       if (idx >= dirs.size()) {
+#endif
         // We are at the 5th corner, can't be a rectangle.
         return false;
       }
@@ -377,7 +381,11 @@ struct IsRectHelper {
   }
 
   bool EndSubpath() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w87_17_svgpaths_2(static_cast<int64_t>(idx), static_cast<int64_t>(dirs.size())) != 0u) {
+#else
     if (idx != dirs.size()) {
+#endif
       return false;
     }
 

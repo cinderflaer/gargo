@@ -9127,7 +9127,11 @@ bool nsContentUtils::EqualsIgnoreASCIICase(nsAtom* aAtom1, nsAtom* aAtom2) {
 bool nsContentUtils::EqualsIgnoreASCIICase(const nsAString& aStr1,
                                            const nsAString& aStr2) {
   uint32_t len = aStr1.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w87_22_nsconten_1(static_cast<int64_t>(len), static_cast<int64_t>(aStr2.Length())) != 0u) {
+#else
   if (len != aStr2.Length()) {
+#endif
     return false;
   }
 

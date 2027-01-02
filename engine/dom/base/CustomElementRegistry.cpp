@@ -841,7 +841,11 @@ CandidateFinder::CandidateFinder(
 void CandidateFinder::CollectCandidatesFromDocument(
     Document* aDoc, nsTArray<nsCOMPtr<Element>>& aResult) {
   MOZ_ASSERT(aDoc);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w87_11_customel_1(static_cast<int64_t>(mCandidates.Count()), static_cast<int64_t>(1)) != 0u) {
+#else
   if (mCandidates.Count() == 1) {
+#endif
     auto iter = mCandidates.Iter();
     if (iter.Data()->GetComposedDoc() == aDoc) {
       aResult.AppendElement(std::move(iter.Data()));
@@ -858,7 +862,11 @@ void CandidateFinder::CollectCandidatesFromDocument(
     nsCOMPtr<Element> elem;
     if (mCandidates.Remove(element, getter_AddRefs(elem))) {
       aResult.AppendElement(std::move(elem));
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w87_11_customel_2(static_cast<int64_t>(mCandidates.Count()), static_cast<int64_t>(0)) != 0u) {
+#else
       if (mCandidates.Count() == 0) {
+#endif
         break;
       }
     }

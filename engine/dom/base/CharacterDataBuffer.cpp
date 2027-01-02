@@ -574,7 +574,11 @@ bool CharacterDataBuffer::Equals(const nsAString& aString) const {
   if (!length) {
     return aString.IsEmpty();
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w87_10_characte_1(static_cast<int64_t>(length), static_cast<int64_t>(aString.Length())) != 0u) {
+#else
   if (length != aString.Length()) {
+#endif
     return false;
   }
   if (Is2b()) {
@@ -589,7 +593,11 @@ bool CharacterDataBuffer::Equals(const nsACString& aString) const {
   if (!length) {
     return aString.IsEmpty();
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w87_10_characte_2(static_cast<int64_t>(length), static_cast<int64_t>(aString.Length())) != 0u) {
+#else
   if (length != aString.Length()) {
+#endif
     return false;
   }
   if (!Is2b()) {

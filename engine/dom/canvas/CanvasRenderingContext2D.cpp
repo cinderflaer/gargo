@@ -4131,7 +4131,11 @@ static void RoundRectImpl(
     upperRight = normalizedRadii[1];
     lowerRight = normalizedRadii[2];
     lowerLeft = normalizedRadii[3];
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_w87_12_canvasre_1(static_cast<int64_t>(normalizedRadii.Length()), static_cast<int64_t>(3)) != 0u) {
+#else
   } else if (normalizedRadii.Length() == 3) {
+#endif
     // Step 8. If normalizedRadii's size is 3, then set upperLeft to
     // normalizedRadii[0], set upperRight and lowerLeft to normalizedRadii[1],
     // and set lowerRight to normalizedRadii[2].
@@ -4139,7 +4143,11 @@ static void RoundRectImpl(
     upperRight = normalizedRadii[1];
     lowerRight = normalizedRadii[2];
     lowerLeft = normalizedRadii[1];
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_w87_12_canvasre_2(static_cast<int64_t>(normalizedRadii.Length()), static_cast<int64_t>(2)) != 0u) {
+#else
   } else if (normalizedRadii.Length() == 2) {
+#endif
     // Step 9. If normalizedRadii's size is 2, then set upperLeft and lowerRight
     // to normalizedRadii[0] and set upperRight and lowerLeft to
     // normalizedRadii[1].

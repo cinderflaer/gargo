@@ -355,7 +355,11 @@ TMimeType<char_type>::SplitMimetype(const nsTSubstring<char_type>& aMimeType) {
       start = i + 1;
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w87_19_mimetype_1(static_cast<int64_t>(start), static_cast<int64_t>(aMimeType.Length())) != 0u) {
+#else
   if (start < aMimeType.Length()) {
+#endif
     mimeTypeParts.AppendElement(Substring(aMimeType, start));
   }
   return mimeTypeParts;

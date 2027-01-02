@@ -221,7 +221,11 @@ void KeyframeEffect::NotifyAnimationTimingUpdated(
 
 static bool KeyframesEqualIgnoringComputedOffsets(
     const nsTArray<Keyframe>& aLhs, const nsTArray<Keyframe>& aRhs) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w87_9_keyframe_1(static_cast<int64_t>(aLhs.Length()), static_cast<int64_t>(aRhs.Length())) != 0u) {
+#else
   if (aLhs.Length() != aRhs.Length()) {
+#endif
     return false;
   }
 
@@ -409,7 +413,11 @@ AnimatedPropertyIDSet KeyframeEffect::GetPropertySet() const {
 #ifdef DEBUG
 bool SpecifiedKeyframeArraysAreEqual(const nsTArray<Keyframe>& aA,
                                      const nsTArray<Keyframe>& aB) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w87_9_keyframe_2(static_cast<int64_t>(aA.Length()), static_cast<int64_t>(aB.Length())) != 0u) {
+#else
   if (aA.Length() != aB.Length()) {
+#endif
     return false;
   }
 

@@ -95,7 +95,11 @@ void DataTransferItemList::Remove(uint32_t aIndex,
 
 DataTransferItem* DataTransferItemList::IndexedGetter(uint32_t aIndex,
                                                       bool& aFound) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w87_4_datatran_1(static_cast<int64_t>(aIndex), static_cast<int64_t>(mItems.Length())) != 0u) {
+#else
   if (aIndex >= mItems.Length()) {
+#endif
     aFound = false;
     return nullptr;
   }
@@ -327,7 +331,11 @@ already_AddRefed<DataTransferItem> DataTransferItemList::SetDataWithPrincipal(
     const nsAString& aType, nsIVariant* aData, uint32_t aIndex,
     nsIPrincipal* aPrincipal, bool aInsertOnly, bool aHidden,
     ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w87_4_datatran_2(static_cast<int64_t>(aIndex), static_cast<int64_t>(mIndexedItems.Length())) != 0u) {
+#else
   if (aIndex < mIndexedItems.Length()) {
+#endif
     nsTArray<RefPtr<DataTransferItem>>& items = mIndexedItems[aIndex];
     uint32_t count = items.Length();
     for (uint32_t i = 0; i < count; i++) {
@@ -411,7 +419,11 @@ DataTransferItem* DataTransferItemList::AppendNewItem(uint32_t aIndex,
                                                       nsIVariant* aData,
                                                       nsIPrincipal* aPrincipal,
                                                       bool aHidden) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w87_4_datatran_3(static_cast<int64_t>(mIndexedItems.Length()), static_cast<int64_t>(aIndex)) != 0u) {
+#else
   if (mIndexedItems.Length() <= aIndex) {
+#endif
     MOZ_ASSERT(mIndexedItems.Length() == aIndex);
     mIndexedItems.AppendElement();
   }
@@ -551,7 +563,11 @@ bool DataTransferItemList::HasFile() const {
 const nsTArray<RefPtr<DataTransferItem>>* DataTransferItemList::MozItemsAt(
     uint32_t aIndex)  // -- INDEXED
 {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w87_4_datatran_4(static_cast<int64_t>(aIndex), static_cast<int64_t>(mIndexedItems.Length())) != 0u) {
+#else
   if (aIndex >= mIndexedItems.Length()) {
+#endif
     return nullptr;
   }
 

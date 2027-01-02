@@ -1502,7 +1502,11 @@ nsresult ServiceWorkerRegistrar::WriteData(
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w87_16_servicew_1(static_cast<int64_t>(count), static_cast<int64_t>(buffer.Length())) != 0u) {
+#else
   if (count != buffer.Length()) {
+#endif
     return NS_ERROR_UNEXPECTED;
   }
 
@@ -1605,7 +1609,11 @@ nsresult ServiceWorkerRegistrar::WriteData(
       return rv;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w87_16_servicew_2(static_cast<int64_t>(count), static_cast<int64_t>(buffer.Length())) != 0u) {
+#else
     if (count != buffer.Length()) {
+#endif
       return NS_ERROR_UNEXPECTED;
     }
   }

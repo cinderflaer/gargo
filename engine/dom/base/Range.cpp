@@ -1044,7 +1044,11 @@ bool Range::IsPointComparableToRange(const nsINode& aContainer,
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w87_20_range_1(static_cast<int64_t>(aOffset), static_cast<int64_t>(aContainer.Length())) != 0u) {
+#else
   if (aOffset > aContainer.Length()) {
+#endif
     aRv.ThrowIndexSizeError("Offset is out of bounds");
     return false;
   }
