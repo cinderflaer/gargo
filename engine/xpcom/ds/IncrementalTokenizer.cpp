@@ -106,7 +106,11 @@ bool IncrementalTokenizer::Next(Token& aToken) {
 
   nsACString::const_char_iterator next = Parse(aToken);
   mPastEof = aToken.Type() == TOKEN_EOF;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_tok_at_eof(next == mCursor ? 1u : 0u, mPastEof ? 1u : 0u) != 0u) {
+#else
   if (next == mCursor && !mPastEof) {
+#endif
     // Not enough input to make a deterministic decision.
     return false;
   }
@@ -122,7 +126,11 @@ void IncrementalTokenizer::NeedMoreInput() {
 
   // When the input has been finished, we can't set the flag to prevent
   // indefinite wait for more input (that will never come)
+#ifdef MOZ_FIREBLOOD_GECKO
+  mNeedMoreInput = fb_xpcom_tok_should_need_more(mInputFinished ? 1u : 0u) != 0u;
+#else
   mNeedMoreInput = !mInputFinished;
+#endif
 }
 
 void IncrementalTokenizer::Rollback() {
@@ -169,7 +177,12 @@ nsresult IncrementalTokenizer::Process() {
     if (NS_FAILED(rv)) {
       break;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_tok_should_loop_back(mNeedMoreInput ? 1u : 0u,
+                                      mRollback ? 1u : 0u) != 0u) {
+#else
     if (mNeedMoreInput || mRollback) {
+#endif
       mCursor = rollback;
       mPastEof = false;
       if (mNeedMoreInput) {

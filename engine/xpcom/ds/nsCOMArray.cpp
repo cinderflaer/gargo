@@ -181,7 +181,12 @@ bool nsCOMArray_base::RemoveObject(nsISupports* aObject) {
 }
 
 bool nsCOMArray_base::RemoveObjectAt(int32_t aIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_comarr_can_remove_at(uint32_t(aIndex),
+                                    static_cast<uint32_t>(mArray.Length())) != 0u) {
+#else
   if (uint32_t(aIndex) < mArray.Length()) {
+#endif
     nsISupports* element = mArray[aIndex];
 
     mArray.RemoveElementAt(aIndex);
@@ -241,7 +246,11 @@ bool nsCOMArray_base::SetCount(int32_t aNewCount) {
   }
 
   int32_t count = mArray.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_comarr_should_shrink(count, aNewCount) != 0u) {
+#else
   if (count > aNewCount) {
+#endif
     RemoveObjectsAt(aNewCount, mArray.Length() - aNewCount);
   }
   mArray.SetLength(aNewCount);

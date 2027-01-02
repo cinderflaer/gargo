@@ -75,11 +75,19 @@ nsObserverService::CollectReports(nsIHandleReportCallback* aHandleReport,
     for (uint32_t i = 0; i < observers.Length(); i++) {
       if (observers[i].IsWeak()) {
         nsCOMPtr<nsIObserver> ref = observers[i].GetValue();
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_xpcom_obs_is_weak_dead(ref ? 1u : 0u) != 0u) {
+          topicNumWeakDead++;
+        } else {
+          topicNumWeakAlive++;
+        }
+#else
         if (ref) {
           topicNumWeakAlive++;
         } else {
           topicNumWeakDead++;
         }
+#endif
       } else {
         topicNumStrong++;
       }
@@ -91,8 +99,14 @@ nsObserverService::CollectReports(nsIHandleReportCallback* aHandleReport,
 
     // Keep track of topics that have a suspiciously large number
     // of referents (symptom of leaks).
+#ifdef MOZ_FIREBLOOD_GECKO
+    size_t topicTotal = static_cast<size_t>(
+        fb_xpcom_obs_topic_total(topicNumStrong, topicNumWeakAlive, topicNumWeakDead));
+    if (fb_xpcom_obs_is_suspect(topicTotal, kSuspectReferentCount) != 0u) {
+#else
     size_t topicTotal = topicNumStrong + topicNumWeakAlive + topicNumWeakDead;
     if (topicTotal > kSuspectReferentCount) {
+#endif
       SuspectObserver suspect(observerList->GetKey(), topicTotal);
       suspectObservers.AppendElement(suspect);
     }
@@ -369,8 +383,14 @@ nsresult nsIObserverService::NotifyWhenScriptSafe(nsISupports* aSubject,
   // It's not safe to run script in the GC callback but there is no suitable
   // scope to add a script blocker.
   CycleCollectedJSRuntime* ccRuntime = CycleCollectedJSRuntime::Get();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_obs_need_async_notify(
+          (ccRuntime && ccRuntime->IsInGCCallback()) ? 1u : 0u,
+          nsCycleCollector_isFreeingSnowWhite() ? 1u : 0u) != 0u) {
+#else
   if ((ccRuntime && ccRuntime->IsInGCCallback()) ||
       nsCycleCollector_isFreeingSnowWhite()) {
+#endif
     return NS_DispatchToMainThread(MakeAndAddRef<NotifyWhenScriptSafeRunnable>(
         this, aSubject, aTopic, aData));
   }

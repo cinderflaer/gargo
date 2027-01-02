@@ -172,8 +172,16 @@ uint64_t SlicedInputStream::AdjustRange(uint64_t aRange) {
 }
 
 nsresult SlicedInputStream::MaybeIncomplete(nsresult aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sliced_is_incomplete(
+          mExactLength ? 1u : 0u, static_cast<uint32_t>(aRv),
+          static_cast<uint32_t>(NS_OK),
+          static_cast<uint32_t>(NS_BASE_STREAM_CLOSED), mCurPos,
+          fb_xpcom_sliced_end_pos(mStart, mLength)) != 0u) {
+#else
   if (mExactLength && (aRv == NS_OK || aRv == NS_BASE_STREAM_CLOSED) &&
       mCurPos < mStart + mLength) {
+#endif
     return NS_BASE_STREAM_INCOMPLETE;
   }
   return aRv;
@@ -241,7 +249,11 @@ SlicedInputStream::Read(char* aBuffer, uint32_t aCount, uint32_t* aReadCount) {
     return MaybeIncomplete(NS_OK);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sliced_need_seek(mCurPos, mStart) != 0u) {
+#else
   if (mCurPos < mStart) {
+#endif
     nsCOMPtr<nsISeekableStream> seekableStream =
         do_QueryInterface(mInputStream);
     if (seekableStream) {
@@ -395,7 +407,11 @@ SlicedInputStream::AsyncWait(nsIInputStreamCallback* aCallback, uint32_t aFlags,
     mAsyncWaitEventTarget = aEventTarget;
 
     // If we are not at the right position, let's do an asyncWait just internal.
-    if (mCurPos < mStart) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sliced_need_seek(mCurPos, mStart) != 0u) {
+#else
+  if (mCurPos < mStart) {
+#endif
       flags = 0;
       requestedCount = mStart - mCurPos;
     }
@@ -440,7 +456,11 @@ SlicedInputStream::OnInputStreamReady(nsIAsyncInputStream* aStream) {
     // executed, otherwise, we are going to exec another AsyncWait().
     callback = mAsyncWaitCallback;
 
-    if (mCurPos < mStart) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sliced_need_seek(mCurPos, mStart) != 0u) {
+#else
+  if (mCurPos < mStart) {
+#endif
       char buf[4096];
       nsresult rv = NS_OK;
       while (mCurPos < mStart) {

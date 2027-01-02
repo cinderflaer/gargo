@@ -26,7 +26,11 @@ nsGZFileWriter::nsGZFileWriter()
 }
 
 nsGZFileWriter::~nsGZFileWriter() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_gz_should_close(mInitialized ? 1u : 0u, mFinished ? 1u : 0u) != 0u) {
+#else
   if (mInitialized && !mFinished) {
+#endif
     Finish();
   }
 }
@@ -103,15 +107,25 @@ nsresult nsGZFileWriter::Write(const nsACString& aStr) {
   });
 
   do {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_gz_out_full(mZStream.avail_out) != 0u) {
+      if (fb_xpcom_gz_write_exact(fwrite(mBuffer, 1, sizeof(mBuffer), mGZFile),
+                                  sizeof(mBuffer)) == 0u) {
+#else
     if (mZStream.avail_out == 0) {
       if (fwrite(mBuffer, 1, sizeof(mBuffer), mGZFile) != sizeof(mBuffer)) {
+#endif
         return NS_ERROR_FAILURE;
       }
       mZStream.avail_out = sizeof(mBuffer);
       mZStream.next_out = mBuffer;
     }
     int err = deflate(&mZStream, Z_NO_FLUSH);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_gz_is_stream_err(err, Z_STREAM_ERROR) != 0u) {
+#else
     if (err == Z_STREAM_ERROR) {
+#endif
       return NS_ERROR_FAILURE;
     }
   } while (mZStream.avail_in);

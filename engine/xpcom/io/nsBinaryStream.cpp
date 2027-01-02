@@ -446,7 +446,13 @@ nsBinaryInputStream::Read(char* aBuffer, uint32_t aCount, uint32_t* aNumRead) {
   uint32_t bytesRead;
   do {
     nsresult rv = mInputStream->Read(aBuffer, aCount, &bytesRead);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_bin_is_short_read_ok(static_cast<uint32_t>(rv),
+                                      static_cast<uint32_t>(NS_BASE_STREAM_WOULD_BLOCK),
+                                      totalRead) != 0u) {
+#else
     if (rv == NS_BASE_STREAM_WOULD_BLOCK && totalRead != 0) {
+#endif
       // We already read some data.  Return it.
       break;
     }
@@ -455,10 +461,17 @@ nsBinaryInputStream::Read(char* aBuffer, uint32_t aCount, uint32_t* aNumRead) {
       return rv;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    totalRead = fb_xpcom_bin_add_read(totalRead, bytesRead);
+    aBuffer += bytesRead;
+    aCount = fb_xpcom_bin_read_rem(aCount, bytesRead);
+  } while (fb_xpcom_bin_read_continue(aCount, bytesRead) != 0u);
+#else
     totalRead += bytesRead;
     aBuffer += bytesRead;
     aCount -= bytesRead;
   } while (aCount != 0 && bytesRead != 0);
+#endif
 
   *aNumRead = totalRead;
 
@@ -512,7 +525,13 @@ nsBinaryInputStream::ReadSegments(nsWriteSegmentFun aWriter, void* aClosure,
     nsresult rv = mInputStream->ReadSegments(ReadSegmentForwardingThunk,
                                              &thunkClosure, aCount, &bytesRead);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_bin_is_short_read_ok(static_cast<uint32_t>(rv),
+                                      static_cast<uint32_t>(NS_BASE_STREAM_WOULD_BLOCK),
+                                      thunkClosure.mBytesRead) != 0u) {
+#else
     if (rv == NS_BASE_STREAM_WOULD_BLOCK && thunkClosure.mBytesRead != 0) {
+#endif
       // We already read some data.  Return it.
       break;
     }
@@ -521,10 +540,17 @@ nsBinaryInputStream::ReadSegments(nsWriteSegmentFun aWriter, void* aClosure,
       return rv;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    thunkClosure.mBytesRead = fb_xpcom_bin_add_read(thunkClosure.mBytesRead, bytesRead);
+    aCount = fb_xpcom_bin_read_rem(aCount, bytesRead);
+  } while (fb_xpcom_bin_read_seg_continue(aCount, bytesRead,
+                                          NS_SUCCEEDED(thunkClosure.mRealResult) ? 1u : 0u) != 0u);
+#else
     thunkClosure.mBytesRead += bytesRead;
     aCount -= bytesRead;
   } while (aCount != 0 && bytesRead != 0 &&
            NS_SUCCEEDED(thunkClosure.mRealResult));
+#endif
 
   *aResult = thunkClosure.mBytesRead;
 
@@ -564,7 +590,11 @@ nsBinaryInputStream::ReadBoolean(bool* aBoolean) {
   if (NS_FAILED(rv)) {
     return rv;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aBoolean = fb_xpcom_bin_bool_from_u8(byteResult) != 0u;
+#else
   *aBoolean = !!byteResult;
+#endif
   return rv;
 }
 

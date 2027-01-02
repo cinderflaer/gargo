@@ -58,7 +58,12 @@ mozilla::CycleCollectorStats::CycleCollectorStats() {
 }
 
 void mozilla::CycleCollectorStats::Clear() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (mFile && fb_xpcom_cc_is_std_stream(mFile == stdout ? 1u : 0u,
+                                         mFile == stderr ? 1u : 0u) == 0u) {
+#else
   if (mFile && mFile != stdout && mFile != stderr) {
+#endif
     fclose(mFile);
   }
   *this = CycleCollectorStats();
@@ -120,7 +125,13 @@ void mozilla::CycleCollectorStats::AfterCycleCollectionSlice() {
   if (duration.ToSeconds()) {
     TimeDuration idleDuration;
     if (!mIdleDeadline.IsNull()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_cc_idle_overflowed(
+              static_cast<uint64_t>(mIdleDeadline.ToNanoseconds()),
+              static_cast<uint64_t>(mEndSliceTime.ToNanoseconds())) != 0u) {
+#else
       if (mIdleDeadline < mEndSliceTime) {
+#endif
         // This slice overflowed the idle period.
         if (mIdleDeadline > mBeginSliceTime) {
           idleDuration = mIdleDeadline - mBeginSliceTime;
@@ -174,12 +185,27 @@ void mozilla::CycleCollectorStats::AfterForgetSkippable(
     mozilla::TimeStamp aStartTime, mozilla::TimeStamp aEndTime,
     uint32_t aRemovedPurples, bool aInIdle) {
   mozilla::TimeDuration duration = aEndTime - aStartTime;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_cc_should_update_min(
+          mMinForgetSkippableTime ? 1u : 0u,
+          static_cast<uint64_t>(mMinForgetSkippableTime.ToMicroseconds()),
+          static_cast<uint64_t>(duration.ToMicroseconds())) != 0u) {
+    mMinForgetSkippableTime = duration;
+  }
+  if (fb_xpcom_cc_should_update_max(
+          mMaxForgetSkippableTime ? 1u : 0u,
+          static_cast<uint64_t>(mMaxForgetSkippableTime.ToMicroseconds()),
+          static_cast<uint64_t>(duration.ToMicroseconds())) != 0u) {
+    mMaxForgetSkippableTime = duration;
+  }
+#else
   if (!mMinForgetSkippableTime || mMinForgetSkippableTime > duration) {
     mMinForgetSkippableTime = duration;
   }
   if (!mMaxForgetSkippableTime || mMaxForgetSkippableTime < duration) {
     mMaxForgetSkippableTime = duration;
   }
+#endif
   mTotalForgetSkippableTime += duration;
   ++mForgetSkippableBeforeCC;
 

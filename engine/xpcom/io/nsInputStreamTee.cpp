@@ -105,7 +105,11 @@ class nsInputStreamTeeWriteEvent : public Runnable {
         mTee->InvalidateSink();
         break;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      totalBytesWritten = fb_xpcom_tee_add_written(totalBytesWritten, bytesWritten);
+#else
       totalBytesWritten += bytesWritten;
+#endif
       NS_ASSERTION(bytesWritten <= mCount, "wrote too much");
 #ifdef MOZ_FIREBLOOD_GECKO
       mCount = fb_xpcom_tee_bytes_left(mCount, bytesWritten);
@@ -171,8 +175,15 @@ nsresult nsInputStreamTee::TeeSegment(const char* aBuf, uint32_t aCount) {
         // and continue on as if nothing happened.
         NS_WARNING("Write failed (non-fatal)");
         // catch possible misuse of the input stream tee
+#ifdef MOZ_FIREBLOOD_GECKO
+        NS_ASSERTION(fb_xpcom_tee_is_would_block(
+                         static_cast<uint32_t>(rv),
+                         static_cast<uint32_t>(NS_BASE_STREAM_WOULD_BLOCK)) == 0u,
+                     "sink must be a blocking stream");
+#else
         NS_ASSERTION(rv != NS_BASE_STREAM_WOULD_BLOCK,
                      "sink must be a blocking stream");
+#endif
         mSink = nullptr;
         break;
       }
@@ -195,7 +206,11 @@ nsresult nsInputStreamTee::WriteSegmentFun(nsIInputStream* aIn, void* aClosure,
   nsInputStreamTee* tee = reinterpret_cast<nsInputStreamTee*>(aClosure);
   nsresult rv = tee->mWriter(aIn, tee->mClosure, aFromSegment, aOffset, aCount,
                              aWriteCount);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_tee_stop_write(NS_FAILED(rv) ? 1u : 0u, *aWriteCount) != 0u) {
+#else
   if (NS_FAILED(rv) || (*aWriteCount == 0)) {
+#endif
     NS_ASSERTION((NS_FAILED(rv) ? (*aWriteCount == 0) : true),
                  "writer returned an error with non-zero writeCount");
     return rv;
@@ -239,7 +254,11 @@ nsInputStreamTee::Read(char* aBuf, uint32_t aCount, uint32_t* aBytesRead) {
   }
 
   nsresult rv = mSource->Read(aBuf, aCount, aBytesRead);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_tee_stop_read(NS_FAILED(rv) ? 1u : 0u, *aBytesRead) != 0u) {
+#else
   if (NS_FAILED(rv) || (*aBytesRead == 0)) {
+#endif
     return rv;
   }
 

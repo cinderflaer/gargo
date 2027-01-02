@@ -20625,6 +20625,38 @@ int32_t fb_media_ext_cw_is_worker_policy(
     uint32_t import_scripts,
     uint32_t static_module);
 
+/* GARGO Wave 23 (xpcom/io, xpcom/ds, xpcom/base): */
+uint8_t fb_xpcom_bin_is_short_read_ok(uint32_t rv, uint32_t would_block_rv, uint32_t total_read);
+uint8_t fb_xpcom_bin_read_continue(uint32_t count, uint32_t bytes_read);
+uint32_t fb_xpcom_bin_read_rem(uint32_t count, uint32_t bytes_read);
+uint32_t fb_xpcom_bin_add_read(uint32_t total, uint32_t bytes_read);
+uint8_t fb_xpcom_bin_bool_from_u8(uint8_t b);
+uint8_t fb_xpcom_bin_read_seg_continue(uint32_t count, uint32_t bytes_read, uint8_t succeeded);
+uint8_t fb_xpcom_obs_is_suspect(uint64_t topic_total, uint64_t threshold);
+uint64_t fb_xpcom_obs_topic_total(uint64_t strong, uint64_t weak_alive, uint64_t weak_dead);
+uint8_t fb_xpcom_obs_need_async_notify(uint8_t in_gc, uint8_t freeing_sw);
+uint8_t fb_xpcom_obs_is_weak_dead(uint8_t has_ref);
+uint8_t fb_xpcom_tok_at_eof(uint8_t next_eq_cur, uint8_t past_eof);
+uint8_t fb_xpcom_tok_should_need_more(uint8_t input_finished);
+uint8_t fb_xpcom_tok_should_loop_back(uint8_t need_more, uint8_t rollback);
+uint8_t fb_xpcom_cc_is_std_stream(uint8_t is_stdout, uint8_t is_stderr);
+uint8_t fb_xpcom_cc_idle_overflowed(uint64_t deadline_ns, uint64_t end_ns);
+uint8_t fb_xpcom_cc_should_update_min(uint8_t has_min, uint64_t cur_min_ns, uint64_t dur_ns);
+uint8_t fb_xpcom_cc_should_update_max(uint8_t has_max, uint64_t cur_max_ns, uint64_t dur_ns);
+uint8_t fb_xpcom_gz_should_close(uint8_t init, uint8_t finished);
+uint8_t fb_xpcom_gz_is_stream_err(int32_t err, int32_t stream_err);
+uint8_t fb_xpcom_gz_out_full(uint32_t avail_out);
+uint8_t fb_xpcom_gz_write_exact(uint64_t written, uint64_t expected);
+uint8_t fb_xpcom_tee_stop_write(uint8_t failed, uint32_t write_count);
+uint8_t fb_xpcom_tee_stop_read(uint8_t failed, uint32_t bytes_read);
+uint8_t fb_xpcom_tee_is_would_block(uint32_t rv, uint32_t would_block_rv);
+uint32_t fb_xpcom_tee_add_written(uint32_t total, uint32_t written);
+uint8_t fb_xpcom_sliced_is_incomplete(uint8_t exact_len, uint32_t rv, uint32_t ok_rv, uint32_t closed_rv, uint64_t cur_pos, uint64_t end_pos);
+uint64_t fb_xpcom_sliced_end_pos(uint64_t start, uint64_t len);
+uint8_t fb_xpcom_sliced_need_seek(uint64_t cur_pos, uint64_t start);
+uint8_t fb_xpcom_comarr_can_remove_at(uint32_t idx, uint32_t len);
+uint8_t fb_xpcom_comarr_should_shrink(int32_t cur_count, int32_t new_count);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
