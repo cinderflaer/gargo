@@ -33,6 +33,9 @@
 #include "nsParserConstants.h"
 #include "nsString.h"
 #include "nsUnicharUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -1284,7 +1287,13 @@ void nsXMLContentSerializer::MaybeEnterInPreContent(nsIContent* aNode) {
   nsAutoString space;
   if (ShouldMaintainPreLevel() && aNode->IsElement() &&
       aNode->AsElement()->GetAttr(kNameSpaceID_XML, nsGkAtoms::space, space) &&
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_dom_xmlser_is_preserve_u16(
+          reinterpret_cast<const uint16_t*>(space.BeginReading()),
+          static_cast<uint64_t>(space.Length())) != 0) {
+#else
       space.EqualsLiteral("preserve")) {
+#endif
     ++PreLevel();
   }
 }
@@ -1294,7 +1303,13 @@ void nsXMLContentSerializer::MaybeLeaveFromPreContent(nsIContent* aNode) {
   nsAutoString space;
   if (ShouldMaintainPreLevel() && aNode->IsElement() &&
       aNode->AsElement()->GetAttr(kNameSpaceID_XML, nsGkAtoms::space, space) &&
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_dom_xmlser_is_preserve_u16(
+          reinterpret_cast<const uint16_t*>(space.BeginReading()),
+          static_cast<uint64_t>(space.Length())) != 0) {
+#else
       space.EqualsLiteral("preserve")) {
+#endif
     --PreLevel();
   }
 }

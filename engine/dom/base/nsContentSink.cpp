@@ -58,6 +58,9 @@
 #include "nsIProtocolHandler.h"
 #include "nsIURI.h"
 #include "nsIWebNavigation.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "nsIWidget.h"
 #include "nsLiteralString.h"
 #include "nsNetCID.h"
@@ -352,7 +355,14 @@ nsresult nsContentSink::ProcessStyleLinkFromHeader(
   nsContentUtils::SplitMimeType(aType, mimeType, params);
 
   // see bug 18817
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!mimeType.IsEmpty() &&
+      fb_dom_contentsink_is_css_mime_u16(
+          reinterpret_cast<const uint16_t*>(mimeType.BeginReading()),
+          static_cast<uint64_t>(mimeType.Length())) == 0) {
+#else
   if (!mimeType.IsEmpty() && !mimeType.LowerCaseEqualsLiteral("text/css")) {
+#endif
     // Unknown stylesheet language
     return NS_OK;
   }

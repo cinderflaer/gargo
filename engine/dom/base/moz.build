@@ -589,7 +589,6 @@ XPCOM_MANIFESTS += [
 ]
 
 LOCAL_INCLUDES += [
-    "/third_party/fireblood_gecko/include",
     "../battery",
     "../events",
     "../media",
@@ -622,6 +621,7 @@ LOCAL_INCLUDES += [
     "/netwerk/url-classifier",
     "/parser/htmlparser",
     "/security/manager/ssl",
+    "/third_party/fireblood_gecko/include",
     "/third_party/xsimd/include",
     "/widget",
     "/xpcom/build",

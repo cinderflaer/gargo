@@ -58,6 +58,9 @@
 #include "nsGlobalWindowOuter.h"
 #include "nsHistory.h"
 #include "nsICookieService.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "nsIDOMStorageManager.h"
 #include "nsIDocShellTreeOwner.h"
 #include "nsIInterfaceRequestorUtils.h"
@@ -5808,7 +5811,13 @@ bool nsGlobalWindowOuter::GatherPostMessageData(
 
   // "/" indicates same origin as caller, "*" indicates no specific origin is
   // required.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_window_target_origin_kind_u16(
+          reinterpret_cast<const uint16_t*>(aTargetOrigin.BeginReading()),
+          static_cast<uint64_t>(aTargetOrigin.Length())) == 0) {
+#else
   if (!aTargetOrigin.EqualsASCII("/") && !aTargetOrigin.EqualsASCII("*")) {
+#endif
     nsCOMPtr<nsIURI> targetOriginURI;
     if (NS_FAILED(NS_NewURI(getter_AddRefs(targetOriginURI), aTargetOrigin))) {
       aError.Throw(NS_ERROR_DOM_SYNTAX_ERR);
@@ -5858,11 +5867,22 @@ bool nsGlobalWindowOuter::GetPrincipalForPostMessage(
   // Convert the provided origin string into a URI for comparison purposes.
   nsCOMPtr<nsIPrincipal> providedPrincipal;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t originKind = fb_dom_window_target_origin_kind_u16(
+      reinterpret_cast<const uint16_t*>(aTargetOrigin.BeginReading()),
+      static_cast<uint64_t>(aTargetOrigin.Length()));
+  if (originKind == 1) {
+    providedPrincipal = aCallerPrincipal;
+  }
+  // "*" indicates no specific origin is required.
+  else if (originKind != 2) {
+#else
   if (aTargetOrigin.EqualsASCII("/")) {
     providedPrincipal = aCallerPrincipal;
   }
   // "*" indicates no specific origin is required.
   else if (!aTargetOrigin.EqualsASCII("*")) {
+#endif
     OriginAttributes attrs = aSubjectPrincipal.OriginAttributesRef();
     if (aSubjectPrincipal.IsSystemPrincipal()) {
       auto principal = BasePrincipal::Cast(GetPrincipal());

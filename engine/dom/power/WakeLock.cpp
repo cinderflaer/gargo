@@ -12,6 +12,9 @@
 #include "nsError.h"
 #include "nsIPropertyBag2.h"
 #include "nsPIDOMWindow.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::hal;
 
@@ -136,7 +139,14 @@ WakeLock::HandleEvent(Event* aEvent) {
   nsAutoString type;
   aEvent->GetType(type);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t wlEvent = fb_dom_wakelock_event_kind_u16(
+      reinterpret_cast<const uint16_t*>(type.BeginReading()),
+      static_cast<uint64_t>(type.Length()));
+  if (wlEvent == 1) {
+#else
   if (type.EqualsLiteral("visibilitychange")) {
+#endif
     nsCOMPtr<Document> doc = do_QueryInterface(aEvent->GetTarget());
     NS_ENSURE_STATE(doc);
 
@@ -152,12 +162,20 @@ WakeLock::HandleEvent(Event* aEvent) {
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (wlEvent == 2) {
+#else
   if (type.EqualsLiteral("pagehide")) {
+#endif
     DoUnlock();
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (wlEvent == 3) {
+#else
   if (type.EqualsLiteral("pageshow")) {
+#endif
     DoLock();
     return NS_OK;
   }

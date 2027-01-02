@@ -26,6 +26,9 @@
 #include "mozilla/MappedDeclarationsBuilder.h"
 #include "mozilla/dom/MathMLElementBinding.h"
 #include "mozilla/dom/SVGLength.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -177,6 +180,12 @@ bool MathMLElement::ParseNamedSpaceValue(const nsString& aString,
   }
   int32_t i = 0;
   // See if it is one of the 'namedspace' (ranging -7/18em, -6/18, ... 7/18em)
+#ifdef MOZ_FIREBLOOD_GECKO
+  i = fb_dom_mathml_named_space_i32(
+      reinterpret_cast<const uint16_t*>(aString.BeginReading()),
+      static_cast<uint64_t>(aString.Length()),
+      aFlags.contains(ParseFlag::AllowNegative) ? 1u : 0u);
+#else
   if (aString.EqualsLiteral("veryverythinmathspace")) {
     i = 1;
   } else if (aString.EqualsLiteral("verythinmathspace")) {
@@ -208,6 +217,7 @@ bool MathMLElement::ParseNamedSpaceValue(const nsString& aString,
       i = -7;
     }
   }
+#endif
   if (0 != i) {
     AutoTArray<nsString, 1> params;
     params.AppendElement(aString);
@@ -402,7 +412,13 @@ void MathMLElement::MapMiAttributesInto(MappedDeclarationsBuilder& aBuilder) {
                   value->Type() == nsAttrValue::eAtom)) {
       nsString str(nsAttrValueOrString(value).String());
       str.CompressWhitespace();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_mathml_is_normal_u16(
+              reinterpret_cast<const uint16_t*>(str.BeginReading()),
+              static_cast<uint64_t>(str.Length())) != 0) {
+#else
       if (str.LowerCaseEqualsASCII("normal")) {
+#endif
         aBuilder.SetKeywordValue(eCSSProperty_text_transform,
                                  StyleTextTransform::NONE._0);
       }
@@ -614,6 +630,20 @@ void MathMLElement::MapGlobalMathMLAttributesInto(
        value->Type() == nsAttrValue::eAtom) &&
       !aBuilder.PropertyIsSet(eCSSProperty_direction)) {
     nsString str(nsAttrValueOrString(value).String());
+#ifdef MOZ_FIREBLOOD_GECKO
+    switch (fb_dom_mathml_dir_kind_u16(
+        reinterpret_cast<const uint16_t*>(str.BeginReading()),
+        static_cast<uint64_t>(str.Length()))) {
+      case 1:
+        aBuilder.SetKeywordValue(eCSSProperty_direction, StyleDirection::Ltr);
+        break;
+      case 2:
+        aBuilder.SetKeywordValue(eCSSProperty_direction, StyleDirection::Rtl);
+        break;
+      default:
+        break;
+    }
+#else
     static const char dirs[][4] = {"ltr", "rtl"};
     static const StyleDirection dirValues[std::size(dirs)] = {
         StyleDirection::Ltr, StyleDirection::Rtl};
@@ -623,6 +653,7 @@ void MathMLElement::MapGlobalMathMLAttributesInto(
         break;
       }
     }
+#endif
   }
 
   // displaystyle
@@ -633,6 +664,22 @@ void MathMLElement::MapGlobalMathMLAttributesInto(
        value->Type() == nsAttrValue::eAtom) &&
       !aBuilder.PropertyIsSet(eCSSProperty_math_style)) {
     nsString str(nsAttrValueOrString(value).String());
+#ifdef MOZ_FIREBLOOD_GECKO
+    switch (fb_dom_mathml_displaystyle_kind_u16(
+        reinterpret_cast<const uint16_t*>(str.BeginReading()),
+        static_cast<uint64_t>(str.Length()))) {
+      case 1:
+        aBuilder.SetKeywordValue(eCSSProperty_math_style,
+                                 StyleMathStyle::Compact);
+        break;
+      case 2:
+        aBuilder.SetKeywordValue(eCSSProperty_math_style,
+                                 StyleMathStyle::Normal);
+        break;
+      default:
+        break;
+    }
+#else
     static const char displaystyles[][6] = {"false", "true"};
     static const StyleMathStyle mathStyle[std::size(displaystyles)] = {
         StyleMathStyle::Compact, StyleMathStyle::Normal};
@@ -642,6 +689,7 @@ void MathMLElement::MapGlobalMathMLAttributesInto(
         break;
       }
     }
+#endif
   }
 }
 

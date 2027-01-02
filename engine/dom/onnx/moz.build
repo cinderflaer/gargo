@@ -20,6 +20,11 @@ UNIFIED_SOURCES += [
 
 include("/ipc/chromium/chromium-config.mozbuild")
 
-LOCAL_INCLUDES += ["/dom/base", "/dom/ipc", "/xpcom/build"]
+LOCAL_INCLUDES += [
+    "/dom/base",
+    "/dom/ipc",
+    "/third_party/fireblood_gecko/include",
+    "/xpcom/build",
+]
 
 FINAL_LIBRARY = "xul"

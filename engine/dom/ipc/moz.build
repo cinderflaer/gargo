@@ -248,6 +248,7 @@ LOCAL_INCLUDES += [
     "/netwerk/base",
     "/netwerk/dns",
     "/netwerk/protocol/http",
+    "/third_party/fireblood_gecko/include",
     "/toolkit/components/printingui/ipc",
     "/toolkit/crashreporter",
     "/toolkit/xre",

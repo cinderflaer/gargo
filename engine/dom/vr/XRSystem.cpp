@@ -17,6 +17,9 @@
 #include "mozilla/dom/XRSession.h"
 #include "nsGlobalWindowInner.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -639,6 +642,18 @@ XRRequestSessionPermissionRequest::Allow(JS::Handle<JS::Value> aChoices) {
 
   if (!mCallbackCalled) {
     mCallbackCalled = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (choices.Length() == 1) {
+      const uint32_t choiceKind = fb_dom_xr_allow_choice_u16(
+          reinterpret_cast<const uint16_t*>(choices[0].choice().BeginReading()),
+          static_cast<uint64_t>(choices[0].choice().Length()));
+      if (choiceKind == 1) {
+        mAllowAnySiteCallback();
+      } else if (choiceKind == 2) {
+        mAllowCallback();
+      }
+    }
+#else
     if (choices.Length() == 1 &&
         choices[0].choice().EqualsLiteral("allow-on-any-site")) {
       mAllowAnySiteCallback();
@@ -646,6 +661,7 @@ XRRequestSessionPermissionRequest::Allow(JS::Handle<JS::Value> aChoices) {
                choices[0].choice().EqualsLiteral("allow")) {
       mAllowCallback();
     }
+#endif
   }
   return NS_OK;
 }

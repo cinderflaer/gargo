@@ -38,6 +38,9 @@
 #include "nsXMLContentSink.h"
 #include "nsXULElement.h"
 #include "nsXULPrototypeDocument.h"  // XXXbe temporary
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 static mozilla::LazyLogModule gContentSinkLog("nsXULContentSink");
 
@@ -652,9 +655,20 @@ nsresult XULContentSinkImpl::OpenScript(const char16_t** aAttributes,
   nsAutoString src;
   while (*aAttributes) {
     const nsDependentString key(aAttributes[0]);
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t attrKind = fb_dom_xul_script_attr_u16(
+        reinterpret_cast<const uint16_t*>(key.BeginReading()),
+        static_cast<uint64_t>(key.Length()));
+    if (attrKind == 1) {
+#else
     if (key.EqualsLiteral("src")) {
+#endif
       src.Assign(aAttributes[1]);
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (attrKind == 2) {
+#else
     } else if (key.EqualsLiteral("type")) {
+#endif
       nsDependentString str(aAttributes[1]);
       nsContentTypeParser parser(str);
       nsAutoString mimeType;
@@ -692,7 +706,11 @@ nsresult XULContentSinkImpl::OpenScript(const char16_t** aAttributes,
       } else {
         isJavaScript = false;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (attrKind == 3) {
+#else
     } else if (key.EqualsLiteral("language")) {
+#endif
       // Language is deprecated, and the impl in ScriptLoader ignores the
       // various version strings anyway.  So we make no attempt to support
       // languages other than JS for language=

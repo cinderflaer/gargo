@@ -58,6 +58,9 @@
 #include "nsIPushErrorReporter.h"
 #include "nsISupportsImpl.h"
 #include "nsITimer.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "nsIURI.h"
 #include "nsServiceManagerUtils.h"
 #include "nsTArray.h"
@@ -672,7 +675,13 @@ class LifeCycleEventOp final : public ExtendableEventOp {
     const nsString& eventName =
         mArgs.get_ServiceWorkerLifeCycleEventOpArgs().eventName();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_sw_is_lifecycle_event_u16(
+            reinterpret_cast<const uint16_t*>(eventName.BeginReading()),
+            static_cast<uint64_t>(eventName.Length())) != 0) {
+#else
     if (eventName.EqualsASCII("install") || eventName.EqualsASCII("activate")) {
+#endif
       ExtendableEventInit init;
       init.mBubbles = false;
       init.mCancelable = false;

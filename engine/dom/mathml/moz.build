@@ -21,4 +21,5 @@ include("/ipc/chromium/chromium-config.mozbuild")
 FINAL_LIBRARY = "xul"
 LOCAL_INCLUDES += [
     "/dom/base",
+    "/third_party/fireblood_gecko/include",
 ]

@@ -21,6 +21,9 @@
 #include "nsIParser.h"
 #include "nsPresContext.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -269,20 +272,36 @@ bool ScriptElement::MaybeProcessScript(const nsAString& aSourceText) {
     // whitespace. See step 11.
     nsAutoString trimmedType(type);
     trimmedType.Trim("\t\n\f\r ");
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t scriptTypeKind = fb_dom_script_type_kind_u16(
+        reinterpret_cast<const uint16_t*>(type.BeginReading()),
+        static_cast<uint64_t>(type.Length()));
+    if (!nsContentUtils::IsJavascriptMIMEType(trimmedType) &&
+        scriptTypeKind != 1 && scriptTypeKind != 2 &&
+        !(StaticPrefs::dom_speculation_rules_enabled() &&
+          scriptTypeKind == 3)) {
+#else
     if (!nsContentUtils::IsJavascriptMIMEType(trimmedType) &&
         !type.LowerCaseEqualsASCII("module") &&
         !type.LowerCaseEqualsASCII("importmap") &&
         !(StaticPrefs::dom_speculation_rules_enabled() &&
           type.LowerCaseEqualsASCII("speculationrules"))) {
+#endif
 #ifdef DEBUG
       // There is a WebGL convention to store strings they need inside script
       // tags with these specific unknown script types, so don't warn for them.
       // "text/something-not-javascript" only seems to be used in the WebGL
       // conformance tests, but it is also clearly deliberately invalid, so
       // skip warning for it, too, to reduce warning spam.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_script_is_ignored_type_u16(
+              reinterpret_cast<const uint16_t*>(type.BeginReading()),
+              static_cast<uint64_t>(type.Length())) == 0) {
+#else
       if (!type.LowerCaseEqualsASCII("x-shader/x-vertex") &&
           !type.LowerCaseEqualsASCII("x-shader/x-fragment") &&
           !type.LowerCaseEqualsASCII("text/something-not-javascript")) {
+#endif
         NS_WARNING(nsPrintfCString("Unknown script type '%s'",
                                    NS_ConvertUTF16toUTF8(type).get())
                        .get());

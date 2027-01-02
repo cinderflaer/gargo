@@ -85,6 +85,7 @@ LOCAL_INCLUDES += [
     "/layout/style",
     "/layout/xul",
     "/layout/xul/tree",
+    "/third_party/fireblood_gecko/include",
 ]
 
 include("/ipc/chromium/chromium-config.mozbuild")

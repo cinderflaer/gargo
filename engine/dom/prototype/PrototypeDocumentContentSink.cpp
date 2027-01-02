@@ -58,6 +58,9 @@
 #include "nsUnicharUtils.h"
 #include "nsXULElement.h"
 #include "nsXULPrototypeCache.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "prtime.h"
 
 using namespace mozilla;
@@ -360,7 +363,14 @@ nsresult PrototypeDocumentContentSink::CreateAndInsertPI(
       aParent->NodeInfoManager(), aProtoPI->mTarget, aProtoPI->mData);
 
   nsresult rv;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t piKind = fb_dom_proto_pi_target_u16(
+      reinterpret_cast<const uint16_t*>(aProtoPI->mTarget.BeginReading()),
+      static_cast<uint64_t>(aProtoPI->mTarget.Length()));
+  if (piKind == 1) {
+#else
   if (aProtoPI->mTarget.EqualsLiteral("xml-stylesheet")) {
+#endif
     MOZ_ASSERT(LinkStyle::FromNode(*node),
                "XML Stylesheet node does not implement LinkStyle!");
     auto* pi = static_cast<XMLStylesheetProcessingInstruction*>(node.get());
@@ -368,7 +378,11 @@ nsresult PrototypeDocumentContentSink::CreateAndInsertPI(
   } else {
     // Handles the special <?csp ?> PI, which will be handled before
     // creating any element with potential inline style or scripts.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (aInProlog && piKind == 2) {
+#else
     if (aInProlog && aProtoPI->mTarget.EqualsLiteral("csp")) {
+#endif
       CSP_ApplyMetaCSPToDoc(*aParent->OwnerDoc(), aProtoPI->mData);
     }
 
@@ -594,8 +608,15 @@ nsresult PrototypeDocumentContentSink::ResumeWalkInternal() {
           // <?xml-stylesheet?> and <?csp?> don't have an effect
           // outside the prolog, issue a warning.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_dom_proto_pi_target_u16(
+                  reinterpret_cast<const uint16_t*>(
+                      piProto->mTarget.BeginReading()),
+                  static_cast<uint64_t>(piProto->mTarget.Length())) != 0) {
+#else
           if (piProto->mTarget.EqualsLiteral("xml-stylesheet") ||
               piProto->mTarget.EqualsLiteral("csp")) {
+#endif
             nsContentUtils::ReportToConsole(
                 nsIScriptError::warningFlag, "XUL Document"_ns, nullptr,
                 FluentResourceFile::DOM,

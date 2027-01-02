@@ -58,6 +58,9 @@
 #include "mozilla/dom/DocumentInlines.h"  // Document::GetPresContext
 #include "mozilla/dom/Element.h"
 #include "mozilla/dom/FetchPriority.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "mozilla/dom/SpeculationRules.h"
 #ifdef NIGHTLY_BUILD
 #  include "mozilla/dom/IntegrityPolicyWAICT.h"
@@ -475,18 +478,34 @@ static bool IsScriptEventHandler(ScriptKind kind, nsIContent* aScriptElement) {
 
   const nsAString& for_str =
       nsContentUtils::TrimWhitespace<nsContentUtils::IsHTMLWhitespace>(forAttr);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_script_for_is_window_u16(
+          reinterpret_cast<const uint16_t*>(for_str.BeginReading()),
+          static_cast<uint64_t>(for_str.Length())) == 0) {
+    return true;
+  }
+#else
   if (!for_str.LowerCaseEqualsLiteral("window")) {
     return true;
   }
+#endif
 
   // We found for="window", now check for event="onload".
   const nsAString& event_str =
       nsContentUtils::TrimWhitespace<nsContentUtils::IsHTMLWhitespace>(
           eventAttr);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_script_event_is_onload_u16(
+          reinterpret_cast<const uint16_t*>(event_str.BeginReading()),
+          static_cast<uint64_t>(event_str.Length())) == 0) {
+    return true;
+  }
+#else
   if (!event_str.LowerCaseEqualsLiteral("onload") &&
       !event_str.LowerCaseEqualsLiteral("onload()")) {
     return true;
   }
+#endif
 
   // If the `for` attribute has the value "window" and the `event` attribute is
   // either "onload" or "onload()", then it isn't an event handler.
@@ -5745,9 +5764,17 @@ void ScriptLoader::PreloadURI(
 
   ScriptKind scriptKind = ScriptKind::eClassic;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_script_type_kind_u16(
+          reinterpret_cast<const uint16_t*>(aType.BeginReading()),
+          static_cast<uint64_t>(aType.Length())) == 1) {
+    scriptKind = ScriptKind::eModule;
+  }
+#else
   if (aType.LowerCaseEqualsASCII("module")) {
     scriptKind = ScriptKind::eModule;
   }
+#endif
 
   // https://html.spec.whatwg.org/#prepare-the-script-element
   // Only the JavaScript MIME type check ignores leading and trailing ASCII

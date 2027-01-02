@@ -24,6 +24,9 @@
 #include "nsIGlobalObject.h"
 #include "nsString.h"
 #include "nsStringFwd.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::webgpu {
 
@@ -173,9 +176,18 @@ already_AddRefed<dom::Promise> Instance::RequestAdapter(
     return promise.forget();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t featureLevel = fb_dom_webgpu_feature_level_u16(
+      reinterpret_cast<const uint16_t*>(aOptions.mFeatureLevel.BeginReading()),
+      static_cast<uint64_t>(aOptions.mFeatureLevel.Length()));
+  if (featureLevel == 1) {
+    // Good! That's all we support.
+  } else if (featureLevel == 2) {
+#else
   if (aOptions.mFeatureLevel.EqualsASCII("core")) {
     // Good! That's all we support.
   } else if (aOptions.mFeatureLevel.EqualsASCII("compatibility")) {
+#endif
     dom::AutoJSAPI api;
     if (api.Init(mGlobal)) {
       JS::WarnUTF8(api.cx(),

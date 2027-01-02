@@ -12,6 +12,9 @@
 #include "mozilla/intl/AppCollator.h"
 #include "nsWhitespaceTokenizer.h"
 #include "nsXULContentUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using mozilla::dom::Element;
 using mozilla::dom::IsKnownNewAttr;
@@ -317,6 +320,29 @@ static nsresult InitializeSortState(Element* aRootElement, Element* aContainer,
   nsWhitespaceTokenizer hintsTokenizer(aSortHints);
   while (hintsTokenizer.hasMoreTokens()) {
     const nsDependentSubstring& token(hintsTokenizer.nextToken());
+#ifdef MOZ_FIREBLOOD_GECKO
+    switch (fb_dom_xul_sort_hint_u16(
+        reinterpret_cast<const uint16_t*>(token.BeginReading()),
+        static_cast<uint64_t>(token.Length()))) {
+      case 1:
+        aSortState->sortHints |= SORT_COMPARECASE;
+        break;
+      case 2:
+        aSortState->sortHints |= SORT_INTEGER;
+        break;
+      case 3:
+        aSortState->direction = nsSortState_descending;
+        break;
+      case 4:
+        aSortState->direction = nsSortState_ascending;
+        break;
+      case 5:
+        noNaturalState = true;
+        break;
+      default:
+        break;
+    }
+#else
     if (token.EqualsLiteral("comparecase"))
       aSortState->sortHints |= SORT_COMPARECASE;
     else if (token.EqualsLiteral("integer"))
@@ -327,6 +353,7 @@ static nsresult InitializeSortState(Element* aRootElement, Element* aContainer,
       aSortState->direction = nsSortState_ascending;
     else if (token.EqualsLiteral("twostate"))
       noNaturalState = true;
+#endif
   }
 
   // if the twostate flag was set, the natural order is skipped and only
@@ -345,6 +372,15 @@ static nsresult InitializeSortState(Element* aRootElement, Element* aContainer,
 
   // if just switching direction, set the invertSort flag
   if (sort.Equals(existingsort)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t existingDir = fb_dom_xul_sort_dir_u16(
+        reinterpret_cast<const uint16_t*>(existingsortDirection.BeginReading()),
+        static_cast<uint64_t>(existingsortDirection.Length()));
+    if ((aSortState->direction == nsSortState_descending && existingDir == 1) ||
+        (aSortState->direction == nsSortState_ascending && existingDir == 2)) {
+      aSortState->invertSort = true;
+    }
+#else
     if (aSortState->direction == nsSortState_descending) {
       if (existingsortDirection.EqualsLiteral("ascending"))
         aSortState->invertSort = true;
@@ -352,6 +388,7 @@ static nsresult InitializeSortState(Element* aRootElement, Element* aContainer,
                existingsortDirection.EqualsLiteral("descending")) {
       aSortState->invertSort = true;
     }
+#endif
   }
 
   aSortState->initialized = true;

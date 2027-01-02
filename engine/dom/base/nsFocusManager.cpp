@@ -58,6 +58,9 @@
 #include "nsIBaseWindow.h"
 #include "nsIContentInlines.h"
 #include "nsIDOMXULMenuListElement.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "nsIDocShell.h"
 #include "nsIDocShellTreeOwner.h"
 #include "nsIFormControl.h"
@@ -235,11 +238,22 @@ void nsFocusManager::PrefChanged(const char* aPref, void* aSelf) {
 
 void nsFocusManager::PrefChanged(const char* aPref) {
   nsDependentCString pref(aPref);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t prefKind = fb_dom_focus_pref_kind_u8(
+      reinterpret_cast<const uint8_t*>(pref.BeginReading()),
+      static_cast<uint64_t>(pref.Length()));
+  if (prefKind == 1) {
+    UpdateCaretForCaretBrowsingMode();
+  } else if (prefKind == 2) {
+    sTestMode = Preferences::GetBool("focusmanager.testmode", false);
+  }
+#else
   if (pref.EqualsLiteral("accessibility.browsewithcaret")) {
     UpdateCaretForCaretBrowsingMode();
   } else if (pref.EqualsLiteral("focusmanager.testmode")) {
     sTestMode = Preferences::GetBool("focusmanager.testmode", false);
   }
+#endif
 }
 
 NS_IMETHODIMP

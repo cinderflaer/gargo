@@ -28,6 +28,9 @@
 #include "nsPIWindowRoot.h"
 #include "nsWidgetsCID.h"
 #include "nsXULPopupManager.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -453,6 +456,29 @@ MenuBarListener::HandleEvent(Event* aEvent) {
   nsAutoString eventType;
   aEvent->GetType(eventType);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_dom_xul_menubar_event_u16(
+      reinterpret_cast<const uint16_t*>(eventType.BeginReading()),
+      static_cast<uint64_t>(eventType.Length()))) {
+    case 1:
+      return KeyUp(aEvent);
+    case 2:
+      return KeyDown(aEvent);
+    case 3:
+    case 4:
+      return KeyPress(aEvent);
+    case 5:
+      return Blur(aEvent);
+    case 6:
+      return OnWindowDeactivated(aEvent);
+    case 7:
+      return MouseDown(aEvent);
+    case 8:
+      return Fullscreen(aEvent);
+    default:
+      break;
+  }
+#else
   if (eventType.EqualsLiteral("keyup")) {
     return KeyUp(aEvent);
   }
@@ -477,6 +503,7 @@ MenuBarListener::HandleEvent(Event* aEvent) {
   if (eventType.EqualsLiteral("MozDOMFullscreen:Entered")) {
     return Fullscreen(aEvent);
   }
+#endif
 
   MOZ_ASSERT_UNREACHABLE("Unexpected eventType");
   return NS_OK;

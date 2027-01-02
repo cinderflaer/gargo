@@ -24,6 +24,9 @@
 #include "mozilla/dom/Tensor.h"
 #include "nsString.h"
 #include "nsXPCOMPrivate.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 mozilla::LazyLogModule gONNXLog("GeckoMLONNXNative");
 #define LOGV(fmt, ...) \
   MOZ_LOG_FMT(gONNXLog, LogLevel::Verbose, fmt, ##__VA_ARGS__)
@@ -125,7 +128,14 @@ OrtSessionOptions* ToOrtSessionOption(
 
   LOGD("Session execution mode: {}", aOptions.mExecutionMode);
   CALL_API(SetSessionExecutionMode,
+#ifdef MOZ_FIREBLOOD_GECKO
+           fb_dom_onnx_is_parallel_u8(
+               reinterpret_cast<const uint8_t*>(
+                   aOptions.mExecutionMode.BeginReading()),
+               static_cast<uint64_t>(aOptions.mExecutionMode.Length())) != 0
+#else
            aOptions.mExecutionMode.EqualsASCII("parallel")
+#endif
                ? ExecutionMode::ORT_PARALLEL
                : ExecutionMode::ORT_SEQUENTIAL);
 
@@ -146,6 +156,24 @@ OrtSessionOptions* ToOrtSessionOption(
   CALL_API(SetOptimizedModelFilePath, path.get());
   GraphOptimizationLevel level = ORT_ENABLE_BASIC;
   LOGD("Graph optimization level: {}", aOptions.mGraphOptimizationLevel);
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_dom_onnx_opt_level_u8(
+      reinterpret_cast<const uint8_t*>(
+          aOptions.mGraphOptimizationLevel.BeginReading()),
+      static_cast<uint64_t>(aOptions.mGraphOptimizationLevel.Length()))) {
+    case 1:
+      level = ORT_ENABLE_ALL;
+      break;
+    case 2:
+      level = ORT_ENABLE_BASIC;
+      break;
+    case 3:
+      level = ORT_ENABLE_EXTENDED;
+      break;
+    default:
+      break;
+  }
+#else
   if (aOptions.mGraphOptimizationLevel.EqualsASCII("all")) {
     level = ORT_ENABLE_ALL;
   } else if (aOptions.mGraphOptimizationLevel.EqualsASCII("basic")) {
@@ -155,6 +183,7 @@ OrtSessionOptions* ToOrtSessionOption(
   } else if (aOptions.mGraphOptimizationLevel.EqualsASCII("all")) {
     level = ORT_ENABLE_ALL;
   }
+#endif
   CALL_API(SetSessionGraphOptimizationLevel, level);
 
   if (aOptions.mFreeDimensionOverrides.WasPassed()) {

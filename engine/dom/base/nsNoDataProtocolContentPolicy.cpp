@@ -15,6 +15,9 @@
 #include "nsIURI.h"
 #include "nsNetUtil.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 NS_IMPL_ISUPPORTS(nsNoDataProtocolContentPolicy, nsIContentPolicy)
 
@@ -38,10 +41,18 @@ nsNoDataProtocolContentPolicy::ShouldLoad(nsIURI* aContentLocation,
     // where we would allow the content to be loaded anyway.
     nsAutoCString scheme;
     aContentLocation->GetScheme(scheme);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_nodata_is_standard_scheme_u8(
+            reinterpret_cast<const uint8_t*>(scheme.BeginReading()),
+            static_cast<uint64_t>(scheme.Length())) != 0) {
+      return NS_OK;
+    }
+#else
     if (scheme.EqualsLiteral("http") || scheme.EqualsLiteral("https") ||
         scheme.EqualsLiteral("file") || scheme.EqualsLiteral("chrome")) {
       return NS_OK;
     }
+#endif
 
     if (nsContentUtils::IsExternalProtocol(aContentLocation)) {
       NS_SetRequestBlockingReason(

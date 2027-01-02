@@ -36,6 +36,9 @@
 #include "nsFocusManager.h"
 #include "nsPIDOMWindow.h"
 #include "nsPresContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -87,9 +90,17 @@ nsresult nsXULPopupListener::HandleEvent(Event* aEvent) {
   nsAutoString eventType;
   aEvent->GetType(eventType);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t popupEv = fb_dom_xul_popup_event_u16(
+      reinterpret_cast<const uint16_t*>(eventType.BeginReading()),
+      static_cast<uint64_t>(eventType.Length()));
+  if (!((popupEv == 1 && !mIsContext) || (popupEv == 2 && mIsContext)))
+    return NS_OK;
+#else
   if (!((eventType.EqualsLiteral("mousedown") && !mIsContext) ||
         (eventType.EqualsLiteral("contextmenu") && mIsContext)))
     return NS_OK;
+#endif
 
   MouseEvent* mouseEvent = aEvent->AsMouseEvent();
   if (!mouseEvent) {

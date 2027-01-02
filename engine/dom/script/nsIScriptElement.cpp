@@ -9,6 +9,9 @@
 #include "mozilla/dom/ReferrerPolicyBinding.h"
 #include "nsIParser.h"
 #include "nsIWeakReference.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using JS::loader::ScriptKind;
 
@@ -96,6 +99,19 @@ void nsIScriptElement::DetermineKindFromType(
   GetScriptType(type);
 
   if (!type.IsEmpty()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t kind = fb_dom_script_type_kind_u16(
+        reinterpret_cast<const uint16_t*>(type.BeginReading()),
+        static_cast<uint64_t>(type.Length()));
+    if (kind == 1) {
+      mKind = ScriptKind::eModule;
+    } else if (kind == 2) {
+      mKind = ScriptKind::eImportMap;
+    } else if (mozilla::StaticPrefs::dom_speculation_rules_enabled() &&
+               kind == 3) {
+      mKind = ScriptKind::eSpeculationRules;
+    }
+#else
     if (type.LowerCaseEqualsASCII("module")) {
       mKind = ScriptKind::eModule;
     }
@@ -115,5 +131,6 @@ void nsIScriptElement::DetermineKindFromType(
         type.LowerCaseEqualsASCII("speculationrules")) {
       mKind = ScriptKind::eSpeculationRules;
     }
+#endif
   }
 }

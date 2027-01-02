@@ -34,6 +34,9 @@
 #include "nsTHashMap.h"
 #include "nsTHashSet.h"
 #include "nsXULAppAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -435,7 +438,13 @@ NS_IMETHODIMP
 ProcessPriorityManagerImpl::Observe(nsISupports* aSubject, const char* aTopic,
                                     const char16_t* aData) {
   nsDependentCString topic(aTopic);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ppm_is_shutdown_topic_u8(
+          reinterpret_cast<const uint8_t*>(topic.BeginReading()),
+          static_cast<uint64_t>(topic.Length())) != 0) {
+#else
   if (topic.EqualsLiteral("ipc:content-shutdown")) {
+#endif
     ObserveContentParentDestroyed(aSubject);
   } else {
     MOZ_ASSERT(false);
@@ -626,6 +635,26 @@ void ParticularProcessPriorityManager::Notify(
   }
 
   bool* dest = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_dom_ppm_hint_topic_u16(
+      reinterpret_cast<const uint16_t*>(aInfo.topic().BeginReading()),
+      static_cast<uint64_t>(aInfo.topic().Length()))) {
+    case 1:
+      dest = &mHoldsCPUWakeLock;
+      break;
+    case 2:
+      dest = &mHoldsHighPriorityWakeLock;
+      break;
+    case 3:
+      dest = &mHoldsPlayingAudioWakeLock;
+      break;
+    case 4:
+      dest = &mHoldsPlayingVideoWakeLock;
+      break;
+    default:
+      break;
+  }
+#else
   if (aInfo.topic().EqualsLiteral("cpu")) {
     dest = &mHoldsCPUWakeLock;
   } else if (aInfo.topic().EqualsLiteral("high-priority")) {
@@ -635,6 +664,7 @@ void ParticularProcessPriorityManager::Notify(
   } else if (aInfo.topic().EqualsLiteral("video-playing")) {
     dest = &mHoldsPlayingVideoWakeLock;
   }
+#endif
 
   if (dest) {
     bool thisProcessLocks = aInfo.lockingProcesses().Contains(ChildID());
