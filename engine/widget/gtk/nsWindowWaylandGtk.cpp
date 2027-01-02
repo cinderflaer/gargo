@@ -20,6 +20,9 @@
 #include "nsMenuPopupFrame.h"
 #include "nsWaylandDisplay.h"
 #include "nsWindow.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::gfx;
@@ -30,7 +33,12 @@ using namespace mozilla::widget;
 // PopupAsGtk() only returns null when aPopup itself is null (e.g. end of
 // chain).
 static nsWindowWaylandPopupGtk* PopupAsGtk(nsWindowWaylandPopup* aPopup) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_winwlg_has_popup(aPopup ? 1 : 0) != 0 ? aPopup->AsGtk()
+                                                         : nullptr;
+#else
   return aPopup ? aPopup->AsGtk() : nullptr;
+#endif
 }
 
 /*
@@ -78,13 +86,21 @@ static struct xdg_toplevel* GetXdgToplevelFromGdkWindow(GdkWindow* aWindow) {
 bool nsWindowWaylandToplevelGtk::CreateRestoreSession(bool aRestoreWindow) {
   MOZ_DIAGNOSTIC_ASSERT(!mSessionRestoreToken);
   GdkWindow* window = GetToplevelGdkWindow();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_winwlg_has_gdk_win(window ? 1 : 0) == 0) {
+#else
   if (!window) {
+#endif
     LOG("nsWindowWaylandToplevelGtk::CreateRestoreSession(): failed to get "
         "GdkWindow, quit.");
     return false;
   }
   struct xdg_toplevel* toplevel = GetXdgToplevelFromGdkWindow(window);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_winwlg_has_toplevel(toplevel ? 1 : 0) == 0) {
+#else
   if (!toplevel) {
+#endif
     LOG("nsWindowWaylandToplevelGtk::CreateRestoreSession(): failed to get "
         "xdg-toplevel, quit.");
     return false;
@@ -120,13 +136,21 @@ void nsWindowWaylandToplevelGtk::FocusWaylandWindow(const char* aTokenID) {
   MOZ_DIAGNOSTIC_ASSERT(aTokenID);
 
   LOG("nsWindowWaylandToplevelGtk::FocusWaylandWindow(%s)", aTokenID);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_winwlg_is_destroyed(IsDestroyed() ? 1 : 0) != 0) {
+#else
   if (IsDestroyed()) {
+#endif
     LOG("  already destroyed, quit.");
     return;
   }
   wl_surface* surface =
       mGdkWindow ? gdk_wayland_window_get_wl_surface(mGdkWindow) : nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_winwlg_has_surface(surface ? 1 : 0) == 0) {
+#else
   if (!surface) {
+#endif
     LOG("  mGdkWindow is not visible, quit.");
     return;
   }
@@ -136,7 +160,11 @@ void nsWindowWaylandToplevelGtk::FocusWaylandWindow(const char* aTokenID) {
 
 void nsWindowWaylandToplevelGtk::MaybeCreatePipResources() {
   LOG("MaybeCreatePipResources()");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_winwlg_is_pip(IsNativePipWindow() ? 1 : 0) == 0) {
+#else
   if (!IsNativePipWindow()) {
+#endif
     return;
   }
 
@@ -155,7 +183,11 @@ void nsWindowWaylandToplevelGtk::MaybeCreatePipResources() {
           [](void* data, xx_pip_v1*, int32_t w, int32_t h) {
             LOGW("xx_pip_v1_listener::configure_size(%d, %d)", w, h);
             auto* self = static_cast<nsWindowWaylandToplevelGtk*>(data);
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_widget_winwlg_cfg_size_zero(w, h) != 0) {
+#else
             if (w == 0 && h == 0) {
+#endif
               gtk_window_get_size(GTK_WINDOW(self->mShell), &w, &h);
             }
             self->mPipResources.mConfigureSize = {w, h};

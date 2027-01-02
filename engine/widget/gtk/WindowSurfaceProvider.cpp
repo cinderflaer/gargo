@@ -12,6 +12,9 @@
 #include "mozilla/gfx/Logging.h"
 #include "mozilla/layers/LayersTypes.h"
 #include "nsWindow.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifdef MOZ_WAYLAND
 #  include "WindowSurfaceCairo.h"
@@ -111,7 +114,11 @@ RefPtr<WindowSurface> WindowSurfaceProvider::CreateWindowSurface() {
 #ifdef MOZ_WAYLAND
   if (GdkIsWaylandDisplay()) {
     // We're called too early or we're unmapped.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_wsprov_has_widget(mWidget ? 1 : 0) == 0) {
+#else
     if (!mWidget) {
+#endif
       return nullptr;
     }
     if (mWidget->IsDragPopup() &&
@@ -124,7 +131,11 @@ RefPtr<WindowSurface> WindowSurfaceProvider::CreateWindowSurface() {
 #ifdef MOZ_X11
   if (GdkIsX11Display()) {
     // We're called too early or we're unmapped.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_wsprov_has_xwindow(mXWindow ? 1 : 0) == 0) {
+#else
     if (!mXWindow) {
+#endif
       return nullptr;
     }
     // Blit to the window with the following priority:
@@ -154,7 +165,11 @@ MOZ_PUSH_IGNORE_THREAD_SAFETY
 already_AddRefed<gfx::DrawTarget>
 WindowSurfaceProvider::StartRemoteDrawingInRegion(
     const LayoutDeviceIntRegion& aInvalidRegion) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsprov_region_empty(aInvalidRegion.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (aInvalidRegion.IsEmpty()) {
+#endif
     return nullptr;
   }
 
@@ -180,7 +195,14 @@ WindowSurfaceProvider::StartRemoteDrawingInRegion(
 
   RefPtr<gfx::DrawTarget> dt = mWindowSurface->Lock(aInvalidRegion);
 #ifdef MOZ_X11
+#  ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsprov_can_fallback_x11(
+          dt ? 1 : 0, (!dt && GdkIsX11Display()) ? 1 : 0,
+          (!dt && GdkIsX11Display() && mWindowSurface->IsFallback()) ? 1 : 0) !=
+      0) {
+#  else
   if (!dt && GdkIsX11Display() && !mWindowSurface->IsFallback()) {
+#  endif
     // We can't use WindowSurfaceX11Image fallback on Wayland but
     // Lock() call on WindowSurfaceWayland should never fail.
     gfxWarningOnce()
@@ -205,7 +227,12 @@ void WindowSurfaceProvider::EndRemoteDrawingInRegion(
   auto unlockMutex = MakeScopeExit([&] { mMutex.Unlock(); });
 
   // Commit to mWindowSurface only if we have a valid one.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsprov_can_commit(mWindowSurface ? 1 : 0,
+                                  mWindowSurfaceValid ? 1 : 0) == 0) {
+#else
   if (!mWindowSurface || !mWindowSurfaceValid) {
+#endif
     return;
   }
   mWindowSurface->Commit(aInvalidRegion);

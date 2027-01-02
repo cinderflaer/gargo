@@ -18,6 +18,9 @@
 #include "mozilla/WidgetUtils.h"
 #include "mozilla/gfx/DataSurfaceHelpers.h"
 #include "mozilla/gfx/Tools.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #undef LOGWAYLAND
 #ifdef MOZ_LOGGING
@@ -165,7 +168,13 @@ bool WindowSurfaceWaylandMB::MaybeUpdateWindowSize() {
   LayoutDeviceIntSize newWindowSize = mCompositorWidget
                                           ? mCompositorWidget->GetClientSize()
                                           : mWindow->GetClientSize();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wswlmb_size_changed(mWindowSize.width, mWindowSize.height,
+                                    newWindowSize.width,
+                                    newWindowSize.height) != 0) {
+#else
   if (mWindowSize != newWindowSize) {
+#endif
     mWindowSize = newWindowSize;
     return true;
   }
@@ -183,7 +192,12 @@ already_AddRefed<DrawTarget> WindowSurfaceWaylandMB::Lock(
              lockRect.height, aInvalidRegion.GetNumRects());
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wswlmb_is_invisible(
+          mWindow->GetWindowType() == WindowType::Invisible ? 1 : 0) != 0) {
+#else
   if (mWindow->GetWindowType() == WindowType::Invisible) {
+#endif
     return nullptr;
   }
 
@@ -204,7 +218,13 @@ already_AddRefed<DrawTarget> WindowSurfaceWaylandMB::Lock(
   }
 
   if (!mInProgressBuffer) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_wswlmb_reuse_front(
+            mFrontBuffer ? 1 : 0,
+            (mFrontBuffer && mFrontBuffer->IsAttached(lock)) ? 1 : 0) != 0) {
+#else
     if (mFrontBuffer && !mFrontBuffer->IsAttached(lock)) {
+#endif
       mInProgressBuffer = mFrontBuffer;
     } else {
       mInProgressBuffer = ObtainBufferFromPool(lock, mWindowSize);
@@ -228,7 +248,11 @@ void WindowSurfaceWaylandMB::HandlePartialUpdate(
     const WaylandSurfaceLock& aWaylandSurfaceLock,
     const LayoutDeviceIntRegion& aInvalidRegion) {
   LayoutDeviceIntRegion copyRegion;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wswlmb_use_age2(mInProgressBuffer->GetBufferAge()) != 0) {
+#else
   if (mInProgressBuffer->GetBufferAge() == 2) {
+#endif
     copyRegion.Sub(mFrontBufferInvalidRegion, aInvalidRegion);
   } else {
     LayoutDeviceIntSize frontBufferSize = mFrontBuffer->GetSize();
@@ -272,7 +296,13 @@ void WindowSurfaceWaylandMB::Commit(
       invalidRect.height, mWindowSize.width, mWindowSize.height);
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wswlmb_can_commit(
+          mInProgressBuffer ? 1 : 0,
+          (mInProgressBuffer && mWaylandSurface->IsMapped()) ? 1 : 0) == 0) {
+#else
   if (!mInProgressBuffer || !mWaylandSurface->IsMapped()) {
+#endif
     // invisible window
     return;
   }
@@ -296,7 +326,12 @@ void WindowSurfaceWaylandMB::Commit(
 RefPtr<WaylandBuffer> WindowSurfaceWaylandMB::ObtainBufferFromPool(
     const WaylandSurfaceLock& aWaylandSurfaceLock,
     const LayoutDeviceIntSize& aSize) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wswlmb_has_avail(
+          static_cast<uint64_t>(mAvailableBuffers.Length())) != 0) {
+#else
   if (!mAvailableBuffers.IsEmpty()) {
+#endif
     RefPtr<WaylandBuffer> buffer = mAvailableBuffers.PopLastElement();
     mInUseBuffers.AppendElement(buffer);
     return buffer;
@@ -313,11 +348,23 @@ RefPtr<WaylandBuffer> WindowSurfaceWaylandMB::ObtainBufferFromPool(
 void WindowSurfaceWaylandMB::ReturnBufferToPool(
     const WaylandSurfaceLock& aWaylandSurfaceLock,
     const RefPtr<WaylandBuffer>& aBuffer) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool attached = aBuffer->IsAttached(aWaylandSurfaceLock);
+  const int32_t action = fb_widget_wswlmb_return_action(
+      attached ? 1 : 0,
+      (!attached && aBuffer->IsMatchingSize(mWindowSize)) ? 1 : 0);
+  if (action == 1) {
+    mPendingBuffers.AppendElement(aBuffer);
+  } else if (action == 2) {
+    mAvailableBuffers.AppendElement(aBuffer);
+  }
+#else
   if (aBuffer->IsAttached(aWaylandSurfaceLock)) {
     mPendingBuffers.AppendElement(aBuffer);
   } else if (aBuffer->IsMatchingSize(mWindowSize)) {
     mAvailableBuffers.AppendElement(aBuffer);
   }
+#endif
   mInUseBuffers.RemoveElement(aBuffer);
 }
 

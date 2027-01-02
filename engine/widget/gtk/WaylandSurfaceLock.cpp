@@ -9,6 +9,9 @@
 #endif
 #include "MozContainer.h"
 #include "WidgetUtilsGtk.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::widget {
 
@@ -41,7 +44,12 @@ void WaylandSurfaceLock::CommitAndFlushDisplay() {
 WaylandSurfaceLock::~WaylandSurfaceLock() {
 #ifdef MOZ_WAYLAND
   if (GdkIsWaylandDisplay()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_wlsl_should_commit(mForceCommit ? 1 : 0,
+                                     mSkipCommit ? 1 : 0) != 0) {
+#else
     if (mForceCommit || !mSkipCommit) {
+#endif
       Commit();
     }
     mWaylandSurface->Unlock(&mSurface, this);

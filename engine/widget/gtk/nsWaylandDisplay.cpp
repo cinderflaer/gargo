@@ -30,6 +30,9 @@
 #include "nsThreadUtils.h"
 #include "nsWindow.h"
 #include "wayland-proxy.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #undef LOG
 #undef LOG_VERBOSE
@@ -56,7 +59,11 @@ static LazyLogModule sWaylandOutputLog("WaylandOutputColor");
 void WaylandDisplayRelease() {
   MOZ_RELEASE_ASSERT(NS_IsMainThread(),
                      "WaylandDisplay can be released in main thread only!");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wldisp_can_release(gWaylandDisplay ? 1 : 0) == 0) {
+#else
   if (!gWaylandDisplay) {
+#endif
     return;
   }
   LOG("WaylandDisplayRelease()");
@@ -73,11 +80,19 @@ wl_display* WaylandDisplayGetWLDisplay() {
 }
 
 nsWaylandDisplay* WaylandDisplayGet() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wldisp_need_create(gWaylandDisplay ? 1 : 0) != 0) {
+#else
   if (!gWaylandDisplay) {
+#endif
     MOZ_RELEASE_ASSERT(NS_IsMainThread(),
                        "WaylandDisplay can be created in main thread only!");
     wl_display* waylandDisplay = WaylandDisplayGetWLDisplay();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_wldisp_has_wl_display(waylandDisplay ? 1 : 0) == 0) {
+#else
     if (!waylandDisplay) {
+#endif
       return nullptr;
     }
     // We're setting Wayland client buffer size here (i.e. our write buffer).
@@ -121,7 +136,11 @@ class WaylandPointerEvent {
   constexpr WaylandPointerEvent() = default;
 
   RefPtr<nsWindow> TakeWindow(wl_surface* aSurface) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_wldisp_take_has_surface(aSurface ? 1 : 0) == 0) {
+#else
     if (!aSurface) {
+#endif
       mWindow = nullptr;
     } else {
       GdkWindow* window =
@@ -168,7 +187,12 @@ class WaylandPointerEvent {
     mDeltaX = mDeltaY = 0.0f;
 
     // We process wheel events only now.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_wldisp_scroll_is_wheel(source,
+                                         WL_POINTER_AXIS_SOURCE_WHEEL) == 0) {
+#else
     if (source != WL_POINTER_AXIS_SOURCE_WHEEL) {
+#endif
       return;
     }
 

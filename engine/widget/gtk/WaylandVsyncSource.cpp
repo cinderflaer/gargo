@@ -16,6 +16,9 @@
 #  include "nsISupportsImpl.h"
 #  include "nsThreadUtils.h"
 #  include "nsWindow.h"
+#  ifdef MOZ_FIREBLOOD_GECKO
+#    include "fireblood_gecko.h"
+#  endif
 
 #  ifdef MOZ_LOGGING
 #    include "Units.h"
@@ -37,7 +40,11 @@ using namespace mozilla::widget;
 namespace mozilla {
 
 static float GetFPS(TimeDuration aVsyncRate) {
+#  ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_wlvs_fps(aVsyncRate.ToMilliseconds());
+#  else
   return 1000.0f / float(aVsyncRate.ToMilliseconds());
+#  endif
 }
 
 constinit static nsTArray<WaylandVsyncSource*> gWaylandVsyncSources;
@@ -80,13 +87,25 @@ void WaylandVsyncSource::Init() {
                                   bool aEmulated) -> void {
         {
           MutexAutoLock lock(mMutex);
+#  ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_widget_wlvs_callback_skip(mVsyncSourceEnabled ? 1 : 0,
+                                           mVsyncEnabled ? 1 : 0,
+                                           mWaylandSurface ? 1 : 0) != 0) {
+#  else
           if (!mVsyncSourceEnabled || !mVsyncEnabled || !mWaylandSurface) {
+#  endif
             return;
           }
 
           // Last recorded time has the same time base so we can compare it
           // and skip redundant callbacks.
+#  ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_widget_wlvs_redundant_cb(mLastTimeEmulated ? 1 : 0,
+                                          aEmulated ? 1 : 0, mLastTime,
+                                          aTime) != 0) {
+#  else
           if (mLastTimeEmulated == aEmulated && mLastTime == aTime) {
+#  endif
             return;
           }
           mLastTimeEmulated = aEmulated;
@@ -166,7 +185,12 @@ void WaylandVsyncSource::EnableVsync() {
   MOZ_DIAGNOSTIC_ASSERT(NS_IsMainThread());
   MutexAutoLock lock(mMutex);
   LOG("WaylandVsyncSource::EnableVsync fps %f\n", GetFPS(mVsyncRate));
+#  ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wlvs_can_enable(mVsyncEnabled ? 1 : 0, mIsShutdown ? 1 : 0) ==
+      0) {
+#  else
   if (mVsyncEnabled || mIsShutdown) {
+#  endif
     LOG("  early quit");
     return;
   }
@@ -178,7 +202,12 @@ void WaylandVsyncSource::DisableVsync() {
   MOZ_DIAGNOSTIC_ASSERT(NS_IsMainThread());
   MutexAutoLock lock(mMutex);
   LOG("WaylandVsyncSource::DisableVsync fps %f\n", GetFPS(mVsyncRate));
+#  ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wlvs_can_disable(mVsyncEnabled ? 1 : 0, mIsShutdown ? 1 : 0) ==
+      0) {
+#  else
   if (!mVsyncEnabled || mIsShutdown) {
+#  endif
     LOG("  early quit");
     return;
   }
@@ -217,7 +246,12 @@ bool WaylandVsyncSource::HiddenWindowCallback() {
   {
     MutexAutoLock lock(mMutex);
 
+#  ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_wlvs_hidden_active(mVsyncSourceEnabled ? 1 : 0,
+                                     mVsyncEnabled ? 1 : 0) == 0) {
+#  else
     if (!mVsyncSourceEnabled || !mVsyncEnabled) {
+#  endif
       // We are unwanted by either our creator or our consumer, so we just stop
       // here without setting up a new frame callback.
       LOG("WaylandVsyncSource::HiddenWindowCallback(): quit, mVsyncEnabled %d "
@@ -350,7 +384,12 @@ void WaylandVsyncSource::CalculateVsyncRateLocked(
 
 bool WaylandVsyncSource::IsVsyncEnabled() {
   MutexAutoLock lock(mMutex);
+#  ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_wlvs_is_enabled(mVsyncEnabled ? 1 : 0,
+                                   mWaylandSurface ? 1 : 0) != 0;
+#  else
   return mVsyncEnabled && mWaylandSurface;
+#  endif
 }
 
 void WaylandVsyncSource::Shutdown() {

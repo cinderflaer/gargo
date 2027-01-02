@@ -13,6 +13,9 @@
 #include "nsIStringBundle.h"
 #include "nsReadableUtils.h"
 #include "prenv.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifdef MOZ_ENABLE_DBUS
 #  include <gio/gio.h>
@@ -96,6 +99,11 @@ enum WakeLockType {
 
 #if defined(MOZ_ENABLE_DBUS)
 bool IsDBusWakeLock(int aWakeLockType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_wl_is_dbus_type(aWakeLockType, FreeDesktopScreensaver,
+                                   FreeDesktopPower, GNOME,
+                                   FreeDesktopPortal) != 0;
+#else
   switch (aWakeLockType) {
     case FreeDesktopScreensaver:
     case FreeDesktopPower:
@@ -105,6 +113,7 @@ bool IsDBusWakeLock(int aWakeLockType) {
     default:
       return false;
   }
+#endif
 }
 #endif
 
@@ -338,7 +347,14 @@ void WakeLockTopic::DBusInhibitFailed(bool aFatal) {
   ClearDBusInhibitToken();
 
   // Non-recoverable DBus error. Switch to another wake lock type.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wl_inhibit_retry_fatal(aFatal ? 1 : 0,
+                                       (aFatal && SwitchToNextWakeLockType())
+                                           ? 1
+                                           : 0) != 0) {
+#else
   if (aFatal && SwitchToNextWakeLockType()) {
+#endif
     mState = WaitingToInhibit;
     SendInhibit();
     return;
@@ -363,7 +379,11 @@ void WakeLockTopic::DBusUninhibitFailed() {
 
   // We're in inhibited state and we can't switch back.
   // Let's try again but there isn't much to do.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wl_uninhibit_exhausted(--mUninhibitAttempts) != 0) {
+#else
   if (--mUninhibitAttempts == 0) {
+#endif
     SetGlobalWakeLockType(Unsupported);
   }
 }
@@ -400,9 +420,22 @@ void WakeLockTopic::DBusInhibitScreensaver(const char* aName, const char* aPath,
                 ->Then(
                     GetCurrentSerialEventTarget(), __func__,
                     [s = RefPtr{this}, this](RefPtr<GVariant>&& aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+                      if (fb_widget_wl_reply_tuple_ok(
+                              g_variant_is_of_type(aResult.get(),
+                                                   G_VARIANT_TYPE_TUPLE)
+                                  ? 1
+                                  : 0,
+                              g_variant_is_of_type(aResult.get(),
+                                                   G_VARIANT_TYPE_TUPLE)
+                                  ? static_cast<int64_t>(
+                                        g_variant_n_children(aResult.get()))
+                                  : 0) == 0) {
+#else
                       if (!g_variant_is_of_type(aResult.get(),
                                                 G_VARIANT_TYPE_TUPLE) ||
                           g_variant_n_children(aResult.get()) != 1) {
+#endif
                         WAKE_LOCK_LOG(
                             "WakeLockTopic::DBusInhibitScreensaver() wrong "
                             "reply type %s\n",
@@ -730,8 +763,12 @@ bool WakeLockTopic::CheckXScreenSaverSupport() {
   int major, minor;
   if (!_XSSQueryVersion(display, &major, &minor)) return false;
   // Needs to be compatible with version 1.1
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wl_xss_version_ok(major, minor) == 0) return false;
+#else
   if (major != 1) return false;
   if (minor < 1) return false;
+#endif
 
   WAKE_LOCK_LOG("XScreenSaver supported.");
   return true;
@@ -766,7 +803,15 @@ bool WakeLockTopic::InhibitXScreenSaver(bool inhibit) {
 /* static */
 bool WakeLockTopic::CheckWaylandIdleInhibitSupport() {
   nsWaylandDisplay* waylandDisplay = WaylandDisplayGet();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_wl_idle_supported(
+             waylandDisplay ? 1 : 0,
+             (waylandDisplay && waylandDisplay->GetIdleInhibitManager())
+                 ? 1
+                 : 0) != 0;
+#else
   return waylandDisplay && waylandDisplay->GetIdleInhibitManager() != nullptr;
+#endif
 }
 
 bool WakeLockTopic::InhibitWaylandIdle() {

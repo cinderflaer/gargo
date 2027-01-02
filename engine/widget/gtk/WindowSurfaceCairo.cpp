@@ -8,6 +8,9 @@
 #include "gfxPlatform.h"
 #include "mozilla/gfx/2D.h"
 #include "nsWindow.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace widget {
@@ -22,7 +25,14 @@ already_AddRefed<gfx::DrawTarget> WindowSurfaceCairo::Lock(
   gfx::IntRect bounds = aRegion.GetBounds().ToUnknownRect();
   gfx::IntSize size(bounds.XMost(), bounds.YMost());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasSurf = mImageSurface != nullptr;
+  const gfx::IntSize surfSize = hasSurf ? mImageSurface->GetSize() : gfx::IntSize();
+  if (fb_widget_wscairo_needs_alloc(hasSurf ? 1 : 0, size.width, size.height,
+                                    surfSize.width, surfSize.height) != 0) {
+#else
   if (!mImageSurface || !(size <= mImageSurface->GetSize())) {
+#endif
     mImageSurface = gfx::Factory::CreateDataSourceSurface(
         size, gfx::SurfaceFormat::B8G8R8A8, /* aZero = */ true);
     if (!mImageSurface) {
@@ -36,7 +46,11 @@ already_AddRefed<gfx::DrawTarget> WindowSurfaceCairo::Lock(
 }
 
 void WindowSurfaceCairo::Commit(const LayoutDeviceIntRegion& aInvalidRegion) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wscairo_has_surface(mImageSurface ? 1 : 0) == 0) {
+#else
   if (!mImageSurface) {
+#endif
     return;
   }
 
