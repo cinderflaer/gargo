@@ -128,7 +128,13 @@ nsresult HTMLEditor::InsertDroppedDataTransferAsAction(
   NS_WARNING_ASSERTION(targetRange && targetRange->IsPositioned(),
                        "Why did we fail to create collapsed static range at "
                        "dropped position?");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hdt1_drop_target_valid(
+          targetRange != nullptr ? 1 : 0,
+          targetRange && targetRange->IsPositioned() ? 1 : 0) != 0) {
+#else
   if (targetRange && targetRange->IsPositioned()) {
+#endif
     aEditActionData.AppendTargetRange(*targetRange);
   }
   nsresult rv = aEditActionData.MaybeDispatchBeforeInputEvent();
@@ -199,7 +205,12 @@ nsresult HTMLEditor::LoadHTML(const nsAString& aInputString) {
   }
 
   // Delete Selection, but only if it isn't collapsed, see bug #106269
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hdt1_ins_del_collapsed(SelectionRef().IsCollapsed() ? 1 : 0) !=
+      0) {
+#else
   if (!SelectionRef().IsCollapsed()) {
+#endif
     nsresult rv = DeleteSelectionAsSubAction(eNone, eStrip);
     if (NS_FAILED(rv)) {
       NS_WARNING(
@@ -250,7 +261,12 @@ nsresult HTMLEditor::LoadHTML(const nsAString& aInputString) {
     //     will be inserted after existing node and the offset will be
     //     overflown from the container node.
     pointToInsert.Set(pointToInsert.GetContainer(), pointToInsert.Offset() + 1);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_widget_hdt1_load_adv_overflow(pointToInsert.Offset()) !=
+                   0)) {
+#else
     if (NS_WARN_IF(!pointToInsert.Offset())) {
+#endif
       // Append the remaining children to the container if offset is
       // overflown.
       pointToInsert.SetToEndOf(pointToInsert.GetContainer());
@@ -304,7 +320,12 @@ nsresult HTMLEditor::InsertHTMLAsAction(const nsAString& aInString,
     return NS_ERROR_FAILURE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hdt1_ins_skip_html(!IsPlaintextMailComposer() ? 1 : 0,
+                                   IsStyleEditable(editingHost) ? 1 : 0) != 0) {
+#else
   if (!IsPlaintextMailComposer() && !IsStyleEditable(editingHost)) {
+#endif
     nsAutoString plaintextString;
     nsresult rv = nsContentUtils::ConvertToPlainText(
         aInString, plaintextString, nsIDocumentEncoder::OutputLFLineBreak,
@@ -320,8 +341,17 @@ nsresult HTMLEditor::InsertHTMLAsAction(const nsAString& aInString,
                                       __FUNCTION__);
       }
     };
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hdt1_ins_need_commit(
+            mComposition != nullptr ? 1 : 0,
+            mComposition &&
+                    mComposition->CanRequsetIMEToCommitOrCancelComposition()
+                ? 1
+                : 0) != 0) {
+#else
     if (mComposition &&
         mComposition->CanRequsetIMEToCommitOrCancelComposition()) {
+#endif
       EnsureAutoPlaceholderBatch();
       CommitComposition();
       if (NS_WARN_IF(Destroyed())) {
@@ -533,8 +563,15 @@ HTMLEditor::HTMLWithContextInserter::GetNewCaretPointAfterInsertingHTML(
       // After the <table>.
       return aLastInsertedPoint.NextPoint<EditorRawDOMPoint>();
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hdt1_gnc_is_atomic(
+            HTMLEditUtils::IsContainerNode(*lastInsertedContent) ? 1 : 0,
+            HTMLEditUtils::IsReplacedElement(*lastInsertedContent) ? 1 : 0) !=
+        0) {
+#else
     if (!HTMLEditUtils::IsContainerNode(*lastInsertedContent) ||
         HTMLEditUtils::IsReplacedElement(*lastInsertedContent)) {
+#endif
       // After the atomic content node like <br> or <img>.
       return aLastInsertedPoint.NextPoint<EditorRawDOMPoint>();
     }
@@ -556,8 +593,14 @@ HTMLEditor::HTMLWithContextInserter::GetNewCaretPointAfterInsertingHTML(
         [&]() -> Element* {
       Element* tableElement = nullptr;
       for (Element* maybeTableElement = lastLeaf->GetAsElementOrParentElement();
+#ifdef MOZ_FIREBLOOD_GECKO
+           fb_widget_hdt1_gnc_loop_cond(
+               maybeTableElement != nullptr ? 1 : 0,
+               maybeTableElement != aLastInsertedPoint.GetChild() ? 1 : 0) != 0;
+#else
            maybeTableElement &&
            maybeTableElement != aLastInsertedPoint.GetChild();
+#endif
            maybeTableElement = maybeTableElement->GetParentElement()) {
         if (maybeTableElement->IsHTMLElement(nsGkAtoms::table)) {
           tableElement = maybeTableElement;
@@ -581,11 +624,20 @@ HTMLEditor::HTMLWithContextInserter::GetNewCaretPointAfterInsertingHTML(
       // End of the last Text in the last inserted content.
       return EditorRawDOMPoint::AtEndOf(*lastLeaf);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_hdt1_gnc_leaf_after(
+               HTMLEditUtils::IsContainerNode(*lastLeaf) ? 1 : 0,
+               HTMLEditUtils::IsSimplyEditableNode(*lastLeaf) ? 1 : 0,
+               HTMLEditUtils::IsReplacedElement(*lastLeaf) ? 1 : 0) != 0
+               ? EditorRawDOMPoint::After(*lastLeaf)
+               : EditorRawDOMPoint::AtEndOf(*lastLeaf);
+#else
     return !HTMLEditUtils::IsContainerNode(*lastLeaf) ||
                    !HTMLEditUtils::IsSimplyEditableNode(*lastLeaf) ||
                    HTMLEditUtils::IsReplacedElement(*lastLeaf)
                ? EditorRawDOMPoint::After(*lastLeaf)
                : EditorRawDOMPoint::AtEndOf(*lastLeaf);
+#endif
   }();
 
   // Make sure we don't end up with selection collapsed after an invisible
@@ -606,9 +658,18 @@ HTMLEditor::HTMLWithContextInserter::GetNewCaretPointAfterInsertingHTML(
       // XXX Why not end of the text node?
       pointToPutCaret = prevVisibleThingOfBRElement
                             .PointAfterReachedContent<EditorDOMPoint>();
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_widget_hdt1_gnc_special_leaf(
+                   prevVisibleThingOfBRElement.ReachedSpecialContent() ? 1 : 0,
+                   prevVisibleThingOfBRElement
+                           .ReachedEmptyInlineContainerElement()
+                       ? 1
+                       : 0) != 0) {
+#else
     } else if (prevVisibleThingOfBRElement.ReachedSpecialContent() ||
                prevVisibleThingOfBRElement
                    .ReachedEmptyInlineContainerElement()) {
+#endif
       pointToPutCaret = prevVisibleThingOfBRElement
                             .PointAfterReachedContentNode<EditorDOMPoint>();
     }
@@ -682,8 +743,14 @@ nsresult HTMLEditor::InsertHTMLWithContextAsSubAction(
 
   // If nothing is inserted and delete selection is required, we need to
   // delete selection right now.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hdt1_ihc_del_sel(
+          result.inspect().Ignored() ? 1 : 0,
+          aDeleteSelectedContent == DeleteSelectedContent::Yes ? 1 : 0) != 0) {
+#else
   if (result.inspect().Ignored() &&
       aDeleteSelectedContent == DeleteSelectedContent::Yes) {
+#endif
     nsresult rv = DeleteSelectionAsSubAction(eNone, eStrip);
     if (NS_FAILED(rv)) {
       NS_WARNING(
@@ -747,6 +814,16 @@ Result<EditActionResult, nsresult> HTMLEditor::HTMLWithContextInserter::Run(
   // Are there any table elements in the list?
   // check for table cell selection mode
   bool cellSelectionMode =
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_widget_hdt1_run_cell_sel(
+          HTMLEditUtils::IsInTableCellSelectionMode(mHTMLEditor.SelectionRef())
+              ? 1
+              : 0,
+          HTMLEditUtils::IsAnyTableElementExceptColumnElement(
+              *arrayOfTopMostChildContents[0])
+              ? 1
+              : 0) != 0;
+#else
       HTMLEditUtils::IsInTableCellSelectionMode(mHTMLEditor.SelectionRef());
 
   if (cellSelectionMode) {
@@ -760,6 +837,7 @@ Result<EditActionResult, nsresult> HTMLEditor::HTMLWithContextInserter::Run(
       cellSelectionMode = false;
     }
   }
+#endif
 
   if (!cellSelectionMode) {
     rv = mHTMLEditor.DeleteSelectionAndPrepareToCreateNode();
@@ -831,7 +909,13 @@ Result<EditActionResult, nsresult> HTMLEditor::HTMLWithContextInserter::Run(
                        "EditorBase::EnsureNoPaddingBRElementForEmptyEditor() "
                        "failed, but ignored");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hdt1_run_ensure_caret(
+          NS_SUCCEEDED(rv) ? 1 : 0,
+          mHTMLEditor.SelectionRef().IsCollapsed() ? 1 : 0) != 0) {
+#else
   if (NS_SUCCEEDED(rv) && mHTMLEditor.SelectionRef().IsCollapsed()) {
+#endif
     nsresult rv =
         mHTMLEditor.EnsureCaretNotAfterInvisibleBRElement(mEditingHost);
     if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
@@ -854,10 +938,20 @@ Result<EditActionResult, nsresult> HTMLEditor::HTMLWithContextInserter::Run(
   // Adjust position based on the first node we are going to insert.
   const auto candidatePointToInsert =
       mHTMLEditor.GetFirstSelectionStartPoint<EditorRawDOMPoint>();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hdt1_run_bad_cand(
+                     !candidatePointToInsert.IsSet() ? 1 : 0,
+                     !candidatePointToInsert.IsSet() ||
+                             !candidatePointToInsert.GetContainer()
+                                  ->IsInclusiveDescendantOf(&mEditingHost)
+                         ? 1
+                         : 0) != 0)) {
+#else
   if (NS_WARN_IF(!candidatePointToInsert.IsSet()) ||
       NS_WARN_IF(
           !candidatePointToInsert.GetContainer()->IsInclusiveDescendantOf(
               &mEditingHost))) {
+#endif
     return Err(NS_ERROR_FAILURE);
   }
   EditorDOMPoint pointToInsert =
@@ -1026,11 +1120,29 @@ HTMLEditor::HTMLWithContextInserter::InsertContents(
   RefPtr<nsIContent> lastInsertedContent;
   for (const OwningNonNull<nsIContent>& content :
        aArrayOfTopMostChildContents) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_widget_hdt1_ic_bad_content(
+                       content == aFragmentAsNode ? 1 : 0,
+                       content->IsHTMLElement(nsGkAtoms::body) ? 1 : 0) != 0)) {
+#else
     if (NS_WARN_IF(content == aFragmentAsNode) ||
         NS_WARN_IF(content->IsHTMLElement(nsGkAtoms::body))) {
+#endif
       return Err(NS_ERROR_FAILURE);
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hdt1_ic_should_skip_desc(
+            insertedContextParentContent != nullptr ? 1 : 0,
+            insertedContextParentContent &&
+                    EditorUtils::IsDescendantOf(*content,
+                                                *insertedContextParentContent)
+                ? 1
+                : 0) != 0) {
+      continue;
+    }
+    insertedContextParentContent = nullptr;
+#else
     if (insertedContextParentContent) {
       // If we had to insert something higher up in the paste hierarchy,
       // we want to skip any further paste nodes that descend from that.
@@ -1045,6 +1157,7 @@ HTMLEditor::HTMLWithContextInserter::InsertContents(
       // We can forget it now to skip the expensive check.
       insertedContextParentContent = nullptr;
     }
+#endif
 
     // In the most cases, we want to move `content` into the DOM as-is. However,
     // in some cases, we don't want to insert content but do want to insert its
@@ -1075,10 +1188,22 @@ HTMLEditor::HTMLWithContextInserter::InsertContents(
         return Ok{};
       }
       // If we got unexpected DOM tree, let's abort.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (NS_WARN_IF(fb_widget_hdt1_ic_fatal_move(
+                         moveContentResult.inspectErr() ==
+                                 NS_ERROR_EDITOR_DESTROYED
+                             ? 1
+                             : 0,
+                         moveContentResult.inspectErr() ==
+                                 NS_ERROR_EDITOR_UNEXPECTED_DOM_TREE
+                             ? 1
+                             : 0) != 0)) {
+#else
       if (NS_WARN_IF(moveContentResult.inspectErr() ==
                      NS_ERROR_EDITOR_DESTROYED) ||
           NS_WARN_IF(moveContentResult.inspectErr() ==
                      NS_ERROR_EDITOR_UNEXPECTED_DOM_TREE)) {
+#endif
         return moveContentResult.propagateErr();
       }
       // If we the next insertion point becomes invalid, it means that we
@@ -1104,10 +1229,22 @@ HTMLEditor::HTMLWithContextInserter::InsertContents(
                 SplitAtEdges::eDoNotCreateEmptyContainer);
         if (MOZ_UNLIKELY(moveParentResult.isErr())) {
           // If we got unexpected DOM tree, let's abort.
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (NS_WARN_IF(fb_widget_hdt1_ic_fatal_parent(
+                             moveParentResult.inspectErr() ==
+                                     NS_ERROR_EDITOR_DESTROYED
+                                 ? 1
+                                 : 0,
+                             moveParentResult.inspectErr() ==
+                                     NS_ERROR_EDITOR_UNEXPECTED_DOM_TREE
+                                 ? 1
+                                 : 0) != 0)) {
+#else
           if (NS_WARN_IF(moveParentResult.inspectErr() ==
                          NS_ERROR_EDITOR_DESTROYED) ||
               NS_WARN_IF(moveParentResult.inspectErr() ==
                          NS_ERROR_EDITOR_UNEXPECTED_DOM_TREE)) {
+#endif
             return moveParentResult.propagateErr();
           }
           // If we the next insertion point becomes invalid, it means that we
@@ -1146,10 +1283,21 @@ HTMLEditor::HTMLWithContextInserter::InsertContents(
       EditorDOMPoint pointToInsert =
           lastInsertedContent ? EditorDOMPoint::After(*lastInsertedContent)
                               : aPointToInsert;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hdt1_ic_tbl_row_match(
+              HTMLEditUtils::IsTableRowElement(
+                  pointToInsert.GetContainerAs<nsIContent>())
+                  ? 1
+                  : 0,
+              content->IsHTMLElement(nsGkAtoms::table) ? 1 : 0,
+              pointToInsert.IsContainerHTMLElement(nsGkAtoms::table) ? 1 : 0) !=
+          0) {
+#else
       if (HTMLEditUtils::IsTableRowElement(
               pointToInsert.GetContainerAs<nsIContent>()) &&
           (content->IsHTMLElement(nsGkAtoms::table) ||
            pointToInsert.IsContainerHTMLElement(nsGkAtoms::table))) {
+#endif
         MOZ_ASSERT(!content->IsInComposedDoc());
         bool inserted = false;
         for (RefPtr<nsIContent> child = content->GetFirstChild(); child;
@@ -1212,10 +1360,22 @@ HTMLEditor::HTMLWithContextInserter::InsertContents(
       EditorDOMPoint pointToInsert =
           lastInsertedContent ? EditorDOMPoint::After(*lastInsertedContent)
                               : aPointToInsert;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hdt1_ic_list_cont_match(
+              HTMLEditUtils::IsListElement(
+                  pointToInsert.GetContainerAs<nsIContent>())
+                  ? 1
+                  : 0,
+              HTMLEditUtils::IsListItemElement(
+                  pointToInsert.GetContainerAs<nsIContent>())
+                  ? 1
+                  : 0) != 0) {
+#else
       if (HTMLEditUtils::IsListElement(
               pointToInsert.GetContainerAs<nsIContent>()) ||
           HTMLEditUtils::IsListItemElement(
               pointToInsert.GetContainerAs<nsIContent>())) {
+#endif
         MOZ_ASSERT(!content->IsInComposedDoc());
         bool inserted = false;
         for (RefPtr<nsIContent> child = content->GetFirstChild(); child;
@@ -1224,8 +1384,14 @@ HTMLEditor::HTMLWithContextInserter::InsertContents(
           // and invalid children of the list element.
           // XXX Although we should not construct invalid structure, but
           // shouldn't we preserve invalid children for avoiding dataloss?
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_widget_hdt1_ic_skip_list_child(
+                  HTMLEditUtils::IsListItemElement(*child) ? 1 : 0,
+                  HTMLEditUtils::IsListElement(*child) ? 1 : 0) != 0) {
+#else
           if (!HTMLEditUtils::IsListItemElement(*child) &&
               !HTMLEditUtils::IsListElement(*child)) {
+#endif
             continue;
           }
           // If we're pasting into empty list item, we should remove it
@@ -1233,6 +1399,22 @@ HTMLEditor::HTMLWithContextInserter::InsertContents(
           // XXX This creates invalid structure if current list item element
           //     is not proper child of the parent element, or current node
           //     is a list element.
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_widget_hdt1_ic_empty_li(
+                  HTMLEditUtils::IsListItemElement(
+                      pointToInsert.GetContainerAs<nsIContent>())
+                      ? 1
+                      : 0,
+                  HTMLEditUtils::IsRemovableNode(
+                      *pointToInsert.ContainerAs<Element>())
+                      ? 1
+                      : 0,
+                  HTMLEditUtils::IsEmptyNode(
+                      *pointToInsert.ContainerAs<Element>(),
+                      {EmptyCheckOption::TreatNonEditableContentAsInvisible})
+                      ? 1
+                      : 0) != 0) {
+#else
           if (HTMLEditUtils::IsListItemElement(
                   pointToInsert.GetContainerAs<nsIContent>()) &&
               HTMLEditUtils::IsRemovableNode(
@@ -1240,6 +1422,7 @@ HTMLEditor::HTMLWithContextInserter::InsertContents(
               HTMLEditUtils::IsEmptyNode(
                   *pointToInsert.ContainerAs<Element>(),
                   {EmptyCheckOption::TreatNonEditableContentAsInvisible})) {
+#endif
             const OwningNonNull<Element> emptyListItemElement =
                 *pointToInsert.ContainerAs<Element>();
             nsCOMPtr<nsINode> parentNode =
@@ -1253,9 +1436,19 @@ HTMLEditor::HTMLWithContextInserter::InsertContents(
               NS_WARNING("EditorBase::DeleteNodeWithTransaction() failed");
               return Err(NS_ERROR_EDITOR_DESTROYED);
             }
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (NS_WARN_IF(fb_widget_hdt1_ic_bad_after_del(
+                               parentNode->IsInComposedDoc() ? 1 : 0,
+                               nextSibling != nullptr ? 1 : 0,
+                               nextSibling && nextSibling->GetParentNode() ==
+                                                  parentNode
+                                   ? 1
+                                   : 0) != 0)) {
+#else
             if (NS_WARN_IF(!parentNode->IsInComposedDoc()) ||
                 NS_WARN_IF(nextSibling &&
                            nextSibling->GetParentNode() != parentNode)) {
+#endif
               return Err(NS_ERROR_EDITOR_UNEXPECTED_DOM_TREE);
             }
             NS_WARNING_ASSERTION(NS_SUCCEEDED(rv),
@@ -1319,9 +1512,19 @@ HTMLEditor::HTMLWithContextInserter::InsertContents(
 
     // If pasting into a `<pre>` element and current node is a `<pre>` element,
     // move only its children.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hdt1_ic_pre_match(
+            maybeNonEditableBlockElement != nullptr ? 1 : 0,
+            maybeNonEditableBlockElement &&
+                    maybeNonEditableBlockElement->IsHTMLElement(nsGkAtoms::pre)
+                ? 1
+                : 0,
+            content->IsHTMLElement(nsGkAtoms::pre) ? 1 : 0) != 0) {
+#else
     if (maybeNonEditableBlockElement &&
         maybeNonEditableBlockElement->IsHTMLElement(nsGkAtoms::pre) &&
         content->IsHTMLElement(nsGkAtoms::pre)) {
+#endif
       MOZ_ASSERT(!content->IsInComposedDoc());
       EditorDOMPoint pointToInsert =
           lastInsertedContent ? EditorDOMPoint::After(*lastInsertedContent)
@@ -1445,8 +1648,17 @@ Element* HTMLEditor::GetLinkElement(nsINode* aNode) {
   }
   nsINode* node = aNode;
   while (node) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hdt1_gle_is_link(
+            node->IsElement() ? 1 : 0,
+            node->IsElement() &&
+                    HTMLEditUtils::IsHyperlinkElement(*node->AsElement())
+                ? 1
+                : 0) != 0) {
+#else
     if (node->IsElement() &&
         HTMLEditUtils::IsHyperlinkElement(*node->AsElement())) {
+#endif
       return node->AsElement();
     }
     node = node->GetParentNode();
@@ -1463,8 +1675,16 @@ nsresult HTMLEditor::HTMLWithContextInserter::FragmentFromPasteCreator::
     // TODO: presumably, if the parent is a `<pre>` element, the node
     // shouldn't be removed.
     if (parent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hdt1_rws_should_remove(
+              aNodesToRemove == NodesToRemove::eAll ? 1 : 0,
+              HTMLEditUtils::IsListElement(nsIContent::FromNode(parent))
+                  ? 1
+                  : 0) != 0) {
+#else
       if (aNodesToRemove == NodesToRemove::eAll ||
           HTMLEditUtils::IsListElement(nsIContent::FromNode(parent))) {
+#endif
         ErrorResult error;
         parent->RemoveChild(aNode, error);
         NS_WARNING_ASSERTION(!error.Failed(), "nsINode::RemoveChild() failed");
@@ -1660,7 +1880,11 @@ bool FindIntegerAfterString(const char* aLeadingString, const nsCString& aCStr,
                             int32_t& foundNumber) {
   // first obtain offsets from cfhtml str
   int32_t numFront = aCStr.Find(aLeadingString);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hdt1_find_int_bad_pos(numFront) != 0) {
+#else
   if (numFront == -1) {
+#endif
     return false;
   }
   numFront += strlen(aLeadingString);
@@ -1670,7 +1894,12 @@ bool FindIntegerAfterString(const char* aLeadingString, const nsCString& aCStr,
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  nsAutoCString numStr(Substring(
+      aCStr, numFront, fb_widget_hdt1_find_int_len(numBack, numFront)));
+#else
   nsAutoCString numStr(Substring(aCStr, numFront, numBack - numFront));
+#endif
   nsresult errorCode;
   foundNumber = numStr.ToInteger(&errorCode);
   return true;
@@ -1682,14 +1911,24 @@ void RemoveFragComments(nsCString& aStr) {
   if (startCommentIndx >= 0) {
     int32_t startCommentEnd = aStr.Find("-->", startCommentIndx);
     if (startCommentEnd > startCommentIndx) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      aStr.Cut(startCommentIndx,
+               fb_widget_hdt1_rfc_start_cut(startCommentEnd, startCommentIndx));
+#else
       aStr.Cut(startCommentIndx, (startCommentEnd + 3) - startCommentIndx);
+#endif
     }
   }
   int32_t endCommentIndx = aStr.Find("<!--EndFragment");
   if (endCommentIndx >= 0) {
     int32_t endCommentEnd = aStr.Find("-->", endCommentIndx);
     if (endCommentEnd > endCommentIndx) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      aStr.Cut(endCommentIndx,
+               fb_widget_hdt1_rfc_end_cut(endCommentEnd, endCommentIndx));
+#else
       aStr.Cut(endCommentIndx, (endCommentEnd + 3) - endCommentIndx);
+#endif
     }
   }
 }
@@ -1699,19 +1938,44 @@ nsresult HTMLEditor::ParseCFHTML(const nsCString& aCfhtml,
                                  char16_t** aCfcontext) {
   // First obtain offsets from cfhtml str.
   int32_t startHTML, endHTML, startFragment, endFragment;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hdt1_cf_bad_html_start(
+          FindIntegerAfterString("StartHTML:", aCfhtml, startHTML) ? 1 : 0,
+          startHTML) != 0) {
+#else
   if (!FindIntegerAfterString("StartHTML:", aCfhtml, startHTML) ||
       startHTML < -1) {
+#endif
     return NS_ERROR_FAILURE;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hdt1_cf_bad_html_end(
+          FindIntegerAfterString("EndHTML:", aCfhtml, endHTML) ? 1 : 0,
+          endHTML) != 0) {
+#else
   if (!FindIntegerAfterString("EndHTML:", aCfhtml, endHTML) || endHTML < -1) {
+#endif
     return NS_ERROR_FAILURE;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hdt1_cf_bad_frag_start(
+          FindIntegerAfterString("StartFragment:", aCfhtml, startFragment) ? 1
+                                                                           : 0,
+          startFragment) != 0) {
+#else
   if (!FindIntegerAfterString("StartFragment:", aCfhtml, startFragment) ||
       startFragment < 0) {
+#endif
     return NS_ERROR_FAILURE;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hdt1_cf_bad_frag_end(
+          FindIntegerAfterString("EndFragment:", aCfhtml, endFragment) ? 1 : 0,
+          endFragment) != 0) {
+#else
   if (!FindIntegerAfterString("EndFragment:", aCfhtml, endFragment) ||
       endFragment < 0) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -1719,7 +1983,11 @@ nsresult HTMLEditor::ParseCFHTML(const nsCString& aCfhtml,
   // everything.
   //   See Reference: MSDN doc entitled "HTML Clipboard Format"
   //   http://msdn.microsoft.com/en-us/library/aa767917(VS.85).aspx#unknown_854
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hdt1_cf_is_marker_neg1(startHTML) != 0) {
+#else
   if (startHTML == -1) {
+#endif
     startHTML = aCfhtml.Find("<!--StartFragment-->");
     if (startHTML == -1) {
       return NS_OK;
@@ -1731,20 +1999,38 @@ nsresult HTMLEditor::ParseCFHTML(const nsCString& aCfhtml,
     if (endHTML == -1) {
       return NS_OK;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    endHTML = fb_widget_hdt1_cf_adj_end_marker(
+        endHTML, static_cast<int32_t>(std::size(endFragmentMarker)));
+#else
     endHTML += std::size(endFragmentMarker) - 1;
+#endif
   }
 
   // create context string
+#ifdef MOZ_FIREBLOOD_GECKO
+  nsAutoCString contextUTF8(
+      Substring(aCfhtml, startHTML,
+                fb_widget_hdt1_cf_head_len(startFragment, startHTML)) +
+      "<!--" kInsertCookie "-->"_ns +
+      Substring(aCfhtml, endFragment,
+                fb_widget_hdt1_cf_tail_len(endHTML, endFragment)));
+#else
   nsAutoCString contextUTF8(
       Substring(aCfhtml, startHTML, startFragment - startHTML) +
       "<!--" kInsertCookie "-->"_ns +
       Substring(aCfhtml, endFragment, endHTML - endFragment));
+#endif
 
   // validate startFragment
   // make sure it's not in the middle of a HTML tag
   // see bug #228879 for more details
   int32_t curPos = startFragment;
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_widget_hdt1_cf_tag_scan_cond(curPos, startHTML) != 0) {
+#else
   while (curPos > startHTML) {
+#endif
     if (aCfhtml[curPos] == '>') {
       // working backwards, the first thing we see is the end of a tag
       // so StartFragment is good, so do nothing.
@@ -1752,13 +2038,21 @@ nsresult HTMLEditor::ParseCFHTML(const nsCString& aCfhtml,
     }
     if (aCfhtml[curPos] == '<') {
       // if we are at the start, then we want to see the '<'
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hdt1_cf_tag_bad_start(curPos, startFragment) != 0) {
+#else
       if (curPos != startFragment) {
+#endif
         // working backwards, the first thing we see is the start of a tag
         // so StartFragment is bad, so we need to update it.
         NS_ERROR(
             "StartFragment byte count in the clipboard looks bad, see bug "
             "#228879");
+#ifdef MOZ_FIREBLOOD_GECKO
+        startFragment = fb_widget_hdt1_cf_prev_pos(curPos);
+#else
         startFragment = curPos - 1;
+#endif
       }
       break;
     }
@@ -1766,8 +2060,14 @@ nsresult HTMLEditor::ParseCFHTML(const nsCString& aCfhtml,
   }
 
   // create fragment string
+#ifdef MOZ_FIREBLOOD_GECKO
+  nsAutoCString fragmentUTF8(
+      Substring(aCfhtml, startFragment,
+                fb_widget_hdt1_cf_frag_len(endFragment, startFragment)));
+#else
   nsAutoCString fragmentUTF8(
       Substring(aCfhtml, startFragment, endFragment - startFragment));
+#endif
 
   // remove the StartFragment/EndFragment comments from the fragment, if present
   RemoveFragComments(fragmentUTF8);
@@ -1780,8 +2080,13 @@ nsresult HTMLEditor::ParseCFHTML(const nsCString& aCfhtml,
   const nsString& cntxtUcs2Str = NS_ConvertUTF8toUTF16(contextUTF8);
 
   // translate platform linebreaks for fragment
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t oldLengthInChars =
+      fb_widget_hdt1_cf_inc_len(static_cast<int32_t>(fragUcs2Str.Length()));
+#else
   int32_t oldLengthInChars =
       fragUcs2Str.Length() + 1;  // +1 to include null terminator
+#endif
   int32_t newLengthInChars = 0;
   *aStuffToPaste = nsLinebreakConverter::ConvertUnicharLineBreaks(
       fragUcs2Str.get(), nsLinebreakConverter::eLinebreakAny,
@@ -1954,7 +2259,12 @@ NS_IMPL_CYCLE_COLLECTING_RELEASE(SlurpBlobEventListener)
 
 NS_IMETHODIMP SlurpBlobEventListener::HandleEvent(Event* aEvent) {
   EventTarget* target = aEvent->GetTarget();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hdt1_sbel_no_target(target != nullptr ? 1 : 0,
+                                    mListener != nullptr ? 1 : 0) != 0) {
+#else
   if (!target || !mListener) {
+#endif
     return NS_OK;
   }
 
@@ -2141,7 +2451,11 @@ static bool GetString(nsISupports* aData, nsAString& aText) {
     DebugOnly<nsresult> rvIgnored = str->GetData(aText);
     NS_WARNING_ASSERTION(NS_SUCCEEDED(rvIgnored),
                          "nsISupportsString::GetData() failed, but ignored");
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_hdt1_get_str_nonempty(aText.IsEmpty() ? 1 : 0) != 0;
+#else
     return !aText.IsEmpty();
+#endif
   }
 
   return false;
@@ -2152,7 +2466,11 @@ static bool GetCString(nsISupports* aData, nsACString& aText) {
     DebugOnly<nsresult> rvIgnored = str->GetData(aText);
     NS_WARNING_ASSERTION(NS_SUCCEEDED(rvIgnored),
                          "nsISupportsString::GetData() failed, but ignored");
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_hdt1_get_cstr_nonempty(aText.IsEmpty() ? 1 : 0) != 0;
+#else
     return !aText.IsEmpty();
+#endif
   }
 
   return false;
@@ -2214,10 +2532,22 @@ nsresult HTMLEditor::InsertFromTransferableAtSelection(
         nsString cfcontext, cffragment, cfselection;
         nsresult rv = ParseCFHTML(cfhtml, getter_Copies(cffragment),
                                   getter_Copies(cfcontext));
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_hdt1_ifta_cf_ok(NS_SUCCEEDED(rv) ? 1 : 0,
+                                      cffragment.IsEmpty() ? 1 : 0) != 0) {
+#else
         if (NS_SUCCEEDED(rv) && !cffragment.IsEmpty()) {
+#endif
           // If we have our private HTML flavor, we will only use the fragment
           // from the CF_HTML. The rest comes from the clipboard.
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_widget_hdt1_ifta_has_priv_html(
+                  aHavePrivateHTMLFlavor == HavePrivateHTMLFlavor::Yes ? 1
+                                                                       : 0) !=
+              0) {
+#else
           if (aHavePrivateHTMLFlavor == HavePrivateHTMLFlavor::Yes) {
+#endif
             AutoPlaceholderBatch treatAsOneTransaction(
                 *this, ScrollSelectionIntoView::Yes, __FUNCTION__);
             rv = InsertHTMLWithContextAsSubAction(
@@ -2268,7 +2598,12 @@ nsresult HTMLEditor::InsertFromTransferableAtSelection(
         bestFlavor.EqualsLiteral(kURLDataMime)) {
 #endif
       nsAutoString stuffToPaste;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hdt1_ifdt_has_paste_str(
+              GetString(genericDataObj, stuffToPaste) ? 1 : 0) != 0) {
+#else
       if (!GetString(genericDataObj, stuffToPaste)) {
+#endif
         nsAutoCString text;
         if (GetCString(genericDataObj, text)) {
           CopyUTF8toUTF16(text, stuffToPaste);
@@ -2290,8 +2625,14 @@ nsresult HTMLEditor::InsertFromTransferableAtSelection(
                 "InlineStylesAtInsertionPoint::Clear) failed");
             return rv;
           }
+#ifdef MOZ_FIREBLOOD_GECKO
+        } else if (fb_widget_hdt1_ifta_url_mode(
+                       bestFlavor.EqualsLiteral(kURLDataMime) ? 1 : 0,
+                       isPlaintextEditor ? 1 : 0) != 0) {
+#else
         } else if (bestFlavor.EqualsLiteral(kURLDataMime) &&
                    !isPlaintextEditor) {
+#endif
           AutoPlaceholderBatch treatAsOneTransaction(
               *this, ScrollSelectionIntoView::Yes, __FUNCTION__);
           EditorDOMPoint pointToInsert(SelectionRef().AnchorRef());
@@ -2378,10 +2719,18 @@ nsresult HTMLEditor::InsertFromDataTransfer(
       continue;
     }
     if (StringBeginsWith(type, u"image/"_ns)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hdt1_ifdt_is_std_img(
+              type.EqualsLiteral(kJPEGImageMime) ? 1 : 0,
+              type.EqualsLiteral(kJPGImageMime) ? 1 : 0,
+              type.EqualsLiteral(kPNGImageMime) ? 1 : 0,
+              type.EqualsLiteral(kGIFImageMime) ? 1 : 0) != 0) {
+#else
       if (type.EqualsLiteral(kJPEGImageMime) ||
           type.EqualsLiteral(kJPGImageMime) ||
           type.EqualsLiteral(kPNGImageMime) ||
           type.EqualsLiteral(kGIFImageMime)) {
+#endif
         flavors.AppendElement(FlavorType::Image);
       } else {
         flavors.AppendElement(FlavorType::Unsupported);
