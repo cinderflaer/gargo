@@ -49,6 +49,12 @@ StaticRefPtr<SetDocumentStateCommand> SetDocumentStateCommand::sInstance;
 
 bool SetDocumentStateCommand::IsCommandEnabled(Command aCommand,
                                                EditorBase* aEditorBase) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_hedc_is_enabled(
+             aCommand == Command::SetDocumentReadOnly ? 1 : 0,
+             aEditorBase ? 1 : 0,
+             (aEditorBase && aEditorBase->IsHTMLEditor()) ? 1 : 0) != 0;
+#else
   switch (aCommand) {
     case Command::SetDocumentReadOnly:
       return !!aEditorBase;
@@ -56,6 +62,7 @@ bool SetDocumentStateCommand::IsCommandEnabled(Command aCommand,
       // The other commands are always enabled if given editor is an HTMLEditor.
       return aEditorBase && aEditorBase->IsHTMLEditor();
   }
+#endif
 }
 
 nsresult SetDocumentStateCommand::DoCommand(
@@ -67,12 +74,23 @@ nsresult SetDocumentStateCommand::DoCommand(
 nsresult SetDocumentStateCommand::DoCommandParam(
     Command aCommand, const Maybe<bool>& aBoolParam, EditorBase& aEditorBase,
     nsIPrincipal* /*aPrincipal*/) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(
+          fb_widget_hedc_param_missing(aBoolParam.isNothing() ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(aBoolParam.isNothing())) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hedc_need_html_editor(
+          aCommand == Command::SetDocumentReadOnly ? 1 : 0,
+          aEditorBase.IsHTMLEditor() ? 1 : 0) != 0)) {
+#else
   if (aCommand != Command::SetDocumentReadOnly &&
       NS_WARN_IF(!aEditorBase.IsHTMLEditor())) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -92,17 +110,32 @@ nsresult SetDocumentStateCommand::DoCommandParam(
     case Command::SetDocumentReadOnly: {
       if (aEditorBase.IsTextEditor()) {
         Element* inputOrTextArea = aEditorBase.GetExposedRoot();
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (NS_WARN_IF(
+                fb_widget_hedc_no_exposed_root(inputOrTextArea ? 1 : 0) != 0)) {
+#else
         if (NS_WARN_IF(!inputOrTextArea)) {
+#endif
           return NS_ERROR_FAILURE;
         }
         // Perhaps, this legacy command shouldn't work with
         // `<input type="file">` and `<input type="number">.
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_hedc_in_native_anon(
+                inputOrTextArea->IsInNativeAnonymousSubtree() ? 1 : 0) != 0) {
+#else
         if (inputOrTextArea->IsInNativeAnonymousSubtree()) {
+#endif
           return NS_ERROR_FAILURE;
         }
         if (RefPtr<HTMLInputElement> inputElement =
                 HTMLInputElement::FromNode(inputOrTextArea)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_widget_hedc_ro_unchanged(inputElement->ReadOnly() ? 1 : 0,
+                                          aBoolParam.value() ? 1 : 0) != 0) {
+#else
           if (inputElement->ReadOnly() == aBoolParam.value()) {
+#endif
             return NS_SUCCESS_DOM_NO_OPERATION;
           }
           ErrorResult error;
@@ -147,7 +180,11 @@ nsresult SetDocumentStateCommand::DoCommandParam(
     case Command::SetDocumentInsertBROnEnterKeyPress: {
       nsresult rv =
           aEditorBase.AsHTMLEditor()->SetReturnInParagraphCreatesNewParagraph(
+#ifdef MOZ_FIREBLOOD_GECKO
+              fb_widget_hedc_set_bool_invert(aBoolParam.value() ? 1 : 0) != 0);
+#else
               !aBoolParam.value());
+#endif
       NS_WARNING_ASSERTION(
           NS_SUCCEEDED(rv),
           "HTMLEditor::SetReturnInParagraphCreatesNewParagraph() failed");
@@ -183,7 +220,12 @@ nsresult SetDocumentStateCommand::DoCommandParam(
 nsresult SetDocumentStateCommand::DoCommandParam(
     Command aCommand, const nsACString& aCStringParam, EditorBase& aEditorBase,
     nsIPrincipal* /*aPrincipal*/) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(
+          fb_widget_hedc_cstring_void(aCStringParam.IsVoid() ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(aCStringParam.IsVoid())) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -250,18 +292,32 @@ nsresult SetDocumentStateCommand::GetCommandStateParams(
   // Otherwise, ignored.
 
   // The base editor owns most state info
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hedc_no_editor_for_state(aEditorBase ? 1 : 0) !=
+                 0)) {
+#else
   if (NS_WARN_IF(!aEditorBase)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hedc_not_html_for_state(
+          aEditorBase->IsHTMLEditor() ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!aEditorBase->IsHTMLEditor())) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
   // Always get the enabled state
   nsresult rv =
       aParams.SetBool(STATE_ENABLED, IsCommandEnabled(aCommand, aEditorBase));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hedc_get_params_fail(NS_FAILED(rv) ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
     return rv;
   }
 
@@ -288,7 +344,11 @@ nsresult SetDocumentStateCommand::GetCommandStateParams(
     }
     case Command::SetDocumentUseCSS: {
       HTMLEditor* htmlEditor = aEditorBase->GetAsHTMLEditor();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (NS_WARN_IF(fb_widget_hedc_no_html_editor(htmlEditor ? 1 : 0) != 0)) {
+#else
       if (NS_WARN_IF(!htmlEditor)) {
+#endif
         return NS_ERROR_INVALID_ARG;
       }
       rv = aParams.SetBool(STATE_ALL, htmlEditor->IsCSSEnabled());
@@ -315,7 +375,11 @@ nsresult SetDocumentStateCommand::GetCommandStateParams(
     }
     case Command::SetDocumentDefaultParagraphSeparator: {
       HTMLEditor* htmlEditor = aEditorBase->GetAsHTMLEditor();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (NS_WARN_IF(fb_widget_hedc_no_para_he(htmlEditor ? 1 : 0) != 0)) {
+#else
       if (NS_WARN_IF(!htmlEditor)) {
+#endif
         return NS_ERROR_INVALID_ARG;
       }
 
@@ -347,7 +411,11 @@ nsresult SetDocumentStateCommand::GetCommandStateParams(
     }
     case Command::ToggleObjectResizers: {
       HTMLEditor* htmlEditor = aEditorBase->GetAsHTMLEditor();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (NS_WARN_IF(fb_widget_hedc_no_resizer_he(htmlEditor ? 1 : 0) != 0)) {
+#else
       if (NS_WARN_IF(!htmlEditor)) {
+#endif
         return NS_ERROR_INVALID_ARG;
       }
       // We returned the result as STATE_ATTRIBUTE with bool value 60 or
@@ -361,7 +429,11 @@ nsresult SetDocumentStateCommand::GetCommandStateParams(
     }
     case Command::ToggleInlineTableEditor: {
       HTMLEditor* htmlEditor = aEditorBase->GetAsHTMLEditor();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (NS_WARN_IF(fb_widget_hedc_no_tbl_he(htmlEditor ? 1 : 0) != 0)) {
+#else
       if (NS_WARN_IF(!htmlEditor)) {
+#endif
         return NS_ERROR_INVALID_ARG;
       }
       // We returned the result as STATE_ATTRIBUTE with bool value 60 or
@@ -375,7 +447,11 @@ nsresult SetDocumentStateCommand::GetCommandStateParams(
     }
     case Command::ToggleAbsolutePositionEditor: {
       HTMLEditor* htmlEditor = aEditorBase->GetAsHTMLEditor();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (NS_WARN_IF(fb_widget_hedc_no_abs_he(htmlEditor ? 1 : 0) != 0)) {
+#else
       if (NS_WARN_IF(!htmlEditor)) {
+#endif
         return NS_ERROR_INVALID_ARG;
       }
       return aParams.SetBool(STATE_ALL,
@@ -454,6 +530,19 @@ nsresult DocumentStateCommand::GetCommandStateParams(
   switch (aCommand) {
     case Command::EditorObserverDocumentCreated: {
       uint32_t editorStatus = nsIEditingSession::eEditorErrorUnknown;
+#ifdef MOZ_FIREBLOOD_GECKO
+      const uint8_t fbObs = fb_widget_hedc_obs_has_session(
+          aEditingSession ? 1 : 0, aEditorBase ? 1 : 0);
+      if (fbObs == 1) {
+        nsresult rv = aEditingSession->GetEditorStatus(&editorStatus);
+        if (NS_FAILED(rv)) {
+          NS_WARNING("nsIEditingSession::GetEditorStatus() failed");
+          return rv;
+        }
+      } else if (fbObs == 2) {
+        editorStatus = nsIEditingSession::eEditorOK;
+      }
+#else
       if (aEditingSession) {
         // Current context is initially set to nsIEditingSession until editor is
         // successfully created and source doc is loaded.  Embedder gets error
@@ -468,6 +557,7 @@ nsresult DocumentStateCommand::GetCommandStateParams(
         // If current context is an editor, then everything started up OK!
         editorStatus = nsIEditingSession::eEditorOK;
       }
+#endif
 
       // Note that if refCon is not-null, but is neither
       // an nsIEditingSession or nsIEditor, we return "eEditorErrorUnknown"
@@ -477,15 +567,27 @@ nsresult DocumentStateCommand::GetCommandStateParams(
       return NS_OK;
     }
     case Command::EditorObserverDocumentLocationChanged: {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hedc_obs_no_editor(aEditorBase ? 1 : 0) != 0) {
+#else
       if (!aEditorBase) {
+#endif
         return NS_OK;
       }
       Document* document = aEditorBase->GetDocument();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (NS_WARN_IF(fb_widget_hedc_obs_no_doc(document ? 1 : 0) != 0)) {
+#else
       if (NS_WARN_IF(!document)) {
+#endif
         return NS_ERROR_FAILURE;
       }
       nsIURI* uri = document->GetDocumentURI();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (NS_WARN_IF(fb_widget_hedc_obs_no_uri(uri ? 1 : 0) != 0)) {
+#else
       if (NS_WARN_IF(!uri)) {
+#endif
         return NS_ERROR_FAILURE;
       }
       nsresult rv = aParams.SetISupports(STATE_DATA, uri);
