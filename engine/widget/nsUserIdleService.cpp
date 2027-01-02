@@ -57,7 +57,13 @@ static LazyLogModule sLog("idleService");
 class IdleListenerComparator {
  public:
   bool Equals(IdleListener a, IdleListener b) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_idle_cmp_eq(reinterpret_cast<uintptr_t>(a.observer.get()),
+                                 reinterpret_cast<uintptr_t>(b.observer.get()),
+                                 a.reqIdleTime, b.reqIdleTime) != 0;
+#else
     return (a.observer == b.observer) && (a.reqIdleTime == b.reqIdleTime);
+#endif
   }
 };
 
@@ -75,7 +81,14 @@ nsUserIdleServiceDaily::Observe(nsISupports*, const char* aTopic,
           ("nsUserIdleServiceDaily: Observe '%s' (%d)", aTopic,
            shutdownInProgress));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_idle_obs_skip(shutdownInProgress ? 1 : 0,
+                              strcmp(aTopic, OBSERVER_TOPIC_ACTIVE) == 0 ? 1
+                                                                         : 0) !=
+      0) {
+#else
   if (shutdownInProgress || strcmp(aTopic, OBSERVER_TOPIC_ACTIVE) == 0) {
+#endif
     return NS_OK;
   }
   MOZ_ASSERT(strcmp(aTopic, OBSERVER_TOPIC_IDLE) == 0);
@@ -110,7 +123,11 @@ nsUserIdleServiceDaily::Observe(nsISupports*, const char* aTopic,
   // Force that to be stored so we don't retrigger twice a day under
   // any circumstances.
   nsIPrefService* prefs = Preferences::GetService();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_idle_has_prefs(prefs ? 1 : 0) != 0) {
+#else
   if (prefs) {
+#endif
     prefs->SavePrefFile(nullptr);
   }
 
@@ -154,7 +171,11 @@ void nsUserIdleServiceDaily::Init() {
   // Setting the pref to -1 allows to disable idle-daily, and it's particularly
   // useful in tests. Normally there should be no need for the user to set
   // this value.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_idle_init_disabled(lastDaily) != 0) {
+#else
   if (lastDaily == -1) {
+#endif
     MOZ_LOG(sLog, LogLevel::Debug,
             ("nsUserIdleServiceDaily: Init: disabled idle-daily"));
     return;
@@ -177,7 +198,11 @@ void nsUserIdleServiceDaily::Init() {
 
   // If it has been twenty four hours or more or if we have never sent an
   // idle-daily event get ready to send it during the next idle period.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_idle_past_daily(secondsSinceLastDaily, SECONDS_PER_DAY) != 0) {
+#else
   if (secondsSinceLastDaily > SECONDS_PER_DAY) {
+#endif
     // Check for a "long wait", e.g. 48-hours or more.
 #ifdef MOZ_FIREBLOOD_GECKO
     bool hasBeenLongWait =
@@ -205,8 +230,13 @@ void nsUserIdleServiceDaily::Init() {
 
     // According to our last idle-daily pref, the last idle-daily was fired
     // less then 24 hours ago. Set a wait for the amount of time remaining.
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t milliSecLeftUntilDaily =
+        fb_widget_idle_ms_left(SECONDS_PER_DAY, secondsSinceLastDaily);
+#else
     int32_t milliSecLeftUntilDaily =
         (SECONDS_PER_DAY - secondsSinceLastDaily) * PR_MSEC_PER_SEC;
+#endif
 
     MOZ_LOG(sLog, LogLevel::Debug,
             ("nsUserIdleServiceDaily: Seconds till next timeout: %d",
@@ -240,9 +270,15 @@ void nsUserIdleServiceDaily::StageIdleDaily(bool aHasBeenLongWait) {
 #ifdef MOZ_WIDGET_ANDROID
   __android_log_print(LOG_LEVEL, LOG_TAG, "Registering Idle observer callback");
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+  mIdleDailyTriggerWait = fb_widget_idle_daily_wait_sec(
+      aHasBeenLongWait ? 1 : 0, DAILY_SHORTENED_IDLE_SERVICE_SEC,
+      DAILY_SIGNIFICANT_IDLE_SERVICE_SEC);
+#else
   mIdleDailyTriggerWait =
       (aHasBeenLongWait ? DAILY_SHORTENED_IDLE_SERVICE_SEC
                         : DAILY_SIGNIFICANT_IDLE_SERVICE_SEC);
+#endif
   (void)mIdleService->AddIdleObserver(this, mIdleDailyTriggerWait);
 }
 
@@ -259,7 +295,12 @@ void nsUserIdleServiceDaily::DailyCallback(nsITimer* aTimer, void* aClosure) {
   // Check to be sure the timer didn't fire early. This currently only
   // happens on android.
   PRTime now = PR_Now();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_idle_cb_early(self->mExpectedTriggerTime ? 1 : 0, now,
+                              self->mExpectedTriggerTime) != 0) {
+#else
   if (self->mExpectedTriggerTime && now < self->mExpectedTriggerTime) {
+#endif
     // Timer returned early, reschedule to the appropriate time.
     PRTime delayTime = self->mExpectedTriggerTime - now;
 
@@ -382,7 +423,11 @@ class UserIdleBlocker final : public nsIAsyncShutdownBlocker {
 
   NS_IMETHOD
   BlockShutdown(nsIAsyncShutdownClient* aClient) override {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_idle_blocker_has_svc(gIdleService ? 1 : 0) != 0) {
+#else
     if (gIdleService) {
+#endif
       gIdleService->SetDisabledForShutdown();
     }
     aClient->RemoveBlocker(this);
@@ -403,7 +448,11 @@ nsUserIdleService::nsUserIdleService()
       mLastUserInteraction(TimeStamp::Now()) {
   MOZ_ASSERT(!gIdleService);
   gIdleService = this;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_idle_is_parent(XRE_IsParentProcess() ? 1 : 0) != 0) {
+#else
   if (XRE_IsParentProcess()) {
+#endif
     mDailyIdle = new nsUserIdleServiceDaily(this);
     mDailyIdle->Init();
   }
@@ -411,7 +460,11 @@ nsUserIdleService::nsUserIdleService()
   MOZ_ASSERT(svc);
   nsCOMPtr<nsIAsyncShutdownClient> client;
   auto rv = svc->GetAppShutdownConfirmed(getter_AddRefs(client));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_idle_rv_failed(NS_FAILED(rv) ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     // appShutdownConfirmed can be undefined in some environments.
     rv = svc->GetXpcomWillShutdown(getter_AddRefs(client));
   }
@@ -436,7 +489,11 @@ NS_IMPL_ISUPPORTS(nsUserIdleService, nsIUserIdleService,
 void nsUserIdleService::SetDisabledForShutdown() {
   SetDisabled(true);
   mShutdown = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_idle_has_timer(mTimer ? 1 : 0) != 0) {
+#else
   if (mTimer) {
+#endif
     mTimer->Cancel();
     mTimer = nullptr;
   }
@@ -450,7 +507,14 @@ nsUserIdleService::AddIdleObserver(nsIObserver* aObserver,
   NS_ENSURE_ARG_POINTER(aObserver);
   // We don't accept idle time at 0, and we can't handle idle time that are too
   // high either - no more than ~136 years.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_idle_req_valid(aIdleTimeInS, (UINT32_MAX / 10) - 1) ==
+                 0)) {
+    return NS_ERROR_INVALID_ARG;
+  }
+#else
   NS_ENSURE_ARG_RANGE(aIdleTimeInS, 1, (UINT32_MAX / 10) - 1);
+#endif
 
   if (profiler_thread_is_being_profiled_for_markers()) {
     nsAutoCString timeCStr;
@@ -459,13 +523,21 @@ nsUserIdleService::AddIdleObserver(nsIObserver* aObserver,
                          timeCStr);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_idle_is_content(XRE_IsContentProcess() ? 1 : 0) != 0) {
+#else
   if (XRE_IsContentProcess()) {
+#endif
     dom::ContentChild* cpc = dom::ContentChild::GetSingleton();
     cpc->AddIdleObserver(aObserver, aIdleTimeInS);
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_idle_is_shutdown(mShutdown ? 1 : 0) != 0) {
+#else
   if (mShutdown) {
+#endif
     return NS_OK;
   }
 
@@ -486,14 +558,23 @@ nsUserIdleService::AddIdleObserver(nsIObserver* aObserver,
   mArrayListeners.AppendElement(listener);
 
   // Create our timer callback if it's not there already.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_idle_timer_missing(mTimer ? 1 : 0) != 0) {
+#else
   if (!mTimer) {
+#endif
     mTimer = NS_NewTimer();
     NS_ENSURE_TRUE(mTimer, NS_ERROR_OUT_OF_MEMORY);
   }
 
   // Check if the newly added observer has a smaller wait time than what we
   // are waiting for now.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_idle_next_switch_gt(mDeltaToNextIdleSwitchInS, aIdleTimeInS) !=
+      0) {
+#else
   if (mDeltaToNextIdleSwitchInS > aIdleTimeInS) {
+#endif
     // If it is, then this is the next to move to idle (at this point we
     // don't care if it should have switched already).
     MOZ_LOG(
@@ -544,8 +625,17 @@ nsUserIdleService::RemoveIdleObserver(nsIObserver* aObserver,
   IdleListenerComparator c;
   nsTArray<IdleListener>::index_type listenerIndex =
       mArrayListeners.IndexOf(listener, 0, c);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_idle_remove_found(static_cast<uint64_t>(listenerIndex),
+                                  static_cast<uint64_t>(mArrayListeners.NoIndex)) !=
+      0) {
+    if (fb_widget_idle_remove_is_idle(
+            mArrayListeners.ElementAt(listenerIndex).isIdle ? 1 : 0) != 0)
+      mIdleObserverCount--;
+#else
   if (listenerIndex != mArrayListeners.NoIndex) {
     if (mArrayListeners.ElementAt(listenerIndex).isIdle) mIdleObserverCount--;
+#endif
     mArrayListeners.RemoveElementAt(listenerIndex);
     MOZ_LOG(sLog, LogLevel::Debug,
             ("idleService: Remove observer %p (%d seconds), %d remain idle",
@@ -585,7 +675,11 @@ nsUserIdleService::ResetIdleTimeOut(uint32_t idleDeltaInMS) {
       TimeStamp::Now() - TimeDuration::FromMilliseconds(idleDeltaInMS);
 
   // If no one is idle, then we are done, any existing timers can keep running.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_idle_zero_observers(mIdleObserverCount) != 0) {
+#else
   if (mIdleObserverCount == 0) {
+#endif
     MOZ_LOG(sLog, LogLevel::Debug,
             ("idleService: Reset idle timeout: no idle observers"));
     return NS_OK;

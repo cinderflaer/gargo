@@ -93,7 +93,11 @@ void AnnotateSystemError() {
 #else
   error = errno;
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_putl_has_errno(error) != 0) {
+#else
   if (error) {
+#endif
     CrashReporter::RecordAnnotationU32(
         CrashReporter::Annotation::IPCSystemError, error);
   }
@@ -183,7 +187,11 @@ void ProtocolErrorBreakpoint(const char* aMsg) {
 }
 
 void PickleFatalError(const char* aMsg, IProtocol* aActor) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_putl_no_actor(aActor ? 1 : 0) == 0) {
+#else
   if (aActor) {
+#endif
     aActor->FatalError(aMsg);
   } else {
     FatalError(aMsg, false);
@@ -268,14 +276,22 @@ ActorLifecycleProxy::ActorLifecycleProxy(IProtocol* aActor)
 }
 
 WeakActorLifecycleProxy* ActorLifecycleProxy::GetWeakProxy() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_putl_no_weak_proxy(mWeakProxy ? 1 : 0) != 0) {
+#else
   if (!mWeakProxy) {
+#endif
     mWeakProxy = new WeakActorLifecycleProxy(this);
   }
   return mWeakProxy;
 }
 
 ActorLifecycleProxy::~ActorLifecycleProxy() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_putl_has_weak_proxy(mWeakProxy ? 1 : 0) != 0) {
+#else
   if (mWeakProxy) {
+#endif
     mWeakProxy->mProxy = nullptr;
     mWeakProxy = nullptr;
   }
@@ -287,7 +303,11 @@ ActorLifecycleProxy::~ActorLifecycleProxy() {
   // If the actor has already died before the `LifecycleProxy`, the `IProtocol`
   // destructor below will clear our reference to it, preventing us from
   // performing a use-after-free here.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_putl_no_actor_dtor(mActor ? 1 : 0) != 0) {
+#else
   if (!mActor) {
+#endif
     return;
   }
 
@@ -311,7 +331,12 @@ WeakActorLifecycleProxy::~WeakActorLifecycleProxy() {
 
 IProtocol* WeakActorLifecycleProxy::Get() const {
   MOZ_DIAGNOSTIC_ASSERT(mActorEventTarget->IsOnCurrentThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_putl_weak_get_live(mProxy ? 1 : 0) != 0 ? mProxy->Get()
+                                                           : nullptr;
+#else
   return mProxy ? mProxy->Get() : nullptr;
+#endif
 }
 
 WeakActorLifecycleProxy* IProtocol::GetWeakLifecycleProxy() {
@@ -328,7 +353,11 @@ IProtocol::~IProtocol() {
   // As this happens unfortunately frequently, due to many odd protocols in
   // Gecko, simply emit a warning and clear the weak backreference from our
   // LifecycleProxy back to us.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_putl_has_lifecycle_proxy(mLifecycleProxy ? 1 : 0) != 0) {
+#else
   if (mLifecycleProxy) {
+#endif
     MOZ_ASSERT(mLinkStatus != LinkStatus::Inactive);
     NS_WARNING(
         nsPrintfCString("Actor destructor for '%s%s' called before IPC "
@@ -375,19 +404,35 @@ void IProtocol::FatalError(const char* const aErrorMsg) {
 }
 
 void IProtocol::HandleFatalError(const char* aErrorMsg) {
-  if (IProtocol* manager = Manager()) {
+  IProtocol* manager = Manager();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_putl_has_manager(manager ? 1 : 0) != 0) {
+#else
+  if (manager) {
+#endif
     manager->HandleFatalError(aErrorMsg);
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mozilla::ipc::FatalError(
+      aErrorMsg, fb_widget_putl_is_parent_side(static_cast<uint32_t>(mSide),
+                                               static_cast<uint32_t>(ParentSide)) !=
+                     0);
+#else
   mozilla::ipc::FatalError(aErrorMsg, mSide == ParentSide);
+#endif
   if (CanSend()) {
     GetIPCChannel()->InduceConnectionError();
   }
 }
 
 bool IProtocol::AllocShmem(size_t aSize, Shmem* aOutMem) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_putl_can_send_shmem(CanSend() ? 1 : 0) != 0) {
+#else
   if (!CanSend()) {
+#endif
     NS_WARNING(
         "Shmem not allocated.  Cannot communicate with the other actor.");
     return false;
@@ -442,7 +487,15 @@ bool IProtocol::SetManagerAndRegister(IRefCountedProtocol* aManager,
   // the manager's event target.
   SetManager(aManager);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mId = fb_widget_putl_is_null_actor_id(static_cast<uint64_t>(aId),
+                                        static_cast<uint64_t>(kNullActorId)) !=
+                0
+            ? mToplevel->NextId()
+            : aId;
+#else
   mId = aId == kNullActorId ? mToplevel->NextId() : aId;
+#endif
 
   RefPtr<ActorLifecycleProxy> proxy = ActorConnected();
   MOZ_ASSERT(proxy->Get() == this);
@@ -459,7 +512,11 @@ bool IProtocol::SetManagerAndRegister(IRefCountedProtocol* aManager,
 
   UntypedManagedContainer* container =
       aManager->GetManagedActors(GetProtocolId());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_putl_has_container(container ? 1 : 0) != 0) {
+#else
   if (container) {
+#endif
     container->Insert(this);
   } else {
     NS_WARNING("Manager does not manage actors with this ProtocolId");
@@ -467,9 +524,19 @@ bool IProtocol::SetManagerAndRegister(IRefCountedProtocol* aManager,
   }
 
   // If our manager is already dying, mark ourselves as doomed as well.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_putl_mgr_not_conn(
+          static_cast<uint32_t>(aManager->mLinkStatus),
+          static_cast<uint32_t>(LinkStatus::Connected)) != 0) {
+    mLinkStatus = LinkStatus::Doomed;
+    if (fb_widget_putl_mgr_not_doomed(
+            static_cast<uint32_t>(aManager->mLinkStatus),
+            static_cast<uint32_t>(LinkStatus::Doomed)) != 0) {
+#else
   if (aManager->mLinkStatus != LinkStatus::Connected) {
     mLinkStatus = LinkStatus::Doomed;
     if (aManager->mLinkStatus != LinkStatus::Doomed) {
+#endif
       // Our manager is already fully dead, make sure we call
       // `ActorDisconnected`.
       success = false;
@@ -477,7 +544,11 @@ bool IProtocol::SetManagerAndRegister(IRefCountedProtocol* aManager,
   }
 
   // If setting the manager failed, call `ActorDisconnected` and return false.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_putl_reg_failed(success ? 1 : 0) != 0) {
+#else
   if (!success) {
+#endif
     ActorDisconnected(FailedConstructor);
     MOZ_ASSERT(mLinkStatus == LinkStatus::Destroyed);
     return false;
@@ -492,7 +563,11 @@ void IProtocol::UnlinkManager() {
 
 bool IProtocol::ChannelSend(UniquePtr<IPC::Message> aMsg,
                             IPC::Message::seqno_t* aSeqno) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_putl_can_send_chan(CanSend() ? 1 : 0) != 0) {
+#else
   if (CanSend()) {
+#endif
     // NOTE: This send call failing can only occur during toplevel channel
     // teardown. As this is an async call, this isn't reasonable to predict or
     // respond to, so just drop the message on the floor silently.
@@ -531,7 +606,13 @@ uint32_t IProtocol::AllManagedActorsCount() const {
 }
 
 already_AddRefed<ActorLifecycleProxy> IProtocol::ActorConnected() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_putl_link_inactive(
+          static_cast<uint32_t>(mLinkStatus),
+          static_cast<uint32_t>(LinkStatus::Inactive)) != 0) {
+#else
   if (mLinkStatus != LinkStatus::Inactive) {
+#endif
     return nullptr;
   }
 
@@ -550,8 +631,15 @@ already_AddRefed<ActorLifecycleProxy> IProtocol::ActorConnected() {
 void IProtocol::ActorDisconnected(ActorDestroyReason aWhy) {
   MOZ_ASSERT(mLifecycleProxy, "destroying zombie actor");
   // If the actor has already been marked as `Destroyed`, there's nothing to do.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_putl_skip_disconnect(
+          static_cast<uint32_t>(mLinkStatus),
+          static_cast<uint32_t>(LinkStatus::Connected),
+          static_cast<uint32_t>(LinkStatus::Doomed)) != 0) {
+#else
   if (mLinkStatus != LinkStatus::Connected &&
       mLinkStatus != LinkStatus::Doomed) {
+#endif
     return;
   }
 
@@ -578,6 +666,19 @@ void IProtocol::ActorDisconnected(ActorDestroyReason aWhy) {
 #endif
 
     ActorId id = actor->mId;
+    IProtocol* manager = actor->Manager();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_putl_has_destroy_mgr(manager ? 1 : 0) != 0) {
+      auto entry = toplevel->mActorMap.Lookup(id);
+      MOZ_DIAGNOSTIC_ASSERT(entry && *entry == actor->GetLifecycleProxy(),
+                            "ID must be present and reference this actor");
+      entry.Remove();
+      auto* container = manager->GetManagedActors(actor->GetProtocolId());
+      if (fb_widget_putl_has_destroy_ctr(container ? 1 : 0) != 0) {
+        container->EnsureRemoved(actor);
+      }
+    }
+#else
     if (IProtocol* manager = actor->Manager()) {
       auto entry = toplevel->mActorMap.Lookup(id);
       MOZ_DIAGNOSTIC_ASSERT(entry && *entry == actor->GetLifecycleProxy(),
@@ -587,6 +688,7 @@ void IProtocol::ActorDisconnected(ActorDestroyReason aWhy) {
         container->EnsureRemoved(actor);
       }
     }
+#endif
 
     actor->RejectPendingResponses(ResponseRejectReason::ActorDestroyed);
     actor->ActorDestroy(why);
