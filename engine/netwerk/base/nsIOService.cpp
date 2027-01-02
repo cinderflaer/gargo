@@ -1104,11 +1104,17 @@ bool nsIOService::IsLinkUp() {
 
 NS_IMETHODIMP
 nsIOService::GetOffline(bool* offline) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *offline = fb_net_ios3_get_offline(
+                 StaticPrefs::network_offline_mirrors_connectivity() ? 1u : 0u,
+                 mOffline ? 1u : 0u, mConnectivity ? 1u : 0u) != 0;
+#else
   if (StaticPrefs::network_offline_mirrors_connectivity()) {
     *offline = mOffline || !mConnectivity;
   } else {
     *offline = mOffline;
   }
+#endif
   return NS_OK;
 }
 
@@ -1119,7 +1125,13 @@ nsresult nsIOService::SetOfflineInternal(bool offline) {
   LOG(("nsIOService::SetOffline offline=%d\n", offline));
   // When someone wants to go online (!offline) after we got XPCOM shutdown
   // throw ERROR_NOT_AVAILABLE to prevent return to online state.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ios3_set_offline_blocked(
+          mShutdown ? 1u : 0u, mOfflineForProfileChange ? 1u : 0u,
+          offline ? 1u : 0u) != 0) {
+#else
   if ((mShutdown || mOfflineForProfileChange) && !offline) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
 
@@ -1148,7 +1160,13 @@ nsresult nsIOService::SetOfflineInternal(bool offline) {
   while (mSetOfflineValue != mOffline) {
     offline = mSetOfflineValue;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t step = fb_net_ios3_set_offline_step(
+        offline ? 1u : 0u, mOffline ? 1u : 0u);
+    if (step == 1u) {
+#else
     if (offline && !mOffline) {
+#endif
       mOffline = true;  // indicate we're trying to shutdown
 
       // don't care if notifications fail
@@ -1175,7 +1193,12 @@ nsresult nsIOService::SetOfflineInternal(bool offline) {
       mLastOfflineStateChange = PR_IntervalNow();
       // don't care if notification fails
       // Only send the ONLINE notification if there is connectivity
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_ios3_notify_online_on_resume(
+              observerService ? 1u : 0u, mConnectivity ? 1u : 0u) != 0) {
+#else
       if (observerService && mConnectivity) {
+#endif
         observerService->NotifyObservers(subject,
                                          NS_IOSERVICE_OFFLINE_STATUS_TOPIC,
                                          (u"" NS_IOSERVICE_ONLINE));
@@ -1222,8 +1245,12 @@ nsIOService::SetConnectivityForTesting(bool aConnectivity) {
 nsresult nsIOService::SetConnectivityInternal(bool aConnectivity) {
   LOG(("nsIOService::SetConnectivityInternal aConnectivity=%d\n",
        aConnectivity));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ios3_set_conn_unchanged(mConnectivity ? 1u : 0u,
+                                     aConnectivity ? 1u : 0u) != 0) {
+#else
   if (mConnectivity == aConnectivity) {
-    // Nothing to do here.
+#endif
     return NS_OK;
   }
   mConnectivity = aConnectivity;
@@ -1233,8 +1260,15 @@ nsresult nsIOService::SetConnectivityInternal(bool aConnectivity) {
   mLastConnectivityChange = PR_IntervalNow();
 
   if (mCaptivePortalService) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_ios3_captive_portal_action(
+            aConnectivity ? 1u : 0u,
+            StaticPrefs::network_captive_portal_service_enabled() ? 1u : 0u) !=
+        0) {
+#else
     if (aConnectivity &&
         StaticPrefs::network_captive_portal_service_enabled()) {
+#endif
       // This will also trigger a captive portal check for the new network
       static_cast<CaptivePortalService*>(mCaptivePortalService.get())->Start();
     } else {
@@ -1280,15 +1314,26 @@ nsresult nsIOService::SetConnectivityInternal(bool aConnectivity) {
 NS_IMETHODIMP
 nsIOService::AllowPort(int32_t inPort, const char* scheme, bool* _retval) {
   int32_t port = inPort;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t portPre = fb_net_ios3_allow_port_precheck(port);
+  if (portPre == 1u) {
+    *_retval = true;
+    return NS_OK;
+  }
+  if (portPre == 2u) {
+    *_retval = false;
+    return NS_OK;
+  }
+#else
   if (port == -1) {
     *_retval = true;
     return NS_OK;
   }
-
   if (port <= 0 || port > std::numeric_limits<uint16_t>::max()) {
     *_retval = false;
     return NS_OK;
   }
+#endif
 
   nsTArray<int32_t> restrictedPortList;
   {
@@ -1327,7 +1372,11 @@ nsIOService::AddBlockedLocalPort(int32_t aPort) {
   if (!XRE_IsParentProcess()) {
     return NS_ERROR_NOT_AVAILABLE;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ios3_valid_local_port(aPort) == 0) {
+#else
   if (aPort <= 0 || aPort > std::numeric_limits<uint16_t>::max()) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -1392,7 +1441,11 @@ void nsIOService::PrefsChanged(const char* pref) {
     if (NS_SUCCEEDED(
             Preferences::GetInt(NECKO_BUFFER_CACHE_COUNT_PREF, &count))) {
       /* check for bogus values and default if we find such a value */
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_ios3_valid_segment_count(count) != 0) gDefaultSegmentCount = count;
+#else
       if (count > 0) gDefaultSegmentCount = count;
+#endif
     }
   }
 
@@ -1405,7 +1458,11 @@ void nsIOService::PrefsChanged(const char* pref) {
        * is pretty crazy.  if you remove this, consider adding some
        * integer rollover test.
        */
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_ios3_valid_segment_size(size) != 0) gDefaultSegmentSize = size;
+#else
       if (size > 0 && size < 1024 * 1024) gDefaultSegmentSize = size;
+#endif
     }
     NS_WARNING_ASSERTION(!(size & (size - 1)),
                          "network segment size is not a power of 2!");

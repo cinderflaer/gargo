@@ -4055,6 +4055,15 @@ void nsHttpConnectionMgr::RemoveActiveTransaction(
   if (forActiveTab) {
     // Update caches of the active tab transaction existence, since it's now
     // affected
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool otherHas = mActiveTabTransactionsExist &&
+                          mActiveTransactions[!throttled].Contains(tabId);
+    const uint32_t upd = fb_http_cmgr8_rm_active_empty_update(
+        throttled ? 1u : 0u, mActiveTabUnthrottledTransactionsExist ? 1u : 0u,
+        mActiveTabTransactionsExist ? 1u : 0u, otherHas ? 1u : 0u);
+    mActiveTabUnthrottledTransactionsExist = (upd & 1u) != 0u;
+    mActiveTabTransactionsExist = (upd & 2u) != 0u;
+#else
     if (!throttled) {
       mActiveTabUnthrottledTransactionsExist = false;
     }
@@ -4062,6 +4071,7 @@ void nsHttpConnectionMgr::RemoveActiveTransaction(
       mActiveTabTransactionsExist =
           mActiveTransactions[!throttled].Contains(tabId);
     }
+#endif
   }
 
   if (!mThrottleEnabled) {
@@ -4071,56 +4081,55 @@ void nsHttpConnectionMgr::RemoveActiveTransaction(
   bool unthrottledExist = !mActiveTransactions[false].IsEmpty();
   bool throttledExist = !mActiveTransactions[true].IsEmpty();
 
-  if (!unthrottledExist && !throttledExist) {
-    // Nothing active globally, just get rid of the timer completely and we are
-    // done.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t rmAct = fb_http_cmgr8_rm_active_action(
+      unthrottledExist ? 1u : 0u, throttledExist ? 1u : 0u,
+      mThrottlingInhibitsReading ? 1u : 0u,
+      mActiveTabUnthrottledTransactionsExist ? 1u : 0u,
+      mActiveTabTransactionsExist ? 1u : 0u, forActiveTab ? 1u : 0u,
+      throttled ? 1u : 0u);
+  if (rmAct == 1u) {
     MOZ_ASSERT(!mActiveTabUnthrottledTransactionsExist);
     MOZ_ASSERT(!mActiveTabTransactionsExist);
-
     DestroyThrottleTicker();
     return;
   }
-
+  if (rmAct == 2u) {
+    LOG(("  resuming throttled for active tab"));
+    ResumeReadOf(mActiveTransactions[true].Get(mCurrentBrowserId));
+    return;
+  }
+  if (rmAct == 3u) {
+    DelayedResumeBackgroundThrottledTransactions();
+    return;
+  }
+  if (unthrottledExist || throttledExist) {
+    return;
+  }
+#else
+  if (!unthrottledExist && !throttledExist) {
+    MOZ_ASSERT(!mActiveTabUnthrottledTransactionsExist);
+    MOZ_ASSERT(!mActiveTabTransactionsExist);
+    DestroyThrottleTicker();
+    return;
+  }
   if (!mThrottlingInhibitsReading) {
-    // There is then nothing to wake up.  Affected transactions will not be
-    // put to sleep automatically on next tick.
-    LOG(("  reading not currently inhibited"));
     return;
   }
-
   if (mActiveTabUnthrottledTransactionsExist) {
-    // There are still unthrottled transactions for the active tab, hence the
-    // state is unaffected and we don't need to do anything (nothing to wake).
-    LOG(("  there are unthrottled for the active tab"));
     return;
   }
-
   if (mActiveTabTransactionsExist) {
-    // There are only trottled transactions for the active tab.
-    // If the last transaction we just removed was a non-throttled for the
-    // active tab we can wake the throttled transactions for the active tab.
     if (forActiveTab && !throttled) {
-      LOG(("  resuming throttled for active tab"));
       ResumeReadOf(mActiveTransactions[true].Get(mCurrentBrowserId));
     }
     return;
   }
-
-  if (!unthrottledExist) {
-    // There are no unthrottled transactions for any tab.  Resume all throttled,
-    // all are only for background tabs.
-    LOG(("  delay resuming throttled for background tabs"));
+  if (!unthrottledExist || forActiveTab) {
     DelayedResumeBackgroundThrottledTransactions();
     return;
   }
-
-  if (forActiveTab) {
-    // Removing the last transaction for the active tab frees up the unthrottled
-    // background tabs transactions.
-    LOG(("  delay resuming unthrottled for background tabs"));
-    DelayedResumeBackgroundThrottledTransactions();
-    return;
-  }
+#endif
 
   LOG(("  not resuming anything"));
 }
@@ -4156,49 +4165,27 @@ bool nsHttpConnectionMgr::ShouldThrottle(nsHttpTransaction* aTrans) {
   bool forActiveTab = tabId == mCurrentBrowserId;
   bool throttled = aTrans->EligibleForThrottling();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(mActiveTabTransactionsExist || !forActiveTab);
+  bool stop = fb_http_cmgr8_should_throttle_stop(
+                  mActiveTabTransactionsExist ? 1u : 0u, tabId,
+                  forActiveTab ? 1u : 0u,
+                  mActiveTabUnthrottledTransactionsExist ? 1u : 0u,
+                  !mActiveTransactions[false].IsEmpty() ? 1u : 0u,
+                  throttled ? 1u : 0u) != 0;
+#else
   bool stop = [&]() {
     if (mActiveTabTransactionsExist) {
-      if (!tabId) {
-        // Chrome initiated and unidentified transactions just respect
-        // their throttle flag, when something for the active tab is happening.
-        // This also includes downloads.
-        LOG(("  active tab loads, trans is tab-less, throttled=%d", throttled));
-        return throttled;
-      }
-      if (!forActiveTab) {
-        // This is a background tab request, we want them to always throttle
-        // when there are transactions running for the ative tab.
-        LOG(("  active tab loads, trans not of the active tab"));
-        return true;
-      }
-
-      if (mActiveTabUnthrottledTransactionsExist) {
-        // Unthrottled transactions for the active tab take precedence
-        LOG(("  active tab loads unthrottled, trans throttled=%d", throttled));
-        return throttled;
-      }
-
-      LOG(("  trans for active tab, don't throttle"));
+      if (!tabId) return throttled;
+      if (!forActiveTab) return true;
+      if (mActiveTabUnthrottledTransactionsExist) return throttled;
       return false;
     }
-
     MOZ_ASSERT(!forActiveTab);
-
-    if (!mActiveTransactions[false].IsEmpty()) {
-      // This means there are unthrottled active transactions for background
-      // tabs. If we are here, there can't be any transactions for the active
-      // tab. (If there is no transaction for a tab id, there is no entry for it
-      // in the hashtable.)
-      LOG(("  backround tab(s) load unthrottled, trans throttled=%d",
-           throttled));
-      return throttled;
-    }
-
-    // There are only unthrottled transactions for background tabs: don't
-    // throttle.
-    LOG(("  backround tab(s) load throttled, don't throttle"));
+    if (!mActiveTransactions[false].IsEmpty()) return throttled;
     return false;
   }();
+#endif
 
   if (forActiveTab && !stop) {
     // This is an active-tab transaction and is allowed to read.  Hence,
@@ -4217,11 +4204,15 @@ bool nsHttpConnectionMgr::ShouldThrottle(nsHttpTransaction* aTrans) {
   LOG(("  stop=%d, in-window=%d, delayed-bck-timer=%d", stop, inWindow,
        !!mDelayedResumeReadTimer));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  inWindow = fb_http_cmgr8_should_throttle_window(
+                 forActiveTab ? 1u : 0u, inWindow ? 1u : 0u,
+                 mDelayedResumeReadTimer ? 1u : 0u) != 0;
+#else
   if (!forActiveTab) {
-    // If the delayed background resume timer exists, background transactions
-    // are scheduled to be woken after a delay, hence leave them throttled.
     inWindow = inWindow || mDelayedResumeReadTimer;
   }
+#endif
 
   return stop && inWindow;
 }
@@ -4240,25 +4231,28 @@ bool nsHttpConnectionMgr::IsConnEntryUnderPressure(
 bool nsHttpConnectionMgr::IsThrottleTickerNeeded() {
   LOG(("nsHttpConnectionMgr::IsThrottleTickerNeeded"));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_cmgr8_ticker_needed(
+             mActiveTabUnthrottledTransactionsExist ? 1u : 0u,
+             mActiveTransactions[false].Count(),
+             mActiveTabTransactionsExist ? 1u : 0u,
+             mActiveTransactions[true].Count(),
+             !mActiveTransactions[true].IsEmpty() ? 1u : 0u,
+             !mActiveTransactions[false].IsEmpty() ? 1u : 0u) != 0;
+#else
   if (mActiveTabUnthrottledTransactionsExist &&
       mActiveTransactions[false].Count() > 1) {
-    LOG(("  there are unthrottled transactions for both active and bck"));
     return true;
   }
-
   if (mActiveTabTransactionsExist && mActiveTransactions[true].Count() > 1) {
-    LOG(("  there are throttled transactions for both active and bck"));
     return true;
   }
-
   if (!mActiveTransactions[true].IsEmpty() &&
       !mActiveTransactions[false].IsEmpty()) {
-    LOG(("  there are both throttled and unthrottled transactions"));
     return true;
   }
-
-  LOG(("  nothing to throttle"));
   return false;
+#endif
 }
 
 void nsHttpConnectionMgr::EnsureThrottleTickerIfNeeded() {
@@ -4321,8 +4315,16 @@ void nsHttpConnectionMgr::ThrottlerTick() {
   // If there are only background transactions to be woken after a delay, keep
   // the ticker so that we woke them only for the resume-for interval and then
   // throttle them again until the background-resume delay passes.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cmgr8_throttler_tick_drop(
+          mThrottlingInhibitsReading ? 1u : 0u,
+          mDelayedResumeReadTimer ? 1u : 0u,
+          IsThrottleTickerNeeded() ? 1u : 0u,
+          InThrottlingTimeWindow() ? 1u : 0u) != 0) {
+#else
   if (!mThrottlingInhibitsReading && !mDelayedResumeReadTimer &&
       (!IsThrottleTickerNeeded() || !InThrottlingTimeWindow())) {
+#endif
     LOG(("  last tick"));
     mThrottleTicker = nullptr;
   }
@@ -4448,8 +4450,11 @@ void nsHttpConnectionMgr::OnMsgUpdateCurrentBrowserId(int32_t aLoading,
 
   uint64_t id = static_cast<UINT64Wrapper*>(param)->GetValue();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cmgr8_browser_id_is_same(mCurrentBrowserId, id) != 0) {
+#else
   if (mCurrentBrowserId == id) {
-    // duplicate notification
+#endif
     return;
   }
 
@@ -4479,34 +4484,44 @@ void nsHttpConnectionMgr::OnMsgUpdateCurrentBrowserId(int32_t aLoading,
   }
   mActiveTabTransactionsExist = !!transactions;
 
-  if (transactions) {
-    // This means there are some transactions for this newly activated tab,
-    // resume them but anything else.
-    LOG(("  resuming newly activated tab transactions"));
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t wakeAct = fb_http_cmgr8_browser_id_wake_act(
+      transactions ? 1u : 0u, activeTabWasLoading ? 1u : 0u,
+      !mActiveTransactions[false].IsEmpty() ? 1u : 0u,
+      !mActiveTransactions[true].IsEmpty() ? 1u : 0u);
+  if (wakeAct == 1u) {
     ResumeReadOf(transactions);
     return;
   }
-
-  if (!activeTabWasLoading) {
-    // There were no transactions for the previously active tab, hence
-    // all remaning transactions, if there were, were all unthrottled,
-    // no need to wake them.
-    return;
-  }
-
-  if (!mActiveTransactions[false].IsEmpty()) {
-    LOG(("  resuming unthrottled background transactions"));
+  if (wakeAct == 2u) {
     ResumeReadOf(mActiveTransactions[false]);
     return;
   }
-
-  if (!mActiveTransactions[true].IsEmpty()) {
-    LOG(("  resuming throttled background transactions"));
+  if (wakeAct == 3u) {
     ResumeReadOf(mActiveTransactions[true]);
     return;
   }
-
+  if (wakeAct == 4u) {
+    DestroyThrottleTicker();
+  }
+#else
+  if (transactions) {
+    ResumeReadOf(transactions);
+    return;
+  }
+  if (!activeTabWasLoading) {
+    return;
+  }
+  if (!mActiveTransactions[false].IsEmpty()) {
+    ResumeReadOf(mActiveTransactions[false]);
+    return;
+  }
+  if (!mActiveTransactions[true].IsEmpty()) {
+    ResumeReadOf(mActiveTransactions[true]);
+    return;
+  }
   DestroyThrottleTicker();
+#endif
 }
 
 void nsHttpConnectionMgr::TimeoutTick() {
@@ -4521,11 +4536,20 @@ void nsHttpConnectionMgr::TimeoutTick() {
 
   for (const RefPtr<ConnectionEntry>& ent : mCT.Values()) {
     uint32_t timeoutTickNext = ent->TimeoutTick();
+#ifdef MOZ_FIREBLOOD_GECKO
+    mTimeoutTickNext =
+        fb_http_cmgr8_timeout_tick_min(mTimeoutTickNext, timeoutTickNext);
+#else
     mTimeoutTickNext = std::min(mTimeoutTickNext, timeoutTickNext);
+#endif
   }
 
   if (mTimeoutTick) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    mTimeoutTickNext = fb_http_cmgr8_timeout_tick_clamp(mTimeoutTickNext);
+#else
     mTimeoutTickNext = std::max(mTimeoutTickNext, 1U);
+#endif
     mTimeoutTick->SetDelay(mTimeoutTickNext * 1000);
   }
 }

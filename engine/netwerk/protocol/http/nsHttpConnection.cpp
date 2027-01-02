@@ -2755,15 +2755,25 @@ nsresult nsHttpConnection::StartLongLivedTCPKeepalives() {
     LOG(("nsHttpConnection::StartLongLivedTCPKeepalives[%p] idle time[%ds]",
          this, idleTimeS));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t retryIntervalS = fb_http_hcon6_keepalive_retry_interval(
+        static_cast<int32_t>(PR_IntervalToSeconds(mRtt)));
+#else
     int32_t retryIntervalS =
         std::max<int32_t>((int32_t)PR_IntervalToSeconds(mRtt), 1);
+#endif
     rv = mSocketTransport->SetKeepaliveVals(idleTimeS, retryIntervalS);
     if (NS_FAILED(rv)) {
       return rv;
     }
 
     // Ensure keepalive is enabled, if current status is disabled.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_hcon6_keepalive_needs_enable(mTCPKeepaliveConfig,
+                                             kTCPKeepaliveDisabled) != 0) {
+#else
     if (mTCPKeepaliveConfig == kTCPKeepaliveDisabled) {
+#endif
       rv = mSocketTransport->SetKeepaliveEnabled(true);
       if (NS_FAILED(rv)) {
         return rv;
@@ -2788,7 +2798,12 @@ nsresult nsHttpConnection::DisableTCPKeepalives() {
   }
 
   LOG(("nsHttpConnection::DisableTCPKeepalives [%p]", this));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcon6_keepalive_needs_disable(mTCPKeepaliveConfig,
+                                            kTCPKeepaliveDisabled) != 0) {
+#else
   if (mTCPKeepaliveConfig != kTCPKeepaliveDisabled) {
+#endif
     nsresult rv = mSocketTransport->SetKeepaliveEnabled(false);
     if (NS_FAILED(rv)) {
       return rv;
@@ -2928,7 +2943,12 @@ void nsHttpConnection::CheckForTraffic(bool check) {
   if (check) {
     LOG((" CheckForTraffic conn %p\n", this));
     if (mSpdySession) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_http_hcon6_traffic_should_ping(
+              PR_IntervalToMilliseconds(IdleTime())) != 0) {
+#else
       if (PR_IntervalToMilliseconds(IdleTime()) >= 500) {
+#endif
         // Send a ping to verify it is still alive if it has been idle
         // more than half a second, the network changed events are
         // rate-limited to one per 1000 ms.
@@ -3014,7 +3034,14 @@ void nsHttpConnection::SetLastTransactionExpectedNoContent(bool val) {
   mLastTransactionExpectedNoContent = val;
 }
 
-bool nsHttpConnection::IsPersistent() { return IsKeepAlive() && !mDontReuse; }
+bool nsHttpConnection::IsPersistent() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_hcon6_is_persistent(IsKeepAlive() ? 1u : 0u,
+                                     mDontReuse ? 1u : 0u) != 0;
+#else
+  return IsKeepAlive() && !mDontReuse;
+#endif
+}
 
 nsAHttpTransaction* nsHttpConnection::Transaction() { return mTransaction; }
 
@@ -3098,7 +3125,13 @@ void nsHttpConnection::HandshakeDoneInternal() {
   transactionNPN = mConnInfo->GetNPNToken();
   LOG(("negotiatedNPN: %s - transactionNPN: %s", negotiatedNPN.get(),
        transactionNPN.get()));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcon6_npn_mismatch(
+          transactionNPN.IsEmpty() ? 1u : 0u,
+          (negotiatedNPN == transactionNPN) ? 1u : 0u) != 0) {
+#else
   if (!transactionNPN.IsEmpty() && negotiatedNPN != transactionNPN) {
+#endif
     LOG(("Resetting connection due to mismatched NPN token"));
     mozilla::glean::network::alpn_mismatch_count.Get(negotiatedNPN).Add();
     DontReuse();
@@ -3121,9 +3154,17 @@ void nsHttpConnection::HandshakeDoneInternal() {
   // failure tears down the HE attempt and propagates
   // NS_ERROR_LOCAL_NETWORK_ACCESS_DENIED to the real txn so the channel
   // can run its prompt-and-replay path.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcon6_lna_defer_check(
+          mTransaction ? 1u : 0u, mConnInfo->FirstHopSSL() ? 1u : 0u,
+          mConnInfo->UsingProxy() ? 1u : 0u,
+          StaticPrefs::network_lna_blocking() ? 1u : 0u,
+          StaticPrefs::network_lna_defer_https_check() ? 1u : 0u) != 0) {
+#else
   if (mTransaction && mConnInfo->FirstHopSSL() && !mConnInfo->UsingProxy() &&
       StaticPrefs::network_lna_blocking() &&
       StaticPrefs::network_lna_defer_https_check()) {
+#endif
     NetAddr peerAddr;
     if (NS_SUCCEEDED(GetPeerAddr(&peerAddr))) {
       auto addrSpace = peerAddr.GetIpAddressSpace();
@@ -3152,11 +3193,22 @@ void nsHttpConnection::HandshakeDoneInternal() {
          this, earlyDataAccepted ? "has" : "has not",
          static_cast<uint32_t>(rvEarlyData)));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool finFail =
+        !NS_FAILED(rvEarlyData) && mTransaction &&
+        NS_FAILED(mTransaction->Finish0RTT(
+            !earlyDataAccepted,
+            negotiatedNPN != mTlsHandshaker->EarlyNegotiatedALPN()));
+    if (fb_http_hcon6_early_data_close_tx(
+            NS_FAILED(rvEarlyData) ? 1u : 0u, mTransaction ? 1u : 0u,
+            finFail ? 1u : 0u) != 0) {
+#else
     if (NS_FAILED(rvEarlyData) ||
         (mTransaction &&
          NS_FAILED(mTransaction->Finish0RTT(
              !earlyDataAccepted,
              negotiatedNPN != mTlsHandshaker->EarlyNegotiatedALPN())))) {
+#endif
       LOG(
           ("nsHttpConnection::HandshakeDone [this=%p] closing transaction "
            "%p",
@@ -3173,7 +3225,13 @@ void nsHttpConnection::HandshakeDoneInternal() {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcon6_early_data_should_retry(
+          mTlsHandshaker->EarlyDataAvailable() ? 1u : 0u,
+          earlyDataAccepted ? 1u : 0u) != 0) {
+#else
   if (mTlsHandshaker->EarlyDataAvailable() && !earlyDataAccepted) {
+#endif
     // When the early-data were used but not accepted, we need to start
     // from the begining here and start writing the request again.
     // The same is true if 0RTT was available but not used.
@@ -3186,9 +3244,16 @@ void nsHttpConnection::HandshakeDoneInternal() {
   int16_t tlsVersion;
   tlsSocketControl->GetSSLVersionUsed(&tlsVersion);
   mConnInfo = mConnInfo->Mutate()
+#ifdef MOZ_FIREBLOOD_GECKO
+                  .SetLessThanTls13(
+                      fb_http_hcon6_less_than_tls13(
+                          tlsVersion, nsITLSSocketControl::TLS_VERSION_1_3,
+                          nsITLSSocketControl::SSL_VERSION_UNKNOWN) != 0)
+#else
                   .SetLessThanTls13(
                       (tlsVersion < nsITLSSocketControl::TLS_VERSION_1_3) &&
                       (tlsVersion != nsITLSSocketControl::SSL_VERSION_UNKNOWN))
+#endif
                   .Finalize();
 #ifndef ANDROID
   mTlsHandshaker->EarlyDataTelemetry(tlsVersion, earlyDataAccepted,

@@ -2709,30 +2709,24 @@ nsresult Http2Session::RecvAltSvc(Http2Session* self) {
 
   uint16_t originLen = NetworkEndian::readUint16(self->mInputFrameBuffer.get() +
                                                  kFrameHeaderBytes);
-  if (originLen + 2U > self->mInputFrameDataSize) {
-    LOG3(("Http2Session::RecvAltSvc %p origin len too big for frame", self));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2s6_altsvc_frame_valid(
+          self->mInputFrameDataSize, originLen,
+          gHttpHandler->AllowAltSvc() ? 1u : 0u) == 0) {
     self->ResetDownstreamState();
     return NS_OK;
   }
-
-  if (!gHttpHandler->AllowAltSvc()) {
-    LOG3(("Http2Session::RecvAltSvc %p frame alt service pref'd off", self));
+  uint16_t altSvcFieldValueLen = static_cast<uint16_t>(
+      fb_http_h2s6_altsvc_field_len(self->mInputFrameDataSize, originLen));
+#else
+  if (originLen + 2U > self->mInputFrameDataSize ||
+      !gHttpHandler->AllowAltSvc() || self->mInputFrameDataSize > 2000) {
     self->ResetDownstreamState();
     return NS_OK;
   }
-
   uint16_t altSvcFieldValueLen =
       static_cast<uint16_t>(self->mInputFrameDataSize) - 2U - originLen;
-  LOG3((
-      "Http2Session::RecvAltSvc %p frame originLen=%u altSvcFieldValueLen=%u\n",
-      self, originLen, altSvcFieldValueLen));
-
-  if (self->mInputFrameDataSize > 2000) {
-    LOG3(("Http2Session::RecvAltSvc %p frame too large to parse sensibly",
-          self));
-    self->ResetDownstreamState();
-    return NS_OK;
-  }
+#endif
 
   nsAutoCString origin;
   bool impliedOrigin = true;
@@ -2759,42 +2753,47 @@ nsresult Http2Session::RecvAltSvc(Http2Session* self) {
     return NS_OK;
   }
 
-  if (self->mInputFrameID & 1) {
-    // pulled streams apply to the origin of the pulled stream.
-    // If the origin field is filled in the frame, the frame should be ignored
-    if (!origin.IsEmpty()) {
-      LOG(("Http2Session %p Alt-Svc pulled stream has non empty origin\n",
-           self));
-      self->ResetDownstreamState();
-      return NS_OK;
-    }
-
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t altMode = fb_http_h2s6_altsvc_stream_mode(
+      self->mInputFrameID, origin.IsEmpty() ? 1u : 0u);
+  if (altMode == 0u) {
+    self->ResetDownstreamState();
+    return NS_OK;
+  }
+  if (altMode == 1u) {
     if (NS_FAILED(self->SetInputFrameDataStream(self->mInputFrameID)) ||
         !self->mInputFrameDataStream ||
         !self->mInputFrameDataStream->Transaction() ||
         !self->mInputFrameDataStream->Transaction()->RequestHead()) {
-      LOG3(
-          ("Http2Session::RecvAltSvc %p got frame w/o origin on invalid stream",
-           self));
       self->ResetDownstreamState();
       return NS_OK;
     }
-
+    self->mInputFrameDataStream->Transaction()->RequestHead()->Origin(origin);
+  }
+#else
+  if (self->mInputFrameID & 1) {
+    if (!origin.IsEmpty()) {
+      self->ResetDownstreamState();
+      return NS_OK;
+    }
+    if (NS_FAILED(self->SetInputFrameDataStream(self->mInputFrameID)) ||
+        !self->mInputFrameDataStream ||
+        !self->mInputFrameDataStream->Transaction() ||
+        !self->mInputFrameDataStream->Transaction()->RequestHead()) {
+      self->ResetDownstreamState();
+      return NS_OK;
+    }
     self->mInputFrameDataStream->Transaction()->RequestHead()->Origin(origin);
   } else if (!self->mInputFrameID) {
-    // ID 0 streams must supply their own origin
     if (origin.IsEmpty()) {
-      LOG(("Http2Session %p Alt-Svc Stream 0 has empty origin\n", self));
       self->ResetDownstreamState();
       return NS_OK;
     }
   } else {
-    // handling of push streams is not defined. Let's ignore it
-    LOG(("Http2Session %p Alt-Svc received on pushed stream - ignoring\n",
-         self));
     self->ResetDownstreamState();
     return NS_OK;
   }
+#endif
 
   RefPtr<nsHttpConnectionInfo> ci(self->ConnectionInfo());
   if (!self->mConnection || !ci) {
@@ -2880,23 +2879,20 @@ nsresult Http2Session::RecvOrigin(Http2Session* self) {
   LOG3(("Http2Session::RecvOrigin %p Flags 0x%X id 0x%X\n", self,
         self->mInputFrameFlags, self->mInputFrameID));
 
-  if (self->mInputFrameFlags & 0x0F) {
-    LOG3(("Http2Session::RecvOrigin %p leading flags must be 0", self));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2s6_origin_frame_ok(
+          self->mInputFrameFlags, self->mInputFrameID,
+          self->ConnectionInfo()->UsingProxy() ? 1u : 0u) == 0) {
     self->ResetDownstreamState();
     return NS_OK;
   }
-
-  if (self->mInputFrameID) {
-    LOG3(("Http2Session::RecvOrigin %p not stream 0", self));
+#else
+  if ((self->mInputFrameFlags & 0x0F) || self->mInputFrameID ||
+      self->ConnectionInfo()->UsingProxy()) {
     self->ResetDownstreamState();
     return NS_OK;
   }
-
-  if (self->ConnectionInfo()->UsingProxy()) {
-    LOG3(("Http2Session::RecvOrigin %p must not use proxy", self));
-    self->ResetDownstreamState();
-    return NS_OK;
-  }
+#endif
 
   uint32_t offset = 0;
   self->mOriginFrameActivated = true;
@@ -2906,7 +2902,12 @@ nsresult Http2Session::RecvOrigin(Http2Session* self) {
         self->mInputFrameBuffer.get() + kFrameHeaderBytes + offset);
     LOG3(("Http2Session::RecvOrigin %p origin extension defined as %d bytes\n",
           self, originLen));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_h2s6_origin_entry_fits(self->mInputFrameDataSize, offset,
+                                       originLen) == 0) {
+#else
     if (originLen + 2U + offset > self->mInputFrameDataSize) {
+#endif
       LOG3(("Http2Session::RecvOrigin %p origin len too big for frame", self));
       break;
     }
@@ -2934,9 +2935,13 @@ nsresult Http2Session::RecvOrigin(Http2Session* self) {
 
     int32_t port = -1;
     originURL->GetPort(&port);
+#ifdef MOZ_FIREBLOOD_GECKO
+    port = fb_http_h2s6_origin_default_port(port);
+#else
     if (port == -1) {
       port = 443;
     }
+#endif
     // dont use ->GetHostPort because we want explicit 443
     nsAutoCString host;
     originURL->GetHost(host);
@@ -2999,7 +3004,13 @@ void Http2Session::OnTransportStatus(nsITransport* aTransport, nsresult aStatus,
                                                  aProgress);
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_http_h2s6_tls_status_is_handshake_end(
+              static_cast<uint32_t>(aStatus),
+              static_cast<uint32_t>(NS_NET_STATUS_TLS_HANDSHAKE_ENDED)) != 0) {
+#else
       if (aStatus == NS_NET_STATUS_TLS_HANDSHAKE_ENDED) {
+#endif
         mFirstHttpTransaction = nullptr;
         mTlsHandshakeFinished = true;
       }
@@ -3073,10 +3084,20 @@ nsresult Http2Session::ReadSegmentsAgain(nsAHttpSegmentReader* reader,
   if (!stream) {
     LOG3(("Http2Session %p could not identify a stream to write; suspending.",
           this));
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t availBeforeFlush =
+        fb_http_h2s6_queue_pending(mOutputQueueUsed, mOutputQueueSent);
+    FlushOutputQueue();
+    uint32_t availAfterFlush =
+        fb_http_h2s6_queue_pending(mOutputQueueUsed, mOutputQueueSent);
+    if (fb_http_h2s6_did_flush_advance(availBeforeFlush, availAfterFlush) !=
+        0) {
+#else
     uint32_t availBeforeFlush = mOutputQueueUsed - mOutputQueueSent;
     FlushOutputQueue();
     uint32_t availAfterFlush = mOutputQueueUsed - mOutputQueueSent;
     if (availBeforeFlush != availAfterFlush) {
+#endif
       LOG3(("Http2Session %p ResumeRecv After early flush in ReadSegments",
             this));
       (void)ResumeRecv();
@@ -3110,11 +3131,15 @@ nsresult Http2Session::ReadSegmentsAgain(nsAHttpSegmentReader* reader,
 
     // Need to adjust this to only take as much as we can fit in with the
     // preamble/settings/priority stuff
+#ifdef MOZ_FIREBLOOD_GECKO
+    count = fb_http_h2s6_read_seg_early_budget(count, mOutputQueueUsed,
+                                               mOutputQueueSent);
+    earlyDataUsed =
+        fb_http_h2s6_queue_pending(mOutputQueueUsed, mOutputQueueSent);
+#else
     count -= (mOutputQueueUsed - mOutputQueueSent);
-
-    // Keep track of this to add it into countRead later, as
-    // stream->ReadSegments will likely change the value of mOutputQueueUsed.
     earlyDataUsed = mOutputQueueUsed - mOutputQueueSent;
+#endif
   }
 
   LOG3(

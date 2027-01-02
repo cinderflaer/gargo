@@ -2608,8 +2608,14 @@ bool SSLTokensCache::ShouldPersist(const TokenCacheRecord& aRec, PRTime aNow) {
 // static
 bool SSLTokensCache::ShouldPersistIgnoringPlaintext(
     const TokenCacheRecord& aRec, PRTime aNow) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_stkc6_persist_ignoring_plaintext(
+             aRec.mExpirationTime, aNow, aRec.mOverridableError,
+             OAFromPeerId(aRec.mKey).mPrivateBrowsingId) != 0;
+#else
   return aRec.mExpirationTime > aNow && aRec.mOverridableError == 0 &&
          OAFromPeerId(aRec.mKey).mPrivateBrowsingId == 0;
+#endif
 }
 
 // static
@@ -2739,16 +2745,27 @@ uint32_t SSLTokensCache::CertRowsLoadedForTest() {
 // static
 uint32_t SSLTokensCache::CountForTest() {
   StaticMutexAutoLock lock(sLock);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_stkc6_count_or_zero(
+      gInstance ? 1u : 0u,
+      gInstance ? gInstance->mTokenCacheRecords.Count() : 0u);
+#else
   if (!gInstance) {
     return 0;
   }
   return gInstance->mTokenCacheRecords.Count();
+#endif
 }
 
 // static
 uint32_t SSLTokensCache::CacheSizeForTest() {
   StaticMutexAutoLock lock(sLock);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_stkc6_cache_size_or_zero(
+      gInstance ? 1u : 0u, gInstance ? gInstance->mCacheSize : 0u);
+#else
   return gInstance ? gInstance->mCacheSize : 0;
+#endif
 }
 
 // static
@@ -2864,16 +2881,33 @@ void SSLTokensCache::ReconcilePersistence(const char*, void*) {
     }
     bool wasRegistered = instance->mWriteObserversRegistered;
     instance->mWriteObserversRegistered = wantPersistence;
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t obsAct = fb_net_stkc6_reconcile_obs_action(
+        wantPersistence ? 1u : 0u, wasRegistered ? 1u : 0u);
+    addObservers = (obsAct == 1u);
+    removeObservers = (obsAct == 2u);
+    const bool trySetup = wantPersistence && !instance->mDBActive;
+    const bool setupOk =
+        trySetup && SetupPersistenceLocked(loadGen, storageServiceAvailable);
+    if (fb_net_stkc6_reconcile_activate(
+            wantPersistence ? 1u : 0u, instance->mDBActive ? 1u : 0u,
+            setupOk ? 1u : 0u) != 0) {
+      loadOnActivation = fb_net_stkc6_reconcile_load_on_act(
+                             instance->mPrefCallbackRegistered ? 1u : 0u) != 0;
+      instance->mLoadComplete = !loadOnActivation;
+    }
+    if (fb_net_stkc6_reconcile_deactivate(
+            wantPersistence ? 1u : 0u, instance->mDBActive ? 1u : 0u) != 0) {
+#else
     addObservers = wantPersistence && !wasRegistered;
     removeObservers = !wantPersistence && wasRegistered;
     if (wantPersistence && !instance->mDBActive &&
         SetupPersistenceLocked(loadGen, storageServiceAvailable)) {
-      // Only the startup activation loads from disk; a later re-enable
-      // resumes writing without reloading a possibly-stale cache.
       loadOnActivation = !instance->mPrefCallbackRegistered;
       instance->mLoadComplete = !loadOnActivation;
     }
     if (!wantPersistence && instance->mDBActive) {
+#endif
       instance->mDBActive = false;
       // mDBQueue stays alive, only the DB file is removed.
       queueForRemoval = instance->mDBQueue;
@@ -2910,28 +2944,43 @@ void SSLTokensCache::ReconcilePersistence(const char*, void*) {
 NS_IMETHODIMP
 SSLTokensCache::Observe(nsISupports* aSubject, const char* aTopic,
                         const char16_t* aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t topicKind = fb_net_stkc6_observe_topic_kind(
+      !strcmp(aTopic, "application-background") ? 1u : 0u,
+      !strcmp(aTopic, "idle-daily") ? 1u : 0u,
+      !strcmp(aTopic, "profile-after-change") ? 1u : 0u,
+      !strcmp(aTopic, "last-pb-context-exited") ? 1u : 0u);
+  if (topicKind == 1u) {
+    DoWrite(false);
+  } else if (topicKind == 2u) {
+    MOZ_ASSERT(XRE_IsParentProcess());
+    ReconcilePersistence();
+    if (!mPrefCallbackRegistered) {
+      Preferences::RegisterCallback(&SSLTokensCache::ReconcilePersistence,
+                                    "network.ssl_tokens_cache_persistence");
+      mPrefCallbackRegistered = true;
+    }
+  } else if (topicKind == 3u) {
+    MOZ_ASSERT(XRE_IsParentProcess());
+    ClearPrivateBrowsing();
+  }
+#else
   if (!strcmp(aTopic, "application-background") ||
       !strcmp(aTopic, "idle-daily")) {
-    LOG(("SSLTokensCache::Observe [topic=%s]", aTopic));
     DoWrite(false);
   } else if (!strcmp(aTopic, "profile-after-change")) {
     MOZ_ASSERT(XRE_IsParentProcess());
-    LOG(("SSLTokensCache::Observe [topic=profile-after-change]"));
     ReconcilePersistence();
     if (!mPrefCallbackRegistered) {
-      // Register for live pref changes now that the JS environment is ready.
-      // Registering earlier (in Init()) would fire the callback during startup
-      // pref-loading before the JS module loader is initialised.
       Preferences::RegisterCallback(&SSLTokensCache::ReconcilePersistence,
                                     "network.ssl_tokens_cache_persistence");
       mPrefCallbackRegistered = true;
     }
   } else if (!strcmp(aTopic, "last-pb-context-exited")) {
     MOZ_ASSERT(XRE_IsParentProcess());
-    LOG(("SSLTokensCache::Observe [topic=last-pb-context-exited]"));
-    // Remove only PBM entries from this process's token cache.
     ClearPrivateBrowsing();
   }
+#endif
   return NS_OK;
 }
 
@@ -2988,12 +3037,21 @@ void SSLTokensCache::RegisterShutdownBlocker() {
   MOZ_ASSERT(XRE_IsParentProcess());
   {
     StaticMutexAutoLock lock(sLock);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_stkc6_should_register_blocker(
+            gInstance ? 1u : 0u,
+            (gInstance && gInstance->mDBQueue) ? 1u : 0u,
+            (gInstance && gInstance->mShutdownBarrier) ? 1u : 0u) == 0) {
+      return;
+    }
+#else
     if (!gInstance || !gInstance->mDBQueue) {
       return;
     }
     if (gInstance->mShutdownBarrier) {
       return;
     }
+#endif
   }
   // sLock is intentionally released before the AsyncShutdown calls below:
   // Service() and AddBlocker may run JS, which mustn't happen under sLock.
@@ -3048,7 +3106,13 @@ NS_IMPL_ISUPPORTS(SSLTokensCacheService, nsISSLTokensCache)
 // Most of nsISSLTokensCache is parent-process-only.
 static nsresult EnsureParentProcess() {
   MOZ_ASSERT(XRE_IsParentProcess());
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_stkc6_ensure_parent_ok(XRE_IsParentProcess() ? 1u : 0u) != 0
+             ? NS_OK
+             : NS_ERROR_NOT_AVAILABLE;
+#else
   return XRE_IsParentProcess() ? NS_OK : NS_ERROR_NOT_AVAILABLE;
+#endif
 }
 
 NS_IMETHODIMP
