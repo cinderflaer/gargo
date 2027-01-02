@@ -523,7 +523,13 @@ nsresult TextServicesDocument::FirstBlock() {
   // Keep track of prev and next blocks, just in case
   // the text service blows away the current block.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tsd_is_iter_valid(static_cast<int32_t>(mIteratorStatus),
+                                  static_cast<int32_t>(IteratorStatus::eValid)) !=
+      0) {
+#else
   if (mIteratorStatus == IteratorStatus::eValid) {
+#endif
     mPrevTextBlock = nullptr;
     rv = GetFirstTextNodeInNextBlock(getter_AddRefs(mNextTextBlock));
   } else {
@@ -547,37 +553,62 @@ nsresult TextServicesDocument::LastSelectedBlock(
   *aSelStatus = BlockSelectionStatus::eBlockNotFound;
   *aSelOffset = *aSelLength = UINT32_MAX;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tsd_no_selcon_or_iter(mSelCon ? 1 : 0,
+                                      mFilteredIter ? 1 : 0) != 0) {
+#else
   if (!mSelCon || !mFilteredIter) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
   RefPtr<Selection> selection =
       mSelCon->GetSelection(nsISelectionController::SELECTION_NORMAL);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_tsd_no_selection(selection ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!selection)) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
   RefPtr<const dom::Range> range;
   nsCOMPtr<nsINode> parent;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tsd_is_collapsed(selection->IsCollapsed() ? 1 : 0) != 0) {
+#else
   if (selection->IsCollapsed()) {
+#endif
     // We have a caret. Check if the caret is in a text node.
     // If it is, make the text node's block the current block.
     // If the caret isn't in a text node, search forwards in
     // the document, till we find a text node.
 
     range = selection->GetRangeAt(0);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_tsd_no_range_ptr(range ? 1 : 0) != 0) {
+#else
     if (!range) {
+#endif
       return NS_ERROR_FAILURE;
     }
 
     parent = range->GetStartContainer();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_tsd_no_parent_ptr(parent ? 1 : 0) != 0) {
+#else
     if (!parent) {
+#endif
       return NS_ERROR_FAILURE;
     }
 
     nsresult rv;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_tsd_is_text_node(parent->IsText() ? 1 : 0) != 0) {
+#else
     if (parent->IsText()) {
+#endif
       // The caret is in a text node. Find the beginning
       // of the text block containing this text node and
       // return.
@@ -606,7 +637,14 @@ nsresult TextServicesDocument::LastSelectedBlock(
         return rv;
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_tsd_block_contains(
+              static_cast<int32_t>(*aSelStatus),
+              static_cast<int32_t>(BlockSelectionStatus::eBlockContains)) !=
+          0) {
+#else
       if (*aSelStatus == BlockSelectionStatus::eBlockContains) {
+#endif
         rv = SetSelectionInternal(*aSelOffset, *aSelLength, false);
       }
     } else {
@@ -621,7 +659,11 @@ nsresult TextServicesDocument::LastSelectedBlock(
         return NS_ERROR_FAILURE;
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_tsd_range_collapsed(range->Collapsed() ? 1 : 0) != 0) {
+#else
       if (range->Collapsed()) {
+#endif
         // If we get here, the range is collapsed because there is nothing after
         // the caret! Just return NS_OK;
         return NS_OK;
@@ -644,7 +686,11 @@ nsresult TextServicesDocument::LastSelectedBlock(
         }
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_tsd_no_text_node(textNode ? 1 : 0) != 0) {
+#else
       if (!textNode) {
+#endif
         return NS_OK;
       }
 
@@ -712,7 +758,13 @@ nsresult TextServicesDocument::LastSelectedBlock(
     // Now walk through the range till we find a text node.
 
     for (; !filteredIter->IsDone(); filteredIter->Prev()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_tsd_is_text_type(
+              filteredIter->GetCurrentNode()->NodeType(),
+              nsINode::TEXT_NODE) != 0) {
+#else
       if (filteredIter->GetCurrentNode()->NodeType() == nsINode::TEXT_NODE) {
+#endif
         // We found a text node, so position the document's
         // iterator at the beginning of the block, then get
         // the selection in terms of the string offset.
@@ -747,7 +799,13 @@ nsresult TextServicesDocument::LastSelectedBlock(
   // Create a range that extends from the end of the selection,
   // to the end of the document, then iterate forwards through
   // it till you find a text node!
+#ifdef MOZ_FIREBLOOD_GECKO
+  range = fb_widget_tsd_has_ranges(rangeCount) != 0
+              ? selection->GetRangeAt(rangeCount - 1)
+              : nullptr;
+#else
   range = rangeCount > 0 ? selection->GetRangeAt(rangeCount - 1) : nullptr;
+#endif
   if (!range) {
     return NS_ERROR_FAILURE;
   }
@@ -816,7 +874,13 @@ nsresult TextServicesDocument::LastSelectedBlock(
 nsresult TextServicesDocument::PrevBlock() {
   NS_ENSURE_TRUE(mFilteredIter, NS_ERROR_FAILURE);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tsd_is_iter_done_prev(
+          static_cast<int32_t>(mIteratorStatus),
+          static_cast<int32_t>(IteratorStatus::eDone)) != 0) {
+#else
   if (mIteratorStatus == IteratorStatus::eDone) {
+#endif
     return NS_OK;
   }
 
@@ -830,7 +894,12 @@ nsresult TextServicesDocument::PrevBlock() {
         return rv;
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_tsd_is_iter_done_flag(mFilteredIter->IsDone() ? 1 : 0) !=
+          0) {
+#else
       if (mFilteredIter->IsDone()) {
+#endif
         mIteratorStatus = IteratorStatus::eDone;
         return NS_OK;
       }

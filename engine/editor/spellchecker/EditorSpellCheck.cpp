@@ -449,11 +449,19 @@ EditorSpellCheck::InitSpellChecker(nsIEditor* aEditor,
       return NS_ERROR_FAILURE;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_esc_has_sel_ranges(selection->RangeCount()) != 0) {
+#else
     if (selection->RangeCount()) {
+#endif
       RefPtr<const dom::Range> range = selection->GetRangeAt(0);
       NS_ENSURE_STATE(range);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_esc_range_not_collapsed(range->Collapsed() ? 1 : 0) != 0) {
+#else
       if (!range->Collapsed()) {
+#endif
         // We don't want to touch the range in the selection,
         // so create a new copy of it.
         RefPtr<StaticRange> staticRange =
@@ -480,7 +488,12 @@ EditorSpellCheck::InitSpellChecker(nsIEditor* aEditor,
   // do not fail if UpdateCurrentDictionary fails because this method may
   // succeed later.
   rv = UpdateCurrentDictionary(aCallback);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_esc_fail_with_cb(NS_FAILED(rv) ? 1 : 0, aCallback ? 1 : 0) !=
+      0) {
+#else
   if (NS_FAILED(rv) && aCallback) {
+#endif
     // However, if it does fail, we still need to call the callback since we
     // discard the failure.  Do it asynchronously so that the caller is always
     // guaranteed async behavior.
@@ -509,7 +522,13 @@ EditorSpellCheck::GetNextMisspelledWord(nsAString& aNextMisspelledWord) {
 NS_IMETHODIMP
 EditorSpellCheck::GetSuggestedWord(nsAString& aSuggestedWord) {
   // XXX This is buggy if mSuggestedWordList.Length() is over INT32_MAX.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_esc_has_suggested(
+          mSuggestedWordIndex,
+          static_cast<int32_t>(mSuggestedWordList.Length())) != 0) {
+#else
   if (mSuggestedWordIndex < static_cast<int32_t>(mSuggestedWordList.Length())) {
+#endif
     aSuggestedWord = mSuggestedWordList[mSuggestedWordIndex];
     mSuggestedWordIndex++;
   } else {
@@ -535,7 +554,11 @@ EditorSpellCheck::Suggest(const nsAString& aSuggestedWord, uint32_t aCount,
   NS_ENSURE_TRUE(mSpellChecker, NS_ERROR_NOT_INITIALIZED);
 
   nsIGlobalObject* globalObject = xpc::CurrentNativeGlobal(aCx);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_esc_no_global(globalObject ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!globalObject)) {
+#endif
     return NS_ERROR_UNEXPECTED;
   }
 
@@ -561,7 +584,11 @@ EditorSpellCheck::Suggest(const nsAString& aSuggestedWord, uint32_t aCount,
 
 RefPtr<CheckWordPromise> EditorSpellCheck::CheckCurrentWordsNoSuggest(
     const nsTArray<nsString>& aSuggestedWords) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_esc_no_sc_guard(mSpellChecker ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!mSpellChecker)) {
+#endif
     return CheckWordPromise::CreateAndReject(NS_ERROR_NOT_INITIALIZED,
                                              __func__);
   }
@@ -625,17 +652,31 @@ EditorSpellCheck::SetCurrentDictionaries(
   // UpdateCurrentDictionary's helper method DictionaryFetched, which calls us,
   // is on the stack. In other words: Only do this, if the user manually
   // selected a dictionary to use.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_esc_not_updating_dict(mUpdateDictionaryRunning ? 1 : 0) != 0) {
+#else
   if (!mUpdateDictionaryRunning) {
+#endif
     // Ignore pending dictionary fetchers by increasing this number.
     mDictionaryFetcherGroup++;
 
     uint32_t flags = 0;
     mEditor->GetFlags(&flags);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_esc_is_not_mail(flags, nsIEditor::eEditorMailMask) != 0) {
+#else
     if (!(flags & nsIEditor::eEditorMailMask)) {
+#endif
       bool contentPrefMatchesUserPref = true;
       // Check if aDictionaries has the same languages as mPreferredLangs.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_esc_dict_nonempty(aDictionaries.IsEmpty() ? 1 : 0) != 0) {
+        if (fb_widget_esc_len_mismatch(aDictionaries.Length(),
+                                       mPreferredLangs.Length()) != 0) {
+#else
       if (!aDictionaries.IsEmpty()) {
         if (aDictionaries.Length() != mPreferredLangs.Length()) {
+#endif
           contentPrefMatchesUserPref = false;
         } else {
           for (const auto& dictName : aDictionaries) {
@@ -647,7 +688,12 @@ EditorSpellCheck::SetCurrentDictionaries(
           }
         }
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_esc_pref_mismatch(contentPrefMatchesUserPref ? 1 : 0) !=
+          0) {
+#else
       if (!contentPrefMatchesUserPref) {
+#endif
         // When user sets dictionary manually, we store this value associated
         // with editor url, if it doesn't match the document language exactly.
         // For example on "en" sites, we need to store "en-GB", otherwise
@@ -674,7 +720,11 @@ EditorSpellCheck::SetCurrentDictionaries(
       // XXX: Prefs can only be set in the parent process, so this condition is
       // necessary to stop libpref from throwing errors. But this should
       // probably be handled in a better way.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_esc_is_parent_proc(XRE_IsParentProcess() ? 1 : 0) != 0) {
+#else
       if (XRE_IsParentProcess()) {
+#endif
         nsCString asString = DictionariesToString(aDictionaries);
         Preferences::SetCString("spellchecker.dictionary", asString);
         MOZ_LOG(sEditorSpellChecker, LogLevel::Debug,

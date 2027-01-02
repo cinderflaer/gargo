@@ -421,8 +421,14 @@ bool DocAccessibleParent::AttachChild(RemoteAccessible* aParent,
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_is_detached_parent(
+          aParent->IsDoc() ? 1 : 0, aParent->RemoteParent() ? 1 : 0,
+          aParent->ID() == mPendingShowChild ? 1 : 0) != 0) {
+#else
   if (!aParent->IsDoc() && !aParent->RemoteParent() &&
       aParent->ID() != mPendingShowChild) {
+#endif
     MOZ_ASSERT_UNREACHABLE("Attempt to attach child to a detached parent!");
     return false;
   }
@@ -430,7 +436,12 @@ bool DocAccessibleParent::AttachChild(RemoteAccessible* aParent,
   MOZ_RELEASE_ASSERT(!mPendingShowChild || aChild->ID() != mPendingShowParent,
                      "Attempt to attach the pending show's parent as a child!");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_same_ptr(reinterpret_cast<uintptr_t>(aParent),
+                             reinterpret_cast<uintptr_t>(aChild)) != 0) {
+#else
   if (aParent == aChild) {
+#endif
     MOZ_ASSERT_UNREACHABLE("Attempt to make an accessible its own child!");
     return false;
   }
@@ -438,10 +449,20 @@ bool DocAccessibleParent::AttachChild(RemoteAccessible* aParent,
   aParent->AddChildAt(aIndex, aChild);
   aChild->SetParent(aParent);
   // ProxyCreated might have already been called if aChild is being moved.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_need_proxy_create(aChild->GetWrapper() ? 1 : 0,
+                                      IsPrintDoc() ? 1 : 0) != 0) {
+#else
   if (!aChild->GetWrapper() && !IsPrintDoc()) {
+#endif
     ProxyCreated(aChild);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_is_table_part(aChild->IsTableRow() ? 1 : 0,
+                                  aChild->IsTableCell() ? 1 : 0) != 0) {
+#else
   if (aChild->IsTableRow() || aChild->IsTableCell()) {
+#endif
     CachedTableAccessible::Invalidate(aChild);
   }
   if (aChild->IsOuterDoc()) {
@@ -472,7 +493,11 @@ void DocAccessibleParent::ShutdownOrPrepareForMove(RemoteAccessible* aAcc) {
   // before checking the moving IDs set in order to ensure that we handle moved
   // descendants properly. Avoid descending into the children of outer documents
   // for moves since they are added and removed differently to normal children.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_not_outer_doc(aAcc->IsOuterDoc() ? 1 : 0) != 0) {
+#else
   if (!aAcc->IsOuterDoc()) {
+#endif
     // Even if some children are kept, those will be re-attached when we handle
     // the show event. For now, clear all of them by moving them to a temporary.
     auto children{std::move(aAcc->mChildren)};
@@ -491,14 +516,24 @@ void DocAccessibleParent::ShutdownOrPrepareForMove(RemoteAccessible* aAcc) {
   }
 
   const uint64_t id = aAcc->ID();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_not_moving(mMovingIDs.Contains(id) ? 1 : 0) != 0) {
+#else
   if (!mMovingIDs.Contains(id)) {
+#endif
     // This Accessible is being removed.
     aAcc->Shutdown();
     return;
   }
   // This is a move. Moves are sent as a hide and then a show, but for a move,
   // we want to keep the Accessible alive for reuse later.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_is_table_any(aAcc->IsTable() ? 1 : 0,
+                                 aAcc->IsTableRow() ? 1 : 0,
+                                 aAcc->IsTableCell() ? 1 : 0) != 0) {
+#else
   if (aAcc->IsTable() || aAcc->IsTableRow() || aAcc->IsTableCell()) {
+#endif
     // For table cells, it's important that we do this before the parent is
     // cleared because CachedTableAccessible::Invalidate needs the ancestry.
     CachedTableAccessible::Invalidate(aAcc);
@@ -521,24 +556,40 @@ mozilla::ipc::IPCResult DocAccessibleParent::ProcessHideEvent(
 
   MOZ_ASSERT(CheckDocTree());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_has_pending_show(mPendingShowChild) != 0) {
+#else
   if (mPendingShowChild) {
+#endif
     return IPC_FAIL(this, "Hide during split show");
   }
 
   // We shouldn't actually need this because mAccessibles shouldn't have an
   // entry for the document itself, but it doesn't hurt to be explicit.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_no_root_id(aRootID) != 0) {
+#else
   if (!aRootID) {
+#endif
     return IPC_FAIL(this, "Trying to hide entire document?");
   }
 
   ProxyEntry* rootEntry = mAccessibles.GetEntry(aRootID);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_no_proxy_entry(rootEntry ? 1 : 0) != 0) {
+#else
   if (!rootEntry) {
+#endif
     NS_ERROR("invalid root being removed!");
     return IPC_OK();
   }
 
   RemoteAccessible* root = rootEntry->mProxy;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_no_root_proxy(root ? 1 : 0) != 0) {
+#else
   if (!root) {
+#endif
     NS_ERROR("invalid root being removed!");
     return IPC_OK();
   }
@@ -588,7 +639,12 @@ mozilla::ipc::IPCResult DocAccessibleParent::RecvEvent(
   if (mShutdown) {
     return IPC_OK();
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_invalid_event_type(
+          aEventType, nsIAccessibleEvent::EVENT_LAST_ENTRY) != 0) {
+#else
   if (aEventType == 0 || aEventType >= nsIAccessibleEvent::EVENT_LAST_ENTRY) {
+#endif
     MOZ_ASSERT_UNREACHABLE("Invalid event");
     return IPC_FAIL(this, "Invalid event");
   }
@@ -608,8 +664,14 @@ void DocAccessibleParent::FireEvent(RemoteAccessible* aAcc,
 #if defined(ANDROID)
   nsAccessibilityService::GetAndroidMonitor().AssertCurrentThreadOwns();
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_is_reorder_ev(
+          aEventType, nsIAccessibleEvent::EVENT_REORDER,
+          nsIAccessibleEvent::EVENT_INNER_REORDER) != 0) {
+#else
   if (aEventType == nsIAccessibleEvent::EVENT_REORDER ||
       aEventType == nsIAccessibleEvent::EVENT_INNER_REORDER) {
+#endif
     uint32_t count = aAcc->ChildCount();
     for (uint32_t c = 0; c < count; ++c) {
       aAcc->RemoteChildAt(c)->InvalidateGroupInfo();
@@ -694,7 +756,11 @@ mozilla::ipc::IPCResult DocAccessibleParent::RecvCaretMoveEvent(
     return IPC_OK();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_invalid_caret_off(aOffset) != 0) {
+#else
   if (aOffset < -1) {
+#endif
     return IPC_FAIL(this, "Invalid caret offset");
   }
 
