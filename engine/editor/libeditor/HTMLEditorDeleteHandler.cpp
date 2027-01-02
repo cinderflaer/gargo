@@ -2358,11 +2358,19 @@ HTMLEditor::AutoDeleteRangesHandler::HandleDeleteTextAroundCollapsedRanges(
 
   // If deleting some characters makes the last line before a block boundary
   // empty, we need to put a line break.
-  const bool needsToPutPaddingBRForLastEmptyLine = [&]() {
+  const bool needsToPutPaddingBRForLastEmptyLine = [&]() -> bool {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_widget_hedh2_del_text_need_pad_br(
+            rangeToDelete.StartRef().IsStartOfContainer() ? 1 : 0,
+            rangeToDelete.EndRef().IsEndOfContainer() ? 1 : 0)) {
+      return false;
+    }
+#else
     if (!rangeToDelete.StartRef().IsStartOfContainer() ||
         !rangeToDelete.EndRef().IsEndOfContainer()) {
       return false;
     }
+#endif
     const WSScanResult previousThing =
         WSRunScanner::ScanPreviousVisibleNodeOrBlockBoundary(
             {}, rangeToDelete.StartRef());
@@ -2382,11 +2390,23 @@ HTMLEditor::AutoDeleteRangesHandler::HandleDeleteTextAroundCollapsedRanges(
       aHTMLEditor.DeleteTextAndNormalizeSurroundingWhiteSpaces(
           rangeToDelete.StartRef().AsInText(),
           rangeToDelete.EndRef().AsInText(),
+#ifdef MOZ_FIREBLOOD_GECKO
+          static_cast<TreatEmptyTextNodes>(fb_widget_hedh2_del_text_treat_mode(
+              aEditingHost.IsContentEditablePlainTextOnly() ? 1 : 0,
+              static_cast<int32_t>(
+                  TreatEmptyTextNodes::RemoveAllEmptyInlineAncestors),
+              static_cast<int32_t>(TreatEmptyTextNodes::Remove))),
+          static_cast<DeleteDirection>(fb_widget_hedh2_del_text_dir(
+              aDirectionAndAmount == nsIEditor::eNext ? 1 : 0,
+              static_cast<int32_t>(DeleteDirection::Forward),
+              static_cast<int32_t>(DeleteDirection::Backward))),
+#else
           !aEditingHost.IsContentEditablePlainTextOnly()
               ? TreatEmptyTextNodes::RemoveAllEmptyInlineAncestors
               : TreatEmptyTextNodes::Remove,
           aDirectionAndAmount == nsIEditor::eNext ? DeleteDirection::Forward
                                                   : DeleteDirection::Backward,
+#endif
           aEditingHost);
   if (MOZ_UNLIKELY(caretPointOrError.isErr())) {
     NS_WARNING(
@@ -2396,7 +2416,12 @@ HTMLEditor::AutoDeleteRangesHandler::HandleDeleteTextAroundCollapsedRanges(
   // Remember that we did a ranged delete for the benefit of
   // OnEndHandlingTopLevelEditSubActionInternal().
   aHTMLEditor.TopLevelEditSubActionDataRef().mDidDeleteNonCollapsedRange = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hedh2_del_text_return_orig(
+          needsToPutPaddingBRForLastEmptyLine ? 1 : 0)) {
+#else
   if (!needsToPutPaddingBRForLastEmptyLine) {
+#endif
     return caretPointOrError;
   }
   const EditorDOMPoint pointToPutLineBreak =
@@ -2426,6 +2451,33 @@ nsIContent* HTMLEditor::AutoDeleteRangesHandler::GetAtomicContentToDelete(
     const WSScanResult& aScanFromCaretPointResult) {
   MOZ_ASSERT(aScanFromCaretPointResult.GetContent());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hedh2_atomic_passthrough(
+          aScanFromCaretPointResult.ReachedSpecialContent() ? 1 : 0,
+          aScanFromCaretPointResult.ReachedEmptyInlineContainerElement() ? 1
+                                                                         : 0)) {
+    return aScanFromCaretPointResult.GetContent();
+  }
+
+  if (fb_widget_hedh2_atomic_direct(
+          aScanFromCaretPointResult.GetContent()->IsText() ? 1 : 0,
+          HTMLEditUtils::IsRemovableNode(*aScanFromCaretPointResult.GetContent())
+              ? 1
+              : 0)) {
+    return aScanFromCaretPointResult.GetContent();
+  }
+
+  // aScanFromCaretPointResult is non-removable text node.
+  // Since we try removing atomic content, we look for removable node from
+  // scanned point that is non-removable text.
+  nsIContent* removableRoot = aScanFromCaretPointResult.GetContent();
+  while (fb_widget_hedh2_atomic_keep_climbing(
+      removableRoot ? 1 : 0,
+      (removableRoot && HTMLEditUtils::IsRemovableNode(*removableRoot)) ? 1
+                                                                        : 0)) {
+    removableRoot = removableRoot->GetParent();
+  }
+#else
   if (!aScanFromCaretPointResult.ReachedSpecialContent() &&
       !aScanFromCaretPointResult.ReachedEmptyInlineContainerElement()) {
     return aScanFromCaretPointResult.GetContent();
@@ -2443,6 +2495,7 @@ nsIContent* HTMLEditor::AutoDeleteRangesHandler::GetAtomicContentToDelete(
   while (removableRoot && !HTMLEditUtils::IsRemovableNode(*removableRoot)) {
     removableRoot = removableRoot->GetParent();
   }
+#endif
 
   if (removableRoot) {
     return removableRoot;
@@ -2546,15 +2599,28 @@ HTMLEditor::AutoDeleteRangesHandler::HandleDeleteAtomicContent(
     Result<CreateLineBreakResult, nsresult> insertPaddingBRElementOrError =
         aHTMLEditor.InsertPaddingBRElementIfNeeded(
             pointToPutCaret,
+#ifdef MOZ_FIREBLOOD_GECKO
+            static_cast<nsIEditor::EStripWrappers>(
+                fb_widget_hedh2_atomic_del_pad_strip(
+                    aEditingHost.IsContentEditablePlainTextOnly() ? 1 : 0,
+                    static_cast<int32_t>(nsIEditor::eNoStrip),
+                    static_cast<int32_t>(nsIEditor::eStrip))),
+#else
             aEditingHost.IsContentEditablePlainTextOnly() ? nsIEditor::eNoStrip
                                                           : nsIEditor::eStrip,
+#endif
             aEditingHost);
     if (MOZ_UNLIKELY(insertPaddingBRElementOrError.isErr())) {
       NS_WARNING("HTMLEditor::InsertPaddingBRElementIfNeeded() failed");
       return insertPaddingBRElementOrError.propagateErr();
     }
     trackPointToPutCaret.Flush(StopTracking::Yes);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_widget_hedh2_atomic_del_is_text(
+            pointToPutCaret.IsInTextNode() ? 1 : 0)) {
+#else
     if (!pointToPutCaret.IsInTextNode()) {
+#endif
       insertPaddingBRElementOrError.unwrap().MoveCaretPointTo(
           pointToPutCaret, aHTMLEditor, {SuggestCaret::OnlyIfHasSuggestion});
       if (NS_WARN_IF(!pointToPutCaret.IsSet())) {
@@ -2602,7 +2668,12 @@ Result<bool, nsresult> HTMLEditor::AutoDeleteRangesHandler::
     if (startPoint.GetContainer() == &aEditingHost) {
       return false;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_widget_hedh2_ext_start_is_host(
+                 startPoint.GetContainer() == &aEditingHost ? 1 : 0)) {
+#else
   } else if (startPoint.GetContainer() == &aEditingHost) {
+#endif
     return false;
   }
 
@@ -2620,8 +2691,14 @@ Result<bool, nsresult> HTMLEditor::AutoDeleteRangesHandler::
   MOZ_ASSERT(commonAncestor->IsInclusiveDescendantOf(&aEditingHost));
 
   EditorRawDOMPoint newStartPoint(startPoint);
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_widget_hedh2_ext_start_climb(
+      newStartPoint.GetContainer() == &aEditingHost ? 1 : 0,
+      newStartPoint.GetContainer() == commonAncestor ? 1 : 0)) {
+#else
   while (newStartPoint.GetContainer() != &aEditingHost &&
          newStartPoint.GetContainer() != commonAncestor) {
+#endif
     if (NS_WARN_IF(!newStartPoint.IsInContentNode())) {
       return Err(NS_ERROR_FAILURE);
     }
@@ -2644,12 +2721,26 @@ Result<bool, nsresult> HTMLEditor::AutoDeleteRangesHandler::
         // The text node is invisible.
       } else if (content->IsComment()) {
         // Ignore the comment node.
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_widget_hedh2_ext_start_vis_sib(
+                     HTMLEditUtils::IsInlineContent(
+                         *content,
+                         BlockInlineCheck::UseComputedDisplayOutsideStyle)
+                         ? 1
+                         : 0,
+                     HTMLEditUtils::IsEmptyNode(
+                         *content,
+                         {EmptyCheckOption::TreatSingleBRElementAsVisible})
+                         ? 1
+                         : 0)) {
+#else
       } else if (!HTMLEditUtils::IsInlineContent(
                      *content,
                      BlockInlineCheck::UseComputedDisplayOutsideStyle) ||
                  !HTMLEditUtils::IsEmptyNode(
                      *content,
                      {EmptyCheckOption::TreatSingleBRElementAsVisible})) {
+#endif
         foundVisiblePrevSibling = true;
         break;
       }
@@ -2663,7 +2754,11 @@ Result<bool, nsresult> HTMLEditor::AutoDeleteRangesHandler::
       return Err(NS_ERROR_FAILURE);
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hedh2_ext_start_unchanged(newStartPoint == startPoint ? 1 : 0)) {
+#else
   if (newStartPoint == startPoint) {
+#endif
     return false;  // Don't need to modify the range
   }
   IgnoredErrorResult error;
@@ -2695,7 +2790,13 @@ bool HTMLEditor::AutoDeleteRangesHandler::AutoBlockElementsJoiner::
   // First find the adjacent node in the block
   mLeafContentInOtherBlock =
       ComputeLeafContentInOtherBlockElement(aDirectionAndAmount);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hedh2_join_other_is_prev(
+          static_cast<int32_t>(aDirectionAndAmount),
+          static_cast<int32_t>(nsIEditor::ePrevious))) {
+#else
   if (aDirectionAndAmount == nsIEditor::ePrevious) {
+#endif
     mLeftContent = mLeafContentInOtherBlock;
     mRightContent = aCaretPoint.GetContainerAs<nsIContent>();
   } else {
@@ -2720,7 +2821,12 @@ bool HTMLEditor::AutoDeleteRangesHandler::AutoBlockElementsJoiner::
     return true;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_hedh2_join_other_has_both(mLeftContent ? 1 : 0,
+                                             mRightContent ? 1 : 0);
+#else
   return mLeftContent && mRightContent;
+#endif
 }
 nsIContent* HTMLEditor::AutoDeleteRangesHandler::AutoBlockElementsJoiner::
     ComputeLeafContentInOtherBlockElement(
@@ -2753,6 +2859,19 @@ nsresult HTMLEditor::AutoDeleteRangesHandler::AutoBlockElementsJoiner::
   // is not a simple deletion like replacing selected content with new
   // content, the range should end at the original end boundary of the given
   // range.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool preserveEndBoundary = fb_widget_hedh2_comp_lb_preserve_end(
+      mMode == Mode::DeletePrecedingBRElementOfBlock ? 1 : 0,
+      mMode == Mode::DeletePrecedingPreformattedLineBreak ? 1 : 0,
+      aComputeRangeFor == ComputeRangeFor::GetTargetRanges ? 1 : 0,
+      MayEditActionDeleteAroundCollapsedSelection(aHTMLEditor.GetEditAction())
+          ? 1
+          : 0);
+
+  if (fb_widget_hedh2_comp_lb_is_not_pre(
+          static_cast<int32_t>(mMode),
+          static_cast<int32_t>(Mode::DeletePrecedingPreformattedLineBreak))) {
+#else
   const bool preserveEndBoundary =
       (mMode == Mode::DeletePrecedingBRElementOfBlock ||
        mMode == Mode::DeletePrecedingPreformattedLineBreak) &&
@@ -2760,6 +2879,7 @@ nsresult HTMLEditor::AutoDeleteRangesHandler::AutoBlockElementsJoiner::
       !MayEditActionDeleteAroundCollapsedSelection(aHTMLEditor.GetEditAction());
 
   if (mMode != Mode::DeletePrecedingPreformattedLineBreak) {
+#endif
     Element* const mostDistantInlineAncestor =
         HTMLEditUtils::GetMostDistantAncestorEditableEmptyInlineElement(
             *mBRElement, BlockInlineCheck::UseComputedDisplayOutsideStyle,
@@ -2785,12 +2905,23 @@ nsresult HTMLEditor::AutoDeleteRangesHandler::AutoBlockElementsJoiner::
     return error.StealNSResult();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  Element* const mostDistantInlineAncestor =
+      fb_widget_hedh2_comp_lb_single_char_text(
+          static_cast<uint32_t>(
+              mPreformattedLineBreak.ContainerAs<Text>()->TextDataLength()))
+          ? HTMLEditUtils::GetMostDistantAncestorEditableEmptyInlineElement(
+                *mPreformattedLineBreak.ContainerAs<Text>(),
+                BlockInlineCheck::UseComputedDisplayOutsideStyle, &aEditingHost)
+          : nullptr;
+#else
   Element* const mostDistantInlineAncestor =
       mPreformattedLineBreak.ContainerAs<Text>()->TextDataLength() == 1
           ? HTMLEditUtils::GetMostDistantAncestorEditableEmptyInlineElement(
                 *mPreformattedLineBreak.ContainerAs<Text>(),
                 BlockInlineCheck::UseComputedDisplayOutsideStyle, &aEditingHost)
           : nullptr;
+#endif
 
   if (!mostDistantInlineAncestor) {
     if (preserveEndBoundary) {
@@ -2838,11 +2969,17 @@ Result<EditActionResult, nsresult> HTMLEditor::AutoDeleteRangesHandler::
   // If we're deleting selection (not replacing with new content), we should
   // put caret to end of preceding text node if there is.  Then, users can type
   // text in it like the other browsers.
-  EditorDOMPoint pointToPutCaret = [&]() {
+  EditorDOMPoint pointToPutCaret = [&]() -> EditorDOMPoint {
     // but when we're deleting a preceding line break of current block, we
     // should keep the caret position in the current block.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hedh2_del_lb_keep_caret(
+            mMode == Mode::DeletePrecedingBRElementOfBlock ? 1 : 0,
+            mMode == Mode::DeletePrecedingPreformattedLineBreak ? 1 : 0)) {
+#else
     if (mMode == Mode::DeletePrecedingBRElementOfBlock ||
         mMode == Mode::DeletePrecedingPreformattedLineBreak) {
+#endif
       return aCaretPoint;
     }
     if (!MayEditActionDeleteAroundCollapsedSelection(
@@ -2854,6 +2991,24 @@ Result<EditActionResult, nsresult> HTMLEditor::AutoDeleteRangesHandler::
     const WSScanResult maybePreviousText =
         scanner.ScanPreviousVisibleNodeOrBlockBoundaryFrom(
             EditorRawDOMPoint(mBRElement));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hedh2_del_lb_prev_text_ok(
+            maybePreviousText.ContentIsEditable() ? 1 : 0,
+            maybePreviousText.InVisibleOrCollapsibleCharacters() ? 1 : 0,
+            (maybePreviousText.ContentIsEditable() &&
+             maybePreviousText.InVisibleOrCollapsibleCharacters() &&
+             HTMLEditor::GetLinkElement(maybePreviousText.TextPtr()))
+                ? 1
+                : 0)) {
+      return maybePreviousText.PointAfterReachedContent<EditorDOMPoint>();
+    }
+    const WSScanResult maybeNextText =
+        scanner.ScanInclusiveNextVisibleNodeOrBlockBoundaryFrom(
+            EditorRawDOMPoint::After(*mBRElement));
+    if (fb_widget_hedh2_del_lb_next_text_ok(
+            maybeNextText.ContentIsEditable() ? 1 : 0,
+            maybeNextText.InVisibleOrCollapsibleCharacters() ? 1 : 0)) {
+#else
     if (maybePreviousText.ContentIsEditable() &&
         maybePreviousText.InVisibleOrCollapsibleCharacters() &&
         !HTMLEditor::GetLinkElement(maybePreviousText.TextPtr())) {
@@ -2864,6 +3019,7 @@ Result<EditActionResult, nsresult> HTMLEditor::AutoDeleteRangesHandler::
             EditorRawDOMPoint::After(*mBRElement));
     if (maybeNextText.ContentIsEditable() &&
         maybeNextText.InVisibleOrCollapsibleCharacters()) {
+#endif
       return maybeNextText.PointAtReachedContent<EditorDOMPoint>();
     }
     return EditorDOMPoint();
@@ -2889,6 +3045,31 @@ Result<EditActionResult, nsresult> HTMLEditor::AutoDeleteRangesHandler::
     return result;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hedh2_del_lb_cross_table(
+          mLeftContent ? 1 : 0, mRightContent ? 1 : 0,
+          (mLeftContent && mRightContent &&
+           HTMLEditUtils::GetInclusiveAncestorAnyTableElement(*mLeftContent) ==
+               HTMLEditUtils::GetInclusiveAncestorAnyTableElement(
+                   *mRightContent))
+              ? 1
+              : 0)) {
+    return EditActionResult::HandledResult();
+  }
+
+  // Put selection at edge of block and we are done.
+  if (NS_WARN_IF(fb_widget_hedh2_del_lb_missing_leaf(
+          mMode == Mode::DeleteBRElement ? 1 : 0,
+          mLeafContentInOtherBlock ? 1 : 0))) {
+    // XXX This must be odd case.  The other block can be empty.
+    return Err(NS_ERROR_FAILURE);
+  }
+
+  if (fb_widget_hedh2_del_lb_need_norm_after(
+          mMode == Mode::DeletePrecedingBRElementOfBlock ? 1 : 0,
+          mMode == Mode::DeletePrecedingPreformattedLineBreak ? 1 : 0,
+          pointToPutCaret.IsSetAndValidInComposedDoc() ? 1 : 0)) {
+#else
   if (mLeftContent && mRightContent &&
       HTMLEditUtils::GetInclusiveAncestorAnyTableElement(*mLeftContent) !=
           HTMLEditUtils::GetInclusiveAncestorAnyTableElement(*mRightContent)) {
@@ -2904,6 +3085,7 @@ Result<EditActionResult, nsresult> HTMLEditor::AutoDeleteRangesHandler::
   if ((mMode == Mode::DeletePrecedingBRElementOfBlock ||
        mMode == Mode::DeletePrecedingPreformattedLineBreak) &&
       pointToPutCaret.IsSetAndValidInComposedDoc()) {
+#endif
     // If we're deleting only the preceding lines of a block, we should
     // normalize the white-spaces at start of the block for compatibility
     // with the other browsers.
@@ -2928,7 +3110,13 @@ Result<EditActionResult, nsresult> HTMLEditor::AutoDeleteRangesHandler::
     if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
       return Err(NS_ERROR_EDITOR_DESTROYED);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hedh2_del_lb_forget_styles(
+            mMode == Mode::DeleteBRElement ? 1 : 0,
+            NS_SUCCEEDED(rv) ? 1 : 0)) {
+#else
     if (mMode == Mode::DeleteBRElement && NS_SUCCEEDED(rv)) {
+#endif
       // If we prefer to use style in the previous line, we should forget
       // previous styles since the caret position has all styles which we want
       // to use with new content.
@@ -3003,8 +3191,17 @@ nsresult HTMLEditor::AutoDeleteRangesHandler::AutoBlockElementsJoiner::
   MOZ_ASSERT(mLeftContent);
   MOZ_ASSERT(mRightContent);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hedh2_join_other_same_table(
+          HTMLEditUtils::GetInclusiveAncestorAnyTableElement(*mLeftContent) ==
+                  HTMLEditUtils::GetInclusiveAncestorAnyTableElement(
+                      *mRightContent)
+              ? 1
+              : 0)) {
+#else
   if (HTMLEditUtils::GetInclusiveAncestorAnyTableElement(*mLeftContent) !=
       HTMLEditUtils::GetInclusiveAncestorAnyTableElement(*mRightContent)) {
+#endif
     if (!mDeleteRangesHandlerConst.CanFallbackToDeleteRangeWithTransaction(
             aRangeToDelete)) {
       nsresult rv = aRangeToDelete.CollapseTo(aCaretPoint.ToRawRangeBoundary());
@@ -3029,8 +3226,14 @@ nsresult HTMLEditor::AutoDeleteRangesHandler::AutoBlockElementsJoiner::
     NS_WARNING("AutoInclusiveAncestorBlockElementsJoiner::Prepare() failed");
     return canJoinThem.unwrapErr();
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hedh2_del_other_can_join(
+          canJoinThem.inspect() ? 1 : 0, joiner.CanJoinBlocks() ? 1 : 0,
+          joiner.ShouldDeleteLeafContentInstead() ? 1 : 0)) {
+#else
   if (canJoinThem.inspect() && joiner.CanJoinBlocks() &&
       !joiner.ShouldDeleteLeafContentInstead()) {
+#endif
     nsresult rv = joiner.ComputeRangeToDelete(aHTMLEditor, aCaretPoint,
                                               aRangeToDelete, aEditingHost);
     NS_WARNING_ASSERTION(NS_SUCCEEDED(rv),
@@ -3042,7 +3245,12 @@ nsresult HTMLEditor::AutoDeleteRangesHandler::AutoBlockElementsJoiner::
   // If AutoInclusiveAncestorBlockElementsJoiner didn't handle it and it's not
   // canceled, user may want to modify the start leaf node or the last leaf
   // node of the block.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hedh2_del_other_leaf_is_caret(
+          mLeafContentInOtherBlock == aCaretPoint.GetContainer() ? 1 : 0)) {
+#else
   if (mLeafContentInOtherBlock == aCaretPoint.GetContainer()) {
+#endif
     return NS_OK;
   }
 
@@ -3050,6 +3258,18 @@ nsresult HTMLEditor::AutoDeleteRangesHandler::AutoBlockElementsJoiner::
   // want to delete nearest leaf node in the other block element.
   // TODO: We need to consider this before calling ComputeRangesToDelete() for
   //       computing the deleting range.
+#ifdef MOZ_FIREBLOOD_GECKO
+  EditorRawDOMPoint newCaretPoint =
+      fb_widget_hedh2_del_other_is_prev(
+          static_cast<int32_t>(aDirectionAndAmount),
+          static_cast<int32_t>(nsIEditor::ePrevious))
+          ? EditorRawDOMPoint::AtEndOf(*mLeafContentInOtherBlock)
+          : EditorRawDOMPoint(mLeafContentInOtherBlock, 0);
+  if (fb_widget_hedh2_del_other_same_new_caret(
+          aRangeToDelete.Collapsed() ? 1 : 0,
+          aRangeToDelete.EndRef() == newCaretPoint.ToRawRangeBoundary() ? 1
+                                                                        : 0)) {
+#else
   EditorRawDOMPoint newCaretPoint =
       aDirectionAndAmount == nsIEditor::ePrevious
           ? EditorRawDOMPoint::AtEndOf(*mLeafContentInOtherBlock)
@@ -3058,6 +3278,7 @@ nsresult HTMLEditor::AutoDeleteRangesHandler::AutoBlockElementsJoiner::
   // nothing anymore.
   if (aRangeToDelete.Collapsed() &&
       aRangeToDelete.EndRef() == newCaretPoint.ToRawRangeBoundary()) {
+#endif
     return NS_OK;
   }
   AutoClonedSelectionRangeArray rangeArray(
@@ -3083,7 +3304,13 @@ nsresult HTMLEditor::AutoDeleteRangesHandler::AutoBlockElementsJoiner::
     NS_WARNING(
         "Recursive AutoDeleteRangesHandler::ComputeRangesToDelete() failed");
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_hedh2_del_other_ret_code(NS_SUCCEEDED(rv) ? 1 : 0)
+             ? NS_OK
+             : NS_ERROR_FAILURE;
+#else
   return NS_SUCCEEDED(rv) ? NS_OK : NS_ERROR_FAILURE;
+#endif
 }
 
 Result<EditActionResult, nsresult> HTMLEditor::AutoDeleteRangesHandler::
@@ -3098,8 +3325,17 @@ Result<EditActionResult, nsresult> HTMLEditor::AutoDeleteRangesHandler::
   MOZ_ASSERT(mLeftContent);
   MOZ_ASSERT(mRightContent);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hedh2_join_other_same_table(
+          HTMLEditUtils::GetInclusiveAncestorAnyTableElement(*mLeftContent) ==
+                  HTMLEditUtils::GetInclusiveAncestorAnyTableElement(
+                      *mRightContent)
+              ? 1
+              : 0)) {
+#else
   if (HTMLEditUtils::GetInclusiveAncestorAnyTableElement(*mLeftContent) !=
       HTMLEditUtils::GetInclusiveAncestorAnyTableElement(*mRightContent)) {
+#endif
     // If we have not deleted `<br>` element and are not called recursively,
     // we should call `DeleteRangesWithTransaction()` here.
     if (!mDeleteRangesHandler->CanFallbackToDeleteRangeWithTransaction(
@@ -3141,6 +3377,22 @@ Result<EditActionResult, nsresult> HTMLEditor::AutoDeleteRangesHandler::
     return canJoinThem.propagateErr();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hedh2_handle_other_cant_join(canJoinThem.inspect() ? 1 : 0,
+                                             joiner.CanJoinBlocks() ? 1 : 0)) {
+    nsresult rv = aHTMLEditor.CollapseSelectionTo(aCaretPoint);
+    if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
+      return Err(NS_ERROR_EDITOR_DESTROYED);
+    }
+    NS_WARNING_ASSERTION(
+        NS_SUCCEEDED(rv),
+        "EditorBase::CollapseSelectionTo() failed, but ignored");
+    return fb_widget_hedh2_handle_other_cancel_kind(
+               canJoinThem.inspect() ? 1 : 0)
+               ? EditActionResult::CanceledResult()
+               : EditActionResult::IgnoredResult();
+  }
+#else
   if (!canJoinThem.inspect() || !joiner.CanJoinBlocks()) {
     nsresult rv = aHTMLEditor.CollapseSelectionTo(aCaretPoint);
     if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
@@ -3152,6 +3404,7 @@ Result<EditActionResult, nsresult> HTMLEditor::AutoDeleteRangesHandler::
     return !canJoinThem.inspect() ? EditActionResult::CanceledResult()
                                   : EditActionResult::IgnoredResult();
   }
+#endif
 
   EditorDOMPoint pointToPutCaret(aCaretPoint);
   AutoTrackDOMPoint trackPointToPutCaret(aHTMLEditor.RangeUpdaterRef(),
@@ -3178,18 +3431,37 @@ Result<EditActionResult, nsresult> HTMLEditor::AutoDeleteRangesHandler::
   // invisible white-spaces may have been normalized.  So,
   // mLeafContentInOtherBlock could've been removed from the DOM.  Therefore, we
   // need to update mLeafContentInOtherBlock.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hedh2_handle_other_leaf_gone(
+          mLeafContentInOtherBlock ? 1 : 0,
+          (mLeafContentInOtherBlock &&
+           mLeafContentInOtherBlock->IsInComposedDoc())
+              ? 1
+              : 0)) {
+#else
   if (mLeafContentInOtherBlock &&
       !mLeafContentInOtherBlock->IsInComposedDoc()) {
+#endif
     mLeafContentInOtherBlock =
         ComputeLeafContentInOtherBlockElement(aDirectionAndAmount);
   }
   // If we're deleting selection (not replacing with new content) and
   // AutoInclusiveAncestorBlockElementsJoiner computed new caret position,
   // we should use it.  Otherwise, we should keep the our traditional behavior.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hedh2_handle_other_use_suggested(
+          unwrappedMoveFirstLineResult.Handled() ? 1 : 0,
+          unwrappedMoveFirstLineResult.HasCaretPointSuggestion() ? 1 : 0,
+          MayEditActionDeleteAroundCollapsedSelection(
+              aHTMLEditor.GetEditAction())
+              ? 1
+              : 0)) {
+#else
   if (unwrappedMoveFirstLineResult.Handled() &&
       unwrappedMoveFirstLineResult.HasCaretPointSuggestion() &&
       MayEditActionDeleteAroundCollapsedSelection(
           aHTMLEditor.GetEditAction())) {
+#endif
     EditorDOMPoint pointToPutCaret =
         unwrappedMoveFirstLineResult.UnwrapCaretPoint();
     nsresult rv = aHTMLEditor.CollapseSelectionTo(pointToPutCaret);
@@ -3220,8 +3492,15 @@ Result<EditActionResult, nsresult> HTMLEditor::AutoDeleteRangesHandler::
   // If AutoInclusiveAncestorBlockElementsJoiner didn't handle it and it's not
   // canceled, user may want to modify the start leaf node or the last leaf
   // node of the block.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hedh2_handle_other_fallback_leaf(
+          unwrappedMoveFirstLineResult.Ignored() ? 1 : 0,
+          mLeafContentInOtherBlock ? 1 : 0,
+          mLeafContentInOtherBlock != aCaretPoint.GetContainer() ? 1 : 0)) {
+#else
   if (unwrappedMoveFirstLineResult.Ignored() && mLeafContentInOtherBlock &&
       mLeafContentInOtherBlock != aCaretPoint.GetContainer()) {
+#endif
     // If it's ignored, it didn't modify the DOM tree.  In this case, user
     // must want to delete nearest leaf node in the other block element.
     // TODO: We need to consider this before calling Run() for computing the
@@ -3263,9 +3542,16 @@ Result<EditActionResult, nsresult> HTMLEditor::AutoDeleteRangesHandler::
   }
   NS_WARNING_ASSERTION(NS_SUCCEEDED(rv),
                        "EditorBase::CollapseSelectionTo() failed, but ignored");
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_hedh2_handle_other_handled_ret(
+             unwrappedMoveFirstLineResult.Handled() ? 1 : 0)
+             ? EditActionResult::HandledResult()
+             : EditActionResult::IgnoredResult();
+#else
   return unwrappedMoveFirstLineResult.Handled()
              ? EditActionResult::HandledResult()
              : EditActionResult::IgnoredResult();
+#endif
 }
 
 bool HTMLEditor::AutoDeleteRangesHandler::AutoBlockElementsJoiner::
@@ -3281,6 +3567,25 @@ bool HTMLEditor::AutoDeleteRangesHandler::AutoBlockElementsJoiner::
   mMode = Mode::JoinCurrentBlock;
 
   // Don't break the basic structure of the HTML document.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hedh2_cur_bb_is_html_struct(
+          aCurrentBlockElement.IsAnyOfHTMLElements(
+              nsGkAtoms::html, nsGkAtoms::head, nsGkAtoms::body)
+              ? 1
+              : 0)) {
+    return false;
+  }
+
+  // Make sure it's not a table element.  If so, cancel the operation
+  // (translation: users cannot backspace or delete across table cells)
+  if (fb_widget_hedh2_cur_bb_is_table(
+          HTMLEditUtils::IsAnyTableElementExceptColumnElement(
+              aCurrentBlockElement)
+              ? 1
+              : 0)) {
+    return false;
+  }
+#else
   if (aCurrentBlockElement.IsAnyOfHTMLElements(nsGkAtoms::html, nsGkAtoms::head,
                                                nsGkAtoms::body)) {
     return false;
@@ -3292,6 +3597,7 @@ bool HTMLEditor::AutoDeleteRangesHandler::AutoBlockElementsJoiner::
           aCurrentBlockElement)) {
     return false;
   }
+#endif
 
   auto ScanJoinTarget = [&]() MOZ_NEVER_INLINE_DEBUG -> nsIContent* {
     nsIContent* targetContent =
@@ -3303,13 +3609,27 @@ bool HTMLEditor::AutoDeleteRangesHandler::AutoBlockElementsJoiner::
                   aCurrentBlockElement, {LeafNodeOption::IgnoreNonEditableNode},
                   BlockInlineCheck::Auto, &aEditingHost);
     // If found content is an invisible text node, let's scan visible things.
-    auto IsIgnorableDataNode = [](nsIContent* aContent) {
+    auto IsIgnorableDataNode = [](nsIContent* aContent) -> bool {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (!aContent || !HTMLEditUtils::IsRemovableNode(*aContent)) {
+        return false;
+      }
+      const bool textWsInv =
+          aContent->IsText() && aContent->AsText()->TextIsOnlyWhitespace() &&
+          !HTMLEditUtils::IsVisibleTextNode(
+              *aContent->AsText(), TreatInvisibleLineBreakAs::Visible);
+      const bool nonTextCdata =
+          aContent->IsCharacterData() && !aContent->IsText();
+      return fb_widget_hedh2_cur_bb_ignorable_data(textWsInv ? 1 : 0,
+                                                   nonTextCdata ? 1 : 0);
+#else
       return aContent && HTMLEditUtils::IsRemovableNode(*aContent) &&
              ((aContent->IsText() &&
                aContent->AsText()->TextIsOnlyWhitespace() &&
                !HTMLEditUtils::IsVisibleTextNode(
                    *aContent->AsText(), TreatInvisibleLineBreakAs::Visible)) ||
               (aContent->IsCharacterData() && !aContent->IsText()));
+#endif
     };
     if (!IsIgnorableDataNode(targetContent)) {
       return targetContent;
@@ -3342,7 +3662,12 @@ bool HTMLEditor::AutoDeleteRangesHandler::AutoBlockElementsJoiner::
                        &aEditingHost)) {
       // If non-editable element is found, we should not skip it to avoid
       // joining too far nodes.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hedh2_cur_bb_scan_non_edit(
+              HTMLEditUtils::IsSimplyEditableNode(*adjacentContent) ? 1 : 0)) {
+#else
       if (!HTMLEditUtils::IsSimplyEditableNode(*adjacentContent)) {
+#endif
         break;
       }
       // If block element is found, we should join last leaf content in it.
@@ -3390,8 +3715,16 @@ bool HTMLEditor::AutoDeleteRangesHandler::AutoBlockElementsJoiner::
               {WSRunScanner::Option::OnlyEditableNodes},
               EditorRawDOMPoint(
                   inclusiveAncestorOfRightChildBlockOrError.inspect()));
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hedh2_cur_bb_prev_no_lb(
+              prevVisibleThingBeforeCurrentBlock.ReachedBRElement() ? 1 : 0,
+              prevVisibleThingBeforeCurrentBlock.ReachedPreformattedLineBreak()
+                  ? 1
+                  : 0)) {
+#else
       if (!prevVisibleThingBeforeCurrentBlock.ReachedBRElement() &&
           !prevVisibleThingBeforeCurrentBlock.ReachedPreformattedLineBreak()) {
+#endif
         return WSScanResult::Error();
       }
       // There is a preceding line break, but it may be invisible.  Then, users
@@ -3406,9 +3739,20 @@ bool HTMLEditor::AutoDeleteRangesHandler::AutoBlockElementsJoiner::
       const WSScanResult prevVisibleThingBeforeLineBreak =
           WSRunScanner::ScanPreviousVisibleNodeOrBlockBoundary(
               {WSRunScanner::Option::OnlyEditableNodes}, atPrecedingLineBreak);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hedh2_cur_bb_prev_follows_lb(
+              prevVisibleThingBeforeLineBreak.ReachedBRElement() ? 1 : 0,
+              prevVisibleThingBeforeLineBreak.ReachedPreformattedLineBreak()
+                  ? 1
+                  : 0,
+              prevVisibleThingBeforeLineBreak.ReachedCurrentBlockBoundary()
+                  ? 1
+                  : 0)) {
+#else
       if (prevVisibleThingBeforeLineBreak.ReachedBRElement() ||
           prevVisibleThingBeforeLineBreak.ReachedPreformattedLineBreak() ||
           prevVisibleThingBeforeLineBreak.ReachedCurrentBlockBoundary()) {
+#endif
         // Target the latter line break for things simpler.  It's easier to
         // compute the target range.
         MOZ_ASSERT_IF(
@@ -3451,6 +3795,19 @@ bool HTMLEditor::AutoDeleteRangesHandler::AutoBlockElementsJoiner::
   }
 
   // Nothing to join
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_hedh2_cur_bb_has_both(mLeftContent ? 1 : 0,
+                                       mRightContent ? 1 : 0)) {
+    return false;
+  }
+
+  // Don't cross table boundaries.
+  return fb_widget_hedh2_cur_bb_same_table(
+      HTMLEditUtils::GetInclusiveAncestorAnyTableElement(*mLeftContent) ==
+              HTMLEditUtils::GetInclusiveAncestorAnyTableElement(*mRightContent)
+          ? 1
+          : 0);
+#else
   if (!mLeftContent || !mRightContent) {
     return false;
   }
@@ -3458,6 +3815,7 @@ bool HTMLEditor::AutoDeleteRangesHandler::AutoBlockElementsJoiner::
   // Don't cross table boundaries.
   return HTMLEditUtils::GetInclusiveAncestorAnyTableElement(*mLeftContent) ==
          HTMLEditUtils::GetInclusiveAncestorAnyTableElement(*mRightContent);
+#endif
 }
 
 nsresult HTMLEditor::AutoDeleteRangesHandler::AutoBlockElementsJoiner::
@@ -3507,6 +3865,22 @@ Result<EditActionResult, nsresult> HTMLEditor::AutoDeleteRangesHandler::
     return Err(canJoinThem.unwrapErr());
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hedh2_handle_cur_cant_join(canJoinThem.inspect() ? 1 : 0,
+                                           joiner.CanJoinBlocks() ? 1 : 0)) {
+    nsresult rv = aHTMLEditor.CollapseSelectionTo(aCaretPoint);
+    if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
+      return Err(NS_ERROR_EDITOR_DESTROYED);
+    }
+    NS_WARNING_ASSERTION(
+        NS_SUCCEEDED(rv),
+        "EditorBase::CollapseSelectionTo() failed, but ignored");
+    return fb_widget_hedh2_handle_cur_cancel_kind(
+               canJoinThem.inspect() ? 1 : 0)
+               ? EditActionResult::CanceledResult()
+               : EditActionResult::HandledResult();
+  }
+#else
   if (!canJoinThem.inspect() || !joiner.CanJoinBlocks()) {
     nsresult rv = aHTMLEditor.CollapseSelectionTo(aCaretPoint);
     if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
@@ -3518,6 +3892,7 @@ Result<EditActionResult, nsresult> HTMLEditor::AutoDeleteRangesHandler::
     return !canJoinThem.inspect() ? EditActionResult::CanceledResult()
                                   : EditActionResult::HandledResult();
   }
+#endif
 
   EditorDOMPoint pointToPutCaret(aCaretPoint);
   AutoTrackDOMPoint tracker(aHTMLEditor.RangeUpdaterRef(), &pointToPutCaret);
@@ -3559,9 +3934,19 @@ Result<EditActionResult, nsresult> HTMLEditor::AutoDeleteRangesHandler::
     }
     mSkippedInvisibleContents.Clear();
     trackMoveFirstLineResult.Flush(StopTracking::Yes);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_widget_hedh2_handle_cur_forget_caret(
+            unwrappedMoveFirstLineResult.HasCaretPointSuggestion() ? 1 : 0,
+            (unwrappedMoveFirstLineResult.HasCaretPointSuggestion() &&
+             HTMLEditUtils::IsSimplyEditableNode(
+                 *unwrappedMoveFirstLineResult.CaretPointRef().GetContainer()))
+                ? 1
+                : 0))) {
+#else
     if (unwrappedMoveFirstLineResult.HasCaretPointSuggestion() &&
         NS_WARN_IF(!HTMLEditUtils::IsSimplyEditableNode(
             *unwrappedMoveFirstLineResult.CaretPointRef().GetContainer()))) {
+#endif
       unwrappedMoveFirstLineResult.ForgetCaretPointSuggestion();
     }
   }
@@ -3569,6 +3954,27 @@ Result<EditActionResult, nsresult> HTMLEditor::AutoDeleteRangesHandler::
   // If we're deleting selection (not replacing with new content) and
   // AutoInclusiveAncestorBlockElementsJoiner computed new caret position, we
   // should use it.  Otherwise, we should keep the our traditional behavior.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hedh2_handle_cur_use_suggested(
+          unwrappedMoveFirstLineResult.Handled() ? 1 : 0,
+          unwrappedMoveFirstLineResult.HasCaretPointSuggestion() ? 1 : 0,
+          MayEditActionDeleteAroundCollapsedSelection(
+              aHTMLEditor.GetEditAction())
+              ? 1
+              : 0)) {
+    EditorDOMPoint pointToPutCaret =
+        unwrappedMoveFirstLineResult.UnwrapCaretPoint();
+    // Don't remove empty inline elements in the plaintext-only mode because
+    // nobody can restore the style again.
+    if (fb_widget_hedh2_handle_cur_strip_inline(
+            pointToPutCaret.IsInContentNodeAndValidInComposedDoc() ? 1 : 0,
+            aEditingHost.IsContentEditablePlainTextOnly() ? 1 : 0,
+            (pointToPutCaret.IsInContentNodeAndValidInComposedDoc() &&
+             HTMLEditUtils::IsRemovableFromParentNode(
+                 *pointToPutCaret.ContainerAs<nsIContent>()))
+                ? 1
+                : 0)) {
+#else
   if (unwrappedMoveFirstLineResult.Handled() &&
       unwrappedMoveFirstLineResult.HasCaretPointSuggestion() &&
       MayEditActionDeleteAroundCollapsedSelection(
@@ -3581,6 +3987,7 @@ Result<EditActionResult, nsresult> HTMLEditor::AutoDeleteRangesHandler::
         !aEditingHost.IsContentEditablePlainTextOnly() &&
         MOZ_LIKELY(HTMLEditUtils::IsRemovableFromParentNode(
             *pointToPutCaret.ContainerAs<nsIContent>()))) {
+#endif
       AutoTrackDOMPoint trackCaretPoint(aHTMLEditor.RangeUpdaterRef(),
                                         &pointToPutCaret);
       Result<CaretPoint, nsresult> caretPointOrError =
