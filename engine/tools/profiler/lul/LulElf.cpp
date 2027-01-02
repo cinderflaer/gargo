@@ -43,6 +43,9 @@
 //   src/common/linux/file_id.cc
 
 #include <errno.h>
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include <fcntl.h>
 #include <libgen.h>
 #include <stdio.h>
@@ -554,7 +557,15 @@ bool ReadSymbolDataElfClass(const typename ElfClass::Ehdr* elf_header,
               debuglink_file.c_str(), debug_elf_header->e_machine);
       return false;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pref_is_same_cstr(
+            reinterpret_cast<const uint8_t*>(architecture),
+            static_cast<uint64_t>(::strlen(architecture)),
+            reinterpret_cast<const uint8_t*>(debug_architecture),
+            static_cast<uint64_t>(::strlen(debug_architecture))) == 0) {
+#else
     if (strcmp(architecture, debug_architecture)) {
+#endif
       fprintf(stderr,
               "%s with ELF machine architecture %s does not match "
               "%s with ELF architecture %s\n",
@@ -689,7 +700,12 @@ void FindElfClassSegment(const char* elf_base,
 }  // namespace
 
 bool IsValidElf(const void* elf_base) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_mod_elf_is_magic(reinterpret_cast<const uint8_t*>(elf_base),
+                             static_cast<uint64_t>(SELFMAG)) != 0;
+#else
   return strncmp(reinterpret_cast<const char*>(elf_base), ELFMAG, SELFMAG) == 0;
+#endif
 }
 
 int ElfClass(const void* elf_base) {
@@ -798,8 +814,14 @@ static bool ElfClassBuildIDNoteIdentifier(const void* section, int length,
   // Copy as many bits of the build ID as will fit
   // into the GUID space.
   memset(identifier, 0, kMDGUIDSize);
+#ifdef MOZ_FIREBLOOD_GECKO
+  memcpy(identifier, build_id,
+         fb_mod_elf_guid_copy_len(static_cast<uint64_t>(kMDGUIDSize),
+                                  static_cast<uint64_t>(note_header->n_descsz)));
+#else
   memcpy(identifier, build_id,
          std::min(kMDGUIDSize, (size_t)note_header->n_descsz));
+#endif
 
   return true;
 }
@@ -844,7 +866,12 @@ static bool HashElfTextSection(const void* elf_mapped_base,
 
   memset(identifier, 0, kMDGUIDSize);
   const uint8_t* ptr = reinterpret_cast<const uint8_t*>(text_section);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t* ptr_end =
+      ptr + fb_mod_elf_hash_scan_len(static_cast<uint64_t>(text_size));
+#else
   const uint8_t* ptr_end = ptr + std::min(text_size, 4096);
+#endif
   while (ptr < ptr_end) {
     for (unsigned i = 0; i < kMDGUIDSize; i++) identifier[i] ^= ptr[i];
     ptr += kMDGUIDSize;

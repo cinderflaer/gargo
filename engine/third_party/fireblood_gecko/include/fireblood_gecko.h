@@ -13116,6 +13116,59 @@ int32_t fb_mod_perm_parse_i32_u8(
     uint64_t len,
     int32_t *out_val);
 
+/* Wave 66: tools/profiler (core, lul, EHABI) */
+int32_t fb_mod_prof_is_about_blank(
+    const uint8_t *ptr,
+    uint64_t len);
+
+uint32_t fb_mod_prof_chunk_size(
+    uint64_t clamped_entries,
+    uint64_t bytes_per_entry,
+    uint64_t min_chunks,
+    uint64_t max_chunk);
+
+int32_t fb_mod_prof_java_category(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_prof_is_default_feature(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_elf_is_magic(
+    const uint8_t *ptr,
+    uint64_t len);
+
+uint64_t fb_mod_elf_guid_copy_len(
+    uint64_t guid_size,
+    uint64_t desc_size);
+
+uint64_t fb_mod_elf_hash_scan_len(
+    uint64_t text_size);
+
+uint32_t fb_mod_prof_min_u32(
+    uint32_t a,
+    uint32_t b);
+
+uint64_t fb_mod_prof_max_u64(
+    uint64_t a,
+    uint64_t b);
+
+uint64_t fb_mod_prof_ellipsis_len(
+    uint64_t len);
+
+int32_t fb_mod_prof_is_resolvable_scheme(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_ehabi_update_pc_range(
+    uint32_t cur_start,
+    uint32_t cur_end,
+    uint32_t vaddr,
+    uint32_t memsz,
+    uint32_t *out_start,
+    uint32_t *out_end);
+
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 
 #define FB_GFX_MIME_NONE 0

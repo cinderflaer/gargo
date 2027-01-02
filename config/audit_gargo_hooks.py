@@ -247,7 +247,11 @@ def audit_repo(repo_root: str, octopus_header: str | None = None) -> int:
             local_defs = set(LOCAL_FUNC_DEF_RE.findall(clean)) - declared_exports
 
             if re.search(r'#\s*include\s*"fireblood_gecko\.h"', clean):
-                local_mb = os.path.join(dirpath, "moz.build")
+                cur = dirpath
+                local_mb = os.path.join(cur, "moz.build")
+                while not os.path.isfile(local_mb) and cur != engine_root and cur.startswith(engine_root):
+                    cur = os.path.dirname(cur)
+                    local_mb = os.path.join(cur, "moz.build")
                 has_inc = os.path.isfile(local_mb) and (
                     "fireblood_gecko/include"
                     in open(local_mb, "r", encoding="utf-8", errors="replace").read()

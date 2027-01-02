@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "ProfileBuffer.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "js/ColumnNumber.h"  // JS::LimitedColumnNumberOneOrigin
 #include "js/GCAPI.h"
@@ -82,7 +85,11 @@ void ProfileBuffer::CollectCodeLocation(
         if (tooBig) {
           // That last entry is part of a too-big string, replace the end
           // characters with an ellipsis "...".
+#ifdef MOZ_FIREBLOOD_GECKO
+          len = fb_mod_prof_ellipsis_len(static_cast<uint64_t>(len));
+#else
           len = std::max(len, size_t(4));
+#endif
           chars[len - 4] = '.';
           chars[len - 3] = '.';
           chars[len - 2] = '.';

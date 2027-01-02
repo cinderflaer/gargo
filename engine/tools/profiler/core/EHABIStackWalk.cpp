@@ -21,6 +21,9 @@
  */
 
 #include "EHABIStackWalk.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "platform.h"
 
@@ -501,7 +504,13 @@ EHTable::EHTable(const void* aELF, size_t aSize, const std::string& aName)
   if (aSize < sizeof(Elf32_Ehdr)) return;
 
   const Elf32_Ehdr& file = *(reinterpret_cast<Elf32_Ehdr*>(fileHeaderAddr));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_elf_is_magic(
+          reinterpret_cast<const uint8_t*>(&file.e_ident[EI_MAG0]),
+          static_cast<uint64_t>(SELFMAG)) == 0 ||
+#else
   if (memcmp(&file.e_ident[EI_MAG0], ELFMAG, SELFMAG) != 0 ||
+#endif
       file.e_ident[EI_CLASS] != ELFCLASS32 ||
       file.e_ident[EI_DATA] != HostEndian() ||
       file.e_ident[EI_VERSION] != EV_CURRENT || file.e_machine != EM_ARM ||
@@ -521,8 +530,13 @@ EHTable::EHTable(const void* aELF, size_t aSize, const std::string& aName)
         zeroHdr = &phdr;
       }
       if (phdr.p_flags & PF_X) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        fb_mod_ehabi_update_pc_range(mStartPC, mEndPC, phdr.p_vaddr,
+                                     phdr.p_memsz, &mStartPC, &mEndPC);
+#else
         mStartPC = std::min(mStartPC, phdr.p_vaddr);
         mEndPC = std::max(mEndPC, phdr.p_vaddr + phdr.p_memsz);
+#endif
       }
     }
   }

@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "ProfileBufferEntry.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "mozilla/ProfilerMarkers.h"
 #include "platform.h"
@@ -1313,9 +1316,15 @@ void ProfileBuffer::MaybeStreamExecutionTraceToJSON(
 
       // At most MAX_COLLECTION_VALUES property keys are recorded in the
       // string buffer, even though numProperties is the full count.
+#ifdef MOZ_FIREBLOOD_GECKO
+      const uint32_t recordedProperties = fb_mod_prof_min_u32(
+          shape.numProperties,
+          uint32_t(JS::ValueSummary::MAX_COLLECTION_VALUES));
+#else
       const uint32_t recordedProperties =
           std::min(shape.numProperties,
                    uint32_t(JS::ValueSummary::MAX_COLLECTION_VALUES));
+#endif
       for (uint32_t propertyIndex = 0; propertyIndex < recordedProperties;
            propertyIndex++) {
         size_t len = strlen(&trace.stringBuffer[stringBufferOffset]);
@@ -1827,7 +1836,11 @@ void ProfileBuffer::AddJITInfoForRange(
   // We can only process JitReturnAddr entries if we have a JSContext.
   MOZ_RELEASE_ASSERT(aContext);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  aRangeStart = fb_mod_prof_max_u64(aRangeStart, BufferRangeStart());
+#else
   aRangeStart = std::max(aRangeStart, BufferRangeStart());
+#endif
   aJITFrameInfo.AddInfoForRange(
       aRangeStart, BufferRangeEnd(), aContext,
       [&](const std::function<void(void*, uint64_t)>& aJITAddressConsumer) {

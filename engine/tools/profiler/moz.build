@@ -189,6 +189,7 @@ LOCAL_INCLUDES += [
     "/mozglue/linker",
     "/netwerk/base",
     "/netwerk/protocol/http",
+    "/third_party/fireblood_gecko/include",
     "/toolkit/components/jsoncpp/include",
     "/toolkit/crashreporter/google-breakpad/src",
     "/tools/profiler/core/",

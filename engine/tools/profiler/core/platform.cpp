@@ -25,6 +25,9 @@
 //   SuspendAndSampleAndResumeThread() to get the register values.
 
 #include "platform.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "GeckoProfiler.h"
 #include "GeckoProfilerReporter.h"
@@ -943,7 +946,14 @@ class CorePS {
         });
 
     if (foundPageIter != sInstance->mRegisteredPages.end()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_prof_is_about_blank(
+              reinterpret_cast<const uint8_t*>(
+                  (*foundPageIter)->Url().BeginReading()),
+              static_cast<uint64_t>((*foundPageIter)->Url().Length())) != 0) {
+#else
       if ((*foundPageIter)->Url().EqualsLiteral("about:blank")) {
+#endif
         // When a BrowsingContext is loaded, the first url loaded in it will be
         // about:blank, and if the principal matches, the first document loaded
         // in it will share an inner window. That's why we should delete the
@@ -1182,11 +1192,20 @@ struct LiveProfiledThreadData {
 //
 class ActivePS {
  private:
+#ifdef MOZ_FIREBLOOD_GECKO
+  static uint32_t ChunkSizeForEntries(uint32_t aEntries) {
+    return fb_mod_prof_chunk_size(uint64_t(ClampToAllowedEntries(aEntries)),
+                                  uint64_t(scBytesPerEntry),
+                                  uint64_t(scMinimumNumberOfChunks),
+                                  uint64_t(scMaximumChunkSize));
+  }
+#else
   constexpr static uint32_t ChunkSizeForEntries(uint32_t aEntries) {
     return uint32_t(std::min(size_t(ClampToAllowedEntries(aEntries)) *
                                  scBytesPerEntry / scMinimumNumberOfChunks,
                              size_t(scMaximumChunkSize)));
   }
+#endif
 
   static uint32_t AdjustFeatures(uint32_t aFeatures,
                                  uint32_t /*aFilterCount*/) {
@@ -1458,7 +1477,17 @@ class ActivePS {
     }
 
     for (uint32_t i = 0; i < sInstance->mFilters.length(); ++i) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      const char* fb_a = sInstance->mFilters[i].c_str();
+      const char* fb_b = aFilters[i];
+      if (fb_mod_pref_is_same_cstr(
+              reinterpret_cast<const uint8_t*>(fb_a),
+              static_cast<uint64_t>(::strlen(fb_a)),
+              reinterpret_cast<const uint8_t*>(fb_b),
+              static_cast<uint64_t>(::strlen(fb_b))) == 0) {
+#else
       if (strcmp(sInstance->mFilters[i].c_str(), aFilters[i]) != 0) {
+#endif
         return false;
       }
     }
@@ -3706,6 +3735,28 @@ static bool StartsWith(const nsACString& string, const char (&prefix)[N]) {
 }
 
 static JS::ProfilingCategoryPair InferJavaCategory(nsACString& aName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_mod_prof_java_category(
+      reinterpret_cast<const uint8_t*>(aName.BeginReading()),
+      static_cast<uint64_t>(aName.Length()))) {
+    case 1:
+      return JS::ProfilingCategoryPair::IDLE;
+    case 2:
+      return JS::ProfilingCategoryPair::JAVA_BLOCKED;
+    case 3:
+      return JS::ProfilingCategoryPair::JAVA_ANDROID;
+    case 4:
+      return JS::ProfilingCategoryPair::JAVA_MOZILLA;
+    case 5:
+      return JS::ProfilingCategoryPair::JAVA_LANGUAGE;
+    case 6:
+      return JS::ProfilingCategoryPair::JAVA_KOTLIN;
+    case 7:
+      return JS::ProfilingCategoryPair::JAVA_ANDROIDX;
+    default:
+      return JS::ProfilingCategoryPair::OTHER;
+  }
+#else
   if (aName.EqualsLiteral("android.os.MessageQueue.nativePollOnce()")) {
     return JS::ProfilingCategoryPair::IDLE;
   }
@@ -3729,6 +3780,7 @@ static JS::ProfilingCategoryPair InferJavaCategory(nsACString& aName) {
     return JS::ProfilingCategoryPair::JAVA_ANDROIDX;
   }
   return JS::ProfilingCategoryPair::OTHER;
+#endif
 }
 
 // Marker type for Java markers without any details.
@@ -5815,7 +5867,13 @@ NS_IMETHODIMP GeckoProfilerReporter::CollectReports(
 NS_IMPL_ISUPPORTS(GeckoProfilerReporter, nsIMemoryReporter)
 
 static uint32_t ParseFeature(const char* aFeature, bool aIsStartup) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aFeature && fb_mod_prof_is_default_feature(
+                      reinterpret_cast<const uint8_t*>(aFeature),
+                      static_cast<uint64_t>(::strlen(aFeature))) != 0) {
+#else
   if (strcmp(aFeature, "default") == 0) {
+#endif
     return (aIsStartup ? (DefaultFeatures() | StartupExtraDefaultFeatures())
                        : DefaultFeatures()) &
            AvailableFeatures();

@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "ProfileAdditionalInformation.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "ipc/IPCMessageUtilsSpecializations.h"
 #include "jsapi.h"
@@ -59,8 +62,14 @@ bool IsSourceFileWithinGreDir(nsIURI* aURI) {
   if (NS_FAILED(uri->GetScheme(scheme))) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_prof_is_resolvable_scheme(
+          reinterpret_cast<const uint8_t*>(scheme.BeginReading()),
+          static_cast<uint64_t>(scheme.Length())) != 0) {
+#else
   if (scheme.EqualsLiteral("chrome") || scheme.EqualsLiteral("resource") ||
       scheme.EqualsLiteral("moz-src")) {
+#endif
     nsCOMPtr<nsIURI> resolved;
     if (NS_FAILED(mozilla::scache::ResolveURI(uri, getter_AddRefs(resolved))) ||
         !resolved) {
