@@ -17007,6 +17007,55 @@ uint32_t fb_dom_xhr_is_auth_or_referer_u8(
     const uint8_t *src_ptr,
     uint64_t src_len);
 
+/* Wave 15: dom/crypto/WebCryptoTask, dom/fetch/{Request,Fetch},
+ *          dom/websocket/WebSocket, dom/workers/RuntimeService,
+ *          dom/svg/SVGAnimatedPathSegList */
+uint32_t fb_dom_wc_hash_kind_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+uint32_t fb_dom_wc_hash_block_size_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+uint32_t fb_dom_wc_aes_alg_kind_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+uint32_t fb_dom_wc_sig_alg_kind_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_wc_is_valid_aes_key_bits(
+    uint32_t bits);
+
+int32_t fb_dom_wc_is_valid_sym_key_bytes(
+    uint64_t len);
+
+int32_t fb_dom_wc_is_hmac_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_fetch_is_head_or_get_u8(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_fetch_is_wildcard_mime_u8(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+uint32_t fb_dom_ws_scheme_kind_u8(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+uint32_t fb_dom_worker_low_mem_kind_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+uint32_t fb_dom_svg_path_seg_is_move_or_arc_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

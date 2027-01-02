@@ -4,6 +4,10 @@
 
 #include "SVGAnimatedPathSegList.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <utility>
 
 #include "SVGPathSegListSMILType.h"
@@ -60,11 +64,23 @@ class MOZ_STACK_CLASS SVGPathSegmentInitWrapper final {
       : mInit(aSVGPathSegment) {}
 
   bool IsMove() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_dom_svg_path_seg_is_move_or_arc_u16(
+               reinterpret_cast<const uint16_t*>(mInit.mType.BeginReading()),
+               mInit.mType.Length()) == 1;
+#else
     return mInit.mType.EqualsLiteral("M") || mInit.mType.EqualsLiteral("m");
+#endif
   }
 
   bool IsArc() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_dom_svg_path_seg_is_move_or_arc_u16(
+               reinterpret_cast<const uint16_t*>(mInit.mType.BeginReading()),
+               mInit.mType.Length()) == 2;
+#else
     return mInit.mType.EqualsLiteral("A") || mInit.mType.EqualsLiteral("a");
+#endif
   }
 
   bool IsValid() const {

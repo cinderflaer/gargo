@@ -4,6 +4,10 @@
 
 #include "Request.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "js/Value.h"
 #include "mozilla/ErrorResult.h"
 #include "mozilla/StaticPrefs_dom.h"
@@ -430,7 +434,13 @@ SafeRefPtr<Request> Request::Constructor(
     nsAutoCString method;
     request->GetMethod(method);
     // method is guaranteed to be uppercase due to step 14.2 above.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_fetch_is_head_or_get_u8(
+            reinterpret_cast<const uint8_t*>(method.BeginReading()),
+            method.Length()) != 0) {
+#else
     if (method.EqualsLiteral("HEAD") || method.EqualsLiteral("GET")) {
+#endif
       aRv.ThrowTypeError("HEAD or GET Request cannot have a body.");
       return nullptr;
     }

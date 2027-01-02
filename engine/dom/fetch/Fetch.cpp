@@ -4,6 +4,10 @@
 
 #include "Fetch.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "BodyExtractor.h"
 #include "FetchChild.h"
 #include "FetchObserver.h"
@@ -1636,7 +1640,13 @@ void FetchBody<Derived>::GetMimeType(nsACString& aMimeType,
     nsAutoCString temporaryEssence;
     temporaryMimeType->GetEssence(temporaryEssence);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_fetch_is_wildcard_mime_u8(
+            reinterpret_cast<const uint8_t*>(temporaryEssence.BeginReading()),
+            temporaryEssence.Length()) != 0) {
+#else
     if (temporaryEssence.EqualsLiteral("*/*")) {
+#endif
       continue;
     }
 

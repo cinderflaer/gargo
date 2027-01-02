@@ -4,6 +4,10 @@
 
 #include "RuntimeService.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <algorithm>
 
 #include "GeckoProfiler.h"
@@ -2187,12 +2191,23 @@ RuntimeService::Observe(nsISupports* aSubject, const char* aTopic,
     nsDependentString data(aData);
     // Don't continue to GC/CC if we are in an ongoing low-memory state since
     // its very slow and it likely won't help us anyway.
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t lmKind = fb_dom_worker_low_mem_kind_u16(
+        reinterpret_cast<const uint16_t*>(data.BeginReading()), data.Length());
+    if (lmKind == 2) {
+      return NS_OK;
+    }
+    if (lmKind == 1) {
+      SetLowMemoryStateAllWorkers(true);
+    }
+#else
     if (data.EqualsLiteral(LOW_MEMORY_ONGOING_DATA)) {
       return NS_OK;
     }
     if (data.EqualsLiteral(LOW_MEMORY_DATA)) {
       SetLowMemoryStateAllWorkers(true);
     }
+#endif
     GarbageCollectAllWorkers(/* shrinking = */ true);
     CycleCollectAllWorkers();
     MemoryPressureAllWorkers();

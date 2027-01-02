@@ -2191,6 +2191,20 @@ nsresult WebSocketImpl::ParseURL(const nsAString& aURL, nsIURI* aBaseURI) {
   rv = parsedURL->GetQuery(query);
   NS_ENSURE_SUCCESS(rv, NS_ERROR_DOM_SYNTAX_ERR);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t wsScheme = fb_dom_ws_scheme_kind_u8(
+      reinterpret_cast<const uint8_t*>(scheme.BeginReading()),
+      scheme.Length());
+  if (wsScheme == 1) {
+    mSecure = false;
+    mPort = (port == -1) ? DEFAULT_WS_SCHEME_PORT : port;
+  } else if (wsScheme == 2) {
+    mSecure = true;
+    mPort = (port == -1) ? DEFAULT_WSS_SCHEME_PORT : port;
+  } else {
+    return NS_ERROR_DOM_SYNTAX_ERR;
+  }
+#else
   if (scheme.LowerCaseEqualsLiteral("ws")) {
     mSecure = false;
     mPort = (port == -1) ? DEFAULT_WS_SCHEME_PORT : port;
@@ -2200,6 +2214,7 @@ nsresult WebSocketImpl::ParseURL(const nsAString& aURL, nsIURI* aBaseURI) {
   } else {
     return NS_ERROR_DOM_SYNTAX_ERR;
   }
+#endif
 
   rv =
       nsContentUtils::GetWebExposedOriginSerialization(parsedURL, mUTF16Origin);

@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/WebCryptoTask.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "cryptohi.h"
 #include "jsapi.h"
 #include "mozilla/SharedThreadPool.h"
@@ -123,6 +127,11 @@ static nsresult Coerce(JSContext* aCx, T& aTarget, const OOS& aAlgorithm) {
 }
 
 inline size_t MapHashAlgorithmNameToBlockSize(const nsString& aName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<size_t>(fb_dom_wc_hash_block_size_u16(
+      reinterpret_cast<const uint16_t*>(aName.BeginReading()),
+      aName.Length()));
+#else
   if (aName.EqualsLiteral(WEBCRYPTO_ALG_SHA1) ||
       aName.EqualsLiteral(WEBCRYPTO_ALG_SHA256)) {
     return 512;
@@ -134,24 +143,35 @@ inline size_t MapHashAlgorithmNameToBlockSize(const nsString& aName) {
   }
 
   return 0;
+#endif
 }
 
 inline nsresult GetKeyLengthForAlgorithmIfSpecified(
     JSContext* aCx, const nsString& aAlgName, const ObjectOrString& aAlgorithm,
     Maybe<size_t>& aLength) {
   // Read AES key length from given algorithm object.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wc_aes_alg_kind_u16(
+          reinterpret_cast<const uint16_t*>(aAlgName.BeginReading()),
+          aAlgName.Length()) != 0) {
+#else
   if (aAlgName.EqualsLiteral(WEBCRYPTO_ALG_AES_CBC) ||
       aAlgName.EqualsLiteral(WEBCRYPTO_ALG_AES_CTR) ||
       aAlgName.EqualsLiteral(WEBCRYPTO_ALG_AES_GCM) ||
       aAlgName.EqualsLiteral(WEBCRYPTO_ALG_AES_KW)) {
+#endif
     RootedDictionary<AesDerivedKeyParams> params(aCx);
     nsresult rv = Coerce(aCx, params, aAlgorithm);
     if (NS_FAILED(rv)) {
       return rv;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wc_is_valid_aes_key_bits(params.mLength) == 0) {
+#else
     if (params.mLength != 128 && params.mLength != 192 &&
         params.mLength != 256) {
+#endif
       return NS_ERROR_DOM_OPERATION_ERR;
     }
 
@@ -161,7 +181,13 @@ inline nsresult GetKeyLengthForAlgorithmIfSpecified(
 
   // Read HMAC key length from given algorithm object or
   // determine key length as the block size of the given hash.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wc_is_hmac_u16(
+          reinterpret_cast<const uint16_t*>(aAlgName.BeginReading()),
+          aAlgName.Length()) != 0) {
+#else
   if (aAlgName.EqualsLiteral(WEBCRYPTO_ALG_HMAC)) {
+#endif
     RootedDictionary<HmacDerivedKeyParams> params(aCx);
     nsresult rv = Coerce(aCx, params, aAlgorithm);
     if (NS_FAILED(rv)) {
@@ -234,6 +260,22 @@ inline bool MapOIDTagToNamedCurve(SECOidTag aOIDTag, nsString& aResult) {
 }
 
 inline SECOidTag MapHashAlgorithmNameToOID(const nsString& aName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_dom_wc_hash_kind_u16(
+      reinterpret_cast<const uint16_t*>(aName.BeginReading()),
+      aName.Length())) {
+    case 1:
+      return SEC_OID_SHA1;
+    case 2:
+      return SEC_OID_SHA256;
+    case 3:
+      return SEC_OID_SHA384;
+    case 4:
+      return SEC_OID_SHA512;
+    default:
+      return SEC_OID_UNKNOWN;
+  }
+#else
   SECOidTag hashOID(SEC_OID_UNKNOWN);
 
   if (aName.EqualsLiteral(WEBCRYPTO_ALG_SHA1)) {
@@ -247,10 +289,27 @@ inline SECOidTag MapHashAlgorithmNameToOID(const nsString& aName) {
   }
 
   return hashOID;
+#endif
 }
 
 inline CK_MECHANISM_TYPE MapHashAlgorithmNameToMgfMechanism(
     const nsString& aName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_dom_wc_hash_kind_u16(
+      reinterpret_cast<const uint16_t*>(aName.BeginReading()),
+      aName.Length())) {
+    case 1:
+      return CKG_MGF1_SHA1;
+    case 2:
+      return CKG_MGF1_SHA256;
+    case 3:
+      return CKG_MGF1_SHA384;
+    case 4:
+      return CKG_MGF1_SHA512;
+    default:
+      return UNKNOWN_CK_MECHANISM;
+  }
+#else
   CK_MECHANISM_TYPE mech(UNKNOWN_CK_MECHANISM);
 
   if (aName.EqualsLiteral(WEBCRYPTO_ALG_SHA1)) {
@@ -264,6 +323,7 @@ inline CK_MECHANISM_TYPE MapHashAlgorithmNameToMgfMechanism(
   }
 
   return mech;
+#endif
 }
 
 // Implementation of WebCryptoTask methods
@@ -460,14 +520,25 @@ class AesTask : public ReturnArrayBufferViewTask, public DeferredData {
     }
 
     // Check that we got a reasonable key
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wc_is_valid_sym_key_bytes(mSymKey.Length()) == 0) {
+#else
     if ((mSymKey.Length() != 16) && (mSymKey.Length() != 24) &&
         (mSymKey.Length() != 32)) {
+#endif
       mEarlyRv = NS_ERROR_DOM_DATA_ERR;
       return;
     }
 
     // Cache parameters depending on the specific algorithm
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t aesKind = fb_dom_wc_aes_alg_kind_u16(
+        reinterpret_cast<const uint16_t*>(aAlgName.BeginReading()),
+        aAlgName.Length());
+    if (aesKind == 1) {
+#else
     if (aAlgName.EqualsLiteral(WEBCRYPTO_ALG_AES_CBC)) {
+#endif
       CHECK_KEY_ALGORITHM(aKey.Algorithm(), WEBCRYPTO_ALG_AES_CBC);
 
       mMechanism = CKM_AES_CBC_PAD;
@@ -483,7 +554,11 @@ class AesTask : public ReturnArrayBufferViewTask, public DeferredData {
         mEarlyRv = NS_ERROR_DOM_OPERATION_ERR;
         return;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (aesKind == 2) {
+#else
     } else if (aAlgName.EqualsLiteral(WEBCRYPTO_ALG_AES_CTR)) {
+#endif
       CHECK_KEY_ALGORITHM(aKey.Algorithm(), WEBCRYPTO_ALG_AES_CTR);
 
       mMechanism = CKM_AES_CTR;
@@ -501,7 +576,11 @@ class AesTask : public ReturnArrayBufferViewTask, public DeferredData {
       }
 
       mCounterLength = params.mLength;
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (aesKind == 3) {
+#else
     } else if (aAlgName.EqualsLiteral(WEBCRYPTO_ALG_AES_GCM)) {
+#endif
       CHECK_KEY_ALGORITHM(aKey.Algorithm(), WEBCRYPTO_ALG_AES_GCM);
 
       mMechanism = CKM_AES_GCM;
@@ -988,11 +1067,22 @@ class AsymmetricSignVerifyTask : public WebCryptoTask {
 
     nsString hashAlgName;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t sigKind = fb_dom_wc_sig_alg_kind_u16(
+        reinterpret_cast<const uint16_t*>(aAlgName.BeginReading()),
+        aAlgName.Length());
+    if (sigKind == 1) {
+#else
     if (aAlgName.EqualsLiteral(WEBCRYPTO_ALG_RSASSA_PKCS1)) {
+#endif
       mAlgorithm = Algorithm::RSA_PKCS1;
       CHECK_KEY_ALGORITHM(aKey.Algorithm(), WEBCRYPTO_ALG_RSASSA_PKCS1);
       hashAlgName = aKey.Algorithm().mRsa.mHash.mName;
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (sigKind == 2) {
+#else
     } else if (aAlgName.EqualsLiteral(WEBCRYPTO_ALG_RSA_PSS)) {
+#endif
       mAlgorithm = Algorithm::RSA_PSS;
       CHECK_KEY_ALGORITHM(aKey.Algorithm(), WEBCRYPTO_ALG_RSA_PSS);
 
@@ -1016,7 +1106,11 @@ class AsymmetricSignVerifyTask : public WebCryptoTask {
       }
 
       mSaltLength = params.mSaltLength;
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (sigKind == 3) {
+#else
     } else if (aAlgName.EqualsLiteral(WEBCRYPTO_ALG_ECDSA)) {
+#endif
       mAlgorithm = Algorithm::ECDSA;
       CHECK_KEY_ALGORITHM(aKey.Algorithm(), WEBCRYPTO_ALG_ECDSA);
 
