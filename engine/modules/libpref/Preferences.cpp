@@ -5618,17 +5618,29 @@ nsresult PreferencesImpl::ResetUserPrefs() {
 bool Preferences::AllowOffMainThreadSave() {
   // Put in a preference that allows us to disable off main thread preference
   // file save.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pref4_omt_uninit(sPImpl->mAllowOMTPrefWrite) != 0) {
+#else
   if (sPImpl->mAllowOMTPrefWrite < 0) {
+#endif
     bool value = false;
     Preferences::GetBool("preferences.allow.omt-write", &value);
     sPImpl->mAllowOMTPrefWrite = value ? 1 : 0;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_mod_pref4_omt_enabled(sPImpl->mAllowOMTPrefWrite) != 0;
+#else
   return !!sPImpl->mAllowOMTPrefWrite;
+#endif
 }
 
 nsresult Preferences::SavePrefFileBlocking() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pref4_is_dirty(sPImpl->mDirty ? 1 : 0) != 0) {
+#else
   if (sPImpl->mDirty) {
+#endif
     return sPImpl->SavePrefFileInternal(nullptr,
                                         PreferencesImpl::SaveMethod::Blocking);
   }
@@ -5663,11 +5675,19 @@ Preferences::BackupPrefFile(nsIFile* aFile, nsIPrefOverrideMap* aJSOverrideMap,
                             JSContext* aCx, Promise** aPromise) {
   MOZ_ASSERT(NS_IsMainThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pref4_null_file(aFile ? 1 : 0) != 0) {
+#else
   if (!aFile) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pref4_has_curr_file(sPImpl->mCurrentFile ? 1 : 0) != 0) {
+#else
   if (sPImpl->mCurrentFile) {
+#endif
     bool equalsCurrent = false;
     nsresult rv = aFile->Equals(sPImpl->mCurrentFile, &equalsCurrent);
 
@@ -5675,7 +5695,11 @@ Preferences::BackupPrefFile(nsIFile* aFile, nsIPrefOverrideMap* aJSOverrideMap,
       return rv;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pref4_has_equals_curr(equalsCurrent ? 1 : 0) != 0) {
+#else
     if (equalsCurrent) {
+#endif
       return NS_ERROR_INVALID_ARG;
     }
   }
@@ -5756,8 +5780,14 @@ void Preferences::SetPreference(const dom::Pref& aDomPref) {
   //   `pref` will be valueless. We will end up adding and removing the value
   //   needlessly, but that's ok because this case is rare.
   //
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pref4_no_pref_values(pref->HasDefaultValue() ? 1 : 0,
+                                  pref->HasUserValue() ? 1 : 0,
+                                  pref->IsSanitized() ? 1 : 0) != 0) {
+#else
   if (!pref->HasDefaultValue() && !pref->HasUserValue() &&
       !pref->IsSanitized()) {
+#endif
     // If the preference exists in the shared map, we need to keep the dynamic
     // entry around to mask it.
     if (gSharedMap->Has(pref->Name())) {
@@ -5805,7 +5835,15 @@ bool Preferences::ArePrefsInitedInContentProcess() {
 
 NS_IMETHODIMP
 Preferences::GetBranch(const char* aPrefRoot, nsIPrefBranch** aRetVal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pref4_has_pref_root(
+          aPrefRoot != nullptr ? 1 : 0,
+          aPrefRoot ? static_cast<int32_t>(
+                          static_cast<unsigned char>(*aPrefRoot))
+                    : 0) != 0) {
+#else
   if ((nullptr != aPrefRoot) && (*aPrefRoot != '\0')) {
+#endif
     // TODO: Cache this stuff and allow consumers to share branches (hold weak
     // references, I think).
     RefPtr<nsPrefBranch> prefBranch =
@@ -5822,7 +5860,15 @@ Preferences::GetBranch(const char* aPrefRoot, nsIPrefBranch** aRetVal) {
 
 NS_IMETHODIMP
 Preferences::GetDefaultBranch(const char* aPrefRoot, nsIPrefBranch** aRetVal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pref4_empty_default_root(
+          aPrefRoot == nullptr ? 1 : 0,
+          aPrefRoot ? static_cast<int32_t>(
+                          static_cast<unsigned char>(aPrefRoot[0]))
+                    : 0) != 0) {
+#else
   if (!aPrefRoot || !aPrefRoot[0]) {
+#endif
     nsCOMPtr<nsIPrefBranch> root(sPImpl->mDefaultRootBranch);
     root.forget(aRetVal);
     return NS_OK;

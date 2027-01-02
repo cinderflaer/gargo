@@ -1004,11 +1004,21 @@ static bool ShouldIncludeEdge(JS::CompartmentSet* compartments,
 
   JS::Compartment* compartment = edge.referent.compartment();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_heap2_keep_comp(
+          compartment ? 1 : 0,
+          compartment ? (compartments->has(compartment) ? 1 : 0) : 0) != 0) {
+#else
   if (!compartment || compartments->has(compartment)) {
+#endif
     return true;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_heap2_has_policy(policy ? 1 : 0) != 0) {
+#else
   if (policy) {
+#endif
     *policy = CoreDumpWriter::EXCLUDE_EDGES;
   }
 
@@ -1225,7 +1235,12 @@ class MOZ_STACK_CLASS StreamWriter : public CoreDumpWriter {
 
         protobufEdge->set_referent(ubiEdge.referent.identifier());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_heap2_write_edge_name(wantNames ? 1 : 0,
+                                         ubiEdge.name ? 1 : 0) != 0) {
+#else
         if (wantNames && ubiEdge.name) {
+#endif
           TwoByteString edgeName(std::move(ubiEdge.name));
           if (NS_WARN_IF(!attachTwoByteString(
                   edgeName,
@@ -1321,7 +1336,11 @@ class MOZ_STACK_CLASS HeapSnapshotHandler {
     // serialized into the core dump. Serializing a node also serializes each of
     // its edges, and if we are traversing a given edge, we must have already
     // visited and serialized the origin node and its edges.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_heap2_not_first_edge(first ? 1 : 0) != 0) return true;
+#else
     if (!first) return true;
+#endif
 
     CoreDumpWriter::EdgePolicy policy;
     if (!ShouldIncludeEdge(compartments, origin, edge, &policy)) {
@@ -1334,7 +1353,14 @@ class MOZ_STACK_CLASS HeapSnapshotHandler {
 
     nodeCount++;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_heap2_exclude_edges(
+            static_cast<int32_t>(policy),
+            static_cast<int32_t>(CoreDumpWriter::EXCLUDE_EDGES)) != 0)
+      traversal.abandonReferent();
+#else
     if (policy == CoreDumpWriter::EXCLUDE_EDGES) traversal.abandonReferent();
+#endif
 
     return writer.writeNode(edge.referent, policy);
   }
@@ -1463,7 +1489,14 @@ static already_AddRefed<nsIOutputStream> getCoreDumpOutputStream(
     rv.Throw(NS_ERROR_UNEXPECTED);
     return nullptr;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_heap2_resp_is_nsresult(
+          static_cast<int32_t>(response.type()),
+          static_cast<int32_t>(OpenHeapSnapshotTempFileResponse::Tnsresult)) !=
+      0) {
+#else
   if (response.type() == OpenHeapSnapshotTempFileResponse::Tnsresult) {
+#endif
     rv.Throw(response.get_nsresult());
     return nullptr;
   }

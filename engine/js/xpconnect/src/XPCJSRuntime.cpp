@@ -2272,7 +2272,14 @@ class OrphanReporter : public JS::ObjectPrivateVisitor {
     // this node belongs to, measure the sub-tree's size and then record its
     // root so we don't measure it again.
     nsCOMPtr<nsINode> orphanTree = node->SubtreeRoot();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcrt3_skip_orphan(
+            orphanTree ? 1 : 0,
+            orphanTree ? (mState.HaveSeenPtr(orphanTree.get()) ? 1 : 0) : 0) !=
+        0) {
+#else
     if (!orphanTree || mState.HaveSeenPtr(orphanTree.get())) {
+#endif
       return 0;
     }
 
@@ -2501,7 +2508,12 @@ void JSReporter::CollectReports(WindowPaths* windowPaths,
 
   // Although wasm guard pages aren't committed in memory they can be very
   // large and contribute greatly to vsize and so are worth reporting.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt3_has_wasm_guard(
+          static_cast<uint64_t>(rtStats.runtime.wasmGuardPages)) != 0) {
+#else
   if (rtStats.runtime.wasmGuardPages > 0) {
+#endif
     REPORT_BYTES(
         "wasm-guard-pages"_ns, KIND_OTHER, rtStats.runtime.wasmGuardPages,
         "Guard pages mapped after the end of wasm memories, reserved for "
@@ -2509,7 +2521,12 @@ void JSReporter::CollectReports(WindowPaths* windowPaths,
         " to RSS, only vsize.");
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt3_has_wasm_stacks(
+          static_cast<uint64_t>(rtStats.runtime.wasmContStacks)) != 0) {
+#else
   if (rtStats.runtime.wasmContStacks > 0) {
+#endif
     REPORT_BYTES(
         "wasm-cont-stacks"_ns, KIND_OTHER, rtStats.runtime.wasmContStacks,
         "Memory mapped for wasm continuation stacks (JS Promise Integration "

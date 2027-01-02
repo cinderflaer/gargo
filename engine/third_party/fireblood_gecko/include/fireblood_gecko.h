@@ -14162,6 +14162,58 @@ int32_t fb_mod_pref3_is_suspect_count(uint32_t cur_cnt, uint32_t suspect_cnt);
 int32_t fb_mod_pref3_has_prefs(uint64_t prefs_ptr);
 int32_t fb_mod_pref3_not_shutdown(int32_t is_shutdown);
 
+/* Milestone Wave 85: +50 O(1) helpers across 7 mega core xul files (951 fb_mod_*) */
+int64_t fb_mod_prof2_safe_js_int(uint64_t val);
+int32_t fb_mod_prof2_has_phys_cpus(int32_t cores);
+int32_t fb_mod_prof2_has_logic_cpus(int32_t count);
+int32_t fb_mod_prof2_prefix_too_long(uint64_t prefix_len, uint64_t str_len);
+int32_t fb_mod_perm4_both_match(int32_t origin_eq, int32_t type_eq);
+int32_t fb_mod_perm4_key_mismatch_nonempty(int32_t key_eq, int32_t key_empty);
+int32_t fb_mod_perm4_is_initializing(int32_t state, int32_t init_state);
+int32_t fb_mod_perm4_not_db_initialized(int32_t state, int32_t db_init_state);
+int32_t fb_mod_perm4_skip_perm_line(int32_t is_empty, int32_t first_char);
+int32_t fb_mod_perm4_bad_line_parts(uint64_t len);
+int32_t fb_mod_stor4_ok_nonempty_path(int32_t succeeded, int32_t is_empty);
+int32_t fb_mod_stor4_ok_no_ckpt(int32_t srv, int32_t sqlite_ok, int32_t no_ckpt);
+int32_t fb_mod_stor4_sqlite_err(int32_t srv, int32_t sqlite_ok);
+int32_t fb_mod_stor4_rm_fn_sqlite_err(int32_t srv, int32_t sqlite_ok);
+int32_t fb_mod_stor4_clear_progress(int32_t has_handler, int32_t granularity);
+int32_t fb_mod_stor4_low_disk_space(int64_t avail, int64_t min_bytes);
+int32_t fb_mod_stor4_sqlite_ok(int32_t srv, int32_t sqlite_ok);
+int32_t fb_mod_pref4_omt_uninit(int32_t val);
+int32_t fb_mod_pref4_omt_enabled(int32_t val);
+int32_t fb_mod_pref4_is_dirty(int32_t dirty);
+int32_t fb_mod_pref4_null_file(int32_t has_file);
+int32_t fb_mod_pref4_has_curr_file(int32_t has_file);
+int32_t fb_mod_pref4_has_equals_curr(int32_t equals_curr);
+int32_t fb_mod_pref4_no_pref_values(int32_t has_def, int32_t has_user, int32_t is_sanitized);
+int32_t fb_mod_pref4_has_pref_root(int32_t not_null, int32_t first_byte);
+int32_t fb_mod_pref4_empty_default_root(int32_t is_null, int32_t first_byte);
+int32_t fb_mod_appwin2_resolve_h(int32_t spec_h, int32_t cur_h);
+int32_t fb_mod_appwin2_resolve_w(int32_t spec_w, int32_t cur_w);
+int32_t fb_mod_appwin2_is_fullscreen(int32_t mode, int32_t fs_mode);
+int32_t fb_mod_appwin2_is_maximized(int32_t mode, int32_t max_mode);
+int32_t fb_mod_appwin2_diff_window(int32_t same_win);
+int32_t fb_mod_appwin2_stagger_x(int32_t req_x, int32_t bounced_x, int32_t offset);
+int32_t fb_mod_appwin2_bounce_right(int32_t bounced_x, int32_t req_x, int32_t spec_w, int32_t x_most);
+int32_t fb_mod_appwin2_bounce_left(int32_t bounced_x, int32_t req_x, int32_t screen_x);
+int32_t fb_mod_appwin2_bounce_bottom(int32_t req_y, int32_t spec_h, int32_t y_most);
+int32_t fb_mod_appwin2_keep_trying(int32_t bounced_x, int32_t bounced_y);
+int32_t fb_mod_appwin2_size_diff_zero(int32_t size_diff);
+int32_t fb_mod_appwin2_dir_multiplier(int32_t is_inner_to_outer);
+int32_t fb_mod_appwin2_id_empty(int32_t is_empty);
+int32_t fb_mod_appwin2_is_size_attr(int32_t is_w, int32_t is_h);
+int32_t fb_mod_appwin2_persist_id_empty(int32_t is_empty);
+int32_t fb_mod_xpcrt3_skip_orphan(int32_t has_tree, int32_t seen);
+int32_t fb_mod_xpcrt3_has_wasm_guard(uint64_t bytes);
+int32_t fb_mod_xpcrt3_has_wasm_stacks(uint64_t bytes);
+int32_t fb_mod_heap2_keep_comp(int32_t has_comp, int32_t in_set);
+int32_t fb_mod_heap2_has_policy(int32_t has_policy);
+int32_t fb_mod_heap2_write_edge_name(int32_t want_names, int32_t has_name);
+int32_t fb_mod_heap2_not_first_edge(int32_t is_first);
+int32_t fb_mod_heap2_exclude_edges(int32_t policy, int32_t exclude_val);
+int32_t fb_mod_heap2_resp_is_nsresult(int32_t resp_type, int32_t nsres_type);
+
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 
 #define FB_GFX_MIME_NONE 0

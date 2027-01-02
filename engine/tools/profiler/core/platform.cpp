@@ -3400,7 +3400,11 @@ static inline bool DoPeriodicSample(
 const static uint64_t kJS_MAX_SAFE_UINTEGER = +9007199254740991ULL;
 
 static int64_t SafeJSInteger(uint64_t aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_mod_prof2_safe_js_int(aValue);
+#else
   return aValue <= kJS_MAX_SAFE_UINTEGER ? int64_t(aValue) : -1;
+#endif
 }
 
 static void AddSharedLibraryInfoToStream(JSONWriter& aWriter,
@@ -3789,11 +3793,21 @@ static void StreamMetaJSCustomObject(
     aWriter.StringProperty("CPUName",
                            aPreRecordedMetaInformation.mProcessInfoCpuName);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_prof2_has_phys_cpus(
+          aPreRecordedMetaInformation.mProcessInfoCpuCores) != 0) {
+#else
   if (aPreRecordedMetaInformation.mProcessInfoCpuCores > 0) {
+#endif
     aWriter.IntProperty("physicalCPUs",
                         aPreRecordedMetaInformation.mProcessInfoCpuCores);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_prof2_has_logic_cpus(
+          aPreRecordedMetaInformation.mProcessInfoCpuCount) != 0) {
+#else
   if (aPreRecordedMetaInformation.mProcessInfoCpuCount > 0) {
+#endif
     aWriter.IntProperty("logicalCPUs",
                         aPreRecordedMetaInformation.mProcessInfoCpuCount);
   }
@@ -3879,7 +3893,13 @@ static void StreamPages(PSLockRef aLock, SpliceableJSONWriter& aWriter) {
 #if defined(GP_OS_android)
 template <int N>
 static bool StartsWith(const nsACString& string, const char (&prefix)[N]) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_prof2_prefix_too_long(static_cast<uint64_t>(N - 1),
+                                   static_cast<uint64_t>(string.Length())) !=
+      0) {
+#else
   if (N - 1 > string.Length()) {
+#endif
     return false;
   }
   return memcmp(string.Data(), prefix, N - 1) == 0;

@@ -1141,12 +1141,17 @@ bool AppWindow::LoadPositionFromXUL(int32_t aSpecWidth, int32_t aSpecHeight) {
   {
     CSSIntSize currentSize =
         RoundedToInt(devRect.Size() / UnscaledDevicePixelsPerCSSPixel());
+#ifdef MOZ_FIREBLOOD_GECKO
+    cssSize.height = fb_mod_appwin2_resolve_h(aSpecHeight, currentSize.height);
+    cssSize.width = fb_mod_appwin2_resolve_w(aSpecWidth, currentSize.width);
+#else
     if (aSpecHeight <= 0) {
       cssSize.height = currentSize.height;
     }
     if (aSpecWidth <= 0) {
       cssSize.width = currentSize.width;
     }
+#endif
   }
 
   // Obtain the position information from the <xul:window> element.
@@ -1320,7 +1325,13 @@ bool AppWindow::UpdateWindowStateFromMiscXULAttributes() {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appwin2_is_fullscreen(
+          static_cast<int32_t>(sizeMode),
+          static_cast<int32_t>(nsSizeMode_Fullscreen)) != 0) {
+#else
   if (sizeMode == nsSizeMode_Fullscreen) {
+#endif
     nsCOMPtr<mozIDOMWindowProxy> ourWindow;
     GetWindowDOMWindow(getter_AddRefs(ourWindow));
     auto* piWindow = nsPIDOMWindowOuter::From(ourWindow);
@@ -1328,7 +1339,13 @@ bool AppWindow::UpdateWindowStateFromMiscXULAttributes() {
   } else {
     // For maximized windows, ignore the XUL size and position attributes,
     // as setting them would set the window back to normal sizemode.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_appwin2_is_maximized(
+            static_cast<int32_t>(sizeMode),
+            static_cast<int32_t>(nsSizeMode_Maximized)) != 0) {
+#else
     if (sizeMode == nsSizeMode_Maximized) {
+#endif
       mIgnoreXULSize = true;
       mIgnoreXULPosition = true;
     }
@@ -1415,7 +1432,12 @@ void AppWindow::StaggerPosition(int32_t& aRequestedX, int32_t& aRequestedY,
       windowList->GetNext(getter_AddRefs(supportsWindow));
 
       nsCOMPtr<nsIAppWindow> listAppWindow(do_QueryInterface(supportsWindow));
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_appwin2_diff_window(listAppWindow == ourAppWindow ? 1 : 0) !=
+          0) {
+#else
       if (listAppWindow != ourAppWindow) {
+#endif
         int32_t listX, listY;
         nsCOMPtr<nsIBaseWindow> listBaseWindow(
             do_QueryInterface(supportsWindow));
@@ -1435,28 +1457,48 @@ void AppWindow::StaggerPosition(int32_t& aRequestedX, int32_t& aRequestedY,
             Abs(listY - aRequestedY) <= kSlop) {
 #endif
           // collision! offset and start over
+#ifdef MOZ_FIREBLOOD_GECKO
+          aRequestedX =
+              fb_mod_appwin2_stagger_x(aRequestedX, bouncedX, kOffset);
+#else
           if (bouncedX & 0x1)
             aRequestedX -= kOffset;
           else
             aRequestedX += kOffset;
+#endif
           aRequestedY += kOffset;
 
           if (gotScreen) {
             // if we're moving to the right and we need to bounce...
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_mod_appwin2_bounce_right(bouncedX, aRequestedX, aSpecWidth,
+                                            screenRect.XMost()) != 0) {
+#else
             if (!(bouncedX & 0x1) &&
                 ((aRequestedX + aSpecWidth) > screenRect.XMost())) {
+#endif
               aRequestedX = screenRect.XMost() - aSpecWidth;
               ++bouncedX;
             }
 
             // if we're moving to the left and we need to bounce...
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_mod_appwin2_bounce_left(bouncedX, aRequestedX,
+                                           screenRect.X()) != 0) {
+#else
             if ((bouncedX & 0x1) && aRequestedX < screenRect.X()) {
+#endif
               aRequestedX = screenRect.X();
               ++bouncedX;
             }
 
             // if we hit the bottom then bounce to the top
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_mod_appwin2_bounce_bottom(aRequestedY, aSpecHeight,
+                                             screenRect.YMost()) != 0) {
+#else
             if (aRequestedY + aSpecHeight > screenRect.YMost()) {
+#endif
               aRequestedY = screenRect.Y();
               ++bouncedY;
             }
@@ -1465,7 +1507,11 @@ void AppWindow::StaggerPosition(int32_t& aRequestedX, int32_t& aRequestedY,
           /* loop around again,
              but it's time to give up once we've covered the screen.
              there's a potential infinite loop with lots of windows. */
+#ifdef MOZ_FIREBLOOD_GECKO
+          keepTrying = fb_mod_appwin2_keep_trying(bouncedX, bouncedY) != 0;
+#else
           keepTrying = bouncedX < 2 || bouncedY == 0;
+#endif
           break;
         }
       }
@@ -1586,11 +1632,20 @@ static void ConvertWindowSize(nsIAppWindow* aWin, const nsAtom* aAttr,
                          ? aWin->GetOuterToInnerWidthDifferenceInCSSPixels()
                          : aWin->GetOuterToInnerHeightDifferenceInCSSPixels();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appwin2_size_diff_zero(sizeDiff) != 0) {
+#else
   if (!sizeDiff) {
+#endif
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t multiplier = fb_mod_appwin2_dir_multiplier(
+      aDirection == ConversionDirection::InnerToOuter ? 1 : 0);
+#else
   int32_t multiplier = aDirection == ConversionDirection::InnerToOuter ? 1 : -1;
+#endif
 
   CopyASCIItoUTF16(nsPrintfCString("%d", size + multiplier * sizeDiff),
                    aInOutString);
@@ -1611,7 +1666,11 @@ nsresult AppWindow::GetPersistentValue(const nsAtom* aAttr, nsAString& aValue) {
   nsAutoString windowElementId;
   docShellElement->GetId(windowElementId);
   // Elements must have an ID to be persisted.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appwin2_id_empty(windowElementId.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (windowElementId.IsEmpty()) {
+#endif
     return NS_OK;
   }
 
@@ -1638,7 +1697,12 @@ nsresult AppWindow::GetPersistentValue(const nsAtom* aAttr, nsAString& aValue) {
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appwin2_is_size_attr(aAttr == nsGkAtoms::width ? 1 : 0,
+                                  aAttr == nsGkAtoms::height ? 1 : 0) != 0) {
+#else
   if (aAttr == nsGkAtoms::width || aAttr == nsGkAtoms::height) {
+#endif
     // Convert attributes from outer size to inner size for top-level
     // windows, see bug 1444525 & co.
     ConvertWindowSize(this, aAttr, ConversionDirection::OuterToInner, aValue);
@@ -1657,7 +1721,12 @@ nsresult AppWindow::GetDocXulStoreKeys(nsString& aUriSpec,
   docShellElement->GetId(aWindowElementId);
   // Match the behavior of XULPersist and only persist values if the element
   // has an ID.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appwin2_persist_id_empty(aWindowElementId.IsEmpty() ? 1 : 0) !=
+      0) {
+#else
   if (aWindowElementId.IsEmpty()) {
+#endif
     return NS_OK;
   }
 

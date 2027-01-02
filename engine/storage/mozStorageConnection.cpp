@@ -2450,7 +2450,12 @@ nsresult Connection::initializeClone(Connection* aClone, bool aReadOnly) {
 #endif
         nsCString path;
         rv = stmt->GetUTF8String(2, path);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_stor4_ok_nonempty_path(NS_SUCCEEDED(rv) ? 1 : 0,
+                                          path.IsEmpty() ? 1 : 0) != 0) {
+#else
         if (NS_SUCCEEDED(rv) && !path.IsEmpty()) {
+#endif
           nsCOMPtr<mozIStorageStatement> attachStmt;
           rv = aClone->CreateStatement("ATTACH DATABASE :path AS "_ns + name,
                                        getter_AddRefs(attachStmt));
@@ -2531,7 +2536,11 @@ nsresult Connection::initializeClone(Connection* aClone, bool aReadOnly) {
     int noCheckpoint = 0;
     int srv = ::sqlite3_db_config(mDBConn, SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, -1,
                                   &noCheckpoint);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_stor4_ok_no_ckpt(srv, SQLITE_OK, noCheckpoint ? 1 : 0) != 0) {
+#else
     if (srv == SQLITE_OK && noCheckpoint) {
+#endif
       rv = aClone->DisableCheckpointOnClose();
       NS_ENSURE_SUCCESS(rv, rv);
     }
@@ -3218,7 +3227,11 @@ Connection::CreateFunction(const nsACString& aFunctionName,
   int srv = ::sqlite3_create_function(
       mDBConn, nsPromiseFlatCString(aFunctionName).get(), aNumArguments,
       SQLITE_ANY, aFunction, basicFunctionHelper, nullptr, nullptr);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_stor4_sqlite_err(srv, SQLITE_OK) != 0) return convertResultCode(srv);
+#else
   if (srv != SQLITE_OK) return convertResultCode(srv);
+#endif
 
   FunctionInfo info = {aFunction, aNumArguments};
   mFunctions.InsertOrUpdate(aFunctionName, info);
@@ -3246,7 +3259,11 @@ Connection::RemoveFunction(const nsACString& aFunctionName) {
   int srv = ::sqlite3_create_function(
       mDBConn, nsPromiseFlatCString(aFunctionName).get(), entry->numArgs,
       SQLITE_ANY, nullptr, nullptr, nullptr, nullptr);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_stor4_rm_fn_sqlite_err(srv, SQLITE_OK) != 0) return convertResultCode(srv);
+#else
   if (srv != SQLITE_OK) return convertResultCode(srv);
+#endif
 
   entry.Remove();
 
@@ -3269,7 +3286,11 @@ Connection::SetProgressHandler(int32_t aGranularity,
   SQLiteMutexAutoLock lockedScope(sharedDBMutex);
   NS_IF_ADDREF(*_oldHandler = mProgressHandler);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_stor4_clear_progress(aHandler ? 1 : 0, aGranularity) != 0) {
+#else
   if (!aHandler || aGranularity <= 0) {
+#endif
     aHandler = nullptr;
     aGranularity = 0;
   }
@@ -3318,7 +3339,13 @@ Connection::SetGrowthIncrement(int32_t aChunkSize,
   int64_t bytesAvailable;
   rv = mDatabaseFile->GetDiskSpaceAvailable(&bytesAvailable);
   NS_ENSURE_SUCCESS(rv, rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_stor4_low_disk_space(
+          bytesAvailable,
+          static_cast<int64_t>(MIN_AVAILABLE_BYTES_PER_CHUNKED_GROWTH)) != 0) {
+#else
   if (bytesAvailable < MIN_AVAILABLE_BYTES_PER_CHUNKED_GROWTH) {
+#endif
     return NS_ERROR_FILE_TOO_BIG;
   }
 
@@ -3327,7 +3354,11 @@ Connection::SetGrowthIncrement(int32_t aChunkSize,
       aDatabaseName.Length() ? nsPromiseFlatCString(aDatabaseName).get()
                              : nullptr,
       SQLITE_FCNTL_CHUNK_SIZE, &aChunkSize);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_stor4_sqlite_ok(srv, SQLITE_OK) != 0) {
+#else
   if (srv == SQLITE_OK) {
+#endif
     mGrowthChunkSize = aChunkSize;
   }
 #endif

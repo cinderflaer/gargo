@@ -3986,7 +3986,12 @@ void PermissionManager::MaybeAddReadEntryFromMigration(
   // We convert a migration to a ReadEntry only if we don't have an existing
   // ReadEntry for the same origin + type.
   for (const ReadEntry& entry : mReadEntries) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_perm4_both_match(entry.mOrigin == aOrigin ? 1 : 0,
+                                entry.mType == aType ? 1 : 0) != 0) {
+#else
     if (entry.mOrigin == aOrigin && entry.mType == aType) {
+#endif
       return;
     }
   }
@@ -4128,7 +4133,12 @@ bool PermissionManager::GetPermissionsFromOriginOrKey(
       // If the keys don't match, and we aren't getting the default "" key, then
       // we can exit early. We have to keep looking if we're getting the default
       // key, as we may see a preload permission which should be transmitted.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_perm4_key_mismatch_nonempty(
+              aKey == permissionKey ? 1 : 0, aKey.IsEmpty() ? 1 : 0) != 0) {
+#else
       if (aKey != permissionKey && !aKey.IsEmpty()) {
+#endif
         continue;
       }
     } else if (aOrigin != entry.GetKey()->mOrigin) {
@@ -4367,7 +4377,12 @@ bool PermissionManager::PermissionAvailableInternal(nsIPrincipal* aPrincipal,
 }
 
 void PermissionManager::EnsureReadCompleted() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_perm4_is_initializing(static_cast<int32_t>(mState),
+                                   static_cast<int32_t>(eInitializing)) != 0) {
+#else
   if (mState == eInitializing) {
+#endif
     while (mState == eInitializing) {
       mMonitor.AssertCurrentThreadOwns();
       mMonitor.Wait();
@@ -4383,7 +4398,13 @@ void PermissionManager::EnsureReadCompleted() {
       ENSURE_NOT_CHILD_PROCESS_NORET;
 
       nsTArray<uint32_t> userContextIds = GetUserContextIdsUnlocked();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_perm4_not_db_initialized(
+              static_cast<int32_t>(mState),
+              static_cast<int32_t>(eDBInitialized)) != 0) {
+#else
       if (mState != eDBInitialized) {
+#endif
         // The state changed while the monitor was released.
         EnsureReadCompleted();
         return;
@@ -4468,7 +4489,16 @@ void PermissionManager::ConsumeDefaultsInputStream(
     rv = NS_ReadLine(aInputStream, &lineBuffer, line, &isMore);
     NS_ENSURE_SUCCESS_VOID(rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_perm4_skip_perm_line(
+            line.IsEmpty() ? 1 : 0,
+            line.IsEmpty() ? 0
+                           : static_cast<int32_t>(
+                                 static_cast<unsigned char>(line.First()))) !=
+        0) {
+#else
     if (line.IsEmpty() || line.First() == '#') {
+#endif
       continue;
     }
 
@@ -4477,7 +4507,12 @@ void PermissionManager::ConsumeDefaultsInputStream(
     // Split the line at tabs
     ParseString(line, '\t', lineArray);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_perm4_bad_line_parts(
+            static_cast<uint64_t>(lineArray.Length())) != 0) {
+#else
     if (lineArray.Length() != 4) {
+#endif
       continue;
     }
 
