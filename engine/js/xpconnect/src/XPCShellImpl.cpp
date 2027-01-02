@@ -198,7 +198,12 @@ static bool GetLocationProperty(JSContext* cx, unsigned argc, Value* vp) {
       RootedObject scope(cx, JS::CurrentGlobalOrNull(cx));
       nsresult rv = nsXPConnect::XPConnect()->WrapNative(
           cx, scope, location, NS_GET_IID(nsIFile), locationObj.address());
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xsh_has_location_ok(NS_SUCCEEDED(rv) ? 1 : 0,
+                                     locationObj ? 1 : 0) != 0) {
+#else
       if (NS_SUCCEEDED(rv) && locationObj) {
+#endif
         args.rval().setObject(*locationObj);
       }
     }
@@ -217,14 +222,23 @@ static bool GetLine(JSContext* cx, char* bufp, size_t bufsize, FILE* file,
   while (true) {
     if (fgets(line, sizeof line, file)) {
       size_t linelen = strlen(line);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xsh_line_too_long(static_cast<uint64_t>(linelen),
+                                   static_cast<uint64_t>(bufsize)) != 0) {
+#else
       if (linelen >= bufsize) {
+#endif
         fprintf(gErrFile, "JS console: input line too long, exiting\n");
         return false;
       }
       memcpy(bufp, line, linelen + 1);
       return true;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xsh_errno_not_eintr(errno, EINTR) != 0) {
+#else
     if (errno != EINTR) {
+#endif
       return false;
     }
   }
@@ -239,7 +253,11 @@ static bool ReadLine(JSContext* cx, unsigned argc, Value* vp) {
   RootedString str(cx);
 
   /* If a prompt was specified, construct the string */
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xsh_has_prompt_arg(static_cast<uint64_t>(args.length())) != 0) {
+#else
   if (args.length() > 0) {
+#endif
     str = JS::ToString(cx, args[0]);
     if (!str) {
       return false;
@@ -256,6 +274,16 @@ static bool ReadLine(JSContext* cx, unsigned argc, Value* vp) {
 
   /* Strip newline character added by GetLine() */
   unsigned int buflen = strlen(buf);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xsh_buflen_zero(buflen) != 0) {
+    if (feof(gInFile)) {
+      args.rval().setNull();
+      return true;
+    }
+  } else if (fb_mod_xsh_is_newline(static_cast<uint8_t>(buf[buflen - 1])) != 0) {
+    buflen = fb_mod_xsh_dec_buflen(buflen);
+  }
+#else
   if (buflen == 0) {
     if (feof(gInFile)) {
       args.rval().setNull();
@@ -264,6 +292,7 @@ static bool ReadLine(JSContext* cx, unsigned argc, Value* vp) {
   } else if (buf[buflen - 1] == '\n') {
     --buflen;
   }
+#endif
 
   /* Turn buf into a JSString */
   str = JS_NewStringCopyN(cx, buf, buflen);

@@ -2744,9 +2744,15 @@ static void MergeStacks(
       void* addr = (void*)aNativeStack.mPCs[nativeIndex];
       aCollector.CollectNativeLeafAddr(addr);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof3_native_idx_nonneg(nativeIndex) != 0) {
+      nativeIndex = fb_mod_prof3_dec_native_idx(nativeIndex);
+    }
+#else
     if (nativeIndex >= 0) {
       nativeIndex--;
     }
+#endif
   }
 
   // Update the JS context with the current profile sample buffer generation.
@@ -2802,23 +2808,51 @@ static void DoFramePointerBacktrace(
   void* previousResumeSp = nullptr;
 
   for (;;) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof3_valid_fp_regs(
+            static_cast<uint64_t>(reinterpret_cast<uintptr_t>(regs.mSP)),
+            static_cast<uint64_t>(reinterpret_cast<uintptr_t>(regs.mFP)),
+            static_cast<uint64_t>(reinterpret_cast<uintptr_t>(stackEnd))) == 0) {
+#else
     if (!(regs.mSP && regs.mSP <= regs.mFP && regs.mFP <= stackEnd)) {
+#endif
       break;
     }
     FramePointerStackWalk(StackWalkCallback,
+#ifdef MOZ_FIREBLOOD_GECKO
+                          fb_mod_prof3_frame_walk_rem(
+                              static_cast<uint32_t>(MAX_NATIVE_FRAMES),
+                              static_cast<uint32_t>(aNativeStack.mCount)),
+#else
                           uint32_t(MAX_NATIVE_FRAMES - aNativeStack.mCount),
+#endif
                           &aNativeStack, reinterpret_cast<void**>(regs.mFP),
                           const_cast<void*>(stackEnd));
 
     if constexpr (!StackWalkControl::scIsSupported) {
       break;
     } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_prof3_native_full(
+              static_cast<uint32_t>(aNativeStack.mCount),
+              static_cast<uint32_t>(MAX_NATIVE_FRAMES)) != 0) {
+        // No room to add more frames.
+        break;
+      }
+      if (fb_mod_prof3_no_resume_info(
+              aStackWalkControlIfSupported ? 1 : 0,
+              aStackWalkControlIfSupported
+                  ? static_cast<uint64_t>(
+                        aStackWalkControlIfSupported->ResumePointCount())
+                  : 0u) != 0) {
+#else
       if (aNativeStack.mCount >= MAX_NATIVE_FRAMES) {
         // No room to add more frames.
         break;
       }
       if (!aStackWalkControlIfSupported ||
           aStackWalkControlIfSupported->ResumePointCount() == 0) {
+#endif
         // No resume information.
         break;
       }
@@ -2904,12 +2938,27 @@ static void DoMozStackWalkBacktrace(
     if constexpr (!StackWalkControl::scIsSupported) {
       break;
     } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_prof3_native_full(
+              static_cast<uint32_t>(aNativeStack.mCount),
+              static_cast<uint32_t>(MAX_NATIVE_FRAMES)) != 0) {
+        // No room to add more frames.
+        break;
+      }
+      if (fb_mod_prof3_no_resume_info(
+              aStackWalkControlIfSupported ? 1 : 0,
+              aStackWalkControlIfSupported
+                  ? static_cast<uint64_t>(
+                        aStackWalkControlIfSupported->ResumePointCount())
+                  : 0u) != 0) {
+#else
       if (aNativeStack.mCount >= MAX_NATIVE_FRAMES) {
         // No room to add more frames.
         break;
       }
       if (!aStackWalkControlIfSupported ||
           aStackWalkControlIfSupported->ResumePointCount() == 0) {
+#endif
         // No resume information.
         break;
       }
@@ -3152,12 +3201,27 @@ void DoNativeBacktraceDirect(const void* stackTop, NativeStack& aNativeStack,
     if constexpr (!StackWalkControl::scIsSupported) {
       break;
     } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_prof3_native_full(
+              static_cast<uint32_t>(aNativeStack.mCount),
+              static_cast<uint32_t>(MAX_NATIVE_FRAMES)) != 0) {
+        // No room to add more frames.
+        break;
+      }
+      if (fb_mod_prof3_no_resume_info(
+              aStackWalkControlIfSupported ? 1 : 0,
+              aStackWalkControlIfSupported
+                  ? static_cast<uint64_t>(
+                        aStackWalkControlIfSupported->ResumePointCount())
+                  : 0u) != 0) {
+#else
       if (aNativeStack.mCount >= MAX_NATIVE_FRAMES) {
         // No room to add more frames.
         break;
       }
       if (!aStackWalkControlIfSupported ||
           aStackWalkControlIfSupported->ResumePointCount() == 0) {
+#endif
         // No resume information.
         break;
       }

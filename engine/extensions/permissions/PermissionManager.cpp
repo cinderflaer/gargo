@@ -3125,7 +3125,11 @@ NS_IMETHODIMP PermissionManager::GetAllByTypeSince(
     const nsACString& aPrefix, int64_t aSince,
     nsTArray<RefPtr<nsIPermission>>& aResult) {
   // Check that aSince is a reasonable point in time, not in the future
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pm3_since_in_future(aSince, PR_Now() / PR_USEC_PER_MSEC) != 0) {
+#else
   if (aSince > (PR_Now() / PR_USEC_PER_MSEC)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -3285,12 +3289,22 @@ nsresult PermissionManager::GetAllForPrincipalHelper(
       PermissionEntry perm = permEntry;
       nsTArray<PermissionEntry>::index_type index = 0;
       for (const auto& strippedPerm : strippedPerms) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_pm3_same_stripped_type(strippedPerm.mType, permEntry.mType) != 0) {
+          perm = strippedPerm;
+          strippedPerms.RemoveElementAt(index);
+          break;
+        }
+        index = static_cast<decltype(index)>(
+            fb_mod_pm3_idx_inc(static_cast<uint64_t>(index)));
+#else
         if (strippedPerm.mType == permEntry.mType) {
           perm = strippedPerm;
           strippedPerms.RemoveElementAt(index);
           break;
         }
         index++;
+#endif
       }
 
       RefPtr<nsIPermission> permission = Permission::Create(
@@ -3492,7 +3506,12 @@ nsresult PermissionManager::RemoveAllModifiedSince(int64_t aModificationTime) {
   ENSURE_NOT_CHILD_PROCESS;
   return RemovePermissionEntries(
       [aModificationTime](const PermissionEntry& aPermEntry) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        return fb_mod_pm3_mod_since_le(aModificationTime,
+                                         aPermEntry.mModificationTime) != 0;
+#else
         return aModificationTime <= aPermEntry.mModificationTime;
+#endif
       });
 }
 

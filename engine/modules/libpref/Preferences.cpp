@@ -4704,7 +4704,13 @@ void Preferences::AddSizeOfIncludingThis(MallocSizeOf aMallocSizeOf,
 
 /* static */
 uint32_t Preferences::GetCallbackCount() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_mod_pref3_cb_total(
+      static_cast<uint32_t>(sPImpl->mMirrorCallbacks.Count()),
+      static_cast<uint32_t>(sPImpl->mCallbacks.Count()));
+#else
   return sPImpl->mMirrorCallbacks.Count() + sPImpl->mCallbacks.Count();
+#endif
 }
 
 MOZ_DEFINE_MALLOC_SIZE_OF(PrefCallbackTrieMallocSizeOf)
@@ -4868,7 +4874,11 @@ PreferenceServiceReporter::CollectReports(
 
     // Keep track of preferences that have a suspiciously large number of
     // referents (a symptom of a leak).
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pref3_is_suspect_count(currentCount, kSuspectReferentCount) != 0) {
+#else
     if (currentCount == kSuspectReferentCount) {
+#endif
       suspectPreferences.AppendElement(callback->GetDomain());
     }
   }
@@ -5177,13 +5187,22 @@ bool Preferences::InitStaticMembers() {
         do_GetService(NS_PREFSERVICE_CONTRACTID);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_mod_pref3_has_prefs(
+             static_cast<uint64_t>(reinterpret_cast<uintptr_t>(sPreferences.get()))) != 0;
+#else
   return sPreferences != nullptr;
+#endif
 }
 
 /* static */
 void Preferences::Shutdown() {
   MOZ_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pref3_not_shutdown(sShutdown ? 1 : 0) != 0) {
+#else
   if (!sShutdown) {
+#endif
     sShutdown = true;  // Don't create the singleton instance after here.
     if (sCallbackSweepRunner) {
       sCallbackSweepRunner->Cancel();

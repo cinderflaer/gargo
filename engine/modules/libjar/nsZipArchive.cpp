@@ -817,7 +817,14 @@ nsresult nsZipArchive::BuildFileList(
          ((sig = xtolong(buf)) == CENTRALSIG)) {
 #endif
     // Make sure there is enough data available.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_za3_central_short(
+            static_cast<uint64_t>(reinterpret_cast<uintptr_t>(buf)),
+            static_cast<uint64_t>(reinterpret_cast<uintptr_t>(endp)),
+            static_cast<uint64_t>(ZIPCENTRAL_SIZE)) != 0) {
+#else
     if ((buf > endp) || (endp - buf < ZIPCENTRAL_SIZE)) {
+#endif
       return NS_ERROR_FILE_CORRUPTED;
     }
 
@@ -875,7 +882,11 @@ nsresult nsZipArchive::BuildFileList(
             ? fb_mod_zip_read_le32(buf, static_cast<uint64_t>(endp - buf))
             : 0;
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_za3_bad_end_sig(sig, ENDSIG, ENDSIG64) != 0) {
+#else
   if (sig != ENDSIG && sig != ENDSIG64) {
+#endif
     return NS_ERROR_FILE_CORRUPTED;
   }
 
@@ -897,7 +908,11 @@ nsresult nsZipArchive::BuildSynthetics() {
   // Do this when all ziptable has scanned to prevent double entries.
   for (auto* item : mFiles) {
     for (; item != nullptr; item = item->next) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_za3_is_synthetic(item->isSynthetic ? 1 : 0) != 0) continue;
+#else
       if (item->isSynthetic) continue;
+#endif
 
       //-- add entries for directories in the current item's path
       //-- go from end to beginning, because then we can stop trying
@@ -989,11 +1004,20 @@ uint32_t nsZipArchive::GetDataOffset(nsZipItem* aItem) {
   MOZ_DIAGNOSTIC_ASSERT(len <= UINT32_MAX, "mLen > 2GB");
   const uint8_t* data = mFd->mFileData;
   offset = aItem->LocalOffset();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_za3_local_bad_offset(len, offset,
+                                  static_cast<uint32_t>(ZIPLOCAL_SIZE)) != 0) {
+#else
   if (len < ZIPLOCAL_SIZE || offset > len - ZIPLOCAL_SIZE) {
+#endif
     return 0;
   }
   // Check there's enough space for the signature
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_za3_offset_gt_len(offset, mFd->mLen) != 0) {
+#else
   if (offset > mFd->mLen) {
+#endif
     NS_WARNING("Corrupt local offset in JAR file");
     return 0;
   }
@@ -1042,9 +1066,21 @@ const uint8_t* nsZipArchive::GetData(nsZipItem* aItem) {
 
   MMAP_FAULT_HANDLER_BEGIN_HANDLE(mFd)
   // -- check if there is enough source data in the file
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_za3_zero_offset(offset) != 0 ||
+      fb_mod_za3_len_lt_size(mFd->mLen, aItem->Size()) != 0 ||
+      fb_mod_za3_off_gt_rem(offset, mFd->mLen, aItem->Size()) != 0 ||
+      fb_mod_za3_stored_mismatch(aItem->Compression(),
+                                 static_cast<uint16_t>(STORED),
+                                 aItem->Size(), aItem->RealSize()) != 0 ||
+      fb_mod_za3_bad_data_range(offset, mFd->mLen, aItem->Size(),
+                                aItem->RealSize(), aItem->Compression(),
+                                static_cast<uint16_t>(STORED)) != 0) {
+#else
   if (!offset || mFd->mLen < aItem->Size() ||
       offset > mFd->mLen - aItem->Size() ||
       (aItem->Compression() == STORED && aItem->Size() != aItem->RealSize())) {
+#endif
     return nullptr;
   }
   MMAP_FAULT_HANDLER_CATCH(nullptr)

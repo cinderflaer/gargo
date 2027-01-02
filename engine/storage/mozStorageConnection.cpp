@@ -1823,14 +1823,25 @@ nsresult Connection::setClosedState() {
 }
 
 bool Connection::operationSupported(ConnectionOperation aOperationType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_conn3_op_is_async(static_cast<int32_t>(aOperationType),
+                               static_cast<int32_t>(ASYNCHRONOUS)) != 0) {
+#else
   if (aOperationType == ASYNCHRONOUS) {
+#endif
     // Async operations are supported for all connections, on any thread.
     return true;
   }
   // Sync operations are supported for sync connections (on any thread), and
   // async connections on a background thread.
   MOZ_ASSERT(aOperationType == SYNCHRONOUS);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_mod_conn3_sync_supported(static_cast<int32_t>(mSupportedOperations),
+                                     static_cast<int32_t>(SYNCHRONOUS),
+                                     NS_IsMainThread() ? 1 : 0) != 0;
+#else
   return mSupportedOperations == SYNCHRONOUS || !NS_IsMainThread();
+#endif
 }
 
 nsresult Connection::ensureOperationSupported(
@@ -1867,7 +1878,12 @@ bool Connection::isConnectionReadyOnThisThread() {
 
 bool Connection::isClosing() {
   MutexAutoLock lockedScope(sharedAsyncExecutionMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_mod_conn3_is_closing(mAsyncExecutionThreadShuttingDown ? 1 : 0,
+                                 mConnectionClosed ? 1 : 0) != 0;
+#else
   return mAsyncExecutionThreadShuttingDown && !mConnectionClosed;
+#endif
 }
 
 bool Connection::isClosed() {
@@ -1953,7 +1969,11 @@ nsresult Connection::internalClose(sqlite3* aNativeConnection) {
 
   int srv = ::sqlite3_close(aNativeConnection);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_conn3_is_busy(srv, SQLITE_BUSY) != 0) {
+#else
   if (srv == SQLITE_BUSY) {
+#endif
     {
       // Nothing else should change the connection or statements status until we
       // are done here.
@@ -1987,7 +2007,11 @@ nsresult Connection::internalClose(sqlite3* aNativeConnection) {
                "the statements have been finalized.");
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_conn3_close_ok(srv, SQLITE_OK) != 0) {
+#else
   if (srv == SQLITE_OK) {
+#endif
     sharedDBMutex.destroy();
   } else {
     MOZ_ASSERT(false,
@@ -2053,7 +2077,11 @@ int Connection::stepStatement(sqlite3* aNativeConnection,
 
   (void)::sqlite3_extended_result_codes(aNativeConnection, 0);
   // Drop off the extended result bits of the result code.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_mod_conn3_base_rc(srv);
+#else
   return srv & 0xFF;
+#endif
 }
 
 int Connection::prepareStatement(sqlite3* aNativeConnection,

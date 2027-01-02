@@ -375,7 +375,12 @@ nsresult nsXPCWrappedJS::DelegatedQueryInterface(REFNSIID aIID,
 
     // Do the same thing we do for the "check for any existing wrapper" case
     // above.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wjsc2_ok_and_wrapper(NS_SUCCEEDED(rv) ? 1 : 0,
+                                    wrapper ? 1 : 0) != 0) {
+#else
     if (NS_SUCCEEDED(rv) && wrapper) {
+#endif
       *aInstancePtr = wrapper.forget().take()->GetXPTCStub();
     }
     return rv;
@@ -401,7 +406,12 @@ nsresult nsXPCWrappedJS::DelegatedQueryInterface(REFNSIID aIID,
     RefPtr<nsXPCWrappedJS> wrapper;
     nsresult rv =
         nsXPCWrappedJS::GetNewOrUsed(ccx, jsobj, aIID, getter_AddRefs(wrapper));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wjsc2_ok_and_wrapper(NS_SUCCEEDED(rv) ? 1 : 0,
+                                    wrapper ? 1 : 0) != 0) {
+#else
     if (NS_SUCCEEDED(rv) && wrapper) {
+#endif
       // We need to go through the QueryInterface logic to make
       // this return the right thing for the various 'special'
       // interfaces; e.g.  nsISimpleEnumerator.
@@ -523,7 +533,12 @@ void nsXPCWrappedJS::CleanupOutparams(const nsXPTMethodInfo* info,
     MOZ_ASSERT(param.IsIndirect(), "Outparams are always indirect");
 
     // Don't try to clear optional out params that are not set.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wjsc2_skip_optional(param.IsOptional() ? 1 : 0,
+                                   nativeParams[i].val.p ? 1 : 0) != 0) {
+#else
     if (param.IsOptional() && !nativeParams[i].val.p) {
+#endif
       continue;
     }
 
@@ -715,7 +730,12 @@ nsresult nsXPCWrappedJS::CheckForException(XPCCallContext& ccx,
             }
           }
         }
-        if (nullptr != scriptError) {
+      #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wjsc2_has_error(
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(scriptError.get()))) != 0) {
+#else
+  if (nullptr != scriptError) {
+#endif
           consoleService->LogMessage(scriptError);
         }
       }
@@ -800,7 +820,11 @@ nsXPCWrappedJS::CallMethod(uint16_t methodIndex, const nsXPTMethodInfo* info,
 
   // [optional_argc] has a different calling convention, which we don't
   // support for JS-implemented components.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wjsc2_wants_opt_argc(info->WantsOptArgc() ? 1 : 0) != 0) {
+#else
   if (info->WantsOptArgc()) {
+#endif
     const char* str =
         "IDL methods marked with [optional_argc] may not "
         "be implemented in JS";
@@ -823,9 +847,15 @@ nsXPCWrappedJS::CallMethod(uint16_t methodIndex, const nsXPTMethodInfo* info,
   // XXX ASSUMES that retval is last arg. The xpidl compiler ensures this.
   uint8_t paramCount = info->ParamCount();
   uint8_t argc = paramCount;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wjsc2_has_retval(info->HasRetval() ? 1 : 0) != 0) {
+    argc = fb_mod_wjsc2_adj_argc(argc);
+  }
+#else
   if (info->HasRetval()) {
     argc -= 1;
   }
+#endif
 
   if (!scriptEval.StartEvaluating(scope)) {
     goto pre_call_clean_up;

@@ -525,7 +525,11 @@ static bool XPC_WN_OnlyIWrite_AddPropertyStub(JSContext* cx, HandleObject obj,
   THROW_AND_RETURN_IF_BAD_WRAPPER(cx, wrapper);
 
   // Allow only XPConnect to add/set the property
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wnops2_resolve_name_eq((ccx.GetResolveName() == id) ? 1 : 0) != 0) {
+#else
   if (ccx.GetResolveName() == id) {
+#endif
     return true;
   }
 
@@ -549,7 +553,11 @@ bool XPC_WN_Shared_Enumerate(JSContext* cx, HandleObject obj) {
 
   // Since we aren't going to enumerate tearoff names and the prototype
   // handles non-mutated members, we can do this potential short-circuit.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wnops2_no_mutated_set(wrapper->HasMutatedSet() ? 1 : 0) != 0) {
+#else
   if (!wrapper->HasMutatedSet()) {
+#endif
     return true;
   }
 
@@ -642,13 +650,22 @@ void XPC_WN_NoHelper_Finalize(JS::GCContext* gcx, JSObject* obj) {
 /* static */
 void XPCWrappedNative::Trace(JSTracer* trc, JSObject* obj) {
   const JSClass* clazz = JS::GetClass(obj);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wnops2_is_dom_global(clazz->flags, JSCLASS_DOM_GLOBAL) != 0) {
+#else
   if (clazz->flags & JSCLASS_DOM_GLOBAL) {
+#endif
     mozilla::dom::TraceProtoAndIfaceCache(trc, obj);
   }
   MOZ_ASSERT(clazz->isWrappedNative());
 
   XPCWrappedNative* wrapper = XPCWrappedNative::Get(obj);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wnops2_has_live_wrapper(
+          wrapper ? 1 : 0, (wrapper && wrapper->IsValid()) ? 1 : 0) != 0) {
+#else
   if (wrapper && wrapper->IsValid()) {
+#endif
     wrapper->TraceInside(trc);
   }
 }
@@ -664,12 +681,21 @@ static bool XPC_WN_NoHelper_Resolve(JSContext* cx, HandleObject obj,
   THROW_AND_RETURN_IF_BAD_WRAPPER(cx, wrapper);
 
   XPCNativeSet* set = ccx.GetSet();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wnops2_no_set(set ? 1 : 0) != 0) {
+#else
   if (!set) {
+#endif
     return true;
   }
 
   // Don't resolve properties that are on our prototype.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wnops2_proto_member(ccx.GetInterface() ? 1 : 0,
+                                 ccx.GetStaticMemberIsLocal() ? 1 : 0) != 0) {
+#else
   if (ccx.GetInterface() && !ccx.GetStaticMemberIsLocal()) {
+#endif
     return true;
   }
 
@@ -709,7 +735,13 @@ bool XPC_WN_MaybeResolvingPropertyStub(JSContext* cx, HandleObject obj,
   XPCWrappedNative* wrapper = ccx.GetWrapper();
   THROW_AND_RETURN_IF_BAD_WRAPPER(cx, wrapper);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wnops2_is_resolving_wrapper(
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ccx.GetResolvingWrapper())),
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(wrapper))) != 0) {
+#else
   if (ccx.GetResolvingWrapper() == wrapper) {
+#endif
     return true;
   }
   return Throw(NS_ERROR_XPC_CANT_MODIFY_PROP_ON_WN, cx);
@@ -722,7 +754,13 @@ bool XPC_WN_MaybeResolvingDeletePropertyStub(JSContext* cx, HandleObject obj,
   XPCWrappedNative* wrapper = ccx.GetWrapper();
   THROW_AND_RETURN_IF_BAD_WRAPPER(cx, wrapper);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wnops2_is_resolving_wrapper(
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ccx.GetResolvingWrapper())),
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(wrapper))) != 0) {
+#else
   if (ccx.GetResolvingWrapper() == wrapper) {
+#endif
     return result.succeed();
   }
   return Throw(NS_ERROR_XPC_CANT_MODIFY_PROP_ON_WN, cx);
@@ -1129,7 +1167,11 @@ static bool XPC_WN_OnlyIWrite_Proto_AddPropertyStub(JSContext* cx,
   }
 
   // Allow XPConnect to add the property only
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wnops2_resolve_name_eq((ccx.GetResolveName() == id) ? 1 : 0) != 0) {
+#else
   if (ccx.GetResolveName() == id) {
+#endif
     return true;
   }
 
