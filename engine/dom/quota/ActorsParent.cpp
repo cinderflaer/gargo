@@ -8334,7 +8334,11 @@ nsresult QuotaManager::InitializeFlushTimer() {
           qm->FlushDirtyOriginInfos();
         }
       },
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_dom_quota_flush_ms(originInfoFlushInterval.ToMilliseconds()),
+#else
       std::ceil(originInfoFlushInterval.ToMilliseconds()),
+#endif
       nsITimer::TYPE_REPEATING_SLACK_LOW_PRIORITY,
       "FlushDirtyOriginInfosTimer"_ns, mIOThread.ref())));
 
@@ -9699,7 +9703,11 @@ void QuotaManager::LockedMaybeRecordTemporaryStorageUsageUnderflow(
 
   glean::quotamanager::TemporaryStorageUsageUnderflowExtra extra;
   extra.callSite.emplace(aCallSite);
+#ifdef MOZ_FIREBLOOD_GECKO
+  extra.magnitude.emplace(fb_dom_quota_usage_magnitude(mTemporaryStorageUsage));
+#else
   extra.magnitude.emplace(FloorLog2(Abs(mTemporaryStorageUsage)));
+#endif
   glean::quotamanager::temporary_storage_usage_underflow.Record(Some(extra));
 }
 

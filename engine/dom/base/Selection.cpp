@@ -2560,6 +2560,22 @@ nsresult AutoScroller::DoAutoScroll(nsIFrame* aFrame, nsPoint aPoint) {
       // once.
       nsRect rootRect = rootmostFrame->GetRect();
       nscoord onePx = AppUnitsPerCSSPixel();
+#ifdef MOZ_FIREBLOOD_GECKO
+      nscoord scrollAmount = fb_dom_sel_scroll_step(onePx);
+      if (fb_dom_sel_within_1px(rootRect.x, globalPoint.x, onePx)) {
+        aPoint.x -= scrollAmount;
+      } else if (fb_dom_sel_within_1px(rootRect.XMost(), globalPoint.x,
+                                       onePx)) {
+        aPoint.x += scrollAmount;
+      } else if (fb_dom_sel_within_1px(rootRect.y, globalPoint.y, onePx)) {
+        aPoint.y -= scrollAmount;
+      } else if (fb_dom_sel_within_1px(rootRect.YMost(), globalPoint.y,
+                                       onePx)) {
+        aPoint.y += scrollAmount;
+      } else {
+        break;
+      }
+#else
       nscoord scrollAmount = 10 * onePx;
       if (std::abs(rootRect.x - globalPoint.x) <= onePx) {
         aPoint.x -= scrollAmount;
@@ -2572,6 +2588,7 @@ nsresult AutoScroller::DoAutoScroll(nsIFrame* aFrame, nsPoint aPoint) {
       } else {
         break;
       }
+#endif
       done = true;
       continue;
     }

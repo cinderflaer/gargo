@@ -1117,7 +1117,12 @@ void DOMIntersectionObserver::ScheduleDelayedUpdate(
           pc->RefreshDriver()->EnsureIntersectionObservationsUpdateHappens();
         }
       },
-      uint32_t(std::ceil(aDelayMs)), nsITimer::TYPE_ONE_SHOT,
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_dom_io_ceil_delay_ms(aDelayMs),
+#else
+      uint32_t(std::ceil(aDelayMs)),
+#endif
+      nsITimer::TYPE_ONE_SHOT,
       "DOMIntersectionObserver::ScheduleDelayedUpdate"_ns);
 }
 

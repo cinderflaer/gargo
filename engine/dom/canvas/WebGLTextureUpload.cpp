@@ -32,6 +32,9 @@
 #include "mozilla/gfx/gfxVars.h"
 #include "mozilla/layers/SharedSurfacesChild.h"
 #include "nsLayoutUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace webgl {
@@ -311,34 +314,63 @@ bool WebGLTexture::ValidateTexImageSpecification(
   MOZ_ASSERT(level <= 31);
   switch (target.get()) {
     case LOCAL_GL_TEXTURE_2D:
+#ifdef MOZ_FIREBLOOD_GECKO
+      maxWidthHeight = fb_dom_webgl_upload_max_2d(limits.maxTex2dSize, level);
+      maxDepth = 1;
+      maxLevel = fb_dom_webgl_ceil_log2_u32(limits.maxTex2dSize);
+#else
       maxWidthHeight = limits.maxTex2dSize >> level;
       maxDepth = 1;
       maxLevel = CeilingLog2(limits.maxTex2dSize);
+#endif
       break;
 
     case LOCAL_GL_TEXTURE_3D:
+#ifdef MOZ_FIREBLOOD_GECKO
+      maxWidthHeight = fb_dom_webgl_upload_max_3d(limits.maxTex3dSize, level);
+      maxDepth = maxWidthHeight;
+      maxLevel = fb_dom_webgl_ceil_log2_u32(limits.maxTex3dSize);
+#else
       maxWidthHeight = limits.maxTex3dSize >> level;
       maxDepth = maxWidthHeight;
       maxLevel = CeilingLog2(limits.maxTex3dSize);
+#endif
       break;
 
     case LOCAL_GL_TEXTURE_2D_ARRAY:
+#ifdef MOZ_FIREBLOOD_GECKO
+      maxWidthHeight = fb_dom_webgl_mip_shift_dim(limits.maxTex2dSize, level);
+      maxDepth = limits.maxTexArrayLayers;
+      maxLevel = fb_dom_webgl_ceil_log2_u32(limits.maxTex2dSize);
+#else
       maxWidthHeight = limits.maxTex2dSize >> level;
       // "The maximum number of layers for two-dimensional array textures
       // (depth) must be at least MAX_ARRAY_TEXTURE_LAYERS for all levels."
       maxDepth = limits.maxTexArrayLayers;
       maxLevel = CeilingLog2(limits.maxTex2dSize);
+#endif
       break;
 
     default:  // cube maps
       MOZ_ASSERT(IsCubeMap());
+#ifdef MOZ_FIREBLOOD_GECKO
+      maxWidthHeight =
+          fb_dom_webgl_upload_max_cube(limits.maxTexCubeSize, level);
+      maxDepth = 1;
+      maxLevel = fb_dom_webgl_ceil_log2_u32(limits.maxTexCubeSize);
+#else
       maxWidthHeight = limits.maxTexCubeSize >> level;
       maxDepth = 1;
       maxLevel = CeilingLog2(limits.maxTexCubeSize);
+#endif
       break;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_dom_webgl_level_valid(level, maxLevel)) {
+#else
   if (level > maxLevel) {
+#endif
     mContext->ErrorInvalidValue("Requested level is not supported for target.");
     return false;
   }

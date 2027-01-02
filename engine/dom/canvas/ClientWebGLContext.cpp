@@ -4074,8 +4074,13 @@ Maybe<webgl::ErrorInfo> CheckFramebufferAttach(const GLenum bindImageTarget,
     default:
       MOZ_CRASH();
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  const auto maxMipLevel = fb_dom_webgl_floor_log2_u32(maxSize);
+  if (fb_dom_webgl_mip_exceeds_max(mipLevel, maxMipLevel)) {
+#else
   const auto maxMipLevel = FloorLog2(maxSize);
   if (mipLevel > maxMipLevel) {
+#endif
     return Some(webgl::ErrorInfo{LOCAL_GL_INVALID_VALUE,
                                  "`mipLevel` too large for texture target."});
   }

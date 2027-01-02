@@ -20,6 +20,9 @@
 #include "nsString.h"
 #include "nsThreadUtils.h"
 #include "nsUnicharUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using mozilla::CheckedUint32;
 
@@ -352,11 +355,19 @@ bool AttrArray::GrowBy(uint32_t aGrowSize) {
       }
     } while (capacity.value() < minCapacity.value());
   } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t shift = fb_dom_attr_ceil_log2_u32(minCapacity.value());
+    if (!fb_dom_attr_pow2_shift_valid(shift)) {
+      return false;
+    }
+    capacity = fb_dom_attr_pow2_cap(shift);
+#else
     uint32_t shift = mozilla::CeilingLog2(minCapacity.value());
     if (shift >= 32) {
       return false;
     }
     capacity = 1u << shift;
+#endif
   }
 
   return GrowTo(capacity.value());

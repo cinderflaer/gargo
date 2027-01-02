@@ -1002,12 +1002,24 @@ nsresult EditContext::GetCharacterBounds(
       // Web app didn't provide the requested bounds -
       // use either the selection or the closest available
       // character bound, whichever is closer.
+#ifdef MOZ_FIREBLOOD_GECKO
+      int64_t distanceFromSelection =
+          fb_dom_editctx_abs_dist_i64(i, mSelectionStart);
+      int64_t distanceFromClamped =
+          fb_dom_editctx_clamped_dist(indexInCodepointRects, clampedIndex);
+      if (mSelectionBounds &&
+          fb_dom_editctx_selection_closer(distanceFromSelection,
+                                          distanceFromClamped)) {
+        cssRect = *mSelectionBounds;
+      }
+#else
       int64_t distanceFromSelection = std::abs(i - mSelectionStart);
       int64_t distanceFromClamped =
           std::abs(indexInCodepointRects - clampedIndex);
       if (mSelectionBounds && distanceFromSelection < distanceFromClamped) {
         cssRect = *mSelectionBounds;
       }
+#endif
     }
     LayoutDeviceIntRect deviceRect =
         ToRootRelativeDeviceRect(*presContext, cssRect);

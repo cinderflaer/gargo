@@ -16,6 +16,9 @@
 #include "mozilla/dom/quota/ResultExtensions.h"
 #include "mozilla/dom/quota/UsageInfo.h"
 #include "mozilla/glean/DomQuotaMetrics.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #define CHECK_USAGE() \
   CheckIfUsageIsConsistent("OriginInfo::"_ns + nsDependentCString(__func__))
@@ -262,7 +265,11 @@ void OriginInfo::LockedMaybeRecordUsageUnderflow(Client::Type aClientType,
   glean::quotamanager::UsageUnderflowExtra extra;
   extra.callSite.emplace(aCallSite);
   extra.client.emplace(Client::TypeToText(aClientType));
+#ifdef MOZ_FIREBLOOD_GECKO
+  extra.magnitude.emplace(fb_dom_origin_usage_magnitude(aUsage));
+#else
   extra.magnitude.emplace(FloorLog2(Abs(aUsage)));
+#endif
   glean::quotamanager::usage_underflow.Record(Some(extra));
 }
 

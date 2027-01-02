@@ -928,11 +928,20 @@ bool EventStateManager::IsKeyboardEventUserActivity(WidgetEvent* aEvent) {
 
 static void OnTypingInteractionEnded() {
   // We don't consider a single keystroke to be typing.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_esm_typing_valid(gTypingInteractionKeyPresses)) {
+    gTypingInteraction.mInteractionCount += gTypingInteractionKeyPresses;
+    gTypingInteraction.mInteractionTimeInMilliseconds +=
+        fb_dom_esm_ceil_typing_ms(
+            (gTypingEndTime - gTypingStartTime).ToMilliseconds());
+  }
+#else
   if (gTypingInteractionKeyPresses > 1) {
     gTypingInteraction.mInteractionCount += gTypingInteractionKeyPresses;
     gTypingInteraction.mInteractionTimeInMilliseconds += static_cast<uint32_t>(
         std::ceil((gTypingEndTime - gTypingStartTime).ToMilliseconds()));
   }
+#endif
 
   gTypingInteractionKeyPresses = 0;
   gTypingStartTime = TimeStamp();

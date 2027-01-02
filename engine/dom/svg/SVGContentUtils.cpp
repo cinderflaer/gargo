@@ -657,11 +657,21 @@ Rect SVGContentUtils::RectilinearGetStrokeBounds(
   // _12, _21, _22) simply scale the stroke width in the x and y directions.
   if (FuzzyEqual(nonScalingToBounds._12, 0) &&
       FuzzyEqual(nonScalingToBounds._21, 0)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    dx = fb_dom_svg_stroke_half_scaled(aStrokeWidth, nonScalingToBounds._11);
+    dy = fb_dom_svg_stroke_half_scaled(aStrokeWidth, nonScalingToBounds._22);
+#else
     dx = (aStrokeWidth / 2.0f) * std::abs(nonScalingToBounds._11);
     dy = (aStrokeWidth / 2.0f) * std::abs(nonScalingToBounds._22);
+#endif
   } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+    dx = fb_dom_svg_stroke_half_scaled(aStrokeWidth, nonScalingToBounds._21);
+    dy = fb_dom_svg_stroke_half_scaled(aStrokeWidth, nonScalingToBounds._12);
+#else
     dx = (aStrokeWidth / 2.0f) * std::abs(nonScalingToBounds._21);
     dy = (aStrokeWidth / 2.0f) * std::abs(nonScalingToBounds._12);
+#endif
   }
 
   bounds.Inflate(dx, dy);

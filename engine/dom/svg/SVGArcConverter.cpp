@@ -5,6 +5,9 @@
 #include "SVGArcConverter.h"
 
 #include "mozilla/gfx/Matrix.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::gfx;
 
@@ -33,8 +36,13 @@ SVGArcConverter::SVGArcConverter(const Point& from, const Point& to,
 
   // Convert to center parameterization as shown in
   // http://www.w3.org/TR/SVG/implnote.html
+#ifdef MOZ_FIREBLOOD_GECKO
+  mRx = fb_dom_svg_arc_rx_abs(radii.x);
+  mRy = fb_dom_svg_arc_ry_abs(radii.y);
+#else
   mRx = std::abs(radii.x);
   mRy = std::abs(radii.y);
+#endif
 
   mSinPhi = sin(angle * kRadPerDegree);
   mCosPhi = cos(angle * kRadPerDegree);
@@ -81,11 +89,19 @@ SVGArcConverter::SVGArcConverter(const Point& from, const Point& to,
   if (!sweepFlag && dtheta > 0)
     dtheta -= 2.0 * M_PI;
   else if (sweepFlag && dtheta < 0)
+#ifdef MOZ_FIREBLOOD_GECKO
+    dtheta = fb_dom_svg_arc_wrap_dtheta(dtheta);
+#else
     dtheta += 2.0 * M_PI;
+#endif
 
   mFrom = from;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_svg_arc_is_tiny(dtheta)) {
+#else
   if (!std::isfinite(dtheta) || std::abs(dtheta) < 1e-8) {
+#endif
     // If the angle dtheta is not finite (the inputs overflowed) we can't
     // compute the arc, so draw a line instead.
     // If the angle dtheta is extremely small, then the resulting portion of the
@@ -102,8 +118,13 @@ SVGArcConverter::SVGArcConverter(const Point& from, const Point& to,
   }
 
   // Convert into cubic bezier segments <= 90deg
+#ifdef MOZ_FIREBLOOD_GECKO
+  mNumSegs = fb_dom_svg_arc_num_segs(dtheta);
+  mDelta = fb_dom_svg_arc_delta(dtheta, mNumSegs);
+#else
   mNumSegs = static_cast<int>(ceil(std::abs(dtheta / (M_PI / 2.0))));
   mDelta = dtheta / mNumSegs;
+#endif
   mT = 8.0 / 3.0 * sin(mDelta / 4.0) * sin(mDelta / 4.0) / sin(mDelta / 2.0);
 }
 

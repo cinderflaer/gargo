@@ -21811,12 +21811,22 @@ bool Document::AutomaticStorageAccessPermissionCanBeGranted(
   // session (but not to exceed 24 hours), or the value of the
   // dom.storage_access.max_concurrent_auto_grants preference, whichever is
   // higher.
+#ifdef MOZ_FIREBLOOD_GECKO
+  size_t maxConcurrentAutomaticGrants = static_cast<size_t>(
+      fb_dom_doc_max_auto_grants(
+          uniqueDomainsVisitedInPast24Hours,
+          StaticPrefs::dom_storage_access_max_concurrent_auto_grants()));
+
+  return fb_dom_doc_grants_allowed(originsThirdPartyHasAccessTo,
+                                   maxConcurrentAutomaticGrants) != 0;
+#else
   size_t maxConcurrentAutomaticGrants = std::max(
       std::max(int(std::floor(uniqueDomainsVisitedInPast24Hours / 100)),
                StaticPrefs::dom_storage_access_max_concurrent_auto_grants()),
       0);
 
   return originsThirdPartyHasAccessTo < maxConcurrentAutomaticGrants;
+#endif
 }
 
 void Document::RecordNavigationTiming(ReadyState aReadyState) {
