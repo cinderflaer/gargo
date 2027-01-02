@@ -34,6 +34,9 @@
 #include "nsTArray.h"
 #include "nsTextFrame.h"
 #include "nsUnicharUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using mozilla::intl::WordBreaker;
 using FindWordOptions = mozilla::intl::WordBreaker::FindWordOptions;
@@ -56,15 +59,28 @@ namespace mozilla::a11y {
 static int32_t RenderedToContentOffset(LocalAccessible* aAcc,
                                        uint32_t aRenderedOffset) {
   nsTextFrame* frame = do_QueryFrame(aAcc->GetFrame());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tlr_has_text_frame(frame ? 1 : 0) == 0) {
+#else
   if (!frame) {
+#endif
     MOZ_ASSERT(!aAcc->HasOwnContent() || aAcc->IsHTMLBr(),
                "No text frame because this is a XUL label[value] text leaf or "
                "a BR element.");
     return static_cast<int32_t>(aRenderedOffset);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tlr_ws_and_nl_sig(
+          frame->StyleText()->WhiteSpaceIsSignificant() ? 1 : 0,
+          (frame->StyleText()->WhiteSpaceIsSignificant() &&
+           frame->StyleText()->NewlineIsSignificant(frame))
+              ? 1
+              : 0) != 0) {
+#else
   if (frame->StyleText()->WhiteSpaceIsSignificant() &&
       frame->StyleText()->NewlineIsSignificant(frame)) {
+#endif
     // Spaces and new lines aren't altered, so the content and rendered offsets
     // are the same. This happens in pre-formatted text and text fields.
     return static_cast<int32_t>(aRenderedOffset);
@@ -106,14 +122,26 @@ class LeafRule : public PivotRule {
       : mIgnoreListItemMarker(aIgnoreListItemMarker) {}
 
   virtual uint16_t Match(Accessible* aAcc) override {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_tlr_is_outer_doc(aAcc->IsOuterDoc() ? 1 : 0) != 0) {
+#else
     if (aAcc->IsOuterDoc()) {
+#endif
       // Treat an embedded doc as a single character in this document, but do
       // not descend inside it.
       return nsIAccessibleTraversalRule::FILTER_MATCH |
              nsIAccessibleTraversalRule::FILTER_IGNORE_SUBTREE;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_tlr_skip_marker(
+            mIgnoreListItemMarker ? 1 : 0,
+            (mIgnoreListItemMarker && aAcc->Role() == roles::LISTITEM_MARKER)
+                ? 1
+                : 0) != 0) {
+#else
     if (mIgnoreListItemMarker && aAcc->Role() == roles::LISTITEM_MARKER) {
+#endif
       // Ignore list item markers if configured to do so.
       return nsIAccessibleTraversalRule::FILTER_IGNORE;
     }
@@ -194,22 +222,38 @@ static nsIFrame* GetFrameInBlock(const LocalAccessible* aAcc) {
  */
 static bool AreFramesOnDifferentLines(nsIFrame* aFrame1, nsIFrame* aFrame2) {
   MOZ_ASSERT(aFrame1 && aFrame2);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tlr_same_frame(aFrame1 == aFrame2 ? 1 : 0) != 0) {
+#else
   if (aFrame1 == aFrame2) {
+#endif
     // This can happen if two Accessibles share the same frame; e.g. image maps.
     return false;
   }
   auto [block1, lineFrame1] = aFrame1->GetContainingBlockForLine(
       /* aLockScroll */ false);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tlr_has_block(block1 ? 1 : 0) == 0) {
+#else
   if (!block1) {
+#endif
     // Error; play it safe.
     return true;
   }
   auto [block2, lineFrame2] = aFrame2->GetContainingBlockForLine(
       /* aLockScroll */ false);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tlr_same_line(lineFrame1 == lineFrame2 ? 1 : 0) != 0) {
+#else
   if (lineFrame1 == lineFrame2) {
+#endif
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tlr_diff_blocks(block1 != block2 ? 1 : 0) != 0) {
+#else
   if (block1 != block2) {
+#endif
     // These frames are in different blocks, so they're on different lines.
     return true;
   }
@@ -232,12 +276,20 @@ static bool AreFramesOnDifferentLines(nsIFrame* aFrame1, nsIFrame* aFrame2) {
   nsILineIterator* it = block1->GetLineIterator();
   MOZ_ASSERT(it, "GetLineIterator impl in line-container blocks is infallible");
   int32_t line1 = it->FindLineContaining(lineFrame1);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tlr_line_neg(line1) != 0) {
+#else
   if (line1 < 0) {
+#endif
     // Error; play it safe.
     return true;
   }
   int32_t line2 = it->FindLineContaining(lineFrame2, line1);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_tlr_lines_differ(line1, line2) != 0;
+#else
   return line1 != line2;
+#endif
 }
 
 static bool IsLocalAccAtLineStart(LocalAccessible* aAcc) {
@@ -300,6 +352,11 @@ enum WordBreakClass { eWbcSpace = 0, eWbcPunct, eWbcOther };
 static WordBreakClass GetWordBreakClass(char16_t aChar) {
   // Based on IsSelectionInlineWhitespace and IsSelectionNewline in
   // layout/generic/nsTextFrame.cpp.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tlr_word_break_space(static_cast<uint16_t>(aChar)) != 0) {
+    return eWbcSpace;
+  }
+#else
   const char16_t kCharNbsp = 0xA0;
   switch (aChar) {
     case ' ':
@@ -312,6 +369,7 @@ static WordBreakClass GetWordBreakClass(char16_t aChar) {
     default:
       break;
   }
+#endif
   return mozilla::IsPunctuationForWordSelect(aChar) ? eWbcPunct : eWbcOther;
 }
 
@@ -360,7 +418,11 @@ class PrevWordBreakClassWalker {
 
  private:
   bool PrevChar() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_tlr_offset_positive(mOffset) != 0) {
+#else
     if (mOffset > 0) {
+#endif
       --mOffset;
       return true;
     }

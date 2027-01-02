@@ -7,12 +7,20 @@
 #include "StyleInfo.h"
 #include "mozilla/ToString.h"
 #include "nsAtom.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::a11y {
 
 bool AccAttributes::GetAttribute(nsAtom* aAttrName,
                                  nsAString& aAttrValue) const {
-  if (auto value = mData.Lookup(aAttrName)) {
+  if (auto value = mData.Lookup(aAttrName);
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_widget_aattr_has_val(value ? 1 : 0) != 0) {
+#else
+      value) {
+#endif
     StringFromValueAndName(aAttrName, *value, aAttrValue);
     return true;
   }
@@ -39,7 +47,12 @@ void AccAttributes::StringFromValueAndName(nsAtom* /*aAttrName*/,
         val->ToString(aValueString);
       },
       [&aValueString](const nsTArray<int32_t>& val) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (const size_t len = val.Length();
+            fb_widget_aattr_is_nonempty_len(static_cast<uint64_t>(len)) != 0) {
+#else
         if (const size_t len = val.Length()) {
+#endif
           for (size_t i = 0; i < len - 1; i++) {
             aValueString.AppendInt(val[i]);
             aValueString.Append(u", ");
@@ -141,7 +154,11 @@ void AccAttributes::StringFromValueAndName(nsAtom* /*aAttrName*/,
 
 void AccAttributes::Update(AccAttributes* aOther) {
   for (auto iter = aOther->mData.Iter(); !iter.Done(); iter.Next()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_aattr_is_delete(iter.Data().is<DeleteEntry>() ? 1 : 0) != 0) {
+#else
     if (iter.Data().is<DeleteEntry>()) {
+#endif
       mData.Remove(iter.Key());
     } else {
       mData.InsertOrUpdate(iter.Key(), std::move(iter.Data()));
@@ -174,7 +191,11 @@ void AccAttributes::RemoveIdentical(const AccAttributes* aOther) {
 }
 
 bool AccAttributes::Equal(const AccAttributes* aOther) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_aattr_counts_eq(Count(), aOther->Count()) == 0) {
+#else
   if (Count() != aOther->Count()) {
+#endif
     return false;
   }
   for (auto iter = mData.ConstIter(); !iter.Done(); iter.Next()) {
@@ -202,7 +223,13 @@ bool AccAttributes::Equal(const AccAttributes* aOther) const {
 
 void AccAttributes::CopyTo(AccAttributes* aDest, CopyReq aCopyReq) const {
   for (auto iter = mData.ConstIter(); !iter.Done(); iter.Next()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_aattr_should_copy(
+            aCopyReq ? 1 : 0,
+            (aCopyReq && aCopyReq(iter.Key())) ? 1 : 0) == 0) {
+#else
     if (aCopyReq && !aCopyReq(iter.Key())) {
+#endif
       continue;
     }
 
@@ -348,7 +375,11 @@ size_t AccAttributes::Entry::SizeOfExcludingThis(MallocSizeOf aMallocSizeOf) {
 
 std::ostream& operator<<(std::ostream& aStream,
                          const AccAttributes& aAttributes) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_aattr_is_empty(aAttributes.Count()) != 0) {
+#else
   if (aAttributes.Count() == 0) {
+#endif
     aStream << "{ empty }";
     return aStream;
   }

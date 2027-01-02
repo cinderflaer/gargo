@@ -81,6 +81,9 @@
 #include "nsMenuPopupFrame.h"
 #include "nsTreeBodyFrame.h"
 #include "nsTreeUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::a11y;
@@ -116,10 +119,21 @@ static already_AddRefed<LocalAccessible> MaybeCreateSpecificARIAAccessible(
     }
     // A cell must be in a row.
     const Accessible* parent = aContext;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_asvc_is_generic(parent->IsGeneric() ? 1 : 0) != 0) {
+#else
     if (parent->IsGeneric()) {
+#endif
       parent = parent->GetNonGenericParent();
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_asvc_has_role(parent ? 1 : 0,
+                                parent ? static_cast<int32_t>(parent->Role())
+                                       : 0,
+                                static_cast<int32_t>(roles::ROW)) == 0) {
+#else
     if (!parent || parent->Role() != roles::ROW) {
+#endif
       return nullptr;
     }
     // That row must be in a table, though there may be an intervening rowgroup.
@@ -133,7 +147,12 @@ static already_AddRefed<LocalAccessible> MaybeCreateSpecificARIAAccessible(
         return nullptr;
       }
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_asvc_is_table_non_custom(
+            parent->IsTable() ? 1 : 0, parent->IsCustomTable() ? 1 : 0) != 0) {
+#else
     if (parent->IsTable() && !parent->IsCustomTable()) {
+#endif
       return MakeAndAddRef<ARIAGridCellAccessible>(aContent, aDocument);
     }
   }
@@ -144,7 +163,11 @@ static already_AddRefed<LocalAccessible> MaybeCreateSpecificARIAAccessible(
 // information about the given cache domains.
 static bool SendCacheDomainRequestToAllContentProcesses(
     uint64_t aCacheDomains) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_asvc_is_parent_proc(XRE_IsParentProcess() ? 1 : 0) == 0) {
+#else
   if (!XRE_IsParentProcess()) {
+#endif
     return false;
   }
   bool sentAll = true;
@@ -168,7 +191,12 @@ static bool SendCacheDomainRequestToAllContentProcesses(
  * RemoteAccessible cache.
  */
 static bool MustBeGenericAccessible(nsIContent* aContent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_asvc_is_anon(aContent->IsInNativeAnonymousSubtree() ? 1 : 0) !=
+      0) {
+#else
   if (aContent->IsInNativeAnonymousSubtree()) {
+#endif
     // We should not force create accs for anonymous content.
     // This is an issue for inputs, which have an intermediate
     // container with relevant overflow styling between the input
@@ -177,12 +205,24 @@ static bool MustBeGenericAccessible(nsIContent* aContent) {
   }
   nsIFrame* frame = aContent->GetPrimaryFrame();
   MOZ_ASSERT(frame);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_asvc_is_svg(aContent->IsSVGElement() ? 1 : 0) != 0) {
+    // We should avoid forcing Accessibles for overflow, etc. on SVG elements;
+    // e.g. `<foreignobject>`s which have default overflow:hidden styling.
+    // However, we still need Accessibles for transforms.
+    return fb_widget_asvc_svg_needs_acc(
+               aContent->HasChildren() ? 1 : 0,
+               (aContent->HasChildren() && frame->IsTransformed()) ? 1 : 0) !=
+           0;
+  }
+#else
   if (aContent->IsSVGElement()) {
     // We should avoid forcing Accessibles for overflow, etc. on SVG elements;
     // e.g. `<foreignobject>`s which have default overflow:hidden styling.
     // However, we still need Accessibles for transforms.
     return aContent->HasChildren() && frame->IsTransformed();
   }
+#endif
   // If the frame has been transformed, and the content has any children, we
   // should create an Accessible so that we can account for the transform when
   // calculating the Accessible's bounds using the parent process cache.
@@ -233,9 +273,18 @@ static bool MustBeAccessible(nsIContent* aContent, DocAccessible* aDocument) {
 
         // A global state or a property and in case of token defined.
         uint8_t attrFlags = aria::AttrCharacteristicsFor(attrAtom);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_asvc_has_aria_valtoken(
+                attrFlags, ATTR_GLOBAL, ATTR_VALTOKEN,
+                ((attrFlags & ATTR_GLOBAL) && (attrFlags & ATTR_VALTOKEN) &&
+                 nsAccUtils::HasDefinedARIAToken(aContent, attrAtom))
+                    ? 1
+                    : 0) != 0) {
+#else
         if ((attrFlags & ATTR_GLOBAL) &&
             (!(attrFlags & ATTR_VALTOKEN) ||
              nsAccUtils::HasDefinedARIAToken(aContent, attrAtom))) {
+#endif
           return true;
         }
       }
@@ -256,7 +305,11 @@ bool nsAccessibilityService::ShouldCreateImgAccessible(
   // The element must have a layout frame for us to proceed. If there is no
   // frame, the image is likely hidden.
   nsIFrame* frame = aElement->GetPrimaryFrame();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_asvc_has_frame(frame ? 1 : 0) == 0) {
+#else
   if (!frame) {
+#endif
     return false;
   }
 
@@ -273,15 +326,30 @@ bool nsAccessibilityService::ShouldCreateImgAccessible(
 
   nsAutoString newAltText;
   const bool hasAlt = aElement->GetAttr(nsGkAtoms::alt, newAltText);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_asvc_img_alt_present(hasAlt ? 1 : 0,
+                                     newAltText.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (!hasAlt || !newAltText.IsEmpty()) {
+#endif
     // If there is no alt attribute, we should create an accessible. The
     // author may have missed the attribute, and the AT may want to provide a
     // name. If there is alt text, we should create an accessible.
     return true;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_asvc_img_empty_alt_keep(
+          newAltText.IsEmpty() ? 1 : 0,
+          nsCoreUtils::HasClickListener(aElement) ? 1 : 0,
+          (newAltText.IsEmpty() && !nsCoreUtils::HasClickListener(aElement) &&
+           MustBeAccessible(aElement, aDocument))
+              ? 1
+              : 0) != 0) {
+#else
   if (newAltText.IsEmpty() && (nsCoreUtils::HasClickListener(aElement) ||
                                MustBeAccessible(aElement, aDocument))) {
+#endif
     // If there is empty alt text, but there is a click listener for this img,
     // or if it otherwise must be an accessible (e.g., if it has an aria-label
     // attribute), we should create an accessible.

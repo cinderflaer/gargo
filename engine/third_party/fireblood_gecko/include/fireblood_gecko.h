@@ -19243,6 +19243,110 @@ uint8_t fb_widget_wsvk_has_nearest_anc(
     uint8_t has_a);
 uint8_t fb_widget_wsvk_same_container(
     uint8_t same);
+uint8_t fb_widget_aattr_has_val(
+    uint8_t has_val);
+uint8_t fb_widget_aattr_counts_eq(
+    uint32_t a,
+    uint32_t b);
+uint8_t fb_widget_aattr_is_empty(
+    uint32_t count);
+uint8_t fb_widget_aattr_is_nonempty_len(
+    uint64_t len);
+uint8_t fb_widget_aattr_is_delete(
+    uint8_t is_del);
+uint8_t fb_widget_aattr_should_copy(
+    uint8_t has_req,
+    uint8_t req_ok);
+uint8_t fb_widget_nctrl_has_doc(
+    uint8_t has_d);
+uint8_t fb_widget_nctrl_need_unreg(
+    int32_t obs_state,
+    int32_t not_obs,
+    uint8_t removed);
+uint8_t fb_widget_nctrl_is_hide(
+    uint32_t ty,
+    uint32_t hide_ty);
+uint8_t fb_widget_nctrl_is_show_or_hide(
+    uint32_t ty,
+    uint32_t show_ty,
+    uint32_t hide_ty);
+uint8_t fb_widget_nctrl_show_before_hide(
+    uint32_t show_gen,
+    uint32_t hide_gen);
+uint8_t fb_widget_nctrl_coalesced_away(
+    uint8_t last_eq);
+uint8_t fb_widget_nctrl_is_reorder(
+    uint32_t ty,
+    uint32_t reorder_ty);
+uint8_t fb_widget_nctrl_is_first_mut(
+    uint8_t has_first);
+uint8_t fb_widget_nctrl_is_adj_next(
+    int32_t prev_idx,
+    int32_t cur_idx);
+uint8_t fb_widget_nctrl_is_adj_prev(
+    int32_t prev_idx,
+    int32_t cur_idx);
+uint8_t fb_widget_nctrl_same_parent(
+    uint8_t eq);
+uint8_t fb_widget_asvc_is_parent_proc(
+    uint8_t is_parent);
+uint8_t fb_widget_asvc_is_anon(
+    uint8_t is_anon);
+uint8_t fb_widget_asvc_is_svg(
+    uint8_t is_svg);
+uint8_t fb_widget_asvc_svg_needs_acc(
+    uint8_t has_kids,
+    uint8_t is_tx);
+uint8_t fb_widget_asvc_has_frame(
+    uint8_t has_f);
+uint8_t fb_widget_asvc_img_alt_present(
+    uint8_t has_alt,
+    uint8_t is_empty);
+uint8_t fb_widget_asvc_img_empty_alt_keep(
+    uint8_t is_empty,
+    uint8_t has_click,
+    uint8_t must_acc);
+uint8_t fb_widget_asvc_has_role(
+    uint8_t has_r,
+    int32_t role,
+    int32_t want);
+uint8_t fb_widget_asvc_is_generic(
+    uint8_t is_gen);
+uint8_t fb_widget_asvc_is_table_non_custom(
+    uint8_t is_tbl,
+    uint8_t is_cust);
+uint8_t fb_widget_asvc_has_aria_valtoken(
+    uint8_t flags,
+    uint8_t global_bit,
+    uint8_t valtok_bit,
+    uint8_t has_def);
+uint8_t fb_widget_tlr_word_break_space(
+    uint16_t ch);
+uint8_t fb_widget_tlr_has_text_frame(
+    uint8_t has_f);
+uint8_t fb_widget_tlr_ws_and_nl_sig(
+    uint8_t ws_sig,
+    uint8_t nl_sig);
+uint8_t fb_widget_tlr_is_outer_doc(
+    uint8_t is_outer);
+uint8_t fb_widget_tlr_skip_marker(
+    uint8_t ignore_m,
+    uint8_t is_marker);
+uint8_t fb_widget_tlr_same_frame(
+    uint8_t eq);
+uint8_t fb_widget_tlr_has_block(
+    uint8_t has_b);
+uint8_t fb_widget_tlr_same_line(
+    uint8_t eq);
+uint8_t fb_widget_tlr_diff_blocks(
+    uint8_t diff);
+uint8_t fb_widget_tlr_lines_differ(
+    int32_t l1,
+    int32_t l2);
+uint8_t fb_widget_tlr_line_neg(
+    int32_t line);
+uint8_t fb_widget_tlr_offset_positive(
+    int32_t off);
 
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(

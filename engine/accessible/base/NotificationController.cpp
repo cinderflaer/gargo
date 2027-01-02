@@ -21,6 +21,9 @@
 #include "nsCoreUtils.h"
 #include "nsEventShell.h"
 #include "nsIContentInlines.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::a11y;
@@ -42,7 +45,11 @@ NotificationController::NotificationController(DocAccessible* aDocument,
 
 NotificationController::~NotificationController() {
   NS_ASSERTION(!mDocument, "Controller wasn't shutdown properly!");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_nctrl_has_doc(mDocument ? 1 : 0) != 0) {
+#else
   if (mDocument) {
+#endif
     Shutdown();
   }
   MOZ_RELEASE_ASSERT(mObservingState == eNotObservingRefresh,
@@ -83,8 +90,18 @@ NS_IMPL_CYCLE_COLLECTION_TRAVERSE_END
 // NotificationCollector: public
 
 void NotificationController::Shutdown() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_nctrl_need_unreg(
+          static_cast<int32_t>(mObservingState),
+          static_cast<int32_t>(eNotObservingRefresh),
+          (mObservingState != eNotObservingRefresh &&
+           mPresShell->RemoveRefreshObserver(this, FlushType::Display))
+              ? 1
+              : 0) != 0) {
+#else
   if (mObservingState != eNotObservingRefresh &&
       mPresShell->RemoveRefreshObserver(this, FlushType::Display)) {
+#endif
     // Note, this was our last chance to unregister, since we're about to
     // clear mPresShell further down in this function.
     mObservingState = eNotObservingRefresh;
@@ -131,7 +148,13 @@ void NotificationController::CoalesceHideEvent(AccHideEvent* aHideEvent) {
     if (parent->ShowEventTarget()) {
       AccShowEvent* showEvent =
           downcast_accEvent(mMutationMap.GetEvent(parent, EventMap::ShowEvent));
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_nctrl_show_before_hide(
+              showEvent->EventGeneration(),
+              aHideEvent->EventGeneration()) != 0) {
+#else
       if (showEvent->EventGeneration() < aHideEvent->EventGeneration()) {
+#endif
         DropMutationEvent(aHideEvent);
         break;
       }
@@ -142,7 +165,12 @@ void NotificationController::CoalesceHideEvent(AccHideEvent* aHideEvent) {
 }
 
 bool NotificationController::QueueMutationEvent(AccTreeMutationEvent* aEvent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_nctrl_is_hide(aEvent->GetEventType(),
+                              nsIAccessibleEvent::EVENT_HIDE) != 0) {
+#else
   if (aEvent->GetEventType() == nsIAccessibleEvent::EVENT_HIDE) {
+#endif
     // We have to allow there to be a hide and then a show event for a target
     // because of targets getting moved.  However we need to coalesce a show and
     // then a hide for a target which means we need to check for that here.
@@ -173,7 +201,11 @@ bool NotificationController::QueueMutationEvent(AccTreeMutationEvent* aEvent) {
   mEventGeneration++;
   mutEvent->SetEventGeneration(mEventGeneration);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_nctrl_is_first_mut(mFirstMutationEvent ? 1 : 0) != 0) {
+#else
   if (!mFirstMutationEvent) {
+#endif
     mFirstMutationEvent = aEvent;
     ScheduleProcessing();
   }
@@ -197,13 +229,24 @@ bool NotificationController::QueueMutationEvent(AccTreeMutationEvent* aEvent) {
     // if aEvent was just coalesced away.  In that case a parent accessible
     // must already have the required reorder and text change events so we are
     // done here.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_nctrl_coalesced_away(
+            mLastMutationEvent == aEvent ? 1 : 0) != 0) {
+#else
     if (mLastMutationEvent != aEvent) {
+#endif
       return false;
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_nctrl_is_show_or_hide(aEvent->GetEventType(),
+                                      nsIAccessibleEvent::EVENT_SHOW,
+                                      nsIAccessibleEvent::EVENT_HIDE) != 0) {
+#else
   if (aEvent->GetEventType() == nsIAccessibleEvent::EVENT_HIDE ||
       aEvent->GetEventType() == nsIAccessibleEvent::EVENT_SHOW) {
+#endif
     LocalAccessible* target = aEvent->GetAccessible();
     // We need to do this here while the relation is still intact. During the
     // tick, where we we call PushNameOrDescriptionChange, it will be too late
@@ -292,6 +335,17 @@ bool NotificationController::QueueMutationEvent(AccTreeMutationEvent* aEvent) {
              prevEvent->GetEventType() == nsIAccessibleEvent::EVENT_SHOW) {
     AccShowEvent* prevShow = downcast_accEvent(prevEvent);
     AccTextChangeEvent* prevTextChange = prevShow->mTextChangeEvent;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (prevTextChange &&
+        fb_widget_nctrl_same_parent(
+            prevShow->LocalParent() == target->LocalParent() ? 1 : 0) != 0) {
+      int32_t index = target->IndexInParent();
+      int32_t prevIndex = prevShow->GetAccessible()->IndexInParent();
+      if (fb_widget_nctrl_is_adj_next(prevIndex, index) != 0) {
+        target->AppendTextTo(prevTextChange->mModifiedText);
+        prevShow->mTextChangeEvent.swap(mutEvent->mTextChangeEvent);
+      } else if (fb_widget_nctrl_is_adj_prev(prevIndex, index) != 0) {
+#else
     if (prevTextChange && prevShow->LocalParent() == target->LocalParent()) {
       int32_t index = target->IndexInParent();
       int32_t prevIndex = prevShow->GetAccessible()->IndexInParent();
@@ -299,6 +353,7 @@ bool NotificationController::QueueMutationEvent(AccTreeMutationEvent* aEvent) {
         target->AppendTextTo(prevTextChange->mModifiedText);
         prevShow->mTextChangeEvent.swap(mutEvent->mTextChangeEvent);
       } else if (index + 1 == prevIndex) {
+#endif
         nsString temp;
         target->AppendTextTo(temp);
         prevTextChange->mStart -= temp.Length();
@@ -322,7 +377,12 @@ void NotificationController::DropMutationEvent(AccTreeMutationEvent* aEvent) {
   const uint32_t eventType = aEvent->GetEventType();
   MOZ_ASSERT(eventType != nsIAccessibleEvent::EVENT_INNER_REORDER,
              "Inner reorder has already been dropped, cannot drop again");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_nctrl_is_reorder(eventType,
+                                 nsIAccessibleEvent::EVENT_REORDER) != 0) {
+#else
   if (eventType == nsIAccessibleEvent::EVENT_REORDER) {
+#endif
     // We don't fully drop reorder events, we just change them to inner reorder
     // events.
     AccReorderEvent* reorderEvent = downcast_accEvent(aEvent);
