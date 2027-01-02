@@ -10,6 +10,9 @@
 #include "nsRFPService.h"
 #include "txCore.h"
 #include "txExpr.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using Collator = mozilla::intl::Collator;
@@ -92,6 +95,15 @@ int txResultNumberComparator::compareValues(txObject* aVal1, txObject* aVal2) {
   double dval1 = ((NumberValue*)aVal1)->mVal;
   double dval2 = ((NumberValue*)aVal2)->mVal;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xslt_cmp_is_nan(dval1)) {
+    return fb_dom_xslt_cmp_d1_nan(dval2, mAscending);
+  }
+  if (fb_dom_xslt_cmp_is_nan(dval2)) {
+    return mAscending;
+  }
+  return fb_dom_xslt_cmp_vals(dval1, dval2, mAscending);
+#else
   if (std::isnan(dval1)) return std::isnan(dval2) ? 0 : -mAscending;
 
   if (std::isnan(dval2)) return mAscending;
@@ -99,4 +111,5 @@ int txResultNumberComparator::compareValues(txObject* aVal1, txObject* aVal2) {
   if (dval1 == dval2) return 0;
 
   return (dval1 < dval2) ? -mAscending : mAscending;
+#endif
 }

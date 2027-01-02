@@ -8,6 +8,9 @@
  **/
 
 #include "txExprResult.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 /**
  * Default Constructor
@@ -38,7 +41,11 @@ bool NumberResult::booleanValue() {
   // OG+
   // As per the XPath spec, the boolean value of a number is true if and only if
   // it is neither positive 0 nor negative 0 nor NaN
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_xpath_num_to_bool(value) != 0;
+#else
   return (bool)(value != 0.0 && !std::isnan(value));
+#endif
   // OG-
 }  //-- booleanValue
 

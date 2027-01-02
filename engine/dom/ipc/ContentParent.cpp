@@ -351,6 +351,9 @@
 #include "mozilla/RemoteDecodeUtils.h"
 #include "nsIToolkitProfile.h"
 #include "nsIToolkitProfileService.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifdef MOZ_WMF_CDM
 #  include "mozilla/EMEUtils.h"
@@ -798,6 +801,15 @@ void ContentParent::ReleaseCachedProcesses() {
 already_AddRefed<ContentParent> ContentParent::MinTabSelect(
     const nsTArray<ContentParent*>& aContentParents, int32_t aMaxContentParents,
     uint64_t aBrowserId) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t maxSelectable = fb_dom_cp_max_selectable(
+      static_cast<uint32_t>(aContentParents.Length()),
+      static_cast<uint32_t>(aMaxContentParents));
+  uint32_t min = INT_MAX;
+  RefPtr<ContentParent> candidate;
+
+  for (uint32_t i = 0; fb_dom_cp_has_selectable(i, maxSelectable); i++) {
+#else
   uint32_t maxSelectable =
       std::min(static_cast<uint32_t>(aContentParents.Length()),
                static_cast<uint32_t>(aMaxContentParents));
@@ -805,6 +817,7 @@ already_AddRefed<ContentParent> ContentParent::MinTabSelect(
   RefPtr<ContentParent> candidate;
 
   for (uint32_t i = 0; i < maxSelectable; i++) {
+#endif
     ContentParent* p = aContentParents[i];
     MOZ_DIAGNOSTIC_ASSERT(!p->IsDead());
     if (p->IsShuttingDown()) {

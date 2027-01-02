@@ -11,6 +11,9 @@
 #include "txNamespaceMap.h"
 #include "txStylesheet.h"
 #include "txXSLTFunctions.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #define INVALID_PARAM_VALUE u"invalid parameter value for function"_ns
 
@@ -81,7 +84,11 @@ nsresult txFormatNumberFunctionCall::evaluate(txIEvalContext* aContext,
   }
 
   // Special cases
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xslt_fmt_is_nan(value)) {
+#else
   if (std::isnan(value)) {
+#endif
     return aContext->recycler()->getStringResult(format->mNaN, aResult);
   }
 

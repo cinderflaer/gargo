@@ -27,6 +27,9 @@
 #include "txRtfHandler.h"
 #include "txXPathTreeWalker.h"
 #include "xpcprivate.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -521,7 +524,11 @@ nsresult txEXSLTFunctionCall::evaluate(txIEvalContext* aContext,
         nsAutoString str;
         txXPathNodeUtils::appendNodeValue(nodes->get(i), str);
         double val = txDouble::toDouble(str);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_exslt_val_is_nan(val)) {
+#else
         if (std::isnan(val)) {
+#endif
           res = UnspecifiedNaN<double>();
           break;
         }
@@ -558,7 +565,11 @@ nsresult txEXSLTFunctionCall::evaluate(txIEvalContext* aContext,
         const txXPathNode& node = nodes->get(i);
         txXPathNodeUtils::appendNodeValue(node, str);
         double val = txDouble::toDouble(str);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_exslt_node_val_is_nan(val)) {
+#else
         if (std::isnan(val)) {
+#endif
           resultSet->clear();
           break;
         }

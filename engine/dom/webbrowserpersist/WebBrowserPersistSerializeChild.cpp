@@ -8,6 +8,9 @@
 #include <algorithm>
 
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -96,8 +99,13 @@ WebBrowserPersistSerializeChild::Write(const char* aBuf, uint32_t aCount,
   const char* buf = aBuf;
   uint32_t count = aCount;
   *aWritten = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_dom_persist_child_has_more(count)) {
+    uint32_t toWrite = fb_dom_persist_child_chunk(kMaxWrite, count);
+#else
   while (count > 0) {
     uint32_t toWrite = std::min(kMaxWrite, count);
+#endif
     nsTArray<uint8_t> arrayBuf;
     // It would be nice if this extra copy could be avoided.
     arrayBuf.AppendElements(buf, toWrite);

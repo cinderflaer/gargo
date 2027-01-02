@@ -9,6 +9,9 @@
 #include "SVGNumberList.h"
 #include "mozilla/SMILValue.h"
 #include "nsMathUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 /* The "identity" number list for a given number list attribute (the effective
  * number list that is used if an attribute value is not specified) varies
@@ -145,7 +148,11 @@ nsresult SVGNumberListSMILType::ComputeDistance(const SMILValue& aFrom,
     total += delta * delta;
   }
   double distance = sqrt(total);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_dom_svg_numlist_is_finite(distance)) {
+#else
   if (!std::isfinite(distance)) {
+#endif
     return NS_ERROR_FAILURE;
   }
   aDistance = distance;

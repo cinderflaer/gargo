@@ -14,6 +14,9 @@
 #include "txIXPathContext.h"
 #include "txXPathTreeWalker.h"
 #include "txXSLTPatterns.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using mozilla::UniquePtr;
 
@@ -91,12 +94,21 @@ nsresult txXSLTNumber::getValueList(Expr* aValueExpr, txPattern* aCountPattern,
 
     double value = result->numberValue();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_xslt_num_invalid(value)) {
+      txDouble::toString(value, aValueString);
+      return NS_OK;
+    }
+
+    aValues.add(NS_INT32_TO_PTR(fb_dom_xslt_num_round_i32(value)));
+#else
     if (std::isinf(value) || std::isnan(value) || value < 0.5) {
       txDouble::toString(value, aValueString);
       return NS_OK;
     }
 
     aValues.add(NS_INT32_TO_PTR((int32_t)floor(value + 0.5)));
+#endif
     return NS_OK;
   }
 

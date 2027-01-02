@@ -15,6 +15,9 @@
 #include "mozilla/StaticPrefs_webgl.h"
 #include "mozilla/gfx/Logging.h"
 #include "nsPrintfCString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace webgl {
@@ -204,10 +207,16 @@ std::unique_ptr<webgl::ShaderValidator> WebGLContext::CreateShaderValidator(
       // upstream ANGLE has lowered it to 64 KiB. We'll trust them with this
       // value, but we don't want this to ever get higher if upstream raises it
       // again.
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_dom_webgl_clamp_priv_var(
+          static_cast<size_t>(128 * 1024),
+          resources.MaxPrivateVariableSizeInBytes);
+#else
       return std::min(
           // 8k vec4s
           static_cast<size_t>(128 * 1024),
           resources.MaxPrivateVariableSizeInBytes);
+#endif
     }
 
     return resources.MaxPrivateVariableSizeInBytes;
@@ -217,15 +226,25 @@ std::unique_ptr<webgl::ShaderValidator> WebGLContext::CreateShaderValidator(
   // `compileOptions.rejectWebglShadersWithLargeVariables` is `true`!
   resources.MaxTotalPrivateVariableSizeInBytes = [&]() -> size_t {
     const auto bytes = StaticPrefs::webgl_glsl_max_private_var_size_in_bytes();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_webgl_priv_var_override_ok(bytes)) {
+#else
     if (bytes >= 0) {
+#endif
       return static_cast<size_t>(bytes);
     }
 
     if (kIsMacOS) {
       // NOTE: We set this maximum (ATOW, lower than ANGLE) here to avoid bug
       // 1888340.
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_dom_webgl_clamp_total_priv_var(
+          static_cast<size_t>(128 * 1024),
+          resources.MaxTotalPrivateVariableSizeInBytes);
+#else
       return std::min(static_cast<size_t>(128 * 1024),
                       resources.MaxTotalPrivateVariableSizeInBytes);
+#endif
     }
 
     return resources.MaxTotalPrivateVariableSizeInBytes;

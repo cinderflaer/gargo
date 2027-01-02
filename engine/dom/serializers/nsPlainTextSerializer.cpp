@@ -35,6 +35,9 @@
 #include "nsReadableUtils.h"
 #include "nsUnicharUtils.h"
 #include "nsUnicodeProperties.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 class Encoding;
@@ -453,6 +456,14 @@ nsPlainTextSerializer::AppendText(Text* aText, int32_t aStartOffset,
   }
 
   int32_t fragLength = characterDataBuffer->GetLength();
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t endoffset = fb_dom_ptser_end_offset(aEndOffset, fragLength);
+  NS_ASSERTION(aStartOffset <= endoffset,
+               "A start offset is beyond the end of the text fragment!");
+
+  int32_t length = fb_dom_ptser_span_len(aStartOffset, endoffset);
+  if (!fb_dom_ptser_has_len(length)) {
+#else
   int32_t endoffset =
       (aEndOffset == -1) ? fragLength : std::min(aEndOffset, fragLength);
   NS_ASSERTION(aStartOffset <= endoffset,
@@ -460,6 +471,7 @@ nsPlainTextSerializer::AppendText(Text* aText, int32_t aStartOffset,
 
   int32_t length = endoffset - aStartOffset;
   if (length <= 0) {
+#endif
     return NS_OK;
   }
 

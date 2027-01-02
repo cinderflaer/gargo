@@ -23,6 +23,9 @@
 #include "txToplevelItems.h"
 #include "txURIUtils.h"
 #include "txXSLTFunctions.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -234,7 +237,12 @@ static nsresult getNumberAttr(txStylesheetAttr* aAttributes, int32_t aAttrCount,
   }
 
   aNumber = txDouble::toDouble(attr->mValue);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xslt_attr_num_invalid(aNumber, aRequired ? 1u : 0u,
+                                   aState.fcp() ? 1u : 0u)) {
+#else
   if (std::isnan(aNumber) && (aRequired || !aState.fcp())) {
+#endif
     // XXX ErrorReport: number parse failure
     return NS_ERROR_XSLT_PARSE_FAILURE;
   }

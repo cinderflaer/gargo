@@ -22,6 +22,9 @@
 #include "nsStyleConsts.h"
 #include "nsStyleStruct.h"
 #include "nsWindowSizes.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 NS_IMPL_NS_NEW_SVG_ELEMENT(Path)
 
@@ -83,7 +86,12 @@ already_AddRefed<SVGPathSegment> SVGPathElement::GetPathSegmentAtLength(
     float aDistance) {
   FlushIfNeeded();
   return SVGPathData::GetPathSegmentAtLength(
+#ifdef MOZ_FIREBLOOD_GECKO
+      this, mD.GetBaseValue().AsSpan(),
+      fb_dom_svg_path_clamp_dist(aDistance, GetTotalLength()));
+#else
       this, mD.GetBaseValue().AsSpan(), std::min(aDistance, GetTotalLength()));
+#endif
 }
 
 static void CreatePathSegments(SVGPathElement* aPathElement,

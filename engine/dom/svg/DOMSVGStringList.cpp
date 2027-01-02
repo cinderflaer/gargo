@@ -13,6 +13,9 @@
 #include "nsCOMPtr.h"
 #include "nsError.h"
 #include "nsQueryObject.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 // See the architecture comment in this file's header.
 
@@ -149,7 +152,11 @@ void DOMSVGStringList::IndexedSetter(uint32_t aIndex,
 void DOMSVGStringList::InsertItemBefore(const nsAString& aNewItem,
                                         uint32_t aIndex, nsAString& aRetval,
                                         ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  aIndex = fb_dom_svg_strlist_clamp_idx(aIndex, InternalList().Length());
+#else
   aIndex = std::min(aIndex, InternalList().Length());
+#endif
 
   // Ensure we have enough memory so we can avoid complex error handling below:
   if (!InternalList().SetCapacity(InternalList().Length() + 1)) {

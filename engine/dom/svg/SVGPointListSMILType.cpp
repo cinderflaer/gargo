@@ -10,6 +10,9 @@
 #include "gfx2DGlue.h"
 #include "mozilla/SMILValue.h"
 #include "nsMathUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -120,7 +123,11 @@ nsresult SVGPointListSMILType::ComputeDistance(const SMILValue& aFrom,
     total += gfx::ThebesPoint(to[i] - from[i]).LengthSquare();
   }
   double distance = std::sqrt(total);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_dom_svg_ptlist_is_finite(distance)) {
+#else
   if (!std::isfinite(distance)) {
+#endif
     return NS_ERROR_FAILURE;
   }
   aDistance = distance;

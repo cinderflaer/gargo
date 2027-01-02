@@ -108,6 +108,9 @@
 #include "nsSandboxFlags.h"
 #include "nsScriptSecurityManager.h"
 #include "nsSerializationHelper.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::ipc;
 using namespace mozilla::dom::ipc;
@@ -320,7 +323,11 @@ void WindowGlobalParent::OriginCounter::UpdateSiteOriginsFrom(
     if (aIncrease) {
       int32_t& count = mOriginMap.LookupOrInsert(origin);
       count += 1;
+#ifdef MOZ_FIREBLOOD_GECKO
+      mMaxOrigins = fb_dom_wgp_max_origins(mMaxOrigins, mOriginMap.Count());
+#else
       mMaxOrigins = std::max(mMaxOrigins, mOriginMap.Count());
+#endif
     } else if (auto entry = mOriginMap.Lookup(origin)) {
       entry.Data() -= 1;
 

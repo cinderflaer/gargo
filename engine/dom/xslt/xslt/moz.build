@@ -55,10 +55,10 @@ LOCAL_INCLUDES += [
     "../base",
     "../xml",
     "../xpath",
-    "/third_party/fireblood_gecko/include",
     "/dom/base",
     "/js/xpconnect/src",
     "/parser/htmlparser",
+    "/third_party/fireblood_gecko/include",
 ]
 
 FINAL_LIBRARY = "xul"

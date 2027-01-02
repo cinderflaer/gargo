@@ -15,6 +15,9 @@
 #include "txXPathTreeWalker.h"
 #include "txXSLTFunctions.h"
 #include "txXSLTPatterns.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using mozilla::LogLevel;
 using mozilla::UniquePtr;
@@ -369,7 +372,11 @@ nsresult txStylesheet::addTemplate(txTemplateItem* aTemplate,
   uint32_t unionPos = 1;  // only used when unionPattern is set
   while (simple) {
     double priority = aTemplate->mPrio;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_xslt_prio_is_nan(priority)) {
+#else
     if (std::isnan(priority)) {
+#endif
       priority = simple->getDefaultPriority();
       NS_ASSERTION(!std::isnan(priority),
                    "simple pattern without default priority");

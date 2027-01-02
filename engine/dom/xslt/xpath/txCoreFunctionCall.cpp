@@ -13,6 +13,9 @@
 #include "txStringUtils.h"
 #include "txXMLUtils.h"
 #include "txXPathTreeWalker.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -327,6 +330,27 @@ nsresult txCoreFunctionCall::evaluate(txIEvalContext* aContext,
       NS_ENSURE_SUCCESS(rv, rv);
 
       // check for NaN or +/-Inf
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_xpath_substr_start_invalid(start, src.Length())) {
+        aContext->recycler()->getEmptyStringResult(aResult);
+
+        return NS_OK;
+      }
+
+      start = fb_dom_xpath_substr_start_idx(start);
+
+      double end;
+      if (mParams.Length() == 3) {
+        rv = evaluateToNumber(mParams[2], aContext, &end);
+        NS_ENSURE_SUCCESS(rv, rv);
+
+        end += start;
+        if (fb_dom_xpath_substr_end_invalid(end)) {
+          aContext->recycler()->getEmptyStringResult(aResult);
+
+          return NS_OK;
+        }
+#else
       if (std::isnan(start) || std::isinf(start) ||
           start >= src.Length() + 0.5) {
         aContext->recycler()->getEmptyStringResult(aResult);
@@ -347,6 +371,7 @@ nsresult txCoreFunctionCall::evaluate(txIEvalContext* aContext,
 
           return NS_OK;
         }
+#endif
 
         if (end > src.Length())
           end = src.Length();
@@ -476,6 +501,9 @@ nsresult txCoreFunctionCall::evaluate(txIEvalContext* aContext,
       rv = evaluateToNumber(mParams[0], aContext, &dbl);
       NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      dbl = fb_dom_xpath_round_f64(dbl);
+#else
       if (std::isfinite(dbl)) {
         if (mozilla::IsNegative(dbl) && dbl >= -0.5) {
           dbl *= 0;
@@ -483,6 +511,7 @@ nsresult txCoreFunctionCall::evaluate(txIEvalContext* aContext,
           dbl = floor(dbl + 0.5);
         }
       }
+#endif
 
       return aContext->recycler()->getNumberResult(dbl, aResult);
     }
@@ -491,7 +520,11 @@ nsresult txCoreFunctionCall::evaluate(txIEvalContext* aContext,
       rv = evaluateToNumber(mParams[0], aContext, &dbl);
       NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      dbl = fb_dom_xpath_floor_f64(dbl);
+#else
       if (std::isfinite(dbl) && !mozilla::IsNegativeZero(dbl)) dbl = floor(dbl);
+#endif
 
       return aContext->recycler()->getNumberResult(dbl, aResult);
     }

@@ -7,6 +7,9 @@
 #include <cmath>
 
 #include "mozilla/dom/QueuingStrategyBinding.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -23,7 +26,11 @@ double ExtractHighWaterMark(const QueuingStrategy& aStrategy,
   double highWaterMark = aStrategy.mHighWaterMark.Value();
 
   // Step 3.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_stream_hwm_invalid(highWaterMark)) {
+#else
   if (std::isnan(highWaterMark) || highWaterMark < 0) {
+#endif
     aRv.ThrowRangeError("Invalid highWaterMark");
     return 0.0;
   }
