@@ -101,26 +101,44 @@ nsBinaryOutputStream::Flush() {
 
 NS_IMETHODIMP
 nsBinaryOutputStream::Close() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_bs5_close_no_out(mOutputStream ? 1 : 0) != 0)) {
+    return NS_ERROR_UNEXPECTED;
+  }
+#else
   if (NS_WARN_IF(!mOutputStream)) {
     return NS_ERROR_UNEXPECTED;
   }
+#endif
   return mOutputStream->Close();
 }
 
 NS_IMETHODIMP
 nsBinaryOutputStream::StreamStatus() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_bs5_status_no_out(mOutputStream ? 1 : 0) != 0)) {
+    return NS_ERROR_UNEXPECTED;
+  }
+#else
   if (NS_WARN_IF(!mOutputStream)) {
     return NS_ERROR_UNEXPECTED;
   }
+#endif
   return mOutputStream->StreamStatus();
 }
 
 NS_IMETHODIMP
 nsBinaryOutputStream::Write(const char* aBuf, uint32_t aCount,
                             uint32_t* aActualBytes) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_bs5_write_no_out(mOutputStream ? 1 : 0) != 0)) {
+    return NS_ERROR_UNEXPECTED;
+  }
+#else
   if (NS_WARN_IF(!mOutputStream)) {
     return NS_ERROR_UNEXPECTED;
   }
+#endif
   return mOutputStream->Write(aBuf, aCount, aActualBytes);
 }
 
@@ -140,16 +158,28 @@ nsBinaryOutputStream::WriteSegments(nsReadSegmentFun aReader, void* aClosure,
 
 NS_IMETHODIMP
 nsBinaryOutputStream::IsNonBlocking(bool* aNonBlocking) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_bs5_nonblk_no_out(mOutputStream ? 1 : 0) != 0)) {
+    return NS_ERROR_UNEXPECTED;
+  }
+#else
   if (NS_WARN_IF(!mOutputStream)) {
     return NS_ERROR_UNEXPECTED;
   }
+#endif
   return mOutputStream->IsNonBlocking(aNonBlocking);
 }
 
 nsresult nsBinaryOutputStream::WriteFully(const char* aBuf, uint32_t aCount) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_bs5_wfully_no_out(mOutputStream ? 1 : 0) != 0)) {
+    return NS_ERROR_UNEXPECTED;
+  }
+#else
   if (NS_WARN_IF(!mOutputStream)) {
     return NS_ERROR_UNEXPECTED;
   }
+#endif
 
   nsresult rv;
   uint32_t bytesWritten;
@@ -436,9 +466,16 @@ nsBinaryOutputStream::WriteCompoundObject(nsISupports* aObject,
 #endif
     std::unique_ptr<nsCID> cidptr;
     rv = classInfo->GetClassID(mozilla::getter_Transfers(cidptr));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_bs5_wobj_cid_failed(static_cast<uint32_t>(rv)) !=
+                   0)) {
+      return rv;
+    }
+#else
     if (NS_WARN_IF(NS_FAILED(rv))) {
       return rv;
     }
+#endif
 
     cid = *cidptr;
   }
@@ -455,14 +492,28 @@ nsBinaryOutputStream::WriteCompoundObject(nsISupports* aObject,
   }
 
   rv = WriteID(cid);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_bs5_wobj_wid_cid_fail(static_cast<uint32_t>(rv)) !=
+                 0)) {
+    return rv;
+  }
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#endif
 
   rv = WriteID(aIID);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_bs5_wobj_wid_iid_fail(static_cast<uint32_t>(rv)) !=
+                 0)) {
+    return rv;
+  }
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#endif
 
   return serializable->Write(this);
 }
@@ -470,24 +521,48 @@ nsBinaryOutputStream::WriteCompoundObject(nsISupports* aObject,
 NS_IMETHODIMP
 nsBinaryOutputStream::WriteID(const nsIID& aIID) {
   nsresult rv = Write32(aIID.m0);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_bs5_wid_m0_fail(static_cast<uint32_t>(rv)) != 0)) {
+    return rv;
+  }
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#endif
 
   rv = Write16(aIID.m1);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_bs5_wid_m1_fail(static_cast<uint32_t>(rv)) != 0)) {
+    return rv;
+  }
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#endif
 
   rv = Write16(aIID.m2);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_bs5_wid_m2_fail(static_cast<uint32_t>(rv)) != 0)) {
+    return rv;
+  }
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#endif
 
   rv = WriteBytes(aIID.m3);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_bs5_wid_m3_fail(static_cast<uint32_t>(rv)) != 0)) {
+    return rv;
+  }
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#endif
 
   return NS_OK;
 }
@@ -532,17 +607,29 @@ nsBinaryInputStream::Available(uint64_t* aResult) {
 
 NS_IMETHODIMP
 nsBinaryInputStream::StreamStatus() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_bs5_istatus_no_in(mInputStream ? 1 : 0) != 0)) {
+    return NS_ERROR_UNEXPECTED;
+  }
+#else
   if (NS_WARN_IF(!mInputStream)) {
     return NS_ERROR_UNEXPECTED;
   }
+#endif
   return mInputStream->StreamStatus();
 }
 
 NS_IMETHODIMP
 nsBinaryInputStream::Read(char* aBuffer, uint32_t aCount, uint32_t* aNumRead) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_bs5_iread_no_in(mInputStream ? 1 : 0) != 0)) {
+    return NS_ERROR_UNEXPECTED;
+  }
+#else
   if (NS_WARN_IF(!mInputStream)) {
     return NS_ERROR_UNEXPECTED;
   }
+#endif
 
   // mInputStream might give us short reads, so deal with that.
   uint32_t totalRead = 0;
@@ -561,9 +648,15 @@ nsBinaryInputStream::Read(char* aBuffer, uint32_t aCount, uint32_t* aNumRead) {
       break;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_bs5_iread_rv_fail(static_cast<uint32_t>(rv)) != 0) {
+      return rv;
+    }
+#else
     if (NS_FAILED(rv)) {
       return rv;
     }
+#endif
 
 #ifdef MOZ_FIREBLOOD_GECKO
     totalRead = fb_xpcom_bin_add_read(totalRead, bytesRead);
@@ -617,9 +710,15 @@ static nsresult ReadSegmentForwardingThunk(nsIInputStream* aStream,
 NS_IMETHODIMP
 nsBinaryInputStream::ReadSegments(nsWriteSegmentFun aWriter, void* aClosure,
                                   uint32_t aCount, uint32_t* aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_bs5_irseg_no_in(mInputStream ? 1 : 0) != 0)) {
+    return NS_ERROR_UNEXPECTED;
+  }
+#else
   if (NS_WARN_IF(!mInputStream)) {
     return NS_ERROR_UNEXPECTED;
   }
+#endif
 
   ReadSegmentsClosure thunkClosure = {this, aClosure, aWriter, NS_OK, 0};
 
@@ -640,9 +739,15 @@ nsBinaryInputStream::ReadSegments(nsWriteSegmentFun aWriter, void* aClosure,
       break;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_bs5_irseg_rv_fail(static_cast<uint32_t>(rv)) != 0) {
+      return rv;
+    }
+#else
     if (NS_FAILED(rv)) {
       return rv;
     }
+#endif
 
 #ifdef MOZ_FIREBLOOD_GECKO
     thunkClosure.mBytesRead = fb_xpcom_bin_add_read(thunkClosure.mBytesRead, bytesRead);
@@ -663,25 +768,43 @@ nsBinaryInputStream::ReadSegments(nsWriteSegmentFun aWriter, void* aClosure,
 
 NS_IMETHODIMP
 nsBinaryInputStream::IsNonBlocking(bool* aNonBlocking) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_bs5_inonblk_no_in(mInputStream ? 1 : 0) != 0)) {
+    return NS_ERROR_UNEXPECTED;
+  }
+#else
   if (NS_WARN_IF(!mInputStream)) {
     return NS_ERROR_UNEXPECTED;
   }
+#endif
   return mInputStream->IsNonBlocking(aNonBlocking);
 }
 
 NS_IMETHODIMP
 nsBinaryInputStream::Close() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_bs5_iclose_no_in(mInputStream ? 1 : 0) != 0)) {
+    return NS_ERROR_UNEXPECTED;
+  }
+#else
   if (NS_WARN_IF(!mInputStream)) {
     return NS_ERROR_UNEXPECTED;
   }
+#endif
   return mInputStream->Close();
 }
 
 NS_IMETHODIMP
 nsBinaryInputStream::SetInputStream(nsIInputStream* aInputStream) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_bs5_setin_no_arg(aInputStream ? 1 : 0) != 0)) {
+    return NS_ERROR_INVALID_ARG;
+  }
+#else
   if (NS_WARN_IF(!aInputStream)) {
     return NS_ERROR_INVALID_ARG;
   }
+#endif
   mInputStream = aInputStream;
   mBufferAccess = do_QueryInterface(aInputStream);
   return NS_OK;
@@ -691,9 +814,15 @@ NS_IMETHODIMP
 nsBinaryInputStream::ReadBoolean(bool* aBoolean) {
   uint8_t byteResult;
   nsresult rv = Read8(&byteResult);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_bs5_rbool_rv_fail(static_cast<uint32_t>(rv)) != 0) {
+    return rv;
+  }
+#else
   if (NS_FAILED(rv)) {
     return rv;
   }
+#endif
 #ifdef MOZ_FIREBLOOD_GECKO
   *aBoolean = fb_xpcom_bin_bool_from_u8(byteResult) != 0u;
 #else
@@ -708,9 +837,15 @@ nsBinaryInputStream::Read8(uint8_t* aByte) {
   uint32_t bytesRead;
 
   rv = Read(reinterpret_cast<char*>(aByte), sizeof(*aByte), &bytesRead);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_bs5_r8_rv_fail(static_cast<uint32_t>(rv)) != 0) {
+    return rv;
+  }
+#else
   if (NS_FAILED(rv)) {
     return rv;
   }
+#endif
 #ifdef MOZ_FIREBLOOD_GECKO
   if (fb_xpcom_binstream_check_count(bytesRead, 1u) == 0) {
     return NS_ERROR_FAILURE;
@@ -727,9 +862,15 @@ NS_IMETHODIMP
 nsBinaryInputStream::Read16(uint16_t* aNum) {
   uint32_t bytesRead;
   nsresult rv = Read(reinterpret_cast<char*>(aNum), sizeof(*aNum), &bytesRead);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_bs5_r16_rv_fail(static_cast<uint32_t>(rv)) != 0) {
+    return rv;
+  }
+#else
   if (NS_FAILED(rv)) {
     return rv;
   }
+#endif
 #ifdef MOZ_FIREBLOOD_GECKO
   if (fb_xpcom_binstream_check_count(bytesRead, sizeof(*aNum)) == 0) {
     return NS_ERROR_FAILURE;
@@ -748,9 +889,15 @@ NS_IMETHODIMP
 nsBinaryInputStream::Read32(uint32_t* aNum) {
   uint32_t bytesRead;
   nsresult rv = Read(reinterpret_cast<char*>(aNum), sizeof(*aNum), &bytesRead);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_bs5_r32_rv_fail(static_cast<uint32_t>(rv)) != 0) {
+    return rv;
+  }
+#else
   if (NS_FAILED(rv)) {
     return rv;
   }
+#endif
 #ifdef MOZ_FIREBLOOD_GECKO
   if (fb_xpcom_binstream_check_count(bytesRead, sizeof(*aNum)) == 0) {
     return NS_ERROR_FAILURE;
@@ -769,9 +916,15 @@ NS_IMETHODIMP
 nsBinaryInputStream::Read64(uint64_t* aNum) {
   uint32_t bytesRead;
   nsresult rv = Read(reinterpret_cast<char*>(aNum), sizeof(*aNum), &bytesRead);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_bs5_r64_rv_fail(static_cast<uint32_t>(rv)) != 0) {
+    return rv;
+  }
+#else
   if (NS_FAILED(rv)) {
     return rv;
   }
+#endif
 #ifdef MOZ_FIREBLOOD_GECKO
   if (fb_xpcom_binstream_check_count(bytesRead, sizeof(*aNum)) == 0) {
     return NS_ERROR_FAILURE;
@@ -1202,14 +1355,26 @@ nsBinaryInputStream::ReadObject(bool aIsStrongRef, nsISupports** aObject) {
   nsCID cid;
   nsIID iid;
   nsresult rv = ReadID(&cid);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_bs5_robj_cid_fail(static_cast<uint32_t>(rv)) != 0)) {
+    return rv;
+  }
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#endif
 
   rv = ReadID(&iid);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_bs5_robj_iid_fail(static_cast<uint32_t>(rv)) != 0)) {
+    return rv;
+  }
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#endif
 
   // HACK: Intercept old (pre-gecko6) nsIURI IID, and replace with
   // the updated IID, so that we're QI'ing to an actual interface.
@@ -1279,6 +1444,28 @@ nsBinaryInputStream::ReadObject(bool aIsStrongRef, nsISupports** aObject) {
   }
   // END HACK
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_bs5_robj_not_ser(IsCIDSerializable(cid) ? 1 : 0) !=
+                 0)) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+
+  nsCOMPtr<nsISupports> object = do_CreateInstance(cid, &rv);
+  if (NS_WARN_IF(fb_xpcom_bs5_robj_create_fail(static_cast<uint32_t>(rv)) !=
+                 0)) {
+    return rv;
+  }
+
+  nsCOMPtr<nsISerializable> serializable = do_QueryInterface(object);
+  if (NS_WARN_IF(fb_xpcom_bs5_robj_no_qi_ser(serializable ? 1 : 0) != 0)) {
+    return NS_ERROR_UNEXPECTED;
+  }
+
+  rv = serializable->Read(this);
+  if (NS_WARN_IF(fb_xpcom_bs5_robj_read_fail(static_cast<uint32_t>(rv)) != 0)) {
+    return rv;
+  }
+#else
   if (NS_WARN_IF(!IsCIDSerializable(cid))) {
     return NS_ERROR_NOT_AVAILABLE;
   }
@@ -1297,6 +1484,7 @@ nsBinaryInputStream::ReadObject(bool aIsStrongRef, nsISupports** aObject) {
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#endif
 
   return object->QueryInterface(iid, reinterpret_cast<void**>(aObject));
 }
@@ -1304,29 +1492,56 @@ nsBinaryInputStream::ReadObject(bool aIsStrongRef, nsISupports** aObject) {
 NS_IMETHODIMP
 nsBinaryInputStream::ReadID(nsID* aResult) {
   nsresult rv = Read32(&aResult->m0);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_bs5_rid_m0_fail(static_cast<uint32_t>(rv)) != 0)) {
+    return rv;
+  }
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#endif
 
   rv = Read16(&aResult->m1);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_bs5_rid_m1_fail(static_cast<uint32_t>(rv)) != 0)) {
+    return rv;
+  }
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#endif
 
   rv = Read16(&aResult->m2);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_bs5_rid_m2_fail(static_cast<uint32_t>(rv)) != 0)) {
+    return rv;
+  }
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#endif
 
   const uint32_t toRead = sizeof(aResult->m3);
   uint32_t bytesRead = 0;
   rv = Read(reinterpret_cast<char*>(&aResult->m3[0]), toRead, &bytesRead);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_bs5_rid_m3_fail(static_cast<uint32_t>(rv)) != 0)) {
+    return rv;
+  }
+  if (fb_xpcom_bs5_rid_short_read(bytesRead, toRead) != 0) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
   if (bytesRead != toRead) {
     return NS_ERROR_FAILURE;
   }
+#endif
 
   return NS_OK;
 }

@@ -2952,6 +2952,25 @@ void nsHtml5StreamParser::ParseAvailableData() {
                 }
               }
             }
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_xpcom_h5sp_eof_tb_ok(
+                    static_cast<uint32_t>(mTreeBuilder->IsBroken())) != 0) {
+              mTokenizer->eof();
+              nsresult rv = mTreeBuilder->IsBroken();
+              if (fb_xpcom_h5sp_eof_broken(static_cast<uint32_t>(rv)) != 0) {
+                MarkAsBroken(rv);
+              } else {
+                mTreeBuilder->StreamEnded();
+                if (fb_xpcom_h5sp_eof_is_vsrc(static_cast<uint32_t>(mMode),
+                                              static_cast<uint32_t>(VIEW_SOURCE_HTML),
+                                              static_cast<uint32_t>(VIEW_SOURCE_XML)) != 0) {
+                  if (!mTokenizer->EndViewSource()) {
+                    MarkAsBroken(NS_ERROR_OUT_OF_MEMORY);
+                  }
+                }
+              }
+            }
+#else
             if (NS_SUCCEEDED(mTreeBuilder->IsBroken())) {
               mTokenizer->eof();
               nsresult rv;
@@ -2966,6 +2985,7 @@ void nsHtml5StreamParser::ParseAvailableData() {
                 }
               }
             }
+#endif
             FlushTreeOpsAndDisarmTimer();
             return;  // no more data and not expecting more
           default:
@@ -2981,6 +3001,19 @@ void nsHtml5StreamParser::ParseAvailableData() {
     mFirstBuffer->adjust(mLastWasCR);
     mLastWasCR = false;
     if (mFirstBuffer->hasMore()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_h5sp_tok_no_buf(
+              mTokenizer->EnsureBufferSpace(mFirstBuffer->getLength()) ? 1 : 0) != 0) {
+        MarkAsBroken(NS_ERROR_OUT_OF_MEMORY);
+        return;
+      }
+      mLastWasCR = mTokenizer->tokenizeBuffer(mFirstBuffer);
+      nsresult rv = mTreeBuilder->IsBroken();
+      if (fb_xpcom_h5sp_tok_broken(static_cast<uint32_t>(rv)) != 0) {
+        MarkAsBroken(rv);
+        return;
+      }
+#else
       if (!mTokenizer->EnsureBufferSpace(mFirstBuffer->getLength())) {
         MarkAsBroken(NS_ERROR_OUT_OF_MEMORY);
         return;
@@ -2991,6 +3024,7 @@ void nsHtml5StreamParser::ParseAvailableData() {
         MarkAsBroken(rv);
         return;
       }
+#endif
       if (mTreeBuilder->HasScriptThatMayDocumentWriteOrBlock()) {
         // `HasScriptThatMayDocumentWriteOrBlock()` cannot return true if the
         // tree builder is preventing script execution.
@@ -3061,6 +3095,19 @@ void nsHtml5StreamParser::ContinueAfterScriptsOrEncodingCommitment(
              "ContinueAfterScriptsOrEncodingCommitment called with non-null "
              "tokenizer in HTML view "
              "source mode.");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_h5sp_cont_exec_broken(
+          static_cast<uint32_t>(mExecutor->IsBroken())) != 0) {
+    return;
+  }
+  MOZ_ASSERT(!(aTokenizer && mMode != NORMAL),
+             "We should only be executing scripts in the normal mode.");
+  if (fb_xpcom_h5sp_cont_plain_commit(aTokenizer ? 1 : 0,
+                                      static_cast<uint32_t>(mMode),
+                                      static_cast<uint32_t>(PLAIN_TEXT),
+                                      static_cast<uint32_t>(VIEW_SOURCE_PLAIN),
+                                      static_cast<uint32_t>(VIEW_SOURCE_HTML)) != 0) {
+#else
   if (NS_FAILED(mExecutor->IsBroken())) {
     return;
   }
@@ -3068,6 +3115,7 @@ void nsHtml5StreamParser::ContinueAfterScriptsOrEncodingCommitment(
              "We should only be executing scripts in the normal mode.");
   if (!aTokenizer && (mMode == PLAIN_TEXT || mMode == VIEW_SOURCE_PLAIN ||
                       mMode == VIEW_SOURCE_HTML)) {
+#endif
     // Take the ops that were generated from OnStartRequest for the synthetic
     // head section of the document for plain text and HTML View Source.
     // XML View Source never needs this kind of encoding commitment.
@@ -3231,9 +3279,16 @@ void nsHtml5StreamParser::ContinueAfterScriptsOrEncodingCommitment(
       }
     }
     nsCOMPtr<nsIRunnable> event = new nsHtml5StreamParserContinuation(this);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_h5sp_cont_disp_fail(static_cast<uint32_t>(
+            mEventTarget->Dispatch(event, nsIThread::DISPATCH_NORMAL))) != 0) {
+      NS_WARNING("Failed to dispatch nsHtml5StreamParserContinuation");
+    }
+#else
     if (NS_FAILED(mEventTarget->Dispatch(event, nsIThread::DISPATCH_NORMAL))) {
       NS_WARNING("Failed to dispatch nsHtml5StreamParserContinuation");
     }
+#endif
 // A stream event might run before this event runs, but that's harmless.
 #ifdef DEBUG
     mAtomTable.SetPermittedLookupEventTarget(mEventTarget);
@@ -3244,9 +3299,16 @@ void nsHtml5StreamParser::ContinueAfterScriptsOrEncodingCommitment(
 void nsHtml5StreamParser::ContinueAfterFailedCharsetSwitch() {
   MOZ_ASSERT(NS_IsMainThread(), "Wrong thread!");
   nsCOMPtr<nsIRunnable> event = new nsHtml5StreamParserContinuation(this);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_h5sp_cs_disp_fail(static_cast<uint32_t>(
+          mEventTarget->Dispatch(event, nsIThread::DISPATCH_NORMAL))) != 0) {
+    NS_WARNING("Failed to dispatch nsHtml5StreamParserContinuation");
+  }
+#else
   if (NS_FAILED(mEventTarget->Dispatch(event, nsIThread::DISPATCH_NORMAL))) {
     NS_WARNING("Failed to dispatch nsHtml5StreamParserContinuation");
   }
+#endif
 }
 
 class nsHtml5TimerKungFu : public Runnable {
@@ -3290,9 +3352,16 @@ void nsHtml5StreamParser::DropTimer() {
   mozilla::MutexAutoLock flushTimerLock(mFlushTimerMutex);
   if (mFlushTimer) {
     nsCOMPtr<nsIRunnable> event = new nsHtml5TimerKungFu(this);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_h5sp_drop_disp_fail(static_cast<uint32_t>(
+            mEventTarget->Dispatch(event, nsIThread::DISPATCH_NORMAL))) != 0) {
+      NS_WARNING("Failed to dispatch TimerKungFu event");
+    }
+#else
     if (NS_FAILED(mEventTarget->Dispatch(event, nsIThread::DISPATCH_NORMAL))) {
       NS_WARNING("Failed to dispatch TimerKungFu event");
     }
+#endif
   }
 }
 
@@ -3318,7 +3387,13 @@ void nsHtml5StreamParser::TimerFlush() {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_h5sp_tfl_is_vsrc(static_cast<uint32_t>(mMode),
+                                static_cast<uint32_t>(VIEW_SOURCE_HTML),
+                                static_cast<uint32_t>(VIEW_SOURCE_XML)) != 0) {
+#else
   if (mMode == VIEW_SOURCE_HTML || mMode == VIEW_SOURCE_XML) {
+#endif
     auto r = mTreeBuilder->Flush();  // delete useless ops
     if (r.isErr()) {
       MarkAsBroken(r.unwrapErr());
@@ -3331,9 +3406,16 @@ void nsHtml5StreamParser::TimerFlush() {
     }
     if (r.unwrap()) {
       nsCOMPtr<nsIRunnable> runnable(mExecutorFlusher);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_h5sp_tfl_vsrc_disp_fail(
+              static_cast<uint32_t>(DispatchToMain(runnable.forget()))) != 0) {
+        NS_WARNING("failed to dispatch executor flush event");
+      }
+#else
       if (NS_FAILED(DispatchToMain(runnable.forget()))) {
         NS_WARNING("failed to dispatch executor flush event");
       }
+#endif
     }
   } else {
     // we aren't speculating and we don't know when new data is
@@ -3345,9 +3427,16 @@ void nsHtml5StreamParser::TimerFlush() {
     }
     if (r.unwrap()) {
       nsCOMPtr<nsIRunnable> runnable(mExecutorFlusher);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_h5sp_tfl_norm_disp_fail(
+              static_cast<uint32_t>(DispatchToMain(runnable.forget()))) != 0) {
+        NS_WARNING("failed to dispatch executor flush event");
+      }
+#else
       if (NS_FAILED(DispatchToMain(runnable.forget()))) {
         NS_WARNING("failed to dispatch executor flush event");
       }
+#endif
     }
   }
 }
@@ -3365,9 +3454,16 @@ void nsHtml5StreamParser::MarkAsBroken(nsresult aRv) {
     MOZ_CRASH("OOM prevents propagation of OOM state");
   }
   nsCOMPtr<nsIRunnable> runnable(mExecutorFlusher);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_h5sp_brk_disp_fail(
+          static_cast<uint32_t>(DispatchToMain(runnable.forget()))) != 0) {
+    NS_WARNING("failed to dispatch executor flush event");
+  }
+#else
   if (NS_FAILED(DispatchToMain(runnable.forget()))) {
     NS_WARNING("failed to dispatch executor flush event");
   }
+#endif
 }
 
 nsresult nsHtml5StreamParser::DispatchToMain(
