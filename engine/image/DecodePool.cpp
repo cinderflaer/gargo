@@ -26,6 +26,9 @@
 #include "nsThreadUtils.h"
 #include "nsXPCOMCIDInternal.h"
 #include "prsystem.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #if defined(XP_WIN)
 #  include <objbase.h>
@@ -53,7 +56,11 @@ NS_IMPL_ISUPPORTS(DecodePool, nsIObserver)
 /* static */
 void DecodePool::Initialize() {
   MOZ_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  sNumCores = fb_gfx_dp_clamp_cores(PR_GetNumberOfProcessors());
+#else
   sNumCores = max<int32_t>(PR_GetNumberOfProcessors(), 1);
+#endif
   DecodePool::Singleton();
 }
 
@@ -153,9 +160,18 @@ DecodePool::Observe(nsISupports*, const char* aTopic, const char16_t*) {
 class DecodingTask final : public Task {
  public:
   explicit DecodingTask(RefPtr<IDecodingTask>&& aTask)
-      : Task(Kind::OffMainThreadOnly, aTask->Priority() == TaskPriority::eLow
-                                          ? EventQueuePriority::Normal
-                                          : EventQueuePriority::RenderBlocking),
+      : Task(Kind::OffMainThreadOnly,
+#ifdef MOZ_FIREBLOOD_GECKO
+             fb_gfx_dp_is_render_blocking(
+                 aTask->Priority() == TaskPriority::eLow ? 1 : 0) != 0
+                 ? EventQueuePriority::RenderBlocking
+                 : EventQueuePriority::Normal
+#else
+             aTask->Priority() == TaskPriority::eLow
+                 ? EventQueuePriority::Normal
+                 : EventQueuePriority::RenderBlocking
+#endif
+             ),
         mTask(aTask) {}
 
   TaskResult Run() override {

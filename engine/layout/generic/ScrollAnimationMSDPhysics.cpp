@@ -8,6 +8,9 @@
 #include "mozilla/StaticPrefs_general.h"
 #include "mozilla/StaticPrefs_layout.h"
 #include "mozilla/ToString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 static mozilla::LazyLogModule sApzMsdLog("apz.msd");
 #define MSD_LOG(...) MOZ_LOG(sApzMsdLog, LogLevel::Debug, (__VA_ARGS__))
@@ -106,13 +109,29 @@ double ScrollAnimationMSDPhysics::ComputeSpringConstant(
   mPreviousDelta = delta;
 
   double deltaMS = delta.ToMilliseconds();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_msd_past_max_delta(
+          deltaMS,
+          StaticPrefs::
+              general_smoothScroll_msdPhysics_continuousMotionMaxDeltaMS()) !=
+      0) {
+#else
   if (deltaMS >=
       StaticPrefs::
           general_smoothScroll_msdPhysics_continuousMotionMaxDeltaMS()) {
+#endif
     return StaticPrefs::
         general_smoothScroll_msdPhysics_motionBeginSpringConstant();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_msd_should_slowdown(
+          previousDelta ? 1 : 0, deltaMS,
+          StaticPrefs::general_smoothScroll_msdPhysics_slowdownMinDeltaMS(),
+          previousDelta ? previousDelta.ToMilliseconds() : 0.0,
+          StaticPrefs::
+              general_smoothScroll_msdPhysics_slowdownMinDeltaRatio()) != 0) {
+#else
   if (previousDelta &&
       deltaMS >=
           StaticPrefs::general_smoothScroll_msdPhysics_slowdownMinDeltaMS() &&
@@ -120,6 +139,7 @@ double ScrollAnimationMSDPhysics::ComputeSpringConstant(
           previousDelta.ToMilliseconds() *
               StaticPrefs::
                   general_smoothScroll_msdPhysics_slowdownMinDeltaRatio()) {
+#endif
     // The rate of events has slowed (the time delta between events has
     // increased) enough that we think that the current scroll motion is coming
     // to a stop. Use a stiffer spring in order to reach the destination more
@@ -132,7 +152,14 @@ double ScrollAnimationMSDPhysics::ComputeSpringConstant(
 }
 
 void ScrollAnimationMSDPhysics::SimulateUntil(const TimeStamp& aTime) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasLast = bool(mLastSimulatedTime);
+  if (fb_gfx_msd_should_simulate(
+          hasLast ? 1 : 0, (hasLast && aTime > mLastSimulatedTime) ? 1 : 0) ==
+      0) {
+#else
   if (!mLastSimulatedTime || aTime <= mLastSimulatedTime) {
+#endif
     return;
   }
   TimeDuration delta = aTime - mLastSimulatedTime;
@@ -147,8 +174,14 @@ void ScrollAnimationMSDPhysics::SimulateUntil(const TimeStamp& aTime) {
 
 bool mozilla::ScrollAnimationMSDPhysics::IsFinished(const TimeStamp& aTime) {
   SimulateUntil(aTime);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_msd_is_finished(
+             mModelX.IsFinished(mSmallestVisibleIncrement) ? 1 : 0,
+             mModelY.IsFinished(mSmallestVisibleIncrement) ? 1 : 0) != 0;
+#else
   return mModelX.IsFinished(mSmallestVisibleIncrement) &&
          mModelY.IsFinished(mSmallestVisibleIncrement);
+#endif
 }
 
 nsPoint ScrollAnimationMSDPhysics::PositionAt(const TimeStamp& aTime) {
@@ -166,6 +199,10 @@ nsSize ScrollAnimationMSDPhysics::VelocityAt(const TimeStamp& aTime) {
 static double ClampVelocityToMaximum(double aVelocity, double aInitialPosition,
                                      double aDestination,
                                      double aSpringConstant) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_msd_clamp_vel(aVelocity, aInitialPosition, aDestination,
+                              aSpringConstant);
+#else
   // Clamp velocity to the maximum value it could obtain if we started at this
   // position with zero velocity (see bug 1866904 comment 3). With a damping
   // ratio >= 1.0, this should be low enough to avoid overshooting the
@@ -173,6 +210,7 @@ static double ClampVelocityToMaximum(double aVelocity, double aInitialPosition,
   double velocityLimit =
       sqrt(aSpringConstant) * abs(aDestination - aInitialPosition);
   return std::clamp(aVelocity, -velocityLimit, velocityLimit);
+#endif
 }
 
 ScrollAnimationMSDPhysics::NonOscillatingAxisPhysicsMSDModel::

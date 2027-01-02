@@ -16,6 +16,9 @@
 #include "mozilla/gfx/PathHelpers.h"
 #include "nsIFrame.h"
 #include "nsLayoutUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 using namespace mozilla::gfx;
@@ -63,8 +66,14 @@ bool CSSClipPathInstance::HitTestBasicShapeOrPathClip(nsIFrame* aFrame,
       gfxPlatform::GetPlatform()->ScreenReferenceDrawTarget();
   RefPtr<Path> path = instance.CreateClipPath(
       drawTarget, SVGUtils::GetCSSPxToDevPxMatrix(aFrame));
+#ifdef MOZ_FIREBLOOD_GECKO
+  float pixelRatio =
+      fb_gfx_clipp_px_ratio(AppUnitsPerCSSPixel(),
+                            aFrame->PresContext()->AppUnitsPerDevPixel());
+#else
   float pixelRatio = float(AppUnitsPerCSSPixel()) /
                      float(aFrame->PresContext()->AppUnitsPerDevPixel());
+#endif
   return path && path->ContainsPoint(ToPoint(aPoint) * pixelRatio, Matrix());
 }
 
@@ -166,9 +175,16 @@ already_AddRefed<Path> CSSClipPathInstance::CreateClipPathEllipse(
 already_AddRefed<Path> CSSClipPathInstance::CreateClipPathPolygon(
     DrawTarget* aDrawTarget, nsIFrame* aFrame, const StyleBasicShape& aShape,
     const nsRect& aRefBox) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  auto fillRule = static_cast<FillRule>(fb_gfx_clipp_fill_rule(
+      aShape.AsPolygon().fill == StyleFillRule::Nonzero ? 1 : 0,
+      static_cast<int32_t>(FillRule::FILL_WINDING),
+      static_cast<int32_t>(FillRule::FILL_EVEN_ODD)));
+#else
   auto fillRule = aShape.AsPolygon().fill == StyleFillRule::Nonzero
                       ? FillRule::FILL_WINDING
                       : FillRule::FILL_EVEN_ODD;
+#endif
   RefPtr<PathBuilder> builder = aDrawTarget->CreatePathBuilder(fillRule);
   return ShapeUtils::BuildPolygonPath(
       aShape, aRefBox, aFrame->PresContext()->AppUnitsPerDevPixel(), builder);
@@ -189,9 +205,17 @@ already_AddRefed<Path> CSSClipPathInstance::CreateClipPathPath(
     const nsRect& aRefBox) {
   const auto& path = aShape.AsPathOrShape().AsPath();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  RefPtr<PathBuilder> builder = aDrawTarget->CreatePathBuilder(
+      static_cast<FillRule>(fb_gfx_clipp_fill_rule(
+          path.fill == StyleFillRule::Nonzero ? 1 : 0,
+          static_cast<int32_t>(FillRule::FILL_WINDING),
+          static_cast<int32_t>(FillRule::FILL_EVEN_ODD))));
+#else
   RefPtr<PathBuilder> builder = aDrawTarget->CreatePathBuilder(
       path.fill == StyleFillRule::Nonzero ? FillRule::FILL_WINDING
                                           : FillRule::FILL_EVEN_ODD);
+#endif
   const nscoord appUnitsPerDevPixel =
       aFrame->PresContext()->AppUnitsPerDevPixel();
   const Point offset =
@@ -210,9 +234,17 @@ already_AddRefed<Path> CSSClipPathInstance::CreateClipPathShape(
     const nsRect& aRefBox) {
   const auto& shape = aShape.AsPathOrShape().AsShape();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  RefPtr<PathBuilder> builder = aDrawTarget->CreatePathBuilder(
+      static_cast<FillRule>(fb_gfx_clipp_fill_rule(
+          shape.fill == StyleFillRule::Nonzero ? 1 : 0,
+          static_cast<int32_t>(FillRule::FILL_WINDING),
+          static_cast<int32_t>(FillRule::FILL_EVEN_ODD))));
+#else
   RefPtr<PathBuilder> builder = aDrawTarget->CreatePathBuilder(
       shape.fill == StyleFillRule::Nonzero ? FillRule::FILL_WINDING
                                            : FillRule::FILL_EVEN_ODD);
+#endif
   const nscoord appUnitsPerDevPixel =
       aFrame->PresContext()->AppUnitsPerDevPixel();
   const CSSSize basis = CSSSize::FromAppUnits(aRefBox.Size());
@@ -222,7 +254,12 @@ already_AddRefed<Path> CSSClipPathInstance::CreateClipPathShape(
   // For path() we would need to take into consideration the current CSS zoom,
   // but this is a shape() so the zoom was already applied to the shape
   // commands.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const float scale =
+      fb_gfx_clipp_px_ratio(AppUnitsPerCSSPixel(), appUnitsPerDevPixel);
+#else
   const float scale = float(AppUnitsPerCSSPixel()) / float(appUnitsPerDevPixel);
+#endif
   return SVGPathData::BuildPath(shape.commands.AsSpan(), builder,
                                 StyleStrokeLinecap::Butt, 0.0, basis, offset,
                                 scale);

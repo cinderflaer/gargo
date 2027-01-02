@@ -13,6 +13,9 @@
 #include "nsLineLayout.h"
 #include "nsTextFrame.h"
 #include "nsTextNode.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -93,8 +96,14 @@ bool MiddleCroppingBlockFrame::CropTextToWidth(gfxContext& aRenderingContext,
   RefPtr<nsFontMetrics> fm = nsLayoutUtils::GetFontMetricsForFrame(this, 1.0f);
 
   // see if the text will completely fit in the width given
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_mcrop_fits(nsLayoutUtils::AppUnitWidthOfStringBidi(
+                            aText, this, *fm, aRenderingContext),
+                        aWidth) != 0) {
+#else
   if (nsLayoutUtils::AppUnitWidthOfStringBidi(aText, this, *fm,
                                               aRenderingContext) <= aWidth) {
+#endif
     return false;
   }
 
@@ -105,7 +114,11 @@ bool MiddleCroppingBlockFrame::CropTextToWidth(gfxContext& aRenderingContext,
   fm->SetTextRunRTL(false);
   const nscoord ellipsisWidth =
       nsLayoutUtils::AppUnitWidthOfString(kEllipsis, *fm, drawTarget);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_mcrop_ellipsis_only(ellipsisWidth, aWidth) != 0) {
+#else
   if (ellipsisWidth >= aWidth) {
+#endif
     aText = kEllipsis;
     return true;
   }
@@ -124,7 +137,11 @@ bool MiddleCroppingBlockFrame::CropTextToWidth(gfxContext& aRenderingContext,
     Span chars = text.FromTo(leftPos, *pos);
     nscoord charWidth =
         nsLayoutUtils::AppUnitWidthOfString(chars, *fm, drawTarget);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_mcrop_overflows(totalWidth, charWidth, aWidth) != 0) {
+#else
     if (totalWidth + charWidth > aWidth) {
+#endif
       break;
     }
 
@@ -139,7 +156,11 @@ bool MiddleCroppingBlockFrame::CropTextToWidth(gfxContext& aRenderingContext,
     pos = rightIter.Next();
     chars = text.FromTo(*pos, rightPos);
     charWidth = nsLayoutUtils::AppUnitWidthOfString(chars, *fm, drawTarget);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_mcrop_overflows(totalWidth, charWidth, aWidth) != 0) {
+#else
     if (totalWidth + charWidth > aWidth) {
+#endif
       break;
     }
 

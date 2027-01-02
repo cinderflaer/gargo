@@ -24,6 +24,9 @@
 #include "nsRepeatService.h"
 #include "nsScrollbarFrame.h"
 #include "nsSliderFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -45,8 +48,14 @@ nsresult nsScrollbarButtonFrame::HandleEvent(nsPresContext* aPresContext,
 
   // If a web page calls event.preventDefault() we still want to
   // scroll when scroll arrow is clicked. See bug 511075.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sbbtn_skip_prevented(
+          mContent->IsInNativeAnonymousSubtree() ? 1 : 0,
+          (nsEventStatus_eConsumeNoDefault == *aEventStatus) ? 1 : 0) != 0) {
+#else
   if (!mContent->IsInNativeAnonymousSubtree() &&
       nsEventStatus_eConsumeNoDefault == *aEventStatus) {
+#endif
     return NS_OK;
   }
 
@@ -111,6 +120,13 @@ bool nsScrollbarButtonFrame::HandleButtonPress(nsPresContext* aPresContext,
   int32_t index = mContent->AsElement()->FindAttrValueIn(
       kNameSpaceID_None, nsGkAtoms::type, strings, eCaseMatters);
   int32_t direction;
+#ifdef MOZ_FIREBLOOD_GECKO
+  direction = fb_gfx_sbbtn_direction(index);
+  if (direction == 0) {
+    return false;
+  }
+  const bool repeat = fb_gfx_sbbtn_should_repeat(pressedButtonAction) != 0;
+#else
   if (index == 0) {
     direction = 1;
   } else if (index == 1) {
@@ -120,6 +136,7 @@ bool nsScrollbarButtonFrame::HandleButtonPress(nsPresContext* aPresContext,
   }
 
   const bool repeat = pressedButtonAction != 2;
+#endif
 
   PresShell::SetCapturingContent(mContent, CaptureFlags::IgnoreAllowedState);
 

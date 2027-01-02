@@ -23,6 +23,9 @@
 #include "nsLayoutUtils.h"
 #include "nsPresContext.h"
 #include "nsPresContextInlines.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -165,12 +168,19 @@ void nsPlaceholderFrame::Destroy(DestroyContext& aContext) {
 
 /* virtual */
 bool nsPlaceholderFrame::CanContinueTextRun() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasOof = mOutOfFlowFrame != nullptr;
+  return fb_gfx_ph_can_continue_run(
+             hasOof ? 1 : 0,
+             (hasOof && mOutOfFlowFrame->CanContinueTextRun()) ? 1 : 0) != 0;
+#else
   if (!mOutOfFlowFrame) {
     return false;
   }
   // first-letter frames can continue text runs, and placeholders for floated
   // first-letter frames can too
   return mOutOfFlowFrame->CanContinueTextRun();
+#endif
 }
 
 ComputedStyle* nsPlaceholderFrame::GetParentComputedStyleForOutOfFlow(

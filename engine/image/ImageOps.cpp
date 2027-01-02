@@ -19,6 +19,9 @@
 #include "mozilla/gfx/2D.h"
 #include "nsNetUtil.h"  // for NS_NewBufferedInputStream
 #include "nsStreamUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::gfx;
 
@@ -120,7 +123,11 @@ ImageOps::CreateImageBuffer(already_AddRefed<nsIInputStream> aInputStream) {
   // Figure out how much data we've been passed.
   uint64_t length;
   rv = inputStream->Available(&length);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_iops_len_valid(NS_SUCCEEDED(rv) ? 1 : 0, length) == 0) {
+#else
   if (NS_FAILED(rv) || length > UINT32_MAX) {
+#endif
     return nullptr;
   }
 
@@ -188,7 +195,12 @@ nsresult ImageOps::DecodeMetadata(SourceBuffer* aSourceBuffer,
   RefPtr<IDecodingTask> task =
       new AnonymousDecodingTask(WrapNotNull(decoder), /* aResumable */ false);
   task->Run();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_iops_decode_ok(decoder->GetDecodeDone() ? 1 : 0,
+                            decoder->HasError() ? 1 : 0) == 0) {
+#else
   if (!decoder->GetDecodeDone() || decoder->HasError()) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -236,7 +248,12 @@ already_AddRefed<gfx::SourceSurface> ImageOps::DecodeToSurface(
   RefPtr<IDecodingTask> task =
       new AnonymousDecodingTask(WrapNotNull(decoder), /* aResumable */ false);
   task->Run();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_iops_decode_ok(decoder->GetDecodeDone() ? 1 : 0,
+                            decoder->HasError() ? 1 : 0) == 0) {
+#else
   if (!decoder->GetDecodeDone() || decoder->HasError()) {
+#endif
     return nullptr;
   }
   // Pull out the surface.

@@ -6,6 +6,9 @@
 
 #include "Logging.h"
 #include "PathHelpers.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace gfx {
@@ -15,7 +18,12 @@ DrawTargetOffset::DrawTargetOffset() = default;
 bool DrawTargetOffset::Init(DrawTarget* aDrawTarget, IntPoint aOrigin) {
   mDrawTarget = aDrawTarget;
   mOrigin = aOrigin;
+#ifdef MOZ_FIREBLOOD_GECKO
+  mDrawTarget->SetTransform(Matrix::Translation(
+      fb_gfx_dto_neg_origin(mOrigin.x), fb_gfx_dto_neg_origin(mOrigin.y)));
+#else
   mDrawTarget->SetTransform(Matrix::Translation(-mOrigin.x, -mOrigin.y));
+#endif
   mFormat = mDrawTarget->GetFormat();
   SetPermitSubpixelAA(IsOpaque(mFormat));
   return true;
@@ -114,12 +122,24 @@ void DrawTargetOffset::CopySurface(SourceSurface* aSurface,
                                    const IntPoint& aDestination) {
   IntPoint tileOrigin = mOrigin;
   // CopySurface ignores the transform, account for that here.
+#ifdef MOZ_FIREBLOOD_GECKO
+  mDrawTarget->CopySurface(
+      aSurface, aSourceRect,
+      IntPoint(fb_gfx_dto_shift_coord(aDestination.x, tileOrigin.x),
+               fb_gfx_dto_shift_coord(aDestination.y, tileOrigin.y)));
+#else
   mDrawTarget->CopySurface(aSurface, aSourceRect, aDestination - tileOrigin);
+#endif
 }
 
 void DrawTargetOffset::SetTransform(const Matrix& aTransform) {
   Matrix mat = aTransform;
+#ifdef MOZ_FIREBLOOD_GECKO
+  mat.PostTranslate(fb_gfx_dto_neg_origin(mOrigin.x),
+                    fb_gfx_dto_neg_origin(mOrigin.y));
+#else
   mat.PostTranslate(Float(-mOrigin.x), Float(-mOrigin.y));
+#endif
   mDrawTarget->SetTransform(mat);
 
   DrawTarget::SetTransform(aTransform);

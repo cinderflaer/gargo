@@ -15092,6 +15092,78 @@ int32_t fb_gfx_mask_resolve_type(int32_t mode_is_match, int32_t mode_is_lum,
 int32_t fb_gfx_mask_is_linear_interp(int32_t interp, int32_t linear_val);
 
 int32_t fb_gfx_sb_should_skip_event(int32_t eff_vis, int32_t disp_on_move);
+
+/* Wave 25 gfx/image/layout zero-alloc O(1) Pure-Blood replacements (402..431) */
+double fb_gfx_msd_clamp_vel(double vel, double init_pos, double dest,
+                            double spring_k);
+
+int32_t fb_gfx_msd_past_max_delta(double delta_ms, double max_ms);
+
+int32_t fb_gfx_msd_should_slowdown(int32_t has_prev, double delta_ms,
+                                   double min_ms, double prev_ms,
+                                   double min_ratio);
+
+int32_t fb_gfx_msd_should_simulate(int32_t has_last, int32_t a_gt_last);
+
+int32_t fb_gfx_msd_is_finished(int32_t fx, int32_t fy);
+
+int32_t fb_gfx_clipp_fill_rule(int32_t is_nonzero, int32_t winding,
+                               int32_t even_odd);
+
+float fb_gfx_clipp_px_ratio(int32_t au_css, int32_t au_dev);
+
+int32_t fb_gfx_mcrop_fits(int32_t str_w, int32_t max_w);
+
+int32_t fb_gfx_mcrop_ellipsis_only(int32_t ellipsis_w, int32_t max_w);
+
+int32_t fb_gfx_mcrop_overflows(int32_t total_w, int32_t char_w, int32_t max_w);
+
+int32_t fb_gfx_ffu_need_restyle(int32_t has_fm, int32_t uses_root,
+                                int32_t is_root);
+
+int32_t fb_gfx_ffu_recurse_kids(int32_t already_sched, int32_t uses_metrics);
+
+int32_t fb_gfx_ffu_check_parent_fm(int32_t depends_inh, int32_t has_self_fm);
+
+int32_t fb_gfx_mtok_is_single_char(int32_t len, int32_t is_high_surrogate);
+
+int32_t fb_gfx_mtok_is_italic_mi(int32_t is_none, int32_t is_italic_style,
+                                 int32_t is_single_mi, int32_t is_italic_var);
+
+int32_t fb_gfx_mtok_child_dy(int32_t child_h, int32_t parent_ascent,
+                             int32_t child_ascent, int32_t margin_top);
+
+int32_t fb_gfx_mtok_token_height(int32_t bm_asc, int32_t fm_asc, int32_t bm_desc,
+                                 int32_t fm_desc, int32_t* out_asc,
+                                 int32_t* out_h);
+
+int32_t fb_gfx_sbbtn_direction(int32_t idx);
+
+int32_t fb_gfx_sbbtn_should_repeat(int32_t action);
+
+int32_t fb_gfx_sbbtn_skip_prevented(int32_t is_anon, int32_t is_consumed);
+
+int32_t fb_gfx_draw_emulate_source(int32_t is_op_source, double opacity);
+
+int32_t fb_gfx_draw_is_repeating(int32_t ext_mode, int32_t rep, int32_t rep_x,
+                                 int32_t rep_y);
+
+int32_t fb_gfx_draw_need_surface(int32_t is_rep, double opacity,
+                                 int32_t is_op_over, int32_t has_surf);
+
+int32_t fb_gfx_iops_len_valid(int32_t succeeded, uint64_t len);
+
+int32_t fb_gfx_iops_decode_ok(int32_t done, int32_t has_err);
+
+uint32_t fb_gfx_dp_clamp_cores(int32_t n_procs);
+
+int32_t fb_gfx_dp_is_render_blocking(int32_t is_low);
+
+int32_t fb_gfx_ph_can_continue_run(int32_t has_oof, int32_t oof_can_cont);
+
+int32_t fb_gfx_dto_shift_coord(int32_t a, int32_t b);
+
+float fb_gfx_dto_neg_origin(int32_t v);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,

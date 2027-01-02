@@ -8,6 +8,9 @@
 #include "gfxContext.h"
 #include "gfxPlatform.h"
 #include "mozilla/gfx/Logging.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::gfx;
@@ -75,7 +78,12 @@ void gfxSurfaceDrawable::DrawInternal(
 
   Rect fillRect = ToRect(aFillRect);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_draw_emulate_source(aOp == CompositionOp::OP_SOURCE ? 1 : 0,
+                                 aOpacity) != 0) {
+#else
   if (aOp == CompositionOp::OP_SOURCE && aOpacity == 1.0) {
+#endif
     // Emulate cairo operator source which is bound by mask!
     aDrawTarget->ClearRect(fillRect);
     aDrawTarget->FillRect(fillRect, pattern);
@@ -115,6 +123,13 @@ already_AddRefed<gfxSurfaceDrawable> gfxCallbackDrawable::MakeSurfaceDrawable(
 }
 
 static bool IsRepeatingExtendMode(ExtendMode aExtendMode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_draw_is_repeating(static_cast<int32_t>(aExtendMode),
+                                  static_cast<int32_t>(ExtendMode::REPEAT),
+                                  static_cast<int32_t>(ExtendMode::REPEAT_X),
+                                  static_cast<int32_t>(ExtendMode::REPEAT_Y)) !=
+         0;
+#else
   switch (aExtendMode) {
     case ExtendMode::REPEAT:
     case ExtendMode::REPEAT_X:
@@ -123,15 +138,23 @@ static bool IsRepeatingExtendMode(ExtendMode aExtendMode) {
     default:
       return false;
   }
+#endif
 }
 
 bool gfxCallbackDrawable::Draw(gfxContext* aContext, const gfxRect& aFillRect,
                                ExtendMode aExtendMode,
                                const SamplingFilter aSamplingFilter,
                                gfxFloat aOpacity, const gfxMatrix& aTransform) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_draw_need_surface(
+          IsRepeatingExtendMode(aExtendMode) ? 1 : 0, aOpacity,
+          aContext->CurrentOp() == CompositionOp::OP_OVER ? 1 : 0,
+          mSurfaceDrawable ? 1 : 0) != 0) {
+#else
   if ((IsRepeatingExtendMode(aExtendMode) || aOpacity != 1.0 ||
        aContext->CurrentOp() != CompositionOp::OP_OVER) &&
       !mSurfaceDrawable) {
+#endif
     mSurfaceDrawable = MakeSurfaceDrawable(aContext, aSamplingFilter);
   }
 

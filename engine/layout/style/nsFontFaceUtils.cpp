@@ -14,6 +14,9 @@
 #include "nsLayoutUtils.h"
 #include "nsPlaceholderFrame.h"
 #include "nsTArray.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -75,8 +78,14 @@ static FontUsageKind StyleFontUsage(nsIFrame* aFrame, ComputedStyle* aStyle,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ffu_check_parent_fm(aStyle->DependsOnInheritedFontMetrics() ? 1 : 0,
+                                 (usage & FontUsageKind::FontMetrics) ? 1 : 0) !=
+      0) {
+#else
   if (aStyle->DependsOnInheritedFontMetrics() &&
       !(usage & FontUsageKind::FontMetrics)) {
+#endif
     nsIFrame* provider = nullptr;
     if (auto* parentStyle = aFrame->GetParentComputedStyle(&provider);
         parentStyle && FontIsUsed(parentStyle)) {
@@ -184,9 +193,17 @@ void nsFontFaceUtils::MarkDirtyForFontChange(nsIFrame* aSubtreeRoot,
         // document using root element relative font metrics (rex/rch/...) and
         // the root element itself used the updated font, then the entire
         // subtree needs to be restyled.
+#ifdef MOZ_FIREBLOOD_GECKO
+        const bool shouldRestyleForFontMetrics =
+            fb_gfx_ffu_need_restyle(
+                (kind & FontUsageKind::FontMetrics) ? 1 : 0,
+                usesRootMetricsFromStyle ? 1 : 0,
+                f->Style()->IsRootElementStyle() ? 1 : 0) != 0;
+#else
         const bool shouldRestyleForFontMetrics =
             (kind & FontUsageKind::FontMetrics) ||
             (usesRootMetricsFromStyle && f->Style()->IsRootElementStyle());
+#endif
 
         if (shouldRestyleForFontMetrics) {
           MOZ_ASSERT(f->GetContent() && f->GetContent()->IsElement(),
@@ -197,8 +214,14 @@ void nsFontFaceUtils::MarkDirtyForFontChange(nsIFrame* aSubtreeRoot,
         }
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_ffu_recurse_kids(
+              alreadyScheduled == ReflowAlreadyScheduled::Yes ? 1 : 0,
+              usesMetricsFromStyle ? 1 : 0) != 0) {
+#else
       if (alreadyScheduled == ReflowAlreadyScheduled::No ||
           usesMetricsFromStyle) {
+#endif
         if (f->IsPlaceholderFrame()) {
           if (auto* oof = nsPlaceholderFrame::GetRealFrameForPlaceholder(f)) {
             if (!nsLayoutUtils::IsProperAncestorFrame(subtreeRoot, oof)) {
