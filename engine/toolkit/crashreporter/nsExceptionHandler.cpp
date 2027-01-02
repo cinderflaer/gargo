@@ -2336,7 +2336,14 @@ static nsresult WriteDataToFile(nsIFile* aFile, const nsACString& data) {
   NS_ENSURE_SUCCESS(rv, rv);
 
   rv = NS_OK;
-  if (PR_Write(fd, data.Data(), data.Length()) == -1) {
+  if (
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_cr_pr_write_err(
+          (int32_t)PR_Write(fd, data.Data(), data.Length()))
+#else
+      PR_Write(fd, data.Data(), data.Length()) == -1
+#endif
+  ) {
     rv = NS_ERROR_FAILURE;
   }
   PR_Close(fd);
@@ -2350,11 +2357,24 @@ static nsresult GetFileContents(nsIFile* aFile, nsACString& data) {
 
   rv = NS_OK;
   int32_t filesize = PR_Available(fd);
-  if (filesize <= 0) {
+  if (
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_cr_file_empty(filesize)
+#else
+      filesize <= 0
+#endif
+  ) {
     rv = NS_ERROR_FILE_NOT_FOUND;
   } else {
     data.SetLength(filesize);
-    if (PR_Read(fd, data.BeginWriting(), filesize) == -1) {
+    if (
+#ifdef MOZ_FIREBLOOD_GECKO
+        fb_media_cr_pr_read_err(
+            (int32_t)PR_Read(fd, data.BeginWriting(), filesize))
+#else
+        PR_Read(fd, data.BeginWriting(), filesize) == -1
+#endif
+    ) {
       rv = NS_ERROR_FAILURE;
     }
   }
@@ -2479,7 +2499,13 @@ nsresult SetupExtraData(nsIFile* aAppDataDirectory, nsIFile* aXreDirectory) {
       xreDirPath.IsEmpty()
           ? nullptr
           : mozilla::BitwiseCast<const BreakpadChar*>(xreDirPath.get()));
-  if (install_time != 0) {
+  if (
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_cr_install_nonzero(install_time)
+#else
+      install_time != 0
+#endif
+  ) {
     RecordAnnotationU64(Annotation::InstallTime, install_time);
   }
 
@@ -2507,7 +2533,13 @@ nsresult SetupExtraData(nsIFile* aAppDataDirectory, nsIFile* aXreDirectory) {
   rv = GetNativePathFromFile(lastCrashFile, filename);
   NS_ENSURE_SUCCESS(rv, rv);
 
-  if (filename.Length() < XP_PATH_MAX) {
+  if (
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_cr_path_fits((uint64_t)filename.Length(), (uint64_t)XP_PATH_MAX)
+#else
+      filename.Length() < XP_PATH_MAX
+#endif
+  ) {
 #if defined(XP_WIN)
     wcsncpy(lastCrashTimeFilename, filename.get(), filename.Length());
 #else
@@ -3666,7 +3698,13 @@ bool TakeMinidumpForChild(GeckoChildID aChildId, nsIFile** dump,
   // later when we finalize the crash report.
   extra->Remove(false);
 
-  if (rv != NS_OK) {
+  if (
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_cr_rv_not_ok((uint32_t)rv, (uint32_t)NS_OK)
+#else
+      rv != NS_OK
+#endif
+  ) {
     // TODO: We failed to read the annotations, this will leave an orphaned
     // crash that we won't be able to submit. Clean everything up instead?
     return false;
@@ -3830,7 +3868,13 @@ bool CreateMinidumpsAndPair(GeckoChildID aId, ThreadId aTargetBlamedThread,
   // later when we finalize the crash report.
   extra->Remove(false);
 
-  if (rv != NS_OK) {
+  if (
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_cr_rv_not_ok((uint32_t)rv, (uint32_t)NS_OK)
+#else
+      rv != NS_OK
+#endif
+  ) {
     // TODO: We failed to read the annotations, this will leave an orphaned
     // crash that we won't be able to submit. Clean everything up instead?
     return false;

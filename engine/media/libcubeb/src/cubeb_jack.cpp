@@ -633,7 +633,14 @@ cbjack_deinterleave_playback_refill_float(cubeb_stream * stream, float ** in,
               stream->volume;
         }
       }
-      if (done_frames < needed_frames) {
+      if (
+#ifdef MOZ_FIREBLOOD_GECKO
+          fb_media_jack_is_draining((int64_t)done_frames,
+                                    (int64_t)needed_frames)
+#else
+          done_frames < needed_frames
+#endif
+      ) {
         // draining
         for (long f = done_frames; f < needed_frames; f++) {
           if (buffer) {
@@ -641,7 +648,13 @@ cbjack_deinterleave_playback_refill_float(cubeb_stream * stream, float ** in,
           }
         }
       }
-      if (done_frames == 0) {
+      if (
+#ifdef MOZ_FIREBLOOD_GECKO
+          fb_media_jack_is_stopped((int64_t)done_frames)
+#else
+          done_frames == 0
+#endif
+      ) {
         // stop, but first zero out the existing buffer
         for (long f = 0; f < needed_frames; f++) {
           if (buffer) {
@@ -652,17 +665,38 @@ cbjack_deinterleave_playback_refill_float(cubeb_stream * stream, float ** in,
     }
   }
 
-  if (done_frames >= 0 && done_frames < needed_frames) {
+  if (
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_jack_should_drain_stop((int64_t)done_frames,
+                                      (int64_t)needed_frames)
+#else
+      done_frames >= 0 && done_frames < needed_frames
+#endif
+  ) {
     // set drained
     stream->state_callback(stream, stream->user_ptr, CUBEB_STATE_DRAINED);
     // stop stream
     cbjack_stream_stop(stream);
   }
-  if (done_frames > 0 && done_frames <= needed_frames) {
+  if (
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_jack_should_advance((int64_t)done_frames,
+                                   (int64_t)needed_frames)
+#else
+      done_frames > 0 && done_frames <= needed_frames
+#endif
+  ) {
     // advance stream position
     stream->position += done_frames * stream->ratio;
   }
-  if (done_frames < 0 || done_frames > needed_frames) {
+  if (
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_jack_is_stream_err((int64_t)done_frames,
+                                  (int64_t)needed_frames)
+#else
+      done_frames < 0 || done_frames > needed_frames
+#endif
+  ) {
     // stream error
     stream->state_callback(stream, stream->user_ptr, CUBEB_STATE_ERROR);
   }
@@ -705,13 +739,26 @@ cbjack_deinterleave_playback_refill_s16ne(cubeb_stream * stream, short ** in,
             out_interleaved_buffer[(f * stream->out_params.channels) + c] *
             stream->volume;
       }
-      if (done_frames < needed_frames) {
+      if (
+#ifdef MOZ_FIREBLOOD_GECKO
+          fb_media_jack_is_draining((int64_t)done_frames,
+                                    (int64_t)needed_frames)
+#else
+          done_frames < needed_frames
+#endif
+      ) {
         // draining
         for (long f = done_frames; f < needed_frames; f++) {
           buffer[f] = 0.f;
         }
       }
-      if (done_frames == 0) {
+      if (
+#ifdef MOZ_FIREBLOOD_GECKO
+          fb_media_jack_is_stopped((int64_t)done_frames)
+#else
+          done_frames == 0
+#endif
+      ) {
         // stop, but first zero out the existing buffer
         for (long f = 0; f < needed_frames; f++) {
           buffer[f] = 0.f;
@@ -720,17 +767,38 @@ cbjack_deinterleave_playback_refill_s16ne(cubeb_stream * stream, short ** in,
     }
   }
 
-  if (done_frames >= 0 && done_frames < needed_frames) {
+  if (
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_jack_should_drain_stop((int64_t)done_frames,
+                                      (int64_t)needed_frames)
+#else
+      done_frames >= 0 && done_frames < needed_frames
+#endif
+  ) {
     // set drained
     stream->state_callback(stream, stream->user_ptr, CUBEB_STATE_DRAINED);
     // stop stream
     cbjack_stream_stop(stream);
   }
-  if (done_frames > 0 && done_frames <= needed_frames) {
+  if (
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_jack_should_advance((int64_t)done_frames,
+                                   (int64_t)needed_frames)
+#else
+      done_frames > 0 && done_frames <= needed_frames
+#endif
+  ) {
     // advance stream position
     stream->position += done_frames * stream->ratio;
   }
-  if (done_frames < 0 || done_frames > needed_frames) {
+  if (
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_jack_is_stream_err((int64_t)done_frames,
+                                  (int64_t)needed_frames)
+#else
+      done_frames < 0 || done_frames > needed_frames
+#endif
+  ) {
     // stream error
     stream->state_callback(stream, stream->user_ptr, CUBEB_STATE_ERROR);
   }
@@ -777,7 +845,13 @@ jack_init(cubeb ** context, char const * context_name)
   }
 
   r = load_jack_lib(ctx);
-  if (r != 0) {
+  if (
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_jack_init_failed(r)
+#else
+      r != 0
+#endif
+  ) {
     cbjack_destroy(ctx);
     return CUBEB_ERROR;
   }
@@ -817,7 +891,11 @@ jack_init(cubeb ** context, char const * context_name)
   }
 
   ctx->jack_sample_rate = WRAP(jack_get_sample_rate)(ctx->jack_client);
+#ifdef MOZ_FIREBLOOD_GECKO
+  ctx->jack_latency = fb_media_jack_latency_ms((uint32_t)ctx->jack_sample_rate);
+#else
   ctx->jack_latency = 128 * 1000 / ctx->jack_sample_rate;
+#endif
 
   ctx->active = true;
   *context = ctx;
@@ -968,18 +1046,38 @@ cbjack_stream_init(cubeb * context, cubeb_stream ** stream,
   stm->user_ptr = user_ptr;
   stm->context = context;
   stm->devs = NONE;
-  if (output_stream_params && !input_stream_params) {
+  if (
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_jack_out_only_params(output_stream_params != nullptr,
+                                    input_stream_params != nullptr)
+#else
+      output_stream_params && !input_stream_params
+#endif
+  ) {
     stm->out_params = *output_stream_params;
     stream_actual_rate = stm->out_params.rate;
     stm->out_params.rate = jack_rate;
     stm->devs = OUT_ONLY;
+#ifdef MOZ_FIREBLOOD_GECKO
+    context->output_bytes_per_frame = fb_media_jack_bytes_per_frame(
+        stm->out_params.format == CUBEB_SAMPLE_FLOAT32NE,
+        (uint32_t)sizeof(float), (uint32_t)sizeof(short));
+#else
     if (stm->out_params.format == CUBEB_SAMPLE_FLOAT32NE) {
       context->output_bytes_per_frame = sizeof(float);
     } else {
       context->output_bytes_per_frame = sizeof(short);
     }
+#endif
   }
-  if (input_stream_params && output_stream_params) {
+  if (
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_jack_duplex_params(input_stream_params != nullptr,
+                                  output_stream_params != nullptr)
+#else
+      input_stream_params && output_stream_params
+#endif
+  ) {
     stm->in_params = *input_stream_params;
     stm->out_params = *output_stream_params;
     stream_actual_rate = stm->out_params.rate;
@@ -993,16 +1091,29 @@ cbjack_stream_init(cubeb * context, cubeb_stream ** stream,
       context->output_bytes_per_frame = sizeof(short);
       stm->in_params.format = CUBEB_SAMPLE_S16NE;
     }
-  } else if (input_stream_params && !output_stream_params) {
+  } else if (
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_jack_in_only_params(input_stream_params != nullptr,
+                                   output_stream_params != nullptr)
+#else
+      input_stream_params && !output_stream_params
+#endif
+  ) {
     stm->in_params = *input_stream_params;
     stream_actual_rate = stm->in_params.rate;
     stm->in_params.rate = jack_rate;
     stm->devs = IN_ONLY;
+#ifdef MOZ_FIREBLOOD_GECKO
+    context->output_bytes_per_frame = fb_media_jack_bytes_per_frame(
+        stm->in_params.format == CUBEB_SAMPLE_FLOAT32NE,
+        (uint32_t)sizeof(float), (uint32_t)sizeof(short));
+#else
     if (stm->in_params.format == CUBEB_SAMPLE_FLOAT32NE) {
       context->output_bytes_per_frame = sizeof(float);
     } else {
       context->output_bytes_per_frame = sizeof(short);
     }
+#endif
   }
 
   stm->ratio = (float)stream_actual_rate / (float)jack_rate;
@@ -1014,7 +1125,13 @@ cbjack_stream_init(cubeb * context, cubeb_stream ** stream,
   context->jack_buffer_size = WRAP(jack_get_buffer_size)(context->jack_client);
   context->fragment_size = context->jack_buffer_size;
 
-  if (stm->devs == NONE) {
+  if (
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_jack_is_none_dev((uint32_t)stm->devs, (uint32_t)NONE)
+#else
+      stm->devs == NONE
+#endif
+  ) {
     pthread_mutex_unlock(&stm->mutex);
     return CUBEB_ERROR;
   }
@@ -1031,7 +1148,13 @@ cbjack_stream_init(cubeb * context, cubeb_stream ** stream,
         stm, &stm->in_params, nullptr, stream_actual_rate, stm->data_callback,
         stm->user_ptr, CUBEB_RESAMPLER_QUALITY_DESKTOP,
         CUBEB_RESAMPLER_RECLOCK_NONE);
-  } else if (stm->devs == OUT_ONLY) {
+  } else if (
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_jack_is_out_only((uint32_t)stm->devs, (uint32_t)OUT_ONLY)
+#else
+      stm->devs == OUT_ONLY
+#endif
+  ) {
     stm->resampler = cubeb_resampler_create(
         stm, nullptr, &stm->out_params, stream_actual_rate, stm->data_callback,
         stm->user_ptr, CUBEB_RESAMPLER_QUALITY_DESKTOP,
@@ -1051,8 +1174,16 @@ cbjack_stream_init(cubeb * context, cubeb_stream ** stream,
       stm->output_ports[c] = WRAP(jack_port_register)(
           stm->context->jack_client, portname, JACK_DEFAULT_AUDIO_TYPE,
           JackPortIsOutput, 0);
-      if (!(output_stream_params->prefs &
-            CUBEB_STREAM_PREF_JACK_NO_AUTO_CONNECT)) {
+      if (
+#ifdef MOZ_FIREBLOOD_GECKO
+          !fb_media_jack_skip_autoconnect(
+              (uint32_t)output_stream_params->prefs,
+              (uint32_t)CUBEB_STREAM_PREF_JACK_NO_AUTO_CONNECT)
+#else
+          !(output_stream_params->prefs &
+            CUBEB_STREAM_PREF_JACK_NO_AUTO_CONNECT)
+#endif
+      ) {
         if (cbjack_connect_ports(stm, CBJACK_CP_OPTIONS_SKIP_INPUT) !=
             CUBEB_OK) {
           pthread_mutex_unlock(&stm->mutex);
@@ -1070,8 +1201,16 @@ cbjack_stream_init(cubeb * context, cubeb_stream ** stream,
       stm->input_ports[c] =
           WRAP(jack_port_register)(stm->context->jack_client, portname,
                                    JACK_DEFAULT_AUDIO_TYPE, JackPortIsInput, 0);
-      if (!(input_stream_params->prefs &
-            CUBEB_STREAM_PREF_JACK_NO_AUTO_CONNECT)) {
+      if (
+#ifdef MOZ_FIREBLOOD_GECKO
+          !fb_media_jack_skip_autoconnect(
+              (uint32_t)input_stream_params->prefs,
+              (uint32_t)CUBEB_STREAM_PREF_JACK_NO_AUTO_CONNECT)
+#else
+          !(input_stream_params->prefs &
+            CUBEB_STREAM_PREF_JACK_NO_AUTO_CONNECT)
+#endif
+      ) {
         if (cbjack_connect_ports(stm, CBJACK_CP_OPTIONS_SKIP_OUTPUT) !=
             CUBEB_OK) {
           pthread_mutex_unlock(&stm->mutex);
@@ -1208,7 +1347,14 @@ cbjack_enumerate_devices(cubeb * context, cubeb_device_type type,
   PodZero(devices, 2);
   collection->count = 0;
 
-  if (type & CUBEB_DEVICE_TYPE_OUTPUT) {
+  if (
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_jack_has_out_type((uint32_t)type,
+                                 (uint32_t)CUBEB_DEVICE_TYPE_OUTPUT)
+#else
+      type & CUBEB_DEVICE_TYPE_OUTPUT
+#endif
+  ) {
     cubeb_device_info * cur = &devices[collection->count];
     cur->device_id = JACK_DEFAULT_OUT;
     cur->devid = (cubeb_devid)cur->device_id;
@@ -1229,7 +1375,14 @@ cbjack_enumerate_devices(cubeb * context, cubeb_device_type type,
     collection->count += 1;
   }
 
-  if (type & CUBEB_DEVICE_TYPE_INPUT) {
+  if (
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_jack_has_in_type((uint32_t)type,
+                                (uint32_t)CUBEB_DEVICE_TYPE_INPUT)
+#else
+      type & CUBEB_DEVICE_TYPE_INPUT
+#endif
+  ) {
     cubeb_device_info * cur = &devices[collection->count];
     cur->device_id = JACK_DEFAULT_IN;
     cur->devid = (cubeb_devid)cur->device_id;

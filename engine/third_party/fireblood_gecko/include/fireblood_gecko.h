@@ -25612,6 +25612,31 @@ uint8_t fb_xpcom_ospref2_has_connector_tokens(int32_t pos0, int32_t pos1, int32_
 uint8_t fb_xpcom_ospref2_is_hc_24_char(uint8_t ch);
 uint8_t fb_xpcom_ospref2_is_hc_12_char(uint8_t ch);
 
+
+/* === GARGO Media/Toolkit/Docshell Wave 37 (fb_media_*, 22 exports) === */
+int32_t fb_media_jack_is_draining(int64_t done, int64_t needed);
+int32_t fb_media_jack_is_stopped(int64_t done);
+int32_t fb_media_jack_should_drain_stop(int64_t done, int64_t needed);
+int32_t fb_media_jack_should_advance(int64_t done, int64_t needed);
+int32_t fb_media_jack_is_stream_err(int64_t done, int64_t needed);
+int32_t fb_media_jack_init_failed(int32_t r);
+uint32_t fb_media_jack_latency_ms(uint32_t sample_rate);
+int32_t fb_media_jack_out_only_params(int32_t has_out, int32_t has_in);
+int32_t fb_media_jack_duplex_params(int32_t has_in, int32_t has_out);
+int32_t fb_media_jack_in_only_params(int32_t has_in, int32_t has_out);
+uint32_t fb_media_jack_bytes_per_frame(int32_t is_f32, uint32_t f32_sz, uint32_t s16_sz);
+int32_t fb_media_jack_is_none_dev(uint32_t devs, uint32_t none_val);
+int32_t fb_media_jack_is_out_only(uint32_t devs, uint32_t out_only_val);
+int32_t fb_media_jack_skip_autoconnect(uint32_t prefs, uint32_t flag);
+int32_t fb_media_jack_has_out_type(uint32_t mask, uint32_t out_bit);
+int32_t fb_media_jack_has_in_type(uint32_t mask, uint32_t in_bit);
+int32_t fb_media_cr_pr_write_err(int32_t n);
+int32_t fb_media_cr_file_empty(int32_t filesize);
+int32_t fb_media_cr_pr_read_err(int32_t n);
+int32_t fb_media_cr_install_nonzero(uint64_t install_time);
+int32_t fb_media_cr_path_fits(uint64_t len, uint64_t max_len);
+int32_t fb_media_cr_rv_not_ok(uint32_t rv, uint32_t ok_rv);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
