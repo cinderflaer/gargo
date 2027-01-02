@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsSimpleStreamListener.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -46,8 +49,14 @@ nsSimpleStreamListener::OnDataAvailable(nsIRequest* request,
   //
   // Equate zero bytes read and NS_SUCCEEDED to stopping the read.
   //
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<nsresult>(fb_net_sslist_data_rv(
+      NS_SUCCEEDED(rv) ? 1u : 0u, writeCount, static_cast<uint32_t>(rv),
+      static_cast<uint32_t>(NS_BASE_STREAM_CLOSED)));
+#else
   if (NS_SUCCEEDED(rv) && (writeCount == 0)) return NS_BASE_STREAM_CLOSED;
   return rv;
+#endif
 }
 
 //

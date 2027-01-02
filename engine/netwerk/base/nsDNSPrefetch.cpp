@@ -14,6 +14,9 @@
 #include "nsIURI.h"
 #include "nsString.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 static mozilla::StaticRefPtr<nsIDNSService> sDNSService;
 
@@ -147,6 +150,20 @@ nsresult nsDNSPrefetch::FetchHTTPSSVC(
 
   nsCOMPtr<nsIEventTarget> target = mozilla::GetCurrentSerialEventTarget();
   nsIDNSService::DNSFlags flags = nsIDNSService::GetFlagsFromTRRMode(mTRRMode);
+#ifdef MOZ_FIREBLOOD_GECKO
+  flags = static_cast<nsIDNSService::DNSFlags>(fb_net_dnspref_add_flags(
+      static_cast<uint32_t>(flags), aRefreshDNS ? 1u : 0u,
+      static_cast<uint32_t>(nsIDNSService::RESOLVE_BYPASS_CACHE),
+      aPrefetch ? 1u : 0u,
+      static_cast<uint32_t>(nsIDNSService::RESOLVE_SPECULATE)));
+
+  nsCOMPtr<nsICancelable> tmpOutstanding;
+  nsCOMPtr<nsIDNSListener> listener = new HTTPSRRListener(std::move(aCallback));
+  nsCOMPtr<nsIDNSAdditionalInfo> info;
+  if (fb_net_dnspref_need_info(mPort)) {
+    sDNSService->NewAdditionalInfo(""_ns, mPort, getter_AddRefs(info));
+  }
+#else
   if (aRefreshDNS) {
     flags |= nsIDNSService::RESOLVE_BYPASS_CACHE;
   }
@@ -160,6 +177,7 @@ nsresult nsDNSPrefetch::FetchHTTPSSVC(
   if (mPort != -1) {
     sDNSService->NewAdditionalInfo(""_ns, mPort, getter_AddRefs(info));
   }
+#endif
   return sDNSService->AsyncResolveNative(
       mHostname, nsIDNSService::RESOLVE_TYPE_HTTPSSVC, flags, info, listener,
       target, mOriginAttributes, getter_AddRefs(tmpOutstanding));

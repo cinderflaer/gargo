@@ -19064,6 +19064,150 @@ int32_t fb_str_tuple_add_fits(
     uint64_t b,
     uint64_t max_val);
 
+/* Wave 72: 32 exports across 16 netwerk & security/manager/ssl files */
+uint32_t fb_net_sslist_data_rv(
+    uint8_t succeeded,
+    uint32_t write_count,
+    uint32_t rv,
+    uint32_t closed_status);
+
+int32_t fb_net_data_should_strip_ws(
+    uint8_t is_b64,
+    uint8_t same_buf);
+
+int32_t fb_net_data_should_notify(
+    uint64_t bc_id,
+    uint8_t is_top_level,
+    uint8_t is_sys_principal);
+
+int32_t fb_http_connatt_accepts(
+    uint8_t urgent_start,
+    uint32_t caps,
+    uint32_t urgent_flag);
+
+uint32_t fb_http_connatt_udp_len(
+    uint8_t is_h3);
+
+int32_t fb_http_bgreg_parent_eq(
+    uint64_t cp_id,
+    uint64_t bg_cp_id);
+
+uint32_t fb_net_synclist_avail_clamp(
+    uint64_t avail64,
+    uint32_t buf_len);
+
+int32_t fb_net_synclist_need_wait(
+    uint8_t succeeded,
+    uint64_t avail,
+    uint8_t done);
+
+uint32_t fb_net_synclist_wait_err_status(
+    uint8_t cur_succeeded,
+    uint32_t cur_status,
+    uint32_t wait_rv);
+
+uint32_t fb_net_dnspref_add_flags(
+    uint32_t flags,
+    uint8_t refresh_dns,
+    uint32_t bypass_flag,
+    uint8_t prefetch,
+    uint32_t spec_flag);
+
+int32_t fb_net_dnspref_need_info(
+    int32_t port);
+
+uint32_t fb_net_sltee_start_rv(
+    uint32_t rv1,
+    uint8_t rv1_ok,
+    uint32_t rv2,
+    uint8_t rv2_failed);
+
+uint32_t fb_net_isload_report_count(
+    uint64_t length);
+
+int32_t fb_net_isload_consumed_action(
+    uint32_t consumed,
+    uint32_t report_count,
+    uint64_t length);
+
+int32_t fb_net_nvs_parse_action(
+    uint8_t params_is_bool,
+    uint8_t params_bool,
+    uint8_t params_list_valid,
+    uint8_t has_except);
+
+int32_t fb_net_nvs_is_exact_fastpath(
+    uint32_t rule,
+    uint32_t exact_rule,
+    uint8_t vary_on_key_order);
+
+int32_t fb_net_nesteduri_eq_kind(
+    uint8_t honor_ref);
+
+uint64_t fb_http_altout_chunk_end(
+    uint64_t cur_end,
+    uint64_t total_len,
+    uint64_t chunk_size);
+
+int32_t fb_http_altout_should_delete(
+    uint32_t refcnt,
+    uint8_t ipc_open);
+
+int32_t fb_http_altout_should_notify(
+    uint8_t ipc_open,
+    uint32_t flags,
+    uint32_t wait_closure_only);
+
+int32_t fb_http_rrres_is_alias_mode(
+    uint64_t count,
+    uint16_t priority,
+    uint64_t name_len);
+
+uint32_t fb_http_rrres_bypass_flags(
+    uint32_t flags,
+    uint8_t refresh_dns,
+    uint32_t bypass_flag);
+
+int32_t fb_http_caparse_close_len_ok(
+    uint64_t payload_len);
+
+int32_t fb_http_caparse_reason_too_long(
+    uint64_t remaining);
+
+int32_t fb_sec_nssks_wrap_len_ok(
+    uint32_t wrap_len,
+    uint32_t int_max);
+
+int32_t fb_sec_app_revocation_action(
+    int16_t rev_state,
+    int16_t state_enforce);
+
+int32_t fb_sec_app_digest_action(
+    uint32_t digest_alg,
+    uint32_t sha256,
+    uint32_t sha384,
+    uint32_t sha512,
+    uint32_t sha1);
+
+int32_t fb_sec_app_rsa_bits_ok(
+    uint32_t modulus_bits);
+
+int32_t fb_sec_app_curve_ok(
+    uint32_t curve,
+    uint32_t p256,
+    uint32_t p384,
+    uint32_t p521);
+
+int32_t fb_sec_sdr_mech_is_des3(
+    int32_t pref_val);
+
+int32_t fb_sec_sdr_should_stop_decrypt(
+    uint32_t rv,
+    uint32_t not_avail);
+
+int32_t fb_http_caparse_is_empty(
+    uint64_t data_len);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

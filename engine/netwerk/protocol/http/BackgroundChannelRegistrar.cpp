@@ -9,6 +9,9 @@
 #include "mozilla/ClearOnShutdown.h"
 #include "mozilla/StaticPtr.h"
 #include "nsXULAppAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace {
 mozilla::StaticRefPtr<mozilla::net::BackgroundChannelRegistrar>
@@ -51,7 +54,12 @@ void BackgroundChannelRegistrar::NotifyChannelLinked(
   // Only link the two actors when they originate from the same content
   // process, since the channel Id used as the key is supplied by
   // the content process.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_http_bgreg_parent_eq(aChannelParent->GetContentParentId(),
+                               aBgParent->GetContentParentId())) {
+#else
   if (aChannelParent->GetContentParentId() != aBgParent->GetContentParentId()) {
+#endif
     return;
   }
 

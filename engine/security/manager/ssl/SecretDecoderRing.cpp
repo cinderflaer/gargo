@@ -22,6 +22,9 @@
 #include "nsNetCID.h"
 #include "pk11func.h"
 #include "pk11sdr.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 static mozilla::LazyLogModule gSDRLog("sdrlog");
 
@@ -73,7 +76,13 @@ void BackgroundSdrDecryptStrings(const nsTArray<nsCString>& encryptedStrings,
     rv = sdrService->DecryptString(encryptedString, plainText);
 
     if (NS_FAILED(rv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_sec_sdr_should_stop_decrypt(
+              static_cast<uint32_t>(rv),
+              static_cast<uint32_t>(NS_ERROR_NOT_AVAILABLE))) {
+#else
       if (rv == NS_ERROR_NOT_AVAILABLE) {
+#endif
         // Password entry was canceled. Don't keep prompting again.
         break;
       }
@@ -182,6 +191,11 @@ SecretDecoderRing::EncryptString(const nsACString& text,
                                  /*out*/ nsACString& encryptedBase64Text) {
   CK_MECHANISM_TYPE type;
   nsCString prefix;
+#ifdef MOZ_FIREBLOOD_GECKO
+  type = fb_sec_sdr_mech_is_des3(StaticPrefs::security_sdr_mechanism())
+             ? CKM_DES3_CBC
+             : CKM_AES_CBC;
+#else
   switch (StaticPrefs::security_sdr_mechanism()) {
     case 0:
       type = CKM_DES3_CBC;
@@ -191,6 +205,7 @@ SecretDecoderRing::EncryptString(const nsACString& text,
       type = CKM_AES_CBC;
       break;
   }
+#endif
   nsAutoCString encryptedText;
   nsresult rv = Encrypt(type, text, encryptedText);
   if (NS_FAILED(rv)) {

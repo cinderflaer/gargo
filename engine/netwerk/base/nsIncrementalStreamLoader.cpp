@@ -10,6 +10,9 @@
 #include "nsError.h"
 #include "nsIChannel.h"
 #include "nsIInputStream.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 nsIncrementalStreamLoader::nsIncrementalStreamLoader() = default;
 
@@ -54,6 +57,21 @@ nsIncrementalStreamLoader::OnStartRequest(nsIRequest* request) {
   if (chan) {
     int64_t contentLength = -1;
     chan->GetContentLength(&contentLength);
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t fbCl = fb_net_sloader_content_len_status(
+        contentLength,
+        static_cast<uint64_t>(std::numeric_limits<size_t>::max()));
+    if (fbCl == 2) {
+      // Too big to fit into size_t, so let's bail.
+      return NS_ERROR_OUT_OF_MEMORY;
+    }
+    if (fbCl == 1) {
+      // preallocate buffer
+      if (!mData.initCapacity(contentLength)) {
+        return NS_ERROR_OUT_OF_MEMORY;
+      }
+    }
+#else
     if (contentLength >= 0) {
       // On 64bit platforms size of uint64_t coincides with the size of size_t,
       // so we want to compare with the minimum from size_t and int64_t.
@@ -69,6 +87,7 @@ nsIncrementalStreamLoader::OnStartRequest(nsIRequest* request) {
         return NS_ERROR_OUT_OF_MEMORY;
       }
     }
+#endif
   }
   return NS_OK;
 }
@@ -86,7 +105,13 @@ nsIncrementalStreamLoader::OnStopRequest(nsIRequest* request,
     uint8_t* elems = mData.extractOrCopyRawBuffer();
     nsresult rv =
         mObserver->OnStreamComplete(this, mContext, aStatus, length, elems);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_sloader_should_replace(
+            static_cast<uint32_t>(rv),
+            static_cast<uint32_t>(NS_SUCCESS_ADOPTED_DATA))) {
+#else
     if (rv != NS_SUCCESS_ADOPTED_DATA) {
+#endif
       // The observer didn't take ownership of the extracted data buffer, so
       // put it back into mData.
       mData.replaceRawBuffer(elems, length);
@@ -135,7 +160,12 @@ nsresult nsIncrementalStreamLoader::WriteSegmentFun(
       return NS_ERROR_OUT_OF_MEMORY;
     }
     size_t length = self->mData.length();
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t reportCount =
+        fb_net_isload_report_count(static_cast<uint64_t>(length));
+#else
     uint32_t reportCount = length > UINT32_MAX ? UINT32_MAX : (uint32_t)length;
+#endif
     uint8_t* elems = self->mData.extractOrCopyRawBuffer();
 
     rv = self->mObserver->OnIncrementalData(self, self->mContext, reportCount,
@@ -147,6 +177,25 @@ nsresult nsIncrementalStreamLoader::WriteSegmentFun(
       return rv;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t fbCons = fb_net_isload_consumed_action(
+        consumedCount, reportCount, static_cast<uint64_t>(length));
+    if (fbCons == 0) {
+      free(elems);
+      return NS_ERROR_INVALID_ARG;
+    }
+
+    if (fbCons == 1) {
+      free(elems);  // good case -- fully consumed data
+    } else {
+      // Adopting elems back (at least its portion).
+      self->mData.replaceRawBuffer(elems, length);
+      if (consumedCount > 0) {
+        self->mData.erase(self->mData.begin(),
+                          self->mData.begin() + consumedCount);
+      }
+    }
+#else
     if (consumedCount > reportCount) {
       free(elems);
       return NS_ERROR_INVALID_ARG;
@@ -162,6 +211,7 @@ nsresult nsIncrementalStreamLoader::WriteSegmentFun(
                           self->mData.begin() + consumedCount);
       }
     }
+#endif
   }
 
   *writeCount = count;

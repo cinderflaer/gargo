@@ -10,6 +10,9 @@
 #include "nsIOService.h"
 #include "nsIPipe.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::net;
 
@@ -113,6 +116,21 @@ nsSyncStreamListener::Available(uint64_t* result) {
   if (NS_FAILED(mStatus)) return mStatus;
 
   mStatus = mPipeIn->Available(result);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_synclist_need_wait(NS_SUCCEEDED(mStatus) ? 1u : 0u, *result,
+                                mDone ? 1u : 0u)) {
+    nsresult rv = WaitForData();
+    if (NS_FAILED(rv)) {
+      // Note that `WaitForData` could fail `mStatus`. Do not overwrite if it's
+      // the case.
+      mStatus = static_cast<nsresult>(fb_net_synclist_wait_err_status(
+          NS_SUCCEEDED(mStatus) ? 1u : 0u, static_cast<uint32_t>(mStatus),
+          static_cast<uint32_t>(rv)));
+    } else if (NS_SUCCEEDED(mStatus)) {
+      mStatus = mPipeIn->Available(result);
+    }
+  }
+#else
   if (NS_SUCCEEDED(mStatus) && (*result == 0) && !mDone) {
     nsresult rv = WaitForData();
     if (NS_FAILED(rv)) {
@@ -123,6 +141,7 @@ nsSyncStreamListener::Available(uint64_t* result) {
       mStatus = mPipeIn->Available(result);
     }
   }
+#endif
   return mStatus;
 }
 
@@ -148,7 +167,11 @@ nsSyncStreamListener::Read(char* buf, uint32_t bufLen, uint32_t* result) {
   uint64_t avail64;
   if (NS_FAILED(Available(&avail64))) return mStatus;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t avail = fb_net_synclist_avail_clamp(avail64, bufLen);
+#else
   uint32_t avail = (uint32_t)std::min(avail64, (uint64_t)bufLen);
+#endif
   mStatus = mPipeIn->Read(buf, avail, result);
   return mStatus;
 }
@@ -166,7 +189,11 @@ nsSyncStreamListener::ReadSegments(nsWriteSegmentFun writer, void* closure,
   uint64_t avail64;
   if (NS_FAILED(Available(&avail64))) return mStatus;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t avail = fb_net_synclist_avail_clamp(avail64, count);
+#else
   uint32_t avail = (uint32_t)std::min(avail64, (uint64_t)count);
+#endif
   mStatus = mPipeIn->ReadSegments(writer, closure, avail, result);
   return mStatus;
 }

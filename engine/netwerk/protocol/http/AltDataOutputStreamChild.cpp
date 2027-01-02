@@ -6,6 +6,9 @@
 
 #include "nsIInputStream.h"
 #include "nsStreamUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -18,6 +21,20 @@ NS_IMETHODIMP_(MozExternalRefCountType) AltDataOutputStreamChild::Release() {
   --mRefCnt;
   NS_LOG_RELEASE(this, mRefCnt, "AltDataOutputStreamChild");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fbDel = fb_http_altout_should_delete(static_cast<uint32_t>(mRefCnt),
+                                                mIPCOpen ? 1u : 0u);
+  if (fbDel == 1) {
+    SendDeleteSelf();
+    return 1;
+  }
+
+  if (fbDel == 2) {
+    mRefCnt = 1; /* stabilize */
+    delete this;
+    return 0;
+  }
+#else
   if (mRefCnt == 1 && mIPCOpen) {
     // The only reference left is the IPDL one. After the parent replies back
     // with a DeleteSelf message, the child will call Send__delete__(this),
@@ -31,6 +48,7 @@ NS_IMETHODIMP_(MozExternalRefCountType) AltDataOutputStreamChild::Release() {
     delete this;
     return 0;
   }
+#endif
   return mRefCnt;
 }
 
@@ -68,9 +86,20 @@ void AltDataOutputStreamChild::ReleaseIPDLReference() {
 bool AltDataOutputStreamChild::WriteDataInChunks(
     const nsDependentCSubstring& data) {
   const size_t kChunkSize = 128 * 1024;
+#ifdef MOZ_FIREBLOOD_GECKO
+  size_t next = static_cast<size_t>(fb_http_altout_chunk_end(
+      0u, static_cast<uint64_t>(data.Length()),
+      static_cast<uint64_t>(kChunkSize)));
+  for (size_t i = 0; i < data.Length();
+       i = next, next = static_cast<size_t>(fb_http_altout_chunk_end(
+                     static_cast<uint64_t>(next),
+                     static_cast<uint64_t>(data.Length()),
+                     static_cast<uint64_t>(kChunkSize)))) {
+#else
   size_t next = std::min(data.Length(), kChunkSize);
   for (size_t i = 0; i < data.Length();
        i = next, next = std::min(data.Length(), next + kChunkSize)) {
+#endif
     nsCString chunk(Substring(data, i, kChunkSize));
     if (mIPCOpen && !SendWriteData(chunk)) {
       mIPCOpen = false;
@@ -178,7 +207,12 @@ AltDataOutputStreamChild::AsyncWait(nsIOutputStreamCallback* aCallback,
   }
 
   // The stream is blocking so it is writable at any time
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_altout_should_notify(mIPCOpen ? 1u : 0u, aFlags,
+                                   static_cast<uint32_t>(WAIT_CLOSURE_ONLY))) {
+#else
   if (!mIPCOpen || !(aFlags & WAIT_CLOSURE_ONLY)) {
+#endif
     NotifyListener();
   }
 

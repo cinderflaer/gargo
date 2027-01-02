@@ -11,6 +11,9 @@
 #include "nsIObjectOutputStream.h"
 #include "nsNetCID.h"
 #include "nsNetUtil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -209,9 +212,15 @@ nsresult nsSimpleNestedURI::EqualsInternal(
         rv = nest->GetInnerURI(getter_AddRefs(otherInner));
         NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        return fb_net_nesteduri_eq_kind(refHandlingMode == eHonorRef ? 1u : 0u)
+                   ? otherInner->Equals(mInnerURI, result)
+                   : otherInner->EqualsExceptRef(mInnerURI, result);
+#else
         return (refHandlingMode == eHonorRef)
                    ? otherInner->Equals(mInnerURI, result)
                    : otherInner->EqualsExceptRef(mInnerURI, result);
+#endif
       }
     }
   }

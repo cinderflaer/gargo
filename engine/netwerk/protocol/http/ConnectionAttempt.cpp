@@ -10,6 +10,9 @@
 #include "mozilla/TimeStamp.h"
 #include "nsHttpConnectionInfo.h"
 #include "nsHttpTransaction.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -29,7 +32,13 @@ void ConnectionAttempt::ForgetRealTransaction() { mTransaction = nullptr; }
 bool ConnectionAttempt::AcceptsTransaction(nsHttpTransaction* trans) const {
   // When marked as urgent start, only accept urgent start marked transactions.
   // Otherwise, accept any kind of transaction.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_connatt_accepts(
+             mUrgentStart ? 1u : 0u, static_cast<uint32_t>(trans->Caps()),
+             static_cast<uint32_t>(nsIClassOfService::UrgentStart)) != 0;
+#else
   return !mUrgentStart || (trans->Caps() & nsIClassOfService::UrgentStart);
+#endif
 }
 
 void ConnectionAttempt::Unclaim() {
@@ -41,11 +50,15 @@ void ConnectionAttempt::Unclaim() {
 }
 
 uint32_t ConnectionAttempt::UnconnectedUDPConnsLength() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_connatt_udp_len(mConnInfo->IsHttp3() ? 1u : 0u);
+#else
   if (mConnInfo->IsHttp3()) {
     return 1;
   }
 
   return 0;
+#endif
 }
 
 void ConnectionAttempt::SetupAttemptTimer(uint64_t aTimeoutUs,

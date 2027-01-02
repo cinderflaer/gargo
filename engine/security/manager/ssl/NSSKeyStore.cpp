@@ -13,6 +13,9 @@
 #include "nsIThread.h"
 #include "nsNSSComponent.h"
 #include "nsXULAppAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 /* Implementing OSKeyStore when there is no platform specific one.
  * This key store instead puts the keys into the NSS DB.
@@ -162,7 +165,12 @@ nsresult NSSKeyStore::RetrieveSecret(const nsACString& aLabel,
       mechanism, nullptr, wrappingKey.get(), symKey.get(), &wrapLen));
   NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_sec_nssks_wrap_len_ok(static_cast<uint32_t>(wrapLen.len),
+                                static_cast<uint32_t>(INT_MAX))) {
+#else
   if (wrapLen.len > INT_MAX - 8) { /* PK11_UnwrapSymKey takes an int keySize */
+#endif
     return NS_ERROR_FAILURE;
   }
 

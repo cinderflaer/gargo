@@ -6,6 +6,9 @@
 
 #include "nsIRequest.h"
 #include "nsProxyRelease.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -31,7 +34,13 @@ nsStreamListenerTee::OnStartRequest(nsIRequest* request) {
   }
 
   // Preserve NS_SUCCESS_XXX in rv1 in case mObserver didn't throw
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<nsresult>(fb_net_sltee_start_rv(
+      static_cast<uint32_t>(rv1), NS_SUCCEEDED(rv1) ? 1u : 0u,
+      static_cast<uint32_t>(rv2), NS_FAILED(rv2) ? 1u : 0u));
+#else
   return (NS_FAILED(rv2) && NS_SUCCEEDED(rv1)) ? rv2 : rv1;
+#endif
 }
 
 NS_IMETHODIMP

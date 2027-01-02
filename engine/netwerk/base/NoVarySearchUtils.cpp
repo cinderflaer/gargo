@@ -9,6 +9,9 @@
 #include "mozilla/net/SFV.h"
 #include "nsIURI.h"
 #include "nsURLHelper.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -69,6 +72,30 @@ NoVarySearchData ParseNoVarySearchHeader(const nsACString& aHeader,
   auto exceptInnerList = dict.GetInnerList("except"_ns);
   bool hasExcept = exceptInnerList.IsValid();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_net_nvs_parse_action(
+      paramsIsBool ? 1u : 0u, paramsBool ? 1u : 0u,
+      paramsInnerList.IsValid() ? 1u : 0u, hasExcept ? 1u : 0u)) {
+    case 1:
+      data.paramsRule = NoVarySearchData::ParamsRule::IgnoreAll;
+      break;
+    case 2:
+      data.paramsRule = NoVarySearchData::ParamsRule::Allowlist;
+      CollectInnerListStrings(exceptInnerList, data.paramNames);
+      break;
+    case 3:
+      data.paramsRule = NoVarySearchData::ParamsRule::Blocklist;
+      CollectInnerListStrings(paramsInnerList, data.paramNames);
+      break;
+    case 4:
+      if (aParseError) {
+        *aParseError = true;
+      }
+      return NoVarySearchData{};
+    default:
+      break;
+  }
+#else
   if (paramsIsBool && paramsBool) {
     if (hasExcept) {
       // params=?1 + except=(...) → Allowlist
@@ -95,6 +122,7 @@ NoVarySearchData ParseNoVarySearchHeader(const nsACString& aHeader,
     return NoVarySearchData{};  // except without valid params → invalid →
                                 // ExactMatch
   }
+#endif
 
   return data;
 }
@@ -182,8 +210,15 @@ bool URLsAreEquivalentModuloVariationConfig(nsIURI* aURIA, nsIURI* aURIB,
   // Fast path: no param filtering and order matters → compare query strings
   // directly.
   // https://www.ietf.org/archive/id/draft-ietf-httpbis-no-vary-search-05.html#section-6-2
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_nvs_is_exact_fastpath(
+          static_cast<uint32_t>(aData.paramsRule),
+          static_cast<uint32_t>(NoVarySearchData::ParamsRule::ExactMatch),
+          aData.varyOnKeyOrder ? 1u : 0u)) {
+#else
   if (aData.paramsRule == NoVarySearchData::ParamsRule::ExactMatch &&
       aData.varyOnKeyOrder) {
+#endif
     nsAutoCString queryA, queryB;
     aURIA->GetQuery(queryA);
     aURIB->GetQuery(queryB);

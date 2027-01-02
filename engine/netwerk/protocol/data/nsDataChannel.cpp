@@ -18,6 +18,9 @@
 #include "nsIObserverService.h"
 #include "nsISupports.h"
 #include "nsStringStream.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::net;
@@ -80,7 +83,12 @@ nsresult nsDataChannel::OpenContentStream(bool async, nsIInputStream** result,
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_data_should_strip_ws(lBase64 ? 1u : 0u,
+                                  (&data == &unescapedBuffer) ? 1u : 0u)) {
+#else
   if (lBase64 && &data == &unescapedBuffer) {
+#endif
     // Don't allow spaces in base64-encoded content. This is only
     // relevant for escaped spaces; other spaces are stripped in
     // NewURI. We know there were no escaped spaces if the data buffer
@@ -155,8 +163,14 @@ nsresult nsDataChannel::MaybeSendDataChannelOpenNotification() {
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_data_should_notify(
+          browsingContextID, isTopLevel ? 1u : 0u,
+          loadInfo->TriggeringPrincipal()->IsSystemPrincipal() ? 1u : 0u)) {
+#else
   if ((browsingContextID != 0 && isTopLevel) ||
       !loadInfo->TriggeringPrincipal()->IsSystemPrincipal()) {
+#endif
     obsService->NotifyObservers(static_cast<nsIIdentChannel*>(this),
                                 "data-channel-opened", nullptr);
   }

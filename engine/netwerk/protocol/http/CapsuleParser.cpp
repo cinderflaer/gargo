@@ -6,6 +6,9 @@
 
 #include "CapsuleDecoder.h"
 #include "mozilla/ScopeExit.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -67,7 +70,11 @@ bool CapsuleParser::ProcessCapsuleData(const uint8_t* aData, uint32_t aCount) {
 
 Result<size_t, nsresult> CapsuleParser::ParseCapsuleData(
     Span<const uint8_t> aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_caparse_is_empty(static_cast<uint64_t>(aData.Length()))) {
+#else
   if (aData.IsEmpty()) {
+#endif
     return 0;
   }
 
@@ -110,7 +117,11 @@ Result<Capsule, nsresult> CapsuleParser::ParseCapsulePayload(
     CapsuleDecoder& aDecoder, CapsuleType aType, size_t aPayloadLength) {
   switch (aType) {
     case CapsuleType::CLOSE_WEBTRANSPORT_SESSION: {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (!fb_http_caparse_close_len_ok(static_cast<uint64_t>(aPayloadLength))) {
+#else
       if (aPayloadLength < 4) {
+#endif
         return Err(NS_ERROR_UNEXPECTED);
       }
       Maybe<uint32_t> status = aDecoder.DecodeUint<uint32_t>();
@@ -119,7 +130,12 @@ Result<Capsule, nsresult> CapsuleParser::ParseCapsulePayload(
       }
       // https://www.ietf.org/archive/id/draft-ietf-webtrans-http2-10.html#section-6.12
       // The reason MUST not exceed 1024 bytes.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_http_caparse_reason_too_long(
+              static_cast<uint64_t>(aDecoder.BytesRemaining()))) {
+#else
       if (aDecoder.BytesRemaining() > 1024) {
+#endif
         return Err(NS_ERROR_UNEXPECTED);
       }
       auto reason = aDecoder.Decode(aPayloadLength - 4);

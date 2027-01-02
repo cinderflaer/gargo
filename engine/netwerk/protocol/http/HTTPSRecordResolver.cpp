@@ -15,6 +15,9 @@
 #include "nsIDNSService.h"
 #include "nsNetCID.h"
 #include "nsServiceManagerUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -42,6 +45,14 @@ static already_AddRefed<nsISVCBRecord> GetAliasModeRecord(
   if (NS_FAILED(records[0]->GetName(name)) || name.IsEmpty()) {
     return nullptr;
   }
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_http_rrres_is_alias_mode(static_cast<uint64_t>(records.Length()),
+                                   priority,
+                                   static_cast<uint64_t>(name.Length()))) {
+    return nullptr;
+  }
+#endif
 
   return records[0].forget();
 }
@@ -216,9 +227,15 @@ void HTTPSRecordResolver::PrefetchAddrRecord(const nsACString& aTargetName,
 
   nsIDNSService::DNSFlags flags =
       nsIDNSService::GetFlagsFromTRRMode(connInfo->GetTRRMode());
+#ifdef MOZ_FIREBLOOD_GECKO
+  flags = static_cast<nsIDNSService::DNSFlags>(fb_http_rrres_bypass_flags(
+      static_cast<uint32_t>(flags), aRefreshDNS ? 1u : 0u,
+      static_cast<uint32_t>(nsIDNSService::RESOLVE_BYPASS_CACHE)));
+#else
   if (aRefreshDNS) {
     flags |= nsIDNSService::RESOLVE_BYPASS_CACHE;
   }
+#endif
 
   nsCOMPtr<nsICancelable> tmpOutstanding;
 
