@@ -880,6 +880,9 @@ struct SizePair {
   bool operator<(const SizePair& aOther) const {
     if (mSizeContainingRect < aOther.mSizeContainingRect) return true;
     if (mSizeContainingRect > aOther.mSizeContainingRect) return false;
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_nrgn9_size_lt(mSize, aOther.mSize) != 0;
+#endif
     return mSize < aOther.mSize;
   }
   bool operator>(const SizePair& aOther) const {

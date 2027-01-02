@@ -442,6 +442,9 @@ static inline bool CheckFullFormat13Support() {
   // https://gitlab.freedesktop.org/freetype/freetype/-/commit/914b47403052ad6979029f51de925cd7f96053c1
   FT_Int major, minor, patch;
   FT_Library_Version(gfx::Factory::GetFTLibrary(), &major, &minor, &patch);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gfu9_ft_version_gt(major, minor, patch) != 0;
+#endif
   return major * 1000000 + minor * 1000 + patch > 2014001;
 }
 #endif
@@ -2058,6 +2061,9 @@ double StyleDistance(const mozilla::SlantStyleRange& aRange,
   if (aTargetStyle.IsNormal()) {
     if (minStyle.IsItalic() || maxStyle.IsItalic()) {
       // italic is the worst match (prefer any oblique; 0deg was requested)
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_gfu9_italic_bad_fallback(kBadFallback, kNegate, kReverse);
+#endif
       return kBadFallback + kNegate + kReverse;
     }
     const double minAngle = minStyle.ObliqueAngle();
@@ -2069,6 +2075,9 @@ double StyleDistance(const mozilla::SlantStyleRange& aRange,
       // [min,max] range includes 0.0, so it's a perfect match
       return 0.0;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_gfu9_neg_angle_score(kNegate, maxAngle);
+#endif
     return kNegate - maxAngle;
   }
 
@@ -2089,17 +2098,31 @@ double StyleDistance(const mozilla::SlantStyleRange& aRange,
     if (minAngle >= targetAngle) {
       // Add 1.0 to ensure italic vs non-italic never returns 0.0, even if the
       // angle matches.
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_gfu9_bias_min_delta(fallbackBias, minAngle, targetAngle);
+#endif
       return fallbackBias + minAngle - targetAngle + 1.0;
     }
     const double maxAngle = maxStyle.ObliqueAngle();
     if (maxAngle >= targetAngle) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_gfu9_bias_plus_one(fallbackBias);
+#endif
       return fallbackBias + 1.0;
     }
     if (maxAngle > 0.0) {
       // wrong direction but still > 0, add bias of 100
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_gfu9_bias_rev_delta(fallbackBias, kReverse, targetAngle,
+                                        maxAngle);
+#endif
       return fallbackBias + kReverse + (targetAngle - maxAngle);
     }
     // negative oblique angle, add bias of 300
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_gfu9_bias_rev_neg_delta(fallbackBias, kReverse, kNegate,
+                                          targetAngle, maxAngle);
+#endif
     return fallbackBias + kReverse + kNegate + (targetAngle - maxAngle);
   }
 
@@ -2110,6 +2133,9 @@ double StyleDistance(const mozilla::SlantStyleRange& aRange,
 
   // italic is a bad fallback if it was not requested
   if (minStyle.IsItalic() || maxStyle.IsItalic()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_gfu9_italic_unreq_score(kBadFallback, kNegate, kReverse);
+#endif
     return kBadFallback + kNegate + kReverse;
   }
 

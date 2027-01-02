@@ -43,6 +43,9 @@ struct TableDirEntry {
   BigEndianUint32 length;    // Length of this table.
 
   friend bool operator<(const TableDirEntry& lhs, const uint32_t aTag) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_sfnt9_tag_lt(uint32_t(lhs.tag), aTag) != 0;
+#endif
     return lhs.tag < aTag;
   }
 };

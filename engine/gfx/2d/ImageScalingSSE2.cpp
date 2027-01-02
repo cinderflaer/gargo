@@ -119,9 +119,15 @@ MOZ_ALWAYS_INLINE uint32_t Avg2x2(uint32_t a, uint32_t b, uint32_t c,
 
   // Not having a byte based average instruction means we should mask to avoid
   // underflow.
+#ifdef MOZ_FIREBLOOD_GECKO
+  sum = fb_gfx_ims9_avg_u32_d(sum, d, mask);
+
+  return fb_gfx_ims9_avg_u32_carry(sum, carry, mask);
+#else
   sum = (((sum ^ d) & mask) >> 1) + (sum & d);
 
   return (((sum ^ carry) & mask) >> 1) + (sum & carry);
+#endif
 }
 
 // Simple 2 pixel average version of the function above.

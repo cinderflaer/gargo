@@ -1156,6 +1156,10 @@ struct nsGridContainerFrame::GridItemInfo {
 
   // Is this item a subgrid in either axis?
   bool IsSubgrid() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_grid9_any_subgrid(IsSubgrid(LogicalAxis::Inline) ? 1 : 0,
+                                    IsSubgrid(LogicalAxis::Block) ? 1 : 0) != 0;
+#endif
     return IsSubgrid(LogicalAxis::Inline) || IsSubgrid(LogicalAxis::Block);
   }
 
@@ -2638,6 +2642,11 @@ struct nsGridContainerFrame::Tracks {
     GridItemInfo* mGridItem;
     static bool IsBaselineTrackLessThan(const ItemBaselineData& a,
                                         const ItemBaselineData& b) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_grid9_baseline_track_lt(
+                 static_cast<uint32_t>(a.mBaselineTrack),
+                 static_cast<uint32_t>(b.mBaselineTrack)) != 0;
+#endif
       return a.mBaselineTrack < b.mBaselineTrack;
     }
   };
@@ -2736,6 +2745,10 @@ struct nsGridContainerFrame::Tracks {
 
     static bool IsSpanLessThan(const SpanningItemData& a,
                                const SpanningItemData& b) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_grid9_span_lt(static_cast<uint32_t>(a.mSpan),
+                                  static_cast<uint32_t>(b.mSpan)) != 0;
+#endif
       return a.mSpan < b.mSpan;
     }
 

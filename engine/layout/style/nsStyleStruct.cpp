@@ -1282,6 +1282,11 @@ nsChangeHint nsStylePosition::CalcDifference(
 
   if (mAlignItems != aNewData.mAlignItems ||
       mAlignSelf != aNewData.mAlignSelf) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return static_cast<nsChangeHint>(fb_gfx_stys9_align_hint(
+        static_cast<uint32_t>(hint),
+        static_cast<uint32_t>(nsChangeHint_AllReflowHints)));
+#endif
     return hint | nsChangeHint_AllReflowHints;
   }
 
@@ -1289,6 +1294,11 @@ nsChangeHint nsStylePosition::CalcDifference(
   // XXXdholbert These should probably be more targeted (bug 819536)
   if (mFlexBasis != aNewData.mFlexBasis || mFlexGrow != aNewData.mFlexGrow ||
       mFlexShrink != aNewData.mFlexShrink) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return static_cast<nsChangeHint>(fb_gfx_stys9_flex_basis_hint(
+        static_cast<uint32_t>(hint),
+        static_cast<uint32_t>(nsChangeHint_AllReflowHints)));
+#endif
     return hint | nsChangeHint_AllReflowHints;
   }
 
@@ -1298,6 +1308,11 @@ nsChangeHint nsStylePosition::CalcDifference(
   //   impacts their sizing/positioning and hence impacts the container's size.
   if (mFlexDirection != aNewData.mFlexDirection ||
       mFlexWrap != aNewData.mFlexWrap) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return static_cast<nsChangeHint>(fb_gfx_stys9_flex_dir_hint(
+        static_cast<uint32_t>(hint),
+        static_cast<uint32_t>(nsChangeHint_AllReflowHints)));
+#endif
     return hint | nsChangeHint_AllReflowHints;
   }
 
@@ -1310,6 +1325,11 @@ nsChangeHint nsStylePosition::CalcDifference(
       mGridAutoColumns != aNewData.mGridAutoColumns ||
       mGridAutoRows != aNewData.mGridAutoRows ||
       mGridAutoFlow != aNewData.mGridAutoFlow) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return static_cast<nsChangeHint>(fb_gfx_stys9_grid_auto_hint(
+        static_cast<uint32_t>(hint),
+        static_cast<uint32_t>(nsChangeHint_AllReflowHints)));
+#endif
     return hint | nsChangeHint_AllReflowHints;
   }
 
@@ -1321,6 +1341,11 @@ nsChangeHint nsStylePosition::CalcDifference(
       mGridRowStart != aNewData.mGridRowStart ||
       mGridRowEnd != aNewData.mGridRowEnd ||
       mColumnGap != aNewData.mColumnGap || mRowGap != aNewData.mRowGap) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return static_cast<nsChangeHint>(fb_gfx_stys9_grid_gap_hint(
+        static_cast<uint32_t>(hint),
+        static_cast<uint32_t>(nsChangeHint_AllReflowHints)));
+#endif
     return hint | nsChangeHint_AllReflowHints;
   }
 

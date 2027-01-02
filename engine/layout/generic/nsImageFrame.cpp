@@ -182,6 +182,11 @@ bool nsImageFrame::CreateWebRenderCommandsForGradient(
       PresContext(), aBuilder, aResources, aSc, aManager, aItem, dest, dest,
       dest.TopLeft(), dest, dest.Size(),
       /* aOpacity = */ 1.0f);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_imfr9_not_unsupported(
+             static_cast<int32_t>(result),
+             static_cast<int32_t>(ImgDrawResult::NOT_SUPPORTED)) != 0;
+#endif
   return result != ImgDrawResult::NOT_SUPPORTED;
 }
 
@@ -1446,6 +1451,10 @@ void nsImageFrame::UpdateIntrinsicSizeAndRatio() {
     // short-circuiting.
     bool intrinsicSizeChanged = UpdateIntrinsicSize();
     bool intrinsicRatioChanged = UpdateIntrinsicRatio();
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_imfr9_intrinsic_changed(intrinsicSizeChanged ? 1 : 0,
+                                          intrinsicRatioChanged ? 1 : 0) != 0;
+#endif
     return intrinsicSizeChanged || intrinsicRatioChanged;
   }();
 
@@ -2361,6 +2370,11 @@ ImgDrawResult nsImageFrame::DisplayAltFeedbackWithoutLayer(
 
   // Purposely ignore local DrawResult because we handled it not being success
   // already.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<ImgDrawResult>(fb_gfx_imfr9_draw_result_select(
+      textDrawResult ? 1 : 0, static_cast<int32_t>(ImgDrawResult::SUCCESS),
+      static_cast<int32_t>(ImgDrawResult::NOT_READY)));
+#endif
   return textDrawResult ? ImgDrawResult::SUCCESS : ImgDrawResult::NOT_READY;
 }
 

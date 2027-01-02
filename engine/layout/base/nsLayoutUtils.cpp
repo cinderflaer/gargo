@@ -1219,6 +1219,11 @@ bool nsLayoutUtils::IsAncestorFrameCrossDoc(const nsIFrame* aAncestorFrame,
       return true;
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_lytu9_ptr_eq_local(
+             reinterpret_cast<uint64_t>(aCommonAncestor),
+             reinterpret_cast<uint64_t>(aAncestorFrame)) != 0;
+#endif
   return aCommonAncestor == aAncestorFrame;
 }
 
@@ -1232,6 +1237,11 @@ bool nsLayoutUtils::IsAncestorFrameCrossDocInProcess(
       return true;
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_lytu9_ptr_eq_xdoc(
+             reinterpret_cast<uint64_t>(aCommonAncestor),
+             reinterpret_cast<uint64_t>(aAncestorFrame)) != 0;
+#endif
   return aCommonAncestor == aAncestorFrame;
 }
 
@@ -1270,6 +1280,11 @@ bool nsLayoutUtils::IsProperAncestorFrame(const nsIFrame* aAncestorFrame,
       return true;
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_lytu9_ptr_eq_cont(
+             reinterpret_cast<uint64_t>(aCommonAncestor),
+             reinterpret_cast<uint64_t>(aAncestorFrame)) != 0;
+#endif
   return aCommonAncestor == aAncestorFrame;
 }
 
@@ -1294,6 +1309,11 @@ bool nsLayoutUtils::IsProperAncestorFrameConsideringContinuations(
       return true;
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_lytu9_frame_and_eq(
+             f ? 1 : 0, reinterpret_cast<uint64_t>(commonFirstContinuation),
+             reinterpret_cast<uint64_t>(ancestorFirstContinuation)) != 0;
+#endif
   return f && commonFirstContinuation == ancestorFirstContinuation;
 }
 

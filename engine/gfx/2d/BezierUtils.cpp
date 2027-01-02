@@ -94,6 +94,9 @@ Float GetBezierLength(const Bezier& aBezier, Float a, Float b) {
   Float fab = GetBezierDifferential(aBezier, (a + b) / 2.0f).Length();
   Float fb = GetBezierDifferential(aBezier, b).Length();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_bez9_simpson_arc(a, b, fa, fab, fb);
+#endif
   return (b - a) / 6.0f * (fa + 4.0f * fab + fb);
 }
 

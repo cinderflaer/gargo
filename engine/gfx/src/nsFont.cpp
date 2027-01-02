@@ -33,6 +33,11 @@ nsFont::~nsFont() = default;
 nsFont& nsFont::operator=(const nsFont&) = default;
 
 bool nsFont::Equals(const nsFont& aOther) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_nfnt9_diff_is_none(
+             static_cast<int32_t>(CalcDifference(aOther)),
+             static_cast<int32_t>(MaxDifference::eNone)) != 0;
+#endif
   return CalcDifference(aOther) == MaxDifference::eNone;
 }
 

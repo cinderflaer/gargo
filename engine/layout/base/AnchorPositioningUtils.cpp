@@ -79,6 +79,10 @@ bool DoTreeScopedPropertiesOfElementApplyToContent(
 
   // Original maybeReferencedShadowRoot, currentShadowRoot becomes eventually
   // null
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_anch9_both_null(referencingShadowRoot ? 1 : 0,
+                                maybeReferencedShadowRoot ? 1 : 0) != 0;
+#endif
   return !referencingShadowRoot && !maybeReferencedShadowRoot;
 }
 
@@ -290,6 +294,9 @@ bool IsAnchorLaidOutStrictlyBeforeElement(
       aPossibleAnchor.mAnchor, aCachedAnchorTopLayerIndex);
 
   if (topLayerResult != 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_anch9_top_layer_gt(topLayerResult) != 0;
+#endif
     return topLayerResult > 0;
   }
 

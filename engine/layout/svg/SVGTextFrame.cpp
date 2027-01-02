@@ -5712,12 +5712,20 @@ bool SVGTextFrame::UpdateFontSizeScaleFactor() {
   if (!anyText) {
     // No text, so no need for scaling.
     mFontSizeScaleFactor = 1.0;
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_svgt9_scale_changed_reset(mFontSizeScaleFactor,
+                                            oldFontSizeScaleFactor) != 0;
+#endif
     return mFontSizeScaleFactor != oldFontSizeScaleFactor;
   }
 
   if (geometricPrecision) {
     // We want to ensure minSize is scaled to PRECISE_SIZE.
     mFontSizeScaleFactor = PRECISE_SIZE / min;
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_svgt9_scale_changed_prec(mFontSizeScaleFactor,
+                                           oldFontSizeScaleFactor) != 0;
+#endif
     return mFontSizeScaleFactor != oldFontSizeScaleFactor;
   }
 

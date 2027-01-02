@@ -240,6 +240,9 @@ static bool GetAdditiveCounterText(CounterValue aOrdinal, nsAString& aResult,
       aOrdinal -= times * symbol.weight;
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cstm9_is_zero(aOrdinal) != 0;
+#endif
   return aOrdinal == 0;
 }
 
@@ -782,10 +785,16 @@ bool BuiltinCounterStyle::IsOrdinalInRange(CounterValue aOrdinal) {
 
     // use EthiopicToText
     case ListStyle::EthiopicNumeric:
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_cstm9_ethiopic_in_range(aOrdinal) != 0;
+#endif
       return aOrdinal >= 1;
 
     // use HebrewToText
     case ListStyle::Hebrew:
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_cstm9_hebrew_in_range(aOrdinal) != 0;
+#endif
       return aOrdinal >= 1 && aOrdinal <= 999999;
   }
 }
@@ -806,6 +815,9 @@ bool BuiltinCounterStyle::IsOrdinalInAutoRange(CounterValue aOrdinal) {
 
     // additive:
     case ListStyle::Hebrew:
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_cstm9_hebrew_neg_ok(aOrdinal) != 0;
+#endif
       return aOrdinal >= 0;
 
     // complex predefined:
@@ -1300,8 +1312,14 @@ bool CustomCounterStyle::IsOrdinalInAutoRange(CounterValue aOrdinal) {
       return true;
     case StyleCounterSystem::Alphabetic:
     case StyleCounterSystem::Symbolic:
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_cstm9_alpha_in_range(aOrdinal) != 0;
+#endif
       return aOrdinal >= 1;
     case StyleCounterSystem::Additive:
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_cstm9_additive_in_range(aOrdinal) != 0;
+#endif
       return aOrdinal >= 0;
     case StyleCounterSystem::Extends:
       return GetExtendsRoot()->IsOrdinalInAutoRange(aOrdinal);
@@ -1652,6 +1670,9 @@ bool AnonymousCounterStyle::IsOrdinalInRange(CounterValue aOrdinal) {
       return true;
     case StyleSymbolsType::Alphabetic:
     case StyleSymbolsType::Symbolic:
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_cstm9_symbols_in_range(aOrdinal) != 0;
+#endif
       return aOrdinal >= 1;
     default:
       MOZ_ASSERT_UNREACHABLE("Invalid system.");

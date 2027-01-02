@@ -382,6 +382,11 @@ constexpr inline T NewtonEstimateX(const T x1, const T y1, const T dydx,
   // y1 - x1*dydx = y2 - x2*dydx
   // x2*dydx = y2 - y1 + x1*dydx
   // x2 = (y2 - y1)/dydx + x1
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<T>(fb_gfx_cspa9_secant_x(
+      static_cast<double>(y2), static_cast<double>(y1),
+      static_cast<double>(dydx), static_cast<double>(x1)));
+#endif
   return (y2 - y1) / dydx + x1;
 }
 

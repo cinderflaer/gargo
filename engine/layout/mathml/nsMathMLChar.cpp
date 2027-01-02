@@ -340,6 +340,11 @@ class nsOpenTypeTable final : public nsGlyphTable {
                    gfxFontGroup* aFontGroup, char16_t aChar);
 
   bool IsRtl() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_mmlc9_is_rtl(
+               static_cast<uint32_t>(mFlags),
+               static_cast<uint32_t>(gfx::ShapedTextFlags::TEXT_IS_RTL)) != 0;
+#endif
     return bool(mFlags & gfx::ShapedTextFlags::TEXT_IS_RTL);
   };
 };
@@ -592,6 +597,10 @@ static bool IsSizeOK(nscoord a, nscoord b, MathMLStretchFlags aStretchFlags) {
                    aStretchFlags.contains(MathMLStretchFlag::LargeOperator)) &&
                   a >= b;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_mmlc9_any_stretch(isNormal ? 1 : 0, isSmaller ? 1 : 0,
+                                  isNearer ? 1 : 0, isLarger ? 1 : 0) != 0;
+#endif
   return (isNormal || isSmaller || isNearer || isLarger);
 }
 
@@ -1539,6 +1548,10 @@ nscoord nsMathMLChar::GetMaxWidth(nsIFrame* aForFrame, DrawTarget* aDrawTarget,
   StretchInternal(aForFrame, aDrawTarget, aFontSizeInflation, direction,
                   container, bm, aStretchFlags + MathMLStretchFlag::MaxWidth);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_mmlc9_max_glyph_width(bm.width, bm.rightBearing,
+                                      bm.leftBearing);
+#endif
   return std::max(bm.width, bm.rightBearing) - std::min(0, bm.leftBearing);
 }
 

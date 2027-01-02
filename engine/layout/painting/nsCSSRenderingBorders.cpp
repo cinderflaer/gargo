@@ -307,6 +307,12 @@ bool nsCSSBorderRenderer::IsSolidCornerStyle(StyleBorderStyle aStyle,
 
     case StyleBorderStyle::Inset:
     case StyleBorderStyle::Outset:
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_cssb9_is_tl_or_br(static_cast<int32_t>(aCorner),
+                                       static_cast<int32_t>(eCornerTopLeft),
+                                       static_cast<int32_t>(eCornerBottomRight)) !=
+             0;
+#endif
       return (aCorner == eCornerTopLeft || aCorner == eCornerBottomRight);
 
     case StyleBorderStyle::Groove:

@@ -761,6 +761,10 @@ static bool ShouldLimitDeviceResets(uint32_t count, int32_t deltaMilliseconds) {
   // If we have both prefs set then it needs to trigger both limits,
   // otherwise we only test the pref that is set or none
   if (hasTimeLimit && hasCountLimit) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_gpum9_both_triggered(triggeredTime ? 1 : 0,
+                                          triggeredCount ? 1 : 0) != 0;
+#endif
     return triggeredTime && triggeredCount;
   } else if (hasTimeLimit) {
     return triggeredTime;

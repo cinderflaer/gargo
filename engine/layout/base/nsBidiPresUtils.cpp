@@ -2071,6 +2071,10 @@ nscoord nsBidiPresUtils::RepositionFrame(
                                   : frameStartOrEnd;
   aFrame->SetRect(aContainerWM, rect, aContainerSize);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_bipu9_advance_icoord(icoord,
+                                      margin.IStartEnd(aContainerWM));
+#endif
   return icoord + margin.IStartEnd(aContainerWM);
 }
 

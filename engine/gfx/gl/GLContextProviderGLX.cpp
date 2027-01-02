@@ -817,6 +817,9 @@ bool GLContextGLX::FindVisual(Display* display, int screen,
       if (sGLXLibrary.fGetConfig(display, &cur, pname, &actual)) {
         return false;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_glx9_config_eq(actual, expected) != 0;
+#endif
       return actual == expected;
     };
 

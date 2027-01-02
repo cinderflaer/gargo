@@ -1082,6 +1082,11 @@ bool ScrollContainerFrame::GuessVScrollbarNeeded(
     const ScrollReflowInput& aState) {
   if (aState.mVScrollbar != ShowScrollbar::Auto) {
     // no guessing required
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_scrl9_vscroll_always(
+               static_cast<int32_t>(aState.mVScrollbar),
+               static_cast<int32_t>(ShowScrollbar::Always)) != 0;
+#endif
     return aState.mVScrollbar == ShowScrollbar::Always;
   }
 
@@ -2320,6 +2325,11 @@ class ScrollContainerFrame::AsyncScroll final : public nsARefreshObserver {
   }
 
   bool WasTriggeredByScript() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_scrl9_triggered_script(
+               static_cast<int32_t>(mTriggeredByScript),
+               static_cast<int32_t>(ScrollTriggeredByScript::Yes)) != 0;
+#endif
     return mTriggeredByScript == ScrollTriggeredByScript::Yes;
   }
 
