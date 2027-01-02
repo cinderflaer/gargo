@@ -1180,50 +1180,92 @@ void gfxPlatform::ReportTelemetry() {
 static bool IsFeatureSupported(long aFeature, bool aDefault) {
   nsCOMPtr<nsIGfxInfo> gfxInfo = components::GfxInfo::Service();
   nsCString blockId;
-  int32_t status;
+  int32_t status = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool ok = NS_SUCCEEDED(gfxInfo->GetFeatureStatus(aFeature, blockId, &status));
+  return fb_gfx_gplt2_feature_supported_gate(
+             ok ? 1 : 0, status, nsIGfxInfo::FEATURE_STATUS_OK,
+             aDefault ? 1 : 0) != 0;
+#else
   if (!NS_SUCCEEDED(gfxInfo->GetFeatureStatus(aFeature, blockId, &status))) {
     return aDefault;
   }
   return status == nsIGfxInfo::FEATURE_STATUS_OK;
+#endif
 }
 
 /* static*/
 bool gfxPlatform::IsDXInterop2Blocked() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gplt2_dx_interop2_blocked(
+             IsFeatureSupported(nsIGfxInfo::FEATURE_DX_INTEROP2, false) ? 1
+                                                                        : 0) !=
+         0;
+#else
   return !IsFeatureSupported(nsIGfxInfo::FEATURE_DX_INTEROP2, false);
+#endif
 }
 
 /* static*/
 bool gfxPlatform::IsDXNV12Blocked() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gplt2_dx_nv12_blocked(
+             IsFeatureSupported(nsIGfxInfo::FEATURE_DX_NV12, false) ? 1 : 0) !=
+         0;
+#else
   return !IsFeatureSupported(nsIGfxInfo::FEATURE_DX_NV12, false);
+#endif
 }
 
 /* static*/
 bool gfxPlatform::IsDXP010Blocked() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gplt2_dx_p010_blocked(
+             IsFeatureSupported(nsIGfxInfo::FEATURE_DX_P010, false) ? 1 : 0) !=
+         0;
+#else
   return !IsFeatureSupported(nsIGfxInfo::FEATURE_DX_P010, false);
+#endif
 }
 
 /* static*/
 bool gfxPlatform::IsDXP016Blocked() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gplt2_dx_p016_blocked(
+             IsFeatureSupported(nsIGfxInfo::FEATURE_DX_P016, false) ? 1 : 0) !=
+         0;
+#else
   return !IsFeatureSupported(nsIGfxInfo::FEATURE_DX_P016, false);
+#endif
 }
 
 /* static */
 int32_t gfxPlatform::MaxTextureSize() {
   // Make sure we don't completely break rendering because of a typo in the
   // pref or whatnot.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gplt2_max_texture_size(
+      StaticPrefs::gfx_max_texture_size_AtStartup_DoNotUseDirectly());
+#else
   const int32_t kMinSizePref = 2048;
   return std::max(
       kMinSizePref,
       StaticPrefs::gfx_max_texture_size_AtStartup_DoNotUseDirectly());
+#endif
 }
 
 /* static */
 int32_t gfxPlatform::MaxAllocSize() {
   // Make sure we don't completely break rendering because of a typo in the
   // pref or whatnot.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gplt2_max_alloc_size(
+      StaticPrefs::gfx_max_alloc_size_AtStartup_DoNotUseDirectly());
+#else
   const int32_t kMinAllocPref = 10000000;
   return std::max(kMinAllocPref,
                   StaticPrefs::gfx_max_alloc_size_AtStartup_DoNotUseDirectly());
+#endif
 }
 
 void gfxPlatform::MaybeInitializeCMS() {
@@ -1263,7 +1305,15 @@ bool gfxPlatform::IsHeadless() {
 
 /* static */
 bool gfxPlatform::UseRemoteCanvas() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isContent = XRE_IsContentProcess();
+  return fb_gfx_gplt2_use_remote_canvas(
+             isContent ? 1 : 0,
+             isContent ? (gfx::gfxVars::UseAcceleratedCanvas2D() ? 1 : 0)
+                       : 0) != 0;
+#else
   return XRE_IsContentProcess() && gfx::gfxVars::UseAcceleratedCanvas2D();
+#endif
 }
 
 /* static */
@@ -1275,8 +1325,18 @@ bool gfxPlatform::UseHDR() {
   // limitations in future so that this will be less common.
   //
   // This parallels the logic in Gecko_MediaFeatures_VideoDynamicRange().
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hdrPref = StaticPrefs::gfx_color_management_hdr();
+  const bool videoHdr = hdrPref ? gfxVars::VideoHDR() : false;
+  const bool force = (hdrPref && videoHdr)
+                         ? false
+                         : StaticPrefs::gfx_color_management_hdr_force_enabled();
+  return fb_gfx_gplt2_use_hdr(hdrPref ? 1 : 0, videoHdr ? 1 : 0,
+                              force ? 1 : 0) != 0;
+#else
   return (StaticPrefs::gfx_color_management_hdr() && gfxVars::VideoHDR()) ||
          StaticPrefs::gfx_color_management_hdr_force_enabled();
+#endif
 }
 
 /* static */
@@ -1499,11 +1559,20 @@ void gfxPlatform::PopulateScreenInfo() {
 }
 
 bool gfxPlatform::SupportsAzureContentForDrawTarget(DrawTarget* aTarget) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasTarget = aTarget != nullptr;
+  const bool isValid = hasTarget && aTarget->IsValid();
+  const bool backendOk =
+      isValid && SupportsAzureContentForType(aTarget->GetBackendType());
+  return fb_gfx_gplt2_supports_azure_dt(hasTarget ? 1 : 0, isValid ? 1 : 0,
+                                        backendOk ? 1 : 0) != 0;
+#else
   if (!aTarget || !aTarget->IsValid()) {
     return false;
   }
 
   return SupportsAzureContentForType(aTarget->GetBackendType());
+#endif
 }
 
 void gfxPlatform::PurgeSkiaFontCache() {
@@ -1643,25 +1712,54 @@ bool gfxPlatform::DownloadableFontsEnabled() {
 }
 
 bool gfxPlatform::UseCmapsDuringSystemFallback() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gplt2_use_cmaps_fallback(
+             StaticPrefs::gfx_font_rendering_fallback_always_use_cmaps() ? 1
+                                                                         : 0) !=
+         0;
+#else
   return StaticPrefs::gfx_font_rendering_fallback_always_use_cmaps();
+#endif
 }
 
 bool gfxPlatform::OpenTypeSVGEnabled() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gplt2_opentype_svg_enabled(
+             StaticPrefs::gfx_font_rendering_opentype_svg_enabled() ? 1 : 0) !=
+         0;
+#else
   return StaticPrefs::gfx_font_rendering_opentype_svg_enabled();
+#endif
 }
 
 uint32_t gfxPlatform::WordCacheCharLimit() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gplt2_word_cache_char_limit(
+      StaticPrefs::gfx_font_rendering_wordcache_charlimit());
+#else
   return StaticPrefs::gfx_font_rendering_wordcache_charlimit();
+#endif
 }
 
 uint32_t gfxPlatform::WordCacheMaxEntries() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gplt2_word_cache_max_entries(
+      StaticPrefs::gfx_font_rendering_wordcache_maxentries());
+#else
   return StaticPrefs::gfx_font_rendering_wordcache_maxentries();
+#endif
 }
 
 bool gfxPlatform::UseGraphiteShaping() {
   // Graphite shaping is only available on the main thread.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool pref = StaticPrefs::gfx_font_rendering_graphite_enabled();
+  return fb_gfx_gplt2_use_graphite_shaping(
+             pref ? 1 : 0, pref ? (NS_IsMainThread() ? 1 : 0) : 0) != 0;
+#else
   return StaticPrefs::gfx_font_rendering_graphite_enabled() &&
          NS_IsMainThread();
+#endif
 }
 
 bool gfxPlatform::IsFontFormatSupported(
@@ -2412,7 +2510,12 @@ void gfxPlatform::InitCompositorAccelerationPrefs() {
 
 /*static*/
 bool gfxPlatform::WebRenderPrefEnabled() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gplt2_webrender_pref_enabled(
+             StaticPrefs::gfx_webrender_all_AtStartup() ? 1 : 0) != 0;
+#else
   return StaticPrefs::gfx_webrender_all_AtStartup();
+#endif
 }
 
 /*static*/
@@ -3866,11 +3969,20 @@ void gfxPlatform::NotifyFrameStats(nsTArray<FrameStats>&& aFrameStats) {
 
 /*static*/
 uint32_t gfxPlatform::TargetFrameRate() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasDispatcher = gPlatform && gPlatform->mVsyncDispatcher;
+  const double vsyncMs =
+      hasDispatcher
+          ? gPlatform->mVsyncDispatcher->GetVsyncRate().ToMilliseconds()
+          : 0.0;
+  return fb_gfx_gplt2_target_frame_rate(hasDispatcher ? 1 : 0, vsyncMs);
+#else
   if (gPlatform && gPlatform->mVsyncDispatcher) {
     return round(1000.0 /
                  gPlatform->mVsyncDispatcher->GetVsyncRate().ToMilliseconds());
   }
   return 0;
+#endif
 }
 
 /* static */

@@ -954,10 +954,19 @@ void AsyncPanZoomController::Destroy() {
 }
 
 bool AsyncPanZoomController::IsDestroyed() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_apzc_is_destroyed(mTreeManager != nullptr ? 1 : 0) != 0;
+#else
   return mTreeManager == nullptr;
+#endif
 }
 
 float AsyncPanZoomController::GetDPI() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  APZCTreeManager* localPtr = mTreeManager;
+  return fb_gfx_apzc_get_dpi_fallback(localPtr != nullptr ? 1 : 0,
+                                      localPtr ? localPtr->GetDPI() : 0.0f);
+#else
   if (APZCTreeManager* localPtr = mTreeManager) {
     return localPtr->GetDPI();
   }
@@ -965,6 +974,7 @@ float AsyncPanZoomController::GetDPI() const {
   // used for anything that the user will end up seeing, so we can just
   // return 0.
   return 0.0;
+#endif
 }
 
 ScreenCoord AsyncPanZoomController::GetTouchStartTolerance() const {
@@ -985,9 +995,17 @@ AsyncPanZoomController::GetAxisLockMode() {
 }
 
 bool AsyncPanZoomController::UsingStatefulAxisLock() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const AxisLockMode mode = GetAxisLockMode();
+  return fb_gfx_apzc_using_stateful_axis_lock(
+             mode == AxisLockMode::STANDARD ? 1 : 0,
+             mode == AxisLockMode::STICKY ? 1 : 0,
+             mode == AxisLockMode::BREAKABLE ? 1 : 0) != 0;
+#else
   return (GetAxisLockMode() == AxisLockMode::STANDARD ||
           GetAxisLockMode() == AxisLockMode::STICKY ||
           GetAxisLockMode() == AxisLockMode::BREAKABLE);
+#endif
 }
 
 /* static */ AsyncPanZoomController::PinchLockMode
@@ -2398,8 +2416,15 @@ CSSRect AsyncPanZoomController::GetCurrentScrollRangeInCssPixels() const {
 }
 
 bool AsyncPanZoomController::AllowOneTouchPinch() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool pref = StaticPrefs::apz_one_touch_pinch_enabled();
+  return fb_gfx_apzc_allow_one_touch_pinch(
+             pref ? 1 : 0,
+             pref ? (ZoomConstraintsAllowZoom() ? 1 : 0) : 0) != 0;
+#else
   return StaticPrefs::apz_one_touch_pinch_enabled() &&
          ZoomConstraintsAllowZoom();
+#endif
 }
 
 // Return whether or not the underlying layer can be scrolled on either axis.
@@ -2439,8 +2464,19 @@ bool AsyncPanZoomController::CanScroll(const InputData& aEvent) const {
 }
 
 bool AsyncPanZoomController::BlocksPullToRefreshForOverflowHidden() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isRoot = IsRootContent();
+  return fb_gfx_apzc_blocks_pull_to_refresh(
+             isRoot ? 1 : 0,
+             isRoot ? (GetScrollMetadata().GetOverflow().mOverflowY ==
+                               StyleOverflow::Hidden
+                           ? 1
+                           : 0)
+                    : 0) != 0;
+#else
   return IsRootContent() &&
          GetScrollMetadata().GetOverflow().mOverflowY == StyleOverflow::Hidden;
+#endif
 }
 
 ScrollDirections AsyncPanZoomController::GetAllowedHandoffDirections(
@@ -2466,8 +2502,16 @@ ScrollDirections AsyncPanZoomController::GetAllowedHandoffDirections(
 
 bool AsyncPanZoomController::CanScroll(const ParentLayerPoint& aDelta) const {
   RecursiveMutexAutoLock lock(mRecursiveMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool canX = mX.CanScroll(ParentLayerCoord(aDelta.x));
+  return fb_gfx_apzc_can_scroll_delta(
+             canX ? 1 : 0,
+             canX ? 0 : (mY.CanScroll(ParentLayerCoord(aDelta.y)) ? 1 : 0)) !=
+         0;
+#else
   return mX.CanScroll(ParentLayerCoord(aDelta.x)) ||
          mY.CanScroll(ParentLayerCoord(aDelta.y));
+#endif
 }
 
 bool AsyncPanZoomController::CanScrollOrOverscroll(
@@ -2565,6 +2609,22 @@ bool AsyncPanZoomController::IsContentOfHonouredTargetRightToLeft(
 
 bool AsyncPanZoomController::AllowScrollHandoffInCurrentBlock() const {
   bool result = mInputQueue->AllowScrollHandoff();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool allowImmediate = StaticPrefs::apz_allow_immediate_handoff();
+  bool isFirstScrolled = false;
+  if (!allowImmediate) {
+    if (InputBlockState* currentBlock = GetCurrentInputBlock()) {
+      isFirstScrolled = (currentBlock->GetScrolledApzc() == this);
+    }
+  }
+  const bool allowed = fb_gfx_apzc_allow_handoff_in_block(
+                           result ? 1 : 0, allowImmediate ? 1 : 0,
+                           isFirstScrolled ? 1 : 0) != 0;
+  if (!allowed && isFirstScrolled) {
+    APZC_LOG("%p dropping handoff; AllowImmediateHandoff=false\n", this);
+  }
+  return allowed;
+#else
   if (!StaticPrefs::apz_allow_immediate_handoff()) {
     if (InputBlockState* currentBlock = GetCurrentInputBlock()) {
       // Do not allow handoff beyond the first APZC to scroll.
@@ -2575,6 +2635,7 @@ bool AsyncPanZoomController::AllowScrollHandoffInCurrentBlock() const {
     }
   }
   return result;
+#endif
 }
 
 void AsyncPanZoomController::DoDelayedRequestContentRepaint() {
@@ -3594,14 +3655,32 @@ bool AsyncPanZoomController::IsPhysicallyOverscrolled() const {
   if (StaticPrefs::apz_overscroll_test_async_scroll_offset_enabled()) {
     RecursiveMutexAutoLock lock(mRecursiveMutex);
     AutoApplyAsyncTestAttributes testAttributeApplier(this, lock);
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool ox = mX.IsOverscrolled();
+    return fb_gfx_apzc_is_physically_overscrolled(
+               ox ? 1 : 0, ox ? 0 : (mY.IsOverscrolled() ? 1 : 0)) != 0;
+#else
     return mX.IsOverscrolled() || mY.IsOverscrolled();
+#endif
   }
   RecursiveMutexAutoLock lock(mRecursiveMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool ox = mX.IsOverscrolled();
+  return fb_gfx_apzc_is_physically_overscrolled(
+             ox ? 1 : 0, ox ? 0 : (mY.IsOverscrolled() ? 1 : 0)) != 0;
+#else
   return mX.IsOverscrolled() || mY.IsOverscrolled();
+#endif
 }
 
 bool AsyncPanZoomController::IsInInvalidOverscroll() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool ox = mX.IsInInvalidOverscroll();
+  return fb_gfx_apzc_is_in_invalid_overscroll(
+             ox ? 1 : 0, ox ? 0 : (mY.IsInInvalidOverscroll() ? 1 : 0)) != 0;
+#else
   return mX.IsInInvalidOverscroll() || mY.IsInInvalidOverscroll();
+#endif
 }
 
 ParentLayerPoint AsyncPanZoomController::PanStart() const {
@@ -4860,17 +4939,35 @@ bool AsyncPanZoomController::SnapBackIfOverscrolledForMomentum(
 
 bool AsyncPanZoomController::IsFlingingFast() const {
   RecursiveMutexAutoLock lock(mRecursiveMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isFling = (mState == FLING);
+  const float velLen = isFling ? GetVelocityVector().Length() : 0.0f;
+  const float threshold =
+      isFling ? StaticPrefs::apz_fling_stop_on_tap_threshold() : 0.0f;
+  if (fb_gfx_apzc_is_flinging_fast(isFling ? 1 : 0, velLen, threshold) != 0) {
+    APZC_LOG("%p is moving fast\n", this);
+    return true;
+  }
+  return false;
+#else
   if (mState == FLING && GetVelocityVector().Length() >
                              StaticPrefs::apz_fling_stop_on_tap_threshold()) {
     APZC_LOG("%p is moving fast\n", this);
     return true;
   }
   return false;
+#endif
 }
 
 bool AsyncPanZoomController::IsPannable() const {
   RecursiveMutexAutoLock lock(mRecursiveMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool canX = mX.CanScroll();
+  return fb_gfx_apzc_is_pannable(canX ? 1 : 0,
+                                 canX ? 0 : (mY.CanScroll() ? 1 : 0)) != 0;
+#else
   return mX.CanScroll() || mY.CanScroll();
+#endif
 }
 
 bool AsyncPanZoomController::IsScrollInfoLayer() const {
@@ -4880,7 +4977,13 @@ bool AsyncPanZoomController::IsScrollInfoLayer() const {
 
 int32_t AsyncPanZoomController::GetLastTouchIdentifier() const {
   RefPtr<GestureEventListener> listener = GetGestureEventListener();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_apzc_last_touch_id(
+      listener != nullptr ? 1 : 0,
+      listener ? listener->GetLastTouchIdentifier() : -1);
+#else
   return listener ? listener->GetLastTouchIdentifier() : -1;
+#endif
 }
 
 void AsyncPanZoomController::RequestContentRepaint(
@@ -5325,9 +5428,21 @@ AsyncPanZoomController::GetSampledScrollOffsets() const {
 }
 
 bool AsyncPanZoomController::SuppressAsyncScrollOffset() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool forceDisabled = mScrollMetadata.IsApzForceDisabled();
+  const bool minimalDP =
+      forceDisabled ? false : Metrics().IsMinimalDisplayPort();
+  const bool preferJank =
+      (!forceDisabled && minimalDP)
+          ? StaticPrefs::apz_prefer_jank_minimal_displayports()
+          : false;
+  return fb_gfx_apzc_suppress_async_scroll_offset(
+             forceDisabled ? 1 : 0, minimalDP ? 1 : 0, preferJank ? 1 : 0) != 0;
+#else
   return mScrollMetadata.IsApzForceDisabled() ||
          (Metrics().IsMinimalDisplayPort() &&
           StaticPrefs::apz_prefer_jank_minimal_displayports());
+#endif
 }
 
 CSSRect AsyncPanZoomController::GetEffectiveLayoutViewport(
@@ -5379,11 +5494,21 @@ bool AsyncPanZoomController::HavePendingFrameDelayedOffset() const {
   AssertOnSamplerThread();
   RecursiveMutexAutoLock lock(mRecursiveMutex);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool sizeGe2 = mSampledState.size() >= 2;
+  const bool firstNeSecond = sizeGe2 && (mSampledState[0] != mSampledState[1]);
+  const bool backNeCurrent =
+      firstNeSecond ? false : (mSampledState.back() != SampledAPZCState(Metrics()));
+  return fb_gfx_apzc_has_pending_delayed_offset(
+             sizeGe2 ? 1 : 0, firstNeSecond ? 1 : 0, backNeCurrent ? 1 : 0) !=
+         0;
+#else
   const bool nextFrameWillChange =
       mSampledState.size() >= 2 && mSampledState[0] != mSampledState[1];
   const bool frameAfterThatWillChange =
       mSampledState.back() != SampledAPZCState(Metrics());
   return nextFrameWillChange || frameAfterThatWillChange;
+#endif
 }
 
 bool AsyncPanZoomController::SampleCompositedAsyncTransform(
@@ -6789,7 +6914,13 @@ bool AsyncPanZoomController::HasReadyTouchBlock() const {
 }
 
 bool AsyncPanZoomController::CanHandleScrollOffsetUpdate(PanZoomState aState) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_apzc_can_handle_scroll_update(
+             aState == PAN_MOMENTUM ? 1 : 0, aState == TOUCHING ? 1 : 0,
+             IsPanningState(aState) ? 1 : 0) != 0;
+#else
   return aState == PAN_MOMENTUM || aState == TOUCHING || IsPanningState(aState);
+#endif
 }
 
 bool AsyncPanZoomController::ShouldCancelAnimationForScrollUpdate(
@@ -6891,12 +7022,23 @@ bool AsyncPanZoomController::IsInTransformingState() const {
 }
 
 bool AsyncPanZoomController::IsTransformingState(PanZoomState aState) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_apzc_is_transforming_state(aState == NOTHING ? 1 : 0,
+                                           aState == TOUCHING ? 1 : 0) != 0;
+#else
   return !(aState == NOTHING || aState == TOUCHING);
+#endif
 }
 
 bool AsyncPanZoomController::IsPanningState(PanZoomState aState) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_apzc_is_panning_state(aState == PANNING ? 1 : 0,
+                                      aState == PANNING_LOCKED_X ? 1 : 0,
+                                      aState == PANNING_LOCKED_Y ? 1 : 0) != 0;
+#else
   return (aState == PANNING || aState == PANNING_LOCKED_X ||
           aState == PANNING_LOCKED_Y);
+#endif
 }
 
 bool AsyncPanZoomController::IsInPanningState() const {
@@ -6904,9 +7046,16 @@ bool AsyncPanZoomController::IsInPanningState() const {
 }
 
 bool AsyncPanZoomController::IsInScrollingGesture() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_apzc_is_in_scrolling_gesture(
+             IsPanningState(mState) ? 1 : 0, mState == SCROLLBAR_DRAG ? 1 : 0,
+             mState == TOUCHING ? 1 : 0, mState == PINCHING ? 1 : 0,
+             mScrolledByHandedOffGesture ? 1 : 0) != 0;
+#else
   return IsPanningState(mState) || mState == SCROLLBAR_DRAG ||
          mState == TOUCHING || mState == PINCHING ||
          mScrolledByHandedOffGesture;
+#endif
 }
 
 void AsyncPanZoomController::ClearScrolledByHandedOffGesture() {

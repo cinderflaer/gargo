@@ -939,8 +939,19 @@ static bool PaddingNeedsUsedValue(const LengthPercentage& aValue,
 }
 
 static bool HasPositionFallbacks(nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isOof = aFrame->HasAnyStateBits(NS_FRAME_OUT_OF_FLOW);
+  return fb_gfx_cdms_has_position_fallbacks(
+             isOof ? 1 : 0,
+             isOof ? (aFrame->StylePosition()->mPositionTryFallbacks.value._0
+                              .IsEmpty()
+                          ? 1
+                          : 0)
+                   : 1) != 0;
+#else
   return aFrame->HasAnyStateBits(NS_FRAME_OUT_OF_FLOW) &&
          !aFrame->StylePosition()->mPositionTryFallbacks.value._0.IsEmpty();
+#endif
 }
 
 bool nsComputedDOMStyle::NeedsToFlushLayout(
@@ -1024,6 +1035,15 @@ bool nsComputedDOMStyle::NeedsToFlushLayout(
 
 bool nsComputedDOMStyle::NeedsToFlushLayoutForContainerQuery() const {
   const auto* outerFrame = GetOuterFrame();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!outerFrame) {
+    return fb_gfx_cdms_needs_flush_cq(0, 0) != 0;
+  }
+  const auto* innerFrame = nsLayoutUtils::GetStyleFrame(outerFrame);
+  MOZ_ASSERT(innerFrame, "No valid inner frame?");
+  return fb_gfx_cdms_needs_flush_cq(
+             1, innerFrame->HasUnreflowedContainerQueryAncestor() ? 1 : 0) != 0;
+#else
   if (!outerFrame) {
     return false;
   }
@@ -1033,6 +1053,7 @@ bool nsComputedDOMStyle::NeedsToFlushLayoutForContainerQuery() const {
   // i.e. They don't have a correct size, which makes any container query
   // evaluation against them invalid.
   return innerFrame->HasUnreflowedContainerQueryAncestor();
+#endif
 }
 
 void nsComputedDOMStyle::Flush(Document& aDocument, FlushType aFlushType) {
@@ -2314,9 +2335,15 @@ void nsComputedDOMStyle::SetValueToLengthPercentage(
 }
 
 bool nsComputedDOMStyle::GetCBContentWidth(nscoord& aWidth) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_cdms_can_get_cb_content_width(mOuterFrame ? 1 : 0)) {
+    return false;
+  }
+#else
   if (!mOuterFrame) {
     return false;
   }
+#endif
 
   AssertFlushedPendingReflows();
 
@@ -2325,9 +2352,15 @@ bool nsComputedDOMStyle::GetCBContentWidth(nscoord& aWidth) {
 }
 
 bool nsComputedDOMStyle::GetCBContentHeight(nscoord& aHeight) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_cdms_can_get_cb_content_height(mOuterFrame ? 1 : 0)) {
+    return false;
+  }
+#else
   if (!mOuterFrame) {
     return false;
   }
+#endif
 
   AssertFlushedPendingReflows();
 
@@ -2336,9 +2369,15 @@ bool nsComputedDOMStyle::GetCBContentHeight(nscoord& aHeight) {
 }
 
 bool nsComputedDOMStyle::GetCBPaddingRectWidth(nscoord& aWidth) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_cdms_can_get_cb_padding_width(mOuterFrame ? 1 : 0)) {
+    return false;
+  }
+#else
   if (!mOuterFrame) {
     return false;
   }
+#endif
 
   AssertFlushedPendingReflows();
 
@@ -2347,9 +2386,15 @@ bool nsComputedDOMStyle::GetCBPaddingRectWidth(nscoord& aWidth) {
 }
 
 bool nsComputedDOMStyle::GetCBPaddingRectHeight(nscoord& aHeight) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_cdms_can_get_cb_padding_height(mOuterFrame ? 1 : 0)) {
+    return false;
+  }
+#else
   if (!mOuterFrame) {
     return false;
   }
+#endif
 
   AssertFlushedPendingReflows();
 
@@ -2402,9 +2447,15 @@ bool nsComputedDOMStyle::GetScrollFrameContentHeight(nscoord& aHeight) {
 }
 
 bool nsComputedDOMStyle::GetFrameBorderRectWidth(nscoord& aWidth) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_cdms_can_get_border_width(mInnerFrame ? 1 : 0)) {
+    return false;
+  }
+#else
   if (!mInnerFrame) {
     return false;
   }
+#endif
 
   AssertFlushedPendingReflows();
 
@@ -2413,9 +2464,15 @@ bool nsComputedDOMStyle::GetFrameBorderRectWidth(nscoord& aWidth) {
 }
 
 bool nsComputedDOMStyle::GetFrameBorderRectHeight(nscoord& aHeight) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_cdms_can_get_border_height(mInnerFrame ? 1 : 0)) {
+    return false;
+  }
+#else
   if (!mInnerFrame) {
     return false;
   }
+#endif
 
   AssertFlushedPendingReflows();
 

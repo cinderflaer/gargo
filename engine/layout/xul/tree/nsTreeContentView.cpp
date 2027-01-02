@@ -186,11 +186,22 @@ nsTreeContentView::GetSelection(nsITreeSelection** aSelection) {
 
 bool nsTreeContentView::CanTrustTreeSelection(nsISupports* aValue) {
   // Untrusted content is only allowed to specify known-good views
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (nsContentUtils::LegacyIsCallerChromeOrNativeCode()) {
+    return fb_gfx_trcv_can_trust_selection(1, 0, 0) != 0;
+  }
+  nsCOMPtr<nsINativeTreeSelection> nativeTreeSel = do_QueryInterface(aValue);
+  const bool isNative = nativeTreeSel != nullptr;
+  const bool nativeOk = isNative && NS_SUCCEEDED(nativeTreeSel->EnsureNative());
+  return fb_gfx_trcv_can_trust_selection(0, isNative ? 1 : 0,
+                                         nativeOk ? 1 : 0) != 0;
+#else
   if (nsContentUtils::LegacyIsCallerChromeOrNativeCode()) {
     return true;
   }
   nsCOMPtr<nsINativeTreeSelection> nativeTreeSel = do_QueryInterface(aValue);
   return nativeTreeSel && NS_SUCCEEDED(nativeTreeSel->EnsureNative());
+#endif
 }
 
 NS_IMETHODIMP
@@ -285,12 +296,21 @@ nsTreeContentView::GetColumnProperties(nsTreeColumn* aCol, nsAString& aProps) {
 }
 
 bool nsTreeContentView::IsContainer(int32_t aRow, ErrorResult& aError) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!IsValidRowIndex(aRow)) {
+    aError.Throw(NS_ERROR_INVALID_ARG);
+    return fb_gfx_trcv_is_container_gate(0, 0) != 0;
+  }
+  return fb_gfx_trcv_is_container_gate(1, mRows[aRow]->IsContainer() ? 1 : 0) !=
+         0;
+#else
   if (!IsValidRowIndex(aRow)) {
     aError.Throw(NS_ERROR_INVALID_ARG);
     return false;
   }
 
   return mRows[aRow]->IsContainer();
+#endif
 }
 
 NS_IMETHODIMP
@@ -301,12 +321,21 @@ nsTreeContentView::IsContainer(int32_t aIndex, bool* _retval) {
 }
 
 bool nsTreeContentView::IsContainerOpen(int32_t aRow, ErrorResult& aError) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!IsValidRowIndex(aRow)) {
+    aError.Throw(NS_ERROR_INVALID_ARG);
+    return fb_gfx_trcv_is_container_open_gate(0, 0) != 0;
+  }
+  return fb_gfx_trcv_is_container_open_gate(1, mRows[aRow]->IsOpen() ? 1 : 0) !=
+         0;
+#else
   if (!IsValidRowIndex(aRow)) {
     aError.Throw(NS_ERROR_INVALID_ARG);
     return false;
   }
 
   return mRows[aRow]->IsOpen();
+#endif
 }
 
 NS_IMETHODIMP
@@ -317,12 +346,21 @@ nsTreeContentView::IsContainerOpen(int32_t aIndex, bool* _retval) {
 }
 
 bool nsTreeContentView::IsContainerEmpty(int32_t aRow, ErrorResult& aError) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!IsValidRowIndex(aRow)) {
+    aError.Throw(NS_ERROR_INVALID_ARG);
+    return fb_gfx_trcv_is_container_empty_gate(0, 0) != 0;
+  }
+  return fb_gfx_trcv_is_container_empty_gate(
+             1, mRows[aRow]->IsEmpty() ? 1 : 0) != 0;
+#else
   if (!IsValidRowIndex(aRow)) {
     aError.Throw(NS_ERROR_INVALID_ARG);
     return false;
   }
 
   return mRows[aRow]->IsEmpty();
+#endif
 }
 
 NS_IMETHODIMP
@@ -333,12 +371,21 @@ nsTreeContentView::IsContainerEmpty(int32_t aIndex, bool* _retval) {
 }
 
 bool nsTreeContentView::IsSeparator(int32_t aRow, ErrorResult& aError) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!IsValidRowIndex(aRow)) {
+    aError.Throw(NS_ERROR_INVALID_ARG);
+    return fb_gfx_trcv_is_separator_gate(0, 0) != 0;
+  }
+  return fb_gfx_trcv_is_separator_gate(
+             1, mRows[aRow]->IsSeparator() ? 1 : 0) != 0;
+#else
   if (!IsValidRowIndex(aRow)) {
     aError.Throw(NS_ERROR_INVALID_ARG);
     return false;
   }
 
   return mRows[aRow]->IsSeparator();
+#endif
 }
 
 NS_IMETHODIMP
@@ -398,12 +445,20 @@ nsTreeContentView::Drop(int32_t aRow, int32_t aOrientation,
 }
 
 int32_t nsTreeContentView::GetParentIndex(int32_t aRow, ErrorResult& aError) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!IsValidRowIndex(aRow)) {
+    aError.Throw(NS_ERROR_INVALID_ARG);
+    return fb_gfx_trcv_parent_index_gate(0, 0);
+  }
+  return fb_gfx_trcv_parent_index_gate(1, mRows[aRow]->mParentIndex);
+#else
   if (!IsValidRowIndex(aRow)) {
     aError.Throw(NS_ERROR_INVALID_ARG);
     return 0;
   }
 
   return mRows[aRow]->mParentIndex;
+#endif
 }
 
 NS_IMETHODIMP
@@ -1396,5 +1451,10 @@ Element* nsTreeContentView::GetCell(nsIContent* aContainer,
 }
 
 bool nsTreeContentView::IsValidRowIndex(int32_t aRowIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_trcv_is_valid_row_index(aRowIndex, int32_t(mRows.Length())) !=
+         0;
+#else
   return aRowIndex >= 0 && aRowIndex < int32_t(mRows.Length());
+#endif
 }
