@@ -1773,7 +1773,11 @@ NS_IMPL_ISUPPORTS(nsMemoryReporterManager, nsIMemoryReporterManager,
 
 NS_IMETHODIMP
 nsMemoryReporterManager::Init() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_mrm_is_main_thread(NS_IsMainThread() ? 1u : 0u) == 0u) {
+#else
   if (!NS_IsMainThread()) {
+#endif
     MOZ_CRASH();
   }
 
@@ -1791,7 +1795,11 @@ nsMemoryReporterManager::Init() {
   // Whatever the cause, it's a bad thing. So we protect against it with the
   // following check.
   static bool isInited = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_mrm_already_inited(isInited ? 1u : 0u) != 0u) {
+#else
   if (isInited) {
+#endif
     NS_WARNING("nsMemoryReporterManager::Init() has already been called!");
     return NS_OK;
   }
@@ -1947,6 +1955,29 @@ nsMemoryReporterManager::GetReportsExtended(
     MOZ_CRASH();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t generation = mNextGeneration;
+  mNextGeneration = fb_xpcom_mrm_next_gen(mNextGeneration);
+
+  if (fb_xpcom_mrm_has_pending_proc(mPendingProcessesState ? 1u : 0u) != 0u) {
+    // A request is in flight.  Don't start another one.  And don't report
+    // an error;  just ignore it, and let the in-flight request finish.
+    MEMORY_REPORTING_LOG("GetReports (gen=%u, s->gen=%u): abort\n", generation,
+                         mPendingProcessesState->mGeneration);
+    return NS_OK;
+  }
+
+  MEMORY_REPORTING_LOG("GetReports (gen=%u)\n", generation);
+
+  uint32_t concurrency = Preferences::GetUint("memory.report_concurrency", 1);
+  MOZ_ASSERT(concurrency >= 1);
+  concurrency = fb_xpcom_mrm_clamp_concurrency(concurrency);
+  mPendingProcessesState = new PendingProcessesState(
+      generation, aAnonymize, aMinimize, concurrency, aHandleReport,
+      aHandleReportData, aFinishReporting, aFinishReportingData, aDMDDumpIdent);
+
+  if (fb_xpcom_mrm_is_minimize(aMinimize ? 1u : 0u) != 0u) {
+#else
   uint32_t generation = mNextGeneration++;
 
   if (mPendingProcessesState) {
@@ -1969,6 +2000,7 @@ nsMemoryReporterManager::GetReportsExtended(
       aHandleReportData, aFinishReporting, aFinishReportingData, aDMDDumpIdent);
 
   if (aMinimize) {
+#endif
     nsCOMPtr<nsIRunnable> callback =
         NewRunnableMethod("nsMemoryReporterManager::StartGettingReports", this,
                           &nsMemoryReporterManager::StartGettingReports);
@@ -2004,7 +2036,11 @@ nsresult nsMemoryReporterManager::StartGettingReports() {
 
   nsTArray<dom::ContentParent*> childWeakRefs;
   dom::ContentParent::GetAll(childWeakRefs);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_mrm_has_child_refs(childWeakRefs.IsEmpty() ? 1u : 0u) != 0u) {
+#else
   if (!childWeakRefs.IsEmpty()) {
+#endif
     // Request memory reports from child processes.  This happens
     // after the parent report so that the parent's main thread will
     // be free to process the child reports, instead of causing them
@@ -2046,7 +2082,11 @@ nsresult nsMemoryReporterManager::StartGettingReports() {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_mrm_need_timer(s->mChildrenPending.IsEmpty() ? 1u : 0u) != 0u) {
+#else
   if (!s->mChildrenPending.IsEmpty()) {
+#endif
     nsCOMPtr<nsITimer> timer;
     rv = NS_NewTimerWithFuncCallback(
         getter_AddRefs(timer), TimeoutCallback, this,
@@ -2080,13 +2120,22 @@ void nsMemoryReporterManager::DispatchReporter(
       "nsMemoryReporterManager::DispatchReporter",
       [self, reporter, aIsAsync, handleReport, handleReportData, aAnonymize]() {
         reporter->CollectReports(handleReport, handleReportData, aAnonymize);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_xpcom_mrm_is_sync_report(aIsAsync ? 1u : 0u) != 0u) {
+#else
         if (!aIsAsync) {
+#endif
           self->EndReport();
         }
       });
 
   NS_DispatchToMainThread(event);
+#ifdef MOZ_FIREBLOOD_GECKO
+  mPendingReportersState->mReportsPending =
+      fb_xpcom_mrm_inc_reports_pending(mPendingReportersState->mReportsPending);
+#else
   mPendingReportersState->mReportsPending++;
+#endif
 }
 
 NS_IMETHODIMP
@@ -2101,7 +2150,12 @@ nsMemoryReporterManager::GetReportsForThisProcessExtended(
     MOZ_CRASH();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_mrm_has_pending_reporters(
+                     mPendingReportersState ? 1u : 0u) != 0u)) {
+#else
   if (NS_WARN_IF(mPendingReportersState)) {
+#endif
     // Report is already in progress.
     return NS_ERROR_IN_PROGRESS;
   }

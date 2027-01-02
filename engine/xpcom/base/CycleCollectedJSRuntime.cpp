@@ -220,11 +220,11 @@ void NoteWeakMapsTracer::trace(JSObject* aMap, JS::GCCellPtr aKey,
   // If nothing that could be held alive by this entry is marked gray, return.
 #ifdef MOZ_FIREBLOOD_GECKO
   const bool keySkip = fb_xpcom_ccjsr_is_key_skip(
-                           fb_xpcom_ccjsr_has_key(aKey ? 1u : 0u),
+                           fb_xpcom_ccjr_has_key(aKey ? 1u : 0u),
                            (aKey && JS::GCThingIsMarkedGrayInCC(aKey)) ? 1u : 0u,
                            mCb.WantAllTraces() ? 1u : 0u) != 0u;
   const bool valSkip =
-      fb_xpcom_ccjsr_is_val_skip(
+      fb_xpcom_ccjr_should_skip_val(
           aValue ? 1u : 0u,
           (aValue && JS::GCThingIsMarkedGrayInCC(aValue)) ? 1u : 0u,
           aValue.is<JSString>() ? 1u : 0u) != 0u;
@@ -251,11 +251,19 @@ void NoteWeakMapsTracer::trace(JSObject* aMap, JS::GCCellPtr aKey,
   // representable in the cycle collector graph, we treat it as marked.  This
   // can cause leaks, but is preferable to ignoring the binding, which could
   // cause the cycle collector to free live objects.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ccjr_key_is_cc_kind(JS::IsCCTraceKind(aKey.kind()) ? 1u : 0u) != 0u) {
+    aKey = nullptr;
+  }
+
+  if (fb_xpcom_ccjr_val_is_cc_kind(JS::IsCCTraceKind(aValue.kind()) ? 1u : 0u) != 0u) {
+#else
   if (!JS::IsCCTraceKind(aKey.kind())) {
     aKey = nullptr;
   }
 
   if (JS::IsCCTraceKind(aValue.kind())) {
+#endif
     mCb.NoteWeakMapping(aMap, aKey, aDelegate, aValue);
   } else {
     mChildTracer.mTracedAny = false;
@@ -294,10 +302,19 @@ static void CheckParticipatesInCycleCollection(JS::GCCellPtr aThing,
   bool* cycleCollectionEnabled = static_cast<bool*>(aClosure);
 
   if (*cycleCollectionEnabled) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    MOZ_ASSERT(fb_xpcom_ccjr_is_cc_enabled(1u) != 0u);
+#endif
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ccjr_mark_cc_participates(
+          JS::IsCCTraceKind(aThing.kind()) ? 1u : 0u,
+          JS::GCThingIsMarkedGrayInCC(aThing) ? 1u : 0u) != 0u) {
+#else
   if (JS::IsCCTraceKind(aThing.kind()) && JS::GCThingIsMarkedGrayInCC(aThing)) {
+#endif
     *cycleCollectionEnabled = true;
   }
 }
@@ -326,7 +343,11 @@ JSZoneParticipant::TraverseNative(void* aPtr,
       reinterpret_cast<char*>(this) -
       offsetof(CycleCollectedJSRuntime, mJSZoneCycleCollectorGlobal));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_xpcom_ccjr_not_want_all_traces(aCb.WantAllTraces() ? 1u : 0u) != 0u);
+#else
   MOZ_ASSERT(!aCb.WantAllTraces());
+#endif
   JS::Zone* zone = static_cast<JS::Zone*>(aPtr);
 
   runtime->TraverseZone(zone, aCb);
@@ -357,6 +378,21 @@ bool TraversalTracer::onEdge(T** aThingPtr, const char* aName) {
 
   // Skip null edges.
   T* thing = *aThingPtr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ccjr_is_thing_null(thing ? 1u : 0u) != 0u) {
+    return true;
+  }
+
+  // Don't traverse non-gray objects, unless we want all traces.
+  if (fb_xpcom_ccjr_skip_edge(
+          JS::GCThingIsMarkedGrayInCC(js::gc::ToCell(thing)) ? 1u : 0u,
+          mCb.WantAllTraces() ? 1u : 0u) != 0u) {
+    MOZ_ASSERT(fb_xpcom_ccjr_is_gray_in_cc(
+                   JS::GCThingIsMarkedGrayInCC(js::gc::ToCell(thing)) ? 1u : 0u,
+                   mCb.WantAllTraces() ? 1u : 0u) == 0u);
+    return true;
+  }
+#else
   if (!thing) {
     return true;
   }
@@ -366,6 +402,7 @@ bool TraversalTracer::onEdge(T** aThingPtr, const char* aName) {
       !mCb.WantAllTraces()) {
     return true;
   }
+#endif
 
   /*
    * This function needs to be careful to avoid stack overflow. Normally, when
@@ -375,7 +412,12 @@ bool TraversalTracer::onEdge(T** aThingPtr, const char* aName) {
    * occur use special APIs to handle such chains iteratively.
    */
   if constexpr (JS::IsCCTraceKind(JS::MapTypeToTraceKind<T>::kind)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (MOZ_UNLIKELY(fb_xpcom_ccjr_want_debug_info(
+                         mCb.WantDebugInfo() ? 1u : 0u) != 0u)) {
+#else
     if (MOZ_UNLIKELY(mCb.WantDebugInfo())) {
+#endif
       char buffer[200];
       context().getEdgeName(aName, buffer, sizeof(buffer));
       mCb.NoteNextEdgeName(buffer);

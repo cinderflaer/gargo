@@ -162,18 +162,20 @@ NS_INTERFACE_MAP_END
 
 nsresult nsParser::PostContinueEvent() {
 #ifdef MOZ_FIREBLOOD_GECKO
-  if (fb_xpcom_parser_is_pending(mFlags) == 0u) {
+  if (fb_xpcom_prs_no_pending_continue(
+          mFlags, NS_PARSER_FLAG_PENDING_CONTINUE_EVENT) != 0u) {
     // If this flag isn't set, then there shouldn't be a live continue event!
     NS_ASSERTION(!mContinueEvent, "bad");
 
     // This creates a reference cycle between this and the event that is
     // broken when the event fires.
     nsCOMPtr<nsIRunnable> event = new nsParserContinueEvent(this);
-    if (fb_xpcom_parser_dispatch_failed(
-            NS_FAILED(NS_DispatchToCurrentThread(event)) ? 1u : 0u) != 0u) {
+    if (fb_xpcom_prs_dispatch_failed(
+            static_cast<uint32_t>(NS_DispatchToCurrentThread(event))) != 0u) {
       NS_WARNING("failed to dispatch parser continuation event");
     } else {
-      mFlags = fb_xpcom_parser_set_pending(mFlags);
+      mFlags = fb_xpcom_prs_set_flag(
+          mFlags, NS_PARSER_FLAG_PENDING_CONTINUE_EVENT);
       mContinueEvent = event;
     }
   }
@@ -210,9 +212,9 @@ NS_IMETHODIMP_(void)
 nsParser::SetCommand(const char* aCommand) {
   mCommandStr.Assign(aCommand);
 #ifdef MOZ_FIREBLOOD_GECKO
-  const uint8_t cmdId = fb_xpcom_parser_cmd_id(
+  const uint8_t cmdId = fb_xpcom_prs_cmd_to_enum(fb_xpcom_parser_cmd_id(
       mCommandStr.EqualsLiteral("view-source") ? 1u : 0u,
-      mCommandStr.EqualsLiteral("view-fragment") ? 1u : 0u);
+      mCommandStr.EqualsLiteral("view-fragment") ? 1u : 0u));
   if (cmdId == 1u) {
     mCommand = eViewSource;
   } else if (cmdId == 2u) {
@@ -285,7 +287,11 @@ nsParser::SetContentSink(nsIContentSink* aSink) {
   MOZ_ASSERT(aSink, "sink cannot be null!");
   mSink = aSink;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_prs_has_sink_nonnull(mSink ? 1u : 0u) != 0u) {
+#else
   if (mSink) {
+#endif
     mSink->SetParser(this);
   }
 }
@@ -307,6 +313,28 @@ nsParser::GetContentSink() { return mSink; }
  * which DTD to use (unless of course we're assigned one).
  */
 nsresult nsParser::WillBuildModel() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_prs_has_ctx(mParserContext ? 1u : 0u) == 0u) {
+    return NS_ERROR_HTMLPARSER_INVALIDPARSERCONTEXT;
+  }
+
+  if (fb_xpcom_prs_is_oom(static_cast<uint32_t>(mInternalState),
+                          static_cast<uint32_t>(NS_ERROR_OUT_OF_MEMORY)) != 0u) {
+    // Checking NS_ERROR_OUT_OF_MEMORY instead of NS_FAILED
+    // to avoid introducing unintentional changes to behavior.
+    return mInternalState;
+  }
+
+  if (fb_xpcom_prs_is_unknown_detect(
+          static_cast<uint32_t>(eUnknownDetect),
+          static_cast<uint32_t>(mParserContext->mAutoDetectStatus)) != 0u) {
+    return NS_OK;
+  }
+
+  if (fb_xpcom_prs_is_autodetect(
+          static_cast<uint32_t>(eDTDMode_autodetect),
+          static_cast<uint32_t>(mParserContext->mDTDMode)) != 0u) {
+#else
   if (!mParserContext) return NS_ERROR_HTMLPARSER_INVALIDPARSERCONTEXT;
 
   if (mInternalState == NS_ERROR_OUT_OF_MEMORY) {
@@ -318,6 +346,7 @@ nsresult nsParser::WillBuildModel() {
   if (eUnknownDetect != mParserContext->mAutoDetectStatus) return NS_OK;
 
   if (eDTDMode_autodetect == mParserContext->mDTDMode) {
+#endif
     mParserContext->mDTDMode = eDTDMode_full_standards;
     mParserContext->mDocType = eXML;
   }  // else XML fragment with nested parser context
@@ -343,11 +372,24 @@ nsresult nsParser::WillBuildModel() {
  * This gets called when the parser is done with its input.
  */
 void nsParser::DidBuildModel() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_prs_can_did_build(IsComplete() ? 1u : 0u,
+                                 mParserContext ? 1u : 0u) != 0u) {
+    // Let sink know if we're about to end load because we've been terminated.
+    // In that case we don't want it to run deferred scripts.
+    bool terminated =
+        fb_xpcom_prs_is_stopped(
+            static_cast<uint32_t>(mInternalState),
+            static_cast<uint32_t>(NS_ERROR_HTMLPARSER_STOPPARSING)) != 0u;
+    if (fb_xpcom_prs_can_notify_did_build(mExpatDriver ? 1u : 0u,
+                                          mSink ? 1u : 0u) != 0u) {
+#else
   if (IsComplete() && mParserContext) {
     // Let sink know if we're about to end load because we've been terminated.
     // In that case we don't want it to run deferred scripts.
     bool terminated = mInternalState == NS_ERROR_HTMLPARSER_STOPPARSING;
     if (mExpatDriver && mSink) {
+#endif
       mExpatDriver->DidBuildModel();
       mSink->DidBuildModel(terminated);
     }
@@ -366,7 +408,13 @@ NS_IMETHODIMP
 nsParser::Terminate(void) {
   // We should only call DidBuildModel once, so don't do anything if this is
   // the second time that Terminate has been called.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_prs_is_stopped(
+          static_cast<uint32_t>(mInternalState),
+          static_cast<uint32_t>(NS_ERROR_HTMLPARSER_STOPPARSING)) != 0u) {
+#else
   if (mInternalState == NS_ERROR_HTMLPARSER_STOPPARSING) {
+#endif
     return NS_OK;
   }
 

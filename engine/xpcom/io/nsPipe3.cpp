@@ -735,13 +735,23 @@ void nsPipe::AdvanceReadCursor(nsPipeReadState& aReadState,
     MOZ_DIAGNOSTIC_ASSERT(aReadState.mReadCursor <= aReadState.mReadLimit);
 
     MOZ_DIAGNOSTIC_ASSERT(aReadState.mAvailable >= aBytesRead);
+#ifdef MOZ_FIREBLOOD_GECKO
+    aReadState.mAvailable = fb_xpcom_p3_sub_avail(aReadState.mAvailable, aBytesRead);
+#else
     aReadState.mAvailable -= aBytesRead;
+#endif
 
     // Check to see if we're at the end of the available read data.  If we
     // are, and this segment is not still being written, then we can possibly
     // free up the segment.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_p3_can_advance_seg(
+            aReadState.mReadCursor == aReadState.mReadLimit ? 1u : 0u,
+            ReadSegmentBeingWritten(aReadState) ? 1u : 0u) != 0u) {
+#else
     if (aReadState.mReadCursor == aReadState.mReadLimit &&
         !ReadSegmentBeingWritten(aReadState)) {
+#endif
       // Advance the segment position.  If we have read any segments from the
       // advance buffer then we can potentially notify blocked writers.
       mOutput.Monitor().AssertCurrentThreadIn();
@@ -765,6 +775,48 @@ SegmentChangeResult nsPipe::AdvanceReadSegment(
   int32_t currentSegment = aReadState.mSegment;
 
   // Move to the next segment to read
+#ifdef MOZ_FIREBLOOD_GECKO
+  aReadState.mSegment = fb_xpcom_p3_inc_seg(aReadState.mSegment);
+
+  // If this was the last reference to the first segment, then remove it.
+  if (fb_xpcom_p3_is_last_first_seg_ref(
+          currentSegment,
+          currentSegment == 0 ? CountSegmentReferences(currentSegment) : 1u) != 0u) {
+    // shift write and read segment index (-1 indicates an empty buffer).
+    mWriteSegment = fb_xpcom_p3_dec_seg(mWriteSegment);
+
+    // Directly modify the current read state.  If the associated input
+    // stream is closed simultaneous with reading, then it may not be
+    // in the mInputList any more.
+    aReadState.mSegment = fb_xpcom_p3_dec_seg(aReadState.mSegment);
+
+    for (uint32_t i = 0; i < mInputList.Length(); ++i) {
+      // Skip the current read state structure since we modify it manually
+      // before entering this loop.
+      if (&mInputList[i]->ReadState() == &aReadState) {
+        continue;
+      }
+      mInputList[i]->ReadState().mSegment =
+          fb_xpcom_p3_dec_seg(mInputList[i]->ReadState().mSegment);
+    }
+
+    // done with this segment
+    aEvents.FreeSegment(mBuffer.PopFirstSegment());
+    LOG(("III deleting first segment\n"));
+  }
+
+  if (fb_xpcom_p3_hit_end_of_data(mWriteSegment, aReadState.mSegment) != 0u) {
+    // read cursor has hit the end of written data, so reset it
+    MOZ_DIAGNOSTIC_ASSERT(mWriteSegment == (aReadState.mSegment - 1));
+    aReadState.mReadCursor = nullptr;
+    aReadState.mReadLimit = nullptr;
+    // also, the buffer is completely empty, so reset the write cursor
+    if (fb_xpcom_p3_buf_is_empty(mWriteSegment) != 0u) {
+      mWriteCursor = nullptr;
+      mWriteLimit = nullptr;
+    }
+  } else {
+#else
   aReadState.mSegment += 1;
 
   // If this was the last reference to the first segment, then remove it.
@@ -802,6 +854,7 @@ SegmentChangeResult nsPipe::AdvanceReadSegment(
       mWriteLimit = nullptr;
     }
   } else {
+#endif
     // advance read cursor and limit to next buffer segment
     aReadState.mReadCursor = mBuffer.GetSegment(aReadState.mSegment);
     if (mWriteSegment == aReadState.mSegment) {
@@ -817,8 +870,13 @@ SegmentChangeResult nsPipe::AdvanceReadSegment(
 
   // If the stream has read a segment out of the set of advanced buffer
   // segments, then the writer may advance.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_p3_adv_buf_read(startBufferSegments, endBufferSegments,
+                               mMaxAdvanceBufferSegmentCount) != 0u) {
+#else
   if (startBufferSegments >= mMaxAdvanceBufferSegmentCount &&
       endBufferSegments < mMaxAdvanceBufferSegmentCount) {
+#endif
     return SegmentAdvanceBufferRead;
   }
 
@@ -882,8 +940,14 @@ void nsPipe::DrainInputStream(nsPipeReadState& aReadState,
 
 bool nsPipe::ReadSegmentBeingWritten(nsPipeReadState& aReadState) {
   mReentrantMonitor.AssertCurrentThreadIn();
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool beingWritten =
+      fb_xpcom_p3_is_being_written(mWriteSegment, aReadState.mSegment,
+                                   mWriteLimit > mWriteCursor ? 1u : 0u) != 0u;
+#else
   bool beingWritten =
       mWriteSegment == aReadState.mSegment && mWriteLimit > mWriteCursor;
+#endif
   MOZ_DIAGNOSTIC_ASSERT(!beingWritten || aReadState.mReadLimit == mWriteCursor);
   return beingWritten;
 }
@@ -922,7 +986,13 @@ nsresult nsPipe::GetWriteSegment(char*& aSegment, uint32_t& aSegmentLen) {
 
   // check to see if we can roll-back our read and write cursors to the
   // beginning of the current/first segment.  this is purely an optimization.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_p3_can_rollback(
+          mWriteSegment,
+          (mWriteSegment == 0 && AllReadCursorsMatchWriteCursor()) ? 1u : 0u) != 0u) {
+#else
   if (mWriteSegment == 0 && AllReadCursorsMatchWriteCursor()) {
+#endif
     char* head = mBuffer.GetSegment(0);
     LOG(("OOO rolling back write cursor %" PRId64 " bytes\n",
          static_cast<int64_t>(mWriteCursor - head)));
@@ -992,12 +1062,23 @@ void nsPipe::OnInputStreamException(nsPipeInputStream* aStream,
 
     // If we only have one stream open and it is the given stream, then shut
     // down the entire pipe.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (mInputList.Length() == 1) {
+      if (fb_xpcom_p3_single_input_match(
+              mInputList.Length(),
+              mInputList[0] == aStream ? 1u : 0u) != 0u) {
+        OnPipeException(aReason);
+      }
+      return;
+    }
+#else
     if (mInputList.Length() == 1) {
       if (mInputList[0] == aStream) {
         OnPipeException(aReason);
       }
       return;
     }
+#endif
 
     // Otherwise just close the particular stream that hit an exception.
     for (uint32_t i = 0; i < mInputList.Length(); ++i) {
