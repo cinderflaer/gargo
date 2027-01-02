@@ -86,7 +86,14 @@ inline int32_t DetermineInitialSyncStatus(uint16_t aSource) {
 // Indicates whether an item has been uploaded to the server and
 // needs a tombstone on deletion.
 inline bool NeedsTombstone(const BookmarkData& aBookmark) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_places_needs_tombstone(
+             aBookmark.syncStatus,
+             static_cast<int32_t>(nsINavBookmarksService::SYNC_STATUS_NORMAL)) !=
+         0;
+#else
   return aBookmark.syncStatus == nsINavBookmarksService::SYNC_STATUS_NORMAL;
+#endif
 }
 
 inline nsresult GetTags(nsIURI* aURI, nsTArray<nsString>& aResult) {

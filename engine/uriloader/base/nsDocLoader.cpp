@@ -22,6 +22,9 @@
 #include "nsIWebProgressListener2.h"
 
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include "nsCOMPtr.h"
 #include "nscore.h"
@@ -295,10 +298,19 @@ bool nsDocLoader::IsBusy() {
 
   nsCOMPtr<nsIDocShell> ds = do_QueryInterface(GetAsSupports(this));
   Document* doc = ds ? ds->GetExtantDocument() : nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ds_is_docloader_busy(
+          mChildrenInOnload.IsEmpty() ? 1 : 0,
+          (doc && doc->HasOOPChildrenLoading()) ? 1 : 0,
+          mIsFlushingLayout ? 1 : 0) != 0) {
+    return true;
+  }
+#else
   if (!mChildrenInOnload.IsEmpty() || (doc && doc->HasOOPChildrenLoading()) ||
       mIsFlushingLayout) {
     return true;
   }
+#endif
 
   /* Is this document loader busy? */
   if (!IsBlockingLoadEvent()) {

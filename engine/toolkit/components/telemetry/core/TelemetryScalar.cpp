@@ -402,7 +402,12 @@ void ScalarBase::SetValueInStores() {
 
 nsresult ScalarBase::StoreIndex(const nsACString& aStoreName,
                                 size_t* aStoreIndex) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_tel_scalar_is_single_main_store(
+          mStoreCount, mStoreOffset, kMaxStaticStoreOffset) != 0) {
+#else
   if (mStoreCount == 1 && mStoreOffset == kMaxStaticStoreOffset) {
+#endif
     // This Scalar is only in the "main" store.
 #ifdef MOZ_FIREBLOOD_GECKO
     if (fb_media_tel_is_main_store(

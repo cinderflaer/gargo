@@ -3293,10 +3293,17 @@ uint16_t nsRFPService::ViewportSizeToAngle(int32_t aWidth, int32_t aHeight) {
 /* static */
 dom::OrientationType nsRFPService::ViewportSizeToOrientationType(
     int32_t aWidth, int32_t aHeight) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_rfp_viewport_orientation_is_landscape(aWidth, aHeight) != 0) {
+    return dom::OrientationType::Landscape_primary;
+  }
+  return dom::OrientationType::Portrait_primary;
+#else
   if (aWidth > aHeight) {
     return dom::OrientationType::Landscape_primary;
   }
   return dom::OrientationType::Portrait_primary;
+#endif
 }
 
 /* static */

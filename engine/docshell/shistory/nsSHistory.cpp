@@ -331,6 +331,9 @@ uint32_t nsSHistory::CalcMaxTotalViewers() {
   // 4096 Mb       8                8
   uint64_t bytes = PR_GetPhysicalMemorySize();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_sh_calc_max_viewers(bytes, MAX_TOTAL_VIEWERS_BIAS);
+#else
   if (bytes == 0) {
     return 0;
   }
@@ -359,6 +362,7 @@ uint32_t nsSHistory::CalcMaxTotalViewers() {
     viewers = 8;
   }
   return viewers;
+#endif
 }
 
 // static

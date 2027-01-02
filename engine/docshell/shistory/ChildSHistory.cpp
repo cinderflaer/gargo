@@ -13,6 +13,9 @@
 #include "nsSHistory.h"
 #include "nsDocShell.h"
 #include "nsXULAppAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 extern mozilla::LazyLogModule gSHLog;
 
@@ -124,6 +127,15 @@ void ChildSHistory::Reload(uint32_t aReloadFlags, ErrorResult& aRv) {
 }
 
 bool ChildSHistory::CanGo(int32_t aOffset, bool aRequireUserInteraction) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t quick = fb_media_sh_can_go(Index(), aOffset, Count(), mHistory ? 1 : 0,
+                                     aRequireUserInteraction ? 1 : 0);
+  if (quick >= 0) {
+    return quick != 0;
+  }
+  CheckedInt<int32_t> index = Index();
+  index += aOffset;
+#else
   CheckedInt<int32_t> index = Index();
   index += aOffset;
   if (!index.isValid()) {
@@ -137,6 +149,7 @@ bool ChildSHistory::CanGo(int32_t aOffset, bool aRequireUserInteraction) {
   if (!aRequireUserInteraction) {
     return index.value() >= 0;
   }
+#endif
 
   bool canGoBack;
   mHistory->CanGoBackFromEntryAtIndex(Index(), &canGoBack);

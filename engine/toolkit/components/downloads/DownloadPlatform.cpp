@@ -13,6 +13,9 @@
 
 #include "mozilla/dom/Promise.h"
 #include "mozilla/Preferences.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #define PREF_BDM_ADDTORECENTDOCS "browser.download.manager.addToRecentDocs"
 
@@ -315,11 +318,20 @@ bool DownloadPlatform::IsURLPossiblyFromWeb(nsIURI* aURI) {
     }
     // If not dangerous to load, not a UI resource and not a local file,
     // assume this is from the web:
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dl_flags_possibly_web(
+            flags, static_cast<uint32_t>(nsIProtocolHandler::URI_DANGEROUS_TO_LOAD),
+            static_cast<uint32_t>(nsIProtocolHandler::URI_IS_UI_RESOURCE),
+            static_cast<uint32_t>(nsIProtocolHandler::URI_IS_LOCAL_FILE)) != 0) {
+      return true;
+    }
+#else
     if (!(flags & nsIProtocolHandler::URI_DANGEROUS_TO_LOAD) &&
         !(flags & nsIProtocolHandler::URI_IS_UI_RESOURCE) &&
         !(flags & nsIProtocolHandler::URI_IS_LOCAL_FILE)) {
       return true;
     }
+#endif
     // Otherwise, check if the URI is nested, and if so go through
     // the loop again:
     nsCOMPtr<nsINestedURI> nestedURI = do_QueryInterface(uri);

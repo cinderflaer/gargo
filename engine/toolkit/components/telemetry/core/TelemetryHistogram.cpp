@@ -25,6 +25,9 @@
 #include "nsPrintfCString.h"
 #include "TelemetryHistogramNameMap.h"
 #include "TelemetryScalar.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using base::BooleanHistogram;
 using base::CountHistogram;
@@ -585,7 +588,11 @@ bool HistogramInfo::allows_key(const nsACString& key) const {
 }
 
 bool HistogramInfo::is_single_store() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_tel_is_single_store(store_count, store_index) != 0;
+#else
   return store_count == 1 && store_index == UINT16_MAX;
+#endif
 }
 
 }  // namespace
@@ -1027,7 +1034,13 @@ void Histogram::Clear(const nsACString& store) {
   }
 
   if (mSingleStore != nullptr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_tel_is_main_store(
+            reinterpret_cast<const uint8_t*>(store.BeginReading()),
+            static_cast<uint64_t>(store.Length())) != 0) {
+#else
     if (store.EqualsASCII("main")) {
+#endif
       mSingleStore->Clear();
     }
   } else {
@@ -1049,7 +1062,13 @@ bool Histogram::GetHistogram(const nsACString& store, base::Histogram** h) {
   }
 
   if (mSingleStore != nullptr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_tel_is_main_store(
+            reinterpret_cast<const uint8_t*>(store.BeginReading()),
+            static_cast<uint64_t>(store.Length())) != 0) {
+#else
     if (store.EqualsASCII("main")) {
+#endif
       *h = mSingleStore;
       return true;
     }
@@ -1268,7 +1287,13 @@ void KeyedHistogram::Clear(const nsACString& aStore) {
   }
 
   if (mSingleStore) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_tel_is_main_store(
+            reinterpret_cast<const uint8_t*>(aStore.BeginReading()),
+            static_cast<uint64_t>(aStore.Length())) != 0) {
+#else
     if (aStore.EqualsASCII("main")) {
+#endif
       mSingleStore->Clear();
     }
     return;
@@ -1285,7 +1310,13 @@ void KeyedHistogram::Clear(const nsACString& aStore) {
 
 bool KeyedHistogram::IsEmpty(const nsACString& aStore) const {
   if (mSingleStore != nullptr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_tel_is_main_store(
+            reinterpret_cast<const uint8_t*>(aStore.BeginReading()),
+            static_cast<uint64_t>(aStore.Length())) != 0) {
+#else
     if (aStore.EqualsASCII("main")) {
+#endif
       return mSingleStore->IsEmpty();
     }
 
@@ -1383,7 +1414,13 @@ nsresult KeyedHistogram::GetSnapshot(const StaticMutexAutoLock& aLock,
                                      bool aClearSubsession) {
   KeyedHistogramMapType* histogramMap;
   if (mSingleStore != nullptr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_tel_is_main_store(
+            reinterpret_cast<const uint8_t*>(aStore.BeginReading()),
+            static_cast<uint64_t>(aStore.Length())) == 0) {
+#else
     if (!aStore.EqualsASCII("main")) {
+#endif
       return NS_ERROR_NO_CONTENT;
     }
 

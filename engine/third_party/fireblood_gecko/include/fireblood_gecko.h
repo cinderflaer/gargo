@@ -19301,6 +19301,51 @@ uint32_t fb_dom_svg_motion_rotate_kind_u16(const uint16_t* src_ptr, uint64_t src
 uint32_t fb_dom_svg_is_percent_u16(const uint16_t* src_ptr, uint64_t src_len);
 uint32_t fb_dom_attr_is_transparent_u16(const uint16_t* src_ptr, uint64_t src_len);
 
+/* Wave 22: pure numeric/value/bitwise shistory, telemetry, antitracking, dl, ww, docloader */
+uint32_t fb_media_sh_calc_max_viewers(uint64_t bytes, double bias);
+int32_t fb_media_sh_can_go(
+    int32_t index,
+    int32_t offset,
+    int32_t count,
+    int32_t has_history,
+    int32_t require_user_interaction);
+int32_t fb_media_tel_is_single_store(uint32_t store_count, uint16_t store_index);
+int32_t fb_media_tel_scalar_is_single_main_store(
+    uint32_t store_count,
+    uint32_t store_offset,
+    uint32_t max_static);
+int32_t fb_media_tel_is_expired_sentinel(const uint8_t *src_ptr);
+int32_t fb_media_at_partitioning_enabled_access(
+    int32_t access,
+    int32_t part_foreign,
+    int32_t cookie_behavior,
+    int32_t behavior_part_foreign);
+int32_t fb_media_at_partitioning_enabled_reason(
+    uint32_t reason,
+    uint32_t reason_part_foreign,
+    int32_t cookie_behavior,
+    int32_t behavior_part_foreign);
+int32_t fb_media_places_needs_tombstone(int32_t sync_status, int32_t status_normal);
+int32_t fb_media_rfp_viewport_orientation_is_landscape(int32_t width, int32_t height);
+int32_t fb_media_dl_flags_possibly_web(
+    uint32_t flags,
+    uint32_t dangerous,
+    uint32_t ui_resource,
+    uint32_t local_file);
+int32_t fb_media_ww_should_open_popup(
+    int32_t has_popup,
+    int32_t popup_val,
+    int32_t location,
+    int32_t toolbar,
+    int32_t menubar,
+    int32_t resizable,
+    int32_t scrollbars,
+    int32_t status);
+int32_t fb_media_ds_is_docloader_busy(
+    int32_t children_in_onload_empty,
+    int32_t has_oop_loading,
+    int32_t is_flushing_layout);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

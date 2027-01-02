@@ -422,18 +422,37 @@ bool ShouldPartitionStorage(uint32_t aRejectedReason) {
 
 bool StoragePartitioningEnabled(StorageAccess aAccess,
                                 nsICookieJarSettings* aCookieJarSettings) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_at_partitioning_enabled_access(
+             static_cast<int32_t>(aAccess),
+             static_cast<int32_t>(StorageAccess::ePartitionForeignOrDeny),
+             static_cast<int32_t>(aCookieJarSettings->GetCookieBehavior()),
+             static_cast<int32_t>(
+                 nsICookieService::BEHAVIOR_PARTITION_FOREIGN)) != 0;
+#else
   return aAccess == StorageAccess::ePartitionForeignOrDeny &&
          aCookieJarSettings->GetCookieBehavior() ==
              nsICookieService::BEHAVIOR_PARTITION_FOREIGN;
+#endif
 }
 
 bool StoragePartitioningEnabled(uint32_t aRejectedReason,
                                 nsICookieJarSettings* aCookieJarSettings) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_at_partitioning_enabled_reason(
+             aRejectedReason,
+             static_cast<uint32_t>(
+                 nsIWebProgressListener::STATE_COOKIES_PARTITIONED_FOREIGN),
+             static_cast<int32_t>(aCookieJarSettings->GetCookieBehavior()),
+             static_cast<int32_t>(
+                 nsICookieService::BEHAVIOR_PARTITION_FOREIGN)) != 0;
+#else
   return aRejectedReason ==
              static_cast<uint32_t>(
                  nsIWebProgressListener::STATE_COOKIES_PARTITIONED_FOREIGN) &&
          aCookieJarSettings->GetCookieBehavior() ==
              nsICookieService::BEHAVIOR_PARTITION_FOREIGN;
+#endif
 }
 
 int32_t CookiesBehavior(Document* a3rdPartyDocument) {

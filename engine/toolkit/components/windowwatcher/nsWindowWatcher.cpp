@@ -1863,6 +1863,18 @@ bool nsWindowWatcher::ShouldOpenPopup(const WindowFeatures& aFeatures) {
 
   // NOTE: This is different than chrome-only "popup" feature that is handled
   //       in nsWindowWatcher::CalculateChromeFlagsForSystem.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t hasPopup = aFeatures.Exists("popup") ? 1 : 0;
+  const int32_t popupVal = hasPopup && aFeatures.GetBool("popup") ? 1 : 0;
+  return fb_media_ww_should_open_popup(
+             hasPopup, popupVal,
+             aFeatures.GetBoolWithDefault("location", false) ? 1 : 0,
+             aFeatures.GetBoolWithDefault("toolbar", false) ? 1 : 0,
+             aFeatures.GetBoolWithDefault("menubar", false) ? 1 : 0,
+             aFeatures.GetBoolWithDefault("resizable", true) ? 1 : 0,
+             aFeatures.GetBoolWithDefault("scrollbars", false) ? 1 : 0,
+             aFeatures.GetBoolWithDefault("status", false) ? 1 : 0) != 0;
+#else
   if (aFeatures.Exists("popup")) {
     return aFeatures.GetBool("popup");
   }
@@ -1889,6 +1901,7 @@ bool nsWindowWatcher::ShouldOpenPopup(const WindowFeatures& aFeatures) {
   }
 
   return false;
+#endif
 }
 
 /**

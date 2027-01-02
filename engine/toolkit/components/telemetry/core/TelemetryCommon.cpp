@@ -27,8 +27,14 @@ bool IsExpiredVersion(const char* aExpiration) {
   MOZ_ASSERT(aExpiration);
   // Note: We intentionally don't construct a static Version object here as we
   // saw odd crashes around this (see bug 1334105).
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_tel_is_expired_sentinel(
+             reinterpret_cast<const uint8_t*>(aExpiration)) == 0 &&
+         (mozilla::Version(aExpiration) <= MOZ_APP_VERSION);
+#else
   return strcmp(aExpiration, "never") && strcmp(aExpiration, "default") &&
          (mozilla::Version(aExpiration) <= MOZ_APP_VERSION);
+#endif
 }
 
 bool IsInDataset(uint32_t aDataset, uint32_t aContainingDataset) {
