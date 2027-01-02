@@ -87,7 +87,11 @@ void HTMLBodyElement::MapAttributesIntoRule(
   if (value && value->Type() == nsAttrValue::eInteger) {
 #endif
     bodyMarginWidth = value->GetIntegerValue();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w84_12_htmlbody_1(static_cast<int64_t>(bodyMarginWidth), static_cast<int64_t>(0)) != 0u) {
+#else
     if (bodyMarginWidth < 0) {
+#endif
       bodyMarginWidth = 0;
     }
     aBuilder.SetPixelValueIfUnset(eCSSProperty_margin_left,
@@ -104,7 +108,11 @@ void HTMLBodyElement::MapAttributesIntoRule(
   if (value && value->Type() == nsAttrValue::eInteger) {
 #endif
     bodyMarginHeight = value->GetIntegerValue();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w84_12_htmlbody_2(static_cast<int64_t>(bodyMarginHeight), static_cast<int64_t>(0)) != 0u) {
+#else
     if (bodyMarginHeight < 0) {
+#endif
       bodyMarginHeight = 0;
     }
     aBuilder.SetPixelValueIfUnset(eCSSProperty_margin_top,

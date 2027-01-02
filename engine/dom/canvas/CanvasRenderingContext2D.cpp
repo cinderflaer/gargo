@@ -7360,7 +7360,11 @@ void CanvasRenderingContext2D::PutImageData_explicit(
 
   if (aHasDirtyRect) {
     // fix up negative dimensions
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w84_11_canvasre_1(static_cast<int64_t>(aDirtyWidth), static_cast<int64_t>(0)) != 0u) {
+#else
     if (aDirtyWidth < 0) {
+#endif
 #ifdef MOZ_FIREBLOOD_GECKO
       if (fb_dom_c2d2_is_dirty_w_min(static_cast<int32_t>(aDirtyWidth), static_cast<int32_t>(INT_MIN)) != 0u) {
 #else
@@ -7379,7 +7383,11 @@ void CanvasRenderingContext2D::PutImageData_explicit(
       aDirtyWidth = -aDirtyWidth;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w84_11_canvasre_2(static_cast<int64_t>(aDirtyHeight), static_cast<int64_t>(0)) != 0u) {
+#else
     if (aDirtyHeight < 0) {
+#endif
 #ifdef MOZ_FIREBLOOD_GECKO
       if (fb_dom_c2d2_is_dirty_h_min(static_cast<int32_t>(aDirtyHeight), static_cast<int32_t>(INT_MIN)) != 0u) {
 #else

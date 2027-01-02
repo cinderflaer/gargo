@@ -646,7 +646,11 @@ void InternalHeaders::GetUnsafeHeaders(nsTArray<nsCString>& aNames) const {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w84_24_internal_1(static_cast<int64_t>(safelistValueSize), static_cast<int64_t>(1024)) != 0u) {
+#else
   if (safelistValueSize > 1024) {
+#endif
     unsafeNames.AppendElements(std::move(potentiallyUnsafeNames));
   }
 

@@ -956,7 +956,10 @@ void WebGLTexture::TexStorage(TexTarget target, uint32_t levels,
   const bool levelsOk = [&]() {
     // Right-shift is only defined for bits-1, which is too large anyways.
     const auto lastLevel = uint32_t(levels - 1);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w84_22_webgltex_1(static_cast<int64_t>(lastLevel), static_cast<int64_t>(31)) != 0u) return false;#else
     if (lastLevel > 31) return false;
+#endif
 
     const auto lastLevelWidth = uint32_t(size.x) >> lastLevel;
     const auto lastLevelHeight = uint32_t(size.y) >> lastLevel;

@@ -268,7 +268,11 @@ class DeleteOrphanedBodyAction final : public SyncDBAction {
     // the two cannot drift apart whatever happens to the files. The files are
     // deleted last, so that an interruption leaves files unknown to the
     // database, which SetupAction removes without touching the quota usage.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w84_5_manager_1(static_cast<int64_t>(diskSize), static_cast<int64_t>(0)) != 0u) {
+#else
     if (diskSize > 0) {
+#endif
       DecreaseUsageForDirectoryMetadata(aDirectoryMetadata, diskSize);
     }
     BodyDeleteFiles(aDirectoryMetadata, *aDBDir, mDeletedBodyIdList,
@@ -1101,7 +1105,11 @@ class Manager::CachePutAllAction final : public DBAction {
       mManager->NoteOrphanedData();
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w84_5_manager_2(static_cast<int64_t>(mDeletedPaddingSize), static_cast<int64_t>(0)) != 0u) {
+#else
     if (mDeletedPaddingSize > 0) {
+#endif
       DecreaseUsageForDirectoryMetadata(*mDirectoryMetadata,
                                         mDeletedPaddingSize);
     }
@@ -1255,7 +1263,11 @@ class Manager::CachePutAllAction final : public DBAction {
       // size tells what the quota-tracked streams added to the usage.
       BodyDeleteFiles(*mDirectoryMetadata, *mDBDir, mBodyIdWrittenList,
                       /* aTrackQuota */ true, &mOrphanedData);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w84_5_manager_3(static_cast<int64_t>(mUpdatedPaddingSize), static_cast<int64_t>(0)) != 0u) {
+#else
       if (mUpdatedPaddingSize > 0) {
+#endif
         DecreaseUsageForDirectoryMetadata(*mDirectoryMetadata,
                                           mUpdatedPaddingSize);
       }

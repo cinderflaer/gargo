@@ -2488,7 +2488,11 @@ nsDOMWindowUtils::SendQueryContentEvent(uint32_t aType, int64_t aOffset,
       default:
         return NS_ERROR_INVALID_ARG;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_w84_17_nsdomwin_1(static_cast<int64_t>(aOffset), static_cast<int64_t>(0)) != 0u) {
+#else
   } else if (aOffset < 0) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 

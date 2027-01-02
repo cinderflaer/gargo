@@ -110,7 +110,11 @@ nsresult txNodeSet::add(txXPathNode&& aNode) {
   // set pos to where it was
   pos = mStart + offset;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w84_14_txnodese_1(static_cast<int64_t>(moveSize), static_cast<int64_t>(0)) != 0u) {
+#else
   if (moveSize > 0) {
+#endif
     LOG_CHUNK_MOVE(pos, pos + 1, moveSize);
     // This move is okay even though txXPathNode is not trivially copyable as
     // the created hole at `pos` is used for inplace new below.
@@ -535,7 +539,11 @@ bool txNodeSet::ensureGrowSize(int32_t aSize) {
     dest += newLength - oldSize;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w84_14_txnodese_2(static_cast<int64_t>(oldSize), static_cast<int64_t>(0)) != 0u) {
+#else
   if (oldSize > 0) {
+#endif
     LOG_CHUNK_MOVE(mStart, dest, oldSize);
     memcpy((void*)dest, mStart, oldSize * sizeof(txXPathNode));
   }

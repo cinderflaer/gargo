@@ -231,7 +231,10 @@ nsresult PrototypeDocumentContentSink::ContextStack::Push(
 }
 
 nsresult PrototypeDocumentContentSink::ContextStack::Pop() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w84_8_prototyp_1(static_cast<int64_t>(mDepth), static_cast<int64_t>(0)) != 0u) return NS_ERROR_UNEXPECTED;#else
   if (mDepth == 0) return NS_ERROR_UNEXPECTED;
+#endif
 
   Entry* doomed = mTop;
   mTop = mTop->mNext;
@@ -245,7 +248,10 @@ nsresult PrototypeDocumentContentSink::ContextStack::Pop() {
 nsresult PrototypeDocumentContentSink::ContextStack::Peek(
     nsXULPrototypeElement** aPrototype, nsIContent** aElement,
     int32_t* aIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w84_8_prototyp_2(static_cast<int64_t>(mDepth), static_cast<int64_t>(0)) != 0u) return NS_ERROR_UNEXPECTED;#else
   if (mDepth == 0) return NS_ERROR_UNEXPECTED;
+#endif
 
   *aPrototype = mTop->mPrototype;
   *aElement = mTop->mElement;
@@ -257,7 +263,10 @@ nsresult PrototypeDocumentContentSink::ContextStack::Peek(
 
 nsresult PrototypeDocumentContentSink::ContextStack::SetTopIndex(
     int32_t aIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w84_8_prototyp_3(static_cast<int64_t>(mDepth), static_cast<int64_t>(0)) != 0u) return NS_ERROR_UNEXPECTED;#else
   if (mDepth == 0) return NS_ERROR_UNEXPECTED;
+#endif
 
   mTop->mIndex = aIndex;
   return NS_OK;

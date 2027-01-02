@@ -174,7 +174,11 @@ static mozilla::dom::DataInfo* GetDataInfo(const nsACString& aUri,
   int32_t fragmentPos = aUri.FindChar('#');
 
   mozilla::dom::DataInfo* res;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w84_25_bloburlp_1(static_cast<int64_t>(fragmentPos), static_cast<int64_t>(0)) != 0u) {
+#else
   if (fragmentPos < 0) {
+#endif
     res = gDataTable->Get(aUri);
   } else {
     res = gDataTable->Get(StringHead(aUri, fragmentPos));

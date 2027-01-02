@@ -180,7 +180,11 @@ template <typename char_type>
     }
 
     // Step 11.5
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w84_10_mimetype_1(static_cast<int64_t>(pos), static_cast<int64_t>(end)) != 0u) {
+#else
     if (pos < end) {
+#endif
       if (*pos == ';') {
         continue;
       }
@@ -221,7 +225,11 @@ template <typename char_type>
           ++pos;
 
           // Step 11.8.2.2.2
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_dom_w84_10_mimetype_2(static_cast<int64_t>(pos), static_cast<int64_t>(end)) != 0u) {
+#else
           if (pos < end) {
+#endif
             if (!NS_IsHTTPQuotedStringTokenPoint(*pos)) {
               paramValueHadInvalidChars = true;
             }

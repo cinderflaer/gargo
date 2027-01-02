@@ -422,7 +422,11 @@ nsresult nsLineBreaker::AppendText(nsAtom* aHyphenationLanguage,
       wordMightBeBreakable = false;
       mWordContinuation = false;
       ++offset;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w84_1_nslinebr_1(static_cast<int64_t>(offset), static_cast<int64_t>(aLength)) != 0u) {
+#else
       if (offset >= aLength) {
+#endif
         break;
       }
       wordStart = offset;
@@ -442,7 +446,11 @@ nsresult nsLineBreaker::AppendText(nsAtom* aHyphenationLanguage,
       memset(breakState.Elements() + runStart, interiorBreakState,
              offset - runStart);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w84_1_nslinebr_2(static_cast<int64_t>(offset), static_cast<int64_t>(aLength)) != 0u) {
+#else
     if (offset >= aLength) {
+#endif
       // Save this word
       mCurrentWordMightBeBreakable = wordMightBeBreakable;
       uint32_t len = offset - wordStart;
@@ -701,7 +709,11 @@ nsresult nsLineBreaker::AppendText(nsAtom* aHyphenationLanguage,
       wordMightBeBreakable = false;
       mWordContinuation = false;
       ++offset;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w84_1_nslinebr_3(static_cast<int64_t>(offset), static_cast<int64_t>(aLength)) != 0u) {
+#else
       if (offset >= aLength) {
+#endif
         break;
       }
       wordStart = offset;
@@ -720,7 +732,11 @@ nsresult nsLineBreaker::AppendText(nsAtom* aHyphenationLanguage,
       memset(breakState.Elements() + runStart, interiorBreakState,
              offset - runStart);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w84_1_nslinebr_4(static_cast<int64_t>(offset), static_cast<int64_t>(aLength)) != 0u) {
+#else
     if (offset >= aLength) {
+#endif
       // Save this word
       mCurrentWordMightBeBreakable = wordMightBeBreakable;
       uint32_t len = offset - wordStart;

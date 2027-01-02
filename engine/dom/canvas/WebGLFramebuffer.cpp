@@ -749,7 +749,10 @@ FBStatus WebGLFramebuffer::PrecheckFramebufferStatus(
         int(mDepthAttachment.HasAttachment()) +
         int(mStencilAttachment.HasAttachment()) +
         int(mDepthStencilAttachment.HasAttachment());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w84_21_webglfra_1(static_cast<int64_t>(depthOrStencilCount), static_cast<int64_t>(1)) != 0u) return LOCAL_GL_FRAMEBUFFER_UNSUPPORTED;#else
     if (depthOrStencilCount > 1) return LOCAL_GL_FRAMEBUFFER_UNSUPPORTED;
+#endif
   }
 
   {

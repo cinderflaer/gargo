@@ -398,7 +398,11 @@ bool nsPlainTextSerializer::GetLastBool(const nsTArray<bool>& aStack) {
 
 void nsPlainTextSerializer::SetLastBool(nsTArray<bool>& aStack, bool aValue) {
   uint32_t size = aStack.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w84_3_nsplaint_1(static_cast<int64_t>(size), static_cast<int64_t>(0)) != 0u) {
+#else
   if (size > 0) {
+#endif
     aStack.ElementAt(size - 1) = aValue;
   } else {
     NS_ERROR("There is no \"Last\" value");
@@ -444,7 +448,10 @@ nsPlainTextSerializer::AppendText(Text* aText, int32_t aStartOffset,
   }
 
   NS_ASSERTION(aStartOffset >= 0, "Negative start offset for text fragment!");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w84_3_nsplaint_2(static_cast<int64_t>(aStartOffset), static_cast<int64_t>(0)) != 0u) return NS_ERROR_INVALID_ARG;#else
   if (aStartOffset < 0) return NS_ERROR_INVALID_ARG;
+#endif
 
   NS_ENSURE_ARG(aText);
 
@@ -516,7 +523,11 @@ nsPlainTextSerializer::AppendText(Text* aText, int32_t aStartOffset,
   int32_t start = 0;
   int32_t offset = textstr.FindCharInSet(u"\n\r");
   while (offset != kNotFound) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w84_3_nsplaint_3(static_cast<int64_t>(offset), static_cast<int64_t>(start)) != 0u) {
+#else
     if (offset > start) {
+#endif
       // Pass in the line
       DoAddText(Substring(textstr, start, offset - start));
     }
@@ -529,7 +540,11 @@ nsPlainTextSerializer::AppendText(Text* aText, int32_t aStartOffset,
   }
 
   // Consume the last bit of the string if there's any left
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w84_3_nsplaint_4(static_cast<int64_t>(start), static_cast<int64_t>(length)) != 0u) {
+#else
   if (start < length) {
+#endif
     if (start) {
       DoAddText(Substring(textstr, start, length - start));
     } else {

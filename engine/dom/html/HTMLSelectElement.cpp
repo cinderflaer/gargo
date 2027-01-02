@@ -1560,7 +1560,11 @@ void HTMLSelectElement::RestoreStateTo(const SelectContentData& aNewSelected) {
 
   // Select by index.
   for (uint32_t idx : aNewSelected.indices()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w84_13_htmlsele_1(static_cast<int64_t>(idx), static_cast<int64_t>(len)) != 0u) {
+#else
     if (idx < len) {
+#endif
       SetOptionsSelectedByIndex(idx, idx,
                                 {OptionFlag::IsSelected,
                                  OptionFlag::SetDisabled, OptionFlag::Notify});
@@ -2120,7 +2124,11 @@ int32_t HTMLSelectElement::ItemsPerPage() const {
     }
     return Size();
   }();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w84_13_htmlsele_2(static_cast<int64_t>(size), static_cast<int64_t>(1)) != 0u) {
+#else
   if (size <= 1) {
+#endif
     return 1;
   }
   if (MOZ_UNLIKELY(size > INT32_MAX)) {

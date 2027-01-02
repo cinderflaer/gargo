@@ -3627,7 +3627,11 @@ void ScriptLoader::CalculateCacheFlag(ScriptLoadRequest* aRequest) {
   int32_t diskCacheMaxSizeInKb =
       StaticPrefs::browser_cache_disk_max_entry_size();
   // The pref being -1 means "no limit".
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w84_9_scriptlo_1(static_cast<int64_t>(diskCacheMaxSizeInKb), static_cast<int64_t>(0)) != 0u) {
+#else
   if (diskCacheMaxSizeInKb > 0) {
+#endif
     if (expectedDiskCacheSize > size_t(diskCacheMaxSizeInKb) * 1024) {
       LOG(
           ("ScriptLoadRequest (%p): Bytecode-cache: Skip disk: Script is too "
@@ -4646,7 +4650,11 @@ void ScriptLoader::UpdateDiskCache() {
     }
 
     // The pref being -1 means "no limit".
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w84_9_scriptlo_2(static_cast<int64_t>(diskCacheMaxSizeInKb), static_cast<int64_t>(0)) != 0u) {
+#else
     if (diskCacheMaxSizeInKb > 0) {
+#endif
       size_t sourceLength = JS::GetScriptSourceLength(stencil);
       size_t expectedDiskCacheSize = sourceLength + compressed.length();
       if (expectedDiskCacheSize > size_t(diskCacheMaxSizeInKb) * 1024) {
@@ -5548,7 +5556,11 @@ uint32_t ScriptLoader::NumberOfProcessors() {
 int32_t ScriptLoader::PhysicalSizeOfMemoryInGB() {
   // 0 is a valid result from PR_GetPhysicalMemorySize() which
   // means a failure occured.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w84_9_scriptlo_3(static_cast<int64_t>(mPhysicalSizeOfMemory), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mPhysicalSizeOfMemory >= 0) {
+#endif
     return mPhysicalSizeOfMemory;
   }
 

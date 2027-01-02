@@ -534,7 +534,11 @@ nsresult CacheQuotaClient::WipePaddingFileInternal(
         return *directoryPaddingGetResult;
       }()));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w84_20_quotacli_1(static_cast<int64_t>(paddingSize), static_cast<int64_t>(0)) != 0u) {
+#else
   if (paddingSize > 0) {
+#endif
     DecreaseUsageForDirectoryMetadata(aDirectoryMetadata, paddingSize);
   }
 

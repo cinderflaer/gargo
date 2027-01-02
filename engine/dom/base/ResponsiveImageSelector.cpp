@@ -720,7 +720,11 @@ double ResponsiveImageCandidate::Density(double aMatchingWidth) const {
 #else
   if (mType == CandidateType::ComputedFromWidth) {
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w84_15_responsi_1(static_cast<int64_t>(aMatchingWidth), static_cast<int64_t>(0)) != 0u) {
+#else
     if (aMatchingWidth < 0) {
+#endif
       MOZ_ASSERT(
           false,
           "Don't expect to have a negative matching width at this point");

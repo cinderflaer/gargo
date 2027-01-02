@@ -2406,10 +2406,18 @@ Decimal HTMLInputElement::GetValueIfStepped(int32_t aStep,
   Decimal deltaFromStep = NS_floorModulo(value - stepBase, step);
 
   if (deltaFromStep != Decimal(0)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w84_6_htmlinpu_1(static_cast<int64_t>(aStep), static_cast<int64_t>(0)) != 0u) {
+#else
     if (aStep > 0) {
+#endif
       value += step - deltaFromStep;       // partial step
       value += step * Decimal(aStep - 1);  // then remaining steps
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_dom_w84_6_htmlinpu_2(static_cast<int64_t>(aStep), static_cast<int64_t>(0)) != 0u) {
+#else
     } else if (aStep < 0) {
+#endif
       value -= deltaFromStep;              // partial step
       value += step * Decimal(aStep + 1);  // then remaining steps
     }
@@ -7713,7 +7721,11 @@ Maybe<int32_t> HTMLInputElement::GetNumberInputCols() const {
       }
 
       const int32_t sizeBeforeDecimalPoint = exponent + int32_t(sizeOfDigits);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w84_6_htmlinpu_3(static_cast<int64_t>(sizeBeforeDecimalPoint), static_cast<int64_t>(0)) != 0u) {
+#else
       if (sizeBeforeDecimalPoint > 0) {
+#endif
         // In case of "123.456"
         return {sizeOfSign + sizeBeforeDecimalPoint,
                 sizeOfDigits - sizeBeforeDecimalPoint};

@@ -1055,7 +1055,11 @@ nsresult EventStateManager::PreHandleEvent(nsPresContext* aPresContext,
     // content moves under a stationary cursor) are not real user activity, so
     // they are excluded from the corrected active tick.
     if (!mouseEvent || mouseEvent->IsReal()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w84_23_eventsta_1(static_cast<int64_t>(gNonSynthesizedMouseOrKeyboardEventCounter), static_cast<int64_t>(0)) != 0u) {
+#else
       if (gNonSynthesizedMouseOrKeyboardEventCounter == 0) {
+#endif
         nsCOMPtr<nsIObserverService> obs =
             mozilla::services::GetObserverService();
         if (obs) {

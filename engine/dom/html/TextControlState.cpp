@@ -1940,7 +1940,11 @@ void TextControlState::SetSelectionRange(uint32_t aStart, uint32_t aEnd,
   AutoTextControlHandlingState handlingSetSelectionRange(
       *this, TextControlAction::SetSelectionRange);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w84_7_textcont_1(static_cast<int64_t>(aStart), static_cast<int64_t>(aEnd)) != 0u) {
+#else
   if (aStart > aEnd) {
+#endif
     aStart = aEnd;
   }
 
@@ -2051,7 +2055,11 @@ void TextControlState::SetSelectionStart(const Nullable<uint32_t>& aStart,
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w84_7_textcont_2(static_cast<int64_t>(end), static_cast<int64_t>(start)) != 0u) {
+#else
   if (end < start) {
+#endif
     end = start;
   }
 
@@ -2175,7 +2183,11 @@ void TextControlState::SetRangeText(const nsAString& aReplacement,
                                     SelectionMode aSelectMode, ErrorResult& aRv,
                                     const Maybe<uint32_t>& aSelectionStart,
                                     const Maybe<uint32_t>& aSelectionEnd) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w84_7_textcont_3(static_cast<int64_t>(aStart), static_cast<int64_t>(aEnd)) != 0u) {
+#else
   if (aStart > aEnd) {
+#endif
     aRv.Throw(NS_ERROR_DOM_INDEX_SIZE_ERR);
     return;
   }

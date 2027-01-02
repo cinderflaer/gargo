@@ -309,7 +309,11 @@ nsresult BodyDeleteFile(const CacheDirectoryMetadata& aDirectoryMetadata,
     // like the ones BodyDeleteOrphanedFiles cleans up.
     int64_t fileSize = 0;
     QM_TRY(MOZ_TO_RESULT(bodyfile->GetFileSize(&fileSize)));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w84_2_fileutil_1(static_cast<int64_t>(fileSize), static_cast<int64_t>(0)) != 0u) {
+#else
     if (fileSize > 0) {
+#endif
       DecreaseUsageForDirectoryMetadata(aDirectoryMetadata, fileSize);
     }
   }
@@ -656,7 +660,11 @@ nsresult RemoveNsIFile(const Maybe<CacheDirectoryMetadata>& aDirectoryMetadata,
       // Fallback.
       ErrToDefaultOk<>));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w84_2_fileutil_2(static_cast<int64_t>(fileSize), static_cast<int64_t>(0)) != 0u) {
+#else
   if (fileSize > 0) {
+#endif
     MOZ_ASSERT(aTrackQuota);
     DecreaseUsageForDirectoryMetadata(*aDirectoryMetadata, fileSize);
   }
@@ -754,7 +762,11 @@ nsresult UpdateDirectoryPaddingFile(nsIFile& aBaseDir,
         int64_t currentPaddingSize = directoryPaddingGetResult.value();
         bool shouldRevise = false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_w84_2_fileutil_3(static_cast<int64_t>(aIncreaseSize), static_cast<int64_t>(0)) != 0u) {
+#else
         if (aIncreaseSize > 0) {
+#endif
           if (INT64_MAX - currentPaddingSize < aDecreaseSize) {
             shouldRevise = true;
           } else {
@@ -762,7 +774,11 @@ nsresult UpdateDirectoryPaddingFile(nsIFile& aBaseDir,
           }
         }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_w84_2_fileutil_4(static_cast<int64_t>(aDecreaseSize), static_cast<int64_t>(0)) != 0u) {
+#else
         if (aDecreaseSize > 0) {
+#endif
           if (currentPaddingSize < aDecreaseSize) {
             shouldRevise = true;
           } else if (!shouldRevise) {

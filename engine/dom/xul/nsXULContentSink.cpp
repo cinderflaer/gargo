@@ -65,7 +65,10 @@ void XULContentSinkImpl::ContextStack::Push(RefPtr<nsXULPrototypeNode>&& aNode,
 }
 
 nsresult XULContentSinkImpl::ContextStack::Pop(State* aState) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w84_4_nsxulcon_1(static_cast<int64_t>(mDepth), static_cast<int64_t>(0)) != 0u) return NS_ERROR_UNEXPECTED;#else
   if (mDepth == 0) return NS_ERROR_UNEXPECTED;
+#endif
 
   Entry* entry = mTop;
   mTop = mTop->mNext;
@@ -79,7 +82,10 @@ nsresult XULContentSinkImpl::ContextStack::Pop(State* aState) {
 
 nsresult XULContentSinkImpl::ContextStack::GetTopNode(
     RefPtr<nsXULPrototypeNode>& aNode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w84_4_nsxulcon_2(static_cast<int64_t>(mDepth), static_cast<int64_t>(0)) != 0u) return NS_ERROR_UNEXPECTED;#else
   if (mDepth == 0) return NS_ERROR_UNEXPECTED;
+#endif
 
   aNode = mTop->mNode;
   return NS_OK;
@@ -87,7 +93,10 @@ nsresult XULContentSinkImpl::ContextStack::GetTopNode(
 
 nsresult XULContentSinkImpl::ContextStack::GetTopChildren(
     nsPrototypeArray** aChildren) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w84_4_nsxulcon_3(static_cast<int64_t>(mDepth), static_cast<int64_t>(0)) != 0u) return NS_ERROR_UNEXPECTED;#else
   if (mDepth == 0) return NS_ERROR_UNEXPECTED;
+#endif
 
   *aChildren = &(mTop->mChildren);
   return NS_OK;
@@ -805,7 +814,11 @@ nsresult XULContentSinkImpl::AddAttributes(const char16_t** aAttributes,
 
   // Create storage for the attributes
   nsXULPrototypeAttribute* attrs = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w84_4_nsxulcon_4(static_cast<int64_t>(aAttrLen), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aAttrLen > 0) {
+#endif
     attrs = aElement->mAttributes.AppendElements(aAttrLen);
   }
 

@@ -631,7 +631,10 @@ nsresult nsJSContext::ConvertSupportsTojsvals(
   if (argsArray) {
     rv = argsArray->GetLength(&argCount);
     NS_ENSURE_SUCCESS(rv, rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w84_18_nsjsenvi_1(static_cast<int64_t>(argCount), static_cast<int64_t>(0)) != 0u) return NS_OK;#else
     if (argCount == 0) return NS_OK;
+#endif
   } else {
     argCount = 1;  // the nsISupports which is not an array
   }

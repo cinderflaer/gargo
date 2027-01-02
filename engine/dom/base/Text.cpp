@@ -18,7 +18,11 @@ already_AddRefed<Text> Text::SplitText(uint32_t aOffset, ErrorResult& aRv) {
   nsAutoString cutText;
   const uint32_t length = TextLength();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w84_16_text_1(static_cast<int64_t>(aOffset), static_cast<int64_t>(length)) != 0u) {
+#else
   if (aOffset > length) {
+#endif
     aRv.Throw(NS_ERROR_DOM_INDEX_SIZE_ERR);
     return nullptr;
   }

@@ -458,7 +458,11 @@ static void CollectWindowReports(nsGlobalWindowInner* aWindow,
   FOR_EACH_STYLE_STRUCT(PROCESS_STYLE_STRUCT, PROCESS_STYLE_STRUCT)
 #undef PROCESS_STYLE_STRUCT
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w84_19_nswindow_1(static_cast<int64_t>(styleSundriesSize), static_cast<int64_t>(0)) != 0u) {
+#else
   if (styleSundriesSize > 0) {
+#endif
     REPORT_SUM_SIZE(
         "/layout/style-structs/sundries", styleSundriesSize,
         "The sum of all memory used by style structs which were too "
