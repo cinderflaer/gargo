@@ -12,6 +12,9 @@
 #include <utility>
 
 #include "DecoderFactory.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "Image.h"
 #include "ImageLogging.h"
 #include "ReferrerInfo.h"
@@ -2922,6 +2925,44 @@ nsresult imgLoader::GetMimeTypeFromContent(const char* aContents,
                                            uint32_t aLength,
                                            nsACString& aContentType) {
   nsAutoCString detected;
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_gfx_image_sniff_mime(reinterpret_cast<const uint8_t*>(aContents),
+                                  static_cast<uint64_t>(aLength))) {
+    case FB_GFX_MIME_GIF:
+      aContentType.AssignLiteral(IMAGE_GIF);
+      return NS_OK;
+    case FB_GFX_MIME_PNG:
+      aContentType.AssignLiteral(IMAGE_PNG);
+      return NS_OK;
+    case FB_GFX_MIME_JPEG:
+      aContentType.AssignLiteral(IMAGE_JPEG);
+      return NS_OK;
+    case FB_GFX_MIME_ART:
+      aContentType.AssignLiteral(IMAGE_ART);
+      return NS_OK;
+    case FB_GFX_MIME_BMP:
+      aContentType.AssignLiteral(IMAGE_BMP);
+      return NS_OK;
+    case FB_GFX_MIME_ICO:
+      aContentType.AssignLiteral(IMAGE_ICO);
+      return NS_OK;
+    case FB_GFX_MIME_WEBP:
+      aContentType.AssignLiteral(IMAGE_WEBP);
+      return NS_OK;
+    case FB_GFX_MIME_JXL:
+      aContentType.AssignLiteral(IMAGE_JXL);
+      return NS_OK;
+    default:
+      if (MatchesMP4(reinterpret_cast<const uint8_t*>(aContents), aLength,
+                     detected) &&
+          detected.Equals(IMAGE_AVIF)) {
+        aContentType.AssignLiteral(IMAGE_AVIF);
+        return NS_OK;
+      }
+      return NS_ERROR_NOT_AVAILABLE;
+  }
+#endif
 
   /* Is it a GIF? */
   if (aLength >= 6 &&

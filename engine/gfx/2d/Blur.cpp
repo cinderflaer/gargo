@@ -14,6 +14,9 @@
 #include "HelpersSkia.h"
 #include "NumericTools.h"
 #include "Tools.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "skia/include/core/SkBlurTypes.h"
 #include "skia/include/core/SkCanvas.h"
 #include "skia/include/core/SkSurface.h"
@@ -437,6 +440,12 @@ constexpr double sqrt_2_PI = 0x1.40d931ff62705p+1;  // sqrt is not constexpr
 static constexpr Float GAUSSIAN_SCALE_FACTOR = Float((3 * sqrt_2_PI / 4) * 1.5);
 
 IntSize GaussianBlur::CalculateBlurRadius(const Point& aStd) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t rx = 0;
+  int32_t ry = 0;
+  fb_gfx_blur_radius(aStd.x, aStd.y, &rx, &ry);
+  return IntSize(rx, ry);
+#endif
   IntSize size(
       static_cast<int32_t>(floor(aStd.x * GAUSSIAN_SCALE_FACTOR + 0.5f)),
       static_cast<int32_t>(floor(aStd.y * GAUSSIAN_SCALE_FACTOR + 0.5f)));
@@ -445,6 +454,9 @@ IntSize GaussianBlur::CalculateBlurRadius(const Point& aStd) {
 }
 
 Float GaussianBlur::CalculateBlurSigma(int32_t aBlurRadius) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_blur_sigma(aBlurRadius);
+#endif
   return aBlurRadius / GAUSSIAN_SCALE_FACTOR;
 }
 

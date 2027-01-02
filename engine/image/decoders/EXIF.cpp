@@ -6,6 +6,9 @@
 
 #include "mozilla/EndianUtils.h"
 #include "mozilla/StaticPrefs_image.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::image {
 
@@ -95,6 +98,63 @@ static Resolution ResolutionFromParsedData(const ParsedEXIFData& aData,
 /////////////////////////////////////////////////////////////
 EXIFData EXIFParser::ParseEXIF(const uint8_t* aData, const uint32_t aLength,
                                const gfx::IntSize& aRealImageSize) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  FbExifResult fbRes{};
+  if (fb_gfx_exif_parse(aData, static_cast<uint64_t>(aLength),
+                        mExpectExifIdCode ? 1 : 0, &fbRes) != 1) {
+    return EXIFData();
+  }
+  ParsedEXIFData data;
+  switch (fbRes.orientation) {
+    case 1:
+      data.orientation = Orientation(Angle::D0, Flip::Unflipped);
+      break;
+    case 2:
+      data.orientation = Orientation(Angle::D0, Flip::Horizontal);
+      break;
+    case 3:
+      data.orientation = Orientation(Angle::D180, Flip::Unflipped);
+      break;
+    case 4:
+      data.orientation = Orientation(Angle::D180, Flip::Horizontal);
+      break;
+    case 5:
+      data.orientation = Orientation(Angle::D90, Flip::Horizontal);
+      break;
+    case 6:
+      data.orientation = Orientation(Angle::D90, Flip::Unflipped);
+      break;
+    case 7:
+      data.orientation = Orientation(Angle::D270, Flip::Horizontal);
+      break;
+    case 8:
+      data.orientation = Orientation(Angle::D270, Flip::Unflipped);
+      break;
+    default:
+      break;
+  }
+  if (fbRes.has_flags & FB_EXIF_HAS_RES_UNIT) {
+    if (fbRes.res_unit == 2) {
+      data.resolutionUnit = Some(ResolutionUnit::Dpi);
+    } else if (fbRes.res_unit == 3) {
+      data.resolutionUnit = Some(ResolutionUnit::Dpcm);
+    }
+  }
+  if (fbRes.has_flags & FB_EXIF_HAS_RES_X) {
+    data.resolutionX = Some(fbRes.res_x);
+  }
+  if (fbRes.has_flags & FB_EXIF_HAS_RES_Y) {
+    data.resolutionY = Some(fbRes.res_y);
+  }
+  if (fbRes.has_flags & FB_EXIF_HAS_PIXEL_X) {
+    data.pixelXDimension = Some(fbRes.pixel_x);
+  }
+  if (fbRes.has_flags & FB_EXIF_HAS_PIXEL_Y) {
+    data.pixelYDimension = Some(fbRes.pixel_y);
+  }
+  return EXIFData{data.orientation,
+                  ResolutionFromParsedData(data, aRealImageSize)};
+#endif
   if (!Initialize(aData, aLength)) {
     return EXIFData();
   }

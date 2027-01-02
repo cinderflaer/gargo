@@ -11283,6 +11283,107 @@ int32_t fb_mod_oa_parse_partition_key_u16(
     int32_t *out_port,
     int32_t *out_foreign);
 
+/* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
+
+#define FB_GFX_MIME_NONE 0
+#define FB_GFX_MIME_GIF  1
+#define FB_GFX_MIME_PNG  2
+#define FB_GFX_MIME_JPEG 3
+#define FB_GFX_MIME_ART  4
+#define FB_GFX_MIME_BMP  5
+#define FB_GFX_MIME_ICO  6
+#define FB_GFX_MIME_WEBP 7
+#define FB_GFX_MIME_JXL  8
+
+#define FB_EXIF_HAS_RES_X    1u
+#define FB_EXIF_HAS_RES_Y    2u
+#define FB_EXIF_HAS_PIXEL_X  4u
+#define FB_EXIF_HAS_PIXEL_Y  8u
+#define FB_EXIF_HAS_RES_UNIT 16u
+
+typedef struct FbExifResult {
+    uint8_t orientation;
+    uint8_t res_unit;
+    uint8_t has_flags;
+    uint8_t pad;
+    float res_x;
+    float res_y;
+    uint32_t pixel_x;
+    uint32_t pixel_y;
+} FbExifResult;
+
+int32_t fb_gfx_image_sniff_mime(
+    const uint8_t *data_ptr,
+    uint64_t len);
+
+uint8_t fb_gfx_image_decoder_type(
+    const uint8_t *mime_ptr,
+    uint64_t len,
+    int32_t jxl_enabled);
+
+int32_t fb_gfx_exif_parse(
+    const uint8_t *data_ptr,
+    uint64_t len,
+    int32_t expect_exif_id,
+    FbExifResult *out_ptr);
+
+int32_t fb_gfx_stride_for_bpp_width(
+    int32_t bpp,
+    int32_t width);
+
+int32_t fb_gfx_buffer_size_stride_height(
+    int32_t stride,
+    int32_t height,
+    int32_t extra_bytes);
+
+int32_t fb_gfx_buffer_size_dims(
+    int32_t width,
+    int32_t height,
+    int32_t depth,
+    int32_t extra_bytes);
+
+int32_t fb_gfx_blur_radius(
+    float std_x,
+    float std_y,
+    int32_t *out_x,
+    int32_t *out_y);
+
+float fb_gfx_blur_sigma(
+    int32_t blur_radius);
+
+int32_t fb_gfx_primaries_plausible(
+    double rx,
+    double ry,
+    double gx,
+    double gy,
+    double bx,
+    double by,
+    double wx,
+    double wy);
+
+int32_t fb_gfx_rect_overflows(
+    int32_t x,
+    int32_t y,
+    int32_t w,
+    int32_t h);
+
+int32_t fb_gfx_dash_match_u16(
+    const uint16_t *attr_ptr,
+    uint64_t attr_len,
+    const uint16_t *sel_ptr,
+    uint64_t sel_len,
+    int32_t ignore_case);
+
+int32_t fb_gfx_value_includes_u16(
+    const uint16_t *list_ptr,
+    uint64_t list_len,
+    const uint16_t *val_ptr,
+    uint64_t val_len,
+    int32_t ignore_case);
+
+float fb_gfx_color_component_to_float(
+    uint8_t alpha);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
@@ -11327,6 +11428,7 @@ static_assert(sizeof(FbDateTimeLocal) == 16 && alignof(FbDateTimeLocal) == 4, "F
 static_assert(sizeof(FbHtmlDimension) == 16 && alignof(FbHtmlDimension) == 8, "FbHtmlDimension ABI mismatch");
 static_assert(sizeof(FbAtlasSize) == 8 && alignof(FbAtlasSize) == 4, "FbAtlasSize ABI mismatch");
 static_assert(sizeof(FbAtlasRect) == 16 && alignof(FbAtlasRect) == 4, "FbAtlasRect ABI mismatch");
+static_assert(sizeof(FbExifResult) == 20 && alignof(FbExifResult) == 4, "FbExifResult ABI mismatch");
 #elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
 _Static_assert(sizeof(FbSurfaceStats) == 80 && _Alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 _Static_assert(sizeof(FbCacheStats) == 64 && _Alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
@@ -11371,6 +11473,7 @@ _Static_assert(sizeof(FbDateTimeLocal) == 16 && _Alignof(FbDateTimeLocal) == 4, 
 _Static_assert(sizeof(FbHtmlDimension) == 16 && _Alignof(FbHtmlDimension) == 8, "FbHtmlDimension ABI mismatch");
 _Static_assert(sizeof(FbAtlasSize) == 8 && _Alignof(FbAtlasSize) == 4, "FbAtlasSize ABI mismatch");
 _Static_assert(sizeof(FbAtlasRect) == 16 && _Alignof(FbAtlasRect) == 4, "FbAtlasRect ABI mismatch");
+_Static_assert(sizeof(FbExifResult) == 20 && _Alignof(FbExifResult) == 4, "FbExifResult ABI mismatch");
 #endif
 
 #ifdef __cplusplus

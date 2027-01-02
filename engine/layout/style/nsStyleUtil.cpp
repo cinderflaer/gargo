@@ -14,6 +14,9 @@
 #include "nsLayoutUtils.h"
 #include "nsStyleConsts.h"
 #include "nsStyleStruct.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -28,6 +31,14 @@ static bool EqualsMaybeIgnoreCase(const nsAString& aA, const nsAString& aB,
 bool nsStyleUtil::DashMatchCompare(const nsAString& aAttributeValue,
                                    const nsAString& aSelectorValue,
                                    nsCaseTreatment aCaseTreatment) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_dash_match_u16(
+             reinterpret_cast<const uint16_t*>(aAttributeValue.BeginReading()),
+             static_cast<uint64_t>(aAttributeValue.Length()),
+             reinterpret_cast<const uint16_t*>(aSelectorValue.BeginReading()),
+             static_cast<uint64_t>(aSelectorValue.Length()),
+             aCaseTreatment == eIgnoreCase ? 1 : 0) == 1;
+#endif
   uint32_t selectorLen = aSelectorValue.Length();
   uint32_t attributeLen = aAttributeValue.Length();
   if (selectorLen > attributeLen) {
@@ -103,6 +114,14 @@ bool nsStyleUtil::LangTagCompare(const nsACString& aAttributeValue,
 bool nsStyleUtil::ValueIncludes(const nsAString& aValueList,
                                 const nsAString& aValue,
                                 nsCaseTreatment aCaseTreatment) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_value_includes_u16(
+             reinterpret_cast<const uint16_t*>(aValueList.BeginReading()),
+             static_cast<uint64_t>(aValueList.Length()),
+             reinterpret_cast<const uint16_t*>(aValue.BeginReading()),
+             static_cast<uint64_t>(aValue.Length()),
+             aCaseTreatment == eIgnoreCase ? 1 : 0) == 1;
+#endif
   const char16_t *p = aValueList.BeginReading(),
                  *p_end = aValueList.EndReading();
 
@@ -215,6 +234,9 @@ void nsStyleUtil::AppendEscapedCSSIdent(const nsAString& aIdent,
 
 /* static */
 float nsStyleUtil::ColorComponentToFloat(uint8_t aAlpha) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_color_component_to_float(aAlpha);
+#endif
   // Alpha values are expressed as decimals, so we should convert
   // back, using as few decimal places as possible for
   // round-tripping.

@@ -24,6 +24,10 @@
 #ifdef MOZ_JXL
 #  include "nsJXLDecoder.h"
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include <cstring>
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -33,6 +37,30 @@ namespace image {
 
 /* static */
 DecoderType DecoderFactory::GetDecoderType(const char* aMimeType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  static_assert(static_cast<uint8_t>(DecoderType::PNG) == 0 &&
+                static_cast<uint8_t>(DecoderType::GIF) == 1 &&
+                static_cast<uint8_t>(DecoderType::JPEG) == 2 &&
+                static_cast<uint8_t>(DecoderType::JPEG_PDF) == 3 &&
+                static_cast<uint8_t>(DecoderType::BMP) == 4 &&
+                static_cast<uint8_t>(DecoderType::BMP_CLIPBOARD) == 5 &&
+                static_cast<uint8_t>(DecoderType::ICO) == 6 &&
+                static_cast<uint8_t>(DecoderType::ICON) == 7 &&
+                static_cast<uint8_t>(DecoderType::WEBP) == 8 &&
+                static_cast<uint8_t>(DecoderType::AVIF) == 9 &&
+                static_cast<uint8_t>(DecoderType::JXL) == 10 &&
+                static_cast<uint8_t>(DecoderType::UNKNOWN) == 11,
+                "DecoderType enum mismatch with fb_gfx_image_decoder_type");
+  const int32_t jxlEnabled =
+#  ifdef MOZ_JXL
+      StaticPrefs::image_jxl_enabled() ? 1 : 0;
+#  else
+      0;
+#  endif
+  return static_cast<DecoderType>(fb_gfx_image_decoder_type(
+      reinterpret_cast<const uint8_t*>(aMimeType),
+      aMimeType ? static_cast<uint64_t>(strlen(aMimeType)) : 0, jxlEnabled));
+#endif
   // By default we don't know.
   DecoderType type = DecoderType::UNKNOWN;
 

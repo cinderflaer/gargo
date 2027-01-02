@@ -9,6 +9,9 @@
 #include <cmath>
 
 #include "Colorspaces.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::gfx {
 
@@ -31,6 +34,12 @@ static bool IsInsideTriangle(const qcms_CIE_xyYTRIPLE& aPrimaries,
 
 bool AreDisplayPrimariesPlausible(const DisplayPrimaries& aPrimaries) {
   const qcms_CIE_xyYTRIPLE& rgb = aPrimaries.mRGB;
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_primaries_plausible(rgb.red.x, rgb.red.y, rgb.green.x,
+                                    rgb.green.y, rgb.blue.x, rgb.blue.y,
+                                    aPrimaries.mWhite.x,
+                                    aPrimaries.mWhite.y) != 0;
+#endif
   return IsPlausibleChromaticity(rgb.red) &&
          IsPlausibleChromaticity(rgb.green) &&
          IsPlausibleChromaticity(rgb.blue) &&

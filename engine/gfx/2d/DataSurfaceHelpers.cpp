@@ -10,6 +10,9 @@
 #include "Logging.h"
 #include "Swizzle.h"
 #include "Tools.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace gfx {
@@ -23,6 +26,10 @@ int32_t StrideForFormatAndWidth(SurfaceFormat aFormat, int32_t aWidth) {
   static const int32_t alignment = sizeof(int32_t);
 
   const int32_t bpp = BytesPerPixel(aFormat);
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_stride_for_bpp_width(bpp, aWidth);
+#endif
 
   if (aWidth >= (INT32_MAX - alignment) / bpp) {
     return -1;  // too big
@@ -240,6 +247,10 @@ void ClearDataSourceSurface(DataSourceSurface* aSurface) {
 
 size_t BufferSizeFromStrideAndHeight(int32_t aStride, int32_t aHeight,
                                      int32_t aExtraBytes) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<size_t>(
+      fb_gfx_buffer_size_stride_height(aStride, aHeight, aExtraBytes));
+#endif
   if (MOZ_UNLIKELY(aHeight <= 0) || MOZ_UNLIKELY(aStride <= 0)) {
     return 0;
   }
@@ -263,6 +274,10 @@ size_t BufferSizeFromStrideAndHeight(int32_t aStride, int32_t aHeight,
 
 size_t BufferSizeFromDimensions(int32_t aWidth, int32_t aHeight, int32_t aDepth,
                                 int32_t aExtraBytes) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<size_t>(
+      fb_gfx_buffer_size_dims(aWidth, aHeight, aDepth, aExtraBytes));
+#endif
   if (MOZ_UNLIKELY(aHeight <= 0) || MOZ_UNLIKELY(aWidth <= 0) ||
       MOZ_UNLIKELY(aDepth <= 0)) {
     return 0;

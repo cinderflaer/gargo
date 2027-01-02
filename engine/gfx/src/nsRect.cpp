@@ -9,6 +9,9 @@
 #include "nsDeviceContext.h"     // for nsDeviceContext
 #include "nsMargin.h"            // for nsMargin
 #include "nsString.h"            // for nsAutoString, etc
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef USE_NEON
 #  include "mozilla/arm.h"
@@ -30,6 +33,10 @@ const mozilla::gfx::IntRect& GetMaxSizedIntRect() {
 }
 
 bool nsRect::Overflows() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_rect_overflows(this->x, this->y, this->width, this->height) !=
+         0;
+#endif
   mozilla::CheckedInt<int32_t> xMost = this->x;
   xMost += this->width;
   mozilla::CheckedInt<int32_t> yMost = this->y;
