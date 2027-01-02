@@ -27,6 +27,9 @@
 #include "nsSocketTransportService2.h"
 #include "nsThreadUtils.h"
 #include "nsURLHelper.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -60,7 +63,11 @@ TRRServiceChannel::Release() {
   count = --mRefCnt;
   NS_LOG_RELEASE(this, count, "TRRServiceChannel");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_trrs_is_last_ref(static_cast<uint64_t>(count)) != 0) {
+#else
   if (0 == count) {
+#endif
     mRefCnt = 1;
     delete (this);
     return 0;
@@ -245,10 +252,18 @@ nsresult TRRServiceChannel::MaybeResolveProxyAndBeginConnect() {
   // settings if we are never going to make a network connection.
   // If mConnectionInfo is already supplied, we don't need to do proxy
   // resolution again.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_trrs_should_skip_proxy(
+          mProxyInfo ? 1 : 0, mConnectionInfo ? 1 : 0, mLoadFlags,
+          nsICachingChannel::LOAD_ONLY_FROM_CACHE |
+              nsICachingChannel::LOAD_NO_NETWORK_IO) == 0 &&
+      NS_SUCCEEDED(ResolveProxy())) {
+#else
   if (!mProxyInfo && !mConnectionInfo &&
       !(mLoadFlags & (nsICachingChannel::LOAD_ONLY_FROM_CACHE |
                       nsICachingChannel::LOAD_NO_NETWORK_IO)) &&
       NS_SUCCEEDED(ResolveProxy())) {
+#endif
     return NS_OK;
   }
 
@@ -412,6 +427,21 @@ nsresult TRRServiceChannel::BeginConnect() {
   }
 
   RefPtr<AltSvcMapping> mapping;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_trrs_can_use_altsvc(
+          LoadAllowAltSvc() ? 1 : 0, http2Allowed ? 1 : 0, http3Allowed ? 1 : 0,
+          mLoadFlags, LOAD_FRESH_CONNECTION,
+          AltSvcMapping::AcceptableProxy(proxyInfo) ? 1 : 0,
+          (scheme.EqualsLiteral("http") || scheme.EqualsLiteral("https")) ? 1
+                                                                          : 0) !=
+          0 &&
+      (mapping = gHttpHandler->GetAltServiceMapping(
+           scheme, host, port, mPrivateBrowsing, OriginAttributes(),
+           http2Allowed, http3Allowed,
+           StaticPrefs::network_trr_force_http3_first() ||
+               (StaticPrefs::network_trr_allow_default_http3_first() &&
+                TRRService::Get()->GetHttp3FirstForServer(host))))) {
+#else
   if (LoadAllowAltSvc() &&  // per channel
       (http2Allowed || http3Allowed) && !(mLoadFlags & LOAD_FRESH_CONNECTION) &&
       AltSvcMapping::AcceptableProxy(proxyInfo) &&
@@ -422,15 +452,26 @@ nsresult TRRServiceChannel::BeginConnect() {
            StaticPrefs::network_trr_force_http3_first() ||
                (StaticPrefs::network_trr_allow_default_http3_first() &&
                 TRRService::Get()->GetHttp3FirstForServer(host))))) {
+#endif
     LOG(("TRRServiceChannel %p Alt Service Mapping Found %s://%s:%d [%s]\n",
          this, scheme.get(), mapping->AlternateHost().get(),
          mapping->AlternatePort(), mapping->HashKey().get()));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_trrs_add_alt_used(mLoadFlags, LOAD_ANONYMOUS,
+                                  mPrivateBrowsing ? 1 : 0) != 0) {
+      nsAutoCString altUsedLine(mapping->AlternateHost());
+      bool defaultPort =
+          fb_http_trrs_is_default_port(mapping->AlternatePort(),
+                                       isHttps ? 1 : 0, NS_HTTPS_DEFAULT_PORT,
+                                       NS_HTTP_DEFAULT_PORT) != 0;
+#else
     if (!(mLoadFlags & LOAD_ANONYMOUS) && !mPrivateBrowsing) {
       nsAutoCString altUsedLine(mapping->AlternateHost());
       bool defaultPort =
           mapping->AlternatePort() ==
           (isHttps ? NS_HTTPS_DEFAULT_PORT : NS_HTTP_DEFAULT_PORT);
+#endif
       if (!defaultPort) {
         altUsedLine.AppendLiteral(":");
         altUsedLine.AppendInt(mapping->AlternatePort());

@@ -32,6 +32,9 @@
 #include "nsThreadUtils.h"
 #include "prerror.h"
 #include "prnetdb.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #ifdef XP_UNIX
 #  include "private/pprio.h"
 #endif
@@ -113,6 +116,12 @@ PRIntervalTime nsSocketTransportService::SocketContext::TimeoutIn(
   SOCKET_LOG(("SocketContext::TimeoutIn socket=%p, timeout=%us", mHandler.get(),
               mHandler->mPollTimeout));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<PRIntervalTime>(fb_net_sts2_timeout_in(
+      mHandler->mPollTimeout, static_cast<uint32_t>(mPollStartEpoch),
+      static_cast<uint32_t>(now), static_cast<uint32_t>(NS_SOCKET_POLL_TIMEOUT),
+      static_cast<uint32_t>(PR_SecondsToInterval(mHandler->mPollTimeout))));
+#else
   if (mHandler->mPollTimeout == UINT16_MAX || !mPollStartEpoch) {
     SOCKET_LOG(("  not engaged"));
     return NS_SOCKET_POLL_TIMEOUT;
@@ -127,10 +136,16 @@ PRIntervalTime nsSocketTransportService::SocketContext::TimeoutIn(
   }
   SOCKET_LOG(("  remains %us", PR_IntervalToSeconds(timeout - elapsed)));
   return timeout - elapsed;
+#endif
 }
 
 void nsSocketTransportService::SocketContext::MaybeResetEpoch() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_sts2_should_reset_epoch(static_cast<uint32_t>(mPollStartEpoch),
+                                     mHandler->mPollTimeout) != 0) {
+#else
   if (mPollStartEpoch && mHandler->mPollTimeout == UINT16_MAX) {
+#endif
     mPollStartEpoch = 0;
   }
 }
@@ -165,12 +180,19 @@ void nsSocketTransportService::ApplyPortRemap(uint16_t* aPort) {
 
   // Reverse the array to make later rules override earlier rules.
   for (auto const& portMapping : Reversed(*mPortRemapping)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_sts2_port_in_range(*aPort, std::get<0>(portMapping),
+                                  std::get<1>(portMapping)) == 0) {
+      continue;
+    }
+#else
     if (*aPort < std::get<0>(portMapping)) {
       continue;
     }
     if (*aPort > std::get<1>(portMapping)) {
       continue;
     }
+#endif
 
     *aPort = std::get<2>(portMapping);
     return;
@@ -312,7 +334,12 @@ nsSocketTransportService::Dispatch(already_AddRefed<nsIRunnable> event,
     if (nsCOMPtr<nsIRunnablePriority> p = do_QueryInterface(event_ref)) {
       uint32_t priority = nsIRunnablePriority::PRIORITY_NORMAL;
       p->GetPriority(&priority);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_sts2_is_hi_prio(priority,
+                                 nsIRunnablePriority::PRIORITY_NORMAL) != 0) {
+#else
       if (priority > nsIRunnablePriority::PRIORITY_NORMAL) {
+#endif
         isHighPriority = true;
       }
     }
@@ -329,11 +356,17 @@ nsSocketTransportService::Dispatch(already_AddRefed<nsIRunnable> event,
     rv = thread->Dispatch(event_ref.forget(), flags | NS_DISPATCH_FALLIBLE);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  rv = static_cast<nsresult>(fb_net_sts2_fixup_dispatch_rv(
+      static_cast<uint32_t>(rv), static_cast<uint32_t>(NS_ERROR_UNEXPECTED),
+      static_cast<uint32_t>(NS_ERROR_NOT_INITIALIZED)));
+#else
   if (rv == NS_ERROR_UNEXPECTED) {
     // Thread is no longer accepting events. We must have just shut it
     // down on the main thread. Pretend we never saw it.
     rv = NS_ERROR_NOT_INITIALIZED;
   }
+#endif
   return rv;
 }
 

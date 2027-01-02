@@ -27,6 +27,9 @@
 #include "nsServiceManagerUtils.h"
 #include "nsSocketTransportService2.h"
 #include "nsURLHelper.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 // Log on level :5, instead of default :4.
 #undef LOG
@@ -201,7 +204,11 @@ nsresult DnsAndConnectSocket::SetupDnsFlags(ConnectionEntry* ent) {
     rv = dns->ResolveNative(
         mPrimaryTransport.mHost, nsIDNSService::RESOLVE_OFFLINE,
         mConnInfo->GetOriginAttributes(), getter_AddRefs(record));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_dcs_use_ip_hint(NS_FAILED(rv) ? 1 : 0, record ? 1 : 0) != 0) {
+#else
     if (NS_FAILED(rv) || !record) {
+#endif
       LOG(("Setting Socket to use IP hint address"));
       dnsFlags |= nsIDNSService::RESOLVE_IP_HINT;
     }
@@ -260,7 +267,13 @@ nsresult DnsAndConnectSocket::SetupEvent(SetupEvents event) {
     case SetupEvents::RESOLVED_PRIMARY_EVENT:
       // This event may be posted multiple times if a DNS lookup is
       // retriggered, e.g with different parameter.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_http_dcs_should_start_backup(
+              mIsHttp3 ? 1 : 0, static_cast<int32_t>(mState),
+              static_cast<int32_t>(DnsAndSocketState::RESOLVING)) != 0) {
+#else
       if (!mIsHttp3 && (mState == DnsAndSocketState::RESOLVING)) {
+#endif
         mState = DnsAndSocketState::CONNECTING;
         SetupBackupTimer();
       }
@@ -311,8 +324,14 @@ void DnsAndConnectSocket::SetupBackupTimer() {
 
   // When using Fast Open the correct transport will be setup for sure (it is
   // guaranteed), but it can be that it will happened a bit later.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_dcs_should_arm_syn(timeout, mSpeculative ? 1 : 0,
+                                 mConnInfo->GetFallbackConnection() ? 1 : 0,
+                                 mIsHttp3 ? 1 : 0) != 0) {
+#else
   if (timeout && (!mSpeculative || mConnInfo->GetFallbackConnection()) &&
       !mIsHttp3) {
+#endif
     // Setup the timer that will establish a backup socket
     // if we do not get a writable event on the main one.
     // We do this because a lost SYN takes a very long time
@@ -428,9 +447,16 @@ DnsAndConnectSocket::OnLookupComplete(nsICancelable* request, nsIDNSRecord* rec,
   // For SOCKS proxies (mProxyTransparent == true), the socket
   // transport resolves the real host here, so there's no fixup
   // (see bug 226943).
+#ifdef MOZ_FIREBLOOD_GECKO
+  status = static_cast<nsresult>(fb_http_dcs_fixup_dns_status(
+      mProxyNotTransparent ? 1 : 0, static_cast<uint32_t>(status),
+      static_cast<uint32_t>(NS_ERROR_UNKNOWN_HOST),
+      static_cast<uint32_t>(NS_ERROR_UNKNOWN_PROXY_HOST)));
+#else
   if (mProxyNotTransparent && (status == NS_ERROR_UNKNOWN_HOST)) {
     status = NS_ERROR_UNKNOWN_PROXY_HOST;
   }
+#endif
 
   nsresult rv;
   // remember if it was primary because TransportSetups will delete the ref to
@@ -438,8 +464,14 @@ DnsAndConnectSocket::OnLookupComplete(nsICancelable* request, nsIDNSRecord* rec,
   bool isPrimary = IsPrimary(request);
   if (isPrimary) {
     rv = mPrimaryTransport.OnLookupComplete(this, rec, status);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_dcs_is_res_primary_ready(
+            mIsHttp3 ? 1 : 0, mPrimaryTransport.ConnectingOrRetry() ? 1 : 0,
+            mPrimaryTransport.Resolved() ? 1 : 0) != 0) {
+#else
     if ((!mIsHttp3 && mPrimaryTransport.ConnectingOrRetry()) ||
         (mIsHttp3 && mPrimaryTransport.Resolved())) {
+#endif
       SetupEvent(SetupEvents::RESOLVED_PRIMARY_EVENT);
     }
   } else {
@@ -1308,7 +1340,11 @@ nsresult DnsAndConnectSocket::TransportSetup::SetupStreams(
     rv = dns->ResolveNative(mHost, nsIDNSService::RESOLVE_OFFLINE,
                             dnsAndSock->mConnInfo->GetOriginAttributes(),
                             getter_AddRefs(record));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_dcs_use_ip_hint(NS_FAILED(rv) ? 1 : 0, record ? 1 : 0) != 0) {
+#else
     if (NS_FAILED(rv) || !record) {
+#endif
       LOG(("Setting Socket to use IP hint address"));
       tmpFlags |= nsISocketTransport::USE_IP_HINT_ADDRESS;
     }

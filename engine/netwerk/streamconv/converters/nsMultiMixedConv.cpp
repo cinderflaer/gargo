@@ -21,6 +21,9 @@
 #include "nsNetCID.h"
 #include "nsNetUtil.h"
 #include "nsURLHelper.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -110,7 +113,11 @@ NS_IMETHODIMP
 nsPartChannel::GetStatus(nsresult* aResult) {
   nsresult rv = NS_OK;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_mmix_has_status(NS_FAILED(mStatus) ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(mStatus)) {
+#endif
     *aResult = mStatus;
   } else {
     rv = mMultipartChannel->GetStatus(aResult);
@@ -143,7 +150,11 @@ nsPartChannel::Cancel(nsresult aStatus) {
 
 NS_IMETHODIMP
 nsPartChannel::GetCanceled(bool* aCanceled) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aCanceled = fb_net_mmix_has_status(NS_FAILED(mStatus) ? 1 : 0) != 0;
+#else
   *aCanceled = NS_FAILED(mStatus);
+#endif
   return NS_OK;
 }
 
@@ -329,7 +340,13 @@ nsPartChannel::SetContentLength(int64_t aContentLength) {
 
 NS_IMETHODIMP
 nsPartChannel::GetContentDisposition(uint32_t* aContentDisposition) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_mmix_is_disp_empty(mContentDispositionHeader.IsEmpty() ? 1 : 0) !=
+      0)
+    return NS_ERROR_NOT_AVAILABLE;
+#else
   if (mContentDispositionHeader.IsEmpty()) return NS_ERROR_NOT_AVAILABLE;
+#endif
 
   *aContentDisposition = mContentDisposition;
   return NS_OK;
@@ -343,7 +360,13 @@ nsPartChannel::SetContentDisposition(uint32_t aContentDisposition) {
 NS_IMETHODIMP
 nsPartChannel::GetContentDispositionFilename(
     nsAString& aContentDispositionFilename) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_mmix_is_disp_empty(mContentDispositionFilename.IsEmpty() ? 1
+                                                                      : 0) != 0)
+    return NS_ERROR_NOT_AVAILABLE;
+#else
   if (mContentDispositionFilename.IsEmpty()) return NS_ERROR_NOT_AVAILABLE;
+#endif
 
   aContentDispositionFilename = mContentDispositionFilename;
   return NS_OK;
@@ -358,7 +381,13 @@ nsPartChannel::SetContentDispositionFilename(
 NS_IMETHODIMP
 nsPartChannel::GetContentDispositionHeader(
     nsACString& aContentDispositionHeader) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_mmix_is_disp_empty(mContentDispositionHeader.IsEmpty() ? 1 : 0) !=
+      0)
+    return NS_ERROR_NOT_AVAILABLE;
+#else
   if (mContentDispositionHeader.IsEmpty()) return NS_ERROR_NOT_AVAILABLE;
+#endif
 
   aContentDispositionHeader = mContentDispositionHeader;
   return NS_OK;

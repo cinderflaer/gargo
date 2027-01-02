@@ -31,6 +31,9 @@
 #include "nsServiceManagerUtils.h"
 #include "pk11pub.h"
 #include "secmod.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::ct;
 using namespace mozilla::pkix;
@@ -92,9 +95,18 @@ CertVerifier::CertVerifier(OcspDownloadConfig odc, OcspStrictConfig osc,
 CertVerifier::~CertVerifier() = default;
 
 Result IsDelegatedCredentialAcceptable(const DelegatedCredentialInfo& dcInfo) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool isEcdsa =
+      fb_sec_cver_dc_scheme_ok(static_cast<uint32_t>(dcInfo.scheme),
+                               static_cast<uint32_t>(ssl_sig_ecdsa_secp256r1_sha256),
+                               static_cast<uint32_t>(ssl_sig_ecdsa_secp384r1_sha384),
+                               static_cast<uint32_t>(ssl_sig_ecdsa_secp521r1_sha512)) !=
+      0;
+#else
   bool isEcdsa = dcInfo.scheme == ssl_sig_ecdsa_secp256r1_sha256 ||
                  dcInfo.scheme == ssl_sig_ecdsa_secp384r1_sha384 ||
                  dcInfo.scheme == ssl_sig_ecdsa_secp521r1_sha512;
+#endif
 
   // Firefox currently does not advertise any RSA schemes for use
   // with Delegated Credentials. As a secondary (on top of NSS)
@@ -248,9 +260,21 @@ bool HostnameMatchesPolicy(const char* hostname, const nsCString& policy) {
     }
     // For 'example.com' entries, exact matches or subdomains match the policy
     // (IP addresses match here too).
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_sec_cver_domain_match(
+            static_cast<uint64_t>(hostnameString.Length()),
+            static_cast<uint64_t>(entry.Length()),
+            StringEndsWith(hostnameString, entry) ? 1 : 0,
+            hostnameString.Length() > entry.Length()
+                ? static_cast<uint8_t>(
+                      hostnameString[hostnameString.Length() - entry.Length() -
+                                     1])
+                : 0) != 0) {
+#else
     if (StringEndsWith(hostnameString, entry) &&
         (hostnameString.Length() == entry.Length() ||
          hostnameString[hostnameString.Length() - entry.Length() - 1] == '.')) {
+#endif
       MOZ_LOG(gCertVerifierLog, LogLevel::Debug,
               ("not enforcing CT for '%s' (matches policy '%s')", hostname,
                policy.get()));
@@ -309,8 +333,15 @@ Result CertVerifier::VerifyCertificateTransparencyPolicy(
   if (ctInfo) {
     ctInfo->Reset();
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_cver_skip_ct(
+          static_cast<int32_t>(mCTConfig.mMode),
+          static_cast<int32_t>(CertificateTransparencyMode::Disabled),
+          trustDomain.GetIsBuiltChainRootBuiltInRoot() ? 1 : 0) != 0) {
+#else
   if (mCTConfig.mMode == CertificateTransparencyMode::Disabled ||
       !trustDomain.GetIsBuiltChainRootBuiltInRoot()) {
+#endif
     return Success;
   }
   if (time > TimeFromEpochInSeconds(kCTExpirationTime / PR_USEC_PER_SEC)) {
@@ -339,7 +370,12 @@ Result CertVerifier::VerifyCertificateTransparencyPolicyInner(
     NSSCertDBTrustDomain& trustDomain,
     const nsTArray<nsTArray<uint8_t>>& builtChain, Input sctsFromTLS, Time time,
     /*optional out*/ CertificateTransparencyInfo* ctInfo) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_cver_is_single_cert(static_cast<uint64_t>(builtChain.Length())) !=
+      0) {
+#else
   if (builtChain.Length() == 1) {
+#endif
     // Issuer certificate is required for SCT verification.
     // If we've arrived here, we probably have a "trust chain" with only one
     // certificate (i.e. a self-signed end-entity that has been set as a trust
@@ -377,8 +413,14 @@ Result CertVerifier::VerifyCertificateTransparencyPolicyInner(
   }
 
   CTVerifyResult result;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_cver_use_cached_ct(
+          trustDomain.GetCachedCTVerifyResult().isSome() ? 1 : 0,
+          static_cast<uint64_t>(sctsFromOCSP.GetLength())) != 0) {
+#else
   if (trustDomain.GetCachedCTVerifyResult().isSome() &&
       sctsFromOCSP.GetLength() == 0) {
+#endif
     result = trustDomain.GetCachedCTVerifyResult().extract();
   } else {
     // invalidate the cached result if it exists

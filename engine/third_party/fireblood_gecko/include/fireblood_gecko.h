@@ -21190,6 +21190,192 @@ int32_t fb_net_idxhtml_has_size(
 int64_t fb_net_idxhtml_kb_ceil(
     int64_t in_size);
 
+/* ---------- GARGO Wave 78: nsSocketTransport2 / TRRServiceChannel / DnsAndConnectSocket / nsNSSCertificateDB / nsMultiMixedConv / CertVerifier / nsTextFormatter / nsSocketTransportService2 ---------- */
+
+uint32_t fb_net_sockt_event_prio(
+    uint8_t is_trr,
+    uint32_t prio_hi,
+    uint32_t prio_norm);
+
+int32_t fb_net_sockt_peek_needed(
+    int32_t avail_n,
+    int32_t err_code,
+    int32_t not_impl_err);
+
+uint32_t fb_net_sockt_read_closed_rv(
+    uint32_t cond,
+    uint32_t closed_rv,
+    uint32_t ok_rv);
+
+int32_t fb_net_sockt_should_notify_read(
+    int32_t n);
+
+int32_t fb_net_sockt_can_fire_callback(
+    uint8_t cond_failed,
+    uint32_t cb_flags,
+    uint32_t wait_closure_only);
+
+int32_t fb_net_sockt_is_would_block(
+    int32_t code,
+    int32_t wb_code);
+
+int32_t fb_http_trrs_is_default_port(
+    int32_t port,
+    uint8_t is_https,
+    int32_t https_def,
+    int32_t http_def);
+
+int32_t fb_http_trrs_should_skip_proxy(
+    uint8_t has_proxy,
+    uint8_t has_conn_info,
+    uint32_t load_flags,
+    uint32_t skip_mask);
+
+int32_t fb_http_trrs_can_use_altsvc(
+    uint8_t allow_alt,
+    uint8_t h2_ok,
+    uint8_t h3_ok,
+    uint32_t load_flags,
+    uint32_t fresh_flag,
+    uint8_t ok_proxy,
+    uint8_t ok_scheme);
+
+int32_t fb_http_trrs_add_alt_used(
+    uint32_t load_flags,
+    uint32_t anon_flag,
+    uint8_t is_private);
+
+int32_t fb_http_trrs_is_last_ref(
+    uint64_t count);
+
+int32_t fb_http_dcs_should_arm_syn(
+    uint16_t timeout,
+    uint8_t speculative,
+    uint8_t fallback_conn,
+    uint8_t is_h3);
+
+uint32_t fb_http_dcs_fixup_dns_status(
+    uint8_t proxy_not_trans,
+    uint32_t status,
+    uint32_t unk_host,
+    uint32_t unk_proxy);
+
+int32_t fb_http_dcs_use_ip_hint(
+    uint8_t rv_failed,
+    uint8_t has_record);
+
+int32_t fb_http_dcs_should_start_backup(
+    uint8_t is_h3,
+    int32_t state,
+    int32_t resolving);
+
+int32_t fb_http_dcs_is_res_primary_ready(
+    uint8_t is_h3,
+    uint8_t connecting_or_retry,
+    uint8_t resolved);
+
+int32_t fb_sec_nssdb_dbkey_len_ok(
+    uint64_t decoded_len,
+    uint32_t serial_len,
+    uint32_t issuer_len);
+
+int32_t fb_sec_nssdb_dbkey_min_len(
+    uint64_t decoded_len);
+
+int32_t fb_sec_nssdb_need_auth_retry(
+    int32_t srv,
+    int32_t sec_ok,
+    int32_t pr_err,
+    int32_t err_not_logged);
+
+int32_t fb_sec_nssdb_trust_flag_set(
+    uint32_t bits,
+    uint32_t flag);
+
+int32_t fb_net_mmix_has_status(
+    uint8_t status_failed);
+
+int32_t fb_net_mmix_is_disp_empty(
+    uint8_t empty);
+
+int32_t fb_sec_cver_dc_scheme_ok(
+    uint32_t scheme,
+    uint32_t s256,
+    uint32_t s384,
+    uint32_t s521);
+
+int32_t fb_sec_cver_skip_ct(
+    int32_t mode,
+    int32_t disabled_mode,
+    uint8_t is_builtin_root);
+
+int32_t fb_sec_cver_use_cached_ct(
+    uint8_t has_cached,
+    uint64_t ocsp_len);
+
+int32_t fb_sec_cver_domain_match(
+    uint64_t host_len,
+    uint64_t entry_len,
+    uint8_t ends_with,
+    uint8_t prev_ch);
+
+int32_t fb_sec_cver_is_single_cert(
+    uint64_t chain_len);
+
+int32_t fb_str_txfmt_clamp_prec(
+    int32_t prec);
+
+uint8_t fb_str_txfmt_sign_char(
+    int32_t flags,
+    int32_t f_unsigned,
+    int32_t f_neg,
+    int32_t f_signed,
+    int32_t f_spaced);
+
+int32_t fb_str_txfmt_is_zero_empty(
+    int32_t prec,
+    uint64_t num);
+
+int32_t fb_str_txfmt_clamp_str_prec(
+    int32_t slen,
+    int32_t prec);
+
+int32_t fb_str_txfmt_zero_pad_width(
+    int32_t flags,
+    int32_t f_zeros,
+    int32_t prec,
+    int32_t width,
+    int32_t cvt_width);
+
+int32_t fb_str_txfmt_sci_mode(
+    int32_t decpt,
+    int32_t prec);
+
+uint32_t fb_net_sts2_timeout_in(
+    uint16_t poll_timeout,
+    uint32_t start_epoch,
+    uint32_t now,
+    uint32_t max_timeout,
+    uint32_t timeout_ticks);
+
+int32_t fb_net_sts2_should_reset_epoch(
+    uint32_t start_epoch,
+    uint16_t poll_timeout);
+
+int32_t fb_net_sts2_port_in_range(
+    uint16_t port,
+    uint16_t lo,
+    uint16_t hi);
+
+int32_t fb_net_sts2_is_hi_prio(
+    uint32_t prio,
+    uint32_t norm_prio);
+
+uint32_t fb_net_sts2_fixup_dispatch_rv(
+    uint32_t rv,
+    uint32_t unexp,
+    uint32_t not_init);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

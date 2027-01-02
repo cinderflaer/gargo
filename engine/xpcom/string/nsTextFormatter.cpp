@@ -22,6 +22,9 @@
 #include "mozilla/Sprintf.h"
 #include "nsCRTGlue.h"
 #include "prdtoa.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 struct nsTextFormatter::SprintfStateStr {
   int (*stuff)(SprintfStateStr* aState, const char16_t* aStr, uint32_t aLen);
@@ -99,6 +102,14 @@ int nsTextFormatter::fill_n(nsTextFormatter::SprintfStateStr* aState,
   char16_t space = ' ';
   char16_t zero = '0';
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t signCh =
+      fb_str_txfmt_sign_char(aFlags, _UNSIGNED, _NEG, _SIGNED, _SPACED);
+  if (signCh != 0) {
+    sign = static_cast<char16_t>(signCh);
+    signwidth = 1;
+  }
+#else
   if ((aFlags & _UNSIGNED) == 0) {
     if (aFlags & _NEG) {
       sign = '-';
@@ -111,6 +122,7 @@ int nsTextFormatter::fill_n(nsTextFormatter::SprintfStateStr* aState,
       signwidth = 1;
     }
   }
+#endif
   cvtwidth = signwidth + aSrcLen;
 
   if (aPrec > 0) {
@@ -121,6 +133,11 @@ int nsTextFormatter::fill_n(nsTextFormatter::SprintfStateStr* aState,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  zerowidth =
+      fb_str_txfmt_zero_pad_width(aFlags, _ZEROS, aPrec, aWidth, cvtwidth);
+  cvtwidth += zerowidth;
+#else
   if ((aFlags & _ZEROS) && (aPrec < 0)) {
     if (aWidth > cvtwidth) {
       /* Zero filling */
@@ -128,6 +145,7 @@ int nsTextFormatter::fill_n(nsTextFormatter::SprintfStateStr* aState,
       cvtwidth += zerowidth;
     }
   }
+#endif
 
   if (aFlags & _LEFT) {
     if (aWidth > cvtwidth) {
@@ -188,7 +206,11 @@ int nsTextFormatter::cvt_ll(SprintfStateStr* aState, uint64_t aNum, int aWidth,
   int digits;
 
   /* according to the man page this needs to happen */
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_str_txfmt_is_zero_empty(aPrec, aNum) != 0) {
+#else
   if (aPrec == 0 && aNum == 0) {
+#endif
     return 0;
   }
 
@@ -236,6 +258,9 @@ int nsTextFormatter::cvt_f(SprintfStateStr* aState, double aDouble, int aWidth,
   int numdigits = 0;
   char exp = 'e';
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  aPrec = fb_str_txfmt_clamp_prec(aPrec);
+#else
   if (aPrec == -1) {
     aPrec = 6;
   } else if (aPrec > 50) {
@@ -243,6 +268,7 @@ int nsTextFormatter::cvt_f(SprintfStateStr* aState, double aDouble, int aWidth,
     // and to prevent buffers overflows
     aPrec = 50;
   }
+#endif
 
   switch (aType) {
     case 'f':
@@ -347,7 +373,11 @@ int nsTextFormatter::cvt_f(SprintfStateStr* aState, double aDouble, int aWidth,
       case 'G':
       case 'g':
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_str_txfmt_sci_mode(decpt, aPrec) != 0) {
+#else
         if ((decpt < -3) || ((decpt - 1) >= aPrec)) {
+#endif
           *bufp++ = *nump++;
           numdigits--;
           if (numdigits > 0) {
@@ -416,11 +446,15 @@ int nsTextFormatter::cvt_S(SprintfStateStr* aState, const char16_t* aStr,
 
   /* Limit string length by precision value */
   slen = aStr ? NS_strlen(aStr) : 6;
+#ifdef MOZ_FIREBLOOD_GECKO
+  slen = fb_str_txfmt_clamp_str_prec(slen, aPrec);
+#else
   if (aPrec > 0) {
     if (aPrec < slen) {
       slen = aPrec;
     }
   }
+#endif
 
   /* and away we go */
   return fill2(aState, aStr ? aStr : u"(null)", slen, aWidth, aFlags);

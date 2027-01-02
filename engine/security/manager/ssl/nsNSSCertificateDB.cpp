@@ -42,6 +42,9 @@
 #include "secder.h"
 #include "secerr.h"
 #include "ssl.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifdef MOZ_WIDGET_ANDROID
 #  include "mozilla/java/ClientAuthCertificateManagerWrappers.h"
@@ -157,7 +160,12 @@ nsresult nsNSSCertificateDB::FindCertByDBKey(const nsACString& aDBKey,
   if (NS_FAILED(rv)) {
     return rv;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_nssdb_dbkey_min_len(static_cast<uint64_t>(decoded.Length())) ==
+      0) {
+#else
   if (decoded.Length() < 16) {
+#endif
     return NS_ERROR_ILLEGAL_INPUT;
   }
   const char* reader = decoded.BeginReading();
@@ -174,7 +182,12 @@ nsresult nsNSSCertificateDB::FindCertByDBKey(const nsACString& aDBKey,
   uint32_t issuerLen =
       ntohl((*BitwiseCast<const uint32_t*, const char*>(reader)));
   reader += sizeof(uint32_t);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_nssdb_dbkey_len_ok(static_cast<uint64_t>(decoded.Length()),
+                                serialNumberLen, issuerLen) == 0) {
+#else
   if (decoded.Length() != 16ULL + serialNumberLen + issuerLen) {
+#endif
     return NS_ERROR_ILLEGAL_INPUT;
   }
   CERTIssuerAndSN issuerSN;
@@ -239,6 +252,19 @@ nsresult ChangeCertTrustWithPossibleAuthentication(
 
   // NSS ignores the first argument to CERT_ChangeCertTrust
   SECStatus srv = CERT_ChangeCertTrust(nullptr, cert.get(), &trust);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t authAction = fb_sec_nssdb_need_auth_retry(
+      static_cast<int32_t>(srv), static_cast<int32_t>(SECSuccess),
+      static_cast<int32_t>(PR_GetError()),
+      static_cast<int32_t>(SEC_ERROR_TOKEN_NOT_LOGGED_IN));
+  if (authAction == 2) {
+    return MapSECStatus(srv);
+  }
+  if (authAction == 0) {
+    certVerifier->ClearTrustCache();
+    return NS_OK;
+  }
+#else
   if (srv != SECSuccess && PR_GetError() != SEC_ERROR_TOKEN_NOT_LOGGED_IN) {
     return MapSECStatus(srv);
   }
@@ -246,6 +272,7 @@ nsresult ChangeCertTrustWithPossibleAuthentication(
     certVerifier->ClearTrustCache();
     return NS_OK;
   }
+#endif
 
   // CERT_ChangeCertTrust failed with SEC_ERROR_TOKEN_NOT_LOGGED_IN, so
   // authenticate and try again.
@@ -400,8 +427,15 @@ nsresult nsNSSCertificateDB::handleCACertDownload(NotNull<nsIArray*> x509Certs,
 
   nsNSSCertTrust trust;
   trust.SetValidCA();
+#ifdef MOZ_FIREBLOOD_GECKO
+  trust.AddCATrust(
+      fb_sec_nssdb_trust_flag_set(trustBits, nsIX509CertDB::TRUSTED_SSL) != 0,
+      fb_sec_nssdb_trust_flag_set(trustBits, nsIX509CertDB::TRUSTED_EMAIL) !=
+          0);
+#else
   trust.AddCATrust(!!(trustBits & nsIX509CertDB::TRUSTED_SSL),
                    !!(trustBits & nsIX509CertDB::TRUSTED_EMAIL));
+#endif
 
   UniquePK11SlotInfo slot(PK11_GetInternalKeySlot());
   SECStatus srv = PK11_ImportCert(slot.get(), tmpCert.get(), CK_INVALID_HANDLE,

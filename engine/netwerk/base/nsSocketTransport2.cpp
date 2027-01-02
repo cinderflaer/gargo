@@ -43,6 +43,9 @@
 #include "prerr.h"
 #include "sslexp.h"
 #include "xpcpublic.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #if defined(FUZZING)
 #  include "FuzzyLayer.h"
@@ -119,11 +122,18 @@ NS_IMPL_ISUPPORTS_INHERITED(nsSocketEvent, Runnable, nsIRunnablePriority)
 
 NS_IMETHODIMP
 nsSocketEvent::GetPriority(uint32_t* aPriority) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aPriority = fb_net_sockt_event_prio(
+      mTransport->IsTRRConnection() ? 1 : 0,
+      nsIRunnablePriority::PRIORITY_MEDIUMHIGH,
+      nsIRunnablePriority::PRIORITY_NORMAL);
+#else
   if (mTransport->IsTRRConnection()) {
     *aPriority = nsIRunnablePriority::PRIORITY_MEDIUMHIGH;
   } else {
     *aPriority = nsIRunnablePriority::PRIORITY_NORMAL;
   }
+#endif
   return NS_OK;
 }
 
@@ -296,7 +306,13 @@ void nsSocketInputStream::OnSocketReady(nsresult condition) {
     if (NS_SUCCEEDED(mCondition)) mCondition = condition;
 
     // ignore event if only waiting for closure and not closed.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_sockt_can_fire_callback(NS_FAILED(mCondition) ? 1 : 0,
+                                       mCallbackFlags,
+                                       WAIT_CLOSURE_ONLY) != 0) {
+#else
     if (NS_FAILED(mCondition) || !(mCallbackFlags & WAIT_CLOSURE_ONLY)) {
+#endif
       callback = std::move(mCallback);
       mCallbackFlags = 0;
     }
@@ -346,7 +362,13 @@ nsSocketInputStream::Available(uint64_t* avail) {
 
   // PSM does not implement PR_Available() so do a best approximation of it
   // with MSG_PEEK
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_sockt_peek_needed(n, static_cast<int32_t>(PR_GetError()),
+                               static_cast<int32_t>(PR_NOT_IMPLEMENTED_ERROR)) !=
+      0) {
+#else
   if ((n == -1) && (PR_GetError() == PR_NOT_IMPLEMENTED_ERROR)) {
+#endif
     char c;
 
     n = PR_Recv(fd, &c, 1, PR_MSG_PEEK, 0);
@@ -366,7 +388,14 @@ nsSocketInputStream::Available(uint64_t* avail) {
       *avail = n;
     } else {
       PRErrorCode code = PR_GetError();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_sockt_is_would_block(
+              static_cast<int32_t>(code),
+              static_cast<int32_t>(PR_WOULD_BLOCK_ERROR)) != 0)
+        return NS_OK;
+#else
       if (code == PR_WOULD_BLOCK_ERROR) return NS_OK;
+#endif
       mCondition = ErrorAccordingToNSPR(code);
     }
     rv = mCondition;
@@ -394,7 +423,14 @@ nsSocketInputStream::Read(char* buf, uint32_t count, uint32_t* countRead) {
     MutexAutoLock lock(mTransport->mLock);
 
     if (NS_FAILED(mCondition)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return static_cast<nsresult>(fb_net_sockt_read_closed_rv(
+          static_cast<uint32_t>(mCondition),
+          static_cast<uint32_t>(NS_BASE_STREAM_CLOSED),
+          static_cast<uint32_t>(NS_OK)));
+#else
       return (mCondition == NS_BASE_STREAM_CLOSED) ? NS_OK : mCondition;
+#endif
     }
 
     fd = mTransport->GetFD_Locked();
@@ -425,7 +461,14 @@ nsSocketInputStream::Read(char* buf, uint32_t count, uint32_t* countRead) {
       profiler_count_bandwidth_read_bytes(n);
     } else if (n < 0) {
       PRErrorCode code = PR_GetError();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_sockt_is_would_block(
+              static_cast<int32_t>(code),
+              static_cast<int32_t>(PR_WOULD_BLOCK_ERROR)) != 0)
+        return NS_BASE_STREAM_WOULD_BLOCK;
+#else
       if (code == PR_WOULD_BLOCK_ERROR) return NS_BASE_STREAM_WOULD_BLOCK;
+#endif
       mCondition = ErrorAccordingToNSPR(code);
     }
     rv = mCondition;
@@ -434,7 +477,12 @@ nsSocketInputStream::Read(char* buf, uint32_t count, uint32_t* countRead) {
 
   // only send this notification if we have indeed read some data.
   // see bug 196827 for an example of why this is important.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_sockt_should_notify_read(n) != 0)
+    mTransport->SendStatus(NS_NET_STATUS_RECEIVING_FROM);
+#else
   if (n > 0) mTransport->SendStatus(NS_NET_STATUS_RECEIVING_FROM);
+#endif
   return rv;
 }
 
@@ -536,7 +584,13 @@ void nsSocketOutputStream::OnSocketReady(nsresult condition) {
     if (NS_SUCCEEDED(mCondition)) mCondition = condition;
 
     // ignore event if only waiting for closure and not closed.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_sockt_can_fire_callback(NS_FAILED(mCondition) ? 1 : 0,
+                                       mCallbackFlags,
+                                       WAIT_CLOSURE_ONLY) != 0) {
+#else
     if (NS_FAILED(mCondition) || !(mCallbackFlags & WAIT_CLOSURE_ONLY)) {
+#endif
       callback = std::move(mCallback);
       mCallbackFlags = 0;
     }
@@ -616,7 +670,14 @@ nsSocketOutputStream::Write(const char* buf, uint32_t count,
       profiler_count_bandwidth_written_bytes(n);
     } else if (n < 0) {
       PRErrorCode code = PR_GetError();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_sockt_is_would_block(
+              static_cast<int32_t>(code),
+              static_cast<int32_t>(PR_WOULD_BLOCK_ERROR)) != 0)
+        return NS_BASE_STREAM_WOULD_BLOCK;
+#else
       if (code == PR_WOULD_BLOCK_ERROR) return NS_BASE_STREAM_WOULD_BLOCK;
+#endif
       mCondition = ErrorAccordingToNSPR(code);
     }
     rv = mCondition;
