@@ -4,6 +4,10 @@
 
 #include "FileReaderSync.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "js/ArrayBuffer.h"  // JS::NewArrayBufferWithContents
 #include "js/RootingAPI.h"   // JS::{,Mutable}Handle
 #include "js/Utility.h"  // js::ArrayBufferContentsArena, JS::FreePolicy, js_pod_arena_malloc
@@ -77,7 +81,12 @@ void FileReaderSync::ReadAsArrayBuffer(JSContext* aCx,
   }
 
   // The file is changed in the meantime?
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_frs_short_read(static_cast<uint64_t>(numRead),
+                            static_cast<uint64_t>(blobSize))) {
+#else
   if (numRead != blobSize) {
+#endif
     aRv.Throw(NS_ERROR_FAILURE);
     return;
   }
@@ -110,7 +119,13 @@ void FileReaderSync::ReadAsBinaryString(Blob& aBlob, nsAString& aResult,
 
     uint32_t oldLength = aResult.Length();
     AppendASCIItoUTF16(Substring(readBuf, readBuf + numRead), aResult);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_frs_len_delta_mismatch(static_cast<uint64_t>(aResult.Length()),
+                                      static_cast<uint64_t>(oldLength),
+                                      static_cast<uint64_t>(numRead))) {
+#else
     if (aResult.Length() - oldLength != numRead) {
+#endif
       aRv.Throw(NS_ERROR_OUT_OF_MEMORY);
       return;
     }
@@ -264,7 +279,12 @@ void FileReaderSync::ReadAsDataURL(Blob& aBlob, nsAString& aResult,
   }
 
   // The file is changed in the meantime?
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_frs_size_mismatch(static_cast<uint64_t>(blobSize),
+                               static_cast<uint64_t>(size))) {
+#else
   if (blobSize != size) {
+#endif
     return;
   }
 
@@ -393,7 +413,14 @@ nsresult FileReaderSync::SyncRead(nsIInputStream* aStream, char* aBuffer,
     }
 
     // An error.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_FAILED(rv) &&
+        fb_dom_frs_is_not_would_block(
+            static_cast<uint32_t>(rv),
+            static_cast<uint32_t>(NS_BASE_STREAM_WOULD_BLOCK))) {
+#else
     if (NS_FAILED(rv) && rv != NS_BASE_STREAM_WOULD_BLOCK) {
+#endif
       return rv;
     }
 
@@ -467,7 +494,12 @@ nsresult FileReaderSync::ConvertAsyncToSyncStream(
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_frs_stream_short_read(static_cast<uint64_t>(read),
+                                   static_cast<uint64_t>(aStreamSize))) {
+#else
   if (read != aStreamSize) {
+#endif
     return NS_ERROR_FAILURE;
   }
 

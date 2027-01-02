@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/HTMLTableRowElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/MappedDeclarationsBuilder.h"
 #include "mozilla/dom/BindingUtils.h"
 #include "mozilla/dom/ContentList.h"
@@ -68,7 +72,12 @@ int32_t HTMLTableRowElement::RowIndex() const {
   uint32_t numRows = rows->Length();
 
   for (uint32_t i = 0; i < numRows; i++) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_htrow_same_ptr(reinterpret_cast<uintptr_t>(rows->Item(i)),
+                              reinterpret_cast<uintptr_t>(this))) {
+#else
     if (rows->Item(i) == this) {
+#endif
       return i;
     }
   }
@@ -123,7 +132,11 @@ already_AddRefed<nsGenericHTMLElement> HTMLTableRowElement::InsertCell(
 
   nsCOMPtr<nsINode> nextSibling;
   // -1 means append, so should use null nextSibling
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_htrow_not_append_index(aIndex)) {
+#else
   if (aIndex != -1) {
+#endif
     nextSibling = cells->Item(aIndex);
     // Check whether we're inserting past end of list.  We want to avoid doing
     // this unless we really have to, since this has to walk all our kids.  If
@@ -163,7 +176,11 @@ void HTMLTableRowElement::DeleteCell(int32_t aValue, ErrorResult& aError) {
   HTMLCollection* cells = Cells();
 
   uint32_t refIndex;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_htrow_is_unset_index(aValue)) {
+#else
   if (aValue == -1) {
+#endif
     refIndex = cells->Length();
     if (refIndex == 0) {
       return;

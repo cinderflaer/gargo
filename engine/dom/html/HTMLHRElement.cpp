@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/HTMLHRElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/MappedDeclarationsBuilder.h"
 #include "mozilla/dom/HTMLHRElementBinding.h"
 #include "nsCSSProps.h"
@@ -64,7 +68,12 @@ void HTMLHRElement::MapAttributesIntoRule(MappedDeclarationsBuilder& aBuilder) {
 
   // align: enum
   const nsAttrValue* value = aBuilder.GetAttr(nsGkAtoms::align);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (value && fb_dom_hhr_is_enum_attr(static_cast<uint32_t>(value->Type()),
+                                       static_cast<uint32_t>(nsAttrValue::eEnum))) {
+#else
   if (value && value->Type() == nsAttrValue::eEnum) {
+#endif
     // Map align attribute into auto side margins
     switch (StyleTextAlign(value->GetEnumValue())) {
       case StyleTextAlign::Left:
@@ -95,7 +104,12 @@ void HTMLHRElement::MapAttributesIntoRule(MappedDeclarationsBuilder& aBuilder) {
       // for size=1, html.css has a special case rule that makes this work by
       // removing all but the top border.
       const nsAttrValue* value = aBuilder.GetAttr(nsGkAtoms::size);
-      if (value && value->Type() == nsAttrValue::eInteger) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+    if (value && fb_dom_hhr_is_int_attr(static_cast<uint32_t>(value->Type()),
+                                        static_cast<uint32_t>(nsAttrValue::eInteger))) {
+#else
+    if (value && value->Type() == nsAttrValue::eInteger) {
+#endif
         aBuilder.SetPixelValue(eCSSProperty_height,
                                (float)value->GetIntegerValue());
       }  // else use default value from html.css
@@ -109,7 +123,12 @@ void HTMLHRElement::MapAttributesIntoRule(MappedDeclarationsBuilder& aBuilder) {
     float sizePerSide;
     bool allSides = true;
     value = aBuilder.GetAttr(nsGkAtoms::size);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (value && fb_dom_hhr_is_int_attr(static_cast<uint32_t>(value->Type()),
+                                        static_cast<uint32_t>(nsAttrValue::eInteger))) {
+#else
     if (value && value->Type() == nsAttrValue::eInteger) {
+#endif
       sizePerSide = (float)value->GetIntegerValue() / 2.0f;
       if (sizePerSide < 1.0f) {
         // XXX When the pixel bug is fixed, all the special casing for

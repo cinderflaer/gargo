@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/cache/Context.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "CacheCommon.h"
 #include "NotifyUtils.h"
 #include "QuotaClientImpl.h"
@@ -790,7 +794,12 @@ Context::ActionRunnable::Run() {
       // Resolve was called synchronously from RunOnTarget().  We can
       // immediately move to completing now since we are sure RunOnTarget()
       // completed.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_cctx_is_resolving(static_cast<uint32_t>(mState),
+                                   static_cast<uint32_t>(STATE_RESOLVING))) {
+#else
       if (mState == STATE_RESOLVING) {
+#endif
         // Use recursion instead of switch case fall-through...  Seems slightly
         // easier to understand.
         Run();
@@ -952,13 +961,23 @@ void Context::Dispatch(SafeRefPtr<Action> aAction) {
   MOZ_DIAGNOSTIC_ASSERT(aAction);
   MOZ_DIAGNOSTIC_ASSERT(mState != STATE_CONTEXT_CANCELED);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cctx_is_canceled(static_cast<uint32_t>(mState),
+                              static_cast<uint32_t>(STATE_CONTEXT_CANCELED))) {
+#else
   if (mState == STATE_CONTEXT_CANCELED) {
+#endif
     return;
   }
 
   PendingAction* pending = mPendingActions.AppendElement();
   pending->mAction = std::move(aAction);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cctx_is_ready(static_cast<uint32_t>(mState),
+                           static_cast<uint32_t>(STATE_CONTEXT_READY))) {
+#else
   if (mState == STATE_CONTEXT_READY) {
+#endif
     DispatchPendingActions();
   }
 }
@@ -1017,7 +1036,12 @@ void Context::OnWriteLeaseAcquired(
     mWaitingForWriteLease = false;
     mWriteLeaseAction = nullptr;
 
-    if (mState == STATE_CONTEXT_CANCELED) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cctx_is_canceled(static_cast<uint32_t>(mState),
+                              static_cast<uint32_t>(STATE_CONTEXT_CANCELED))) {
+#else
+  if (mState == STATE_CONTEXT_CANCELED) {
+#endif
       aAction->CompleteOnInitiatingThread(NS_ERROR_ABORT);
     } else if (aWriteLease.isErr()) {
       // Without the dirty flag recorded on disk the action must not write.
@@ -1034,14 +1058,24 @@ void Context::OnWriteLeaseAcquired(
 Maybe<ClientDirectoryLock&> Context::MaybeDirectoryLockRef() const {
   NS_ASSERT_OWNINGTHREAD(Context);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cctx_is_preinit(static_cast<uint32_t>(mState),
+                             static_cast<uint32_t>(STATE_CONTEXT_PREINIT))) {
+#else
   if (mState == STATE_CONTEXT_PREINIT) {
+#endif
     MOZ_DIAGNOSTIC_ASSERT(!mInitRunnable);
     MOZ_DIAGNOSTIC_ASSERT(!mDirectoryLockHandle);
 
     return Nothing();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cctx_is_init(static_cast<uint32_t>(mState),
+                          static_cast<uint32_t>(STATE_CONTEXT_INIT))) {
+#else
   if (mState == STATE_CONTEXT_INIT) {
+#endif
     MOZ_DIAGNOSTIC_ASSERT(!mDirectoryLockHandle);
 
     return mInitRunnable->MaybeDirectoryLockRef();
@@ -1068,7 +1102,12 @@ void Context::CancelAll() {
 
   // In PREINIT state we have not dispatch the init action yet.  Just
   // forget it.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cctx_is_preinit(static_cast<uint32_t>(mState),
+                             static_cast<uint32_t>(STATE_CONTEXT_PREINIT))) {
+#else
   if (mState == STATE_CONTEXT_PREINIT) {
+#endif
     MOZ_DIAGNOSTIC_ASSERT(!mInitRunnable);
     mInitAction = nullptr;
 
@@ -1172,7 +1211,12 @@ void Context::Start() {
 
   // Previous context closing delayed our start, but then we were canceled.
   // In this case, just do nothing here.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cctx_is_canceled(static_cast<uint32_t>(mState),
+                              static_cast<uint32_t>(STATE_CONTEXT_CANCELED))) {
+#else
   if (mState == STATE_CONTEXT_CANCELED) {
+#endif
     MOZ_DIAGNOSTIC_ASSERT(!mInitRunnable);
     MOZ_DIAGNOSTIC_ASSERT(!mInitAction);
     // If we can't initialize the quota subsystem we will never be able to
@@ -1249,7 +1293,12 @@ void Context::OnQuotaInit(
     mState = STATE_CONTEXT_CANCELED;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cctx_is_canceled(static_cast<uint32_t>(mState),
+                              static_cast<uint32_t>(STATE_CONTEXT_CANCELED))) {
+#else
   if (mState == STATE_CONTEXT_CANCELED) {
+#endif
     if (NS_SUCCEEDED(aRv)) {
       aRv = NS_ERROR_ABORT;
     }

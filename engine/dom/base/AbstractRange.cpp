@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/AbstractRange.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/Assertions.h"
 #include "mozilla/ContentIterator.h"
 #include "mozilla/PresShell.h"
@@ -259,8 +263,19 @@ nsINode* AbstractRange::GetClosestCommonInclusiveAncestor(
   nsINode* endContainer = ShadowDOMSelectionHelpers::GetEndContainer(
       this, aAllowCrossShadowBoundary);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_arange_cross_shadow_yes(
+          static_cast<uint32_t>(aAllowCrossShadowBoundary),
+          static_cast<uint32_t>(AllowRangeCrossShadowBoundary::Yes))) {
+#else
   if (aAllowCrossShadowBoundary == AllowRangeCrossShadowBoundary::Yes) {
+#endif
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_arange_same_node(reinterpret_cast<uintptr_t>(startContainer),
+                                reinterpret_cast<uintptr_t>(endContainer))) {
+#else
     if (startContainer == endContainer) {
+#endif
       return startContainer;
     }
     // Since both the start container and the end container are
@@ -348,7 +363,12 @@ nsresult AbstractRange::SetStartAndEndInternal(
   }
 
   // Different root
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_arange_diff_root(reinterpret_cast<uintptr_t>(newStartRoot),
+                              reinterpret_cast<uintptr_t>(newEndRoot))) {
+#else
   if (newStartRoot != newEndRoot) {
+#endif
     if (aRange->IsStaticRange()) {
       // StaticRange allows nodes in different trees, so set start and end
       // accordingly
@@ -595,7 +615,13 @@ void AbstractRange::UnregisterClosestCommonInclusiveAncestor(
 
   // We don't want to waste time unmarking flags on nodes that are
   // being unlinked anyway.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_arange_is_not_unlinking(static_cast<uint32_t>(aIsUnlinking),
+                                     static_cast<uint32_t>(IsUnlinking::No)) &&
+      data->mRanges.isEmpty()) {
+#else
   if (aIsUnlinking == IsUnlinking::No && data->mRanges.isEmpty()) {
+#endif
     oldClosestCommonInclusiveAncestor
         ->ClearClosestCommonInclusiveAncestorForRangeInSelection();
     UnmarkDescendants(*oldClosestCommonInclusiveAncestor);

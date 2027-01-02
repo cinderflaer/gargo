@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/NavigateEvent.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/HoldDropJSObjects.h"
 #include "mozilla/PresShell.h"
 #include "mozilla/dom/AbortController.h"
@@ -210,7 +214,14 @@ void NavigateEvent::Intercept(const NavigationInterceptOptions& aOptions,
   // Step 9
   if (aOptions.mScroll.WasPassed()) {
     // Step 9.1
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (mScrollBehavior &&
+        fb_dom_nave_scroll_changed(
+            static_cast<uint32_t>(*mScrollBehavior),
+            static_cast<uint32_t>(aOptions.mScroll.Value()))) {
+#else
     if (mScrollBehavior && *mScrollBehavior != aOptions.mScroll.Value()) {
+#endif
       RefPtr<Document> document = GetAssociatedDocument();
       MaybeReportWarningToConsole(document, u"scroll"_ns, *mScrollBehavior,
                                   aOptions.mScroll.Value());
@@ -231,7 +242,13 @@ void NavigateEvent::Scroll(ErrorResult& aRv) {
   }
 
   // Step 2
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_nave_not_committed(
+          static_cast<uint32_t>(mInterceptionState),
+          static_cast<uint32_t>(InterceptionState::Committed))) {
+#else
   if (mInterceptionState != InterceptionState::Committed) {
+#endif
     aRv.ThrowInvalidStateError("NavigateEvent was not committed");
     return;
   }
@@ -300,7 +317,13 @@ void NavigateEvent::Finish(bool aDidFulfill) {
   MOZ_DIAGNOSTIC_ASSERT(mInterceptionState != InterceptionState::Finished);
 
   // Step 2
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_nave_is_intercepted(
+          static_cast<uint32_t>(mInterceptionState),
+          static_cast<uint32_t>(InterceptionState::Intercepted))) {
+#else
   if (mInterceptionState == InterceptionState::Intercepted) {
+#endif
     // Step 2.1
     MOZ_DIAGNOSTIC_ASSERT(!aDidFulfill);
 
@@ -315,7 +338,12 @@ void NavigateEvent::Finish(bool aDidFulfill) {
   }
 
   // Step 3
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_nave_is_none(static_cast<uint32_t>(mInterceptionState),
+                          static_cast<uint32_t>(InterceptionState::None))) {
+#else
   if (mInterceptionState == InterceptionState::None) {
+#endif
     return;
   }
 
@@ -446,12 +474,25 @@ void NavigateEvent::PotentiallyProcessScrollBehavior() {
                         mInterceptionState == InterceptionState::Scrolled);
 
   // Step 2
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_nave_is_scrolled(
+          static_cast<uint32_t>(mInterceptionState),
+          static_cast<uint32_t>(InterceptionState::Scrolled))) {
+#else
   if (mInterceptionState == InterceptionState::Scrolled) {
+#endif
     return;
   }
 
   // Step 3
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (mScrollBehavior &&
+      fb_dom_nave_is_manual_scroll(
+          static_cast<uint32_t>(*mScrollBehavior),
+          static_cast<uint32_t>(NavigationScrollBehavior::Manual))) {
+#else
   if (mScrollBehavior && *mScrollBehavior == NavigationScrollBehavior::Manual) {
+#endif
     return;
   }
 
@@ -506,7 +547,12 @@ void NavigateEvent::ProcessScrollBehavior() {
   mInterceptionState = InterceptionState::Scrolled;
 
   // Step 3
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_nave_is_traverse(static_cast<uint32_t>(mNavigationType),
+                              static_cast<uint32_t>(NavigationType::Traverse))) {
+#else
   if (mNavigationType == NavigationType::Traverse) {
+#endif
     RefPtr<Document> document = GetAssociatedDocument();
     RestoreScrollPositionData(document, mLastScrollGeneration);
     return;

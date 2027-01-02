@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/IndexedDatabase.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "IDBDatabase.h"
 #include "IndexedDatabaseInlines.h"
 #include "MainThreadUtils.h"
@@ -129,7 +133,12 @@ bool ReadBlobOrFile(JSStructuredCloneReader* aReader, uint32_t aTag,
   CopyUTF8toUTF16(type, aRetval->type);
 
   // Blobs are done.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_idbdb_is_blob(static_cast<uint32_t>(aTag),
+                           static_cast<uint32_t>(SCTAG_DOM_BLOB))) {
+#else
   if (aTag == SCTAG_DOM_BLOB) {
+#endif
     return true;
   }
 
@@ -137,7 +146,13 @@ bool ReadBlobOrFile(JSStructuredCloneReader* aReader, uint32_t aTag,
              aTag == SCTAG_DOM_FILE_WITHOUT_LASTMODIFIEDDATE);
 
   int64_t lastModifiedDate;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_idbdb_is_file_no_lmd(
+          static_cast<uint32_t>(aTag),
+          static_cast<uint32_t>(SCTAG_DOM_FILE_WITHOUT_LASTMODIFIEDDATE))) {
+#else
   if (aTag == SCTAG_DOM_FILE_WITHOUT_LASTMODIFIEDDATE) {
+#endif
     lastModifiedDate = INT64_MAX;
   } else {
     if (NS_WARN_IF(!JS_ReadBytes(aReader, &lastModifiedDate,
@@ -387,7 +402,12 @@ JSObject* CommonStructuredCloneReadCallback(
                 "You changed our structured clone tag values and just ate "
                 "everyone's IndexedDB data.  I hope you are happy.");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_idbdb_is_urlsp(static_cast<uint32_t>(aTag),
+                            static_cast<uint32_t>(SCTAG_DOM_URLSEARCHPARAMS))) {
+#else
   if (aTag == SCTAG_DOM_URLSEARCHPARAMS) {
+#endif
     // Protect the result from a moving GC in ~RefPtr.
     JS::Rooted<JSObject*> result(aCx);
 
@@ -461,7 +481,12 @@ JSObject* CommonStructuredCloneReadCallback(
           return nullptr;
         }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_idbdb_not_file(static_cast<uint32_t>(tag),
+                                  static_cast<uint32_t>(SCTAG_DOM_FILE))) {
+#else
         if (tag != SCTAG_DOM_FILE) {
+#endif
           MOZ_ASSERT(false, "Unexpected tag!");
 
           return nullptr;

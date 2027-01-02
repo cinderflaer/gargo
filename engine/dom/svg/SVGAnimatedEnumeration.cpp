@@ -4,6 +4,10 @@
 
 #include "SVGAnimatedEnumeration.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "SMILEnumType.h"
 #include "SVGAttrTearoffTable.h"
 #include "mozilla/SMILValue.h"
@@ -62,7 +66,13 @@ bool SVGAnimatedEnumeration::SetBaseValueAtom(const nsAtom* aValue,
 
   while (mapping && mapping->mKey) {
     if (aValue == mapping->mKey) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_sae_needs_base_update(mIsBaseSet ? 1u : 0u,
+                                       static_cast<uint8_t>(mBaseVal),
+                                       static_cast<uint8_t>(mapping->mVal))) {
+#else
       if (!mIsBaseSet || mBaseVal != mapping->mVal) {
+#endif
         mIsBaseSet = true;
         // We don't need to call DidChange* here - we're only called by
         // SVGElement::ParseAttribute under Element::SetAttr,
@@ -86,7 +96,12 @@ nsAtom* SVGAnimatedEnumeration::GetBaseValueAtom(SVGElement* aSVGElement) {
   const SVGEnumMapping* mapping = GetMapping(aSVGElement);
 
   while (mapping && mapping->mKey) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_sae_val_eq(static_cast<uint8_t>(mBaseVal),
+                          static_cast<uint8_t>(mapping->mVal))) {
+#else
     if (mBaseVal == mapping->mVal) {
+#endif
       return mapping->mKey;
     }
     mapping++;
@@ -120,7 +135,13 @@ void SVGAnimatedEnumeration::SetBaseValue(uint16_t aValue,
 
 void SVGAnimatedEnumeration::SetAnimValue(uint16_t aValue,
                                           SVGElement* aSVGElement) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sae_anim_unchanged(mIsAnimated ? 1u : 0u,
+                                static_cast<uint8_t>(aValue),
+                                static_cast<uint8_t>(mAnimVal))) {
+#else
   if (mIsAnimated && aValue == mAnimVal) {
+#endif
     return;
   }
   mAnimVal = aValue;
@@ -194,7 +215,12 @@ nsresult SVGAnimatedEnumeration::SMILEnum::SetAnimValue(
     const SMILValue& aValue) {
   NS_ASSERTION(aValue.mType == SMILEnumType::Singleton(),
                "Unexpected type to assign animated value");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sae_is_same_ptr(reinterpret_cast<uintptr_t>(aValue.mType),
+                             reinterpret_cast<uintptr_t>(SMILEnumType::Singleton()))) {
+#else
   if (aValue.mType == SMILEnumType::Singleton()) {
+#endif
     MOZ_ASSERT(aValue.mU.mUint <= USHRT_MAX,
                "Very large enumerated value - too big for uint16_t");
     mVal->SetAnimValue(uint16_t(aValue.mU.mUint), mSVGElement);

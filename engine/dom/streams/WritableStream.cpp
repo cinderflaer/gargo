@@ -3,6 +3,10 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "StreamUtils.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "WritableStreamAbstract.h"
 #include "WritableStreamDefaultControllerAbstract.h"
 #include "WritableStreamDefaultWriterAbstract.h"
@@ -50,7 +54,13 @@ NS_INTERFACE_MAP_END
 WritableStream::WritableStream(nsIGlobalObject* aGlobal,
                                HoldDropJSObjectsCaller aHoldDropCaller)
     : mGlobal(aGlobal), mHoldDropCaller(aHoldDropCaller) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wstr_is_implicit_caller(
+          static_cast<uint32_t>(mHoldDropCaller),
+          static_cast<uint32_t>(HoldDropJSObjectsCaller::Implicit))) {
+#else
   if (mHoldDropCaller == HoldDropJSObjectsCaller::Implicit) {
+#endif
     mozilla::HoldJSObjects(this);
   }
 }
@@ -59,13 +69,25 @@ WritableStream::WritableStream(const GlobalObject& aGlobal,
                                HoldDropJSObjectsCaller aHoldDropCaller)
     : mGlobal(do_QueryInterface(aGlobal.GetAsSupports())),
       mHoldDropCaller(aHoldDropCaller) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wstr_is_implicit_caller(
+          static_cast<uint32_t>(mHoldDropCaller),
+          static_cast<uint32_t>(HoldDropJSObjectsCaller::Implicit))) {
+#else
   if (mHoldDropCaller == HoldDropJSObjectsCaller::Implicit) {
+#endif
     mozilla::HoldJSObjects(this);
   }
 }
 
 WritableStream::~WritableStream() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wstr_is_implicit_caller(
+          static_cast<uint32_t>(mHoldDropCaller),
+          static_cast<uint32_t>(HoldDropJSObjectsCaller::Implicit))) {
+#else
   if (mHoldDropCaller == HoldDropJSObjectsCaller::Implicit) {
+#endif
     mozilla::DropJSObjects(this);
   }
 }
@@ -91,7 +113,12 @@ void WritableStream::DealWithRejection(JSContext* aCx,
                                        ErrorResult& aRv) {
   // Step 1. Let state be stream.[[state]].
   // Step 2. If state is "writable",
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wstr_is_writable(static_cast<uint32_t>(mState),
+                              static_cast<uint32_t>(WriterState::Writable))) {
+#else
   if (mState == WriterState::Writable) {
+#endif
     // Step 2.1. Perform ! WritableStreamStartErroring(stream, error).
     StartErroring(aCx, aError, aRv);
 
@@ -218,7 +245,12 @@ void WritableStream::FinishInFlightClose() {
              mState == WriterState::Erroring);
 
   // Step 6. If state is "erroring",
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wstr_is_erroring(static_cast<uint32_t>(mState),
+                              static_cast<uint32_t>(WriterState::Erroring))) {
+#else
   if (mState == WriterState::Erroring) {
+#endif
     // Step 6.1. Set stream.[[storedError]] to undefined.
     mStoredError.setUndefined();
 
@@ -424,7 +456,12 @@ void WritableStream::UpdateBackpressure(bool aBackpressure) {
 
   // Step 4. If writer is not undefined and backpressure is not
   // stream.[[backpressure]],
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (writer && fb_dom_wstr_backpressure_changed(aBackpressure ? 1u : 0u,
+                                                 mBackpressure ? 1u : 0u)) {
+#else
   if (writer && aBackpressure != mBackpressure) {
+#endif
     // Step 4.1. If backpressure is true, set writer.[[readyPromise]] to a new
     // promise.
     if (aBackpressure) {

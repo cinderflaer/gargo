@@ -4,6 +4,10 @@
 
 #include "UDPSocketParent.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "UDPSocket.h"
 #include "mozilla/dom/ContentParent.h"
 #include "mozilla/ipc/InputStreamUtils.h"
@@ -138,7 +142,12 @@ nsresult UDPSocketParent::BindInternal(const nsCString& aHost,
     PRNetAddr prAddr;
     PR_InitializeNetAddr(PR_IpAddrAny, aPort, &prAddr);
     PRStatus status = PR_StringToNetAddr(aHost.get(), &prAddr);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_udpp_pr_failed(static_cast<int32_t>(status),
+                              static_cast<int32_t>(PR_SUCCESS))) {
+#else
     if (status != PR_SUCCESS) {
+#endif
       return NS_ERROR_FAILURE;
     }
 
@@ -161,7 +170,12 @@ nsresult UDPSocketParent::BindInternal(const nsCString& aHost,
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_udpp_is_inet(static_cast<uint16_t>(family),
+                          static_cast<uint16_t>(nsINetAddr::FAMILY_INET))) {
+#else
   if (family == nsINetAddr::FAMILY_INET) {
+#endif
     rv = sock->SetMulticastLoopback(aLoopback);
     if (NS_WARN_IF(NS_FAILED(rv))) {
       return rv;
@@ -315,18 +329,35 @@ mozilla::ipc::IPCResult UDPSocketParent::RecvOutgoingData(
     return IPC_OK();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!mFilter &&
+      fb_dom_udpp_is_ipc_stream(static_cast<uint32_t>(aData.type()),
+                                static_cast<uint32_t>(UDPData::TIPCStream))) {
+#else
   if (!mFilter && aData.type() == UDPData::TIPCStream) {
+#endif
     return IPC_FAIL(this, "IPCStream payload requires a filter");
   }
 
   nsresult rv;
   if (mFilter) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_udpp_not_net_addr(static_cast<uint32_t>(aAddr.type()),
+                                 static_cast<uint32_t>(UDPSocketAddr::TNetAddr))) {
+#else
     if (aAddr.type() != UDPSocketAddr::TNetAddr) {
+#endif
       return IPC_OK();
     }
 
     // TODO, Packet filter doesn't support input stream yet.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_udpp_not_byte_array(
+            static_cast<uint32_t>(aData.type()),
+            static_cast<uint32_t>(UDPData::TArrayOfuint8_t))) {
+#else
     if (aData.type() != UDPData::TArrayOfuint8_t) {
+#endif
       return IPC_OK();
     }
 
