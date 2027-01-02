@@ -820,13 +820,21 @@ nsresult SharedStringBundle::GetSimpleEnumerationImpl(
 
 NS_IMETHODIMP
 StringMapEnumerator::HasMoreElements(bool* aHasMore) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aHasMore = fb_xpcom_sb3_idx_lt_cnt(mIndex, mStringMap->Count()) != 0u;
+#else
   *aHasMore = mIndex < mStringMap->Count();
+#endif
   return NS_OK;
 }
 
 NS_IMETHODIMP
 StringMapEnumerator::GetNext(nsISupports** aNext) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sb3_idx_ge_cnt(mIndex, mStringMap->Count()) != 0u) {
+#else
   if (mIndex >= mStringMap->Count()) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -835,7 +843,11 @@ StringMapEnumerator::GetNext(nsISupports** aNext) {
 
   elem.forget(aNext);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mIndex = fb_xpcom_sb3_inc_idx(mIndex);
+#else
   mIndex++;
+#endif
   return NS_OK;
 }
 
@@ -843,7 +855,11 @@ nsresult nsStringBundleBase::FormatString(const char16_t* aFormatStr,
                                           const nsTArray<nsString>& aParams,
                                           nsAString& aResult) {
   auto length = aParams.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ENSURE_ARG(fb_xpcom_sb3_fmt_len_ok(static_cast<uint64_t>(length)) != 0u);
+#else
   NS_ENSURE_ARG(length <= 10);  // enforce 10-parameter limit
+#endif
 
   // implementation note: you would think you could use vsmprintf
   // to build up an arbitrary length array.. except that there
@@ -851,6 +867,24 @@ nsresult nsStringBundleBase::FormatString(const char16_t* aFormatStr,
   // Don't believe me? See:
   //   http://www.eskimo.com/~scs/C-faq/q15.13.html
   // -alecf
+#ifdef MOZ_FIREBLOOD_GECKO
+  nsTextFormatter::ssprintf(
+      aResult, aFormatStr,
+      fb_xpcom_sb3_has_param(static_cast<uint64_t>(length), 1u) != 0u
+          ? aParams[0].get()
+          : nullptr,
+      fb_xpcom_sb3_has_param(static_cast<uint64_t>(length), 2u) != 0u
+          ? aParams[1].get()
+          : nullptr,
+      length >= 3 ? aParams[2].get() : nullptr,
+      length >= 4 ? aParams[3].get() : nullptr,
+      length >= 5 ? aParams[4].get() : nullptr,
+      length >= 6 ? aParams[5].get() : nullptr,
+      length >= 7 ? aParams[6].get() : nullptr,
+      length >= 8 ? aParams[7].get() : nullptr,
+      length >= 9 ? aParams[8].get() : nullptr,
+      length >= 10 ? aParams[9].get() : nullptr);
+#else
   nsTextFormatter::ssprintf(aResult, aFormatStr,
                             length >= 1 ? aParams[0].get() : nullptr,
                             length >= 2 ? aParams[1].get() : nullptr,
@@ -862,6 +896,7 @@ nsresult nsStringBundleBase::FormatString(const char16_t* aFormatStr,
                             length >= 8 ? aParams[7].get() : nullptr,
                             length >= 9 ? aParams[8].get() : nullptr,
                             length >= 10 ? aParams[9].get() : nullptr);
+#endif
 
   return NS_OK;
 }
@@ -892,7 +927,11 @@ nsStringBundleService::~nsStringBundleService() {
 
 nsresult nsStringBundleService::Init() {
   nsCOMPtr<nsIObserverService> os = mozilla::services::GetObserverService();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sb3_has_os(os ? 1u : 0u) != 0u) {
+#else
   if (os) {
+#endif
     os->AddObserver(this, "memory-pressure", true);
     os->AddObserver(this, "profile-do-change", true);
     os->AddObserver(this, "chrome-flush-caches", true);
@@ -936,7 +975,12 @@ void nsStringBundleService::flushBundleCache(bool ignoreShared) {
     UniquePtr<bundleCacheEntry_t> entry(mBundleCache.popFirst());
     auto* bundle = nsStringBundleBase::Cast(entry->mBundle);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_sb3_should_keep_entry(ignoreShared ? 1u : 0u,
+                                       bundle->IsShared() ? 1u : 0u) != 0u) {
+#else
     if (ignoreShared && bundle->IsShared()) {
+#endif
       newList.insertBack(entry.release());
     } else {
       mBundleMap.Remove(entry->mHashKey);
@@ -958,7 +1002,11 @@ void nsStringBundleService::SendContentBundles(ContentParent* aContentParent) {
   for (auto* entry : mSharedBundles) {
     auto bundle = SharedStringBundle::Cast(entry->mBundle);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_sb3_is_inited(bundle->Initialized() ? 1u : 0u) != 0u) {
+#else
     if (bundle->Initialized()) {
+#endif
       bundles.AppendElement(bundle->GetDescriptor());
     }
   }
@@ -988,7 +1036,11 @@ void nsStringBundleService::RegisterContentBundle(
       PromiseFlatCString(aBundleURL).get());
   bundle->SetMapFile(std::move(aMapHandle));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sb3_has_proxy(proxy ? 1u : 0u) != 0u) {
+#else
   if (proxy) {
+#endif
     proxy->Retarget(bundle);
   }
 
@@ -1004,7 +1056,11 @@ nsStringBundleService::CreateBundle(const char* aURLSpec,
 
   RefPtr<SharedStringBundle> shared;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sb3_has_cache_entry(cacheEntry ? 1u : 0u) != 0u) {
+#else
   if (cacheEntry) {
+#endif
     // Remove the entry from the list so it can be re-inserted at the back.
     cacheEntry->remove();
 
@@ -1012,7 +1068,12 @@ nsStringBundleService::CreateBundle(const char* aURLSpec,
   } else {
     nsCOMPtr<nsIStringBundle> bundle;
     bool isContent = IsContentBundle(key);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_sb3_need_plain_bundle(
+            isContent ? 1u : 0u, XRE_IsParentProcess() ? 1u : 0u) != 0u) {
+#else
     if (!isContent || !XRE_IsParentProcess()) {
+#endif
       bundle = MakeBundle<nsStringBundle>(aURLSpec);
     }
 
@@ -1029,8 +1090,13 @@ nsStringBundleService::CreateBundle(const char* aURLSpec,
     // bundle, we create a temporary proxy, which points to a non-shared
     // bundle initially, and is retarged to a shared memory bundle when it
     // becomes available.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_sb3_is_content_bundle(isContent ? 1u : 0u) != 0u) {
+      if (fb_xpcom_sb3_is_parent_proc(XRE_IsParentProcess() ? 1u : 0u) != 0u) {
+#else
     if (isContent) {
       if (XRE_IsParentProcess()) {
+#endif
         shared = MakeBundle<SharedStringBundle>(aURLSpec);
         bundle = shared;
       } else {
@@ -1041,7 +1107,11 @@ nsStringBundleService::CreateBundle(const char* aURLSpec,
     cacheEntry = insertIntoCache(bundle.forget(), key);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sb3_has_shared(shared ? 1u : 0u) != 0u) {
+#else
   if (shared) {
+#endif
     mSharedBundles.insertBack(cacheEntry);
   } else {
     mBundleCache.insertBack(cacheEntry);
@@ -1057,7 +1127,11 @@ nsStringBundleService::CreateBundle(const char* aURLSpec,
 UniquePtr<bundleCacheEntry_t> nsStringBundleService::evictOneEntry() {
   for (auto* entry : mBundleCache) {
     auto* bundle = nsStringBundleBase::Cast(entry->mBundle);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_sb3_is_not_shared(bundle->IsShared() ? 1u : 0u) != 0u) {
+#else
     if (!bundle->IsShared()) {
+#endif
       entry->remove();
       mBundleMap.Remove(entry->mHashKey);
       return UniquePtr<bundleCacheEntry_t>(entry);
@@ -1070,7 +1144,12 @@ bundleCacheEntry_t* nsStringBundleService::insertIntoCache(
     already_AddRefed<nsIStringBundle> aBundle, const nsACString& aHashKey) {
   UniquePtr<bundleCacheEntry_t> cacheEntry;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sb3_is_cache_full(mBundleMap.Count(), MAX_CACHED_BUNDLES) !=
+      0u) {
+#else
   if (mBundleMap.Count() >= MAX_CACHED_BUNDLES) {
+#endif
     cacheEntry = evictOneEntry();
   }
 

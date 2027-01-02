@@ -733,7 +733,13 @@ LocaleService::NegotiateLanguages(const nsTArray<nsCString>& aRequested,
       "If specified, default locale must be a well-formed BCP47 language tag.");
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ls4_is_lookup_empty_def(aStrategy, kLangNegStrategyLookup,
+                                       aDefaultLocale.IsEmpty() ? 1u : 0u) !=
+      0u) {
+#else
   if (aStrategy == kLangNegStrategyLookup && aDefaultLocale.IsEmpty()) {
+#endif
     NS_WARNING(
         "Default locale should be specified when using lookup strategy.");
   }
@@ -752,16 +758,18 @@ LocaleService::NegotiateLanguages(const nsTArray<nsCString>& aRequested,
   }
 
 #ifdef MOZ_FIREBLOOD_GECKO
-  if (aRequested.Length() <= 64 && aAvailable.Length() <= 256) {
+  if (fb_xpcom_ls4_can_use_fb_langneg(
+          static_cast<uint64_t>(aRequested.Length()),
+          static_cast<uint64_t>(aAvailable.Length())) != 0u) {
     nsAutoCString fbReq, fbAvail;
     for (size_t i = 0; i < aRequested.Length(); i++) {
-      if (i > 0) {
+      if (fb_xpcom_ls4_need_sep(static_cast<uint64_t>(i)) != 0u) {
         fbReq.Append(',');
       }
       fbReq.Append(aRequested[i]);
     }
     for (size_t i = 0; i < aAvailable.Length(); i++) {
-      if (i > 0) {
+      if (fb_xpcom_ls4_need_sep(static_cast<uint64_t>(i)) != 0u) {
         fbAvail.Append(',');
       }
       fbAvail.Append(aAvailable[i]);
@@ -781,7 +789,7 @@ LocaleService::NegotiateLanguages(const nsTArray<nsCString>& aRequested,
                                    static_cast<size_t>(fbOutLen));
       for (const nsACString& tok :
            nsCCharSeparatedTokenizer(outSub, ',').ToRange()) {
-        if (!tok.IsEmpty()) {
+        if (fb_xpcom_ls4_is_non_empty(tok.IsEmpty() ? 1u : 0u) != 0u) {
           aRetVal.AppendElement(nsCString(tok));
         }
       }
@@ -797,7 +805,11 @@ LocaleService::NegotiateLanguages(const nsTArray<nsCString>& aRequested,
 
 NS_IMETHODIMP
 LocaleService::GetRequestedLocales(nsTArray<nsCString>& aRetVal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ls4_is_req_empty(mRequestedLocales.IsEmpty() ? 1u : 0u) != 0u) {
+#else
   if (mRequestedLocales.IsEmpty()) {
+#endif
     ReadRequestedLocales(mRequestedLocales);
   }
 
@@ -830,7 +842,11 @@ LocaleService::GetRequestedLocale(nsACString& aRetVal) {
 NS_IMETHODIMP
 LocaleService::SetRequestedLocales(const nsTArray<nsCString>& aRequested) {
   MOZ_ASSERT(mIsServer, "This should only be called in the server mode.");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ls4_is_server(mIsServer ? 1u : 0u) == 0u) {
+#else
   if (!mIsServer) {
+#endif
     return NS_ERROR_UNEXPECTED;
   }
 
@@ -846,14 +862,17 @@ LocaleService::SetRequestedLocales(const nsTArray<nsCString>& aRequested) {
                     reinterpret_cast<const uint8_t*>(locale.BeginReading()),
                     locale.Length(), fbCanonBuf, sizeof(fbCanonBuf),
                     &fbCanonLen) == 1 &&
-                fbCanonLen > 0 && fbCanonLen <= sizeof(fbCanonBuf);
+                fb_xpcom_ls4_is_canon_len_ok(
+                    fbCanonLen, static_cast<uint64_t>(sizeof(fbCanonBuf))) !=
+                    0u;
     if (!fbOk) {
       fbOk = !locale.IsEmpty() && locale.Length() <= sizeof(fbCanonBuf) &&
              fb_langid_canonicalize(
                  reinterpret_cast<const uint8_t*>(locale.BeginReading()),
                  locale.Length(), fbCanonBuf, sizeof(fbCanonBuf),
                  &fbCanonLen) == 0 &&
-             fbCanonLen > 0 && fbCanonLen <= sizeof(fbCanonBuf);
+             fb_xpcom_ls4_is_canon_len_ok(
+                 fbCanonLen, static_cast<uint64_t>(sizeof(fbCanonBuf))) != 0u;
     }
     if (fbOk) {
       locale.Assign(reinterpret_cast<const char*>(fbCanonBuf),
@@ -869,7 +888,11 @@ LocaleService::SetRequestedLocales(const nsTArray<nsCString>& aRequested) {
     }
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ls4_need_comma(str.IsEmpty() ? 1u : 0u) != 0u) {
+#else
     if (!str.IsEmpty()) {
+#endif
       str.AppendLiteral(",");
     }
     str.Append(locale);
@@ -886,7 +909,12 @@ LocaleService::GetAvailableLocales(nsTArray<nsCString>& aRetVal) {
     return NS_ERROR_UNEXPECTED;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ls4_is_avail_empty(mAvailableLocales.IsEmpty() ? 1u : 0u) !=
+      0u) {
+#else
   if (mAvailableLocales.IsEmpty()) {
+#endif
     // If there are no available locales set, it means that L10nRegistry
     // did not register its locale pool yet. The best course of action
     // is to use packaged locales until that happens.
@@ -904,8 +932,18 @@ LocaleService::GetIsAppLocaleRTL(bool* aRetVal) {
 }
 
 static bool OverrideEnabled(const nsACString& aOverridePref) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_ls4_override_enabled(
+             aOverridePref.IsEmpty() ? 1u : 0u,
+             (!aOverridePref.IsEmpty() &&
+              Preferences::GetBool(PromiseFlatCString(aOverridePref).get(),
+                                   false))
+                 ? 1u
+                 : 0u) != 0u;
+#else
   return !aOverridePref.IsEmpty() &&
          Preferences::GetBool(PromiseFlatCString(aOverridePref).get(), false);
+#endif
 }
 
 NS_IMETHODIMP
@@ -919,7 +957,13 @@ LocaleService::IsLocalizedEnough(const nsACString& aFtlPath,
 
   float coverage = 1.0f;
   ffi::l10nregistry_get_coverage(&aFtlPath, &coverage);
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aRetVal =
+      fb_xpcom_ls4_coverage_ok(static_cast<double>(coverage), aMinCoverage) !=
+      0u;
+#else
   *aRetVal = static_cast<double>(coverage) >= aMinCoverage;
+#endif
   return NS_OK;
 }
 
@@ -965,7 +1009,12 @@ LocaleService::SetAvailableLocales(const nsTArray<nsCString>& aAvailable) {
 
 NS_IMETHODIMP
 LocaleService::GetPackagedLocales(nsTArray<nsCString>& aRetVal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ls4_is_packaged_empty(mPackagedLocales.IsEmpty() ? 1u : 0u) !=
+      0u) {
+#else
   if (mPackagedLocales.IsEmpty()) {
+#endif
     InitPackagedLocales();
   }
   aRetVal = mPackagedLocales.Clone();
@@ -974,7 +1023,11 @@ LocaleService::GetPackagedLocales(nsTArray<nsCString>& aRetVal) {
 
 NS_IMETHODIMP
 LocaleService::GetEllipsis(nsAString& aRetVal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ls4_is_app_empty(mAppLocales.IsEmpty() ? 1u : 0u) != 0u) {
+#else
   if (mAppLocales.IsEmpty()) {
+#endif
     NegotiateAppLocales(mAppLocales);
   }
   ffi::locale_service_ellipsis(&mAppLocales[0], &aRetVal);
@@ -1013,12 +1066,22 @@ LocaleService::GetAcceptLanguages(nsTArray<nsCString>& aRetVal) {
   nsAutoCString acceptLang;
 
   // if there is a user (or locked) value, use it
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ls4_has_pref_override(
+          Preferences::HasUserValue(ACCEPT_LANGUAGES_PREF) ? 1u : 0u,
+          Preferences::IsLocked(ACCEPT_LANGUAGES_PREF) ? 1u : 0u) != 0u) {
+#else
   if (Preferences::HasUserValue(ACCEPT_LANGUAGES_PREF) ||
       Preferences::IsLocked(ACCEPT_LANGUAGES_PREF)) {
+#endif
     Preferences::GetCString(ACCEPT_LANGUAGES_PREF, acceptLang);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ls4_is_accept_empty(acceptLang.IsEmpty() ? 1u : 0u) == 0u) {
+#else
   if (!acceptLang.IsEmpty()) {
+#endif
     for (const nsACString& part :
          nsCCharSeparatedTokenizer(acceptLang, ',').ToRange()) {
       nsAutoCString locale(part);
@@ -1041,7 +1104,11 @@ LocaleService::GetAcceptLanguages(nsTArray<nsCString>& aRetVal) {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ls4_is_retval_empty(aRetVal.IsEmpty() ? 1u : 0u) != 0u) {
+#else
   if (aRetVal.IsEmpty()) {
+#endif
     // if we need to fetch the default value, do that instead
     if (mAppLocales.IsEmpty()) {
       NegotiateAppLocales(mAppLocales);
@@ -1063,7 +1130,11 @@ LocaleService::GetFontLanguageGroup(nsACString& aRetVal) {
   if (Preferences::HasUserValue(FONT_LANGUAGE_GROUP_PREF) ||
       Preferences::IsLocked(FONT_LANGUAGE_GROUP_PREF)) {
     nsresult rv = Preferences::GetCString(FONT_LANGUAGE_GROUP_PREF, aRetVal);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ls4_rv_ok(static_cast<uint32_t>(rv)) != 0u) {
+#else
     if (NS_SUCCEEDED(rv)) {
+#endif
       return NS_OK;
     }
   }

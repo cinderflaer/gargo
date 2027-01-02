@@ -819,7 +819,11 @@ nsBinaryInputStream::ReadCString(nsACString& aString) {
   uint32_t length, bytesRead;
 
   rv = Read32(&length);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_bs3_rv_failed(static_cast<uint32_t>(rv)) != 0u) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     return rv;
   }
 
@@ -829,7 +833,11 @@ nsBinaryInputStream::ReadCString(nsACString& aString) {
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_bs3_bytes_ne(bytesRead, length) != 0u) {
+#else
   if (bytesRead != length) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -875,7 +883,11 @@ static nsresult WriteSegmentToString(nsIInputStream* aStream, void* aClosure,
   *aWriteCount = aCount;
 
   // if the last Write had an odd-number of bytes read, then
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_bs3_has_carryover(closure->mHasCarryoverByte ? 1u : 0u) != 0u) {
+#else
   if (closure->mHasCarryoverByte) {
+#endif
     // re-create the two-byte sequence we want to work with
     char bytes[2] = {closure->mCarryoverByte, *aFromSegment};
     *cursor = *(char16_t*)bytes;
@@ -897,7 +909,11 @@ static nsresult WriteSegmentToString(nsIInputStream* aStream, void* aClosure,
       reinterpret_cast<const char16_t*>(aFromSegment);
 
   // calculate number of full characters in segment (aCount could be odd!)
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t segmentLength = fb_xpcom_bs3_half_count(aCount);
+#else
   uint32_t segmentLength = aCount / sizeof(char16_t);
+#endif
 
   // copy all data into our aligned buffer.  byte swap if necessary.
   // cursor may be unaligned, so we cannot use copyAndSwapToBigEndian directly
@@ -909,7 +925,11 @@ static nsresult WriteSegmentToString(nsIInputStream* aStream, void* aClosure,
   // remember this is the modifed aCount and aFromSegment,
   // so that will take into account the fact that we might have
   // skipped the first byte in the buffer
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_bs3_is_odd_len(aCount) != 0u) {
+#else
   if (aCount % sizeof(char16_t) != 0) {
+#endif
     // we must have had a carryover byte, that we'll need the next
     // time around
     closure->mCarryoverByte = aFromSegment[aCount - 1];
@@ -929,7 +949,11 @@ nsBinaryInputStream::ReadString(nsAString& aString) {
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_bs3_is_len_zero(length) != 0u) {
+#else
   if (length == 0) {
+#endif
     aString.Truncate();
     return NS_OK;
   }
@@ -981,7 +1005,11 @@ nsresult nsBinaryInputStream::ReadBytesToBuffer(uint32_t aLength,
 NS_IMETHODIMP
 nsBinaryInputStream::ReadBytes(uint32_t aLength, char** aResult) {
   char* s = static_cast<char*>(malloc(aLength));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_bs3_is_alloc_null(s ? 1u : 0u) != 0u) {
+#else
   if (!s) {
+#endif
     return NS_ERROR_OUT_OF_MEMORY;
   }
 
@@ -1012,7 +1040,11 @@ NS_IMETHODIMP
 nsBinaryInputStream::ReadArrayBuffer(uint64_t aLength,
                                      JS::Handle<JS::Value> aBuffer,
                                      JSContext* aCx, uint64_t* aReadLength) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_bs3_is_obj_check(aBuffer.isObject() ? 1u : 0u) == 0u) {
+#else
   if (!aBuffer.isObject()) {
+#endif
     return NS_ERROR_FAILURE;
   }
   JS::Rooted<JSObject*> buffer(aCx, &aBuffer.toObject());
@@ -1021,15 +1053,29 @@ nsBinaryInputStream::ReadArrayBuffer(uint64_t aLength,
   }
 
   size_t bufferLength = JS::GetArrayBufferByteLength(buffer);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_bs3_is_buf_too_small(static_cast<uint64_t>(bufferLength),
+                                    aLength) != 0u) {
+#else
   if (bufferLength < aLength) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_bs3_is_immutable_ab(
+          JS::IsImmutableArrayBufferMaybeShared(buffer) ? 1u : 0u) != 0u) {
+#else
   if (JS::IsImmutableArrayBufferMaybeShared(buffer)) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t bufSize = fb_xpcom_bs3_clamp_buf_4k(aLength);
+#else
   uint32_t bufSize = std::min<uint64_t>(aLength, 4096);
+#endif
   auto buf = std::make_unique<char[]>(bufSize);
 
   uint64_t pos = 0;
@@ -1037,14 +1083,22 @@ nsBinaryInputStream::ReadArrayBuffer(uint64_t aLength,
   do {
     // Read data into temporary buffer.
     uint32_t bytesRead;
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t amount = fb_xpcom_bs3_clamp_read_amt(aLength - pos, bufSize);
+#else
     uint32_t amount = std::min<uint64_t>(aLength - pos, bufSize);
+#endif
     nsresult rv = Read(buf.get(), amount, &bytesRead);
     if (NS_WARN_IF(NS_FAILED(rv))) {
       return rv;
     }
     MOZ_ASSERT(bytesRead <= amount);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_bs3_is_zero_read(bytesRead) != 0u) {
+#else
     if (bytesRead == 0) {
+#endif
       break;
     }
 
@@ -1052,14 +1106,25 @@ nsBinaryInputStream::ReadArrayBuffer(uint64_t aLength,
 
     JS::AutoCheckCannotGC nogc;
     bool isShared;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_bs3_buf_len_changed(
+            static_cast<uint64_t>(bufferLength),
+            static_cast<uint64_t>(JS::GetArrayBufferByteLength(buffer))) !=
+        0u) {
+#else
     if (bufferLength != JS::GetArrayBufferByteLength(buffer)) {
+#endif
       return NS_ERROR_FAILURE;
     }
 
     char* data = reinterpret_cast<char*>(
         JS::GetArrayBufferData(buffer, &isShared, nogc));
     MOZ_ASSERT(!isShared);  // Implied by JS::GetArrayBufferData()
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_bs3_has_data_ptr(data ? 1u : 0u) == 0u) {
+#else
     if (!data) {
+#endif
       return NS_ERROR_FAILURE;
     }
 
@@ -1067,7 +1132,11 @@ nsBinaryInputStream::ReadArrayBuffer(uint64_t aLength,
     PodCopy(data + pos, buf.get(), bytesRead);
 
     pos += bytesRead;
+#ifdef MOZ_FIREBLOOD_GECKO
+  } while (fb_xpcom_bs3_more_to_read(pos, aLength) != 0u);
+#else
   } while (pos < aLength);
+#endif
 
   return NS_OK;
 }
@@ -1208,7 +1277,11 @@ nsBinaryInputStream::ReadID(nsID* aResult) {
 
 NS_IMETHODIMP_(char*)
 nsBinaryInputStream::GetBuffer(uint32_t aLength, uint32_t aAlignMask) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_bs3_has_buf_access(mBufferAccess ? 1u : 0u) != 0u) {
+#else
   if (mBufferAccess) {
+#endif
     return mBufferAccess->GetBuffer(aLength, aAlignMask);
   }
   return nullptr;

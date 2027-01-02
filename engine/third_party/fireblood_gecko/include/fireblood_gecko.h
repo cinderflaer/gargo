@@ -37087,6 +37087,60 @@ int32_t fb_media_nvh2_opt_incl_hidden(int32_t flag);
 int32_t fb_media_nvh2_opt_has_search(int32_t is_empty);
 int32_t fb_media_nvh2_opt_has_domain(int32_t is_host, int32_t is_empty);
 
+/* GARGO XPCOM/Parser/Intl Wave 66 (nsBinaryStream bs3_*, LocaleService ls4_*, nsStringBundle sb3_*): */
+uint8_t fb_xpcom_bs3_bytes_ne(uint32_t read_cnt, uint32_t expected);
+uint8_t fb_xpcom_bs3_is_len_zero(uint32_t len);
+uint8_t fb_xpcom_bs3_is_odd_len(uint32_t cnt);
+uint32_t fb_xpcom_bs3_half_count(uint32_t cnt);
+uint8_t fb_xpcom_bs3_has_carryover(uint8_t flag);
+uint8_t fb_xpcom_bs3_is_buf_too_small(uint64_t buf_len, uint64_t req_len);
+uint32_t fb_xpcom_bs3_clamp_buf_4k(uint64_t len);
+uint32_t fb_xpcom_bs3_clamp_read_amt(uint64_t rem, uint32_t buf_size);
+uint8_t fb_xpcom_bs3_is_zero_read(uint32_t n);
+uint8_t fb_xpcom_bs3_buf_len_changed(uint64_t orig, uint64_t cur);
+uint8_t fb_xpcom_bs3_more_to_read(uint64_t pos, uint64_t total);
+uint8_t fb_xpcom_bs3_has_buf_access(uint8_t has_ptr);
+uint8_t fb_xpcom_bs3_has_data_ptr(uint8_t has_ptr);
+uint8_t fb_xpcom_bs3_is_alloc_null(uint8_t has_ptr);
+uint8_t fb_xpcom_bs3_rv_failed(uint32_t rv);
+uint8_t fb_xpcom_bs3_is_obj_check(uint8_t is_obj);
+uint8_t fb_xpcom_bs3_is_immutable_ab(uint8_t is_imm);
+
+uint8_t fb_xpcom_ls4_is_lookup_empty_def(int32_t strat, int32_t lookup_val, uint8_t def_empty);
+uint8_t fb_xpcom_ls4_is_server(uint8_t flag);
+uint8_t fb_xpcom_ls4_is_req_empty(uint8_t empty);
+uint8_t fb_xpcom_ls4_is_avail_empty(uint8_t empty);
+uint8_t fb_xpcom_ls4_is_packaged_empty(uint8_t empty);
+uint8_t fb_xpcom_ls4_is_app_empty(uint8_t empty);
+uint8_t fb_xpcom_ls4_override_enabled(uint8_t pref_empty, uint8_t pref_val);
+uint8_t fb_xpcom_ls4_coverage_ok(double cov, double min_cov);
+uint8_t fb_xpcom_ls4_has_pref_override(uint8_t has_user, uint8_t is_locked);
+uint8_t fb_xpcom_ls4_need_comma(uint8_t empty);
+uint8_t fb_xpcom_ls4_is_non_empty(uint8_t empty);
+uint8_t fb_xpcom_ls4_rv_ok(uint32_t rv);
+uint8_t fb_xpcom_ls4_can_use_fb_langneg(uint64_t req_len, uint64_t avail_len);
+uint8_t fb_xpcom_ls4_need_sep(uint64_t idx);
+uint8_t fb_xpcom_ls4_is_canon_len_ok(uint64_t len, uint64_t max_len);
+uint8_t fb_xpcom_ls4_is_accept_empty(uint8_t empty);
+uint8_t fb_xpcom_ls4_is_retval_empty(uint8_t empty);
+
+uint8_t fb_xpcom_sb3_idx_lt_cnt(uint32_t idx, uint32_t cnt);
+uint8_t fb_xpcom_sb3_idx_ge_cnt(uint32_t idx, uint32_t cnt);
+uint32_t fb_xpcom_sb3_inc_idx(uint32_t idx);
+uint8_t fb_xpcom_sb3_fmt_len_ok(uint64_t len);
+uint8_t fb_xpcom_sb3_has_param(uint64_t len, uint64_t slot);
+uint8_t fb_xpcom_sb3_should_keep_entry(uint8_t ignore_shared, uint8_t is_shared);
+uint8_t fb_xpcom_sb3_is_cache_full(uint32_t cnt, uint32_t max_cnt);
+uint8_t fb_xpcom_sb3_is_not_shared(uint8_t is_shared);
+uint8_t fb_xpcom_sb3_has_cache_entry(uint8_t has_ptr);
+uint8_t fb_xpcom_sb3_has_shared(uint8_t has_ptr);
+uint8_t fb_xpcom_sb3_need_plain_bundle(uint8_t is_content, uint8_t is_parent);
+uint8_t fb_xpcom_sb3_is_content_bundle(uint8_t is_content);
+uint8_t fb_xpcom_sb3_is_parent_proc(uint8_t is_parent);
+uint8_t fb_xpcom_sb3_has_proxy(uint8_t has_ptr);
+uint8_t fb_xpcom_sb3_is_inited(uint8_t flag);
+uint8_t fb_xpcom_sb3_has_os(uint8_t has_ptr);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
