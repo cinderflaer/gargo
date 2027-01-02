@@ -10,6 +10,9 @@
 #include "mozilla/TimeStamp.h"
 #include "nsID.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -26,7 +29,11 @@ static const Maybe<nsID>& NetworkIdSeed() {
 
 void SeedNetworkId(SHA1Sum& aSha1) {
   const Maybe<nsID>& seed = NetworkIdSeed();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_lsc_has_seed(seed ? 1u : 0u) != 0) {
+#else
   if (seed) {
+#endif
     aSha1.update(seed.ptr(), sizeof(*seed));
   } else {
     TimeStamp timestamp = TimeStamp::ProcessCreation();
@@ -36,7 +43,11 @@ void SeedNetworkId(SHA1Sum& aSha1) {
 
 nsCString GetNetworkIdSeed() {
   const Maybe<nsID>& seed = NetworkIdSeed();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_lsc_has_seed(seed ? 1u : 0u) == 0) {
+#else
   if (!seed) {
+#endif
     return nsCString();
   }
   return nsCString(seed->ToString().get());
@@ -50,6 +61,30 @@ bool MatchNetworkId(const nsACString& aNetworkId, const nsACString& aSeed,
 
   MOZ_ASSERT(aCurrentUnseededNetworkId.isSome() ==
              !aCurrentNetworkId.IsEmpty());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_lsc_no_unseeded(aCurrentUnseededNetworkId ? 1u : 0u) != 0) {
+    return false;
+  }
+
+  nsID seed;
+  const bool idEmpty = aNetworkId.IsEmpty();
+  const bool parseOk = !idEmpty && seed.Parse(aSeed);
+  if (fb_net_lsc_skip_match(idEmpty ? 1u : 0u, parseOk ? 1u : 0u) != 0) {
+    return true;
+  }
+
+  SHA1Sum sha1 = *aCurrentUnseededNetworkId;
+  sha1.update(&seed, sizeof(seed));
+  SHA1Sum::Hash digest;
+  sha1.finish(digest);
+  nsAutoCString output;
+  const bool b64Ok = NS_SUCCEEDED(Base64Encode(
+      reinterpret_cast<const char*>(digest), SHA1Sum::kHashSize, output));
+  const bool isEq = b64Ok && (output == aNetworkId);
+  if (fb_net_lsc_digest_matches(b64Ok ? 1u : 0u, isEq ? 1u : 0u) != 0) {
+    aMatchingNetworkId = aCurrentNetworkId;
+  }
+#else
   if (!aCurrentUnseededNetworkId) {
     return false;
   }
@@ -69,5 +104,6 @@ bool MatchNetworkId(const nsACString& aNetworkId, const nsACString& aSeed,
       output == aNetworkId) {
     aMatchingNetworkId = aCurrentNetworkId;
   }
+#endif
   return true;
 }

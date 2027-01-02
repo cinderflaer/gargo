@@ -8,12 +8,20 @@
 
 #include "nsPrintfCString.h"
 #include "nsXULAppAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
 NetworkInterface::NetworkInterface(const nsACString& aName) : mName(aName) {}
 
 void NetworkInterface::SetMAC(const uint8_t* aAddr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_nintf_has_mac(aAddr ? 1u : 0u) == 0) {
+    return;
+  }
+#endif
   mMAC = nsPrintfCString("%02x:%02x:%02x:%02x:%02x:%02x", aAddr[0], aAddr[1],
                          aAddr[2], aAddr[3], aAddr[4], aAddr[5]);
 }
@@ -24,9 +32,15 @@ NS_IMPL_ISUPPORTS(nsNetworkInterface, nsINetworkInterface)
 nsresult nsNetworkInterface::GetNetworkInterfaces(
     const nsTArray<NetworkInterface>& aInterfaces,
     nsTArray<RefPtr<nsINetworkInterface>>& aNetworkInterfaces) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_nintf_is_parent(XRE_IsParentProcess() ? 1u : 0u) == 0) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+#else
   if (!XRE_IsParentProcess()) {
     return NS_ERROR_NOT_AVAILABLE;
   }
+#endif
 
   for (const auto& intf : aInterfaces) {
     aNetworkInterfaces.AppendElement(

@@ -24836,6 +24836,140 @@ int32_t fb_sec_dsm_is_hsts(
     uint32_t storage_kind,
     uint32_t hsts_kind);
 
+/* ---------- GARGO Wave 88: AltDataOutputStreamParent, nsURLHelperUnix, WebSocketProtocolHandler, SimpleURIUnknownSchemes, LinkServiceCommon, nsSocketProviderService, nsWifiAccessPoint, ReplacedHttpResponse, FIPSUtils, CapsuleDecoder, nsNetworkInterface, NeckoCommon ---------- */
+
+int32_t fb_http_adosp_should_send_err(
+    uint32_t status_failed,
+    uint32_t ipc_open);
+
+int32_t fb_http_adosp_has_stream(
+    uint32_t has_ptr);
+
+int32_t fb_http_adosp_status_failed(
+    uint32_t rv_failed);
+
+int32_t fb_http_adosp_ipc_open(
+    uint32_t is_open);
+
+int32_t fb_net_urlhu_use_utf8(
+    uint32_t eq_roundtrip);
+
+int32_t fb_net_urlhu_escaped_ok(
+    uint32_t esc_ok);
+
+int32_t fb_net_urlhu_part_non_empty(
+    uint32_t is_empty);
+
+int32_t fb_net_urlhu_has_embedded_nul(
+    uint64_t str_len,
+    uint64_t c_len);
+
+int32_t fb_net_wsph_is_encrypted(
+    uint32_t enc);
+
+int32_t fb_net_wsph_chan_kind(
+    uint32_t is_child,
+    uint32_t is_enc);
+
+int32_t fb_net_wsph_is_child(
+    uint32_t is_child);
+
+int32_t fb_net_suus_contains(
+    uint32_t is_found);
+
+int32_t fb_net_suus_has_pref_str(
+    uint32_t is_empty);
+
+int32_t fb_net_lsc_has_seed(
+    uint32_t has_seed);
+
+int32_t fb_net_lsc_no_unseeded(
+    uint32_t has_unseeded);
+
+int32_t fb_net_lsc_skip_match(
+    uint32_t id_empty,
+    uint32_t parse_ok);
+
+int32_t fb_net_lsc_digest_matches(
+    uint32_t b64_ok,
+    uint32_t is_eq);
+
+int32_t fb_net_sps_provider_kind(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_net_sps_has_singleton(
+    uint32_t has_ptr);
+
+int32_t fb_net_sps_run_on_main(
+    uint32_t is_main);
+
+int32_t fb_net_sps_nss_ready(
+    uint32_t is_parent,
+    uint32_t nss_ok);
+
+int32_t fb_net_wap_cmp_u32(
+    uint32_t a,
+    uint32_t b);
+
+int32_t fb_net_wap_cmp_i32(
+    int32_t a,
+    int32_t b);
+
+int32_t fb_net_wap_is_equal(
+    int32_t cmp_res);
+
+int32_t fb_net_wap_has_out(
+    uint32_t has_ptr);
+
+int32_t fb_http_rhr_in_visit(
+    uint32_t visit_depth);
+
+uint32_t fb_http_rhr_visit_next(
+    uint32_t visit_depth,
+    int32_t delta);
+
+int32_t fb_sec_fips_nss_ready(
+    uint32_t is_init);
+
+int32_t fb_sec_fips_has_module(
+    uint32_t has_ptr);
+
+int32_t fb_sec_fips_delete_ok(
+    uint32_t is_sec_success);
+
+int32_t fb_sec_fips_has_out(
+    uint32_t has_ptr);
+
+int32_t fb_http_cdec_u32_ok(
+    uint32_t ok);
+
+int32_t fb_http_cdec_varint_ok(
+    uint32_t ok);
+
+int32_t fb_http_cdec_bytes_ok(
+    uint32_t ok);
+
+int32_t fb_net_nintf_is_parent(
+    uint32_t is_parent);
+
+int32_t fb_net_nintf_has_mac(
+    uint32_t has_ptr);
+
+int32_t fb_net_ncom_failed(
+    uint32_t rv_failed);
+
+int32_t fb_net_ncom_skip_data(
+    uint32_t rv_failed);
+
+uint32_t fb_net_ncom_pick_status(
+    uint32_t rv_ok,
+    uint32_t param_status,
+    uint32_t rv_status);
+
+int32_t fb_net_ncom_has_multi(
+    uint32_t has_ptr);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

@@ -11,6 +11,9 @@
 #include "mozilla/RefPtr.h"
 #include "mozilla/net/NeckoCommon.h"
 #include "nsIWebSocketChannel.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -31,11 +34,19 @@ WebSocketProtocolHandler::CreateWSS() {
 
 NS_IMETHODIMP
 WebSocketProtocolHandler::GetScheme(nsACString& aScheme) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wsph_is_encrypted(mEncrypted ? 1u : 0u) != 0) {
+    aScheme.AssignLiteral("wss");
+  } else {
+    aScheme.AssignLiteral("ws");
+  }
+#else
   if (mEncrypted) {
     aScheme.AssignLiteral("wss");
   } else {
     aScheme.AssignLiteral("ws");
   }
+#endif
   return NS_OK;
 }
 
@@ -59,6 +70,18 @@ WebSocketProtocolHandler::NewWebSocketChannel(nsIWebSocketChannel** aResult) {
   LOG(("WebSocketProtocolHandler::NewWebSocketChannel() %p\n", this));
 
   RefPtr<BaseWebSocketChannel> channel;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isChild = IsNeckoChild();
+  const int32_t kind =
+      fb_net_wsph_chan_kind(isChild ? 1u : 0u, mEncrypted ? 1u : 0u);
+  if (fb_net_wsph_is_child(isChild ? 1u : 0u) != 0) {
+    channel = new WebSocketChannelChild(mEncrypted);
+  } else if (kind == 1) {
+    channel = new WebSocketSSLChannel();
+  } else {
+    channel = new WebSocketChannel();
+  }
+#else
   if (IsNeckoChild()) {
     channel = new WebSocketChannelChild(mEncrypted);
   } else if (mEncrypted) {
@@ -66,6 +89,7 @@ WebSocketProtocolHandler::NewWebSocketChannel(nsIWebSocketChannel** aResult) {
   } else {
     channel = new WebSocketChannel();
   }
+#endif
 
   channel.forget(aResult);
   return NS_OK;

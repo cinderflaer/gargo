@@ -6,6 +6,9 @@
 
 #include "mozilla/StaticPrefs_network.h"
 #include "nsCharSeparatedTokenizer.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 static mozilla::LazyLogModule gURLLog("URL");
 
@@ -29,6 +32,12 @@ void SimpleURIUnknownSchemes::ParseAndMergePrefSchemesLocked() {
   nsAutoCString prefListStr;
   Preferences::GetCString(SIMPLE_URI_SCHEMES_PREF, prefListStr);
   nsTArray<nsCString> prefSchemes = ParseUriSchemes(prefListStr);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_suus_has_pref_str(prefSchemes.IsEmpty() ? 1u : 0u) == 0) {
+    MergeSimpleURISchemes(nsTArray<nsCString>(), mRemoteSettingsURISchemes);
+    return;
+  }
+#endif
   MergeSimpleURISchemes(prefSchemes, mRemoteSettingsURISchemes);
 }
 
@@ -60,7 +69,12 @@ void SimpleURIUnknownSchemes::MergeSimpleURISchemes(
 bool SimpleURIUnknownSchemes::IsSimpleURIUnknownScheme(
     const nsACString& aScheme) {
   AutoReadLock lock(mSchemeLock);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_suus_contains(mSimpleURISchemes.Contains(aScheme) ? 1u : 0u) !=
+         0;
+#else
   return mSimpleURISchemes.Contains(aScheme);
+#endif
 }
 
 void SimpleURIUnknownSchemes::GetRemoteSchemes(nsTArray<nsCString>& aArray) {

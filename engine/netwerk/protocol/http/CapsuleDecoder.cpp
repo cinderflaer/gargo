@@ -6,6 +6,9 @@
 
 #include "ErrorList.h"
 #include "mozilla/net/NeqoHttp3Conn.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -18,7 +21,11 @@ CapsuleDecoder::~CapsuleDecoder() = default;
 template <>
 Maybe<uint32_t> CapsuleDecoder::DecodeUint<uint32_t>() {
   uint32_t res = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cdec_u32_ok(mDecoder->DecodeUint32(&res) ? 1u : 0u) != 0) {
+#else
   if (mDecoder->DecodeUint32(&res)) {
+#endif
     return Some(res);
   }
   return Nothing();
@@ -30,7 +37,11 @@ size_t CapsuleDecoder::CurrentPos() { return mDecoder->Offset(); }
 
 Maybe<uint64_t> CapsuleDecoder::DecodeVarint() {
   uint64_t v = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cdec_varint_ok(mDecoder->DecodeVarint(&v) ? 1u : 0u) != 0) {
+#else
   if (mDecoder->DecodeVarint(&v)) {
+#endif
     return Some(v);
   }
 
@@ -41,7 +52,12 @@ Maybe<uint64_t> CapsuleDecoder::DecodeVarint() {
 Maybe<mozilla::Span<const uint8_t>> CapsuleDecoder::Decode(size_t n) {
   const uint8_t* buffer = nullptr;
   uint32_t length = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cdec_bytes_ok(mDecoder->Decode(n, &buffer, &length) ? 1u : 0u) !=
+      0) {
+#else
   if (mDecoder->Decode(n, &buffer, &length)) {
+#endif
     return Some(mozilla::Span<const uint8_t>(buffer, length));
   }
 
