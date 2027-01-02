@@ -1513,7 +1513,12 @@ bool CallMethodHelper::InitializeDispatchParams() {
   for (uint8_t i = 0, paramIdx = 0; i < mDispatchParams.Length(); i++) {
     nsXPTCVariant& dp = mDispatchParams[i];
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wn3_is_jscx_param(static_cast<uint32_t>(i),
+                                 static_cast<uint32_t>(mJSContextIndex)) != 0) {
+#else
     if (i == mJSContextIndex) {
+#endif
       // Fill in the JSContext argument
       dp.type = nsXPTType::T_VOID;
       dp.val.p = mCallContext;
@@ -1579,7 +1584,12 @@ bool CallMethodHelper::ConvertIndependentParam(uint8_t i) {
 
   // Some types usually don't support default values, but we want to handle
   // the default value if IsOptional is true.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wn3_missing_opt_arg(static_cast<uint32_t>(i),
+                                 static_cast<uint32_t>(mArgc)) != 0) {
+#else
   if (i >= mArgc) {
+#endif
     MOZ_ASSERT(paramInfo.IsOptional(), "missing non-optional argument!");
     if (type.Tag() == nsXPTType::T_NSID) {
       // Use a default value of the null ID for optional NSID objects.
@@ -1602,7 +1612,12 @@ bool CallMethodHelper::ConvertIndependentParam(uint8_t i) {
     // Handle the 'in' case.
     MOZ_ASSERT(i < mArgc || paramInfo.IsOptional(),
                "Expected either enough arguments or an optional argument");
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wn3_has_in_arg(static_cast<uint32_t>(i),
+                              static_cast<uint32_t>(mArgc)) != 0) {
+#else
     if (i < mArgc) {
+#endif
       src = mArgv[i];
     } else if (type.Tag() == nsXPTType::T_JSVAL) {
       src.setUndefined();
@@ -1762,7 +1777,12 @@ nsresult XPCWrappedNative::DebugDump(int16_t depth) {
 
   if (HasProto()) {
     XPCWrappedNativeProto* proto = GetProto();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wn3_dump_proto(static_cast<uint32_t>(depth), proto ? 1 : 0) !=
+        0) {
+#else
     if (depth && proto) {
+#endif
       proto->DebugDump(depth);
     } else {
       XPC_LOG_ALWAYS(("mMaybeProto @ %p", proto));
@@ -1770,7 +1790,11 @@ nsresult XPCWrappedNative::DebugDump(int16_t depth) {
   } else
     XPC_LOG_ALWAYS(("Scope @ %p", GetScope()));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wn3_dump_set(static_cast<uint32_t>(depth), mSet ? 1 : 0) != 0) {
+#else
   if (depth && mSet) {
+#endif
     mSet->DebugDump(depth);
   } else {
     XPC_LOG_ALWAYS(("mSet @ %p", mSet.get()));
@@ -1899,7 +1923,12 @@ static void DEBUG_CheckClassInfoClaims(XPCWrappedNative* wrapper) {
       NS_RELEASE(ptr);
       continue;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wn3_is_oom(static_cast<uint32_t>(rv),
+                          static_cast<uint32_t>(NS_ERROR_OUT_OF_MEMORY)) != 0) {
+#else
     if (rv == NS_ERROR_OUT_OF_MEMORY) {
+#endif
       continue;
     }
 

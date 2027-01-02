@@ -263,7 +263,11 @@ SecMap::SecMap(uintptr_t mapStartAVMA, uint32_t mapLen,
       mUniqifier(new mozilla::HashMap<RuleSet, uint32_t, RuleSet,
                                       InfallibleAllocPolicy>),
       mLog(aLog) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_lul2_is_empty_map(static_cast<uint64_t>(mapLen)) != 0) {
+#else
   if (mapLen == 0) {
+#endif
     // Degenerate case.
     mMapMinAVMA = 1;
     mMapMaxAVMA = 0;
@@ -296,7 +300,12 @@ RuleSet* SecMap::FindRuleSet(uintptr_t ia) {
   long int hi = (long int)mExtents.size() - 1;
   while (true) {
     // current unsearched space is from lo to hi, inclusive.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_lul2_bsearch_done(static_cast<int64_t>(lo),
+                                 static_cast<int64_t>(hi)) != 0) {
+#else
     if (lo > hi) {
+#endif
       // not found
       return nullptr;
     }
@@ -306,11 +315,21 @@ RuleSet* SecMap::FindRuleSet(uintptr_t ia) {
     uintptr_t mid_len = mid_extent->len();
     uintptr_t mid_minAddr = mMapMinAVMA + mid_offset;
     uintptr_t mid_maxAddr = mid_minAddr + mid_len - 1;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_lul2_bsearch_lt(static_cast<uint64_t>(ia),
+                               static_cast<uint64_t>(mid_minAddr)) != 0) {
+#else
     if (ia < mid_minAddr) {
+#endif
       hi = mid - 1;
       continue;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_lul2_bsearch_gt(static_cast<uint64_t>(ia),
+                               static_cast<uint64_t>(mid_maxAddr)) != 0) {
+#else
     if (ia > mid_maxAddr) {
+#endif
       lo = mid + 1;
       continue;
     }
@@ -334,7 +353,11 @@ void SecMap::AddRuleSet(const RuleSet* rs, uintptr_t avma, uintptr_t len) {
   mUsable = false;
 
   // Zero length RuleSet?  Meaningless, but ignore it anyway.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_lul2_is_zero_len(static_cast<uint64_t>(len)) != 0) {
+#else
   if (len == 0) {
+#endif
     return;
   }
 
@@ -710,7 +733,11 @@ class SegArray {
   void preen() {
     for (std::vector<Seg>::iterator iter = mSegs.begin();
          iter < mSegs.end() - 1; ++iter) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_lul2_vals_differ(iter[0].val == iter[1].val ? 1 : 0) != 0) {
+#else
       if (iter[0].val != iter[1].val) {
+#endif
         continue;
       }
       iter[0].hi = iter[1].hi;
@@ -727,18 +754,33 @@ class SegArray {
     long int hi = (long int)mSegs.size();
     while (true) {
       // The unsearched space is lo .. hi inclusive.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_lul2_seg_done(static_cast<int64_t>(lo),
+                               static_cast<int64_t>(hi)) != 0) {
+#else
       if (lo > hi) {
+#endif
         // Not found.  This can't happen.
         return (std::vector<Seg>::size_type)(-1);
       }
       long int mid = lo + ((hi - lo) / 2);
       uintptr_t mid_lo = mSegs[mid].lo;
       uintptr_t mid_hi = mSegs[mid].hi;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_lul2_seg_lt(static_cast<uint64_t>(a),
+                             static_cast<uint64_t>(mid_lo)) != 0) {
+#else
       if (a < mid_lo) {
+#endif
         hi = mid - 1;
         continue;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_lul2_seg_gt(static_cast<uint64_t>(a),
+                             static_cast<uint64_t>(mid_hi)) != 0) {
+#else
       if (a > mid_hi) {
+#endif
         lo = mid + 1;
         continue;
       }
@@ -812,7 +854,12 @@ class PriMap {
       }
     }
     MOZ_ASSERT(i <= num_secMaps);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_lul2_secmap_at_end(static_cast<uint64_t>(i),
+                                  static_cast<uint64_t>(num_secMaps)) != 0) {
+#else
     if (i == num_secMaps) {
+#endif
       // It goes at the end.
       mSecMaps.push_back(std::move(aSecMap));
     } else {

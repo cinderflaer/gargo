@@ -346,7 +346,13 @@ class WatchdogManager {
     MOZ_ASSERT(NS_IsMainThread());
     AutoLockWatchdog lock(mWatchdog.get());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xcx2_is_active(
+            static_cast<int32_t>(aContext->mActive),
+            static_cast<int32_t>(XPCJSContext::CONTEXT_ACTIVE)) != 0) {
+#else
     if (aContext->mActive == XPCJSContext::CONTEXT_ACTIVE) {
+#endif
       mActiveContexts.insertBack(aContext);
     } else {
       mInactiveContexts.insertBack(aContext);
@@ -808,7 +814,11 @@ bool XPCJSContext::InterruptCallback(JSContext* cx) {
     win = SandboxWindowOrNull(global, cx);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xcx2_need_assoc_win(win ? 1 : 0, chrome ? 1 : 0) != 0) {
+#else
   if (!win && !chrome) {
+#endif
     // Explicit associations must not make system-principal scripts stoppable.
     win = SandboxAssociatedWindowOrNull(global);
   }
@@ -827,7 +837,12 @@ bool XPCJSContext::InterruptCallback(JSContext* cx) {
   }
 
   // Accumulate slow script invokation delay.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xcx2_accum_timeout(chrome ? 1 : 0,
+                                self->mTimeoutAccumulated ? 1 : 0) != 0) {
+#else
   if (!chrome && !self->mTimeoutAccumulated) {
+#endif
     TimeDuration delay =
         self->mSlowScriptActualWait - TimeDuration::FromSeconds(limit);
     glean::slow_script_warning::notify_delay.AccumulateRawDuration(delay);
@@ -837,7 +852,13 @@ bool XPCJSContext::InterruptCallback(JSContext* cx) {
   // Show the prompt to the user, and kill if requested.
   nsGlobalWindowInner::SlowScriptResponse response = win->ShowSlowScriptDialog(
       cx, addonId, self->mSlowScriptActualWait.ToMilliseconds());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xcx2_is_kill_script(
+          static_cast<int32_t>(response),
+          static_cast<int32_t>(nsGlobalWindowInner::KillSlowScript)) != 0) {
+#else
   if (response == nsGlobalWindowInner::KillSlowScript) {
+#endif
     if (Preferences::GetBool("dom.global_stop_script", true)) {
       xpc::Scriptability::Get(global).Block();
     }
@@ -849,11 +870,25 @@ bool XPCJSContext::InterruptCallback(JSContext* cx) {
 
   // The user chose to continue the script. Reset the timer, and disable this
   // machinery with a pref if the user opted out of future slow-script dialogs.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xcx2_reset_checkpoint(
+          static_cast<int32_t>(response),
+          static_cast<int32_t>(
+              nsGlobalWindowInner::ContinueSlowScriptAndKeepNotifying)) != 0) {
+#else
   if (response != nsGlobalWindowInner::ContinueSlowScriptAndKeepNotifying) {
+#endif
     self->mSlowScriptCheckpoint = TimeStamp::NowLoRes();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xcx2_always_continue(
+          static_cast<int32_t>(response),
+          static_cast<int32_t>(
+              nsGlobalWindowInner::AlwaysContinueSlowScript)) != 0) {
+#else
   if (response == nsGlobalWindowInner::AlwaysContinueSlowScript) {
+#endif
     Preferences::SetInt(prefName, 0);
   }
 
@@ -1106,7 +1141,11 @@ XPCJSContext::~XPCJSContext() {
   SetPendingException(nullptr);
 
   // If we're the last XPCJSContext around, clean up the watchdog manager.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xcx2_last_instance(static_cast<uint64_t>(--sInstanceCount)) != 0) {
+#else
   if (--sInstanceCount == 0) {
+#endif
     if (mWatchdogManager->GetWatchdog()) {
       mWatchdogManager->StopWatchdog();
     }
@@ -1534,7 +1573,12 @@ WatchdogManager* XPCJSContext::GetWatchdogManager() {
 XPCJSContext* XPCJSContext::NewXPCJSContext() {
   XPCJSContext* self = new XPCJSContext();
   nsresult rv = self->Initialize();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xcx2_is_oom(static_cast<uint32_t>(rv),
+                         static_cast<uint32_t>(NS_ERROR_OUT_OF_MEMORY)) != 0) {
+#else
   if (rv == NS_ERROR_OUT_OF_MEMORY) {
+#endif
     mozalloc_handle_oom(0);
   } else if (NS_FAILED(rv)) {
     MOZ_CRASH("new XPCJSContext failed to initialize.");
@@ -1578,7 +1622,11 @@ void XPCJSContext::AfterProcessTask(uint32_t aNewRecursionDepth) {
 #endif
       }
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xcx2_hang_over_limit(hangDuration, limit) != 0) {
+#else
     if (hangDuration > limit) {
+#endif
       // Use AppendFloat to avoid printf-type APIs using locale-specific
       // decimal separators, when we definitely want a `.`.
       nsCString durationStr;

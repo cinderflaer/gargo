@@ -950,7 +950,14 @@ class EntryGetter {
     MOZ_ASSERT(static_cast<ProfileBufferEntry::KindUnderlyingType>(type) <
                static_cast<ProfileBufferEntry::KindUnderlyingType>(
                    ProfileBufferEntry::Kind::MODERN_LIMIT));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pbe2_is_modern_kind(
+            static_cast<int32_t>(type),
+            static_cast<int32_t>(ProfileBufferEntry::Kind::LEGACY_LIMIT)) !=
+        0) {
+#else
     if (type >= ProfileBufferEntry::Kind::LEGACY_LIMIT) {
+#endif
       if (type == ProfileBufferEntry::Kind::Marker &&
           mStreamingContextForMarkers) {
         StreamMarkerAfterKind(er, *mStreamingContextForMarkers, CurPos());
@@ -1212,17 +1219,35 @@ void ProfileBuffer::MaybeStreamExecutionTraceToJSON(
     }
 
     for (const JS::ExecutionTrace::TracedEvent& event : context.events) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_pbe2_event_too_old(event.time, aSinceTime) != 0) {
+#else
       if (event.time < aSinceTime) {
+#endif
         continue;
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_pbe2_event_is_error(
+              static_cast<int32_t>(event.kind),
+              static_cast<int32_t>(JS::ExecutionTrace::EventKind::Error)) !=
+          0) {
+#else
       if (event.kind == JS::ExecutionTrace::EventKind::Error) {
+#endif
         writer.SetFailure("Error during tracing (likely OOM)");
         continue;
       }
 
       Maybe<int32_t> maybeArguments;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_pbe2_event_is_fn_enter(
+              static_cast<int32_t>(event.kind),
+              static_cast<int32_t>(
+                  JS::ExecutionTrace::EventKind::FunctionEnter)) != 0) {
+#else
       if (event.kind == JS::ExecutionTrace::EventKind::FunctionEnter) {
+#endif
         HashMap<uint32_t, size_t>::Ptr functionName =
             context.atoms.lookup(event.functionEvent.functionNameId);
         // This is uncommon, but if one of our ring buffers wraps around, we
@@ -1336,7 +1361,12 @@ void ProfileBuffer::MaybeStreamExecutionTraceToJSON(
     for (const JS::ExecutionTrace::ShapeSummary shape :
          context.shapeSummaries) {
       MOZ_RELEASE_ASSERT(shape.id >= expectedShapeId);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_pbe2_shape_gap(static_cast<uint32_t>(shape.id),
+                                static_cast<uint32_t>(expectedShapeId)) != 0) {
+#else
       if (shape.id > expectedShapeId) {
+#endif
         shapesWriter.NullElements(shape.id - expectedShapeId);
       }
       expectedShapeId = shape.id + 1;
@@ -1504,7 +1534,13 @@ ProfilerThreadId ProfileBuffer::DoStreamSamplesAndMarkersToJSON(
                 char chars[ProfileBufferEntry::kNumChars];
                 e.Get().CopyCharsInto(chars);
                 for (char c : chars) {
+#ifdef MOZ_FIREBLOOD_GECKO
+                  if (fb_mod_pbe2_can_write_key_ch(
+                          static_cast<uint64_t>(i),
+                          static_cast<uint64_t>(kMaxFrameKeyLength)) != 0) {
+#else
                   if (i < kMaxFrameKeyLength) {
+#endif
                     dynStrBuf[i] = c;
                     i++;
                   }
@@ -1518,7 +1554,13 @@ ProfilerThreadId ProfileBuffer::DoStreamSamplesAndMarkersToJSON(
             bool hasDynamicString = (i != 0);
 
             nsAutoCStringN<1024> frameLabel;
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_mod_pbe2_has_tmpl_dyn(
+                    static_cast<int32_t>(static_cast<unsigned char>(label[0])),
+                    hasDynamicString ? 1 : 0) != 0) {
+#else
             if (label[0] != '\0' && hasDynamicString) {
+#endif
               if (frameFlags & uint32_t(FrameFlags::STRING_TEMPLATE_METHOD)) {
                 frameLabel.AppendPrintf("%s.%s", label, dynStrBuf.get());
               } else if (frameFlags &
@@ -1628,7 +1670,11 @@ ProfilerThreadId ProfileBuffer::DoStreamSamplesAndMarkersToJSON(
         processedThreadId = threadId;
 
         // Discard samples that are too old.
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_pbe2_sample_too_old(time, aSinceTime) != 0) {
+#else
         if (time < aSinceTime) {
+#endif
           return;
         }
 
@@ -1675,13 +1721,27 @@ ProfilerThreadId ProfileBuffer::DoStreamSamplesAndMarkersToJSON(
               er.ReadObject<ProfileBufferEntry::Kind>();
 
           // There may be running times before the CompactStack.
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_mod_pbe2_kind_is_run_times(
+                  static_cast<int32_t>(kind),
+                  static_cast<int32_t>(ProfileBufferEntry::Kind::RunningTimes)) !=
+              0) {
+#else
           if (kind == ProfileBufferEntry::Kind::RunningTimes) {
+#endif
             er.ReadIntoObject(runningTimes);
             continue;
           }
 
           // There may be an UnresponsiveDurationMs before the CompactStack.
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_mod_pbe2_kind_is_unresp(
+                  static_cast<int32_t>(kind),
+                  static_cast<int32_t>(
+                      ProfileBufferEntry::Kind::UnresponsiveDurationMs)) != 0) {
+#else
           if (kind == ProfileBufferEntry::Kind::UnresponsiveDurationMs) {
+#endif
             unresponsiveDuration = Some(er.ReadObject<double>());
             continue;
           }

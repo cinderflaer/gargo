@@ -289,7 +289,13 @@ bool ContainerPrincipalJSONHandler<HandlerTypesT>::endObject() {
       break;
     default:
       if constexpr (CanContainExpandedPrincipal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_bp2_is_expanded_inner(
+                static_cast<int32_t>(mState),
+                static_cast<int32_t>(State::ExpandedPrincipal_Inner)) != 0) {
+#else
         if (mState == State::ExpandedPrincipal_Inner) {
+#endif
           mState = State::EndObject;
           break;
         }
@@ -515,11 +521,20 @@ BasePrincipal::EqualsForPermission(nsIPrincipal* aOther, bool aExactHost,
   mozilla::OriginAttributes theirAttrs = aOther->OriginAttributesRef();
   PermissionManager::MaybeStripOriginAttributes(false, theirAttrs);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bp2_attrs_differ(ourAttrs == theirAttrs ? 1 : 0) != 0) {
+#else
   if (ourAttrs != theirAttrs) {
+#endif
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bp2_origin_eq(mOriginNoSuffix == other->mOriginNoSuffix ? 1 : 0) !=
+      0) {
+#else
   if (mOriginNoSuffix == other->mOriginNoSuffix) {
+#endif
     *aResult = true;
     return NS_OK;
   }
@@ -551,7 +566,11 @@ BasePrincipal::EqualsForPermission(nsIPrincipal* aOther, bool aExactHost,
   rv = ourURI->GetScheme(ourScheme);
   NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bp2_scheme_differ(otherScheme == ourScheme ? 1 : 0) != 0) {
+#else
   if (otherScheme != ourScheme) {
+#endif
     return NS_OK;
   }
 

@@ -81,7 +81,11 @@ ByteReader::~ByteReader() = default;
 void ByteReader::SetOffsetSize(uint8 size) {
   offset_size_ = size;
   MOZ_ASSERT(size == 4 || size == 8);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_dwf2_is_off4(static_cast<uint32_t>(size)) != 0) {
+#else
   if (size == 4) {
+#endif
     this->offset_reader_ = &ByteReader::ReadFourBytes;
   } else {
     this->offset_reader_ = &ByteReader::ReadEightBytes;
@@ -91,7 +95,11 @@ void ByteReader::SetOffsetSize(uint8 size) {
 void ByteReader::SetAddressSize(uint8 size) {
   address_size_ = size;
   MOZ_ASSERT(size == 4 || size == 8);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_dwf2_is_addr4(static_cast<uint32_t>(size)) != 0) {
+#else
   if (size == 4) {
+#endif
     this->address_reader_ = &ByteReader::ReadFourBytes;
   } else {
     this->address_reader_ = &ByteReader::ReadEightBytes;
@@ -718,7 +726,12 @@ class CallFrameInfo::RuleMapLowLevel {
     while (i < nEnt && entries_[i].first < reg) {
       i++;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_dwf2_append_at_end(static_cast<uint64_t>(i),
+                                  static_cast<uint64_t>(nEnt)) != 0) {
+#else
     if (i == nEnt) {
+#endif
       // No entry exists, and all the existing ones are for lower register
       // numbers.  So just add it at the end.
       bool ok = entries_.append(Entry(reg, rule));
@@ -726,7 +739,12 @@ class CallFrameInfo::RuleMapLowLevel {
     } else {
       // It needs to live at location `i`, and ..
       MOZ_ASSERT(i < nEnt);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_dwf2_reg_eq(static_cast<int32_t>(entries_[i].first),
+                             static_cast<int32_t>(reg)) != 0) {
+#else
       if (entries_[i].first == reg) {
+#endif
         // .. there's already an old entry, so just update it.
         entries_[i].second = rule;
       } else {
@@ -1157,8 +1175,15 @@ bool CallFrameInfo::State::ParseOperands(const char* format,
 
       case 'e': {
         size_t expression_length = reader_->ReadUnsignedLEB128(cursor_, &len);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_dwf2_expr_oob(static_cast<uint64_t>(len),
+                                 static_cast<uint64_t>(expression_length),
+                                 static_cast<uint64_t>(bytes_left)) != 0)
+          return ReportIncomplete();
+#else
         if (len > bytes_left || expression_length > bytes_left - len)
           return ReportIncomplete();
+#endif
         cursor_ += len;
         operands->expression = ImageSlice(cursor_, expression_length);
         cursor_ += expression_length;
@@ -1504,7 +1529,12 @@ bool CallFrameInfo::State::DoValOffset(unsigned reg, long offset) {
 
 bool CallFrameInfo::State::DoRestore(unsigned reg) {
   // DW_CFA_restore and DW_CFA_restore_extended don't make sense in a CIE.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_dwf2_is_cie_entry(static_cast<int32_t>(entry_->kind),
+                               static_cast<int32_t>(kCIE)) != 0) {
+#else
   if (entry_->kind == kCIE) {
+#endif
     reporter_->RestoreInCIE(entry_->offset, CursorOffset());
     return false;
   }
@@ -1536,7 +1566,12 @@ bool CallFrameInfo::ReadEntryPrologue(const char* cursor, Entry* entry) {
 
   // In a .eh_frame section, a length of zero marks the end of the series
   // of entries.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_dwf2_is_eh_term(static_cast<uint64_t>(length),
+                             eh_frame_ ? 1 : 0) != 0) {
+#else
   if (length == 0 && eh_frame_) {
+#endif
     entry->kind = kTerminator;
     entry->end = cursor;
     return true;
@@ -1565,7 +1600,11 @@ bool CallFrameInfo::ReadEntryPrologue(const char* cursor, Entry* entry) {
     // In .eh_frame data, an ID of zero marks the entry as a CIE, and
     // anything else is an offset from the id field of the FDE to the start
     // of the CIE.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_dwf2_is_zero_id(static_cast<uint64_t>(entry->id)) != 0) {
+#else
     if (entry->id == 0) {
+#endif
       entry->kind = kCIE;
     } else {
       entry->kind = kFDE;
@@ -1576,8 +1615,13 @@ bool CallFrameInfo::ReadEntryPrologue(const char* cursor, Entry* entry) {
     // In DWARF CFI data, an ID of ~0 (of the appropriate width, given the
     // offset size for the entry) marks the entry as a CIE, and anything
     // else is the offset of the CIE from the beginning of the section.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_dwf2_is_off4_id(static_cast<uint64_t>(offset_size)) != 0)
+      entry->kind = (entry->id == 0xffffffff) ? kCIE : kFDE;
+#else
     if (offset_size == 4)
       entry->kind = (entry->id == 0xffffffff) ? kCIE : kFDE;
+#endif
     else {
       MOZ_ASSERT(offset_size == 8);
       entry->kind = (entry->id == 0xffffffffffffffffULL) ? kCIE : kFDE;
@@ -1621,7 +1665,11 @@ bool CallFrameInfo::ReadCIEFields(CIE* cie) {
   // version 2 of CFI data). For .eh_frame, we handle versions 1 and 4 as well;
   // the difference between those versions seems to be the same as for
   // .debug_frame.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_dwf2_bad_cie_ver(static_cast<uint32_t>(cie->version)) != 0) {
+#else
   if (cie->version < 1 || cie->version > 4) {
+#endif
     reporter_->UnrecognizedVersion(cie->offset, cie->version);
     return false;
   }
@@ -1650,7 +1698,14 @@ bool CallFrameInfo::ReadCIEFields(CIE* cie) {
   // Is this CFI augmented?
   if (!cie->augmentation.empty()) {
     // Is it an augmentation we recognize?
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_dwf2_is_z_aug(
+            static_cast<int32_t>(
+                static_cast<unsigned char>(cie->augmentation[0])),
+            static_cast<int32_t>(DW_Z_augmentation_start)) != 0) {
+#else
     if (cie->augmentation[0] == DW_Z_augmentation_start) {
+#endif
       // Linux C++ ABI 'z' augmentation, used for exception handling data.
       cie->has_z_augmentation = true;
     } else {
