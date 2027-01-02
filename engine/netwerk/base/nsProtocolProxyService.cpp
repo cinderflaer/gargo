@@ -9,6 +9,9 @@
 #include "mozilla/CondVar.h"
 #include "mozilla/Logging.h"
 #include "mozilla/Mutex.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/ScopeExit.h"
 #include "mozilla/StaticPrefs_network.h"
 #include "mozilla/Tokenizer.h"
@@ -728,6 +731,10 @@ NS_IMPL_ISUPPORTS(AsyncGetPACURIRequestOrSystemWPADSetting, nsIRunnable)
 // NOTE: we do the byte swapping here to minimize overall swapping.
 //
 static void proxy_MaskIPv6Addr(PRIPv6Addr& addr, uint16_t mask_len) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  fb_net_proxy_mask_ipv6_inplace(reinterpret_cast<uint8_t*>(addr.pr_s6_addr),
+                                 mask_len);
+#else
   if (mask_len == 128) return;
 
   if (mask_len > 96) {
@@ -749,6 +756,7 @@ static void proxy_MaskIPv6Addr(PRIPv6Addr& addr, uint16_t mask_len) {
     addr.pr_s6_addr32[0] =
         PR_htonl(PR_ntohl(addr.pr_s6_addr32[0]) & (~0uL << (32 - mask_len)));
   }
+#endif
 }
 
 static void proxy_GetStringPref(nsIPrefBranch* aPrefBranch, const char* aPref,
@@ -1434,10 +1442,17 @@ bool nsProtocolProxyService::IsProxyDisabled(nsProxyInfo* pi) {
   uint32_t dsec = SecondsSinceSessionStart();
 
   // if time passed has exceeded interval, then try proxy again.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_proxy_is_disabled_at(dsec, val) == 0) {
+    mFailedProxies.Remove(key);
+    return false;
+  }
+#else
   if (dsec > val) {
     mFailedProxies.Remove(key);
     return false;
   }
+#endif
 
   return true;
 }

@@ -9,6 +9,9 @@
 #include "HttpChannelChild.h"
 #include "mozilla/Assertions.h"
 #include "mozilla/BasePrincipal.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/Components.h"
 #include "mozilla/ExpandedPrincipal.h"
 #include "mozilla/LinkedList.h"
@@ -390,7 +393,13 @@ bool CORSCacheEntry::CheckRequest(const nsCString& aMethod,
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cors_is_simple_method(
+          reinterpret_cast<const uint8_t*>(aMethod.BeginReading()),
+          static_cast<uint64_t>(aMethod.Length())) == 0) {
+#else
   if (!aMethod.EqualsLiteral("GET") && !aMethod.EqualsLiteral("POST")) {
+#endif
     struct CheckToken {
       bool Equals(const nsPreflightCache::TokenTime& e,
                   const nsCString& method) const {
@@ -1087,6 +1096,24 @@ bool CheckInsecureUpgradePreventsCORS(nsIPrincipal* aRequestingPrincipal,
   }
 
   // if the hosts do not match, there is nothing to do
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cors_hosts_match_ci(
+          reinterpret_cast<const uint8_t*>(principalHost.BeginReading()),
+          static_cast<uint64_t>(principalHost.Length()),
+          reinterpret_cast<const uint8_t*>(channelHost.BeginReading()),
+          static_cast<uint64_t>(channelHost.Length())) == 0) {
+    return false;
+  }
+
+  // also check that uri matches the one of the originalURI
+  if (fb_http_cors_hosts_match_ci(
+          reinterpret_cast<const uint8_t*>(channelHost.BeginReading()),
+          static_cast<uint64_t>(channelHost.Length()),
+          reinterpret_cast<const uint8_t*>(origChannelHost.BeginReading()),
+          static_cast<uint64_t>(origChannelHost.Length())) == 0) {
+    return false;
+  }
+#else
   if (!principalHost.EqualsIgnoreCase(channelHost.get())) {
     return false;
   }
@@ -1095,6 +1122,7 @@ bool CheckInsecureUpgradePreventsCORS(nsIPrincipal* aRequestingPrincipal,
   if (!channelHost.EqualsIgnoreCase(origChannelHost.get())) {
     return false;
   }
+#endif
 
   return true;
 }

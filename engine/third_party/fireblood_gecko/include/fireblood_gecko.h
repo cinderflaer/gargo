@@ -14998,6 +14998,71 @@ uint64_t fb_ct_min_issuance_time(
     uint8_t is_admissible,
     uint64_t sct_ts);
 
+/* Wave 58: TLS telemetry, Proxy IPv6/disable, SSLTokensCache, ConnectionEntry & CORS (Pure Blood) */
+uint32_t fb_sec_tls_cipher_suite_bucket(
+    uint16_t suite);
+
+uint32_t fb_sec_tls_auth_curve_bucket(
+    uint32_t curve_bits);
+
+uint32_t fb_sec_tls_ecdhe_curve_bucket(
+    uint32_t named_group);
+
+uint32_t fb_sec_tls_version_bucket(
+    uint16_t tls_version);
+
+int32_t fb_sec_has_resumption_outcome(
+    uint8_t tried_token,
+    uint8_t has_session_info,
+    uint8_t canceled_unclaimed);
+
+int32_t fb_net_proxy_mask_ipv6_inplace(
+    uint8_t *addr16_ptr,
+    uint16_t mask_len);
+
+int32_t fb_net_proxy_is_disabled_at(
+    uint32_t now_dsec,
+    uint32_t disabled_until);
+
+uint32_t fb_net_ssl_token_record_size(
+    uint32_t key_len,
+    uint32_t payload_len,
+    uint8_t has_hs_hashes,
+    uint32_t hs_count,
+    uint32_t succ_count,
+    uint32_t cert_hash_len);
+
+uint32_t fb_net_ssl_token_cert_size(
+    uint32_t der_len,
+    uint32_t cert_hash_len);
+
+uint32_t fb_http_conn_total_active(
+    uint32_t active_len,
+    uint32_t unconnected_attempts);
+
+int32_t fb_http_conn_restrict_eligible(
+    uint8_t first_hop_ssl,
+    uint8_t h2_enabled,
+    uint8_t using_spdy,
+    uint32_t pool_len,
+    uint32_t active_len);
+
+int32_t fb_http_conn_should_check_active_spdy(
+    uint8_t using_spdy,
+    uint32_t active_len,
+    uint8_t https_proxy,
+    uint8_t using_connect);
+
+int32_t fb_http_cors_is_simple_method(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_http_cors_hosts_match_ci(
+    const uint8_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *b_ptr,
+    uint64_t b_len);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

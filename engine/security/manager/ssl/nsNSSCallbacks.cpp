@@ -10,6 +10,9 @@
 #include "PKCS11ModuleDB.h"
 #include "SSLTokensCache.h"
 #include "ScopedNSSTypes.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "SharedCertVerifier.h"
 #include "mozilla/Assertions.h"
 #include "mozilla/Casting.h"
@@ -951,6 +954,9 @@ SECStatus CanFalseStartCallback(PRFileDesc* fd, void* client_data,
 
 static void AccumulateCipherSuite(const SSLChannelInfo& channelInfo) {
   uint32_t value;
+#ifdef MOZ_FIREBLOOD_GECKO
+  value = fb_sec_tls_cipher_suite_bucket(channelInfo.cipherSuite);
+#else
   // Note: this list must include every cipher suite it is possible to enable
   // in nsNSSComponent.cpp (see sCipherPrefs and sDeprecatedTLS1CipherPrefs).
   switch (channelInfo.cipherSuite) {
@@ -1022,6 +1028,7 @@ static void AccumulateCipherSuite(const SSLChannelInfo& channelInfo) {
       value = 0;
       break;
   }
+#endif
   MOZ_ASSERT(value != 0);
   glean::tls::cipher_suite.AccumulateSingleSample(value);
 }
@@ -1064,6 +1071,21 @@ const nsLiteralCString KeyExchangeAlgorithmNameFromType(SSLKEAType keaType) {
 
 glean::tls::KeaEcdheCurveLabel ECDHECurveLabelFromNamedGroup(
     SSLNamedGroup namedGroup) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_sec_tls_ecdhe_curve_bucket(static_cast<uint32_t>(namedGroup))) {
+    case 1:
+      return glean::tls::KeaEcdheCurveLabel::eP256;
+    case 2:
+      return glean::tls::KeaEcdheCurveLabel::eP384;
+    case 3:
+      return glean::tls::KeaEcdheCurveLabel::eP521;
+    case 4:
+      return glean::tls::KeaEcdheCurveLabel::eCurve25519;
+    default:
+      MOZ_ASSERT_UNREACHABLE("unhandled or invalid group");
+      return glean::tls::KeaEcdheCurveLabel::e__Other__;
+  }
+#else
   switch (namedGroup) {
     case ssl_grp_ec_secp256r1:
       return glean::tls::KeaEcdheCurveLabel::eP256;
@@ -1077,6 +1099,7 @@ glean::tls::KeaEcdheCurveLabel ECDHECurveLabelFromNamedGroup(
       MOZ_ASSERT_UNREACHABLE("unhandled or invalid group");
       return glean::tls::KeaEcdheCurveLabel::e__Other__;
   }
+#endif
 }
 
 // In terms of ECDSA, only keys on secp256r1, secp384r1, or secp521r1 may be
@@ -1086,6 +1109,19 @@ glean::tls::KeaEcdheCurveLabel ECDHECurveLabelFromNamedGroup(
 // may not hold.
 glean::tls::AuthEcdsaCurveLabel AuthCurveLabelFromBitLength(
     uint32_t curveLengthBits) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_sec_tls_auth_curve_bucket(curveLengthBits)) {
+    case 1:
+      return glean::tls::AuthEcdsaCurveLabel::eP256;
+    case 2:
+      return glean::tls::AuthEcdsaCurveLabel::eP384;
+    case 3:
+      return glean::tls::AuthEcdsaCurveLabel::eP521;
+    default:
+      MOZ_ASSERT_UNREACHABLE("unhandled or invalid ecdsa auth curve size");
+      return glean::tls::AuthEcdsaCurveLabel::e__Other__;
+  }
+#else
   switch (curveLengthBits) {
     case 256:
       return glean::tls::AuthEcdsaCurveLabel::eP256;
@@ -1097,9 +1133,25 @@ glean::tls::AuthEcdsaCurveLabel AuthCurveLabelFromBitLength(
       MOZ_ASSERT_UNREACHABLE("unhandled or invalid ecdsa auth curve size");
       return glean::tls::AuthEcdsaCurveLabel::e__Other__;
   }
+#endif
 }
 
 const nsLiteralCString TLSVersionToLabel(uint16_t tlsVersion) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_sec_tls_version_bucket(tlsVersion)) {
+    case 1:
+      return "tls1.0"_ns;
+    case 2:
+      return "tls1.1"_ns;
+    case 3:
+      return "tls1.2"_ns;
+    case 4:
+      return "tls1.3"_ns;
+    default:
+      MOZ_ASSERT_UNREACHABLE("unhandled or invalid TLS version");
+      return "__other__"_ns;
+  }
+#else
   switch (tlsVersion) {
     case SSL_LIBRARY_VERSION_TLS_1_0:
       return "tls1.0"_ns;
@@ -1113,6 +1165,7 @@ const nsLiteralCString TLSVersionToLabel(uint16_t tlsVersion) {
       MOZ_ASSERT_UNREACHABLE("unhandled or invalid TLS version");
       return "__other__"_ns;
   }
+#endif
 }
 void HandshakeCallback(PRFileDesc* fd, void* client_data) {
   // Do the bookkeeping that needs to be done after the

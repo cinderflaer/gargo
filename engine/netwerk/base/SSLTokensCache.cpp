@@ -11,6 +11,9 @@
 #include "CommonSocketControl.h"
 #include "ScopedNSSTypes.h"
 #include "TransportSecurityInfo.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozIStorageConnection.h"
 #include "mozIStorageService.h"
 #include "mozIStorageStatement.h"
@@ -574,6 +577,15 @@ uint32_t SSLTokensCache::RecordSize(const nsACString& aKey,
                                     Span<const uint8_t> aPayload,
                                     const CertHashChain& aSucceededHashes,
                                     const CertHashChain& aHandshakeHashes) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_ssl_token_record_size(
+      static_cast<uint32_t>(aKey.Length()),
+      static_cast<uint32_t>(aPayload.Length()),
+      aHandshakeHashes.isSome() ? 1u : 0u,
+      aHandshakeHashes ? static_cast<uint32_t>(aHandshakeHashes->Length()) : 0u,
+      aSucceededHashes ? static_cast<uint32_t>(aSucceededHashes->Length()) : 0u,
+      static_cast<uint32_t>(kCertHashLen));
+#else
   const uint32_t size = aKey.Length() + aPayload.Length();
   if (aHandshakeHashes.isNothing()) {
     return size;
@@ -583,11 +595,17 @@ uint32_t SSLTokensCache::RecordSize(const nsACString& aKey,
   const size_t hashCount = aHandshakeHashes->Length() +
                            (aSucceededHashes ? aSucceededHashes->Length() : 0);
   return size + hashCount * kCertHashLen;
+#endif
 }
 
 // static
 uint32_t SSLTokensCache::CertSize(Span<const uint8_t> aDER) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_ssl_token_cert_size(static_cast<uint32_t>(aDER.Length()),
+                                    static_cast<uint32_t>(kCertHashLen));
+#else
   return kCertHashLen + aDER.Length();
+#endif
 }
 
 uint32_t SSLTokensCache::TokenCacheRecord::Size() const {

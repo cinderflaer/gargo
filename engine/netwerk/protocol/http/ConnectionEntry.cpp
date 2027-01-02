@@ -14,6 +14,9 @@
 #include "ConnectionEntry.h"
 #include "HttpConnectionUDP.h"
 #include "mozilla/StaticPrefs_network.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/net/neqo_glue_ffi_generated.h"
 #include "nsHttpConnectionMgr.h"
 #include "nsHttpHandler.h"
@@ -231,9 +234,19 @@ bool ConnectionEntry::RestrictConnections() {
   // don't create any new ssl connections until the result of the
   // negotiation is known.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool doRestrict =
+      fb_http_conn_restrict_eligible(
+          mConnInfo->FirstHopSSL() ? 1u : 0u,
+          StaticPrefs::network_http_http2_enabled() ? 1u : 0u,
+          mUsingSpdy ? 1u : 0u,
+          static_cast<uint32_t>(mConnectionAttemptPool->Length()),
+          static_cast<uint32_t>(mActiveConns.Length())) == 1;
+#else
   bool doRestrict = mConnInfo->FirstHopSSL() &&
                     StaticPrefs::network_http_http2_enabled() && mUsingSpdy &&
                     (mConnectionAttemptPool->Length() || mActiveConns.Length());
+#endif
 
   // If there are no restrictions, we are done
   if (!doRestrict) {
@@ -257,8 +270,15 @@ bool ConnectionEntry::RestrictConnections() {
   // there is a single active HTTP/1 session in use.
   // When a tunnel is used, we should avoid bypassing connection restrictions.
   // Otherwise, we might create too many unused tunnels.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_conn_should_check_active_spdy(
+          mUsingSpdy ? 1u : 0u, static_cast<uint32_t>(mActiveConns.Length()),
+          mConnInfo->UsingHttpsProxy() ? 1u : 0u,
+          mConnInfo->UsingConnect() ? 1u : 0u) == 1) {
+#else
   if (mUsingSpdy && mActiveConns.Length() &&
       !(mConnInfo->UsingHttpsProxy() && mConnInfo->UsingConnect())) {
+#endif
     bool confirmedRestrict = false;
     for (uint32_t index = 0; index < mActiveConns.Length(); ++index) {
       HttpConnectionBase* conn = mActiveConns[index];
@@ -292,8 +312,15 @@ uint32_t ConnectionEntry::TotalActiveConnections() const {
   // Exclude DnsAndConnectSocket's that has already created a usable connection.
   // This prevents the limit being stuck on ipv6 connections that
   // eventually time out after typical 21 seconds of no ACK+SYN reply.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_conn_total_active(
+      static_cast<uint32_t>(mActiveConns.Length()),
+      static_cast<uint32_t>(
+          mConnectionAttemptPool->UnconnectedConnectionAttempts()));
+#else
   return mActiveConns.Length() +
          mConnectionAttemptPool->UnconnectedConnectionAttempts();
+#endif
 }
 
 size_t ConnectionEntry::UrgentStartQueueLength() {

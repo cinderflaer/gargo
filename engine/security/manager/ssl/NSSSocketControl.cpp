@@ -10,6 +10,9 @@
 #include "mozilla/StaticPrefs_network.h"
 #include "mozilla/dom/Promise.h"
 #include "mozilla/glean/NetwerkMetrics.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/glean/SecurityManagerSslMetrics.h"
 #include "nsISocketProvider.h"
 #include "nsNSSCallbacks.h"
@@ -127,8 +130,15 @@ void NSSSocketControl::RecordTokenResumption(const nsACString& aOutcome) {
 }
 
 bool NSSSocketControl::HasResumptionOutcomeToRecord() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_sec_has_resumption_outcome(
+             mTriedResumptionToken ? 1u : 0u,
+             mSessionCacheInfo.isSome() ? 1u : 0u,
+             mCanceledUnclaimed ? 1u : 0u) == 1;
+#else
   return mTriedResumptionToken && mSessionCacheInfo.isSome() &&
          !mCanceledUnclaimed;
+#endif
 }
 
 void NSSSocketControl::SetHandshakeCompleted() {
