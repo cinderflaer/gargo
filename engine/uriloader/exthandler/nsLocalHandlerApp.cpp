@@ -12,6 +12,9 @@
 #  include "nsIGIOService.h"
 #  include "nsServiceManagerUtils.h"
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 // XXX why does nsMIMEInfoImpl have a threadsafe nsISupports?  do we need one
 // here too?
@@ -23,7 +26,12 @@ using namespace mozilla;
 //// nsIHandlerApp
 
 NS_IMETHODIMP nsLocalHandlerApp::GetName(nsAString& aName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_lha_use_leaf_name(static_cast<uint64_t>(mName.Length()),
+                                 mExecutable != nullptr)) {
+#else
   if (mName.IsEmpty() && mExecutable) {
+#endif
     // Don't want to cache this, just in case someone resets the app
     // without changing the description....
     mExecutable->GetLeafName(aName);
@@ -82,7 +90,13 @@ nsLocalHandlerApp::PrettyNameAsync(JSContext* aCx, dom::Promise** aPromise) {
   nsAutoString executablePath;
   nsresult result = mExecutable->GetPath(executablePath);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_FAILED(result) ||
+      !fb_media_lha_can_run_async(mExecutable != nullptr,
+                                  static_cast<uint64_t>(executablePath.Length()))) {
+#else
   if (NS_FAILED(result) || executablePath.IsEmpty()) {
+#endif
     (*aPromise)->MaybeReject(result);
     return NS_OK;
   }
@@ -164,6 +178,17 @@ nsLocalHandlerApp::Equals(nsIHandlerApp* aHandlerApp, bool* _retval) {
   nsresult rv = localHandlerApp->GetExecutable(getter_AddRefs(executable));
   if (NS_FAILED(rv)) return rv;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t execState =
+      fb_media_lha_exec_pair_state(mExecutable != nullptr, executable != nullptr);
+  if (execState == 0) {
+    *_retval = true;
+    return NS_OK;
+  }
+  if (execState == 1) {
+    return NS_OK;
+  }
+#else
   // Equality for two empty nsIHandlerApp
   if (!executable && !mExecutable) {
     *_retval = true;
@@ -172,11 +197,19 @@ nsLocalHandlerApp::Equals(nsIHandlerApp* aHandlerApp, bool* _retval) {
 
   // At least one is set so they are not equal
   if (!mExecutable || !executable) return NS_OK;
+#endif
 
   // Check the command line parameter list lengths
   uint32_t len;
   localHandlerApp->GetParameterCount(&len);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_lha_param_count_matches(
+          static_cast<uint32_t>(mParameters.Length()), len)) {
+    return NS_OK;
+  }
+#else
   if (mParameters.Length() != len) return NS_OK;
+#endif
 
   // Check the command line params lists
   for (uint32_t idx = 0; idx < mParameters.Length(); idx++) {
@@ -262,7 +295,14 @@ nsLocalHandlerApp::AppendParameter(const nsAString& aParam) {
 
 NS_IMETHODIMP
 nsLocalHandlerApp::GetParameter(uint32_t parameterIndex, nsAString& _retval) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_lha_param_in_bounds(
+          parameterIndex, static_cast<uint32_t>(mParameters.Length()))) {
+    return NS_ERROR_INVALID_ARG;
+  }
+#else
   if (mParameters.Length() <= parameterIndex) return NS_ERROR_INVALID_ARG;
+#endif
 
   _retval.Assign(mParameters[parameterIndex]);
   return NS_OK;

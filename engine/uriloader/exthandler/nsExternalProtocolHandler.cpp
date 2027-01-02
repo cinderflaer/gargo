@@ -25,6 +25,9 @@
 #include "nsIExternalProtocolService.h"
 #include "nsIChildChannel.h"
 #include "nsIParentChannel.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 class nsILoadInfo;
 
@@ -158,7 +161,11 @@ nsresult nsExtProtocolChannel::OpenURL() {
     bool haveHandler = false;
     extProtService->ExternalProtocolHandlerExists(urlScheme.get(),
                                                   &haveHandler);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_media_eph_can_open_url(haveHandler)) {
+#else
     if (!haveHandler) {
+#endif
       return NS_ERROR_UNKNOWN_PROTOCOL;
     }
 
@@ -213,7 +220,11 @@ NS_IMETHODIMP nsExtProtocolChannel::AsyncOpen(nsIStreamListener* aListener) {
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eph_should_skip_async_open(mConnectedParent)) {
+#else
   if (mConnectedParent) {
+#endif
     return NS_OK;
   }
 
@@ -227,7 +238,12 @@ NS_IMETHODIMP nsExtProtocolChannel::AsyncOpen(nsIStreamListener* aListener) {
       "security flags in loadInfo but doContentSecurityCheck() not called");
 
   NS_ENSURE_ARG_POINTER(listener);
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ENSURE_TRUE(fb_media_eph_can_start_async_open(mWasOpened),
+                 NS_ERROR_ALREADY_OPENED);
+#else
   NS_ENSURE_TRUE(!mWasOpened, NS_ERROR_ALREADY_OPENED);
+#endif
 
   mWasOpened = true;
   mListener = std::move(listener);
@@ -302,7 +318,11 @@ NS_IMETHODIMP nsExtProtocolChannel::GetContentDispositionHeader(
 }
 
 NS_IMETHODIMP nsExtProtocolChannel::GetContentLength(int64_t* aContentLength) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aContentLength = fb_media_eph_default_content_length();
+#else
   *aContentLength = -1;
+#endif
   return NS_OK;
 }
 
@@ -376,7 +396,11 @@ NS_IMETHODIMP nsExtProtocolChannel::CancelWithReason(
 }
 
 NS_IMETHODIMP nsExtProtocolChannel::Cancel(nsresult status) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eph_should_update_status(NS_SUCCEEDED(mStatus))) {
+#else
   if (NS_SUCCEEDED(mStatus)) {
+#endif
     mStatus = status;
   }
   mCanceled = true;

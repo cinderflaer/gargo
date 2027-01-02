@@ -7,6 +7,9 @@
 
 #include "mozilla/SyncRunnable.h"
 #include "Classifier.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::safebrowsing;
@@ -14,7 +17,13 @@ using mozilla::NewRunnableMethod;
 
 static nsresult DispatchToWorkerThread(nsIRunnable* r) {
   nsIThread* t = nsUrlClassifierDBService::BackgroundThread();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_ucp_should_dispatch_worker(t != nullptr)) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (!t) return NS_ERROR_FAILURE;
+#endif
 
   return t->Dispatch(r, NS_DISPATCH_NORMAL);
 }
@@ -51,6 +60,12 @@ UrlClassifierDBServiceWorkerProxy::GetTablesRunnable::Run() {
 NS_IMETHODIMP
 UrlClassifierDBServiceWorkerProxy::SetHashCompleter(
     const nsACString&, nsIUrlClassifierHashCompleter*) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ucp_is_not_implemented_op(1u)) {
+    MOZ_ASSERT_UNREACHABLE("This method should not be called!");
+    return NS_ERROR_NOT_IMPLEMENTED;
+  }
+#endif
   MOZ_ASSERT_UNREACHABLE("This method should not be called!");
   return NS_ERROR_NOT_IMPLEMENTED;
 }
@@ -223,7 +238,11 @@ UrlClassifierDBServiceWorkerProxy::GetCacheInfoRunnable::Run() {
 NS_IMETHODIMP
 UrlClassifierDBServiceWorkerProxy::GetCacheInfoCallbackRunnable::Run() {
   MOZ_ASSERT(NS_IsMainThread(), "Must be called on main thread");
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_media_ucp_has_callback(mCallback != nullptr));
+#else
   MOZ_ASSERT(mCallback);
+#endif
 
   mCallback->OnGetCacheComplete(mCache);
 
@@ -300,7 +319,13 @@ UrlClassifierUpdateObserverProxy::UpdateError(nsresult aError) {
 
 NS_IMETHODIMP
 UrlClassifierUpdateObserverProxy::UpdateErrorRunnable::Run() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ucp_should_notify_error(static_cast<uint32_t>(mError))) {
+    mTarget->UpdateError(mError);
+  }
+#else
   mTarget->UpdateError(mError);
+#endif
   return NS_OK;
 }
 
@@ -308,6 +333,13 @@ NS_IMETHODIMP
 UrlClassifierUpdateObserverProxy::UpdateSuccess(
     const nsTArray<nsCString>& aTables,
     const nsTArray<uint32_t>& aWaitSeconds) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_ucp_has_update_entries(
+          static_cast<uint32_t>(aTables.Length())) &&
+      aWaitSeconds.IsEmpty()) {
+    return NS_OK;
+  }
+#endif
   nsCOMPtr<nsIRunnable> r =
       new UpdateSuccessRunnable(mTarget, aTables, aWaitSeconds);
   return NS_DispatchToMainThread(r);

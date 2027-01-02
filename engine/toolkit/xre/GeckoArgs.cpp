@@ -3,6 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 #include "mozilla/GeckoArgs.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::geckoargs {
 
@@ -18,6 +21,15 @@ static int gInitialFileHandles[]{3,  4,  5,  6,  7,  8,  9, 10,
                                  11, 12, 13, 14, 15, 16, 17};
 
 void SetPassedFileHandles(Span<int> aFiles) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_RELEASE_ASSERT(
+      fb_media_garg_is_valid_fd_count(static_cast<uint64_t>(aFiles.Length())));
+  for (size_t i = 0; i < fb_media_garg_max_initial_fds(); ++i) {
+    int fd = i < aFiles.Length() ? aFiles[i] : -1;
+    gInitialFileHandles[i] = fb_media_garg_fd_slot_value(
+        static_cast<uint64_t>(i), static_cast<uint64_t>(aFiles.Length()), fd);
+  }
+#else
   MOZ_RELEASE_ASSERT(aFiles.Length() <= std::size(gInitialFileHandles));
   for (size_t i = 0; i < std::size(gInitialFileHandles); ++i) {
     if (i < aFiles.Length()) {
@@ -26,6 +38,7 @@ void SetPassedFileHandles(Span<int> aFiles) {
       gInitialFileHandles[i] = -1;
     }
   }
+#endif
 }
 
 void SetPassedFileHandles(std::vector<UniqueFileHandle>&& aFiles) {
@@ -83,7 +96,11 @@ static void ParseHandleArgument(uint32_t aArg, UniqueFileHandle& aOutHandle) {
 #else
   // See the comment on gInitialFileHandles for an explanation of the
   // behaviour here.
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_RELEASE_ASSERT(fb_media_garg_is_valid_fd_index(aArg));
+#else
   MOZ_RELEASE_ASSERT(aArg < std::size(gInitialFileHandles));
+#endif
   aOutHandle = UniqueFileHandle{std::exchange(gInitialFileHandles[aArg], -1)};
 #endif
 }
@@ -217,16 +234,28 @@ CommandLineArg<ipc::ReadOnlySharedMemoryHandle>::GetCommon(
   }
 
   std::string_view str = *arg;
+#ifdef MOZ_FIREBLOOD_GECKO
+  size_t position = std::string_view::npos;
+  for (size_t i = 0; i < str.size(); ++i) {
+    if (fb_media_garg_is_shmem_sep(static_cast<uint8_t>(str[i]))) {
+      position = i;
+      break;
+    }
+  }
+#else
   auto position = str.find(kSharedMemoryHandleSeparator);
+#endif
   if (position == std::string_view::npos) {
     return Nothing();
   }
 
   auto handleId = ParseIntArgument(str.substr(0, position));
   auto size = ParseIntArgument(str.substr(position + 1));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_garg_has_shmem_parts(handleId.isSome(), size.isSome())) {
+#else
   if (!handleId || !size) {
-    return Nothing();
-  }
+#endif
 
   ipc::shared_memory::PlatformHandle handle;
   ParseHandleArgument(*handleId, handle);

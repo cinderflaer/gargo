@@ -22,6 +22,9 @@
 #include "nsStreamUtils.h"
 #include "nsStringStream.h"
 #include "nsWhitespaceTokenizer.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -88,13 +91,30 @@ struct MOZ_STACK_CLASS SendPingInfo {
 static void SendPing(void* aClosure, nsIContent* aContent, nsIURI* aURI,
                      nsIIOService* aIOService) {
   SendPingInfo* info = static_cast<SendPingInfo*>(aClosure);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_ping_can_send_more(info->numPings, info->maxPings)) {
+#else
   if (info->maxPings > -1 && info->numPings >= info->maxPings) {
+#endif
     return;
   }
 
   Document* doc = aContent->OwnerDoc();
 
   nsCOMPtr<nsIChannel> chan;
+#ifdef MOZ_FIREBLOOD_GECKO
+  nsSecurityFlags secFlags = static_cast<nsSecurityFlags>(fb_media_ping_sec_flag(
+      info->requireSameHost,
+      static_cast<uint32_t>(nsILoadInfo::SEC_REQUIRE_SAME_ORIGIN_DATA_IS_BLOCKED),
+      static_cast<uint32_t>(nsILoadInfo::SEC_ALLOW_CROSS_ORIGIN_SEC_CONTEXT_IS_NULL)));
+  NS_NewChannel(getter_AddRefs(chan), aURI, doc, secFlags,
+                nsIContentPolicy::TYPE_PING,
+                nullptr,                  // PerformanceStorage
+                nullptr,                  // aLoadGroup
+                nullptr,                  // aCallbacks
+                nsIRequest::LOAD_NORMAL,  // aLoadFlags,
+                aIOService);
+#else
   NS_NewChannel(getter_AddRefs(chan), aURI, doc,
                 info->requireSameHost
                     ? nsILoadInfo::SEC_REQUIRE_SAME_ORIGIN_DATA_IS_BLOCKED
@@ -105,6 +125,7 @@ static void SendPing(void* aClosure, nsIContent* aContent, nsIURI* aURI,
                 nullptr,                  // aCallbacks
                 nsIRequest::LOAD_NORMAL,  // aLoadFlags,
                 aIOService);
+#endif
 
   if (!chan) {
     return;
@@ -176,7 +197,11 @@ static void SendPing(void* aClosure, nsIContent* aContent, nsIURI* aURI,
     // audited and "ping URL" have the same origin or the document containing
     // the hyperlink being audited was not retrieved over an encrypted
     // connection, send a Ping-From header.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_ping_should_send_from(sameOrigin, referrerIsSecure)) {
+#else
     if (sameOrigin || !referrerIsSecure) {
+#endif
       nsAutoCString pingFrom;
       if (NS_SUCCEEDED(referrer->GetSpec(pingFrom))) {
         rv = httpChan->SetRequestHeader("Ping-From"_ns, pingFrom, false);
@@ -187,7 +212,12 @@ static void SendPing(void* aClosure, nsIContent* aContent, nsIURI* aURI,
     // If the document containing the hyperlink being audited was not retrieved
     // over an encrypted connection and its address does not have the same
     // origin as "ping URL", send a referrer.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_ping_should_send_referrer(sameOrigin, referrerIsSecure) &&
+        info->referrerInfo) {
+#else
     if (!sameOrigin && !referrerIsSecure && info->referrerInfo) {
+#endif
       rv = httpChan->SetReferrerInfo(info->referrerInfo);
       MOZ_ASSERT(NS_SUCCEEDED(rv));
     }
@@ -295,12 +325,19 @@ static void ForEachPing(nsIContent* aContent, ForEachPingCallback aCallback,
                                               nsIReferrerInfo* aReferrerInfo) {
   SendPingInfo info;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool enabled = PingsEnabled(&info.maxPings, &info.requireSameHost);
+  if (!fb_media_ping_is_enabled_with_limit(enabled, info.maxPings)) {
+    return;
+  }
+#else
   if (!PingsEnabled(&info.maxPings, &info.requireSameHost)) {
     return;
   }
   if (info.maxPings == 0) {
     return;
   }
+#endif
 
   info.numPings = 0;
   info.target = aTarget;
@@ -321,7 +358,12 @@ nsresult nsPingListener::StartTimeout(DocGroup* aDocGroup) {
   NS_ENSURE_ARG(aDocGroup);
 
   return NS_NewTimerWithFuncCallback(
-      getter_AddRefs(mTimer), OnPingTimeout, mLoadGroup, PING_TIMEOUT,
+      getter_AddRefs(mTimer), OnPingTimeout, mLoadGroup,
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_ping_timeout_ms(),
+#else
+      PING_TIMEOUT,
+#endif
       nsITimer::TYPE_ONE_SHOT, "nsPingListener::StartTimeout"_ns,
       GetMainThreadSerialEventTarget());
 }

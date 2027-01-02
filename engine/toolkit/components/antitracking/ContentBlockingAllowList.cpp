@@ -18,6 +18,9 @@
 #include "nsIPermission.h"
 #include "nsNetUtil.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -45,7 +48,11 @@ ContentBlockingAllowList::ComputeContentBlockingAllowListPrincipal(
     nsIPrincipal* aTopWinPrincipal, bool aIsPrivateBrowsing) {
   bool isAllowed = false;
   nsresult rv = Check(aTopWinPrincipal, aIsPrivateBrowsing, isAllowed);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cbal_can_skip_check(NS_SUCCEEDED(rv), isAllowed)) {
+#else
   if (NS_SUCCEEDED(rv) && isAllowed) {
+#endif
     LOG(
         ("The top-level window is on the content blocking allow list, "
          "bail out early"));
@@ -131,7 +138,11 @@ nsresult ContentBlockingAllowList::Check(
       {"trackingprotection"_ns, false}, {"trackingprotection-pb"_ns, true}};
 
   for (const auto& type : types) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_media_cbal_matches_pb_mode(aIsPrivateBrowsing, type.second)) {
+#else
     if (aIsPrivateBrowsing != type.second) {
+#endif
       continue;
     }
 
@@ -140,7 +151,12 @@ nsresult ContentBlockingAllowList::Check(
         aContentBlockingAllowListPrincipal, type.first, &permissions);
     NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_cbal_is_allow_action(permissions,
+                                      nsIPermissionManager::ALLOW_ACTION)) {
+#else
     if (permissions == nsIPermissionManager::ALLOW_ACTION) {
+#endif
       aIsAllowListed = true;
       LOG(("Found user override type %s", type.first.get()));
       // Stop checking the next permisson type if we decided to override.
@@ -169,8 +185,14 @@ nsresult ContentBlockingAllowList::Check(
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cbal_should_bypass_for_scheme(
+          aDocumentPrincipal->SchemeIs("chrome"),
+          aDocumentPrincipal->SchemeIs("about"))) {
+#else
   if (aDocumentPrincipal->SchemeIs("chrome") ||
       aDocumentPrincipal->SchemeIs("about")) {
+#endif
     returnInputArgument.release();
     *aPrincipal = nullptr;
     return;
@@ -190,7 +212,12 @@ nsresult ContentBlockingAllowList::Check(
 
   // GetHostPort returns an empty string (with a success error code) for file://
   // URIs.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cbal_should_return_null_for_host(
+          static_cast<uint64_t>(temp.Length()))) {
+#else
   if (temp.IsEmpty()) {
+#endif
     // In this case we want to make sure that our allow list principal would be
     // computed as null.
     returnInputArgument.release();
@@ -262,7 +289,13 @@ nsresult ContentBlockingAllowListCache::CheckForBaseDomain(
     const nsACString& aBaseDomain, const OriginAttributes& aOriginAttributes,
     bool& aIsAllowListed) {
   MOZ_ASSERT(XRE_IsParentProcess());
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ENSURE_TRUE(fb_media_cbal_should_check_domain(
+                     static_cast<uint64_t>(aBaseDomain.Length())),
+                 NS_ERROR_INVALID_ARG);
+#else
   NS_ENSURE_TRUE(!aBaseDomain.IsEmpty(), NS_ERROR_INVALID_ARG);
+#endif
   aIsAllowListed = false;
 
   // Ensure we have the permission list.

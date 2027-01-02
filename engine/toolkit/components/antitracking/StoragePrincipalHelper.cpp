@@ -20,6 +20,9 @@
 #include "nsIEffectiveTLDService.h"
 #include "nsIPrivateBrowsingChannel.h"
 #include "AntiTrackingUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -36,6 +39,15 @@ bool ShouldPartitionChannel(nsIChannel* aChannel,
   }
 
   uint32_t rejectedReason = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool allowed = ShouldAllowAccessFor(aChannel, uri, &rejectedReason);
+  if (allowed) {
+    return false;
+  }
+  return fb_media_sph_should_partition(
+      allowed, ShouldPartitionStorage(rejectedReason),
+      StoragePartitioningEnabled(rejectedReason, aCookieJarSettings));
+#else
   if (ShouldAllowAccessFor(aChannel, uri, &rejectedReason)) {
     return false;
   }
@@ -49,6 +61,7 @@ bool ShouldPartitionChannel(nsIChannel* aChannel,
   }
 
   return true;
+#endif
 }
 
 bool ChooseOriginAttributes(nsIChannel* aChannel, OriginAttributes& aAttrs,
@@ -59,7 +72,12 @@ bool ChooseOriginAttributes(nsIChannel* aChannel, OriginAttributes& aAttrs,
   nsCOMPtr<nsICookieJarSettings> cjs;
   (void)loadInfo->GetCookieJarSettings(getter_AddRefs(cjs));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_sph_needs_partition_key(
+          aForcePartitionedPrincipal, ShouldPartitionChannel(aChannel, cjs))) {
+#else
   if (!aForcePartitionedPrincipal && !ShouldPartitionChannel(aChannel, cjs)) {
+#endif
     return false;
   }
 
@@ -98,7 +116,13 @@ bool VerifyValidPartitionedPrincipalInfoForPrincipalInfoInternal(
     const ipc::PrincipalInfo& aPrincipalInfo,
     bool aIgnoreSpecForContentPrincipal,
     bool aIgnoreDomainForContentPrincipal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_sph_principal_types_match(
+          static_cast<uint32_t>(aPartitionedPrincipalInfo.type()),
+          static_cast<uint32_t>(aPrincipalInfo.type()))) {
+#else
   if (aPartitionedPrincipalInfo.type() != aPrincipalInfo.type()) {
+#endif
     return false;
   }
 
@@ -109,12 +133,21 @@ bool VerifyValidPartitionedPrincipalInfoForPrincipalInfoInternal(
     const mozilla::ipc::ContentPrincipalInfo& pInfo =
         aPrincipalInfo.get_ContentPrincipalInfo();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_media_sph_is_valid_content_info_match(
+        spInfo.attrs().EqualsIgnoringPartitionKey(pInfo.attrs()),
+        spInfo.originNoSuffix() == pInfo.originNoSuffix(),
+        aIgnoreSpecForContentPrincipal || spInfo.spec() == pInfo.spec(),
+        aIgnoreDomainForContentPrincipal || spInfo.domain() == pInfo.domain(),
+        spInfo.baseDomain() == pInfo.baseDomain());
+#else
     return spInfo.attrs().EqualsIgnoringPartitionKey(pInfo.attrs()) &&
            spInfo.originNoSuffix() == pInfo.originNoSuffix() &&
            (aIgnoreSpecForContentPrincipal || spInfo.spec() == pInfo.spec()) &&
            (aIgnoreDomainForContentPrincipal ||
             spInfo.domain() == pInfo.domain()) &&
            spInfo.baseDomain() == pInfo.baseDomain();
+#endif
   }
 
   if (aPartitionedPrincipalInfo.type() ==
@@ -145,7 +178,13 @@ bool VerifyValidPartitionedPrincipalInfoForPrincipalInfoInternal(
       return false;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_media_sph_allowlist_lengths_match(
+            static_cast<uint32_t>(spInfo.allowlist().Length()),
+            static_cast<uint32_t>(pInfo.allowlist().Length()))) {
+#else
     if (spInfo.allowlist().Length() != pInfo.allowlist().Length()) {
+#endif
       return false;
     }
 
@@ -291,7 +330,12 @@ nsresult StoragePrincipalHelper::GetPrincipal(nsIChannel* aChannel,
   //       process. It's fine for now, but we should change this to also work in
   //       content processes. Bug 1736452 will address this.
   //
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_sph_should_compute_third_party(
+          XRE_IsParentProcess(), loadInfo->GetBrowsingContextID() != 0)) {
+#else
   if (XRE_IsParentProcess() && loadInfo->GetBrowsingContextID() != 0) {
+#endif
     AntiTrackingUtils::ComputeIsThirdPartyToTopWindow(aChannel);
   }
 
@@ -313,9 +357,16 @@ nsresult StoragePrincipalHelper::GetPrincipal(nsIChannel* aChannel,
 
     case eForeignPartitionedPrincipal:
       // We only support foreign partitioned principal when dFPI is enabled.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_sph_should_use_foreign_partitioned(
+              static_cast<uint32_t>(cjs->GetCookieBehavior()),
+              static_cast<uint32_t>(nsICookieService::BEHAVIOR_PARTITION_FOREIGN),
+              AntiTrackingUtils::IsThirdPartyChannel(aChannel))) {
+#else
       if (cjs->GetCookieBehavior() ==
               nsICookieService::BEHAVIOR_PARTITION_FOREIGN &&
           AntiTrackingUtils::IsThirdPartyChannel(aChannel)) {
+#endif
         outPrincipal = partitionedPrincipal;
       }
       break;

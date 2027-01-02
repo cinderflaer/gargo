@@ -18,6 +18,9 @@
 #ifdef MOZ_WIDGET_GTK
 #  include "unix/nsGNOMERegistry.h"
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using mozilla::dom::ContentHandlerService;
 using mozilla::dom::HandlerApp;
@@ -185,9 +188,14 @@ NS_IMETHODIMP ProxyMIMEInfo::ExtensionExists(const nsACString& aExtension,
 
 /* void appendExtension (in AUTF8String aExtension); */
 NS_IMETHODIMP ProxyMIMEInfo::AppendExtension(const nsACString& aExtension) {
-  if (!aExtension.IsEmpty() &&
-      !mProxyHandlerInfo->Extensions().Contains(
-          aExtension, nsCaseInsensitiveCStringArrayComparator())) {
+  bool exists = mProxyHandlerInfo->Extensions().Contains(
+      aExtension, nsCaseInsensitiveCStringArrayComparator());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_hsp_should_append_ext(static_cast<uint64_t>(aExtension.Length()),
+                                     exists)) {
+#else
+  if (!aExtension.IsEmpty() && !exists) {
+#endif
     mProxyHandlerInfo->Extensions().AppendElement(aExtension);
   }
   return NS_OK;
@@ -197,7 +205,11 @@ NS_IMETHODIMP ProxyMIMEInfo::AppendExtension(const nsACString& aExtension) {
 NS_IMETHODIMP ProxyMIMEInfo::GetPrimaryExtension(
     nsACString& aPrimaryExtension) {
   const auto& extensions = mProxyHandlerInfo->Extensions();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_hsp_has_primary_ext(static_cast<uint64_t>(extensions.Length()))) {
+#else
   if (extensions.IsEmpty()) {
+#endif
     aPrimaryExtension.Truncate();
     return NS_ERROR_FAILURE;
   }
@@ -239,7 +251,11 @@ NS_IMETHODIMP ProxyMIMEInfo::IsCurrentAppOSDefault(bool* _retval) {
 static already_AddRefed<nsIHandlerInfo> WrapHandlerInfo(
     const HandlerInfo& aHandlerInfo) {
   nsCOMPtr<nsIHandlerInfo> info;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_hsp_is_mime_wrap(aHandlerInfo.isMIMEInfo())) {
+#else
   if (aHandlerInfo.isMIMEInfo()) {
+#endif
     info = new ProxyMIMEInfo(aHandlerInfo);
   } else {
     info = new ProxyHandlerInfo(aHandlerInfo);
@@ -268,8 +284,16 @@ mozilla::ipc::IPCResult HandlerServiceParent::RecvGetMIMEInfoFromOS(
     const nsACString& aMIMEType, const nsACString& aExtension, nsresult* aRv,
     HandlerInfo* aHandlerInfoData, bool* aFound) {
   *aFound = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_hsp_within_mime_bounds(
+          static_cast<uint64_t>(aMIMEType.Length()),
+          static_cast<uint64_t>(MAX_MIMETYPE_LENGTH),
+          static_cast<uint64_t>(aExtension.Length()),
+          static_cast<uint64_t>(MAX_EXT_LENGTH))) {
+#else
   if (aMIMEType.Length() > MAX_MIMETYPE_LENGTH ||
       aExtension.Length() > MAX_EXT_LENGTH) {
+#endif
     *aRv = NS_OK;
     return IPC_OK();
   }
@@ -306,7 +330,13 @@ mozilla::ipc::IPCResult HandlerServiceParent::RecvExists(
 
 mozilla::ipc::IPCResult HandlerServiceParent::RecvExistsForProtocolOS(
     const nsACString& aProtocolScheme, bool* aHandlerExists) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_hsp_within_scheme_bounds(
+          static_cast<uint64_t>(aProtocolScheme.Length()),
+          static_cast<uint64_t>(MAX_SCHEME_LENGTH))) {
+#else
   if (aProtocolScheme.Length() > MAX_SCHEME_LENGTH) {
+#endif
     *aHandlerExists = false;
     return IPC_OK();
   }
@@ -350,7 +380,13 @@ mozilla::ipc::IPCResult HandlerServiceParent::RecvExistsForProtocol(
 
 mozilla::ipc::IPCResult HandlerServiceParent::RecvGetTypeFromExtension(
     const nsACString& aFileExtension, nsCString* type) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_hsp_within_ext_bounds(
+          static_cast<uint64_t>(aFileExtension.Length()),
+          static_cast<uint64_t>(MAX_EXT_LENGTH))) {
+#else
   if (aFileExtension.Length() > MAX_EXT_LENGTH) {
+#endif
     return IPC_OK();
   }
 

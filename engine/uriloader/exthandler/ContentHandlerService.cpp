@@ -11,6 +11,9 @@
 #include "nsReadableUtils.h"
 #include "nsMIMEInfoImpl.h"
 #include "nsMIMEInfoChild.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using mozilla::dom::ContentChild;
 using mozilla::dom::HandlerInfo;
@@ -25,7 +28,11 @@ ContentHandlerService::ContentHandlerService() = default;
 
 /* static */ already_AddRefed<nsIHandlerService>
 ContentHandlerService::Create() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_chs_should_use_remote(XRE_IsContentProcess())) {
+#else
   if (XRE_IsContentProcess()) {
+#endif
     RefPtr service = new ContentHandlerService();
     if (NS_SUCCEEDED(service->Init())) {
       return service.forget();
@@ -39,7 +46,11 @@ ContentHandlerService::Create() {
 }
 
 nsresult ContentHandlerService::Init() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_chs_can_init_content(XRE_IsContentProcess())) {
+#else
   if (!XRE_IsContentProcess()) {
+#endif
     return NS_ERROR_FAILURE;
   }
   ContentChild* cpc = ContentChild::GetSingleton();
@@ -66,7 +77,11 @@ void ContentHandlerService::nsIHandlerInfoToHandlerInfo(
   aInfo->GetPreferredApplicationHandler(getter_AddRefs(app));
   nsString name;
   nsString detailedDescription;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_chs_has_handler_app(app != nullptr)) {
+#else
   if (app) {
+#endif
     app->GetName(name);
     app->GetDetailedDescription(detailedDescription);
   }
@@ -90,7 +105,11 @@ void ContentHandlerService::nsIHandlerInfoToHandlerInfo(
   if (isMIMEInfo) {
     nsCOMPtr<nsIUTF8StringEnumerator> extensionsIter;
     mimeInfo->GetFileExtensions(getter_AddRefs(extensionsIter));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_chs_has_more_extensions(isMIMEInfo, extensionsIter != nullptr)) {
+#else
     if (extensionsIter) {
+#endif
       bool hasMore = false;
       while (NS_SUCCEEDED(extensionsIter->HasMore(&hasMore)) && hasMore) {
         nsAutoCString extension;
@@ -187,6 +206,13 @@ NS_IMETHODIMP ContentHandlerService::GetMIMEInfoFromOS(
     nsIMIMEInfo** aMIMEInfo) {
   nsresult rv = NS_ERROR_FAILURE;
   HandlerInfo returnedInfo;
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool sendOk = mHandlerServiceChild->SendGetMIMEInfoFromOS(
+      aMIMEType, aFileExt, &rv, &returnedInfo, aFound);
+  if (!fb_media_chs_is_valid_send_result(sendOk, NS_SUCCEEDED(rv))) {
+    return sendOk ? rv : NS_ERROR_FAILURE;
+  }
+#else
   if (!mHandlerServiceChild->SendGetMIMEInfoFromOS(aMIMEType, aFileExt, &rv,
                                                    &returnedInfo, aFound)) {
     return NS_ERROR_FAILURE;
@@ -195,6 +221,7 @@ NS_IMETHODIMP ContentHandlerService::GetMIMEInfoFromOS(
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
+#endif
 
   RefPtr mimeInfo = MakeRefPtr<nsChildProcessMIMEInfo>(returnedInfo.type());
   CopyHandlerInfoTonsIHandlerInfo(returnedInfo, mimeInfo);
