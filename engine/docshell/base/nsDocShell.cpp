@@ -4908,7 +4908,13 @@ nsDocShell::FixupAndLoadURIStringFromScript(
 void nsDocShell::UnblockEmbedderLoadEventForFailure(bool aFireFrameErrorEvent) {
   // If we're not in a content frame, or are at a BrowsingContext tree boundary,
   // such as the content-chrome boundary, don't fire the error event.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh7_should_skip_unblock_embedder(
+          mBrowsingContext->IsTopContent() ? 1 : 0,
+          mBrowsingContext->IsChrome() ? 1 : 0)) {
+#else
   if (mBrowsingContext->IsTopContent() || mBrowsingContext->IsChrome()) {
+#endif
     return;
   }
 
@@ -4936,12 +4942,25 @@ void nsDocShell::UnblockEmbedderLoadEventForFailure(bool aFireFrameErrorEvent) {
   // SendMaybeFireEmbedderLoadEvents via any of the normal call paths.
   // (Obviously, we must do this before any of the returns below.)
   RefPtr<BrowserChild> browserChild = BrowserChild::GetFrom(this);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (browserChild &&
+      fb_media_dsh7_should_send_remote_embedder_event(
+          1, mBrowsingContext->GetParentWindowContext()->IsInProcess() ? 1
+                                                                       : 0)) {
+    const auto evType = fb_media_dsh7_embedder_event_type(
+                            aFireFrameErrorEvent ? 1 : 0)
+                            ? EmbedderElementEventType::ErrorEvent
+                            : EmbedderElementEventType::NoEvent;
+    (void)browserChild->SendMaybeFireEmbedderLoadEvents(evType);
+  }
+#else
   if (browserChild &&
       !mBrowsingContext->GetParentWindowContext()->IsInProcess()) {
     (void)browserChild->SendMaybeFireEmbedderLoadEvents(
         aFireFrameErrorEvent ? EmbedderElementEventType::ErrorEvent
                              : EmbedderElementEventType::NoEvent);
   }
+#endif
 }
 
 // If aChannel failed while it was following a redirect, returns the URI of the
@@ -5047,20 +5066,39 @@ nsDocShell::DisplayLoadError(nsresult aError, nsIURI* aURI,
   } else if (NS_ERROR_UNKNOWN_HOST == aError) {
     NS_ENSURE_ARG_POINTER(aURI);
     error = "dnsNotFound";
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_media_dsh7_is_connection_failure_err(
+                 NS_ERROR_CONNECTION_REFUSED == aError ? 1 : 0,
+                 NS_ERROR_PROXY_BAD_GATEWAY == aError ? 1 : 0)) {
+#else
   } else if (NS_ERROR_CONNECTION_REFUSED == aError ||
              NS_ERROR_PROXY_BAD_GATEWAY == aError) {
+#endif
     NS_ENSURE_ARG_POINTER(aURI);
     error = "connectionFailure";
   } else if (NS_ERROR_NET_INTERRUPT == aError) {
     NS_ENSURE_ARG_POINTER(aURI);
     error = "netInterrupt";
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_media_dsh7_is_net_timeout_err(
+                 NS_ERROR_NET_TIMEOUT == aError ? 1 : 0,
+                 NS_ERROR_PROXY_GATEWAY_TIMEOUT == aError ? 1 : 0,
+                 NS_ERROR_NET_TIMEOUT_EXTERNAL == aError ? 1 : 0)) {
+#else
   } else if (NS_ERROR_NET_TIMEOUT == aError ||
              NS_ERROR_PROXY_GATEWAY_TIMEOUT == aError ||
              NS_ERROR_NET_TIMEOUT_EXTERNAL == aError) {
+#endif
     NS_ENSURE_ARG_POINTER(aURI);
     error = "netTimeout";
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_media_dsh7_is_csp_violation_err(
+                 NS_ERROR_CSP_FRAME_ANCESTOR_VIOLATION == aError ? 1 : 0,
+                 NS_ERROR_CSP_FORM_ACTION_VIOLATION == aError ? 1 : 0)) {
+#else
   } else if (NS_ERROR_CSP_FRAME_ANCESTOR_VIOLATION == aError ||
              NS_ERROR_CSP_FORM_ACTION_VIOLATION == aError) {
+#endif
     // CSP error
     cssClass.AssignLiteral("neterror");
     error = "cspBlocked";
@@ -5071,7 +5109,13 @@ nsDocShell::DisplayLoadError(nsresult aError, nsIURI* aURI,
     // XFO error
     cssClass.AssignLiteral("neterror");
     error = "xfoBlocked";
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_media_dsh7_is_security_module(
+                 static_cast<uint32_t>(NS_ERROR_GET_MODULE(aError)),
+                 static_cast<uint32_t>(NS_ERROR_MODULE_SECURITY))) {
+#else
   } else if (NS_ERROR_GET_MODULE(aError) == NS_ERROR_MODULE_SECURITY) {
+#endif
     nsCOMPtr<nsINSSErrorsService> nsserr =
         do_GetService(NS_NSS_ERRORS_SERVICE_CONTRACTID);
 
@@ -5087,14 +5131,30 @@ nsDocShell::DisplayLoadError(nsresult aError, nsIURI* aURI,
     if (tsi) {
       uint32_t securityState;
       tsi->GetSecurityState(&securityState);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_dsh7_is_ssl3_state(
+              securityState, nsIWebProgressListener::STATE_USES_SSL_3)) {
+        error = "sslv3Used";
+      } else if (fb_media_dsh7_is_weak_crypto_state(
+                     securityState,
+                     nsIWebProgressListener::STATE_USES_WEAK_CRYPTO)) {
+        error = "weakCryptoUsed";
+      }
+#else
       if (securityState & nsIWebProgressListener::STATE_USES_SSL_3) {
         error = "sslv3Used";
       } else if (securityState &
                  nsIWebProgressListener::STATE_USES_WEAK_CRYPTO) {
         error = "weakCryptoUsed";
       }
+#endif
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh7_is_bad_cert_class(
+            errorClass, nsINSSErrorsService::ERROR_CLASS_BAD_CERT)) {
+#else
     if (errorClass == nsINSSErrorsService::ERROR_CLASS_BAD_CERT) {
+#endif
       error = "nssBadCert";
 
       // If this is an HTTP Strict Transport Security host or a pinned host
@@ -5135,7 +5195,12 @@ nsDocShell::DisplayLoadError(nsresult aError, nsIURI* aURI,
       // never want to show the "Add Exception" button for these sites.
       // In the future we should differentiate between an HSTS host and a
       // pinned host and display a more informative message to the user.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_dsh7_is_bad_sts_cert(isStsHost ? 1 : 0,
+                                        isPinnedHost ? 1 : 0)) {
+#else
       if (isStsHost || isPinnedHost) {
+#endif
         isBadStsCertError = true;
         cssClass.AssignLiteral("badStsCert");
       }
@@ -5144,11 +5209,20 @@ nsDocShell::DisplayLoadError(nsresult aError, nsIURI* aURI,
     } else {
       error = "nssFailure2";
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_media_dsh7_is_safebrowsing_err(
+                 NS_ERROR_PHISHING_URI == aError ? 1 : 0,
+                 NS_ERROR_MALWARE_URI == aError ? 1 : 0,
+                 NS_ERROR_UNWANTED_URI == aError ? 1 : 0,
+                 NS_ERROR_HARMFULADDON_URI == aError ? 1 : 0,
+                 NS_ERROR_HARMFUL_URI == aError ? 1 : 0)) {
+#else
   } else if (NS_ERROR_PHISHING_URI == aError ||
              NS_ERROR_MALWARE_URI == aError ||
              NS_ERROR_UNWANTED_URI == aError ||
              NS_ERROR_HARMFULADDON_URI == aError ||
              NS_ERROR_HARMFUL_URI == aError) {
+#endif
     // Malware and phishing detectors may want to use an alternate error
     // page, but if the pref's not set, we'll fall back on the standard page
     nsAutoCString alternateErrorPage;
@@ -5158,6 +5232,32 @@ nsDocShell::DisplayLoadError(nsresult aError, nsIURI* aURI,
       errorPage.Assign(alternateErrorPage);
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    switch (fb_media_dsh7_safebrowsing_kind(
+        NS_ERROR_PHISHING_URI == aError ? 1 : 0,
+        NS_ERROR_MALWARE_URI == aError ? 1 : 0,
+        NS_ERROR_UNWANTED_URI == aError ? 1 : 0,
+        NS_ERROR_HARMFUL_URI == aError ? 1 : 0,
+        NS_ERROR_HARMFULADDON_URI == aError ? 1 : 0)) {
+      case 1:
+        error = "deceptiveBlocked";
+        break;
+      case 2:
+        error = "malwareBlocked";
+        break;
+      case 3:
+        error = "unwantedBlocked";
+        break;
+      case 4:
+        error = "harmfulBlocked";
+        break;
+      case 5:
+        error = "addonBlocked";
+        break;
+      default:
+        break;
+    }
+#else
     if (NS_ERROR_PHISHING_URI == aError) {
       error = "deceptiveBlocked";
     } else if (NS_ERROR_MALWARE_URI == aError) {
@@ -5169,6 +5269,7 @@ nsDocShell::DisplayLoadError(nsresult aError, nsIURI* aURI,
     } else if (NS_ERROR_HARMFULADDON_URI == aError) {
       error = "addonBlocked";
     }
+#endif
 
     cssClass.AssignLiteral("blacklist");
   } else if (NS_ERROR_CONTENT_CRASHED == aError) {
@@ -5293,12 +5394,24 @@ nsDocShell::DisplayLoadError(nsresult aError, nsIURI* aURI,
   nsresult delegateErrorCode = aError;
   // If the HTTPS-Only Mode upgraded this request and the upgrade might have
   // caused this error, we replace the error-page with about:httpsonlyerror
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fbDelKind = fb_media_dsh7_delegate_err_kind(
+      nsHTTPSOnlyUtils::CouldBeHttpsOnlyError(aFailedChannel, aError) ? 1 : 0,
+      isBadStsCertError ? 1 : 0);
+  if (fbDelKind == 1) {
+    errorPage.AssignLiteral("httpsonlyerror");
+    delegateErrorCode = NS_ERROR_HTTPS_ONLY;
+  } else if (fbDelKind == 2) {
+    delegateErrorCode = NS_ERROR_BAD_HSTS_CERT;
+  }
+#else
   if (nsHTTPSOnlyUtils::CouldBeHttpsOnlyError(aFailedChannel, aError)) {
     errorPage.AssignLiteral("httpsonlyerror");
     delegateErrorCode = NS_ERROR_HTTPS_ONLY;
   } else if (isBadStsCertError) {
     delegateErrorCode = NS_ERROR_BAD_HSTS_CERT;
   }
+#endif
 
   if (nsCOMPtr<nsILoadURIDelegate> loadURIDelegate = GetLoadURIDelegate()) {
     nsCOMPtr<nsIURI> errorPageURI;
@@ -5306,7 +5419,12 @@ nsDocShell::DisplayLoadError(nsresult aError, nsIURI* aURI,
         aURI, delegateErrorCode, NS_ERROR_GET_MODULE(delegateErrorCode),
         getter_AddRefs(errorPageURI));
     // If the docshell is going away there's no point in showing an error page.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh7_should_abort_delegate_err(NS_FAILED(rv) ? 1 : 0,
+                                                mIsBeingDestroyed ? 1 : 0)) {
+#else
     if (NS_FAILED(rv) || mIsBeingDestroyed) {
+#endif
       *aDisplayedErrorPage = false;
       return NS_OK;
     }
@@ -5319,12 +5437,21 @@ nsDocShell::DisplayLoadError(nsresult aError, nsIURI* aURI,
   }
 
   // Test if the error should be displayed
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh7_is_load_error_missing(error ? 1 : 0)) {
+#else
   if (!error) {
+#endif
     return NS_OK;
   }
 
   glean::page::load_error
+#ifdef MOZ_FIREBLOOD_GECKO
+      .Get(fb_media_dsh7_err_page_is_subframe(IsSubframe() ? 1 : 0) ? "frame"_ns
+                                                                    : "top"_ns,
+#else
       .Get(IsSubframe() ? "frame"_ns : "top"_ns,
+#endif
            mozilla::dom::LoadErrorToTelemetryLabel(aError))
       .Add();
 
@@ -5372,7 +5499,11 @@ nsresult nsDocShell::LoadErrorPage(nsIURI* aURI, const char16_t* aURL,
                                    const char16_t* aDescription,
                                    const char* aCSSClass,
                                    nsIChannel* aFailedChannel) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh7_load_err_page_blocked(mIsBeingDestroyed ? 1 : 0)) {
+#else
   if (mIsBeingDestroyed) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
 
@@ -5432,15 +5563,21 @@ nsresult nsDocShell::LoadErrorPage(nsIURI* aURI, const char16_t* aURL,
                        reinterpret_cast<const uint8_t*>(aErrorPage),
                        static_cast<uint64_t>(strlen(aErrorPage)))
                  : 0;
-  if (fbErrPageKind == 1 &&
-      Preferences::GetBool(PREF_SAFEBROWSING_ALLOWOVERRIDE, true)) {
+  if (fb_media_dsh7_should_allow_override(
+          fbErrPageKind,
+          Preferences::GetBool(PREF_SAFEBROWSING_ALLOWOVERRIDE, true) ? 1
+                                                                       : 0)) {
 #else
   if ((strcmp(aErrorPage, "blocked") == 0) &&
       Preferences::GetBool(PREF_SAFEBROWSING_ALLOWOVERRIDE, true)) {
 #endif
     errorPageUrl.AppendLiteral("&o=1");
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh7_has_error_page_css(escapedCSSClass.IsEmpty() ? 1 : 0)) {
+#else
   if (!escapedCSSClass.IsEmpty()) {
+#endif
     errorPageUrl.AppendLiteral("&s=");
     errorPageUrl.AppendASCII(escapedCSSClass.get());
   }
@@ -5449,7 +5586,12 @@ nsresult nsDocShell::LoadErrorPage(nsIURI* aURI, const char16_t* aURL,
   nsCOMPtr<nsICaptivePortalService> cps = do_GetService(NS_CAPTIVEPORTAL_CID);
   int32_t cpsState;
   if (cps && NS_SUCCEEDED(cps->GetState(&cpsState))) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh7_is_locked_captive_portal(
+            cpsState, nsICaptivePortalService::LOCKED_PORTAL)) {
+#else
     if (cpsState == nsICaptivePortalService::LOCKED_PORTAL) {
+#endif
       errorPageUrl.AppendLiteral("&captive=true");
     }
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -5459,8 +5601,14 @@ nsresult nsDocShell::LoadErrorPage(nsIURI* aURI, const char16_t* aURL,
 #endif
       static const char* const kCaptivePortalStateNames[] = {
           "unknown", "not_captive", "unlocked_portal", "locked_portal"};
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_dsh7_captive_portal_state_in_bounds(
+              cpsState,
+              static_cast<uint64_t>(std::size(kCaptivePortalStateNames)))) {
+#else
       if (cpsState >= 0 &&
           size_t(cpsState) < std::size(kCaptivePortalStateNames)) {
+#endif
         errorPageUrl.AppendLiteral("&captivePortalState=");
         errorPageUrl.AppendASCII(kCaptivePortalStateNames[cpsState]);
       }
@@ -5541,17 +5689,31 @@ nsresult nsDocShell::ReloadNavigable(
       MarkerOptions(MarkerStack::Capture(),
                     MarkerInnerWindowIdFromDocShell(this)));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh7_reload_nav_blocked(IsNavigationAllowed() ? 1 : 0)) {
+#else
   if (!IsNavigationAllowed()) {
+#endif
     return NS_OK;  // JS may not handle returning of an error code
   }
 
   // Determine extra internal load flags which should be used for this reload
   // based on `aReloadFlags`.
   uint32_t internalLoadFlags = INTERNAL_LOAD_FLAGS_NONE;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh7_extract_bypass_classifier(aReloadFlags,
+                                              LOAD_FLAGS_BYPASS_CLASSIFIER)) {
+    internalLoadFlags = fb_media_dsh7_or_flag_u32(
+        internalLoadFlags, INTERNAL_LOAD_FLAGS_BYPASS_CLASSIFIER);
+    aReloadFlags = fb_media_dsh7_strip_flag_u32(aReloadFlags,
+                                                LOAD_FLAGS_BYPASS_CLASSIFIER);
+  }
+#else
   if (aReloadFlags & LOAD_FLAGS_BYPASS_CLASSIFIER) {
     internalLoadFlags |= INTERNAL_LOAD_FLAGS_BYPASS_CLASSIFIER;
     aReloadFlags &= ~LOAD_FLAGS_BYPASS_CLASSIFIER;
   }
+#endif
 
   NS_ASSERTION(((aReloadFlags & INTERNAL_LOAD_FLAGS_LOADURI_SETUP_FLAGS) == 0),
                "Reload command not updated to use load flags!");
@@ -5567,7 +5729,12 @@ nsresult nsDocShell::ReloadNavigable(
   RefPtr<nsDocShell> docShell(this);
 
   // 1. If userInvolvement is not "browser UI", then:
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh7_is_non_browser_ui_involvement(
+          aUserInvolvement == UserNavigationInvolvement::BrowserUI ? 1 : 0)) {
+#else
   if (aUserInvolvement != UserNavigationInvolvement::BrowserUI) {
+#endif
     // 1.1 Let navigation be navigable's active window's navigation API.
     nsPIDOMWindowOuter* windowOuter = GetWindow();
     MOZ_DIAGNOSTIC_ASSERT(windowOuter);
@@ -5581,10 +5748,17 @@ nsresult nsDocShell::ReloadNavigable(
     //     destinationNavigationAPIState to navigationAPIState.
     RefPtr<nsIStructuredCloneContainer> destinationNavigationAPIState =
         aNavigationAPIState;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh7_should_use_existing_nav_api_state(
+            destinationNavigationAPIState ? 1 : 0, mActiveEntry ? 1 : 0)) {
+      destinationNavigationAPIState = mActiveEntry->GetNavigationAPIState();
+    }
+#else
     if (!destinationNavigationAPIState) {
       destinationNavigationAPIState =
           mActiveEntry ? mActiveEntry->GetNavigationAPIState() : nullptr;
     }
+#endif
 
     // 1.4 Let continue be the result of firing a push/replace/reload navigate
     //     event at navigation with navigationType set to "reload",
@@ -5593,6 +5767,19 @@ nsresult nsDocShell::ReloadNavigable(
     //     and navigationAPIState set to destinationNavigationAPIState.
     // 1.5 If continue is false, then return.
     RefPtr destinationURL = mActiveEntry ? mActiveEntry->GetURI() : nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (navigation &&
+        fb_media_dsh7_can_abort_reload_nav_event(
+            1, navigation->FirePushReplaceReloadNavigateEvent(
+                   *aCx, NavigationType::Reload, destinationURL,
+                   /* aIsSameDocument */ false, Some(aUserInvolvement),
+                   /* aSourceElement*/ nullptr, /* aFormDataEntryList */ nullptr,
+                   destinationNavigationAPIState,
+                   /* aClassiCHistoryAPIState */ nullptr,
+                   aNavigationAPIMethodTracker)
+                   ? 1
+                   : 0)) {
+#else
     if (navigation &&
         !navigation->FirePushReplaceReloadNavigateEvent(
             *aCx, NavigationType::Reload, destinationURL,
@@ -5601,6 +5788,7 @@ nsresult nsDocShell::ReloadNavigable(
             destinationNavigationAPIState,
             /* aClassiCHistoryAPIState */ nullptr,
             aNavigationAPIMethodTracker)) {
+#endif
       return NS_OK;
     }
   }
@@ -5622,6 +5810,17 @@ nsresult nsDocShell::ReloadNavigable(
 
     bool okToUnload = true;
     MOZ_TRY(viewer->PermitUnload(&okToUnload));
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int32_t fbAbortUnload = fb_media_dsh7_should_abort_reload_unload(
+        mIsBeingDestroyed ? 1 : 0, okToUnload ? 1 : 0);
+    if (fbAbortUnload == 1) {
+      // unload handler destroyed this docshell.
+      return NS_ERROR_NOT_AVAILABLE;
+    }
+    if (fbAbortUnload == 2) {
+      return NS_OK;
+    }
+#else
     if (mIsBeingDestroyed) {
       // unload handler destroyed this docshell.
       return NS_ERROR_NOT_AVAILABLE;
@@ -5629,6 +5828,7 @@ nsresult nsDocShell::ReloadNavigable(
     if (!okToUnload) {
       return NS_OK;
     }
+#endif
 
     RefPtr<Document> doc(GetDocument());
     RefPtr<BrowsingContext> browsingContext(mBrowsingContext);
@@ -5657,7 +5857,12 @@ nsresult nsDocShell::ReloadNavigable(
           });
 
           // Decrease mPendingReloadCount before any other early returns!
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_media_dsh7_dec_pending_reload_positive(
+                  --(docShell->mPendingReloadCount))) {
+#else
           if (--(docShell->mPendingReloadCount) > 0) {
+#endif
             return;
           }
 
@@ -5697,10 +5902,37 @@ nsresult nsDocShell::ReloadNavigable(
     // Parent process
     bool canReload = false;
     Maybe<NotNull<RefPtr<nsDocShellLoadState>>> loadState;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh7_should_parent_reload_notify(
+            1, mBrowsingContext->IsDiscarded() ? 1 : 0)) {
+#else
     if (!mBrowsingContext->IsDiscarded()) {
+#endif
       mBrowsingContext->Canonical()->NotifyOnHistoryReload(
           aReloadFlags, canReload, loadState);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int32_t fbReloadAction = fb_media_dsh7_reload_dispatch_action(
+        canReload ? 1 : 0, loadState.isSome() ? 1 : 0);
+    if (fbReloadAction == 1) {
+      MOZ_LOG(gSHLog, LogLevel::Debug,
+              ("nsDocShell %p Reload - LoadHistoryEntry", this));
+      loadState.ref()->SetInternalLoadFlag(internalLoadFlags);
+      loadState.ref()->SetReloadEncodingAndSource(aReloadEncoding,
+                                                  aReloadEncodingSource);
+      LoadHistoryEntry(MOZ_KnownLive(loadState.ref().get()), loadType);
+    } else if (fbReloadAction == 2) {
+      MOZ_LOG(gSHLog, LogLevel::Debug,
+              ("nsDocShell %p ReloadDocument", this));
+      RefPtr<Document> doc = GetDocument();
+      RefPtr<BrowsingContext> bc = mBrowsingContext;
+      nsCOMPtr<nsIURI> currentURI = mCurrentURI;
+      nsCOMPtr<nsIReferrerInfo> referrerInfo = mReferrerInfo;
+      ReloadDocument(this, doc, loadType, bc, currentURI, referrerInfo,
+                     internalLoadFlags, aReloadEncoding,
+                     aReloadEncodingSource);
+    }
+#else
     if (canReload) {
       if (loadState.isSome()) {
         MOZ_LOG(gSHLog, LogLevel::Debug,
@@ -5721,6 +5953,7 @@ nsresult nsDocShell::ReloadNavigable(
                        aReloadEncodingSource);
       }
     }
+#endif
   }
   return NS_OK;
 }
@@ -5777,7 +6010,12 @@ nsresult nsDocShell::ReloadDocument(
   if (chan) {
     uint32_t loadFlags;
     chan->GetLoadFlags(&loadFlags);
+#ifdef MOZ_FIREBLOOD_GECKO
+    loadReplace = fb_media_dsh7_is_load_replace_flag(loadFlags,
+                                                     nsIChannel::LOAD_REPLACE) != 0;
+#else
     loadReplace = loadFlags & nsIChannel::LOAD_REPLACE;
+#endif
     nsCOMPtr<nsIHttpChannel> httpChan(do_QueryInterface(chan));
     if (httpChan) {
       httpChan->GetOriginalURI(getter_AddRefs(originalURI));
@@ -5819,12 +6057,26 @@ nsresult nsDocShell::ReloadDocument(
   loadState->SetSrcdocData(srcdoc);
   loadState->SetSourceBrowsingContext(aBrowsingContext);
   loadState->SetBaseURI(baseURI);
+#ifdef MOZ_FIREBLOOD_GECKO
+  loadState->SetHasValidUserGestureActivation(
+      fb_media_dsh7_has_valid_user_gesture(
+          context ? 1 : 0,
+          (context && context->HasValidTransientUserGestureActivation()) ? 1
+                                                                         : 0) !=
+      0);
+
+  loadState->SetTextDirectiveUserActivation(
+      fb_media_dsh7_combine_text_directive_activation(
+          aDocument->ConsumeTextDirectiveUserActivation() ? 1 : 0,
+          loadState->HasValidUserGestureActivation() ? 1 : 0) != 0);
+#else
   loadState->SetHasValidUserGestureActivation(
       context && context->HasValidTransientUserGestureActivation());
 
   loadState->SetTextDirectiveUserActivation(
       aDocument->ConsumeTextDirectiveUserActivation() ||
       loadState->HasValidUserGestureActivation());
+#endif
 
   loadState->SetNotifiedBeforeUnloadListeners(aNotifiedBeforeUnloadListeners);
   loadState->SetReloadEncodingAndSource(aReloadEncoding, aReloadEncodingSource);
@@ -5850,38 +6102,73 @@ nsresult nsDocShell::StopInternal(
     // Clear only the params that this BrowsingContext captured. The
     // BrowsingContext that replaces this one also stops its initial
     // about:blank, and that must not clear the params of the old one.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh7_should_clear_vt_params(
+            0, mBrowsingContext ? 1 : 0,
+            (mBrowsingContext && mBrowsingContext->IsTop()) ? 1 : 0)) {
+#else
     if (mBrowsingContext && mBrowsingContext->IsTop()) {
+#endif
       Document::ClearCrossDocViewTransitionParams(mBrowsingContext->BrowserId(),
                                                   Some(mBrowsingContext->Id()));
     }
     if (RefPtr<Document> doc = GetExtantDocument()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (RefPtr<ViewTransition> vt = doc->GetActiveViewTransition();
+          fb_media_dsh7_is_outbound_cross_doc_vt(
+              vt ? 1 : 0, (vt && vt->IsOutboundCrossDocument()) ? 1 : 0)) {
+#else
       if (RefPtr<ViewTransition> vt = doc->GetActiveViewTransition();
           vt && vt->IsOutboundCrossDocument()) {
+#endif
         vt->SkipTransition(SkipTransitionReason::NavigationAborted);
       }
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (RefPtr<Document> doc = GetExtantDocument();
+      fb_media_dsh7_should_reset_ongoing_nav(
+          aUnsetOngoingNavigation == UnsetOngoingNavigation::Yes ? 1 : 0,
+          doc ? 1 : 0, (doc && doc->ShouldIgnoreOpens()) ? 1 : 0,
+          mOngoingNavigation == Some(OngoingNavigation::NavigationID) ? 1
+                                                                      : 0)) {
+#else
   if (RefPtr<Document> doc = GetExtantDocument();
       aUnsetOngoingNavigation == UnsetOngoingNavigation::Yes && doc &&
       !doc->ShouldIgnoreOpens() &&
       mOngoingNavigation == Some(OngoingNavigation::NavigationID)) {
+#endif
     ResetOngoingNavigation(Nothing());
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh7_is_error_page_load_type(mLoadType, LOAD_ERROR_PAGE)) {
+#else
   if (mLoadType == LOAD_ERROR_PAGE) {
+#endif
     mActiveEntryIsLoadingFromSessionHistory = false;
 
     mFailedChannel = nullptr;
     mFailedURI = nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh7_stop_flag_has_content(aStopFlags,
+                                          nsIWebNavigation::STOP_CONTENT)) {
+#else
   if (nsIWebNavigation::STOP_CONTENT & aStopFlags) {
+#endif
     // Stop the document loading and animations
     if (mDocumentViewer) {
       nsCOMPtr<nsIDocumentViewer> viewer = mDocumentViewer;
       viewer->Stop();
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_media_dsh7_stop_flag_has_network(
+                 aStopFlags, nsIWebNavigation::STOP_NETWORK)) {
+#else
   } else if (nsIWebNavigation::STOP_NETWORK & aStopFlags) {
+#endif
     // Stop the document loading only
     if (mDocumentViewer) {
       RefPtr<Document> doc = mDocumentViewer->GetDocument();
@@ -5903,7 +6190,13 @@ nsresult nsDocShell::StopInternal(
     // XXXbz We could also pass |this| to nsIURILoader::Stop.  That will
     // just call Stop() on us as an nsIDocumentLoader... We need fewer
     // redundant apis!
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh7_should_tag_cancel_reason(
+            aUnsetOngoingNavigation == UnsetOngoingNavigation::No ? 1 : 0,
+            mLoadGroup ? 1 : 0)) {
+#else
     if (aUnsetOngoingNavigation == UnsetOngoingNavigation::No && mLoadGroup) {
+#endif
       // Tag load group cancellation as navigation-caused so that XHR can
       // suppress abort events (bug 1505389). SetCanceledReason is
       // first-write-wins, so nsDocLoader::Stop's reason won't overwrite.
@@ -6074,9 +6367,17 @@ nsDocShell::Destroy() {
 
   nsCOMPtr<nsIObserverService> serv = services::GetObserverService();
   if (serv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const char* msg = fb_media_dsh7_destroy_msg_is_content(
+                          static_cast<uint32_t>(mItemType),
+                          static_cast<uint32_t>(typeContent))
+                          ? NS_WEBNAVIGATION_DESTROY
+                          : NS_CHROME_WEBNAVIGATION_DESTROY;
+#else
     const char* msg = mItemType == typeContent
                           ? NS_WEBNAVIGATION_DESTROY
                           : NS_CHROME_WEBNAVIGATION_DESTROY;
+#endif
     serv->NotifyWhenScriptSafe(GetAsSupports(this), msg, nullptr);
   }
 
@@ -6104,8 +6405,15 @@ nsDocShell::Destroy() {
     // course.
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (BrowsingContext* browsingContext = GetBrowsingContext();
+      fb_media_dsh7_should_notify_child_nav_destroy(
+          browsingContext ? 1 : 0,
+          (browsingContext && browsingContext->IsTop()) ? 1 : 0)) {
+#else
   if (BrowsingContext* browsingContext = GetBrowsingContext();
       browsingContext && !browsingContext->IsTop()) {
+#endif
     InformNavigationAPIAboutChildNavigableDestruction();
   }
 
@@ -6138,7 +6446,13 @@ nsDocShell::Destroy() {
     mScriptGlobal = nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh7_should_prepare_process_change(
+          mWillChangeProcess ? 1 : 0,
+          mBrowsingContext->IsDiscarded() ? 1 : 0)) {
+#else
   if (mWillChangeProcess && !mBrowsingContext->IsDiscarded()) {
+#endif
     mBrowsingContext->PrepareForProcessChange();
   }
 
@@ -6232,9 +6546,16 @@ nsDocShell::SetPositionAndSize(int32_t aX, int32_t aY, int32_t aWidth,
   // Hold strong ref, since SetBounds can make us null out mDocumentViewer
   nsCOMPtr<nsIDocumentViewer> viewer = mDocumentViewer;
   if (viewer) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t cvflags =
+        fb_media_dsh7_delay_resize_flag(aFlags, nsIBaseWindow::eDelayResize)
+            ? nsIDocumentViewer::eDelayResize
+            : 0;
+#else
     uint32_t cvflags = (aFlags & nsIBaseWindow::eDelayResize)
                            ? nsIDocumentViewer::eDelayResize
                            : 0;
+#endif
     // XXX Border figured in here or is that handled elsewhere?
     nsresult rv = viewer->SetBoundsWithFlags(mBounds, cvflags);
     NS_ENSURE_SUCCESS(rv, NS_ERROR_FAILURE);
@@ -6259,7 +6580,12 @@ nsDocShell::GetPositionAndSize(int32_t* aX, int32_t* aY, int32_t* aWidth,
 
   // We should really consider just getting this information from
   // our window instead of duplicating the storage and code...
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh7_should_flush_layout_for_size(aWidth ? 1 : 0,
+                                                 aHeight ? 1 : 0)) {
+#else
   if (aWidth || aHeight) {
+#endif
     // Caller wants to know our size; make sure to give them up to
     // date information.
     RefPtr<Document> doc(do_GetInterface(GetAsSupports(mParent)));
@@ -6362,8 +6688,14 @@ void nsDocShell::ActivenessMaybeChanged() {
     mScriptGlobal->SetIsBackground(!isActive);
     if (RefPtr<Document> doc = mScriptGlobal->GetExtantDoc()) {
       // Update orientation when the top-level browsing context becomes active.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_dsh7_should_update_orientation_lock(
+              isActive ? 1 : 0, mBrowsingContext->IsTop() ? 1 : 0,
+              mBrowsingContext->Windowless() ? 1 : 0)) {
+#else
       if (isActive && mBrowsingContext->IsTop() &&
           !mBrowsingContext->Windowless()) {
+#endif
         // We only care about the top-level browsing context.
         auto orientation = mBrowsingContext->GetOrientationLock();
         ScreenOrientation::UpdateActiveOrientationLock(orientation);
@@ -6381,9 +6713,16 @@ void nsDocShell::ActivenessMaybeChanged() {
     }
   }
   if (timing) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    timing->NotifyDocShellStateChanged(
+        fb_media_dsh7_timing_state_code(isActive ? 1 : 0)
+            ? nsDOMNavigationTiming::DocShellState::eActive
+            : nsDOMNavigationTiming::DocShellState::eInactive);
+#else
     timing->NotifyDocShellStateChanged(
         isActive ? nsDOMNavigationTiming::DocShellState::eActive
                  : nsDOMNavigationTiming::DocShellState::eInactive);
+#endif
   }
 
   // Restart or stop meta refresh timers if necessary
@@ -6438,7 +6777,11 @@ nsDocShell::SetVisibility(bool aVisibility) {
   if (!viewer) {
     return NS_OK;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh7_visibility_action(aVisibility ? 1 : 0)) {
+#else
   if (aVisibility) {
+#endif
     viewer->Show();
   } else {
     viewer->Hide();
