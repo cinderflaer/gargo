@@ -14392,6 +14392,77 @@ uint8_t fb_widget_ipc_actor_id_valid(
     uint8_t is_child_side,
     int64_t max_routing_control);
 
+/* Wave 18: ImageAccessible, CachedTable, AccEvent, HTMLImageMap, ScreenHelperGTK, HeadlessWidget, CrossProcessSemaphore (Pure Blood) */
+uint8_t fb_widget_a11y_has_uri_ws_u16(
+    const uint16_t *s_ptr,
+    uint64_t len);
+
+uint8_t fb_widget_a11y_img_notify_relevant(
+    int32_t ev_type,
+    int32_t frame_complete,
+    int32_t load_complete,
+    int32_t decode_complete);
+
+uint32_t fb_widget_a11y_table_ensure_row_count(
+    uint32_t cur_len,
+    uint32_t row_idx);
+
+uint32_t fb_widget_a11y_table_col_count_grow(
+    uint32_t cur_col_count,
+    uint32_t col_idx);
+
+uint8_t fb_widget_a11y_is_caret_move_only(
+    uint32_t range_count,
+    uint8_t is_collapsed,
+    int32_t reason,
+    int32_t collapse_mask);
+
+uint8_t fb_widget_a11y_event_from_user(
+    int32_t mode,
+    int32_t auto_val,
+    int32_t from_user_val,
+    uint8_t user_input_active);
+
+uint8_t fb_widget_a11y_area_rect_size(
+    int32_t x,
+    int32_t y,
+    int32_t w_as_x2,
+    int32_t h_as_y2,
+    int32_t *out_w,
+    int32_t *out_h);
+
+uint32_t fb_widget_gtk_normalize_pixel_depth(uint32_t depth);
+
+float fb_widget_gtk_monitor_dpi(
+    int32_t rect_height,
+    int32_t height_mm);
+
+int32_t fb_widget_gtk_refresh_hz(int32_t millihz);
+
+uint8_t fb_widget_gtk_scale_rect(
+    int32_t x,
+    int32_t y,
+    int32_t w,
+    int32_t h,
+    int32_t scale,
+    int32_t *out_x,
+    int32_t *out_y,
+    int32_t *out_w,
+    int32_t *out_h);
+
+double fb_widget_headless_scroll_delta(
+    double delta,
+    double multiplier);
+
+int32_t fb_widget_headless_round_dim(double val);
+
+uint8_t fb_widget_ipc_timespec_add_ms(
+    int64_t sec,
+    int64_t nsec,
+    double delta_ms,
+    int64_t *out_sec,
+    int64_t *out_nsec);
+
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(
     const uint8_t *host_ptr,

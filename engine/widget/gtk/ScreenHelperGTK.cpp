@@ -29,6 +29,10 @@
 #include "nsTArray.h"
 #include "nsWindow.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 struct wl_registry;
 
 #ifdef MOZ_WAYLAND
@@ -92,10 +96,18 @@ static already_AddRefed<Screen> MakeScreenGtk(unsigned int aMonitor,
   GdkRectangle workarea;
   GdkScreen* defaultScreen = gdk_screen_get_default();
   gdk_screen_get_monitor_workarea(defaultScreen, aMonitor, &workarea);
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t ax = 0, ay = 0, aw = 0, ah = 0;
+  fb_widget_gtk_scale_rect(workarea.x, workarea.y, workarea.width,
+                           workarea.height, geometryScaleFactor, &ax, &ay, &aw,
+                           &ah);
+  LayoutDeviceIntRect availRect(ax, ay, aw, ah);
+#else
   LayoutDeviceIntRect availRect(workarea.x * geometryScaleFactor,
                                 workarea.y * geometryScaleFactor,
                                 workarea.width * geometryScaleFactor,
                                 workarea.height * geometryScaleFactor);
+#endif
 
   LOG_SCREEN("  workarea [%d, %d] -> [%d x %d]", availRect.x, availRect.y,
              availRect.width, availRect.height);
@@ -142,10 +154,18 @@ static already_AddRefed<Screen> MakeScreenGtk(unsigned int aMonitor,
   if (GdkIsX11Display()) {
     GdkRectangle monitor;
     gdk_screen_get_monitor_geometry(defaultScreen, aMonitor, &monitor);
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t rx = 0, ry = 0, rw = 0, rh = 0;
+    fb_widget_gtk_scale_rect(monitor.x, monitor.y, monitor.width,
+                             monitor.height, geometryScaleFactor, &rx, &ry, &rw,
+                             &rh);
+    rect = LayoutDeviceIntRect(rx, ry, rw, rh);
+#else
     rect = LayoutDeviceIntRect(monitor.x * geometryScaleFactor,
                                monitor.y * geometryScaleFactor,
                                monitor.width * geometryScaleFactor,
                                monitor.height * geometryScaleFactor);
+#endif
   } else {
     rect = availRect;
   }
@@ -155,18 +175,26 @@ static already_AddRefed<Screen> MakeScreenGtk(unsigned int aMonitor,
   }
 
   uint32_t pixelDepth = GetGTKPixelDepth();
+#ifdef MOZ_FIREBLOOD_GECKO
+  pixelDepth = fb_widget_gtk_normalize_pixel_depth(pixelDepth);
+#else
   if (pixelDepth == 32) {
     // If a device uses 32 bits per pixel, it's still only using 8 bits
     // per color component, which is what our callers want to know.
     // (Some devices report 32 and some devices report 24.)
     pixelDepth = 24;
   }
+#endif
 
-  float dpi = 96.0f;
   gint heightMM = gdk_screen_get_monitor_height_mm(defaultScreen, aMonitor);
+#ifdef MOZ_FIREBLOOD_GECKO
+  float dpi = fb_widget_gtk_monitor_dpi(rect.height, heightMM);
+#else
+  float dpi = 96.0f;
   if (heightMM > 0) {
     dpi = rect.height / (heightMM / MM_PER_INCH_FLOAT);
   }
+#endif
 
   gint refreshRate = [&] {
     // Since gtk 3.22
@@ -181,7 +209,11 @@ static already_AddRefed<Screen> MakeScreenGtk(unsigned int aMonitor,
       return 0;
     }
     // Convert to Hz.
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_gtk_refresh_hz(s_gdk_monitor_get_refresh_rate(monitor));
+#else
     return NSToIntRound(s_gdk_monitor_get_refresh_rate(monitor) / 1000.0f);
+#endif
   }();
 
   LOG_SCREEN(

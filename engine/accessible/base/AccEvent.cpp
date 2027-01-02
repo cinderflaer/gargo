@@ -16,6 +16,10 @@
 #include "xpcAccessibleDocument.h"
 #include "xpcAccessibleTextRange.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 using namespace mozilla::a11y;
 
@@ -33,11 +37,22 @@ static_assert(static_cast<bool>(eNoUserInput) == false &&
 AccEvent::AccEvent(uint32_t aEventType, LocalAccessible* aAccessible,
                    EIsFromUserInput aIsFromUserInput, EEventRule aEventRule)
     : mEventType(aEventType), mEventRule(aEventRule), mAccessible(aAccessible) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  mIsFromUserInput = fb_widget_a11y_event_from_user(
+                         static_cast<int32_t>(aIsFromUserInput),
+                         static_cast<int32_t>(eAutoDetect),
+                         static_cast<int32_t>(eFromUserInput),
+                         aIsFromUserInput == eAutoDetect &&
+                                 dom::UserActivation::IsHandlingUserInput()
+                             ? 1
+                             : 0) != 0;
+#else
   if (aIsFromUserInput == eAutoDetect) {
     mIsFromUserInput = dom::UserActivation::IsHandlingUserInput();
   } else {
     mIsFromUserInput = aIsFromUserInput == eFromUserInput ? true : false;
   }
+#endif
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -124,9 +139,17 @@ AccTextSelChangeEvent::AccTextSelChangeEvent(HyperTextAccessible* aTarget,
 AccTextSelChangeEvent::~AccTextSelChangeEvent() = default;
 
 bool AccTextSelChangeEvent::IsCaretMoveOnly() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_a11y_is_caret_move_only(
+             mSel->RangeCount(), mSel->IsCollapsed() ? 1 : 0, mReason,
+             static_cast<int32_t>(nsISelectionListener::COLLAPSETOSTART_REASON |
+                                  nsISelectionListener::COLLAPSETOEND_REASON)) !=
+         0;
+#else
   return mSel->RangeCount() == 1 && mSel->IsCollapsed() &&
          ((mReason & (nsISelectionListener::COLLAPSETOSTART_REASON |
                       nsISelectionListener::COLLAPSETOEND_REASON)) == 0);
+#endif
 }
 
 void AccTextSelChangeEvent::SelectionRanges(

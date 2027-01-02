@@ -14,6 +14,10 @@
 #include "nsImageMap.h"
 #include "nsLayoutUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using namespace mozilla::a11y;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -177,7 +181,14 @@ nsRect HTMLAreaAccessible::RelativeBounds(nsIFrame** aBoundingFrame) const {
   // XXX Areas are screwy; they return their rects as a pair of points, one pair
   // stored into the width and height.
   *aBoundingFrame = frame;
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t areaW = 0, areaH = 0;
+  fb_widget_a11y_area_rect_size(bounds.X(), bounds.Y(), bounds.Width(),
+                                bounds.Height(), &areaW, &areaH);
+  bounds.SizeTo(areaW, areaH);
+#else
   bounds.SizeTo(bounds.Width() - bounds.X(), bounds.Height() - bounds.Y());
+#endif
   return bounds;
 }
 

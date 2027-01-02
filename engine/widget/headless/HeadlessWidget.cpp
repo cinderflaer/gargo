@@ -23,6 +23,10 @@
 #include "mozilla/widget/Screen.h"
 #include "nsIScreen.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 using namespace mozilla::gfx;
 using namespace mozilla::layers;
@@ -243,8 +247,13 @@ void HeadlessWidget::SetCompositorWidgetDelegate(
 }
 
 void HeadlessWidget::Resize(const DesktopSize& aSize, bool aRepaint) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t width = fb_widget_headless_round_dim(aSize.width);
+  int32_t height = fb_widget_headless_round_dim(aSize.height);
+#else
   int32_t width = NSToIntRound(aSize.width);
   int32_t height = NSToIntRound(aSize.height);
+#endif
   ResizeInternal(width, height, aRepaint);
 }
 
@@ -439,9 +448,18 @@ nsresult HeadlessWidget::SynthesizeNativeMouseScrollEvent(
   WidgetWheelEvent event(true, eWheel, this);
   event.mDeltaMode = MOZ_HEADLESS_SCROLL_DELTA_MODE;
   event.mIsNoLineOrPageDelta = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+  event.mDeltaX = fb_widget_headless_scroll_delta(
+      aDeltaX, MOZ_HEADLESS_SCROLL_MULTIPLIER);
+  event.mDeltaY = fb_widget_headless_scroll_delta(
+      aDeltaY, MOZ_HEADLESS_SCROLL_MULTIPLIER);
+  event.mDeltaZ = fb_widget_headless_scroll_delta(
+      aDeltaZ, MOZ_HEADLESS_SCROLL_MULTIPLIER);
+#else
   event.mDeltaX = -aDeltaX * MOZ_HEADLESS_SCROLL_MULTIPLIER;
   event.mDeltaY = -aDeltaY * MOZ_HEADLESS_SCROLL_MULTIPLIER;
   event.mDeltaZ = -aDeltaZ * MOZ_HEADLESS_SCROLL_MULTIPLIER;
+#endif
   event.mRefPoint = aPoint - WidgetToScreenOffset();
   event.AssignEventTime(WidgetEventTime());
   DispatchInputEvent(&event);

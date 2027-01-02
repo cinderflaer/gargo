@@ -16,6 +16,10 @@
 #include "nsIAccessiblePivot.h"
 #include "nsThreadUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 namespace mozilla::a11y {
 
 // Used to search for table descendants relevant to table structure.
@@ -188,18 +192,29 @@ CachedTableAccessible::CachedTableAccessible(Accessible* aAcc) : mAcc(aAcc) {
 }
 
 void CachedTableAccessible::EnsureRow(uint32_t aRowIdx) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (uint32_t toAdd = fb_widget_a11y_table_ensure_row_count(
+          static_cast<uint32_t>(mRowColToCellIdx.Length()), aRowIdx)) {
+    mRowColToCellIdx.AppendElements(toAdd);
+  }
+#else
   if (mRowColToCellIdx.Length() <= aRowIdx) {
     mRowColToCellIdx.AppendElements(aRowIdx - mRowColToCellIdx.Length() + 1);
   }
+#endif
   MOZ_ASSERT(mRowColToCellIdx.Length() > aRowIdx);
 }
 
 void CachedTableAccessible::EnsureRowCol(uint32_t aRowIdx, uint32_t aColIdx) {
   EnsureRow(aRowIdx);
   auto& row = mRowColToCellIdx[aRowIdx];
+#ifdef MOZ_FIREBLOOD_GECKO
+  mColCount = fb_widget_a11y_table_col_count_grow(mColCount, aColIdx);
+#else
   if (mColCount <= aColIdx) {
     mColCount = aColIdx + 1;
   }
+#endif
   row.SetCapacity(mColCount);
   for (uint32_t newCol = row.Length(); newCol <= aColIdx; ++newCol) {
     // An entry doesn't yet exist for this column in this row.

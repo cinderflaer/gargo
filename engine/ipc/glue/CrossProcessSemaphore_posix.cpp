@@ -7,6 +7,10 @@
 #include "nsISupportsImpl.h"
 #include <errno.h>
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 static const uint64_t kNsPerMs = 1000000;
 static const uint64_t kNsPerSec = 1000000000;
 
@@ -116,9 +120,19 @@ bool CrossProcessSemaphore::Wait(const Maybe<TimeDuration>& aWaitTime) {
       return false;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    int64_t newSec = ts.tv_sec, newNsec = ts.tv_nsec;
+    fb_widget_ipc_timespec_add_ms(static_cast<int64_t>(ts.tv_sec),
+                                  static_cast<int64_t>(ts.tv_nsec),
+                                  aWaitTime->ToMilliseconds(), &newSec,
+                                  &newNsec);
+    ts.tv_sec = static_cast<time_t>(newSec);
+    ts.tv_nsec = static_cast<long>(newNsec);
+#else
     uint64_t ns = uint64_t(kNsPerMs * aWaitTime->ToMilliseconds()) + ts.tv_nsec;
     ts.tv_sec += ns / kNsPerSec;
     ts.tv_nsec = ns % kNsPerSec;
+#endif
 
     while ((ret = sem_timedwait(mSemaphore, &ts)) == -1 && errno == EINTR) {
     }

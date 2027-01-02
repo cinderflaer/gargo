@@ -8,6 +8,7 @@ with Files("**"):
 DIRS += ["tests"]
 
 LOCAL_INCLUDES += [
+    "/third_party/fireblood_gecko/include",
     "/widget",
     "/widget/headless",
 ]

@@ -21,6 +21,10 @@
 #include "nsIURI.h"
 #include "nsPIDOMWindow.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 namespace mozilla::a11y {
 
 NS_IMPL_ISUPPORTS_INHERITED(ImageAccessible, LinkableAccessible,
@@ -179,10 +183,18 @@ already_AddRefed<nsIURI> ImageAccessible::GetLongDescURI() const {
     // To check if longdesc contains an invalid url.
     nsAutoString longdesc;
     mContent->AsElement()->GetAttr(nsGkAtoms::longdesc, longdesc);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_a11y_has_uri_ws_u16(
+            reinterpret_cast<const uint16_t*>(longdesc.get()),
+            static_cast<uint64_t>(longdesc.Length())) != 0) {
+      return nullptr;
+    }
+#else
     if (longdesc.FindChar(' ') != -1 || longdesc.FindChar('\t') != -1 ||
         longdesc.FindChar('\r') != -1 || longdesc.FindChar('\n') != -1) {
       return nullptr;
     }
+#endif
     nsCOMPtr<nsIURI> uri;
     nsContentUtils::NewURIWithDocumentCharset(getter_AddRefs(uri), longdesc,
                                               mContent->OwnerDoc(),
@@ -219,6 +231,14 @@ bool ImageAccessible::IsLongDescIndex(uint8_t aIndex) const {
 
 void ImageAccessible::Notify(imgIRequest* aRequest, int32_t aType,
                              const nsIntRect* /*aData*/) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_a11y_img_notify_relevant(
+          aType, imgINotificationObserver::FRAME_COMPLETE,
+          imgINotificationObserver::LOAD_COMPLETE,
+          imgINotificationObserver::DECODE_COMPLETE)) {
+    return;
+  }
+#else
   if (aType != imgINotificationObserver::FRAME_COMPLETE &&
       aType != imgINotificationObserver::LOAD_COMPLETE &&
       aType != imgINotificationObserver::DECODE_COMPLETE) {
@@ -226,6 +246,7 @@ void ImageAccessible::Notify(imgIRequest* aRequest, int32_t aType,
     // or the first frame in the case of a gif.
     return;
   }
+#endif
 
   if (IsDefunct() || !mParent) {
     return;
