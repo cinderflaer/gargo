@@ -18953,6 +18953,20 @@ uint64_t fb_media_cc_trim_trailing_dots_len(
     const uint8_t *src_ptr,
     uint64_t src_len);
 
+/* Wave 19 DOM pure-value helpers (XML, SMIL, Animation, XPath) */
+uint32_t fb_dom_xml_doctype_kind_u16(const uint16_t* pub_ptr, uint64_t pub_len, const uint16_t* name_ptr, uint64_t name_len);
+uint32_t fb_dom_xml_is_view_cmd_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_xml_pi_target_kind_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_xml_is_css_mime_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_xml_is_yes_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_smil_metric_kind_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_smil_sync_kw_kind_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_smil_dur_kw_kind_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_anim_is_normal_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_anim_keyframe_prop_kind_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_anim_is_auto_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_xpath_node_type_u16(const uint16_t* src_ptr, uint64_t src_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

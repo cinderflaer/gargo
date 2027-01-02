@@ -51,6 +51,7 @@ LOCAL_INCLUDES += [
     "../base",
     "../xml",
     "../xslt",
+    "/third_party/fireblood_gecko/include",
 ]
 
 FINAL_LIBRARY = "xul"

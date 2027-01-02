@@ -4,6 +4,10 @@
 
 #include "AnimationUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "mozilla/AnimationCollection.h"
 #include "mozilla/ComputedStyle.h"
 #include "mozilla/EffectSet.h"
@@ -301,12 +305,25 @@ bool IsNormalTimelineRange(const TimelineRangeValue& aValue) {
   // The "normal" keyword is matched ASCII case-insensitively, like any CSS
   // keyword.
   if (aValue.IsUTF8String()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const nsCString& v = aValue.GetAsUTF8String();
+    return fb_dom_anim_is_normal_u8(
+               reinterpret_cast<const uint8_t*>(v.BeginReading()),
+               v.Length()) != 0;
+#else
     return aValue.GetAsUTF8String().LowerCaseEqualsLiteral("normal");
+#endif
   }
   if (aValue.IsCSSKeywordValue()) {
     nsAutoCString value;
     aValue.GetAsCSSKeywordValue()->GetValue(value);
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_dom_anim_is_normal_u8(
+               reinterpret_cast<const uint8_t*>(value.BeginReading()),
+               value.Length()) != 0;
+#else
     return value.LowerCaseEqualsLiteral("normal");
+#endif
   }
   return false;
 }

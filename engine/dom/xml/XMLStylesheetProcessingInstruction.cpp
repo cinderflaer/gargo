@@ -4,6 +4,10 @@
 
 #include "XMLStylesheetProcessingInstruction.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "mozilla/dom/Document.h"
 #include "mozilla/dom/FetchPriority.h"
 #include "mozilla/dom/ReferrerInfo.h"
@@ -111,7 +115,14 @@ XMLStylesheetProcessingInstruction::GetStyleSheetInfo() {
   nsContentUtils::GetPseudoAttributeValue(data, nsGkAtoms::alternate,
                                           alternateAttr);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool alternate =
+      fb_dom_xml_is_yes_u16(
+          reinterpret_cast<const uint16_t*>(alternateAttr.BeginReading()),
+          alternateAttr.Length()) != 0;
+#else
   bool alternate = alternateAttr.EqualsLiteral("yes");
+#endif
   if (alternate && title.IsEmpty()) {
     // alternates must have title
     return Nothing();
@@ -127,7 +138,14 @@ XMLStylesheetProcessingInstruction::GetStyleSheetInfo() {
 
   nsAutoString mimeType, notUsed;
   nsContentUtils::SplitMimeType(type, mimeType, notUsed);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!mimeType.IsEmpty() &&
+      !fb_dom_xml_is_css_mime_u16(
+          reinterpret_cast<const uint16_t*>(mimeType.BeginReading()),
+          mimeType.Length())) {
+#else
   if (!mimeType.IsEmpty() && !mimeType.LowerCaseEqualsLiteral("text/css")) {
+#endif
     return Nothing();
   }
 

@@ -70,6 +70,7 @@ LOCAL_INCLUDES += [
     "/dom/base",
     "/layout/base",
     "/layout/painting",
+    "/third_party/fireblood_gecko/include",
     "/layout/style",
 ]
 

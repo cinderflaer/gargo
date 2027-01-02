@@ -4,6 +4,10 @@
 
 #include "ViewTimeline.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "mozilla/Keyframe.h"
 #include "mozilla/ScrollContainerFrame.h"
 #include "mozilla/ServoCSSParser.h"
@@ -71,7 +75,12 @@ static Maybe<StyleLengthPercentageOrAuto> ComputeStartOrEndInset(
   // https://github.com/w3c/csswg-drafts/issues/9584
   if (aValue.IsUTF8String()) {
     const nsCString& s = aValue.GetAsUTF8String();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_dom_anim_is_auto_u8(
+            reinterpret_cast<const uint8_t*>(s.BeginReading()), s.Length())) {
+#else
     if (!s.LowerCaseEqualsLiteral("auto")) {
+#endif
       aRv.ThrowTypeError("Invalid inset keyword");
       return Nothing();
     }
@@ -79,7 +88,12 @@ static Maybe<StyleLengthPercentageOrAuto> ComputeStartOrEndInset(
   } else if (aValue.IsCSSKeywordValue()) {
     nsAutoCString s;
     aValue.GetAsCSSKeywordValue()->GetValue(s);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_dom_anim_is_auto_u8(
+            reinterpret_cast<const uint8_t*>(s.BeginReading()), s.Length())) {
+#else
     if (!s.LowerCaseEqualsLiteral("auto")) {
+#endif
       aRv.ThrowTypeError("Invalid inset keyword");
       return Nothing();
     }

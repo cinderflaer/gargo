@@ -4,6 +4,10 @@
 
 #include "SMILTimedElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <algorithm>
 #include <ranges>
 
@@ -843,7 +847,13 @@ nsresult SMILTimedElement::SetSimpleDuration(const nsAString& aDurSpec) {
 
   // SVG-specific: "For SVG's animation elements, if "media" is specified, the
   // attribute will be ignored." (SVG 1.1, section 19.2.6)
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_smil_dur_kw_kind_u16(
+          reinterpret_cast<const uint16_t*>(dur.BeginReading()),
+          dur.Length()) != 0) {
+#else
   if (dur.EqualsLiteral("media") || dur.EqualsLiteral("indefinite")) {
+#endif
     duration.SetIndefinite();
   } else {
     if (!SMILParserUtils::ParseClockValue(
@@ -874,7 +884,13 @@ nsresult SMILTimedElement::SetMin(const nsAString& aMinSpec) {
   SMILTimeValue duration;
   const nsAString& min = SMILParserUtils::TrimWhitespace(aMinSpec);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_smil_dur_kw_kind_u16(
+          reinterpret_cast<const uint16_t*>(min.BeginReading()),
+          min.Length()) == 1) {
+#else
   if (min.EqualsLiteral("media")) {
+#endif
     duration = SMILTimeValue::Zero();
   } else {
     if (!SMILParserUtils::ParseClockValue(min, SMILTimeValue::Rounding::Nearest,
@@ -903,7 +919,13 @@ nsresult SMILTimedElement::SetMax(const nsAString& aMaxSpec) {
   SMILTimeValue duration;
   const nsAString& max = SMILParserUtils::TrimWhitespace(aMaxSpec);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_smil_dur_kw_kind_u16(
+          reinterpret_cast<const uint16_t*>(max.BeginReading()),
+          max.Length()) != 0) {
+#else
   if (max.EqualsLiteral("media") || max.EqualsLiteral("indefinite")) {
+#endif
     duration.SetIndefinite();
   } else {
     if (!SMILParserUtils::ParseClockValue(
@@ -966,7 +988,13 @@ nsresult SMILTimedElement::SetRepeatDur(const nsAString& aRepeatDurSpec) {
 
   const nsAString& repeatDur = SMILParserUtils::TrimWhitespace(aRepeatDurSpec);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_smil_dur_kw_kind_u16(
+          reinterpret_cast<const uint16_t*>(repeatDur.BeginReading()),
+          repeatDur.Length()) == 2) {
+#else
   if (repeatDur.EqualsLiteral("indefinite")) {
+#endif
     duration.SetIndefinite();
   } else {
     if (!SMILParserUtils::ParseClockValue(

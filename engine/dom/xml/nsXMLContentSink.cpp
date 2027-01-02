@@ -4,6 +4,10 @@
 
 #include "nsXMLContentSink.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "js/ColumnNumber.h"  // JS::ColumnNumberOneOrigin
 #include "mozilla/AutoRestore.h"
 #include "mozilla/CycleCollectedJSContext.h"
@@ -132,7 +136,13 @@ nsXMLContentSink::WillBuildModel() {
   if (mPrettyPrintXML) {
     nsAutoCString command;
     GetParser()->GetCommand(command);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_dom_xml_is_view_cmd_u8(
+            reinterpret_cast<const uint8_t*>(command.BeginReading()),
+            command.Length())) {
+#else
     if (!command.EqualsLiteral("view")) {
+#endif
       mPrettyPrintXML = false;
     }
   }
@@ -186,6 +196,23 @@ static void CheckXSLTParamPI(ProcessingInstruction* aPi,
   aPi->GetTarget(target);
 
   // Check for namespace declarations
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t xsltPiKind = fb_dom_xml_pi_target_kind_u16(
+      reinterpret_cast<const uint16_t*>(target.BeginReading()),
+      target.Length());
+  if (xsltPiKind == 1) {
+    aPi->GetData(data);
+    nsAutoString prefix, namespaceAttr;
+    nsContentUtils::GetPseudoAttributeValue(data, nsGkAtoms::prefix, prefix);
+    if (!prefix.IsEmpty() && nsContentUtils::GetPseudoAttributeValue(
+                                 data, nsGkAtoms::_namespace, namespaceAttr)) {
+      aProcessor->AddXSLTParamNamespace(prefix, namespaceAttr);
+    }
+  }
+
+  // Check for actual parameters
+  else if (xsltPiKind == 2) {
+#else
   if (target.EqualsLiteral("xslt-param-namespace")) {
     aPi->GetData(data);
     nsAutoString prefix, namespaceAttr;
@@ -198,6 +225,7 @@ static void CheckXSLTParamPI(ProcessingInstruction* aPi,
 
   // Check for actual parameters
   else if (target.EqualsLiteral("xslt-param")) {
+#endif
     aPi->GetData(data);
     nsAutoString name, namespaceAttr, select, value;
     nsContentUtils::GetPseudoAttributeValue(data, nsGkAtoms::name, name);
@@ -1232,6 +1260,29 @@ nsXMLContentSink::HandleProcessingInstruction(const char16_t* aTarget,
 
   // Handles the special chrome-only <?csp ?> PI, which will be handled before
   // creating any element with potential inline style or scripts.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t piKind = fb_dom_xml_pi_target_kind_u16(
+      reinterpret_cast<const uint16_t*>(target.BeginReading()),
+      target.Length());
+  if (mState == eXMLContentSinkState_InProlog && piKind == 3 &&
+      mDocument->NodePrincipal()->IsSystemPrincipal()) {
+    CSP_ApplyMetaCSPToDoc(*mDocument, data);
+  }
+
+  // Check whether this is a CSS stylesheet PI.  Make sure the type
+  // handling here matches
+  // XMLStylesheetProcessingInstruction::GetStyleSheetInfo.
+  nsAutoString type;
+  nsContentUtils::GetPseudoAttributeValue(data, nsGkAtoms::type, type);
+  nsAutoString mimeType, notUsed;
+  nsContentUtils::SplitMimeType(type, mimeType, notUsed);
+
+  if (mState != eXMLContentSinkState_InProlog || piKind != 4 ||
+      mimeType.IsEmpty() ||
+      fb_dom_xml_is_css_mime_u16(
+          reinterpret_cast<const uint16_t*>(mimeType.BeginReading()),
+          mimeType.Length())) {
+#else
   if (mState == eXMLContentSinkState_InProlog && target.EqualsLiteral("csp") &&
       mDocument->NodePrincipal()->IsSystemPrincipal()) {
     CSP_ApplyMetaCSPToDoc(*mDocument, data);
@@ -1248,6 +1299,7 @@ nsXMLContentSink::HandleProcessingInstruction(const char16_t* aTarget,
   if (mState != eXMLContentSinkState_InProlog ||
       !target.EqualsLiteral("xml-stylesheet") || mimeType.IsEmpty() ||
       mimeType.LowerCaseEqualsLiteral("text/css")) {
+#endif
     // Either not a useful stylesheet PI, or a regular CSS stylesheet PI that
     // will get handled when appending mDocumentChildren.
     return DidProcessATokenImpl();
@@ -1286,7 +1338,13 @@ bool nsXMLContentSink::ParsePIData(const nsString& aData, nsString& aHref,
   nsContentUtils::GetPseudoAttributeValue(aData, nsGkAtoms::alternate,
                                           alternate);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  aIsAlternate = fb_dom_xml_is_yes_u16(
+                     reinterpret_cast<const uint16_t*>(alternate.BeginReading()),
+                     alternate.Length()) != 0;
+#else
   aIsAlternate = alternate.EqualsLiteral("yes");
+#endif
 
   return true;
 }

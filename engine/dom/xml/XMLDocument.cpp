@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/XMLDocument.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "mozilla/BasicEvents.h"
 #include "mozilla/Encoding.h"
 #include "mozilla/EventDispatcher.h"
@@ -85,6 +89,29 @@ nsresult NS_NewDOMDocument(Document** aInstancePtrResult,
     if (publicId.IsEmpty()) {
       aDoctype->GetName(name);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t dtKind = fb_dom_xml_doctype_kind_u16(
+        reinterpret_cast<const uint16_t*>(publicId.BeginReading()),
+        publicId.Length(),
+        reinterpret_cast<const uint16_t*>(name.BeginReading()),
+        name.Length());
+    if (dtKind == 1) {
+      rv = NS_NewHTMLDocument(getter_AddRefs(d), aPrincipal, aPrincipal,
+                              aLoadedAsData);
+      isHTML = true;
+    } else if (dtKind == 2) {
+      rv = NS_NewHTMLDocument(getter_AddRefs(d), aPrincipal, aPrincipal,
+                              aLoadedAsData);
+      isHTML = true;
+      isXHTML = true;
+    } else if (dtKind == 3) {
+      rv = NS_NewSVGDocument(getter_AddRefs(d), aPrincipal, aPrincipal,
+                             aLoadedAsData);
+    } else {
+      rv = NS_NewXMLDocument(getter_AddRefs(d), aPrincipal, aPrincipal,
+                             aLoadedAsData);
+    }
+#else
     if (name.EqualsLiteral("html") ||
         publicId.EqualsLiteral("-//W3C//DTD HTML 4.01//EN") ||
         publicId.EqualsLiteral("-//W3C//DTD HTML 4.01 Frameset//EN") ||
@@ -110,6 +137,7 @@ nsresult NS_NewDOMDocument(Document** aInstancePtrResult,
       rv = NS_NewXMLDocument(getter_AddRefs(d), aPrincipal, aPrincipal,
                              aLoadedAsData);
     }
+#endif
   } else {
     MOZ_ASSERT(aFlavor == DocumentFlavor::LegacyGuess);
     rv = NS_NewXMLDocument(getter_AddRefs(d), aPrincipal, aPrincipal,

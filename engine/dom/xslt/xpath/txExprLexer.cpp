@@ -8,6 +8,10 @@
 
 #include "txExprLexer.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "nsError.h"
 #include "nsGkAtoms.h"
 #include "nsString.h"
@@ -268,6 +272,17 @@ nsresult txExprLexer::parse(const nsAString& aPattern) {
         case L_PAREN:
           if (prevToken->mType == Token::CNAME) {
             const nsDependentSubstring& val = prevToken->Value();
+#ifdef MOZ_FIREBLOOD_GECKO
+            switch (fb_dom_xpath_node_type_u16(
+                reinterpret_cast<const uint16_t*>(val.BeginReading()),
+                val.Length())) {
+              case 1: prevToken->mType = Token::COMMENT_AND_PAREN; break;
+              case 2: prevToken->mType = Token::NODE_AND_PAREN; break;
+              case 3: prevToken->mType = Token::PROC_INST_AND_PAREN; break;
+              case 4: prevToken->mType = Token::TEXT_AND_PAREN; break;
+              default: prevToken->mType = Token::FUNCTION_NAME_AND_PAREN; break;
+            }
+#else
             if (val.EqualsLiteral("comment")) {
               prevToken->mType = Token::COMMENT_AND_PAREN;
             } else if (val.EqualsLiteral("node")) {
@@ -279,6 +294,7 @@ nsresult txExprLexer::parse(const nsAString& aPattern) {
             } else {
               prevToken->mType = Token::FUNCTION_NAME_AND_PAREN;
             }
+#endif
             isToken = false;
           } else {
             newToken = new Token(mPosition, Token::L_PAREN);

@@ -4,6 +4,10 @@
 
 #include "mozilla/KeyframeUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <algorithm>  // For std::stable_sort, std::min
 #include <utility>
 
@@ -636,6 +640,21 @@ static bool GetPropertyValuesPairs(JSContext* aCx,
         NonCustomCSSPropertyId::eCSSProperty_UNKNOWN;
     if (nsCSSProps::IsCustomPropertyName(propName)) {
       propertyId = eCSSPropertyExtra_variable;
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else {
+      const uint32_t kfKind = fb_dom_anim_keyframe_prop_kind_u16(
+          reinterpret_cast<const uint16_t*>(propName.BeginReading()),
+          propName.Length());
+      if (kfKind == 1) {
+        propertyId = NonCustomCSSPropertyId::eCSSProperty_offset;
+      } else if (kfKind == 2) {
+        propertyId = NonCustomCSSPropertyId::eCSSProperty_float;
+      } else if (kfKind != 3 && kfKind != 4) {
+        propertyId = nsCSSProps::LookupPropertyByIDLName(
+            propName, CSSEnabledState::ForAllContent);
+      }
+    }
+#else
     } else if (propName.EqualsLiteral("cssOffset")) {
       propertyId = NonCustomCSSPropertyId::eCSSProperty_offset;
     } else if (propName.EqualsLiteral("cssFloat")) {
@@ -645,6 +664,7 @@ static bool GetPropertyValuesPairs(JSContext* aCx,
       propertyId = nsCSSProps::LookupPropertyByIDLName(
           propName, CSSEnabledState::ForAllContent);
     }
+#endif
 
     auto property = CSSPropertyId::FromIdOrCustomProperty(propertyId, propName);
 

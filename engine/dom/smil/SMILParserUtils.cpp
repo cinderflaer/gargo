@@ -8,6 +8,10 @@
 #  include "fireblood_gecko/fireblood_gecko.h"
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "mozilla/SMILAttr.h"
 #include "mozilla/SMILKeySpline.h"
 #include "mozilla/SMILRepeatCount.h"
@@ -161,6 +165,21 @@ inline bool ParseClockMetric(nsAString::const_iterator& aIter,
       return false;
     case 'm': {
       const nsAString& metric = Substring(aIter, aEnd);
+#ifdef MOZ_FIREBLOOD_GECKO
+      const uint32_t metricKind = fb_dom_smil_metric_kind_u16(
+          reinterpret_cast<const uint16_t*>(metric.BeginReading()),
+          metric.Length());
+      if (metricKind == 1) {
+        aMultiplier = MSEC_PER_MIN;
+        aIter = aEnd;
+        return true;
+      }
+      if (metricKind == 2) {
+        aMultiplier = 1;
+        aIter = aEnd;
+        return true;
+      }
+#else
       if (metric.EqualsLiteral("min")) {
         aMultiplier = MSEC_PER_MIN;
         aIter = aEnd;
@@ -171,6 +190,7 @@ inline bool ParseClockMetric(nsAString::const_iterator& aIter,
         aIter = aEnd;
         return true;
       }
+#endif
     }
       return false;
     case 's':
@@ -451,11 +471,22 @@ bool ParseElementBaseTimeValueSpec(const nsAString& aSpec,
     const nsAString& token2 = Substring(start, tokenEnd);
 
     // element-name.begin
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t syncKind = fb_dom_smil_sync_kw_kind_u16(
+        reinterpret_cast<const uint16_t*>(token2.BeginReading()),
+        token2.Length());
+    if (syncKind == 1) {
+      result.mType = SMILTimeValueSpecParams::Type::Syncbase;
+      result.mSyncBegin = true;
+      // element-name.end
+    } else if (syncKind == 2) {
+#else
     if (token2.EqualsLiteral("begin")) {
       result.mType = SMILTimeValueSpecParams::Type::Syncbase;
       result.mSyncBegin = true;
       // element-name.end
     } else if (token2.EqualsLiteral("end")) {
+#endif
       result.mType = SMILTimeValueSpecParams::Type::Syncbase;
       result.mSyncBegin = false;
       // element-name.repeat(digit+)
@@ -651,7 +682,13 @@ bool SMILParserUtils::ParseRepeatCount(const nsAString& aSpec,
                                        SMILRepeatCount& aResult) {
   const nsAString& spec = SMILParserUtils::TrimWhitespace(aSpec);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_smil_dur_kw_kind_u16(
+          reinterpret_cast<const uint16_t*>(spec.BeginReading()),
+          spec.Length()) == 2) {
+#else
   if (spec.EqualsLiteral("indefinite")) {
+#endif
     aResult.SetIndefinite();
     return true;
   }
@@ -668,7 +705,13 @@ bool SMILParserUtils::ParseTimeValueSpecParams(
     const nsAString& aSpec, SMILTimeValueSpecParams& aResult) {
   const nsAString& spec = TrimWhitespace(aSpec);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_smil_dur_kw_kind_u16(
+          reinterpret_cast<const uint16_t*>(spec.BeginReading()),
+          spec.Length()) == 2) {
+#else
   if (spec.EqualsLiteral("indefinite")) {
+#endif
     aResult.mType = SMILTimeValueSpecParams::Type::Indefinite;
     return true;
   }
