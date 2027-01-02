@@ -400,13 +400,28 @@ nsAppShellService::CreateWindowlessBrowser(bool aIsChrome, uint32_t aChromeMask,
                 : BrowsingContext::Type::Content,
       true);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ass2_is_remote_win(
+          aChromeMask, nsIWebBrowserChrome::CHROME_REMOTE_WINDOW) != 0) {
+#else
   if (aChromeMask & nsIWebBrowserChrome::CHROME_REMOTE_WINDOW) {
+#endif
     browsingContext->SetRemoteTabs(true);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ass2_is_fission_win(
+          aChromeMask, nsIWebBrowserChrome::CHROME_FISSION_WINDOW) != 0) {
+#else
   if (aChromeMask & nsIWebBrowserChrome::CHROME_FISSION_WINDOW) {
+#endif
     browsingContext->SetRemoteSubframes(true);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ass2_is_private_win(
+          aChromeMask, nsIWebBrowserChrome::CHROME_PRIVATE_WINDOW) != 0) {
+#else
   if (aChromeMask & nsIWebBrowserChrome::CHROME_PRIVATE_WINDOW) {
+#endif
     browsingContext->SetPrivateBrowsing(true);
   }
 
@@ -489,15 +504,30 @@ nsresult nsAppShellService::JustCreateTopWindow(
             : widget::WindowType::TopLevel;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ass2_suppress_anim(
+          aChromeMask, nsIWebBrowserChrome::CHROME_SUPPRESS_ANIMATION) != 0) {
+#else
   if (aChromeMask & nsIWebBrowserChrome::CHROME_SUPPRESS_ANIMATION) {
+#endif
     widgetInitData.mIsAnimationSuppressed = true;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ass2_suppress_init_fs(
+          aChromeMask, nsIWebBrowserChrome::CHROME_SUPPRESS_INITIAL_FULLSCREEN) != 0) {
+#else
   if (aChromeMask & nsIWebBrowserChrome::CHROME_SUPPRESS_INITIAL_FULLSCREEN) {
+#endif
     widgetInitData.mIsInitialFullscreenSuppressed = true;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ass2_always_on_top(
+          aChromeMask, nsIWebBrowserChrome::CHROME_ALWAYS_ON_TOP) != 0) {
+#else
   if (aChromeMask & nsIWebBrowserChrome::CHROME_ALWAYS_ON_TOP) {
+#endif
     widgetInitData.mAlwaysOnTop = true;
   }
 
@@ -506,7 +536,12 @@ nsresult nsAppShellService::JustCreateTopWindow(
   }
 
 #if defined(MOZ_WIDGET_GTK) || defined(XP_WIN) || defined(XP_MACOSX)
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ass2_is_media_pip(
+          aChromeMask, nsIWebBrowserChrome::CHROME_MEDIA_PIP) != 0) {
+#else
   if (aChromeMask & nsIWebBrowserChrome::CHROME_MEDIA_PIP) {
+#endif
     widgetInitData.mPiPType = mozilla::widget::PiPType::MediaPiP;
   }
 #endif
@@ -533,17 +568,32 @@ nsresult nsAppShellService::JustCreateTopWindow(
 
   // note default chrome overrides other OS chrome settings, but
   // not internal chrome
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ass2_is_default_chrome(
+          aChromeMask, nsIWebBrowserChrome::CHROME_DEFAULT) != 0) {
+#else
   if (aChromeMask & nsIWebBrowserChrome::CHROME_DEFAULT) {
+#endif
     widgetInitData.mBorderStyle = BorderStyle::Default;
   } else if ((aChromeMask & nsIWebBrowserChrome::CHROME_ALL) ==
              nsIWebBrowserChrome::CHROME_ALL) {
     widgetInitData.mBorderStyle = BorderStyle::All;
   } else {
     widgetInitData.mBorderStyle = BorderStyle::Border;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ass2_has_titlebar(
+            aChromeMask, nsIWebBrowserChrome::CHROME_TITLEBAR) != 0) {
+#else
     if (aChromeMask & nsIWebBrowserChrome::CHROME_TITLEBAR) {
+#endif
       widgetInitData.mBorderStyle |= BorderStyle::Title;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ass2_has_resize(
+            aChromeMask, nsIWebBrowserChrome::CHROME_WINDOW_RESIZE) != 0) {
+#else
     if (aChromeMask & nsIWebBrowserChrome::CHROME_WINDOW_RESIZE) {
+#endif
       widgetInitData.mResizable = true;
       widgetInitData.mBorderStyle |= BorderStyle::ResizeH;
       // only resizable windows get the maximize button (but not dialogs)

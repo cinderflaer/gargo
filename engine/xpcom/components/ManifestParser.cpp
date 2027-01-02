@@ -185,18 +185,32 @@ static bool CheckFlag(const nsAString& aFlag, const nsAString& aData,
   }
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_mpar2_len_eq(static_cast<uint64_t>(aFlag.Length()),
+                          static_cast<uint64_t>(aData.Length())) != 0) {
+#else
   if (aFlag.Length() == aData.Length()) {
+#endif
     // the data is simply "flag", which is the same as "flag=yes"
     aResult = true;
     return true;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_mpar2_not_eq_char(static_cast<uint32_t>(aData.CharAt(aFlag.Length()))) != 0) {
+#else
   if (aData.CharAt(aFlag.Length()) != '=') {
+#endif
     // the data is "flag2=", which is not anything we care about
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_mpar2_len_eq_plus1(static_cast<uint64_t>(aData.Length()),
+                                static_cast<uint64_t>(aFlag.Length())) != 0) {
+#else
   if (aData.Length() == aFlag.Length() + 1) {
+#endif
     aResult = false;
     return true;
   }
@@ -234,7 +248,12 @@ enum TriState { eUnspecified, eBad, eOK };
  */
 static bool CheckStringFlag(const nsAString& aFlag, const nsAString& aData,
                             const nsAString& aValue, TriState& aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_mpar2_len_lt_plus1(static_cast<uint64_t>(aData.Length()),
+                                static_cast<uint64_t>(aFlag.Length())) != 0) {
+#else
   if (aData.Length() < aFlag.Length() + 1) {
+#endif
     return false;
   }
 
@@ -262,7 +281,12 @@ static bool CheckStringFlag(const nsAString& aFlag, const nsAString& aData,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_mpar2_res_not_ok(static_cast<int32_t>(aResult),
+                              static_cast<int32_t>(eOK)) != 0) {
+#else
   if (aResult != eOK) {
+#endif
     nsDependentSubstring testdata =
         Substring(aData, aFlag.Length() + (comparison ? 1 : 2));
     if (testdata.Equals(aValue)) {
@@ -309,7 +333,12 @@ static bool CheckOsFlag(const nsAString& aFlag, const nsAString& aData,
 
 static bool CheckVersionFlag(const nsString& aFlag, const nsString& aData,
                              const nsString& aValue, TriState& aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_mpar2_len_lt_plus2(static_cast<uint64_t>(aData.Length()),
+                                static_cast<uint64_t>(aFlag.Length())) != 0) {
+#else
   if (aData.Length() < aFlag.Length() + 2) {
+#endif
     return false;
   }
 
@@ -327,7 +356,11 @@ static bool CheckVersionFlag(const nsString& aFlag, const nsString& aData,
   }
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_mpar2_val_empty(static_cast<uint64_t>(aValue.Length())) != 0) {
+#else
   if (aValue.Length() == 0) {
+#endif
     if (aResult != eOK) {
       aResult = eBad;
     }
@@ -344,7 +377,11 @@ static bool CheckVersionFlag(const nsString& aFlag, const nsString& aData,
       break;
 
     case '<':
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_mpar2_is_eq_char(static_cast<uint32_t>(aData[aFlag.Length() + 1])) != 0) {
+#else
       if (aData[aFlag.Length() + 1] == '=') {
+#endif
         comparison = COMPARE_EQ | COMPARE_LT;
         testdata = Substring(aData, aFlag.Length() + 2);
       } else {

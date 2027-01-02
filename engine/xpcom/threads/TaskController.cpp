@@ -268,7 +268,13 @@ Task::TaskResult TaskController::RunTask(Task* aTask) {
     AUTO_PROFILER_STATS(AUTO_PROFILE_TASK);
     auto priority = aTask->GetPriority();
     auto flow = Flow::FromPointer(aTask);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_tctl2_is_task_complete(
+            static_cast<int32_t>(result),
+            static_cast<int32_t>(Task::TaskResult::Complete)) != 0) {
+#else
     if (result == Task::TaskResult::Complete) {
+#endif
       profiler_add_marker("Runnable", baseprofiler::category::OTHER,
                           MarkerTiming::IntervalUntilNowFrom(startTime),
                           TaskMarker{}, name, priority, flow);
@@ -290,12 +296,23 @@ bool TaskManager::
         const MutexAutoLock& aProofOfLock, IterationType aIterationType) {
   mCurrentSuspended = IsSuspended(aProofOfLock);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_tctl2_is_loop_turn_unsusp(
+          static_cast<int32_t>(aIterationType),
+          static_cast<int32_t>(IterationType::EVENT_LOOP_TURN),
+          mCurrentSuspended ? 1 : 0) != 0) {
+#else
   if (aIterationType == IterationType::EVENT_LOOP_TURN && !mCurrentSuspended) {
+#endif
     int32_t oldModifier = mCurrentPriorityModifier;
     mCurrentPriorityModifier =
         GetPriorityModifierForEventLoopTurn(aProofOfLock);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_tctl2_prio_mod_changed(mCurrentPriorityModifier, oldModifier) != 0) {
+#else
     if (mCurrentPriorityModifier != oldModifier) {
+#endif
       return true;
     }
   }
@@ -576,7 +593,13 @@ void TaskController::RunPoolThread(PoolThread* aThread) {
 void TaskController::AddTask(already_AddRefed<Task> aTask) {
   RefPtr<Task> task(aTask);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_tctl2_is_omt_only(
+          static_cast<int32_t>(task->GetKind()),
+          static_cast<int32_t>(Task::Kind::OffMainThreadOnly)) != 0) {
+#else
   if (task->GetKind() == Task::Kind::OffMainThreadOnly) {
+#endif
     MutexAutoLock lock(mPoolInitializationMutex);
     if (!mThreadPoolInitialized) {
       InitializeThreadPool();
@@ -586,7 +609,11 @@ void TaskController::AddTask(already_AddRefed<Task> aTask) {
   MutexAutoLock lock(mGraphMutex);
 
   if (TaskManager* manager = task->GetManager()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_tctl2_mgr_empty(static_cast<uint64_t>(manager->mTaskCount)) != 0) {
+#else
     if (manager->mTaskCount == 0) {
+#endif
       mTaskManagers.insert(manager);
     }
     manager->DidQueueTask();
@@ -654,7 +681,13 @@ void TaskController::DispatchThreadableTasks(
 
 bool TaskController::MaybeDispatchOneThreadableTask(
     const MutexAutoLock& aProofOfLock) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_tctl2_no_work_or_idle(
+          mThreadableTasks.empty() ? 1 : 0,
+          static_cast<uint64_t>(mIdleThreadCount)) != 0) {
+#else
   if (mThreadableTasks.empty() || mIdleThreadCount == 0) {
+#endif
     return false;
   }
 
@@ -776,7 +809,13 @@ void TaskController::ProcessPendingMTTask(bool aMayWait) {
 void TaskController::ReprioritizeTask(Task* aTask, uint32_t aPriority) {
   MutexAutoLock lock(mGraphMutex);
   std::set<RefPtr<Task>, Task::PriorityCompare>* queue = &mMainThreadTasks;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_tctl2_is_omt_queue(
+          static_cast<int32_t>(aTask->GetKind()),
+          static_cast<int32_t>(Task::Kind::OffMainThreadOnly)) != 0) {
+#else
   if (aTask->GetKind() == Task::Kind::OffMainThreadOnly) {
+#endif
     queue = &mThreadableTasks;
   }
 
@@ -917,7 +956,13 @@ bool TaskController::HasMainThreadPendingTasks() {
     // This would break down if we have a non-suspended task depending on a
     // suspended task. This is why for the moment we do not allow tasks
     // to be dependent on tasks managed by another taskmanager.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_tctl2_has_unsusp_tasks(
+            static_cast<uint64_t>(mMainThreadTasks.size()),
+            static_cast<uint64_t>(totalSuspended)) != 0) {
+#else
     if (mMainThreadTasks.size() > totalSuspended) {
+#endif
       // If mIdleTaskManager->mTaskCount is 0, we never updated the suspended
       // state of mIdleTaskManager above, hence shouldn't even check it here.
       // But in that case idle tasks are not contributing to our suspended task
@@ -1241,7 +1286,12 @@ Task::TaskResult InterruptiblePurgeTask::Run() {
 }
 
 void TaskController::MayScheduleMemoryCleanup() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_tctl2_has_pending_mt(
+          static_cast<uint64_t>(PendingMainthreadTaskCountIncludingSuspended())) != 0) {
+#else
   if (PendingMainthreadTaskCountIncludingSuspended() > 0) {
+#endif
     // This is a hot code path for the main thread, so please be cautious when
     // adding more logic here or before.
     // For example it is counterproductive to try to detect here if the main
@@ -1389,7 +1439,13 @@ bool TaskController::DoExecuteNextTaskOnlyMainThreadInternal(
   // This would break down if we have a non-suspended task depending on a
   // suspended task. This is why for the moment we do not allow tasks
   // to be dependent on tasks managed by another taskmanager.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_tctl2_has_unsusp_run(
+          static_cast<uint64_t>(mMainThreadTasks.size()),
+          static_cast<uint64_t>(totalSuspended)) != 0) {
+#else
   if (mMainThreadTasks.size() > totalSuspended) {
+#endif
     for (auto iter = mMainThreadTasks.begin(); iter != mMainThreadTasks.end();
          iter++) {
       Task* task = iter->get();
@@ -1564,7 +1620,13 @@ void TaskController::MaybeInterruptTask(Task* aTask,
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_tctl2_is_mt_only(
+          static_cast<int32_t>(aTask->GetKind()),
+          static_cast<int32_t>(Task::Kind::MainThreadOnly)) != 0) {
+#else
   if (aTask->GetKind() == Task::Kind::MainThreadOnly) {
+#endif
     mMayHaveMainThreadTask = true;
 
     EnsureMainThreadTasksScheduled();

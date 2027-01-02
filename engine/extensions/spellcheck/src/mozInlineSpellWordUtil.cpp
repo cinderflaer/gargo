@@ -109,7 +109,13 @@ static bool IsDOMWordSeparator(char16_t ch) {
 
 bool NodeOffset::operator==(
     const mozilla::RangeBoundary& aRangeBoundary) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_spwu2_container_mismatch(
+          reinterpret_cast<uintptr_t>(aRangeBoundary.GetContainer()),
+          reinterpret_cast<uintptr_t>(mNode.get())) != 0) {
+#else
   if (aRangeBoundary.GetContainer() != mNode) {
+#endif
     return false;
   }
 
@@ -253,7 +259,13 @@ nsresult mozInlineSpellWordUtil::SetPositionAndEnd(
   // are in the shadow DOM.
   if (mIsContentEditableOrDesignMode) {
     nsINode* rootNode = aCurrentPosition.GetContainer()->SubtreeRoot();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_spwu2_subtree_root_mismatch(
+            reinterpret_cast<uintptr_t>(rootNode),
+            reinterpret_cast<uintptr_t>(aEndBoundary.GetContainer()->SubtreeRoot())) != 0) {
+#else
     if (rootNode != aEndBoundary.GetContainer()->SubtreeRoot()) {
+#endif
       return NS_ERROR_FAILURE;
     }
 
@@ -292,7 +304,11 @@ nsresult mozInlineSpellWordUtil::SetPositionAndEnd(
   }
 
   int32_t textOffset = MapDOMPositionToSoftTextOffset(mSoftText.GetBegin());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_spwu2_neg_text_offset(textOffset) != 0) {
+#else
   if (textOffset < 0) {
+#endif
     return NS_OK;
   }
 
@@ -393,7 +409,12 @@ bool mozInlineSpellWordUtil::GetNextWord(Word& aWord) {
   MOZ_LOG(sInlineSpellWordUtilLog, LogLevel::Debug,
           ("%s: mNextWordIndex=%d", __FUNCTION__, mNextWordIndex));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_spwu2_word_idx_oob(mNextWordIndex,
+                                static_cast<int32_t>(mRealWords.Length())) != 0) {
+#else
   if (mNextWordIndex < 0 || mNextWordIndex >= int32_t(mRealWords.Length())) {
+#endif
     mNextWordIndex = -1;
     aWord.mSkipChecking = true;
     return false;
@@ -510,7 +531,13 @@ CharClass WordSplitState<T>::ClassifyCharacter(
     size_t aIndex,
     TreatConditionalPunctuationAs aTreatConditionalPunctuationAs) const {
   MOZ_ASSERT(aIndex <= mDOMWordText.Length());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_spwu2_idx_ge_len(
+          static_cast<uint64_t>(aIndex),
+          static_cast<uint64_t>(mDOMWordText.Length())) != 0) {
+#else
   if (aIndex >= mDOMWordText.Length()) {
+#endif
     return CHAR_CLASS_SEPARATOR;
   }
   const char16_t ch = GetUnicharAt(aIndex);
@@ -544,12 +571,24 @@ CharClass WordSplitState<T>::ClassifyCharacter(
       return CHAR_CLASS_SEPARATOR;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_spwu2_at_edge(
+            static_cast<uint64_t>(aIndex),
+            static_cast<uint64_t>(mDOMWordText.Length())) != 0) {
+#else
     if (aIndex == 0 || aIndex + 1 == mDOMWordText.Length()) {
+#endif
       return CHAR_CLASS_SEPARATOR;
     }
 
     // check the left-hand character
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_spwu2_prev_not_word(
+            static_cast<int32_t>(ClassifyCharacterSafer(aIndex - 1)),
+            static_cast<int32_t>(CHAR_CLASS_WORD)) != 0) {
+#else
     if (ClassifyCharacterSafer(aIndex - 1) != CHAR_CLASS_WORD) {
+#endif
       return CHAR_CLASS_SEPARATOR;
     }
     // If the previous character is a word-char, make sure that it's not a
@@ -557,7 +596,13 @@ CharClass WordSplitState<T>::ClassifyCharacter(
     MOZ_ASSERT(mDOMWordText[aIndex - 1] != '.');
 
     // now we know left char is a word-char, check the right-hand character
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_spwu2_next_not_word(
+            static_cast<int32_t>(ClassifyCharacterSafer(aIndex + 1)),
+            static_cast<int32_t>(CHAR_CLASS_WORD)) != 0) {
+#else
     if (ClassifyCharacterSafer(aIndex + 1) != CHAR_CLASS_WORD) {
+#endif
       return CHAR_CLASS_SEPARATOR;
     }
     // If the next character is a word-char, make sure that it's not a
@@ -582,7 +627,11 @@ CharClass WordSplitState<T>::ClassifyCharacter(
     return CHAR_CLASS_SEPARATOR;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_spwu2_is_dot(static_cast<uint32_t>(ch)) != 0) {
+#else
   if (ch == '.') {
+#endif
     // The dot character, if appearing at the end of a word, should
     // be considered part of that word. For example: "etc.", or abbreviations
     // like "P.S".
@@ -595,7 +644,11 @@ CharClass WordSplitState<T>::ClassifyCharacter(
     return CHAR_CLASS_SEPARATOR;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_spwu2_is_hyphen(static_cast<uint32_t>(ch)) != 0) {
+#else
   if (ch == '-') {
+#endif
     // Don't break around a hyphen if it connects two words like "check-in".
     // A hyphen is only meaningful as a separator inside a word if the previous
     // and next characters are a word character.
@@ -622,7 +675,13 @@ void WordSplitState<T>::Advance() {
   MOZ_ASSERT(mDOMWordOffset < mDOMWordText.Length(), "Length beyond end");
 
   mDOMWordOffset++;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_spwu2_offset_ge_len(
+          static_cast<uint64_t>(mDOMWordOffset),
+          static_cast<uint64_t>(mDOMWordText.Length())) != 0) {
+#else
   if (mDOMWordOffset >= mDOMWordText.Length()) {
+#endif
     mCurCharClass = CHAR_CLASS_END_OF_INPUT;
   } else {
     mCurCharClass = ClassifyCharacter(

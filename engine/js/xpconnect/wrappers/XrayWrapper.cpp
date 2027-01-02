@@ -261,7 +261,13 @@ bool ReportWrapperDenial(JSContext* cx, HandleId id, WrapperDenialType type,
   }
 
   Maybe<nsPrintfCString> errorMessage;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xray2_is_denial_for_xray(
+          static_cast<int32_t>(type),
+          static_cast<int32_t>(WrapperDenialForXray)) != 0) {
+#else
   if (type == WrapperDenialForXray) {
+#endif
     errorMessage.emplace(
         "XrayWrapper denied access to property %s (reason: %s). "
         "See https://developer.mozilla.org/en-US/docs/Xray_vision "
@@ -360,7 +366,14 @@ bool JSXrayTraits::getOwnPropertyFromTargetIfSafe(
 
     // Disallow non-Xrayable objects.
     XrayType xrayType = GetXrayType(propObj);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xray2_is_not_or_opaque(
+            static_cast<int32_t>(xrayType),
+            static_cast<int32_t>(NotXray),
+            static_cast<int32_t>(XrayForOpaqueObject)) != 0) {
+#else
     if (xrayType == NotXray || xrayType == XrayForOpaqueObject) {
+#endif
       JSAutoRealm ar(cx, wrapperGlobal);
       RootedId wrappedId(cx, id);
       if (!JS_WrapId(cx, &wrappedId)) {
@@ -559,7 +572,14 @@ bool JSXrayTraits::resolveOwnProperty(
     // it's tempting to try to impose some sort of structure on what Arrays
     // "should" look like over Xrays, the underlying object is squishy enough
     // that it makes sense to just treat them like Objects for Xray purposes.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xray2_is_obj_or_arr(
+            static_cast<int32_t>(key),
+            static_cast<int32_t>(JSProto_Object),
+            static_cast<int32_t>(JSProto_Array)) != 0) {
+#else
     if (key == JSProto_Object || key == JSProto_Array) {
+#endif
       return getOwnPropertyFromWrapperIfSafe(cx, wrapper, id, desc);
     }
     if (IsTypedArrayKey(key)) {
@@ -705,7 +725,13 @@ bool JSXrayTraits::resolveOwnProperty(
       }
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xray2_is_suppressed_err(
+              static_cast<int32_t>(key),
+              static_cast<int32_t>(JSProto_SuppressedError)) != 0) {
+#else
       if (key == JSProto_SuppressedError) {
+#endif
         // The .suppressed property of SuppressedErrors can have any value.
         if (id == GetJSIDByIndex(cx, XPCJSContext::IDX_SUPPRESSED)) {
           return getOwnPropertyFromWrapperIfSafe(cx, wrapper, id, desc);
@@ -872,7 +898,13 @@ bool JSXrayTraits::defineProperty(
                             "[Object] or [Array] XrayWrapper");
         return false;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xray2_holder_mismatch(
+              reinterpret_cast<uintptr_t>(existingHolder),
+              reinterpret_cast<uintptr_t>(wrapper.get())) != 0) {
+#else
       if (existingHolder != wrapper) {
+#endif
         JS_ReportErrorASCII(cx,
                             "Not allowed to shadow non-own Xray-resolved "
                             "property on [Object] or [Array] XrayWrapper");
@@ -921,7 +953,14 @@ bool JSXrayTraits::defineProperty(
 
 static bool MaybeAppend(jsid id, unsigned flags, MutableHandleIdVector props) {
   MOZ_ASSERT(!(flags & JSITER_SYMBOLSONLY));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xray2_skip_symbol_prop(
+          static_cast<uint32_t>(flags),
+          static_cast<uint32_t>(JSITER_SYMBOLS),
+          id.isSymbol() ? 1 : 0) != 0) {
+#else
   if (!(flags & JSITER_SYMBOLS) && id.isSymbol()) {
+#endif
     return true;
   }
   return props.append(id);
@@ -972,7 +1011,14 @@ bool JSXrayTraits::enumerateNames(JSContext* cx, HandleObject wrapper,
   if (!isPrototype(holder)) {
     // For Object and Array instances, we expose some properties from the
     // underlying object, but only after filtering them carefully.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xray2_is_obj_or_arr_enum(
+            static_cast<int32_t>(key),
+            static_cast<int32_t>(JSProto_Object),
+            static_cast<int32_t>(JSProto_Array)) != 0) {
+#else
     if (key == JSProto_Object || key == JSProto_Array) {
+#endif
       MOZ_ASSERT(props.empty());
       RootedObject wrapperGlobal(cx, JS::CurrentGlobalOrNull(cx));
       {
@@ -1015,7 +1061,13 @@ bool JSXrayTraits::enumerateNames(JSContext* cx, HandleObject wrapper,
       // slow and will likely report OOM. This also means we don't need to
       // handle indices greater than PropertyKey::IntMax in the loop below.
       static_assert(PropertyKey::IntMax >= INT32_MAX);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xray2_len_gt_i32_max(
+              static_cast<uint64_t>(length),
+              static_cast<uint64_t>(INT32_MAX)) != 0) {
+#else
       if (length > INT32_MAX) {
+#endif
         JS_ReportOutOfMemory(cx);
         return false;
       }
@@ -1036,7 +1088,13 @@ bool JSXrayTraits::enumerateNames(JSContext* cx, HandleObject wrapper,
       // Handle the .prototype property and static properties on standard
       // constructors.
       JSProtoKey standardConstructor = constructorFor(holder);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xray2_has_std_ctor(
+              static_cast<int32_t>(standardConstructor),
+              static_cast<int32_t>(JSProto_Null)) != 0) {
+#else
       if (standardConstructor != JSProto_Null) {
+#endif
         if (ShouldResolvePrototypeProperty(standardConstructor)) {
           if (!props.append(GetJSIDByIndex(cx, XPCJSContext::IDX_PROTOTYPE))) {
             return false;
@@ -1101,7 +1159,13 @@ bool JSXrayTraits::construct(JSContext* cx, HandleObject wrapper,
   }
 
   const JSProtoKey key = xpc::JSXrayTraits::getProtoKey(holder);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xray2_is_fn_proto(
+          static_cast<int32_t>(key),
+          static_cast<int32_t>(JSProto_Function)) != 0) {
+#else
   if (key == JSProto_Function) {
+#endif
     JSProtoKey standardConstructor = constructorFor(holder);
     if (standardConstructor == JSProto_Null) {
       return baseInstance.construct(cx, wrapper, args);
