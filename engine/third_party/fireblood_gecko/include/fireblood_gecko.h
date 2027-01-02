@@ -11584,6 +11584,85 @@ uint64_t fb_media_places_strip_scheme_prefix(
     const uint8_t *src_ptr,
     uint64_t src_len);
 
+/* GARGO Wave 7: sessionstore, telemetry, resistfingerprinting */
+int32_t fb_media_ss_is_valid_cc_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_tel_is_in_dataset(
+    uint32_t dataset,
+    uint32_t containing,
+    uint32_t all_ch,
+    uint32_t prerelease_ch);
+
+int32_t fb_media_tel_can_record_dataset(
+    uint32_t dataset,
+    uint8_t can_base,
+    uint8_t can_ext,
+    uint32_t all_ch,
+    uint32_t prerelease_ch);
+
+int32_t fb_media_tel_can_record_in_process(
+    uint16_t processes,
+    uint32_t proc_type);
+
+int32_t fb_media_tel_is_valid_char(
+    uint8_t ch,
+    uint8_t allow_period,
+    uint8_t allow_underscore);
+
+int32_t fb_media_tel_is_valid_id(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t max_len,
+    uint8_t allow_infix_period,
+    uint8_t allow_infix_underscore);
+
+uint32_t fb_media_rfp_target_video_res(uint32_t video_quality);
+
+int32_t fb_media_rfp_spoofed_total_frames(
+    double time,
+    double precision_sec,
+    uint32_t fps,
+    uint32_t *out_frames_ptr);
+
+int32_t fb_media_rfp_spoofed_dropped_frames(
+    double time,
+    uint32_t width,
+    uint32_t height,
+    uint32_t target_res,
+    double precision_sec,
+    uint32_t fps,
+    uint32_t dropped_ratio,
+    uint32_t *out_frames_ptr);
+
+int32_t fb_media_rfp_spoofed_presented_frames(
+    double time,
+    uint32_t width,
+    uint32_t height,
+    uint32_t target_res,
+    double precision_sec,
+    uint32_t fps,
+    uint32_t dropped_ratio,
+    uint32_t *out_frames_ptr);
+
+uint32_t fb_media_rfp_timer_precision_type(
+    uint8_t caller_type,
+    uint8_t reduce_on,
+    uint8_t unconditional_on);
+
+uint32_t fb_media_rfp_timer_precision_type_rfp_only(
+    uint8_t caller_type,
+    uint8_t unconditional_on);
+
+int32_t fb_media_rfp_clamp_time_int(
+    double time,
+    uint32_t time_scale,
+    double resolution_usec,
+    int64_t *out_time_int_ptr,
+    int64_t *out_res_int_ptr,
+    int64_t *out_clamped_ptr);
+
 int32_t fb_dom_parse_link_types_u16(
     const uint16_t* src_ptr,
     uint64_t src_len,

@@ -17,6 +17,9 @@
 #include "TelemetryProcessData.h"
 #include "Telemetry.h"
 #include "mozilla/Uptime.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::Telemetry::Common {
 
@@ -29,6 +32,13 @@ bool IsExpiredVersion(const char* aExpiration) {
 }
 
 bool IsInDataset(uint32_t aDataset, uint32_t aContainingDataset) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_tel_is_in_dataset(
+             aDataset, aContainingDataset,
+             static_cast<uint32_t>(nsITelemetry::DATASET_ALL_CHANNELS),
+             static_cast<uint32_t>(nsITelemetry::DATASET_PRERELEASE_CHANNELS)) ==
+         1;
+#else
   if (aDataset == aContainingDataset) {
     return true;
   }
@@ -41,10 +51,18 @@ bool IsInDataset(uint32_t aDataset, uint32_t aContainingDataset) {
   }
 
   return false;
+#endif
 }
 
 bool CanRecordDataset(uint32_t aDataset, bool aCanRecordBase,
                       bool aCanRecordExtended) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_tel_can_record_dataset(
+             aDataset, aCanRecordBase ? 1u : 0u, aCanRecordExtended ? 1u : 0u,
+             static_cast<uint32_t>(nsITelemetry::DATASET_ALL_CHANNELS),
+             static_cast<uint32_t>(nsITelemetry::DATASET_PRERELEASE_CHANNELS)) ==
+         1;
+#else
   // If we are extended telemetry is enabled, we are allowed to record
   // regardless of the dataset.
   if (aCanRecordExtended) {
@@ -61,16 +79,23 @@ bool CanRecordDataset(uint32_t aDataset, bool aCanRecordBase,
   // We're not recording extended telemetry or this is not the base
   // dataset. Bail out.
   return false;
+#endif
 }
 
 bool CanRecordInProcess(RecordedProcessType processes,
                         GeckoProcessType processType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_tel_can_record_in_process(
+             static_cast<uint16_t>(processes),
+             static_cast<uint32_t>(processType)) == 1;
+#else
   // We can use (1 << ProcessType) due to the way RecordedProcessType is
   // defined.
   bool canRecordProcess =
       !!(processes & static_cast<RecordedProcessType>(1 << processType));
 
   return canRecordProcess;
+#endif
 }
 
 bool CanRecordInProcess(RecordedProcessType processes, ProcessID processId) {
@@ -154,15 +179,28 @@ GeckoProcessType GetGeckoProcessType(ProcessID process) {
 
 bool IsStringCharValid(const char aChar, const bool aAllowInfixPeriod,
                        const bool aAllowInfixUnderscore) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_tel_is_valid_char(
+             static_cast<uint8_t>(aChar), aAllowInfixPeriod ? 1u : 0u,
+             aAllowInfixUnderscore ? 1u : 0u) == 1;
+#else
   return (aChar >= 'A' && aChar <= 'Z') || (aChar >= 'a' && aChar <= 'z') ||
          (aChar >= '0' && aChar <= '9') ||
          (aAllowInfixPeriod && (aChar == '.')) ||
          (aAllowInfixUnderscore && (aChar == '_'));
+#endif
 }
 
 bool IsValidIdentifierString(const nsACString& aStr, const size_t aMaxLength,
                              const bool aAllowInfixPeriod,
                              const bool aAllowInfixUnderscore) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_tel_is_valid_id(
+             reinterpret_cast<const uint8_t*>(aStr.BeginReading()),
+             static_cast<uint64_t>(aStr.Length()),
+             static_cast<uint64_t>(aMaxLength), aAllowInfixPeriod ? 1u : 0u,
+             aAllowInfixUnderscore ? 1u : 0u) == 1;
+#else
   // Check string length.
   if (aStr.Length() > aMaxLength) {
     return false;
@@ -181,6 +219,7 @@ bool IsValidIdentifierString(const nsACString& aStr, const size_t aMaxLength,
   }
 
   return true;
+#endif
 }
 
 JSString* ToJSString(JSContext* cx, const nsACString& aStr) {

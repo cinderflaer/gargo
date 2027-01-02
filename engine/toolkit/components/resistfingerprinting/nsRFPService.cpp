@@ -98,6 +98,9 @@
 #include "xpcpublic.h"
 
 #include "js/Date.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -754,6 +757,22 @@ double nsRFPService::ReduceTimePrecisionImpl(double aTime, TimeScale aTimeScale,
   double timeScaled = aTime * (1000000 / aTimeScale);
   // Cut off anything less than a microsecond.
   long long timeAsInt = timeScaled;
+  long long resolutionAsInt = aResolutionUSec;
+  long long clamped = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  int64_t fbTimeInt = 0;
+  int64_t fbResInt = 0;
+  int64_t fbClamped = 0;
+  const bool fbClampedOk =
+      fb_media_rfp_clamp_time_int(aTime, static_cast<uint32_t>(aTimeScale),
+                                  aResolutionUSec, &fbTimeInt, &fbResInt,
+                                  &fbClamped) == 1;
+  if (fbClampedOk) {
+    timeAsInt = static_cast<long long>(fbTimeInt);
+    resolutionAsInt = static_cast<long long>(fbResInt);
+    clamped = static_cast<long long>(fbClamped);
+  }
+#endif
 
   // If we have a blank context mixin, this indicates we (should) have an
   // absolute timestamp. We check the time, and if it less than a unix timestamp
@@ -777,22 +796,13 @@ double nsRFPService::ReduceTimePrecisionImpl(double aTime, TimeScale aTimeScale,
                "Run this with MOZ_LOG=Timestamps:1 to get more details.");
   }
 
-  // Cast the resolution (in microseconds) to an int.
-  long long resolutionAsInt = aResolutionUSec;
-  // Perform the clamping.
-  // We do a cast back to double to perform the division with doubles, then
-  // floor the result and the rest occurs with integer precision. This is
-  // because it gives consistency above and below zero. Above zero, performing
-  // the division in integers truncates decimals, taking the result closer to
-  // zero (a floor). Below zero, performing the division in integers truncates
-  // decimals, taking the result closer to zero (a ceil). The impact of this is
-  // that comparing two clamped values that should be related by a constant
-  // (e.g. 10s) that are across the zero barrier will no longer work. We need to
-  // round consistently towards positive infinity or negative infinity (we chose
-  // negative.) This can't be done with a truncation, it must be done with
-  // floor.
-  long long clamped =
-      floor(double(timeAsInt) / resolutionAsInt) * resolutionAsInt;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fbClampedOk) {
+    clamped = floor(double(timeAsInt) / resolutionAsInt) * resolutionAsInt;
+  }
+#else
+  clamped = floor(double(timeAsInt) / resolutionAsInt) * resolutionAsInt;
+#endif
 
   long long midpoint = 0;
   long long clampedAndJittered = clamped;
@@ -901,6 +911,12 @@ double nsRFPService::ReduceTimePrecisionAsUSecsWrapper(
 /* static */
 TimerPrecisionType nsRFPService::GetTimerPrecisionType(
     RTPCallerType aRTPCallerType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<TimerPrecisionType>(fb_media_rfp_timer_precision_type(
+      static_cast<uint8_t>(aRTPCallerType),
+      StaticPrefs::privacy_reduceTimerPrecision() ? 1u : 0u,
+      StaticPrefs::privacy_reduceTimerPrecision_unconditional() ? 1u : 0u));
+#else
   if (aRTPCallerType == RTPCallerType::SystemPrincipal) {
     return DangerouslyNone;
   }
@@ -923,11 +939,18 @@ TimerPrecisionType nsRFPService::GetTimerPrecisionType(
   }
 
   return DangerouslyNone;
+#endif
 }
 
 /* static */
 TimerPrecisionType nsRFPService::GetTimerPrecisionTypeRFPOnly(
     RTPCallerType aRTPCallerType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<TimerPrecisionType>(
+      fb_media_rfp_timer_precision_type_rfp_only(
+          static_cast<uint8_t>(aRTPCallerType),
+          StaticPrefs::privacy_reduceTimerPrecision_unconditional() ? 1u : 0u));
+#else
   if (aRTPCallerType == RTPCallerType::ResistFingerprinting) {
     return TimerPrecisionType::RFP;
   }
@@ -938,6 +961,7 @@ TimerPrecisionType nsRFPService::GetTimerPrecisionTypeRFPOnly(
   }
 
   return DangerouslyNone;
+#endif
 }
 
 /* static */
@@ -969,13 +993,24 @@ void nsRFPService::TypeToText(TimerPrecisionType aType, nsACString& aText) {
 
 /* static */
 uint32_t nsRFPService::CalculateTargetVideoResolution(uint32_t aVideoQuality) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_rfp_target_video_res(aVideoQuality);
+#else
   return aVideoQuality * NSToIntCeil(aVideoQuality * 16 / 9.0);
+#endif
 }
 
 /* static */
 uint32_t nsRFPService::GetSpoofedTotalFrames(double aTime) {
   double precision =
       TimerResolution(RTPCallerType::ResistFingerprinting) / 1000 / 1000;
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t outFrames = 0;
+  if (fb_media_rfp_spoofed_total_frames(aTime, precision, kVideoFramesPerSec,
+                                        &outFrames) == 1) {
+    return outFrames;
+  }
+#endif
   double time = floor(aTime / precision) * precision;
 
   return NSToIntFloor(time * kVideoFramesPerSec);
@@ -986,6 +1021,17 @@ uint32_t nsRFPService::GetSpoofedDroppedFrames(double aTime, uint32_t aWidth,
                                                uint32_t aHeight) {
   uint32_t targetRes = CalculateTargetVideoResolution(
       StaticPrefs::privacy_resistFingerprinting_target_video_res());
+  double precision =
+      TimerResolution(RTPCallerType::ResistFingerprinting) / 1000 / 1000;
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t outFrames = 0;
+  if (fb_media_rfp_spoofed_dropped_frames(aTime, aWidth, aHeight, targetRes,
+                                          precision, kVideoFramesPerSec,
+                                          kVideoDroppedRatio,
+                                          &outFrames) == 1) {
+    return outFrames;
+  }
+#endif
 
   // The video resolution is less than or equal to the target resolution, we
   // report a zero dropped rate for this case.
@@ -993,8 +1039,6 @@ uint32_t nsRFPService::GetSpoofedDroppedFrames(double aTime, uint32_t aWidth,
     return 0;
   }
 
-  double precision =
-      TimerResolution(RTPCallerType::ResistFingerprinting) / 1000 / 1000;
   double time = floor(aTime / precision) * precision;
   // Bound the dropped ratio from 0 to 100.
   uint32_t boundedDroppedRatio = std::min(kVideoDroppedRatio, 100U);
@@ -1008,6 +1052,17 @@ uint32_t nsRFPService::GetSpoofedPresentedFrames(double aTime, uint32_t aWidth,
                                                  uint32_t aHeight) {
   uint32_t targetRes = CalculateTargetVideoResolution(
       StaticPrefs::privacy_resistFingerprinting_target_video_res());
+  double precision =
+      TimerResolution(RTPCallerType::ResistFingerprinting) / 1000 / 1000;
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t outFrames = 0;
+  if (fb_media_rfp_spoofed_presented_frames(aTime, aWidth, aHeight, targetRes,
+                                            precision, kVideoFramesPerSec,
+                                            kVideoDroppedRatio,
+                                            &outFrames) == 1) {
+    return outFrames;
+  }
+#endif
 
   // The target resolution is greater than the current resolution. For this
   // case, there will be no dropped frames, so we report total frames directly.
@@ -1015,8 +1070,6 @@ uint32_t nsRFPService::GetSpoofedPresentedFrames(double aTime, uint32_t aWidth,
     return GetSpoofedTotalFrames(aTime);
   }
 
-  double precision =
-      TimerResolution(RTPCallerType::ResistFingerprinting) / 1000 / 1000;
   double time = floor(aTime / precision) * precision;
   // Bound the dropped ratio from 0 to 100.
   uint32_t boundedDroppedRatio = std::min(kVideoDroppedRatio, 100U);

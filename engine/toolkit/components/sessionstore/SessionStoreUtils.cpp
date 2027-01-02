@@ -59,6 +59,9 @@
 #include "nsPrintfCString.h"
 #include "nsDocShell.h"
 #include "nsNetUtil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -234,6 +237,11 @@ void SessionStoreUtils::RestoreScrollPosition(
 // Number digit lengths vary with network, but should fall within 12-19 range.
 // [2] More details at https://en.wikipedia.org/wiki/Payment_card_number
 static bool IsValidCCNumber(nsAString& aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_ss_is_valid_cc_u16(
+             reinterpret_cast<const uint16_t*>(aValue.BeginReading()),
+             static_cast<uint64_t>(aValue.Length())) == 1;
+#else
   uint32_t total = 0;
   uint32_t numLength = 0;
   uint32_t strLen = aValue.Length();
@@ -265,6 +273,7 @@ static bool IsValidCCNumber(nsAString& aValue) {
   }
 
   return numLength >= 12 && total % 10 == 0;
+#endif
 }
 
 // Limit the number of XPath expressions for performance reasons. See bug
