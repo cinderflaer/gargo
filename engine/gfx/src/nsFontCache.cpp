@@ -11,6 +11,9 @@
 #include "mozilla/dom/Document.h"
 #include "nsCRT.h"
 #include "nsPresContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using mozilla::services::GetObserverService;
 
@@ -94,7 +97,12 @@ already_AddRefed<nsFontMetrics> nsFontCache::GetMetricsFor(
   // If the cache has reached its size limit, drop the older half of the
   // entries; but if Servo traversal is running (the usual case), we have
   // to post a task back to the main thread to do the flush.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_fcache_should_flush(n, kMaxCacheEntries,
+                                 mFlushPending ? 1 : 0) != 0) {
+#else
   if (n >= kMaxCacheEntries - 1 && !mFlushPending) {
+#endif
     if (gfxFontUtils::IsInServoTraversal()) {
       mFlushPending = true;
       nsCOMPtr<nsIRunnable> flushTask = new FlushFontMetricsTask(this);
@@ -153,7 +161,12 @@ void nsFontCache::DetectFontFingerprinting(const nsFont& aFont) {
   bool clearMissedFonts = false;
   if (!mReportedProbableFingerprinting) {
     for (auto iter = missedFonts->Iter(); !iter.Done(); iter.Next()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_fcache_fp_window_hit(now, kFingerprintingLastNSec,
+                                      iter.Data()) != 0) {
+#else
       if (now - kFingerprintingLastNSec <= iter.Data()) {
+#endif
         if (++fontsMissedRecently > kFingerprintingCacheMissThreshold) {
           mContext->Document()->RecordFontFingerprinting();
           mReportedProbableFingerprinting = true;
@@ -227,9 +240,13 @@ void nsFontCache::Compact() {
 // Flush the aFlushCount oldest entries, or all if (aFlushCount < 0)
 void nsFontCache::Flush(int32_t aFlushCount) {
   MOZ_DIAGNOSTIC_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t n = fb_gfx_fcache_flush_count(aFlushCount, mFontMetrics.Length());
+#else
   int32_t n = aFlushCount < 0
                   ? mFontMetrics.Length()
                   : std::min<int32_t>(aFlushCount, mFontMetrics.Length());
+#endif
   for (int32_t i = n - 1; i >= 0; --i) {
     nsFontMetrics* fm = mFontMetrics[i];
     // Destroy() will unhook our device context from the fm so that we

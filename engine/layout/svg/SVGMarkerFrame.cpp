@@ -14,6 +14,9 @@
 #include "mozilla/SVGUtils.h"
 #include "mozilla/dom/SVGGeometryElement.h"
 #include "mozilla/dom/SVGMarkerElement.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 using namespace mozilla::gfx;
@@ -102,16 +105,23 @@ void SVGMarkerFrame::PaintMark(gfxContext& aContext,
   AutoMarkerReferencer markerRef(this, aMarkedFrame);
 
   SVGMarkerElement* marker = static_cast<SVGMarkerElement*>(GetContent());
+  const SVGViewBox viewBox = marker->GetViewBox();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_svgm_skip_paint(0, marker->HasValidDimensions() ? 1 : 0,
+                             viewBox.IsEmpty() ? 1 : 0,
+                             viewBox.IsFinite() ? 1 : 0) != 0) {
+    return;
+  }
+#else
   if (!marker->HasValidDimensions()) {
     return;
   }
-
-  const SVGViewBox viewBox = marker->GetViewBox();
 
   if (viewBox.IsEmpty() || !viewBox.IsFinite()) {
     // We must disable rendering if the viewBox width or height are zero.
     return;
   }
+#endif
 
   Matrix viewBoxTM = marker->GetViewBoxTransform();
 
@@ -158,15 +168,22 @@ SVGBBox SVGMarkerFrame::GetMarkBBoxContribution(const Matrix& aToBBoxUserspace,
   AutoMarkerReferencer markerRef(this, aMarkedFrame);
 
   SVGMarkerElement* content = static_cast<SVGMarkerElement*>(GetContent());
+  const SVGViewBox viewBox = content->GetViewBox();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_svgm_skip_paint(0, content->HasValidDimensions() ? 1 : 0,
+                             viewBox.IsEmpty() ? 1 : 0,
+                             viewBox.IsFinite() ? 1 : 0) != 0) {
+    return bbox;
+  }
+#else
   if (!content->HasValidDimensions()) {
     return bbox;
   }
 
-  const SVGViewBox viewBox = content->GetViewBox();
-
   if (viewBox.IsEmpty() || !viewBox.IsFinite()) {
     return bbox;
   }
+#endif
 
   mMarkerTM = content->GetMarkerTransform(aStrokeWidth, aMark);
   Matrix viewBoxTM = content->GetViewBoxTransform();

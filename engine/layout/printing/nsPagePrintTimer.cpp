@@ -8,6 +8,9 @@
 #include "mozilla/dom/Document.h"
 #include "nsPrintJob.h"
 #include "nsPrintObject.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -44,6 +47,10 @@ void nsPagePrintTimer::Disconnect() {
 }
 
 nsresult nsPagePrintTimer::StartTimer(bool aUseDelay) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t delay =
+      fb_gfx_ppt_start_delay(aUseDelay ? 1 : 0, mDelay, mFiringCount);
+#else
   uint32_t delay = 0;
   if (aUseDelay) {
     if (mFiringCount < 10) {
@@ -53,6 +60,7 @@ nsresult nsPagePrintTimer::StartTimer(bool aUseDelay) {
       delay = mDelay;
     }
   }
+#endif
   return NS_NewTimerWithCallback(getter_AddRefs(mTimer), this, delay,
                                  nsITimer::TYPE_ONE_SHOT,
                                  GetMainThreadSerialEventTarget());
@@ -147,7 +155,12 @@ nsPagePrintTimer::Notify(nsITimer* timer) {
         "nsPagePrintTimer::Notify", LAYOUT_Printing, {},
         nsPrintfCString("Watchdog Timer Count %d", mWatchDogCount));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_ppt_watchdog_exceeded(mWatchDogCount, WATCH_DOG_MAX_COUNT) !=
+        0) {
+#else
     if (mWatchDogCount > WATCH_DOG_MAX_COUNT) {
+#endif
       Fail();
       return NS_OK;
     }
@@ -159,7 +172,12 @@ nsPagePrintTimer::Notify(nsITimer* timer) {
     donePrePrint = mPrintJob->PrePrintSheet();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ppt_should_dispatch(donePrePrint ? 1 : 0,
+                                 mWaitingForRemotePrint ? 1 : 0) != 0) {
+#else
   if (donePrePrint && !mWaitingForRemotePrint) {
+#endif
     StopWatchDogTimer();
     // Pass nullptr here since name already was set in constructor.
     mDocument->Dispatch(do_AddRef(this));

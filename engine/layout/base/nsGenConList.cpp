@@ -9,6 +9,9 @@
 #include "nsContentUtils.h"
 #include "nsIContent.h"
 #include "nsIFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 void nsGenConNode::CheckFrameAssertions() {
   NS_ASSERTION(mContentIndex < int32_t(mPseudoFrame->StyleContent()
@@ -80,6 +83,15 @@ bool nsGenConList::DestroyNodesFor(nsIFrame* aFrame) {
  */
 inline int32_t PseudoCompareType(nsIFrame* aFrame, nsIContent** aContent) {
   auto pseudo = aFrame->Style()->GetPseudoType();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t cmp = fb_gfx_gcl_pseudo_cmp_type(
+      pseudo == mozilla::PseudoStyleType::Marker ? 1 : 0,
+      pseudo == mozilla::PseudoStyleType::Before ? 1 : 0,
+      pseudo == mozilla::PseudoStyleType::After ? 1 : 0);
+  *aContent = cmp != 0 ? aFrame->GetContent()->GetParent()
+                       : aFrame->GetContent();
+  return cmp;
+#else
   if (pseudo == mozilla::PseudoStyleType::Marker) {
     *aContent = aFrame->GetContent()->GetParent();
     return -2;
@@ -94,6 +106,7 @@ inline int32_t PseudoCompareType(nsIFrame* aFrame, nsIContent** aContent) {
   }
   *aContent = aFrame->GetContent();
   return 0;
+#endif
 }
 
 /* static */
@@ -111,10 +124,14 @@ bool nsGenConList::NodeAfter(const nsGenConNode* aNode1,
   int32_t pseudoType2 = PseudoCompareType(frame2, &content2);
   if (content1 == content2) {
     NS_ASSERTION(pseudoType1 != pseudoType2, "identical");
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_gcl_same_content_after(pseudoType1, pseudoType2) != 0;
+#else
     if (pseudoType1 == 0 || pseudoType2 == 0) {
       return pseudoType2 == 0;
     }
     return pseudoType1 > pseudoType2;
+#endif
   }
 
   // Two pseudo-elements of different elements, we want to treat them as if
@@ -143,7 +160,11 @@ nsGenConNode* nsGenConList::BinarySearch(
   uint32_t curIndex = mSize - 1;
 
   while (first != last) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t test = fb_gfx_gcl_bsearch_mid(first, last);
+#else
     uint32_t test = first + (last - first) / 2;
+#endif
     if (last == curIndex) {
       for (; curIndex != test; --curIndex) {
         curNode = Prev(curNode);
@@ -190,7 +211,16 @@ void nsGenConList::Insert(nsGenConNode* aNode) {
   // Set the mapping only if it is the first node of the frame.
   // The DEBUG blocks below are for ensuring the invariant required by
   // nsGenConList::DestroyNodesFor. See comment there.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isFirst = IsFirst(aNode);
+  if (fb_gfx_gcl_should_map_node(
+          isFirst ? 1 : 0,
+          (!isFirst && Prev(aNode)->mPseudoFrame != aNode->mPseudoFrame) ? 1
+                                                                         : 0) !=
+      0) {
+#else
   if (IsFirst(aNode) || Prev(aNode)->mPseudoFrame != aNode->mPseudoFrame) {
+#endif
 #ifdef DEBUG
     if (nsGenConNode* oldFrameFirstNode = mNodes.Get(aNode->mPseudoFrame)) {
       MOZ_ASSERT(Next(aNode) == oldFrameFirstNode,

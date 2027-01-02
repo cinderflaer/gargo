@@ -13,6 +13,9 @@
 #include "mozilla/SVGUtils.h"
 #include "mozilla/dom/SVGViewportElement.h"
 #include "nsLayoutUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 using namespace mozilla::gfx;
@@ -36,7 +39,11 @@ void SVGViewportFrame::PaintSVG(gfxContext& aContext,
     static_cast<SVGViewportElement*>(GetContent())
         ->GetAnimatedLengthValues(&x, &y, &width, &height, nullptr);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_svgv_non_positive(width, height) != 0) {
+#else
     if (width <= 0 || height <= 0) {
+#endif
       return;
     }
 
@@ -53,12 +60,17 @@ void SVGViewportFrame::ReflowSVG() {
   float x, y, width, height;
   static_cast<SVGViewportElement*>(GetContent())
       ->GetAnimatedLengthValues(&x, &y, &width, &height, nullptr);
+#ifdef MOZ_FIREBLOOD_GECKO
+  width = fb_gfx_svgv_clamp_nonneg(width);
+  height = fb_gfx_svgv_clamp_nonneg(height);
+#else
   if (width < 0.0f) {
     width = 0.0f;
   }
   if (height < 0.0f) {
     height = 0.0f;
   }
+#endif
   mRect = nsLayoutUtils::RoundGfxRectToAppRect(gfxRect(x, y, width, height),
                                                AppUnitsPerCSSPixel());
 
@@ -100,13 +112,25 @@ void SVGViewportFrame::NotifySVGChanged(ChangeFlags aFlags) {
     // percentage 'x' or 'y', or if we have a percentage 'width' or 'height' AND
     // a 'viewBox'.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_svgv_need_transform_flag(
+            aFlags.contains(ChangeFlag::TransformChanged) ? 1 : 0,
+            xOrYIsPercentage ? 1 : 0, widthOrHeightIsPercentage ? 1 : 0,
+            svg->HasViewBox() ? 1 : 0) != 0) {
+#else
     if (!aFlags.contains(ChangeFlag::TransformChanged) &&
         (xOrYIsPercentage ||
          (widthOrHeightIsPercentage && svg->HasViewBox()))) {
+#endif
       aFlags += ChangeFlag::TransformChanged;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_svgv_clear_coord_ctx(svg->HasViewBox() ? 1 : 0,
+                                    widthOrHeightIsPercentage ? 1 : 0) != 0) {
+#else
     if (svg->HasViewBox() || !widthOrHeightIsPercentage) {
+#endif
       // Remove COORD_CONTEXT_CHANGED, since we establish the coordinate
       // context for our descendants and this notification won't change its
       // dimensions:
@@ -139,12 +163,17 @@ SVGBBox SVGViewportFrame::GetBBoxContribution(const Matrix& aToBBoxUserspace,
     float x, y, w, h;
     static_cast<SVGViewportElement*>(GetContent())
         ->GetAnimatedLengthValues(&x, &y, &w, &h, nullptr);
+#ifdef MOZ_FIREBLOOD_GECKO
+    w = fb_gfx_svgv_clamp_nonneg(w);
+    h = fb_gfx_svgv_clamp_nonneg(h);
+#else
     if (w < 0.0f) {
       w = 0.0f;
     }
     if (h < 0.0f) {
       h = 0.0f;
     }
+#endif
     Rect viewport(x, y, w, h);
     bbox = aToBBoxUserspace.TransformBounds(viewport);
     if (StyleDisplay()->IsScrollableOverflow()) {

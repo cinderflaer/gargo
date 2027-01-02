@@ -10,6 +10,9 @@
 #include "mozilla/ServoUtils.h"
 #include "mozilla/StaticPtr.h"
 #include "nsPresContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -146,15 +149,28 @@ void LangGroupFontPrefs::Initialize() {
         auto defaultType = defaultVariableName.IsGeneric()
                                ? defaultVariableName.AsGeneric()
                                : StyleGenericFontFamily::None;
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_gfx_spd_is_valid_generic(
+                defaultType == StyleGenericFontFamily::Serif ? 1 : 0,
+                defaultType == StyleGenericFontFamily::SansSerif ? 1 : 0) !=
+            0) {
+#else
         if (defaultType == StyleGenericFontFamily::Serif ||
             defaultType == StyleGenericFontFamily::SansSerif) {
+#endif
           mDefaultVariableFont.family = *Servo_FontFamily_Generic(defaultType);
         } else {
           NS_WARNING("default type must be serif or sans-serif");
         }
       }
     } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_spd_should_copy_var_size(
+              type == DefaultFont::Variable ? 1 : 0,
+              type == DefaultFont::Monospace ? 1 : 0) != 0) {
+#else
       if (type != DefaultFont::Monospace) {
+#endif
         // all the other generic fonts are initialized with the size of the
         // variable font, but their specific size can supersede later -- see
         // below
@@ -173,7 +189,11 @@ void LangGroupFontPrefs::Initialize() {
     // font
     MAKE_FONT_PREF_KEY(pref, "font.size", generic_dot_langGroup);
     size = Preferences::GetInt(pref.get());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_spd_override_size(size) != 0) {
+#else
     if (size > 0) {
+#endif
       font->size = Length::FromPixels(size);
     }
 

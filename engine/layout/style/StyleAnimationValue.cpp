@@ -24,6 +24,9 @@
 #include "nsIFrame.h"
 #include "nsString.h"
 #include "nsStyleTransformMatrix.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::css;
@@ -31,6 +34,14 @@ using namespace mozilla::dom;
 using namespace mozilla::gfx;
 
 bool AnimationValue::operator==(const AnimationValue& aOther) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t nullCmp =
+      fb_gfx_sanim_eq_null(mServo ? 1 : 0, aOther.mServo ? 1 : 0);
+  if (nullCmp == 0) {
+    return Servo_AnimationValue_DeepEqual(mServo, aOther.mServo);
+  }
+  return nullCmp == 1;
+#else
   if (mServo && aOther.mServo) {
     return Servo_AnimationValue_DeepEqual(mServo, aOther.mServo);
   }
@@ -38,6 +49,7 @@ bool AnimationValue::operator==(const AnimationValue& aOther) const {
     return true;
   }
   return false;
+#endif
 }
 
 float AnimationValue::GetOpacity() const {
@@ -156,9 +168,16 @@ void AnimationValue::SerializeSpecifiedValue(
 
 bool AnimationValue::IsInterpolableWith(const CSSPropertyId& aProperty,
                                         const AnimationValue& aToValue) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sanim_any_null(!IsNull() ? 1 : 0, !aToValue.IsNull() ? 1 : 0) !=
+      0) {
+    return false;
+  }
+#else
   if (IsNull() || aToValue.IsNull()) {
     return false;
   }
+#endif
 
   MOZ_ASSERT(mServo);
   MOZ_ASSERT(aToValue.mServo);
@@ -166,16 +185,26 @@ bool AnimationValue::IsInterpolableWith(const CSSPropertyId& aProperty,
 }
 
 double AnimationValue::ComputeDistance(const AnimationValue& aOther) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sanim_any_null(!IsNull() ? 1 : 0, !aOther.IsNull() ? 1 : 0) != 0) {
+    return 0.0;
+  }
+#else
   if (IsNull() || aOther.IsNull()) {
     return 0.0;
   }
+#endif
 
   MOZ_ASSERT(mServo);
   MOZ_ASSERT(aOther.mServo);
 
   double distance =
       Servo_AnimationValues_ComputeDistance(mServo, aOther.mServo);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_sanim_clamp_dist(distance);
+#else
   return distance < 0.0 ? 0.0 : distance;
+#endif
 }
 
 /* static */

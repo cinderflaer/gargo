@@ -24,6 +24,9 @@
 // used to map attributes into CSS rules
 #include "mozilla/ServoStyleSet.h"
 #include "nsDisplayList.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::gfx;
@@ -100,7 +103,11 @@ void nsMathMLFrame::GetRuleThickness(DrawTarget* aDrawTarget,
   nsBoundingMetrics bm = nsLayoutUtils::AppUnitBoundsOfString(
       &overBar, 1, *aFontMetrics, aDrawTarget);
   aRuleThickness = bm.ascent + bm.descent;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_mframe_rule_invalid(aRuleThickness, xHeight) != 0) {
+#else
   if (aRuleThickness <= 0 || aRuleThickness >= xHeight) {
+#endif
     // fall-back to the other version
     GetRuleThickness(aFontMetrics, aRuleThickness);
   }
@@ -122,8 +129,13 @@ void nsMathMLFrame::GetAxisHeight(DrawTarget* aDrawTarget,
   char16_t minus = 0x2212;  // not '-', but official Unicode minus sign
   nsBoundingMetrics bm = nsLayoutUtils::AppUnitBoundsOfString(
       &minus, 1, *aFontMetrics, aDrawTarget);
+#ifdef MOZ_FIREBLOOD_GECKO
+  aAxisHeight = fb_gfx_mframe_axis_height(bm.ascent, bm.descent);
+  if (fb_gfx_mframe_rule_invalid(aAxisHeight, xHeight) != 0) {
+#else
   aAxisHeight = bm.ascent - (bm.ascent + bm.descent) / 2;
   if (aAxisHeight <= 0 || aAxisHeight >= xHeight) {
+#endif
     // fall-back to the other version
     GetAxisHeight(aFontMetrics, aAxisHeight);
   }
@@ -257,7 +269,11 @@ void nsMathMLFrame::GetRadicalParameters(nsFontMetrics* aFontMetrics,
     // suspicious fonts.
     nscoord em;
     GetEmHeight(aFontMetrics, em);
+#ifdef MOZ_FIREBLOOD_GECKO
+    aRadicalExtraAscender = fb_gfx_mframe_extra_ascender(em);
+#else
     aRadicalExtraAscender = nscoord(0.2f * em);
+#endif
   }
 
   // get the clearance between rule and content
@@ -268,8 +284,13 @@ void nsMathMLFrame::GetRadicalParameters(nsFontMetrics* aFontMetrics,
         oneDevPixel);
   } else {
     // Rule 11, App. G, TeXbook
+#ifdef MOZ_FIREBLOOD_GECKO
+    aRadicalVerticalGap = fb_gfx_mframe_radical_gap(
+        aRadicalRuleThickness, aDisplayStyle ? 1 : 0, aFontMetrics->XHeight());
+#else
     aRadicalVerticalGap =
         aRadicalRuleThickness +
         (aDisplayStyle ? aFontMetrics->XHeight() : aRadicalRuleThickness) / 4;
+#endif
   }
 }

@@ -11,6 +11,9 @@
 #include "mozilla/SVGTextFrame.h"
 #include "mozilla/SVGUtils.h"
 #include "mozilla/dom/SVGSwitchElement.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 using namespace mozilla::gfx;
@@ -118,8 +121,15 @@ nsIFrame* SVGSwitchFrame::GetFrameForPoint(const gfxPoint& aPoint) {
 }
 
 static bool ShouldReflowSVGTextFrameInside(const nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_svgsw_should_reflow_text(
+             aFrame->IsSVGContainerFrame() ? 1 : 0,
+             aFrame->IsSVGForeignObjectFrame() ? 1 : 0,
+             aFrame->IsSVGFrame() ? 1 : 0) != 0;
+#else
   return aFrame->IsSVGContainerFrame() || aFrame->IsSVGForeignObjectFrame() ||
          !aFrame->IsSVGFrame();
+#endif
 }
 
 void SVGSwitchFrame::AlwaysReflowSVGTextFrameDoForOneKid(nsIFrame* aKid) {

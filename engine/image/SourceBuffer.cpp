@@ -11,6 +11,9 @@
 #include "SurfaceCache.h"
 #include "mozilla/Likely.h"
 #include "nsIInputStream.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using std::max;
 using std::min;
@@ -74,9 +77,15 @@ SourceBufferIterator::State SourceBufferIterator::AdvanceOrScheduleResume(
       return COMPLETE;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    aRequestedBytes = static_cast<size_t>(fb_gfx_sbuf_cap_remaining(
+        static_cast<uint64_t>(mRemainderToRead),
+        static_cast<uint64_t>(aRequestedBytes)));
+#else
     if (MOZ_UNLIKELY(aRequestedBytes > mRemainderToRead)) {
       aRequestedBytes = mRemainderToRead;
     }
+#endif
   }
 
   mData.mIterating.mNextReadLength = 0;
@@ -125,10 +134,18 @@ void SourceBufferIterator::MarkConsumed(size_t aConsumed) {
   // advance past zero bytes and fetch the next chunk.
   mData.mIterating.mOffset += aConsumed;
   mData.mIterating.mAvailableLength -= aConsumed;
+#ifdef MOZ_FIREBLOOD_GECKO
+  mData.mIterating.mNextReadLength =
+      static_cast<size_t>(fb_gfx_sbuf_next_read_len(
+          static_cast<uint64_t>(mData.mIterating.mAvailableLength),
+          static_cast<uint64_t>(mRemainderToRead),
+          static_cast<uint64_t>(SIZE_MAX)));
+#else
   mData.mIterating.mNextReadLength =
       MOZ_LIKELY(mRemainderToRead == SIZE_MAX)
           ? mData.mIterating.mAvailableLength
           : std::min(mData.mIterating.mAvailableLength, mRemainderToRead);
+#endif
 }
 
 bool SourceBufferIterator::RemainingBytesIsNoMoreThan(size_t aBytes) const {
@@ -211,6 +228,15 @@ nsresult SourceBuffer::Compact() {
   // consumer will ever have to wait.
   mWaitingConsumers.Compact();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sbuf_compact_noop(
+          static_cast<uint64_t>(mChunks.Length()),
+          static_cast<uint64_t>(mChunks.Length() ? mChunks[0].Length() : 0),
+          static_cast<uint64_t>(mChunks.Length() ? mChunks[0].Capacity() : 0)) !=
+      0) {
+    return NS_OK;
+  }
+#else
   // If we have no chunks, then there's nothing to compact.
   if (mChunks.Length() < 1) {
     return NS_OK;
@@ -220,6 +246,7 @@ nsresult SourceBuffer::Compact() {
   if (mChunks.Length() == 1 && mChunks[0].Length() == mChunks[0].Capacity()) {
     return NS_OK;
   }
+#endif
 
   // If the last chunk has the maximum capacity, then we know the total size
   // will be quite large and not worth consolidating. We can likely/cheapily
@@ -227,6 +254,15 @@ nsresult SourceBuffer::Compact() {
   size_t capacity = mChunks.LastElement().Capacity();
   if (capacity == MAX_CHUNK_CAPACITY) {
     size_t lastLength = mChunks.LastElement().Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t action = fb_gfx_sbuf_last_chunk_action(
+        static_cast<uint64_t>(lastLength), static_cast<uint64_t>(capacity));
+    if (action == 1) {
+      mChunks.RemoveLastElement();
+    } else if (action == 2) {
+      mChunks.LastElement().SetCapacity(lastLength);
+    }
+#else
     if (lastLength != capacity) {
       if (lastLength == 0) {
         mChunks.RemoveLastElement();
@@ -234,6 +270,7 @@ nsresult SourceBuffer::Compact() {
         mChunks.LastElement().SetCapacity(lastLength);
       }
     }
+#endif
     return NS_OK;
   }
 

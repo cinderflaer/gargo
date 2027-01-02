@@ -15291,6 +15291,78 @@ int32_t fb_gfx_ph_can_continue_run(int32_t has_oof, int32_t oof_can_cont);
 int32_t fb_gfx_dto_shift_coord(int32_t a, int32_t b);
 
 float fb_gfx_dto_neg_origin(int32_t v);
+
+/* Wave 26 gfx/image/layout zero-alloc O(1) Pure-Blood replacements (432..461) */
+int32_t fb_gfx_svgm_skip_paint(int32_t in_use, int32_t valid_dims,
+                               int32_t vb_empty, int32_t vb_finite);
+
+int32_t fb_gfx_svgv_non_positive(float w, float h);
+
+float fb_gfx_svgv_clamp_nonneg(float v);
+
+int32_t fb_gfx_svgv_need_transform_flag(int32_t has_tm, int32_t xy_pct,
+                                        int32_t wh_pct, int32_t has_vb);
+
+int32_t fb_gfx_svgv_clear_coord_ctx(int32_t has_vb, int32_t wh_pct);
+
+int32_t fb_gfx_mframe_rule_invalid(int32_t thickness, int32_t x_height);
+
+int32_t fb_gfx_mframe_axis_height(int32_t ascent, int32_t descent);
+
+int32_t fb_gfx_mframe_radical_gap(int32_t rule_t, int32_t is_display,
+                                  int32_t x_height);
+
+int32_t fb_gfx_mframe_extra_ascender(int32_t em);
+
+int32_t fb_gfx_gcl_pseudo_cmp_type(int32_t is_marker, int32_t is_before,
+                                   int32_t is_after);
+
+int32_t fb_gfx_gcl_same_content_after(int32_t p1, int32_t p2);
+
+uint32_t fb_gfx_gcl_bsearch_mid(uint32_t first, uint32_t last);
+
+int32_t fb_gfx_gcl_should_map_node(int32_t is_first, int32_t prev_diff);
+
+int32_t fb_gfx_spd_is_valid_generic(int32_t is_serif, int32_t is_sans);
+
+int32_t fb_gfx_spd_should_copy_var_size(int32_t is_var, int32_t is_mono);
+
+int32_t fb_gfx_spd_override_size(int32_t size);
+
+int32_t fb_gfx_sanim_eq_null(int32_t has_a, int32_t has_b);
+
+double fb_gfx_sanim_clamp_dist(double dist);
+
+int32_t fb_gfx_sanim_any_null(int32_t has_a, int32_t has_b);
+
+uint32_t fb_gfx_ppt_start_delay(int32_t use_delay, uint32_t base_delay,
+                                uint32_t firing_count);
+
+int32_t fb_gfx_ppt_watchdog_exceeded(uint32_t count, uint32_t max_count);
+
+int32_t fb_gfx_ppt_should_dispatch(int32_t done_preprint,
+                                   int32_t waiting_remote);
+
+uint64_t fb_gfx_sbuf_cap_remaining(uint64_t rem, uint64_t req);
+
+int32_t fb_gfx_sbuf_compact_noop(uint64_t n_chunks, uint64_t first_len,
+                                 uint64_t first_cap);
+
+int32_t fb_gfx_sbuf_last_chunk_action(uint64_t last_len, uint64_t last_cap);
+
+uint64_t fb_gfx_sbuf_next_read_len(uint64_t avail, uint64_t rem,
+                                   uint64_t size_max);
+
+int32_t fb_gfx_fcache_should_flush(int32_t idx, int32_t max_entries,
+                                   int32_t pending);
+
+int32_t fb_gfx_fcache_flush_count(int32_t req_count, int32_t len);
+
+int32_t fb_gfx_fcache_fp_window_hit(int64_t now_t, int64_t window_ns,
+                                    int64_t entry_t);
+
+int32_t fb_gfx_svgsw_should_reflow_text(int32_t is_container, int32_t is_fo,
+                                        int32_t is_svg);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,
