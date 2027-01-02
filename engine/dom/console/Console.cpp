@@ -278,7 +278,11 @@ class ConsoleRunnable : public StructuredCloneHolderBase {
                               uint32_t aTag, uint32_t aIndex) override {
     AssertIsOnMainThread();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_con2_tag_blob(static_cast<uint32_t>(aTag), static_cast<uint32_t>(CONSOLE_TAG_BLOB)) != 0u) {
+#else
     if (aTag == CONSOLE_TAG_BLOB) {
+#endif
       MOZ_ASSERT(mClonedData.mBlobs.Length() > aIndex);
 
       JS::Rooted<JS::Value> val(aCx);
@@ -1677,14 +1681,22 @@ void MainThreadConsoleData::ProcessCallData(
   nsAutoString innerID;
 
   MOZ_ASSERT(aData->mIDType != ConsoleCallData::eUnknown);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_con2_id_string_1(static_cast<uint32_t>(aData->mIDType), static_cast<uint32_t>(ConsoleCallData::eString)) != 0u) {
+#else
   if (aData->mIDType == ConsoleCallData::eString) {
+#endif
     innerID = aData->mInnerIDString;
   } else {
     MOZ_ASSERT(aData->mIDType == ConsoleCallData::eNumber);
     innerID.AppendInt(aData->mInnerIDNumber);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_con2_method_clear(static_cast<uint32_t>(aData->mMethodName), static_cast<uint32_t>(Console::MethodClear)) != 0u) {
+#else
   if (aData->mMethodName == Console::MethodClear) {
+#endif
     DebugOnly<nsresult> rv = mStorage->ClearEvents(innerID);
     NS_WARNING_ASSERTION(NS_SUCCEEDED(rv), "ClearEvents failed");
   }
@@ -1722,7 +1734,11 @@ bool Console::PopulateConsoleNotificationInTheTargetScope(
 
   event.mChromeContext = nsContentUtils::ThreadsafeIsSystemCaller(aCx);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_con2_id_string_2(static_cast<uint32_t>(aData->mIDType), static_cast<uint32_t>(ConsoleCallData::eString)) != 0u) {
+#else
   if (aData->mIDType == ConsoleCallData::eString) {
+#endif
     event.mID.Value().SetAsString() = aData->mOuterIDString;
     event.mInnerID.Value().SetAsString() = aData->mInnerIDString;
   } else if (aData->mIDType == ConsoleCallData::eNumber) {
@@ -2493,7 +2509,11 @@ static JS::Value CreateCounterOrResetCounterValue(JSContext* aCx,
                                                   uint32_t aCountValue) {
   ConsoleCommon::ClearException ce(aCx);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_con2_max_page_cnt(static_cast<uint32_t>(aCountValue), static_cast<uint32_t>(MAX_PAGE_COUNTERS)) != 0u) {
+#else
   if (aCountValue == MAX_PAGE_COUNTERS) {
+#endif
     RootedDictionary<ConsoleCounterError> error(aCx);
     error.mLabel = aCountLabel;
     error.mError.AssignLiteral("counterDoesntExist");

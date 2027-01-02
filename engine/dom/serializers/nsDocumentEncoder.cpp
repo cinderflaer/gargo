@@ -972,7 +972,11 @@ nsresult nsDocumentEncoder::NodeSerializer::SerializeToStringRecursive(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_de2_ser_root_yes_1(static_cast<uint32_t>(aSerializeRoot), static_cast<uint32_t>(SerializeRoot::eYes)) != 0u) {
+#else
   if (aSerializeRoot == SerializeRoot::eYes) {
+#endif
     int32_t endOffset = -1;
     if (aMaxLength > 0) {
       MOZ_ASSERT(aMaxLength >= outputLength);
@@ -1031,7 +1035,11 @@ nsresult nsDocumentEncoder::NodeSerializer::SerializeToStringRecursive(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_de2_ser_root_yes_2(static_cast<uint32_t>(aSerializeRoot), static_cast<uint32_t>(SerializeRoot::eYes)) != 0u) {
+#else
   if (aSerializeRoot == SerializeRoot::eYes) {
+#endif
     rv = SerializeNodeEnd(*aNode, maybeFixedNode);
     NS_ENSURE_SUCCESS(rv, rv);
   }
@@ -1214,7 +1222,11 @@ nsDocumentEncoder::RangeSerializer::SerializeNodePartiallyContainedInRange(
     if (endOffset.isNothing()) {
       endOffset = Some(aContent.GetChildCount());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_de2_cross_shadow_1(static_cast<uint32_t>(mAllowCrossShadowBoundary), static_cast<uint32_t>(AllowRangeCrossShadowBoundary::Yes)) != 0u) {
+#else
       if (mAllowCrossShadowBoundary == AllowRangeCrossShadowBoundary::Yes) {
+#endif
         if (const auto* slot = HTMLSlotElement::FromNode(aContent)) {
           const auto& assignedNodes = slot->AssignedNodes();
           if (!assignedNodes.IsEmpty()) {
@@ -1276,7 +1288,11 @@ nsresult nsDocumentEncoder::RangeSerializer::SerializeChildrenOfContent(
   auto GetNextSibling = [this, &aContent](
                             nsINode* aCurrentNode,
                             uint32_t aCurrentIndex) -> nsIContent* {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_de2_cross_shadow_2(static_cast<uint32_t>(mAllowCrossShadowBoundary), static_cast<uint32_t>(AllowRangeCrossShadowBoundary::Yes)) != 0u) {
+#else
     if (mAllowCrossShadowBoundary == AllowRangeCrossShadowBoundary::Yes) {
+#endif
       if (const auto* slot = HTMLSlotElement::FromNode(&aContent)) {
         auto assigned = slot->AssignedNodes();
         if (++aCurrentIndex < assigned.Length()) {
@@ -1437,7 +1453,11 @@ nsresult nsDocumentEncoder::RangeSerializer::SerializeRangeToString(
 
   nsContentUtils::GetInclusiveAncestors(mClosestCommonInclusiveAncestorOfRange,
                                         mCommonInclusiveAncestors);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_de2_cross_shadow_3(static_cast<uint32_t>(mAllowCrossShadowBoundary), static_cast<uint32_t>(AllowRangeCrossShadowBoundary::Yes)) != 0u) {
+#else
   if (mAllowCrossShadowBoundary == AllowRangeCrossShadowBoundary::Yes) {
+#endif
     nsContentUtils::GetFlattenedTreeAncestorsAndOffsetsForSelection(
         startContainer, startOffset, inclusiveAncestorsOfStart,
         inclusiveAncestorsOffsetsOfStart);
@@ -2362,7 +2382,11 @@ bool nsHTMLCopyEncoder::IsRoot(nsINode* aNode, TreeKind aKind) const {
     return content->IsHTMLElement(nsGkAtoms::div);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_de2_flat_for_sel(static_cast<uint32_t>(aKind), static_cast<uint32_t>(TreeKind::FlatForSelection)) != 0u) {
+#else
   if (aKind == TreeKind::FlatForSelection) {
+#endif
     // If we're handling the flattened tree and aNode is a ShadowRoot,
     // GetParentPoint() for a point whose container is aNode will return the
     // point at the host. However, if the host is not a part of the flattened

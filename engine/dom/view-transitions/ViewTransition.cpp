@@ -125,7 +125,11 @@ static inline nsRect CapturedRect(nsIFrame* aFrame,
   }
 
   MOZ_ASSERT(nsLayoutUtils::IsFirstContinuationOrIBSplitSibling(aFrame));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_vt2_rect_border_box(static_cast<uint32_t>(aType), static_cast<uint32_t>(CapturedRectType::BorderBox)) != 0u) {
+#else
   if (aType == CapturedRectType::BorderBox) {
+#endif
     return nsLayoutUtils::GetAllInFlowRectsUnion(aFrame, aFrame);
   }
 
@@ -670,7 +674,11 @@ void ViewTransition::MaybeScheduleUpdateCallback() {
                             LAYOUT, Flow::FromPointer(this));
   // 1. If transition’s phase is "done", then abort these steps.
   // Note: This happens if transition was skipped before this point.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_vt2_phase_done_1(static_cast<uint32_t>(mPhase), static_cast<uint32_t>(Phase::Done)) != 0u) {
+#else
   if (mPhase == Phase::Done) {
+#endif
     return;
   }
 
@@ -700,7 +708,11 @@ void ViewTransition::CallUpdateCallback(ErrorResult& aRv) {
   //
   // NOTE(emilio): This is swapped with the spec because the spec is broken,
   // see https://github.com/w3c/csswg-drafts/issues/10822
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_vt2_not_phase_done_1(static_cast<uint32_t>(mPhase), static_cast<uint32_t>(Phase::Done)) != 0u) {
+#else
   if (mPhase != Phase::Done) {
+#endif
     mPhase = Phase::UpdateCallbackCalled;
   }
 
@@ -742,7 +754,11 @@ void ViewTransition::CallUpdateCallback(ErrorResult& aRv) {
           ucd->MaybeResolveWithUndefined();
         }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_vt2_phase_done_2(static_cast<uint32_t>(aVt->mPhase), static_cast<uint32_t>(Phase::Done)) != 0u) {
+#else
         if (aVt->mPhase == Phase::Done) {
+#endif
           // "Skip a transition" step 8. We need to resolve "finished" after
           // update-callback-done.
           if (Promise* finished = aVt->GetFinished(aRv)) {
@@ -777,7 +793,11 @@ void ViewTransition::CallUpdateCallback(ErrorResult& aRv) {
         }
 
         // 7.2: If transition's phase is "done", then return.
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_vt2_phase_done_3(static_cast<uint32_t>(aVt->mPhase), static_cast<uint32_t>(Phase::Done)) != 0u) {
+#else
         if (aVt->mPhase == Phase::Done) {
+#endif
           // "Skip a transition" step 8. We need to resolve "finished" after
           // update-callback-done.
           if (Promise* finished = aVt->GetFinished(aRv)) {
@@ -838,7 +858,11 @@ static already_AddRefed<Element> MakePseudo(Document& aDoc,
                                             PseudoStyleType aType,
                                             nsAtom* aName) {
   RefPtr<Element> el = aDoc.CreateHTMLElement(nsGkAtoms::div);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_vt2_pseudo_snap_cb(static_cast<uint32_t>(aType), static_cast<uint32_t>(PseudoStyleType::MozSnapshotContainingBlock)) != 0u) {
+#else
   if (aType == PseudoStyleType::MozSnapshotContainingBlock) {
+#endif
     el->SetIsNativeAnonymousRoot();
   }
   el->SetPseudoElementType(aType);
@@ -1294,7 +1318,11 @@ void ViewTransition::Activate() {
   AUTO_PROFILER_FLOW_MARKER("ViewTransition::Activate", LAYOUT,
                             Flow::FromPointer(this));
   // Step 1: If transition's phase is "done", then return.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_vt2_phase_done_4(static_cast<uint32_t>(mPhase), static_cast<uint32_t>(Phase::Done)) != 0u) {
+#else
   if (mPhase == Phase::Done) {
+#endif
     return;
   }
 
@@ -1368,7 +1396,11 @@ void ViewTransition::PerformPendingOperations() {
           CaptureOldStateForCrossDocument();
       // Step 7. params is null if the capture failed.
       proceed(std::move(params));
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_vt2_not_phase_done_2(static_cast<uint32_t>(mPhase), static_cast<uint32_t>(Phase::Done)) != 0u) {
+#else
       if (mPhase != Phase::Done) {
+#endif
         // The transition is skipped when this document becomes hidden, after
         // pagehide. If the navigation does not commit, for example because it
         // is canceled, the document stays visible, so skip after the timeout.
@@ -1433,7 +1465,11 @@ Element* ViewTransition::FindPseudo(const PseudoStyleRequest& aRequest) const {
   }
   MOZ_ASSERT(root->GetPseudoElementType() == PseudoStyleType::ViewTransition);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_vt2_pseudo_vt(static_cast<uint32_t>(aRequest.mType), static_cast<uint32_t>(PseudoStyleType::ViewTransition)) != 0u) {
+#else
   if (aRequest.mType == PseudoStyleType::ViewTransition) {
+#endif
     return root;
   }
 
@@ -1455,13 +1491,21 @@ Element* ViewTransition::FindPseudo(const PseudoStyleRequest& aRequest) const {
     return nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_vt2_pseudo_vt_group(static_cast<uint32_t>(aRequest.mType), static_cast<uint32_t>(PseudoStyleType::ViewTransitionGroup)) != 0u) {
+#else
   if (aRequest.mType == PseudoStyleType::ViewTransitionGroup) {
+#endif
     return group;
   }
 
   Element* imagePair = group->GetFirstElementChild();
   MOZ_ASSERT(imagePair, "::view-transition-image-pair() should exist always");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_vt2_pseudo_vt_img_pair(static_cast<uint32_t>(aRequest.mType), static_cast<uint32_t>(PseudoStyleType::ViewTransitionImagePair)) != 0u) {
+#else
   if (aRequest.mType == PseudoStyleType::ViewTransitionImagePair) {
+#endif
     return imagePair;
   }
 
@@ -1479,7 +1523,11 @@ Element* ViewTransition::FindPseudo(const PseudoStyleRequest& aRequest) const {
 
   // Since the second child is either ::view-transition-new() or nullptr, so we
   // can reject viewTransitionOld request here.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_vt2_pseudo_vt_old(static_cast<uint32_t>(aRequest.mType), static_cast<uint32_t>(PseudoStyleType::ViewTransitionOld)) != 0u) {
+#else
   if (aRequest.mType == PseudoStyleType::ViewTransitionOld) {
+#endif
     return nullptr;
   }
 
@@ -1844,7 +1892,11 @@ void ViewTransition::Setup() {
 }
 
 void ViewTransition::FinishDone() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_vt2_not_pending_done(static_cast<uint32_t>(mPhase), static_cast<uint32_t>(Phase::PendingDone)) != 0u) {
+#else
   if (mPhase != Phase::PendingDone) {
+#endif
     return;
   }
   // https://drafts.csswg.org/css-view-transitions-1/#handle-transition-frame
@@ -2099,7 +2151,11 @@ void ViewTransition::SkipTransition(
   VT_LOG("ViewTransition::SkipTransition(%d, %d)\n", int(mPhase), int(aReason));
   AUTO_PROFILER_TERMINATING_FLOW_MARKER("ViewTransition::SkipTransition",
                                         LAYOUT, Flow::FromPointer(this));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_vt2_phase_done_5(static_cast<uint32_t>(mPhase), static_cast<uint32_t>(Phase::Done)) != 0u) {
+#else
   if (mPhase == Phase::Done) {
+#endif
     return;
   }
   // An outbound transition skipped before its capture, for example because

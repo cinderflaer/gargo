@@ -1092,7 +1092,11 @@ void IMEContentObserver::RecordContentChange(nsIContent& aFirst,
 
   const RawRangeBoundary start(parent, aFirst.GetPreviousSibling());
   const bool causedByComposition = IsEditorHandlingEventForComposition();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ime2_change_remove(static_cast<uint32_t>(aChange), static_cast<uint32_t>(ContentChange::Remove)) != 0u) {
+#else
   if (aChange == ContentChange::Remove) {
+#endif
     AddPendingTextChange(start, start, -static_cast<int64_t>(length),
                          DOMChanged::No, causedByComposition);
   } else {
@@ -1374,7 +1378,11 @@ void IMEContentObserver::MaybeNotifyIMEOfLayoutChange(
 
   // If we need to send the notification immediately, we should do it in the
   // next tick.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ime2_imm_yes(static_cast<uint32_t>(aImmediately), static_cast<uint32_t>(Immediately::Yes)) != 0u) {
+#else
   if (aImmediately == Immediately::Yes) {
+#endif
     mTicksUntilNotifyIMEOfLayoutChange = 1u;
   } else if (!mTicksUntilNotifyIMEOfLayoutChange) {
     // Otherwise, we should send the notification after some ticks. To avoid
@@ -1565,7 +1573,11 @@ void IMEContentObserver::TryToFlushPendingNotifications(bool aAllowAsync) {
   // If a sender instance is sending notifications, we shouldn't try to create
   // a new sender again because the sender will recreate by itself if there are
   // new pending notifications.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ime2_not_notify_none(static_cast<uint32_t>(mSendingNotification), static_cast<uint32_t>(NOTIFY_IME_OF_NOTHING)) != 0u) {
+#else
   if (mSendingNotification != NOTIFY_IME_OF_NOTHING) {
+#endif
     return;
   }
 
@@ -1617,7 +1629,11 @@ auto IMEContentObserver::IMENotificationSender::GetPreSendingNotificationState(
     return aState;
   };
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ime2_comp_handled(static_cast<uint32_t>(aChangeEventType), static_cast<uint32_t>(ChangeEventType::CompositionEventHandled)) != 0u) {
+#else
   if (aChangeEventType == ChangeEventType::CompositionEventHandled) {
+#endif
     if (!aObserver.mWidget) [[unlikely]] {
       return LogFailureAndReturnState(PreSendingNotificationState::Abort,
                                       "no widget");
@@ -1632,7 +1648,11 @@ auto IMEContentObserver::IMENotificationSender::GetPreSendingNotificationState(
       return LogFailureAndReturnState(PreSendingNotificationState::Abort,
                                       "not observing");
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_ime2_evt_focus(static_cast<uint32_t>(aChangeEventType), static_cast<uint32_t>(ChangeEventType::Focus)) != 0u) {
+#else
     if (aChangeEventType == ChangeEventType::Focus) {
+#endif
       if (aObserver.mIMEHasFocus) [[unlikely]] {
         NS_WARNING("IME already has focus");
         return LogFailureAndReturnState(PreSendingNotificationState::Abort,

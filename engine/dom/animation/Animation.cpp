@@ -606,7 +606,11 @@ void Animation::SetCurrentTime(const TimeDuration& aSeekTime) {
 void Animation::SetCurrentTimeNoUpdate(const TimeDuration& aSeekTime) {
   SilentlySetCurrentTime(aSeekTime);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_anim2_pause_pending_1(static_cast<uint32_t>(mPendingState), static_cast<uint32_t>(PendingState::PausePending)) != 0u) {
+#else
   if (mPendingState == PendingState::PausePending) {
+#endif
     // Finish the pause operation
     mHoldTime.SetValue(aSeekTime);
 
@@ -951,7 +955,11 @@ void Animation::Finish(ErrorResult& aRv) {
   // resolved start time if we aborted a pause operation.
   if (!mStartTime.IsNull() && (mPendingState == PendingState::PlayPending ||
                                mPendingState == PendingState::PausePending)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_anim2_pause_pending_2(static_cast<uint32_t>(mPendingState), static_cast<uint32_t>(PendingState::PausePending)) != 0u) {
+#else
     if (mPendingState == PendingState::PausePending) {
+#endif
       mHoldTime.SetNull();
     }
     CancelPendingTasks();
@@ -1006,7 +1014,11 @@ void Animation::Reverse(ErrorResult& aRv) {
 }
 
 void Animation::Persist() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_anim2_replace_persisted(static_cast<uint32_t>(mReplaceState), static_cast<uint32_t>(AnimationReplaceState::Persisted)) != 0u) {
+#else
   if (mReplaceState == AnimationReplaceState::Persisted) {
+#endif
     return;
   }
 
@@ -1211,13 +1223,21 @@ static void RangeBoundaryToTimelineRangeValue(
     nsIGlobalObject* aParent,
     OwningTimelineRangeOffsetOrCSSNumericValueOrCSSKeywordValueOrUTF8String&
         aRetVal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_anim2_tl_range_normal(static_cast<uint32_t>(aName), static_cast<uint32_t>(StyleTimelineRangeName::Normal)) != 0u) {
+#else
   if (aName == StyleTimelineRangeName::Normal) {
+#endif
     aRetVal.SetAsUTF8String().AssignLiteral("normal");
     return;
   }
 
   TimelineRangeOffset& result = aRetVal.SetAsTimelineRangeOffset();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_anim2_not_tl_range_none(static_cast<uint32_t>(aName), static_cast<uint32_t>(StyleTimelineRangeName::None)) != 0u) {
+#else
   if (aName != StyleTimelineRangeName::None) {
+#endif
     nsAutoCString rangeName;
     Servo_SerializeTimelineRangeName(aName, &rangeName);
     result.mRangeName.Construct(std::move(rangeName));
@@ -1890,7 +1910,11 @@ void Animation::PlayNoUpdate(ErrorResult& aRv, LimitBehavior aLimitBehavior) {
   }
 
   // 9. If animation has a pending play task or a pending pause task,
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_anim2_not_pending_none(static_cast<uint32_t>(mPendingState), static_cast<uint32_t>(PendingState::NotPending)) != 0u) {
+#else
   if (mPendingState != PendingState::NotPending) {
+#endif
     // Cancel that task.
     CancelPendingTasks();
     // Set has pending ready promise to true.
@@ -1995,7 +2019,11 @@ void Animation::Pause(ErrorResult& aRv) {
 
   // If animation has a pending play task, cancel that task and let has pending
   // ready promise be true.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_anim2_play_pending(static_cast<uint32_t>(mPendingState), static_cast<uint32_t>(PendingState::PlayPending)) != 0u) {
+#else
   if (mPendingState == PendingState::PlayPending) {
+#endif
     CancelPendingTasks();
     hasPendingReadyPromise = true;
   }
@@ -2114,7 +2142,11 @@ void Animation::UpdateFinishedState(SeekFlag aSeekFlag,
       mPendingState == PendingState::NotPending) {
     if (PlaybackRateInternal() > 0.0 &&
         unconstrainedCurrentTime.Value() >= effectEnd) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_anim2_did_seek_1(static_cast<uint32_t>(aSeekFlag), static_cast<uint32_t>(SeekFlag::DidSeek)) != 0u) {
+#else
       if (aSeekFlag == SeekFlag::DidSeek) {
+#endif
         mHoldTime = unconstrainedCurrentTime;
       } else if (!mPreviousCurrentTime.IsNull()) {
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -2129,7 +2161,11 @@ void Animation::UpdateFinishedState(SeekFlag aSeekFlag,
       }
     } else if (PlaybackRateInternal() < 0.0 &&
                unconstrainedCurrentTime.Value() <= TimeDuration()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_anim2_did_seek_2(static_cast<uint32_t>(aSeekFlag), static_cast<uint32_t>(SeekFlag::DidSeek)) != 0u) {
+#else
       if (aSeekFlag == SeekFlag::DidSeek) {
+#endif
         mHoldTime = unconstrainedCurrentTime;
       } else if (!mPreviousCurrentTime.IsNull()) {
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -2320,7 +2356,11 @@ class AsyncFinishNotification : public MicroTaskRunnable {
 void Animation::DoFinishNotification(SyncNotifyFlag aSyncNotifyFlag) {
   CycleCollectedJSContext* context = CycleCollectedJSContext::Get();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_anim2_sync_notify(static_cast<uint32_t>(aSyncNotifyFlag), static_cast<uint32_t>(SyncNotifyFlag::Sync)) != 0u) {
+#else
   if (aSyncNotifyFlag == SyncNotifyFlag::Sync) {
+#endif
     DoFinishNotificationImmediately();
   } else if (!mFinishNotificationTask) {
     RefPtr<MicroTaskRunnable> runnable = new AsyncFinishNotification(this);
@@ -2460,7 +2500,11 @@ void Animation::AutoAlignStartTime() {
 
   // If play state is idle, abort this procedure.
   const AnimationPlayState playState = PlayState();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_anim2_play_idle(static_cast<uint32_t>(playState), static_cast<uint32_t>(AnimationPlayState::Idle)) != 0u) {
+#else
   if (playState == AnimationPlayState::Idle) {
+#endif
     return;
   }
 

@@ -493,7 +493,11 @@ static already_AddRefed<SourceSurface> CreateSurfaceFromRawData(
     return nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ibmp2_flip_y_1(static_cast<uint32_t>(aOptions.mImageOrientation), static_cast<uint32_t>(ImageOrientation::FlipY)) != 0u) {
+#else
   if (aOptions.mImageOrientation == ImageOrientation::FlipY) {
+#endif
     result = FlipYDataSourceSurface(result);
 
     if (NS_WARN_IF(!result)) {
@@ -501,7 +505,11 @@ static already_AddRefed<SourceSurface> CreateSurfaceFromRawData(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ibmp2_premul_yes(static_cast<uint32_t>(aOptions.mPremultiplyAlpha), static_cast<uint32_t>(PremultiplyAlpha::Premultiply)) != 0u) {
+#else
   if (aOptions.mPremultiplyAlpha == PremultiplyAlpha::Premultiply) {
+#endif
     result = AlphaPremultiplyDataSourceSurface(result);
 
     if (NS_WARN_IF(!result)) {
@@ -638,7 +646,11 @@ static already_AddRefed<SourceSurface> GetSurfaceFromElement(
 
   // by default surfaces have premultiplied alpha
   // attempt to get non premultiplied if required
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ibmp2_premul_none_1(static_cast<uint32_t>(aOptions.mPremultiplyAlpha), static_cast<uint32_t>(PremultiplyAlpha::None)) != 0u) {
+#else
   if (aOptions.mPremultiplyAlpha == PremultiplyAlpha::None) {
+#endif
     flags |= nsLayoutUtils::SFE_ALLOW_NON_PREMULT;
   }
 
@@ -759,14 +771,22 @@ SurfaceFromElementResult ImageBitmap::SurfaceFrom(uint32_t aSurfaceFlags) {
       bool(aSurfaceFlags & nsLayoutUtils::SFE_ALLOW_UNCROPPED_UNSCALED);
   enum class Premultiplication { NotNeeded, Required, Skipped };
   Premultiplication premultiplication = Premultiplication::NotNeeded;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ibmp2_alpha_non_premul(static_cast<uint32_t>(mAlphaType), static_cast<uint32_t>(gfxAlphaType::NonPremult)) != 0u) {
+#else
   if (mAlphaType == gfxAlphaType::NonPremult) {
+#endif
     premultiplication = allowNonPremult ? Premultiplication::Skipped
                                         : Premultiplication::Required;
   }
   bool requiresCrop = !allowUncropped && hasCropRect;
   if (wantExactSize || requiresCrop ||
       premultiplication == Premultiplication::Required) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_ibmp2_premul_skipped_1(static_cast<uint32_t>(premultiplication), static_cast<uint32_t>(Premultiplication::Skipped)) != 0u) {
+#else
     if (premultiplication == Premultiplication::Skipped) {
+#endif
       RefPtr<SourceSurface> surface = mData->GetAsSourceSurface();
       RefPtr<DataSourceSurface> dataSurface =
           surface ? surface->GetDataSurface() : nullptr;
@@ -789,7 +809,11 @@ SurfaceFromElementResult ImageBitmap::SurfaceFrom(uint32_t aSurfaceFlags) {
 
     sfer.mSize = sfer.mIntrinsicSize = sfer.mSourceSurface->GetSize();
     sfer.mHasSize = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_ibmp2_premul_skipped_2(static_cast<uint32_t>(premultiplication), static_cast<uint32_t>(Premultiplication::Skipped)) != 0u) {
+#else
     if (premultiplication == Premultiplication::Skipped) {
+#endif
       sfer.mAlphaType = gfxAlphaType::NonPremult;
     } else {
       sfer.mAlphaType = IsOpaque(sfer.mSourceSurface->GetFormat())
@@ -1155,7 +1179,11 @@ already_AddRefed<ImageBitmap> ImageBitmap::CreateImageBitmapInternal(
   }
 
   // flip image in Y direction
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ibmp2_flip_y_2(static_cast<uint32_t>(aOptions.mImageOrientation), static_cast<uint32_t>(ImageOrientation::FlipY)) != 0u) {
+#else
   if (aOptions.mImageOrientation == ImageOrientation::FlipY) {
+#endif
     if (!dataSurface) {
       dataSurface = surface->GetDataSurface();
       if (NS_WARN_IF(!dataSurface)) {
@@ -1394,7 +1422,11 @@ already_AddRefed<ImageBitmap> ImageBitmap::CreateInternal(
 
   // by default surfaces have premultiplied alpha
   // attempt to get non premultiplied if required
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ibmp2_premul_none_2(static_cast<uint32_t>(aOptions.mPremultiplyAlpha), static_cast<uint32_t>(PremultiplyAlpha::None)) != 0u) {
+#else
   if (aOptions.mPremultiplyAlpha == PremultiplyAlpha::None) {
+#endif
     flags |= nsLayoutUtils::SFE_ALLOW_NON_PREMULT;
   }
 
@@ -1622,7 +1654,11 @@ already_AddRefed<ImageBitmap> ImageBitmap::CreateInternal(
 
   // by default surfaces have premultiplied alpha
   // attempt to get non premultiplied if required
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ibmp2_premul_none_3(static_cast<uint32_t>(aOptions.mPremultiplyAlpha), static_cast<uint32_t>(PremultiplyAlpha::None)) != 0u) {
+#else
   if (aOptions.mPremultiplyAlpha == PremultiplyAlpha::None) {
+#endif
     flags |= nsLayoutUtils::SFE_ALLOW_NON_PREMULT;
   }
 
@@ -2285,11 +2321,19 @@ CreateImageBitmapFromBlob::OnImageReady(imgIContainer* aImgContainer,
       imgIContainer::FLAG_SYNC_DECODE | imgIContainer::FLAG_ASYNC_NOTIFY;
   uint32_t whichFrame = imgIContainer::FRAME_FIRST;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ibmp2_premul_none_4(static_cast<uint32_t>(mOptions.mPremultiplyAlpha), static_cast<uint32_t>(PremultiplyAlpha::None)) != 0u) {
+#else
   if (mOptions.mPremultiplyAlpha == PremultiplyAlpha::None) {
+#endif
     frameFlags |= imgIContainer::FLAG_DECODE_NO_PREMULTIPLY_ALPHA;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ibmp2_cs_conv_none(static_cast<uint32_t>(mOptions.mColorSpaceConversion), static_cast<uint32_t>(ColorSpaceConversion::None)) != 0u) {
+#else
   if (mOptions.mColorSpaceConversion == ColorSpaceConversion::None) {
+#endif
     frameFlags |= imgIContainer::FLAG_DECODE_NO_COLORSPACE_CONVERSION;
   }
 
@@ -2343,7 +2387,11 @@ CreateImageBitmapFromBlob::OnImageReady(imgIContainer* aImgContainer,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ibmp2_flip_y_3(static_cast<uint32_t>(mOptions.mImageOrientation), static_cast<uint32_t>(ImageOrientation::FlipY)) != 0u) {
+#else
   if (mOptions.mImageOrientation == ImageOrientation::FlipY) {
+#endif
     croppedSurface = FlipYDataSourceSurface(dataSurface);
   }
 
@@ -2428,7 +2476,11 @@ void CreateImageBitmapFromBlob::
 
   gfxAlphaType alphaType = gfxAlphaType::Premult;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ibmp2_premul_none_5(static_cast<uint32_t>(mOptions.mPremultiplyAlpha), static_cast<uint32_t>(PremultiplyAlpha::None)) != 0u) {
+#else
   if (mOptions.mPremultiplyAlpha == PremultiplyAlpha::None) {
+#endif
     alphaType = gfxAlphaType::NonPremult;
   }
 

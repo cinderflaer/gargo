@@ -718,12 +718,20 @@ nsresult WebSocketImpl::DoOnMessageAvailable(const nsACString& aMsg,
   }
 
   int16_t readyState = mWebSocket->ReadyState();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ws2_state_closed(static_cast<uint32_t>(readyState), static_cast<uint32_t>(WebSocket::CLOSED)) != 0u) {
+#else
   if (readyState == WebSocket::CLOSED) {
+#endif
     NS_ERROR("Received message after CLOSED");
     return NS_ERROR_UNEXPECTED;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ws2_state_open_1(static_cast<uint32_t>(readyState), static_cast<uint32_t>(WebSocket::OPEN)) != 0u) {
+#else
   if (readyState == WebSocket::OPEN) {
+#endif
     // Dispatch New Message
     nsresult rv = mWebSocket->CreateAndDispatchMessageEvent(aMsg, isBinary);
     if (NS_FAILED(rv)) {
@@ -788,7 +796,11 @@ WebSocketImpl::OnStart(nsISupports* aContext) {
              "readyState already OPEN! OnStart called twice?");
 
   // Nothing to do if we've already closed/closing
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ws2_not_connecting(static_cast<uint32_t>(readyState), static_cast<uint32_t>(WebSocket::CONNECTING)) != 0u) {
+#else
   if (readyState != WebSocket::CONNECTING) {
+#endif
     return NS_OK;
   }
 
@@ -923,7 +935,11 @@ WebSocketImpl::OnServerClose(nsISupports* aContext, uint16_t aCode,
   mCloseEventCode = aCode;
   CopyUTF8toUTF16(aReason, mCloseEventReason);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ws2_state_open_2(static_cast<uint32_t>(readyState), static_cast<uint32_t>(WebSocket::OPEN)) != 0u) {
+#else
   if (readyState == WebSocket::OPEN) {
+#endif
     // Server initiating close.
     // RFC 6455, 5.5.1: "When sending a Close frame in response, the endpoint
     // typically echos the status code it received".
@@ -2043,7 +2059,11 @@ nsresult WebSocket::CreateAndDispatchMessageEvent(const nsACString& aData,
   // Create appropriate JS object for message
   JS::Rooted<JS::Value> jsData(cx);
   if (aIsBinary) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_ws2_bin_type_blob(static_cast<uint32_t>(mBinaryType), static_cast<uint32_t>(dom::BinaryType::Blob)) != 0u) {
+#else
     if (mBinaryType == dom::BinaryType::Blob) {
+#endif
       messageType = nsIWebSocketEventListener::TYPE_BLOB;
 
       RefPtr<Blob> blob =
@@ -2515,7 +2535,11 @@ void WebSocket::Send(nsIInputStream* aMsgStream, const nsACString& aMsgString,
   AssertIsOnTargetThread();
 
   int64_t readyState = ReadyState();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ws2_state_conn_1(static_cast<uint32_t>(readyState), static_cast<uint32_t>(CONNECTING)) != 0u) {
+#else
   if (readyState == CONNECTING) {
+#endif
     aRv.Throw(NS_ERROR_DOM_INVALID_STATE_ERR);
     return;
   }
@@ -2602,7 +2626,11 @@ void WebSocket::Close(const Optional<uint16_t>& aCode,
   // released); make sure it stays valid through the call
   RefPtr<WebSocketImpl> pin(mImpl);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ws2_state_conn_2(static_cast<uint32_t>(readyState), static_cast<uint32_t>(CONNECTING)) != 0u) {
+#else
   if (readyState == CONNECTING) {
+#endif
     pin->FailConnection(pin, closeCode, closeReason);
     return;
   }
