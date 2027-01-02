@@ -266,7 +266,11 @@ PaymentShowActionResponse::Init(const nsAString& aRequestId,
   MOZ_ASSERT(service);
   bool isBasicCardPayment = service->IsBasicCardPayment(mMethodName);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_par4_payment_accepted(static_cast<uint32_t>(aAcceptStatus), static_cast<uint32_t>(nsIPaymentActionResponse::PAYMENT_ACCEPTED)) != 0u) {
+#else
   if (aAcceptStatus == nsIPaymentActionResponse::PAYMENT_ACCEPTED) {
+#endif
     uint32_t responseType;
     NS_ENSURE_SUCCESS(aData->GetType(&responseType), NS_ERROR_FAILURE);
     switch (responseType) {

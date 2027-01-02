@@ -33,7 +33,11 @@ nsresult SVGAnimatedPathSegList::SetBaseValueString(const nsAString& aValue) {
 enum class PositionType { Absolute, Relative };
 
 static StyleEndPoint<float> MakeEndPoint(PositionType type, float x, float y) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_svgp4_pos_abs_1(static_cast<uint32_t>(type), static_cast<uint32_t>(PositionType::Absolute)) != 0u) {
+#else
   if (type == PositionType::Absolute) {
+#endif
     return StyleEndPoint<float>::ToPosition({x, y});
   } else {
     return StyleEndPoint<float>::ByCoordinate({x, y});
@@ -42,7 +46,11 @@ static StyleEndPoint<float> MakeEndPoint(PositionType type, float x, float y) {
 
 static StyleCurveControlPoint<float> MakeControlPoint(PositionType type,
                                                       float x, float y) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_svgp4_pos_abs_2(static_cast<uint32_t>(type), static_cast<uint32_t>(PositionType::Absolute)) != 0u) {
+#else
   if (type == PositionType::Absolute) {
+#endif
     return StyleCurveControlPoint<float>::Absolute({x, y});
   } else {
     const auto rcp =

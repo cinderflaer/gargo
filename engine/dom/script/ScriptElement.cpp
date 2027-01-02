@@ -352,7 +352,11 @@ bool ScriptElement::GetScriptType(nsAString& aType) {
 
 void ScriptElement::UpdateTrustWorthiness(
     MutationEffectOnScript aMutationEffectOnScript) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_se4_drop_trust(static_cast<uint32_t>(aMutationEffectOnScript), static_cast<uint32_t>(MutationEffectOnScript::DropTrustWorthiness)) != 0u) {
+#else
   if (aMutationEffectOnScript == MutationEffectOnScript::DropTrustWorthiness) {
+#endif
     nsCOMPtr<nsIPrincipal> subjectPrincipal;
     if (JSContext* cx = nsContentUtils::GetCurrentJSContext()) {
       subjectPrincipal = nsContentUtils::SubjectPrincipal(cx);

@@ -53,7 +53,11 @@ bool KeyAlgorithmProxy::ReadStructuredClone(JSStructuredCloneReader* aReader) {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_kap4_not_sc_ver(static_cast<uint32_t>(version), static_cast<uint32_t>(KEY_ALGORITHM_SC_VERSION)) != 0u) {
+#else
   if (version != KEY_ALGORITHM_SC_VERSION) {
+#endif
     return false;
   }
 
@@ -136,7 +140,11 @@ bool KeyAlgorithmProxy::ReadStructuredClone(JSStructuredCloneReader* aReader) {
 
 CK_MECHANISM_TYPE
 KeyAlgorithmProxy::Mechanism() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_kap4_type_hmac(static_cast<uint32_t>(mType), static_cast<uint32_t>(HMAC)) != 0u) {
+#else
   if (mType == HMAC) {
+#endif
     return GetMechanism(mHmac);
   }
   return MapAlgorithmNameToMechanism(mName);

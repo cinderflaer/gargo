@@ -68,7 +68,11 @@ bool SVGLength::SetValueFromString(const nsAString& aString) {
 
   const nsAString& units = Substring(iter, end);
   uint16_t unitType = GetUnitTypeForString(units);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_svgl4_unit_unknown(static_cast<uint32_t>(unitType), static_cast<uint32_t>(SVG_LENGTHTYPE_UNKNOWN)) != 0u) {
+#else
   if (unitType == SVG_LENGTHTYPE_UNKNOWN) {
+#endif
     return false;
   }
   mValue = value;

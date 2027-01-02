@@ -64,7 +64,11 @@ bool WebGL2Context::ValidateClearBuffer(const GLenum buffer,
     if (mDefaultFB_DrawBuffer0 == LOCAL_GL_NONE) return true;
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wgl2m4_not_float(static_cast<uint32_t>(funcType), static_cast<uint32_t>(webgl::AttribBaseType::Float)) != 0u) {
+#else
     if (funcType != webgl::AttribBaseType::Float) {
+#endif
       ErrorInvalidOperation(
           "For default framebuffer, COLOR is always of type"
           " FLOAT.");

@@ -47,7 +47,11 @@ Token* txExprLexer::nextToken() {
     return nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_txel4_tok_end(static_cast<uint32_t>(mCurrentItem->mType), static_cast<uint32_t>(Token::END)) != 0u) {
+#else
   if (mCurrentItem->mType == Token::END) {
+#endif
     // Do not progress beyond the end token
     return mCurrentItem;
   }
@@ -270,7 +274,11 @@ nsresult txExprLexer::parse(const nsAString& aPattern) {
           ++mPosition;
           break;
         case L_PAREN:
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_dom_txel4_tok_cname(static_cast<uint32_t>(prevToken->mType), static_cast<uint32_t>(Token::CNAME)) != 0u) {
+#else
           if (prevToken->mType == Token::CNAME) {
+#endif
             const nsDependentSubstring& val = prevToken->Value();
 #ifdef MOZ_FIREBLOOD_GECKO
             switch (fb_dom_xpath_node_type_u16(

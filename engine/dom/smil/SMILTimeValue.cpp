@@ -29,7 +29,11 @@ static inline int8_t Cmp(int64_t aA, int64_t aB) {
 int8_t SMILTimeValue::CompareTo(const SMILTimeValue& aOther) const {
   int8_t result;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_stv4_state_definite(static_cast<uint32_t>(mState), static_cast<uint32_t>(State::Definite)) != 0u) {
+#else
   if (mState == State::Definite) {
+#endif
     result = (aOther.mState == State::Definite)
                  ? Cmp(mMilliseconds, aOther.mMilliseconds)
                  : -1;

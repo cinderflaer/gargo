@@ -266,7 +266,11 @@ FillRule SVGGeometryElement::GetFillRule() {
         MOZ_ASSERT(styleSVG->mFillRule == StyleFillRule::Nonzero ||
                    styleSVG->mFillRule == StyleFillRule::Evenodd);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_svgg4_fill_evenodd(static_cast<uint32_t>(styleSVG->mFillRule), static_cast<uint32_t>(StyleFillRule::Evenodd)) != 0u) {
+#else
         if (styleSVG->mFillRule == StyleFillRule::Evenodd) {
+#endif
           fillRule = FillRule::FILL_EVEN_ODD;
         }
       });
@@ -380,7 +384,11 @@ float SVGGeometryElement::GetPathLengthScale(PathLengthScaleUsageType aFor) {
         // we know that 0 / authorsPathLengthEstimate = 0.
         return 0.0;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_svgg4_usage_textpath(static_cast<uint32_t>(aFor), static_cast<uint32_t>(PathLengthScaleUsageType::TextPath)) != 0u) {
+#else
       if (aFor == PathLengthScaleUsageType::TextPath) {
+#endif
         // For textPath, a transform on the referenced path affects the
         // textPath layout, so when calculating the actual path length
         // we need to take that into account.

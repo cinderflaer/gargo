@@ -208,13 +208,21 @@ void HTMLMetaElement::MetaAddedOrChanged(Document& aDoc,
                                            /* aPreload = */ false);
   }
   if (aName.Equals(nsGkAtoms::color_scheme, eIgnoreCase)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_hmeta4_not_content_1(static_cast<uint32_t>(aChangeKind), static_cast<uint32_t>(ChangeKind::ContentChange)) != 0u) {
+#else
     if (aChangeKind != ChangeKind::ContentChange) {
+#endif
       return aDoc.AddColorSchemeMeta(*this);
     }
     return aDoc.RecomputeColorScheme();
   }
   if (aName.Equals(nsGkAtoms::theme_color, eIgnoreCase)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_hmeta4_not_content_2(static_cast<uint32_t>(aChangeKind), static_cast<uint32_t>(ChangeKind::ContentChange)) != 0u) {
+#else
     if (aChangeKind != ChangeKind::ContentChange) {
+#endif
       return aDoc.AddThemeColorMeta(*this);
     }
     return aDoc.RecomputeThemeColor();

@@ -152,7 +152,11 @@ already_AddRefed<XPathResult> XPathExpression::EvaluateWithContext(
   }
 
   uint16_t resultType = aType;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xpe4_any_type(static_cast<uint32_t>(aType), static_cast<uint32_t>(XPathResult::ANY_TYPE)) != 0u) {
+#else
   if (aType == XPathResult::ANY_TYPE) {
+#endif
     short exprResultType = exprResult->getResultType();
     switch (exprResultType) {
       case txAExprResult::NUMBER:

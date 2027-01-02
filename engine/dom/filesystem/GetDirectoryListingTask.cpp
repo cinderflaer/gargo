@@ -421,7 +421,11 @@ bool GetDirectoryListingTaskParent::MainThreadNeeded() const {
   // We need to go to the main-thread only if we have files in the list of
   // target.
   for (const FileOrDirectoryPath& data : mTargetData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_gdl4_type_filepath(static_cast<uint32_t>(data.mType), static_cast<uint32_t>(FileOrDirectoryPath::eFilePath)) != 0u) {
+#else
     if (data.mType == FileOrDirectoryPath::eFilePath) {
+#endif
       return true;
     }
   }

@@ -28,7 +28,11 @@ void LoadedOriginSet::SetRemoteType(const RemoteType& aRemoteType) {
 
 bool LoadedOriginSet::Has(nsIPrincipal* aPrincipal, Level aThreshold,
                           uint32_t aStripAttributesFlags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_los4_lvl_unloaded(static_cast<uint32_t>(aThreshold), static_cast<uint32_t>(Level::Unloaded)) != 0u) {
+#else
   if (aThreshold == Level::Unloaded) {
+#endif
     return true;
   }
 

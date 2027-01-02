@@ -578,7 +578,11 @@ bool RequestSessionRequest::WantsHardware() const {
 bool RequestSessionRequest::NeedsHardware() const {
   for (XRReferenceSpaceType type : mRequiredReferenceSpaceTypes) {
     // Any XRReferenceSpaceType other than Viewer requires hardware
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_xrs4_not_viewer(static_cast<uint32_t>(type), static_cast<uint32_t>(XRReferenceSpaceType::Viewer)) != 0u) {
+#else
     if (type != XRReferenceSpaceType::Viewer) {
+#endif
       return true;
     }
   }

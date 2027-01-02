@@ -160,7 +160,11 @@ WakeLockJS::Obtain(WakeLockType aType, Document* aDoc) {
   // Step 7.3.1. check visibility again
   // Out of spec, but also check everything else
   RequestError rv = WakeLockAllowedForDocument(aDoc);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wl4_not_success_1(static_cast<uint32_t>(rv), static_cast<uint32_t>(RequestError::Success)) != 0u) {
+#else
   if (rv != RequestError::Success) {
+#endif
     return Err(rv);
   }
   // Step 7.3.3. let lock be a new WakeLockSentinel
@@ -189,7 +193,11 @@ already_AddRefed<Promise> WakeLockJS::Request(WakeLockType aType,
   // Steps 1-5
   nsCOMPtr<Document> doc = mWindow->GetExtantDoc();
   RequestError rv = WakeLockAllowedForDocument(doc);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wl4_not_success_2(static_cast<uint32_t>(rv), static_cast<uint32_t>(RequestError::Success)) != 0u) {
+#else
   if (rv != RequestError::Success) {
+#endif
     promise->MaybeRejectWithNotAllowedError(GetRequestErrorMessage(rv));
     return promise.forget();
   }

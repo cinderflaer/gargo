@@ -66,7 +66,11 @@ void CanvasRenderingContextHelper::ToBlob(
   }
 
   nsCString randomizationKeyStr = VoidCString();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_crch4_eff_rand(static_cast<uint32_t>(aExtractionBehavior), static_cast<uint32_t>(CanvasUtils::ImageExtraction::EfficientRandomize)) != 0u) {
+#else
   if (aExtractionBehavior == CanvasUtils::ImageExtraction::EfficientRandomize) {
+#endif
     nsRFPService::GetFingerprintingRandomizationKeyAsString(
         GetCookieJarSettings(), randomizationKeyStr);
   }
@@ -235,7 +239,11 @@ bool CanvasRenderingContextHelper::GetOrCreateContext(
     // See bug 645792 and bug 1215072.
     // We want to throw only if dictionary initialization fails,
     // so only in case aRv has been set to some error value.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_crch4_ctx_webgl1_1(static_cast<uint32_t>(aContextType), static_cast<uint32_t>(CanvasContextType::WebGL1)) != 0u) {
+#else
     if (aContextType == CanvasContextType::WebGL1) {
+#endif
       glean::canvas::webgl_success
           .EnumGet(glean::canvas::WebglSuccessLabel::eFalse)
           .Add();
@@ -251,7 +259,11 @@ bool CanvasRenderingContextHelper::GetOrCreateContext(
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_crch4_ctx_webgl1_2(static_cast<uint32_t>(aContextType), static_cast<uint32_t>(CanvasContextType::WebGL1)) != 0u) {
+#else
   if (aContextType == CanvasContextType::WebGL1) {
+#endif
     glean::canvas::webgl_success
         .EnumGet(glean::canvas::WebglSuccessLabel::eTrue)
         .Add();

@@ -196,7 +196,11 @@ void WebTransportIncomingStreamsAlgorithms::BuildStream(JSContext* aCx,
 }
 
 void WebTransportIncomingStreamsAlgorithms::NotifyIncomingStream() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wts4_unidirectional(static_cast<uint32_t>(mUnidirectional), static_cast<uint32_t>(StreamType::Unidirectional)) != 0u) {
+#else
   if (mUnidirectional == StreamType::Unidirectional) {
+#endif
     LOG(("NotifyIncomingStream: %zu Unidirectional ",
          mTransport->mUnidirectionalStreams.Length()));
 #ifdef DEBUG

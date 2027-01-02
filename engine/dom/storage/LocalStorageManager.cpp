@@ -183,12 +183,20 @@ nsresult LocalStorageManager::GetStorageInternal(
 
   // Get or create a cache for the given scope
   if (!cache) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_lsm4_use_if_exists(static_cast<uint32_t>(aCreateMode), static_cast<uint32_t>(CreateMode::UseIfExistsNeverCreate)) != 0u) {
+#else
     if (aCreateMode == CreateMode::UseIfExistsNeverCreate) {
+#endif
       *aRetval = nullptr;
       return NS_OK;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_lsm4_create_preload(static_cast<uint32_t>(aCreateMode), static_cast<uint32_t>(CreateMode::CreateIfShouldPreload)) != 0u) {
+#else
     if (aCreateMode == CreateMode::CreateIfShouldPreload) {
+#endif
       const uint32_t privateBrowsingId =
           aStoragePrincipal->GetPrivateBrowsingId();
 

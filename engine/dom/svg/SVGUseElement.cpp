@@ -369,7 +369,11 @@ static bool IsForbiddenUseNode(const nsINode& aNode,
   if (svg->IsAnyOfSVGElements(nsGkAtoms::foreignObject)) {
     return true;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_svgu4_foreign_obj(static_cast<uint32_t>(aMode), static_cast<uint32_t>(ForbiddenUseNodeMode::ForeignObjectOnly)) != 0u) {
+#else
   if (aMode == ForbiddenUseNodeMode::ForeignObjectOnly) {
+#endif
     return false;
   }
   return !svg->IsSVGGraphicsElement();

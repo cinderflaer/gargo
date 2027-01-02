@@ -336,7 +336,11 @@ struct IsRectHelper {
 
     EdgeDir dir = *maybeDir;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_svgu4_edge_none(static_cast<uint32_t>(dir), static_cast<uint32_t>(EdgeDir::NONE)) != 0u) {
+#else
     if (dir == EdgeDir::NONE) {
+#endif
       // zero-length edges aren't an issue.
       return true;
     }

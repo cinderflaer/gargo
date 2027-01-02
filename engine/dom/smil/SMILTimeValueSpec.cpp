@@ -74,7 +74,11 @@ nsresult SMILTimeValueSpec::SetSpec(const nsAString& aStringSpec,
   }
 
   // Fill in the event symbol to simplify handling later
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_stvs4_type_repeat_1(static_cast<uint32_t>(mParams.mType), static_cast<uint32_t>(SMILTimeValueSpecParams::Type::Repeat)) != 0u) {
+#else
   if (mParams.mType == SMILTimeValueSpecParams::Type::Repeat) {
+#endif
     mParams.mEventSymbol = nsGkAtoms::repeatEvent;
   }
 
@@ -210,7 +214,11 @@ void SMILTimeValueSpec::UpdateReferencedElement(Element* aFrom, Element* aTo) {
 void SMILTimeValueSpec::UnregisterFromReferencedElement(Element* aElement) {
   if (!aElement) return;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_stvs4_type_syncbase(static_cast<uint32_t>(mParams.mType), static_cast<uint32_t>(SMILTimeValueSpecParams::Type::Syncbase)) != 0u) {
+#else
   if (mParams.mType == SMILTimeValueSpecParams::Type::Syncbase) {
+#endif
     SMILTimedElement* timedElement = GetTimedElement(aElement);
     if (timedElement) {
       timedElement->RemoveDependent(*this);
@@ -230,7 +238,11 @@ SMILTimedElement* SMILTimeValueSpec::GetTimedElement(Element* aElement) {
 // when scripting is disabled.
 bool SMILTimeValueSpec::IsEventAllowedWhenScriptingIsDisabled() {
   // The category of (SMIL-specific) "repeat(n)" events are allowed.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_stvs4_type_repeat_2(static_cast<uint32_t>(mParams.mType), static_cast<uint32_t>(SMILTimeValueSpecParams::Type::Repeat)) != 0u) {
+#else
   if (mParams.mType == SMILTimeValueSpecParams::Type::Repeat) {
+#endif
     return true;
   }
 

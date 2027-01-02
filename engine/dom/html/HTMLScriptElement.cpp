@@ -399,7 +399,11 @@ bool HTMLScriptElement::IsPotentiallyRenderBlocking() {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hse4_not_classic(static_cast<uint32_t>(mKind), static_cast<uint32_t>(JS::loader::ScriptKind::eClassic)) != 0u) {
+#else
   if (mKind != JS::loader::ScriptKind::eClassic) {
+#endif
     return false;
   }
 

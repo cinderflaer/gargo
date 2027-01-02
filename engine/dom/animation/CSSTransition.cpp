@@ -184,7 +184,11 @@ void CSSTransition::QueueEvents(const StickyTimeDuration& aActiveTime) {
 
     case TransitionPhase::Pending:
     case TransitionPhase::Before:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_csst4_phase_active_1(static_cast<uint32_t>(currentPhase), static_cast<uint32_t>(TransitionPhase::Active)) != 0u) {
+#else
       if (currentPhase == TransitionPhase::Active) {
+#endif
         appendTransitionEvent(eTransitionStart, intervalStartTime,
                               startTimeStamp);
       } else if (currentPhase == TransitionPhase::After) {
@@ -209,7 +213,11 @@ void CSSTransition::QueueEvents(const StickyTimeDuration& aActiveTime) {
       break;
 
     case TransitionPhase::After:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_csst4_phase_active_2(static_cast<uint32_t>(currentPhase), static_cast<uint32_t>(TransitionPhase::Active)) != 0u) {
+#else
       if (currentPhase == TransitionPhase::Active) {
+#endif
         appendTransitionEvent(eTransitionStart, intervalEndTime,
                               startTimeStamp);
       } else if (currentPhase == TransitionPhase::Before) {

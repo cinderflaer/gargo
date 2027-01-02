@@ -527,7 +527,11 @@ RequestCredentials InternalRequest::MapChannelToRequestCredentials(
 
   uint32_t cookiePolicy = loadInfo->GetCookiePolicy();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ireq4_cookies_incl(static_cast<uint32_t>(cookiePolicy), static_cast<uint32_t>(nsILoadInfo::SEC_COOKIES_INCLUDE)) != 0u) {
+#else
   if (cookiePolicy == nsILoadInfo::SEC_COOKIES_INCLUDE) {
+#endif
     return RequestCredentials::Include;
   } else if (cookiePolicy == nsILoadInfo::SEC_COOKIES_OMIT) {
     return RequestCredentials::Omit;

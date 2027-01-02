@@ -154,7 +154,11 @@ nsresult AttrArray::SetAndSwapAttr(nsAtom* aLocalName, nsAttrValue& aValue,
                                    mozilla::dom::IsKnownNewAttr aIsKnownNew) {
   *aHadValue = false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_aa4_known_new_no_1(static_cast<uint32_t>(aIsKnownNew), static_cast<uint32_t>(mozilla::dom::IsKnownNewAttr::No)) != 0u) {
+#else
   if (aIsKnownNew == mozilla::dom::IsKnownNewAttr::No) {
+#endif
     for (InternalAttr& attr : Attrs()) {
       if (attr.mName.Equals(aLocalName)) {
         attr.mValue.SwapValueWith(aValue);
@@ -180,7 +184,11 @@ nsresult AttrArray::SetAndSwapAttr(mozilla::dom::NodeInfo* aName,
   }
 
   *aHadValue = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_aa4_known_new_no_2(static_cast<uint32_t>(aIsKnownNew), static_cast<uint32_t>(mozilla::dom::IsKnownNewAttr::No)) != 0u) {
+#else
   if (aIsKnownNew == mozilla::dom::IsKnownNewAttr::No) {
+#endif
     for (InternalAttr& attr : Attrs()) {
       if (attr.mName.Equals(localName, namespaceID)) {
         attr.mName.SetTo(aName);

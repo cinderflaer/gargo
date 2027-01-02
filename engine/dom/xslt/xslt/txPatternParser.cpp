@@ -250,7 +250,11 @@ nsresult txPatternParser::createStepPattern(txExprLexer& aLexer,
   nsresult rv = NS_OK;
   bool isAttr = false;
   Token* tok = aLexer.peek();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_txpp4_tok_axis_id(static_cast<uint32_t>(tok->mType), static_cast<uint32_t>(Token::AXIS_IDENTIFIER)) != 0u) {
+#else
   if (tok->mType == Token::AXIS_IDENTIFIER) {
+#endif
     if (TX_StringEqualsAtom(tok->Value(), nsGkAtoms::attribute)) {
       isAttr = true;
     } else if (!TX_StringEqualsAtom(tok->Value(), nsGkAtoms::child)) {

@@ -118,7 +118,11 @@ FilterPrimitiveDescription SVGFETurbulenceElement::GetPrimitiveDescription(
 #endif
     // A base frequency of zero results in transparent black for
     // type="turbulence" and in 50% alpha 50% gray for type="fractalNoise".
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_svgt4_turbulence(static_cast<uint32_t>(type), static_cast<uint32_t>(SVGTurbulenceType::Turbulence)) != 0u) {
+#else
     if (type == SVGTurbulenceType::Turbulence) {
+#endif
       return FilterPrimitiveDescription();
     }
     FloodAttributes atts;

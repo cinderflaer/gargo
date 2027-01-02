@@ -35,7 +35,11 @@ static RefPtr<Element> MakeAnonElement(Document& aDoc,
   MOZ_ASSERT(aPseudoType != PseudoStyleType::NotPseudo);
   RefPtr<Element> element = aDoc.CreateHTMLElement(aTag);
   element->SetPseudoElementType(aPseudoType);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_tce4_pseudo_tc_root(static_cast<uint32_t>(aPseudoType), static_cast<uint32_t>(PseudoStyleType::MozTextControlEditingRoot)) != 0u) {
+#else
   if (aPseudoType == PseudoStyleType::MozTextControlEditingRoot) {
+#endif
     // Make our root node editable
     element->SetFlags(NODE_IS_EDITABLE);
   } else {

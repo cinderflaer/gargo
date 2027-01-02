@@ -169,7 +169,11 @@ CookieStoreNotifier::Observe(nsISupports* aSubject, const char* aTopic,
   CookieListItem item;
   CookieStore::CookieStructToItem(net::Cookie::Cast(cookie)->ToIPC(), &item);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_csn4_cookie_deleted(static_cast<uint32_t>(action), static_cast<uint32_t>(nsICookieNotification::COOKIE_DELETED)) != 0u) {
+#else
   if (action == nsICookieNotification::COOKIE_DELETED) {
+#endif
     item.mValue.Reset();
   }
 

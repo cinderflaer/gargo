@@ -73,7 +73,11 @@ constinit static nsTArray<Sequence<OwningNonNull<PlacesEvent>>>
     gNotificationQueue;
 
 uint32_t GetEventTypeFlag(PlacesEventType aEventType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_po4_evt_none(static_cast<uint32_t>(aEventType), static_cast<uint32_t>(PlacesEventType::None)) != 0u) {
+#else
   if (aEventType == PlacesEventType::None) {
+#endif
     return 0;
   }
   return 1 << ((uint32_t)aEventType - 1);

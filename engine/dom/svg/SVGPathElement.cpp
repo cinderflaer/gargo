@@ -271,7 +271,11 @@ already_AddRefed<Path> SVGPathElement::BuildPath(PathBuilder* aBuilder) {
     // exposes hit-testing of strokes that are not actually painted. For that
     // reason we do not check for eStyleSVGPaintType_None or check the stroke
     // opacity here.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_svgpe4_not_cap_butt(static_cast<uint32_t>(styleSVG->mStrokeLinecap), static_cast<uint32_t>(StyleStrokeLinecap::Butt)) != 0u) {
+#else
     if (styleSVG->mStrokeLinecap != StyleStrokeLinecap::Butt) {
+#endif
       strokeLineCap = styleSVG->mStrokeLinecap;
       strokeWidth = SVGContentUtils::GetStrokeWidth(this, s, nullptr);
     }

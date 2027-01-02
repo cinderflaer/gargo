@@ -268,7 +268,11 @@ XULButtonElement* XULMenuParentElement::GetNextMenuItem(Wrap aWrap) const {
     if (auto* next = GetNextMenuItemFrom(*mActiveItem)) {
       return next;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_xmp4_wrap_no_1(static_cast<uint32_t>(aWrap), static_cast<uint32_t>(Wrap::No)) != 0u) {
+#else
     if (aWrap == Wrap::No) {
+#endif
       return nullptr;
     }
   }
@@ -280,7 +284,11 @@ XULButtonElement* XULMenuParentElement::GetPrevMenuItem(Wrap aWrap) const {
     if (auto* prev = GetPrevMenuItemFrom(*mActiveItem)) {
       return prev;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_xmp4_wrap_no_2(static_cast<uint32_t>(aWrap), static_cast<uint32_t>(Wrap::No)) != 0u) {
+#else
     if (aWrap == Wrap::No) {
+#endif
       return nullptr;
     }
   }

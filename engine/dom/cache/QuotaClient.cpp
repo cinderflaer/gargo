@@ -201,7 +201,11 @@ Result<UsageInfo, nsresult> CacheQuotaClient::InitOrigin(
         // directory named "caches.sqlite".
         QM_TRY_INSPECT(const auto& dirEntryKind,
                        GetDirEntryKind(*cachesSQLite));
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_cqc4_dir_missing(static_cast<uint32_t>(dirEntryKind), static_cast<uint32_t>(nsIFileKind::DoesNotExist)) != 0u) {
+#else
         if (dirEntryKind == nsIFileKind::DoesNotExist) {
+#endif
           // We only ensure padding files and morgue directory get removed like
           // WipeDatabase in DBAction.cpp. The -wal journal file will be
           // automatically deleted by sqlite when the new database is created.

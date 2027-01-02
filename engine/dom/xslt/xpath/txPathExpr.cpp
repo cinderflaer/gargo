@@ -74,7 +74,11 @@ nsresult PathExpr::evaluate(txIEvalContext* aContext, txAExprResult** aResult) {
       eContext.next();
 
       RefPtr<txNodeSet> resNodes;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_txpe4_desc_op(static_cast<uint32_t>(pxi.pathOp), static_cast<uint32_t>(DESCENDANT_OP)) != 0u) {
+#else
       if (pxi.pathOp == DESCENDANT_OP) {
+#endif
         rv = aContext->recycler()->getNodeSet(getter_AddRefs(resNodes));
         NS_ENSURE_SUCCESS(rv, rv);
 

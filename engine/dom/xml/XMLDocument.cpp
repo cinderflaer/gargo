@@ -69,7 +69,11 @@ nsresult NS_NewDOMDocument(Document** aInstancePtrResult,
   nsCOMPtr<Document> d;
   bool isHTML = false;
   bool isXHTML = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xdoc4_flavor_svg(static_cast<uint32_t>(aFlavor), static_cast<uint32_t>(DocumentFlavor::SVG)) != 0u) {
+#else
   if (aFlavor == DocumentFlavor::SVG) {
+#endif
     rv = NS_NewSVGDocument(getter_AddRefs(d), aPrincipal, aPrincipal,
                            aLoadedAsData);
   } else if (aFlavor == DocumentFlavor::HTML) {

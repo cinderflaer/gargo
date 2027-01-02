@@ -285,7 +285,11 @@ already_AddRefed<DOMSVGAngle> SVGAnimatedOrient::ToDOMAnimVal(
 
 DOMSVGAngle::~DOMSVGAngle() {
   RemoveFromTearoffTable();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_svgao4_created_val(static_cast<uint32_t>(mType), static_cast<uint32_t>(AngleType::CreatedValue)) != 0u) {
+#else
   if (mType == AngleType::CreatedValue) {
+#endif
     delete mVal;
   }
 }
