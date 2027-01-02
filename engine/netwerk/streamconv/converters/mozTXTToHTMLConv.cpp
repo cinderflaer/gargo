@@ -17,6 +17,9 @@
 #include "nsNetUtil.h"
 #include "nsUnicharUtils.h"
 #include "nsUnicodeProperties.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef DEBUG_BenB_Perf
 #  include "prinrval.h"
@@ -39,15 +42,23 @@ const double growthRate = 1.2;
 // 0xA0 is the Latin1/Unicode character for "non-breaking space (nbsp)"
 // Also recognize the Japanese ideographic space 0x3000 as a space.
 static inline bool IsSpace(const char16_t aChar) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_txt_is_space_u16(static_cast<uint16_t>(aChar)) == 1;
+#else
   return (nsCRT::IsAsciiSpace(aChar) || aChar == 0xA0 || aChar == 0x3000);
+#endif
 }
 
 // https://url.spec.whatwg.org/#url-rendering-i18n
 // https://www.unicode.org/reports/tr9/#Directional_Formatting_Characters
 static inline bool IsBidiFormattingChar(const char16_t aChar) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_txt_is_bidi_fmt_u16(static_cast<uint16_t>(aChar)) == 1;
+#else
   return aChar == 0x061C || aChar == 0x200E || aChar == 0x200F ||
          (aChar >= 0x202A && aChar <= 0x202E) ||
          (aChar >= 0x2066 && aChar <= 0x2069);
+#endif
 }
 
 // Escape Char will take ch, escape it and append the result to

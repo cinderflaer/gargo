@@ -11384,6 +11384,58 @@ int32_t fb_gfx_value_includes_u16(
 float fb_gfx_color_component_to_float(
     uint8_t alpha);
 
+/* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
+int32_t fb_url_is_ascii_domain_safe(
+    const uint8_t *host_ptr,
+    uint64_t host_len);
+
+int32_t fb_url_is_special_protocol(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_url_find_path_backslash(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_pos);
+
+uint32_t fb_cache_enc_meta_phys_offset(
+    uint32_t logical_size,
+    uint32_t chunk_size,
+    uint32_t block_overhead);
+
+int32_t fb_cache_decode_meta_trailer(
+    uint32_t version_word,
+    uint32_t offset_word,
+    uint32_t max_version,
+    uint32_t chunk_size,
+    uint32_t block_overhead,
+    uint8_t *out_encrypted,
+    uint32_t *out_logical_size,
+    uint32_t *out_phys_offset,
+    uint32_t *out_trailer_words);
+
+uint32_t fb_cache_chunk_buf_size(
+    uint32_t req,
+    uint32_t min_size,
+    uint32_t max_size);
+
+uint32_t fb_cache_hit_rate_bucket(
+    uint32_t hits,
+    uint32_t misses);
+
+int32_t fb_cache_parse_alt_data_info(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t expected_version,
+    int64_t *out_offset,
+    uint64_t *out_type_off);
+
+int32_t fb_net_txt_is_space_u16(
+    uint16_t ch);
+
+int32_t fb_net_txt_is_bidi_fmt_u16(
+    uint16_t ch);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

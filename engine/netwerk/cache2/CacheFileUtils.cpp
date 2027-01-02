@@ -398,10 +398,14 @@ void DetailedCacheHitTelemetry::HitRate::AddRecord(ERecType aType) {
 }
 
 uint32_t DetailedCacheHitTelemetry::HitRate::GetHitRateBucket() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_cache_hit_rate_bucket(mHitCnt, mMissCnt);
+#else
   if (mHitCnt + mMissCnt == 0) {
     return 0;
   }
   return (100 * mHitCnt) / (mHitCnt + mMissCnt);
+#endif
 }
 
 uint32_t DetailedCacheHitTelemetry::HitRate::Count() {
@@ -507,6 +511,29 @@ nsresult ParseAlternativeDataInfo(const char* aInfo, int64_t* _offset,
                                   nsACString* _type) {
   // The format is: "1;12345,javascript/binary"
   //         <version>;<offset>,<type>
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aInfo) {
+    const size_t infoLen = strlen(aInfo);
+    int64_t fbOffset = 0;
+    uint64_t fbTypeOff = 0;
+    const int32_t fbRc = fb_cache_parse_alt_data_info(
+        reinterpret_cast<const uint8_t*>(aInfo),
+        static_cast<uint64_t>(infoLen), kAltDataVersion, &fbOffset,
+        &fbTypeOff);
+    if (fbRc == 1 && fbTypeOff <= infoLen) {
+      if (_offset) {
+        *_offset = fbOffset;
+      }
+      if (_type) {
+        _type->Assign(aInfo + fbTypeOff, infoLen - static_cast<size_t>(fbTypeOff));
+      }
+      return NS_OK;
+    }
+    if (fbRc == 0) {
+      return NS_ERROR_NOT_AVAILABLE;
+    }
+  }
+#endif
   mozilla::Tokenizer p(aInfo, nullptr, "/");
   uint32_t altDataVersion = 0;
   int64_t altDataOffset = -1;

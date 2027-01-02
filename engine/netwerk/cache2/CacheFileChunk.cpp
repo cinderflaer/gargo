@@ -9,6 +9,9 @@
 #include "CacheLog.h"
 #include "mozilla/IntegerPrintfMacros.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -77,6 +80,11 @@ nsresult CacheFileChunkBuffer::FillInvalidRanges(
     return NS_OK;
   }
 
+  const uint32_t minBufSize = kMinBufSize;
+  const uint32_t maxBufSize = kChunkSize;
+#ifdef MOZ_FIREBLOOD_GECKO
+  aBufSize = fb_cache_chunk_buf_size(aBufSize, minBufSize, maxBufSize);
+#else
   // find smallest power of 2 greater than or equal to aBufSize
   aBufSize--;
   aBufSize |= aBufSize >> 1;
@@ -86,9 +94,8 @@ nsresult CacheFileChunkBuffer::FillInvalidRanges(
   aBufSize |= aBufSize >> 16;
   aBufSize++;
 
-  const uint32_t minBufSize = kMinBufSize;
-  const uint32_t maxBufSize = kChunkSize;
   aBufSize = std::clamp(aBufSize, minBufSize, maxBufSize);
+#endif
 
   if (!mChunk->CanAllocate(aBufSize - mBufSize)) {
     return NS_ERROR_OUT_OF_MEMORY;

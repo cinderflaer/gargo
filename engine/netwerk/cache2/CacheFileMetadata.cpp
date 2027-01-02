@@ -20,6 +20,9 @@
 #include "nsIFile.h"
 #include "nsILoadContextInfo.h"
 #include "prnetdb.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -50,11 +53,17 @@ static const uint32_t kEncryptedFlag = 0x80000000;
 // Physical offset of the metadata block for an encrypted entry: the logical
 // data size plus the per-chunk on-disk overhead for each chunk.
 static uint32_t EncryptedMetaPhysicalOffset(uint32_t aLogicalDataSize) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_cache_enc_meta_phys_offset(aLogicalDataSize,
+                                       static_cast<uint32_t>(kChunkSize),
+                                       CacheCrypto::kBlockOverhead);
+#else
   uint32_t chunks = aLogicalDataSize / kChunkSize;
   if (aLogicalDataSize % kChunkSize) {
     chunks++;
   }
   return aLogicalDataSize + chunks * CacheCrypto::kBlockOverhead;
+#endif
 }
 
 // Decoded form of the metadata trailer.
@@ -78,6 +87,22 @@ struct MetadataTrailer {
 static MetadataTrailer DecodeMetadataTrailer(uint32_t aVersionWord,
                                              uint32_t aOffsetWord) {
   MetadataTrailer trailer;
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint8_t fbEncrypted = 0;
+  uint32_t fbLogical = 0;
+  uint32_t fbPhys = 0;
+  uint32_t fbWords = 0;
+  if (fb_cache_decode_meta_trailer(
+          aVersionWord, aOffsetWord, kCacheEntryVersion,
+          static_cast<uint32_t>(kChunkSize), CacheCrypto::kBlockOverhead,
+          &fbEncrypted, &fbLogical, &fbPhys, &fbWords) == 0) {
+    trailer.mEncrypted = fbEncrypted != 0;
+    trailer.mLogicalDataSize = fbLogical;
+    trailer.mPhysOffset = fbPhys;
+    trailer.mTrailerWords = fbWords;
+    return trailer;
+  }
+#endif
   bool newFormat = aVersionWord >= 4 && aVersionWord <= kCacheEntryVersion;
   if (newFormat) {
     trailer.mEncrypted = aOffsetWord & kEncryptedFlag;

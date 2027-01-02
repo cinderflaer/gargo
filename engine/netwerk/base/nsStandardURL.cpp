@@ -31,6 +31,9 @@
 #include "nsReadableUtils.h"
 #include "nsURLParsers.h"
 #include "prprf.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 //
 // setenv MOZ_LOG nsStandardURL:5
@@ -72,6 +75,14 @@ inline nsresult NS_DomainToDisplayAndASCII(const nsACString& aDomain,
 // Mirrors the ASCII fallback in mozilla_net_domain_to_display_and_ascii_impl.
 // https://url.spec.whatwg.org/#forbidden-domain-code-point
 static bool IsAsciiDomainWithoutForbiddenCodePoints(const nsACString& aHost) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fbRc = fb_url_is_ascii_domain_safe(
+      reinterpret_cast<const uint8_t*>(aHost.BeginReading()),
+      static_cast<uint64_t>(aHost.Length()));
+  if (fbRc == 0 || fbRc == 1) {
+    return fbRc == 1;
+  }
+#endif
   for (char c : aHost.View()) {
     uint8_t b = static_cast<uint8_t>(c);
     if (b <= 0x20 || b >= 0x7F || strchr("%#/:<>?@[\\]^|", c)) {
@@ -1411,6 +1422,14 @@ nsStandardURL::GetAsciiHost(nsACString& result) {
 }
 
 static bool IsSpecialProtocol(const nsACString& input) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fbRc = fb_url_is_special_protocol(
+      reinterpret_cast<const uint8_t*>(input.BeginReading()),
+      static_cast<uint64_t>(input.Length()));
+  if (fbRc == 0 || fbRc == 1) {
+    return fbRc == 1;
+  }
+#endif
   const char* start = input.BeginReading();
   const char* end = input.EndReading();
   const char* colon = start;
@@ -1467,8 +1486,30 @@ nsresult nsStandardURL::SetSpecWithEncoding(const nsACString& input,
     // Pre-scan read-only first so we don't force a BeginWriting() copy of a
     // shared string when there is nothing to rewrite (the common case).
     const char* readStart = filteredURI.BeginReading();
-    const char* readEnd = filteredURI.EndReading();
     const char* firstBackslash = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+    {
+      uint64_t fbPos = 0;
+      const int32_t fbRc = fb_url_find_path_backslash(
+          reinterpret_cast<const uint8_t*>(readStart),
+          static_cast<uint64_t>(filteredURI.Length()), &fbPos);
+      if (fbRc == 1 && fbPos < static_cast<uint64_t>(filteredURI.Length())) {
+        firstBackslash = readStart + fbPos;
+      } else if (fbRc != 0) {
+        const char* readEnd = filteredURI.EndReading();
+        for (const char* p = readStart; p != readEnd; ++p) {
+          if (*p == '?' || *p == '#') {
+            break;
+          }
+          if (*p == '\\') {
+            firstBackslash = p;
+            break;
+          }
+        }
+      }
+    }
+#else
+    const char* readEnd = filteredURI.EndReading();
     for (const char* p = readStart; p != readEnd; ++p) {
       if (*p == '?' || *p == '#') {
         break;
@@ -1478,6 +1519,7 @@ nsresult nsStandardURL::SetSpecWithEncoding(const nsACString& input,
         break;
       }
     }
+#endif
     if (firstBackslash) {
       size_t offset = firstBackslash - readStart;
       char* start = filteredURI.BeginWriting() + offset;
