@@ -309,6 +309,7 @@ LOCAL_INCLUDES += [
     "../build",
     "/mfbt",
     "/netwerk/base",
+    "/third_party/fireblood_gecko/include",
     "/xpcom/ds",
 ]
 

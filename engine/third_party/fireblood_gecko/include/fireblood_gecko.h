@@ -19346,6 +19346,23 @@ int32_t fb_media_ds_is_docloader_busy(
     int32_t has_oop_loading,
     int32_t is_flushing_layout);
 
+/* GARGO Wave 20 (xpcom/base, intl/l10n, parser/html, intl/unicharutil/util): */
+uint64_t fb_xpcom_phc_bytes_to_mb(uint64_t total_bytes);
+uint8_t fb_xpcom_phc_should_enable(uint8_t enabled, uint64_t mem_mb, uint64_t min_mb);
+uint64_t fb_xpcom_phc_size_bytes(uint64_t size_kb);
+uint8_t fb_xpcom_phc_pref_id(const uint8_t* name, uint64_t len);
+uint8_t fb_xpcom_logcli_arg_kind(const uint8_t* arg, uint64_t len);
+uint64_t fb_xpcom_logcli_val_offset(const uint8_t* arg, uint64_t len);
+uint8_t fb_xpcom_fluent_has_sig_digits(int32_t min_sig, int32_t max_sig);
+uint8_t fb_xpcom_fluent_components_empty(uint32_t mask);
+uint8_t fb_xpcom_hl_should_flush_ops(uint64_t op_len);
+int32_t fb_xpcom_hl_clamp_title_len(uint32_t title_len);
+uint8_t fb_xpcom_hl_is_line_break_u16(uint16_t ch);
+uint8_t fb_xpcom_hl_handle_buf_full(uint32_t used, uint32_t cap);
+uint8_t fb_xpcom_hl_needs_rewind(uint64_t stack_len);
+uint8_t fb_xpcom_icu_is_full_parse(int32_t parsed_end, int32_t value_len);
+int32_t fb_xpcom_icu_fallback_step(int32_t cur_idx);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

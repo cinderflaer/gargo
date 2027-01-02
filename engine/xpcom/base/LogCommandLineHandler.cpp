@@ -6,6 +6,9 @@
 
 #include "mozilla/Tokenizer.h"
 #include "nsDebug.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -20,6 +23,38 @@ void LoggingHandleCommandLineArgs(
   auto const names = {"MOZ_LOG"_ns, "MOZ_LOG_FILE"_ns};
 
   for (int arg = 1; arg < argc; ++arg) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (argv[arg]) {
+      const size_t argLen = strlen(argv[arg]);
+      const uint8_t kind = fb_xpcom_logcli_arg_kind(
+          reinterpret_cast<const uint8_t*>(argv[arg]),
+          static_cast<uint64_t>(argLen));
+      if (kind == 1u || kind == 2u) {
+        if (!env.IsEmpty()) {
+          NS_WARNING(
+              "Expects value after -MOZ_LOG(_FILE) argument, but another "
+              "argument found");
+        }
+        env.Assign(kind == 1u ? "MOZ_LOG="_ns : "MOZ_LOG_FILE="_ns);
+        continue;
+      }
+      if (kind == 3u || kind == 4u) {
+        if (!env.IsEmpty()) {
+          NS_WARNING(
+              "Expects value after -MOZ_LOG(_FILE) argument, but another "
+              "argument found");
+        }
+        const uint64_t valOff = fb_xpcom_logcli_val_offset(
+            reinterpret_cast<const uint8_t*>(argv[arg]),
+            static_cast<uint64_t>(argLen));
+        env.Assign(kind == 3u ? "MOZ_LOG="_ns : "MOZ_LOG_FILE="_ns);
+        env.Append(argv[arg] + valOff, static_cast<size_t>(argLen - valOff));
+        consumer(env);
+        env.Truncate();
+        continue;
+      }
+    }
+#endif
     Tokenizer p(argv[arg]);
 
     if (!env.IsEmpty() && p.CheckChar('-')) {

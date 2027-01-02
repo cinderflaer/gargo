@@ -17,11 +17,41 @@
 #  include "nsIContent.h"
 #  include "mozilla/dom/Document.h"
 #  include "nsString.h"
+#  ifdef MOZ_FIREBLOOD_GECKO
+#    include "fireblood_gecko.h"
+#  endif
 
 using namespace mozilla;
 using mozilla::intl::LocaleService;
 
 already_AddRefed<nsAtom> ICUUtils::LanguageTagIterForContent::GetNext() {
+#  ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t nextStep = fb_xpcom_icu_fallback_step(mCurrentFallbackIndex);
+  if (nextStep == 0) {
+    mCurrentFallbackIndex = 0;
+    if (auto* lang = mContent->GetLang()) {
+      return do_AddRef(lang);
+    }
+    return GetNext();
+  }
+  if (nextStep == 1) {
+    mCurrentFallbackIndex = 1;
+    if (nsAtom* lang = mContent->OwnerDoc()->GetContentLanguage()) {
+      return do_AddRef(lang);
+    }
+    return GetNext();
+  }
+  if (nextStep == 2) {
+    mCurrentFallbackIndex = 2;
+    if (mContent->OwnerDoc()->ShouldResistFingerprinting(RFPTarget::JSLocale)) {
+      return NS_Atomize(nsRFPService::GetSpoofedJSLocale());
+    }
+    nsAutoCString appLocale;
+    LocaleService::GetInstance()->GetAppLocale(appLocale);
+    return NS_Atomize(appLocale);
+  }
+  return nullptr;
+#  else
   if (mCurrentFallbackIndex < 0) {
     mCurrentFallbackIndex = 0;
     // Try the language specified by a 'lang'/'xml:lang' attribute on mContent
@@ -54,6 +84,7 @@ already_AddRefed<nsAtom> ICUUtils::LanguageTagIterForContent::GetNext() {
   // TODO: Probably not worth it, but maybe have a fourth fallback to using
   // the OS locale?
   return nullptr;
+#  endif
 }
 
 /* static */
@@ -142,7 +173,12 @@ double ICUUtils::ParseNumber(const nsAString& aValue,
       continue;
     }
     std::pair<double, int32_t> parsed = parseResult.unwrap();
+#  ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_icu_is_full_parse(parsed.second,
+                                   static_cast<int32_t>(value.Length())) != 0u) {
+#  else
     if (parsed.second == static_cast<int32_t>(value.Length())) {
+#  endif
       return parsed.first;
     }
   }

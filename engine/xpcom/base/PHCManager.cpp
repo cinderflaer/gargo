@@ -10,6 +10,9 @@
 #include "mozilla/StaticPrefs_memory.h"
 #include "mozilla/glean/XpcomMetrics.h"
 #include "prsystem.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -34,14 +37,25 @@ static const char kPHCSizePref[] = "memory.phc.size_kb";
 static bool sWasPHCEnabled = false;
 
 static void UpdatePHCState() {
-  size_t mem_size = PR_GetPhysicalMemorySize() / (1_MiB);
+  size_t mem_size =
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_xpcom_phc_bytes_to_mb(static_cast<uint64_t>(PR_GetPhysicalMemorySize()));
+#else
+      PR_GetPhysicalMemorySize() / (1_MiB);
+#endif
   size_t min_mem_size = StaticPrefs::memory_phc_min_ram_mb();
 
   // Only enable PHC if there are at least 8GB of ram.  Note that we use
   // 1000 bytes per kilobyte rather than 1024.  Some 8GB machines will have
   // slightly lower actual RAM available after some hardware devices
   // reserve some.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_phc_should_enable(StaticPrefs::memory_phc_enabled() ? 1u : 0u,
+                                 static_cast<uint64_t>(mem_size),
+                                 static_cast<uint64_t>(min_mem_size)) != 0u) {
+#else
   if (StaticPrefs::memory_phc_enabled() && mem_size >= min_mem_size) {
+#endif
     // Set PHC probablities before enabling PHC so that the first allocation
     // delay gets used.
     if (XRE_IsContentProcess()) {
@@ -59,7 +73,12 @@ static void UpdatePHCState() {
                           StaticPrefs::memory_phc_avg_delay_page_reuse());
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    SetPHCSize(static_cast<size_t>(
+        fb_xpcom_phc_size_bytes(static_cast<uint64_t>(StaticPrefs::memory_phc_size_kb()))));
+#else
     SetPHCSize(StaticPrefs::memory_phc_size_kb() * 1024);
+#endif
 
     SetPHCState(Enabled);
     sWasPHCEnabled = true;
@@ -69,6 +88,11 @@ static void UpdatePHCState() {
 }
 
 static void PrefChangeCallback(const char* aPrefName, void* aNull) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(aPrefName &&
+             fb_xpcom_phc_pref_id(reinterpret_cast<const uint8_t*>(aPrefName),
+                                  static_cast<uint64_t>(strlen(aPrefName))) != 0u);
+#else
   MOZ_ASSERT((0 == strcmp(aPrefName, kPHCEnabledPref)) ||
              (0 == strcmp(aPrefName, kPHCMinRamMBPref)) ||
              (0 == strcmp(aPrefName, kPHCAvgDelayFirst)) ||
@@ -78,6 +102,7 @@ static void PrefChangeCallback(const char* aPrefName, void* aNull) {
              (0 == strcmp(aPrefName, kPHCAvgDelayContentNormal)) ||
              (0 == strcmp(aPrefName, kPHCAvgDelayContentPageReuse)) ||
              (0 == strcmp(aPrefName, kPHCSizePref)));
+#endif
 
   UpdatePHCState();
 }

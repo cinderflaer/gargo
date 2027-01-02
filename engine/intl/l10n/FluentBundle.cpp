@@ -16,6 +16,9 @@
 #include "nsStringFwd.h"
 #include "nsTArray.h"
 #include "js/PropertyAndElement.h"  // JS_DefineElement
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 
@@ -316,8 +319,13 @@ ffi::RawNumberFormatter* FluentBuiltInNumberFormatterCreate(
                           : NumberFormatOptions::Grouping::Never;
   options.mMinIntegerDigits = Some(aOptions->minimum_integer_digits);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_fluent_has_sig_digits(aOptions->minimum_significant_digits,
+                                     aOptions->maximum_significant_digits) != 0u) {
+#else
   if (aOptions->minimum_significant_digits >= 0 ||
       aOptions->maximum_significant_digits >= 0) {
+#endif
     options.mSignificantDigits =
         Some(std::make_pair(aOptions->minimum_significant_digits,
                             aOptions->maximum_significant_digits));
@@ -478,9 +486,23 @@ static Maybe<DateTimeFormat::ComponentsBag> GetComponentsBag(
   components.timeZoneName = GetTimeZoneName(aOptions.time_zone_name);
   components.hourCycle = GetHourCycle(aOptions.hour_cycle);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t compMask =
+      (components.era ? (1u << 0) : 0u) |
+      (components.year ? (1u << 1) : 0u) |
+      (components.month ? (1u << 2) : 0u) |
+      (components.day ? (1u << 3) : 0u) |
+      (components.weekday ? (1u << 4) : 0u) |
+      (components.hour ? (1u << 5) : 0u) |
+      (components.minute ? (1u << 6) : 0u) |
+      (components.second ? (1u << 7) : 0u) |
+      (components.timeZoneName ? (1u << 8) : 0u);
+  if (fb_xpcom_fluent_components_empty(compMask) != 0u) {
+#else
   if (!components.era && !components.year && !components.month &&
       !components.day && !components.weekday && !components.hour &&
       !components.minute && !components.second && !components.timeZoneName) {
+#endif
     return Nothing();
   }
 

@@ -10,6 +10,9 @@
 #include "nsHtml5ViewSourceUtils.h"
 #include "nsString.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -55,7 +58,11 @@ void nsHtml5Highlighter::Rewind() {
   mSeenBase = false;
 
   // Pop until we have two elements on the stack: html and body.
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_xpcom_hl_needs_rewind(static_cast<uint64_t>(mStack.Length())) != 0u) {
+#else
   while (mStack.Length() > 2) {
+#endif
     Pop();
   }
 }
@@ -84,10 +91,15 @@ void nsHtml5Highlighter::Start(const nsAutoString& aTitle) {
   Push(nsGkAtoms::title, nullptr, NS_NewHTMLTitleElement);
   // XUL will add the "Source of: " prefix.
   uint32_t length = aTitle.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  AppendCharacters(aTitle.BeginReading(), 0,
+                   fb_xpcom_hl_clamp_title_len(length));
+#else
   if (length > INT32_MAX) {
     length = INT32_MAX;
   }
   AppendCharacters(aTitle.BeginReading(), 0, (int32_t)length);
+#endif
   Pop();  // title
 
   Push(nsGkAtoms::link, nsHtml5ViewSourceUtils::NewLinkAttributes(),
@@ -563,6 +575,22 @@ void nsHtml5Highlighter::FlushChars() {
     int32_t i = mCStart;
     while (i < mPos) {
       char16_t c = buf[i];
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_hl_is_line_break_u16(static_cast<uint16_t>(c)) != 0u) {
+        if (c == '\r') {
+          buf[i] = '\n';
+        }
+        ++i;
+        if (mCStart < i) {
+          int32_t len = i - mCStart;
+          AppendCharacters(buf, mCStart, len);
+          mCStart = i;
+        }
+        NewLine();
+      } else {
+        ++i;
+      }
+#else
       switch (c) {
         case '\r':
           // The input this code sees has been normalized so that there are
@@ -586,6 +614,7 @@ void nsHtml5Highlighter::FlushChars() {
           ++i;
           break;
       }
+#endif
     }
     if (mCStart < mPos) {
       int32_t len = mPos - mCStart;
@@ -641,7 +670,11 @@ bool nsHtml5Highlighter::ShouldFlushOps() {
   // Arbitrary threshold that doesn't have an exact justification.
   // The general idea is to flush much, much sooner than reaching
   // the maximum size of `nsTArray`.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_hl_should_flush_ops(static_cast<uint64_t>(mOpQueue.Length())) != 0u;
+#else
   return mOpQueue.Length() > 100000;
+#endif
 }
 
 mozilla::Result<bool, nsresult> nsHtml5Highlighter::FlushOps() {
@@ -674,7 +707,12 @@ void nsHtml5Highlighter::CompletedNamedCharacterReference() {
 }
 
 nsIContent** nsHtml5Highlighter::AllocateContentHandle() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_hl_handle_buf_full(static_cast<uint32_t>(mHandlesUsed),
+                                  NS_HTML5_HIGHLIGHTER_HANDLE_ARRAY_LENGTH) != 0u) {
+#else
   if (mHandlesUsed == NS_HTML5_HIGHLIGHTER_HANDLE_ARRAY_LENGTH) {
+#endif
     mOldHandles.AppendElement(std::move(mHandles));
     mHandles = std::make_unique<nsIContent*[]>(
         NS_HTML5_HIGHLIGHTER_HANDLE_ARRAY_LENGTH);
