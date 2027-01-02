@@ -14958,6 +14958,91 @@ uint8_t fb_widget_touch_swipe_skip_win(
     uint8_t is_touch_start,
     uint32_t count);
 
+/* Wave 21: widget/gtk html+theme, FilePicker, AppShell & a11y EventTree/EventQueue */
+uint8_t fb_widget_gtk_find_html_charset(
+    const uint8_t *ptr,
+    uint64_t len,
+    uint64_t *out_start,
+    uint64_t *out_len);
+
+uint8_t fb_widget_gtk_has_prefix_bytes(
+    const uint8_t *data_ptr,
+    uint64_t data_len,
+    const uint8_t *prefix_ptr,
+    uint64_t prefix_len);
+
+uint8_t fb_widget_gtk_non_native_mode(
+    uint8_t always_non_native,
+    uint8_t scheme_matches,
+    uint8_t theme_supports);
+
+uint8_t fb_widget_gtk_intersect_i32_rect(
+    int32_t w,
+    int32_t h,
+    int32_t dx,
+    int32_t dy,
+    int32_t dw,
+    int32_t dh,
+    int32_t *out_x,
+    int32_t *out_y,
+    int32_t *out_w,
+    int32_t *out_h);
+
+uint8_t fb_widget_fp_input_protected_ms(
+    uint32_t protection_ms,
+    uint8_t show_is_null,
+    uint8_t now_lt_show,
+    double elapsed_ms);
+
+uint8_t fb_widget_fp_content_initiated(
+    uint8_t has_bc,
+    uint8_t is_content,
+    uint8_t has_principal,
+    uint8_t is_system,
+    uint8_t is_about);
+
+uint8_t fb_widget_fp_set_dir_action(
+    uint8_t has_special_dir,
+    uint8_t has_dir_ptr);
+
+uint8_t fb_widget_fp_set_special_dir_action(
+    uint8_t has_display_dir,
+    uint8_t has_special_dir);
+
+uint8_t fb_widget_a11y_tree_mut_queue_events(
+    uint8_t no_events,
+    uint8_t tree_constructed);
+
+uint32_t fb_widget_a11y_tree_mut_start_idx_ins(
+    uint32_t cur_start_idx,
+    int32_t child_idx_in_parent);
+
+uint32_t fb_widget_a11y_tree_mut_start_idx_rem(
+    uint32_t cur_start_idx,
+    int32_t child_idx_in_parent);
+
+uint8_t fb_widget_a11y_evq_should_pack_sel(
+    uint32_t preceding_count,
+    uint32_t threshold);
+
+uint8_t fb_widget_a11y_evq_sel_pair_kind(
+    uint32_t preceding_count,
+    uint8_t same_item,
+    uint8_t tail_is_add,
+    uint8_t this_is_add);
+
+uint8_t fb_widget_a11y_evq_fire_name_change(
+    uint8_t is_file_input,
+    uint8_t flag_is_ok,
+    uint8_t name_is_void);
+
+uint8_t fb_widget_appshell_native_policy(
+    uint8_t is_content,
+    uint32_t start,
+    uint32_t burst_start,
+    uint32_t last_native,
+    uint32_t limit);
+
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(
     const uint8_t *host_ptr,

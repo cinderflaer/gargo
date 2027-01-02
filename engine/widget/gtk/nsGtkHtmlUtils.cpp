@@ -7,6 +7,9 @@
 #include "mozilla/Encoding.h"
 #include "mozilla/Logging.h"
 #include "nsReadableUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -33,6 +36,19 @@ namespace mozilla::widget {
  * fails to extract a label.
  */
 bool GetHTMLCharset(Span<const char> aData, nsCString& aFoundCharset) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t valStart = 0;
+  uint64_t valLen = 0;
+  if (fb_widget_gtk_find_html_charset(
+          reinterpret_cast<const uint8_t*>(aData.Elements()),
+          static_cast<uint64_t>(aData.Length()), &valStart, &valLen)) {
+    aFoundCharset.Assign(aData.Elements() + valStart,
+                         static_cast<size_t>(valLen));
+    ToUpperCase(aFoundCharset);
+    return true;
+  }
+  return false;
+#else
   // Assume ASCII first to find "charset" info
   const nsDependentCSubstring htmlStr(aData);
   nsACString::const_iterator start, end;
@@ -61,6 +77,7 @@ bool GetHTMLCharset(Span<const char> aData, nsCString& aFoundCharset) {
     return true;
   }
   return false;
+#endif
 }
 
 bool DecodeHTMLData(Span<const char> aData, nsString& aOutDecoded) {
@@ -89,10 +106,20 @@ bool DecodeHTMLData(Span<const char> aData, nsString& aOutDecoded) {
   // Remove kHTMLMarkupPrefix again, it won't necessarily cause any
   // issues, but might confuse other users.
   const size_t prefixLen = std::size(kHTMLMarkupPrefix) - 1;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_gtk_has_prefix_bytes(
+          reinterpret_cast<const uint8_t*>(aData.Elements()),
+          static_cast<uint64_t>(aData.Length()),
+          reinterpret_cast<const uint8_t*>(kHTMLMarkupPrefix),
+          static_cast<uint64_t>(prefixLen))) {
+    aData = aData.From(prefixLen);
+  }
+#else
   if (aData.Length() >= prefixLen && nsDependentCSubstring(aData.To(prefixLen))
                                          .EqualsLiteral(kHTMLMarkupPrefix)) {
     aData = aData.From(prefixLen);
   }
+#endif
 
   auto [rv, enc] = encoding->Decode(AsBytes(aData), aOutDecoded);
   if (enc != UTF_8_ENCODING &&

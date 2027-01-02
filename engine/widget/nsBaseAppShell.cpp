@@ -14,6 +14,9 @@
 #include "nsServiceManagerUtils.h"
 #include "nsThreadUtils.h"
 #include "nsXULAppAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 // When processing the next thread event, the appshell may process native
 // events (if not in performance mode), which can result in suppressing the
@@ -243,6 +246,25 @@ nsBaseAppShell::OnProcessNextEvent(nsIThreadInternal* thr, bool mayWait) {
   mProcessedGeckoEvents = false;
 
   // Content processes always priorize gecko events.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t nativePolicy = fb_widget_appshell_native_policy(
+      XRE_IsContentProcess() ? 1 : 0, static_cast<uint32_t>(start),
+      static_cast<uint32_t>(mGeckoTaskBurstStartTime),
+      static_cast<uint32_t>(mLastNativeEventTime),
+      static_cast<uint32_t>(limit));
+  if (nativePolicy == 1) {
+    mGeckoTaskBurstStartTime = 0;
+    PRIntervalTime now = start;
+    bool keepGoing;
+    do {
+      mLastNativeEventTime = now;
+      keepGoing = DoProcessNextNativeEvent(false);
+    } while (keepGoing && ((now = PR_IntervalNow()) - start) < limit);
+  } else if (nativePolicy == 2) {
+    mLastNativeEventTime = start;
+    DoProcessNextNativeEvent(false);
+  }
+#else
   if (!XRE_IsContentProcess() && (start > (mGeckoTaskBurstStartTime + limit))) {
     mGeckoTaskBurstStartTime = 0;
     // Favor pending native events
@@ -259,6 +281,7 @@ nsBaseAppShell::OnProcessNextEvent(nsIThreadInternal* thr, bool mayWait) {
       DoProcessNextNativeEvent(false);
     }
   }
+#endif
 
   while (!NS_HasPendingEvents(thr) && !mProcessedGeckoEvents) {
     // If we have been asked to exit from Run, then we should not wait for

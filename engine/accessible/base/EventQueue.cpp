@@ -14,6 +14,9 @@
 #  include "Logging.h"
 #endif
 #include "Relation.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace a11y {
@@ -137,6 +140,14 @@ bool EventQueue::PushNameOrDescriptionChange(AccEvent* aOrigEvent) {
         if (!fireNameChange) {
           nsAutoString name;
           ENameValueFlag nameFlag = parent->DirectName(name);
+#ifdef MOZ_FIREBLOOD_GECKO
+          MOZ_ASSERT(nameFlag == eNameOK || nameFlag == eNameFromSubtree ||
+                     nameFlag == eNameFromTooltip ||
+                     nameFlag == eNameFromRelations);
+          fireNameChange = fb_widget_a11y_evq_fire_name_change(
+                               0, nameFlag == eNameOK ? 1 : 0,
+                               name.IsVoid() ? 1 : 0) != 0;
+#else
           switch (nameFlag) {
             case eNameOK:
               // Descendants of subtree may have been removed, making the name
@@ -159,6 +170,7 @@ bool EventQueue::PushNameOrDescriptionChange(AccEvent* aOrigEvent) {
             default:
               MOZ_ASSERT_UNREACHABLE("All name flags not covered!");
           }
+#endif
         }
 
         if (fireNameChange) {
@@ -300,7 +312,12 @@ void EventQueue::CoalesceSelChangeEvents(AccSelChangeEvent* aTailEvent,
 
   // Pack all preceding events into single selection within event
   // when we receive too much selection add/remove events.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_a11y_evq_should_pack_sel(aTailEvent->mPreceedingCount,
+                                         kSelChangeCountToPack)) {
+#else
   if (aTailEvent->mPreceedingCount >= kSelChangeCountToPack) {
+#endif
     aTailEvent->mEventType = nsIAccessibleEvent::EVENT_SELECTION_WITHIN;
     aTailEvent->mAccessible = aTailEvent->mWidget;
     aThisEvent->mEventRule = AccEvent::eDoNotEmit;
@@ -323,6 +340,25 @@ void EventQueue::CoalesceSelChangeEvents(AccSelChangeEvent* aTailEvent,
 
   // Pack sequential selection remove and selection add events into
   // single selection change event.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t pairKind = fb_widget_a11y_evq_sel_pair_kind(
+      aTailEvent->mPreceedingCount,
+      aTailEvent->mItem == aThisEvent->mItem ? 1 : 0,
+      aTailEvent->mSelChangeType == AccSelChangeEvent::eSelectionAdd ? 1 : 0,
+      aThisEvent->mSelChangeType == AccSelChangeEvent::eSelectionAdd ? 1 : 0);
+  if (pairKind == 1) {
+    aThisEvent->mEventRule = AccEvent::eDoNotEmit;
+    aTailEvent->mEventType = nsIAccessibleEvent::EVENT_SELECTION;
+    aTailEvent->mPackedEvent = aThisEvent;
+    return;
+  }
+  if (pairKind == 2) {
+    aTailEvent->mEventRule = AccEvent::eDoNotEmit;
+    aThisEvent->mEventType = nsIAccessibleEvent::EVENT_SELECTION;
+    aThisEvent->mPackedEvent = aTailEvent;
+    return;
+  }
+#else
   if (aTailEvent->mPreceedingCount == 1 &&
       aTailEvent->mItem != aThisEvent->mItem) {
     if (aTailEvent->mSelChangeType == AccSelChangeEvent::eSelectionAdd &&
@@ -341,6 +377,7 @@ void EventQueue::CoalesceSelChangeEvents(AccSelChangeEvent* aTailEvent,
       return;
     }
   }
+#endif
 
   // Unpack the packed selection change event because we've got one
   // more selection add/remove.

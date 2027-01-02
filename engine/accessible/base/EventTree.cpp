@@ -9,6 +9,9 @@
 #ifdef A11Y_LOG
 #  include "Logging.h"
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::a11y;
@@ -26,11 +29,20 @@ TreeMutation::TreeMutation(LocalAccessible* aParent, bool aNoEvents)
 #endif
 
   mParent->mStateFlags |= LocalAccessible::eKidsMutating;
+#ifdef MOZ_FIREBLOOD_GECKO
+  mQueueEvents = fb_widget_a11y_tree_mut_queue_events(
+                     aNoEvents ? 1 : 0,
+                     mParent->Document()->HasLoadState(
+                         DocAccessible::eTreeConstructed)
+                         ? 1
+                         : 0) != 0;
+#else
   if (mQueueEvents &&
       !mParent->Document()->HasLoadState(DocAccessible::eTreeConstructed)) {
     // Don't queue events while we're still building the initial tree.
     mQueueEvents = false;
   }
+#endif
 }
 
 TreeMutation::~TreeMutation() {
@@ -40,9 +52,14 @@ TreeMutation::~TreeMutation() {
 void TreeMutation::AfterInsertion(LocalAccessible* aChild) {
   MOZ_ASSERT(aChild->LocalParent() == mParent);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mStartIdx = fb_widget_a11y_tree_mut_start_idx_ins(mStartIdx,
+                                                    aChild->mIndexInParent);
+#else
   if (static_cast<uint32_t>(aChild->mIndexInParent) < mStartIdx) {
     mStartIdx = aChild->mIndexInParent + 1;
   }
+#endif
 
   if (!mQueueEvents) {
     return;
@@ -57,9 +74,14 @@ void TreeMutation::AfterInsertion(LocalAccessible* aChild) {
 void TreeMutation::BeforeRemoval(LocalAccessible* aChild, bool aNoShutdown) {
   MOZ_ASSERT(aChild->LocalParent() == mParent);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mStartIdx = fb_widget_a11y_tree_mut_start_idx_rem(mStartIdx,
+                                                    aChild->mIndexInParent);
+#else
   if (static_cast<uint32_t>(aChild->mIndexInParent) < mStartIdx) {
     mStartIdx = aChild->mIndexInParent;
   }
+#endif
 
   if (!mQueueEvents) {
     return;

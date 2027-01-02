@@ -32,6 +32,9 @@
 #include "nsSimpleEnumerator.h"
 #include "nsString.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #ifdef MOZ_WIDGET_GTK
 #  include "mozilla/WidgetUtilsGtk.h"
 #endif
@@ -287,6 +290,17 @@ NS_IMETHODIMP nsBaseFilePicker::GetFiles(nsISimpleEnumerator** aFiles) {
 
 // Set the display directory
 NS_IMETHODIMP nsBaseFilePicker::SetDisplayDirectory(nsIFile* aDirectory) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t act = fb_widget_fp_set_dir_action(
+      mDisplaySpecialDirectory.IsEmpty() ? 0 : 1, aDirectory ? 1 : 0);
+  if (act == 1) {
+    return NS_OK;
+  }
+  if (act == 2) {
+    mDisplayDirectory = nullptr;
+    return NS_OK;
+  }
+#else
   // if displaySpecialDirectory has been previously called, let's abort this
   // operation.
   if (!mDisplaySpecialDirectory.IsEmpty()) {
@@ -297,6 +311,7 @@ NS_IMETHODIMP nsBaseFilePicker::SetDisplayDirectory(nsIFile* aDirectory) {
     mDisplayDirectory = nullptr;
     return NS_OK;
   }
+#endif
 
   if (NS_WARN_IF(!IsPotentiallyReadableDirectory(*aDirectory))) {
     return NS_OK;
@@ -338,10 +353,18 @@ NS_IMETHODIMP nsBaseFilePicker::GetDisplayDirectory(nsIFile** aDirectory) {
 // Set the display special directory
 NS_IMETHODIMP nsBaseFilePicker::SetDisplaySpecialDirectory(
     const nsAString& aDirectory) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_fp_set_special_dir_action(
+          mDisplayDirectory ? 1 : 0,
+          mDisplaySpecialDirectory.IsEmpty() ? 0 : 1) == 1) {
+    return NS_OK;
+  }
+#else
   // if displayDirectory has been previously called, let's abort this operation.
   if (mDisplayDirectory && mDisplaySpecialDirectory.IsEmpty()) {
     return NS_OK;
   }
+#endif
 
   mDisplaySpecialDirectory = aDirectory;
   if (mDisplaySpecialDirectory.IsEmpty()) {
@@ -397,6 +420,17 @@ bool nsBaseFilePicker::MaybeBlockFilePicker(
 bool nsBaseFilePicker::IsWithinInputProtectionTimeRange(
     mozilla::TimeStamp aShowTime, mozilla::TimeStamp aNow,
     uint32_t aProtectionMs) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!aProtectionMs || aShowTime.IsNull()) {
+    return false;
+  }
+  MOZ_DIAGNOSTIC_ASSERT(aNow >= aShowTime,
+                        "file picker shown time is in the future");
+  const bool nowLtShow = aNow < aShowTime;
+  const double elapsedMs = nowLtShow ? 0.0 : (aNow - aShowTime).ToMilliseconds();
+  return fb_widget_fp_input_protected_ms(aProtectionMs, 0, nowLtShow ? 1 : 0,
+                                         elapsedMs) != 0;
+#else
   if (!aProtectionMs || aShowTime.IsNull()) {
     return false;
   }
@@ -411,6 +445,7 @@ bool nsBaseFilePicker::IsWithinInputProtectionTimeRange(
     return false;
   }
   return (aNow - aShowTime).ToMilliseconds() < double(aProtectionMs);
+#endif
 }
 
 // static
@@ -440,6 +475,25 @@ bool nsBaseFilePicker::IsPotentiallyReadableDirectory(nsIFile& aDirectory) {
 }
 
 bool nsBaseFilePicker::IsContentInitiated() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t hasBc = mBrowsingContext ? 1 : 0;
+  const uint8_t isContent = (hasBc && mBrowsingContext->IsContent()) ? 1 : 0;
+  uint8_t hasPrincipal = 0;
+  uint8_t isSystem = 0;
+  uint8_t isAbout = 0;
+  if (isContent) {
+    if (mozilla::dom::WindowGlobalParent* wgp =
+            mBrowsingContext->Canonical()->GetCurrentWindowGlobal()) {
+      if (nsIPrincipal* principal = wgp->DocumentPrincipal()) {
+        hasPrincipal = 1;
+        isSystem = principal->IsSystemPrincipal() ? 1 : 0;
+        isAbout = (!isSystem && principal->SchemeIs("about")) ? 1 : 0;
+      }
+    }
+  }
+  return fb_widget_fp_content_initiated(hasBc, isContent, hasPrincipal,
+                                        isSystem, isAbout) != 0;
+#else
   if (!mBrowsingContext || !mBrowsingContext->IsContent()) {
     return false;
   }
@@ -453,6 +507,7 @@ bool nsBaseFilePicker::IsContentInitiated() const {
     }
   }
   return true;
+#endif
 }
 
 bool nsBaseFilePicker::IsPickerInputProtected() const {

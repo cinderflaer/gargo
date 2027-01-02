@@ -15,6 +15,9 @@
 #include "nsDeviceContext.h"
 #include "nsIFrame.h"
 #include "nsPresContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::gfx;
@@ -195,10 +198,21 @@ void nsNativeThemeGTK::DrawWidgetBackground(
   LayoutDeviceIntRect drawingRect(
       int32_t(dirtyRect.X()), int32_t(dirtyRect.Y()),
       int32_t(dirtyRect.Width()), int32_t(dirtyRect.Height()));
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t ix = 0, iy = 0, iw = 0, ih = 0;
+  if (!fb_widget_gtk_intersect_i32_rect(widgetRect.width, widgetRect.height,
+                                        drawingRect.x, drawingRect.y,
+                                        drawingRect.width, drawingRect.height,
+                                        &ix, &iy, &iw, &ih)) {
+    return;
+  }
+  drawingRect.SetRect(ix, iy, iw, ih);
+#else
   if (widgetRect.IsEmpty() ||
       !drawingRect.IntersectRect(widgetRect, drawingRect)) {
     return;
   }
+#endif
 
   // translate everything so (0,0) is the top left of the drawingRect
   gfxPoint origin = rect.TopLeft() + drawingRect.TopLeft().ToUnknownPoint();
@@ -256,6 +270,28 @@ bool nsNativeThemeGTK::GetWidgetOverflow(nsDeviceContext* aContext,
 auto nsNativeThemeGTK::IsWidgetNonNative(nsIFrame* aFrame,
                                          StyleAppearance aAppearance)
     -> NonNative {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t always = IsWidgetAlwaysNonNative(aFrame, aAppearance) ? 1 : 0;
+  const uint8_t schemeMatches =
+      (!always && LookAndFeel::ColorSchemeForFrame(aFrame) ==
+                      PreferenceSheet::ColorSchemeForChrome())
+          ? 1
+          : 0;
+  const uint8_t themeSupports =
+      (!always && !schemeMatches &&
+       Theme::ThemeSupportsWidget(aFrame->PresContext(), aFrame, aAppearance))
+          ? 1
+          : 0;
+  const uint8_t mode =
+      fb_widget_gtk_non_native_mode(always, schemeMatches, themeSupports);
+  if (mode == 1) {
+    return NonNative::Always;
+  }
+  if (mode == 2) {
+    return NonNative::BecauseColorMismatch;
+  }
+  return NonNative::No;
+#else
   if (IsWidgetAlwaysNonNative(aFrame, aAppearance)) {
     return NonNative::Always;
   }
@@ -273,6 +309,7 @@ auto nsNativeThemeGTK::IsWidgetNonNative(nsIFrame* aFrame,
   }
 
   return NonNative::BecauseColorMismatch;
+#endif
 }
 
 bool nsNativeThemeGTK::IsWidgetAlwaysNonNative(nsIFrame* aFrame,
