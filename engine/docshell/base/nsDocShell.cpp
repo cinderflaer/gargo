@@ -14707,11 +14707,19 @@ nsresult nsDocShell::OpenInitializedChannel(nsIChannel* aChannel,
   // Let the client channel helper know if we are using DocumentChannel,
   // since redirects get handled in the parent process in that case.
   RefPtr<net::DocumentChannel> docChannel = do_QueryObject(aChannel);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh15_is_open_dc_content_proc(
+          docChannel ? 1 : 0, XRE_IsContentProcess() ? 1 : 0)) {
+    aOpenFlags = fb_media_dsh15_or_open_dont_retarget(
+        aOpenFlags, nsIURILoader::DONT_RETARGET);
+  }
+#else
   if (docChannel && XRE_IsContentProcess()) {
     // Tell the content process nsDocumentOpenInfo to not try to do
     // any sort of targeting.
     aOpenFlags |= nsIURILoader::DONT_RETARGET;
   }
+#endif
 
   // Since we are loading a document we need to make sure the proper reserved
   // and initial client data is stored on the nsILoadInfo.  The
@@ -14763,6 +14771,27 @@ nsresult nsDocShell::OpenRedirectedChannel(nsDocShellLoadState* aLoadState) {
   nsCOMPtr<nsILoadInfo> loadInfo = channel->LoadInfo();
 
   LoadInfo* li = static_cast<LoadInfo*>(loadInfo.get());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh15_is_redir_type_doc(
+          static_cast<uint32_t>(loadInfo->GetExternalContentPolicyType()),
+          static_cast<uint32_t>(ExtContentPolicy::TYPE_DOCUMENT))) {
+    li->UpdateBrowsingContextID(mBrowsingContext->Id());
+  } else if (fb_media_dsh15_is_redir_type_subdoc(
+                 static_cast<uint32_t>(loadInfo->GetExternalContentPolicyType()),
+                 static_cast<uint32_t>(ExtContentPolicy::TYPE_SUBDOCUMENT))) {
+    li->UpdateFrameBrowsingContextID(mBrowsingContext->Id());
+  }
+
+  CreateReservedSourceIfNeeded(channel, GetMainThreadSerialEventTarget());
+
+  uint32_t documentOpenInfoFlags = nsIURILoader::DONT_RETARGET;
+  if (fb_media_dsh15_is_redir_type_obj(
+          static_cast<uint32_t>(loadInfo->GetExternalContentPolicyType()),
+          static_cast<uint32_t>(ExtContentPolicy::TYPE_OBJECT))) {
+    documentOpenInfoFlags = fb_media_dsh15_or_open_dont_retarget(
+        documentOpenInfoFlags, nsIURILoader::IS_OBJECT_EMBED);
+  }
+#else
   if (loadInfo->GetExternalContentPolicyType() ==
       ExtContentPolicy::TYPE_DOCUMENT) {
     li->UpdateBrowsingContextID(mBrowsingContext->Id());
@@ -14780,6 +14809,7 @@ nsresult nsDocShell::OpenRedirectedChannel(nsDocShellLoadState* aLoadState) {
       ExtContentPolicy::TYPE_OBJECT) {
     documentOpenInfoFlags |= nsIURILoader::IS_OBJECT_EMBED;
   }
+#endif
 
   RefPtr loader =
       MakeRefPtr<nsDocumentOpenInfo>(this, documentOpenInfoFlags, nullptr);
@@ -14788,7 +14818,11 @@ nsresult nsDocShell::OpenRedirectedChannel(nsDocShellLoadState* aLoadState) {
   MOZ_ALWAYS_SUCCEEDS(loader->Prepare());
 
   nsresult rv = NS_OK;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh15_is_redir_parent_proc(XRE_IsParentProcess() ? 1 : 0)) {
+#else
   if (XRE_IsParentProcess()) {
+#endif
     // If we're in the parent, the we don't have an nsIChildChannel, just
     // the original channel, which is already open in this process.
 
@@ -14814,7 +14848,12 @@ nsresult nsDocShell::OpenRedirectedChannel(nsDocShellLoadState* aLoadState) {
     // can just open the local instance and it will work.
     rv = channel->AsyncOpen(loader);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh15_is_redir_no_content(
+          static_cast<uint32_t>(rv), static_cast<uint32_t>(NS_ERROR_NO_CONTENT))) {
+#else
   if (rv == NS_ERROR_NO_CONTENT) {
+#endif
     return NS_OK;
   }
   NS_ENSURE_SUCCESS(rv, rv);
@@ -14827,6 +14866,25 @@ nsresult nsDocShell::OpenRedirectedChannel(nsDocShellLoadState* aLoadState) {
 // https://html.spec.whatwg.org/#scrolling-to-a-fragment
 nsresult nsDocShell::ScrollToAnchor(bool aCurHasRef, bool aNewHasRef,
                                     nsACString& aNewHash, uint32_t aLoadType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh15_is_scroll_no_cur_uri(mCurrentURI ? 1 : 0)) {
+    return NS_OK;
+  }
+
+  RefPtr<PresShell> presShell = GetPresShell();
+  if (fb_media_dsh15_is_scroll_no_ps(presShell ? 1 : 0)) {
+    return NS_OK;
+  }
+
+  ScrollContainerFrame* rootScroll = presShell->GetRootScrollContainerFrame();
+  if (fb_media_dsh15_is_scroll_has_root(rootScroll ? 1 : 0)) {
+    rootScroll->ClearDidHistoryRestore();
+  }
+
+  bool scroll =
+      fb_media_dsh15_should_scroll_anchor(aLoadType, LOAD_HISTORY,
+                                          LOAD_RELOAD_NORMAL) != 0;
+#else
   if (!mCurrentURI) {
     return NS_OK;
   }
@@ -14847,6 +14905,7 @@ nsresult nsDocShell::ScrollToAnchor(bool aCurHasRef, bool aNewHasRef,
   // Scrollbar position will be restored by the caller based on positions stored
   // in session history.
   bool scroll = aLoadType != LOAD_HISTORY && aLoadType != LOAD_RELOAD_NORMAL;
+#endif
   // If the load contains text directives, try to apply them. This may fail if
   // the load is a same-document load that was initiated before the document was
   // fully loaded and the target is not yet included in the DOM tree.
@@ -14860,6 +14919,24 @@ nsresult nsDocShell::ScrollToAnchor(bool aCurHasRef, bool aNewHasRef,
   const nsTArray<RefPtr<dom::Range>> textDirectiveRanges =
       fragmentDirective->FindTextFragmentsInDocument();
   fragmentDirective->HighlightTextDirectives(textDirectiveRanges);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool scrollToTextDirective =
+      fb_media_dsh15_should_scroll_text_dir(
+          textDirectiveRanges.IsEmpty() ? 1 : 0,
+          fragmentDirective->IsTextDirectiveAllowedToBeScrolledTo() ? 1 : 0) !=
+      0;
+  const RefPtr<dom::Range> textDirectiveToScroll =
+      scrollToTextDirective ? textDirectiveRanges[0] : nullptr;
+
+  if (fb_media_dsh15_is_scroll_no_target(
+          aCurHasRef ? 1 : 0, aLoadType, LOAD_HISTORY, aNewHasRef ? 1 : 0,
+          scrollToTextDirective ? 1 : 0)) {
+    return NS_OK;
+  }
+
+  if (fb_media_dsh15_is_scroll_empty_hash(aNewHash.IsEmpty() ? 1 : 0,
+                                          scrollToTextDirective ? 1 : 0)) {
+#else
   const bool scrollToTextDirective =
       !textDirectiveRanges.IsEmpty() &&
       fragmentDirective->IsTextDirectiveAllowedToBeScrolledTo();
@@ -14879,6 +14956,7 @@ nsresult nsDocShell::ScrollToAnchor(bool aCurHasRef, bool aNewHasRef,
   // browse to the hash stored in the new URI.
 
   if (aNewHash.IsEmpty() && !scrollToTextDirective) {
+#endif
     // 2. If fragment is the empty string, then return the special value top of
     // the document.
     //
@@ -14906,6 +14984,24 @@ nsresult nsDocShell::ScrollToAnchor(bool aCurHasRef, bool aNewHasRef,
 
   // 4. If potentialIndicatedElement is not null, then return
   // potentialIndicatedElement.
+  // 4. If potentialIndicatedElement is not null, then return
+  // potentialIndicatedElement.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh15_is_scroll_anchor_ok(NS_SUCCEEDED(rv) ? 1 : 0)) {
+    return NS_OK;
+  }
+
+  nsAutoCString fragmentBytes;
+  const bool unescaped = NS_UnescapeURL(aNewHash.Data(), aNewHash.Length(),
+                                        /* aFlags = */ 0, fragmentBytes);
+
+  if (fb_media_dsh15_is_scroll_not_unescaped(unescaped ? 1 : 0)) {
+    return NS_OK;
+  }
+
+  if (fb_media_dsh15_is_scroll_frag_bytes_empty(fragmentBytes.IsEmpty() ? 1
+                                                                        : 0)) {
+#else
   if (NS_SUCCEEDED(rv)) {
     return NS_OK;
   }
@@ -14921,6 +15017,7 @@ nsresult nsDocShell::ScrollToAnchor(bool aCurHasRef, bool aNewHasRef,
   }
 
   if (fragmentBytes.IsEmpty()) {
+#endif
     // When aNewHash contains "%00", the unescaped string may be empty, and
     // GoToAnchor asserts if we ask it to scroll to an empty ref.
     presShell->GoToAnchor(u""_ns, nullptr, false);
@@ -14976,6 +15073,13 @@ bool nsDocShell::OnNewURI(nsIURI* aURI, nsIChannel* aChannel,
   // Get the post data and the HTTP response code from the channel.
   uint32_t responseStatus = 0;
   nsCOMPtr<nsIInputStream> inputStream;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh15_is_new_uri_has_chan(aChannel ? 1 : 0)) {
+    nsCOMPtr<nsIHttpChannel> httpChannel(do_QueryInterface(aChannel));
+    if (fb_media_dsh15_is_new_uri_no_http(httpChannel ? 1 : 0)) {
+      GetHttpChannel(aChannel, getter_AddRefs(httpChannel));
+    }
+#else
   if (aChannel) {
     nsCOMPtr<nsIHttpChannel> httpChannel(do_QueryInterface(aChannel));
 
@@ -14983,6 +15087,7 @@ bool nsDocShell::OnNewURI(nsIURI* aURI, nsIChannel* aChannel,
     if (!httpChannel) {
       GetHttpChannel(aChannel, getter_AddRefs(httpChannel));
     }
+#endif
 
     if (httpChannel) {
       nsCOMPtr<nsIUploadChannel> uploadChannel(do_QueryInterface(httpChannel));
@@ -15007,6 +15112,16 @@ bool nsDocShell::OnNewURI(nsIURI* aURI, nsIChannel* aChannel,
   //       use the mLSHE anyway. Once session history is only stored in the
   //       parent then this code will probably be removed anyway.
   RefPtr<ChildSHistory> rootSH = GetRootSessionHistory();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh15_is_new_uri_no_root_sh(rootSH ? 1 : 0)) {
+    updateSHistory = false;
+    updateGHistory = false;
+  }
+
+  if (fb_media_dsh15_is_new_uri_has_cur(mCurrentURI ? 1 : 0)) {
+    aURI->Equals(mCurrentURI, &equalUri);
+  }
+#else
   if (!rootSH) {
     updateSHistory = false;
     updateGHistory = false;  // XXX Why global history too?
@@ -15016,6 +15131,7 @@ bool nsDocShell::OnNewURI(nsIURI* aURI, nsIChannel* aChannel,
   if (mCurrentURI) {
     aURI->Equals(mCurrentURI, &equalUri);
   }
+#endif
 
 #ifdef DEBUG
   bool shAvailable = (rootSH != nullptr);
@@ -15048,6 +15164,16 @@ bool nsDocShell::OnNewURI(nsIURI* aURI, nsIChannel* aChannel,
    *  frameset pages is to add new methods to nsIDocShellTreeItem.
    * Hopefully I don't have to do that.
    */
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh15_is_new_uri_make_replace(
+          equalUri ? 1 : 0, mActiveEntry ? 1 : 0, mLoadType, LOAD_NORMAL,
+          LOAD_LINK, LOAD_STOP_CONTENT, inputStream ? 1 : 0)) {
+    mLoadType = LOAD_NORMAL_REPLACE;
+  }
+
+  if (fb_media_dsh15_is_new_uri_force_reload(
+          aChannel ? 1 : 0, IsForceReloadType(mLoadType) ? 1 : 0)) {
+#else
   if (equalUri && mActiveEntry &&
       (mLoadType == LOAD_NORMAL || mLoadType == LOAD_LINK ||
        mLoadType == LOAD_STOP_CONTENT) &&
@@ -15060,6 +15186,7 @@ bool nsDocShell::OnNewURI(nsIURI* aURI, nsIChannel* aChannel,
    * see bug 90098
    */
   if (aChannel && IsForceReloadType(mLoadType)) {
+#endif
     MOZ_ASSERT(!updateSHistory || IsSubframe(),
                "We shouldn't be updating session history for forced"
                " reloads unless we're in a newly created iframe!");
@@ -15076,6 +15203,26 @@ bool nsDocShell::OnNewURI(nsIURI* aURI, nsIChannel* aChannel,
     SetCacheKeyOnHistoryEntry(cacheKey);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh15_should_add_uri_visit_nu(
+          ShouldAddURIVisit(aChannel) ? 1 : 0, updateGHistory ? 1 : 0,
+          aAddToGlobalHistory ? 1 : 0)) {
+    nsCOMPtr<nsIURI> previousURI;
+    uint32_t previousFlags = 0;
+
+    if (fb_media_dsh15_is_nu_reload_cmd(mLoadType, LOAD_CMD_RELOAD)) {
+      previousURI = aURI;
+    } else {
+      ExtractLastVisit(aChannel, getter_AddRefs(previousURI), &previousFlags);
+    }
+
+    AddURIVisit(aURI, previousURI, previousFlags, responseStatus,
+                net::ChannelIsPost(aChannel));
+  }
+
+  uint32_t locationFlags = fb_media_dsh15_nu_loc_flags_for_clone(
+      aCloneSHChildren ? 1 : 0, uint32_t(LOCATION_CHANGE_SAME_DOCUMENT));
+#else
   if (ShouldAddURIVisit(aChannel) && updateGHistory && aAddToGlobalHistory) {
     nsCOMPtr<nsIURI> previousURI;
     uint32_t previousFlags = 0;
@@ -15094,6 +15241,7 @@ bool nsDocShell::OnNewURI(nsIURI* aURI, nsIChannel* aChannel,
   // aCloneSHChildren exactly means "we are not loading a new document".
   uint32_t locationFlags =
       aCloneSHChildren ? uint32_t(LOCATION_CHANGE_SAME_DOCUMENT) : 0;
+#endif
 
   bool onLocationChangeNeeded =
       SetCurrentURI(aURI, aChannel, false,
@@ -15107,6 +15255,46 @@ bool nsDocShell::OnNewURI(nsIURI* aURI, nsIChannel* aChannel,
 }
 
 Maybe<Wireframe> nsDocShell::GetWireframe() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool collectWireFrame =
+      fb_media_dsh15_should_collect_wireframe(
+          StaticPrefs::browser_history_collectWireframes() ? 1 : 0,
+          mBrowsingContext->IsTopContent() ? 1 : 0,
+          mActiveEntry ? 1 : 0) != 0;
+
+  if (!collectWireFrame) {
+    return Nothing();
+  }
+
+  RefPtr<Document> doc = mDocumentViewer->GetDocument();
+  Nullable<Wireframe> wireframe;
+  doc->GetWireframeWithoutFlushing(false, wireframe);
+  if (fb_media_dsh15_is_wireframe_null(wireframe.IsNull() ? 1 : 0)) {
+    return Nothing();
+  }
+  return Some(wireframe.Value());
+}
+
+bool nsDocShell::CollectWireframe() {
+  Maybe<Wireframe> wireframe = GetWireframe();
+  if (fb_media_dsh15_is_wireframe_nothing(wireframe.isNothing() ? 1 : 0)) {
+    return false;
+  }
+
+  if (fb_media_dsh15_is_wireframe_parent(XRE_IsParentProcess() ? 1 : 0)) {
+    SessionHistoryEntry* entry =
+        mBrowsingContext->Canonical()->GetActiveSessionHistoryEntry();
+    if (fb_media_dsh15_is_wireframe_has_entry(entry ? 1 : 0)) {
+      entry->SetWireframe(wireframe);
+    }
+  } else {
+    (void)ContentChild::GetSingleton()->SendSessionHistoryEntryWireframe(
+        mBrowsingContext, wireframe.ref());
+  }
+
+  return true;
+}
+#else
   const bool collectWireFrame =
       StaticPrefs::browser_history_collectWireframes() &&
       mBrowsingContext->IsTopContent() && mActiveEntry;
@@ -15143,6 +15331,7 @@ bool nsDocShell::CollectWireframe() {
 
   return true;
 }
+#endif
 
 //*****************************************************************************
 // nsDocShell: Session History
@@ -15209,12 +15398,26 @@ nsresult nsDocShell::AddState(JS::Handle<JS::Value> aData,
 
   // Don't clobber the load type of an existing network load.
   Maybe<AutoRestore<uint32_t>> loadTypeResetter;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh15_should_reset_addstate_lt(
+          JustStartedNetworkLoad() ? 1 : 0,
+          StaticPrefs::
+                  docshell_shistory_sameDocumentNavigationOverridesLoadType()
+              ? 1
+              : 0,
+          document->NodePrincipal()->IsURIInPrefList(
+              "docshell.shistory.sameDocumentNavigationOverridesLoadType."
+              "forceDisable")
+              ? 1
+              : 0)) {
+#else
   if (JustStartedNetworkLoad() ||
       (StaticPrefs::
            docshell_shistory_sameDocumentNavigationOverridesLoadType() &&
        !document->NodePrincipal()->IsURIInPrefList(
            "docshell.shistory.sameDocumentNavigationOverridesLoadType."
            "forceDisable"))) {
+#endif
     loadTypeResetter.emplace(mLoadType);
   }
 
@@ -15229,6 +15432,20 @@ nsresult nsDocShell::AddState(JS::Handle<JS::Value> aData,
   // to the InitFromJSVal() call.
   {
     RefPtr<Document> origDocument = GetDocument();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh15_is_addstate_no_orig_doc(origDocument ? 1 : 0)) {
+      return NS_ERROR_DOM_SECURITY_ERR;
+    }
+    nsCOMPtr<nsIPrincipal> origPrincipal = origDocument->NodePrincipal();
+
+    scContainer = new nsStructuredCloneContainer();
+    rv = scContainer->InitFromJSVal(aData, aCx);
+    NS_ENSURE_SUCCESS(rv, rv);
+
+    RefPtr<Document> newDocument = GetDocument();
+    if (fb_media_dsh15_is_addstate_doc_changed(newDocument == document ? 1
+                                                                       : 0)) {
+#else
     if (!origDocument) {
       return NS_ERROR_DOM_SECURITY_ERR;
     }
@@ -15241,6 +15458,7 @@ nsresult nsDocShell::AddState(JS::Handle<JS::Value> aData,
     RefPtr<Document> newDocument = GetDocument();
     // document is known to be not-null
     if (newDocument != document) {
+#endif
       return NS_ERROR_DOM_SECURITY_ERR;
     }
     nsCOMPtr<nsIPrincipal> newPrincipal = newDocument->NodePrincipal();
@@ -15252,9 +15470,13 @@ nsresult nsDocShell::AddState(JS::Handle<JS::Value> aData,
 
   // Check that the state object isn't too long.
   int32_t maxStateObjSize = StaticPrefs::browser_history_maxStateObjectSize();
+#ifdef MOZ_FIREBLOOD_GECKO
+  maxStateObjSize = fb_media_dsh15_clamp_max_state_obj_size(maxStateObjSize);
+#else
   if (maxStateObjSize < 0) {
     maxStateObjSize = 0;
   }
+#endif
 
   uint64_t scSize;
   rv = scContainer->GetSerializedNBytes(&scSize);
@@ -15267,6 +15489,70 @@ nsresult nsDocShell::AddState(JS::Handle<JS::Value> aData,
   // step 7.
   bool equalURIs = true;
   nsCOMPtr<nsIURI> currentURI;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh15_is_addstate_has_cur_uri(mCurrentURI ? 1 : 0)) {
+    currentURI = nsIOService::CreateExposableURI(mCurrentURI);
+  } else {
+    currentURI = mCurrentURI;
+  }
+  nsCOMPtr<nsIURI> newURI;
+  if (fb_media_dsh15_is_addstate_empty_url(
+          static_cast<uint32_t>(aURL.Length()))) {
+    newURI = currentURI;
+  } else {
+    nsIURI* docBaseURI = document->GetDocBaseURI();
+    if (fb_media_dsh15_is_addstate_no_doc_base(docBaseURI ? 1 : 0)) {
+      return NS_ERROR_FAILURE;
+    }
+
+    nsAutoCString spec;
+    docBaseURI->GetSpec(spec);
+
+    rv = NS_NewURI(getter_AddRefs(newURI), aURL,
+                   document->GetDocumentCharacterSet(), docBaseURI);
+
+    if (fb_media_dsh15_is_addstate_uri_failed(NS_FAILED(rv) ? 1 : 0)) {
+      return NS_ERROR_DOM_SECURITY_ERR;
+    }
+
+    if (fb_media_dsh15_is_addstate_cannot_rewrite(
+            document->CanRewriteURL(newURI) ? 1 : 0)) {
+      return NS_ERROR_DOM_SECURITY_ERR;
+    }
+
+    if (fb_media_dsh15_is_addstate_has_cur_uri(currentURI ? 1 : 0)) {
+      currentURI->Equals(newURI, &equalURIs);
+    } else {
+      equalURIs = false;
+    }
+  }
+
+  if (fb_media_dsh15_is_addstate_rate_limited(
+          mBrowsingContext->CheckNavigationRateLimit(aCallerType) ? 1 : 0)) {
+    return NS_OK;
+  }
+
+  if (nsCOMPtr<nsPIDOMWindowInner> window = document->GetInnerWindow()) {
+    if (RefPtr<Navigation> navigation = window->Navigation()) {
+      bool shouldContinue = navigation->FirePushReplaceReloadNavigateEvent(
+          aCx,
+          fb_media_dsh15_is_addstate_rep_nav_type(aReplace ? 1 : 0)
+              ? NavigationType::Replace
+              : NavigationType::Push,
+          newURI,
+          /* aIsSameDocument */ true,
+          /* aUserInvolvement */ Nothing(),
+          /* aSourceElement */ nullptr, /* aFormDataEntryList */ nullptr,
+          /* aNavigationAPIState */ nullptr, scContainer);
+
+      if (fb_media_dsh15_is_addstate_abort_nav(
+              shouldContinue ? 1 : 0,
+              GetExtantDocument() == document ? 1 : 0)) {
+        return NS_OK;
+      }
+    }
+  }
+#else
   if (mCurrentURI) {
     currentURI = nsIOService::CreateExposableURI(mCurrentURI);
   } else {
@@ -15328,6 +15614,7 @@ nsresult nsDocShell::AddState(JS::Handle<JS::Value> aData,
       }
     }
   }
+#endif
 
   // Step 10
   // Run #url-and-history-update-steps
@@ -15355,6 +15642,73 @@ nsresult nsDocShell::UpdateURLAndHistory(
   //    to "replace".
   //
   // Also, if there is no session history, always treat it as a replace.
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool isReplace =
+      fb_media_dsh15_is_upd_url_replace(
+          aHistoryHandling == NavigationHistoryBehavior::Replace ? 1 : 0,
+          aDocument->IsInitialDocument() ? 1 : 0, mActiveEntry ? 1 : 0) != 0;
+
+  aDocument->DoNotifyPossibleTitleChange();
+
+  bool sameExceptHashes = true;
+  aNewURI->EqualsExceptRef(aCurrentURI, &sameExceptHashes);
+  bool uriWasModified =
+      fb_media_dsh15_is_upd_url_modified(
+          sameExceptHashes ? 1 : 0, mActiveEntry ? 1 : 0,
+          (mActiveEntry && mActiveEntry->GetURIWasModified()) ? 1 : 0) != 0;
+
+  mLoadType = LOAD_PUSHSTATE;
+
+  RefPtr<SessionHistoryEntry> newSHEntry;
+  if (fb_media_dsh15_is_upd_url_not_replace(isReplace ? 1 : 0)) {
+    RefPtr<ChildSHistory> shistory = GetRootSessionHistory();
+    if (fb_media_dsh15_is_upd_url_has_shistory(shistory ? 1 : 0)) {
+      shistory->RemovePendingHistoryNavigations();
+    }
+
+    nsPoint scrollPos = GetCurScrollPos();
+
+    bool scrollRestorationIsManual;
+    scrollRestorationIsManual = mActiveEntry->GetScrollRestorationIsManual();
+
+    nsCOMPtr<nsIPolicyContainer> policyContainer =
+        aDocument->GetPolicyContainer();
+
+    MOZ_LOG(gSHLog, LogLevel::Debug,
+            ("nsDocShell %p UpdateActiveEntry (not replacing)", this));
+
+    nsString title(mActiveEntry->GetTitle());
+    nsCOMPtr<nsIReferrerInfo> referrerInfo = mActiveEntry->GetReferrerInfo();
+
+    UpdateActiveEntry(false,
+                      /* aPreviousScrollPos = */ Some(scrollPos), aNewURI,
+                      /* aReferrerInfo = */ referrerInfo,
+                      /* aTriggeringPrincipal = */ aDocument->NodePrincipal(),
+                      policyContainer, title, scrollRestorationIsManual, aData,
+                      uriWasModified);
+  } else {
+    MOZ_LOG(gSHLog, LogLevel::Debug,
+            ("nsDocShell %p UpdateActiveEntry (replacing) mActiveEntry %p",
+             this, mActiveEntry.get()));
+    nsString title;
+    nsCOMPtr<nsIReferrerInfo> referrerInfo;
+    if (fb_media_dsh15_is_upd_url_has_active(mActiveEntry ? 1 : 0)) {
+      title = mActiveEntry->GetTitle();
+      referrerInfo = mActiveEntry->GetReferrerInfo();
+    } else {
+      referrerInfo = nullptr;
+    }
+    UpdateActiveEntry(
+        true, /* aPreviousScrollPos = */ Nothing(), aNewURI,
+        /* aReferrerInfo = */ referrerInfo, aDocument->NodePrincipal(),
+        aDocument->GetPolicyContainer(), title,
+        mActiveEntry && mActiveEntry->GetScrollRestorationIsManual(), aData,
+        uriWasModified);
+  }
+
+  if (fb_media_dsh15_should_upd_url_loc_change(aEqualURIs ? 1 : 0,
+                                               mIsBeingDestroyed ? 1 : 0)) {
+#else
   bool isReplace = aHistoryHandling == NavigationHistoryBehavior::Replace ||
                    aDocument->IsInitialDocument() || !mActiveEntry;
 
@@ -15460,6 +15814,7 @@ nsresult nsDocShell::UpdateURLAndHistory(
   // If the docshell is shutting down, don't update the document URI, as we
   // can't load into a docshell that is being destroyed.
   if (!aEqualURIs && !mIsBeingDestroyed) {
+#endif
     aDocument->SetDocumentURI(aNewURI);
     SetCurrentURI(aNewURI, nullptr, /* aFireLocationChange */ true,
                   /* aIsInitialAboutBlank */ false,
@@ -15489,7 +15844,13 @@ nsresult nsDocShell::UpdateURLAndHistory(
     // newEntry, and historyHandling.
     navigation->UpdateEntriesForSameDocumentNavigation(
         mActiveEntry.get(),
+#ifdef MOZ_FIREBLOOD_GECKO
+        fb_media_dsh15_is_upd_url_rep_flag_val(isReplace ? 1 : 0)
+            ? NavigationType::Replace
+            : NavigationType::Push,
+#else
         isReplace ? NavigationType::Replace : NavigationType::Push,
+#endif
         aFiredNavigateEvent);
   }
 
@@ -15498,7 +15859,16 @@ nsresult nsDocShell::UpdateURLAndHistory(
 
 NS_IMETHODIMP
 nsDocShell::GetCurrentScrollRestorationIsManual(bool* aIsManual) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aIsManual =
+      fb_media_dsh15_is_scroll_rest_manual_cur(
+          mActiveEntry ? 1 : 0,
+          (mActiveEntry && mActiveEntry->GetScrollRestorationIsManual()) ? 1
+                                                                         : 0) !=
+      0;
+#else
   *aIsManual = mActiveEntry && mActiveEntry->GetScrollRestorationIsManual();
+#endif
   return NS_OK;
 }
 
