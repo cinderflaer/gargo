@@ -4,6 +4,10 @@
 
 #include "IDBDatabase.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "IDBEvents.h"
 #include "IDBFactory.h"
 #include "IDBIndex.h"
@@ -105,7 +109,12 @@ class DatabaseFile final : public PBackgroundIDBDatabaseFileChild {
     MOZ_ASSERT(mDatabase);
     mDatabase->AssertIsOnOwningThread();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_idbd_not_deletion(static_cast<uint32_t>(aWhy),
+                                 static_cast<uint32_t>(Deletion))) {
+#else
     if (aWhy != Deletion) {
+#endif
       RefPtr<IDBDatabase> database = mDatabase;
       database->NoteFinishedFileActor(this);
     }
@@ -633,7 +642,13 @@ RefPtr<IDBTransaction> IDBDatabase::Transaction(
 
   transaction->SetBackgroundActor(actor);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_idbd_is_cleanup_mode(
+          static_cast<uint32_t>(mode),
+          static_cast<uint32_t>(IDBTransaction::Mode::Cleanup))) {
+#else
   if (mode == IDBTransaction::Mode::Cleanup) {
+#endif
     ExpireFileActors(/* aExpireAll */ true);
   }
 
@@ -948,7 +963,12 @@ IDBDatabase::Observer::Observe(nsISupports* aSubject, const char* aTopic,
       uint64_t windowId;
       MOZ_ALWAYS_SUCCEEDS(supportsInt->GetData(&windowId));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_idbd_same_window_id(static_cast<uint64_t>(windowId),
+                                     static_cast<uint64_t>(mWindowId))) {
+#else
       if (windowId == mWindowId) {
+#endif
         RefPtr<IDBDatabase> database = mWeakDatabase;
         mWeakDatabase = nullptr;
 
@@ -1020,7 +1040,12 @@ nsresult IDBDatabase::RenameIndex(int64_t aObjectStoreId, int64_t aIndexId,
   for (uint32_t objCount = objectStores.Length(), objIndex = 0;
        objIndex < objCount; objIndex++) {
     const ObjectStoreSpec& objSpec = objectStores[objIndex];
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_idbd_same_store_id(static_cast<int64_t>(objSpec.metadata().id()),
+                                  static_cast<int64_t>(aObjectStoreId))) {
+#else
     if (objSpec.metadata().id() == aObjectStoreId) {
+#endif
       foundObjectStoreSpec = &objectStores[objIndex];
       break;
     }

@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/MIDIAccess.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "MIDILog.h"
 #include "ipc/IPCMessageUtils.h"
 #include "mozilla/dom/Document.h"
@@ -87,8 +91,21 @@ void MIDIAccess::FireConnectionEvent(MIDIPort* aPort) {
   nsAutoString id;
   aPort->GetId(id);
   ErrorResult rv;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_macc_is_disconnected(
+          static_cast<uint32_t>(aPort->State()),
+          static_cast<uint32_t>(MIDIPortDeviceState::Disconnected))) {
+#else
   if (aPort->State() == MIDIPortDeviceState::Disconnected) {
+#endif
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_macc_is_input_present(
+            static_cast<uint32_t>(aPort->Type()),
+            static_cast<uint32_t>(MIDIPortType::Input),
+            mInputMap->Has(id) ? 1u : 0u)) {
+#else
     if (aPort->Type() == MIDIPortType::Input && mInputMap->Has(id)) {
+#endif
       MIDIInputMap_Binding::MaplikeHelpers::Delete(mInputMap, aPort->StableId(),
                                                    rv);
       mInputMap->Remove(id);
@@ -107,7 +124,14 @@ void MIDIAccess::FireConnectionEvent(MIDIPort* aPort) {
     // this means a port that was disconnected has been reconnected, with the
     // port owner holding the object during that time, and we should add that
     // port object to our maps again.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_macc_is_input_missing(
+            static_cast<uint32_t>(aPort->Type()),
+            static_cast<uint32_t>(MIDIPortType::Input),
+            mInputMap->Has(id) ? 1u : 0u)) {
+#else
     if (aPort->Type() == MIDIPortType::Input && !mInputMap->Has(id)) {
+#endif
       if (NS_WARN_IF(rv.Failed())) {
         LOG("Input port not found");
         return;
@@ -144,7 +168,12 @@ void MIDIAccess::MaybeCreateMIDIPort(const MIDIPortInfo& aInfo,
   nsAutoString id(aInfo.id());
   MIDIPortType type = aInfo.type();
   RefPtr<MIDIPort> port;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_macc_is_input(static_cast<uint32_t>(type),
+                           static_cast<uint32_t>(MIDIPortType::Input))) {
+#else
   if (type == MIDIPortType::Input) {
+#endif
     if (mInputMap->Has(id) || NS_WARN_IF(aRv.Failed())) {
       // We already have the port in our map.
       return;

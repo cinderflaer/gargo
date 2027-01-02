@@ -4,6 +4,10 @@
 
 #include "WebAuthnArgs.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "WebAuthnEnumStrings.h"
 #include "WebAuthnUtil.h"
 #include "mozilla/dom/PWebAuthnTransactionParent.h"
@@ -153,7 +157,13 @@ WebAuthnRegisterArgs::GetPrf(bool* aPrf) {
 NS_IMETHODIMP
 WebAuthnRegisterArgs::GetPrfEvalFirst(nsTArray<uint8_t>& aEvalFirst) {
   for (const WebAuthnExtension& ext : mInfo.Extensions()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_waa_is_prf_ext(
+            static_cast<uint32_t>(ext.type()),
+            static_cast<uint32_t>(WebAuthnExtension::TWebAuthnExtensionPrf))) {
+#else
     if (ext.type() == WebAuthnExtension::TWebAuthnExtensionPrf) {
+#endif
       Maybe<WebAuthnExtensionPrfValues> eval =
           ext.get_WebAuthnExtensionPrf().eval();
       if (eval.isSome()) {
@@ -170,7 +180,13 @@ WebAuthnRegisterArgs::GetPrfEvalFirst(nsTArray<uint8_t>& aEvalFirst) {
 NS_IMETHODIMP
 WebAuthnRegisterArgs::GetPrfEvalSecond(nsTArray<uint8_t>& aEvalSecond) {
   for (const WebAuthnExtension& ext : mInfo.Extensions()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_waa_is_prf_ext(
+            static_cast<uint32_t>(ext.type()),
+            static_cast<uint32_t>(WebAuthnExtension::TWebAuthnExtensionPrf))) {
+#else
     if (ext.type() == WebAuthnExtension::TWebAuthnExtensionPrf) {
+#endif
       Maybe<WebAuthnExtensionPrfValues> eval =
           ext.get_WebAuthnExtensionPrf().eval();
       if (eval.isSome() && eval->secondMaybe()) {
@@ -353,7 +369,13 @@ WebAuthnSignArgs::GetAllowListTransports(
 NS_IMETHODIMP
 WebAuthnSignArgs::GetHmacCreateSecret(bool* aHmacCreateSecret) {
   for (const WebAuthnExtension& ext : mInfo.Extensions()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_waa_is_hmac_secret_ext(
+            static_cast<uint32_t>(ext.type()),
+            static_cast<uint32_t>(WebAuthnExtension::TWebAuthnExtensionHmacSecret))) {
+#else
     if (ext.type() == WebAuthnExtension::TWebAuthnExtensionHmacSecret) {
+#endif
       *aHmacCreateSecret =
           ext.get_WebAuthnExtensionHmacSecret().hmacCreateSecret();
       return NS_OK;
@@ -381,7 +403,13 @@ WebAuthnSignArgs::GetPrf(bool* aPrf) {
 NS_IMETHODIMP
 WebAuthnSignArgs::GetPrfEvalFirst(nsTArray<uint8_t>& aEvalFirst) {
   for (const WebAuthnExtension& ext : mInfo.Extensions()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_waa_is_prf_ext(
+            static_cast<uint32_t>(ext.type()),
+            static_cast<uint32_t>(WebAuthnExtension::TWebAuthnExtensionPrf))) {
+#else
     if (ext.type() == WebAuthnExtension::TWebAuthnExtensionPrf) {
+#endif
       Maybe<WebAuthnExtensionPrfValues> eval =
           ext.get_WebAuthnExtensionPrf().eval();
       if (eval.isSome()) {
@@ -398,7 +426,13 @@ WebAuthnSignArgs::GetPrfEvalFirst(nsTArray<uint8_t>& aEvalFirst) {
 NS_IMETHODIMP
 WebAuthnSignArgs::GetPrfEvalSecond(nsTArray<uint8_t>& aEvalSecond) {
   for (const WebAuthnExtension& ext : mInfo.Extensions()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_waa_is_prf_ext(
+            static_cast<uint32_t>(ext.type()),
+            static_cast<uint32_t>(WebAuthnExtension::TWebAuthnExtensionPrf))) {
+#else
     if (ext.type() == WebAuthnExtension::TWebAuthnExtensionPrf) {
+#endif
       Maybe<WebAuthnExtensionPrfValues> eval =
           ext.get_WebAuthnExtensionPrf().eval();
       if (eval.isSome() && eval->secondMaybe()) {
@@ -416,7 +450,13 @@ NS_IMETHODIMP
 WebAuthnSignArgs::GetPrfEvalByCredentialCredentialId(
     nsTArray<nsTArray<uint8_t>>& aCredentialIds) {
   for (const WebAuthnExtension& ext : mInfo.Extensions()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_waa_is_prf_ext(
+            static_cast<uint32_t>(ext.type()),
+            static_cast<uint32_t>(WebAuthnExtension::TWebAuthnExtensionPrf))) {
+#else
     if (ext.type() == WebAuthnExtension::TWebAuthnExtensionPrf) {
+#endif
       if (ext.get_WebAuthnExtensionPrf().evalByCredentialMaybe()) {
         for (const WebAuthnExtensionPrfEvalByCredentialEntry& entry :
              ext.get_WebAuthnExtensionPrf().evalByCredential()) {
@@ -435,7 +475,13 @@ NS_IMETHODIMP
 WebAuthnSignArgs::GetPrfEvalByCredentialEvalFirst(
     nsTArray<nsTArray<uint8_t>>& aEvalFirsts) {
   for (const WebAuthnExtension& ext : mInfo.Extensions()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_waa_is_prf_ext(
+            static_cast<uint32_t>(ext.type()),
+            static_cast<uint32_t>(WebAuthnExtension::TWebAuthnExtensionPrf))) {
+#else
     if (ext.type() == WebAuthnExtension::TWebAuthnExtensionPrf) {
+#endif
       if (ext.get_WebAuthnExtensionPrf().evalByCredentialMaybe()) {
         for (const WebAuthnExtensionPrfEvalByCredentialEntry& entry :
              ext.get_WebAuthnExtensionPrf().evalByCredential()) {
@@ -454,7 +500,13 @@ NS_IMETHODIMP
 WebAuthnSignArgs::GetPrfEvalByCredentialEvalSecondMaybe(
     nsTArray<bool>& aEvalSecondMaybes) {
   for (const WebAuthnExtension& ext : mInfo.Extensions()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_waa_is_prf_ext(
+            static_cast<uint32_t>(ext.type()),
+            static_cast<uint32_t>(WebAuthnExtension::TWebAuthnExtensionPrf))) {
+#else
     if (ext.type() == WebAuthnExtension::TWebAuthnExtensionPrf) {
+#endif
       if (ext.get_WebAuthnExtensionPrf().evalByCredentialMaybe()) {
         for (const WebAuthnExtensionPrfEvalByCredentialEntry& entry :
              ext.get_WebAuthnExtensionPrf().evalByCredential()) {
@@ -473,7 +525,13 @@ NS_IMETHODIMP
 WebAuthnSignArgs::GetPrfEvalByCredentialEvalSecond(
     nsTArray<nsTArray<uint8_t>>& aEvalSeconds) {
   for (const WebAuthnExtension& ext : mInfo.Extensions()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_waa_is_prf_ext(
+            static_cast<uint32_t>(ext.type()),
+            static_cast<uint32_t>(WebAuthnExtension::TWebAuthnExtensionPrf))) {
+#else
     if (ext.type() == WebAuthnExtension::TWebAuthnExtensionPrf) {
+#endif
       if (ext.get_WebAuthnExtensionPrf().evalByCredentialMaybe()) {
         for (const WebAuthnExtensionPrfEvalByCredentialEntry& entry :
              ext.get_WebAuthnExtensionPrf().evalByCredential()) {

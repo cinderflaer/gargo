@@ -4,6 +4,10 @@
 
 #include "txPatternParser.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <memory>
 
 #include "nsError.h"
@@ -51,12 +55,22 @@ nsresult txPatternParser::createUnionPattern(txExprLexer& aLexer,
   if (NS_FAILED(rv)) return rv;
 
   Token::Type type = aLexer.peek()->mType;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_txpp_is_end(static_cast<uint32_t>(type),
+                         static_cast<uint32_t>(Token::END))) {
+#else
   if (type == Token::END) {
+#endif
     aPattern = locPath;
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_txpp_not_union_op(static_cast<uint32_t>(type),
+                               static_cast<uint32_t>(Token::UNION_OP))) {
+#else
   if (type != Token::UNION_OP) {
+#endif
     delete locPath;
     return NS_ERROR_XPATH_PARSE_FAILURE;
   }
@@ -75,7 +89,12 @@ nsresult txPatternParser::createUnionPattern(txExprLexer& aLexer,
     type = aLexer.nextToken()->mType;
   } while (type == Token::UNION_OP);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_txpp_not_end(static_cast<uint32_t>(type),
+                          static_cast<uint32_t>(Token::END))) {
+#else
   if (type != Token::END) {
+#endif
     delete unionPattern;
     return NS_ERROR_XPATH_PARSE_FAILURE;
   }
@@ -131,7 +150,14 @@ nsresult txPatternParser::createLocPathPattern(txExprLexer& aLexer,
   }
 
   type = aLexer.peek()->mType;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_txpp_bad_step_op(isAbsolute ? 1u : 0u,
+                              static_cast<uint32_t>(type),
+                              static_cast<uint32_t>(Token::PARENT_OP),
+                              static_cast<uint32_t>(Token::ANCESTOR_OP))) {
+#else
   if (!isAbsolute && type != Token::PARENT_OP && type != Token::ANCESTOR_OP) {
+#endif
     aPattern = stepPattern;
     return NS_OK;
   }
@@ -168,7 +194,12 @@ nsresult txPatternParser::createLocPathPattern(txExprLexer& aLexer,
 nsresult txPatternParser::createIdPattern(txExprLexer& aLexer,
                                           txPattern*& aPattern) {
   // check for '(' Literal ')'
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_txpp_not_token(static_cast<uint32_t>(aLexer.peek()->mType),
+                            static_cast<uint32_t>(Token::LITERAL)))
+#else
   if (aLexer.peek()->mType != Token::LITERAL)
+#endif
     return NS_ERROR_XPATH_PARSE_FAILURE;
   const nsDependentSubstring& value = aLexer.nextToken()->Value();
   if (aLexer.nextToken()->mType != Token::R_PAREN)
@@ -181,7 +212,12 @@ nsresult txPatternParser::createKeyPattern(txExprLexer& aLexer,
                                            txIParseContext* aContext,
                                            txPattern*& aPattern) {
   // check for '(' Literal, Literal ')'
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_txpp_not_token(static_cast<uint32_t>(aLexer.peek()->mType),
+                            static_cast<uint32_t>(Token::LITERAL)))
+#else
   if (aLexer.peek()->mType != Token::LITERAL)
+#endif
     return NS_ERROR_XPATH_PARSE_FAILURE;
   const nsDependentSubstring& key = aLexer.nextToken()->Value();
   if (aLexer.nextToken()->mType != Token::COMMA &&

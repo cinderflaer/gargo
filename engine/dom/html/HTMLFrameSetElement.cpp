@@ -4,6 +4,10 @@
 
 #include "HTMLFrameSetElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/dom/Document.h"
 #include "mozilla/dom/EventHandlerBinding.h"
 #include "mozilla/dom/HTMLFrameSetElementBinding.h"
@@ -44,7 +48,12 @@ void HTMLFrameSetElement::BeforeSetAttr(int32_t aNamespaceID, nsAtom* aName,
       if (aValue) {
         size_t oldNumRows = mRowSpecs.Length();
         ParseRowCol(*aValue, mRowSpecs);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_fse_len_changed(static_cast<uint64_t>(mRowSpecs.Length()),
+                                   static_cast<uint64_t>(oldNumRows))) {
+#else
         if (mRowSpecs.Length() != oldNumRows) {
+#endif
           mCurrentRowColHint = nsChangeHint_ReconstructFrame;
         }
       }
@@ -52,7 +61,12 @@ void HTMLFrameSetElement::BeforeSetAttr(int32_t aNamespaceID, nsAtom* aName,
       if (aValue) {
         size_t oldNumCols = mColSpecs.Length();
         ParseRowCol(*aValue, mColSpecs);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_fse_cols_changed(static_cast<uint64_t>(mColSpecs.Length()),
+                                    static_cast<uint64_t>(oldNumCols))) {
+#else
         if (mColSpecs.Length() != oldNumCols) {
+#endif
           mCurrentRowColHint = nsChangeHint_ReconstructFrame;
         }
       }
@@ -191,7 +205,11 @@ nsresult HTMLFrameSetElement::ParseRowCol(const nsAttrValue& aValue,
     if (end > start) {
       size_t numberEnd = end;
       char16_t ch = spec.CharAt(numberEnd - 1);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_fse_is_aster(static_cast<uint16_t>(ch))) {
+#else
       if (sAster == ch) {
+#endif
         specs[i].mUnit = eFramesetUnit_Relative;
         numberEnd--;
       } else if (sPercent == ch) {
@@ -200,7 +218,11 @@ nsresult HTMLFrameSetElement::ParseRowCol(const nsAttrValue& aValue,
         // check for "*%"
         if (numberEnd > start) {
           ch = spec.CharAt(numberEnd - 1);
-          if (sAster == ch) {
+    #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_fse_is_aster(static_cast<uint16_t>(ch))) {
+#else
+      if (sAster == ch) {
+#endif
             specs[i].mUnit = eFramesetUnit_Relative;
             numberEnd--;
           }
@@ -212,7 +234,13 @@ nsresult HTMLFrameSetElement::ParseRowCol(const nsAttrValue& aValue,
       spec.Mid(token, start, numberEnd - start);
 
       // Treat * as 1*
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_fse_is_empty_rel(static_cast<uint32_t>(specs[i].mUnit),
+                                  static_cast<uint32_t>(eFramesetUnit_Relative),
+                                  static_cast<uint64_t>(token.Length()))) {
+#else
       if ((eFramesetUnit_Relative == specs[i].mUnit) && (0 == token.Length())) {
+#endif
         specs[i].mValue = 1;
       } else {
         // Otherwise just convert to integer.

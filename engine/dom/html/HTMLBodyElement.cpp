@@ -4,6 +4,10 @@
 
 #include "HTMLBodyElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "DocumentInlines.h"
 #include "mozilla/AttributeStyles.h"
 #include "mozilla/MappedDeclarationsBuilder.h"
@@ -76,7 +80,12 @@ void HTMLBodyElement::MapAttributesIntoRule(
   const nsAttrValue* value;
   // if marginwidth/marginheight are set, reflect them as 'margin'
   value = aBuilder.GetAttr(nsGkAtoms::marginwidth);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (value && fb_dom_hbody_is_int_attr(static_cast<uint32_t>(value->Type()),
+                                        static_cast<uint32_t>(nsAttrValue::eInteger))) {
+#else
   if (value && value->Type() == nsAttrValue::eInteger) {
+#endif
     bodyMarginWidth = value->GetIntegerValue();
     if (bodyMarginWidth < 0) {
       bodyMarginWidth = 0;
@@ -88,7 +97,12 @@ void HTMLBodyElement::MapAttributesIntoRule(
   }
 
   value = aBuilder.GetAttr(nsGkAtoms::marginheight);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (value && fb_dom_hbody_is_int_attr(static_cast<uint32_t>(value->Type()),
+                                        static_cast<uint32_t>(nsAttrValue::eInteger))) {
+#else
   if (value && value->Type() == nsAttrValue::eInteger) {
+#endif
     bodyMarginHeight = value->GetIntegerValue();
     if (bodyMarginHeight < 0) {
       bodyMarginHeight = 0;
@@ -102,9 +116,18 @@ void HTMLBodyElement::MapAttributesIntoRule(
   // topmargin (IE-attribute)
   // Sets both margin-top and margin-bottom.
   // See https://github.com/whatwg/html/issues/11879
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hbody_is_unset_margin(bodyMarginHeight)) {
+#else
   if (bodyMarginHeight == -1) {
+#endif
     value = aBuilder.GetAttr(nsGkAtoms::topmargin);
-    if (value && value->Type() == nsAttrValue::eInteger) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (value && fb_dom_hbody_is_int_attr(static_cast<uint32_t>(value->Type()),
+                                        static_cast<uint32_t>(nsAttrValue::eInteger))) {
+#else
+  if (value && value->Type() == nsAttrValue::eInteger) {
+#endif
       bodyTopMargin = value->GetIntegerValue();
       if (bodyTopMargin < 0) {
         bodyTopMargin = 0;
@@ -119,9 +142,18 @@ void HTMLBodyElement::MapAttributesIntoRule(
   // leftmargin (IE-attribute)
   // Sets both margin-left and margin-right.
   // See https://github.com/whatwg/html/issues/11879
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hbody_margin_changed(bodyMarginWidth, -1) == 0) {
+#else
   if (bodyMarginWidth == -1) {
+#endif
     value = aBuilder.GetAttr(nsGkAtoms::leftmargin);
-    if (value && value->Type() == nsAttrValue::eInteger) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (value && fb_dom_hbody_is_int_attr(static_cast<uint32_t>(value->Type()),
+                                        static_cast<uint32_t>(nsAttrValue::eInteger))) {
+#else
+  if (value && value->Type() == nsAttrValue::eInteger) {
+#endif
       bodyLeftMargin = value->GetIntegerValue();
       if (bodyLeftMargin < 0) {
         bodyLeftMargin = 0;
@@ -135,13 +167,21 @@ void HTMLBodyElement::MapAttributesIntoRule(
 
   // if marginwidth or marginheight is set in the <frame> and not set in the
   // <body> reflect them as margin in the <body>
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hbody_any_unset_margin(bodyMarginWidth, bodyMarginHeight)) {
+#else
   if (bodyMarginWidth == -1 || bodyMarginHeight == -1) {
+#endif
     if (nsDocShell* ds = nsDocShell::Cast(aBuilder.Document().GetDocShell())) {
       CSSIntSize margins = ds->GetFrameMargins();
       int32_t frameMarginWidth = margins.width;
       int32_t frameMarginHeight = margins.height;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_hbody_should_use_frame_margin(bodyMarginWidth, frameMarginWidth)) {
+#else
       if (bodyMarginWidth == -1 && frameMarginWidth >= 0) {
+#endif
         if (bodyLeftMargin == -1) {
           aBuilder.SetPixelValueIfUnset(eCSSProperty_margin_left,
                                         (float)frameMarginWidth);

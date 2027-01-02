@@ -4,6 +4,10 @@
 
 #include "BlobURLInputStream.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "BlobURL.h"
 #include "BlobURLChannel.h"
 #include "BlobURLProtocolHandler.h"
@@ -55,16 +59,31 @@ NS_IMETHODIMP BlobURLInputStream::Close() {
 NS_IMETHODIMP BlobURLInputStream::Available(uint64_t* aLength) {
   MutexAutoLock lock(mStateMachineMutex);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_blis_is_error(static_cast<uint32_t>(mState),
+                           static_cast<uint32_t>(State::ERROR))) {
+#else
   if (mState == State::ERROR) {
+#endif
     MOZ_ASSERT(NS_FAILED(mError));
     return mError;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_blis_is_closed(static_cast<uint32_t>(mState),
+                            static_cast<uint32_t>(State::CLOSED))) {
+#else
   if (mState == State::CLOSED) {
+#endif
     return NS_BASE_STREAM_CLOSED;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_blis_is_ready(static_cast<uint32_t>(mState),
+                           static_cast<uint32_t>(State::READY))) {
+#else
   if (mState == State::READY) {
+#endif
     MOZ_ASSERT(mAsyncInputStream);
     return mAsyncInputStream->Available(aLength);
   }
@@ -75,16 +94,31 @@ NS_IMETHODIMP BlobURLInputStream::Available(uint64_t* aLength) {
 NS_IMETHODIMP BlobURLInputStream::StreamStatus() {
   MutexAutoLock lock(mStateMachineMutex);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_blis_is_error(static_cast<uint32_t>(mState),
+                           static_cast<uint32_t>(State::ERROR))) {
+#else
   if (mState == State::ERROR) {
+#endif
     MOZ_ASSERT(NS_FAILED(mError));
     return mError;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_blis_is_closed(static_cast<uint32_t>(mState),
+                            static_cast<uint32_t>(State::CLOSED))) {
+#else
   if (mState == State::CLOSED) {
+#endif
     return NS_BASE_STREAM_CLOSED;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_blis_is_ready(static_cast<uint32_t>(mState),
+                           static_cast<uint32_t>(State::READY))) {
+#else
   if (mState == State::READY) {
+#endif
     MOZ_ASSERT(mAsyncInputStream);
     return mAsyncInputStream->StreamStatus();
   }
@@ -95,7 +129,12 @@ NS_IMETHODIMP BlobURLInputStream::StreamStatus() {
 NS_IMETHODIMP BlobURLInputStream::Read(char* aBuffer, uint32_t aCount,
                                        uint32_t* aReadCount) {
   MutexAutoLock lock(mStateMachineMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_blis_is_error(static_cast<uint32_t>(mState),
+                           static_cast<uint32_t>(State::ERROR))) {
+#else
   if (mState == State::ERROR) {
+#endif
     MOZ_ASSERT(NS_FAILED(mError));
     return mError;
   }
@@ -104,12 +143,22 @@ NS_IMETHODIMP BlobURLInputStream::Read(char* aBuffer, uint32_t aCount,
   // A read count of 0 should indicate closed or consumed stream.
   // See:
   // https://searchfox.org/mozilla-central/rev/559b25eb41c1cbffcb90a34e008b8288312fcd25/xpcom/io/nsIInputStream.idl#104
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_blis_is_closed(static_cast<uint32_t>(mState),
+                            static_cast<uint32_t>(State::CLOSED))) {
+#else
   if (mState == State::CLOSED) {
+#endif
     *aReadCount = 0;
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_blis_is_ready(static_cast<uint32_t>(mState),
+                           static_cast<uint32_t>(State::READY))) {
+#else
   if (mState == State::READY) {
+#endif
     MOZ_ASSERT(mAsyncInputStream);
     nsresult rv = mAsyncInputStream->Read(aBuffer, aCount, aReadCount);
     if (NS_SUCCEEDED(rv) && aReadCount && !*aReadCount) {
@@ -138,7 +187,12 @@ NS_IMETHODIMP BlobURLInputStream::IsNonBlocking(bool* aNonBlocking) {
 // from nsIAsyncInputStream interface
 NS_IMETHODIMP BlobURLInputStream::CloseWithStatus(nsresult aStatus) {
   MutexAutoLock lock(mStateMachineMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_blis_is_ready(static_cast<uint32_t>(mState),
+                           static_cast<uint32_t>(State::READY))) {
+#else
   if (mState == State::READY) {
+#endif
     MOZ_ASSERT(mAsyncInputStream);
     mAsyncInputStream->CloseWithStatus(aStatus);
   }
@@ -154,7 +208,12 @@ NS_IMETHODIMP BlobURLInputStream::AsyncWait(nsIInputStreamCallback* aCallback,
                                             nsIEventTarget* aEventTarget) {
   MutexAutoLock lock(mStateMachineMutex);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_blis_is_error(static_cast<uint32_t>(mState),
+                           static_cast<uint32_t>(State::ERROR))) {
+#else
   if (mState == State::ERROR) {
+#endif
     MOZ_ASSERT(NS_FAILED(mError));
     return NS_ERROR_FAILURE;
   }
@@ -192,7 +251,12 @@ NS_IMETHODIMP BlobURLInputStream::AsyncWait(nsIInputStreamCallback* aCallback,
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_blis_is_ready(static_cast<uint32_t>(mState),
+                           static_cast<uint32_t>(State::READY))) {
+#else
   if (mState == State::READY) {
+#endif
     // Ask the blob's input stream if reading is possible or not
     return mAsyncInputStream->AsyncWait(
         mAsyncWaitCallback ? this : nullptr, mAsyncWaitFlags,
@@ -208,16 +272,31 @@ NS_IMETHODIMP BlobURLInputStream::AsyncWait(nsIInputStreamCallback* aCallback,
 NS_IMETHODIMP BlobURLInputStream::Length(int64_t* aLength) {
   MutexAutoLock lock(mStateMachineMutex);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_blis_is_closed(static_cast<uint32_t>(mState),
+                            static_cast<uint32_t>(State::CLOSED))) {
+#else
   if (mState == State::CLOSED) {
+#endif
     return NS_BASE_STREAM_CLOSED;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_blis_is_error(static_cast<uint32_t>(mState),
+                           static_cast<uint32_t>(State::ERROR))) {
+#else
   if (mState == State::ERROR) {
+#endif
     MOZ_ASSERT(NS_FAILED(mError));
     return NS_ERROR_FAILURE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_blis_is_ready(static_cast<uint32_t>(mState),
+                           static_cast<uint32_t>(State::READY))) {
+#else
   if (mState == State::READY) {
+#endif
     *aLength = mBlobSize;
     return NS_OK;
   }
@@ -229,7 +308,12 @@ NS_IMETHODIMP BlobURLInputStream::AsyncLengthWait(
     nsIInputStreamLengthCallback* aCallback, nsIEventTarget* aEventTarget) {
   MutexAutoLock lock(mStateMachineMutex);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_blis_is_error(static_cast<uint32_t>(mState),
+                           static_cast<uint32_t>(State::ERROR))) {
+#else
   if (mState == State::ERROR) {
+#endif
     MOZ_ASSERT(NS_FAILED(mError));
     return mError;
   }

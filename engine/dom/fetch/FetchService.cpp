@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/FetchService.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "FetchLog.h"
 #include "FetchParent.h"
 #include "mozilla/BasePrincipal.h"
@@ -256,7 +260,12 @@ RefPtr<FetchServicePromises> FetchService::FetchInstance::Fetch() {
       net::ClassificationFlags({0, 0})  // TrackingFlags
   );
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_fsvc_is_worker_fetch(static_cast<uint32_t>(mArgsType),
+                                  static_cast<uint32_t>(FetchArgsType::WorkerFetch))) {
+#else
   if (mArgsType == FetchArgsType::WorkerFetch) {
+#endif
     auto& args = mArgs.as<WorkerFetchArgs>();
     mFetchDriver->SetWorkerScript(args.mWorkerScript);
     mFetchDriver->SetClientInfo(args.mClientInfo);
@@ -270,7 +279,12 @@ RefPtr<FetchServicePromises> FetchService::FetchInstance::Fetch() {
     mFetchDriver->SetIsOn3PCBExceptionList(args.mIsOn3PCBExceptionList);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_fsvc_is_main_fetch(static_cast<uint32_t>(mArgsType),
+                                static_cast<uint32_t>(FetchArgsType::MainThreadFetch))) {
+#else
   if (mArgsType == FetchArgsType::MainThreadFetch) {
+#endif
     auto& args = mArgs.as<MainThreadFetchArgs>();
     mFetchDriver->SetClientInfo(args.mClientInfo);
     mFetchDriver->SetAssociatedBrowsingContextID(
@@ -385,7 +399,13 @@ void FetchService::FetchInstance::OnResponseEnd(
   }
 
   MOZ_ASSERT(mRequest);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_fsvc_is_not_nav_preload(
+          static_cast<uint32_t>(mArgsType),
+          static_cast<uint32_t>(FetchArgsType::NavigationPreload))) {
+#else
   if (mArgsType != FetchArgsType::NavigationPreload) {
+#endif
     FlushConsoleReport();
     nsCOMPtr<nsIRunnable> r = NS_NewRunnableFunction(
         __func__,
@@ -407,7 +427,12 @@ void FetchService::FetchInstance::OnResponseEnd(
     mArgs.as<WorkerFetchArgs>().mResponseEndPromiseHolder.Complete();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_fsvc_is_aborted(static_cast<uint32_t>(aReason),
+                             static_cast<uint32_t>(eAborted))) {
+#else
   if (aReason == eAborted) {
+#endif
     // If ResponseAvailablePromise has not resolved yet, resolved with
     // NS_ERROR_DOM_ABORT_ERR response. If the promise is already resolved,
     // this will have no effect.
@@ -552,7 +577,13 @@ void FetchService::FetchInstance::OnReportPerformanceTiming() {
   }
   timing.timingData() = performanceTiming->ToIPC();
   // Force replace initiatorType for ServiceWorkerNavgationPreload.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_fsvc_is_nav_preload(
+          static_cast<uint32_t>(mArgsType),
+          static_cast<uint32_t>(FetchArgsType::NavigationPreload))) {
+#else
   if (mArgsType == FetchArgsType::NavigationPreload) {
+#endif
     timing.initiatorType() = u"navigation"_ns;
   } else if (!mActorDying) {
     nsCOMPtr<nsIRunnable> r = NS_NewRunnableFunction(
@@ -597,11 +628,21 @@ void FetchService::FetchInstance::OnNotifyNetworkMonitorAlternateStack(
 }
 
 nsID FetchService::FetchInstance::GetActorID() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_fsvc_is_worker_fetch(static_cast<uint32_t>(mArgsType),
+                                  static_cast<uint32_t>(FetchArgsType::WorkerFetch))) {
+#else
   if (mArgsType == FetchArgsType::WorkerFetch) {
+#endif
     return mArgs.as<WorkerFetchArgs>().mActorID;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_fsvc_is_main_fetch(static_cast<uint32_t>(mArgsType),
+                                static_cast<uint32_t>(FetchArgsType::MainThreadFetch))) {
+#else
   if (mArgsType == FetchArgsType::MainThreadFetch) {
+#endif
     return mArgs.as<MainThreadFetchArgs>().mActorID;
   }
 
@@ -612,11 +653,21 @@ nsID FetchService::FetchInstance::GetActorID() {
 
 nsCOMPtr<nsISerialEventTarget>
 FetchService::FetchInstance::GetBackgroundEventTarget() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_fsvc_is_worker_fetch(static_cast<uint32_t>(mArgsType),
+                                  static_cast<uint32_t>(FetchArgsType::WorkerFetch))) {
+#else
   if (mArgsType == FetchArgsType::WorkerFetch) {
+#endif
     return mArgs.as<WorkerFetchArgs>().mEventTarget;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_fsvc_is_main_fetch(static_cast<uint32_t>(mArgsType),
+                                static_cast<uint32_t>(FetchArgsType::MainThreadFetch))) {
+#else
   if (mArgsType == FetchArgsType::MainThreadFetch) {
+#endif
     return mArgs.as<MainThreadFetchArgs>().mEventTarget;
   }
 

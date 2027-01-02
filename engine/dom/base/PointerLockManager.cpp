@@ -4,6 +4,10 @@
 
 #include "PointerLockManager.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/AsyncEventDispatcher.h"
 #include "mozilla/EventStateManager.h"
 #include "mozilla/Logging.h"
@@ -184,7 +188,13 @@ static bool IsPopupOpened() {
   pm->GetVisiblePopups(popups, true);
 
   for (nsMenuPopupFrame* popup : popups) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_plm_not_tooltip(
+            static_cast<uint32_t>(popup->GetPopupType()),
+            static_cast<uint32_t>(widget::PopupType::Tooltip))) {
+#else
     if (popup->GetPopupType() != widget::PopupType::Tooltip) {
+#endif
       return true;
     }
   }
@@ -479,7 +489,12 @@ void PointerLockManager::SetLockedRemoteTarget(BrowserParent* aBrowserParent,
   MOZ_ASSERT(aBrowserParent);
 
   if (sLockedRemoteTarget) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_plm_diff_target(reinterpret_cast<uintptr_t>(sLockedRemoteTarget),
+                               reinterpret_cast<uintptr_t>(aBrowserParent))) {
+#else
     if (sLockedRemoteTarget != aBrowserParent) {
+#endif
       aError = "PointerLockDeniedInUse"_ns;
     }
     return;
@@ -535,7 +550,12 @@ void PointerLockManager::SetLockedRemoteTarget(BrowserParent* aBrowserParent,
 void PointerLockManager::ReleaseLockedRemoteTarget(
     BrowserParent* aBrowserParent) {
   MOZ_ASSERT(XRE_IsParentProcess());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_plm_same_target(reinterpret_cast<uintptr_t>(sLockedRemoteTarget),
+                             reinterpret_cast<uintptr_t>(aBrowserParent))) {
+#else
   if (sLockedRemoteTarget == aBrowserParent) {
+#endif
     MOZ_POINTERLOCK_LOG("Release locked remote target 0x%p",
                         sLockedRemoteTarget);
     sLockedRemoteTarget = nullptr;
@@ -616,7 +636,12 @@ PointerLockManager::PointerLockRequest::Run() {
     // just grant it without user input check.
     if (!error && pointerLockedElement) {
       // Apply new options on the existing lock.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_plm_unadj_changed(sIsLockUnadjustedMovement ? 1u : 0u,
+                                   mUnadjustedMovement ? 1u : 0u)) {
+#else
       if (sIsLockUnadjustedMovement != mUnadjustedMovement) {
+#endif
         nsCOMPtr<nsIWidget> widget = GetWidgetForDocument(document);
         if (NS_WARN_IF(!widget)) {
           FailWith(document, promise, "PointerLockDeniedFailedToLock");

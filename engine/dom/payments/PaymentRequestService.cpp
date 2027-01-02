@@ -4,6 +4,10 @@
 
 #include "PaymentRequestService.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "BasicCardPayment.h"
 #include "mozilla/ClearOnShutdown.h"
 #include "mozilla/dom/BasicCardPaymentBinding.h"
@@ -410,7 +414,13 @@ PaymentRequestService::RespondPayment(nsIPaymentActionResponse* aResponse) {
       uint32_t acceptStatus;
       rv = response->GetAcceptStatus(&acceptStatus);
       NS_ENSURE_SUCCESS(rv, rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_prs_not_accepted(
+              static_cast<uint32_t>(acceptStatus),
+              static_cast<uint32_t>(nsIPaymentActionResponse::PAYMENT_ACCEPTED))) {
+#else
       if (acceptStatus != nsIPaymentActionResponse::PAYMENT_ACCEPTED) {
+#endif
         // Check if rejecting the showing PaymentRequest.
         // If yes, set mShowingRequest as nullptr.
         if (mShowingRequest == request) {
@@ -443,7 +453,13 @@ PaymentRequestService::ChangeShippingAddress(const nsAString& aRequestId,
   if (!request) {
     return NS_ERROR_FAILURE;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_prs_not_interactive(
+          static_cast<uint32_t>(request->GetState()),
+          static_cast<uint32_t>(payments::PaymentRequest::eInteractive))) {
+#else
   if (request->GetState() != payments::PaymentRequest::eInteractive) {
+#endif
     return NS_ERROR_FAILURE;
   }
   if (!request->GetIPC()) {
@@ -467,7 +483,13 @@ PaymentRequestService::ChangeShippingOption(const nsAString& aRequestId,
   if (!request) {
     return NS_ERROR_FAILURE;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_prs_not_interactive(
+          static_cast<uint32_t>(request->GetState()),
+          static_cast<uint32_t>(payments::PaymentRequest::eInteractive))) {
+#else
   if (request->GetState() != payments::PaymentRequest::eInteractive) {
+#endif
     return NS_ERROR_FAILURE;
   }
   if (!request->GetIPC()) {
@@ -514,7 +536,13 @@ PaymentRequestService::ChangePaymentMethod(
   if (!request) {
     return NS_ERROR_FAILURE;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_prs_not_interactive(
+          static_cast<uint32_t>(request->GetState()),
+          static_cast<uint32_t>(payments::PaymentRequest::eInteractive))) {
+#else
   if (request->GetState() != payments::PaymentRequest::eInteractive) {
+#endif
     return NS_ERROR_FAILURE;
   }
   if (!request->GetIPC()) {
