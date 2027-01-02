@@ -561,7 +561,12 @@ nsresult nsAsyncResolveRequest::AsyncApplyFilters::AsyncProcess(
 
   MOZ_ASSERT(!mRequest, "AsyncApplyFilters started more than once!");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_pps2_async_process_allows_proxy(
+          mInfo.flags, nsIProtocolHandler::ALLOWS_PROXY) == 0) {
+#else
   if (!(mInfo.flags & nsIProtocolHandler::ALLOWS_PROXY)) {
+#endif
     // Calling the callback directly (not via Finish()) since we
     // don't want to prune.
     return mCallback(aRequest, aRequest->mProxyInfo, false);
@@ -600,6 +605,20 @@ nsresult nsAsyncResolveRequest::AsyncApplyFilters::ProcessNextFilter() {
   do {
     mFilterCalledBack = false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t nextAct = fb_net_pps2_process_next_done(
+        mRequest ? 1u : 0u, static_cast<uint32_t>(mNextFilterIndex),
+        static_cast<uint32_t>(mFiltersCopy.Length()));
+    if (nextAct == 0u) {
+      // We got canceled
+      LOG(("  canceled"));
+      return NS_OK;  // should we let the consumer know?
+    }
+
+    if (nextAct == 1u) {
+      return Finish();
+    }
+#else
     if (!mRequest) {
       // We got canceled
       LOG(("  canceled"));
@@ -609,6 +628,7 @@ nsresult nsAsyncResolveRequest::AsyncApplyFilters::ProcessNextFilter() {
     if (mNextFilterIndex == mFiltersCopy.Length()) {
       return Finish();
     }
+#endif
 
     filter = mFiltersCopy[mNextFilterIndex++];
 
@@ -621,9 +641,18 @@ nsresult nsAsyncResolveRequest::AsyncApplyFilters::ProcessNextFilter() {
     // the next filter will be processed by the root loop or a call to
     // ProcessNextFilter has already been dispatched to this thread.
     LOG(("  calling filter %p pi=%p", filter.get(), mProxyInfo.get()));
+#ifdef MOZ_FIREBLOOD_GECKO
+  } while (fb_net_pps2_continue_filter_loop(
+               mRequest->mPPS->ApplyFilter(filter, mRequest->mChannel, mInfo,
+                                           mProxyInfo, this)
+                   ? 1u
+                   : 0u,
+               mFilterCalledBack ? 1u : 0u) != 0);
+#else
   } while (!mRequest->mPPS->ApplyFilter(filter, mRequest->mChannel, mInfo,
                                         mProxyInfo, this) &&
            !mFilterCalledBack);
+#endif
 
   LOG(("AsyncApplyFilters::ProcessNextFilter %p LEAVE pi=%p", this,
        mProxyInfo.get()));
@@ -638,6 +667,34 @@ nsAsyncResolveRequest::AsyncApplyFilters::OnProxyFilterResult(
   MOZ_ASSERT(mProcessingThread && mProcessingThread->IsOnCurrentThread());
   MOZ_ASSERT(!mFilterCalledBack);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t resAct = fb_net_pps2_filter_result_action(
+      mFilterCalledBack ? 1u : 0u, mRequest ? 1u : 0u,
+      mProcessingInLoop ? 1u : 0u, static_cast<uint32_t>(mNextFilterIndex),
+      static_cast<uint32_t>(mFiltersCopy.Length()));
+  if (resAct == 0u) {
+    LOG(("  duplicate notification?"));
+    return NS_OK;
+  }
+  mFilterCalledBack = true;
+  if (resAct == 1u) {
+    // We got canceled
+    LOG(("  canceled"));
+    return NS_OK;
+  }
+  mProxyInfo = aProxyInfo;
+  if (resAct == 2u) {
+    // No need to call/dispatch ProcessNextFilter(), we are in a control
+    // loop that will do this for us and save recursion/dispatching.
+    LOG(("  in a root loop"));
+    return NS_OK;
+  }
+  if (resAct == 3u) {
+    // We are done, all filters have been called on!
+    Finish();
+    return NS_OK;
+  }
+#else
   if (mFilterCalledBack) {
     LOG(("  duplicate notification?"));
     return NS_OK;
@@ -665,6 +722,7 @@ nsAsyncResolveRequest::AsyncApplyFilters::OnProxyFilterResult(
     Finish();
     return NS_OK;
   }
+#endif
 
   // Redispatch, since we don't want long stacks when filters respond
   // synchronously.
@@ -837,24 +895,33 @@ static void proxy_GetStringPref(nsIPrefBranch* aPrefBranch, const char* aPref,
 
 static void proxy_GetIntPref(nsIPrefBranch* aPrefBranch, const char* aPref,
                              int32_t& aResult) {
-  int32_t temp;
+  int32_t temp = -1;
   nsresult rv = aPrefBranch->GetIntPref(aPref, &temp);
+#ifdef MOZ_FIREBLOOD_GECKO
+  aResult = fb_net_pps2_pref_int_value(NS_FAILED(rv) ? 1u : 0u, temp);
+#else
   if (NS_FAILED(rv)) {
     aResult = -1;
   } else {
     aResult = temp;
   }
+#endif
 }
 
 static void proxy_GetBoolPref(nsIPrefBranch* aPrefBranch, const char* aPref,
                               bool& aResult) {
-  bool temp;
+  bool temp = false;
   nsresult rv = aPrefBranch->GetBoolPref(aPref, &temp);
+#ifdef MOZ_FIREBLOOD_GECKO
+  aResult = fb_net_pps2_pref_bool_value(NS_FAILED(rv) ? 1u : 0u,
+                                        temp ? 1u : 0u) != 0;
+#else
   if (NS_FAILED(rv)) {
     aResult = false;
   } else {
     aResult = temp;
   }
+#endif
 }
 
 //----------------------------------------------------------------------------
@@ -945,6 +1012,26 @@ nsresult nsProtocolProxyService::ReloadNetworkPAC() {
         return rv;
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_pps2_reload_net_pac_action(
+              1u, 0u, 0u,
+              (pac.scheme.EqualsLiteral("file") ||
+               pac.scheme.EqualsLiteral("data"))
+                  ? 1u
+                  : 0u) != 0u) {
+        LOG((": received network changed event, reload PAC"));
+        ReloadPAC();
+      }
+    }
+  } else if (fb_net_pps2_reload_net_pac_action(
+                 0u,
+                 ((type == PROXYCONFIG_WPAD) || (type == PROXYCONFIG_SYSTEM))
+                     ? 1u
+                     : 0u,
+                 1u, 0u) != 0u) {
+    ReloadPAC();
+  }
+#else
       if (!pac.scheme.EqualsLiteral("file") &&
           !pac.scheme.EqualsLiteral("data")) {
         LOG((": received network changed event, reload PAC"));
@@ -954,6 +1041,7 @@ nsresult nsProtocolProxyService::ReloadNetworkPAC() {
   } else if ((type == PROXYCONFIG_WPAD) || (type == PROXYCONFIG_SYSTEM)) {
     ReloadPAC();
   }
+#endif
 
   return NS_OK;
 }
@@ -992,6 +1080,22 @@ nsresult nsProtocolProxyService::OnAsyncGetPACURIOrSystemWPADSetting(
     ResetPACThread();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t pacAct = fb_net_pps2_on_async_pac_action(
+      aSystemWPADSetting ? 1u : 0u, NS_SUCCEEDED(aResult) ? 1u : 0u,
+      aUri.IsEmpty() ? 1u : 0u);
+  if (pacAct == 1u) {
+    if (mSystemProxySettings || !mPACMan) {
+      mSystemProxySettings = nullptr;
+      ResetPACThread();
+    }
+
+    nsAutoCString tempString;
+    ConfigureFromPAC(EmptyCString(), false);
+  } else if (pacAct == 2u) {
+    ConfigureFromPAC(PromiseFlatCString(aUri), aForceReload);
+  }
+#else
   if (aSystemWPADSetting) {
     if (mSystemProxySettings || !mPACMan) {
       mSystemProxySettings = nullptr;
@@ -1003,6 +1107,7 @@ nsresult nsProtocolProxyService::OnAsyncGetPACURIOrSystemWPADSetting(
   } else if (NS_SUCCEEDED(aResult) && !aUri.IsEmpty()) {
     ConfigureFromPAC(PromiseFlatCString(aUri), aForceReload);
   }
+#endif
 
   return NS_OK;
 }
@@ -1086,6 +1191,17 @@ void nsProtocolProxyService::PrefsChanged(nsIPrefBranch* prefBranch,
     int32_t type = -1;
     rv = prefBranch->GetIntPref(PROXY_PREF("type"), &type);
     if (NS_SUCCEEDED(rv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      const int32_t origType = type;
+      type = fb_net_pps2_normalize_proxy_type(type, PROXYCONFIG_DIRECT4X,
+                                              PROXYCONFIG_COUNT,
+                                              PROXYCONFIG_DIRECT);
+      if (origType == PROXYCONFIG_DIRECT4X) {
+        if (!pref) prefBranch->SetIntPref(PROXY_PREF("type"), type);
+      } else if (origType >= PROXYCONFIG_COUNT) {
+        LOG(("unknown proxy type: %" PRId32 "; assuming direct\n", origType));
+      }
+#else
       // bug 115720 - for ns4.x backwards compatibility
       if (type == PROXYCONFIG_DIRECT4X) {
         type = PROXYCONFIG_DIRECT;
@@ -1098,6 +1214,7 @@ void nsProtocolProxyService::PrefsChanged(nsIPrefBranch* prefBranch,
         LOG(("unknown proxy type: %" PRId32 "; assuming direct\n", type));
         type = PROXYCONFIG_DIRECT;
       }
+#endif
       mProxyConfig = type;
       reloadPAC = true;
     }
@@ -1141,12 +1258,17 @@ void nsProtocolProxyService::PrefsChanged(nsIPrefBranch* prefBranch,
   if (!pref || !strcmp(pref, PROXY_PREF("socks_version"))) {
     int32_t version;
     proxy_GetIntPref(prefBranch, PROXY_PREF("socks_version"), version);
+#ifdef MOZ_FIREBLOOD_GECKO
+    mSOCKSProxyVersion = fb_net_pps2_normalize_socks_version(
+        version, nsIProxyInfo::SOCKS_V5, nsIProxyInfo::SOCKS_V4);
+#else
     // make sure this preference value remains sane
     if (version == nsIProxyInfo::SOCKS_V5) {
       mSOCKSProxyVersion = nsIProxyInfo::SOCKS_V5;
     } else {
       mSOCKSProxyVersion = nsIProxyInfo::SOCKS_V4;
     }
+#endif
   }
 
   if (!pref || !strcmp(pref, PROXY_PREF("socks_remote_dns"))) {

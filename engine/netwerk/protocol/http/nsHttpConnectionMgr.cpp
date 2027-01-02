@@ -1955,10 +1955,19 @@ nsresult nsHttpConnectionMgr::MakeNewConnection(
 // an HTTP/1.1 inner connection, which WebTransport cannot fall back to.
 static bool ShouldUseInnerConnectionAttempt(nsHttpConnectionInfo* aCi,
                                             nsHttpTransaction* aTrans) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_cmgr4_use_inner_conn_attempt(
+             StaticPrefs::network_http_happy_eyeballs_tunnel_enabled() ? 1u
+                                                                       : 0u,
+             (aTrans->Caps() & NS_HTTP_USE_HAPPY_EYEBALLS) ? 1u : 0u,
+             aCi->UsingHttpsProxy() ? 1u : 0u, aCi->UsingConnect() ? 1u : 0u,
+             aTrans->IsForWebTransport() ? 1u : 0u) != 0;
+#else
   return StaticPrefs::network_http_happy_eyeballs_tunnel_enabled() &&
          (aTrans->Caps() & NS_HTTP_USE_HAPPY_EYEBALLS) &&
          aCi->UsingHttpsProxy() && aCi->UsingConnect() &&
          !aTrans->IsForWebTransport();
+#endif
 }
 
 // The established outer connection to the proxy of aCi, if any, which an inner
@@ -2016,9 +2025,16 @@ nsresult nsHttpConnectionMgr::TryStartInnerConnection(
     return NS_ERROR_NOT_AVAILABLE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cmgr4_try_inner_restrict_block(
+          (trans->Caps() & NS_HTTP_DISALLOW_SPDY) ? 1u : 0u,
+          (trans->Caps() & NS_HTTP_ALLOW_KEEPALIVE) ? 1u : 0u,
+          aEnt->RestrictConnections() ? 1u : 0u) != 0) {
+#else
   if (!(trans->Caps() & NS_HTTP_DISALLOW_SPDY) &&
       (trans->Caps() & NS_HTTP_ALLOW_KEEPALIVE) &&
       aEnt->RestrictConnections()) {
+#endif
     LOG(("TryStartInnerConnection restricted [ci=%s]", ci->HashKey().get()));
     return NS_ERROR_NOT_AVAILABLE;
   }
@@ -2127,13 +2143,47 @@ nsresult nsHttpConnectionMgr::TryDispatchTransaction(
     }
   }
 
-  RefPtr<HttpConnectionBase> conn = GetH2orH3ActiveConn(
-      ent,
-      (!StaticPrefs::network_http_http2_enabled() ||
-       (caps & NS_HTTP_DISALLOW_SPDY)),
-      (!nsHttpHandler::IsHttp3Enabled() || (caps & NS_HTTP_DISALLOW_HTTP3)));
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool disallowH2 =
+      fb_http_cmgr4_h2_disallow_flags(
+          StaticPrefs::network_http_http2_enabled() ? 1u : 0u,
+          (caps & NS_HTTP_DISALLOW_SPDY) ? 1u : 0u) != 0;
+  const bool disallowH3 =
+      fb_http_cmgr4_h3_disallow_flags(
+          nsHttpHandler::IsHttp3Enabled() ? 1u : 0u,
+          (caps & NS_HTTP_DISALLOW_HTTP3) ? 1u : 0u) != 0;
+#else
+  const bool disallowH2 =
+      !StaticPrefs::network_http_http2_enabled() ||
+      (caps & NS_HTTP_DISALLOW_SPDY);
+  const bool disallowH3 =
+      !nsHttpHandler::IsHttp3Enabled() || (caps & NS_HTTP_DISALLOW_HTTP3);
+#endif
+  RefPtr<HttpConnectionBase> conn =
+      GetH2orH3ActiveConn(ent, disallowH2, disallowH3);
   if (conn) {
     LOG(("TryingDispatchTransaction: an active h2 connection exists"));
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t h2Act = fb_http_cmgr4_dispatch_h2_existing_act(
+        (trans->IsWebsocketUpgrade() || trans->IsForWebTransport()) ? 1u : 0u,
+        (caps & NS_HTTP_ALLOW_KEEPALIVE) ? 1u : 0u,
+        (caps & NS_HTTP_ALLOW_SPDY_WITHOUT_KEEPALIVE) ? 1u : 0u,
+        conn->IsExperienced() ? 1u : 0u);
+    if (h2Act == 0u) {
+      RefPtr<nsHttpConnection> connTCP = do_QueryObject(conn);
+      if (connTCP) {
+        return TryDispatchExtendedCONNECTransaction(ent, trans, connTCP);
+      }
+    } else if (h2Act == 1u) {
+      LOG(("   dispatch to spdy: [conn=%p]\n", conn.get()));
+      trans->RemoveDispatchedAsBlocking(); /* just in case */
+      nsresult rv = DispatchTransaction(ent, trans, conn);
+      NS_ENSURE_SUCCESS(rv, rv);
+      return NS_OK;
+    } else {
+      unusedSpdyPersistentConnection = conn;
+    }
+#else
     if (trans->IsWebsocketUpgrade() || trans->IsForWebTransport()) {
       RefPtr<nsHttpConnection> connTCP = do_QueryObject(conn);
       if (connTCP) {
@@ -2151,6 +2201,7 @@ nsresult nsHttpConnectionMgr::TryDispatchTransaction(
       }
       unusedSpdyPersistentConnection = conn;
     }
+#endif
   }
 
   // If this is not a blocking transaction and the request context for it is
@@ -2162,9 +2213,17 @@ nsresult nsHttpConnectionMgr::TryDispatchTransaction(
       nsIRequestContext* requestContext = trans->RequestContext();
       if (requestContext) {
         uint32_t blockers = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (NS_SUCCEEDED(
+                requestContext->GetBlockingTransactionCount(&blockers)) &&
+            fb_http_cmgr4_should_wait_blockers(
+                (caps & NS_HTTP_LOAD_AS_BLOCKING) ? 1u : 0u,
+                (caps & NS_HTTP_LOAD_UNBLOCKED) ? 1u : 0u, blockers) != 0) {
+#else
         if (NS_SUCCEEDED(
                 requestContext->GetBlockingTransactionCount(&blockers)) &&
             blockers) {
+#endif
           // need to wait for blockers to clear
           LOG(("   blocked by request context: [rc=%p trans=%p blockers=%d]\n",
                requestContext, trans, blockers));
@@ -2192,6 +2251,16 @@ nsresult nsHttpConnectionMgr::TryDispatchTransaction(
   if (gHttpHandler->UseRequestTokenBucket()) {
     // submit even whitelisted transactions to the token bucket though they will
     // not be slowed by it
+#ifdef MOZ_FIREBLOOD_GECKO
+    bool runNow = fb_http_cmgr4_rate_pacing_allow(
+                      trans->TryToRunPacedRequest() ? 1u : 0u,
+                      static_cast<uint32_t>(mNumActiveConns),
+                      static_cast<uint32_t>(mNumSpdyHttp3ActiveConns),
+                      static_cast<uint32_t>(
+                          gHttpHandler->RequestTokenBucketMinParallelism()),
+                      (caps & NS_HTTP_LOAD_AS_BLOCKING) ? 1u : 0u,
+                      (caps & NS_HTTP_LOAD_UNBLOCKED) ? 1u : 0u) != 0;
+#else
     bool runNow = trans->TryToRunPacedRequest();
     if (!runNow) {
       if ((mNumActiveConns - mNumSpdyHttp3ActiveConns) <=
@@ -2201,6 +2270,7 @@ nsresult nsHttpConnectionMgr::TryDispatchTransaction(
         runNow = true;  // white list it
       }
     }
+#endif
     if (!runNow) {
       LOG(("   blocked due to rate pacing trans=%p\n", trans));
       return NS_ERROR_NOT_AVAILABLE;
@@ -2213,6 +2283,20 @@ nsresult nsHttpConnectionMgr::TryDispatchTransaction(
   if (caps & NS_HTTP_ALLOW_KEEPALIVE) {
     nsresult rv = TryDispatchTransactionOnIdleConn(ent, pendingTransInfo, true,
                                                    &idleConnsAllUrgent);
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t idleAct = fb_http_cmgr4_idle_step_action(
+        NS_SUCCEEDED(rv) ? 1u : 0u,
+        (rv == NS_ERROR_LOCAL_NETWORK_ACCESS_DENIED) ? 1u : 0u);
+    if (idleAct == 0u) {
+      LOG(("   dispatched step 2 (idle) trans=%p\n", trans));
+      return NS_OK;
+    }
+    if (idleAct == 1u) {
+      LOG(("   Local network access failure in step 2 (idle) trans=%p ",
+           trans));
+      return NS_ERROR_LOCAL_NETWORK_ACCESS_DENIED;
+    }
+#else
     if (NS_SUCCEEDED(rv)) {
       LOG(("   dispatched step 2 (idle) trans=%p\n", trans));
       return NS_OK;
@@ -2223,6 +2307,7 @@ nsresult nsHttpConnectionMgr::TryDispatchTransaction(
            trans));
       return NS_ERROR_LOCAL_NETWORK_ACCESS_DENIED;
     }
+#endif
   }
 
   // step 3
@@ -2241,8 +2326,15 @@ nsresult nsHttpConnectionMgr::TryDispatchTransaction(
   // ProcessNewTransaction's isWildcard path looks at. An already pending
   // transaction never goes through that again, so MakeNewConnection below
   // would just build a second outer proxy connection.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cmgr4_step35_should_try(
+          onlyReusedConnection ? 1u : 0u,
+          ShouldUseInnerConnectionAttempt(ent->mConnInfo, trans) ? 1u : 0u) !=
+      0) {
+#else
   if (!onlyReusedConnection &&
       ShouldUseInnerConnectionAttempt(ent->mConnInfo, trans)) {
+#endif
     nsresult rv = TryStartInnerConnection(ent, pendingTransInfo);
     if (NS_SUCCEEDED(rv)) {
       // Asynchronous like step 4; the transaction stays queued.
@@ -2280,10 +2372,20 @@ nsresult nsHttpConnectionMgr::TryDispatchTransaction(
     // don't respect urgency so that non-urgent transaction will be allowed
     // to dispatch on an urgent-start-only marked connection to avoid
     // dispatch deadlocks
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_cmgr4_step4_reuse_urgent(
+            (trans->GetClassOfService().Flags() & nsIClassOfService::UrgentStart)
+                ? 1u
+                : 0u,
+            idleConnsAllUrgent ? 1u : 0u,
+            static_cast<uint32_t>(ent->ActiveConnsLength()),
+            static_cast<uint32_t>(MaxPersistConnections(ent))) != 0) {
+#else
     if (!(trans->GetClassOfService().Flags() &
           nsIClassOfService::UrgentStart) &&
         idleConnsAllUrgent &&
         ent->ActiveConnsLength() < MaxPersistConnections(ent)) {
+#endif
       rv = TryDispatchTransactionOnIdleConn(ent, pendingTransInfo, false);
       if (NS_SUCCEEDED(rv)) {
         LOG(("   dispatched step 2a (idle, reuse urgent) trans=%p\n", trans));

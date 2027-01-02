@@ -538,6 +538,40 @@ uint32_t Http2Session::ReadTimeoutTick(PRIntervalTime now) {
   LOG3(("Http2Session::ReadTimeoutTick %p delta since last read %ds\n", this,
         PR_IntervalToSeconds(now - mLastReadEpoch)));
 
+  const bool isTrr = (mTrrStreams > 0);
+  const uint32_t pingTimeout = isTrr ? StaticPrefs::network_trr_ping_timeout()
+                                     : gHttpHandler->SpdyPingTimeout();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t tickAct = fb_http_h2s2_read_timeout_act(
+      mPingThreshold, now - mLastReadEpoch, mPingSentEpoch,
+      now - mPingSentEpoch, pingTimeout);
+  if (tickAct == 0u) {
+    return UINT32_MAX;
+  }
+
+  if (tickAct == 1u) {
+    // recent activity means ping is not an issue
+    if (mPingSentEpoch) {
+      mPingSentEpoch = 0;
+      if (mPreviousUsed) {
+        // restore the former value
+        mPingThreshold = mPreviousPingThreshold;
+        mPreviousUsed = false;
+      }
+    }
+
+    return fb_http_h2s2_recent_remaining_sec(
+        PR_IntervalToSeconds(mPingThreshold),
+        PR_IntervalToSeconds(now - mLastReadEpoch));
+  }
+
+  if (tickAct == 2u || tickAct == 3u) {
+    LOG3(
+        ("Http2Session::ReadTimeoutTick %p handle outstanding ping, "
+         "timeout=%d\n",
+         this, pingTimeout));
+    if (tickAct == 2u) {
+#else
   if (!mPingThreshold) {
     return UINT32_MAX;
   }
@@ -558,14 +592,12 @@ uint32_t Http2Session::ReadTimeoutTick(PRIntervalTime now) {
   }
 
   if (mPingSentEpoch) {
-    bool isTrr = (mTrrStreams > 0);
-    uint32_t pingTimeout = isTrr ? StaticPrefs::network_trr_ping_timeout()
-                                 : gHttpHandler->SpdyPingTimeout();
     LOG3(
         ("Http2Session::ReadTimeoutTick %p handle outstanding ping, "
          "timeout=%d\n",
          this, pingTimeout));
     if ((now - mPingSentEpoch) >= pingTimeout) {
+#endif
       LOG3(("Http2Session::ReadTimeoutTick %p Ping Timer Exhaustion\n", this));
       if (mConnection) {
         mConnection->SetCloseReason(ConnectionCloseReason::IDLE_TIMEOUT);
@@ -591,10 +623,14 @@ uint32_t Http2Session::ReadTimeoutTick(PRIntervalTime now) {
 
   LOG3(("Http2Session::ReadTimeoutTick %p generating ping\n", this));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mPingSentEpoch = fb_http_h2s2_next_ping_epoch(PR_IntervalNow());
+#else
   mPingSentEpoch = PR_IntervalNow();
   if (!mPingSentEpoch) {
     mPingSentEpoch = 1;  // avoid the 0 sentinel value
   }
+#endif
   GeneratePing(false);
   (void)ResumeRecv();  // read the ping reply
 
@@ -624,9 +660,15 @@ uint32_t Http2Session::RegisterStreamID(Http2StreamBase* stream,
   // We've used up plenty of ID's on this session. Start
   // moving to a new one before there is a crunch involving
   // server push streams or concurrent non-registered submits
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2s2_reg_stream_should_goaway(aNewID, kMaxStreamID) != 0) {
+    mShouldGoAway = true;
+  }
+#else
   if (aNewID >= kMaxStreamID) {
     mShouldGoAway = true;
   }
+#endif
 
   // integrity check
   if (mStreamIDHash.Contains(aNewID)) {
@@ -641,7 +683,12 @@ uint32_t Http2Session::RegisterStreamID(Http2StreamBase* stream,
   if (aNewID & 1) {
     // don't count push streams here
     RefPtr<nsHttpConnectionInfo> ci(stream->ConnectionInfo());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_h2s2_reg_stream_count_trr(
+            aNewID, (ci && ci->GetIsTrrServiceChannel()) ? 1u : 0u) != 0) {
+#else
     if (ci && ci->GetIsTrrServiceChannel()) {
+#endif
       if (mTrrHost.IsEmpty()) {
         mTrrHost = ci->GetOrigin();
       }
@@ -673,9 +720,15 @@ bool Http2Session::AddStream(nsAHttpTransaction* aHttpTransaction,
           mFirstHttpTransaction.get()));
   }
 
-  if (mClosed || mShouldGoAway) {
+  {
     nsHttpTransaction* trans = aHttpTransaction->QueryHttpTransaction();
-    if (trans) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_h2s2_add_stream_resched(mClosed ? 1u : 0u,
+                                        mShouldGoAway ? 1u : 0u,
+                                        trans ? 1u : 0u) != 0) {
+#else
+    if ((mClosed || mShouldGoAway) && trans) {
+#endif
       LOG3(
           ("Http2Session::AddStream %p atrans=%p trans=%p session unusable - "
            "resched.\n",
@@ -736,8 +789,14 @@ void Http2Session::CreateStream(nsAHttpTransaction* aHttpTransaction,
     (void)ReadSegments(nullptr, nsIOService::gDefaultSegmentSize, &countRead);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2s2_create_forces_dontreuse(
+          (aHttpTransaction->Caps() & NS_HTTP_ALLOW_KEEPALIVE) ? 1u : 0u,
+          aHttpTransaction->IsNullTransaction() ? 1u : 0u) != 0) {
+#else
   if (!(aHttpTransaction->Caps() & NS_HTTP_ALLOW_KEEPALIVE) &&
       !aHttpTransaction->IsNullTransaction()) {
+#endif
     LOG3(("Http2Session::AddStream %p transaction %p forces keep-alive off.\n",
           this, aHttpTransaction));
     DontReuse();
@@ -778,8 +837,14 @@ Http2Session::CreateTunnelStream(nsAHttpTransaction* aHttpTransaction,
       aIsExtendedCONNECT && aHttpTransaction->IsForWebTransport();
 
   // Check if the WebTransport session limit is exceeded
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2s2_wt_limit_exceeded(isWebTransport ? 1u : 0u,
+                                     mOngoingWebTransportSessions,
+                                     mWebTransportMaxSessions) != 0) {
+#else
   if (isWebTransport &&
       mOngoingWebTransportSessions >= mWebTransportMaxSessions) {
+#endif
     LOG(
         ("Http2Session::CreateTunnelStream WebTransport session limit "
          "exceeded: Ongoing: %u, Max: %u",
@@ -851,8 +916,15 @@ nsresult Http2Session::NetworkRead(nsAHttpSegmentWriter* writer, char* buf,
 }
 
 void Http2Session::SetWriteCallbacks() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (mConnection &&
+      fb_http_h2s2_need_write_callbacks(
+          static_cast<uint32_t>(GetWriteQueueSize()), mOutputQueueUsed,
+          mOutputQueueSent) != 0) {
+#else
   if (mConnection &&
       (GetWriteQueueSize() || (mOutputQueueUsed > mOutputQueueSent))) {
+#endif
     (void)mConnection->ResumeSend();
   }
 }
@@ -908,8 +980,14 @@ void Http2Session::FlushOutputQueue() {
   // If the output queue is close to filling up and we have sent out a good
   // chunk of data from the beginning then realign it.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2s2_flush_should_realign(mOutputQueueSent, kQueueMinimumCleanup,
+                                        mOutputQueueSize, mOutputQueueUsed,
+                                        kQueueTailRoom) != 0) {
+#else
   if ((mOutputQueueSent >= kQueueMinimumCleanup) &&
       ((mOutputQueueSize - mOutputQueueUsed) < kQueueTailRoom)) {
+#endif
     RealignOutputQueue();
   }
 }

@@ -496,9 +496,15 @@ static bool DeserializePayload(
   if (!r.Read(tokenLen)) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_stkc2_token_len_ok(tokenLen, static_cast<uint32_t>(kMaxTokenSize)) == 0) {
+    return false;
+  }
+#else
   if (tokenLen > kMaxTokenSize) {
     return false;
   }
+#endif
   if (!r.Bytes(aToken, tokenLen)) {
     return false;
   }
@@ -507,7 +513,13 @@ static bool DeserializePayload(
   if (!r.Read(evStatus)) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  aInfo.mEVStatus = fb_net_stkc2_ev_status_flag(evStatus) != 0
+                        ? psm::EVStatus::EV
+                        : psm::EVStatus::NotEV;
+#else
   aInfo.mEVStatus = evStatus ? psm::EVStatus::EV : psm::EVStatus::NotEV;
+#endif
 
   uint16_t ctStatus;
   if (!r.Read(ctStatus)) {
@@ -527,6 +539,18 @@ static bool DeserializePayload(
   if (!r.Read(builtinRoot)) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t rootState = fb_net_stkc2_builtin_root_state(builtinRoot);
+  if (rootState == 0u) {
+    aInfo.mIsBuiltCertChainRootBuiltInRoot = Nothing();
+  } else if (rootState == 1u) {
+    aInfo.mIsBuiltCertChainRootBuiltInRoot = Some(false);
+  } else if (rootState == 2u) {
+    aInfo.mIsBuiltCertChainRootBuiltInRoot = Some(true);
+  } else {
+    return false;
+  }
+#else
   if (builtinRoot == 0) {
     aInfo.mIsBuiltCertChainRootBuiltInRoot = Nothing();
   } else if (builtinRoot == 1) {
@@ -536,6 +560,7 @@ static bool DeserializePayload(
   } else {
     return false;
   }
+#endif
 
   if (aHandshakeHashes.isNothing()) {
     return false;
@@ -576,9 +601,17 @@ static bool DeserializePayload(
     return true;
   }
   const nsTArray<uint8_t>& serverCert = aInfo.mServerCertBytes;
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_stkc2_insert_server_cert_ok(
+             *serverCertOffset, static_cast<uint32_t>(aToken.Length()),
+             static_cast<uint32_t>(serverCert.Length()),
+             static_cast<uint32_t>(kMaxTokenSize)) != 0 &&
+         aToken.InsertElementsAt(*serverCertOffset, serverCert, fallible);
+#else
   return *serverCertOffset <= aToken.Length() &&
          aToken.Length() + serverCert.Length() <= kMaxTokenSize &&
          aToken.InsertElementsAt(*serverCertOffset, serverCert, fallible);
+#endif
 }
 
 StaticRefPtr<SSLTokensCache> SSLTokensCache::gInstance;
@@ -678,7 +711,11 @@ uint32_t SSLTokensCache::CertStoreEntry::Size() const { return CertSize(mDER); }
 uint32_t SSLTokensCache::TokenCacheEntry::Size() const {
   uint32_t size = 0;
   for (const auto& rec : mRecords) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    size = fb_net_stkc2_record_size_add_u32(size, rec->Size());
+#else
     size += rec->Size();
+#endif
   }
   return size;
 }
@@ -686,15 +723,27 @@ uint32_t SSLTokensCache::TokenCacheEntry::Size() const {
 void SSLTokensCache::TokenCacheEntry::AddRecord(
     UniquePtr<SSLTokensCache::TokenCacheRecord>&& aRecord,
     nsTArray<TokenCacheRecord*>& aExpirationArray) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_stkc2_entry_should_evict_oldest(
+          static_cast<uint32_t>(mRecords.Length()),
+          StaticPrefs::network_ssl_tokens_cache_records_per_entry()) != 0) {
+#else
   if (mRecords.Length() ==
       StaticPrefs::network_ssl_tokens_cache_records_per_entry()) {
+#endif
     aExpirationArray.RemoveElement(mRecords[0].get());
     mRecords.RemoveElementAt(0);
   }
 
   aExpirationArray.AppendElement(aRecord.get());
   for (int32_t i = mRecords.Length() - 1; i >= 0; --i) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_stkc2_should_insert_after(
+            static_cast<int64_t>(aRecord->mExpirationTime),
+            static_cast<int64_t>(mRecords[i]->mExpirationTime)) != 0) {
+#else
     if (aRecord->mExpirationTime > mRecords[i]->mExpirationTime) {
+#endif
       mRecords.InsertElementAt(i + 1, std::move(aRecord));
       return;
     }
@@ -758,6 +807,21 @@ void SSLTokensCache::RemoveMatchingAndQueueDeletes(
     return;
   }
   gInstance->RemoveMatchingLocked(aPredicate);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t delAct = fb_net_stkc2_queue_delete_action(
+      gInstance->mDBActive ? 1u : 0u, gInstance->mLoadComplete ? 1u : 0u,
+      gInstance->mDBDeleteTimer ? 1u : 0u);
+  if (delAct == 0u) {
+    return;
+  }
+  gInstance->mPendingDBRemovals.AppendElement(aPredicate);
+  if (delAct == 1u) {
+    // OnLoadCompleteNotify flushes mPendingDBRemovals.
+    gInstance->mRemovalsBeforeLoad.AppendElement(std::move(aPredicate));
+    return;
+  }
+  if (delAct == 2u) {
+#else
   if (!gInstance->mDBActive) {
     return;
   }
@@ -768,6 +832,7 @@ void SSLTokensCache::RemoveMatchingAndQueueDeletes(
     return;
   }
   if (!gInstance->mDBDeleteTimer) {
+#endif
     NS_NewTimerWithCallback(
         getter_AddRefs(gInstance->mDBDeleteTimer),
         [](nsITimer*) { FlushPendingDBDeletes(); }, kDBDeleteFlushDelayMs,
@@ -874,10 +939,19 @@ void SSLTokensCache::ReleaseCertHashesLocked(
         MOZ_ASSERT(entry, "Record refers to a cert missing from the store");
         if (entry) {
           MOZ_ASSERT(entry->mRefCount > 0);
+#ifdef MOZ_FIREBLOOD_GECKO
+          const uint32_t prevRef = entry->mRefCount;
+          entry->mRefCount = fb_net_stkc2_refcount_next(prevRef);
+          if (fb_net_stkc2_refcount_dec_zero(prevRef) != 0) {
+            mCacheSize -= entry->Size();
+            entry.Remove();
+          }
+#else
           if (--entry->mRefCount == 0) {
             mCacheSize -= entry->Size();
             entry.Remove();
           }
+#endif
         }
         return true;
       });

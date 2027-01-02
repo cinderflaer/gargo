@@ -587,6 +587,17 @@ void nsHttpConnection::PostProcessNPNSetup(bool handshakeSucceeded,
     // Telemetry for tls failure rate with and without esni;
     bool echConfigUsed = false;
     mSocketTransport->GetEchConfigUsed(&echConfigUsed);
+#ifdef MOZ_FIREBLOOD_GECKO
+    static constexpr glean::http::EchconfigSuccessRateLabel kEchLabels[4] = {
+        glean::http::EchconfigSuccessRateLabel::eNoechconfigfailed,
+        glean::http::EchconfigSuccessRateLabel::eNoechconfigsucceeded,
+        glean::http::EchconfigSuccessRateLabel::eEchconfigfailed,
+        glean::http::EchconfigSuccessRateLabel::eEchconfigsucceeded,
+    };
+    const uint32_t echIdx = fb_http_hcon2_ech_label(
+        echConfigUsed ? 1u : 0u, handshakeSucceeded ? 1u : 0u);
+    glean::http::EchconfigSuccessRateLabel label = kEchLabels[echIdx & 3u];
+#else
     glean::http::EchconfigSuccessRateLabel label =
         echConfigUsed
             ? (handshakeSucceeded
@@ -596,6 +607,7 @@ void nsHttpConnection::PostProcessNPNSetup(bool handshakeSucceeded,
                                         eNoechconfigsucceeded
                                   : glean::http::EchconfigSuccessRateLabel::
                                         eNoechconfigfailed);
+#endif
     glean::http::echconfig_success_rate.EnumGet(label).Add();
   }
 
@@ -618,6 +630,23 @@ void nsHttpConnection::PostProcessNPNSetup(bool handshakeSucceeded,
               ("nsHttpConnection::PostProcessNPNSetup [this=%p] captured "
                "TLS handshake error rv=%" PRIx32 " (PRErrorCode=%d)",
                this, static_cast<uint32_t>(mHandshakeError), prErrorCode));
+#ifdef MOZ_FIREBLOOD_GECKO
+          const uint32_t echRetryAct = fb_http_hcon2_ech_retry_act(
+              static_cast<uint32_t>(prErrorCode),
+              static_cast<uint32_t>(SSL_ERROR_ECH_RETRY_WITH_ECH),
+              static_cast<uint32_t>(SSL_ERROR_ECH_RETRY_WITHOUT_ECH));
+          if (echRetryAct == 1u) {
+            if (NS_FAILED(tlsCtrl->GetRetryEchConfig(mRetryEchConfig))) {
+              mRetryEchConfig.Truncate();
+            }
+            LOG(
+                ("nsHttpConnection::PostProcessNPNSetup [this=%p] cached "
+                 "retry ECH config len=%zu",
+                 this, mRetryEchConfig.Length()));
+          } else if (echRetryAct == 2u) {
+            mRetryEchConfig.Truncate();
+          }
+#else
           if (prErrorCode == SSL_ERROR_ECH_RETRY_WITH_ECH) {
             if (NS_FAILED(tlsCtrl->GetRetryEchConfig(mRetryEchConfig))) {
               mRetryEchConfig.Truncate();
@@ -629,6 +658,7 @@ void nsHttpConnection::PostProcessNPNSetup(bool handshakeSucceeded,
           } else if (prErrorCode == SSL_ERROR_ECH_RETRY_WITHOUT_ECH) {
             mRetryEchConfig.Truncate();
           }
+#endif
         }
       }
     }
@@ -672,6 +702,16 @@ nsresult nsHttpConnection::Activate(nsAHttpTransaction* trans, uint32_t caps,
   // (another host) therefore keeps its Alt-Used.
   if (nsHttpTransaction* hTrans = trans->QueryHttpTransaction()) {
     nsHttpConnectionInfo* transCI = hTrans->ConnectionInfo();
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t connPort = fb_http_hcon2_conn_port(
+        mConnInfo->GetRoutedHost().IsEmpty() ? 0u : 1u,
+        mConnInfo->OriginPort(), mConnInfo->RoutedPort());
+    if (fb_http_hcon2_should_remove_altsvc(
+            transCI->GetRoutedHost().IsEmpty() ? 0u : 1u,
+            transCI->RoutedPort(), connPort) != 0) {
+      hTrans->RemoveAltSvcUsedHeader();
+    }
+#else
     int32_t connPort = mConnInfo->GetRoutedHost().IsEmpty()
                            ? mConnInfo->OriginPort()
                            : mConnInfo->RoutedPort();
@@ -679,6 +719,7 @@ nsresult nsHttpConnection::Activate(nsAHttpTransaction* trans, uint32_t caps,
         transCI->RoutedPort() != connPort) {
       hTrans->RemoveAltSvcUsedHeader();
     }
+#endif
   }
 
   if (caps & NS_HTTP_LARGE_KEEPALIVE) {
@@ -688,7 +729,12 @@ nsresult nsHttpConnection::Activate(nsAHttpTransaction* trans, uint32_t caps,
   mTransactionCaps = caps;
   mPriority = pri;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcon2_experienced_promote(mHasFirstHttpTransaction ? 1u : 0u,
+                                        mExperienced ? 1u : 0u) != 0) {
+#else
   if (mHasFirstHttpTransaction && mExperienced) {
+#endif
     mHasFirstHttpTransaction = false;
     mExperienceState |= ConnectionExperienceState::Experienced;
   }
@@ -720,8 +766,15 @@ nsresult nsHttpConnection::Activate(nsAHttpTransaction* trans, uint32_t caps,
     if (mSocketOut) {
       mSocketOutCondition = mSocketOut->Write("", 0, &count);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_hcon2_bad_socket_err(
+            NS_FAILED(mSocketOutCondition) ? 1u : 0u,
+            (mSocketOutCondition == NS_BASE_STREAM_WOULD_BLOCK) ? 1u : 0u) !=
+        0) {
+#else
     if (NS_FAILED(mSocketOutCondition) &&
         mSocketOutCondition != NS_BASE_STREAM_WOULD_BLOCK) {
+#endif
       LOG(("nsHttpConnection::Activate [this=%p] Bad Socket %" PRIx32 "\n",
            this, static_cast<uint32_t>(mSocketOutCondition)));
       mSocketOut->AsyncWait(nullptr, 0, 0, nullptr);
@@ -747,12 +800,22 @@ nsresult nsHttpConnection::Activate(nsAHttpTransaction* trans, uint32_t caps,
     // Local addresses are always checked here. Private addresses are only
     // checked here for plaintext HTTP (no TLS handshake to defer to), or
     // when network.lna.defer_https_check is disabled.
+#ifdef MOZ_FIREBLOOD_GECKO
+    bool checkNow =
+        fb_http_hcon2_should_check_lna_now(
+            addrSpace == nsILoadInfo::IPAddressSpace::Local ? 1u : 0u,
+            addrSpace == nsILoadInfo::IPAddressSpace::Private ? 1u : 0u,
+            mConnInfo->FirstHopSSL() ? 1u : 0u,
+            StaticPrefs::network_lna_defer_https_check() ? 1u : 0u,
+            mTlsHandshaker->NPNComplete() ? 1u : 0u) != 0;
+#else
     bool deferPrivate = mConnInfo->FirstHopSSL() &&
                         StaticPrefs::network_lna_defer_https_check() &&
                         !mTlsHandshaker->NPNComplete();
     bool checkNow =
         addrSpace == nsILoadInfo::IPAddressSpace::Local ||
         (addrSpace == nsILoadInfo::IPAddressSpace::Private && !deferPrivate);
+#endif
     if (checkNow && !httpTrans->AllowedToConnectToIpAddressSpace(addrSpace)) {
       mSocketOutCondition = NS_ERROR_LOCAL_NETWORK_ACCESS_DENIED;
       CloseTransaction(mTransaction, mSocketOutCondition);
@@ -765,12 +828,20 @@ nsresult nsHttpConnection::Activate(nsAHttpTransaction* trans, uint32_t caps,
   trans->GetSecurityCallbacks(getter_AddRefs(callbacks));
   SetSecurityCallbacks(callbacks);
   mTlsHandshaker->SetupSSL(mInSpdyTunnel, mForcePlainText);
+#ifdef MOZ_FIREBLOOD_GECKO
+  ChangeConnectionState(
+      fb_http_hcon2_next_conn_state_on_activate(
+          mTlsHandshaker->NPNComplete() ? 1u : 0u) != 0
+          ? ConnectionState::TRANSFERING
+          : ConnectionState::TLS_HANDSHAKING);
+#else
   if (mTlsHandshaker->NPNComplete()) {
     // For non-HTTPS connection, change the state to TRANSFERING directly.
     ChangeConnectionState(ConnectionState::TRANSFERING);
   } else {
     ChangeConnectionState(ConnectionState::TLS_HANDSHAKING);
   }
+#endif
 
   nsCOMPtr<nsITLSSocketControl> tlsSocketControl;
   if (NS_SUCCEEDED(mSocketTransport->GetTlsSocketControl(
@@ -812,9 +883,17 @@ nsresult nsHttpConnection::Activate(nsAHttpTransaction* trans, uint32_t caps,
   // The overflow state is not needed between activations
   mInputOverflow = nullptr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mResponseTimeoutEnabled =
+      fb_http_hcon2_response_timeout_enabled(
+          gHttpHandler->ResponseTimeoutEnabled() ? 1u : 0u,
+          mTransaction->ResponseTimeout() > 0 ? 1u : 0u,
+          mTransaction->ResponseTimeoutEnabled() ? 1u : 0u) != 0;
+#else
   mResponseTimeoutEnabled = gHttpHandler->ResponseTimeoutEnabled() &&
                             mTransaction->ResponseTimeout() > 0 &&
                             mTransaction->ResponseTimeoutEnabled();
+#endif
 
   rv = StartShortLivedTCPKeepalives();
   if (NS_FAILED(rv)) {
@@ -873,10 +952,18 @@ nsresult nsHttpConnection::AddTransaction(nsAHttpTransaction* httpTransaction,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool needTunnel =
+      fb_http_hcon2_need_tunnel_on_add(
+          transCI->UsingHttpsProxy() ? 1u : 0u,
+          mHasTLSTransportLayer ? 1u : 0u, transCI->UsingConnect() ? 1u : 0u,
+          httpTransaction->QueryHttpTransaction() ? 1u : 0u) != 0;
+#else
   bool needTunnel = transCI->UsingHttpsProxy();
   needTunnel = needTunnel && !mHasTLSTransportLayer;
   needTunnel = needTunnel && transCI->UsingConnect();
   needTunnel = needTunnel && httpTransaction->QueryHttpTransaction();
+#endif
 
   // Let the transaction know that the tunnel is already established and we
   // don't need to setup the tunnel again. Note that we only have a response
