@@ -26961,6 +26961,58 @@ int32_t fb_net_cjs_should_deserialize_perms(uint32_t perms_empty, uint32_t ipc_e
 int32_t fb_net_cjs_should_proxy_release_perms(uint32_t is_main_thread, uint32_t perms_empty);
 int32_t fb_net_cjs_is_private_principal(uint32_t has_principal, uint32_t is_private);
 
+/* Wave 95: CacheFileContextEvictor, ConnectionEstablisher, Http3WebTransportSession, InnerConnectionAttempt */
+int32_t fb_net_cfce_should_load_evict_info(uint32_t disk_searched, uint64_t entries_len, uint32_t index_up_to_date);
+int32_t fb_net_cfce_match_entry(uint32_t has_entry_info, uint32_t info_equals, uint32_t pinned_eq, uint32_t origin_eq, uint32_t domain_eq);
+int64_t fb_net_cfce_entry_ts_ms(int64_t now_usec, int64_t usec_per_msec);
+int32_t fb_net_cfce_was_evicted_skip(uint32_t has_info, uint32_t info_eq, uint32_t last_mod_ok, int64_t last_mod, int64_t entry_ts);
+int32_t fb_net_cfce_evicted_bucket(uint32_t is_pinned);
+int32_t fb_net_cfce_leaf_valid(uint64_t leaf_len, uint64_t prefix_len, uint32_t begins_with);
+int32_t fb_net_cfce_can_start_evicting(uint32_t evicting, uint64_t entries_len);
+int32_t fb_net_cfce_evict_loop_action(uint32_t shutting_down, uint32_t yield_rerun, uint64_t entries_len);
+int32_t fb_net_cfce_is_delete_all_marker(uint32_t is_star);
+int32_t fb_net_cfce_is_base_domain_prefix(uint32_t is_s_colon);
+int32_t fb_net_cfce_should_recreate_iter(uint32_t has_iter);
+int32_t fb_net_cfce_can_evict_now(uint32_t index_up_to_date);
+int32_t fb_http_cest_port_family(uint32_t family, uint32_t af_inet, uint32_t af_inet6);
+int32_t fb_http_cest_should_dispatch_dtor(uint32_t on_socket_thread, uint32_t has_sts);
+int32_t fb_http_cest_should_recvd_connect(uint32_t waiting);
+int32_t fb_http_cest_should_reset_handle(uint32_t has_handle, uint32_t has_conn, uint32_t using_spdy, uint32_t using_h3);
+int32_t fb_http_cest_conn_usable(uint32_t has_conn, uint32_t using_h3, uint32_t can_reuse);
+int32_t fb_http_cest_finish_ok(uint32_t rv_succeeded, uint32_t conn_usable);
+int32_t fb_http_cest_fallback_err(uint32_t rv_failed, int32_t rv, int32_t abort_err);
+int32_t fb_http_cest_transport_status_kind(uint32_t status, uint32_t connecting_status, uint32_t connected_status);
+uint32_t fb_http_cest_clear_spec_flags(uint32_t flags, uint32_t disable_1918, uint32_t spec_flag);
+int32_t fb_http_cest_close_adopted_action(uint32_t has_tx, uint32_t is_adopted);
+int32_t fb_http_cest_use_default_socket(uint32_t first_hop_ssl, uint32_t default_void);
+int32_t fb_http_cest_be_conservative(uint32_t caps, uint32_t be_cons_cap, uint32_t conn_be_cons, uint32_t proxy_be_cons);
+int32_t fb_http_h3w2_read_seg_abort(int32_t send_state, int32_t proc_dgram, int32_t recv_state, int32_t recv_done, int32_t active, int32_t close_pending);
+int32_t fb_http_h3w2_eof_normalize(uint32_t is_closed, uint32_t tx_done);
+int32_t fb_http_h3w2_handle_seg_rv(uint32_t rv_failed, uint32_t is_would_block);
+int32_t fb_http_h3w2_handle_sock_cond(uint32_t cond_failed, uint32_t is_would_block);
+int32_t fb_http_h3w2_write_seg_guard(int32_t recv_state, int32_t close_pending, uint32_t has_tx);
+uint32_t fb_http_h3w2_clamp_write_len(uint32_t avail, uint32_t max_count);
+int32_t fb_http_h3w2_after_header_drain(uint32_t remaining, int32_t recv_state, int32_t reading_interim, int32_t before_headers, int32_t active);
+int32_t fb_http_h3w2_can_close_session(int32_t recv_state, int32_t close_pending, int32_t recv_done);
+int32_t fb_http_h3w2_is_active_state(int32_t recv_state, int32_t active_state);
+int32_t fb_http_h3w2_can_send_dgram(int32_t send_state, int32_t proc_dgram_state);
+int32_t fb_http_h3w2_can_deliver_dgram(int32_t recv_state, int32_t active_state, uint32_t has_listener);
+int32_t fb_http_h3w2_can_get_max_dgram(int32_t recv_state, int32_t active_state, uint32_t has_listener);
+int32_t fb_http_h3w2_incoming_bidi_needs_out(uint32_t is_bidi);
+int32_t fb_http_ica_use_http3(uint32_t outer_h3, uint32_t conn_h3, uint32_t h3_enabled, uint32_t caps, uint32_t disallow_h3_cap);
+int32_t fb_http_ica_h3_only_blocked(uint32_t http3_only, uint32_t use_http3);
+int32_t fb_http_ica_init_done_err(uint32_t rv_failed, int32_t rv, int32_t fail_err);
+int32_t fb_http_ica_use_alt_svc_route(uint32_t is_h3, uint32_t routed_empty);
+int32_t fb_http_ica_is_routed_match(uint32_t routed_empty, uint32_t host_eq, uint32_t port, uint32_t routed_port, uint32_t wants_h3, uint32_t conn_h3);
+int32_t fb_http_ica_is_origin_match(uint32_t port, uint32_t origin_port, uint32_t wants_h3, uint32_t conn_h3);
+uint32_t fb_http_ica_default_port(uint32_t port, uint32_t origin_port);
+int32_t fb_http_ica_proxy_stop(uint32_t refused, uint32_t proxy_req_h11);
+int32_t fb_http_ica_reclaim_h1(uint32_t dispatched, uint32_t using_spdy, uint32_t using_h3);
+int32_t fb_http_ica_trans_is_orphan(uint32_t has_trans, uint32_t has_pending);
+int32_t fb_http_ica_should_inject_connect(uint32_t caps, uint32_t connect_only_cap, uint32_t has_est_connect);
+int32_t fb_http_ica_use_spec_activate(uint32_t using_spdy, uint32_t using_h3);
+int32_t fb_http_ica_connect_err_or_abort(uint32_t rv_failed, int32_t rv, int32_t refused_err);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

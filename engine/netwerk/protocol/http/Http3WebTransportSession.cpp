@@ -91,6 +91,18 @@ nsresult Http3TunnelStreamBase::TryActivating() {
 nsresult Http3TunnelStreamBase::ReadSegments() {
   LOG(("Http3TunnelStreamBase::ReadSegments %p mSendState=%d mRecvState=%d",
        this, mSendState, mRecvState));
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t readAbort = fb_http_h3w2_read_seg_abort(
+      static_cast<int32_t>(mSendState), static_cast<int32_t>(PROCESSING_DATAGRAM),
+      static_cast<int32_t>(mRecvState), static_cast<int32_t>(RECV_DONE),
+      static_cast<int32_t>(ACTIVE), static_cast<int32_t>(CLOSE_PENDING));
+  if (readAbort == 0) {
+    return NS_OK;
+  }
+  if (readAbort == 1) {
+    return NS_ERROR_ABORT;
+  }
+#else
   if (mSendState == PROCESSING_DATAGRAM) {
     return NS_OK;
   }
@@ -105,6 +117,7 @@ nsresult Http3TunnelStreamBase::ReadSegments() {
          this));
     return NS_ERROR_ABORT;
   }
+#endif
 
   nsresult rv = NS_OK;
   uint32_t transactionBytes;
@@ -144,6 +157,38 @@ nsresult Http3TunnelStreamBase::ReadSegments() {
          static_cast<uint32_t>(mSocketOutCondition), again, this));
 
     // XXX some streams return NS_BASE_STREAM_CLOSED to indicate EOF.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_h3w2_eof_normalize(
+            rv == NS_BASE_STREAM_CLOSED ? 1u : 0u,
+            (rv == NS_BASE_STREAM_CLOSED && mTransaction->IsDone()) ? 1u : 0u)) {
+      rv = NS_OK;
+      transactionBytes = 0;
+    }
+
+    const int32_t segRv = fb_http_h3w2_handle_seg_rv(
+        NS_FAILED(rv) ? 1u : 0u, rv == NS_BASE_STREAM_WOULD_BLOCK ? 1u : 0u);
+    if (segRv != 0) {
+      if (segRv == 1) {
+        rv = NS_OK;
+      }
+      again = false;
+    } else {
+      const int32_t sc = fb_http_h3w2_handle_sock_cond(
+          NS_FAILED(mSocketOutCondition) ? 1u : 0u,
+          mSocketOutCondition == NS_BASE_STREAM_WOULD_BLOCK ? 1u : 0u);
+      if (sc != 0) {
+        if (sc == 2) {
+          rv = mSocketOutCondition;
+        }
+        again = false;
+      } else if (!transactionBytes) {
+        mTransaction->OnTransportStatus(nullptr, NS_NET_STATUS_WAITING_FOR, 0);
+
+        rv = NS_OK;
+        again = false;
+      }
+    }
+#else
     if (rv == NS_BASE_STREAM_CLOSED && !mTransaction->IsDone()) {
       rv = NS_OK;
       transactionBytes = 0;
@@ -167,6 +212,7 @@ nsresult Http3TunnelStreamBase::ReadSegments() {
       rv = NS_OK;
       again = false;
     }
+#endif
     // write more to the socket until error or end-of-request...
   } while (again && gHttpHandler->Active());
   return rv;
@@ -178,6 +224,19 @@ nsresult Http3TunnelStreamBase::WriteSegments() {
   uint32_t countWrittenSingle = 0;
   bool again = true;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t wsGuard = fb_http_h3w2_write_seg_guard(
+      static_cast<int32_t>(mRecvState), static_cast<int32_t>(CLOSE_PENDING),
+      mTransaction ? 1u : 0u);
+  if (wsGuard == 0) {
+    OnClosePending();
+    mRecvState = RECV_DONE;
+    return NS_OK;
+  }
+  if (wsGuard == 1) {
+    return NS_OK;
+  }
+#else
   if (mRecvState == CLOSE_PENDING) {
     OnClosePending();
     mRecvState = RECV_DONE;
@@ -189,6 +248,7 @@ nsresult Http3TunnelStreamBase::WriteSegments() {
   if (!mTransaction) {
     return NS_OK;
   }
+#endif
 
   do {
     mSocketInCondition = NS_OK;
@@ -267,6 +327,20 @@ nsresult Http3TunnelStreamBase::OnWriteSegment(char* buf, uint32_t count,
     case READING_INTERIM_HEADERS: {
       // SetResponseHeaders should have been previously called.
       MOZ_ASSERT(!mFlatResponseHeaders.IsEmpty(), "Headers empty!");
+#ifdef MOZ_FIREBLOOD_GECKO
+      *countWritten = fb_http_h3w2_clamp_write_len(
+          static_cast<uint32_t>(mFlatResponseHeaders.Length()), count);
+      memcpy(buf, mFlatResponseHeaders.Elements(), *countWritten);
+
+      mFlatResponseHeaders.RemoveElementsAt(0, *countWritten);
+      mRecvState = static_cast<decltype(mRecvState)>(
+          fb_http_h3w2_after_header_drain(
+              static_cast<uint32_t>(mFlatResponseHeaders.Length()),
+              static_cast<int32_t>(mRecvState),
+              static_cast<int32_t>(READING_INTERIM_HEADERS),
+              static_cast<int32_t>(BEFORE_HEADERS),
+              static_cast<int32_t>(ACTIVE)));
+#else
       *countWritten = (mFlatResponseHeaders.Length() > count)
                           ? count
                           : mFlatResponseHeaders.Length();
@@ -282,6 +356,7 @@ nsresult Http3TunnelStreamBase::OnWriteSegment(char* buf, uint32_t count,
           mRecvState = ACTIVE;
         }
       }
+#endif
 
       if (*countWritten == 0) {
         rv = NS_BASE_STREAM_WOULD_BLOCK;
@@ -444,7 +519,13 @@ void Http3WebTransportSession::OnSessionDraining() {
 
 void Http3WebTransportSession::CloseSession(uint32_t aStatus,
                                             const nsACString& aReason) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h3w2_can_close_session(static_cast<int32_t>(mRecvState),
+                                     static_cast<int32_t>(CLOSE_PENDING),
+                                     static_cast<int32_t>(RECV_DONE))) {
+#else
   if ((mRecvState != CLOSE_PENDING) && (mRecvState != RECV_DONE)) {
+#endif
     mStatus = aStatus;
     mReason = aReason;
 
@@ -525,7 +606,12 @@ void Http3WebTransportSession::CreateStreamInternal(
         aCallback) {
   LOG(("Http3WebTransportSession::CreateStreamInternal this=%p aBidi=%d", this,
        aBidi));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_http_h3w2_is_active_state(static_cast<int32_t>(mRecvState),
+                                    static_cast<int32_t>(ACTIVE))) {
+#else
   if (mRecvState != ACTIVE) {
+#endif
     aCallback(Err(NS_ERROR_NOT_AVAILABLE));
     return;
   }
@@ -574,7 +660,13 @@ Http3WebTransportSession::OnIncomingWebTransportStream(
     return nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h3w2_incoming_bidi_needs_out(aType == WebTransportStreamType::BiDi
+                                               ? 1u
+                                               : 0u)) {
+#else
   if (aType == WebTransportStreamType::BiDi) {
+#endif
     if (NS_FAILED(stream->InitOutputPipe())) {
       return nullptr;
     }
@@ -609,7 +701,12 @@ void Http3WebTransportSession::SendDatagram(nsTArray<uint8_t>&& aData,
   // or drops it because content closed the session itself; either way content
   // runs WebTransportDatagramDuplexStream::Cleanup(), which settles the
   // write() promise this datagram belongs to.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_http_h3w2_can_send_dgram(static_cast<int32_t>(mSendState),
+                                   static_cast<int32_t>(PROCESSING_DATAGRAM))) {
+#else
   if (mSendState != PROCESSING_DATAGRAM) {
+#endif
     return;
   }
 
@@ -625,7 +722,13 @@ void Http3WebTransportSession::OnDatagramReceived(nsTArray<uint8_t>&& aData) {
   MOZ_ASSERT(OnSocketThread(), "not on socket thread");
   LOG(("Http3WebTransportSession::OnDatagramReceived this=%p", this));
   RefPtr<WebTransportSessionEventListener> baseListener2 = GetListener();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_http_h3w2_can_deliver_dgram(static_cast<int32_t>(mRecvState),
+                                      static_cast<int32_t>(ACTIVE),
+                                      baseListener2 ? 1u : 0u)) {
+#else
   if (mRecvState != ACTIVE || !baseListener2) {
+#endif
     return;
   }
 
@@ -638,7 +741,13 @@ void Http3WebTransportSession::OnDatagramReceived(nsTArray<uint8_t>&& aData) {
 void Http3WebTransportSession::GetMaxDatagramSize() {
   MOZ_ASSERT(OnSocketThread(), "not on socket thread");
   RefPtr<WebTransportSessionEventListener> listener = GetListener();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_http_h3w2_can_get_max_dgram(static_cast<int32_t>(mRecvState),
+                                      static_cast<int32_t>(ACTIVE),
+                                      listener ? 1u : 0u)) {
+#else
   if (mRecvState != ACTIVE || !listener) {
+#endif
     return;
   }
 

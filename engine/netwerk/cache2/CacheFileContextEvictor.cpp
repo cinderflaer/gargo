@@ -64,6 +64,19 @@ nsresult CacheFileContextEvictor::Init(nsIFile* aCacheDirectory) {
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t loadAct = fb_net_cfce_should_load_evict_info(
+      sDiskAlreadySearched ? 1u : 0u, 0u, mIndexIsUpToDate ? 1u : 0u);
+  if (loadAct != 0) {
+    LoadEvictInfoFromDisk();
+    if (fb_net_cfce_should_load_evict_info(
+            0u, static_cast<uint64_t>(mEntries.Length()),
+            mIndexIsUpToDate ? 1u : 0u) == 2) {
+      CreateIterators();
+      StartEvicting();
+    }
+  }
+#else
   if (!sDiskAlreadySearched) {
     LoadEvictInfoFromDisk();
     if ((mEntries.Length() != 0) && mIndexIsUpToDate) {
@@ -71,6 +84,7 @@ nsresult CacheFileContextEvictor::Init(nsIFile* aCacheDirectory) {
       StartEvicting();
     }
   }
+#endif
 
   return NS_OK;
 }
@@ -107,10 +121,22 @@ nsresult CacheFileContextEvictor::AddContext(
   CacheFileContextEvictorEntry* entry = nullptr;
   if (aLoadContextInfo) {
     for (uint32_t i = 0; i < mEntries.Length(); ++i) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      const uint32_t hasInfo = mEntries[i]->mInfo ? 1u : 0u;
+      const uint32_t infoEq =
+          (hasInfo && mEntries[i]->mInfo->Equals(aLoadContextInfo)) ? 1u : 0u;
+      const uint32_t pinEq = (infoEq && mEntries[i]->mPinned == aPinned) ? 1u : 0u;
+      const uint32_t orgEq = (pinEq && mEntries[i]->mOrigin.Equals(aOrigin)) ? 1u : 0u;
+      const uint32_t domEq =
+          (pinEq && !orgEq && mEntries[i]->mBaseDomain.Equals(aBaseDomain)) ? 1u
+                                                                            : 0u;
+      if (fb_net_cfce_match_entry(hasInfo, infoEq, pinEq, orgEq, domEq)) {
+#else
       if (mEntries[i]->mInfo && mEntries[i]->mInfo->Equals(aLoadContextInfo) &&
           mEntries[i]->mPinned == aPinned &&
           (mEntries[i]->mOrigin.Equals(aOrigin) ||
            mEntries[i]->mBaseDomain.Equals(aBaseDomain))) {
+#endif
         entry = mEntries[i].get();
         break;
       }
@@ -138,14 +164,23 @@ nsresult CacheFileContextEvictor::AddContext(
     mEntries.AppendElement(WrapUnique(entry));
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  entry->mTimeStamp = fb_net_cfce_entry_ts_ms(
+      static_cast<int64_t>(PR_Now()), static_cast<int64_t>(PR_USEC_PER_MSEC));
+#else
   entry->mTimeStamp = PR_Now() / PR_USEC_PER_MSEC;
+#endif
 
   PersistEvictionInfoToDisk(aLoadContextInfo, aPinned, aOrigin, aBaseDomain);
 
   if (mIndexIsUpToDate) {
     // Already existing context could be added again, in this case the iterator
     // would be recreated. Close the old iterator explicitely.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_cfce_should_recreate_iter(entry->mIterator ? 1u : 0u)) {
+#else
     if (entry->mIterator) {
+#endif
       entry->mIterator->Close();
       entry->mIterator = nullptr;
     }
@@ -258,6 +293,36 @@ void CacheFileContextEvictor::WasEvicted(const nsACString& aKey, nsIFile* aFile,
   for (uint32_t i = 0; i < mEntries.Length(); ++i) {
     const auto& entry = mEntries[i];
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t hasInfo = entry->mInfo ? 1u : 0u;
+    const uint32_t infoEq = (hasInfo && info->Equals(entry->mInfo)) ? 1u : 0u;
+    PRTime lastModifiedTime = 0;
+    uint32_t modOk = 1u;
+    if (!hasInfo || infoEq) {
+      modOk = NS_SUCCEEDED(aFile->GetLastModifiedTime(&lastModifiedTime)) ? 1u : 0u;
+    }
+    const int32_t skipAct = fb_net_cfce_was_evicted_skip(
+        hasInfo, infoEq, modOk, static_cast<int64_t>(lastModifiedTime),
+        static_cast<int64_t>(entry->mTimeStamp));
+    if (skipAct == 1 || skipAct == 3) {
+      continue;
+    }
+    if (skipAct == 2) {
+      LOG(
+          ("CacheFileContextEvictor::WasEvicted() - Cannot get last modified "
+           "time, returning."));
+      return;
+    }
+    LOG(
+        ("CacheFileContextEvictor::WasEvicted() - evicted [pinning=%d, "
+         "mTimeStamp=%" PRId64 ", lastModifiedTime=%" PRId64 "]",
+         entry->mPinned, entry->mTimeStamp, lastModifiedTime));
+    if (fb_net_cfce_evicted_bucket(entry->mPinned ? 1u : 0u)) {
+      *aEvictedAsPinned = true;
+    } else {
+      *aEvictedAsNonPinned = true;
+    }
+#else
     if (entry->mInfo && !info->Equals(entry->mInfo)) {
       continue;
     }
@@ -285,6 +350,7 @@ void CacheFileContextEvictor::WasEvicted(const nsACString& aKey, nsIFile* aFile,
     } else {
       *aEvictedAsNonPinned = true;
     }
+#endif
   }
 }
 
@@ -405,6 +471,17 @@ nsresult CacheFileContextEvictor::LoadEvictInfoFromDisk() {
       continue;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint64_t leafLen = static_cast<uint64_t>(leaf.Length());
+    const uint32_t begins =
+        (leafLen >= kContextEvictionPrefixLength &&
+         StringBeginsWith(leaf, nsLiteralCString(CONTEXT_EVICTION_PREFIX)))
+            ? 1u
+            : 0u;
+    if (!fb_net_cfce_leaf_valid(leafLen, kContextEvictionPrefixLength, begins)) {
+      continue;
+    }
+#else
     if (leaf.Length() < kContextEvictionPrefixLength) {
       continue;
     }
@@ -412,6 +489,7 @@ nsresult CacheFileContextEvictor::LoadEvictInfoFromDisk() {
     if (!StringBeginsWith(leaf, nsLiteralCString(CONTEXT_EVICTION_PREFIX))) {
       continue;
     }
+#endif
 
     nsAutoCString encoded;
     encoded = Substring(leaf, kContextEvictionPrefixLength);
@@ -445,7 +523,12 @@ nsresult CacheFileContextEvictor::LoadEvictInfoFromDisk() {
       decoded = *splitIt;
 
       // Check if this is a base domain entry (prefixed with 's:')
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_cfce_is_base_domain_prefix(
+              StringBeginsWith(value, "s:"_ns) ? 1u : 0u)) {
+#else
       if (StringBeginsWith(value, "s:"_ns)) {
+#endif
         baseDomain = nsAutoCString(Substring(value, 2));
       } else {
         origin = value;
@@ -453,7 +536,11 @@ nsresult CacheFileContextEvictor::LoadEvictInfoFromDisk() {
     }
 
     nsCOMPtr<nsILoadContextInfo> info;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_net_cfce_is_delete_all_marker("*"_ns.Equals(decoded) ? 1u : 0u)) {
+#else
     if (!"*"_ns.Equals(decoded)) {
+#endif
       // "*" is indication of 'delete all', info left null will pass
       // to CacheFileContextEvictor::AddContext and clear all the cache data.
       info = CacheFileUtils::ParseKey(decoded);
@@ -578,6 +665,13 @@ void CacheFileContextEvictor::StartEvicting() {
 
   MOZ_ASSERT(CacheFileIOManager::IsOnIOThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t startAct = fb_net_cfce_can_start_evicting(
+      mEvicting ? 1u : 0u, static_cast<uint64_t>(mEntries.Length()));
+  if (startAct != 2) {
+    return;
+  }
+#else
   if (mEvicting) {
     LOG(("CacheFileContextEvictor::StartEvicting() - already evicting."));
     return;
@@ -587,6 +681,7 @@ void CacheFileContextEvictor::StartEvicting() {
     LOG(("CacheFileContextEvictor::StartEvicting() - no context to evict."));
     return;
   }
+#endif
 
   nsCOMPtr<nsIRunnable> ev =
       NewRunnableMethod("net::CacheFileContextEvictor::EvictEntries", this,
@@ -614,7 +709,11 @@ void CacheFileContextEvictor::EvictEntries() {
 
   mEvicting = false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_cfce_can_evict_now(mIndexIsUpToDate ? 1u : 0u)) {
+#else
   if (!mIndexIsUpToDate) {
+#endif
     LOG(
         ("CacheFileContextEvictor::EvictEntries() - Stopping evicting due to "
          "outdated index."));
@@ -626,6 +725,21 @@ void CacheFileContextEvictor::EvictEntries() {
   MOZ_ASSERT(tldService);
 
   while (true) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t shuttingDown = CacheObserver::ShuttingDown() ? 1u : 0u;
+    const uint32_t yieldRerun =
+        (!shuttingDown && CacheIOThread::YieldAndRerun()) ? 1u : 0u;
+    const int32_t loopAct = fb_net_cfce_evict_loop_action(
+        shuttingDown, yieldRerun, static_cast<uint64_t>(mEntries.Length()));
+    if (loopAct == 0 || loopAct == 1) {
+      mEvicting = true;
+      return;
+    }
+    if (loopAct == 2) {
+      LOG(
+          ("CacheFileContextEvictor::EvictEntries() - Stopping evicting, there "
+           "is no context to evict."));
+#else
     if (CacheObserver::ShuttingDown()) {
       LOG(
           ("CacheFileContextEvictor::EvictEntries() - Stopping evicting due to "
@@ -648,6 +762,7 @@ void CacheFileContextEvictor::EvictEntries() {
       LOG(
           ("CacheFileContextEvictor::EvictEntries() - Stopping evicting, there "
            "is no context to evict."));
+#endif
 
       // Allow index to notify AsyncGetDiskConsumption callbacks.  The size is
       // actual again.

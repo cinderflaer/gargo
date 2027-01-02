@@ -78,7 +78,13 @@ nsresult InnerConnectionAttempt::Init(ConnectionEntry* aEnt) {
     return rv;
   }
   if (mDone) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return static_cast<nsresult>(fb_http_ica_init_done_err(
+        NS_FAILED(mLastError) ? 1u : 0u, static_cast<int32_t>(mLastError),
+        static_cast<int32_t>(NS_ERROR_FAILURE)));
+#else
     return NS_FAILED(mLastError) ? mLastError : NS_ERROR_FAILURE;
+#endif
   }
   return NS_OK;
 }
@@ -90,10 +96,19 @@ nsresult InnerConnectionAttempt::CreateHappyEyeballs() {
   // connection. H2/H1 stay on as the fallback.
   const bool outerIsHttp3 = mOuterConn && mOuterConn->UsingHttp3();
   const bool http3Only = mConnInfo->GetHttp3Only();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t connH3 = (outerIsHttp3 && mConnInfo->IsHttp3()) ? 1u : 0u;
+  const uint32_t h3En = (connH3 && nsHttpHandler::IsHttp3Enabled()) ? 1u : 0u;
+  const bool useHttp3 =
+      fb_http_ica_use_http3(outerIsHttp3 ? 1u : 0u, connH3, h3En, mCaps,
+                            NS_HTTP_DISALLOW_HTTP3) != 0;
+  if (fb_http_ica_h3_only_blocked(http3Only ? 1u : 0u, useHttp3 ? 1u : 0u)) {
+#else
   const bool useHttp3 = outerIsHttp3 && mConnInfo->IsHttp3() &&
                         nsHttpHandler::IsHttp3Enabled() &&
                         !(mCaps & NS_HTTP_DISALLOW_HTTP3);
   if (http3Only && !useHttp3) {
+#endif
     // An http3-only conn info has h1/h2 disabled, so nothing is left. Not
     // NS_ERROR_NOT_AVAILABLE: the connection manager reads that as "queue the
     // transaction and wait", and nothing would retry it.
@@ -176,10 +191,20 @@ nsresult InnerConnectionAttempt::ProcessHappyEyeballsOutput() {
         // machine offers its address. The proxy is asked for the same literal,
         // named as the conn info names it, which EndpointConnInfo matches on.
         const auto& attempt = event.attempt_connection;
+#ifdef MOZ_FIREBLOOD_GECKO
+        const bool altSvcRoute =
+            fb_http_ica_use_alt_svc_route(
+                attempt.http_version ==
+                        happy_eyeballs::ConnectionAttemptHttpVersions::H3
+                    ? 1u
+                    : 0u,
+                mConnInfo->GetRoutedHost().IsEmpty() ? 1u : 0u) != 0;
+#else
         const bool altSvcRoute =
             attempt.http_version ==
                 happy_eyeballs::ConnectionAttemptHttpVersions::H3 &&
             !mConnInfo->GetRoutedHost().IsEmpty();
+#endif
         StartEndpoint(
             altSvcRoute ? mConnInfo->GetRoutedHost() : mConnInfo->GetOrigin(),
             attempt.port, attempt.http_version, attempt.id);
@@ -198,7 +223,14 @@ nsresult InnerConnectionAttempt::ProcessHappyEyeballsOutput() {
         LOG(("InnerConnectionAttempt %p failed reason=%d", this,
              static_cast<uint32_t>(event.failed.reason)));
         nsresult reason =
+#ifdef MOZ_FIREBLOOD_GECKO
+            static_cast<nsresult>(fb_http_ica_connect_err_or_abort(
+                NS_FAILED(mLastError) ? 1u : 0u,
+                static_cast<int32_t>(mLastError),
+                static_cast<int32_t>(NS_ERROR_CONNECTION_REFUSED)));
+#else
             NS_FAILED(mLastError) ? mLastError : NS_ERROR_CONNECTION_REFUSED;
+#endif
         if (mInitializing) {
           // Not even one endpoint could be started. Init() reports this.
           mDone = true;
@@ -261,8 +293,14 @@ already_AddRefed<nsHttpConnectionInfo> InnerConnectionAttempt::EndpointConnInfo(
     happy_eyeballs::ConnectionAttemptHttpVersions aVersion) {
   const bool wantsHttp3 =
       aVersion == happy_eyeballs::ConnectionAttemptHttpVersions::H3;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint16_t port = static_cast<uint16_t>(fb_http_ica_default_port(
+      static_cast<uint32_t>(aPort),
+      static_cast<uint32_t>(static_cast<uint16_t>(mConnInfo->OriginPort()))));
+#else
   const uint16_t port =
       aPort ? aPort : static_cast<uint16_t>(mConnInfo->OriginPort());
+#endif
 
   // The alt-svc alternate, which the conn info already describes. Match
   // authority and protocol, not the host alone: an "h3=:port" route carries the
@@ -270,10 +308,22 @@ already_AddRefed<nsHttpConnectionInfo> InnerConnectionAttempt::EndpointConnInfo(
   // fallback endpoint.
   const nsCString& routedHost = mConnInfo->GetRoutedHost();
   const uint16_t routedPort = static_cast<uint16_t>(mConnInfo->RoutedPort());
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t routedEmpty = routedHost.IsEmpty() ? 1u : 0u;
+  const uint32_t hostEq = (!routedEmpty && aHost.Equals(routedHost)) ? 1u : 0u;
+  if (fb_http_ica_is_routed_match(routedEmpty, hostEq,
+                                  static_cast<uint32_t>(aPort),
+                                  static_cast<uint32_t>(routedPort),
+                                  wantsHttp3 ? 1u : 0u,
+                                  mConnInfo->IsHttp3() ? 1u : 0u)) {
+    return do_AddRef(mConnInfo);
+  }
+#else
   if (!routedHost.IsEmpty() && aHost.Equals(routedHost) && aPort &&
       aPort == routedPort && wantsHttp3 == mConnInfo->IsHttp3()) {
     return do_AddRef(mConnInfo);
   }
+#endif
 
   // The machine only ever names the origin or the alt-svc route we gave it, and
   // the CONNECT authority comes from the origin either way (see
@@ -281,7 +331,14 @@ already_AddRefed<nsHttpConnectionInfo> InnerConnectionAttempt::EndpointConnInfo(
   MOZ_ASSERT(aHost.Equals(mConnInfo->GetOrigin()),
              "endpoint host is neither the origin nor the alt-svc route");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ica_is_origin_match(
+          static_cast<uint32_t>(port),
+          static_cast<uint32_t>(mConnInfo->OriginPort()),
+          wantsHttp3 ? 1u : 0u, mConnInfo->IsHttp3() ? 1u : 0u)) {
+#else
   if (port == mConnInfo->OriginPort() && wantsHttp3 == mConnInfo->IsHttp3()) {
+#endif
     return do_AddRef(mConnInfo);
   }
 
@@ -454,7 +511,12 @@ void InnerConnectionAttempt::OnEstablisherDone(
   // connection. Either way, stop here.
   const bool refused =
       driver && driver->ProxyConnectFailed() && driver->ResponseHead();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ica_proxy_stop(refused ? 1u : 0u,
+                             mProxyRequiresHttp11 ? 1u : 0u)) {
+#else
   if (refused || mProxyRequiresHttp11) {
+#endif
     if (refused && mRefusedConnect.isNothing()) {
       mRefusedConnect.emplace(
           RefusedConnect{driver->ResponseHead(), driver->ResponseBodyPrefix()});
@@ -529,7 +591,12 @@ void InnerConnectionAttempt::Succeeded(ConnectionEntry* aEntry,
       // A connect-only consumer wants the tunnel, not a request over it. The
       // driver read the CONNECT response, so pass it on: without it the
       // transaction closes empty and the channel sees a bogus HTTP/0.9 reply.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_http_ica_should_inject_connect(mCaps, NS_HTTP_CONNECT_ONLY,
+                                            mEstablishedConnect ? 1u : 0u)) {
+#else
       if ((mCaps & NS_HTTP_CONNECT_ONLY) && mEstablishedConnect) {
+#endif
         LOG(("  handing CONNECT status=%u to connect-only trans=%p",
              mEstablishedConnect->Head().Status(), trans.get()));
         trans->OnProxyConnectComplete(mEstablishedConnect);
@@ -553,7 +620,12 @@ void InnerConnectionAttempt::Succeeded(ConnectionEntry* aEntry,
     // A multiplexed session owns the transaction's reference to the
     // connection, as in nsHttpConnectionMgr::DispatchTransaction. A handle made
     // for it would be the connection's last reference and reclaim it.
+#ifdef MOZ_FIREBLOOD_GECKO
+    nsresult rv = fb_http_ica_use_spec_activate(conn->UsingSpdy() ? 1u : 0u,
+                                                conn->UsingHttp3() ? 1u : 0u)
+#else
     nsresult rv = (conn->UsingSpdy() || conn->UsingHttp3())
+#endif
                       ? conn->Activate(mTransaction, mCaps, 0)
                       : mConnMgrDelegate->DispatchAbstractTransaction(
                             entry, mTransaction, mCaps, conn, 0);
@@ -565,7 +637,12 @@ void InnerConnectionAttempt::Succeeded(ConnectionEntry* aEntry,
   }
   mTransaction = nullptr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ica_reclaim_h1(dispatched ? 1u : 0u, conn->UsingSpdy() ? 1u : 0u,
+                             conn->UsingHttp3() ? 1u : 0u)) {
+#else
   if (!dispatched && !conn->UsingSpdy() && !conn->UsingHttp3()) {
+#endif
     // An HTTP/1 connection with nothing on it is invisible to the idle-dispatch
     // step and nothing would ever reclaim it from the active list, so return it
     // to the pool the way the outer path does in ProcessTCPConn.
@@ -621,7 +698,11 @@ void InnerConnectionAttempt::Failed(ConnectionEntry* aEntry, nsresult aReason) {
   RefPtr<nsHttpTransaction> trans = RealTransaction();
   RefPtr<PendingTransactionInfo> pending =
       trans ? mConnMgrDelegate->FindTransaction(true, entry, trans) : nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ica_trans_is_orphan(trans ? 1u : 0u, pending ? 1u : 0u)) {
+#else
   if (trans && !pending) {
+#endif
     LOG(("  trans=%p no longer pending; leaving it alone", trans.get()));
   } else if (trans) {
     if (mRefusedConnect.isSome()) {

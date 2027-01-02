@@ -164,11 +164,22 @@ SingleDNSAddrRecord::GetNextAddr(uint16_t aPort, NetAddr* aAddr) {
   mDone = true;
 
   uint16_t port = htons(aPort);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t portFamily = fb_http_cest_port_family(
+      static_cast<uint32_t>(aAddr->raw.family), static_cast<uint32_t>(AF_INET),
+      static_cast<uint32_t>(AF_INET6));
+  if (portFamily == 1) {
+    aAddr->inet.port = port;
+  } else if (portFamily == 2) {
+    aAddr->inet6.port = port;
+  }
+#else
   if (aAddr->raw.family == AF_INET) {
     aAddr->inet.port = port;
   } else if (aAddr->raw.family == AF_INET6) {
     aAddr->inet6.port = port;
   }
+#endif
 
   return NS_OK;
 }
@@ -181,11 +192,22 @@ SingleDNSAddrRecord::GetAddresses(nsTArray<NetAddr>& aAddressArray) {
   // (see FindCoalescableConnection), so a non-zero port here would prevent the
   // match.
   NetAddr addr = mAddress;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t addrFamily = fb_http_cest_port_family(
+      static_cast<uint32_t>(addr.raw.family), static_cast<uint32_t>(AF_INET),
+      static_cast<uint32_t>(AF_INET6));
+  if (addrFamily == 1) {
+    addr.inet.port = 0;
+  } else if (addrFamily == 2) {
+    addr.inet6.port = 0;
+  }
+#else
   if (addr.raw.family == AF_INET) {
     addr.inet.port = 0;
   } else if (addr.raw.family == AF_INET6) {
     addr.inet6.port = 0;
   }
+#endif
   aAddressArray.AppendElement(addr);
   return NS_OK;
 }
@@ -209,7 +231,12 @@ ConnectionEstablisher::~ConnectionEstablisher() {
   LOG(("ConnectionEstablisher dtor:%p", this));
   MaybeSetConnectingDone();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cest_should_dispatch_dtor(OnSocketThread() ? 1u : 0u,
+                                        gSocketTransportService ? 1u : 0u)) {
+#else
   if (!OnSocketThread() && gSocketTransportService) {
+#endif
     gSocketTransportService->Dispatch(
         NS_NewRunnableFunction(
             "~ConnectionEstablisher",
@@ -229,7 +256,11 @@ void ConnectionEstablisher::SetConnecting() {
 }
 
 void ConnectionEstablisher::MaybeSetConnectingDone() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cest_should_recvd_connect(mWaitingForConnect ? 1u : 0u)) {
+#else
   if (mWaitingForConnect) {
+#endif
     mWaitingForConnect = false;
     gHttpHandler->ConnMgr()->RecvdConnect();
   }
@@ -319,8 +350,18 @@ void ConnectionEstablisher::FinishInternal(nsresult aResult) {
     // never driving I/O on this conn — so the H1 fallback path always
     // applies: reset the handle so the conn doesn't cling to it after
     // we're done (H2/H3 manage reuse via their sessions).
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t hasHandle = mHandle ? 1u : 0u;
+    const uint32_t hasConn = (hasHandle && mHandle->Conn()) ? 1u : 0u;
+    const uint32_t usingSpdy = (hasConn && mHandle->Conn()->UsingSpdy()) ? 1u : 0u;
+    const uint32_t usingH3 =
+        (hasConn && !usingSpdy && mHandle->Conn()->UsingHttp3()) ? 1u : 0u;
+    if (fb_http_cest_should_reset_handle(hasHandle, hasConn, usingSpdy,
+                                         usingH3)) {
+#else
     if (mHandle && mHandle->Conn() && !mHandle->Conn()->UsingSpdy() &&
         !mHandle->Conn()->UsingHttp3()) {
+#endif
       mHandle->Reset();
     }
 
@@ -334,6 +375,30 @@ void ConnectionEstablisher::FinishInternal(nsresult aResult) {
     // For H1/H2, skip: H1 needs the connection even if the socket is dead
     // (e.g. cert error) to propagate the proper error code; H2 sessions
     // may be incorrectly marked DontReuse by the proxy transaction's caps.
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t hasResultConn = mResultConn ? 1u : 0u;
+    const uint32_t resH3 = (hasResultConn && mResultConn->UsingHttp3()) ? 1u : 0u;
+    const uint32_t resCanReuse =
+        (resH3 && mResultConn->CanReuse()) ? 1u : 0u;
+    bool connUsable =
+        fb_http_cest_conn_usable(hasResultConn, resH3, resCanReuse) != 0;
+    if (fb_http_cest_finish_ok(NS_SUCCEEDED(aResult) ? 1u : 0u,
+                               connUsable ? 1u : 0u)) {
+      if (!mConnectStart.IsNull()) {
+        mResultConn->SetConnectBootstrapTimings(mConnectStart, mTcpConnectEnd);
+      }
+      cb(std::move(mResultConn));
+    } else {
+      LOG(
+          ("ConnectionEstablisher::FinishInternal %p conn rejected "
+           "aResult=%x connUsable=%d UsingHttp3=%d",
+           this, static_cast<uint32_t>(aResult), connUsable,
+           mResultConn ? mResultConn->UsingHttp3() : 0));
+      cb(Err(static_cast<nsresult>(fb_http_cest_fallback_err(
+          NS_FAILED(aResult) ? 1u : 0u, static_cast<int32_t>(aResult),
+          static_cast<int32_t>(NS_ERROR_ABORT)))));
+    }
+#else
     bool connUsable =
         mResultConn && (!mResultConn->UsingHttp3() || mResultConn->CanReuse());
     if (NS_SUCCEEDED(aResult) && connUsable) {
@@ -349,6 +414,7 @@ void ConnectionEstablisher::FinishInternal(nsresult aResult) {
            mResultConn ? mResultConn->UsingHttp3() : 0));
       cb(Err(NS_FAILED(aResult) ? aResult : NS_ERROR_ABORT));
     }
+#endif
   }
 }
 
@@ -369,12 +435,25 @@ NS_IMETHODIMP
 ConnectionEstablisher::OnTransportStatus(nsITransport* trans, nsresult status,
                                          int64_t progress,
                                          int64_t progressMax) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t tsKind = fb_http_cest_transport_status_kind(
+      static_cast<uint32_t>(status),
+      static_cast<uint32_t>(NS_NET_STATUS_CONNECTING_TO),
+      static_cast<uint32_t>(NS_NET_STATUS_CONNECTED_TO));
+  if (tsKind == 1) {
+    mConnectStart = TimeStamp::Now();
+  } else if (tsKind == 2) {
+    mConnectedOK = true;
+    mTcpConnectEnd = TimeStamp::Now();
+  }
+#else
   if (status == NS_NET_STATUS_CONNECTING_TO) {
     mConnectStart = TimeStamp::Now();
   } else if (status == NS_NET_STATUS_CONNECTED_TO) {
     mConnectedOK = true;
     mTcpConnectEnd = TimeStamp::Now();
   }
+#endif
 
   if (mTransportStatusCallback) {
     mTransportStatusCallback(trans, status, progress);
@@ -395,7 +474,12 @@ TCPConnectionEstablisher::TCPConnectionEstablisher(
 TCPConnectionEstablisher::~TCPConnectionEstablisher() {
   // mSocketTransport / mStreamOut / mStreamIn must be released on the
   // socket thread.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cest_should_dispatch_dtor(OnSocketThread() ? 1u : 0u,
+                                        gSocketTransportService ? 1u : 0u)) {
+#else
   if (!OnSocketThread() && gSocketTransportService) {
+#endif
     gSocketTransportService->Dispatch(
         NS_NewRunnableFunction("~TCPConnectionEstablisher",
                                [socketTransport = std::move(mSocketTransport),
@@ -450,8 +534,14 @@ void TCPConnectionEstablisher::ResetSpeculativeFlags() {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  flags = fb_http_cest_clear_spec_flags(
+      flags, nsISocketTransport::DISABLE_RFC1918,
+      nsISocketTransport::IS_SPECULATIVE_CONNECTION);
+#else
   flags &= ~nsISocketTransport::DISABLE_RFC1918;
   flags &= ~nsISocketTransport::IS_SPECULATIVE_CONNECTION;
+#endif
   mSocketTransport->SetConnectionFlags(flags);
 }
 
@@ -465,7 +555,14 @@ void TCPConnectionEstablisher::Close(nsresult aReason) {
     // finish serving the in-flight real txn then close; losing conns are
     // torn down immediately below.  Either way the CM must never hand a new
     // transaction to a connection that participated in an HE race.
+#ifdef MOZ_FIREBLOOD_GECKO
+    bool adopted = fb_http_cest_close_adopted_action(
+                       mTransaction ? 1u : 0u,
+                       (mTransaction && mTransaction->IsAdopted()) ? 1u : 0u) !=
+                   0;
+#else
     bool adopted = mTransaction && mTransaction->IsAdopted();
+#endif
     mResultConn->DontReuse();
     if (adopted) {
       LOG(("TCPConnectionEstablisher::Close %p adopted conn %p DontReuse", this,
@@ -508,6 +605,17 @@ void TCPConnectionEstablisher::Close(nsresult aReason) {
 nsresult TCPConnectionEstablisher::CreateAndConfigureSocketTransport() {
   nsresult rv = NS_OK;
   nsTArray<nsCString> socketTypes;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool firstSSL = mConnInfo->FirstHopSSL();
+  const int32_t sockTypeSel = fb_http_cest_use_default_socket(
+      firstSSL ? 1u : 0u,
+      (!firstSSL && gHttpHandler->DefaultSocketType().IsVoid()) ? 1u : 0u);
+  if (sockTypeSel == 0) {
+    socketTypes.AppendElement("ssl"_ns);
+  } else if (sockTypeSel == 1) {
+    socketTypes.AppendElement(gHttpHandler->DefaultSocketType());
+  }
+#else
   if (mConnInfo->FirstHopSSL()) {
     socketTypes.AppendElement("ssl"_ns);
   } else {
@@ -516,6 +624,7 @@ nsresult TCPConnectionEstablisher::CreateAndConfigureSocketTransport() {
       socketTypes.AppendElement(defaultType);
     }
   }
+#endif
 
   nsCOMPtr<nsISocketTransport> socketTransport;
   nsCOMPtr<nsISocketTransportService> sts =
@@ -610,9 +719,22 @@ nsresult TCPConnectionEstablisher::CreateAndConfigureSocketTransport() {
     tmpFlags |= nsISocketTransport::IS_RETRY;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t wantCons =
+      ((mCaps & NS_HTTP_BE_CONSERVATIVE) || mConnInfo->GetBeConservative()) ? 1u
+                                                                            : 0u;
+  const uint32_t proxyCons =
+      (wantCons &&
+       gHttpHandler->ConnMgr()->BeConservativeIfProxied(mConnInfo->ProxyInfo()))
+          ? 1u
+          : 0u;
+  if (fb_http_cest_be_conservative(mCaps, NS_HTTP_BE_CONSERVATIVE, wantCons,
+                                   proxyCons)) {
+#else
   if (((mCaps & NS_HTTP_BE_CONSERVATIVE) || mConnInfo->GetBeConservative()) &&
       gHttpHandler->ConnMgr()->BeConservativeIfProxied(
           mConnInfo->ProxyInfo())) {
+#endif
     LOG(("Setting Socket to BE_CONSERVATIVE"));
     tmpFlags |= nsISocketTransport::BE_CONSERVATIVE;
   }
@@ -798,7 +920,14 @@ void UDPConnectionEstablisher::Close(nsresult aReason) {
     // driving the real nsHttpTransaction — tearing it down here would
     // close the real txn. Just mark the conn non-reusable and let it
     // finish serving the in-flight request naturally.
+#ifdef MOZ_FIREBLOOD_GECKO
+    bool adopted = fb_http_cest_close_adopted_action(
+                       mTransaction ? 1u : 0u,
+                       (mTransaction && mTransaction->IsAdopted()) ? 1u : 0u) !=
+                   0;
+#else
     bool adopted = mTransaction && mTransaction->IsAdopted();
+#endif
     if (adopted) {
       LOG(("UDPConnectionEstablisher::Close %p adopted conn %p DontReuse", this,
            mResultConn.get()));
