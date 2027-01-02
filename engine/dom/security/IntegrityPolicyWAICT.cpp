@@ -16,6 +16,9 @@
 #include "nsCSPParser.h"
 #include "nsContentUtils.h"
 #include "nsIScriptError.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -215,9 +218,17 @@ nsresult IntegrityPolicyWAICT::ParseHeader(const nsACString& aHeader) {
 }
 
 static bool ValidateHashValue(const nsACString& aHash) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_csp_is_valid_base64(
+          reinterpret_cast<const uint8_t*>(aHash.BeginReading()),
+          static_cast<uint64_t>(aHash.Length())) != 1) {
+    return false;
+  }
+#else
   if (!nsCSPParser::isValidBase64Value(NS_ConvertUTF8toUTF16((aHash)))) {
     return false;
   }
+#endif
 
   if (aHash.Length() != 43 && aHash.Length() != 44) {
     return false;

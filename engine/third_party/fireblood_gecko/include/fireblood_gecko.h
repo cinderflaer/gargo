@@ -893,6 +893,18 @@ int32_t fb_sri_sha512(
     uint8_t *out_ptr,
     uint64_t out_cap);
 
+int32_t fb_csp_is_valid_base64(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_sri_parse_token(
+    const uint8_t *tok_ptr,
+    uint64_t tok_len,
+    uint64_t *out_alg_len,
+    uint64_t *out_hash_off,
+    uint64_t *out_hash_len,
+    uint32_t *out_alg_code);
+
 /* ---------- 20. W3C Permissions Policy + RFC 8941 SFV (Pure Blood) ---------- */
 
 int32_t fb_sfv_parse_dict_count(

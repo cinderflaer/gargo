@@ -8,6 +8,9 @@
 #include "mozilla/Logging.h"
 #include "nsCSPParser.h"
 #include "nsICryptoHash.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 static mozilla::LogModule* GetSriMetadataLog() {
   static mozilla::LazyLogModule gSriMetadataPRLog("SRIMetadata");
@@ -27,6 +30,37 @@ SRIMetadata::SRIMetadata(const nsACString& aToken)
 
   SRIMETADATALOG(("SRIMetadata::SRIMetadata, aToken='%s'",
                   PromiseFlatCString(aToken).get()));
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint64_t fbAlgLen = 0;
+    uint64_t fbHashOff = 0;
+    uint64_t fbHashLen = 0;
+    uint32_t fbAlgCode = 0;
+    const int32_t fbRc = fb_sri_parse_token(
+        reinterpret_cast<const uint8_t*>(aToken.BeginReading()),
+        static_cast<uint64_t>(aToken.Length()), &fbAlgLen, &fbHashOff,
+        &fbHashLen, &fbAlgCode);
+    if (fbRc != 1) {
+      SRIMETADATAERROR(("SRIMetadata::SRIMetadata, invalid token (fb)"));
+      return;
+    }
+    mAlgorithm = Substring(aToken, 0, static_cast<size_t>(fbAlgLen));
+    mHashes.AppendElement(
+        Substring(aToken, static_cast<size_t>(fbHashOff),
+                  static_cast<size_t>(fbHashLen)));
+    if (fbAlgCode == 1u) {
+      mAlgorithmType = nsICryptoHash::SHA256;
+    } else if (fbAlgCode == 2u) {
+      mAlgorithmType = nsICryptoHash::SHA384;
+    } else if (fbAlgCode == 3u) {
+      mAlgorithmType = nsICryptoHash::SHA512;
+    }
+    SRIMETADATALOG(("SRIMetadata::SRIMetadata, hash='%s'; alg='%s'",
+                    mHashes[0].get(), mAlgorithm.get()));
+    return;
+  }
+#endif
 
   int32_t hyphen = aToken.FindChar('-');
   if (hyphen == -1) {
