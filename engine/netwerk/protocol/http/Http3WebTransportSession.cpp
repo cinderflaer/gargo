@@ -18,6 +18,9 @@
 #include "nsIOService.h"
 #include "nsISocketTransport.h"
 #include "nsSocketTransportService2.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -34,6 +37,18 @@ bool Http3TunnelStreamBase::ConsumeHeaders(const char* buf, uint32_t avail,
   LOG3(("Http3TunnelStreamBase::ConsumeHeaders %p avail=%u.", this, avail));
 
   mFlatHttpRequestHeaders.Append(buf, avail);
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t consumed = 0;
+  int32_t newLen = fb_net_http_find_end_of_headers(
+      reinterpret_cast<const uint8_t*>(mFlatHttpRequestHeaders.BeginReading()),
+      mFlatHttpRequestHeaders.Length(), avail, &consumed);
+  *countUsed = consumed;
+  if (newLen < 0) {
+    return false;
+  }
+  mFlatHttpRequestHeaders.SetLength(newLen);
+  return true;
+#else
   // We can use the simple double crlf because firefox is the
   // only client we are parsing
   int32_t endHeader = mFlatHttpRequestHeaders.Find("\r\n\r\n");
@@ -53,6 +68,7 @@ bool Http3TunnelStreamBase::ConsumeHeaders(const char* buf, uint32_t avail,
   *countUsed = avail - (oldLen - endHeader) + 4;
 
   return true;
+#endif
 }
 
 nsresult Http3TunnelStreamBase::TryActivating() {

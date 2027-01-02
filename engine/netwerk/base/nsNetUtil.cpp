@@ -746,7 +746,13 @@ int32_t NS_GetRealPort(nsIURI* aURI) {
   nsresult rv = aURI->GetPort(&port);
   if (NS_FAILED(rv)) return -1;
 
-  if (port != -1) return port;  // explicitly specified
+  if (port != -1) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_net_resolve_real_port(port, -1);
+#else
+    return port;  // explicitly specified
+#endif
+  }
 
   // Otherwise, we have to get the default port from the protocol handler
 
@@ -755,7 +761,11 @@ int32_t NS_GetRealPort(nsIURI* aURI) {
   rv = aURI->GetScheme(scheme);
   if (NS_FAILED(rv)) return -1;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_resolve_real_port(-1, NS_GetDefaultPort(scheme.get()));
+#else
   return NS_GetDefaultPort(scheme.get());
+#endif
 }
 
 nsresult NS_NewInputStreamChannelInternal(
@@ -2841,7 +2851,13 @@ bool NS_IsAboutBlank(nsIURI* uri) {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_is_about_blank_exact(
+             reinterpret_cast<const uint8_t*>(spec.BeginReading()),
+             spec.Length()) == 1;
+#else
   return spec.EqualsLiteral("about:blank");
+#endif
 }
 
 bool NS_IsAboutBlankAllowQueryAndFragment(nsIURI* uri) {
@@ -2869,14 +2885,28 @@ bool NS_IsAboutSrcdoc(nsIURI* uri) {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_is_about_srcdoc_exact(
+             reinterpret_cast<const uint8_t*>(spec.BeginReading()),
+             spec.Length()) == 1;
+#else
   return spec.EqualsLiteral("about:srcdoc");
+#endif
 }
 
 bool NS_IsAboutBlankOrSrcdoc(nsIURI* uri) {
   nsAutoCString name;
+#ifdef MOZ_FIREBLOOD_GECKO
+  return uri->SchemeIs("about") &&
+         NS_SUCCEEDED(NS_GetAboutModuleName(uri, name)) &&
+         fb_net_is_about_blank_or_srcdoc_name(
+             reinterpret_cast<const uint8_t*>(name.BeginReading()),
+             name.Length()) == 1;
+#else
   return uri->SchemeIs("about") &&
          NS_SUCCEEDED(NS_GetAboutModuleName(uri, name)) &&
          (name.EqualsLiteral("blank") || name.EqualsLiteral("srcdoc"));
+#endif
 }
 
 // https://fetch.spec.whatwg.org/#fetch-scheme
@@ -2903,6 +2933,14 @@ nsresult NS_GenerateHostPort(const nsCString& host, int32_t port,
     // host is an IPv6 address literal and must be encapsulated in []'s
     hostLine.Assign('[');
     // scope id is not needed for Host header.
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint64_t trimLen = fb_net_ipv6_host_trimmed_len(
+        reinterpret_cast<const uint8_t*>(host.BeginReading()), host.Length());
+    if (trimLen == 0) {
+      return NS_ERROR_MALFORMED_URI;
+    }
+    hostLine.Append(Substring(host, 0, trimLen));
+#else
     int scopeIdPos = host.FindChar('%');
     if (scopeIdPos == -1) {
       hostLine.Append(host);
@@ -2911,6 +2949,7 @@ nsresult NS_GenerateHostPort(const nsCString& host, int32_t port,
     } else {
       return NS_ERROR_MALFORMED_URI;
     }
+#endif
     hostLine.Append(']');
   } else {
     hostLine.Assign(host);
@@ -3602,10 +3641,16 @@ bool SchemeIsHttpOrHttps(nsIPrincipal* aPrincipal) {
 
 bool SchemeIsSpecial(const nsACString& aScheme) {
   // See https://url.spec.whatwg.org/#special-scheme
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_scheme_is_special(
+             reinterpret_cast<const uint8_t*>(aScheme.BeginReading()),
+             aScheme.Length()) == 1;
+#else
   return aScheme.EqualsIgnoreCase("ftp") || aScheme.EqualsIgnoreCase("file") ||
          aScheme.EqualsIgnoreCase("http") ||
          aScheme.EqualsIgnoreCase("https") || aScheme.EqualsIgnoreCase("ws") ||
          aScheme.EqualsIgnoreCase("wss");
+#endif
 }
 
 bool IsSchemeChangePermitted(nsIURI* aOldURI, const nsACString& newScheme) {
@@ -4065,6 +4110,11 @@ static const char* StyleLinkElementFontMimeTypes[] = {
     "font/otf", "font/sfnt", "font/ttf", "font/woff", "font/woff2"};
 
 bool IsFontMimeType(const nsAString& aType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_is_font_mime_u16(
+             reinterpret_cast<const uint16_t*>(aType.BeginReading()),
+             aType.Length()) == 1;
+#else
   if (aType.IsEmpty()) {
     return true;
   }
@@ -4074,6 +4124,7 @@ bool IsFontMimeType(const nsAString& aType) {
     }
   }
   return false;
+#endif
 }
 
 static constexpr nsAttrValue::EnumTableEntry kAsAttributeTable[] = {
@@ -4126,6 +4177,11 @@ nsContentPolicyType AsValueToContentPolicy(const nsAttrValue& aValue) {
 // the new destinations is added; see this diff for a possible start:
 // https://phabricator.services.mozilla.com/D172368?vs=705114&id=708720
 bool IsScriptLikeOrInvalid(const nsAString& aAs) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_is_script_like_or_invalid_as_u16(
+             reinterpret_cast<const uint16_t*>(aAs.BeginReading()),
+             aAs.Length()) == 1;
+#else
   return !(
       aAs.LowerCaseEqualsASCII("fetch") || aAs.LowerCaseEqualsASCII("audio") ||
       aAs.LowerCaseEqualsASCII("document") ||
@@ -4139,6 +4195,7 @@ bool IsScriptLikeOrInvalid(const nsAString& aAs) {
       aAs.LowerCaseEqualsASCII("webidentity") ||
       aAs.LowerCaseEqualsASCII("xslt") || aAs.LowerCaseEqualsASCII("json") ||
       aAs.LowerCaseEqualsASCII("text"));
+#endif
 }
 
 bool CheckPreloadAttrs(const nsAttrValue& aAs, const nsAString& aType,
@@ -4468,19 +4525,29 @@ bool IsLocalHostAccess(
   // Determine if the request is moving to a more private address space
   // i.e. Public -> LocalHost
   // Private -> LocalHost
-
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_is_localhost_access(
+             static_cast<uint32_t>(aParentIPAddressSpace),
+             static_cast<uint32_t>(aTargetIPAddressSpace)) == 1;
+#else
   return ((aTargetIPAddressSpace == nsILoadInfo::IPAddressSpace::Local) &&
           (aParentIPAddressSpace == nsILoadInfo::IPAddressSpace::Public ||
            aParentIPAddressSpace == nsILoadInfo::IPAddressSpace::Private));
+#endif
 }
 
 bool IsPrivateNetworkAccess(
     const nsILoadInfo::IPAddressSpace aParentIPAddressSpace,
     const nsILoadInfo::IPAddressSpace aTargetIPAddressSpace) {
   // Determine if the request is moving from public to private address space
-
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_is_private_network_access(
+             static_cast<uint32_t>(aParentIPAddressSpace),
+             static_cast<uint32_t>(aTargetIPAddressSpace)) == 1;
+#else
   return ((aTargetIPAddressSpace == nsILoadInfo::IPAddressSpace::Private) &&
           (aParentIPAddressSpace == nsILoadInfo::IPAddressSpace::Public));
+#endif
 }
 
 bool IsLocalOrPrivateNetworkAccess(
@@ -4493,9 +4560,14 @@ bool IsLocalOrPrivateNetworkAccess(
   // https://wicg.github.io/private-network-access/#private-network-request-heading
   // for private network access
   // XXX (sunil) add link to LNA spec once it is published
-
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_is_local_or_private_access(
+             static_cast<uint32_t>(aParentIPAddressSpace),
+             static_cast<uint32_t>(aTargetIPAddressSpace)) == 1;
+#else
   return IsPrivateNetworkAccess(aParentIPAddressSpace, aTargetIPAddressSpace) ||
          IsLocalHostAccess(aParentIPAddressSpace, aTargetIPAddressSpace);
+#endif
 }
 
 Result<ActivateStorageAccess, nsresult> ParseActivateStorageAccess(

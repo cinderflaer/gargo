@@ -14399,6 +14399,69 @@ uint16_t fb_net_ws_result_to_close_code(
     uint8_t succeeded,
     uint8_t err_kind);
 
+/* Wave 56: nsNetUtil (PNA/Preload/About/Special), HTTP/3 Headers & Range/Tailing (Pure Blood) */
+int32_t fb_net_is_font_mime_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_net_is_script_like_or_invalid_as_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_net_scheme_is_special(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_net_is_localhost_access(
+    uint32_t parent_space,
+    uint32_t target_space);
+
+int32_t fb_net_is_private_network_access(
+    uint32_t parent_space,
+    uint32_t target_space);
+
+int32_t fb_net_is_local_or_private_access(
+    uint32_t parent_space,
+    uint32_t target_space);
+
+int32_t fb_net_is_about_blank_exact(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_net_is_about_srcdoc_exact(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_net_is_about_blank_or_srcdoc_name(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_net_http_find_end_of_headers(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t avail,
+    uint32_t *out_consumed);
+
+int32_t fb_http_is_subrange_header(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_http_eligible_for_tailing(
+    uint32_t flags,
+    uint8_t is_nav,
+    uint32_t tail_bit,
+    uint32_t forbid_mask,
+    uint32_t unblocked_bit,
+    uint32_t tail_allowed_bit);
+
+int32_t fb_net_resolve_real_port(
+    int32_t explicit_port,
+    int32_t default_port);
+
+uint64_t fb_net_ipv6_host_trimmed_len(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

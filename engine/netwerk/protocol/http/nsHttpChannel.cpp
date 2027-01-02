@@ -4986,7 +4986,15 @@ static bool IsSubRangeRequest(nsHttpRequestHead& aRequestHead) {
     return false;
   }
 
-  if (byteRange.EqualsLiteral("bytes=0-")) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isSubRange =
+      fb_http_is_subrange_header(
+          reinterpret_cast<const uint8_t*>(byteRange.BeginReading()),
+          byteRange.Length()) == 1;
+#else
+  const bool isSubRange = !byteRange.EqualsLiteral("bytes=0-");
+#endif
+  if (!isSubRange) {
 #ifndef ANDROID
     glean::network::byte_range_request.Get("cacheable"_ns).Add(1);
 #endif
@@ -12493,6 +12501,15 @@ nsresult nsHttpChannel::OnCacheWaitTimeout() {
 }
 
 bool nsHttpChannel::EligibleForTailing() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_eligible_for_tailing(
+             mClassOfService.Flags(), IsNavigation() ? 1u : 0u,
+             nsIClassOfService::Tail,
+             nsIClassOfService::UrgentStart | nsIClassOfService::Leader |
+                 nsIClassOfService::TailForbidden,
+             nsIClassOfService::Unblocked,
+             nsIClassOfService::TailAllowed) == 1;
+#else
   if (!(mClassOfService.Flags() & nsIClassOfService::Tail)) {
     return false;
   }
@@ -12513,6 +12530,7 @@ bool nsHttpChannel::EligibleForTailing() {
   }
 
   return true;
+#endif
 }
 
 bool nsHttpChannel::WaitingForTailUnblock() {
