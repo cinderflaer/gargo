@@ -156,9 +156,15 @@ void FluentBundle::GetMessage(const nsACString& aId,
   nsTArray<nsCString> attributes;
   bool exists =
       fluent_bundle_get_message(mRaw.get(), &aId, &hasValue, &attributes);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_fb_msg_exists(exists ? 1u : 0u) != 0u) {
+    FluentMessage& msg = aRetVal.SetValue();
+    if (fb_xpcom_fb_has_msg_val(hasValue ? 1u : 0u) != 0u) {
+#else
   if (exists) {
     FluentMessage& msg = aRetVal.SetValue();
     if (hasValue) {
+#endif
       msg.mValue = new FluentPattern(mParent, aId);
     }
     for (auto& name : attributes) {
@@ -193,10 +199,17 @@ void FluentBundle::ConvertArgs(const L10nArgs& aArgs,
                                nsTArray<ffi::L10nArg>& aRetVal) {
   aRetVal.SetCapacity(aArgs.Entries().Length());
   for (const auto& entry : aArgs.Entries()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_fb_arg_is_present(entry.mValue.IsNull() ? 1u : 0u) != 0u) {
+      const auto& value = entry.mValue.Value();
+
+      if (fb_xpcom_fb_arg_is_utf8(value.IsUTF8String() ? 1u : 0u) != 0u) {
+#else
     if (!entry.mValue.IsNull()) {
       const auto& value = entry.mValue.Value();
 
       if (value.IsUTF8String()) {
+#endif
         aRetVal.AppendElement(ffi::L10nArg{
             &entry.mKey,
             ffi::FluentArgument::String(&value.GetAsUTF8String())});
@@ -214,7 +227,11 @@ void FluentBundle::FormatPattern(JSContext* aCx, const FluentPattern& aPattern,
                                  nsACString& aRetVal, ErrorResult& aRv) {
   nsTArray<ffi::L10nArg> l10nArgs;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_fb_has_fmt_args(aArgs.IsNull() ? 1u : 0u) != 0u) {
+#else
   if (!aArgs.IsNull()) {
+#endif
     const L10nArgs& args = aArgs.Value();
     ConvertArgs(args, l10nArgs);
   }
@@ -224,13 +241,21 @@ void FluentBundle::FormatPattern(JSContext* aCx, const FluentPattern& aPattern,
                                                 &aPattern.mAttrName, &l10nArgs,
                                                 &aRetVal, &errors);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_fb_fmt_succeeded(succeeded ? 1u : 0u) == 0u) {
+#else
   if (!succeeded) {
+#endif
     return aRv.ThrowInvalidStateError(
         "Failed to format the FluentPattern. Likely the "
         "pattern could not be retrieved from the bundle.");
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_fb_has_errors_arg(aErrors.WasPassed() ? 1u : 0u) != 0u) {
+#else
   if (aErrors.WasPassed()) {
+#endif
     if (!extendJSArrayWithErrors(aCx, aErrors.Value(), errors)) {
       aRv.ThrowUnknownError("Failed to add errors to an error array.");
     }
@@ -244,7 +269,11 @@ void FluentBundle::FormatPattern(JSContext* aCx, const FluentPattern& aPattern,
 // main-thread only, so elsewhere the bundle locale is used unchanged.
 static nsAutoCString GetFormattingLocale(const nsCString& aBundleLocale) {
   nsAutoCString result(aBundleLocale);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_fb_is_main_thread(NS_IsMainThread() ? 1u : 0u) == 0u) {
+#else
   if (!NS_IsMainThread()) {
+#endif
     return result;
   }
 
@@ -253,6 +282,30 @@ static nsAutoCString GetFormattingLocale(const nsCString& aBundleLocale) {
 
   Locale bundleLocale;
   Locale regionalLocale;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool bErr = LocaleParser::TryParse(aBundleLocale, bundleLocale).isErr();
+  const bool rErr =
+      bErr || LocaleParser::TryParse(regionalPrefsLocale, regionalLocale).isErr();
+  const bool cErr = rErr || regionalLocale.Canonicalize().isErr();
+  const bool missing = cErr || regionalLocale.Region().Missing();
+  if (fb_xpcom_fb_locale_parse_ok(bErr ? 1u : 0u, rErr ? 1u : 0u,
+                                  cErr ? 1u : 0u, missing ? 1u : 0u) == 0u) {
+    return result;
+  }
+
+  bundleLocale.SetRegion(regionalLocale.Region());
+  if (fb_xpcom_fb_canon_err(bundleLocale.Canonicalize().isErr() ? 1u : 0u) != 0u) {
+    return result;
+  }
+
+  nsAutoCString combined;
+  {
+    nsTStringToBufferAdapter buffer(combined);
+    if (fb_xpcom_fb_to_str_err(bundleLocale.ToString(buffer).isErr() ? 1u : 0u) != 0u) {
+      return result;
+    }
+  }
+#else
   if (LocaleParser::TryParse(aBundleLocale, bundleLocale).isErr() ||
       LocaleParser::TryParse(regionalPrefsLocale, regionalLocale).isErr() ||
       regionalLocale.Canonicalize().isErr() ||
@@ -272,6 +325,7 @@ static nsAutoCString GetFormattingLocale(const nsCString& aBundleLocale) {
       return result;
     }
   }
+#endif
   return combined;
 }
 

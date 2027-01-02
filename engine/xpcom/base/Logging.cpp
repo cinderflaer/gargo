@@ -148,6 +148,28 @@ static const char* ExpandLogFileName(const char* aFilename,
                                            nsLiteralCString(kMOZLOGExt));
 
   const char* pidTokenPtr = strstr(aFilename, kPIDToken);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (pidTokenPtr &&
+      fb_xpcom_lg2_is_pid_and_fmt(
+          1u,
+          SprintfLiteral(buffer, "%.*s%s%" PRIPID "%s%s",
+                         static_cast<int>(pidTokenPtr - aFilename), aFilename,
+                         fb_xpcom_lg2_is_parent_proc(
+                             XRE_IsParentProcess() ? 1u : 0u) != 0u
+                             ? "-main."
+                             : "-child.",
+                         base::GetCurrentProcId(),
+                         pidTokenPtr + strlen(kPIDToken),
+                         hasMozLogExtension ? "" : kMOZLOGExt)) != 0u) {
+    return buffer;
+  }
+
+  if (!hasMozLogExtension &&
+      fb_xpcom_lg2_need_ext_append(
+          0u, SprintfLiteral(buffer, "%s%s", aFilename, kMOZLOGExt)) != 0u) {
+    return buffer;
+  }
+#else
   if (pidTokenPtr &&
       SprintfLiteral(buffer, "%.*s%s%" PRIPID "%s%s",
                      static_cast<int>(pidTokenPtr - aFilename), aFilename,
@@ -161,6 +183,7 @@ static const char* ExpandLogFileName(const char* aFilename,
       SprintfLiteral(buffer, "%s%s", aFilename, kMOZLOGExt) > 0) {
     return buffer;
   }
+#endif
 
   return aFilename;
 }
@@ -184,11 +207,19 @@ bool LimitFileToLessThanSize(const char* aFilename, uint32_t aSize,
 
   {  // Scope `file` and `temp`, so that they are definitely closed.
     ScopedCloseFile file(fopen(aFilename, "rb"));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lg2_has_file_handle(file ? 1u : 0u) == 0u) {
+      return false;
+    }
+
+    if (fb_xpcom_lg2_seek_failed(fseek(file.get(), 0, SEEK_END)) != 0u) {
+#else
     if (!file) {
       return false;
     }
 
     if (fseek(file.get(), 0, SEEK_END)) {
+#endif
       // If we can't seek for some reason, better to just not limit the log at
       // all and hope to sort out large logs upon further analysis.
       return false;
@@ -212,7 +243,11 @@ bool LimitFileToLessThanSize(const char* aFilename, uint32_t aSize,
 #endif
     uint64_t numBytesDropped = 0;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lg2_seek_failed(fseek(file.get(), 0, SEEK_SET)) != 0u) {
+#else
     if (fseek(file.get(), 0, SEEK_SET)) {
+#endif
       // Same as above: if we can't seek, hope for the best.
       return false;
     }
@@ -260,7 +295,11 @@ bool LimitFileToLessThanSize(const char* aFilename, uint32_t aSize,
 #  error Do not know how to open named temporary file
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lg2_temp_open_ok(temp ? 1u : 0u) == 0u) {
+#else
     if (!temp) {
+#endif
       NS_WARNING(nsPrintfCString("could not open named temporary file %s",
                                  tempFilename)
                      .get());
@@ -269,6 +308,31 @@ bool LimitFileToLessThanSize(const char* aFilename, uint32_t aSize,
 
     // `fgets` always null terminates.  If the line is too long, it won't
     // include a trailing '\n' but will be null-terminated.
+#ifdef MOZ_FIREBLOOD_GECKO
+    auto line = std::make_unique<char[]>(
+        static_cast<size_t>(fb_xpcom_lg2_buf_size_u64(aLongLineSize)));
+    while (fgets(line.get(), aLongLineSize + 1, file.get())) {
+      if (fb_xpcom_lg2_should_keep_line(numBytesDropped, minBytesToDrop) != 0u) {
+        if (fb_xpcom_lg2_fputs_failed(fputs(line.get(), temp.get())) != 0u) {
+          NS_WARNING(
+              nsPrintfCString("fputs failed: ferror %d\n", ferror(temp.get()))
+                  .get());
+          failedToWrite = true;
+          break;
+        }
+      } else {
+        // Binary mode avoids platform-specific wrinkles with text streams.  In
+        // particular, on Windows, `\r\n` gets read as `\n` (and the reverse
+        // when writing), complicating this calculation.
+        numBytesDropped =
+            fb_xpcom_lg2_add_dropped(numBytesDropped, strlen(line.get()));
+      }
+    }
+  }
+
+  // At this point, `file` and `temp` are closed, so we can remove and rename.
+  if (fb_xpcom_lg2_write_failed(failedToWrite ? 1u : 0u) != 0u) {
+#else
     auto line = std::make_unique<char[]>(aLongLineSize + 1);
     while (fgets(line.get(), aLongLineSize + 1, file.get())) {
       if (numBytesDropped >= minBytesToDrop) {
@@ -290,6 +354,7 @@ bool LimitFileToLessThanSize(const char* aFilename, uint32_t aSize,
 
   // At this point, `file` and `temp` are closed, so we can remove and rename.
   if (failedToWrite) {
+#endif
     remove(tempFilename);
     return false;
   }

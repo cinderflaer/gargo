@@ -663,7 +663,11 @@ class nsHtml5FlushLoopGuard {
 void nsHtml5TreeOpExecutor::RunFlushLoop() {
   AUTO_PROFILER_LABEL("nsHtml5TreeOpExecutor::RunFlushLoop", OTHER);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_toe2_is_already_flushing(mRunFlushLoopOnStack ? 1u : 0u) != 0u) {
+#else
   if (mRunFlushLoopOnStack) {
+#endif
     // There's already a RunFlushLoop() on the call stack.
     // The instance of RunFlushLoop() already on the stack is
     // expected to ensure that we don't stall.
@@ -683,6 +687,47 @@ void nsHtml5TreeOpExecutor::RunFlushLoop() {
   (void)nsContentSink::WillParseImpl();
 
   while (!sShutdown) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_toe2_has_parser(mParser ? 1u : 0u) == 0u) {
+      // Parse has terminated.
+      ClearOpQueue();  // clear in order to be able to assert in destructor
+      return;
+    }
+
+    if (fb_xpcom_toe2_is_broken(static_cast<uint32_t>(IsBroken())) != 0u) {
+      return;
+    }
+
+    if (fb_xpcom_toe2_is_parser_disabled(
+            parserKungFuDeathGrip->IsParserEnabled() ? 1u : 0u) != 0u) {
+      // The parser is blocked.
+      // Whatever blocked the parser is responsible for ensuring that
+      // we don't stall.
+      return;
+    }
+
+    if (fb_xpcom_toe2_is_not_flushing_err(
+            static_cast<uint32_t>(mFlushState),
+            static_cast<uint32_t>(eNotFlushing)) != 0u) {
+      // It's not clear whether this case can ever happen. It's not
+      // supposed to, but in case this can happen, let's return
+      // early to avoid an even worse state. In case this happens,
+      // there in no obvious other mechanism to prevent stalling,
+      // so let's call `ContinueInterruptedParsingAsync()` to
+      // make sure we don't stall.
+      nsHtml5TreeOpExecutor::ContinueInterruptedParsingAsync();
+      return;
+    }
+
+    // If there are scripts executing, this is probably due to a synchronous
+    // XMLHttpRequest, see bug 460706 and 1938290.
+    if (fb_xpcom_toe2_is_script_exec(IsScriptExecuting() ? 1u : 0u) != 0u) {
+      ContinueParsingDocumentAfterCurrentScript();
+      return;
+    }
+
+    if (fb_xpcom_toe2_reading_from_stage(mReadingFromStage ? 1u : 0u) != 0u) {
+#else
     if (!mParser) {
       // Parse has terminated.
       ClearOpQueue();  // clear in order to be able to assert in destructor
@@ -719,6 +764,7 @@ void nsHtml5TreeOpExecutor::RunFlushLoop() {
     }
 
     if (mReadingFromStage) {
+#endif
       nsTArray<nsHtml5SpeculativeLoad> speculativeLoadQueue;
       MOZ_RELEASE_ASSERT(mFlushState == eNotFlushing,
                          "mOpQueue modified during flush.");
@@ -762,6 +808,15 @@ void nsHtml5TreeOpExecutor::RunFlushLoop() {
       // for a more detailed explanation of why this is necessary.
       FlushSpeculativeLoads();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_toe2_rv_failed(static_cast<uint32_t>(rv)) != 0u) {
+        MarkAsBroken(rv);
+        return;
+      }
+    }
+
+    if (fb_xpcom_toe2_op_queue_empty(mOpQueue.IsEmpty() ? 1u : 0u) != 0u) {
+#else
       if (NS_FAILED(rv)) {
         MarkAsBroken(rv);
         return;
@@ -769,6 +824,7 @@ void nsHtml5TreeOpExecutor::RunFlushLoop() {
     }
 
     if (mOpQueue.IsEmpty()) {
+#endif
       // Avoid bothering the rest of the engine with a doc update if there's
       // nothing to do.
       return;
@@ -806,12 +862,28 @@ void nsHtml5TreeOpExecutor::RunFlushLoop() {
         }
 
         // Be sure not to check the deadline if the last op was just performed.
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (MOZ_UNLIKELY(fb_xpcom_toe2_is_last_op(iter == last ? 1u : 0u) != 0u)) {
+          break;
+        } else if (MOZ_UNLIKELY(
+                       fb_xpcom_toe2_should_yield(
+                           interrupted ? 1u : 0u,
+                           (!interrupted && iter->CanYieldParserAfterwards())
+                               ? 1u
+                               : 0u,
+                           (!interrupted && iter->CanYieldParserAfterwards() &&
+                            nsContentSink::DidProcessATokenImpl() ==
+                                NS_ERROR_HTMLPARSER_INTERRUPTED)
+                               ? 1u
+                               : 0u) != 0u)) {
+#else
         if (MOZ_UNLIKELY(iter == last)) {
           break;
         } else if (MOZ_UNLIKELY(interrupted) ||
                    (iter->CanYieldParserAfterwards() &&
                     MOZ_UNLIKELY(nsContentSink::DidProcessATokenImpl() ==
                                  NS_ERROR_HTMLPARSER_INTERRUPTED))) {
+#endif
           autoFlush.SetNumberOfOpsToRemove((iter - first) + 1);
 
           nsHtml5TreeOpExecutor::ContinueInterruptedParsingAsync();

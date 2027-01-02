@@ -545,7 +545,11 @@ class EdgePool {
     Iterator(const Iterator& aOther) = default;
 
     Iterator& operator++() {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_cc3_is_null_sentinel(mPointer->ptrInfo ? 1u : 0u) != 0u) {
+#else
       if (!mPointer->ptrInfo) {
+#endif
         // Null pointer is a sentinel for link to the next block.
         mPointer = (mPointer + 1)->block->mPointers;
       }
@@ -554,7 +558,11 @@ class EdgePool {
     }
 
     PtrInfo* operator*() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_cc3_is_null_sentinel(mPointer->ptrInfo ? 1u : 0u) != 0u) {
+#else
       if (!mPointer->ptrInfo) {
+#endif
         // Null pointer is a sentinel for link to the next block.
         return (mPointer + 1)->block->mPointers->ptrInfo;
       }
@@ -582,7 +590,11 @@ class EdgePool {
     Iterator Mark() { return Iterator(mCurrent); }
 
     void Add(PtrInfo* aEdge) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_cc3_block_full(mCurrent == mBlockEnd ? 1u : 0u) != 0u) {
+#else
       if (mCurrent == mBlockEnd) {
+#endif
         EdgeBlock* b = new EdgeBlock();
         *mNextBlockPtr = b;
         mCurrent = b->Start();
@@ -602,10 +614,18 @@ class EdgePool {
   size_t SizeOfExcludingThis(MallocSizeOf aMallocSizeOf) const {
     size_t n = 0;
     EdgeBlock* b = EdgeBlocks();
+#ifdef MOZ_FIREBLOOD_GECKO
+    while (fb_xpcom_cc3_has_edge_block(b ? 1u : 0u) != 0u) {
+      n = static_cast<size_t>(
+          fb_xpcom_cc3_add_block_size(n, aMallocSizeOf(b)));
+      b = b->Next();
+    }
+#else
     while (b) {
       n += aMallocSizeOf(b);
       b = b->Next();
     }
+#endif
     return n;
   }
 };
@@ -665,11 +685,23 @@ class PtrInfo final {
     MOZ_ASSERT_UNREACHABLE("should never be called");
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool IsGrayJS() const { return fb_xpcom_cc3_is_gray_js(mRefCount) != 0u; }
+
+  bool IsBlackJS() const { return fb_xpcom_cc3_is_black_js(mRefCount) != 0u; }
+
+  bool WasTraversed() const {
+    MOZ_ASSERT(fb_xpcom_cc3_max_refcount() < fb_xpcom_cc3_init_refcount());
+    MOZ_ASSERT(fb_xpcom_cc3_is_valid_refcount(0u) != 0u);
+    return fb_xpcom_cc3_was_traversed(mRefCount, kInitialRefCount) != 0u;
+  }
+#else
   bool IsGrayJS() const { return mRefCount == 0; }
 
   bool IsBlackJS() const { return mRefCount == UINT32_MAX; }
 
   bool WasTraversed() const { return mRefCount != kInitialRefCount; }
+#endif
 
   EdgePool::Iterator FirstChild() const {
     CC_GRAPH_ASSERT(mFirstChild.Initialized());
@@ -697,12 +729,21 @@ class PtrInfo final {
 };
 
 void PtrInfo::AnnotatedReleaseAssert(bool aCondition, const char* aMessage) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_cc3_assert_cond_ok(aCondition ? 1u : 0u) != 0u) {
+    return;
+  }
+
+  const char* piName = "Unknown";
+  if (fb_xpcom_cc3_has_participant(mParticipant ? 1u : 0u) != 0u) {
+#else
   if (aCondition) {
     return;
   }
 
   const char* piName = "Unknown";
   if (mParticipant) {
+#endif
     piName = mParticipant->ClassName();
   }
   nsPrintfCString msg("%s, for class %s", aMessage, piName);
