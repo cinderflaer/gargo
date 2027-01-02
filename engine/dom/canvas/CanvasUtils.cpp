@@ -4,6 +4,10 @@
 
 #include "CanvasUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <stdlib.h>
 
 #include "WebGL2Context.h"
@@ -627,6 +631,34 @@ ImageExtraction ImageExtractionResult(dom::OffscreenCanvas* aOffscreenCanvas,
 
 bool GetCanvasContextType(const nsAString& str,
                           dom::CanvasContextType* const out_type) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_dom_canvas_context_type_u16(
+      reinterpret_cast<const uint16_t*>(str.BeginReading()), str.Length())) {
+    case 1:
+      *out_type = dom::CanvasContextType::Canvas2D;
+      return true;
+    case 2:
+      *out_type = dom::CanvasContextType::WebGL1;
+      return true;
+    case 3:
+      if (StaticPrefs::webgl_enable_webgl2()) {
+        *out_type = dom::CanvasContextType::WebGL2;
+        return true;
+      }
+      return false;
+    case 4:
+      if (webgpu::Instance::PrefEnabled() && gfxVars::AllowWebGPU()) {
+        *out_type = dom::CanvasContextType::WebGPU;
+        return true;
+      }
+      return false;
+    case 5:
+      *out_type = dom::CanvasContextType::ImageBitmap;
+      return true;
+    default:
+      return false;
+  }
+#else
   if (str.EqualsLiteral("2d")) {
     *out_type = dom::CanvasContextType::Canvas2D;
     return true;
@@ -657,6 +689,7 @@ bool GetCanvasContextType(const nsAString& str,
   }
 
   return false;
+#endif
 }
 
 /**

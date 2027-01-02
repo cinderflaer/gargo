@@ -4,6 +4,10 @@
 
 #include "CanvasRenderingContextHelper.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "ClientWebGLContext.h"
 #include "GLContext.h"
 #include "ImageBitmapRenderingContext.h"
@@ -302,7 +306,13 @@ nsresult CanvasRenderingContextHelper::ParseParams(
     nsAString& outParams, bool* const outUsingCustomParseOptions) {
   // Quality parameter is only valid for the image/jpeg and image/webp MIME
   // types.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_canvas_is_quality_mime_u16(
+          reinterpret_cast<const uint16_t*>(aType.BeginReading()),
+          aType.Length()) != 0) {
+#else
   if (aType.EqualsLiteral("image/jpeg") || aType.EqualsLiteral("image/webp")) {
+#endif
     if (aEncoderOptions.isNumber()) {
       double quality = aEncoderOptions.toNumber();
       // Quality must be between 0.0 and 1.0, inclusive

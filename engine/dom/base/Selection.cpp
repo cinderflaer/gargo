@@ -8,6 +8,10 @@
 
 #include "Selection.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <algorithm>
 #include <memory>
 
@@ -4358,6 +4362,59 @@ void Selection::Modify(const nsAString& aAlter, const nsAString& aDirection,
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t alterKind = fb_dom_sel_alter_kind_u16(
+      reinterpret_cast<const uint16_t*>(aAlter.BeginReading()),
+      aAlter.Length());
+  if (alterKind == 0) {
+    return;
+  }
+
+  const uint32_t dirKind = fb_dom_sel_direction_kind_u16(
+      reinterpret_cast<const uint16_t*>(aDirection.BeginReading()),
+      aDirection.Length());
+  if (dirKind == 0) {
+    return;
+  }
+
+  // Make sure the layout is up to date as we access bidi information below.
+  if (RefPtr<Document> doc = GetDocument()) {
+    doc->FlushPendingNotifications(FlushType::Layout);
+  }
+
+  const uint32_t granKind = fb_dom_sel_granularity_kind_u16(
+      reinterpret_cast<const uint16_t*>(aGranularity.BeginReading()),
+      aGranularity.Length());
+
+  // Line moves are always visual.
+  bool visual = dirKind == 3 || dirKind == 4 || granKind == 3;
+  bool forward = dirKind == 1 || dirKind == 4;
+  bool extend = alterKind == 2;
+
+  nsSelectionAmount amount;
+  if (granKind == 1) {
+    amount = eSelectCluster;
+  } else if (granKind == 2) {
+    amount = eSelectWordNoSpace;
+  } else if (granKind == 3) {
+    amount = eSelectLine;
+  } else if (granKind == 4) {
+    amount = forward ? eSelectEndLine : eSelectBeginLine;
+  } else if (granKind == 5) {
+    Document* document = GetParentObject();
+    if (document) {
+      AutoTArray<nsString, 1> params;
+      params.AppendElement(aGranularity);
+      nsContentUtils::ReportToConsole(nsIScriptError::warningFlag, "DOM"_ns,
+                                      document, PropertiesFile::DOM_PROPERTIES,
+                                      "SelectionModifyGranualirtyUnsupported",
+                                      params);
+    }
+    return;
+  } else {
+    return;
+  }
+#else
   if (!aAlter.LowerCaseEqualsLiteral("move") &&
       !aAlter.LowerCaseEqualsLiteral("extend")) {
     return;
@@ -4412,6 +4469,7 @@ void Selection::Modify(const nsAString& aAlter, const nsAString& aDirection,
   } else {
     return;
   }
+#endif
 
   // If the anchor doesn't equal the focus and we try to move without first
   // collapsing the selection, MoveCaret will collapse the selection and quit.

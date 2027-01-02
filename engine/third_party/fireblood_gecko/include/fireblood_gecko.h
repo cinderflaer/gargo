@@ -16659,6 +16659,57 @@ int32_t fb_media_wep_is_about_blank_u16(
     const uint16_t *src_ptr,
     uint64_t src_len);
 
+/* Wave 14: dom/base/Selection, dom/events/Event,
+ *          dom/canvas/{CanvasUtils,CanvasRenderingContextHelper,OffscreenCanvas,CanvasRenderingContext2D},
+ *          dom/svg/SVGAnimatedBoolean, dom/xhr/XMLHttpRequestMainThread */
+uint32_t fb_dom_sel_alter_kind_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+uint32_t fb_dom_sel_direction_kind_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+uint32_t fb_dom_sel_granularity_kind_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_event_is_mouse_as_pointer_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+uint32_t fb_dom_canvas_context_type_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_canvas_is_quality_mime_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+uint32_t fb_dom_canvas_fill_rule_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+uint32_t fb_dom_canvas_repeat_mode_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_svg_parse_bool_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+uint32_t fb_dom_xhr_nonhttp_hdr_kind_u8(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_xhr_is_req_body_hdr_u8(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+uint32_t fb_dom_xhr_is_auth_or_referer_u8(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

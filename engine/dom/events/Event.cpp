@@ -4,6 +4,10 @@
 
 #include "Event.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "AccessCheck.h"
 #include "base/basictypes.h"
 #include "ipc/IPCMessageUtils.h"
@@ -552,11 +556,19 @@ void Event::SetEventType(const nsAString& aEventTypeArg) {
       // Some pointer event types were changed from MouseEvent.  For backward
       // compatibility, we need to handle untrusted events of them created with
       // MouseEvent instance in some places.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_event_is_mouse_as_pointer_u16(
+              reinterpret_cast<const uint16_t*>(aEventTypeArg.BeginReading()),
+              aEventTypeArg.Length()) != 0) {
+        classID = ePointerEventClass;
+      }
+#else
       if (aEventTypeArg.EqualsLiteral(u"click") ||
           aEventTypeArg.EqualsLiteral(u"auxclick") ||
           aEventTypeArg.EqualsLiteral(u"contextmenu")) {
         classID = ePointerEventClass;
       }
+#endif
     }
     mEvent->mSpecifiedEventType = nsContentUtils::GetEventMessageAndAtom(
         aEventTypeArg, classID, &(mEvent->mMessage));

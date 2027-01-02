@@ -2607,12 +2607,24 @@ void CanvasRenderingContext2D::SetStyleFromUnion(
 void CanvasRenderingContext2D::SetFillRule(const nsAString& aString) {
   FillRule rule;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t fr = fb_dom_canvas_fill_rule_u16(
+      reinterpret_cast<const uint16_t*>(aString.BeginReading()),
+      aString.Length());
+  if (fr == 1)
+    rule = FillRule::FILL_EVEN_ODD;
+  else if (fr == 2)
+    rule = FillRule::FILL_WINDING;
+  else
+    return;
+#else
   if (aString.EqualsLiteral("evenodd"))
     rule = FillRule::FILL_EVEN_ODD;
   else if (aString.EqualsLiteral("nonzero"))
     rule = FillRule::FILL_WINDING;
   else
     return;
+#endif
 
   CurrentState().fillRule = rule;
 }
@@ -2664,6 +2676,27 @@ already_AddRefed<CanvasPattern> CanvasRenderingContext2D::CreatePattern(
     ErrorResult& aError) {
   CanvasPattern::RepeatMode repeatMode = CanvasPattern::RepeatMode::NOREPEAT;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_dom_canvas_repeat_mode_u16(
+      reinterpret_cast<const uint16_t*>(aRepeat.BeginReading()),
+      aRepeat.Length())) {
+    case 1:
+      repeatMode = CanvasPattern::RepeatMode::REPEAT;
+      break;
+    case 2:
+      repeatMode = CanvasPattern::RepeatMode::REPEATX;
+      break;
+    case 3:
+      repeatMode = CanvasPattern::RepeatMode::REPEATY;
+      break;
+    case 4:
+      repeatMode = CanvasPattern::RepeatMode::NOREPEAT;
+      break;
+    default:
+      aError.ThrowSyntaxError("Invalid pattern keyword");
+      return nullptr;
+  }
+#else
   if (aRepeat.IsEmpty() || aRepeat.EqualsLiteral("repeat")) {
     repeatMode = CanvasPattern::RepeatMode::REPEAT;
   } else if (aRepeat.EqualsLiteral("repeat-x")) {
@@ -2676,6 +2709,7 @@ already_AddRefed<CanvasPattern> CanvasRenderingContext2D::CreatePattern(
     aError.ThrowSyntaxError("Invalid pattern keyword");
     return nullptr;
   }
+#endif
 
   Element* element = nullptr;
   OffscreenCanvas* offscreenCanvas = nullptr;

@@ -4,6 +4,10 @@
 
 #include "SVGAnimatedBoolean.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "DOMSVGAnimatedBoolean.h"
 #include "SMILBoolType.h"
 #include "SVGAttrTearoffTable.h"
@@ -51,6 +55,16 @@ SVGAnimatedBooleanTearoffTable() {
 }
 
 static bool GetValueFromString(const nsAString& aValueAsString, bool& aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t b = fb_dom_svg_parse_bool_u16(
+      reinterpret_cast<const uint16_t*>(aValueAsString.BeginReading()),
+      aValueAsString.Length());
+  if (b < 0) {
+    return false;
+  }
+  aValue = b != 0;
+  return true;
+#else
   if (aValueAsString.EqualsLiteral("true")) {
     aValue = true;
     return true;
@@ -60,6 +74,7 @@ static bool GetValueFromString(const nsAString& aValueAsString, bool& aValue) {
     return true;
   }
   return false;
+#endif
 }
 
 static bool GetValueFromAtom(const nsAtom* aValueAsAtom, bool* aValue) {

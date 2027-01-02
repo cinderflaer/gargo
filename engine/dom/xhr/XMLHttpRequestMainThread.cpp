@@ -1403,6 +1403,24 @@ void XMLHttpRequestMainThread::GetResponseHeader(const nsACString& header,
       return;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t nhKind = fb_dom_xhr_nonhttp_hdr_kind_u8(
+        reinterpret_cast<const uint8_t*>(header.BeginReading()),
+        header.Length());
+    if (nhKind == 1) {
+      if (!GetContentType(_retval)) {
+        _retval.SetIsVoid(true);
+        return;
+      }
+    } else if (nhKind == 2) {
+      int64_t length;
+      if (NS_SUCCEEDED(mChannel->GetContentLength(&length))) {
+        _retval.AppendInt(length);
+      }
+    } else if (nhKind == 3) {
+      GetContentRangeHeader(_retval);
+    }
+#else
     // Content Type:
     if (header.LowerCaseEqualsASCII("content-type")) {
       if (!GetContentType(_retval)) {
@@ -1424,6 +1442,7 @@ void XMLHttpRequestMainThread::GetResponseHeader(const nsACString& header,
     else if (header.LowerCaseEqualsASCII("content-range")) {
       GetContentRangeHeader(_retval);
     }
+#endif
 
     return;
   }
@@ -4377,6 +4396,27 @@ void RequestHeaders::ApplyToChannel(nsIHttpChannel* aChannel,
                                     bool aStripRequestBodyHeader,
                                     bool aStripAuthHeader) const {
   for (const RequestHeader& header : mHeaders) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (aStripRequestBodyHeader &&
+        fb_dom_xhr_is_req_body_hdr_u8(
+            reinterpret_cast<const uint8_t*>(header.mName.BeginReading()),
+            header.mName.Length()) != 0) {
+      continue;
+    }
+
+    const uint32_t arKind = fb_dom_xhr_is_auth_or_referer_u8(
+        reinterpret_cast<const uint8_t*>(header.mName.BeginReading()),
+        header.mName.Length());
+    if (aStripAuthHeader && arKind == 1) {
+      continue;
+    }
+
+    if (arKind == 2) {
+      DebugOnly<nsresult> rv = aChannel->SetNewReferrerInfo(
+          header.mValue, nsIReferrerInfo::ReferrerPolicyIDL::UNSAFE_URL, true);
+      MOZ_ASSERT(NS_SUCCEEDED(rv));
+    }
+#else
     if (aStripRequestBodyHeader &&
         (header.mName.LowerCaseEqualsASCII("content-type") ||
          header.mName.LowerCaseEqualsASCII("content-encoding") ||
@@ -4396,6 +4436,7 @@ void RequestHeaders::ApplyToChannel(nsIHttpChannel* aChannel,
           header.mValue, nsIReferrerInfo::ReferrerPolicyIDL::UNSAFE_URL, true);
       MOZ_ASSERT(NS_SUCCEEDED(rv));
     }
+#endif
     if (header.mValue.IsEmpty()) {
       DebugOnly<nsresult> rv = aChannel->SetEmptyRequestHeader(header.mName);
       MOZ_ASSERT(NS_SUCCEEDED(rv));
