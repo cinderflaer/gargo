@@ -966,7 +966,11 @@ void nsDOMMutationObserver::AddCurrentlyHandlingObserver(
     nsDOMMutationObserver* aObserver, uint32_t aMutationLevel) {
   NS_ASSERTION(aMutationLevel > 0, "Unexpected mutation level!");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w81_23_nsdommut_1(static_cast<int64_t>(aMutationLevel), static_cast<int64_t>(1)) != 0u) {
+#else
   if (aMutationLevel > 1) {
+#endif
     // MutationObserver must be in the currently handling observer list
     // in all the nested levels.
     AddCurrentlyHandlingObserver(aObserver, aMutationLevel - 1);

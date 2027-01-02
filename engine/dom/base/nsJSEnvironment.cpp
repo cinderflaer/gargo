@@ -315,7 +315,11 @@ bool NS_HandleScriptError(nsIScriptGlobalObject* aScriptGlobal,
     static int32_t errorDepth;  // Recursion prevention
     ++errorDepth;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w81_28_nsjsenvi_1(static_cast<int64_t>(errorDepth), static_cast<int64_t>(2)) != 0u) {
+#else
     if (errorDepth < 2) {
+#endif
       // Dispatch() must be synchronous for the recursion block
       // (errorDepth) to work.
       RefPtr<ErrorEvent> event = ErrorEvent::Constructor(

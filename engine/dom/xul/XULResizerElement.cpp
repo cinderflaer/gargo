@@ -86,11 +86,19 @@ XULResizerElement::Direction XULResizerElement::GetDirection() {
 
   int32_t index =
       FindAttrValueIn(kNameSpaceID_None, nsGkAtoms::dir, strings, eCaseMatters);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w81_14_xulresiz_1(static_cast<int64_t>(index), static_cast<int64_t>(0)) != 0u) {
+#else
   if (index < 0) {
+#endif
     return directions[0];  // default: topleft
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w81_14_xulresiz_2(static_cast<int64_t>(index), static_cast<int64_t>(8)) != 0u) {
+#else
   if (index >= 8) {
+#endif
     // Directions 8 and higher are RTL-aware directions and should reverse the
     // horizontal component if RTL.
     auto wm = frame->GetWritingMode();

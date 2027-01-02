@@ -97,7 +97,11 @@ bool nsXHTMLContentSerializer::HasLongLines(const nsString& text,
   aLastNewlineOffset = kNotFound;
   for (start = 0; start < theLen;) {
     int32_t eol = text.FindChar('\n', start);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w81_10_nsxhtmlc_1(static_cast<int64_t>(eol), static_cast<int64_t>(0)) != 0u) {
+#else
     if (eol < 0) {
+#endif
       eol = text.Length();
     } else {
       aLastNewlineOffset = eol;
@@ -707,7 +711,11 @@ bool nsXHTMLContentSerializer::SerializeLIValueAttribute(nsIContent* aElement,
     changes.
     */
     // do nothing...
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_w81_10_nsxhtmlc_2(static_cast<int64_t>(offset), static_cast<int64_t>(0)) != 0u) {
+#else
   } else if (offset > 0) {
+#endif
     // Set value attribute.
     nsAutoString valueStr;
 

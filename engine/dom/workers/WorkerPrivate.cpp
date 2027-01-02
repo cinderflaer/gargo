@@ -4217,7 +4217,11 @@ void WorkerPrivate::DoRunLoop(JSContext* aCx) {
     // catches up.
     size_t queuedEvents = mMainThreadEventTargetForMessaging->Length() +
                           mMainThreadDebuggeeEventTarget->Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w81_12_workerpr_1(static_cast<int64_t>(queuedEvents), static_cast<int64_t>(5000)) != 0u) {
+#else
     if (queuedEvents > 5000) {
+#endif
       // Note, postMessage uses mMainThreadDebuggeeEventTarget!
       mMainThreadDebuggeeEventTarget->AwaitIdle();
     }
@@ -5393,7 +5397,11 @@ void WorkerPrivate::AdjustNonblockingCCBackgroundActorCount(int32_t aCount) {
         aCount, data->mNonblockingCCBackgroundActorCount));
 
 #ifdef DEBUG
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w81_12_workerpr_2(static_cast<int64_t>(aCount), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aCount < 0) {
+#endif
     MOZ_ASSERT(data->mNonblockingCCBackgroundActorCount >=
                (uint32_t)abs(aCount));
   }

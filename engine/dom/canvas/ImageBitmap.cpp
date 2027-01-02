@@ -2267,7 +2267,11 @@ static nsresult sniff_cb(nsIInputStream* aInputStream, void* aClosure,
   nsACString* mimeType = static_cast<nsACString*>(aClosure);
   MOZ_ASSERT(mimeType);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w81_34_imagebit_1(static_cast<int64_t>(aCount), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aCount > 0) {
+#endif
     imgLoader::GetMimeTypeFromContent(aFromRawSegment, aCount, *mimeType);
   }
 

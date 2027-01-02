@@ -287,7 +287,11 @@ nsresult txExprParser::createExpr(txExprLexer& lexer, txIParseContext* aContext,
       break;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w81_13_txexprpa_1(static_cast<int64_t>(negations), static_cast<int64_t>(0)) != 0u) {
+#else
     if (negations > 0) {
+#endif
       if (negations % 2 == 0) {
         auto fcExpr =
             std::make_unique<txCoreFunctionCall>(txCoreFunctionCall::NUMBER);
@@ -837,7 +841,11 @@ nsresult txExprParser::resolveQName(const nsAString& aQName, nsAtom** aPrefix,
                                     nsAtom** aLocalName, int32_t& aNamespace,
                                     bool aIsNameTest) {
   int32_t idx = aQName.FindChar(':');
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w81_13_txexprpa_2(static_cast<int64_t>(idx), static_cast<int64_t>(0)) != 0u) {
+#else
   if (idx > 0) {
+#endif
     *aPrefix = NS_AtomizeMainThread(StringHead(aQName, (uint32_t)idx)).take();
     *aLocalName = NS_AtomizeMainThread(Substring(aQName, (uint32_t)idx + 1,
                                                  aQName.Length() - (idx + 1)))

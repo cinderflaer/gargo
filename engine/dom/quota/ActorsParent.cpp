@@ -9775,7 +9775,11 @@ void QuotaManager::LockedMaybeRecordTemporaryStorageUsageUnderflow(
     StaticString aCallSite) {
   mQuotaMutex.AssertCurrentThreadOwns();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w81_6_actorspa_1(static_cast<int64_t>(mTemporaryStorageUsage), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mTemporaryStorageUsage >= 0) {
+#endif
     return;
   }
 
@@ -9932,7 +9936,11 @@ QuotaManager::GetOriginInfosExceedingGroupLimit() const {
       groupUsage += privateGroupInfo->mUsage;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w81_6_actorspa_2(static_cast<int64_t>(groupUsage), static_cast<int64_t>(0)) != 0u) {
+#else
     if (groupUsage > 0) {
+#endif
       QuotaManager* quotaManager = QuotaManager::Get();
       MOZ_ASSERT(quotaManager, "Shouldn't be null!");
 

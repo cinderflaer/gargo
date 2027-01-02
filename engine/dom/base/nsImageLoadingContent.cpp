@@ -2152,7 +2152,11 @@ Element* nsImageLoadingContent::FindImageMap() {
   useMap.EndReading(end);
 
   int32_t hash = useMap.FindChar('#');
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w81_27_nsimagel_1(static_cast<int64_t>(hash), static_cast<int64_t>(0)) != 0u) {
+#else
   if (hash < 0) {
+#endif
     return nullptr;
   }
   // useMap contains a '#', set start to point right after the '#'

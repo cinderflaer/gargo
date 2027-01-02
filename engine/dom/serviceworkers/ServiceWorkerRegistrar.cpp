@@ -716,7 +716,11 @@ nsresult ServiceWorkerRegistrar::ReadData() {
 
         GET_LINE(entry->mRegistration.navigationPreloadState().headerValue());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_w81_11_servicew_1(static_cast<int64_t>(version), static_cast<int64_t>(10)) != 0u) {
+#else
         if (version >= 10) {
+#endif
           nsAutoCString expandoCountStr;
           GET_LINE(expandoCountStr);
           uint32_t expandoCount = expandoCountStr.ToInteger(&rv, 16);
@@ -741,7 +745,11 @@ nsresult ServiceWorkerRegistrar::ReadData() {
           }
         }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_w81_11_servicew_2(static_cast<int64_t>(version), static_cast<int64_t>(11)) != 0u) {
+#else
         if (version >= 11) {
+#endif
           nsAutoCString numberOfAttemptedActivationsStr;
           GET_LINE(numberOfAttemptedActivationsStr);
           int64_t numberOfAttemptedActivations =

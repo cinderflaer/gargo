@@ -50,7 +50,11 @@ static void GetCompilationStatusAndLog(gl::GLContext* gl, GLuint shader,
   // It's simpler if we always get the log.
   GLint lenWithNull = 0;
   gl->fGetShaderiv(shader, LOCAL_GL_INFO_LOG_LENGTH, &lenWithNull);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w81_37_webglsha_1(static_cast<int64_t>(lenWithNull), static_cast<int64_t>(1)) != 0u) {
+#else
   if (lenWithNull < 1) {
+#endif
     lenWithNull = 1;
   }
   std::vector<char> buffer(lenWithNull);

@@ -366,7 +366,11 @@ int32_t TableRowsCollection::HandleInsert(nsIContent* aContainer,
 
   // If we already have an index guess, we can skip scanning for the previous
   // row.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w81_4_htmltabl_1(static_cast<int64_t>(aIndexGuess), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aIndexGuess >= 0) {
+#endif
     index = aIndexGuess;
   } else {
     // Find the previous row in the section we're inserting into. If we find it,
@@ -686,7 +690,11 @@ already_AddRefed<nsGenericHTMLElement> HTMLTableElement::InsertRow(
   uint32_t refIndex = (uint32_t)aIndex;
 
   RefPtr<nsGenericHTMLElement> newRow;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w81_4_htmltabl_2(static_cast<int64_t>(rowCount), static_cast<int64_t>(0)) != 0u) {
+#else
   if (rowCount > 0) {
+#endif
     if (refIndex == rowCount || aIndex == -1) {
       // we set refIndex to the last row so we can get the last row's
       // parent we then do an AppendChild below if (rowCount<aIndex)

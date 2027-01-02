@@ -2384,7 +2384,11 @@ void HTMLSelectElement::InitListBoxSelectionRange(int32_t aClickedIndex) {
   // This makes it so that shift click works properly when you first click
   // in a multiple select.
   int32_t firstSelectedIndex = SelectedIndex();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w81_3_htmlsele_1(static_cast<int64_t>(firstSelectedIndex), static_cast<int64_t>(0)) != 0u) {
+#else
   if (firstSelectedIndex >= 0) {
+#endif
     // Get the end of the contiguous selection
     RefPtr<HTMLOptionsCollection> options = Options();
     NS_ASSERTION(options, "Collection of options is null!");
@@ -2885,7 +2889,11 @@ nsresult HTMLSelectElement::HandleKeyPress(EventChainPostVisitor& aVisitor) {
   if (startIndex == kNothingSelected) {
 #endif
     startIndex = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_w81_3_htmlsele_2(static_cast<int64_t>(stringLength), static_cast<int64_t>(1)) != 0u) {
+#else
   } else if (stringLength == 1) {
+#endif
     startIndex++;
   }
 

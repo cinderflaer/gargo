@@ -4627,7 +4627,11 @@ nsresult Element::UnsetAttr(int32_t aNameSpaceID, nsAtom* aName, bool aNotify,
   if (aHadValue) {
     *aHadValue = index >= 0;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w81_19_element_1(static_cast<int64_t>(index), static_cast<int64_t>(0)) != 0u) {
+#else
   if (index < 0) {
+#endif
     return NS_OK;
   }
 

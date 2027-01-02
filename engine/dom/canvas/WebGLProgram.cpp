@@ -1261,7 +1261,11 @@ void WebGLProgram::LinkAndUpdate() {
     GLuint logLenWithNull = 0;
     gl->fGetProgramiv(mGLName, LOCAL_GL_INFO_LOG_LENGTH,
                       (GLint*)&logLenWithNull);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w81_36_webglpro_1(static_cast<int64_t>(logLenWithNull), static_cast<int64_t>(1)) != 0u) {
+#else
     if (logLenWithNull > 1) {
+#endif
       std::vector<char> buffer(logLenWithNull);
       gl->fGetProgramInfoLog(mGLName, buffer.size(), nullptr, buffer.data());
       mLinkLog = buffer.data();

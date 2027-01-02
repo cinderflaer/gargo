@@ -7107,7 +7107,11 @@ already_AddRefed<ImageData> CanvasRenderingContext2D::GetImageData(
   } else {
     w = aSw;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w81_31_canvasre_1(static_cast<int64_t>(aSh), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aSh < 0) {
+#endif
     h = uint32_t(-aSh);
     aSy -= h;
   } else {

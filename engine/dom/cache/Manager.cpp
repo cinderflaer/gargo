@@ -984,7 +984,11 @@ class Manager::CachePutAllAction final : public DBAction {
     // Check to see if async copying is still on-going.  If so, then simply
     // return for now.  We must wait for a later OnAsyncCopyComplete() call.
     mExpectedAsyncCopyCompletions -= 1;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w81_30_manager_1(static_cast<int64_t>(mExpectedAsyncCopyCompletions), static_cast<int64_t>(0)) != 0u) {
+#else
     if (mExpectedAsyncCopyCompletions > 0) {
+#endif
       return;
     }
 

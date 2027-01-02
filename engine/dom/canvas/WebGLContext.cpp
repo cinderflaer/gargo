@@ -2699,7 +2699,11 @@ webgl::LinkActiveInfo GetLinkActiveInfo(
 
         // when location is valid, check that it is not larger than max vertex
         // attributes
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_w81_35_webglcon_1(static_cast<int64_t>(locationIndex), static_cast<int64_t>(0)) != 0u) {
+#else
         if (locationIndex >= 0) {
+#endif
           GLint maxVertexAttribs;
           gl.fGetIntegerv(LOCAL_GL_MAX_VERTEX_ATTRIBS, &maxVertexAttribs);
           // An example:

@@ -5526,12 +5526,20 @@ void ScriptLoader::ContinueParserAsync(
 }
 
 uint32_t ScriptLoader::NumberOfProcessors() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w81_7_scriptlo_1(static_cast<int64_t>(mNumberOfProcessors), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mNumberOfProcessors > 0) {
+#endif
     return mNumberOfProcessors;
   }
 
   int32_t numProcs = PR_GetNumberOfProcessors();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w81_7_scriptlo_2(static_cast<int64_t>(numProcs), static_cast<int64_t>(0)) != 0u) {
+#else
   if (numProcs > 0) {
+#endif
     mNumberOfProcessors = numProcs;
   }
   return mNumberOfProcessors;

@@ -808,7 +808,11 @@ nsresult nsLookUpDictionaryCommand::DoCommand(const nsACString& aCommandName,
                                                   widget);
     // OSX 10.7 queries 50 characters before/after current point.  So we fetch
     // same length.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w81_25_nsglobal_1(static_cast<int64_t>(offset), static_cast<int64_t>(50)) != 0u) {
+#else
     if (offset > 50) {
+#endif
       offset -= 50;
     } else {
       offset = 0;

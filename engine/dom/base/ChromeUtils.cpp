@@ -1764,7 +1764,11 @@ void ChromeUtils::ClearResourceCache(
   if (aOptions.mUrl.WasPassed()) {
     filterCount++;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w81_17_chromeut_1(static_cast<int64_t>(filterCount), static_cast<int64_t>(1)) != 0u) {
+#else
   if (filterCount > 1) {
+#endif
     aRv.ThrowInvalidStateError(
         "target, principal, schemelessSite, and url properties are mutually "
         "exclusive");

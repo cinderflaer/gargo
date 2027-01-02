@@ -6771,7 +6771,11 @@ void nsGlobalWindowInner::DisableDeviceSensor(uint32_t aType) {
 
   mEnabledSensors.RemoveElementAt(doomedElement);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w81_26_nsglobal_1(static_cast<int64_t>(listenerCount), static_cast<int64_t>(1)) != 0u) {
+#else
   if (listenerCount > 1) {
+#endif
     return;
   }
 

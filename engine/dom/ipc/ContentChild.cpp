@@ -5196,7 +5196,11 @@ OpenBSDUnveilPaths(const nsACString& uPath, const nsACString& pledgePath) {
     // Cut off any comments at the end of the line, also catches lines
     // that are entirely a comment
     int32_t hash = line.FindChar('#');
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w81_5_contentc_1(static_cast<int64_t>(hash), static_cast<int64_t>(0)) != 0u) {
+#else
     if (hash >= 0) {
+#endif
       line = Substring(line, 0, hash);
     }
     line.CompressWhitespace(true, true);
@@ -5217,7 +5221,11 @@ OpenBSDUnveilPaths(const nsACString& uPath, const nsACString& pledgePath) {
     }
 
     int32_t space = line.FindChar(' ');
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w81_5_contentc_2(static_cast<int64_t>(space), static_cast<int64_t>(0)) != 0u) {
+#else
     if (space <= 0) {
+#endif
       errx(1, "%s: line %d: invalid format", PromiseFlatCString(uPath).get(),
            linenum);
     }

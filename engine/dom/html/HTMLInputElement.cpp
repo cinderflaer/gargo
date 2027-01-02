@@ -7704,7 +7704,11 @@ Maybe<int32_t> HTMLInputElement::GetNumberInputCols() const {
       const uint32_t sizeOfDigits = tmp.Length();
       const uint32_t sizeOfSign = aValue.isNegative() ? 1 : 0;
       const int32_t exponent = aValue.exponent();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w81_2_htmlinpu_1(static_cast<int64_t>(exponent), static_cast<int64_t>(0)) != 0u) {
+#else
       if (exponent >= 0) {
+#endif
         return {sizeOfSign + sizeOfDigits, 0};
       }
 
@@ -7753,7 +7757,11 @@ Maybe<int32_t> HTMLInputElement::GetCols() {
   if (const nsAttrValue* attr = GetParsedAttr(nsGkAtoms::size);
       attr && attr->Type() == nsAttrValue::eInteger) {
     int32_t cols = attr->GetIntegerValue();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w81_2_htmlinpu_2(static_cast<int64_t>(cols), static_cast<int64_t>(0)) != 0u) {
+#else
     if (cols > 0) {
+#endif
       return Some(cols);
     }
   }

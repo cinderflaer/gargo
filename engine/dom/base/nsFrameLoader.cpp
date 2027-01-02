@@ -1936,7 +1936,11 @@ void nsFrameLoader::StartDestroy(bool aForProcessSwitch) {
         });
 
         nsID changeID = {};
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_w81_24_nsframel_1(static_cast<int64_t>(addedEntries), static_cast<int64_t>(0)) != 0u) {
+#else
         if (addedEntries > 0) {
+#endif
           ChildSHistory* shistory =
               browsingContext->Top()->GetChildSessionHistory();
           if (shistory) {

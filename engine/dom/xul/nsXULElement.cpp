@@ -1254,7 +1254,11 @@ nsresult nsXULPrototypeElement::Deserialize(
   int32_t attributes = int32_t(number);
 
   bool hasL10nId = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w81_15_nsxulele_1(static_cast<int64_t>(attributes), static_cast<int64_t>(0)) != 0u) {
+#else
   if (attributes > 0) {
+#endif
     mAttributes.AppendElements(attributes);
 
     nsAutoString attributeValue;
@@ -1282,7 +1286,11 @@ nsresult nsXULPrototypeElement::Deserialize(
   if (NS_WARN_IF(NS_FAILED(rv))) return rv;
   uint32_t numChildren = int32_t(number);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w81_15_nsxulele_2(static_cast<int64_t>(numChildren), static_cast<int64_t>(0)) != 0u) {
+#else
   if (numChildren > 0) {
+#endif
     if (!mChildren.SetCapacity(numChildren, fallible)) {
       return NS_ERROR_OUT_OF_MEMORY;
     }

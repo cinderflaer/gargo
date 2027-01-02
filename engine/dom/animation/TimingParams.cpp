@@ -44,7 +44,11 @@ TimingParams TimingParams::FromOptionsType(const OptionsType& aOptions,
 
   if (aOptions.IsUnrestrictedDouble()) {
     double durationInMs = aOptions.GetAsUnrestrictedDouble();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w81_16_timingpa_1(static_cast<int64_t>(durationInMs), static_cast<int64_t>(0)) != 0u) {
+#else
     if (durationInMs >= 0) {
+#endif
       result.mDuration.emplace(
           StickyTimeDuration::FromMilliseconds(durationInMs));
     } else {

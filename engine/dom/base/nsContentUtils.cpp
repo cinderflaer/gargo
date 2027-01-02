@@ -15105,7 +15105,11 @@ int32_t nsContentUtils::CompareTreePosition(const nsINode* aNode1,
 #else
   if (last1 < 0) {
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w81_1_nsconten_1(static_cast<int64_t>(last2), static_cast<int64_t>(0)) != 0u) {
+#else
     if (last2 < 0) {
+#endif
       NS_ASSERTION(aNode1 == aNode2, "internal error?");
       return 0;
     }
@@ -15113,7 +15117,11 @@ int32_t nsContentUtils::CompareTreePosition(const nsINode* aNode1,
     return -1;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w81_1_nsconten_2(static_cast<int64_t>(last2), static_cast<int64_t>(0)) != 0u) {
+#else
   if (last2 < 0) {
+#endif
     // aContent2 is an ancestor of aContent1
     return 1;
   }

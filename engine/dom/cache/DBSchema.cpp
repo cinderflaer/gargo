@@ -3365,7 +3365,11 @@ class BodyDiskSizeGetterFunction final : public mozIStorageFunction {
     uint32_t argc;
     QM_TRY(MOZ_TO_RESULT(aArguments->GetNumEntries(&argc)));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w81_29_dbschema_1(static_cast<int64_t>(argc), static_cast<int64_t>(1)) != 0u) {
+#else
     if (argc != 1) {
+#endif
       NS_WARNING("Don't call me with the wrong number of arguments!");
       return NS_ERROR_UNEXPECTED;
     }

@@ -1735,7 +1735,11 @@ void SharedContextWebgl::ResetPathVertexBuffer() {
     AddUntrackedTextureMemory(mPathVertexBuffer);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w81_32_drawtarg_1(static_cast<int64_t>(newCapacity), static_cast<int64_t>(0)) != 0u) {
+#else
   if (newCapacity > 0) {
+#endif
     mPathVertexOffset = sizeof(kRectVertexData);
   } else {
     mPathVertexCapacity = 0;

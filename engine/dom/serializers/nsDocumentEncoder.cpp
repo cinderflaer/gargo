@@ -982,7 +982,11 @@ nsresult nsDocumentEncoder::NodeSerializer::SerializeToStringRecursive(
   if (aSerializeRoot == SerializeRoot::eYes) {
 #endif
     int32_t endOffset = -1;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w81_8_nsdocume_1(static_cast<int64_t>(aMaxLength), static_cast<int64_t>(0)) != 0u) {
+#else
     if (aMaxLength > 0) {
+#endif
       MOZ_ASSERT(aMaxLength >= outputLength);
       endOffset = aMaxLength - outputLength;
     }
@@ -1915,7 +1919,11 @@ nsHTMLCopyEncoder::EncodeToStringWithContext(nsAString& aContextString,
   int32_t count = mRangeSerializer.mCommonInclusiveAncestors.Length();
   int32_t i;
   nsCOMPtr<nsINode> node;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w81_8_nsdocume_2(static_cast<int64_t>(count), static_cast<int64_t>(0)) != 0u) {
+#else
   if (count > 0) {
+#endif
     node = mRangeSerializer.mCommonInclusiveAncestors.ElementAt(0);
   }
 

@@ -16931,7 +16931,11 @@ void Document::RestorePreviousFullscreenState(UniquePtr<FullscreenExit> aExit) {
   // The last document will either rollback one fullscreen element, or
   // completely exit from the fullscreen state as well.
   Document* newFullscreenDoc;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w81_18_document_1(static_cast<int64_t>(fullscreenCount), static_cast<int64_t>(1)) != 0u) {
+#else
   if (fullscreenCount > 1) {
+#endif
     DebugOnly<bool> removedFullscreenElement = lastDoc->PopFullscreenElement();
     MOZ_ASSERT(removedFullscreenElement);
     newFullscreenDoc = lastDoc;

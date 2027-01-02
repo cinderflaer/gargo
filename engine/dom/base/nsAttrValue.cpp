@@ -1591,7 +1591,11 @@ struct EnumTablesHaveEqualContent {
 int16_t nsAttrValue::GetEnumTableIndex(EnumTableSpan aTable) {
   int16_t index =
       sEnumTableArray->IndexOf(aTable, 0, EnumTablesHaveEqualContent());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w81_22_nsattrva_1(static_cast<int64_t>(index), static_cast<int64_t>(0)) != 0u) {
+#else
   if (index < 0) {
+#endif
     index = sEnumTableArray->Length();
     NS_ASSERTION(index <= NS_ATTRVALUE_ENUMTABLEINDEX_MAXVALUE,
                  "too many enum tables");

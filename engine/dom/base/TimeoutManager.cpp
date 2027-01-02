@@ -193,7 +193,11 @@ void TimeoutManager::MoveIdleToActive() {
     }
     num++;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w81_20_timeoutm_1(static_cast<int64_t>(num), static_cast<int64_t>(0)) != 0u) {
+#else
   if (num > 0) {
+#endif
     MOZ_ALWAYS_SUCCEEDS(MaybeSchedule(when));
     mIdleExecutor->Cancel();
   }

@@ -129,7 +129,11 @@ bool UserActivation::IsUserInteractionEvent(const WidgetEvent* aEvent) {
 /* static */
 void UserActivation::StartHandlingUserInput(EventMessage aMessage) {
   ++sUserInputEventDepth;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w81_21_useracti_1(static_cast<int64_t>(sUserInputEventDepth), static_cast<int64_t>(1)) != 0u) {
+#else
   if (sUserInputEventDepth == 1) {
+#endif
     sLatestUserInputStart = sHandlingInputStart = TimeStamp::Now();
   }
   if (WidgetEvent::IsKeyEventMessage(aMessage)) {

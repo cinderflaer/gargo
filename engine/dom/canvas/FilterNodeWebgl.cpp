@@ -262,7 +262,11 @@ IntRect FilterNodeWebgl::MapInputRectToSource(uint32_t aInputEnumIndex,
                                               const IntRect& aMax,
                                               FilterNode* aSourceNode) {
   int32_t inputIndex = InputIndex(aInputEnumIndex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w81_33_filterno_1(static_cast<int64_t>(inputIndex), static_cast<int64_t>(0)) != 0u) {
+#else
   if (inputIndex < 0) {
+#endif
     gfxDevCrash(LogReason::FilterInputError)
         << "Invalid input " << inputIndex << " vs. " << NumberOfSetInputs();
     return aMax;

@@ -962,7 +962,11 @@ nsresult nsPlainTextSerializer::DoCloseContainer(Element* aElement,
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w81_9_nsplaint_1(static_cast<int64_t>(mTagStackIndex), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mTagStackIndex > 0) {
+#endif
     --mTagStackIndex;
   }
 
@@ -1478,7 +1482,11 @@ void nsPlainTextSerializer::EndHardBreakLine() {
 void nsPlainTextSerializer::CurrentLine::CreateQuotesAndIndent(
     nsAString& aResult) const {
   // Put the mail quote "> " chars in, if appropriate:
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w81_9_nsplaint_2(static_cast<int64_t>(mCiteQuoteLevel), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mCiteQuoteLevel > 0) {
+#endif
     nsAutoString quotes;
     for (int i = 0; i < mCiteQuoteLevel; i++) {
       quotes.Append(char16_t('>'));
