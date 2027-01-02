@@ -1,0 +1,287 @@
+#!/usr/bin/env python3
+"""Read-only fail-loud audit gate for GARGO Pure-Blood C++ engine hooks.
+
+Verifies every engine source/header file referencing MOZ_FIREBLOOD_GECKO or
+Fireblood exports (excluding engine/third_party/ and engine/.claude/):
+  1. Zero discarded `(void)fb_*` calls.
+  2. Balanced `#if`/`#ifdef`/`#ifndef` vs `#endif` directives.
+  3. Zero hardcoded host paths (`/home/...`, `/nix/store/...`, plus `/tmp/...`
+     inside `MOZ_FIREBLOOD_GECKO` guards or `Fireblood*.cpp`).
+  4. Every `fb_*` call is guarded by `MOZ_FIREBLOOD_GECKO` (or in a
+     `moz.build`-gated `Fireblood*.cpp` unit).
+  5. Any file outside a `FINAL_LIBRARY = "xul"` directory additionally guards
+     every `fb_*` call with `defined(IMPL_LIBXUL)`.
+  6. Every `fb_*` symbol called inside a Fireblood guard or `Fireblood*.cpp`
+     is declared in `engine/third_party/fireblood_gecko/include/fireblood_gecko.h`.
+
+Works in shallow clones and CI (walks `engine/` directly with zero git history
+requirements). Exits non-zero if any violation is detected.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import re
+import sys
+
+CPP_EXTS = (".cpp", ".cc", ".h", ".hh", ".hpp", ".mm")
+SKIP_DIRS = {"third_party", ".claude", ".git", "__pycache__"}
+HEADER_REL = os.path.join(
+    "engine", "third_party", "fireblood_gecko", "include", "fireblood_gecko.h"
+)
+
+BLOCK_COMMENT_RE = re.compile(r"/\*.*?\*/", re.S)
+LINE_COMMENT_RE = re.compile(r"//[^\n]*")
+STRING_RE = re.compile(r'"(?:\\.|[^"\\])*"')
+DECL_FB_RE = re.compile(r"\b(fb_[a-zA-Z0-9_]+)\s*\(")
+VOID_FB_RE = re.compile(r"\(\s*void\s*\)\s*(fb_[a-zA-Z0-9_]+)")
+HOST_PATH_RE = re.compile(r"(/home/[A-Za-z0-9_.-]+|/nix/store/)")
+TMP_PATH_RE = re.compile(r"/tmp/[A-Za-z0-9_.-]+")
+PP_RE = re.compile(r"#\s*(if|ifdef|ifndef|elif|elifdef|elifndef|else|endif)\b(.*)")
+FINAL_LIB_RE = re.compile(r'FINAL_LIBRARY\s*=\s*["\']([^"\']+)["\']')
+FIREBLOOD_UNIT_RE = re.compile(r"^Fireblood.*\.(cpp|cc)$")
+
+# Local C++ helper identifiers inside Fireblood*.cpp that share the fb_ prefix
+# without being C-ABI exports are excluded ONLY if defined in the same file.
+LOCAL_FUNC_DEF_RE = re.compile(r"\b(fb_[a-zA-Z0-9_]+)\s*\([^;]*\)\s*\{")
+
+
+def strip_comments_preserve_lines(text: str) -> str:
+    def _blank_block(match: re.Match[str]) -> str:
+        return "\n" * match.group(0).count("\n")
+
+    no_block = BLOCK_COMMENT_RE.sub(_blank_block, text)
+    return LINE_COMMENT_RE.sub("", no_block)
+
+
+def parse_header_exports(header_path: str) -> set[str]:
+    if not os.path.isfile(header_path):
+        raise SystemExit(f"error: Fireblood header not found: {header_path}")
+    raw = open(header_path, "r", encoding="utf-8", errors="replace").read()
+    clean = strip_comments_preserve_lines(raw)
+    exports: set[str] = set()
+    for m in DECL_FB_RE.finditer(clean):
+        name = m.group(1)
+        # Skip C preprocessor macro uses inside the header (e.g. #define/#ifdef).
+        line_start = clean.rfind("\n", 0, m.start()) + 1
+        prefix = clean[line_start : m.start()].lstrip()
+        if prefix.startswith("#"):
+            continue
+        exports.add(name)
+    return exports
+
+
+def find_mozbuild_final_library(engine_root: str, file_path: str) -> tuple[list[str], str | None]:
+    cur = os.path.dirname(file_path)
+    while cur.startswith(engine_root):
+        mb = os.path.join(cur, "moz.build")
+        if os.path.isfile(mb):
+            txt = open(mb, "r", encoding="utf-8", errors="replace").read()
+            libs = FINAL_LIB_RE.findall(txt)
+            if libs:
+                return libs, os.path.relpath(mb, os.path.dirname(engine_root))
+            if cur == engine_root:
+                return [], os.path.relpath(mb, os.path.dirname(engine_root))
+            return ["<NONE_IN_LOCAL_MOZBUILD>"], os.path.relpath(mb, os.path.dirname(engine_root))
+        if cur == engine_root:
+            break
+        cur = os.path.dirname(cur)
+    return ["<NO_MOZBUILD>"], None
+
+
+def is_fireblood_unit_gated(file_path: str) -> bool:
+    mb = os.path.join(os.path.dirname(file_path), "moz.build")
+    if not os.path.isfile(mb):
+        return False
+    bn = os.path.basename(file_path)
+    lines = open(mb, "r", encoding="utf-8", errors="replace").read().splitlines()
+    # Track indentation-scoped `if CONFIG["MOZ_FIREBLOOD_GECKO"]:` blocks.
+    guard_indent: int | None = None
+    for ln in lines:
+        stripped = ln.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        indent = len(ln) - len(ln.lstrip())
+        if guard_indent is not None and indent <= guard_indent:
+            guard_indent = None
+        if re.match(r'^if\s+.*MOZ_FIREBLOOD_GECKO', stripped):
+            guard_indent = indent
+            continue
+        if guard_indent is not None and bn in stripped:
+            return True
+    return False
+
+
+def audit_repo(repo_root: str) -> int:
+    engine_root = os.path.join(repo_root, "engine")
+    if not os.path.isdir(engine_root):
+        print(f"error: engine directory not found: {engine_root}", file=sys.stderr)
+        return 1
+
+    header_path = os.path.join(repo_root, HEADER_REL)
+    declared_exports = parse_header_exports(header_path)
+    if not declared_exports:
+        print(f"error: no fb_* exports parsed from {HEADER_REL}", file=sys.stderr)
+        return 1
+
+    hooked_files: list[str] = []
+    total_calls = 0
+    used_exports: set[str] = set()
+
+    violations: dict[str, list[str]] = {
+        "void_fb": [],
+        "unbalanced_if": [],
+        "host_path": [],
+        "unguarded_fb_call": [],
+        "non_xul_missing_impl_libxul": [],
+        "undeclared_fb_export": [],
+        "ungated_fireblood_unit": [],
+    }
+
+    for dirpath, dirnames, filenames in os.walk(engine_root):
+        dirnames[:] = sorted(
+            d for d in dirnames if d not in SKIP_DIRS and not d.startswith("obj-")
+        )
+        for fn in sorted(filenames):
+            if not fn.endswith(CPP_EXTS):
+                continue
+            full = os.path.join(dirpath, fn)
+            rel = os.path.relpath(full, repo_root)
+            try:
+                raw = open(full, "r", encoding="utf-8", errors="replace").read()
+            except OSError:
+                continue
+
+            is_fb_unit = bool(FIREBLOOD_UNIT_RE.match(fn))
+            has_macro = "MOZ_FIREBLOOD_GECKO" in raw
+            if not has_macro and not is_fb_unit:
+                # Only inspect other files if they actually reference a declared export.
+                if "fb_" not in raw:
+                    continue
+                clean_probe = strip_comments_preserve_lines(raw)
+                if not any(m.group(1) in declared_exports for m in DECL_FB_RE.finditer(clean_probe)):
+                    continue
+
+            hooked_files.append(rel)
+            if is_fb_unit and not is_fireblood_unit_gated(full):
+                violations["ungated_fireblood_unit"].append(rel)
+
+            clean = strip_comments_preserve_lines(raw)
+            clean_lines = clean.splitlines()
+            raw_lines = raw.splitlines()
+            local_defs = set(LOCAL_FUNC_DEF_RE.findall(clean))
+
+            # 1. Host paths across raw lines (code + comments).
+            for i, ln in enumerate(raw_lines, 1):
+                if HOST_PATH_RE.search(ln):
+                    violations["host_path"].append(f"{rel}:{i}: {ln.strip()[:100]}")
+
+            # 2. Check #if/#endif balance and track active condition stack.
+            fin_libs, mb_rel = find_mozbuild_final_library(engine_root, full)
+            is_xul = fin_libs == ["xul"]
+            depth = 0
+            neg = False
+            stack: list[str] = []
+
+            for i, ln in enumerate(clean_lines, 1):
+                s = ln.lstrip()
+                if s.startswith("#"):
+                    m = PP_RE.match(s)
+                    if m:
+                        kw, rest = m.group(1), m.group(2).strip()
+                        if kw in ("if", "ifdef", "ifndef"):
+                            depth += 1
+                            stack.append(f"{kw} {rest}")
+                        elif kw in ("elif", "elifdef", "elifndef"):
+                            if stack:
+                                stack[-1] = f"{kw} {rest}"
+                        elif kw == "else":
+                            if stack:
+                                stack[-1] = f"ELSE_OF({stack[-1]})"
+                        elif kw == "endif":
+                            depth -= 1
+                            if depth < 0:
+                                neg = True
+                            if stack:
+                                stack.pop()
+                    continue
+
+                code_no_str = STRING_RE.sub('""', ln)
+                if VOID_FB_RE.search(code_no_str):
+                    violations["void_fb"].append(f"{rel}:{i}: {ln.strip()[:100]}")
+
+                cond_str = " && ".join(stack)
+                has_moz_fb = "MOZ_FIREBLOOD_GECKO" in cond_str and not (
+                    "ELSE_OF(ifdef MOZ_FIREBLOOD_GECKO)" in cond_str
+                    or "ifndef MOZ_FIREBLOOD_GECKO" in cond_str
+                )
+                has_impl_libxul = "IMPL_LIBXUL" in cond_str
+                if (has_moz_fb or is_fb_unit) and TMP_PATH_RE.search(ln):
+                    violations["host_path"].append(f"{rel}:{i}: {ln.strip()[:100]}")
+
+                matches = list(DECL_FB_RE.finditer(code_no_str))
+                if not matches:
+                    continue
+
+                for m in matches:
+                    name = m.group(1)
+                    # Skip local helper definitions or C++ declarations of local helpers.
+                    if name in local_defs:
+                        continue
+                    # Ignore non-Fireblood Gecko identifiers outside Fireblood guards/units.
+                    if not (has_moz_fb or is_fb_unit) and name not in declared_exports:
+                        continue
+                    total_calls += 1
+                    used_exports.add(name)
+                    if name not in declared_exports:
+                        violations["undeclared_fb_export"].append(
+                            f"{rel}:{i}: {name} not declared in {HEADER_REL}"
+                        )
+                    if not has_moz_fb and not is_fb_unit:
+                        violations["unguarded_fb_call"].append(
+                            f"{rel}:{i}: {name} (guard={cond_str[:80]})"
+                        )
+                    if not is_xul and not has_impl_libxul:
+                        violations["non_xul_missing_impl_libxul"].append(
+                            f"{rel}:{i}: {name} (FINAL_LIBRARY={fin_libs}, moz.build={mb_rel})"
+                        )
+
+            if depth != 0 or neg:
+                violations["unbalanced_if"].append(f"{rel}: depth={depth} neg={neg}")
+
+    print(
+        f"GARGO hook audit: {len(declared_exports)} declared exports | "
+        f"{len(hooked_files)} hooked engine files | "
+        f"{len(used_exports)} unique wired exports | "
+        f"{total_calls} active fb_* call sites"
+    )
+    total_violations = 0
+    for kind, items in violations.items():
+        print(f"  [{kind}] {len(items)}")
+        for item in items[:25]:
+            print(f"    - {item}")
+        if len(items) > 25:
+            print(f"    ... and {len(items) - 25} more")
+        total_violations += len(items)
+
+    if total_violations > 0:
+        print(f"FAIL: {total_violations} violation(s) found.", file=sys.stderr)
+        return 1
+    print("PASS: 0 violations.")
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument(
+        "--root",
+        default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        help="Path to the gargo repository root",
+    )
+    args = ap.parse_args()
+    return audit_repo(os.path.abspath(args.root))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
