@@ -33,6 +33,9 @@
 #include "mozilla/layers/InputAPZContext.h"
 #include "mozilla/layers/WebRenderLayerManager.h"
 #include "nsCOMPtr.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsCSSRendering.h"
 #include "nsContentUtils.h"
 #include "nsDeviceContext.h"
@@ -1367,6 +1370,9 @@ void nsSliderFrame::SetupDrag(WidgetGUIEvent* aEvent, nsIFrame* aThumbFrame,
 }
 
 float nsSliderFrame::GetThumbRatio() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_slider_thumb_ratio(mRatio, AppUnitsPerCSSPixel());
+#endif
   // mRatio is in thumb app units per scrolled css pixels. Convert it to a
   // ratio of the thumb's CSS pixels per scrolled CSS pixels. (Note the thumb
   // is in the scrollframe's parent's space whereas the scrolled CSS pixels
@@ -1402,6 +1408,12 @@ void nsSliderFrame::UnsuppressDisplayport() {
 }
 
 bool nsSliderFrame::OnlySystemGroupDispatch(EventMessage aMessage) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_slider_only_sys_group(
+             (aMessage == eMouseMove || aMessage == ePointerMove) ? 1 : 0,
+             IsDraggingThumb() ? 1 : 0,
+             GetContent()->IsInNativeAnonymousSubtree() ? 1 : 0) != 0;
+#endif
   // If we are in a native anonymous subtree, do not dispatch mouse-move or
   // pointer-move events targeted at this slider frame to web content. This
   // matches the behaviour of other browsers.

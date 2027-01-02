@@ -50,6 +50,9 @@
 #include "nsGkAtoms.h"
 #include "nsIContent.h"
 #include "nsIFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsIFrameInlines.h"
 #include "nsLayoutUtils.h"
 #include "nsPresContext.h"
@@ -788,6 +791,10 @@ bool SVGUtils::HitTestRect(const gfx::Matrix& aMatrix, float aRX, float aRY,
   }
   gfx::Matrix toRectSpace = aMatrix.Inverse();
   gfx::Point p = toRectSpace.TransformPoint(gfx::Point(aX, aY));
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_svg_rect_contains_pt(rect.x, rect.y, rect.width, rect.height,
+                                     p.x, p.y) != 0;
+#endif
   return rect.x <= p.x && p.x <= rect.XMost() && rect.y <= p.y &&
          p.y <= rect.YMost();
 }
@@ -1157,8 +1164,18 @@ static gfxRect PathExtentsToMaxStrokeExtents(const gfxRect& aPathExtents,
     matrix.PreMultiply(userToOuterSVG->Inverse());
   }
 
-  double dx = style_expansion * (std::abs(matrix._11) + std::abs(matrix._21));
-  double dy = style_expansion * (std::abs(matrix._22) + std::abs(matrix._12));
+  double dx = 0.0;
+  double dy = 0.0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_svg_stroke_expansion_xy(style_expansion, matrix._11, matrix._12,
+                                      matrix._21, matrix._22, &dx, &dy)) {
+    dx = style_expansion * (std::abs(matrix._11) + std::abs(matrix._21));
+    dy = style_expansion * (std::abs(matrix._22) + std::abs(matrix._12));
+  }
+#else
+  dx = style_expansion * (std::abs(matrix._11) + std::abs(matrix._21));
+  dy = style_expansion * (std::abs(matrix._22) + std::abs(matrix._12));
+#endif
 
   gfxRect strokeExtents = aPathExtents;
   strokeExtents.Inflate(dx, dy);
@@ -1182,19 +1199,24 @@ gfxRect SVGUtils::PathExtentsToMaxStrokeExtents(const gfxRect& aPathExtents,
   bool strokeMayHaveCorners =
       !SVGContentUtils::ShapeTypeHasNoCorners(aFrame->GetContent());
 
-  // For a shape without corners the stroke can only extend half the stroke
-  // width from the path in the x/y-axis directions. For shapes with corners
-  // the stroke can extend by sqrt(1/2) (think 45 degree rotated rect, or line
-  // with stroke-linecaps="square").
-  double styleExpansionFactor = strokeMayHaveCorners ? M_SQRT1_2 : 0.5;
-
   // The stroke can extend even further for paths that can be affected by
   // stroke-miterlimit.
   // We only need to do this if the limit is greater than 1, but it's probably
   // not worth optimizing for that.
   bool affectedByMiterlimit = aFrame->GetContent()->IsAnyOfSVGElements(
       nsGkAtoms::path, nsGkAtoms::polyline, nsGkAtoms::polygon);
-
+#ifdef MOZ_FIREBLOOD_GECKO
+  const nsStyleSVG* style = aFrame->StyleSVG();
+  double styleExpansionFactor = fb_gfx_svg_stroke_exp_factor(
+      strokeMayHaveCorners ? 1 : 0, affectedByMiterlimit ? 1 : 0,
+      style->mStrokeLinejoin == StyleStrokeLinejoin::Miter ? 1 : 0,
+      style->mStrokeMiterlimit);
+#else
+  // For a shape without corners the stroke can only extend half the stroke
+  // width from the path in the x/y-axis directions. For shapes with corners
+  // the stroke can extend by sqrt(1/2) (think 45 degree rotated rect, or line
+  // with stroke-linecaps="square").
+  double styleExpansionFactor = strokeMayHaveCorners ? M_SQRT1_2 : 0.5;
   if (affectedByMiterlimit) {
     const nsStyleSVG* style = aFrame->StyleSVG();
     if (style->mStrokeLinejoin == StyleStrokeLinejoin::Miter &&
@@ -1202,6 +1224,7 @@ gfxRect SVGUtils::PathExtentsToMaxStrokeExtents(const gfxRect& aPathExtents,
       styleExpansionFactor = style->mStrokeMiterlimit / 2.0;
     }
   }
+#endif
 
   return mozilla::PathExtentsToMaxStrokeExtents(aPathExtents, aFrame,
                                                 styleExpansionFactor, aMatrix);

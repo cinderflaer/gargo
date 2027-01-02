@@ -33,6 +33,9 @@
 #include "nsFrameList.h"
 #include "nsGkAtoms.h"
 #include "nsGridContainerFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsHTMLParts.h"
 #include "nsIDOMEventListener.h"
 #include "nsLayoutUtils.h"
@@ -77,8 +80,13 @@ static ResizeType ResizeTypeFromAttribute(const Element& aElement,
   static Element::AttrValuesArray strings[] = {
       nsGkAtoms::farthest, nsGkAtoms::flex, nsGkAtoms::grow,
       nsGkAtoms::sibling,  nsGkAtoms::none, nullptr};
-  switch (aElement.FindAttrValueIn(kNameSpaceID_None, aAttribute, strings,
-                                   eCaseMatters)) {
+  int32_t idx = aElement.FindAttrValueIn(kNameSpaceID_None, aAttribute, strings,
+                                         eCaseMatters);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<ResizeType>(
+      fb_gfx_splitter_resize_type(idx, aAttribute == nsGkAtoms::resizeafter ? 1 : 0));
+#endif
+  switch (idx) {
     case 0:
       return ResizeType::Farthest;
     case 1:
@@ -553,6 +561,17 @@ static nsSize ToLengthWithFallback(const LengthLike& aWidth,
 }
 
 static void ApplyMargin(nsSize& aSize, const nsMargin& aMargin) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t nw = aSize.width;
+  int32_t nh = aSize.height;
+  if (fb_gfx_splitter_apply_margin(aSize.width, aSize.height,
+                                   NS_UNCONSTRAINEDSIZE, aMargin.LeftRight(),
+                                   aMargin.TopBottom(), &nw, &nh)) {
+    aSize.width = nw;
+    aSize.height = nh;
+    return;
+  }
+#endif
   if (aSize.width != NS_UNCONSTRAINEDSIZE) {
     aSize.width += aMargin.LeftRight();
   }

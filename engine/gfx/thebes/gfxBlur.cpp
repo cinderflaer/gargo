@@ -16,6 +16,9 @@
 #include "mozilla/gfx/PathHelpers.h"
 #include "nsClassHashtable.h"
 #include "nsExpirationTracker.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::gfx;
@@ -371,6 +374,18 @@ static IntSize ComputeMinSizeForShadowShape(const RectCornerRadii* aCornerRadii,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t minW = 0, minH = 0, slT = 0, slR = 0, slB = 0, slL = 0;
+  if (fb_gfx_blur_min_shadow_size(cornerSize.width, cornerSize.height,
+                                  aBlurRadius.width, aBlurRadius.height,
+                                  aRectSize.width, aRectSize.height, &minW,
+                                  &minH, &slT, &slR, &slB, &slL)) {
+    aOutSlice = IntMargin(slT, slR, slB, slL);
+    MOZ_ASSERT(aOutSlice.LeftRight() <= minW);
+    MOZ_ASSERT(aOutSlice.TopBottom() <= minH);
+    return IntSize(minW, minH);
+  }
+#endif
   IntSize margin = IntSize::Ceil(cornerSize) + aBlurRadius;
   aOutSlice =
       IntMargin(margin.height, margin.width, margin.height, margin.width);
@@ -1049,7 +1064,18 @@ static void GetBlurMargins(const RectCornerRadii* aInnerClipRadii,
 
   // Only the inside whitespace size cares about the border radius size.
   // Outer sizes only care about blur.
-  IntSize margin = IntSize::Ceil(cornerSize) + aBlurRadius;
+  IntSize margin;
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t mw = 0, mh = 0;
+  if (fb_gfx_blur_margin_ceil(cornerSize.width, cornerSize.height,
+                              aBlurRadius.width, aBlurRadius.height, &mw, &mh)) {
+    margin = IntSize(mw, mh);
+  } else {
+    margin = IntSize::Ceil(cornerSize) + aBlurRadius;
+  }
+#else
+  margin = IntSize::Ceil(cornerSize) + aBlurRadius;
+#endif
 
   aOutInnerMargin.SizeTo(margin.height, margin.width, margin.height,
                          margin.width);
@@ -1069,6 +1095,20 @@ static bool GetInsetBoxShadowRects(const Margin& aBlurMargin,
   // shadow corners then the +1 for the edges between Note, the (x,y)
   // coordinates are from the blur margin since the frame outside the whitespace
   // rect is 1 blur radius extra space.
+#ifdef MOZ_FIREBLOOD_GECKO
+  float wsW = 0.0f, wsH = 0.0f;
+  if (!fb_gfx_blur_inset_whitespace_wh(aInnerMargin.LeftRight(),
+                                       aInnerMargin.TopBottom(), &wsW, &wsH)) {
+    wsW = aInnerMargin.LeftRight() + 1;
+    wsH = aInnerMargin.TopBottom() + 1;
+  }
+  Rect insideWhiteSpace(aBlurMargin.left, aBlurMargin.top, wsW, wsH);
+  bool useDestRect =
+      fb_gfx_blur_inset_use_dest(aShadowClipRect.Width(),
+                                 aShadowClipRect.Height(),
+                                 aInnerMargin.LeftRight(),
+                                 aInnerMargin.TopBottom()) != 0;
+#else
   Rect insideWhiteSpace(aBlurMargin.left, aBlurMargin.top,
                         aInnerMargin.LeftRight() + 1,
                         aInnerMargin.TopBottom() + 1);
@@ -1078,6 +1118,7 @@ static bool GetInsetBoxShadowRects(const Margin& aBlurMargin,
   // and cover the destination. In those cases, fallback to the destination rect
   bool useDestRect = (aShadowClipRect.Width() <= aInnerMargin.LeftRight()) ||
                      (aShadowClipRect.Height() <= aInnerMargin.TopBottom());
+#endif
 
   if (useDestRect) {
     aOutWhitespaceRect = aShadowClipRect;

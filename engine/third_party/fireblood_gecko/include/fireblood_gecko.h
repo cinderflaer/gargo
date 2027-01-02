@@ -14111,6 +14111,63 @@ int32_t fb_gfx_mathml_inter_frame_spacing(int32_t first_type,
 
 int32_t fb_gfx_table_bc_perpendicular(int32_t side1_inline,
                                       int32_t side2_inline);
+
+/* Wave 17 gfx/layout zero-alloc Pure-Blood replacements (223..236) */
+int32_t fb_gfx_svg_geom_has_skew(double m11, double m12,
+                                 double m21, double m22);
+
+float fb_gfx_svg_geom_marker_stroke_w(float stroke_w,
+                                      double m11, double m12,
+                                      double m21, double m22);
+
+int32_t fb_gfx_svg_stroke_expansion_xy(double style_exp,
+                                       double m11, double m12,
+                                       double m21, double m22,
+                                       double* out_dx, double* out_dy);
+
+double fb_gfx_svg_stroke_exp_factor(int32_t has_corners,
+                                    int32_t affected_by_miter,
+                                    int32_t is_miter_join,
+                                    double miter_limit);
+
+int32_t fb_gfx_svg_rect_contains_pt(float rx, float ry, float rw, float rh,
+                                    float px, float py);
+
+float fb_gfx_slider_thumb_ratio(float ratio_au, int32_t au_per_css_px);
+
+int32_t fb_gfx_slider_only_sys_group(int32_t is_move_msg,
+                                     int32_t dragging_thumb,
+                                     int32_t in_nat_anon);
+
+int32_t fb_gfx_splitter_resize_type(int32_t attr_idx, int32_t is_resize_after);
+
+int32_t fb_gfx_splitter_apply_margin(int32_t w, int32_t h,
+                                     int32_t unconstrained,
+                                     int32_t lr, int32_t tb,
+                                     int32_t* out_w, int32_t* out_h);
+
+uint32_t fb_gfx_mathml_mo_stretch_flags(int32_t is_mutable,
+                                        int32_t is_normal_style,
+                                        int32_t is_large_op,
+                                        int32_t is_stretchy,
+                                        int32_t is_vertical);
+
+int32_t fb_gfx_blur_min_shadow_size(float corner_w, float corner_h,
+                                    int32_t blur_w, int32_t blur_h,
+                                    int32_t rect_w, int32_t rect_h,
+                                    int32_t* out_min_w, int32_t* out_min_h,
+                                    int32_t* out_sl_t, int32_t* out_sl_r,
+                                    int32_t* out_sl_b, int32_t* out_sl_l);
+
+int32_t fb_gfx_blur_margin_ceil(float corner_w, float corner_h,
+                                int32_t blur_w, int32_t blur_h,
+                                int32_t* out_mw, int32_t* out_mh);
+
+int32_t fb_gfx_blur_inset_use_dest(float clip_w, float clip_h,
+                                   float inner_lr, float inner_tb);
+
+int32_t fb_gfx_blur_inset_whitespace_wh(float inner_lr, float inner_tb,
+                                        float* out_w, float* out_h);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,

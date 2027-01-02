@@ -17,6 +17,9 @@
 #include "nsGkAtoms.h"
 #include "nsLayoutUtils.h"
 #include "nsPresContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -576,6 +579,20 @@ static MathMLStretchFlags GetStretchFlags(nsOperatorFlags aFlags,
                                           bool aIsVertical,
                                           const nsStyleFont* aStyleFont) {
   MathMLStretchFlags stretchFlags;
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t mask = fb_gfx_mathml_mo_stretch_flags(
+      aFlags.Booleans().contains(OperatorBoolean::Mutable) ? 1 : 0,
+      aStyleFont->mMathStyle == StyleMathStyle::Normal ? 1 : 0,
+      aFlags.Booleans().contains(OperatorBoolean::LargeOperator) ? 1 : 0,
+      aFlags.Booleans().contains(OperatorBoolean::Stretchy) ? 1 : 0,
+      aIsVertical ? 1 : 0);
+  if (mask & 1u) stretchFlags += MathMLStretchFlag::Normal;
+  if (mask & 2u) stretchFlags += MathMLStretchFlag::Nearer;
+  if (mask & 4u) stretchFlags += MathMLStretchFlag::Smaller;
+  if (mask & 8u) stretchFlags += MathMLStretchFlag::Larger;
+  if (mask & 16u) stretchFlags += MathMLStretchFlag::LargeOperator;
+  return stretchFlags;
+#endif
   // See if it is okay to stretch,
   // starting from what the Operator Dictionary said
   if (aFlags.Booleans().contains(OperatorBoolean::Mutable)) {

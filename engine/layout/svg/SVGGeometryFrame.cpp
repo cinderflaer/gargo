@@ -29,6 +29,9 @@
 #include "mozilla/layers/StackingContextHelper.h"
 #include "nsGkAtoms.h"
 #include "nsLayoutUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 using namespace mozilla::gfx;
@@ -747,6 +750,10 @@ static void PushPathStroke(wr::DisplayListBuilder& aBuilder,
 
 // Whether aMatrix maps a rect to a parallelogram that is not a rectangle.
 static bool HasSkew(const Matrix& aMatrix) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_svg_geom_has_skew(aMatrix._11, aMatrix._12, aMatrix._21,
+                                  aMatrix._22) != 0;
+#endif
   // The images of the x and y axes are not orthogonal.
   double x1 = aMatrix._11, y1 = aMatrix._12, x2 = aMatrix._21, y2 = aMatrix._22;
   double dot = x1 * x2 + y1 * y2;
@@ -1264,9 +1271,14 @@ float SVGGeometryFrame::GetStrokeWidthForMarkers() {
     // Note that this may need adjusting to support 3D transforms properly.
 
     const gfxMatrix& m = *userToOuterSVG;
+#ifdef MOZ_FIREBLOOD_GECKO
+    strokeWidth =
+        fb_gfx_svg_geom_marker_stroke_w(strokeWidth, m._11, m._12, m._21, m._22);
+#else
     strokeWidth /= float(
         sqrt(m._11 * m._11 + m._12 * m._12 + m._21 * m._21 + m._22 * m._22) /
         M_SQRT2);
+#endif
   }
   return strokeWidth;
 }
