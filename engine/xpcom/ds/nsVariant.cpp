@@ -15,6 +15,9 @@
 #include "prdtoa.h"
 #include "prprf.h"
 #include "xptinfo.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 /***************************************************************************/
 // Helpers for static convert functions...
@@ -53,6 +56,12 @@ static nsresult ACString2Double(const nsACString& aString, double* aResult) {
 nsresult nsDiscriminatedUnion::ToManageableNumber(
     nsDiscriminatedUnion* aOutData) const {
   nsresult rv;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t numClass = fb_xpcom_variant_num_class(mType);
+  if (numClass == 0) {
+    return NS_ERROR_CANNOT_CONVERT_DATA;
+  }
+#endif
 
   switch (mType) {
     // This group results in a int32_t...
@@ -237,6 +246,14 @@ static nsresult CloneArray(uint16_t aInType, const nsIID* aInIID,
   size_t elementSize;
   size_t allocSize;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  elementSize = static_cast<size_t>(
+      fb_xpcom_variant_array_elem_size(aInType, sizeof(void*)));
+  if (elementSize == 0) {
+    NS_ERROR("bad type in array!");
+    return NS_ERROR_CANNOT_CONVERT_DATA;
+  }
+#else
   switch (aInType) {
     case nsIDataType::VTYPE_INT8:
       elementSize = sizeof(int8_t);
@@ -301,6 +318,7 @@ static nsresult CloneArray(uint16_t aInType, const nsIID* aInIID,
       NS_ERROR("bad type in array!");
       return NS_ERROR_CANNOT_CONVERT_DATA;
   }
+#endif
 
   // Alloc the u.array.
 
@@ -309,6 +327,14 @@ static nsresult CloneArray(uint16_t aInType, const nsIID* aInIID,
 
   // Clone the elements.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_variant_is_pod_array(aInType) != 0) {
+    memcpy(*aOutValue, aInValue, allocSize);
+    *aOutType = aInType;
+    *aOutCount = aInCount;
+    return NS_OK;
+  }
+#endif
   switch (aInType) {
     case nsIDataType::VTYPE_INT8:
     case nsIDataType::VTYPE_INT16:

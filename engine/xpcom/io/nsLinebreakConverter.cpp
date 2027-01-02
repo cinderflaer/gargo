@@ -123,7 +123,11 @@ static T* ConvertBreaks(const T* aInSrc, int32_t& aIoLen, const char* aSrcBreak,
 
   // handle the easy case, where the string length does not change, and the
   // breaks are only 1 char long, i.e. CR <-> LF
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_linebreak_is_simple_copy(srcBreakLen, destBreakLen) != 0) {
+#else
   if (srcBreakLen == destBreakLen && srcBreakLen == 1) {
+#endif
     resultString = (T*)malloc(sizeof(T) * aIoLen);
     if (!resultString) {
       return nullptr;
@@ -153,8 +157,13 @@ static T* ConvertBreaks(const T* aInSrc, int32_t& aIoLen, const char* aSrcBreak,
     // unique.
     int32_t numLinebreaks = CountLinebreaks(aInSrc, aIoLen, aSrcBreak);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t newBufLen = fb_xpcom_linebreak_new_len(
+        aIoLen, numLinebreaks, srcBreakLen, destBreakLen);
+#else
     int32_t newBufLen =
         aIoLen - (numLinebreaks * srcBreakLen) + (numLinebreaks * destBreakLen);
+#endif
     resultString = (T*)malloc(sizeof(T) * newBufLen);
     if (!resultString) {
       return nullptr;

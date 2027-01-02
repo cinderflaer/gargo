@@ -241,12 +241,23 @@ bool nsPropertiesParser::ParseValueCharacter(char16_t aChar,
 #endif
 
         // a \ immediately followed by a newline means we're going multiline
+#ifdef MOZ_FIREBLOOD_GECKO
+        case '\r':
+        case '\n':
+          if (fb_xpcom_props_is_multiline_char(aChar) != 0) {
+            mHaveMultiLine = true;
+            mMultiLineCanSkipN = (aChar == '\r');
+            mSpecialState = eParserSpecial_None;
+          }
+          break;
+#else
         case '\r':
         case '\n':
           mHaveMultiLine = true;
           mMultiLineCanSkipN = (aChar == '\r');
           mSpecialState = eParserSpecial_None;
           break;
+#endif
 
         default:
           // don't recognize the character, so just append it
@@ -260,7 +271,7 @@ bool nsPropertiesParser::ParseValueCharacter(char16_t aChar,
     case eParserSpecial_Unicode:
 #ifdef MOZ_FIREBLOOD_GECKO
       if (int32_t digit = fb_xpcom_props_parse_hex_digit(aChar); digit >= 0) {
-        mUnicodeValue = (mUnicodeValue << 4) | static_cast<uint16_t>(digit);
+        mUnicodeValue = fb_xpcom_props_hex_step(mUnicodeValue, digit);
       } else {
         // non-hex character. Append what we have, and move on.
         mValue += mUnicodeValue;

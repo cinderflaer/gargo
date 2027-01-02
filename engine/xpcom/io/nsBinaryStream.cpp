@@ -41,6 +41,13 @@
 #include "nsIURI.h"       // for NS_IURI_IID
 #include "nsIX509Cert.h"  // for NS_IX509CERT_IID
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+static inline uint8_t FbIsLittleEndian() {
+  const uint16_t v = 1u;
+  return *reinterpret_cast<const uint8_t*>(&v);
+}
+#endif
 
 using mozilla::AsBytes;
 using mozilla::PodCopy;
@@ -141,9 +148,15 @@ nsresult nsBinaryOutputStream::WriteFully(const char* aBuf, uint32_t aCount) {
   if (NS_FAILED(rv)) {
     return rv;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_binstream_check_count(bytesWritten, aCount) == 0) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (bytesWritten != aCount) {
     return NS_ERROR_FAILURE;
   }
+#endif
   return NS_OK;
 }
 
@@ -167,13 +180,21 @@ nsBinaryOutputStream::Write8(uint8_t aByte) {
 
 NS_IMETHODIMP
 nsBinaryOutputStream::Write16(uint16_t aNum) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  aNum = fb_xpcom_bswap16_if_le(aNum, FbIsLittleEndian());
+#else
   aNum = mozilla::NativeEndian::swapToBigEndian(aNum);
+#endif
   return WriteFully((const char*)&aNum, sizeof(aNum));
 }
 
 NS_IMETHODIMP
 nsBinaryOutputStream::Write32(uint32_t aNum) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  aNum = fb_xpcom_bswap32_if_le(aNum, FbIsLittleEndian());
+#else
   aNum = mozilla::NativeEndian::swapToBigEndian(aNum);
+#endif
   return WriteFully((const char*)&aNum, sizeof(aNum));
 }
 
@@ -182,14 +203,24 @@ nsBinaryOutputStream::Write64(uint64_t aNum) {
   nsresult rv;
   uint32_t bytesWritten;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  aNum = fb_xpcom_bswap64_if_le(aNum, FbIsLittleEndian());
+#else
   aNum = mozilla::NativeEndian::swapToBigEndian(aNum);
+#endif
   rv = Write(reinterpret_cast<char*>(&aNum), sizeof(aNum), &bytesWritten);
   if (NS_FAILED(rv)) {
     return rv;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_binstream_check_count(bytesWritten, sizeof(aNum)) == 0) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (bytesWritten != sizeof(aNum)) {
     return NS_ERROR_FAILURE;
   }
+#endif
   return rv;
 }
 
@@ -546,9 +577,15 @@ nsBinaryInputStream::Read8(uint8_t* aByte) {
   if (NS_FAILED(rv)) {
     return rv;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_binstream_check_count(bytesRead, 1u) == 0) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (bytesRead != 1) {
     return NS_ERROR_FAILURE;
   }
+#endif
   return rv;
 }
 
@@ -559,10 +596,17 @@ nsBinaryInputStream::Read16(uint16_t* aNum) {
   if (NS_FAILED(rv)) {
     return rv;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_binstream_check_count(bytesRead, sizeof(*aNum)) == 0) {
+    return NS_ERROR_FAILURE;
+  }
+  *aNum = fb_xpcom_bswap16_if_le(*aNum, FbIsLittleEndian());
+#else
   if (bytesRead != sizeof(*aNum)) {
     return NS_ERROR_FAILURE;
   }
   *aNum = mozilla::NativeEndian::swapFromBigEndian(*aNum);
+#endif
   return rv;
 }
 
@@ -573,10 +617,17 @@ nsBinaryInputStream::Read32(uint32_t* aNum) {
   if (NS_FAILED(rv)) {
     return rv;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_binstream_check_count(bytesRead, sizeof(*aNum)) == 0) {
+    return NS_ERROR_FAILURE;
+  }
+  *aNum = fb_xpcom_bswap32_if_le(*aNum, FbIsLittleEndian());
+#else
   if (bytesRead != sizeof(*aNum)) {
     return NS_ERROR_FAILURE;
   }
   *aNum = mozilla::NativeEndian::swapFromBigEndian(*aNum);
+#endif
   return rv;
 }
 
@@ -587,10 +638,17 @@ nsBinaryInputStream::Read64(uint64_t* aNum) {
   if (NS_FAILED(rv)) {
     return rv;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_binstream_check_count(bytesRead, sizeof(*aNum)) == 0) {
+    return NS_ERROR_FAILURE;
+  }
+  *aNum = fb_xpcom_bswap64_if_le(*aNum, FbIsLittleEndian());
+#else
   if (bytesRead != sizeof(*aNum)) {
     return NS_ERROR_FAILURE;
   }
   *aNum = mozilla::NativeEndian::swapFromBigEndian(*aNum);
+#endif
   return rv;
 }
 

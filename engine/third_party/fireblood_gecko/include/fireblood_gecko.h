@@ -14854,6 +14854,55 @@ int32_t fb_xpcom_props_is_unicode_esc(
 uint16_t fb_xpcom_props_escape_char_out(
     uint16_t ch);
 
+/* ---------- GARGO Wave 10: BinaryStream / Variant / Linebreak / Multiplex / Props ---------- */
+
+uint16_t fb_xpcom_bswap16_if_le(
+    uint16_t val,
+    uint8_t is_le);
+
+uint32_t fb_xpcom_bswap32_if_le(
+    uint32_t val,
+    uint8_t is_le);
+
+uint64_t fb_xpcom_bswap64_if_le(
+    uint64_t val,
+    uint8_t is_le);
+
+uint64_t fb_xpcom_variant_array_elem_size(
+    uint16_t vtype,
+    uint64_t ptr_size);
+
+int32_t fb_xpcom_variant_is_pod_array(
+    uint16_t vtype);
+
+int32_t fb_xpcom_variant_num_class(
+    uint16_t vtype);
+
+int32_t fb_xpcom_linebreak_is_simple_copy(
+    uint64_t src_len,
+    uint64_t dst_len);
+
+int32_t fb_xpcom_linebreak_new_len(
+    int32_t in_len,
+    int32_t num_breaks,
+    int32_t src_len,
+    int32_t dst_len);
+
+int32_t fb_xpcom_binstream_check_count(
+    uint32_t actual,
+    uint32_t expected);
+
+int32_t fb_xpcom_multiplex_valid_index(
+    uint32_t index,
+    uint64_t length);
+
+int32_t fb_xpcom_props_is_multiline_char(
+    uint16_t ch);
+
+uint16_t fb_xpcom_props_hex_step(
+    uint16_t cur,
+    int32_t digit);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

@@ -26,6 +26,9 @@
 #include "nsISeekableStream.h"
 #include "nsNetUtil.h"
 #include "nsStreamUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::ipc;
@@ -123,9 +126,15 @@ NS_IMETHODIMP
 nsMultiplexInputStream::GetStream(uint32_t aIndex, nsIInputStream** aResult) {
   MutexAutoLock lock(mLock);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_multiplex_valid_index(aIndex, mStreams.Length()) == 0) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+#else
   if (aIndex >= mStreams.Length()) {
     return NS_ERROR_NOT_AVAILABLE;
   }
+#endif
 
   StreamData& streamData = mStreams.ElementAt(aIndex);
   nsCOMPtr<nsIInputStream> stream = streamData.mOriginalStream;
