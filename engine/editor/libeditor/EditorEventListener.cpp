@@ -57,6 +57,9 @@
 #endif
 
 #include "mozilla/dom/BrowserParent.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 class nsPresContext;
 
@@ -68,11 +71,19 @@ MOZ_CAN_RUN_SCRIPT static void DoCommandCallback(Command aCommand,
                                                  void* aData) {
   Document* doc = static_cast<Document*>(aData);
   nsPIDOMWindowOuter* win = doc->GetWindow();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_eel_has_win(win ? 1 : 0) == 0) {
+#else
   if (!win) {
+#endif
     return;
   }
   nsCOMPtr<nsPIWindowRoot> root = win->GetTopWindowRoot();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_eel_has_root(root ? 1 : 0) == 0) {
+#else
   if (!root) {
+#endif
     return;
   }
 
@@ -81,7 +92,11 @@ MOZ_CAN_RUN_SCRIPT static void DoCommandCallback(Command aCommand,
   nsCOMPtr<nsIController> controller;
   root->GetControllerForCommand(commandStr, false /* for any window */,
                                 getter_AddRefs(controller));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_eel_has_ctrl(controller ? 1 : 0) == 0) {
+#else
   if (!controller) {
+#endif
     return;
   }
 
@@ -275,17 +290,36 @@ nsPresContext* EditorEventListener::GetPresContext() const {
 bool EditorEventListener::EditorHasFocus() {
   MOZ_ASSERT(!DetachedFromEditor());
   const Element* focusedElement = mEditorBase->GetFocusedElement();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_eel_has_focus(
+             focusedElement ? 1 : 0,
+             (focusedElement && focusedElement->IsInComposedDoc()) ? 1 : 0) !=
+         0;
+#else
   return focusedElement && focusedElement->IsInComposedDoc();
+#endif
 }
 
 NS_IMPL_ISUPPORTS(EditorEventListener, nsIDOMEventListener)
 
-bool EditorEventListener::DetachedFromEditor() const { return !mEditorBase; }
+bool EditorEventListener::DetachedFromEditor() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_eel_is_detached(mEditorBase ? 1 : 0) != 0;
+#else
+  return !mEditorBase;
+#endif
+}
 
 bool EditorEventListener::DetachedFromEditorOrDefaultPrevented(
     WidgetEvent* aWidgetEvent) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_eel_is_detached_or_pd(
+             aWidgetEvent ? 1 : 0, DetachedFromEditor() ? 1 : 0,
+             (aWidgetEvent && aWidgetEvent->DefaultPrevented()) ? 1 : 0) != 0;
+#else
   return NS_WARN_IF(!aWidgetEvent) || DetachedFromEditor() ||
          aWidgetEvent->DefaultPrevented();
+#endif
 }
 
 bool EditorEventListener::EnsureCommitComposition() {
@@ -383,7 +417,12 @@ NS_IMETHODIMP EditorEventListener::HandleEvent(Event* aEvent) {
     }
     // mousedown
     case eMouseDown: {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_eel_is_consumed_ime(mMouseDownOrUpConsumedByIME ? 1 : 0) !=
+          0) {
+#else
       if (mMouseDownOrUpConsumedByIME) {
+#endif
         return NS_OK;
       }
       RefPtr<MouseEvent> mouseEvent = aEvent->AsMouseEvent();

@@ -42,6 +42,9 @@
 #include "nsPrintfCString.h"
 #include "nsTextNode.h"
 #include "nsUnicharUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -254,7 +257,11 @@ nsresult TextEditor::EnsureCaretNotAtEndOfTextNode() {
   // This is usually performed in InitEditorContentAndSelection(), however,
   // if the editor is reframed, this may be called by
   // OnEndHandlingTopLevelEditSubAction().
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tesah_has_sel_ranges(SelectionRef().RangeCount()) != 0) {
+#else
   if (SelectionRef().RangeCount()) {
+#endif
     return NS_OK;
   }
 
@@ -281,7 +288,11 @@ void TextEditor::HandleNewLinesInStringForSingleLineEditor(
   // First of all, check if aString contains '\n' since if the string
   // does not include it, we don't need to do nothing here.
   int32_t firstLF = aString.FindChar(kLF, 0);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tesah_no_lf(firstLF, kNotFound) != 0) {
+#else
   if (firstLF == kNotFound) {
+#endif
     return;
   }
 
@@ -303,10 +314,18 @@ void TextEditor::HandleNewLinesInStringForSingleLineEditor(
         offset++;
         firstLF = aString.FindChar(kLF, offset);
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_tesah_should_truncate(firstLF) != 0) {
+#else
       if (firstLF > 0) {
+#endif
         aString.Truncate(firstLF);
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_tesah_should_cut(offset) != 0) {
+#else
       if (offset > 0) {
+#endif
         aString.Cut(0, offset);
       }
       break;
@@ -359,7 +378,12 @@ Result<EditActionResult, nsresult> TextEditor::HandleInsertText(
   UndefineCaretBidiLevel();
 
   nsAutoString insertionString(aInsertionString);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tesah_need_max_len_check(aInsertionString.IsEmpty() ? 1 : 0,
+                                         mMaxTextLength) != 0) {
+#else
   if (!aInsertionString.IsEmpty() && mMaxTextLength >= 0) {
+#endif
     Result<EditActionResult, nsresult> result =
         MaybeTruncateInsertionStringForMaxLength(insertionString);
     if (MOZ_UNLIKELY(result.isErr())) {
@@ -389,8 +413,14 @@ Result<EditActionResult, nsresult> TextEditor::HandleInsertText(
   }
 
   // if the selection isn't collapsed, delete it.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tesah_should_delete_sel(
+          SelectionRef().IsCollapsed() ? 1 : 0,
+          InsertingTextForExtantComposition(aPurpose) ? 1 : 0) != 0) {
+#else
   if (!SelectionRef().IsCollapsed() &&
       !InsertingTextForExtantComposition(aPurpose)) {
+#endif
     nsresult rv =
         DeleteSelectionAsSubAction(nsIEditor::eNone, nsIEditor::eNoStrip);
     if (NS_FAILED(rv)) {

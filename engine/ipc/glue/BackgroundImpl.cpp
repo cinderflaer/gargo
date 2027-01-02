@@ -30,6 +30,9 @@
 #include "nsXULAppAPI.h"
 #include "nsXPCOMPrivate.h"
 #include "prthread.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifdef RELEASE_OR_BETA
 #  define THREADSAFETY_ASSERT MOZ_ASSERT
@@ -220,7 +223,12 @@ class ChildImpl final : public BackgroundChildImpl {
         return;
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_bgimpl_is_bad_idx(mThreadLocalIndex,
+                                      kBadThreadLocalIndex) != 0) {
+#else
       if (mThreadLocalIndex == kBadThreadLocalIndex) {
+#endif
         return;
       }
 
@@ -229,7 +237,11 @@ class ChildImpl final : public BackgroundChildImpl {
         auto lock = mStarter.Lock();
         starter = lock->forget();
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_bgimpl_has_starter(starter ? 1 : 0) != 0) {
+#else
       if (starter) {
+#endif
         CloseStarter(starter);
       }
 
@@ -241,7 +253,11 @@ class ChildImpl final : public BackgroundChildImpl {
 #endif
 
       threadLocalInfo = mMainThreadInfo;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_bgimpl_has_tls_info(threadLocalInfo ? 1 : 0) != 0) {
+#else
       if (threadLocalInfo) {
+#endif
 #ifdef DEBUG
         MOZ_ASSERT(!threadLocalInfo->mClosed);
         threadLocalInfo->mClosed = true;
@@ -332,7 +348,13 @@ class ChildImpl final : public BackgroundChildImpl {
         NS_ERROR("BackgroundChild::Startup() was never called");
         return nullptr;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_bgimpl_is_shutdown_main(
+              NS_IsMainThread() ? 1 : 0,
+              ChildImpl::sShutdownHasStarted ? 1 : 0) != 0) {
+#else
       if (NS_IsMainThread() && ChildImpl::sShutdownHasStarted) {
+#endif
         return nullptr;
       }
 
@@ -357,7 +379,11 @@ class ChildImpl final : public BackgroundChildImpl {
         threadLocalInfo = newInfo.release();
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_bgimpl_has_actor(threadLocalInfo->mActor ? 1 : 0) != 0) {
+#else
       if (threadLocalInfo->mActor) {
+#endif
         return threadLocalInfo->mActor;
       }
 
@@ -383,7 +409,11 @@ class ChildImpl final : public BackgroundChildImpl {
       }
 
       RefPtr strongActor = MakeRefPtr<ChildImpl>();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_bgimpl_bind_ok(child.Bind(strongActor) ? 1 : 0) == 0) {
+#else
       if (!child.Bind(strongActor)) {
+#endif
         CRASH_IN_CHILD_PROCESS("Failed to bind ChildImpl!");
         return nullptr;
       }

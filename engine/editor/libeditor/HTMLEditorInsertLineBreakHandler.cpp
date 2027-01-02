@@ -38,6 +38,9 @@
 #include "nsINode.h"
 #include "nsTArray.h"
 #include "nsTextNode.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 class nsISupports;
 
@@ -51,7 +54,11 @@ nsresult HTMLEditor::InsertLineBreakAsSubAction() {
   MOZ_ASSERT(IsEditActionDataAvailable());
   MOZ_ASSERT(!IsSelectionRangeContainerNotContent());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_ilbh_init_ok(mInitSucceeded ? 1 : 0) == 0)) {
+#else
   if (NS_WARN_IF(!mInitSucceeded)) {
+#endif
     return NS_ERROR_NOT_INITIALIZED;
   }
 
@@ -67,7 +74,11 @@ nsresult HTMLEditor::InsertLineBreakAsSubAction() {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_ilbh_has_edit_ctx(GetEditActionEditContext() ? 1 : 0) != 0) {
+#else
   if (GetEditActionEditContext()) {
+#endif
     // Don't insert line break if there is an EditContext
     return NS_OK;
   }
@@ -95,7 +106,12 @@ nsresult HTMLEditor::InsertLineBreakAsSubAction() {
   UndefineCaretBidiLevel();
 
   // If the selection isn't collapsed, delete it.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_ilbh_need_delete_sel(SelectionRef().IsCollapsed() ? 1 : 0) !=
+      0) {
+#else
   if (!SelectionRef().IsCollapsed()) {
+#endif
     nsresult rv =
         DeleteSelectionAsSubAction(nsIEditor::eNone, nsIEditor::eStrip);
     if (NS_FAILED(rv)) {
@@ -107,7 +123,11 @@ nsresult HTMLEditor::InsertLineBreakAsSubAction() {
 
   const RefPtr<Element> editingHost =
       ComputeEditingHost(LimitInBodyElement::No);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_ilbh_has_host(editingHost ? 1 : 0) == 0)) {
+#else
   if (NS_WARN_IF(!editingHost)) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -134,7 +154,13 @@ nsresult HTMLEditor::AutoInsertLineBreakHandler::Run() {
   if (MOZ_UNLIKELY(!lineBreakType)) {
     return NS_SUCCESS_DOM_NO_OPERATION;  // Cannot insert a line break there.
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_ilbh_is_br_type(
+          static_cast<int32_t>(lineBreakType.value()),
+          static_cast<int32_t>(LineBreakType::BRElement)) != 0) {
+#else
   if (lineBreakType.value() == LineBreakType::BRElement) {
+#endif
     nsresult rv = HandleInsertBRElement();
     NS_WARNING_ASSERTION(NS_SUCCEEDED(rv),
                          "AutoInsertLineBreakHandler::HandleInsertBRElement()");
@@ -209,8 +235,14 @@ nsresult HTMLEditor::AutoInsertLineBreakHandler::HandleInsertBRElement() {
               {WSRunScanner::Option::OnlyEditableNodes,
                WSRunScanner::Option::StopAtAnyEmptyInlineContainers},
               insertLineBreakResult.AfterLineBreak<EditorRawDOMPoint>());
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_ilbh_can_replace_caret(
+              nextThingOfBR.InVisibleOrCollapsibleCharacters() ? 1 : 0,
+              nextThingOfBR.ReachedSpecialContent() ? 1 : 0) != 0) {
+#else
       if (nextThingOfBR.InVisibleOrCollapsibleCharacters() ||
           nextThingOfBR.ReachedSpecialContent()) {
+#endif
         pointToPutCaret = nextThingOfBR.PointAtReachedContent<EditorDOMPoint>();
       } else if (nextThingOfBR.ReachedEmptyInlineContainerElement()) {
         pointToPutCaret = EditorDOMPoint(nextThingOfBR.ElementPtr(), 0u);
@@ -370,7 +402,16 @@ HTMLEditor::AutoInsertLineBreakHandler::InsertLinefeed(
   // Insert a padding <br> if the inserted linefeed is followed by a block
   // boundary.  Note that it should always be <br> for avoiding padding line
   // breaks appear in `.textContent` value.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_ilbh_at_container_end(
+          pointToPutCaret.IsInContentNode() ? 1 : 0,
+          (pointToPutCaret.IsInContentNode() &&
+           pointToPutCaret.IsEndOfContainer())
+              ? 1
+              : 0) != 0) {
+#else
   if (pointToPutCaret.IsInContentNode() && pointToPutCaret.IsEndOfContainer()) {
+#endif
     AutoTrackDOMPoint trackingInsertedPosition(aHTMLEditor.RangeUpdaterRef(),
                                                &pointToInsert);
     AutoTrackDOMPoint trackingNewCaretPosition(aHTMLEditor.RangeUpdaterRef(),

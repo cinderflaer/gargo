@@ -26,6 +26,9 @@
 #include "nsIMutationObserver.h"
 #include "nsINode.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -52,7 +55,12 @@ LogLevel HTMLEditor::MutationLogLevelOf(
   // is disabled.
   MOZ_ASSERT(MOZ_LOG_TEST(gHTMLEditorMutationLog, LogLevel::Info));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(fb_widget_hmo_in_composed_doc(
+                       aContent->IsInComposedDoc() ? 1 : 0) == 0)) {
+#else
   if (MOZ_UNLIKELY(!aContent->IsInComposedDoc())) {
+#endif
     return LogLevel::Disabled;
   }
   Element* const containerElement = aContent->GetAsElementOrParentElement();
@@ -61,7 +69,11 @@ LogLevel HTMLEditor::MutationLogLevelOf(
                ? LogLevel::Verbose
                : LogLevel::Disabled;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hmo_has_wrapper(mRunningDOMAPIWrapper ? 1 : 0) == 0) {
+#else
   if (!mRunningDOMAPIWrapper) {
+#endif
     return LogLevel::Info;
   }
   switch (aDOMMutationType) {
@@ -124,7 +136,13 @@ LogLevel HTMLEditor::AttrMutationLogLevelOf(
 void HTMLEditor::MaybeLogContentAppended(nsIContent* aFirstNewContent) const {
   const LogLevel logLevel = MutationLogLevelOf(
       aFirstNewContent, nullptr, DOMMutationType::ContentAppended);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hmo_log_disabled(static_cast<int32_t>(logLevel),
+                                 static_cast<int32_t>(LogLevel::Disabled)) !=
+      0) {
+#else
   if (logLevel == LogLevel::Disabled) {
+#endif
     return;
   }
   MOZ_LOG(
@@ -298,7 +316,11 @@ MOZ_CAN_RUN_SCRIPT_BOUNDARY void HTMLEditor::ContentInserted(
 }
 
 bool HTMLEditor::IsInObservedSubtree(nsIContent* aChild) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hmo_has_child(aChild ? 1 : 0) == 0) {
+#else
   if (!aChild) {
+#endif
     return false;
   }
 
@@ -316,11 +338,23 @@ bool HTMLEditor::IsInObservedSubtree(nsIContent* aChild) {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_hmo_is_public_dom(
+             aChild->ChromeOnlyAccess() ? 1 : 0,
+             aChild->IsInShadowTree() ? 1 : 0,
+             aChild->IsInNativeAnonymousSubtree() ? 1 : 0) != 0;
+#else
   return !aChild->ChromeOnlyAccess() && !aChild->IsInShadowTree() &&
          !aChild->IsInNativeAnonymousSubtree();
+#endif
 }
 
 bool HTMLEditor::ShouldReplaceRootElement() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_hmo_should_replace_root(
+             mRootElement ? 1 : 0,
+             (mRootElement && mRootElement == GetBodyElement()) ? 1 : 0) != 0;
+#else
   if (!mRootElement) {
     // If we don't know what is our root element, we should find our root.
     return true;
@@ -329,6 +363,7 @@ bool HTMLEditor::ShouldReplaceRootElement() const {
   // If we temporary set document root element to mRootElement, but there is
   // body element now, we should replace the root element by the body element.
   return mRootElement != GetBodyElement();
+#endif
 }
 
 void HTMLEditor::DoContentInserted(nsIContent* aChild,

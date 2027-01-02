@@ -54,6 +54,9 @@
 #include "nsPIDOMWindow.h"
 #include "nsTextEquivUtils.h"
 #include "xpcAccessibleDocument.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::a11y;
@@ -179,9 +182,15 @@ ENameValueFlag DocAccessible::DirectName(nsString& aName) const {
     URL(aName);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_docacc_is_empty_str(aName.IsEmpty() ? 1 : 0) != 0) {
+    aName.SetIsVoid(true);
+  }
+#else
   if (aName.IsEmpty()) {
     aName.SetIsVoid(true);
   }
+#endif
 
   return eNameOK;
 }
@@ -229,15 +238,34 @@ uint64_t DocAccessible::NativeState() const {
 
   // Expose stale state until the document is ready (DOM is loaded and tree is
   // constructed).
-  if (!HasLoadState(eReady)) state |= states::STALE;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_docacc_is_stale(HasLoadState(eReady) ? 1 : 0) != 0)
+#else
+  if (!HasLoadState(eReady))
+#endif
+    state |= states::STALE;
 
   // Expose state busy until the document and all its subdocuments is completely
   // loaded.
-  if (!HasLoadState(eCompletelyLoaded)) state |= states::BUSY;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_docacc_is_busy(HasLoadState(eCompletelyLoaded) ? 1 : 0) != 0)
+#else
+  if (!HasLoadState(eCompletelyLoaded))
+#endif
+    state |= states::BUSY;
 
   nsIFrame* frame = GetFrame();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_docacc_frame_hidden(
+          frame ? 1 : 0,
+          (frame && frame->IsVisibleConsideringAncestors(
+                        nsIFrame::VISIBILITY_CROSS_CHROME_CONTENT_BOUNDARY))
+              ? 1
+              : 0) != 0) {
+#else
   if (!frame || !frame->IsVisibleConsideringAncestors(
                     nsIFrame::VISIBILITY_CROSS_CHROME_CONTENT_BOUNDARY)) {
+#endif
     state |= states::INVISIBLE | states::OFFSCREEN;
   }
 
@@ -250,7 +278,13 @@ uint64_t DocAccessible::NativeState() const {
   // here (if any).
   dom::Element* bodyEl = mDocumentNode->GetBodyElement();
   nsIFrame* bodyFrame = bodyEl ? bodyEl->GetPrimaryFrame() : nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_docacc_can_select(
+          state, states::EDITABLE, bodyFrame ? 1 : 0,
+          (bodyFrame && bodyFrame->IsSelectable()) ? 1 : 0) != 0) {
+#else
   if ((state & states::EDITABLE) || (bodyFrame && bodyFrame->IsSelectable())) {
+#endif
     // If the accessible is editable the layout selectable state only disables
     // mouse selection, but keyboard (shift+arrow) selection is still possible.
     state |= states::SELECTABLE_TEXT;
@@ -348,7 +382,12 @@ void DocAccessible::URL(nsAString& aURL) const {
   }
   // Let's avoid treating too long URI in the main process for avoiding
   // memory fragmentation as far as possible.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_docacc_skip_uri_scheme(
+          uri->SchemeIs("data") ? 1 : 0, uri->SchemeIs("blob") ? 1 : 0) != 0) {
+#else
   if (uri->SchemeIs("data") || uri->SchemeIs("blob")) {
+#endif
     return;
   }
 
@@ -377,7 +416,12 @@ void DocAccessible::MimeType(nsAString& aType) const {
 
 void DocAccessible::DocType(nsAString& aType) const {
   dom::DocumentType* docType = mDocumentNode->GetDoctype();
-  if (docType) docType->GetPublicId(aType);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_docacc_has_doctype(docType ? 1 : 0) != 0)
+#else
+  if (docType)
+#endif
+    docType->GetPublicId(aType);
 }
 
 // Certain cache domain updates might require updating other cache domains.
@@ -385,6 +429,11 @@ void DocAccessible::DocType(nsAString& aType) const {
 // plus any other required associated cache domains. Made for use with
 // QueueCacheUpdate.
 static uint64_t GetCacheDomainsQueueUpdateSuperset(uint64_t aCacheDomains) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_docacc_cache_superset(
+      aCacheDomains, CacheDomain::Text, CacheDomain::Bounds,
+      CacheDomain::TextOffsetAttributes, CacheDomain::TextBounds);
+#else
   // Text domain updates imply updates to the TextOffsetAttributes and
   // TextBounds domains.
   if (aCacheDomains & CacheDomain::Text) {
@@ -396,6 +445,7 @@ static uint64_t GetCacheDomainsQueueUpdateSuperset(uint64_t aCacheDomains) {
     aCacheDomains |= CacheDomain::TextBounds;
   }
   return aCacheDomains;
+#endif
 }
 
 bool DocAccessible::IsPrintDoc() const {
