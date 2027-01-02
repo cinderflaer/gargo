@@ -193,6 +193,15 @@ static already_AddRefed<FilterNode> Offset(DrawTarget* aDT,
 }
 
 static uint32_t ToEdgeMode(SVGEdgeMode aSVGEdgeMode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  static_assert(static_cast<uint8_t>(SVGEdgeMode::Unknown) == 0 &&
+                static_cast<uint8_t>(SVGEdgeMode::Duplicate) == 1 &&
+                static_cast<uint8_t>(SVGEdgeMode::Wrap) == 2 &&
+                static_cast<uint8_t>(SVGEdgeMode::None) == 3 &&
+                EDGE_MODE_DUPLICATE == 0 && EDGE_MODE_WRAP == 1 &&
+                EDGE_MODE_NONE == 2);
+  return fb_gfx_svg_to_edge_mode(static_cast<uint8_t>(aSVGEdgeMode));
+#endif
   static constexpr uint8_t edgeModes[] = {
       EDGE_MODE_NONE,       // SVGEdgeMode::Unknown
       EDGE_MODE_DUPLICATE,  // SVGEdgeMode::Duplicate

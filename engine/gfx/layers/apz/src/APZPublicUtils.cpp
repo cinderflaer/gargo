@@ -7,6 +7,9 @@
 #include "AsyncPanZoomController.h"
 #include "mozilla/StaticPrefs_general.h"
 #include "nsLayoutUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace layers {
@@ -68,20 +71,29 @@ ScrollAnimationBezierPhysicsSettings ComputeBezierAnimationSettingsForOrigin(
 #undef READ_DURATIONS
 
   if (isOriginSmoothnessEnabled) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    fb_gfx_apz_clamp_scroll_duration(minMS, maxMS, &minMS, &maxMS);
+#else
     static const int32_t kSmoothScrollMaxAllowedAnimationDurationMS = 10000;
     maxMS = std::clamp(maxMS, 0, kSmoothScrollMaxAllowedAnimationDurationMS);
     minMS = std::clamp(minMS, 0, maxMS);
+#endif
   }
 
   // Keep the animation duration longer than the average event intervals
   // (to "connect" consecutive scroll animations before the scroll comes to a
   // stop).
+#ifdef MOZ_FIREBLOOD_GECKO
+  double intervalRatio = fb_gfx_apz_clamp_interval_ratio(
+      StaticPrefs::general_smoothScroll_durationToIntervalRatio());
+#else
   double intervalRatio =
       ((double)StaticPrefs::general_smoothScroll_durationToIntervalRatio()) /
       100.0;
 
   // Duration should be at least as long as the intervals -> ratio is at least 1
   intervalRatio = std::max(1.0, intervalRatio);
+#endif
 
   return ScrollAnimationBezierPhysicsSettings{minMS, maxMS, intervalRatio};
 }

@@ -9,6 +9,7 @@
 #include "SurfaceCache.h"
 #ifdef MOZ_FIREBLOOD_GECKO
 #  include "FirebloodSurfaceStore.h"
+#  include "fireblood_gecko/fireblood_gecko.h"
 #endif
 
 #include <algorithm>
@@ -78,6 +79,10 @@ typedef size_t Cost;
 
 static Cost ComputeCost(const IntSize& aSize, uint32_t aBytesPerPixel) {
   MOZ_ASSERT(aBytesPerPixel == 1 || aBytesPerPixel == 4);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<Cost>(
+      fb_gfx_surface_compute_cost(aSize.width, aSize.height, aBytesPerPixel));
+#endif
   return aSize.width * aSize.height * aBytesPerPixel;
 }
 
@@ -230,6 +235,9 @@ class CachedSurface {
 };
 
 static int64_t AreaOfIntSize(const IntSize& aSize) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_area_int_size(aSize.width, aSize.height);
+#endif
   return static_cast<int64_t>(aSize.width) * static_cast<int64_t>(aSize.height);
 }
 

@@ -47,6 +47,9 @@ static float GetInflexion() {
   // approximation used to compute the spline curve does not converge.
   const float inflexion =
       StaticPrefs::apz_android_chrome_fling_physics_inflexion();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_android_fling_clamp_inflexion(inflexion);
+#endif
   return std::clamp(inflexion, 0.f, 1.f);
 }
 

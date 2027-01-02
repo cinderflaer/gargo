@@ -15,6 +15,9 @@
 #include "nsStyleStruct.h"
 #include "nsUnicharUtils.h"
 #include "nsUnicodeProperties.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -53,6 +56,9 @@ static bool IsSegmentBreak(char16_t aCh) { return aCh == '\n'; }
 static bool IsSpaceOrTab(char16_t aCh) { return aCh == ' ' || aCh == '\t'; }
 
 static bool IsSpaceOrTabOrSegmentBreak(char16_t aCh) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_text_is_space_tab_break(static_cast<uint16_t>(aCh)) != 0;
+#endif
   return IsSpaceOrTab(aCh) || IsSegmentBreak(aCh);
 }
 

@@ -57,6 +57,10 @@ struct ParsedEXIFData {
 };
 
 static float ToDppx(float aResolution, ResolutionUnit aUnit) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_exif_to_dppx(aResolution,
+                             aUnit == ResolutionUnit::Dpcm ? 1 : 0);
+#endif
   constexpr float kPointsPerInch = 72.0f;
   constexpr float kPointsPerCm = 1.0f / 2.54f;
   switch (aUnit) {

@@ -12,6 +12,9 @@
 #include "nsStreamUtils.h"
 #include "nsString.h"
 #include "nsTArray.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::image;
@@ -99,10 +102,18 @@ nsBMPEncoder::InitFromData(const uint8_t* aData,
 
 // Just a helper method to make it explicit in calculations that we are dealing
 // with bytes and not bits
-static inline uint16_t BytesPerPixel(uint16_t aBPP) { return aBPP / 8; }
+static inline uint16_t BytesPerPixel(uint16_t aBPP) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_bmp_bytes_per_pixel(aBPP);
+#endif
+  return aBPP / 8;
+}
 
 // Calculates the number of padding bytes that are needed per row of image data
 static inline uint32_t PaddingBytes(uint16_t aBPP, uint32_t aWidth) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_bmp_padding_bytes(aBPP, aWidth);
+#endif
   uint32_t rowSize = aWidth * BytesPerPixel(aBPP);
   uint8_t paddingSize = 0;
   if (rowSize % 4) {

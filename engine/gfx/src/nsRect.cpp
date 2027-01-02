@@ -57,6 +57,13 @@ bool nsRect::Overflows() const {
 #endif
 
   nsRect result;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rect_intersect(x, y, width, height, aRect.x, aRect.y, aRect.width,
+                            aRect.height, &result.x, &result.y, &result.width,
+                            &result.height) == 0) {
+    return result;
+  }
+#endif
 
   result.x = std::max<int32_t>(x, aRect.x);
   result.y = std::max<int32_t>(y, aRect.y);
@@ -85,6 +92,14 @@ bool nsRect::IntersectRect(const nsRect& aRect1, const nsRect& aRect2) {
   }
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fbRes = fb_gfx_rect_intersect_nonempty(
+      aRect1.x, aRect1.y, aRect1.width, aRect1.height, aRect2.x, aRect2.y,
+      aRect2.width, aRect2.height, &x, &y, &width, &height);
+  if (fbRes >= 0) {
+    return fbRes != 0;
+  }
+#endif
   int32_t newX = std::max<int32_t>(aRect1.x, aRect2.x);
   int32_t newY = std::max<int32_t>(aRect1.y, aRect2.y);
   width = std::min<int32_t>(aRect1.x - newX + aRect1.width,

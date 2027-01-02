@@ -10,6 +10,9 @@
 #include "Quaternion.h"
 #include "Tools.h"
 #include "mozilla/FloatingPoint.h"  // for UnspecifiedNaN
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace gfx {
@@ -18,6 +21,9 @@ namespace gfx {
  * evaluate to a tiny but nonzero value.
  */
 double FlushToZero(double aVal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_matrix_flush_to_zero(aVal);
+#endif
   // XXX Is double precision really necessary here
   if (-FLT_EPSILON < aVal && aVal < FLT_EPSILON) {
     return 0.0f;
@@ -31,6 +37,9 @@ double FlushToZero(double aVal) {
  * of the correct sign.
  */
 double SafeTangent(double aTheta) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_matrix_safe_tangent(aTheta);
+#endif
   // XXX Is double precision really necessary here
   const double kEpsilon = 0.0001;
 

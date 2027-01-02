@@ -12398,6 +12398,79 @@ int32_t fb_gfx_transform2d_coord(
     float m21,
     int32_t *pt_x,
     int32_t *pt_y);
+
+/* Wave 5 gfx/image/layout zero-alloc Pure-Blood replacements */
+uint16_t fb_gfx_bmp_bytes_per_pixel(
+    uint16_t bpp);
+
+uint32_t fb_gfx_bmp_padding_bytes(
+    uint16_t bpp,
+    uint32_t width);
+
+uint64_t fb_gfx_surface_compute_cost(
+    int32_t w,
+    int32_t h,
+    uint32_t bytes_per_pixel);
+
+int64_t fb_gfx_area_int_size(
+    int32_t w,
+    int32_t h);
+
+float fb_gfx_exif_to_dppx(
+    float resolution,
+    int32_t is_dpcm);
+
+double fb_gfx_matrix_flush_to_zero(
+    double val);
+
+double fb_gfx_matrix_safe_tangent(
+    double theta);
+
+uint32_t fb_gfx_svg_to_edge_mode(
+    uint8_t svg_edge_mode);
+
+int32_t fb_gfx_apz_clamp_scroll_duration(
+    int32_t min_ms,
+    int32_t max_ms,
+    int32_t *out_min,
+    int32_t *out_max);
+
+double fb_gfx_apz_clamp_interval_ratio(
+    int32_t ratio_pref);
+
+float fb_gfx_android_fling_clamp_inflexion(
+    float inflexion);
+
+int32_t fb_gfx_rect_intersect(
+    int32_t ax,
+    int32_t ay,
+    int32_t aw,
+    int32_t ah,
+    int32_t bx,
+    int32_t by,
+    int32_t bw,
+    int32_t bh,
+    int32_t *out_x,
+    int32_t *out_y,
+    int32_t *out_w,
+    int32_t *out_h);
+
+int32_t fb_gfx_rect_intersect_nonempty(
+    int32_t ax,
+    int32_t ay,
+    int32_t aw,
+    int32_t ah,
+    int32_t bx,
+    int32_t by,
+    int32_t bw,
+    int32_t bh,
+    int32_t *out_x,
+    int32_t *out_y,
+    int32_t *out_w,
+    int32_t *out_h);
+
+int32_t fb_gfx_text_is_space_tab_break(
+    uint16_t ch);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,
