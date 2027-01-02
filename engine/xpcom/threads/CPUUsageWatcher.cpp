@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozilla/CPUUsageWatcher.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "mozilla/Try.h"
 #include "prsystem.h"
@@ -158,8 +161,13 @@ Result<Ok, CPUUsageWatcherError> CPUUsageWatcher::Init() {
     mExternalUsageThreshold = 1.0f;
     return Err(GetNumberOfProcessorsError);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  mExternalUsageThreshold =
+      fb_mod_cpu_usage_floor(mNumCPUs, kTolerableExternalCPUUsageFloor);
+#else
   mExternalUsageThreshold =
       std::max(1.0f - 1.0f / (float)mNumCPUs, kTolerableExternalCPUUsageFloor);
+#endif
 
   CPUStats processTimes = MOZ_TRY(GetProcessCPUStats(mNumCPUs));
   mProcessUpdateTime = processTimes.updateTime;
@@ -214,8 +222,13 @@ Result<Ok, CPUUsageWatcherError> CPUUsageWatcher::CollectCPUUsage() {
   mGlobalUsageTime = globalTimes.usageTime;
   mGlobalUpdateTime = globalTimes.updateTime;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mExternalUsageRatio =
+      fb_mod_cpu_clamp_nonneg(globalUsageNormalized, processUsageNormalized);
+#else
   mExternalUsageRatio =
       std::max(0.0f, globalUsageNormalized - processUsageNormalized);
+#endif
 
   return Ok();
 }

@@ -13005,6 +13005,70 @@ int32_t fb_mod_xpc_is_cross_origin_class(
     const uint8_t *ptr,
     uint64_t len);
 
+/* Wave 64: autoconfig, auth, spellcheck, xpconnect, components, threads, appshell */
+int32_t fb_mod_acfg_is_prefservice_read_topic(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_acfg_is_beta_or_release(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_acfg_is_profile_after_change(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_auth_ntlm_prefix_kind(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_spell_clamp_before_offset(
+    int32_t offset,
+    int32_t buf_len);
+
+uint64_t fb_mod_xpc_clamp_stack_quota(
+    uint64_t avail,
+    uint64_t min_q,
+    uint64_t max_q);
+
+uint64_t fb_mod_xpc_min_stack_quota(
+    uint64_t uncapped,
+    uint64_t cap);
+
+double fb_mod_xpc_min_slow_script_limit(
+    double pref_limit,
+    double cutoff);
+
+int32_t fb_mod_xpc_is_get_interface_pair(
+    const uint8_t *iface_ptr,
+    uint64_t iface_len,
+    const uint8_t *prop_ptr,
+    uint64_t prop_len);
+
+int32_t fb_mod_xpc_is_components_utils_class(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_xpc_is_locales_changed_topic(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_manifest_is_category(
+    const uint8_t *ptr,
+    uint64_t len);
+
+float fb_mod_cpu_usage_floor(
+    int32_t num_cpus,
+    float floor_val);
+
+float fb_mod_cpu_clamp_nonneg(
+    float global_u,
+    float proc_u);
+
+int32_t fb_mod_appshell_shutdown_topic(
+    const uint8_t *ptr,
+    uint64_t len);
+
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 
 #define FB_GFX_MIME_NONE 0

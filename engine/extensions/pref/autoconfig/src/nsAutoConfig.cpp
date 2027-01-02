@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsAutoConfig.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "nsJSConfigTriggers.h"
 
 #include "nsIURI.h"
@@ -150,7 +153,13 @@ NS_IMETHODIMP nsAutoConfig::Observe(nsISupports* /*aSubject*/,
                                     const char* aTopic,
                                     const char16_t* /*someData*/) {
   nsresult rv = NS_OK;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aTopic && fb_mod_acfg_is_profile_after_change(
+                    reinterpret_cast<const uint8_t*>(aTopic),
+                    static_cast<uint64_t>(::strlen(aTopic))) != 0) {
+#else
   if (!nsCRT::strcmp(aTopic, "profile-after-change")) {
+#endif
     // We will be calling downloadAutoConfig even if there is no profile
     // name. Nothing will be passed as a parameter to the URL and the
     // default case will be picked up by the script.

@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "ManifestParser.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include <string.h>
 
@@ -511,7 +514,15 @@ void ParseManifest(NSLocationType aType, FileLocation& aFile, char* aBuf,
     const ManifestDirective* directive = nullptr;
     for (const ManifestDirective* d = kParsingTable;
          d < std::end(kParsingTable); ++d) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_pref_is_same_cstr(
+              reinterpret_cast<const uint8_t*>(d->directive),
+              static_cast<uint64_t>(::strlen(d->directive)),
+              reinterpret_cast<const uint8_t*>(token),
+              static_cast<uint64_t>(::strlen(token))) != 0) {
+#else
       if (!strcmp(d->directive, token)) {
+#endif
         directive = d;
         break;
       }
@@ -552,10 +563,20 @@ void ParseManifest(NSLocationType aType, FileLocation& aFile, char* aBuf,
 #ifdef MOZ_BACKGROUNDTASKS
     // When in background task mode, default to not registering
     // category directivies unless backgroundtask=1 is specified.
+#ifdef MOZ_FIREBLOOD_GECKO
+    TriState stBackgroundTask =
+        (BackgroundTasks::IsBackgroundTaskMode() &&
+         fb_mod_manifest_is_category(
+             reinterpret_cast<const uint8_t*>(directive->directive),
+             static_cast<uint64_t>(::strlen(directive->directive))) != 0)
+            ? eBad
+            : eUnspecified;
+#else
     TriState stBackgroundTask = (BackgroundTasks::IsBackgroundTaskMode() &&
                                  strcmp("category", directive->directive) == 0)
                                     ? eBad
                                     : eUnspecified;
+#endif
 #endif
     int flags = 0;
 

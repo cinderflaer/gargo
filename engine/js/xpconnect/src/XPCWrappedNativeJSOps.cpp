@@ -5,6 +5,9 @@
 /* JavaScript JSClasses and JSOps for our Wrapped Native JS Objects. */
 
 #include "mozilla/dom/BindingUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "mozilla/Maybe.h"
 #include "mozilla/Preferences.h"
 
@@ -918,8 +921,16 @@ bool XPC_WN_NewEnumerate(JSContext* cx, HandleObject obj,
 // JSClass) but not nsIClassInfo (which would put the methods on a prototype).
 
 #define IS_NOHELPER_CLASS(clasp) (clasp == &XPC_WN_NoHelper_JSClass)
-#define IS_CU_CLASS(clasp) \
-  (clasp->name[0] == 'n' && !strcmp(clasp->name, "nsXPCComponents_Utils"))
+#ifdef MOZ_FIREBLOOD_GECKO
+#  define IS_CU_CLASS(clasp)                                    \
+    ((clasp)->name &&                                           \
+     fb_mod_xpc_is_components_utils_class(                      \
+         reinterpret_cast<const uint8_t*>((clasp)->name),       \
+         static_cast<uint64_t>(::strlen((clasp)->name))) != 0)
+#else
+#  define IS_CU_CLASS(clasp) \
+    (clasp->name[0] == 'n' && !strcmp(clasp->name, "nsXPCComponents_Utils"))
+#endif
 
 MOZ_ALWAYS_INLINE JSObject* FixUpThisIfBroken(JSObject* obj, JSObject* funobj) {
   if (funobj) {

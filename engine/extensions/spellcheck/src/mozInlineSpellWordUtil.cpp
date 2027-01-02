@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozInlineSpellWordUtil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include <algorithm>
 #include <utility>
@@ -770,8 +773,13 @@ static Maybe<int32_t> FindOffsetOfLastDOMWordSeparatorSequence(
   const dom::CharacterDataBuffer* characterDataBuffer =
       aContent->GetCharacterDataBuffer();
   MOZ_ASSERT(characterDataBuffer, "Where is our text?");
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t end = fb_mod_spell_clamp_before_offset(
+      aBeforeOffset, int32_t(characterDataBuffer->GetLength()));
+#else
   int32_t end =
       std::min(aBeforeOffset, int32_t(characterDataBuffer->GetLength()));
+#endif
 
   if (characterDataBuffer->Is2b()) {
     nsDependentSubstring targetText(characterDataBuffer->Get2b(), end);

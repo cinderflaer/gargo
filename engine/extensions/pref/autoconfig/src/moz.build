@@ -12,6 +12,10 @@ XPCOM_MANIFESTS += [
     "components.conf",
 ]
 
+LOCAL_INCLUDES += [
+    "/third_party/fireblood_gecko/include",
+]
+
 FINAL_LIBRARY = "xul"
 
 FINAL_TARGET_FILES.defaults.autoconfig += [

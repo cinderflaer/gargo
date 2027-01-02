@@ -5,6 +5,9 @@
 /* Per JSContext object */
 
 #include "mozilla/AppShutdown.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "mozilla/MemoryTelemetry.h"
 #include "mozilla/Preferences.h"
 #include "mozilla/Services.h"
@@ -1324,10 +1327,19 @@ nsresult XPCJSContext::Initialize() {
 
   struct rlimit rlim;
   const size_t kUncappedStackQuota =
+#ifdef MOZ_FIREBLOOD_GECKO
+      getrlimit(RLIMIT_STACK, &rlim) == 0
+          ? size_t(fb_mod_xpc_clamp_stack_quota(
+                uint64_t(size_t(rlim.rlim_cur - kStackSafeMargin)),
+                uint64_t(kStackQuotaMin),
+                uint64_t(kStackQuotaMax - kStackSafeMargin)))
+          : kStackQuotaMin;
+#else
       getrlimit(RLIMIT_STACK, &rlim) == 0
           ? std::clamp(size_t(rlim.rlim_cur - kStackSafeMargin), kStackQuotaMin,
                        kStackQuotaMax - kStackSafeMargin)
           : kStackQuotaMin;
+#endif
 #  if defined(MOZ_ASAN)
   // See the standalone MOZ_ASAN branch below for the ASan case.
   const size_t kTrustedScriptBuffer = 450 * 1024;
@@ -1386,7 +1398,12 @@ nsresult XPCJSContext::Initialize() {
   // See bug 1537609 and bug 1562700.
   const size_t kStackQuotaCap =
       StaticPrefs::javascript_options_main_thread_stack_quota_cap();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const size_t kStackQuota = size_t(fb_mod_xpc_min_stack_quota(
+      uint64_t(kUncappedStackQuota), uint64_t(kStackQuotaCap)));
+#else
   const size_t kStackQuota = std::min(kUncappedStackQuota, kStackQuotaCap);
+#endif
 
   JS_SetNativeStackQuota(
       cx, kStackQuota, kStackQuota - kSystemCodeBuffer,
@@ -1515,7 +1532,12 @@ void XPCJSContext::AfterProcessTask(uint32_t aNewRecursionDepth) {
     if (xpc::IsInAutomation()) {
       double prefLimit = StaticPrefs::dom_max_chrome_script_run_time();
       if (prefLimit > 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        limit = fb_mod_xpc_min_slow_script_limit(
+            prefLimit, sChromeSlowScriptTelemetryCutoff);
+#else
         limit = std::min(prefLimit, sChromeSlowScriptTelemetryCutoff);
+#endif
       }
     }
     if (hangDuration > limit) {

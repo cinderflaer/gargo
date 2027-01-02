@@ -5,6 +5,9 @@
 /* Sharable code and data for wrapper around JSObjects. */
 
 #include "mozilla/Attributes.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "mozilla/Components.h"
 #include "mozilla/dom/AutoEntryScript.h"
 #include "mozilla/dom/BindingUtils.h"
@@ -590,9 +593,19 @@ nsresult nsXPCWrappedJS::CheckForException(XPCCallContext& ccx,
       // exceptional and shouldn't be reported. We have to do this
       // check here instead of in xpcwrappedjs (like we do for QI) to
       // avoid adding extra code to all xpcwrappedjs objects.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (e_result == NS_ERROR_NO_INTERFACE && anInterfaceName &&
+          aPropertyName &&
+          fb_mod_xpc_is_get_interface_pair(
+              reinterpret_cast<const uint8_t*>(anInterfaceName),
+              static_cast<uint64_t>(::strlen(anInterfaceName)),
+              reinterpret_cast<const uint8_t*>(aPropertyName),
+              static_cast<uint64_t>(::strlen(aPropertyName))) != 0) {
+#else
       if (e_result == NS_ERROR_NO_INTERFACE &&
           !strcmp(anInterfaceName, "nsIInterfaceRequestor") &&
           !strcmp(aPropertyName, "getInterface")) {
+#endif
         reportable = false;
       }
 

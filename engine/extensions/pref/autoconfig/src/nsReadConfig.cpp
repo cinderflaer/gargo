@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsReadConfig.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "nsJSConfigTriggers.h"
 
 #include "mozilla/Logging.h"
@@ -90,7 +93,13 @@ NS_IMETHODIMP nsReadConfig::Observe(nsISupports* /*aSubject*/,
                                     const char16_t* /*someData*/) {
   nsresult rv = NS_OK;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aTopic && fb_mod_acfg_is_prefservice_read_topic(
+                    reinterpret_cast<const uint8_t*>(aTopic),
+                    static_cast<uint64_t>(::strlen(aTopic))) != 0) {
+#else
   if (!nsCRT::strcmp(aTopic, NS_PREFSERVICE_READ_TOPIC_ID)) {
+#endif
     rv = readConfigFile();
     // Don't show error alerts if the sandbox is enabled, just show
     // sandbox warning.
@@ -150,8 +159,15 @@ nsresult nsReadConfig::readConfigFile() {
 
   constexpr auto channel = nsLiteralCString{MOZ_STRINGIFY(MOZ_UPDATE_CHANNEL)};
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool sandboxEnabled =
+      fb_mod_acfg_is_beta_or_release(
+          reinterpret_cast<const uint8_t*>(channel.BeginReading()),
+          static_cast<uint64_t>(channel.Length())) != 0;
+#else
   bool sandboxEnabled =
       channel.EqualsLiteral("beta") || channel.EqualsLiteral("release");
+#endif
 
   (void)defaultPrefBranch->GetBoolPref("general.config.sandbox_enabled",
                                        &sandboxEnabled);

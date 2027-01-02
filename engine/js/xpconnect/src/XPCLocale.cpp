@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozilla/Assertions.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "mozilla/CycleCollectedJSContext.h"
 #include "mozilla/CycleCollectedJSRuntime.h"
 #include "mozilla/intl/LocaleService.h"
@@ -45,7 +48,13 @@ void XPCLocaleObserver::Init() {
 NS_IMETHODIMP
 XPCLocaleObserver::Observe(nsISupports* aSubject, const char* aTopic,
                            const char16_t* aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aTopic && fb_mod_xpc_is_locales_changed_topic(
+                    reinterpret_cast<const uint8_t*>(aTopic),
+                    static_cast<uint64_t>(::strlen(aTopic))) != 0) {
+#else
   if (!strcmp(aTopic, "intl:app-locales-changed")) {
+#endif
     JSRuntime* rt = CycleCollectedJSRuntime::Get()->Runtime();
     if (!xpc_LocalizeRuntime(rt)) {
       return NS_ERROR_OUT_OF_MEMORY;

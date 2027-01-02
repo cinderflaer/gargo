@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsIAppShellService.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "nsNetUtil.h"
 #include "nsIObserverService.h"
 #include "nsIObserver.h"
@@ -790,6 +793,22 @@ nsAppShellService::UnregisterTopLevelWindow(nsIAppWindow* aWindow) {
 NS_IMETHODIMP
 nsAppShellService::Observe(nsISupports* aSubject, const char* aTopic,
                            const char16_t* aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fb_st = aTopic ? fb_mod_appshell_shutdown_topic(
+                                     reinterpret_cast<const uint8_t*>(aTopic),
+                                     static_cast<uint64_t>(::strlen(aTopic)))
+                               : 0;
+  if (fb_st == 1) {
+    mXPCOMWillShutDown = true;
+  } else if (fb_st == 2) {
+    mXPCOMShuttingDown = true;
+    if (mHiddenWindow) {
+      mHiddenWindow->Destroy();
+    }
+  } else {
+    NS_ERROR("Unexpected observer topic!");
+  }
+#else
   if (!strcmp(aTopic, "xpcom-will-shutdown")) {
     mXPCOMWillShutDown = true;
   } else if (!strcmp(aTopic, "xpcom-shutdown")) {
@@ -800,6 +819,7 @@ nsAppShellService::Observe(nsISupports* aSubject, const char* aTopic,
   } else {
     NS_ERROR("Unexpected observer topic!");
   }
+#endif
 
   return NS_OK;
 }

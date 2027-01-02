@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozilla/Assertions.h"  // MOZ_ASSERT, MOZ_ASSERT_IF
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "mozilla/Attributes.h"
 #include "mozilla/dom/RequestBinding.h"
 #include "mozilla/Logging.h"
@@ -1171,7 +1174,13 @@ nsresult mozJSModuleLoader::ImportESModule(
       "ChromeUtils.importESModule", JS,
       MarkerOptions(MarkerStack::Capture(),
                     MarkerInnerWindowIdFromJSContext(aCx)),
+#ifdef MOZ_FIREBLOOD_GECKO
+      Substring(aLocation, 0,
+                fb_mod_xpc_profiler_url_len(
+                    static_cast<uint64_t>(aLocation.Length()))));
+#else
       Substring(aLocation, 0, std::min(size_t(128), aLocation.Length())));
+#endif
 
   RootedObject globalObj(aCx, GetSharedGlobal());
   MOZ_ASSERT(globalObj);

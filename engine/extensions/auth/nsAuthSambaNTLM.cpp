@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "base/process_util.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "nsAuth.h"
 #include "nsAuthSambaNTLM.h"
 #include "nspr.h"
@@ -167,7 +170,13 @@ nsresult nsAuthSambaNTLM::SpawnNTLMAuthHelper() {
   if (!WriteString(mToChildFD, "YR\n"_ns)) return NS_ERROR_FAILURE;
   nsCString line;
   if (!ReadLine(mFromChildFD, line)) return NS_ERROR_FAILURE;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_auth_ntlm_prefix_kind(
+          reinterpret_cast<const uint8_t*>(line.BeginReading()),
+          static_cast<uint64_t>(line.Length())) != 1) {
+#else
   if (!StringBeginsWith(line, "YR "_ns)) {
+#endif
     // Something went wrong. Perhaps no credentials are accessible.
     return NS_ERROR_FAILURE;
   }
@@ -231,7 +240,14 @@ nsAuthSambaNTLM::GetNextToken(const void* inToken, uint32_t inTokenLen,
   if (!WriteString(mToChildFD, request)) return NS_ERROR_FAILURE;
   nsCString line;
   if (!ReadLine(mFromChildFD, line)) return NS_ERROR_FAILURE;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fb_pfx = fb_mod_auth_ntlm_prefix_kind(
+      reinterpret_cast<const uint8_t*>(line.BeginReading()),
+      static_cast<uint64_t>(line.Length()));
+  if (fb_pfx != 2 && fb_pfx != 3) {
+#else
   if (!StringBeginsWith(line, "KK "_ns) && !StringBeginsWith(line, "AF "_ns)) {
+#endif
     // Something went wrong. Perhaps no credentials are accessible.
     return NS_ERROR_FAILURE;
   }

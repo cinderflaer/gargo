@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsCOMPtr.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "nsEnumeratorUtils.h"
 #include "nsString.h"
 #include "nsReadableUtils.h"
@@ -440,7 +443,15 @@ nsWindowMediator::RemoveListener(nsIWindowMediatorListener* aListener) {
 NS_IMETHODIMP
 nsWindowMediator::Observe(nsISupports* aSubject, const char* aTopic,
                           const char16_t* aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aTopic &&
+      fb_mod_appshell_shutdown_topic(
+          reinterpret_cast<const uint8_t*>(aTopic),
+          static_cast<uint64_t>(::strlen(aTopic))) == 2 &&
+      mReady) {
+#else
   if (!strcmp(aTopic, "xpcom-shutdown") && mReady) {
+#endif
     MOZ_RELEASE_ASSERT(NS_IsMainThread());
     while (mOldestWindow) UnregisterWindow(mOldestWindow);
     mReady = false;
