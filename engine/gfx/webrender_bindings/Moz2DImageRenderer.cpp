@@ -18,6 +18,9 @@
 #include "mozilla/gfx/RectAbsolute.h"
 #include "mozilla/layers/WebRenderDrawEventRecorder.h"
 #include "webrender_ffi.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #ifdef FUZZING
 #  include "prenv.h"
 #endif
@@ -94,7 +97,12 @@ static struct FontDeleteLog {
 
   void AddEntry(uint64_t aEntry) {
     mEntries[mNextEntry] = aEntry;
+#ifdef MOZ_FIREBLOOD_GECKO
+    mNextEntry =
+        static_cast<size_t>(fb_gfx_m2d_ring_next(mNextEntry, MAX_ENTRIES));
+#else
     mNextEntry = (mNextEntry + 1) % MAX_ENTRIES;
+#endif
   }
 
   void Add(WrFontKey aKey) { AddEntry(AsUint64(aKey)); }
@@ -114,7 +122,11 @@ static struct FontDeleteLog {
     uint64_t namespaceEntry = AsUint64(WrFontKey{aKey.mNamespace, 0});
     size_t offset = mNextEntry;
     do {
+#ifdef MOZ_FIREBLOOD_GECKO
+      offset = static_cast<size_t>(fb_gfx_m2d_ring_prev(offset, MAX_ENTRIES));
+#else
       offset = (offset + MAX_ENTRIES - 1) % MAX_ENTRIES;
+#endif
       if (mEntries[offset] == keyEntry) {
         return "deleted font";
       } else if (mEntries[offset] == namespaceEntry) {
@@ -375,18 +387,30 @@ static bool Moz2DRenderCallback(const Range<const uint8_t> aBlob,
                                 Range<uint8_t> aOutput) {
   IntSize size(aRenderRect->width(), aRenderRect->height());
   AUTO_PROFILER_MARKER("RasterizeSingleBlob", GRAPHICS);
-#ifndef FUZZING
-  MOZ_RELEASE_ASSERT(size.width > 0 && size.height > 0);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool sizeOk = fb_gfx_m2d_size_valid(size.width, size.height) != 0;
+#else
+  const bool sizeOk = size.width > 0 && size.height > 0;
 #endif
-  if (size.width <= 0 || size.height <= 0) {
+#ifndef FUZZING
+  MOZ_RELEASE_ASSERT(sizeOk);
+#endif
+  if (!sizeOk) {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  auto stride = fb_gfx_m2d_stride(size.width, gfx::BytesPerPixel(aFormat));
+  if (fb_gfx_m2d_output_ok(aOutput.length(), size.height, stride) == 0) {
+    return false;
+  }
+#else
   auto stride = size.width * gfx::BytesPerPixel(aFormat);
 
   if (aOutput.length() < static_cast<size_t>(size.height * stride)) {
     return false;
   }
+#endif
 
   // In bindings.rs we allocate a buffer filled with opaque white.
   bool uninitialized = false;
@@ -420,12 +444,18 @@ static bool Moz2DRenderCallback(const Range<const uint8_t> aBlob,
 #endif
   size_t indexOffset = ConvertFromBytes<size_t>(aBlob.end().get() - footerSize);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool indexOk =
+      fb_gfx_m2d_index_offset_ok(indexOffset, aBlob.length(), footerSize) != 0;
+#else
+  const bool indexOk = indexOffset <= aBlob.length() - footerSize;
+#endif
 #ifdef FUZZING
-  if (indexOffset > aBlob.length() - footerSize) {
+  if (!indexOk) {
     return false;
   }
 #else
-  MOZ_RELEASE_ASSERT(indexOffset <= aBlob.length() - footerSize);
+  MOZ_RELEASE_ASSERT(indexOk);
 #endif
   Reader reader(aBlob.begin().get() + indexOffset,
                 aBlob.length() - footerSize - indexOffset);

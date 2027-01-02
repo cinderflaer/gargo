@@ -18,6 +18,9 @@
 #include "nsIURL.h"
 #include "nsNetUtil.h"
 #include "plstr.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::ipc;
@@ -105,7 +108,11 @@ nsMozIconURI::GetSpec(nsACString& aSpec) {
 
   if (mDark) {
     aSpec += "&dark=";
+#ifdef MOZ_FIREBLOOD_GECKO
+    aSpec.AppendInt(fb_gfx_icu_dark_flag(*mDark ? 1 : 0));
+#else
     aSpec.AppendInt(*mDark ? 1 : 0);
+#endif
   }
 
   return NS_OK;
@@ -232,28 +239,50 @@ nsresult nsMozIconURI::SetSpecInternal(const nsACString& aSpec) {
     extractAttributeValue(iconSpec.get(), "size=", sizeString);
     if (!sizeString.IsEmpty()) {
       int32_t sizeValue = atoi(sizeString.get());
+#ifdef MOZ_FIREBLOOD_GECKO
+      mSize = static_cast<uint32_t>(
+          fb_gfx_icu_pos_or_default(sizeValue, static_cast<int32_t>(mSize)));
+#else
       if (sizeValue > 0) {
         mSize = sizeValue;
       }
+#endif
     }
 
     nsAutoCString scaleString;
     extractAttributeValue(iconSpec.get(), "scale=", scaleString);
     if (!scaleString.IsEmpty()) {
       int32_t scaleValue = atoi(scaleString.get());
+#ifdef MOZ_FIREBLOOD_GECKO
+      mScale = static_cast<uint32_t>(
+          fb_gfx_icu_pos_or_default(scaleValue, static_cast<int32_t>(mScale)));
+#else
       if (scaleValue > 0) {
         mScale = scaleValue;
       }
+#endif
     }
 
     nsAutoCString darkString;
     extractAttributeValue(iconSpec.get(), "dark=", darkString);
     if (!darkString.IsEmpty()) {
       int32_t darkValue = atoi(darkString.get());
+#ifdef MOZ_FIREBLOOD_GECKO
+      mDark = Some(fb_gfx_icu_dark_flag(darkValue) != 0);
+#else
       mDark = Some(darkValue != 0);
+#endif
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t pathLength = fb_gfx_icu_path_len(
+      static_cast<int32_t>(iconSpec.Length()), MOZICON_SCHEME_LEN,
+      questionMarkPos);
+  if (fb_gfx_icu_path_too_short(pathLength) != 0) {
+    return NS_ERROR_MALFORMED_URI;
+  }
+#else
   int32_t pathLength = iconSpec.Length() - MOZICON_SCHEME_LEN;
   if (questionMarkPos != -1) {
     pathLength = questionMarkPos - MOZICON_SCHEME_LEN;
@@ -261,6 +290,7 @@ nsresult nsMozIconURI::SetSpecInternal(const nsACString& aSpec) {
   if (pathLength < 3) {
     return NS_ERROR_MALFORMED_URI;
   }
+#endif
 
   nsAutoCString iconPath(Substring(iconSpec, MOZICON_SCHEME_LEN, pathLength));
 
@@ -280,7 +310,11 @@ nsresult nsMozIconURI::SetSpecInternal(const nsACString& aSpec) {
 
   if (StringBeginsWith(iconPath, "//"_ns)) {
     // Sanity check this supposed dummy file name.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_icu_fname_too_long(iconPath.Length(), SANE_FILE_NAME_LEN) != 0) {
+#else
     if (iconPath.Length() > SANE_FILE_NAME_LEN) {
+#endif
       return NS_ERROR_MALFORMED_URI;
     }
     iconPath.Cut(0, 2);

@@ -27,6 +27,9 @@
 #include "nsIReflowCallback.h"
 #include "nsLayoutUtils.h"
 #include "nsTHashSet.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 
@@ -115,7 +118,15 @@ static size_t GetMaybeSortedIndex(const nsTArray<Elem>& aArray,
                                   const Item& aItem, bool* aFound,
                                   Comparator aComparator = Comparator()) {
   size_t index = aArray.IndexOfFirstElementGt(aItem, aComparator);
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aFound = fb_gfx_iml_sorted_found(
+                index,
+                (index > 0 && aComparator.Equals(aItem, aArray.ElementAt(index - 1)))
+                    ? 1
+                    : 0) != 0;
+#else
   *aFound = index > 0 && aComparator.Equals(aItem, aArray.ElementAt(index - 1));
+#endif
   return index;
 }
 
@@ -127,6 +138,12 @@ static bool TriggerAsyncDecodeAtIntrinsicSize(imgIRequest* aRequest) {
   // (since in that case the image is already loaded), or if we get an
   // error status (since then we know the image won't ever load).
   if (NS_SUCCEEDED(aRequest->GetImageStatus(&status))) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_iml_skip_async_decode(status, imgIRequest::STATUS_FRAME_COMPLETE,
+                                     imgIRequest::STATUS_ERROR) != 0) {
+      return false;
+    }
+#else
     if (status & imgIRequest::STATUS_FRAME_COMPLETE) {
       // Already decoded, no need to do it again.
       return false;
@@ -135,6 +152,7 @@ static bool TriggerAsyncDecodeAtIntrinsicSize(imgIRequest* aRequest) {
       // Already errored, this would be useless.
       return false;
     }
+#endif
   }
 
   // We want to request decode in such a way that avoids triggering sync decode.
@@ -405,6 +423,15 @@ static CORSMode EffectiveCorsMode(nsIURI* aURI,
                                   const StyleComputedUrl& aImage) {
   MOZ_ASSERT(aURI);
   StyleCorsMode mode = aImage.CorsMode();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool modeIsNone = mode == StyleCorsMode::None;
+  const bool isResource = !modeIsNone && aURI->SchemeIs("resource");
+  MOZ_ASSERT(modeIsNone || mode == StyleCorsMode::Anonymous);
+  return fb_gfx_iml_effective_cors_anon(modeIsNone ? 1 : 0,
+                                        isResource ? 1 : 0) != 0
+             ? CORSMode::CORS_ANONYMOUS
+             : CORSMode::CORS_NONE;
+#else
   if (mode == StyleCorsMode::None) {
     return CORSMode::CORS_NONE;
   }
@@ -413,6 +440,7 @@ static CORSMode EffectiveCorsMode(nsIURI* aURI,
     return CORSMode::CORS_NONE;
   }
   return CORSMode::CORS_ANONYMOUS;
+#endif
 }
 
 /* static */
@@ -511,7 +539,11 @@ nsPresContext* ImageLoader::GetPresContext() {
 static bool IsRenderNoImages(uint32_t aDisplayItemKey) {
   DisplayItemType type = GetDisplayItemTypeFromKey(aDisplayItemKey);
   uint8_t flags = GetDisplayItemFlagsForType(type);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_iml_render_no_images(flags, TYPE_RENDERS_NO_IMAGES) != 0;
+#else
   return flags & TYPE_RENDERS_NO_IMAGES;
+#endif
 }
 
 static void InvalidateImages(nsIFrame* aFrame, imgIRequest* aRequest,
@@ -822,7 +854,11 @@ void ImageLoader::OnLoadComplete(imgIRequest* aRequest) {
   }
 
   for (FrameWithFlags& fwf : *frameSet) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_iml_unblock_on_error(status, imgIRequest::STATUS_ERROR) != 0) {
+#else
     if (status & imgIRequest::STATUS_ERROR) {
+#endif
       // Check if aRequest has an error state. If it does, we need to unblock
       // Document onload for all the frames associated with this request that
       // have blocked onload. This is what happens in a CORS mode violation, and

@@ -21,6 +21,9 @@
 #include "nsContentUtils.h"
 #include "nsIDocShell.h"
 #include "nsPresContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 static mozilla::LazyLogModule gCrossProcessPaintLog("CrossProcessPaint");
 static mozilla::LazyLogModule gPaintFragmentLog("PaintFragment");
@@ -92,8 +95,17 @@ PaintFragment PaintFragment::Record(dom::BrowsingContext* aBc,
       NS_GET_B(aBackgroundColor), NS_GET_A(aBackgroundColor));
 
   // Check for invalid sizes
-  if (surfaceSize.width <= 0 || surfaceSize.height <= 0 ||
-      !Factory::CheckSurfaceSize(surfaceSize.ToUnknownSize())) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool invalidSize =
+      fb_gfx_cpp_size_invalid(
+          surfaceSize.width, surfaceSize.height,
+          Factory::CheckSurfaceSize(surfaceSize.ToUnknownSize()) ? 1 : 0) != 0;
+#else
+  const bool invalidSize =
+      surfaceSize.width <= 0 || surfaceSize.height <= 0 ||
+      !Factory::CheckSurfaceSize(surfaceSize.ToUnknownSize());
+#endif
+  if (invalidSize) {
     PF_LOG("Invalid surface size of (%d x %d).\n", surfaceSize.width,
            surfaceSize.height);
     return PaintFragment{};
@@ -124,6 +136,26 @@ PaintFragment PaintFragment::Record(dom::BrowsingContext* aBc,
   }
 
   RenderDocumentFlags renderDocFlags = RenderDocumentFlags::None;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t docBits = fb_gfx_cpp_render_doc_flags(
+      (aFlags & CrossProcessPaintFlags::DrawView) ? 1 : 0,
+      (aFlags & CrossProcessPaintFlags::ResetScrollPosition) ? 1 : 0,
+      (aFlags & CrossProcessPaintFlags::UseHighQualityScaling) ? 1 : 0,
+      (aFlags & CrossProcessPaintFlags::ForPrinting) ? 1 : 0);
+  if (docBits & 1u) {
+    renderDocFlags |= RenderDocumentFlags::IgnoreViewportScrolling |
+                      RenderDocumentFlags::DocumentRelative;
+  }
+  if (docBits & 2u) {
+    renderDocFlags |= RenderDocumentFlags::ResetViewportScrolling;
+  }
+  if (docBits & 4u) {
+    renderDocFlags |= RenderDocumentFlags::UseHighQualityScaling;
+  }
+  if (docBits & 8u) {
+    renderDocFlags |= RenderDocumentFlags::ForPrinting;
+  }
+#else
   if (!(aFlags & CrossProcessPaintFlags::DrawView)) {
     renderDocFlags |= RenderDocumentFlags::IgnoreViewportScrolling |
                       RenderDocumentFlags::DocumentRelative;
@@ -137,6 +169,7 @@ PaintFragment PaintFragment::Record(dom::BrowsingContext* aBc,
   if (aFlags & CrossProcessPaintFlags::ForPrinting) {
     renderDocFlags |= RenderDocumentFlags::ForPrinting;
   }
+#endif
 
   // Perform the actual rendering
   {
@@ -178,7 +211,12 @@ PaintFragment PaintFragment::Record(dom::BrowsingContext* aBc,
 }
 
 bool PaintFragment::IsEmpty() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cpp_frag_is_empty(mRecording.mData ? 1 : 0, mRecording.mLen,
+                                   mSize.width, mSize.height) != 0;
+#else
   return !mRecording.mData || mRecording.mLen == 0 || mSize == IntSize(0, 0);
+#endif
 }
 
 PaintFragment::PaintFragment(IntSize aSize, ByteBuf&& aRecording,
@@ -265,7 +303,11 @@ RefPtr<CrossProcessPaint::SnapshotPromise> CrossProcessPaint::Start(
       NS_GET_B(aBackgroundColor), NS_GET_A(aBackgroundColor));
 
   MOZ_RELEASE_ASSERT(XRE_IsParentProcess());
+#ifdef MOZ_FIREBLOOD_GECKO
+  aScale = static_cast<float>(fb_gfx_cpp_clamp_scale(aScale, kMinPaintScale));
+#else
   aScale = std::max(aScale, kMinPaintScale);
+#endif
 
   if (aRect && aRect->IsEmpty()) {
     return SnapshotPromise::CreateAndReject(NS_ERROR_INVALID_ARG, __func__);
@@ -368,8 +410,17 @@ void CrossProcessPaint::ReceiveFragment(dom::WindowGlobalParent* aWGP,
 
   // Double check our invariants to protect against a compromised content
   // process
-  if (mPendingFragments == 0 || mReceivedFragments.Contains(surfaceId) ||
-      aFragment.IsEmpty()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool invalidFrag =
+      fb_gfx_cpp_invalid_frag(mPendingFragments,
+                              mReceivedFragments.Contains(surfaceId) ? 1 : 0,
+                              aFragment.IsEmpty() ? 1 : 0) != 0;
+#else
+  const bool invalidFrag = mPendingFragments == 0 ||
+                           mReceivedFragments.Contains(surfaceId) ||
+                           aFragment.IsEmpty();
+#endif
+  if (invalidFrag) {
     CPP_LOG("Dropping invalid fragment from %p.\n", aWGP);
     LostFragment(aWGP);
     return;
@@ -513,7 +564,11 @@ bool CrossProcessPaint::IsCleared() const { return mPromise.IsEmpty(); }
 void CrossProcessPaint::MaybeResolve() {
   // Don't do anything if we aren't ready, experienced an error, or already
   // resolved this paint
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cpp_cannot_resolve(IsCleared() ? 1 : 0, mPendingFragments) != 0) {
+#else
   if (IsCleared() || mPendingFragments > 0) {
+#endif
     CPP_LOG("Not ready to resolve yet, have %u fragments left.\n",
             mPendingFragments);
     return;

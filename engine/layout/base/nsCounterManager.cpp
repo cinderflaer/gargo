@@ -20,6 +20,9 @@
 #include "nsIContentInlines.h"
 #include "nsIFrame.h"
 #include "nsTArray.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -91,6 +94,19 @@ void nsCounterUseNode::GetText(WritingMode aWM, CounterStyle* aStyle,
   const bool isBidiRTL = aWM.IsBidiRTL();
   auto AppendCounterText = [&aResult, isBidiRTL](const nsAutoString& aText,
                                                  bool aIsRTL) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (MOZ_LIKELY(fb_gfx_cnm_need_bidi_marks(isBidiRTL ? 1 : 0,
+                                              aIsRTL ? 1 : 0) == 0)) {
+      aResult.Append(aText);
+    } else {
+      // RLM = 0x200f, LRM = 0x200e
+      const char16_t mark =
+          static_cast<char16_t>(fb_gfx_cnm_bidi_mark(aIsRTL ? 1 : 0));
+      aResult.Append(mark);
+      aResult.Append(aText);
+      aResult.Append(mark);
+    }
+#else
     if (MOZ_LIKELY(isBidiRTL == aIsRTL)) {
       aResult.Append(aText);
     } else {
@@ -100,6 +116,7 @@ void nsCounterUseNode::GetText(WritingMode aWM, CounterStyle* aStyle,
       aResult.Append(aText);
       aResult.Append(mark);
     }
+#endif
   };
 
   if (mForLegacyBullet) {
@@ -194,8 +211,13 @@ void nsCounterList::SetScope(nsCounterNode* aNode) {
       SetDirty();
     }
     if (aNode->IsUnitializedIncrementNode()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      aNode->ChangeNode()->mChangeValue =
+          fb_gfx_cnm_uninit_inc_val(aNode->mScopeStart->IsReversed() ? 1 : 0);
+#else
       aNode->ChangeNode()->mChangeValue =
           aNode->mScopeStart->IsReversed() ? -1 : 1;
+#endif
     }
   };
 
@@ -371,7 +393,12 @@ void nsCounterList::RecalcAll() {
     } else if (node->mScopeStart && node->mScopeStart->IsContentBasedReset() &&
                !node->mScopeStart->ChangeNode()->mSeenSetNode) {
       if (node->mType == nsCounterChangeNode::INCREMENT) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        auto incrementNegated =
+            fb_gfx_cnm_negate_inc(node->ChangeNode()->mChangeValue);
+#else
         auto incrementNegated = -node->ChangeNode()->mChangeValue;
+#endif
         if (auto entry = scopes.Lookup(node->mScopeStart->ChangeNode())) {
           entry.Data() = incrementNegated;
         }
@@ -425,8 +452,14 @@ static bool AddCounterChangeNode(nsCounterManager& aManager, nsIFrame* aFrame,
 }
 
 static bool HasCounters(const nsStyleContent& aStyle) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cnm_has_counters(aStyle.mCounterIncrement.IsEmpty() ? 1 : 0,
+                                 aStyle.mCounterReset.IsEmpty() ? 1 : 0,
+                                 aStyle.mCounterSet.IsEmpty() ? 1 : 0) != 0;
+#else
   return !aStyle.mCounterIncrement.IsEmpty() ||
          !aStyle.mCounterReset.IsEmpty() || !aStyle.mCounterSet.IsEmpty();
+#endif
 }
 
 // For elements with 'display:list-item' we add a default
@@ -438,7 +471,13 @@ static bool HasCounters(const nsStyleContent& aStyle) {
 // We inherit `display` for some anonymous boxes, but we don't want them to
 // increment the list-item counter.
 static bool RequiresListItemIncrement(const nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cnm_requires_list_item_inc(
+             aFrame->StyleDisplay()->IsListItem() ? 1 : 0,
+             aFrame->Style()->IsAnonBox() ? 1 : 0) != 0;
+#else
   return aFrame->StyleDisplay()->IsListItem() && !aFrame->Style()->IsAnonBox();
+#endif
 }
 
 bool nsCounterManager::HasCounterChanges(const nsIFrame* aFrame) {

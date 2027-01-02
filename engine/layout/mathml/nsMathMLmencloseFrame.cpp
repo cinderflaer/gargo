@@ -21,6 +21,9 @@
 #include "nsMathMLChar.h"
 #include "nsPresContext.h"
 #include "nsWhitespaceTokenizer.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::gfx;
@@ -299,9 +302,13 @@ void nsMathMLmencloseFrame::Place(DrawTarget* aDrawTarget,
   RefPtr<nsFontMetrics> fm =
       nsLayoutUtils::GetFontMetricsForFrame(this, fontSizeInflation);
   GetRuleThickness(aDrawTarget, fm, mRuleThickness);
+#ifdef MOZ_FIREBLOOD_GECKO
+  mRuleThickness = fb_gfx_mme_rule_thickness_clamp(mRuleThickness, onePixel);
+#else
   if (mRuleThickness < onePixel) {
     mRuleThickness = onePixel;
   }
+#endif
 
   char16_t one = '1';
   nsBoundingMetrics bmOne =
@@ -313,10 +320,14 @@ void nsMathMLmencloseFrame::Place(DrawTarget* aDrawTarget,
 
   // determine padding & psi
   nscoord padding = 3 * mRuleThickness;
+#ifdef MOZ_FIREBLOOD_GECKO
+  padding = fb_gfx_mme_round_up_px(padding, onePixel);
+#else
   nscoord delta = padding % onePixel;
   if (delta) {
     padding += onePixel - delta;  // round up
   }
+#endif
 
   if (IsToDraw(MencloseNotation::LongDiv)) {
     // The MathML spec does not define precise layout rules for menclose. Here
@@ -328,10 +339,14 @@ void nsMathMLmencloseFrame::Place(DrawTarget* aDrawTarget,
 
     // adjust clearance psi to get an exact number of pixels -- this
     // gives a nicer & uniform look on stacked radicals (bug 130282)
+#ifdef MOZ_FIREBLOOD_GECKO
+    psi = fb_gfx_mme_round_up_px(psi, onePixel);
+#else
     delta = psi % onePixel;
     if (delta) {
       psi += onePixel - delta;  // round up
     }
+#endif
   }
 
   // Set horizontal parameters
@@ -408,17 +423,25 @@ void nsMathMLmencloseFrame::Place(DrawTarget* aDrawTarget,
   // content. Hence, we need to increase the size of the bounding box by a
   // factor of at least sqrt(2).
   if (IsToDraw(MencloseNotation::Circle)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    nscoord padding2 = fb_gfx_mme_circle_pad(bmBase.width);
+#else
     double ratio = (std::numbers::sqrt2 - 1.0) / 2.0;
     nscoord padding2;
 
     // Update horizontal parameters
     padding2 = ratio * bmBase.width;
+#endif
 
     dx_left = std::max(dx_left, padding2);
     dx_right = std::max(dx_right, padding2);
 
     // Update vertical parameters
+#ifdef MOZ_FIREBLOOD_GECKO
+    padding2 = fb_gfx_mme_circle_pad(bmBase.ascent + bmBase.descent);
+#else
     padding2 = ratio * (bmBase.ascent + bmBase.descent);
+#endif
 
     mBoundingMetrics.ascent =
         std::max(mBoundingMetrics.ascent, bmBase.ascent + padding2);
@@ -696,8 +719,13 @@ void nsDisplayNotation::Paint(nsDisplayListBuilder* aBuilder,
       // are taken from MathJax's HTML-CSS output.
       Float W = rect.Width();
       gfxFloat H = rect.Height();
+#ifdef MOZ_FIREBLOOD_GECKO
+      Float f = static_cast<Float>(
+          fb_gfx_mme_arrow_scale(W, H, Float(kArrowHeadSize), strokeWidth));
+#else
       Float l = sqrt(W * W + H * H);
       Float f = Float(kArrowHeadSize) * strokeWidth / l;
+#endif
       Float w = W * f;
       gfxFloat h = H * f;
 
@@ -749,8 +777,13 @@ void nsMathMLmencloseFrame::DisplayNotation(nsDisplayListBuilder* aBuilder,
                                             const nsDisplayListSet& aLists,
                                             nscoord aThickness,
                                             MencloseNotation aType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_mme_skip_notation(aFrame->StyleVisibility()->IsVisible() ? 1 : 0,
+                               aRect.IsEmpty() ? 1 : 0, aThickness) != 0) {
+#else
   if (!aFrame->StyleVisibility()->IsVisible() || aRect.IsEmpty() ||
       aThickness <= 0) {
+#endif
     return;
   }
 

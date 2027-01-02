@@ -35,6 +35,9 @@
 #include "nsThreadUtils.h"
 #include "nsWindowSizes.h"
 #include "prsystem.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -77,7 +80,13 @@ static size_t ArenaPageSize() {
 // or the next unused slot. Purge() can decommit an empty slab and reset its
 // bitmap and bump index. Its address range stays reserved for the same type.
 
-static size_t BitmapWords(size_t aBits) { return (aBits + 63) / 64; }
+static size_t BitmapWords(size_t aBits) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<size_t>(fb_gfx_par_bitmap_words(aBits));
+#else
+  return (aBits + 63) / 64;
+#endif
+}
 
 static constexpr size_t kNoBit = SIZE_MAX;
 
@@ -239,14 +248,24 @@ struct PresArenaSuperblock {
   }
 
   static PresArenaSuperblock* For(const void* aPtr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return reinterpret_cast<PresArenaSuperblock*>(static_cast<uintptr_t>(
+        fb_gfx_par_superblock_addr(uintptr_t(aPtr), kSuperblockSize)));
+#else
     return reinterpret_cast<PresArenaSuperblock*>(uintptr_t(aPtr) &
                                                   ~(kSuperblockSize - 1));
+#endif
   }
 
   // The slab that owns the page containing aPtr.
   SlabMetadata*& PageOwner(const void* aPtr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return mPageOwners[static_cast<size_t>(fb_gfx_par_page_owner_idx(
+        uintptr_t(aPtr), uintptr_t(this), kPageMapGranularity))];
+#else
     return mPageOwners[(uintptr_t(aPtr) - uintptr_t(this)) /
                        kPageMapGranularity];
+#endif
   }
 
   CorruptionCanary mCanary;
@@ -306,10 +325,21 @@ template <typename ObjectId, size_t ObjectIdCount>
 void nsPresArena<ObjectId, ObjectIdCount>::InitHeap(TypeHeap& aHeap,
                                                     size_t aSize) {
   const size_t pageSize = ArenaPageSize();
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_RELEASE_ASSERT(
+      aSize <= static_cast<size_t>(fb_gfx_par_max_entry_size(
+                   kSuperblockSize, pageSize, kMinSlotsPerSlab)));
+  aHeap.mEntrySize = aSize;
+  aHeap.mSlabSize = static_cast<size_t>(
+      fb_gfx_par_align_up(kMinSlotsPerSlab * aSize, pageSize));
+  aHeap.mSlotsPerSlab =
+      static_cast<size_t>(fb_gfx_par_slab_slots(aHeap.mSlabSize, aSize));
+#else
   MOZ_RELEASE_ASSERT(aSize <= (kSuperblockSize - pageSize) / kMinSlotsPerSlab);
   aHeap.mEntrySize = aSize;
   aHeap.mSlabSize = (kMinSlotsPerSlab * aSize + pageSize - 1) & ~(pageSize - 1);
   aHeap.mSlotsPerSlab = aHeap.mSlabSize / aSize;
+#endif
 }
 
 template <typename ObjectId, size_t ObjectIdCount>
@@ -343,7 +373,11 @@ void* nsPresArena<ObjectId, ObjectIdCount>::Allocate(ObjectId aCode,
   MOZ_ASSERT(aSize > 0, "PresArena cannot allocate zero bytes");
   MOZ_ASSERT(size_t(aCode) < std::size(mHeaps));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  aSize = static_cast<size_t>(fb_gfx_par_align_up(aSize, kAlignment));
+#else
   aSize = (aSize + kAlignment - 1) & ~(kAlignment - 1);
+#endif
 
   TypeHeap& heap = mHeaps[size_t(aCode)];
   if (heap.mEntrySize == 0) {

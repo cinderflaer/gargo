@@ -14,6 +14,9 @@
 #include "mozilla/gfx/PathHelpers.h"
 #include "nsDeviceContext.h"
 #include "nsLayoutUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::gfx;
@@ -299,11 +302,17 @@ static already_AddRefed<SourceSurface> GetWRGlyphAtlas(DrawTarget& aDrawTarget,
   uint32_t key = 0;
   // Encode orientation in the key.
   if (aMat) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    key |= fb_gfx_fmg_orient_key(aMat->_11 == 0 ? 1 : 0, aMat->_12 < 0 ? 1 : 0,
+                                 aMat->_21 < 0 ? 1 : 0, aMat->_11 < 0 ? 1 : 0,
+                                 aMat->_22 < 0 ? 1 : 0);
+#else
     if (aMat->_11 == 0) {
       key |= 4 | (aMat->_12 < 0 ? 1 : 0) | (aMat->_21 < 0 ? 2 : 0);
     } else {
       key |= (aMat->_11 < 0 ? 1 : 0) | (aMat->_22 < 0 ? 2 : 0);
     }
+#endif
   }
 
   // Check if an atlas was already created, or create one if necessary.
@@ -458,16 +467,25 @@ void gfxFontMissingGlyphs::DrawMissingGlyph(uint32_t aChar, const Rect& aRect,
 
   // Figure out a scaling factor that will fit the glyphs in the target rect
   // both horizontally and vertically.
+#ifdef MOZ_FIREBLOOD_GECKO
+  Float width = Float(fb_gfx_fmg_glyph_box_width(aChar));
+#else
   Float width = HEX_CHAR_GAP + MINIFONT_WIDTH + HEX_CHAR_GAP + MINIFONT_WIDTH +
                 ((aChar < 0x10000) ? 0 : HEX_CHAR_GAP + MINIFONT_WIDTH) +
                 HEX_CHAR_GAP;
+#endif
   Float height = HEX_CHAR_GAP + MINIFONT_HEIGHT + HEX_CHAR_GAP +
                  MINIFONT_HEIGHT + HEX_CHAR_GAP;
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t devPixelsPerCSSPx =
+      fb_gfx_fmg_int_scale(rect.Width(), rect.Height(), width, height);
+#else
   Float scaling = std::min(rect.Height() / height, rect.Width() / width);
 
   // We always want integer scaling, otherwise the "bitmap" glyphs will look
   // even uglier than usual when scaled to the target.
   int32_t devPixelsPerCSSPx = std::max<int32_t>(1, std::floor(scaling));
+#endif
 
   Matrix tempMat;
   if (aMat) {
@@ -487,10 +505,26 @@ void gfxFontMissingGlyphs::DrawMissingGlyph(uint32_t aChar, const Rect& aRect,
   }
 
   if (aChar < 0x10000) {
-    if (rect.Width() >= 2 * (MINIFONT_WIDTH + HEX_CHAR_GAP) &&
-        rect.Height() >= 2 * MINIFONT_HEIGHT + HEX_CHAR_GAP) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool fitsDigits =
+        fb_gfx_fmg_fits_digits(aChar, rect.Width(), rect.Height()) != 0;
+#else
+    const bool fitsDigits = rect.Width() >= 2 * (MINIFONT_WIDTH + HEX_CHAR_GAP) &&
+                            rect.Height() >= 2 * MINIFONT_HEIGHT + HEX_CHAR_GAP;
+#endif
+    if (fitsDigits) {
       // Draw 4 digits for BMP
       Float left = -(MINIFONT_WIDTH + halfGap);
+#ifdef MOZ_FIREBLOOD_GECKO
+      DrawHexChar(fb_gfx_fmg_hex_digit(aChar, 12), left, top, aDrawTarget,
+                  atlas, color, aMat);
+      DrawHexChar(fb_gfx_fmg_hex_digit(aChar, 8), halfGap, top, aDrawTarget,
+                  atlas, color, aMat);
+      DrawHexChar(fb_gfx_fmg_hex_digit(aChar, 4), left, halfGap, aDrawTarget,
+                  atlas, color, aMat);
+      DrawHexChar(fb_gfx_fmg_hex_digit(aChar, 0), halfGap, halfGap, aDrawTarget,
+                  atlas, color, aMat);
+#else
       DrawHexChar((aChar >> 12) & 0xF, left, top, aDrawTarget, atlas, color,
                   aMat);
       DrawHexChar((aChar >> 8) & 0xF, halfGap, top, aDrawTarget, atlas, color,
@@ -499,14 +533,35 @@ void gfxFontMissingGlyphs::DrawMissingGlyph(uint32_t aChar, const Rect& aRect,
                   aMat);
       DrawHexChar(aChar & 0xF, halfGap, halfGap, aDrawTarget, atlas, color,
                   aMat);
+#endif
     }
   } else {
-    if (rect.Width() >= 3 * (MINIFONT_WIDTH + HEX_CHAR_GAP) &&
-        rect.Height() >= 2 * MINIFONT_HEIGHT + HEX_CHAR_GAP) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool fitsDigits =
+        fb_gfx_fmg_fits_digits(aChar, rect.Width(), rect.Height()) != 0;
+#else
+    const bool fitsDigits = rect.Width() >= 3 * (MINIFONT_WIDTH + HEX_CHAR_GAP) &&
+                            rect.Height() >= 2 * MINIFONT_HEIGHT + HEX_CHAR_GAP;
+#endif
+    if (fitsDigits) {
       // Draw 6 digits for non-BMP
       Float first = -(MINIFONT_WIDTH * 1.5 + HEX_CHAR_GAP);
       Float second = -(MINIFONT_WIDTH / 2.0);
       Float third = (MINIFONT_WIDTH / 2.0 + HEX_CHAR_GAP);
+#ifdef MOZ_FIREBLOOD_GECKO
+      DrawHexChar(fb_gfx_fmg_hex_digit(aChar, 20), first, top, aDrawTarget,
+                  atlas, color, aMat);
+      DrawHexChar(fb_gfx_fmg_hex_digit(aChar, 16), second, top, aDrawTarget,
+                  atlas, color, aMat);
+      DrawHexChar(fb_gfx_fmg_hex_digit(aChar, 12), third, top, aDrawTarget,
+                  atlas, color, aMat);
+      DrawHexChar(fb_gfx_fmg_hex_digit(aChar, 8), first, halfGap, aDrawTarget,
+                  atlas, color, aMat);
+      DrawHexChar(fb_gfx_fmg_hex_digit(aChar, 4), second, halfGap, aDrawTarget,
+                  atlas, color, aMat);
+      DrawHexChar(fb_gfx_fmg_hex_digit(aChar, 0), third, halfGap, aDrawTarget,
+                  atlas, color, aMat);
+#else
       DrawHexChar((aChar >> 20) & 0xF, first, top, aDrawTarget, atlas, color,
                   aMat);
       DrawHexChar((aChar >> 16) & 0xF, second, top, aDrawTarget, atlas, color,
@@ -518,6 +573,7 @@ void gfxFontMissingGlyphs::DrawMissingGlyph(uint32_t aChar, const Rect& aRect,
       DrawHexChar((aChar >> 4) & 0xF, second, halfGap, aDrawTarget, atlas,
                   color, aMat);
       DrawHexChar(aChar & 0xF, third, halfGap, aDrawTarget, atlas, color, aMat);
+#endif
     }
   }
 
@@ -535,10 +591,14 @@ Float gfxFontMissingGlyphs::GetDesiredMinWidth(uint32_t aChar,
    * The minimum desired width for a missing-glyph glyph box. I've laid it out
    * like this so you can see what goes where.
    */
+#ifdef MOZ_FIREBLOOD_GECKO
+  Float width = Float(fb_gfx_fmg_min_box_width(aChar));
+#else
   Float width = BOX_HORIZONTAL_INSET + BOX_BORDER_WIDTH + HEX_CHAR_GAP +
                 MINIFONT_WIDTH + HEX_CHAR_GAP + MINIFONT_WIDTH +
                 ((aChar < 0x10000) ? 0 : HEX_CHAR_GAP + MINIFONT_WIDTH) +
                 HEX_CHAR_GAP + BOX_BORDER_WIDTH + BOX_HORIZONTAL_INSET;
+#endif
   // Note that this will give us floating-point division, so the width will
   // -not- be snapped to integer multiples of its basic pixel value
   width *= Float(AppUnitsPerCSSPixel()) / aAppUnitsPerDevPixel;

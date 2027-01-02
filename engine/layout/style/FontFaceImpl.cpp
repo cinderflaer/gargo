@@ -13,6 +13,9 @@
 #include "mozilla/dom/FontFaceBinding.h"
 #include "mozilla/dom/FontFaceSetImpl.h"
 #include "nsStyleUtil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -87,6 +90,18 @@ void FontFaceImpl::Destroy() {
 
 static FontFaceLoadStatus LoadStateToStatus(
     gfxUserFontEntry::UserFontLoadState aLoadState) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_gfx_ffi_load_state_status(static_cast<int32_t>(aLoadState))) {
+    case 0:
+      return FontFaceLoadStatus::Unloaded;
+    case 1:
+      return FontFaceLoadStatus::Loading;
+    case 2:
+      return FontFaceLoadStatus::Loaded;
+    default:
+      return FontFaceLoadStatus::Error;
+  }
+#else
   switch (aLoadState) {
     case gfxUserFontEntry::UserFontLoadState::STATUS_NOT_LOADED:
       return FontFaceLoadStatus::Unloaded;
@@ -100,6 +115,7 @@ static FontFaceLoadStatus LoadStateToStatus(
   }
   MOZ_ASSERT_UNREACHABLE("invalid aLoadState value");
   return FontFaceLoadStatus::Error;
+#endif
 }
 
 already_AddRefed<FontFaceImpl> FontFaceImpl::CreateForRule(
@@ -314,8 +330,14 @@ void FontFaceImpl::Load() {
   // Calling Load on a FontFace constructed with an ArrayBuffer data source,
   // or on one that is already loading (or has finished loading), has no
   // effect.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ffi_skip_load(mSourceType == eSourceType_Buffer ? 1 : 0,
+                           mStatus == FontFaceLoadStatus::Unloaded ? 1 : 0) !=
+      0) {
+#else
   if (mSourceType == eSourceType_Buffer ||
       mStatus != FontFaceLoadStatus::Unloaded) {
+#endif
     return;
   }
 
@@ -358,7 +380,12 @@ void FontFaceImpl::SetStatus(FontFaceLoadStatus aStatus) {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ffi_status_regresses(static_cast<int32_t>(aStatus),
+                                  static_cast<int32_t>(mStatus)) != 0) {
+#else
   if (aStatus < mStatus) {
+#endif
     // We're being asked to go backwards in status!  Normally, this shouldn't
     // happen.  But it can if the FontFace had a user font entry that had
     // loaded, but then was given a new one by FontFaceSet::InsertRuleFontFace
@@ -392,8 +419,15 @@ void FontFaceImpl::UpdateOwnerKeepAlive() {
     MOZ_DIAGNOSTIC_ASSERT(!mKeepingOwnerAlive);
     return;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool shouldKeepOwnerAlive =
+      fb_gfx_ffi_keep_owner_alive(
+          mStatus == FontFaceLoadStatus::Loading ? 1 : 0,
+          mOwner->GetParentObject() ? 1 : 0) != 0;
+#else
   const bool shouldKeepOwnerAlive =
       mStatus == FontFaceLoadStatus::Loading && !!mOwner->GetParentObject();
+#endif
   if (shouldKeepOwnerAlive == mKeepingOwnerAlive) {
     return;
   }
@@ -622,7 +656,13 @@ static already_AddRefed<gfxCharacterMap> ComputeCharacterMap(
   }
   // A single range covering the entire Unicode code space is equivalent to
   // having no range at all.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ffi_full_unicode_range(
+          ranges.Length(), ranges.Length() == 1 ? ranges[0].start : 0u,
+          ranges.Length() == 1 ? ranges[0].end : 0u) != 0) {
+#else
   if (ranges.Length() == 1 && ranges[0] == StyleUnicodeRange{0, 0x10ffff}) {
+#endif
     return nullptr;
   }
   auto charMap = MakeRefPtr<gfxCharacterMap>(256);
