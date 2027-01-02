@@ -4,6 +4,7 @@ MOZCONFIG := $(CURDIR)/config/mozconfig.gargo
 OBJDIR := $(ENGINE)/obj-gargo
 JOBS ?= 8
 PGO_SECONDS ?= 60
+LLVM_PROFDATA ?=
 VER ?= 0.2.4
 
 .PHONY: help configure build package pgo-build pgo-clean audit-hooks mach-help
@@ -39,7 +40,17 @@ package:
 
 pgo-build:
 	@set -euo pipefail; \
-	command -v llvm-profdata >/dev/null || { echo "error: llvm-profdata not found in PATH" >&2; exit 1; }; \
+	PROFDATA="$(LLVM_PROFDATA)"; \
+	if [ -z "$$PROFDATA" ]; then \
+	  for cand in llvm-profdata llvm-profdata-20 llvm-profdata-19 llvm-profdata-18; do \
+	    if command -v "$$cand" >/dev/null 2>&1; then PROFDATA="$$cand"; break; fi; \
+	  done; \
+	fi; \
+	if [ -z "$$PROFDATA" ] || ! command -v "$$PROFDATA" >/dev/null 2>&1; then \
+	  echo "error: llvm-profdata not found (set LLVM_PROFDATA=llvm-profdata-20 or install llvm)" >&2; \
+	  exit 1; \
+	fi; \
+	echo "=== Using profdata tool: $$PROFDATA ==="; \
 	PROFDIR="$(CURDIR)/engine/obj-gargo-pgo-data"; \
 	rm -rf "$$PROFDIR" && mkdir -p "$$PROFDIR"; \
 	echo "=== PGO Pass 1/2: Instrumented build ==="; \
@@ -51,7 +62,7 @@ pgo-build:
 	  --corpus $(CURDIR)/config/pgo-corpus \
 	  --profdir "$$PROFDIR" \
 	  --seconds $(PGO_SECONDS); \
-	llvm-profdata merge -o "$$PROFDIR/merged.profdata" "$$PROFDIR"/*.profraw; \
+	"$$PROFDATA" merge -o "$$PROFDIR/merged.profdata" "$$PROFDIR"/*.profraw; \
 	test -s "$$PROFDIR/merged.profdata" || { echo "error: merged.profdata is missing or empty" >&2; exit 1; }; \
 	echo "=== PGO Pass 2/2: Optimized build ==="; \
 	(cd $(ENGINE) && PGO_PROFILE_PATH="$$PROFDIR/merged.profdata" MOZCONFIG=$(CURDIR)/config/mozconfig.gargo-pgo-use ./mach configure); \

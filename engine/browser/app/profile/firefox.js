@@ -4358,6 +4358,12 @@ pref("browser.contentblocking.report.lockwise.enabled", false);
 pref("browser.contentblocking.report.show_mobile_app", false);
 pref("browser.contentblocking.report.hide_vpn_banner", true);
 pref("telemetry.fog.init_on_shutdown", false);
+// Smart Window AI/ML features & model preloading
+pref("browser.smartwindow.autoTabGrouping.enabled", false);
+pref("browser.smartwindow.autoTabGrouping.preloadModels", false);
+pref("browser.smartwindow.smartformfill.enabled", false);
+pref("browser.smartwindow.aitab.enabled", false);
+pref("browser.smartwindow.aitab.menus", false);
 // Hardware WebGPU across Linux (RADV/Vulkan), Windows (DX12), and macOS (Metal)
 pref("dom.webgpu.enabled", true);
 pref("dom.webgpu.service-workers.enabled", true);

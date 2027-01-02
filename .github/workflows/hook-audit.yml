@@ -1,0 +1,35 @@
+name: GARGO Hook & Config Audit
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Verify mozconfig shell syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -n config/mozconfig.gargo config/mozconfig.gargo-pgo-gen config/mozconfig.gargo-pgo-use
+
+      - name: Verify Python tooling syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m py_compile config/pgo-corpus/train.py config/audit_gargo_hooks.py
+
+      - name: Audit Pure-Blood C++ engine hooks
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 config/audit_gargo_hooks.py
