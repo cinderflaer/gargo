@@ -10,6 +10,9 @@
 #include "nsProxyRelease.h"
 #include "nsSocketTransportService2.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -99,7 +102,14 @@ nsTransportEventSinkProxy::OnTransportStatus(nsITransport* transport,
     MutexAutoLock lock(mLock);
 
     // try to coalesce events! ;-)
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_tutils_can_coalesce(
+            mLastEvent ? 1u : 0u,
+            mLastEvent ? static_cast<uint32_t>(mLastEvent->mStatus) : 0u,
+            static_cast<uint32_t>(status))) {
+#else
     if (mLastEvent && (mLastEvent->mStatus == status)) {
+#endif
       mLastEvent->mStatus = status;
       mLastEvent->mProgress = progress;
       mLastEvent->mProgressMax = progressMax;

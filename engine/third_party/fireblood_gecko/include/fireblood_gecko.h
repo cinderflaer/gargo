@@ -18701,6 +18701,120 @@ int32_t fb_sec_qwac_digest_action(
 int32_t fb_sec_qwac_rsa_bits_ok(
     uint32_t modulus_bits);
 
+/* Wave 71: 27 exports across 14 netwerk, security/manager/ssl & xpcom/string files */
+int32_t fb_net_scw_resume_should_open(
+    uint32_t suspend_count,
+    uint8_t outer_opened,
+    uint8_t inner_opened);
+
+uint32_t fb_net_scw_dec_suspend(
+    uint32_t suspend_count);
+
+int32_t fb_net_scw_is_pending_closed(
+    uint32_t suspend_count);
+
+int32_t fb_net_scw_async_open_action(
+    uint8_t outer_opened,
+    uint8_t inner_opened,
+    uint32_t suspend_count);
+
+int32_t fb_net_rcr_owner_matches(
+    uint8_t found,
+    uint64_t owner,
+    uint64_t content_parent_id);
+
+int32_t fb_net_simplechan_req_kind(
+    uint8_t is_req,
+    uint8_t is_cancelable);
+
+int32_t fb_net_tutils_can_coalesce(
+    uint8_t has_last,
+    uint32_t last_status,
+    uint32_t status);
+
+uint64_t fb_net_ndc_add_bytes(
+    uint64_t cur,
+    int32_t rv);
+
+int32_t fb_cache_purgelock_is_open(
+    uint8_t handle_eq_err);
+
+int32_t fb_cache_purgelock_is_default_proc(
+    int32_t proc_type,
+    int32_t default_type);
+
+int32_t fb_cookie_3pcb_is_initialized(
+    uint8_t is_initialized);
+
+int32_t fb_http_spectx_has_rr(
+    uint8_t has_rec,
+    uint8_t has_prio);
+
+uint32_t fb_http_spectx_norm_close_reason(
+    uint32_t reason,
+    uint32_t closed_status);
+
+uint32_t fb_http_spectx_callback_reason(
+    uint8_t tried_to_write,
+    uint8_t failed,
+    uint32_t reason,
+    uint32_t err_failure);
+
+int32_t fb_http_authmgr_use_private(
+    uint8_t is_private);
+
+int32_t fb_http_authmgr_lookup_by_path(
+    uint64_t path_len);
+
+int32_t fb_http_ehr_matches_parent(
+    uint8_t has_ehp,
+    uint8_t from_cp);
+
+int32_t fb_sec_roottelem_is_valid_slot(
+    uint8_t has_mod,
+    int32_t slot_count);
+
+int32_t fb_sec_roottelem_is_invalid_handle(
+    uint8_t handle_eq_invalid);
+
+int32_t fb_sec_pdf_revocation_action(
+    int16_t rev_state,
+    int16_t state_enforce);
+
+int32_t fb_sec_pdf_digest_action(
+    uint32_t digest_alg,
+    uint32_t sha256,
+    uint32_t sha384,
+    uint32_t sha512,
+    uint32_t sha1);
+
+int32_t fb_sec_pdf_rsa_bits_ok(
+    uint32_t modulus_bits);
+
+int32_t fb_sec_pdf_curve_ok(
+    uint32_t curve,
+    uint32_t p256,
+    uint32_t p384,
+    uint32_t p521);
+
+uint64_t fb_str_depsub_clamp_start(
+    uint64_t start_pos,
+    uint64_t str_len);
+
+uint64_t fb_str_depsub_clamp_len(
+    uint64_t req_len,
+    uint64_t str_len,
+    uint64_t start_pos);
+
+uint64_t fb_str_tuple_head_len(
+    uint64_t buf_len,
+    uint64_t frag_b_len);
+
+int32_t fb_str_tuple_add_fits(
+    uint64_t a,
+    uint64_t b,
+    uint64_t max_val);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

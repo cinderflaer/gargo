@@ -15,6 +15,9 @@
 #include "nsIRequest.h"
 #include "nsISupportsImpl.h"
 #include "nsNetUtil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -57,6 +60,22 @@ nsresult SimpleChannel::BeginAsyncRead(nsIStreamListener* listener,
 
   RequestOrCancelable value = res.unwrap();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fbKind = fb_net_simplechan_req_kind(
+      value.is<NotNullRequest>() ? 1u : 0u,
+      value.is<NotNullCancelable>() ? 1u : 0u);
+  if (fbKind == 1) {
+    nsCOMPtr<nsIRequest> req = value.as<NotNullRequest>().get();
+    req.forget(request);
+  } else if (fbKind == 2) {
+    nsCOMPtr<nsICancelable> cancelable = value.as<NotNullCancelable>().get();
+    cancelable.forget(cancelableRequest);
+  } else {
+    MOZ_ASSERT_UNREACHABLE(
+        "StartAsyncRead didn't return a NotNull nsIRequest or nsICancelable.");
+    return NS_ERROR_UNEXPECTED;
+  }
+#else
   if (value.is<NotNullRequest>()) {
     nsCOMPtr<nsIRequest> req = value.as<NotNullRequest>().get();
     req.forget(request);
@@ -68,6 +87,7 @@ nsresult SimpleChannel::BeginAsyncRead(nsIStreamListener* listener,
         "StartAsyncRead didn't return a NotNull nsIRequest or nsICancelable.");
     return NS_ERROR_UNEXPECTED;
   }
+#endif
 
   return NS_OK;
 }

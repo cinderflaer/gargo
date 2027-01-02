@@ -7,6 +7,9 @@
 #include "mozilla/ClearOnShutdown.h"
 #include "mozilla/StaticPtr.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -63,10 +66,17 @@ RedirectChannelRegistrar::LinkChannels(uint64_t id, uint64_t aContentParentId,
   // Only hand back the registered channel if it was registered for the
   // requesting content process, since the id is supplied by the content
   // process.
-  uint64_t owner;
+  uint64_t owner = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool hasOwner = mChannelOwners.Get(id, &owner);
+  if (!fb_net_rcr_owner_matches(hasOwner ? 1u : 0u, owner, aContentParentId)) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+#else
   if (!mChannelOwners.Get(id, &owner) || owner != aContentParentId) {
     return NS_ERROR_NOT_AVAILABLE;
   }
+#endif
 
   if (!mRealChannels.Get(id, _retval)) return NS_ERROR_NOT_AVAILABLE;
 

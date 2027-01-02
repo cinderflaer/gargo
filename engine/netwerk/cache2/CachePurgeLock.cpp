@@ -9,6 +9,9 @@
 #include "nsCOMPtr.h"
 #include "nsIFile.h"
 #include "nsLocalFile.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -64,7 +67,12 @@ CachePurgeLock::GetLockFile(const nsACString& profileName, nsIFile** aResult) {
 NS_IMETHODIMP
 CachePurgeLock::Lock(const nsACString& profileName) {
   nsresult rv;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_cache_purgelock_is_open(
+          mLock == MULTI_INSTANCE_LOCK_HANDLE_ERROR ? 1u : 0u)) {
+#else
   if (mLock != MULTI_INSTANCE_LOCK_HANDLE_ERROR) {
+#endif
     // Lock is already open.
     return NS_OK;
   }
@@ -86,6 +94,18 @@ CachePurgeLock::Lock(const nsACString& profileName) {
 
 NS_IMETHODIMP
 CachePurgeLock::IsOtherInstanceRunning(bool* aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(!fb_cache_purgelock_is_default_proc(
+          static_cast<int32_t>(XRE_GetProcessType()),
+          static_cast<int32_t>(GeckoProcessType_Default)))) {
+    return NS_ERROR_SERVICE_NOT_AVAILABLE;
+  }
+
+  if (!fb_cache_purgelock_is_open(
+          mLock == MULTI_INSTANCE_LOCK_HANDLE_ERROR ? 1u : 0u)) {
+    return NS_ERROR_NOT_INITIALIZED;
+  }
+#else
   if (NS_WARN_IF(XRE_GetProcessType() != GeckoProcessType_Default)) {
     return NS_ERROR_SERVICE_NOT_AVAILABLE;
   }
@@ -93,6 +113,7 @@ CachePurgeLock::IsOtherInstanceRunning(bool* aResult) {
   if (mLock == MULTI_INSTANCE_LOCK_HANDLE_ERROR) {
     return NS_ERROR_NOT_INITIALIZED;
   }
+#endif
 
   bool rv = mozilla::IsOtherInstanceRunning(mLock, aResult);
   NS_ENSURE_TRUE(rv, NS_ERROR_FAILURE);
@@ -102,7 +123,12 @@ CachePurgeLock::IsOtherInstanceRunning(bool* aResult) {
 
 NS_IMETHODIMP
 CachePurgeLock::Unlock() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_cache_purgelock_is_open(
+          mLock == MULTI_INSTANCE_LOCK_HANDLE_ERROR ? 1u : 0u)) {
+#else
   if (mLock == MULTI_INSTANCE_LOCK_HANDLE_ERROR) {
+#endif
     // Lock is already released.
     return NS_OK;
   }

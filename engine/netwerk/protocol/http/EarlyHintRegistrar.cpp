@@ -10,6 +10,9 @@
 #include "nsIObserver.h"
 #include "nsIObserverService.h"
 #include "nsXULAppAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace {
 mozilla::StaticRefPtr<mozilla::net::EarlyHintRegistrar>
@@ -98,7 +101,12 @@ void EarlyHintRegistrar::DeleteEntry(dom::ContentParentId aCpId,
   MOZ_ASSERT(NS_IsMainThread());
 
   RefPtr<EarlyHintPreloader> ehp = mEarlyHint.Get(aEarlyHintPreloaderId);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ehr_matches_parent(
+          ehp ? 1u : 0u, (ehp && ehp->IsFromContentParent(aCpId)) ? 1u : 0u)) {
+#else
   if (ehp && ehp->IsFromContentParent(aCpId)) {
+#endif
     mEarlyHint.Remove(aEarlyHintPreloaderId);
   }
 }
@@ -119,7 +127,12 @@ bool EarlyHintRegistrar::LinkParentChannel(dom::ContentParentId aCpId,
 
   RefPtr<EarlyHintPreloader> ehp;
   bool found = mEarlyHint.Get(aEarlyHintPreloaderId, getter_AddRefs(ehp));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ehr_matches_parent(
+          ehp ? 1u : 0u, (ehp && ehp->IsFromContentParent(aCpId)) ? 1u : 0u)) {
+#else
   if (ehp && ehp->IsFromContentParent(aCpId)) {
+#endif
     ehp->OnParentReady(aParent);
   }
   MOZ_ASSERT(ehp || !found);

@@ -5,6 +5,10 @@
 #include "nsTSubstringTuple.h"
 
 #include "mozilla/CheckedInt.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include <limits>
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 /**
  * computes the aggregate string length
@@ -12,6 +16,17 @@
 
 template <typename T>
 typename nsTSubstringTuple<T>::size_type nsTSubstringTuple<T>::Length() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint64_t lhs =
+      static_cast<uint64_t>(mHead ? mHead->Length() : mFragA->Length());
+  const uint64_t rhs = static_cast<uint64_t>(mFragB->Length());
+  MOZ_RELEASE_ASSERT(
+      fb_str_tuple_add_fits(
+          lhs, rhs,
+          static_cast<uint64_t>(std::numeric_limits<size_type>::max())),
+      "Substring tuple length is invalid");
+  return static_cast<size_type>(lhs + rhs);
+#else
   mozilla::CheckedInt<size_type> len;
   if (mHead) {
     len = mHead->Length();
@@ -22,6 +37,7 @@ typename nsTSubstringTuple<T>::size_type nsTSubstringTuple<T>::Length() const {
   len += mFragB->Length();
   MOZ_RELEASE_ASSERT(len.isValid(), "Substring tuple length is invalid");
   return len.value();
+#endif
 }
 
 /**
@@ -33,7 +49,12 @@ typename nsTSubstringTuple<T>::size_type nsTSubstringTuple<T>::Length() const {
 template <typename T>
 void nsTSubstringTuple<T>::WriteTo(char_type* aBuf, size_type aBufLen) const {
   MOZ_RELEASE_ASSERT(aBufLen >= mFragB->Length(), "buffer too small");
+#ifdef MOZ_FIREBLOOD_GECKO
+  size_type headLen = static_cast<size_type>(fb_str_tuple_head_len(
+      static_cast<uint64_t>(aBufLen), static_cast<uint64_t>(mFragB->Length())));
+#else
   size_type headLen = aBufLen - mFragB->Length();
+#endif
   if (mHead) {
     mHead->WriteTo(aBuf, headLen);
   } else {
@@ -81,10 +102,21 @@ auto nsTSubstringTuple<T>::IsDependentOnWithLength(const char_type* aStart,
       mHead ? mHead->IsDependentOnWithLength(aStart, aEnd)
             : std::pair{mFragA->IsDependentOn(aStart, aEnd), mFragA->Length()};
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint64_t lhs = static_cast<uint64_t>(leftLen);
+  const uint64_t rhs = static_cast<uint64_t>(mFragB->Length());
+  MOZ_RELEASE_ASSERT(
+      fb_str_tuple_add_fits(
+          lhs, rhs,
+          static_cast<uint64_t>(std::numeric_limits<size_type>::max())),
+      "Substring tuple length is invalid");
+  return {leftDependentOn, static_cast<size_type>(lhs + rhs)};
+#else
   const auto checkedLen =
       mozilla::CheckedInt<size_type>{leftLen} + mFragB->Length();
   MOZ_RELEASE_ASSERT(checkedLen.isValid(), "Substring tuple length is invalid");
   return {leftDependentOn, checkedLen.value()};
+#endif
 }
 
 template class nsTSubstringTuple<char>;

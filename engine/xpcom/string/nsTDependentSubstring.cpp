@@ -7,6 +7,9 @@
 #include "nsTSubstring.h"
 #include "nsTDependentSubstring.h"
 // clang-format on
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 template <typename T>
 void nsTDependentSubstring<T>::Rebind(const substring_type& str,
@@ -16,6 +19,17 @@ void nsTDependentSubstring<T>::Rebind(const substring_type& str,
 
   size_type strLength = str.Length();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  startPos = static_cast<size_type>(fb_str_depsub_clamp_start(
+      static_cast<uint64_t>(startPos), static_cast<uint64_t>(strLength)));
+
+  char_type* newData =
+      const_cast<char_type*>(static_cast<const char_type*>(str.Data())) +
+      startPos;
+  size_type newLength = static_cast<size_type>(fb_str_depsub_clamp_len(
+      static_cast<uint64_t>(length), static_cast<uint64_t>(strLength),
+      static_cast<uint64_t>(startPos)));
+#else
   if (startPos > strLength) {
     startPos = strLength;
   }
@@ -24,6 +38,7 @@ void nsTDependentSubstring<T>::Rebind(const substring_type& str,
       const_cast<char_type*>(static_cast<const char_type*>(str.Data())) +
       startPos;
   size_type newLength = XPCOM_MIN(length, strLength - startPos);
+#endif
   DataFlags newDataFlags = DataFlags(0);
   this->SetData(newData, newLength, newDataFlags);
 }

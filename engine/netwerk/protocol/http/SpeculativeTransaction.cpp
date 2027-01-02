@@ -10,6 +10,9 @@
 #include "nsHttpConnectionMgr.h"
 #include "nsHttpHandler.h"
 #include "nsICachingChannel.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -57,7 +60,12 @@ nsresult SpeculativeTransaction::OnHTTPSRRAvailable(
 
   RefPtr<HTTPSRecordResolver> resolver = std::move(mResolver);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_http_spectx_has_rr(aHTTPSSVCRecord ? 1u : 0u,
+                              aHighestPriorityRecord ? 1u : 0u)) {
+#else
   if (!aHTTPSSVCRecord || !aHighestPriorityRecord) {
+#endif
     gHttpHandler->ConnMgr()->DoSpeculativeConnection(this, false);
     return NS_OK;
   }
@@ -88,6 +96,18 @@ void SpeculativeTransaction::Close(nsresult aReason) {
     mResolver = nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  aReason = static_cast<nsresult>(fb_http_spectx_norm_close_reason(
+      static_cast<uint32_t>(aReason),
+      static_cast<uint32_t>(NS_BASE_STREAM_CLOSED)));
+  std::function<void(nsresult)> callback = std::move(mCloseCallback);
+  if (callback) {
+    callback(static_cast<nsresult>(fb_http_spectx_callback_reason(
+        mTriedToWrite ? 1u : 0u, NS_FAILED(aReason) ? 1u : 0u,
+        static_cast<uint32_t>(aReason),
+        static_cast<uint32_t>(NS_ERROR_FAILURE))));
+  }
+#else
   if (aReason == NS_BASE_STREAM_CLOSED) {
     aReason = NS_OK;
   }
@@ -95,6 +115,7 @@ void SpeculativeTransaction::Close(nsresult aReason) {
   if (callback) {
     callback(mTriedToWrite || NS_FAILED(aReason) ? aReason : NS_ERROR_FAILURE);
   }
+#endif
 }
 
 void SpeculativeTransaction::InvokeCallback() {

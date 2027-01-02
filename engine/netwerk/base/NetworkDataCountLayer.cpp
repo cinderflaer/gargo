@@ -7,6 +7,9 @@
 #include "nsSocketTransportService2.h"
 #include "prio.h"
 #include "prmem.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -33,9 +36,13 @@ static PRInt32 NetworkDataCountSend(PRFileDesc* fd, const void* buf,
 
   PRInt32 rv =
       (fd->lower->methods->send)(fd->lower, buf, amount, flags, timeout);
+#ifdef MOZ_FIREBLOOD_GECKO
+  secret->mSentBytes = fb_net_ndc_add_bytes(secret->mSentBytes, rv);
+#else
   if (rv > 0) {
     secret->mSentBytes += rv;
   }
+#endif
   return rv;
 }
 
@@ -53,9 +60,13 @@ static PRInt32 NetworkDataCountRecv(PRFileDesc* fd, void* buf, PRInt32 amount,
 
   PRInt32 rv =
       (fd->lower->methods->recv)(fd->lower, buf, amount, flags, timeout);
+#ifdef MOZ_FIREBLOOD_GECKO
+  secret->mReceivedBytes = fb_net_ndc_add_bytes(secret->mReceivedBytes, rv);
+#else
   if (rv > 0) {
     secret->mReceivedBytes += rv;
   }
+#endif
   return rv;
 }
 

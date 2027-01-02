@@ -11,6 +11,9 @@
 #include "nsINSSComponent.h"
 #include "nsServiceManagerUtils.h"
 #include "pk11pub.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace psm {
@@ -108,6 +111,19 @@ int32_t RootCABinNumber(Span<const uint8_t> cert) {
   // the built-in telemetry information was not updated.
   UniqueSECMODModule rootsModule(SECMOD_FindModule(kRootModuleName.get()));
   AutoSECMODListReadLock secmodLock;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_sec_roottelem_is_valid_slot(
+          rootsModule ? 1u : 0u,
+          rootsModule ? static_cast<int32_t>(rootsModule->slotCount) : 0)) {
+    return ROOT_CERTIFICATE_UNKNOWN;
+  }
+  CK_OBJECT_HANDLE builtinCertHandle =
+      PK11_FindEncodedCertInSlot(rootsModule->slots[0], &certItem, nullptr);
+  if (fb_sec_roottelem_is_invalid_handle(
+          builtinCertHandle == CK_INVALID_HANDLE ? 1u : 0u)) {
+    return ROOT_CERTIFICATE_EXTERNAL_TOKEN;
+  }
+#else
   if (!rootsModule || rootsModule->slotCount != 1) {
     return ROOT_CERTIFICATE_UNKNOWN;
   }
@@ -116,6 +132,7 @@ int32_t RootCABinNumber(Span<const uint8_t> cert) {
   if (builtinCertHandle == CK_INVALID_HANDLE) {
     return ROOT_CERTIFICATE_EXTERNAL_TOKEN;
   }
+#endif
 
   // We have no idea what this is.
   return ROOT_CERTIFICATE_UNKNOWN;

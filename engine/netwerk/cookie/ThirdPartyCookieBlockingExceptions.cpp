@@ -14,6 +14,9 @@
 #include "mozilla/dom/WindowGlobalParent.h"
 #include "nsIChannel.h"
 #include "nsIEffectiveTLDService.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -21,7 +24,11 @@ namespace net {
 LazyLogModule g3PCBExceptionLog("ThirdPartyCookieBlockingExceptions");
 
 void ThirdPartyCookieBlockingExceptions::Initialize() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_cookie_3pcb_is_initialized(mIsInitialized ? 1u : 0u)) {
+#else
   if (mIsInitialized) {
+#endif
     return;
   }
 
@@ -96,7 +103,11 @@ bool ThirdPartyCookieBlockingExceptions::CheckExceptionForURIs(
   NS_ENSURE_TRUE(aFirstPartyURI, false);
   NS_ENSURE_TRUE(aThirdPartyURI, false);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_cookie_3pcb_is_initialized(mIsInitialized ? 1u : 0u)) {
+#else
   if (!mIsInitialized) {
+#endif
     return false;
   }
 
@@ -126,7 +137,11 @@ bool ThirdPartyCookieBlockingExceptions::CheckExceptionForChannel(
   MOZ_ASSERT(XRE_IsParentProcess());
   NS_ENSURE_TRUE(aChannel, false);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_cookie_3pcb_is_initialized(mIsInitialized ? 1u : 0u)) {
+#else
   if (!mIsInitialized) {
+#endif
     return false;
   }
 

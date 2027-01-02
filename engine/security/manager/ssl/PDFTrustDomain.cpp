@@ -11,6 +11,9 @@
 #include "nsComponentManagerUtils.h"
 #include "nsServiceManagerUtils.h"
 #include "pdf_trust_anchors/pdf_trust_anchors_ffi_generated.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::pkix;
 
@@ -99,9 +102,17 @@ pkix::Result PDFTrustDomain::GetCertTrust(EndEntityOrCA endEntityOrCA,
     return pkix::Result::FATAL_ERROR_LIBRARY_FAILURE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_pdf_revocation_action(
+          revocationState,
+          static_cast<int16_t>(nsICertStorage::STATE_ENFORCE))) {
+    return pkix::Result::ERROR_REVOKED_CERTIFICATE;
+  }
+#else
   if (revocationState == nsICertStorage::STATE_ENFORCE) {
     return pkix::Result::ERROR_REVOKED_CERTIFICATE;
   }
+#endif
 
   BackCert backCert(candidateCertDER, endEntityOrCA, nullptr);
   Result rv = backCert.Init();
@@ -143,6 +154,21 @@ pkix::Result PDFTrustDomain::IsChainValid(const DERArray& certChain, Time time,
 
 pkix::Result PDFTrustDomain::CheckSignatureDigestAlgorithm(
     DigestAlgorithm digestAlg, EndEntityOrCA, Time) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fbDig = fb_sec_pdf_digest_action(
+      static_cast<uint32_t>(digestAlg),
+      static_cast<uint32_t>(DigestAlgorithm::sha256),
+      static_cast<uint32_t>(DigestAlgorithm::sha384),
+      static_cast<uint32_t>(DigestAlgorithm::sha512),
+      static_cast<uint32_t>(DigestAlgorithm::sha1));
+  if (fbDig == 0) {
+    return Success;
+  }
+  if (fbDig == 1) {
+    return Result::ERROR_CERT_SIGNATURE_ALGORITHM_DISABLED;
+  }
+  return pkix::Result::FATAL_ERROR_LIBRARY_FAILURE;
+#else
   switch (digestAlg) {
     case DigestAlgorithm::sha256:  // fall through
     case DigestAlgorithm::sha384:  // fall through
@@ -152,13 +178,20 @@ pkix::Result PDFTrustDomain::CheckSignatureDigestAlgorithm(
       return Result::ERROR_CERT_SIGNATURE_ALGORITHM_DISABLED;
   }
   return pkix::Result::FATAL_ERROR_LIBRARY_FAILURE;
+#endif
 }
 
 pkix::Result PDFTrustDomain::CheckRSAPublicKeyModulusSizeInBits(
     EndEntityOrCA /*endEntityOrCA*/, unsigned int modulusSizeInBits) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_sec_pdf_rsa_bits_ok(modulusSizeInBits)) {
+    return pkix::Result::ERROR_INADEQUATE_KEY_SIZE;
+  }
+#else
   if (modulusSizeInBits < 2048u) {
     return pkix::Result::ERROR_INADEQUATE_KEY_SIZE;
   }
+#endif
   return Success;
 }
 
@@ -178,6 +211,15 @@ pkix::Result PDFTrustDomain::VerifyRSAPSSSignedData(
 
 pkix::Result PDFTrustDomain::CheckECDSACurveIsAcceptable(
     EndEntityOrCA /*endEntityOrCA*/, NamedCurve curve) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_pdf_curve_ok(static_cast<uint32_t>(curve),
+                          static_cast<uint32_t>(NamedCurve::secp256r1),
+                          static_cast<uint32_t>(NamedCurve::secp384r1),
+                          static_cast<uint32_t>(NamedCurve::secp521r1))) {
+    return Success;
+  }
+  return pkix::Result::ERROR_UNSUPPORTED_ELLIPTIC_CURVE;
+#else
   switch (curve) {
     case NamedCurve::secp256r1:  // fall through
     case NamedCurve::secp384r1:  // fall through
@@ -186,6 +228,7 @@ pkix::Result PDFTrustDomain::CheckECDSACurveIsAcceptable(
   }
 
   return pkix::Result::ERROR_UNSUPPORTED_ELLIPTIC_CURVE;
+#endif
 }
 
 pkix::Result PDFTrustDomain::VerifyECDSASignedData(

@@ -9,6 +9,9 @@
 #include "nsHttpHandler.h"
 #include "nsIPrincipal.h"
 #include "nsNetUtil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -54,8 +57,14 @@ nsHttpAuthManager::GetAuthIdentity(
     const nsACString& aAuthType, const nsACString& aRealm,
     const nsACString& aPath, nsAString& aUserDomain, nsAString& aUserName,
     nsAString& aUserPassword, bool aIsPrivate, nsIPrincipal* aPrincipal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  RefPtr<nsHttpAuthCache> auth_cache =
+      fb_http_authmgr_use_private(aIsPrivate ? 1u : 0u) ? mPrivateAuthCache
+                                                        : mAuthCache;
+#else
   RefPtr<nsHttpAuthCache> auth_cache =
       aIsPrivate ? mPrivateAuthCache : mAuthCache;
+#endif
   RefPtr<nsHttpAuthEntry> entry = nullptr;
   nsresult rv;
 
@@ -64,7 +73,11 @@ nsHttpAuthManager::GetAuthIdentity(
     aPrincipal->OriginAttributesRef().CreateSuffix(originSuffix);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_authmgr_lookup_by_path(static_cast<uint64_t>(aPath.Length()))) {
+#else
   if (!aPath.IsEmpty()) {
+#endif
     rv = auth_cache->GetAuthEntryForPath(aScheme, aHost, aPort, aPath,
                                          originSuffix, entry);
   } else {
@@ -95,8 +108,14 @@ nsHttpAuthManager::SetAuthIdentity(
     aPrincipal->OriginAttributesRef().CreateSuffix(originSuffix);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  RefPtr<nsHttpAuthCache> auth_cache =
+      fb_http_authmgr_use_private(aIsPrivate ? 1u : 0u) ? mPrivateAuthCache
+                                                        : mAuthCache;
+#else
   RefPtr<nsHttpAuthCache> auth_cache =
       aIsPrivate ? mPrivateAuthCache : mAuthCache;
+#endif
   return auth_cache->SetAuthEntry(aScheme, aHost, aPort, aPath, aRealm,
                                   ""_ns,  // credentials
                                   ""_ns,  // challenge
