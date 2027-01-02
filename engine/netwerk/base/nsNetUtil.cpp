@@ -3329,10 +3329,23 @@ static bool MayBeSecureUpgraded(nsIURI* aURI, nsILoadInfo* aLoadInfo,
 
 bool NS_WillUpgradeInsecureRequest(nsIURI* aURI, nsILoadInfo* aLoadInfo) {
   // These are the reasons checked first by ShouldSecureUpgradeNoHSTS.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isHttp = aURI->SchemeIs("http");
+  const bool mayUpg =
+      isHttp &&
+      MayBeSecureUpgraded(aURI, aLoadInfo, /* aRecordTelemetry */ false);
+  return fb_net_nu4_upgrade_insecure_ok(
+             isHttp ? 1u : 0u, mayUpg ? 1u : 0u,
+             (mayUpg && aLoadInfo->GetUpgradeInsecureRequests()) ? 1u : 0u,
+             (mayUpg && aLoadInfo->GetBrowserUpgradeInsecureRequests()) ? 1u
+                                                                        : 0u) !=
+         0;
+#else
   return aURI->SchemeIs("http") &&
          MayBeSecureUpgraded(aURI, aLoadInfo, /* aRecordTelemetry */ false) &&
          (aLoadInfo->GetUpgradeInsecureRequests() ||
           aLoadInfo->GetBrowserUpgradeInsecureRequests());
+#endif
 }
 
 // That function is a helper function of NS_ShouldSecureUpgrade to check if
@@ -3701,7 +3714,12 @@ bool NS_IsOffline() {
     ios->GetOffline(&offline);
     ios->GetConnectivity(&connectivity);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_nu4_offline_or_disconn(offline ? 1u : 0u,
+                                       connectivity ? 1u : 0u) != 0;
+#else
   return offline || !connectivity;
+#endif
 }
 
 bool NS_IsProcFilePath(nsIFile* aFile) {
@@ -3757,6 +3775,19 @@ bool NS_IsProcFilePath(nsIFile* aFile) {
 bool NS_ShouldClassifyChannel(nsIChannel* aChannel, ClassifyType aType) {
   auto pref =
       static_cast<ClassifierMode>(StaticPrefs::urlclassifier_enabled_mode());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_nu4_classify_skip_pref(
+          pref == ClassifierMode::Disabled ? 1u : 0u,
+          (aType == ClassifyType::SafeBrowsing &&
+           pref == ClassifierMode::AntiTracking)
+              ? 1u
+              : 0u,
+          (aType == ClassifyType::ETP && pref == ClassifierMode::SafeBrowsing)
+              ? 1u
+              : 0u) != 0) {
+    return false;
+  }
+#else
   if (pref == ClassifierMode::Disabled) {
     return false;
   }
@@ -3767,12 +3798,18 @@ bool NS_ShouldClassifyChannel(nsIChannel* aChannel, ClassifyType aType) {
   if (aType == ClassifyType::ETP && pref == ClassifierMode::SafeBrowsing) {
     return false;
   }
+#endif
 
   nsLoadFlags loadFlags;
   (void)aChannel->GetLoadFlags(&loadFlags);
   //  If our load flags dictate that we must let this channel through without
   //  URL classification, obey that here without performing more checks.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_nu4_classify_bypass(loadFlags,
+                                 nsIChannel::LOAD_BYPASS_URL_CLASSIFIER) != 0) {
+#else
   if (loadFlags & nsIChannel::LOAD_BYPASS_URL_CLASSIFIER) {
+#endif
     return false;
   }
 
@@ -3803,26 +3840,49 @@ bool NS_ShouldClassifyChannel(nsIChannel* aChannel, ClassifyType aType) {
   ExtContentPolicyType type = loadInfo->GetExternalContentPolicyType();
 
   // Skip classifying channel for safe browsing unless it is a top-level.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_nu4_classify_sb_skip(
+          aType == ClassifyType::SafeBrowsing ? 1u : 0u,
+          StaticPrefs::browser_safebrowsing_only_top_level() ? 1u : 0u,
+          ExtContentPolicy::TYPE_DOCUMENT == type ? 1u : 0u) != 0) {
+#else
   if (aType == ClassifyType::SafeBrowsing &&
       (StaticPrefs::browser_safebrowsing_only_top_level() &&
        ExtContentPolicy::TYPE_DOCUMENT != type)) {
+#endif
     return false;
   }
 
   // Skip classifying channel triggered by system unless it is a top-level
   // load.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_nu4_classify_sys_allow(
+             loadInfo->TriggeringPrincipal()->IsSystemPrincipal() ? 1u : 0u,
+             ExtContentPolicy::TYPE_DOCUMENT == type ? 1u : 0u) != 0;
+#else
   return !(loadInfo->TriggeringPrincipal()->IsSystemPrincipal() &&
            ExtContentPolicy::TYPE_DOCUMENT != type);
+#endif
 }
 
 namespace mozilla {
 namespace net {
 
 bool InScriptableRange(int64_t val) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_nu4_in_js_range_i64(val) != 0;
+#else
   return (val <= kJS_MAX_SAFE_INTEGER) && (val >= kJS_MIN_SAFE_INTEGER);
+#endif
 }
 
-bool InScriptableRange(uint64_t val) { return val <= kJS_MAX_SAFE_UINTEGER; }
+bool InScriptableRange(uint64_t val) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_nu4_in_js_range_u64(val) != 0;
+#else
+  return val <= kJS_MAX_SAFE_UINTEGER;
+#endif
+}
 
 nsresult GetParameterHTTP(const nsACString& aHeaderVal, const char* aParamName,
                           nsAString& aResult) {
@@ -3874,7 +3934,13 @@ bool IsSchemeChangePermitted(nsIURI* aOldURI, const nsACString& newScheme) {
   // special scheme, then return.
   // If url's scheme is not a special scheme and buffer is a
   // special scheme, then return.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_FAILED(rv) ||
+      fb_net_nu4_scheme_change_ok(SchemeIsSpecial(tmp) ? 1u : 0u,
+                                  SchemeIsSpecial(newScheme) ? 1u : 0u) == 0) {
+#else
   if (NS_FAILED(rv) || SchemeIsSpecial(tmp) != SchemeIsSpecial(newScheme)) {
+#endif
     return false;
   }
 
@@ -4429,8 +4495,14 @@ bool CheckPreloadAttrs(const nsAttrValue& aAs, const nsAString& aType,
     return true;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_nu4_preload_type_passthrough(
+          policyType == nsIContentPolicy::TYPE_INTERNAL_FETCH_PRELOAD ? 1u : 0u,
+          policyType == nsIContentPolicy::TYPE_TEXT ? 1u : 0u) != 0) {
+#else
   if (policyType == nsIContentPolicy::TYPE_INTERNAL_FETCH_PRELOAD ||
       policyType == nsIContentPolicy::TYPE_TEXT) {
+#endif
     return true;
   }
 

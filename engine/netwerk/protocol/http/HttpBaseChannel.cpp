@@ -5965,11 +5965,20 @@ nsresult HttpBaseChannel::SetupReplacementChannel(nsIURI* newURI,
 
   nsCOMPtr<nsIHttpChannel> httpChannel = do_QueryInterface(newChannel);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  ReplacementReason redirectType =
+      fb_net_hbc8_redirect_is_internal(
+          redirectFlags, nsIChannelEventSink::REDIRECT_INTERNAL |
+                             nsIChannelEventSink::REDIRECT_TRANSPARENT) != 0
+          ? ReplacementReason::InternalRedirect
+          : ReplacementReason::Redirect;
+#else
   ReplacementReason redirectType =
       redirectFlags & (nsIChannelEventSink::REDIRECT_INTERNAL |
                        nsIChannelEventSink::REDIRECT_TRANSPARENT)
           ? ReplacementReason::InternalRedirect
           : ReplacementReason::Redirect;
+#endif
   ReplacementChannelConfig config = CloneReplacementChannelConfig(
       preserveMethod, redirectFlags, redirectType);
   ConfigureReplacementChannel(newChannel, config, redirectType);
@@ -5984,10 +5993,20 @@ nsresult HttpBaseChannel::SetupReplacementChannel(nsIURI* newURI,
     // Internal redirects (e.g. a service worker serving a response from a
     // different URL) are not real cross-origin network hops, so they must not
     // count as cross-origin for canvas/CSS/media tainting.
+#ifdef MOZ_FIREBLOOD_GECKO
+    newTimedChannel->SetAllRedirectsSameOriginIgnoringInternal(
+        fb_net_hbc8_same_origin_ignore_internal(
+            config.timedChannelInfo->allRedirectsSameOriginIgnoringInternal()
+                ? 1u
+                : 0u,
+            redirectType == ReplacementReason::InternalRedirect ? 1u : 0u,
+            sameOriginWithOriginalUri ? 1u : 0u) != 0);
+#else
     newTimedChannel->SetAllRedirectsSameOriginIgnoringInternal(
         config.timedChannelInfo->allRedirectsSameOriginIgnoringInternal() &&
         (redirectType == ReplacementReason::InternalRedirect ||
          sameOriginWithOriginalUri));
+#endif
   }
 
   newChannel->SetLoadGroup(mLoadGroup);
@@ -6035,8 +6054,15 @@ nsresult HttpBaseChannel::SetupReplacementChannel(nsIURI* newURI,
 
   // convey the User-Agent header value
   // since we might be setting custom user agent from DevTools.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc8_ua_convey_ok(
+          httpInternal ? 1u : 0u,
+          mRequestMode == RequestMode::No_cors ? 1u : 0u,
+          redirectType == ReplacementReason::Redirect ? 1u : 0u) != 0) {
+#else
   if (httpInternal && mRequestMode == RequestMode::No_cors &&
       redirectType == ReplacementReason::Redirect) {
+#endif
     nsAutoCString oldUserAgent;
     nsresult hasHeader =
         mRequestHead.GetHeader(nsHttp::User_Agent, oldUserAgent);
@@ -6214,8 +6240,17 @@ bool HttpBaseChannel::ShouldTaintReplacementChannelOrigin(
     return true;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool taintInt =
+      NS_IsInternalSameURIRedirect(this, aNewChannel, aRedirectFlags);
+  const bool taintHsts =
+      !taintInt && NS_IsHSTSUpgradeRedirect(this, aNewChannel, aRedirectFlags);
+  if (fb_net_hbc8_taint_is_internal_or_hsts(taintInt ? 1u : 0u,
+                                            taintHsts ? 1u : 0u) != 0) {
+#else
   if (NS_IsInternalSameURIRedirect(this, aNewChannel, aRedirectFlags) ||
       NS_IsHSTSUpgradeRedirect(this, aNewChannel, aRedirectFlags)) {
+#endif
     return false;
   }
 
@@ -6474,7 +6509,12 @@ bool HttpBaseChannel::PerformCORSCheck() {
 
   // Step 2
   // If origin is null, then return failure. (Note: null, not 'null').
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc8_cors_fail_null(NS_FAILED(rv) ? 1u : 0u,
+                                 origin.IsVoid() ? 1u : 0u) != 0) {
+#else
   if (NS_FAILED(rv) || origin.IsVoid()) {
+#endif
     return false;
   }
 
@@ -6482,8 +6522,14 @@ bool HttpBaseChannel::PerformCORSCheck() {
   // If request’s credentials mode is not "include"
   // and origin is `*`, then return success.
   uint32_t cookiePolicy = mLoadInfo->GetCookiePolicy();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc8_cors_wildcard_ok(
+          cookiePolicy == nsILoadInfo::SEC_COOKIES_INCLUDE ? 1u : 0u,
+          origin.EqualsLiteral("*") ? 1u : 0u) != 0) {
+#else
   if (cookiePolicy != nsILoadInfo::SEC_COOKIES_INCLUDE &&
       origin.EqualsLiteral("*")) {
+#endif
     return true;
   }
 
@@ -6561,7 +6607,15 @@ HttpBaseChannel::BodyInfoAccessAllowedCheck(nsIPrincipal* aOrigin,
   //     result of minimizing a supported MIME type given mimeType.
   dom::RequestMode requestMode;
   MOZ_ALWAYS_SUCCEEDS(GetRequestMode(&requestMode));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc8_body_info_allow_all(
+          requestMode == RequestMode::Navigate ? 1u : 0u,
+          (requestMode == RequestMode::Navigate && LoadAllRedirectsSameOrigin())
+              ? 1u
+              : 0u) != 0) {
+#else
   if (requestMode != RequestMode::Navigate || LoadAllRedirectsSameOrigin()) {
+#endif
     *_retval = BodyInfoAccess::ALLOW_ALL;
     return NS_OK;
   }
@@ -6590,8 +6644,14 @@ HttpBaseChannel::TimingAllowCheck(nsIPrincipal* aOrigin, bool* _retval) {
                                                 serializedOrigin, mLoadInfo);
 
   // All redirects are same origin
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc8_tao_same_origin_ok(
+          sameOrigin ? 1u : 0u, serializedOrigin.IsEmpty() ? 1u : 0u,
+          serializedOrigin.EqualsLiteral("null") ? 1u : 0u) != 0) {
+#else
   if (sameOrigin && (!serializedOrigin.IsEmpty() &&
                      !serializedOrigin.EqualsLiteral("null"))) {
+#endif
     *_retval = true;
     return NS_OK;
   }
@@ -7134,7 +7194,14 @@ nsresult HttpBaseChannel::CheckRedirectLimit(nsIURI* aNewURI,
     // to work.
     static const int8_t kMinInternalRedirects = 5;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_hbc8_redir_internal_limit(
+            static_cast<int32_t>(mInternalRedirectCount),
+            static_cast<int32_t>(mRedirectionLimit),
+            static_cast<int32_t>(kMinInternalRedirects)) != 0) {
+#else
     if (mInternalRedirectCount >= (mRedirectionLimit + kMinInternalRedirects)) {
+#endif
       LOG(("internal redirection limit reached!\n"));
       return NS_ERROR_REDIRECT_LOOP;
     }
@@ -7145,7 +7212,13 @@ nsresult HttpBaseChannel::CheckRedirectLimit(nsIURI* aNewURI,
                                nsIChannelEventSink::REDIRECT_PERMANENT |
                                nsIChannelEventSink::REDIRECT_STS_UPGRADE));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc8_redir_limit_reached(
+          static_cast<int32_t>(mRedirectCount),
+          static_cast<int32_t>(mRedirectionLimit)) != 0) {
+#else
   if (mRedirectCount >= mRedirectionLimit) {
+#endif
     LOG(("redirection limit reached!\n"));
     return NS_ERROR_REDIRECT_LOOP;
   }

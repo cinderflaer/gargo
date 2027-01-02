@@ -2502,7 +2502,12 @@ nsresult nsHttpTransaction::ParseLineSegment(char* segment, uint32_t len) {
     // parsed the status line yet, then parse the contents
     // of mLineBuf.
     mLineBuf.Truncate(mLineBuf.Length() - 1);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_htx2_cont_line_parse(mHaveStatusLine ? 1u : 0u,
+                                    static_cast<uint8_t>(*segment)) != 0) {
+#else
     if (!mHaveStatusLine || (*segment != ' ' && *segment != '\t')) {
+#endif
       nsresult rv = ParseLine(mLineBuf);
       mLineBuf.Truncate();
       if (NS_FAILED(rv)) {
@@ -2608,7 +2613,11 @@ nsresult nsHttpTransaction::ParseLineSegment(char* segment, uint32_t len) {
         }
       }
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_htx2_ignore_1xx(static_cast<uint32_t>(status)) != 0) {
+#else
     if ((status != 101) && (status / 100 == 1)) {
+#endif
       LOG(("ignoring 1xx response except 101 and 103\n"));
       mHaveStatusLine = false;
       mHttpResponseMatched = false;
@@ -2747,7 +2756,11 @@ nsresult nsHttpTransaction::ParseHead(char* buf, uint32_t count,
 
 bool nsHttpTransaction::HandleWebTransportResponse(uint16_t aStatus) {
   MOZ_ASSERT(mIsForWebTransport);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_htx2_wt_status_ok(static_cast<uint32_t>(aStatus)) == 0) {
+#else
   if (!(aStatus >= 200 && aStatus < 300)) {
+#endif
     return false;
   }
   LOG(("HandleWebTransportResponse mConnection=%p", mConnection.get()));
@@ -2929,8 +2942,15 @@ nsresult nsHttpTransaction::HandleContentStart() {
           // source is non-null, so a 421 must be surfaced as-is. See
           // https://fetch.spec.whatwg.org/#concept-http-network-or-cache-fetch
           // step 17.
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_net_htx2_421_can_restart(
+                  static_cast<uint32_t>(mRestartCount), mCaps,
+                  NS_HTTP_STICKY_CONNECTION,
+                  mRequestBodyIsStreaming ? 1u : 0u) != 0) {
+#else
           if (!mRestartCount && !(mCaps & NS_HTTP_STICKY_CONNECTION) &&
               !mRequestBodyIsStreaming) {
+#endif
             mCaps &= ~NS_HTTP_ALLOW_KEEPALIVE;
             mForceRestart = true;  // force restart has built in loop protection
             return NS_ERROR_NET_RESET;
@@ -2938,7 +2958,13 @@ nsresult nsHttpTransaction::HandleContentStart() {
           break;
         case 425:
           LOG(("Too Early."));
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_net_htx2_425_can_restart(
+                  mEarlyDataDisposition == EARLY_425 ? 1u : 0u,
+                  mDoNotTryEarlyData ? 1u : 0u) != 0) {
+#else
           if ((mEarlyDataDisposition == EARLY_425) && !mDoNotTryEarlyData) {
+#endif
             mDoNotTryEarlyData = true;
             mForceRestart = true;  // force restart has built in loop protection
             if (mConnection->Version() >= HttpVersion::v2_0) {
@@ -3014,7 +3040,11 @@ nsresult nsHttpTransaction::HandleContentStart() {
           mConnection->DontReuse();
         }
         // Ignore server specified Content-Length.
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_net_htx2_chunked_with_cl(mContentLength) != 0) {
+#else
         if (mContentLength != int64_t(-1)) {
+#endif
           LOG(("nsHttpTransaction %p chunked with C-L ignores C-L\n", this));
           mContentLength = -1;
           if (mConnection) {
@@ -3062,8 +3092,14 @@ nsresult nsHttpTransaction::HandleContent(char* buf, uint32_t count,
     // headers. So, unless the connection is persistent, we must make
     // allowances for a possibly invalid Content-Length header. Thus, if
     // NOT persistent, we simply accept everything in |buf|.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_htx2_cl_strict_read(
+            mConnection->IsPersistent() ? 1u : 0u, mPreserveStream ? 1u : 0u,
+            mHttpVersion >= HttpVersion::v1_1 ? 1u : 0u) != 0) {
+#else
     if (mConnection->IsPersistent() || mPreserveStream ||
         mHttpVersion >= HttpVersion::v1_1) {
+#endif
       int64_t remaining = mContentLength - mContentRead;
       *contentRead = uint32_t(std::min<int64_t>(count, remaining));
       *contentRemaining = count - *contentRead;
@@ -3142,8 +3178,14 @@ nsresult nsHttpTransaction::ProcessData(char* buf, uint32_t count,
     } while (rv == NS_ERROR_NET_INTERRUPT);
 
     mCurrentHttpResponseHeaderSize += bytesConsumed;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_htx2_hdr_size_exceeded(
+            mCurrentHttpResponseHeaderSize,
+            StaticPrefs::network_http_max_response_header_size()) != 0) {
+#else
     if (mCurrentHttpResponseHeaderSize >
         StaticPrefs::network_http_max_response_header_size()) {
+#endif
       LOG(("nsHttpTransaction %p The response header exceeds the limit.\n",
            this));
       return NS_ERROR_FILE_TOO_BIG;
@@ -3185,8 +3227,17 @@ nsresult nsHttpTransaction::ProcessData(char* buf, uint32_t count,
     if (NS_FAILED(rv)) return rv;
     // we may have read more than our share, in which case we must give
     // the excess bytes back to the connection
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_htx2_push_back_needed(
+            mResponseIsComplete ? 1u : 0u, countRemaining,
+            (mResponseIsComplete && countRemaining &&
+             mConnection->Version() == HttpVersion::v3_0)
+                ? 1u
+                : 0u) != 0) {
+#else
     if (mResponseIsComplete && countRemaining &&
         (mConnection->Version() != HttpVersion::v3_0)) {
+#endif
       MOZ_ASSERT(mConnection);
       rv = mConnection->PushBack(buf + *countRead, countRemaining);
       NS_ENSURE_SUCCESS(rv, rv);
@@ -3801,9 +3852,19 @@ void nsHttpTransaction::RemoveSSLTokens(nsITransportSecurityInfo* aSecInfo) {
 bool nsHttpTransaction::Do0RTT(bool aCanSendEarlyData) {
   LOG(("nsHttpTransaction::Do0RTT [aCanSendEarlyData=%d]", aCanSendEarlyData));
   mResumptionAttempted = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool earlySafe = aCanSendEarlyData && mRequestHead->IsSafeMethod();
+  const bool proxyInProg =
+      (earlySafe && !mDoNotTryEarlyData && mConnection &&
+       mConnection->IsProxyConnectInProgress());
+  if (fb_net_htx2_do_0rtt_ok(aCanSendEarlyData ? 1u : 0u, earlySafe ? 1u : 0u,
+                             mDoNotTryEarlyData ? 1u : 0u,
+                             proxyInProg ? 1u : 0u) != 0) {
+#else
   if (aCanSendEarlyData && mRequestHead->IsSafeMethod() &&
       !mDoNotTryEarlyData &&
       (!mConnection || !mConnection->IsProxyConnectInProgress())) {
+#endif
     m0RTTInProgress = true;
   }
   return m0RTTInProgress;

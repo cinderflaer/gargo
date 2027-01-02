@@ -31710,6 +31710,62 @@ int32_t fb_net_hcm2_throttle_active_skip(uint32_t enabled);
 int32_t fb_net_hcm2_should_throttle_entry(uint32_t inhibits, uint32_t enabled);
 int32_t fb_net_hcm2_should_throttle_ret(uint32_t stop, uint32_t in_window);
 
+/* ---------- GARGO Wave 123: netwerk (HttpBaseChannel / nsHttpTransaction / nsNetUtil / nsIOService / nsHttpConnectionMgr) ---------- */
+int32_t fb_net_hbc8_redirect_is_internal(uint32_t flags, uint32_t mask);
+int32_t fb_net_hbc8_same_origin_ignore_internal(uint32_t prev, uint32_t is_int, uint32_t same_orig);
+int32_t fb_net_hbc8_ua_convey_ok(uint32_t has_int, uint32_t is_nocors, uint32_t is_redir);
+int32_t fb_net_hbc8_taint_is_internal_or_hsts(uint32_t is_int, uint32_t is_hsts);
+int32_t fb_net_hbc8_cors_fail_null(uint32_t failed, uint32_t is_void);
+int32_t fb_net_hbc8_cors_wildcard_ok(uint32_t is_include, uint32_t is_star);
+int32_t fb_net_hbc8_body_info_allow_all(uint32_t is_nav, uint32_t all_same_orig);
+int32_t fb_net_hbc8_tao_same_origin_ok(uint32_t same_orig, uint32_t is_empty, uint32_t is_null_str);
+int32_t fb_net_hbc8_redir_internal_limit(int32_t count, int32_t limit, int32_t min_extra);
+int32_t fb_net_hbc8_redir_limit_reached(int32_t count, int32_t limit);
+
+int32_t fb_net_htx2_cont_line_parse(uint32_t have_status, uint8_t ch);
+int32_t fb_net_htx2_ignore_1xx(uint32_t status);
+int32_t fb_net_htx2_wt_status_ok(uint32_t status);
+int32_t fb_net_htx2_421_can_restart(uint32_t restart_cnt, uint32_t caps, uint32_t sticky_mask, uint32_t streaming);
+int32_t fb_net_htx2_425_can_restart(uint32_t is_early_425, uint32_t no_early);
+int32_t fb_net_htx2_cl_strict_read(uint32_t is_persist, uint32_t preserve, uint32_t ver_ge_11);
+int32_t fb_net_htx2_push_back_needed(uint32_t complete, uint32_t remaining, uint32_t is_h3);
+int32_t fb_net_htx2_hdr_size_exceeded(uint32_t cur_size, uint32_t max_size);
+int32_t fb_net_htx2_do_0rtt_ok(uint32_t can_send, uint32_t is_safe, uint32_t no_early, uint32_t proxy_conn);
+int32_t fb_net_htx2_chunked_with_cl(int64_t content_len);
+
+int32_t fb_net_nu4_upgrade_insecure_ok(uint32_t is_http, uint32_t may_upg, uint32_t csp_uir, uint32_t browser_uir);
+int32_t fb_net_nu4_offline_or_disconn(uint32_t offline, uint32_t conn);
+int32_t fb_net_nu4_classify_skip_pref(uint32_t is_disabled, uint32_t is_sb_at, uint32_t is_etp_sb);
+int32_t fb_net_nu4_classify_bypass(uint32_t load_flags, uint32_t bypass_flag);
+int32_t fb_net_nu4_classify_sb_skip(uint32_t is_sb, uint32_t only_top, uint32_t is_doc);
+int32_t fb_net_nu4_classify_sys_allow(uint32_t is_sys, uint32_t is_doc);
+int32_t fb_net_nu4_in_js_range_i64(int64_t val);
+int32_t fb_net_nu4_in_js_range_u64(uint64_t val);
+int32_t fb_net_nu4_scheme_change_ok(uint32_t old_special, uint32_t new_special);
+int32_t fb_net_nu4_preload_type_passthrough(uint32_t is_fetch, uint32_t is_text);
+
+int32_t fb_net_ios6_shutdown_teardown_start(uint32_t http_sd, uint32_t offline_pc);
+int32_t fb_net_ios6_is_dynamic_flags(uint32_t flags, uint32_t dyn_mask);
+int32_t fb_net_ios6_chain_done(uint32_t res);
+int32_t fb_net_ios6_link_ev_disabled(uint32_t manage);
+int32_t fb_net_ios6_teardown_mark_start(uint32_t http_sd);
+int32_t fb_net_ios6_teardown_go_offline(uint32_t offline);
+int32_t fb_net_ios6_escape_failed(uint32_t ok);
+int32_t fb_net_ios6_lna_priv_match(uint32_t eq);
+int32_t fb_net_ios6_lna_local_match(uint32_t eq);
+int32_t fb_net_ios6_proto_remove_ok(uint32_t removed);
+
+int32_t fb_net_hcm3_resume_bg_unthrottled(uint32_t empty);
+int32_t fb_net_hcm3_resume_excl_active(uint32_t excl, uint32_t key_eq);
+int32_t fb_net_hcm3_add_conn_unique(uint32_t has_conn, uint32_t contains);
+int32_t fb_net_hcm3_entry_avail(uint32_t has_ent, uint32_t avail);
+int32_t fb_net_hcm3_wc_avail(uint32_t has_ent, uint32_t avail);
+int32_t fb_net_hcm3_reg_coalesce_skip(uint32_t has_ci, uint32_t can_act);
+int32_t fb_net_hcm3_wc_same_ent(uint32_t same);
+int32_t fb_net_hcm3_find_tx_found(int32_t idx);
+int32_t fb_net_hcm3_rm_not_urgent(uint32_t caps, uint32_t urgent_flag);
+int32_t fb_net_hcm3_stats_skip_empty(uint32_t is_empty);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

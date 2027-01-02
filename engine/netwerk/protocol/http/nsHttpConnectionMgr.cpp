@@ -4498,7 +4498,12 @@ void nsHttpConnectionMgr::ResumeBackgroundThrottledTransactions() {
     DestroyThrottleTicker();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hcm3_resume_bg_unthrottled(
+          mActiveTransactions[false].IsEmpty() ? 1u : 0u) != 0) {
+#else
   if (!mActiveTransactions[false].IsEmpty()) {
+#endif
     ResumeReadOf(mActiveTransactions[false], true);
   } else {
     ResumeReadOf(mActiveTransactions[true], true);
@@ -4510,7 +4515,13 @@ void nsHttpConnectionMgr::ResumeReadOf(
         hashtable,
     bool excludeForActiveTab) {
   for (const auto& entry : hashtable) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_hcm3_resume_excl_active(
+            excludeForActiveTab ? 1u : 0u,
+            entry.GetKey() == mCurrentBrowserId ? 1u : 0u) != 0) {
+#else
     if (excludeForActiveTab && entry.GetKey() == mCurrentBrowserId) {
+#endif
       // These have never been throttled (never stopped reading)
       continue;
     }
@@ -4542,7 +4553,13 @@ void nsHttpConnectionMgr::NotifyConnectionOfBrowserIdChange(
 
         for (const auto& t : *trans) {
           RefPtr<nsAHttpConnection> conn = t->Connection();
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_net_hcm3_add_conn_unique(
+                  conn ? 1u : 0u,
+                  (conn && connections.Contains(conn)) ? 1u : 0u) != 0) {
+#else
           if (conn && !connections.Contains(conn)) {
+#endif
             connections.AppendElement(conn);
           }
         }
@@ -4692,7 +4709,14 @@ ConnectionEntry* nsHttpConnectionMgr::GetOrCreateConnectionEntry(
   // step 1
   LOG(("GetOrCreateConnectionEntry step 1"));
   ConnectionEntry* specificEnt = mCT.GetWeak(specificCI->HashKey());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hcm3_entry_avail(
+          specificEnt ? 1u : 0u,
+          (specificEnt && specificEnt->AvailableForDispatchNow()) ? 1u : 0u) !=
+      0) {
+#else
   if (specificEnt && specificEnt->AvailableForDispatchNow()) {
+#endif
     if (aAvailableForDispatchNow) {
       *aAvailableForDispatchNow = true;
     }
@@ -4749,7 +4773,15 @@ ConnectionEntry* nsHttpConnectionMgr::GetOrCreateConnectionEntry(
         specificCI->CreateWildCard(getter_AddRefs(wildCardProxyCI));
     MOZ_ASSERT(NS_SUCCEEDED(rv));
     ConnectionEntry* wildCardEnt = mCT.GetWeak(wildCardProxyCI->HashKey());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_hcm3_wc_avail(
+            wildCardEnt ? 1u : 0u,
+            (wildCardEnt && wildCardEnt->AvailableForDispatchNow()) ? 1u
+                                                                    : 0u) !=
+        0) {
+#else
     if (wildCardEnt && wildCardEnt->AvailableForDispatchNow()) {
+#endif
       if (aAvailableForDispatchNow) {
         *aAvailableForDispatchNow = true;
       }
@@ -5015,7 +5047,12 @@ void nsHttpConnectionMgr::RegisterOriginCoalescingKey(HttpConnectionBase* conn,
                                                       int32_t port) {
   MOZ_ASSERT(OnSocketThread(), "not on socket thread");
   nsHttpConnectionInfo* ci = conn ? conn->ConnectionInfo() : nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hcm3_reg_coalesce_skip(
+          ci ? 1u : 0u, (ci && conn->CanDirectlyActivate()) ? 1u : 0u) != 0) {
+#else
   if (!ci || !conn->CanDirectlyActivate()) {
+#endif
     return;
   }
 
@@ -5138,7 +5175,11 @@ bool nsHttpConnectionMgr::MoveToWildCardConnEntry(
   bool isWildcard = false;
   ConnectionEntry* wcEnt =
       GetOrCreateConnectionEntry(wildCardCI, true, false, false, &isWildcard);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hcm3_wc_same_ent(wcEnt == ent ? 1u : 0u) != 0) {
+#else
   if (wcEnt == ent) {
+#endif
     // nothing to do!
     LOG(("nothing to do "));
     return true;
@@ -5179,7 +5220,11 @@ bool nsHttpConnectionMgr::RemoveTransFromConnEntry(nsHttpTransaction* aTrans,
   LOG(("nsHttpConnectionMgr::RemoveTransFromConnEntry: trans=%p ci=%s", aTrans,
        PromiseFlatCString(aHashKey).get()));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hcm3_stats_skip_empty(aHashKey.IsEmpty() ? 1u : 0u) != 0) {
+#else
   if (aHashKey.IsEmpty()) {
+#endif
     return false;
   }
 
@@ -5220,7 +5265,11 @@ nsHttpConnectionMgr::FindTransactionHelper(bool removeWhenFound,
       pendingQ ? pendingQ->IndexOf(aTrans, 0, PendingComparator()) : -1;
 
   RefPtr<PendingTransactionInfo> info;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hcm3_find_tx_found(index) != 0) {
+#else
   if (index != -1) {
+#endif
     info = (*pendingQ)[index];
 #ifdef MOZ_FIREBLOOD_GECKO
     if (fb_http_cmgr9_find_tx_remove_ok(index, removeWhenFound ? 1u : 0u) !=
@@ -5229,7 +5278,12 @@ nsHttpConnectionMgr::FindTransactionHelper(bool removeWhenFound,
     if (removeWhenFound) {
 #endif
       pendingQ->RemoveElementAt(index);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_hcm3_rm_not_urgent(aTrans->Caps(), NS_HTTP_URGENT_START) !=
+          0) {
+#else
       if (!(aTrans->Caps() & NS_HTTP_URGENT_START)) {
+#endif
         aEnt->OnPendingTransactionRemovedFromTable();
       }
     }

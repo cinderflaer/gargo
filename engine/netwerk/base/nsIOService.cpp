@@ -1709,11 +1709,21 @@ NS_IMETHODIMP
 nsIOService::Observe(nsISupports* subject, const char* topic,
                      const char16_t* data) {
   if (!strcmp(topic, kProfileChangeNetTeardownTopic)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_ios6_teardown_mark_start(mHttpHandlerAlreadyShutingDown ? 1u
+                                                                       : 0u) !=
+        0) {
+#else
     if (!mHttpHandlerAlreadyShutingDown) {
+#endif
       mNetTearingDownStarted = PR_IntervalNow();
     }
     mHttpHandlerAlreadyShutingDown = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_ios6_teardown_go_offline(mOffline ? 1u : 0u) != 0) {
+#else
     if (!mOffline) {
+#endif
       mOfflineForProfileChange = true;
       SetOfflineInternal(true);
     }
@@ -1740,7 +1750,13 @@ nsIOService::Observe(nsISupports* subject, const char* topic,
     // online after this point.
     mShutdown = true;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_ios6_shutdown_teardown_start(
+            mHttpHandlerAlreadyShutingDown ? 1u : 0u,
+            mOfflineForProfileChange ? 1u : 0u) != 0) {
+#else
     if (!mHttpHandlerAlreadyShutingDown && !mOfflineForProfileChange) {
+#endif
       mNetTearingDownStarted = PR_IntervalNow();
     }
     mHttpHandlerAlreadyShutingDown = false;
@@ -1810,7 +1826,13 @@ nsIOService::ProtocolHasFlags(nsIURI* uri, uint32_t flags, bool* result) {
   auto handler = LookupProtocolHandler(scheme);
 
   uint32_t protocolFlags;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ios6_is_dynamic_flags(flags,
+                                   nsIProtocolHandler::DYNAMIC_URI_FLAGS) !=
+      0) {
+#else
   if (flags & nsIProtocolHandler::DYNAMIC_URI_FLAGS) {
+#endif
     AssertIsOnMainThread();
     rv = handler.DynamicProtocolFlags(uri, &protocolFlags);
     NS_ENSURE_SUCCESS(rv, rv);
@@ -1831,7 +1853,11 @@ nsIOService::URIChainHasFlags(nsIURI* uri, uint32_t flags, bool* result) {
   nsresult rv = ProtocolHasFlags(uri, flags, result);
   NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ios6_chain_done(*result ? 1u : 0u) != 0) {
+#else
   if (*result) {
+#endif
     return rv;
   }
 
@@ -1913,7 +1939,11 @@ nsresult nsIOService::OnNetworkLinkEvent(const char* data) {
     return NS_ERROR_FAILURE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ios6_link_ev_disabled(mManageLinkStatus ? 1u : 0u) != 0) {
+#else
   if (!mManageLinkStatus) {
+#endif
     LOG(("nsIOService::OnNetworkLinkEvent mManageLinkStatus=false\n"));
     return NS_OK;
   }
@@ -1971,7 +2001,13 @@ nsIOService::EscapeString(const nsACString& aString, uint32_t aEscapeType,
   nsAutoCString stringCopy(aString);
   nsCString result;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ios6_escape_failed(
+          NS_Escape(stringCopy, result, (nsEscapeMask)aEscapeType) ? 1u : 0u) !=
+      0) {
+#else
   if (!NS_Escape(stringCopy, result, (nsEscapeMask)aEscapeType)) {
+#endif
     return NS_ERROR_OUT_OF_MEMORY;
   }
 
@@ -2340,9 +2376,16 @@ nsIOService::UnregisterProtocolHandler(const nsACString& aScheme) {
   ToLowerCase(scheme);
 
   AutoWriteLock lock(mLock);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_ios6_proto_remove_ok(
+             mRuntimeProtocolHandlers.Remove(scheme) ? 1u : 0u) != 0
+             ? NS_OK
+             : NS_ERROR_FACTORY_NOT_REGISTERED;
+#else
   return mRuntimeProtocolHandlers.Remove(scheme)
              ? NS_OK
              : NS_ERROR_FACTORY_NOT_REGISTERED;
+#endif
 }
 
 NS_IMETHODIMP
@@ -2413,14 +2456,24 @@ nsIOService::GetOverridenIpAddressSpace(
   }
 
   for (const auto& ipAddr : mPrivateAddressSpaceOverridesList) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_ios6_lna_priv_match(addrPortString.Equals(ipAddr) ? 1u : 0u) !=
+        0) {
+#else
     if (addrPortString.Equals(ipAddr)) {
+#endif
       *aIpAddressSpace = nsILoadInfo::IPAddressSpace::Private;
       return NS_OK;
     }
   }
 
   for (const auto& ipAddr : mLocalAddressSpaceOverrideList) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_ios6_lna_local_match(addrPortString.Equals(ipAddr) ? 1u : 0u) !=
+        0) {
+#else
     if (addrPortString.Equals(ipAddr)) {
+#endif
       *aIpAddressSpace = nsILoadInfo::IPAddressSpace::Local;
       return NS_OK;
     }
