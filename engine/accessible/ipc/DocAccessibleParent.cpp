@@ -807,14 +807,23 @@ mozilla::ipc::IPCResult DocAccessibleParent::ProcessTextChangeEvent(
   ACQUIRE_ANDROID_LOCK
 
   RemoteAccessible* target = GetAccessible(aID);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_no_text_target(target ? 1 : 0) != 0) {
+#else
   if (!target) {
+#endif
     NS_ERROR("text change event target is unknown!");
     return IPC_OK();
   }
 
   PlatformTextChangeEvent(target, aStr, aStart, aLen, aIsInsert, aFromUser);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_no_acc_obs(nsCoreUtils::AccEventObserversExist() ? 1 : 0) !=
+      0) {
+#else
   if (!nsCoreUtils::AccEventObserversExist()) {
+#endif
     return IPC_OK();
   }
 
@@ -875,7 +884,11 @@ mozilla::ipc::IPCResult DocAccessibleParent::RecvMutationEvents(
       default:
         break;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_dap_mut_result_fail(result ? 1 : 0) != 0) {
+#else
     if (!result) {
+#endif
       return result;
     }
   }
@@ -886,7 +899,12 @@ mozilla::ipc::IPCResult DocAccessibleParent::RecvMutationEvents(
 mozilla::ipc::IPCResult DocAccessibleParent::RecvRequestAckMutationEvents() {
   ACQUIRE_ANDROID_LOCK
   if (!mShutdown) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_dap_need_init_tree(mShutdown ? 1 : 0,
+                                     mIsInitialTreeDone ? 1 : 0) != 0) {
+#else
     if (!mIsInitialTreeDone) {
+#endif
       // This is the first request for an ACK, which means we now have the
       // initial tree.
       mIsInitialTreeDone = true;
@@ -909,14 +927,23 @@ mozilla::ipc::IPCResult DocAccessibleParent::RecvSelectionEvent(
   if (mShutdown) {
     return IPC_OK();
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_sel_ev_bad_type(aType, nsIAccessibleEvent::EVENT_LAST_ENTRY) !=
+      0) {
+#else
   if (aType == 0 || aType >= nsIAccessibleEvent::EVENT_LAST_ENTRY) {
+#endif
     MOZ_ASSERT_UNREACHABLE("Invalid event");
     return IPC_FAIL(this, "Invalid event");
   }
 
   RemoteAccessible* target = GetAccessible(aID);
   RemoteAccessible* widget = GetAccessible(aWidgetID);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_sel_ev_missing(target ? 1 : 0, widget ? 1 : 0) != 0) {
+#else
   if (!target || !widget) {
+#endif
     NS_ERROR("invalid id in selection event");
     return IPC_OK();
   }
@@ -942,13 +969,22 @@ mozilla::ipc::IPCResult DocAccessibleParent::RecvScrollingEvent(
   if (mShutdown) {
     return IPC_OK();
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_scroll_ev_bad_type(
+          aType, nsIAccessibleEvent::EVENT_LAST_ENTRY) != 0) {
+#else
   if (aType == 0 || aType >= nsIAccessibleEvent::EVENT_LAST_ENTRY) {
+#endif
     MOZ_ASSERT_UNREACHABLE("Invalid event");
     return IPC_FAIL(this, "Invalid event");
   }
 
   RemoteAccessible* target = GetAccessible(aID);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_no_scroll_target(target ? 1 : 0) != 0) {
+#else
   if (!target) {
+#endif
     NS_ERROR("no proxy for event!");
     return IPC_OK();
   }
@@ -991,12 +1027,21 @@ mozilla::ipc::IPCResult DocAccessibleParent::RecvCache(
 
   for (auto& entry : aData) {
     RemoteAccessible* remote = GetAccessible(entry.ID());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_dap_no_cache_remote(remote ? 1 : 0) != 0) {
+#else
     if (!remote) {
+#endif
       MOZ_ASSERT_UNREACHABLE("No remote found!");
       continue;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_dap_cache_apply_fail(
+            remote->ApplyCache(aUpdateType, entry.Fields()) ? 1 : 0) != 0) {
+#else
     if (!remote->ApplyCache(aUpdateType, entry.Fields())) {
+#endif
       return IPC_FAIL(this, "Invalid cache data");
     }
   }
@@ -1018,7 +1063,11 @@ mozilla::ipc::IPCResult DocAccessibleParent::RecvSelectedAccessiblesChanged(
 
   for (auto& id : aSelectedIDs) {
     RemoteAccessible* remote = GetAccessible(id);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_dap_no_sel_chg_remote(remote ? 1 : 0) != 0) {
+#else
     if (!remote) {
+#endif
       MOZ_ASSERT_UNREACHABLE("No remote found!");
       continue;
     }
@@ -1028,7 +1077,11 @@ mozilla::ipc::IPCResult DocAccessibleParent::RecvSelectedAccessiblesChanged(
 
   for (auto& id : aUnselectedIDs) {
     RemoteAccessible* remote = GetAccessible(id);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_dap_no_unsel_chg_remote(remote ? 1 : 0) != 0) {
+#else
     if (!remote) {
+#endif
       MOZ_ASSERT_UNREACHABLE("No remote found!");
       continue;
     }
@@ -1061,7 +1114,11 @@ mozilla::ipc::IPCResult DocAccessibleParent::RecvAnnouncementEvent(
   }
 
   RemoteAccessible* target = GetAccessible(aID);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_no_announce_target(target ? 1 : 0) != 0) {
+#else
   if (!target) {
+#endif
     NS_ERROR("no proxy for event!");
     return IPC_OK();
   }
@@ -1090,7 +1147,11 @@ mozilla::ipc::IPCResult DocAccessibleParent::RecvTextSelectionChangeEvent(
   }
 
   RemoteAccessible* target = GetAccessible(aID);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_no_text_sel_target(target ? 1 : 0) != 0) {
+#else
   if (!target) {
+#endif
     NS_ERROR("no proxy for event!");
     return IPC_OK();
   }
@@ -1127,13 +1188,26 @@ mozilla::ipc::IPCResult DocAccessibleParent::RecvRoleChangedEvent(
   if (mShutdown) {
     return IPC_OK();
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_role_idx_invalid(
+          aria::IsRoleMapIndexValid(aRoleMapEntryIndex) ? 1 : 0) != 0) {
+#else
   if (!aria::IsRoleMapIndexValid(aRoleMapEntryIndex)) {
+#endif
     MOZ_ASSERT_UNREACHABLE("Invalid role map entry index");
     return IPC_FAIL(this, "Invalid role map entry index");
   }
 
   const nsRoleMapEntry* entry = aria::GetRoleMapFromIndex(aRoleMapEntryIndex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_role_disallowed(
+          entry ? 1 : 0,
+          (entry && nsAccUtils::IsARIARoleAllowedOnContentDoc(entry->role))
+              ? 1
+              : 0) != 0) {
+#else
   if (entry && !nsAccUtils::IsARIARoleAllowedOnContentDoc(entry->role)) {
+#endif
     return IPC_FAIL(this, "Invalid role on document");
   }
   mRoleMapEntryIndex = aRoleMapEntryIndex;
@@ -1151,7 +1225,11 @@ mozilla::ipc::IPCResult DocAccessibleParent::RecvBindChildDoc(
   // One document should never directly be the child of another.
   // We should always have at least an outer doc accessible in between.
   MOZ_ASSERT(aID);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_bind_id_zero(aID) != 0) return IPC_FAIL(this, "ID is 0!");
+#else
   if (!aID) return IPC_FAIL(this, "ID is 0!");
+#endif
 
   if (mShutdown) {
     return IPC_OK();
@@ -1160,12 +1238,22 @@ mozilla::ipc::IPCResult DocAccessibleParent::RecvBindChildDoc(
   MOZ_ASSERT(CheckDocTree());
 
   auto childDoc = static_cast<DocAccessibleParent*>(aChildDoc.get());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_child_doc_sd(childDoc->IsShutdown() ? 1 : 0) != 0) {
+#else
   if (childDoc->IsShutdown()) {
+#endif
     return IPC_FAIL(this, "Attempt to bind a shutdown child doc");
   }
   RefPtr<dom::WindowGlobalParent> embedderWgp =
       childDoc->GetBrowsingContext()->GetEmbedderWindowGlobal();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_embedder_mismatch(
+          embedderWgp ? 1 : 0, reinterpret_cast<uintptr_t>(embedderWgp.get()),
+          reinterpret_cast<uintptr_t>(Manager())) != 0) {
+#else
   if (!embedderWgp || embedderWgp != Manager()) {
+#endif
     return IPC_FAIL(this, "Attempt to bind child doc that isn't actually ours");
   }
 
@@ -1182,14 +1270,26 @@ mozilla::ipc::IPCResult DocAccessibleParent::RecvBindChildDoc(
 ipc::IPCResult DocAccessibleParent::AddChildDoc(DocAccessibleParent* aChildDoc,
                                                 uint64_t aParentID,
                                                 bool aCreating) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_add_has_parent(aChildDoc->RemoteParent() ? 1 : 0) != 0) {
+#else
   if (aChildDoc->RemoteParent()) {
+#endif
     return IPC_FAIL(this,
                     "Attempt to add child doc which already has a parent");
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_add_is_toplevel(aChildDoc->IsTopLevel() ? 1 : 0) != 0) {
+#else
   if (aChildDoc->IsTopLevel()) {
+#endif
     return IPC_FAIL(this, "Attempt to add a top level doc as a child");
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_add_is_sd(aChildDoc->IsShutdown() ? 1 : 0) != 0) {
+#else
   if (aChildDoc->IsShutdown()) {
+#endif
     return IPC_FAIL(this, "Attempt to add a shutdown child doc");
   }
 
@@ -1207,8 +1307,16 @@ ipc::IPCResult DocAccessibleParent::AddChildDoc(DocAccessibleParent* aChildDoc,
   // OuterDocAccessibles are expected to only have a document as a child.
   // However for compatibility we tolerate replacing one document with another
   // here.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_outer_doc_invalid(
+          outerDoc->IsOuterDoc() ? 1 : 0, outerDoc->ChildCount(),
+          (outerDoc->ChildCount() == 1 && outerDoc->RemoteChildAt(0)->IsDoc())
+              ? 1
+              : 0) != 0) {
+#else
   if (!outerDoc->IsOuterDoc() || outerDoc->ChildCount() > 1 ||
       (outerDoc->ChildCount() == 1 && !outerDoc->RemoteChildAt(0)->IsDoc())) {
+#endif
     MOZ_ASSERT_UNREACHABLE("Binding to parent that isn't a valid OuterDoc!");
     return IPC_FAIL(this, "Binding to parent that isn't a valid OuterDoc!");
   }
@@ -1222,7 +1330,12 @@ ipc::IPCResult DocAccessibleParent::AddChildDoc(DocAccessibleParent* aChildDoc,
   outerDoc->SetChildDoc(aChildDoc);
   mChildDocs.AppendElement(aChildDoc->mActorID);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_should_create_proxy(
+          aCreating ? 1 : 0, aChildDoc->IsPrintDoc() ? 1 : 0) != 0) {
+#else
   if (aCreating && !aChildDoc->IsPrintDoc()) {
+#endif
     ProxyCreated(aChildDoc);
   }
 
@@ -1259,7 +1372,12 @@ ipc::IPCResult DocAccessibleParent::AddChildDoc(
   MOZ_ASSERT(aBridge->GetEmbedderAccessibleDoc() == this);
   uint64_t parentId = aBridge->GetEmbedderAccessibleId();
   MOZ_ASSERT(parentId);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_need_add_pending(mAccessibles.GetEntry(parentId) ? 1 : 0) !=
+      0) {
+#else
   if (!mAccessibles.GetEntry(parentId)) {
+#endif
     // Sometimes, this gets called before the embedder sends us the
     // OuterDocAccessible. We must add the child when the OuterDocAccessible
     // gets created later.
@@ -1316,7 +1434,11 @@ void DocAccessibleParent::Destroy() {
   for (uint32_t i = childDocCount - 1; i < childDocCount; i--) {
     DocAccessibleParent* thisDoc = LiveDocs().Get(actorID);
     MOZ_ASSERT(thisDoc);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_dap_destroy_live_miss(thisDoc ? 1 : 0) != 0) {
+#else
     if (!thisDoc) {
+#endif
       return;
     }
 
@@ -1326,7 +1448,11 @@ void DocAccessibleParent::Destroy() {
   for (auto iter = mAccessibles.Iter(); !iter.Done(); iter.Next()) {
     RemoteAccessible* acc = iter.Get()->mProxy;
     MOZ_ASSERT(acc != this);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_dap_destroy_is_table(acc->IsTable() ? 1 : 0) != 0) {
+#else
     if (acc->IsTable()) {
+#endif
       CachedTableAccessible::Invalidate(acc);
     }
     ProxyDestroyed(acc);
@@ -1365,7 +1491,11 @@ void DocAccessibleParent::Destroy() {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_destroy_is_top(IsTopLevel() ? 1 : 0) != 0) {
+#else
   if (IsTopLevel()) {
+#endif
     GetAccService()->RemoteDocShutdown(this);
   } else {
     RemoteAccessible* outerDoc = RemoteParent();
@@ -1390,6 +1520,17 @@ void DocAccessibleParent::Destroy() {
 
 void DocAccessibleParent::ActorDestroy(ActorDestroyReason /*aWhy*/) {
   MOZ_ASSERT(CheckDocTree());
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t fbAct = fb_widget_dap_actor_destroy_sd(
+      mShutdown ? 1 : 0, RemoteParent() ? 1 : 0);
+  if (fbAct == 0) {
+    ACQUIRE_ANDROID_LOCK
+    Destroy();
+  } else if (fbAct == 1) {
+    ACQUIRE_ANDROID_LOCK
+    Unbind();
+  }
+#else
   if (!mShutdown) {
     ACQUIRE_ANDROID_LOCK
     Destroy();
@@ -1397,6 +1538,7 @@ void DocAccessibleParent::ActorDestroy(ActorDestroyReason /*aWhy*/) {
     ACQUIRE_ANDROID_LOCK
     Unbind();
   }
+#endif
 }
 
 DocAccessibleParent* DocAccessibleParent::ParentDoc() const {
@@ -1410,7 +1552,15 @@ bool DocAccessibleParent::CheckDocTree() const {
   size_t childDocs = mChildDocs.Length();
   for (size_t i = 0; i < childDocs; i++) {
     const DocAccessibleParent* childDoc = ChildDocAt(i);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_dap_check_tree_bad(
+            childDoc ? 1 : 0,
+            childDoc ? reinterpret_cast<uintptr_t>(childDoc->ParentDoc()) : 0,
+            reinterpret_cast<uintptr_t>(this)) != 0)
+      return false;
+#else
     if (!childDoc || childDoc->ParentDoc() != this) return false;
+#endif
 
     if (!childDoc->CheckDocTree()) {
       return false;
@@ -1488,7 +1638,11 @@ mozilla::ipc::IPCResult DocAccessibleParent::RecvFocusEvent(
   }
 
   RemoteAccessible* proxy = GetAccessible(aID);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_no_focus_target(proxy ? 1 : 0) != 0) {
+#else
   if (!proxy) {
+#endif
     NS_ERROR("no proxy for event!");
     return IPC_OK();
   }
@@ -1525,7 +1679,11 @@ mozilla::ipc::IPCResult DocAccessibleParent::RecvFocusEvent(
 
 LayoutDeviceIntRect DocAccessibleParent::GetCachedCaretRect() {
   LayoutDeviceIntRect caretRect = mCaretRect;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_caret_non_empty(caretRect.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (!caretRect.IsEmpty()) {
+#endif
     // Reapply doc offset to the caret rect.
     LayoutDeviceIntRect docRect = Bounds();
     caretRect.MoveBy(docRect.X(), docRect.Y());
@@ -1544,14 +1702,25 @@ void DocAccessibleParent::SelectionRanges(nsTArray<TextRange>* aRanges) const {
     auto* startAcc =
         const_cast<RemoteAccessible*>(GetAccessible(data.StartID()));
     auto* endAcc = const_cast<RemoteAccessible*>(GetAccessible(data.EndID()));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_dap_range_acc_bad(
+            startAcc ? 1 : 0, endAcc ? 1 : 0,
+            (startAcc && startAcc->IsHyperText()) ? 1 : 0,
+            (endAcc && endAcc->IsHyperText()) ? 1 : 0) != 0) {
+#else
     if (!startAcc || !endAcc || !startAcc->IsHyperText() ||
         !endAcc->IsHyperText()) {
+#endif
       continue;
     }
     // Offset 0 is always valid, even if the container is empty.
     if (data.StartOffset() > 0) {
       uint32_t startCount = startAcc->CharacterCount();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_dap_range_off_oob(data.StartOffset(), startCount) != 0) {
+#else
       if (data.StartOffset() > static_cast<int32_t>(startCount)) {
+#endif
         continue;
       }
     }
@@ -1569,7 +1738,11 @@ void DocAccessibleParent::SelectionRanges(nsTArray<TextRange>* aRanges) const {
 
 Accessible* DocAccessibleParent::FocusedChild() {
   LocalAccessible* outerDoc = OuterDocOfRemoteBrowser();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_no_outer_focus(outerDoc ? 1 : 0) != 0) {
+#else
   if (!outerDoc) {
+#endif
     return nullptr;
   }
 
@@ -1588,7 +1761,12 @@ void DocAccessibleParent::URL(nsACString& aURL) const {
   }
   // Let's avoid treating too long URI in the main process for avoiding
   // memory fragmentation as far as possible.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_url_skip_scheme(uri->SchemeIs("data") ? 1 : 0,
+                                    uri->SchemeIs("blob") ? 1 : 0) != 0) {
+#else
   if (uri->SchemeIs("data") || uri->SchemeIs("blob")) {
+#endif
     return;
   }
   nsCOMPtr<nsIIOService> io = mozilla::components::IO::Service();
@@ -1596,8 +1774,16 @@ void DocAccessibleParent::URL(nsACString& aURL) const {
     return;
   }
   nsCOMPtr<nsIURI> exposableURI;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const nsresult fbExposeRv =
+      io->CreateExposableURI(uri, getter_AddRefs(exposableURI));
+  if (fb_widget_dap_url_expose_fail(
+          NS_FAILED(fbExposeRv) ? 1 : 0,
+          MOZ_UNLIKELY(!exposableURI) ? 0 : 1) != 0) {
+#else
   if (NS_FAILED(io->CreateExposableURI(uri, getter_AddRefs(exposableURI))) ||
       MOZ_UNLIKELY(!exposableURI)) {
+#endif
     return;
   }
   exposableURI->GetSpec(aURL);
@@ -1621,7 +1807,13 @@ Relation DocAccessibleParent::RelationByType(RelationType aType) const {
   // ROLE_WINDOW accessible when window emulation is enabled which will prevent
   // us from going up further (because it is system generated and has no idea
   // about the hierarchy above it).
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_rel_top_child_of(
+          aType == RelationType::NODE_CHILD_OF ? 1 : 0,
+          IsTopLevel() ? 1 : 0) != 0) {
+#else
   if (aType == RelationType::NODE_CHILD_OF && IsTopLevel()) {
+#endif
     return Relation(Parent());
   }
 
@@ -1636,7 +1828,12 @@ DocAccessibleParent* DocAccessibleParent::GetFrom(
   dom::WindowGlobalParent* wgp = aWindowContext->Canonical();
   auto* doc = static_cast<DocAccessibleParent*>(
       LoneManagedOrNullAsserts(wgp->ManagedPDocAccessibleParent()));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dap_get_from_bad(doc ? 1 : 0, aAllowShutdown ? 1 : 0,
+                                 (doc && doc->IsShutdown()) ? 1 : 0) != 0) {
+#else
   if (!doc || (!aAllowShutdown && doc->IsShutdown())) {
+#endif
     return nullptr;
   }
   return doc;
@@ -1712,10 +1909,20 @@ mozilla::ipc::IPCResult DocAccessibleParent::RecvPrinting() {
 
 DocAccessibleParent::AllowConstruction
 DocAccessibleParent::ShouldAllowConstruction() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t fbPrt = fb_widget_dap_allow_print_doc(
+      IsPrintDoc() ? 1 : 0,
+      StaticPrefs::accessibility_tagged_pdf_output_enabled() ? 1 : 0);
+  if (fbPrt != 0) {
+    if (fbPrt == 1) {
+      return AllowConstruction::Disallow;
+    }
+#else
   if (IsPrintDoc()) {
     if (!StaticPrefs::accessibility_tagged_pdf_output_enabled()) {
       return AllowConstruction::Disallow;
     }
+#endif
     // We need the accessibility tree to generate a tagged PDF. We can do this
     // even if the accessibility service isn't running in the parent process.
     // However, we can only be generating a PDF if there's a PRemotePrintJob
