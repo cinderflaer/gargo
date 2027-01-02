@@ -79,7 +79,11 @@ static bool IsOptionInteractivelySelectable(
       return false;
     }
     auto display = style->StyleDisplay()->mDisplay;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_hsel2_display_none(static_cast<uint32_t>(display), static_cast<uint32_t>(mozilla::StyleDisplay::None)) != 0u) {
+#else
     if (display == mozilla::StyleDisplay::None) {
+#endif
       return false;
     }
   }
@@ -3039,7 +3043,11 @@ nsresult HTMLSelectElement::HandleKeyDown(EventChainPostVisitor& aVisitor) {
       aVisitor.mEvent->PreventDefault();
       return NS_OK;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_hsel2_kb_act_none(static_cast<uint32_t>(action), static_cast<uint32_t>(KeyboardAction::None)) != 0u) {
+#else
     if (action == KeyboardAction::None) {
+#endif
       incrementalHandler.CancelResetting();
       return NS_OK;
     }
@@ -3174,7 +3182,11 @@ void HTMLSelectElement::ScheduleSelectedContentUpdate(
     return;
   }
   mSelectedContentUpdatePending = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hsel2_mode_script_run(static_cast<uint32_t>(aMode), static_cast<uint32_t>(SelectedContentUpdateMode::ScriptRunner)) != 0u) {
+#else
   if (aMode == SelectedContentUpdateMode::ScriptRunner) {
+#endif
     nsContentUtils::AddScriptRunner(NewRunnableMethod(
         "HTMLSelectElement::RunPendingSelectedContentUpdate", this,
         &HTMLSelectElement::RunPendingSelectedContentUpdate));

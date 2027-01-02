@@ -79,7 +79,11 @@ void CacheOpParent::Execute(SafeRefPtr<cache::Manager> aManager) {
   }
 
   // Handle all other cache ops
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cop2_not_inv_id_1(static_cast<uint32_t>(mCacheId), static_cast<uint32_t>(INVALID_CACHE_ID)) != 0u) {
+#else
   if (mCacheId != INVALID_CACHE_ID) {
+#endif
     MOZ_DIAGNOSTIC_ASSERT(mNamespace == INVALID_NAMESPACE);
     mManager->ExecuteCacheOp(this, mCacheId, mOpArgs);
     return;
@@ -168,7 +172,11 @@ void CacheOpParent::OnOpComplete(ErrorResult&& aRv,
   // assertion in AutoParentOpResult::Add().
   AutoParentOpResult result(mIpcManager.ref(), aResult, entryCount);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cop2_not_inv_id_2(static_cast<uint32_t>(aOpenedCacheId), static_cast<uint32_t>(INVALID_CACHE_ID)) != 0u) {
+#else
   if (aOpenedCacheId != INVALID_CACHE_ID) {
+#endif
     result.Add(aOpenedCacheId, mManager.clonePtr());
   }
 
@@ -308,10 +316,18 @@ void CacheOpParent::ProcessCrossOriginResourcePolicyHeader(
         corpHeaderIt == headers.cend() ? EmptyCString() : corpHeaderIt->value();
 
     if (corp.IsEmpty()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_cop2_coep_credless(static_cast<uint32_t>(loadingCOEP), static_cast<uint32_t>(nsILoadInfo::EMBEDDER_POLICY_CREDENTIALLESS)) != 0u) {
+#else
       if (loadingCOEP == nsILoadInfo::EMBEDDER_POLICY_CREDENTIALLESS) {
+#endif
         // This means the request of this request doesn't have
         // credentials, so it's safe for us to return.
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_cop2_creds_omit(static_cast<uint32_t>(credentials), static_cast<uint32_t>(RequestCredentials::Omit)) != 0u) {
+#else
         if (credentials == RequestCredentials::Omit) {
+#endif
           return;
         }
         corp = "same-origin";

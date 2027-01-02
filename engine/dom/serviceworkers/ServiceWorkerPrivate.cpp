@@ -849,7 +849,11 @@ void ServiceWorkerPrivate::RegenerateClientInfo() {
   mClientInfo = ClientManager::CreateInfo(
       ClientType::Serviceworker, mClientInfo->GetPrincipal().unwrap().get());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_swp2_ip_not_unk(static_cast<uint32_t>(ipAddressSpace), static_cast<uint32_t>(nsILoadInfo::Unknown)) != 0u) {
+#else
   if (ipAddressSpace != nsILoadInfo::Unknown) {
+#endif
     ClientInfo ipcClientInfo = mClientInfo.ref();
     mozilla::ipc::PolicyContainerArgs policyContainerArgs;
     policyContainerArgs.ipAddressSpace() = ipAddressSpace;
@@ -1520,7 +1524,11 @@ void ServiceWorkerPrivate::UpdateState(ServiceWorkerState aState) {
       },
       [] {});
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_swp2_not_activated(static_cast<uint32_t>(aState), static_cast<uint32_t>(ServiceWorkerState::Activated)) != 0u) {
+#else
   if (aState != ServiceWorkerState::Activated) {
+#endif
     return;
   }
 

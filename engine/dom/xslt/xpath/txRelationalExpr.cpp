@@ -22,8 +22,16 @@ bool RelationalExpr::compareResults(txIEvalContext* aContext,
   nsresult rv = NS_OK;
 
   // Handle case for just Left NodeSet or Both NodeSets
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_txre2_l_nodeset(static_cast<uint32_t>(ltype), static_cast<uint32_t>(txAExprResult::NODESET)) != 0u) {
+#else
   if (ltype == txAExprResult::NODESET) {
+#endif
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_txre2_r_bool(static_cast<uint32_t>(rtype), static_cast<uint32_t>(txAExprResult::BOOLEAN)) != 0u) {
+#else
     if (rtype == txAExprResult::BOOLEAN) {
+#endif
       BooleanResult leftBool(aLeft->booleanValue());
       return compareResults(aContext, &leftBool, aRight);
     }
@@ -46,8 +54,16 @@ bool RelationalExpr::compareResults(txIEvalContext* aContext,
   }
 
   // Handle case for Just Right NodeSet
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_txre2_r_nodeset(static_cast<uint32_t>(rtype), static_cast<uint32_t>(txAExprResult::NODESET)) != 0u) {
+#else
   if (rtype == txAExprResult::NODESET) {
+#endif
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_txre2_l_bool(static_cast<uint32_t>(ltype), static_cast<uint32_t>(txAExprResult::BOOLEAN)) != 0u) {
+#else
     if (ltype == txAExprResult::BOOLEAN) {
+#endif
       BooleanResult rightBool(aRight->booleanValue());
       return compareResults(aContext, aLeft, &rightBool);
     }

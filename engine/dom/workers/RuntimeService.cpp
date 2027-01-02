@@ -570,7 +570,11 @@ MOZ_CAN_RUN_SCRIPT_FOR_DEFINITION bool ContentSecurityPolicyAllows(
   bool reportViolation = false;
   uint16_t violationType;
   nsAutoJSString scriptSample;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_rs2_kind_js(static_cast<uint32_t>(aKind), static_cast<uint32_t>(JS::RuntimeCode::JS)) != 0u) {
+#else
   if (aKind == JS::RuntimeCode::JS) {
+#endif
     ErrorResult error;
     // FIXME(Bug 1990732): Need to pass a principal here to skip TT enforcement
     // when this code is run from a WebExtension content script.
@@ -953,7 +957,11 @@ class WorkerJSRuntime final : public mozilla::CycleCollectedJSRuntime {
 
     mWorkerPrivate->AssertIsOnWorkerThread();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_rs2_status_gc_end(static_cast<uint32_t>(aStatus), static_cast<uint32_t>(JSGC_END)) != 0u) {
+#else
     if (aStatus == JSGC_END) {
+#endif
       bool collectedAnything =
           nsCycleCollector_collect(CCReason::GC_FINISHED, nullptr);
       mWorkerPrivate->SetCCCollectedAnything(collectedAnything);

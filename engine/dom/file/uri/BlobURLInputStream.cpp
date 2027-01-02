@@ -229,7 +229,11 @@ NS_IMETHODIMP BlobURLInputStream::AsyncWait(nsIInputStreamCallback* aCallback,
   mAsyncWaitFlags = aFlags;
   mAsyncWaitCallback = aCallback;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_buis2_init_1(static_cast<uint32_t>(mState), static_cast<uint32_t>(State::INITIAL)) != 0u) {
+#else
   if (mState == State::INITIAL) {
+#endif
     mState = State::WAITING;
     // RetrieveBlobData will execute NotifyWWaitTarget() when retrieve succeeds
     // or fails
@@ -245,7 +249,11 @@ NS_IMETHODIMP BlobURLInputStream::AsyncWait(nsIInputStreamCallback* aCallback,
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_buis2_wait_1(static_cast<uint32_t>(mState), static_cast<uint32_t>(State::WAITING)) != 0u) {
+#else
   if (mState == State::WAITING) {
+#endif
     // RetrieveBlobData is already in progress and will execute
     // NotifyWaitTargets when retrieve succeeds or fails
     return NS_OK;
@@ -326,7 +334,11 @@ NS_IMETHODIMP BlobURLInputStream::AsyncLengthWait(
   mAsyncLengthWaitTarget = aEventTarget;
   mAsyncLengthWaitCallback = aCallback;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_buis2_init_2(static_cast<uint32_t>(mState), static_cast<uint32_t>(State::INITIAL)) != 0u) {
+#else
   if (mState == State::INITIAL) {
+#endif
     mState = State::WAITING;
     // RetrieveBlobData will execute NotifyWWaitTarget() when retrieve succeeds
     // or fails
@@ -342,7 +354,11 @@ NS_IMETHODIMP BlobURLInputStream::AsyncLengthWait(
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_buis2_wait_2(static_cast<uint32_t>(mState), static_cast<uint32_t>(State::WAITING)) != 0u) {
+#else
   if (mState == State::WAITING) {
+#endif
     // RetrieveBlobData is already in progress and will execute
     // NotifyWaitTargets when retrieve succeeds or fails
     return NS_OK;

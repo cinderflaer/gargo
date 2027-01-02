@@ -1456,7 +1456,11 @@ void BrowserParent::SendRealMouseEvent(WidgetMouseEvent& aMouseOrPointerEvent) {
   // process directly (see
   // https://bugzilla.mozilla.org/show_bug.cgi?id=1549355), we probably don't
   // need to check mReason then.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_bp2_evt_real(static_cast<uint32_t>(aMouseOrPointerEvent.mReason), static_cast<uint32_t>(WidgetMouseEvent::eReal)) != 0u) {
+#else
   if (aMouseOrPointerEvent.mReason == WidgetMouseEvent::eReal) {
+#endif
     if (aMouseOrPointerEvent.mMessage == eMouseExitFromWidget) {
       // Since we are leaving this remote target, so don't need to update
       // LastMouseRemoteTargetSlot(), and if we are LastMouseRemoteTargetSlot(),
@@ -1552,7 +1556,11 @@ void BrowserParent::SendRealMouseEvent(WidgetMouseEvent& aMouseOrPointerEvent) {
   }
 
   if (eMouseMove == aMouseOrPointerEvent.mMessage) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_bp2_evt_synth(static_cast<uint32_t>(aMouseOrPointerEvent.mReason), static_cast<uint32_t>(WidgetMouseEvent::eSynthesized)) != 0u) {
+#else
     if (aMouseOrPointerEvent.mReason == WidgetMouseEvent::eSynthesized) {
+#endif
       DebugOnly<bool> ret =
           isInputPriorityEventEnabled
               ? SendSynthMouseMoveEvent(aMouseOrPointerEvent, guid, blockId)
@@ -2506,7 +2514,11 @@ mozilla::ipc::IPCResult BrowserParent::RecvNotifyIMEFocus(
   IMEStateManager::NotifyIME(aIMENotification, widget, this);
 
   IMENotificationRequests requests;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_bp2_ime_focus(static_cast<uint32_t>(aIMENotification.mMessage), static_cast<uint32_t>(NOTIFY_IME_OF_FOCUS)) != 0u) {
+#else
   if (aIMENotification.mMessage == NOTIFY_IME_OF_FOCUS) {
+#endif
     requests = widget->IMENotificationRequestsRef();
   }
   aResolve(requests);
@@ -3830,7 +3842,11 @@ bool BrowserParent::CanCancelContentJS(
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_bp2_nav_back(static_cast<uint32_t>(aNavigationType), static_cast<uint32_t>(nsIRemoteTab::NAVIGATE_BACK)) != 0u) {
+#else
   if (aNavigationType == nsIRemoteTab::NAVIGATE_BACK) {
+#endif
     aNavigationIndex = current - 1;
   } else if (aNavigationType == nsIRemoteTab::NAVIGATE_FORWARD) {
     aNavigationIndex = current + 1;

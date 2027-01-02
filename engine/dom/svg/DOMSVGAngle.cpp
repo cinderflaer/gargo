@@ -29,7 +29,11 @@ JSObject* DOMSVGAngle::WrapObject(JSContext* aCx,
 
 uint16_t DOMSVGAngle::UnitType() const {
   uint16_t unitType;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_svga2_anim_1(static_cast<uint32_t>(mType), static_cast<uint32_t>(AngleType::AnimValue)) != 0u) {
+#else
   if (mType == AngleType::AnimValue) {
+#endif
     mSVGElement->FlushAnimations();
     unitType = mVal->mAnimValUnit;
   } else {
@@ -41,7 +45,11 @@ uint16_t DOMSVGAngle::UnitType() const {
 }
 
 float DOMSVGAngle::Value() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_svga2_anim_2(static_cast<uint32_t>(mType), static_cast<uint32_t>(AngleType::AnimValue)) != 0u) {
+#else
   if (mType == AngleType::AnimValue) {
+#endif
     mSVGElement->FlushAnimations();
     return mVal->GetAnimValue();
   }
@@ -49,7 +57,11 @@ float DOMSVGAngle::Value() const {
 }
 
 void DOMSVGAngle::SetValue(float aValue, ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_svga2_anim_3(static_cast<uint32_t>(mType), static_cast<uint32_t>(AngleType::AnimValue)) != 0u) {
+#else
   if (mType == AngleType::AnimValue) {
+#endif
     aRv.ThrowNoModificationAllowedError("Animated values cannot be set");
     return;
   }
@@ -71,12 +83,20 @@ float DOMSVGAngle::ValueInSpecifiedUnits() const {
 }
 
 void DOMSVGAngle::SetValueInSpecifiedUnits(float aValue, ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_svga2_anim_4(static_cast<uint32_t>(mType), static_cast<uint32_t>(AngleType::AnimValue)) != 0u) {
+#else
   if (mType == AngleType::AnimValue) {
+#endif
     aRv.ThrowNoModificationAllowedError("Animated values cannot be set");
     return;
   }
   SVGContentUtils::NormalizeFloat(aValue);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_svga2_base_1(static_cast<uint32_t>(mType), static_cast<uint32_t>(AngleType::BaseValue)) != 0u) {
+#else
   if (mType == AngleType::BaseValue) {
+#endif
     mVal->SetBaseValueInSpecifiedUnits(aValue, mSVGElement);
   } else {
     mVal->mBaseVal = aValue;
@@ -86,7 +106,11 @@ void DOMSVGAngle::SetValueInSpecifiedUnits(float aValue, ErrorResult& aRv) {
 void DOMSVGAngle::NewValueSpecifiedUnits(uint16_t aUnitType,
                                          float aValueInSpecifiedUnits,
                                          ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_svga2_anim_5(static_cast<uint32_t>(mType), static_cast<uint32_t>(AngleType::AnimValue)) != 0u) {
+#else
   if (mType == AngleType::AnimValue) {
+#endif
     aRv.ThrowNoModificationAllowedError("Animated values cannot be set");
     return;
   }
@@ -102,7 +126,11 @@ void DOMSVGAngle::NewValueSpecifiedUnits(uint16_t aUnitType,
 
 void DOMSVGAngle::ConvertToSpecifiedUnits(uint16_t aUnitType,
                                           ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_svga2_anim_6(static_cast<uint32_t>(mType), static_cast<uint32_t>(AngleType::AnimValue)) != 0u) {
+#else
   if (mType == AngleType::AnimValue) {
+#endif
     aRv.ThrowNoModificationAllowedError("Animated values cannot be set");
     return;
   }
@@ -115,7 +143,11 @@ void DOMSVGAngle::ConvertToSpecifiedUnits(uint16_t aUnitType,
 }
 
 void DOMSVGAngle::SetValueAsString(const nsAString& aValue, ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_svga2_anim_7(static_cast<uint32_t>(mType), static_cast<uint32_t>(AngleType::AnimValue)) != 0u) {
+#else
   if (mType == AngleType::AnimValue) {
+#endif
     aRv.ThrowNoModificationAllowedError("Animated values cannot be set");
     return;
   }
@@ -125,7 +157,11 @@ void DOMSVGAngle::SetValueAsString(const nsAString& aValue, ErrorResult& aRv) {
 }
 
 void DOMSVGAngle::GetValueAsString(nsAString& aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_svga2_anim_8(static_cast<uint32_t>(mType), static_cast<uint32_t>(AngleType::AnimValue)) != 0u) {
+#else
   if (mType == AngleType::AnimValue) {
+#endif
     mSVGElement->FlushAnimations();
     mVal->GetAnimAngleValueString(aValue);
   } else {

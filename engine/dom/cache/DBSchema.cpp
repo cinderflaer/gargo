@@ -3365,14 +3365,22 @@ class BodyDiskSizeGetterFunction final : public mozIStorageFunction {
     int32_t type;
     QM_TRY(MOZ_TO_RESULT(aArguments->GetTypeOfIndex(0, &type)));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_dbs2_val_null(static_cast<uint32_t>(type), static_cast<uint32_t>(mozIStorageStatement::VALUE_TYPE_NULL)) != 0u) {
+#else
     if (type == mozIStorageStatement::VALUE_TYPE_NULL) {
+#endif
       nsCOMPtr<nsIVariant> result = new mozilla::storage::NullVariant();
 
       result.forget(aResult);
       return NS_OK;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_dbs2_not_val_text(static_cast<uint32_t>(type), static_cast<uint32_t>(mozIStorageStatement::VALUE_TYPE_TEXT)) != 0u) {
+#else
     if (type != mozIStorageStatement::VALUE_TYPE_TEXT) {
+#endif
       NS_WARNING("Don't call me with the wrong type of arguments!");
       return NS_ERROR_UNEXPECTED;
     }

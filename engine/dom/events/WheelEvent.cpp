@@ -25,7 +25,11 @@ WheelEvent::WheelEvent(EventTarget* aOwner, nsPresContext* aPresContext,
     // device pixels.  However, JS contents need the delta values in CSS pixels.
     // We should store the value of mAppUnitsPerDevPixel here because
     // it might be changed by changing zoom or something.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wh2_delta_pixel(static_cast<uint32_t>(aWheelEvent->mDeltaMode), static_cast<uint32_t>(WheelEvent_Binding::DOM_DELTA_PIXEL)) != 0u) {
+#else
     if (aWheelEvent->mDeltaMode == WheelEvent_Binding::DOM_DELTA_PIXEL) {
+#endif
       mAppUnitsPerDevPixel = aPresContext->AppUnitsPerDevPixel();
     }
   } else {
@@ -110,7 +114,11 @@ double WheelEvent::ToWebExposedDelta(WidgetWheelEvent& aWidgetEvent,
                                      double aDelta, nscoord aLineOrPageAmount,
                                      CallerType aCallerType) {
   using DeltaModeCheckingState = WidgetWheelEvent::DeltaModeCheckingState;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wh2_not_sys_caller_1(static_cast<uint32_t>(aCallerType), static_cast<uint32_t>(CallerType::System)) != 0u) {
+#else
   if (aCallerType != CallerType::System) {
+#endif
     if (aWidgetEvent.mDeltaModeCheckingState ==
         DeltaModeCheckingState::Unknown) {
       aWidgetEvent.mDeltaModeCheckingState = DeltaModeCheckingState::Unchecked;
@@ -153,8 +161,16 @@ uint32_t WheelEvent::DeltaMode(CallerType aCallerType) {
 
   WidgetWheelEvent* ev = mEvent->AsWheelEvent();
   uint32_t mode = ev->mDeltaMode;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wh2_not_sys_caller_2(static_cast<uint32_t>(aCallerType), static_cast<uint32_t>(CallerType::System)) != 0u) {
+#else
   if (aCallerType != CallerType::System) {
+#endif
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wh2_delta_chk_unk(static_cast<uint32_t>(ev->mDeltaModeCheckingState), static_cast<uint32_t>(DeltaModeCheckingState::Unknown)) != 0u) {
+#else
     if (ev->mDeltaModeCheckingState == DeltaModeCheckingState::Unknown) {
+#endif
       ev->mDeltaModeCheckingState = DeltaModeCheckingState::Checked;
     } else if (ev->mDeltaModeCheckingState ==
                    DeltaModeCheckingState::Unchecked &&

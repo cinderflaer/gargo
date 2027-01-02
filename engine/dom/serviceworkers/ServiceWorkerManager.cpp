@@ -2375,7 +2375,11 @@ void ServiceWorkerManager::DispatchFetchEvent(nsIInterceptedChannel* aChannel,
     // redirect mode may switch controllers.  This is basically worker
     // scripts right now.  In this case we need to explicitly clear the
     // controller to avoid assertions on the SetController() below.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_swm2_redir_follow_1(static_cast<uint32_t>(redirectMode), static_cast<uint32_t>(nsIHttpChannelInternal::REDIRECT_MODE_FOLLOW)) != 0u) {
+#else
     if (redirectMode == nsIHttpChannelInternal::REDIRECT_MODE_FOLLOW) {
+#endif
       loadInfo->ClearController();
     }
 
@@ -2491,7 +2495,11 @@ bool ServiceWorkerManager::IsAvailable(nsIPrincipal* aPrincipal, nsIURI* aURI,
     // redirect mode may switch controllers.  This is basically worker
     // scripts right now.  In this case we need to explicitly clear the
     // controller to avoid assertions on the SetController() below.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_swm2_redir_follow_2(static_cast<uint32_t>(redirectMode), static_cast<uint32_t>(nsIHttpChannelInternal::REDIRECT_MODE_FOLLOW)) != 0u) {
+#else
     if (redirectMode == nsIHttpChannelInternal::REDIRECT_MODE_FOLLOW) {
+#endif
       loadInfo->ClearController();
     }
 

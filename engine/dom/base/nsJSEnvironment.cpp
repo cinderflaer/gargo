@@ -1358,7 +1358,11 @@ bool CCGCScheduler::CCRunnerFired(TimeStamp aDeadline) {
         break;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_jse2_not_cc_none(static_cast<uint32_t>(step.mAction), static_cast<uint32_t>(CCRunnerAction::None)) != 0u) {
+#else
     if (step.mAction != CCRunnerAction::None) {
+#endif
       didDoWork = true;
     }
   } while (step.mYield == CCRunnerYield::Continue);
@@ -1455,7 +1459,11 @@ void nsJSContext::MaybePokeGC() {
 
   JSRuntime* rt = CycleCollectedJSRuntime::Get()->Runtime();
   JS::GCReason reason = JS::WantEagerMinorGC(rt);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_jse2_not_gc_no_reason(static_cast<uint32_t>(reason), static_cast<uint32_t>(JS::GCReason::NO_REASON)) != 0u) {
+#else
   if (reason != JS::GCReason::NO_REASON) {
+#endif
     MOZ_ASSERT(reason == JS::GCReason::EAGER_NURSERY_COLLECTION);
     sScheduler->PokeMinorGC(reason);
   }

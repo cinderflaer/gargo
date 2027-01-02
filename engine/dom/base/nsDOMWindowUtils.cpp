@@ -2166,11 +2166,19 @@ nsDOMWindowUtils::GetIMEIsOpen(bool* aState) {
 
   // Open state should not be available when IME is not enabled.
   InputContext context = widget->GetInputContext();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_dwu2_not_ime_enabled(static_cast<uint32_t>(context.mIMEState.mEnabled), static_cast<uint32_t>(IMEEnabled::Enabled)) != 0u) {
+#else
   if (context.mIMEState.mEnabled != IMEEnabled::Enabled) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_dwu2_ime_open_notsupp(static_cast<uint32_t>(context.mIMEState.mOpen), static_cast<uint32_t>(IMEState::OPEN_STATE_NOT_SUPPORTED)) != 0u) {
+#else
   if (context.mIMEState.mOpen == IMEState::OPEN_STATE_NOT_SUPPORTED) {
+#endif
     return NS_ERROR_NOT_IMPLEMENTED;
   }
   *aState = (context.mIMEState.mOpen == IMEState::OPEN);
@@ -2820,7 +2828,11 @@ nsDOMWindowUtils::AudioDevices(uint16_t aSide, nsIArray** aDevices) {
 
   RefPtr<CubebDeviceEnumerator> enumerator = Enumerator::GetInstance();
   RefPtr<const CubebDeviceEnumerator::AudioDeviceSet> collection;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_dwu2_audio_input(static_cast<uint32_t>(aSide), static_cast<uint32_t>(AUDIO_INPUT)) != 0u) {
+#else
   if (aSide == AUDIO_INPUT) {
+#endif
     collection = enumerator->EnumerateAudioInputDevices();
   } else {
     collection = enumerator->EnumerateAudioOutputDevices();

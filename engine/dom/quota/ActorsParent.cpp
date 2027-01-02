@@ -11294,7 +11294,11 @@ nsresult StorageOperationBase::OriginProps::Init(
     // spec when the origin is obsolete, like here. The caller should handle
     // the errors. Until it's fixed, we have to treat obsolete origins as
     // origins with unknown/invalid persistence type.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_qm3_not_valid_orig(static_cast<uint32_t>(result), static_cast<uint32_t>(OriginParser::ValidOrigin)) != 0u) {
+#else
     if (result != OriginParser::ValidOrigin) {
+#endif
       return PERSISTENCE_TYPE_INVALID;
     }
     return std::forward<PersistenceTypeFunc>(aPersistenceTypeFunc)(spec);
@@ -11305,7 +11309,11 @@ nsresult StorageOperationBase::OriginProps::Init(
   mAttrs = std::move(attrs);
   mOriginalSuffix = std::move(originalSuffix);
   mPersistenceType.init(persistenceType);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_qm3_is_obsolete_orig(static_cast<uint32_t>(result), static_cast<uint32_t>(OriginParser::ObsoleteOrigin)) != 0u) {
+#else
   if (result == OriginParser::ObsoleteOrigin) {
+#endif
     mType = eObsolete;
   } else if (mSpec.EqualsLiteral(kChromeOrigin)) {
     mType = eChrome;
@@ -11351,7 +11359,11 @@ nsresult RepositoryOperationBase::ProcessRepository() {
         // Bypass invalid origins while upgrading
         QM_TRY(OkIf(originProps.mType != OriginProps::eInvalid), mozilla::Ok{});
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_qm3_not_obsolete(static_cast<uint32_t>(originProps.mType), static_cast<uint32_t>(OriginProps::eObsolete)) != 0u) {
+#else
         if (originProps.mType != OriginProps::eObsolete) {
+#endif
           QM_TRY_INSPECT(const bool& removed,
                          MOZ_TO_RESULT_INVOKE_MEMBER(
                              self, PrepareOriginDirectory, originProps));

@@ -126,7 +126,11 @@ already_AddRefed<nsINode> TreeWalker::PreviousNode(ErrorResult& aResult) {
         }
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_tw2_filter_accept_1(static_cast<uint32_t>(filtered), static_cast<uint32_t>(NodeFilter_Binding::FILTER_ACCEPT)) != 0u) {
+#else
       if (filtered == NodeFilter_Binding::FILTER_ACCEPT) {
+#endif
         mCurrentNode = node;
         return node.forget();
       }
@@ -146,7 +150,11 @@ already_AddRefed<nsINode> TreeWalker::PreviousNode(ErrorResult& aResult) {
       return nullptr;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_tw2_filter_accept_2(static_cast<uint32_t>(filtered), static_cast<uint32_t>(NodeFilter_Binding::FILTER_ACCEPT)) != 0u) {
+#else
     if (filtered == NodeFilter_Binding::FILTER_ACCEPT) {
+#endif
       mCurrentNode = node;
       return node.forget();
     }
@@ -196,7 +204,11 @@ already_AddRefed<nsINode> TreeWalker::NextNodeInternal(ErrorResult& aResult) {
         return nullptr;
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_tw2_filter_accept_3(static_cast<uint32_t>(filtered), static_cast<uint32_t>(NodeFilter_Binding::FILTER_ACCEPT)) != 0u) {
+#else
       if (filtered == NodeFilter_Binding::FILTER_ACCEPT) {
+#endif
         // Node found
         mCurrentNode = node;
         return EnsureAddRefed(node);
@@ -224,7 +236,11 @@ already_AddRefed<nsINode> TreeWalker::NextNodeInternal(ErrorResult& aResult) {
       return nullptr;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_tw2_filter_accept_4(static_cast<uint32_t>(filtered), static_cast<uint32_t>(NodeFilter_Binding::FILTER_ACCEPT)) != 0u) {
+#else
     if (filtered == NodeFilter_Binding::FILTER_ACCEPT) {
+#endif
       // Node found
       mCurrentNode = node;
       return EnsureAddRefed(node);
@@ -324,7 +340,11 @@ already_AddRefed<nsINode> TreeWalker::NextSiblingInternal(
         return nullptr;
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_tw2_filter_accept_5(static_cast<uint32_t>(filtered), static_cast<uint32_t>(NodeFilter_Binding::FILTER_ACCEPT)) != 0u) {
+#else
       if (filtered == NodeFilter_Binding::FILTER_ACCEPT) {
+#endif
         // Node found
         mCurrentNode = node;
         return node.forget();
@@ -350,7 +370,11 @@ already_AddRefed<nsINode> TreeWalker::NextSiblingInternal(
     if (aResult.Failed()) {
       return nullptr;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_tw2_filter_accept_6(static_cast<uint32_t>(filtered), static_cast<uint32_t>(NodeFilter_Binding::FILTER_ACCEPT)) != 0u) {
+#else
     if (filtered == NodeFilter_Binding::FILTER_ACCEPT) {
+#endif
       return nullptr;
     }
   }

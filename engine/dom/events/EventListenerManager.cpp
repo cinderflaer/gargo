@@ -1865,7 +1865,11 @@ bool EventListenerManager::HasNonPassiveListenersFor(
 
 bool EventListenerManager::ListenerCanHandle(const Listener* aListener,
                                              const WidgetEvent* aEvent) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_elm2_no_listener_1(static_cast<uint32_t>(aListener->mListenerType), static_cast<uint32_t>(Listener::eNoListener)) != 0u) {
+#else
   if (aListener->mListenerType == Listener::eNoListener) {
+#endif
     // The listener is a placeholder value of a removed "once" listener.
     return false;
   }
@@ -2003,7 +2007,11 @@ EventListenerManager::Listener* EventListenerManager::GetListenerFor(
   }
 
   for (Listener& listener : listeners->ForwardRange()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_elm2_no_listener_2(static_cast<uint32_t>(listener.mListenerType), static_cast<uint32_t>(Listener::eNoListener)) != 0u) {
+#else
     if (listener.mListenerType == Listener::eNoListener) {
+#endif
       continue;
     }
 

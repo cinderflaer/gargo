@@ -419,7 +419,11 @@ void Navigator::GetPlatform(nsAString& aPlatform, CallerType aCallerType,
 
 void Navigator::GetOscpu(nsAString& aOSCPU, CallerType aCallerType,
                          ErrorResult& aRv) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_nav2_not_sys_caller_1(static_cast<uint32_t>(aCallerType), static_cast<uint32_t>(CallerType::System)) != 0u) {
+#else
   if (aCallerType != CallerType::System) {
+#endif
     // If fingerprinting resistance is on, we will spoof this value. See
     // nsRFPService.h for details about spoofed values.
     if (nsContentUtils::ShouldResistFingerprinting(GetDocShell(),
@@ -582,7 +586,11 @@ bool Navigator::OnLine() {
 
 void Navigator::GetBuildID(nsAString& aBuildID, CallerType aCallerType,
                            ErrorResult& aRv) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_nav2_not_sys_caller_2(static_cast<uint32_t>(aCallerType), static_cast<uint32_t>(CallerType::System)) != 0u) {
+#else
   if (aCallerType != CallerType::System) {
+#endif
     // If fingerprinting resistance is on, we will spoof this value. See
     // nsRFPService.h for details about spoofed values.
     if (nsContentUtils::ShouldResistFingerprinting(
@@ -826,7 +834,11 @@ bool Navigator::Vibrate(const nsTArray<uint32_t>& aPattern) {
   permissionHandler->GetPermission(kVibrationPermissionType, &permission,
                                    false);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_nav2_perm_deny(static_cast<uint32_t>(permission), static_cast<uint32_t>(nsIPermissionManager::DENY_ACTION)) != 0u) {
+#else
   if (permission == nsIPermissionManager::DENY_ACTION) {
+#endif
     // Abort without observer service or on denied session permission.
     SetVibrationPermission(false /* permitted */, false /* persistent */);
     return false;
