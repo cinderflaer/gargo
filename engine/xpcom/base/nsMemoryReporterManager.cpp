@@ -28,6 +28,9 @@
 #include "mozilla/Services.h"
 #include "mozilla/StaticPrefs_memory.h"
 #include "mozilla/UniquePtrExtensions.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/dom/ContentParent.h"
 #include "mozilla/dom/MemoryReportTypes.h"
 #include "mozilla/gfx/GPUProcessManager.h"
@@ -1246,8 +1249,14 @@ NS_IMPL_ISUPPORTS(PageFaultsHardReporter, nsIMemoryReporter)
 #ifdef HAVE_JEMALLOC_STATS
 
 static size_t HeapOverhead(const jemalloc_stats_t& aStats) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<size_t>(
+      fb_xpcom_mem_heap_overhead(aStats.waste, aStats.bookkeeping,
+                                 aStats.pages_dirty, aStats.bin_unused));
+#else
   return aStats.waste + aStats.bookkeeping + aStats.pages_dirty +
          aStats.bin_unused;
+#endif
 }
 
 // This has UNITS_PERCENTAGE, so it is multiplied by 100x *again* on top of the
@@ -1257,8 +1266,12 @@ static size_t HeapOverhead(const jemalloc_stats_t& aStats) {
 int64_t nsMemoryReporterManager::HeapOverheadFraction(
     const jemalloc_stats_t& aStats) {
   size_t heapOverhead = HeapOverhead(aStats);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_mem_overhead_frac(heapOverhead, aStats.allocated);
+#else
   size_t heapCommitted = aStats.allocated + heapOverhead;
   return int64_t(10000 * (heapOverhead / (double)heapCommitted));
+#endif
 }
 
 class JemallocHeapReporter final : public nsIMemoryReporter {

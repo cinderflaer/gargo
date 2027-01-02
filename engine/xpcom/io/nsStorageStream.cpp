@@ -180,7 +180,11 @@ nsStorageStream::Write(const char* aBuffer, uint32_t aCount,
   LOG(("nsStorageStream [%p] Write mWriteCursor=%p mSegmentEnd=%p aCount=%d\n",
        this, mWriteCursor, mSegmentEnd, aCount));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  aCount = fb_xpcom_storage_write_clamp(aCount, mMaxLogicalLength, mLogicalLength);
+#else
   aCount = std::min(aCount, mMaxLogicalLength - mLogicalLength);
+#endif
   uint32_t remaining = aCount;
   const char* readCursor = aBuffer;
 
@@ -283,11 +287,17 @@ nsresult nsStorageStream::SetLengthLocked(uint32_t aLength) {
     return NS_ERROR_INVALID_ARG;
   }
 
-  int32_t newLastSegmentNum = SegNum(aLength);
   int32_t segmentOffset = SegOffset(aLength);
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t newLastSegmentNum =
+      fb_xpcom_storage_seg_trim_last(static_cast<int32_t>(SegNum(aLength)),
+                                     segmentOffset);
+#else
+  int32_t newLastSegmentNum = SegNum(aLength);
   if (segmentOffset == 0) {
     newLastSegmentNum--;
   }
+#endif
 
   AutoTArray<mozilla::UniqueFreePtr<char>, 16> toFree;
 
@@ -320,6 +330,13 @@ nsresult nsStorageStream::Seek(int32_t aPosition) {
     return NS_ERROR_NOT_INITIALIZED;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int64_t resolved = fb_xpcom_storage_seek_resolve(aPosition, mLogicalLength);
+  if (resolved < 0) {
+    return NS_ERROR_INVALID_ARG;
+  }
+  aPosition = static_cast<int32_t>(resolved);
+#else
   // An argument of -1 means "seek to end of stream"
   if (aPosition == -1) {
     aPosition = mLogicalLength;
@@ -329,6 +346,7 @@ nsresult nsStorageStream::Seek(int32_t aPosition) {
   if ((uint32_t)aPosition > mLogicalLength) {
     return NS_ERROR_INVALID_ARG;
   }
+#endif
 
   // Seeking backwards in the write stream results in truncation
   SetLengthLocked(aPosition);

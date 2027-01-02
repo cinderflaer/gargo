@@ -14556,6 +14556,57 @@ int32_t fb_dom_media_timeunit_cmp(
     int64_t a_base,
     int64_t b_ticks,
     int64_t b_base);
+/* ---------- GARGO Wave 9: MemReporter / StringStream / StorageStream / Properties ---------- */
+
+uint64_t fb_xpcom_mem_heap_overhead(
+    uint64_t waste,
+    uint64_t bookkeeping,
+    uint64_t pages_dirty,
+    uint64_t bin_unused);
+
+int64_t fb_xpcom_mem_overhead_frac(
+    uint64_t overhead,
+    uint64_t allocated);
+
+uint64_t fb_xpcom_strstream_remaining(
+    uint64_t len,
+    uint64_t offset);
+
+uint32_t fb_xpcom_strstream_clamp_read(
+    uint32_t req,
+    uint64_t max_count);
+
+int32_t fb_xpcom_strstream_seek_pos(
+    int32_t whence,
+    int64_t offset,
+    uint64_t cur,
+    uint64_t len,
+    uint64_t *out_pos);
+
+uint32_t fb_xpcom_storage_write_clamp(
+    uint32_t req,
+    uint32_t max_len,
+    uint32_t logical_len);
+
+int32_t fb_xpcom_storage_seg_trim_last(
+    int32_t new_seg,
+    int32_t seg_offset);
+
+int64_t fb_xpcom_storage_seek_resolve(
+    int32_t pos,
+    uint32_t logical_len);
+
+int32_t fb_xpcom_props_is_comment_start(
+    uint16_t ch);
+
+int32_t fb_xpcom_props_is_key_delim(
+    uint16_t ch);
+
+int32_t fb_xpcom_props_is_unicode_esc(
+    uint16_t ch);
+
+uint16_t fb_xpcom_props_escape_char_out(
+    uint16_t ch);
 
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");

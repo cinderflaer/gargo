@@ -199,6 +199,14 @@ bool nsPropertiesParser::ParseValueCharacter(char16_t aChar,
 
       switch (aChar) {
         // the easy characters - \t, \n, and so forth
+#ifdef MOZ_FIREBLOOD_GECKO
+        case 't':
+        case 'n':
+        case 'r':
+        case '\\':
+          mValue += static_cast<char16_t>(fb_xpcom_props_escape_char_out(aChar));
+          break;
+#else
         case 't':
           mValue += char16_t('\t');
           break;
@@ -211,14 +219,26 @@ bool nsPropertiesParser::ParseValueCharacter(char16_t aChar,
         case '\\':
           mValue += char16_t('\\');
           break;
+#endif
 
         // switch to unicode mode!
+#ifdef MOZ_FIREBLOOD_GECKO
+        case 'u':
+        case 'U':
+          if (fb_xpcom_props_is_unicode_esc(aChar) != 0) {
+            mSpecialState = eParserSpecial_Unicode;
+            mUnicodeValuesRead = 0;
+            mUnicodeValue = 0;
+          }
+          break;
+#else
         case 'u':
         case 'U':
           mSpecialState = eParserSpecial_Unicode;
           mUnicodeValuesRead = 0;
           mUnicodeValue = 0;
           break;
+#endif
 
         // a \ immediately followed by a newline means we're going multiline
         case '\r':
@@ -317,7 +337,11 @@ nsresult nsPropertiesParser::ParseBuffer(const char16_t* aBuffer,
 
     switch (mState) {
       case eParserState_AwaitingKey:
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_xpcom_props_is_comment_start(c) != 0) {
+#else
         if (c == '#' || c == '!') {
+#endif
           EnterCommentState();
         }
 
@@ -329,7 +353,11 @@ nsresult nsPropertiesParser::ParseBuffer(const char16_t* aBuffer,
         break;
 
       case eParserState_Key:
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_xpcom_props_is_key_delim(c) != 0) {
+#else
         if (c == '=' || c == ':') {
+#endif
           mKey += Substring(tokenStart, cur);
           WaitForValue();
         }

@@ -23,6 +23,9 @@
 #include "nsReadableUtils.h"
 #include "nsStreamUtils.h"
 #include "prerror.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::ipc;
 using mozilla::fallible;
@@ -70,7 +73,11 @@ class nsStringInputStream final : public nsIStringInputStream,
   }
 
   size_t LengthRemaining() const MOZ_REQUIRES(mMon) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return static_cast<size_t>(fb_xpcom_strstream_remaining(Length(), mOffset));
+#else
     return Length() - mOffset;
+#endif
   }
 
   void Clear() MOZ_REQUIRES(mMon) { mSource = nullptr; }
@@ -301,9 +308,13 @@ nsStringInputStream::ReadSegments(nsWriteSegmentFun aWriter, void* aClosure,
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  aCount = fb_xpcom_strstream_clamp_read(aCount, maxCount);
+#else
   if (aCount > maxCount) {
     aCount = maxCount;
   }
+#endif
 
   RefPtr<StreamBufferSource> source = mSource;
   size_t offset = mOffset;
@@ -349,6 +360,15 @@ nsStringInputStream::Seek(int32_t aWhence, int64_t aOffset) {
 
   // Compute new stream position.  The given offset may be a negative value.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t newPos = 0;
+  if (fb_xpcom_strstream_seek_pos(aWhence, aOffset, mOffset, Length(),
+                                  &newPos) == 0) {
+    return NS_ERROR_INVALID_ARG;
+  }
+  mOffset = static_cast<size_t>(newPos);
+  return NS_OK;
+#else
   int64_t newPos = aOffset;
   switch (aWhence) {
     case NS_SEEK_SET:
@@ -370,6 +390,7 @@ nsStringInputStream::Seek(int32_t aWhence, int64_t aOffset) {
 
   mOffset = (size_t)newPos;
   return NS_OK;
+#endif
 }
 
 NS_IMETHODIMP
