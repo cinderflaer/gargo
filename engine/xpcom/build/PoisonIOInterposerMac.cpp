@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "PoisonIOInterposer.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 // Disabled until bug 1658385 is fixed.
 #ifndef __aarch64__
 #  include "mach_override.h"
@@ -327,7 +330,12 @@ void InitPoisonIOInterposer() {
 #  ifdef MOZ_INTERPOSER_FORCE_MACOS_X64
     DebugOnly<mach_error_t> t =
         mach_override_ptr(d->Function, d->Wrapper, &d->Buffer);
+#ifdef MOZ_FIREBLOOD_GECKO
+    MOZ_ASSERT(fb_mod_poisonmac_err_none(static_cast<int32_t>(t),
+                                         static_cast<int32_t>(err_none)) != 0);
+#else
     MOZ_ASSERT(t == err_none);
+#endif
 #  endif  // MOZ_INTERPOSER_FORCE_MACOS_X64
 #endif
   }

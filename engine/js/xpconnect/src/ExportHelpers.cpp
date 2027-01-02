@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozilla/dom/BindingUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "mozilla/dom/BlobBinding.h"
 #include "mozilla/dom/BlobImpl.h"
 #include "mozilla/dom/File.h"
@@ -75,8 +78,16 @@ class MOZ_STACK_CLASS StackScopedCloneData : public StructuredCloneHolderBase {
       return reflector;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_export_is_fn_tag(static_cast<uint32_t>(aTag),
+                                static_cast<uint32_t>(SCTAG_FUNCTION)) != 0) {
+      MOZ_ASSERT(fb_mod_export_fn_idx_ok(static_cast<uint64_t>(aData),
+                                         static_cast<uint64_t>(mFunctions.length())) !=
+                 0);
+#else
     if (aTag == SCTAG_FUNCTION) {
       MOZ_ASSERT(aData < mFunctions.length());
+#endif
 
       RootedValue functionValue(aCx);
       RootedObject obj(aCx, mFunctions[aData]);

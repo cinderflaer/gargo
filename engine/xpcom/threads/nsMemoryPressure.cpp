@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsMemoryPressure.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "mozilla/Assertions.h"
 #include "mozilla/Atomics.h"
@@ -22,7 +25,13 @@ static Atomic<MemoryPressureState, Relaxed> sMemoryPressurePending(
     MemoryPressureState::NoPressure);
 
 void NS_NotifyOfEventualMemoryPressure(MemoryPressureState aState) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_mempress_not_none(
+                 static_cast<int32_t>(aState),
+                 static_cast<int32_t>(MemoryPressureState::None)) != 0);
+#else
   MOZ_ASSERT(aState != MemoryPressureState::None);
+#endif
 
   /*
    * A new memory pressure event erases an ongoing (or stop of) memory pressure,

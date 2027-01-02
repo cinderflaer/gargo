@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include <errno.h>
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include <sys/event.h>
 #include <sys/types.h>
 
@@ -21,7 +24,11 @@ constexpr uint64_t kTimerIdent = 2;
 void ApplyChange(int aKq, const struct kevent64_s& aChange) {
   [[maybe_unused]] const int rv =
       kevent64(aKq, &aChange, 1, nullptr, 0, 0, nullptr);
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_kqueue_rv_ok(static_cast<int32_t>(rv)) != 0);
+#else
   MOZ_ASSERT(rv >= 0);
+#endif
 }
 
 // Blocks until at least one event is delivered. Room for both of our knotes,

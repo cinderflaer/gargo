@@ -13659,6 +13659,37 @@ int32_t fb_mod_timer_is_forever_wait(int32_t is_null);
 int32_t fb_mod_spelleng_offset_oob(uint64_t off, uint64_t len);
 int32_t fb_mod_thread_is_same_ptr(uint64_t a, uint64_t b);
 
+/* Wave 73 (29 O(1) exports -> 440 fb_mod_*) */
+int32_t fb_mod_asyncstmt_on_thread_ok(int32_t on_thread);
+int32_t fb_mod_asyncstmt_conn_ready(int32_t ready);
+int32_t fb_mod_delayrun_on_target(int32_t on_target);
+int32_t fb_mod_delayrun_has_timer(int32_t has_timer);
+int32_t fb_mod_mempress_not_none(int32_t cur, int32_t none_val);
+int32_t fb_mod_kqueue_rv_ok(int32_t rv);
+int32_t fb_mod_teq_nested_nonempty(int32_t empty);
+int32_t fb_mod_teq_target_eq(uint64_t a, uint64_t b);
+int32_t fb_mod_teq_is_single_nested(uint64_t len);
+int32_t fb_mod_idlerun_on_target(int32_t on_target);
+int32_t fb_mod_poisonmac_err_none(int32_t t, int32_t none_val);
+int32_t fb_mod_latewrite_is_pos(int32_t cur);
+int32_t fb_mod_latewrite_dec(int32_t cur);
+int32_t fb_mod_lul_maps_empty(uint64_t count);
+int32_t fb_mod_profcode_has_demangled(uint8_t first_byte);
+int32_t fb_mod_profcpulin_idx_ok(uint64_t cpu_id, uint64_t len);
+int32_t fb_mod_profcpulin_has_fd(int32_t fd);
+uint32_t fb_mod_res_append_rv(int32_t ok, uint32_t ok_rv, uint32_t oom_rv);
+uint32_t fb_mod_xpcrtsvc_bool_rv(int32_t ok, uint32_t ok_rv, uint32_t fail_rv);
+int32_t fb_mod_xpcmaps_has_wrapper(uint64_t ptr);
+int32_t fb_mod_xpcmaps_wrapper_valid(int32_t valid);
+int32_t fb_mod_export_is_fn_tag(uint32_t tag, uint32_t fn_tag);
+int32_t fb_mod_export_fn_idx_ok(uint64_t idx, uint64_t len);
+uint64_t fb_mod_winid_pick_id(int32_t has_win, uint64_t win_id);
+int32_t fb_mod_winid_nonempty(int32_t is_empty);
+uint32_t fb_mod_sasl_wrap_rv(int32_t succeeded, uint32_t finished_rv, uint32_t orig_rv);
+int32_t fb_mod_sasl_is_finished_rv(uint32_t rv, uint32_t finished_rv);
+uint64_t fb_mod_sasl_msg_sub1(uint64_t msg_len);
+int32_t fb_mod_heapsnap_has_parent(int32_t is_nothing);
+
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 
 #define FB_GFX_MIME_NONE 0

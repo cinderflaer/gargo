@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozilla/ThreadEventQueue.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "MaybeLeakRefPtr.h"
 #include "ThreadEventTarget.h"
@@ -213,6 +216,22 @@ already_AddRefed<nsISerialEventTarget> ThreadEventQueue::PushEventQueue() {
 void ThreadEventQueue::PopEventQueue(nsIEventTarget* aTarget) {
   MutexAutoLock lock(mLock);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_teq_nested_nonempty(mNestedQueues.IsEmpty() ? 1 : 0) != 0);
+
+  NestedQueueItem& item = mNestedQueues.LastElement();
+
+  MOZ_ASSERT(fb_mod_teq_target_eq(reinterpret_cast<uint64_t>(aTarget),
+                                  reinterpret_cast<uint64_t>(item.mEventTarget.get())) !=
+             0);
+
+  // Disconnect the event target that will be popped.
+  item.mEventTarget->Disconnect(lock);
+
+  EventQueue* prevQueue =
+      fb_mod_teq_is_single_nested(static_cast<uint64_t>(mNestedQueues.Length())) !=
+              0
+#else
   MOZ_ASSERT(!mNestedQueues.IsEmpty());
 
   NestedQueueItem& item = mNestedQueues.LastElement();
@@ -224,6 +243,7 @@ void ThreadEventQueue::PopEventQueue(nsIEventTarget* aTarget) {
 
   EventQueue* prevQueue =
       mNestedQueues.Length() == 1
+#endif
           ? mBaseQueue.get()
           : mNestedQueues[mNestedQueues.Length() - 2].mQueue.get();
 

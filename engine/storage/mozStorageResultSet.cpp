@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozStorageRow.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "mozStorageResultSet.h"
 
 namespace mozilla {
@@ -16,7 +19,13 @@ ResultSet::ResultSet() : mCurrentIndex(0) {}
 ResultSet::~ResultSet() { mData.Clear(); }
 
 nsresult ResultSet::add(mozIStorageRow* aRow) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<nsresult>(fb_mod_res_append_rv(
+      mData.AppendObject(aRow) ? 1 : 0, static_cast<uint32_t>(NS_OK),
+      static_cast<uint32_t>(NS_ERROR_OUT_OF_MEMORY)));
+#else
   return mData.AppendObject(aRow) ? NS_OK : NS_ERROR_OUT_OF_MEMORY;
+#endif
 }
 
 /**

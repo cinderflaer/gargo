@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozilla/IOInterposer.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "mozilla/PoisonIOInterposer.h"
 #include "mozilla/ProcessedStack.h"
 #include "mozilla/SHA1.h"
@@ -254,8 +257,13 @@ void PopSuspendLateWriteChecks() {
     return;
   }
   int current = tlsSuspendLateWriteChecks.get();
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_latewrite_is_pos(current) != 0);
+  tlsSuspendLateWriteChecks.set(fb_mod_latewrite_dec(current));
+#else
   MOZ_ASSERT(current > 0);
   tlsSuspendLateWriteChecks.set(current - 1);
+#endif
 }
 
 }  // namespace mozilla

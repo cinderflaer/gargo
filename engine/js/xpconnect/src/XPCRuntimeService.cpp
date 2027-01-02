@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozilla/dom/BindingUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "mozilla/dom/IndexedDatabaseManager.h"
 #include "mozilla/dom/WebIDLGlobalNameHash.h"
 #include "mozilla/ipc/BackgroundUtils.h"
@@ -150,7 +153,13 @@ SystemGlobal::NewEnumerate(nsIXPConnectWrappedNative* wrapper, JSContext* cx,
 
   *_retval = WebIDLGlobalNameHash::NewEnumerateSystemGlobal(cx, obj, properties,
                                                             enumerableOnly);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<nsresult>(fb_mod_xpcrtsvc_bool_rv(
+      *_retval ? 1 : 0, static_cast<uint32_t>(NS_OK),
+      static_cast<uint32_t>(NS_ERROR_FAILURE)));
+#else
   return *_retval ? NS_OK : NS_ERROR_FAILURE;
+#endif
 }
 
 /***************************************************************************/

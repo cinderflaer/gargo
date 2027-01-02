@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozilla/devtools/DeserializedNode.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "mozilla/devtools/HeapSnapshot.h"
 #include "nsCRTGlue.h"
 
@@ -110,7 +113,13 @@ js::UniquePtr<EdgeRange> Concrete<DeserializedNode>::edges(JSContext* cx,
 }
 
 StackFrame ConcreteStackFrame<DeserializedStackFrame>::parent() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_mod_heapsnap_has_parent(get().parent.isNothing() ? 1 : 0) != 0
+             ? get().getParentStackFrame()
+             : StackFrame();
+#else
   return get().parent.isNothing() ? StackFrame() : get().getParentStackFrame();
+#endif
 }
 
 bool ConcreteStackFrame<DeserializedStackFrame>::constructSavedFrameStack(

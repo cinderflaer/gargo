@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "ProfilerCodeAddressService.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "platform.h"
 #include "mozilla/StackWalk.h"
@@ -35,7 +38,14 @@ static char* SearchSymbolTable(SymbolTable& aTable, uint32_t aOffset) {
   demangled[std::size(demangled) - 1] = '\0';
 
   // Use the mangled name if we didn't successfully demangle.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return strdup(fb_mod_profcode_has_demangled(
+                    static_cast<uint8_t>(demangled[0])) != 0
+                    ? demangled
+                    : symbol.get());
+#else
   return strdup(demangled[0] != '\0' ? demangled : symbol.get());
+#endif
 }
 #endif
 

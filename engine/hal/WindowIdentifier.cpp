@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "WindowIdentifier.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "mozilla/dom/ContentChild.h"
 #include "nsPIDOMWindow.h"
@@ -41,6 +44,20 @@ bool WindowIdentifier::HasTraveledThroughIPC() const {
 }
 
 void WindowIdentifier::AppendProcessID() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_winid_nonempty(mIsEmpty ? 1 : 0) != 0);
+  mID.AppendElement(dom::ContentChild::GetSingleton()->GetID());
+}
+
+uint64_t WindowIdentifier::GetWindowID() const {
+  MOZ_ASSERT(fb_mod_winid_nonempty(mIsEmpty ? 1 : 0) != 0);
+  return fb_mod_winid_pick_id(mWindow ? 1 : 0,
+                              mWindow ? mWindow->WindowID() : 0);
+}
+
+nsPIDOMWindowInner* WindowIdentifier::GetWindow() const {
+  MOZ_ASSERT(fb_mod_winid_nonempty(mIsEmpty ? 1 : 0) != 0);
+#else
   MOZ_ASSERT(!mIsEmpty);
   mID.AppendElement(dom::ContentChild::GetSingleton()->GetID());
 }
@@ -52,6 +69,7 @@ uint64_t WindowIdentifier::GetWindowID() const {
 
 nsPIDOMWindowInner* WindowIdentifier::GetWindow() const {
   MOZ_ASSERT(!mIsEmpty);
+#endif
   return mWindow;
 }
 

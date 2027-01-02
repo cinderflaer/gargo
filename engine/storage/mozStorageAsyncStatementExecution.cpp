@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "sqlite3.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "mozIStorageStatementCallback.h"
 #include "mozStorageBindingParams.h"
@@ -376,7 +379,12 @@ nsresult AsyncExecuteStatements::notifyComplete() {
 }
 
 nsresult AsyncExecuteStatements::notifyCompleteOnCallingThread() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_asyncstmt_on_thread_ok(
+                 mCallingThread->IsOnCurrentThread() ? 1 : 0) != 0);
+#else
   MOZ_ASSERT(mCallingThread->IsOnCurrentThread());
+#endif
   // Take ownership of mCallback and responsibility for freeing it when we
   // release it.  Any notifyResultsOnCallingThread and
   // notifyErrorOnCallingThread calls on the stack spinning the event loop have
@@ -419,7 +427,12 @@ nsresult AsyncExecuteStatements::notifyError(mozIStorageError* aError) {
 
 nsresult AsyncExecuteStatements::notifyErrorOnCallingThread(
     mozIStorageError* aError) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_asyncstmt_on_thread_ok(
+                 mCallingThread->IsOnCurrentThread() ? 1 : 0) != 0);
+#else
   MOZ_ASSERT(mCallingThread->IsOnCurrentThread());
+#endif
   // Acquire our own strong reference so that if the callback spins a nested
   // event loop and notifyCompleteOnCallingThread is executed, forgetting
   // mCallback, we still have a valid/strong reference that won't be freed until
@@ -449,7 +462,12 @@ nsresult AsyncExecuteStatements::notifyResults() {
 
 nsresult AsyncExecuteStatements::notifyResultsOnCallingThread(
     ResultSet* aResultSet) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_asyncstmt_on_thread_ok(
+                 mCallingThread->IsOnCurrentThread() ? 1 : 0) != 0);
+#else
   MOZ_ASSERT(mCallingThread->IsOnCurrentThread());
+#endif
   // Acquire our own strong reference so that if the callback spins a nested
   // event loop and notifyCompleteOnCallingThread is executed, forgetting
   // mCallback, we still have a valid/strong reference that won't be freed until
@@ -507,7 +525,12 @@ AsyncExecuteStatements::Cancel() {
 
 NS_IMETHODIMP
 AsyncExecuteStatements::Run() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_asyncstmt_conn_ready(
+                 mConnection->isConnectionReadyOnThisThread() ? 1 : 0) != 0);
+#else
   MOZ_ASSERT(mConnection->isConnectionReadyOnThisThread());
+#endif
 
   // Do not run if we have been canceled.
   {

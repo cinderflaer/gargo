@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "DelayedRunnable.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "mozilla/ProfilerRunnable.h"
 
@@ -42,12 +45,22 @@ nsresult DelayedRunnable::Init() {
 }
 
 NS_IMETHODIMP DelayedRunnable::Run() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_delayrun_on_target(mTarget->IsOnCurrentThread() ? 1 : 0) !=
+             0);
+#else
   MOZ_ASSERT(mTarget->IsOnCurrentThread());
+#endif
 
   nsCOMPtr<nsIRunnable> runnable;
   {
     MutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+    MOZ_ASSERT(fb_mod_delayrun_has_timer(mTimer ? 1 : 0) != 0,
+               "Init() must have been called");
+#else
     MOZ_ASSERT(mTimer, "Init() must have been called");
+#endif
 
     // Already ran?
     if (!mWrappedRunnable) {
@@ -70,12 +83,22 @@ NS_IMETHODIMP DelayedRunnable::Run() {
 }
 
 NS_IMETHODIMP DelayedRunnable::Notify(nsITimer* aTimer) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_delayrun_on_target(mTarget->IsOnCurrentThread() ? 1 : 0) !=
+             0);
+#else
   MOZ_ASSERT(mTarget->IsOnCurrentThread());
+#endif
 
   nsCOMPtr<nsIRunnable> runnable;
   {
     MutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+    MOZ_ASSERT(fb_mod_delayrun_has_timer(mTimer ? 1 : 0) != 0,
+               "Init() must have been called");
+#else
     MOZ_ASSERT(mTimer, "Init() must have been called");
+#endif
 
     // We may have already run due to races
     if (!mWrappedRunnable) {
@@ -91,7 +114,12 @@ NS_IMETHODIMP DelayedRunnable::Notify(nsITimer* aTimer) {
 }
 
 void DelayedRunnable::TargetShutdown() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_delayrun_on_target(mTarget->IsOnCurrentThread() ? 1 : 0) !=
+             0);
+#else
   MOZ_ASSERT(mTarget->IsOnCurrentThread());
+#endif
 
   // Called at shutdown
   MutexAutoLock lock(mMutex);

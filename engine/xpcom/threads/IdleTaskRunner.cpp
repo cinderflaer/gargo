@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "IdleTaskRunner.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "mozilla/AppShutdown.h"
 #include "mozilla/TaskController.h"
@@ -153,7 +156,12 @@ void IdleTaskRunner::SetMinimumUsefulBudget(int64_t aMinimumUsefulBudget) {
 
 void IdleTaskRunner::SetTimer(TimeDuration aDelay, nsIEventTarget* aTarget) {
   MOZ_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_idlerun_on_target(aTarget->IsOnCurrentThread() ? 1 : 0) !=
+             0);
+#else
   MOZ_ASSERT(aTarget->IsOnCurrentThread());
+#endif
   // aTarget is always the main thread event target provided from
   // NS_DispatchToCurrentThreadQueue(). We ignore aTarget here to ensure that
   // CollectorRunner always run specifically the main thread.

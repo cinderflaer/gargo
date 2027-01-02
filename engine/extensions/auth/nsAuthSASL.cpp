@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsNativeCharsetUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "nsServiceManagerUtils.h"
 #include "mozilla/StaticPrefs_network.h"
 
@@ -96,6 +99,24 @@ nsAuthSASL::GetNextToken(const void* inToken, uint32_t inTokenLen,
     strcpy(message + 4, userbuf.get());
     // Userbuf should not be nullptr terminated, so trim the trailing nullptr
     // when wrapping the message
+#ifdef MOZ_FIREBLOOD_GECKO
+    rv = mInnerModule->Wrap(
+        (void*)message,
+        static_cast<uint32_t>(
+            fb_mod_sasl_msg_sub1(static_cast<uint64_t>(messageLen))),
+        false, outToken, outTokenLen);
+    free(message);
+    Reset();  // All done
+    return static_cast<nsresult>(fb_mod_sasl_wrap_rv(
+        NS_SUCCEEDED(rv) ? 1 : 0,
+        static_cast<uint32_t>(NS_SUCCESS_AUTH_FINISHED),
+        static_cast<uint32_t>(rv)));
+  }
+  rv = mInnerModule->GetNextToken(inToken, inTokenLen, outToken, outTokenLen);
+  if (fb_mod_sasl_is_finished_rv(
+          static_cast<uint32_t>(rv),
+          static_cast<uint32_t>(NS_SUCCESS_AUTH_FINISHED)) != 0) {
+#else
     rv = mInnerModule->Wrap((void*)message, messageLen - 1, false, outToken,
                             outTokenLen);
     free(message);
@@ -104,6 +125,7 @@ nsAuthSASL::GetNextToken(const void* inToken, uint32_t inTokenLen,
   }
   rv = mInnerModule->GetNextToken(inToken, inTokenLen, outToken, outTokenLen);
   if (rv == NS_SUCCESS_AUTH_FINISHED) {
+#endif
     mSASLReady = true;
     rv = NS_OK;
   }

@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include <signal.h>
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include <time.h>
 
 #include <cstdint>
@@ -56,7 +59,12 @@ static bool GetApkEmbeddedLibraryOffset(uintptr_t aLibStart,
 // mapped in the process' virtual address space, and get |aLUL| to
 // load unwind info for them.
 void read_procmaps(lul::LUL* aLUL) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_lul_maps_empty(static_cast<uint64_t>(aLUL->CountMappings())) !=
+             0);
+#else
   MOZ_ASSERT(aLUL->CountMappings() == 0);
+#endif
 
 #if defined(GP_OS_linux) || defined(GP_OS_android) || defined(GP_OS_freebsd)
   SharedLibraryInfo info = SharedLibraryInfo::GetInfoForSelf();

@@ -5,6 +5,9 @@
 /* Private maps (hashtables). */
 
 #include "XPCMaps.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "mozilla/MemoryReporting.h"
 
@@ -47,8 +50,16 @@ void JSObject2WrappedJSMap::UpdateWeakPointersAfterGC(JSTracer* trc) {
 void JSObject2WrappedJSMap::ShutdownMarker() {
   for (auto iter = mTable.iter(); !iter.done(); iter.next()) {
     nsXPCWrappedJS* wrapper = iter.get().value();
+#ifdef MOZ_FIREBLOOD_GECKO
+    MOZ_ASSERT(fb_mod_xpcmaps_has_wrapper(reinterpret_cast<uint64_t>(wrapper)) !=
+                   0,
+               "found a null JS wrapper!");
+    MOZ_ASSERT(fb_mod_xpcmaps_wrapper_valid(wrapper->IsValid() ? 1 : 0) != 0,
+               "found an invalid JS wrapper!");
+#else
     MOZ_ASSERT(wrapper, "found a null JS wrapper!");
     MOZ_ASSERT(wrapper->IsValid(), "found an invalid JS wrapper!");
+#endif
     wrapper->SystemIsBeingShutDown();
   }
 }
