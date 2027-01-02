@@ -600,7 +600,11 @@ class IdentifierMapContentList final : public HTMLCollection {
       return;
     }
     AutoTArray<Element*, 8> elements;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_doc2_is_doc_name(static_cast<uint32_t>(mKind), static_cast<uint32_t>(Kind::DocumentName))) {
+#else
     if (mKind == Kind::DocumentName) {
+#endif
       entry->GetDocumentNameElements(elements);
     } else {
       entry->GetWindowNameElements(elements);
@@ -1074,7 +1078,11 @@ void ExternalResourceMap::EnumerateResources(SubDocEnumFunc aCallback) const {
     }
   }
   for (auto& doc : docs) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_doc2_is_call_stop(static_cast<uint32_t>(aCallback(*doc)), static_cast<uint32_t>(CallState::Stop))) {
+#else
     if (aCallback(*doc) == CallState::Stop) {
+#endif
       return;
     }
   }
@@ -2189,7 +2197,11 @@ void Document::ReportPageLoadEvent() {
   auto pageloadEventType = performance::pageload_event::GetPageloadEventType();
 
   // Return if we are not sending an event for this pageload.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_doc2_is_pageload_none(static_cast<uint32_t>(pageloadEventType), static_cast<uint32_t>(mozilla::PageloadEventType::kNone))) {
+#else
   if (pageloadEventType == mozilla::PageloadEventType::kNone) {
+#endif
     return;
   }
 
@@ -2302,7 +2314,11 @@ void Document::ReportPageLoadEvent() {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_doc2_is_pageload_domain(static_cast<uint32_t>(pageloadEventType), static_cast<uint32_t>(PageloadEventType::kDomain))) {
+#else
   if (pageloadEventType == PageloadEventType::kDomain) {
+#endif
     // Do not record anything if we failed to assign the domain.
     if (!mPageloadEventData.MaybeSetPublicRegistrableDomain(GetDocumentURI(),
                                                             GetChannel())) {
@@ -4081,7 +4097,11 @@ nsresult Document::InitPolicyContainer(nsIChannel* aChannel) {
   // (workers don't have a browsing context to read this from).
   nsCOMPtr<nsILoadInfo> loadInfo = aChannel->LoadInfo();
   nsILoadInfo::IPAddressSpace ipAddressSpace = loadInfo->GetIpAddressSpace();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_doc2_known_ip_space(static_cast<uint32_t>(ipAddressSpace), static_cast<uint32_t>(nsILoadInfo::Unknown))) {
+#else
   if (ipAddressSpace != nsILoadInfo::Unknown) {
+#endif
     mPolicyContainer->SetIPAddressSpace(ipAddressSpace);
   }
 
@@ -4820,7 +4840,11 @@ void Document::UpdateReferrerInfoFromMeta(const nsAString& aMetaReferrer,
       ReferrerInfo::ReferrerPolicyFromMetaString(aMetaReferrer);
   // The empty string "" corresponds to no referrer policy, causing a fallback
   // to a referrer policy defined elsewhere.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_doc2_is_empty_ref_policy(static_cast<uint32_t>(policy), static_cast<uint32_t>(ReferrerPolicy::_empty))) {
+#else
   if (policy == ReferrerPolicy::_empty) {
+#endif
     return;
   }
 
@@ -5661,7 +5685,11 @@ Document::InternalCommandData Document::ConvertToInternalCommand(
   MOZ_ASSERT(aRv);
   Maybe<nsAutoString> compliantStringHolder;
   const nsAString* compliantString = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_doc2_is_insert_html(static_cast<uint32_t>(commandData.mCommand), static_cast<uint32_t>(Command::InsertHTML))) {
+#else
   if (commandData.mCommand == Command::InsertHTML) {
+#endif
     // Bug 2072122: Trusted Types readiness experiment only, to be removed.
     RecordTrustedTypesHTMLSink(aValue->IsTrustedHTML());
     constexpr nsLiteralString sink = u"Document execCommand"_ns;
@@ -6175,7 +6203,11 @@ bool Document::ExecCommand(const nsAString& aHTMLCommandName, bool aShowUI,
 
   // If we don't have meaningful parameter or the EditorCommand does not
   // require additional parameter, we can use `DoCommand()`.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_doc2_is_empty_param(adjustedValue.IsEmpty() ? 1u : 0u, static_cast<uint32_t>(paramType), static_cast<uint32_t>(EditorCommandParamType::None))) {
+#else
   if (adjustedValue.IsEmpty() || paramType == EditorCommandParamType::None) {
+#endif
     MOZ_ASSERT(!(paramType & EditorCommandParamType::Bool));
     nsresult rv = editCommandTarget.DoCommand(&aSubjectPrincipal);
     return NS_SUCCEEDED(rv) && rv != NS_SUCCESS_DOM_NO_OPERATION;
@@ -6294,7 +6326,11 @@ bool Document::QueryCommandIndeterm(const nsAString& aHTMLCommandName,
   // Otherwise, don't throw exception for compatibility with Chrome.
 
   InternalCommandData commandData = ConvertToInternalCommand(aHTMLCommandName);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_doc2_is_do_nothing(static_cast<uint32_t>(commandData.mCommand), static_cast<uint32_t>(Command::DoNothing))) {
+#else
   if (commandData.mCommand == Command::DoNothing) {
+#endif
     return false;
   }
 
@@ -6670,7 +6706,11 @@ nsresult Document::EditingStateChanged() {
   }
 
   const bool thisDocumentHasFocus = ThisDocumentHasFocus();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_doc2_is_editing_off(static_cast<uint32_t>(newState), static_cast<uint32_t>(EditingState::eOff))) {
+#else
   if (newState == EditingState::eOff) {
+#endif
     // Editing is being turned off.
     nsAutoScriptBlocker scriptBlocker;
     RefPtr<HTMLEditor> htmlEditor = GetHTMLEditor();

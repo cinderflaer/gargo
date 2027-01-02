@@ -1610,7 +1610,11 @@ nsContentUtils::SerializeAutocompleteAttribute(
     return aCachedState;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cu2_is_valid_ac(static_cast<uint32_t>(aCachedState), static_cast<uint32_t>(nsContentUtils::eAutocompleteAttrState_Valid))) {
+#else
   if (aCachedState == nsContentUtils::eAutocompleteAttrState_Valid) {
+#endif
     uint32_t atomCount = aAttr->GetAtomCount();
     for (uint32_t i = 0; i < atomCount; i++) {
       if (i != 0) {
@@ -2226,7 +2230,11 @@ static bool ForEachCodePoint(const nsAString& aString, Func&& aFunc) {
   while (pos != end) {
     char32_t c = *pos++;
     if (mozilla::IsHighSurrogate(c)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_cu2_is_low_surrogate_missing(pos == end ? 1u : 0u, (pos != end && mozilla::IsLowSurrogate(*pos)) ? 1u : 0u)) {
+#else
       if (pos == end || !mozilla::IsLowSurrogate(*pos)) {
+#endif
         return false;
       }
       c = mozilla::SurrogateToUCS4(char16_t(c), *pos++);
@@ -3211,7 +3219,11 @@ bool ShouldResistFingerprinting_(const char* aJustification,
 bool nsContentUtils::ShouldResistFingerprinting(CallerType aCallerType,
                                                 nsIGlobalObject* aGlobalObject,
                                                 RFPTarget aTarget) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cu2_is_system_caller(static_cast<uint32_t>(aCallerType), static_cast<uint32_t>(CallerType::System))) {
+#else
   if (aCallerType == CallerType::System) {
+#endif
     return false;
   }
   return ShouldResistFingerprinting(aGlobalObject, aTarget);
@@ -3333,7 +3345,11 @@ bool nsContentUtils::ShouldResistFingerprinting(nsIChannel* aChannel,
     nsAutoCString channelSpec;
     channelURI->GetSpec(channelSpec);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_cu2_is_subdoc(static_cast<uint32_t>(contentType), static_cast<uint32_t>(ExtContentPolicy::TYPE_SUBDOCUMENT))) {
+#else
     if (contentType == ExtContentPolicy::TYPE_SUBDOCUMENT) {
+#endif
       MOZ_LOG_DEBUG_ONLY(
           nsContentUtils::ResistFingerprintingLog(), LogLevel::Info,
           ("Sub Document Type.  FinalChannelURI is %s, Loading Principal %s\n",
@@ -5580,7 +5596,11 @@ nsresult nsContentUtils::ParseQualifiedNameRelaxed(
     }
 
     // Validate local name based on node type.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_cu2_is_attr_node(static_cast<uint32_t>(aNodeType), static_cast<uint32_t>(nsINode::ATTRIBUTE_NODE))) {
+#else
     if (aNodeType == nsINode::ATTRIBUTE_NODE) {
+#endif
       if (!IsValidAttributeLocalName(localName)) {
         return NS_ERROR_DOM_INVALID_CHARACTER_ERR;
       }
@@ -5598,7 +5618,11 @@ nsresult nsContentUtils::ParseQualifiedNameRelaxed(
     }
   } else {
     // No colon, the whole string is the local name.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_cu2_is_attr_node(static_cast<uint32_t>(aNodeType), static_cast<uint32_t>(nsINode::ATTRIBUTE_NODE))) {
+#else
     if (aNodeType == nsINode::ATTRIBUTE_NODE) {
+#endif
       if (!IsValidAttributeLocalName(aQualifiedName)) {
         return NS_ERROR_DOM_INVALID_CHARACTER_ERR;
       }
@@ -7146,7 +7170,11 @@ void nsContentUtils::RequestFrameFocus(Element& aFrameElement, bool aCanRaise,
     flags |= nsIFocusManager::FLAG_RAISE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cu2_is_non_system(static_cast<uint32_t>(aCallerType), static_cast<uint32_t>(CallerType::NonSystem))) {
+#else
   if (aCallerType == CallerType::NonSystem) {
+#endif
     flags |= nsIFocusManager::FLAG_NONSYSTEMCALLER;
   }
 
@@ -7842,7 +7870,11 @@ bool nsContentUtils::ShouldSanitizeFragment(nsIPrincipal* aPrincipal,
                                             int32_t aFlags) {
   // We don't need to sanitize for setHTML(), which uses
   // kParseFragmentNoSanitization.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cu2_is_no_sanitize(static_cast<uint32_t>(aFlags), static_cast<uint32_t>(nsContentUtils::kParseFragmentNoSanitization))) {
+#else
   if (aFlags == nsContentUtils::kParseFragmentNoSanitization) {
+#endif
     return false;
   }
 
@@ -9373,7 +9405,11 @@ void* nsContentUtils::AllocClassMatchingInfo(nsINode* aRootNode,
   attrValue.ParseAtomArray(*aClasses);
   // nsAttrValue::Equals is sensitive to order, so we'll send an array
   auto* info = new ClassMatchingInfo;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cu2_is_atom_array(static_cast<uint32_t>(attrValue.Type()), static_cast<uint32_t>(nsAttrValue::eAtomArray))) {
+#else
   if (attrValue.Type() == nsAttrValue::eAtomArray) {
+#endif
     info->mClasses.AppendElements(attrValue.GetAtomArrayValue()->Array());
   } else if (attrValue.Type() == nsAttrValue::eAtom) {
     info->mClasses.AppendElement(attrValue.GetAtomValue());
@@ -10372,7 +10408,11 @@ void nsContentUtils::GetHTMLAwareTextContent(const Element& aElement,
       textChild->AppendTextTo(text);
     } else if (child->IsHTMLElement(nsGkAtoms::img)) {
       // 2.3. Include alternative text when requested.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_cu2_is_include_alt(static_cast<uint32_t>(aAltText), static_cast<uint32_t>(AltText::Include))) {
+#else
       if (aAltText == AltText::Include) {
+#endif
         if (const nsAttrValue* alt =
                 child->AsElement()->GetParsedAttr(nsGkAtoms::alt)) {
           DOMString value;

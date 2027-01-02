@@ -291,7 +291,11 @@ bool ClientWebGLContext::DispatchEvent(const nsAString& eventName) const {
 
 void ClientWebGLContext::EmulateLoseContext() const {
   const FuncScope funcScope(*this, "loseContext");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wglc_not_ready(static_cast<uint32_t>(mLossStatus), static_cast<uint32_t>(webgl::LossStatus::Ready))) {
+#else
   if (mLossStatus != webgl::LossStatus::Ready) {
+#endif
     JsWarning("loseContext: Already lost.");
     if (!mNextError) {
       mNextError = LOCAL_GL_INVALID_OPERATION;
@@ -348,13 +352,21 @@ void ClientWebGLContext::Event_webglcontextlost() const {
   }
 
   // If we lost the remote canvas, OnRemoteCanvasRestored will restore us.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wglc_is_lost_local(static_cast<uint32_t>(mLossStatus), static_cast<uint32_t>(webgl::LossStatus::Lost), mRemoteCanvasLost ? 1u : 0u)) {
+#else
   if (mLossStatus == webgl::LossStatus::Lost && !mRemoteCanvasLost) {
+#endif
     RestoreContext(webgl::LossStatus::Lost);
   }
 }
 
 void ClientWebGLContext::OnRemoteCanvasLost() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wglc_is_lost_forever(static_cast<uint32_t>(mLossStatus), static_cast<uint32_t>(webgl::LossStatus::LostForever))) {
+#else
   if (mLossStatus == webgl::LossStatus::LostForever) {
+#endif
     return;
   }
 
@@ -885,7 +897,11 @@ ClientWebGLContext::SetDimensions(const int32_t signedWidth,
   MOZ_ASSERT(mInitialOptions);
   MOZ_ASSERT(mDeferContextCreationError.empty());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wglc_not_ready(static_cast<uint32_t>(mLossStatus), static_cast<uint32_t>(webgl::LossStatus::Ready))) {
+#else
   if (mLossStatus != webgl::LossStatus::Ready) {
+#endif
     // Attempted resize of a lost context.
     return NS_OK;
   }
@@ -1205,7 +1221,11 @@ already_AddRefed<gfx::SourceSurface> ClientWebGLContext::GetSurfaceSnapshot(
     *out_alphaType = srcAlphaType;
   } else {
     // Expects Opaque or Premult
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wglc_is_non_premult(static_cast<uint32_t>(srcAlphaType), static_cast<uint32_t>(gfxAlphaType::NonPremult))) {
+#else
     if (srcAlphaType == gfxAlphaType::NonPremult) {
+#endif
       const gfx::DataSourceSurface::ScopedMap map(
           ret, gfx::DataSourceSurface::READ_WRITE);
       MOZ_RELEASE_ASSERT(map.IsMapped(), "Failed to map snapshot surface!");
@@ -3635,7 +3655,11 @@ void ClientWebGLContext::BindBuffer(const GLenum target,
   // -
   // Validation complete
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (buffer && fb_dom_wglc_is_undef_buf(static_cast<uint32_t>(buffer->mKind), static_cast<uint32_t>(webgl::BufferKind::Undefined))) {
+#else
   if (buffer && buffer->mKind == webgl::BufferKind::Undefined) {
+#endif
     if (target == LOCAL_GL_ELEMENT_ARRAY_BUFFER) {
       buffer->mKind = webgl::BufferKind::Index;
     } else {
@@ -3693,7 +3717,11 @@ void ClientWebGLContext::BindBufferRangeImpl(const GLenum target,
   // -
   // Validation complete
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (buffer && fb_dom_wglc_is_undef_buf(static_cast<uint32_t>(buffer->mKind), static_cast<uint32_t>(webgl::BufferKind::Undefined))) {
+#else
   if (buffer && buffer->mKind == webgl::BufferKind::Undefined) {
+#endif
     buffer->mKind = webgl::BufferKind::NonIndex;
   }
 
@@ -3777,7 +3805,11 @@ void ClientWebGLContext::GetBufferSubData(GLenum target, GLintptr srcByteOffset,
       CanvasUtils::ImageExtraction extraction =
           ImageExtractionResult(self->mCanvasElement, self->mOffscreenCanvas);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_wglc_is_placeholder(static_cast<uint32_t>(extraction), static_cast<uint32_t>(CanvasUtils::ImageExtraction::Placeholder))) {
+#else
       if (extraction == CanvasUtils::ImageExtraction::Placeholder) {
+#endif
         dom::GeneratePlaceholderCanvasData(destView->size_bytes(),
                                            destView->Elements());
       } else if (extraction == CanvasUtils::ImageExtraction::Randomize) {
@@ -5549,7 +5581,11 @@ void ClientWebGLContext::ReadPixels(GLint x, GLint y, GLsizei width,
       CanvasUtils::ImageExtraction extraction =
           ImageExtractionResult(mCanvasElement, mOffscreenCanvas);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_wglc_is_placeholder(static_cast<uint32_t>(extraction), static_cast<uint32_t>(CanvasUtils::ImageExtraction::Placeholder))) {
+#else
       if (extraction == CanvasUtils::ImageExtraction::Placeholder) {
+#endif
         dom::GeneratePlaceholderCanvasData(range->size(), range->Elements());
       } else {
         RecordCanvasUsage(CanvasExtractionAPI::ReadPixels,

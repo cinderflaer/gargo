@@ -342,7 +342,11 @@ UploadLastDir::ContentPrefCallback::HandleCompletion(uint16_t aReason)
   nsCOMPtr<nsIFile> localFile;
   nsAutoString prefStr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi2_is_pref_err(static_cast<uint32_t>(aReason), static_cast<uint32_t>(nsIContentPrefCallback2::COMPLETE_ERROR), mResult ? 1u : 0u)) {
+#else
   if (aReason == nsIContentPrefCallback2::COMPLETE_ERROR || !mResult) {
+#endif
     Preferences::GetString("dom.input.fallbackUploadDir", prefStr);
   }
 
@@ -456,7 +460,11 @@ HTMLInputElement::nsFilePickerShownCallback::Done(
     nsIFilePicker::ResultCode aResult) {
   mInput->PickerClosed();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi2_is_cancel(static_cast<int32_t>(aResult), static_cast<int32_t>(nsIFilePicker::returnCancel))) {
+#else
   if (aResult == nsIFilePicker::returnCancel) {
+#endif
     return nsContentUtils::DispatchTrustedEvent(
         mInput, u"cancel"_ns, CanBubble::eYes, Cancelable::eNo);
   }
@@ -468,7 +476,11 @@ HTMLInputElement::nsFilePickerShownCallback::Done(
 
   // Collect new selected filenames
   nsTArray<OwningFileOrDirectory> newFilesOrDirectories;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi2_is_open_multi(static_cast<int32_t>(mode), static_cast<int32_t>(nsIFilePicker::modeOpenMultiple))) {
+#else
   if (mode == nsIFilePicker::modeOpenMultiple) {
+#endif
     nsCOMPtr<nsISimpleEnumerator> iter;
     nsresult rv =
         mFilePicker->GetDomFileOrDirectoryEnumerator(getter_AddRefs(iter));
@@ -507,7 +519,11 @@ HTMLInputElement::nsFilePickerShownCallback::Done(
     // Show a prompt to get user confirmation before allowing folder access.
     // This is to prevent sites from tricking the user into uploading files.
     // See Bug 1338637.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_hi2_is_get_folder(static_cast<int32_t>(mode), static_cast<int32_t>(nsIFilePicker::modeGetFolder))) {
+#else
     if (mode == nsIFilePicker::modeGetFolder) {
+#endif
       nsCOMPtr<nsIPromptCollection> prompter =
           do_GetService("@mozilla.org/embedcomp/prompt-collection;1");
       if (!prompter) {
@@ -804,7 +820,11 @@ static void SerializeColor(const StyleAbsoluteColor& aColor,
   }
 
   // Step 4: If element's colorspace attribute is in the Limited sRGB state:
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi2_is_srgb(static_cast<uint32_t>(color.color_space), static_cast<uint32_t>(StyleColorSpace::Srgb))) {
+#else
   if (color.color_space == StyleColorSpace::Srgb) {
+#endif
     // Step 4.2: Round each of color's components so they are in the range 0 to
     // 255, inclusive. Components are to be rounded towards +∞.
     ClampColorComponents(color);
@@ -1366,7 +1386,11 @@ void HTMLInputElement::BeforeSetAttr(int32_t aNameSpaceID, nsAtom* aName,
     }
 
     // When name or type changes, radio should be removed from radio group.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_hi2_is_radio(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputRadio))) {
+#else
     if (mType == FormControlType::InputRadio) {
+#endif
       if (aName == nsGkAtoms::name || (aName == nsGkAtoms::type && !mForm)) {
         mRemovedFromRadioGroupForAttrChange = !!GetCurrentRadioGroupContainer();
         RemoveFromRadioGroup();
@@ -1468,7 +1492,11 @@ void HTMLInputElement::AfterSetAttr(int32_t aNameSpaceID, nsAtom* aName,
       nsAttrValueOrString value(aValue);
       mSrcTriggeringPrincipal = nsContentUtils::GetAttrTriggeringPrincipal(
           this, value.String(), aSubjectPrincipal);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (aNotify && fb_dom_hi2_is_image(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputImage))) {
+#else
       if (aNotify && mType == FormControlType::InputImage) {
+#endif
         if (aValue) {
           // Mark channel as urgent-start before load image if the image load is
           // initiated by a user interaction.
@@ -1539,7 +1567,11 @@ void HTMLInputElement::AfterSetAttr(int32_t aNameSpaceID, nsAtom* aName,
     } else if (aName == nsGkAtoms::lang) {
       // FIXME(emilio, bug 1651070): This doesn't account for lang changes on
       // ancestors.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_hi2_is_number(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputNumber))) {
+#else
       if (mType == FormControlType::InputNumber) {
+#endif
         // The validity of our value may have changed based on the locale.
         UpdateValidityState();
         needValidityUpdate = true;
@@ -1565,7 +1597,11 @@ void HTMLInputElement::AfterSetAttr(int32_t aNameSpaceID, nsAtom* aName,
     // the radio was in a group before the change.
     const bool wasInRadioGroup = mRemovedFromRadioGroupForAttrChange;
     mRemovedFromRadioGroupForAttrChange = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_hi2_is_radio(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputRadio))) {
+#else
     if (mType == FormControlType::InputRadio) {
+#endif
       if ((aName == nsGkAtoms::name || (aName == nsGkAtoms::type && !mForm)) &&
           (mForm || mDoneCreating || GetParentNode() || wasInRadioGroup)) {
         AddToRadioGroup();
@@ -1598,7 +1634,11 @@ void HTMLInputElement::AfterSetAttr(int32_t aNameSpaceID, nsAtom* aName,
 
 void HTMLInputElement::BeforeSetForm(HTMLFormElement* aForm, bool aBindToTree) {
   // No need to remove from radio group if we are just binding to tree.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hi2_is_radio_unbound(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputRadio), aBindToTree ? 1u : 0u)) {
+#else
   if (mType == FormControlType::InputRadio && !aBindToTree) {
+#endif
     RemoveFromRadioGroup();
   }
 
@@ -3259,7 +3299,11 @@ void HTMLInputElement::UpdateIndeterminateState(bool aNotify) {
     if (mType == FormControlType::InputCheckbox) {
       return mIndeterminate;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_hi2_is_radio(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputRadio))) {
+#else
     if (mType == FormControlType::InputRadio) {
+#endif
       return !mChecked && !GetSelectedRadioButton();
     }
     return false;
@@ -4174,7 +4218,11 @@ nsresult HTMLInputElement::PostHandleEvent(EventChainPostVisitor& aVisitor) {
                 aVisitor.mEvent->IsTrusted() && IsMutable() && wheelEvent &&
                 wheelEvent->mDeltaY != 0 &&
                 wheelEvent->mDeltaMode != WheelEvent_Binding::DOM_DELTA_PIXEL) {
-              if (mType == FormControlType::InputNumber) {
+        #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_hi2_is_number(static_cast<uint32_t>(mType), static_cast<uint32_t>(FormControlType::InputNumber))) {
+#else
+      if (mType == FormControlType::InputNumber) {
+#endif
                 if (nsFocusManager::GetFocusedElementStatic() == this) {
                   StepNumberControlForUserEvent(wheelEvent->mDeltaY > 0 ? -1
                                                                         : 1);

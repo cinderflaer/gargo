@@ -30433,6 +30433,58 @@ uint32_t fb_dom_cdata_is_full_range(uint32_t off, uint32_t end_off, uint32_t len
 uint32_t fb_dom_cdata_not_at_end(uint32_t end_off, uint32_t len);
 uint32_t fb_dom_hmarq_is_no_ns(int32_t ns_id, int32_t none_ns);
 
+/* GARGO DOM HISTORIC MILESTONE Wave 56 (1,452 -> 1,502): */
+uint32_t fb_dom_doc2_is_doc_name(uint32_t k, uint32_t dn);
+uint32_t fb_dom_doc2_is_call_stop(uint32_t cs, uint32_t stop);
+uint32_t fb_dom_doc2_is_pageload_none(uint32_t t, uint32_t none_t);
+uint32_t fb_dom_doc2_is_pageload_domain(uint32_t t, uint32_t dom_t);
+uint32_t fb_dom_doc2_known_ip_space(uint32_t ip, uint32_t unk);
+uint32_t fb_dom_doc2_is_empty_ref_policy(uint32_t p, uint32_t emp);
+uint32_t fb_dom_doc2_is_insert_html(uint32_t c, uint32_t ih);
+uint32_t fb_dom_doc2_is_empty_param(uint32_t is_empty, uint32_t pt, uint32_t none_pt);
+uint32_t fb_dom_doc2_is_do_nothing(uint32_t c, uint32_t dn);
+uint32_t fb_dom_doc2_is_editing_off(uint32_t s, uint32_t off);
+uint32_t fb_dom_el2_not_flush_none(uint32_t t, uint32_t none_t);
+uint32_t fb_dom_el2_is_flush_layout(uint32_t t, uint32_t lay);
+uint32_t fb_dom_el2_is_int_attr(uint32_t t, uint32_t int_t);
+uint32_t fb_dom_el2_is_non_system(uint32_t c, uint32_t ns);
+uint32_t fb_dom_el2_is_smooth_scroll(uint32_t b, uint32_t sm);
+uint32_t fb_dom_el2_is_no_notify_ua(uint32_t n, uint32_t no_v);
+uint32_t fb_dom_el2_is_unattach_shadow(uint32_t u, uint32_t yes);
+uint32_t fb_dom_el2_is_atom_array_attr(uint32_t t, uint32_t aa);
+uint32_t fb_dom_el2_is_custom_state(uint32_t s, uint32_t cs);
+uint32_t fb_dom_cu2_is_valid_ac(uint32_t s, uint32_t v);
+uint32_t fb_dom_cu2_is_system_caller(uint32_t c, uint32_t sys_c);
+uint32_t fb_dom_cu2_is_subdoc(uint32_t ct, uint32_t sub);
+uint32_t fb_dom_cu2_is_attr_node(uint32_t nt, uint32_t attr);
+uint32_t fb_dom_cu2_is_non_system(uint32_t c, uint32_t ns);
+uint32_t fb_dom_cu2_is_no_sanitize(uint32_t f, uint32_t ns);
+uint32_t fb_dom_cu2_is_atom_array(uint32_t t, uint32_t aa);
+uint32_t fb_dom_cu2_is_include_alt(uint32_t a, uint32_t inc);
+uint32_t fb_dom_cu2_is_low_surrogate_missing(uint32_t at_end, uint32_t is_low);
+uint32_t fb_dom_hi2_is_cancel(int32_t r, int32_t c);
+uint32_t fb_dom_hi2_is_open_multi(int32_t m, int32_t om);
+uint32_t fb_dom_hi2_is_get_folder(int32_t m, int32_t gf);
+uint32_t fb_dom_hi2_is_srgb(uint32_t cs, uint32_t srgb);
+uint32_t fb_dom_hi2_is_radio(uint32_t t, uint32_t r);
+uint32_t fb_dom_hi2_is_image(uint32_t t, uint32_t im);
+uint32_t fb_dom_hi2_is_number(uint32_t t, uint32_t num);
+uint32_t fb_dom_hi2_is_radio_unbound(uint32_t t, uint32_t r, uint32_t bind);
+uint32_t fb_dom_hi2_is_pref_err(uint32_t reason, uint32_t err, uint32_t has_res);
+uint32_t fb_dom_wglc_not_ready(uint32_t s, uint32_t rdy);
+uint32_t fb_dom_wglc_is_lost_local(uint32_t s, uint32_t lost, uint32_t remote_lost);
+uint32_t fb_dom_wglc_is_lost_forever(uint32_t s, uint32_t lf);
+uint32_t fb_dom_wglc_is_non_premult(uint32_t at, uint32_t np);
+uint32_t fb_dom_wglc_is_undef_buf(uint32_t k, uint32_t unk);
+uint32_t fb_dom_wglc_is_placeholder(uint32_t ex, uint32_t ph);
+uint32_t fb_dom_idba_is_vc_mode(uint32_t m, uint32_t vc);
+uint32_t fb_dom_idba_is_idempotent(uint32_t i, uint32_t yes);
+uint32_t fb_dom_idba_is_cleanup_mode(uint32_t m, uint32_t cl);
+uint32_t fb_dom_idba_not_readonly(uint32_t m, uint32_t ro);
+uint32_t fb_dom_idba_is_system_principal(uint32_t t, uint32_t sp);
+uint32_t fb_dom_wp2_is_empty_ref_policy(uint32_t p, uint32_t emp);
+uint32_t fb_dom_wp2_is_abort_ctrl(uint32_t r, uint32_t ab);
+
 /* GARGO Wave 21 (xpcom/base, xpcom/io, intl/locale): */
 uint8_t fb_xpcom_log_level_byte(int32_t level);
 uint8_t fb_xpcom_log_need_timestamp(uint8_t add_ts, int32_t rotate);

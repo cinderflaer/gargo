@@ -1542,7 +1542,11 @@ void WorkerPrivate::UpdateReferrerInfoFromHeader(
 
   ReferrerPolicy policy =
       ReferrerInfo::ReferrerPolicyFromHeaderString(headerValue);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wp2_is_empty_ref_policy(static_cast<uint32_t>(policy), static_cast<uint32_t>(ReferrerPolicy::_empty))) {
+#else
   if (policy == ReferrerPolicy::_empty) {
+#endif
     return;
   }
 
@@ -4600,7 +4604,11 @@ bool WorkerPrivate::InterruptCallback(JSContext* aCx) {
   for (;;) {
     // Run all control events now.
     auto result = ProcessAllControlRunnables();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wp2_is_abort_ctrl(static_cast<uint32_t>(result), static_cast<uint32_t>(ProcessAllControlRunnablesResult::Abort))) {
+#else
     if (result == ProcessAllControlRunnablesResult::Abort) {
+#endif
       mayContinue = false;
     }
 

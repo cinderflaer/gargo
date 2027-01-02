@@ -4966,7 +4966,11 @@ class DatabaseLoggingInfo final {
     MOZ_ASSERT(mLoggingInfo.nextVersionChangeTransactionSerialNumber() >
                INT64_MIN);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_idba_is_vc_mode(static_cast<uint32_t>(aMode), static_cast<uint32_t>(IDBTransaction::Mode::VersionChange))) {
+#else
     if (aMode == IDBTransaction::Mode::VersionChange) {
+#endif
       return mLoggingInfo.nextVersionChangeTransactionSerialNumber()--;
     }
 
@@ -5780,7 +5784,11 @@ nsresult DeleteFile(nsIFile& aFile, QuotaManager* const aQuotaManager,
   // always returns false in that case.
 
   const auto isIgnorableError = [&aIdempotency]() -> bool (*)(nsresult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_idba_is_idempotent(static_cast<uint32_t>(aIdempotency), static_cast<uint32_t>(Idempotency::Yes))) {
+#else
     if (aIdempotency == Idempotency::Yes) {
+#endif
       return IsFileNotFoundError;
     }
 
@@ -10230,14 +10238,22 @@ nsresult Database::StartTransactionOp::DoDatabaseWork(
 
   Transaction().SetActiveOnConnectionThread();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_idba_is_cleanup_mode(static_cast<uint32_t>(Transaction().GetMode()), static_cast<uint32_t>(IDBTransaction::Mode::Cleanup))) {
+#else
   if (Transaction().GetMode() == IDBTransaction::Mode::Cleanup) {
+#endif
     DebugOnly<nsresult> rv = aConnection->DisableQuotaChecks();
     NS_WARNING_ASSERTION(NS_SUCCEEDED(rv),
                          "DisableQuotaChecks failed, trying to continue "
                          "cleanup transaction with quota checks enabled");
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_idba_not_readonly(static_cast<uint32_t>(Transaction().GetMode()), static_cast<uint32_t>(IDBTransaction::Mode::ReadOnly))) {
+#else
   if (Transaction().GetMode() != IDBTransaction::Mode::ReadOnly) {
+#endif
     QM_TRY(MOZ_TO_RESULT(
         aConnection->BeginWriteTransaction(Transaction().GetDurability())));
   }
@@ -15500,7 +15516,11 @@ nsresult FactoryOp::Open() {
 
   mOriginMetadata = {std::move(principalMetadata), mPersistenceType};
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_idba_is_system_principal(static_cast<uint32_t>(mPrincipalInfo.type()), static_cast<uint32_t>(PrincipalInfo::TSystemPrincipalInfo))) {
+#else
   if (mPrincipalInfo.type() == PrincipalInfo::TSystemPrincipalInfo) {
+#endif
     MOZ_ASSERT(mPersistenceType == PERSISTENCE_TYPE_PERSISTENT);
 
     mEnforcingQuota = false;

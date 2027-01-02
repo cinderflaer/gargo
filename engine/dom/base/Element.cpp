@@ -284,7 +284,11 @@ nsIFrame* nsIContent::GetPrimaryFrame(mozilla::FlushType aType) {
   }
 
   // Cause a flush, so we get up-to-date frame information.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_el2_not_flush_none(static_cast<uint32_t>(aType), static_cast<uint32_t>(mozilla::FlushType::None))) {
+#else
   if (aType != mozilla::FlushType::None) {
+#endif
     doc->FlushPendingNotifications(aType);
   }
 
@@ -294,7 +298,11 @@ nsIFrame* nsIContent::GetPrimaryFrame(mozilla::FlushType aType) {
   }
 
   RefPtr<mozilla::PresShell> presShell = frame->PresShell();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_el2_is_flush_layout(static_cast<uint32_t>(aType), static_cast<uint32_t>(mozilla::FlushType::Layout))) {
+#else
   if (aType == mozilla::FlushType::Layout) {
+#endif
     presShell->EnsureReflowIfFrameHasHiddenContent(frame);
     frame = GetPrimaryFrame();
   }
@@ -495,7 +503,11 @@ void Element::UpdateReadOnlyState(bool aNotify) {
 
 Maybe<int32_t> Element::GetTabIndexAttrValue() {
   const nsAttrValue* attrVal = GetParsedAttr(nsGkAtoms::tabindex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (attrVal && fb_dom_el2_is_int_attr(static_cast<uint32_t>(attrVal->Type()), static_cast<uint32_t>(nsAttrValue::eInteger))) {
+#else
   if (attrVal && attrVal->Type() == nsAttrValue::eInteger) {
+#endif
     return Some(attrVal->GetIntegerValue());
   }
 
@@ -544,7 +556,11 @@ void Element::Focus(const FocusOptions& aOptions, CallerType aCallerType,
     return;
   }
   uint32_t fmFlags = nsFocusManager::ProgrammaticFocusFlags(aOptions);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_el2_is_non_system(static_cast<uint32_t>(aCallerType), static_cast<uint32_t>(CallerType::NonSystem))) {
+#else
   if (aCallerType == CallerType::NonSystem) {
+#endif
     fmFlags |= nsIFocusManager::FLAG_NONSYSTEMCALLER;
   }
   aError = fm->SetFocus(kungFuDeathGrip, fmFlags);
@@ -925,7 +941,11 @@ void Element::ScrollIntoView(const ScrollIntoViewOptions& aOptions) {
   ScrollFlags scrollFlags = ScrollFlags::ScrollOverflowHidden |
                             ScrollFlags::TriggeredByScript |
                             ScrollFlags::AxesAreLogical;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_el2_is_smooth_scroll(static_cast<uint32_t>(aOptions.mBehavior), static_cast<uint32_t>(ScrollBehavior::Smooth))) {
+#else
   if (aOptions.mBehavior == ScrollBehavior::Smooth) {
+#endif
     scrollFlags |= ScrollFlags::ScrollSmooth;
   } else if (aOptions.mBehavior == ScrollBehavior::Auto) {
     scrollFlags |= ScrollFlags::ScrollSmoothAuto;
@@ -1638,7 +1658,11 @@ void Element::AttachAndSetUAShadowRoot(
   }
 
   MOZ_ASSERT(GetShadowRoot()->IsUAWidget());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_el2_is_no_notify_ua(static_cast<uint32_t>(aNotifyUAWidget), static_cast<uint32_t>(NotifyUAWidget::No))) {
+#else
   if (aNotifyUAWidget == NotifyUAWidget::No) {
+#endif
     return;
   }
 
@@ -1692,11 +1716,19 @@ void Element::TeardownUAShadowRoot(
     return;
   }
   MOZ_ASSERT(GetShadowRoot()->IsUAWidget());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_el2_is_unattach_shadow(static_cast<uint32_t>(aUnattachShadowRoot), static_cast<uint32_t>(UnattachShadowRoot::Yes))) {
+#else
   if (aUnattachShadowRoot == UnattachShadowRoot::Yes) {
+#endif
     UnattachShadow();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_el2_is_no_notify_ua(static_cast<uint32_t>(aNotifyUAWidget), static_cast<uint32_t>(NotifyUAWidget::No))) {
+#else
   if (aNotifyUAWidget == NotifyUAWidget::No) {
+#endif
     return;
   }
 
@@ -2901,7 +2933,11 @@ static uint64_t HashClassesForBloom(const nsAttrValue* aValue) {
     return filter;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_el2_is_atom_array_attr(static_cast<uint32_t>(aValue->Type()), static_cast<uint32_t>(nsAttrValue::eAtomArray))) {
+#else
   if (aValue->Type() == nsAttrValue::eAtomArray) {
+#endif
     const mozilla::AttrAtomArray* array = aValue->GetAtomArrayValue();
     MOZ_ASSERT(array);
     for (const RefPtr<nsAtom>& className : array->Array()) {
@@ -3063,7 +3099,11 @@ nsresult Element::BindToTree(BindContext& aContext, nsINode& aParent) {
     // Connected callback must be enqueued whenever a custom element becomes
     // connected.
     if (CustomElementData* data = GetCustomElementData()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_el2_is_custom_state(static_cast<uint32_t>(data->mState), static_cast<uint32_t>(CustomElementData::State::eCustom))) {
+#else
       if (data->mState == CustomElementData::State::eCustom) {
+#endif
         nsContentUtils::EnqueueLifecycleCallback(
             aContext.IsMove() ? ElementCallbackType::eConnectedMove
                               : ElementCallbackType::eConnected,
@@ -3390,7 +3430,11 @@ void Element::UnbindFromTree(UnbindContext& aContext) {
     // Disconnected must be enqueued whenever a connected custom element becomes
     // disconnected.
     if (CustomElementData* data = GetCustomElementData()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_el2_is_custom_state(static_cast<uint32_t>(data->mState), static_cast<uint32_t>(CustomElementData::State::eCustom))) {
+#else
       if (data->mState == CustomElementData::State::eCustom) {
+#endif
         if (!aContext.IsMove()) {
           nsContentUtils::EnqueueLifecycleCallback(
               ElementCallbackType::eDisconnected, this, {});
