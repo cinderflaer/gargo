@@ -49,7 +49,12 @@ ListElementSelectionState::ListElementSelectionState(HTMLEditor& aHTMLEditor,
                                                      ErrorResult& aRv) {
   MOZ_ASSERT(!aRv.Failed());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hest_destroyed(aHTMLEditor.Destroyed() ? 1 : 0) !=
+                 0)) {
+#else
   if (NS_WARN_IF(aHTMLEditor.Destroyed())) {
+#endif
     aRv.Throw(NS_ERROR_EDITOR_DESTROYED);
     return;
   }
@@ -59,7 +64,13 @@ ListElementSelectionState::ListElementSelectionState(HTMLEditor& aHTMLEditor,
   //     AutoEditActionDataSetter which won't nest edit action?
   EditorBase::AutoEditActionDataSetter editActionData(aHTMLEditor,
                                                       EditAction::eNotEditing);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(
+          fb_widget_hest_cant_handle(editActionData.CanHandle() ? 1 : 0) !=
+          0)) {
+#else
   if (NS_WARN_IF(!editActionData.CanHandle())) {
+#endif
     aRv = EditorBase::ToGenericNSResult(NS_ERROR_EDITOR_DESTROYED);
     return;
   }
@@ -69,7 +80,11 @@ ListElementSelectionState::ListElementSelectionState(HTMLEditor& aHTMLEditor,
     // This is not a handler of editing command so that if there is no active
     // editing host, let's use the <body> or document element instead.
     editingHostOrRoot = aHTMLEditor.GetRoot();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hest_no_host_or_root(editingHostOrRoot ? 1 : 0) != 0) {
+#else
     if (!editingHostOrRoot) {
+#endif
       return;
     }
   }
@@ -84,7 +99,11 @@ ListElementSelectionState::ListElementSelectionState(HTMLEditor& aHTMLEditor,
     nsresult rv = extendedSelectionRanges.CollectEditTargetNodes(
         aHTMLEditor, arrayOfContents, EditSubAction::eCreateOrChangeList,
         AutoClonedRangeArray::CollectNonEditableNodes::No);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hest_collect_fail(NS_FAILED(rv) ? 1 : 0) != 0) {
+#else
     if (NS_FAILED(rv)) {
+#endif
       NS_WARNING(
           "AutoClonedRangeArray::CollectEditTargetNodes(EditSubAction::"
           "eCreateOrChangeList, CollectNonEditableNodes::No) failed");
@@ -116,8 +135,15 @@ ListElementSelectionState::ListElementSelectionState(HTMLEditor& aHTMLEditor,
       mIsOtherContentSelected = true;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hest_all_list_types(
+            mIsULElementSelected ? 1 : 0, mIsOLElementSelected ? 1 : 0,
+            mIsDLElementSelected ? 1 : 0, mIsOtherContentSelected ? 1 : 0) !=
+        0) {
+#else
     if (mIsULElementSelected && mIsOLElementSelected && mIsDLElementSelected &&
         mIsOtherContentSelected) {
+#endif
       break;
     }
   }
@@ -188,7 +214,12 @@ ListItemElementSelectionState::ListItemElementSelectionState(
     } else if (content->IsHTMLElement(nsGkAtoms::dd)) {
       mIsDDElementSelected = true;
     } else if (content->IsHTMLElement(nsGkAtoms::dl)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hest_dl_done(mIsDTElementSelected ? 1 : 0,
+                                 mIsDDElementSelected ? 1 : 0) != 0) {
+#else
       if (mIsDTElementSelected && mIsDDElementSelected) {
+#endif
         continue;
       }
       // need to look inside dl and see which types of items it has
@@ -199,8 +230,15 @@ ListItemElementSelectionState::ListItemElementSelectionState(
       mIsOtherElementSelected = true;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hest_all_item_types(
+            mIsLIElementSelected ? 1 : 0, mIsDTElementSelected ? 1 : 0,
+            mIsDDElementSelected ? 1 : 0, mIsOtherElementSelected ? 1 : 0) !=
+        0) {
+#else
     if (mIsLIElementSelected && mIsDTElementSelected && mIsDDElementSelected &&
         mIsOtherElementSelected) {
+#endif
       break;
     }
   }
@@ -229,7 +267,12 @@ AlignStateAtSelection::AlignStateAtSelection(HTMLEditor& aHTMLEditor,
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hest_align_not_content(
+          aHTMLEditor.IsSelectionRangeContainerNotContent() ? 1 : 0) != 0) {
+#else
   if (aHTMLEditor.IsSelectionRangeContainerNotContent()) {
+#endif
     NS_WARNING("Some selection containers are not content node, but ignored");
     return;
   }
@@ -243,7 +286,12 @@ AlignStateAtSelection::AlignStateAtSelection(HTMLEditor& aHTMLEditor,
   // This routine assumes that alignment is done ONLY by `<div>` elements
   // if aHTMLEditor is not in CSS mode.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hest_align_no_root(aHTMLEditor.GetRoot() ? 1 : 0) !=
+                 0)) {
+#else
   if (NS_WARN_IF(!aHTMLEditor.GetRoot())) {
+#endif
     aRv.Throw(NS_ERROR_FAILURE);
     return;
   }
@@ -253,13 +301,23 @@ AlignStateAtSelection::AlignStateAtSelection(HTMLEditor& aHTMLEditor,
 
   const dom::Range* firstRange = aHTMLEditor.SelectionRef().GetRangeAt(0);
   mFoundSelectionRanges = !!firstRange;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hest_align_no_range(mFoundSelectionRanges ? 1 : 0) != 0) {
+#else
   if (!mFoundSelectionRanges) {
+#endif
     NS_WARNING("There was no selection range");
     aRv.Throw(NS_ERROR_FAILURE);
     return;
   }
   EditorRawDOMPoint atStartOfSelection(firstRange->StartRef());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(
+          fb_widget_hest_align_pt_unset(atStartOfSelection.IsSet() ? 1 : 0) !=
+          0)) {
+#else
   if (NS_WARN_IF(!atStartOfSelection.IsSet())) {
+#endif
     aRv.Throw(NS_ERROR_FAILURE);
     return;
   }
@@ -267,8 +325,14 @@ AlignStateAtSelection::AlignStateAtSelection(HTMLEditor& aHTMLEditor,
 
   nsIContent* editTargetContent = nullptr;
   // If selection is collapsed or in a text node, take the container.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hest_align_take_container(
+          aHTMLEditor.SelectionRef().IsCollapsed() ? 1 : 0,
+          atStartOfSelection.IsInTextNode() ? 1 : 0) != 0) {
+#else
   if (aHTMLEditor.SelectionRef().IsCollapsed() ||
       atStartOfSelection.IsInTextNode()) {
+#endif
     editTargetContent = atStartOfSelection.GetContainerAs<nsIContent>();
     if (NS_WARN_IF(!editTargetContent)) {
       aRv.Throw(NS_ERROR_FAILURE);
@@ -280,9 +344,18 @@ AlignStateAtSelection::AlignStateAtSelection(HTMLEditor& aHTMLEditor,
   // XXX Why don't we just compare `atStartOfSelection.GetChild()` and
   //     `bodyOrDocumentElement`?  Then, we can avoid computing the
   //     offset.
+#ifdef MOZ_FIREBLOOD_GECKO
+  else if (fb_widget_hest_align_is_body_pt(
+               atStartOfSelection.IsContainerHTMLElement(nsGkAtoms::html) ? 1
+                                                                          : 0,
+               atBodyOrDocumentElement.IsSet() ? 1 : 0,
+               atStartOfSelection.Offset(),
+               atBodyOrDocumentElement.Offset()) != 0) {
+#else
   else if (atStartOfSelection.IsContainerHTMLElement(nsGkAtoms::html) &&
            atBodyOrDocumentElement.IsSet() &&
            atStartOfSelection.Offset() == atBodyOrDocumentElement.Offset()) {
+#endif
     editTargetContent = HTMLEditUtils::GetNextLeafContent(
         atStartOfSelection, {LeafNodeOption::IgnoreNonEditableNode},
         BlockInlineCheck::Auto, aHTMLEditor.ComputeEditingHost());
@@ -322,7 +395,12 @@ AlignStateAtSelection::AlignStateAtSelection(HTMLEditor& aHTMLEditor,
       aRv.Throw(NS_ERROR_FAILURE);
       return;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hest_align_empty_list(arrayOfContents.IsEmpty() ? 1 : 0) !=
+        0) {
+#else
     if (arrayOfContents.IsEmpty()) {
+#endif
       NS_WARNING(
           "AutoClonedRangeArray::CollectEditTargetNodes(eSetOrClearAlignment, "
           "CollectNonEditableNodes::Yes) returned no contents");
@@ -336,13 +414,27 @@ AlignStateAtSelection::AlignStateAtSelection(HTMLEditor& aHTMLEditor,
       HTMLEditUtils::GetInclusiveAncestorElement(
           *editTargetContent, HTMLEditUtils::ClosestBlockElement,
           BlockInlineCheck::UseHTMLDefaultStyle);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hest_align_no_block(
+          maybeNonEditableBlockElement ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!maybeNonEditableBlockElement)) {
+#endif
     aRv.Throw(NS_ERROR_FAILURE);
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hest_align_css_mode(
+          aHTMLEditor.IsCSSEnabled() ? 1 : 0,
+          EditorElementStyle::Align().IsCSSSettable(
+              *maybeNonEditableBlockElement)
+              ? 1
+              : 0) != 0) {
+#else
   if (aHTMLEditor.IsCSSEnabled() && EditorElementStyle::Align().IsCSSSettable(
                                         *maybeNonEditableBlockElement)) {
+#endif
     // We are in CSS mode and we know how to align this element with CSS
     nsAutoString value;
     // Let's get the value(s) of text-align or margin-left/margin-right
@@ -398,8 +490,14 @@ AlignStateAtSelection::AlignStateAtSelection(HTMLEditor& aHTMLEditor,
     // If the node is a parent `<table>` element of edit target, let's break
     // here to materialize the 'inline-block' behaviour of html tables
     // regarding to text alignment.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hest_align_stop_table(
+            containerElement != editTargetContent ? 1 : 0,
+            containerElement->IsHTMLElement(nsGkAtoms::table) ? 1 : 0) != 0) {
+#else
     if (containerElement != editTargetContent &&
         containerElement->IsHTMLElement(nsGkAtoms::table)) {
+#endif
       return;
     }
 
@@ -509,7 +607,12 @@ ParagraphStateAtSelection::ParagraphStateAtSelection(
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(fb_widget_hest_para_no_ranges(
+                       aHTMLEditor.SelectionRef().RangeCount()) != 0)) {
+#else
   if (MOZ_UNLIKELY(!aHTMLEditor.SelectionRef().RangeCount())) {
+#endif
     aRv.Throw(NS_ERROR_FAILURE);
     return;
   }
@@ -520,9 +623,19 @@ ParagraphStateAtSelection::ParagraphStateAtSelection(
     }
     return aHTMLEditor.GetRoot();
   }();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hest_para_not_editable(
+          editingHostOrBodyOrDocumentElement ? 1 : 0,
+          (editingHostOrBodyOrDocumentElement &&
+           HTMLEditUtils::IsSimplyEditableNode(
+               *editingHostOrBodyOrDocumentElement))
+              ? 1
+              : 0) != 0) {
+#else
   if (!editingHostOrBodyOrDocumentElement ||
       !HTMLEditUtils::IsSimplyEditableNode(
           *editingHostOrBodyOrDocumentElement)) {
+#endif
     return;
   }
 
@@ -633,9 +746,18 @@ ParagraphStateAtSelection::ParagraphStateAtSelection(
     }
     mIsInDLElement &= FormatElementIsInclusiveDescendantOfFormatDLElement();
     // else make sure it matches previously found format
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hest_para_is_mixed(
+            formatElement ? 1 : 0,
+            (formatElement && formatElement->IsHTMLElement(mFirstParagraphState))
+                ? 1
+                : 0,
+            mFirstParagraphState == nsGkAtoms::_empty ? 1 : 0) != 0) {
+#else
     if ((!formatElement && mFirstParagraphState != nsGkAtoms::_empty) ||
         (formatElement &&
          !formatElement->IsHTMLElement(mFirstParagraphState))) {
+#endif
       mIsMixed = true;
       break;
     }

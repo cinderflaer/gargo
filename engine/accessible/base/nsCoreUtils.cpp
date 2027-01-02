@@ -60,9 +60,15 @@ using mozilla::a11y::nsAccUtils;
 
 bool nsCoreUtils::IsLabelWithControl(nsIContent* aContent) {
   dom::HTMLLabelElement* label = dom::HTMLLabelElement::FromNode(aContent);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_acut_is_label_ctrl(
+             label ? 1 : 0,
+             (label && label->GetLabeledElementInternal()) ? 1 : 0) != 0;
+#else
   if (label && label->GetLabeledElementInternal()) return true;
 
   return false;
+#endif
 }
 
 bool nsCoreUtils::HasClickListener(nsIContent* aContent) {
@@ -70,23 +76,52 @@ bool nsCoreUtils::HasClickListener(nsIContent* aContent) {
   EventListenerManager* listenerManager =
       aContent->GetExistingListenerManager();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_acut_has_click_ev(
+             listenerManager ? 1 : 0,
+             (listenerManager &&
+              listenerManager->HasListenersFor(nsGkAtoms::onclick))
+                 ? 1
+                 : 0,
+             (listenerManager &&
+              listenerManager->HasListenersFor(nsGkAtoms::onmousedown))
+                 ? 1
+                 : 0,
+             (listenerManager &&
+              listenerManager->HasListenersFor(nsGkAtoms::onmouseup))
+                 ? 1
+                 : 0) != 0;
+#else
   return listenerManager &&
          (listenerManager->HasListenersFor(nsGkAtoms::onclick) ||
           listenerManager->HasListenersFor(nsGkAtoms::onmousedown) ||
           listenerManager->HasListenersFor(nsGkAtoms::onmouseup));
+#endif
 }
 
 void nsCoreUtils::DispatchClickEvent(XULTreeElement* aTree, int32_t aRowIndex,
                                      nsTreeColumn* aColumn,
                                      const nsAString& aPseudoElt) {
   RefPtr<dom::Element> tcElm = aTree->GetTreeBody();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_acut_no_tree_body(tcElm ? 1 : 0) != 0) return;
+#else
   if (!tcElm) return;
+#endif
 
   Document* document = tcElm->GetUncomposedDoc();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_acut_no_tree_doc(document ? 1 : 0) != 0) return;
+#else
   if (!document) return;
+#endif
 
   RefPtr<PresShell> presShell = document->GetPresShell();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_acut_no_tree_ps(presShell ? 1 : 0) != 0) {
+#else
   if (!presShell) {
+#endif
     return;
   }
 
@@ -97,7 +132,11 @@ void nsCoreUtils::DispatchClickEvent(XULTreeElement* aTree, int32_t aRowIndex,
   nsresult rv;
   nsIntRect rect =
       aTree->GetCoordsForCellItem(aRowIndex, aColumn, aPseudoElt, rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_acut_coords_fail(NS_FAILED(rv) ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     return;
   }
 
@@ -173,13 +212,27 @@ uint32_t nsCoreUtils::GetAccessKeyFor(nsIContent* aContent) {
   // Accesskeys are registered by @accesskey attribute only. At first check
   // whether it is presented on the given element to avoid the slow
   // EventStateManager::GetRegisteredAccessKey() method.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_acut_no_accesskey_attr(
+          aContent->IsElement() ? 1 : 0,
+          (aContent->IsElement() &&
+           aContent->AsElement()->HasAttr(kNameSpaceID_None,
+                                          nsGkAtoms::accesskey))
+              ? 1
+              : 0) != 0) {
+#else
   if (!aContent->IsElement() || !aContent->AsElement()->HasAttr(
                                     kNameSpaceID_None, nsGkAtoms::accesskey)) {
+#endif
     return 0;
   }
 
   nsPresContext* presContext = aContent->OwnerDoc()->GetPresContext();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_acut_no_pc_or_esm(presContext ? 1 : 0) != 0) return 0;
+#else
   if (!presContext) return 0;
+#endif
 
   EventStateManager* esm = presContext->EventStateManager();
   if (!esm) return 0;
@@ -188,11 +241,19 @@ uint32_t nsCoreUtils::GetAccessKeyFor(nsIContent* aContent) {
 }
 
 nsIContent* nsCoreUtils::GetDOMElementFor(nsIContent* aContent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t fbKind = fb_widget_acut_dom_elem_kind(
+      aContent->IsElement() ? 1 : 0, aContent->IsText() ? 1 : 0);
+  if (fbKind == 1) return aContent;
+  if (fbKind == 2) return aContent->GetFlattenedTreeParent();
+  return nullptr;
+#else
   if (aContent->IsElement()) return aContent;
 
   if (aContent->IsText()) return aContent->GetFlattenedTreeParent();
 
   return nullptr;
+#endif
 }
 
 nsINode* nsCoreUtils::GetDOMNodeFromDOMPoint(nsINode* aNode, uint32_t aOffset) {
@@ -212,7 +273,12 @@ nsINode* nsCoreUtils::GetDOMNodeFromDOMPoint(nsINode* aNode, uint32_t aOffset) {
     // The offset can be after last child of container node that means DOM point
     // is placed immediately after the last child. In this case use the DOM node
     // from the given DOM point is used as result node.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_acut_pt_is_child(aOffset, childCount) != 0)
+      return aNode->GetChildAt_Deprecated(aOffset);
+#else
     if (aOffset != childCount) return aNode->GetChildAt_Deprecated(aOffset);
+#endif
   }
 
   return aNode;
@@ -221,7 +287,15 @@ nsINode* nsCoreUtils::GetDOMNodeFromDOMPoint(nsINode* aNode, uint32_t aOffset) {
 bool nsCoreUtils::IsAncestorOf(nsINode* aPossibleAncestorNode,
                                nsINode* aPossibleDescendantNode,
                                nsINode* aRootNode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_acut_anc_bad_args(
+          aPossibleAncestorNode ? 1 : 0, aPossibleDescendantNode ? 1 : 0) !=
+                 0)) {
+    return false;
+  }
+#else
   NS_ENSURE_TRUE(aPossibleAncestorNode && aPossibleDescendantNode, false);
+#endif
 
   nsINode* parentNode = aPossibleDescendantNode;
   while ((parentNode = parentNode->GetParentNode()) &&
@@ -245,7 +319,11 @@ nsresult nsCoreUtils::ScrollSubstringTo(nsIFrame* aFrame,
                                         mozilla::dom::Range* aRange,
                                         AxisScrollParams aVertical,
                                         AxisScrollParams aHorizontal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_acut_scroll_bad_args(aFrame ? 1 : 0, aRange ? 1 : 0) != 0) {
+#else
   if (!aFrame || !aRange) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -255,7 +333,11 @@ nsresult nsCoreUtils::ScrollSubstringTo(nsIFrame* aFrame,
     return selCon->GetSelection(
         nsISelectionController::SELECTION_ACCESSIBILITY);
   }();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(fb_widget_acut_no_sel_obj(selection ? 1 : 0) != 0)) {
+#else
   if (MOZ_UNLIKELY(!selection)) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -276,7 +358,11 @@ void nsCoreUtils::ScrollFrameToPoint(nsIFrame* aScrollContainerFrame,
                                      const LayoutDeviceIntPoint& aPoint) {
   ScrollContainerFrame* scrollContainerFrame =
       do_QueryFrame(aScrollContainerFrame);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_acut_no_scroll_frame(scrollContainerFrame ? 1 : 0) != 0) {
+#else
   if (!scrollContainerFrame) {
+#endif
     return;
   }
 
@@ -367,7 +453,11 @@ void nsCoreUtils::ConvertScrollTypeToPercents(uint32_t aScrollType,
 }
 
 already_AddRefed<nsIDocShell> nsCoreUtils::GetDocShellFor(nsINode* aNode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_acut_no_ds_node(aNode ? 1 : 0) != 0) return nullptr;
+#else
   if (!aNode) return nullptr;
+#endif
 
   nsCOMPtr<nsIDocShell> docShell = aNode->OwnerDoc()->GetDocShell();
   return docShell.forget();
@@ -385,16 +475,26 @@ bool nsCoreUtils::IsRootDocument(Document* aDocument) {
 
 bool nsCoreUtils::IsTopLevelContentDocInProcess(Document* aDocumentNode) {
   mozilla::dom::BrowsingContext* bc = aDocumentNode->GetBrowsingContext();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_acut_is_top_content(
+             bc->IsContent() ? 1 : 0, bc->IsTop() ? 1 : 0,
+             (!bc->IsTop() && bc->GetParent()->IsInProcess()) ? 1 : 0) != 0;
+#else
   return bc->IsContent() && (
                                 // Tab document.
                                 bc->IsTop() ||
                                 // Out-of-process iframe.
                                 !bc->GetParent()->IsInProcess());
+#endif
 }
 
 bool nsCoreUtils::IsErrorPage(Document* aDocument) {
   nsIURI* uri = aDocument->GetDocumentURI();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_acut_not_about_scheme(uri->SchemeIs("about") ? 1 : 0) != 0) {
+#else
   if (!uri->SchemeIs("about")) {
+#endif
     return false;
   }
 
@@ -431,7 +531,11 @@ bool nsCoreUtils::GetUIntAttr(nsIContent* aContent, nsAtom* aAttr,
 }
 
 bool nsCoreUtils::GetUIntAttrValue(const nsAttrValue* aVal, int32_t* aUInt) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_acut_no_uint_attr(aVal ? 1 : 0) != 0) {
+#else
   if (!aVal) {
+#endif
     return false;
   }
   nsAutoString value;
@@ -439,7 +543,11 @@ bool nsCoreUtils::GetUIntAttrValue(const nsAttrValue* aVal, int32_t* aUInt) {
   if (!value.IsEmpty()) {
     nsresult error = NS_OK;
     int32_t integer = value.ToInteger(&error);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_acut_pos_int(NS_SUCCEEDED(error) ? 1 : 0, integer) != 0) {
+#else
     if (NS_SUCCEEDED(error) && integer > 0) {
+#endif
       *aUInt = integer;
       return true;
     }
@@ -485,7 +593,13 @@ already_AddRefed<nsTreeColumn> nsCoreUtils::GetFirstSensibleColumn(
   }
 
   RefPtr<nsTreeColumn> column = cols->GetFirstColumn();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_acut_col_hidden(
+          column ? 1 : 0, (column && IsColumnHidden(column)) ? 1 : 0) != 0)
+    return GetNextSensibleColumn(column);
+#else
   if (column && IsColumnHidden(column)) return GetNextSensibleColumn(column);
+#endif
 
   return column.forget();
 }
