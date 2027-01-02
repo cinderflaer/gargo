@@ -1601,14 +1601,20 @@ nsresult CacheFileIOManager::OnDelayedStartupFinished() {
 
 // static
 nsresult CacheFileIOManager::OnIdleDaily() {
-  // In case the background task process fails for some reason (bug 1848542)
-  // We will remove the directories in the main process on a daily idle.
-  if (!CacheObserver::ClearCacheOnShutdown()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cfio2_idle_daily_skip(
+          CacheObserver::ClearCacheOnShutdown() ? 1u : 0u,
+          StaticPrefs::network_cache_shutdown_purge_in_background_task() ? 1u
+                                                                       : 0u) !=
+      0) {
     return NS_OK;
   }
-  if (!StaticPrefs::network_cache_shutdown_purge_in_background_task()) {
+#else
+  if (!CacheObserver::ClearCacheOnShutdown() ||
+      !StaticPrefs::network_cache_shutdown_purge_in_background_task()) {
     return NS_OK;
   }
+#endif
 
   RefPtr<CacheFileIOManager> ioMan = GetInstance();
   nsCOMPtr<nsIFile> parentDir;
@@ -1714,10 +1720,15 @@ bool CacheFileIOManager::IsOnIOThreadOrCeased() {
 // static
 bool CacheFileIOManager::IsShutdown() {
   RefPtr<CacheFileIOManager> ioMan = GetInstance();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_cfio2_is_shutdown(
+             ioMan ? 1u : 0u, (ioMan && ioMan->mShuttingDown) ? 1u : 0u) != 0;
+#else
   if (!ioMan) {
     return true;
   }
   return ioMan->mShuttingDown;
+#endif
 }
 
 // static
@@ -1742,12 +1753,23 @@ nsresult CacheFileIOManager::ScheduleMetadataWriteInternal(CacheFile* aFile) {
   // This may have been requested before ShutdownMetadataWriteScheduling()
   // was called. Don't re-arm the timer after it ran, since nothing would
   // cancel it; write the metadata now instead, unless handles are closed.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t mdAct = fb_net_cfio2_md_sched_immediate(
+      mMetadataWritesShutdown ? 1u : 0u, mShuttingDown ? 1u : 0u);
+  if (mdAct != 0u) {
+    if (mdAct == 1u) {
+      aFile->WriteMetadataIfNeeded();
+    }
+    return NS_OK;
+  }
+#else
   if (mMetadataWritesShutdown) {
     if (!mShuttingDown) {
       aFile->WriteMetadataIfNeeded();
     }
     return NS_OK;
   }
+#endif
 
   if (!mMetadataWritesTimer) {
     rv = NS_NewTimerWithCallback(getter_AddRefs(mMetadataWritesTimer), this,
@@ -1784,7 +1806,13 @@ void CacheFileIOManager::UnscheduleMetadataWriteInternal(CacheFile* aFile) {
 
   mScheduledMetadataWrites.RemoveElement(aFile);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cfio2_md_unsched_cancel_timer(
+          static_cast<uint32_t>(mScheduledMetadataWrites.Length()),
+          mMetadataWritesTimer ? 1u : 0u) != 0) {
+#else
   if (mScheduledMetadataWrites.Length() == 0 && mMetadataWritesTimer) {
+#endif
     mMetadataWritesTimer->Cancel();
     mMetadataWritesTimer = nullptr;
   }
@@ -1899,11 +1927,18 @@ nsresult CacheFileIOManager::OpenFileInternal(const SHA1Sum::Hash* aHash,
   RefPtr<CacheFileHandle> handle;
   mHandles.GetHandle(aHash, getter_AddRefs(handle));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool createNew =
+      fb_net_cfio2_open_create_new(aFlags, OPEN | CREATE | CREATE_NEW,
+                                   CREATE_NEW) != 0;
+  if (fb_net_cfio2_open_doom_existing(
+          handle ? 1u : 0u, createNew ? 1u : 0u,
+          (handle && handle->mInvalid) ? 1u : 0u,
+          handle ? handle->mFileSize : 0) != 0) {
+#else
   const bool createNew = (aFlags & (OPEN | CREATE | CREATE_NEW)) == CREATE_NEW;
-
-  // A handle that is invalid or has no data yet can't be shared with a new
-  // CacheFile.
   if (handle && (createNew || handle->mInvalid || !handle->mFileSize)) {
+#endif
     rv = DoomFileInternal(handle);
     NS_ENSURE_SUCCESS(rv, rv);
     handle = nullptr;
@@ -1955,15 +1990,25 @@ nsresult CacheFileIOManager::OpenFileInternal(const SHA1Sum::Hash* aHash,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cfio2_open_not_found_err(exists ? 1u : 0u, aFlags,
+                                      OPEN | CREATE | CREATE_NEW, OPEN) != 0) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+  pinning = static_cast<CacheFileHandle::PinningStatus>(
+      fb_net_cfio2_open_pinning_mode(
+          aFlags, PINNED, exists ? 1u : 0u,
+          static_cast<uint32_t>(CacheFileHandle::PinningStatus::UNKNOWN),
+          static_cast<uint32_t>(CacheFileHandle::PinningStatus::PINNED),
+          static_cast<uint32_t>(CacheFileHandle::PinningStatus::NON_PINNED)));
+#else
   if (!exists && (aFlags & (OPEN | CREATE | CREATE_NEW)) == OPEN) {
     return NS_ERROR_NOT_AVAILABLE;
   }
-
   if (exists) {
-    // For existing files we determine the pinning status later, after the
-    // metadata gets parsed.
     pinning = CacheFileHandle::PinningStatus::UNKNOWN;
   }
+#endif
 
   handle = mHandles.NewHandle(aHash, aFlags & PRIORITY, pinning);
   if (exists) {
@@ -2113,8 +2158,14 @@ void CacheFileIOManager::CloseHandleInternal(CacheFileHandle* aHandle) {
 
   // Delete the file if the entry was doomed or invalid and
   // filedesc properly closed
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cfio2_close_remove_disk(
+          aHandle->mIsDoomed ? 1u : 0u, aHandle->mInvalid ? 1u : 0u,
+          aHandle->mFileExists ? 1u : 0u, NS_SUCCEEDED(rv) ? 1u : 0u) != 0) {
+#else
   if ((aHandle->mIsDoomed || aHandle->mInvalid) && aHandle->mFileExists &&
       NS_SUCCEEDED(rv)) {
+#endif
     LOG(
         ("CacheFileIOManager::CloseHandleInternal() - Removing file from "
          "disk"));
@@ -2128,8 +2179,14 @@ void CacheFileIOManager::CloseHandleInternal(CacheFileHandle* aHandle) {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cfio2_close_remove_index(
+          aHandle->IsSpecialFile() ? 1u : 0u, aHandle->mIsDoomed ? 1u : 0u,
+          aHandle->mInvalid ? 1u : 0u, aHandle->mFileExists ? 1u : 0u) != 0) {
+#else
   if (!aHandle->IsSpecialFile() && !aHandle->mIsDoomed &&
       (aHandle->mInvalid || !aHandle->mFileExists)) {
+#endif
     CacheIndex::RemoveEntry(aHandle->Hash(), aHandle->Key());
   }
 

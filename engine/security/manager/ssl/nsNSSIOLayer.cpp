@@ -1010,15 +1010,32 @@ NS_IMPL_ISUPPORTS(nsSSLIOLayerHelpers, nsIObserver)
 NS_IMETHODIMP
 nsSSLIOLayerHelpers::Observe(nsISupports* aSubject, const char* aTopic,
                              const char16_t* someData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t htk = fb_sec_ssl3_observe_topic_kind(
+      (nsCRT::strcmp(aTopic, NS_PREFBRANCH_PREFCHANGE_TOPIC_ID) == 0) ? 1u : 0u,
+      (nsCRT::strcmp(aTopic, "last-pb-context-exited") == 0) ? 1u : 0u);
+  if (htk == 1u) {
+    NS_ConvertUTF16toUTF8 prefName(someData);
+    const uint32_t pk = fb_sec_ssl3_is_tls_fallback_pref(
+        prefName.EqualsLiteral("security.tls.version.fallback-limit") ? 1u : 0u,
+        prefName.EqualsLiteral("security.tls.insecure_fallback_hosts") ? 1u
+                                                                       : 0u);
+    if (pk == 1u) {
+      loadVersionFallbackLimit();
+    } else if (pk == 2u) {
+      initInsecureFallbackSites();
+    }
+  } else if (htk == 2u) {
+#else
   if (nsCRT::strcmp(aTopic, NS_PREFBRANCH_PREFCHANGE_TOPIC_ID) == 0) {
     NS_ConvertUTF16toUTF8 prefName(someData);
-
     if (prefName.EqualsLiteral("security.tls.version.fallback-limit")) {
       loadVersionFallbackLimit();
     } else if (prefName.EqualsLiteral("security.tls.insecure_fallback_hosts")) {
       initInsecureFallbackSites();
     }
   } else if (nsCRT::strcmp(aTopic, "last-pb-context-exited") == 0) {
+#endif
     clearStoredData();
   }
   return NS_OK;
@@ -1075,7 +1092,11 @@ static int32_t PlaintextRecv(PRFileDesc* fd, void* buf, int32_t amount,
     socketInfo = (NSSSocketControl*)fd->secret;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_ssl3_plaintext_add_bytes(bytesRead, socketInfo ? 1u : 0u) != 0) {
+#else
   if ((bytesRead > 0) && socketInfo) {
+#endif
     socketInfo->AddPlaintextBytesRead(bytesRead);
   }
   return bytesRead;
@@ -1205,19 +1226,26 @@ void nsSSLIOLayerHelpers::loadVersionFallbackLimit() {
   // set fallback limit if it is set in the tls flags
   uint32_t tlsFlagsFallbackLimit = getTLSProviderFlagFallbackLimit(mTlsFlags);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  limit = fb_sec_ssl3_fallback_override(tlsFlagsFallbackLimit, limit);
+#else
   if (tlsFlagsFallbackLimit) {
     limit = tlsFlagsFallbackLimit;
-    MOZ_LOG(gPIPNSSLog, LogLevel::Debug,
-            ("loadVersionFallbackLimit overriden by tlsFlags %d\n", limit));
   }
+#endif
 
   SSLVersionRange defaults = {SSL_LIBRARY_VERSION_TLS_1_2,
                               SSL_LIBRARY_VERSION_TLS_1_2};
   SSLVersionRange filledInRange;
   nsNSSComponent::FillTLSVersionRange(filledInRange, limit, limit, defaults);
+#ifdef MOZ_FIREBLOOD_GECKO
+  filledInRange.max = static_cast<uint16_t>(fb_sec_ssl3_fallback_limit_clamp(
+      filledInRange.max, SSL_LIBRARY_VERSION_TLS_1_2));
+#else
   if (filledInRange.max < SSL_LIBRARY_VERSION_TLS_1_2) {
     filledInRange.max = SSL_LIBRARY_VERSION_TLS_1_2;
   }
+#endif
 
   mVersionFallbackLimit = filledInRange.max;
 }
@@ -1298,7 +1326,12 @@ void nsSSLIOLayerHelpers::removeInsecureFallbackSite(const nsACString& hostname,
     return;
   }
   RefPtr runnable = MakeRefPtr<FallbackPrefRemover>(hostname);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_ssl3_remove_fallback_site_dispatch(NS_IsMainThread() ? 1u : 0u) !=
+      0) {
+#else
   if (NS_IsMainThread()) {
+#endif
     runnable->Run();
   } else {
     NS_DispatchToMainThread(runnable);
@@ -1354,8 +1387,15 @@ static PRFileDesc* nsSSLIOLayerImportFD(PRFileDesc* fd,
   uint32_t flags = infoObject->GetProviderFlags();
   SSLGetClientAuthData clientAuthDataHook = SSLGetClientAuthDataHook;
   // Provide the client cert to HTTPS proxy no matter if it is anonymous.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_ssl3_client_auth_allowed(
+          flags, nsISocketProvider::ANONYMOUS_CONNECT,
+          haveHTTPSProxy ? 1u : 0u,
+          nsISocketProvider::ANONYMOUS_CONNECT_ALLOW_CLIENT_CERT) == 0) {
+#else
   if (flags & nsISocketProvider::ANONYMOUS_CONNECT && !haveHTTPSProxy &&
       !(flags & nsISocketProvider::ANONYMOUS_CONNECT_ALLOW_CLIENT_CERT)) {
+#endif
     clientAuthDataHook = nullptr;
   }
   if (SSL_GetClientAuthDataHook(sslSock, clientAuthDataHook, infoObject) !=
@@ -1367,7 +1407,11 @@ static PRFileDesc* nsSSLIOLayerImportFD(PRFileDesc* fd,
       SECSuccess) {
     return nullptr;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_ssl3_import_fd_ok(SSL_SetURL(sslSock, host), SECSuccess) == 0) {
+#else
   if (SSL_SetURL(sslSock, host) != SECSuccess) {
+#endif
     return nullptr;
   }
 
@@ -1417,7 +1461,14 @@ void GatherCertificateCompressionTelemetry(SECStatus rv,
 SECStatus abridgedCertificatePass1Decode(const SECItem* input,
                                          unsigned char* output,
                                          size_t outputLen, size_t* usedLen) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_ssl3_cert_decode_args_ok(
+          input ? 1u : 0u, (input && input->data) ? 1u : 0u,
+          input ? input->len : 0u, output ? 1u : 0u,
+          static_cast<uint32_t>(outputLen)) == 0) {
+#else
   if (!input || !input->data || input->len == 0 || !output || outputLen == 0) {
+#endif
     PR_SetError(SEC_ERROR_INVALID_ARGS, 0);
     return SECFailure;
   }
@@ -1486,7 +1537,12 @@ SECStatus zlibCertificateDecode(const SECItem* input, unsigned char* output,
   strm.next_out = output;
 
   int ret = inflate(&strm, Z_FINISH);
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool ok = fb_sec_ssl3_zlib_end_ok(ret, Z_STREAM_END, strm.avail_in,
+                                    strm.avail_out) != 0;
+#else
   bool ok = ret == Z_STREAM_END && strm.avail_in == 0 && strm.avail_out == 0;
+#endif
   if (!ok) {
     PR_SetError(SEC_ERROR_BAD_DATA, 0);
     return rv;

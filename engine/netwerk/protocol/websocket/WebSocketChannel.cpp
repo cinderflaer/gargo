@@ -2736,14 +2736,23 @@ static nsresult ParseWebSocketExtension(const nsACString& aExtension,
       }
       aServerNoContextTakeover = true;
     } else if (paramName.EqualsLiteral("client_max_window_bits")) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_wsc3_ext_already_set(aClientMaxWindowBits) != 0) {
+#else
       if (aClientMaxWindowBits != -1) {
+#endif
         LOG(
             ("WebSocketChannel::ParseWebSocketExtension: found multiple "
              "parameters client_max_window_bits\n"));
         return NS_ERROR_ILLEGAL_VALUE;
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_wsc3_ext_server_no_val((aMode == eParseServerSide) ? 1u : 0u,
+                                        paramValue.IsEmpty() ? 1u : 0u) != 0) {
+#else
       if (aMode == eParseServerSide && paramValue.IsEmpty()) {
+#endif
         // Use -2 to indicate that "client_max_window_bits" has been parsed,
         // but had no value.
         aClientMaxWindowBits = -2;
@@ -2751,8 +2760,13 @@ static nsresult ParseWebSocketExtension(const nsACString& aExtension,
         nsresult errcode;
         aClientMaxWindowBits =
             PromiseFlatCString(paramValue).ToInteger(&errcode);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_net_wsc3_ext_max_win_valid(NS_FAILED(errcode) ? 1u : 0u,
+                                          aClientMaxWindowBits) == 0) {
+#else
         if (NS_FAILED(errcode) || aClientMaxWindowBits < 8 ||
             aClientMaxWindowBits > 15) {
+#endif
           LOG(
               ("WebSocketChannel::ParseWebSocketExtension: found invalid "
                "parameter client_max_window_bits %s\n",
@@ -2770,8 +2784,13 @@ static nsresult ParseWebSocketExtension(const nsACString& aExtension,
 
       nsresult errcode;
       aServerMaxWindowBits = PromiseFlatCString(paramValue).ToInteger(&errcode);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_wsc3_ext_max_win_valid(NS_FAILED(errcode) ? 1u : 0u,
+                                        aServerMaxWindowBits) == 0) {
+#else
       if (NS_FAILED(errcode) || aServerMaxWindowBits < 8 ||
           aServerMaxWindowBits > 15) {
+#endif
         LOG(
             ("WebSocketChannel::ParseWebSocketExtension: found invalid "
              "parameter server_max_window_bits %s\n",
@@ -2838,12 +2857,17 @@ nsresult WebSocketChannel::HandleExtensions() {
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  clientMaxWindowBits = fb_net_wsc3_ext_default_win(clientMaxWindowBits);
+  serverMaxWindowBits = fb_net_wsc3_ext_default_win(serverMaxWindowBits);
+#else
   if (clientMaxWindowBits == -1) {
     clientMaxWindowBits = 15;
   }
   if (serverMaxWindowBits == -1) {
     serverMaxWindowBits = 15;
   }
+#endif
 
   if (InitPMCECompressor(clientNoContextTakeover, clientMaxWindowBits,
                          serverMaxWindowBits)) {
@@ -3008,7 +3032,12 @@ nsresult WebSocketChannel::DoAdmissionDNS() {
   mPath = std::move(path);
   rv = mURI->GetPort(&mPort);
   NS_ENSURE_SUCCESS(rv, rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  mPort = fb_net_wsc3_default_port(mPort, mEncrypted ? 1u : 0u, kDefaultWSSPort,
+                                   kDefaultWSPort);
+#else
   if (mPort == -1) mPort = (mEncrypted ? kDefaultWSSPort : kDefaultWSPort);
+#endif
   nsCOMPtr<nsIDNSService> dns;
   dns = mozilla::components::DNS::Service(&rv);
   NS_ENSURE_SUCCESS(rv, rv);
@@ -3074,7 +3103,13 @@ nsresult WebSocketChannel::CallStartWebsocketData() {
   }
 
   nsCOMPtr<nsIEventTarget> target = GetTargetThread();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wsc3_start_data_needs_dispatch(
+          target ? 1u : 0u,
+          (target && target->IsOnCurrentThread()) ? 1u : 0u) != 0) {
+#else
   if (target && !target->IsOnCurrentThread()) {
+#endif
     return target->Dispatch(
         NewRunnableMethod("net::WebSocketChannel::StartWebsocketData", this,
                           &WebSocketChannel::StartWebsocketData),
@@ -3120,7 +3155,11 @@ nsresult WebSocketChannel::StartWebsocketData() {
           self->AbortSession(rv);
         }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_net_wsc3_has_ping_interval(self->mPingInterval) != 0) {
+#else
         if (self->mPingInterval) {
+#endif
           rv = self->StartPinging();
           if (NS_FAILED(rv)) {
             LOG((
@@ -3184,15 +3223,29 @@ void WebSocketChannel::ReportConnectionTelemetry(nsresult aStatusCode) {
   if (pi) {
     nsAutoCString proxyType;
     pi->GetType(proxyType);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_wsc3_proxy_did_proxy(
+            1u, proxyType.IsEmpty() ? 1u : 0u,
+            proxyType.EqualsLiteral("direct") ? 1u : 0u) != 0) {
+      didProxy = true;
+    }
+#else
     if (!proxyType.IsEmpty() && !proxyType.EqualsLiteral("direct")) {
       didProxy = true;
     }
+#endif
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint8_t value = static_cast<uint8_t>(fb_net_wsc3_telemetry_bits(
+      mEncrypted ? 1u : 0u, mGotUpgradeOK ? 1u : 0u,
+      NS_SUCCEEDED(aStatusCode) ? 1u : 0u, didProxy ? 1u : 0u));
+#else
   uint8_t value =
       (mEncrypted ? (1 << 2) : 0) |
       (!(mGotUpgradeOK && NS_SUCCEEDED(aStatusCode)) ? (1 << 1) : 0) |
       (didProxy ? (1 << 0) : 0);
+#endif
 
   LOG(("WebSocketChannel::ReportConnectionTelemetry() %p %d", this, value));
   glean::websockets::handshake_type.AccumulateSingleSample(value);
@@ -3219,7 +3272,11 @@ WebSocketChannel::OnLookupComplete(nsICancelable* aRequest,
   }
 
   // These failures are not fatal - we just use the hostname as the key
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wsc3_lookup_use_dns(NS_SUCCEEDED(aStatus) ? 1u : 0u) == 0) {
+#else
   if (NS_FAILED(aStatus)) {
+#endif
     LOG(("WebSocketChannel::OnLookupComplete: No DNS Response\n"));
 
     // set host in case we got here without calling DoAdmissionDNS()

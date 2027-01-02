@@ -2291,7 +2291,12 @@ void CacheIndex::StartReadingIndex(const StaticMutexAutoLock& aProofOfLock) {
   int64_t entriesSize = mIndexHandle->FileSize() - sizeof(CacheIndexHeader) -
                         sizeof(CacheHash::Hash32_t);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cidx2_entries_size_corrupt(
+          entriesSize, static_cast<int64_t>(sizeof(CacheIndexRecord))) != 0) {
+#else
   if (entriesSize < 0 || entriesSize % sizeof(CacheIndexRecord)) {
+#endif
     LOG(("CacheIndex::StartReadingIndex() - Index is corrupted"));
     FinishRead(false, aProofOfLock);
     return;
@@ -2330,7 +2335,12 @@ void CacheIndex::ParseRecords(const StaticMutexAutoLock& aProofOfLock) {
   uint32_t pos = 0;
 
   if (!mSkipEntries) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_cidx2_parse_version_ok(NetworkEndian::readUint32(mRWBuf + pos),
+                                      kIndexVersion) == 0) {
+#else
     if (NetworkEndian::readUint32(mRWBuf + pos) != kIndexVersion) {
+#endif
       FinishRead(false, aProofOfLock);
       return;
     }
@@ -2367,7 +2377,12 @@ void CacheIndex::ParseRecords(const StaticMutexAutoLock& aProofOfLock) {
     // keystore that is temporarily unavailable must not be read as "the user
     // turned encryption off" and cost them the whole cache.
     bool nowEncrypted = CacheCrypto::IsEnabled();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_cidx2_parse_enc_mismatch(wasEncrypted ? 1u : 0u,
+                                        nowEncrypted ? 1u : 0u) != 0) {
+#else
     if (wasEncrypted != nowEncrypted) {
+#endif
       // The at-rest encryption setting changed since the cache was written, so
       // the entries on disk no longer match the current setting. Purge the
       // whole cache rather than keep a mix of encrypted and plaintext entries.
@@ -2385,6 +2400,19 @@ void CacheIndex::ParseRecords(const StaticMutexAutoLock& aProofOfLock) {
 
   uint32_t hashOffset = pos;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_net_cidx2_parse_loop_continue(
+             pos, static_cast<uint32_t>(sizeof(CacheIndexRecord)), mRWBufPos,
+             mSkipEntries, entryCnt) != 0) {
+    CacheIndexRecord* rec = reinterpret_cast<CacheIndexRecord*>(mRWBuf + pos);
+    CacheIndexEntry tmpEntry(&rec->mHash);
+    tmpEntry.ReadFromBuf(mRWBuf + pos);
+
+    if (fb_net_cidx2_parse_entry_invalid(
+            tmpEntry.IsDirty() ? 1u : 0u, tmpEntry.IsInitialized() ? 1u : 0u,
+            tmpEntry.IsFileEmpty() ? 1u : 0u, tmpEntry.IsFresh() ? 1u : 0u,
+            tmpEntry.IsRemoved() ? 1u : 0u) != 0) {
+#else
   while (pos + sizeof(CacheIndexRecord) <= mRWBufPos &&
          mSkipEntries != entryCnt) {
     CacheIndexRecord* rec = reinterpret_cast<CacheIndexRecord*>(mRWBuf + pos);
@@ -2393,6 +2421,7 @@ void CacheIndex::ParseRecords(const StaticMutexAutoLock& aProofOfLock) {
 
     if (tmpEntry.IsDirty() || !tmpEntry.IsInitialized() ||
         tmpEntry.IsFileEmpty() || tmpEntry.IsFresh() || tmpEntry.IsRemoved()) {
+#endif
       LOG(
           ("CacheIndex::ParseRecords() - Invalid entry found in index, removing"
            " whole index [dirty=%d, initialized=%d, fileEmpty=%d, fresh=%d, "
@@ -2427,7 +2456,11 @@ void CacheIndex::ParseRecords(const StaticMutexAutoLock& aProofOfLock) {
   MOZ_ASSERT(fileOffset <= mIndexHandle->FileSize());
   if (fileOffset == mIndexHandle->FileSize()) {
     uint32_t expectedHash = NetworkEndian::readUint32(mRWBuf);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_cidx2_parse_hash_match(mRWHash->GetHash(), expectedHash) == 0) {
+#else
     if (mRWHash->GetHash() != expectedHash) {
+#endif
       LOG(("CacheIndex::ParseRecords() - Hash mismatch, [is %x, should be %x]",
            mRWHash->GetHash(), expectedHash));
       FinishRead(false, aProofOfLock);
@@ -2526,7 +2559,12 @@ void CacheIndex::ParseJournal(const StaticMutexAutoLock& aProofOfLock) {
     CacheIndexEntry* entry = mTmpJournal.PutEntry(*tmpEntry.Hash());
     *entry = tmpEntry;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_cidx2_parse_journal_entry_invalid(
+            entry->IsDirty() ? 1u : 0u, entry->IsFresh() ? 1u : 0u) != 0) {
+#else
     if (entry->IsDirty() || entry->IsFresh()) {
+#endif
       LOG(
           ("CacheIndex::ParseJournal() - Invalid entry found in journal, "
            "ignoring whole journal [dirty=%d, fresh=%d]",
@@ -2692,20 +2730,40 @@ void CacheIndex::FinishRead(bool aSucceeded,
   mRWHash = nullptr;
   ReleaseBuffer();
 
-  if (mState == SHUTDOWN) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t frAct = fb_net_cidx2_finish_read_action(
+      (mState == SHUTDOWN) ? 1u : 0u, mIndexOnDiskIsValid ? 1u : 0u,
+      mJournalReadSuccessfully ? 1u : 0u);
+  if (frAct == 0u) {
     return;
   }
-
-  if (!mIndexOnDiskIsValid) {
+  if (frAct == 1u) {
     MOZ_ASSERT(mTmpJournal.Count() == 0);
     EnsureNoFreshEntry();
     ProcessPendingOperations(aProofOfLock);
-    // Remove all entries that we haven't seen during this session
     RemoveNonFreshEntries(aProofOfLock);
     StartUpdatingIndex(true, aProofOfLock);
     return;
   }
-
+  if (frAct == 2u) {
+    mTmpJournal.Clear();
+    EnsureNoFreshEntry();
+    ProcessPendingOperations(aProofOfLock);
+    StartUpdatingIndex(false, aProofOfLock);
+    return;
+  }
+#else
+  if (mState == SHUTDOWN) {
+    return;
+  }
+  if (!mIndexOnDiskIsValid) {
+    MOZ_ASSERT(mTmpJournal.Count() == 0);
+    EnsureNoFreshEntry();
+    ProcessPendingOperations(aProofOfLock);
+    RemoveNonFreshEntries(aProofOfLock);
+    StartUpdatingIndex(true, aProofOfLock);
+    return;
+  }
   if (!mJournalReadSuccessfully) {
     mTmpJournal.Clear();
     EnsureNoFreshEntry();
@@ -2713,6 +2771,7 @@ void CacheIndex::FinishRead(bool aSucceeded,
     StartUpdatingIndex(false, aProofOfLock);
     return;
   }
+#endif
 
   MergeJournal(aProofOfLock);
   EnsureNoFreshEntry();
@@ -2746,18 +2805,26 @@ void CacheIndex::DelayedUpdateLocked(const StaticMutexAutoLock& aProofOfLock) {
 
   mUpdateTimer = nullptr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cidx2_delayed_update_skip(
+          IsIndexUsable() ? 1u : 0u, (mState == READY) ? 1u : 0u,
+          mShuttingDown ? 1u : 0u) != 0) {
+    return;
+  }
+  MOZ_ASSERT(!mUpdateEventPending);
+  if (fb_net_cidx2_delayed_update_active(
+          static_cast<uint32_t>(mState), static_cast<uint32_t>(BUILDING),
+          static_cast<uint32_t>(UPDATING)) == 0) {
+#else
   if (!IsIndexUsable()) {
     return;
   }
-
   if (mState == READY && mShuttingDown) {
     return;
   }
-
-  // mUpdateEventPending must be false here since StartUpdatingIndex() won't
-  // schedule timer if it is true.
   MOZ_ASSERT(!mUpdateEventPending);
   if (mState != BUILDING && mState != UPDATING) {
+#endif
     LOG(("CacheIndex::DelayedUpdateLocked() - Update was canceled"));
     return;
   }

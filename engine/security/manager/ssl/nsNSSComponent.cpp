@@ -1550,7 +1550,11 @@ static nsresult InitializeNSSWithFallbacks(const nsACString& profilePath,
                             PR_GetError());
   }
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_nssc2_nss_init_fallbacks_ok(srv, SECSuccess) != 0) {
+#else
   if (srv == SECSuccess) {
+#endif
     mozilla::glean::nss::initialization_fallbacks.Get("NO_DB_INIT"_ns).Add(1);
     return NS_OK;
   }
@@ -1639,7 +1643,11 @@ nsresult nsNSSComponent::InitializeNSS() {
   }
 
 #if defined(NIGHTLY_BUILD) && !defined(ANDROID)
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_nssc2_profile_non_empty(profileStr.IsEmpty() ? 1u : 0u) != 0) {
+#else
   if (!profileStr.IsEmpty()) {
+#endif
     UnmigrateFromPrefixedCertDBs();
   }
 #endif
@@ -1756,14 +1764,16 @@ void nsNSSComponent::PrepareForShutdown() {
 
 nsresult nsNSSComponent::Init() {
   MOZ_RELEASE_ASSERT(NS_IsMainThread());
-  if (!NS_IsMainThread()) {
-    return NS_ERROR_NOT_SAME_THREAD;
-  }
-
   MOZ_ASSERT(XRE_IsParentProcess());
-  if (!XRE_IsParentProcess()) {
-    return NS_ERROR_NOT_AVAILABLE;
-  }
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t tp = fb_sec_nssc2_init_thread_process(
+      NS_IsMainThread() ? 1u : 0u, XRE_IsParentProcess() ? 1u : 0u);
+  if (tp == 1u) return NS_ERROR_NOT_SAME_THREAD;
+  if (tp == 2u) return NS_ERROR_NOT_AVAILABLE;
+#else
+  if (!NS_IsMainThread()) return NS_ERROR_NOT_SAME_THREAD;
+  if (!XRE_IsParentProcess()) return NS_ERROR_NOT_AVAILABLE;
+#endif
 
   AutoGleanTimer<&glean::networking::nss_initialization> timer;
 
@@ -1796,20 +1806,40 @@ nsNSSComponent::Observe(nsISupports* aSubject, const char* aTopic,
   // we still have to shut down before the storage service shuts down, because
   // closing the sql-backed softoken requires sqlite still be available. Thus,
   // we observe "xpcom-shutdown" just in case.
-  if (nsCRT::strcmp(aTopic, PROFILE_BEFORE_CHANGE_TOPIC) == 0 ||
-      nsCRT::strcmp(aTopic, NS_XPCOM_SHUTDOWN_OBSERVER_ID) == 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t ntk = fb_sec_nssc2_observe_topic_kind(
+      (nsCRT::strcmp(aTopic, PROFILE_BEFORE_CHANGE_TOPIC) == 0) ? 1u : 0u,
+      (nsCRT::strcmp(aTopic, NS_XPCOM_SHUTDOWN_OBSERVER_ID) == 0) ? 1u : 0u,
+      (nsCRT::strcmp(aTopic, NS_PREFBRANCH_PREFCHANGE_TOPIC_ID) == 0) ? 1u : 0u,
+      (nsCRT::strcmp(aTopic, "last-pb-context-exited") == 0) ? 1u : 0u);
+  if (ntk == 1u) {
     MOZ_LOG(gPIPNSSLog, LogLevel::Debug,
             ("receiving profile change or XPCOM shutdown notification"));
     PrepareForShutdown();
+  } else if (ntk == 2u) {
+#else
+  if (nsCRT::strcmp(aTopic, PROFILE_BEFORE_CHANGE_TOPIC) == 0 ||
+      nsCRT::strcmp(aTopic, NS_XPCOM_SHUTDOWN_OBSERVER_ID) == 0) {
+    PrepareForShutdown();
   } else if (nsCRT::strcmp(aTopic, NS_PREFBRANCH_PREFCHANGE_TOPIC_ID) == 0) {
+#endif
     bool clearSessionCache = true;
     NS_ConvertUTF16toUTF8 prefName(someData);
 
     if (HandleTLSPrefChange(prefName)) {
       MOZ_LOG(gPIPNSSLog, LogLevel::Debug, ("HandleTLSPrefChange done"));
     } else if (
+#ifdef MOZ_FIREBLOOD_GECKO
+        fb_sec_nssc2_is_tls_validation_pref(
+            (prefName.EqualsLiteral("security.OCSP.enabled") ||
+             prefName.EqualsLiteral("security.OCSP.require"))
+                ? 1u
+                : 0u,
+            0u, 0u) != 0 ||
+#else
         prefName.EqualsLiteral("security.OCSP.enabled") ||
         prefName.EqualsLiteral("security.OCSP.require") ||
+#endif
         prefName.EqualsLiteral("security.pki.cert_short_lifetime_in_days") ||
         prefName.EqualsLiteral("security.ssl.enable_ocsp_stapling") ||
         prefName.EqualsLiteral("security.ssl.enable_ocsp_must_staple") ||
@@ -1852,13 +1882,21 @@ nsNSSComponent::Observe(nsISupports* aSubject, const char* aTopic,
     } else {
       clearSessionCache = false;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_sec_nssc2_should_clear_session(clearSessionCache ? 1u : 0u) != 0) {
+#else
     if (clearSessionCache) {
+#endif
       mozilla::net::SSLTokensCache::ClearSessionCacheAndTokens();
     }
   } else if (!nsCRT::strcmp(aTopic, "last-pb-context-exited")) {
     RefPtr<SharedCertVerifier> certVerifier(
         mozilla::psm::GetDefaultCertVerifier());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_sec_nssc2_has_cert_verifier(certVerifier ? 1u : 0u) != 0) {
+#else
     if (certVerifier) {
+#endif
       certVerifier->ClearPrivateBrowsingOCSPCache();
     }
     // NSS client session cache has no PBM scoping; clear it fully.
@@ -1931,7 +1969,11 @@ nsresult DoesCertMatchFingerprint(const nsTArray<uint8_t>& cert,
                                   const nsCString& fingerprint, bool& result) {
   result = false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_nssc2_cert_len_valid(static_cast<uint64_t>(cert.Length())) == 0) {
+#else
   if (cert.Length() > std::numeric_limits<uint32_t>::max()) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
   nsTArray<uint8_t> digestArray;
@@ -1972,12 +2014,21 @@ nsNSSComponent::IsCertTestBuiltInRoot(const nsTArray<uint8_t>& cert,
 NS_IMETHODIMP
 nsNSSComponent::IssuerMatchesMitmCanary(const char* aCertIssuer) {
   MutexAutoLock lock(mMutex);
+  bool eq = false;
   if (mMitmDetecionEnabled && !mMitmCanaryIssuer.IsEmpty()) {
-    nsString certIssuer = NS_ConvertUTF8toUTF16(aCertIssuer);
-    if (mMitmCanaryIssuer.Equals(certIssuer)) {
-      return NS_OK;
-    }
+    eq = mMitmCanaryIssuer.Equals(NS_ConvertUTF8toUTF16(aCertIssuer));
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_nssc2_mitm_canary_match(
+          mMitmDetecionEnabled ? 1u : 0u,
+          mMitmCanaryIssuer.IsEmpty() ? 1u : 0u, eq ? 1u : 0u) != 0) {
+    return NS_OK;
+  }
+#else
+  if (eq) {
+    return NS_OK;
+  }
+#endif
 
   return NS_ERROR_FAILURE;
 }
@@ -2019,15 +2070,22 @@ bool IsGeckoSearchingForCertificatesWithState(
     StaticDataMutex<Maybe<SearchState>>& searchStateMutex,
     uint64_t uniqueSlotID) {
   auto searchState = searchStateMutex.Lock();
-  if (searchState.ref().isNothing()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasSt = !searchState.ref().isNothing();
+  const bool curTh = hasSt && searchState.ref()->IsForCurrentThread();
+  const bool seen =
+      curTh && searchState.ref()->mSlotsThatHaveSearched.Contains(uniqueSlotID);
+  if (fb_sec_nssc2_search_allowed(hasSt ? 1u : 0u, curTh ? 1u : 0u,
+                                  seen ? 1u : 0u) == 0) {
     return false;
   }
-  if (!searchState.ref()->IsForCurrentThread()) {
+#else
+  if (searchState.ref().isNothing() ||
+      !searchState.ref()->IsForCurrentThread() ||
+      searchState.ref()->mSlotsThatHaveSearched.Contains(uniqueSlotID)) {
     return false;
   }
-  if (searchState.ref()->mSlotsThatHaveSearched.Contains(uniqueSlotID)) {
-    return false;
-  }
+#endif
   searchState.ref()->mSlotsThatHaveSearched.AppendElement(uniqueSlotID);
   return true;
 }
