@@ -278,11 +278,19 @@ nsDocShellLoadState::nsDocShellLoadState(
     int32_t source = aLoadState.ReloadEncodingSource();
     // Validate that we have a source enum value that can be passed to
     // `NeedsCharsetSwitchTo` in `nsHtml5StreamParser::ParseAvailableData`.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsl2_is_reload_enc_src_valid(
+            source,
+            kCharsetFromFinalAutoDetectionWouldHaveBeenUTF8InitialWasASCII,
+            kCharsetFromFinalAutoDetectionWouldNotHaveBeenUTF8DependedOnTLDInitialWasASCII,
+            kCharsetFromFinalUserForcedAutoDetection)) {
+#else
     if ((source >=
              kCharsetFromFinalAutoDetectionWouldHaveBeenUTF8InitialWasASCII &&
          source <=
              kCharsetFromFinalAutoDetectionWouldNotHaveBeenUTF8DependedOnTLDInitialWasASCII) ||
         source == kCharsetFromFinalUserForcedAutoDetection) {
+#endif
       mReloadEncoding = reloadEncoding;
       mReloadEncodingSource = source;
     }
@@ -327,7 +335,13 @@ nsDocShellLoadState::nsDocShellLoadState(
       // The load state matches, steal parent-process-only fields which were on
       // the original state.
       mSpeculativeListener = originalState->TakeSpeculativeListener();
+#ifdef MOZ_FIREBLOOD_GECKO
+      MOZ_ASSERT(fb_media_dsl2_is_speculative_pair_eq(
+                     mSpeculativeChannelId.isSome() ? 1 : 0,
+                     mSpeculativeListener ? 1 : 0) != 0);
+#else
       MOZ_ASSERT(mSpeculativeChannelId.isSome() == !!mSpeculativeListener);
+#endif
     } else {
       if (!nsContentUtils::IsProcessSpecificIdFrom(mLoadIdentifier,
                                                    cp->ChildID())) {
@@ -356,8 +370,17 @@ nsDocShellLoadState::nsDocShellLoadState(
     }
 
     const RemoteType& effectiveRemoteType = GetEffectiveTriggeringRemoteType();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsl2_is_should_check_uri_load(
+            effectiveRemoteType.IsNotRemote() ? 1 : 0,
+            (!effectiveRemoteType.IsNotRemote() &&
+             ContentTriggeredURILoadIsAllowed(mURI, effectiveRemoteType))
+                ? 1
+                : 0)) {
+#else
     if (!effectiveRemoteType.IsNotRemote() &&
         !ContentTriggeredURILoadIsAllowed(mURI, effectiveRemoteType)) {
+#endif
       aActor->FatalError(
           nsPrintfCString("Illegal load attempt of %s URL from %s",
                           AboutModuleOrSchemeForCrash(mURI).get(),
@@ -392,8 +415,18 @@ nsDocShellLoadState::nsDocShellLoadState(
       // should pass these checks.
       if (mResultPrincipalURI) {
         bool equal = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_media_dsl2_is_invalid_rp_uri(
+                !mResultPrincipalURIIsSome ? 1 : 0,
+                (mResultPrincipalURIIsSome &&
+                 NS_FAILED(mResultPrincipalURI->Equals(mURI, &equal)))
+                    ? 1
+                    : 0,
+                equal ? 1 : 0)) {
+#else
         if (!mResultPrincipalURIIsSome ||
             NS_FAILED(mResultPrincipalURI->Equals(mURI, &equal)) || !equal) {
+#endif
           aActor->FatalError(
               "nsDocShellLoadState with invalid mResultPrincipalURI");
           return;
@@ -402,7 +435,13 @@ nsDocShellLoadState::nsDocShellLoadState(
 
       if (mOriginalURI && !mResultPrincipalURI) {
         bool equal = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_media_dsl2_is_invalid_orig_uri(
+                NS_FAILED(mOriginalURI->Equals(mURI, &equal)) ? 1 : 0,
+                equal ? 1 : 0)) {
+#else
         if (NS_FAILED(mOriginalURI->Equals(mURI, &equal)) || !equal) {
+#endif
           aActor->FatalError("nsDocShellLoadState with invalid mOriginalURI");
           return;
         }
@@ -410,8 +449,14 @@ nsDocShellLoadState::nsDocShellLoadState(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsl2_is_invalid_srcdoc(!mSrcdocData.IsVoid() ? 1 : 0,
+                                      mURI->SchemeIs("view-source") ? 1 : 0,
+                                      NS_IsAboutSrcdoc(mURI) ? 1 : 0)) {
+#else
   if (!mSrcdocData.IsVoid() && !mURI->SchemeIs("view-source") &&
       !NS_IsAboutSrcdoc(mURI)) {
+#endif
     aActor->FatalError("nsDocShellLoadState with invalid srcdoc state");
     return;
   }
@@ -487,9 +532,17 @@ nsDocShellLoadState::nsDocShellLoadState(const nsDocShellLoadState& aOther)
       "Cloning a nsDocShellLoadState with the same load identifier is only "
       "allowed in the parent process, as it could break triggering remote type "
       "tracking in content.");
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_DIAGNOSTIC_ASSERT(
+      fb_media_dsl2_is_copy_no_speculative(
+          aOther.mSpeculativeChannelId.isNothing() ? 1 : 0,
+          aOther.mSpeculativeListener ? 1 : 0) != 0,
+      "Cannot copy a load state with a speculative listener");
+#else
   MOZ_DIAGNOSTIC_ASSERT(
       aOther.mSpeculativeChannelId.isNothing() && !aOther.mSpeculativeListener,
       "Cannot copy a load state with a speculative listener");
+#endif
   if (aOther.mLoadingSessionHistoryInfo) {
     mLoadingSessionHistoryInfo = std::make_unique<LoadingSessionHistoryInfo>(
         *aOther.mLoadingSessionHistoryInfo);
@@ -540,7 +593,13 @@ nsDocShellLoadState::nsDocShellLoadState(nsIURI* aURI, uint64_t aLoadIdentifier)
   // Since we record https telemetry only within nsHTTPSChannel, it's fine
   // to set the flag here.
   nsCOMPtr<nsIURI> innerURI = NS_GetInnermostURI(aURI);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsl2_is_already_https_or_about(
+          innerURI->SchemeIs("https") ? 1 : 0,
+          innerURI->SchemeIs("about") ? 1 : 0)) {
+#else
   if (innerURI->SchemeIs("https") || innerURI->SchemeIs("about")) {
+#endif
     mHttpsUpgradeTelemetry = nsILoadInfo::ALREADY_HTTPS;
   } else {
     mHttpsUpgradeTelemetry = nsILoadInfo::NO_UPGRADE;
@@ -548,8 +607,16 @@ nsDocShellLoadState::nsDocShellLoadState(nsIURI* aURI, uint64_t aLoadIdentifier)
 }
 
 nsDocShellLoadState::~nsDocShellLoadState() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsl2_is_cleanup_remote_send(
+          mWasCreatedRemotely ? 1 : 0, XRE_IsContentProcess() ? 1 : 0,
+          (XRE_IsContentProcess() && ContentChild::GetSingleton()->CanSend())
+              ? 1
+              : 0)) {
+#else
   if (mWasCreatedRemotely && XRE_IsContentProcess() &&
       ContentChild::GetSingleton()->CanSend()) {
+#endif
     ContentChild::GetSingleton()->SendCleanupPendingLoadState(mLoadIdentifier);
   }
   if (mSpeculativeListener) {
@@ -591,6 +658,21 @@ nsresult nsDocShellLoadState::CreateFromPendingChannel(
 
 static uint32_t WebNavigationFlagsToFixupFlags(nsIURI* aURI,
                                                uint32_t aNavigationFlags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aURI) {
+    aNavigationFlags = fb_media_dsl2_clear_flag_u32(
+        aNavigationFlags, nsIWebNavigation::LOAD_FLAGS_ALLOW_THIRD_PARTY_FIXUP);
+  }
+  uint32_t fixupFlags = nsIURIFixup::FIXUP_FLAG_NONE;
+  fixupFlags = fb_media_dsl2_or_fixup_keyword(
+      fixupFlags, aNavigationFlags,
+      nsIWebNavigation::LOAD_FLAGS_ALLOW_THIRD_PARTY_FIXUP,
+      nsIURIFixup::FIXUP_FLAG_ALLOW_KEYWORD_LOOKUP);
+  fixupFlags = fb_media_dsl2_or_fixup_scheme(
+      fixupFlags, aNavigationFlags,
+      nsIWebNavigation::LOAD_FLAGS_FIXUP_SCHEME_TYPOS,
+      nsIURIFixup::FIXUP_FLAG_FIX_SCHEME_TYPOS);
+#else
   if (aURI) {
     aNavigationFlags &= ~nsIWebNavigation::LOAD_FLAGS_ALLOW_THIRD_PARTY_FIXUP;
   }
@@ -601,6 +683,7 @@ static uint32_t WebNavigationFlagsToFixupFlags(nsIURI* aURI,
   if (aNavigationFlags & nsIWebNavigation::LOAD_FLAGS_FIXUP_SCHEME_TYPOS) {
     fixupFlags |= nsIURIFixup::FIXUP_FLAG_FIX_SCHEME_TYPOS;
   }
+#endif
   return fixupFlags;
 };
 
@@ -609,9 +692,16 @@ nsresult nsDocShellLoadState::CreateFromLoadURIOptions(
     const LoadURIOptions& aLoadURIOptions, nsDocShellLoadState** aResult) {
   uint32_t loadFlags = aLoadURIOptions.mLoadFlags;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ASSERTION(
+      fb_media_dsl2_is_assert_no_setup_flags(
+          loadFlags, nsDocShell::INTERNAL_LOAD_FLAGS_LOADURI_SETUP_FLAGS) != 0,
+      "Unexpected flags");
+#else
   NS_ASSERTION(
       (loadFlags & nsDocShell::INTERNAL_LOAD_FLAGS_LOADURI_SETUP_FLAGS) == 0,
       "Unexpected flags");
+#endif
 
   nsCOMPtr<nsIURI> uri;
   nsresult rv = NS_OK;
@@ -626,8 +716,15 @@ nsresult nsDocShellLoadState::CreateFromLoadURIOptions(
   // Just create a URI and see what happens...
   rv = NS_NewURI(getter_AddRefs(uri), uriString);
   bool fixup = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsl2_is_about_or_chrome_uri(
+          NS_SUCCEEDED(rv) ? 1 : 0, uri ? 1 : 0,
+          (uri && uri->SchemeIs("about")) ? 1 : 0,
+          (uri && uri->SchemeIs("chrome")) ? 1 : 0)) {
+#else
   if (NS_SUCCEEDED(rv) && uri &&
       (uri->SchemeIs("about") || uri->SchemeIs("chrome"))) {
+#endif
     // Avoid third party fixup as a performance optimization.
     loadFlags &= ~nsIWebNavigation::LOAD_FLAGS_ALLOW_THIRD_PARTY_FIXUP;
     fixup = false;
@@ -647,7 +744,12 @@ nsresult nsDocShellLoadState::CreateFromLoadURIOptions(
 
     // If we don't allow keyword lookups for this URL string, make sure to
     // update loadFlags to indicate this as well.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsl2_is_no_fixup_keyword(
+            fixupFlags, nsIURIFixup::FIXUP_FLAG_ALLOW_KEYWORD_LOOKUP)) {
+#else
     if (!(fixupFlags & nsIURIFixup::FIXUP_FLAG_ALLOW_KEYWORD_LOOKUP)) {
+#endif
       loadFlags &= ~nsIWebNavigation::LOAD_FLAGS_ALLOW_THIRD_PARTY_FIXUP;
     }
     // Ensure URIFixup will use the right search engine in Private Browsing.
@@ -670,8 +772,14 @@ nsresult nsDocShellLoadState::CreateFromLoadURIOptions(
         // our internal method.
         fixupInfo->GetPostData(getter_AddRefs(fixupStream));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_media_dsl2_is_notify_kw_fixup(
+                fixupInfo ? 1 : 0, loadFlags,
+                nsIWebNavigation::LOAD_FLAGS_ALLOW_THIRD_PARTY_FIXUP)) {
+#else
         if (fixupInfo &&
             loadFlags & nsIWebNavigation::LOAD_FLAGS_ALLOW_THIRD_PARTY_FIXUP) {
+#endif
           nsCOMPtr<nsIObserverService> serv = services::GetObserverService();
           if (serv) {
             serv->NotifyObservers(fixupInfo, "keyword-uri-fixup",
@@ -688,7 +796,12 @@ nsresult nsDocShellLoadState::CreateFromLoadURIOptions(
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsl2_is_uri_failed_or_null(NS_FAILED(rv) ? 1 : 0,
+                                          uri ? 1 : 0)) {
+#else
   if (NS_FAILED(rv) || !uri) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -722,7 +835,11 @@ nsresult nsDocShellLoadState::CreateFromLoadURIOptions(
   if (postData) {
     rv = postData->Available(&available);
     NS_ENSURE_SUCCESS(rv, rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsl2_is_avail_zero(available)) {
+#else
     if (available == 0) {
+#endif
       return NS_ERROR_INVALID_ARG;
     }
   }
@@ -735,6 +852,18 @@ nsresult nsDocShellLoadState::CreateFromLoadURIOptions(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool forceAllowDataURI =
+      fb_media_dsl2_is_force_allow_data(
+          loadFlags, nsIWebNavigation::LOAD_FLAGS_FORCE_ALLOW_DATA_URI) != 0;
+
+  // Don't pass certain flags that aren't needed and end up confusing
+  // ConvertLoadTypeToDocShellInfoLoadType.  We do need to ensure that they are
+  // passed to LoadURI though, since it uses them.
+  uint32_t extraFlags =
+      fb_media_dsl2_mask_extra_flags(loadFlags, EXTRA_LOAD_FLAGS);
+  loadFlags = fb_media_dsl2_strip_extra_flags(loadFlags, EXTRA_LOAD_FLAGS);
+#else
   bool forceAllowDataURI =
       loadFlags & nsIWebNavigation::LOAD_FLAGS_FORCE_ALLOW_DATA_URI;
 
@@ -743,6 +872,7 @@ nsresult nsDocShellLoadState::CreateFromLoadURIOptions(
   // passed to LoadURI though, since it uses them.
   uint32_t extraFlags = (loadFlags & EXTRA_LOAD_FLAGS);
   loadFlags &= ~EXTRA_LOAD_FLAGS;
+#endif
 
   RefPtr loadState = MakeRefPtr<nsDocShellLoadState>(aURI);
   loadState->SetReferrerInfo(aLoadURIOptions.mReferrerInfo);
@@ -767,7 +897,14 @@ nsresult nsDocShellLoadState::CreateFromLoadURIOptions(
   loadState->SetPolicyContainer(aLoadURIOptions.mPolicyContainer);
   loadState->SetForceAllowDataURI(forceAllowDataURI);
   if (aLoadURIOptions.mCancelContentJSEpoch) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    loadState->SetCancelContentJSEpoch(
+        fb_media_dsl2_is_u32_mismatch(aLoadURIOptions.mCancelContentJSEpoch, 0)
+            ? aLoadURIOptions.mCancelContentJSEpoch
+            : 0);
+#else
     loadState->SetCancelContentJSEpoch(aLoadURIOptions.mCancelContentJSEpoch);
+#endif
   }
 
   if (aLoadURIOptions.mTriggeringRemoteType.WasPassed()) {
@@ -1116,8 +1253,14 @@ void nsDocShellLoadState::MaybeStripTrackerQueryStrings(
   // speculative listener in the parent process. This means that this has been
   // loaded speculatively in the parent process before and the stripping was
   // happening by then.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsl2_is_strip_skip(
+          mSpeculativeChannelId ? 1 : 0, aContext->IsTopContent() ? 1 : 0,
+          BasePrincipal::Cast(TriggeringPrincipal())->AddonPolicy() ? 1 : 0)) {
+#else
   if (mSpeculativeChannelId || !aContext->IsTopContent() ||
       BasePrincipal::Cast(TriggeringPrincipal())->AddonPolicy()) {
+#endif
     return;
   }
 
@@ -1127,10 +1270,21 @@ void nsDocShellLoadState::MaybeStripTrackerQueryStrings(
   // loading from external applications, such as clicking a link in an email
   // client.
   bool isThirdPartyURI = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsl2_is_skip_same_site_strip(
+          TriggeringPrincipal()->IsSystemPrincipal() ? 1 : 0,
+          (!TriggeringPrincipal()->IsSystemPrincipal() &&
+           NS_FAILED(TriggeringPrincipal()->IsThirdPartyURI(URI(),
+                                                            &isThirdPartyURI)))
+              ? 1
+              : 0,
+          isThirdPartyURI ? 1 : 0)) {
+#else
   if (!TriggeringPrincipal()->IsSystemPrincipal() &&
       (NS_FAILED(
            TriggeringPrincipal()->IsThirdPartyURI(URI(), &isThirdPartyURI)) ||
        !isThirdPartyURI)) {
+#endif
     return;
   }
 
@@ -1149,10 +1303,17 @@ void nsDocShellLoadState::MaybeStripTrackerQueryStrings(
 
   queryStripper->Strip(URI(), aContext->UsePrivateBrowsing(),
                        getter_AddRefs(strippedURI), &numStripped);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsl2_is_num_stripped_nz(numStripped)) {
+    if (fb_media_dsl2_is_has_unstripped_uri(mUnstrippedURI ? 1 : 0)) {
+      mUnstrippedURI = URI();
+    }
+#else
   if (numStripped) {
     if (!mUnstrippedURI) {
       mUnstrippedURI = URI();
     }
+#endif
     SetURI(strippedURI);
 
     glean::contentblocking::query_stripping_count
@@ -1244,7 +1405,13 @@ void nsDocShellLoadState::SetLoadFlags(uint32_t aLoadFlags) {
   mLoadFlags = aLoadFlags;
 }
 
-void nsDocShellLoadState::SetLoadFlag(uint32_t aFlag) { mLoadFlags |= aFlag; }
+void nsDocShellLoadState::SetLoadFlag(uint32_t aFlag) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  mLoadFlags = fb_media_dsl2_set_flag_u32(mLoadFlags, aFlag);
+#else
+  mLoadFlags |= aFlag;
+#endif
+}
 
 void nsDocShellLoadState::UnsetLoadFlag(uint32_t aFlag) {
   mLoadFlags &= ~aFlag;
@@ -1350,7 +1517,12 @@ const RemoteType& nsDocShellLoadState::GetEffectiveTriggeringRemoteType()
   //
   // NOTE: Keep this check in-sync with the session-history validation check in
   // `DocumentLoadListener::Open`!
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsl2_is_shist_non_err_load(LoadIsFromSessionHistory() ? 1 : 0,
+                                          LoadType(), LOAD_ERROR_PAGE)) {
+#else
   if (LoadIsFromSessionHistory() && LoadType() != LOAD_ERROR_PAGE) {
+#endif
     return RemoteType::NotRemote();
   }
   return mTriggeringRemoteType;
@@ -1416,7 +1588,13 @@ nsresult nsDocShellLoadState::SetupInheritingPrincipal(
   // (4) we dont' pass a principal into the channel, and a principal will be
   //     created later from the channel's internal data.
   mPrincipalToInherit = mTriggeringPrincipal;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsl2_is_non_chrome_inherit(
+          mPrincipalToInherit ? 1 : 0,
+          aType == BrowsingContext::Type::Chrome ? 1 : 0)) {
+#else
   if (mPrincipalToInherit && aType != BrowsingContext::Type::Chrome) {
+#endif
     if (mPrincipalToInherit->IsSystemPrincipal()) {
       if (mPrincipalIsExplicit) {
         return NS_ERROR_DOM_SECURITY_ERR;
@@ -1437,12 +1615,23 @@ nsresult nsDocShellLoadState::SetupInheritingPrincipal(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsl2_is_fallback_inherit(mPrincipalToInherit ? 1 : 0,
+                                        mInheritPrincipal ? 1 : 0,
+                                        mPrincipalIsExplicit ? 1 : 0)) {
+#else
   if (!mPrincipalToInherit && !mInheritPrincipal && !mPrincipalIsExplicit) {
+#endif
     // See if there's system or chrome JS code running
     mInheritPrincipal = nsContentUtils::LegacyIsCallerChromeOrNativeCode();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsl2_is_disallow_inherit(
+          mLoadFlags, nsIWebNavigation::LOAD_FLAGS_DISALLOW_INHERIT_PRINCIPAL)) {
+#else
   if (mLoadFlags & nsIWebNavigation::LOAD_FLAGS_DISALLOW_INHERIT_PRINCIPAL) {
+#endif
     mInheritPrincipal = false;
     // Create a new null principal URI based on our precursor principal.
     nsCOMPtr<nsIURI> nullPrincipalURI =
@@ -1487,6 +1676,27 @@ nsresult nsDocShellLoadState::SetupTriggeringPrincipal(
 }
 
 void nsDocShellLoadState::CalculateLoadURIFlags() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (mInheritPrincipal) {
+    MOZ_ASSERT(
+        !mPrincipalToInherit || !mPrincipalToInherit->IsSystemPrincipal(),
+        "Should not inherit SystemPrincipal");
+    mInternalLoadFlags = fb_media_dsl2_or_if_flag(
+        mInternalLoadFlags, 1,
+        nsDocShell::INTERNAL_LOAD_FLAGS_INHERIT_PRINCIPAL);
+  }
+
+  if (fb_media_dsl2_is_dont_send_referrer(
+          mReferrerInfo ? 1 : 0,
+          (mReferrerInfo && mReferrerInfo->GetSendReferrer()) ? 1 : 0)) {
+    mInternalLoadFlags |= nsDocShell::INTERNAL_LOAD_FLAGS_DONT_SEND_REFERRER;
+  }
+  if (fb_media_dsl2_is_flag_set_u32(
+          mLoadFlags, nsIWebNavigation::LOAD_FLAGS_ALLOW_THIRD_PARTY_FIXUP)) {
+    mInternalLoadFlags |=
+        nsDocShell::INTERNAL_LOAD_FLAGS_ALLOW_THIRD_PARTY_FIXUP;
+  }
+#else
   if (mInheritPrincipal) {
     MOZ_ASSERT(
         !mPrincipalToInherit || !mPrincipalToInherit->IsSystemPrincipal(),
@@ -1501,6 +1711,7 @@ void nsDocShellLoadState::CalculateLoadURIFlags() {
     mInternalLoadFlags |=
         nsDocShell::INTERNAL_LOAD_FLAGS_ALLOW_THIRD_PARTY_FIXUP;
   }
+#endif
 
   if (mLoadFlags & nsIWebNavigation::LOAD_FLAGS_FIRST_LOAD) {
     mInternalLoadFlags |= nsDocShell::INTERNAL_LOAD_FLAGS_FIRST_LOAD;
@@ -1543,6 +1754,16 @@ nsLoadFlags nsDocShellLoadState::CalculateChannelLoadFlags(
 
   // Top-level error pages are LOAD_BACKGROUND. Subframe error pages must fire
   // the load event at the embedder.
+#ifdef MOZ_FIREBLOOD_GECKO
+  loadFlags = fb_media_dsl2_or_top_error_bg(
+      loadFlags, loadType, LOAD_ERROR_PAGE, aBrowsingContext->IsTop() ? 1 : 0,
+      nsIChannel::LOAD_BACKGROUND);
+
+  // Mark the channel as being a document URI and allow content sniffing...
+  loadFlags = fb_media_dsl2_or_doc_sniff_flags(
+      loadFlags, nsIChannel::LOAD_DOCUMENT_URI,
+      nsIChannel::LOAD_CALL_CONTENT_SNIFFERS);
+#else
   if (loadType == LOAD_ERROR_PAGE && aBrowsingContext->IsTop()) {
     loadFlags |= nsIChannel::LOAD_BACKGROUND;
   }
@@ -1550,6 +1771,7 @@ nsLoadFlags nsDocShellLoadState::CalculateChannelLoadFlags(
   // Mark the channel as being a document URI and allow content sniffing...
   loadFlags |=
       nsIChannel::LOAD_DOCUMENT_URI | nsIChannel::LOAD_CALL_CONTENT_SNIFFERS;
+#endif
 
   if (nsDocShell::SandboxFlagsImplyCookies(
           aBrowsingContext->GetSandboxFlags())) {
@@ -1561,7 +1783,11 @@ nsLoadFlags nsDocShellLoadState::CalculateChannelLoadFlags(
     case LOAD_HISTORY: {
       // Only send VALIDATE_NEVER if mLSHE's URI was never changed via
       // push/replaceState (bug 669671).
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_dsl2_is_history_validate_never(aUriModified ? 1 : 0)) {
+#else
       if (!aUriModified) {
+#endif
         loadFlags |= nsIRequest::VALIDATE_NEVER;
       }
       break;
@@ -1569,8 +1795,14 @@ nsLoadFlags nsDocShellLoadState::CalculateChannelLoadFlags(
 
     case LOAD_RELOAD_CHARSET_CHANGE_BYPASS_PROXY_AND_CACHE:
     case LOAD_RELOAD_CHARSET_CHANGE_BYPASS_CACHE:
+#ifdef MOZ_FIREBLOOD_GECKO
+      loadFlags = fb_media_dsl2_or_bypass_fresh(
+          loadFlags, nsIRequest::LOAD_BYPASS_CACHE,
+          nsIRequest::LOAD_FRESH_CONNECTION);
+#else
       loadFlags |=
           nsIRequest::LOAD_BYPASS_CACHE | nsIRequest::LOAD_FRESH_CONNECTION;
+#endif
       [[fallthrough]];
 
     case LOAD_REFRESH:
@@ -1589,8 +1821,16 @@ nsLoadFlags nsDocShellLoadState::CalculateChannelLoadFlags(
       break;
 
     case LOAD_RELOAD_NORMAL:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_dsl2_is_soft_reload_validate(
+              StaticPrefs::
+                  browser_soft_reload_only_force_validate_top_level_document()
+                  ? 1
+                  : 0)) {
+#else
       if (!StaticPrefs::
               browser_soft_reload_only_force_validate_top_level_document()) {
+#endif
         loadFlags |= nsIRequest::VALIDATE_ALWAYS;
         break;
       }
@@ -1598,6 +1838,12 @@ nsLoadFlags nsDocShellLoadState::CalculateChannelLoadFlags(
     case LOAD_NORMAL:
     case LOAD_LINK:
       // Set cache checking flags
+#ifdef MOZ_FIREBLOOD_GECKO
+      loadFlags |= fb_media_dsl2_cache_freq_validate_flag(
+          StaticPrefs::browser_cache_check_doc_frequency(),
+          nsIRequest::VALIDATE_ONCE_PER_SESSION, nsIRequest::VALIDATE_ALWAYS,
+          nsIRequest::VALIDATE_NEVER);
+#else
       switch (StaticPrefs::browser_cache_check_doc_frequency()) {
         case 0:
           loadFlags |= nsIRequest::VALIDATE_ONCE_PER_SESSION;
@@ -1609,6 +1855,7 @@ nsLoadFlags nsDocShellLoadState::CalculateChannelLoadFlags(
           loadFlags |= nsIRequest::VALIDATE_NEVER;
           break;
       }
+#endif
       break;
   }
 
@@ -1643,7 +1890,14 @@ const char* nsDocShellLoadState::ValidateWithOriginalState(
   // they're performing the same load.
   auto uriEq = [](nsIURI* a, nsIURI* b) -> bool {
     bool eq = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_media_dsl2_is_uri_eq_ptr_or_ok(
+               a == b ? 1 : 0, (a && b) ? 1 : 0,
+               (a && b && NS_SUCCEEDED(a->Equals(b, &eq))) ? 1 : 0,
+               eq ? 1 : 0) != 0;
+#else
     return a == b || (a && b && NS_SUCCEEDED(a->Equals(b, &eq)) && eq);
+#endif
   };
   if (!uriEq(mURI, aOriginalState->mURI)) {
     return "URI";
@@ -1661,6 +1915,50 @@ const char* nsDocShellLoadState::ValidateWithOriginalState(
     return "BaseURI";
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsl2_is_srcdoc_mismatch(
+          mSrcdocData == aOriginalState->mSrcdocData ? 1 : 0)) {
+    return "SrcdocData";
+  }
+
+  if (fb_media_dsl2_is_principal_mismatch(
+          mTriggeringPrincipal->Equals(aOriginalState->mTriggeringPrincipal)
+              ? 1
+              : 0)) {
+    return "TriggeringPrincipal";
+  }
+  if (fb_media_dsl2_is_sandbox_mismatch(
+          mTriggeringSandboxFlags, aOriginalState->mTriggeringSandboxFlags)) {
+    return "TriggeringSandboxFlags";
+  }
+  if (fb_media_dsl2_is_remote_type_mismatch(
+          mTriggeringRemoteType == aOriginalState->mTriggeringRemoteType ? 1
+                                                                         : 0)) {
+    return "TriggeringRemoteType";
+  }
+
+  if (fb_media_dsl2_is_orig_uri_str_mismatch(
+          mOriginalURIString == aOriginalState->mOriginalURIString ? 1 : 0)) {
+    return "OriginalURIString";
+  }
+
+  if (fb_media_dsl2_is_override_mismatch(
+          mRemoteTypeOverride == aOriginalState->mRemoteTypeOverride ? 1 : 0)) {
+    return "RemoteTypeOverride";
+  }
+
+  if (fb_media_dsl2_is_u64_mismatch(
+          mSourceBrowsingContext.ContextId(),
+          aOriginalState->mSourceBrowsingContext.ContextId())) {
+    return "SourceBrowsingContext";
+  }
+
+  if (fb_media_dsl2_is_spec_id_mismatch(
+          mSpeculativeChannelId == aOriginalState->mSpeculativeChannelId ? 1
+                                                                         : 0)) {
+    return "SpeculativeChannelId";
+  }
+#else
   if (mSrcdocData != aOriginalState->mSrcdocData) {
     return "SrcdocData";
   }
@@ -1691,6 +1989,7 @@ const char* nsDocShellLoadState::ValidateWithOriginalState(
   if (mSpeculativeChannelId != aOriginalState->mSpeculativeChannelId) {
     return "SpeculativeChannelId";
   }
+#endif
 
   // FIXME: Consider calculating less information in the target process so
   // that we can validate more properties more easily.
@@ -1757,6 +2056,16 @@ DocShellLoadStateInit nsDocShellLoadState::Serialize(
   loadState.LoadIdentifier() = mLoadIdentifier;
   loadState.SpeculativeChannelId() = mSpeculativeChannelId;
   loadState.IsMetaRefresh() = mIsMetaRefresh;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsl2_is_has_reload_enc(mReloadEncoding ? 1 : 0)) {
+    mReloadEncoding->Name(loadState.ReloadEncoding());
+    loadState.ReloadEncodingSource() = mReloadEncodingSource;
+  }
+  loadState.forceMediaDocument() = mForceMediaDocument;
+  if (fb_media_dsl2_is_has_loading_shist(mLoadingSessionHistoryInfo ? 1 : 0)) {
+    loadState.loadingSessionHistoryInfo().emplace(*mLoadingSessionHistoryInfo);
+  }
+#else
   if (mReloadEncoding) {
     mReloadEncoding->Name(loadState.ReloadEncoding());
     loadState.ReloadEncodingSource() = mReloadEncodingSource;
@@ -1765,6 +2074,7 @@ DocShellLoadStateInit nsDocShellLoadState::Serialize(
   if (mLoadingSessionHistoryInfo) {
     loadState.loadingSessionHistoryInfo().emplace(*mLoadingSessionHistoryInfo);
   }
+#endif
   loadState.UnstrippedURI() = mUnstrippedURI;
   loadState.RemoteTypeOverride() = mRemoteTypeOverride;
   loadState.IsCaptivePortalTab() = mIsCaptivePortalTab;
