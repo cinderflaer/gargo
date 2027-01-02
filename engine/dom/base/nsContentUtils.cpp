@@ -1950,11 +1950,35 @@ int32_t nsContentUtils::ParseHTMLIntegerImpl(
 int32_t nsContentUtils::ParseHTMLInteger(const char16_t* aStart,
                                          const char16_t* aEnd,
                                          ParseHTMLIntegerResultFlags* aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    FbHtmlIntResult fb{};
+    if (aStart && aEnd && aEnd >= aStart &&
+        fb_html_parse_integer_u16(
+            reinterpret_cast<const uint16_t*>(aStart),
+            static_cast<uint64_t>(aEnd - aStart), &fb) == FB_OK) {
+      *aResult = static_cast<ParseHTMLIntegerResultFlags>(fb.flags);
+      return fb.value;
+    }
+  }
+#endif
   return ParseHTMLIntegerImpl(aStart, aEnd, aResult);
 }
 
 int32_t nsContentUtils::ParseHTMLInteger(const char* aStart, const char* aEnd,
                                          ParseHTMLIntegerResultFlags* aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    FbHtmlIntResult fb{};
+    if (aStart && aEnd && aEnd >= aStart &&
+        fb_html_parse_integer(
+            reinterpret_cast<const uint8_t*>(aStart),
+            static_cast<uint64_t>(aEnd - aStart), &fb) == FB_OK) {
+      *aResult = static_cast<ParseHTMLIntegerResultFlags>(fb.flags);
+      return fb.value;
+    }
+  }
+#endif
   return ParseHTMLIntegerImpl(aStart, aEnd, aResult);
 }
 
@@ -10867,6 +10891,16 @@ static already_AddRefed<DataSourceSurface> BigBufferToDataSurface(
 }
 
 bool nsContentUtils::IsFlavorImage(const nsACString& aFlavor) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_http_is_flavor_image(
+        reinterpret_cast<const uint8_t*>(aFlavor.BeginReading()),
+        static_cast<uint64_t>(aFlavor.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   return aFlavor.EqualsLiteral(kNativeImageMime) ||
          aFlavor.EqualsLiteral(kJPEGImageMime) ||
          aFlavor.EqualsLiteral(kJPGImageMime) ||
@@ -13925,6 +13959,16 @@ uint32_t nsContentUtils::HtmlObjectContentTypeForMIMEType(
 
 /* static */
 bool nsContentUtils::IsLocalRefURL(const nsAString& aString) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_html_is_local_ref_url_u16(
+        reinterpret_cast<const uint16_t*>(aString.BeginReading()),
+        static_cast<uint64_t>(aString.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   return !aString.IsEmpty() && aString[0] == '#';
 }
 

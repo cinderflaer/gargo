@@ -10062,6 +10062,39 @@ int32_t fb_http_is_utf8_only_plain_text_type(
     const uint8_t *src_ptr,
     uint64_t src_len);
 
+/* ---------- Wave 24: HTML Integer, CSP Directive/Keyword, Image Flavor & Local Ref ---------- */
+
+typedef struct FbHtmlIntResult {
+    int32_t value;
+    uint32_t flags;
+} FbHtmlIntResult;
+
+int32_t fb_html_parse_integer_u16(
+    const uint16_t *src_ptr,
+    uint64_t len_u16,
+    FbHtmlIntResult *out_ptr);
+
+int32_t fb_html_parse_integer(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    FbHtmlIntResult *out_ptr);
+
+int32_t fb_csp_string_to_directive_u16(
+    const uint16_t *src_ptr,
+    uint64_t len_u16);
+
+int32_t fb_csp_is_quoteless_keyword_u16(
+    const uint16_t *src_ptr,
+    uint64_t len_u16);
+
+int32_t fb_http_is_flavor_image(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_html_is_local_ref_url_u16(
+    const uint16_t *src_ptr,
+    uint64_t len_u16);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
@@ -10101,6 +10134,7 @@ static_assert(sizeof(FbUrlHeadBounds) == 24 && alignof(FbUrlHeadBounds) == 4, "F
 static_assert(sizeof(FbUrlAuthPathBounds) == 16 && alignof(FbUrlAuthPathBounds) == 4, "FbUrlAuthPathBounds ABI mismatch");
 static_assert(sizeof(FbDigestChallenge) == 40 && alignof(FbDigestChallenge) == 4, "FbDigestChallenge ABI mismatch");
 static_assert(sizeof(FbCoalesceResult) == 16 && alignof(FbCoalesceResult) == 4, "FbCoalesceResult ABI mismatch");
+static_assert(sizeof(FbHtmlIntResult) == 8 && alignof(FbHtmlIntResult) == 4, "FbHtmlIntResult ABI mismatch");
 static_assert(sizeof(FbAtlasSize) == 8 && alignof(FbAtlasSize) == 4, "FbAtlasSize ABI mismatch");
 static_assert(sizeof(FbAtlasRect) == 16 && alignof(FbAtlasRect) == 4, "FbAtlasRect ABI mismatch");
 #elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
@@ -10142,6 +10176,7 @@ _Static_assert(sizeof(FbUrlHeadBounds) == 24 && _Alignof(FbUrlHeadBounds) == 4, 
 _Static_assert(sizeof(FbUrlAuthPathBounds) == 16 && _Alignof(FbUrlAuthPathBounds) == 4, "FbUrlAuthPathBounds ABI mismatch");
 _Static_assert(sizeof(FbDigestChallenge) == 40 && _Alignof(FbDigestChallenge) == 4, "FbDigestChallenge ABI mismatch");
 _Static_assert(sizeof(FbCoalesceResult) == 16 && _Alignof(FbCoalesceResult) == 4, "FbCoalesceResult ABI mismatch");
+_Static_assert(sizeof(FbHtmlIntResult) == 8 && _Alignof(FbHtmlIntResult) == 4, "FbHtmlIntResult ABI mismatch");
 _Static_assert(sizeof(FbAtlasSize) == 8 && _Alignof(FbAtlasSize) == 4, "FbAtlasSize ABI mismatch");
 _Static_assert(sizeof(FbAtlasRect) == 16 && _Alignof(FbAtlasRect) == 4, "FbAtlasRect ABI mismatch");
 #endif

@@ -276,6 +276,18 @@ void CSP_LogMessage(const nsAString& aMessage, const nsACString& aSourceName,
 }
 
 CSPDirective CSP_StringToCSPDirective(const nsAString& aDir) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbDir = fb_csp_string_to_directive_u16(
+        reinterpret_cast<const uint16_t*>(aDir.BeginReading()),
+        static_cast<uint64_t>(aDir.Length()));
+    if (fbDir >= 0 &&
+        static_cast<size_t>(fbDir) <
+            (sizeof(CSPStrDirectives) / sizeof(CSPStrDirectives[0]))) {
+      return static_cast<CSPDirective>(fbDir);
+    }
+  }
+#endif
   nsString lowerDir = PromiseFlatString(aDir);
   ToLowerCase(lowerDir);
 
@@ -507,6 +519,16 @@ bool CSP_IsKeyword(const nsAString& aValue, enum CSPKeyword aKey) {
 }
 
 bool CSP_IsQuotelessKeyword(const nsAString& aKey) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_csp_is_quoteless_keyword_u16(
+        reinterpret_cast<const uint16_t*>(aKey.BeginReading()),
+        static_cast<uint64_t>(aKey.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   nsString lowerKey;
   ToLowerCase(aKey, lowerKey);
 
