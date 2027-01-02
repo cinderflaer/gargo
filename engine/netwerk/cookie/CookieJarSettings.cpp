@@ -7,6 +7,9 @@
 #include "mozIThirdPartyUtil.h"
 #include "mozilla/AntiTrackingUtils.h"
 #include "mozilla/BasePrincipal.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/ClearOnShutdown.h"
 #include "mozilla/Components.h"
 #include "mozilla/ContentBlockingAllowList.h"
@@ -620,8 +623,12 @@ void CookieJarSettings::UpdateIsOnContentBlockingAllowList(
 
 // static
 bool CookieJarSettings::IsRejectThirdPartyContexts(uint32_t aCookieBehavior) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_cookie_is_reject_third_party_ctx(aCookieBehavior) == 1;
+#else
   return aCookieBehavior == nsICookieService::BEHAVIOR_REJECT_TRACKER ||
          aCookieBehavior == nsICookieService::BEHAVIOR_PARTITION_FOREIGN;
+#endif
 }
 
 NS_IMETHODIMP

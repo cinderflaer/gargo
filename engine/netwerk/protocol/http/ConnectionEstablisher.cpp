@@ -8,6 +8,9 @@
 #include "HappyEyeballsConnectionAttempt.h"
 #include "HttpConnectionUDP.h"
 #include "HttpLog.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/Components.h"
 #include "nsHttpConnectionMgr.h"
 #include "nsHttpHandler.h"
@@ -409,9 +412,16 @@ bool ConnectionEstablisher::RefuseIfLocalAddress() {
     return false;
   }
   const NetAddr& addr = mTarget.as<NetAddr>();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_est_refuse_local(1u, mAllow1918 ? 1u : 0u,
+                               addr.IsIPAddrLocal() ? 1u : 0u) == 0) {
+    return false;
+  }
+#else
   if (mAllow1918 || !addr.IsIPAddrLocal()) {
     return false;
   }
+#endif
   LOG(
       ("ConnectionEstablisher::RefuseIfLocalAddress %p refusing speculative "
        "connection to local address [%s]",

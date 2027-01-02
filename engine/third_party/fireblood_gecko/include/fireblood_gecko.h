@@ -15796,6 +15796,66 @@ int32_t fb_net_server_is_local(
     uint8_t is_unix_local,
     uint8_t is_loopback);
 
+/* Wave 61: CacheFileInputStream, CacheEntry, CookieJarSettings, Establisher, PACMan, BaseChannel & EarlyHint (Pure Blood) */
+int64_t fb_cache_istream_can_read(
+    int64_t chunk_offset,
+    int64_t chunk_data_size,
+    uint8_t is_alt_data,
+    int64_t alt_data_offset,
+    int64_t pos);
+
+int32_t fb_cache_entry_is_registered(
+    int32_t reg_state);
+
+int32_t fb_cache_entry_can_register(
+    int32_t reg_state);
+
+int32_t fb_cache_entry_defer_removal(
+    uint8_t pinning_known,
+    uint8_t pinned,
+    uint8_t caller_pinned);
+
+int32_t fb_cookie_is_reject_third_party_ctx(
+    uint32_t behavior);
+
+int32_t fb_http_est_refuse_local(
+    uint8_t is_net_addr,
+    uint8_t allow_1918,
+    uint8_t is_local);
+
+int32_t fb_http_inner_needs_ext_connect(
+    uint8_t has_trans,
+    uint8_t is_ws,
+    uint8_t is_wt);
+
+int32_t fb_net_pac_valid_for_wpad(
+    int32_t proxy_cfg_type,
+    uint8_t wpad_sys);
+
+uint32_t fb_net_pac_clamp_extra_heap(
+    int32_t extra_size);
+
+uint32_t fb_net_basechan_add_replace_flag(
+    uint32_t load_flags,
+    uint32_t replace_bit);
+
+uint32_t fb_net_basechan_strip_inherit_flag(
+    uint32_t sec_flags,
+    uint32_t force_inherit_bit);
+
+int32_t fb_net_basechan_is_internal_redirect(
+    uint32_t redirect_flags,
+    uint32_t internal_mask);
+
+int32_t fb_http_ehp_is_same_parent(
+    uint64_t a_cp_id,
+    uint64_t b_cp_id);
+
+int32_t fb_http_ehp_matches_policy_mode(
+    uint8_t uri_eq,
+    uint8_t policy_eq,
+    uint8_t mode_eq);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

@@ -6,6 +6,9 @@
 
 #include "mozilla/Preferences.h"
 #include "mozilla/StaticPrefs_network.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/Try.h"
 #include "nsComponentManagerUtils.h"
 #include "nsContentUtils.h"
@@ -83,7 +86,11 @@ static uint32_t GetExtraJSContextHeapSize() {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_pac_clamp_extra_heap(extraSize);
+#else
   return extraSize < 0 ? 0 : extraSize;
+#endif
 }
 
 // Read network proxy type from preference
@@ -498,9 +505,14 @@ nsresult nsPACMan::PostQuery(PendingPACQuery* query) {
 
 // check if proxy settings are configured for WPAD
 bool IsProxyConfigValidForWPAD(int proxyConfigType, bool wpadSystemSettings) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_pac_valid_for_wpad(proxyConfigType,
+                                   wpadSystemSettings ? 1u : 0u) == 1;
+#else
   return proxyConfigType == nsIProtocolProxyService::PROXYCONFIG_WPAD ||
          (proxyConfigType == nsIProtocolProxyService::PROXYCONFIG_SYSTEM &&
           wpadSystemSettings);
+#endif
 }
 
 nsresult nsPACMan::LoadPACFromURI(const nsACString& aSpec) {

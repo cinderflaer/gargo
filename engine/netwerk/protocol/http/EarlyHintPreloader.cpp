@@ -15,6 +15,9 @@
 #include "mozilla/CORSMode.h"
 #include "mozilla/LoadInfo.h"
 #include "mozilla/Logging.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/StaticPrefs_network.h"
 #include "mozilla/dom/Element.h"
 #include "mozilla/dom/PolicyContainer.h"
@@ -481,7 +484,12 @@ void EarlyHintPreloader::SetLinkHeader(const LinkHeader& aLinkHeader) {
 }
 
 bool EarlyHintPreloader::IsFromContentParent(dom::ContentParentId aCpId) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_ehp_is_same_parent(static_cast<uint64_t>(aCpId),
+                                    static_cast<uint64_t>(mCpId)) == 1;
+#else
   return aCpId == mCpId;
+#endif
 }
 
 bool EarlyHintPreloader::MatchesRequest(nsIURI* aURI,
@@ -495,6 +503,22 @@ bool EarlyHintPreloader::MatchesRequest(nsIURI* aURI,
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ehp_matches_policy_mode(
+          equals ? 1u : 0u,
+          (mLoadInfo->GetExternalContentPolicyType() ==
+           aLoadInfo->GetExternalContentPolicyType())
+              ? 1u
+              : 0u,
+          (nsContentSecurityManager::SecurityModeToRequestMode(
+               mLoadInfo->GetSecurityMode()) ==
+           nsContentSecurityManager::SecurityModeToRequestMode(
+               aLoadInfo->GetSecurityMode()))
+              ? 1u
+              : 0u) == 0) {
+    return false;
+  }
+#else
   if (!equals) {
     return false;
   }
@@ -510,6 +534,7 @@ bool EarlyHintPreloader::MatchesRequest(nsIURI* aURI,
           aLoadInfo->GetSecurityMode())) {
     return false;
   }
+#endif
 
   if (mLoadInfo->GetCookiePolicy() != aLoadInfo->GetCookiePolicy()) {
     return false;

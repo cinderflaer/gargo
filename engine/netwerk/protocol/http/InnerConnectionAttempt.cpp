@@ -8,6 +8,9 @@
 #include "ConnectionEntry.h"
 #include "HttpConnectionBase.h"
 #include "HttpLog.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "PendingTransactionInfo.h"
 #include "mozilla/StaticPrefs_network.h"
 #include "mozilla/net/DNS.h"
@@ -343,8 +346,15 @@ InnerConnectionAttempt::TakeEndpoint(uint64_t aId) {
 // connection carrying it is HTTP/2.
 /* static */
 bool InnerConnectionAttempt::NeedsExtendedCONNECT(nsHttpTransaction* aTrans) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_inner_needs_ext_connect(
+             aTrans ? 1u : 0u,
+             (aTrans && aTrans->IsWebsocketUpgrade()) ? 1u : 0u,
+             (aTrans && aTrans->IsForWebTransport()) ? 1u : 0u) == 1;
+#else
   return aTrans &&
          (aTrans->IsWebsocketUpgrade() || aTrans->IsForWebTransport());
+#endif
 }
 
 nsHttpTransaction* InnerConnectionAttempt::RealTransaction() const {

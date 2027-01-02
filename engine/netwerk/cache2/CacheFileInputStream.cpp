@@ -8,6 +8,9 @@
 
 #include "CacheFile.h"
 #include "CacheLog.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/IntegerPrintfMacros.h"
 #include "nsStreamUtils.h"
 #include "nsThreadUtils.h"
@@ -630,6 +633,11 @@ int64_t CacheFileInputStream::CanRead(CacheFileChunkReadHandle* aHandle) {
   MOZ_ASSERT(mChunk);
   MOZ_ASSERT(mPos / kChunkSize == mChunk->Index());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int64_t retval = fb_cache_istream_can_read(
+      aHandle->Offset(), aHandle->DataSize(), mAlternativeData ? 1u : 0u,
+      mFile->mAltDataOffset, mPos);
+#else
   int64_t retval = aHandle->Offset() + aHandle->DataSize();
 
   if (!mAlternativeData && mFile->mAltDataOffset != -1 &&
@@ -638,6 +646,7 @@ int64_t CacheFileInputStream::CanRead(CacheFileChunkReadHandle* aHandle) {
   }
 
   retval -= mPos;
+#endif
   if (retval <= 0 && NS_FAILED(mChunk->GetStatus())) {
     CloseWithStatusLocked(mChunk->GetStatus());
   }

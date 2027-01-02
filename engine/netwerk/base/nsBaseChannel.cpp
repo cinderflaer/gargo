@@ -7,6 +7,9 @@
 #include "LoadInfo.h"
 #include "mozilla/AntiTrackingUtils.h"
 #include "mozilla/BasePrincipal.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/dom/ParentProcessChannelHandle.h"
 #include "nsAsyncRedirectVerifyHelper.h"
 #include "nsChannelClassifier.h"
@@ -68,6 +71,23 @@ nsresult nsBaseChannel::Redirect(nsIChannel* newChannel, uint32_t redirectFlags,
 
   newChannel->SetLoadGroup(mLoadGroup);
   newChannel->SetNotificationCallbacks(mCallbacks);
+#ifdef MOZ_FIREBLOOD_GECKO
+  newChannel->SetLoadFlags(
+      fb_net_basechan_add_replace_flag(mLoadFlags, LOAD_REPLACE));
+
+  // make a copy of the loadinfo, append to the redirectchain
+  // and set it on the new channel
+  nsSecurityFlags secFlags = fb_net_basechan_strip_inherit_flag(
+      mLoadInfo->GetSecurityFlags(), nsILoadInfo::SEC_FORCE_INHERIT_PRINCIPAL);
+  nsCOMPtr<nsILoadInfo> newLoadInfo =
+      static_cast<net::LoadInfo*>(mLoadInfo.get())
+          ->CloneWithNewSecFlags(secFlags);
+
+  bool isInternalRedirect =
+      fb_net_basechan_is_internal_redirect(
+          redirectFlags, nsIChannelEventSink::REDIRECT_INTERNAL |
+                             nsIChannelEventSink::REDIRECT_STS_UPGRADE) == 1;
+#else
   newChannel->SetLoadFlags(mLoadFlags | LOAD_REPLACE);
 
   // make a copy of the loadinfo, append to the redirectchain
@@ -81,6 +101,7 @@ nsresult nsBaseChannel::Redirect(nsIChannel* newChannel, uint32_t redirectFlags,
   bool isInternalRedirect =
       (redirectFlags & (nsIChannelEventSink::REDIRECT_INTERNAL |
                         nsIChannelEventSink::REDIRECT_STS_UPGRADE));
+#endif
 
   newLoadInfo->AppendRedirectHistoryEntry(this, isInternalRedirect);
 

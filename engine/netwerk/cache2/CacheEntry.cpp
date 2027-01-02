@@ -12,6 +12,9 @@
 #include "CacheFileUtils.h"
 #include "CacheIndex.h"
 #include "CacheLog.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "CacheObserver.h"
 #include "CacheStorageService.h"
 #include "mozilla/IntegerPrintfMacros.h"
@@ -1766,12 +1769,20 @@ uint32_t CacheEntry::GetExpirationTime() const {
 
 bool CacheEntry::IsRegistered() const {
   MOZ_ASSERT(CacheStorageService::IsOnManagementThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_cache_entry_is_registered(static_cast<int32_t>(mRegistration)) == 1;
+#else
   return mRegistration == REGISTERED;
+#endif
 }
 
 bool CacheEntry::CanRegister() const {
   MOZ_ASSERT(CacheStorageService::IsOnManagementThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_cache_entry_can_register(static_cast<int32_t>(mRegistration)) == 1;
+#else
   return mRegistration == NEVERREGISTERED;
+#endif
 }
 
 void CacheEntry::SetRegistered(bool aRegistered) {
@@ -1794,7 +1805,12 @@ bool CacheEntry::DeferOrBypassRemovalOnPinStatus(bool aPinned) {
     LOG(("  pinned=%d, caller=%d", mPinned.load(), aPinned));
     // Bypass when the pin status of this entry doesn't match the pin status
     // caller wants to remove
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_cache_entry_defer_removal(1u, mPinned.load() ? 1u : 0u,
+                                        aPinned ? 1u : 0u) == 1;
+#else
     return mPinned != aPinned;
+#endif
   }
 
   LOG(("  pinning unknown, caller=%d", aPinned));
