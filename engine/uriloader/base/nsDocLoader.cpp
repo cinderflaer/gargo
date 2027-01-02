@@ -115,13 +115,21 @@ nsDocLoader::nsDocLoader(bool aNotifyAboutBackgroundRequests)
 
 nsresult nsDocLoader::SetDocLoaderParent(nsDocLoader* aParent) {
   mParent = aParent;
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_DIAGNOSTIC_ASSERT(
+      fb_media_dcl_has_parent(mParent != nullptr ? 1 : 0) >= 0);
+#endif
   return NS_OK;
 }
 
 nsresult nsDocLoader::Init() {
   RefPtr loadGroup = MakeRefPtr<net::nsLoadGroup>();
   nsresult rv = loadGroup->Init();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dcl_rv_failed(NS_FAILED(rv) ? 1 : 0) != 0) return rv;
+#else
   if (NS_FAILED(rv)) return rv;
+#endif
 
   loadGroup->SetGroupObserver(this, mNotifyAboutBackgroundRequests);
 
@@ -136,12 +144,21 @@ nsresult nsDocLoader::Init() {
 nsresult nsDocLoader::InitWithBrowsingContext(
     BrowsingContext* aBrowsingContext) {
   RefPtr loadGroup = MakeRefPtr<net::nsLoadGroup>();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dcl_has_req_ctx(aBrowsingContext->GetRequestContextId()) == 0) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+  nsresult rv = loadGroup->InitWithRequestContextId(
+      aBrowsingContext->GetRequestContextId());
+  if (fb_media_dcl_rv_failed(NS_FAILED(rv) ? 1 : 0) != 0) return rv;
+#else
   if (!aBrowsingContext->GetRequestContextId()) {
     return NS_ERROR_NOT_AVAILABLE;
   }
   nsresult rv = loadGroup->InitWithRequestContextId(
       aBrowsingContext->GetRequestContextId());
   if (NS_FAILED(rv)) return rv;
+#endif
 
   loadGroup->SetGroupObserver(this, mNotifyAboutBackgroundRequests);
 
@@ -201,6 +218,20 @@ NS_IMPL_CYCLE_COLLECTION_WEAK(nsDocLoader, mChildrenInOnload)
 NS_IMETHODIMP nsDocLoader::GetInterface(const nsIID& aIID, void** aSink) {
   nsresult rv = NS_ERROR_NO_INTERFACE;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dcl_has_out_ptr(aSink != nullptr ? 1 : 0) == 0) {
+    return NS_ERROR_INVALID_ARG;
+  }
+
+  if (fb_media_dcl_is_loadgroup_iid(
+          aIID.Equals(NS_GET_IID(nsILoadGroup)) ? 1 : 0) != 0) {
+    *aSink = mLoadGroup;
+    NS_IF_ADDREF((nsISupports*)*aSink);
+    rv = NS_OK;
+  } else {
+    rv = QueryInterface(aIID, aSink);
+  }
+#else
   NS_ENSURE_ARG_POINTER(aSink);
 
   if (aIID.Equals(NS_GET_IID(nsILoadGroup))) {
@@ -210,6 +241,7 @@ NS_IMETHODIMP nsDocLoader::GetInterface(const nsIID& aIID, void** aSink) {
   } else {
     rv = QueryInterface(aIID, aSink);
   }
+#endif
 
   return rv;
 }
@@ -225,10 +257,21 @@ already_AddRefed<nsDocLoader> nsDocLoader::GetAsDocLoader(
 nsresult nsDocLoader::AddDocLoaderAsChildOfRoot(nsDocLoader* aDocLoader) {
   nsCOMPtr<nsIDocumentLoader> docLoaderService =
       components::DocLoader::Service();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dcl_has_service(docLoaderService != nullptr ? 1 : 0) == 0) {
+    return NS_ERROR_UNEXPECTED;
+  }
+
+  RefPtr<nsDocLoader> rootDocLoader = GetAsDocLoader(docLoaderService);
+  if (fb_media_dcl_has_root(rootDocLoader != nullptr ? 1 : 0) == 0) {
+    return NS_ERROR_UNEXPECTED;
+  }
+#else
   NS_ENSURE_TRUE(docLoaderService, NS_ERROR_UNEXPECTED);
 
   RefPtr<nsDocLoader> rootDocLoader = GetAsDocLoader(docLoaderService);
   NS_ENSURE_TRUE(rootDocLoader, NS_ERROR_UNEXPECTED);
+#endif
 
   return rootDocLoader->AddChildLoader(aDocLoader);
 }
@@ -242,10 +285,17 @@ MOZ_CAN_RUN_SCRIPT_BOUNDARY NS_IMETHODIMP nsDocLoader::Stop() {
 
   NS_OBSERVER_ARRAY_NOTIFY_XPCOM_OBSERVERS(mChildList, Stop, ());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dcl_has_loadgroup(mLoadGroup != nullptr ? 1 : 0) != 0) {
+    rv = mLoadGroup->CancelWithReason(NS_BINDING_ABORTED,
+                                      "nsDocLoader::Stop"_ns);
+  }
+#else
   if (mLoadGroup) {
     rv = mLoadGroup->CancelWithReason(NS_BINDING_ABORTED,
                                       "nsDocLoader::Stop"_ns);
   }
+#endif
 
   // Don't report that we're flushing layout so IsBusy returns false after a
   // Stop call.
@@ -257,7 +307,14 @@ MOZ_CAN_RUN_SCRIPT_BOUNDARY NS_IMETHODIMP nsDocLoader::Stop() {
   // DocLoaderIsEmpty() call.
   mChildrenInOnload.Clear();
   nsCOMPtr<nsIDocShell> ds = do_QueryInterface(GetAsSupports(this));
+#ifdef MOZ_FIREBLOOD_GECKO
+  Document* doc = fb_media_dcl_can_get_doc(ds != nullptr ? 1 : 0) != 0
+                      ? ds->GetExtantDocument()
+                      : nullptr;
+  MOZ_DIAGNOSTIC_ASSERT(fb_media_dcl_has_doc(doc != nullptr ? 1 : 0) >= 0);
+#else
   Document* doc = ds ? ds->GetExtantDocument() : nullptr;
+#endif
   if (doc) {
     doc->ClearOOPChildrenLoading();
   }

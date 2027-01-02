@@ -101,10 +101,17 @@ nsresult nsDocumentOpenInfo::Prepare() {
 
 NS_IMETHODIMP nsDocumentOpenInfo::OnStartRequest(nsIRequest* request) {
   LOG(("[0x%p] nsDocumentOpenInfo::OnStartRequest", this));
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_media_urul_has_request(request != nullptr ? 1 : 0) != 0);
+  if (fb_media_urul_has_request(request != nullptr ? 1 : 0) == 0) {
+    return NS_ERROR_UNEXPECTED;
+  }
+#else
   MOZ_ASSERT(request);
   if (!request) {
     return NS_ERROR_UNEXPECTED;
   }
+#endif
 
   nsresult rv = NS_OK;
 
@@ -123,6 +130,49 @@ NS_IMETHODIMP nsDocumentOpenInfo::OnStartRequest(nsIRequest* request) {
 
     rv = httpChannel->GetResponseStatus(&responseCode);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_urul_rv_failed(NS_FAILED(rv) ? 1 : 0) != 0) {
+      LOG_ERROR(("  Failed to get HTTP response status"));
+
+      // behave as in the canceled case
+      return NS_OK;
+    }
+
+    LOG(("  HTTP response status: %d", responseCode));
+
+    if (fb_media_urul_is_no_content_status(responseCode) != 0) {
+      return NS_BINDING_ABORTED;
+    }
+
+    if (fb_media_urul_blank_page_enabled(
+            mozilla::StaticPrefs::
+                browser_http_blank_page_with_error_response_enabled()
+                ? 1
+                : 0) == 0) {
+      // Bug 1325876: Show internal error page for HTTP responses with error
+      // codes (4xx, 5xx) and "Content-Length": 0 instead of blank page
+      int64_t contentLength = 0;
+      rv = httpChannel->GetContentLength(&contentLength);
+
+      if (fb_media_urul_is_empty_len(NS_SUCCEEDED(rv) ? 1 : 0, contentLength) !=
+          0) {
+        nsCOMPtr<nsIURI> uri;
+        rv = httpChannel->GetURI(getter_AddRefs(uri));
+        // Bug 1944984: Avoid error page on view-source views of empty pages
+        if (fb_media_urul_should_show_err_page(
+                NS_FAILED(rv) ? 1 : 0,
+                (NS_SUCCEEDED(rv) && uri->SchemeIs("view-source")) ? 1 : 0) !=
+            0) {
+          if (fb_media_urul_is_server_error(responseCode) != 0) {
+            return NS_ERROR_NET_ERROR_RESPONSE;
+          }
+          if (fb_media_urul_is_client_error(responseCode) != 0) {
+            return NS_ERROR_NET_EMPTY_RESPONSE;
+          }
+        }
+      }
+    }
+#else
     if (NS_FAILED(rv)) {
       LOG_ERROR(("  Failed to get HTTP response status"));
 
@@ -157,6 +207,7 @@ NS_IMETHODIMP nsDocumentOpenInfo::OnStartRequest(nsIRequest* request) {
         }
       }
     }
+#endif
   }
 
   //
@@ -237,6 +288,18 @@ nsDocumentOpenInfo::OnDataAvailable(nsIRequest* request, nsIInputStream* inStr,
 
 NS_IMETHODIMP
 nsDocumentOpenInfo::OnDataFinished(nsresult aStatus) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_urul_has_listener(m_targetStreamListener != nullptr ? 1 : 0) ==
+      0) {
+    return NS_ERROR_FAILURE;
+  }
+  nsCOMPtr<nsIThreadRetargetableStreamListener> retargetableListener =
+      do_QueryInterface(m_targetStreamListener);
+  if (fb_media_urul_has_listener(retargetableListener != nullptr ? 1 : 0) !=
+      0) {
+    return retargetableListener->OnDataFinished(aStatus);
+  }
+#else
   if (!m_targetStreamListener) {
     return NS_ERROR_FAILURE;
   }
@@ -245,6 +308,7 @@ nsDocumentOpenInfo::OnDataFinished(nsresult aStatus) {
   if (retargetableListener) {
     return retargetableListener->OnDataFinished(aStatus);
   }
+#endif
 
   return NS_OK;
 }
@@ -253,11 +317,22 @@ nsDocumentOpenInfo::OnDataFinished(nsresult aStatus) {
 nsresult nsDocumentOpenInfo::CheckContentLengthDiscrepancy(
     nsIRequest* request) {
   // Blank page with content length discrepancy is allowed
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_urul_skip_discrepancy(
+          mReceivedData ? 1 : 0,
+          mozilla::StaticPrefs::
+                  browser_http_blank_page_with_error_response_enabled()
+              ? 1
+              : 0) != 0) {
+    return NS_OK;
+  }
+#else
   if (mReceivedData ||
       mozilla::StaticPrefs::
           browser_http_blank_page_with_error_response_enabled()) {
     return NS_OK;
   }
+#endif
 
   nsCOMPtr<nsIHttpChannel> httpChannel(do_QueryInterface(request));
   if (!httpChannel) {

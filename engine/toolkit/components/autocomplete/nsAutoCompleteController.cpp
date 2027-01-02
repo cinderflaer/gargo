@@ -99,16 +99,41 @@ nsAutoCompleteController::SetInitiallySelectedIndex(int32_t aSelectedIndex) {
 
   // Now take care of internal stuff.
   bool completeSelection;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_acc2_complete_sel_ok(
+          NS_SUCCEEDED(input->GetCompleteSelectedIndex(&completeSelection)) ? 1
+                                                                            : 0,
+          completeSelection ? 1 : 0) != 0) {
+    mCompletedSelectionIndex = aSelectedIndex;
+  }
+#else
   if (NS_SUCCEEDED(input->GetCompleteSelectedIndex(&completeSelection)) &&
       completeSelection) {
     mCompletedSelectionIndex = aSelectedIndex;
   }
+#endif
   return NS_OK;
 }
 
 NS_IMETHODIMP
 nsAutoCompleteController::SetInput(nsIAutoCompleteInput* aInput) {
   // Don't do anything if the input isn't changing.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_acc2_same_input(mInput == aInput ? 1 : 0) != 0) return NS_OK;
+
+  (void)ResetInternalState();
+  if (fb_media_acc2_has_input(mInput != nullptr ? 1 : 0) != 0) {
+    mSearches.Clear();
+    ClosePopup();
+  }
+
+  mInput = aInput;
+
+  // Nothing more to do if the input was just being set to null.
+  if (fb_media_acc2_has_input(mInput != nullptr ? 1 : 0) == 0) {
+    return NS_OK;
+  }
+#else
   if (mInput == aInput) return NS_OK;
 
   (void)ResetInternalState();
@@ -123,6 +148,7 @@ nsAutoCompleteController::SetInput(nsIAutoCompleteInput* aInput) {
   if (!mInput) {
     return NS_OK;
   }
+#endif
   nsCOMPtr<nsIAutoCompleteInput> input(mInput);
 
   // Reset the current search string.
@@ -169,6 +195,11 @@ nsAutoCompleteController::StartSearch(const nsAString& aSearchString) {
 
 NS_IMETHODIMP
 nsAutoCompleteController::HandleText(bool* _retval) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_acc2_has_retval(_retval != nullptr ? 1 : 0) == 0) {
+    return NS_ERROR_INVALID_ARG;
+  }
+#endif
   *_retval = false;
   // Note: the events occur in the following order when IME is used.
   // 1. a compositionstart event(HandleStartComposition)
@@ -176,12 +207,23 @@ nsAutoCompleteController::HandleText(bool* _retval) {
   // 3. a compositionend event(HandleEndComposition)
   // 4. an input event(HandleText), eCompositionState_Committing
   // We should do nothing during composition.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_acc2_is_composing(
+          mCompositionState == eCompositionState_Composing ? 1 : 0) != 0) {
+    return NS_OK;
+  }
+
+  bool handlingCompositionCommit =
+      fb_media_acc2_is_committing(
+          mCompositionState == eCompositionState_Committing ? 1 : 0) != 0;
+#else
   if (mCompositionState == eCompositionState_Composing) {
     return NS_OK;
   }
 
   bool handlingCompositionCommit =
       (mCompositionState == eCompositionState_Committing);
+#endif
   bool popupClosedByCompositionStart = mPopupClosedByCompositionStart;
   if (handlingCompositionCommit) {
     mCompositionState = eCompositionState_None;
@@ -216,7 +258,13 @@ nsAutoCompleteController::HandleText(bool* _retval) {
 
   bool disabled;
   input->GetDisableAutoComplete(&disabled);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_acc2_is_disabled(disabled ? 1 : 0) != 0) {
+    return NS_OK;
+  }
+#else
   NS_ENSURE_TRUE(!disabled, NS_OK);
+#endif
 
   // Usually we don't search again if the new string is the same as the last
   // one. However, if this is called immediately after compositionend event, we
@@ -226,6 +274,42 @@ nsAutoCompleteController::HandleText(bool* _retval) {
   // want to search again.
 
   // Whether the user removed some text at the end.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool prefixEqOld =
+      (newValue.Length() < mSearchString.Length())
+          ? Substring(mSearchString, 0, newValue.Length()).Equals(newValue)
+          : false;
+  bool userRemovedText =
+      fb_media_acc2_user_removed_text(static_cast<uint64_t>(newValue.Length()),
+                                      static_cast<uint64_t>(
+                                          mSearchString.Length()),
+                                      prefixEqOld ? 1 : 0) != 0;
+
+  // Whether the user is repeating the previous search.
+  bool repeatingPreviousSearch =
+      fb_media_acc2_repeating_search(
+          userRemovedText ? 1 : 0, newValue.Equals(mSearchString) ? 1 : 0) != 0;
+
+  const bool prefixEqPh =
+      (repeatingPreviousSearch &&
+       newValue.Length() < mPlaceholderCompletionString.Length())
+          ? Substring(mPlaceholderCompletionString, 0, newValue.Length())
+                .Equals(newValue)
+          : false;
+  mUserClearedAutoFill =
+      fb_media_acc2_cleared_autofill(
+          repeatingPreviousSearch ? 1 : 0,
+          static_cast<uint64_t>(newValue.Length()),
+          static_cast<uint64_t>(mPlaceholderCompletionString.Length()),
+          prefixEqPh ? 1 : 0) != 0;
+
+  if (fb_media_acc2_should_skip_search(
+          handlingCompositionCommit ? 1 : 0,
+          static_cast<uint64_t>(newValue.Length()),
+          repeatingPreviousSearch ? 1 : 0) != 0) {
+    return NS_OK;
+  }
+#else
   bool userRemovedText =
       newValue.Length() < mSearchString.Length() &&
       Substring(mSearchString, 0, newValue.Length()).Equals(newValue);
@@ -244,6 +328,7 @@ nsAutoCompleteController::HandleText(bool* _retval) {
       repeatingPreviousSearch) {
     return NS_OK;
   }
+#endif
 
   if (userRemovedText) {
     // We need to throw away previous results so we don't try to search

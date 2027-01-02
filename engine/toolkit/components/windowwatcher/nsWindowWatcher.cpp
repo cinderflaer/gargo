@@ -109,6 +109,21 @@ struct nsWatcherWindowEntry {
 };
 
 void nsWatcherWindowEntry::InsertAfter(nsWatcherWindowEntry* aOlder) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_wwch_has_older(aOlder != nullptr ? 1 : 0) != 0) {
+    mOlder = aOlder;
+    mYounger = aOlder->mYounger;
+    mOlder->mYounger = this;
+    if (fb_media_wwch_is_self_link(mOlder->mOlder == mOlder ? 1 : 0) != 0) {
+      mOlder->mOlder = this;
+    }
+    mYounger->mOlder = this;
+    if (fb_media_wwch_is_self_link(mYounger->mYounger == mYounger ? 1 : 0) !=
+        0) {
+      mYounger->mYounger = this;
+    }
+  }
+#else
   if (aOlder) {
     mOlder = aOlder;
     mYounger = aOlder->mYounger;
@@ -121,6 +136,7 @@ void nsWatcherWindowEntry::InsertAfter(nsWatcherWindowEntry* aOlder) {
       mYounger->mYounger = this;
     }
   }
+#endif
 }
 
 void nsWatcherWindowEntry::Unlink() {
@@ -170,16 +186,43 @@ nsWatcherWindowEnumerator::~nsWatcherWindowEnumerator() {
 
 NS_IMETHODIMP
 nsWatcherWindowEnumerator::HasMoreElements(bool* aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_wwch_has_out_ptr(aResult != nullptr ? 1 : 0) == 0) {
+    return NS_ERROR_INVALID_ARG;
+  }
+
+  *aResult = fb_media_wwch_has_cur_pos(mCurrentPosition != nullptr ? 1 : 0) !=
+             0;
+#else
   if (!aResult) {
     return NS_ERROR_INVALID_ARG;
   }
 
   *aResult = !!mCurrentPosition;
+#endif
   return NS_OK;
 }
 
 NS_IMETHODIMP
 nsWatcherWindowEnumerator::GetNext(nsISupports** aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_wwch_has_out_ptr(aResult != nullptr ? 1 : 0) == 0) {
+    return NS_ERROR_INVALID_ARG;
+  }
+
+  *aResult = nullptr;
+
+  while (fb_media_wwch_has_cur_pos(mCurrentPosition != nullptr ? 1 : 0) != 0) {
+    nsCOMPtr<mozIDOMWindowProxy> window =
+        do_QueryReferent(mCurrentPosition->mWindow);
+    if (fb_media_wwch_has_window(window != nullptr ? 1 : 0) != 0) {
+      CallQueryInterface(window, aResult);
+      mCurrentPosition = FindNext();
+      return NS_OK;
+    }
+    mCurrentPosition = FindNext();
+  }
+#else
   if (!aResult) {
     return NS_ERROR_INVALID_ARG;
   }
@@ -196,26 +239,49 @@ nsWatcherWindowEnumerator::GetNext(nsISupports** aResult) {
     }
     mCurrentPosition = FindNext();
   }
+#endif
   return NS_ERROR_FAILURE;
 }
 
 nsWatcherWindowEntry* nsWatcherWindowEnumerator::FindNext() {
   nsWatcherWindowEntry* info;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_wwch_has_cur_pos(mCurrentPosition != nullptr ? 1 : 0) == 0) {
+    return nullptr;
+  }
+
+  info = mCurrentPosition->mYounger;
+  return fb_media_wwch_is_oldest(info == mWindowWatcher->mOldestWindow ? 1
+                                                                       : 0) != 0
+             ? nullptr
+             : info;
+#else
   if (!mCurrentPosition) {
     return nullptr;
   }
 
   info = mCurrentPosition->mYounger;
   return info == mWindowWatcher->mOldestWindow ? nullptr : info;
+#endif
 }
 
 // if a window is being removed adjust the iterator's current position
 void nsWatcherWindowEnumerator::WindowRemoved(nsWatcherWindowEntry* aInfo) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_wwch_is_removed_cur(mCurrentPosition == aInfo ? 1 : 0) != 0) {
+    mCurrentPosition =
+        fb_media_wwch_is_distinct_younger(
+            mCurrentPosition != aInfo->mYounger ? 1 : 0) != 0
+            ? aInfo->mYounger
+            : nullptr;
+  }
+#else
   if (mCurrentPosition == aInfo) {
     mCurrentPosition =
         mCurrentPosition != aInfo->mYounger ? aInfo->mYounger : nullptr;
   }
+#endif
 }
 
 /****************************************************************
@@ -250,6 +316,22 @@ nsresult nsWindowWatcher::Init() { return NS_OK; }
  *  - Otherwise, return an nsIArray with one element: aArguments.
  */
 static already_AddRefed<nsIArray> ConvertArgsToArray(nsISupports* aArguments) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_wwch_has_args(aArguments != nullptr ? 1 : 0) == 0) {
+    return nullptr;
+  }
+
+  nsCOMPtr<nsIArray> array = do_QueryInterface(aArguments);
+  if (fb_media_wwch_has_args(array != nullptr ? 1 : 0) != 0) {
+    uint32_t argc = 0;
+    array->GetLength(&argc);
+    if (fb_media_wwch_has_arg_count(argc) == 0) {
+      return nullptr;
+    }
+
+    return array.forget();
+  }
+#else
   if (!aArguments) {
     return nullptr;
   }
@@ -264,6 +346,7 @@ static already_AddRefed<nsIArray> ConvertArgsToArray(nsISupports* aArguments) {
 
     return array.forget();
   }
+#endif
 
   nsCOMPtr<nsIMutableArray> singletonArray =
       do_CreateInstance(NS_ARRAY_CONTRACTID);

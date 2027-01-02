@@ -128,6 +128,15 @@ struct VisitData {
         bookmarked(false),
         userContextId(0) {
     MOZ_ASSERT(aURI);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_hist2_has_uri(aURI != nullptr ? 1 : 0) != 0) {
+      (void)aURI->GetSpec(spec);
+      (void)GetReversedHostname(aURI, revHost);
+    }
+    if (fb_media_hist2_has_referrer(aReferrer != nullptr ? 1 : 0) != 0) {
+      (void)aReferrer->GetSpec(referrerSpec);
+    }
+#else
     if (aURI) {
       (void)aURI->GetSpec(spec);
       (void)GetReversedHostname(aURI, revHost);
@@ -135,6 +144,7 @@ struct VisitData {
     if (aReferrer) {
       (void)aReferrer->GetSpec(referrerSpec);
     }
+#endif
     guid.SetIsVoid(true);
     title.SetIsVoid(true);
     baseDomain.SetIsVoid(true);
@@ -151,7 +161,14 @@ struct VisitData {
    *        TRANSITION_ constants on nsINavHistoryService.
    */
   void SetTransitionType(uint32_t aTransitionType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    typed =
+        fb_media_hist2_is_typed(
+            aTransitionType,
+            static_cast<uint32_t>(nsINavHistoryService::TRANSITION_TYPED)) != 0;
+#else
     typed = aTransitionType == nsINavHistoryService::TRANSITION_TYPED;
+#endif
     transitionType = aTransitionType;
   }
 
@@ -221,6 +238,38 @@ namespace {
 nsresult GetJSArrayFromJSValue(JS::Handle<JS::Value> aValue, JSContext* aCtx,
                                JS::MutableHandle<JSObject*> _array,
                                uint32_t* _arrayLength) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_hist2_is_obj_or_null(aValue.isObjectOrNull() ? 1 : 0) != 0) {
+    JS::Rooted<JSObject*> val(aCtx, aValue.toObjectOrNull());
+    bool isArray;
+    if (fb_media_hist2_is_array(JS::IsArrayObject(aCtx, val, &isArray) ? 1
+                                                                       : 0) ==
+        0) {
+      return NS_ERROR_UNEXPECTED;
+    }
+    if (fb_media_hist2_is_array(isArray ? 1 : 0) != 0) {
+      _array.set(val);
+      (void)JS::GetArrayLength(aCtx, _array, _arrayLength);
+      if (fb_media_hist2_has_len(*_arrayLength) == 0) {
+        return NS_ERROR_INVALID_ARG;
+      }
+      return NS_OK;
+    }
+  }
+
+  // Build a temporary array to store this one item so the code below can
+  // just loop.
+  *_arrayLength = 1;
+  _array.set(JS::NewArrayObject(aCtx, 0));
+  if (fb_media_hist2_has_array(_array != nullptr ? 1 : 0) == 0) {
+    return NS_ERROR_OUT_OF_MEMORY;
+  }
+
+  bool rc = JS_DefineElement(aCtx, _array, 0, aValue, 0);
+  if (fb_media_hist2_define_elem_ok(rc ? 1 : 0) == 0) {
+    return NS_ERROR_UNEXPECTED;
+  }
+#else
   if (aValue.isObjectOrNull()) {
     JS::Rooted<JSObject*> val(aCtx, aValue.toObjectOrNull());
     bool isArray;
@@ -243,6 +292,7 @@ nsresult GetJSArrayFromJSValue(JS::Handle<JS::Value> aValue, JSContext* aCtx,
 
   bool rc = JS_DefineElement(aCtx, _array, 0, aValue, 0);
   NS_ENSURE_TRUE(rc, NS_ERROR_UNEXPECTED);
+#endif
   return NS_OK;
 }
 
@@ -256,8 +306,14 @@ nsresult GetJSArrayFromJSValue(JS::Handle<JS::Value> aValue, JSContext* aCtx,
  */
 already_AddRefed<nsIURI> GetJSValueAsURI(JSContext* aCtx,
                                          const JS::Value& aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_hist2_is_primitive(aValue.isPrimitive() ? 1 : 0) == 0) {
+    nsCOMPtr<nsIXPConnect> xpc = nsIXPConnect::XPConnect();
+    MOZ_DIAGNOSTIC_ASSERT(fb_media_hist2_has_xpc(xpc != nullptr ? 1 : 0) >= 0);
+#else
   if (!aValue.isPrimitive()) {
     nsCOMPtr<nsIXPConnect> xpc = nsIXPConnect::XPConnect();
+#endif
 
     nsCOMPtr<nsIXPConnectWrappedNative> wrappedObj;
     JS::Rooted<JSObject*> obj(aCtx, aValue.toObjectOrNull());
