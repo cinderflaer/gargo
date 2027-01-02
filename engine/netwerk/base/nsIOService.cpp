@@ -63,6 +63,9 @@
 #include "nsSimpleNestedURI.h"
 #include "nsSocketTransport2.h"
 #include "nsTArray.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsThreadUtils.h"
 #include "nsURLHelper.h"
 #include "nsXPCOM.h"
@@ -530,6 +533,17 @@ nsresult nsIOService::AsyncOnChannelRedirect(
 }
 
 bool nsIOService::UsesExternalProtocolHandler(const nsACString& aScheme) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t cls = fb_net_iosvc_ext_proto_class(
+      reinterpret_cast<const uint8_t*>(aScheme.BeginReading()),
+      aScheme.Length());
+  if (cls == 0) {
+    return false;
+  }
+  if (cls == 1) {
+    return true;
+  }
+#else
   if (aScheme == "file"_ns || aScheme == "chrome"_ns ||
       aScheme == "resource"_ns || aScheme == "moz-src"_ns) {
     // Don't allow file:, chrome: or resource: URIs to be handled with
@@ -545,6 +559,7 @@ bool nsIOService::UsesExternalProtocolHandler(const nsACString& aScheme) {
     // registered handler.
     return true;
   }
+#endif
 
   // If prefs configure the URI to be handled externally, do so.
   for (const auto& scheme : mForceExternalSchemes) {
@@ -1371,6 +1386,15 @@ bool nsIOService::ShouldSkipDomainForLNA(const nsACString& aDomain) {
 
   // Check each domain pattern
   for (const auto& pattern : mLNASkipDomainsList) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_lna_domain_matches_pattern(
+            reinterpret_cast<const uint8_t*>(aDomain.BeginReading()),
+            aDomain.Length(),
+            reinterpret_cast<const uint8_t*>(pattern.BeginReading()),
+            pattern.Length()) == 1) {
+      return true;
+    }
+#else
     // Special case: plain "*" matches all domains
     if (pattern.Equals("*"_ns)) {
       return true;
@@ -1389,6 +1413,7 @@ bool nsIOService::ShouldSkipDomainForLNA(const nsACString& aDomain) {
     if (pattern == aDomain) {
       return true;
     }
+#endif
   }
 
   return false;

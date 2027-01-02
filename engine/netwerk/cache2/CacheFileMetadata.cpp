@@ -308,12 +308,19 @@ void CacheFileMetadata::ReadMetadata(CacheFileMetadataListener* aListener) {
 
 uint32_t CacheFileMetadata::CalcMetadataSize(uint32_t aElementsSize,
                                              uint32_t aHashCount) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_cache_meta_calc_size(
+      aElementsSize, aHashCount, static_cast<uint32_t>(sizeof(CacheHash::Hash16_t)),
+      static_cast<uint32_t>(sizeof(CacheFileMetadataHeader)),
+      static_cast<uint32_t>(mKey.Length()));
+#else
   return sizeof(uint32_t) +                          // hash of the metadata
          aHashCount * sizeof(CacheHash::Hash16_t) +  // array of chunk hashes
          sizeof(CacheFileMetadataHeader) +           // metadata header
          mKey.Length() + 1 +                         // key with trailing null
          aElementsSize +                             // elements
          sizeof(uint32_t);                           // offset
+#endif
 }
 
 nsresult CacheFileMetadata::WriteMetadata(

@@ -28,6 +28,9 @@
 #include "nsIHttpChannel.h"
 #include "nsIHttpChannelInternal.h"
 #include "nsIIOService.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsIInputStream.h"
 #include "nsIOService.h"
 #include "nsIObliviousHttp.h"
@@ -687,6 +690,20 @@ void TRR::HandleDecodeError(nsresult aStatusCode) {
 }
 
 bool TRR::HasUsableResponse() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint8_t kind = 0;
+  if (mType == TRRTYPE_A || mType == TRRTYPE_AAAA) {
+    kind = 1;
+  } else if (mType == TRRTYPE_TXT) {
+    kind = 2;
+  } else if (mType == TRRTYPE_SVCB || mType == TRRTYPE_HTTPSSVC) {
+    kind = 3;
+  }
+  return fb_net_trr_has_usable_resp(
+             kind, !mDNS.mAddresses.IsEmpty() ? 1u : 0u,
+             mResult.is<TypeRecordTxt>() ? 1u : 0u,
+             mResult.is<TypeRecordHTTPSSVC>() ? 1u : 0u) == 1;
+#else
   if (mType == TRRTYPE_A || mType == TRRTYPE_AAAA) {
     return !mDNS.mAddresses.IsEmpty();
   }
@@ -697,6 +714,7 @@ bool TRR::HasUsableResponse() {
     return mResult.is<TypeRecordHTTPSSVC>();
   }
   return false;
+#endif
 }
 
 nsresult TRR::FollowCname(nsIChannel* aChannel) {

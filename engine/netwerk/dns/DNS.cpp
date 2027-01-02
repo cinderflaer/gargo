@@ -262,12 +262,21 @@ bool NetAddr::IsBenchMarkingAddress() const {
 
 bool NetAddr::IsLoopBackAddressWithoutIPv6Mapping() const {
   const NetAddr* addr = this;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isV4 = addr->raw.family == AF_INET;
+  const bool isV6 = addr->raw.family == AF_INET6;
+  return fb_net_dns_is_loopback_no_v4map(
+             isV4 ? 1u : 0u, isV6 ? 1u : 0u,
+             (isV4 && isLoopbackIPv4(addr->inet.ip)) ? 1u : 0u,
+             (isV6 && IPv6ADDR_IS_LOOPBACK(&addr->inet6.ip)) ? 1u : 0u) == 1;
+#else
   if (addr->raw.family == AF_INET) {
     // Consider 127.0.0.1/8 as loopback
     return isLoopbackIPv4(addr->inet.ip);
   }
 
   return addr->raw.family == AF_INET6 && IPv6ADDR_IS_LOOPBACK(&addr->inet6.ip);
+#endif
 }
 
 bool IsLoopbackHostname(const nsACString& aAsciiHost) {
@@ -304,17 +313,31 @@ bool HostIsIPLiteral(const nsACString& aAsciiHost) {
 
 bool NetAddr::IsIPAddrAny() const {
   if (this->raw.family == AF_INET) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_dns_ipv4_is_any(this->inet.ip) == 1) {
+      return true;
+    }
+#else
     if (this->inet.ip == htonl(INADDR_ANY)) {
       return true;
     }
+#endif
   } else if (this->raw.family == AF_INET6) {
     if (IPv6ADDR_IS_UNSPECIFIED(&this->inet6.ip)) {
       return true;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (IPv6ADDR_IS_V4MAPPED(&this->inet6.ip) &&
+        fb_net_dns_ipv4_is_any(IPv6ADDR_V4MAPPED_TO_IPADDR(&this->inet6.ip)) ==
+            1) {
+      return true;
+    }
+#else
     if (IPv6ADDR_IS_V4MAPPED(&this->inet6.ip) &&
         IPv6ADDR_V4MAPPED_TO_IPADDR(&this->inet6.ip) == htonl(INADDR_ANY)) {
       return true;
     }
+#endif
   }
   return false;
 }
@@ -335,6 +358,13 @@ nsILoadInfo::IPAddressSpace NetAddr::GetIpAddressSpace() const {
     return overriddenIpAddressSpace;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<nsILoadInfo::IPAddressSpace>(fb_net_dns_addr_ip_space(
+      1u, StaticPrefs::network_lna_benchmarking_is_local() ? 1u : 0u,
+      addr->IsBenchMarkingAddress() ? 1u : 0u,
+      addr->IsLoopbackAddr() ? 1u : 0u, addr->IsIPAddrAny() ? 1u : 0u,
+      addr->IsIPAddrLocal() ? 1u : 0u, addr->IsIPAddrShared() ? 1u : 0u));
+#else
   if (StaticPrefs::network_lna_benchmarking_is_local() &&
       addr->IsBenchMarkingAddress()) {
     return nsILoadInfo::IPAddressSpace::Local;
@@ -349,6 +379,7 @@ nsILoadInfo::IPAddressSpace NetAddr::GetIpAddressSpace() const {
   }
 
   return nsILoadInfo::IPAddressSpace::Public;
+#endif
 }
 
 nsresult NetAddr::InitFromString(const nsACString& aString, uint16_t aPort) {
@@ -369,7 +400,13 @@ nsresult NetAddr::InitFromString(const nsACString& aString, uint16_t aPort) {
   return NS_OK;
 }
 
-bool NetAddr::IsIPAddrV4() const { return this->raw.family == AF_INET; }
+bool NetAddr::IsIPAddrV4() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_dns_is_ipv4_family(this->raw.family, AF_INET) == 1;
+#else
+  return this->raw.family == AF_INET;
+#endif
+}
 
 bool NetAddr::IsIPAddrV4Mapped() const {
   if (this->raw.family == AF_INET6) {

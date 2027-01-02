@@ -14690,6 +14690,81 @@ uint64_t fb_net_ipv6_host_trimmed_len(
     const uint8_t *src_ptr,
     uint64_t src_len);
 
+/* Wave 57: nsIOService/LNA, Fetch/Blank, DNS AddressSpace/TRR, Cache2 & CT (Pure Blood) */
+int32_t fb_net_iosvc_ext_proto_class(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_net_lna_domain_matches_pattern(
+    const uint8_t *dom_ptr,
+    uint64_t dom_len,
+    const uint8_t *pat_ptr,
+    uint64_t pat_len);
+
+int32_t fb_net_is_blank_name_exact(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_net_is_fetch_scheme_str(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_net_url_is_ipv6_host_literal(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+uint32_t fb_net_dns_addr_ip_space(
+    uint8_t is_ip,
+    uint8_t bench_is_local,
+    uint8_t is_bench,
+    uint8_t is_loopback,
+    uint8_t is_any,
+    uint8_t is_local,
+    uint8_t is_shared);
+
+int32_t fb_net_dns_ipv4_is_any(
+    uint32_t host_ip);
+
+int32_t fb_net_dns_is_ipv4_family(
+    uint16_t family,
+    uint16_t af_inet);
+
+int32_t fb_net_dns_is_loopback_no_v4map(
+    uint8_t is_v4,
+    uint8_t is_v6,
+    uint8_t ipv4_loopback,
+    uint8_t ipv6_loopback);
+
+int32_t fb_net_trr_has_usable_resp(
+    uint8_t type_kind,
+    uint8_t has_addrs,
+    uint8_t is_txt_rec,
+    uint8_t is_httpssvc_rec);
+
+uint32_t fb_cache_meta_calc_size(
+    uint32_t elements_size,
+    uint32_t hash_count,
+    uint32_t hash_elem_size,
+    uint32_t hdr_size,
+    uint32_t key_len);
+
+int32_t fb_cache_index_is_usable(
+    int32_t state);
+
+int32_t fb_cache_file_is_write_in_progress(
+    uint8_t mem_only,
+    uint8_t data_dirty,
+    uint8_t meta_dirty,
+    uint8_t writing_meta,
+    uint8_t opening,
+    uint8_t has_output,
+    uint32_t chunk_count);
+
+uint64_t fb_ct_min_issuance_time(
+    uint64_t cur_min,
+    uint8_t is_admissible,
+    uint64_t sct_ts);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

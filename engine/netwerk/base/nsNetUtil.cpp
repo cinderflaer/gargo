@@ -2871,7 +2871,13 @@ bool NS_IsAboutBlankAllowQueryAndFragment(nsIURI* uri) {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_is_blank_name_exact(
+             reinterpret_cast<const uint8_t*>(name.BeginReading()),
+             name.Length()) == 1;
+#else
   return name.EqualsLiteral("blank");
+#endif
 }
 
 bool NS_IsAboutSrcdoc(nsIURI* uri) {
@@ -2911,6 +2917,15 @@ bool NS_IsAboutBlankOrSrcdoc(nsIURI* uri) {
 
 // https://fetch.spec.whatwg.org/#fetch-scheme
 bool NS_IsFetchScheme(nsIURI* uri) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  nsAutoCString scheme;
+  if (NS_FAILED(uri->GetScheme(scheme))) {
+    return false;
+  }
+  return fb_net_is_fetch_scheme_str(
+             reinterpret_cast<const uint8_t*>(scheme.BeginReading()),
+             scheme.Length()) == 1;
+#else
   for (const auto& scheme : {
            "http",
            "https",
@@ -2925,11 +2940,18 @@ bool NS_IsFetchScheme(nsIURI* uri) {
   }
 
   return false;
+#endif
 }
 
 nsresult NS_GenerateHostPort(const nsCString& host, int32_t port,
                              nsACString& hostLine) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_url_is_ipv6_host_literal(
+          reinterpret_cast<const uint8_t*>(host.BeginReading()),
+          host.Length()) == 1) {
+#else
   if (strchr(host.get(), ':')) {
+#endif
     // host is an IPv6 address literal and must be encapsulated in []'s
     hostLine.Assign('[');
     // scope id is not needed for Host header.

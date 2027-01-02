@@ -50,9 +50,15 @@ size_t GetRequiredEmbeddedSctsCount(Duration certLifetime) {
 uint64_t GetEffectiveCertIssuanceTime(const VerifiedSCTList& verifiedScts) {
   uint64_t result = UINT64_MAX;
   for (const VerifiedSCT& verifiedSct : verifiedScts) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    result = fb_ct_min_issuance_time(
+        result, verifiedSct.logState == CTLogState::Admissible ? 1u : 0u,
+        verifiedSct.sct.timestamp);
+#else
     if (verifiedSct.logState == CTLogState::Admissible) {
       result = std::min(result, verifiedSct.sct.timestamp);
     }
+#endif
   }
   return result;
 }

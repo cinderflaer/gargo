@@ -2467,7 +2467,13 @@ bool CacheFile::IsDoomed() {
 
 bool CacheFile::IsWriteInProgress() {
   CacheFileAutoLock lock(this);
-
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_cache_file_is_write_in_progress(
+             mMemoryOnly ? 1u : 0u, mDataIsDirty ? 1u : 0u,
+             (mMetadata && mMetadata->IsDirty()) ? 1u : 0u,
+             mWritingMetadata ? 1u : 0u, mOpeningFile ? 1u : 0u,
+             mOutput ? 1u : 0u, mChunks.Count()) == 1;
+#else
   bool result = false;
 
   if (!mMemoryOnly) {
@@ -2478,6 +2484,7 @@ bool CacheFile::IsWriteInProgress() {
   result = result || mOpeningFile || mOutput || mChunks.Count();
 
   return result;
+#endif
 }
 
 bool CacheFile::EntryWouldExceedLimit(int64_t aOffset, int64_t aSize,

@@ -1603,7 +1603,9 @@ nsresult CacheIndex::IsUpToDate(bool* _retval) {
 
 bool CacheIndex::IsIndexUsable() {
   MOZ_ASSERT(mState != INITIAL);
-
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_cache_index_is_usable(static_cast<int32_t>(mState)) == 1;
+#else
   switch (mState) {
     case INITIAL:
     case SHUTDOWN:
@@ -1618,6 +1620,7 @@ bool CacheIndex::IsIndexUsable() {
   }
 
   return true;
+#endif
 }
 
 // static
